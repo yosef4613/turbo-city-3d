@@ -473,7 +473,7 @@ function m28Fit(k) {
   let phase = 'go', L = null, G = null, ropes = [], lift = null, turn = null, bar = null, t0 = 0, miss = 0, slide = 0, tick0 = 0, said = false, heard = false;
   const helper = () => ({ ...L.rel(-1.85, 1.21), y: L.F });
   const hung = () => L.A.mech.y - 0.56; // הגובה של תחתית הגלגל כשהמרכז שלו מול הציר
-  const place = (u, dz, dx) => { const b = L.rel(-dz, 0.95 - dx), y = L.F + 0.02 + (hung() - L.F) * u; G.group.position.set(b.x, y, b.z); ropes.forEach((r, i) => { const top = L.F + 2.85, bot = y + 1.08, q = L.rel(-dz + (i ? 0.16 : -0.16), 0.95 - dx); r.visible = u > 0.01 && dx < 0.5; r.position.set(q.x, (top + bot) / 2, q.z); r.scale.y = top - bot; }); };
+  const place = (u, dz, dx) => { const b = L.rel(-dz, 0.95 - dx), y = L.F + 0.02 + (hung() - L.F) * u; G.group.position.set(b.x, y, b.z); G.group.visible = !L.gearAt({ x: b.x, y: y + 0.56, z: b.z }); ropes.forEach((r, i) => { const top = L.A.hoist ? L.A.hoist.y : L.F + 2.85, bot = y + 1.08, q = L.rel(-dz + (i ? 0.16 : -0.16), 0.95 - dx); r.visible = u > 0.01 && dx < 0.5; r.position.set(q.x, (top + bot) / 2, q.z); r.scale.y = top - bot; }); };
   function setup() {
     L = lighthouseRoom(k); L.gear(false); L.lamp(true);
     if (HELD) { try { HELD.group.visible = false; HELD.pulse = false; } catch { /* */ } HELD = null; }
@@ -492,7 +492,7 @@ function m28Fit(k) {
   const sway = () => Math.sin((k.t - t0) * Math.max(1.3, 2.1 - miss * 0.2));
   function seat() { phase = 'seat'; slide = 0; if (bar) bar.remove(); bar = null; k.sound('clank'); k.dirty(); }
   function startTurn() {
-    G.group.visible = false; ropes.forEach((r) => { r.visible = false; }); L.gear(true); L.angle(0);
+    G.group.visible = false; ropes.forEach((r) => { r.visible = false; }); L.gearAt(null); L.gear(true); L.angle(0);
     k.sound('clank'); k.lock(false); k.cinema(false); k.cam(null);
     phase = 'turn';
     turn = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 5, label: 'סובב סיבוב אחד ביד', pose: 'work',
@@ -533,6 +533,7 @@ function m28Fit(k) {
       if (phase === 'out') return 'done';
       st.req = phase === 'go' ? null : phase === 'lift' && dist(p, TOWER) < 40 ? { foot: true } : null;
       if (phase === 'go') { if (dist(p, TOWER) < 60) setup(); return 'hold'; }
+      if (phase === 'lift' && !lift.k && L.inside()) place(0, 0, 0); // הרצפה המדויקת ידועה רק בפנים
       if (phase === 'align') { const x = sway(); place(1, x * 0.34, 0); if (bar) bar.set(x, zone()); if (k.t - (k._al || 0) > 4) { k._al = k.t; k.alive(); } }
       if (phase === 'seat') { slide = Math.min(1, slide + dt / 0.8); place(1, 0, ease(slide) * 0.9); if (slide >= 1) startTurn(); }
       if (phase === 'listen' && k.t - t0 > 1.2 && (heard || k.t - t0 > 9)) flash();
