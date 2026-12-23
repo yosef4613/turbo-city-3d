@@ -20,7 +20,7 @@ import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
 import { createHouse8 } from './house8/index.js';
 import { createActionMarks } from '../../shared/interior_surf.js'; // interior_surf
-import { INSIDE, mountInside, unmountInside, insideFrame } from './inside.js'; // interior_surf
+import { INSIDE, mountInside, unmountInside, insideFrame, lightYosef } from './inside.js'; // interior_surf
 
 // בית השכן — ה-POI (במקום player_home של פעם; home.json נשאר כמו שהוא)
 const NEIGHBOR_POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
@@ -461,7 +461,7 @@ export default function create() {
       const pk8 = house8 ? house8.peeking() : null;
       const in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
       HOME_UNIFORMS.uInterior.value = inside || in8 ? 0.95 + 0.45 * nf : 0;
-      if (inside || in8) insideFrame(nf, real || 1 / 60); // interior_surf
+      if (inside || in8) { insideFrame(nf, real || 1 / 60); lightYosef(call('render', 'scene'), nf); } // interior_surf
       if (house8 && !inside) house8.frame(real);
       const cam = call('render', 'camera');
       if (!inside && cam) {

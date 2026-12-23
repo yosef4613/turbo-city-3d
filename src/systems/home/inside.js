@@ -291,6 +291,15 @@ export function insideFrame(nf, dt = 0.016) {
   const g = 1 - 0.55 * nf; glass.color.setRGB(0.72 * g, 0.84 * g, 0.89 * g);
 }
 
+// האור על יוסף בפנים: החומר שלו (player/onepass.js) מואר רק מאור השמיים, ולכן בלילה הוא כמעט שחור בחדר מואר.
+// אם החומר חושף את "המילוי" שלו (mat.userData.fill — Color), הוא מקבל את אור המנורות
+let YM = null, ymT = 0;
+export function lightYosef(scene, nf) {
+  if (!scene) return;
+  if ((!YM || !YM.parent || YM.material.name !== 'yosef-onepass') && ++ymT % 90 === 1) { YM = null; scene.traverse((o) => { if (!YM && o.isMesh && o.material && o.material.name === 'yosef-onepass') YM = o; }); } // חיפוש נדיר (פעם ב-90 פריימים)
+  const f = YM && YM.material.userData.fill; if (f) f.setRGB(0.12 + 0.36 * nf, 0.1 + 0.27 * nf, 0.08 + 0.17 * nf);
+}
+
 // ---------- צבעים ----------
 export const hex = (s) => (typeof s === 'string' ? parseInt(s.slice(1), 16) : s);
 export const mul = (c, k) => { const f = (s) => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * k))); return (f(16) << 16) | (f(8) << 8) | f(0); };
