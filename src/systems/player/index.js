@@ -68,6 +68,10 @@ export default function createPlayer() {
   // פעולה במשימה (action_pose.js): kind — התנוחה, k — המשקל (נכנס ויוצא בעדינות), prop — חפץ בידיים (ילד של הקבוצה של יוסף)
   const act = { kind: null, want: null, k: 0, prop: null, box: null, dx: 0, dy: 0, dz: 0, ry: 0 };
   const holdP = { x: 0, y: 0, z: 0 };
+  // האוזניות (מכונה 92): on — דלוקות (audio, radio:listening) · shown — על הראש עכשיו · g — תנועת היד (שניות מהתחלתה; ‎-1 — אין)
+  const phones = { on: false, shown: false, g: -1 };
+  const PH_T = 0.85, PH_AT = 0.36; // משך התנועה, והרגע שבו האוזניות עולות / יורדות
+  const onListen = (e) => { phones.on = !!(e && e.headphones); };
   const rig = createCameraRig();
   const rescue = createRescue({ exitNow: () => exit(true) });
   // דיבור ומבט (שיחות, טלפון): speakUntil — יוסף מדבר עד הזמן הזה (sim) · look3 — נקודה בעולם שמסתכלים עליה · phoneUntil — שיחת טלפון ליד האוזן
@@ -764,11 +768,24 @@ export default function createPlayer() {
     S.t = t;
     const talkAct = act.kind === 'talk'; // סצנה: יוסף מדבר — הידיים של talker, לא תנוחת עבודה
     S.act = act.k > 0.001 && !talkAct ? act.kind : null; S.actK = talkAct ? 0 : act.k; S.box = act.box; S.prop = !!act.prop;
+    if (!S.act && phones.g >= 0) { S.act = 'phones'; S.actK = smooth(0, 0.26, phones.g) * (1 - smooth(PH_T - 0.34, PH_T, phones.g)); S.box = null; }
     S.talk = simT < speakUntil || (talkAct && !!act.want); S.listen = listening;
     S.phone = simT < phoneUntil && state === 'foot' && !pup && !act.want && !listening && !look3;
     const A = ctx.api('audio');
     S.level = S.talk && A.voiceLevel ? A.voiceLevel() : undefined;
     return S;
+  }
+  // האוזניות על הראש רק מחוץ לרכב. ברגל — תנועת יד קצרה (לא באמצע פעולה או באוויר); אחרת — מיד
+  function stepPhones(dt) {
+    const want = phones.on && (state === 'foot' || !!pup);
+    if (phones.g < 0) {
+      if (want === phones.shown) return;
+      if (state !== 'foot' || act.k > 0.001 || !(pup || foot.grounded)) { phones.shown = want; char.setPhones(want); return; }
+      phones.g = 0;
+    }
+    phones.g += dt;
+    if (want !== phones.shown && (phones.g >= PH_AT || state !== 'foot')) { phones.shown = want; char.setPhones(want); }
+    if (phones.g >= PH_T || state !== 'foot') phones.g = -1;
   }
   // המבט: אל בן השיחה; בעמידה — לכיוון שהמצלמה מסתכלת אליו
   function fillLook(S, x, y, z, h) {
@@ -904,6 +921,7 @@ export default function createPlayer() {
     const old = char, S0 = body.S;
     char = nc;
     for (const m of nc.materials) if (m.envMap !== envTex) { m.envMap = envTex; m.needsUpdate = true; }
+    nc.setPhones(phones.shown);
     nc.mesh.visible = old.mesh.visible; nc.mesh.layers.mask = old.mesh.layers.mask;
     if (onePass) onePass.map = nc.material.map;
     if (pup) { if (onePass) nc.mesh.material = onePass; nc.mesh.castShadow = false; }
@@ -938,6 +956,7 @@ export default function createPlayer() {
       charGroup.add(char.mesh);
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
+      ctx.on('radio:listening', onListen);
       ctx.on('vehicle:collision', onCollision);
       ctx.on('vehicle:landed', onLanded);
       ctx.on('audio:voice-start', onVoiceStart);
@@ -976,6 +995,7 @@ export default function createPlayer() {
       act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? ACTION_RATE[act.kind] || 3 : -3) * dt, 0, 1); // r4-ch34: גם לבובה
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot' || !!pup;
+      if (phones.g >= 0 || phones.on !== phones.shown || phones.shown) stepPhones(dt);
       rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;
@@ -1230,7 +1250,7 @@ export default function createPlayer() {
       return {
         mode: api.mode(), vehicle: api.vehicle(), x: +p.x.toFixed(3), z: +p.z.toFixed(3), y: +p.y.toFixed(3), heading: +p.heading.toFixed(4), speed: +p.speed.toFixed(3),
         near: [...near], state: state === 'foot' ? (!foot.grounded ? 'air' : foot.speed > 3.2 ? 'run' : foot.speed > 0.2 ? 'walk' : 'idle') : state,
-        cam: cameraMode(), grounded: foot.grounded, seq: +seqT.toFixed(3), district: district ? district.id : null, rescue: rescue.snapshot(),
+        cam: cameraMode(), phones: phones.shown, grounded: foot.grounded, seq: +seqT.toFixed(3), district: district ? district.id : null, rescue: rescue.snapshot(),
       };
     },
     dispose() {
