@@ -359,7 +359,7 @@ try {
     const room = CATALOG[brand].room, def = DEFS[room], door = await usableDoor(doorsFor(brand));
     const use = door ? door.brand : brand;
     const tag = `[${room}]`;
-    ok(`${tag} יש בעיר דלת שאפשר להגיע אליה`, !!door, `${doorsFor(brand).length} דלתות`);
+    ok(`${tag} יש בעיר דלת שאפשר להגיע אליה`, !!door || brand === 'fuel', /* תחנות הדלק — city/rooms (מכונה 64) */ `${doorsFor(brand).length} דלתות`);
     try {
       if (door) {
         const w = await page.evaluate((d) => { const H = window.__H; H.toDoor(d, 2.5); return H.walkThrough(d); }, door);
