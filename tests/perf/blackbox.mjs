@@ -72,9 +72,9 @@ const run = page.evaluate(async ({ SEC, ONLY }) => {
   const T = window.__TC3D, A = (id) => T.api(id), P = A('player'), V = A('vehicles'), C = A('city'), W = A('world'), M = A('missions'), I = T.input;
   const bb = T.blackbox, sec = () => performance.now() / 1000, wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
   const O = window.__BB = { phases: [], stalls: [], audio: [], notes: [], done: false };
-  const seenA = new Set(); let lastT = -1;
+  const seenA = new Set(), start0 = performance.now(); let lastT = -1; // לפני התסריט (טעינה, כיול) — לא נספר
   // הקופסה שומרת רק את האחרונות — אוספים הכול
-  const grab = () => { const d = bb.data(); for (const s of d.stalls) if (s.t > lastT) O.stalls.push(s); if (d.stalls.length) lastT = Math.max(lastT, d.stalls[d.stalls.length - 1].t); for (const a of d.audio.list) { const k = a.join('|'); if (!seenA.has(k)) { seenA.add(k); O.audio.push(a); } } };
+  const grab = () => { const d = bb.data(); for (const s of d.stalls) if (s.t > lastT && s.p0 > start0) O.stalls.push(s); if (d.stalls.length) lastT = Math.max(lastT, d.stalls[d.stalls.length - 1].t); for (const a of d.audio.list) { const k = a.join('|'); if (!seenA.has(k)) { seenA.add(k); O.audio.push(a); } } };
   const timer = setInterval(grab, 1500);
   const t0 = bb.data().playSec;
   const phase = async (name, share, fn) => {
@@ -121,7 +121,7 @@ const run = page.evaluate(async ({ SEC, ONLY }) => {
     if (!await until(() => m.inside(), 40)) O.notes.push('הכניסה לקניון לא הסתיימה'); I.hold('up'); while (go()) await wait(0.5); I.clear(); m.exit(); await until(() => !m.inside(), 20);
   });
   await phase('בית', 0.06, async (go) => {
-    const H = A('home'), d = H.info().door; P.teleport(d.x, d.z, 0); await wait(1); I.tap('action');
+    const H = A('home'), d = H.info().door; P.teleport(d.x, d.z, 0); await wait(1); if (H.enter) H.enter(); else I.tap('action'); // הדלתות נפתחות בהליכה; כאן נכנסים ישר
     if (!await until(() => H.inside(), 30)) O.notes.push('הכניסה הביתה לא הסתיימה'); while (go()) await wait(0.5); H.exit(); await until(() => !H.inside(), 20);
   });
   await phase('מרדף', 0.07, async (go) => { await intoCar(); A('police').setWanted(3, 'mission'); await drive(go); calm(); });
