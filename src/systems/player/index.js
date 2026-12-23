@@ -379,8 +379,9 @@ export default function createPlayer() {
       land = landNear(v);
       if (!land) {
         pendingExit = false;
-        if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
-        ctx.emit('player:exit-blocked', { vid: old, reason: 'water' });
+        const ev = { vid: old, reason: 'water', handled: false }; // handled — מערכת אחרת טיפלה (boats: איש המעגן קושר את הסירה במקום שלה)
+        ctx.emit('player:exit-blocked', ev);
+        if (!ev.handled && simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
         return false;
       }
     }

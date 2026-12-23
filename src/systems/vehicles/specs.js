@@ -502,7 +502,7 @@ export const LAMP = {
     cruiser: { bow: 0.34, stern: 0.05, tr: 0.86, sheer: 0.5, bp: 1.7, bq: 0.62 }, yacht: { bow: 0.3, stern: 0.05, tr: 0.84, sheer: 0.6, bp: 1.7, bq: 0.62 },
   };
   const N = (id, shop, q, name, t34, L, B, fb, draft, mass, power, kn, seats, hull, stripe, deck, as, nav, extra = {}) => {
-    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, ...extra };
+    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, fish0: { 'F-600': 1, 'F-740': 1, 'F-1100': 2 }[shop] || 0, ...extra };
   };
   N('boat_f600', 'F-600', 'F3-RB-A', 'דייג 600', 'console', 6, 2.4, 0.9, 0.42, 1100, 105, 22, 3, '#f5f5f1', '#1d6fa5', '#d8d3c4', 'motorboat', { mast: [-0.2, 0, 2.55], side: [1.9, 0.9, 1.2], stern: [-2.95, 0, 1.3] });
   N('boat_f740', 'F-740', 'F3-RB-B', 'ים תיכון 740', 'sport', 7.4, 2.8, 1.05, 0.5, 2100, 225, 28, 5, '#1f3f66', '#e8e4d8', '#e6e0d0', 'motorboat', { mast: [0.2, 0, 3.4], side: [1.4, 1.0, 2.4], stern: [-3.65, 0, 1.4] });

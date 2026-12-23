@@ -5,9 +5,12 @@
 import { MODELS, MOD, UP, FGEAR, CLASS_HE, TYPES, HULLS, STRIPES, DESIGNS, modelOf, statsOf, upMax, upPrice } from './catalog.js';
 import * as B from './berths.js';
 import { createState } from './state.js';
+import { createDock } from './dock.js';
+import { createFleet } from './fleet.js';
 import { createGlide, routeIn, routeOut, routeHome } from './glide.js';
 
-const NEAR = 150, FAR = 190;      // מ' מהשחקן: סירה נולדת / נעלמת
+const NEAR = 12, FAR = 20;        // מ' מהמזח שליד הסירה: סירה שלך נולדת כרכב / חוזרת להיות תמונה (fleet.js)
+const AWAY = 150;                 // סירה שלא במקום שלה (בדרך, בחוף אחר, בעבודה)
 const LEFT_FAR = 320;             // סירה שהושארה בחוף אחר: איש המעגן מחזיר אותה כשהשחקן רחוק מזה
 const TRY_T = 150;                // שניות לניסיון
 const TRY_R = 900;                // כמה רחוק מותר בניסיון
@@ -15,7 +18,7 @@ const LIFT_T = 4, LIFT_Y = 1.9;   // עבודה: הסירה עולה מהמים
 const hyp = Math.hypot;
 
 export default function create() {
-  let ctx = null, S = null, dock = null, tick = 0, loaded = false;
+  let ctx = null, S = null, dock = null, fleet = null, tick = 0, loaded = false;
   const call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
   const toast = (t, kind = 'info', ms) => call('ui', 'toast', t, { kind, icon: 'anchor', ...(ms ? { ms } : {}) });
   const msg = (t) => call('ui', 'phoneMessage', 'חנות הסירות', t, { app: 'boats' });
@@ -23,6 +26,7 @@ export default function create() {
   // ---------- הסירות בעולם: mine (הרשומה ב-S), show (למכירה), guest (סירות של מערכת אחרת במעגני האורח) ----------
   const units = new Map(); // key → {key, kind, berth, model, vid, glide, lock, rec, spec}
   const guests = new Map();
+  let pv = null;           // התצוגה לפני קנייה: {u, t}
   let trial = null;        // {model, vid, t, key, warned}
   let P0 = { x: 0, z: 0 };
   const poseOf = (u) => (u.rec && u.rec.out ? { x: u.rec.out.x, z: u.rec.out.z, heading: u.rec.out.h } : u.out || B.berthPose(u.berth, u.model.len));
@@ -38,7 +42,7 @@ export default function create() {
     if (u.vid) return u.vid;
     const p = u.glide ? u.glide.pose : poseOf(u), l = look(u);
     u.vid = call('vehicles', 'spawn', u.model.vtype, p, { driver: 'none', color: l.color, custom: l.custom }) || null;
-    if (u.vid) { tune(u); call('vehicles', 'moor', u.vid, { ...p, lock: lockOf(u) }); }
+    if (u.vid) { tune(u); call('vehicles', 'moor', u.vid, { ...p, lock: lockOf(u), ph: fleet ? fleet.ph(u.berth) : undefined }); }
     return u.vid;
   }
   function vanish(u) { if (u.vid) { const v = u.vid; u.vid = null; call('vehicles', 'despawn', v); } }
@@ -67,9 +71,26 @@ export default function create() {
         msg(`השארת את "${u.rec.name}" בחוף. איש המעגן החזיר אותה למקום ${u.berth.n}.`);
         continue;
       }
-      if (!u.vid && d < (u.kind === 'show' ? 110 : NEAR)) { if (made < 1 || ctx.sync) { appear(u); made++; } } // אחת בכל פעם — בלי תקיעה
-      else if (u.vid && d > (u.kind === 'show' ? 140 : FAR) && call('player', 'vehicle') !== u.vid) vanish(u);
+      // רכב אמיתי רק כשצריך: סירה למכירה — כשפותחים את התפריט שלה (preview) או מנסים; שלך — כשעומדים לידה, או כשהיא לא במקום
+      const loose = !!u.glide || !!(u.rec && u.rec.out) || !!u.out || !!(S.data.job && u.rec && S.data.job.boat === u.rec.id), b = B.boardPose(u.berth), e = hyp(b.x - p.x, b.z - p.z), mine = call('player', 'vehicle') === u.vid;
+      if (u.kind === 'show') { if (u.vid && !(pv && pv.u === u) && !mine) vanish(u); }
+      else if (!u.vid && (loose ? d < AWAY : e < NEAR || d < NEAR * 0.7)) { if (made < 1 || ctx.sync) { appear(u); made++; } }
+      else if (u.vid && !mine && (loose ? d > AWAY + 40 : e > FAR && d > FAR)) vanish(u);
     }
+    syncFleet();
+  }
+  let fleetMade = 0;
+  const FL = [];
+  function syncFleet(all) {
+    const d = hyp(P0.x - 888, P0.z - 1050);
+    if (d > 1600 && !all) return;
+    FL.length = 0;
+    for (const u of units.values()) {
+      if (u.kind === 'gone' || u.glide || u.out || (u.rec && u.rec.out)) { if (u.kind === 'gone') continue; }
+      const l = look(u), gone = !!u.glide || !!u.out || !!(u.rec && u.rec.out);
+      FL.push({ key: u.key, model: u.model, berth: u.berth, color: l.color, custom: l.custom, hidden: gone || !!u.vid });
+    }
+    fleetMade = fleet.sync(FL, all).made;
   }
 
   // ---------- תנועה לבד ----------
@@ -122,13 +143,14 @@ export default function create() {
   }
   function stepJob(dt) {
     const J = S.data.job;
-    if (!J) return;
+    if (!J) { dock.setJob(null, 0); return; }
     const u = units.get(J.boat);
     if (!u) { S.finish(); return; }
     J.t += dt;
     if (!J.applied && J.t >= J.sec * 0.7) { S.apply(); redress(u); moor(u); ctx.emit('boats:upgraded', { id: J.boat, cat: J.cat, val: J.val }); }
     const up = Math.min(1, J.t / LIFT_T, Math.max(0, (J.sec + LIFT_T - J.t) / LIFT_T)), k = up * up * (3 - 2 * up);
     if (u.vid) call('vehicles', 'moor', u.vid, { ...poseOf(u), lock: 'המכונאי עובד עליה עכשיו', lift: k * LIFT_Y });
+    dock.setJob(u, k * LIFT_Y);
     if (J.t >= J.sec + LIFT_T) {
       S.finish(); moor(u);
       msg(`"${u.rec.name}" מוכנה במקום ${u.berth.n}: ${J.cat === 'paint' ? 'הצבע והעיצוב החדשים עליה' : UP[J.cat].txt[J.val]}.`);
@@ -165,7 +187,7 @@ export default function create() {
       call('player', 'teleport', b.x, b.z, b.heading);
       call('ui', 'fade', false, 260);
     }
-    if (u) { u.vid = null; call('vehicles', 'despawn', t.vid); appear(u); }
+    if (u) { u.vid = null; call('vehicles', 'despawn', t.vid); syncFleet(); }
     ctx.emit('boats:try-end', { model: t.model, why });
     if (why === 'time') toast('הניסיון נגמר. הסירה מחכה לך במזח', 'info');
     return true;
@@ -220,6 +242,36 @@ export default function create() {
     moor(u); tune(u);
     call('ui', 'fade', false, 300);
   }
+  // E בסירה: מתי איש המעגן קושר אותה — ליד המקום שלה ולאט. גם כשהמזח רחוק מכדי לקפוץ אליו (player:exit-blocked)
+  const DOCK_R = 55;
+  function canDock(u, p) { const q = B.berthPose(u.berth, u.model.len); return hyp(p.x - q.x, p.z - q.z) < DOCK_R; }
+  function onBlocked(e) {
+    if (trial && e.vid === trial.vid) { const p = call('player', 'position'); if (p && hyp(p.x - 888, p.z - 1050) < 70) { e.handled = true; endTry('left'); } return; }
+    const u = keyOfVid(e.vid), p = u && call('player', 'position');
+    if (!u || !p || u.kind === 'show' || !canDock(u, p)) return;
+    e.handled = true;
+    if (Math.abs(p.kmh || 0) > 25) { toast('מאטים לפני הקשירה', 'info'); return; }
+    home(u);
+    toast(`איש המעגן קושר את "${u.rec ? u.rec.name : u.model.name}" במקום ${u.berth.n}`, 'ok');
+    ctx.emit('boats:moored', { id: u.key, berth: u.berth.n });
+  }
+  // שורת השיט: דלק · המעגן (כיוון ומרחק — עם מכ״ם, דרגת אלקטרוניקה 2, או כשמתקרבים) · הניסיון
+  const ARROW = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+  let hint = false;
+  function hud() {
+    const vid = call('player', 'vehicle'), u = keyOfVid(vid), p = P0;
+    const show = (h) => { if (!!h !== hint) { hint = !!h; call('ui', 'prompt', h || null); } };
+    if (!u) { dock.hud(null); show(null); return; }
+    const out = [];
+    if (trial) out.push([`ניסיון ${Math.floor(trial.t / 60)}:${String(Math.floor(trial.t % 60)).padStart(2, '0')}`, trial.t < 20]);
+    if (u.rec) { const f = Math.round((u.rec.fuel / S.tank(u.rec)) * 100); out.push([`דלק ${f}%`, f < 15]); }
+    const d = hyp(u.berth.x - p.x, u.berth.edge - p.z), radar = u.rec && u.rec.up.elec >= 2;
+    if (trial || radar || d < 700) out.push([`המזח ${ARROW[Math.round((((Math.atan2(u.berth.x - p.x, -(u.berth.edge - p.z)) - (p.heading || 0)) / (Math.PI * 2) + 2) % 1) * 8) % 8]} ${d < 1000 ? Math.round(d / 10) * 10 + ' מ׳' : (d / 1000).toFixed(1) + ' ק״מ'}`]);
+    dock.hud(out);
+    const near = u.kind !== 'show' && canDock(u, p) && Math.abs(p.kmh || 0) < 25 && !(place && mode() === 'drive');
+    show(near && (d > 14 || (sail && sail.far > 30)) ? { keys: ['E'], text: `קשירה במקום ${u.berth.n}`, sub: 'איש המעגן קושר את הסירה', small: true } : null);
+  }
+  const mode = () => call('player', 'mode');
   // ירדו מסירה: ליד המקום שלה — איש המעגן מושך אותה פנימה; בחוף אחר — היא קשורה שם
   function onExit(vid) {
     if (trial && trial.vid === vid) { endTry('left'); return; }
@@ -233,6 +285,8 @@ export default function create() {
     if (d < 75) {
       if (u.rec) u.rec.out = null; else u.out = null;
       glideTo(u, routeHome(out, u.berth, u.model.len));
+      // ירד לחוף שממול או לאצבע רחוקה — עומד על המזח, ליד המקום שלו
+      { const b = B.boardPose(u.berth), p = call('player', 'position'); if (p && hyp(p.x - b.x, p.z - b.z) > 13) { call('ui', 'fade', true, 160); call('player', 'teleport', b.x, b.z, b.heading); call('ui', 'fade', false, 260); } }
       toast(`איש המעגן קושר את "${u.rec ? u.rec.name : u.model.name}" במקום ${u.berth.n}`, 'ok');
       ctx.emit('boats:moored', { id: u.key, berth: u.berth.n });
     } else {
@@ -252,11 +306,11 @@ export default function create() {
   const atPier = () => P0.x > B.PIER.x0 - 12 && P0.x < B.PIER.x1 + 14 && Math.abs(P0.z - 1050) < 22;
 
   // ---------- תצוגה לפני קנייה: המצלמה סביב הסירה האמיתית במזח, והצבע שבוחרים מופיע עליה מיד ----------
-  let pv = null; // {u, a}
   function preview(key, lv, design) {
     const u = key ? units.get(key) : null;
-    if (pv && (!u || pv.u !== u)) { redress(pv.u); if (!u) { pv = null; call('player', 'cameraCut', null); return true; } pv = null; }
-    if (!u || !u.vid || !atPier() || u.glide) return false;
+    if (pv && (!u || pv.u !== u)) { if (pv.u.vid) redress(pv.u); const o = pv.u; pv = null; if (o.kind === 'show' && !(trial && trial.key === o.key)) vanish(o); syncFleet(); if (!u) { call('player', 'cameraCut', null); return true; } }
+    if (!u || !atPier() || u.glide || !appear(u)) return false;
+    syncFleet();
     const o = look(u);
     if (lv) { o.color = lv[0]; o.custom = { stripe: lv[1], up: { ...o.custom.up, ...(design == null ? {} : { design }) } }; }
     call('vehicles', 'setCustom', u.vid, o.custom); call('vehicles', 'setColor', u.vid, o.color);
@@ -299,6 +353,7 @@ export default function create() {
 
   const pubOwned = (u) => { const r = u.rec, s = statsOf(u.model, r.up); return { id: r.id, model: r.model, name: r.name, berth: r.berth, lv: r.lv.slice(), up: { ...r.up }, fuel: Math.round(r.fuel), tank: s.tank, stats: s, value: S.value(r), fuelCost: S.fuelCost(r), vid: u.vid, at: u.glide ? 'way' : S.data.job && S.data.job.boat === r.id ? 'work' : r.out ? 'out' : u.vid && call('player', 'vehicle') === u.vid ? 'sail' : 'berth' }; };
 
+  const mv = [];
   const api = {
     // ---- הנתונים (catalog.js / berths.js — אפשר גם לייבא ישר) ----
     models: () => MODELS, model: modelOf, berths: () => B.BERTHS.map((b) => ({ ...b, boat: [...units.values()].filter((u) => u.berth === b && u.kind !== 'gone').map((u) => u.key)[0] || null })), show: () => B.SHOW, pier: () => ({ ...B.PIER, gate: B.GATE, desk: B.DESK, fuel: B.FUEL }),
@@ -340,13 +395,15 @@ export default function create() {
     },
     release(n) { const u = units.get('guest' + n); if (!u) return false; vanish(u); units.delete(u.key); guests.delete(u.key); return true; },
     // calm(x, z) — המים של המרינה (עד 5 קשר, בלי דיג)
+    // moving() — סירות ששטות לבד עכשיו (לשובל — traffic/transit.js)
+    moving: () => { mv.length = 0; for (const u of units.values()) if (u.glide && u.vid && u.glide.speed > 0.5) mv.push({ id: u.vid, x: u.glide.pose.x, z: u.glide.pose.z, h: u.glide.pose.heading, v: u.glide.speed, L: u.model.len, B: u.model.beam }); return mv; },
     calm: (x, z) => x > 775 && x < 936 && z > 1000 && z < 1240,
     dock: (id) => { const u = units.get(id); if (!u || !u.vid || call('player', 'vehicle') !== u.vid) return false; home(u); return true; }, // לקשור מיד במקום (משימות)
     preview, atPier, takeView: () => { const v = nextView; nextView = null; return v; },
     catalog: () => ({ types: TYPES, up: UP, hulls: HULLS, stripes: STRIPES, designs: DESIGNS, classes: CLASS_HE, names: Object.fromEntries([...STRIPES, ...HULLS]) }),
     statsOf: (id, up) => { const m = modelOf(id); return m ? statsOf(m, up || { fishing: m.fish0 }) : null; }, upMax: (id, c) => upMax(modelOf(id), c), upPrice: (id, c, l) => upPrice(modelOf(id), c, l),
     openShop: (model) => open(model ? 'model' : 'shop', model), openBerth: (id) => open(id ? 'mine' : 'berth', id),
-    info: () => ({ units: [...units.values()].map((u) => ({ key: u.key, kind: u.kind, vid: u.vid, glide: !!u.glide, berth: u.berth.n })), job: S.data.job, trial, stats: { ...S.data.stats }, dock: dock && dock.info ? dock.info() : null, classes: CLASS_HE }),
+    info: () => ({ units: [...units.values()].map((u) => ({ key: u.key, kind: u.kind, vid: u.vid, glide: !!u.glide, berth: u.berth.n })), job: S.data.job, trial, stats: { ...S.data.stats }, dock: dock ? { ...dock.info(), fleet: fleet.info() } : null, classes: CLASS_HE }),
   };
 
   return {
@@ -356,12 +413,16 @@ export default function create() {
       S = createState({ money: () => call('economy', 'money') || 0, spend: (n, r) => call('economy', 'spend', n, r) === true, earn: (n, r) => call('economy', 'add', n, r) });
       for (const b of B.SHOW) units.set(b.id, { key: b.id, kind: 'show', berth: b, model: MOD[b.model], vid: null, glide: null, rec: null, spec: null, out: null });
       ctx.on('player:exit-vehicle', (e) => { if (e) onExit(e.vid); });
+      ctx.on('player:exit-blocked', (e) => { if (e) onBlocked(e); });
       ctx.on('player:enter-vehicle', (e) => { if (e) onEnter(e.vid); });
       ctx.on('vehicle:despawned', (e) => { const u = e && keyOfVid(e.vid); if (u) { u.vid = null; if (trial && trial.vid === e.vid) trial = null; } });
       // המזחים, האצבעות ושובר הגלים — קיר לסירות (קודם סירה עברה דרך מזח). רכב על הסיפון גבוה מזה ולא נוגע
       const W = call('world', 'data') || {};
       for (const a of W.areas || []) if ((a.kind === 'pier' || a.kind === 'breakwater') && a.poly) call('vehicles', 'addStatic', a.poly, 4.2, 'dock:' + a.id, -3);
       B.FINGERS.forEach((f, i) => call('vehicles', 'addStatic', [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]], 4, 'dock:finger' + i, -3));
+      dock = createDock(ctx, { call }); fleet = createFleet({ call });
+      const attach = () => { dock.attach(); call('render', 'add', fleet.root); }; attach();
+      ctx.on('core:system-fallback', (e) => { if (e.id === 'render') attach(); });
       loaded = true;
     },
     update(dt) {
@@ -370,9 +431,11 @@ export default function create() {
       stepGlides(dt); stepJob(dt); stepTry(dt); stepSail(dt);
       if (pv) { if (!pv.u.vid || pv.t > 600) preview(null); else camPv(dt, false); }
       if (tick % 60 === 0 && S.data.job) ctx.emit('boats:tick', {});
-      if (tick % 12 === 0) { stream(); setPlace(); }
+      if (tick % 12 === 0) { stream(); setPlace(); hud(); }
+      if (tick % 10 === 5) dock.people(P0, S.data.job ? units.get(S.data.job.boat) : null);
     },
-    frame(alpha, real) { if (dock) dock.frame(alpha, real); },
+    prewarm() { P0 = call('player', 'position') || P0; syncFleet(true); fleet.frame(null); return null; }, // הגאומטריה והתוכנית — במסך הטעינה
+    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { fleet.frame(c.position, fleetMade); fleetMade = 0; } },
     save: () => (S ? S.save() : {}),
     load(s) {
       if (trial) trial = null;
@@ -383,7 +446,7 @@ export default function create() {
       if (v) adopt(vid, v);
     },
     snapshot: () => ({ owned: S.data.boats.map((b) => `${b.model}@${b.berth}`), job: S.data.job ? S.data.job.cat : null, trial: trial ? trial.model : null, near: [...units.values()].filter((u) => u.vid).length }),
-    dispose() { for (const u of units.values()) vanish(u); units.clear(); if (dock) dock.dispose(); if (place) call('ui', 'removePlace', 'boats'); },
+    dispose() { for (const u of units.values()) vanish(u); units.clear(); if (dock) dock.dispose(); if (fleet) { call('render', 'remove', fleet.root); fleet.dispose(); } if (place) call('ui', 'removePlace', 'boats'); },
   };
 
   function adopt(vid, v) {

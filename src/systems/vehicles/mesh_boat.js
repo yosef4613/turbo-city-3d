@@ -37,6 +37,7 @@ export function boatOutline(b) {
 // דגם עם צורה משלו — mesh_boats5.js; אחרת הצורה של b.as (סירת הסיפור הקרובה), מתוחה למידות של הדגם.
 const AS = new Map();
 export function buildBoat(info, custom = null) {
+  if (!custom && info.fish0) custom = { stripe: null, up: { engine: 0, tank: 0, fishing: info.fish0, elec: 0, design: 0 } }; // ציוד הדיג מהמפעל
   const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
   if (!info.b.as) return buildBase(info, lv);
   if (!AS.has(info.b.as)) AS.set(info.b.as, mkInfo(info.b.as));

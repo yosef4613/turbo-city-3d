@@ -860,12 +860,13 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (!sh.obj.visible && sh.phases[sh.ph].kind === 'away') continue;
       if ((sh.vs || 0) > 0.6) wakes.feed(i, sh.x, sh.z, sh.h, sh.vs, sh.obj.userData.info.B / 2, sh.L);
     }
+    try { const M = ctx.api('boats').moving() || []; for (let i = 0; i < M.length; i++) wakes.feed(M[i].id, M[i].x, M[i].z, M[i].h, M[i].v, M[i].B / 2, M[i].L); } catch { /* r5-boats: סירה עם סקיפר */ }
     // הסירה של השחקן
     try {
       const Pl = ctx.api('player');
       if (Pl && Pl.mode && Pl.mode() === 'drive') {
         const vid = Pl.vehicle ? Pl.vehicle() : null;
-        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) wakeBoat = g.type; }
+        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) { const sp = ctx.api('vehicles').spec(g.type) || {}; wakeBoat = { L: sp.len || 6, B: sp.w || 2.5 }; } }
         if (wakeBoat) {
           const p = Pl.position();
           if (p && Number.isFinite(p.x) && isWater(p.x, p.z)) {
@@ -874,8 +875,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
             const dtw = Math.max(1e-3, E.now() - (wakeP.t || 0));
             const v = Math.min(40, d / dtw);
             wakeP.x = p.x; wakeP.z = p.z; wakeP.t = E.now();
-            const len = wakeBoat === 'yacht' ? 20 : wakeBoat === 'fishboat' ? 11 : 6;
-            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, len === 20 ? 2.6 : len === 11 ? 1.8 : 1.25, len);
+            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, wakeBoat.B / 2, wakeBoat.L);
           }
         }
       }

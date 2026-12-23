@@ -8,7 +8,7 @@ import { MODELS, CLASSES } from './catalog.js';
 
 export const PIER = { id: 'pier_0', x0: 840, x1: 936, z0: 1047.5, z1: 1052.5, y: 1.7 };
 export const GATE = { x: 934, z: 1050, heading: -Math.PI / 2 }; // הכניסה למזח מהיבשה (פונים מערבה)
-export const DESK = { x: 921.5, z: 1050 };                      // דלפק המכירות של חנות הסירות
+export const DESK = { x: 917.6, z: 1050 };                      // דלפק המכירות של חנות הסירות
 export const FUEL = { x: 843.5, z: 1046, r: 11 };               // תחנת הדלק: סירה שעוצרת בטווח r
 export const FINGER = 0.7;                                      // רוחב אצבע (מ')
 export const GAP = 0.9;                                         // המרווח בין הירכתיים למזח

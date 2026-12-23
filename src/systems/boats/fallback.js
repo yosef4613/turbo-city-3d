@@ -1,6 +1,6 @@
 // חנות הסירות — גרסת הגיבוי: בלי חנות ובלי סירות. אותו api (החוזה). השמירה נשמרת כמו שהיא, כדי שהסירות לא יאבדו.
 import { BOATS_API } from './lazy.js';
-const LIST = new Set(['models', 'berths', 'show', 'owned']);
+const LIST = new Set(['models', 'berths', 'show', 'owned', 'moving']);
 const OBJ = new Set(['buy', 'sell', 'refuel', 'order', 'tryBoat']);
 export default function create() {
   let kept = {};
