@@ -21,13 +21,13 @@ const inside = (E) => { const RM = roomsOf(E); return RM && RM.building() === ID
 const doorAt = (E, id) => { const RM = roomsOf(E); return RM ? RM.door(ID, id) : null; };
 // 'off' — אין פנים (ממשיכים מבחוץ) · 'out' — עוד בחוץ · 'in' — בפנים
 function gate(M, st, E, door, dt) {
-  const RM = roomsOf(E), g = st.gate || (st.gate = { was: 'out', ent: 0, idle: 0, off: false });
-  if (!RM) return 'off';
+  const RM = roomsOf(E), g = st.gate || (st.gate = { was: 'out', ent: 0, idle: 0, off: !!M.noRooms });
+  if (!RM) { g.off = true; return 'off'; }
   const s = RM.state();
-  if (s === 'in') { g.was = s; g.ent = g.idle = 0; g.off = false; return RM.building() === ID ? 'in' : 'out'; }
+  if (s === 'in') { g.was = s; g.ent = g.idle = 0; g.off = M.noRooms = false; return RM.building() === ID ? 'in' : 'out'; }
   if (g.off) return 'off';
-  if (s === 'entering') { g.was = s; if ((g.ent += dt) > ENTER_MAX) { g.off = true; M.dirty = true; } return 'out'; }
-  if (g.was === 'entering') { g.off = true; M.dirty = true; return 'off'; } // הכניסה נכשלה
+  if (s === 'entering') { g.was = s; if ((g.ent += dt) > ENTER_MAX) { g.off = M.noRooms = true; M.dirty = true; } return 'out'; }
+  if (g.was === 'entering') { g.off = M.noRooms = true; M.dirty = true; return 'off'; } // הכניסה נכשלה — גם השלבים הבאים של המשימה מבחוץ
   g.was = s;
   const p = E.pos(), d = RM.door(ID, door);
   g.idle = p.mode === 'foot' && D(p, d) < 2.6 && !wanted(E) ? g.idle + dt : 0;
@@ -38,19 +38,20 @@ const wanted = (E) => { try { return (E.api('police').wanted() || 0) > 0; } catc
 const doorTarget = (E, id, label) => { const d = doorAt(E, id); return d ? { x: d.x, z: d.z, radius: 1.5, label } : null; };
 
 // ---------- בתוך המבנה ----------
-const rootOf = (R) => R.groupOf(0).parent.parent;
-const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 // מצלמת סצנה: from/look — [x, y, z] בחדר (y מהרצפה של הקומה). מצלמת הפנים מכבדת את player.cameraCut (shared/interior_cam.js)
 function cut(E, R, from, look, fov = 46) {
-  const y0 = R.plan.storeys[R.st.si].y, g = rootOf(R);
-  g.localToWorld(_a.set(from[0], from[1] + y0, from[2])); g.localToWorld(_b.set(look[0], look[1] + y0, look[2]));
-  player(E).cameraCut({ x: _a.x, y: _a.y, z: _a.z, lx: _b.x, ly: _b.y, lz: _b.z, fov, duration: 999, then: 'hold' });
+  const a = R.world3(...from, R.st.si), b = R.world3(...look, R.st.si);
+  player(E).cameraCut({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov, duration: 999, then: 'hold' });
 }
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 // shot — { a, b, la, lb, sec, fov }: תזוזה איטית מ-a ל-b (המבט מ-la ל-lb). t — שניות מתחילת השוט
 function dolly(E, R, s, t) { const k = smooth(t / (s.sec || 6)); cut(E, R, mix(s.a, s.b || s.a, k), mix(s.la, s.lb || s.la, k), s.fov); }
-// רץ בכל צעד של המבנה, לפני שהדמויות והמצלמה מתעדכנות (R.B — עותק של הביקור הזה, משתחרר ביציאה)
-function onStep(R, fn) { const prev = R.B.step; R.B.step = (r, dt) => { if (prev) prev.call(R.B, r, dt); fn(dt); }; }
+// רץ בכל צעד של המבנה, לפני שהדמויות והמצלמה מתעדכנות. R — של הביקור הזה; R.B נשאר בזיכרון בין הביקורים, ולכן נעטף פעם אחת
+function onStep(R, fn) {
+  const B = R.B, prev = B.step;
+  if (!B.storyStep) { B.storyStep = true; B.step = (r, dt) => { if (prev) prev.call(B, r, dt); if (r.story) for (const f of r.story) f(dt); }; }
+  (R.story = R.story || []).push(fn);
+}
 // יוסף עומד / יושב במקום קבוע בזמן סצנה (גם כשמזיזים את העכבר)
 function pinTick(R) { const p = R.pin; if (!p) return; R.st.yaw += wrap(p.yaw - R.st.yaw) * 0.12; R.st.pitch = -0.05; if (!R.st.seated) { R.st.x += (p.x - R.st.x) * 0.08; R.st.z += (p.z - R.st.z) * 0.08; } }
 function hold(E, R, pin) { R.locked = true; R.pin = pin || null; if (!R.pinOn) { R.pinOn = true; onStep(R, () => pinTick(R)); } cine(true); }
@@ -64,19 +65,17 @@ function talkSync(E, R, w, map) {
   w.spk = who;
   for (const [ch, P] of Object.entries(map)) if (P) R.people.talk(P, ch === who, ch === who ? { x: R.st.x, z: R.st.z } : null);
 }
-// טבעת על הרצפה: לאן הולכים. אותו חומר כמו צל המגע של הדמויות (kit_people.js) — בלי תוכנית חדשה לכרטיס המסך
+// טבעת על הרצפה: לאן הולכים (חומר פשוט של three, בלי שיידר משלנו)
 function ring(R, x, z, si = 0, on = true) {
   if (!on) { if (R.ringMe) R.ringMe.visible = false; return; }
   if (!R.ringMe) {
-    const g = new THREE.RingGeometry(0.42, 0.62, 30).rotateX(-PI / 2), n = g.attributes.position.count, c = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) c.set([1, 0.72, 0.2, 1], i * 4);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 4));
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }); m.fog = false;
-    const me = new THREE.InstancedMesh(g, m, 1); me.setMatrixAt(0, new THREE.Matrix4()); me.frustumCulled = false; me.renderOrder = 1; me.layers.set(LAYER); me.name = 'story-ring';
-    rootOf(R).add(me); R.ringMe = me;
+    const m = new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.85, depthWrite: false }); m.fog = false;
+    const me = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 30).rotateX(-PI / 2), m); me.renderOrder = 1; me.name = 'story-ring'; me.userData.shadow = false; me.userData.tcShadowSet = true;
+    R.ringMe = me;
     onStep(R, () => { const k = 1 + 0.09 * Math.sin(R.t() * 4); me.scale.set(k, 1, k); });
   }
-  R.ringMe.visible = true; R.ringMe.position.set(x, R.plan.storeys[si].y + 0.03, z);
+  if (R.ringSi !== si) { R.remove(R.ringMe); R.ringSi = si; R.add(R.ringMe, { x, y: 0.03, z, storey: si }); }
+  R.ringMe.visible = true; R.ringMe.position.set(x, 0.03, z);
 }
 // מישהו מוביל: הולך מנקודה לנקודה, ומחכה כשיוסף נשאר מאחור
 function lead(R, L, dt) {
@@ -93,7 +92,7 @@ const WAY = [[25.7, -4.6], [25.6, -10.4], [24.8, -14], [24.6, -18], [27.6, -23.6
 const W7 = {
   walk: { a: [31.35, 1.75, -23.7], b: [31.3, 1.6, -24.3], la: [29.5, 0.95, -26.0], sec: 3, fov: 54 },
   bed: { a: [29.35, 1.7, -24.6], b: [29.4, 1.6, -25.0], la: [29.85, 0.8, -28.0], sec: 4, fov: 48 },
-  'm07.13': { a: [30.3, 1.62, -25.6], b: [30.0, 1.6, -25.5], la: [28.65, 1.4, -27.3], sec: 7, fov: 40 },
+  'm07.13': { a: [29.1, 1.62, -24.7], b: [29.0, 1.6, -25.0], la: [28.75, 1.42, -27.0], sec: 7, fov: 40 },
   'm07.14': { a: [29.35, 1.62, -25.9], b: [29.45, 1.5, -26.3], la: [29.95, 0.68, -28.5], sec: 8, fov: 38 },
   'm07.15': { a: [31.0, 1.75, -24.6], b: [30.7, 1.7, -24.2], la: [29.0, 1.1, -27.0], sec: 7, fov: 50 },
 };
@@ -102,7 +101,8 @@ function ward(M, s, st, E, R) {
   const w = (st.w = { R, t: 0, ph: 'push', ready: false, hy: R.st.yaw, shT: 0, lead: null });
   ui(E).fade(true, 0); // הדמויות נבנות מאחורי ההחשכה של הדלת
   const src = R.props.wheelchair;
-  w.chair = src.clone(); w.chair.visible = true; src.parent.add(w.chair);
+  w.chair = src.clone(); w.chair.visible = true; R.add(w.chair, { x: R.st.x, y: 0, z: R.st.z - 0.74, storey: 0 });
+  R.pulse('er6', 0);
   const x = R.st.x, z = R.st.z, mk = (d) => R.addPerson(d).catch(() => null);
   Promise.all([mk({ id: 'm07_menashe', char: 'menashe', room: 'bay', at: { x, z: z - 0.72, yaw: 0, sit: true } }), mk({ id: 'm07_shmuel', char: 'shmuel', room: 'bay', at: [x - 1.3, z + 0.1, 0] })])
     .then(([a, b]) => { w.men = a; w.shm = b; if (b) b.hold = true; w.ready = true; });
@@ -125,7 +125,7 @@ function chairStep(w, R, dt) {
     if (free(q.x, q.z, hy)) w.ok = { x: q.x, z: q.z, hy };
     w.hy = hy; w.cx = q.x + Math.sin(hy) * 0.74; w.cz = q.z - Math.cos(hy) * 0.74;
   } else if (w.park) { const k = Math.min(1, dt * 3.5); w.cx += (w.park[0] - w.cx) * k; w.cz += (w.park[1] - w.cz) * k; w.hy += wrap(w.park[2] - w.hy) * k; }
-  w.chair.position.set(w.cx, 0, w.cz); w.chair.rotation.y = -w.hy;
+  w.chair.position.set(w.cx, 0, w.cz); w.chair.rotation.set(0, -w.hy, 0); // set: העתק של רשת מסובבת מקבל x ו-z של 180°, ורק y לא מספיק
   const P = w.men;
   if (P && w.sit !== false) { P.x = w.cx + Math.sin(w.hy) * 0.02; P.z = w.cz - Math.cos(w.hy) * 0.02; P.yaw = w.hy; P.y = 0.04; P.roomNow = R.room(); }
 }
@@ -157,7 +157,7 @@ function wardTick(M, s, st, E, dt) {
   if (w.ph === 'bed') { // קם מהכיסא, ומעבר שוט — כבר שוכב במיטה
     if (w.t < 2.7) dolly(E, R, W7.walk, w.t); else dolly(E, R, W7.bed, w.t - 2.7);
     if (!w.up && w.t > 1.4 && w.men) { w.up = true; w.sit = false; w.men.roomNow = 'er'; R.people.place(w.men, { x: 29.75, z: -26.75, yaw: PI * 0.85 }, 'stand'); E.play('pickup'); }
-    if (!w.laid && w.t > 2.7) { w.laid = true; R.pin = FROM_BED; R.st.x = FROM_BED.x; R.st.z = FROM_BED.z; w.cx = 30.95; w.cz = -24.7; w.hy = 0.5; w.park = null; if (w.men) { w.sit = false; w.men.roomNow = 'er'; R.people.place(w.men, BED); } if (w.shm && !w.shm.path) w.shm.faceT = { x: BED.x, z: BED.z }; const m = w.lead && w.lead.P; if (m && m.anim.gesture) m.anim.gesture('nod', 1.6); }
+    if (!w.laid && w.t > 2.7) { w.laid = true; R.pulse('er6', 96); R.pin = FROM_BED; R.st.x = FROM_BED.x; R.st.z = FROM_BED.z; w.cx = 30.95; w.cz = -24.7; w.hy = 0.5; w.park = null; if (w.men) { w.sit = false; w.men.roomNow = 'er'; R.people.place(w.men, BED); } if (w.shm && !w.shm.path) w.shm.faceT = { x: BED.x, z: BED.z }; const m = w.lead && w.lead.P; if (m && m.anim.gesture) m.anim.gesture('nod', 1.6); }
     if (w.t > 4.3) { w.ph = 'talk'; w.t = 0; M.outro = true; E.say(M, { kind: 'scene', lines: (M.def.outro || {}).lines || [] }, () => { w.over = w.t; }); }
     return 'wait';
   }
@@ -167,7 +167,7 @@ function wardTick(M, s, st, E, dt) {
   dolly(E, R, W7[w.shot] || W7.bed, w.shot ? w.t - w.shT : 4);
   talkSync(E, R, w, { shmuel: w.shm, menashe: w.men });
   if (w.over == null || w.t < w.over + 0.7) return 'wait';
-  w.ph = 'done'; st.wardDone = true; letGo(E, R); R.goal = null;
+  R.pulse('er6', 72); w.ph = 'done'; st.wardDone = true; letGo(E, R); R.goal = null;
   return 'done';
 }
 const m07s5 = {
@@ -199,8 +199,9 @@ const m07s5 = {
   target(M, s, st, E) { return st.w ? false : st.ph === 'push' && st.gate && !st.gate.off ? doorTarget(E, 'er', 'המיון') : null; },
   exit(M, s, st, E) {
     const w = st.w;
+    if (st.ph !== 'inside') dropPerson(E, 'menashe'); // נכשל / נטען באמצע: לא נשאר יושב ליד הדלת ("נסה שוב" מציב אותו מחדש)
     if (!w) return;
-    if (st.wardDone) { dropPerson(E, 'menashe'); dropPerson(E, 'shmuel'); } else { letGo(E, inside(E) === w.R ? w.R : null); ui(E).fade(false, 200); if (w.ph === 'push') { w.ph = 'left'; ring(w.R, 0, 0, 0, false); } }
+    if (st.wardDone) { dropPerson(E, 'shmuel'); } else { letGo(E, inside(E) === w.R ? w.R : null); ui(E).fade(false, 200); if (w.ph === 'push') { w.ph = 'left'; ring(w.R, 0, 0, 0, false); } }
   },
 };
 
@@ -208,7 +209,7 @@ const m07s5 = {
 const MEN = [-10, -5.2], LIFT = [-24.8, -14], LOBBY = [-3.9, -6.6], UP = { x: -19.4, z: -13.8, yaw: PI / 2 };
 const SEAT = { x: -11.75, z: -5.42, yaw: 2.35, seatH: 0.54, outX: -9.4, outZ: -7.2 }, BY = [-8.75, -6.9, -2.5];
 const W10 = {
-  hello: { a: [-9.1, 1.55, -8.3], b: [-9.5, 1.45, -7.7], la: [-10, 1.0, -5.2], sec: 2, fov: 46 },
+  hello: { a: [-11.9, 1.5, -7.35], b: [-11.6, 1.42, -7.0], la: [-9.9, 1.0, -5.2], sec: 2, fov: 46 },
   two: { a: [-8.9, 1.6, -4.55], b: [-9.1, 1.5, -4.5], la: [-11, 0.95, -5.6], sec: 3, fov: 52 },
   ship: { a: [-6.7, 1.42, -8.9], b: [-6.25, 1.25, -8.6], la: [-5.42, 1.08, -8.3], sec: 4, fov: 40 },
   'm10.06': { a: [-9.7, 1.45, -4.55], b: [-9.95, 1.4, -4.65], la: [-11.75, 1.15, -5.45], sec: 4, fov: 40 },
@@ -288,11 +289,14 @@ function say10(st, E) {
 }
 const camNear = (E, v) => { const c = E.api('render').camera && E.api('render').camera(); if (c && c.near !== v) { c.near = v; c.updateProjectionMatrix(); } };
 // הסצנה של "הנשר" (ch2_legend.js) מסיימת בחזרה לעיר — כאן חוזרים אל החדר
-function backToRoom(E) { E.api('render').setInterior(LAYER); player(E).setControlEnabled(false); camNear(E, 0.06); }
+function backToRoom(E) { E.api('render').setInterior(LAYER); player(E).setControlEnabled(false); camNear(E, 0.06); cine(true); }
 const release10 = (E) => { const R = inside(E); if (R && R.m10 && R.m10.stage === 'sit') { letGo(E, R); R.m10.stage = 'free'; } };
 
 const m10s2 = {
-  enter(M, s, st) { st.v = { t: 0 }; },
+  enter(M, s, st, E) {
+    st.v = { t: 0 };
+    if (!M.lastCar) { const p = E.pos(), V = E.api('vehicles'); M.lastCar = (V.nearest && V.nearest(p.x, p.z, 60, (v) => v.driver !== 'ai' && v.kind !== 'boat')) || null; } // אחרי טעינה: הרכב שחונה כאן יחכה בתצפית
+  },
   tick(M, s, st, E, dt) {
     if (!st.here) { if (!visit(M, s, st, E, dt)) return 'wait'; st.here = true; st.req = undefined; st.tale = 0; M.stepT = 0; M.dirty = true; return null; }
     const R = inside(E);
@@ -349,10 +353,8 @@ const cakeOf = (st) => (st.rp && st.rp.list ? st.rp.list.find((q) => q.state ===
 function lobby5(M, s, st, E, R) {
   const c = (st.c = { R, t: 0 }), h = cakeOf(st);
   if (h) h.group.traverse((o) => o.layers.enable(LAYER)); // העוגה שביד נראית גם בפנים
-  const info = (typeof R.B.actions === 'function' ? R.B.actions(R) : []).find((a) => a.id === 'info');
-  R.removeAction('info');
-  c.off = () => { R.removeAction('m05_cake'); if (info) R.addAction(info); ring(R, 0, 0, 0, false); R.goal = null; };
-  R.addAction({ id: 'm05_cake', room: 'lobby', at: [0.3, -7.1], r: 1.7, text: 'להניח את העוגה על הדלפק', run: () => { c.put = true; } });
+  c.off = () => { R.removeAction('m05_cake'); ring(R, 0, 0, 0, false); R.goal = null; };
+  R.addAction({ id: 'm05_cake', room: 'lobby', at: [0.3, -7.1], r: 1.7, first: true, text: 'להניח את העוגה על הדלפק', run: () => { c.put = true; } });
   ring(R, 0.3, -7.1, 0); R.goal = { x: 0.3, z: -7.1, act: 'm05_cake' };
   M.dirty = true;
 }
@@ -379,7 +381,7 @@ const m05s5 = {
     HOOK_PUT(E); st.letPut = false;
     if (h.state !== 'placed') { c.put = false; return null; }
     c.off(); c.done = true; c.t = 0;
-    R.groupOf(0).add(h.group); h.group.position.set(...DESK); h.group.rotation.set(0, 0.2, 0); h.group.traverse((o) => { o.layers.enable(LAYER); o.visible = true; });
+    h.group.removeFromParent(); h.group.rotation.set(0, 0, 0); R.add(h.group, { x: DESK[0], y: DESK[1], z: DESK[2], yaw: 0.2, storey: 0 });
     hold(E, R, { x: 0.3, z: -7.0, yaw: 0 }); const P = R.people.get('reception'); if (P) { P.faceT = { x: 0.3, z: -7 }; if (P.anim.gesture) P.anim.gesture('thanks', 1.8); }
     return 'wait';
   },

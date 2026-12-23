@@ -325,7 +325,6 @@ export function createRescue({ exitNow }) {
   function legitLock() {
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
-    try { const P = A('player'); if (P.puppetOn && P.puppetOn()) return 'home'; } catch { /* */ } // כל מבנה עם פנים (city/rooms, הטרמינל, הקניון, המוסך): השליטה בידי המבנה
     try {
       const U = A('ui');
       if (U.cinematic && U.cinematic()) return 'cinematic';
