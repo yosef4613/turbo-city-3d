@@ -47,7 +47,7 @@ const exhibitItems = [], exhibitAnchors = {};
 for (const [id, deg, r, w, d, h, lookY, dist] of RING) {
   const { x, z } = polar(deg, r), ry = facing(x, z);
   const it = F('x_' + id, 'exhibit_' + id, x, z, w, d, h, ry, { exhibit: id });
-  const stand = local(it, -(w / 2 - 0.6), d / 2 + 0.45);
+  const stand = local(it, -(w / 2 + 0.75), d / 2 - 0.1);   // לצד התצוגה, כדי לא להסתיר אותה
   const view = local(it, 0, d / 2 + dist);
   exhibitItems.push(it, F('stand_' + id, 'exhibit_stand', stand.x, stand.z, 1, 0.45, 1.25, ry, { exhibit: id, art: ['sign', { id }], buttons: EXHIBITS[id].ops.length }));
   EXHIBIT_PLAN[id] = { id, deg, item: it.id, box: { x, z, w, d, h, ry }, anchor: id, lookY, view };
@@ -57,7 +57,7 @@ for (const [id, deg, r, w, d, h, lookY, dist] of RING) {
 /* ---------- המרכז: מודל כוכבי הלכת תלוי, ומתחתיו עיגול ישיבה ---------- */
 export const ORRERY = {
   x: CENTER.x, z: CENTER.z, y: 6.3, sunR: 1.15,
-  orbit: [2, 2.8, 3.6, 4.4, 5.7, 7.5, 9.2, 10.4],       // רדיוס המסלול בתצוגה (לא בקנה מידה)
+  orbit: [2, 2.8, 3.7, 4.6, 6, 8.1, 9.9, 11.2],       // רדיוס המסלול בתצוגה (לא בקנה מידה)
   size: (km) => +(0.09 + 0.55 * Math.sqrt(km / 142984)).toFixed(3),
   ring: [1.35, 1.9],                                     // הטבעת של שבתאי, ביחס לרדיוס שלו
   wireY: 9.5,
@@ -74,7 +74,7 @@ export const ITEMS = [
   ...benches,
   F('planet_console', 'planet_console', consoleAt.x, consoleAt.z, 1.4, 0.6, 1.1, P, { exhibit: 'planets', art: ['planetScreen', {}], live: 'planets', buttons: 3 }),
   F('planet_sign', 'sign_post', consoleAt.x - 1.5, consoleAt.z, 0.9, 0.2, 1.4, P, { art: ['sign', { id: 'planets' }] }),
-  F('orrery', 'orrery', CENTER.x, CENTER.z, 21.4, 21.4, 1.6, 0, { hang: true, y: 5.5, live: 'orrery' }),
+  F('orrery', 'orrery', CENTER.x, CENTER.z, 23, 23, 1.6, 0, { hang: true, y: 5.5, live: 'orrery' }),
   F('rug_center', 'round_rug', CENTER.x, CENTER.z, 12.4, 12.4, 0.02, 0, { flat: true, color: PAL.night, trim: PAL.gold }),
   F('rug_entry', 'rug', 0, 6.5, 4, 8, 0.02, 0, { flat: true, color: PAL.teal, trim: PAL.gold }),
   // ---------- ליד הכניסה ----------

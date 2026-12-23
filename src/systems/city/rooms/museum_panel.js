@@ -27,7 +27,7 @@ export function isOn(id, op, s) {
 export const opsOf = (id) => EXHIBITS[id].ops.concat(EXHIBITS[id].more || []).map(([op, label]) => ({ op, label }));
 
 const FN = 'Rubik,Assistant,Heebo,"Arial Hebrew",Arial,sans-serif', CSS = `
-.mzp{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:51;width:min(980px,94vw);direction:rtl;font-family:${FN};color:#fff;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+.mzp{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:51;width:min(960px,calc(100vw - 350px));direction:rtl;font-family:${FN};color:#fff;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 .mzp.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .mzp .c{background:rgba(12,30,42,.93);border-radius:16px;box-shadow:0 10px 36px rgba(0,0,0,.45);overflow:hidden;border-top:6px solid var(--k)}
 .mzp .h{display:flex;align-items:center;gap:14px;padding:9px 18px 3px}

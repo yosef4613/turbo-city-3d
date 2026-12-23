@@ -8,7 +8,7 @@ import { EXHIBITS, EXHIBIT_IDS, PEOPLE_LINES, CARD, SIGNS } from './museum_text.
 import { furnisher, pt, at, art, sheet, sheetStep, effects } from './civic_build.js';
 import { roles } from './kit_people.js';
 import { OCC_UNIFORMS } from '../../../shared/interior_cam.js';
-import { hall, FURN, LAMPS, paintLight, X, P2, C, tintOf } from './museum_hall.js';
+import { hall, FURN, LAMPS, paintLight, skyDome, X, P2, C, tintOf } from './museum_hall.js';
 import { EX3, spots } from './museum_exhibits.js';
 import { createRig, bx, m } from './museum_rig.js';
 import { createPanel, cardPop } from './museum_panel.js';
@@ -21,7 +21,7 @@ const FRAME = Object.fromEntries(Object.values(D.EXHIBIT_PLAN).map((e) => { cons
 const toKit = (id, x, z) => { const f = FRAME[id], c = Math.cos(f.yaw), s = Math.sin(f.yaw); return { x: f.x + x * c - z * s, z: f.z + x * s + z * c }; };
 const aim = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
 /** איפה יוסף עומד בזמן ההפעלה: ליד עמדת הכפתורים, בצד התמונה */
-const standOf = (id) => { const b = D.EXHIBIT_PLAN[id].box, pl = id === 'planets', q = pl ? toKit(id, 0, 7.4) : toKit(id, -(b.w / 2 - 0.6), b.d / 2 + 1.25); return { ...q, yaw: aim(q, pl ? toKit(id, 0, 0) : toKit(id, -(b.w / 2) + 1.2, 0)) }; };
+const standOf = (id) => { const b = D.EXHIBIT_PLAN[id].box, pl = id === 'planets', q = pl ? toKit(id, 0, 7.4) : toKit(id, -(b.w / 2 + 0.8), b.d / 2 + 0.75); return { ...q, yaw: aim(q, pl ? toKit(id, 0, 0) : toKit(id, -(b.w / 2) + 0.6, 0)) }; };
 
 // ---------- בנייה ----------
 let rig = null;
@@ -47,7 +47,7 @@ const DRAW = {
 const pose = (R, id) => L.pose(R.museum, id);
 function screenState(R, name, ex) { const s = R.museum.x[ex], p = pose(R, ex); return name === 'ammeter' ? { I: p.I, mode: s.mode, fuse: s.fuse, main: s.main } : name === 'loadBoard' ? { load: s.load, broke: s.broke, off: s.off } : { stroke: p.stroke }; }
 
-const storeys = [{ id: 'g', y: 0, h: D.DRUM_H, rooms: [{ id: 'hall', name: D.ROOMS[0].name, r: [-29.2, -59.2, 29.2, 0], h: D.DRUM_H, ceil: null, dado: null, rail: null, base: null, noWall: ['n', 's', 'e', 'w'], floor: X.floor, wall: X.cream, light: 0.86, lamps: LAMPS }], doors: [{ at: [0, 0], w: 3.5, h: 3, kind: 'slide' }] }];
+const storeys = [{ id: 'g', y: 0, h: D.DRUM_H, rooms: [{ id: 'hall', name: D.ROOMS[0].name, r: [-29.2, -59.2, 29.2, 0], h: D.DRUM_H, ceil: null, dado: null, rail: null, base: null, noWall: ['n', 's', 'e', 'w'], floor: X.floor, wall: X.cream, light: 1, lamps: LAMPS }], doors: [{ at: [0, 0], w: 3.5, h: 3, kind: 'slide' }] }];
 const exhibitR = (e) => Math.hypot(e.box.x - D.CENTER.x, e.box.z - D.CENTER.z);
 const before = { hall(K) { rig = createRig(460); rig.frame('world', 0, 0, 0); hall(K); } };
 const after = { hall(K) {
@@ -136,6 +136,7 @@ export default (place) => ({
   start(R) {
     R.museum = L.load(R.mem.state); R.demo = {}; R.own = null; const S = R.plan.storeys[0], root = R.props.museumRoot.parent; paintLight(S);
     R.rig = rig; for (const me of rig.build(R.U, { uLight: { value: S.light.tex }, uLRect: { value: S.light.rect }, uStorey: { value: new R.THREE.Vector2(0, S.h) }, uHor: { value: S.horizon } }, LAYER)) root.add(me); R.props.museumRoot.removeFromParent();
+    R.sky = skyDome(R.THREE, R.U); R.sky.layers.set(LAYER); Object.assign(R.sky.userData, { shadow: false, tcShadowSet: true }); root.add(R.sky);
     for (let i = 0; i < NCF; i++) rig.set('cf' + i, { off: 1 });
     for (let i = 0; i < 60; i++) R.museum = L.step(R.museum, 0.1, null).st; for (const id of EXHIBIT_IDS) EX3[id].pose(rig, pose(R, id), R.museum.x[id], 0); rig.flush();
     R.toWorld = (p) => ({ x: place.x + p.x, y: place.y + (p.y || 0), z: place.z + p.z });
@@ -158,5 +159,5 @@ export default (place) => ({
     rig.flush(); if ((R.sv = (R.sv || 0) + dt) > 2) { R.sv = 0; save(R); }
   },
   frame(R) { if (!R.panel) { R.pOn = undefined; return; } const on = (R.call('core', 'mode') || 'play') === 'play'; if (on !== R.pOn) { R.pOn = on; R.panel.show(on); } },
-  stop(R) { if (!R.museum) return; if (R.panel) { R.panel.close(); R.panel = null; } if (R._sheet) R._sheet.close(true); R.museum = L.leave(R.museum); save(R); if (R.rig) { R.rig.dispose(); R.rig = null; } },
+  stop(R) { if (!R.museum) return; if (R.panel) { R.panel.close(); R.panel = null; } if (R._sheet) R._sheet.close(true); R.museum = L.leave(R.museum); save(R); if (R.sky) { R.sky.removeFromParent(); R.sky.userData.free(); R.sky = null; } if (R.rig) { R.rig.dispose(); R.rig = null; } },
 });

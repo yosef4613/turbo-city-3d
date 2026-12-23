@@ -66,12 +66,13 @@ function solidMat(U, US, tex) {
   mat.customProgramCacheKey = () => 'museum-rig-1';
   return mat;
 }
+// החיבור לתמונה קורה אחרי המרת הצבע למסך, לכן העוצמה נכתבת בחזקת 2.2: אלומה של 0.1 נראית 0.1 ולא 0.35
 function addMat(U, tex) {
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); mat.fog = false; mat.name = 'museum-glow';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uPart: { value: tex }, uExp: U.uExp });
     sh.vertexShader = PART_GLSL + 'attribute vec4 aTint; varying vec4 vC;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 pt; mat4 pM = partM(pt); transformed = (pM * vec4(position, 1.0)).xyz; vC = vec4(aTint.rgb * aTint.rgb * pt.rgb * pt.rgb, aTint.a * max(0.0, 1.0 + pt.a));');
-    sh.fragmentShader = 'uniform float uExp; varying vec4 vC;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vC.rgb * vC.a * uExp; diffuseColor.a = 1.0;');
+    sh.fragmentShader = 'uniform float uExp; varying vec4 vC;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = pow(vC.rgb * vC.a, vec3(2.2)) * uExp; diffuseColor.a = 1.0;');
   };
   mat.customProgramCacheKey = () => 'museum-glow-1';
   return mat;

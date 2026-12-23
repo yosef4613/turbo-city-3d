@@ -422,7 +422,7 @@ export function demoAct(st, id, op, arg) { const q = st.x[id], r = SIMS[id].act(
 /** השחקן ניגש לתצוגה: מתחילים מנקודת הפתיחה שכתובה בשלט, ומה שכבר גילה נשמר. הקורה והגלגלים ממשיכים מאיפה שהם, בלי קפיצה */
 export function begin(st, id) {
   const q = st.x[id], n = { ...SIMS[id].init(), flags: q.flags };
-  if (id === 'levers') Object.assign(n, { th: q.th, w: q.w }); if (id === 'water') Object.assign(n, q, { cork: null, corkT: 0 }); if (id === 'engine') Object.assign(n, { a: q.a, seen: q.seen }); if (id === 'gears') { const a = Math.ceil(q.a / QUARTER - 1e-6) * QUARTER; Object.assign(n, { a: q.a, to: a, turned: q.a - a }); } if (id === 'planets') Object.assign(n, q);
+  if (id === 'levers') Object.assign(n, { th: q.th, w: q.w }); if (id === 'water') Object.assign(n, q, { cork: null, corkT: 0, valve: 0 }); if (id === 'engine') Object.assign(n, { a: q.a, seen: q.seen }); if (id === 'gears') { const a = Math.ceil(q.a / QUARTER - 1e-6) * QUARTER; Object.assign(n, { a: q.a, to: a, turned: q.a - a }); } if (id === 'planets') Object.assign(n, q);
   return { ...st, x: { ...st.x, [id]: n } };
 }
 export const pose = (st, id) => SIMS[id].pose(st.x[id]);

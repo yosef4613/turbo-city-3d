@@ -76,17 +76,17 @@ const electric = {
     R.part('e_ser', (g) => { wire(g, loops.series[0].slice(2, 6)); wire(g, [[0.4, EY.bot], [2.42, EY.bot]]); }); R.part('e_par', (g) => { for (const x of EX.b) wire(g, [[x, EY.top], [x, EY.bot]]); wire(g, [[0.16, EY.top], [2.1, EY.top]]); wire(g, [[0.4, EY.bot], [2.1, EY.bot]]); });
     R.part('e_fuse', (g) => { g.rod([-0.14, 0, 0], [0.14, 0, 0], 0.045, F('#dff6ff', { gloss: 0.8 }), 10); g.rod([-0.1, 0, 0.05], [0.1, 0, 0.05], 0.012, HOT, 5); }); R.part('e_fuseX', (g) => { for (const s of [-1, 1]) g.rod([-0.12, -0.12 * s, 0.08], [0.12, 0.12 * s, 0.08], 0.03, F('#ff3b2a', { glow: 1 }), 6); });
     R.part('e_main', (g) => { bx(g, 0.15, 0, 0, 0.34, 0.05, 0.04, CHROME); g.rod([0.24, 0, 0], [0.24, 0, 0.16], 0.035, RED, 8); }); R.part('e_short', (g) => { wire(g, [[0, EY.top], [0, EY.bot]], F('#ff5a3c', { gloss: 0.4 }), 0.045); });
-    for (let i = 0; i < 3; i++) { R.part('e_b' + i, (g) => { g.cyl(0, 0.02, 0, 0.075, 0.075, 0.1, CHROME, 12); g.ball(0, 0.25, 0, 0.15, 0.17, 0.15, F('#fff3b8'), 16, 12); g.rod([-0.05, 0.12, 0], [-0.03, 0.27, 0], 0.01, DARK, 4); }); R.part('e_h' + i, (g) => halo(g, 0.62, F('#ffd45a')), 'add'); R.part('e_s' + i, (g) => { bx(g, 0.11, 0, 0, 0.26, 0.05, 0.05, CHROME); bx(g, 0.22, 0, 0.05, 0.07, 0.09, 0.07, BLUE, 0.01); }); }
-    for (let i = 0; i < 24; i++) R.part('e_d' + i, (g) => g.ball(0, 0, 0, 0.042, 0.042, 0.042, F('#7ff0ff', { glow: 1 }), 8, 6));
+    for (let i = 0; i < 3; i++) { R.part('e_b' + i, (g) => { g.cyl(0, 0.02, 0, 0.075, 0.075, 0.1, CHROME, 12); g.ball(0, 0.25, 0, 0.15, 0.17, 0.15, F('#fff3b8'), 16, 12); g.rod([-0.05, 0.12, 0], [-0.03, 0.27, 0], 0.01, DARK, 4); }); R.part('e_h' + i, (g) => halo(g, 0.6, F('#d9a030')), 'add'); R.part('e_s' + i, (g) => { bx(g, 0.11, 0, 0, 0.26, 0.05, 0.05, CHROME); bx(g, 0.22, 0, 0.05, 0.07, 0.09, 0.07, BLUE, 0.01); }); }
+    for (let i = 0; i < 24; i++) R.part('e_d' + i, (g) => g.ball(0, 0, 0, 0.055, 0.055, 0.055, F('#1f6cff', { glow: 0.9 }), 10, 7));
     R.part('e_buzz', (g) => { disc(g, 0, 0, 0, 0, 0.2, 0.12, YEL, 20, DARK); disc(g, 0, 0, 0.065, 0, 0.12, 0.02, DARK, 16); disc(g, 0, 0, 0.08, 0, 0.05, 0.02, GOLD, 12); }); R.part('e_ring', (g) => { for (const r of [0.28, 0.36, 0.44]) hoop(g, 0, 0, 0, r, 0.012, F('#ffb23a'), 20, 'xy', -0.6, 0.6, 3); }, 'add');
   },
   pose(R, p, s) {
     const par = p.mode === 'parallel'; R.set('e_ser', par ? { off: 1 } : {}); R.set('e_par', par ? {} : { off: 1 }); R.set('e_fuse', { x: EX.fuse, y: EY.top, z: 0.08, ...(p.fuse ? {} : { rz: 0.9, y: EY.top - 0.2 }) }); R.set('e_fuseX', p.fuse ? { off: 1 } : { x: EX.fuse, y: EY.top }); R.set('e_main', { x: EX.sw - 0.15, y: EY.top, z: 0.1, rz: p.main ? 0 : 0.85 }); R.set('e_short', p.shorted ? { x: EX.short, z: 0.03 } : { off: 1 });
-    EX.b.forEach((x, i) => { const b = p.bright[i]; R.set('e_b' + i, { x, y: EY.bulb, z: 0.03, tint: b > 0.02 ? '#ffffff' : '#c9c4b0', glow: b * 0.95 }); R.set('e_h' + i, b > 0.02 ? { x, y: EY.bulb + 0.25, z: 0.24, s: 0.6 + b * 0.6, glow: b - 1 } : { off: 1 }); R.set('e_s' + i, { x: x - 0.12, y: EY.bulb - 0.24, z: 0.04, rz: s.sw[i] ? 0 : 0.8 }); });
+    EX.b.forEach((x, i) => { const b = p.bright[i]; R.set('e_b' + i, { x, y: EY.bulb, z: 0.03, glow: b * 0.8, tint: b > 0.02 ? '#ffe07a' : '#c9c4b0' }); R.set('e_h' + i, b > 0.02 ? { x, y: EY.bulb + 0.25, z: 0.24, s: 0.6 + b * 0.4, glow: b * 0.75 - 1 } : { off: 1 }); R.set('e_s' + i, { x: x - 0.12, y: EY.bulb - 0.24, z: 0.04, rz: s.sw[i] ? 0 : 0.8 }); });
     const P = par ? loops.parallel : loops.series; for (let i = 0; i < 24; i++) { const k = i % P.length, path = P[k], l = len(path), cnt = 24 / P.length, on = s.main && s.fuse && (par ? p.bulbs[k] > 0 : p.bulbs[0] > 0), q = along(path, (((Math.floor(i / P.length) / cnt) * l + p.flow * (par ? 1.3 / 3 : 3)) % l + l) % l); R.set('e_d' + i, on ? { x: q[0], y: q[1], z: 0.05 } : { off: 1 }); }
     R.set('e_buzz', { x: EX.buzz + p.buzzShake * 1.5, y: 1.71, z: 0.02 }); R.set('e_ring', p.buzzing ? { x: EX.buzz, y: 1.71, z: 0.06, s: 1 + Math.abs(p.buzzShake) * 14 } : { off: 1 });
   },
-  view: { cam: [0.7, 2.15, 4.9], look: [0.1, 1.42, 0], fov: 50 },
+  view: { cam: [0.2, 2.1, 5.2], look: [0, 1.35, 0], fov: 50 },
 };
 
 // ===================== מים וגלים =====================
@@ -95,7 +95,7 @@ const wheelC = { x: 2.95, y: 1.18 };
 const water = {
   fixed(g, K, P) {
     base(g, 7.6, 1.4, 0.72, 'water'); const w = L.WATER.len, cx = WX + w / 2; // המכל: מסגרת, רצפת חול וחוף קטן בקצה
-    bx(g, cx, 0.78, 0, w + 0.24, 0.12, 1.06, PL('#dfeef4'), 0.02); bx(g, cx, 1.18, -0.5, w + 0.16, 0.86, 0.05, F('#d5f2fb')); for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) bx(g, cx + s * (w / 2 + 0.08), 1.2, z, 0.07, 0.92, 0.07, STEEL); for (const z of [-0.5, 0.5]) bx(g, cx, 1.65, z, w + 0.2, 0.05, 0.07, STEEL); bx(g, cx, 0.86, 0.5, w + 0.2, 0.05, 0.07, STEEL);
+    bx(g, cx, 0.78, 0, w + 0.24, 0.12, 1.06, PL('#dfeef4'), 0.02); bx(g, cx, 1.18, -0.5, w + 0.16, 0.86, 0.05, F('#bfe6f5')); for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) bx(g, cx + s * (w / 2 + 0.08), 1.2, z, 0.07, 0.92, 0.07, STEEL); for (const z of [-0.5, 0.5]) bx(g, cx, 1.65, z, w + 0.2, 0.05, 0.07, STEEL); bx(g, cx, 0.86, 0.5, w + 0.2, 0.05, 0.07, STEEL);
     g.quad([WX + w - 0.7, 0.86, 0.46], [WX + w, 0.86, 0.46], [WX + w, 1.42, -0.46], [WX + w - 0.7, 0.86, -0.46], [-0.6, 0.8, 0], PL('#f0d9a4'), [[0, 0], [0.7, 0], [0.7, 0.9], [0, 0.9]]);
     // גלגל המים: מכל עליון, צינור, אגן
     bx(g, wheelC.x, 0.82, 0, 1.5, 0.2, 1, PL('#dfeef4'), 0.02); bx(g, wheelC.x, 0.925, 0, 1.36, 0.02, 0.86, F('#5cc4ef', { glow: 0.3, gloss: 0.6 })); for (const z of [-0.36, 0.36]) { g.rod([wheelC.x, wheelC.y, z], [wheelC.x - 0.3, 0.9, z], 0.03, STEEL, 6); g.rod([wheelC.x, wheelC.y, z], [wheelC.x + 0.3, 0.9, z], 0.03, STEEL, 6); }
@@ -103,17 +103,17 @@ const water = {
     g.rod([2.2, 0.8, -0.42], [2.2, 2.02, -0.42], 0.03, STEEL, 6); g.cyl(2.2, 1.98, -0.42, 0.08, 0.08, 0.07, DARK, 12); if (K) K.glass(P.x, 0.88, P.z, w + 0.1, 0.76, P.yaw);
   },
   parts(R) {
-    for (let i = 0; i < WN; i++) R.part('w' + i, (g) => { g.quad([0, -1, 0.44], [1, -1, 0.44], [1, 0, 0.44], [0, 0, 0.44], [0, 0, 1], F('#2f9fdc', { glow: 0.35 }), [[0, 0], [1, 0], [1, 1], [0, 1]], [0.62, 0.62, 1, 1]); g.quad([0, 0, 0.44], [1, 0, 0.44], [1, 0, -0.46], [0, 0, -0.46], [0, 1, 0], F('#8fe0fb', { glow: 0.45, gloss: 0.5 }), [[0, 0], [1, 0], [1, 1], [0, 1]]); g.quad([0, -0.045, 0.446], [1, -0.045, 0.446], [1, 0.004, 0.446], [0, 0.004, 0.446], [0, 0, 1], F('#d8f8ff', { glow: 0.9 }), [[0, 0], [1, 0], [1, 1], [0, 1]]); });
+    for (let i = 0; i < WN; i++) R.part('w' + i, (g) => { g.quad([0, -1, 0.44], [1, -1, 0.44], [1, 0, 0.44], [0, 0, 0.44], [0, 0, 1], F('#1488d6', { glow: 0.12 }), [[0, 0], [1, 0], [1, 1], [0, 1]], [0.62, 0.62, 1, 1]); g.quad([0, 0, 0.44], [1, 0, 0.44], [1, 0, -0.46], [0, 0, -0.46], [0, 1, 0], F('#5cc8f2', { glow: 0.2, gloss: 0.4 }), [[0, 0], [1, 0], [1, 1], [0, 1]]); g.quad([0, -0.045, 0.446], [1, -0.045, 0.446], [1, 0.004, 0.446], [0, 0.004, 0.446], [0, 0, 1], F('#e8fbff', { glow: 0.7 }), [[0, 0], [1, 0], [1, 1], [0, 1]]); });
     R.part('w_pad', (g) => { bx(g, 0, 0.1, 0, 0.09, 0.86, 0.86, YEL, 0.02); g.rod([0, 0.5, 0], [0, 0.86, 0], 0.03, STEEL, 6); g.rod([0, 0.86, -0.42], [0, 0.86, 0.42], 0.035, RED, 8); });
     R.part('w_cork', (g) => { g.cyl(0, -0.08, 0, 0.13, 0.13, 0.17, F('#e2a05a'), 16, { bottom: true }); g.rod([0, 0.09, 0], [0, 0.46, 0], 0.012, DARK, 5); prism(g, [[0.01, 0.28], [0.24, 0.36], [0.01, 0.45]], -0.008, 0.008, RED); });
     R.part('w_wheel', (g) => { for (const z of [-0.26, 0.26]) { hoop(g, 0, 0, z, 0.5, 0.03, OAK, 20, 'xy'); hoop(g, 0, 0, z, 0.2, 0.025, OAKD, 14, 'xy'); } for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, c = Math.cos(a), s = Math.sin(a); g.quad([c * 0.2, s * 0.2, 0.27], [c * 0.55, s * 0.55, 0.27], [c * 0.55, s * 0.55, -0.27], [c * 0.2, s * 0.2, -0.27], [-s, c, 0], i ? OAK : RED, [[0, 0], [0.35, 0], [0.35, 0.5], [0, 0.5]]); g.quad([c * 0.55, s * 0.55, 0.27], [c * 0.2, s * 0.2, 0.27], [c * 0.2, s * 0.2, -0.27], [c * 0.55, s * 0.55, -0.27], [s, -c, 0], i ? OAKD : RED, [[0, 0], [0.35, 0], [0.35, 0.5], [0, 0.5]]); } g.rod([0, 0, -0.4], [0, 0, 0.4], 0.05, CHROME, 10); });
     R.part('w_jet', (g) => g.cyl(0, -1, 0, 0.05, 0.07, 1, F('#7fd8f7', { glow: 0.6 }), 10)); for (let i = 0; i < 6; i++) R.part('w_dr' + i, (g) => g.ball(0, 0, 0, 0.045, 0.06, 0.045, F('#c8f3ff', { glow: 0.8 }), 8, 6));
     R.part('w_tap', (g) => { for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; g.rod([0, 0, 0], [Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0], 0.025, RED, 6); } disc(g, 0, 0, 0, 0, 0.06, 0.08, RED, 12); });
-    R.part('w_lamp', (g) => g.ball(0, 0, 0, 0.13, 0.15, 0.13, F('#fff3b8'), 14, 10)); R.part('w_halo', (g) => halo(g, 0.6, F('#ffd45a')), 'add');
+    R.part('w_lamp', (g) => g.ball(0, 0, 0, 0.13, 0.15, 0.13, F('#fff3b8'), 14, 10)); R.part('w_halo', (g) => halo(g, 0.55, F('#d9a030')), 'add');
   },
   pose(R, p, s, t) {
     const y = p.surface; for (let i = 0; i < WN; i++) { const a = y[i] * WA, b = y[i + 1] * WA; R.set('w' + i, { x: WX + i * DX, y: WY + a, sx: DX, sy: WY + a - 0.86, k: (b - a) / DX }); }
-    R.set('w_pad', { x: WX + 0.05, y: WY + p.paddle * WA }); R.set('w_cork', p.cork ? { x: WX + p.cork.x, y: WY + p.cork.y * WA + 0.02, z: 0.12, rz: Math.sin(t * 2.2) * 0.12 } : { off: 1 });
+    R.set('w_pad', { x: WX + 0.05, y: WY + p.paddle * WA }); R.set('w_cork', p.cork ? { x: WX + p.cork.x, y: WY + p.cork.y * WA + 0.02, z: 0.2, s: 1.35, rz: Math.sin(t * 2.2) * 0.12 } : { off: 1 });
     R.set('w_wheel', { x: wheelC.x, y: wheelC.y + 0.42, rz: -p.wheel }); const v = p.valve; R.set('w_jet', v ? { x: wheelC.x + 0.42, y: 2.12, sx: 0.5 + v * 0.35, sz: 0.5 + v * 0.35, sy: 0.42 } : { off: 1 });
     for (let i = 0; i < 6; i++) { const k = (t * 1.3 + i / 6) % 1; R.set('w_dr' + i, v ? { x: wheelC.x + 0.5 + Math.sin(i * 2.4) * 0.12, y: 1.66 - k * k * 0.7, z: Math.cos(i * 1.7) * 0.2, s: 0.7 + v * 0.2 } : { off: 1 }); }
     R.set('w_tap', { x: 3.62, y: 1.5, z: -0.2, rz: (v * PI) / 2 }); R.set('w_lamp', { x: 2.2, y: 2.18, z: -0.42, glow: p.lamp, tint: p.lamp > 0.03 ? '#ffffff' : '#c9c4b0' }); R.set('w_halo', p.lamp > 0.03 ? { x: 2.2, y: 2.18, z: -0.2, glow: p.lamp - 1, s: 0.6 + p.lamp * 0.7 } : { off: 1 });
@@ -188,7 +188,7 @@ const engine = {
     R.set('n_spark', p.spark ? { x, y: HEAD - 0.2, z: 0.16, s: 1 + Math.sin(t * 40) * 0.15, rz: t * 3 } : { off: 1 }); R.set('n_flash', p.glow > 0.05 ? { x, y: HEAD - 0.3, z: 0.2, glow: p.glow - 1, s: 0.8 + p.glow * 0.4 } : { off: 1 });
     const inn = p.stroke === 0, out = p.stroke === 3; for (let i = 0; i < 6; i++) { const k = (((p.crank % PI) / PI) * 1.6 + i / 6) % 1; R.set('n_p' + i, inn ? { x: x - 1.5 + k * 1.25, y: HEAD + 0.28 - k * 0.22 - (k > 0.85 ? (k - 0.85) * 2 : 0), z: 0.17, s: 0.55, tint: '#6fc4ff' } : out ? { x: x + 1.42 + k * 0.6, y: HEAD + 0.28 + k * 0.5, z: 0.1, s: 0.6 + k, tint: '#a9b2b6' } : { off: 1 }); } void s;
   },
-  view: { cam: [0.55, 2.35, 4.75], look: [0.1, 1.62, 0], fov: 50 },
+  view: { cam: [0.4, 2.3, 5.9], look: [0, 1.5, 0], fov: 50 },
 };
 
 // ===================== אור וצבע =====================
@@ -244,26 +244,26 @@ const TY = L.BLOCK.tableY, workshop = {
 };
 
 // ===================== כוכבי הלכת =====================
-const O = D.ORRERY, TILT = 0.2, PB = [['#c9c0b4', '#b3a99c', '#a0958a'], ['#f6dc9a', '#efcf86', '#e0b868'], ['#ffffff', '#5fa8f0', '#4c98e8', '#63bb72', '#4c98e8', '#5fa8f0', '#ffffff'], ['#fff0e4', '#e47a50', '#d86a42', '#e47a50'], ['#ecc79c', '#d99f6c', '#f4dfc0', '#c8845a', '#f0cfa4', '#d99f6c', '#f4dfc0', '#d2935f'], ['#f2dfa8', '#e6cc88', '#f6e8c0', '#dcbc74', '#f2dfa8'], ['#aeeaec', '#98dfe2', '#aeeaec'], ['#7f9ff4', '#5f84ec', '#8fb0ff', '#5f84ec']];
+const O = D.ORRERY, TILT = 0.2, PK = 1.3, PB = [['#b9ae9f', '#9c9082', '#87796b'], ['#f7d27a', '#eec05c', '#dba53f'], ['#ffffff', '#3f92ec', '#2f80e0', '#4bb05c', '#2f80e0', '#3f92ec', '#ffffff'], ['#ffe6d4', '#e0602f', '#cc5226', '#e0602f'], ['#e8b074', '#cf8244', '#f2d3a6', '#b9683a', '#ecbf88', '#cf8244', '#f2d3a6', '#c47842'], ['#efcf7c', '#ddb657', '#f4deA0', '#cfa244', '#efcf7c'], ['#8fe0e4', '#6fd0d6', '#8fe0e4'], ['#5f86f2', '#3f68e2', '#7298fa', '#3f68e2']];
 const planets = {
   y: O.y, tilt: TILT, // המודל כולו נטוי: הקצה הקרוב לכניסה גבוה, וכך רואים את העיגולים מהדלת
   fixed(g, K, P, top) {
     const c = Math.cos(TILT), s = Math.sin(TILT), T = (r, a) => [Math.cos(a) * r, O.y + Math.sin(a) * r * s, Math.sin(a) * r * c]; // כאן Z אל הכניסה
-    O.orbit.forEach((r, i) => { const n = 40 + i * 6, mt = m('metal', i % 2 ? '#ffe09a' : '#f6c95a', { gloss: 0.6, glow: 0.35 }); for (let k = 0; k < n; k++) g.rod(T(r, (k / n) * TAU), T(r, ((k + 1) / n) * TAU), 0.03, mt, 4); });
+    O.orbit.forEach((r, i) => { const n = 40 + i * 6, mt = m('flat', i % 2 ? '#ffb81f' : '#f7a40a', { glow: 0.8 }); for (let k = 0; k < n; k++) g.rod(T(r, (k / n) * TAU), T(r, ((k + 1) / n) * TAU), 0.055, mt, 5); });
     g.rod([0, O.y + 1, 0], [0, top, 0], 0.07, GOLD, 10); g.ball(0, O.y + 1.5, 0, 0.22, 0.22, 0.22, GOLD, 14, 10); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.26, q = T(O.orbit[7], a); g.rod(q, [Math.cos(a) * 2, top - 0.6, Math.sin(a) * 2], 0.014, GOLD, 4); }
   },
   parts(R) {
     R.part('p_sun', (g) => { bandBall(g, O.sunR, [F('#ffd23a', { glow: 1 }), F('#ffc21f', { glow: 1 }), F('#ffdd55', { glow: 1 }), F('#ffb818', { glow: 1 }), F('#ffd23a', { glow: 1 })], 26, 20); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; for (const e of [0.35, -0.35]) if ((i + (e > 0)) % 2) g.rod([Math.cos(a) * 1.05, e, Math.sin(a) * 1.05], [Math.cos(a) * 1.5, e * 1.5, Math.sin(a) * 1.5], 0.035, HOT, 5); } });
-    R.part('p_glow', (g) => halo(g, 3.4, F('#ffb84a'), 28), 'add');
+    R.part('p_glow', (g) => halo(g, 3.4, F('#f2c96a'), 28), 'add');
     PLANETS.forEach((p, i) => {
-      const r = O.size(p.km); R.part('p' + i, (g) => { bandBall(g, r, PB[i].map((c) => F(c, { glow: 0.42, gloss: 0.3 })), 18, 14); if (i === 5) for (const [a, b, c] of [[1.3, 1.52, '#f4e0a8'], [1.56, 1.72, '#d8b878'], [1.75, 1.95, '#f0d9a0']]) { ringFlat(g, r * a, r * b, F(c, { glow: 0.45 })); } });
+      const r = O.size(p.km) * PK + 0.07; R.part('p' + i, (g) => { bandBall(g, r, PB[i].map((c) => F(c, { glow: 0.16, gloss: 0.3 })), 18, 14); if (i === 5) for (const [a, b, c] of [[1.25, 1.42, '#f4e0a8'], [1.45, 1.56, '#d8b878'], [1.59, 1.75, '#f0d9a0']]) { ringFlat(g, r * a, r * b, F(c, { glow: 0.3 })); } });
       R.part('p_a' + i, (g) => { g.rod([0, 0, 0], [1, 0, 0], 0.022, GOLD, 5); }); R.part('p_h' + i, (g) => hoop(g, 0, 0, 0, r + 0.28, 0.035, F('#ffffff', { glow: 1 }), 28, 'xy', 0, TAU, 5));
     });
     R.part('p_ptr', (g) => { g.cyl(0, 0, 0, 0.005, 0.16, 0.34, F('#ffffff', { glow: 1 }), 12); });
   },
   pose(R, p, s, t) {
     const c = Math.cos(TILT), sn = Math.sin(TILT); R.set('p_sun', { y: O.y, ry: t * 0.15 }); R.set('p_glow', { y: O.y, s: 1 + Math.sin(t * 1.3) * 0.03, rx: -0.12, z: 0.3 }); let sel = null;
-    PLANETS.forEach((q, i) => { const a = -p.angles[i], r = O.orbit[i], x = Math.cos(a) * r, z0 = Math.sin(a) * r, y = O.y + z0 * sn, z = z0 * c, on = p.sel === i, k = on ? 1.35 : 1; R.set('p' + i, { x, y, z, rx: -0.3, ry: t * 0.6, s: k, glow: on ? 0.25 : 0 }); R.set('p_a' + i, { x: 0, y: O.y, z: 0, sx: r, ry: -Math.atan2(z, x), rz: Math.atan2(y - O.y, Math.hypot(x, z)) }); R.set('p_h' + i, on ? { x, y, z, s: 1.2 + Math.sin(t * 4) * 0.06, rx: -0.35 } : { off: 1 }); if (on) sel = { x, y: y + O.size(q.km) * k + 0.35 + Math.sin(t * 3) * 0.08, z }; });
+    PLANETS.forEach((q, i) => { const a = -p.angles[i], r = O.orbit[i], x = Math.cos(a) * r, z0 = Math.sin(a) * r, y = O.y + z0 * sn, z = z0 * c, on = p.sel === i, k = on ? 1.35 : 1; R.set('p' + i, { x, y, z, rx: -0.3, ry: t * 0.6, s: k, glow: on ? 0.25 : 0 }); R.set('p_a' + i, { x: 0, y: O.y, z: 0, sx: r, ry: -Math.atan2(z, x), rz: Math.atan2(y - O.y, Math.hypot(x, z)) }); R.set('p_h' + i, on ? { x, y, z, s: 1.2 + Math.sin(t * 4) * 0.06, rx: -0.35 } : { off: 1 }); if (on) sel = { x, y: y + O.size(q.km) * PK * k + 0.35 + Math.sin(t * 3) * 0.08, z }; });
     R.set('p_ptr', sel || { off: 1 });
   },
   view: { cam: [0, 1.75, 17.4], look: [0, 5.1, 0], fov: 60 },
