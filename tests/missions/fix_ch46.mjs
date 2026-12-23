@@ -115,7 +115,7 @@ async function reset(x, z, heading = 0) {
 // ---------- ד) m20: G ביבשה במירוץ הסירות ----------
 {
   await reset(1414, 2195);
-  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(60); T.api('missions').start('m20', { force: true, from: 0 }); T.step(30); });
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(240); /* עד שהוא יושב ברכב */ T.api('missions').start('m20', { force: true, from: 0 }); T.step(30); });
   // שיחת הפתיחה קודם; ואז G
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (let i = 0; i < 90 && M.active() && M.active().intro; i++) T.step(20); T.step(20); T.input.tap('mission'); T.step(90); });
   { const s0 = await S(); ok('m20.s0: G — קופצים לכניסה של המרינה, ביבשה', s0.a && s0.a.stepId === 'm20.s0' && !s0.water && Math.hypot(s0.p.x - 975, s0.p.z - 1180) < 160, JSON.stringify({ p: s0.p, a: s0.a, retry: s0.retry })); }
