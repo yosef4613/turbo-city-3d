@@ -37,7 +37,7 @@ uniform float uOccR;
 `;
 // הרדיוס קטן ליד המצלמה (לא חותכים את הקיר שהמצלמה צמודה אליו) וליד השחקן (לא חותכים את מה שמולו);
 // בשוליים — דפוס שחמט (שקיפות חלקית), במרכז — חור מלא
-const occBody = (P, A, B, Rr) => /* glsl */`
+export const occBody = (P, A, B, Rr) => /* glsl */`
 if (${Rr} > 0.0) {
   vec3 oab = ${B} - ${A};
   float otq = clamp(dot(${P} - ${A}, oab) / max(dot(oab, oab), 1e-4), 0.0, 1.0);
