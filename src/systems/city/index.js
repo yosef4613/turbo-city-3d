@@ -1216,6 +1216,8 @@ export default function create() {
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
+      // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
+      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       stats.initMs = Math.round(performance.now() - t0);
       ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
