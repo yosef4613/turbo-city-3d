@@ -243,7 +243,7 @@ export function poster(g, w, h, s = {}) {
 
 /* ---------- מידות. n — כמה תאים באטלס; live — קנבס קטן נפרד שמצויר מחדש בזמן אמת ---------- */
 export const SIZES = {
-  sign: { fn: sign, w: 540, h: 465, n: 9 }, museumMap: { fn: museumMap, w: 512, h: 560, n: 1 }, entranceSign: { fn: entranceSign, w: 768, h: 165, n: 1 },
+  sign: { fn: sign, w: 508, h: 437, n: 9 }, museumMap: { fn: museumMap, w: 512, h: 560, n: 1 }, entranceSign: { fn: entranceSign, w: 768, h: 165, n: 1 },
   ticketSign: { fn: ticketSign, w: 256, h: 86, n: 1 }, prizeSign: { fn: prizeSign, w: 256, h: 86, n: 1 }, poster: { fn: poster, w: 270, h: 384, n: 3 },
   researcherCard: { fn: researcherCard, w: 360, h: 456, live: 'card' }, certificate: { fn: certificate, w: 384, h: 288, live: 'card' },
   ammeter: { fn: ammeter, w: 256, h: 171, live: 'electric' }, loadBoard: { fn: loadBoard, w: 384, h: 240, live: 'bridges' }, strokeScreen: { fn: strokeScreen, w: 320, h: 229, live: 'engine' }, planetScreen: { fn: planetScreen, w: 320, h: 229, live: 'planets' },
@@ -260,7 +260,7 @@ export function atlasPlan() {
 }
 /** כל הציורים בכל המצבים — לגיליון התצוגה ולבדיקה */
 export const SHEET = () => [
-  ...EXHIBIT_IDS.map((id) => ({ name: 'sign ' + id, w: 540, h: 465, draw: sign, state: { id } })),
+  ...EXHIBIT_IDS.map((id) => ({ name: 'sign ' + id, w: 508, h: 437, draw: sign, state: { id } })),
   { name: 'museumMap', w: 512, h: 560, draw: museumMap, state: {} }, { name: 'entranceSign', w: 768, h: 165, draw: entranceSign, state: {} }, { name: 'ticketSign', w: 256, h: 86, draw: ticketSign, state: {} }, { name: 'prizeSign', w: 256, h: 86, draw: prizeSign, state: {} },
   ...POSTERS.map((_, i) => ({ name: 'poster ' + i, w: 270, h: 384, draw: poster, state: { i } })),
   { name: 'card empty', w: 360, h: 456, draw: researcherCard, state: { stamps: {} } }, { name: 'card some', w: 360, h: 456, draw: researcherCard, state: { stamps: { levers: true, gears: true, light: true, planets: true } } }, { name: 'card full', w: 360, h: 456, draw: researcherCard, state: { stamps: Object.fromEntries(EXHIBIT_IDS.map((i) => [i, true])) } },

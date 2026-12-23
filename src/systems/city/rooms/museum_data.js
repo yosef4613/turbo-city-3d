@@ -133,7 +133,7 @@ export const PEOPLE = [
   { id: 'father_b', look: 'man', name: 'אבא', room: 'hall', ry: 0, pose: 'count', does: 'סופר סיבובים עם הבן', spots: spots([['gears', -1.6, 2.8, 45], ['light', 1.6, 2.6, 45]]) },
   { id: 'child_b', look: 'boy', name: 'ילד', room: 'hall', ry: 0, pose: 'jump', does: 'מסובב, מדליק ומתלהב', spots: spots([['gears', -2.6, 1.9, 45], ['light', 0.9, 2.2, 45]]) },
   { id: 'bachur_a', look: 'bachur', name: 'בחור', ...at('engine', 1.5, 1.9), pose: 'explain', does: 'מסביר לחברו את הדחיסה' },
-  { id: 'bachur_b', look: 'bachur', name: 'בחור', ...at('engine', -0.7, 2.7), pose: 'think', does: 'מסתכל על השסתומים ומגרד בראש' },
+  { id: 'bachur_b', look: 'bachur', name: 'בחור', ...at('engine', -2.1, 2.1), pose: 'think', does: 'מסתכל על השסתומים ומגרד בראש' },
 ];
 export const SEES = { hall: ['hall'] };
 

@@ -2,6 +2,7 @@
 // לכל תצוגה: init() → s · act(s, op, arg) → {s, say?, sound?} · step(s, dt) → s · pose(s) → מה הבונה מציב · done(s) → הגיע לתוצאה.
 // אף פונקציה לא משנה את המצב שקיבלה. s.flags — מה שהשחקן כבר גילה (נשמר).
 import { EXHIBITS, EXHIBIT_IDS, PLANETS, STROKES, CARD, PRISM_NAMES } from './museum_text.js';
+import { CENTER, RADIUS, OPENINGS } from './museum_data.js';
 
 export const G = 9.81, TAU = Math.PI * 2;
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -104,7 +105,7 @@ export const gears = {
    סוללה 9 וולט. שלוש נורות (18 אום) בטור או במקביל, זמזם (36 אום) במקביל לכולן, ונתיך 3 אמפר. */
 export const ELEC = { V: 9, rBatt: 0.5, rBulb: 18, rBuzz: 36, rShort: 0.1, fuseA: 3 };
 export function solve(s) {
-  const E = ELEC, zero = { I: 0, V: 0, bulbs: [0, 0, 0], power: [0, 0, 0], buzz: 0, short: 0, R: Infinity };
+  const E = ELEC, zero = { I: 0, V: 0, bulbs: [0, 0, 0], power: [0, 0, 0], buzz: 0, short: 0, R: null };
   if (!s.main || !s.fuse) return zero;
   let g = 0; const par = s.mode === 'parallel', closed = s.sw.every(Boolean);
   if (par) s.sw.forEach((on) => { if (on) g += 1 / E.rBulb; }); else if (closed) g += 1 / (3 * E.rBulb);
@@ -436,4 +437,11 @@ export function load(raw) {
   for (const id of list(r.stamps)) if (EXHIBIT_IDS.includes(id)) st.stamps[id] = true;
   st.prize = r.prize === true && stampCount(st) === EXHIBIT_IDS.length;
   return st;
+}
+
+/** רצפה: 0 בתוך האולם העגול ובמעבר הדלת, אחרת null */
+export function groundAt(x, z) {
+  if (Math.hypot(x - CENTER.x, z - CENTER.z) <= RADIUS) return 0;
+  const d = OPENINGS[0];
+  return Math.abs(x - d.c) <= d.w / 2 && z >= d.at[0] && z <= d.at[1] + 0.5 ? 0 : null;
 }

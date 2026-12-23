@@ -87,10 +87,10 @@ export const EXHIBIT_IDS = Object.keys(EXHIBITS);
 
 /* au — המרחק מהשמש ביחס למרחק של כדור הארץ; days — זמן הקפה בימים; km — הקוטר. אלה ערכים מקובלים, מעוגלים */
 export const PLANETS = [
-  { id: 'mercury', name: 'כוכב חמה', days: 87.97, km: 4879, au: 0.39, color: '#a89f94', fact: 'הקרוב ביותר לשמש, והקטן שבשמונה.' },
-  { id: 'venus', name: 'נוגה', days: 224.7, km: 12104, au: 0.72, color: '#e9c77b', fact: 'כמעט בגודל של כדור הארץ, ועטוף בעננים.' },
+  { id: 'mercury', name: 'כוכב חמה', days: 87.97, km: 4879, au: 0.387, color: '#a89f94', fact: 'הקרוב ביותר לשמש, והקטן שבשמונה.' },
+  { id: 'venus', name: 'נוגה', days: 224.7, km: 12104, au: 0.723, color: '#e9c77b', fact: 'כמעט בגודל של כדור הארץ, ועטוף בעננים.' },
   { id: 'earth', name: 'כדור הארץ', days: 365.25, km: 12756, au: 1, color: '#3f86d6', fact: 'אנחנו כאן. הקפה אחת היא שנה.' },
-  { id: 'mars', name: 'מאדים', days: 686.98, km: 6792, au: 1.52, color: '#c8603a', fact: 'נראה אדמדם בגלל אבק עם חלודה.' },
+  { id: 'mars', name: 'מאדים', days: 686.98, km: 6792, au: 1.524, color: '#c8603a', fact: 'נראה אדמדם בגלל אבק עם חלודה.' },
   { id: 'jupiter', name: 'צדק', days: 4332.6, km: 142984, au: 5.2, color: '#d7a878', fact: 'הגדול מכולם. רחב פי אחד־עשר מכדור הארץ.' },
   { id: 'saturn', name: 'שבתאי', days: 10759, km: 120536, au: 9.54, color: '#e3cf95', fact: 'סביבו טבעות של המוני חתיכות קרח ואבן.' },
   { id: 'uranus', name: 'אורנוס', days: 30687, km: 51118, au: 19.19, color: '#8fd6d8', fact: 'מסתובב כשהוא שוכב כמעט על הצד.' },
