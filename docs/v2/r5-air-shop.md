@@ -34,6 +34,7 @@
 ## חוזה למכונות אחרות: `ctx.api('air')`
 `catalog() · owned() · buy(model, look) · sell(id) · look(id, look) · bring(id, 'bay'|'home') · licenses() · canFly(vid|type) · start('lesson'|'exam', 'heli'|'plane') · start('trial', model) · session() · grant('LIC-14'|'LIC-16') · jobs() · startJob(id) · cancelJob() · jobInfo()`
 אירועים: `air:bought`, `air:sold`, `air:painted`, `air:moved`, `air:session` {mode, kind, state}, `license:granted` {id, name}, `air:job` {id, state, pay?}. שכר ודרגה: `job:completed` {job: 'air'}.
+**רישיונות משותפים** (`missions.license`, r5-careers): אותם מזהים, LIC-14 ו-LIC-16. מבחן שעברו אצל אורי שולח `license:granted` עם how: 'air' ונרשם שם בקריאה מוגנת; רישיון טיס שניתן שם תקף גם כאן. נבדק מול תחליף (`shop.mjs --part save`), לא מול הענף עצמו.
 בזמן משימה פעילה השער פתוח: משימה יכולה לתת כלי טיס גם בלי רישיון.
 
 ## בדיקות
