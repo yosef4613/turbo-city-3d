@@ -33,7 +33,7 @@ const LOOK = {
   hotel: { 1: { floor: ['#eadcc4', S.stone, 14] }, 2: { floor: ['#c2ab84', S.stone, 14], runner: '#5a1a22', wall: '#f1e2c4', wains: { h: 1.3, c: '#5a2f1a' } } },
   taxi: { 1: { floor: ['#868a8e', S.stone, 8], wall: '#6d737c' }, 2: { floor: ['#8b8f94', S.stone, 10], runner: '#17181b', wall: '#3a3f47', back: '#22262c' } },
 };
-const OWN_RUG = new Set(['bank', 'judaica', 'hotel', 'taxi', 'clothes', 'books', 'kiosk', 'supermarket', 'lakecafe']); // יש בהם כבר שטיח בכניסה
+const OWN_RUG = new Set(['bank', 'judaica', 'hotel', 'seahotel', 'hats', 'taxi', 'clothes', 'books', 'kiosk', 'supermarket', 'lakecafe']); // יש בהם כבר שטיח בכניסה
 const GROW = [0, 1.1, 2.0], cache = new Map();
 
 /** הגדרת החדר ברמה: מידות וצבעים. המקור לא משתנה */
