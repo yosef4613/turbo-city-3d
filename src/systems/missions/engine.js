@@ -168,7 +168,12 @@ export function createEngine(ctx, story, acts) {
 
   function ensureRole(m, role, near) {
     const cur = m.vehicles[role];
-    if (cur && vehicle(cur)) return cur;
+    if (cur && vehicle(cur)) {
+      // הרכב של המשימה נשאר בנהר משלב קודם — קודם מוציאים אותו לכביש (m02)
+      const V = api('vehicles'), tm = V.telemetry ? V.telemetry(cur) : null;
+      if (tm && tm.inWater && tm.kind !== 'boat' && V.respawnNear) V.respawnNear(cur);
+      return cur;
+    }
     const p = readPos();
     if (p.vid) {
       const v = vehicle(p.vid);
