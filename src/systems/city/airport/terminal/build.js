@@ -11,7 +11,7 @@ import { LOWER_Y } from './walker.js';
 import { rectMinus, buildArrivals } from './arrivals/build.js';
 
 // הרשתות הקרובות: לאורך x
-export const CHUNK = { x0: -208, w: 52, n: 8, far: 58 };
+export const CHUNK = { x0: -208, w: 69.4, n: 6, far: 52 };
 
 const C = {
   steel: '#a9b0b5', dark: '#2a2e33', black: '#121416', mullion: '#737b82', wood: '#9a6c42', woodDark: '#5d3f28', oak: '#b58a5a',
