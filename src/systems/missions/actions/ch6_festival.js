@@ -1,6 +1,9 @@
 // במות: m28 המגדלור, m29 ערב הפתיחה. החתימה — stage.js; הערכה — ch56_kit.js; הכיכר עצמה — ch56_festival_set.js.
-import { SQ, SPOTS, fest } from './ch56_festival_set.js';
-import { dist, fx, fz, headingOf } from './ch56_kit.js';
+import * as THREE from 'three';
+import { SQ, SPOTS, fest, baker } from './ch56_festival_set.js';
+import { dist, fx, fz, headingOf, rel, clamp, ease } from './ch56_kit.js';
+import { lighthouseRoom, TOWER } from './ch56_lighthouse.js';
+import { textSign } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { realState } from './real.js';
 
@@ -224,9 +227,9 @@ function m29Show(k) {
       if (N) N.lookAt('menashe', 1880, 60, 1700);
     });
     // 4: המפרץ (מנשה ממשיך לדבר מעל התמונה), ואז המגדלור החשוך
-    T(11.6, () => start(7, { sites: BAY, y: [95, 175], size: 2.5, rate: 1.5, finale: 0 }));
+    T(11.6, () => start(7, { sites: BAY, y: [95, 180], size: 2.7, rate: 2.2, finale: 0 }));
     T(13, () => move({ x: 905, y: 17, z: 1905, lx: 420, ly: 62, lz: 2010, fov: 52 }, { x: 885, y: 22, z: 1912, lx: 420, ly: 66, lz: 2005, fov: 50 }, 5.8));
-    T(17.4, () => start(7, { sites: OFFSHORE, y: [90, 175], size: 2.3, rate: 1.6, finale: 3 }));
+    T(17.4, () => start(6.4, { sites: OFFSHORE, y: [95, 180], size: 2.6, rate: 2.2, finale: 3.6 }));
     T(18.8, () => move({ x: 452, y: 8, z: 2392, lx: 178, ly: 58, lz: 2060, fov: 46 }, { x: 436, y: 11, z: 2384, lx: 182, ly: 62, lz: 2060, fov: 44 }, 5.8));
     // 5: חזרה לכיכר — הסיום
     T(23.4, () => start(9, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.25, rate: 1.7, finale: 6 }));
@@ -268,4 +271,267 @@ function m29Show(k) {
   };
 }
 
-export const STAGES = { m29_speakers: m29Speakers, m29_mingle: m29Mingle, m29_show: m29Show };
+// ==================== m28 — המגדלור ====================
+const WS = { x: 1835, z: 3335, h: Math.PI }; // סדנת המכונאות: צפון "דרך הטרמינל", פתוחה אל הכביש
+const PARK = { x: 214, z: 2050, heading: 4.84, label: 'המגדלור' };
+const WORKS = { x: 760, z: 2040 };
+let HELD = null; // הגלגל שהונח בשלב 1 — שלב 2 מחליף אותו בגלגל שלו
+
+// הסדנה: סככה, מחרטה, שולחן, לוח שרטוט, מנורות — רשת אחת, ועוד נורות, שלט וכתם אור
+function buildWorkshop(k) {
+  const Y = k.ground(WS.x, WS.z), P = (r, f, y) => { const q = rel(WS, r, f); return { x: q.x, y: Y + y, z: q.z }; };
+  const B = baker([{ ...P(-0.4, 0.9, 2.5), k: 2.4 }, { ...P(2.3, 0, 2.5), k: 1.5 }, { ...P(-2.6, 0, 2.5), k: 1.3 }]), L = baker([]);
+  const b = (r, f, y, w, h, d, c, o) => { const q = P(r, f, y); B.box(q.x, q.y, q.z, w, h, d, c, o); };
+  const ST = '#5a626c', GR = '#3f6b57';
+  for (const r of [-3.6, 3.6]) for (const f of [-1.9, 2.3]) b(r, f, 1.5, 0.12, 3, 0.12, ST);
+  for (let i = 0; i < 12; i++) b(-3.6 + i * 0.655, 0.2, 3.08 + (i % 2) * 0.03, 0.64, 0.05, 4.8, i % 2 ? '#7b8794' : '#6a7683');
+  for (let i = 0; i < 11; i++) b(-3.4 + i * 0.68, -1.95, 1.5, 0.66, 3, 0.05, i % 2 ? '#707c88' : '#64707c');
+  b(0, 0.2, 0.02, 7.4, 0.04, 4.6, '#5b5a56');
+  // המחרטה: בסיס, ראש, צלחת, מגש שבבים, מחזיק סכין
+  b(0, -0.75, 0.5, 2.6, 1.0, 0.7, GR); b(-0.05, -0.75, 1.25, 1.1, 0.9, 0.62, '#4a7a64'); b(0, 0.05, 0.42, 2.4, 0.1, 0.9, '#3b4148');
+  { const q = P(0, -0.34, 1.25); B.cyl(q.x, q.y, q.z, 0.2, 0.3, '#9aa3ab', { rx: Math.PI / 2 }); }
+  b(0.95, -0.1, 1.05, 0.26, 0.5, 0.5, '#59636d'); b(0.78, 0.1, 1.27, 0.34, 0.09, 0.09, '#c9ced3'); b(-0.8, -0.42, 1.45, 0.3, 0.3, 0.06, '#d8d2b0');
+  // שולחן עבודה עם כלים, ארון, חביות, ומוטות פליז
+  b(2.5, -1.2, 0.86, 1.8, 0.08, 0.8, '#7a5a3a'); for (const r of [1.7, 3.3]) b(r, -1.2, 0.42, 0.08, 0.84, 0.7, ST);
+  for (let i = 0; i < 6; i++) b(1.8 + i * 0.27, -1.1, 0.94, 0.05, 0.05, 0.34, i % 2 ? '#c94f2f' : '#b9c0c6', { ry: i * 0.3 });
+  b(2.5, -1.86, 1.75, 1.7, 1.0, 0.05, '#e9e2cb'); b(-2.9, -1.4, 0.95, 0.9, 1.9, 0.6, '#a8402f');
+  for (let i = 0; i < 4; i++) b(-2.9, -1.08, 0.3 + i * 0.42, 0.8, 0.36, 0.03, '#8d3526');
+  for (const [r, f, c] of [[-2.3, 1.5, '#2f5d8a'], [-3.0, 1.2, '#caa12d']]) { const q = P(r, f, 0.45); B.cyl(q.x, q.y, q.z, 0.29, 0.9, c); }
+  for (let i = 0; i < 4; i++) { const q = P(3.2 - i * 0.1, 0.6 + i * 0.07, 1.0); B.cyl(q.x, q.y, q.z, 0.04, 2, '#b8892f', { rx: 0.2 }); }
+  // עגלה נמוכה שעליה מונח הגלגל
+  b(0, 1.45, 0.24, 1.3, 0.1, 0.8, '#b8763a'); for (const r of [-0.5, 0.5]) for (const f of [1.18, 1.72]) { const q = P(r, f, 0.1); B.cyl(q.x, q.y, q.z, 0.1, 0.08, '#1d1f22', { rz: Math.PI / 2 }); }
+  for (const [r, f] of [[-0.4, 0.9], [2.3, 0], [-2.6, 0]]) { const q = P(r, f, 2.72); L.box(q.x, q.y, q.z, 0.9, 0.06, 0.14, '#ffeccb', { glow: 1.5 }); B.box(q.x, q.y + 0.07, q.z, 1.0, 0.06, 0.2, '#2c3138'); }
+  const g = new THREE.Group(), night = 0.92;
+  const sm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); sm.color.setScalar(night);
+  const lm = new THREE.MeshBasicMaterial({ vertexColors: true });
+  g.add(B.mesh(sm, 'ws'), L.mesh(lm, 'ws-lights'));
+  // כתם אור על המדרכה
+  { const pos = [], col = [], c = P(0, 1.6, 0.13), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.42, 0.32, 0.19, 0, 0, 0, 0, 0, 0); }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
+  g.traverse((o) => { if (o.geometry) o.userData.free = true; });
+  const sign = textSign(['סדנת שדה התעופה', 'חרטות · גלגלי שיניים · תיקונים'], { w: 4.4, h: 0.86, bg: '#1f3d33', fg: '#ffe2a0' });
+  { const q = P(0, 2.4, 3.5); sign.position.set(q.x, q.y, q.z); sign.rotation.y = Math.atan2(fx(WS.h), fz(WS.h)); g.add(sign); }
+  k.add(g);
+  return { P, Y };
+}
+// ניצוצות: 70 נקודות מהסכין החוצה ולמטה
+function sparks(k, at) {
+  const n = 70, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), v = [];
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  m.frustumCulled = false; m.userData.free = true; k.add(m);
+  for (let i = 0; i < n; i++) v.push({ t: Math.random() * 0.7, x: 0, y: 0, z: 0 });
+  const S = { on: true };
+  k.onFrame((dt) => {
+    let live = 0;
+    for (let i = 0; i < n; i++) {
+      const q = v[i], j = i * 3; q.t += dt;
+      if (q.t > 0.7) { if (!S.on) { col[j] = col[j + 1] = col[j + 2] = 0; continue; } q.t = Math.random() * 0.1; q.x = -0.4 - Math.random() * 2.2; q.y = 0.4 + Math.random() * 2.4; q.z = 0.6 + Math.random() * 1.8; }
+      const a = q.t, f = 1 - a / 0.7; live++;
+      pos[j] = at.x + q.x * a; pos[j + 1] = Math.max(at.g + 0.05, at.y + q.y * a - 4.9 * a * a); pos[j + 2] = at.z + q.z * a;
+      col[j] = 2.2 * f; col[j + 1] = 1.25 * f * f + 0.15 * f; col[j + 2] = 0.5 * f * f * f;
+    }
+    m.visible = live > 0; geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+  });
+  return S;
+}
+// העבודות על הגשר: קונוסים, מחסומים, מגדל תאורה ופועלים עם פנסים. הנתיב הצפוני פתוח
+function buildWorks(k) {
+  const Y = k.ground(WORKS.x, WORKS.z), B = baker([{ x: 742, y: Y + 5, z: 2045, k: 3 }, { x: 782, y: Y + 5, z: 2045, k: 3 }]), L = baker([]);
+  for (let x = 708; x <= 814; x += 5.3) { B.cyl(x, Y + 0.05, 2041.9, 0.24, 0.05, '#c9501c'); B.cyl(x, Y + 0.3, 2041.9, 0.12, 0.5, '#e8622a'); B.cyl(x, Y + 0.36, 2041.9, 0.125, 0.12, '#f4f1e8'); L.ball(x, Y + 0.62, 2041.9, 0.08, '#ff9a2e', 1.5); }
+  for (const x of [705, 817]) { for (const z of [2042.9, 2046]) B.box(x, Y + 0.6, z, 0.08, 1.2, 0.08, '#d9d9d2'); for (let i = 0; i < 6; i++) B.box(x, Y + 1.0, 2042.8 + i * 0.6, 0.06, 0.3, 0.58, i % 2 ? '#e9e5da' : '#d2402c'); for (const z of [2042.9, 2046]) L.ball(x, Y + 1.32, z, 0.12, '#ffb02e', 1.6); }
+  for (const x of [742, 782]) { B.box(x, Y + 0.5, 2046.6, 1.6, 0.9, 1.0, '#d9a227'); B.cyl(x, Y + 3, 2046.6, 0.06, 5, '#6b737c'); for (const s of [-0.45, 0.45]) { B.box(x + s, Y + 5.4, 2046.6, 0.8, 0.5, 0.12, '#30353b'); L.box(x + s, Y + 5.4, 2046.52, 0.7, 0.4, 0.04, '#fff6df', { glow: 1.7 }); } }
+  for (let i = 0; i < 5; i++) B.box(728 + i * 1.2, Y + 0.12 + (i % 2) * 0.12, 2045.6, 1.1, 0.22, 2.2, '#77706a');
+  const C = k.crowd(14), men = [[800, 2042.8, -1.57, 4], [775, 2044.4, 1.6, 0], [770.5, 2044, -1.6, 0], [748, 2044.2, 1.9, 0], [733, 2044, 1.4, 0], [715, 2042.8, 1.57, 4]];
+  for (const [x, z, h, pose] of men) { const a = C.add({ x, z, h, y: k.ground(x, z), kind: 'man', pose }); if (!a) continue; a.d.sh = [0.95, 0.3, 0.03]; a.d.pt = [0.03, 0.04, 0.07]; a.d.fl = 2 | (x % 2 < 1 ? 8 : 0); a.d.ac = [0.9, 0.62, 0.05]; const s = pose === 4 ? 1.95 : 0.85; L.ball(x + Math.cos(h) * 0.3 + fx(h) * 0.15, a.y + s, z + Math.sin(h) * 0.3 + fz(h) * 0.15, 0.11, pose === 4 ? '#ff5a2e' : '#ffdf9a', 1.7); }
+  const g = new THREE.Group(), sm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), lm = new THREE.MeshBasicMaterial({ vertexColors: true });
+  g.add(B.mesh(sm, 'works'), L.mesh(lm, 'works-lights')); g.traverse((o) => { if (o.geometry) o.userData.free = true; });
+  k.add(g);
+  k.every(0.55, () => { lm.color.setScalar(lm.color.r > 0.8 ? 0.55 : 1.1); });
+}
+const darkNight = (E) => { const h = E.tod(); if (!(h >= 20 || h < 4.6)) E.setTimeOfDay('night'); };
+// הולך עם יוסף ומחזיק את הצד השני של הגלגל: פנים אל פנים, צעד לפניו
+function helpCarry(k, id) {
+  if (!k.N || !k.N.get(id)) return;
+  let last = null;
+  k.N.follow(id, () => { const p = k.E.pos(), h = p.heading || 0, mv = last && Math.hypot(p.x - last.x, p.z - last.z) > 0.004; last = { x: p.x, z: p.z }; const x = p.x + fx(h) * 1.05, z = p.z + fz(h) * 1.05; return { x, z, heading: h + Math.PI, state: mv ? 'walk' : 'stand', speed: 1.1 }; });
+}
+
+// ---------- m28.s1 — החרט מסיים, מעמיסים בשניים, נסיעת לילה עדינה, ופנימה עם שבתאי ----------
+function m28Gear(k) {
+  const { st, E, N, s } = k;
+  let ws = null, sp = null, spin = 0, speed = 9, made = null, works = false, L = null, carry = '', texts = 0;
+  const gear = () => st.rp && st.rp.list[0];
+  const tray = () => ({ x: ws.P(0, 1.45, 0).x, y: ws.Y + 0.3, z: ws.P(0, 1.45, 0).z });
+  const putGear = (y, q) => { const g = gear(); if (!g) return; g.group.position.set(q.x, y, q.z); g.group.rotation.set(0, 0, 0); };
+  return {
+    enter() {
+      darkNight(E);
+      st.drop = { ...PARK };
+      const c = rel(WS, 0, 1.45); st.pick = { x: c.x, z: c.z, heading: 0 };
+      if (gear() && gear().state === 'shop') gear().group.position.set(c.x, k.ground(c.x, c.z) + 0.3, c.z);
+    },
+    tick(dt) {
+      const p = E.pos(), ph = st.phase, g = gear();
+      if (!g) return undefined;
+      const inShop = g.state === 'shop';
+      if (!ws && inShop && dist(p, WS) < 190) {
+        ws = buildWorkshop(k);
+        const q = ws.P(0, 0.12, 0.64); putGear(q.y, q);
+        const t = ws.P(0.62, 0.16, 1.3); sp = sparks(k, { ...t, g: ws.Y });
+        const m = rel(WS, 1.5, 0.75); k.npc('fest_turner', { x: m.x, z: m.z, h: headingOf(q.x - m.x, q.z - m.z) }, { look: 'worker' });
+        k.look('fest_turner', { x: q.x, y: ws.Y + 1.25, z: q.z });
+      }
+      if (ws && inShop && !made) { spin += dt * speed; if (g.spin) g.spin(spin); }
+      if (ws && inShop && ph === 'pick' && !made && dist(p, rel(WS, 0, 2.6)) < 6 && !p.vid) {
+        // השן האחרונה: הניצוצות נגמרים, הגלגל נעצר ויורד אל העגלה
+        made = { t: 0 }; k.note('החרט: "רגע. עוד שן אחת…"');
+      }
+      if (made && !made.done) {
+        made.t += dt;
+        speed = 9 * clamp(1 - (made.t - 1.8) / 1.2, 0, 1); spin += dt * speed; if (g.spin) g.spin(spin);
+        if (made.t > 1.9) sp.on = false;
+        if (made.t > 3) { const a = ws.P(0, 0.12, 0.64), b = tray(), u = ease((made.t - 3) / 1.4); putGear(a.y + (b.y - a.y) * u + Math.sin(u * Math.PI) * 0.12, { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u }); }
+        if (made.t > 4.5) { made.done = true; k.sound('clank'); k.look('fest_turner', { x: p.x, z: p.z }); k.note('החרט: "מוכן. הוא כבד — נרים ביחד."'); k.dirty(); }
+        return 'hold';
+      }
+      // סוחבים בשניים
+      if (g.state === 'carry' && ph === 'load' && carry !== 'turner') { carry = 'turner'; helpCarry(k, 'fest_turner'); }
+      if (ph === 'drop' && carry === 'turner') { carry = 'done'; if (N && N.get('fest_turner')) { N.follow('fest_turner', null); N.wave('fest_turner', true); k.after(5, () => N.get('fest_turner') && N.wave('fest_turner', false)); } }
+      if (ph === 'drop') {
+        const t = k.M.t - st.t0;
+        if (texts === 0 && t > 32 && !E.busy(k.M)) { texts = 1; k.say([{ char: 'shabtai', text: 'פיניתי מקום ליד המנגנון. הכננת מוכנה, והתה רותח.' }], 'msg'); }
+        if (texts === 1 && t > 70 && !E.busy(k.M)) { texts = 2; k.say([{ char: 'yoni', text: 'אני ער! תגיד לשבתאי שישאיר לי בורג אחד לסובב.' }], 'msg'); }
+      }
+      if (!works && (ph === 'drop' || ph === 'load') && dist(p, WORKS) < 230) { works = true; buildWorks(k); }
+      if (!L && dist(p, TOWER) < 150 && !inShop) {
+        L = lighthouseRoom(k); L.gear(false); L.lamp(true);
+        st.spots = [{ x: L.A.mech.x + 0.95, y: L.F, z: L.A.mech.z + 0.05, h: Math.PI / 2 }];
+        k.npc('shabtai', { x: L.A.outside.x + 0.6, z: L.A.outside.z + 1.7, h: Math.PI / 2 });
+        if (N) N.wave('shabtai', true);
+      }
+      if (L && ph === 'place' && carry !== 'shabtai' && carry !== 'in') { carry = 'shabtai'; if (N) N.wave('shabtai', false); helpCarry(k, 'shabtai'); }
+      if (L && carry === 'shabtai' && L.inside()) { carry = 'in'; if (N) N.follow('shabtai', null); k.npc('shabtai', L.A.standShabtai, { keep: true }); }
+      if (g.state === 'placed') { HELD = g; k.keep('shabtai'); }
+      return undefined;
+    },
+    interact() { return st.phase === 'pick' && !!ws && !(made && made.done); }, // הגלגל עוד על המחרטה
+    target() {
+      const p = E.pos();
+      if (st.phase === 'pick' && ws && !(made && made.done)) { const q = rel(WS, 0, 2.7); return dist(p, q) < 1.6 || made ? null : { x: q.x, z: q.z, radius: 1.2, label: 'החרט' }; }
+      if (st.phase === 'place' && L) { const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label }; const q = st.spots[0]; return dist(p, q) <= 2 ? null : { x: q.x + 0.6, z: q.z, radius: 1.2, label: 'המנגנון' }; }
+      return undefined;
+    },
+    objective(base) {
+      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מסיים את השן האחרונה' : 'גש אל החרט';
+      if (st.phase === 'drop') return `${base} · הגלגל ${Math.max(0, 100 - Math.round((st.dmg / (s.maxDamage || 35)) * 100))}%`;
+      return undefined;
+    },
+  };
+}
+
+// פס היישור: סמן שנע הלוך ושוב, ואזור ירוק באמצע
+function alignBar() {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:32;width:300px;padding:9px 14px 12px;border-radius:12px;background:rgba(14,18,24,.82);border:1px solid rgba(255,255,255,.14);color:#f3f1ea;font:600 14px Rubik,Assistant,Heebo,Arial,sans-serif;text-align:center;direction:rtl;pointer-events:none';
+  el.innerHTML = '<div style="margin-bottom:7px">F — כשהסימון באזור הירוק</div><div style="position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.14);direction:ltr"><i style="position:absolute;top:0;bottom:0;border-radius:7px;background:#3fbf6f"></i><b style="position:absolute;top:-4px;width:5px;height:22px;margin-left:-2px;border-radius:3px;background:#ffd23f"></b></div>';
+  document.body.appendChild(el);
+  const z = el.querySelector('i'), m = el.querySelector('b');
+  return { set(x, w) { z.style.left = 50 - w * 50 + '%'; z.style.width = w * 100 + '%'; m.style.left = 50 + x * 50 + '%'; }, remove() { el.remove(); } };
+}
+// ---------- m28.s2 — כננת, יישור, סיבוב אחד ביד, הבהוב, ושיחה מול החלון ----------
+function m28Fit(k) {
+  const { s, st, E, N } = k;
+  let phase = 'go', L = null, G = null, ropes = [], lift = null, turn = null, bar = null, t0 = 0, miss = 0, slide = 0, tick0 = 0, said = false, heard = false;
+  const base = () => ({ x: L.A.mech.x + 0.95, z: L.A.mech.z + 0.05 });
+  const hung = () => L.A.mech.y - 0.56; // הגובה של תחתית הגלגל כשהמרכז שלו מול הציר
+  const place = (u, dz, dx) => { const b = base(), y = L.F + 0.02 + (hung() - L.F) * u; G.group.position.set(b.x - dx, y, b.z + dz); ropes.forEach((r, i) => { const top = L.F + 2.85, bot = y + 1.08, zz = b.z + dz + (i ? 0.16 : -0.16); r.visible = u > 0.01 && dx < 0.5; r.position.set(b.x - dx, (top + bot) / 2, zz); r.scale.y = top - bot; }); };
+  function setup() {
+    L = lighthouseRoom(k); L.gear(false); L.lamp(true);
+    if (HELD) { try { HELD.group.visible = false; HELD.pulse = false; } catch { /* */ } HELD = null; }
+    G = makeProp('gear', { r: 0.5 }); G.group.rotation.y = Math.PI / 2; k.add(G.group); k.onDispose(() => { G.dispose(); });
+    const m = new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.6, metalness: 0.5 }), geo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6);
+    ropes = [0, 1].map(() => { const r = new THREE.Mesh(geo, m); r.userData.free = true; k.add(r); return r; });
+    place(0, 0, 0);
+    k.npc('shabtai', L.A.standShabtai, { keep: false });
+    k.look('shabtai', { x: L.A.mech.x, y: L.A.mech.y, z: L.A.mech.z });
+    lift = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 4.2, label: 'הרם את הגלגל בכננת', pose: 'pull',
+      onProgress: (u) => { place(u, Math.sin(u * 20) * 0.03 * u, 0); if (k.t - tick0 > 0.42) { tick0 = k.t; k.sound('clank'); } },
+      onDone: () => { phase = 'align'; t0 = k.t; k.lock(true); k.cam({ ...L.shot('mech'), sec: 9, hold: true }); bar = alignBar(); k.note('שבתאי: "לאט… עכשיו רק ליישר מול הציר."'); } });
+    phase = 'lift'; k.dirty();
+  }
+  const zone = () => Math.min(0.62, 0.26 + miss * 0.09);
+  const sway = () => Math.sin((k.t - t0) * Math.max(1.3, 2.1 - miss * 0.2));
+  function seat() { phase = 'seat'; slide = 0; if (bar) bar.remove(); bar = null; k.sound('clank'); k.dirty(); }
+  function startTurn() {
+    G.group.visible = false; ropes.forEach((r) => { r.visible = false; }); L.gear(true); L.angle(0);
+    k.sound('clank'); k.lock(false); k.cam(null);
+    phase = 'turn';
+    turn = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 5, label: 'סובב סיבוב אחד ביד', pose: 'work',
+      onProgress: (u) => { if (!said) { said = true; k.say(lines(s, 'm28.06'), 'scene', () => { heard = true; }); } L.angle(ease(u) * Math.PI * 2); if (k.t - tick0 > 0.5) { tick0 = k.t; k.sound('clank'); } },
+      onDone: () => { phase = 'listen'; t0 = k.t; L.spin(0.7); k.lock(true); k.cam({ ...L.shot('mech'), sec: 6, hold: true }); } });
+    k.dirty();
+  }
+  function flash() {
+    phase = 'flash'; t0 = k.t; darkNight(E);
+    E.setFlag('lighthouse_test', true); k.sound('stunt');
+    // מהמים: המגדלור מהבהב פעם אחת מעל המפרץ החשוך
+    k.cam({ x: 452, y: 9, z: 2392, lx: 200, ly: 30, lz: 2056, fov: 24, sec: 6, hold: true });
+    k.after(4.6, talk);
+  }
+  function talk() {
+    phase = 'talk'; k.dirty();
+    const y = L.A.standWindow, a = L.A.window, h = y.h, sx = Math.cos(h), sz = Math.sin(h);
+    try { k.P.teleport(y.x - sx * 0.45, y.z - sz * 0.45, h); } catch { /* */ }
+    k.npc('shabtai', { x: y.x + sx * 0.6, y: L.F, z: y.z + sz * 0.6, h: h - 0.5 }, { keep: true });
+    const w = L.shot('window');
+    k.dialogue(lines(s, 'm28.07', 'm28.12', 'm28.09', 'm28.10'), {
+      holdCam: true, shots: { 'm28.07': w, 'm28.12': 'hold', 'm28.09': 'hold', 'm28.10': 'hold' },
+      onLine: () => { if (N) N.lookAt('shabtai', a.x, L.F + 1.6, a.z); },
+      then: () => { k.cam(null); k.lock(false); k.after(0.4, () => { phase = 'out'; }); },
+    });
+  }
+  k.onDispose(() => { if (bar) bar.remove(); });
+  return {
+    enter() { darkNight(E); },
+    tick(dt) {
+      const p = E.pos();
+      if (phase === 'out') return 'done';
+      st.req = phase === 'go' ? null : phase === 'lift' && dist(p, TOWER) < 40 ? { foot: true } : null;
+      if (phase === 'go') { if (dist(p, TOWER) < 60) setup(); return 'hold'; }
+      if (phase === 'align') { const x = sway(); place(1, x * 0.34, 0); if (bar) bar.set(x, zone()); if (k.t - (k._al || 0) > 4) { k._al = k.t; k.alive(); } }
+      if (phase === 'seat') { slide = Math.min(1, slide + dt / 0.8); place(1, 0, ease(slide) * 0.9); if (slide >= 1) startTurn(); }
+      if (phase === 'listen' && k.t - t0 > 1.2 && (heard || k.t - t0 > 9)) flash();
+      return 'hold';
+    },
+    interact() {
+      if (phase === 'lift') return lift.press();
+      if (phase === 'turn') return turn.press();
+      if (phase === 'align') {
+        if (k.t - t0 < 0.5) return true;
+        if (Math.abs(sway()) <= zone()) seat();
+        else { miss++; k.sound('clank'); k.note(miss === 1 ? 'שבתאי: "כמעט. עוד פעם."' : 'שבתאי: "חכה שהוא יבוא אליך."'); }
+        return true;
+      }
+      return phase === 'seat';
+    },
+    target() {
+      const p = E.pos();
+      if (phase === 'go') return { x: PARK.x, z: PARK.z, radius: 15, label: 'המגדלור' };
+      if (phase !== 'lift' && phase !== 'turn') return null;
+      const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label };
+      const q = L.A.standYosef; return dist(p, q) <= 2.4 ? null : { x: q.x, z: q.z, radius: 1, label: 'הכננת' };
+    },
+    objective() {
+      const h = phase === 'lift' ? lift : phase === 'turn' ? turn : null;
+      if (h) return h.objective() || 'גש אל המנגנון';
+      if (phase === 'align') return 'F — יישר את הגלגל כשהוא מול הציר';
+      if (phase === 'seat') return 'הגלגל נכנס למקום';
+      if (phase === 'listen' || phase === 'flash') return 'המנגנון עובד';
+      return phase === 'talk' ? 'מדברים עם שבתאי' : undefined;
+    },
+  };
+}
+
+export const STAGES = { m28_gear: m28Gear, m28_fit: m28Fit, m29_speakers: m29Speakers, m29_mingle: m29Mingle, m29_show: m29Show };

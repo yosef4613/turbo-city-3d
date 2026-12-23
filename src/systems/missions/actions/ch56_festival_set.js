@@ -18,15 +18,17 @@ const NEAR = 260, FAR = 360, PEOPLE = 210;
 export const SPOTS = {
   mic: SQ.p(1.6, 3.4, SQ.H), host: SQ.p(-2.4, 3.2, SQ.H), conduct: SQ.p(0, 0.9, SQ.H),
   zeev: { ...SQ.p(-6.2, 13), h: -1.2 }, shmuel: { ...SQ.p(8.4, 15.5), h: -1.9 }, yoni: { ...SQ.p(-10.5, 21), h: -1.3 },
-  bench: { ...SQ.p(27.5, 20), h: -0.62 }, unload: { x: 1913.6, z: 1727, h: 0 },
+  bench: { x: 1941, y: SQ.y, z: 1692.4, h: -2.62 }, unload: { x: 1913.6, z: 1727, h: 0 },
   speakerL: SQ.p(-9.4, 4.6), speakerR: SQ.p(9.4, 4.6),
 };
 const FOUNTAIN_R = 9.4;
-const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
+// מגדל השעון (מכונה 59): x 1930–1941, z 1735.5–1746.5, והדלת מזרחה. הקהל, השרשראות והדוכנים לא נכנסים לשטח הזה
+export const TOWER59 = { x0: 1929, x1: 1945.5, z0: 1734.5, z1: 1747.5 };
+export const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
 
 // ---------- אפייה ----------
 // lit: אור נעים מהבמה ומהנורות (רך, לפי הנורמל); glow — מאיר בעצמו
-function baker(lights) {
+export function baker(lights) {
   const list = [], c = new THREE.Color(), n = new THREE.Vector3(), p = new THREE.Vector3();
   const push = (geo, m, color, glow) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -95,14 +97,14 @@ function make(E) {
   SQ.y = groundY(E, SQ.x + 12, SQ.z);
   for (const [k, s] of Object.entries(SPOTS)) if (Number.isFinite(s.y)) s.y = SQ.y + (k === 'mic' || k === 'host' || k === 'conduct' ? SQ.H : 0);
   const own = [], rnd = rand(2912);
-  const f = { E, root, ready: false, crowd: null, choir: [], homes: [], fw: null, t: 0, cheerTo: 0, cheerT: 0, singing: false, people: false, cast: false, job: null, balloons: null, npcs: new Set() };
+  const f = { E, root, ready: false, crowd: null, choir: [], homes: [], riders: [], fw: null, t: 0, cheerTo: 0, cheerT: 0, singing: false, people: false, cast: false, job: null, balloons: null, npcs: new Set() };
   const Y = SQ.y;
   let solidM = null, litM = null, poolM = null, signM = null;
 
   function* build() {
     // כל האורות שמאירים את התפאורה
     const LG = [{ x: SQ.x + 2, y: Y + 6.2, z: SQ.z - 5, k: 2.2 }, { x: SQ.x + 2, y: Y + 6.2, z: SQ.z + 5, k: 2.2 }];
-    for (const x of [1938, 1955, 1972, 1989]) for (const z of [1693, 1747]) LG.push({ x, y: Y + 6, z, k: 1.3 });
+    for (const [x, z] of [[1938, 1693], [1955, 1693], [1972, 1693], [1989, 1693], [1951, 1747], [1962, 1747], [1975, 1747], [1989, 1747]]) LG.push({ x, y: Y + 6, z, k: 1.3 });
     const B = baker(LG), L = baker([]);
     const ST = '#4a5260', NAVY = '#1b2b5c', GOLD = '#d9a93c', WOOD = '#7d6248';
     const bx = (r, fw, y, w, h, l, c, o) => { const p = SQ.p(r, fw, y); B.box(p.x, p.y, p.z, l, h, w, c, o); }; // w לאורך r, l לאורך f
@@ -171,12 +173,13 @@ function make(E) {
       }
     };
     const NX = [1934, 1950, 1966, 1982, 1996], H = 8.4;
-    const N = NX.map((x) => ({ x, y: Y + H, z: 1687 - (x - 1920) * 0.055 })), S = NX.map((x) => ({ x, y: Y + H, z: 1758 - (x - 1920) * 0.055 }));
+    const N = NX.map((x) => ({ x, y: Y + H, z: 1687 - (x - 1920) * 0.055 })), S = [1922, 1952, 1966, 1982, 1996].map((x) => ({ x, y: Y + H, z: 1758 - (x - 1920) * 0.055 }));
     for (const p of [...N, ...S]) post(p.x, p.z, H);
     yield;
-    for (let i = 0; i < 5; i++) { string(N[i], S[i], 2.3, 0.95); if (i % 2 === 1) yield; }
+    // הראשונה באלכסון, מזרחית למגדל השעון
+    for (let i = 0; i < 5; i++) { string(N[i], S[Math.max(1, i)], 2.3, 0.95); if (i % 2 === 1) yield; }
     // מהמסגרת של הבמה אל העמודים
-    for (const s of [-1, 1]) string(SQ.p(s * 7.7, 4.2, TOP + 0.5), s < 0 ? N[1] : S[1], 1.2, 0.95);
+    for (const s of [-1, 1]) string(SQ.p(s * 7.7, 4.2, TOP + 0.5), s < 0 ? N[1] : S[0], 1.2, 0.95);
     yield;
     // מעל ארבעת הרחובות שסביב הכיכר (גבוה — משאיות עוברות)
     const HS = 7.2, cross = (x0, z0, x1, z1) => { post(x0, z0, HS); post(x1, z1, HS); string({ x: x0, y: Y + HS, z: z0 }, { x: x1, y: Y + HS, z: z1 }, 0.7, 0.95); };
@@ -195,7 +198,7 @@ function make(E) {
     { const pos = [], col = []; const disc = (x, z, rr, c) => { for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, b = ((i + 1) / 20) * TAU; pos.push(x, Y + 0.15, z, x + Math.cos(b) * rr, Y + 0.15, z + Math.sin(b) * rr, x + Math.cos(a) * rr, Y + 0.15, z + Math.sin(a) * rr); col.push(...c, 0, 0, 0, 0, 0, 0); } };
       const W = [0.36, 0.23, 0.115], W2 = [0.24, 0.16, 0.085];
       disc(1938, 1719, 14, [0.5, 0.35, 0.19]); disc(1935, 1708, 9, W2); disc(1935, 1730, 9, W2);
-      for (const x of [1943, 1960, 1976, 1991]) for (const z of [1697, 1743]) disc(x, z, 13, W);
+      for (const [x, z] of [[1943, 1697], [1960, 1697], [1976, 1697], [1991, 1697], [1953, 1743], [1965, 1743], [1977, 1743], [1991, 1743]]) disc(x, z, 13, W);
       disc(1978, 1720, 12, W); disc(1945, 1707, 11, W); disc(1945, 1731, 11, W);
       for (const [x, z] of stalls) disc(x, z + (z < SQ.cz ? 2.4 : -2.4), 4.2, [0.4, 0.24, 0.1]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -218,11 +221,12 @@ function make(E) {
     C.autoGlow = false;
     const face = SQ.p(0, 2, 1.6);
     C.face = null;
-    const clear = [SPOTS.zeev, SPOTS.shmuel, SPOTS.yoni];
+    const clear = [SPOTS.zeev, SPOTS.shmuel, SPOTS.yoni, SPOTS.bench];
     const ok = (x, z, s) => {
       if (Math.hypot(x - SQ.cx, z - SQ.cz) < FOUNTAIN_R) return false;
       if (Math.abs(z - SQ.z) < 1.9 && x < SQ.cx) return false; // המעבר הראשי
       if (Math.abs(x - 1951.5) < 1.3 && Math.abs(z - SQ.z) > 8) return false; // המעבר לרוחב, אל הספסל והדוכנים
+      if (x > TOWER59.x0 - 0.4 && x < TOWER59.x1 + 0.3 && z > TOWER59.z0 - 0.4 && z < TOWER59.z1 + 0.4) return false;
       for (const c of clear) if (Math.hypot(x - c.x, z - c.z) < 2.7) return false;
       for (const a of C.list) if (a.y < Y + 0.5 && Math.hypot(x - a.x, z - a.z) < s) return false;
       return true;
@@ -238,10 +242,13 @@ function make(E) {
     }
     // סוחרים בדוכנים, ושני אנשים שקונים בכל אחד
     for (const v of f.vendors || []) { C.add({ x: v.x, z: v.z, y: Y, h: v.h, kind: 'man' }); const d = v.h ? 1 : -1; for (const dx of [-0.7, 0.8]) C.add({ x: v.x + dx, z: v.z + d * (2.1 + rnd() * 0.5), y: Y, h: v.h ? 0 : Math.PI, kind: dx < 0 ? 'kid' : 'man' }); }
-    for (const a of C.list) { f.homes.push({ a, x: a.x, z: a.z }); a.face = null; }
+    // ארבעה ילדים על הכתפיים של אבא
+    { const dads = C.list.filter((a) => a.kind === 'man' && Math.hypot(a.x - SQ.x, a.z - SQ.z) < 24 && Math.hypot(a.x - SQ.x, a.z - SQ.z) > 11).slice(0, 5);
+      for (const d of dads) { const c = C.add({ x: d.x, z: d.z, y: Y + 0.95, h: d.h, kind: 'kid', pose: 1, scale: 0.6 }); if (c) { d.sty = 2; f.riders.push({ c, d }); } } }
+    for (const a of C.list) if (!f.riders.some((q) => q.c === a)) { f.homes.push({ a, x: a.x, z: a.z }); a.face = null; }
     yield;
     // בלונים לילדים שבקהל
-    const kids = C.list.filter((a) => a.kind === 'kid').slice(0, 14), B = baker([]), BC = ['#e2453a', '#f3b52f', '#2f8fdc', '#37b36b', '#c264d6'], S = new THREE.SphereGeometry(0.19, 10, 8);
+    const kids = C.list.filter((a) => a.kind === 'kid' && a.y < Y + 0.5).slice(0, 14), B = baker([]), BC = ['#e2453a', '#f3b52f', '#2f8fdc', '#37b36b', '#c264d6'], S = new THREE.SphereGeometry(0.19, 10, 8);
     kids.forEach((a, i) => { const x = a.x + 0.22, z = a.z + 0.1, y = Y + 1.75 + (i % 3) * 0.16; B.push(S, M4(x, y, z, 0, 0, 0, 1, 1.18, 1), BC[i % 5], 0.8); B.push(S, M4(x + 0.06, y + 0.09, z + 0.06, 0, 0, 0, 0.72, 0.8, 0.72), BC[i % 5], 1.05); B.rod({ x, y: y - 0.2, z }, { x: a.x + 0.12, y: Y + 0.85, z: a.z }, 0.005, '#d8d8d8', 0.6); a.still = true; });
     S.dispose();
     f.balloons = B.mesh(litM, 'fest-balloons'); root.add(f.balloons);
@@ -252,7 +259,7 @@ function make(E) {
       const a = C.add({ x: p.x, z: p.z, y: p.y, h: SQ.h, kind: 'choir' });
       if (a) f.choir.push({ a, x: p.x, z: p.z, ph: i * 0.32 + row * 0.7 });
     }
-    f.fw = createFireworks(E, { max: E.quality() === 'low' ? 4200 : 7000 });
+    f.fw = createFireworks(E, { max: E.quality() === 'low' ? 5200 : 8000 });
     f.fw.warm();
     f.people = true;
   }
@@ -272,7 +279,7 @@ function make(E) {
       f.npc('menashe', { ...SPOTS.bench, y: Y }, 'sit');
     },
     castDown() { if (!f.cast) return; f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
-    peopleDown() { f.castDown(); if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = 0; f.people = false; f.singing = false; },
+    peopleDown() { f.castDown(); if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; },
     step(dt, pos) {
       f.t += dt;
       if (f.job) { const r = f.job.next(); if (r.done) f.job = null; }
@@ -282,6 +289,7 @@ function make(E) {
         C.cheer += clamp(f.cheerTo - C.cheer, -dt * 0.8, dt * 2.2);
         C.tick(dt);
         dodge(dt, pos);
+        for (const q of f.riders) { const h = q.d.h; q.c.x = q.d.x + Math.sin(h) * -0.06; q.c.z = q.d.z + Math.cos(h) * 0.06; q.c.h = h; q.d.pose = q.d.pose === 2 ? 0 : q.d.pose; }
         const k = f.singing ? 1 : 0.18;
         for (const c of f.choir) { const s = Math.sin(f.t * 2.3 + c.ph * 0.25); c.a.z = c.z + s * 0.055 * k; c.a.yaw = s * 0.16 * k; c.a.pose = 0; c.a.hop = 0; }
       }
@@ -292,7 +300,7 @@ function make(E) {
       if (solidM) { const v = 1.0 - dark * 0.18; solidM.color.copy(DAY).multiplyScalar(v * (dark > 0.5 ? 0.86 : 1)); }
       if (litM) litM.color.setScalar(0.9 + dark * 0.35);
       if (signM) signM.color.setScalar(1 - dark * 0.12);
-      if (f.pools) { f.pools.visible = dark > 0.08; poolM.color.setScalar(dark); }
+      if (f.pools) { f.pools.visible = dark > 0.08; poolM.color.setScalar(dark * 0.86); }
       const fl = f.fw ? f.fw.flash : 0;
       if (f.crowd) { f.crowd.glow(dark * 0.66 + fl * 0.5); f.crowd.frame(); }
     },
@@ -309,7 +317,7 @@ function make(E) {
       if (d < R0) {
         const side = dx * -hz + dz * hx >= 0 ? 1 : -1, k = Math.min(R0 - d, dt * (v ? 5 + sp : 2.2));
         const ux = (d > 0.05 ? dx / d : 0) * 0.5 - hz * side * 0.9, uz = (d > 0.05 ? dz / d : 0) * 0.5 + hx * side * 0.9, L = Math.hypot(ux, uz) || 1;
-        a.x += (ux / L) * k; a.z += (uz / L) * k; a.ph += dt * 7; a.amp = 0.8; h.off = 1.2;
+        a.x += (ux / L) * k; a.z += (uz / L) * k; const go = R0 - d > 0.08; a.amp = go ? 0.8 : 0; if (go) a.ph += dt * 7; h.off = 1.2;
       } else if (h.off) {
         if (h.off > 0) { h.off -= dt; a.amp = 0; if (h.off <= 0) h.off = -1; } else {
           const bx = h.x - a.x, bz = h.z - a.z, L = Math.hypot(bx, bz);
