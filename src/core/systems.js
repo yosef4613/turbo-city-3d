@@ -39,6 +39,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   let updates = 0;
   // מדידת זמן לכל מערכת (רק במצב אבחון ?diag — אחרת בלי עלות): id → { u: מ"ש update, f: מ"ש frame } מצטבר
   let timing = null;
+  // הקופסה השחורה (blackbox.js): מערך קבוע [update, frame] לכל מערכת לפי הסדר — בלי הקצאות, תמיד פעיל במשחק
+  let probe = null;
   const now = () => performance.now();
 
   for (const d of order) {
@@ -191,13 +193,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.update) continue;
       if (paused && !e.impl.alwaysUpdate) continue;
-      const t0 = timing ? now() : 0;
+      const t0 = timing || probe ? now() : 0;
       try {
         if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
         e.impl.update(dt);
       } catch (err) {
         toFallback(e, 'update', err);
       }
+      if (probe) probe[i * 2] += now() - t0;
       if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).u += now() - t0;
     }
   }
@@ -207,28 +210,29 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.frame || e.impl.late) continue;
-      runFrame(e, alpha, real);
+      runFrame(e, i, alpha, real);
     }
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.frame || !e.impl.late) continue;
-      runFrame(e, alpha, real);
+      runFrame(e, i, alpha, real);
     }
   }
-  function runFrame(e, alpha, real) {
-    const t0 = timing ? now() : 0;
+  function runFrame(e, i, alpha, real) {
+    const t0 = timing || probe ? now() : 0;
     try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+    if (probe) probe[i * 2 + 1] += now() - t0;
     if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).f += now() - t0;
   }
 
   // הכנה לפני שמסך הטעינה נעלם (למשל קומפילציית שיידרים מראש — render). לא חובה; כשל כאן לא מעביר לגיבוי.
   // סבב 6 (r6-flow): קודם כל המערכות הרגילות במקביל (טעינת נכסים, אטלסים — מוסיפות אובייקטים לסצנה), ורק אחריהן
-  // המאוחרות (render — קומפילציה של כל מה שכבר בסצנה). לכל prewarm — תקרת זמן (timeoutMs), כדי לא לתקוע את הטעינה.
+  // המאוחרות (render — קומפילציה של כל מה שכבר בסצנה). לכל prewarm — תקרת זמן (timeoutMs, או prewarmMs של המערכת), כדי לא לתקוע את הטעינה.
   async function prewarmAll(onProgress, timeoutMs = 15000) {
     const out = {};
     const run = (e) => {
       let to = 0;
-      const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, timeoutMs); });
+      const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, e.impl.prewarmMs || timeoutMs); });
       return Promise.race([Promise.resolve().then(() => e.impl.prewarm()), t])
         .then((v) => { out[e.id] = v; }, (err) => { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); })
         .finally(() => clearTimeout(to));
@@ -247,6 +251,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     initAll,
     prewarmAll,
     // מדידת זמנים (אבחון): setTiming(true) מפעיל; takeTiming() מחזיר את המצטבר ומאפס
+    setProbe(a) { probe = a; },
     setTiming(on) { timing = on ? {} : null; },
     takeTiming() { const t = timing; if (timing) timing = {}; return t || {}; },
     // בלי הקצאות (לוח האבחון, כל פריים): מוסיף את המצטבר ל-acc ({id: {u, f}} — אותם אובייקטים בכל פעם) ומאפס
