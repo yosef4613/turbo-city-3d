@@ -336,7 +336,7 @@ function rigGeo(E, y0) {
   b.box(1.25, 0.2, 0.62, -7.0, 0.1, 4.2, '#8f887a', { lo: 0.55 }); b.box(1.02, 0.95, 0.34, -7.0, 0.62, 4.2, '#b5ad9b', { lo: 0.6 }); b.box(1.12, 0.14, 0.44, -7.0, 1.15, 4.2, '#a69e8c', { lo: 0.85 });
   b.tile(0.98, 0.36, 'stone', -7.0, 0.66, 4.372);
   // על הרצפה: המספרים הישנים והסימון (פסים צבועים, לא טקסטורה)
-  const F = (x, z, w, l, c = '#d9c987') => b.box(w, 0.012, l, x, 0.1, z, c, { lo: 1 });
+  const F = (x, z, w, l, c = '#d9c987') => b.box(w, 0.012, l, x, 0.014, z, c, { lo: 1 });
   const seg = { 7: [[0, -0.6, 0.62, 0.15], [0.24, 0, 0.15, 1.2]], 3: [[0, -0.6, 0.62, 0.15], [0, 0, 0.5, 0.15], [0, 0.6, 0.62, 0.15], [0.24, 0, 0.15, 1.3]], 1: [[0, 0, 0.15, 1.3]] };
   for (const [d, dx] of [['7', -1.5], ['3', -0.25], ['1', 0.85], ['1', 1.3]]) for (const [a, q, w, l] of seg[d]) F(-7.3 + dx + a, 6.3 + q, w, l);
   for (const dx of [-0.9, 0.4]) F(-7.3 + dx, 6.3, 0.16, 0.16);
@@ -384,9 +384,9 @@ const BUILD = [
     const b = new Glow();
     for (const x of [-6, 0, 6]) for (const z of [-2.2, 2.2]) { b.lamp(0.25, 0.16, x, GIRDER - 0.49, z); b.shaft([x, GIRDER - 0.5, z], [x, 0.4, z * 1.3], 0.16, 2.6, 'shaft'); }
     b.lamp(0.21, 0.09, CONSOLE.x - CX + 0.48, 2.44, CONSOLE.z - CZ - 0.1);
-    b.pool(DROP_X, 0.12, 0.4, 8, 8, 'mid'); b.pool(5, 0.12, 0, 7.5, 7.5, 'lo'); b.pool(CONSOLE.x - CX, 0.13, CONSOLE.z - CZ + 0.8, 3.6, 3.6, 'mid');
+    b.pool(DROP_X, 0.045, 0.4, 8, 8, 'mid'); b.pool(5, 0.05, 0, 7.5, 7.5, 'lo'); b.pool(CONSOLE.x - CX, 0.055, CONSOLE.z - CZ + 0.8, 3.6, 3.6, 'mid');
     const n0 = b.p.length / 3;
-    b.shaft([0, 1.12, -0.5], [0, 0.35, -13], 0.05, 1.9, 'beam'); b.shaft([0, 1.12, -0.5], [0, 0.6, -8], 0.03, 0.7, 'core'); b.pool(0, 0.1, -8.2, 2.5, 5.6, 'hi'); b.lamp(0.07, 0.07, 0, 1.12, -0.52);
+    b.shaft([0, 1.12, -0.5], [0, 0.35, -13], 0.05, 1.9, 'beam'); b.shaft([0, 1.12, -0.5], [0, 0.6, -8], 0.03, 0.7, 'core'); b.pool(0, 0.065, -8.2, 2.5, 5.6, 'hi'); b.lamp(0.07, 0.07, 0, 1.12, -0.52);
     S.glow = new THREE.Mesh(b.geo(), mats().glow); S.glow.renderOrder = 4; S.root.add(S.glow);
     S.beam = new THREE.Object3D(); S.beam.visible = false; S.moveGlow = new Rigid(S.glow, [{ o: S.beam, from: n0, to: b.p.length / 3 }]); S.moveGlow.update();
   },
@@ -541,7 +541,7 @@ function guardFrame(S, dt) {
   const G = S.guard; G.t += dt;
   const N = REAL.npcOf(S.E), g = N && N.get('m16_guard'); if (g) { G.x = g.x; G.z = g.z; G.h = g.heading; G.y = g.y; }
   G.sweep = (G.aim != null ? wrap(G.aim - G.h) : Math.sin(G.t * 1.15) * 0.42) * Math.min(1, dt * 3) + (G.sweep || 0) * (1 - Math.min(1, dt * 3));
-  G.beam.position.set(G.x - S.root.position.x, (G.y || S.y) - S.root.position.y, G.z - S.root.position.z);
+  G.beam.position.set(G.x - S.root.position.x, 0, G.z - S.root.position.z);
   G.beam.rotation.y = -(G.h + G.sweep);
   if (g) { const h = G.h + G.sweep; N.lookAt('m16_guard', G.x + fwdX(h) * 8, (G.y || S.y) + 1.1, G.z + fwdZ(h) * 8); }
 }
