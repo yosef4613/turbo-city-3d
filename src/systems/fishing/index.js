@@ -60,7 +60,7 @@ export default function create() {
     return best;
   }
   // בלי סירה קשורה בקו ההטלה
-  const clear = (x, z, h) => { for (let d = 2; d <= 10; d += 1) if (call('traffic', 'boatAt', x + Math.sin(h) * d, z - Math.cos(h) * d, 0.8)) return false; return true; };
+  const clear = (x, z, h) => { for (let d = 1.5; d <= 10; d += 0.4) if (call('traffic', 'boatAt', x + Math.sin(h) * d, z - Math.cos(h) * d, 0.8)) return false; return true; }; // צעד קטן: סירה צרה בין שתי דגימות שלחה את המצוף אל תוכה
   function closest(x, z) {
     let b = null, bd = 1e9;
     for (const s of spots.values()) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s; } }

@@ -51,7 +51,7 @@ export function record(S, e, water, day) {
   const r = S.log[id] || (S.log[id] = { n: 0, len: 0, kg: 0, value: 0, size: 0, day });
   const newSpecies = r.n === 0;
   r.n += 1;
-  const isRec = len > r.len;
+  const prevLen = r.len, isRec = len > r.len;
   if (isRec) { r.len = len; r.day = day; }
   r.kg = Math.max(r.kg, kg); r.value = Math.max(r.value, value); r.size = Math.max(r.size, si);
   S.counts.total += 1;
@@ -66,7 +66,8 @@ export function record(S, e, water, day) {
   S.trophies.sort(better);
   if (S.trophies.length > 4) S.trophies.length = 4;
   if (wall) wall = S.trophies.includes(t);
-  return { record: isRec, newSpecies, wall };
+  // big — שיא ששווה גביע: ארוך מהקודם בעשרה אחוזים לפחות (בלי זה כל דג שני הוא 'שיא')
+  return { record: isRec, big: !newSpecies && len >= prevLen * 1.1, newSpecies, wall };
 }
 
 export function stat(S, key) {

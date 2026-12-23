@@ -58,16 +58,19 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
   // res — מ-state.record: {record, newSpecies}
   function landed(e, res) {
     const d = day(), first = res.newSpecies, p = pz();
-    P.note(p, { ...e, record: res.record }, d, first);
+    P.note(p, { ...e, record: res.big }, d, first);
     flag('fish_first');
     if (first && byId.has(e.id)) pay(cfg.first, 'first', e.id, nameOf(e.id), `מדבקה חדשה ביומן: ${nameOf(e.id)}`, 4200);
-    else if (res.record) { say(`שיא אישי ב${nameOf(e.id)}! גביע חדש על המדף בבית`, { kind: 'ok', icon: 'trophy', ms: 4200 }); flag('fish_record'); }
+    else if (res.big) { say(`שיא אישי ב${nameOf(e.id)}! גביע חדש על המדף בבית`, { kind: 'ok', icon: 'trophy', ms: 4200 }); flag('fish_record'); }
     const f = p.dayFish;
     if (f && f.day === d && !f.caught && e.spot === f.spot && e.id === f.id && (e.len || 0) >= f.len * 0.95) {
       f.caught = true; p.dayfish += 1; flag('fish_dayfish');
       const bonus = Math.min(cfg.dayFish.cap, Math.round((e.value || 0) * cfg.dayFish.bonus));
       pay(bonus, 'dayfish', e.id, nameOf(e.id), `תפסת את ${f.giant ? 'הדג הענק' : 'דג היום'}: ${nameOf(e.id)}!`, 6500);
     }
+    // הרבה אותם דגים: איך פוגשים אחרים
+    p.streak = first ? 0 : p.streak + 1;
+    if (p.streak === 10) say('עשרה דגים בלי מין חדש. כדאי להחליף פיתיון (C) או לעבור לעמדה אחרת', { icon: 'fish', ms: 6500 });
     const c = p.contest;
     if (c && c.day === d && !c.done && tod() < cfg.contest.to && onPier(e.spot) && (e.kg || 0) > c.best) {
       c.best = e.kg; c.id = e.id;
