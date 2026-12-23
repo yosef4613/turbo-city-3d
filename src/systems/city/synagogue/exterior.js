@@ -423,8 +423,6 @@ export async function createExterior({ env, ctx, api, call }) {
   });
   Kit.prototype.H = env.H;
   await drain(build(g, small));
-  const root = new THREE.Group(); root.name = 'synagogue-near';
-  call('render', 'add', root);
   // שלוש רשתות (שני חצאים + הפרטים הקטנים), אחת בכל פריים — שההעלאה לכרטיס (~10 מ"ב) לא תהיה בפריים אחד
   const meshes = [], view = (src, a, b) => ({ p: src.p.subarray(a * 3, b * 3), n: src.n.subarray(a * 3, b * 3), c: src.c.subarray(a * 3, b * 3), f: src.f.subarray(a * 2, b * 2), q: src.q.subarray(a * 4, b * 4), count: b - a });
   const half = Math.round(g.count / 6) * 3;
@@ -433,14 +431,14 @@ export async function createExterior({ env, ctx, api, call }) {
     m.name = 'synagogue-exterior-' + meshes.length;
     m.matrixAutoUpdate = false;
     m.castShadow = false; m.receiveShadow = true; m.userData.tcShadowSet = true;
-    root.add(m); meshes.push(m);
+    call('render', 'add', m); meshes.push(m); // render.add סורק את הרשת (צללים, גרסאות חומר) — לכן רק כשהיא מוכנה
     await new Promise((r) => setTimeout(r, 0));
   }
   const syncShadow = () => { const on = call('render', 'quality') !== 'low'; meshes[0].castShadow = meshes[1].castShadow = on; };
   syncShadow();
   const tris = Math.round((g.count + small.count) / 3), mainTris = Math.round(g.count / 3), builtMs = Math.round(performance.now() - t0);
   let crowd = null, dead = false;
-  import('./crowd.js').then((c) => { if (!dead) crowd = c.createCrowd({ ctx, api, call, root, env }); }).catch(() => { /* בלי קהל */ });
+  import('./crowd.js').then((c) => { if (!dead) crowd = c.createCrowd({ ctx, call, env }); }).catch(() => { /* בלי קהל */ });
   let n = 0, full0 = null;
   return {
     step(dt) { if (crowd) crowd.step(dt); },
@@ -450,6 +448,6 @@ export async function createExterior({ env, ctx, api, call }) {
       if (full !== full0) { full0 = full; meshes[2].visible = full; } if (crowd) crowd.frame(night, t, cam, dt); },
     stats: () => ({ tris, mainTris, fine: full0, builtMs, workMs: Math.round(work), maxSlice: Math.round(maxSlice * 10) / 10, crowd: crowd ? crowd.stats() : null }),
     crowd: () => crowd,
-    dispose() { dead = true; if (crowd) crowd.dispose(); call('render', 'remove', root); for (const m of meshes) m.geometry.dispose(); },
+    dispose() { dead = true; if (crowd) crowd.dispose(); for (const m of meshes) { call('render', 'remove', m); m.geometry.dispose(); } },
   };
 }

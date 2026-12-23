@@ -26,7 +26,7 @@ export function buildMassing(env) {
   const S = { col: PAL.stone, ex: ST.ashlar }, Lt = { col: PAL.stoneL, ex: ST.smooth }, yb = G0 - 1.5;
   const roof = { col: PAL.roof, k: K.ROOF, ex: 0, nl: 0 };
   // חלון שטוח על קיר הגוש
-  const win = (a, b, list) => { const W = k.plane(a, b); for (const q of list) k.pane(W, { glow: 1, ...q }, 0.06, { col: [1, 1, 1], ex: ST.glass, ao: 1 }, 8); };
+  const win = (a, b, list) => { const W = k.plane(a, b); for (const q of list) k.pane(W, { glow: 1, ...q }, 0.06, { col: [1, 1, 1], ex: ST.glass, ao: 1 }, 6); };
 
   // פודיום ומדרגות
   k.box(-podium.v + 0.3, podium.v - 0.3, podium.s0 + 0.3, podium.s1 - 0.3, yb, F - 0.12, { ...S, col: PAL.stoneD });
@@ -51,7 +51,7 @@ export function buildMassing(env) {
   for (const m of [-1, 1]) win(m > 0 ? [14.5, 20] : [-14.5, -18], m > 0 ? [14.5, -18] : [-14.5, 20], [5.5, 12.2, 18.9, 25.6, 32.3].map((u) => ({ u, w: 2.8, y0: F + 33.4, ys: F + 36.4 })));
   for (const [hw, y0, y1] of GABLE) k.box(-hw + 0.4, hw - 0.4, hall.s1 - 2.0, hall.s1 - 1.15, F + y0, F + y1 - 0.2, S);
   { // החלון העגול (מאחורי הרוזטה של החזית)
-    const W = k.plane([-10, hall.s1 - 1.15], [10, hall.s1 - 1.15]), r = 3.6, y = F + 35.4, n = 16;
+    const W = k.plane([-10, hall.s1 - 1.15], [10, hall.s1 - 1.15]), r = 3.6, y = F + 35.4, n = 12;
     for (let i = 0; i < n; i++) { const A = (i / n) * Math.PI * 2, B = ((i + 1) / n) * Math.PI * 2, p = (t, q) => W.P(10 + Math.cos(t) * q, y + Math.sin(t) * q, 0.06), u = (t) => [Math.cos(t) * r, Math.sin(t) * r]; k.quad(p(A, r), p(B, r), p(B, 0), p(A, 0), { col: [1, 1, 1], ex: ST.glass, out: W.n, nl: 1, uv: [u(A), u(B), [0, 0], [0, 0]] }); }
   }
   // מגדלי הפינה

@@ -57,6 +57,12 @@ export class Kit {
     if (!sk.includes('Y')) this.quad([v0, y1, s0], [v1, y1, s0], [v1, y1, s1], [v0, y1, s1], { ...o, ao: o.aoT == null ? 1.04 : o.aoT, out: [0, 1, 0] });
     if (sk.includes('b')) this.quad([v0, y0, s0], [v1, y0, s0], [v1, y0, s1], [v0, y0, s1], { ...o, ao: 0.62, out: [0, -1, 0] });
   }
+  /** שן פשוטה לגוש הרחוק: קופסה שמתחדדת למעלה (10 משולשים), כולה בתוך השן המפורטת */
+  taper(v, s, a, b, y0, ka, kb, y1) {
+    const o = { col: this.col, ex: 0, ao: [0.84, 0.84, 1, 1] }, L = [[-a, -b], [a, -b], [a, b], [-a, b]], U = L.map((p) => [p[0] * ka, p[1] * kb]);
+    [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach((n, i) => { const j = (i + 1) % 4; this.quad([v + L[i][0], y0, s + L[i][1]], [v + L[j][0], y0, s + L[j][1]], [v + U[j][0], y1, s + U[j][1]], [v + U[i][0], y1, s + U[i][1]], { ...o, out: [n[0], 0.1, n[1]] }); });
+    this.quad([v + U[0][0], y1, s + U[0][1]], [v + U[1][0], y1, s + U[1][1]], [v + U[2][0], y1, s + U[2][1]], [v + U[3][0], y1, s + U[3][1]], { ...o, ao: 1.04, out: [0, 1, 0] });
+  }
   /** פרופיל מסביב למלבן: prof = [[בליטה, y], …] מלמטה למעלה; sides — אילו צלעות ("NSEW") */
   skirt(r, prof, o = {}) {
     const [v0, v1, s0, s1] = r, sides = o.sides || 'NSEW';
@@ -265,7 +271,7 @@ export class Kit {
     const one = (v, s, along) => {
       const dv = along ? w / 2 : t / 2, ds = along ? t / 2 : w / 2;
       const B = (k, kt, a, b) => this.box(v - dv * (along ? k : kt) + e, v + dv * (along ? k : kt) - e, s - ds * (along ? kt : k) + e, s + ds * (along ? kt : k) - e, a, b - e, { ...o, aoB: 0.82 });
-      if (far) { B(1, 1, y, y + h); B(0.6, 0.9, y + h - e, y + h * 1.55); return; }
+      if (far) { this.taper(v, s, dv - e, ds - e, y, along ? 0.58 : 0.9, along ? 0.9 : 0.58, y + h * 1.5); return; }
       B(1, 1, y, y + h); B(1.07, 1.12, y + h, y + h + 0.16); B(0.62, 0.86, y + h + 0.16, y + h * 1.5); B(0.34, 0.7, y + h * 1.5, y + h * 1.78);
       if (ball) this.ball(v, y + h * 1.78 + ball * 0.86, s, ball, seg, 4);
     };

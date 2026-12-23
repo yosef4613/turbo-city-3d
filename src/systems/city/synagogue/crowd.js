@@ -45,10 +45,10 @@ function yAt(H, v, s) {
   return F;
 }
 
-export function createCrowd({ ctx, call, root, env }) {
+export function createCrowd({ ctx, call, env }) {
   const M = makePedMeshes(Q.high.near, Q.high.n + 8);
   const group = new THREE.Group(); group.name = 'synagogue-crowd'; group.add(M.near, M.far);
-  root.add(group);
+  call('render', 'add', group); // דרך render — אחרת החומר לא מקבל את האורות והצללים
   const list = [], H = env.H, stat = { in: 0, out: 0 };
   let acc = 0, first = true;
   const q = () => Q[call('render', 'quality')] || Q.low;
@@ -163,6 +163,6 @@ export function createCrowd({ ctx, call, root, env }) {
       }
     },
     stats: () => ({ people: list.length, near: M.near.count, far: M.far.count, ...list.reduce((o, a) => { o[a.st] = (o[a.st] || 0) + 1; return o; }, {}), done: { ...stat } }),
-    dispose() { root.remove(group); M.near.geometry.dispose(); M.far.geometry.dispose(); M.near.dispose(); M.far.dispose(); },
+    dispose() { call('render', 'remove', group); M.near.geometry.dispose(); M.far.geometry.dispose(); M.near.dispose(); M.far.dispose(); },
   };
 }
