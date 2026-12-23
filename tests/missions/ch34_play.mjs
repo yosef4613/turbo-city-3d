@@ -436,6 +436,7 @@ async function playSpecial(a, obj, s) {
     return true;
   }
   // מטה המשטרה (m18): בדלת, במעלית (F ובחירה 1) לקומה 2, ו-F ליד השולחן של אלון
+  if (/אלון בודק את ההוכחות/.test(obj) && R.in) { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('alon'); return true; }
   if (/למטה עם התיק|למשרד של אלון|לאלון$/.test(obj)) {
     if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('police'); return true; }
     const storey = await ev(() => window.__TC3D.api('city').rooms().pos().storey);
