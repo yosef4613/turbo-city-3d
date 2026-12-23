@@ -525,10 +525,11 @@ export default function create() {
       if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(() => subEl.classList.remove('on'), 500); }
     });
     on('mission:started', (e) => {
-      if (help) help.missionStarted(e && e.id);
+      const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
+      if (help && !again) help.missionStarted(e && e.id);
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
-      hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
+      if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
