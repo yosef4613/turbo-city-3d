@@ -42,6 +42,8 @@ export default function create() {
   function freeSpot(x, z, heading) {
     const W = ctx.api('world');
     if (!W.deckAt || deckY(x, z) == null) return null;
+    const M = call('boats', 'pier'); // המזח של חנות הסירות: F פותח שם את הסירה שלידך, לא את הדיג
+    if (M && x > M.x0 - 2 && x < M.x1 + 2 && z > M.z0 - 20 && z < M.z1 + 20) return null;
     let best = null, bs = -9;
     for (let i = 0; i < 8; i++) {
       const h = (i * Math.PI) / 4, wx = x + Math.sin(h) * 4.5, wz = z - Math.cos(h) * 4.5;
