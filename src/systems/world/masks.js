@@ -1,5 +1,5 @@
 // מסכות השטח — רסטר של world.json לרשתות (Uint8), בלי three:
-//   A (2048², ‏~2 מ'): חול · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
+//   A (2048², ‏~2 מ'): חול (מחוץ למלבן החול — צל העצים) · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
 //   B (512², ‏~8 מ'): יובש (לפי הרובע) · שדות · בלאי עירוני · שולי כביש (מטושטש)
 //   C (256², ‏~16 מ'): קרבה לחוף · קרבה לנהר · האי
 //   road/bld (2048²): טביעת הכבישים (בלי גשרים) והבניינים — לשקיעת השטח מתחת לכביש ולצמחייה (לא על כביש ולא בתוך בניין)
@@ -143,6 +143,14 @@ export function buildMasks(world) {
   // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
   const texA = new Uint8Array(A2 * 4);
   for (let i = 0; i < A2; i++) { texA[i * 4] = sand[i]; texA[i * 4 + 1] = lawn[i]; texA[i * 4 + 2] = paved[i]; texA[i * 4 + 3] = asphalt[i]; }
+  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
+  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
+  const sandBox = [1e9, 1e9, -1e9, -1e9];
+  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
+    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
+    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
+  }
+  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
   // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
   const CH = (c) => ({ ch: c });
   const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
@@ -227,6 +235,7 @@ export function buildMasks(world) {
     at(arr, x, z, N = NA) {
       const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);
       if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+      if (arr && arr.ch === 0 && !inSandBox(x, z)) return 0;
       if (arr && arr.ch !== undefined) return texA[(j * NA + i) * 4 + arr.ch] / 255;
       return arr[j * N + i] / 255;
     },
@@ -234,6 +243,18 @@ export function buildMasks(world) {
     occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest); },
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
     keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
+    sandBox,
+    // צל העץ על הקרקע: כתם רך ברדיוס r (מ'), עוצמה k (0..1) — מצטבר בין עצים סמוכים. לפני ההעלאה הראשונה של texA
+    addTreeShade(x, z, r, k) {
+      const cs = MAP / NA, i0 = Math.max(0, Math.floor((x - r) / cs)), i1 = Math.min(NA - 1, Math.floor((x + r) / cs));
+      const j0 = Math.max(0, Math.floor((z - r) / cs)), j1 = Math.min(NA - 1, Math.floor((z + r) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const X = (i + 0.5) * cs, Z = (j + 0.5) * cs, d = Math.hypot(X - x, Z - z) / r;
+        if (d >= 1 || inSandBox(X, Z)) continue;
+        const o = (j * NA + i) * 4, v = k * (1 - d * d) * (1 - texA[o] / 255);
+        texA[o] = Math.min(255, texA[o] + v * 255);
+      }
+    },
     addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
