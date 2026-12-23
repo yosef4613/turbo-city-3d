@@ -292,7 +292,7 @@ export function createEngine(ctx, story, acts) {
   function npcConverse(m, g, onDone) {
     const N = npcApi();
     const group = asGroup(g);
-    if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false)) return false;
+    if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false && !(g.scene && g.scene.cast))) return false; // npc:false עם cast כתוב — סצנה בכל זאת (m08.s3)
     if (scenes.play(m, (g && g.scene) || null, group.lines, { onDone, owner: m ? m.id : '' })) return true;
     const ch = npcSpeaker(group.lines);
     if (!ch) return false;

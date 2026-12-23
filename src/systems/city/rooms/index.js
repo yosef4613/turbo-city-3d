@@ -2,17 +2,17 @@
 // כל השאר (הערכה, והקובץ של כל מבנה) נטען רק בכניסה הראשונה. להוספת מבנה: docs/v2/rooms_kit.md — קובץ ‎<שם>.place.js וקובץ ‎<שם>.js.
 import { showOverlay } from '../airport/terminal/overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
-import { walkDoor } from './walkin.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./walkin.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
   const toast = (t, icon = 'info', ms = 3400) => call('ui', 'toast', t, { icon, ms });
   const places = [], mem = {}, hooks = []; let state = 'out', T = null, cur = null, lastErr = null, enterMs = 0; const _p = {};
-  const help = { building: (poi) => (world.buildings || []).find((b) => b.poi === poi) || null, poi: (id) => (world.poi || []).find((p) => p.id === id) || null, H: env.H, world, env, edgeDoor };
+  const help = { building: (poi) => (world.buildings || []).find((b) => b.poi === poi) || null, poi: (id) => (world.poi || []).find((p) => p.id === id) || null, H: env.H, world, env, edgeDoor, ctx };
   for (const f in PLACES) {
     try {
       const def = PLACES[f].default, list = typeof def === 'function' ? def(help) : def;
@@ -20,7 +20,30 @@ export function withRooms(lm, { world, env, ctx }) {
     } catch (e) { ctx.warn('חדרים: ' + f + ' — ' + (e && e.message)); }
   }
 
-  const loadKit = () => import('./kit_run.js'), preload = (pl) => { loadKit().then((r) => r.warm && r.warm(ctx)).catch(() => {}); MODS[pl.file]().catch(() => {}); };
+  const loadKit = () => import('./kit_run.js');
+  // המבנה נבנה ברקע כשמתקרבים (25 מ'), בצעדים של ~4 מ"ש בין פריימים, ונשאר בזיכרון ליציאה וכניסה הבאה (המבנה האחרון בלבד)
+  let made = null;
+  const SYNC = ctx.sync ?? ctx.test; // בבדיקות דטרמיניסטיות: רק לפי הדלת, בלי בנייה מוקדמת
+  const breathe = () => new Promise((r) => { const f = typeof requestAnimationFrame === 'function' && !SYNC ? requestAnimationFrame : (g) => setTimeout(g, 0); f(() => setTimeout(r, 0)); });
+  function prepare(pl) {
+    const quality = call('render', 'quality') === 'low' ? 'low' : 'high';
+    if (made && made.id === pl.id && made.quality === quality) return made;
+    if (made) { const old = made; old.dead = true; old.p.then((w) => w && w.dispose()).catch(() => {}); }
+    const m = (made = { id: pl.id, quality, fast: false, W: null, dead: false, p: null });
+    m.p = (async () => {
+      const [run, mod] = await Promise.all([loadKit(), MODS[pl.file]()]), quick = run.slicer(16); let t = performance.now();
+      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 6) { await breathe(); t = performance.now(); } };
+      const B = { ...(typeof mod.default === 'function' ? mod.default(pl) : mod.default) }; B.id = pl.id;
+      m.W = await run.prepareBuilding({ ctx, B, quality, pause });
+      // עוד ברקע: המראות של הדמויות (הרשימה כמו בכניסה; R חלקי — מה שתלוי בו פשוט ייבנה בכניסה)
+      if (!m.fast) (async () => { try { const defs = typeof B.people === 'function' ? B.people({ api: A, call, mem: mem[pl.id], B, plan: m.W.plan, tod: () => 12, storey: () => 0, room: () => null, quality }) : B.people; await run.warmLooks(ctx, (defs || []).filter((d) => !(d.extra && quality === 'low')), async () => { if (m.fast || m.dead) throw 0; await breathe(); }); } catch { /* */ } })();
+      return m.W;
+    })(); m.p.catch(() => { if (made === m) made = null; });
+    return m;
+  }
+  const preload = (pl) => { if (state === 'out') prepare(pl); };
+  // מתקרבים לאזור של מבנה עם פנים (120 מ') — האטלס המשותף נבנה בשקט, פעם אחת
+  let warmed = false; const warmAtlas = () => { warmed = true; loadKit().then((r) => { let t = performance.now(); return r.warm(async () => { if (performance.now() - t > 4) { await breathe(); t = performance.now(); } }); }).catch(() => {}); };
   // המעבר: החשכה קצרה (0.15 שנ'); רק אם הבנייה נמשכת — שם המקום ופס התקדמות
   function transition(pl, sub) {
     if (typeof document === 'undefined') return { progress() {}, close() {} };
@@ -39,9 +62,8 @@ export function withRooms(lm, { world, env, ctx }) {
     const ov = transition(pl, o.sub || pl.sub || 'נכנסים…');
     try {
       await new Promise((r) => setTimeout(r, 150)); call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
-      const [run, mod] = await Promise.all([loadKit(), MODS[pl.file]()]);
-      const B = { ...(typeof mod.default === 'function' ? mod.default(pl) : mod.default) }; B.id = pl.id;
-      T = await run.openBuilding({ ctx, world, B, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
+      const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]);
+      T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
       T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
       T.step(1 / 60); T.frame(1 / 60); ov.close();
       ctx.emit('rooms:enter', { building: pl.id, door: door.id, ms: enterMs });
@@ -55,6 +77,8 @@ export function withRooms(lm, { world, env, ctx }) {
   }
   function left(doorId) {
     const pl = cur.pl, d = pl.doors.find((q) => q.id === doorId) || pl.doors[0]; T = null; state = 'out';
+    // נשמר לכניסה הבאה רק מבנה שהצהיר keep: true (start/stop שלו עומדים בכניסה חוזרת). האחרים נבנים מחדש ברקע, בשקט, כשעומדים ליד הדלת
+    if (made && made.id === pl.id && made.W && !made.W.B.keep) { const w = made.W; made.dead = true; made = null; try { w.dispose(); } catch { /* */ } }
     const ov = transition(pl, 'יוצאים…'); call('player', 'teleport', d.ox ?? d.x, d.oz ?? d.z, ((d.heading || 0) + Math.PI) % (Math.PI * 2)); call('player', 'setControlEnabled', true); setTimeout(() => ov.close(), 60);
     ctx.emit('rooms:exit', { building: pl.id, door: d.id }); cur = null;
   }
@@ -68,9 +92,13 @@ export function withRooms(lm, { world, env, ctx }) {
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
+  let nearT = 0, lastX = 1e9, lastZ = 0;
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
-    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    if (!SYNC && (nearT -= dt) <= 0) { // ברגל או בנסיעה איטית, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
+      const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = Math.hypot(d.lx - p.x, d.lz - p.z); if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
+    }
     for (const h of held) h.t -= dt; while (held.length && held[0].t <= 0) held.shift();
     if (leaves) leaves.update(p.x, p.z, held);
   }
@@ -87,6 +115,13 @@ export function withRooms(lm, { world, env, ctx }) {
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
     enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
+    /** כל הדלתות הרשומות בעולם: [{x, z, building, door, name}] */
+    doors: () => places.flatMap((p) => p.doors.map((d) => ({ x: d.wx, z: d.wz, building: p.id, door: d.id, name: p.name }))),
+    /** יוסף בפנים, בקואורדינטות עולם: {id, room, x, y, z, heading} או null */
+    where: () => (T ? { id: cur.pl.id, room: T.R.room(), x: cur.pl.x + T.R.st.x, y: cur.pl.y + T.R.st.y, z: cur.pl.z + T.R.st.z, heading: T.R.st.yaw } : null),
+    /** העוגנים של מבנה, בקואורדינטות עולם ובקואורדינטות המבנה: Promise<{שם: {x, y, z, heading, local: {x, z, yaw, storey, room}}}> */
+    async anchors(id) { const p = places.find((q) => q.id === id); if (!p) return {}; const mod = await MODS[p.file](), B = typeof mod.default === 'function' ? mod.default(p) : mod.default, o = {}, S = B.storeys || []; for (const k in B.anchors || {}) { const a = B.anchors[k]; let si = a.storey ?? S.findIndex((s) => (s.rooms || []).some((r) => r.id === a.room)); if (si < 0) si = 0; o[k] = { x: p.x + a.x, y: p.y + ((S[si] && S[si].y) || 0) + (a.y || 0), z: p.z + a.z, heading: a.yaw || 0, local: { yaw: 0, ...a, storey: si } }; } return o; },
+    layer: 8,
     /** להחזיק דלת פתוחה מבחוץ sec שניות (אלונקה שנכנסת, משלוח) */
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */

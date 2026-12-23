@@ -6,8 +6,9 @@ import { atlas, buildingUniforms, createRoomMaterial, createGlassMaterial, m } f
 import { RoomGeo } from './kit_geo.js';
 import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
-import { createPeople } from './kit_people.js';
-import { walkDoor } from './walkin.js';
+import { createPeople, warmLooks } from './kit_people.js';
+export { warmLooks };
+import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const ROOMS_LAYER = 8;
@@ -17,30 +18,27 @@ export function slicer(ms = 10) { let t = now(); return async () => { if (now() 
 const nightOf = (t) => (t < 5.6 || t > 19.6 ? 1 : t < 7 ? (7 - t) / 1.4 : t > 18.2 ? (t - 18.2) / 1.4 : 0);
 
 /** חימום מראש כשמתקרבים לדלת: האטלס (בחתיכות) */
-export function warm() { return atlas(slicer(4)); }
+export function warm(pause) { return atlas(pause); }
 
-/** ctx, B — הגדרת המבנה (default של הקובץ), pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
-export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progress, onExit }) {
-  const A = (id) => { try { return ctx.api(id); } catch { return null; } };
-  const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('חדרים: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
-  const T0 = now(), ms = {}, pause = slicer(16), mark = (k) => { ms[k] = Math.round(now() - T0); };
-  const quality = call('render', 'quality') === 'low' ? 'low' : 'high', renderer = call('render', 'renderer');
-  await atlas(pause); mark('atlas'); progress(0.2);
+/** בונה את מה שלא תלוי בכניסה: רשתות, אור, שלטים, דלתות וחפצים. רץ ברקע כשמתקרבים (pause נושם בין צעדים) ונשמר לכניסה הבאה */
+export async function prepareBuilding({ ctx, B, quality, pause }) {
+  const T0 = now(), ms = {}, mark = (k) => { ms[k] = Math.round(now() - T0); }; void ctx;
+  await atlas(pause); mark('atlas'); 
 
   const plan = normalize(B), U = buildingUniforms(), signs = createSigns(U);
-  const root = new THREE.Group(); root.name = 'rooms-' + B.id; root.position.set(origin.x, origin.y, origin.z);
-  const groups = [], ST = [], extraMeshes = [];
+  const root = new THREE.Group(); root.name = 'rooms-' + B.id; 
+  const ST = [];
   for (const S of plan.storeys) {
     const b = await buildStorey(B, S, signs, pause);
     const g = new THREE.Group(); g.name = 'storey-' + S.id;
     const inner = new THREE.Group(); inner.position.y = S.y; g.add(inner);
     const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon } };
     const mat = createRoomMaterial(U, US), main = new THREE.Mesh(b.main.geo, mat); main.name = 'rooms-main-' + S.id; main.frustumCulled = false; inner.add(main);
-    ST.push({ S, b, g, inner, mat, main, US, leaves: [], props: [] }); groups.push(g); root.add(g); await pause();
+    ST.push({ S, b, g, inner, mat, main, US, leaves: [], props: [] }); root.add(g); await pause();
   }
-  mark('geo'); progress(0.5);
+  mark('geo'); 
   const glassMat = createGlassMaterial(U);
-  for (const [si, me] of signs.build(quality === 'low' ? 1536 : 2048)) ST[si].inner.add(me);
+  for (const [si, me] of await signs.build(quality === 'low' ? 1536 : 2048, pause)) ST[si].inner.add(me);
   await pause(); mark('signs');
   const leafGeo = makeLeaf();
   for (const Q of ST) {
@@ -51,9 +49,25 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     mk(Q.S.leaves, leafGeo, Q.mat, false); mk(Q.S.glassLeaves, new THREE.BoxGeometry(1, 1, 0.04), glassMat, true);
     for (const l of [...Q.S.leaves, ...Q.S.glassLeaves]) { l.open = 0; l.t = 0; }
     // חפצים ניידים
-    for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
+    for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); await pause(); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
   }
-  const walker = createWalker(plan, ST.map((q) => q.b.col)), st = walker.st, nav = createNav(plan, walker), sight = createSight(plan);
+  // התנגשויות, ניווט וראות — גם הם מראש
+  await pause(); const walker = createWalker(plan, ST.map((q) => q.b.col)), nav = createNav(plan, walker), sight = createSight(plan); await pause(); await nav.prepare(pause); mark('nav');
+  return { B, plan, U, signs, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
+}
+
+/** ctx, W — מה ש-prepareBuilding החזיר, pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
+export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progress, onExit }) {
+  const A = (id) => { try { return ctx.api(id); } catch { return null; } };
+  const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('חדרים: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
+  const T0 = now(), ms = {}, pause = slicer(16), mark = (k) => { ms[k] = Math.round(now() - T0); };
+  const quality = call('render', 'quality') === 'low' ? 'low' : 'high', renderer = call('render', 'renderer');
+  const { B, plan, U, signs, root, ST, glassMat, leafGeo } = W, extraMeshes = [], groups = ST.map((q) => q.g); void groups;
+  root.position.set(origin.x, origin.y, origin.z); Object.assign(ms, W.ms); progress(0.5);
+  // המבנה נשמר בין כניסות: מחזירים דלתות וחפצים למצב ההתחלה
+  for (const Q of ST) { for (const l of [...Q.S.leaves, ...Q.S.glassLeaves]) { l.open = 0; l.t = 0; l.D.held = false; } for (const q of Q.props) { const { me, p } = q; Q.inner.add(me); me.position.set(p.x, p.y, p.z); me.rotation.set(0, -p.yaw, 0); me.scale.set(1, 1, 1); me.visible = true; me.hidden = false; me.always = false; q.hidden = false; q.always = false; } }
+  U.uAlarm.value = 0; U.uPow.value = 1;
+  const { walker, nav, sight } = W, st = walker.st; walker.fresh(); nav.fresh();
   // האורות של הדמויות (אותו הרכב כמו בטרמינל ובקניון — אותן תוכניות שיידר לשחקן)
   const hemi = new THREE.HemisphereLight(0xfff6e8, 0x8d8678, 1.5), sun = new THREE.DirectionalLight(0xfff1dc, 1.0); sun.position.set(-20, 60, 30); sun.target.position.set(0, 0, 0); root.add(hemi, sun, sun.target);
   const people = createPeople({ ctx, plan, groups: ST.map((q) => q.inner), layer: ROOMS_LAYER, nav, walker, quality, extraMeshes });
@@ -63,7 +77,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
   root.traverse(setup);
 
   // ---------- המצב ----------
-  const S = { mode: 'walk', t: 0, menu: null, hintKey: '', vis: new Set(), visT: -1, vx: 1e9, vz: 1e9, vsi: -1, room: null, closed: false, tasks: [], hold: null, queue: [], alarm: 0, pow: 1, cut: null, carry: null, loops: [] };
+  const S = { mode: 'walk', t: 0, menu: null, hintKey: '', vis: new Set(), visT: -1, vx: 1e9, vz: 1e9, vsi: -1, room: null, closed: false, tasks: [], hold: null, queue: [], alarm: 0, pow: 1, cut: null, carry: null, loops: [], added: [], offs: [] };
   const actions = [];
   const props = {}; for (const q of ST) for (const p of q.props) props[p.id] = p.me;
   const toast = (t, icon = 'info', msx = 3800) => call('ui', 'toast', t, { icon, ms: msx });
@@ -90,20 +104,36 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     lift(stops) { R.menu('המעלית', stops.filter((q) => q.storey !== st.si).map((q) => ({ label: q.label, run: () => R.travel(q.at, q.storey, q.label) }))); },
     alarm(on) { S.alarm = on ? 1 : 0; }, isAlarm: () => S.alarm > 0,
     /** הפסקת חשמל: false — חושך כחלחל, רק מסכים וחלונות; true — חוזר */
-    power(on) { S.pow = on ? 1 : 0; }, hasPower: () => S.pow > 0,
+    power(on, room) {
+      if (room) { S.lit = S.lit || new Set(); const list = [].concat(room); if (on) for (const r of list) S.lit.add(r); else { if (S.pow) { S.pow = 0; for (const r of plan.roomOf.keys()) S.lit.add(r); } for (const r of list) S.lit.delete(r); } }
+      else { S.pow = on ? 1 : 0; S.lit = null; }
+      U.uLitN.value = 0; if (S.lit && !S.pow) for (const id of S.lit) { const r = plan.roomOf.get(id); if (r && r.storey.i === st.si && U.uLitN.value < 16) U.uLit.value[U.uLitN.value++].set(r.x0, r.z0, r.x1, r.z1); } S.litSi = st.si;
+    }, hasPower: (room) => S.pow > 0 || !!(room && S.lit && S.lit.has(room)),
     redraw(id) { for (const s of screens) s.redraw(id); },
     addAction(a) { const q = normAct(a); actions.push(q); return q; }, removeAction(id) { for (let i = actions.length - 1; i >= 0; i--) if (actions[i].id === id) actions.splice(i, 1); },
     addPerson: async (d) => { const P = await people.make(d); return P; },
     /** יוסף מחזיק חפץ (מ-props) לפניו; null — מניח */
     carry(id, o = {}) { if (S.carry && !id) { const c = S.carry; S.carry = null; if (o.at) { c.position.set(o.at.x, o.at.y || 0, o.at.z); c.rotation.y = -(o.at.yaw || 0); } return c; } S.carry = id ? props[id] : null; return S.carry; }, carrying: () => S.carry,
     slide(obj, p, sec, done) { const o = typeof obj === 'string' ? props[obj] : obj, a = { x: o.position.x, y: o.position.y, z: o.position.z, r: o.rotation.y }, t0 = S.t; const q = { t: 0, live: (dt) => { const k = Math.min(1, (S.t - t0) / sec), e = k * k * (3 - 2 * k); o.position.set(a.x + (p.x - a.x) * e, a.y + ((p.y ?? a.y) - a.y) * e, a.z + (p.z - a.z) * e); if (Number.isFinite(p.yaw)) o.rotation.y = a.r + (-p.yaw - a.r) * e; void dt; if (k >= 1) { q.dead = true; if (done) done(); } } }; S.tasks.push(q); },
+    /** עוגנים של המבנה (B.anchors: {שם: {x, z, yaw, y?, room? | storey?}}) — בקואורדינטות המבנה */
+    anchor(name) { const a = (B.anchors || {})[name]; if (!a) return null; const r = a.room && plan.roomOf.get(a.room); return { yaw: 0, ...a, storey: a.storey ?? (r ? r.storey.i : 0) }; },
+    /** איפה יוסף (קואורדינטות המבנה) */
+    pos: () => ({ x: st.x, y: st.y, z: st.z, yaw: st.yaw, storey: st.si, room: S.room, seated: st.seated }),
+    /** מקומי → עולם */
+    world3: (x, y, z, si = 0) => ({ x: origin.x + x, y: origin.y + (plan.storeys[si] ? plan.storeys[si].y : 0) + (y || 0), z: origin.z + z }),
+    /** חפץ או דמות של משימה (Object3D): נכנס לשכבת הפנים, at — קואורדינטות המבנה {x, y, z, yaw, storey}; יורד לבד ביציאה */
+    add(obj, at) { obj.traverse((o) => { o.layers.set(ROOMS_LAYER); if (o.isMesh) o.castShadow = o.receiveShadow = false; }); const si = at && at.storey != null ? at.storey : st.si; ST[si].inner.add(obj); if (at) { obj.position.set(at.x, at.y || 0, at.z); if (Number.isFinite(at.yaw)) obj.rotation.y = -at.yaw; } S.added.push(obj); return obj; },
+    remove(obj) { const i = S.added.indexOf(obj); if (i >= 0) S.added.splice(i, 1); obj.removeFromParent(); },
+    /** דמות שמנוהלת במערכת אחרת (npc) ונמצאת במקום בעולם — מציגים גם בשכבת הפנים; מחזיר פונקציה שמבטלת */
+    show(obj) { const L = []; obj.traverse((o) => { L.push([o, o.layers.mask]); o.layers.enable(ROOMS_LAYER); }); const off = () => { for (const [o, m0] of L) o.layers.mask = m0; }; S.offs.push(off); return off; },
+    /** דופק למוניטור (K.monitor({live: 'שם'})): פעימות בדקה, 0 — קו ישר, null — כבוי */
+    pulse(id, bpm) { R.pulses[id] = bpm; }, pulses: {},
     /** סצנה: המצלמה בנקודה קבועה (קומה) sec שניות; פקדים נעולים */
     shot(cam, look, sec, done) { S.cut = { cam, look, t: 0, sec, done, fov: cam.fov || 55 }; },
     exit: (door) => close(door),
   };
   let menuN = 0;
-  for (const s of screens) s.R = R;
-  const scrUpdate = (i, t) => { for (const q of screens[i].list) if (q.d._r !== R) { q.d._r = R; const f = q.d.draw; q.d.draw = (g, w, h, tt) => f(g, w, h, tt, R); } screens[i].update(t, st.x, st.z, S.vis); };
+  const scrUpdate = (i, t) => { screens[i].setR(R); screens[i].update(t, st.x, st.z, S.vis); };
 
   function normAct(a) {
     const rm = a.room ? plan.roomOf.get(a.room) : null, p = a.at ? (Array.isArray(a.at) ? { x: a.at[0], z: a.at[1] } : a.at) : rm ? { x: (rm.x0 + rm.x1) / 2, z: (rm.z0 + rm.z1) / 2 } : { x: 0, z: 0 };
@@ -128,7 +158,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
   // ---------- פעולות ----------
   function nearest() {
     let b = null, bd = 1e9; const rid = S.room;
-    for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || d >= bd) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
+    for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || (d >= bd && !(a.first && b && !b.first)) || (b && b.first && !a.first)) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
     const P = people.near(st.x, st.z, st.si, Math.min(1.7, bd + 0.2), (p) => p.d.lines && p.vis && (!b || p.d.first));
     if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; R.say(P, L[k]); } };
     return b;
@@ -146,7 +176,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     for (const L of Q.leaves) {
       let dirty = force;
       for (const p of L.parts) {
-        const l = p.l; if (p.s === 1) { let near = Math.hypot(st.x - l.x, st.z - l.z) < 1.9 || l.D.held; if (!near) for (const q of people.list) if (q.si === st.si && q.path && Math.abs(q.x - l.x) < 1.6 && Math.abs(q.z - l.z) < 1.6) { near = true; break; } const w = near ? 1 : 0; if (l.open !== w) { l.open += Math.sign(w - l.open) * Math.min(Math.abs(w - l.open), dt * 2.6); l.moved = true; } }
+        const l = p.l; if (p.s === 1) { let near = Math.hypot(st.x - l.x, st.z - l.z) < 1.9 || l.D.held || (p.slide && Math.hypot(camL.x - l.x, camL.z - l.z) < 1.3); /* המצלמה עוד מאחורי הזכוכית — לא סוגרים עליה */ if (!near) for (const q of people.list) if (q.si === st.si && q.path && Math.abs(q.x - l.x) < 1.6 && Math.abs(q.z - l.z) < 1.6) { near = true; break; } const w = near ? 1 : 0; if (l.open !== w) { l.open += Math.sign(w - l.open) * Math.min(Math.abs(w - l.open), dt * 2.6); l.moved = true; } }
         if (l.moved) dirty = true;
       }
       if (!dirty) continue;
@@ -170,7 +200,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     // ליד מדרגות או חלל כפול — גם הקומה המחוברת
     const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.vis) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
     for (const Q of ST) {
-      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.vis); for (const p of Q.props) p.me.visible = !p.hidden && (S.vis.has(p.p.room) || p.me === S.carry || p.always); }
+      if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.vis); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && (S.vis.has(p.p.room) || p.me === S.carry || p.always || p.me.always); } }
       else { const v = new Set(); for (const id of linked) { const q = plan.roomOf.get(id); if (q && q.storey === Q.S) { v.add(id); } } Q.g.visible = v.size > 0; if (v.size) { Q.b.main.show(v); for (const p of Q.props) p.me.visible = v.has(p.p.room); } }
     }
     if (ch) doors(0, true);
@@ -192,23 +222,26 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
     walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
+    // צעדים (קצב לפי המהירות)
+    if (st.speed > 0.3) { S.foot = (S.foot || 0) + st.speed * dt; if (S.foot > (st.speed > 3.4 ? 1.15 : 0.74)) { S.foot = 0; R.sfx('step', { volume: st.speed > 3.4 ? 0.3 : 0.2 }); } }
     pose.x = origin.x + st.x; pose.z = origin.z + st.z; pose.y = origin.y + st.y; pose.heading = st.yaw; for (const e of exits) if (e.si === st.si) e.wd.step(dt, pose);
     if (S.leave) { close(S.leave); return; }
     if (S.menu || R.locked) { hint(null); return; }
     const a = nearest();
     if (a) { hint({ keys: ['F'], text: val(a.text), sub: val(a.sub) || '' }); if (I.pressed('action')) { I.consume('action'); act(a); } } else hint(st.seated ? { keys: ['W'], text: 'לקום' } : null);
   }
-  const lookV = new THREE.Vector3(), wst = {}; let post = quality !== 'low', qT = 0; // ב-medium/high הטון עובר ב-postfx ויוצא בהיר יותר
+  const lookV = new THREE.Vector3(), wst = {}; 
   function frame(dt) {
     if (S.closed) return;
     const mo = ctx.input.mouse ? ctx.input.mouse() : null; if (mo && (mo.dx || mo.dy) && !S.menu && !S.cut) walker.look(mo.dx * 0.0025, -mo.dy * 0.0022);
     if (S.cut) { const c = S.cut, k = Math.min(1, c.t / c.sec), e = k * k * (3 - 2 * k), p = c.cam, q = c.to || p; root.localToWorld(lookV.set(p.x + (q.x - p.x) * e, p.y + (q.y - p.y) * e, p.z + (q.z - p.z) * e)); const l = c.look, W = root.localToWorld(new THREE.Vector3(l.x, l.y, l.z)); call('render', 'setCameraOverride', { x: lookV.x, y: lookV.y, z: lookV.z, lx: W.x, ly: W.y, lz: W.z, fov: c.fov }); camL.set(p.x, p.y, p.z); }
     else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; const o = view.frame(wst, dt); if (o) { lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
     if (S.carry) { S.carry.position.set(st.x + Math.sin(st.yaw) * 0.42, st.y - plan.storeys[st.si].y + 0.95, st.z - Math.cos(st.yaw) * 0.42); S.carry.rotation.y = -st.yaw; }
-    if (S.t > qT) { qT = S.t + 1; post = call('render', 'quality') !== 'low'; }
     U.uTimeR.value = S.t; U.uDay.value = 1 - nightOf(R.tod()); U.uAlarm.value += (S.alarm - U.uAlarm.value) * Math.min(1, dt * 4); U.uPow.value += (S.pow - U.uPow.value) * Math.min(1, dt * 7); const pw = 0.3 + 0.7 * U.uPow.value;
-    const ex = renderer ? renderer.toneMappingExposure || 1 : 1, k = (post ? 0.78 : 0.8) / Math.max(0.2, ex); /* מכויל לעקומת הטון של render/tone.js */ U.uExp.value = k * 1.02; hemi.intensity = 2.3 * k * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = 1.5 * k * pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
-    visibility(false); scrUpdate(st.si, S.t); people.frame(st);
+    if (S.lit && !S.pow && S.litSi !== st.si) R.power(true, []);
+    // הבהירות מכוילת לעקומת הטון של render/tone.js (החשיפה בפנים קבועה שם); כאן רק אזעקה והפסקת חשמל
+    U.uExp.value = 1; hemi.intensity = 1.5 * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
+    visibility(false); scrUpdate(st.si, S.t); people.frame(st, camL);
     if (B.frame) { try { B.frame(R, dt); } catch { /* */ } }
   }
   // ---------- יציאה ----------
@@ -222,7 +255,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     dispose(); try { offChoice && offChoice(); } catch { /* */ }
     onExit(doorId || 'main'); return true;
   }
-  function dispose() { people.dispose(); if (root.parent) root.parent.remove(root); for (const s of screens) s.dispose(); signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } leafGeo.dispose(); glassMat.dispose(); if (veil) veil.remove(); }
+  function dispose() { people.dispose(); root.removeFromParent(); for (const s2 of screens) { for (const l of s2.list) l.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
 
   // ---------- לפני שמראים ----------
   const rm = to.room ? plan.roomOf.get(to.room) : null;
@@ -245,8 +278,8 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
   if (renderer && renderer.compileAsync && cam) { const L = cam.layers.mask; cam.layers.set(ROOMS_LAYER); try { const p = renderer.compileAsync(root, cam, call('render', 'scene')); cam.layers.mask = L; await Promise.race([p, new Promise((r) => setTimeout(r, 6000))]); } catch { cam.layers.mask = L; } }
   if (cam) { cam.near = 0.06; cam.updateProjectionMatrix(); } call('render', 'setInterior', ROOMS_LAYER);
   mark('ready'); void readyAt; progress(1);
-  for (const a of [].concat(B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }
-  const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !ctx.test ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
+  for (const a of [].concat(B.ambience === undefined ? { id: 'crowd', volume: 0.05 } : B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }
+  const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !(ctx.sync ?? ctx.test) ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
 
   return {
     R, step, frame, close, plan, nearest, act, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
