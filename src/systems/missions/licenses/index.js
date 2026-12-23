@@ -39,7 +39,9 @@ export function createLicenses(ctx) {
   const OPENED = { taxi: 'm05', delivery: 'm05', tow: 'm04', ambulance: 'm07' }; // כמו JOB_AFTER ב-side.js
   function fromHistory(s) {
     const done = new Set((s && s.done) || []), jobs = (s && s.side && s.side.jobsDone) || {};
-    for (const l of LICENSES) if (l.job && (jobs[l.job] > 0 || done.has(OPENED[l.job]))) S.own[l.id] = 1;
+    const eco = (ctx.api('economy').jobs && ctx.api('economy').jobs()) || []; // economy נטענת לפני missions (needs)
+    const worked = (j) => jobs[j] > 0 || eco.some((x) => x.id === j && x.count > 0);
+    for (const l of LICENSES) if (l.job && (worked(l.job) || done.has(OPENED[l.job]))) S.own[l.id] = 1;
     if (S.own['LIC-06']) S.own['LIC-03'] = 1; // גרר דורש משאית קלה
   }
   return {
