@@ -18,13 +18,15 @@ export function createWalker(plan, cols) {
     return false;
   }
   function roomAt(x, z, si = st.si) { const S = plan.storeys[si]; if (!S) return null; let best = null; for (const q of S.rooms) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) { if (!best || (q.x1 - q.x0) * (q.z1 - q.z0) < (best.x1 - best.x0) * (best.z1 - best.z0)) best = q; } return best; }
+  // מעבר לסף של דלת החוצה: 1.4 מ' של רצפה (הסף עצמו מוציא — kit_run.js)
+  const outer = (S, x, z) => S.doors.some((D) => D.rooms.length === 1 && D.kind !== 'window' && (D.axis === 'x' ? Math.abs(x - D.x) < D.w / 2 - 0.1 && Math.abs(z - D.z) < 1.4 : Math.abs(z - D.z) < D.w / 2 - 0.1 && Math.abs(x - D.x) < 1.4));
   function ground(x, z, y) {
     for (const S of plan.storeys) for (const q of S.stairs) {
       const [x0, z0, x1, z1] = q.r; if (x < x0 || x > x1 || z < z0 || z > z1) continue;
       const t = q.dir === 'n' ? (z1 - z) / (z1 - z0) : q.dir === 's' ? (z - z0) / (z1 - z0) : q.dir === 'e' ? (x - x0) / (x1 - x0) : (x1 - x) / (x1 - x0), h = S.y + t * q.rise;
       if (Math.abs(h - y) <= STEP) return { y: h, si: t > 0.55 ? S.i + 1 : S.i, stair: q };
     }
-    for (const S of plan.storeys) { if (Math.abs(S.y - y) > STEP) continue; const q = roomAt(x, z, S.i); if (!q) continue; const h = q.floorHole; if (h && x > h[0] && x < h[2] && z > h[1] && z < h[3]) continue; return { y: S.y, si: S.i, stair: null }; }
+    for (const S of plan.storeys) { if (Math.abs(S.y - y) > STEP) continue; const q = roomAt(x, z, S.i); if (!q && outer(S, x, z)) return { y: S.y, si: S.i, stair: null }; if (!q) continue; const h = q.floorHole; if (h && x > h[0] && x < h[2] && z > h[1] && z < h[3]) continue; return { y: S.y, si: S.i, stair: null }; }
     return null;
   }
   const move = (x, z) => {
@@ -40,7 +42,7 @@ export function createWalker(plan, cols) {
   return {
     st, blocked, ground, roomAt, addBox: (si, b) => grids[si].add(b),
     /** למצלמה: קירות, מדרגות ורהיטים גבוהים (מעל 1.5 מ') */
-    camBlocked(x, z, y, r = 0.17) { const l = grids[st.si].near(x, z); if (!l) return !roomAt(x, z); const h = y - plan.storeys[st.si].y; for (const it of l) { if (it.s) { if (it.s[4] < 0.05) continue; const q = r + it.s[4]; if (segD2(it.s, x, z) < q * q) return true; } else if (it.b.top > 1.5 && it.b.top < 8 && it.b.top > h - 0.1 && !it.b.off && boxD2(it.b, x, z) < r * r) return true; } return !roomAt(x, z) && !st.onStair; },
+    camBlocked(x, z, y, r = 0.17) { const l = grids[st.si].near(x, z); if (!l) return !roomAt(x, z); const h = y - plan.storeys[st.si].y; for (const it of l) { if (it.s) { if (it.s[4] < 0.05) continue; const q = r + it.s[4]; if (segD2(it.s, x, z) < q * q) return true; } else if (it.b.top > 1.5 && it.b.top < 8 && it.b.top > h - 0.1 && !it.b.off && boxD2(it.b, x, z) < r * r) return true; } return !roomAt(x, z) && !st.onStair && !outer(plan.storeys[st.si], x, z); },
     place(x, z, yaw, si) { st.seated = false; st.x = x; st.z = z; if (Number.isFinite(yaw)) st.yaw = yaw; if (Number.isFinite(si)) { st.si = si; st.y = plan.storeys[si].y; } st.onStair = null; const g = ground(x, z, st.y); if (g) st.y = g.y; },
     step(f, s, run, turn, dt) {
       st.yaw += turn; const len = Math.hypot(f, s);
