@@ -212,13 +212,13 @@ export function buildLandmarks(world, env) {
     const g = env.geo(cx, cz, 'walls');
     const y0 = env.H(cx, cz) - 0.5;
     const H = b.h || 34;
-    // בסיס אבן, מגדל מתחדד בפסים לבן־אדום
+    // בסיס אבן, מגדל לבן מתחדד עם טבעת אדומה למעלה ("המגדל הלבן" של זאב, m01.09)
     g.cyl(cx, y0, cz, r0 + 1.2, r0 + 1.0, 3.2, 16, col('#D9C7A3'), [K.PLAIN, 0, 3, 0]);
     const bands = 6;
     for (let k = 0; k < bands; k++) {
       const ya = y0 + 3 + ((H - 9) * k) / bands, yb = y0 + 3 + ((H - 9) * (k + 1)) / bands;
       const ra = r0 * (1 - 0.32 * (k / bands)), rb = r0 * (1 - 0.32 * ((k + 1) / bands));
-      g.cyl(cx, ya, cz, ra, rb, yb - ya, 20, col(k % 2 ? '#C8312B' : '#F4F1EA'), [K.PLAIN, 0, 3, 0], { noTop: true });
+      g.cyl(cx, ya, cz, ra, rb, yb - ya, 20, col(k === bands - 1 ? '#C8312B' : k % 2 ? '#EAE6DB' : '#F6F3EC'), [K.PLAIN, 0, 3, 0], { noTop: true });
     }
     const yt = y0 + H - 6;
     const rt = r0 * 0.68;

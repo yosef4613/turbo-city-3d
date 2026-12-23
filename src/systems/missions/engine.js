@@ -432,6 +432,7 @@ export function createEngine(ctx, story, acts) {
     travelSay: (m, g) => say(m, g), // שורות נסיעה מקוד של פרק: מתפזרות לפי המרחק כמו say של השלב
     input: ctx.input,
     hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
+    npcLine: () => { const N = npcApi(); return N && N.conversing && N.conversing() ? npcIx : -1; },
     speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
     setTimeOfDay, isPhase, weather, cinematic,
@@ -487,7 +488,8 @@ export function createEngine(ctx, story, acts) {
   // ---------- המעבר ממשימה למשימה (flow.js) והרמזים (goals.js) ----------
   // מונה שעולה בכל שורה של סצנה: player/rescue.js יודע שהשליטה נעולה בכוונה, ומתי היא באמת נתקעה
   let sceneN = 1;
-  ctx.on('npc:line', () => { sceneN++; });
+  let npcIx = -1; // השורה הנוכחית בשיחה פנים אל פנים
+  ctx.on('npc:line', (e) => { sceneN++; npcIx = e && Number.isFinite(e.index) ? e.index : -1; });
   const director = () => false; // סצנה מבוימת פעילה (scenes.js — מתחבר במיזוג)
   // המוסך עבר (שלב 4) — garage_turbo במקום חדש: המקומות השמורים נמחקים
   ctx.on('growth:poi', () => { placeCache.clear(); });

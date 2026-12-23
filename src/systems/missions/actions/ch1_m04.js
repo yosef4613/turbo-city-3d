@@ -148,7 +148,7 @@ const tow_story = {
           if (N && st.who && N.get(st.who)) { const r = N.riding(st.who); if (!r || r.phase !== 'in') N.board(st.who, { vid: st.car, seat: ['front', 'rearR'], priority: 2, instant: true }); }
           tow_story.set(M, st, 'tow');
           if (st.van) st.van.onAir(true);
-          if (s.onPickup) E.say(M, s.onPickup, () => { st.aired = true; });
+          if (s.onPickup) E.say(M, s.onPickup);
         }
       } else if (st.pull) { st.pull = false; player(E).setAction(null); M.dirty = true; }
       if (st.cam && (!st.pull || st.ph !== 'lever')) { st.cam = false; player(E).cameraCut(null); }
@@ -158,6 +158,8 @@ const tow_story = {
   },
   // השידור החי: אחרי "תגיד שלום למאזינים" — צופרים, וכל הכביש עונה
   live(M, s, st, E, dt) {
+    // הצופר — אחרי "נהג של מעשים" (m04.11), שנאמרת בהמשך הדרך
+    if (!st.aired && s.horn) { const c = E.speaking(); if (c && c.id === 'm04.11') st.heard11 = true; else if (st.heard11) st.aired = true; }
     if (!s.horn || !st.aired || st.horned || st.ph !== 'tow') return;
     if (st.hornAsk == null) { st.hornAsk = 0; M.dirty = true; }
     st.hornAsk += dt;
