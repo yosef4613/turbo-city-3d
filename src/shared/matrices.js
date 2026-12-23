@@ -6,84 +6,125 @@
 //  · מי שהופך לנראה ב-scene.onBeforeRender (רמות פירוט, גיזום — אחרי עדכון המטריצות) מתעדכן מיד אחריו.
 //  · העיר והעולם (trust): רשת עם matrixAutoUpdate כבוי מחושבת רק כשדורשים (matrixWorldNeedsUpdate) או כשמי שמעליה זז — כמו ב-three.
 //    בשאר המערכות יש מי שכותב ישר ל-matrix בלי לסמן, ושם משווים את המטריצה.
-//  · עצם עם updateMatrixWorld משלו (שלד, מצלמה, world) — קורא לשלו, כמו קודם.
+//  · עצם עם updateMatrixWorld משלו (שלד, מצלמה) — קורא לשלו, כמו קודם. ל-world יש שלו: הוא קורא ל-walkMatrices.
+//  · מי שקורא ל-updateMatrixWorld בעצמו באמצע — העצם מסומן, ומחושב שוב בפריים (ב-three הכול מחושב שוב תמיד).
+// העץ נשמר שטוח, במערכים רצופים (Flat): מעבר על עצמים מפוזרים בזיכרון היה רוב המחיר. נבנה מחדש כשמישהו מוסיף או מסיר עצם.
+// הבדיקה: השוואה מול החישוב המקורי לכל עצם נראה, בנסיעה ובקפיצות בין שישה מקומות — 0 הבדלים.
 import * as THREE from 'three';
 
-const base = THREE.Object3D.prototype.updateMatrixWorld;
-const late = []; let nLate = 0;
-
-// מה שהמטריצה חושבה ממנו: 0–9 מיקום, סיבוב, גודל (או 0–15 המטריצה המקומית) · 16–19 ארבעה איברים מהתוצאה — מישהו אחר כתב עליה
-function changed(o, c) {
-  const w = o.matrixWorld.elements;
-  if (c[16] !== w[12] || c[17] !== w[13] || c[18] !== w[14] || c[19] !== w[0]) return true;
-  if (o.matrixAutoUpdate) {
-    const p = o.position, q = o.quaternion, s = o.scale;
-    return c[0] !== p.x || c[1] !== p.y || c[2] !== p.z || c[3] !== q._x || c[4] !== q._y || c[5] !== q._z || c[6] !== q._w || c[7] !== s.x || c[8] !== s.y || c[9] !== s.z;
-  }
-  const m = o.matrix.elements;
-  for (let i = 0; i < 16; i++) if (c[i] !== m[i]) return true;
-  return false;
-}
-function keep(o, c) {
-  const w = o.matrixWorld.elements;
-  c[16] = w[12]; c[17] = w[13]; c[18] = w[14]; c[19] = w[0];
-  if (o.matrixAutoUpdate) {
-    const p = o.position, q = o.quaternion, s = o.scale;
-    c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z;
-  } else { const m = o.matrix.elements; for (let i = 0; i < 16; i++) c[i] = m[i]; }
+const PO = THREE.Object3D.prototype, orig = PO.updateMatrixWorld;
+let walking = false, version = 1; // version — מבנה הסצנה (כל add / remove)
+const base = function updateMatrixWorld(force) { orig.call(this, force); if (!walking) this.matrixWorldNeedsUpdate = true; };
+let patched = false;
+function patch() {
+  if (patched) return;
+  patched = true;
+  PO.updateMatrixWorld = base;
+  for (const k of ['add', 'remove']) { const f = PO[k]; PO[k] = function (...a) { version++; return f.apply(this, a); }; }
 }
 
-// העצם עצמו; מחזיר true כשהילדים חייבים להתעדכן
-function own(o, c, force, trust) {
-  if (o.tcMwParent !== o.parent) { o.tcMwParent = o.parent; force = true; }
-  if (!force && !o.matrixWorldNeedsUpdate && (trust && !o.matrixAutoUpdate ? c[16] === c[16] : !changed(o, c))) return false;
-  if (o.matrixAutoUpdate) o.updateMatrix();
-  if (o.matrixWorldAutoUpdate) { if (o.parent === null) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); }
-  o.matrixWorldNeedsUpdate = false;
-  keep(o, c);
-  return true;
-}
-function walk(o, force, trust) {
-  // עצם מוסתר בלי ילדים (רוב הסצנה) — נוגעים רק בו עצמו, לא במיקום ולא ברשימת הילדים שלו (זיכרון קר)
-  if (o.visible === false && o.tcMwLeaf === true) { if (!o.tcMwLate) o.tcMwLate = true; late[nLate++] = o; return; }
-  const n = o.children.length;
-  let c = o.tcMw, first = false;
-  if (c === undefined) { c = o.tcMw = new Float64Array(20).fill(NaN); o.tcMwLate = false; o.tcMwParent = null; o.tcMwLeaf = n === 0; first = true; }
-  const hidden = o.visible === false && !first;
-  if (o.tcMwLeaf !== (n === 0)) o.tcMwLeaf = n === 0;
-  if (n === 0) {
-    if (o.tcMwLate) { o.tcMwLate = false; force = true; }
-    own(o, c, force, trust);
-    return;
+const AUTO = 1, DONE = 2, LATE = 4, TRUST = 8, OWN = 16; // דגלים לכל עצם
+class Flat {
+  constructor(root, trust) { this.root = root; this.trust = trust; this.v = 0; this.n = 0; this.O = []; this.size(64); this.late = []; }
+  size(cap) { this.cap = cap; this.par = new Int32Array(cap); this.end = new Int32Array(cap); this.flag = new Uint8Array(cap); this.chg = new Uint8Array(cap); this.row = new Float64Array(cap * 16); }
+  // העץ מחדש; מה שכבר חושב (לפי העצם) עובר איתו
+  build() {
+    const old = new Map(); for (let i = 0; i < this.n; i++) old.set(this.O[i], i);
+    const oF = this.flag, oR = this.row, oP = this.par, oO = this.O;
+    let n = 0; const count = (o) => { n++; if (o === this.root || o.updateMatrixWorld === base) for (const c of o.children) count(c); }; count(this.root);
+    this.size(Math.max(64, Math.ceil(n * 1.2))); this.O = new Array(n);
+    let i = 0;
+    const put = (o, p, trust) => {
+      const k = i++, own = o !== this.root && o.updateMatrixWorld !== base;
+      this.O[k] = o; this.par[k] = p;
+      let f = own ? OWN : 0; if (trust) f |= TRUST;
+      const w = old.get(o);
+      // אותו אב — ממשיכים מהחישוב הקודם; אב אחר או עצם חדש — מחשבים
+      if (w !== undefined && (p < 0 ? oP[w] < 0 : oP[w] >= 0 && oO[oP[w]] === this.O[p])) { f |= oF[w] & (DONE | LATE | AUTO); this.row.set(oR.subarray(w * 16, w * 16 + 16), k * 16); } else this.row[k * 16] = NaN;
+      this.flag[k] = f;
+      if (!own) for (const c of o.children) put(c, k, trust || c.name === 'city');
+      this.end[k] = i;
+    };
+    put(this.root, -1, this.trust);
+    this.n = n; this.v = version;
   }
-  force = own(o, c, force, trust);
-  if (hidden) { if (force) o.tcMwLate = true; if (o.tcMwLate) late[nLate++] = o; return; }
-  if (o.tcMwLate) { o.tcMwLate = false; force = true; }
-  kidsOf(o, force, trust);
+  // העצם k השתנה מאז החישוב האחרון שלו?
+  changed(o, k, auto, trust) {
+    const R = this.row, r = k * 16;
+    if (R[r] !== R[r]) return true;
+    if (auto) {
+      const p = o.position, q = o.quaternion, s = o.scale;
+      return R[r] !== p.x || R[r + 1] !== p.y || R[r + 2] !== p.z || R[r + 3] !== q._x || R[r + 4] !== q._y || R[r + 5] !== q._z || R[r + 6] !== q._w || R[r + 7] !== s.x || R[r + 8] !== s.y || R[r + 9] !== s.z;
+    }
+    if (trust) return false;
+    const m = o.matrix.elements;
+    for (let i = 0; i < 16; i++) if (R[r + i] !== m[i]) return true;
+    return false;
+  }
+  compute(o, k, auto) {
+    const R = this.row, r = k * 16;
+    if (auto) {
+      o.updateMatrix();
+      const p = o.position, q = o.quaternion, s = o.scale;
+      R[r] = p.x; R[r + 1] = p.y; R[r + 2] = p.z; R[r + 3] = q._x; R[r + 4] = q._y; R[r + 5] = q._z; R[r + 6] = q._w; R[r + 7] = s.x; R[r + 8] = s.y; R[r + 9] = s.z;
+    } else { const m = o.matrix.elements; for (let i = 0; i < 16; i++) R[r + i] = m[i]; }
+    if (o.matrixWorldAutoUpdate) { if (o.parent === null) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); }
+    o.matrixWorldNeedsUpdate = false;
+  }
+  // from…to בעץ השטוח; up — מי שמעל from השתנה
+  walk(from, to, up) {
+    const O = this.O, F = this.flag, C = this.chg, P = this.par, E = this.end;
+    for (let k = from; k < to;) {
+      const o = O[k], e = E[k];
+      let f = F[k];
+      let force = k === from ? up : C[P[k]] === 1;
+      if (f & OWN) { o.updateMatrixWorld(force); k = e; continue; }
+      const leaf = e === k + 1, hidden = o.visible === false && (f & DONE) !== 0;
+      if (hidden && leaf) { if (!(f & LATE)) F[k] = f | LATE; this.late.push(k); k = e; continue; }
+      if (leaf && (f & LATE)) { f &= ~LATE; force = true; }
+      const auto = o.matrixAutoUpdate;
+      if (auto !== ((f & AUTO) !== 0)) { f = auto ? f | AUTO : f & ~AUTO; force = true; }
+      if (force || o.matrixWorldNeedsUpdate || this.changed(o, k, auto, (f & TRUST) !== 0)) { this.compute(o, k, auto); force = true; }
+      if (hidden) { if (force) f |= LATE; F[k] = f; if (f & LATE) this.late.push(k); k = e; continue; }
+      if (f & LATE) { f &= ~LATE; force = true; }
+      F[k] = f | DONE; C[k] = force ? 1 : 0;
+      k++;
+    }
+  }
+  run(force) {
+    if (this.v !== version) this.build();
+    this.late.length = 0;
+    this.walk(0, this.n, force);
+  }
+  // אחרי הווים של הציור: מי שהיה מוסתר ונהיה נראה
+  catchUp() {
+    const l = this.late, F = this.flag;
+    if (this.v !== version) return; // נוסף עצם באמצע הציור — הכול יתעדכן בפריים הבא
+    for (let i = 0, n = l.length; i < n; i++) { const k = l[i], o = this.O[k]; if (o.visible && (F[k] & LATE)) this.walk(k, this.end[k], false); }
+  }
 }
-function kidsOf(o, force, trust) {
-  const kids = o.children;
-  for (let i = 0; i < kids.length; i++) { const k = kids[i]; if (k.updateMatrixWorld === base) walk(k, force, trust); else k.updateMatrixWorld(force); }
-}
+
+const flats = [];
+const guard = (fn) => { const w = walking; walking = true; try { fn(); } finally { walking = w; } };
 // לעץ שיש לו updateMatrixWorld משלו (world): אותו מעבר, במקום המקורי
-export const walkMatrices = (o, force) => walk(o, force === true, true);
+export function walkMatrices(o, force) {
+  if (!patched) { orig.call(o, force); return; }
+  let f = flats.find((x) => x.root === o);
+  if (!f) flats.push(f = new Flat(o, true));
+  guard(() => f.run(force === true));
+}
 
 export function installMatrices(scene) {
+  patch();
   if (scene.updateMatrixWorld !== base) return;
-  const c = new Float64Array(20).fill(NaN);
-  scene.updateMatrixWorld = function (force) {
-    nLate = 0;
-    force = own(this, c, force === true, false);
-    const kids = this.children;
-    for (let i = 0; i < kids.length; i++) { const k = kids[i]; if (k.updateMatrixWorld === base) walk(k, force, k.name === 'city'); else k.updateMatrixWorld(force); }
-  };
+  const flat = new Flat(scene, false);
+  flats.length = 0; flats.push(flat);
+  scene.updateMatrixWorld = function (force) { guard(() => flat.run(force === true)); };
   // כל המערכות עוטפות את scene.onBeforeRender זו על זו; אחרי החיצונית ביותר — מי שנהיה נראה בינתיים
   let depth = 0;
   const wrap = (f) => function (r, sc, cam, rt) {
     depth++;
-    try { f.call(this, r, sc, cam, rt); } finally {
-      if (--depth === 0) for (let i = 0; i < nLate; i++) { const o = late[i]; if (o.visible && o.tcMwLate) walk(o, false, false); }
-    }
+    try { f.call(this, r, sc, cam, rt); } finally { if (--depth === 0) guard(() => { for (const x of flats) x.catchUp(); }); }
   };
   let chain = wrap(scene.onBeforeRender);
   Object.defineProperty(scene, 'onBeforeRender', { configurable: true, get: () => chain, set: (f) => { chain = wrap(f); } });

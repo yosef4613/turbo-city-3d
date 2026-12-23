@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// מיקומי הסצנה (render/matrix_walk.js): אחרי כל ציור, matrixWorld של כל עצם נראה שווה בדיוק לחישוב מלא של three —
+// מיקומי הסצנה (shared/matrices.js): אחרי כל ציור, matrixWorld של כל עצם נראה שווה בדיוק לחישוב מלא של three —
 // בנסיעה, בקפיצות בין אזורים, ובתוך הבניינים. node tests/render/matrix_walk.mjs [--no-build] ‏· TC3D_DIST
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

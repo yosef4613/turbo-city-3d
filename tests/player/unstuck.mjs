@@ -187,6 +187,21 @@ try {
     ok('מים: יוסף ברגל במים עמוקים', r.w && r.wet0, JSON.stringify(r.w));
     ok('מים: חזר לכביש הקרוב (בלי בית חולים, בחינם)', r.n === 1 && r.reason === 'foot-water' && !r.wet && r.road != null && r.road < 12 && r.hosp === 0 && r.paid === 0, JSON.stringify(r));
     ok('מים: הולכים אחרי', r.walk > 2, `${r.walk && r.walk.toFixed(1)} מ'`);
+    // הרצועה הרדודה שצמודה לקיר הרציף במרינה: הולכים אל הקיר — ועולים עליו (קודם: כלואים בין העומק לקיר)
+    const q = await page.evaluate(() => {
+      const T = window.__TC3D, U = window.__U, P = U.A('player'), W = U.A('world'), out = [];
+      U.toFoot();
+      for (const z of [1190, 1197, 1205]) for (const h of [90, 60]) {
+        P.teleport(929, z, (h * Math.PI) / 180); T.step(6);
+        const y0 = P.position().y, sea = W.isWater(929, z);
+        T.input.hold('up'); let t = 0; for (; t < 60 * 6 && P.position().y < 1.5; t += 6) T.step(6); T.input.release('up'); T.step(20);
+        const p = P.position(); out.push({ z, h, sea, y0: +y0.toFixed(2), y: +p.y.toFixed(2), sec: +(t / 60).toFixed(1), d: Math.round(Math.hypot(p.x - 929, p.z - z)) });
+      }
+      // ליד המזח של "הדולפין": היעד לאורך הקיר, והעומק עוצר (m20)
+      { P.teleport(929, 1182, -1.82); T.step(6); const y0 = P.position().y; T.input.hold('up'); let t = 0; for (; t < 60 * 6 && P.position().y < 1.5; t += 6) T.step(6); T.input.release('up'); T.step(20); const p = P.position(); out.push({ z: 1182, h: 'west', sea: W.isWater(929, 1182), y0: +y0.toFixed(2), y: +p.y.toFixed(2), sec: +(t / 60).toFixed(1), d: Math.round(Math.hypot(p.x - 929, p.z - 1182)) }); }
+      return out;
+    });
+    ok('מים: מהרצועה הרדודה ליד הרציף עולים אל הרציף', q.every((o) => o.sea && o.y0 < 0.2 && o.y > 1.5 && o.sec <= 4 && o.d < 14), JSON.stringify(q));
   }
 
   // ---------- 5) R ארוך ----------
@@ -387,7 +402,7 @@ try {
             }
             const a0 = M.active();
             if (!a0 || a0.id !== id || a0.index !== k) return { skip: true, why: a0 ? a0.id + ':' + a0.index : 'done' };
-            T.step(20);
+            T.step(a0.type === 'scene' ? 120 : 20); // סצנה מעבירה את השחקן למקום שלה אחרי ההחשכה (m30: מהכיכר לצוק) — מודדים מהמקום שלה
             const p0 = P.position();
             M.fail(mode === 'busted' ? 'busted' : 'time');
             T.step(10);

@@ -824,6 +824,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   // סטטיים (המקומות במטריצות המופעים) — בלי חישוב המטריצה המקומית בכל פריים (scene.updateMatrixWorld)
   group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
 
+  let tGrid = null; const tHits = [];
   return {
     group,
     uniforms,
@@ -835,8 +836,17 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     invalidate() { shrubBlocks.clear(); decorBlocks.clear(); grassBlocks.clear(); last.set(1e9, 0, 1e9); },
     setWind(w) { uniforms.uWind.value = w; },
     // גזעים להתנגשות של הרכב של השחקן (vehicles): [{x, z, r, h, id}] לתוך out. רק עצים שמצוירים (keptOut — "רחוקים")
+    // לפי תאים של 32 מ' (r5-cpu: קודם מעבר על כל אלפי העצים בכל 2 מ' של נסיעה); אותה תוצאה באותו סדר
     trunksNear(x, z, r, out) {
-      for (let i = 0; i < NT; i++) {
+      if (!tGrid) {
+        tGrid = new Map();
+        for (let i = 0; i < NT; i++) { const k = Math.floor(tPos[i * 3] / 32) * 4096 + Math.floor(tPos[i * 3 + 2] / 32), l = tGrid.get(k); if (l) l.push(i); else tGrid.set(k, [i]); }
+      }
+      tHits.length = 0;
+      for (let cx = Math.floor((x - r) / 32); cx <= Math.floor((x + r) / 32); cx++) for (let cz = Math.floor((z - r) / 32); cz <= Math.floor((z + r) / 32); cz++) { const l = tGrid.get(cx * 4096 + cz); if (l) for (let k = 0; k < l.length; k++) tHits.push(l[k]); }
+      if (tHits.length > 1) tHits.sort((a, b) => a - b);
+      for (let q = 0; q < tHits.length; q++) {
+        const i = tHits[q];
         const dx = tPos[i * 3] - x, dz = tPos[i * 3 + 2] - z;
         if (dx > r || dx < -r || dz > r || dz < -r) continue;
         out.push({ x: tPos[i * 3], y: tPos[i * 3 + 1], z: tPos[i * 3 + 2], r: 0.2, id: 'tree:' + i });

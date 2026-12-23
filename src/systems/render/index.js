@@ -9,7 +9,6 @@
 import { installMatrices } from '../../shared/matrices.js';
 import { createKeep } from './keep.js';
 import * as THREE from 'three';
-import { installMatrixWalk } from './matrix_walk.js';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
@@ -911,7 +910,6 @@ export default function createRender() {
       scene = new THREE.Scene();
       if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
-      if (ctx.params.get('mwalk') !== '0') installMatrixWalk(scene);
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
       camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
       camera.position.set(2000, 30, 2050);
