@@ -122,6 +122,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const hM = hh || r / 1.7;
     lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6, noHalo: r >= 55 }); // r ≥ 55 — הצפת הרציף מהעגורנים: אין ראש פנס בנקודה עצמה
   }
+  for (const l of env.flood || []) lampEntries.push(l); // (r4-bridges) תאורת הצפה של גשר המגדלים — גובה מוחלט
   // (r4-gfx-streets) אור שנשפך מחלונות הראווה אל המדרכה (סוג 0 — רך וחם)
   for (const s of env.signs || []) {
     const dx = s.c[0] - s.a[0], dz = s.c[1] - s.a[1], l = Math.hypot(dx, dz) || 1;
