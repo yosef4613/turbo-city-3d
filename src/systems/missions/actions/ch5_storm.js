@@ -1020,7 +1020,17 @@ function escort(k, id, w, speed = 2.3) {
 // הדיבור וההודעות בדרך של m21–m22: data/story/road.json (מקור אחד). כאן רק מה שקורה במקום עצמו
 const stopped = (k, at, r) => { const p = k.pos(), v = amb(k); return !!v && p.vid === v.id && dist(p, at) <= r && p.kmh < 7; };
 // רחוב מוצף: אין בו תנועה, מהרגע שמתקרבים ועד שנוסעים (רכב שעצר מאחורי האמבולנס חסם את הדלתות)
-const noTraffic = (k, at, r = 26) => k.every(3, () => { if (dist(k.pos(), at) < 230) { try { k.E.api('traffic').clearArea(at.x, at.z, r); } catch { /* */ } } });
+// גם בלי רכבים חונים: הם מתחלפים כשלא מסתכלים, ואחד נעמד צמוד לחזית האמבולנס — ואז E הכניס את יוסף אליו ולא לאמבולנס
+function noTraffic(k, at, r = 26) {
+  let first = true;
+  k.every(1.5, () => {
+    if (dist(k.pos(), at) > 230) return;
+    try {
+      if (first) { first = false; const L = []; for (let x = -r; x <= r; x += 4) for (let z = -r; z <= r; z += 4) if (Math.hypot(x, z) <= r + 2) L.push({ x: at.x + x, z: at.z + z }); const C = k.E.api('city'); if (C.parkedClear) C.parkedClear(L, 3); }
+      k.E.api('traffic').clearArea(at.x, at.z, r);
+    } catch { /* */ }
+  });
+}
 const F_KEY = 'F — ';
 
 // שמואל מחכה ליד האמבולנס, ועולה אחרי שיוסף נכנס
@@ -1073,7 +1083,7 @@ function stageCall1(k) {
     k.onFrame((dt, tt) => { nose.position.set(a.x + Math.sin(tt * 0.4) * 0.7, y + Math.sin(tt * 2.2) * 0.03, a.z + Math.cos(tt * 0.33) * 0.5); });
   }
   return {
-    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C1.stop) > 40); noTraffic(k, C1.stop); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C1.stop) > 40); noTraffic(k, C1.stop, 34); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
