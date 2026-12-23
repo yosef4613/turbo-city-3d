@@ -22,7 +22,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 
 // המקש של "פעולה" (אחרי החלפת המקשים של מכונה 30 — F; היום — E). הטקסט על המסך נגזר ממנו
 export const KEY = () => { const c = (ACTIONS.action && ACTIONS.action[0]) || 'KeyE'; return c.replace(/^Key/, ''); };
-const PICK_R = 2.2, TRUNK_R = 2.4, PLACE_R = 2.0;
+const PICK_R = 2.2, TRUNK_R = 2.8, PLACE_R = 2.0; // TRUNK_R: יש חניות (הטרמינל) שבהן אי אפשר להתקרב לתא המטען יותר מ-2.42 מ'
 
 // ---------- נקודת הגישה לרכב ----------
 // תא המטען (מאחורי הרכב, jobs/delivery.js) — אלא אם שם קיר, מים, מדרגה או רכב אחר (חנו עם הגב לקיר בטרמינל):
@@ -329,7 +329,8 @@ export function withRealDeliver(base) {
       if (p.vid && !isBoat(E, p.vid)) c.vid = p.vid;
       const ph = st.phase;
       const list = st.rp.list;
-      if (ph === 'load' || ph === 'unload') st.reachT = (st.reachT || 0) + dt; else st.reachT = 0;
+      // כמה זמן מנסים להגיע לרכב (atCar): רק ברגל, צמוד לרכב, ובהעמסה — עם החפץ ביד
+      { const cv = (ph === 'load' || ph === 'unload') && !p.vid && E.vehicle(st.vid || c.vid); if (!cv) st.reachT = 0; else if (D(p, cv) < 6.2 && (ph === 'unload' || c.hand)) st.reachT = (st.reachT || 0) + dt; }
       if (ph === 'go') {
         const first = list.find((q) => q.state === 'shop');
         if (first) setMark(c, first.group.position.x, first.group.position.z, (first.height || 0.4) + 0.2, false);
