@@ -17,6 +17,8 @@ import { buildSignsSteps } from './signs.js';
 import { PullSet } from '../pull.js';
 import { withTerminal } from './terminal/index.js';
 import { buildLandsideSteps } from './landside/index.js';
+import { buildAircenter } from './aircenter.js';
+import { AIR } from '../../../shared/air_plan.js';
 
 const FAR = 3000;
 const NEAR_ALL = 1100; // מ' מהמלבן של השדה: מעבר לזה — רק האורות בלילה
@@ -28,6 +30,10 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
   try {
     const L = airportLayout(world);
     if (!L) return lm;
+    { // אולם המכירה "טורבו אוויר" עומד על קו הגדר הצפוני: הגדר נפסקת בשני צדדיו
+      const F = L.fence, n = F.length, zN = F[n - 1][1], a = [AIR.hall.x1, zN], b = [AIR.hall.x0, zN]; a.gap = true;
+      if (F[n - 2][0] > a[0] && F[n - 1][0] < b[0]) L.fence = [...F.slice(0, n - 1), a, b, F[n - 1]];
+    }
     const group = new THREE.Group();
     group.name = 'airport-city';
     const parts = {};
@@ -57,6 +63,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     // הצד של העיר של הטרמינל (מכונה 35, גרסה 2): חזית, תחנות, חניון, השכרה, מלון — בקובץ נפרד; מחליף את סככת המוניות ועמוד המלון הישנים של signs.js
     let landside = null;
     try { landside = yield* buildLandsideSteps(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
+    yield; safe('aircenter', () => buildAircenter(L, aenv)); // מרכז התעופה הפרטי (r5-air-shop)
     if (landside) L.extraHalos = landside.halos;
     yield; safe('lights', () => buildLights(L, aenv, parts.tower));
     yield;
