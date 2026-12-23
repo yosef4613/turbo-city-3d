@@ -183,6 +183,9 @@ const mall_escape = {
       if ((st.from < 0 && q.t >= T1) || (st.from > 0 && q.t <= T0)) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
       if (st.lastIn > 1.5) st.from = 0;
     }
+    // ליד שער (6 מ' לפניו): מראים את היציאה שממול; התרחקו ממנו — שוב השער הקרוב
+    const g0 = !st.from && (D(p, AT(T0 - 3, MID)) < 7 ? -1 : D(p, AT(T1 + 3, MID)) < 7 ? 1 : 0);
+    if (g0 && g0 !== st.gate) { st.gate = g0; E.stepChanged(M); } else if (st.gate && !inside && D(p, AT(st.gate < 0 ? T0 - 3 : T1 + 3, MID)) > 40 && D(p, AT(st.gate < 0 ? T1 + 6 : T0 - 6, MID)) > 60) { st.gate = 0; E.stepChanged(M); }
     if (bridgeWay(M, s, st, E, dt, level)) { mall_escape.lose(M, s, st, E, 'bridge'); return null; }
     if (level === 0 && M.stepT > 1) { mall_escape.lose(M, s, st, E, 'away'); return null; }
     if (!seen && level > 0 && M.stepT > 6 && !st.saidLost && !E.busy(M)) { st.saidLost = true; say(E, M, s, 'm18.07', 'radio'); }
@@ -208,10 +211,11 @@ const mall_escape = {
     const p = E.pos(), q = TO(p);
     // בחוץ: הכניסה הקרובה; בפנים: היציאה שבצד השני
     const west = q.t < (T0 + T1) / 2;
-    const t = st.from ? (st.from < 0 ? T1 + 6 : T0 - 6) : west ? T0 + 5 : T1 - 5; // בפנים, אחרי השער: מי שעוצר בעיגול כבר נכנס, והיעד עובר ליציאה השנייה
-    return { ...AT(t, MID), radius: 6, label: st.from ? 'היציאה השנייה' : 'חניון הקניון' };
+    const way = st.from || st.gate; // הגיעו לשער: היעד עובר מיד ליציאה השנייה (מי שעצר בעיגול שלפני השער נתפס שם)
+    const t = way ? (way < 0 ? T1 + 6 : T0 - 6) : west ? T0 - 3 : T1 + 3;
+    return { ...AT(t, MID), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
   },
-  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from ? 'סע עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
+  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
   exit(M, s, st, E) {
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');
