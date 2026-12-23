@@ -353,6 +353,19 @@
    }
   },
   {
+   "id": "bakerw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "מצא את רחוב הבאר 7",
+   "at": {
+    "x": 1161.3,
+    "z": 1844.4,
+    "h": 2.29,
+    "label": "האופה"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "baker",
    "type": "talk",
    "hint": "מצא את רחוב הבאר 7",
@@ -371,6 +384,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 1161.3,
+     "z": 1844.4,
+     "h": 2.29
     }
    },
    "lines": [
@@ -659,6 +677,20 @@
    "if": "choice=truth"
   },
   {
+   "id": "tellw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "לך עם נתי אל סבא אהרן",
+   "at": {
+    "x": 1166.4,
+    "z": 1757.4,
+    "h": 5.369,
+    "label": "סבא אהרן"
+   },
+   "radius": 2.6,
+   "if": "choice=truth"
+  },
+  {
    "id": "tell",
    "type": "talk",
    "hint": "לך עם נתי אל סבא אהרן",
@@ -689,6 +721,11 @@
     "close": {
      "shot": "wide",
      "sec": 1.6
+    },
+    "at": {
+     "x": 1166.4,
+     "z": 1757.4,
+     "h": 5.369
     }
    },
    "lines": [
@@ -925,6 +962,24 @@
    "steps": [
     "kal",
     "kal"
+   ]
+  },
+  {
+   "id": "tableT",
+   "prop": {
+    "kind": "book_table",
+    "write": 7,
+    "ink": true
+   },
+   "at": {
+    "x": 1163.6,
+    "z": 1755.6,
+    "h": 2.227,
+    "label": "השולחן של סבא אהרן"
+   },
+   "steps": [
+    "telld",
+    "tell"
    ]
   },
   {
