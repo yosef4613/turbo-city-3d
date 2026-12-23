@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { N, LAYERS, atlasSteps } from './kit_atlas.js';
 import { offload } from '../../../core/interior_offload.js';
 import { OCC_UNIFORMS, OCC_KEY, patchOccluder } from '../../../shared/interior_cam.js';
+import { VIEW_GLSL, viewUniforms } from './kit_view.js';
 
 // שם → [שכבה, גודל האריח במטרים, ברק ברירת מחדל 0..1]
 export const TEX = {
@@ -62,7 +63,7 @@ export const KIND = { normal: 0, window: 1, alarm: 2, flicker: 3, lamp: 4, sky: 
 export function buildingUniforms() {
   return {
     uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 }, uPow: { value: 1 }, uLit: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLitN: { value: 0 },
-    uLamp: { value: new THREE.Color(1.03, 0.955, 0.845) }, uSun: { value: new THREE.Color(1, 0.97, 0.9) }, uHor: { value: 0 },
+    uLamp: { value: new THREE.Color(1.03, 0.955, 0.845) }, uSun: { value: new THREE.Color(1, 0.97, 0.9) }, uHor: { value: 0 }, ...viewUniforms(),
   };
 }
 const VH = /* glsl */`
@@ -72,6 +73,7 @@ varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; vary
 `;
 const FH = /* glsl */`
 precision highp sampler2DArray;
+${VIEW_GLSL}
 uniform sampler2DArray uArr; uniform sampler2D uLight;
 uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm; uniform float uPow; uniform vec4 uLit[16]; uniform int uLitN;
 uniform vec3 uLamp; uniform vec3 uSun; uniform float uHor;
@@ -118,9 +120,9 @@ const FB = /* glsl */`
   // הפסקת חשמל: בחדרים שברשימה האור כבר חזר (R.power(true, 'חדר'))
   float pw = uPow; if (uLitN > 0) { vec2 q = vLoc.xz + nn.xz * 0.12; for (int i = 0; i < 16; i++) { if (i >= uLitN) break; vec4 r = uLit[i]; if (q.x > r.x && q.x < r.z && q.y > r.y && q.y < r.w) pw = 1.0; } }
   if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
-    vec3 o = outdoors(V);
+    vec3 o; bool real = cityView(V, o); if (!real) o = outdoors(V) * 0.72;
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
-    diffuseColor.rgb = (o + gl * uDay * step(kd, 1.5)) * 0.72;
+    diffuseColor.rgb = o + gl * uDay * step(kd, 1.5) * (real ? 0.3 : 0.72);
   } else {
     vec2 luv = (vLoc.xz + nn.xz * 0.24 - uLRect.xy) * uLRect.zw;
     vec4 L = texture(uLight, luv);
@@ -180,7 +182,7 @@ export function createRoomMaterial(U, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '');
     patchOccluder(sh);
   };
-  mat.customProgramCacheKey = () => 'rooms-7' + OCC_KEY;
+  mat.customProgramCacheKey = () => 'rooms-9' + OCC_KEY;
   return mat;
 }
 void OCC_UNIFORMS;
