@@ -659,8 +659,10 @@ function canvasCard(kind) {
   tex.anisotropy = 4;
   return tex;
 }
+// נייר / שלט עם טקסטורה — אותה הגדרת חומר של חפצי הבדיקה (props: card_note), כדי שלא יתקמפל שיידר חדש; מואר מעצמו
+export function litMat(tex, k = 0.55) { return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: k }); }
 export function paperMesh(tex, w, h) {
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: '#dcdcdc' });
+  const mat = litMat(tex);
   const geo = new THREE.PlaneGeometry(w, h);
   const m = new THREE.Mesh(geo, mat);
   m.userData.own = [tex, mat, geo];
@@ -716,11 +718,9 @@ const car_clue = {
       m.lookAt(eye.x, eye.y, eye.z);
     };
     // אגודל ואצבעות שמחזיקים את הנייר מלמטה
-    const skin = new THREE.MeshStandardMaterial({ color: '#c8956f', roughness: 0.7 }), fg = new THREE.CapsuleGeometry(0.011, 0.05, 3, 8);
-    const fingers = new THREE.Group();
-    const thumb = new THREE.Mesh(fg, skin); thumb.position.set(0.035, 0.012, 0.012); thumb.rotation.z = 0.5; fingers.add(thumb);
-    for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(fg, skin); f.position.set(0.02 + i * 0.024, -0.012, -0.012); f.rotation.z = -0.25; fingers.add(f); }
-    fingers.userData.own = [skin, fg];
+    const finger = (x, y, z, rz) => { const g = new THREE.CapsuleGeometry(0.011, 0.05, 3, 8); g.rotateZ(rz); return part(g, '#c8956f', x, y, z, 0, 0.1); };
+    const fingers = merged([finger(0.035, 0.012, 0.012, 0.5), ...[0, 1, 2].map((i) => finger(0.02 + i * 0.024, -0.012, -0.012, -0.25))]);
+    fingers.userData.own = [fingers.geometry];
     st.fingers = fingers;
     fingers.scale.setScalar(0.8);
     const grip = (m) => { m.add(fingers); const bb = m.geometry.parameters; fingers.position.set(bb.width / 2 - 0.045, -bb.height / 2, 0); };

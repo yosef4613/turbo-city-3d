@@ -4,9 +4,10 @@
 // הוגנות: נזק לרכב מוקטן בזמן הבריחה, אזהרה לפני שנתפסים, ובניסיון חוזר — כוכב אחד.
 // כשחדרי מטה המשטרה יגיעו — מחליפים רק את spot() (נקודות העמידה); הכניסה אליהם בהליכה דרך הדלת.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
-import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
-import { bx, cy, part, merged, createRail, smoothPath, paperMesh, linger, straight } from './ch3_chase.js';
+import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 function canvasTex(w, h, draw) {
@@ -69,15 +70,18 @@ function buildParking(E) {
     words(g, 'חניון קניון טורבו', w / 2, 82, 110, '#ffffff', 900);
     words(g, 'כניסה ויציאה משני הצדדים', w / 2, 178, 66, '#ffd34a', 800);
   });
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#d8d8d8' });
+  const mat = litMat(tex, 0.45);
+  const signs = [];
   for (const [t, dir] of [[T0 - 1, -1], [T1 + 1, 1]]) {
     const p = AT(t + dir * 0.23, MID - 0.2), g = new THREE.PlaneGeometry(6.6, 1.65);
     g.rotateY(dir < 0 ? ROT - Math.PI / 2 : ROT + Math.PI / 2);
     g.translate(p.x, gy(p) + 4.55, p.z);
-    const m = new THREE.Mesh(g, mat);
-    m.userData.own = [tex, mat];
-    st.root.add(m);
+    signs.push(g);
   }
+  const sm = new THREE.Mesh(mergeGeometries(signs), mat);
+  for (const g of signs) g.dispose();
+  sm.userData.own = [tex, mat];
+  st.root.add(sm);
   // התנגשות: הקיר שבצד הכביש, והעמודים
   for (let t = T0; t < T1; t += 3) {
     const a = AT(t, WIDTH + 0.3), b = AT(Math.min(T1, t + 3), WIDTH + 0.3), y = gy(a);
@@ -280,13 +284,14 @@ function buildDesk(E) {
     g.strokeStyle = '#ffd34a'; g.lineWidth = 10; g.strokeRect(10, 10, w - 20, h - 20);
     words(g, 'מטה המשטרה · קבלת קהל', w / 2, h / 2 + 4, 82, '#ffffff', 900);
   });
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#d8d8d8' });
+  const mat = litMat(tex, 0.45);
   const sg = new THREE.PlaneGeometry(3.9, 0.72);
   sg.rotateY(rot);
   sg.translate(c.x + FN.x * 1.53, y + 2.6, c.z + FN.z * 1.53);
   const sm = new THREE.Mesh(sg, mat);
   sm.userData.own = [tex, mat];
   st.root.add(sm);
+  st.sign = sm;
   st.solid({ minX: c.x - 0.45, maxX: c.x + 0.45, minZ: c.z - 0.75, maxZ: c.z + 0.75, y0: y, y1: y + DESK_H });
   st.y = y;
   DESK = st;
@@ -305,20 +310,33 @@ function seatAlon(E) {
 }
 const dropAlon = (E) => { const Np = REAL.npcOf(E); if (Np) { try { Np.point('alon', false); Np.talk('alon', false); Np.follow('alon', null); Np.despawn('alon'); } catch { /* */ } } };
 
+// ---------- בתוך המטה (city.rooms(), id 'police') — כשאין, נשארת הגרסה שבחוץ ----------
+const UP = 4.2; // רצפת קומה 1
+const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
+export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('police') ? RM : null; } catch { return null; } }
+const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
+const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, radius: 1.5, label: 'מטה המשטרה' }; };
+
 // m18.s4 — הנסיעה מרצון למטה: אלון יושב ומחכה ליד השולחן, וניידות עוברות ומסתכלות
 const drive_in = {
-  enter(M, s, st) {
+  enter(M, s, st, E) {
     st.npcUp = true; // אנחנו שמים את אלון (ולא real.js על המדרכה)
+    st.rooms = !!roomsOf(E);
+    if (st.rooms) return;
     const y = spot('yosef');
     st.spots = [{ x: y.x, z: y.z, h: y.heading, npc: 'alon' }];
   },
+  // עם חדרים: אחרי הפריקה התיק ביד, נכנסים בהליכה, ואצל אלון F (הפעולה 'evidence' של המטה) מקדמת את המשימה
+  objective(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? 'עלה למשרד של אלון בקומה 1' : 'היכנס למטה עם התיק') : null; },
+  target(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? false : hqDoor(RM)) : null; },
+  interact(M, s, st) { return !!(st.rooms && st.phase === 'place'); },
   tick(M, s, st, E, dt) {
     const p = E.pos(), c = spot('alon_desk');
     const d = D(p, c);
     dryCar(E, p);
     const calm = straight(E, st, dt);
     if (!st.said18 && st.phase === 'drop' && calm) { st.said18 = true; say(E, M, s, 'm18.18', 'msg'); }
-    if (!st.desk && d < 300) { st.desk = true; buildDesk(E); seatAlon(E); }
+    if (!st.desk && d < 300 && !st.rooms) { st.desk = true; buildDesk(E); seatAlon(E); }
     // פעמיים בדרך: ניידת באה מולך, מאטה, וממשיכה
     st.copT = (st.copT || 0) + dt;
     if (st.phase === 'drop' && p.vid && p.kmh > 20 && !st.cop && (st.cops || 0) < 2 && st.copT > 12 && d > 220) { st.copT = 0; passingCop(M, st, E); }
@@ -332,6 +350,17 @@ const drive_in = {
         if (st.cop.rail.done() || st.cop.t > 30 || (st.cop.t > 8 && gd > 120)) { E.api('vehicles').despawn(st.cop.vid); st.cop = null; st.copT = 0; }
       }
     }
+    if (!st.rooms || st.phase !== 'place') return null;
+    const RM = roomsOf(E);
+    if (!RM) return null;
+    const cur = REAL.cur();
+    if (cur) {
+      REAL.setMark(cur, null);
+      const R = insideHQ(RM) && RM.R();
+      if (R && cur.hand && st.shown !== R) { st.shown = R; try { R.show(cur.hand.group); } catch { /* */ } } // התיק נראה גם בפנים
+    }
+    if (insideHQ(RM) && RM.mem && (RM.mem('police') || {}).m18) return 'done'; // כבר הונח (טעינה)
+    return 'wait'; // ההנחה היא בפנים, לא על המדרכה
   },
   exit(M, s, st, E) { if (st.cop) { E.api('vehicles').despawn(st.cop.vid); st.cop = null; } },
 };
@@ -353,21 +382,15 @@ function passingCop(M, st, E) {
 }
 
 // ================= m18.s5 — אלון משתכנע =================
+// תיק פתוח: תחתית עם דפים + מכסה על ציר (שתי רשתות, צבעי קודקוד)
 function caseMesh() {
   const g = new THREE.Group();
-  const leather = new THREE.MeshStandardMaterial({ color: '#5b3a22', roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: '#efe8d4', roughness: 0.9 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.3), leather);
-  base.position.y = 0.035;
-  const lid = new THREE.Group();
+  const base = merged([part(new THREE.BoxGeometry(0.44, 0.07, 0.3), '#5b3a22', 0, 0.035, 0), part(new THREE.BoxGeometry(0.36, 0.012, 0.24), '#efe8d4', 0, 0.072, 0, 0, 0)]);
+  const lid = merged([part(new THREE.BoxGeometry(0.44, 0.05, 0.3), '#5b3a22', 0, 0.025, 0.15)]);
   lid.position.set(0, 0.07, -0.15);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.3), leather);
-  top.position.set(0, 0.025, 0.15);
-  lid.add(top);
-  const paper = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.012, 0.24), white);
-  paper.position.y = 0.072;
-  g.add(base, lid, paper);
+  g.add(base, lid);
   g.userData.lid = lid;
-  g.userData.own = [leather, white, base.geometry, top.geometry, paper.geometry];
+  g.userData.own = [base.geometry, lid.geometry];
   return g;
 }
 const receiptTex = () => canvasTex(384, 512, (g, w, h) => {
@@ -407,117 +430,190 @@ function clearSet(E) {
     V.teleport(vid, { x: v.x, z: v.z + (v.z >= c.z ? 1 : -1) * (20 + k * 6), heading: v.heading });
   }
 }
+// פונה אל נקודה (גם בתוך חדר, בקואורדינטות המבנה)
+function aim(m, eye) {
+  const dx = eye.x - m.position.x, dy = eye.y - m.position.y, dz = eye.z - m.position.z;
+  m.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ');
+}
+const shot = (a, b, fov = 46) => ({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov });
+// הזירה: fx(out, side, up) — מהשולחן; out חיובי אל יוסף, שלילי אל אלון
+function streetRig(E, st, P) {
+  const desk = buildDesk(E), d = spot('alon_desk'), y = desk.y;
+  if (E.pos().vid) P.exit(true);
+  const ys = spot('yosef');
+  P.teleport(ys.x, ys.z, ys.heading);
+  clearSet(E);
+  seatAlon(E);
+  st.stage = stage(E, 'm18-evidence');
+  const cs = caseMesh();
+  st.stage.add(cs, d.x, y + DESK_H, d.z);
+  cs.rotation.y = Math.atan2(FN.x, FN.z) + Math.PI; // המכסה בצד של יוסף — לא מסתיר את אלון
+  const fx = (out, side, up) => ({ x: d.x + FN.x * out - FN.z * side, y: y + up, z: d.z + FN.z * out + FN.x * side });
+  const Np = REAL.npcOf(E);
+  return {
+    fx, lid: cs.userData.lid, cam: createCam(E),
+    add: (m) => st.stage.root.add(m), rm: () => {},
+    look: (p) => { if (Np) Np.lookAt('alon', p.x, p.y, p.z); },
+    talk: (on) => { if (Np) Np.talk('alon', on); },
+    point: (on) => { if (Np) Np.point('alon', on); },
+    stand: () => {
+      const a = spot('alon_chair'), e = spot('shake_alon'), beside = { x: a.x - FN.z * 1.2, z: a.z + FN.x * 1.2 };
+      if (Np) npcPath(E, 'alon', [beside, spot('alon_stand'), e], { speed: 1.1, face: e.heading });
+      const q = spot('shake_yosef');
+      P.teleport(q.x, q.z, q.heading);
+    },
+  };
+}
+// מצלמה בתוך חדר (R.shot) עם מצב סצנה — אותו ממשק של createCam, לשימוש createSeq
+function roomCam(R) {
+  let last = null, hud = false;
+  const put = (a, b, sec) => {
+    if (!hud) { hud = true; cine(true); }
+    R.shot({ x: a.x, y: a.y, z: a.z, fov: a.fov, to: b ? { x: b.x, y: b.y, z: b.z } : undefined }, { x: (b || a).lx, y: (b || a).ly, z: (b || a).lz }, b ? sec : 1e5, b ? () => put(b) : undefined);
+    last = b || a;
+  };
+  return {
+    go: (a, b, sec) => put(a || last || b, b, sec), hold: (a) => put(a), tick() {},
+    end() { if (hud) { hud = false; cine(false); } try { if (last) R.shot({ x: last.x, y: last.y, z: last.z, fov: last.fov }, { x: last.lx, y: last.ly, z: last.lz }, 0.05); } catch { /* */ } },
+  };
+}
+function roomRig(E, st, RM) {
+  const R = RM.R(), who = R.people.get('alon');
+  R.locked = true;
+  R.move({ x: DK.x, z: DK.z - 1.3, yaw: Math.PI }, 1);
+  const fx = (out, side, up) => ({ x: DK.x + side, y: UP + up, z: DK.z - out });
+  who.go([DK.x - 0.1, DK.z + 0.85, 0]).then(() => { if (st.phase === 'mini_scene' && st.i < 1) who.sit([DK.x - 0.1, DK.z + 0.75, 0]); });
+  const cam = roomCam(R);
+  const added = [];
+  return {
+    fx, lid: null, cam, R,
+    add: (m) => { R.add(m, { x: 0, y: UP, z: 0, storey: 1 }); added.push(m); },
+    rm: () => { for (const m of added.splice(0)) R.remove(m); R.locked = false; },
+    local: (p) => ({ x: p.x, y: p.y - UP, z: p.z }),
+    look: (p) => who.look({ x: p.x, z: p.z }),
+    talk: (on) => who.talk(on),
+    point: (on) => who.point(on),
+    stand: () => {
+      who.stand([DK.x + 0.9, DK.z + 0.75, 0]);
+      who.go([DK.x + 1.5, DK.z + 0.4, 0]).then(() => who.go([DK.x + 1.5, DK.z - 0.68, 0]));
+      R.move({ x: DK.x + 1.5, z: DK.z - 1.53, yaw: Math.PI }, 1);
+    },
+  };
+}
+function beats(E, M, s, st, G) {
+  const { fx, lid } = G;
+  const receipt = paperMesh(receiptTex(), 0.21, 0.28), photo = paperMesh(photoTex(), 0.3, 0.225);
+  const phone = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, 0.025), new THREE.MeshStandardMaterial({ color: '#15171b', roughness: 0.4 }));
+  phone.userData.own = [phone.material, phone.geometry];
+  for (const m of [receipt, photo, phone]) { m.visible = false; G.add(m); }
+  st.papers = [receipt, photo, phone];
+  // בחדר החפצים יושבים בתוך קבוצה בגובה הקומה
+  const at = (m, p) => { const q = G.local ? G.local(p) : p; m.position.set(q.x, q.y, q.z); return q; };
+  const inHands = (m, up) => {
+    at(m, fx(-0.3, 0, up));
+    const eye = fx(-0.66, 0.16, up + 0.34);
+    m.visible = true;
+    aim(m, G.local ? G.local(eye) : eye);
+  };
+  const side = () => shot(fx(0.35, 2.5, 1.55), fx(0.05, 0, 0.95), 46);
+  const yosefEyes = () => fx(1.05, 0, 1.6);
+  return createSeq(E, M, [
+    {
+      name: 'open', min: 2.2, cam: (c) => c.go(shot(fx(2.4, 2.2, 2.0), fx(-0.3, 0, 0.9)), side(), 2),
+      start: () => { st.i = 0; sfx(E, 'pop', 0.6); G.look(fx(0, 0, DESK_H)); },
+      tick: (dt, t) => { if (lid) lid.rotation.x = -1.9 * clamp((t - 0.4) / 0.8); },
+    },
+    {
+      name: 'receipt', min: 2.6,
+      // בתקריבים השלט לא בתמונה — פחות קריאת ציור
+      start: () => { if (DESK && DESK.sign) DESK.sign.visible = false; st.i = 1; if (lid) lid.rotation.x = -1.9; inHands(receipt, 1.02); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'receipt' }); },
+      cam: (c) => c.go(shot(fx(-0.76, 0.22, 1.54), fx(-0.3, 0, 1.0), 46), shot(fx(-0.68, 0.14, 1.42), fx(-0.3, 0, 1.02), 42), 2.4),
+      end: () => { receipt.visible = false; },
+    },
+    {
+      // שתי שניות של שקט על התמונה
+      name: 'photo', min: 3.4,
+      start: () => { inHands(photo, 1.04); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'photo' }); },
+      cam: (c) => c.go(shot(fx(-0.68, 0.14, 1.46), fx(-0.3, 0, 1.04), 40), shot(fx(-0.58, 0.05, 1.32), fx(-0.3, 0, 1.04), 33), 3),
+    },
+    {
+      name: 'look', min: 1.3,
+      start: () => { photo.visible = false; G.look(yosefEyes()); },
+      cam: (c) => c.go(G.R ? shot(fx(0.45, 1.75, 1.7), fx(-0.75, 0, 1.25), 36) : shot(fx(0.9, 0.85, 1.3), fx(-0.75, 0, 1.16), 38), G.R ? shot(fx(0.2, 1.5, 1.6), fx(-0.78, 0, 1.3), 32) : shot(fx(0.55, 0.6, 1.28), fx(-0.75, 0, 1.17), 34), 1.3),
+    },
+    {
+      name: 'phone', kind: 'scene', min: 2.8, lines: linesOf(s, 'm18.10'),
+      start: () => { phone.visible = true; at(phone, fx(-0.8, -0.13, 1.24)); phone.rotation.z = -0.35; sfx(E, 'chirp', 0.4); G.talk(true); },
+      cam: (c) => c.go(null, G.R ? shot(fx(0.05, 1.3, 1.55), fx(-0.8, 0, 1.3), 30) : shot(fx(0.62, 0.55, 1.3), fx(-0.74, -0.04, 1.16), 33), 0.9),
+      end: () => { phone.visible = false; G.talk(false); },
+    },
+    {
+      name: 'stand', kind: 'scene', min: 3.2, lines: linesOf(s, 'm18.11'),
+      start: () => { if (DESK && DESK.sign) DESK.sign.visible = true; st.i = 5; G.stand(); G.look(fx(1.53, 1.5, 1.65)); G.talk(true); },
+      cam: (c) => c.go(shot(fx(1.6, 3.1, 1.7), fx(0.2, 0.6, 1.15), 50), shot(fx(1.3, 3.3, 1.55), fx(0.9, 1.3, 1.2), 46), 3),
+      end: () => G.talk(false),
+    },
+    {
+      name: 'shake', kind: 'scene', min: 2.6, lines: linesOf(s, 'm18.12'),
+      start: () => { REAL.setPose(E, 'give', {}); G.point(true); sfx(E, 'step', 0.5); REAL.act(M, s, E, 'give', { kind: 'handshake' }); },
+      cam: (c) => c.go(null, shot(fx(1.05, 3.3, 1.45), fx(1.1, 1.5, 1.15), 38), 0.8),
+    },
+    {
+      name: 'word', kind: 'scene', min: 2, lines: linesOf(s, 'm18.13'),
+      start: () => { REAL.setPose(E, null, {}); G.point(false); G.talk(true); },
+      cam: (c) => c.go(null, shot(fx(1.7, 2.55, 1.66), fx(0.4, 1.45, 1.42), 36), 1),
+      end: () => G.talk(false),
+    },
+  ], { cam: G.cam });
+}
+
 const alon_desk = {
   enter(M, s, st, E) {
     st.phase = 'mini_scene';
     st.req = null;
-    const desk = buildDesk(E);
-    const P = E.api('player');
-    if (E.pos().vid) P.exit(true);
-    // הרכב שחונה ממש ליד השולחן זז הצידה (לא ממלא את כל התמונה)
-    clearSet(E);
-    const ys = spot('yosef');
-    P.teleport(ys.x, ys.z, ys.heading);
-    lockPlayer(E, true);
-    REAL.setPose(E, null, { prop: null });
-    seatAlon(E);
-    const cur0 = REAL.cur();
-    if (cur0) REAL.setMark(cur0, null);
-    // התיק שאלון קיבל ביד — עובר אל השולחן
+    st.i = 0;
+    // התיק שביד / אצל אלון — כבר על השולחן
     const cur = REAL.cur();
-    if (cur) for (const [p, who] of cur.held) if (who === 'alon') { cur.held.delete(p); REAL.dropProp(cur, p); }
-    st.stage = stage(E, 'm18-evidence');
-    const d = spot('alon_desk'), y = desk.y, rot = Math.atan2(FN.x, FN.z);
-    const cs = caseMesh();
-    st.stage.add(cs, d.x, y + DESK_H, d.z);
-    cs.rotation.y = rot + Math.PI; // המכסה בצד של יוסף — לא מסתיר את אלון
-    const lid = cs.userData.lid;
-    const receipt = paperMesh(receiptTex(), 0.21, 0.28), photo = paperMesh(photoTex(), 0.3, 0.225);
-    const phone = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, 0.025), new THREE.MeshStandardMaterial({ color: '#15171b', roughness: 0.4 }));
-    phone.userData.own = [phone.material, phone.geometry];
-    for (const m of [receipt, photo, phone]) { m.visible = false; st.stage.root.add(m); }
-    const fx = (out, side, up) => ({ x: d.x + FN.x * out - FN.z * side, y: y + up, z: d.z + FN.z * out + FN.x * side });
-    const shot = (a, b, fov = 46) => ({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov });
-    // הנייר בידיים של אלון, והמצלמה מעל הכתף שלו
-    const inHands = (m, up) => {
-      const at = fx(-0.3, 0, up), eye = fx(-0.66, 0.16, up + 0.34);
-      m.visible = true;
-      m.position.set(at.x, at.y, at.z);
-      m.lookAt(eye.x, eye.y, eye.z);
-    };
-    const Np = REAL.npcOf(E);
-    const side = () => shot(fx(0.35, 2.5, 1.55), fx(0.05, 0, 0.95), 46);
-    st.seq = createSeq(E, M, [
-      {
-        name: 'open', min: 2.2, cam: (c) => c.go(shot(fx(2.6, 2.2, 2.0), fx(-0.3, 0, 0.9)), side(), 2),
-        start: () => { sfx(E, 'pop', 0.6); if (Np) Np.lookAt('alon', d.x, y + DESK_H, d.z); },
-        tick: (dt, t) => { lid.rotation.x = -1.9 * clamp((t - 0.4) / 0.8); },
-      },
-      {
-        name: 'receipt', min: 2.6,
-        start: () => { lid.rotation.x = -1.9; inHands(receipt, 1.02); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'receipt' }); },
-        cam: (c) => c.go(shot(fx(-0.76, 0.22, 1.54), fx(-0.3, 0, 1.0), 46), shot(fx(-0.68, 0.14, 1.42), fx(-0.3, 0, 1.02), 42), 2.4),
-        end: () => { receipt.visible = false; },
-      },
-      {
-        // שתי שניות של שקט על התמונה
-        name: 'photo', min: 3.4,
-        start: () => { inHands(photo, 1.04); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'photo' }); },
-        cam: (c) => c.go(shot(fx(-0.68, 0.14, 1.46), fx(-0.3, 0, 1.04), 40), shot(fx(-0.58, 0.05, 1.32), fx(-0.3, 0, 1.04), 33), 3),
-      },
-      {
-        name: 'look', min: 1.3,
-        start: () => { photo.visible = false; const q = spot('yosef'); if (Np) Np.lookAt('alon', q.x, y + 1.6, q.z); },
-        cam: (c) => c.go(shot(fx(0.9, 0.85, 1.3), fx(-0.75, 0, 1.16), 38), shot(fx(0.55, 0.6, 1.28), fx(-0.75, 0, 1.17), 34), 1.3),
-      },
-      {
-        name: 'phone', kind: 'scene', min: 2.8, lines: linesOf(s, 'm18.10'),
-        start: () => { phone.visible = true; const at = fx(-0.8, -0.13, 1.24); phone.position.set(at.x, at.y, at.z); phone.rotation.set(0, rot, -0.35); sfx(E, 'chirp', 0.4); if (Np) { Np.lookAt('alon', d.x + FN.z, y + 1.2, d.z - FN.x); Np.talk('alon', true); } },
-        cam: (c) => c.go(null, shot(fx(0.62, 0.55, 1.3), fx(-0.74, -0.04, 1.16), 33), 0.9),
-        end: () => { phone.visible = false; if (Np) Np.talk('alon', false); },
-      },
-      {
-        name: 'stand', kind: 'scene', min: 3.2, lines: linesOf(s, 'm18.11'),
-        start: () => {
-          const a = spot('alon_chair'), b = spot('alon_stand'), e = spot('shake_alon'), ys2 = spot('shake_yosef');
-          const beside = { x: a.x - FN.z * 1.2, z: a.z + FN.x * 1.2 };
-          if (Np) { Np.lookAt('alon', ys2.x, y + 1.65, ys2.z); npcPath(E, 'alon', [beside, b, e], { speed: 1.1, face: e.heading }); Np.talk('alon', true); }
-          P.teleport(ys2.x, ys2.z, ys2.heading);
-        },
-        cam: (c) => c.go(shot(fx(1.6, 3.4, 1.7), fx(0.2, 0.6, 1.15), 48), shot(fx(1.3, 3.8, 1.55), fx(0.9, 1.3, 1.2), 44), 3),
-        end: () => { if (Np) Np.talk('alon', false); },
-      },
-      {
-        name: 'shake', kind: 'scene', min: 2.6, lines: linesOf(s, 'm18.12'),
-        start: () => { REAL.setPose(E, 'give', {}); if (Np) Np.point('alon', true); sfx(E, 'step', 0.5); REAL.act(M, s, E, 'give', { kind: 'handshake' }); },
-        cam: (c) => c.go(null, shot(fx(1.05, 3.5, 1.45), fx(1.1, 1.5, 1.15), 36), 0.8),
-      },
-      {
-        name: 'word', kind: 'scene', min: 2, lines: linesOf(s, 'm18.13'),
-        start: () => { REAL.setPose(E, null, {}); if (Np) { Np.point('alon', false); Np.talk('alon', true); } },
-        cam: (c) => c.go(null, shot(fx(1.7, 2.55, 1.66), fx(0.4, 1.45, 1.42), 36), 1),
-        end: () => { if (Np) Np.talk('alon', false); },
-      },
-    ]);
+    if (cur) {
+      REAL.setMark(cur, null);
+      for (const [p, who] of cur.held) if (who === 'alon') { cur.held.delete(p); REAL.dropProp(cur, p); }
+      if (cur.hand) { REAL.setPose(E, null, { prop: null }); REAL.dropProp(cur, cur.hand); cur.hand = null; }
+    }
+    REAL.setPose(E, null, { prop: null });
+    if (!roomsOf(E)) alon_desk.begin(M, s, st, E, null);
+  },
+  begin(M, s, st, E, RM) {
+    lockPlayer(E, true);
+    st.G = RM ? roomRig(E, st, RM) : streetRig(E, st, E.api('player'));
+    st.seq = beats(E, M, s, st, st.G);
   },
   tick(M, s, st, E, dt) {
-    if ((st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
+    if (!st.seq) {
+      // בחדר: מחכים שיוסף בפנים ושהסצנה של ההנחה נגמרה
+      const RM = roomsOf(E), R = RM && insideHQ(RM) && RM.R();
+      if (R && !R.locked && R.people.get('alon')) { alon_desk.begin(M, s, st, E, RM); E.stepChanged(M); }
+      return null;
+    }
+    if (!st.G.R && (st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
     if (st.seq.tick(dt)) { st.done = true; return 'done'; }
     return null;
   },
   manual(M, s, st, E, name) {
     if (name !== 'solve') return false;
-    st.seq.stop();
+    if (st.seq) st.seq.stop();
     st.seq = { tick: () => true, stop() {} };
     return true;
   },
   save: () => ({}),
-  objective: () => 'רס"ר אלון בודק את ההוכחות',
-  target: () => null,
+  objective: (M, s, st) => (st.seq ? 'רס"ר אלון בודק את ההוכחות' : 'חזור למשרד של אלון, בקומה 1'),
+  target(M, s, st, E) { const RM = !st.seq && roomsOf(E); return RM && !insideHQ(RM) ? hqDoor(RM) : null; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
     lockPlayer(E, false);
     REAL.setPose(E, null, {});
+    if (st.G) st.G.rm();
+    for (const m of st.papers || []) { m.removeFromParent(); for (const q of m.userData.own) q.dispose(); }
+    if (st.G && st.G.R) return;
     const c = spot('alon_desk');
     // התיק והשולחן נשארים עד שמתרחקים; אם המשימה נעצרה — נמחקים מיד
     if (st.stage) { if (st.done) linger(E, st.stage, c, 110); else st.stage.dispose(); }
@@ -525,5 +621,105 @@ const alon_desk = {
   },
 };
 
+// ================= המשרד של יעקב (city.rooms(), id 'port') — כשאין, נשארת השיחה בשער =================
+function portRooms(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
+const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
+const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
+// m18.s2 — היעד הוא הדלת, והשלב נגמר כשנכנסים בהליכה
+const toPort = {
+  enter(M, s, st, E) { st.port = !!portRooms(E); },
+  tick(M, s, st, E) {
+    const RM = st.port && portRooms(E);
+    if (!RM) return undefined;
+    return inPort(RM) ? 'done' : 'wait';
+  },
+  target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? portDoor(RM) : null; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? 'היכנס למחסן 228, למשרד של יעקב' : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
+};
+const ledgerTex = () => canvasTex(512, 360, (g, w, h) => {
+  g.fillStyle = '#f3ecd6'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a30'; g.fillRect(w / 2 - 3, 0, 6, h);
+  words(g, 'יומן משמרת', w * 0.75, 40, 34, '#1d2a44', 900); words(g, 'נמל טורבו', w * 0.25, 40, 34, '#1d2a44', 900);
+  ['בלמים — שולם', 'רפידות — שולם', 'צינור — שולם', 'נוזל — שולם', 'חתום: יעקב'].forEach((t, i) => words(g, t, w * 0.75, 100 + i * 50, 28, i === 4 ? '#1f3380' : '#222', 700));
+  ['07:10 — אורח', '07:12 — טלפון', '07:20 — משטרה?!', 'קפה: 3'].forEach((t, i) => words(g, t, w * 0.25, 100 + i * 50, 28, '#7a2f2a', 700));
+});
+function portScene(E, M, s, st, RM) {
+  const R = RM.R(), who = R.people.get('yaakov');
+  R.locked = true;
+  lockPlayer(E, true);
+  R.move({ x: -2.85, z: -3.1, yaw: -Math.PI / 2 }, 0);
+  who.look({ x: -2.85, z: -3.1 });
+  const book = paperMesh(ledgerTex(), 0.46, 0.32);
+  R.add(book, { x: -3.55, y: 0.82, z: -3.1, storey: 0 });
+  book.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  const cs = caseMesh();
+  cs.scale.setScalar(0.8);
+  R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
+  st.P = { R, meshes: [book, cs], papers: [book] };
+  const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
+  return createSeq(E, M, [
+    {
+      name: 'ledger', kind: 'scene', min: 3, lines: linesOf(s, 'm18.08'),
+      start: () => { who.talk(true); REAL.act(M, s, E, 'inspect', { kind: 'ledger' }); },
+      cam: (c) => c.go(two(), shot({ x: -2.95, y: 1.65, z: -2.5 }, { x: -3.6, y: 0.82, z: -3.12 }, 38), 3.5),
+    },
+    {
+      // המסך: הגבר ממגה־מוטורס מתקשר — תקריב שממלא את התמונה
+      name: 'monitor', kind: 'scene', min: 3.5, lines: linesOf(s, 'm18.09'),
+      start: () => { if (R.port) R.port.monitor(true); who.talk(true); who.point(true); sfx(E, 'chirp', 0.4); },
+      cam: (c) => c.go(shot({ x: -4.95, y: 1.68, z: -1.55 }, { x: -7, y: 1.6, z: -1.55 }, 44), shot({ x: -5.4, y: 1.63, z: -1.55 }, { x: -7, y: 1.6, z: -1.55 }, 40), 3),
+      end: () => { who.point(false); who.talk(false); },
+    },
+    {
+      name: 'give', min: 2.2,
+      start: () => { cs.visible = false; const h = caseMesh(); h.scale.setScalar(0.8); st.P.meshes.push(h); who.give(h); st.P.hand = h; sfx(E, 'pickup', 0.5); },
+      cam: (c) => c.go(two(), shot({ x: -3.6, y: 1.7, z: -1.0 }, { x: -3.9, y: 1.05, z: -3.1 }, 46), 2),
+      end: () => { who.give(null); if (st.P.hand) st.P.hand.visible = false; portReceive(E, M, s, st, R); },
+    },
+  ], { cam: roomCam(R) });
+}
+// התיק ביד של יוסף — ומשם (m18.s4) אל הרכב ואל אלון
+function portReceive(E, M, s, st, R) {
+  if (st.received) return;
+  st.received = true;
+  const cur = REAL.rt(E), ho = s.handoff || {};
+  const pr = REAL.spawnProp(cur, (ho.prop && ho.prop.kind) || 'briefcase', ho.prop || {});
+  cur.hand = pr;
+  REAL.setPose(E, REAL.carryPose(ho.prop || {}, pr), { prop: pr.group });
+  try { R.show(pr.group); } catch { /* */ }
+  REAL.act(M, s, E, 'receive', pr);
+  E.notify(ho.label || 'קיבלת את ההוכחות', { kind: 'ok' });
+}
+function portEnd(E, st) {
+  if (st.seq) st.seq.stop();
+  const P = st.P;
+  if (!P) return;
+  st.P = null;
+  try { if (P.R.port) P.R.port.monitor(false); P.R.locked = false; for (const m of P.meshes) P.R.remove(m); } catch { /* המבנה כבר פורק */ }
+  for (const m of P.papers) for (const q of m.userData.own) q.dispose();
+  lockPlayer(E, false);
+}
+const atPort = {
+  enter(M, s, st, E) {
+    st.port = !!portRooms(E);
+    if (!st.port) return;
+    st.req = undefined; st.who = null; st.phase = 'port';
+    // בלי התיק שבידי הדמות שבחוץ — הוא יגיע במשרד
+    const cur = REAL.cur();
+    if (cur) for (const [p, w] of cur.held) if (w === 'yaakov') { cur.held.delete(p); REAL.dropProp(cur, p); }
+  },
+  tick(M, s, st, E, dt) {
+    const RM = st.port && portRooms(E);
+    if (!RM) return undefined;
+    if (st.seq) return st.seq.tick(dt) ? 'done' : 'wait';
+    const R = inPort(RM) && RM.R();
+    if (R && R.room() === 'office' && R.people.get('yaakov') && !R.locked) st.seq = portScene(E, M, s, st, RM);
+    return 'wait';
+  },
+  target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (inPort(RM) ? false : portDoor(RM)) : null; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (st.seq ? 'ההוכחות של יעקב' : inPort(RM) ? 'היכנס למשרד של יעקב' : 'חזור למשרד של יעקב') : null; },
+  interact(M, s, st) { return !!st.port; },
+  exit(M, s, st, E) { portEnd(E, st); },
+};
+
 export const HANDLERS = { mall_escape, alon_desk };
-export const HOOKS = { 'm18.s4': drive_in };
+export const HOOKS = { 'm18.s2': toPort, 'm18.s3': atPort, 'm18.s4': drive_in };
