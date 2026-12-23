@@ -25,8 +25,13 @@ export function wearShopMenu(H, shop, title, extra = []) {
   if (slots.length === 1 && !extra.length) return slotMenu(H, shop, slots[0], title);
   return { title, opts: slots.map((s) => ({ label: SLOTS[s], run: () => H.open(slotMenu(H, shop, s, title, 0, me)) })).concat(extra) };
 }
-/** הארון בבית: רק מה שיש לו, לפי קטגוריות */
+/** הארון בבית: רק מה שיש לו. קודם המערכות (SETS, באותו סדר כמו בארון הקודם) ו"הבגדים שקניתי", ואז פריט־פריט */
 export function closetMenu(H) {
+  const cur = H.W.outfit(), opts = H.W.outfits().map((o) => ({ label: o.name + (o.id === cur ? ' ✓' : ''), run: () => { H.W.setOutfit(o.id); if (H.after) H.after({ slot: 'set', name: o.name }, H.W.done()); } }));
+  opts.push({ label: 'לבחור פריט־פריט', run: () => H.open(closetItems(H)) });
+  return { title: 'מה לובשים היום?', opts };
+}
+function closetItems(H) {
   const slots = [...new Set(H.W.items().filter((x) => x.owned && x.slot !== 'hair' && x.slot !== 'beard').map((x) => x.slot))];
-  return { title: 'הארון שלך', opts: slots.map((s) => ({ label: SLOTS[s], run: () => H.open(slotMenu(H, null, s, 'הארון שלך', 0, () => closetMenu(H))) })) };
+  return { title: 'הארון שלך', opts: slots.map((s) => ({ label: SLOTS[s], run: () => H.open(slotMenu(H, null, s, 'הארון שלך', 0, () => closetItems(H))) })) };
 }
