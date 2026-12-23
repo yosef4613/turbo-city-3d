@@ -533,9 +533,9 @@ export function buildTreeGeometries() {
 // ---------- שיחים ודשא (צבע לבן — הגוון מגיע מצבע המופע) ----------
 export function buildBushGeometry() {
   const b = new Builder();
-  const o = { crown: V(0, 0.3, 0), crownR: V(1, 0.9, 1), y0: 0, y1: 1.15, leaf: '#D0D0D0', tip: '#FFFFFF', cell: CELL.SMALL, dark: 0.55, sway: 0.4, upN: 0.8 };
-  // ליבה אחת + 9 כרטיסים = 38 משולשים (חתיכה אחת ב"שליפה")
-  clump(b, V(0, 0.5, 0), V(0.72, 0.56, 0.72), Object.assign({ cards: 9, size: 1.02, seed: 3 }, o));
+  const o = { crown: V(0, 0.3, 0), crownR: V(1, 0.9, 1), y0: 0, y1: 1.15, leaf: '#D0D0D0', tip: '#FFFFFF', cell: CELL.SMALL, dark: 0.86, sway: 0.4, upN: 0.8 };
+  // ליבה אחת + 9 כרטיסים = 38 משולשים (חתיכה אחת ב"שליפה"). הליבה כמעט בגוון העלים ומלאה יותר — כהה וקטנה היא נראתה כמו שיח חלול
+  clump(b, V(0, 0.52, 0), V(0.82, 0.62, 0.82), Object.assign({ cards: 9, size: 1.02, seed: 3 }, o));
   return b.geometry();
 }
 // קנים / עשב גבוה (גדות הנהר, דיונות)
