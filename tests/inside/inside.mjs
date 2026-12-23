@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// הפנים של העסקים בעיר (city/inside): ממשחק חדש (?test) — דלתות בעיר (מאות, לא בתוך בניינים) → ברגל לדלת של "דף ועט" →
-// "F — להיכנס" → F → מסך מעבר → בפנים: רק שכבת הפנים, בלי שליטה לשחקן, תקציב משולשים וקריאות ציור, מוכר.
-// לכל סוג חדר ב-kinds(): נכנסים, הולכים מהדלת לנקודת הקנייה בהתנגשויות אמיתיות, F פותח תפריט עם מחירים, קנייה מורידה
-// את הכסף, אין יציאה דרך הקירות, חוזרים לדלת, F יוצא לרחוב והשליטה חוזרת → 6 כניסות ויציאות בלי דליפה → בלי שגיאות.
-// שימוש: node tests/inside/inside.mjs [--no-build]   (‎TC3D_DIST=<בנייה> — תיקיית הבנייה)
+// הפנים של העסקים בעיר (city/inside): ממשחק חדש (?test) — דלתות בעיר (מאות, לא בתוך בניינים) → נכנסים ויוצאים בהליכה
+// דרך הדלת, בלי כפתור (core/walkdoor.js): אין הנחיית F בדלת, טלפורט לאזור הדלת ורכב לא מכניסים, 10 כניסות ויציאות ברצף.
+// בפנים: רק שכבת הפנים, בלי שליטה לשחקן שבחוץ, תקציב משולשים וקריאות ציור, מוכר. לכל סוג חדר ב-kinds(): נכנסים בדלת,
+// הולכים לדלפק בהתנגשויות אמיתיות, F פותח תפריט עם מחירים, קנייה מורידה את הכסף, אין יציאה דרך הקירות, יוצאים בהליכה.
+// שני סיבובים על 6 מותגים — הסיבוב השני לא מוסיף גאומטריות או טקסטורות → בלי שגיאות.
+// שימוש: node tests/inside/inside.mjs [--no-build] [--part a|b]   (‎TC3D_DIST=<בנייה> — תיקיית הבנייה)
+//   --part a: הדלתות, ההליכה, הדליפות ו-6 החדרים הראשונים · --part b: שאר החדרים. בלי: הכול.
 import path from 'node:path';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -14,6 +16,8 @@ import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
 const MAX_TRIS = 8000, MAX_CALLS = 45, LAYER = 1 << 8;
+const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '';
+if (PART && PART !== 'a' && PART !== 'b') { console.error('--part a|b'); process.exit(1); }
 if (!process.argv.includes('--no-build')) {
   console.log('בונה…');
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn', '--outDir', DIST, '--emptyOutDir'], { cwd: ROOT, stdio: 'inherit' });
@@ -27,7 +31,7 @@ const DEFS = {};
 for (const f of fs.readdirSync(path.join(INSIDE, 'rooms'))) {
   if (f === 'index.js' || !f.endsWith('.js')) continue;
   const d = (await imp('rooms/' + f)).default;
-  if (d && d.id) DEFS[d.id] = { W: d.W, D: d.D };
+  if (d && d.id) DEFS[d.id] = { W: d.W, D: d.D, doorX: d.doorX || 0 };
 }
 
 const results = [];
@@ -37,7 +41,7 @@ const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(240000);
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /העסק|פנים העסקים/.test(m.text()))) errors.push(m.text()); });
@@ -57,6 +61,46 @@ try {
     H.left = () => { let n = 0; A('render').scene().traverse((o) => { if (o.name === 'inside-shop') n++; }); return n; };
     // ברחוב: עומדים מחוץ לדלת (out מ' ממנה), עם הפנים אל הבניין
     H.toDoor = (d, out = 0) => { const P = A('player'); if (P.mode() === 'drive') { P.exit(); T.step(40); } P.teleport(d.x + d.nx * out, d.z + d.nz * out, Math.atan2(-d.nx, d.nz)); T.step(12); };
+    // הסף של דלת בחוץ: 0.6 מ' לפני החזית (d עצמה 1.1 מ' ממנה). gap — המרחק מהסף החוצה
+    H.gap = (d) => { const p = A('player').position(); return (p.x - (d.x - d.nx * 0.5)) * d.nx + (p.z - (d.z - d.nz * 0.5)) * d.nz; };
+    // ברחוב: פונים אל הבניין ומחזיקים "קדימה" — עד שעוברים את הדלת (או שנתקעים)
+    H.walkThrough = (d, max = 600) => {
+      const P = A('player'), p0 = P.position();
+      P.teleport(p0.x, p0.z, Math.atan2(-d.nx, d.nz));
+      let last = p0, stuck = 0, prompt = null;
+      T.input.hold('up');
+      for (let n = 0; n < max && H.I().state() === 'out'; n += 5) {
+        T.step(5);
+        if (H.I().state() !== 'out') break;
+        const g = H.gap(d), t = H.prompt(); if (g < 2 && t) prompt = t;
+        const p = P.position();
+        if (Math.hypot(p.x - last.x, p.z - last.z) < 0.01) { if (++stuck > 8) break; } else stuck = 0;
+        last = p;
+      }
+      T.input.release('up');
+      return { entered: H.I().state() !== 'out', gap: +H.gap(d).toFixed(2), prompt };
+    };
+    // בפנים: פונים אל דלת היציאה ומחזיקים "קדימה" עד שבחוץ
+    H.walkDoorOut = (doorX, max = 300) => {
+      const I = H.I(), p = I.pos();
+      I.walkTo(p.x, p.z, Math.atan2(doorX - p.x, p.z + 1));
+      let prompt = null, last = p, stuck = 0;
+      T.input.hold('up');
+      for (let n = 0; n < max && I.state() === 'in'; n += 2) {
+        T.step(2);
+        if (I.state() !== 'in') break;
+        const q = I.pos(); if (q.z < 1 && H.prompt()) prompt = H.prompt();
+        if (Math.hypot(q.x - last.x, q.z - last.z) < 0.005) { if (++stuck > 15) break; } else stuck = 0;
+        last = q;
+      }
+      T.input.release('up');
+      return { exited: I.state() === 'out', at: I.pos(), prompt };
+    };
+    // מיד אחרי היציאה: איפה השחקן ביחס לסף, ולאן הוא פונה
+    H.arrived = (d) => {
+      const P = A('player'), p = P.position(), want = Math.atan2(d.nx, -d.nz), da = Math.atan2(Math.sin(p.heading - want), Math.cos(p.heading - want));
+      return { gap: +H.gap(d).toFixed(2), side: +Math.abs(-(p.x - d.x) * d.nz + (p.z - d.z) * d.nx).toFixed(2), da: +Math.abs(da).toFixed(2), ctl: P.controlEnabled(), mode: P.mode(), layers: A('render').camera().layers.mask, left: H.left() };
+    };
     // בפנים: מכוונים ומחזיקים "קדימה" — ההתנגשויות האמיתיות של ההולך
     H.walkIn = (x, z, r = 0.6, chunk = 8, max = 900) => {
       const I = H.I();
@@ -83,7 +127,7 @@ try {
           const i = c.i + di, j = c.j + dj, k = key(i, j);
           if (seen.has(k)) continue;
           const x = s.x + i * C, z = s.z + j * C;
-          if (I.blocked(x, z) || I.blocked((x + c.x) / 2, (z + c.z) / 2)) continue;
+          if (z < 0.3 || I.blocked(x, z) || I.blocked((x + c.x) / 2, (z + c.z) / 2)) continue; // z<0.3 — פתח הדלת: מי שמגיע אליו יוצא
           const n = { i, j, x, z, from: c }; seen.set(k, n); q.push(n);
         }
       }
@@ -110,9 +154,11 @@ try {
       const p = H.I().pos(), d = Math.hypot(x - p.x, z - p.z);
       return { ok: d < r, d, how: 'BFS' };
     };
-    // קירות: כל התאים הנגישים בתוך מידות החדר, ומנקודות קצה הולכים ישר אל כל קיר (ואל הפינות)
-    H.walls = (W, D) => {
-      const I = H.I(), cells = H.flood(), out = (p) => Math.abs(p.x) > W / 2 || p.z < 0 || p.z > D;
+    // קירות: כל התאים הנגישים בתוך מידות החדר, ומנקודות קצה הולכים ישר אל כל קיר (ואל הפינות).
+    // לעבור את קו הקדמה מותר רק בפתח הדלת (±1 מ'); אם יצאנו דרכו — נכנסים שוב וממשיכים
+    H.walls = async (W, D, doorX, brand) => {
+      const I = H.I(), cells = H.flood(), atDoor = (p) => Math.abs(p.x - doorX) <= 1;
+      const out = (p) => Math.abs(p.x) > W / 2 || p.z > D || (p.z < 0 && !atDoor(p));
       const fails = [];
       const leak = cells.filter(out);
       if (leak.length) fails.push(`${leak.length} תאים נגישים מחוץ לחדר, למשל ${leak[0].x.toFixed(2)},${leak[0].z.toFixed(2)}`);
@@ -123,11 +169,20 @@ try {
         // שתי נקודות התחלה ליד הקיר: הקרובה ביותר אליו בכל אחד משני קצותיו
         const starts = [pick((c) => (c.x * dx + c.z * dz) * 100 + (c.x * dz - c.z * dx)), pick((c) => (c.x * dx + c.z * dz) * 100 - (c.x * dz - c.z * dx))];
         for (const s of starts) {
+          if (I.state() !== 'in') await I.enter(brand);
           I.walkTo(s.x, s.z, Math.atan2(dx, -dz)); T.input.hold('up'); tries++;
-          for (let k = 0; k < 2; k++) { T.step(30); const p = I.pos(); if (out(p)) { fails.push(`${name}: ${p.x.toFixed(2)},${p.z.toFixed(2)}`); break; } }
+          let last = s;
+          for (let k = 0; k < 6; k++) {
+            T.step(10);
+            if (I.state() !== 'in') { if (!atDoor(last)) fails.push(`${name}: יצאו שלא דרך הדלת, ליד ${last.x.toFixed(2)},${last.z.toFixed(2)}`); break; }
+            const p = I.pos(); last = p;
+            if (out(p)) { fails.push(`${name}: ${p.x.toFixed(2)},${p.z.toFixed(2)}`); break; }
+          }
           T.input.release('up');
         }
       }
+      if (I.state() !== 'in') await I.enter(brand);
+      T.step(5);
       return { fails, tries, cells: cells.length };
     };
   });
@@ -156,60 +211,171 @@ try {
   const rooms = s1.kinds.map((b) => (CATALOG[b] || {}).room);
   ok('kinds(): סוג אחד לכל חדר בנוי', s1.kinds.length >= 2 && new Set(rooms).size === s1.kinds.length && rooms.every((r) => DEFS[r]), rooms.join(', '));
   // דלת לכל סוג: של המותג עצמו, ואם אין בעיר — מותג אחר עם אותו חדר
-  const doorFor = (brand) => s1.doors.find((d) => d.brand === brand) || s1.doors.find((d) => (CATALOG[d.brand] || {}).room === CATALOG[brand].room) || null;
+  const doorsFor = (brand) => s1.doors.filter((d) => d.brand === brand).concat(s1.doors.filter((d) => d.brand !== brand && (CATALOG[d.brand] || {}).room === CATALOG[brand].room));
 
-  // ---------- 2) ברגל אל "דף ועט" ו-F ----------
-  const books = s1.doors.find((d) => d.brand === 'books');
-  ok('יש בעיר דלת של דף ועט (books)', !!books);
+  // מחכים (עם צעדים) שהמעבר יסתיים
+  const waitState = (want) => page.waitForFunction((want) => { window.__TC3D.step(1); return window.__H.I().state() === want; }, want, { timeout: 30000, polling: 60 }).then(() => true, () => false);
+  // דלת שאפשר להגיע אליה ברגל: עומדים מולה וה"דלת הקרובה" היא שלה (בניין עם פנים גדולים קודם לחנות)
+  const usableDoor = async (list) => {
+    for (const d of list.slice(0, 12)) {
+      if (await page.evaluate((d) => { const H = window.__H; H.toDoor(d, 3); window.__TC3D.step(10); const n = H.I().near(); return !!n && n.bid === d.bid; }, d)) return d;
+    }
+    return null;
+  };
+  // בתוך החנות → החוצה בהליכה. אם הדלת לא מגיבה: צעדים פנימה וניסיון שני (ונרשם)
+  const leave = async (room) => {
+    const doorX = DEFS[room].doorX;
+    let w = await page.evaluate((x) => window.__H.walkDoorOut(x), doorX), retry = null;
+    if (!w.exited) {
+      retry = w.at;
+      w = await page.evaluate((x) => { const H = window.__H; H.goTo(x, 2.6); return H.walkDoorOut(x); }, doorX);
+    }
+    return { ...w, retry, exited: w.exited && (await waitState('out')) };
+  };
+
+  // ---------- 2) בדלת של "דף ועט" ----------
+  const booksAll = s1.doors.filter((d) => d.brand === 'books');
+  const books = await usableDoor(booksAll);
+  ok('יש בעיר דלת של דף ועט (books) שאפשר להגיע אליה', !!books, `${booksAll.length} דלתות`);
   if (!books) throw new Error('אין דלת books');
-  const s2 = await page.evaluate((d) => {
-    const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player');
-    H.toDoor(d, 3);
-    const p0 = P.position();
-    T.input.hold('up'); for (let i = 0; i < 6; i++) T.step(10); T.input.release('up'); T.step(20);
-    const p = P.position(), near = H.I().near();
-    return { mode: P.mode(), moved: Math.hypot(p.x - p0.x, p.z - p0.z), dist: Math.hypot(p.x - d.x, p.z - d.z), prompt: H.prompt(), near: near && near.brand, state: H.I().state(), mem: H.mem() };
-  }, books);
-  ok('ברגל — כמה צעדים אל הדלת', s2.mode === 'foot' && s2.moved > 0.5 && s2.dist < 5, JSON.stringify({ moved: +s2.moved.toFixed(2), dist: +s2.dist.toFixed(2) }));
-  ok('ליד הדלת: "F — להיכנס"', !!s2.prompt && s2.prompt.includes('F') && s2.prompt.includes('להיכנס') && s2.near === 'books', `${s2.prompt} · ${s2.near}`);
-  const s2b = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.input.tap('action'); return { overlay: H.overlay(), state: H.I().state() }; });
-  ok('F: מסך מעבר מופיע', s2b.overlay, s2b.state);
-  await page.waitForFunction(() => { window.__TC3D.step(1); return window.__H.I().inside(); }, null, { timeout: 30000, polling: 100 }).catch(() => {});
-  const inState = await page.evaluate(() => window.__H.I().state());
-  ok('נכנסים (state in)', inState === 'in', inState);
-  const gone = await page.waitForFunction(() => !window.__H.overlay(), null, { timeout: 8000, polling: 100 }).then(() => true, () => false);
-  ok('מסך המעבר נעלם', gone);
-  // עומדים בחנות זמן מה (12 שנ' משחק): השליטה בשחקן שבחוץ חייבת להישאר נעולה — ואז "קדימה" מזיז רק את ההולך שבפנים
-  const idle = await page.evaluate(() => {
-    const T = window.__TC3D, P = T.api('player');
-    const n0 = T.events(200).filter((e) => e.type === 'player:unstuck').length;
-    T.step(720);
-    const ctl = P.controlEnabled(), p = P.position();
-    T.input.hold('up'); for (let i = 0; i < 4; i++) T.step(30); T.input.release('up'); T.step(5);
-    const q = P.position();
-    return { state: window.__H.I().state(), ctl, outsideMoved: +Math.hypot(q.x - p.x, q.z - p.z).toFixed(2), unstuck: T.events(200).filter((e) => e.type === 'player:unstuck').length - n0 };
-  });
-  ok('12 שנ\' בתוך החנות: השחקן שבחוץ נשאר בלי שליטה ולא זז', idle.state === 'in' && idle.ctl === false && idle.outsideMoved < 0.05 && idle.unstuck === 0, JSON.stringify(idle));
-  await page.evaluate(() => { if (window.__H.I().inside()) window.__H.I().exit(); window.__TC3D.step(12); });
+  const plain = await usableDoor(s1.doors.filter((d) => !d.biz && d.brand === 'books').concat(s1.doors.filter((d) => !d.biz && DEFS[(CATALOG[d.brand] || {}).room])));
+  if (PART !== 'b') {
+    // בחנות שאינה עסק של הכלכלה — אין שום הנחיית F (בעסק של הכלכלה מותרת הנחיית ניהול העסק, לא כניסה)
+    const q = await page.evaluate(({ books, plain }) => {
+      const T = window.__TC3D, H = window.__H, at = (d) => { H.toDoor(d, 0.6); T.step(30); return { prompt: H.prompt(), state: H.I().state() }; };
+      return { books: at(books), plain: plain ? at(plain) : null };
+    }, { books, plain });
+    ok('ליד הדלת של דף ועט: אין הנחיית כניסה', q.books.state === 'out' && !/להיכנס/.test(q.books.prompt || ''), JSON.stringify(q.books));
+    if (q.plain) ok('ליד דלת של חנות (לא עסק של הכלכלה): אין הנחיית F', q.plain.state === 'out' && !q.plain.prompt, `${plain.brand} · ${q.plain.prompt}`);
+
+    const s2 = await page.evaluate((d) => {
+      const H = window.__H; H.toDoor(d, 4.5);
+      const from = +H.gap(d).toFixed(2), w = H.walkThrough(d);
+      return { from, ...w };
+    }, books);
+    const inOk = await waitState('in');
+    ok('הולכים מ-5 מ\' אל הדלת — נכנסים', s2.from >= 4.8 && s2.entered && inOk, JSON.stringify(s2));
+    ok('בדרך פנימה: בלי הנחיית כניסה', !/להיכנס/.test(s2.prompt || ''), String(s2.prompt));
+    if (!inOk) throw new Error('לא נכנסים בהליכה');
+    const gone = await page.waitForFunction(() => !window.__H.overlay(), null, { timeout: 8000, polling: 100 }).then(() => true, () => false);
+    ok('מסך המעבר נעלם', gone);
+
+    // עומדים בחנות זמן מה (12 שנ' משחק): השליטה בשחקן שבחוץ חייבת להישאר נעולה
+    const idle = await page.evaluate(() => {
+      const T = window.__TC3D, P = T.api('player');
+      const n0 = T.events(200).filter((e) => e.type === 'player:unstuck').length;
+      T.step(720);
+      const ctl = P.controlEnabled(), p = P.position();
+      T.input.hold('up'); for (let i = 0; i < 4; i++) T.step(15); T.input.release('up'); T.step(5);
+      const q = P.position();
+      return { state: window.__H.I().state(), ctl, outsideMoved: +Math.hypot(q.x - p.x, q.z - p.z).toFixed(2), unstuck: T.events(200).filter((e) => e.type === 'player:unstuck').length - n0 };
+    });
+    ok('12 שנ\' בתוך החנות: השחקן שבחוץ נשאר בלי שליטה ולא זז', idle.state === 'in' && idle.ctl === false && idle.outsideMoved < 0.05 && idle.unstuck === 0, JSON.stringify(idle));
+    const atExit = await page.evaluate((x) => { const T = window.__TC3D, H = window.__H; H.I().walkTo(x, 0.7, 0); T.step(20); return { prompt: H.prompt(), state: H.I().state() }; }, DEFS.books.doorX);
+    ok('בפנים ליד הדלת: אין הנחיית "לצאת"', atExit.state === 'in' && !/לצאת/.test(atExit.prompt || ''), String(atExit.prompt));
+    await page.evaluate(() => { window.__H.I().exit(); window.__TC3D.step(12); });
+    await waitState('out');
+
+    // 10 כניסות ויציאות ברצף: פנימה בהליכה, מיד מסתובבים והחוצה, מתרחקים, וחוזר חלילה
+    await page.evaluate((d) => window.__H.toDoor(d, 4.5), books);
+    const rows = [];
+    for (let i = 0; i < 10; i++) {
+      const w = await page.evaluate((d) => window.__H.walkThrough(d), books);
+      if (!w.entered || !(await waitState('in'))) { rows.push({ i, fail: 'לא נכנסים', ...w }); break; }
+      const o = await leave('books');
+      if (!o.exited) { rows.push({ i, fail: 'לא יוצאים', at: o.at }); break; }
+      const a = await page.evaluate((d) => window.__H.arrived(d), books);
+      // נשארים בחוץ (לא נזרקים חזרה), ואז ממשיכים ישר בהליכה מהבניין
+      const after = await page.evaluate((d) => {
+        const T = window.__TC3D, H = window.__H, P = T.api('player');
+        T.step(60);
+        const still = H.I().state(), p = P.position();
+        T.input.hold('up'); for (let k = 0; k < 40 && H.gap(d) < 3.5; k++) T.step(5); T.input.release('up'); T.step(10);
+        const q = P.position();
+        return { still, moved: +Math.hypot(q.x - p.x, q.z - p.z).toFixed(2), gap: +H.gap(d).toFixed(2), state: H.I().state() };
+      }, books);
+      rows.push({ i, ...a, after, retry: o.retry, exitPrompt: o.prompt });
+    }
+    const bad = (f) => rows.filter((r) => r.fail || !f(r)), show = (l) => (l.length ? JSON.stringify(l[0]) + ` (${l.length})` : '');
+    const stuck = rows.filter((r) => r.fail || r.retry);
+    ok('10 כניסות ויציאות בהליכה ברצף, בלי להיתקע', rows.length === 10 && !stuck.length, stuck.length ? `${stuck.length} מחזורים נתקעו, למשל ${JSON.stringify(stuck[0].retry || stuck[0])}` : '10/10');
+    let l = bad((r) => r.gap > 0.9 && r.gap < 1.55 && r.side < 0.5);
+    ok('אחרי יציאה: ברחוב, כ-1.2 מ\' מהסף', !l.length, show(l) || rows.map((r) => r.gap).join(' '));
+    l = bad((r) => r.da < 0.25);
+    ok('אחרי יציאה: עם הגב לבניין', !l.length, show(l));
+    l = bad((r) => r.ctl === true && r.mode === 'foot' && r.layers === 1 && r.left === 0 && r.after.moved > 1);
+    ok('אחרי יציאה: שליטה, שכבה רגילה, בלי שאריות', !l.length, show(l));
+    l = bad((r) => r.after.still === 'out' && r.after.state === 'out');
+    ok('אחרי יציאה: לא נזרקים חזרה פנימה', !l.length, show(l));
+    l = bad((r) => !/לצאת/.test(r.exitPrompt || ''));
+    ok('בדרך החוצה: בלי הנחיית "לצאת"', !l.length, show(l));
+
+    // לידיעה (לא נספר): לפי walkdoor, אחרי מעבר הדלת דרוכה רק אחרי 1.5 מ' מהסף — מה קורה למי שמסתובב מיד וחוזר
+    await page.evaluate((d) => window.__H.toDoor(d, 4.5), books);
+    const quickIn = await page.evaluate((d) => window.__H.walkThrough(d), books);
+    if (quickIn.entered && (await waitState('in')) && (await leave('books')).exited) {
+      const back = await page.evaluate((d) => window.__H.walkThrough(d, 180), books);
+      console.log(`  – לידיעה: מסתובבים מיד אחרי היציאה וחוזרים — ${back.entered ? 'נכנסים' : 'הדלת לא מגיבה (עומדים ' + back.gap + ' מ\' מהסף)'}`);
+      if (back.entered) { await waitState('in'); await page.evaluate(() => { window.__H.I().exit(); window.__TC3D.step(5); }); await waitState('out'); }
+    }
+
+    // טלפורט אל אזור הדלת (0.3 מ' מהסף), בלי הליכה
+    const tp = await page.evaluate((d) => {
+      const T = window.__TC3D, H = window.__H, P = T.api('player'), out = [];
+      for (const gap of [0.3, 0, -0.2]) {
+        H.toDoor(d, 12); T.step(30);
+        P.teleport(d.x + d.nx * (gap - 0.5), d.z + d.nz * (gap - 0.5), Math.atan2(-d.nx, d.nz)); T.step(120);
+        out.push({ gap, state: H.I().state() });
+      }
+      return out;
+    }, books);
+    ok('טלפורט אל תוך אזור הדלת בלי הליכה — לא נכנסים', tp.every((r) => r.state === 'out'), JSON.stringify(tp));
+    await page.evaluate(() => { if (window.__H.I().inside()) window.__H.I().exit(); });
+
+    // ברכב: נוסעים אל הדלת
+    const car = await page.evaluate((d) => {
+      const T = window.__TC3D, H = window.__H, P = T.api('player'), V = T.api('vehicles');
+      H.toDoor(d, 6);
+      const p = P.position(), vid = V.spawn('van', { x: p.x + d.nx * 2, z: p.z + d.nz * 2, heading: Math.atan2(-d.nx, d.nz) }, { driver: 'none' });
+      T.step(10); P.enter(vid);
+      for (let i = 0; i < 40 && P.mode() !== 'drive'; i++) T.step(10);
+      const mode = P.mode();
+      P.teleport(d.x + d.nx * 7, d.z + d.nz * 7, Math.atan2(-d.nx, d.nz)); T.step(30);
+      const g0 = +H.gap(d).toFixed(2); let gmin = g0, state = H.I().state();
+      T.input.hold('up'); for (let i = 0; i < 40; i++) { T.step(5); gmin = Math.min(gmin, H.gap(d)); if (H.I().state() !== 'out') state = H.I().state(); } T.input.release('up');
+      // ומונחים עם הרכב על הסף
+      P.teleport(d.x - d.nx * 0.2, d.z - d.nz * 0.2, Math.atan2(-d.nx, d.nz)); T.step(120);
+      if (H.I().state() !== 'out') state = H.I().state();
+      P.teleport(d.x + d.nx * 14, d.z + d.nz * 14, 0); T.step(30); P.exit(); T.step(60);
+      const r = { mode, from: g0, closest: +gmin.toFixed(2), state, after: P.mode() };
+      V.despawn(vid); return r;
+    }, books);
+    ok('ברכב — לא נכנסים', car.mode === 'drive' && car.from - car.closest > 1 && car.state === 'out' && car.after === 'foot', JSON.stringify(car));
+  }
 
   // ---------- 3+4) כל סוגי החדרים ----------
-  for (const brand of s1.kinds) {
-    const room = CATALOG[brand].room, def = DEFS[room], door = doorFor(brand);
+  const half = Math.min(6, Math.ceil(s1.kinds.length / 2)); // ל-a יש גם ההליכה והדליפות, ולכן פחות חדרים
+  for (const brand of PART === 'a' ? s1.kinds.slice(0, half) : PART === 'b' ? s1.kinds.slice(half) : s1.kinds) {
+    const room = CATALOG[brand].room, def = DEFS[room], door = await usableDoor(doorsFor(brand));
     const use = door ? door.brand : brand;
     const tag = `[${room}]`;
-    if (!door) console.log(`  ${tag} אין בעיר דלת לחדר הזה — נכנסים דרך enter('${brand}') בלבד`);
+    ok(`${tag} יש בעיר דלת שאפשר להגיע אליה`, !!door, `${doorsFor(brand).length} דלתות`);
     try {
-      const a = await page.evaluate(async ({ use, door }) => {
+      if (door) {
+        const w = await page.evaluate((d) => { const H = window.__H; H.toDoor(d, 2.5); return H.walkThrough(d); }, door);
+        const walked = w.entered && (await waitState('in'));
+        ok(`${tag} נכנסים בהליכה דרך הדלת`, walked, `${use} · ${JSON.stringify(w)}`);
+      }
+      const a = await page.evaluate(async (use) => {
         const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), I = H.I();
-        if (door) H.toDoor(door);
-        const entered = await I.enter(use);
+        const entered = I.state() === 'in' || await I.enter(use); // בלי כניסה בהליכה — ממשיכים לבדוק את החדר דרך ה-api
         if (!entered) return { entered, state: I.state() };
         T.step(30);
         const calls = [H.calls()];
         const P = A('player');
         return { entered, state: I.state(), layers: A('render').camera().layers.mask, ctl: P.controlEnabled(), st: I.stats(), calls, pos: I.pos(), prompt: H.prompt(), actions: I.actions(), views: I.views() };
-      }, { use, door });
-      ok(`${tag} נכנסים (enter)`, a.entered && a.state === 'in', `${use} · ${a.state}`);
+      }, use);
+      ok(`${tag} בפנים`, a.entered && a.state === 'in', `${use} · ${a.state}`);
       if (!a.entered) continue;
       // קריאות ציור: ליד הדלת, מכל נקודות המבט של החדר, ובנקודת הקנייה (אחרי ההליכה)
       const viewCalls = await page.evaluate((views) => { const T = window.__TC3D, H = window.__H, I = H.I(), p = I.pos(); const out = views.map((v) => { I.walkTo(v.x, v.z, v.yaw, v.pitch || 0); T.step(20); return H.calls(); }); I.walkTo(p.x, p.z, p.yaw); T.step(5); return out; }, a.views);
@@ -219,12 +385,12 @@ try {
       ok(`${tag} יש מוכר`, a.st.people && a.st.people.workers >= 1, JSON.stringify(a.st.people));
 
       const services = a.actions.filter((x) => x.id !== 'exit');
-      ok(`${tag} יש נקודת קנייה (ויציאה)`, services.length >= 1 && a.actions.some((x) => x.id === 'exit'), a.actions.map((x) => x.id).join(', '));
+      ok(`${tag} יש נקודת קנייה`, services.length >= 1, a.actions.map((x) => x.id).join(', '));
       if (services.length) {
         const s = services[0];
         const w = await page.evaluate((s) => { const T = window.__TC3D, H = window.__H, I = H.I(); const g = H.goTo(s.x, s.z); T.step(12); return { ...g, act: I.nearAction(), prompt: H.prompt(), calls: H.calls() }; }, s);
         ok(`${tag} מהדלת לנקודת הקנייה בהליכה`, w.ok, `${w.how} · מרחק ${w.d.toFixed(2)}${w.at ? ' ב-' + JSON.stringify(w.at) : ''}`);
-        ok(`${tag} ליד הדלפק: הפעולה אינה יציאה, וההנחיה עם F`, !!w.act && w.act !== 'exit' && !!w.prompt && w.prompt.startsWith('F'), `${w.act} · ${w.prompt}`);
+        ok(`${tag} ליד הדלפק: פעולת קנייה, וההנחיה עם F`, !!w.act && w.act !== 'exit' && !!w.prompt && w.prompt.startsWith('F'), `${w.act} · ${w.prompt}`);
         const maxCalls = Math.max(...a.calls, ...viewCalls, w.calls);
         ok(`${tag} עד ${MAX_CALLS} קריאות ציור`, maxCalls <= MAX_CALLS, `${maxCalls} (דלת ${a.calls[0]} · מבטים ${viewCalls.join('/')} · דלפק ${w.calls})`);
         const m = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.api('economy').add(5000, 'test'); T.input.tap('action'); T.step(3); return { menu: H.I().menu(), open: H.choiceOpen(), money: T.api('economy').money(), bag: H.I().bag().length }; });
@@ -238,6 +404,10 @@ try {
         }
         await page.evaluate(() => { window.__TC3D.api('ui').closeChoice(); window.__TC3D.step(3); });
       }
+
+      // שירות (מספרה) מושיב על כיסא: קמים כמו שחקן — "קדימה" — לפני שממשיכים
+      const up = await page.evaluate(() => { const T = window.__TC3D, I = window.__H.I(); if (!I.pos().seated) return null; T.input.hold('up'); T.step(20); T.input.release('up'); T.step(5); const p = I.pos(); return { seated: p.seated, blocked: I.blocked(p.x, p.z) }; });
+      if (up) ok(`${tag} קמים מהכיסא בהליכה (לא נשארים תקועים בתוך הרהיט)`, !up.seated && !up.blocked, JSON.stringify(up));
 
       // רחוק מכל פעולה: אין הנחיה מהעיר שבחוץ, ו-F לא פותח כלום
       const far = await page.evaluate(() => {
@@ -255,53 +425,56 @@ try {
       if (far) ok(`${tag} רחוק מהדלפק ומהדלת: בלי הנחיה, ו-F לא פותח כלום`, !far.prompt && far.state === 'in' && !far.menu && !far.choice && !far.phone, JSON.stringify(far));
       else console.log(`  ${tag} דילוג: אין בחדר נקודה שרחוקה מכל פעולה`);
 
-      const wl = await page.evaluate((def) => window.__H.walls(def.W, def.D), def);
-      ok(`${tag} אין יציאה דרך הקירות`, wl.fails.length === 0, wl.fails.slice(0, 4).join(' · ') || `${wl.tries} ניסיונות, ${wl.cells} תאים נגישים`);
+      const wl = await page.evaluate(({ def, use }) => window.__H.walls(def.W, def.D, def.doorX, use), { def, use });
+      ok(`${tag} אין יציאה דרך הקירות`, wl.fails.length === 0 && wl.cells >= 100, wl.fails.slice(0, 4).join(' · ') || `${wl.tries} ניסיונות, ${wl.cells} תאים נגישים`);
 
-      const ex = a.actions.find((x) => x.id === 'exit');
-      const back = await page.evaluate((ex) => { const T = window.__TC3D, H = window.__H, I = H.I(); const g = H.goTo(ex.x, ex.z); T.step(12); return { ...g, act: I.nearAction(), prompt: H.prompt() }; }, ex);
-      ok(`${tag} חוזרים לדלת בהליכה`, back.ok && back.act === 'exit' && !!back.prompt && back.prompt.includes('לצאת'), `${back.how} · ${back.act} · ${back.prompt}`);
-      const o = await page.evaluate((door) => {
-        const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player');
-        T.input.tap('action'); T.step(10);
-        const p = P.position();
-        const r = { state: H.I().state(), layers: A('render').camera().layers.mask, ctl: P.controlEnabled(), mode: P.mode(), dist: door ? Math.hypot(p.x - door.x, p.z - door.z) : null, left: H.left() };
-        // שליטה אמיתית: מסתובבים מהבניין והולכים (בלי דלת — מנסים 4 כיוונים, אולי עומדים מול קיר)
-        const heads = door ? [Math.atan2(door.nx, -door.nz)] : [0, Math.PI / 2, Math.PI, -Math.PI / 2];
-        r.moved = 0;
-        for (const h of heads) {
-          P.teleport(p.x, p.z, h); T.step(2);
+      const back = await page.evaluate((x) => { const H = window.__H; return H.goTo(x, 1.35); }, def.doorX);
+      ok(`${tag} חוזרים אל הדלת בהליכה`, back.ok, `${back.how} · ${back.d.toFixed(2)}`);
+      const w = await leave(room);
+      ok(`${tag} יוצאים בהליכה דרך הדלת`, w.exited && !w.retry && !/לצאת/.test(w.prompt || ''), w.retry ? `הדלת לא הגיבה, נעצרו ב-${JSON.stringify(w.retry)}` : String(w.prompt || ''));
+      if (door && w.exited) {
+        const o = await page.evaluate((door) => {
+          const T = window.__TC3D, H = window.__H, P = T.api('player');
+          const r = H.arrived(door), p = P.position();
           T.input.hold('up'); for (let i = 0; i < 4; i++) T.step(10); T.input.release('up'); T.step(5);
-          const q = P.position(); r.moved = Math.max(r.moved, Math.hypot(q.x - p.x, q.z - p.z));
-          if (r.moved > 0.4) break;
-        }
-        return r;
-      }, door);
-      ok(`${tag} F יוצא: חוזרים לרחוב ליד הדלת, עם שליטה`, o.state === 'out' && o.layers === 1 && o.ctl === true && o.mode === 'foot' && (o.dist === null || o.dist < 3) && o.moved > 0.4 && o.left === 0, JSON.stringify({ ...o, dist: o.dist && +o.dist.toFixed(2), moved: +o.moved.toFixed(2) }));
+          const q = P.position(); r.moved = +Math.hypot(q.x - p.x, q.z - p.z).toFixed(2); r.state = H.I().state();
+          return r;
+        }, door);
+        ok(`${tag} ברחוב ליד הדלת, עם שליטה`, o.state === 'out' && o.layers === 1 && o.ctl === true && o.mode === 'foot' && o.gap > 0.9 && o.gap < 1.55 && o.da < 0.25 && o.left === 0 && o.moved > 0.4, JSON.stringify(o));
+      }
     } catch (e) {
       ok(`${tag} הבדיקה של החדר רצה עד הסוף`, false, e.message);
     } finally {
       await page.evaluate(() => { const T = window.__TC3D; T.input.clear(); T.api('ui').closeChoice(); if (window.__H.I().inside()) window.__H.I().exit(); T.step(5); });
+      await waitState('out');
     }
   }
 
-  // ---------- 5) 6 כניסות ויציאות — בלי דליפה (אותה דלת, כדי שהעיר שמסביב לא תשתנה) ----------
-  const s5 = await page.evaluate(async (d) => {
-    const T = window.__TC3D, H = window.__H, I = H.I();
-    H.toDoor(d); T.step(30);
-    const out = [];
-    for (let i = 0; i < 6; i++) {
-      const entered = await I.enter('books'); T.step(20);
-      const exited = I.exit(); T.step(30);
-      out.push({ ok: entered && exited, ...H.mem(), left: H.left() });
-    }
-    return out;
-  }, books);
-  const base = s5[1], rest = s5.slice(2);
-  ok('6 כניסות ויציאות חוזרות', s5.every((r) => r.ok));
-  ok('בלי דליפה: גאומטריות לא גדלות אחרי הכניסה השנייה', rest.every((r) => r.g <= base.g), s5.map((r) => r.g).join(' → '));
-  ok('בלי דליפה: טקסטורות לא גדלות אחרי הכניסה השנייה', rest.every((r) => r.t <= base.t), s5.map((r) => r.t).join(' → '));
-  ok('אין שאריות inside-shop בסצנה', s5.every((r) => r.left === 0), s5.map((r) => r.left).join(','));
+  // ---------- 5) דליפות: שני המקומות האחרונים נשארים בזיכרון — הסיבוב השני על 6 מותגים לא מוסיף דבר ----------
+  if (PART !== 'b') {
+    const six = s1.kinds.slice(0, 6);
+    const s5 = await page.evaluate(async ({ d, six }) => {
+      const T = window.__TC3D, H = window.__H, I = H.I();
+      const rounds = [];
+      for (let r = 0; r < 2; r++) {
+        const out = [];
+        for (const brand of six) {
+          const entered = await I.enter(brand); T.step(20);
+          const exited = I.exit();
+          for (let i = 0; i < 50 && I.state() !== 'out'; i++) T.step(1);
+          H.toDoor(d, 3); T.step(30); // מודדים תמיד באותו מקום
+          out.push({ brand, ok: entered && exited && I.state() === 'out', ...H.mem(), left: H.left() });
+        }
+        rounds.push(out);
+      }
+      return rounds;
+    }, { d: books, six });
+    const [r1, r2] = s5, last = r1[r1.length - 1];
+    ok('שני סיבובים על 6 מותגים', six.length === 6 && r1.concat(r2).every((r) => r.ok), six.join(', '));
+    ok('בלי דליפה: הסיבוב השני לא מוסיף גאומטריות', r2.every((r, i) => r.g <= Math.max(last.g, r1[i].g)) && r2[r2.length - 1].g <= last.g, `${r1.map((r) => r.g).join(' ')} | ${r2.map((r) => r.g).join(' ')}`);
+    ok('בלי דליפה: הסיבוב השני לא מוסיף טקסטורות', r2.every((r, i) => r.t <= Math.max(last.t, r1[i].t)) && r2[r2.length - 1].t <= last.t, `${r1.map((r) => r.t).join(' ')} | ${r2.map((r) => r.t).join(' ')}`);
+    ok('אין שאריות inside-shop בסצנה', r1.concat(r2).every((r) => r.left === 0), r1.concat(r2).map((r) => r.left).join(''));
+  }
 
   // ---------- 6) שגיאות ----------
   const sysErr = await page.evaluate(() => window.__TC3D.errors());
