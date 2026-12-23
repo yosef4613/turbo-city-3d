@@ -52,7 +52,10 @@ export const storyRiders = {
       // דמות הסיפור (שמואל) — המראה שלה מ-npc_looks; הזהות נפרדת ('rider_shmuel') כדי לא להתנגש בשיחות הסיפור
       // דמות הסיפור כבר כאן (שמואל אחרי השיחה בשוק) — היא עצמה נכנסת לרכב, בלי כפיל
       const live = N.get(ch);
-      if (live) { ids.push({ id: ch, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel', live: true }); return; }
+      // הלך לדרכו אחרי הסצנה? חוזר לחכות ליד הרכב (קרוב — הולך; רחוק — מופיע שם)
+      if (live) {
+        if (Math.hypot(live.x - x, live.z - z) > 9) { N.despawn(ch); N.spawn(ch, { x, z, heading: spot.heading }); } else if (N.walkTo) N.walkTo(ch, x, z);
+        ids.push({ id: ch, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel', live: true }); return; }
       const own = N.lookOf ? N.lookOf(ch) : null;
       if (N.spawn(id, { x, z, heading: spot.heading, look: own || lk })) ids.push({ id, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel' });
     });

@@ -217,7 +217,6 @@
      0.3
     ]
    },
-   "spot": "crate",
    "keep": false,
    "onDone": [
     {
@@ -362,7 +361,7 @@
     "r": 22,
     "label": "רפאל, ליד הסלעים"
    },
-   "time": 600,
+   "time": 300,
    "meter": "הקור בצידנית"
   },
   {
@@ -418,7 +417,8 @@
     "r": 15,
     "label": "ראש הגבעה"
    },
-   "time": 420,
+   "time": 220,
+   "used": 110,
    "meter": "הקור בצידנית",
    "riders": [
     "ss_rafael"
@@ -474,7 +474,7 @@
     "r": 15,
     "label": "ראש הגבעה"
    },
-   "time": 420,
+   "time": 150,
    "meter": "הקור בצידנית",
    "sayAt": [
     {
@@ -604,8 +604,8 @@
   },
   {
    "id": "use",
-   "type": "install",
-   "hint": "פתח את הצידנית עם חזקי ובנימין",
+   "type": "ss_page",
+   "hint": "פתח את הצידנית",
    "at": {
     "x": 3469,
     "z": 513,
@@ -613,65 +613,285 @@
     "label": "הצידנית"
    },
    "where": "הצידנית",
-   "seconds": 4,
-   "label": "פותחים את הצידנית",
-   "pose": "work",
    "prop": {
-    "kind": "cooler"
+    "kind": "cooler_table"
    },
-   "helper": [
-    "ss_chezki",
-    "ss_binyamin"
+   "hold": 3,
+   "label": "פותחים את הצידנית",
+   "min": 1.2,
+   "cam": {
+    "dist": 0.95,
+    "up": 0.8,
+    "fov": 44
+   },
+   "who": [
+    {
+     "char": "ss_binyamin",
+     "x": 3471.2,
+     "z": 514.6,
+     "sit": true
+    },
+    {
+     "char": "ss_chezki",
+     "x": 3472.3,
+     "z": 513.7
+    }
    ],
+   "lines": []
+  },
+  {
+   "id": "healA",
+   "if": "choice=land",
+   "type": "talk",
+   "foot": true,
+   "hint": "עזור לרפאל",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_rafael",
+      "from": [
+       -6,
+       -3
+      ],
+      "look": "ss_binyamin"
+     },
+     {
+      "char": "ss_binyamin",
+      "look": "ss_chezki"
+     },
+     {
+      "char": "ss_chezki",
+      "look": "ss_binyamin"
+     }
+    ],
+    "close": {
+     "shot": {
+      "at": {
+       "x": 3469.6,
+       "y": 160.25,
+       "z": 515.9
+      },
+      "look": {
+       "x": 3471.7,
+       "y": 159.75,
+       "z": 514.15
+      },
+      "fov": 38
+     },
+     "sec": 2.6
+    }
+   },
    "lines": [
     {
      "id": "ss_air.34",
      "char": "ss_rafael",
-     "text": "בנימין, שב. חזקי, תחזיק לו את היד. כן, אתה.",
-     "if": "choice=land"
+     "text": "בנימין, שב. חזקי, תחזיק לו את היד. כן, אתה."
     },
     {
      "id": "ss_air.35",
      "char": "ss_chezki",
      "text": "כמה זמן?",
-     "if": "choice=land"
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      },
+      "gesture": "give"
+     }
     },
     {
      "id": "ss_air.36",
      "char": "ss_rafael",
      "text": "דקה. אבל אתה יכול יותר.",
-     "if": "choice=land"
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      }
+     }
     },
     {
      "id": "ss_air.37",
-     "char": "shmuel",
-     "text": "יוסף, תן לחזקי להחזיק לו את היד. שתי ידיים. זה חצי מהטיפול.",
-     "note": "בקשר",
-     "if": "choice=go"
+     "char": "ss_binyamin",
+     "text": "היד שלך קרה.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      },
+      "gesture": "take"
+     }
     },
     {
      "id": "ss_air.38",
      "char": "ss_chezki",
-     "text": "אני מחזיק. אל תזוז, עקשן.",
-     "if": "choice=go"
-    },
+     "text": "תליתי סדינים כל הבוקר.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      },
+      "gesture": "give"
+     }
+    }
+   ]
+  },
+  {
+   "id": "healB",
+   "if": "choice=go",
+   "type": "talk",
+   "foot": true,
+   "hint": "עזור לחזקי",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_binyamin",
+      "look": "ss_chezki"
+     },
+     {
+      "char": "ss_chezki",
+      "look": "ss_binyamin"
+     },
+     {
+      "char": "ss_rafael",
+      "from": [
+       -13,
+       -9
+      ],
+      "look": "yosef"
+     }
+    ],
+    "close": {
+     "shot": "wide",
+     "sec": 2.2
+    }
+   },
+   "lines": [
     {
      "id": "ss_air.39",
-     "char": "ss_binyamin",
-     "text": "אתה עקשן.",
-     "if": "choice=go"
+     "char": "shmuel",
+     "text": "יוסף, תן לחזקי להחזיק לו את היד. שתי ידיים. זה חצי מהטיפול.",
+     "note": "בקשר",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      }
+     }
     },
     {
      "id": "ss_air.40",
-     "char": "ss_rafael",
-     "text": "הגעתי! הגעתי… ברגל… מה פספסתי?",
-     "if": "choice=go"
+     "char": "ss_chezki",
+     "text": "אני מחזיק. אל תזוז, עקשן.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      },
+      "gesture": "give"
+     }
     },
     {
      "id": "ss_air.41",
      "char": "ss_binyamin",
+     "text": "אתה עקשן.",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      },
+      "gesture": "take"
+     }
+    },
+    {
+     "id": "ss_air.42",
+     "char": "ss_rafael",
+     "text": "הגעתי! הגעתי… ברגל… מה פספסתי?"
+    },
+    {
+     "id": "ss_air.43",
+     "char": "ss_binyamin",
      "text": "את הגדר.",
-     "if": "choice=go"
+     "act": {
+      "shot": {
+       "at": {
+        "x": 3469.6,
+        "y": 160.25,
+        "z": 515.9
+       },
+       "look": {
+        "x": 3471.7,
+        "y": 159.75,
+        "z": 514.15
+       },
+       "fov": 38
+      }
+     }
     }
    ]
   }
@@ -690,7 +910,7 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_air.42",
+     "id": "ss_air.44",
      "char": "mordechai",
      "text": "בראש הגבעה פירקו היום גדר של חצי מטר. במקומה יש מנחת, חצי לבן וחצי בפסים. מי שטס מעל, שיגיד שלום לשניהם.",
      "note": "בשידור"
@@ -699,6 +919,36 @@
   }
  ],
  "world": [
+  {
+   "id": "fence",
+   "prop": {
+    "kind": "half_fence"
+   },
+   "at": {
+    "x": 3475.6,
+    "z": 509,
+    "h": 5.2
+   },
+   "steps": [
+    "box",
+    "healB"
+   ]
+  },
+  {
+   "id": "stool",
+   "prop": {
+    "kind": "stool"
+   },
+   "at": {
+    "x": 3471.2,
+    "z": 514.6,
+    "h": 5.4
+   },
+   "steps": [
+    "use",
+    "healB"
+   ]
+  },
   {
    "id": "raf",
    "npc": "ss_rafael",
@@ -725,7 +975,7 @@
    },
    "steps": [
     "box",
-    "use"
+    "healB"
    ]
   },
   {
@@ -813,12 +1063,12 @@
    "if": "done",
    "say": [
     {
-     "id": "ss_air.43",
+     "id": "ss_air.45",
      "char": "ss_binyamin",
      "text": "הוא שוב תלה אצלי את הפסים שלו. אמרתי לו: יש לך חבל."
     },
     {
-     "id": "ss_air.44",
+     "id": "ss_air.46",
      "char": "ss_binyamin",
      "text": "הגדר? עשינו ממנה ספסל."
     }
@@ -835,7 +1085,7 @@
    "if": "done",
    "say": [
     {
-     "id": "ss_air.45",
+     "id": "ss_air.47",
      "char": "ss_chezki",
      "text": "אל תספר לו, אבל התה שלו טוב יותר."
     }

@@ -19,7 +19,7 @@ const ss_page = {
     st.f = p.focus || { x: 0, y: 0.85, z: 0 }; st.y = y; st.k = 0; st.req = { foot: true }; st.phase = 'go'; st.t = 0;
     st.pt = { x: s.at.x + fwdX(h) * 0.95, z: s.at.z + fwdZ(h) * 0.95 };
     // who: מי שעומד ליד השולחן בזמן הזה (נשאר גם לסצנה שאחרי)
-    const n = N(E); if (n) for (const q of s.who || []) { if (n.get(q.char)) n.despawn(q.char); n.spawn(q.char, { x: q.x, z: q.z, heading: Math.atan2(s.at.x - q.x, -(s.at.z - q.z)) }); n.lookAt(q.char, s.at.x, y + 0.85, s.at.z); }
+    const n = N(E); if (n) for (const q of (s.who || []).filter(passes)) { if (n.get(q.char)) n.despawn(q.char); n.spawn(q.char, { x: q.x, z: q.z, heading: Math.atan2(s.at.x - q.x, -(s.at.z - q.z)), ...(q.sit ? { state: 'sit', y: REAL.groundY(E, q.x, q.z) } : {}) }); n.lookAt(q.char, s.at.x, y + 0.85, s.at.z); }
     if (!s.hold && D(E.pos(), s.at) < 9) ss_page.start(M, s, st, E);
   },
   // הקורא עומד בצד שאליו פונה h, והמצלמה מעל הכתף שלו
@@ -155,7 +155,7 @@ const ss_sleep = {
 // ילד יושב ומחכה (עד שמדברים איתו): ארגז קטן והילד עליו. {who}
 registerMark('sit_kid', {
   on(E, w, pt) {
-    const n = N(E), p = makeProp('kid_seat', {}); p.group.position.set(pt.x, pt.y, pt.z); p.group.rotation.y = Math.PI - pt.h; E.api('render').add(p.group);
+    const n = N(E), p = makeProp(w.seat || 'kid_seat', {}); p.group.position.set(pt.x, pt.y, pt.z); p.group.rotation.y = Math.PI - pt.h; E.api('render').add(p.group);
     if (n) { if (n.get(w.who)) n.despawn(w.who); n.spawn(w.who, { x: pt.x, z: pt.z, y: pt.y, heading: pt.h, state: 'sit' }); }
     return { p, id: w.who };
   },

@@ -436,6 +436,8 @@ export function createEngine(ctx, story, acts) {
       },
     };
   }
+  // שלבים שאומרים את שורות הדרך בעצמם (רק כשיוסף באמת בדרך) — אחרת כל שורה נאמרת פעמיים
+  const OWN_SAY = new Set(['ss_bus', 'ss_fly', 'ss_busride', 'ss_escort']);
   // sayAt בכל שלב נסיעה (ל-follow יש משלו ב-steps.js): שורות לפי מקום או לפי ההתקדמות בדרך
   function sayAtTick(s) {
     const st = M.st;
@@ -1608,7 +1610,7 @@ export function createEngine(ctx, story, acts) {
       return;
     }
     if (M.st._pendSay) { M.st._pendSay = false; say(M, s.say); }
-    if (s.sayAt && s.type !== 'follow') sayAtTick(s);
+    if (s.sayAt && s.type !== 'follow' && !OWN_SAY.has(s.type)) sayAtTick(s);
     if (s.timeLimit && s.type !== 'deliver') {
       if (!M.st._half && M.stepT >= s.timeLimit / 2) { M.st._half = true; if (s.onHalfTime) say(M, s.onHalfTime); }
       if (M.stepT > s.timeLimit) return finish(false, 'time');

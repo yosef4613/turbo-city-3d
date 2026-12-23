@@ -132,6 +132,7 @@ export function bikeInto(f, x = 0, y = 0, z = 0, ry = 0, color = '#c9281f') {
 }
 registerProp('kid_bike', (o = {}) => { const f = forge(); bikeInto(f, 0, 0, 0, 0, o.color); return wrap(f.mesh(), [1.0, 0.68, 0.4], { heavy: true }); });
 // ארגז נמוך שילד יושב עליו, ולידו תיק
+registerProp('stool', () => { const f = forge().box(0.5, 0.05, 0.42, 0, 0.44, 0, '#8a5f38'); for (const x of [-0.2, 0.2]) for (const z of [-0.16, 0.16]) f.box(0.05, 0.42, 0.05, x, 0.21, z, '#6d4826'); return wrap(f.mesh(), [0.5, 0.46, 0.42]); });
 registerProp('kid_seat', () => { const f = forge().box(0.46, 0.32, 0.4, 0, 0.16, 0, '#9a7043'); for (const y of [0.05, 0.16, 0.27]) f.box(0.49, 0.07, 0.42, 0, y, 0, '#b98a54'); return wrap(f.mesh(), [0.49, 0.32, 0.42]); });
 // מטוס ישן על מעמד בכניסה לשדה התעופה: האף, תא הטייס ותחילת הגוף, חתוכים כמו במוזיאון
 registerProp('plane_nose', () => {
@@ -216,8 +217,20 @@ registerProp('bench_line', (o = {}) => {
   return p;
 });
 // תמרור תחנה על עמוד: עיגול עם 5 ולוח
+registerProp('mega_sticker', () => { const p = wrap(null, [1.5, 0.5, 0.02]); p.group.add(board(1.5, 0.46, 512, (g, w, h) => { g.fillStyle = '#f7f7f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#b3131b'; g.fillRect(8, 8, w - 16, h - 16); text(g, 'מגה־מוטורס', w / 2, h * 0.42, h * 0.42, '#ffffff', 900); text(g, 'בחינם? אצלנו? כן.', w / 2, h * 0.78, h * 0.2, '#ffe08a', 700); })); return p; });
+// הצידנית על שולחן נמוך: המכסה נפתח, ובפנים קרח כחול וקופסה לבנה
+registerProp('cooler_table', () => {
+  const f = forge().box(0.8, 0.04, 0.5, 0, 0.46, 0, '#8a5f38'); for (const x of [-0.34, 0.34]) for (const z of [-0.18, 0.18]) f.box(0.05, 0.44, 0.05, x, 0.22, z, '#6d4826');
+  for (const s of [-1, 1]) { f.box(0.03, 0.26, 0.3, s * 0.205, 0.61, 0, '#2f7fb8'); f.box(0.44, 0.26, 0.03, 0, 0.61, s * 0.135, '#2f7fb8'); }
+  f.box(0.38, 0.12, 0.24, 0, 0.55, 0, '#9fdcff').box(0.2, 0.09, 0.13, 0.02, 0.655, 0, '#ffffff').box(0.07, 0.004, 0.022, 0.02, 0.702, 0, '#d2342a').box(0.022, 0.004, 0.07, 0.02, 0.702, 0, '#d2342a');
+  const p = wrap(f.mesh(), [0.8, 0.8, 0.5], { focus: { x: 0, y: 0.66, z: 0 } }), lid = new THREE.Group(), m = forge().box(0.45, 0.07, 0.31, 0, 0.035, 0.155, '#f4f7fa').box(0.28, 0.025, 0.03, 0, 0.085, 0.155, '#c9ccd1').mesh();
+  lid.position.set(0, 0.74, -0.155); lid.add(m); p.group.add(lid); p.open = (k) => { lid.rotation.x = -1.9 * Math.min(1, k * 1.2); };
+  return p;
+});
+// גדר עץ נמוכה: חצי מטר, שש שנים
+registerProp('half_fence', () => { const f = forge(); for (let i = 0; i < 17; i++) f.box(0.12, 0.5 + 0.04 * (i % 3), 0.03, -3.2 + i * 0.4, 0.26, 0, i % 5 === 2 ? '#c9b48e' : '#d8c6a2', { rz: (i % 4 - 1.5) * 0.03 }); for (const y of [0.16, 0.38]) f.box(6.7, 0.06, 0.03, 0, y, -0.03, '#a98a5c'); return wrap(f.mesh(), [6.7, 0.55, 0.12]); });
 registerProp('stop_sign', (o = {}) => {
-  const f = forge().cyl(0.04, 2.7, 0, 1.35, 0, '#6c757c').cyl(0.16, 0.06, 0, 0.03, 0, '#3b3f44');
+  const f = forge().cyl(0.04, 2.7, 0, 1.35, 0, '#6c757c').cyl(0.16, 0.06, 0, 0.03, 0, '#3b3f44').box(1.2, 0.94, 0.03, 0, o.signY || 2.2, 0, '#4a525a');
   const p = wrap(f.mesh(), [1.2, 2.75, 0.12]);
   const t = board(1.16, 0.9, 768, (g, w, h) => {
     g.fillStyle = '#23405f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 12; g.strokeRect(10, 10, w - 20, h - 20);
@@ -225,7 +238,7 @@ registerProp('stop_sign', (o = {}) => {
     text(g, o.text || 'התחנה האחרונה', w * 0.385, h * 0.28, h * 0.105, '#ffffff', 900);
     const words = String(o.sub || '').split(' '); let a = '', b = ''; for (const x of words) if ((a + x).length < 20 && !b) a += x + ' '; else b += x + ' ';
     text(g, a.trim(), w / 2, h * 0.62, h * 0.12, '#ffe9a8', 700); text(g, b.trim(), w / 2, h * 0.79, h * 0.12, '#ffe9a8', 700);
-  }, { e: 0.12 });
+  }, { e: 0.12, ds: false });
   t.position.set(0, 2.2, 0.05); p.group.add(t);
   return p;
 });
