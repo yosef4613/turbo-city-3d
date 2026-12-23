@@ -201,6 +201,8 @@ export default defineConfig({
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
             { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
+            // r4-crit-look: החומרים, השיידרים והציורים של העיר — תלויים רק ב-three וזה בזה. city הגיע לגבול 1.3 מ"ב והתפצל לשני קבצים במעגל
+            { name: 'city-mat', test: /src[\\/]systems[\\/]city[\\/](?:materials|lamps|halos|pull|far_sheet|rockslide|fallback|growth[\\/]art|street[\\/](?:shader|ground_tex|ground_paint|goods|goods_tex|types|parked_data))\.js$/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב

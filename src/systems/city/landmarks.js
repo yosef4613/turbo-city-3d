@@ -529,7 +529,6 @@ export function* buildLandmarksSteps(world, env) {
       const s = o.side, nx = -Math.sin(o.ang) * s, nz = Math.cos(o.ang) * s, d = CONT.W / 2 + 0.03;
       board.add(art[(n / 5 | 0) % art.length], new THREE.PlaneGeometry(6.4, 1.2), o.x + nx * d, o.y + 1.36, o.z + nz * d, Math.atan2(nx, nz), [0.02, 0.12]);
     });
-    quay();
     // עגורני חוף (STS) על הרציפים הקרובים לנמל
     const pc = pois.get('port_containers') || pois.get('port_gate');
     if (!pc) return;
@@ -579,27 +578,6 @@ export function* buildLandmarksSteps(world, env) {
     }
     buildPortQuay(world, env, board, anim.cranes);
     done.add('port:' + cranes);
-  }
-  // הרציף (r4-crit-look): עד סבב 8 היה דשא עם שיחים בין המכולות לאונייה. עכשיו — משטח בטון על שפת המים מהחצר ועד הדופן של האונייה,
-  // עם מסילות העגורנים, נתיב המשאיות, קו זהירות, עמודי קשירה ופגושי גומי. אפשר ללכת ולנסוע עליו (addDeck).
-  function quay() {
-    const X0 = 1194.4, X1 = 1212.4, Z0 = 2592, Z1 = 2990, Y = env.H(1210, 2800) + 0.05, S = 14;
-    const CO = [K.CONCRETE, 0, 3, 0], PL0 = [K.PLAIN, 0, 3, 0], MK = [K.MARK, 0, 3, 0];
-    const tone = [col('#A9A59D'), col('#A39F97'), col('#AEAAA2')], dark = col('#4c5054'), yel = col('#D9A514'), wht = col('#D8D8D2');
-    const flat = (g, x0, z0, x1, z1, y, c, p) => g.quadAuto([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, p);
-    let n = 0;
-    for (let z = Z0; z < Z1; z += S, n++) {
-      const ze = Math.min(Z1, z + S), gd = env.geo(1204, (z + ze) / 2, 'ground'), mk = env.geo(1204, (z + ze) / 2, 'marks'), w = env.geo(1204, (z + ze) / 2, 'walls');
-      flat(gd, X0 + 0.9, z, 1204, ze, Y, tone[n % 3], CO); flat(gd, 1204, z, X1, ze, Y, tone[(n + 1) % 3], CO); flat(gd, X0, z, X0 + 0.9, ze, Y + 0.01, col('#C4C0B7'), CO); // שפת הרציף בהירה
-      wall(w, [X0, z], [X0, ze], -3, Y, 0, 1, 1, col('#77756f'), PL0);
-      for (const x of [1201.5, 1216.5]) if (x < X1) { flat(mk, x - 0.32, z, x + 0.32, ze, Y + 0.012, dark, MK); flat(mk, x - 0.06, z, x + 0.06, ze, Y + 0.02, col('#8d9398'), MK); } // מסילת העגורנים
-      flat(mk, X0 + 1.5, z, X0 + 1.72, ze, Y + 0.014, yel, MK);
-      flat(mk, 1205.6, z + 2, 1205.76, z + 9, Y + 0.014, wht, MK);
-      for (let k = 0; k < 2; k++) { const zb = z + 3.5 + k * 7; w.cyl(X0 - 0.42, 0.2, zb, 0.42, 0.42, 2.1, 9, col('#1c1e20'), PL0); } // פגושי גומי
-      if (n % 2 === 0) { const zb = z + 7; w.cyl(X0 + 0.75, Y, zb, 0.3, 0.24, 0.5, 10, yel, PL0); w.cyl(X0 + 0.75, Y + 0.5, zb, 0.42, 0.36, 0.22, 10, yel, PL0); }
-    }
-    const e = env.geo(1204, Z0 + 2, 'walls'), e2 = env.geo(1204, Z1 - 2, 'walls'); wall(e, [X1, Z0], [X0, Z0], -3, Y, 0, 1, 1, col('#77756f'), PL0); wall(e2, [X0, Z1], [X1, Z1], -3, Y, 0, 1, 1, col('#77756f'), PL0);
-    env.addDeck({ ei: -1, ax: (X0 + X1) / 2, az: Z0, bx: (X0 + X1) / 2, bz: Z1, ya: Y, yb: Y, w: (X1 - X0) / 2, ext: false });
   }
   function crane(g, x, z, ux, uz, nx, nz, colr, y0) {
     const c = col(colr), w = col('#F1F1EE'), par = [K.PLAIN, 0, 3, 0];
