@@ -110,7 +110,7 @@ export function plate(w, h, draw, o = {}) {
   return q;
 }
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
-export function txt(g, s, x, y, size, color, weight = 900) { g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${Math.round(size)}px ${FONT}`; g.fillText(s, x, y); }
+export function txt(g, s, x, y, size, color, weight = 900, maxW = 0) { g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${Math.round(size)}px ${FONT}`; const w = maxW ? g.measureText(s).width : 0; if (w > maxW) g.font = `${weight} ${Math.floor(size * maxW / w)}px ${FONT}`; g.fillText(s, x, y); }
 export function disposeTree(o) { o.traverse((q) => { for (const d of q.userData.own || []) quiet(() => d.dispose()); }); o.removeFromParent(); }
 
 // ---------- הלוגו על הדופן: טקסטורה אחת וחומר אחד לכל הצי ----------
