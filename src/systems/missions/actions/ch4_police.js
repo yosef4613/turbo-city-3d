@@ -362,7 +362,11 @@ const drive_in = {
     if (insideHQ(RM) && RM.mem && (RM.mem('police') || {}).m18) return 'done'; // כבר הונח (טעינה)
     return 'wait'; // ההנחה היא בפנים, לא על המדרכה
   },
-  exit(M, s, st, E) { if (st.cop) { E.api('vehicles').despawn(st.cop.vid); st.cop = null; } },
+  exit(M, s, st, E) {
+    if (st.cop) { E.api('vehicles').despawn(st.cop.vid); st.cop = null; }
+    // עם חדרים: התיק עבר לאלון בפעולה של המטה
+    if (st.rooms && REAL.cur() && REAL.cur().hand) REAL.act(M, s, E, 'give', REAL.cur().hand);
+  },
 };
 function passingCop(M, st, E) {
   const p = E.pos(), net = E.env().net;
@@ -622,16 +626,24 @@ const alon_desk = {
 };
 
 // ================= המשרד של יעקב (city.rooms(), id 'port') — כשאין, נשארת השיחה בשער =================
-function portRooms(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
+function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
+// המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
+let PORT_DEAD = false;
+function portBroken(RM, st, dt) {
+  const state = RM.state ? RM.state() : 'out';
+  st.load = state === 'entering' || (inPort(RM) && !(RM.R() && RM.R().people.get('yaakov'))) ? (st.load || 0) + dt : 0;
+  if (st.load > 8 || (state === 'out' && RM.err && RM.err())) PORT_DEAD = true;
+  return PORT_DEAD;
+}
 // m18.s2 — היעד הוא הדלת, והשלב נגמר כשנכנסים בהליכה
 const toPort = {
   enter(M, s, st, E) { st.port = !!portRooms(E); },
-  tick(M, s, st, E) {
+  tick(M, s, st, E, dt) {
     const RM = st.port && portRooms(E);
-    if (!RM) return undefined;
-    return inPort(RM) ? 'done' : 'wait';
+    if (!RM || portBroken(RM, st, dt)) return undefined;
+    return inPort(RM) && RM.R() && RM.R().people.get('yaakov') ? 'done' : 'wait';
   },
   target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? portDoor(RM) : null; },
   objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? 'היכנס למחסן 228, למשרד של יעקב' : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
@@ -698,6 +710,18 @@ function portEnd(E, st) {
   for (const m of P.papers) for (const q of m.userData.own) q.dispose();
   lockPlayer(E, false);
 }
+// חזרה לשיחה הרגילה בשער: הדמות, התיק בידיה וההליכה אליה (כמו ב-talk של המנוע)
+function gateTalk(E, M, s, st) {
+  st.port = false;
+  const c = REAL.rt(E), ho = s.handoff;
+  if (ho) c.held.set(REAL.spawnProp(c, ho.prop.kind, ho.prop), ho.from);
+  if (ho && st.ho) st.ho.prop = [...c.held.keys()].pop();
+  st.who = E.stage(M, s);
+  st.phase = st.who ? 'walk' : 'talk'; st.wt = 0; st.autoExit = true;
+  st.req = st.who ? { foot: true } : undefined;
+  if (!st.who) st.pending = true;
+  E.stepChanged(M);
+}
 const atPort = {
   enter(M, s, st, E) {
     st.port = !!portRooms(E);
@@ -708,8 +732,9 @@ const atPort = {
     if (cur) for (const [p, w] of cur.held) if (w === 'yaakov') { cur.held.delete(p); REAL.dropProp(cur, p); }
   },
   tick(M, s, st, E, dt) {
-    const RM = st.port && portRooms(E);
-    if (!RM) return undefined;
+    if (!st.port) return undefined;
+    const RM = portRooms(E);
+    if (!RM || (!st.seq && portBroken(RM, st, dt))) { portEnd(E, st); gateTalk(E, M, s, st); return 'wait'; }
     if (st.seq) return st.seq.tick(dt) ? 'done' : 'wait';
     const R = inPort(RM) && RM.R();
     if (R && R.room() === 'office' && R.people.get('yaakov') && !R.locked) st.seq = portScene(E, M, s, st, RM);
