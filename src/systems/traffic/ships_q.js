@@ -331,10 +331,11 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     sb.box(0, y0, z, w * 2, h, w * 2, '#f0f1ee', { tx: w * 0.55, tz: w * 0.55 });
     sb.near(() => {
       const arm = Math.min(B * 0.45, h * 0.8);
-      sb.box(0, y0 + h * 0.62, z, arm, 0.14, 0.2, '#e4e7e5', { bot: true });
+      // שתי זרועות אלכסוניות (V) לאנטנות — לא קורה רוחבית
+      for (const sd of [1, -1]) sb.beam([0, y0 + h * 0.48, z], [sd * arm * 0.46, y0 + h * 0.7, z], w * 0.6, '#e4e7e5');
       sb.box(0, y0 + h * 0.8, z - w * 1.4, arm * 0.55, 0.28, 0.32, '#ffffff', { bot: true }); // סורק מכ"ם
       if (h > 3) for (const sd of [1, -1]) sb.beam([sd * w * 3.4, y0, z + w * 3.4], [0, y0 + h * 0.75, z], w * 0.7, '#e4e7e5');
-      for (const sd of [1, -1]) sb.beam([sd * arm * 0.46, y0 + h * 0.62, z], [sd * arm * 0.46, y0 + h * 0.95, z], 0.06, '#dfe3e3');
+      for (const sd of [1, -1]) sb.beam([sd * arm * 0.46, y0 + h * 0.7, z], [sd * arm * 0.46, y0 + h * 0.95, z], 0.06, '#dfe3e3');
     });
     if (o2.lamp !== false) sb.lamp(0, y0 + h + 0.25, z, o2.s || clamp(h * 0.12, 0.45, 0.95), LU.white);
     return y0 + h;
