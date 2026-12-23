@@ -60,7 +60,7 @@ export default function create() {
     if (typeof who === 'object') return who;
     return st.charIdx.get(who) || st.charIdx.get(String(who).trim()) || null;
   };
-  const nameOf = (who) => { const c = resolveChar(who); return c ? c.short || c.name : String(who || ''); };
+  const nameOf = (who) => { if (st.alias && st.alias.who === who) return st.alias.name; const c = resolveChar(who); return c ? c.short || c.name : String(who || ''); };
   const pose = () => {
     const p = safe('player', 'position');
     return p && Number.isFinite(p.x) ? p : null;
@@ -601,6 +601,8 @@ export default function create() {
   const api = {
     toast(text, opts = {}) { if (hud) hud.toast(text, opts); },
     subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
+    /** מי מדבר עכשיו באמת: 'client' הוא קול כללי, והשורה יודעת אם זה הדייג או הרופא. null — חזרה לשם הרגיל */
+    speaker(who, name) { st.alias = name ? { who, name } : null; },
     showObjective(text) { st.objective = text || null; if (hud) { if (text) hud.showObjective(text); else objFallback(); } },
     hideObjective() { st.objective = null; objFallback(); },
     // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)

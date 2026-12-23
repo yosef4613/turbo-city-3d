@@ -1,8 +1,10 @@
 // כתוביות הסיום של המשחק — רכיב עצמאי: שכבת DOM מעל העיר, בלי תלות בבמה מסוימת.
 //   const c = playCredits(E, { onDone });     // E — עזרי המנוע (engine.js)
-//   c.skip() — דילוג · c.close() — סגירה מיידית בלי onDone (יציאה מהשלב, טעינה) · c.done
+//   c.skip() — דילוג · c.close() — סגירה מיידית בלי onDone (יציאה מהשלב, טעינה) · c.done · c.tick() — רשות: מתוך tick של במה
+// ההתקדמות לפי שעון הסימולציה (E.clock), ונבדקת בכל צעד/פריים של המשחק — לא לפי טיימר של הדפדפן
 // F / Esc / Enter / רווח / לחיצה — דילוג. הזמן לפי שעון המשחק (השהיה עוצרת), ולא יותר מ-LIMIT שניות. מי שקורא חייב close() ביציאה מהשלב.
 // בלי שמות של אנשים אמיתיים, חברות או כלים: רק הדמויות של הסיפור.
+import { addFx, removeFx } from '../jobs/fx.js';
 const CSS = `
 .tc-credits{position:fixed;inset:0;z-index:60;direction:rtl;overflow:hidden;color:#fff;font-family:var(--tc-font);opacity:0;transition:opacity .9s ease;cursor:pointer;
  background:linear-gradient(to left,rgba(4,9,22,.86) 0%,rgba(4,9,22,.72) 38%,rgba(4,9,22,.12) 72%,rgba(4,9,22,0) 100%)}
@@ -59,7 +61,7 @@ export function playCredits(E, { onDone } = {}) {
   };
   open = h;
   function clean() {
-    cancelAnimationFrame(raf); clearInterval(timer); clearTimeout(out);
+    cancelAnimationFrame(raf); clearInterval(timer); clearTimeout(out); removeFx(fx);
     window.removeEventListener('keydown', onKey, true);
     root.remove();
     if (open === h) open = null;
@@ -68,7 +70,7 @@ export function playCredits(E, { onDone } = {}) {
   function finish() {
     if (h.done) return;
     h.done = true;
-    clearInterval(timer); cine(false);
+    clearInterval(timer); removeFx(fx); cine(false);
     window.removeEventListener('keydown', onKey, true);
     root.classList.remove('on'); root.style.pointerEvents = 'none';
     out = setTimeout(clean, 1000);
@@ -86,13 +88,17 @@ export function playCredits(E, { onDone } = {}) {
     roll.style.transform = `translate3d(0,${(vh * 0.62 - Math.min(t, stop) * PX_VH * vh).toFixed(1)}px,0)`;
     return t - stop;
   };
-  // הבדיקה רצה ב-interval (גם כשאין פריימים); הגלילה החלקה — ב-raf
-  timer = setInterval(() => {
+  // סוף הגלילה ומקש הדילוג: בכל פריים של המשחק (frameJobs), בכל צעד של הבמה שקוראת ל-tick, וטיימר גיבוי כשאין אף אחד מהם
+  function advance() {
+    if (h.done) return;
     const now = !!(E && E.actionDown && E.actionDown());
     if (now && !held && clock() - t0 > 0.5) return finish();
     held = now;
     if (place() > HOLD || clock() - t0 > LIMIT) finish();
-  }, 100);
+  }
+  h.tick = advance;
+  const fx = addFx({ frame: advance });
+  timer = setInterval(advance, 250);
   const tick = () => { if (h.done) return; place(); raf = requestAnimationFrame(tick); };
   window.addEventListener('keydown', onKey, true);
   root.addEventListener('pointerdown', () => { if (performance.now() - r0 > 500) finish(); });

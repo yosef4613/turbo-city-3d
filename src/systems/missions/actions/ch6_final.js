@@ -72,7 +72,7 @@ function raceStage(k) {
     for (const c of line.corners()) piece(c.s, () => chevrons(E, line, c), 200, 60);
     // צופים: [מרחק, צד (1 ימין, -1 שמאל), אורך, כמה]
     const c1 = line.corners()[0] ? line.corners()[0].mid : 86, f = finS;
-    const Z = [[startS - 6, -1, 50, 28], [startS + 2, 1, 40, 14], [c1 + 6, -1, 26, 20], [c1 + 160, 1, 26, 16], [c1 + 160, -1, 26, 14], [545, 1, 22, 16], [650, 1, 30, 18], [650, -1, 30, 14], [880, -1, 30, 18], [1090, 1, 30, 18], [1290, -1, 30, 18], [1390, 1, 26, 18], [1500, 1, 26, 16], [1775, 1, 34, 22], [1905, -1, 30, 20], [1990, 1, 30, 18], [2085, 1, 26, 18], [f - 700, -1, 24, 18], [f - 610, 1, 30, 20], [f - 500, -1, 30, 18], [f - 400, 1, 30, 18], [f - 300, -1, 30, 18], [f - 215, 1, 30, 18], [f - 120, -1, 34, 18], [f - 30, 1, 46, 27], [f - 30, -1, 46, 27]];
+    const Z = [[startS - 6, -1, 50, 28], [startS + 2, 1, 40, 14], [c1 + 6, -1, 26, 20], [c1 + 160, 1, 26, 16], [c1 + 160, -1, 26, 14], [545, 1, 22, 16], [650, 1, 30, 18], [650, -1, 30, 14], [880, -1, 30, 18], [1090, 1, 30, 18], [1290, -1, 30, 18], [1390, 1, 26, 18], [1500, 1, 26, 16], [1775, 1, 34, 22], [1905, -1, 30, 20], [1990, 1, 30, 18], [2085, 1, 26, 18], [f - 700, -1, 24, 18], [f - 610, 1, 30, 20], [f - 500, -1, 30, 18], [f - 400, 1, 30, 18], [f - 300, -1, 30, 16], [f - 215, 1, 30, 16], [f - 120, -1, 34, 14], [f - 30, 1, 46, 27], [f - 30, -1, 46, 27]];
     for (const [d, side, len, n] of Z) S.zones.push({ d: Math.max(0, d), side, len, n, on: null, seen: false });
   }
 
@@ -84,7 +84,10 @@ function raceStage(k) {
     return true;
   }
   function openZone(z) {
-    const rnd = rand(Math.round(z.d * 7 + z.side * 3)), B = batch(), H = line.half(z.d), list = [], a = pose(z.d), y0 = k.ground(a.x, a.z), Y = (p) => k.ground(p.x, p.z) - y0;
+    const rnd = rand(Math.round(z.d * 7 + z.side * 3)), B = batch(), list = [], a = pose(z.d), y0 = k.ground(a.x, a.z), Y = (p) => k.ground(p.x, p.z) - y0;
+    // המרחק של הגדר: המקום הפנוי הראשון אחרי שפת הכביש (מדרכה, חניה או דשא), לפי רוב הנקודות לאורך הקטע
+    let H = line.half(z.d), best = -1;
+    for (let o = 0; o <= 5; o += 0.5) { let ok = 0; for (let u = 0; u < z.len; u += z.len / 8) for (const w of [1.15, 2.4, 3.4]) { const q = pose(z.d + u, z.side * (line.half(z.d) + o + w)); if (free(q.x, q.z)) ok++; } if (ok > best + 2) { best = ok; H = line.half(z.d) + o; } }
     let any = false;
     for (let u = 0; u < z.len; u += 2.4) {
       const p = pose(z.d + u, z.side * (H + 1.15));
@@ -98,7 +101,7 @@ function raceStage(k) {
       if (i0 % 4 === 0) { B.box(px, y + 1.7, pz, 0.07, 3.4, 0.07, '#aeb8c4'); B.box(px, y + 3.45, pz, 0.26, 0.26, 0.26, '#fff0c0', 0, 1.5); }
       for (let i = 0; i < 4; i++) { const o = (i + 0.5) * 0.6, t = ((i0 % 4) * 2.4 + o) / 9.6; B.box(px + Math.sin(p.h) * o, y + 3.35 - 0.5 * Math.sin(t * Math.PI), pz - Math.cos(p.h) * o, 0.26, 0.26, 0.03, ['#ffd24a', '#e0301e', '#2f7fe0', '#f6f1e4'][(i + i0) % 4], ry, 0.75, Math.PI / 4); }
     }
-    for (let n = 0, t = 0; any && n < z.n && t < z.n * 3 && crowd.list.length < 98; t++) {
+    for (let n = 0, t = 0; any && n < z.n && t < z.n * 3 && crowd.list.length < 128; t++) {
       const row = n % 3, p = pose(z.d + rnd() * z.len, z.side * (H + 1.95 + row * 0.85 + rnd() * 0.3));
       if (!free(p.x, p.z) || list.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.55)) continue;
       const m = crowd.add({ x: p.x, z: p.z, h: p.h - (z.side * Math.PI) / 2 + (rnd() - 0.5) * 0.5, kind: row === 0 && rnd() < 0.5 ? 'kid' : undefined });
@@ -107,7 +110,7 @@ function raceStage(k) {
     }
     const m = B.mesh();
     if (m) { m.position.set(a.x, y0, a.z); k.add(m); }
-    z.on = { list, m };
+    z.on = { list, m }; z.got = list.length;
   }
   function decor(dt) {
     const p = E.pos(), d = S.mode === 'gather' ? startS : S.ps;
@@ -150,7 +153,7 @@ function raceStage(k) {
   function grid() {
     st.rivals.forEach((r, i) => {
       r.drv = createRacer(line, { off: [0.4, -1.8, 1.9][i % 3] }); r.own = true; r.drv.sync(E.vehicle(r.vid));
-      r.drv.setEnd(finS + 14);
+      r.drv.setEnd(finS); // אותו קו בדיוק כמו השחקן (נקודת הביקורת האחרונה נספרת על הסרט)
       V.setDamageMul(r.vid, 0.08);
       if (i === 0) lead = r;
     });
@@ -209,11 +212,12 @@ function raceStage(k) {
   // floor — מתחת לזה הוא לא יורד: מי שנוהג לאט מפסיד. top — הוא לא מדביק הכול: מי שנוהג היטב מנצח.
   function pace(dt) {
     const u = S.ps, end = u > finS - 380, soft = Math.pow(0.93, Math.min(5, losses));
-    const want = u < 90 ? 8 : u < 640 ? 16 : u < 1350 ? -8 : u < 2060 ? 4 : u < 2560 ? 16 : u < finS - 420 ? 6 : 3;
+    const want = u < 90 ? 8 : u < 640 ? 16 : u < 1350 ? -8 : u < 2060 ? 4 : u < 2560 ? 14 : u < finS - 420 ? 6 : u < finS - 220 ? 2 : -8;
     st.rivals.forEach((r, i) => {
       const d = r.drv, c = d.cfg, g = d.progress() - u, e = g - (i === 0 ? want : -28 - i * 22);
-      c.top = clamp(33 - e * 0.32, (i === 0 ? 21.5 : 19) * soft, end ? 33 : 52);
+      c.top = clamp(33 - e * 0.6, (i === 0 ? 21.5 : 19) * soft, end ? 34 : 52);
       c.grip = clamp(1 - e / 260, 0.88, end ? 1 : 1.12);
+      if (i === 0) c.off = end && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
       c.early = i === 0 && d.progress() < 130 ? 1 : 0;
       // חוסם: השחקן צמוד מאחור — זז לקו שלו לשתי שניות, ואז משאיר מקום לעקוף
       c.block = i === 0 && u > 380 && !end && g > 4 && g < 24 && k.t % 6 < 2.4 ? clamp(S.lat, -line.half(u) + 1.6, line.half(u) - 1.6) : null;
@@ -223,6 +227,8 @@ function raceStage(k) {
       const look = (os, ol, ov) => { const ds = os - d.progress(); if (ds > 0 && ds < 7 + Math.abs(v.speed) * 0.8 && Math.abs(ol - d.lat()) < 2.5 && (!c.avoid || ds < c.avoid.ds)) c.avoid = { ds, l: ol, v: ov }; };
       look(u, S.lat, E.pos().speed || 0);
       for (const q of st.rivals) if (q !== r) look(q.drv.progress(), q.drv.lat(), q.drv.speed());
+      // חצה את הקו: ממשיך עוד קצת ומאט, לא בולם מול מי שמאחוריו
+      if (r.finished != null) { r.own = false; c.top = 13; V.setControls(r.vid, d.progress() > finS + 45 ? { brake: 1 } : d.control(v, dt).controls); return; }
       // יריב שניזוק קשה, נפל למים או נתקע: חוזר לקו, מתוקן
       const tm = V.telemetry(r.vid);
       r.bad = (v.damage || 0) > 0.8 || (tm && tm.inWater) || d.lost() ? (r.bad || 0) + dt : 0;
@@ -249,14 +255,13 @@ function raceStage(k) {
     enter() {
       keepNight(E);
       if (!st.course || !setCourse()) return; // אין מסלול — המירוץ הרגיל של ה-handler
-      crowd = k.crowd(100);
-      const br = line.bridges(E); S.bridge0 = br[0] ? br[0][0] : 380;
-      layout();
+      S.jobs = [() => { crowd = k.crowd(130); }, () => { const br = line.bridges(E); S.bridge0 = br[0] ? br[0][0] : 380; }, layout];
       S.ok = true;
       E.stepChanged(M);
     },
     tick(dt) {
       if (!S.ok) return undefined;
+      if (S.jobs.length) { S.jobs.shift()(); return 'hold'; }
       const p = E.pos();
       if (st.phase === 'gather') {
         decor(dt);
@@ -312,6 +317,7 @@ function raceStage(k) {
       if (S.fin > 3.6 && !S.dark) { S.dark = true; E.api('ui').fade(true, 500); }
       return S.fin > 4.3;
     },
+    target: () => (S.mode === 'open' || S.mode === 'count' || S.mode === 'fin' ? null : undefined), // בלי טבעת מול המצלמה
     objective(base) {
       if (!S.ok) return undefined;
       if (S.mode === 'open' || S.mode === 'count') return 'המירוץ הגדול — מהכיכר עד המגדלור';
@@ -321,7 +327,7 @@ function raceStage(k) {
       return `${g > 0 ? `גדעון ${g} מ' לפניך` : g < 0 ? `אתה מוביל · גדעון ${-g} מ' מאחור` : 'צמודים!'} · עוד ${left} מ' למגדלור`;
     },
     exit() { const pv = E.pos().vid; if (pv) V.setDamageMul(pv, 1); if (!S.dark) E.api('ui').fade(false, 200); },
-    debug: () => ({ mode: S.mode, ps: Math.round(S.ps), lat: Math.round(S.lat * 10) / 10, finS: Math.round(finS), startS, total: line && Math.round(line.total), fixes: S.fixes || 0, crowd: crowd && crowd.list.length, first: S.first, start: st.start, corners: line && line.corners().map((c) => [Math.round(c.s), c.dir]), lead: lead && Math.round(lead.drv.progress()) }),
+    debug: () => ({ mode: S.mode, ps: Math.round(S.ps), lat: Math.round(S.lat * 10) / 10, finS: Math.round(finS), startS, total: line && Math.round(line.total), fixes: S.fixes || 0, crowd: crowd && crowd.list.length, zones: S.zones.map((z) => [Math.round(z.d), z.side, z.got]), first: S.first, start: st.start, corners: line && line.corners().map((c) => [Math.round(c.s), c.dir]), lead: lead && Math.round(lead.drv.progress()) }),
     line: () => line, racer: (o) => createRacer(line, o), rivals: () => st.rivals, // לבדיקות: הבוט נוהג על אותו קו
   };
 }
@@ -352,13 +358,14 @@ function cliffStage(k) {
   const { E, s, V, P, N } = k, U = E.api('ui');
   const S = { mode: 'dark', t: 0, at: 0, pv: null };
   let crowd = null;
+  const jobs = []; // בנייה כבדה — אחת בכל צעד, כשהמסך שחור
   const R = (r, f) => rel(CLIFF, r, f);
   function stand() {
     if (E.pos().vid) P.exit(true);
     P.teleport(CLIFF.x, CLIFF.z, CLIFF.h);
     if (S.pv && V.get(S.pv)) V.teleport(S.pv, { x: 238, z: 2054.6, heading: -Math.PI / 2 + 0.25 });
-    for (const [id, [r, f]] of Object.entries(CAST)) { const p = R(r, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(CLIFF.x - p.x, CLIFF.z - p.z) }); }
-    crowd = cliffSet(k); crowd.face = CLIFF; crowd.cheer = 1;
+    for (const [id, [r, f]] of Object.entries(CAST)) jobs.push(() => { const p = R(r, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(CLIFF.x - p.x, CLIFF.z - p.z) }); });
+    jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = CLIFF; crowd.cheer = 1; });
   }
   function talk() {
     const y = k.ground(CLIFF.x, CLIFF.z), c = (r, f, h, r2, f2, h2, fov) => { const a = R(r, f), b = R(r2, f2); return { x: a.x, y: y + h, z: a.z, lx: b.x, ly: y + h2, lz: b.z, fov }; };
@@ -379,6 +386,7 @@ function cliffStage(k) {
     tick(dt) {
       S.t += dt;
       if (S.mode === 'dark' && S.t > 0.6) { S.mode = 'set'; S.at = S.t; stand(); }
+      else if (S.mode === 'set' && jobs.length) jobs.shift()();
       else if (S.mode === 'set' && S.t > S.at + 0.5) { S.mode = 'talk'; U.fade(false, 700); talk(); }
       return S.mode === 'done' ? 'done' : 'hold';
     },
@@ -392,14 +400,16 @@ function cliffStage(k) {
 function lightStage(k) {
   const { E, st, s, N } = k;
   const S = { mode: 'walk', t: 0 };
+  const jobs = [];
   let L = null, hold = null, crowd = null, fin = null, credits = null, fw = null;
   function build() {
     L = lighthouseRoom(k);
     L.gear(true); L.lever(0); L.spin(0); L.lamp(true); L.prints(false); L.wind(0.15);
-    crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3;
-    for (const [id, [r, f]] of Object.entries(CAST)) { if (id === 'shabtai') continue; const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); }
-    k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) }); // מחכה בפנים, ליד הידית — לא בדרך אליה
-    fw = createFireworks(k); fw.warm(); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
+    // שבתאי מחכה בפנים, ליד הידית — לא בדרך אליה. כל השאר נבנה דבר אחד בצעד
+    k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) });
+    jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
+    for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
+    jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
     hold = k.holdF({ at: L.A.standLever, r: 1.7, sec: 4.6, label: 'משוך את הידית לאט', pose: 'pull', onProgress(q) { L.lever(ease(q)); L.spin(q * q * 1.5); if (q > (S.creak || 0)) { S.creak = q + 0.24; k.sound('creak'); } }, onDone: ignite });
   }
   function ignite() {
@@ -415,6 +425,7 @@ function lightStage(k) {
       S.t += dt;
       const p = E.pos();
       if (!L) { if (D(p, TOWER) < 150) build(); return 'hold'; }
+      if (jobs.length) jobs.shift()();
       st.req = p.vid && D(p, TOWER) < 45 ? { foot: true } : null;
       if (S.mode === 'walk') {
         if (L.inside() && !S.in) { S.in = true; k.look('shabtai', { x: p.x, y: L.F + 1.6, z: p.z }); }
@@ -423,12 +434,12 @@ function lightStage(k) {
         if (hold.on && !S.camOn) { S.camOn = true; k.cam({ ...L.shot('lever'), sec: 9, hold: true }); }
       } else if (S.mode === 'spin') {
         if (S.t > 1.6 && !S.lamp) { S.lamp = true; k.cam({ ...L.shot('wide'), sec: 4, hold: true }); L.spin(4.5); L.headlights(1); k.sound('swell'); }
-        if (S.t > 3.2) { S.mode = 'finale'; keepNight(E, 3); fin = finale(k, { L, crowd, cliff: CLIFF, lines: s.lines, credits: CREDITS_AT_M30, fw }); }
+        if (S.t > 3.2 && !jobs.length) { S.mode = 'finale'; keepNight(E, 3); fin = finale(k, { L, crowd, cliff: CLIFF, lines: s.lines, credits: CREDITS_AT_M30, fw }); }
       } else {
         if ((S.live = (S.live || 0) + dt) > 5) { S.live = 0; k.alive(); }
         const over = fin.tick(dt);
         if (S.mode === 'finale' && over) { if (CREDITS_AT_M30) { S.mode = 'credits'; credits = playCredits(E, { onDone: () => { S.credDone = true; } }); } else S.mode = 'out'; }
-        if (S.mode === 'credits' && S.credDone) S.mode = 'out';
+        if (S.mode === 'credits') { credits.tick(); if (S.credDone) S.mode = 'out'; }
         if (S.mode === 'out') return 'done'; // exit מחזיר את יוסף, המצלמה והשליטה
       }
       return 'hold';

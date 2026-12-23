@@ -108,8 +108,8 @@ const CASES = [
     ],
   },
   { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']], stops: [] },
-  { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
-  { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
+  { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper'], ['receive', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
+  { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'read', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
   // ---------- פרק 6 ----------
   {
     id: 'm26', title: 'השטר מהארכיון, תיק המכולה מאלון, ושניהם ברחבת העירייה',
@@ -156,7 +156,8 @@ const ok = (name, cond, info = '') => { if (cond) pass++; else fail++; console.l
   const qk = new Map(Q.map((x) => [x.key, x]));
   const miss = [];
   for (const f of ['missions_ch1', 'missions_ch2', 'missions_ch3', 'missions_ch4', 'missions_ch5', 'missions_ch6', 'missions_growth']) {
-    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
+    // הודעת טקסט (kind: 'msg') לא חייבת הקלטה
+    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) l.sms = true; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q && o.sms) return; if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
     walk(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', f + '.json'), 'utf8')));
   }
   ok('כל שורה (גם גרסאות השלבים ומשימות הצמיחה) — בתור ההקלטות, עם אותו טקסט', !miss.length, miss.slice(0, 8).join(', '));
