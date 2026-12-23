@@ -26,11 +26,27 @@ const SHEETS = {
   peds: { cols: 1, w: 1500, h: 420, cells: [{ who: 'peds', view: [0.95, 6, 1.5, 0.0, 26], n: 14, seed: 1, gap: 0.8 }, { who: 'peds', view: [0.95, 6, 1.5, 3.1, 26], n: 14, seed: 40, gap: 0.8 }, { who: 'peds', view: [0.95, 6, 1.5, 0.3, 26], n: 14, seed: 80, gap: 0.8, stand: true }] },
   peds_close: { cols: 1, w: 1500, h: 640, cells: [{ who: 'peds', view: [1.0, 3.2, 1.45, 0.25, 34], n: 7, seed: 11, gap: 0.8 }] },
 };
-const want = arg('sheets', Object.keys(SHEETS).join(',')).split(',');
+// תנועה: רצף של 8 שלבים מהצד ומהגב (walk/run); 'sim' — מכונת המצבים האמיתית (body.js + foot.js) לפי תסריט, צילום בזמן t
+const PH = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i / 8);
+const strip = (pose, speed) => ({ cols: 8, w: 210, h: 400, cells: ['side', 'back'].flatMap((view) => PH.map((phase) => Y(view, pose, { phase, speed }))) });
+SHEETS.gait_walk = strip('walk', 2.2); SHEETS.gait_run = strip('run', 6.4); SHEETS.gait_slow = strip('walk', 1.3); SHEETS.gait_jog = { ...strip('run', 3.4) }; for (const c of SHEETS.gait_jog.cells) c.run = 0.7;
+const sim = (view, script, ts, o = {}) => ts.map((t) => Y(view, 'sim', { script, t, ...o }));
+const MOVE = [[1, {}], [1.2, { fwd: 1 }], [1.4, { fwd: 1, run: true }], [0.8, { fwd: 1, run: true, side: 1 }], [2, {}]];
+const range = (a, b, n) => Array.from({ length: n }, (_, i) => +(a + ((b - a) * i) / (n - 1)).toFixed(3));
+SHEETS.sim_start = { cols: 10, w: 170, h: 360, cells: [...sim('side', MOVE, range(1.0, 1.9, 10)), ...sim('back', MOVE, range(1.0, 1.9, 10))] };
+SHEETS.sim_run = { cols: 10, w: 170, h: 360, cells: [...sim('side', MOVE, range(2.2, 3.1, 10)), ...sim('back', MOVE, range(3.55, 4.1, 10))] };
+SHEETS.sim_stop = { cols: 10, w: 170, h: 360, cells: [...sim('side', MOVE, range(4.35, 5.25, 10)), ...sim('back', [[1, {}], [1.5, { fwd: 1 }], [2, {}]], range(2.45, 3.35, 10))] };
+SHEETS.sim_jump = { cols: 10, w: 170, h: 360, cells: [...sim('side', [[0.5, {}], [0.05, { jump: true }], [2, {}]], range(0.5, 1.7, 10)), ...sim('side', [[0.5, {}], [1.2, { fwd: 1, run: true }], [0.05, { fwd: 1, run: true, jump: true }], [2, { fwd: 1, run: true }]], range(1.68, 2.9, 10))] };
+SHEETS.idle = { cols: 7, w: 240, h: 420, cells: [Y('front', 'sim', { script: [[60, {}]], t: 2 }), Y('back', 'sim', { script: [[60, {}]], t: 9.5 }), Y('front', 'sim', { script: [[60, {}]], t: 14 }), ...['cuff', 'watch', 'hip', 'fold'].map((fid) => Y('front', 'sim', { script: [[60, {}]], t: 2.6, fid })), ...['cuff', 'watch', 'hip', 'fold'].map((fid) => Y('full', 'sim', { script: [[60, {}]], t: 2.6, fid, turn: 1 })), ...['hip', 'fold'].map((fid) => Y('back', 'sim', { script: [[60, {}]], t: 2.6, fid })), Y('side', 'sim', { script: [[60, {}]], t: 2.6, fid: 'fold' })] };
+const GEST = ['open', 'beat', 'pinch', 'point', 'heart', 'spread', 'frame', 'count'];
+SHEETS.talk = { cols: 8, w: 210, h: 330, cells: [...GEST.map((g) => Y('halffront', 'sim', { script: [[60, { talk: 'יאללה, אני מביא את המשאית ומחר בבוקר נמשיך' }]], t: 1.6, gest: g })), ...GEST.map((g) => Y('halfq', 'sim', { script: [[60, { talk: 'יאללה, אני מביא את המשאית ומחר בבוקר נמשיך' }]], t: 1.6, gest: g }))] };
+SHEETS.drive = { cols: 6, w: 270, h: 330, cells: [0, 0.35, 0.8, 1.2, 1.7, 2.1].map((wheelA) => Y([0.82, 1.7, 1.6, 0.55, 40], 'drive', { wheelA, steer: wheelA / 2.1 })).concat([-0.35, -0.8, -1.2, -1.7, -2.1].map((wheelA) => Y([0.82, 1.7, 1.6, -0.55, 40], 'drive', { wheelA, steer: wheelA / 2.1 })), [Y('wheelfront', 'drive', { wheelA: 0.3, steer: 0.2 })]) };
+SHEETS.actions = { cols: 7, w: 240, h: 400, cells: [...['carry', 'carryHeavy', 'carrySmall', 'give', 'fuel', 'work', 'inspect'].flatMap((k) => [Y('full', k)]), ...['carry', 'carryHeavy', 'carrySmall', 'give', 'fuel', 'work', 'inspect'].map((k) => Y('side', k)), Y('full', 'phone'), Y('side', 'phone'), Y('back', 'phone'), Y('full', 'look'), Y('full', 'pull'), Y('side', 'carry', { k: 0.3 }), Y('side', 'carry', { k: 0.6 })] };
+const want = arg('sheets', Object.keys(SHEETS).filter((k) => !/^(gait_|sim_|idle$|talk$|drive$|actions$)/.test(k)).join(',')).split(',');
 const spec = arg('spec', null);
 const server = await createServer({ root: path.join(ROOT, 'tests/player/gallery'), configFile: false, logLevel: 'error',
   cacheDir: path.join(os.tmpdir(), 'tc3d_gallery_cache_' + process.pid),
-  resolve: { alias: { '@src': path.join(SRC, 'src'), three: path.join(ROOT, 'node_modules/three/build/three.module.js') } },
+  resolve: { alias: { '@body': fs.existsSync(path.join(SRC, 'src/systems/player/body.js')) ? path.join(SRC, 'src/systems/player/body.js') : path.join(ROOT, 'tests/player/gallery/nobody.js'), '@src': path.join(SRC, 'src'), three: path.join(ROOT, 'node_modules/three/build/three.module.js') } },
   server: { port: 0, host: '127.0.0.1', fs: { strict: false }, hmr: false } });
 await server.listen();
 const url = `http://127.0.0.1:${server.httpServer.address().port}/`;

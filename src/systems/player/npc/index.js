@@ -210,7 +210,7 @@ export function createNpc(ctx) {
     if (n) { place(n, pose); return true; }
     const b = buildNpc(look);
     const an = look.anim || {};
-    const anim = createNpcAnim(b, { seed: hashId(id), posture: an.posture || 0, energy: an.energy ?? 0.5, gesture: an.gesture || 'calm' });
+    const anim = createNpcAnim(b, { seed: hashId(id), posture: an.posture || 0, energy: an.energy ?? 0.5, gesture: an.gesture || 'calm', belly: (look.build && look.build.belly) || 0 });
     const group = new THREE.Group();
     group.name = 'npc-' + id;
     group.add(b.root);
@@ -392,6 +392,7 @@ export function createNpc(ctx) {
       return npcs.get(id) || null;
     },
     headOf, yosefHead, setFocus, talk,
+    say(n, text, sec) { n.anim.say(text, sec); }, expect(n) { n.anim.expect(); }, listen(n, on) { n.anim.listen(on); },
     // מכשולים שהמצלמה לא עוברת דרכם: רכב התפאורה של הדמות
     avoid(n, out) {
       out.length = 0;
@@ -557,6 +558,7 @@ export function createNpc(ctx) {
     // בתוך רכב — בלי צל (הוא ממילא בצל של הגג; חוסך את מעבר הצל)
     const rideNow = !!(n.ride && n.ride.vid);
     if (rideNow !== !!n.noShadow) { n.noShadow = rideNow; n.group.traverse((o) => { if (o.isMesh) { if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = rideNow ? false : o.userData.cs0; } }); }
+    n.anim.place(n.x, n.z, n.h, dt);
     if (n.visible) n.anim.update(dt);
   }
 
@@ -612,7 +614,7 @@ export function createNpc(ctx) {
     const belt = !!(o && rd.belt);
     if (belt && !n.belt) n.belt = makeBelt(n);
     if (n.belt && n.belt.visible !== belt) n.belt.visible = belt;
-    n.anim.apply();
+    if (o) n.anim.apply(); else n.anim.apply(g.position.x, g.position.z, -g.rotation.y);
     const st = n.studio;
     if (st) {
       st.setOnAir(n.talking);
@@ -727,7 +729,9 @@ export function createNpc(ctx) {
 
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
   const onVoiceEnd = (e) => { director.onVoiceEnd(e); comp.onVoiceEnd(e); };
-  const onVoiceStart = (e) => { director.onVoiceStart(e); comp.onVoiceStart(e); };
+  // הפה של כל דמות שמדברת עכשיו — לפי הטקסט והמשך האמיתי של השורה (גם הקלטה)
+  const lipSync = (e) => { const n = e && npcs.get(e.who); if (n && n.talking) n.anim.say(e.text || '', Number(e.duration) || 0); };
+  const onVoiceStart = (e) => { director.onVoiceStart(e); comp.onVoiceStart(e); lipSync(e); };
   const onMStart = (e) => comp.onMission('started', e), onMDone = (e) => comp.onMission('completed', e), onMFail = (e) => comp.onMission('failed', e);
 
   return {

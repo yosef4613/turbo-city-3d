@@ -55,6 +55,8 @@ export function createComms(env) {
       // ms — עד שהשורה הבאה מגיעה (ההקלטה יכולה להיות ארוכה מזמן הקריאה); בלי זה כרטיס השיחה נסגר באמצע,
       // והשורה של יוסף פותחת שיחה חדשה עם "לקוח" (R5-12). ה-ui סוגר בעצמו ~1.6 שנ' אחרי סוף הקול
       if (kind === 'call') env.api('ui').phoneMessage(who, line.text, { app: 'call', lineId: line.id, ms: Math.round((readTime(line.text) * 2 + 4) * 1000), name });
+      // יוסף ברגל — הטלפון ליד האוזן כל עוד השיחה נמשכת (תנוחה בלבד, player/index.js)
+      if (kind === 'call') { const P = env.api('player'); if (P && P.phoneCall) P.phoneCall(readTime(line.text) * 2 + 6); }
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
       // רשת ביטחון: אם הקול לא נגמר — ממשיכים אחרי זמן קריאה כפול
       left = voiceId ? readTime(line.text) * 2 + 4 : readTime(line.text);
