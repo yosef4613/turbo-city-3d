@@ -66,9 +66,12 @@ if (run('a')) {
         }
       }
       for (const a of m.done || []) if (!ACTIONS.has(a.do)) badAct.push(m.id + ':' + a.do);
+      // הודעת טקסט (קבוצה עם kind: 'msg') לא נשמעת בקול — לא חייבת להיות בתור ההקלטות
+      const texts = new Set();
+      (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) texts.add(l.id); Object.values(o).forEach(walk); } })(m);
       for (const l of defLines(m)) {
         if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
-        if (!queue.has(l.id)) badLine.push(l.id);
+        if (!queue.has(l.id) && !texts.has(l.id)) badLine.push(l.id);
       }
       if (m.giver && !chars.has(m.giver)) badChar.push(m.id + ' giver ' + m.giver);
     }
