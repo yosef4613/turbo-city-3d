@@ -120,6 +120,15 @@ window.__solveMission = function solveMission(id, opts) {
             T.step(5); RM.run(q.id); T.step(60); did = true; break;
           }
           if (did) continue;
+          // הפעולה קיימת אבל עוד לא זמינה: האנשים בחדר נטענים ב-Promise — נותנים לדפדפן זמן אמת וממשיכים
+          if (same > 6 && (opts.waited || 0) < 40 && RM.actions().some((q) => String(q.id).startsWith(id + '_'))) {
+            return (async () => {
+              await new Promise((r) => setTimeout(r, 250)); T.step(5);
+              const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, waited: (opts.waited || 0) + 1 });
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              return r;
+            })();
+          }
           if (a.type !== 'alon_desk' && !a.target && a.type !== 'scene' && a.type !== 'talk' && same > 20) { RM.exit(); T.step(60); continue; }
         } else if (a.target && same > 4 && !(opts.entered || '').includes(key + ';')) {
           const pl = RM.places().find((b) => b.doors.some((d) => !d.hidden && Math.hypot(d.x - a.target.x, d.z - a.target.z) < 2.5));
