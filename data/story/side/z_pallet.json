@@ -1,0 +1,604 @@
+{
+ "id": "z_pallet",
+ "name": "המשטח שהלך לאיבוד",
+ "giver": "ss_zgershon",
+ "summary": "ארבעים ארגזי תפוזים נכנסו לנמל. שלושים ותשעה יצאו. הארגז הארבעים נמצא, והוא נושם.",
+ "cast": {
+  "ss_zgershon": {
+   "name": "גרשון",
+   "role": "סופר ארגזים בנמל",
+   "voice": "Iapetus",
+   "style": "איש בן חמישים וחמש, דקדקן, נעלב ממספרים",
+   "gameVoice": {
+    "pitch": 110,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.71,
+    "age": 55,
+    "build": {
+     "width": 1.02,
+     "belly": 0.45
+    },
+    "skin": "#cf9f80",
+    "hair": {
+     "style": "short",
+     "color": "#4a443d"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#e9e4d6",
+     "main": "#e07b22",
+     "trousers": "#33383f"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "mustache",
+     "color": "#4a443d"
+    },
+    "glasses": "square"
+   }
+  },
+  "ss_zyehiel": {
+   "name": "יחיאל",
+   "role": "נהג מלגזה",
+   "voice": "Umbriel",
+   "style": "איש גדול בן ארבעים, מדבר בשקט גמור",
+   "gameVoice": {
+    "pitch": 94,
+    "range": 5,
+    "rate": 5.0,
+    "wave": "square",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.9,
+    "age": 41,
+    "build": {
+     "width": 1.22,
+     "belly": 0.35
+    },
+    "skin": "#c48a64",
+    "hair": {
+     "style": "short",
+     "color": "#1f1915"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#3f5f7a",
+     "main": "#e2b53a",
+     "trousers": "#2b2f37"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#1f1915"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m17"
+  ],
+  "at": {
+   "x": 1392,
+   "z": 2813,
+   "h": 3.14,
+   "label": "שער הנמל"
+  },
+  "hours": [
+   6,
+   16
+  ],
+  "hook": {
+   "char": "ss_zgershon",
+   "shout": {
+    "id": "ss_z_pallet.01",
+    "char": "ss_zgershon",
+    "text": "אתה! אתה יודע לספור עד ארבעים? אצלי יוצא שלושים ותשע!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_pallet.02",
+    "char": "ss_zgershon",
+    "text": "ארבעים ארגזי תפוזים נכנסו בשש. ספרתי. שלושים ותשעה על המשאית. ספרתי. ספרתי גם את האצבעות, ליתר ביטחון."
+   },
+   {
+    "id": "ss_z_pallet.03",
+    "char": "yosef",
+    "text": "ומה אומר מי שהעמיס?"
+   },
+   {
+    "id": "ss_z_pallet.04",
+    "char": "ss_zgershon",
+    "text": "יחיאל? יחיאל אמר \"ששש\". עשרים שנה הוא עובד פה, וזאת המילה הראשונה."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "find",
+   "type": "search",
+   "hint": "חפש את הארגז הארבעים בחצר שלוש",
+   "at": {
+    "x": 1344,
+    "z": 2915,
+    "h": 0,
+    "label": "חצר שלוש"
+   },
+   "spots": [
+    "sacks",
+    "bin",
+    "crate"
+   ],
+   "found": {
+    "kind": "orange_crate",
+    "label": "תפוזים על הרצפה"
+   },
+   "missLines": [
+    {
+     "id": "ss_z_pallet.05",
+     "char": "yosef",
+     "text": "שקים. שק לא נושם."
+    },
+    {
+     "id": "ss_z_pallet.06",
+     "char": "yosef",
+     "text": "פח. ריק. חוץ מקופסת סרדינים שנפתחה הבוקר."
+    }
+   ],
+   "lines": [
+    {
+     "id": "ss_z_pallet.07",
+     "char": "yosef",
+     "text": "תפוזים על הרצפה, בערימה מסודרת. מישהו רוקן ארגז, ובעדינות."
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "type": "inspect",
+   "hint": "הצץ לתוך הארגז שמתחת ליריעה",
+   "at": {
+    "x": 1344,
+    "z": 2911,
+    "h": 0,
+    "label": "חצר שלוש"
+   },
+   "prop": {
+    "kind": "cat_crate",
+    "label": "הארגז הארבעים"
+   },
+   "lines": [
+    {
+     "id": "ss_z_pallet.08",
+     "char": "yosef",
+     "text": "…גרשון. מצאתי את הארגז. הוא מלא.",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_z_pallet.09",
+     "char": "ss_zgershon",
+     "text": "תפוזים?",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_z_pallet.10",
+     "char": "yosef",
+     "text": "חתולים. חמישה. ארבעה מהם מהבוקר.",
+     "note": "בקשר"
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "yeh",
+   "type": "talk",
+   "hint": "דבר עם נהג המלגזה",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zyehiel",
+      "from": [
+       4,
+       2
+      ],
+      "to": [
+       0.9,
+       1.6
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_zgershon",
+      "from": [
+       -5,
+       3
+      ],
+      "to": [
+       -1.1,
+       1.7
+      ],
+      "look": "ss_zyehiel"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_pallet.11",
+     "char": "ss_zyehiel",
+     "text": "ששש."
+    },
+    {
+     "id": "ss_z_pallet.12",
+     "char": "ss_zgershon",
+     "text": "תשע־עשרה מילים ביום יש לו, ואת כולן הוא מבזבז על ששש!"
+    },
+    {
+     "id": "ss_z_pallet.13",
+     "char": "ss_zyehiel",
+     "text": "באתי להרים. היא הסתכלה עליי. הורדתי."
+    },
+    {
+     "id": "ss_z_pallet.14",
+     "char": "ss_zyehiel",
+     "text": "הוצאתי את התפוזים, אחד אחד. שלא יתגלגלו עליה."
+    },
+    {
+     "id": "ss_z_pallet.15",
+     "char": "ss_zgershon",
+     "text": "…ומה אני כותב בטופס? יצאו ארבעים, או נכנסו ארבעים וארבעה?"
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט מה עושים עם הארגז",
+   "q": "המשאית מחכה. החתולה לא.",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "stay",
+     "label": "הארגז נשאר כאן. השאר יוצאים",
+     "lines": [
+      {
+       "id": "ss_z_pallet.16",
+       "char": "yosef",
+       "text": "ארגז ארבעים לא יוצא. החצר זזה מסביבו."
+      },
+      {
+       "id": "ss_z_pallet.17",
+       "char": "ss_zyehiel",
+       "text": "אני אסע לאט. שלושים שנה."
+      }
+     ]
+    },
+    {
+     "id": "move",
+     "label": "מעבירים אותה למשרד, לאט",
+     "lines": [
+      {
+       "id": "ss_z_pallet.18",
+       "char": "yosef",
+       "text": "במשרד חם ויבש. נושאים את הארגז בידיים, ואף אחד לא נושם."
+      },
+      {
+       "id": "ss_z_pallet.19",
+       "char": "ss_zgershon",
+       "text": "במשרד שלי?! …יש שם מפזר חום. אני רק אומר."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stayA",
+   "if": "choice=stay",
+   "type": "install",
+   "hint": "סדר לה פינה מוגנת בחצר",
+   "at": {
+    "x": 1344,
+    "z": 2912.6,
+    "h": 0,
+    "label": "חצר שלוש"
+   },
+   "where": "הארגז הארבעים",
+   "seconds": 5,
+   "label": "מסדר מחסה",
+   "pose": "work",
+   "helper": [
+    "ss_zyehiel"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_pallet.20",
+     "char": "ss_zgershon",
+     "text": "כתבתי: ארגז ארבעים. תוכן: עובדת חדשה.",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_z_pallet.21",
+     "char": "ss_zyehiel",
+     "text": "היא מגרגרת."
+    },
+    {
+     "id": "ss_z_pallet.22",
+     "char": "yosef",
+     "text": "זאת הייתה כמעט שיחה, יחיאל."
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "takeB",
+   "if": "choice=move",
+   "type": "take",
+   "hint": "הרם את הארגז, בעדינות",
+   "at": {
+    "x": 1344,
+    "z": 2911,
+    "h": 0,
+    "label": "חצר שלוש"
+   },
+   "prop": {
+    "kind": "cat_crate",
+    "label": "הארגז הארבעים",
+    "heavy": true
+   },
+   "spot": "ground",
+   "keep": true
+  },
+  {
+   "id": "putB",
+   "if": "choice=move",
+   "type": "put",
+   "hint": "הבא את הארגז למשרד שליד השער",
+   "at": {
+    "x": 1397,
+    "z": 2813.6,
+    "h": 3.14,
+    "label": "המשרד שליד השער"
+   },
+   "spot": "ground",
+   "prop": {
+    "kind": "cat_crate",
+    "label": "הארגז הארבעים"
+   },
+   "lines": [
+    {
+     "id": "ss_z_pallet.23",
+     "char": "ss_zgershon",
+     "text": "על השולחן שלי. לא, על הטפסים. הם רכים."
+    },
+    {
+     "id": "ss_z_pallet.24",
+     "char": "ss_zyehiel",
+     "text": "ששש."
+    },
+    {
+     "id": "ss_z_pallet.25",
+     "char": "ss_zgershon",
+     "text": "במשרד שלי הוא אומר לי ששש! …בסדר. ששש."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 400
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_pallet.26",
+     "char": "nahum",
+     "text": "נמל לכל כלי השיט: בחצר שלוש נוסעים לאט. יש שם ארגז שלא יוצא, ויחיאל שומר.",
+     "note": "בקשר",
+     "if": "choice=stay"
+    },
+    {
+     "id": "ss_z_pallet.27",
+     "char": "nahum",
+     "text": "נמל לכל כלי השיט: המשרד פתוח כרגיל. נא לדפוק בלי לדפוק.",
+     "note": "בקשר",
+     "if": "choice=move"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "crate0",
+   "prop": {
+    "kind": "cat_crate"
+   },
+   "at": {
+    "x": 1344,
+    "z": 2911,
+    "h": 3.14,
+    "label": "חצר שלוש"
+   },
+   "steps": [
+    "look",
+    "choice"
+   ]
+  },
+  {
+   "id": "crateA",
+   "prop": {
+    "kind": "cat_crate"
+   },
+   "at": {
+    "x": 1344,
+    "z": 2911,
+    "h": 3.14,
+    "label": "חצר שלוש"
+   },
+   "if": [
+    "done",
+    "choice=stay"
+   ]
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "ארגז 40",
+    "sub": "לא למשלוח",
+    "w": 1.4,
+    "h": 0.6,
+    "bg": "#a8480e",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 1345.6,
+    "z": 2910.4,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=stay"
+   ]
+  },
+  {
+   "id": "yehA",
+   "npc": "ss_zyehiel",
+   "at": {
+    "x": 1342.2,
+    "z": 2911.6,
+    "h": 2.4
+   },
+   "if": [
+    "done",
+    "choice=stay"
+   ],
+   "say": [
+    {
+     "id": "ss_z_pallet.28",
+     "char": "ss_zyehiel",
+     "text": "ששש."
+    },
+    {
+     "id": "ss_z_pallet.29",
+     "char": "ss_zyehiel",
+     "text": "שמות יש. תפוז, מנדרינה, קלמנטינה. והקטן: גרשון."
+    }
+   ]
+  },
+  {
+   "id": "hut",
+   "prop": {
+    "kind": "port_hut"
+   },
+   "at": {
+    "x": 1397,
+    "z": 2816,
+    "h": 0
+   },
+   "solid": [
+    2.6,
+    1.8
+   ]
+  },
+  {
+   "id": "crateB",
+   "prop": {
+    "kind": "cat_crate"
+   },
+   "at": {
+    "x": 1397,
+    "z": 2814.9,
+    "h": 0
+   },
+   "up": 0.12,
+   "if": [
+    "done",
+    "choice=move"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "משרד",
+    "sub": "לא לדפוק. ישנים",
+    "w": 1.4,
+    "h": 0.6,
+    "bg": "#2f5f93",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 1399.4,
+    "z": 2814.4,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=move"
+   ]
+  },
+  {
+   "id": "gerB",
+   "npc": "ss_zgershon",
+   "at": {
+    "x": 1395,
+    "z": 2813.6,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=move"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_pallet.30",
+     "char": "ss_zgershon",
+     "text": "ספרתי. חמישה. ספרתי שוב, כי הם זזים."
+    },
+    {
+     "id": "ss_z_pallet.31",
+     "char": "ss_zgershon",
+     "text": "אחד מהם ישן על הטופס של ארגז ארבעים. לא חתמתי. חיכיתי שיקום."
+    }
+   ]
+  }
+ ]
+}

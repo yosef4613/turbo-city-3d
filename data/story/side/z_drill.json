@@ -1,0 +1,545 @@
+{
+ "id": "z_drill",
+ "name": "התרגיל של תחנת הכיבוי",
+ "giver": "ss_znahman",
+ "summary": "בעוד רבע שעה תרגיל. נחמן נכנס לאש בלי למצמץ, אבל על העמוד הוא לא ירד אף פעם.",
+ "cast": {
+  "ss_znahman": {
+   "name": "נחמן",
+   "role": "לוחם אש",
+   "voice": "Achird",
+   "style": "בחור בן עשרים ושמונה, חזק, מתבייש, מדבר מהר",
+   "gameVoice": {
+    "pitch": 138,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.86,
+    "age": 28,
+    "build": {
+     "width": 1.12,
+     "belly": 0.02
+    },
+    "skin": "#d9a982",
+    "hair": {
+     "style": "short",
+     "color": "#7a4a24"
+    },
+    "outfit": {
+     "top": "firefighter",
+     "shirt": "#23262d",
+     "main": "#b8862e",
+     "trousers": "#23262d"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.7,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#7a4a24"
+    }
+   }
+  },
+  "ss_ztzvi": {
+   "name": "צבי",
+   "role": "מפקד המשמרת",
+   "voice": "Orus",
+   "style": "מפקד בן חמישים וחמש, יבש, סמכותי, ואז לא",
+   "gameVoice": {
+    "pitch": 100,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.76,
+    "age": 55,
+    "build": {
+     "width": 1.02,
+     "belly": 0.4
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#8c867d"
+    },
+    "outfit": {
+     "top": "uniform",
+     "shirt": "#2f4358",
+     "main": "#2f4358",
+     "trousers": "#1f2733"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "mustache",
+     "color": "#8c867d"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m11"
+  ],
+  "at": {
+   "x": 1536,
+   "z": 1554.8,
+   "h": 1.57,
+   "label": "תחנת הכיבוי"
+  },
+  "hours": [
+   9,
+   18
+  ],
+  "hook": {
+   "char": "ss_znahman",
+   "shout": {
+    "id": "ss_z_drill.01",
+    "char": "ss_znahman",
+    "text": "היי! אתה יכול להגיד להם שלא ראית אותי?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_drill.02",
+    "char": "yosef",
+    "text": "למי להגיד?"
+   },
+   {
+    "id": "ss_z_drill.03",
+    "char": "ss_znahman",
+    "text": "לצבי. המפקד. עוד מעט תרגיל: מהקומה השנייה לרכב. בעמוד."
+   },
+   {
+    "id": "ss_z_drill.04",
+    "char": "yosef",
+    "text": "אתה כבאי."
+   },
+   {
+    "id": "ss_z_drill.05",
+    "char": "ss_znahman",
+    "text": "אני נכנס לאש, אני עולה על סולם, הוצאתי פעם פסנתר מחלון. העמוד הזה… הוא חלק. והוא הולך רק לכיוון אחד."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "up",
+   "type": "room",
+   "room": "fire",
+   "name": "תחנת הכיבוי",
+   "hint": "היכנס לתחנת הכיבוי",
+   "inside": "מצא את המפקד צבי באולם",
+   "people": [
+    {
+     "char": "ss_ztzvi",
+     "room": "hall",
+     "at": [
+      2.4,
+      -9.6,
+      2.6
+     ]
+    },
+    {
+     "char": "ss_znahman",
+     "room": "hall",
+     "at": [
+      -1.6,
+      -9.4,
+      1.2
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "at": [
+      1.4,
+      -8.4
+     ],
+     "room": "hall",
+     "r": 1.7,
+     "text": "לשאול את צבי על התרגיל",
+     "hint": "דבר עם המפקד צבי",
+     "lines": [
+      {
+       "id": "ss_z_drill.06",
+       "char": "ss_ztzvi",
+       "text": "שש־עשרה שניות. זה השיא של התחנה. מהמיטה עד הרכב."
+      },
+      {
+       "id": "ss_z_drill.07",
+       "char": "yosef",
+       "text": "מי קבע אותו?"
+      },
+      {
+       "id": "ss_z_drill.08",
+       "char": "ss_ztzvi",
+       "text": "מישהו."
+      }
+     ]
+    },
+    {
+     "at": [
+      0,
+      -10.6
+     ],
+     "room": "hall",
+     "r": 1.6,
+     "text": "לבדוק את העמוד",
+     "hint": "בדוק את העמוד",
+     "sec": 2.4,
+     "doing": "בודק את העמוד",
+     "pose": "work",
+     "lines": [
+      {
+       "id": "ss_z_drill.09",
+       "char": "yosef",
+       "text": "אבק. שכבה שלמה. צבי, מתי ירדו פה בפעם האחרונה?"
+      },
+      {
+       "id": "ss_z_drill.10",
+       "char": "ss_ztzvi",
+       "text": "…לפני שלוש־עשרה שנה. בערך. אני מבריק אותו רק עד הגובה שמגיעים אליו."
+      },
+      {
+       "id": "ss_z_drill.11",
+       "char": "ss_znahman",
+       "text": "כל התחנה יורדת במדרגות?!"
+      },
+      {
+       "id": "ss_z_drill.12",
+       "char": "ss_ztzvi",
+       "text": "אני התחלתי. הם חשבו שזה נוהל."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "room",
+   "room": "fire",
+   "name": "תחנת הכיבוי",
+   "hint": "החלט איך יורדים",
+   "inside": "החלט איך יורדים",
+   "people": [
+    {
+     "char": "ss_ztzvi",
+     "room": "hall",
+     "at": [
+      2.4,
+      -9.6,
+      2.6
+     ]
+    },
+    {
+     "char": "ss_znahman",
+     "room": "hall",
+     "at": [
+      -1.6,
+      -9.4,
+      1.2
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "at": [
+      0.6,
+      -8.6
+     ],
+     "room": "hall",
+     "r": 1.8,
+     "text": "להחליט איך יורדים",
+     "hint": "החלט איך יורדים בתרגיל",
+     "choice": {
+      "flag": "choice",
+      "q": "שניים שמפחדים מעמוד אחד. מה עושים?",
+      "options": [
+       {
+        "id": "pole",
+        "label": "יורדים בעמוד. שניכם, יחד",
+        "lines": [
+         {
+          "id": "ss_z_drill.13",
+          "char": "yosef",
+          "text": "שניכם. אחד אחרי השני. מי שמפחד ראשון, יורד ראשון."
+         },
+         {
+          "id": "ss_z_drill.14",
+          "char": "ss_ztzvi",
+          "text": "זאת פקודה? אני המפקד פה."
+         },
+         {
+          "id": "ss_z_drill.15",
+          "char": "ss_znahman",
+          "text": "אז תפקד. מלמעלה."
+         }
+        ]
+       },
+       {
+        "id": "stairs",
+        "label": "מודדים את המדרגות. באמת",
+        "lines": [
+         {
+          "id": "ss_z_drill.16",
+          "char": "yosef",
+          "text": "מי אמר שהעמוד מהיר? נמדוד. עמוד מול מדרגות."
+         },
+         {
+          "id": "ss_z_drill.17",
+          "char": "ss_ztzvi",
+          "text": "שלוש־עשרה שנה אני מחכה שמישהו ישאל את זה."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "at": [
+      0,
+      -10.4
+     ],
+     "if": "choice=pole",
+     "room": "hall",
+     "r": 1.7,
+     "text": "להחזיק את המזרן למטה",
+     "hint": "עמוד ליד העמוד והחזק את המזרן",
+     "sec": 4,
+     "doing": "נחמן יורד. צבי אחריו",
+     "pose": "work",
+     "sfx": "clank",
+     "lines": [
+      {
+       "id": "ss_z_drill.18",
+       "char": "ss_znahman",
+       "text": "זה… שתי שניות! שתי שניות פחדתי, במשך שש שנים!"
+      },
+      {
+       "id": "ss_z_drill.19",
+       "char": "ss_ztzvi",
+       "text": "ארבע־עשרה שניות. שיא. ואני עם עיניים עצומות."
+      }
+     ]
+    },
+    {
+     "at": [
+      1.8,
+      -10.4
+     ],
+     "if": "choice=stairs",
+     "room": "hall",
+     "r": 1.7,
+     "text": "להפעיל את השעון",
+     "hint": "הפעל את השעון ליד המדרגות",
+     "sec": 4,
+     "doing": "נחמן רץ במדרגות",
+     "pose": "work",
+     "sfx": "click",
+     "lines": [
+      {
+       "id": "ss_z_drill.20",
+       "char": "ss_znahman",
+       "text": "זמן?! תגיד זמן!"
+      },
+      {
+       "id": "ss_z_drill.21",
+       "char": "yosef",
+       "text": "אחת־עשרה שניות. השיא היה שש־עשרה."
+      },
+      {
+       "id": "ss_z_drill.22",
+       "char": "ss_ztzvi",
+       "text": "אחת־עשרה?! אז כל השנים… היינו הכי מהירים בעיר, והתביישנו!"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end",
+   "type": "talk",
+   "hint": "ענה לנחמן בטלפון",
+   "kind": "call",
+   "npc": false,
+   "lines": [
+    {
+     "id": "ss_z_drill.23",
+     "char": "ss_znahman",
+     "text": "יוסף, צבי ירד עוד ארבע פעמים. הוא אומר שזה \"תחזוקה\".",
+     "note": "בטלפון",
+     "if": "choice=pole"
+    },
+    {
+     "id": "ss_z_drill.24",
+     "char": "ss_znahman",
+     "text": "יוסף, צבי הזמין שטיח למדרגות. אדום. הוא אומר שלשיא מגיע.",
+     "note": "בטלפון",
+     "if": "choice=stairs"
+    },
+    {
+     "id": "ss_z_drill.25",
+     "char": "yosef",
+     "text": "ואתה?",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_z_drill.26",
+     "char": "ss_znahman",
+     "text": "אני כבר לא מבקש מאנשים לא לראות אותי.",
+     "note": "בטלפון"
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 400
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_drill.27",
+     "char": "mordechai",
+     "text": "תחנת הכיבוי מודיעה על שיא חדש: ארבע־עשרה שניות. בעמוד. בעיניים עצומות.",
+     "note": "בשידור",
+     "if": "choice=pole"
+    },
+    {
+     "id": "ss_z_drill.28",
+     "char": "mordechai",
+     "text": "תחנת הכיבוי מודיעה על שיא חדש: אחת־עשרה שניות. במדרגות. העמוד ביקש לא להגיב.",
+     "note": "בשידור",
+     "if": "choice=stairs"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "שיא התחנה: 14 שניות",
+    "sub": "צבי ונחמן. גם מפחדים יורדים",
+    "w": 1.9,
+    "h": 0.7,
+    "bg": "#a8281e",
+    "fg": "#fff4dc"
+   },
+   "room": "fire",
+   "in": "hall",
+   "at": [
+    2.2,
+    -11.6,
+    3.1416
+   ],
+   "if": [
+    "done",
+    "choice=pole"
+   ]
+  },
+  {
+   "id": "nahA",
+   "npc": "ss_znahman",
+   "room": "fire",
+   "in": "hall",
+   "at": [
+    -1.4,
+    -10.6,
+    2.8
+   ],
+   "if": [
+    "done",
+    "choice=pole"
+   ],
+   "say": [
+    {
+     "id": "ss_z_drill.29",
+     "char": "ss_znahman",
+     "text": "ירדתי היום שלוש פעמים. פעמיים בלי שום אזעקה."
+    },
+    {
+     "id": "ss_z_drill.30",
+     "char": "ss_znahman",
+     "text": "צבי מבריק עכשיו את כל העמוד. עם סולם."
+    }
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "11 שניות. במדרגות",
+    "sub": "העמוד: לקישוט בלבד",
+    "w": 1.9,
+    "h": 0.7,
+    "bg": "#23405f",
+    "fg": "#ffe9a8"
+   },
+   "room": "fire",
+   "in": "hall",
+   "at": [
+    2.2,
+    -11.6,
+    3.1416
+   ],
+   "if": [
+    "done",
+    "choice=stairs"
+   ]
+  },
+  {
+   "id": "nahB",
+   "npc": "ss_znahman",
+   "room": "fire",
+   "in": "hall",
+   "at": [
+    -1.4,
+    -10.6,
+    2.8
+   ],
+   "if": [
+    "done",
+    "choice=stairs"
+   ],
+   "say": [
+    {
+     "id": "ss_z_drill.31",
+     "char": "ss_znahman",
+     "text": "באו מתחנה אחרת ללמוד מאיתנו. ללמוד מדרגות!"
+    },
+    {
+     "id": "ss_z_drill.32",
+     "char": "ss_znahman",
+     "text": "העמוד? תולים עליו מעילים. סוף סוף יש לו עבודה."
+    }
+   ]
+  }
+ ]
+}

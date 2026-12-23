@@ -1,0 +1,626 @@
+{
+ "id": "z_binoc",
+ "name": "המשקפת של המגדל",
+ "giver": "ss_zrafi",
+ "summary": "מהמגדל נעלמה המשקפת הישנה. מוצאים אותה ליד הגדר, ומישהו מנגב לה את העדשות כל יום.",
+ "cast": {
+  "ss_zrafi": {
+   "name": "רפי",
+   "role": "פקח טיסה חדש",
+   "voice": "Puck",
+   "style": "בחור בן עשרים ושש, לחוץ, מדויק מדי",
+   "gameVoice": {
+    "pitch": 150,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.78,
+    "age": 26,
+    "build": {
+     "width": 0.98,
+     "belly": 0
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#1f1915"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#eaf0f6",
+     "main": "#23262d",
+     "trousers": "#23262d"
+    },
+    "accessories": [
+     "kippah",
+     "headset"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.8,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "stubble",
+     "color": "#1f1915"
+    },
+    "glasses": "square"
+   }
+  },
+  "ss_zilan": {
+   "name": "אילן",
+   "role": "פקח בדימוס",
+   "voice": "Algieba",
+   "style": "איש בן שבעים ושלוש, קול של קשר, קצר וחם",
+   "gameVoice": {
+    "pitch": 98,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.74,
+    "age": 73,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#dcd8cf"
+    },
+    "outfit": {
+     "top": "sweater",
+     "shirt": "#efe8dc",
+     "main": "#4a5f5a",
+     "trousers": "#3a332c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.35,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#e2e0dc"
+    },
+    "glasses": "round",
+    "face": {
+     "wrinkles": 0.8
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m15"
+  ],
+  "at": {
+   "x": 1918,
+   "z": 3336,
+   "h": 0,
+   "label": "הכניסה לטרמינל"
+  },
+  "hours": [
+   9,
+   18
+  ],
+  "hook": {
+   "char": "ss_zrafi",
+   "shout": {
+    "id": "ss_z_binoc.01",
+    "char": "ss_zrafi",
+    "text": "סליחה! ראית במקרה משקפת? ישנה, כבדה, ושייכת למגדל שלם?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_binoc.02",
+    "char": "ss_zrafi",
+    "text": "יש לנו מכ״ם, מסכים, מצלמות. אבל כל בוקר מישהו במגדל מרים את המשקפת. היא נעלמה אתמול."
+   },
+   {
+    "id": "ss_z_binoc.03",
+    "char": "yosef",
+    "text": "פריצה?"
+   },
+   {
+    "id": "ss_z_binoc.04",
+    "char": "ss_zrafi",
+    "text": "הדלת הייתה נעולה. והכיסא… היה מסודר. גנב שמסדר כיסא. נהג משאית דלק ראה מישהו ליד הגדר המזרחית."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "case",
+   "type": "search",
+   "hint": "חפש ליד הגדר המזרחית",
+   "at": {
+    "x": 2114,
+    "z": 3425,
+    "h": 1.57,
+    "label": "גדר שדה התעופה"
+   },
+   "spots": [
+    "bin",
+    "sacks",
+    "crate"
+   ],
+   "found": {
+    "kind": "binoc_case",
+    "label": "נרתיק עם משקפת"
+   },
+   "missLines": [
+    {
+     "id": "ss_z_binoc.05",
+     "char": "yosef",
+     "text": "פח. כוס תה, עדיין חמה."
+    },
+    {
+     "id": "ss_z_binoc.06",
+     "char": "yosef",
+     "text": "שק חול. מישהו יושב עליו, הרבה."
+    }
+   ],
+   "lines": [
+    {
+     "id": "ss_z_binoc.07",
+     "char": "yosef",
+     "text": "נרתיק עור. חרוט עליו \"אילן\". והעדשות מבריקות. גנב לא מנגב."
+    }
+   ]
+  },
+  {
+   "id": "ilan",
+   "type": "talk",
+   "hint": "דבר עם האיש שליד הגדר",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zilan",
+      "from": [
+       3,
+       2
+      ],
+      "to": [
+       0.8,
+       1.6
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_binoc.08",
+     "char": "ss_zilan",
+     "text": "מטוס בגישה. שקט רגע. …נגע. עכשיו אפשר לדבר."
+    },
+    {
+     "id": "ss_z_binoc.09",
+     "char": "yosef",
+     "text": "זאת המשקפת של המגדל."
+    },
+    {
+     "id": "ss_z_binoc.10",
+     "char": "ss_zilan",
+     "text": "זאת המשקפת שלי. ארבעים שנה. ביום האחרון השארתי אותה על הכיסא, למי שיבוא אחריי."
+    },
+    {
+     "id": "ss_z_binoc.11",
+     "char": "yosef",
+     "text": "ואתמול?"
+    },
+    {
+     "id": "ss_z_binoc.12",
+     "char": "ss_zilan",
+     "text": "אתמול עליתי להגיד שלום. נתנו לי תג \"אורח\". אורח! אז לקחתי אותה לסיבוב. רק לסיבוב."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט איפה תהיה המשקפת",
+   "q": "המגדל מחכה למשקפת. גם אילן.",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "tower",
+     "label": "למגדל. ושיידעו של מי היא",
+     "lines": [
+      {
+       "id": "ss_z_binoc.13",
+       "char": "yosef",
+       "text": "היא חוזרת למגדל, עם השם שלך. ואתה איתה."
+      },
+      {
+       "id": "ss_z_binoc.14",
+       "char": "ss_zilan",
+       "text": "עם תג \"אורח\"?"
+      },
+      {
+       "id": "ss_z_binoc.15",
+       "char": "yosef",
+       "text": "בלי תג."
+      }
+     ]
+    },
+    {
+     "id": "ilan",
+     "label": "שתישאר אצל אילן, ליד הגדר",
+     "lines": [
+      {
+       "id": "ss_z_binoc.16",
+       "char": "yosef",
+       "text": "תשאיר אותה. למגדל יש מכ״ם. לך יש גדר."
+      },
+      {
+       "id": "ss_z_binoc.17",
+       "char": "ss_zilan",
+       "text": "מכאן רואים את הגלגלים. מהמגדל רואים רק נקודות."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rideA",
+   "if": "choice=tower",
+   "type": "deliver",
+   "hint": "הסע את אילן והמשקפת לטרמינל",
+   "pickup": {
+    "x": 2114,
+    "z": 3345,
+    "h": 1.57,
+    "label": "אילן"
+   },
+   "dropoff": {
+    "x": 1918,
+    "z": 3336,
+    "h": 0,
+    "label": "הכניסה לטרמינל"
+   },
+   "cargo": "passenger",
+   "radius": 18,
+   "onPickup": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_z_binoc.18",
+      "char": "ss_zilan",
+      "text": "מאשר נסיעה. רוח קלה ממערב. סע."
+     }
+    ]
+   },
+   "sayAt": [
+    {
+     "at": 0.5,
+     "lines": [
+      {
+       "id": "ss_z_binoc.19",
+       "char": "ss_zilan",
+       "text": "אתה סוטה שתי מעלות מהנתיב."
+      },
+      {
+       "id": "ss_z_binoc.20",
+       "char": "yosef",
+       "text": "זה כביש."
+      },
+      {
+       "id": "ss_z_binoc.21",
+       "char": "ss_zilan",
+       "text": "גם בכביש יש נתיב."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "giveA",
+   "if": "choice=tower",
+   "type": "talk",
+   "hint": "מסור לרפי את המשקפת",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zrafi",
+      "from": [
+       -3,
+       2
+      ],
+      "to": [
+       -0.8,
+       1.5
+      ],
+      "look": "ss_zilan"
+     },
+     {
+      "char": "ss_zilan",
+      "from": [
+       2,
+       -1
+      ],
+      "to": [
+       0.9,
+       1.4
+      ],
+      "look": "ss_zrafi"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 1.8
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "handoff": {
+    "from": "yosef",
+    "to": "ss_zrafi",
+    "prop": {
+     "kind": "binoc_case",
+     "label": "המשקפת"
+    },
+    "label": "המשקפת חזרה"
+   },
+   "lines": [
+    {
+     "id": "ss_z_binoc.22",
+     "char": "ss_zrafi",
+     "text": "אילן? האילן מההקלטות? למדנו לפקח מהקול שלך!"
+    },
+    {
+     "id": "ss_z_binoc.23",
+     "char": "ss_zilan",
+     "text": "…יש הקלטות?"
+    },
+    {
+     "id": "ss_z_binoc.24",
+     "char": "ss_zrafi",
+     "text": "בוא. הכיסא שלך עדיין הכי גבוה. אף אחד לא העז להוריד אותו."
+    }
+   ]
+  },
+  {
+   "id": "standB",
+   "if": "choice=ilan",
+   "type": "install",
+   "hint": "בנה לאילן עמדה ליד הגדר",
+   "at": {
+    "x": 2114,
+    "z": 3427,
+    "h": 1.57,
+    "label": "העמדה של אילן"
+   },
+   "where": "הגדר",
+   "seconds": 5,
+   "label": "בונה עמדה",
+   "pose": "work",
+   "helper": [
+    "ss_zilan"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_binoc.25",
+     "char": "ss_zrafi",
+     "text": "יוסף, מצאת? המגדל עיוור פה בלי משקפת!",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_z_binoc.26",
+     "char": "yosef",
+     "text": "מצאתי. יש לה פקח. תן לו תדר.",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_z_binoc.27",
+     "char": "ss_zilan",
+     "text": "מגדל, כאן מגדל שתיים. לנוסע במושב חמש יש כובע יפה.",
+     "note": "בקשר"
+    },
+    {
+     "id": "ss_z_binoc.28",
+     "char": "ss_zrafi",
+     "text": "…מגדל שתיים, קיבלתי. תמשיך.",
+     "note": "בקשר"
+    }
+   ],
+   "curb": false
+  }
+ ],
+ "reward": {
+  "money": 400
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_binoc.29",
+     "char": "mordechai",
+     "text": "הנוחתים בעיר ישמעו היום קול חדש במגדל. כלומר, ישן. הוא אומר \"ברוך הבא\", ומתכוון לזה.",
+     "note": "בשידור",
+     "if": "choice=tower"
+    },
+    {
+     "id": "ss_z_binoc.30",
+     "char": "mordechai",
+     "text": "לתשומת לב הטייסים: יש שני מגדלים. אחד גבוה, ואחד יושב על שק חול. לשניהם עונים.",
+     "note": "בשידור",
+     "if": "choice=ilan"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "ilw",
+   "npc": "ss_zilan",
+   "at": {
+    "x": 2115.4,
+    "z": 3428,
+    "h": 1.57
+   },
+   "steps": [
+    "case",
+    "choice"
+   ]
+  },
+  {
+   "id": "standA",
+   "prop": {
+    "kind": "binoc_stand",
+    "text": "בחינם",
+    "step": true
+   },
+   "at": {
+    "x": 1920.4,
+    "z": 3336,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=tower"
+   ]
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "הכיסא של אילן",
+    "sub": "קומה שש. אורחים: כולם. חוץ ממנו",
+    "w": 1.7,
+    "h": 0.65,
+    "bg": "#1d2b45",
+    "fg": "#ffe9a8"
+   },
+   "at": {
+    "x": 1923,
+    "z": 3336.4,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=tower"
+   ]
+  },
+  {
+   "id": "ilanA",
+   "npc": "ss_zilan",
+   "at": {
+    "x": 1918.6,
+    "z": 3336.2,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=tower"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_binoc.31",
+     "char": "ss_zilan",
+     "text": "ירדתי להפסקה. יש לי הפסקה! ארבעים שנה לא הייתה לי."
+    },
+    {
+     "id": "ss_z_binoc.32",
+     "char": "ss_zilan",
+     "text": "רפי טוב. מדבר מהר מדי. בשנה השלושים זה עובר."
+    }
+   ]
+  },
+  {
+   "id": "standB2",
+   "prop": {
+    "kind": "binoc_stand",
+    "text": "מגדל 2"
+   },
+   "at": {
+    "x": 2114.6,
+    "z": 3426,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=ilan"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "מגדל 2",
+    "sub": "שעות פתיחה: כשיש מטוס",
+    "w": 1.5,
+    "h": 0.6,
+    "bg": "#a8480e",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 2113,
+    "z": 3423.6,
+    "h": 1.57
+   },
+   "if": [
+    "done",
+    "choice=ilan"
+   ]
+  },
+  {
+   "id": "ilanB",
+   "npc": "ss_zilan",
+   "at": {
+    "x": 2116,
+    "z": 3427.2,
+    "h": 4.4
+   },
+   "if": [
+    "done",
+    "choice=ilan"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_binoc.33",
+     "char": "ss_zilan",
+     "text": "שקט רגע. מטוס. …נגע. שלום."
+    },
+    {
+     "id": "ss_z_binoc.34",
+     "char": "ss_zilan",
+     "text": "רפי מתקשר כל שעה. אומר שזה בענייני רוח."
+    }
+   ]
+  }
+ ]
+}
