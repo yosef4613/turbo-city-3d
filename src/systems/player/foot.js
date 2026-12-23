@@ -44,7 +44,7 @@ function wallPush(f, env, x, z, r) {
         const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
         if (d < bd) { bd = d; qx = px; qz = pz; ex = dx; ez = dz; }
       }
-      if (!ins && bd >= r) continue;
+      if (!ins && bd >= r - 1e-4) continue; // המרווח: בלי זה שגיאת עיגול אחרי הדחיפה נראית כמו חדירה, ונדבקים לקיר
       let ux = (x - qx) * (ins ? -1 : 1), uz = (z - qz) * (ins ? -1 : 1), l = Math.hypot(ux, uz);
       if (l < 1e-5) { l = Math.hypot(ex, ez) || 1; ux = ez; uz = -ex; } // בדיוק על הקו
       x = qx + (ux / l) * r; z = qz + (uz / l) * r; any = hit = true;

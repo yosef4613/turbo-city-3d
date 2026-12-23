@@ -40,7 +40,7 @@ export function createInside({ env, ctx, shops }) {
     if (DOORS) return DOORS;
     const list = shops() || []; if (!list.length) return [];
     DOORS = [];
-    for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; DOORS.push({ bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }); }
+    for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; const D = { bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }; if (gapAt(D) >= 1.1) DOORS.push(D); } // פחות מ-1.1 מ' עד הבניין שממול — אי אפשר לעמוד שם: זה קיר, לא דלת
     // המכוניות החונות (street/parked.js) מפנות את המעבר: עד 3.2 מ' מהחזית, גם בדלתות של המבנים הגדולים (city/rooms)
     const pts = []; for (const d of DOORS) for (const k of [0.4, 1.3, 2.1]) pts.push({ x: d.x + d.nx * k, z: d.z + d.nz * k });
     try { const R = call('city', 'rooms'); for (const p of (R && R.places ? R.places() : [])) for (const q of p.doors || []) if (Number.isFinite(q.x)) pts.push({ x: q.x, z: q.z }); } catch { /* */ }
@@ -163,12 +163,14 @@ export function createInside({ env, ctx, shops }) {
   }
   // כמה מ' פנויים מנקודה בכיוון (dx, dz) עד הקיר של בניין אחר
   function freeWay(x, z, dx, dz, max) {
-    for (let k = 0.3; k < max; k += 0.2) { const px = x + dx * k, pz = z + dz * k; for (const b of call('city', 'polysNear', px, pz, 0.3) || []) { let ins = false; const R = b.ring; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[j][1] > pz) !== (R[i][1] > pz) && px < (R[i][0] - R[j][0]) * (pz - R[j][1]) / (R[i][1] - R[j][1]) + R[j][0]) ins = !ins; if (ins) return k; } }
+    for (let k = 0.15; k < max; k += 0.1) { const px = x + dx * k, pz = z + dz * k; for (const b of call('city', 'polysNear', px, pz, 0.3) || []) { let ins = false; const R = b.ring; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[j][1] > pz) !== (R[i][1] > pz) && px < (R[i][0] - R[j][0]) * (pz - R[j][1]) / (R[i][1] - R[j][1]) + R[j][0]) ins = !ins; if (ins) return k; } }
     return max;
   }
+  // המרווח שלפני הדלת: כמה מ' מהחזית עד הבניין שממול (עד 3.7)
+  const gapAt = (d) => { const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1; return freeWay(fx, fz, d.nx, d.nz, 3.7); };
   // איפה עומדים אחרי היציאה. בעיר העתיקה יש סמטאות של 2–3 מ': שם עומדים באמצע ופונים לצד הפתוח, ולא אל הקיר שממול
   function outAt(d) {
-    const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1, w = freeWay(fx + d.nx * 0.4, fz + d.nz * 0.4, d.nx, d.nz, 3.4) + 0.4, k = Math.min(2.35, Math.max(0.75, w - 0.4)), x = fx + d.nx * k, z = fz + d.nz * k;
+    const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1, w = gapAt(d), k = w >= 3.6 ? 2.35 : w / 2, x = fx + d.nx * k, z = fz + d.nz * k;
     if (w >= 3.6) return { x, z, h: Math.atan2(d.nx, -d.nz), narrow: false };
     const s = freeWay(x, z, -d.nz, d.nx, 8) >= freeWay(x, z, d.nz, -d.nx, 8) ? 1 : -1, tx = -d.nz * s, tz = d.nx * s;
     return { x, z, h: Math.atan2(tx, -tz), narrow: true };
