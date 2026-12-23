@@ -2,6 +2,7 @@
 // Q — מציצים אחורה ומגלים אותו · מרדף במסלול קבוע שתוכנן על רשת הסמטאות (ליד המאפייה והבאר) · סמטה בלי מוצא,
 // ארגזים, הנהג בורח · הכרטיס והפתק ביד. הבאר קבועה בעולם (WORLD).
 // הרכב האפור נוסע "על מסילה" (מיקום לפי זמן משחק): תמיד אותו מסלול, לא נתקע בקירות, וקל לרדוף אחריו.
+import { flightView as FV } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointAlong, runLengths, headingOf } from '../roadnet.js';
@@ -162,7 +163,7 @@ export const WORLD = {
     try { p = WCTX.api('player').position(); } catch { return; }
     if (!p) return;
     const d = Math.hypot(p.x - WELL.x, p.z - WELL.z);
-    if (d < 400 && !WELLSC && !wellAsked) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); }
+    if (d < 400 && !WELLSC && !wellAsked && !FV.fast) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); } // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
     else if (d > 600 && WELLSC) { WELLSC.dispose(); WELLSC = null; }
   },
   dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; },

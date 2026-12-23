@@ -89,7 +89,7 @@ const out = await page.evaluate(async ({ SCN, PLACES, PATHS, MAXS }) => {
 
   // ---- טיסה / נחיתה ----
   const type = kind === 'land' ? 'heli' : a1, alt = kind === 'land' ? 250 : Number(a2);
-  const wp = (kind === 'land' ? [[PLACES.home[0], PLACES.home[1]], [2300, 1400]] : PATHS[a3 || 'city'].map((k) => PLACES[k]));
+  const wp = (kind === 'land' ? [[2420, 1330], [2150, 1460]] : PATHS[a3 || 'city'].map((k) => PLACES[k]));
   const h0 = Math.atan2(wp[1][0] - wp[0][0], -(wp[1][1] - wp[0][1]));
   const id = flyIn(type, wp[0][0], wp[0][1], h0, alt);
   await settle(30);
@@ -150,13 +150,13 @@ const out = await page.evaluate(async ({ SCN, PLACES, PATHS, MAXS }) => {
     frames.push([+cpu.toFixed(2), +u.toFixed(2), +fr.toFixed(2), +ls.idleMs.toFixed(2), +tasks.toFixed(2), st.calls, st.triangles, ls.pending, pg2 - pg, g2 - g, tx2 - tx, h2 < h - 524288 ? 1 : 0, idx, Math.round(s.agl), s.kmh]);
     if (cpu > 12 || pg2 > pg) heavy.push({ t0: tS, t1: out0.tB, f: frames.length - 1, x: Math.round(s.x), z: Math.round(s.z), agl: Math.round(s.agl), cpu: +cpu.toFixed(1), idle: +ls.idleMs.toFixed(1), tasks: +tasks.toFixed(1), pg: pg2 - pg, geo: g2 - g, tex: tx2 - tx, gc: h2 < h - 524288 ? +((h - h2) / 1048576).toFixed(1) : 0, top: per.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '), marks: Object.entries(mk).filter((e) => e[1] > 0.8).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '), key: T.idle().frameKey, prog: pg2 > pg ? info.programs.slice(-(pg2 - pg)).map((q) => q.name).join('|') : '' });
     pg = pg2; g = g2; tx = tx2; h = h2;
-    if (kind === 'land' && f % 15 === 0) { const sn = C.snapshot ? C.snapshot() : null; const cs = T.state().city; seen.push([+(f / 45).toFixed(1), Math.round(s.agl), Math.round(d), cs ? cs.detailTiles : -1, st.calls, st.triangles]); }
+    if (kind === 'land' && f % 90 === 0) { const S0 = T.state(), cs = S0.city, pd = S0.peds; seen.push([+(f / 45).toFixed(1), Math.round(s.agl), Math.round(d), cs ? cs.detailTiles : -1, st.calls, st.triangles, pd ? pd.count : -1, S0.traffic ? S0.traffic.traffic : -1]); }
     if (kind === 'land' && last && s.ground && ++landed > 90) break;
   }
   T.timing(false); T.input.clear();
   const e = A.state(id);
   return { ...res, ...out0, frames, heavy, sys, markSum, seen, jumps, progs0, progs: info.programs.length, idle: T.idle(), end: [e.x, e.z, e.agl], base, state: Object.fromEntries(['peds', 'traffic', 'city', 'world'].map((k) => [k, T.state()[k]])), errors: T.errors() };
-}, { SCN, PLACES, PATHS, MAXS: Number(arg('--max', 45)) }).catch((e) => ({ err: e.message }));
+}, { SCN, PLACES, PATHS, MAXS: Number(arg('--max', SCN.startsWith('land') ? 70 : 45)) }).catch((e) => ({ err: e.message }));
 if (cdp && !out.err && out.heavy) {
   const { profile } = await cdp.send('Profiler.stop'), byId = new Map(profile.nodes.map((n) => [n.id, n])), par = new Map();
   for (const n of profile.nodes) for (const c of n.children || []) par.set(c, n);
@@ -186,7 +186,7 @@ if (out.rows) {
   console.log('  מערכות (ממוצע/מרבי): ' + Object.entries(out.sys).map(([s, a]) => [s, a.sum / F.length, a.max]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([s, a, m]) => `${s} ${a.toFixed(2)}/${m.toFixed(1)}`).join(' · '));
   console.log('  מקטעים (ממוצע): ' + Object.entries(out.markSum).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([s, a]) => `${s} ${(a / F.length).toFixed(2)}`).join(' · '));
   for (const s of [...out.heavy].sort((a, b) => b.cpu - a.cpu).slice(0, TOP)) console.log(`    #${s.f} (${s.x},${s.z}) ${s.agl}מ' CPU ${s.cpu}${s.idle > 1 ? ` דחויה ${s.idle} [${s.key}]` : ''}${s.tasks > 1 ? ` משימות ${s.tasks}` : ''}${s.pg ? ` +${s.pg} תוכניות (${s.prog})` : ''}${s.geo > 0 ? ` +${s.geo} גאו'` : ''}${s.tex > 0 ? ` +${s.tex} טקס'` : ''}${s.gc ? ` GC ${s.gc}` : ''} · ${s.top} · ${s.marks}${s.prof ? '\n        ' + s.prof : ''}`);
-  if (out.seen.length) for (const s of out.seen) console.log(`    ${s[0]}שנ' agl ${s[1]} מרחק ${s[2]} · תאי פרטים ${s[3]} · קריאות ${s[4]} · ${k(s[5])}k`);
+  if (out.seen.length) for (const s of out.seen) console.log(`    ${s[0]}שנ' agl ${s[1]} מרחק ${s[2]} · תאי פרטים ${s[3]} · הולכי רגל ${s[6]} · רכבי תנועה ${s[7]} · קריאות ${s[4]} · ${k(s[5])}k`);
 }
 if (Object.keys(out.errors || {}).length) console.log('שגיאות מערכות: ' + JSON.stringify(out.errors).slice(0, 500));
 if (errs.length) console.log('שגיאות בעמוד: ' + errs.slice(0, 5).join(' | '));
