@@ -94,8 +94,9 @@ export function createHelp(U, env) {
   }
   function renderBar() {
     const s = barState();
+    const fk = s && s.ctx === 'free' ? api('fishing', 'keys') : null; // דגים עכשיו: המקשים של הדיג
     if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
-    const b = barFor(s);
+    const b = fk ? { id: 'fishing', keys: [...fk, ['F1', 'כל המקשים וההוראות', 'f1']] } : barFor(s);
     bar.classList.toggle('tut', !!(U.opening && U.opening.steps && U.opening.steps.on) && s.ctx !== 'phone' && s.ctx !== 'map' && s.ctx !== 'menu'); // בהדרכה — רק המקש החשוב ו-F1; השאר בכרטיס שלה
     const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
     if (key === S.barKey) return;

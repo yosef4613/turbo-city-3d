@@ -1354,6 +1354,8 @@ export default function create() {
       await sliced(buildBlocksSteps(world, env));
       await breathe();
       lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
+      await breathe();
+      lm = await (await import('../fishing/places/index.js')).withFishingPlaces(lm, { world, env, ctx }); // בריכת הדיג, מזח הדיג, עמדות ומתלי רשתות (r5-fish-look)
       mark();
       await breathe();
       props = buildProps(world, net, signalHeads, env, mats);

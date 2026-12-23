@@ -1,0 +1,154 @@
+{
+ "version": 1,
+ "note": "מה שמסביב לדיג (מכונה 87): יומן, מכירה, רישיונות, משמרות, הישגים, קיר שיאים. המינים, השוויים ושמות הפיתיונות — מהמשחק הקודם (057 LAKE_FISH/COAST_FISH, 074a FISH3, 014 FSP), בתוספת מה שהמפרט שינה. species.json של מכונה 84 גובר על len/value/keep/name.",
+ "species": [
+  {"id": "FS-LK-01", "name": "קרפיון", "len": 60, "value": 48, "water": "pond", "tail": "round", "pattern": "scale", "feature": "barb", "back": "#6e5a2a", "belly": "#d2a94c", "girth": 0.3, "peak": 1.5, "where": "בריכת הדיג בפארק, ליד הקרקעית", "when": "כל היום", "bait": ["bait-corn", "bait-bread"], "rod": 1, "keep": true},
+  {"id": "FS-LK-02", "name": "אמנון", "len": 35, "value": 32, "water": "pond", "tail": "round", "pattern": "bars", "feature": "", "back": "#6f7f6a", "belly": "#cfcfa8", "girth": 0.36, "peak": 1.4, "where": "בריכת הדיג, קרוב למזחים", "when": "כל היום", "bait": ["bait-bread", "bait-insect"], "rod": 1, "keep": true},
+  {"id": "FS-LK-03", "name": "שפמנון", "len": 70, "value": 60, "water": "pond", "tail": "round", "pattern": "plain", "feature": "whisk", "back": "#3b3b36", "belly": "#8a8a7a", "girth": 0.2, "peak": 1.2, "where": "בריכת הדיג, בקרקעית הבוצית", "when": "כל היום", "bait": ["bait-worm", "bait-minnow"], "rod": 1, "keep": false},
+  {"id": "FS-LK-04", "name": "פורל", "len": 45, "value": 68, "water": "pond", "tail": "square", "pattern": "spots", "feature": "", "back": "#6a7a52", "belly": "#e0b0a0", "girth": 0.2, "peak": 1.5, "where": "בריכת הדיג, באמצע, הרחק מהשפה", "when": "כל היום", "bait": ["bait-insect", "lure-spinner"], "rod": 2, "keep": true},
+  {"id": "FS-LK-05", "name": "פייק", "len": 90, "value": 96, "water": "pond", "tail": "fork", "pattern": "spots", "feature": "snout", "back": "#5f7a48", "belly": "#d9d6a8", "girth": 0.13, "peak": 1.55, "where": "בריכת הדיג, בין הקנים", "when": "כל היום", "bait": ["bait-minnow", "lure-spoon"], "rod": 2, "keep": true},
+  {"id": "FS-LK-06", "name": "צלופח", "len": 80, "value": 78, "water": "pond", "tail": "round", "pattern": "plain", "feature": "", "back": "#3f3a2a", "belly": "#b0a878", "girth": 0.05, "peak": 1.1, "where": "בריכת הדיג, בקרקעית", "when": "כל היום", "bait": ["bait-worm"], "rod": 2, "keep": false},
+  {"id": "FS-LK-07", "name": "בינית", "len": 55, "value": 52, "water": "pond", "tail": "fork", "pattern": "scale", "feature": "whisk", "back": "#7a6a48", "belly": "#d8c898", "girth": 0.16, "peak": 1.45, "where": "בריכת הדיג", "when": "כל היום", "bait": ["bait-insect", "bait-worm"], "rod": 1, "keep": true},
+  {"id": "FS-LK-08", "name": "קרפיון עשב", "len": 85, "value": 88, "water": "pond", "tail": "round", "pattern": "scale", "feature": "", "back": "#6a7a4a", "belly": "#d6d09a", "girth": 0.26, "peak": 1.4, "where": "בריכת הדיג, ליד הצמחייה", "when": "כל היום", "bait": ["bait-corn", "bait-bread"], "rod": 2, "keep": true},
+  {"id": "FS-LK-09", "name": "חדקן", "len": 130, "value": 175, "water": "pond", "tail": "fork", "pattern": "spots", "feature": "whisk", "back": "#4a5258", "belly": "#c8c8b8", "girth": 0.13, "peak": 1.5, "where": "בריכת הדיג, בעומק — נדיר מאוד", "when": "כל היום", "bait": ["bait-worm", "bait-minnow"], "rod": 4, "keep": false},
+  {"id": "FS-SE-01", "name": "סרדין", "len": 18, "value": 22, "water": "shore", "tail": "fork", "pattern": "plain", "feature": "", "back": "#2d5878", "belly": "#dbe5ec", "girth": 0.2, "peak": 1.5, "where": "מזחים וטיילת", "when": "כל היום", "bait": ["bait-sea-worm", "bait-silicone"], "rod": 1, "keep": true},
+  {"id": "FS-SE-02", "name": "מקרל", "len": 35, "value": 42, "water": "shore", "tail": "fork", "pattern": "wave", "feature": "", "back": "#2c6a78", "belly": "#bcd3d6", "girth": 0.2, "peak": 1.4, "where": "מזחים וסלעים; מסירה — להקות על שפת המדף", "when": "כל היום", "bait": ["lure-coast-plug", "sea-jig", "bait-mackerel"], "rod": 1, "keep": true},
+  {"id": "FS-SE-03", "name": "דניס", "len": 40, "value": 58, "water": "shore", "tail": "fork", "pattern": "plain", "feature": "gold", "back": "#8a98a8", "belly": "#e6b3b3", "girth": 0.34, "peak": 1.4, "where": "סלעי המרינה והטיילת", "when": "כל היום", "bait": ["bait-sea-worm", "bait-silicone", "bait-paste"], "rod": 1, "keep": true},
+  {"id": "FS-SE-04", "name": "לברק", "len": 65, "value": 86, "water": "shore", "tail": "square", "pattern": "plain", "feature": "", "back": "#59686f", "belly": "#cfd6d6", "girth": 0.24, "peak": 1.5, "where": "סלעי המרינה; מסירה — שונית רדודה", "when": "שחר ובין ערביים", "bait": ["lure-coast-plug", "bait-sea-chunk"], "rod": 2, "keep": true},
+  {"id": "FS-SE-05", "name": "לוקוס", "len": 80, "value": 118, "water": "shore", "tail": "round", "pattern": "spots", "feature": "bigmouth", "back": "#7a5a3a", "belly": "#c9a77a", "girth": 0.32, "peak": 1.3, "where": "שונית סלעים, 15–160 מ׳", "when": "ביום", "bait": ["bait-paste", "bait-mackerel", "sea-live"], "rod": 3, "keep": true},
+  {"id": "FS-SE-06", "name": "טונה כחולת סנפיר", "len": 150, "value": 420, "water": "sea", "tail": "lunate", "pattern": "plain", "feature": "finlets", "back": "#1b3a63", "belly": "#bcc8d6", "girth": 0.26, "peak": 1.35, "where": "בכחול הגדול, עד 200 מ׳ — רק מסירה", "when": "שחר ובין ערביים", "bait": ["sea-live", "sea-chunk", "sea-plug"], "rod": 2, "keep": true},
+  {"id": "FS-SE-07", "name": "ברקודה", "len": 110, "value": 130, "water": "shore", "tail": "fork", "pattern": "bars", "feature": "snout", "back": "#5a6a72", "belly": "#d0d6d6", "girth": 0.13, "peak": 1.6, "where": "סלעי המרינה; מסירה — רחוק מהמעגן", "when": "שחר ובין ערביים", "bait": ["lure-coast-plug", "sea-plug"], "rod": 3, "keep": true},
+  {"id": "FS-SE-08", "name": "דג חרב", "len": 220, "value": 650, "water": "sea", "tail": "lunate", "pattern": "plain", "feature": "bill", "back": "#2a3e6a", "belly": "#a8b4c8", "girth": 0.2, "peak": 1.35, "where": "בעומק של 200–560 מ׳ (בלילה גם קרוב לפני השטח) — רק מסירה", "when": "לילה", "bait": ["sea-mackerel", "sea-live"], "rod": 3, "keep": false},
+  {"id": "FS-SE-09", "name": "ברבוניה", "len": 28, "value": 36, "water": "shore", "tail": "fork", "pattern": "plain", "feature": "whisk", "back": "#c85a4a", "belly": "#f0c8b8", "girth": 0.2, "peak": 1.4, "where": "מזחים, על קרקעית חולית", "when": "כל היום", "bait": ["bait-sea-worm", "bait-silicone"], "rod": 1, "keep": true},
+  {"id": "FS-SE-10", "name": "בורי", "len": 50, "value": 42, "water": "shore", "tail": "square", "pattern": "wave", "feature": "", "back": "#7a8a96", "belly": "#dfe4e8", "girth": 0.22, "peak": 1.45, "where": "מזחים ונמל האי", "when": "כל היום", "bait": ["bait-sea-worm", "bait-paste"], "rod": 1, "keep": true},
+  {"id": "FS-SE-11", "name": "סיגן", "len": 32, "value": 34, "water": "shore", "tail": "square", "pattern": "spots", "feature": "", "back": "#8a8a4a", "belly": "#d8d098", "girth": 0.3, "peak": 1.35, "where": "מזחים וסלעים", "when": "כל היום", "bait": ["bait-sea-worm", "bait-paste"], "rod": 1, "keep": true},
+  {"id": "FS-SE-12", "name": "מורנה", "len": 110, "value": 92, "water": "shore", "tail": "round", "pattern": "spots", "feature": "bigmouth", "back": "#6a5a2a", "belly": "#b8a868", "girth": 0.06, "peak": 1.1, "where": "סדקים בסלעים, 8–60 מ׳", "when": "לילה", "bait": ["bait-mackerel", "bait-sea-chunk"], "rod": 3, "keep": false},
+  {"id": "FS-SE-13", "name": "דג משה רבנו", "len": 38, "value": 62, "water": "shore", "tail": "round", "pattern": "spots", "feature": "flat", "back": "#8a7a5a", "belly": "#c8b898", "girth": 0.5, "peak": 1.2, "where": "קרקעית חולית ליד המזחים", "when": "כל היום", "bait": ["bait-sea-worm", "bait-paste"], "rod": 2, "keep": true},
+  {"id": "FS-SE-14", "name": "דג נפוח", "len": 24, "value": 26, "water": "shore", "tail": "round", "pattern": "spots", "feature": "puff", "back": "#9a9a7a", "belly": "#e8e4d0", "girth": 0.52, "peak": 1.05, "where": "ליד הסלעים", "when": "כל היום", "bait": ["bait-paste"], "rod": 1, "keep": false},
+  {"id": "FS-SE-15", "name": "אנשובי", "len": 13, "value": 16, "water": "shore", "tail": "fork", "pattern": "plain", "feature": "", "back": "#4a6a82", "belly": "#e4ecf0", "girth": 0.16, "peak": 1.5, "where": "להקות ליד המזחים", "when": "כל היום", "bait": ["bait-sea-worm", "bait-silicone"], "rod": 1, "keep": true}
+ ],
+ "habitats": {
+  "pond": {
+   "tab": "בריכה"
+  },
+  "shore": {
+   "tab": "חוף"
+  },
+  "sea": {
+   "tab": "ים"
+  }
+ },
+ "sizes": [
+  "קטן",
+  "בינוני",
+  "גדול",
+  "שיא"
+ ],
+ "licences": {
+  "FISH-A": {"sub": "דיג בסיסי", "at": "בחנות הדיג"},
+  "FISH-OFF": {"sub": "למרחק, עם סקיפר", "at": "ביומן הדגים או בחנות הדיג"},
+  "BOAT-B": {"sub": "מבחן שיט עם שערים", "at": "בבית הספר לשייט במרינה"}
+ },
+ "counters": {
+  "shop": {
+   "rate": 1.0,
+   "name": "חנות הדיג",
+   "note": "מחיר מלא"
+  },
+  "sorting": {
+   "rate": 0.95,
+   "name": "שולחן המיון",
+   "x": 946.0,
+   "z": 1096.0,
+   "heading": 1.5708,
+   "r": 3.2,
+   "note": "95% ממחיר החנות"
+  },
+  "market": {
+   "rate": 0.95,
+   "name": "שוק הדגים",
+   "x": 1330.0,
+   "z": 1828.0,
+   "heading": 3.1416,
+   "r": 3.2,
+   "note": "95% ממחיר החנות"
+  }
+ },
+ "booth": {"rate": 0.9, "name": "ביתן הבריכה", "heading": 4.7124, "r": 3.2, "note": "90% — ליד המזחים", "x": 1260.6, "z": 1027.0},
+ "shifts": {
+  "sorting": {
+   "name": "משמרת מיון דגים",
+   "min": 30,
+   "pay": 60,
+   "from": 14,
+   "to": 18,
+   "txt": "ממיינים את הדגים לפי הסוג ומכסים בקרח",
+   "counter": "sorting",
+   "items": 9,
+   "bins": [
+    "FS-SE-03",
+    "FS-SE-02",
+    "FS-SE-10"
+   ]
+  },
+  "nets": {
+   "name": "תיקון רשת",
+   "min": 45,
+   "pay": 75,
+   "from": 16,
+   "to": 22,
+   "txt": "מותחים את הרשת על המתלה ותופרים את הקרעים",
+   "x": 946.0,
+   "z": 1052.0,
+   "heading": 1.5708,
+   "r": 3.2,
+   "holes": 6
+  }
+ },
+ "achievements": [
+  {
+   "id": "fish-first",
+   "name": "דג ראשון",
+   "desc": "תפסת דג ראשון",
+   "stat": "total",
+   "n": 1
+  },
+  {
+   "id": "fish-ten",
+   "name": "דייג מנוסה",
+   "desc": "תפסת 10 דגים",
+   "stat": "total",
+   "n": 10
+  },
+  {
+   "id": "fish-trophy",
+   "name": "דג שיא",
+   "desc": "תפסת דג בדרגת שיא",
+   "stat": "trophy",
+   "n": 1
+  },
+  {
+   "id": "fish-valuable",
+   "name": "תפיסת הזהב",
+   "desc": "תפסת דג בשווי 300 ומעלה",
+   "stat": "bestValue",
+   "n": 300
+  },
+  {
+   "id": "fish-master",
+   "name": "אלוף האגם",
+   "desc": "קבעת שיא אישי בכל 9 מיני האגם",
+   "stat": "pondSpecies",
+   "n": 9
+  }
+ ],
+ "kitchen": {"x": 1340.0, "z": 1834.0, "heading": 3.1416},
+ "stories": {
+  "sale": "story/fishing_sale.json",
+  "list": [
+   {"id": "fish_nissim", "open": {"total": 3}, "toast": "המחברת של נסים נשמרה ביומן הדגים, ותלויה על קיר השיאים בבית"},
+   {"id": "fish_morning", "open": {"total": 5, "pond": 1}, "toast": "בגן הרכבת נשאר ספסל עם לוחית: הדג של הבוקר"},
+   {"id": "fish_kitchen", "open": {"total": 8}, "toast": "ליד המטבח בשוק נתלה לוח: דגים לשבת, מי שיש לו, מביא"}
+  ]
+ }
+}

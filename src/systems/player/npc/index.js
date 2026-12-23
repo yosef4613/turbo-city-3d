@@ -410,7 +410,7 @@ export function createNpc(ctx) {
       if (v) { const sp = V().spec(v.type) || { len: 5, w: 2 }; out.push({ x: v.x, z: v.z, r: Math.max(sp.len || 5, sp.w || 2) / 2 + 0.3 }); }
       return out;
     },
-    nameOf: (c) => names.get(c) || c,
+    nameOf: (c) => names.get(c) || (looks[c] && looks[c].name) || c, // looks — גם דמויות של סיפורי צד, שנוספות אחרי הטעינה
   });
 
   // ---------- הבמה (w68-scene, missions/scenes.js) ----------
@@ -518,9 +518,11 @@ export function createNpc(ctx) {
     n.y = (Number.isFinite(v.y) ? v.y : ground(v.x, v.z)) + q.ly;
     n.h = wrapAngle(v.heading + rd.lh);
     n.walk = null; n.turnTo = null;
-    if (n.state !== 'sit') n.state = 'sit';
-    n.anim.set('sit');
-    n.fstate = 'sit';
+    // q.stand — עומד על סיפון של סירה (systems/fishing/sea); אחרת יושב
+    const st = q.stand ? 'stand' : 'sit';
+    if (n.state !== st) n.state = st;
+    n.anim.set(st);
+    n.fstate = st;
     return true;
   }
   function stepNpc(n, dt) {
@@ -544,7 +546,7 @@ export function createNpc(ctx) {
     }
     if (!local && n.ride) n.ride.vid = null;
     // ברכב: ידיים על הירכיים וגב למשענת (גם בכניסה וביציאה); החגורה — רק כשיושבים
-    const inCar = local || !!(n.rider && n.rider.phase !== 'walk' && n.rider.phase !== 'out' && n.rider.phase !== 'leave' && n.rider.phase !== 'stood');
+    const inCar = (local && n.state === 'sit') || !!(n.rider && n.rider.phase !== 'walk' && n.rider.phase !== 'out' && n.rider.phase !== 'leave' && n.rider.phase !== 'stood');
     const low = inCar && n.rider && n.rider.seat ? n.rider.seat.low || null : null;
     if (n.anim.setSeat && (inCar !== !!n.carSeat || low !== (n.lowSeat || null))) { n.carSeat = inCar; n.lowSeat = low; n.anim.setSeat(inCar ? 'car' : 'chair', low); }
     if (wasRide !== local) { n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h; }
