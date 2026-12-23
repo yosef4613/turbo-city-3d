@@ -442,6 +442,12 @@ const X3 = {
     d: { L: 4.77, W: 1.92, H: 1.35, wb: 2.873, of: 0.922, hood: 1.548, ws: 0.7, roof: 1.145, rw: 0.445, trunk: 0.933, nose: 0.765, belt: 1.035, tail: 1.069, gc: 0.13, wd: 0.73 },
     ds: { zf: 0.17, pf: 2.6, zr: 0.1, pr: 3.2, fl: 1.2, hl: 'slim', gr: 'big', tl: 'line', doors: 2, tumble: 0.2, rim: 'multi', feat: ['openTop', 'quad', 'chromeLine'] }, tyre: 0.27,
   },
+  // מונית 1 (סיפור הצד "הרכב באסם"): מונית משנות השמונים — פנסים עגולים, פגושי כרום, גג לבן; איטית. השלט והמונה — sidestories/act_barn.js
+  oldtaxi: {
+    q: 'VS-TX-02', name: 'מונית 1', cat: 'service', kind: 'car', seats: 5, mass: 1400, power: 62, vmax: 16.6, drive: 'rwd', mu: 1.02, gears: 4, colors: ['#E9A91C'], livery: 'taxi',
+    d: { L: 4.62, W: 1.76, H: 1.47, wb: 2.74, of: 0.86, hood: 1.36, ws: 0.5, roof: 1.42, rw: 0.4, trunk: 0.94, nose: 0.82, belt: 0.98, tail: 0.98, gc: 0.17, wd: 0.66 },
+    ds: { zf: 0.06, pf: 4.5, zr: 0.05, pr: 5, fl: 0.6, hl: 'round', gr: 'ribs', tl: 'vert', doors: 4, tumble: 0.12, rim: 'steel', feat: ['chromeBumpers', 'whiteRoof'], lamp: { hc: [0.62], hr: 0.1, hy: 0.7 } },
+  },
   jogger: {
     q: 'VH-MV-04', name: 'סטיישן 7 מקומות', cat: 'mpv', kind: 'car', seats: 7, mass: 1250, power: 81, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.orange, P.graphite, P.pearl, P.silver, P.blue],
     d: { L: 4.55, W: 1.78, H: 1.63, wb: 2.901, of: 0.739, hood: 0.948, ws: 0.853, roof: 2.18, rw: 0.209, trunk: 0.36, nose: 0.895, belt: 1.073, tail: 1.054, gc: 0.2, wd: 0.66 },
