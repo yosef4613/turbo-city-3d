@@ -249,7 +249,7 @@ function room(K, def, type, o) {
   const f = def.floor || ['#d9cfbd', S.tile, 40]; K.floor(-w, 0, w, d, f[0], f[1], f[2] || 0); K.ceil(-w, 0, w, d, K.H, def.ceil || '#efebe2', def.ceilK == null ? S.plaster : def.ceilK);
   K.walls({ c: def.wall || WARM, k: def.wallK == null ? S.plaster : def.wallK, back: def.back, kb: def.backK, wains: def.wains, trim: def.trim });
   def.build(K, o);
-  for (let z = 2; z < d; z += 4) for (const x of [-w * 0.55, w * 0.55]) K.light(x, z, 3.0, 0.3, [1, 0.9, 0.76]); // מילוי — החדר גדול מזה שבעיר
+  for (let z = 2; z < d; z += 4) for (const x of [-w * 0.55, w * 0.55]) K.light(x, z, 3.2, 0.42, [1, 0.9, 0.76]); // מילוי — החדר גדול מזה שבעיר
 }
 // ================= חנות בגלריה =================
 function upper(K, u) {

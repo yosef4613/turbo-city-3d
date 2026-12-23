@@ -77,6 +77,16 @@ try {
     };
     // מסלול דרך נקודות
     H.route = (pts, run = true) => { for (const [x, z] of pts) { const w = H.walkIn(x, z, 3000, 0.7, run); if (!w.ok) return { ...w, to: [x, z] }; } return { ok: true }; };
+    // בתוך חנות מרוהטת: חיפוש מסלול ברשת 0.25 מ' (blocked האמיתי), ואז הליכה אמיתית לאורכו — כמו שחקן שעוקף שולחן
+    H.nav = (x, z, r = 0.7) => {
+      const m = H.m(), p = m.pos(), g = 0.25, K = (i, j) => i + ',' + j, si = Math.round(p.x / g), sj = Math.round(p.z / g), Q = [[si, sj]], from = new Map([[K(si, sj), null]]);
+      let end = null;
+      for (let q = 0; q < Q.length && q < 60000; q++) { const [i, j] = Q[q]; if (Math.hypot(i * g - x, j * g - z) < r) { end = [i, j]; break; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = K(i + a, j + b); if (from.has(k) || m.blocked((i + a) * g, (j + b) * g)) continue; from.set(k, [i, j]); Q.push([i + a, j + b]); } }
+      if (!end) return { ok: false, at: { x: p.x, z: p.z }, to: [x, z] };
+      const pts = []; for (let c = end; c; c = from.get(K(...c))) pts.unshift([c[0] * g, c[1] * g]);
+      for (let i = 3; i < pts.length + 3; i += 3) { const [a, b] = pts[Math.min(i, pts.length - 1)], w = H.walkIn(a, b, 300, 0.3); if (!w.ok && Math.hypot(m.pos().x - a, m.pos().z - b) > 0.8) return { ...w, to: [a, b] }; }
+      return { ok: true };
+    };
     H.flow = (n) => {
       T.timing(true); T.takeTiming();
       for (let i = 0; i < n; i++) T.step(1);
@@ -156,14 +166,14 @@ try {
       const doorBefore = (m.doors().find((d) => d.id === 'shop-' + s.id) || {}).open;
       const r2 = H.walkIn(s.x, zDoor, 800, 0.5);
       const doorOpen = (m.doors().find((d) => d.id === 'shop-' + s.id) || {}).open;
-      const r3 = H.route([[c.x, s.front + sg * 2.6], [c.x, c.z]], false);
+      const r3 = H.nav(c.x, c.z);
       T.step(2);
       const act = m.nearAction(), prompt = H.prompt();
       T.input.tap('action'); T.step(2);
       const menu = m.menu(), open = H.choiceOpen();
       // לסגור (Esc דרך ה-api)
       T.api('ui').closeChoice(); T.step(2);
-      const back = H.route([[c.x, s.front + sg * 2.6], [s.x, zDoor], [s.x, zStreet]], false);
+      const back = H.nav(s.x, zStreet);
       out.push({ id: s.id, name: s.name, r1: r1.ok, r2: r2.ok, r3: r3.ok, at: r3.at || r3.to, doorBefore, doorOpen, act, prompt, open, menu, back: back.ok, backAt: back.at });
     }
     return out;
@@ -180,7 +190,7 @@ try {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan(), s = pl.shops.find((x) => x.id === 'books');
     T.api('economy').add(5000, 'test');
     m.walkTo(s.x, 29, 0);
-    const w = H.route([[s.x, s.front - 1.6], [s.counter.x, s.front - 2.6], [s.counter.x, s.counter.z]], false);
+    const w = H.nav(s.counter.x, s.counter.z);
     T.step(2); T.input.tap('action'); T.step(2);
     return { w, before: T.api('economy').money(), menu: m.menu(), bag: m.bag().length };
   });
@@ -193,7 +203,7 @@ try {
   const fish = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan(), s = pl.shops.find((x) => x.id === 'fishing');
     m.walkTo(s.x, 29, 0);
-    H.route([[s.x, s.front - 1.6], [s.counter.x, s.front - 2.6], [s.counter.x, s.counter.z]], false);
+    H.nav(s.counter.x, s.counter.z);
     T.step(2); T.input.tap('action'); T.step(2);
     return { menu: m.menu() };
   });
@@ -210,9 +220,9 @@ try {
     m.walkTo(-40, 29, -Math.PI / 2);
     res.deptWalk = H.route([[-44, 29], [-46, 32], [-50, 32]]);
     res.deptDoor = (m.doors().find((d) => d.id === 'dept') || {}).open;
-    res.deptWalk2 = H.walkIn(A['dept-clothes'].x, A['dept-clothes'].z, 1500, 0.6);
+    res.deptWalk2 = H.nav(A['dept-clothes'].x, A['dept-clothes'].z);
     res.clothes = tryAct('dept-clothes');
-    res.deptWalk3 = H.walkIn(A['dept-home'].x, A['dept-home'].z, 1500, 0.6);
+    res.deptWalk3 = H.nav(A['dept-home'].x, A['dept-home'].z);
     res.home = tryAct('dept-home');
     res.superWalk = H.route([[-50, 32], [-45, 32], [-43, 29], [43, 29], [45, 32], [50, 32], [A.super.x, A.super.z]]);
     res.superDoor = (m.doors().find((d) => d.id === 'super') || {}).open;
@@ -270,7 +280,7 @@ try {
     m.walkTo(-20, 25, Math.PI, 0, 1); T.input.hold('up'); T.step(120); T.input.release('up'); res.rail = m.pos().z < 26 && m.pos().lv === 1;
     // חנות עליונה: נכנסים, תפריט עם מחירים
     m.walkTo(-18, 24, 0, 0, 1); const a = m.actions().find((x) => x.id === 'shop-up-toys'); res.shop = !!a;
-    if (a) { const w = H.route([[-18, 20.5], [a.x, a.z]], false); T.step(2); res.near = m.nearAction(); T.input.tap('action'); T.step(2); const mm = m.menu(); res.menu = mm && mm.options.length; T.api('ui').closeChoice(); T.step(2); res.w = w.ok; }
+    if (a) { const w = H.nav(a.x, a.z); T.step(2); res.near = m.nearAction(); T.input.tap('action'); T.step(2); const mm = m.menu(); res.menu = mm && mm.options.length; T.api('ui').closeChoice(); T.step(2); res.w = w.ok; }
     // יורדים
     m.walkTo(8, 21.6, 0, 0, 1); T.input.hold('up'); let dn = false; for (let i = 0; i < 160 && !dn; i++) { T.step(10); dn = m.pos().lv === 0 && m.pos().z < 7.2; } T.input.release('up'); res.down = dn;
     m.walkTo(0, 30, 0, 0, 0); return res;
