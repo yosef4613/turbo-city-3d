@@ -308,8 +308,9 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
 // target — מאגר היעד שאליו יצויר (מפת סביבה): three מקמפל תוכנית אחרת לכל מרחב צבע/מיפוי טונים, אז מחממים מול היעד הנכון.
+//   lights — אורות אחרים מאלה שדולקים בקבוצה (המוסך: מספר הנורות הדלוקות משתנה לפי המקום), עם programsOnly — רק התוכניות.
 //   בלי target — הציור הרגיל למסך. extra — עצמים שמצוירים גם הם במקום (יוסף), מול האורות שלו.
-export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null } = {}) {
+export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null, lights: lit = null, programsOnly = false } = {}) {
   const R = ctx.api('render'), renderer = R && R.renderer ? R.renderer() : null, scene = R && R.scene ? R.scene() : null, cam = R && R.camera ? R.camera() : null;
   if (!renderer || !scene || !cam) return;
   const geos = new Map(), mats = new Map(), texs = new Set();
@@ -326,7 +327,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null 
   if (layer && !target) { const P = ctx.api('player'), pr = P && P.puppetMesh ? P.puppetMesh() : null; if (pr) look(pr); for (const x of extra || []) if (x) x.traverse(look); }
   // 1) מאגרים (עם target הם כבר עלו)
   if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
-  if (!target) for (const g of geos.keys()) {
+  if (!target && !programsOnly) for (const g of geos.keys()) {
     const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
     upScene.children.length = 0; upScene.children.push(m);
     const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
@@ -335,11 +336,11 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null 
     yield;
   }
   // 2) טקסטורות
-  if (!target) for (const t of texs) yield* textureOnce(renderer, t);
+  if (!target && !programsOnly) for (const t of texs) yield* textureOnce(renderer, t);
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)
   const c2 = cam.clone(false); c2.layers.set(layer);
   let ls = scene;
-  if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
+  if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; if (lit) ls.children.push(...lit); else group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
   for (const [o, m] of mats.values()) {
     const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
