@@ -588,7 +588,7 @@
     {"id": "late", "code": "clock_room", "at": {"x": 1935.5, "z": 1741.0}},
     {"id": "zal", "npc": "ss_zalman", "at": {"x": 1943.76, "z": 1738.31, "h": 1.512}, "steps": ["s1", "s11"]},
     {"id": "digi", "prop": {"kind": "digiclock", "label": "בקרוב: שעון חדש"}, "at": {"x": 1943.3, "z": 1733.93, "h": 1.512}, "if": ["!done", "@done:m06", "!sign", "!plaque"], "solid": [2.3, 0.8]},
-    {"id": "digi2", "prop": {"kind": "digiclock", "low": true}, "room": "cityhall", "in": "secretariat", "at": [17.4, -38.35, 3.1416], "if": "done"},
+    {"id": "digi2", "prop": {"kind": "digiclock", "low": true}, "room": "cityhall", "in": "secretariat", "storey": 1, "at": [17.4, -38.35, 3.1416], "if": "done"},
     {"id": "stop0", "prop": {"kind": "laststop", "time": "22:00", "sub": "לפי שעון המגדל"}, "at": {"x": 1944.6, "z": 1758.7, "h": 0}, "if": "!sign", "solid": [0.12, 0.12]},
     {"id": "stop1", "prop": {"kind": "laststop", "time": "22:07", "sub": "והוא מחכה"}, "at": {"x": 1944.6, "z": 1758.7, "h": 0}, "if": "sign", "solid": [0.12, 0.12]},
     {"id": "plaque", "prop": {"kind": "plaque", "brass": true, "w": 1.05, "h": 0.6, "lines": ["השעון הזה מאחר", "בשבע דקות. בכוונה.", "זלמן, שען"]}, "at": {"x": 1940.68, "z": 1743.3, "y": 7.4, "h": 1.512}, "if": "plaque"},
