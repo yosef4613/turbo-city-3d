@@ -396,16 +396,16 @@
      "type": "race",
      "hint": "הגע ראשון אל התורן של \"הנשר\"",
      "route": [
-      {"x": 860, "z": 1160, "approx": true, "near": "marina", "label": "מצוף 1"},
+      {"x": 800, "z": 1262, "approx": true, "near": "marina", "label": "מצוף 1"},
       {"x": 640, "z": 1760, "approx": true, "near": "island_bridge", "label": "מצוף 2"},
-      {"x": 700, "z": 2150, "approx": true, "near": "island_bridge", "label": "מצוף 3 — מזרחית לאי"},
+      {"x": 748, "z": 2230, "approx": true, "near": "island_bridge", "label": "מצוף 3 — מזרחית לאי"},
       {"x": 560, "z": 2450, "approx": true, "near": "shipwreck_site", "label": "מצוף 4"},
       "shipwreck_site"
      ],
      "laps": 1,
      "mustWin": true,
      "boat": "boat_motor",
-     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.3}],
+     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.5}],
      "onBehind": {
       "kind": "radio",
       "lines": [

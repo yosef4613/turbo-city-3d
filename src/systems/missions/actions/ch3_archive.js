@@ -6,7 +6,7 @@
 //     לשלושה מקומות במפת העיר, ובסוף ספר המבקרים.
 // כאן גם עזרי הציור (boxSet / quadSet / paintCanvas / drawCity) — ch3_blueprint.js משתמש בהם.
 import * as THREE from 'three';
-import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, D, smooth, headingOf, REAL } from './ch34_kit.js';
+import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, cine, D, smooth, headingOf, REAL } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
 import { readTime } from '../comms.js';
 
@@ -504,7 +504,9 @@ export function companionBack(E, was) { if (was) { try { E.api('npc').companion(
 // ---------- שלב ----------
 // יש חדר לארכיון? הדלת שלו רשומה בערכת החדרים (או api ישן של rooms)
 const roomDoor = (E) => { try { const K = roomsKit(E); return K && typeof K.door === 'function' ? K.door('archive') || null : null; } catch { return null; } };
-const insideAPI = (E) => { if (roomDoor(E)) return true; try { const R = E.api('rooms'); return !!R && typeof R.has === 'function' && R.has('archive') === true; } catch { return false; } };
+const insideAPI = (E) => !!roomDoor(E);
+// שם השלב הפנימי בחדר: בבדיקות "mini_" כדי ששחקן הבדיקה יפתור אותו
+const ROOM = () => (isTest() ? 'mini_room' : 'room');
 // השורות שעוד לא הוקלטו — הודעות טקסט (ביקורת 69)
 const MSG = new Set(['m11.15', 'm11.18', 'm11.19', 'm11.20', 'm11.21', 'm11.22']);
 const L = (s, M, E, ids, cb) => { const lines = linesOf(s, ...ids); if (!lines.length) { if (cb) cb(); return; } E.say(M, { kind: MSG.has(lines[0].id) ? 'msg' : 'scene', lines, npc: false }, cb); };
@@ -532,7 +534,7 @@ function goInside(M, s, st, E) {
   st.inside = true;
   cleanCine(st, E);
   dropSet();
-  st.phase = 'room';
+  st.phase = ROOM();
   st.req = null;
   M.dirty = true;
 }
@@ -542,8 +544,12 @@ function cleanCine(st, E) {
   hideYosef(E, false);
   if (st.locked) { lockPlayer(E, false); st.locked = false; }
   if (st.posed) { pose(E, null, { prop: null }); st.posed = false; }
-  if (st.overlay) { st.overlay.canvas.remove(); st.overlay.tex.dispose(); st.overlay = null; }
+  closeOverlay(st, E);
   st.introT = null;
+}
+function closeOverlay(st, E) {
+  if (st.overlay) { st.overlay.canvas.remove(); st.overlay.tex.dispose(); st.overlay = null; roomLock(E, false); }
+  if (st.cined) { st.cined = false; cine(false); }
 }
 const lock = (st, E) => { lockPlayer(E, true); st.locked = true; };
 const unlock = (st, E) => { if (st.locked) { lockPlayer(E, false); st.locked = false; } };
@@ -668,9 +674,12 @@ const matchPaint = (st, E) => { const cv = st.overlay || (SET && SET.match); if 
 function matchStart(M, s, st, E, k = 0) {
   st.phase = 'mini_match';
   st.m = { k, sel: 1, shake: 0, held: {}, h: newHelp() };
-  lock(st, E);
   if (st.inside) {
-    // בחדר: אותה מפה על המסך
+    // בחדר: סוגרים את דף היומן ופורסים את אותה מפה על המסך
+    const R = insideRoom(E);
+    try { if (R && R._sheet) R._sheet.close(true); } catch { /* */ }
+    roomLock(E, true);
+    cine(true); st.cined = true;
     const cv = paintCanvas(1024, 724, null);
     if (cv) {
       cv.canvas.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:min(78vw,900px);z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);pointer-events:none';
@@ -679,6 +688,7 @@ function matchStart(M, s, st, E, k = 0) {
       st.overlay = cv;
     }
   } else {
+    lock(st, E);
     const top = SET.gy + DESK.top;
     hideYosef(E, true);
     SET.mapPage.visible = true;
@@ -723,7 +733,7 @@ function tickMatch(M, s, st, E, dt) {
     m.done += dt;
     if (m.done > 1.2 && !m.said) {
       m.said = true;
-      if (st.inside) { if (st.overlay) { st.overlay.canvas.remove(); st.overlay.tex.dispose(); st.overlay = null; } unlock(st, E); st.phase = 'room'; st.pending++; L(s, M, E, ['m11.07', 'm11.08'], () => { st.pending--; }); M.dirty = true; return; }
+      if (st.inside) { closeOverlay(st, E); st.matched = true; st.phase = ROOM(); st.pending++; L(s, M, E, ['m11.07', 'm11.08'], () => { st.pending--; }); M.dirty = true; return; }
       SET.mapPage.visible = false;
       answerSeq(M, s, st, E);
     }
@@ -783,8 +793,31 @@ function endScene(M, s, st, E) {
 const ROOM_LINES = { enter: ['m11.18'], ships_empty: ['m11.19'], maps_card: ['m11.20'], logbook_found: ['m11.04', 'm11.05'], logbook_read: ['m11.06'], visitors_book: ['m11.09', 'm11.10', 'm11.11', 'm11.12'] };
 // כל פקודה לחדר עוברת כאן (צורת הקריאה תיקבע לפי ה-API של מכונה 62). בלי חדר — לא קורה כלום
 const roomsKit = (E) => { try { const C = E.api('city'); return C && typeof C.rooms === 'function' ? C.rooms() || null : null; } catch { return null; } };
-function roomCmd(E, id, data) { try { const K = roomsKit(E); if (K && typeof K.act === 'function') K.act('archive', id, data); else E.api('rooms').act('archive', id, data); } catch { /* */ } }
-const roomBegin = (E) => { roomCmd(E, 'm11_begin'); roomCmd(E, 'row_lights_auto', true); };
+const insideRoom = (E) => { const K = roomsKit(E); try { return K && typeof K.building === 'function' && K.building() === 'archive' && K.R ? K.R() : null; } catch { return null; } };
+function roomCmd(E, id, data) { const R = insideRoom(E); try { if (R && R.command) R.command(id, data); } catch { /* */ } }
+// החדר זוכר את מצב החיפוש בעצמו, וכל אירוע נשלח פעם אחת. בכניסה הראשונה של השלב מתחילים מחדש ומשלימים את מה שכבר
+// קרה (טעינה); בכניסה חוזרת באותו שלב — לא נוגעים, כדי לא לאבד את מה שנמצא
+function roomEnter(st, R) {
+  try {
+    if (st.begun && R.arch && R.arch.find && R.arch.find.active) return;
+    st.begun = true;
+    R.command('m11_begin');
+    R.command('row_lights_auto', true);
+    const g = st.got, f = R.arch && R.arch.find;
+    if (!f) return;
+    if (g.ships_empty) f.ships = true;
+    if (g.maps_card) f.maps = true;
+    if (g.logbook_read) Object.assign(f, { found: true, carrying: false, placed: true, read: true, page: 4, visitors: !!g.visitors_book });
+    else if (g.logbook_found) Object.assign(f, { found: true, carrying: true });
+  } catch (e) { console.warn('m11: החדר לא קיבל את הפקודה', e && e.message); }
+}
+// יציאה מהשלב: בתוך החדר — m11_end; מבחוץ — מכבים את החיפוש בזיכרון של החדר
+function roomLeave(st, E) {
+  if (st.offEnter) { try { st.offEnter(); } catch { /* */ } st.offEnter = null; }
+  if (insideRoom(E)) { roomCmd(E, 'logbook_line', null); roomCmd(E, 'm11_end'); return; }
+  try { const K = roomsKit(E), mem = K && K.mem && K.mem('archive'); if (mem && mem.state && mem.state.find) mem.state.find.active = false; } catch { /* */ }
+}
+const roomLock = (E, on) => { const R = insideRoom(E); if (R) R.locked = on; };
 function roomSay(M, s, st, E, id) {
   if (st.got[id]) return;
   st.got[id] = true;
@@ -797,7 +830,7 @@ function roomSay(M, s, st, E, id) {
 }
 function roomEvent(M, s, st, E, id) {
   if (!ROOM_LINES[id]) return;
-  if (id === 'visitors_book' && !st.got.logbook_read) { st.visEarly = true; return; }
+  if (id === 'visitors_book' && !st.matched) { st.visEarly = true; return; }
   // מי שהלך ישר למתכונים: בלי השורות של "ספינות" ו"מפות" גם אם האירועים יגיעו אחר כך
   if ((id === 'ships_empty' || id === 'maps_card') && (st.got.logbook_found || st.got.logbook_read)) return;
   if (id !== 'enter') st.got.enter = true;
@@ -842,13 +875,16 @@ export const HANDLERS = {
       return { at, comp: st.comp, checked: SET ? SET.cabs.filter((c) => c.checked && c.id !== 'recipes').map((c) => c.i) : [], checks: st.checks, hinted: !!st.hinted, k: st.m ? st.m.k : 0, got: Object.keys(st.got || {}) };
     },
     restore(M, s, st, E, data) {
-      roomBegin(E); // האירועים של החדר מגיעים פעם אחת — מה שכבר קרה נשמר אצלנו
       if (!data) return;
       st.comp = st.comp || !!data.comp;
       const got = data.got || [];
       if (st.inside || got.includes('enter')) {
         if (!st.inside) goInside(M, s, st, E);
         for (const id of got) st.got[id] = true;
+        st.begun = false;
+        const R = insideRoom(E);
+        if (R) roomEnter(st, R); // שמורים בתוך החדר: מסנכרנים אותו
+        st.matched = !!st.got.logbook_read && data.k >= 3;
         if (st.got.visitors_book) st.finished = true;
         else if (st.got.logbook_read) { if (data.k < 3) matchStart(M, s, st, E, data.k | 0); else st.m = { k: 3, sel: 0, held: {}, done: 0 }; }
         return;
@@ -867,9 +903,14 @@ export const HANDLERS = {
     },
     enter(M, s, st, E) {
       Object.assign(st, { got: {}, pending: 0, closing: [], checks: 0, idle: 0, inside: false, wait: 0, hiT: -1 });
-      roomBegin(E);
       st.comp = companionAway(E);
-      if (insideAPI(E)) { dropSet(); st.inside = true; st.phase = 'room'; st.req = null; return; }
+      if (insideAPI(E)) {
+        // יש חדר: נכנסים בהליכה דרך הדלת, בלי כפתור; בחוץ אין ארונות
+        dropSet(); st.inside = true; st.phase = ROOM(); st.req = null;
+        const K = roomsKit(E);
+        if (K.onEnter) st.offEnter = K.onEnter('archive', (R) => roomEnter(st, R));
+        return;
+      }
       goOutside(M, s, st, E);
       st.intro = true;
     },
@@ -886,7 +927,7 @@ export const HANDLERS = {
         if (st.got.enter && !st.got.logbook_found && !st.got.logbook_read && !st.hinted) { st.idle += dt; if (st.idle > 40) { st.hinted = true; L(s, M, E, ['m11.21']); } }
         // החדר לא נפתח (לא נטען): אחרי חצי דקה ליד הדלת — החיפוש בחוץ
         if (!st.got.enter) { if (D(E.pos(), roomDoor(E) || ROOM_DOOR) < 6) st.wait += dt; if (st.wait > 30) goOutside(M, s, st, E); }
-        if (st.visEarly && st.got.logbook_read && st.pending <= 0) { st.visEarly = false; roomSay(M, s, st, E, 'visitors_book'); }
+        if (st.visEarly && st.matched && st.pending <= 0) { st.visEarly = false; roomSay(M, s, st, E, 'visitors_book'); }
         return st.finished && st.pending <= 0 ? 'done' : null;
       }
       if (!SET) { cleanCine(st, E); buildSet(E); st.phase = 'mini_search'; }
@@ -954,6 +995,15 @@ export const HANDLERS = {
     },
     manual(M, s, st, E, name) {
       if (name !== 'solve' || !isTest()) return false;
+      if (st.phase === 'mini_room') {
+        const K = roomsKit(E), R = insideRoom(E);
+        if (!R) { K.enter('archive', { force: true }); return true; }
+        if (R._sheet) { R._sheet.close(true); return true; }
+        const f = R.arch.find, id = !f.found ? (!f.ships ? 'shelf_ships' : !f.maps ? 'map_table' : 'shelf_recipes') : f.carrying ? 'read' : f.read && st.matched ? 'guest_book' : null;
+        const q = id && K.actions().find((x) => x.id === id);
+        if (q) { K.walkTo(q.x, q.z, 0, q.storey); K.run(id); }
+        return true;
+      }
       if (st.phase === 'mini_match') {
         if (st.m.k >= 3) return false;
         st.m.sel = PLACES.findIndex((p) => p.id === ANSWER[st.m.k]);
@@ -987,7 +1037,7 @@ export const HANDLERS = {
       cleanCine(st, E);
       st.hiT = -1;
       dropSet();
-      roomCmd(E, 'm11_end');
+      roomLeave(st, E);
       companionBack(E, st.comp);
     },
   },

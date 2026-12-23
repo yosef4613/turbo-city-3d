@@ -70,8 +70,6 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     if (a.intro) { T.step(20); continue; }
-    // מיני־משחק (שלבי הפרקים): phase שמתחיל ב-mini — השלב פותר את עצמו לבדיקה
-    if (/^mini/.test(a.phase || '') && !a.need) { M.trigger('solve'); T.step(15); continue; }
     if (a.need === 'foot') { P.exit(); T.step(2); continue; }
     if (a.need === 'role' || a.need === 'vehicle') {
       let vid = a.needVid;
@@ -87,14 +85,19 @@ window.__solveMission = function solveMission(id, opts) {
     }
     // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
     if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
+    // הפעולות של הפרקים (רדיו, צופר, החזקה): כמו שחקן
+    if (/^R — /.test(a.objective)) { T.step(10); T.input.tap('radio'); T.step(10); continue; }
+    if (/^H — /.test(a.objective)) { T.input.hold('horn'); T.step(4); T.input.release('horn'); T.step(4); continue; }
     const tg = a.target;
-    // מיני־משחק של שלב (המנוף, ההתכופפות…): השלב פותר את עצמו
-    if (/^mini/.test(a.phase || '')) { M.trigger('solve'); T.step(10); continue; }
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
         if (a.phase === 'walk' && tg) { P.teleport(tg.x + 1.6, tg.z, 0); T.step(3); break; } // ניגשים אל הדמות
         T.step(15);
+        break;
+      case 'garage_build': // לוחצים פעם אחת ונותנים לפעולה להיגמר (לחיצה חוזרת מאפסת את מפתח המומנט)
+        if (tg) { tp(tg); T.step(20); }
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(300); } else T.step(30);
         break;
       case 'wait_time':
         if (tg) { tp(tg); T.step(3); } else if (/G — /.test(a.objective)) { T.input.tap('mission'); T.step(3); } else T.step(30);
@@ -189,6 +192,7 @@ window.__solveMission = function solveMission(id, opts) {
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
         break;
       default:
+        if (/^F — /.test(a.objective) && same > 1) { M.trigger('interact'); T.step(12); break; }
         if (tg) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
           if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }

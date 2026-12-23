@@ -170,7 +170,9 @@ async function boot() {
   // באמצע נסיעה
   loading.set(P2, 'מכין את הציור…');
   const tPre = performance.now();
-  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2)));
+  // הפס זז לפי מספר השיידרים שהתקמפלו. בכרטיס חלש בפעם הראשונה (המטמון של הדפדפן ריק) זה ארוך — אומרים את זה לשחקן
+  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2),
+    performance.now() - tPre > 6000 ? 'מכין את הציור… בפעם הראשונה זה לוקח קצת יותר' : undefined));
   const prewarmMs = performance.now() - tPre;
 
   const loop = createLoop({
@@ -178,14 +180,18 @@ async function boot() {
     budgeted: TEST && !SYNC,
     update(dt) {
       clock.catchUp = loop.stats.stepLeft > 0;
-      if (!engine.paused) clock.advance(dt);
-      systems.update(dt, engine.paused);
+      // r4-stall-doors: מסך מעבר אטום (core/interior_overlay.js) — צעד אחד לפריים, בלי "להשלים" זמן: הזמן הולך לבנייה
+      // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
+      const cov = engine.covered && !SYNC;
+      if (cov && clock.catchUp) return;
+      if (!engine.paused && !cov) clock.advance(dt);
+      systems.update(dt, engine.paused, cov);
       input.endStep();
     },
     frame(alpha, real) {
       if (bb) bb.begin(loop.stats.simMs);
       if (diag) diag.beginFrame();
-      systems.frame(alpha, real);
+      systems.frame(alpha, real, engine.covered && !SYNC);
       if (diag) diag.frame(real);
     },
     // בסוף הפריים: עבודה דחויה בזמן שנשאר (frameStart — תחילת הפריים, לפני הסימולציה). בבדיקה — הכול, דטרמיניסטי

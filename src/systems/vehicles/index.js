@@ -361,7 +361,7 @@ export default function create() {
     const v = {
       id, type: id0, info, driver: normDriver(opts.driver || 'none'), color, livery: opts.livery || null, plate: opts.plate || null,
       controls: { ...ZERO }, damage: 0, destroyed: false, dents: [], upg: { engine: 0, brakes: 0, grip: 0, nitro: 0 },
-      sleep: false, still: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
+      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
@@ -369,6 +369,7 @@ export default function create() {
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
+      _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5,
     };
     v._lh = Number(pose.heading) || 0; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
@@ -604,6 +605,8 @@ export default function create() {
       }
       return out;
     },
+    // אדים ממכסה המנוע (הטנדר של זאב, m01) — מראה בלבד, בלי נזק
+    setSteam(id, on) { const v = list.get(id); if (v) v.steam = on ? 1 : 0; return !!v; },
     // פתיחת דלת קדמית (0..1) — לאנימציית הכניסה/היציאה של player
     setDoor(id, side, amount) {
       const v = list.get(id);
@@ -628,7 +631,7 @@ export default function create() {
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
       const G = geomsFor(v.type, false);
       // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
-      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : info.id === 'tow' ? 1.5 : 1.0;
+      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : (info.base || info.id) === 'tow' ? 1.5 : 1.0;
       const big = info.kind !== 'car' || info.h > 2.2;
       const y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1;
       const z = d - L / 2;
@@ -731,11 +734,13 @@ export default function create() {
     let n = 0;
     for (let i = 0; i < cand.length; i++) {
       const v = cand[i];
-      const full = !v.sleep && n < fullN && v._d2 < fullR * fullR;
+      // r4: רכב שנפגע עכשיו (knockT) נשאר בפיזיקה מלאה עד שנרגע — בפשוטה (קינמטית) הדחיפה הצידה נמחקת, והרכב החונה כמעט לא זז
+      const full = !v.sleep && (v.knockT > simT || (n < fullN && v._d2 < fullR * fullR));
       if (full) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
+  const KNOCK_T = 3; // שנ' בפיזיקה מלאה אחרי התנגשות רכב ברכב
   const _cand = [];
   const _ppos = {};
   // r6-cpu: מחזירים -1/1 (מספר שלם) — הפרש של מספרים עשרוניים הוקצה כ"קופסה" בכל השוואה של המיון
@@ -854,7 +859,11 @@ export default function create() {
           if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
           const dv = collidePair(v, o, E);
           if (dv > 0 && o.sleep) wake(o);
-          if (o.tier === 'simple' || o.sleep) { if (dv > 0) o.tier = 'full'; }
+          if (dv > 1) {
+            if (o.tier === 'simple') setTier(o, 'full');
+            if (v.tier === 'simple') setTier(v, 'full');
+            o.knockT = v.knockT = simT + KNOCK_T;
+          } else if (o.tier === 'simple' && dv > 0) o.tier = 'full';
         }
       }
     }
@@ -905,6 +914,24 @@ export default function create() {
   }
 
   // ---------- ציור ----------
+  // הכביש מצויר 10 ס"מ מעל קרקע הפיזיקה (city/roads.js ROAD_LIFT) — בלי הפיצוי הזה כל רכב בעיר "טובע" ורואים חצי גלגל.
+  // רק הציור מורם (הפיזיקה, המיקום ב-API וההתנגשויות — כמו קודם). הבדיקה "על כביש?" רק אחרי שהרכב זז 1.5 מ' (רחוק — 6 מ').
+  const ROAD_LIFT = 0.1;
+  let liftK = 0.1;
+  function roadLift(v, x, z) {
+    if (v.info.kind === 'boat' || testMode) return 0;
+    const dx = x - v._upX, dz = z - v._upZ, m = v._d2 > 6400 ? 36 : 2.25;
+    if (v._upT < 0 || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
+      const first = v._upT < 0;
+      const C = ctx.api('city');
+      let on = false;
+      try { on = !!(C && C.onRoad && C.onRoad(x, z)) && !(tg && tg.inside(x, z)); } catch { /* העיר עוד לא מוכנה */ }
+      v._upX = x; v._upZ = z; v._upT = on ? ROAD_LIFT : 0;
+      if (first) v._up = v._upT;
+    }
+    v._up += (v._upT - v._up) * liftK;
+    return v._up;
+  }
   function applyFrame(v, alpha) {
     const vis = v.vis;
     if (!vis) return;
@@ -912,6 +939,7 @@ export default function create() {
     const q = _q.copy(v.prevQ).slerp(v.q, alpha);
     const o = originOf(v, _w, p, q);
     vis.grp.position.copy(o);
+    vis.grp.position.y += roadLift(v, o.x, o.z);
     vis.grp.quaternion.copy(q);
   }
 
@@ -920,6 +948,7 @@ export default function create() {
     const cam = R && R.camera();
     const dtR = Math.min(0.1, real || 1 / 60);
     realT += dtR;
+    liftK = Math.min(1, dtR * 7);
     frameNo++;
     flameMaterial().uniforms.uT.value = realT % 1000;
     if (cam) {
@@ -1078,14 +1107,14 @@ export default function create() {
       } else w.skidLast = null;
     }
     // עשן נזק ואש: עשן בהיר מ-0.6, עשן כהה מ-0.85, אש — רק כשהרכב הושבת
-    if (v.damage > 0.6 || v.destroyed) {
+    if (v.damage > 0.6 || v.destroyed || v.steam > 0) {
       const front = info.kind === 'boat' ? 0 : -info.len / 2 + (info.kind === 'car' ? info.d.hood * 0.45 : 0.8);
       const hy = info.kind === 'car' ? info.d.nose + 0.05 : info.h * 0.6;
       _p.set(0, hy, front).applyMatrix4(M);
       const heavy = v.damage > 0.85 || v.destroyed;
       const n = poissonish((heavy ? 22 : 9) * dt, v);
       for (let k = 0; k < n; k++) {
-        const c = heavy ? 0.12 : 0.55;
+        const c = heavy ? 0.12 : v.steam > 0 ? 0.92 : 0.55;
         fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.6 + v.vel.x * 0.4, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 0.6 + v.vel.z * 0.4, life: 0, max: 2.5 + Math.random() * 1.5, s0: 0.3, s1: heavy ? 3.2 : 2.2, a0: heavy ? 0.6 : 0.38, rot: Math.random() * 6, vr: (Math.random() - 0.5), r: c, g: c, b: c * 1.05, seed: Math.random(), drag: 0.6, lift: 0.5 });
       }
       if (v.destroyed) {

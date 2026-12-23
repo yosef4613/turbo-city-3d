@@ -452,7 +452,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
         spot.position.copy(lampW);
         spot.target.position.set(H.sx, H.sy, H.sz);
         spot.angle = Math.atan2(H.sr * 1.05, len);
-        spot.intensity = 9000 * night;
+        spot.intensity = 260 * night; // היה 9,000: פי 25 מאור השמש — הקרקע, הרכב ויוסף נשרפו ללבן (דיווח של מכונה 67)
         spot.target.updateMatrixWorld();
       }
     }

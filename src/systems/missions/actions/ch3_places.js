@@ -145,7 +145,10 @@ function material() {
   MAT.name = 'ch3-places';
   return MAT;
 }
-export { material as placesMaterial, ATLAS };
+// חומרים לחפצי הרגע, מאותן הגדרות של התפאורה — אותה תוכנית שיידר, בלי קומפילציה באמצע משחק. לגאומטריה צריך צבעי קודקוד (whiten)
+export const litLike = (tex) => { const m = material().clone(); m.map = m.emissiveMap = tex; m.emissiveIntensity = 0; return m; };
+export const glowLike = (tex) => { const m = smokeMat().clone(); m.map = tex; return m; };
+export function whiten(g, n) { g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * n).fill(1), n)); return g; }
 function smokeMat() {
   if (SMOKE) return SMOKE;
   const c = document.createElement('canvas'); c.width = c.height = 64;

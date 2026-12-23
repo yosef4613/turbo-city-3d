@@ -1,13 +1,14 @@
 /* ===== src/systems/audio/seq.js — נגן של תוכנית מדוברת: רצף קטעים מוקלטים (פודקאסט, פינה, שיחה, מהדורה) — r8 =====
    - כל קטע נאמר דרך voices.say בערוץ הרדיו (o.say), עם ההקלטה עצמה (buf) — נטענת בלי מטמון (o.load), והקטע הבא נטען מראש.
-   - עצירה והמשך (pause / resume) — מאותה נקודה (פחות שנייה): מבזק, יציאה מהרכב, החלפת תחנה. ההמשך — say עם offset.
-   - שיחה נכנסת (o.busy) קוטעת את הקטע (voices מפסיק את ערוץ הרדיו) — מחכים לסוף השיחה וממשיכים מאותה נקודה (פחות שנייה וחצי).
+   - עצירה והמשך (pause / resume): voices מסיים את המשפט / המילה ומחזיר את תחילת המשפט הבא — משם ממשיכים (say עם offset), בלי לחזור על מה שנאמר.
+   - שיחה נכנסת: voices מחזיק את הקטע וממשיך אותו לבד אחרי השיחה (סבב 4) — כאן רק לא "מוותרים" עליו בינתיים (o.alive).
    - בלי שמע (בדיקות ?test, אין WebAudio) — "שקט": אותו רצף, לפי זמן משוער לכל קטע (o.est), בלי הקלטה.
    - קטע שלא נטען / לא התחיל — end('fail'); הכול נאמר — end('done'). ===== */
 
 /**
  * createSeq(o) — o: { audio() → יש שמע (צריך הקלטות), now(audio) → שניות (שעון השמע / שעון המשחק), load(part) → Promise<AudioBuffer|null>,
- *   est(part) → שניות (בלי שמע), say(part, offset, dur) → voiceId | null, stopVoice(id), busy() → שיחה / משימה מדברת, onEnd(why), onPart(part, i) }
+ *   est(part) → שניות (בלי שמע), say(part, offset, dur) → voiceId | null, stopVoice(id, how) → מאיפה להמשיך | null,
+ *   alive(id) → הקול עוד חי, at(id) → המקום בהקלטה (שנ׳) | null, busy() → שיחה / משימה מדברת, onEnd(why), onPart(part, i) }
  * part: { key, text, char, … } (buf נשמר עליו בזמן הנגינה)
  */
 export function createSeq(o) {
@@ -21,9 +22,10 @@ export function createSeq(o) {
     o.onEnd && o.onEnd(why);
   }
   function load(p) {
-    if (p.buf || p.loading) return p.loading || Promise.resolve(p.buf);
-    p.loading = Promise.resolve().then(() => o.load(p)).catch(() => null).then((b) => { p.loading = null; if (b) p.buf = b; return b; });
-    return p.loading;
+    if (p.buf) return Promise.resolve(p.buf);
+    if (p.loading) return p.loading.then((b) => { p.loading = null; if (b) p.buf = b; return b; });   // כבר נטען (prime)
+    const w = p.loading = Promise.resolve().then(() => o.load(p)).catch(() => null).then((b) => { p.loading = null; if (b) p.buf = b; return b; });
+    return w;
   }
   function startPart() {
     if (!S.parts) return;
@@ -39,7 +41,8 @@ export function createSeq(o) {
     }
     S.loading = null;
     const full = S.audio ? p.buf.duration : Math.max(0.5, +o.est(p) || 1);
-    const off = Math.max(0, Math.min(S.off, full - 0.5));
+    if (S.off > full - 0.4 && S.off > 0) { nextPart(); return; }   // נעצרנו ממש בסוף הקטע — הבא
+    const off = Math.max(0, S.off);
     S.off = off; S.dur = full;
     let v = null;
     try { v = o.say(p, off, full - off); } catch (e) { v = null; }
@@ -55,26 +58,32 @@ export function createSeq(o) {
     S.i++; S.off = 0;
     startPart();
   }
-  const posNow = () => S.off + (S.started != null ? Math.max(0, now() - S.started) : 0);
+  const posNow = () => {
+    const p = S.voice && S.started != null && o.at ? o.at(S.voice) : null;
+    return p != null ? p : S.off + (S.started != null ? Math.max(0, now() - S.started) : 0);
+  };
 
   return {
+    /** טעינה מראש (בזמן שהשדרן עוד מדבר) — כדי שלא יהיה שקט לפני הקטע הראשון */
+    prime(part) { if (part && o.audio()) load(part); return part; },
     /** parts — הקטעים; i0 / off — מאיפה להתחיל (המשך של פודקאסט שנעצר) */
     play(parts, i0, off) {
       if (S.parts) { const v = S.voice; S.voice = null; if (v) try { o.stopVoice(v); } catch (e) { /* */ } }
       S.gen++;
-      S.parts = (parts || []).map((p) => ({ ...p, buf: null, loading: null }));
+      S.parts = (parts || []).map((p) => ({ ...p, buf: p.buf || null, loading: p.loading || null }));
       S.i = Math.max(0, Math.min(S.parts.length, i0 | 0)); S.off = Math.max(0, +off || 0); S.paused = false; S.call = null;
       if (!S.parts.length) { S.parts = null; o.onEnd && o.onEnd('done'); return; }
       startPart();
     },
-    /** עוצרים באמצע (מבזק / יציאה מהרכב / תחנה אחרת) — ממשיכים ב-resume מאותה נקודה, שנייה אחורה */
-    pause() {
+    /** עוצרים באמצע (how: 'sentence' — מבזק: עד סוף המשפט; 'word' — יציאה מהרכב / תחנה אחרת) — ב-resume ממשיכים מתחילת המשפט הבא */
+    pause(how) {
       if (!S.parts || S.paused) return false;
       const pos = S.call ? S.call.pos : posNow();
       S.paused = true; S.call = null;
-      S.off = Math.max(0, pos - (S.voice && S.started != null ? 1 : 0));
-      const v = S.voice; S.voice = null; S.started = null;
-      if (v) try { o.stopVoice(v); } catch (e) { /* */ }
+      const v = S.voice, heard = S.started != null; S.voice = null; S.started = null;
+      let r = null;
+      if (v) try { r = o.stopVoice(v, how || 'word'); } catch (e) { /* */ }
+      S.off = Math.max(0, heard && Number.isFinite(r) ? r : pos);
       return true;
     },
     resume() {
@@ -96,12 +105,13 @@ export function createSeq(o) {
       S.started = now();
       if (dur > 0) S.until = S.started + dur + 2;
     },
-    voiceEnd(id) {
+    voiceEnd(id, e) {
       if (!id || id !== S.voice) return;
+      const at = e && e.cut && Number.isFinite(e.at) ? e.at : null;   // נעצר מבחוץ — ממשיכים מתחילת המשפט הבא
       const pos = posNow(), heard = S.started != null;
       S.voice = null; S.started = null;
       // שיחה נכנסת קטעה את הקטע באמצע — ממשיכים אחריה מאותה נקודה
-      if (heard && o.busy() && pos < S.dur - 0.7) { S.call = { pos: Math.max(0, pos - 1.5) }; return; }
+      if (heard && (at != null || o.busy()) && pos < S.dur - 0.7) { S.call = { pos: at != null ? at : Math.max(0, pos) }; return; }
       nextPart();
     },
     /** כל ~250 מ"ש: סוף שיחה → המשך; קטע שלא התחיל / לא נגמר בזמן → הלאה */
@@ -109,6 +119,7 @@ export function createSeq(o) {
       if (!S.parts || S.paused) return;
       if (S.call) { if (!o.busy()) { S.off = S.call.pos; S.call = null; startPart(); } return; }
       if (S.voice && now() > S.until) {
+        if (o.alive && o.alive(S.voice)) { S.until = now() + 1; return; }   // מחכה לסוף שיחה / מוחזק / עוד מדבר — לא מוותרים עליו
         if (S.started == null && o.busy() && now() - S.wait0 < 60) { S.until = now() + 1; return; }   // שיחה — הקטע מחכה לסופה
         const v = S.voice; S.voice = null;
         try { o.stopVoice(v); } catch (e) { /* */ }
