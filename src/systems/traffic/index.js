@@ -493,7 +493,7 @@ export default function create() {
   const portObstacle = (ref, x, z, h, v, len, w) => addObstacle(ref, x, z, h, v, len, w, null);
   function buildObstacles() {
     clearPseudos();
-    if (transit && transit.port) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף
+    if (transit && transit.port && (focus.x - 1300) ** 2 + (focus.z - 3033) ** 2 < 420 * 420) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף
     if (!focus.ok) return;
     if (focus.mode === 'drive' && focus.vid) {
       const sp = focus.spec || FALLBACK_DIMS;
@@ -775,7 +775,7 @@ export default function create() {
       const dx = a.x - focus.x, dz = a.z - focus.z, d2 = dx * dx + dz * dz;
       // היסטרזיס: גבול הדרגה זז 10 מ' לכיוון הדרגה הנוכחית
       let k = 1;
-      if (a.owner === 'traffic' && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
+      if ((a.owner === 'traffic' || a.owner === 'port') && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
         const hn = a.tierK === 1 ? TIER.hyst : -TIER.hyst, hm = a.tierK <= TIER.midK ? TIER.hyst : -TIER.hyst;
         const n = TIER.near + hn, m = TIER.mid + hm;
         k = d2 < n * n ? 1 : d2 < m * m ? TIER.midK : farK;
@@ -1246,7 +1246,7 @@ export default function create() {
     frame(alpha, real) {
       // השכבה הרחוקה (farcars.js, קריאת ציור אחת): רכבים רחוקים במקום הרכב המלא (אחרי frame של vehicles — היא קודמת
       // לנו בסדר המערכות), ובתוך transit.frame — קרונות ואוניות רחוקים; end סוגר את הפריים
-      if (farCars) { farCars.begin(); farCars.cars(agents); }
+      if (farCars) { farCars.begin(); farCars.cars(agents); if (transit && transit.port) farCars.cars(transit.port.road.yardCars()); }
       if (heads) heads.frame(focus, real);
       if (fire) fire.frame();
       if (transit) transit.frame(alpha, real, focus);

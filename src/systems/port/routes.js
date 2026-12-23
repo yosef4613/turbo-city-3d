@@ -7,7 +7,7 @@ import { TB } from '../../shared/bigbridges.js';
 
 const gz = TB.zc;
 export const CRANE_BERTH = { x: 1182, z: 2700, h: 0 };          // קו העגינה מול ארבעת העגורנים
-export const SOUTH_QUAY = { x: 1192.6, zN: 2882 };                 // קו הפגושים (פני הרציף ב-x=1194 — city/portquay.js), והקצה הצפוני ביותר של אונייה שם
+export const SOUTH_QUAY = { x: 1193, zN: 2882 };                 // קו הפגושים (פני הרציף ב-x=1194 — city/portquay.js), והקצה הצפוני ביותר של אונייה שם
 export const SPOTS = {                                           // המעגנים: מרכז האונייה (מפנה מזרחה, אל הגשר)
   crane: [[745, 2948]],
   south: [[500, 2994], [270, 2994]],
