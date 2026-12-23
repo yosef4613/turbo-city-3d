@@ -118,7 +118,7 @@ const CASES = [
     id: 'm18', title: 'ההוכחות מיעקב, לרכב, ולידיים של אלון',
     actions: [['receive', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']],
     stops: [
-      { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') ? '' : 'התיק לא ביד של יעקב') },
+      { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') || r.phase === 'port' ? '' : 'התיק לא ביד של יעקב') }, // עם חדרים: ההוכחות במשרד, לא בשער
       { step: 'm18.s4', phase: 'place', wait: 90, shot: 'm18_evidence_to_alon', check: (r) => (r.hand === 'briefcase' ? '' : 'התיק לא ביד') },
     ],
   },
@@ -216,12 +216,13 @@ try {
     const forcedStops = [];
     await page.setViewportSize({ width: 960, height: 540 });
     for (const S of C.stops) {
-      const r = await page.evaluate(({ id, S }) => {
+      const r = await page.evaluate(async ({ id, S }) => {
         const T = window.__TC3D, M = T.api('missions');
-        const res = window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
+        const res = await window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
         const at = M.active();
         if (S.hold) { M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
         const st = M.realState();
+        st.phase = at && at.phase;
         return { solved: res.ok, steps: res.steps, forced: res.forced || [], at: at && at.stepId + '|' + (at.phase || ''), state: st, log: st.log || [] };
       }, { id: C.id, S: { phase: S.phase, step: S.step, hold: S.hold, wait: S.wait } });
       keys.push(...(r.steps || []));
@@ -232,9 +233,9 @@ try {
     }
     // סוף המשימה בלי צילומים — בחלון קטן (כל צעד מצייר פריים; בציור בתוכנה זה היקר)
     await page.setViewportSize({ width: 192, height: 108 });
-    const fin = await page.evaluate(({ id, seq0 }) => {
+    const fin = await page.evaluate(async ({ id, seq0 }) => {
       const T = window.__TC3D, M = T.api('missions');
-      const r = window.__solveMission(id, { noStart: true });
+      const r = await window.__solveMission(id, { noStart: true });
       T.step(30);
       const ev = (M.realState().hist || []).filter((e) => e.n > seq0 && e.id === id).map((e) => [e.action, e.prop]);
       // מה שנשאר בעולם אחרי המשימה (השלט על הקיר)
