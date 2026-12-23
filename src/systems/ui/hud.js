@@ -363,9 +363,11 @@ export function createHud(U) {
   }
 
   let mmLast = '';
+  const cops = []; // רשומות קבועות שהמשטרה ממלאת (police.blips)
   function drawMinimap(force) {
+    const nCops = U.policeBlips ? U.policeBlips(cops) : 0;
     const marks = U.allMarkers(); // r6-cpu: פעם אחת לציור (היה פעמיים)
-    const mk = Math.round(S.x * 4) + ':' + Math.round(S.z * 4) + ':' + Math.round(S.headS * 400) + ':' + Math.round(S.scale * 1000) + ':' + S.offN + ':' + marks.length + ':' + (U.gpsRoute() ? 1 : 0) + ':' + (S.search ? Math.round(performance.now() / 300) : 0);
+    const mk = Math.round(S.x * 4) + ':' + Math.round(S.z * 4) + ':' + Math.round(S.headS * 400) + ':' + Math.round(S.scale * 1000) + ':' + S.offN + ':' + marks.length + ':' + (U.gpsRoute() ? 1 : 0) + ':' + (S.search ? Math.round(performance.now() / 300) : 0) + ':' + (nCops ? Math.round(performance.now() / 100) : 0);
     if (!force && mk === mmLast) return;
     mmLast = mk;
     const g = mm.g, c = MM / 2, R = c - 2;
@@ -412,6 +414,17 @@ export function createHud(U) {
     for (let i = 0; i < 4; i++) {
       const a = rot - Math.PI / 2 + (i * Math.PI) / 2;
       g.drawImage(compSpr[i], c + Math.cos(a) * (R - 7) - 10, c + Math.sin(a) * (R - 7) - 10, 20, 20);
+    }
+    // במרדף: הניידות — נקודות אדום/כחול. קרובות מחוץ לעיגול — קטנות על השפה (מאיפה הן באות)
+    if (nCops) {
+      const cr = Math.cos(rot), sr = Math.sin(rot), blink = Math.sin(performance.now() / 160) > 0;
+      g.lineWidth = 1.5; g.strokeStyle = tok['tc-ink'];
+      for (let i = 0; i < nCops; i++) {
+        const dx = (cops[i].x - S.x) * S.scale, dz = (cops[i].z - S.z) * S.scale;
+        const d = Math.hypot(dx, dz), edge = d > R - 8, k = edge ? (R - 8) / d : 1;
+        g.fillStyle = (i & 1) === (blink ? 1 : 0) ? tok['tc-red'] : tok['ui-police-blue'];
+        g.beginPath(); g.arc(c + (dx * cr - dz * sr) * k, c + (dx * sr + dz * cr) * k, edge ? 3.5 : 5, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
     }
     // סמנים ויעד: בתוך העיגול — במקום; מחוץ — על השפה
     for (const m of marks) {
