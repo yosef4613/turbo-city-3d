@@ -216,6 +216,7 @@ export default function createPlayer() {
     const v = id && V().get(id);
     if (!v) return false;
     if (state === 'drive' && vid === id) return true;
+    foot.pace = 1;
     if (state === 'drive' || state === 'enter') return false;
     const fromExit = state === 'exit';
     const d = Math.hypot(v.x - foot.x, v.z - foot.z);
@@ -412,6 +413,8 @@ export default function createPlayer() {
       return true;
     },
     action: () => (act.want ? act.kind : null),
+    // קצב ההליכה: 1 רגיל, 0.55 במים עד הברכיים (missions/actions/ch5_storm.js). כניסה לרכב וטעינה — חזרה ל-1
+    setPace(k) { foot.pace = Number.isFinite(k) ? clamp(k, 0.25, 1) : 1; },
     // הולכים לבד אל נקודת העבודה ופונים אליה (פעולות המשימות): {x, z, heading}. null — ביטול. guiding() — עוד בדרך.
     // עד 1.6 שנ' (נחסם — פונים מהמקום); המצלמה לא נקפצת, להבדיל מ-teleport
     guide(o) {
@@ -825,6 +828,7 @@ export default function createPlayer() {
     },
     load(s) {
       if (!s || !Number.isFinite(s.x)) return;
+      foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
       const m = api.mode();

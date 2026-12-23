@@ -1264,6 +1264,7 @@ export function createEngine(ctx, story, acts) {
       if (p.vid) M.touched.add(p.vid);
       tickMission(dt);
     }
+    if (policeSync) { policeSync = false; if (!policeOff && done.has('m03')) api('police').setEnabled(true); }
     side.tick(dt, p);
     ambientTick(E, dt, ambInfo);
     crewSafe(() => crew.tick(dt, p));
@@ -1330,6 +1331,7 @@ export function createEngine(ctx, story, acts) {
   // הדרכה (m01–m03): בלי משטרה (R5-08). מחזירים בסוף המשימה
   // police: false במשימה (חירום בסערה, המרוץ לעירייה, המירוץ הגדול) — בלי ניידות שעוצרות באמצע; חוזרת בכל סיום, כישלון או טעינה
   let policeOff = false;
+  let policeSync = false; // אחרי טעינה: police.load מחזיר "כבויה" משמירה באמצע משימת חירום — מדליקים בצעד הראשון (אחרי ההדרכה, m03)
   function policeBack(def) { if (policeOff && !(def && TUTORIAL.has(def.id))) { api('police').setEnabled(true); policeOff = false; } }
   function tutorialPolice(def) {
     const P = api('police');
@@ -1546,6 +1548,7 @@ export function createEngine(ctx, story, acts) {
     if (!s) return;
     ambientReset();
     policeBack(null);
+    policeSync = true;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
     npcStop();

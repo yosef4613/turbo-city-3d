@@ -15,6 +15,7 @@ const r = await p.evaluate(async () => {
   const st = (n) => T.stepOnly(n);
   // משטרה: כוכבים מצטברים רק כשהיא פעילה
   const works = () => { C.setWanted(1, 'test'); st(3); const w = C.wanted(); C.clear('test'); st(3); return w > 0; };
+  for (const id of ['m01', 'm02', 'm03']) { M.start(id, { force: true }); st(5); M.complete(); st(5); } // אחרי ההדרכה, כמו בפרקים 5–6
   o['המשטרה פעילה לפני'] = works();
   M.start('m23', { force: true }); st(20); o['m23: בלי משטרה'] = !works();
   M.abort(); st(5); o['אחרי הפסקה — חזרה'] = works();
