@@ -15,6 +15,7 @@
 // התקציב (כולל הנהג, ≤ 450): מכונית ≤ 1320 משולשים, אוטובוס ≤ 1820; משאית/אמבולנס — השורה הקדמית בלבד (ומחיצה).
 // חלקים שזזים (cockpit.js, רק ברכב של השחקן ובמבט הנהג) מסומנים ב-aGrp: CK — ההגה, המחטים, ומקום הספרות.
 // CABIN_RIG — לכל דגם: הירך, ההטיה, מרכז ההגה, הרדיוס והנטייה (למשל לידיים של יוסף על ההגה).
+import { cabSeatD } from './specs.js';
 import { lin, LG } from './geo.js';
 import { surf } from './mesh_car.js';
 import { glassZones } from './trim.js';
@@ -177,7 +178,7 @@ function space(S, info) {
 // ---------- המושב והנהג: "שלד" ----------
 function seatStation(S, info) {
   const dm = info.d, ds = info.ds, L = S.L;
-  if (info.kind !== 'car') return (info.base || info.id) === 'tow' ? 1.5 : 1.0; // כמו seat() ב-index.js
+  if (info.kind !== 'car') return cabSeatD(info); // כמו seat() ב-index.js
   let door;
   if (info.doors) door = [L - info.doors[0][1], L - info.doors[0][0]];
   else door = [S.k0 + (S.k1 - S.k0) * 0.55, (ds.doors || 4) >= 4 ? S.dA + dm.wb * 0.5 : S.dA + dm.wb * 0.62];

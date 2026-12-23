@@ -214,6 +214,8 @@ export default defineConfig({
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_400_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
+            // r5-side-a: הקוד הייחודי של כל סיפור צד — קובץ נפרד לכל סיפור, נטען אחרי העלייה (missions/sidestories/lazy.js)
+            { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build)\.js$/, priority: 7 },
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
             // סיפורי הצד וכל מה שהם מייבאים מתוך missions — קובץ משלהם, שנטען לפני missions. בלי זה missions חוצה את 2.4 מ"ב, מתפצל
             // לשניים במעגל, ו-actions/index.js אוסף קבצים שעוד לא רצו: אף סוג שלב של סיפורי הצד לא נרשם (קרה במיזוג של סבב 5)
