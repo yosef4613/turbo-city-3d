@@ -14,12 +14,3 @@ export async function takePrebuilt(name) {
   jobs.delete(name);
   return p ? p : null;
 }
-// נשימה בין שלבים כבדים של init: סוף המשימה הנוכחית — הדפדפן יכול לצייר את מסך הטעינה, ואז ממשיכים מיד
-// (בלי לחכות לפריים: MessageChannel, לא setTimeout שמחכה 4 מ"ש ולא requestAnimationFrame שנעצר בלשונית מוסתרת)
-let ch = null;
-const wait = [];
-export function breathe() {
-  if (typeof MessageChannel === 'undefined') return Promise.resolve();
-  if (!ch) { ch = new MessageChannel(); ch.port1.onmessage = () => { const r = wait.shift(); if (r) r(); }; }
-  return new Promise((r) => { wait.push(r); ch.port2.postMessage(0); });
-}

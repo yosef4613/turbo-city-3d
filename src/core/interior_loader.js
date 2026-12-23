@@ -272,11 +272,13 @@ export function dropAllInteriors() { for (const m of ALL.values()) if (!m.busy()
 
 // ---------- לכרטיס המסך, צעד אחר צעד ----------
 // אטלס גדול (קנבס): הקצאה בלי תוכן, ואז רצועות. בסוף — mipmaps. הטקסטורה נשארת CanvasTexture רגילה (needsUpdate עובד).
+// כל מה ש-drawImage מקבל: קנבס, OffscreenCanvas (הקנבסים של quarry/brands), ImageBitmap, תמונה
+const drawable = (i) => ['HTMLCanvasElement', 'OffscreenCanvas', 'ImageBitmap', 'HTMLImageElement'].some((k) => typeof globalThis[k] === 'function' && i instanceof globalThis[k]);
 export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
   const img = tex && tex.image;
   if (!renderer || !tex || !img || typeof renderer.initTexture !== 'function') return;
   const W = img.width, H = img.height, src = tex.source;
-  if (!(img instanceof HTMLCanvasElement) || H <= rows || W > renderer.capabilities.maxTextureSize || H > renderer.capabilities.maxTextureSize) { renderer.initTexture(tex); yield; return; }
+  if (!drawable(img) || H <= rows || W > renderer.capabilities.maxTextureSize || H > renderer.capabilities.maxTextureSize) { renderer.initTexture(tex); yield; return; }
   const mips = tex.generateMipmaps;
   const c = document.createElement('canvas'); c.width = W; c.height = rows;
   const g = c.getContext('2d', { willReadFrequently: true });

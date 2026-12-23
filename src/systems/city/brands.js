@@ -104,9 +104,11 @@ export function brandForBillboard(bb, i) {
 
 // ---------- אטלס שלטי החנויות: 4 עמודות של 512×84, ואחריהן מדבקות הלוגו לחלון הראווה (96×96, 21 בשורה; מפתח "id#d") ----------
 // (r4-load) האטלסים כאן הם רק פריסה: הציור — ישר לאטלס השלטים של העיר (signs.js), תא אחרי תא, כשהלוגואים מוכנים (paintSigns)
+// המידות — מקור אחד לפריסה, לציור ולבקשות מראש ל-Worker (wantLogos): תא שלט חנות, מדבקה, שלט חוצות
+const SIGN = { w: 512, h: 84 }, DECAL = 96, BOARD = { w: 512, h: 200 };
 const uvIn = (r, W, H) => (r ? [r.x / W, 1 - (r.y + r.h) / H, (r.x + r.w) / W, 1 - r.y / H] : [0, 0, 0, 0]);
 export function makeSignAtlas(ids) {
-  const CW = 512, CH = 84, COLS = 4, DW = 96, DCOLS = 21;
+  const CW = SIGN.w, CH = SIGN.h, COLS = 4, DW = DECAL, DCOLS = 21;
   const rows = Math.ceil(ids.length / COLS), drows = Math.ceil(ids.length / DCOLS);
   const width = CW * COLS, height = Math.max(84, CH * rows + DW * drows);
   const cells = new Map();
@@ -121,6 +123,13 @@ export function makeSignAtlas(ids) {
 // הבקשות מראש ל-Worker: הלוגו בשלט ובמדבקה של כל מותג, והפוסטר (או הלוגו) בשלט החוצות — אותם מלבנים כמו בציור למטה
 const signLogoBox = (P, x, y, w, h) => { const lh = h - 22, lw = Math.min(150, (lh * P.w) / P.h); return [x + w - 14 - lw, y + 8, lw, lh]; };
 const DECAL_IN = 11;
+const decalBox = (x, y, w, h) => [x + DECAL_IN, y + DECAL_IN, w - 2 * DECAL_IN, h - 2 * DECAL_IN];
+// הפוסטר (או הלוגו, בלי פוסטר) בצד ימין של שלט החוצות: [החלק, מלבן, התאמה]
+const boardArt = (id, x, y, w, h) => {
+  const pw = Math.round(w * 0.46), x0 = x + w - pw;
+  if (PARTS.has(id + '/poster')) return ['poster', [x0, y, pw, h], 'cover'];
+  return PARTS.has(id + '/logo') ? ['logo', [x0 + 8, y + 8, pw - 16, h - 16], 'contain'] : null;
+};
 // לוגואים שמצוירים בבנייני הציון ובשדה התעופה תוך כדי הבנייה — ראשונים בתור: [מותג, x, y, w, h] כמו בקריאה ל-drawBrand שם
 // (landmarks.js, airport/signs.js, airport/landside/signs.js). מלבן שהשתנה שם ולא כאן — רק מצויר שם בעצמו, כמו קודם.
 const FIXED = [
@@ -134,15 +143,14 @@ export function* wantLogos(signIds, boardIds) {
   for (const id of signIds) {
     const P = PARTS.get(id + '/logo');
     if (!P) continue;
-    want(id, 'logo', P, ...signLogoBox(P, 0, 0, 512, 84), 'contain');
-    want(id, 'logo', P, DECAL_IN, DECAL_IN, 96 - 2 * DECAL_IN, 96 - 2 * DECAL_IN, 'contain');
+    want(id, 'logo', P, ...signLogoBox(P, 0, 0, SIGN.w, SIGN.h), 'contain');
+    want(id, 'logo', P, ...decalBox(0, 0, DECAL, DECAL), 'contain');
     yield;
   }
   for (const id of boardIds) {
-    const P = PARTS.get(id + '/poster') || PARTS.get(id + '/logo');
-    if (!P) continue;
-    const pw = Math.round(512 * 0.46);
-    if (PARTS.has(id + '/poster')) want(id, 'poster', P, 0, 0, pw, 200, 'cover'); else want(id, 'logo', P, 0, 0, pw - 16, 200 - 16, 'contain');
+    const a = boardArt(id, 0, 0, BOARD.w, BOARD.h);
+    if (!a) continue;
+    want(id, a[0], PARTS.get(id + '/' + a[0]), ...a[1], a[2]);
     yield;
   }
 }
@@ -154,7 +162,7 @@ export function drawDecal(g, id, x, y, w, h) {
   g.save();
   roundRect(g, x + 3, y + 3, w - 6, h - 6, 12); g.fillStyle = '#f7f4ec'; g.fill();
   g.lineWidth = 4; g.strokeStyle = deep; roundRect(g, x + 5, y + 5, w - 10, h - 10, 10); g.stroke();
-  if (!drawLogo(g, id, x + DECAL_IN, y + DECAL_IN, w - 2 * DECAL_IN, h - 2 * DECAL_IN)) {
+  if (!drawLogo(g, id, ...decalBox(x, y, w, h))) {
     g.fillStyle = deep; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
     fitText(g, m.name || id, w - 20, 30); g.fillText(m.name || id, x + w / 2, y + h / 2);
   }
@@ -212,7 +220,7 @@ function shade(hex, k) {
 // ---------- אטלס שלטי החוצות: 4 עמודות של 512×200 ----------
 // (r4-load) מותג שחוזר בכמה שלטים — תא אחד משותף (היה תא וציור לכל שלט)
 export function makeBillboardAtlas(list) {
-  const CW = 512, CH = 200, COLS = 4;
+  const CW = BOARD.w, CH = BOARD.h, COLS = 4;
   const ids = [...new Set(list)];
   const width = CW * COLS, height = Math.max(CH, CH * Math.ceil(ids.length / COLS));
   const cells = ids.map((id, i) => ({ id, x: (i % COLS) * CW, y: Math.floor(i / COLS) * CH, w: CW, h: CH }));
@@ -234,10 +242,8 @@ export function drawBillboard(g, id, x, y, w, h) {
   grd.addColorStop(0, shade(deep, 1.25)); grd.addColorStop(1, shade(deep, 0.75));
   g.fillStyle = grd; g.fillRect(x, y, w, h);
   // הפוסטר מימין
-  const pw = Math.round(w * 0.46);
-  let posterOk = false;
-  if (PARTS.has(id + '/poster')) posterOk = drawBrand(g, id, 'poster', x + w - pw, y, pw, h, 'cover');
-  else if (PARTS.has(id + '/logo')) posterOk = drawBrand(g, id, 'logo', x + w - pw + 8, y + 8, pw - 16, h - 16, 'contain');
+  const pw = Math.round(w * 0.46), art = boardArt(id, x, y, w, h);
+  const posterOk = !!art && drawBrand(g, id, art[0], ...art[1], art[2]);
   if (!posterOk) {
     g.fillStyle = accent; g.globalAlpha = 0.25;
     g.beginPath(); g.arc(x + w - pw / 2, y + h / 2, h * 0.38, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;

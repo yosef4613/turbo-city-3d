@@ -65,13 +65,16 @@ export class SignBoard {
     if (this.mesh || !this.items.length) return this.mesh;
     // אריזה במדפים (גובה יורד), רוחב 2048
     const order = this.cells.map((c, i) => i).sort((a, b) => this.cells[b].ph - this.cells[a].ph);
-    let x = 0, y = 0, shelf = 0;
+    // כל תא — במדף הראשון שיש בו מקום לרוחבו (הגבהים יורדים, אז הוא תמיד נכנס לגובה): האטלס נמוך יותר — מתחת ל-8192
+    const shelves = []; // { x, y }
+    let y = 0;
     for (const i of order) {
       const c = this.cells[i];
-      if (x + c.pw > W) { x = 0; y += shelf + 2; shelf = 0; }
-      c.x = x; c.y = y; x += c.pw + 2; shelf = Math.max(shelf, c.ph);
+      let s = shelves.find((q) => q.x + c.pw <= W);
+      if (!s) { s = { x: 0, y }; shelves.push(s); y += c.ph + 2; }
+      c.x = s.x; c.y = s.y; s.x += c.pw + 2;
     }
-    const H = Math.max(4, Math.ceil((y + shelf) / 4) * 4);
+    const H = Math.max(4, Math.ceil((y - 2) / 4) * 4);
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
     if (cpu) this.canvas.getContext('2d', { willReadFrequently: true });
