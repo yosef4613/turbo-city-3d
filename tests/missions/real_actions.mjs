@@ -87,7 +87,9 @@ const CASES = [
     // יש חדר לארכיון: החיפוש בפנים (הפעולות שם של החדר), ומאיתנו — חידת המפה. הגיבוי שבחוץ: מגירות, יומן וספר מבקרים
     id: 'm11', title: 'החיפוש בארכיון: בתוך החדר, וחידת המפה',
     actions: [['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
-    stops: [
+    // החדר נטען אסינכרונית, והבדיקה רצה מהר מהשעון: אם לא הספיק — הגיבוי שבחוץ (המהלך שבפנים נבדק ב-ch34_play.mjs)
+      alt: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
+      stops: [
       { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
     ],
   },
@@ -276,7 +278,8 @@ try {
     ok(`${C.id}: הושלמה בלי כפייה`, fin.ok && !fin.forced.length && !forcedStops.length, fin.why + ' ' + fin.forced.concat(forcedStops).join(','));
     const want = C.actions.map((a) => a.join(':')).join(' ');
     const got = fin.ev.map((a, i) => (C.actions[i] && C.actions[i].length === 1 ? a[0] : a.join(':'))).join(' ');
-    ok(`${C.id}: הפעולות קרו בסדר`, got.startsWith(want) || got === want, `צפוי: ${want} · היה: ${got}`);
+    const alt = C.alt && C.alt.map((a) => a.join(':')).join(' ');
+    ok(`${C.id}: הפעולות קרו בסדר${alt && got.startsWith(alt) ? ' (הגיבוי שבחוץ)' : ''}`, got.startsWith(want) || got === want || !!(alt && got.startsWith(alt)), `צפוי: ${want} · היה: ${got}`);
     if (C.build) { // פעולות ההרכבה (garage_build) נשלחות כאירוע mission:action ולא נרשמות ב-realState().hist
       acts.push(...fin.acts);
       const got2 = [...new Map(acts.map((a) => [a.seq, a])).values()].sort((a, b) => a.seq - b.seq).filter((a) => a.step === 'm08.s4').map((a) => a.action);
