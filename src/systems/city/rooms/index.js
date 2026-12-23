@@ -1,0 +1,88 @@
+// ערכת החדרים — הפנים של כל המבנים בעיר (r4-inside-kit). קובץ קטן שנטען עם העיר: רשימת המבנים, הכניסות מבחוץ, F ליד דלת, מסך מעבר, יציאה ושמירה.
+// כל השאר (הערכה, והקובץ של כל מבנה) נטען רק בכניסה הראשונה. להוספת מבנה: docs/v2/rooms_kit.md — קובץ ‎<שם>.place.js וקובץ ‎<שם>.js.
+import { showOverlay } from '../airport/terminal/overlay.js';
+import { drawEntrance } from './entrance.js';
+
+const PLACES = import.meta.glob('./*.place.js', { eager: true });
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance.js']);
+
+export function withRooms(lm, { world, env, ctx }) {
+  const A = (id) => { try { return ctx.api(id); } catch { return null; } };
+  const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
+  const toast = (t, icon = 'info', ms = 3400) => call('ui', 'toast', t, { icon, ms });
+  const places = [], mem = {}, hooks = []; let state = 'out', T = null, cur = null, hintKey = '', prevMode = null, lastErr = null, enterMs = 0; const _p = {};
+  const help = { building: (poi) => (world.buildings || []).find((b) => b.poi === poi) || null, poi: (id) => (world.poi || []).find((p) => p.id === id) || null, H: env.H, world, env, edgeDoor };
+  for (const f in PLACES) {
+    try {
+      const def = PLACES[f].default, list = typeof def === 'function' ? def(help) : def;
+      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.r = d.r || 2.4; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } } places.push(p); mem[p.id] = mem[p.id] || {}; }
+    } catch (e) { ctx.warn('חדרים: ' + f + ' — ' + (e && e.message)); }
+  }
+  function hint(h) { const k = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : ''; if (k === hintKey) return; hintKey = k; call('ui', 'prompt', h || null); }
+
+  async function enter(id, o = {}) {
+    if (state !== 'out') return false;
+    const pl = places.find((p) => p.id === id); if (!pl) return false;
+    if (!o.force && (call('police', 'wanted') || 0) > 0 && !pl.wantedOk) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
+    const door = pl.doors.find((d) => d.id === o.door) || pl.doors[0], to = o.room || o.at ? { room: o.room, at: o.at, yaw: o.yaw, storey: o.storey } : door.to || {};
+    state = 'entering'; hint(null); const t0 = performance.now(); cur = { pl, door };
+    if (call('player', 'mode') === 'drive') call('player', 'exit');
+    if (!o.keep) call('player', 'teleport', door.x, door.z, door.heading || 0); call('player', 'setControlEnabled', false);
+    const ov = showOverlay(pl.name, o.sub || pl.sub || 'נכנסים…', 0.06, { row: pl.row || [], icon: pl.icon || '●', bg: pl.bg || 'radial-gradient(ellipse at 50% 40%,#23506b 0%,#10283a 55%,#07141e 100%)' });
+    try {
+      await new Promise((r) => setTimeout(r, 30));
+      const [run, mod] = await Promise.all([import('./kit_run.js'), MODS[pl.file]()]);
+      const B = { ...(typeof mod.default === 'function' ? mod.default(pl) : mod.default) }; B.id = pl.id;
+      T = await run.openBuilding({ ctx, B, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
+      T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
+      T.step(1 / 60); T.frame(1 / 60); ov.close(Math.max(0, 450 - enterMs));
+      ctx.emit('rooms:enter', { building: pl.id, door: door.id, ms: enterMs });
+      for (const h of hooks) if (h.building === pl.id || h.building === '*') { try { h.fn(T.R, { door: door.id }); } catch (e) { ctx.warn('חדרים — חיבור משימה: ' + (e && e.message)); } }
+      if (pl.hello && mem[pl.id].visits === 1) setTimeout(() => toast(pl.hello, 'info', 5200), 900);
+      return true;
+    } catch (e) {
+      lastErr = (e && e.stack) || String(e); ctx.warn('חדרים: הכניסה נכשלה — ' + (e && e.message)); ov.close(0); T = null; state = 'out'; cur = null;
+      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast('אי אפשר להיכנס כרגע', 'info'); return false;
+    }
+  }
+  function left(doorId) {
+    const pl = cur.pl, d = pl.doors.find((q) => q.id === doorId) || pl.doors[0]; T = null; state = 'out'; prevMode = 'foot';
+    const ov = showOverlay(pl.name, 'יוצאים…', 0.6, { row: [], icon: pl.icon || '●', bg: pl.bg || undefined }); call('player', 'teleport', d.x, d.z, (d.heading || 0) + Math.PI); call('player', 'setControlEnabled', true); ov.close(260);
+    ctx.emit('rooms:exit', { building: pl.id, door: d.id }); cur = null;
+  }
+  function stepOut() {
+    const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; const mode = call('player', 'mode'), was = prevMode; prevMode = mode;
+    let b = null, bd = 1e9, bp = null; for (const pl of places) { if (Math.abs(pl.x - p.x) > 160 || Math.abs(pl.z - p.z) > 160) continue; for (const d of pl.doors) { if (d.hidden) continue; const q = Math.hypot(p.x - d.x, p.z - d.z); if (q < bd) { bd = q; b = d; bp = pl; } } }
+    if (!b || mode !== 'foot' || bd > b.r) { if (hintKey) hint(null); return; }
+    const ms = A('missions'), a = ms && ms.active ? ms.active() : null; if (a && (a.type === 'talk' || a.intro || (typeof a.objective === 'string' && /^F — /.test(a.objective))) && !b.first) { if (hintKey) hint(null); return; }
+    hint({ keys: ['F'], text: b.text || 'להיכנס — ' + bp.name, sub: b.sub || '' });
+    if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume('action'); enter(bp.id, { door: b.id }); }
+  }
+  const ps = lm.step, pf = lm.frame; let lt = performance.now();
+  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') stepOut(); else if (state === 'in' && T) T.step(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
+  lm.frame = function (...a) { if (pf) pf.apply(lm, a); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
+
+  lm.rooms = {
+    inside: () => state === 'in', state: () => state, building: () => (state === 'in' ? cur.pl.id : null), room: () => (T ? T.R.room() : null),
+    places: () => places.map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, doors: p.doors.map((d) => ({ id: d.id, x: d.x, z: d.z, heading: d.heading })) })),
+    door: (id, door) => { const p = places.find((q) => q.id === id); return p ? { ...(p.doors.find((d) => d.id === door) || p.doors[0]) } : null; },
+    /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
+    enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
+    /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
+    onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
+    R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
+    // לבדיקות
+    pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
+    face: (yaw) => { if (T) T.R.st.yaw = yaw; }, path: (x, z) => (T ? T.R.nav.path(T.R.st.si, T.R.st.x, T.R.st.z, x, z) : null), actions: () => (T ? T.actions() : []), run: (id) => (T ? T.run(id) : false), near: () => { const a = T && T.nearest(); return a ? a.id : null; }, menu: () => (T ? T.menu() : null),
+    plan: () => (T ? T.plan.storeys.map((s) => ({ id: s.id, i: s.i, y: s.y, rooms: s.rooms.map((r) => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 })) })) : null), view: () => (T ? T.view.debug() : null), stats: () => (T ? { ...T.stats(), enterMs } : { inside: false, err: lastErr }), err: () => lastErr,
+    save: () => JSON.parse(JSON.stringify(mem)), load(s) { if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
+  };
+  return lm.rooms;
+}
+
+/** דלת על קיר של בניין: צלע i של poly, t (0..1) לאורכה, out — כמה מ' החוצה עומד השחקן. בלי i — הצלע הקרובה לנקודה near {x,z} */
+export function edgeDoor(poly, o = {}) {
+  const n = poly.length; let area = 0; for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } let best = null;
+  for (let i = 0; i < n; i++) { if (o.i != null && o.i !== i) continue; const a = poly[i], b = poly[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, s = area > 0 ? 1 : -1, nx = (dz / L) * s, nz = (-dx / L) * s; let t = o.t ?? 0.5; if (o.near) { t = ((o.near.x - a[0]) * dx + (o.near.z - a[1]) * dz) / (L * L); const m = Math.min(0.45, (o.margin || 4) / L); t = Math.max(m, Math.min(1 - m, t)); } const x = a[0] + dx * t, z = a[1] + dz * t, d = o.near ? Math.hypot(o.near.x - x, o.near.z - z) : i; if (!best || d < best.d) best = { d, wx: x, wz: z, nx, nz, x: x + nx * (o.out ?? 1.5), z: z + nz * (o.out ?? 1.5), heading: (Math.atan2(-nx, nz) + Math.PI * 2) % (Math.PI * 2), len: L }; }
+  return best;
+}
