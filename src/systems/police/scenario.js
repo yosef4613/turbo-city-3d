@@ -6,7 +6,7 @@
 import { headingOf, wrapAngle, clamp } from '../../core/util.js';
 import { fleeRoute, newPilot, followPath, steerTo } from './driver.js';
 
-export function createScenario({ ctx, api, net, units, heliState }) {
+export function createScenario({ ctx, api, net, units, heliState, strip }) {
   const A = (id) => ctx.api(id);
   const log = [];
   let phase = 'setup', pt = 0, t = 0;
@@ -96,6 +96,16 @@ export function createScenario({ ctx, api, net, units, heliState }) {
       cap = cap == null ? vSafe : Math.min(cap, vSafe);
       break;
     }
+    // דוקרנים (★5): מאטים ועוברים במעבר הפתוח — כמו שחקן שקרא את ההודעה
+    const st = strip();
+    if (st && Math.abs(Math.cos(st.h - v.heading)) > 0.5) {
+      const along = (st.x - v.x) * fx + (st.z - v.z) * fz, lat = (st.x - v.x) * Math.cos(v.heading) + (st.z - v.z) * Math.sin(v.heading);
+      if (along > -2 && along < 120 && Math.abs(lat) < 14) {
+        if (along < 45) { tx = st.gx + fx * 5; tz = st.gz + fz * 5; }
+        const vSafe = Math.sqrt(15 * 15 + 2 * 4 * Math.max(0, along - 20));
+        cap = cap == null ? vSafe : Math.min(cap, vSafe);
+      }
+    }
     const c = steerTo(pilot, v, { tx, tz, vT, dt, cap, corner, boostOk: boost && cap == null });
     A('vehicles').setControls(vid, c);
     ap = { rbd, capR: cap == null ? null : Math.round(cap), cap: Math.round(f.cap ?? -1), goal: [Math.round(goal.x), Math.round(goal.z)], pi: pilot.pi, n: pilot.path ? pilot.path.length : 0, c: [+c.throttle.toFixed(2), +c.brake.toFixed(2), +c.steer.toFixed(2), c.boost] };
@@ -174,7 +184,7 @@ export function createScenario({ ctx, api, net, units, heliState }) {
           break;
         }
         case 'escape':
-          drive(P, dt, 38, 11, true);
+          drive(P, dt, 38, 9.5, true); // 9.5: נכנס לפנייה לאט יותר — העצים והעמודים בצד השני של הצומת מוצקים
           if (escaped && escaped.t >= t - pt) { note('ברח!'); go('calm2'); }
           else if (api.wanted() === 0) { note('יצא מהמרדף בלי בריחה (נתפס?)'); go('calm2'); }
           if (pt > 300) { note('בריחה: פג הזמן'); go('calm2'); }

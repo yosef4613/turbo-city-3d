@@ -11,7 +11,7 @@ export function installBot() {
   const rg = CI.roadGraph();
   const nodes = new Map(rg.nodes.map((n) => [n.id, { ...n, links: [] }]));
   for (const e of rg.edges) { const p = e.pts && e.pts.length > 1 ? e.pts : [[nodes.get(e.a).x, nodes.get(e.a).z], [nodes.get(e.b).x, nodes.get(e.b).z]]; if (!nodes.has(e.a) || !nodes.has(e.b)) continue; nodes.get(e.a).links.push({ to: e.b, pts: p }); nodes.get(e.b).links.push({ to: e.a, pts: [...p].reverse() }); }
-  let path = [], pi = 0, from = null, node = null, rev = 0, stuck = 0, lastPick = 0;
+  let path = [], pi = 0, from = null, node = null, rev = 0, stuck = 0, lastPick = 0, row = 0, sx0 = 0, sz0 = 0;
   const cops = () => T.state().police.list.filter((u) => u.role !== 'leave');
   let copsC = [];
   function pick(P) {
@@ -57,7 +57,8 @@ export function installBot() {
     for (const g of V.list()) { if (g.id === PL.vehicle()) continue; const dx = g.x - P.x, dz = g.z - P.z, al = dx * fx + dz * fz, si = dx * Math.cos(P.heading) + dz * Math.sin(P.heading); if (al > 1 && al < 10 + sp * 0.9 && Math.abs(si) < 2.6) { a += (si > 0 ? -1 : 1) * 0.16; if (al < 4 + sp * 0.35 && Math.abs(si) < 1.7) cap = Math.min(cap, Math.max(4, Math.abs(g.speed))); } }
     if (rev > 0) { rev -= 0.1; key('KeyW', false); key('KeyS', true); key('KeyA', a > 0); key('KeyD', a < 0); return; }
     if (Math.abs(sp) < 1) stuck += 0.1; else stuck = 0;
-    if (stuck > 1.5) { stuck = 0; rev = 1.4; }
+    // נתקע שוב באותו מקום — אחורה יותר זמן (כמו שחקן: פעם ראשונה קצת, אחר כך באמת יוצאים משם)
+    if (stuck > 0.9) { stuck = 0; row = Math.hypot(P.x - sx0, P.z - sz0) < 12 ? Math.min(3, row + 1) : 0; sx0 = P.x; sz0 = P.z; rev = 1.5 + row * 0.8; }
     if (Math.abs(a) > 2 && Math.abs(sp) < 8) { key('KeyW', true); key('KeyS', false); key('KeyD', a > 0); key('KeyA', a < 0); return; }
     key('KeyW', sp < cap); key('KeyS', sp > cap + 3); key('KeyD', a > 0.05); key('KeyA', a < -0.05); key('ShiftLeft', sp > 14 && cap > 28 && Math.abs(a) < 0.1);
   }

@@ -3,11 +3,13 @@
 // אורות ניווט, וזרקור — קונוס אור, כתם על הקרקע ו-SpotLight אמיתי. הכול נוצר בקוד (Canvas/three), בלי קבצים.
 // כל האובייקטים קבועים מראש (מאגר) — כמות האורות בסצנה לא משתנה, כך שאין קומפילציה מחדש של חומרים.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const RED = new THREE.Color(0xff2a2a);
 const BLUE = new THREE.Color(0x2f6bff);
 const WHITE = new THREE.Color(0xfff4e0);
 const MAX = 10; // ניידות מצוירות (8 + מרווח)
+const MAX_BOATS = 4, MAX_SEG = 24, MAX_CONES = 6; // סירות · מטרים של דוקרנים · קונוסים
 
 function glowTexture(size = 128, soft = 2.2) {
   const c = document.createElement('canvas');
@@ -91,7 +93,32 @@ function decalTexture() {
   return tex;
 }
 
-function buildHeli(envMap) {
+// חלקים צבועים (צבע לכל קודקוד) → גאומטריה אחת
+function painted(parts) {
+  const c = new THREE.Color();
+  return mergeGeometries(parts.map(([g0, col]) => {
+    const g = g0.index ? g0.toNonIndexed() : g0, n = g.attributes.position.count, a = new Float32Array(n * 3);
+    c.set(col);
+    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    g.deleteAttribute('uv');
+    return g;
+  }));
+}
+// מטר אחד של דוקרנים (לרוחב הכביש = x): פס צהוב־שחור ועליו שתי שורות של חודי מתכת
+function spikeGeometry() {
+  const box = (w, h, d, x, y) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0);
+  const parts = [[box(0.5, 0.07, 0.85, -0.25, 0.035), '#ffc400'], [box(0.5, 0.07, 0.85, 0.25, 0.035), '#17191c']];
+  for (let i = 0; i < 4; i++) for (const z of [-0.22, 0.22]) parts.push([new THREE.ConeGeometry(0.05, 0.2, 4, 1, true).translate(-0.375 + i * 0.25, 0.17, z), '#e8eef2']);
+  return painted(parts);
+}
+// קונוס תנועה: כתום עם פס לבן
+function coneGeometry() {
+  const cyl = (r1, r0, y0, y1) => new THREE.CylinderGeometry(r1, r0, y1 - y0, 10, 1, true).translate(0, (y0 + y1) / 2, 0);
+  return painted([[new THREE.BoxGeometry(0.46, 0.05, 0.46).translate(0, 0.025, 0), '#23262a'], [cyl(0.14, 0.18, 0.05, 0.34), '#ff5a14'], [cyl(0.095, 0.14, 0.34, 0.56), '#f6f6f2'], [cyl(0.04, 0.095, 0.56, 0.84), '#ff5a14']]);
+}
+
+function buildHeli(envMap, decalTex) {
   const root = new THREE.Group();
   root.name = 'police-heli';
   const body = new THREE.Group(); // נוטה לפי התאוצה
@@ -143,7 +170,7 @@ function buildHeli(envMap) {
   const stab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.5), white);
   stab.position.set(0, 0.4, 6.0);
   // "משטרה" בשני הצדדים של התא
-  const dmat = new THREE.MeshBasicMaterial({ map: decalTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const dmat = new THREE.MeshBasicMaterial({ map: decalTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const dgeo = new THREE.PlaneGeometry(1.7, 0.42);
   for (const side of [-1, 1]) {
     const d = new THREE.Mesh(dgeo, dmat);
@@ -233,6 +260,7 @@ function coneMaterial() {
   });
 }
 
+const BOAT_BAR = 1.96; // גובה פס האורות של הסירה (מעל השמשה)
 export function createPoliceFx({ envMap = null, realLights = 2, overlay = true } = {}) {
   const group = new THREE.Group();
   group.name = 'police-fx';
@@ -241,8 +269,8 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   // 1) כתמי אור על הכביש — InstancedMesh אחד (2 לכל ניידת: אדום משמאל, כחול מימין)
   const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const poolMat = new THREE.MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false });
-  const pools = new THREE.InstancedMesh(poolGeo, poolMat, MAX * 2);
-  pools.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2 * 3), 3);
+  const pools = new THREE.InstancedMesh(poolGeo, poolMat, MAX * 2 + 2);
+  pools.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array((MAX * 2 + 2) * 3), 3);
   pools.frustumCulled = false;
   pools.count = 0;
   pools.renderOrder = 2;
@@ -261,7 +289,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   group.add(bars, lenses);
 
   // 3) הבזקים זוהרים — Points אחד לכל ההבזקים (ניידות + מסוק)
-  const FL = MAX * 2 + 6;
+  const FL = MAX * 2 + 6 + 2;
   const flareGeo = new THREE.BufferGeometry();
   flareGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FL * 3), 3));
   flareGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(FL * 3), 3));
@@ -269,6 +297,14 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   flares.frustumCulled = false;
   flares.renderOrder = 3;
   group.add(flares);
+  // 3ב) דוקרנים וקונוסים (★5), ו"משטרה" על דפנות הסירות — מופעים קבועים מראש, נראים רק כשיש
+  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  const spikeM = new THREE.InstancedMesh(spikeGeometry(), roadMat, MAX_SEG);
+  const coneM = new THREE.InstancedMesh(coneGeometry(), roadMat, MAX_CONES);
+  const decalTex = decalTexture();
+  const sideGeo = mergeGeometries([-1, 1].map((k) => new THREE.PlaneGeometry(1.9, 0.475).rotateY((k * Math.PI) / 2).translate(k * 1.275, 0.5, 0.75)));
+  const sides = new THREE.InstancedMesh(sideGeo, new THREE.MeshBasicMaterial({ map: decalTex, color: 0x1e4fa3, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MAX_BOATS);
+  for (const m of [spikeM, coneM, sides]) { m.frustumCulled = false; m.count = 0; m.visible = false; m.updateMatrix(); m.matrixAutoUpdate = false; group.add(m); }
   // r6-cpu (בקשת r4-perf45): הרשתות של המופעים יושבות בראשית (המיקום — במטריצות המופעים / בקודקודים) — בלי חישוב
   // מטריצה מקומית בכל פריים
   for (const m of [pools, bars, lenses, flares]) { m.updateMatrix(); m.matrixAutoUpdate = false; }
@@ -283,7 +319,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   }
 
   // 5) המסוק והזרקור
-  const heli = buildHeli(envMap);
+  const heli = buildHeli(envMap, decalTex);
   heli.root.visible = false;
   group.add(heli.root);
   const coneGeo = new THREE.ConeGeometry(1, 1, 40, 1, true).translate(0, -0.5, 0);
@@ -329,15 +365,47 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
     flR = dbl(k, 0); flB = dbl(k, 0.5);
   }
 
+  // הדוקרנים: המטריצות נכתבות פעם אחת לכל רצועה (וכשקונוס נופל), לא בכל פריים. מחזיר כמה הבזקים נוספו
+  let stripId = 0, stripDown = -1;
+  function drawSpikes(st, t, night, fi, fpos, fcol, pi) {
+    spikeM.visible = coneM.visible = !!st;
+    if (!st) { stripId = 0; return false; }
+    if (st.id !== stripId || st.down !== stripDown) {
+      stripId = st.id; stripDown = st.down;
+      const n = Math.min(MAX_SEG, st.segs.length);
+      q.setFromAxisAngle(up, -st.h);
+      for (let i = 0; i < n; i++) spikeM.setMatrixAt(i, m4.compose(p.set(st.segs[i].x, st.segs[i].y + 0.02, st.segs[i].z), q, s.set(st.segL, 1, 1)));
+      spikeM.count = n;
+      const k = Math.min(MAX_CONES, st.cones.length);
+      for (let i = 0; i < k; i++) {
+        const c = st.cones[i];
+        if (c.down) q.setFromAxisAngle(dir.set(Math.cos(c.a), 0, Math.sin(c.a)), 1.45); else q.identity();
+        coneM.setMatrixAt(i, m4.compose(p.set(c.x, c.y + (c.down ? 0.25 : 0), c.z), q, s.setScalar(1.3)));
+      }
+      coneM.count = k;
+      spikeM.instanceMatrix.needsUpdate = coneM.instanceMatrix.needsUpdate = true;
+    }
+    // שני פנסים אדומים מהבהבים בקצוות, וכתם אור על הכביש
+    for (let k = 0; k < 2; k++) {
+      const c = st.segs[k ? st.segs.length - 1 : 0], on = ((t * 1.7 + k * 0.5) % 1) < 0.5 ? 1 : 0.12;
+      fpos[(fi + k) * 3] = c.x; fpos[(fi + k) * 3 + 1] = c.y + 0.75; fpos[(fi + k) * 3 + 2] = c.z;
+      tmpC.copy(RED).multiplyScalar(on * 1.5);
+      fcol[(fi + k) * 3] = tmpC.r; fcol[(fi + k) * 3 + 1] = tmpC.g; fcol[(fi + k) * 3 + 2] = tmpC.b;
+      pools.setMatrixAt(pi + k, m4.compose(p.set(c.x, c.y + 0.07, c.z), q.identity(), s.set(9, 1, 9)));
+      pools.setColorAt(pi + k, tmpC.copy(RED).multiplyScalar(on * (0.45 + night * 0.4)));
+    }
+    return true;
+  }
+
   // cars: [{x,y,z,heading,h,w,siren,phase}] בפריים (אחרי אינטרפולציה); night 0..1; camera — לבחירת האור הקרוב
-  function update({ t, cars, night, camera, heli: H, showOverlay }) {
+  function update({ t, cars, night, camera, heli: H, showOverlay, spikes: strip = null }) {
     // ---- ניידות
     const nPool = Math.min(MAX, cars.length);
     let fi = 0;
     const fpos = flareGeo.attributes.position.array, fcol = flareGeo.attributes.color.array;
     const poolStrength = 0.18 + night * 0.62;
     let nearest = null, nd = Infinity;
-    let bi = 0, li = 0, pi = 0;
+    let bi = 0, li = 0, pi = 0, di = 0;
     for (let i = 0; i < nPool; i++) {
       const c = cars[i];
       let r = 0, b = 0;
@@ -350,7 +418,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
       if (c.siren) for (let k = 0; k < 2; k++) {
         const side = k ? 1 : -1;
         const on = k ? b : r;
-        p.set(c.x + rx * side * 2.2 + fx * 0.4, c.y + 0.06, c.z + rz * side * 2.2 + fz * 0.4);
+        p.set(c.x + rx * side * 2.2 + fx * 0.4, c.y + (c.boat ? 0.3 : 0.06), c.z + rz * side * 2.2 + fz * 0.4);
         q.setFromAxisAngle(up, -c.heading);
         m4.compose(p, q, s.set(R, 1, R * 1.25));
         pools.setMatrixAt(pi, m4);
@@ -358,8 +426,17 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
         pools.setColorAt(pi++, tmpC);
       }
       // הגג: בגיבוי של vehicles הקופסה גבוהה מ-h (‎0.3 + 0.97·h); ברכב האמיתי — h
-      const roofY = c.y + (showOverlay ? 0.3 + c.h * 0.97 : c.h) + 0.1;
-      if (showOverlay) {
+      const roofY = c.boat ? c.y + BOAT_BAR : c.y + (showOverlay ? 0.3 + c.h * 0.97 : c.h) + 0.1;
+      if (c.boat && c.obj && di < MAX_BOATS) {
+        // סירה: פס האורות על מסגרת השמשה ו"משטרה" על הדפנות — לפי הנטייה של הסירה על הגלים
+        c.obj.updateMatrix();
+        sides.setMatrixAt(di++, c.obj.matrix);
+        bars.setMatrixAt(bi++, m4.makeTranslation(0, BOAT_BAR, -0.05).premultiply(c.obj.matrix));
+        for (let k = 0; k < 2; k++) {
+          lenses.setMatrixAt(li, m4.makeTranslation(k ? 0.32 : -0.32, BOAT_BAR + 0.05, -0.05).premultiply(c.obj.matrix));
+          lenses.setColorAt(li++, tmpC.copy(k ? BLUE : RED).multiplyScalar(0.25 + (c.siren ? (k ? b : r) : 0.05) * 2.2));
+        }
+      } else if (showOverlay) {
         q.setFromAxisAngle(up, -c.heading);
         m4.compose(p.set(c.x - fx * 0.15, roofY - 0.02, c.z - fz * 0.15), q, s.set(1, 1, 1));
         bars.setMatrixAt(bi++, m4);
@@ -388,6 +465,10 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
         if (d < nd) { nd = d; near.c = c; near.r = r; near.b = b; near.roofY = roofY; nearest = near; }
       }
     }
+    if (drawSpikes(strip, t, night, fi, fpos, fcol, pi)) { fi += 2; pi += 2; }
+    sides.count = di;
+    sides.visible = di > 0;
+    if (di) { sides.instanceMatrix.needsUpdate = true; sides.material.color.setHex(0x1e4fa3).multiplyScalar(1 - night * 0.7); }
     pools.count = pi;
     pools.instanceMatrix.needsUpdate = true;
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
@@ -479,6 +560,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
     });
     glow.dispose();
     spotTex.dispose();
+    decalTex.dispose();
   }
 
   return { group, update, dispose, overlay };

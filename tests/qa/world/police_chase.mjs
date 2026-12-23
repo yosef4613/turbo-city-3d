@@ -23,8 +23,8 @@ for (const sc of A.filter((a) => !a.startsWith('--'))) {
     T.stepOnly(600); window.__BOT.reset(); if (!/^boat/.test(mode)) window.__BOT.begin();
   }, { car, at, mode });
   const c0 = await g.ev((l) => { const c = { ...window.__TC3D.state().police.counts }; window.__TC3D.api('police').setWanted(l, 'test'); return c; }, +lv);
-  let r, n = 0;
-  do { r = await g.ev(({ mode }) => window.__BOT.run(10, mode, 27), { mode }); n += 10; if (SH && r.end === 'time' && n <= 60) await g.shot(`${SH}_${mode}${lv}_${n}s`); } while (r.end === 'time' && n < MAX);
+  let r, n = 0; const TR = A.includes('--trace');
+  do { r = await g.ev(({ mode, TR }) => window.__BOT.run(TR ? 2.5 : 10, mode, 27), { mode, TR }); n += TR ? 2.5 : 10; if (TR) console.log('   ', JSON.stringify(await g.ev(() => { const s = window.__TC3D.state(), p = s.player, v = window.__TC3D.api('vehicles').get(p.vehicle) || {}; return [Math.round(p.x), Math.round(p.z), v.kmh, 'bust' + s.police.bust, s.police.seen, s.police.list.map((u) => u.role[0] + Math.round(Math.hypot(u.x - p.x, u.z - p.z)) + '/' + Math.round(u.sp * 3.6)).join(' ')]; }))); if (SH && r.end === 'time' && n <= 60 && !TR) await g.shot(`${SH}_${mode}${lv}_${n}s`); } while (r.end === 'time' && n < MAX);
   const m = await g.ev(() => { const s = window.__BOT.sum(); const st = window.__TC3D.state(); s.counts = st.police.counts; const v = window.__TC3D.api('vehicles').get(st.player.vehicle); s.dmg = v ? +(v.damage || 0).toFixed(2) : -1; return s; });
   const rel = (m.counts.relocated || 0) - (c0.relocated || 0);
   console.log(`★${lv} ${mode} ${car} זרע ${seed}: ${r.end} ב-${r.t} שנ' · רמות ${JSON.stringify(m.lv)} · נראה ${m.seenT} · ניידת <30 מ' ${m.near.toFixed(1)} שנ' · ${m.maxC}/${m.maxU} ניידות ${JSON.stringify(m.roles)} · מסוק ${m.heli} · נזק ${m.dmg} · העברות ${rel} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
