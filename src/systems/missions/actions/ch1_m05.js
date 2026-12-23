@@ -7,6 +7,7 @@ import { addFx, removeFx, sceneGroup, box, cyl, mat, groundY } from '../jobs/fx.
 import { registerProps, makeProp } from './props.js';
 import { npcOf, player, carPoint, specOf, D, clamp, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
+import { roomsOf, inside } from './ch1_rooms.js';
 
 registerProps({
   suitcase: () => {
@@ -145,7 +146,7 @@ function studio(E) {
   return N.get('mordechai');
 }
 // הניידת חזרה לתחנה: מאחורי הגב של המצלמה הטנדר של זאב מחליף אותה ליד המדרכה (יוני הביא אותו)
-function bringPickup(M, E) {
+export function bringPickup(M, E) {
   const V = E.api('vehicles'), van = M.vehicles.radio_van, v = van && V.get(van);
   if (M.vehicles.pickup_old && V.get(M.vehicles.pickup_old)) { M.vehicles._wait = M.vehicles.pickup_old; return; }
   const pose = v ? { x: v.x, z: v.z, heading: v.heading } : null;
@@ -155,16 +156,20 @@ function bringPickup(M, E) {
   if (vid) { M.vehicles._wait = vid; M.touched.add(vid); }
 }
 
+// האולפן האמיתי פתוח (ch1_studio.js) — בלי העמדה שבחוץ
+const indoors = (M, E) => !M.noRooms && !!roomsOf(E, 'radio');
+
 export const HANDLERS = { forgot, vignette };
 export const HOOKS = {
-  // מרדכי משדר מהעמדה שלו מול הרחוב, ונורת "בשידור" דולקת. (הפנים של התחנה — מכונה 63, כשיהיה מוכן)
-  'm05.s1': { enter(M, s, st, E) { studio(E); } },
+  // מרדכי משדר מהעמדה שלו מול הרחוב, ונורת "בשידור" דולקת. (רק כשאין פנים לתחנה; אחרת — ch1_studio.js)
+  'm05.s1': { enter(M, s, st, E) { if (!indoors(M, E)) studio(E); } },
   'm05.s4': { enter(M, s, st, E) { st.mk = E.place('mall', 'road'); }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'הקניון' } : null) }, // מדברים בדרך, לא בעמידה
   'm05.s2': {
-    enter(M, s, st, E) { const g = studio(E); if (g) { st.tg = { x: g.x + fwdX(g.heading) * 2.7, z: g.z + fwdZ(g.heading) * 2.7 }; } },
+    enter(M, s, st, E) { if (indoors(M, E)) return; const g = studio(E); if (g) { st.tg = { x: g.x + fwdX(g.heading) * 2.7, z: g.z + fwdZ(g.heading) * 2.7 }; } },
   },
   'm05.s3': {
     enter(M, s, st, E) {
+      if (indoors(M, E)) return;
       const N = npcOf(E), g = studio(E), p = E.pos();
       if (!g) return;
       N.lookAt('mordechai', p.x, null, p.z); st.g = g;
@@ -184,7 +189,7 @@ export const HOOKS = {
       const on = !!(cur && cur.char === 'mordechai'); if (on !== st.on && N) { st.on = on; N.talk('mordechai', on); }
       return null;
     },
-    exit(M, s, st, E) { if (!st.swap) bringPickup(M, E); const N = npcOf(E); if (N && N.get('mordechai')) N.talk('mordechai', false); player(E).cameraCut(null); player(E).setControlEnabled(true); },
+    exit(M, s, st, E) { if (!st.swap) bringPickup(M, E); const N = npcOf(E); if (N && N.get('mordechai')) N.talk('mordechai', false); if (inside(E, 'radio')) return; player(E).cameraCut(null); player(E).setControlEnabled(true); },
   },
   // הנוסע לכיכר: המזוודה עולה איתו לארגז (רואים אותה כל הדרך)
   '*': { tick(M, s, st, E) { const v = E.pos().vid; if (v) M.lastCar = v; return null; } },
