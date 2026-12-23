@@ -800,7 +800,7 @@ function mirror(K, open) {
 
 // ---------- האביזרים לפי הדגם ----------
 function extras(K, dash) {
-  const { B, info, rig, S, sp, z } = K, id = info.id, { yB, dR, hw } = dash, feat = new Set(info.ds.feat || []);
+  const { B, info, rig, S, sp, z } = K, id = info.base || info.id, { yB, dR, hw } = dash, feat = new Set(info.ds.feat || []);
   const Bk = M('#17191b', 0, 0.55);
   // קופסה על הלוח
   const onDash = (x, d, w, h, t, a, f = 'tlrn') => { const y = yB; boxF(B, x - w, x + w, y - 0.004, y + h, z(d) - t, z(d), a, f); return y; };
@@ -844,7 +844,7 @@ function extras(K, dash) {
 
 // ---------- הנהג (צללית) ----------
 function driver(B, rig, info, S) {
-  const id = info.id || '';
+  const id = info.base || info.id || '';
   const h = hash(id + ':drv');
   const skin = P(SKIN[h % SKIN.length]);
   const hair = P(id === 'oldpickup' ? '#8a857e' : HAIR[(h >>> 4) % HAIR.length]);
@@ -979,7 +979,7 @@ function busRows(K) {
 // ---------- הכניסה ----------
 export function buildCabin(S, info, B) {
   if (!S || !info || !info.d || !B || !B.detail || !B.shell) return;
-  const dm = info.d, D = B.detail, L = S.L, id = info.id;
+  const dm = info.d, D = B.detail, L = S.L, id = info.base || info.id;
   const sp = space(S, info);
   const fam = PAL_OF[id] || (info.kind === 'truck' ? 'work' : FAM[hash(id + ':int') % FAM.length]);
   const pal = PALS[fam];
