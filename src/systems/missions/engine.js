@@ -13,6 +13,7 @@ import { createComms } from './comms.js';
 import { createSide } from './side.js';
 import { createCrew } from './crew_chatter.js';
 import { missionBrief } from './brief.js';
+import { createGuard } from './guard.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
@@ -600,7 +601,7 @@ export function createEngine(ctx, story, acts) {
     api('ui').removeMarker('m:' + def.id);
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
-    if (def.intro && from === 0) {
+    if (def.intro && from === 0 && !guard.resuming(def.id)) {
       // CH1-11: פתיח פנים אל פנים לא עולה על שיחה של המשימה הקודמת ("הגענו…") — מחכים שהתור יתרוקן (עד 12 שנ')
       if (def.intro.kind === 'scene' && comms.busy()) {
         const m = M, blocking = first && first.type === 'talk';
@@ -653,6 +654,7 @@ export function createEngine(ctx, story, acts) {
       ctx.on(type, fn);
       dynListeners.push([type, fn]);
     }
+    guard.before(); // נקודת ביניים: הרכבים חוזרים לפני שהשלב נבנה
     H.enter(M, s, M.st, E);
     if (M.def.roadblock && !M.roadblocked) { M.roadblocked = true; roadblock(M, M.def.roadblock); }
     const req = requirement(s);
@@ -673,6 +675,7 @@ export function createEngine(ctx, story, acts) {
     }
     M.retryPose = null;
     M.dirty = true;
+    { const m = M, st = M.st; guard.entered(); if (M !== m || M.st !== st) return; } // נקודת ביניים: השלב הפנימי
     emitStep();
   }
 
@@ -893,6 +896,7 @@ export function createEngine(ctx, story, acts) {
       cleanupVehicles(m);
       clearMissionUi();
       side.failed(def);
+      guard.failed(m, reason); // נקודת ביניים: "נסה שוב" ממשיך מהשלב הפנימי
       if (!m.ckpt && m.startPose) m.ckpt = { index: Math.max(0, m.index), pose: m.startPose }; // נכשלו בפתיח
       if (m.ckpt) {
         resume[def.id] = m.ckpt.index;
@@ -1030,6 +1034,7 @@ export function createEngine(ctx, story, acts) {
     comms.tick(dt);
     if (gPressed) pressG();
     if (ctx.input.pressed('action') && pressE()) ctx.input.consume('action');
+    guard.tick(dt);
     if (M) {
       M.t += dt;
       M.stepT += dt;
@@ -1296,6 +1301,7 @@ export function createEngine(ctx, story, acts) {
       announced: [...announced],
       side: side.save(),
       crew: crew ? crew.save() : null,
+      guard: guard.save(),
     };
   }
   function load(s) {
@@ -1318,6 +1324,7 @@ export function createEngine(ctx, story, acts) {
     side.load(s.side);
     crewSafe(() => crew.load(s.crew));
     retry = null;
+    guard.load(s.guard);
     refreshAvailability();
   }
 
@@ -1330,6 +1337,7 @@ export function createEngine(ctx, story, acts) {
       comms: comms.pending(),
       side: side.snapshot(),
       crew: crew ? crew.snapshot() : null,
+      guard: guard.snapshot(),
       ms: Math.round(stats.ms * 1000) / 1000,
       maxMs: Math.round(stats.max * 100) / 100,
     };
@@ -1356,6 +1364,13 @@ export function createEngine(ctx, story, acts) {
     }
     return out;
   }
+
+  // ---------- העמידות: נקודות ביניים, שלב תקוע, דמות תקועה (guard.js) ----------
+  const guard = createGuard({
+    get M() { return M; }, HANDLERS, E, comms, api, requirement, currentTarget, gate, enterStep, exitStep, completeStep, start, defOf, readPos,
+    conv: (v) => (v === undefined ? npcConv : (npcConv = v)), converse: npcConverse,
+    on: (type, fn) => ctx.on(type, fn), emit: (type, e) => ctx.emit(type, e), warn: (...a) => ctx.log(...a),
+  });
 
   return {
     api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
