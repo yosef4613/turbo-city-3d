@@ -113,7 +113,7 @@ export function sheet(R, o) {
   // איך סוגרים — על הדף עצמו (הודעת toast נשארת מאחוריו)
   if (!o.options) { const f = document.createElement('div'); f.textContent = o.foot || 'F — לסגור'; f.style.cssText = 'position:absolute;bottom:5vh;left:50%;transform:translateX(-50%);direction:rtl;font:700 18px Rubik,Assistant,"Arial Hebrew",Arial,sans-serif;color:#ffe2a6;background:rgba(10,18,26,.82);padding:9px 20px;border-radius:12px'; box.appendChild(f); }
   box.appendChild(cv); document.body.appendChild(box); void box.offsetWidth; box.style.opacity = '1';
-  const S = { t0: R.t(), menu: !!o.options,
+  const S = { t0: R.t(), menu: !!o.options, x: R.st.x, z: R.st.z,
     redraw() { const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.scale(cv.width / o.w, cv.height / o.h); try { o.draw(g, o.w, o.h, R.t() - S.t0); } catch (e) { R.ctx.warn('דף — ' + (e && e.message)); } },
     close(quiet) { if (R._sheet !== S) return; R._sheet = null; if (!S.menu) R.locked = false; box.style.opacity = '0'; setTimeout(() => box.remove(), 180); if (!quiet && o.done) o.done(R); } };
   R._sheet = S; S.live = !!o.live; S.keys = o.keys || null; S.redraw();
@@ -123,6 +123,7 @@ export function sheet(R, o) {
 /** לקרוא מ-step של המבנה: סגירה ב-F, וציור מחדש של דף חי */
 export function sheetStep(R, menuOpen) {
   const S = R._sheet; if (!S) return false; const I = R.ctx.input;
+  if (Math.hypot(R.st.x - S.x, R.st.z - S.z) > 1.2) { S.close(true); return false; } // יוסף הועבר (משימה, סצנה): הדף לא נשאר עליו נעול
   if (S.live) S.redraw();
   if (S.keys) { if (R.t() - S.t0 > 0.2) S.keys(R, I); return true; }
   if (S.menu) { if (R.t() - S.t0 > 0.1 && !menuOpen) S.close(); return true; }
