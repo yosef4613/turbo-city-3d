@@ -410,7 +410,7 @@ export function createNpc(ctx) {
       if (v) { const sp = V().spec(v.type) || { len: 5, w: 2 }; out.push({ x: v.x, z: v.z, r: Math.max(sp.len || 5, sp.w || 2) / 2 + 0.3 }); }
       return out;
     },
-    nameOf: (c) => names.get(c) || c,
+    nameOf: (c) => names.get(c) || (looks[c] && looks[c].name) || c, // looks — גם דמויות של סיפורי צד, שנוספות אחרי הטעינה
   });
 
   // ---------- הבמה (w68-scene, missions/scenes.js) ----------

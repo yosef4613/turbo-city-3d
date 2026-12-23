@@ -263,8 +263,6 @@ export default function create() {
       },
     },
     sea: () => (sea ? sea.get() : null), loadSea: () => (sea ? sea.load() : null),
-    // anchor(id) — דלפק שכבר בנוי בעולם (places/build.js): life/ מעמיד שם מוכר במקום לבנות דוכן משלו
-    anchor: (id) => (id === 'booth' && places && places.booth) || null,
     load, places: () => places, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
     // שורת המקשים הקבועה (ui/help) — null כשלא דגים
     keys: () => (shore && busy ? shore.hud.keys() : null),

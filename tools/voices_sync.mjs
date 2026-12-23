@@ -25,6 +25,8 @@ for (const q of Q.queue) if (q.status === 'done' && q.voice) { const k = q.voice
 for (const [c, t] of Object.entries(tally)) { const [v, style] = Object.entries(t).sort((a, b) => b[1] - a[1])[0][0].split('\u0000'); voice.set(c, { voice: v, style }); }
 
 const dirs = ['data/story', 'data/story/side', 'data/jobs', 'data/radio'];
+// סיפורי הצד: הקול של כל דמות חדשה כתוב בקובץ הסיפור (cast)
+{ const p = path.join(SRC, 'data/story/side'); if (fs.existsSync(p)) for (const f of fs.readdirSync(p).filter((x) => x.endsWith('.json'))) { const j = read(SRC, 'data/story/side/' + f); for (const st of j.stories || [j]) for (const [id, c] of Object.entries(st.cast || {})) if (c.voice && !voice.has(id)) voice.set(id, { voice: c.voice, style: c.style || '' }); } }
 const files = dirs.flatMap((d) => { const p = path.join(SRC, d); return fs.existsSync(p) ? fs.readdirSync(p).filter((f) => f.endsWith('.json')).map((f) => d + '/' + f) : []; });
 const norm = (s) => String(s).replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ').trim();
 let texts = 0;

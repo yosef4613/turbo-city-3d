@@ -39,15 +39,17 @@ export function buildStand(S, def, o = {}) {
   // ארגזים מאחורי המוכר ושלט — רק בדוכן שלנו; בביתן בנוי (noTable) יש כבר
   if (!o.noTable) for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
   if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); }
-  const cz = o.noTable ? 0.75 : 0.25, cy = o.noTable ? -0.12 : 0, cool = cooler(); cool.position.set(-1.45, cy, cz); cool.rotation.y = 0.25; g.add(cool);
+  const drop = S.drop || 0, cz = drop ? 0.75 : 0.25, cool = cooler(); cool.position.set(-1.45, -drop, cz); cool.rotation.y = 0.25; g.add(cool);
   mergeStatic(g);
   const c = toWorld(S, 0.05, -0.68);
-  const men = createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
+  // במטבח אין מוכר: ר' ברוך עצמו עומד שם (world בקובץ הסיפור)
+  const men = def.noClerk ? null : createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
   return {
     group: g, men, parent: g,
-    from: { x: -1.45, y: 0.45 + cy, z: cz }, to: { x: 0.2, y: S.top || TRAY_Y, z: 0 },
-    frame(night, t, cam) { men.frame(night, t, cam); },
-    dispose() { disposeTree(g); men.group.removeFromParent(); men.dispose(); },
+    lift: o.top ? o.top - TRAY_Y : 0, // שולחן של מכונה 86 בגובה אחר
+    from: { x: -1.45, y: 0.45 - drop, z: cz }, to: { x: 0.2, y: o.top || TRAY_Y, z: 0 },
+    frame(night, t, cam) { if (men) men.frame(night, t, cam); },
+    dispose() { disposeTree(g); if (men) { men.group.removeFromParent(); men.dispose(); } },
   };
 }
 

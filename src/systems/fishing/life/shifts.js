@@ -25,7 +25,7 @@ function release(E) { E.call('player', 'cameraCut', null); E.call('player', 'set
 function sorting(E, S, stand) {
   const def = E.data.shifts.sorting, g = stand.group;
   const bins = def.bins.map((id) => E.species(id)).filter(Boolean);
-  const root = new THREE.Group(); root.name = 'fish-sorting'; g.add(root);
+  const root = new THREE.Group(); root.name = 'fish-sorting'; root.position.y = stand.lift || 0; g.add(root);
   // שלושה ארגזים עם קרח ושלט, מאחורי המגש (על הדלפק)
   const binX = [-0.62, 0.06, 0.74], crates = [];
   bins.forEach((sp, i) => {

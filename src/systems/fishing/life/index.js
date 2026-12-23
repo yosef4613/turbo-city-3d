@@ -10,6 +10,8 @@ import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
 
 const NEAR = 70, FAR = 100;
+// המקומות של מכונה 86 (places/index.js → placesOf) — כשקיימים: שולחן המיון והביתן שלה, והדוכנים שלנו יושבים עליהם
+const PLACES = import.meta.glob('../places/index.js'); // בלי תנאי: Vite מחליף רק את הקריאה עצמה
 const money = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
 
 export function createLife(ctx) {
@@ -18,9 +20,10 @@ export function createLife(ctx) {
   const F = (fn, ...a) => call('fishing', fn, ...a);
   let S = state.fresh();
   let data = null, voiceIdx = {}, speciesById = new Map();
-  let stories = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, lastPlaces = false, trophy = null, trophyOn = false, disposed = false;
+  let stories = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, trophy = null, trophyOn = false, disposed = false;
   const transfers = [];
   const stands = new Map(); // id → {def, S, obj}
+  let placesOf = null, p86 = null;
   const toast = (text, o) => call('ui', 'toast', text, o);
   const clock = () => call('core', 'time') || { tod: ctx.clock ? ctx.clock.tod : 12, day: ctx.clock ? ctx.clock.day : 1, dayName: '' };
   const day = () => clock().day || 1;
@@ -34,6 +37,10 @@ export function createLife(ctx) {
     voiceIdx = idx || {};
     data.lines = sale || {};
     speciesById = new Map(data.species.map((q) => [q.id, q]));
+    // שמות הפיתיונות — מקור אחד: gear.json של מערכת הדיג (life.json מחזיק רק מזהים)
+    const gear = await ctx.data.json('fishing/gear.json').catch(() => null);
+    const baitName = new Map(((gear && gear.baits) || []).map((b) => [b.id, b.name.split(' — ')[0].replace(/ \(.*\)$/, '')]));
+    for (const q of data.species) if (Array.isArray(q.bait)) q.bait = q.bait.map((id) => baitName.get(id) || id).join(' · ');
     // species.json של מכונה 84 גובר על אורך, שווי, שם ו-keep (מקור אחד למספרים)
     const list = sp ? (Array.isArray(sp) ? sp : sp.species || []) : [];
     for (const q of Array.isArray(list) ? list : []) {
@@ -44,8 +51,8 @@ export function createLife(ctx) {
       if (Number.isFinite(q.value)) d.value = q.value;
       if (typeof q.keep === 'boolean') d.keep = q.keep;
     }
-    stories = createStories({ ctx, call, data, state: () => S });
-    await stories.init();
+    stories = createStories({ call, data, state: () => S });
+    for (const load of Object.values(PLACES)) await load().then((m) => { placesOf = m.placesOf; }).catch(() => {});
     return true;
   }
   const species = (id) => speciesById.get(id) || null;
@@ -152,26 +159,30 @@ export function createLife(ctx) {
   }
 
   // ---------- הדוכנים ----------
-  const standDefs = () => {
+  // המקום של כל דוכן — כבר אחרי ההתאמה למקומות של מכונה 86 (גם המרחק נמדד ממנו)
+  const standDefs = () => listDefs().map((d) => { const a = anchor(d.id); return a ? { ...d, x: a.x, z: a.z, heading: a.heading, anchored: true, top: a.top, y: a.y, drop: a.drop } : d; });
+  const listDefs = () => {
     if (!data) return [];
     const out = [];
     for (const [id, c] of Object.entries(data.counters)) if (c.x != null) out.push({ id, kind: 'counter', ...c, sub: c.note });
     // ביתן הבריכה — רק כשיש בריכה: המקום מ-places (anchor), ובלעדיו — ליד העמדה של הבריכה
-    const pondSpot = (F('spots') || []).find((q) => q.water === 'pond');
-    if (pondSpot) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note, x: pondSpot.x + data.booth.dx, z: pondSpot.z + data.booth.dz });
+    if ((F('spots') || []).some((q) => q.water === 'pond')) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note });
     out.push({ id: 'nets', kind: 'nets', ...data.shifts.nets, name: 'מתלה הרשתות', sub: hoursText(data.shifts.nets) });
-    const k = stories && stories.mark('fish_kitchen');
-    if (k) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', x: k.x, z: k.z, heading: k.heading, r: 3.2, look: { coat: '#f4f2ea', shirt: '#f4f2ea', peot: true } });
+    // דוכן המטבח עומד כשהסיפור 'הדגים של המטבח' פתוח (ר' ברוך מאחוריו, והדגים עוברים אליו), ונשאר לתרומות אחריו
+    if (stories && (stories.ready('fish_kitchen') || stories.done('fish_kitchen'))) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, noClerk: true });
     return out;
   };
-  function place(def) {
-    // מכונה 86 (places) — אם היא מציבה שם שולחן או ביתן משלה, לוקחים את המקום ממנה ולא בונים שולחן
-    const a = (F('anchor', def.id)) || null;
-    const x = a ? a.x : def.x, z = a ? a.z : def.z, h = a && a.heading != null ? a.heading : def.heading || 0;
-    return { x, z, h, y: a && a.y != null ? a.y : call('world', 'heightAt', x, z) || 0, top: a && a.top, anchored: !!a };
+  // שולחן / ביתן שמכונה 86 כבר בנתה: {x, z, heading (‎+Z = הצד של השחקן), top}
+  function anchor(id) {
+    if (!placesOf) return null;
+    if (!p86) { const W = call('world', 'data'); if (!W) return null; try { p86 = placesOf(W); } catch (e) { ctx.warn('דיג: המקומות — ' + e.message); placesOf = null; return null; } }
+    if (id === 'sorting' && p86.sorting) return { x: p86.sorting.x, z: p86.sorting.z, heading: -p86.sorting.a, top: p86.sorting.h + 0.02 };
+    const k = id === 'booth' && p86.booth; // y — הרצפה שבתוך הביתן, גבוהה מהדשא שלפניו ב-12 ס"מ
+    return k ? { x: k.x, z: k.z, heading: k.heading, y: k.y, top: k.top, drop: 0.12 } : null;
   }
+  const place = (def) => ({ x: def.x, z: def.z, h: def.heading || 0, y: def.y ?? (call('world', 'heightAt', def.x, def.z) || 0), anchored: !!def.anchored, top: def.top, drop: def.drop || 0 });
   function build(def, P) {
-    const obj = buildStand(P, def, { noTable: P.anchored });
+    const obj = buildStand(P, def, { noTable: P.anchored, top: P.top });
     // החומרים מתקמפלים לפני שהדוכן מופיע (70 מ' משם) — בלי גמגום בדרך לבריכה
     for (const g of [obj.group, obj.men && obj.men.group]) if (g) { const show = () => { g.visible = true; }, q = call('render', 'prepare', g); if (q && q.then) { g.visible = false; q.then(show, show); } call('render', 'add', g); }
     return obj;
@@ -212,20 +223,20 @@ export function createLife(ctx) {
     const o = m.opts[e.choice];
     if (o) o.run();
   }
-  let placeKeys = '';
+  let placeKeys = '', placeIds = [];
   function syncPlaces() {
     const ui = api('ui');
     if (!ui || typeof ui.addPlace !== 'function') return;
     const defs = standDefs();
-    const key = defs.map((d) => d.id).join(',');
+    const key = defs.map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`).join(';');
     if (key === placeKeys) return;
     for (const d of defs) {
       const P = place(d);
       const f = toWorld(P, 0.05, 0.75); // ההנחיה — בצד של השחקן
-      const ok = ui.addPlace({ id: 'fish-' + d.id, name: d.name, sub: d.sub || '', x: f.x, z: f.z, r: d.r || 3, when: () => !shift && call('player', 'mode') === 'foot', open: () => openMenu(d.id), close: () => { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } } });
+      const ok = ui.addPlace({ id: 'fish-' + d.id, name: d.name, sub: d.sub || '', x: f.x, z: f.z, r: d.r || 3, when: () => !shift && call('player', 'mode') === 'foot' && (d.id !== 'kitchen' || !!(stories && stories.done('fish_kitchen'))), open: () => openMenu(d.id), close: () => { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } } });
       if (!ok) return;
     }
-    placeKeys = key; lastPlaces = true;
+    placeKeys = key; placeIds = defs.map((d) => d.id);
   }
   const _p = {};
   function playerPos() { const P = api('player'); if (!P) return null; return P.positionInto ? P.positionInto(_p) : P.position && P.position(); }
@@ -269,7 +280,7 @@ export function createLife(ctx) {
   }
 
   // ---------- קיר השיאים ----------
-  const notebookOwned = () => !!call('missions', 'isDone', 'fish_nissim');
+  const notebookOwned = () => !!(stories && stories.done('fish_nissim'));
   const hasWall = () => S.trophies.length > 0 || notebookOwned();
   function dayName(d) { const c = clock(); return c.day === d ? c.dayName || '' : ''; }
   function wallData() {
@@ -320,14 +331,13 @@ export function createLife(ctx) {
     slow = t;
     syncPlaces();
     syncStands();
-    if (stories) stories.tick(playerPos());
+    if (stories) stories.check();
   }
   function frame() {
-    if (!data || (!stands.size && !(stories && stories.hasMarks()))) return;
+    if (!data || !stands.size) return;
     const cam = call('render', 'camera'), night = call('render', 'isNight') ? 1 : 0;
     const cp = cam && cam.position;
     for (const st of stands.values()) if (st.obj && st.obj.frame) st.obj.frame(night, t, cp);
-    if (stories) stories.frame(night, t, cp);
   }
 
   const offs = [];
@@ -336,7 +346,7 @@ export function createLife(ctx) {
   on('ui:choice', onChoice);
   on('home:entered', (e) => { if (e && e.house === 'player') { trophyOn = true; showWall(); } });
   on('home:exited', (e) => { if (e && e.house === 'player') { trophyOn = false; hideWall(); } });
-  on('mission:completed', (e) => { if (e && /^fish_/.test(e.id) && stories) stories.completed(e.id); });
+  on('mission:completed', (e) => { if (e && /^ss_fish_/.test(e.id) && stories) stories.toast(e.id); });
 
   const life = {
     init, update, frame,
@@ -353,9 +363,8 @@ export function createLife(ctx) {
       if (shift) endShift('cancel');
       for (const x of transfers) x.tr.dispose();
       for (const st of stands.values()) if (st.obj) st.obj.dispose();
-      for (const id of placeKeys ? placeKeys.split(',') : []) call('ui', 'removePlace', 'fish-' + id);
+      for (const id of placeIds) call('ui', 'removePlace', 'fish-' + id);
       hideWall();
-      if (stories) stories.dispose();
       if (current.life === life) current.life = null;
     },
     // ---- api (מצטרף ל-ctx.api('fishing')) ----

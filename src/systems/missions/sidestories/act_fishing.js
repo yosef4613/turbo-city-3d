@@ -1,8 +1,11 @@
-// שני סוגי שלבים לסיפורי הדיג (נטענים דרך missions/actions/index.js):
+// שני סוגי שלבים לסיפורי הדיג (מכונה 87; נטענים לבד כמו כל sidestories/act_*.js):
 //   fish_catch — {water?: 'pond'|'shore'|'sea', count?, hours?: [מ, עד], kg?, keep?}: מחכה לתפיסות אמיתיות (fishing:landed).
 //                עם kg — עד שבצידנית יש משקל כזה של דגים שנשמרים.
 //   fish_give  — {at, kg, label}: F ליד המקום, והדגים עוברים מהצידנית אל הדלפק.
-import { current } from './current.js';
+import * as THREE from 'three';
+import { current } from '../../fishing/life/current.js';
+import { registerMark } from './world.js';
+import { box, signBoard, disposeTree } from '../../fishing/life/show.js';
 
 const WATER = { pond: 'בבריכה', shore: 'בחוף', sea: 'בים' };
 
@@ -26,7 +29,7 @@ const fish_catch = {
     if (type !== 'fishing:landed' || s.kg || !e) return;
     const L = current.life;
     if (!L) return;
-    if (s.water && L.waterOf(e.spot, e.id) !== s.water) { E.notify(`צריך דג ${WATER[s.water]}`, { ms: 3000 }); return; }
+    if (s.water && (e.water || L.waterOf(e.spot, e.id)) !== s.water) { E.notify(`צריך דג ${WATER[s.water]}`, { ms: 3000 }); return; }
     if (s.hours) { const h = L.tod(); if (h < s.hours[0] || h >= s.hours[1]) { E.notify(`צריך לתפוס בין ${s.hours[0]}:00 ל-${s.hours[1]}:00`, { ms: 3500 }); return; } }
     st.n += 1;
     if (st.n >= (s.count || 1)) st.done = true;
@@ -61,3 +64,24 @@ const fish_give = {
 };
 
 export const HANDLERS = { fish_catch, fish_give };
+
+// הסימן של 'הדג של הבוקר': ספסל עם לוחית ודלי מים ליד הבריכה (world: { code: 'fish_bench' })
+registerMark('fish_bench', {
+  on(E, w, at) {
+    const g = new THREE.Group(); g.name = 'fish-bench';
+    const world = E.api('world');
+    g.position.set(at.x, (world && world.heightAt(at.x, at.z)) || 0, at.z);
+    const wood = '#8a5f38', iron = '#2a2f35';
+    for (let i = 0; i < 3; i++) box(g, 1.7, 0.05, 0.12, wood, 0, 0.46, -0.13 + i * 0.14);
+    for (let i = 0; i < 2; i++) box(g, 1.7, 0.12, 0.04, wood, 0, 0.68 + i * 0.16, -0.24);
+    for (const s of [-1, 1]) { box(g, 0.07, 0.46, 0.46, iron, s * 0.76, 0.23, -0.02); box(g, 0.07, 0.55, 0.05, iron, s * 0.76, 0.72, -0.24); }
+    const plate = signBoard(['הדג של הבוקר', 'כאן מחזירים אותו למים'], 0.7, 0.2, { bg: '#b98f37', frame: '#6f5320', ink: '#2b1d08', ink2: '#2b1d08' });
+    plate.position.set(0, 0.76, -0.215); g.add(plate);
+    const pail = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.3, 12, 1, true), new THREE.MeshLambertMaterial({ color: '#8d9aa4', side: THREE.DoubleSide }));
+    pail.userData.ownMat = true; pail.position.set(1.1, 0.15, 0.1); g.add(pail);
+    box(g, 0.27, 0.02, 0.27, '#4fa8cc', 1.1, 0.24, 0.1);
+    const R = E.api('render'); if (R && R.add) R.add(g);
+    return { g };
+  },
+  off(E, w, h) { if (h && h.g) disposeTree(h.g); },
+});

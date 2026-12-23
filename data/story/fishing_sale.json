@@ -95,7 +95,7 @@
  "donate": [
   {
    "id": "fsale.donate.01",
-   "char": "baruch",
+   "char": "client",
    "text": "תודה. זה ייכנס לסירים עוד היום."
   }
  ]
