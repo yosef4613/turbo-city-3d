@@ -208,7 +208,7 @@ const mall_escape = {
     const p = E.pos(), q = TO(p);
     // בחוץ: הכניסה הקרובה; בפנים: היציאה שבצד השני
     const west = q.t < (T0 + T1) / 2;
-    const t = st.from ? (st.from < 0 ? T1 + 6 : T0 - 6) : west ? T0 - 3 : T1 + 3;
+    const t = st.from ? (st.from < 0 ? T1 + 6 : T0 - 6) : west ? T0 + 5 : T1 - 5; // בפנים, אחרי השער: מי שעוצר בעיגול כבר נכנס, והיעד עובר ליציאה השנייה
     return { ...AT(t, MID), radius: 6, label: st.from ? 'היציאה השנייה' : 'חניון הקניון' };
   },
   objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from ? 'סע עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
