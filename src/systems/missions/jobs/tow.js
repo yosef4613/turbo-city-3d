@@ -29,7 +29,7 @@ export function towJob(J) {
   const gar = E.api('world').poi('garage_turbo') || here;
   // המקום שהלקוח מתאר (side.json: place {poi}) — השוק, הקניון, מטה המשטרה, הטבעת; בלי place — שול כביש ראשי כלשהו
   const poi = v.place && v.place.poi && E.api('world').poi(v.place.poi) ? v.place.poi : null;
-  const at = poi ? roadSpot(E, poi) : null;
+  const at = poi ? roadSpot(E, poi, { clear: !v.inLane }) : null; // inLane — "באמצע צומת" (side.tow.06)
   const p = at ? { x: at.x, z: at.z, heading: at.heading } : randomRoad(gar, 700, 1800, true);
   const where = at ? at.name : '';
   const d = dist(p, gar) * 1.3;
