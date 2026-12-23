@@ -678,7 +678,7 @@ export function createGuard(host) {
     record('player-restart', w ? 'checkpoint' : 'start');
     reenter(w);
     const P0 = P();
-    if (host.M === M && !(M.st.stgLock || M.st.posed)) {
+    if (host.M === M && !(M.st.stgLock || M.st.posed) && !indoors()) {
       if (P0.setControlEnabled && !stage() && !host.conv()) P0.setControlEnabled(true);
       if (P0.cameraCut && !stage() && !host.conv()) P0.cameraCut(null);
     }
@@ -929,7 +929,15 @@ export function createGuard(host) {
   }
 
   // ---------- שליטה, מסך, מטרה ----------
-  const INDOOR = ['inside', 'mall', 'terminal', 'skytower']; // בתוך מבנה השליטה של ההולך בפנים (כמו ב-rescue.js)
+  const INDOOR = ['inside', 'rooms', 'mall', 'terminal', 'skytower']; // בתוך מבנה השליטה של ההולך בפנים (כמו ב-rescue.js)
+  function indoors() {
+    const P0 = P();
+    if (P0.puppetOn && P0.puppetOn()) return true;
+    for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
+    try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
+    try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
+    return false;
+  }
   function lockedOnPurpose(M) {
     if (M && M.step && !plain(M.step)) return true; // שלב של פרק — יש לו נעילות משלו, והתקרה הכללית ב-rescue.js
     if (host.conv() || stage()) return true;
@@ -946,8 +954,7 @@ export function createGuard(host) {
     const U = api('ui');
     if (menuOpen() || (U.cinematic && U.cinematic())) return true;
     try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
-    for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
-    try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
+    if (indoors()) return true;
     try { const C = api('city').cablecar && api('city').cablecar(); if (C && C.riding && C.riding()) return true; } catch { /* */ }
     try { const Po = api('police'); if (Po.busted && Po.busted()) return true; } catch { /* */ }
     const P0 = P();
