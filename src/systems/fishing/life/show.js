@@ -59,8 +59,10 @@ export function signBoard(lines, w = 1.4, h = 0.5, o = {}) {
     g.fillText(t, c.width / 2, c.height * (i + 0.75) / (rows + 0.5));
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
   m.userData.ownMat = true; m.userData.shadow = false;
+  // גם מאחור קוראים מימין לשמאל (לא כתב ראי)
+  const back = new THREE.Mesh(m.geometry, m.material); back.rotation.y = Math.PI; back.userData.shadow = false; m.add(back);
   return m;
 }
 

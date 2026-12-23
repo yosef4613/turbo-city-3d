@@ -11,6 +11,7 @@ export function createStories({ call, data, state }) {
       }
     },
     done,
+    ready: (id) => !!call('missions', 'flag', id + '_ready'),
     // המחברת של נסים: הטיפים לפי מין
     notebook: () => data.species.map((s) => ({ name: s.name, text: `${s.where} · ${s.when === 'כל היום' ? 'בכל שעה' : s.when} · ${s.bait}` })),
     status: () => data.stories.list.map((q) => ({ id: q.id, ready: !!call('missions', 'flag', q.id + '_ready'), done: done(q.id) })),

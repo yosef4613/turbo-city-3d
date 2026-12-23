@@ -229,7 +229,7 @@ try {
           continue;
         }
         if (a.type === 'choice') { await settle(300, 90); if (shots.choice) await shots.choice(); await key('Digit1', 40); await step(400); await ev(() => { const M = window.__TC3D.api('missions'); if (M.active()?.type === 'choice') M.advance(); window.__TC3D.step(20); }); continue; }
-        if (a.type === 'fish_give') { if (shots.give) await shots.give(); await key('KeyF', 30); if (shots.giving) await shots.giving(); await step(260); continue; }
+        if (a.type === 'fish_give') { if (shots.give) await shots.give(); await key('KeyF', 30); ok('במסירה רואים את הדגים עוברים אל דלפק המטבח', (await ev(() => window.__TC3D.api('fishing').lifeTest.transfers())) === 1); if (shots.giving) await shots.giving(); await step(260); continue; }
         if (shots.talk && !shots.did) { shots.did = true; await settle(300, 150); await shots.talk(); }
         await ev(() => window.__TC3D.api('missions').advance()); await step(40);
       }

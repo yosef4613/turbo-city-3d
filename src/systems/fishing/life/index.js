@@ -164,8 +164,8 @@ export function createLife(ctx) {
     // ביתן הבריכה — רק כשיש בריכה: המקום מ-places (anchor), ובלעדיו — ליד העמדה של הבריכה
     if ((F('spots') || []).some((q) => q.water === 'pond')) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note });
     out.push({ id: 'nets', kind: 'nets', ...data.shifts.nets, name: 'מתלה הרשתות', sub: hoursText(data.shifts.nets) });
-    // אחרי 'הדגים של המטבח' — דוכן לתרומה נוספת
-    if (stories && stories.done('fish_kitchen')) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, noClerk: true });
+    // דוכן המטבח עומד כשהסיפור 'הדגים של המטבח' פתוח (ר' ברוך מאחוריו, והדגים עוברים אליו), ונשאר לתרומות אחריו
+    if (stories && (stories.ready('fish_kitchen') || stories.done('fish_kitchen'))) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, noClerk: true });
     return out;
   };
   // שולחן / ביתן שמכונה 86 כבר בנתה: {x, z, heading (‎+Z = הצד של השחקן), top}
@@ -222,7 +222,7 @@ export function createLife(ctx) {
     for (const d of defs) {
       const P = place(d);
       const f = toWorld(P, 0.05, 0.75); // ההנחיה — בצד של השחקן
-      const ok = ui.addPlace({ id: 'fish-' + d.id, name: d.name, sub: d.sub || '', x: f.x, z: f.z, r: d.r || 3, when: () => !shift && call('player', 'mode') === 'foot', open: () => openMenu(d.id), close: () => { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } } });
+      const ok = ui.addPlace({ id: 'fish-' + d.id, name: d.name, sub: d.sub || '', x: f.x, z: f.z, r: d.r || 3, when: () => !shift && call('player', 'mode') === 'foot' && (d.id !== 'kitchen' || !!(stories && stories.done('fish_kitchen'))), open: () => openMenu(d.id), close: () => { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } } });
       if (!ok) return;
     }
     placeKeys = key; placeIds = defs.map((d) => d.id);
