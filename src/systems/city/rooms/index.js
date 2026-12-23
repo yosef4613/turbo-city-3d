@@ -12,7 +12,7 @@ export function withRooms(lm, { world, env, ctx }) {
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
   const toast = (t, icon = 'info', ms = 3400) => call('ui', 'toast', t, { icon, ms });
   const places = [], mem = {}, hooks = []; let state = 'out', T = null, cur = null, lastErr = null, enterMs = 0; const _p = {};
-  const help = { building: (poi) => (world.buildings || []).find((b) => b.poi === poi) || null, poi: (id) => (world.poi || []).find((p) => p.id === id) || null, H: env.H, world, env, edgeDoor };
+  const help = { building: (poi) => (world.buildings || []).find((b) => b.poi === poi) || null, poi: (id) => (world.poi || []).find((p) => p.id === id) || null, H: env.H, world, env, edgeDoor, ctx };
   for (const f in PLACES) {
     try {
       const def = PLACES[f].default, list = typeof def === 'function' ? def(help) : def;
