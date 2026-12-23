@@ -204,6 +204,7 @@ function folder(color = '#8a5a2b', label = 'המכולה') {
 // ====================================================================================================
 const PLAZA = { x: 1926, z: 1703.5, h: 1.512 }; // הרחבה שמול העירייה (מערב הכיכר), רחוק מהאנדרטה שבאמצע. h — פונים לקהל (מזרחה), העירייה מאחור
 const STOP = { x: 1946, z: 1678 }; // כאן עוצרים: ברחוב שמצפון לרחבה, בנתיב הימני
+const STOP_HALL = { x: 1872, z: 1681.9 }, stopAt = (hall) => (hall ? STOP_HALL : STOP); // עם פנים לעירייה: מול הדלת שלה
 const SOUTH = Math.PI - 0.06;
 const DECK = 0.32;
 // העוגנים של הטקס, בשמות של פנים העירייה (council_* במכונה 63): כדי להעביר את הסצנה פנימה מחליפים רק את הפונקציה הזאת.
@@ -421,7 +422,7 @@ function chaser(k, def, route, lens, i, hooks) {
 // שלב 2: הנסיעה — מטה המשטרה, הרחוב הסגור, העיקוף והג'יפים
 function m26Drive(k) {
   const { E, s, st, M } = k, T = s.time || 165, say = s.talk || {};
-  const r1 = routeVia(E, [k.poi('archive'), HQ]), r2 = routeVia(E, [HQ, ...WAY, STOP]);
+  const hall = cityHall(E), STOP = stopAt(hall), r1 = routeVia(E, [k.poi('archive'), HQ]), r2 = routeVia(E, [HQ, ...WAY, STOP]);
   const l1 = runLengths(r1), l2 = runLengths(r2), L1 = l1[l1.length - 1], L2 = l2[l2.length - 1];
   let clock = 0, i1 = 1, i2 = 1, s2 = 0, way = 0, hand = 0, setup = 0, police = null, pdrv = null, dmg = null, warned = false, plaza = null;
   const said = new Set(), once = (id, f) => { if (!said.has(id)) { said.add(id); f(); } };
@@ -461,7 +462,7 @@ function m26Drive(k) {
       // הדברים הכבדים — כשמתקרבים, אחד בכל פעם
       if (setup === 0 && clock > 0.3) { setup = 1; if (st.phase === 'hq') closedStreet(k, { x: 1913.4, z: 1838, h: SOUTH }, 2); }
       if (setup === 1 && (st.phase !== 'hq' || p.x > 2150)) { setup = 2; closedStreet(k, { x: 2185.5, z: 1749.4, h: Math.PI / 2 - 0.06 }, 4); }
-      if (!plaza && st.phase !== 'hq' && dist(p, PLAZA) < 190) plaza = ceremony(E);
+      if (!plaza && !hall && st.phase !== 'hq' && dist(p, PLAZA) < 190) plaza = ceremony(E);
       if (st.phase === 'hq') {
         const pr = progressOn(r1, l1, p.x, p.z, i1, 14); i1 = pr.i;
         if (pr.s / L1 > 0.12) talk('speech');
@@ -496,17 +497,17 @@ function m26Drive(k) {
       // הניידת מאחור: שומרת על כ-35 מ'
       const q = pdrv && k.vehicle(police);
       if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
-      return home < 13 || dist(p, door) < 26 ? 'done' : 'hold';
+      return home < 13 || (!hall && dist(p, door) < 26) ? 'done' : 'hold';
     },
     target() {
       if (st.phase === 'hq') return { x: HQ.x, z: HQ.z, radius: 8, label: 'אלון' };
       const w = WAY[way];
-      return w ? { x: w.x, z: w.z, radius: w.r, label: w.label } : { x: STOP.x, z: STOP.z, radius: 13, label: 'רחבת העירייה' };
+      return w ? { x: w.x, z: w.z, radius: w.r, label: w.label } : { x: STOP.x, z: STOP.z, radius: 13, label: hall ? 'דלת העירייה' : 'רחבת העירייה' };
     },
     objective() {
       // השעון עצמו מוצג בכרטיס המשימה (timeLeft)
       if (st.phase === 'hq') return nearAlon() < 60 ? 'עצור ליד אלון וקח את תיק המכולה' : 'סע למטה המשטרה — אלון מחכה עם תיק המכולה';
-      return ['סע לעירייה לפני החתימה', 'הרחוב סגור — עקוף מצפון', 'חזור דרומה בשדרה אל העירייה', 'ימינה אל העירייה! עצור ליד השטיח האדום'][way];
+      return ['סע לעירייה לפני החתימה', 'הרחוב סגור — עקוף מצפון', 'חזור דרומה בשדרה אל העירייה', hall ? 'ימינה אל העירייה! עצור ליד הדלת' : 'ימינה אל העירייה! עצור ליד השטיח האדום'][way];
     },
     timeLeft: () => Math.max(0, T - clock),
     exit() {
@@ -517,10 +518,96 @@ function m26Drive(k) {
   };
 }
 
+// ---------- הטקס בפנים: אולם המועצה (החדרים של מכונה 63). קיים מבנה 'cityhall' ב-city.rooms() — הטקס שם; אין — הרחבה שבחוץ ----------
+function cityHall(E) { try { const C = E.api('city'), RM = C && typeof C.rooms === 'function' ? C.rooms() : null, d = RM && RM.door ? RM.door('cityhall') : null; return d && Number.isFinite(d.x) ? { RM, door: d } : null; } catch { return null; } }
+// o: { phase(), go(p), say, out() } — הבמה מחזיקה את השלב; כאן האנשים, השולחן והצילומים. קואורדינטות: של הערכה (פנימה = z שלילי)
+function insideSigning(k, hall, o) {
+  const { E, M } = k, { RM } = hall, P = {}, cast = { mayor: 'm26_mayor', gideon: 'm26_gideon', alon: 'm26_alon' }, crowd = [];
+  let R = null, talk = null, cheered = false;
+  const here = () => R && RM.building && RM.building() === 'cityhall';
+  const A = (id) => R.anchor('council_' + id), pt3 = (x, z, up) => ({ x, y: A('table').y + up, z });
+  const shot = (x, z, up, lx, lz, lu, fov, sec = 40) => { if (here()) R.shot({ ...pt3(x, z, up), fov }, pt3(lx, lz, lu), sec); };
+  const face = (id, fov = 40) => { const q = P[id]; if (!q) return; const s = Math.sin(q.yaw), c = Math.cos(q.yaw); shot(q.x + s * 1.75 + c * 0.55, q.z - c * 1.75 + s * 0.55, 1.68, q.x, q.z, 1.48, fov); };
+  const wide = () => { const t = A('table'); shot(t.x + 3.1, t.z + 3.3, 2.1, t.x - 0.2, t.z - 1.2, 1.2, 52); };
+  const deed = () => { const t = A('table'); shot(t.x + 0.35, t.z - 0.1, 1.72, t.x + 0.35, t.z - 0.95, 0.8, 44); };
+  const hallShot = () => { const m = A('mayor'); shot(m.x - 1.9, m.z - 1.6, 2.6, m.x + 0.4, m.z + 9, 0.8, 58); };
+  const lookAll = (id) => { const q = id && P[id]; for (const n of Object.keys(P)) if (P[n].state !== 'walk') P[n].faceT = n === id || !q ? { x: R.st.x, z: R.st.z } : { x: q.x, z: q.z }; };
+  // נכנסים (גם שוב, אחרי שיצאו באמצע): מעמידים הכול לפי השלב
+  const off = RM.onEnter('cityhall', (r) => {
+    if (!k.st || o.phase() === 'end' || o.phase() === 'leave' || o.phase() === 'gideon') return;
+    R = r; for (const n of Object.keys(P)) delete P[n]; crowd.length = 0;
+    const ph = o.phase();
+    if (ph === 'talk' || ph === 'talk2') o.go(ph === 'talk' ? 'run' : 'file');
+    const at = o.phase(), t = A('table');
+    R.command('mayor_hidden', true); R.command('signing', at === 'out' ? 'cancelled' : 'ready'); if (at !== 'run') R.command('deed_placed', true);
+    const man = (n, q, name) => r.addPerson({ id: cast[n], char: n, name, room: 'council', at: { x: q.x, z: q.z, yaw: q.yaw } }).then((x) => { if (R === r) P[n] = x; }).catch(() => {});
+    man('mayor', A('mayor'), 'ראש העיר'); man('gideon', A('gideon'), 'גדעון');
+    man('alon', at === 'run' ? { x: t.x + 6.5, z: t.z + 4.6, yaw: Math.PI / 2 * -1 } : A('alon'), 'רס״ר אלון');
+    // הקהל בשורות הכיסאות
+    const rnd = rand(2626), n = E.quality() === 'low' ? 10 : 18, seats = [];
+    for (const z of [-26.6, -28.4, -24.8]) for (const s of [-1, 1]) for (let i = 0; i < 8; i++) seats.push({ x: s * 5 - 2.6 + 0.65 * (i + 0.5), z, near: Math.abs(s * 5 - 2.6 + 0.65 * (i + 0.5)) });
+    const pick = seats.map((q) => ({ q, w: q.near * 0.35 + rnd() * 2.4 })).sort((a, b) => a.w - b.w).slice(0, n).map((x) => x.q);
+    const add = (i) => { if (R !== r || !here() || i >= pick.length) return; const q = pick[i], kind = i % 6 === 5 ? 'boy' : i % 4 === 3 ? 'elder' : 'visitor'; r.addPerson({ id: 'm26_c' + i, role: kind, v: i % 4, room: 'council', at: { x: q.x, z: q.z, yaw: 0, sit: true, seatH: 0.47 } }).then((x) => { if (R === r) { crowd.push({ x, q }); r.after(0.05, () => add(i + 1)); } }).catch(() => {}); };
+    add(0);
+    r.removeAction('sign_table'); r.removeAction('council');
+    r.addAction({ id: 'm26_deed', room: 'council', at: [t.x, t.z], r: 1.9, text: 'להניח את השטר על השולחן', when: () => o.phase() === 'run' && !!P.mayor && !!P.gideon, run: first });
+    r.addAction({ id: 'm26_file', room: 'council', at: [A('alon').x, A('alon').z + 0.8], r: 2.4, text: 'לתת לאלון את תיק המכולה', when: () => o.phase() === 'file' && !!P.alon, run: second });
+  });
+  // שיחה: יוסף עומד, המצלמה על מי שמדבר, F מדלג על שורה (המנוע)
+  function dialogue(lines, shots, onLine, then) {
+    R.locked = true; k.cinema(true); talk = { lines, shots, onLine };
+    E.say(M, { kind: 'scene', lines, npc: false }, () => { talk = null; for (const n of Object.keys(P)) R.people.talk(P[n], false); k.cinema(false); if (here()) { R.shot(pt3(0, 0, 0), pt3(0, 0, 0), 0); R.locked = false; } then(); });
+  }
+  function voice(e) {
+    if (!talk || !here()) return;
+    const l = talk.lines.find((x) => x.id === e.lineId); if (!l) return;
+    k.alive();
+    for (const n of Object.keys(P)) R.people.talk(P[n], n === l.char);
+    lookAll(l.char);
+    const s = talk.shots[l.id]; if (s) s(); else if (P[l.char]) face(l.char); else wide();
+    talk.onLine(l.id);
+  }
+  function first() {
+    const y = A('yosef');
+    o.go('talk'); R.command('deed_placed', true); R.command('signing', 'pen_up');
+    R.walker.place(y.x, y.z, y.yaw, y.storey); k.sound('clank'); acted(k, 'give', 'briefcase');
+    R.after(8, () => { const a = A('alon'); if (P.alon) R.people.go(P.alon, [a.x, a.z, a.yaw]); });
+    dialogue((o.say.stop || {}).lines || [], { 'm26.09': wide, 'm26.12': deed }, (id) => {
+      if (id === 'm26.12') R.after(3.2, () => { if (talk) face('mayor'); });
+      if (id === 'm26.13') R.command('signing', 'pen_down');
+    }, () => o.go('file'));
+    wide();
+  }
+  function second() {
+    o.go('talk2'); acted(k, 'give', 'folder'); k.sound('click');
+    dialogue((o.say.cancel || {}).lines || [], { 'm26.15': () => { face('alon', 46); if (P.alon) P.alon.anim.point(true); } }, (id) => {
+      if (id !== 'm26.16') return;
+      if (P.alon) P.alon.anim.point(false);
+      R.after(1.6, () => { if (here()) { R.command('signing', 'cancelled'); k.sound('click'); } });
+      R.after(3.0, () => { if (here()) { cheer(); if (talk) hallShot(); } });
+      R.after(6.4, () => { if (talk) face('mayor', 44); });
+    }, () => { cheer(); o.go('out'); });
+  }
+  function cheer() { if (cheered || !here()) return; cheered = true; k.sound('cheer'); for (const c of crowd) R.people.place(c.x, { x: c.q.x, z: c.q.z - 0.42, yaw: 0 }, 'talk'); R.after(9, () => { for (const c of crowd) if (here()) R.people.talk(c.x, false); }); }
+  k.onDispose(() => { if (typeof off === 'function') off(); if (here()) { R.locked = false; R = null; } });
+  return {
+    here, event(type, e) { if (type === 'audio:voice-start' && e) voice(e); },
+    tick() { if (o.phase() === 'out' && RM.state && RM.state() === 'out') o.out(); },
+    target: () => (here() || (RM.state && RM.state() !== 'out') ? null : { x: hall.door.x, z: hall.door.z, radius: 1.6, label: 'דלת העירייה' }),
+    objective() {
+      const ph = o.phase(), room = here() ? RM.room() : null;
+      if (ph === 'out') return 'האי נשאר של העיר! צא מהעירייה, חזרה לרכב';
+      if (!room) return ph === 'run' ? 'רוץ עם התיק אל דלת העירייה, לפני שהעט יורד!' : 'חזור לאולם המועצה';
+      if (room !== 'council') return 'עלה במדרגות אל אולם המועצה';
+      return ph === 'run' ? 'רוץ אל שולחן החתימה והנח את השטר' : ph === 'file' ? 'תן לאלון את תיק המכולה' : 'אולם המועצה';
+    },
+  };
+}
+
 // שלב 3: רצים עם התיק במעבר שבקהל, מניחים אותו לפני העט, והעיר מקבלת את האי בחזרה
 function m26Sign(k) {
-  const { E, s, st, M } = k, A = signingPlace(E), say = s.talk || {};
-  let line = '', gAt = null, quiet = 0, S = null, cas = null, op = null, file = null, phase = '', C = null, conf = false, tOpen = 0, gasp = false, ph = null;
+  const { E, s, st, M } = k, A = signingPlace(E), say = s.talk || {}, hall = cityHall(E), STOP = stopAt(hall), base = hall ? { x: hall.door.x, z: hall.door.z } : PLAZA;
+  let IN = null, line = '', gAt = null, quiet = 0, S = null, cas = null, op = null, file = null, phase = '', C = null, conf = false, tOpen = 0, gasp = false, ph = null;
   const W = (r, f, up) => { const p = rel(PLAZA, r, f); return { x: p.x, y: A.base.y + up, z: p.z }; };
   const shot = (r, f, up, lr, lf, lu, fov) => { const a = W(r, f, up), b = W(lr, lf, lu); return { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov }; };
   const wide = shot(4.4, 5.0, 2.5, -0.5, 1.0, 1.35, 50), crowdShot = shot(1.9, -1.9, 2.9, -0.4, 9, 0.9, 58);
@@ -591,9 +678,9 @@ function m26Sign(k) {
     C.cheer = 0.7; C.face = { x: A.mayor.x, z: A.mayor.z };
     k.N.wave('mayor', false); k.look('gideon', null);
     if (say.radio) E.say(M, say.radio);
-    const v = carV(), y = k.ground(STOP.x, STOP.z);
+    const v = carV(), y = k.ground(STOP.x, STOP.z), from = hall ? k.pos() : A.yosef;
     gAt = v ? { ...rel({ x: v.x, z: v.z, h: v.heading }, -2.0, -1.4) } : rel(PLAZA, -1.5, 20);
-    gAt.h = headingOf(A.yosef.x - gAt.x, A.yosef.z - gAt.z); gAt.y = E.api('city').onRoad(gAt.x, gAt.z) ? y : undefined;
+    gAt.h = headingOf(from.x - gAt.x, from.z - gAt.z); gAt.y = E.api('city').onRoad(gAt.x, gAt.z) ? y : undefined;
     S.npc('gideon', gAt);
     k.after(5, () => { C.cheer = 0.35; });
     // חלק מהקהל הולך הביתה, קבוצות קבוצות
@@ -634,17 +721,20 @@ function m26Sign(k) {
   return {
     enter() {
       keepTime(E, 11, 13.6, 12.4);
-      S = ceremony(E); if (dist(k.pos(), PLAZA) < 45) S.flush(); C = S.people(90);
+      if (hall) { S = stay(E, 'm26-hall', base, 150); S.isNew = false; C = S.people(1); }
+      else { S = ceremony(E); if (dist(k.pos(), PLAZA) < 45) S.flush(); C = S.people(90); }
       go('run'); st.req = { foot: true };
+      if (hall) IN = insideSigning(k, hall, { phase: () => phase, go, say, out: () => { if (cas) cas.off(); leave(); } });
       cas = carryCase(k);
       file = folder(); S.props.push(file);
       // הניידת של אלון ליד הרחבה
       const p0 = k.pos(), mine = p0.vid && k.vehicle(p0.vid), pose = mine ? { ...rel(mine, 0, -13), h: mine.heading } : { x: 1961, z: 1676.8, h: -Math.PI / 2 - 0.06 }, q = M._alonCar && k.vehicle(M._alonCar);
       if (!q) M._alonCar = k.car('police_block', pose); else if (dist(q, STOP) > 60 || dist(q, p0) < 8) k.V.teleport(M._alonCar, { x: pose.x, z: pose.z, heading: pose.h });
     },
+    event(type, e) { if (IN) IN.event(type, e); },
     interact() {
       const p = k.pos();
-      if (p.vid) return false;
+      if (p.vid || IN) return false;
       if (phase === 'run' && dist(p, A.yosef) < 2.6 && k.get('mayor')) { k.N.talk('mayor', false); first(); return true; }
       if (phase === 'file' && dist(p, A.alon) < 3.6) { second(); return true; }
       return false;
@@ -652,9 +742,10 @@ function m26Sign(k) {
     tick(dt) {
       const p = k.pos();
       if (phase === 'end') return 'done';
+      if (IN && phase !== 'leave' && phase !== 'gideon') { IN.tick(); return 'hold'; }
       if (phase === 'leave') {
         quiet += dt; k.look('gideon', { x: p.x, z: p.z });
-        if (!E.busy(M) && (dist(p, gAt) < 3.4 || p.vid || quiet > 75 || dist(p, PLAZA) > 90)) last();
+        if (!E.busy(M) && (dist(p, gAt) < 3.4 || p.vid || quiet > 75 || dist(p, base) > 90)) last();
       }
       if (phase === 'run') {
         const d = dist(p, A.yosef);
@@ -666,6 +757,7 @@ function m26Sign(k) {
     },
     target() {
       const p = k.pos(), d = dist(p, A.yosef);
+      if (IN && phase !== 'leave') return phase === 'gideon' || phase === 'end' ? null : IN.target();
       if (phase === 'run') { const e = rel(PLAZA, 0, 19); return d < 2.3 ? null : d > 17 && off(p) > 1.4 ? { x: e.x, z: e.z, radius: 1.6, label: 'השטיח האדום' } : { x: A.yosef.x, z: A.yosef.z, radius: 1.8, label: 'שולחן החתימה' }; }
       if (phase === 'leave') return { x: gAt.x, z: gAt.z, radius: 2.2, label: 'הרכב שלך' };
       if (phase === 'file') return dist(p, A.alon) < 3.3 ? null : { x: A.alon.x, z: A.alon.z, radius: 2.4, label: 'אלון' };
@@ -673,10 +765,11 @@ function m26Sign(k) {
     },
     objective() {
       const p = k.pos();
+      if (IN && ['run', 'talk', 'file', 'talk2', 'out'].includes(phase)) return IN.objective();
       if (phase === 'run') return dist(p, A.yosef) < 2.6 ? 'F — הנח את השטר על השולחן' : 'רוץ עם התיק אל השולחן, לפני שהעט יורד!';
       if (phase === 'file') return dist(p, A.alon) < 3.6 ? 'F — תן לאלון את תיק המכולה' : 'גש אל אלון עם תיק המכולה';
       if (phase === 'leave') return 'האי נשאר של העיר! חזור לרכב';
-      return 'רחבת העירייה';
+      return hall ? 'ליד העירייה' : 'רחבת העירייה';
     },
     exit() {
       if (!S || S.dead) return;
@@ -1081,19 +1174,21 @@ function findYard(E) {
   const C = E.api('city'), W = E.api('world'), r = E.env().net.nearest(poi.x, poi.z, { maxDist: 90 }) || poi, bl = ((W.data() || {}).buildings || []).filter((b) => b.poly && Math.hypot(b.poly[0][0] - poi.x, b.poly[0][1] - poi.z) < 110).map((b) => b.poly);
   const inside = (x, z) => bl.some((p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; });
   let best = null;
-  for (let d = 9; d < 62 && !best; d += 2.5) for (let i = 0; i < 24; i++) {
+  // קודם מקום מרוצף (על אדמה צומחים דשא וקני סוף — גם בתוך הסדנה), ורק אם אין — כל מקום פנוי
+  const paved = (x, z) => !W.surfaceAt || W.surfaceAt(x, z) === 'ground';
+  for (const need of [true, false]) for (let d = 9; d < 62 && !best; d += 2.5) for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2, x = poi.x + Math.cos(a) * d, z = poi.z + Math.sin(a) * d, q = E.env().net.nearest(x, z, { maxDist: 60 }) || r;
     const h = headingOf(q.x - x, q.z - z), c = { x, z, h }, y = groundY(E, x, z);
     let ok = !E.isWater(x, z);
     for (let f = -5; f <= 7 && ok; f += 2) for (let s = -4.5; s <= 4.5 && ok; s += 1.5) {
       const p = rel(c, s, f);
-      if (E.isWater(p.x, p.z) || inside(p.x, p.z) || (f < 5 && C.onRoad(p.x, p.z)) || Math.abs(groundY(E, p.x, p.z) - y) > 0.3) ok = false;
+      if ((need && !paved(p.x, p.z)) || E.isWater(p.x, p.z) || inside(p.x, p.z) || (f < 5 && C.onRoad(p.x, p.z)) || Math.abs(groundY(E, p.x, p.z) - y) > 0.3) ok = false;
       else for (const b of C.collidersNear(p.x, p.z, 0.8)) if (p.x > b.minX - 0.5 && p.x < b.maxX + 0.5 && p.z > b.minZ - 0.5 && p.z < b.maxZ + 0.5) { ok = false; break; }
     }
     if (ok) { const sc = d + dist(c, q) * 0.4; if (!best || sc < best.sc) best = { ...c, y, sc }; }
   }
   if (!best) { const p = rel({ x: poi.x, z: poi.z, h: poi.heading }, 0, 5); best = { x: p.x, z: p.z, h: poi.heading + Math.PI / 2, y: groundY(E, p.x, p.z), sc: 99 }; }
-  YARDS.set(key, best);
+  best.paved = paved(best.x, best.z); YARDS.set(key, best);
   return best;
 }
 
