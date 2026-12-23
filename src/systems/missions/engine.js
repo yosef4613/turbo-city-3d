@@ -33,7 +33,7 @@ function startR2(a, env) {
 }
 const SIDE_LIMIT = 4;
 const RESPAWN_FAR = 700;
-const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, evening: 18.4, night: 21.5 };
+const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, afternoon: 15.2, evening: 18.4, night: 21.5 };
 const nfmt = new Intl.NumberFormat('he-IL');
 
 export function createEngine(ctx, story, acts) {
@@ -56,6 +56,7 @@ export function createEngine(ctx, story, acts) {
   let chapter = 0;
   let storyAvail = []; // [{id, at}]
   let offers = []; // [{id, kind, at, def}]
+  let clkWant = null; // קצב השעון שהמשימה ביקשה
   let availTick = 0;
   let uiTick = 0;
   let gps = null;
@@ -1253,6 +1254,10 @@ export function createEngine(ctx, story, acts) {
   function update(dt, gPressed) {
     const t0 = performance.now();
     t += dt;
+    { // "start.clock": 0.5 — השעון זז לאט יותר בזמן משימה, כדי שהיום לא ייגמר באמצע הסיפור (פרק 1 מתחיל בבוקר ונגמר בערב)
+      const want = (ctx.settings.get('timeScale') ?? 1) * (M && M.def.start && M.def.start.clock > 0 ? M.def.start.clock : 1);
+      if (clkWant !== want) { clkWant = want; ctx.clock.scale = want; }
+    }
     const p = readPos();
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
