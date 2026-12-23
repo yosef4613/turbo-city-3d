@@ -397,7 +397,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       }
       // ארגז השלט (עובי)
       const g = env.geo(mx, mz, 'walls');
-      g.box(mx - nx * 0.08, s.y - 0.06, mz - nz * 0.08, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);
+      g.box(mx - nx * 0.13, s.y - 0.06, mz - nz * 0.13, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

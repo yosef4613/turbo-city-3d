@@ -48,7 +48,7 @@ export function createFleet({ ctx, root, layout }) {
 
   // ---------- האטלס ----------
   const atlas = makeCanvas(ROW.W, ATLAS_H);
-  const g2 = atlas.getContext('2d');
+  const g2 = atlas.getContext('2d', { willReadFrequently: true }); // r4-stall-drive: ראו city/airport/signs.js
   g2.fillStyle = '#f2f4f6'; g2.fillRect(0, 0, ROW.W, ATLAS_H);
   const tex = new THREE.CanvasTexture(atlas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -75,10 +75,10 @@ export function createFleet({ ctx, root, layout }) {
       paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly);
       g2.restore();
       st.painted = true; st.logos = has; n++;
-      patcher.patch(0, r * RH, ROW.W, RH);   // לפני ההעלאה הראשונה — כלום (היא תיקח את הקנבס כמו שהוא)
+      if (started && !test) patcher.queue(0, r * RH, ROW.W, RH); else patcher.patch(0, r * RH, ROW.W, RH);   // לפני ההעלאה הראשונה — כלום (היא תיקח את הקנבס כמו שהוא)
     }
     // המיפמפים: פעם אחת, כשאין עוד שורות לצייר ואין לוגואים בדרך (ולא אחרי כל שורה)
-    if (patcher.stale() && (!loadStarted || loadDone) && !dirtyRows()) patcher.mips();
+    if (patcher.stale() && !patcher.pending() && (!loadStarted || loadDone) && !dirtyRows()) patcher.mips();
     return n;
   }
   function startLoad() {
@@ -284,11 +284,12 @@ void main() {
     }
     // ציור שורות האטלס (שדה הצבע — חישוב לכל פיקסל): שורה אחת כל 6 פריימים, כדי לא לתקוע פריים;
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
-    if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
+    if (patcher.pending()) patcher.pump(); // r4-stall-drive: רצועה לפריים, ורק אחריה שורה חדשה
+    else if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
     let dLod = D_LOD;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {
-      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
+      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = (R.sceneHeight ? R.sceneHeight() : c.height) / 2;
       // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
       // משולשים בשביל כמה פיקסלים בערפל). מטוס בנחיתה עם אורות — נשאר
       if (R && R.quality && R.quality() === 'low') dLod = D_LOD_LOW;

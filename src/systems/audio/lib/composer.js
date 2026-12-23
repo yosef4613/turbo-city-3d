@@ -1,5 +1,6 @@
 /* ===== src/systems/audio/lib/composer.js — עותק של quarry/audio/composer.js. שינויים (סבב 2): session / getFx / setFx לרינדור מראש; DC (dc.js) לשם פעולת הניתוק. ===== */
 import { DC } from '../dc.js';
+import { kr } from './krate.js';
 /* ===== quarry/audio/composer.js — המלחין התזמורתי (TCSND) של טורבו סיטי (טורבו סיטי 3D, סבב 1) =====
    המקור (קריאה בלבד): 029a_show_audio.js — מועתק כמעט כמו שהוא. השינויים (כולם במקומם, מסומנים "3D"):
    - createComposer(ctx, {dest, vol}) במקום אובייקט גלובלי: ההקשר המשותף מבחוץ, והיציאה ל-dest (למשל bus.music של TCAUDIO) במקום ctx.destination.
@@ -40,11 +41,11 @@ export function createComposer(ctx, opt){ opt = opt || {};
  function endSession(S){if(!S||!S.alive)return;S.alive=false;const ctx=st.ctx,t=ctx.currentTime;try{S.g.gain.cancelScheduledValues(t);S.g.gain.setValueAtTime(S.g.gain.value,t);S.g.gain.linearRampToValueAtTime(0,t+.18)}catch(e){}
   setTimeout(()=>{try{S.g[DC]();S.send[DC]()}catch(e){}for(const k in S.ambs){try{S.ambs[k].stop()}catch(e){}}},420)}
  /* ---------- the instruments ---------- */
- function osc(type,f,t,end,dest,det){const o=st.ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(det)o.detune.setValueAtTime(det,t);o.connect(dest);o.start(t);o.stop(end);return o}
+ function osc(type,f,t,end,dest,det){const o=kr(st.ctx.createOscillator());o.type=type;o.frequency.setValueAtTime(f,t);if(det)o.detune.setValueAtTime(det,t);o.connect(dest);o.start(t);o.stop(end);return o}
  function gainEnv(dest,t,a,peak,hold,rel,sus){const g=st.ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);if(sus!=null)g.gain.setTargetAtTime(peak*sus,t+a,.25);g.gain.setTargetAtTime(0,t+Math.max(a,hold),rel/3.5);g.connect(dest);return g}
  function noiseSrc(t,end,dest,white,rate){if(!st.noise)fxBuild();const s=st.ctx.createBufferSource();s.buffer=white?st.white:st.noise;s.loop=true;if(rate)s.playbackRate.value=rate;s.connect(dest);s.start(t,R()*2);s.stop(end);return s}
- function filt(type,f,q,dest){const b=st.ctx.createBiquadFilter();b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;b.connect(dest);return b}
- function pan(x,dest){if(!st.ctx.createStereoPanner)return dest;const p=st.ctx.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,x));p.connect(dest);return p}
+ function filt(type,f,q,dest){const b=kr(st.ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;b.connect(dest);return b}
+ function pan(x,dest){if(!st.ctx.createStereoPanner)return dest;const p=kr(st.ctx.createStereoPanner());p.pan.value=Math.max(-1,Math.min(1,x));p.connect(dest);return p}
  const INST={
   str(t,m,d,v,dest,o){const f=mtof(m),a=o.a!=null?o.a:.22,rel=o.r||.7,lp=filt('lowpass',Math.min(7000,f*(o.bright||4.2)+500),.6,pan(o.p||((m-62)/40),dest)),g=gainEnv(lp,t,a,v*.075,d,rel,.92);
    for(const det of [-9,-2,6,12]){const q=osc('sawtooth',f,t,t+d+rel*1.6,g,det);st.vib.connect(q.detune)}},

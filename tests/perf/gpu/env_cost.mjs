@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// העדכון המחזורי של מפת הסביבה ואפיית השמיים ב-low (r4-low): כמה עבודה יש בפריים הכבד, לפני (‎?envsl=0) ואחרי (במנות).
-// סופר לכל פריים את הציורים למאגרי הקוביות (PMREM, שמיים) — פיקסלים × דגימות (GGX 256, אינטגרציה 768) — וזמן SwiftShader שלהם
-// (סנכרון ב-readPixels). ובסוף (המסלול במנות): התמונה אחרי שהמנות נגמרו מול התמונה אחרי עדכון מלא באותה שעה, ומול הרעש
+// העדכון המחזורי של מפת הסביבה (render/envbake.js) ואפיית השמיים (sky.js) ב-low: כמה עבודה יש בפריים הכבד (r4-low).
+// סופר לכל פריים את הציורים למאגרי הקוביות (PMREM, שמיים) — פיקסלים × דגימות (GGX — לפי השיידר, אינטגרציה 768) — וזמן SwiftShader שלהם
+// (סנכרון ב-readPixels). ובסוף: התמונה אחרי שהמנות נגמרו מול התמונה אחרי עדכון מלא באותה שעה, ומול הרעש
 // (אותם שני פריימים בלי עדכון), במרכז העסקים.
 // node tests/perf/gpu/env_cost.mjs [--frames 130] ‏· TC3D_DIST. להריץ לבד (זמן).
 import path from 'node:path';
@@ -12,11 +12,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const argv = process.argv.slice(2), N = Number(argv[argv.indexOf('--frames') + 1]) || 130;
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
-for (const [name, extra] of [['לפני (פריים אחד)', '&envsl=0'], ['אחרי (במנות)', '']]) {
+{
+  const name = process.env.TC3D_DIST || 'dist';
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('שגיאה:', e.message));
-  await page.goto(server.url + '?test&nosave&rstill&rweak=1&rsoft=0&tod=16' + extra);
+  await page.goto(server.url + '?test&nosave&rstill&rweak=1&rsoft=0&tod=16');
   await page.waitForFunction(() => document.body.dataset.state === 'ready');
   const r = await page.evaluate(async (N) => {
     const T = window.__TC3D, R = T.api('render'), ren = R.renderer(), gl = ren.getContext();
@@ -29,7 +30,7 @@ for (const [name, extra] of [['לפני (פריים אחד)', '&envsl=0'], ['א�
       const rt = ren.getRenderTarget();
       if (!f || !rt || !rt.isWebGLCubeRenderTarget) return o(c, s, g, m, ob, gr);
       const vp = gl.getParameter(gl.VIEWPORT), sc = gl.isEnabled(gl.SCISSOR_TEST) ? gl.getParameter(gl.SCISSOR_BOX) : vp;
-      const n = sc[2] * sc[3], k = /Integration/.test(m.name) ? 768 : /GGXConv/.test(m.name) ? (m.uniforms.roughness.value < 0.001 ? 1 : 256) : 1;
+      const n = sc[2] * sc[3], k = /Integration/.test(m.name) ? 768 : /GGXConv/.test(m.name) ? (m.uniforms.roughness.value < 0.001 ? 1 : Number((/GGX_SAMPLES (\d+)/.exec(m.fragmentShader) || [0, 256])[1])) : 1;
       sync(); const t = performance.now(); o(c, s, g, m, ob, gr); sync();
       f.ms += performance.now() - t; f.px += n; f.fetch += n * k; f.n++;
       if (/Sky/.test(m.name)) f.sky += n;
@@ -50,7 +51,7 @@ for (const [name, extra] of [['לפני (פריים אחד)', '&envsl=0'], ['א�
     const a = grab(); T.render(); T.render(); const b = grab();
     C.setTime(tod + 1); T.render(); C.setTime(tod); T.render(); const c = grab();
     return { fr, noise: cmp(a, b), diff: cmp(b, c) };
-  }, N).then((q) => { console.log(name + ': ' + (extra ? '' : 'מנות מול עדכון מלא ') + JSON.stringify(q.diff) + ' · רעש ' + JSON.stringify(q.noise)); return q.fr; });
+  }, N).then((q) => { console.log(name + ': מנות מול עדכון מלא ' + JSON.stringify(q.diff) + ' · רעש ' + JSON.stringify(q.noise)); return q.fr; });
   const mx = (k) => Math.max(...r.map((x) => x[k])), sum = (k) => r.reduce((s, x) => s + x[k], 0), avg = (k) => sum(k) / r.length;
   console.log(`${name}: הפריים הכבד — ${(mx('fetch') / 1e6).toFixed(1)}M דגימות, ${(mx('px') / 1e3).toFixed(0)}k פיקסלים (שמיים מלאים ${(mx('sky') / 1e3).toFixed(0)}k), ${mx('n')} ציורים, ${mx('ms').toFixed(0)} מ"ש SwiftShader · סה"כ ${(sum('fetch') / 1e6).toFixed(1)}M דגימות · שמיים בממוצע ${(avg('sky') / 1e3).toFixed(1)}k פיקסלים לפריים · פריימים עם עבודה ${r.filter((x) => x.n).length}/${r.length}`);
   await page.close();

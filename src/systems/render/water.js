@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
 import { atmoUniforms } from './atmo.js';
-import { buildSectors, sectorRange, createWaterGate } from './water_cull.js';
+import { buildSectors, sectorRange } from './water_cull.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
 // מעל פני הים של המחולל: מונע "הבהוב" מול משטחים שטוחים בגובה 0 (קרקע הגיבוי, הים השטוח שלה ב-0.05)
@@ -182,15 +182,17 @@ export function makeNormalTexture(n = 256) {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;
+  t.anisotropy = 2; // r4-fast2x: היה 8 — עד 8 קריאות לכל אחת מ-7 הדגימות בפיקסל; גלים רחוקים ממילא ממוצעים
   t.needsUpdate = true;
   t.name = 'tc-water-normal';
   return t;
 }
 
 // ---------- הרשת: צפופה ליד המצלמה, דלילה עד האופק ----------
-export function makeGrid(n, inner = 360, outer = 14000) {
-  const idx = (u) => Math.sign(u) * (inner * Math.abs(u) + outer * Math.pow(Math.abs(u), 7));
+// r4-fast2x: ‏high ‏170×170 (היה 300×300): אותה צפיפות ליד המצלמה (2.4 מ'), ומשם מתרווח לפי דעיכת הגלים (נעלמים ב-140–420 מ').
+// במשולשים של פיקסל־שניים ליד האופק ה-MSAA מצליל כל פיקסל כמה פעמים — השיידר של המים היה עולה כמעט כפול.
+export function makeGrid(n, inner = n * 1.2, outer = 12500) {
+  const idx = (u) => { const a = Math.abs(u); return Math.sign(u) * (inner * a + 900 * a * a * a + outer * Math.pow(a, 9)); };
   const pos = new Float32Array((n + 1) * (n + 1) * 3);
   for (let j = 0, p = 0; j <= n; j++) {
     const z = idx((j / n) * 2 - 1);
@@ -500,21 +502,15 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     lights: false,
   });
   material.alphaToCoverage = true;
-  const sizes = { high: 300, medium: 200, low: 128 };
-  // low (r4-low, water_cull.js): רק הטריז שבתמונה, ובלי מים בתמונה — בלי קריאה. ‏sectors = false — הרשת המלאה (השוואה)
-  let sec = null, wetGate = null;
-  function newGrid(q) {
-    const g = makeGrid(sizes[q] || 200);
-    sec = null;
-    if (q === 'low' && sectors) {
-      sec = buildSectors(g.geometry.attributes.position.array, g.geometry.index.array, g.spacing);
-      g.geometry.setIndex(new THREE.BufferAttribute(sec.index, 1));
-      g.geometry.setDrawRange(0, sec.full);
-      g.geometry.userData.full = sec.full;
-    }
+  const sizes = { high: 170, medium: 130, low: 100 };
+  // r4-low (water_cull.js): מצויר רק הטריז שבתמונה. ‏sectors = false (‏?wsec=0) — כל הרשת
+  function newGrid(n) {
+    const g = makeGrid(n), G = g.geometry;
+    g.sec = sectors ? buildSectors(G.attributes.position.array, G.index.array, g.spacing) : null;
+    if (g.sec) { G.setIndex(new THREE.BufferAttribute(g.sec.index, 1)); G.setDrawRange(0, g.sec.full); G.userData.full = g.sec.full; }
     return g;
   }
-  let grid = newGrid(quality);
+  let grid = newGrid(sizes[quality] || 200), coarse = null;
   const mesh = new THREE.Mesh(grid.geometry, material);
   // השם הזה — world מסתיר את המים הבסיסיים שלו כשהוא קיים בסצנה
   mesh.name = 'render:water';
@@ -856,16 +852,24 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     lastPos.set(1e9, 0, 0);
   }
 
+  let cam0 = null;
+  const range = (g, cam) => { if (g.sec) sectorRange(g.sec, g.geometry, cam); };
   const out = {
     mesh,
     uniforms,
     renderReflection,
+    // r4-fast2x: מים מוסתרים לגמרי — רשת דלילה (6 אלף משולשים ולא 180 אלף): מספיקה לשאילתת ההסתרה של הפריים הבא
+    setSeen(on) {
+      if (!coarse) { coarse = newGrid(56); if (cam0) range(coarse, cam0); }
+      const g = on ? grid.geometry : coarse.geometry;
+      if (mesh.geometry !== g) mesh.geometry = g;
+      if (!on) uniforms.uReflOn.value = 0;
+    },
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
       grid.geometry.dispose();
-      grid = newGrid(q);
+      grid = newGrid(sizes[q] || 200);
       mesh.geometry = grid.geometry;
-      mesh.layers.enable(0);
       curQ = q; weakGpu = !!isWeak;
       applyCfg();
     },
@@ -873,19 +877,17 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     follow(cam) {
       const s = grid.spacing;
       mesh.position.set(Math.round(cam.position.x / s) * s, 0, Math.round(cam.position.z / s) * s);
-      if (!sec) return;
+      cam0 = cam;
       cam.updateMatrixWorld();
-      if (!wetGate) wetGate = createWaterGate((x, z) => waterAt(baked.grid, x, z), WGRID.cell, MASK.x0, MASK.z0, Math.max(SEA_Y, RIVER_Y));
-      if (wetGate.gate(cam)) { mesh.layers.enable(0); sectorRange(sec, grid.geometry, cam); } else mesh.layers.disable(0);
+      range(grid, cam); if (coarse) range(coarse, cam);
     },
-    // לפני הציור (scene.onBeforeRender, אחרי city): המים שבתמונה מוסתרים כולם מאחורי בניינים — בלי לצייר
-    cullHidden(occl) { if (sec && wetGate && (mesh.layers.mask & 1) && wetGate.hidden(occl)) mesh.layers.disable(0); },
     reflStats: () => ({ ...RS, scale: reflCfg ? reflCfg.scale : 0, every: reflCfg ? reflCfg.every : 0, on: Math.round(uniforms.uReflOn.value * 100) / 100 }),
     // לבדיקות: המועמדים (אריחים / ציוני דרך) ומה נכנס, מנקודת הסינון האחרונה
     reflDebug: () => cands.map((e) => ({ name: e.o.name || e.o.type, near: Math.round(Math.hypot(e.cx - F.x, e.cz - F.z) - e.r), r: Math.round(e.r), top: Math.round(e.top), pass: e.pass })),
     refreshTextures() { baked.mask.needsUpdate = true; baked.flow.needsUpdate = true; normal.needsUpdate = true; },
     dispose() {
       grid.geometry.dispose();
+      if (coarse) coarse.geometry.dispose();
       material.dispose();
       baked.mask.dispose(); baked.flow.dispose(); normal.dispose();
       if (rt) { rt.dispose(); rt = null; }

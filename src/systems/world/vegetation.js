@@ -21,7 +21,8 @@ const TINT = { palm: [1, 1, 1], plane: [1, 1, 1], oak: [1, 1, 1], olive: [1, 1, 
 
 // רמות האיכות: מרחקים במטרים ומכסות
 const QUALITY = {
-  high: { near: 170, mid: 800, far: 3200, nearCap: 420, shrubR: 260, shrubCap: 3600, grassR: 70, grassCap: 9000 },
+  // r4-fast2x: mid 800→500 — עץ של 8 מ' ב-500 מ' הוא ~10 פיקסלים, וה-billboard שלו "מצולם" מאותו עץ
+  high: { near: 170, mid: 500, far: 3200, nearCap: 420, shrubR: 220, shrubCap: 3600, grassR: 70, grassCap: 9000 },
   medium: { near: 120, mid: 600, far: 2400, nearCap: 260, shrubR: 180, shrubCap: 2200, grassR: 45, grassCap: 4500 },
   // low (סבב 4, יעד 45 fps על HD 620): בלי רמת הביניים — אחרי העצים הקרובים (LOD0, עם צל) ישר ה-billboard
   // (קריאת ציור אחת לכל העצים הרחוקים); צל רק לעצים הקרובים (עד ~55 מ'), לא לשיחים
@@ -268,6 +269,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       bill.count = 0; bill.frustumCulled = false; bill.castShadow = true; bill.receiveShadow = true;
       bill.userData.tcShadowSet = true;
       bill.name = 'tree-far';
+      bill.userData.shadowMinDist = 400; // r4-fast2x: רק בשכבת הצל הרחוקה (מצויר מ-500 מ'; קודם נכנס כולו לשלוש המפות)
       group.add(bill);
     } catch (e) {
       bill = null;
@@ -278,9 +280,9 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const bushMat = treeMat;
   const bushGeo = buildBushGeometry(), reedGeo = buildReedGeometry(), grassGeo = buildGrassGeometry();
   const bushes = mk(bushGeo, QUALITY.high.shrubCap, bushMat, true); bushes.name = 'shrubs';
-  bushes.userData.shadowMaxDist = 120; // שיחים — צל רק קרוב
-  const reeds = mk(reedGeo, Math.round(QUALITY.high.shrubCap / 2), bushMat, false); reeds.name = 'reeds';
-  const grass = mk(grassGeo, QUALITY.high.grassCap, bushMat, false); grass.name = 'grass';
+  bushes.userData.shadowMaxDist = 45; // שיחים — צל רק קרוב
+  const reeds = mk(reedGeo, Math.round(QUALITY.high.shrubCap / 2), bushMat, false); reeds.name = 'reeds'; reeds.userData.shadowMaxDist = 45;
+  const grass = mk(grassGeo, QUALITY.high.grassCap, bushMat, false); grass.name = 'grass'; grass.userData.shadowMaxDist = 45;
 
   // ---------- low: כל הצמחייה הקרובה בקריאת ציור אחת (שליפת קודקודים) ----------
   // הגאומטריות (LOD0 של 6 העצים, שיח, קנים, דשא) בטקסטורת נתונים אחת (RGBA32F), מחולקות לחתיכות של PC קודקודים —
