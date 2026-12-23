@@ -64,12 +64,21 @@ function depthProxies(scene, skip) {
 
 // ממתינים עד שכל התוכניות מוכנות (KHR_parallel_shader_compile — שאלה שלא חוסמת), עד timeoutMs. כל התוכניות, ולא רק ה"נוכחית"
 // של כל חומר (כמו compileAsync): חומר שקוף דו-צדדי מגיש שתיים. מחזיר כמה עוד לא מוכנות
+const used = new WeakSet();
 export async function waitPrograms(renderer, timeoutMs, onProgress = null) {
   const t0 = performance.now();
   const left = new Set(renderer.info.programs || []);
   const n = left.size;
   for (;;) {
-    for (const p of left) if (!p.isReady || p.isReady()) left.delete(p);
+    // ...ומיד גם ה"שימוש הראשון" (getUniforms): יומני השיידר, מצב הקישור ורשימת האחידים — עשרות שאלות שחוסמות את החוט הראשי.
+    // בלי זה הן נשאלות בציור הראשון של כל תוכנית, באמצע נסיעה (מדידה של מכונה 44: ‏21 חסימות ב-21 שנ' ב-SwiftShader)
+    const ts = performance.now();
+    for (const p of left) {
+      if (p.isReady && !p.isReady()) continue;
+      left.delete(p);
+      if (p.program && !used.has(p)) { used.add(p); try { p.getUniforms(); p.getAttributes(); } catch { /* הציור ידווח */ } }
+      if (performance.now() - ts > 12) break; // פס הטעינה ממשיך לזוז
+    }
     if (onProgress && n) onProgress(1 - left.size / n);
     if (!left.size || performance.now() - t0 > timeoutMs) return left.size;
     await new Promise((r) => setTimeout(r, 15));
@@ -190,7 +199,7 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
     }
   } catch (err) { warn('קומפילציה מראש (צל) נכשלה', err && err.message); }
   res.depth = progs() - n1;
-  if (parallel) res.notReady = await waitPrograms(renderer, timeoutMs, onProgress);
+  res.notReady = await waitPrograms(renderer, timeoutMs, onProgress);
   if (warm && !res.notReady) {
     const tw = performance.now();
     try { res.warmed = warmDraw({ renderer, scene, camera, post }); } catch (err) { warn('ציור ראשון מראש נכשל', err && err.message); }

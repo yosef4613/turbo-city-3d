@@ -152,7 +152,9 @@ async function boot() {
   // באמצע נסיעה
   loading.set(P2, 'מכין את הציור…');
   const tPre = performance.now();
-  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2)));
+  // הפס זז לפי מספר השיידרים שהתקמפלו. בכרטיס חלש בפעם הראשונה (המטמון של הדפדפן ריק) זה ארוך — אומרים את זה לשחקן
+  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2),
+    performance.now() - tPre > 6000 ? 'מכין את הציור… בפעם הראשונה זה לוקח קצת יותר' : undefined));
   const prewarmMs = performance.now() - tPre;
 
   const loop = createLoop({

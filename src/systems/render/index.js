@@ -680,7 +680,7 @@ export default function createRender() {
       if (renderer.capabilities.reversedDepthBuffer) cam._reversedDepth = true;
       cam.layers.set(layer);
       renderer.compile(drawables(obj), cam, scene);
-      if ((ctx.sync ?? ctx.test) || !renderer.extensions.has('KHR_parallel_shader_compile')) return 0;
+      if (ctx.sync ?? ctx.test) return 0;
       return waitPrograms(renderer, timeoutMs, onProgress);
     },
     weather: () => wx.S.kind,
