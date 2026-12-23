@@ -78,6 +78,7 @@ export function createRenderer(o = {}) {
     const h = hall(off), tone = kr(off.createBiquadFilter()), wet = off.createGain();
     tone.type = 'peaking'; tone.frequency.value = 3200; tone.Q.value = 0.8; tone.gain.value = -3.5; h.out.connect(tone); tone.connect(wet);
     wet.gain.value = WET; wet.gain.setValueAtTime(WET, len - 0.5); wet.gain.linearRampToValueAtTime(0, len - 0.02); wet.connect(off.destination);
+    await sl.check();
     const C = createComposer(off, { dest: off.destination, vol: VOL, revOut: h.inp });
     C.ensure(); C.setFx(fx); const S = C.session();
     await sl.check();   // אחרי הכנת המלחין — התווים מתחילים בפרוסה חדשה אם צריך
