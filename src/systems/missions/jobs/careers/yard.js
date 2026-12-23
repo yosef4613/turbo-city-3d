@@ -19,7 +19,7 @@ const INK = '#23262b';
 export function yardY(E) { const h = E.api('world').heightAt(YARD.cx, YARD.cz); return (Number.isFinite(h) ? h : 2.6) + 0.05; }
 
 export function createYard(E, K) {
-  const G = yardY(E), root = sceneGroup(E, 'depot-yard'), site = { ground: G, pallets: [], slots: [], solids: [] };
+  const G = yardY(E), root = sceneGroup(E, 'depot-yard'), site = { root, ground: G, pallets: [], slots: [], solids: [] };
   const boxes = [], people = [], jobs = [], extra = [];
   let truck = null, dead = false;
   const solid = (x0, x1, z0, z1, h, y = G) => { const s = addSolid(E, x0, x1, z0, z1, y, h); boxes.push(s); return s; };

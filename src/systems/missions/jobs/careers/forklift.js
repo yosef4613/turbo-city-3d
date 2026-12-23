@@ -3,7 +3,7 @@
 //
 //   const K = depotKit(['41', …]);                          // depot_kit.js — החומר, האטלס והתוויות (מי שיצר — משחרר)
 //   const fk = createForklift(E, { K, x, z, heading, site, bounds, onEvent });
-//     E — עזרי המשימה (api, pos, play…). site — מה שיש סביב: { ground: y, pallets: [pallet()], slots: [], solids: [] }
+//     E — עזרי המשימה (api, pos, play…). site — מה שיש סביב: { root: הקבוצה בסצנה שהמשטחים חוזרים אליה בהנחה, ground: y, pallets: [pallet()], slots: [], solids: [] }
 //       slots:  [{ id, x, y, z, h (כיוון המלגזה מול התא), label, kind: 'rack'|'deck', pal: null }] — מקום להניח (y — גובה הרצפה שלו בעולם)
 //       solids: [{ x, z, h, hw, hl, y0, y1 }] — מה שהשיניים והמטען לא עוברים דרכו (קורות, עמודים, משטח המשאית). גבהים בעולם
 //     bounds — { x0, x1, z0, z1 }: המלגזה לא יוצאת מהחצר · onEvent(type, e): 'lift' {pal} · 'place' {pal, slot|null} · 'bump' {v} · 'refuse' {why}
@@ -287,7 +287,7 @@ export function createForklift(E, opt) {
   function drop() {
     const L = S.load, s = S.placing.slot, c = at(LOAD_Z + S.off.ah, S.off.lat);
     L.x = c.x; L.z = c.z; L.h = wrap(S.h + S.off.dh); L.y = s ? s.y : G;
-    root.parent && root.parent.add(L.mesh); putPallet(L);
+    (site.root || root.parent).add(L.mesh); putPallet(L);
     if (s) { s.pal = L; L.slot = s; }
     S.load = null; S.placing = null; S.y = S.want = L.y - G + LOW; S.low = true; S.outX = S.x; S.outZ = S.z;
     E.play('place'); ev('place', { pal: L, slot: s || null });

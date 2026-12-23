@@ -184,7 +184,7 @@ const MODES = {
       if (st.phase === 'drop') { st.dt = (st.dt || 0) + dt; MODES.heavy.slideOff(st, E); return st.dt > 4.2 ? 'done' : null; }
       if (st.phase !== 'drive') return null;
       // המטען מחליק כשהתאוצה (לצד או לאורך) גדולה ממה שהרצועות מחזיקות
-      const sp = v.speed, a = st.a, k = Math.min(1, dt * 5); if (a.h == null) { a.h = v.heading; a.v = sp; }
+      const sp = v.speed, a = st.a, k = Math.min(1, dt * 5); if (a.h == null || Math.abs(wrap(v.heading - a.h)) > 0.08 || Math.abs(sp - a.v) > 1.5) { a.h = v.heading; a.v = sp; } // (קפיצה: הצבה מחדש של הרכב, לא נהיגה)
       a.lat += (clamp((wrap(v.heading - a.h) / dt) * sp, -12, 12) - a.lat) * k; a.lon += (clamp((sp - a.v) / dt, -12, 12) - a.lon) * k; a.h = v.heading; a.v = sp;
       const hold = 2.7 + 1.1 * st.tight, g = Math.hypot(a.lat, a.lon), ex = g - hold;
       if (ex > 0 && Math.abs(sp) > 1.5) {
