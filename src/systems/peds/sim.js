@@ -207,7 +207,7 @@ export function createPedSim(ctx) {
   function newAgent(look, x, y, z) {
     const a = { id: nextId++, look, x, y, z, yaw: 0, st: ST.WALK, lane: null, s: 0, dir: 1, off: 0, v: look.v, vCur: look.v, ph: rnd() * TAU, amp: 0,
       pose: 0, pitch: 0, headYaw: 0, path: null, pi: 0, pt: 0, link: null, t: 0, tEnd: 0, bench: null, after: 0, lookAt: null, wait: 0, blockT: 0, hop: 0, cooldown: 0,
-      lastStepX: x, lastStepZ: z, gone: false, stop: null, onRoad: false, crossing: false, door: null };
+      lastStepX: x, lastStepZ: z, gone: false, offT: null, stop: null, onRoad: false, crossing: false, door: null };
     agents.push(a);
     stat.spawned++;
     return a;
@@ -485,6 +485,7 @@ export function createPedSim(ctx) {
             }
           }
         }
+        if (a.offT != null) { const st = 1.1 * dt, d = a.offT - a.off; a.off = Math.abs(d) <= st ? a.offT : a.off + Math.sign(d) * st; }
         if (a.s >= l.len || a.s <= 0) { a.s = Math.max(0, Math.min(l.len, a.s)); chooseAtEnd(a); }
         const p = sampleLane(l, a.s, _ls);
         a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y;
@@ -761,6 +762,40 @@ export function createPedSim(ctx) {
     }
   }
 
+  // ---------- מכשול על המדרכה: רכב שעומד עליה, או השחקן ברגל — עוקפים; אין מקום — חוזרים (קודם עברו דרכם) ----------
+  // a.offT — ההיסט לרוחב המדרכה שאליו הולכים בהדרגה (stepAgent); null — בלי עקיפה
+  const lp = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, i: 0 };
+  function around(a, x, z, h, hl, hw) {
+    const l = a.lane, dx = x - a.x, dz = z - a.z;
+    sampleLane(l, a.s, lp);
+    const fx = Math.sin(h), fz = -Math.cos(h), c = Math.abs(fx * lp.tx + fz * lp.tz), s = Math.sqrt(Math.max(0, 1 - c * c));
+    const al = (dx * lp.tx + dz * lp.tz) * a.dir, la = dx * lp.nx + dz * lp.nz, ea = hl * c + hw * s, el = hl * s + hw * c + 0.42;
+    if (al < -ea - 0.2 || al > ea + 2.6) return false; // מאחור / עוד רחוק
+    const co = a.off + la; // מרכז המכשול לרוחב המדרכה
+    const want = a.dir * Math.min(a.look.k, l.w * 0.5 - 0.35);
+    if (Math.abs(want - co) >= el && Math.abs(a.off - co) >= el - 0.05) return false; // המסלול הרגיל עובר לידו
+    const lim = l.w * 0.5 - 0.2, o1 = co - el, o2 = co + el;
+    const ok1 = Math.abs(o1) <= lim, ok2 = Math.abs(o2) <= lim;
+    if (ok1 || ok2) { a.offT = ok1 && (!ok2 || Math.abs(o1 - a.off) <= Math.abs(o2 - a.off)) ? o1 : o2; if (Math.abs(a.off - co) < el - 0.1 && al - ea < 0.7) a.vCur = 0.15; return true; }
+    if (al - ea < 0.9 && al > 0) { a.dir = -a.dir; a.offT = null; stat.uturns++; } // המדרכה חסומה כולה
+    return true;
+  }
+  function avoidStanding() {
+    const P = api('player'), foot = P && P.mode && P.mode() === 'foot' ? playerPos() : null;
+    for (const a of agents) {
+      if (a.st !== ST.WALK || !a.lane) { a.offT = null; continue; }
+      let hit = false;
+      if (foot && (foot.x - a.x) ** 2 + (foot.z - a.z) ** 2 < 9) hit = around(a, foot.x, foot.z, 0, 0.3, 0.3);
+      for (let j = 0; j < vnear.length && !hit; j++) {
+        const v = vnear[j];
+        if ((v.x - a.x) ** 2 + (v.z - a.z) ** 2 > 90 || Math.abs(v.speed || 0) > 1.5) continue;
+        const big = isBig(v.type || '');
+        hit = around(a, v.x, v.z, v.heading, big ? 4.5 : 2.35, big ? 1.25 : 0.95);
+      }
+      if (!hit && a.offT != null) { a.offT = a.dir * Math.min(a.look.k, a.lane.w * 0.5 - 0.35); if (Math.abs(a.offT - a.off) < 0.02) a.offT = null; }
+    }
+  }
+
   let rainHurry = false;
   // השחקן בפנים (הבית, הטרמינל): העולם בחוץ לא נראה — בלי הולכי רגל (לא מציירים ולא מזיזים) עד שיוצאים
   let inside = false;
@@ -812,7 +847,7 @@ export function createPedSim(ctx) {
       if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
       reactCars(dt * 2);
     }
-    if (tick % 4 === 0) { separate(); scanZebras(dt * 4); }
+    if (tick % 4 === 0) { separate(); avoidStanding(); scanZebras(dt * 4); }
     for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
     const ms = performance.now() - t0;
     stat.ms = stat.ms * 0.95 + ms * 0.05;
