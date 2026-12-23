@@ -27,6 +27,7 @@ for (const t of TYPES) {
   if (!info || info.kind === 'boat') continue;
   globalThis.__R = null;
   const G = buildCar(info, false);
+  if (G.rig) { rows[t] = { car: G.rig }; continue; } // טרקטור (mesh_tractor.js)
   if (info.form) {
     const R = globalThis.__R; if (!R) continue;
     // השורש של יוסף: 0.42 מ' מתחת לאוכף (vehicles.seat)

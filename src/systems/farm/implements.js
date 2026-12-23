@@ -1,4 +1,228 @@
-// זמני
-import * as THREE from 'three';
-export const IMPL = Object.fromEntries(['plow', 'seeder', 'sprayer', 'harvester'].map((k) => [k, { width: 4.4, back: 3, name: k }]));
-export function createImplement() { const g = new THREE.BoxGeometry(4.4, 0.4, 1).toNonIndexed(); g.translate(0, 0.4, 2.8); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.4), 3)); return { body: g }; }
+// חוות טורבו (r5-farm, מכונה 88) — הכלים שמאחורי הטרקטור. פונקציות טהורות: createImplement(kind) → גאומטריה מוכנה עם צבעי קודקודים.
+// הצירים והראשית — של הרכב עצמו (object3d של vehicles): x ימינה, y למעלה מהקרקע, z אחורה; נקודת החיבור — HITCH ב-mesh_tractor.js
+// (זרועות תחתונות ‎±0.38, 0.52, 1.93; זרוע עליונה 0, 0.98, 1.93). כלומר מוסיפים את הרשת ל-object3d(vid) בלי הזזה.
+//   createImplement(kind) → { body, spin, axis, pivot, r, name, nozzles }
+//     body — BufferGeometry (position, normal, color, ועוד aMR/aGrp — כך שהיא מתאימה גם ל-detailMaterial של הרכבים וגם לכל חומר
+//            עם vertexColors) · spin — החלק המסתובב (או null), סביב הראשית שלו: mesh.position = pivot, והסיבוב סביב axis
+//            (‎(1,0,0); לנסיעה קדימה: ‎rotation.x -= speed * dt / r)
+//     nozzles — [[x, y, z]…] הנקודות שמהן יוצאים זרעים / מים / קש (לחלקיקים)
+//   IMPL[kind] = { width, back, name, lift } — רוחב העבודה, המרחק ממרכז הטרקטור לאמצע הכלי, השם, וההרמה (מ') בנסיעה בדרך
+// עד 1,500 משולשים לכלי. בלי קבצי תמונה: ההצללה אפויה בצבעים, והכיתוב "טורבו" בנוי ממלבנים.
+import { GeoBuilder, lin } from '../vehicles/geo.js';
+
+export const IMPL = {
+  plow: { width: 4.4, back: 2.95, name: 'מחרשה', lift: 0.34 },
+  seeder: { width: 4.4, back: 2.85, name: 'מזרעה', lift: 0.26 },
+  sprayer: { width: 4.4, back: 2.75, name: 'מרסס', lift: 0.12 },
+  harvester: { width: 4.4, back: 3.0, name: 'קוצרת', lift: 0.24 },
+};
+
+const fx = (c, metal = 0, rough = 0.5) => ({ c: lin(c), mr: [metal, rough] });
+const dk = (a, k) => ({ ...a, c: a.c.map((q) => q * k) });
+const Y = fx('#f2b705', 0.05, 0.36), G = fx('#1c5a2b', 0.05, 0.36), K = fx('#1a1c1f', 0.1, 0.5), IR = fx('#33373c', 0.4, 0.5), ST = fx('#8b9196', 0.55, 0.42), SH = fx('#c3c8cb', 0.6, 0.34),
+  RB = fx('#202124', 0, 0.85), WH = fx('#eef0ec', 0, 0.35), WT = fx('#5fb4dc', 0, 0.25), RD = fx('#b8221a', 0.05, 0.4), HO = fx('#3a3d42', 0, 0.6), OR = fx('#ff7a1c', 0, 0.35), ST2 = fx('#d9b45c', 0, 0.9);
+const SX = [-1, 1], TAU = Math.PI * 2, HW = 2.2;
+
+// ---------- עזרים ----------
+const tube = (B, p, q, r, a, seg = 5) => B.sweep([p, q], [r, r], a, { seg, ref: Math.abs(q[0] - p[0]) > 0.8 * Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) ? [0, 1, 0] : [1, 0, 0] });
+const beam = (B, x, y, z, sx, sy, sz, a) => B.box(x, y, z, sx, sy, sz, a);
+const box = (B, x, y, z, sx, sy, sz, a, ry = 0, rx = 0, rz = 0) => B.box(x, y, z, sx, sy, sz, a, ry, rx, rz);
+// משטח u×v דו־צדדי בנורמל שטוח לכל תא
+function skin(B, f, nu, nv, a, b = a) {
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const p = f(i / nu, j / nv), q = f((i + 1) / nu, j / nv), r = f((i + 1) / nu, (j + 1) / nv), s = f(i / nu, (j + 1) / nv);
+    B.quad(p, q, r, s, a); B.quad(s, r, q, p, b);
+  }
+}
+// דיסק חרישה סביב ציר x: גב, פנים קעורות ושפה משוחזת
+function blade(B, x, y, z, r, n = 9, dish = 0.04) {
+  const P = (k, q, dx) => [x + dx, y + Math.cos((k / n) * TAU) * q, z + Math.sin((k / n) * TAU) * q], f = dish > 0;
+  const T = (p, q, s, a) => (f ? B.tri(p, q, s, a) : B.tri(p, s, q, a));
+  for (let k = 0; k < n; k++) {
+    const A = P(k, r * 0.78, dish * 0.4), C = P(k + 1, r * 0.78, dish * 0.4), D = P(k, r, 0), E = P(k + 1, r, 0);
+    T([x + dish, y, z], A, C, ST); T(A, D, E, SH); T(A, E, C, SH); T([x + dish * 0.9, y, z], E, D, dk(ST, 0.7));
+  }
+}
+// לוח דק במישור y–z (שני צדדים)
+function fin(B, x, p, a) { const q = p.map(([y, z]) => [x, y, z]); B.quad(q[0], q[1], q[2], q[3], a); B.quad(q[3], q[2], q[1], q[0], a); }
+// גלגל קטן (גומי וחישוק)
+function wheel(B, x, y, z, r, w, n = 12, rim = Y) {
+  B.cyl(x, y, z, r, r, w, 'x', RB, n);
+  for (const s of SX) for (let k = 0; k < 8; k++) {
+    const P = (q) => [x + s * (w / 2 + 0.004), y + Math.cos((q / 8) * TAU) * r * 0.6, z + Math.sin((q / 8) * TAU) * r * 0.6], c = [x + s * (w / 2 + 0.02), y, z];
+    if (s > 0) B.tri(c, P(k), P(k + 1), rim); else B.tri(c, P(k + 1), P(k), rim);
+  }
+}
+// ראש החיבור: משולש שיושב על שלוש הנקודות של הטרקטור
+function headstock(B, z, y) {
+  for (const s of SX) {
+    tube(B, [s * 0.38, 0.52, 1.93], [s * 0.36, y, z], 0.035, K); tube(B, [s * 0.38, 0.52, 1.95], [s * 0.05, 1.02, 1.95], 0.032, Y);
+    B.cyl(s * 0.38, 0.52, 1.93, 0.05, 0.05, 0.09, 'x', ST, 8);
+  }
+  tube(B, [0, 1.0, 1.94], [0, y, z], 0.03, K); box(B, 0, 1.0, 1.95, 0.14, 0.12, 0.06, Y);
+}
+// "טורבו" ממלבנים, פונה אחורה (קוראים מאחור: ימין = ‎+x). כל אות: [x0, y0, x1, y1] בתוך 1×1, מימין לשמאל
+const GL = {
+  ט: [[0, 0, 1, 0.2], [0, 0, 0.24, 1], [0.76, 0, 1, 1], [0.44, 0.8, 0.76, 1], [0.44, 0.52, 0.64, 0.8]],
+  ו: [[0.3, 0, 0.62, 1], [0.1, 0.8, 0.62, 1]],
+  ר: [[0, 0.8, 1, 1], [0.74, 0, 1, 0.8]],
+  ב: [[0, 0, 1.1, 0.2], [0.05, 0.8, 0.92, 1], [0.68, 0.2, 0.92, 0.8]],
+};
+function turbo(B, cx, cy, z, h, a) {
+  const L = [['ט', 1], ['ו', 0.55], ['ר', 0.95], ['ב', 1], ['ו', 0.55]], gap = 0.24, tot = L.reduce((s, q) => s + q[1], 0) + gap * 4, w = h * 0.8;
+  let x = cx + (tot / 2) * w;
+  for (const [c, k] of L) {
+    x -= k * w;
+    for (const [x0, y0, x1, y1] of GL[c]) { const q = (u, v) => [x + u * w * (c === 'ו' ? 0.8 : 0.92), cy + (v - 0.5) * h, z]; B.quad(q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1), a); }
+    x -= gap * w;
+  }
+}
+// פסים אזהרה (אדום־לבן) בקצות הכלי, ומחזיר אור
+function ends(B, y, z) { for (const s of SX) { box(B, s * (HW - 0.1), y, z, 0.2, 0.16, 0.012, WH); for (const d of [-0.055, 0.03]) box(B, s * (HW - 0.1) + d, y, z + 0.007, 0.045, 0.16, 0.004, RD); } }
+
+// ---------- מחרשה: מסגרת, 5 להבי חרישה גדולים, ולפניהם שורת דיסקוסים מסתובבת ----------
+function plow(B, S) {
+  headstock(B, 2.4, 0.86);
+  beam(B, 0, 0.86, 2.42, 4.3, 0.13, 0.13, Y); beam(B, 0, 0.86, 3.3, 4.3, 0.13, 0.13, Y);
+  for (const x of [-1.75, -0.62, 0.62, 1.75]) beam(B, x, 0.87, 2.86, 0.1, 0.1, 0.78, Y);
+  for (const s of SX) tube(B, [s * 0.36, 0.95, 2.42], [s * 0.05, 1.2, 2.86], 0.03, K);
+  tube(B, [0, 1.2, 2.86], [0, 0.95, 3.3], 0.03, K);
+  // ציר הדיסקוסים
+  const py = 0.27, pz = 2.55;
+  for (const x of [-2.02, -0.95, 0.95, 2.02]) { tube(B, [x, 0.82, 2.44], [x, py, pz], 0.028, K); }
+  S.cyl(0, 0, 0, 0.028, 0.028, 4.2, 'x', IR, 6);
+  for (let k = 0; k < 9; k++) blade(S, -1.88 + k * 0.47, 0, 0, 0.27, 10, k < 4 ? 0.05 : -0.05);
+  // 5 להבים: רגל קפיצית, להב מעוקל שהופך את האדמה, וחוד
+  for (let k = 0; k < 5; k++) {
+    const x = -1.72 + k * 0.86, sd = 1;
+    B.sweep([[x, 0.92, 3.3], [x, 0.78, 3.42], [x, 0.46, 3.44], [x, 0.16, 3.28]], [[0.026, 0.05, 4], [0.026, 0.05, 4], [0.026, 0.045, 4], [0.022, 0.04, 4]], IR, { seg: 6, cap0: 'flat', cap1: 'flat' });
+    box(B, x, 0.97, 3.3, 0.12, 0.09, 0.16, K);
+    // הלהב: מהחוד (קדימה למטה) לאחור ולצד, מתעקל ומתהפך למעלה
+    skin(B, (u, v) => { const c = v * v; return [x - 0.06 + sd * (u * 0.4 + c * 0.16 * u), 0.03 + v * 0.44 + u * 0.05, 3.1 + u * 0.52 + Math.sin(v * 2.4) * 0.1 - c * 0.02]; }, 3, 4, ST, SH);
+    skin(B, (u, v) => [x - 0.08 + u * 0.46, 0.0 + v * 0.07 + u * 0.02, 3.02 + u * 0.55 + v * 0.05], 1, 1, SH, IR);
+  }
+  for (const s of SX) { tube(B, [s * 2.05, 0.86, 3.3], [s * 2.05, 0.2, 3.75], 0.03, K); wheel(B, s * 2.05, 0.2, 3.78, 0.2, 0.12); }
+  ends(B, 0.87, 3.375); box(B, 0, 0.87, 3.372, 1.05, 0.2, 0.012, K); turbo(B, 0, 0.87, 3.3795, 0.14, Y);
+  return { pivot: [0, py, pz], r: 0.27, noz: Array.from({ length: 5 }, (_, k) => [-1.5 + k * 0.86, 0.1, 3.5]) };
+}
+
+// ---------- מזרעה: ארגז זרעים ארוך, 12 צינורות, פותחי תלמים וגלגלי הידוק מסתובבים ----------
+function seeder(B, S) {
+  headstock(B, 2.4, 0.66);
+  beam(B, 0, 0.62, 2.45, 4.3, 0.12, 0.12, K); beam(B, 0, 0.62, 3.0, 4.2, 0.1, 0.1, K);
+  for (const x of [-1.9, -0.7, 0.7, 1.9]) { beam(B, x, 0.62, 2.72, 0.09, 0.09, 0.5, K); beam(B, x, 0.76, 2.72, 0.07, 0.24, 0.3, K); }
+  // הארגז: דפנות משופעות (צר למטה), מכסה שחור מעוגל ושפה
+  const prof = [[2.58, 0.84], [2.4, 1.18], [2.4, 1.42], [3.04, 1.42], [3.04, 1.18], [2.86, 0.84]], X = 2.12;
+  for (let i = 0; i < prof.length; i++) {
+    const [z0, y0] = prof[i], [z1, y1] = prof[(i + 1) % prof.length], a = i === 0 || i === 4 ? dk(G, 0.8) : i === 5 ? dk(G, 0.4) : G;
+    B.quad([X, y0, z0], [X, y1, z1], [-X, y1, z1], [-X, y0, z0], a);
+  }
+  for (const s of SX) for (let i = 1; i < 5; i++) { const p = [[s * X, prof[0][1], prof[0][0]], [s * X, prof[i][1], prof[i][0]], [s * X, prof[i + 1][1], prof[i + 1][0]]]; if (s < 0) B.tri(p[0], p[1], p[2], G); else B.tri(p[0], p[2], p[1], G); }
+  B.sweep([[-2.17, 1.43, 2.72], [2.17, 1.43, 2.72]], [[0.36, 0.075, 3], [0.36, 0.075, 3]], K, { seg: 12, cap0: 'flat', cap1: 'flat', ref: [0, 0, 1] });
+  for (const x of [-1.1, 1.1]) tube(B, [x - 0.16, 1.53, 2.72], [x + 0.16, 1.53, 2.72], 0.014, ST, 5);
+  box(B, 0, 1.375, 3.045, 4.24, 0.03, 0.012, Y); box(B, 0, 1.2, 3.045, 4.24, 0.03, 0.012, Y);
+  turbo(B, 0, 1.288, 3.049, 0.115, Y);
+  // צינורות גמישים, פותחי תלמים
+  const n = 12, noz = [];
+  for (let k = 0; k < n; k++) {
+    const x = -2.02 + (k * 4.04) / (n - 1);
+    B.quad([x - 0.04, 0.75, 2.875], [x + 0.04, 0.75, 2.875], [x + 0.04, 0.85, 2.875], [x - 0.04, 0.85, 2.875], Y);
+    B.sweep([[x, 0.86, 2.74], [x, 0.46, 2.92], [x, 0.12, 3.13]], 0.024, HO, { seg: 4 });
+    box(B, x, 0.42, 3.12, 0.022, 0.4, 0.05, ST, 0, -0.12); fin(B, x, [[0.3, 3.05], [0.3, 3.17], [0.01, 3.1], [0.03, 3.03]], SH);
+    fin(B, x + 0.045, [[0.46, 3.1], [0.4, 3.08], [0.15, 3.45], [0.2, 3.48]], IR);
+    S.cyl(x + 0.02, 0, 0, 0.17, 0.17, 0.045, 'x', RB, 9);
+    noz.push([x, 0.14, 3.12]);
+  }
+  S.cyl(0, 0, 0, 0.018, 0.018, 4.12, 'x', ST, 5);
+  for (const s of SX) for (let q = 0; q < 4; q++) S.box(s * 2.055, 0, 0, 0.012, 0.3, 0.03, Y, 0, (q / 4) * Math.PI); // מראים את הסיבוב
+  ends(B, 0.62, 3.06);
+  return { pivot: [0, 0.17, 3.46], r: 0.17, noz };
+}
+
+// ---------- מרסס: מיכל מים, משאבה, וזרועות פרוסות עם דיזות ----------
+function sprayer(B) {
+  headstock(B, 2.25, 0.62);
+  for (const s of SX) { beam(B, s * 0.45, 0.6, 2.7, 0.09, 0.1, 1.1, K); beam(B, s * 0.55, 1.0, 3.2, 0.08, 0.9, 0.08, Y); }
+  beam(B, 0, 0.6, 2.22, 1.1, 0.1, 0.1, K); beam(B, 0, 0.6, 3.2, 1.2, 0.1, 0.1, K); beam(B, 0, 1.42, 3.2, 1.2, 0.08, 0.08, Y);
+  // המיכל: גוף מעוגל לבן, המים נראים דרכו, חגורות מתכת ומכסה
+  const T = [[-0.78, 0.4, 0.4], [-0.66, 0.46, 0.46], [0, 0.47, 0.47], [0.66, 0.46, 0.46], [0.78, 0.4, 0.4]], cy = 1.14, cz = 2.66;
+  B.sweep(T.map((q) => [q[0], cy, cz]), T.map((q) => [q[1] * 0.98, q[2], 3]), WH, { seg: 16, cap0: true, cap1: true, capK: 0.28, ref: [0, 0, 1] });
+  for (const x of [-0.42, 0.42]) B.sweep([[x - 0.035, cy, cz], [x + 0.035, cy, cz]], [[0.472, 0.482, 3], [0.472, 0.482, 3]], K, { seg: 16, ref: [0, 0, 1] });
+  box(B, 0, 1.0, cz + 0.468, 0.5, 0.44, 0.012, WT); box(B, 0, 1.225, cz + 0.47, 0.5, 0.012, 0.014, dk(WT, 0.5)); // חלון מפלס המים
+  for (let k = 0; k < 4; k++) box(B, 0.2, 0.86 + k * 0.1, cz + 0.477, 0.08, 0.012, 0.004, K);
+  B.cyl(0.0, 1.64, cz, 0.17, 0.16, 0.07, 'y', G, 14); B.cyl(0, 1.69, cz, 0.05, 0.05, 0.05, 'y', K, 8);
+  box(B, 0, 1.5, 3.22, 1.02, 0.2, 0.02, K); turbo(B, 0, 1.5, 3.2315, 0.14, Y);
+  // משאבה וצינורות
+  B.cyl(0, 0.72, 2.2, 0.1, 0.1, 0.2, 'z', RD, 10); B.sweep([[0.1, 0.72, 2.24], [0.4, 0.66, 2.5], [0.62, 0.66, 2.95], [0.5, 0.78, 3.24]], 0.022, K, { seg: 5 });
+  // הזרועות: מסבך משולש שהולך וצר, עם צינור ודיזות
+  const by = 0.86, bz = 3.28, noz = [];
+  for (const s of SX) {
+    const x0 = s * 0.5, x1 = s * HW, top = (t) => by + 0.36 - 0.29 * t;
+    beam(B, (x0 + x1) / 2, by, bz, Math.abs(x1 - x0), 0.055, 0.055, Y); tube(B, [x0, top(0), bz], [x1, top(1), bz], 0.018, Y, 5);
+    for (let k = 0; k < 5; k++) { const a = k / 5, b = (k + 1) / 5, X = (t) => x0 + (x1 - x0) * t; tube(B, [X(a), by, bz], [X((a + b) / 2), top((a + b) / 2), bz], 0.011, Y, 4); tube(B, [X((a + b) / 2), top((a + b) / 2), bz], [X(b), by, bz], 0.011, Y, 4); }
+    box(B, s * 0.52, by + 0.12, bz, 0.1, 0.42, 0.1, K); box(B, s * 1.38, by, bz, 0.08, 0.13, 0.09, K); // צירי הקיפול
+    B.sweep([[s * 0.6, 1.36, 3.2], [s * 0.86, 1.2, 3.26], [s * 1.2, 1.03, bz]], 0.014, ST, { seg: 5 }); // בוכנה
+    B.cyl(s * (HW - 0.02), by + 0.06, bz, 0.03, 0.03, 0.04, 'x', OR, 6);
+  }
+  tube(B, [-HW, by - 0.06, bz + 0.035], [HW, by - 0.06, bz + 0.035], 0.014, K, 5);
+  for (let k = 0; k < 11; k++) { const x = -2.1 + k * 0.42; box(B, x, by - 0.1, bz + 0.035, 0.045, 0.075, 0.045, k % 2 ? WT : RD); noz.push([x, by - 0.15, bz + 0.035]); }
+  for (const s of SX) { tube(B, [s * 0.45, 0.58, 2.95], [s * 0.72, 0.3, 2.95], 0.035, K); wheel(B, s * 0.8, 0.3, 2.95, 0.3, 0.16, 14); }
+  return { pivot: null, noz };
+}
+
+// ---------- קוצרת: שולחן קציר רחב, גלגל אוסף מסתובב מלפנים, וארגז תבואה מאחור ----------
+function harvester(B, S) {
+  headstock(B, 2.3, 0.94);
+  // השולחן: רצפה משופעת, גב, דפנות מחודדות וסכין משוננת
+  const X = 2.12;
+  skin(B, (u, v) => [-X + 2 * X * v, 0.1 + u * u * 0.2, 2.3 + u * 0.85], 2, 1, G, dk(G, 0.4));
+  B.quad([-X, 0.3, 3.15], [X, 0.3, 3.15], [X, 0.98, 3.15], [-X, 0.98, 3.15], dk(G, 0.7)); B.quad([X, 0.3, 3.15], [X, 0.3, 3.14], [X, 0.98, 3.14], [X, 0.98, 3.15], G); // גב פנימי
+  B.quad([X, 0.28, 3.16], [-X, 0.28, 3.16], [-X, 0.98, 3.16], [X, 0.98, 3.16], G); B.quad([-X, 0.28, 3.17], [X, 0.28, 3.17], [X, 0.98, 3.17], [-X, 0.98, 3.17], G);
+  beam(B, 0, 1.0, 3.12, 4.3, 0.1, 0.12, Y); box(B, 0, 0.62, 3.176, 4.24, 0.035, 0.01, Y); box(B, 0, 0.52, 3.176, 4.24, 0.035, 0.01, Y);
+  for (const s of SX) {
+    const x = s * (X + 0.03), P = [[0.1, 2.02], [0.42, 2.36], [0.98, 2.95], [1.04, 3.17], [0.1, 3.17]];
+    for (const d of SX) for (let i = 1; i < 4; i++) { const q = (k) => [x + d * 0.03, P[k][0], P[k][1]]; if (d > 0) B.tri(q(0), q(i + 1), q(i), G); else B.tri(q(0), q(i), q(i + 1), G); }
+    for (let i = 0; i < 4; i++) { const [y0, z0] = P[i], [y1, z1] = P[i + 1]; B.quad([x - 0.03, y0, z0], [x - 0.03, y1, z1], [x + 0.03, y1, z1], [x + 0.03, y0, z0], Y); }
+    // זרוע הגלגל האוסף
+    tube(B, [s * 2.13, 1.02, 3.1], [s * 2.13, 0.74, 2.46], 0.03, K); tube(B, [s * 2.13, 0.6, 3.0], [s * 2.13, 0.8, 2.62], 0.02, ST, 5);
+  }
+  box(B, 0, 0.1, 2.31, 4.2, 0.03, 0.05, IR);
+  for (let k = 0; k < 17; k++) { const x = -2.0 + k * 0.25; B.tri([x - 0.05, 0.115, 2.29], [x + 0.05, 0.115, 2.29], [x, 0.105, 2.17], SH); B.tri([x + 0.05, 0.1, 2.29], [x - 0.05, 0.1, 2.29], [x, 0.105, 2.17], IR); }
+  // חלזון מאחורי הסכין
+  B.cyl(0, 0.42, 2.95, 0.1, 0.1, 4.16, 'x', ST, 8);
+  for (let k = 0; k < 12; k++) { const s = k < 6 ? 1 : -1; flight(B, -1.93 + k * 0.351, 0.42, 2.95, 0.17, s * 0.06, SH); }
+  // הגלגל האוסף: 6 כנפיים עם שיניים, 3 חישוקי זרועות
+  const R = 0.42;
+  S.cyl(0, 0, 0, 0.035, 0.035, 4.2, 'x', K, 6);
+  for (let k = 0; k < 6; k++) {
+    const t = (k / 6) * TAU, c = Math.cos(t), s = Math.sin(t), n = ((k + 1) / 6) * TAU;
+    S.box(0, c * R, s * R, 4.16, 0.02, 0.06, Y, 0, t);
+    for (const x of [-2.05, 0, 2.05]) { S.box(x, c * R * 0.5, s * R * 0.5, 0.025, R, 0.035, RD, 0, t); const p = (a, r) => [x, Math.cos(a) * r, Math.sin(a) * r], q = [p(t, R - 0.03), p(n, R - 0.03), p(n, R), p(t, R)]; S.quad(q[0], q[3], q[2], q[1], RD); S.quad(q[0], q[1], q[2], q[3], RD); }
+    for (let q = 0; q < 7; q++) { const x = -1.83 + q * 0.61, p = [x, c * R, s * R], e = [x, c * R - 0.13 * Math.cos(0.5), s * R + 0.13 * Math.sin(0.5)]; S.quad([p[0] - 0.008, p[1], p[2]], [p[0] + 0.008, p[1], p[2]], [e[0] + 0.006, e[1], e[2]], [e[0] - 0.006, e[1], e[2]], ST); S.quad([e[0] - 0.006, e[1], e[2]], [e[0] + 0.006, e[1], e[2]], [p[0] + 0.008, p[1], p[2]], [p[0] - 0.008, p[1], p[2]], ST); }
+  }
+  // צוואר ההזנה והארגז (משפך): דפנות נפתחות כלפי מעלה, תבואה בפנים
+  beam(B, 0, 0.72, 3.26, 0.8, 0.5, 0.2, K);
+  const b0 = { x: 0.7, z0: 3.3, z1: 3.88, y: 0.66 }, b1 = { x: 1.02, z0: 3.18, z1: 4.08, y: 1.5 };
+  const C = (b, i, k = 0) => [[-b.x + k, b.y, b.z0 + k], [b.x - k, b.y, b.z0 + k], [b.x - k, b.y, b.z1 - k], [-b.x + k, b.y, b.z1 - k]][i];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; B.quad(C(b0, j), C(b0, i), C(b1, i), C(b1, j), i === 0 ? dk(G, 0.6) : G); B.quad(C(b1, j, 0.03), C(b1, i, 0.03), C(b0, i, 0.03), C(b0, j, 0.03), dk(G, 0.5)); }
+  B.quad(C(b0, 0), C(b0, 1), C(b0, 2), C(b0, 3), dk(G, 0.3));
+  for (const [x, z, sx, sz] of [[0, b1.z0, 2.1, 0.05], [0, b1.z1, 2.1, 0.05], [-b1.x, 3.63, 0.05, 0.94], [b1.x, 3.63, 0.05, 0.94]]) box(B, x, 1.51, z, sx, 0.05, sz, Y);
+  skin(B, (u, v) => [(-0.96 + 1.92 * u), 1.4 + 0.14 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), 3.23 + 0.8 * v], 4, 3, ST2);
+  // כיתוב על הדופן האחורית (משופעת): לוח שחור ישר
+  box(B, 0, 1.24, 4.055, 1.0, 0.24, 0.05, K, 0, 0.23); turbo(B, 0, 1.245, 4.088, 0.16, Y);
+  for (const s of SX) { tube(B, [s * 0.5, 0.68, 3.6], [s * 1.0, 0.32, 3.66], 0.045, K); wheel(B, s * 1.1, 0.32, 3.66, 0.32, 0.2, 14); box(B, s * 0.92, 0.72, 3.93, 0.12, 0.07, 0.02, RD); }
+  ends(B, 0.8, 3.18);
+  return { pivot: [0, 0.74, 2.46], r: 0.62, noz: [[0, 1.6, 3.6]] };
+}
+// כנף חלזון: דיסק מוטה דו־צדדי
+function flight(B, x, y, z, r, tilt, a) {
+  const P = (k) => { const t = (k / 8) * TAU; return [x + Math.cos(t) * tilt, y + Math.cos(t) * r, z + Math.sin(t) * r]; };
+  for (let k = 0; k < 8; k++) { B.tri([x, y, z], P(k), P(k + 1), a); B.tri([x, y, z], P(k + 1), P(k), dk(a, 0.6)); }
+}
+
+const MAKE = { plow, seeder, sprayer, harvester };
+export function createImplement(kind) {
+  if (!MAKE[kind]) return null;
+  const B = new GeoBuilder(5000), S = new GeoBuilder(3000), o = MAKE[kind](B, S);
+  return { body: B.build('detail'), spin: S.count ? S.build('detail') : null, axis: [1, 0, 0], pivot: o.pivot, r: o.r || 0, name: IMPL[kind].name, nozzles: o.noz || [] };
+}

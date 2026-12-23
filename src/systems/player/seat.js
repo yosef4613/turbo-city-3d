@@ -28,6 +28,10 @@ export function seatGeometry(V, vid) {
   const ce = typeof V.cabinEye === 'function' ? V.cabinEye(vid) : null;
   if (ce) Object.assign(eye, ce);
   const halfW = spec.w / 2;
+  // טרקטור: עולים מהמדרגה שלפני הגלגל האחורי, אוחזים בעמוד הגג (בלי דלת), ורק אחרי העלייה זזים אחורה אל המושב
+  if (spec.form === 'tractor') {
+    return { spec, big, seat, eye, climb: true, door: { x: -(halfW + 0.32), z: seat.z - 0.82 }, hinge: { x: -0.52, z: seat.z - 0.96 }, handle: { x: -0.56, y: 1.62, z: seat.z - 0.96 }, doorLen: 0, doorMax: 0, halfW, len: spec.len, h: spec.h, w: spec.w };
+  }
   return {
     spec, big,
     seat, eye,
@@ -93,6 +97,7 @@ export function enterFrame(g, t) {
   fr.rootZ = lerp(g.door.z, g.seat.z, sIn);
   fr.ground = 1 - sIn;
   fr.rootY = g.seat.y * sIn;
+  if (g.climb) { fr.duck *= 0.35; fr.rootY = g.seat.y * smooth(0, 0.62, sIn); fr.rootZ = lerp(g.door.z, g.seat.z, smooth(0.4, 1, sIn)); }
   // סגירת הדלת ביד שמאל
   const reachL = smooth(ENTER.sit - 0.05, ENTER.sit + 0.12, t) * (1 - smooth(ENTER.close - 0.2, ENTER.close, t));
   fr.ikL = reachL;
@@ -118,6 +123,7 @@ export function exitFrame(g, t) {
   fr.rootX = lerp(g.seat.x, g.door.x, out);
   fr.rootZ = lerp(g.seat.z, g.door.z, out);
   fr.rootY = g.seat.y * (1 - out);
+  if (g.climb) { fr.duck *= 0.35; fr.rootY = g.seat.y * (1 - smooth(0.4, 1, out)); fr.rootZ = lerp(g.seat.z, g.door.z, smooth(0, 0.6, out)); }
   fr.ground = out;
   // סוגרים את הדלת ביד ימין (תנועה לאחור)
   fr.ikR = smooth(EXIT.out - 0.05, EXIT.out + 0.1, t) * (1 - smooth(EXIT.done - 0.2, EXIT.done, t));

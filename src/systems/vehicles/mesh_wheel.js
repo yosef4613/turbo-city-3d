@@ -72,6 +72,7 @@ const ST = {
   bus: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'bus', lipF: FIN.truck, lugs: 10 },
   bicycle: { ar: 0.92 }, // אופניים (r3-car-types): makeBicycle
   moto: { ar: 0.74 }, // אופנוע/קטנוע: makeMoto
+  tractor: { ar: 0.6 }, // טרקטור (r5-farm): makeTractor
 };
 const ALIAS = { turbine: 'aero', mesh: 'multi', classic: 'steel' };
 // הצמיגים: te — קצה הסוליה (חלק מחצי הרוחב), gx/gw — מיקום החריצים ההיקפיים וחצי רוחבם, sq — כתף מרובעת, lugs — גושי שטח בכתף,
@@ -524,6 +525,62 @@ function makeBicycle(B, r, tw, lv) {
   if (lv === 0) lathe(B, [[0.006, -0.042], [0.026, -0.032], [0.013, -0.022], [0.013, 0.022], [0.026, 0.032], [0.006, 0.042]], 10, [FIN.silverD, FIN.silver, FIN.silverD, FIN.silver, FIN.silverD]);
 }
 
+// ---------- טרקטור (r5-farm): גלגל דו־צדדי (בלי היפוך לצד שמאל, כדי שהשברונים יפנו קדימה בשני הצדדים) ----------
+// סוליה חקלאית: זיזים אלכסוניים גבוהים משני הצדדים, לסירוגין, החוד במרכז ובכיוון הנסיעה; חישוק צהוב עמוק עם צלחת, אומים ומשקולת
+const TRY = M('#f2b705', 0.05, 0.36), TRD = M('#2a2c2e', 0.3, 0.5);
+function makeTractor(B, r, tw, lv) {
+  const h = tw / 2, up = r * 0.062, rc = r - up, rimR = r * 0.6, sw = rc - rimR, seg = lv === 0 ? 24 : lv === 1 ? 16 : 12;
+  const mir = (H) => [...H.map(([a, x]) => [a, -x]), ...H.slice().reverse()], flip = (a) => (Array.isArray(a) ? [a[1], a[0]] : a);
+  const two = (H, A, n, hard) => { // אותו פרופיל בשני הצדדים, פונה החוצה
+    lathe(B, H, n, A, hard);
+    lathe(B, H.map(([a, x]) => [a, -x]).reverse(), n, A.slice().reverse().map(flip), hard && new Set([...hard].map((i) => H.length - 1 - i)));
+  };
+  if (lv === 2) {
+    lathe(B, mir([[rimR, h * 0.8], [rc, h * 0.95], [r - up * 0.3, h * 0.5]]), seg, [RUB.side, RUB.tread, RUB.groove, RUB.tread, RUB.side]);
+    two([[rimR, h * 0.8], [rimR * 0.8, h * 0.35], [0, h * 0.5]], [ao(TRY, 1, 0.55), ao(TRY, 0.75, 1)], 12);
+    return;
+  }
+  // הגוף: דופן בולטת, כתף, סוליה כהה בין הזיזים
+  const wall = lv === 0 ? [[rimR - 0.004, h * 0.72], [rimR + sw * 0.4, h], [rc - sw * 0.16, h * 0.95], [rc, h * 0.72]] : [[rimR - 0.004, h * 0.75], [rimR + sw * 0.45, h], [rc, h * 0.75]];
+  const wA = lv === 0 ? [ao(RUB.side, 0.45, 1.2), ao(RUB.side, 1.2, 0.8), ao(RUB.side, 0.7, 0.4)] : [ao(RUB.side, 0.5, 1.2), ao(RUB.side, 1.1, 0.5)];
+  lathe(B, mir(wall), seg, [...wA, sh(RUB.groove, 1.4), ...wA.slice().reverse().map(flip)]);
+  // הזיזים: חתכים לאורך x — [x, הרדיוס העליון, הסטת הזווית]
+  const n = lv === 0 ? 18 : 14, dA = 0.36, wI = 0.036, wO = 0.056; // חצי רוחב הזיז (מטר), במרכז ובכתף
+  const lug = M('#36373a', 0, 0.82), hi = sh(lug, 1.35), lo = sh(RUB.lug, 0.4);
+  for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
+    const a0 = ((k + (s > 0 ? 0.5 : 0)) / n) * TAU;
+    const S = (lv === 0 ? [[0.03, r, 0], [0.5, r, 0.5], [0.93, r - up * 0.25, 1]] : [[0.03, r, 0], [0.95, r - up * 0.2, 1]]).map(([x, R, t]) => {
+      const w = (wI + (wO - wI) * t) / r, a = a0 + dA * t, X = s * x * h;
+      return { l: P3(X, R, a - w), r: P3(X, R, a + w), bl: P3(X, rc - 0.012, a - w * 1.25), br: P3(X, rc - 0.012, a + w * 1.25), a, w, X };
+    });
+    for (let i = 0; i < S.length - 1; i++) {
+      const A = S[i], C = S[i + 1], m = P3(0, 1, (A.a + C.a) / 2), tg = [0, -m[2], m[1]];
+      quadF(B, [A.l, A.r, C.r, C.l], i === S.length - 2 ? [lug, lug, hi, hi] : lug, m);
+      if (lv) continue;
+      quadF(B, [A.bl, A.l, C.l, C.bl], [lo, lug, lug, lo], [0, -tg[1], -tg[2]]);
+      quadF(B, [A.r, A.br, C.br, C.r], [lug, lo, lo, lug], tg);
+    }
+    // הקצה הפנימי, והקצה החיצוני שיורד על הדופן
+    const I = S[0], O = S[S.length - 1], rl = rc - sw * 0.3, e0 = P3(s * h * 1.015, rl, O.a - O.w * 0.8), e1 = P3(s * h * 1.015, rl, O.a + O.w * 0.8);
+    if (!lv) quadF(B, [I.l, I.r, I.br, I.bl], [lug, lug, lo, lo], [-s, 0, 0]);
+    quadF(B, [O.l, O.r, e1, e0], [hi, hi, lo, lo], [s, 0.01, 0]);
+    if (!lv) for (const [p, e, sg] of [[O.l, e0, -1], [O.r, e1, 1]]) { const a = O.a + sg * O.w * 1.2; triF(B, p, e, P3(s * h * 0.9, rc - sw * 0.1, a), lo, [0, -Math.sin(a) * sg, Math.cos(a) * sg]); }
+  }
+  // החישוק: שפה, מדרגה, תוף עמוק, צלחת קמורה וטבור
+  const L = h * 0.76;
+  if (lv === 1) { two([[rimR + 0.006, L], [rimR - 0.035, L], [rimR * 0.8, h * 0.28], [rimR * 0.5, h * 0.42], [0, h * 0.46]], [TRY, ao(TRY, 0.8, 0.4), ao(TRY, 0.6, 1), TRD], 14, new Set([1, 2, 3])); return; }
+  two([[rimR + 0.008, L - 0.01], [rimR + 0.004, L + 0.008], [rimR - 0.026, L + 0.006], [rimR - 0.045, L - 0.03], [rimR * 0.8, h * 0.26], [rimR * 0.54, h * 0.4], [rimR * 0.5, h * 0.4]],
+    [sh(TRY, 0.8), TRY, ao(TRY, 0.95, 0.75), ao(TRY, 0.7, 0.32), ao(TRY, 0.5, 1), TRY], 18, new Set([1, 2, 3, 4, 5]));
+  two([[rimR * 0.52, h * 0.4], [rimR * 0.2, h * 0.42], [rimR * 0.18, h * 0.62], [0, h * 0.64]], [ao(TRY, 0.8, 0.6), ao(TRD, 0.6, 1.2), TRD], 14, new Set([1, 2]));
+  for (const s of [-1, 1]) for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU;
+    hex(B, rimR * 0.36, a, rimR * 0.034, s * (h * 0.42 + 0.012), MET.nut, 6, s);
+    // חורי הצלחת — בין הטבור לתוף
+    const c = a + TAU / 16, R0 = rimR * 0.6, R1 = rimR * 0.73, X = (q) => s * (h * (0.4 - 0.14 * ((q / rimR - 0.54) / 0.26)) + 0.004);
+    quadF(B, [P3(X(R0), R0, c - 0.09), P3(X(R0), R0, c + 0.09), P3(X(R1), R1, c + 0.11), P3(X(R1), R1, c - 0.11)], MET.hole, [s, 0, 0]);
+  }
+}
+
 // ---------- הקליפר (נייח — לא חלק מהגלגל המסתובב) ----------
 // calipers(B, info, style) — מוסיף לרשת הפרטים של הרכב (GeoBuilder) ארבעה קליפרים במקום הנכון מאחורי החישורים.
 // 20 משולשים לקליפר. רק בסגנונות עם חישורים; ספורט — אדום, השאר — אפור מתכת. info: r, tw, w, zF, zR (כמו ב-mkInfo).
@@ -557,6 +614,7 @@ function make(r, tw, sty, lv) {
   const B = new GeoBuilder();
   if (sty === 'moto') makeMoto(B, r, tw, lv);
   else if (sty === 'bicycle') makeBicycle(B, r, tw, lv);
+  else if (sty === 'tractor') makeTractor(B, r, tw, lv);
   else makeCar(B, r, tw, sty, lv);
   const g = B.build('detail');
   g.userData.tcLv = lv;

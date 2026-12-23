@@ -667,3 +667,5 @@ function lightsOf(b) {
   g.setAttribute('uv', new THREE.BufferAttribute(b.uv.slice(), 2));
   return g;
 }
+// הכלים של mesh_tractor.js
+export { tube, ell, disc, sheet, fender, panel, plate, rider, lightsOf, dim, amber, M as MAT, L_HEAD, L_TAIL };

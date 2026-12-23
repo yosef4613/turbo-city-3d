@@ -556,7 +556,7 @@ export default function create() {
   }
   function kindOf(type) {
     if (kinds.has(type)) return kinds.get(type);
-    const s = V().spec ? V().spec(type) : null, k = (s && s.kind) || (/boat|yacht/.test(type) ? 'boat' : 'car');
+    const s = V().spec ? V().spec(type) : null, k = (s && (s.form === 'tractor' ? 'truck' : s.kind)) || (/boat|yacht/.test(type) ? 'boat' : 'car');
     kinds.set(type, k); return k;
   }
 

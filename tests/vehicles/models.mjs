@@ -31,7 +31,7 @@ for (const t of road) {
       if (a) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) { nan.push(`${t}/L${l}/${p}`); break; }
     }
     row.push(Math.round(k));
-    const lim = info.form && l === 0 ? [2000, 8000] : LIM[l];
+    const lim = info.form && info.form !== 'tractor' && l === 0 ? [2000, 8000] : LIM[l];
     if (k < lim[0] || k > lim[1]) over.push(`${t}/L${l}: ${Math.round(k)}`);
     if (l === 0) {
       const g = G.lights.attributes.aGrp, c = new Map();
@@ -53,7 +53,7 @@ ok('כל דגם שונה מהאחרים (מידות + גאומטריה)', sig.si
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/traffic/config.json'), 'utf8'));
 const inMix = new Set();
 for (const m of Object.values(cfg.mix)) for (const [t] of m) inMix.add(resolveType(t));
-const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם
+const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', 'tractor', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם
 const notInMix = road.filter((t) => !inMix.has(t) && !OWN.has(t));
 ok('כל דגם בתמהיל התנועה של אזור אחד לפחות', !notInMix.length, notInMix.join(', ') || `${inMix.size} דגמים בתמהיל`);
 const bad = Object.entries(cfg.mix).flatMap(([k, m]) => m.filter(([t]) => !resolveType(t)).map(([t]) => `${k}:${t}`));
