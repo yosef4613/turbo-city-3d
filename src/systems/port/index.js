@@ -114,7 +114,7 @@ export function createPort(E, group, freight) {
       for (const t of sim.S.tractors) { const mx = t.x - Math.sin(t.th) * 5, mz = t.z + Math.cos(t.th) * 5; if ((mx - x) ** 2 + (mz - z) ** 2 < (r + 9) ** 2) out.push({ x: mx, y: t.gy, z: mz, heading: t.th, len: 15.5, w: 2.6, h: 3.4, side: t.v > 0.5, v: t.v }); }
     },
     find: sim.find,
-    snapshot: () => ({ t: Math.round(sim.S.t), stats: { ...sim.S.stats }, stack: sim.count(), buf: sim.S.buf.length, wagons: W.map((u) => (u ? u.boxes[0].num : null)), tractors: sim.S.tractors.map((t) => [Math.round(t.x), Math.round(t.z), t.cargo ? 1 : 0, Math.round(t.wait)]), sts: sim.sts.map((c) => (c.job ? c.ph : -1)), road: road.ready() ? road.snapshot() : null, dests: road.dests.map((d) => d.D.id), view: view.stats(), events: events.slice(-6) }),
+    snapshot: () => ({ t: Math.round(sim.S.t), stats: { ...sim.S.stats }, stack: sim.count(), buf: sim.S.buf.length, wagons: W.map((u) => (u ? u.boxes[0].num : null)), tractors: sim.S.tractors.map((t) => [Math.round(t.x), Math.round(t.z), t.cargo ? 1 : 0, Math.round(t.wait)]), sts: sim.sts.map((c) => (c.job ? c.ph : -1)), road: road.ready() ? road.snapshot() : null, dests: road.dests.map((d) => d.D.id), events: events.slice(-6) }),
     dispose() { road.dispose(); view.dispose(); },
   };
 }

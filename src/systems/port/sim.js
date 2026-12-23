@@ -298,7 +298,7 @@ export function createPortSim(opts) {
       const j = { u, t: null };
       j.from = () => { const p = shipPoint(u.slot); return { a: p.z, b: p.x, y: p.y }; };
       j.ready = () => true;
-      j.take = () => { load[i] = null; u.slot = null; return u; };
+      j.take = () => { load[i] = null; u.slot = null; u.sh = null; return u; }; // (sh — רק על הסיפון: לפיו מציירים)
       j.to = () => (j.t && j.t.stop && j.t.stop.here ? (() => { const p = trailerPoint(j.t); return { a: p.z, b: p.x, y: p.y }; })() : { a: c.z0, b: LANE_STOP, y: c.y0 + TRAILER_Y });
       j.dropReady = () => !!(j.t && j.t.stop && j.t.stop.here);
       j.put = (q) => { q.busy = false; S.stats.sts++; put2tractor(j.t, false)(q); assignIn(j.t); };

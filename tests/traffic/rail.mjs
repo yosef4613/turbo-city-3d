@@ -90,6 +90,7 @@ try {
     ok('רכבת המשא מגיעה לשדה התעופה', !!fr2 && fr2.at === 'fr_air' && fr2.moved > 400, JSON.stringify(fr2));
     let fr3 = fr2;
     for (let i = 0; i < 40 && fr3.at === 'fr_air' && fr3.loaded; i++) fr3 = await page.evaluate(() => window.__TC3D.step(600).traffic.transit.freight);
+    await page.evaluate(() => window.__TC3D.step(60 * 160)); // האחרונה עוד על העגורן כשהקרון כבר ריק (רחוק מהשחקן — רבע מהירות)
     const air = await page.evaluate((n) => { const P = window.__TC3D.api('traffic').port(); return n.map((q) => { const f = P.find(q); return f ? f.u.stage : 'נאספה'; }); }, nums);
     ok('בשדה התעופה העגורן פורק את כל המכולות — אותם מספרים שיצאו מהנמל', !!fr3 && !fr3.loaded && air.every((q) => /airport|נאספה/.test(q)), JSON.stringify({ fr3, nums, air }));
     ok('אין שגיאות בקונסול (רכבת משא)', errors.length === 0, errors.slice(0, 3).join(' | '));

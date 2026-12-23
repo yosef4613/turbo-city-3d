@@ -23,9 +23,9 @@ try {
   await page.goto(`${server.url}?test&tod=10&quality=low`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 200000 });
   await page.evaluate(() => {
-    const T = window.__TC3D; T.api('player').teleport(1198.5, 2712, 1.2); T.step(10);
+    const T = window.__TC3D; T.api('player').teleport(1198.5, 2712, 1.2); for (let i = 0; i < 14; i++) T.step(1); // הדגמים נבנים מנה בכל פריים
     const P = T.api('traffic').port(), S = P.sim.S;
-    const W = window.__W = { t: 0, jumps: [], first: {}, track: new Map() };
+    const W = window.__W = { t: 0, jumps: [], unseen: [], first: {}, track: new Map() };
     // האם המכולה מצוירת איפה שהפנקס אומר, וכמה זזה מאז הדגימה הקודמת
     W.run = (sec) => {
       for (let i = 0; i < sec * 4; i++) {
@@ -44,7 +44,11 @@ try {
           if (k.num !== b.num || k.ci !== b.ci) W.jumps.push([b.num, 'הזהות השתנתה']);
         }
       }
-      T.step(1); return { t: W.t, first: W.first };
+      T.step(1);
+      // כל מכולה שהפנקס מכיר ליד הנמל — צוירה בפריים הזה (גם אחרי שירדה מהאונייה)
+      const dr = P.view.stats().draws;
+      for (const u of S.units) { if (u.sh || (u.truck && !u.truck.vid)) continue; const q = u.wagon ? P.rail.wagonPos(u.wagon - 1) : u.truck || u; if (Math.hypot(q.x - 1250, q.z - 2790) > 380 || (u.truck && u.truck.hid)) continue; for (const b of u.boxes) if (b.dr !== dr) W.unseen.push([b.num, u.stage]); }
+      return { t: W.t, first: W.first };
     };
   });
   const shot = async (name, c) => { if (!SHOTS) return; await page.evaluate((c) => { const T = window.__TC3D; T.api('render').setCameraOverride(c); T.step(2); }, c); await page.waitForTimeout(500); await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 80 }); await page.evaluate(() => window.__TC3D.api('render').setCameraOverride(null)); };
@@ -59,18 +63,19 @@ try {
     }
     if (r.first.gate && r.first.train && k > 12) break;
   }
-  const R = await page.evaluate(() => ({ jumps: window.__W.jumps, logs: [...window.__W.track.values()].map((k) => [k.num, ...k.log].join(' ')), snap: window.__TC3D.api('traffic').port().snapshot() }));
+  const R = await page.evaluate(() => ({ jumps: window.__W.jumps, unseen: window.__W.unseen, logs: [...window.__W.track.values()].map((k) => [k.num, ...k.log].join(' ')), snap: window.__TC3D.api('traffic').port().snapshot() }));
   const full = R.logs.filter((l) => /gate@/.test(l)), rail = R.logs.filter((l) => /train@/.test(l));
   const time = (l, st) => +l.match(new RegExp(st + '@(\\d+)'))[1];
   console.log(R.logs.slice(0, 14).join('\n'));
   ok(full.some((l) => time(l, 'gate') <= 300), 'מכולה אחת עושה את כל הדרך מהאונייה עד השער בפחות מ-5 דקות: ' + (full.sort((a, b) => time(a, 'gate') - time(b, 'gate'))[0] || 'אין'));
   ok(rail.length > 0, 'מכולה מהאונייה מגיעה לקרון ברכבת: ' + (rail[0] || 'אין'));
   ok(R.jumps.length === 0, 'בלי קפיצות ובלי החלפת זהות: ' + JSON.stringify(R.jumps.slice(0, 6)));
+  ok(R.unseen.length === 0, 'כל מכולה בנמל מצוירת בכל שלב: ' + JSON.stringify(R.unseen.slice(0, 6)));
   ok(new Set(R.logs.map((l) => l.slice(0, 13))).size === R.logs.length, 'לכל מכולה מספר משלה');
   ok(R.snap.road && new Set(R.snap.road.map((t) => t.mode)).size >= 2, 'משאיות הכביש פעילות: ' + R.snap.road.map((t) => t.mode + '→' + t.dest).join(' · '));
   // רחוק: בלי ציור, אבל הפנקס ממשיך
   const far = await page.evaluate(() => { const T = window.__TC3D; T.api('player').teleport(2900, 1300, 0); T.step(60); const P = T.api('traffic').port(); const a = P.sim.S.t; T.simOnly(1200); T.step(1); const b0 = P.view.stats().draws; T.step(120); return { dt: P.sim.S.t - a, draws: P.view.stats().draws - b0, trips: P.snapshot().road.reduce((n, t) => n + t.trips, 0) }; });
-  ok(far.dt > 19 && far.draws === 0, 'רחוק מהנמל: הפנקס ממשיך, ואין ציור ' + JSON.stringify(far));
+  ok(far.dt > 4 && far.draws === 0, 'רחוק מהנמל: הפנקס ממשיך לאט (רבע מהירות), ואין ציור ' + JSON.stringify(far));
   await page.evaluate(() => { window.__TC3D.simOnly(24000); });
   const trips = await page.evaluate(() => window.__TC3D.api('traffic').port().snapshot().road.map((t) => t.trips));
   ok(trips.filter((n) => n > 0).length >= 3, 'משאיות פרקו בעיר וחזרו: ' + trips.join(','));

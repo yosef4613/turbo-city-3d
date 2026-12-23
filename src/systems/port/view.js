@@ -65,7 +65,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     const e = _o.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz;
     const long = b.len > 9, det = d2 < DETAIL * DETAIL;
     F.put(det ? (long ? sh.b40 : sh.b20) : long ? sh.p40 : sh.p20, _o, cols[b.ci]);
-    count++;
+    count++; b.dr = draws; // הציור האחרון שלה (לבדיקות)
     if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(_o, b.len, k); }
   }
   const _u = new THREE.Matrix4();
