@@ -245,9 +245,9 @@ export function createEngine(ctx, story, acts) {
     api('core').setTime(at % 24, L.day + Math.floor(at / 24));
     if (k >= 1) lapse = null;
   }
-  function weather(kind) {
+  function weather(kind, sec = 12) { // sec — משך המעבר בשניות (m21: הסערה נבנית לאט, start.weatherSec)
     const k = kind === 'storm_ending' ? 'rain' : kind;
-    api('render').setWeather(k, 12);
+    api('render').setWeather(k, sec);
   }
   function cinematic(name) {
     if (name === 'lighthouse_on') setFlag('lighthouse_lit', true); // האלומה נדלקת עכשיו (city: רק אחרי ההדלקה)
@@ -470,6 +470,7 @@ export function createEngine(ctx, story, acts) {
     rng: () => rng(),
     isWater: (x, z) => env().isWater(x, z),
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
+    axis: (a) => (ctx.input && ctx.input.axis ? ctx.input.axis(a) : 0), // ההגה של השחקן (במות: רכב שמאט במים)
     nf: (n) => nfmt.format(n),
     tod: () => ctx.clock.tod, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
     setFlag: (name, v) => setFlag(name, v), flag: (name) => flags[name],
@@ -760,7 +761,7 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
-    if (def.start.weather) weather(def.start.weather);
+    if (def.start.weather) weather(def.start.weather, def.start.weatherSec);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
       const ch = story.chapters.find((c) => c.num === chapter);
