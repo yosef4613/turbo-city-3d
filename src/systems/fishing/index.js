@@ -76,7 +76,8 @@ export default function create() {
     if (!p || !Number.isFinite(p.x)) { away = true; setNear(null); return; }
     const c = closest(p.x, p.z);
     if (c && c.dist < WARM_R) load();
-    else if (shore && (!c || c.dist > FREE_R) && !(api.sea && api.sea())) { // לא כשהים העמוק טעון: הסירה משתמשת באותם דגמים shore.dispose(); shore = null; shoreP = null; }
+    // רחוק מכל עמדה: משחררים (לא כשהים העמוק טעון — הסירה משתמשת באותם דגמים)
+    else if (shore && (!c || c.dist > FREE_R) && !(api.sea && api.sea())) { shore.dispose(); shore = null; shoreP = null; }
     const s = here(p);
     if (s && s.free) load();
     away = !s && !(c && c.dist < 30);
