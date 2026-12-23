@@ -224,7 +224,7 @@ async function play(id) {
       if (r.why === 'end') await run(20);
       continue;
     }
-    const race = a.type === 'race' && a.phase === 'run', chase = a.type === 'chase' || a.type === 'follow';
+    const race = (a.type === 'race' && a.phase === 'run') || (a.type === 'scene' && a.phase === 'gates'), chase = a.type === 'chase' || a.type === 'follow';
     const pts = s.boat || (chase && d < 45) || (d < 25) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     tele += r.unstuck || 0;

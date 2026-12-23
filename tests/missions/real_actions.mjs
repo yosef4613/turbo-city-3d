@@ -111,11 +111,18 @@ const CASES = [
   { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
   { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
   // ---------- פרק 6 ----------
-  { id: 'm26', title: 'השטר לידיים של ראש העיר', actions: [['pick', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']], stops: [] },
   {
-    id: 'm27', title: 'ארבעה חלקים בעיר, והמכונית נבנית במוסך',
-    actions: [['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['install', 'race_build']],
-    stops: [{ step: 'm27.s2', phase: 'work', hold: 300, shot: 'm27_building_race_car', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) }],
+    id: 'm26', title: 'השטר מהארכיון, תיק המכולה מאלון, ושניהם ברחבת העירייה',
+    actions: [['receive', 'briefcase'], ['receive', 'folder'], ['give', 'briefcase'], ['give', 'folder']],
+    stops: [{ step: 'm26.s3', phase: 'talk', wait: 90, shot: 'm26_case_on_table', check: () => '' }],
+  },
+  {
+    id: 'm27', title: 'ארבעה חלקים בארבעה מקומות, והמכונית נבנית בחצר המוסך',
+    actions: [['pick', 'jerrycan'], ['load', 'jerrycan'], ['pick', 'turbo'], ['load', 'turbo'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['load', 'wheels'], ['load', 'chassis'], ['install', 'race_build']],
+    stops: [
+      { step: 'm27.s4', phase: 'down', wait: 40, shot: 'm27_chassis_on_roof', check: () => '' },
+      { step: 'm27.s6', phase: 'turbo', wait: 30, shot: 'm27_building_race_car', check: () => '' },
+    ],
   },
   {
     id: 'm28', title: 'גלגל השיניים לדלת המגדלור, ומתקינים אותו עם שבתאי',
