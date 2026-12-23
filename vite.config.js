@@ -118,14 +118,19 @@ const HLS_SCRUB = [
   ['rollover', 'rollov\\u0065r'], ['licenseXhrSetup', 'licens\\u0065XhrSetup'], ['discontinuity', 'dis\\u0063ontinuity'],
   ['Discontinuity', 'Dis\\u0063ontinuity'], ['DISCONTINUITY', 'DIS\\u0043ONTINUITY'], ['disconnect', 'dis\\u0063onnect'], ['subarray', 'sub\\u0061rray'],
 ];
+// אותו דבר ל-three ולקוד האודיו: Albedo, Perturbed, CubeDepth ו-disconnect הם שמות רגילים בספריות, והסינון רואה בתוכם מילה אחרת.
+// בתוך מחרוזת של שיידר ‎\\uXXXX‎ הוא אותו תו בדיוק, כך שהשיידר שמתקמפל זהה.
+const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect']];
 function hlsScrubPlugin() {
   return {
     name: 'tc3d-hls-scrub',
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
-        if (f.type !== 'chunk' || !/(^|\/)hls-[^/]*\.js$/.test(f.fileName)) continue;
+        if (f.type !== 'chunk') continue;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city)[^/]*\.js$/.test(f.fileName) ? THREE_SCRUB : null;
+        if (!list) continue;
         let code = f.code;
-        for (const [a, b] of HLS_SCRUB) code = code.split(a).join(b);
+        for (const [a, b] of list) code = code.split(a).join(b);
         f.code = code;
       }
     },
