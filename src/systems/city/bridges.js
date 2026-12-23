@@ -20,10 +20,11 @@ const TYPE = {
   beam: { D: 1.2, clear: 8, pierStep: 30, ch: 8 }, // גשר קורות על הנהר: תעלה צרה (16 מ') — לסירות
   suspension: { D: 1.2, clear: 13, pierStep: 1e9 },
   long: { D: 2.2, clear: 20, pierStep: 36 },
+  golden: { D: 1.4, clear: 24, pierStep: 1e9, G: 0.07 }, // הגשר האדום (r4-island): הסיפון והמעקה כאן; המגדלים, הכבלים והמסבך — city/island/bridge.js
   approach: { D: 1.6, clear: 0, pierStep: 30 },
   quay: { D: 6, clear: 0, pierStep: 1e9 },
 };
-const G_MAX = 0.065;    // השיפוע המרבי של הסיפון
+const G_STD = 0.065;    // השיפוע המרבי של הסיפון
 const R_V = 300;        // רדיוס הקשת האנכית (מ')
 const CH_HALF = 12;      // חצי רוחב תעלת השיט (מ') — שם המרווח המלא; הקשת יורדת משני צדיה
 const WALL_MAX = 5.5;   // ביבשה: עד גובה כזה מתחת לסיפון — קיר תומך עד הקרקע; מעל — קורה ועמודים
@@ -132,6 +133,7 @@ export function makeDeckFn(world, H) {
     };
     let eA = endOf(f, nA, tA, true), eB = endOf(l, nB, tB, false);
     const T = TYPE[root.e.bridgeType] || TYPE.beam;
+    const G_MAX = T.G || G_STD;
     // רשת של 1 מ' לאורך השרשרת
     const N = Math.max(8, Math.ceil(Lc)), h = Lc / N;
     const land = new Float64Array(N + 1), cen = new Float64Array(N + 1), ctr = new Float64Array(N + 1), wet = new Uint8Array(N + 1), wl = new Float64Array(N + 1);
@@ -380,7 +382,7 @@ function deckStructure(q, g, env, type) {
   const T = TYPE[type] || TYPE.beam;
   const walk = q.sw > 0 ? CURB_H : 0;
   const edge = q.hw + sideW(q) + 0.3;
-  const concrete = col(type === 'suspension' ? '#E4DED2' : '#CFCBC4');
+  const concrete = col(type === 'suspension' ? '#E4DED2' : type === 'golden' ? '#B23A26' : '#CFCBC4');
   const under = mixCol(concrete, [0.2, 0.2, 0.2], 0.35);
   const wallC = mixCol(concrete, [0.62, 0.58, 0.52], 0.35);
   for (let i = 0; i + 1 < S.length; i++) {
@@ -407,7 +409,7 @@ function deckStructure(q, g, env, type) {
     topQuad(g, [L1[0], topA, L1[1]], [L2[0], topB, L2[1]], [iL2[0], topB, iL2[1]], [iL1[0], topA, iL1[1]], concrete, PAR);
     topQuad(g, [iR1[0], topA, iR1[1]], [iR2[0], topB, iR2[1]], [R2[0], topB, R2[1]], [R1[0], topA, R1[1]], concrete, PAR);
     // פס אור לאורך השפה (הגשר התלוי וגשר האי)
-    if (type === 'suspension' || type === 'long') {
+    if (type === 'suspension' || type === 'long' || type === 'golden') {
       const lc = col('#FFE3A3');
       g.beam(L1[0] + ra0 * 0.02, ya - 0.35, L1[1] + ra1 * 0.02, L2[0] + rb0 * 0.02, yb - 0.35, L2[1] + rb1 * 0.02, 0.12, lc, [K.LAMP, 0, 3, 0]);
       g.beam(R1[0] - ra0 * 0.02, ya - 0.35, R1[1] - ra1 * 0.02, R2[0] - rb0 * 0.02, yb - 0.35, R2[1] - rb1 * 0.02, 0.12, lc, [K.LAMP, 0, 3, 0]);
@@ -443,7 +445,7 @@ function railing(q, g, env, type) {
   const S = q.draw || q.samples;
   const hwy = q.e.cls === 'highway';
   const o = hwy ? q.hw + 0.55 : q.hw + q.sw + 0.12;
-  const steel = col(type === 'beam' ? '#B4B8BB' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
+  const steel = col(type === 'beam' ? '#B4B8BB' : type === 'golden' ? '#C2452F' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
   // מוגבה = הסיפון מעל הקרקע או מעל מים; ברציף — נבדק בנקודת המעקה עצמה (רק בצד המים)
   const up = (p, sd) => {
     if (p.deck == null) return false;

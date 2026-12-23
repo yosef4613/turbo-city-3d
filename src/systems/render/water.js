@@ -14,6 +14,7 @@
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
+import { PALM_POLYS } from '../../shared/palm.js';
 import { atmoUniforms } from './atmo.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
@@ -39,6 +40,7 @@ export function bakeMask(lakes) {
   g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
   g.fillStyle = '#fff';
   g.beginPath(); polyPath(g, SEA_POLY, k); polyPath(g, ISLAND_POLY, k); g.fill('evenodd');
+  g.fillStyle = '#000'; g.beginPath(); for (const p of PALM_POLYS) polyPath(g, p, k); g.fill('nonzero'); // אי הדקל (r4-island)
   const river = makeCanvas(N), gr = river.getContext('2d', { willReadFrequently: true });
   gr.fillStyle = '#000'; gr.fillRect(0, 0, N, N);
   gr.fillStyle = '#fff';
@@ -65,6 +67,12 @@ export function bakeMask(lakes) {
   const G = gr.getImageData(0, 0, N, N).data;
   const B = blurred(sea, 26);
   const A = blurred(all, 1.2);
+  // r4-island: הטשטוש "רואה" שחור מחוץ לקנבס — פס רדוד ישר לאורך קצה המסכה, באמצע הים. בשוליים: העומק של הפיקסל שממנו הטשטוש שלם
+  const BE = 60;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const cx = Math.max(BE, Math.min(N - 1 - BE, x)), cy = Math.max(BE, Math.min(N - 1 - BE, y));
+    if (cx !== x || cy !== y) B[(y * N + x) * 4] = Math.max(B[(y * N + x) * 4], B[(cy * N + cx) * 4]);
+  }
   const out = new Uint8Array(N * N * 4);
   for (let i = 0, j = 0; i < N * N; i++, j += 4) {
     out[j] = R[j]; out[j + 1] = G[j]; out[j + 2] = B[j]; out[j + 3] = A[j];

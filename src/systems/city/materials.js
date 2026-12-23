@@ -519,6 +519,8 @@ emis += dark * (roomDay * 0.03 + vec3(0.25, 0.4, 0.8) * tv * 0.35 * (1.0 - drape
 emis += roomDay * glass * 0.16 * (1.0 - uNight) * (1.0 - 0.35 * float(tower));
 // קירות בלילה: אור סביבה ליילי עדין (שמיים + זוהר העיר) — לא שחור
 emis += base * (1.0 - glass) * uNight * (vec3(0.030, 0.036, 0.055) + vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
+// r4-island: תאורת הצפה — משטח חלק (PLAIN) עם aPar.w > 0 מואר בלילה בצבע שלו (מגדלי הגשר האדום, פנס המפרץ)
+if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNight;
 diffuseColor.rgb = base;
 float cGlass = glass; float cJit = jit;
 `;

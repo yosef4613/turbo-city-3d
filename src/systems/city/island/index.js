@@ -1,0 +1,69 @@
+// אי הדקל והגשר האדום (מכונה 57, r4-island). המחבר: שורה אחת ב-city/index.js (withIsland).
+// כאן רק מה שצריך תמיד: ההתנגשויות (קופסאות — זולות) והצללית הרחוקה (far.js, קריאת ציור אחת). כל הגרסה הקרובה — קרקע, מגדלי הגשר,
+// וילות, מזחים, מרינה, מלון ופנס המפרץ — ב-near.js: קובץ נפרד שנטען רק כשמתקרבים, ונבנה במנות דרך ctx.defer (core/idle.js).
+// הכבישים, הפנסים, הדקלים והרכבים החונים הם חלק מהעולם (shared/palm.js → addPalm) והמערכות הרגילות מטפלות בהם.
+import * as THREE from 'three';
+import { PALM, PALM_R, palmPlan, palmXZ, palmDist } from '../../../shared/palm.js';
+import { deckLine, bridgeColliders } from './bridge.js';
+import { buildFar } from './far.js';
+
+// מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
+const LOAD = { high: 900, medium: 700, low: 520 }, FREE = 500;
+
+export function withIsland(lm, { world, env, ctx }) {
+  if (!lm || !world.palm) return lm;
+  const done = lm.done || new Set(); lm.done = done;
+  const warn = (m) => { try { ctx.warn('אי הדקל: ' + m); } catch (e) { /* */ } };
+  const D = deckLine(env.net);
+  const pl = palmPlan();
+  try {
+    bridgeColliders(D, env.addCollider);
+    for (const v of pl.lots) {
+      const m = [-v.dir[1], v.dir[0]];
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
+      let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      for (const [x, z] of ring) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, z); d = Math.max(d, z); }
+      env.addCollider({ minX: a, maxX: c, minZ: b, maxZ: d, h: 6.5, y0: PALM.Y, y1: PALM.Y + 6.5, id: 'palm:v' + v.id }, ring);
+    }
+  } catch (e) { warn('התנגשויות — ' + (e && e.message)); }
+  let far = null;
+  try { far = buildFar(D); env.extra.push(far); done.add('redbridge'); done.add('palm_island'); } catch (e) { done.add('!palm_island'); warn('הצללית — ' + (e && e.message)); }
+
+  const root = new THREE.Group(); root.name = 'city-island'; root.matrixAutoUpdate = false;
+  env.extra.push(root);
+  let near = null, loading = false, quality = 'high';
+  const A = D ? D.at(0) : null, B = D ? D.at(D.L) : null;
+  // המרחק מהאי או מהגשר (0 — עליו)
+  const distTo = (x, z) => {
+    let d = Math.hypot(x - PALM.C[0], z - PALM.C[1]) - (PALM_R - 60);
+    if (A) { const dx = B.x - A.x, dz = B.z - A.z; let t = ((x - A.x) * dx + (z - A.z) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t; d = Math.min(d, Math.hypot(x - A.x - dx * t, z - A.z - dz * t) - 30); }
+    return Math.max(0, d);
+  };
+  const api = {
+    info: () => ({ near: near ? near.stats() : null, lots: pl.lots.length, docks: pl.docks.length, deck: D ? Math.round(D.at(D.L / 2).y * 10) / 10 : null, bridge: D ? Math.round(D.L) : 0 }),
+    dist: distTo, plan: pl, deck: D, onIsland: (x, z) => palmDist(x, z) > 0,
+    light: () => (near && near.light ? near.light() : null),
+    ready: () => !!(near && near.ready()),
+  };
+  const f0 = lm.frame, s0 = lm.step;
+  let tick = 0;
+  lm.frame = (night, t, cp, lh) => {
+    if (f0) f0(night, t, cp, lh);
+    if (!cp) return;
+    if (tick++ % 15 === 0) {
+      try { quality = ctx.api('render').quality(); } catch { /* */ }
+      const d = distTo(cp.x, cp.z);
+      // בתוך העיר בגובה הרחוב הבניינים מסתירים את המפרץ — הצללית לא נשלחת לציור
+      if (far) far.visible = !(cp.x > 1010 && cp.y < 30 && d > 420) && d < 5200;
+      const lim = LOAD[quality] || LOAD.high;
+      if (d < lim && !near && !loading) {
+        loading = true;
+        import('./near.js').then((m) => { near = m.createNear({ root, world, env, ctx, D, plan: pl }); }).catch((e) => warn('הטעינה הקרובה — ' + (e && e.message))).finally(() => { loading = false; });
+      } else if (near && d > lim + FREE) { near.dispose(); near = null; }
+    }
+    if (near) near.frame(night, t, cp, quality);
+  };
+  lm.step = (dt) => { if (s0) s0(dt); if (near && near.step) near.step(dt); };
+  lm.island = api;
+  return lm;
+}
