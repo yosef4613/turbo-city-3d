@@ -35,7 +35,7 @@ const ok = (name, cond, info = '') => {
   console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`);
 };
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']),

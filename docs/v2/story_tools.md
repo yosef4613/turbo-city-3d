@@ -4,12 +4,17 @@
 > מצב כל כלי: בטבלה בסוף. בקשה לכלי חדש: הודעה אחת מרוכזת למכונה 68.
 
 ## 0. איפה כותבים קוד של פרק
-`src/systems/missions/actions/ch<N>*.js` נטען **לבד** (בלי לגעת ב-steps.js). הקובץ מייצא:
+`src/systems/missions/actions/ch<N>*.js` (‏N: ‏1–4, ‏7, ‏8) נטען **לבד** (בלי לגעת ב-steps.js; פרקים 5–6 — בטעינה עצלה דרך `actions/stage.js`). הקובץ מייצא:
 ```js
 export const HANDLERS = { my_step: { enter, tick, target, objective, interact, event, exit } }; // סוגי שלבים חדשים של הפרק
-export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) {}, exit(M, s, st, E) {} } }; // תוספת לשלב קיים, בלי להחליף אותו
+export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) {}, exit(M, s, st, E) {},
+  objective(M, s, st, E) {}, target(M, s, st, E) {}, interact(M, s, st, E) {} } }; // תוספת לשלב קיים. מפתח '*' — כל שלב
+// tick שמחזיר 'wait' עוצר את השלב לצעד הזה; 'done' או {fail} מסיימים. objective / target / interact שמחזירים ערך — גוברים
+export const WORLD = { init(ctx) {}, tick(dt) {}, dispose() {} }; // תפאורה קבועה, גם בלי משימה (tick כל חצי שנייה)
 ```
-`E` — עזרי המנוע (engine.js, `const E`). תוספות: `E.scene(spec, lines, {onDone})`, `E.actor(id)`, `E.kit` (הפעולות), `E.travelSay(M, group, target)`.
+נטענים `ch1`–`ch4` ו-`ch7`–`ch8` (המוסך, הבית). פרקים 5–6 כבדים, ונטענים בעצלות דרך `actions/stage.js`.
+ב-`HOOKS` המפתח `'*'` רץ על כל שלב, לפני המפתח של השלב. אפשר גם `export const WORLD = { init(ctx), tick(dt), dispose() }` — תפאורה קבועה, גם בלי משימה (`tick` כל חצי שנייה).
+`E` — עזרי המנוע (engine.js, `const E`). תוספות: `E.scene(spec, lines, {onDone})`, `E.actor(id)`, `E.kit` (הפעולות), `E.speaking()`, `E.hush(M)`, `E.input`, `E.travelSay(M, group, target)`.
 
 ## 1. סצנה מבוימת — `scene`
 על `intro`, על שלב `talk`, על `lines` של `install`/`inspect`, ועל `outro` של משימה. בלי `scene` — הבמאי בוחר זוויות לבד. **F** מדלג על שורה, **החזקת F** מדלגת על כל הסצנה.
@@ -36,8 +41,9 @@ export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) 
 ```
 - `call` — הטלפון מצלצל כשהשחקן פנוי (לא במרדף, לא באמצע תפריט). G עונה. לא ענו — מצלצל שוב אחרי `remind` שניות, בלי עונש.
 - `wait` — הדמות **עומדת ומחכה** ב-`at`. מגיעים אליה ועוצרים — המשימה מתחילה לבד.
-- `chain` — המשימה הבאה מתחילה מיד, בלי מסך ובלי הודעה.
+- `chain` — המשימה הבאה מתחילה מיד, בלי מסך ובלי הודעה. עם `"cut": {"at": "garage_turbo", "time": "morning", "car": true}` — החשכה קצרה, מקום ושעה חדשים (`car` — מתחילים ברכב).
 - `event` — משהו קורה בדרך (`near`: מקום, `r`: רדיוס) ומתחיל אותה.
+- `start.nextDay: true` — למחרת, גם אם השעה הזאת עוד לפנינו היום. פעולה ב-`done` עם `"after": 60` — נאמרת דקה אחר כך, כשהשחקן פנוי. `"card": false` על המשימה — בלי כרטיס ההוראות.
 - בלי `bridge`: יש `at` → `wait`; אין `at` → `call`.
 - `outro` (על המשימה, כמו `intro`): השיחה של הסוף, לפני הודעת הסיום.
 
@@ -63,6 +69,26 @@ export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) 
 | `hide` | `at`, `r`, `from`, `seconds` | נכנסים למחסה ומחכים שמישהו יעבור. יצאו מוקדם — מתחילים את ההסתתרות מחדש, לא את המשימה |
 
 `at` הוא תמיד מזהה מקום, או `{x, z, h}` מדויק (גם בתוך חדר: `{x, y, z, h}`).
+- מזהה מקום — על המדרכה, הפנים לכביש, לא בתוך קיר ולא על רכב חונה. `{x, z, h}` — בדיוק שם. `{x, y, z, h}` — בלי שום הצמדה (חדר, קומה, מדף).
+- `h` ברדיאנים (כמו `heading`): לאן הדבר **פונה**, כלומר הצד שיוסף עומד בו. בלי `h` — אל יוסף.
+- רחוק מ-60 מ': "סע ל…", הסמן על המקום, והדרישה היא רכב. ברגל — רק כשמגיעים. כך גם `install` ו-`inspect`.
+- `prop`, `reveal`, `found`: שם של סוג (`"keys"`), או `{kind, label, …}`, או סתם מילה (`"כלי עבודה"` — קופסה עם הכיתוב).
+
+**שדות רשות נוספים:**
+| `type` | שדה | מה עושה |
+|---|---|---|
+| הכול | `label`, `kind` | שם הדבר במטרה ("לך אל …") · סוג הדיבור של `lines` (ברירת מחדל `scene`) |
+| `take` `give` `search` `open` | `keep` | `true` — נשאר ביד, `false` — לכיס. בלי השדה: נשאר ביד רק אם שלב בהמשך צריך אותו (`put`, `fit`, `give` מיוסף, `deliver` עם `prop.from: "hand"`) |
+| `take` / `put` | `spot` | `"table"` · `"crate"` · `"ground"` · `[ימינה, קדימה]` במטרים · מקום מדויק. `lines` |
+| `give` | `at`, `look` | איפה מחכים · מראה של דמות בלי שם: `man` `worker` `youth` `elder` `driver` `medic`. דמות שלא מציירים (ריבי, חני, אסתי, מלכי) — החפץ מחכה על שולחן |
+| `cable` | `color`, `boxes`, `where`, `lines` | צבע התקע · `false` — בלי קופסאות החשמל (כבר יש במקום) · שם נקודת החיבור |
+| `fit` | `seconds`, `lines` | כל ההידוק. `into` — שם ("המנוע") או סוג חפץ |
+| `open` | `seconds`, `take`, `color`, `lines` | `take: true` — לוקחים את מה שהתגלה |
+| `search` | `at`, `right`, `missLines` | `spots`: מספר, או רשימה של `drawer` `crate` `bin` `sacks` `trunk` / מקום / `{at, what, label}`. `right` — רק אם חייבים מקום קבוע (אחרת אקראי ונשמר) |
+| `peek` | `show`, `what`, `cover` | `show: [{char או car, look, at או d: [ימינה, קדימה]}]` — מי שרואים שם · "הצץ אל …" |
+| `hide` | `look`, `cover`, `lines` | `from` — דמות, או סוג רכב / תפקיד רכב · `cover: false` — המחסה כבר חלק מהמקום |
+
+**קוד של פרק** יכול להשתמש ב-`E.kit` או ב-`REAL` (מ-`actions/real.js`). שמירה ותיקון: `H.save(st)`, `H.restore(M, s, st, E, data)` (אחרי `enter`), `H.repair(M, s, st, E)`.
 הפעולות הקיימות נשארות: `deliver` עם `prop`, `inspect`, `install`, ו-`talk` עם `handoff` (MISSIONS_REAL.md).
 
 ## 6. עמידות (לבד, בלי לכתוב כלום)
@@ -74,4 +100,5 @@ export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) 
 ## מצב
 | כלי | מצב |
 |---|---|
-| הכול | בבנייה (23.12) |
+| §5 הפעולות, §0 קובצי הפרקים | עובד (`actions/kit.js`, `actions/index.js`; בדיקה: `tests/missions/kit.mjs`) |
+| השאר | בבנייה (23.12) |

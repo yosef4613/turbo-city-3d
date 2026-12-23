@@ -108,7 +108,7 @@ if (needBrowser) {
   }
   fs.mkdirSync(SHOTS, { recursive: true });
   const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
   const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   // בדיקות הלוגיקה — בחלון זעיר (כל step מצייר פריים; בציור בתוכנה זה היקר)
   async function open(query, vp = { width: 192, height: 108 }) {
@@ -537,6 +537,7 @@ if (needBrowser) {
               if (g.talking) { const p = P.position(); const want = Math.atan2(p.x - g.x, -(p.z - g.z)); let d = want - g.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); faces = Math.abs(d) < 0.8; }
             }
             const a = M.active();
+            if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); T.step(3); } // ניגשים אל הדמות
             if (!a || a.index > c.from || (c.intro && !a.intro && N.conversing() === null && seen)) { steps = a ? a.index : -1; break; }
           }
           r.seen = seen; r.talking = talking; r.faces = faces; r.maxNpcs = inList; r.next = steps; r.dist = Math.round(dist);

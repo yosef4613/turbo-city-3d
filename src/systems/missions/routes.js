@@ -1,6 +1,6 @@
 // מסלולים למשימות: מירוץ (נקודות ביקורת לאורך כבישים אמיתיים), מעקב, מרדף. קוד טהור — גם למחולל הפעילויות.
 import { resolvePlace } from './places.js';
-import { runLengths, polyLength, sampleCheckpoints, headingOf } from './roadnet.js';
+import { runLengths, polyLength, sampleCheckpoints, headingOf, pointAlong } from './roadnet.js';
 
 // מעגל מסלול המירוצים (קשתות עם tag 'racetrack') — לולאה סגורה, מתחילה בנקודה הקרובה ל-near
 export function racetrackLoop(net, near) {
@@ -101,8 +101,11 @@ export function buildCourse(route, env, opts = {}) {
     cps.push({ ...lap[0], lap: laps });
   }
   const start = lap[0];
+  // הזינוק לאורך הכביש עצמו (14 מ' ראשונים של המסלול), לא ישר אל הנקודה הבאה — היא יכולה להיות מאחורי בניין (m30)
+  const g = lap.length > 1 && runLengths(path).at(-1) > 30 ? pointAlong(path, 14) : null;
+  const near = g && Math.hypot(path[0][0] - start.x, path[0][1] - start.z) < 5 ? g : null;
   return {
-    start: { x: start.x, z: start.z, heading: lap.length > 1 ? headingOf(lap[1].x - start.x, lap[1].z - start.z) : start.heading },
+    start: { x: start.x, z: start.z, heading: near ? headingOf(near.x - start.x, near.z - start.z) : lap.length > 1 ? headingOf(lap[1].x - start.x, lap[1].z - start.z) : start.heading },
     checkpoints: cps,
     path: path.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
     length: Math.round(polyLength(path) * laps),
