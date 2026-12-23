@@ -14,7 +14,7 @@ import { serve } from '../../tools/serve.mjs';
 import { createImplement, IMPL } from '../../src/systems/farm/implements.js';
 import { HITCH } from '../../src/systems/vehicles/mesh_tractor.js';
 import { PRIVATE, SERVICE, BIKES, FLEET } from '../../src/systems/vehicles/specs.js';
-import { farmW, farmH, TRACTOR } from '../../src/shared/farm.js';
+import { farmW, farmH } from '../../src/shared/farm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -58,7 +58,7 @@ async function open(q) {
         if (P.mode() === 'drive') P.exit(true);
         T.step(4);
         P.teleport(x - Math.cos(h) * 2.6, z - Math.sin(h) * 2.6, h + Math.PI / 2);
-        if (H.id) V.despawn(H.id);
+        for (const v of V.list()) if (v.type === 'tractor') V.despawn(v.id);
         const id = V.spawn('tractor', { x, z, heading: h }, { driver: 'none', color: '#1c5a2b' });
         H.id = id;
         T.step(20); await raf();
@@ -130,9 +130,9 @@ try {
 
   // ---------- חצר החווה, ואחר כך התנועה ----------
   const city = page;
-  const [x, z] = farmW(TRACTOR.u, TRACTOR.v);
-  const c0 = await city.evaluate(async ([x, z, h]) => { window.H.P.teleport(x, z, h); window.H.T.step(30); return window.H.setup(x, z, h); }, [x, z, farmH(TRACTOR.h)]);
-  ok('בחצר החווה: הטרקטור נוצר, עומדים לידו ברגל', !!c0.id && c0.mode === 'foot' && c0.d < 4, c0.d.toFixed(1) + ' מ׳');
+  const [x, z] = farmW(0, 190), hF = farmH(0); // בדרך העפר הראשית, צפונה (רחוק מהטרקטור שחונה בחצר)
+  const c0 = await city.evaluate(async ([x, z, h]) => { window.H.P.teleport(x, z, h); window.H.T.step(30); return window.H.setup(x, z, h); }, [x, z, hF]);
+  ok('בדרך של החווה: הטרקטור נוצר, עומדים לידו ברגל', !!c0.id && c0.mode === 'foot' && c0.d < 4, c0.d.toFixed(1) + ' מ׳');
   await press(city, 'e'); const cE = await run(city, 260);
   ok('גם שם E — עולים', cE.mode === 'drive' && cE.vid === c0.id, cE.mode);
   // mode() הוא drive כבר מתחילת העלייה — ממתינים עד שיושבים וזזים
@@ -143,11 +143,11 @@ try {
   await press(city, 'e'); await run(city, 160);
   const ex = await city.evaluate(() => { const H = window.H, p = H.P.position(), g = H.V.get(H.id); return { mode: H.P.mode(), d: Math.hypot(p.x - g.x, p.z - g.z), dy: p.y - g.y }; });
   ok('E — יורדים, ליד הטרקטור ועל הקרקע', ex.mode === 'foot' && ex.d < 3 && Math.abs(ex.dy) < 0.4, `${ex.d.toFixed(1)} מ׳`);
-  const seen = await city.evaluate(async (own) => {
+  const seen = await city.evaluate(async ([own, fx, fz]) => { // חוץ מהטרקטור של החווה עצמה, שחונה בחצר
     const H = window.H, set = new Map(); H.T.api('traffic').setDensity(1);
-    for (const [px, pz] of [[2110, 1800], [1500, 1500], [2500, 1200], [1880, 60]]) { H.P.exit(true); H.P.teleport(px, pz, 0); for (let k = 0; k < 40; k++) { H.T.step(6); if (k % 8 === 0) await H.raf(); for (const v of H.V.list()) if (v.id !== own) set.set(v.id, v.type); } }
+    for (const [px, pz] of [[2110, 1800], [1500, 1500], [2500, 1200], [1880, 60]]) { H.P.exit(true); H.P.teleport(px, pz, 0); for (let k = 0; k < 40; k++) { H.T.step(6); if (k % 8 === 0) await H.raf(); for (const v of H.V.list()) if (v.id !== own && !(v.type === 'tractor' && v.driver !== 'ai' && Math.hypot(v.x - fx, v.z - fz) < 260)) set.set(v.id, v.type); } }
     return [...set.values()];
-  }, c0.id);
+  }, [c0.id, x, z]);
   ok('לא מופיע בתנועה', seen.length > 20 && !seen.includes('tractor'), `${seen.length} רכבים, ${new Set(seen).size} דגמים`);
   await city.close();
   ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
