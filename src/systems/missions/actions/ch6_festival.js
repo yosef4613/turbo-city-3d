@@ -221,11 +221,11 @@ function m29Show(k) {
     NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 72 + i * 10, kind: ['ball', 'willow', 'ring'][i], size: 1.1, rise: 0.7 + i * 0.35 }));
     start(11, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 104], size: 1.1, rate: 1.4, finale: 0 });
     f.cheer(1, 10); k.sound('cheer');
-    move(eye(1988, 2.7, 1729, 1902, 40, 1710, 60), eye(1981, 2.4, 1726, 1902, 43, 1710, 60), 4.6);
+    move(eye(1988, 3, 1729, 1902, 32, 1710, 66), eye(1981, 2.7, 1726, 1902, 34, 1710, 66), 4.6);
     // 2: הילדים בשורה הראשונה
     T(4.6, () => move(eye(1931.4, 1.5, 1707.5, 1937.5, 1.25, 1712.5, 44), eye(1931.4, 1.5, 1709.5, 1937.5, 1.25, 1714, 44), 2.7));
     // 3: מנשה על הספסל — קודם מעבר לכובעים, ואז הפנים שלו
-    T(7.3, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); const c = bs(0.75, -2.3, 1.55); cut({ ...c, lx: 1910, ly: SQ.y + 17, lz: 1716, fov: 56 }); });
+    T(7.3, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); cut(eye(b.x + 2.9, 1.95, b.z - 1.9, 1908, 13, 1713, 60)); });
     T(10, () => {
       const c = bs(0.7, 2.4, 1.35);
       cut({ ...c, lx: b.x, ly: SQ.y + 1.05, lz: b.z, fov: 40 });
@@ -240,8 +240,9 @@ function m29Show(k) {
     T(17.4, () => start(6.4, { sites: OFFSHORE, y: [95, 180], size: 2.6, rate: 2.2, finale: 3.6 }));
     T(18.8, () => move({ x: 452, y: 8, z: 2392, lx: 178, ly: 58, lz: 2060, fov: 46 }, { x: 436, y: 11, z: 2384, lx: 182, ly: 62, lz: 2060, fov: 44 }, 5.8));
     // 5: חזרה לכיכר — הסיום
-    T(23.4, () => start(9, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.25, rate: 1.7, finale: 6 }));
-    T(24.6, () => { f.cheer(1, 9); k.sound('cheer'); move(eye(1999, 9, 1736, 1900, 45, 1708, 62), eye(1991, 13, 1732, 1900, 45, 1708, 62), 8.8); });
+    T(23.2, () => start(9.6, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.25, rate: 1.7, finale: 6 }));
+    T(23.6, () => NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 74 + i * 12, kind: ['ring', 'ball', 'willow'][i], size: 1.25, rise: 0.8 + i * 0.25 })));
+    T(24.6, () => { f.cheer(1, 9); k.sound('cheer'); move(eye(1999, 8, 1736, 1900, 33, 1708, 68), eye(1991, 11, 1732, 1900, 33, 1708, 68), 8.8); });
     T(34, () => finish(f));
   }
   function finish(f) {
@@ -319,7 +320,7 @@ function buildWorkshop(k) {
     g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
   g.traverse((o) => { if (o.geometry) o.userData.free = true; });
   const sign = textSign(['סדנת שדה התעופה', 'חרטות · גלגלי שיניים · תיקונים'], { w: 4.4, h: 0.86, bg: '#1f3d33', fg: '#ffe2a0' });
-  { const q = P(0, 2.4, 3.5); sign.position.set(q.x, q.y, q.z); sign.rotation.y = Math.atan2(fx(WS.h), fz(WS.h)); g.add(sign); }
+  { const q = P(0, 2.55, 3.62); sign.position.set(q.x, q.y, q.z); sign.rotation.y = Math.atan2(fx(WS.h), fz(WS.h)); g.add(sign); }
   k.add(g);
   return { P, Y };
 }
@@ -368,7 +369,7 @@ function helpCarry(k, id) {
 
 // ---------- m28.s1 — החרט מסיים, מעמיסים בשניים, נסיעת לילה עדינה, ופנימה עם שבתאי ----------
 function m28Gear(k) {
-  const { st, E, N, s } = k;
+  const { st, E, N } = k;
   let ws = null, sp = null, spin = 0, speed = 9, made = null, works = false, L = null, carry = '', texts = 0;
   const gear = () => st.rp && st.rp.list[0];
   const tray = () => ({ x: ws.P(0, 1.45, 0).x, y: ws.Y + 0.3, z: ws.P(0, 1.45, 0).z });
@@ -431,9 +432,8 @@ function m28Gear(k) {
       if (st.phase === 'place' && L) { const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label }; const q = st.spots[0]; return dist(p, q) <= 2 ? null : { x: q.x + 0.6, z: q.z, radius: 1.2, label: 'המנגנון' }; }
       return undefined;
     },
-    objective(base) {
+    objective() {
       if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מסיים את השן האחרונה' : 'גש אל החרט';
-      if (st.phase === 'drop') return `${base} · הגלגל ${Math.max(0, 100 - Math.round((st.dmg / (s.maxDamage || 35)) * 100))}%`;
       return undefined;
     },
   };
