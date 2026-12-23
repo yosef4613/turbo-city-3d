@@ -1,5 +1,5 @@
 {
-  "note": "תקרות לכלי tests/perf/blackbox.mjs: ריצה מלאה של 10 דקות ב-low, האטה פי 4 ביחס למכונת הייחוס, בלי ציור בכרטיס. limit — אסור לחרוג; מורידים רק כשמשפרים, אף פעם לא מעלים כדי לעבור. נקבע ב-23.12 משתי ריצות נקיות של 1a9be60: תקיעות לדקה 9.3 / 7.8, שניות תקועות לדקה 1.7 / 1.5, הארוכה 3177 / 2915 מ\"ש (הכניסה לקניון), שיידרים 2 / 2, ריקוני שמע 2 / 9 (רועש, ולכן מרווח גדול), קול שנקטע בלי שהשחקן ביקש 3 / 3. target — לשם רוצים להגיע.",
-  "limit": { "stallsPerMin": 11, "stallSecPerMin": 2.1, "worstMs": 3700, "shaderStalls": 2, "audioUnderruns": 20, "audioLate": 1, "audioCuts": 4, "pageErrors": 0 },
-  "target": { "stallsPerMin": 2, "stallSecPerMin": 0.3, "worstMs": 250, "shaderStalls": 0, "audioUnderruns": 2, "audioLate": 0, "audioCuts": 0, "pageErrors": 0 }
+  "note": "תקרות לכלי tests/perf/blackbox.mjs: ריצה מלאה של 10 דקות ב-low, האטת מעבד פי 4, בלי ציור בכרטיס. limit — אסור לחרוג; מורידים כשמשפרים, לא מעלים כדי לעבור. נקבע ב-23.12 משלוש ריצות של 2.0.5 (3b636e8f): over200 (תקיעות מעל 200 מ\"ש) 1/9/4, worstMs 361/488/316, frameMs 48/70/52, heapMB 635/658/660, shaderStalls 1/1/1, שמע 0. 2.0.4 נכשלת בכל שלוש הריצות שלה. התקרה הקודמת על stallsPerMin ו-stallSecPerMin הוסרה: היא נקבעה עם כיול לא יציב, והמספר קופץ פי 5 בין ריצות של אותה גרסה — מודפס למידע בלבד. target — לשם רוצים להגיע. פירוט: docs/v2/blackbox.md.",
+  "limit": { "over200": 11, "worstMs": 700, "frameMs": 85, "heapMB": 700, "shaderStalls": 1, "audioUnderruns": 5, "audioLate": 1, "audioCuts": 0, "pageErrors": 0 },
+  "target": { "over200": 0, "worstMs": 200, "frameMs": 33, "shaderStalls": 0, "audioUnderruns": 0, "audioLate": 0, "audioCuts": 0, "pageErrors": 0 }
 }
