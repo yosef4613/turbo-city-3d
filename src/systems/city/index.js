@@ -789,11 +789,12 @@ export default function create() {
     const attrs = (a) => (a ? {
       position: new THREE.BufferAttribute(a.p, 3), normal: new THREE.BufferAttribute(a.nor, 3, true),
       color: new THREE.BufferAttribute(a.col, 3, a.col instanceof Uint16Array), aFac: new THREE.BufferAttribute(a.f, 2), aPar: new THREE.BufferAttribute(a.q, 4),
+      index: new THREE.BufferAttribute(a.i, 1), // משותף לכל הרשתות של הזוג, כמו שאר המאפיינים
     } : null);
     const wAttr = attrs(out.w), gAttr = attrs(out.g);
     const share = (src, start, count, box) => {
       const g = new THREE.BufferGeometry();
-      for (const k in src) g.setAttribute(k, src[k]);
+      for (const k in src) if (k === 'index') g.setIndex(src.index); else g.setAttribute(k, src[k]);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
       g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
       g.setDrawRange(start, count);

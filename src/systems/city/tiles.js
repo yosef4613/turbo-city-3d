@@ -128,9 +128,41 @@ function shadowCells(P, a, b, S) {
   return out;
 }
 
+// r4-fast2x: קודקוד שזהה בכל המאפיינים (ביט מול ביט) לאחד מ-WIN האחרונים — אותו קודקוד. ריבוע שולח לכרטיס 4 קודקודים ולא 6,
+// והתמונה זהה. האינדקס באותו סדר של הקודקודים המקוריים, ולכן כל הטווחים (wr / gr / pz / r2…) נשארים אותם מספרים.
+const WIN = 8;
+function indexed(B) {
+  const n = B.n, idx = new Uint32Array(n), { p, nor, col, f, q } = B;
+  // השוואת ביטים (‎-0 מול 0, NaN): דרך Uint32
+  const P = new Uint32Array(p.buffer, p.byteOffset, n * 3), F = new Uint32Array(f.buffer, f.byteOffset, n * 2), Q = new Uint32Array(q.buffer, q.byteOffset, n * 4);
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const a = i * 3, c = i * 2, d = i * 4;
+    let j = m - 1;
+    const lo = Math.max(0, m - WIN);
+    for (; j >= lo; j--) {
+      const b = j * 3, e = j * 2, g = j * 4;
+      if (P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2] && nor[a] === nor[b] && nor[a + 1] === nor[b + 1] && nor[a + 2] === nor[b + 2]
+        && F[c] === F[e] && F[c + 1] === F[e + 1] && col[a] === col[b] && col[a + 1] === col[b + 1] && col[a + 2] === col[b + 2]
+        && Q[d] === Q[g] && Q[d + 1] === Q[g + 1] && Q[d + 2] === Q[g + 2] && Q[d + 3] === Q[g + 3]) break;
+    }
+    if (j < lo) {
+      j = m++;
+      if (j !== i) {
+        const b = j * 3, e = j * 2, g = j * 4;
+        P[b] = P[a]; P[b + 1] = P[a + 1]; P[b + 2] = P[a + 2]; nor[b] = nor[a]; nor[b + 1] = nor[a + 1]; nor[b + 2] = nor[a + 2];
+        col[b] = col[a]; col[b + 1] = col[a + 1]; col[b + 2] = col[a + 2]; F[e] = F[c]; F[e + 1] = F[c + 1];
+        Q[g] = Q[d]; Q[g + 1] = Q[d + 1]; Q[g + 2] = Q[d + 2]; Q[g + 3] = Q[d + 3];
+      }
+    }
+    idx[i] = j;
+  }
+  return { p: p.slice(0, m * 3), nor: nor.slice(0, m * 3), col: col.slice(0, m * 3), f: f.slice(0, m * 2), q: q.slice(0, m * 4), i: m <= 65535 ? Uint16Array.from(idx) : idx };
+}
+
 /**
  * זוג אריחים: A, B — רשימות של אריחים ({ walls, bld, bldFar, ground, marks, base }); ב"זוג קל" A = שני האריחים ו-B ריק.
- * מחזיר: w / g — המאפיינים של הקירות / הקרקע; sides — לכל צד הטווחים לרמות הפירוט והקופסאות; pair — רשת הזוג; cells — תאי הצל.
+ * מחזיר: w / g — המאפיינים של הקירות / הקרקע (‏i — האינדקס, באורך מספר הקודקודים לפני האיחוד: הטווחים הם בתוכו); sides — לכל צד הטווחים לרמות הפירוט והקופסאות; pair — רשת הזוג; cells — תאי הצל.
  */
 export function packPair({ A, B, opt }) {
   const all = [...A, ...B];
@@ -174,7 +206,7 @@ export function packPair({ A, B, opt }) {
     if (pair.r2[1] > 0) pair.wBox = rangeBox(W.p, wa.mid, wb.mid1);
     if (pair.g2[1] > 0) pair.gBox = rangeBox(G.p, ga.ht, gb.ht1);
   }
-  const attrs = (B0) => (B0 && B0.n ? { p: B0.p, nor: B0.nor, col: B0.col, f: B0.f, q: B0.q } : null);
+  const attrs = (B0) => (B0 && B0.n ? indexed(B0) : null);
   return { w: attrs(W), g: attrs(G), sides, pair, cells };
 }
 // המאגרים של שכבה / תוצאה — להעברה בלי העתקה (postMessage)
