@@ -9,13 +9,13 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo, triMaxEdge2 } from './geo.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoads, buildRoads } from './roads.js';
+import { prepareRoads, buildRoads, ROAD_LIFT, CURB_H } from './roads.js';
 import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
-import { buildAreas, buildBlocks } from './areas.js';
+import { buildAreas, buildBlocks, surfaceLift } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
@@ -76,6 +76,7 @@ let seenStamp = 0;
 export default function create() {
   let ctx = null;
   let world = null;
+  let areaLift = null; // גובה הרחבות והגושים מעל הקרקע (standLift)
   let fb = null; // בלי world.json — גרסת הגיבוי עושה את העבודה
   const root = new THREE.Group();
   root.name = 'city';
@@ -115,6 +116,7 @@ export default function create() {
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
+  let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
@@ -280,7 +282,7 @@ export default function create() {
     E.forEach((q, ei) => {
       const p = q.pts;
       for (let i = 0; i + 1 < p.length; i++) {
-        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw };
+        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw, sw: q.sw || 0 };
         const x0 = Math.floor(Math.min(seg.ax, seg.bx) / CELL), x1 = Math.floor(Math.max(seg.ax, seg.bx) / CELL);
         const z0 = Math.floor(Math.min(seg.az, seg.bz) / CELL), z1 = Math.floor(Math.max(seg.az, seg.bz) / CELL);
         for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -401,12 +403,16 @@ export default function create() {
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
     cablecar: () => (lm && lm.cablecar) || null,
+    clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
+    fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
+    /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
+    civicDoors: () => civicDoors,
     // פנים של עסקים בעיר (city/inside — חדר אמיתי לכל סוג חנות)
     inside: () => (lm && lm.inside) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
@@ -418,6 +424,24 @@ export default function create() {
       if (!b) return null;
       const e = net.E[b.seg.ei].e;
       return { edgeId: e.id, x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, dist: Math.round(b.d * 100) / 100, heading: b.heading < 0 ? b.heading + Math.PI * 2 : b.heading };
+    },
+    // כמה המשטח המצויר גבוה מהקרקע של המשחק (world.raycastGround) בנקודה: כביש 0.1, מדרכה 0.25, רחבה 0.13, גוש 0.05.
+    // לציור בלבד (דמויות, סימונים, חפצים על הקרקע) — בלי זה הנעליים שקועות במדרכה. הפיזיקה והמיקומים לא משתנים.
+    standLift(x, z) {
+      if (fb) return 0;
+      const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
+      let walk = false;
+      for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
+        const l = segGrid.get(a * 1000 + b);
+        if (!l) continue;
+        for (let k = 0; k < l.length; k++) {
+          const g = l[k], d = segDist(x, z, g.ax, g.az, g.bx, g.bz);
+          if (d <= g.hw) return ROAD_LIFT;
+          if (d <= g.hw + g.sw) walk = true;
+        }
+      }
+      if (walk) return ROAD_LIFT + CURB_H;
+      return (areaLift ||= surfaceLift(world))(x, z);
     },
     onRoad(x, z) {
       if (fb) return fb.api.onRoad(x, z);
@@ -501,6 +525,7 @@ export default function create() {
       const vi = bvhIndex[hit.faceIndex * 3];
       return { point: { x: hit.point.x, y: hit.point.y, z: hit.point.z }, normal: { x: n.x, y: n.y, z: n.z }, id: bvhIds[vi], distance: hit.distance };
     },
+    lampUniforms: () => (fb ? null : U), // שדה האור של פנסי הרחוב (lamps.js) — לטיפות הגשם של render
     heightOnRoad(x, z) {
       if (fb) return null;
       const l = bridgeGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
@@ -567,7 +592,7 @@ export default function create() {
     pedNet() {
       if (fb || !net) return null;
       const buildingAt = (x, z) => {
-        for (const b of api.collidersNear(x, z, 0.6)) if (typeof b.id === 'number' && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
+        for (const b of api.collidersNear(x, z, 0.6)) if ((typeof b.id === 'number' || b.id === 'vol:clocktower') && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
         return false;
       };
       return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt };
@@ -1192,6 +1217,9 @@ export default function create() {
       try { (await import('./inside/index.js')).withInside(lm, { env, ctx, shops: () => ctx.api('city').shops() }); if (insideSave) lm.inside.load(insideSave); } catch (e) { ctx.warn('פנים העסקים: ' + (e && e.message)); } // סבב 4 — r4-gfx-inside1
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
+      lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
+      try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic
       try { lm = (await import('./island/index.js')).withIsland(lm, { world, env, ctx }); } catch (e) { ctx.warn('אי הדקל לא נבנה: ' + (e && e.message)); } // אי הדקל והגשר האדום (r4-island)
       mark();
       buildAreas(world, env);
@@ -1297,6 +1325,7 @@ export default function create() {
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
       if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
+      if (civicDoors && cp) civicDoors.see(cp.x, cp.z, lm && lm.rooms && lm.rooms.doorOpen ? (id) => lm.rooms.doorOpen(id, 'main') : null);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }

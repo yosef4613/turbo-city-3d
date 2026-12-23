@@ -35,6 +35,7 @@ const NO_TARGET = new Set(['talk', 'wait_time', 'manual', 'timer', 'speed', 'mon
 // הסמן בכוונה — שם בודקים רק מה שבטוח תקלה, ובזמנים ארוכים
 const KNOWN = new Set(['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install']);
 const plain = (s) => KNOWN.has(s.type) && !Object.prototype.hasOwnProperty.call(CHAPTER_HOOKS, s.id);
+const JOBS = new Set(['job', 'race', 'photo']);
 // דגלים של "כבר נאמר / כבר קרה" — נשמרים כדי שאותה שורה לא תחזור
 // השלבים שהרכבים שלהם מוכרים כאן (עבודות הצד מנהלות את הרכבים שלהן לבד)
 const OWN = new Set(['deliver', 'inspect', 'install', 'chase', 'follow']);
@@ -515,6 +516,7 @@ export function createGuard(host) {
     wait = null; after = null; lost = null; d0 = 0;
     walkers.clear();
     lastM = null;
+    if (want && want.from !== 'load' && want.from !== 'repair' && !M.retryPose && JOBS.has(M.def.kind)) want = null; // עבודה חדשה — תמיד מההתחלה
     if (want && (want.id !== M.id || want.index !== M.index || (want.intro && !want.outro))) want = null;
     if (!want || want.outro || safeStep === M.step.id) return;
     const w = want, p0 = E.pos();
@@ -592,7 +594,7 @@ export function createGuard(host) {
   // המשימה נכשלה או הופסקה: "נסה שוב" ימשיך מנקודת הביניים (המנוע לוקח ממנה את המקום)
   function failed(m, reason) {
     wait = null; after = null;
-    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro) { want = null; return; }
+    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; }
     if (reason !== 'abort') cp.tries = (cp.tries || 0) + 1;
     // מירוץ: אף פעם לא חזרה למקום שבו התקבלה המשימה (m08.s4: המוסך, 2.3 ק"מ מהזינוק) — לכל הפחות קו הזינוק
     if (cp.type === 'race' && reason !== 'abort' && m.st && m.st.start && m.st.phase !== 'gather') { if (!(cp.data && cp.data.k > 0)) cp.pose = atStart(m.st); if (m.ckpt) m.ckpt.pose = atStart(m.st); }

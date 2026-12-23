@@ -82,7 +82,7 @@ function stopsHere(M, s) {
 // ---------- דיאלוג ----------
 // שיחה עם דמות שרואים: הדמות כבר עומדת במקום (E.stage, גם מראש — drive_to), יוסף יוצא מהרכב וניגש אליה, ורק אז מדברים.
 // קודם השיחה נפתחה מתוך הרכב, ושמעו מישהו בלי לראות אף אחד. npc:false / שורות מרחוק / טלפון ורדיו — בלי זה.
-const TALK_R = 6.5;
+const TALK_R = 6.5; // talkR על השלב — מרחק אחר (יוני קורא מהסולם, m02.s5)
 const talk = {
   enter(M, s, st, E) {
     st.waitInteract = !!s.interact;
@@ -95,7 +95,7 @@ const talk = {
     st.wt += dt;
     const d = g ? D(p, g) : 0;
     // הדמות נעלמה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
-    if (g && d > TALK_R && !(d < 16 && st.wt > 40)) return;
+    if (g && d > (s.talkR || TALK_R) && !(d < 16 && st.wt > 40)) return;
     st.phase = 'talk'; st.req = undefined;
     talk.begin(M, s, st, E);
     E.stepChanged(M);
@@ -290,7 +290,7 @@ const race = {
     // הקו המלא (כל ההקפות), להתקדמות היריבים ולמיקום
     const full = [[st.start.x, st.start.z]];
     for (const cp of st.cps) full.push([cp.x, cp.z]);
-    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(full);
+    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(boat ? full : E.alongRoads(full));
     st.lens = runLengths(st.full);
     st.cpS = [];
     let hint = 1;
