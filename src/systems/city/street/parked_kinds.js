@@ -156,5 +156,7 @@ export const showPart = (type, hex, near, P) => { let b = null, i = 0; return [P
     g.q[v * 4] = K.INDOOR;
   }
 }, () => b.uv[i++])]; };
+// רכבי התצוגה של מגה־מוטורס (landmarks.js: vitrine): [דגם, צבע]
+export const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1EE'], ['ev', '#2F7FD1'], ['crossover', '#AEB4BA'], ['hatch', '#E0A020']];
 export const CAR_TYPES = Object.keys(CARS);
 export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near === true) model(b, type); else car(b, type, false, near === 'wheels'); b._w(); }, () => b.uv[i++])]; };

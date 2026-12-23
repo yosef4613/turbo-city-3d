@@ -96,7 +96,7 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'water.normal': { n: 256 }, 'airport.fleet': null });
+  startPrebuild({ 'city.kinds': null, 'airport.fleet': null, 'water.normal': { n: 256 } }); // לפי סדר השימוש: העיר, התנועה, והציור בסוף
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: !PERSIST });
