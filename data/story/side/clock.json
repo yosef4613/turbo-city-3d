@@ -1,0 +1,620 @@
+{
+  "id": "clock",
+  "name": "השעון שמאחר",
+  "giver": "ss_zalman",
+  "summary": "שעון המגדל מאחר בשבע דקות. ר׳ זלמן בדק אותו שלוש פעמים, והוא תקין.",
+  "cast": {
+    "ss_zalman": {
+      "name": "ר׳ זלמן",
+      "role": "השען של השוק",
+      "color": "#c9a24a",
+      "voice": "Algieba",
+      "style": "an old watchmaker in his seventies, dry and patient, speaks slowly like a ticking clock, warm underneath",
+      "gameVoice": {"pitch": 118, "range": 3, "rate": 3.9, "wave": "sine", "vibrato": 0.2, "pattern": "down"},
+      "look": {
+        "height": 1.68,
+        "age": 74,
+        "build": {"width": 0.95, "belly": 0.2},
+        "skin": "#cda07e",
+        "hair": {"style": "receding", "color": "#d8d5cf"},
+        "beard": {"style": "full", "color": "#dedbd5", "length": 1.1},
+        "glasses": "round",
+        "face": {"wrinkles": 0.9},
+        "outfit": {"top": "vest", "shirt": "#efece2", "main": "#2d3138", "trousers": "#2a2d33", "shoes": "#1c1512"},
+        "accessories": ["kippah"],
+        "anim": {"posture": 0.4, "energy": 0.3, "gesture": "calm"}
+      }
+    },
+    "ss_shimon": {
+      "name": "שמעון",
+      "role": "מנהל צוות הניקיון של מגדל הרקיע",
+      "color": "#4f9bb8",
+      "voice": "Gacrux",
+      "style": "a night cleaning crew foreman in his fifties, warm, tired, dry humour, counts everything out loud, never complains",
+      "gameVoice": {"pitch": 128, "range": 4, "rate": 4.4, "wave": "triangle", "vibrato": 0.14, "pattern": "down"},
+      "look": {
+        "height": 1.74,
+        "age": 53,
+        "build": {"width": 1.06, "belly": 0.25},
+        "skin": "#b98560",
+        "hair": {"style": "short", "color": "#6b625a"},
+        "beard": {"style": "short", "color": "#7a7067"},
+        "face": {"wrinkles": 0.5},
+        "outfit": {"top": "overalls", "shirt": "#dfe6ea", "main": "#2d6f8e", "trousers": "#2d6f8e", "shoes": "#22252a"},
+        "accessories": ["kippah"],
+        "anim": {"posture": 0.2, "energy": 0.5, "gesture": "calm"}
+      }
+    },
+    "ss_tuvia": {
+      "name": "טוביה",
+      "role": "הפקיד בדלפק שלוש בעירייה",
+      "color": "#a58bc0",
+      "voice": "Achird",
+      "style": "a municipal clerk in his forties, offended by the clock, hungry, quick and proper",
+      "gameVoice": {"pitch": 152, "range": 5, "rate": 5.2, "wave": "triangle", "vibrato": 0.08, "pattern": "up"},
+      "look": {
+        "height": 1.72,
+        "age": 45,
+        "build": {"width": 1.0, "belly": 0.3},
+        "skin": "#d3a27f",
+        "hair": {"style": "receding", "color": "#3b2f26"},
+        "glasses": "round",
+        "outfit": {"top": "vest", "shirt": "#f1efe8", "main": "#4b3f5c", "trousers": "#2f2c38", "shoes": "#1b1714"},
+        "accessories": ["kippah", "tie"]
+      }
+    }
+  },
+  "start": {"after": ["m06"], "at": {"x": 1943.76, "z": 1738.31, "h": 1.512}, "hours": [8, 19], "clock": 0.35, "hook": {"char": "ss_zalman", "shout": {"id": "ss_clock.00", "char": "ss_zalman", "text": "אתה! מה השעה אצלך?"}}},
+  "intro": {
+    "kind": "scene",
+    "lines": [
+      {"id": "ss_clock.01", "char": "ss_zalman", "text": "אצלי השעה נכונה. אצל המגדל היא הייתה נכונה לפני שבע דקות.", "act": {"gesture": "watch"}},
+      {"id": "ss_clock.02", "char": "yosef", "text": "אז השעון מאחר."},
+      {"id": "ss_clock.03", "char": "ss_zalman", "text": "שעון שאני מתחזק לא מאחר. בדקתי אותו שלוש פעמים. הוא מושלם. והוא מאחר.", "act": {"gesture": "count"}},
+      {"id": "ss_clock.04", "char": "ss_zalman", "text": "ראש העיר נתן לי עד הערב. אחר כך הם תולים במקומו את הדבר הזה.", "act": {"gesture": "point"}},
+      {"id": "ss_clock.05", "char": "yosef", "text": "הוא מהבהב שתים עשרה."},
+      {"id": "ss_clock.06", "char": "ss_zalman", "text": "גם הוא לא יודע מה השעה. אבל הוא חדש.", "act": {"gesture": "shrug"}}
+    ]
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "type": "give",
+      "from": "ss_zalman",
+      "to": "yosef",
+      "at": {"x": 1943.76, "z": 1738.31, "h": 1.512},
+      "prop": {"kind": "pocketwatch", "label": "שעון הכיס", "small": true},
+      "keep": false,
+      "hint": "קח מר׳ זלמן את שעון הכיס",
+      "lines": [
+        {"id": "ss_clock.07", "char": "ss_zalman", "text": "קח את שלי, ותשווה למעלה. שלוש פעמים עליתי. הברכיים כבר לא מדברות איתי."},
+        {"id": "ss_clock.08", "char": "yosef", "text": "ומה לחפש?"},
+        {"id": "ss_clock.09", "char": "ss_zalman", "text": "מה שאני לא מצאתי."}
+      ]
+    },
+    {
+      "id": "s2",
+      "type": "clock",
+      "up": true,
+      "hint": "חפש מה מעכב את השעון",
+      "shots": {"dial": {"from": [1.5, 1.5, -0.4], "look": [0.5, 4.1, 3.3], "fov": 66}},
+      "way": [
+        {"h": 3, "lines": [{"id": "ss_clock.10", "char": "ss_zalman", "text": "תספור מדרגות! יש מאה ושלושים!"}]},
+        {"h": 11.5, "lines": [{"id": "ss_clock.11", "char": "ss_zalman", "text": "במדרגה שבעים איבדתי ברך! אם אתה מוצא אותה, תוריד לי!"}]},
+        {"h": 18.5, "lines": [{"id": "ss_clock.12", "char": "yosef", "text": "אין פה ברך."}, {"id": "ss_clock.13", "char": "ss_zalman", "text": "חבל. היא הייתה טובה."}]}
+      ],
+      "acts": [
+        {
+          "at": [1.75, 1.95],
+          "face": [1.2, 3.3],
+          "r": 1.4,
+          "text": "להשוות לשעון הכיס",
+          "hint": "השווה את שעון הכיס ללוח שעל הקיר",
+          "sec": 2.4,
+          "doing": "משווים",
+          "pose": "carrySmall",
+          "tool": {"kind": "pocketwatch"},
+          "sfx": "click",
+          "beat": 0.8,
+          "shot": {"from": [1.05, 1.32, 2.95], "look": [1.72, 1.12, 2.05], "fov": 46},
+          "lines": [{"id": "ss_clock.14", "char": "yosef", "text": "שבע דקות. בדיוק שבע. מקולקל לא יוצא כל כך מדויק.", "cam": "dial"}]
+        },
+        {
+          "at": [1.5, -1.75],
+          "face": [0.5, -1.43],
+          "group": "a",
+          "text": "לקרוא את הפתק",
+          "hint": "בדוק את הפתק ואת שולחן העבודה",
+          "sec": 1.2,
+          "doing": "קוראים",
+          "pose": "look",
+          "shot": {"from": [1.75, 1.5, -1.5], "look": [0.5, 1.36, -1.43], "fov": 44},
+          "lines": [{"id": "ss_clock.15", "char": "yosef", "text": "״נבדק. נבדק. נבדק שוב.״ ולמטה, בכתב אחר: ״תודה.״"}]
+        },
+        {
+          "at": [2.45, -2.05],
+          "face": [2.7, -2.9],
+          "group": "a",
+          "text": "לגעת בסמרטוט שעל השולחן",
+          "hint": "בדוק את הפתק ואת שולחן העבודה",
+          "sec": 1.4,
+          "doing": "בודקים",
+          "pose": "reach",
+          "shot": {"from": [1.7, 1.55, -1.85], "look": [2.7, 0.85, -2.9], "fov": 46},
+          "lines": [{"id": "ss_clock.16", "char": "yosef", "text": "הסמרטוט לח. מישהו ניקה כאן היום. ולא ר׳ זלמן, הברכיים שלו למטה."}]
+        },
+        {
+          "at": [1.55, 0.45],
+          "face": [0.6, 0.42],
+          "text": "לבדוק את ציר המחוגים",
+          "hint": "בדוק את ציר המחוגים, באמצע המנגנון",
+          "sec": 1.8,
+          "doing": "מתכופפים",
+          "pose": "look",
+          "shot": {"from": [1.62, 1.86, 0.12], "look": [0.66, 1.6, 0.43], "fov": 40},
+          "lines": [
+            {"id": "ss_clock.17", "char": "yosef", "text": "טריז קטן מעץ. עטוף בבד נקי, ומשומן."},
+            {"id": "ss_clock.18", "char": "ss_zalman", "text": "מצאת משהו?"},
+            {"id": "ss_clock.19", "char": "yosef", "text": "כן!"},
+            {"id": "ss_clock.20", "char": "ss_zalman", "text": "שבור?"},
+            {"id": "ss_clock.21", "char": "yosef", "text": "לא. שמור."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "type": "clock",
+      "up": true,
+      "hint": "צא למרפסת והסתתר ליד הדלת",
+      "acts": [
+        {
+          "at": [5.25, -1.65],
+          "face": [4.4, 0.2],
+          "r": 1.5,
+          "text": "להסתתר ולחכות",
+          "hint": "צא למרפסת והסתתר ליד הדלת",
+          "pose": "crouch",
+          "fx": "wait",
+          "say": [{"id": "ss_clock.22", "char": "ss_shimon", "text": "מאה עשרים ותשע. מאה ושלושים.", "at": "a"}, {"id": "ss_clock.23", "char": "ss_shimon", "text": "ערב טוב, חבר. שוב ברחת לי קצת.", "at": "b"}]
+        },
+        {
+          "at": [2.75, 0.35],
+          "face": [1.62, 0.42],
+          "r": 1.4,
+          "text": "לצאת אליו",
+          "hint": "צא אליו מהמחבוא",
+          "lines": [
+            {"id": "ss_clock.24", "char": "yosef", "text": "למי אמרת ערב טוב?"},
+            {"id": "ss_clock.25", "char": "ss_shimon", "text": "לשעון. הוא היחיד שער כשאני מתחיל לעבוד. אתה מהעירייה?"},
+            {"id": "ss_clock.26", "char": "yosef", "text": "אני מהשען."},
+            {"id": "ss_clock.27", "char": "ss_shimon", "text": "ידעתי. יום אחד הוא ישלח מישהו עם ברכיים."},
+            {"id": "ss_clock.28", "char": "yosef", "text": "למה דווקא שבע דקות?"},
+            {"id": "ss_clock.29", "char": "ss_shimon", "text": "בוא החוצה. את זה יותר קל להראות."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "type": "clock",
+      "up": true,
+      "hint": "צא עם שמעון אל המרפסת",
+      "people": [{"char": "ss_shimon", "at": [5.35, -0.75], "face": [9, 1.5]}],
+      "shots": {
+        "sky": {"from": [4.95, 2.3, 0.4], "look": {"w": [2162, 118, 1920]}, "fov": 50},
+        "stop": {"from": [5.6, 3.2, 3.2], "look": [14, -20, 20], "fov": 46},
+        "both": {"from": [5.5, 1.75, 2.75], "look": [5.35, 1.42, -0.3], "fov": 46}
+      },
+      "acts": [
+        {
+          "at": [5.35, 0.75],
+          "face": [9, 1.6],
+          "r": 1.4,
+          "text": "להסתכל איתו למטה",
+          "hint": "צא עם שמעון אל המרפסת",
+          "lines": [
+            {"id": "ss_clock.30", "char": "ss_shimon", "text": "שם. מגדל הרקיע. אנחנו שנים עשר מנקים, וגומרים בעשר בלילה.", "cam": "sky"},
+            {"id": "ss_clock.31", "char": "ss_shimon", "text": "ושם התחנה. האוטובוס האחרון יוצא בעשר. והנהג מסתכל על השעון הזה, לא על שלו.", "cam": "stop"},
+            {"id": "ss_clock.32", "char": "yosef", "text": "וכמה זה ברגל?", "cam": "both"},
+            {"id": "ss_clock.33", "char": "ss_shimon", "text": "שבע דקות. פעם עשינו את זה בשש, ואיבדנו נעל.", "cam": "both"},
+            {"id": "ss_clock.34", "char": "yosef", "text": "ולבקש מהנהג שיחכה?", "cam": "both"},
+            {"id": "ss_clock.35", "char": "ss_shimon", "text": "ביקשתי. הוא אמר שעשר זה עשר. אז הזזתי לו את העשר.", "cam": "both"},
+            {"id": "ss_clock.36", "char": "yosef", "text": "הערב מחליפים את השעון במסך.", "cam": "both"},
+            {"id": "ss_clock.37", "char": "ss_shimon", "text": "למסך אין איפה לשים טריז.", "cam": "both"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "type": "clock",
+      "up": true,
+      "hint": "חזור פנימה, אל המנגנון",
+      "people": [{"char": "ss_shimon", "at": [1.35, -2.3], "face": [1.7, 0.5]}],
+      "shots": {"him": {"from": [2.7, 1.7, -0.6], "look": [1.35, 1.45, -2.3], "fov": 42}},
+      "acts": [
+        {
+          "at": [1.9, -0.4],
+          "face": [1.35, -2.3],
+          "auto": true,
+          "stand": true,
+          "r": 1.7,
+          "wait": ["ss_shimon"],
+          "hint": "חזור פנימה, אל המנגנון",
+          "lines": [
+            {"id": "ss_clock.38", "char": "ss_shimon", "text": "תוציא את הטריז, והשעון צודק. ואז העירייה צריכה להזיז אוטובוס. ביקשתי פעם. לא חזרו אליי."},
+            {"id": "ss_clock.39", "char": "ss_shimon", "text": "תשאיר אותו, והאנשים שלי מגיעים הביתה. והשען שלך הוא זה שלא הצליח."},
+            {"id": "ss_clock.40", "char": "yosef", "text": "ומה אתה היית עושה?"},
+            {"id": "ss_clock.41", "char": "ss_shimon", "text": "אני? אני כבר עשיתי. ארבע שנים. עכשיו אתה."}
+          ]
+        },
+        {
+          "pick": "wedge=out",
+          "at": [1.55, 0.45],
+          "face": [0.6, 0.42],
+          "text": "לשלוף את הטריז",
+          "hint": "שלוף את הטריז, או קח את הפטיש והדק אותו",
+          "fx": "pull",
+          "lines": [{"id": "ss_clock.42", "char": "ss_shimon", "text": "רבע לשש. לפני רגע היו לנו עוד שבע דקות."}, {"id": "ss_clock.43", "char": "yosef", "text": "העירייה סוגרת בשש. בוא."}]
+        },
+        {
+          "pick": "wedge=in",
+          "at": [2.5, -2.05],
+          "face": [2.9, -2.85],
+          "text": "לקחת את הפטיש ולהשאיר את הטריז",
+          "sec": 1.1,
+          "doing": "מרימים את הפטיש",
+          "pose": "reach",
+          "sfx": "pickup",
+          "hand": {"kind": "mallet", "label": "הפטיש", "small": true}
+        },
+        {
+          "if": "wedge=in",
+          "at": [1.55, 0.45],
+          "face": [0.6, 0.42],
+          "text": "להדק את הטריז",
+          "hint": "הדק את הטריז במקומו",
+          "sec": 2.6,
+          "doing": "מהדקים",
+          "pose": "work",
+          "tool": {"kind": "mallet"},
+          "sfx": "clank",
+          "beat": 0.65,
+          "shot": {"from": [2.3, 1.9, 1.5], "look": [0.85, 1.45, 0.4], "fov": 46},
+          "lines": [
+            {"id": "ss_clock.44", "char": "ss_shimon", "text": "ככה הוא יחזיק שנה. ומה תגיד לשען?"},
+            {"id": "ss_clock.45", "char": "yosef", "text": "את האמת. זה השעון שלו."},
+            {"id": "ss_clock.46", "char": "ss_shimon", "text": "אז אני יורד לעבוד. אני מתחיל בשש, ולפי השעון הזה יש לי זמן."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "type": "clock",
+      "if": "wedge=out",
+      "hand": {"kind": "wedge", "label": "הטריז", "small": true},
+      "hint": "רד עם שמעון אל ר׳ זלמן",
+      "escort": "ss_shimon",
+      "meet": [7.5, 0.4],
+      "meetFace": [8.4, -2.2],
+      "exitTo": {"ss_shimon": [[8, -8], [-1, -14], {"w": [1904, 1712]}]},
+      "way": [
+        {"under": 21, "lines": [{"id": "ss_clock.47", "char": "ss_shimon", "text": "ארבע שנים אני עולה כל יום. הרופא אומר שיש לי לב של בן עשרים."}]},
+        {"under": 10, "lines": [{"id": "ss_clock.48", "char": "yosef", "text": "ומה הוא אומר על הברכיים?"}, {"id": "ss_clock.49", "char": "ss_shimon", "text": "שאבוא לרופא אחר."}]}
+      ],
+      "acts": [
+        {
+          "at": [7.7, -1.1],
+          "face": [8.4, -2.2],
+          "auto": true,
+          "stand": true,
+          "r": 2.6,
+          "label": "ר׳ זלמן",
+          "emptyAfter": true,
+          "hint": "רד עם שמעון אל ר׳ זלמן",
+          "lines": [
+            {"id": "ss_clock.50", "char": "ss_zalman", "text": "הוא קפץ! שבע דקות, בבת אחת! מה מצאת שם?"},
+            {"id": "ss_clock.51", "char": "yosef", "text": "טריז."},
+            {"id": "ss_clock.52", "char": "ss_zalman", "text": "מי שם טריז בשעון שלי?"},
+            {"id": "ss_clock.53", "char": "ss_shimon", "text": "אני."},
+            {"id": "ss_clock.54", "char": "ss_zalman", "text": "עטוף בבד. ומשומן. ככה לא מקלקלים שעון, ככה שומרים עליו."},
+            {"id": "ss_clock.55", "char": "ss_zalman", "text": "לכו לעירייה לפני שסוגרים. אני אשב פה ואסתכל עליו צודק."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "type": "room",
+      "if": "wedge=out",
+      "room": "cityhall",
+      "name": "העירייה",
+      "hint": "היכנס עם שמעון לעירייה",
+      "inside": "גש לדלפק שלוש, באגף השירות",
+      "people": [{"char": "ss_tuvia", "use": "clerk_b", "at": [-22.5, -14.2, 3.1416]}, {"char": "ss_shimon", "room": "services", "at": [-20.9, -11.5, -0.35]}],
+      "props": [{"id": "form", "prop": {"kind": "busform", "label": "הטופס"}, "at": [-22.6, -12.75, 0], "y": 1.16, "room": "services", "hidden": true}],
+      "acts": [
+        {
+          "at": [-22.5, -11.8],
+          "room": "services",
+          "r": 1.7,
+          "text": "לבקש להזיז אוטובוס",
+          "hint": "גש לדלפק שלוש, באגף השירות",
+          "lines": [
+            {"id": "ss_clock.56", "char": "yosef", "text": "צריך להזיז אוטובוס. שבע דקות."},
+            {"id": "ss_clock.57", "char": "ss_tuvia", "text": "סוגרים בשש. לפני רגע היה לי זמן לסנדוויץ׳, ואז השעון במגדל קפץ. קפץ!"},
+            {"id": "ss_clock.58", "char": "ss_shimon", "text": "מילאתי טופס. לפני ארבע שנים. שמעון, מגדל הרקיע."}
+          ]
+        },
+        {
+          "at": [-22.5, -11.8],
+          "room": "services",
+          "r": 1.7,
+          "auto": true,
+          "sec": 2.8,
+          "doing": "הפקיד מחפש בתיקייה",
+          "pose": null,
+          "sfx": "click",
+          "hint": "הפקיד מחפש את הטופס",
+          "show": "form",
+          "lines": [
+            {"id": "ss_clock.59", "char": "ss_tuvia", "text": "שמעון, שמעון. הנה. ״קו אחרון, להזיז לעשר ושבע״. זה אושר."},
+            {"id": "ss_clock.60", "char": "ss_shimon", "text": "אושר?"},
+            {"id": "ss_clock.61", "char": "ss_tuvia", "text": "מזמן. חסרה רק חתימה. חיכינו שתבוא לשאול."},
+            {"id": "ss_clock.62", "char": "ss_shimon", "text": "אני חיכיתי שתתקשרו."}
+          ]
+        },
+        {"at": [-22.5, -11.8], "room": "services", "r": 1.7, "text": "לקחת את הטופס", "hint": "קח את הטופס מהדלפק", "sec": 0.9, "doing": "לוקחים", "pose": "take", "take": "form"}
+      ]
+    },
+    {
+      "id": "s8",
+      "type": "room",
+      "if": "wedge=out",
+      "room": "cityhall",
+      "name": "העירייה",
+      "hand": {"kind": "busform", "label": "הטופס"},
+      "hint": "עלה אל ראש העיר, בקומה השנייה",
+      "people": [{"char": "mayor", "use": "mayor", "at": [-25.75, -31.6, 1.5708], "sit": true}, {"char": "ss_shimon", "room": "office", "at": [-22.5, -33.3, -1.2]}],
+      "props": [
+        {"id": "form", "prop": {"kind": "busform", "label": "הטופס"}, "at": [-24.35, -31.5, -1.5708], "y": 0.865, "room": "office", "hidden": true},
+        {"id": "signed", "prop": {"kind": "busform", "label": "הטופס", "signed": true}, "at": [-24.5, -31.5, -1.5708], "y": 0.865, "room": "office", "hidden": true},
+        {"id": "sign", "prop": {"kind": "stopsign", "label": "השלט החדש", "time": "22:07"}, "at": [-24.2, -32.35, 1.5708], "y": 0.865, "room": "office", "hidden": true}
+      ],
+      "acts": [
+        {
+          "at": [-22.9, -31.5],
+          "room": "office",
+          "r": 1.7,
+          "text": "להניח את הטופס לפניו",
+          "hint": "הנח את הטופס לפני ראש העיר",
+          "put": "form",
+          "lines": [
+            {"id": "ss_clock.63", "char": "mayor", "text": "״עיר שמגיעה בזמן!״ או: ״עיר שבאה בזמן!״ מה נשמע טוב יותר?"},
+            {"id": "ss_clock.64", "char": "yosef", "text": "עיר שמחכה שבע דקות."},
+            {"id": "ss_clock.65", "char": "mayor", "text": "שבע דקות? בשביל מי?"},
+            {"id": "ss_clock.66", "char": "ss_shimon", "text": "שנים עשר מנקים, ממגדל הרקיע. ובימי ראשון, גם החדר הזה."},
+            {"id": "ss_clock.67", "char": "mayor", "text": "זה אתם? כל יום שני העט שלי מונח ישר. הייתי בטוח שאני מסודר."}
+          ]
+        },
+        {
+          "at": [-22.9, -31.5],
+          "room": "office",
+          "r": 1.7,
+          "auto": true,
+          "sec": 2.2,
+          "doing": "ראש העיר חותם",
+          "pose": null,
+          "sfx": "click",
+          "hint": "ראש העיר חותם",
+          "hide": "form",
+          "show": ["signed", "sign"],
+          "lines": [
+            {"id": "ss_clock.68", "char": "mayor", "text": "עשר ושבע. חתום. ואת המסך תעבירו למזכירות. שם באמת לא יודעים מה השעה."},
+            {"id": "ss_clock.69", "char": "mayor", "text": "קחו את השלט, ותתלו אותו מהר. לפני שמישהו מקים על זה ועדה."}
+          ]
+        },
+        {"at": [-22.9, -32.0], "room": "office", "r": 1.7, "text": "לקחת את השלט החדש", "hint": "קח את השלט החדש מהשולחן", "sec": 0.9, "doing": "לוקחים", "pose": "take", "take": "sign"}
+      ]
+    },
+    {
+      "id": "s9",
+      "type": "clock",
+      "if": "wedge=out",
+      "hand": {"kind": "stopsign", "label": "השלט החדש", "time": "22:07"},
+      "hint": "חזור לכיכר, אל תחנת האוטובוס",
+      "people": [{"char": "ss_shimon", "at": {"w": [1945.5, 1759.0]}, "face": {"w": [1944, 1757]}}, {"char": "ss_zalman", "at": {"w": [1942.9, 1756.3]}, "face": {"w": [1944.6, 1758.5]}}],
+      "acts": [
+        {
+          "at": {"w": [1944.5, 1757.55]},
+          "face": {"w": [1944.6, 1758.7]},
+          "r": 1.6,
+          "label": "תחנת האוטובוס",
+          "text": "להחליף את השלט",
+          "hint": "תלה את השלט בתחנה, ליד הכיכר",
+          "sec": 2.4,
+          "doing": "מחליפים את השלט",
+          "pose": "reach",
+          "sfx": "clank",
+          "beat": 0.9,
+          "empty": true,
+          "flag": "sign",
+          "lines": [
+            {"id": "ss_clock.70", "char": "ss_zalman", "text": "אז השעון שלי לא היה מקולקל."},
+            {"id": "ss_clock.71", "char": "ss_shimon", "text": "הוא היה עסוק."},
+            {"id": "ss_clock.72", "char": "yosef", "text": "נחכה לעשר?"},
+            {"id": "ss_clock.73", "char": "ss_shimon", "text": "לעשר ושבע."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s10",
+      "type": "clock",
+      "if": "wedge=in",
+      "hint": "רד אל ר׳ זלמן וספר לו",
+      "exitTo": {"mayor": [[17, -7], [24, -24], {"w": [1945, 1700]}]},
+      "shots": {"zal": {"from": [9.9, 1.6, -0.6], "look": [8.3, 1.45, -2.2], "fov": 40}, "may": {"from": [8.1, 1.6, -2.9], "look": [10.1, 1.45, -0.9], "fov": 40}},
+      "acts": [
+        {
+          "at": [7.7, -1.1],
+          "face": [8.4, -2.2],
+          "auto": true,
+          "stand": true,
+          "r": 2.6,
+          "label": "ר׳ זלמן",
+          "hint": "רד אל ר׳ זלמן וספר לו",
+          "lines": [
+            {"id": "ss_clock.74", "char": "yosef", "text": "השעון תקין, ר׳ זלמן."},
+            {"id": "ss_clock.75", "char": "ss_zalman", "text": "תקין ומאחר. כמוני."},
+            {"id": "ss_clock.76", "char": "yosef", "text": "מישהו שם שם טריז. בשביל האוטובוס האחרון, ושנים עשר מנקים שהולכים אליו ברגל."},
+            {"id": "ss_clock.77", "char": "ss_zalman", "text": "כמה זמן הם הולכים?"},
+            {"id": "ss_clock.78", "char": "yosef", "text": "שבע דקות."},
+            {"id": "ss_clock.79", "char": "ss_zalman", "text": "שלוש פעמים חיפשתי מה מקולקל. לא חיפשתי מה בסדר."}
+          ]
+        },
+        {
+          "auto": true,
+          "summon": {"char": "mayor", "from": [17, -7], "at": [10.1, -0.9], "face": [8.4, -2.2]},
+          "hint": "ראש העיר מגיע",
+          "lines": [
+            {"id": "ss_clock.80", "char": "mayor", "text": "ר׳ זלמן! הגיע הערב. תיקנת?", "cam": "may"},
+            {"id": "ss_clock.81", "char": "ss_zalman", "text": "לא.", "cam": "zal"},
+            {"id": "ss_clock.82", "char": "mayor", "text": "אז הוא מאחר.", "cam": "may"},
+            {"id": "ss_clock.83", "char": "ss_zalman", "text": "הוא לא מאחר. הוא מחכה.", "cam": "zal"},
+            {"id": "ss_clock.84", "char": "mayor", "text": "ומה אני אגיד לתושבים?", "cam": "may"},
+            {"id": "ss_clock.85", "char": "ss_zalman", "text": "שהשען לא הצליח. אני אכתוב את זה בעצמי, על המגדל.", "cam": "zal"},
+            {"id": "ss_clock.86", "char": "mayor", "text": "והמסך? כבר שילמנו עליו.", "cam": "may"},
+            {"id": "ss_clock.87", "char": "ss_zalman", "text": "למזכירות. שם באמת לא יודעים מה השעה.", "cam": "zal"}
+          ]
+        },
+        {
+          "at": [7.7, -1.1],
+          "face": [8.4, -2.2],
+          "auto": true,
+          "stand": true,
+          "r": 6,
+          "hint": "ר׳ זלמן כותב",
+          "lines": [{"id": "ss_clock.88", "char": "ss_zalman", "text": "הכנתי שלט לכבוד התיקון. ״תוקן בידי זלמן״. יש לו גם צד שני.", "cam": "zal"}]
+        },
+        {
+          "at": [7.7, -1.1],
+          "face": [8.4, -2.2],
+          "auto": true,
+          "stand": true,
+          "r": 6,
+          "sec": 3,
+          "doing": "ר׳ זלמן חורט",
+          "pose": null,
+          "sfx": "click",
+          "beat": 0.45,
+          "gesture": {"char": "ss_zalman", "kind": "work", "sec": 3},
+          "shot": {"from": [9.6, 1.65, -1.2], "look": [8.4, 1.2, -2.2], "fov": 36},
+          "hint": "ר׳ זלמן חורט",
+          "hand": {"kind": "plaque", "brass": true, "w": 0.5, "h": 0.28, "label": "השלט", "small": true, "lines": ["השעון הזה מאחר", "בשבע דקות.", "בכוונה."]}
+        },
+        {
+          "at": [6.1, 2.6],
+          "face": [5.0, 2.6],
+          "r": 1.5,
+          "text": "לתלות את השלט",
+          "label": "קיר המגדל",
+          "hint": "תלה את השלט על קיר המגדל, ליד הדלת",
+          "sec": 2.4,
+          "doing": "תולים",
+          "pose": "reach",
+          "sfx": "clank",
+          "beat": 0.8,
+          "empty": true,
+          "flag": "plaque",
+          "shot": {"from": [7.3, 1.75, 3.6], "look": [5.0, 1.55, 2.5], "fov": 46},
+          "lines": [
+            {"id": "ss_clock.89", "char": "yosef", "text": "״השעון הזה מאחר בשבע דקות. בכוונה. זלמן, שען.״"},
+            {"id": "ss_clock.90", "char": "ss_zalman", "text": "חמישים שנה אני חותם על שעונים שתיקנתי. זה הראשון שהשארתי."},
+            {"id": "ss_clock.91", "char": "ss_zalman", "text": "בוא. אני רוצה לראות את האוטובוס הזה."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s11",
+      "type": "clock",
+      "hint": "חכה עם ר׳ זלמן לאוטובוס האחרון",
+      "stop": {
+        "bus": [1951.4, 1762.6, -1.63],
+        "way": [[1962.5, 1757.3], [1948.9, 1757.9], [1947.4, 1760.7]],
+        "lead": 10.5,
+        "wide": {"from": {"w": [1941.2, 8.3, 1752.2]}, "look": {"w": [1950.5, 7.2, 1759.6]}, "fov": 54},
+        "door": {"from": {"w": [1943.1, 7.95, 1757.3]}, "look": {"w": [1947.6, 7.3, 1759.3]}, "fov": 50}
+      },
+      "people": [{"char": "ss_zalman", "at": {"w": [1942.9, 1756.3]}, "face": {"w": [1947, 1759]}}, {"char": "ss_shimon", "at": {"w": [1945.5, 1759.0]}, "face": {"w": [1948.5, 1757.6]}, "from": {"w": [1958, 1757.4]}}],
+      "shots": {"duo": {"from": {"w": [1945.6, 7.75, 1759.3]}, "look": {"w": [1942.5, 7.35, 1756.9]}, "fov": 44}, "dial": {"from": {"w": [1964, 8, 1748]}, "look": {"w": [1939.8, 31, 1741.5]}, "fov": 34}},
+      "acts": [
+        {
+          "at": {"w": [1941.9, 1757.4]},
+          "face": {"w": [1947, 1759.2]},
+          "auto": true,
+          "stand": true,
+          "r": 4.2,
+          "label": "תחנת האוטובוס",
+          "hint": "חכה עם ר׳ זלמן בתחנה, ליד הכיכר",
+          "wait": ["ss_zalman"],
+          "fx": "lastbus",
+          "say": [
+            {"id": "ss_clock.92", "char": "ss_shimon", "text": "תשע. עשר. אחת עשרה. ואני.", "at": "a"},
+            {"id": "ss_clock.93", "char": "ss_zalman", "text": "עשר ושבע. ואף אחד לא רץ.", "at": "b", "cam": "dial", "if": "wedge=out"},
+            {"id": "ss_clock.94", "char": "ss_zalman", "text": "עשר ושבע.", "at": "b", "cam": "duo", "if": "wedge=in"},
+            {"id": "ss_clock.95", "char": "yosef", "text": "ובמגדל?", "at": "b", "cam": "duo", "if": "wedge=in"},
+            {"id": "ss_clock.96", "char": "ss_zalman", "text": "עשר בדיוק. שמע איזה דיוק.", "at": "b", "cam": "dial", "if": "wedge=in"}
+          ]
+        }
+      ]
+    }
+  ],
+  "reward": {"money": 400},
+  "world": [
+    {"id": "late", "code": "clock_room", "at": {"x": 1935.5, "z": 1741.0}},
+    {"id": "zal", "npc": "ss_zalman", "at": {"x": 1943.76, "z": 1738.31, "h": 1.512}, "steps": ["s1", "s11"]},
+    {"id": "digi", "prop": {"kind": "digiclock", "label": "בקרוב: שעון חדש"}, "at": {"x": 1943.3, "z": 1733.93, "h": 1.512}, "if": ["!done", "@done:m06", "!sign", "!plaque"], "solid": [2.3, 0.8]},
+    {"id": "digi2", "prop": {"kind": "digiclock", "low": true}, "room": "cityhall", "in": "secretariat", "at": [17.4, -38.35, 3.1416], "if": "done"},
+    {"id": "stop0", "prop": {"kind": "laststop", "time": "22:00", "sub": "לפי שעון המגדל"}, "at": {"x": 1944.6, "z": 1758.7, "h": 0}, "if": "!sign", "solid": [0.12, 0.12]},
+    {"id": "stop1", "prop": {"kind": "laststop", "time": "22:07", "sub": "והוא מחכה"}, "at": {"x": 1944.6, "z": 1758.7, "h": 0}, "if": "sign", "solid": [0.12, 0.12]},
+    {"id": "plaque", "prop": {"kind": "plaque", "brass": true, "w": 1.05, "h": 0.6, "lines": ["השעון הזה מאחר", "בשבע דקות. בכוונה.", "זלמן, שען"]}, "at": {"x": 1940.68, "z": 1743.3, "y": 7.75, "h": 1.512}, "if": "plaque"},
+    {
+      "id": "zalB",
+      "npc": "ss_zalman",
+      "at": {"x": 1942.92, "z": 1744.47, "h": 1.512},
+      "if": ["done", "wedge=in"],
+      "say": [
+        {"id": "ss_clock.97", "char": "ss_zalman", "text": "כולם שואלים למה לא תיקנתי. אני מראה להם את השלט, והם מהנהנים."},
+        {"id": "ss_clock.98", "char": "ss_zalman", "text": "שעון מדויק יש לכל אחד בכיס. שעון עם סבלנות יש רק לנו."}
+      ]
+    },
+    {
+      "id": "shimB",
+      "npc": "ss_shimon",
+      "at": {"x": 1942.69, "z": 1737.17, "h": 1.512},
+      "if": ["done", "wedge=in", {"any": ["@now:evening", "@now:night"]}],
+      "say": [{"id": "ss_clock.99", "char": "ss_shimon", "text": "עליתי לבדוק. הטריז לא זז. מי שהידק, הידק."}, {"id": "ss_clock.100", "char": "ss_shimon", "text": "אתמול הנהג חיכה עוד דקה. מעצמו. אמרתי לו שהשעון מתחיל להשפיע."}]
+    },
+    {
+      "id": "shimA",
+      "npc": "ss_shimon",
+      "at": {"x": 1946.2, "z": 1757.7, "h": -0.5},
+      "if": ["done", "wedge=out"],
+      "say": [
+        {"id": "ss_clock.101", "char": "ss_shimon", "text": "עשר ושבע. כתוב. אתמול הלכנו לאט, ומישהו אפילו סיפר בדיחה."},
+        {"id": "ss_clock.102", "char": "ss_shimon", "text": "אני עדיין עולה כל יום. ר׳ זלמן נתן לי את פח השמן. הוא אומר שזה מינוי."}
+      ]
+    },
+    {
+      "id": "zalA",
+      "npc": "ss_zalman",
+      "at": {"x": 1943.76, "z": 1738.31, "h": 1.512},
+      "if": ["done", "wedge=out"],
+      "say": [{"id": "ss_clock.103", "char": "ss_zalman", "text": "צודק. על השנייה. אני עומד פה חצי שעה, ואין לי שום תלונה."}, {"id": "ss_clock.104", "char": "ss_zalman", "text": "שמעון משמן אותו עכשיו. יותר טוב ממני. אל תגיד לו."}]
+    }
+  ]
+}
