@@ -13,54 +13,106 @@ const tmpV = new THREE.Vector3();
 const tmpN = new THREE.Vector3();
 const nMat = new THREE.Matrix3();
 
+// צבע → לינארי, במטמון (אלפי קופסאות חולקות כמה עשרות צבעים)
+const LIN = new Map(), tmpC = new THREE.Color();
+function linOf(c) {
+  if (c instanceof THREE.Color) return { r: c.r, g: c.g, b: c.b };
+  let v = LIN.get(c);
+  if (!v) { tmpC.set(c); v = { r: tmpC.r, g: tmpC.g, b: tmpC.b }; if (LIN.size < 4096) LIN.set(c, v); } // hex → sRGB → לינארי (ColorManagement)
+  return v;
+}
+
+// המערכים — מאגרי Float32 שגדלים (r4-stall-doors: פי ~3 מהר ממערכים רגילים, ובלי העתקה כפולה לזיכרון בסוף).
 export function createBuilder() {
-  const pos = [], nor = [], col = [], kind = [], bake = [];
+  let cap = 4096, n = 0; // קודקודים
+  let pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), col = new Float32Array(cap * 3), kind = new Float32Array(cap), bake = new Float32Array(cap);
   const stack = [new THREE.Matrix4()];
   let M = stack[0];
   let tris = 0;
-  const color = new THREE.Color();
+  let ident = true; // המטריצה הנוכחית — יחידה (רוב הקופסאות): בלי הכפלות
+  let lastC = { r: 1, g: 1, b: 1 };
+  // צבע חסר (undefined) — הצבע הקודם, כמו שהיה תמיד (‏Color.set מתעלם ממנו)
+  const setColor = (c) => (c == null ? lastC : (lastC = linOf(c)));
 
-  function setColor(c) {
-    if (c instanceof THREE.Color) color.copy(c);
-    else color.set(c); // hex → sRGB → לינארי (ColorManagement)
-    return color;
+  function grow(need) {
+    while (cap < need) cap *= 2;
+    const g = (a, k) => { const b = new Float32Array(cap * k); b.set(a); return b; };
+    pos = g(pos, 3); nor = g(nor, 3); col = g(col, 3); kind = g(kind, 1); bake = g(bake, 1);
   }
-
+  // קודקוד במרחב הסופי (אחרי המטריצה)
+  function put(x, y, z, nx, ny, nz, c, k, b) {
+    if (n >= cap) grow(n + 1);
+    const i = n * 3;
+    pos[i] = x; pos[i + 1] = y; pos[i + 2] = z;
+    nor[i] = nx; nor[i + 1] = ny; nor[i + 2] = nz;
+    col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b;
+    kind[n] = k; bake[n] = b; n++;
+  }
   // קודקוד אחד במרחב המקומי של המטריצה הנוכחית
   function vert(x, y, z, nx, ny, nz, c, k, b) {
+    tmpN.set(nx, ny, nz);
+    if (ident) { tmpN.normalize(); put(x, y, z, tmpN.x, tmpN.y, tmpN.z, c, k, b); return; }
     tmpV.set(x, y, z).applyMatrix4(M);
-    tmpN.set(nx, ny, nz).applyMatrix3(nMat).normalize();
-    pos.push(tmpV.x, tmpV.y, tmpV.z);
-    nor.push(tmpN.x, tmpN.y, tmpN.z);
-    col.push(c.r, c.g, c.b);
-    kind.push(k);
-    bake.push(b);
+    tmpN.applyMatrix3(nMat).normalize();
+    put(tmpV.x, tmpV.y, tmpV.z, tmpN.x, tmpN.y, tmpN.z, c, k, b);
   }
-  function refreshN() { nMat.getNormalMatrix(M); }
-  refreshN();
+  const ID = new THREE.Matrix4();
+  function refreshN() { ident = M.equals(ID); if (!ident) nMat.getNormalMatrix(M); }
 
   // מרובע: 4 נקודות [x,y,z] בסדר נגד כיוון השעון כשמסתכלים מהצד של הנורמל
-  function quad(p0, p1, p2, p3, n, c, k, b = 0) {
+  const Q = new Float64Array(12);
+  function quad(p0, p1, p2, p3, nn, c, k, b = 0) {
     const cc = setColor(c);
-    for (const p of [p0, p1, p2, p0, p2, p3]) vert(p[0], p[1], p[2], n[0], n[1], n[2], cc, k, b);
+    tmpN.set(nn[0], nn[1], nn[2]);
+    if (!ident) tmpN.applyMatrix3(nMat);
+    tmpN.normalize();
+    const P = [p0, p1, p2, p3];
+    for (let i = 0; i < 4; i++) {
+      const p = P[i];
+      if (ident) { Q[i * 3] = p[0]; Q[i * 3 + 1] = p[1]; Q[i * 3 + 2] = p[2]; } else { tmpV.set(p[0], p[1], p[2]).applyMatrix4(M); Q[i * 3] = tmpV.x; Q[i * 3 + 1] = tmpV.y; Q[i * 3 + 2] = tmpV.z; }
+    }
+    emit4(tmpN.x, tmpN.y, tmpN.z, cc, k, b);
+  }
+  // שני המשולשים של Q (‎0,1,2 · 0,2,3)
+  function emit4(nx, ny, nz, c, k, b) {
+    if (n + 6 > cap) grow(n + 6);
+    for (let t = 0; t < 6; t++) {
+      const q = (t < 3 ? t : t === 3 ? 0 : t - 2) * 3, i = n * 3;
+      pos[i] = Q[q]; pos[i + 1] = Q[q + 1]; pos[i + 2] = Q[q + 2];
+      nor[i] = nx; nor[i + 1] = ny; nor[i + 2] = nz;
+      col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b;
+      kind[n] = k; bake[n] = b; n++;
+    }
     tris += 2;
   }
 
   // קופסה: מרכז (x,y,z), מידות w (X) h (Y) d (Z), סיבוב ry סביב Y. faces — אילו פאות (ברירת מחדל: כולן)
   // skip: אובייקט {top, bottom, px, nx, pz, nz} — פאות שלא צריך (חוסך משולשים)
+  const C8 = new Float64Array(24); // 8 הפינות: ביט 0 — ‎+x, ביט 1 — ‎+y, ביט 2 — ‎+z
+  const face = (a, b2, c2, d2) => { for (let j = 0; j < 3; j++) { Q[j] = C8[a * 3 + j]; Q[3 + j] = C8[b2 * 3 + j]; Q[6 + j] = C8[c2 * 3 + j]; Q[9 + j] = C8[d2 * 3 + j]; } };
   function box(w, h, d, x, y, z, c, k = K.plain, ry = 0, skip = null, b = 0) {
     if (w <= 0.0005 || h <= 0.0005 || d <= 0.0005) return;
-    push();
-    const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
-    M.multiply(m); refreshN();
-    const X = w / 2, Y = h / 2, Z = d / 2;
-    if (!skip || !skip.px) quad([X, -Y, Z], [X, -Y, -Z], [X, Y, -Z], [X, Y, Z], [1, 0, 0], c, k, b);
-    if (!skip || !skip.nx) quad([-X, -Y, -Z], [-X, -Y, Z], [-X, Y, Z], [-X, Y, -Z], [-1, 0, 0], c, k, b);
-    if (!skip || !skip.top) quad([-X, Y, Z], [X, Y, Z], [X, Y, -Z], [-X, Y, -Z], [0, 1, 0], c, k, b);
-    if (!skip || !skip.bottom) quad([-X, -Y, -Z], [X, -Y, -Z], [X, -Y, Z], [-X, -Y, Z], [0, -1, 0], c, k, b);
-    if (!skip || !skip.pz) quad([-X, -Y, Z], [X, -Y, Z], [X, Y, Z], [-X, Y, Z], [0, 0, 1], c, k, b);
-    if (!skip || !skip.nz) quad([X, -Y, -Z], [-X, -Y, -Z], [-X, Y, -Z], [X, Y, -Z], [0, 0, -1], c, k, b);
-    pop();
+    const X = w / 2, Y = h / 2, Z = d / 2, cc = setColor(c), id = ident;
+    const co = Math.cos(ry), si = Math.sin(ry);
+    for (let v = 0; v < 8; v++) {
+      const lx = v & 1 ? X : -X, ly = v & 2 ? Y : -Y, lz = v & 4 ? Z : -Z;
+      let px = ry ? lx * co + lz * si + x : lx + x, py = ly + y, pz = ry ? -lx * si + lz * co + z : lz + z;
+      if (!id) { tmpV.set(px, py, pz).applyMatrix4(M); px = tmpV.x; py = tmpV.y; pz = tmpV.z; }
+      C8[v * 3] = px; C8[v * 3 + 1] = py; C8[v * 3 + 2] = pz;
+    }
+    // נורמל מקומי (nx, 0, nz) או (0, ny, 0) → סופי
+    const go = (nx, ny, nz) => {
+      tmpN.set(ry ? nx * co + nz * si : nx, ny, ry ? -nx * si + nz * co : nz);
+      if (!id) tmpN.applyMatrix3(nMat);
+      if (!id || ry) tmpN.normalize();
+      emit4(tmpN.x, tmpN.y, tmpN.z, cc, k, b);
+    };
+    if (!skip || !skip.px) { face(5, 1, 3, 7); go(1, 0, 0); }
+    if (!skip || !skip.nx) { face(0, 4, 6, 2); go(-1, 0, 0); }
+    if (!skip || !skip.top) { face(6, 7, 3, 2); go(0, 1, 0); }
+    if (!skip || !skip.bottom) { face(0, 1, 5, 4); go(0, -1, 0); }
+    if (!skip || !skip.pz) { face(4, 5, 7, 6); go(0, 0, 1); }
+    if (!skip || !skip.nz) { face(1, 0, 2, 3); go(0, 0, -1); }
   }
 
   // קופסה לפי קטע על הרצפה: מ-(ax,az) ל-(bx,bz), עובי t, מגובה y0 עד y1
@@ -168,11 +220,12 @@ export function createBuilder() {
 
   function build() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 1));
-    g.setAttribute('aBake', new THREE.Float32BufferAttribute(bake, 1));
+    // העתק מדויק בגודל (המאגר גדול מהצורך) — הזיכרון הפנוי משתחרר עם הבונה
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col.slice(0, n * 3), 3));
+    g.setAttribute('aKind', new THREE.BufferAttribute(kind.slice(0, n), 1));
+    g.setAttribute('aBake', new THREE.BufferAttribute(bake.slice(0, n), 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -182,8 +235,9 @@ export function createBuilder() {
   return {
     quad, box, segBox, cyl, flat, prism, rod, push, pop, at, build,
     get tris() { return tris; },
-    get count() { return pos.length / 3; },
-    arrays: { pos, nor, col, kind, bake },
+    get count() { return n; },
+    // חלון על המאגרים (כתיבה ל-bake נכנסת ל-build). לקרוא אחרי שכל הגאומטריה נוספה
+    get arrays() { return { pos: pos.subarray(0, n * 3), nor: nor.subarray(0, n * 3), col: col.subarray(0, n * 3), kind: kind.subarray(0, n), bake: bake.subarray(0, n) }; },
   };
 }
 
