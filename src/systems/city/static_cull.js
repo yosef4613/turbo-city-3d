@@ -55,18 +55,30 @@ export function createStaticCull({ root, occ, defer = null }) {
     }
     return true;
   }
-  // רשת אחת בכל פעם (בזמן הפנוי)
-  function build() {
+  // רשת אחת בכל פעם (בזמן הפנוי); רשת גדולה — מעבר הקודקודים מתחלק לפי deadline. true — יש עוד
+  let cur = null; // הרשת שבאמצע
+  function build(deadline = Infinity) {
+    if (cur) return step(deadline);
     const o = queue.shift();
     if (!o || !o.parent) return queue.length > 0;
     if (SPREAD.test(o.name) && !o.geometry.index) { addSpread(o); return queue.length > 0; }
     const g = o.geometry, src = g.attributes.position, idx = g.index, n = idx ? idx.count : src.count;
     o.updateWorldMatrix(true, false);
-    const p = new Float32Array(n * 3), v = new THREE.Vector3();
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
+    cur = { o, g, src, idx, n, i: 0, ver: src.version, p: new Float32Array(n * 3) };
+    return step(deadline);
+  }
+  function step(deadline) {
+    const { o, g, src, idx, n, ver, p } = cur, v = new THREE.Vector3();
+    for (let i = cur.i; i < n; i++) {
+      v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z;
+      if ((i & 511) === 511 && performance.now() >= deadline) { cur.i = i + 1; return true; }
+    }
+    // חישוב התאים — במנה משלו כשנגמר הזמן
+    if (cur.i < n && performance.now() >= deadline) { cur.i = n; return true; }
+    cur = null;
     const cells = cellsOf({ p }, 0, n - (n % 3));
     for (let i = 0; i < cells.length; i += 5) { cells[i] -= PAD; cells[i + 1] += PAD; cells[i + 2] -= PAD; cells[i + 3] += PAD; cells[i + 4] += PAD; }
-    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false });
+    list.push({ o, g, ver, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false });
     return queue.length > 0;
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
@@ -124,7 +136,7 @@ export function createStaticCull({ root, occ, defer = null }) {
       if (tick++ % SCAN === 0 && !scanning) {
         scan();
         if (queue.length) {
-          if (!defer) while (build()); else { scanning = true; defer(() => { const more = build(); scanning = more; return more; }); }
+          if (!defer) while (build()); else { scanning = true; defer((deadline) => { const more = build(deadline); scanning = more; return more; }); }
         }
       }
       for (let i = 0; i < spread.length; i++) fillSpread(spread[i], camera);
