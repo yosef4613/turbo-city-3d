@@ -103,7 +103,7 @@ export const KIND = { normal: 0, window: 1, alarm: 2, flicker: 3, lamp: 4, sky: 
 // ---------- השיידר ----------
 export function buildingUniforms() {
   return {
-    uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 }, uPow: { value: 1 },
+    uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 }, uPow: { value: 1 }, uLit: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLitN: { value: 0 },
     uLamp: { value: new THREE.Color(1.03, 0.955, 0.845) }, uSun: { value: new THREE.Color(1, 0.97, 0.9) }, uHor: { value: 0 },
   };
 }
@@ -115,7 +115,7 @@ varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; vary
 const FH = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uArr; uniform sampler2D uLight;
-uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm; uniform float uPow;
+uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm; uniform float uPow; uniform vec4 uLit[16]; uniform int uLitN;
 uniform vec3 uLamp; uniform vec3 uSun; uniform float uHor;
 varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; varying vec2 vGK;
 float rh(float n) { return fract(sin(n * 91.7) * 43758.5); }
@@ -149,6 +149,8 @@ const FB = /* glsl */`
   vec4 tx = texture(uArr, vUvL);
   vec3 base = vTint.rgb * vTint.rgb * tx.rgb;
   float kd = vGK.y; float glow = vTint.a;
+  // הפסקת חשמל: בחדרים שברשימה האור כבר חזר (R.power(true, 'חדר'))
+  float pw = uPow; if (uLitN > 0) { vec2 q = vLoc.xz + nn.xz * 0.12; for (int i = 0; i < 16; i++) { if (i >= uLitN) break; vec4 r = uLit[i]; if (q.x > r.x && q.x < r.z && q.y > r.y && q.y < r.w) pw = 1.0; } }
   if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
     vec3 o = outdoors(V);
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
@@ -162,7 +164,7 @@ const FB = /* glsl */`
     float ground = step(hgt, 0.06) * step(0.5, upw);
     float ao = vGK.x * mix(1.0, L.b, ground);
     ao *= mix(1.0, (0.60 + 0.40 * smoothstep(0.0, 1.5, hgt)) * (1.0 - 0.24 * smoothstep(uStorey.y - 0.75, uStorey.y, hgt)), sidew);
-    vec3 li = mix(vec3(0.55, 0.75, 1.0) * 0.13, uLamp, uPow) * lamp * shade + vec3(0.095, 0.092, 0.092) * (0.35 + 0.65 * uPow) + uSun * day * (0.65 + 0.35 * shade);
+    vec3 li = mix(vec3(0.55, 0.75, 1.0) * 0.13, uLamp, pw) * lamp * shade + vec3(0.095, 0.092, 0.092) * (0.35 + 0.65 * pw) + uSun * day * (0.65 + 0.35 * shade);
     vec3 c = base * li * ao;
     float gls = aGloss;
     if (gls > 0.02) {
@@ -173,7 +175,7 @@ const FB = /* glsl */`
         float lm = texture(uLight, (hit - uLRect.xy) * uLRect.zw, 2.3 + dist * 0.1).a * (1.0 - smoothstep(7.0, 26.0, dist));
         float fr = 0.05 + 0.75 * pow(1.0 - vy, 4.0);
         c = mix(c, c * 0.72 + uLamp * lamp * 0.24, fr * gls);
-        c += uLamp * uPow * lm * gls * (0.17 + fr * 1.5) * ao;
+        c += uLamp * pw * lm * gls * (0.17 + fr * 1.5) * ao;
       } else {
         vec3 R = reflect(V, nn);
         float sp = smoothstep(0.72, 1.0, R.y) * lamp;
@@ -181,7 +183,7 @@ const FB = /* glsl */`
       }
     }
     if (kd > 1.5 && kd < 2.5) glow *= mix(0.12, 1.0, uAlarm * step(0.5, fract(uTimeR * 1.6)));
-    if (kd > 3.5) glow *= mix(0.02, 1.0, uPow); else if (kd > 2.5) glow *= 0.86 + 0.14 * sin(uTimeR * 13.0 + vLoc.x * 9.0);
+    if (kd > 3.5) glow *= mix(0.02, 1.0, pw); else if (kd > 2.5) glow *= 0.86 + 0.14 * sin(uTimeR * 13.0 + vLoc.x * 9.0);
     c = mix(c, base * 1.55, glow);
     c = mix(c, c * vec3(1.35, 0.42, 0.36), uAlarm * (0.35 + 0.35 * sin(uTimeR * 6.5)));
     diffuseColor.rgb = c;
@@ -212,7 +214,7 @@ export function createRoomMaterial(U, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '');
     patchOccluder(sh);
   };
-  mat.customProgramCacheKey = () => 'rooms-6' + OCC_KEY;
+  mat.customProgramCacheKey = () => 'rooms-7' + OCC_KEY;
   return mat;
 }
 void OCC_UNIFORMS;

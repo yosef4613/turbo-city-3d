@@ -74,6 +74,13 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
     const holder = new THREE.Group(); holder.name = 'room-person-' + (d.id || key); holder.add(b.root); holder.rotation.order = 'YXZ';
     holder.traverse((o) => o.layers.set(layer)); b.setLod(1);
     const P = { d, id: d.id || key + '#' + list.length, role: d.role, b, anim, holder, x: n.at.x, z: n.at.z, y: 0, yaw: n.at.yaw || 0, si: n.si, room: n.room, path: null, pi: 0, wait: 1 + rand() * 3, ri: 0, acc: 0, tick: list.length, lod: 1, vis: false, state: '', hidden: false, talkT: 0 };
+    // שליטה למשימות: P.go(at, speed) → Promise · P.sit(at) · P.stand(at?) · P.lieOn(at) · P.talk(on) · P.look({x, z}|null) · P.wave/point(on) · P.gesture('thanks'|'watch'|'brace', sec) · P.give(obj) · P.remove()
+    Object.assign(P, {
+      go: (to, sp) => { P.hold = true; return new Promise((r) => { if (!api.go(P, to, r, sp)) r(false); }); }, sit: (a) => { P.hold = true; api.place(P, a, 'sit'); }, stand: (a) => { P.hold = true; api.place(P, a || { x: P.x, z: P.z, yaw: P.yaw }, 'stand'); }, lieOn: (a) => { P.hold = true; api.place(P, { ...a, lie: true }, 'lie'); },
+      talk: (on = true) => { P.anim.talk(on); P.talkT = on ? 1e6 : 0; }, look: (q) => { P.faceT = q || null; P.lookT = q || null; }, wave: (on = true) => P.anim.wave(on), point: (on = true) => P.anim.point(on), gesture: (k, sec) => P.anim.gesture(k, sec),
+      // חפץ ביד ימין (Object3D, מידות במטרים); give(null) — מוריד ומחזיר אותו
+      give: (o) => { const h = b.bones.handR || b.bones.lowerArmR || b.bones.forearmR; const was = P.item; if (was) was.removeFromParent(); P.item = o || null; if (o && h) { o.traverse((q) => { q.layers.set(layer); if (q.isMesh) q.castShadow = q.receiveShadow = false; }); o.position.set(0, -0.12, -0.03); h.add(o); } return was || null; }, remove: () => api.remove(P),
+    });
     settle(P, n.at, d.do); groups[P.si].add(holder); list.push(P); return P;
   }
   function settle(P, at, act) {
@@ -105,7 +112,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
         } else if (P.d.roam && !P.talkT && !P.hold && (P.wait -= dt) <= 0) { P.ri = (P.ri + 1) % P.d.roam.length; if (!api.go(P, P.d.roam[P.ri])) P.wait = 5; }
         else if (P.faceT && P.state !== 'sit' && !P.lie) { const w = Math.atan2(P.faceT.x - P.x, -(P.faceT.z - P.z)); P.yaw += wrap(w - P.yaw) * Math.min(1, dt * 5); }
         // מבט אל יוסף כשהוא קרוב
-        if (P.vis && !P.lie && !P.path) { if (d < 3.2) P.anim.setLook(Math.max(-1, Math.min(1, -wrap(Math.atan2(me.x - P.x, -(me.z - P.z)) - P.yaw))), 0); else P.anim.setLook(0, P.act === 'type' ? -0.25 : 0); }
+        if (P.vis && !P.lie && !P.path) { if (P.lookT) P.anim.setLook(Math.max(-1, Math.min(1, -wrap(Math.atan2(P.lookT.x - P.x, -(P.lookT.z - P.z)) - P.yaw))), 0); else if (d < 3.2) P.anim.setLook(Math.max(-1, Math.min(1, -wrap(Math.atan2(me.x - P.x, -(me.z - P.z)) - P.yaw))), 0); else P.anim.setLook(0, P.act === 'type' ? -0.25 : 0); }
         if (P.talkT && P.talkT < 90 && (P.talkT -= dt) <= 0) { P.talkT = 0; P.anim.talk(P.act === 'talk'); P.faceT = null; }
         P.acc += dt; const every = d < 9 ? 1 : d < 18 ? 2 : 4; if (P.vis && ++P.tick % every === 0) { P.anim.update(Math.min(0.1, P.acc)); P.acc = 0; P.dirty = true; } else if (!P.vis) P.acc = 0;
       }

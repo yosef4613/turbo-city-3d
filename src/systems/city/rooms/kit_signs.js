@@ -61,7 +61,8 @@ export function expMat(mat, U) {
   mat.customProgramCacheKey = () => 'rooms-exp';
 }
 // המסכים החיים של קומה: רק עד 14 מ' ובחדר שרואים, ולכל היותר ציור אחד לפריים
-export function createScreens(defs, U, R) {
+export function createScreens(defs, U, R0) {
+  let R = R0;
   const list = defs.map((d) => {
     const cv = document.createElement('canvas'); cv.width = d.px; cv.height = Math.max(16, Math.round((d.px * d.h) / d.w));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
@@ -72,7 +73,7 @@ export function createScreens(defs, U, R) {
   const paint = (q, t) => { try { q.g.save(); q.d.draw(q.g, q.cv.width, q.cv.height, t, R); q.g.restore(); q.tex.needsUpdate = true; q.drawn = true; } catch (e) { if (!q.err) { q.err = true; console.warn('[rooms] מסך', e); } } };
   let turn = 0;
   return {
-    list,
+    list, setR(r) { R = r; },
     update(t, x, z, vis) {
       for (const q of list) q.me.visible = vis.has(q.d.room);
       for (let k = 0; k < list.length; k++) { const q = list[(turn + k) % list.length]; if (!q.me.visible || t < q.next) continue; if (q.drawn && Math.hypot(q.d.x - x, q.d.z - z) > 14) continue; q.next = t + 1 / q.d.fps; paint(q, t); turn = (turn + k + 1) % list.length; break; }
