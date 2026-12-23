@@ -428,7 +428,7 @@ async function playSpecial(a, obj, s) {
   // דף / כרטיס פתוח בחדר: קוראים (6 שנ'), מצלמים וסוגרים ב-F
   if (R.in && await sheetOpen()) { await closeSheet(); return true; }
   // ---- מבנים ----
-  if (/היכנס לארכיון/.test(obj)) { if (!R.in) await enterDoor('archive'); else await step(120); return true; }
+  if (/(היכנס|חזור) לארכיון/.test(obj)) { if (!R.in) await enterDoor('archive'); else await step(120); return true; }
   if (/מחסן 228|משרד של יעקב/.test(obj)) {
     if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('port'); return true; }
     if (R.room !== 'office') { await roomGo({ x: -1.5, z: -1.6 }, { stop: 0.6 }); await step(30); if ((await rooms()).room === 'office') await actionShots('office'); }
