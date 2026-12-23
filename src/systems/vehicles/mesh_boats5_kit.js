@@ -118,7 +118,7 @@ export function boatParts(K) {
   // חרטומית: עמוד מעוגל בחוד, סוגר את מגן הצד
   const stem = (m = steel) => { const z = K.topZ(L / 2, K.at(L / 2)[1]), q = (dz, e) => [-hp(L / 2, z + dz, 1)[2] + e, 0, z + dz]; sw(D, [q(-0.17, 0), q(-0.13, 0.004), q(-0.04, 0.004), q(0.018, -0.01)], [0.014, 0.036, 0.042, 0.034], m, { seg: 9, cap1: 'flat', cap0: 'flat' }); };
   // עמוד לפנס
-  const pole = (x, y, z0, z1) => { cylB(x, y, z0 + 0.02, 0.035, 0.03, 0.04, 'y', chrome, 8); tube([x, y, z0], [x, y, z1], 0.013, chrome, 6); };
+  const pole = (x, y, z0, z1) => { cylB(x, y, z0 + 0.02, 0.035, 0.03, 0.04, 'y', chrome, 8); tube([x, y, z0], [x, y, z1], 0.013, chrome, 6); cylB(x, y, z1 - 0.1, 0.021, 0.021, 0.04, 'y', chrome, 7); };
 
   // ---------- ציוד ----------
   // מושב נהג מרופד על רגל: zs — גובה הישבן. o: {w, d, h (גובה המשענת), main, acc, post, floor}

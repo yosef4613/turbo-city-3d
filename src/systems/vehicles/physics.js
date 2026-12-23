@@ -825,7 +825,9 @@ function stepBoat(v, dt, E, ctl) {
     const inW = wet > 0 ? wet / BUOY.length : 0;
     if (inW > 0) {
       // התנגדות המים: קטנה קדימה, גדולה לצדדים (שדרית), ריסון אנכי
-      const cdF = (s.P * s.eta) / (s.vmax ** 3);
+      // r5-boats: סירות החנות — בלי שההתנגדות הקווית תגזול מהמהירות של הקטלוג, היגוי לפי הגודל (יאכטה איטית, אופנוע ים חד) ונטייה בפנייה
+      const cdF = info.shop ? Math.max((0.2 * s.P * s.eta) / (s.vmax ** 3), ((s.P * s.eta) / s.vmax - s.m * 0.05 * s.vmax) / (s.vmax * s.vmax)) : (s.P * s.eta) / (s.vmax ** 3);
+      const tk = info.shop ? Math.max(info.turnK, 0.75) + (info.turnK - Math.max(info.turnK, 0.75)) * clamp(Math.abs(vf) / 7, 0, 1) : 1;
       _F.addScaledVector(fwd, -cdF * vf * Math.abs(vf) * inW - s.m * 0.05 * vf * inW);
       _F.addScaledVector(right, -s.m * (0.9 * vr + 0.25 * vr * Math.abs(vr)) * inW);
       _F.addScaledVector(up, -s.m * 0.8 * vu * inW);
@@ -841,11 +843,11 @@ function stepBoat(v, dt, E, ctl) {
       _F.addScaledVector(fwd, thrust * inW);
       // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף
       const steer = clamp(v.controls.steer || 0, -1, 1);
-      const yawT = -steer * s.I[1] * (0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60) * sgn(vf || 1) * inW;
+      const yawT = -steer * tk * s.I[1] * (0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60) * sgn(vf || 1) * inW;
       _T.addScaledVector(up, yawT);
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
       // נטייה פנימה בפנייה והרמת חרטום במהירות
-      _T.addScaledVector(fwd, steer * s.I[2] * 0.012 * Math.abs(vf) * inW);
+      _T.addScaledVector(fwd, steer * s.I[2] * (info.jet ? 0.075 : info.shop ? 0.028 : 0.012) * Math.abs(vf) * inW);
       // בגל־על: מדרון הגל דוחף את הסירה (במורד מאיצים, במעלה מאטים), והים הגבוה בולם אותה (~34 קמ"ש בגל של 2 מ').
       // v._sea — גובה הגל בזמן האחרון; בים רגוע 0, ואז שום דבר כאן לא רץ
       if (E.swell || E.sea) {

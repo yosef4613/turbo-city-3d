@@ -146,10 +146,10 @@ export default function create() {
     const pump = geoW.pump = () => {
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
-        if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
+        if (q.custom ? customCache.has(q.key) : geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
         const qi = mkInfo(q.type);
-        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
+        w.postMessage({ type: q.type, lod: q.lod, custom: q.custom || null, key: q.key || null, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
       if (geoW && !geoW.inflight && !geoW.queue.length) geoW.done = true; // נשאר פתוח לבקשות לפי דרישה
     };
@@ -157,7 +157,8 @@ export default function create() {
       if (!geoW) return;
       geoW.inflight--;
       const d = e.data || {};
-      if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
+      if (d.key) { customAsked.delete(d.key); try { if (d.ok && d.G) adoptCustom(d); else customBad.add(d.key); } catch { customBad.add(d.key); } } // r5-boats
+      else if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
       pump();
     };
     w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
@@ -224,8 +225,10 @@ export default function create() {
     const key = v.type + '|' + v.custom.key;
     let g = customCache.get(key);
     if (g) return g;
-    g = buildBoat(v.info, v.custom);
-    if (!g.glowGeo) g.glowGeo = buildGlow(g.glows, v.info);
+    return keepCustom(key, buildBoat(v.info, v.custom), v.info);
+  }
+  function keepCustom(key, g, info) {
+    if (!g.glowGeo) g.glowGeo = buildGlow(g.glows, info);
     if (customCache.size >= 12) for (const [k, o] of customCache) {
       if ([...list.values()].some((q) => q.custom && q.type + '|' + q.custom.key === k)) continue;
       for (const m of [o.shell, o.glass, o.detail, o.lights, o.glowGeo]) if (m) m.dispose();
@@ -234,6 +237,21 @@ export default function create() {
     customCache.set(key, g);
     return g;
   }
+  // סירה עם שדרוגים נבנית ב-Worker (40–55 מ"ש בחוט הראשי = תקיעה): עד שהיא מגיעה רואים את מה שהיה, ואז מתחלפת
+  const customAsked = new Set(), customBad = new Set();
+  function customReady(info, c) {
+    const key = info.id + '|' + c.key;
+    if (customCache.has(key) || ctx.sync || !geoW || geoW.dead || customBad.has(key)) return true;
+    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: info.id, lod: false, key, custom: { stripe: c.stripe, up: c.up } }); geoW.done = false; geoW.pump(); }
+    return false;
+  }
+  function adoptCustom(d) {
+    const D = d.G, glows = D.glows; if (D.glowsEx) glows.ex = D.glowsEx;
+    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo) }, mkInfo(d.type));
+    for (const v of list.values()) if (v.custom && v.vis && v.type + '|' + v.custom.key === d.key) redraw(v);
+  }
+  const redraw = (v) => { disposeVisual(v); makeVisual(v); applyFrame(v, 1); };
+  const plain = (v) => !v.custom || v.custom.key === FACTORY(v.info);
   // סירה קשורה: בלי פיזיקה — עולה, יורדת ומתנודדת על אותו גל שמצויר (waves + render.waveAt). קטנה מתנודדת יותר
   // bobAt — הגובה, העלרוד והגלגול של סירה שעוגנת בנקודה (גם ל-boats/fleet.js: אותה תנועה בדיוק לתמונה ולרכב)
   function bobAt(x, z, heading, L, B, ph, out) {
@@ -261,7 +279,7 @@ export default function create() {
   function makeVisual(v) {
     const info = v.info;
     const near0 = info.kind === 'boat' || nearNow(v);
-    const G = v.custom && v.custom.key !== FACTORY(info) ? customGeo(v) : geomsFor(v.type, !near0);
+    const G = !plain(v) && customReady(info, v.custom) ? customGeo(v) : geomsFor(v.type, !near0);
     const grp = new THREE.Group();
     grp.rotation.order = 'YXZ';
     grp.name = 'vehicle-' + v.id;
@@ -587,7 +605,7 @@ export default function create() {
     },
     bobAt,
     // boatGeo(type, custom) → {shell, glass, detail} — הגאומטריה המשותפת של הסירה (לקריאה בלבד), או null כשהיא עוד נבנית ב-Worker
-    boatGeo(type, c) { const n = customOf(c), info = mkInfo(type); if (!info || info.kind !== 'boat') return null; if (n && n.key !== FACTORY(info)) return customGeo({ type: info.id, info, custom: n }); return !ctx.sync && !nearReady(info.id) ? null : geomsFor(info.id, false); },
+    boatGeo(type, c) { const n = customOf(c), info = mkInfo(type); if (!info || info.kind !== 'boat') return null; if (n && n.key !== FACTORY(info)) return customReady(info, n) ? customGeo({ type: info.id, info, custom: n }) : null; return !ctx.sync && !nearReady(info.id) ? null : geomsFor(info.id, false); },
     moored: (id) => { const v = list.get(id); return v && v.moor ? { x: v.moor.x, z: v.moor.z, heading: v.moor.heading, lock: v.moor.lock, v: v.moor.v } : null; },
     // tuneBoat(vid, {v, a}) — מקדם מהירות ותאוצה של סירה (שדרוגי חנות הסירות); null — לפי המפעל
     tuneBoat(id, t) {
@@ -604,7 +622,7 @@ export default function create() {
       const n = customOf(c);
       if ((n && n.key) === (v.custom && v.custom.key)) return true;
       v.custom = n;
-      if (v.vis) { disposeVisual(v); makeVisual(v); applyFrame(v, 1); }
+      if (v.vis && (plain(v) || customReady(v.info, v.custom))) redraw(v);
       return true;
     },
     // r4-ch34 (m20): push(vid, dvx, dvz) — תוספת מהירות קטנה (זרם בים, רוח). עד 1 מ"ש בקריאה
