@@ -52,7 +52,7 @@ export default function createGarage(K) {
   function stepPreview(d) {
     const pv = S.pv;
     if (!pv || pv.kind === 'upgrade') return;
-    const list = pv.kind === 'paint' ? (eco('paintCatalog') || []).map((c) => c.id) : (eco('vehicleCatalog') || []).map((c) => c.id);
+    const list = pv.kind === 'paint' ? (eco('paintCatalog') || []).map((c) => c.id) : ((eco('garageView') || {}).vehicles || []).map((c) => c.id);
     if (!list.length) return;
     const cur = pv.kind === 'paint' ? (eco('paintCatalog') || []).findIndex((c) => c.id === pv.key || c.hex === pv.res.color) : list.indexOf(pv.key);
     const next = list[((cur < 0 ? 0 : cur) + d + list.length) % list.length];
@@ -78,9 +78,17 @@ export default function createGarage(K) {
     }
   }
   function takeOut(id) {
+    const T = eco('takeInfo', id) || {};
+    if (T.reason) {
+      if (!T.garage) { U.toast(T.reason, { kind: 'warn', icon: 'car' }); return; }
+      const p = U.poi && U.poi('garage_turbo'); // רחוק מהמוסך: הרכב לא קופץ אליך — ה-GPS מוביל אליו
+      if (p) U.setGps({ x: p.x, z: p.z }, { user: true, label: 'המוסך של טורבו' });
+      U.toast(T.reason + ' · ה-GPS מכוון לשם', { kind: 'info', icon: 'nav' });
+      return;
+    }
     endPreview(false);
     const vid = eco('takeVehicle', id, { enter: true });
-    if (vid) { U.toast('הרכב שלך יצא מהמוסך — נסיעה טובה', { kind: 'ok', icon: 'key' }); K.close(); }
+    if (vid) { U.toast(T.broken ? 'הרכב נגרר ותוקן · ' + fmtMoney(T.fee) + ' — נסיעה טובה' : T.far ? 'הביאו את הרכב למוסך — נסיעה טובה' : 'הרכב שלך יצא מהמוסך — נסיעה טובה', { kind: 'ok', icon: 'key' }); K.close(); }
     else { U.toast('אין מקום להוציא את הרכב כרגע', { kind: 'warn' }); K.rerender(); }
   }
   const partTitle = (part, level) => {
@@ -224,6 +232,7 @@ export default function createGarage(K) {
         h('div', { class: 'cost' }, h('span', { text: cost > 0 ? 'מחיר התיקון' : 'אין מה לתקן' }), cost > 0 ? money(cost) : iconEl('check', 18, tok['tc-ok'], 'ico', 2.6)),
         h('div', { class: 'acts' }, tbtn(cost > 0 ? 'תקן עכשיו' : 'הרכב תקין', () => {
           if (!(cost > 0)) return;
+          if (eco('repairCost', v.vid) !== cost) { U.toast('הנזק השתנה — המחיר עודכן', { kind: 'info', icon: 'wrench' }); K.rerender(); return; } // יורד רק המחיר שמוצג
           if (eco('repair', v.vid)) { U.toast('הרכב תוקן — כמו חדש', { kind: 'ok', icon: 'wrench' }); K.rerender(); }
           else U.toast(!gv.unlocked.garage ? 'המוסך עוד סגור' : 'אין מספיק כסף לתיקון', { kind: 'warn' });
         }, cost > 0 ? 'primary' : 'dis', 'wrench', 'g_repair'))),
@@ -244,7 +253,7 @@ export default function createGarage(K) {
       sub = r.maxed ? 'ברמה המרבית' : 'רמה ' + r.level + ' · ' + (partTitle(pv.key, r.level).split(' · ')[1] || '');
       vis = h('span', { class: 'gr-pvic' }, iconEl(PART_ICON[pv.key] || 'gear', 30, tok['tc-gold'], 'ico', 2));
       body = statBars(r.before, r.after);
-      if (r.maxed) { owned = true; reason = null; }
+      if (r.maxed) { owned = true; reason = null; } else if (u.next) reason = u.next.reason || null; // לפי הכסף של עכשיו, לא של רגע הפתיחה
     } else if (pv.kind === 'paint') {
       const list = gv.paints || [];
       const i = list.findIndex((c) => c.id === pv.key || c.hex === r.color);
@@ -252,20 +261,25 @@ export default function createGarage(K) {
       idx = [i + 1, list.length];
       sub = c.special ? c.note || 'צבע מיוחד' : 'צבע קלאסי';
       vis = swatch(r.color, 44, 'pv');
+      if (reason === 'אין מספיק כסף' && gv.money >= price) reason = null; else if (!reason && gv.money < price) reason = 'אין מספיק כסף';
       if (gv.vehicle && gv.vehicle.color && String(gv.vehicle.color).toLowerCase() === String(r.color).toLowerCase()) sub = 'הצבע הנוכחי שלך';
     } else {
       const list = gv.vehicles || [];
       const i = list.findIndex((c) => c.id === pv.key);
       const c = list[i] || {};
       idx = [i + 1, list.length];
-      owned = !!r.owned;
+      owned = !!(c.owned || r.owned);
+      reason = owned ? null : c.reason || null;
       sub = (CLASS_NAME[c.class] || '') + (r.stats ? ' · ' : '') + (r.stats ? r.stats.kmh + ' קמ"ש' : '');
       vis = h('span', { class: 'gr-pvic', vars: { '--gr-tone': col(CLASS_TONE[c.class] || 'ui-tone-steel') } }, iconEl('car', 30, col(CLASS_TONE[c.class] || 'ui-tone-steel'), 'ico', 2));
       body = h('div', {}, c.desc ? h('p', { class: 'gr-desc', text: c.desc }) : null, statBars(r.stats, null, true));
     }
     const canBuy = !owned && !reason;
+    // רכב שלך: מה יקרה ב"הוצא" — רחוק מהמוסך / מושבת (כמה תעלה הגרירה)
+    const T = pv.kind === 'vehicle' && owned ? eco('takeInfo', pv.key) || {} : {};
+    if (T.reason) sub = T.reason; else if (T.fee > 0) sub = 'הרכב מושבת · גרירה ותיקון ' + fmtMoney(T.fee);
     const acts = h('div', { class: 'gr-pvacts' },
-      pv.kind === 'vehicle' && owned ? tbtn('הוצא מהמוסך', () => takeOut(pv.key), 'primary', 'key', 'pv_take')
+      pv.kind === 'vehicle' && owned ? tbtn(T.garage ? 'נווט למוסך' : 'הוצא מהמוסך', () => takeOut(pv.key), 'primary', T.garage ? 'nav' : 'key', 'pv_take')
         : owned ? null
           : h('button', { class: 'gr-btn buy tc-interactive primary' + (canBuy ? '' : ' dis'), data: { nav: '1', id: 'pv_buy' }, on: { click: () => (canBuy ? buy() : U.toast(reason || 'לא זמין', { kind: 'warn' })) } },
             iconEl(canBuy ? 'check' : 'lock', 18, tok['tc-bg'], 'ico', 2.4), h('span', { text: 'קנה' }), money(price)),

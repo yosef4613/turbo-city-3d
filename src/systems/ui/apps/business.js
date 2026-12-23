@@ -110,7 +110,7 @@ export default function create(K) {
     if (waiting <= 0) b2.disabled = true;
     return h('div', { class: 'bz-sum' },
       h('div', { class: 'bz-stats' }, stat('עסקים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
-      own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה במשחק')) :
+      own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה שאתה ער (בשינה העסקים סגורים)')) :
         h('small', { class: 'bz-sum-hint', text: 'קנה עסק — והקופה שלו תתמלא כל שעה במשחק. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }
 

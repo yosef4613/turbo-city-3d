@@ -181,7 +181,8 @@ export default function create() {
   function onHour() {
     const h = absHour();
     if (lastHour == null) { lastHour = h; return; }
-    const n = Math.max(0, Math.min(24, Math.round(h - lastHour)));
+    // כמו העסקים (economy.onHour): שעה לכל היותר — הכנסה על זמן שמשחקים, לא על שינה או קפיצת שעון
+    const n = Math.max(0, Math.min(1, Math.round(h - lastHour)));
     lastHour = h;
     const s = S(stage);
     if (s && s.income > 0 && n > 0) { const v = s.income * n; earned += v; call('economy', 'add', v, 'garage:growth:income'); }
@@ -287,6 +288,7 @@ export default function create() {
       seen.clear();
       if (Array.isArray(s.seen)) for (const k of s.seen) seen.add(k);
       earned = s.earned || 0; bonusPaid = s.bonusPaid || 0;
+      lastHour = absHour(); // השעון כבר של השמירה (core/save.js) — בלי זה ההפרש בין הימים שולם כהכנסה
       syncFlag();
       syncPois(true);
       refresh3d();
