@@ -135,6 +135,7 @@ export function missionKeepOut() {
   const out = [], band = (P, hw) => { for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, e = 1.5; out.push([[a[0] - ux * e - uz * hw, a[1] - uz * e + ux * hw], [b[0] + ux * e - uz * hw, b[1] + uz * e + ux * hw], [b[0] + ux * e + uz * hw, b[1] + uz * e - ux * hw], [a[0] - ux * e + uz * hw, a[1] - uz * e - ux * hw]]); } };
   out.push(Array.from({ length: 12 }, (_, i) => [M27_YARD.x + Math.cos((i / 12) * Math.PI * 2) * M27_YARD.r, M27_YARD.z + Math.sin((i / 12) * Math.PI * 2) * M27_YARD.r]));
   band(M27_LOT, 4.9); band(M27_PARK, 3.2);
+  out.push(rect(1605.5, 256, 1618.5, 280.5)); // האסם של סיפור הצד (missions/sidestories/barn_build.js): לא צומח עשב ברצפה
   return out;
 }
 
