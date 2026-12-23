@@ -551,6 +551,7 @@ export default function create() {
     on('mission:failed', (e) => {
       endMission();
       const job = /^(job|race|photo|gig):/.test(String((e && e.id) || ''));
+      if (/^license:/.test(String((e && e.id) || ''))) return; // מבחן רישוי: כרטיס התוצאה של מרכז הרישוי אומר הכול
       // ביטול ביד (G פעמיים) — לא כישלון. ההסבר ("אפשר לחזור…") בהודעה של missions
       if (e && (e.code === 'abort' || e.reason === 'abort')) { hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה בוטלה' : 'המשימה הופסקה', kind: 'calm', ms: 2600 }); return; }
       const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת

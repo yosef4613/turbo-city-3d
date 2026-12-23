@@ -550,6 +550,9 @@ export default function create() {
       if (fb || !box) return;
       gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gDrop(boxGrid, k, box); gDrop(railGrid, k, box); });
     },
+    // סיפון שנבנה בזמן המשחק (הרמפה של מרכז הרישוי): {ax,az,bx,bz,ya,yb,w} — נוסעים והולכים עליו (heightOnRoad)
+    addDeck(g) { if (fb || !g) return false; addDeckSeg(g); return true; },
+    removeDeck(g) { if (fb || !g) return; const w = g.w; gridCells(Math.min(g.ax, g.bx) - w - 2, Math.max(g.ax, g.bx) + w + 2, Math.min(g.az, g.bz) - w - 2, Math.max(g.az, g.bz) + w + 2, (k) => gDrop(bridgeGrid, k, g)); },
     // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה).
     // המערך שחוזר משותף ותקף עד הקריאה הבאה (כל הצרכנים עוברים עליו מיד) — בלי הקצאה לכל רכב בכל צעד
     collidersNear(x, z, r = 10, only) {

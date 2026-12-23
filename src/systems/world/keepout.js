@@ -148,3 +148,6 @@ export function fuelKeepOut(world) {
 
 // (r4-gfx-inside1) הריצוף שלפני חנות הצעצועים בעיר העתיקה: גבעולי דשא צמחו מתוך האבן
 export const shopKeepOut = () => [rect(1581, 1449, 1599, 1467)];
+
+// מרכז הרישוי (missions/licenses/center_plan.js · LOT) והכביש שנכנס אליו מקצה רחוב האלון
+export const licenseKeepOut = () => [rect(2505, 2783, 2613, 2863), rect(2517, 2764, 2528, 2785)];
