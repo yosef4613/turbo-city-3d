@@ -1017,6 +1017,8 @@ function escort(k, id, w, speed = 2.3) {
 }
 // הדיבור וההודעות בדרך של m21–m22: data/story/road.json (מקור אחד). כאן רק מה שקורה במקום עצמו
 const stopped = (k, at, r) => { const p = k.pos(), v = amb(k); return !!v && p.vid === v.id && dist(p, at) <= r && p.kmh < 7; };
+// רחוב מוצף: אין בו תנועה, מהרגע שמתקרבים ועד שנוסעים (רכב שעצר מאחורי האמבולנס חסם את הדלתות)
+const noTraffic = (k, at, r = 26) => k.every(3, () => { if (dist(k.pos(), at) < 230) { try { k.E.api('traffic').clearArea(at.x, at.z, r); } catch { /* */ } } });
 const F_KEY = 'F — ';
 
 // שמואל מחכה ליד האמבולנס, ועולה אחרי שיוסף נכנס
@@ -1069,14 +1071,14 @@ function stageCall1(k) {
     k.onFrame((dt, tt) => { nose.position.set(a.x + Math.sin(tt * 0.4) * 0.7, y + Math.sin(tt * 2.2) * 0.03, a.z + Math.cos(tt * 0.33) * 0.5); });
   }
   return {
-    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C1.stop) > 40); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C1.stop) > 40); noTraffic(k, C1.stop); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
       const p = k.pos();
       if (!building && dist(p, C1.stop) < 180) build();
       if (!w) return 'hold';
-      if (ph === 'drive') { if (stopped(k, C1.stop, 13)) { go('wade'); N.alight('shmuel', { stay: true }); } }
+      if (ph === 'drive') { if (stopped(k, C1.stop, 21)) { go('wade'); N.alight('shmuel', { stay: true }); } }
       else if (ph === 'wade') {
         if (dist(p, C1.stop) > 90) { go('drive'); return 'hold'; } // נסע משם — חוזרים להתחלה של הקריאה
         if (!said && !p.vid && dist(p, C1.table) < 9) { said = true; N.wave('m22_elder', false); }
@@ -1097,7 +1099,7 @@ function stageCall1(k) {
       return true;
     },
     target() {
-      if (ph === 'drive') return { ...C1.stop, radius: 13, label: 'הרחוב המוצף' };
+      if (ph === 'drive') return { ...C1.stop, radius: 18, label: 'הרחוב המוצף' };
       if (ph === 'wade') return dist(k.pos(), C1.table) <= 2.4 ? null : { x: C1.table.x, z: C1.table.z, radius: 2, label: 'הזקן על השולחן' };
       if (ph === 'escort') { const v = amb(k); if (!v) return null; const q = rel2({ x: v.x, z: v.z, h: v.heading }, 1.9, -0.6); return { x: q.x, z: q.z, radius: 2.4, label: 'האמבולנס' }; }
       return null;
@@ -1168,7 +1170,7 @@ function stageCall2(k) {
     });
   }
   return {
-    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C2.stop) > 40); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C2.stop) > 40); noTraffic(k, C2.stop); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1242,7 +1244,7 @@ function stageCall3(k) {
   const pose = () => { const v = amb(k); return { x: v.x, z: v.z, h: v.heading, L: ((k.V.spec(v.type) || {}).len || 6) / 2 }; };
   const rear = (r, fw) => { const a = pose(); return rel2(a, r, -a.L - fw); };
   return {
-    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C3.stop) > 40); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C3.stop) > 40); noTraffic(k, C3.stop); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1389,7 +1391,7 @@ function stageER(k) {
   let ph = 'drive', w = null, er = null, T = null, via = s.via || null, t = 0, left = s.time || 0, bun = null;
   const go = (p) => { ph = st.phase = p; t = 0; if (p !== 'drive') st.req = null; k.dirty(); };
   return {
-    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), HOSP) > 40); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), HOSP) > 40); noTraffic(k, HOSP.stop, 14); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
     tick(dt) {
       t += dt;
       const p = k.pos();

@@ -5,6 +5,7 @@
 //   m24.block  — אלון, גדעון ויוסף בתמונה אחת. החצי: גדעון → אלון → יוסף, שתי מסירות
 //   m25.home / m25.join / m25.drive — השולחן המואר בפתח המוסך: שבתאי, יוני ושוקי, ריבי ברמקול; מחברים את החצאים והכתב מתגלה
 //   m25.archive — אולם העיון בארכיון (החדר האמיתי): הספר, הזכוכית המגדלת, הסדק בכנף, והשחר בחלון
+import { HALF_MAP, paintHalfMap } from './ch4_wreck.js'; // חצי המפה של m20
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lighthouseRoom, TOWER, baker, M4, quad, solid, persist, ready, built } from './ch56_lighthouse.js';
@@ -12,7 +13,7 @@ import { rel, dist, wrap, ease, clamp, groundY, headingOf, LOOKS, rand } from '.
 import { sceneGroup } from '../jobs/fx.js';
 import { createDriver } from '../driver.js';
 import { progressOn, runLengths, pointAlong } from '../roadnet.js';
-import { drawEagleStamp, drawRose } from './props.js';
+import { drawEagleStamp } from './props.js';
 import { logAction } from './real.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","DejaVu Sans",sans-serif';
@@ -30,42 +31,39 @@ const HOLD = { sec: 60, hold: true };
 const footNear = (k, at) => ({ get foot() { return dist(k.pos(), at) < 30; } });
 
 // ---------- השטר: גיליון קרוע לשניים, והכתב שמתגלה ----------
-const SW = 1200, SH = 820;
+// הגיליון הוא המפה עצמה: משמאל — החצי מהתיבה של "הנשר" (m20, אותו ציור בדיוק: ch4_wreck.js paintHalfMap), מימין — החצי שהיה במגדלור
+const FULL = 1200, PK = 820 / HALF_MAP.H, SW = Math.round(FULL * PK), SH = 820; // FULL — רוחב הגיליון ביחידות של חצי המפה
 const TEXT = ['אני, אליקים בן־ארי,', 'מעניק את האי ואת המגדלור', 'לתושבי העיר, לעולמים.', 'לא יימכר ולא יינתן לזר.'];
-const tear = (v) => 0.5 + 0.03 * Math.sin(v * 8.3 + 0.6) + 0.013 * Math.sin(v * 31) + 0.008 * Math.sin(v * 77 + 1);
+const STAMP = { x: 0.51, y: 0.8 }; // על קו הקרע: חצי חותמת בכל חצי
+let TEAR = null; // קו הקרע, מתוך הציור של m20
+const tear = (v) => { const T = TEAR || (paperBase(), TEAR), y = clamp(v, 0, 1) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(y)); return (T[i][0] + (T[i + 1][0] - T[i][0]) * (y - i)) / FULL; };
 let PAPER = null; // ציור הרקע — פעם אחת
 function paperBase() {
   if (PAPER) return PAPER;
   const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH;
-  const q = cv.getContext('2d'), rnd = rand(411);
-  q.fillStyle = '#e8d8ad'; q.fillRect(0, 0, SW, SH);
-  for (let i = 0; i < 70; i++) {
-    const x = rnd() * SW, y = rnd() * SH, r = 30 + rnd() * 150, g = q.createRadialGradient(x, y, 0, x, y, r), a = 0.03 + rnd() * 0.06;
-    const c = rnd() < 0.5 ? '120,80,30' : '255,246,214';
-    g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); q.fillStyle = g; q.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  const v = q.createRadialGradient(SW / 2, SH / 2, SH * 0.35, SW / 2, SH / 2, SW * 0.62);
-  v.addColorStop(0, 'rgba(96,58,18,0)'); v.addColorStop(1, 'rgba(96,58,18,.5)'); q.fillStyle = v; q.fillRect(0, 0, SW, SH);
-  // קפלים
-  for (const y of [SH / 3, (SH * 2) / 3]) { q.fillStyle = 'rgba(90,60,25,.16)'; q.fillRect(0, y, SW, 3); q.fillStyle = 'rgba(255,248,220,.25)'; q.fillRect(0, y + 3, SW, 2); }
-  // המפה הישנה, דהויה: החוף, הגשר, האי והמגדלור
-  const ink = 'rgba(92,58,26,.42)';
-  q.strokeStyle = ink; q.lineWidth = 4; q.lineJoin = 'round';
-  q.beginPath(); q.moveTo(SW * 0.93, 30); q.bezierCurveTo(SW * 0.82, SH * 0.3, SW * 0.96, SH * 0.5, SW * 0.84, SH * 0.72); q.bezierCurveTo(SW * 0.8, SH * 0.85, SW * 0.88, SH * 0.94, SW * 0.86, SH); q.stroke();
-  q.beginPath(); q.ellipse(SW * 0.17, SH * 0.36, SW * 0.105, SH * 0.17, 0.25, 0, TAU); q.stroke();
-  q.lineWidth = 2;
-  for (let i = 1; i < 4; i++) { q.globalAlpha = 0.5 - i * 0.1; q.beginPath(); q.ellipse(SW * 0.17, SH * 0.36, SW * 0.105 + i * 11, SH * 0.17 + i * 11, 0.25, 0, TAU); q.stroke(); }
-  q.globalAlpha = 1; q.lineWidth = 4;
-  q.beginPath(); q.moveTo(SW * 0.13, SH * 0.36); q.lineTo(SW * 0.137, SH * 0.25); q.lineTo(SW * 0.153, SH * 0.25); q.lineTo(SW * 0.16, SH * 0.36); q.closePath(); q.stroke();
-  for (let i = -2; i <= 2; i++) { q.beginPath(); q.moveTo(SW * 0.145 + i * 7, SH * 0.235); q.lineTo(SW * 0.145 + i * 22, SH * 0.2); q.stroke(); }
-  q.setLineDash([16, 12]); q.beginPath(); q.moveTo(SW * 0.28, SH * 0.4); q.lineTo(SW * 0.86, SH * 0.45); q.stroke(); q.setLineDash([]);
-  drawRose(q, SW * 0.9, SH * 0.16, 54, 'rgba(92,58,26,.5)', 3);
-  // מסגרת
-  q.strokeStyle = 'rgba(92,58,26,.55)'; q.lineWidth = 3; q.strokeRect(26, 26, SW - 52, SH - 52); q.lineWidth = 1.5; q.strokeRect(36, 36, SW - 72, SH - 72);
-  // שולי הקרע
-  q.lineWidth = 7; q.strokeStyle = 'rgba(250,240,208,.95)'; q.beginPath();
-  for (let i = 0; i <= 60; i++) q.lineTo(tear(i / 60) * SW, (i / 60) * SH);
-  q.stroke(); q.lineWidth = 2; q.strokeStyle = 'rgba(84,50,18,.7)'; q.stroke();
+  const q = cv.getContext('2d'), H = HALF_MAP.H, W = FULL, ink = '#4a2c12', F = `${FONT}`, rnd = rand(411);
+  q.scale(PK, PK);
+  q.fillStyle = '#ecd7a2'; q.fillRect(0, 0, W, H);
+  TEAR = paintHalfMap(q);
+  // ---- החצי השני: אותו קלף, אותה יד. הנתיב האדום ממשיך מהקרע אל האור ----
+  const edge = () => { q.beginPath(); TEAR.forEach(([x, y], i) => q[i ? 'lineTo' : 'moveTo'](x, Math.min(H - 8, Math.max(8, y)))); q.lineTo(W - 9, H - 9); q.lineTo(W - 10, 8); q.closePath(); };
+  q.save(); edge(); q.clip();
+  q.fillStyle = '#ecd7a2'; q.fillRect(0, 0, W, H);
+  for (let i = 0; i < 55; i++) { q.fillStyle = `rgba(150,100,45,${0.03 + rnd() * 0.05})`; q.beginPath(); q.arc(500 + rnd() * 700, rnd() * H, 10 + rnd() * 60, 0, TAU); q.fill(); }
+  // החוף: ממשיך את הקו של החצי הראשון (60 בקצה), ויורד אל צוק המגדלור
+  q.fillStyle = 'rgba(200,160,90,.75)'; q.strokeStyle = ink; q.lineWidth = 5; q.beginPath(); q.moveTo(560, 0); q.lineTo(W, 0); q.lineTo(W, 420); q.bezierCurveTo(1150, 400, 1130, 330, 1060, 318); q.bezierCurveTo(960, 300, 950, 240, 985, 190); q.bezierCurveTo(1010, 140, 930, 96, 860, 88); q.bezierCurveTo(780, 78, 720, 78, 560, 88); q.closePath(); q.fill(); q.stroke();
+  q.lineWidth = 2; q.strokeStyle = 'rgba(74,44,18,.45)'; for (let i = 0; i < 15; i++) { const x = 600 + rnd() * 330, y = 225 + rnd() * 240; q.beginPath(); q.moveTo(x, y); q.quadraticCurveTo(x + 9, y - 9, x + 18, y); q.quadraticCurveTo(x + 27, y - 9, x + 36, y); q.stroke(); }
+  // המגדלור, והאור שלו
+  q.strokeStyle = 'rgba(214,150,30,.85)'; q.lineWidth = 7; for (let i = 0; i < 9; i++) { const a = Math.PI * (0.72 + i * 0.16); q.beginPath(); q.moveTo(1055 + Math.cos(a) * 46, 150 + Math.sin(a) * 46); q.lineTo(1055 + Math.cos(a) * (i % 2 ? 74 : 92), 150 + Math.sin(a) * (i % 2 ? 74 : 92)); q.stroke(); }
+  q.strokeStyle = ink; q.fillStyle = '#f3e4b8'; q.lineWidth = 5; q.beginPath(); q.moveTo(1026, 300); q.lineTo(1038, 178); q.lineTo(1072, 178); q.lineTo(1084, 300); q.closePath(); q.fill(); q.stroke();
+  q.fillStyle = '#7a1c12'; for (const [y, a, b] of [[206, 22, 24], [252, 26, 29]]) { q.beginPath(); q.moveTo(1055 - a + 2, y); q.lineTo(1055 + a - 2, y); q.lineTo(1055 + b - 2, y + 22); q.lineTo(1055 - b + 2, y + 22); q.closePath(); q.fill(); }
+  q.fillStyle = '#f0b53a'; q.beginPath(); q.rect(1042, 146, 26, 32); q.fill(); q.stroke(); q.fillStyle = ink; q.beginPath(); q.moveTo(1034, 146); q.lineTo(1055, 122); q.lineTo(1076, 146); q.closePath(); q.fill();
+  q.font = `700 30px ${F}`; q.textAlign = 'center'; q.textBaseline = 'alphabetic'; q.direction = 'rtl'; q.fillText('המגדלור', 1050, 356);
+  // אותו נתיב מקווקו: מתחיל בחצי הראשון, עובר את הקרע, ונגמר בסימן ליד הדלת
+  q.strokeStyle = '#a3271c'; q.lineWidth = 7; q.setLineDash([20, 14]); q.beginPath(); q.moveTo(360, 300); q.bezierCurveTo(420, 210, 560, 200, 768, 170); q.bezierCurveTo(850, 160, 900, 270, 1004, 292); q.stroke(); q.setLineDash([]);
+  q.lineWidth = 8; q.beginPath(); q.moveTo(998, 280); q.lineTo(1020, 304); q.moveTo(1020, 280); q.lineTo(998, 304); q.stroke();
+  q.strokeStyle = 'rgba(110,70,30,.35)'; q.lineWidth = 4; for (const x of [750, 1000]) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x + 6, H); q.stroke(); }
+  q.restore(); edge(); q.strokeStyle = 'rgba(120,75,30,.8)'; q.lineWidth = 9; q.stroke();
   PAPER = cv;
   return cv;
 }
@@ -75,7 +73,7 @@ function paintDeed(q, n) {
   if (n <= 0) return;
   const wipe = (u, x0, x1, y0, y1, f) => { if (u <= 0) return; const w = (x1 - x0) * Math.min(1, u); q.save(); q.beginPath(); q.rect(x1 - w, y0, w, y1 - y0); q.clip(); f(); q.restore(); };
   // המפה דוהה מתחת לכתב (בלי קצה חד)
-  q.fillStyle = `rgba(238,224,184,${0.085 * Math.min(1, n)})`; for (let i = 0; i < 9; i++) q.fillRect(SW * (0.04 + i * 0.011), SH * (0.05 + i * 0.008), SW * (0.92 - i * 0.022), SH * (0.66 - i * 0.016));
+  q.fillStyle = `rgba(238,222,176,${0.13 * Math.min(1, n)})`; for (let i = 0; i < 9; i++) q.fillRect(SW * (0.04 + i * 0.011), SH * (0.05 + i * 0.008), SW * (0.92 - i * 0.022), SH * (0.66 - i * 0.016));
   q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle';
   wipe(n * 2, 0, SW, 0, SH * 0.2, () => { q.fillStyle = '#5a1f14'; q.font = `900 66px ${FONT}`; q.fillText('שטר הענקה', SW / 2, SH * 0.125); q.fillRect(SW * 0.36, SH * 0.182, SW * 0.28, 4); });
   TEXT.forEach((t, i) => { const y = SH * (0.27 + i * 0.108); wipe(n - i, SW * 0.05, SW * 0.95, y - 46, y + 46, () => { q.fillStyle = '#2c180b'; q.font = `700 62px ${FONT}`; q.fillText(t, SW / 2, y); }); });
@@ -89,7 +87,7 @@ function paintDeed(q, n) {
   });
   if (n > 5) {
     const a = Math.min(1, (n - 5) * 1.6), s = 1 + (1 - a) * 0.5;
-    q.save(); q.globalAlpha = a; q.translate(SW * 0.21, SH * 0.79); q.rotate(-0.12); q.scale(s, s); drawEagleStamp(q, 0, 0, 104, 'rgba(150,26,24,.92)', true); q.restore();
+    q.save(); q.globalAlpha = a; q.translate(SW * STAMP.x, SH * STAMP.y); q.rotate(-0.12); q.scale(s, s); drawEagleStamp(q, 0, 0, 122, 'rgba(150,26,24,.92)', true); q.restore();
   }
 }
 // { group, left, right, w, d, reveal(n), join(k) } — שוכב על XZ, הקורא בצד +Z. join: 0 — מופרדים, 1 — צמודים
@@ -98,9 +96,9 @@ export function deedSheet(w = 0.72) {
   const q = cv.getContext('2d');
   paintDeed(q, 0);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: 0xf2ead8 }); // הגוון של החצי ב-m20
   const half = (left) => {
-    const N = 40, P = [], U = [], I = [];
+    const N = 52, P = [], U = [], I = [];
     for (let i = 0; i <= N; i++) {
       const v = i / N, t = tear(v);
       for (const x of left ? [0, t] : [t, 1]) { P.push((x - 0.5) * w, 0, (v - 0.5) * d); U.push(x, 1 - v); }
@@ -621,7 +619,7 @@ const block = (k) => {
     enter() {
       night(k); O = blockade(k); phase(k, 'stop');
       const own = [() => { paperBase(); }, () => { if (!O.gid) O.park(null); }, () => O.people(), () => {
-        sheet = deedSheet(0.6); sheet.left.visible = false; sheet.right.position.set(-0.15, 0, 0); sheet.right.rotation.x = 1.15; sheet.group.visible = false;
+        sheet = deedSheet(0.86); sheet.left.visible = false; sheet.right.position.set(-0.24, 0, 0); sheet.right.rotation.x = 1.15; sheet.group.visible = false;
         k.add(sheet.group); k.onDispose(() => sheet.dispose());
       }];
       ready(k, O, () => k.onTick(() => { const f = own.shift(); if (f) f(); }));
@@ -718,7 +716,7 @@ function garageSet(k) {
     ph.position.set(0.72, top + 0.105, 0.02); ph.rotation.set(-0.28, Math.PI + 0.25, 0, 'YXZ'); root.add(ph);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.184), phm); scr.position.z = 0.009; ph.add(scr, new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.014), bodyM));
     // הגיליון על השולחן, אל הקורא
-    later.push(() => { sheet = deedSheet(0.74); sheet.group.position.set(0, top + 0.006, -0.06); sheet.group.rotation.y = Math.PI; root.add(sheet.group); sheet.left.visible = sheet.right.visible = false; });
+    later.push(() => { sheet = deedSheet(1.1); sheet.group.position.set(0, top + 0.006, -0.06); sheet.group.rotation.y = Math.PI; root.add(sheet.group); sheet.left.visible = sheet.right.visible = false; });
     const unsolid = solid(E, { x: T.x, z: T.z, r: 4, boxes: [-0.8, 0, 0.8].map((x) => { const a = rel(T, x, 0); return { minX: a.x - 0.44, maxX: a.x + 0.44, minZ: a.z - 0.44, maxZ: a.z + 0.44, h: 1, id: 'm25-table' }; }) });
     const crew = { shabtai: { ...rel(T, 0.25, -0.95), h: T.h }, yoni: { ...rel(T, -1.62, 0.05), h: wrap(T.h + Math.PI / 2) }, shuki: { ...rel(T, 1.62, 0.15), h: wrap(T.h - Math.PI / 2) } };
     const N = E.api('npc'), ids = Object.keys(crew);
@@ -807,7 +805,7 @@ const joinStage = (k) => {
       night(k); S = garageSet(k);
       const P = S.P;
       C = {
-        sheet: camAt(P(0, 0.2, S.top + 0.86), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
+        sheet: camAt(P(0, 0.2, S.top + 0.98), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
         wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.6), 52),
       };
       ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });
@@ -855,8 +853,8 @@ const roomsOf = (E) => { try { const C = E.api('city'); return C && typeof C.roo
 // השטר, ספר החותמות והזכוכית המגדלת. G — על משטח השולחן; הקורא בצד ‎-Z. steps — הבנייה, אחד בכל צעד
 function stampDesk() {
   const G = new THREE.Group(), own = [], box = new THREE.BoxGeometry(1, 1, 1), AX = -0.42, BX = 0.42; // השטר משמאל, הספר מימין
-  const BW = 1100, BH = 760, bw = 0.72, bdp = 0.5, SWD = 0.66, SDP = (SWD * SH) / SW;
-  const stampA = { x: AX - (0.21 - 0.5) * SWD, z: -(0.79 - 0.5) * SDP }, stampB = { x: BX - (0.25 - 0.5) * bw, z: -(320 / BH - 0.5) * bdp };
+  const BW = 1100, BH = 760, bw = 0.72, bdp = 0.5, SWD = 0.84, SDP = (SWD * SH) / SW;
+  const stampA = { x: AX - (STAMP.x - 0.5) * SWD, z: -(STAMP.y - 0.5) * SDP }, stampB = { x: BX - (0.25 - 0.5) * bw, z: -(320 / BH - 0.5) * bdp };
   let sheet = null, look = null, bm = null;
   const steps = [() => { paperBase(); }, () => {
     const cover = new THREE.MeshBasicMaterial({ vertexColors: true }); own.push(cover);
@@ -874,7 +872,7 @@ function stampDesk() {
     const book = new THREE.Mesh(bookG, bm); book.userData.free = true; book.position.set(BX, 0.03, 0); G.add(book);
     const cb = baker([], 1); cb.add(box, '#5a2418', M4(BX, 0.012, 0, 0, 0, 0, 0.78, 0.022, 0.55), { glow: 0.55 }); G.add(cb.mesh(cover));
   }, () => {
-    sheet = deedSheet(0.66); sheet.join(1); sheet.reveal(6); sheet.group.position.set(AX, 0.012, 0); sheet.group.rotation.y = Math.PI; G.add(sheet.group);
+    sheet = deedSheet(SWD); sheet.join(1); sheet.reveal(6); sheet.group.position.set(AX, 0.012, 0); sheet.group.rotation.y = Math.PI; G.add(sheet.group);
     // הזכוכית המגדלת: בתוך הטבעת — אותו ציור, מוגדל
     const mag = new THREE.Group(); G.add(mag);
     const rm = new THREE.MeshBasicMaterial({ color: 0xc9a24a }), hm = new THREE.MeshBasicMaterial({ color: 0x3a2414 }); own.push(rm, hm);

@@ -9,8 +9,8 @@
    "order": 1,
    "name": "אזהרת סערה",
    "giver": "mordechai",
-   "summary": "מרדכי בשידור: \"תישארו בבית.\" הצוות יוצא לעבודה — שקי חול לשוק, וגנרטור לבית החולים.",
-   "start": {"after": ["m20"], "delay": 60, "time": "afternoon", "weather": "storm", "weatherSec": 90, "clock": 0.4, "nextDay": true, "bridge": {"kind": "chain", "after": 5, "cut": {"at": "city_hall", "time": "afternoon", "car": true}}},
+   "summary": "מרדכי בשידור: \"תישארו בבית.\" לצוות טורבו יש רשימה: שקי חול לשוק, וגנרטור לבית החולים.",
+   "start": {"after": ["m20"], "delay": 60, "time": "afternoon", "weather": "storm", "weatherSec": 90, "clock": 0.4, "nextDay": true, "bridge": {"kind": "chain", "after": 5, "cut": {"at": {"x": 2278, "z": 1570, "heading": 4.71, "label": "רחוב השרון"}, "time": "afternoon", "car": true}}},
    "intro": {
     "kind": "radio",
     "lines": [
@@ -120,7 +120,7 @@
    "order": 2,
    "name": "הצלה בגשם",
    "giver": "shmuel",
-   "summary": "משמרת אמבולנס עם שמואל בכבישים מוצפים: שלוש קריאות, בית חולים אחד, והרבה מים.",
+   "summary": "משמרת אמבולנס עם שמואל, בכבישים מוצפים: שלוש קריאות, ובית חולים אחד.",
    "start": {"after": ["m21"], "delay": 10, "weather": "storm", "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3}},
    "intro": {
     "kind": "call",
@@ -230,7 +230,7 @@
    "order": 3,
    "name": "האי מנותק",
    "giver": "shabtai",
-   "summary": "הגשר לאי נסגר בסערה. שבתאי מחשב מסלול, ויוסף מביא תרופות למרפאה באי — בסירה, דרך הגלים.",
+   "summary": "במרפאה של האי נגמרו התרופות, ויש שם ילד עם חום גבוה. צריך להביא אותן עוד הלילה.",
    "start": {"after": ["m22"], "delay": 15, "weather": "storm", "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 4}},
    "roadblock": {"x": 926, "z": 2040, "heading": 0, "count": 3, "gap": 5.4},
    "intro": {
@@ -308,7 +308,7 @@
    "order": 4,
    "name": "החצי השני",
    "giver": "gideon",
-   "summary": "במגדלור התא הסודי ריק — גדעון לקח את החצי השני. מרדף על כביש המפרץ, עד שרס\"ר אלון עוצר את שניהם.",
+   "summary": "המגדלור קרוב, ולפי השרטוט \"המחצית השנייה — אצל האור\". עולים אליו בג׳יפ של הנמל, בודקים מה יש בפנים.",
    "start": {"after": ["m23"], "delay": 0, "weather": "storm_ending", "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3}},
    "intro": {
     "kind": "scene",
@@ -414,20 +414,21 @@
    "order": 5,
    "name": "הסוד",
    "giver": "rivi",
-   "summary": "המפה המלאה לא מראה אוצר — זה השטר של המייסד: האי שייך לעיר, ולא למוכרים. וראש העיר עומד למכור אותו.",
-   "start": {"after": ["m24"], "delay": 0, "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3, "cut": {"at": "old_town_market", "car": true}}},
+   "summary": "שני החצאים אצלך, וכל הצוות מחכה ליד השולחן במוסך. הגיע הזמן לחבר אותם.",
+   "start": {"after": ["m24"], "delay": 0, "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3, "cut": {"at": "garage_turbo", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
-     {"id": "m25.01", "char": "rivi", "text": "כולם במוסך. גם אני. הבאתי עוגיות, כי זה לילה היסטורי, ובלילה היסטורי לא אוכלים קרקרים."}
+     {"id": "m25.20", "char": "rivi", "text": "כולם כבר במוסך, ואני על הרמקול. שלחתי עוגיות, כי זה לילה היסטורי, ובלילה היסטורי לא אוכלים קרקרים."}
     ]
    },
    "steps": [
-    {"id": "m25.s1", "type": "drive_to", "stage": "m25.home", "hint": "חזור למוסך — הג׳יפ של הנמל נשאר אצלך הלילה", "poi": "garage_turbo", "radius": 15},
+    {"id": "m25.s1", "type": "drive_to", "stage": "m25.home", "hint": "עצור ליד המוסך — כולם מחכים ליד השולחן", "poi": "garage_turbo", "radius": 15},
     {
      "id": "m25.s2",
      "type": "scene",
      "stage": "m25.join",
+     "quiet": true,
      "hint": "מחברים את שני החצאים",
      "kind": "scene",
      "lines": [
