@@ -13,7 +13,7 @@ import { createShift } from './tower_logic.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const CAB = { x: 2250, z: 3415, y: 43.7, r: 3 };        // תא הבקרה (city/landmarks.js 'tower': הזכוכית בגובה 40.7–44.9)
+const CAB = { x: 2250, z: 3415, y: 43.7, r: 3, out: 8.6 }; // תא הבקרה (city/landmarks.js 'tower': הזכוכית בגובה 40.7–44.9)
 const DOOR = { x: 2250, z: 3398.6 };                    // שער העובדים בגדר, מצפון למגדל
 const TRUCK = { x: 1640, z: 3600 };
 const DEF = { ok: 15, wait: 10, near: 80, wrong: 25, miss: 20, idle: 18, maxNear: 3, gap: 45, gapFog: 60, dep: 50, depFog: 60, axis: 320, variants: {}, fail: [] };
@@ -254,8 +254,12 @@ function camera(st, E, dt, first) {
   const k = first ? 1 : 1 - Math.exp(-3.2 * dt);
   v.x += (tx - v.x) * k; v.y += (ty - v.y) * k; v.z += (tz - v.z) * k; v.fov += (fov - v.fov) * k;
   // במשקפת, וכל פעם שמביטים אל קו הגישה (מערבה, מעל השדה) — בלי עמודי החלון: שום דבר לא חוצה את התמונה
-  if (st.cab) st.cab.visible = v.fov > 24 && !(it && it.kind === 'arr' && (it.p.phase === 'approach' || it.p.phase === 'flare' || it.p.phase === 'climb'));
-  const dx = v.x - CAB.x, dz = v.z - CAB.z, L = Math.hypot(dx, dz) || 1, cx = CAB.x + (dx / L) * CAB.r, cz = CAB.z + (dz / L) * CAB.r;
+  const inCab = v.fov > 24 && !(it && it.kind === 'arr' && (it.p.phase === 'approach' || it.p.phase === 'flare' || it.p.phase === 'climb'));
+  if (st.cab) st.cab.visible = inCab;
+  // ומחוץ לזכוכית: גם מבנה המגדל עצמו (landmarks.js) לא חוצה את התמונה
+  const wantR = inCab ? CAB.r : CAB.out;
+  st.r = first ? wantR : st.r + (wantR - st.r) * Math.min(1, dt * 6);
+  const dx = v.x - CAB.x, dz = v.z - CAB.z, L = Math.hypot(dx, dz) || 1, cx = CAB.x + (dx / L) * st.r, cz = CAB.z + (dz / L) * st.r;
   if (first) P.cameraCut({ x: cx, y: CAB.y, z: cz, lx: v.x, ly: v.y, lz: v.z, fov: v.fov, duration: 9999, then: 'hold', hard: true });
   else if (!P.cameraMove(cx, CAB.y, cz, v.x, v.y, v.z, v.fov)) P.cameraCut({ x: cx, y: CAB.y, z: cz, lx: v.x, ly: v.y, lz: v.z, fov: v.fov, duration: 9999, then: 'hold', hard: true });
 }
