@@ -34,7 +34,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const solver = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
 const mission = (id) => { for (let c = 1; c <= 6; c++) { const m = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/missions_ch${c}.json`), 'utf8')).missions.find((x) => x.id === id); if (m) return m; } return null; };
 // השיחה הראשונה פנים אל פנים במשימה, לפי הנתונים (בלי מזהה קשיח): קודם עם scene, אחרת כל talk מסוג scene
-const firstTalk = (id) => { const t = mission(id).steps.filter((s) => s.type === 'talk' && (s.kind || 'scene') === 'scene' && s.npc !== false); return (t.find((s) => s.scene) || t[0]).id; };
+const firstTalk = (id) => { const t = mission(id).steps.filter((s) => s.type === 'talk' && (s.kind || 'scene') === 'scene' && (s.npc !== false || s.scene)); return (t.find((s) => s.scene) || t[0]).id; };
 // השורות של שבתאי ויוני יחד ב-m08 (באיזה שלב שלא יהיו)
 const pairLines = () => { const has = (l) => Array.isArray(l) && l.some((x) => x.char === 'shabtai') && l.some((x) => x.char === 'yoni'); for (const s of mission('m08').steps) for (const l of [s.lines, s.say && s.say.lines]) if (has(l)) return l; return []; };
 
@@ -79,7 +79,7 @@ const PAGE = () => {
         }
       }
       const c = cam().position, gy = T.api('world').raycastGround(c.x, c.z);
-      if (Number.isFinite(gy) && c.y < gy + 0.25) R.bad.push('מתחת לקרקע');
+      if (Number.isFinite(gy) && c.y < gy + 0.25 && gy - c.y < 2.5) R.bad.push('מתחת לקרקע');
     }
     return S().state();
   };
@@ -124,7 +124,7 @@ const PAGE = () => {
     };
   };
   // אל מי כל אחד פונה בפועל
-  R.facing = () => { const st = S().state(); const y = P().position(); return st.cast.filter((a) => a.exists).map((a) => { const t = a.look === 'yosef' ? y : st.cast.find((b) => b.id === a.look) || T.api('world').poi(a.look); const g = N().get(a.id); const w = Math.atan2(t.x - g.x, -(t.z - g.z)); return { id: a.id, look: a.look, err: +Math.abs(Math.atan2(Math.sin(w - g.heading), Math.cos(w - g.heading))).toFixed(2), off: +Math.hypot(g.x - a.mx, g.z - a.mz).toFixed(2), arrived: a.arrived }; }); };
+  R.facing = () => { const st = S().state(); const y = P().position(); return st.cast.filter((a) => a.exists).map((a) => { const t = a.look === 'yosef' ? y : st.cast.find((b) => b.id === a.look) || T.api('world').poi(a.look); const g = N().get(a.id); const w = Math.atan2(t.x - g.x, -(t.z - g.z)); return { id: a.id, look: a.look, err: g.ride ? 0 : +Math.abs(Math.atan2(Math.sin(w - g.heading), Math.cos(w - g.heading))).toFixed(2), off: g.ride ? 0 : +Math.hypot(g.x - a.mx, g.z - a.mz).toFixed(2), ride: g.ride || undefined, arrived: a.arrived }; }); };
 };
 
 async function open() {

@@ -563,7 +563,7 @@ export function createScenes(host) {
       c.fov = clamp(c.fov / k, c.fov, 62);
       s -= 3;
     }
-    if (kind !== 'prop' && kind !== 'pan' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
+    if (kind !== 'prop' && kind !== 'pan' && kind !== 'cabin' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
     // מי שלא בסצנה ועוד לא זז — לא חוסם את הפנים
     for (const e of S.extras) {
       const m = !e.gone && subject(main, sB);
@@ -660,7 +660,12 @@ export function createScenes(host) {
     const nx = -S.uz * sd, nz = S.ux * sd; // נורמל הצד של הסצנה
     const turn = Math.sin(phi + Math.PI / 2) * nx - Math.cos(phi + Math.PI / 2) * nz >= 0 ? 1 : -1;
     const hv = (f) => Math.tan((f * Math.PI) / 360) * asp;
-    if (kind === 'two') {
+    if (S.inCar && A.car && (!L0 || L0.car) && kind !== 'prop' && kind !== 'pan' && kind !== 'follow') {
+      // שניהם יושבים ברכב: מלפנים דרך השמשה — שניהם יחד, או עדשה ארוכה על מי שמדבר
+      const v = S.cars.find((q) => q.vid === S.inCar), one = kind === 'close', h = v ? Math.atan2(v.s, v.c) : S.oh, L = (v ? v.hl : 2.3) + 1.5;
+      const mx = one ? ax : (ax + bx) / 2, mz = one ? az : (az + bz) / 2;
+      for (const o of [0.3, -0.3, 0.55, -0.55, 0.1]) { setCam(CT, mx, ay - 0.1, mz, h + o * (one ? 1 : 0.8), L, ay + 0.42, one ? 17 : 27); keep(rate(CT, spk, 'cabin') - Math.abs(o) * 0.5); }
+    } else if (kind === 'two') {
       const f = 34, mx = (ax + bx) / 2, mz = (az + bz) / 2, my = Math.min(ay, by) * 0.5 + Math.max(ay, by) * 0.5;
       const L = clamp((D / 2 + 0.72) / hv(f), 2.4, 7);
       for (let i = 0; i < V_TWO.length; i++) for (let k = 0; k < 2; k++) {
