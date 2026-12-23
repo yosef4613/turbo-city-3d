@@ -401,6 +401,8 @@ export default function create() {
     skytower: () => (lm && lm.skytower) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
+    // בית הכנסת הגדול (city/synagogue): inside(), enter(), exit(), door(), curb(), inLot(x, z), info() — או null
+    synagogue: () => (lm && lm.synagogue) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1159,6 +1161,7 @@ export default function create() {
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);

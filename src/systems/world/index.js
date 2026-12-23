@@ -5,6 +5,7 @@
 //
 // עדכון רמות הפירוט: בתוך updateMatrixWorld של הקבוצה שלנו — כלומר בתוך renderer.render, אחרי שהמצלמה כבר
 // במקומה הסופי לפריים (גם עקיפת המצלמה של render), ולפני הסינון והציור. כך גם הפריים הראשון אחרי קפיצה מדויק.
+import { applySite } from '../city/synagogue/layout.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -242,7 +243,7 @@ export default function create() {
     async init(c) {
       ctx = c;
       const t0 = performance.now();
-      world = await ctx.data.parts('world/world');
+      world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];
