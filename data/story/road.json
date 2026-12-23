@@ -131,7 +131,11 @@
    {"at": 0.05, "kind": "scene", "lines": [{"id": "m13.r1", "char": "yoni", "text": "איפה הוא? איפה?"}, {"id": "m13.r2", "char": "yosef", "text": "מאחור. אל תסתובב."}, {"id": "m13.r3", "char": "yoni", "text": "אני לא מסתובב. אני מתמתח."}], "if": {"yoni": true}, "phase": "mini_spy"},
    {"at": 0.26, "kind": "call", "lines": [{"id": "m13.r4", "char": "shabtai", "text": "אני רואה אתכם במצלמות של העירייה. הוא נשאר ארבעים ושניים מטר אחריך. בכל פנייה."}, {"id": "m13.r5", "char": "yosef", "text": "נהג טוב."}, {"id": "m13.r6", "char": "shabtai", "text": "זה לא נהג. זה סרגל."}], "phase": "mini_spy"},
    {"at": 0.45, "kind": "scene", "lines": [{"id": "m13.r7", "char": "yoni", "text": "אם נעצור לקנות פלאפל, גם הוא יעצור?"}, {"id": "m13.r8", "char": "yosef", "text": "כן."}, {"id": "m13.r9", "char": "yoni", "text": "ויאכל אותו לבד, באוטו?"}, {"id": "m13.r10", "char": "yosef", "text": "כן."}, {"id": "m13.r11", "char": "yoni", "text": "קצת עצוב לי עליו."}], "if": {"yoni": true}, "phase": "mini_spy"},
-   {"at": 0.62, "kind": "call", "lines": [{"id": "m13.r12", "char": "rivi", "text": "הוא מרח בוץ על לוחית המספר. בכל שאר הרכב אין טיפה. אפילו להתחפש אנשים לא יודעים כמו שצריך."}], "phase": "mini_spy"}
+   {"at": 0.62, "kind": "call", "lines": [{"id": "m13.r12", "char": "rivi", "text": "הוא מרח בוץ על לוחית המספר. בכל שאר הרכב אין טיפה. אפילו להתחפש אנשים לא יודעים כמו שצריך."}], "phase": "mini_spy"},
+   {"sec": 11, "kind": "scene", "lines": [{"id": "m13.r13", "char": "yoni", "text": "רגע, עכשיו אנחנו עוקבים אחריו?!"}, {"id": "m13.r14", "char": "yosef", "text": "הוא התחיל."}], "if": {"yoni": true}, "phase": "mini_flee"},
+   {"sec": 33, "kind": "scene", "lines": [{"id": "m13.r15", "char": "yoni", "text": "הוא לא מאותת! גם עוקב אחרי אנשים, וגם לא מאותת!"}], "if": {"yoni": true}, "phase": "mini_flee"},
+   {"sec": 60, "kind": "scene", "lines": [{"id": "m13.r16", "char": "yoni", "text": "ואם נתפוס אותו, מה שואלים?"}, {"id": "m13.r17", "char": "yosef", "text": "לאן הוא ממהר."}], "if": {"yoni": true}, "phase": "mini_flee"},
+   {"sec": 88, "kind": "scene", "lines": [{"id": "m13.r18", "char": "yoni", "text": "עוד סמטה! מי בנה את העיר הזאת, מישהו שאיבד משהו?"}], "if": {"yoni": true}, "phase": "mini_flee"}
   ]},
   "m14.s1": {"beats": [
    {"at": 0.03, "kind": "call", "lines": [{"id": "crew.shmuel.26", "char": "shmuel", "text": "שמעתי שמישהו נסע אחריך בסמטאות. אתה בסדר? אם הוא חוזר — תגיד לו שיש לי אף אדום, ואני לא מפחד להשתמש בו."}]},
