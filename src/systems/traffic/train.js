@@ -283,8 +283,16 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
     T.s = P.wrap(st.s - T.dir * dist); T.v = 10; T.dwell = 0; T.at = null; T.door = 0; T.next = i; T.waitFor = null; showNext(T);
     return dist / 12;
   }
+  // הרכבת יוצאת מהתחנה עכשיו: זו שעומדת בה, ואם אין — רכבת רחוקה עוברת אליה
+  function leave(id) {
+    const st = stations.find((q) => q.id === id); if (!st) return false;
+    const at = trains.find((T) => T.at === st && T.dwell > 0); if (at) { at.dwell = Math.min(at.dwell, 1.2); return true; }
+    const c = {}, T = trains.slice().sort((a, b) => { const f = (q) => { P.at(q.s, c); return (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2; }; return f(b) - f(a); })[0];
+    T.s = P.wrap(st.s + T.dir * 6); T.v = 2; T.dwell = 0; T.at = null; T.door = 0; T.next = nextIdx(T.s, T.dir); T.waitFor = null; showNext(T);
+    return true;
+  }
   return {
-    call,
+    call, leave,
     trains, stations, path: P, freight, near,
     update: updateAll, place: placeAll,
     count: () => trains.length,

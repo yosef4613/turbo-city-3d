@@ -33,6 +33,7 @@ export function forge() {
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
       return put(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, c);
     },
+    geo: (g, x, y, z, c, o) => put(g, x, y, z, c, o),
     mesh() { const g = mergeGeometries(L, false); for (const x of L) x.dispose(); const me = new THREE.Mesh(g, mat()); me.userData.geo = g; return me; },
   };
   return F;
@@ -46,7 +47,7 @@ const board = (w, h, px, draw, o) => plane(w, h, canvasTex(px, Math.round((px * 
 
 // ---------- הספר שחזר ----------
 // כריכת עור עם פינות פליז. open: true — פתוח בעמוד השמות; write(n) — כמה שורות כתובות (0–8)
-const NAMES = ['יהודה', 'שמעון', 'אליהו', 'ברוך', 'יעקב', 'משה', 'אהרן', 'נתנאל'];
+const NAMES = ['יהודה', 'שמעון', 'אליהו', 'ברוך', 'יעקב', 'אהרן', 'שלמה', 'נתנאל'];
 registerProp('old_book', (o = {}) => {
   if (!o.open) {
     const m = forge().box(0.3, 0.012, 0.22, 0, 0.006, 0, '#5c2f1c').box(0.285, 0.05, 0.205, 0.004, 0.036, 0, '#e2d2a6').box(0.3, 0.012, 0.22, 0, 0.066, 0, '#6a3820').box(0.016, 0.066, 0.22, -0.15, 0.036, 0, '#4a2415')
@@ -63,6 +64,10 @@ registerProp('old_book', (o = {}) => {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const draw = () => {
     const g = cv.getContext('2d'); g.fillStyle = '#efe2bd'; g.fillRect(0, 0, 512, 384);
+    if (o.fine) { // העמוד האחרון: כתב קטן של ילד, למטה
+      g.save(); g.translate(256, 262); g.rotate(-0.025); text(g, 'אבד בשוק.', 0, -34, 34, '#4a2f1a', 500); text(g, 'חזר אחרי שבוע.', 6, 12, 34, '#4a2f1a', 500); text(g, 'אהרן, בן שתים־עשרה', -4, 60, 31, '#4a2f1a', 700); g.restore();
+      g.fillStyle = 'rgba(74,47,26,.14)'; g.beginPath(); g.arc(120, 96, 40, 0, TAU); g.arc(120, 96, 34, 0, TAU, true); g.fill(); tex.needsUpdate = true; return;
+    }
     for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(90,60,25,.35)'; g.fillRect(40, 62 + i * 41, 432, 2); if (i < n) { const part = Math.min(1, n - i); g.save(); g.beginPath(); g.rect(440 - 180 * part, i * 41, 180 * part + 72, 62); g.clip(); text(g, NAMES[i], 380 - (i % 3) * 14, 44 + i * 41, 27 + (i % 3) * 3, i === 7 ? '#16305e' : ['#3b2410', '#4a2f1a', '#2f2417'][i % 3], i % 2 ? 700 : 500); g.restore(); } if (i === 7 && n < 8) text(g, 'הערב', 110, 44 + i * 41, 20, '#7a4a24', 500); }
     tex.needsUpdate = true;
   };
@@ -77,9 +82,14 @@ registerProp('old_book', (o = {}) => {
 registerProp('book_table', (o = {}) => {
   const f = forge().box(0.86, 0.035, 0.52, 0, 0.76, 0, '#8a5f38').box(0.8, 0.07, 0.03, 0, 0.71, 0.2, '#6d4826').box(0.8, 0.07, 0.03, 0, 0.71, -0.2, '#6d4826');
   for (const x of [-0.37, 0.37]) for (const z of [-0.2, 0.2]) f.box(0.045, 0.74, 0.045, x, 0.37, z, '#6d4826');
-  if (o.ink) f.box(0.05, 0.05, 0.05, -0.34, 0.80, -0.12, '#1d2740').box(0.012, 0.012, 0.17, 0.34, 0.785, 0.02, '#20242c').box(0.013, 0.013, 0.03, 0.34, 0.785, -0.08, '#c8a24a');
-  const p = wrap(f.mesh(), [0.86, 0.82, 0.52]), b = makeProp('old_book', { open: true, write: o.write ?? 7 });
-  b.group.position.y = 0.778; p.group.add(b.group); p.open = b.open; p.write = b.write; p.focus = { x: 0.15, y: 0.82, z: 0 };
+  if (o.ink) f.box(0.05, 0.05, 0.05, -0.36, 0.80, -0.16, '#1d2740');
+  const p = wrap(f.mesh(), [0.86, 0.82, 0.52]), b = makeProp('old_book', { open: true, write: o.write ?? 7, fine: o.fine });
+  b.group.position.y = 0.778; if (!o.empty) p.group.add(b.group); p.open = b.open; p.write = b.write;
+  if (o.ink) { // העט: שוכב ליד הספר, ובזמן הכתיבה הולך עם השורה השמינית
+    const pen = new THREE.Group(), m = forge().box(0.011, 0.15, 0.011, 0, 0.1, 0, '#20242c').box(0.012, 0.03, 0.012, 0, 0.17, 0, '#c8a24a').cyl(0.0055, 0.028, 0, 0.014, 0, '#c8a24a', { r2: 0.0055, seg: 6 }).mesh();
+    pen.add(m); p.group.add(pen); const lay = () => { pen.position.set(0.37, 0.787, 0.1); pen.rotation.set(-Math.PI / 2, 0, 0); }; lay();
+    p.open = (k) => { b.open(k); const q = (k - 0.12) / 0.8; if (q <= 0 || q >= 1) { lay(); return; } pen.position.set(0.15 + (0.86 - 0.36 * q - 0.5) * 0.27, 0.823 + 0.004 * Math.abs(Math.sin(k * 60)), 0.076); pen.rotation.set(0.5, 0, -0.55); };
+  } p.focus = { x: 0.15, y: 0.82, z: 0 };
   const d0 = p.dispose; p.dispose = () => { b.dispose(); d0(); };
   return p;
 });
@@ -121,6 +131,25 @@ export function bikeInto(f, x = 0, y = 0, z = 0, ry = 0, color = '#c9281f') {
   const tag = P(0.1, 0.4, 0.03); f.box(0.09, 0.06, 0.006, tag[0], tag[1], tag[2], '#fff4dc', { ry });
 }
 registerProp('kid_bike', (o = {}) => { const f = forge(); bikeInto(f, 0, 0, 0, 0, o.color); return wrap(f.mesh(), [1.0, 0.68, 0.4], { heavy: true }); });
+// ארגז נמוך שילד יושב עליו, ולידו תיק
+registerProp('kid_seat', () => { const f = forge().box(0.46, 0.32, 0.4, 0, 0.16, 0, '#9a7043'); for (const y of [0.05, 0.16, 0.27]) f.box(0.49, 0.07, 0.42, 0, y, 0, '#b98a54'); return wrap(f.mesh(), [0.49, 0.32, 0.42]); });
+// מטוס ישן על מעמד בכניסה לשדה התעופה: האף, תא הטייס ותחילת הגוף, חתוכים כמו במוזיאון
+registerProp('plane_nose', () => {
+  const f = forge(), R = 1.75, y = 3.1, W = '#eef1f3', B = '#1f4f8f';
+  f.cyl(R, 6.2, 0, y, -2.1, W, { rx: Math.PI / 2, seg: 30 });
+  { const g = new THREE.SphereGeometry(R, 30, 20); g.scale(1, 1, 1.45); f.geo(g, 0, y, 1, W); const t = new THREE.SphereGeometry(0.5, 16, 10); t.scale(1, 1, 0.5); f.geo(t, 0, y - 0.1, 3.36, '#3a4048'); }
+  for (const s of [-1, 1]) {
+    f.box(0.04, 0.34, 6.1, s * (R + 0.005), y - 0.1, -2.1, B);
+    for (let i = 0; i < 7; i++) f.box(0.05, 0.4, 0.27, s * (R - 0.02), y + 0.42, -0.3 - i * 0.72, '#26303c');
+    f.box(0.06, 1.7, 0.85, s * (R - 0.02), y + 0.12, 0.45, '#dfe4e8');
+    f.box(0.66, 0.46, 0.06, s * 0.36, y + 1.02, 3.0, '#1c2630', { rx: -0.95, ry: s * 0.3 }); f.box(0.06, 0.44, 0.7, s * 1.0, y + 0.98, 2.5, '#1c2630', { rz: s * 0.62, ry: s * -0.42 });
+  }
+  f.cyl(0.09, 1.3, 0, 1.05, 1.2, '#8d949b'); for (const s of [-1, 1]) f.cyl(0.36, 0.2, s * 0.2, 0.62, 1.2, '#17181a', { rz: Math.PI / 2, seg: 16 });
+  for (const z of [-3.6, -1.2]) { f.box(2.3, 0.18, 0.4, 0, 1.45, z, '#5b636b'); for (const s of [-1, 1]) f.box(0.18, 1.4, 0.3, s * 0.95, 0.72, z, '#5b636b'); }
+  f.box(4.4, 0.24, 9.4, 0, 0.12, -1, '#a9a59b');
+  f.cyl(R - 0.1, 0.1, 0, y, -5.16, '#4a5058', { rx: Math.PI / 2, seg: 28 });
+  const m = f.mesh(); m.scale.setScalar(1.25); return wrap(m, [5.5, 6.2, 11.7]);
+});
 // ארגז עץ ועליו הספר הסגור
 registerProp('book_crate', () => {
   const f = forge().box(0.62, 0.5, 0.46, 0, 0.25, 0, '#9a7043');

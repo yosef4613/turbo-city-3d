@@ -44,7 +44,7 @@ export const storyRiders = {
     const ids = [];
     const cast = castOf(s);
     cast.forEach((ch, i) => {
-      const id = 'rider_' + ch;
+      const id = s.keepRiders ? ch : 'rider_' + ch; // keepRiders: הדמות עצמה עולה, ונשארת ברכב בסוף (השלב הבא מוציא אותה)
       const kind = GENERIC[ch] || (i === 0 ? 'bochur' : 'father');
       const lk = look(kind, r) || look('bochur', r);
       const off = (i - (cast.length - 1) / 2) * 0.95;
@@ -108,6 +108,7 @@ export const storyRiders = {
   dropoff(M, s, st, E, dt) {
     const R = st.rd;
     if (!R || R.phase === 'done') return true;
+    if (s.keepRiders && R.phase === 'ride') { R.phase = 'done'; R.kept = true; return true; }
     if (R.phase === 'ride') {
       R.phase = 'alight'; R.t = 0;
       const v = R.vid && E.api('vehicles').get(R.vid);
@@ -122,6 +123,7 @@ export const storyRiders = {
   exit(M, s, st, E) {
     const R = st.rd;
     if (!R) return;
+    if (R.kept) { st.rd = null; return; }
     for (const q of R.ids) {
       const r = R.N.riding(q.id);
       if (r && r.phase !== 'in' && r.phase !== 'walk' && r.phase !== 'enter') continue; // כבר יורד / הולך — riders.js ממשיך ומעלים אותו

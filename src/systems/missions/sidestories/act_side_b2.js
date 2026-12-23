@@ -1,5 +1,6 @@
 // רגעים מצולמים לסיפורי הצד (מכונה 80):
 //   ss_page  — חפץ על שולחן, תקריב, ושורות. hold: שניות — מחזיקים F והחפץ מתקדם (כתיבה בספר). {at, prop, hold?, label?, cam?}
+//   ss_sleep — ילד שנרדם ברכב: מסתכלים עליו דרך החלון, ואז הוא יורד. {kid, who, from}
 //   ss_watch — מסתתרים ורואים מהצד: דמות יוצאת אל נקודה ומדברת, ואז הילד שליד יוסף הולך אליה. {at, spot, who, from, kid, box?: הארגז עם הספר, back?: כמה שורות אחרונות אצל יוסף}
 import { REAL, D, fwdX, fwdZ, createCam, lockPlayer, npcPath } from '../actions/ch34_kit.js';
 import { makeProp } from '../actions/props.js';
@@ -17,6 +18,8 @@ const ss_page = {
     st.p = p; p.group.position.set(s.at.x, y, s.at.z); p.group.rotation.y = -h + Math.PI; E.api('render').add(p.group);
     st.f = p.focus || { x: 0, y: 0.85, z: 0 }; st.y = y; st.k = 0; st.req = { foot: true }; st.phase = 'go'; st.t = 0;
     st.pt = { x: s.at.x + fwdX(h) * 0.95, z: s.at.z + fwdZ(h) * 0.95 };
+    // who: מי שעומד ליד השולחן בזמן הזה (נשאר גם לסצנה שאחרי)
+    const n = N(E); if (n) for (const q of s.who || []) { if (n.get(q.char)) n.despawn(q.char); n.spawn(q.char, { x: q.x, z: q.z, heading: Math.atan2(s.at.x - q.x, -(s.at.z - q.z)) }); n.lookAt(q.char, s.at.x, y + 0.85, s.at.z); }
     if (!s.hold && D(E.pos(), s.at) < 9) ss_page.start(M, s, st, E);
   },
   // הקורא עומד בצד שאליו פונה h, והמצלמה מעל הכתף שלו
@@ -45,7 +48,7 @@ const ss_page = {
     if (st.k >= 1) ss_page.start(M, s, st, E);
     return null;
   },
-  exit(M, s, st, E) { lockPlayer(E, false); if (st.cam) st.cam.end(); if (st.p) { st.p.group.removeFromParent(); st.p.dispose(); st.p = null; } },
+  exit(M, s, st, E) { lockPlayer(E, false); if (st.cam) st.cam.end(); if (st.p) { st.p.group.removeFromParent(); st.p.dispose(); st.p = null; } if (st.phase !== 'say') { const n = N(E); if (n) for (const q of s.who || []) n.despawn(q.char); } },
   manual(M, s, st, E, name) { if (name !== 'ss-go' || st.phase === 'say') return false; st.k = 1; if (st.p.open) st.p.open(1); ss_page.start(M, s, st, E); return true; },
   wantsInteract: () => true,
   target: (M, s, st) => (st.phase === 'go' ? { x: st.pt.x, z: st.pt.z, radius: 2, label: s.where || '' } : null),
@@ -72,7 +75,7 @@ const ss_watch = {
   view(s, st, E, close) {
     const g = N(E) && N(E).get(s.who), w = s.view || s.at, y = REAL.groundY(E, w.x, w.z), L = D(w, s.spot) || 1, ux = (s.spot.x - w.x) / L, uz = (s.spot.z - w.z) / L;
     if (!close) return { x: w.x - ux * 1.6, y: y + 2.7, z: w.z - uz * 1.6, lx: s.spot.x, ly: y + 1, lz: s.spot.z, fov: 38 };
-    const q = g || s.spot, b = s.box || q, mx = (q.x + b.x) / 2, mz = (q.z + b.z) / 2; return { x: mx - ux * 2.6 - uz * 0.5, y: y + 1.75, z: mz - uz * 2.6 + ux * 0.5, lx: mx, ly: y + (s.box ? 1.05 : 1.32), lz: mz, fov: 44 };
+    const q = g || s.spot, b = s.box || q, mx = (q.x + b.x) / 2, mz = (q.z + b.z) / 2; return { x: mx - ux * 2.4 + uz * 1.5, y: y + 1.7, z: mz - uz * 2.4 - ux * 1.5, lx: mx, ly: y + (s.box ? 1.05 : 1.32), lz: mz, fov: 44 };
   },
   tick(M, s, st, E, dt) {
     st.t += dt; if (st.cam) st.cam.tick(dt);
@@ -117,4 +120,46 @@ registerMark('kid_ride', {
   off(E, w, h) { const n = N(E); if (n && n.get(h.id)) n.despawn(h.id); E.api('render').remove(h.p.group); h.p.dispose(); },
 });
 
-export const HANDLERS = { ss_page, ss_watch };
+// ילד שנרדם ברכב: מי שמחכה ניגש לחלון, מסתכלים פנימה, ורק אז הוא מתעורר ויורד. {kid, who, from, lines}
+const ss_sleep = {
+  enter(M, s, st, E) {
+    const n = N(E), p = E.pos(), r = n && n.riding(s.kid); st.t = 0; st.phase = 'come'; st.fin = false;
+    if (!n || !r || !p.vid) { st.phase = 'out'; return; }
+    lockPlayer(E, true); const v = E.api('vehicles').get(p.vid), h = v.heading, g = n.get(s.kid), rx = Math.cos(h), rz = Math.sin(h), side = (g.x - v.x) * rx + (g.z - v.z) * rz >= 0 ? 1 : -1;
+    st.o = { x: rx * side, z: rz * side, fx: fwdX(h), fz: fwdZ(h) }; st.k = g; st.y = REAL.groundY(E, v.x, v.z); st.v = v;
+    if (n.get(s.who)) n.despawn(s.who); n.spawn(s.who, { x: s.from.x, z: s.from.z, heading: Math.atan2(v.x - s.from.x, -(v.z - s.from.z)) });
+    const o = st.o, d = (v.x - s.from.x) * o.x + (v.z - s.from.z) * o.z, w = { x: g.x + o.x * 1.25 - o.fx * 0.35, z: g.z + o.z * 1.25 - o.fz * 0.35 };
+    // בא מהצד השני — עוקף את הרכב מאחור
+    st.w = npcPath(E, s.who, d > 0 ? [{ x: v.x - o.x * 1.9 - o.fx * 3.4, z: v.z - o.z * 1.9 - o.fz * 3.4 }, { x: v.x + o.x * 1.9 - o.fx * 3.4, z: v.z + o.z * 1.9 - o.fz * 3.4 }, w] : [w], { speed: 1.35 });
+    st.cam = createCam(E); st.cam.hold({ x: g.x + o.x * 4.4 + o.fx * 2.4, y: st.y + 1.75, z: g.z + o.z * 4.4 + o.fz * 2.4, lx: g.x + o.x * 0.5, ly: st.y + 1.05, lz: g.z + o.z * 0.5, fov: 42 });
+  },
+  nod(st, E, s) { const n = N(E), g = n && n.get(s.kid); if (g) n.lookAt(s.kid, g.x + st.o.fx * 0.35 + st.o.x * 0.25, st.y + 0.15, g.z + st.o.fz * 0.35 + st.o.z * 0.25); },
+  tick(M, s, st, E, dt) {
+    st.t += dt; if (st.cam) st.cam.tick(dt); const n = N(E);
+    if (st.phase === 'come') {
+      ss_sleep.nod(st, E, s);
+      if (st.t > 9 || (st.t > 1.2 && (!st.w || st.w.done()))) {
+        st.phase = 'say'; if (st.w) st.w.stop(); const g = n.get(s.kid) || st.k, o = st.o; n.lookAt(s.who, g.x, null, g.z);
+        st.cam.go({ x: g.x + o.x * 1.7 + o.fx * 1.15, y: st.y + 1.5, z: g.z + o.z * 1.7 + o.fz * 1.15, lx: g.x, ly: st.y + 0.92, lz: g.z, fov: 40 }, { x: g.x + o.x * 1.45 + o.fx * 1.0, y: st.y + 1.42, z: g.z + o.z * 1.45 + o.fz * 1.0, lx: g.x, ly: st.y + 0.92, lz: g.z, fov: 36 }, 9);
+        say(M, E, (s.lines || []).filter(passes), () => { st.fin = true; });
+      }
+    } else if (st.phase === 'say') { ss_sleep.nod(st, E, s); if (st.fin) st.phase = 'out'; }
+    else if (st.phase === 'out') { st.phase = 'gone'; st.t = 0; if (n && n.riding(s.kid)) n.alight(s.kid, { stay: true, despawn: false }); if (st.cam) { st.cam.end(); st.cam = null; } lockPlayer(E, false); }
+    else if (st.t > 1.4) return 'done';
+    return null;
+  },
+  exit(M, s, st, E) { lockPlayer(E, false); if (st.cam) st.cam.end(); if (st.w && st.w.stop) st.w.stop(); },
+  target: () => null,
+  objective: () => 'שקט… הוא ישן',
+};
+// ילד יושב ומחכה (עד שמדברים איתו): ארגז קטן והילד עליו. {who}
+registerMark('sit_kid', {
+  on(E, w, pt) {
+    const n = N(E), p = makeProp('kid_seat', {}); p.group.position.set(pt.x, pt.y, pt.z); p.group.rotation.y = Math.PI - pt.h; E.api('render').add(p.group);
+    if (n) { if (n.get(w.who)) n.despawn(w.who); n.spawn(w.who, { x: pt.x, z: pt.z, y: pt.y, heading: pt.h, state: 'sit' }); }
+    return { p, id: w.who };
+  },
+  off(E, w, h) { const n = N(E); if (n && n.get(h.id) && n.get(h.id).state === 'sit') n.despawn(h.id); E.api('render').remove(h.p.group); h.p.dispose(); },
+});
+
+export const HANDLERS = { ss_page, ss_watch, ss_sleep };
