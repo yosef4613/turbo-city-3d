@@ -396,7 +396,7 @@ export function handlerOf(build, color) {
       if (!t) return s.objective;
       if (R.choosing) return 'בחר תשובה: 1, 2, 3';
       if (t.hold) return t.h.holding ? `${val(t.hold.label, R)}…` : R.near ? R.why || `F — החזק: ${val(t.hold.label, R)}` : val(t.go, R) || s.objective;
-      if (t.k >= 0 || t.busy) return val(t.now, R) || M.def.title; // הפעולה כבר קורית
+      if (t.f && (t.k >= 0 || t.busy)) return val(t.now, R) || M.def.title; // הפעולה כבר קורית
       if (t.f && R.near) return R.why || 'F — ' + val(t.f, R);
       if (t.park && R.near) return R.turn ? 'אתה במקום — סובב את הרכב לכיוון החץ הצהוב' : 'עצור כאן';
       return val(t.go, R) || s.objective;
