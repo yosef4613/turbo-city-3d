@@ -37,7 +37,7 @@ export function towJob(J) {
   return {
     ...base, start: { at: 'garage_turbo' }, intro: { kind: 'call', lines: v.intro || [] },
     steps: [{ id: 'job.tow.s1', type: 'tow', vehicle: 'tow_truck', interact: true, pickup: p, dropoff: 'garage_turbo', maxDamage: t.maxDamage || 50, time, radius: 16,
-      car: v.car || null, color: v.color || null, owner: v.owner !== false, fx: v.fx || null, ditch: !!v.ditch, inLane: !!v.inLane, ride: v.ride || null, failTime: failOf('time'), failDamage: failOf('damage'),
+      car: v.car || null, color: v.color || null, owner: v.owner !== false, fx: v.fx || null, ditch: !!v.ditch, inLane: !!v.inLane, rideSay: v.ride || null, failTime: failOf('time'), failDamage: failOf('damage'),
       objective: `סע אל הרכב התקוע${where ? ' — ' + where : ''}, חבר אותו וגרור למוסך` }],
     reward: { money: expectedPay(E, 'tow', { distance: Math.round(d), timeLimit: time }, t.reward.base + t.reward.perMeter * d) },
     quote: { distance: Math.round(d), timeLimit: time, dropoff: 'garage_turbo' },
@@ -352,7 +352,7 @@ export const tow = {
       tow.feel(M, E, st, tv, dt);
       // הלקוח (או מי שהזמין) אומר משהו בדרך — פעם אחת
       st.towT = (st.towT || 0) + dt;
-      if (s.ride && !st.rideSaid && st.towT > 10 && !E.busy(M)) { st.rideSaid = true; E.say(M, { kind: s.owner === false || s.ride[0].char === 'rivi' ? 'call' : 'scene', lines: s.ride }); }
+      if (s.rideSay && !st.rideSaid && st.towT > 10 && !E.busy(M)) { st.rideSaid = true; E.say(M, { kind: s.owner === false || s.rideSay[0].char === 'rivi' ? 'call' : 'scene', lines: s.rideSay }); }
       const maxD = s.maxDamage ?? 50;
       if (100 - st.cond > maxD) { E.notify('הרכב הנגרר נפגע קשה מדי', { kind: 'warn' }); if (s.failDamage) M.def.fail = { kind: 'call', lines: s.failDamage }; return { fail: 'damage' }; }
       const atDrop = st.drop && D(tv, st.drop) <= (s.radius || 16) && tv.kmh < 4;

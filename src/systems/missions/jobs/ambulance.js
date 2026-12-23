@@ -57,7 +57,7 @@ export function ambulanceJob(J) {
     timeT += time;
     const key = String(vv.id || '').slice(-2);
     steps.push({ id: `job.ambulance.s${i + 1}`, type: 'ambulance', vehicle: 'ambulance', pickup: p, dropoff: 'hospital', time, call: i + 1, calls: n, dist: Math.round(d),
-      patient: vv.patient || PATIENT[key] || CYCLE[i % CYCLE.length], prop: vv.prop || null, medic, ride: vv.ride || null, doneSay: vv.done || null, failSay2: vv.fail || null, roughSay: J.rough || null,
+      patient: vv.patient || PATIENT[key] || CYCLE[i % CYCLE.length], prop: vv.prop || null, medic, rideSay: vv.ride || null, doneSay: vv.done || null, failSay2: vv.fail || null, roughSay: J.rough || null,
       objective: `קריאה ${i + 1} מתוך ${n}: סע אל הפצוע${p.name ? ' — ' + p.name : ''}`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
   }
   return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: expectedPay(E, 'ambulance', { distance: distT, timeLimit: timeT }, pay) }, payBonus: (t.reward && t.reward.gentleBonus) || 0,
@@ -319,7 +319,7 @@ export const ambulance = {
       if (left <= 0) { E.notify('איחרנו — צוות אחר לקח אותו מאיתנו בדרך', { kind: 'warn' }); return { fail: 'time' }; }
       if (av) ambulance.feel(M, s, st, E, av, dt);
       // הפצוע (או שמואל) אומר משהו בדרך — פעם אחת, אחרי 9 שנ'
-      if (s.ride && !st.rideSaid && M.t - st.t0 > 9 && !E.busy(M)) { st.rideSaid = true; E.say(M, { kind: 'scene', lines: s.ride }); }
+      if (s.rideSay && !st.rideSaid && M.t - st.t0 > 9 && !E.busy(M)) { st.rideSaid = true; E.say(M, { kind: 'scene', lines: s.rideSay }); }
       if (st.cond <= 20) { E.notify('מצב הפצוע הידרדר — ניידת טיפול נמרץ לקחה אותו', { kind: 'warn' }); if (s.roughSay) M.def.fail = { kind: 'radio', lines: s.roughSay }; return { fail: 'fail' }; }
       if (av && st.drop && D(av, st.drop) <= 12 && av.kmh < 3) {
         st.phase = 'unload'; st.ut = 0; st.loadPos = { x: av.x, z: av.z }; st.leftAt = left;
