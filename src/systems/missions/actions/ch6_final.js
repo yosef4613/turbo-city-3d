@@ -265,6 +265,8 @@ function raceStage(k) {
       const p = E.pos();
       if (st.phase === 'gather') {
         decor(dt);
+        // גדעון ושוקי כבר על המדרכה כשמגיעים (הבנייה של דמות יקרה — אחת בצעד, ולא ברגע שהסצנה מתחילה)
+        if (!quick && s.opening && D(p, st.start) < 120) { const at = { x: st.start.x, z: st.start.z, h: st.start.heading }; if (!S.sh) { S.sh = true; k.npc('shuki', { ...rel(at, 5.0, 4.6), h: at.h + Math.PI - 0.5 }); } else if (!S.gd) { S.gd = true; k.npc('gideon', { ...rel(at, -6.0, 3), h: at.h + Math.PI / 2 }); } }
         // "נסה שוב": ישר על הקו
         if (quick && p.vid && !S.jump && E.inRole(M, s.vehicle) && D(p, st.start) < 600) { S.jump = true; P.teleport(st.start.x, st.start.z, st.start.heading); }
         return undefined;
@@ -404,6 +406,7 @@ function lightStage(k) {
   let L = null, hold = null, crowd = null, fin = null, credits = null, fw = null;
   function build() {
     L = lighthouseRoom(k);
+    if (E.flag('lighthouse_lit')) E.setFlag('lighthouse_lit', false); // נטען באמצע הסיום: מושכים את הידית שוב, והאור שוב נדלק
     L.gear(true); L.lever(0); L.spin(0); L.lamp(true); L.prints(false); L.wind(0.15);
     // שבתאי מחכה בפנים, ליד הידית — לא בדרך אליה. כל השאר נבנה דבר אחד בצעד
     k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) });

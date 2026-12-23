@@ -142,6 +142,17 @@ function routeVia(E, pts) {
   return out;
 }
 
+// המהירות המרבית לפי הפניות שבהמשך (בלימה מראש) — הנהג הפשוט מאט רק כשהוא כבר בפנייה, ובמהירות גבוהה יורד מהכביש
+function corner(pts, s, want) {
+  let v = want;
+  for (let d = 6; d <= 78; d += 9) {
+    const a = pointAlong(pts, s + d), b = pointAlong(pts, s + d + 13), t = Math.abs(wrap(b.heading - a.heading));
+    const c = t > 1.1 ? 7 : t > 0.6 ? 10.5 : t > 0.3 ? 16 : 99;
+    v = Math.min(v, Math.sqrt(c * c + 9 * Math.max(0, d - 4)));
+  }
+  return v;
+}
+
 // ---------- התיק הכחול של השטר ----------
 const CASE = '#1f3a5a';
 // תמיד במקום הגיוני: על המושב ליד הנהג כשנוסעים, ביד של יוסף כשהולכים
@@ -357,7 +368,7 @@ function chaser(k, def, route, lens, i, hooks) {
   const JOIN = runLengths(path)[2], drv = createDriver(path, { speed: 20 }), RUN = Math.hypot(jx - fx, jz - fz);
   const E = k.E, c = { state: 'wait', T: 0, vid: null, bump: 0, hits: 0, passed: false, jam: 0 };
   let pi = j.i;
-  c.spawn = () => { if (c.vid) return; E.api('traffic').clearArea((fx + jx) / 2, (fz + jz) / 2, RUN / 2 + 8); c.vid = k.car('mm_black_suv', { x: fx, z: fz, h: headingOf(jx - fx, jz - fz) }); };
+  c.spawn = () => { if (c.vid) return; E.api('traffic').clearArea((fx + jx) / 2, (fz + jz) / 2, RUN / 2 + 8); c.vid = k.car('mm_black_suv', { x: fx, z: fz, h: headingOf(jx - fx, jz - fz) }, { driver: 'ai' }); };
   c.drop = (why) => { if (c.state !== 'go') return; c.state = 'drop'; c.T = 0; hooks.drop(i, why); };
   c.hit = () => { if (c.state === 'go' && c.bump <= 0) { c.hits++; c.bump = 1.8; } };
   c.tick = (dt, ps) => {
@@ -366,7 +377,7 @@ function chaser(k, def, route, lens, i, hooks) {
     if (c.state === 'wait') {
       if (ps > j.s - 220) c.spawn();
       // יוצא בזמן כזה שיגיע לצומת כשתי שניות לפני יוסף
-      if (c.vid && ps > j.s - Math.max(9, vp) * (RUN / 9 + 2.4)) { c.state = 'go'; if (dist(p, { x: jx, z: jz }) > 55) E.api('traffic').clearArea(jx, jz, 16);  hooks.start(i); }
+      if (c.vid && ps > j.s - Math.max(15, vp) * (RUN / 9 + 2.4)) { c.state = 'go'; if (dist(p, { x: jx, z: jz }) > 55) E.api('traffic').clearArea(jx, jz, 16);  hooks.start(i); }
       return;
     }
     const v = k.vehicle(c.vid);
@@ -386,7 +397,7 @@ function chaser(k, def, route, lens, i, hooks) {
     const joined = me > JOIN - 4;
     if (joined && gap > 9) c.passed = true;
     const want = !joined ? 15 : c.bump > 0 ? Math.max(5, vp - 3) : gap > 40 ? vp + 9 : gap > 9 ? vp + 5 : gap > -8 ? vp + 1.5 : gap > -26 ? Math.max(6, vp * 0.78) : 6;
-    const out = drv.control(v, dt, clamp(want, 5, 25)), ctl = out.controls;
+    const out = drv.control(v, dt, corner(path, me, clamp(want, 5, 25))), ctl = out.controls;
     if (joined && Math.abs(wrap(v.heading - p.heading)) < 1) {
       let aim = null;
       if (gap <= -8 && gap > -34) {
@@ -477,14 +488,14 @@ function m26Drive(k) {
       }
       // ---- מהמטה אל הרחבה ----
       const pr = progressOn(r2, l2, p.x, p.z, i2, 16), home = dist(p, STOP); i2 = pr.i; s2 = Math.max(s2, pr.s);
-      while (way < WAY.length && (dist(p, WAY[way]) < WAY[way].r || home < 110)) { if (WAY[way].id === 'block') { talk('blocked'); k.note('הרחוב לכיכר סגור — עוקפים מצפון', { urgent: true }); } way++; k.sound('checkpoint'); k.dirty(); }
+      while (way < WAY.length && (dist(p, WAY[way]) < WAY[way].r || home < 70)) { if (WAY[way].id === 'block') { talk('blocked'); k.note('הרחוב לכיכר סגור — עוקפים מצפון', { urgent: true }); } way++; k.sound('checkpoint'); k.dirty(); }
       for (const c of suvs) { c.tick(dt, home < 90 ? -1e9 : s2); if (home < 150) c.drop('time'); }
       const u = s2 / L2;
       if (way >= 1 && u > 0.42) talk('gideon');
       if (u > 0.8) talk('pen');
       // הניידת מאחור: שומרת על כ-35 מ'
       const q = pdrv && k.vehicle(police);
-      if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3)); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
+      if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
       return home < 13 || dist(p, door) < 26 ? 'done' : 'hold';
     },
     target() {
@@ -786,7 +797,7 @@ function m27Fuel(k) {
       const r = path.length > 2 && runLengths(path)[path.length - 1] > 420 ? path : routeVia(E, [k.poi('gas_station_3'), poi]);
       lens = runLengths(r); L0 = lens[lens.length - 1];
       const s0 = r === path ? 95 : Math.max(0, L0 - 380), q = pointAlong(r, s0);
-      rv = k.car('mm_black_suv', { x: q.x, z: q.z, h: pointAlong(r, s0 + 2).heading });
+      rv = k.car('mm_black_suv', { x: q.x, z: q.z, h: pointAlong(r, s0 + 2).heading }, { driver: 'ai' });
       drv = createDriver(r, { speed: 17, startS: s0 });
     },
     interact() {
@@ -816,7 +827,7 @@ function m27Fuel(k) {
         const lead = drv.progress() - pr.s;
         if (left > 15) {
           const want = left < 260 ? (lead > 0 ? 11 : 14) : lead > 130 ? 11 : lead > 60 ? 15 : lead > -30 ? 19 : 22;
-          const o = drv.control(v, dt, want); k.V.setControls(rv, o.controls);
+          const o = drv.control(v, dt, corner(drv.pts, drv.progress(), want)); k.V.setControls(rv, o.controls);
           if (o.teleport && dist(p, v) > 60) k.V.teleport(rv, o.teleport);
           if (lead > 0 && dist(p, v) < 80 && d > 300) talk('jeep');
         } else {
@@ -1252,7 +1263,7 @@ function m27Lesson(k) {
   const pts = old ? [near, { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LOT, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH] : [near, { x: 1319, z: 2473 }, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH];
   const path = routeVia(E, pts), lens = runLengths(path), LEN = lens[lens.length - 1];
   const gates = GATES.filter((g) => old || g.x > 1400).map((g) => { const pr = progressOn(path, lens, g.x, g.z, 1, path.length), q = pointAlong(path, pr.s); return { ...g, x: q.x, z: q.z, h: q.heading, s: pr.s, W: g.road ? 7.6 : 4.2, state: 0, mesh: null }; });
-  let vid = null, drv = null, i1 = 1, ps = 0, gi = 0, wait = 0, missed = 0, end = null, fin = false, farSaid = false, go = false;
+  let vid = null, drv = null, i1 = 1, ps = 0, gi = 0, wait = 0, missed = 0, end = null, fin = false, farSaid = false, go = false, offT = 0;
   const said = new Set(), talk = (id, f) => { if (id && !said.has(id) && (say[id] || f)) { said.add(id); if (say[id]) E.say(M, say[id]); if (f) f(); } };
   // הקיצורים נראים בשטח: רחבת חניה עם סימוני חניה, ושביל חצץ לאורך הנהר
   const strips = [{ pts: LOT.slice(1), w: 8.5, c: '#4c5056', lot: true }, { pts: PARK.slice(1), w: 5.2, c: '#b7a88a' }];
@@ -1296,13 +1307,14 @@ function m27Lesson(k) {
       const h = E.tod(); if (h < 7 || h > 17.2) { try { E.api('core').setTime(16.4); } catch { /* */ } }
       st.phase = 'gather';
       const s0 = 34, q = pointAlong(path, s0);
-      vid = k.car('shuki_coupe', { ...rel({ x: q.x, z: q.z, h: q.heading }, 1.8, 0), h: q.heading });
+      vid = k.car('shuki_coupe', { ...rel({ x: q.x, z: q.z, h: q.heading }, 1.8, 0), h: q.heading }, { driver: 'ai' });
       drv = createDriver(path, { speed: 17, startS: s0 });
       k.npc('shuki', { x: q.x + 3, z: q.z, h: q.heading }); k.N.board('shuki', { vid, seat: 'driver', instant: true });
+      k.V.setUpgrades(vid, { engine: 3, brakes: 3, grip: 3 }); // הרכב שלו משופר — הוא זה שמוביל
     },
     tick(dt) {
       const p = k.pos(), v = k.vehicle(vid);
-      if (!v) { const q = drv.poseAt(drv.progress()); vid = k.car('shuki_coupe', { x: q.x, z: q.z, h: q.heading }); return 'hold'; }
+      if (!v) { const q = drv.poseAt(drv.progress()); vid = k.car('shuki_coupe', { x: q.x, z: q.z, h: q.heading }, { driver: 'ai' }); return 'hold'; }
       const me = p.vid && k.vehicle(p.vid); if (me && me.damage >= 0.999) return { fail: 'wrecked' };
       const d = dist(p, v), pr = progressOn(path, lens, p.x, p.z, i1, 26);
       if (pr.dist < 60) { i1 = pr.i; ps = Math.max(ps, pr.s); }
@@ -1318,13 +1330,17 @@ function m27Lesson(k) {
       }
       // שוקי: נוסע לפניך, מאט כשאתה רחוק, ועוצר כשפספסת שער
       const gap = drv.progress() - ps, home = LEN - drv.progress() < 6;
-      let want = missed ? 0 : gap > 75 ? 0 : gap > 50 ? 8 : gap < 14 ? 23 : 17.5;
+      let want = missed ? 0 : gap > 75 ? 0 : gap > 50 ? 8 : gap < 16 ? 30 : gap < 30 ? 26 : 18;
       if (g && !missed && drv.progress() > g.s + 45) want = 0;
       wait = want === 0 ? wait + dt : 0;
       if (wait > 7 && gap > 75 && !farSaid) { farSaid = true; talk('far'); }
-      const o = drv.control(v, dt, want);
+      const o = drv.control(v, dt, corner(path, drv.progress(), want));
+      // הודף מהמסלול (תנועה, מדרכה): אחרי רגע חוזר אליו
+      const at = pointAlong(path, drv.progress());
+      offT = dist(v, at) > 13 ? offT + dt : 0;
+      if (offT > 1.8 && d > 16) { offT = 0; o.teleport = { x: at.x, z: at.z, heading: at.heading }; }
       k.V.setControls(vid, home || want === 0 ? { brake: 1 } : o.controls);
-      if (o.teleport && d > 25) k.V.teleport(vid, o.teleport);
+      if (o.teleport && d > 16) k.V.teleport(vid, o.teleport);
       if (gi >= gates.length && !fin && dist(p, FINISH) < 11) {
         fin = true; st.phase = 'finish'; if (end) { end.flush(); end.crowd.cheer = 1; const C = end.crowd; end.after(9, () => { C.cheer = 0.35; }); }
         k.sound('cheer'); k.note('סיימת את השיעור!', { urgent: true }); k.after(3.2, () => { st.phase = 'end'; });
