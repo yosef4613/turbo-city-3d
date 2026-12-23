@@ -83,6 +83,8 @@ window.__solveMission = function solveMission(id, opts) {
       T.step(2);
       continue;
     }
+    // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
+    if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
     const tg = a.target;
     switch (a.type) {
       case 'talk':
