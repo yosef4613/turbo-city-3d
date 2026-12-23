@@ -208,7 +208,7 @@ registerProps({
     const flap = new THREE.Group(); flap.add(at(box(0.26, 0.05, 0.008, mat('#d9b04f', { m: 0.4, r: 0.4 })), 0, -0.02, 0)); g.add(at(flap, 0, y + 0.03, 0.262));
     const t = canvasTex(256, 128, (q, W, H) => { q.fillStyle = '#c4281f'; q.fillRect(0, 0, W, H); text(q, 'דואר', W / 2, H / 2 + 4, 84, '#fff3d6', 900); }), p = plane(0.26, 0.13, t, { r: 0.5, e: 0.2 }); g.add(at(p, 0, 0.86, 0.241));
     const lt = letterTex(), l = plane(0.2, 0.12, lt, { ds: true, r: 0.9, e: 0.12 }), L = new THREE.Group(); l.rotation.x = -Math.PI / 2 + 0.12; L.add(l); L.visible = false; g.add(L);
-    return { group: g, size: [0.54, 1.38, 0.54], height: 1.38, focus: { y, z: 0.27 }, open(k) { L.visible = k > 0.02 && k < 0.97; at(L, 0, y + 0.004 + 0.05 * (1 - k), 0.47 - 0.4 * ease(k)); flap.rotation.x = -1.15 * Math.sin(Math.min(1, k * 1.02) * Math.PI * 0.94); }, dispose: own(g) };
+    return { group: g, size: [0.54, 1.38, 0.54], height: 1.38, focus: { y, z: 0.27 }, open(k) { L.visible = k > 0.02 && k < 0.97; at(L, 0, y + 0.004 - 0.09 * (1 - ease(clamp(k * 1.6, 0, 1))), 0.68 - 0.61 * ease(k)); flap.rotation.x = -1.15 * Math.sin(Math.min(1, k * 1.02) * Math.PI * 0.94); }, dispose: own(g) };
   },
   // מגש עם שתי כוסות תה
   ss_tea: () => {
@@ -249,6 +249,7 @@ export const HOOKS = {
 
 // ---------- בתוך בית החולים: הדברים של הסיפור הם מוצקים, והקרוסלה שעל המדף מנגנת ----------
 let ctx = null, sub = null, tuneT = 0;
+const SEAT = { x: 2643.6, z: 1272.9 }; // הספסל שבחוץ (world בקובץ הסיפור)
 const DESK = { x: 4.0, z: -2.65, hw: 0.36, hd: 0.9, top: 0.8 }, BENCH = { x: -6.55, z: -18.75, hw: 0.36, hd: 1.18, top: 0.8 }, SHELF = { x: -4.1, z: -15.85, hw: 0.88, hd: 0.22, top: 1.1 };
 export const WORLD = {
   init(c) { ctx = c; registerTune(); },
@@ -258,6 +259,11 @@ export const WORLD = {
     if (!RM || !M || !M.isDone) return;
     const act = () => { const a = M.active && M.active(); return !!a && a.id === 'ss_suitcase'; }, done = () => M.isDone('ss_suitcase');
     if (!sub && RM.onEnter) sub = RM.onEnter('hospital', (R) => { if (!act() && !done()) return; for (const [si, b] of [[0, DESK], [1, BENCH], [1, SHELF]]) R.walker.addBox(si, { ...b, c: 1, s: 0 }); });
+    // פוגל שנשאר בטרמינל אחרי שהסיפור נגמר בבית החולים: דמות אחת בעולם, ולכן מפנים אותו כשאין מי שרואה — והסימן בונה אותו על הספסל
+    if (done() && M.flag('ss_suitcase.way') === 'desk') {
+      const N = K.npcOf({ api: ctx.api }), g = N && N.get('ss_fogel'), p = ctx.api('player').position();
+      if (g && Math.hypot(g.x - SEAT.x, g.z - SEAT.z) > 15 && p && Math.hypot(g.x - p.x, g.z - p.z) > 70) N.despawn('ss_fogel');
+    }
     if (RM.building() !== 'hospital' || !done() || RM.room() !== 'play') { tuneT = Math.min(tuneT, 1.5); return; }
     if ((tuneT -= dt) <= 0) { tuneT = 21; ctx.api('audio').play('ss_tune', { volume: 0.4 }); }
   },
