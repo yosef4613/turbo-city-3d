@@ -872,13 +872,23 @@
        "text": "אני רואה. אני בחלון."
       }
      ]
+    },
+    {
+     "at": 0.85,
+     "lines": [
+      {
+       "id": "ss_bus5.45",
+       "char": "ss_eliezerb",
+       "text": "עוד פנייה אחת. פה תמיד האטתי, שיראו את הים."
+      }
+     ]
     }
    ],
    "onDamage": {
     "kind": "scene",
     "lines": [
      {
-      "id": "ss_bus5.45",
+      "id": "ss_bus5.46",
       "char": "ss_zalmanp",
       "text": "הקפה! שמונה־עשרה!"
      }
@@ -914,7 +924,7 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_bus5.46",
+       "id": "ss_bus5.47",
        "char": "ss_eliezerb",
        "text": "אל תמהר שם מקדימה. מאחוריך יש קו חמש.",
        "note": "בקשר"
@@ -926,9 +936,21 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_bus5.47",
+       "id": "ss_bus5.48",
        "char": "ss_zalmanp",
        "text": "שלוש פניות ואף טיפה. זה לא אותו קו.",
+       "note": "בקשר"
+      }
+     ]
+    },
+    {
+     "at": 0.85,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_bus5.49",
+       "char": "ss_eliezerb",
+       "text": "עוד פנייה אחת. פה תמיד האטתי, שיראו את הים.",
        "note": "בקשר"
       }
      ]
@@ -1049,52 +1071,52 @@
    },
    "lines": [
     {
-     "id": "ss_bus5.48",
+     "id": "ss_bus5.50",
      "char": "ss_silent",
      "text": "תודה, אליעזר."
     },
     {
-     "id": "ss_bus5.49",
+     "id": "ss_bus5.51",
      "char": "ss_eliezerb",
      "text": "…עשרים שנה."
     },
     {
-     "id": "ss_bus5.50",
+     "id": "ss_bus5.52",
      "char": "ss_silent",
      "text": "עשרים שנה חשבתי איך להגיד את זה."
     },
     {
-     "id": "ss_bus5.51",
+     "id": "ss_bus5.53",
      "char": "ss_gavriel",
      "text": "האוטובוס הזה היה צריך להיות בחניה בשש."
     },
     {
-     "id": "ss_bus5.52",
+     "id": "ss_bus5.54",
      "char": "ss_eliezerb",
      "text": "המנהל. אני אסביר. לקחתי מפתח שלא…"
     },
     {
-     "id": "ss_bus5.53",
+     "id": "ss_bus5.55",
      "char": "ss_gavriel",
      "text": "ומי לדעתך השאיר אותו בפנים? שורה שלוש, מאחורי הנהג. שמונה שנים של בית ספר. פעם אחת חיכית לי בגשם."
     },
     {
-     "id": "ss_bus5.54",
+     "id": "ss_bus5.56",
      "char": "ss_eliezerb",
      "text": "גבי? עם התיק הענק?"
     },
     {
-     "id": "ss_bus5.55",
+     "id": "ss_bus5.57",
      "char": "ss_gavriel",
      "text": "עם התיק הענק. את הכובע תשאיר אצלך. את הקו אני עוד צריך."
     },
     {
-     "id": "ss_bus5.56",
+     "id": "ss_bus5.58",
      "char": "ss_bentzi",
      "text": "אז בחזור אני בחלון."
     },
     {
-     "id": "ss_bus5.57",
+     "id": "ss_bus5.59",
      "char": "ss_meir",
      "text": "רשמתי."
     }
@@ -1110,7 +1132,7 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_bus5.58",
+     "id": "ss_bus5.60",
      "char": "mordechai",
      "text": "עדכון ללוח האוטובוסים: קו חמש חזר. תחנה אחת, מול הים, כל אחר צהריים. זמן הגעה: בלי לחץ.",
      "note": "בשידור"
@@ -1222,7 +1244,7 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_bus5.59",
+     "id": "ss_bus5.61",
      "char": "ss_eliezerb",
      "text": "עולה? דלת קדמית. סתם. שב, הים לא בורח."
     }
@@ -1242,7 +1264,7 @@
    ],
    "say": [
     {
-     "id": "ss_bus5.60",
+     "id": "ss_bus5.62",
      "char": "ss_silent",
      "text": "שלום."
     }
