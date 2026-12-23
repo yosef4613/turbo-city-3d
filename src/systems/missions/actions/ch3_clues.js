@@ -16,8 +16,6 @@ const pose = (E, k) => REAL.setPose(E, k, k ? {} : { prop: null });
 const put = (E, x, z, h) => { try { E.api('player').teleport(x, z, h); } catch { /* */ } };
 const camObj = (E) => E.api('render').camera();
 const lineAt = (s, id) => linesOf(s, id);
-// תנועה ישרה בין שני שוטים בלי בדיקת קיר (מעל הגגות, כשהמטרה רחוקה)
-const fly = (a, b, sec) => (c) => c.track((k) => { const q = smooth(k), o = {}; for (const n of ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov']) o[n] = lerp(a[n], b[n], q); return o; }, sec);
 
 // דילוג על רוב הנסיעה (רק ברכב, ורק כשעוד רחוק): to — נקודה על הכביש בדרך
 function hop(E, to, tg) {
@@ -144,7 +142,7 @@ const ring = {
     lockPlayer(E, true); pose(E, 'work');
     REAL.act(M, s, E, 'inspect', { kind: 'stone_rose' });
     // מיוסף אל ראש המגדל: שם "צ" המוזהבת, ומשם יורדים אל הטבעת
-    st.cam = createCam(E);
+    st.cam = createCam(E, { hud: true });
     const g = gy(E, TOWER.x, TOWER.z), rx = rightX(VIEW), rz = rightZ(VIEW);
     const a = { x: STAND.x + fwdX(TOWER.h) * 2.4 + rx * 1.7, y: g + 1.25, z: STAND.z + fwdZ(TOWER.h) * 2.4 + rz * 1.7, lx: TOWER.x, ly: g + 5.2, lz: TOWER.z, fov: 62 };
     st.cam.track((k) => (k < 0.5 ? { ...a, ly: lerp(g + 3.2, g + 12.6, smooth(k * 2)), fov: lerp(62, 38, smooth(k * 2)) } : ringShot(E, 1 - (k - 0.5) * 2)), 3.1);
@@ -157,6 +155,7 @@ const ring = {
     sfx(E, 'clank', 0.9); sfx(E, 'place', 1);
     const g = gy(E, TOWER.x, TOWER.z), nw = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
     const N = REAL.npcOf(E); if (N) { try { N.gesture('ch3_baker', 'thanks', 4); } catch { /* */ } }
+    st.cam.end(); st.cam = createCam(E); // מכאן — סצנה
     st.seq = createSeq(E, M, [
       { min: 1.5, cam: (c) => c.go(ringShot(E, 0), ringShot(E, 0, 1), 1.3), tick: (dt, t) => { if (t > 0.9 && !st.b2) { st.b2 = 1; sfx(E, 'place', 1); } } },
       { // יוסף מתיישר ומביט לכיוון החץ; הפעמון מצלצל והיונים עפות לשם
@@ -166,7 +165,10 @@ const ring = {
       },
       { // מעל הגגות, צפונה־מערבה, עד המרינה
         lines: lineAt(s, 'm12.03'), kind: 'call', min: 4.6,
-        cam: fly({ x: TOWER.x + 11, y: g + 15, z: TOWER.z + 11, lx: TOWER.x - 30, ly: g + 11, lz: TOWER.z - 30, fov: 58 }, { x: TOWER.x - 40, y: g + 72, z: TOWER.z - 40, lx: 1080, ly: 0, lz: 1335, fov: 40 }, 5.2),
+        cam: (c) => c.track((k) => { // מתחיל בחץ (למטה בפריים), עולה ישר מעל המגדל, ואז קדימה — הים והמרינה מעל הגגות
+          const up = smooth(k * 1.45), fw = smooth((k - 0.42) / 0.58), q = smooth((k - 0.15) / 0.75), d = lerp(-3.4, 30, fw);
+          return { x: RING.x + nw.x * d, y: g + lerp(2.7, 36, up), z: RING.z + nw.z * d, lx: lerp(RING.x + nw.x * 4, PIER.posts[0], q), ly: lerp(g + 1.0, -6, q), lz: lerp(RING.z + nw.z * 4, PIER.postZ, q), fov: lerp(60, 36, smooth((k - 0.35) / 0.65)) };
+        }, 5.6),
       },
     ], { cam: st.cam });
     M.dirty = true;
@@ -453,7 +455,7 @@ const posts = {
     REAL.act(M, s, E, 'inspect', { kind: 'iron_plate' });
     put(E, x + 0.12, PIER.postZ + 0.86, -0.12);
     lockPlayer(E, true); pose(E, 'work');
-    st.cam = createCam(E);
+    st.cam = createCam(E, { hud: true });
     st.cam.go({ x: x + 1.5, y: PIER.deck + 1.75, z: PIER.postZ + 1.55, lx: x, ly: PIER.deck + 0.8, lz: PIER.postZ + 0.3, fov: 50 }, { x: x + 0.62, y: PIER.deck + 1.12, z: PIER.postZ + 1.12, lx: x + 0.02, ly: PIER.deck + 0.72, lz: PIER.postZ + 0.18, fov: 40 }, 1.6);
     M.dirty = true;
     return true;
@@ -461,6 +463,7 @@ const posts = {
   finish(M, s, st, E) {
     st.phase = 'end'; st.plate.draw(1); st.plate.mat.emissiveIntensity = E.api('render').isNight() ? 0.55 : 0.16;
     REAL.showBar(null); sfx(E, 'place', 0.8);
+    st.cam.end(); st.cam = createCam(E);
     const x = postX(PIER.ironIndex), y = PIER.deck, N = REAL.npcOf(E);
     if (N && N.get('nahum')) { if (st.path) st.path.stop(); N.spawn('nahum', { x: x + 1.75, z: PIER.postZ + 1.5, heading: headingOf(-1.75, -1.4) }); N.lookAt('nahum', x, y + 0.7, PIER.postZ); N.point('nahum', false); }
     st.seq = createSeq(E, M, [

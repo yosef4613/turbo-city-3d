@@ -3,7 +3,7 @@
 //                  מהירות, והקפיצה עצמה: מצלמה ליד הגלגל → הילוך איטי (core.setSimRate) מהצד אל מתחת לרכב → נחיתה, רעידה ואבק
 //   ch3_scope   — מכשיר המדידה בראש הגבעה: מסתכלים בקנה, מסובבים עד שהמגדלור הכבוי בצלב, ואז נפתח תא ובו הלוח החרוט
 // המצלמה של הקפיצה מחושבת בכל פריים מהמיקום המצויר (המאונטרפל) של הרכב — חלקה גם כשהסימולציה איטית.
-import { D, clamp, lerp, smooth, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, stage, sfx, REAL } from './ch34_kit.js';
+import { D, clamp, lerp, smooth, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, stage, cine, sfx, REAL } from './ch34_kit.js';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { SPEC } from '../../city/rockslide.js';
@@ -25,7 +25,7 @@ function styles() {
   const s = document.createElement('style'); s.id = 'tc-ch3-style';
   s.textContent = `.tc-ch3g{position:fixed;left:50%;bottom:15%;transform:translateX(-50%);z-index:30;width:min(440px,60vw);direction:rtl;font-family:${FONT};color:#f6f3ea;background:rgba(14,18,24,.78);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:9px 16px 11px;pointer-events:none;text-align:center}
 .tc-ch3g b{font-size:17px;font-weight:800}.tc-ch3g i{position:relative;direction:ltr;display:block;height:18px;border-radius:9px;margin-top:8px;overflow:hidden;background:#3a4048}.tc-ch3g u{position:absolute;top:0;bottom:0;right:0;background:linear-gradient(#5be38c,#2fae5e)}.tc-ch3g s{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55)}.tc-ch3g.ok{border-color:#4cd17b;background:rgba(12,48,28,.85)}
-.tc-ch3s{position:fixed;inset:0;z-index:27;background:#050608;pointer-events:none;opacity:0;overflow:hidden}.tc-ch3s .o{position:absolute;left:50%;top:50%;border-radius:50%;overflow:hidden;transform:translate(-50%,-50%);background:#9fb9c8}.tc-ch3s canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.tc-ch3s .v{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 70px 26px rgba(4,6,8,.92),inset 0 0 0 5px #0b0d10;background:radial-gradient(circle,rgba(255,240,200,.05) 40%,rgba(30,40,30,.25) 100%)}.tc-ch3s svg{position:absolute;inset:0;width:100%;height:100%}.tc-ch3s p{position:absolute;left:0;right:0;bottom:9%;margin:0;text-align:center;direction:rtl;font:700 15px ${FONT};color:#e9d7a4;text-shadow:0 1px 3px #000}`;
+.tc-ch3s{position:fixed;inset:0;z-index:0;background:#050608;pointer-events:none;opacity:0;overflow:hidden}.tc-ch3s .o{position:absolute;left:50%;top:50%;border-radius:50%;overflow:hidden;transform:translate(-50%,-50%);background:#9fb9c8}.tc-ch3s canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.tc-ch3s .v{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 6vmin 1.6vmin rgba(4,6,8,.85),inset 0 0 0 4px #0b0d10;background:radial-gradient(circle,rgba(255,240,200,.05) 40%,rgba(30,40,30,.25) 100%)}.tc-ch3s svg{position:absolute;inset:0;width:100%;height:100%}.tc-ch3s p{position:absolute;left:0;right:0;bottom:9%;margin:0;text-align:center;direction:rtl;font:700 15px ${FONT};color:#e9d7a4;text-shadow:0 1px 3px #000}`;
   document.head.appendChild(s);
 }
 function gauge(kmh, need) {
@@ -63,13 +63,13 @@ function calibrate(E, s, st) {
 // ---------- הקפיצה ----------
 // J.stage: '' → 'wheel' (המטרים האחרונים) → 'air' → 'land' (1.25 שנ') → ''
 function startCine(E, J, vid) {
-  J.stage = 'wheel'; J.vid = vid; J.t = 0; J.view = true; J.fix = null; J.lt = 0;
+  J.stage = 'wheel'; J.vid = vid; J.t = 0; J.view = true; cine(true); // מצב סצנה: פסים, בלי מד, מפה וכרטיס J.fix = null; J.lt = 0;
   J.dust = createDust(34);
   J.marks = E.api('render').scene().getObjectByName('missions-markers'); if (J.marks) J.marks.visible = false; // בלי עמוד האור בתמונה
   J.set = stage(E, 'jump'); J.set.root.add(J.dust.mesh);
   J.fx = addFx({ frame: (real) => frameCine(E, J, real) });
 }
-function endView(E, J) { if (J.view) { J.view = false; try { E.api('player').cameraCut(null); } catch { /* */ } } }
+function endView(E, J) { if (J.view) { J.view = false; cine(false); try { E.api('player').cameraCut(null); } catch { /* */ } } }
 function endCine(E, J) {
   if (!J || !J.stage) return;
   rate(E, 1);
@@ -94,9 +94,9 @@ function frameCine(E, J, real) {
     s = { x: c.x - A.x * bk + N.x * sd, y: c.y + 0.42 + b * 0.1, z: c.z - A.z * bk + N.z * sd, lx: c.x + A.x * 7 + N.x * 0.4, ly: c.y + 1.0, lz: c.z + A.z * 7 + N.z * 0.4, fov: 72 };
   } else if (J.stage === 'air') {
     // מהצד ומאחור (העיר והמפרץ ממול), ואל מתחת לרכב כשהסלעים כבר מאחור
-    const k = clamp(u / J.X), q = smooth(k), dn = smooth((u - ROCK_END + 1) / 9) * (1 - smooth((k - 0.82) / 0.18));
+    const k = clamp(u / J.X), q = smooth(k), dn = Math.exp(-(((u - ROCK_END - 6) / 3.4) ** 2)); // מתחת לרכב — חצי שנייה, ומיד חזרה אל הצד
     const bk = lerp(7.2, 1.2, q) - dn * 1.6, sd = lerp(5.6, 4.6, q) - dn * 2.6;
-    s = { x: c.x - A.x * bk + N.x * sd, y: c.y + lerp(0.1, 0.9, q) - dn * 2.6, z: c.z - A.z * bk + N.z * sd, lx: c.x + A.x * 0.9, ly: c.y + 0.55 + dn * 0.4, lz: c.z + A.z * 0.9, fov: lerp(52, 60, q) + dn * 10 };
+    s = { x: c.x - A.x * bk + N.x * sd, y: c.y + lerp(0.7, 1.5, q) - dn * 3.0, z: c.z - A.z * bk + N.z * sd, lx: c.x + A.x * 0.9, ly: c.y + 0.55 + dn * 0.4, lz: c.z + A.z * 0.9, fov: lerp(52, 60, q) + dn * 10 };
     const uC = along(s, L), floor = gy(E, s.x, s.z) + (uC > -1 && uC < ROCK_END ? 3.3 : 0.75);
     if (s.y < floor) s.y = floor;
   } else {
@@ -131,6 +131,7 @@ const jumpHook = {
   tick(M, s, st, E, dt) {
     const J = st.J; if (!J) return;
     const p = E.pos(), f = keyDown(E, 'action'), fHit = f && !J.f, need = calibrate(E, s, st); J.f = f;
+    st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
     if (J.intro) {
       if (J.seq.tick(dt) || (fHit && M.stepT > 0.5)) { J.seq.stop(); J.intro = false; lockPlayer(E, false); }
       return;
@@ -188,7 +189,7 @@ const jumpHook = {
   exit(M, s, st, E) {
     const J = st.J; gauge(null);
     if (!J) return;
-    s.minSpeed = J.min0;
+    s.minSpeed = J.min0; st.obj = null;
     if (J.intro) { J.seq.stop(); J.intro = false; lockPlayer(E, false); }
     endCine(E, J);
   },
@@ -249,7 +250,7 @@ function scopeUi(tod) {
   const v = document.createElement('div'); v.className = 'v'; o.appendChild(v);
   let t = ''; for (let i = -9; i <= 9; i++) if (i) t += `<path d="M${50 + i * 4.6} ${i % 3 ? 49 : 48}V${i % 3 ? 51 : 52}M${i % 3 ? 49 : 48} ${50 + i * 4.6}H${i % 3 ? 51 : 52}"/>`;
   o.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" fill="none" stroke="#14181c" stroke-width=".32"><path d="M2 50H46M54 50H98M50 2V46M50 54V98"/><circle cx="50" cy="50" r="6.5"/>${t}</svg>`);
-  document.body.appendChild(root);
+  const hud = document.getElementById('hud') || document.body; hud.insertBefore(root, hud.firstChild); // מתחת לשורת המטרה
   const svg = o.querySelector('svg'), p = root.querySelector('p');
   return {
     // az, el — מרכז הצלב; z — הגדלה; al — שקיפות
@@ -271,7 +272,7 @@ const turnHead = (st) => { const o = places().survey; if (o && o.head) o.head.ro
 const door = (k) => { const o = places().survey; if (o && o.door) o.door.rotation.y = -SCOPE_H + smooth(k) * 1.9; };
 const scope = {
   wantsInteract: () => true,
-  enter(M, s, st, E) { st.phase = 'walk'; st.req = null; st.az = AZ_R - 1; st.el = -0.5; st.t = 0; turnHead(st); door(0); st.cam = createCam(E); },
+  enter(M, s, st, E) { st.phase = 'walk'; st.req = null; st.az = AZ_R - 1; st.el = -0.5; st.t = 0; turnHead(st); door(0); st.cam = createCam(E, { hud: true }); },
   tick(M, s, st, E, dt) {
     st.t += dt;
     st.cam.tick(dt);
@@ -332,14 +333,16 @@ const scope = {
     const c = REAL.rt(E), t = makeProp((s.take && s.take.kind) || 'metal_plate', s.take || {});
     c.props.add(t); c.root.add(t.group);
     t.group.position.set(SURVEY.x - FX * 0.32, y - 0.25 + 0.66, SURVEY.z - FZ * 0.32); t.group.rotation.y = -(SCOPE_H + Math.PI);
+    t.group.traverse((o) => { if (o.material && o.material.emissive) { o.material.emissive.set('#8f9aa3'); o.material.emissiveIntensity = 0.35; } }); // נראה גם בצל התא
     const near = { x: dx - FX * 1.0 - RX * 0.75, y: y + 0.95, z: dz - FZ * 1.0 - RZ * 0.75, lx: dx, ly: y + 0.62, lz: dz, fov: 44 };
+    st.cam.end(); st.cam = createCam(E);
     st.seq = createSeq(E, M, [
       { min: 1.7, start: () => { sfx(E, 'clank', 1); sfx(E, 'doorOpen', 0.6); }, tick: (q, T) => door(T / 0.9), cam: (k) => k.go({ ...near, fov: 50 }, { ...near, x: near.x + FX * 0.25, z: near.z + FZ * 0.25, fov: 40 }, 2.4) },
       { min: 0.7, start: () => REAL.setPose(E, 'inspect', {}) },
       { // מוציא ומרים אל העיניים
         min: 2.8, lines: linesOf(s, 'm14.08'), kind: 'scene',
         start: () => { c.hand = t; REAL.setPose(E, 'carrySmall', { prop: t.group }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
-        cam: (k) => { const p = E.pos(), a = { x: p.x + FX * 0.75 + RX * 0.95, y: y + 1.55, z: p.z + FZ * 0.75 + RZ * 0.95, lx: p.x + FX * 0.25 + RX * 0.12, ly: y + 1.18, lz: p.z + FZ * 0.25 + RZ * 0.12, fov: 46 }; k.go(a, { ...a, x: a.x - RX * 0.35, z: a.z - RZ * 0.35, fov: 40 }, 5); },
+        cam: (k) => { const p = E.pos(), a = { x: p.x + FX * 0.95 + RX * 1.05, y: y + 1.6, z: p.z + FZ * 0.95 + RZ * 1.05, lx: p.x + FX * 0.2 + RX * 0.05, ly: y + 1.3, lz: p.z + FZ * 0.2 + RZ * 0.05, fov: 50 }; k.go(a, { ...a, x: a.x - RX * 0.3, z: a.z - RZ * 0.3, ly: a.ly - 0.08, fov: 42 }, 5); },
       },
       { // ומאחוריו — המפרץ והעיר
         min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call',
