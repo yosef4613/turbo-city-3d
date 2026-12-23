@@ -532,7 +532,7 @@ export function createTransit(E) {
         atlas.drawLogo(i, (c, x, y, w, h) => { const k = Math.min(w / r.w, h / r.h); c.drawImage(im, x + (w - r.w * k) / 2, y + (h - r.h * k) / 2, r.w * k, r.h * k); });
         logosN++;
       });
-    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; });
+    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; }).then(() => atlas.flush());
   }
   const PORTX = 1182; // קו העגינה מול רציף המכולות (שפת היבשה ב-x≈1196)
   function buildShips() {
@@ -925,6 +925,7 @@ export function createTransit(E) {
     night = n;
     for (let i = 0; i < mats.length; i++) { const m = mats[i]; if (m.userData.glow) { m.emissiveIntensity = n ? 1.6 : 0.04; m.color.setHex(n ? 0x2a2418 : 0x0f161d); } }
     if (atlas) atlas.night(n);
+    if (wakes) wakes.night(n);
     if (marinaGlass) marinaGlass.material.emissiveIntensity = n ? 1.8 : 0.05;
   }
 
