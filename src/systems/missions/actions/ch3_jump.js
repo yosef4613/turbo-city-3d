@@ -368,7 +368,7 @@ const scope = {
       { // מוציא ומרים אל העיניים
         min: 2.8, lines: linesOf(s, 'm14.08'), kind: 'scene',
         start: () => { const q = E.pos(); try { E.api('player').teleport(q.x, q.z, H2); } catch { /* */ } c.hand = t; REAL.setPose(E, 'give', { prop: t.group, dy: 0.06, dx: -0.08 }); t.group.traverse((o) => { if (o.material && o.material.emissive) o.material.emissiveIntensity = 0.12; }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
-        cam: (k) => { const p = E.pos(), f2x = fwdX(H2), f2z = fwdZ(H2), r2x = rightX(H2), r2z = rightZ(H2), at = (f, r) => ({ x: p.x + f2x * f + r2x * r, z: p.z + f2z * f + r2z * r }), A0 = at(1.9, -0.95), A1 = at(1.28, -0.5), L0 = at(0.2, 0), L1 = at(0.58, 0.05); k.go({ x: A0.x, y: y + 1.6, z: A0.z, lx: L0.x, ly: y + 1.36, lz: L0.z, fov: 46 }, { x: A1.x, y: y + 1.5, z: A1.z, lx: L1.x, ly: y + 1.2, lz: L1.z, fov: 33 }, 2.6); },
+        cam: (k) => { const p = E.pos(), f2x = fwdX(H2), f2z = fwdZ(H2), r2x = rightX(H2), r2z = rightZ(H2), at = (f, r) => ({ x: p.x + f2x * f + r2x * r, z: p.z + f2z * f + r2z * r }), A0 = at(1.9, -0.95), A1 = at(1.5, -0.1), L0 = at(0.2, 0.05), L1 = at(0.55, 0.12); k.go({ x: A0.x, y: y + 1.6, z: A0.z, lx: L0.x, ly: y + 1.36, lz: L0.z, fov: 46 }, { x: A1.x, y: y + 1.62, z: A1.z, lx: L1.x, ly: y + 1.33, lz: L1.z, fov: 36 }, 2.6); },
       },
       { // ומאחוריו — המפרץ והעיר
         min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call', start: () => { const q = E.pos(); try { E.api('player').teleport(q.x, q.z, SCOPE_H); } catch { /* */ } REAL.setPose(E, 'carrySmall', { prop: t.group }); },
