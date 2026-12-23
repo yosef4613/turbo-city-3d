@@ -97,8 +97,9 @@ export default function createPlayer() {
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
-      const out = [];
+      const out = [], here = ground(x, z);
       for (const b of list) {
+        if (b.y1 < here - 1) continue; // כולה מתחת למשטח שהולכים עליו (עמוד של גשר מתחת לסיפון)
         const base = ground((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
         out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8) });
       }

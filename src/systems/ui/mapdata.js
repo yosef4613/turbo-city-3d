@@ -4,6 +4,7 @@
 
 import { heightAt } from '../../shared/terrain.js';
 import { railKind } from '../../shared/rail.js';
+import { palmDist } from '../../shared/palm.js';
 
 export const CELL = 250;
 const SIZE = 4000;
@@ -113,7 +114,7 @@ export function buildMap(world) {
   const ds = world.districts || [];
   const samples = ds.map(() => []);
   for (let x = 40; x < SIZE; x += 80) for (let z = 40; z < SIZE; z += 80) {
-    if (w.sea && Array.isArray(w.sea[0]) && !Array.isArray(w.sea[0][0]) && inPoly(x, z, w.sea) && !(w.island && inPoly(x, z, w.island))) continue;
+    if (w.sea && Array.isArray(w.sea[0]) && !Array.isArray(w.sea[0][0]) && inPoly(x, z, w.sea) && !(w.island && inPoly(x, z, w.island)) && !(w.palm && palmDist(x, z) > 0)) continue;
     for (let i = 0; i < ds.length; i++) if (ds[i].poly && inPoly(x, z, ds[i].poly)) { samples[i].push([x, z]); break; }
   }
   ds.forEach((d, i) => {
