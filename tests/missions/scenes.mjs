@@ -340,7 +340,8 @@ try {
         const stuck = () => { let n = 0; T.api('render').scene().traverse((o) => { if (o.name === 'npc-grip' || o.name === 'yosef-root') n += o.children.filter((c) => /^real-prop/.test(c.name || '')).length; }); return n; };
         out.keep = stuck(); // המעטפה (keep) אצל זאב
         for (const id of T.api('npc').list()) T.api('npc').despawn(id);
-        T.stepOnly(5); out.base = stuck();
+        // המעטפה (keep) שייכת לזאב, וחוזרת אליו גם כשהוא מופיע מחדש — לכן הבסיס נמדד אחרי שהוא חזר, וחייב להיות רק היא (חפץ שדלף היה מעלה אותו)
+        T.stepOnly(5); R.start(l.slice(0, 1)); T.stepOnly(10); S.skipAll(); T.stepOnly(40); out.base = stuck();
         for (const [name, at, how] of [['לפני', 'near', 'skip'], ['באמצע', 'reach', 'skip'], ['אחרי', 'take', 'skip'], ['עצירה', 'reach', 'stop'], ['F', 'reach', 'F']]) {
           R.start(l.slice(0, 1));
           let seen = 0;
@@ -360,7 +361,7 @@ try {
         return out;
       }, G);
       const parts = ['לפני', 'באמצע', 'אחרי', 'עצירה', 'F'].map((k) => cut[k]);
-      ok('give: החפץ ביד עצמה, ודילוג / stop / F משחררים אותו', parts.every((q) => q.seen > 0 && q.left === cut.base && !q.hand && !q.held && !q.active && !q.action), JSON.stringify(cut));
+      ok('give: החפץ ביד עצמה, ודילוג / stop / F משחררים אותו', cut.base === cut.keep && parts.every((q) => q.seen > cut.base && q.left === cut.base && !q.hand && !q.held && !q.active && !q.action), JSON.stringify(cut));
       ok('handoff: הפסקת משימה באמצע — החפץ לא נשאר ביד', cut.handoff.on > cut.base && cut.handoff.left === cut.base, JSON.stringify(cut.handoff));
     }
     if (want('aside')) {
