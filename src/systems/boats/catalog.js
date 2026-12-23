@@ -73,4 +73,6 @@ export function sellValue(m, up = {}) {
   return r50(m.price * 0.6 + s * 0.4);
 }
 export const FUEL_PRICE = 0.2; // ₪ לליטר, כמו במשחק הקודם
+/** השמות של צבעי המפעל שאינם ברשימות שלמעלה. */
+export const EXTRA_NAMES = { '#f5f5f1': 'לבן', '#f4f4f4': 'לבן', '#f6f8fa': 'לבן', '#f2efe6': 'שמנת', '#f4f2ea': 'שמנת', '#2a2f35': 'גרפיט', '#2a3038': 'גרפיט', '#1d2a3a': 'כחול לילה', '#c8402a': 'אדום', '#1f6a5a': 'ירוק ים', '#1f6fb0': 'כחול' };
 export const colorName = (c) => (HULLS.find((h) => h[0] === c) || STRIPES.find((h) => h[0] === c) || [0, 'צבע המפעל'])[1];
