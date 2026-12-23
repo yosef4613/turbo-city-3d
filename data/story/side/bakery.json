@@ -550,7 +550,7 @@
         {"id": "pageJ", "prop": {"kind": "bk_page", "joined": true}, "at": [15.56, -28.76, 0], "y": 1.03, "room": "bake", "if": "end=together"},
         {"id": "pageA", "prop": {"kind": "bk_half", "side": "dough", "copy": true}, "at": [15.43, -28.76, 0.05], "y": 1.03, "room": "bake", "if": "end=secret"},
         {"id": "pageB", "prop": {"kind": "bk_half", "side": "fill"}, "at": [15.69, -28.76, -0.04], "y": 1.032, "room": "bake", "if": "end=secret"},
-        {"id": "dough", "prop": {"kind": "bk_dough"}, "at": [14.98, -28.82, 0], "y": 1.026, "room": "bake", "upTo": "roll"},
+        {"id": "dough", "prop": {"kind": "bk_dough"}, "at": [14.86, -28.82, 0], "y": 1.026, "room": "bake", "upTo": "roll"},
         {"id": "tray_in", "prop": {"kind": "bk_tray"}, "at": [22.6, -30, -1.5708], "y": 1.08, "room": "bake", "from": "oven", "upTo": "bake"},
         {"id": "tray_hot", "prop": {"kind": "bk_tray", "baked": true}, "at": [22.6, -30, -1.5708], "y": 1.08, "room": "bake", "from": "bake", "upTo": "pull"},
         {"id": "tray_out", "prop": {"kind": "bk_tray", "baked": true}, "at": [21.55, -30, -1.5708], "y": 1.08, "room": "bake", "from": "pull"},
@@ -559,10 +559,10 @@
       "acts": [
         {
           "n": "knead",
-          "at": [14.98, -29.7],
+          "at": [14.88, -29.7],
           "room": "bake",
           "r": 1.5,
-          "pin": [14.98, -29.42, 3.1416],
+          "pin": [14.88, -29.42, 3.1416],
           "fx": "knead",
           "sec": 4.6,
           "text": "ללוש את הבצק",
@@ -581,10 +581,10 @@
         },
         {
           "n": "roll",
-          "at": [14.98, -29.7],
+          "at": [14.88, -29.7],
           "room": "bake",
           "r": 1.5,
-          "pin": [14.98, -29.42, 3.1416],
+          "pin": [14.88, -29.42, 3.1416],
           "fx": "roll",
           "sec": 5,
           "text": "לרדד, לפזר קינמון ולגלגל",
@@ -781,7 +781,7 @@
       "if": ["done", "end=together"]
     },
     {"id": "awayG", "prop": {"kind": "plaque", "w": 0.95, "h": 0.46, "post": true, "lines": ["אני בחוץ, עם אחי", "כן, עם אחי"], "bg": "#fff3b8"}, "at": {"x": 1159.93, "z": 1842.65, "h": -1.674}, "if": ["done", "end=together"]},
-    {"id": "signG", "prop": {"kind": "bk_sign"}, "at": {"x": 1159.97, "z": 1841.03, "h": -1.674}, "if": ["done", "end=secret"]},
+    {"id": "signG", "prop": {"kind": "bk_sign"}, "at": {"x": 1159.43, "z": 1838.78, "h": -1.674}, "if": ["done", "end=secret"]},
     {
       "id": "shopG",
       "npc": "ss_getzel",

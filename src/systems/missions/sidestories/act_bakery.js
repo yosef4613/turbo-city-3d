@@ -224,7 +224,7 @@ const FX = {
   slip: { start(c) { c.p = hand(c.E, { kind: 'bk_half', side: c.a.side, copy: true, small: true }, 'give'); if (c.a.look) c.cam(...c.a.look); }, tick(c, k) { if (k > 0.72 && !c.off) { c.off = true; free(c.E); } }, end(c) { if (!c.off) free(c.E); } },
   run: { start(c) { c.cam([18.3, 1.9, -30.6], [9, 1.2, -29.9], 50); const P = c.who('ss_getzel'); if (P) P.go([4.6, -30.2, -PI / 2], 3); } },
   knead: { start(c) { c.o = c.show('dough'); K.setPose(c.E, 'knead', { prop: null }); c.cam([16.5, 1.95, -30.3], [15.05, 1.15, -28.95], 46); }, tick(c, k, t) { c.o.knead(t, k); }, end(c) { c.o.knead(0, 1); } },
-  roll: { start(c) { c.o = c.show('dough'); K.setPose(c.E, 'knead', { prop: null }); c.cam([14.3, 1.95, -29.35], [15.02, 1.02, -28.82], 46); }, tick(c, k) { c.o.roll(k); }, end(c) { c.o.roll(1); } },
+  roll: { start(c) { c.o = c.show('dough'); K.setPose(c.E, 'knead', { prop: null }); c.cam([14.2, 1.95, -29.35], [14.95, 1.02, -28.82], 46); }, tick(c, k) { c.o.roll(k); }, end(c) { c.o.roll(1); } },
   oven: { start(c) { free(c.E); c.o = c.show('tray_in'); move(c.o, 'x', 21.6); K.setPose(c.E, 'reach', { prop: null }); c.cam([19.9, 1.9, -28.9], [22.3, 1.1, -30], 48); }, tick(c, k) { move(c.o, 'x', 21.6 + part(k, 0.1, 0.9)); }, end(c) { move(c.o, 'x', 22.6); } },
   bake: { start(c) { c.o = c.show('tray_in'); c.cam([21.1, 1.6, -29.75], [22.6, 1.12, -30], 40); }, tick(c, k) { c.o.open(ease(k)); }, end(c) { c.o.open(1); } },
   pull: { start(c) { c.o = c.show('tray_hot'); K.setPose(c.E, 'reach', { prop: null }); c.cam([19.5, 2.0, -30.6], [21.9, 1.1, -29.95], 52); }, tick(c, k) { move(c.o, 'x', 22.6 - 1.05 * part(k, 0.2, 0.95) + 0.03 * Math.sin(k * 26) * (1 - k)); }, end(c) { move(c.o, 'x', 21.55); } },
@@ -417,7 +417,8 @@ registerMark('bk_market', {
       if (!condOk(w.if)) return;
       if (w.away) { for (const id of ['bread', 'cake']) R.removeAction(id); R.people.hide('s_bake', true); const stop = R.every(0.3, () => { if (R.people.get('s_bake')) { R.people.hide('s_bake', true); stop(); } }); return; } // הדמויות נבנות אחרי הכניסה
       if (!w.say) return;
-      R.addAction({ id: 'mark_bk_simcha', room: 'bake', at: [10, -29.8], r: 1.35, first: true, text: 'לדבר עם שמחה', run: () => {
+      const stop = R.every(0.3, () => { const P = R.people.get('s_bake'); if (P) { P.stand({ x: 8.2, z: -30.35, yaw: 2.5 }); stop(); } }); // ליד הדוכן, לא מאחורי המדפים
+      R.addAction({ id: 'mark_bk_simcha', room: 'bake', at: [8.9, -29.5], r: 1.3, first: true, text: 'לדבר עם שמחה', run: () => {
         const L = w.say.filter((l) => condOk(l.if)), P = R.people.get('s_bake');
         if (P) { P.talk(true); P.look({ x: R.st.x, z: R.st.z }); R.after(5, () => P.talk(false)); }
         E.sayRaw('ss-mark', { kind: 'scene', lines: [L[k++ % L.length]] });
