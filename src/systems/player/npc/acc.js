@@ -1,6 +1,6 @@
 // אביזרים של הדמויות — חלק מהרשת של הדמות (אותו חומר, בלי קריאות ציור נוספות). כל אביזר צמוד לעצם אחת (או לשרשרת הגוף):
 // כיפה, מגבעת, כובע קפטן, כובע שוטר, כובע מצחייה, אוזניות, משקפיים, אף אדום, צעיף, ממחטה, שעון, תג, מכשיר קשר, כתפיות, ציצית,
-// סמרטוט, עט, מפתח ברגים, שפופרת שרטוטים. (עניבה — ב-human.js, מתחת לבגד העליון; פאות — ב-head.js.)
+// סמרטוט, עט, מפתח ברגים, שפופרת שרטוטים, תיק גב, סינר וכובע אופה. (עניבה — ב-human.js, מתחת לבגד העליון; פאות — ב-head.js.)
 import { MAT_CLOTH, MAT_SKIN, MAT_GLOSS, smooth, gauss, lin, mixc, mulc, loft, blob, grid, tube, flip, rotM, fixWindingRadial, fixFacing } from './mesh.js';
 import { DIM } from '../rig.js';
 
@@ -19,7 +19,7 @@ export function addAccessories(K) {
   const both = (g, mat, color, rough, color2) => { bld.add({ p: g.p, i: g.i, mat, rough, color, w: HW }); bld.add({ p: g.p.slice(), i: flip(g.i), mat, rough, color: color2 || color, w: HW }); };
 
   // ===== כיפה: קטיפה, יושבת על השיער, מעט מאחור, עם שפה ותפרי פאנלים =====
-  const hasHat = acc.has('captain_hat') || acc.has('police_cap') || acc.has('hat') || acc.has('cap');
+  const hasHat = acc.has('captain_hat') || acc.has('police_cap') || acc.has('hat') || acc.has('cap') || acc.has('baker_hat');
   if (acc.has('kippah') && !hasHat) {
     const R = S(4, 2), SG = S(16, 8), size = L.outfit.kippahSize || 0.6;
     const tilt = acc.has('headphones') ? 0.52 : 0.4; // זווית אחורה מהקודקוד — נמוכה, כדי שהכיפה תיראה גם מלפנים
@@ -257,6 +257,40 @@ export function addAccessories(K) {
     bld.add({ ...tb, mat: MAT_GLOSS, rough: 0.55, w: () => tw(1.25), color: (x, y) => (y < a[1] + 0.05 || y > b[1] - 0.05 ? lin('#23262d') : lin('#bfa676')) });
     const st = []; for (let k = 0; k <= 9; k++) { const t = k / 9; st.push([0.15 - 0.27 * t, 1.43 - 0.38 * t]); }
     strip(st, 0.0125, { lift: 0.004, color: lin('#23262d') });
+  }
+
+  // ===== תיק גב של ילד: גוף, כיס קדמי, ושתי רצועות על הכתפיים =====
+  if (acc.has('backpack')) {
+    const bc = lin(L.outfit.bag || '#2b62b8'), z = torsoBack(0, 1.27), bag = (c, r, col, n) => bld.add({ ...blob({ c, r, n, seg: S([10, 7], [6, 4]) }), mat: MAT_CLOTH, rough: 0.8, w: () => tw(1.27), color: col });
+    bag([0, 1.265, z + 0.062], [0.132, 0.178, 0.066], bc, 3.6);
+    bag([0, 1.19, z + 0.126], [0.1, 0.078, 0.022], mulc(bc, 0.72), 3.6);
+    if (hi) bag([0, 1.385, z + 0.118], [0.075, 0.008, 0.012], lin('#e8c04a'), 3);
+    for (const sx of [-1, 1]) {
+      const f = [], b = [];
+      for (let y = 1.13; y <= 1.462; y += 0.036) f.push([sx * (0.104 - 0.012 * (y - 1.13) / 0.33), y]);
+      for (let y = 1.38; y <= 1.462; y += 0.027) b.push([sx * 0.09, y]);
+      strip(f, 0.017, { lift: 0.005, color: mulc(bc, 0.8) }); strip(b, 0.017, { lift: 0.005, back: true, color: mulc(bc, 0.8) });
+    }
+  }
+
+  // ===== אופה: סינר לבן מהחזה עד מעל הברך, וכובע גבוה =====
+  if (acc.has('apron')) {
+    const ac = lin(L.outfit.apron || '#fbfaf5'), R = S(12, 6), W = S(8, 4);
+    const g = grid(R, W, (j, k) => {
+      const y = 1.375 - 0.66 * (j / R), top = smooth(1.12, 1.2, y), half = 0.158 - 0.075 * top, x = -half + (2 * half * k) / W, yy = Math.max(0.95, y);
+      return [x, y, torsoFront(x, yy) - 0.009 - 0.02 * smooth(0.95, 0.72, y)];
+    });
+    fixFacing(g.p, g.i, [0, 0, -1]);
+    const wf = (x, y) => (y > 0.98 ? tw(y) : [[B.hips, 1]]);
+    bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.95, color: (x, y) => mulc(ac, Math.abs(y - 1.035) < 0.022 ? 0.82 : 1), w: wf });
+    bld.add({ p: g.p.slice(), i: flip(g.i), mat: MAT_CLOTH, rough: 0.95, color: mulc(ac, 0.75), w: wf });
+  }
+  if (acc.has('baker_hat')) {
+    const hc = lin('#fbfaf5'), SG = S(20, 10);
+    const band = grid(2, SG, (j, k) => { const p = surf((k / SG) * TAU, 0.6, 0.008); return [p[0], p[1] + 0.05 * (j / 2), p[2]]; });
+    addHead(band, MAT_CLOTH, hc, 0.95);
+    const t = surf(0, Math.PI / 2, 0);
+    bld.add({ ...blob({ c: [0, t[1] + 0.045, t[2] + 0.012], r: [0.112, 0.062, 0.118], n: 2.3, seg: S([16, 9], [8, 5]), deform: (x, y, z) => { const q = hi ? 1 + 0.05 * Math.sin(Math.atan2(x, z) * 9) : 1; return [x * q, y, z * q]; } }), mat: MAT_CLOTH, rough: 0.95, w: HW, color: hc });
   }
 
   // ===== סמרטוט בכיס האחורי (מכונאי) =====
