@@ -662,7 +662,7 @@ function* buildGeometry(L, F, q) {
       const bp = [], bi = []; for (let j = 0; j <= R; j++) { const [z, w] = rows[j]; bp.push(cx(z) - w * sm, 0.0005, z, cx(z) + w * sm, 0.0005, z); if (j) bi.push(j * 2 - 2, j * 2, j * 2 - 1, j * 2 - 1, j * 2, j * 2 + 1); }
       fixFacing(bp, bi, [0, -1, 0]);
       bld.add({ p: bp, i: bi, mat: MAT_CLOTH, rough: 0.8, color: mulc(C.sole, 0.7), w: [[ft, 1]] });
-      if (D) for (let k = 0; k < (q.hand === 2 ? 3 : 2); k++) { // שרוכים
+      if (D) for (let k = 0; k < 2; k++) { // שרוכים
         const z = -0.052 - k * 0.018, y = mix(0.1, 0.078, (k + 0.6) / 3);
         const lc = blob({ c: [cx(z), y + 0.0015, z], r: [0.017 - 0.002 * k, 0.0028, 0.003], seg: [6, 2], n: 2.4, deform: (x, yy, zz) => [x, yy - 9 * x * x, zz + 0.12 * x] });
         bld.add({ ...lc, mat: MAT_CLOTH, color: sneaker ? [0.75, 0.75, 0.73] : mulc(C.shoe, 0.55), w: [[ft, 1]] });
@@ -673,7 +673,7 @@ function* buildGeometry(L, F, q) {
   mark('נעליים'); yield;
   // ===== צל מגע: עיגול כהה שדועך החוצה (בשיידר — נקודות, בלי שקיפות) =====
   {
-    const n = q.hand === 2 ? 14 : 8, p = [0, 0.012, -0.02], i = [], al = [0.8];
+    const n = 8, p = [0, 0.012, -0.02], i = [], al = [0.8];
     for (const [r, a] of [[0.18, 0.62], [0.38, 0]]) for (let k = 0; k < n; k++) { const t = (k / n) * TAU; p.push(Math.sin(t) * r, 0.012, -0.03 + Math.cos(t) * r * 0.86); al.push(a); }
     for (let k = 0; k < n; k++) { const a = 1 + k, b2 = 1 + ((k + 1) % n); i.push(0, a, b2, a, a + n, b2, b2, a + n, b2 + n); }
     fixFacing(p, i, [0, 1, 0]);

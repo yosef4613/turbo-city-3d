@@ -52,12 +52,12 @@ export function makeHumanMaterial(name = 'human', fill = FILL) {
     normal = normalize( tbn * hkN );
   }
 `);
-    f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill * ( vHk.y > 1.5 && vHk.y < 3.5 ? vec3( 2.7, 2.3, 2.1 ) : vec3( 1.0 ) );');
+    f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ( vHk.y > 1.5 && vHk.y < 3.5 ? vec3( 0.075, 0.056, 0.046 ) + uNpcFill * vec3( 1.1, 0.95, 0.85 ) : vec3( uNpcFill ) ) * ( 0.5 + 0.55 * saturate( normal.z ) );');
     const chunk = THREE.ShaderChunk.lights_physical_pars_fragment;
     if (chunk && chunk.includes(DIFFUSE_LINE)) f = f.replace('#include <lights_physical_pars_fragment>', chunk.replace(DIFFUSE_LINE, SKIN_WRAP));
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'tc-human-2';
+  m.customProgramCacheKey = () => 'tc-human-3';
   return m;
 }
 

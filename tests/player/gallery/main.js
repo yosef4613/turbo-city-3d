@@ -29,7 +29,7 @@ const LIGHTS = {
   noon: { sun: 0xfff2dc, sunI: 3.4, dir: [0.25, 0.92, 0.12], sky: 0xb4cdf0, gnd: 0x8a7f70, hemi: 0.8, env: 0.42, bg: 0x9fb8cc, exp: 0.8, fill: 0.04 },
   back: { sun: 0xfff0d8, sunI: 3.6, dir: [-0.4, 0.7, 0.75], sky: 0xbcd6f0, gnd: 0x8a7a62, hemi: 0.75, env: 0.55, bg: 0x9fb8cc, exp: 0.82, fill: 0.04 },
   eve: { sun: 0xffb070, sunI: 2.2, dir: [0.8, 0.25, -0.45], sky: 0x8a90b8, gnd: 0x5a4a42, hemi: 0.6, env: 0.4, bg: 0x6d6a86, exp: 0.95, fill: 0.12 },
-  night: { sun: 0x9fb4e0, sunI: 0.5, dir: [-0.5, 0.7, -0.5], sky: 0x3a4668, gnd: 0x2a2622, hemi: 0.9, env: 0.25, bg: 0x1a2030, exp: 1.1, fill: 0.3 },
+  night: { sun: 0x9fb4e0, sunI: 0.5, dir: [-0.5, 0.7, -0.5], sky: 0x3a4668, gnd: 0x2a2622, hemi: 0.9, env: 0.25, bg: 0x1a2030, exp: 1.1, fill: 0.14 },
 };
 function envTex() {
   const s = new THREE.Scene();
