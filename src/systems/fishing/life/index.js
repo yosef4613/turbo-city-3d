@@ -37,6 +37,10 @@ export function createLife(ctx) {
     voiceIdx = idx || {};
     data.lines = sale || {};
     speciesById = new Map(data.species.map((q) => [q.id, q]));
+    // שמות הפיתיונות — מקור אחד: gear.json של מערכת הדיג (life.json מחזיק רק מזהים)
+    const gear = await ctx.data.json('fishing/gear.json').catch(() => null);
+    const baitName = new Map(((gear && gear.baits) || []).map((b) => [b.id, b.name.split(' — ')[0].replace(/ \(.*\)$/, '')]));
+    for (const q of data.species) if (Array.isArray(q.bait)) q.bait = q.bait.map((id) => baitName.get(id) || id).join(' · ');
     // species.json של מכונה 84 גובר על אורך, שווי, שם ו-keep (מקור אחד למספרים)
     const list = sp ? (Array.isArray(sp) ? sp : sp.species || []) : [];
     for (const q of Array.isArray(list) ? list : []) {

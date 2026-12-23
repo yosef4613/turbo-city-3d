@@ -300,7 +300,8 @@ if (needBrowser) {
       ok('m04 ו-m05 הושלמו', r.m04 && r.m04b && r.m05);
       ok('סוף פרק 1: chapter_done = 1, כל הפתיחות', r.chapterDone === 1 && !r.unlocks.length, 'חסר: ' + r.unlocks.join(','));
       ok('הכסף: 500 + 100 + 150 + 200 + 250 + 600 = 1,800', r.money === 1800, String(r.money));
-      ok('עד משימת סיפור אחת + 4 צד זמינות', r.availKinds.filter((k) => k === 'story').length <= 1 && r.availKinds.filter((k) => k !== 'story').length <= 4, r.availKinds.join(','));
+      // סיפורי צד ('side') — מכסה נפרדת במנוע (OPEN_MAX = 4), מעבר לעבודות ולמירוצים
+      ok('עד משימת סיפור אחת + 4 צד זמינות', r.availKinds.filter((k) => k === 'story').length <= 1 && r.availKinds.filter((k) => k !== 'story' && k !== 'side').length <= 4 && r.availKinds.filter((k) => k === 'side').length <= 4, r.availKinds.join(','));
       ok('עבודות פתוחות: משלוחים, מונית, גרירה', ['delivery', 'taxi', 'tow'].every((j) => r.jobs.includes(j)), r.jobs.join(','));
       ok('בלי הצפה: תור ההודעות קצר', r.state.comms <= 12, String(r.state.comms));
       const se = await sysErrors(page);
@@ -362,7 +363,7 @@ if (needBrowser) {
         out.m18 = (await window.__solveMission('m18', { noStart: true })).ok;
         return out;
       });
-      ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור', r.offers.length <= 5 && r.offers.length >= 3, r.offers.join(','));
+      { const base = r.offers.filter((id) => !id.startsWith('ss_')); ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור, וסיפורי צד במכסה משלהם', base.length <= 5 && base.length >= 3 && r.offers.length - base.length <= 4, r.offers.join(',')); }
       for (const k of ['delivery', 'taxi', 'tow', 'ambulance', 'photo', 'race']) ok(`עבודה: ${k} — הושלמה ושולם`, r[k].ok && r[k].pay > 0 && !r[k].forced.length, `${r[k].why || ''} ₪${r[k].pay}${r[k].forced.length ? ' כפייה ' + r[k].forced : ''}`);
       ok('race:finished נפלט (מקום 1)', r.raceEv.some((e) => e.place === 1), JSON.stringify(r.raceEv));
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);

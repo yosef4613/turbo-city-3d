@@ -210,6 +210,8 @@ try {
     await ev(() => window.__TC3D.api('core').setTime(9, 3)); await step(120);
     const M = () => ev(() => window.__TC3D.api('missions').active());
     const reg = await ev(() => window.__TC3D.api('fishing').lifeTest.stories());
+    { const k = await ev(() => { window.__TC3D.step(120); return window.__TC3D.api('missions').available().map((a) => a.kind); });
+      ok('עם סיפורי הדיג: עד 3 סיפורים, ושאר ההצעות כרגיל (סיפור + 4)', k.filter((q) => q === 'side').length >= 1 && k.filter((q) => q === 'side').length <= 3 && k.filter((q) => q !== 'side').length <= 5, k.join(',')); }
     ok('סיפור נסים והמטבח נפתחו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').ready && reg.find((s) => s.id === 'fish_kitchen').ready, JSON.stringify(reg));
     // מריצים משימה עד הסוף: שיחות — advance, תפיסות — land, נסיעות — קפיצה ליעד
     const run = async (id, catches, shots = {}) => {
