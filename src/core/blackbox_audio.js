@@ -50,7 +50,8 @@ export function createAudioWatch({ bus, log, sec, audio, stalls, touch }) {
     if (!ac) { const a = audio(); const c = a && a.context ? a.context() : null; if (c) hook(c); return; }
     if (ac.state === 'closed') { ac = null; return; }
     if (ac.state !== A.state) onState(ac.state);
-    if (ac.state !== 'running' || document.hidden) { seen = null; return; }
+    if (document.hidden) { susAt = 0; seen = null; return; }
+    if (ac.state !== 'running') { if (unlocked && !susAt) susAt = performance.now(); seen = null; return; }
     unlocked = true;
     const t = performance.now(), s = stats();
     let n = 0, ms = 0;
@@ -76,19 +77,20 @@ export function createAudioWatch({ bus, log, sec, audio, stalls, touch }) {
   bus.on('radio:station', (p) => { A.station = p.id || ''; log('רדיו: ' + (p.name || p.id || '')); }, 'blackbox');
   bus.on('radio:source', (p) => { if (p.why) add('source', 0, p.station + ' → ' + p.source, String(p.why).slice(0, 60)); }, 'blackbox');
   bus.on('core:mode', (p) => note(p.mode === 'pause' ? 'pause' : 'mode'), 'blackbox');
-  const clock = () => (ac && ac.state === 'running' ? ac.currentTime * 1000 : performance.now());
+  // שעון השמע אם הוא רץ (משפט מושהה לא נחשב קטוע), אחרת השעון הרגיל — אותו שעון בהתחלה ובסוף של המשפט
+  const acClock = () => (ac && ac.state === 'running' ? ac.currentTime * 1000 : null);
   bus.on('audio:voice-start', (p) => {
     A.voices++;
     for (const v of live.values()) if (v.ch === p.channel) v.over = true;     // משפט חדש באותו ערוץ לפני שהקודם נגמר
     if (live.size > 20) live.clear();
-    live.set(p.id, { at: clock(), dur: (p.duration || 0) * 1000, id: p.lineId || p.who || '', ch: p.channel, over: false });
+    live.set(p.id, { at: performance.now(), atAc: acClock(), dur: (p.duration || 0) * 1000, id: p.lineId || p.who || '', ch: p.channel, over: false });
     note(p.channel === 'radio' ? 'replaced' : 'call');
   }, 'blackbox');
   bus.on('audio:voice-end', (p) => {
     const v = live.get(p.id); if (!v) return;
     live.delete(p.id);
     if (p.why === 'end') return;
-    const left = p.left != null ? p.left * 1000 : v.dur - (clock() - v.at);
+    const left = p.left != null ? p.left * 1000 : v.dur - (v.atAc != null && ac ? ac.currentTime * 1000 - v.atAc : performance.now() - v.at);
     if (!(left > CUT_MIN * 1000)) return;
     if (p.why || v.over) add('voice-cut', left, v.id, p.why || 'replaced');
     else { const t = performance.now(); setTimeout(() => add('voice-cut', left, v.id, guess(t)), 150); }
