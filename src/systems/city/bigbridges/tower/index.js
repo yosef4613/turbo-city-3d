@@ -10,16 +10,14 @@
 // פיזיקה: כל כנף היא "סיפון" נע (env.addDeck — heightOnRoad): אותו קטע משתנה במקום, בלי הקצאות.
 import * as THREE from 'three';
 import { TB, HARBOR } from '../../../../shared/bigbridges.js';
-import { K } from '../../materials.js';
-import { Geo, col } from '../../geo.js';
-import { farGeo, leafGeo, armGeo } from './shape.js';
+import { farGeo, leafGeo, armGeo, postGeo, POST, floodLamps, addPlaques, colliderBoxes } from './shape.js';
 
 const MIN_GAP = 260;           // שניות בין סוף פתיחה לתחילת הבאה
 const T_BELL = 3.5, T_ARM = 2.6; // פעמון ורמזור לפני שהמחסומים יורדים; משך תנועת המחסום
 const RATE = 0.085;            // רדיאנים לשנייה (פתיחה מלאה ב-~16 שנ')
 const RAMP_MAX = 0.62;         // עד הזווית הזו (35°) הכנף היא רמפה שאפשר לנסוע עליה; מעליה — קיר
 const HOLD_MAX = 9;            // שניות שהכנפיים מחכות למי שעליהן
-const NEAR = 620, NEAR_OUT = 760; // מ' — טעינת הפירוט ושחרורו
+const NEAR = { low: 170, medium: 300, high: 420 }; // מ' מהציר — מאיפה רואים את הפירוט המלא (נטען 260 מ' לפני כן)
 const W = TB.hw + TB.sw;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -37,7 +35,7 @@ export function createTower({ world, env, ctx }) {
     return D[D.length - 1].deck;
   };
   const Y0 = deck(TB.zc); // פני הסיפון בפתח (פיזי; המצויר 0.1 מ' מעליו, כמו כל הכביש)
-  const LIFT = 0.1;
+  const LIFT = 0.1, CURB = 0.14;
   const group = new THREE.Group();
   group.name = 'bridge-tower';
   const mat = env.mats.facade;
@@ -69,32 +67,34 @@ export function createTower({ world, env, ctx }) {
     const m = new THREE.Mesh(lg, mat); m.castShadow = true; m.receiveShadow = true;
     p.add(m); p.visible = false; group.add(p); leaves.push(p);
   }
-  // המחסומים: בכל קו עצירה — זרוע מכל צד (4 בסך הכול), והעדשות האדומות (רשת אחת לכל המצבים)
+  // המחסומים: בכל קו עצירה — עמוד וזרוע מכל צד (4 בסך הכול); העמודים אפויים ברשת הקרובה
   const ag = armGeo().build();
   const arms = [];
-  for (const [z, sd] of [[TB.stopN, -1], [TB.stopN, 1], [TB.stopS, -1], [TB.stopS, 1]]) {
-    const m = new THREE.Mesh(ag, mat);
-    m.position.set(TB.x + sd * (TB.hw + 0.55), deck(z) + 1.12, z + (z < TB.zc ? 2 : -2));
+  for (const [z0, sd] of [[TB.stopN, -1], [TB.stopN, 1], [TB.stopS, -1], [TB.stopS, 1]]) {
+    const m = new THREE.Mesh(ag, mat), f = z0 < TB.zc ? -1 : 1; // f — הכיוון אל הנהגים
+    const z = z0 - f * 2, y = deck(z) + LIFT + CURB;
+    m.position.set(TB.x + sd * 7.7, y + POST.pivotY, z);
     m.rotation.order = 'YXZ';
     m.rotation.y = sd > 0 ? Math.PI : 0;
-    m.scale.x = 0.72;
-    group.add(m); arms.push({ m, sd, z, broken: 0 });
+    m.visible = false;
+    group.add(m); arms.push({ m, sd, f, z, y, broken: 0 });
   }
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xff2414, toneMapped: true });
+  const postG = postGeo();
+  const bakePosts = (g) => { for (const a of arms) { const o = g.count; g.append(postG); for (let i = o; i < g.count; i++) { const k = i * 3; g.p[k] = a.m.position.x + a.f * g.p[k]; g.p[k + 1] += a.y; g.p[k + 2] = a.z + a.f * g.p[k + 2]; g.n[k] *= a.f; g.n[k + 2] *= a.f; } } };
+  // עדשות הרמזור: שתיים מהבהבות לסירוגין בכל עמוד — רשת אחת לכל "פאזה", ומצוירות רק מקרוב
   const lampOff = new THREE.Color(0x3a0c08), lampOn = new THREE.Color(0xff3a22).multiplyScalar(2.2);
-  const lens = [];
-  { // שתי מנורות מהבהבות לסירוגין בכל עמוד: רשת אחת לכל "פאזה" — שתי קריאות ציור, ורק כשהמחזור פועל או כשקרובים
-    for (const ph of [0, 1]) {
-      const g = new Geo();
-      for (const a of arms) for (const f of [-1, 1]) {
-        const x = a.m.position.x + a.sd * 0.55 + (ph ? 0.24 : -0.24), z = a.m.position.z + f * 0.2;
-        g.cyl(x, deck(a.z) + 2.52, z, 0.17, 0.17, 0.3, 8, [1, 1, 1], [K.PLAIN, 0, 3, 0]);
-      }
-      const src = g.build(); const b = new THREE.BufferGeometry(); b.setAttribute('position', src.getAttribute('position')); b.computeBoundingSphere();
-      const m = new THREE.Mesh(b, ph ? lampMat.clone() : lampMat); m.name = 'bridge-tower-lens' + ph; m.userData.shadow = false; m.visible = false;
-      group.add(m); lens.push(m);
+  const lens = [0, 1].map((ph) => {
+    const p = [];
+    for (const a of arms) for (let i = 0; i < 8; i++) {
+      const c = (k) => [a.m.position.x + Math.cos((k / 8) * Math.PI * 2) * POST.lensR * a.f, a.y + POST.lensY[ph] + Math.sin((k / 8) * Math.PI * 2) * POST.lensR, a.z + a.f * (POST.lensZ + 0.02)];
+      p.push(a.m.position.x, a.y + POST.lensY[ph], a.z + a.f * (POST.lensZ + 0.02), ...c(i), ...c(i + 1));
     }
-  }
+    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); b.computeBoundingSphere();
+    const m = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: 0x3a0c08 })); m.name = 'bridge-tower-lens' + ph; m.userData.shadow = false; m.visible = false;
+    group.add(m); return m;
+  });
+  (env.flood || (env.flood = [])).push(...floodLamps(deck));
+  try { addPlaques(env.signBoard, THREE.PlaneGeometry, deck); } catch (e) { ctx.warn('גשר המגדלים: הלוחיות — ' + (e && e.message)); }
 
   // ---------- הפיזיקה ----------
   // סדר חשוב: קודם הכנפיים ואחריהן קטע ה"ריק" (ext) — heightOnRoad בוחר את הקרוב, ובתיקו את הראשון
@@ -107,11 +107,8 @@ export function createTower({ world, env, ctx }) {
   const box = (id, x0, x1, z0, z1, y0, y1) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, b = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0, y1, h: y1 - (Math.abs(cx - TB.x) <= W + 0.6 ? deck(cz) : gH(cx, cz)), id, rail: true }; env.addCollider(b, null); return b; };
   // מעקות הכנפיים (קטעים קצרים, כמו מעקות הגשרים)
   for (const s of [-1, 1]) for (let z = TB.hingeN; z < TB.hingeS - 0.1; z += 2) box(`tb-rail:${s}:${z}`, TB.x + s * (W + 0.02) - 0.18, TB.x + s * (W + 0.02) + 0.18, z, z + 2, Y0 - 0.45, Y0 + 1.05);
-  // קירות השער בתוך המגדלים, ובסיסי האבן במים
-  for (const [k, z0] of [['n', TB.hingeN - TB.pier], ['s', TB.hingeS]]) {
-    for (const s of [-1, 1]) for (let z = z0; z < z0 + TB.pier - 0.1; z += 3) box(`tb-wall:${k}${s}:${z}`, TB.x + (s < 0 ? -W - 1.4 : W), TB.x + (s < 0 ? -W : W + 1.4), z, z + 3, Y0 - 0.45, Y0 + 9);
-    box('tb-base:' + k, TB.x - 17, TB.x + 17, z0, z0 + TB.pier, -6, Y0 - 1.2);
-  }
+  // רגלי השערים, המגדלונים, הבסיסים והאומנות (shape.js)
+  colliderBoxes(deck).forEach((b, i) => box('tb-stone:' + i, ...b));
   // הקיר של כנף זקופה: שני מצבים עם מזהה שונה (הרכבים שומרים קופסאות לפי מזהה)
   const walls = [['n', TB.hingeN], ['s', TB.hingeS]].map(([k, z]) => box('tb-leaf:' + k + ':0', TB.x - W, TB.x + W, z - 0.3, z + 0.3, -30, -29));
   let wallsUp = false;
@@ -250,7 +247,7 @@ export function createTower({ world, env, ctx }) {
         do {
           const r = (steps || it).next();
           if (r.done) {
-            if (!steps) { nearN = bakeLeaves(r.value); nearAll = r.value.count; steps = r.value.buildSteps(); continue; }
+            if (!steps) { bakePosts(r.value); nearN = bakeLeaves(r.value); nearAll = r.value.count; steps = r.value.buildSteps(); continue; }
             near = new THREE.Mesh(r.value, mat); near.name = 'bridge-tower-near'; near.castShadow = true; near.receiveShadow = true; near.visible = false;
             group.add(near); loading = false; return false;
           }
@@ -263,14 +260,17 @@ export function createTower({ world, env, ctx }) {
 
   function frame(night, t, cp) {
     const d = Math.hypot(cp.x - TB.x, cp.z - TB.zc);
-    S.near = d < (S.near ? NEAR_OUT : NEAR);
-    if (S.near && !near) loadNear();
-    if (near) { near.visible = S.near; far.visible = !S.near; }
+    const R = api('render'), lim = NEAR[R && R.quality ? R.quality() : 'low'] || NEAR.low;
+    // המרחק לקו הגשר כולו (466 מ'), לא רק לאמצע
+    const dl = Math.hypot(cp.x - TB.x, cp.y - Y0, cp.z - clamp(cp.z, TB.z0, TB.z1));
+    S.near = dl < (S.near ? lim + 40 : lim);
+    if (!near && dl < lim + 260) loadNear();
+    if (near) { near.visible = S.near; far.visible = !S.near;  }
     const moving = S.ang > 0;
     far.geometry.setDrawRange(0, moving ? farN : farAll);
     if (near) near.geometry.setDrawRange(0, moving ? nearN : nearAll);
     for (const p of leaves) { p.visible = moving; if (moving) p.rotation.x = -S.ang; } // הקצה (‎+z מקומי) עולה
-    const armsOn = d < 520 || (d < 900 && S.st !== 'closed');
+    const armsOn = S.near || (d < 600 && S.st !== 'closed');
     const e = ease(S.arm);
     for (const a of arms) {
       a.m.visible = armsOn;
@@ -279,7 +279,7 @@ export function createTower({ world, env, ctx }) {
       a.m.rotation.z = (1 - e) * 1.36;
       a.m.rotation.y = (a.sd > 0 ? Math.PI : 0) + a.broken * 1.25 * (a.sd > 0 ? 1 : -1) * (a.z < TB.zc ? -1 : 1);
     }
-    const on = HARBOR.closed, vis = d < 900;
+    const on = HARBOR.closed, vis = S.near && !!near;
     const f = Math.floor(t * 2.2) % 2;
     for (let i = 0; i < 2; i++) { lens[i].visible = vis; lens[i].material.color.copy(on && f === i ? lampOn : lampOff); }
   }
