@@ -10,7 +10,7 @@
    "name": "אזהרת סערה",
    "giver": "mordechai",
    "summary": "מרדכי בשידור: \"תישארו בבית.\" הצוות יוצא לעבודה — שקי חול לשוק, וגנרטור לבית החולים.",
-   "start": {"after": ["m20"], "delay": 60, "time": "afternoon", "weather": "storm", "weatherSec": 90, "clock": 0.35},
+   "start": {"after": ["m20"], "delay": 60, "time": "afternoon", "weather": "storm", "weatherSec": 90, "clock": 0.35, "nextDay": true, "bridge": {"kind": "chain", "after": 5, "cut": {"at": "garage_turbo", "time": "afternoon", "car": true}}},
    "intro": {
     "kind": "radio",
     "lines": [
@@ -120,7 +120,7 @@
    "name": "הצלה בגשם",
    "giver": "shmuel",
    "summary": "משמרת אמבולנס עם שמואל בכבישים מוצפים: שלוש קריאות, בית חולים אחד, והרבה מים.",
-   "start": {"after": ["m21"], "delay": 10, "weather": "storm", "time": "night", "clock": 0.15},
+   "start": {"after": ["m21"], "delay": 10, "weather": "storm", "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3}},
    "intro": {
     "kind": "call",
     "lines": [
@@ -269,7 +269,7 @@
    "name": "האי מנותק",
    "giver": "shabtai",
    "summary": "הגשר לאי נסגר בסערה. שבתאי מחשב מסלול, ויוסף מביא תרופות למרפאה באי — בסירה, דרך הגלים.",
-   "start": {"after": ["m22"], "delay": 15, "weather": "storm", "time": "night", "clock": 0.15},
+   "start": {"after": ["m22"], "delay": 15, "weather": "storm", "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 4}},
    "roadblock": {"x": 926, "z": 2040, "heading": 0, "count": 3, "gap": 5.4},
    "intro": {
     "kind": "call",
@@ -349,7 +349,7 @@
    "name": "החצי השני",
    "giver": "gideon",
    "summary": "במגדלור התא הסודי ריק — גדעון לקח את החצי השני. מרדף על כביש המפרץ, עד שרס\"ר אלון עוצר את שניהם.",
-   "start": {"after": ["m23"], "delay": 0, "weather": "storm_ending", "time": "night", "clock": 0.15},
+   "start": {"after": ["m23"], "delay": 0, "weather": "storm_ending", "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3}},
    "intro": {
     "kind": "scene",
     "lines": [
@@ -461,7 +461,7 @@
    "name": "הסוד",
    "giver": "rivi",
    "summary": "המפה המלאה לא מראה אוצר — זה השטר של המייסד: האי שייך לעיר, ולא למוכרים. וראש העיר עומד למכור אותו.",
-   "start": {"after": ["m24"], "delay": 0, "time": "night", "clock": 0.15},
+   "start": {"after": ["m24"], "delay": 0, "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3}},
    "intro": {
     "kind": "call",
     "lines": [
