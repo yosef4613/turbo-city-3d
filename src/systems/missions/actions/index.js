@@ -61,7 +61,7 @@ export function runHooks(list, name, M, s, st, E, dt) {
   for (let i = 0; i < list.length; i++) {
     const h = list[i];
     if (typeof h[name] !== 'function') continue;
-    try { if (h[name](M, s, st, E, dt) === 'done') r = 'done'; } catch (e) { const k = s.id + ':' + name + ':' + i; if (!bad.has(k)) { bad.add(k); warn(`התוספת ${s.id}.${name} נכשלה:`, e); } }
+    try { const x = h[name](M, s, st, E, dt); if (x === 'done') r = 'done'; else if (x === true && name === 'before') r = true; } catch (e) { const k = s.id + ':' + name + ':' + i; if (!bad.has(k)) { bad.add(k); warn(`התוספת ${s.id}.${name} נכשלה:`, e); } }
   }
   return r;
 }
@@ -76,7 +76,8 @@ export function withChapters(base, ch = got, find = hooksFor) {
     out[type] = {
       ...H,
       enter(M, s, st, E) { if (H.enter) H.enter(M, s, st, E); runHooks(find(s.id), 'enter', M, s, st, E); },
-      tick(M, s, st, E, dt) { const r = H.tick ? H.tick(M, s, st, E, dt) : null; return r || runHooks(find(s.id), 'tick', M, s, st, E, dt) || r; },
+      // before → true: השלב מחכה (החבר עוד לא ישב ברכב — ride של פרק 1); המטרה נשארת, הזמן של השלב לא נגמר בגלל זה
+      tick(M, s, st, E, dt) { if (runHooks(find(s.id), 'before', M, s, st, E, dt)) return null; const r = H.tick ? H.tick(M, s, st, E, dt) : null; return r || runHooks(find(s.id), 'tick', M, s, st, E, dt) || r; },
       exit(M, s, st, E) { runHooks(find(s.id), 'exit', M, s, st, E); if (H.exit) H.exit(M, s, st, E); },
     };
   }

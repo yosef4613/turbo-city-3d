@@ -4,10 +4,12 @@
 > מצב כל כלי: בטבלה בסוף. בקשה לכלי חדש: הודעה אחת מרוכזת למכונה 68.
 
 ## 0. איפה כותבים קוד של פרק
-`src/systems/missions/actions/ch<N>*.js` נטען **לבד** (בלי לגעת ב-steps.js). הקובץ מייצא:
+`src/systems/missions/actions/ch<N>*.js` (‏N: ‏1–4, ‏7, ‏8) נטען **לבד** (בלי לגעת ב-steps.js; פרקים 5–6 — בטעינה עצלה דרך `actions/stage.js`). הקובץ מייצא:
 ```js
 export const HANDLERS = { my_step: { enter, tick, target, objective, interact, event, exit } }; // סוגי שלבים חדשים של הפרק
-export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) {}, exit(M, s, st, E) {} } }; // תוספת לשלב קיים, בלי להחליף אותו
+export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) {}, exit(M, s, st, E) {},
+  before(M, s, st, E, dt) { return false; } } }; // תוספת לשלב קיים. before → true: השלב מחכה. מפתח '*' — כל שלב
+export const WORLD = { init(ctx) {}, tick(dt) {}, dispose() {} }; // תפאורה קבועה, גם בלי משימה (tick כל חצי שנייה)
 ```
 נטענים `ch1`–`ch4` ו-`ch7`–`ch8` (המוסך, הבית). פרקים 5–6 כבדים, ונטענים בעצלות דרך `actions/stage.js`.
 ב-`HOOKS` המפתח `'*'` רץ על כל שלב, לפני המפתח של השלב. אפשר גם `export const WORLD = { init(ctx), tick(dt), dispose() }` — תפאורה קבועה, גם בלי משימה (`tick` כל חצי שנייה).
