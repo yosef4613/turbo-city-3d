@@ -179,8 +179,13 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
     float fade = 1.0 - smoothstep(0.22, 0.6, max(aa2.x, aa2.y));
     if (fade > 0.01) {
       float joint = 1.0 - bmask(fract(st2), vec2(0.025, 0.05), vec2(0.975, 0.95), aa2);
-      vec2 sid = floor(st2) + vec2(seed, 3.0);
+      vec2 sid = floor(st2) + vec2(seed, 3.0), fs = fract(st2);
       float bv = h21(sid);
+      // חלק מהאבנים כפולות (מישק באמצע), שפה עליונה מוארת ותחתונה מוצלת, וסיתות גס מקרוב
+      if (bv > 0.58) { float hj = 1.0 - smoothstep(0.012, 0.012 + aa2.x, abs(fs.x - 0.5)); joint = max(joint, hj); bv = fract(bv * 9.7 + step(0.5, fs.x) * 0.43); }
+      float rel = 0.10 * smoothstep(0.78, 0.95, fs.y) - 0.16 * (1.0 - smoothstep(0.05, 0.24, fs.y));
+      if (aa2.x < 0.06) rel += 0.10 * (h21(floor(vec2(f.x * 46.0, f.y * 17.0))) - 0.5) * (1.0 - aa2.x * 16.6);
+      base *= 1.0 + rel * fade;
       vec3 stT = mix(vec3(1.03, 0.98, 0.90), vec3(0.95, 0.97, 1.02), h21(sid + 11.0));
       base *= mix(vec3(1.0), stT * (0.86 + 0.24 * bv) * (1.0 - 0.26 * joint), fade);
     }
@@ -490,7 +495,7 @@ else if (fKind == 7.0) {
   float m = m0 * mix(inB, 1.0, far);
   float frm = m0 * inB - bmask(q, winR.xy + vec2(0.015, 0.02), winR.zw - vec2(0.015, 0.02), aa) * m0;
   // בלי צלב: או קורה אנכית (שתי כנפיים) או קורה אופקית (משקוף עליון) — לעולם לא שתיהן יחד (בקשת הבעלים)
-  float mull = mix(bmask(q, vec2(0.49, 0.05), vec2(0.51, 0.84), aa), bmask(q, vec2(0.10, 0.62), vec2(0.90, 0.64), aa), step(0.5, rnd));
+  float mull = mix(bmask(q, vec2(0.49, 0.05), vec2(0.51, 0.84), aa), bmask(q, vec2(0.10, 0.62), vec2(0.90, 0.64), aa), step(0.5, rnd)) * step(flr, 0.5);   // בקומה עם מעקה — בלי מוט נוסף (שלא ייחתך עם קו המעקה)
   // חיפוי אבן במפרצים האטומים
   vec2 st2 = vec2(f.x * 5.0, f.y / 0.36); st2.x += floor(st2.y) * 0.5;
   vec2 aa2 = vec2(aa.x * 5.0, aa.y * flH / 0.36) * 1.3;
@@ -899,7 +904,7 @@ function patchFacade(mat) {
         if (vPar.z > 8.0 && vPar.x > 29.5 && vPar.x < 32.5) outgoingLight = totalEmissiveRadiance; // בפנים — רק האור האפוי (r4-fortress)
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-6';
+  mat.customProgramCacheKey = () => 'tc3d-facade-7';
   return mat;
 }
 
