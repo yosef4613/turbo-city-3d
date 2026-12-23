@@ -14,7 +14,7 @@ const PL = [K.PLAIN, 0, 3, 0], ST = [K.STONE, 0, 3, 0], LA = [K.LAMP, 0, 3, 0], 
 const SEE = 90, SIGN_EM = [0.25, 1.0];
 
 // מסגרת מקומית: נקודה על קו החזית, u לאורך החזית, n החוצה
-function frameOf(place, world, env) {
+export function frameOf(place, world, env) {
   const b = (world.buildings || []).find((q) => (place.lm ? q.lm === place.lm : q.poi === place.poi));
   if (!b) return null;
   if (place.at) { // מבנה עגול: הנקודה והכיוון נתונים
@@ -197,12 +197,19 @@ function buildOne(place, world, env, mat) {
   };
 }
 
+/** רשומת דלת ל-‎*.place.js של ערכת החדרים: הדלת כבר בנויה כאן (draw: false). o — to / inside / r */
+export function civicDoor(id, { world, env }, o = {}) {
+  const place = PLACES.find((p) => p.id === id), F = place && frameOf(place, world, env); if (!F) return null;
+  const [nx, nz] = F.n, D = place.depth, at = (d) => [F.ox + nx * d, F.oz + nz * d], [x, z] = at(D + 0.9), [tx, tz] = at(D * 0.65);
+  return { id: 'main', x, z, heading: (Math.atan2(-nx, nz) + Math.PI * 2) % (Math.PI * 2), wx: F.ox, wz: F.oz, nx, nz, w: place.w, draw: false, civic: id, threshold: { at: [tx, tz], out: [nx, nz], halfW: place.w / 2 - 0.1 }, ...o };
+}
+
 /** בונה את חמש הכניסות. לקרוא אחרי buildLandmarks/withSkytower ולפני סגירת האריחים. מחזיר { group, get(id), ids, see(x, z) } */
 export function buildCivicEntrances({ world, env, ctx }) {
-  const group = new THREE.Group(), all = new Map();
+  const group = new THREE.Group(), all = new Map(); let last = 0;
   group.name = 'civic-entrances';
   for (const place of PLACES) {
     try { const e = buildOne(place, world, env, env.mats.facade); if (e) { all.set(place.id, e); group.add(e.group); } } catch (err) { ctx.warn('הכניסה של ' + place.name + ' לא נבנתה: ' + (err && err.message)); }
   }
-  return { group, ids: [...all.keys()], get: (id) => all.get(id) || null, see(x, z) { for (const e of all.values()) e.see(x, z); }, dispose() { for (const e of all.values()) e.dispose(); } };
+  return { group, ids: [...all.keys()], get: (id) => all.get(id) || null, see(x, z, foot) { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; for (const e of all.values()) { if (!e.see(x, z)) continue; const d = e.door, w = foot && Math.hypot(foot.x - d.at[0], foot.z - d.at[1]) < 3.5 ? 1 : 0, o = e.open(); if (o !== w && (foot || o)) e.setOpen(o + Math.sign(w - o) * Math.min(Math.abs(w - o), dt * 2.6)); } }, dispose() { for (const e of all.values()) e.dispose(); } };
 }
