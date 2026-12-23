@@ -132,19 +132,6 @@ function hlsScrubPlugin() {
   };
 }
 
-// הקבצים של סיפורי הצד (sidestories/act_*.js) וכל התלויות שלהם בתוך missions. הסגור לא מגיע ל-actions/index.js או ל-steps.js — אחרת זה מעגל
-const SIDE = (() => {
-  const base = path.join(path.dirname(fileURLToPath(import.meta.url)), 'src/systems/missions'), dir = path.join(base, 'sidestories'), seen = new Set();
-  const todo = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^act_.*\.js$/.test(f)).map((f) => path.join(dir, f)) : [];
-  while (todo.length) {
-    const f = todo.pop(); if (seen.has(f) || !f.startsWith(base) || !fs.existsSync(f)) continue;
-    seen.add(f);
-    for (const m of fs.readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s(?:[^;'"]*?from\s+)?['"](\.[^'"]+)['"]/gm)) todo.push(path.normalize(path.join(path.dirname(f), m[1])));
-  }
-  for (const f of ['actions/index.js', 'steps.js', 'engine.js']) if (seen.has(path.join(base, f))) throw new Error(`סיפורי הצד מייבאים את ${f} — מעגל בטעינה`);
-  return seen;
-})();
-
 export default defineConfig({
   base: './',
   publicDir: false,
@@ -215,11 +202,8 @@ export default defineConfig({
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
             // r5-side-a: הקוד הייחודי של כל סיפור צד — קובץ נפרד לכל סיפור, נטען אחרי העלייה (missions/sidestories/lazy.js)
-            { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build)\.js$/, priority: 7 },
+            { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /props_b\.js/.test(id) ? 'side' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build|props_b)\.js$/, priority: 7 },
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
-            // סיפורי הצד וכל מה שהם מייבאים מתוך missions — קובץ משלהם, שנטען לפני missions. בלי זה missions חוצה את 2.4 מ"ב, מתפצל
-            // לשניים במעגל, ו-actions/index.js אוסף קבצים שעוד לא רצו: אף סוג שלב של סיפורי הצד לא נרשם (קרה במיזוג של סבב 5)
-            { name: 'missions-side', test: (id) => SIDE.has(path.normalize(id.split('?')[0])), priority: 6, maxSize: 2_400_000 },
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
             // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
