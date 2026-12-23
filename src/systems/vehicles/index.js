@@ -521,6 +521,31 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // r5-port: carry(vid, {x, z, heading, speed}, dt) — הרכב "על מסילה": המיקום נקבע מבחוץ בכל צעד (משאית מכולות בתוך הנמל,
+    // בכניסה למחסן), בלי פיזיקה ובלי התנגשות בבניינים, והגלגלים מסתובבים. carry(vid, null) — חוזר לפיזיקה, במהירות שנשארה
+    carry(id, pose, dt = 1 / 60) {
+      const v = list.get(id);
+      if (!v) return false;
+      if (!pose) { if (v.kin) { v.kin = null; wake(v); v.vel.set(Math.sin(v.heading) * v.speed, 0, -Math.cos(v.heading) * v.speed); } return true; }
+      const W = ctx.api('world'), gy = W.raycastGround ? W.raycastGround(pose.x, pose.z) : W.heightAt(pose.x, pose.z);
+      if (!v.kin) {
+        const sp = v.speed;
+        groundFor(pose.x, pose.z);
+        const ox = v.p.x, oy = v.p.y, oz = v.p.z, q0 = v.q.clone();
+        place(v, { x: pose.x, z: pose.z, heading: pose.heading }, ground);
+        v.kin = { dy: v.p.y - gy };
+        v.prevP.set(ox, oy, oz); v.prevQ.copy(q0); // בלי קפיצה בציור
+        v.speed = sp; v.air = false; v.airGap = 0; wake(v);
+      }
+      const c = Math.cos(pose.heading), sn = Math.sin(pose.heading);
+      // מרכז המסה: מוסט לאורך הרכב (comZ) מהמרכז
+      v.p.set(pose.x - sn * v.ph.comZ, gy + v.kin.dy, pose.z + c * v.ph.comZ);
+      v.q.setFromAxisAngle(_v.set(0, 1, 0), -pose.heading);
+      v.heading = pose.heading; v.speed = pose.speed || 0;
+      v.vel.set(sn * v.speed, 0, -c * v.speed); v.w.set(0, 0, 0);
+      for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; w.spinV = v.speed / v.ph.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2); }
+      return true;
+    },
     // r4-ch34 (m20): push(vid, dvx, dvz) — תוספת מהירות קטנה (זרם בים, רוח). עד 1 מ"ש בקריאה
     push(id, dvx, dvz) {
       const v = list.get(id), c = (q) => Math.max(-1, Math.min(1, Number(q) || 0));
@@ -946,7 +971,7 @@ export default function create() {
       if (!v) continue;
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
       v._coast = false; v._rest = false;
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.kin || v.tier === 'towed') continue;
       if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
         v._skipDt += dt;
         v._coast = true;
@@ -972,7 +997,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed' || v._coast || v._rest) continue;
+      if (v.sleep || v.kin || v.tier === 'towed' || v._coast || v._rest) continue;
       collideStatic(v, statics, E, staticExtra(v));
       if (v.driver === 'player') hitTrains(v);
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
@@ -1001,7 +1026,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.kin || v.tier === 'towed') continue;
       const ci = gI(v.p.x), cj = gI(v.p.z);
       const seen = v._seen;
       const i0 = ci > 0 ? ci - 1 : 0, i1 = ci < G_N - 1 ? ci + 1 : G_N - 1, j0 = cj > 0 ? cj - 1 : 0, j1 = cj < G_N - 1 ? cj + 1 : G_N - 1;
@@ -1029,7 +1054,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.kin || v.tier === 'towed') continue;
       const c = v.controls;
       const idle = v.driver === 'none' && !c.throttle && v.vel.lengthSq() < 0.0025 && v.w.lengthSq() < 0.0004 && !v.air && !v.towing;
       v.still = idle ? (v.still || 0) + dt : 0;
