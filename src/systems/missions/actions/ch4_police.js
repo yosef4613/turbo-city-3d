@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
 import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
-import { bx, cy, part, merged, createRail, smoothPath, paperMesh, linger } from './ch3_chase.js';
+import { bx, cy, part, merged, createRail, smoothPath, paperMesh, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 function canvasTex(w, h, draw) {
@@ -100,7 +100,7 @@ const mall_escape = {
   enter(M, s, st, E) {
     st.phase = 'mini_flee';
     st.req = { vehicle: true };
-    E.api('police').setWanted(TRIES++ ? 1 : 2, 'mission:' + M.id);
+    E.api('police').setWanted(TRIES++ >= 2 ? 1 : 2, 'mission:' + M.id);
     say(E, M, s, 'm18.04', 'call');
     say(E, M, s, 'm18.05', 'call');
     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
@@ -114,13 +114,16 @@ const mall_escape = {
     if (how === 'mall') { E.api('police').clear('mission'); E.flash('ניתקת קשר עין', 1600, 'ok'); sfx(E, 'checkpoint', 0.7); }
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');
-    say(E, M, s, 'm18.16', 'msg', () => { st.told = true; });
+    st.say16 = true;
     st.lt = 0;
     E.stepChanged(M);
   },
   tick(M, s, st, E, dt) {
     const p = E.pos(), POL = E.api('police'), V = E.api('vehicles');
-    if (st.phase === 'mini_lost') { st.lt += dt; return (st.told && st.lt > 2) || st.lt > 12 ? 'done' : null; }
+    const calm = straight(E, st, dt);
+    if (st.phase === 'mini_lost') {
+      if (st.say16 && (calm || st.lt > 6)) { st.say16 = false; say(E, M, s, 'm18.16', 'msg', () => { st.told = true; }); }
+      st.lt += dt; return (st.told && st.lt > 2) || st.lt > 12 ? 'done' : null; }
     const level = POL.wanted() || 0;
     // הניידות לא מרסקות: בזמן הבריחה הרכב של יוסף ניזוק רק ברבע
     if (p.vid && st.soft !== p.vid) { if (st.soft) V.setDamageMul(st.soft, 1); st.soft = p.vid; V.setDamageMul(p.vid, 0.25); }
@@ -276,7 +279,8 @@ const drive_in = {
     const p = E.pos(), c = spot('alon_desk');
     const d = D(p, c);
     dryCar(E, p);
-    if (!st.said18 && st.phase === 'drop') { st.said18 = true; say(E, M, s, 'm18.18', 'msg'); }
+    const calm = straight(E, st, dt);
+    if (!st.said18 && st.phase === 'drop' && calm) { st.said18 = true; say(E, M, s, 'm18.18', 'msg'); }
     if (!st.desk && d < 300) { st.desk = true; buildDesk(E); seatAlon(E); }
     // פעמיים בדרך: ניידת באה מולך, מאטה, וממשיכה
     st.copT = (st.copT || 0) + dt;

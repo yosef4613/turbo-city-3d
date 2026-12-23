@@ -388,6 +388,14 @@ const shadow = {
   },
 };
 
+// הודעה לקרוא בזמן נהיגה — רק כשנוסעים ישר (או עומדים)
+export function straight(E, st, dt) {
+  const p = E.pos();
+  const rate = st.ph == null ? 0 : Math.abs(wrap(p.heading - st.ph)) / Math.max(dt, 1 / 120);
+  st.ph = p.heading;
+  st.calm = p.kmh < 5 || rate < 0.12 ? (st.calm || 0) + dt : 0;
+  return st.calm > 0.6;
+}
 // ---------- שלב 1: במראה, ואז המרדף ----------
 function spawnGrey(E, M, pose) {
   const V = E.api('vehicles');
@@ -428,7 +436,7 @@ function beginFlee(E, M, s, st) {
   st.off = st.rail.total - P.total; // אורך החיבור שלפני המסלול הקבוע
   st.far = 0; st.said = {};
   sfx(E, 'horn', 0.5);
-  talk(E, M, s, 'm13.16', 'msg');
+  st.say16 = true;
   if (g) { st.spin = createCam(E); st.spinT = 0; lockPlayer(E, true); }
   E.stepChanged(M);
 }
@@ -478,15 +486,18 @@ function beginEnd(E, M, s, st) {
   E.stepChanged(M);
 }
 
+let TRIES = 0; // ניסיונות שלא הצליחו: אחרי שניים המרדף קל יותר
 const alley_chase = {
   enter(M, s, st) {
     disposeScene();
+    st.easy = TRIES++ >= 2;
     st.phase = 'mini_spy';
     st.req = { vehicle: true };
   },
   tick(M, s, st, E, dt) {
     const p = E.pos();
     const V = E.api('vehicles');
+    const calm = straight(E, st, dt);
     if (st.phase === 'mini_spy') {
       if (!st.tail && !beginSpy(E, M, s, st)) return null;
       const g = V.get(M.greyVid);
@@ -497,7 +508,7 @@ const alley_chase = {
       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
       if (!st.sc && D(p, { x: 1400, z: 1800 }) < 500) { st.sc = true; buildScene(E); }
       // בדרך מהמרינה לשוק הוא רק מאחור; "תציץ" — כשמגיעים לעיר העתיקה. המרדף לא מתחיל לפני שהפתיח נגמר (ויוסף ברכב)
-      if (!st.hint && !E.busy(M) && D(p, MARKET) < 320) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
+      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
       if (!st.hint) return null;
       if (!E.busy(M)) st.t += dt;
       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
@@ -529,6 +540,7 @@ const alley_chase = {
         st.spin.hold({ x: c.x + (dx / L) * 7 - (dz / L) * 3.5, y: y + 1.9, z: c.z + (dz / L) * 7 + (dx / L) * 3.5, lx: c.x, ly: y + 0.8, lz: c.z, fov: 44 });
       } else { st.spin.end(); st.spin = null; lockPlayer(E, false); }
     }
+    if (st.say16 && calm && !st.spin) { st.say16 = false; talk(E, M, s, 'm13.16', 'msg'); }
     const g = V.get(M.greyVid);
     if (!g) { // הרכב נעלם (ניקוי) — חוזר לאותה נקודה במסלול
       const s0 = st.rail.st.s, q = pointAlong(st.rail.pts, s0);
@@ -541,6 +553,7 @@ const alley_chase = {
     let v = d < 18 ? 18 : d < 28 ? 14 : d < 40 ? 11 : d < 55 ? 7 : d < 80 ? 4 : 0;
     // נעלם מעבר לפינה? מחכה שיוסף יראה אותו שוב (שהאפור תמיד בתמונה)
     if (d > 24 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) v = Math.min(v, 4);
+    if (st.easy) v *= 0.75;
     if (!p.vid) v = d < 120 ? 4 : 0;
     // עוקף את העגלה, ולא נכנס ברכב של יוסף
     let lat = Math.abs(s0 - sc.cart.s) < 10 ? -1.7 * clamp((10 - Math.abs(s0 - sc.cart.s)) / 4, 0, 1) : 0;
@@ -565,14 +578,15 @@ const alley_chase = {
     if (R.done()) sc.crashEnd();
     // השורות — לפי המקום שבו יוסף נמצא (לא לפי זמן): ליד המאפייה, ולפני הפנייה ימינה אל הבאר
     if (!st.said.bakery && s0 > P.sOf(AT.bakery) - 70 && D(p, P.node(AT.bakery)) < 50) { st.said.bakery = true; talk(E, M, s, 'm13.04', 'call'); }
-    if (!st.said.right && s0 > P.sOf(AT.rightTurn) - 40 && D(p, P.node(AT.rightTurn)) < 55) { st.said.right = true; talk(E, M, s, 'm13.05', 'msg'); }
+    if (!st.said.right && calm && s0 > P.sOf(AT.rightTurn) - 40 && D(p, P.node(AT.rightTurn)) < 55) { st.said.right = true; talk(E, M, s, 'm13.05', 'msg'); }
     if (!st.said.short) {
       const a = P.node(AT.shortA), b = P.node(AT.shortB);
       if (D(p, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }) < 8 && s0 > P.sOf(AT.shortA) && s0 < P.sOf(AT.shortB)) { st.said.short = true; E.notify('קיצור הדרך של שוקי — עקפת חצי רובע!', { kind: 'ok', urgent: true }); }
     }
     showMeter('m13', { label: `האפור · ${Math.round(d)} מ'`, k: clamp(1 - d / 220), color: d < 60 ? '#4cd17b' : d < 140 ? '#f2b33a' : '#e5533d' });
-    st.far = d > 230 ? st.far + dt : 0;
+    st.far = d > (st.easy ? 320 : 230) ? st.far + dt : 0;
     if (st.far > 9) return { fail: 'lost' };
+    if (R.done()) TRIES = 0;
     if (R.done() && d < 45) beginEnd(E, M, s, st);
     return null;
   },
@@ -665,7 +679,7 @@ const car_clue = {
       sc.crashEnd();
     }
     st.stage = stage(E, 'm13-card');
-    st.card = paperMesh(canvasCard('card'), 0.19, 0.112);
+    st.card = paperMesh(canvasCard('card'), 0.21, 0.124);
     st.note = paperMesh(canvasCard('note'), 0.17, 0.17);
     const v = V.get(M.greyVid), h = v.heading;
     // ליד הדלת הפתוחה של הנהג; הכרטיס והפתק על המושב
@@ -713,8 +727,8 @@ const car_clue = {
     const rise = (m) => (dt, t) => { const k = clamp(t / 0.6); m.position.y = hold.y - 0.28 * (1 - k) * (1 - k); };
     REAL.setPose(E, 'carrySmall', {});
     st.seq = createSeq(E, M, [
-      { name: 'card', kind: 'scene', min: 2.6, lines: linesOf(s, 'm13.07'), cam: (c) => c.go(shot(0.1, 46), shot(0, 30), 0.9), start: () => { lift(st.card); grip(st.card); sfx(E, 'pickup', 0.5); REAL.act(M, s, E, 'inspect', { kind: 'card_note' }); }, tick: rise(st.card) },
-      { name: 'note', kind: 'scene', min: 3, lines: linesOf(s, 'm13.08'), cam: (c) => c.go(shot(0, 34), shot(0, 29), 1.4), start: () => { st.card.visible = false; lift(st.note); grip(st.note); sfx(E, 'pickup', 0.5); }, tick: rise(st.note) },
+      { name: 'card', kind: 'scene', min: 2.6, lines: linesOf(s, 'm13.07'), cam: (c) => c.go(shot(0.08, 36), shot(0, 22), 0.9), start: () => { lift(st.card); grip(st.card); sfx(E, 'pickup', 0.5); REAL.act(M, s, E, 'inspect', { kind: 'card_note' }); }, tick: rise(st.card) },
+      { name: 'note', kind: 'scene', min: 3, lines: linesOf(s, 'm13.08'), cam: (c) => c.go(shot(0, 32), shot(0, 27), 1.4), start: () => { st.card.visible = false; lift(st.note); grip(st.note); sfx(E, 'pickup', 0.5); }, tick: rise(st.note) },
       {
         name: 'think', kind: 'scene', min: 2, lines: linesOf(s, 'm13.09'), start: () => { st.note.visible = false; REAL.setPose(E, null, {}); },
         cam: (c) => c.go(null, { x: p.x - fwdX(h) * 2.2 + rightX(h) * 1.8, y: y + 1.9, z: p.z - fwdZ(h) * 2.2 + rightZ(h) * 1.8, lx: p.x + fwdX(h) * 0.8, ly: y + 1, lz: p.z + fwdZ(h) * 0.8, fov: 48 }, 1.4),
