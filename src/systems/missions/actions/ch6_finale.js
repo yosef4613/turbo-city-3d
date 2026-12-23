@@ -60,10 +60,10 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
   const person = (id, o, look) => { k.npc(id, o); if (look) k.look(id, look); };
   const lamp = { x: TOWER.x, y: TOP, z: TOWER.z };
   // דמות במקום שלה: נקודה o (h — לאן פונה), מצלמה מתקרבת לאט מולה
-  const portrait = (id, o, side = 1) => {
+  const portrait = (id, o, side = 1, far = 3.6, up = 1.6) => {
     go(o.x - Math.sin(o.h) * 5, o.z + Math.cos(o.h) * 5);
     person(id, o, { x: o.x + Math.sin(o.h) * 30 - side * 8, y: y(o.x, o.z) + 7, z: o.z - Math.cos(o.h) * 30 });
-    move(at(o, side * 1.3, 3.1, 1.5, -side * 0.5, 0, 1.45, 42), at(o, side * 0.85, 2.15, 1.55, -side * 0.35, 0, 1.52, 38), 8);
+    move(at(o, side * 0.4 * far, far, 1.55, -side * 0.6, 0, up, 50), at(o, side * 1.05, 2.5, 1.55, -side * 0.45, 0, 1.55, 44), 7);
     aimRay(o, y(o.x, o.z) + 46);
     k.after(1.6, () => { if (N && N.get(id)) N.gesture(id, 'open', 2); });
   };
@@ -104,15 +104,16 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
         void g; portrait('shmuel', o, 1);
       },
     },
-    { line: 'm30.18', sec: 3, go() { const o = { x: 932, z: 1185.5, h: -Math.PI / 2 - 0.35 }; crowd.clear(); portrait('nahum', o, -1); } }, // המרינה: נחום על המזח
-    { line: 'm30.19', sec: 3, go() { portrait('yaakov', { x: 1399, z: 2808.6, h: -Math.PI / 2 - 0.35 }, 1); } }, // שער הנמל: יעקב
-    { line: 'm30.20', sec: 3, go() { const g = poi('garage_turbo'); portrait('zeev', { x: g.x - 1.5, z: g.z - 3.4, h: g.heading - 0.5 }, 1); } }, // המוסך: זאב
+    { line: 'm30.18', sec: 3, go() { const o = { x: 920, z: 1185.5, h: Math.PI / 2 + 0.35 }; crowd.clear(); portrait('nahum', o, -1); } }, // המרינה: נחום על המזח, והמגדלור באופק מאחוריו
+    { line: 'm30.19', sec: 3, go() { crowd.clear(); portrait('yaakov', { x: 1300, z: 2801, h: Math.PI / 2 }, 1, 3.8, 2.1); } }, // הנמל: יעקב, המנופים והמכולות
+    { line: 'm30.20', sec: 3, go() { portrait('zeev', { x: 1409, z: 2181, h: -0.25 }, 1, 6.2, 2.7); } }, // המוסך: זאב
     { // "שלנו." — יוסף במרפסת המגדלור, והעיר מולו
       line: 'm30.21', sec: 4.4, go() {
         ray.visible = false; crowd.clear();
         P.teleport(cliff.x, cliff.z, Math.PI / 2); P.setHidden(false); onGallery = true;
-        const x = TOWER.x + 4.5, Y = L.F + 27.9;
-        move({ x: x + 5.6, y: Y + 1.5, z: 2050 + 4.4, lx: x, ly: Y + 1.35, lz: 2050, fov: 42 }, { x: x + 3.4, y: Y + 1.62, z: 2050 + 2.9, lx: x, ly: Y + 1.5, lz: 2050, fov: 38 }, 6);
+        // מתוך חדר הפנס, מאחורי הגב שלו: הכתפיים, המעקה, והעיר (מבחוץ ההילה של הפנס שורפת את התמונה)
+        const Y = L.F + 27.9;
+        move({ x: TOWER.x + 0.5, y: Y + 1.95, z: 2051.5, lx: TOWER.x + 9, ly: Y + 0.75, lz: 2049.2, fov: 58 }, { x: TOWER.x + 1.9, y: Y + 1.8, z: 2050.9, lx: TOWER.x + 9, ly: Y + 0.95, lz: 2049.4, fov: 52 }, 7);
       },
     },
     { // העיר כולה, מאחורי המגדלור, ורק עכשיו הזיקוקים. נמשך גם מאחורי הכתוביות
@@ -183,7 +184,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
       menasheOff();
       P.puppet(null); P.setHidden(false);
       U.fade(true, 0);
-      P.teleport(cliff.x + 3, cliff.z, -Math.PI / 2);
+      P.teleport(246, 2051.3, -Math.PI / 2); // על הדרך, כשהמגדלור הדולק כולו מולו
       k.cam(null);
       setTimeout(() => U.fade(false, 900), 250);
     },

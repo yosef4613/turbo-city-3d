@@ -1,7 +1,7 @@
 // כתוביות הסיום של המשחק — רכיב עצמאי: שכבת DOM מעל העיר, בלי תלות בבמה מסוימת.
 //   const c = playCredits(E, { onDone });     // E — עזרי המנוע (engine.js)
 //   c.skip() — דילוג · c.close() — סגירה מיידית בלי onDone (יציאה מהשלב, טעינה) · c.done
-// F / Esc / Enter / רווח / לחיצה — דילוג. הזמן לפי שעון המשחק (השהיה עוצרת), ושעון אמת עוצר בכל מקרה אחרי LIMIT.
+// F / Esc / Enter / רווח / לחיצה — דילוג. הזמן לפי שעון המשחק (השהיה עוצרת), ולא יותר מ-LIMIT שניות. מי שקורא חייב close() ביציאה מהשלב.
 // בלי שמות של אנשים אמיתיים, חברות או כלים: רק הדמויות של הסיפור.
 const CSS = `
 .tc-credits{position:fixed;inset:0;z-index:60;direction:rtl;overflow:hidden;color:#fff;font-family:var(--tc-font);opacity:0;transition:opacity .9s ease;cursor:pointer;
@@ -17,7 +17,7 @@ const CSS = `
 .tc-credits .p b{flex:none;font-size:clamp(18px,2.2vw,30px);font-weight:800;min-width:5.4em}
 .tc-credits .p span{font-size:clamp(13px,1.35vw,18px);line-height:1.35;color:#c3cfe2}
 .tc-credits .t{margin:0 0 1.6vh;font-size:clamp(16px,1.9vw,26px);line-height:1.55;font-weight:500}
-.tc-credits .end{margin-top:26vh;height:56vh}
+.tc-credits .end{margin-top:40vh}
 .tc-credits .end b{display:block;font-size:clamp(30px,5vw,68px);font-weight:900;color:#fff;text-shadow:0 0 36px rgba(255,205,90,.5)}
 .tc-credits .key{position:absolute;left:28px;bottom:22px;font-size:14px;color:rgba(255,255,255,.7);text-shadow:0 1px 4px #000}
 .tc-credits .key kbd{font:700 13px var(--tc-font-num);border:1px solid rgba(255,255,255,.5);border-radius:5px;padding:2px 8px;margin-inline-end:6px}
@@ -26,7 +26,8 @@ const CAST = [
   ['הצוות', [['יוסף יהודה', 'הנהג הכי טוב בעיר, ומי שהקים את הצוות', '#2f7fe0'], ['ריבי', 'מנהלת המשימות', '#a97bea'], ['שבתאי', 'המהנדס. חישב הכול', '#2bb3a3'], ['שוקי', 'נהג המירוצים מהטיילת', '#ff6a55'], ['שמואל', 'הליצן הרפואי, ואף אדום בכיס', '#ff5a7a'], ['יוני', 'השוליה ששואל שאלות', '#6cc04a'], ['חני', 'המוקד', '#e0609f'], ['זאב', 'המוסך, הסיפורים והלב', '#c78d50']]],
   ['העיר', [['מרדכי', 'קול טורבו, והמקהלה', '#f2a33a'], ['אסתי', 'מהשטח', '#f2c12e'], ['מנשה', 'שומר האגדה', '#9db0be'], ['קפטן נחום', 'המרינה', '#3aa0c4'], ['יעקב', 'הנמל', '#e08a35'], ['מלכי', 'פרחים, ועוגה ביד', '#35b56a'], ['רס"ר אלון', 'משטרת טורבו סיטי', '#6f8fd8'], ['ראש העיר', 'בלי נאום, הפעם', '#d9b14a'], ['גדעון ברק', 'הפסיד בהגינות', '#a7b0c0']]],
 ];
-const LIMIT = 120; // שניות אמת — השכבה לא נשארת לעולם
+const HOLD = 4.5; // שניות שהשורה האחרונה עומדת במקום
+const LIMIT = 120; // שניות משחק — השכבה לא נשארת לעולם
 const PX_VH = 0.098; // מהירות הגלילה: גבהי מסך לשנייה
 let open = null;
 
@@ -50,7 +51,7 @@ export function playCredits(E, { onDone } = {}) {
 
   const clock = () => (E && E.clock ? E.clock() : performance.now() / 1000);
   const t0 = clock(), r0 = performance.now();
-  let raf = 0, timer = 0, held = !!(E && E.actionDown && E.actionDown()), out = 0, H = 0;
+  let raf = 0, timer = 0, held = !!(E && E.actionDown && E.actionDown()), out = 0;
   const h = {
     done: false,
     skip() { finish(); },
@@ -78,21 +79,19 @@ export function playCredits(E, { onDone } = {}) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat && performance.now() - r0 > 500) finish();
   }
+  // הגלילה נעצרת כשהשורה האחרונה במרכז המסך; מחזיר כמה שניות היא כבר עומדת שם (שלילי — עוד לא)
   const place = () => {
-    const vh = window.innerHeight || 720;
-    if (!H) H = roll.offsetHeight;
-    const y = vh * 0.62 - (clock() - t0) * PX_VH * vh;
-    roll.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
-    return y;
+    const vh = window.innerHeight || 720, t = clock() - t0;
+    const stop = (vh * 0.62 + end.offsetTop - vh * 0.42) / (PX_VH * vh);
+    roll.style.transform = `translate3d(0,${(vh * 0.62 - Math.min(t, stop) * PX_VH * vh).toFixed(1)}px,0)`;
+    return t - stop;
   };
   // הבדיקה רצה ב-interval (גם כשאין פריימים); הגלילה החלקה — ב-raf
   timer = setInterval(() => {
     const now = !!(E && E.actionDown && E.actionDown());
     if (now && !held && clock() - t0 > 0.5) return finish();
     held = now;
-    const y = place();
-    if (H && y < window.innerHeight * 0.86 - H) finish();
-    else if (performance.now() - r0 > LIMIT * 1000 * (E && E.clock ? 3 : 1) && clock() - t0 > LIMIT) finish();
+    if (place() > HOLD || clock() - t0 > LIMIT) finish();
   }, 100);
   const tick = () => { if (h.done) return; place(); raf = requestAnimationFrame(tick); };
   window.addEventListener('keydown', onKey, true);

@@ -6,7 +6,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const STEP = 3;
 
 export function createLine(path, halfAt) {
-  // דגימה אחידה, החלקת פינות (עד 5 מ' מהקו המקורי), ודגימה שוב
+  // דגימה אחידה, החלקת פינות (חותכים פנימה, אבל נשארים על האספלט), ודגימה שוב
   const sample = (P) => {
     const out = [[P[0][0], P[0][1]]];
     let left = STEP;
@@ -21,12 +21,14 @@ export function createLine(path, halfAt) {
   };
   const p0 = sample(path);
   let p = p0.map((q) => q.slice());
-  for (let n = 0; n < 18; n++) {
+  const lim = p0.map((q, i) => (i % 3 ? 0 : clamp((halfAt(q[0], q[1]) - 1.4) * 1.1, 2.5, 7)));
+  for (let i = 0; i < lim.length; i++) if (i % 3) lim[i] = lim[i - (i % 3)];
+  for (let n = 0; n < 34; n++) {
     const q = p.map((v) => v.slice());
     for (let i = 1; i < p.length - 1; i++) {
       let x = p[i][0] * 0.5 + (p[i - 1][0] + p[i + 1][0]) * 0.25, z = p[i][1] * 0.5 + (p[i - 1][1] + p[i + 1][1]) * 0.25;
       const dx = x - p0[i][0], dz = z - p0[i][1], d = Math.hypot(dx, dz);
-      if (d > 5) { x = p0[i][0] + (dx / d) * 5; z = p0[i][1] + (dz / d) * 5; }
+      if (d > lim[i]) { x = p0[i][0] + (dx / d) * lim[i]; z = p0[i][1] + (dz / d) * lim[i]; }
       q[i][0] = x; q[i][1] = z;
     }
     p = q;
@@ -36,9 +38,9 @@ export function createLine(path, halfAt) {
   for (let i = 1; i < n; i++) lens[i] = lens[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
   for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; pts[i].h = Math.atan2(b.x - a.x, -(b.z - a.z)); half[i] = i % 4 && i > 3 ? half[i - (i % 4)] : halfAt(pts[i].x, pts[i].z); }
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2); K[i] = wrap(pts[b].h - pts[a].h) / Math.max(1, lens[b] - lens[a]); }
-  // מהירות מותרת: אחיזה של 7.2 מ'/ש² בפנייה, ובלימה של 7 לפניה
+  // מהירות מותרת: אחיזה של 7.2 מ'/ש² בפנייה, ובלימה של 5.5 לפניה
   for (let i = 0; i < n; i++) vmax[i] = Math.min(60, Math.sqrt(7.2 / Math.max(1e-4, Math.abs(K[i]))));
-  for (let i = n - 2; i >= 0; i--) vmax[i] = Math.min(vmax[i], Math.sqrt(vmax[i + 1] ** 2 + 2 * 7 * (lens[i + 1] - lens[i])));
+  for (let i = n - 2; i >= 0; i--) vmax[i] = Math.min(vmax[i], Math.sqrt(vmax[i + 1] ** 2 + 2 * 5.5 * (lens[i + 1] - lens[i])));
   const total = lens[n - 1];
   const idx = (s) => clamp(Math.floor((s / total) * (n - 1)), 0, n - 2);
   const L = {
@@ -102,7 +104,7 @@ export function createRacer(line, o = {}) {
       if (st.s >= end) st.done = true;
       const half = line.half(st.s) - 1.4, k = line.curve(st.s + st.v * 0.5);
       // הקו הצדדי: הקו שלי → חסימה → עקיפה
-      let want = k > 0.02 ? cfg.off * 0.4 : cfg.off, v1 = Math.min(cfg.top, line.speed(st.s + st.v * 0.12) * cfg.grip);
+      let want = k > 0.02 ? cfg.off * 0.4 : cfg.off, v1 = Math.min(cfg.top, line.speed(st.s + 2 + st.v * 0.22) * cfg.grip);
       if (cfg.block != null && k < 0.02) want = cfg.block;
       if (cfg.avoid) {
         const a = cfg.avoid, side = st.l >= a.l ? 1 : -1;
@@ -120,7 +122,7 @@ export function createRacer(line, o = {}) {
       const c = { steer: clamp(err * 2.3, -1, 1), throttle: 0, brake: 0, handbrake: 0, boost: 0 };
       const sp = v.speed;
       if (sp < v1 - 0.4) c.throttle = clamp((v1 - sp) / 5 + 0.3, 0, 1);
-      else if (sp > v1 + 1) c.brake = clamp((sp - v1) / 6, 0, 1);
+      else if (sp > v1 + 0.6) c.brake = clamp((sp - v1) / 3, 0.2, 1);
       if (Math.abs(sp) < 0.7 && c.throttle > 0) st.stuck += dt; else st.stuck = Math.max(0, st.stuck - dt * 2);
       if (st.d > line.half(st.s) + 6) st.far += dt; else st.far = 0;
       return { controls: c, teleport: null };
