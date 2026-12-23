@@ -1299,13 +1299,13 @@ export default function create() {
       fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay });
     },
     save: () => ({ enabled }),
-    // טעינה באמצע מרדף (או באמצע המסך הכהה של מעצר): המרדף הישן לא עובר לשמירה שנטענה
+    // טעינה באמצע מרדף / מעצר (המסך הכהה): הכוכבים, הניידות, המסוק וההעברה לתחנה לא עוברים לשמירה שנטענה
     load(s) {
       cancelRelease();
-      heat = 0; peak = 0; bust = 0;
-      calmUntil = graceUntil = informedUntil = lastSpottedT = heliBackT = -99;
       if (level > 0) setLevel(0, 'load');
-      heli = null;
+      heat = 0; peak = 0; bust = 0; evade = 0; search = null; lastSeen = null; seen = wasSeen = wasSpotted = false;
+      calmUntil = graceUntil = informedUntil = lastSpottedT = heliBackT = -99;
+      heli = null; missionId = null; softMission = false; missionWanted = false;
       for (const u of [...units.values()]) despawn(u);
       if (s && typeof s.enabled === 'boolean') enabled = s.enabled;
     },

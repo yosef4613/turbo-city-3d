@@ -833,6 +833,15 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     // המסכות השתנו (הריצוף של העיר נוסף): בונים מחדש את הבלוקים ברענון הבא
     invalidate() { shrubBlocks.clear(); decorBlocks.clear(); grassBlocks.clear(); last.set(1e9, 0, 1e9); },
     setWind(w) { uniforms.uWind.value = w; },
+    // גזעים להתנגשות של הרכב של השחקן (vehicles): [{x, z, r, h, id}] לתוך out. רק עצים שמצוירים (keptOut — "רחוקים")
+    trunksNear(x, z, r, out) {
+      for (let i = 0; i < NT; i++) {
+        const dx = tPos[i * 3] - x, dz = tPos[i * 3 + 2] - z;
+        if (dx > r || dx < -r || dz > r || dz < -r) continue;
+        out.push({ x: tPos[i * 3], y: tPos[i * 3 + 1], z: tPos[i * 3 + 2], r: 0.2, id: 'tree:' + i });
+      }
+      return out;
+    },
     treesNear(x, z, r) {
       let n = 0;
       for (let i = 0; i < NT; i++) { const dx = tPos[i * 3] - x, dz = tPos[i * 3 + 2] - z; if (dx * dx + dz * dz <= r * r) n++; }

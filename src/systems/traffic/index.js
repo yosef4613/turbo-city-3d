@@ -337,8 +337,14 @@ export default function create() {
     }
     if (cache) { cache.n = n; cache.ents.length = n; cache.x = x; cache.z = z; }
   }
+  function laneBox(ln) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < ln.xs.length; i++) { const x = ln.xs[i], z = ln.zs[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    return new Float64Array([x0, x1, z0, z1]);
+  }
   // maxCos — רק נתיבים שהזווית ביניהם ובין המכשול גדולה מספיק (2 = כולם)
   function obsAt(ref, x, z, h, v, len, w, ents, n, maxCos) {
+    const rad = 2 + len + w; // גדול מכל התנאים שאחרי project (סטייה 1.4 + (len+w)/2, ולאורך עד len מעבר לקצה)
     const gx = Math.floor(x / 40), gz = Math.floor(z / 40);
     const mk = ++markN;
     const fx = Math.sin(h), fz = -Math.cos(h);
@@ -351,6 +357,9 @@ export default function create() {
           const ln = net.lanes[arr[k]];
           if (ln.mark === mk) continue;
           ln.mark = mk;
+          // קודם תיבה פשוטה סביב הנתיב: רוב הנתיבים ב-9 התאים רחוקים מהמכשול (project יקר — רץ 3 פעמים בצעד לרכב השחקן)
+          const bb = ln.bb || (ln.bb = laneBox(ln));
+          if (x < bb[0] - rad || x > bb[1] + rad || z < bb[2] - rad || z > bb[3] + rad) continue;
           project(ln, x, z, null, po);
           if (Math.abs(po.d) > 1.4 + (len + w) / 2) continue;
           if (gi ? po.s < -0.5 || po.s > ln.L + 0.5 : po.s < -len || po.s > ln.L + len) continue;

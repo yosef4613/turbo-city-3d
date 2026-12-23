@@ -208,7 +208,10 @@ export default function create() {
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
       if (!areas) return null;
-      for (const a of areas.all(x, z)) if (a.kind === 'pier') return PIER_DECK;
+      for (const a of areas.all(x, z)) {
+        if (a.kind === 'pier') return PIER_DECK;
+        if (a.kind === 'breakwater') return 1.3; // שובר הגלים מצויר כרציף אבן (city/areas.js) — אפשר לעלות אליו מסירה
+      }
       return null;
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
@@ -233,6 +236,7 @@ export default function create() {
     districtAt: (x, z) => district(x, z),
     // כמה אריחי שטח סביב הנקודה עוד מוצגים בפירוט גס (מחכים ל-Worker) — מסך הקפיצה מחכה ל-0 (ui/warp.js)
     nearPending: (x, z) => (terrain && terrain.nearPending ? terrain.nearPending(x, z) : 0),
+    trunksNear: (x, z, r, out = []) => (veg && veg.trunksNear ? veg.trunksNear(x, z, r, out) : out), // גזעי עצים להתנגשות (vehicles)
     // מה יש באזור: גובה, מים, משטח, רובע, שטחים (areas) שמכילים את הנקודה, מקומות ועצים ברדיוס, הכביש הקרוב
     query(x, z, r = 50) {
       const inside = areas ? areas.all(x, z).map((a) => ({ id: a.id, kind: a.kind, name: a.name })) : [];

@@ -26,6 +26,8 @@ import { startPrebuild } from './prebuild.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
+// &persist — במצב בדיקה עם האחסון האמיתי (localStorage) וטעינת השמירה האוטומטית בעלייה — רענון דף אמיתי (tests/save)
+const PERSIST = !TEST || params.has('persist');
 const SYNC = TEST && !params.has('budget'); // בבדיקה רגילה: בנייה ועבודה דחויה בלי תקציב (דטרמיניסטי)
 const SEED = Number(params.get('seed')) || 1;
 const loading = createLoading(document.getElementById('loading'));
@@ -95,7 +97,7 @@ async function boot() {
   startPrebuild({ 'airport.fleet': null });
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
-  const storage = createStorage({ memoryOnly: TEST });
+  const storage = createStorage({ memoryOnly: !PERSIST });
   const settings = createSettings(storage, bus);
   const tod = params.has('tod') ? Number(params.get('tod')) : 17;
   const clock = createClock(bus, { tod, scale: settings.get('timeScale') });
@@ -126,7 +128,8 @@ async function boot() {
       seed: SEED,
       STEP,
       on,
-      off: (type, fn) => bus.off(type, fn),
+      // גם מהרשימה של המערכת — אחרת מאזין זמני (כל שלב של משימה) נשאר שם לנצח
+      off: (type, fn) => { const L = entry.listeners, i = L.findIndex((q) => q[0] === type && q[1] === fn); if (i >= 0) L.splice(i, 1); bus.off(type, fn); },
       emit: (type, payload) => bus.emit(type, payload),
       clock,
       defer: idle.defer,
@@ -147,6 +150,7 @@ async function boot() {
   systems = createSystems({ registry: REGISTRY, bus, makeCtx, params });
   const saves = createSaveManager({ storage, systems, clock, bus });
   engine.save = saves;
+  engine.persist = PERSIST; // יש שמירה אוטומטית (לא בבדיקה רגילה)
   // הקופסה השחורה (סבב 4): כל תקיעה וקטיעת שמע נרשמות עם הסיבה; ‏F8 — "עכשיו נתקע לי"; הדוח — הגדרות / F1. מקומי בלבד.
   // בבדיקות — רק בלולאה אמיתית (‎?test&run‎), ובלי שמירה (‎&bbstore‎ — עם)
   const bb = !TEST || params.has('run') ? createBlackbox({ bus, persist: !TEST || params.has('bbstore') }) : null;
@@ -181,7 +185,7 @@ async function boot() {
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
-  if (!TEST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
+  if (PERSIST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
   // עובדות על המחשב — ל-ui (אזהרה כשבוחרים איכות גבוהה בכרטיס משולב): settings.get('gpuWeak') / get('gpuName')
   try {
     const re = systems.entries.get('render');

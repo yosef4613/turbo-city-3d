@@ -66,6 +66,8 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),
     takeTiming: () => systems.takeTiming(),
+    // כמה מאזינים רשומים לכל מערכת (בדיקת זליגות — tests/qa/world/save_long.mjs)
+    listeners: () => Object.fromEntries([...systems.entries.values()].map((e) => [e.id, e.listeners.length])),
     // פונקציות api שחסרות לפי החוזה (src/core/contracts.js) — {} כשהכול תקין
     contract: () => checkContracts(systems.entries),
   };

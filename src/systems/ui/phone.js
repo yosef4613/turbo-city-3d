@@ -375,7 +375,7 @@ export function createPhone(U) {
       const meta = U.saveMeta();
       const O = U.opening && U.opening.slots ? U.opening.slots : null; // המשבצות של מסך הפתיחה: תיאור, המשבצת של המשחק הזה
       const mine = O ? O.active() : null;
-      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות, גם למשבצת של המשחק הזה. אפשר גם לשמור ביד לכל משבצת — ולטעון אותה כאן או ממסך הפתיחה.')];
+      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות וגם כשסוגרים את הדף, למשבצת של המשחק הזה. אפשר גם לשמור ביד לכל משבצת — ולטעון אותה כאן או ממסך הפתיחה.')];
       for (const [sv, label, old] of KEEPS) {
         const has = U.api('core', 'hasSave', sv);
         if (old && !has) continue;
