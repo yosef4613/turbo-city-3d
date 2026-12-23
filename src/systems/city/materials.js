@@ -12,7 +12,7 @@ import { buildGoodsTex } from './street/goods_tex.js';
 export const K = {
   PLAIN: 0, PUNCHED: 1, RIBBON: 2, CURTAIN: 3, SHOP: 4, METAL: 5, TILES: 6, VILLA: 7, CONTAINER: 8,
   LAMP: 9, ROOF: 10, GLASS: 11, GLOW: 12, LOUVER: 13, STORE: 14, AWNING: 15,
-  INDOOR: 16, // פנים שרואים מבעד לזכוכית (r4-inside-towers): הצבע והאור אפויים בקודקוד, אותו דבר ביום ובלילה
+  INDOOR: 19, // פנים שרואים מבעד לזכוכית (r4-inside-towers): הצבע והאור אפויים בקודקוד, אותו דבר ביום ובלילה
   // ground
   ASPHALT: 20, PAVERS: 21, CURB: 22, GRASS: 23, STONE: 24, CONCRETE: 25, DIRT: 26, KERB: 27, DECK: 28,
   // סבב 4: הסימונים (קווים, מעברי חצייה, כיסויים) — באותה רשת של הקרקע; הצבע מהקודקוד כמו שהוא, חלק יותר
@@ -370,7 +370,7 @@ if (fKind == 12.0) {
   emis = base * (0.5 + uNight * 2.5);
   base *= 0.4;
 }
-if (fKind == 16.0) { emis = base * 0.9; base *= 0.04; }
+if (fKind == 19.0) { emis = base * 0.9; base *= 0.04; }
 bool tower = fKind == 3.0 || fKind == 11.0;
 // מלבן החלון בתוך התא (לווילונות/תריסים)
 float wwP = (fKind == 4.0) ? 0.5 : mix(0.30, 0.62, fract(ex));
