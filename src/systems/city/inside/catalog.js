@@ -1,5 +1,6 @@
 // פנים — הקטלוג: לכל מותג בעיר (city/shops.js · buildShopMap — 630 חנויות) איזה חדר נפתח, מה נמכר ובכמה, ומה המוכר אומר.
 // המלאי והמחירים מהמשחק הקודם (UNIQUE_SHOP_STOCK, 028_C2_D2_D3_p332 · ISHOP 074zzP · SHOP_CATALOG 028 · A6_MARKET 049) — docs/old_game/01_businesses.md, סעיפים 33–58.
+// wear — חנות לבוש: הפריטים מ-player/wardrobe.js, ומה שקונים נראה על יוסף (items שלא לובשים — KEEP_ITEMS).
 // room — קובץ ב-rooms/. do: פעולות מיוחדות (index.js · ACTS). say — מה המוכר אומר בכניסה (טקסט).
 import { SHOPS, FOODS, DEPT_SHOP, SUPER_SHOP } from '../mall/plan.js';
 const mallItems = (id) => { const s = SHOPS.concat(FOODS).find((x) => x.id === id); return s ? s.items : []; };
@@ -24,9 +25,9 @@ export const CATALOG = {
   // ---- חנויות ----
   books: { room: 'books', items: mallItems('books'), say: 'הספרים החדשים על השולחן באמצע.' },
   antenna: { room: 'phones', items: mallItems('antenna'), say: 'אפשר לעזור עם הטלפון?' },
-  eyes: { room: 'optics', items: mallItems('eyes'), say: 'אפשר למדוד הכול, המראות משם.' },
-  sole: { room: 'shoes', items: mallItems('sole'), say: 'איזו מידה?' },
-  dept: { room: 'clothes', items: DEPT_SHOP.counters.clothes.items, say: 'החליפות בצד ימין.' },
+  eyes: { room: 'optics', wear: 'eyes', items: mallItems('eyes'), say: 'אפשר למדוד הכול, המראות משם.' },
+  sole: { room: 'shoes', wear: 'sole', items: mallItems('sole'), say: 'איזו מידה?' },
+  dept: { room: 'clothes', wear: 'dept', items: DEPT_SHOP.counters.clothes.items, say: 'החליפות בצד ימין.' },
   flowers: { room: 'flowers', items: mallItems('flowers'), say: 'זר לשבת?' },
   fishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
   coastfishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
@@ -34,11 +35,11 @@ export const CATALOG = {
   tools: { room: 'tools', items: [['סט בוקסות', 180], ['כפפות עבודה', 55], ['סט מקדחים', 95], ['רצועות קשירה', 120], ['ערכת תיקון', 180]], say: 'מה בונים היום?' },
   vine: { room: 'pharmacy', items: mallItems('vine'), say: 'במה אפשר לעזור?' },
   toys: { room: 'toys', name: 'עולם הצעצועים', items: [['מכונית שלט', 140], ['קוביות בנייה', 90], ['דובי גדול', 75], ['פאזל 500', 60], ['רכבת עץ', 120]], say: 'המתנה הכי טובה — כאן.' },
-  judaica: { room: 'judaica', name: 'יודאיקה טורבו', items: [['גביע כסף', 280], ['פמוטים', 340], ['סידור מהודר', 85], ['נרות שבת', 24], ['מגש לחלות', 160]], say: 'שלום עליכם! לחתן או לבית?' },
+  judaica: { room: 'judaica', wear: 'judaica', name: 'יודאיקה טורבו', items: [['גביע כסף', 280], ['פמוטים', 340], ['סידור מהודר', 85], ['נרות שבת', 24], ['מגש לחלות', 160]], say: 'שלום עליכם! לחתן או לבית?' },
   // ---- שירותים ----
   bay: { room: 'bank', items: mallItems('bay'), do: ['balance', 'deals'], say: 'בנק המפרץ, איך אפשר לעזור?' },
   post: { room: 'post', items: mallItems('post'), say: 'לשלוח או לאסוף?' },
-  haircut: { room: 'barber', items: mallItems('haircut'), service: 20, say: 'התור שלך! תתיישב בכיסא.' },
+  haircut: { room: 'barber', wear: 'haircut', items: mallItems('haircut'), service: 20, say: 'התור שלך! תתיישב בכיסא.' },
   fuel: { room: 'fuelshop', items: [['מיכל דלק 10 ליטר', 120], ['שמן מנוע', 65], ['נוזל שמשות', 28], ['קפה נהג', 22], ['חטיף', 12], ['מים', 8]], do: ['repair'], say: 'משאבה 3 פנויה. קפה לדרך?' },
   garage: { room: 'garage', items: [['ערכת תיקון', 180], ['שמן מנוע', 65], ['נורות לפנסים', 48], ['מגבים', 55]], do: ['repair'], say: 'תכניס אותו לליפט, נראה מה יש לו.' },
   taxi: { room: 'taxi', name: 'מוניות טורבו — המשרד', items: [['כרטיסיית נסיעות', 150], ['מפת העיר', 30], ['קפה מהמכונה', 8]], do: ['taxi'], say: 'מוניות טורבו, שלום! לאן?' },
@@ -48,3 +49,7 @@ CATALOG.hotel2 = CATALOG.seahotel = CATALOG.hostel = CATALOG.hotel;
 CATALOG.lakec = CATALOG.coastcafe; CATALOG.marina = CATALOG.boatrental;
 void COFFEE;
 export const entryOf = (brand) => CATALOG[brand] || null;
+
+// בחנות לבוש: מה עוד נמכר חוץ ממה שלובשים
+const KEEP_ITEMS = { eyes: ['נרתיק קשיח', 'ערכת ניקוי עדשות'], judaica: null };
+export const restItems = (E) => (!E.wear ? E.items : E.wear === 'judaica' ? E.items : E.items.filter((i) => (KEEP_ITEMS[E.wear] || []).includes(i[0])));

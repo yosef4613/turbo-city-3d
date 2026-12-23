@@ -253,7 +253,7 @@
         if (st && st.visible && sg) {
           const d = Math.hypot(st.position.x - sg.position.x, st.position.z - sg.position.z);
           if (d0 == null) d0 = d;
-          if (d < d0 - 2) out.seen.towardDoor = true;
+          if (d < d0 - (sg.position && !sg.isObject3D ? 6 : 2)) out.seen.towardDoor = true; // הדלת האמיתית רחוקה יותר — מצלמים כשהאלונקה כבר קרובה אליה
           if (opts.shot && out.seen.towardDoor) { out.paused = true; return out; }
         }
       }
@@ -265,6 +265,8 @@
     ambContinue() { const S = scene(); const M = A('missions'); const id = M.active().stepId; for (let k = 0; k < 200 && M.active() && M.active().stepId === id; k++) T().step(6); return M.active() ? M.active().stepId : null; },
     // ---------- מצלמה לצילומים ----------
     camAt(kind) {
+      // r4-inside-kit: מפרץ האמבולנסים האמיתי — מהצד, כך שרואים את האלונקה נכנסת בדלת
+      if (kind === 'hospital') { const RM = A('city').rooms && A('city').rooms(), d = RM && RM.door('hospital', 'er'); if (d) { const y = A('world').heightAt(d.x, d.z); A('render').setCameraOverride({ x: d.x + 11, y: y + 4.2, z: d.z - 7, lx: d.x - 1, ly: y + 0.9, lz: d.z - 2.5, fov: 55 }); T().step(4); return; } }
       const V = A('vehicles'), P = A('player'), C = A('city');
       const pv = P.vehicle() ? V.get(P.vehicle()) : null;
       const car = H._car && V.get(H._car);

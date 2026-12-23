@@ -182,13 +182,19 @@ export function createScenes(host) {
       if (a) { const m = !a.exists; out.x = m ? a.mx : a.x; out.y = m ? ground(a.mx, a.mz) + EYE : a.y; out.z = m ? a.mz : a.z; return out; }
       const p = api('world') && api('world').poi(ref);
       if (!p) return null;
-      out.x = p.x; out.z = p.z; out.y = ground(p.x, p.z) + 2;
+      out.x = p.x; out.z = p.z; out.y = ground(p.x, p.z) + 2.8; // החזית / השלט שמעל הדלת
       return out;
     }
     const v = vec2(ref);
     if (v) { world(v, S.rot, out); out.y = ground(out.x, out.z) + 1; return out; }
     if (Number.isFinite(ref.x) && Number.isFinite(ref.z)) { out.x = ref.x; out.z = ref.z; out.y = Number.isFinite(ref.y) ? ref.y : ground(ref.x, ref.z) + 1; return out; }
     return null;
+  }
+  function nearPlace() {
+    const W = api('world'), list = (W && W.pois && W.pois()) || [];
+    let best = null, bd = 45;
+    for (const p of list) { const d = Math.hypot(p.x - S.ox, p.z - S.oz); if (d < bd) { bd = d; best = p.id; } }
+    return best;
   }
   // [ימינה, קדימה] במערכת של הסצנה → עולם
   function world(v, rot, out) {
@@ -328,18 +334,45 @@ export function createScenes(host) {
     for (const a of S.cast) if (a.exists) { const d = Math.hypot(a.x - S.ym.x, a.z - S.ym.z); if (d > 0.4 && d < bd) { bd = d; d0 = headingOf(a.x - S.ym.x, a.z - S.ym.z); } }
     const others = S.cast.filter((a) => a.placed);
     const arc = ARC[list.length], R = S.inCar ? 2.6 : [0, STAND, 1.75, 1.75, 1.9, 2.05][list.length];
-    for (const road of [false, true]) for (const da of [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 2.8]) {
+    // מי שכבר כאן — רק מקום שהוא באמת יכול להגיע אליו ברגל (walk); אין כזה והוא קרוב — מדברים מאיפה שהוא עומד
+    for (const mode of [0, 1, 2, 3]) {
+    if (mode === 2) {
+      const stay = list.length === 1 && list[0].exists && S.st.free(list[0].x, list[0].z, 0) ? list[0] : null;
+      const d = stay ? Math.hypot(stay.x - S.ym.x, stay.z - S.ym.z) : 99;
+      if (stay && d > 0.95 && d < 5.5 && rayClear(S.Y.x, S.Y.y, S.Y.z, stay.x, stay.y, stay.z) > 0.97) { setMark(stay, stay.x, stay.z); stay.arrived = true; return; }
+    }
+    const road = mode % 2 === 1;
+    for (const da of [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 2.8]) {
       let ok = true;
       for (let i = 0; i < list.length && ok; i++) {
         const h = d0 + da + arc[i], x = S.ym.x + Math.sin(h) * R, z = S.ym.z - Math.cos(h) * R;
         ok = spotOk(x, z) && (road || !S.st.road(x, z)) && !others.some((o) => Math.hypot(o.mx - x, o.mz - z) < 0.95);
+        const a = list[i];
+        if (ok && mode < 2 && a.exists && Math.hypot(a.x - x, a.z - z) < 13) ok = !!route(a.x, a.z, x, z, a.id);
       }
       if (!ok) continue;
       list.forEach((a, i) => { const h = d0 + da + arc[i]; setMark(a, S.ym.x + Math.sin(h) * R, S.ym.z - Math.cos(h) * R); });
       return;
     }
-    // אין מקום — הדמות לא עולה לבמה (קול בלבד)
-    for (const a of list) { a.gone = true; a.arrived = true; }
+    }
+    // יוסף עומד במקום צפוף: מי שכבר כאן — מתקרב לאורך הקו אל יוסף כמה שאפשר, ואם אי אפשר — מדבר מאיפה שהוא עומד
+    for (const a of list) {
+      const d = a.exists ? Math.hypot(a.x - S.ym.x, a.z - S.ym.z) : 99;
+      if (d < 16) {
+        for (let k = 1.4; k < d - 0.6 && !a.placed; k += 0.5) {
+          const x = S.ym.x + ((a.x - S.ym.x) * k) / d, z = S.ym.z + ((a.z - S.ym.z) * k) / d;
+          if (S.st.free(x, z, 0) && !carAt(x, z, -1e9, 0.1) && route(a.x, a.z, x, z, a.id)) setMark(a, x, z);
+        }
+        if (!a.placed) { setMark(a, a.x, a.z); a.arrived = true; }
+        continue;
+      }
+      // חדשה: גם קצת יותר רחוק
+      for (const R2 of [2.3, 3, 4]) for (let k = 0; k < 16 && !a.placed; k++) {
+        const h = d0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.4, x = S.ym.x + Math.sin(h) * R2, z = S.ym.z - Math.cos(h) * R2;
+        if (S.st.free(x, z, 0) && !carAt(x, z, -1e9, 0.3) && !S.cast.some((o) => o !== a && o.placed && Math.hypot(o.mx - x, o.mz - z) < 0.9)) setMark(a, x, z);
+      }
+      if (!a.placed) { a.gone = true; a.arrived = true; } // אין מקום בכלל — קול בלבד
+    }
   }
   const near = (c, x, z, m) => { const dx = x - c.x, dz = z - c.z; return Math.abs(dx * c.c + dz * c.s) < c.hw + m && Math.abs(-dx * c.s + dz * c.c) < c.hl + m; };
 
@@ -446,7 +479,7 @@ export function createScenes(host) {
       // מישהו עוד בדרך — יוסף עוקב אחריו; עוד לא הופיע — לא מסתובב אל אוויר
       const a = visibleActor(ref);
       if (a && !a.exists) return;
-      if (point(ref, P1)) P.gaze(P1.x, P1.y, P1.z);
+      if (point(ref, P1)) P.gaze(P1.x, P1.y - (S.st.lift ? S.st.lift(S.Y.x, S.Y.z) : 0), P1.z);
     }
   }
   function endGesture(a) {
@@ -539,14 +572,14 @@ export function createScenes(host) {
     if (carAt(c.x, c.z, c.y - 0.12, 0.2)) return -40;
     // קיר בין נקודת המבט למצלמה — מתקרבים עד שהקיר מאחורי המצלמה
     const t = rayClear(c.tx, c.ty, c.tz, c.x, c.y, c.z);
-    if (t < 0.985) {
+    if (t < 0.985 && kind !== 'prop') {
       const L = Math.hypot(c.x - c.tx, c.z - c.tz), k = (t * L - 0.4) / L;
       if (k < 0.62) return -30;
       c.x = c.tx + (c.x - c.tx) * k; c.z = c.tz + (c.z - c.tz) * k; c.y = c.ty + (c.y - c.ty) * k;
       c.fov = clamp(c.fov / k, c.fov, 62);
       s -= 3;
     }
-    if (kind !== 'prop' && kind !== 'pan' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
+    if (kind !== 'prop' && kind !== 'pan' && kind !== 'cabin' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
     // מי שלא בסצנה ועוד לא זז — לא חוסם את הפנים
     for (const e of S.extras) {
       const m = !e.gone && subject(main, sB);
@@ -557,12 +590,13 @@ export function createScenes(host) {
     }
     // מי שעוד הולך למקומו לא עובר צמוד לעדשה
     for (const a of S.cast) {
-      if (a.gone || a.arrived || (kind === 'follow' && a.id === main)) continue;
+      if (a.gone || a.arrived || a.pending || (kind === 'follow' && a.id === main)) continue;
       const x = a.exists ? a.x : a.ex, z = a.exists ? a.z : a.ez, dx = a.mx - x, dz = a.mz - z, L2 = dx * dx + dz * dz || 1;
       const k = clamp(((c.x - x) * dx + (c.z - z) * dz) / L2, 0, 1), d = Math.hypot(x + dx * k - c.x, z + dz * k - c.z);
       if (d < 1.7) s -= 9 * (1 - d / 2.4);
     }
     const count = S.cast.length + 1;
+    if (kind === 'wide' || kind === 'two' || kind === 'pan') s -= overlap(c, kind);
     for (let i = 0; i < count; i++) {
       const id = i ? S.cast[i - 1].id : 'yosef';
       const u = subject(id, sC);
@@ -577,6 +611,11 @@ export function createScenes(host) {
           const f = k / 7.5, v = carAt(c.x + dx * f, c.z + dz * f, c.y + (u.y - c.y) * f, 0);
           // הרכב של יוסף: מותר לראות דרכו את יוסף; מי שעומד ליד — לא מאחורי הגג
           if (v && (v.vid !== S.inCar || (id !== 'yosef' && c.y + (u.y - c.y) * f < v.top - 0.3))) { s -= id === main ? 12 : 5; break; }
+        }
+        // רכב שמסתיר את הגוף (שוט רחב מעל גג של מכונית) — עדיף זווית אחרת
+        if ((kind === 'wide' || kind === 'two') && !u.car) for (let k = 1; k < 7; k++) {
+          const f = k / 7.5;
+          if (carAt(c.x + dx * f, c.z + dz * f, c.y + (u.gy + 0.75 - c.y) * f, 0)) { s -= kind === 'wide' ? 3 : 1.5; break; }
         }
         // פנים, לא גב
         const fd = headDiff(u.h, headingOf(-dx, -dz));
@@ -604,8 +643,27 @@ export function createScenes(host) {
     }
     return s;
   }
+  // אף אחד לא מוסתר מאחורי אחר: המרחק בזווית בין כל שניים בתמונה (מי שעוד הולך — גם במקום שהוא נמצא בו עכשיו)
+  const angA = new Float64Array(12), angL = new Float64Array(12), angO = new Int8Array(12);
+  function overlap(c, kind) {
+    let n = 0, bad = 0;
+    const put1 = (x, z, who) => { const L = Math.hypot(x - c.x, z - c.z); angA[n] = headingOf(x - c.x, z - c.z); angL[n] = L; angO[n++] = who; };
+    for (let i = 0; i <= S.cast.length; i++) {
+      const id = i ? S.cast[i - 1].id : 'yosef', u = subject(id, sC);
+      if (!u) continue;
+      put1(u.x, u.z, i);
+      const a = i ? S.cast[i - 1] : null;
+      if (a && a.exists && !a.arrived) put1(a.x, a.z, i);
+    }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (angO[i] === angO[j]) continue;
+      const need = 0.5 / Math.max(0.8, Math.min(angL[i], angL[j])), d = headDiff(angA[i], angA[j]);
+      if (d < need) bad += (kind === 'wide' ? 7 : 4) * (1 - d / need);
+    }
+    return bad;
+  }
   // הווריאציה הטובה ביותר של סוג שוט (מועתקת ל-out). מחזיר ציון
-  const V_TWO = [0.3, 0.12, 0.5, -0.12, 0.75], V_CLOSE = [0.6, 0.42, 0.85, 1.1, 1.35], V_WIDE = [0.2, -0.15, 0.55, -0.5, 0.9, -0.85];
+  const V_TWO = [0.3, 0.12, 0.5, -0.12, 0.75], V_CLOSE = [0.6, 0.42, 0.85, 1.1, 1.35], V_WIDE = [0.2, -0.15, 0.55, -0.5, 0.9, -0.85, 1.2];
   function propose(kind, spk, lis, out) {
     const A = subject(spk, sA) || subject('yosef', sA);
     let best = -99;
@@ -623,7 +681,12 @@ export function createScenes(host) {
     const nx = -S.uz * sd, nz = S.ux * sd; // נורמל הצד של הסצנה
     const turn = Math.sin(phi + Math.PI / 2) * nx - Math.cos(phi + Math.PI / 2) * nz >= 0 ? 1 : -1;
     const hv = (f) => Math.tan((f * Math.PI) / 360) * asp;
-    if (kind === 'two') {
+    if (S.inCar && A.car && (!L0 || L0.car) && kind !== 'prop' && kind !== 'pan' && kind !== 'follow') {
+      // שניהם יושבים ברכב: מלפנים דרך השמשה — שניהם יחד, או עדשה ארוכה על מי שמדבר
+      const v = S.cars.find((q) => q.vid === S.inCar), one = kind === 'close', h = v ? Math.atan2(v.s, v.c) : S.oh, L = (v ? v.hl : 2.3) + 1.5;
+      const mx = one ? ax : (ax + bx) / 2, mz = one ? az : (az + bz) / 2;
+      for (const o of [0.3, -0.3, 0.55, -0.55, 0.1]) { setCam(CT, mx, ay - 0.1, mz, h + o * (one ? 1 : 0.8), L, ay + 0.42, one ? 17 : 27); keep(rate(CT, spk, 'cabin') - Math.abs(o) * 0.5); }
+    } else if (kind === 'two') {
       const f = 34, mx = (ax + bx) / 2, mz = (az + bz) / 2, my = Math.min(ay, by) * 0.5 + Math.max(ay, by) * 0.5;
       const L = clamp((D / 2 + 0.72) / hv(f), 2.4, 7);
       for (let i = 0; i < V_TWO.length; i++) for (let k = 0; k < 2; k++) {
@@ -660,10 +723,11 @@ export function createScenes(host) {
         keep(rate(CT, spk, kind) - i * 0.3 - k * 0.5);
       }
     } else if (kind === 'prop') {
+      if (!S.propRef) S.propRef = nearPlace(); // לא כתבו על מה מדברים — המקום שעומדים לידו
       if (!point(S.propRef, P1)) return -99;
       const tx = P1.x, ty = P1.y, tz = P1.z, d = Math.hypot(tx - ax, tz - az), back = headingOf(ax - tx, az - tz);
       for (let i = 0; i < 4; i++) for (const m of [1, -1]) {
-        if (d < 7) setCam(CT, tx, ty, tz, back + m * [0.75, 1.05, 0.5, 1.4][i], clamp(d * 0.75, 1.7, 2.6), ty + 0.55, 40);
+        if (d < 7 && typeof S.propRef !== 'string') setCam(CT, tx, ty, tz, back + m * [0.75, 1.05, 0.5, 1.4][i], clamp(d * 0.75, 1.7, 2.6), ty + 0.55, 40);
         else { const sh = [0.6, 0.85, 1.2, 1.6][i]; CT.x = ax + Math.sin(back) * 1.5 + Math.cos(back) * sh * m; CT.z = az - Math.cos(back) * 1.5 + Math.sin(back) * sh * m; CT.y = ay + 0.16; CT.tx = tx; CT.ty = ty; CT.tz = tz; CT.fov = 38; }
         keep(rate(CT, spk, 'prop') - i * 0.3);
       }
@@ -695,7 +759,7 @@ export function createScenes(host) {
       if (S.sh.on && S.sh.kind === kind && S.sh.spk === spk && !S.hide && (kind !== 'pan' || S.sh.line === S.i)) return true;
       const sc = kind === 'spare' ? 9 : propose(kind, spk, lis, C0);
       S.tries[kind] = Math.round(sc * 10) / 10;
-      if (sc < 2.5) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
+      if (sc < (S.hide ? -8 : 2.5)) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
       if (S.hide) {
         // השוט חייב להשאיר בחוץ את מי שעומדים להציב
         const a = byId(S.hide), q = a && a.pending;
@@ -1261,7 +1325,8 @@ export function createScenes(host) {
     state: () => (S ? {
       id: S.lead, phase: S.phase, index: S.i, who: S.who, to: S.to, shot: S.sh.on ? S.sh.kind : null, on: S.sh.spk, shotT: Math.round(S.shT * 100) / 100, cuts: S.cuts, side: S.side, voice: S.voice, started: S.started, inCar: !!S.inCar, nocam: S.nocam, hide: S.hide, tries: S.tries, give: S.give ? S.give.phase : null, owner: S.owner,
       cam: S.sh.on ? { x: S.sh.x, y: S.sh.y, z: S.sh.z, tx: S.sh.tx, ty: S.sh.ty, tz: S.sh.tz, fov: S.sh.fov } : null,
-      cast: S.cast.map((a) => ({ id: a.id, x: a.x, z: a.z, h: a.h, mx: a.mx, mz: a.mz, arrived: a.arrived, exists: a.exists, gone: a.gone, pending: !!a.pending, look: a.look, stay: a.stay })),
+      cast: S.cast.map((a) => ({ id: a.id, x: a.x, z: a.z, h: a.h, mx: a.mx, mz: a.mz, arrived: a.arrived, exists: a.exists, gone: a.gone, pending: !!a.pending, pend: a.pending, path: a.path, blockT: a.blockT, look: a.look, stay: a.stay })),
+      cars: S.cars, ym: S.ym,
       extras: S.extras.map((e) => ({ id: e.id, x: e.x, z: e.z })),
     } : null),
   };
