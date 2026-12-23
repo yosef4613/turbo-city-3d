@@ -356,8 +356,8 @@ export function createComms(env) {
     // טעינת שמירה: שום שורה, שיחה או הודעה מהמשחק הקודם לא ממשיכה
     reset() {
       const vid = cur && cur.voiceId;
-      queue.length = 0; cur = null; starts.clear(); toasts.length = 0; groupsDone.clear(); gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null;
-      if (vid) env.api('audio').stopVoice(vid);
+      queue.length = 0; cur = null; lastStart = null; toasts.length = 0; gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null;
+      if (vid) stopVoice(vid, 'word', 'load');
     },
     charName,
   };
