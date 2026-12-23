@@ -89,7 +89,7 @@ export function createAudioWatch({ bus, log, sec, audio, stalls, touch }) {
   bus.on('audio:voice-end', (p) => {
     const v = live.get(p.id); if (!v) return;
     live.delete(p.id);
-    if (p.why === 'end') return;
+    if (p.why === 'end' || p.cut === 'sentence' || p.cut === 'word') return;   // עצירה חלקה (סוף משפט / מילה, מכונה 43) — לא קטיעה; 'hard' / 'soft' — כן
     const left = p.left != null ? p.left * 1000 : v.dur - (v.atAc != null && ac ? ac.currentTime * 1000 - v.atAc : performance.now() - v.at);
     if (!(left > CUT_MIN * 1000)) return;
     if (p.why || v.over) add('voice-cut', left, v.id, p.why || 'replaced');
