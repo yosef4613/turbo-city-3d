@@ -90,6 +90,26 @@ ok('ברגל צמוד אליה — רכב אמיתי', r.foot.live, JSON.stringi
 ok('התרחקו בלי לגעת — חוזרת לתפאורה', !r.back.vid && r.back.on, JSON.stringify(r.back));
 ok('נכנסים אליה ונוהגים, והמקום מתפנה', r.enter.mine && r.enter.slotFree, JSON.stringify(r.enter));
 console.log('  זמן יצירת רכב אמיתי:', r.spawnMs, 'מ"ש ·', JSON.stringify(r.end));
+// הכבאית שליד תחנת הכיבוי, במקשים כמו שחקן: מתקרבים ברגל, E, נוסעים, E
+{
+  const p = await browser.newPage({ viewport: { width: 320, height: 180 } });
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(server.url + '?test&keys&blur=0&nosave&nomenu&quality=low&tod=12');
+  await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
+  const step = (n) => p.evaluate((n) => window.__TC3D.step(n), n);
+  const key = async (k, n = 6) => { await p.keyboard.down(k); await step(n); await p.keyboard.up(k); await step(4); };
+  const st = () => p.evaluate(() => { const T = window.__TC3D, P = T.api('player'), v = P.vehicle && P.vehicle(), g = v && T.api('vehicles').get(v), q = P.position(); return { mode: P.mode(), type: g ? g.type : null, x: q.x, z: q.z }; });
+  await p.evaluate(() => { const T = window.__TC3D, V = T.api('vehicles'); T.api('traffic').setDensity(0); T.api('player').teleport(1513.2, 1564.2, Math.PI / 2); T.step(20); });
+  if ((await st()).mode !== 'foot') { await key('KeyE'); await step(180); }
+  await p.evaluate(() => { const T = window.__TC3D, V = T.api('vehicles'); for (const v of V.list()) { const g = typeof v === 'string' ? V.get(v) : v; if (g && Math.hypot(g.x - 1513, g.z - 1564) < 4) V.despawn(g.id || v); } T.api('player').teleport(1513.4, 1563.9, Math.PI / 2); T.step(20); });
+  // הולכים אליה עד שהיא הופכת לרכב אמיתי (קרוב מ-1.15 מ')
+  await p.keyboard.down('KeyW');
+  for (let i = 0; i < 25; i++) { await step(8); if (await p.evaluate(() => { const V = window.__TC3D.api('vehicles'); return V.list().some((v) => { const g = typeof v === 'string' ? V.get(v) : v; return g && g.type === 'firetruck' && Math.hypot(g.x - 1517.6, g.z - 1567.4) < 2; }); })) break; }
+  await p.keyboard.up('KeyW'); await step(20); await key('KeyE'); await step(400);
+  const a = await st(); await key('KeyW', 200); const b = await st(); await key('Space', 200); await key('KeyE'); await step(240); const c = await st();
+  ok('הכבאית במקשים: E נכנס, W נוסע, E יוצא', a.type === 'firetruck' && Math.hypot(a.x - b.x, a.z - b.z) > 5 && c.mode === 'foot', JSON.stringify([a.type, +Math.hypot(a.x - b.x, a.z - b.z).toFixed(1), c.mode]));
+  await p.close();
+}
 ok('אין שגיאות', !errs.length, errs.slice(0, 2).join(' | '));
 await browser.close(); await server.close();
 console.log(res.every(Boolean) ? `כל ${res.length} הבדיקות עברו` : `נכשלו ${res.filter((x) => !x).length} מתוך ${res.length}`);

@@ -353,6 +353,13 @@ const VERT_RIG = /* glsl */ `
   float twP = 0.10 * amp * sPh, twS = -0.15 * amp * sPh;
   #define SPINE(q, nq) { float t_ = smoothstep(0.92, 1.38, q.y); mat3 r_ = rX(lean * t_) * rY(mix(twP, twS, t_)); vec3 pv_ = vec3(0.0, 0.95, 0.0); q = pv_ + r_ * (q - pv_); nq = r_ * nq; }
 
+  // הכתף: נורמל אחד לחזה ולשרוול (אליפסואיד סביב מפרק הכתף), אחרת ההצללה נשברת בקו החיבור והזרוע נראית מודבקת
+  if (tile == ${S.TOP} || tile == ${S.SLEEVE}) {
+    float s_ = sign(position.x);
+    vec3 d_ = (position - vec3(s_ * 0.10, 1.25, 0.0)) * vec3(1.0, 0.9, 2.2);
+    nn = normalize(mix(nn, normalize(d_ + vec3(0.0, 1e-4, 0.0)), smoothstep(1.26, 1.35, position.y) * smoothstep(0.07, 0.13, abs(position.x)) * 0.9));
+  }
+
   if (part == ${P.TORSO}) {
     if (tile == ${S.TOP} || tile == ${S.PELV}) {
       pp.x *= wUp * (1.0 + belly * 0.7 * bellW);
@@ -461,8 +468,12 @@ const VERT_RIG = /* glsl */ `
     if (!right && (fl & ${F.BOOK}) != 0) { ar = -0.10; el = 1.38; inw = 0.28; }
     if (right && umb) { ar = 0.18; el = 1.95; inw = 0.25; }
     if (pose == 2) { ar = 2.45; el = 0.45; abd = 0.3; inw = 0.0; }
-    if ((pose == 3 || (fl & ${F.CART}) != 0) && !sit) { ar = 0.52; el = 0.72; inw = 0.18; }
+    if ((pose == 3 || (fl & ${F.CART}) != 0) && !sit) { ar = 0.52; el = 0.72; inw = 0.34; }
     if (pose == 4 && right) { ar = 2.35; el = 0.55; abd = 0.35 + 0.28 * sin(uPedTime * 9.0); inw = 0.0; }
+    bool cart = (pose == 3 || (fl & ${F.CART}) != 0) && !sit;
+    // יד שאוחזת (עגלה, תיק, מקל, טלפון, מטרייה): האצבעות מקופלות לאגרוף ולא מושטות לאורך החפץ
+    bool grip = cart || (!sit && (fl & ${F.BAG | F.SHOPBAG}) != 0 && right != (umb || pose == 4) && pose != 2) || (!right && (fl & ${F.PHONE | F.CANE}) != 0) || (right && umb);
+    if (tile == ${S.HAND} && grip) { float g_ = smoothstep(0.83, 0.77, pp.y); pp.y += g_ * (0.812 - pp.y) * 0.62; pp.x = sd * 0.218 + (pp.x - sd * 0.218) * (1.0 + 0.9 * g_); pp.z = 0.012 + (pp.z - 0.012) * (1.0 - 0.12 * g_); }
     vec3 S0 = vec3(sd * ${f3(SX)}, ${f3(SY)}, 0.0), E0 = vec3(sd * 0.206, ${f3(EY)}, 0.0);
     vec3 S1 = vec3(sd * shX, ${f3(SY)}, 0.0), dum = vec3(0.0);
     SPINE(S1, dum)
@@ -558,19 +569,20 @@ vec3 pedPaint() {
     c = A;
     c = mix(c, c * vec3(1.10, 0.86, 0.82), 0.55 * smoothstep(0.03, 0.0, length(vec2(ax - 0.042, p.y - 1.612))) * step(0.03, p.z)); // לחיים
     if (p.z > 0.02) {
-      float bx = ax - 0.0295;
+      // ממרחק 4–8 מ' עין היא פיקסל אחד ונמרחת: תווי הפנים גדלים מעט עם גודל הפיקסל (big), והפנים נשארות קריאות
+      float big = 1.0 + 0.75 * smoothstep(0.0016, 0.0050, fw), bx = (ax - 0.0295) / mix(1.0, big, 0.6), ey = (p.y - 1.6555) / big;
       c *= 1.0 - 0.22 * smoothstep(0.026, 0.008, length(vec2(bx, (p.y - 1.659) * 1.3)));            // שקע העין
-      float e = 1.0 - length(vec2(bx / 0.0135, (p.y - 1.655) / 0.0060));                             // לובן
+      float e = 1.0 - length(vec2(bx / 0.0135, (ey + 0.0005) / 0.0060));                             // לובן
       float ew = fw / 0.008;
       float white = smoothstep(-ew, ew, e);
       c = mix(c, vec3(0.56, 0.54, 0.51), white);
-      float ir = 0.0064 - length(vec2(bx + 0.0005, p.y - 1.6555));
+      float ir = 0.0064 - length(vec2(bx + 0.0005, ey));
       c = mix(c, vec3(0.035, 0.022, 0.016), IN(ir) * white);
       c = mix(c, A * 0.22, LINE(p.y - 1.6618 + bx * bx * 18.0, 0.0014) * step(abs(bx), 0.0145));     // עפעף
       float bwL = 0.0032 - 0.0009 * smoothstep(0.0, 0.018, abs(bx));
-      c = mix(c, B * 0.8 + 0.004, IN(bwL - abs(p.y - 1.6745 + bx * bx * 14.0)) * step(abs(bx), 0.0185) * 0.88); // גבות
+      c = mix(c, B * 0.8 + 0.004, IN(bwL * big - abs(p.y - 1.6745 - 0.0045 * (big - 1.0) + bx * bx * 14.0)) * step(abs(bx), 0.0185) * 0.88); // גבות
       float my = p.y - 1.5835 - ax * ax * 5.0;
-      c = mix(c, A * vec3(0.82, 0.58, 0.54), IN(0.0058 - abs(my)) * IN(0.021 - ax) * 0.75);          // שפתיים
+      c = mix(c, A * vec3(0.82, 0.58, 0.54), IN(0.0058 * mix(1.0, big, 0.4) - abs(my)) * IN(0.021 - ax) * (0.75 + 0.12 * (big - 1.0)));          // שפתיים
       c = mix(c, A * 0.22, LINE(my, 0.0011) * IN(0.021 - ax));
       c *= 1.0 - 0.25 * smoothstep(0.008, 0.0, abs(p.y - 1.5985)) * smoothstep(0.02, 0.004, ax);     // צל מתחת לאף
     }
