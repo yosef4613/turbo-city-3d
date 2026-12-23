@@ -37,15 +37,15 @@ export function buildStand(S, def, o = {}) {
     for (let i = 0; i < 8; i++) { const s = box(g, 0.28, 0.035, 1.15, i % 2 ? '#f1ece0' : '#2f6fa0', -0.98 + i * 0.28, 2.34, -0.45); s.rotation.x = 0.13; }
   }
   // ארגזים מאחורי המוכר
-  for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
-  const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5);
-  sign.position.set(0, 2.03, -0.82); g.add(sign);
+  if (!o.noTable) for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
+  if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); } // על שולחן / ביתן של מכונה 86 — השלט שלה
   const cool = cooler(); cool.position.set(-1.45, 0, 0.25); cool.rotation.y = 0.25; g.add(cool);
   const c = toWorld(S, 0.05, -0.68);
   const men = createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
   return {
     group: g, men, parent: g,
-    from: { x: -1.45, y: 0.45, z: 0.25 }, to: { x: 0.2, y: TRAY_Y, z: 0 },
+    lift: o.top ? o.top - TRAY_Y : 0, // שולחן של מכונה 86 בגובה אחר
+    from: { x: -1.45, y: 0.45, z: 0.25 }, to: { x: 0.2, y: o.top || TRAY_Y, z: 0 },
     frame(night, t, cam) { men.frame(night, t, cam); },
     dispose() { disposeTree(g); men.group.removeFromParent(); men.dispose(); },
   };

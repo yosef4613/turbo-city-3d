@@ -140,7 +140,8 @@ try {
     for (const id of ['FS-SE-03', 'FS-SE-02', 'FS-LK-01']) await land(id);
     const M = (fn, ...a) => ev(([f, x]) => window.__TC3D.api('city').mall()[f](...x), [fn, a]);
     await ev(() => { window.__TC3D.api('city').mall().enter(); window.__TC3D.step(60); });
-    await settle(1200, 60);
+    for (let i = 0; i < 40 && !(await ev(() => window.__TC3D.api('city').mall().inside())); i++) await settle(500, 30);
+    console.log('MALL', await ev(() => JSON.stringify([window.__TC3D.api('city').mall().state(), window.__TC3D.api('player').mode()])));
     ok('בתוך הקניון', await ev(() => window.__TC3D.api('city').mall().inside()));
     const act = (await M('actions')).find((a) => a.id === 'shop-fishing');
     ok('דלפק "קרס וחכה"', !!act);
@@ -190,6 +191,7 @@ try {
     await shot('10-net-rack');
     await key('KeyF', 6); await settle(200);
     const m1 = await money();
+    console.log('NETS', await near(), JSON.stringify(await choiceText()));
     await key('Digit1', 60);
     ok('תיקון רשת התחיל', (await ev(() => window.__TC3D.api('fishing').lifeTest.shift?.kind)) === 'nets');
     await shot('11-nets');
@@ -207,7 +209,7 @@ try {
     await ev(() => window.__TC3D.api('core').setTime(9, 3)); await step(120);
     const M = () => ev(() => window.__TC3D.api('missions').active());
     const reg = await ev(() => window.__TC3D.api('fishing').lifeTest.stories());
-    ok('סיפור נסים והמטבח נרשמו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').registered && reg.find((s) => s.id === 'fish_kitchen').registered, JSON.stringify(reg));
+    ok('סיפור נסים והמטבח נפתחו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').ready && reg.find((s) => s.id === 'fish_kitchen').ready, JSON.stringify(reg));
     // מריצים משימה עד הסוף: שיחות — advance, תפיסות — land, נסיעות — קפיצה ליעד
     const run = async (id, catches, shots = {}) => {
       await ev((i) => { window.__TC3D.api('missions').abort(); window.__TC3D.api('missions').start(i); window.__TC3D.step(30); }, id);
@@ -226,30 +228,32 @@ try {
           if ((await M())?.type === 'drive_to') { await ev(() => window.__TC3D.api('missions').advance()); await step(30); }
           continue;
         }
+        if (a.type === 'choice') { await settle(300, 90); if (shots.choice) await shots.choice(); await key('Digit1', 40); await step(400); await ev(() => { const M = window.__TC3D.api('missions'); if (M.active()?.type === 'choice') M.advance(); window.__TC3D.step(20); }); continue; }
         if (a.type === 'fish_give') { if (shots.give) await shots.give(); await key('KeyF', 30); if (shots.giving) await shots.giving(); await step(260); continue; }
         if (shots.talk && !shots.did) { shots.did = true; await settle(300, 150); await shots.talk(); }
         await ev(() => window.__TC3D.api('missions').advance()); await step(40);
       }
       return { done: await ev((i) => window.__TC3D.api('missions').isDone(i), id), seen };
     };
-    let r = await run('fish_nissim', async (a) => { if (/חוף/.test(a.objective)) await land('FS-SE-03', { water: 'shore' }); else await land('FS-SE-05', { water: 'sea', len: 84, kg: 8.6 }); }, { talk: () => shot('13-nissim') });
+    let r = await run('ss_fish_nissim', async (a) => { if (/חוף/.test(a.objective)) await land('FS-SE-03', { water: 'shore' }); else await land('FS-SE-05', { water: 'sea', len: 84, kg: 8.6 }); }, { talk: () => shot('13-nissim') });
     ok('"הדייג הוותיק מהמרינה" — מהתחלה עד הסוף', r.done, r.seen.join(' '));
     ok('נשאר סימן: המחברת של נסים ביומן', !!(await ev(() => window.__TC3D.api('fishing').journal().notebook)));
 
-    await ev(() => window.__TC3D.api('fishing').addSpot({ id: 'test_pond', x: 1300, z: 1000, water: 'pond', dir: 0, name: 'בריכת הדיג' }));
+    await ev(() => window.__TC3D.api('fishing').addSpot({ id: 'test_pond', x: 1236, z: 1032, water: 'pond', dir: 0, name: 'בריכת הדיג' }));
     await ev(() => window.__TC3D.api('core').setTime(6, 4)); await step(90);
-    ok('"הדג של הבוקר" נרשם כשיש בריכה', (await ev(() => window.__TC3D.api('fishing').lifeTest.stories())).find((s) => s.id === 'fish_morning').registered);
-    r = await run('fish_morning', async () => { await ev(() => window.__TC3D.api('core').setTime(6.2, 4)); await land('FS-LK-01', { water: 'pond' }); }, { talk: () => shot('14-eliyahu') });
+    ok('"הדג של הבוקר" נפתח כשדגו בבריכה', (await ev(() => window.__TC3D.api('fishing').lifeTest.stories())).find((s) => s.id === 'fish_morning').ready);
+    r = await run('ss_fish_morning', async () => { await ev(() => window.__TC3D.api('core').setTime(6.2, 4)); await land('FS-LK-01', { water: 'pond' }); }, { talk: () => shot('14-eliyahu') });
     ok('"הדג של הבוקר" — עד הסוף', r.done, r.seen.join(' '));
-    await ev(() => window.__TC3D.api('core').setTime(7, 4)); await tp(1302.4, 1006, Math.PI * 0); await settle(200, 120);
-    await ev(() => { const P = window.__TC3D.api('player'); P.cameraCut({ x: 1299.5, y: (window.__TC3D.api('world').heightAt(1302, 1001) || 0) + 2.2, z: 1006, lx: 1302, ly: (window.__TC3D.api('world').heightAt(1302, 1001) || 0) + 0.6, lz: 1001.4, duration: 99, then: 'hold', blend: 0 }); });
+    await ev(() => window.__TC3D.api('core').setTime(7, 4)); await tp(1241, 1053); await settle(200, 120);
+    await ev(() => { const P = window.__TC3D.api('player'); P.cameraCut({ x: 1238.5, y: (window.__TC3D.api('world').heightAt(1241, 1047) || 0) + 2.0, z: 1051.5, lx: 1241, ly: (window.__TC3D.api('world').heightAt(1241, 1047) || 0) + 0.6, lz: 1047, duration: 99, then: 'hold', blend: 0 }); });
     await step(30); await shot('15-bench');
     await ev(() => window.__TC3D.api('player').cameraCut(null, { jump: true }));
 
-    r = await run('fish_kitchen', async () => { for (let i = 0; i < 4; i++) await land('FS-SE-10', { kg: 1.6 }); }, { give: () => shot('16-kitchen'), giving: () => step(60).then(() => shot('17-kitchen-give')) });
+    r = await run('ss_fish_kitchen', async () => { for (let i = 0; i < 4; i++) await land('FS-SE-10', { kg: 1.6 }); }, { give: () => shot('16-kitchen'), giving: () => step(60).then(() => shot('17-kitchen-give')) });
     ok('"הדגים של המטבח" — עד הסוף', r.done, r.seen.join(' '));
     await step(600);
     await goStand('kitchen');
+    console.log('KIT', await ev(() => JSON.stringify([window.__TC3D.api('missions').active(), window.__TC3D.api('fishing').lifeTest.stands(), window.__TC3D.api('player').position()])));
     ok('לוח המטבח נשאר בשוק', (await ev(() => window.__TC3D.api('fishing').lifeTest.stands())).includes('kitchen') && (await near()) === 'המטבח של השוק', await near());
     await shot('18-kitchen-board');
   }

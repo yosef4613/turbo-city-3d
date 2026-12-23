@@ -10,6 +10,8 @@ import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
 
 const NEAR = 70, FAR = 100;
+// המקומות של מכונה 86 (places/index.js → placesOf) — כשקיימים: שולחן המיון והביתן שלה, והדוכנים שלנו יושבים עליהם
+const PLACES = import.meta.glob ? import.meta.glob('../places/index.js') : {};
 const money = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
 
 export function createLife(ctx) {
@@ -21,6 +23,7 @@ export function createLife(ctx) {
   let stories = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, lastPlaces = false, trophy = null, trophyOn = false, disposed = false;
   const transfers = [];
   const stands = new Map(); // id → {def, S, obj}
+  let placesOf = null, p86 = null;
   const toast = (text, o) => call('ui', 'toast', text, o);
   const clock = () => call('core', 'time') || { tod: ctx.clock ? ctx.clock.tod : 12, day: ctx.clock ? ctx.clock.day : 1, dayName: '' };
   const day = () => clock().day || 1;
@@ -44,8 +47,8 @@ export function createLife(ctx) {
       if (Number.isFinite(q.value)) d.value = q.value;
       if (typeof q.keep === 'boolean') d.keep = q.keep;
     }
-    stories = createStories({ ctx, call, data, state: () => S });
-    await stories.init();
+    stories = createStories({ call, data, state: () => S });
+    for (const load of Object.values(PLACES)) await load().then((m) => { placesOf = m.placesOf; }).catch(() => {});
     return true;
   }
   const species = (id) => speciesById.get(id) || null;
@@ -157,21 +160,27 @@ export function createLife(ctx) {
     const out = [];
     for (const [id, c] of Object.entries(data.counters)) if (c.x != null) out.push({ id, kind: 'counter', ...c, sub: c.note });
     // ביתן הבריכה — רק כשיש בריכה: המקום מ-places (anchor), ובלעדיו — ליד העמדה של הבריכה
-    const pondSpot = (F('spots') || []).find((q) => q.water === 'pond');
-    if (pondSpot) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note, x: pondSpot.x + data.booth.dx, z: pondSpot.z + data.booth.dz });
+    if ((F('spots') || []).some((q) => q.water === 'pond')) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note });
     out.push({ id: 'nets', kind: 'nets', ...data.shifts.nets, name: 'מתלה הרשתות', sub: hoursText(data.shifts.nets) });
-    const k = stories && stories.mark('fish_kitchen');
-    if (k) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', x: k.x, z: k.z, heading: k.heading, r: 3.2, look: { coat: '#f4f2ea', shirt: '#f4f2ea', peot: true } });
+    // אחרי 'הדגים של המטבח' — דוכן לתרומה נוספת
+    if (stories && stories.done('fish_kitchen')) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, look: { coat: '#f4f2ea', shirt: '#f4f2ea', peot: true } });
     return out;
   };
+  // שולחן / ביתן שמכונה 86 כבר בנתה: {x, z, heading (‎+Z = הצד של השחקן), top}
+  function anchor(id) {
+    if (!placesOf) return null;
+    if (!p86) { const W = call('world', 'data'); if (!W) return null; try { p86 = placesOf(W); } catch (e) { ctx.warn('דיג: המקומות — ' + e.message); placesOf = null; return null; } }
+    if (id === 'sorting' && p86.sorting) return { x: p86.sorting.x, z: p86.sorting.z, heading: -p86.sorting.a, top: p86.sorting.h + 0.02 };
+    const k = id === 'booth' && p86.kiosk;
+    return k ? { x: k.counter.x, z: k.counter.z, heading: Math.PI - k.a, top: k.counter.h + 0.02 } : null;
+  }
   function place(def) {
-    // מכונה 86 (places) — אם היא מציבה שם שולחן או ביתן משלה, לוקחים את המקום ממנה ולא בונים שולחן
-    const a = (F('anchor', def.id)) || null;
-    const x = a ? a.x : def.x, z = a ? a.z : def.z, h = a && a.heading != null ? a.heading : def.heading || 0;
-    return { x, z, h, y: a && a.y != null ? a.y : call('world', 'heightAt', x, z) || 0, anchored: !!a };
+    const a = anchor(def.id);
+    const x = a ? a.x : def.x, z = a ? a.z : def.z, h = a ? a.heading : def.heading || 0;
+    return { x, z, h, y: call('world', 'heightAt', x, z) || 0, anchored: !!a, top: a ? a.top : undefined };
   }
   function build(def, P) {
-    const obj = buildStand(P, def, { noTable: P.anchored });
+    const obj = buildStand(P, def, { noTable: P.anchored, top: P.top });
     call('render', 'add', obj.group);
     if (obj.men) call('render', 'add', obj.men.group);
     return obj;
@@ -262,7 +271,7 @@ export function createLife(ctx) {
   }
 
   // ---------- קיר השיאים ----------
-  const notebookOwned = () => !!call('missions', 'isDone', 'fish_nissim');
+  const notebookOwned = () => !!(stories && stories.done('fish_nissim'));
   const hasWall = () => S.trophies.length > 0 || notebookOwned();
   function dayName(d) { const c = clock(); return c.day === d ? c.dayName || '' : ''; }
   function wallData() {
@@ -313,14 +322,13 @@ export function createLife(ctx) {
     slow = t;
     syncPlaces();
     syncStands();
-    if (stories) stories.tick(playerPos());
+    if (stories) stories.check();
   }
   function frame() {
-    if (!data || (!stands.size && !(stories && stories.hasMarks()))) return;
+    if (!data || !stands.size) return;
     const cam = call('render', 'camera'), night = call('render', 'isNight') ? 1 : 0;
     const cp = cam && cam.position;
     for (const st of stands.values()) if (st.obj && st.obj.frame) st.obj.frame(night, t, cp);
-    if (stories) stories.frame(night, t, cp);
   }
 
   const offs = [];
@@ -329,7 +337,7 @@ export function createLife(ctx) {
   on('ui:choice', onChoice);
   on('home:entered', (e) => { if (e && e.house === 'player') { trophyOn = true; showWall(); } });
   on('home:exited', (e) => { if (e && e.house === 'player') { trophyOn = false; hideWall(); } });
-  on('mission:completed', (e) => { if (e && /^fish_/.test(e.id) && stories) stories.completed(e.id); });
+  on('mission:completed', (e) => { if (e && /^ss_fish_/.test(e.id) && stories) stories.toast(e.id); });
 
   const life = {
     init, update, frame,
@@ -348,7 +356,6 @@ export function createLife(ctx) {
       for (const st of stands.values()) if (st.obj) st.obj.dispose();
       for (const id of placeKeys ? placeKeys.split(',') : []) call('ui', 'removePlace', 'fish-' + id);
       hideWall();
-      if (stories) stories.dispose();
       if (current.life === life) current.life = null;
     },
     // ---- api (מצטרף ל-ctx.api('fishing')) ----

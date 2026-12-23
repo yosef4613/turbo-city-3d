@@ -77,7 +77,7 @@
    "note": "95% ממחיר החנות"
   }
  },
- "booth": {"rate": 0.9, "name": "ביתן הבריכה", "heading": 0.0, "r": 3.2, "note": "90% — ליד המים", "dx": 9.0, "dz": -5.0},
+ "booth": {"rate": 0.9, "name": "ביתן הבריכה", "heading": 4.7124, "r": 3.2, "note": "90% — ליד המים", "x": 1260.6, "z": 1027.0},
  "shifts": {
   "sorting": {
    "name": "משמרת מיון דגים",
@@ -145,12 +145,13 @@
    "n": 9
   }
  ],
+ "kitchen": {"x": 1340.0, "z": 1834.0, "heading": 3.1416},
  "stories": {
-  "files": [
-   "story/side/fishing_nissim.json",
-   "story/side/fishing_morning.json",
-   "story/side/fishing_kitchen.json"
-  ],
-  "sale": "story/side/fishing_sale.json"
+  "sale": "story/fishing_sale.json",
+  "list": [
+   {"id": "fish_nissim", "open": {"total": 3}, "toast": "המחברת של נסים נשמרה ביומן הדגים, ותלויה על קיר השיאים בבית"},
+   {"id": "fish_morning", "open": {"total": 5, "pond": 1}, "toast": "ליד הבריכה נשאר ספסל עם לוחית: הדג של הבוקר"},
+   {"id": "fish_kitchen", "open": {"total": 8}, "toast": "ליד המטבח בשוק נתלה לוח: דגים לשבת, מי שיש לו, מביא"}
+  ]
  }
 }
