@@ -17,6 +17,7 @@ export function createWalker(plan, cols) {
     for (const it of l) { if (it.s) { const q = r + it.s[4]; if (segD2(it.s, x, z) < q * q) return true; } else if (!it.b.off && boxD2(it.b, x, z) < r * r * 0.8) return true; }
     return false;
   }
+  const added = [], onBox = [];
   function roomAt(x, z, si = st.si) { const S = plan.storeys[si]; if (!S) return null; let best = null; for (const q of S.rooms) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) { if (!best || (q.x1 - q.x0) * (q.z1 - q.z0) < (best.x1 - best.x0) * (best.z1 - best.z0)) best = q; } return best; }
   // מעבר לסף של דלת החוצה: 1.4 מ' של רצפה (הסף עצמו מוציא — kit_run.js)
   const outer = (S, x, z) => S.doors.some((D) => D.rooms.length === 1 && D.kind !== 'window' && (D.axis === 'x' ? Math.abs(x - D.x) < D.w / 2 - 0.1 && Math.abs(z - D.z) < 1.4 : Math.abs(z - D.z) < D.w / 2 - 0.1 && Math.abs(x - D.x) < 1.4));
@@ -40,7 +41,9 @@ export function createWalker(plan, cols) {
   const deeper = (x, z, si) => { const b = nearestCenter(x, z, si); if (!b) return pen(x, z, si) > pen(st.x, st.z, si); return Math.hypot(x - b.x, z - b.z) > Math.hypot(st.x - b.x, st.z - b.z) && !(grids[si].near(x, z) || []).some((it) => it.s && segD2(it.s, x, z) < (R + it.s[4]) ** 2 * 0.8); };
   const nearestCenter = (x, z, si) => { for (const it of grids[si].near(st.x, st.z) || []) if (it.b && !it.b.off && boxD2(it.b, st.x, st.z) < R * R * 0.8) return it.b; return null; };
   return {
-    st, blocked, ground, roomAt, addBox: (si, b) => grids[si].add(b),
+    st, blocked, ground, roomAt, addBox(si, b) { grids[si].add(b); added.push(b); for (const f of onBox) f(si, b); }, onBox: (f) => { onBox.push(f); },
+    /** כניסה חדשה לאותו מבנה: בלי מכשולים שנוספו בביקור הקודם */
+    fresh() { for (const b of added) b.off = true; added.length = 0; Object.assign(st, { speed: 0, seated: false, onStair: null, standAt: null, pitch: -0.05 }); },
     /** למצלמה: קירות, מדרגות ורהיטים גבוהים (מעל 1.5 מ') */
     camBlocked(x, z, y, r = 0.17) { const l = grids[st.si].near(x, z); if (!l) return !roomAt(x, z); const h = y - plan.storeys[st.si].y; for (const it of l) { if (it.s) { if (it.s[4] < 0.05) continue; const q = r + it.s[4]; if (segD2(it.s, x, z) < q * q) return true; } else if (it.b.top > 1.5 && it.b.top < 8 && it.b.top > h - 0.1 && !it.b.off && boxD2(it.b, x, z) < r * r) return true; } return !roomAt(x, z) && !st.onStair && !outer(plan.storeys[st.si], x, z); },
     place(x, z, yaw, si) { st.seated = false; st.x = x; st.z = z; if (Number.isFinite(yaw)) st.yaw = yaw; if (Number.isFinite(si)) { st.si = si; st.y = plan.storeys[si].y; } st.onStair = null; const g = ground(x, z, st.y); if (g) st.y = g.y; },
@@ -60,12 +63,15 @@ export function createWalker(plan, cols) {
 // ---------- ניווט ----------
 export function createNav(plan, W) {
   const C = 0.3, maps = [];
+  const blank = (si) => { const S = plan.storeys[si], nx = Math.ceil((S.x1 - S.x0) / C), nz = Math.ceil((S.z1 - S.z0) / C); return { S, si, nx, nz, f: new Uint8Array(nx * nz), f0: null, g: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), run: 0 }; };
+  const fill = (M, j0, j1, i0 = 0, i1 = M.nx) => { const { S, si, nx, f } = M; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const x = S.x0 + (i + 0.5) * C, z = S.z0 + (j + 0.5) * C, r = W.roomAt(x, z, si); f[j * nx + i] = r && !W.blocked(x, z, si, 0.31) && !inStair(S, x, z) && !(r.floorHole && x > r.floorHole[0] && x < r.floorHole[2] && z > r.floorHole[1] && z < r.floorHole[3]) ? 1 : 0; } };
   function map(si) {
     if (maps[si]) return maps[si];
-    const S = plan.storeys[si], nx = Math.ceil((S.x1 - S.x0) / C), nz = Math.ceil((S.z1 - S.z0) / C), f = new Uint8Array(nx * nz);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = S.x0 + (i + 0.5) * C, z = S.z0 + (j + 0.5) * C, r = W.roomAt(x, z, si); f[j * nx + i] = r && !W.blocked(x, z, si, 0.31) && !inStair(S, x, z) && !(r.floorHole && x > r.floorHole[0] && x < r.floorHole[2] && z > r.floorHole[1] && z < r.floorHole[3]) ? 1 : 0; }
-    return (maps[si] = { S, nx, nz, f, g: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), run: 0 });
+    const M = blank(si); fill(M, 0, M.nz); M.f0 = M.f.slice();
+    return (maps[si] = M);
   }
+  // מכשול שנוסף אחרי הבנייה (כבאית, ניידת): מעדכנים רק את התאים שסביבו
+  W.onBox((si, b) => { const M = maps[si]; if (!M) return; const e = Math.hypot(b.hw, b.hd) + 0.6, k = (v, o, n) => Math.max(0, Math.min(n, Math.floor((v - o) / C))); fill(M, k(b.z - e, M.S.z0, M.nz), k(b.z + e, M.S.z0, M.nz) + 1 > M.nz ? M.nz : k(b.z + e, M.S.z0, M.nz) + 1, k(b.x - e, M.S.x0, M.nx), Math.min(M.nx, k(b.x + e, M.S.x0, M.nx) + 1)); });
   const inStair = (S, x, z) => S.stairs.some((q) => x > q.r[0] && x < q.r[2] && z > q.r[1] && z < q.r[3]);
   const cell = (M, x, z) => { let i = Math.floor((x - M.S.x0) / C), j = Math.floor((z - M.S.z0) / C); if (i >= 0 && j >= 0 && i < M.nx && j < M.nz && M.f[j * M.nx + i]) return j * M.nx + i; for (let r = 1; r < 5; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < M.nx && jj < M.nz && M.f[jj * M.nx + ii]) return jj * M.nx + ii; } return -1; };
   const clear = (M, a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 0.2); for (let k = 1; k < n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n, i = Math.floor((x - M.S.x0) / C), j = Math.floor((z - M.S.z0) / C); if (!M.f[j * M.nx + i]) return false; } return true; };
@@ -82,7 +88,9 @@ export function createNav(plan, W) {
       const P = []; for (let c = t; c >= 0; c = M.from[c]) P.push([M.S.x0 + ((c % M.nx) + 0.5) * C, M.S.z0 + (((c / M.nx) | 0) + 0.5) * C]); P.reverse(); P[0] = [x0, z0]; P.push([x1, z1]);
       const O = [P[0]]; let i = 0; while (i < P.length - 1) { let j = Math.min(P.length - 1, i + 24); while (j > i + 1 && !clear(M, P[i], P[j])) j--; O.push(P[j]); i = j; } return O;
     },
-    prepare: (si) => { map(si); },
+    /** בונה את מפות הניווט של כל הקומות, שורה־שורה (pause נושם) */
+    async prepare(pause) { for (let si = 0; si < plan.storeys.length; si++) { if (maps[si]) continue; const M = blank(si); for (let j = 0; j < M.nz; j += 4) { fill(M, j, Math.min(M.nz, j + 4)); await pause(); } M.f0 = M.f.slice(); maps[si] = maps[si] || M; } },
+    fresh() { for (const M of maps) if (M && M.f0) M.f.set(M.f0); },
     reset: (si) => { maps[si] = null; },
     free: (si, x, z) => { const M = map(si), i = Math.floor((x - M.S.x0) / C), j = Math.floor((z - M.S.z0) / C); return i >= 0 && j >= 0 && i < M.nx && j < M.nz && !!M.f[j * M.nx + i]; },
   };

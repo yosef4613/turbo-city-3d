@@ -3,10 +3,9 @@
 import * as THREE from 'three';
 import { col } from '../geo.js';
 import { K } from '../materials.js';
+import { drawView } from './entrance_view.js';
 
 const P = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0];
-// מה רואים מבעד לזכוכית מבחוץ (d.face): סוגי החזיתות של street/types.js
-const FACE = { grocery: 0, cafe: 1, restaurant: 2, books: 3, pharmacy: 4, phones: 5, tools: 8, bank: 10, lobby: 13, post: 14, office: 15 };
 export function drawEntrance(env, pl, d) {
   if (!Number.isFinite(d.wx)) return;
   const g = env.geo(d.wx, d.wz, 'walls'), ang = Math.atan2(-d.nx, d.nz) , ux = Math.cos(ang), uz = Math.sin(ang), y0 = env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2);
@@ -14,8 +13,10 @@ export function drawEntrance(env, pl, d) {
   const box = (u, o, y, w, dp, h, c, par = P, opt) => { const [x, z] = at(u, o); g.box(x, y0 + y, z, w, dp, h, ang, col(c), par, opt); };
   const kind = d.kind || 'glass', W = d.w || (kind === 'bay' ? 9 : kind === 'plain' ? 2 : 4.4), fr = d.color || '#2b3a4a', ac = d.accent || '#ffe2a6', H = kind === 'bay' ? 3.6 : 2.7;
   // החלל המואר שרואים מבעד לדלת, והמסגרת
-  // מאחורי הזכוכית: חזית מוארת של חנות (עומק ופנים מצוירים בשיידר של העיר)
-  box(0, 0.04, 0, W, 0.1, H, fr, [K.STORE, 3 + 0.25, 4.4, 2 * (FACE[d.face] ?? 13)], { bays: 4 }); for (const s of [-1, 1]) box(s * (W / 2 + 0.1), 0.12, 0, 0.24, 0.34, H + 0.2, fr); box(0, 0.12, H, W + 0.44, 0.34, 0.24, fr);
+  // מאחורי הזכוכית: ציור האולם שבפנים (entrance_view.js) — תא באטלס השלטים
+  box(0, 0.04, 0, W, 0.1, H, env.signBoard ? '#59616a' : '#e8d9b8', env.signBoard ? P : GL);
+  if (env.signBoard) { const vw = 640, vh = Math.round((vw * H) / W), cell = env.signBoard.cell(vw, vh, (x, w, h) => drawView(x, w, h, d.view), 512), [x, z] = at(0, 0.115); env.signBoard.add(cell, new THREE.PlaneGeometry(W, H), x, y0 + H / 2, z, Math.atan2(d.nx, d.nz), [0.35, 0.62]); }
+  for (const s of [-1, 1]) box(s * (W / 2 + 0.1), 0.12, 0, 0.24, 0.34, H + 0.2, fr); box(0, 0.12, H, W + 0.44, 0.34, 0.24, fr);
   // בצדי הפתח — זכוכית קבועה, והכנפיים הנעות (createLeaves) נכנסות מאחוריה
   const pw = d.halfW * 2; for (const s of [-1, 1]) box(s * pw / 2, 0.13, 0, 0.09, 0.12, H, fr);
   // חופה עם תאורה מתחת
