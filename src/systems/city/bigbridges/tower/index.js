@@ -103,7 +103,8 @@ export function createTower({ world, env, ctx }) {
   env.addDeck(segN); env.addDeck(segS);
   env.addDeck({ ax: TB.x, az: TB.hingeN + 0.02, bx: TB.x, bz: TB.hingeS - 0.02, ya: -9, yb: -9, w: W + 0.6, ext: true });
   const gH = (x, z) => env.H(x, z);
-  const box = (id, x0, x1, z0, z1, y0, y1) => { const b = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0, y1, h: y1 - Math.max(gH((x0 + x1) / 2, (z0 + z1) / 2), y0), id, rail: true }; env.addCollider(b, null); return b; };
+  // h — כמו שההולך קורא אותו: הגג = הקרקע במרכז הקופסה (הסיפון, או קרקעית הים מחוץ לו) + h. בסיס שמתחת לסיפון — h שלילי, לא חוסם מעליו
+  const box = (id, x0, x1, z0, z1, y0, y1) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, b = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0, y1, h: y1 - (Math.abs(cx - TB.x) <= W + 0.6 ? deck(cz) : gH(cx, cz)), id, rail: true }; env.addCollider(b, null); return b; };
   // מעקות הכנפיים (קטעים קצרים, כמו מעקות הגשרים)
   for (const s of [-1, 1]) for (let z = TB.hingeN; z < TB.hingeS - 0.1; z += 2) box(`tb-rail:${s}:${z}`, TB.x + s * (W + 0.02) - 0.18, TB.x + s * (W + 0.02) + 0.18, z, z + 2, Y0 - 0.45, Y0 + 1.05);
   // קירות השער בתוך המגדלים, ובסיסי האבן במים
@@ -149,12 +150,11 @@ export function createTower({ world, env, ctx }) {
       // יעד או מסלול שעוברים באזור; משימת רדיפה/מירוץ ליד הנמל — גם כשהמסלול לא ידוע
       const P = api('player'), p = P && P.position ? P.position() : null;
       if (p && Math.abs(p.x - TB.x) < 700 && Math.abs(p.z - TB.zc) < 700) return 'mission-near';
-      if (a.target && Number.isFinite(a.target.x)) {
-        if (inArea(a.target.x, a.target.z)) return 'mission-target';
-        const C = api('city');
-        if (p && C && C.route) { const r = C.route({ x: p.x, z: p.z }, a.target); for (let i = 0; i < r.length; i++) if (Math.abs(r[i][0] - TB.x) < 6 && r[i][1] > TB.z0 && r[i][1] < TB.z1) return 'mission-route'; }
-      }
+      if (a.target && Number.isFinite(a.target.x) && inArea(a.target.x, a.target.z)) return 'mission-target';
     }
+    // המסלול שהמשחק מציג למשימה או לעבודה (ui.gps; לא סימון של השחקן): עובר על הגשר או על שדרת המגדלים
+    const u = api('ui'), g = u && typeof u.gps === 'function' ? u.gps() : null;
+    if (g && !g.user && g.pts) for (const [x, z] of g.pts) if (Math.abs(x - TB.x) < 10 && z > TB.z0 - 60 && z < TB.z1 + 40) return 'mission-route';
     return '';
   }
 

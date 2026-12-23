@@ -3,6 +3,7 @@
 // עיגול חיפוש כשלא רואים את השחקן, בריחה (מחוץ לעיגול + זמן — כוכב אחרי כוכב) ו"נתפסת" (קנס, בלי עונש מתסכל).
 // הוגנות: ניידת לא נוצרת במקום שהשחקן רואה, לא מועברת כשהוא רואה, ובכל רמה אפשר לברוח.
 // החוזה: PLAN.md, סעיף 12.10. המספרים: data/police/config.json.
+import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
 import { lineClear } from './sight.js';
@@ -626,6 +627,12 @@ export default function create() {
         const b = clamp((closing * closing) / (2 * Math.max(0.5, along - 4.5)) / 9, 0.25, 1);
         av = { brake: Math.max(av ? av.brake : 0, b), steer: av ? av.steer : 0 };
       }
+    }
+    // (r4-bridges) גשר המגדלים סגור לתנועה: ניידת עוצרת בקו כמו כולם
+    const gate = gateAhead(v.x, v.z, v.heading) - (u.spec.len || 4.8) / 2;
+    if (gate < 1e6) {
+      if (gate < 1.5 || Math.abs(v.speed) < 0.5 && gate < 5) { V().setControls(u.vid, Math.abs(v.speed) > 0.6 ? { brake: 1 } : { handbrake: 1 }); u.progT = t; return; }
+      vT = Math.min(vT, Math.sqrt(2 * 3.5 * Math.max(0, gate - 1)));
     }
     const c = steerTo(u.pilot, v, {
       tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,

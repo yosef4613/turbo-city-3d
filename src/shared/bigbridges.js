@@ -98,3 +98,11 @@ export function harborShipPaths(cin, cout) {
 // closed — המחסומים סגורים לתנועה; open — הכנפיים למעלה והאונייה רשאית לעבור; passing — אונייה בתוך הפתח;
 // req — האונייה הקרובה שמבקשת לעבור { name, dist } (transit כותב בכל צעד), built — הגשר קיים (בלעדיו האוניות לא ממתינות).
 export const HARBOR = { built: false, edge: -1, closed: false, open: false, passing: false, req: null, want: false };
+
+/** לנהגים שלא נוסעים על גרף הנתיבים (ניידות): המרחק עד קו העצירה של המחסום הסגור לכיוון הנסיעה, או Infinity כשאפשר לנסוע */
+export function gateAhead(x, z, heading) {
+  if (!HARBOR.closed || Math.abs(x - TB.x) > TB.hw + TB.sw + 1) return Infinity;
+  const south = -Math.cos(heading) > 0; // הכיוון קדימה הוא ‎(sin h, −cos h)
+  const d = south ? TB.stopN - z : z - TB.stopS;
+  return d > -3 && d < 90 ? Math.max(0, d) : Infinity;
+}

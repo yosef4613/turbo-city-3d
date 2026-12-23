@@ -709,7 +709,8 @@ export function createTransit(E) {
     let lx = 0; for (const c of cr) lx += c.x; lx /= cr.length;
     const gate = (world.poi || []).find((p) => p.id === 'port_gate');
     const gx = gate ? gate.x - 2 : 1398, gz = gate ? gate.z : 2801;
-    const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, 3048], [1296, 3048], [1296, gz + 4], [gx, gz + 4]], 2));
+    const zs = world.bigbridges ? 3030 : 3048; // (r4-bridges) הפנייה הדרומית — לפני שדרת המגדלים, לא עליה
+    const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, zs], [1296, zs], [1296, gz + 4], [gx, gz + 4]], 2));
     // נקודת העצירה של כל עגורן על המסלול
     const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ss += 1) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
     const g = createGB();
