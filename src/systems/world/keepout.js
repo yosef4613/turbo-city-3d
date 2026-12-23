@@ -95,6 +95,8 @@ export function growthKeepOut(cfg, margin = 2) {
   };
   const L = cfg.lots && (cfg.lots[cfg.lot] || cfg.lots.A);
   if (L) rect(L.x, L.z, L.w, L.d, L.heading || 0);
+  // (r4-gfx-inside2) כביש הגישה של המתחם: מהשער עד סוף רחוב הגויאבה — בלי שיחים ופרחים באמצע (שורות [u שמאל, u ימין, v])
+  if (L && L.drive) { const h = L.heading || 0, P = (u, v) => [L.x + Math.cos(h) * u + Math.sin(h) * v, L.z + Math.sin(h) * u - Math.cos(h) * v]; out.push([...L.drive.map((d) => P(d[0] - 1, d[2])), ...L.drive.map((d) => P(d[1] + 1, d[2])).reverse()]); }
   const b = cfg.branch;
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
   return out;
