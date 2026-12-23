@@ -283,7 +283,7 @@ const haul = {
     if (st.phase === 'go') {
       const n = D(p, YARD_C) < 45; if (n !== st.near) { st.near = n; E.stepChanged(M); }
       const foot = s.mode === 'heavy'; // מתחילים ברגל, ליד הרצועות
-      if (foot ? p.mode === 'foot' && D(p, v) < 14 : p.vid === st.vid) { st.t0 = M.t; H.start(M, s, st, E); }
+      if (foot ? p.mode === 'foot' && D(p, v) < 14 : p.vid === st.vid) { st.t0 = M.t; quiet(() => E.api('ui').closeBrief()); H.start(M, s, st, E); }
       return null;
     }
     const left = s.time - (M.t - st.t0), r = H.tick(M, s, st, E, dt);

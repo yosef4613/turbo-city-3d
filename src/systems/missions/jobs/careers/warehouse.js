@@ -79,7 +79,7 @@ const MODES = {
     build(st, s) {
       const Y = st.Y, zc = 2546, X = [1145, 1138.4, 1131.8, 1125.2];
       st.pts = X.map((x, i) => ({ x, z: zc + (i % 2 ? 1.9 : -1.9) }));
-      st.cones = Y.cones([...X.map((x) => [x, zc]), ...X.map((x, i) => [x, zc + (i % 2 ? 4.3 : -4.3)])]);
+      st.cones = Y.cones([...X.map((x) => [x, zc]), ...X.map((x, i) => [x, zc + (i % 2 ? 4.8 : -4.8)]).slice(1)]);
       st.pal = Y.addPallet(pallet(st.K, { label: '1', color: s.plan.pallets[0].c.hex, kind: 'wrap', x: 1117, z: 2541 }));
       st.drop = { x: 1110.5, z: 2549 }; st.dropPad = padMesh(st, 1.5, 1.5, GREEN); st.gatePad = padMesh(st, 1.6, 3.4, YELLOW); st.i = 0; st.sub = 'cones';
     },
@@ -228,7 +228,7 @@ const shift = {
     if (st.phase === 'go') {
       const inYard = D(p, c) < 42;
       if (inYard !== st.near) { st.near = inYard; E.stepChanged(M); }
-      if (H.foot ? inYard && p.mode === 'foot' : st.fk.mounted()) { st.phase = 'work'; st.t0 = M.t; st.req = H.foot ? { foot: true } : null; E.stepChanged(M); }
+      if (H.foot ? inYard && p.mode === 'foot' : st.fk.mounted()) { st.phase = 'work'; st.t0 = M.t; st.req = H.foot ? { foot: true } : null; quiet(() => E.api('ui').closeBrief()); E.stepChanged(M); }
       return null;
     }
     const left = s.time - (M.t - st.t0);

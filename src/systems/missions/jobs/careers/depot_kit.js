@@ -33,7 +33,6 @@ function paintBase(g) {
   { // בטון: כתמים, גרגר ותפר
     const [x, y, w, h] = cell('concrete', '#e3e1da');
     for (let i = 0; i < 1500; i++) { const v = 205 + r() * 45; g.fillStyle = `rgba(${v},${v},${v - 6},.5)`; g.fillRect(x + r() * (w - 3), y + r() * (h - 3), 1 + r() * 3, 1 + r() * 2); }
-    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(120,115,105,.10)'; g.beginPath(); g.ellipse(x + 30 + r() * 120, y + 30 + r() * 120, 10 + r() * 22, 6 + r() * 16, r() * 3, 0, 7); g.fill(); }
     g.strokeStyle = 'rgba(105,102,95,.75)'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
   }
   { // קרשי המשטח
