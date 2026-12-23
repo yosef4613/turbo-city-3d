@@ -550,6 +550,7 @@ export default function create() {
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
     // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
+    parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     shops() {
       const face = new Map();
