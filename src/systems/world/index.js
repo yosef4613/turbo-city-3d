@@ -5,6 +5,7 @@
 //
 // עדכון רמות הפירוט: בתוך updateMatrixWorld של הקבוצה שלנו — כלומר בתוך renderer.render, אחרי שהמצלמה כבר
 // במקומה הסופי לפריים (גם עקיפת המצלמה של render), ולפני הסינון והציור. כך גם הפריים הראשון אחרי קפיצה מדויק.
+import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
@@ -130,7 +131,6 @@ export default function create() {
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
-  const baseUpdate = root.updateMatrixWorld.bind(root);
   root.updateMatrixWorld = (force) => {
     if (!pendingError) {
       const hk = ctx.engine && ctx.engine.hook; // ?test&budget — מדידה (main.js)
@@ -138,7 +138,7 @@ export default function create() {
       try { refresh(); } catch (e) { pendingError = e; }
       if (hk) hk.world += performance.now() - t0;
     }
-    baseUpdate(force);
+    walkMatrices(root, force);
   };
 
   // מטמון מדויק של heightAt/isWater (אותו x,z בדיוק → אותה תוצאה; heightAt דטרמיניסטי): בכל צעד כל רכב שואל
