@@ -240,7 +240,7 @@ export default function create() {
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
       st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.cine || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
-      else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
+      else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה', st.callOut); st.callOut = false; }
     } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
     if (st.call.caller && st.call.caller.id !== 'client') st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
     clearTimeout(st.call.endT);
@@ -642,7 +642,7 @@ export default function create() {
     // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
     // מאיפה השיחה ("בקשר"): במקום "בטלפון" בכתובית
     callSource(src) { st.callSrc = src || ''; },
-    callWith(id, name) { if (st.call && st.call.caller && st.call.caller.id !== 'client' && st.call.caller.id !== id && st.call.caller.name !== name) endCall(); const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
+    callWith(id, name, out) { st.callOut = !!out; const k = st.call && st.call.caller; if (k && (k.id !== 'client' || k.name !== resolveChar('client').name) && (k.id === 'client' || k.id !== id) && k.name !== name) endCall(); const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     openPhone(app) {
       if (!phone || menus.isOpen) return false;

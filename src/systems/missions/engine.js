@@ -980,6 +980,11 @@ export function createEngine(ctx, story, acts) {
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
       const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
+      // "נסה שוב": הרכב חזר למקום שבו נולד (m30: בכיכר), והשחקן לתחילת השלב, רחוק משם — הרכב בא אליו
+      if (M.retryPose && vidR && readPos().vid !== vidR) {
+        const v = vehicle(vidR), rp = M.retryPose;
+        if (v && !isBoatType(v.type) && Math.hypot(v.x - rp.x, v.z - rp.z) > 60) { try { api('vehicles').teleport(vidR, safePose(spawnPose(req.role, rp))); } catch { /* נשאר במקומו, והסמן מוביל אליו */ } }
+      }
       // "נסה שוב": יוסף ברגל → נכנס מיד לרכב הנכון שליד
       if (M.retryPose && vidR && !readPos().vid) { try { api('player').enter(vidR); } catch { /* */ } }
     } else if (s.type === 'drive_to' && s.onFoot && M.st.tg) {
@@ -1347,6 +1352,7 @@ export function createEngine(ctx, story, acts) {
     };
     const story = nearest(storyAvail);
     if (story) return start(story.id);
+    { const mine = nearest(offers.filter((a) => a.kind === 'side' && a.resume)); if (mine) return start(mine.id); } // סיפור שהתחילו ועצרו כאן — לפני עבודה חדשה
     const call = storyAvail.find((a) => !a.at);
     const best = nearest(offers);
     if (call && (!best || flow.ringing())) return start(call.id);
@@ -1380,7 +1386,7 @@ export function createEngine(ctx, story, acts) {
     if (M) return;
     let near = null;
     const callWaiting = storyAvail.some((a) => !a.at);
-    for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
+    for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : [...offers].sort((x, y) => !!(y.kind === 'side' && y.resume) - !!(x.kind === 'side' && x.resume)))]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
     // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
     if (near && promptNear !== near.id) {
       promptNear = near.id;
@@ -1654,7 +1660,7 @@ export function createEngine(ctx, story, acts) {
     list: listAll,
     // הפעולות האמיתיות (בדיקות): מה ביד, מה ברכב, מה הונח, התנוחה של יוסף, יומן הפעולות
     realState: () => realState(E),
-    available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
+    available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' && !a.resume ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
     active() {
       if (!M) return null;
       if (!M.step) {

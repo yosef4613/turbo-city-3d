@@ -12,7 +12,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H } from './roads.js';
+import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
 import { buildBuildingsSteps } from './buildings.js';
 import { buildLandmarksSteps } from './landmarks.js';
@@ -301,7 +301,7 @@ export default function create() {
     E.forEach((q, ei) => {
       const p = q.pts;
       for (let i = 0; i + 1 < p.length; i++) {
-        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw, sw: q.sw || 0 };
+        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw, sw: q.sw || 0, bank: q.sw > 0 && !!BANK[q.dist] };
         const x0 = Math.floor(Math.min(seg.ax, seg.bx) / CELL), x1 = Math.floor(Math.max(seg.ax, seg.bx) / CELL);
         const z0 = Math.floor(Math.min(seg.az, seg.bz) / CELL), z1 = Math.floor(Math.max(seg.az, seg.bz) / CELL);
         for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -474,19 +474,20 @@ export default function create() {
     standLift(x, z) {
       if (fb) return 0;
       const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
-      let walk = false;
+      let walk = false, bank = 0;
       for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
         const l = segGrid.get(a * 1000 + b);
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
           const g = l[k], d = segDist(x, z, g.ax, g.az, g.bx, g.bz);
           if (d <= g.hw) return ROAD_LIFT;
-          if (d <= g.hw + g.sw) walk = true;
+          if (d <= g.hw + g.sw) walk = true; else if (g.bank && d < g.hw + g.sw + BANK_W) bank = Math.max(bank, (ROAD_LIFT + CURB_H) * (1 - (d - g.hw - g.sw) / BANK_W));
         }
       }
       // צומת: האספלט שלו, ואז המדרכה שבפינה (לא לאורך קטע — בלי זה עומדים בה בגובה הגוש והנעליים בתוך הריצוף)
       const h = ctx.api('world').heightAt(x, z) || 0;
       if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
+      if (!walk && bank > 0) return bank; // על הסוללה שבגב המדרכה — הנעליים על השיפוע
       if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
       const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה

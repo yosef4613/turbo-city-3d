@@ -304,7 +304,7 @@ const ss_escort = {
     if (dp < (s.radius || 22) && (near || st.drv.state.done || dv < 30) && p.kmh < 9) { doorsOf(E, st.vid, 1); return 'done'; }
     return null;
   },
-  exit(M, s, st, E) { standUp(E, [...(s.riders || []), s.driver].filter(Boolean)); },
+  exit(M, s, st, E) { standUp(E, [...(s.riders || []), s.driver].filter(Boolean)); if (E.vehicle(st.vid)) { V(E).setControls(st.vid, { brake: 1, handbrake: 1 }); V(E).setDriver(st.vid, 'none'); } }, // האוטובוס חונה בתחנה ונשאר שם, לא נעלם כרכב תנועה
   target: (M, s, st) => ({ ...st.to, radius: s.radius || 22 }),
   objective(M, s, st, E) { const v = E.vehicle(st.vid), p = E.pos(); return `${s.objective} · האוטובוס ${v ? Math.round(D(p, v)) : 0} מ׳ מאחוריך`; },
 };
@@ -526,7 +526,7 @@ export const WORLD = {
     if (LET) try { const a = CTX.api('missions').active(); if (!a || a.id !== 'ss_gemach' || !CTX.api('vehicles').get(LET.vid)) dropLetters(); } catch { /* */ }
     try { const a = CTX.api('missions').active(); if (a && a.id === 'ss_gemach' && !condOk('@g:ss_gemach.on')) CTX.api('missions').setFlag('ss_gemach.on', true); } catch { /* */ }
     // "תחזיק לו את היד": היד של חזקי נשארת על היד של בנימין עד סוף הסצנה
-    try { const a = CTX.api('missions').active(), q = a && a.id === 'ss_air' && /heal[AB]$/.test(String((a.step && a.step.id) || a.step || a.stepId || '')) ? CTX.api('npc') : null; HOLD = q ? HOLD + 0.5 : 0; if (HOLD > 4.5 && q.get('ss_chezki')) q.gesture('ss_chezki', 'give', 1.2); } catch { /* */ }
+    try { const a = CTX.api('missions').active(), q = a && a.id === 'ss_air' && /heal[AB]$/.test(String((a.step && a.step.id) || a.step || a.stepId || '')) ? CTX.api('npc') : null; HOLD = q ? HOLD + 0.5 : 0; if (HOLD > 4.5 && q.get('ss_chezki')) q.gesture('ss_chezki', 'clasp', 1.2); } catch { /* */ }
     // הערב שאחרי הסיפור: דודי חוזר לתחנה רק מהיום הבא (הדגל ss_station.day2)
     try { const m = CTX.api('missions'), day = CTX.clock.day; if (m.isDone('ss_station') && !condOk('@g:ss_station.day2')) { if (!condOk('@g:ss_station.endday')) m.setFlag('ss_station.endday', day); else if (condOk('@g:ss_station.endday!=' + day)) m.setFlag('ss_station.day2', true); } } catch { /* */ }
     // נוסע שירד מהרכב (rider_X) ואותה דמות שעולה לסצנה (X) — שלא ייראו שניים

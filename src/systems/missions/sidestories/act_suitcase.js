@@ -181,6 +181,10 @@ function board(o) { // לוח שח. open(k) — הצריח הלבן זז שתי 
   return { group: g, size: [S + 0.04, 0.12, S + 0.04], height: 0.12, open(k) { if (!rook) return; const e = ease(clamp(k, 0, 1)); rook.position.x = px(7 - 2 * e); rook.position.y = H + Math.sin(e * Math.PI) * 0.06; }, dispose: own(g) };
 }
 
+function chair() {
+    const c = new THREE.Group(), dk = DARK(), bl = mat('#2f5f8a', { r: 0.9, m: 0 }); c.add(at(cyl(0.025, 0.42, dk), 0, 0.22, 0)); for (let i = 0; i < 5; i++) { const b = box(0.26, 0.025, 0.035, dk); b.rotation.y = i * 1.257; c.add(at(b, Math.cos(i * 1.257) * 0.13, 0.04, -Math.sin(i * 1.257) * 0.13)); } c.add(at(box(0.44, 0.06, 0.42, bl), 0, 0.43, 0)); c.add(at(box(0.42, 0.44, 0.05, bl), 0, 0.76, -0.22));
+    return c;
+}
 registerProps({
   ss_case: suitcase, ss_carousel: carousel, ss_toys: toys, ss_chess: board,
   ss_drum: (o) => { const g = drum(1.15); void o; return { group: g, size: [0.2, 0.1, 0.12], height: 0.1, dispose: own(g) }; },
@@ -191,12 +195,13 @@ registerProps({
     const st = mat('#c8322b', { r: 0.4, m: 0.1 }), L = new THREE.Group(); L.add(at(cyl(0.06, 0.02, st), 0, 0.01, 0)); const a = cyl(0.009, 0.34, st); a.rotation.x = 0.25; L.add(at(a, 0, 0.18, 0.04)); const s = mesh(new THREE.CylinderGeometry(0.025, 0.075, 0.09, 16, 1, true), mat('#c8322b', { r: 0.4, ds: true })); s.rotation.x = -0.5; L.add(at(s, 0, 0.35, 0.11)); L.add(at(sphere(0.028, mat('#fff1c4', { e: 0xffdf9a, ei: 1.6 })), 0, 0.335, 0.115)); g.add(at(L, -0.36, h, -0.22));
     return { group: g, size: [w, h, d], height: h, dispose: own(g) };
   },
+  ss_chair: () => { const g = chair(); return { group: g, size: [0.44, 0.98, 0.44], height: 0.98, dispose: own(g) }; }, // הכיסא שחיכה עשרים שנה
   // עמדת השומר: שולחן נמוך, לוחית "אבטחה", וכיסא. note — פתק כשהעמדה ריקה
   ss_desk: (o) => {
     const g = new THREE.Group(), w = 1.7, d = 0.62, h = 0.76, wd = mat('#8a5a33', { r: 0.6, m: 0 }), tp = mat('#2f6f74', { r: 0.4, m: 0.05 });
     g.add(at(box(w, 0.045, d, tp), 0, h - 0.022, 0)); g.add(at(box(w - 0.06, h - 0.06, 0.03, wd), 0, (h - 0.045) / 2, d / 2 - 0.05)); for (const s of [-1, 1]) g.add(at(box(0.035, h - 0.045, d - 0.06, wd), s * (w / 2 - 0.05), (h - 0.045) / 2, 0));
     const t = canvasTex(512, 128, (q, W, H) => { q.fillStyle = '#17474f'; q.fillRect(0, 0, W, H); text(q, 'אבטחה · כניסה', W / 2, H / 2 + 4, 66, '#ffffff', 800); }), p = plane(0.9, 0.225, t, { r: 0.7, e: 0.12 }); g.add(at(p, 0, 0.44, d / 2 - 0.03));
-    const c = new THREE.Group(), dk = DARK(), bl = mat('#2f5f8a', { r: 0.9, m: 0 }); c.add(at(cyl(0.025, 0.42, dk), 0, 0.22, 0)); for (let i = 0; i < 5; i++) { const b = box(0.26, 0.025, 0.035, dk); b.rotation.y = i * 1.257; c.add(at(b, Math.cos(i * 1.257) * 0.13, 0.04, -Math.sin(i * 1.257) * 0.13)); } c.add(at(box(0.44, 0.06, 0.42, bl), 0, 0.43, 0)); c.add(at(box(0.42, 0.44, 0.05, bl), 0, 0.76, -0.22)); g.add(at(c, -0.32, 0, -0.72));
+    g.add(at(chair(), -0.32, 0, -0.72));
     if (o.note) { const n = canvasTex(384, 224, (q, W, H) => { q.fillStyle = '#fff3a8'; q.fillRect(0, 0, W, H); text(q, 'אני בחוץ.', W / 2, H * 0.32, 66, '#3b2a18', 900); text(q, 'זה התור שלי.', W / 2, H * 0.7, 60, '#3b2a18', 800); }), q = plane(0.36, 0.21, n, { r: 0.9, e: 0.15, ds: true }); q.rotation.x = -0.4; g.add(at(q, 0, h + 0.1, 0.12)); }
     return { group: g, size: [w, h, d], height: h, dispose: own(g) };
   },
@@ -238,7 +243,7 @@ export const HOOKS = {
     exit(M, s, st, E) { if (st.took) { E.play('ss_tune_bit'); giveHand(E, CASE); } },
   },
   // השיחה עם פוגל מהאולם: הטלפון ליד האוזן כל זמן השורות שלה
-  'ss_suitcase.s4': {
+  'ss_suitcase.kalman': {
     tick(M, s, st, E) {
       const a = st.busy != null ? s.acts[st.busy] : null, on = !!(st.speaking && a && a.phone);
       if (on !== !!st.phoning) { st.phoning = on; K.setPose(E, on ? 'phone' : null, { prop: null }); }
