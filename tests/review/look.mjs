@@ -133,7 +133,7 @@ if (SETS.includes('close')) {
     await page.evaluate((g) => g.forEach((id) => { try { window.__TC3D.api('npc').despawn(id); } catch { /* */ } }), g); }
   for (const c of CARS) { if (!mine('car_' + c)) continue;
     const big = /bus|truck|firetruck|tow/.test(c) ? 1.6 : 1;
-    await page.evaluate(async ([c, x, z, big]) => { const T = window.__TC3D, V = T.api('vehicles'), L = window.__L; T.api('player').teleport(x, z + 14, 0); T.step(5); try { window.__v && V.despawn(window.__v); } catch { /* */ } window.__v = V.spawn(c, { x, z, heading: 0.9 }, { driver: 'none' }); await L.cam([x + 1.2 * big, 1.5 * big, z + 6.6 * big, x, 0.8 * big, z], 46, 1); await L.settle(16); }, [c, ...spot, big]); await snap('car_' + c); }
+    await page.evaluate(async ([c, x, z, big]) => { const T = window.__TC3D, V = T.api('vehicles'), L = window.__L; T.api('player').teleport(x + 2, z + 8 * big, 0); /* קרוב: רמת הפירוט של הרכב נקבעת לפי המרחק מהשחקן */ T.step(5); try { window.__v && V.despawn(window.__v); } catch { /* */ } window.__v = V.spawn(c, { x, z, heading: 0.9 }, { driver: 'none' }); await L.cam([x + 1.2 * big, 1.5 * big, z + 6.6 * big, x, 0.8 * big, z], 46, 1); await L.settle(16); }, [c, ...spot, big]); await snap('car_' + c); }
   await page.evaluate(() => { window.__TC3D.api('render').setCameraOverride(null); try { window.__TC3D.api('vehicles').despawn(window.__v); } catch { /* */ } });
 }
 if (SETS.includes('in')) {
