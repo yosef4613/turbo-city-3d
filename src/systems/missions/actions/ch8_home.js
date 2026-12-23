@@ -677,7 +677,6 @@ function blueWindows(E, S) {
   return S.data.blue;
 }
 const home_knock = {
-  wantsInteract: (M, s, st) => st.phase === 'walk',
   enter(M, s, st, E) { st.S = stage(E, M); st.req = null; st.phase = 'need'; st.t = 0; st.label = 'הדלת'; },
   tick(M, s, st, E, dt) {
     const S = st.S; S.tick(dt);
@@ -700,12 +699,14 @@ const home_knock = {
       if (st.t > 4.2) { st.phase = 'walk'; S.cam.end(); lock(E, false); E.stepChanged(M); }
       return null;
     }
-    nav(st, E, d, 1.5);
-    return st.open ? 'done' : null;
+    // הדלת נפתחת כשמגיעים אליה, בלי כפתור: מי שהמשיך ללכת כדי ללחוץ F יצא בטעות החוצה (הסף רגיש להליכה)
+    nav(st, E, d, 1.8);
+    if (!st.near || !inside(E)) return null;
+    REAL.act(M, s, E, 'open', null); E.play('doorOpen');
+    return 'done';
   },
-  interact(M, s, st, E) { if (!st.near) return false; st.open = true; REAL.act(M, s, E, 'open', null); E.play('doorOpen'); return true; },
   target: (M, s, st) => (st.phase === 'walk' || st.phase === 'need' ? navTarget(st) : null),
-  objective: (M, s, st) => (st.phase === 'hush' || st.phase === 'start' ? 'דפיקה בדלת' : navText(st, 'לך אל הדלת', `${KEY()} — פתח את הדלת`)),
+  objective: (M, s, st) => (st.phase === 'hush' || st.phase === 'start' ? 'דפיקה בדלת' : navText(st, 'לך לפתוח את הדלת', 'לך לפתוח את הדלת')),
   exit(M, s, st, E) { st.S && st.S.cam.end(); lock(E, false); REAL.setMark(REAL.rt(E), null); },
 };
 function copCar(E, S) {
@@ -881,7 +882,7 @@ const toDoor = (first) => ({
     if (first && first.tick) first.tick(E, S, dt, M, s, st);
     mate(E, S, st);
     // דיבור בנסיעה: שורות לפי המרחק שנשאר (at: 1 — מתחילים, 0 — הגענו)
-    if (st.phase === 'drop' && st.drop) { const k = D(E.pos(), st.drop) / Math.max(st.d0 || 1, 1); (s.ride || []).forEach((r, i) => { if (!st.said8[i] && k <= r.at && !E.busy(M)) { st.said8[i] = true; E.say(M, { kind: r.kind || 'scene', lines: r.lines }); } }); }
+    if (st.phase === 'drop' && st.drop) { const k = D(E.pos(), st.drop) / Math.max(st.d0 || 1, 1); (s.rideTalk || []).forEach((r, i) => { if (!st.said8[i] && k <= r.at && !E.busy(M)) { st.said8[i] = true; E.say(M, { kind: r.kind || 'scene', lines: r.lines }); } }); }
   },
 });
 export const HOOKS = {
