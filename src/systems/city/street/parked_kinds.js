@@ -30,7 +30,7 @@ function sections(c, tol) {
   return S.filter((s, i) => keep[i]);
 }
 
-function car(b, type, near) {
+function car(b, type, near, wheels = false) {
   const c = CARS[type], S = sections(c, near ? 0.03 : 0.07), turbo = type.startsWith('turbo');
   const L2 = c.L / 2, sill = S[0].b + 0.16, W1 = g3(1), W8 = g3(0.72);
   const v = (s, x, y, z) => [s * x, y, z];
@@ -64,6 +64,11 @@ function car(b, type, near) {
   // גלגלים
   for (const [wx, r, z] of c.wh) {
     const s = Math.sign(wx), xo = Math.max(...S.filter((q) => Math.abs(q.z - z) < 0.9).map((q) => q.x0), Math.abs(wx) + 0.08) + 0.012, P = (k, R, X) => { const a = (k + 0.5) * Math.PI / 4; return [s * X, r - Math.cos(a) * R, z + Math.sin(a) * R]; };
+    if (wheels) { // צמיג מתומן, ועליו חמישה חישורים (מניפה)
+      for (let j = 1; j < 7; j += 2) b.q(P(0, r, xo), P(j, r, xo), P(j + 1, r, xo), P(Math.min(j + 2, 7), r, xo), [s, 0, 0], RUB);
+      for (let j = 0; j < 5; j++) { const t = (j / 5) * 6.2832, w = 0.3, X = s * (xo + 0.01), A = (R, u) => [X, r + Math.cos(u) * R, z + Math.sin(u) * R]; b.q(A(0, t), A(r * 0.64, t - w), A(r * 0.68, t), A(r * 0.64, t + w), [s, 0, 0], g3(0.5)); }
+      continue;
+    }
     if (!near) { b.q([s * xo, 0.01, z - r * 0.85], [s * xo, 0.01, z + r * 0.85], [s * xo, r * 1.8, z + r * 0.7], [s * xo, r * 1.8, z - r * 0.7], [s, 0, 0], RUB); continue; }
     for (const [R, X, k, N] of [[r, xo, RUB, 8], [r * 0.6, xo + 0.008, HUB, 8]]) for (let j = 1; j < N - 2; j += 2) b.q(P(0, R, X), P(j, R, X), P(j + 1, R, X), P(j + 2, R, X), [s, 0, 0], k);
     for (const j of [6, 7, 0]) b.q(P(j, r, xo - 0.2), P(j + 1, r, xo - 0.2), P(j + 1, r, xo), P(j, r, xo), [0, -Math.cos((j + 1) * Math.PI / 4), Math.sin((j + 1) * Math.PI / 4)], RUB);
@@ -152,4 +157,4 @@ export const showPart = (type, hex, near, P) => { let b = null, i = 0; return [P
   }
 }, () => b.uv[i++])]; };
 export const CAR_TYPES = Object.keys(CARS);
-export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near) model(b, type); else car(b, type, false); b._w(); }, () => b.uv[i++])]; };
+export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near === true) model(b, type); else car(b, type, false, near === 'wheels'); b._w(); }, () => b.uv[i++])]; };

@@ -52,6 +52,9 @@ export function createBag({ ctx, group }) {
   }
   function drop() { if (!mesh) return; mesh.removeFromParent(); mesh.geometry.dispose(); skel.dispose(); mesh = bone = skel = null; cur = null; }
 
+  const HAND = { at: 'hand', vid: null };
+  /** מה נראה עכשיו: שקית הקנייה (ואז היד בטוח פנויה מתיק), או התיק */
+  const shown = () => { const p = belongings.parcel(); return p ? { it: p, a: HAND } : { it: itemOf(belongings.held()), a: belongings.at() }; };
   const infoOf = (v) => (v && V().spec(v.type)) || null;
   /** השחקן ליד החלק האחורי של הרכב (סירה ודו־גלגלי — ליד הכלי) */
   function atTrunk(v, x, z) {
@@ -82,14 +85,16 @@ export function createBag({ ctx, group }) {
   const toast = (t) => { const U = api('ui'); if (U && U.toast) U.toast(t, { icon: 'shop', ms: 2200 }); };
 
   const onEnter = (e) => {
-    const a = belongings.at(); if (!a || a.at !== 'hand' || !e) return;
+    if (!e) return;
+    const p = belongings.parcel(); if (p && belongings.dropParcel() && !quiet) toast(`${p.name} — בדרך הביתה`);
+    const a = belongings.at(); if (!a || a.at !== 'hand') return;
     const v = V().get(e.vid); belongings.stow(e.vid); boarded = true;
     if (!quiet) toast(`${itemOf(belongings.held()).name} — ${word(v)}`);
   };
   // קנו בחנות (city/inside): לפי השם שבתפריט. מי שכבר קרא ל-own — אין נזק, זה אותו דבר
   const onBought = (e) => { const x = e && byName(e.item); if (x) belongings.own(x.id); };
   let quiet = false;
-  ctx.on('player:enter-vehicle', onEnter); ctx.on('inside:bought', onBought);
+  ctx.on('player:enter-vehicle', onEnter); ctx.on('inside:bought', onBought); ctx.on('home:entered', () => { if (belongings.dropParcel() && !quiet) toast('פרקת את השקית — הכול במקום'); });
 
   return {
     /** בכל צעד. o: { free — ברגל ובשליטה, x, z, vid — הרכב שנוהגים בו, last — הרכב האחרון שלו } */
@@ -106,7 +111,7 @@ export function createBag({ ctx, group }) {
     },
     /** לפני body.run: איך היד מחזיקה. o: { S, foot — ברגל, moving, speed, seat, act, prop, swim, visible } */
     pose(o, dt) {
-      const a = belongings.at(), it = a && itemOf(belongings.held()), S = o.S;
+      const { it, a } = shown(), S = o.S;
       mode = ''; if (!o.boarding) boarded = false;
       if (it && (a.at === 'hand' || boarded)) {
         if (!o.swim && o.foot) {
@@ -122,7 +127,7 @@ export function createBag({ ctx, group }) {
     },
     /** אחרי body.run: מקום הרשת. o: { char, visible, inside, floor — גובה הרצפה, dt, camera, chest } */
     frame(o) {
-      const it = mode && itemOf(belongings.held()), a = it && belongings.at();
+      const { it: now, a } = shown(), it = mode && now;
       if (!it || (mode !== 'car' && !o.visible)) { if (mesh) mesh.visible = false; return; }
       const char = o.char, dt = clamp(o.dt || 1 / 60, 0.001, 0.1); let obj = null, s = null;
       if (mode === 'car') {
@@ -171,7 +176,7 @@ export function createBag({ ctx, group }) {
     clear() { quiet = true; belongings.load(null); near = null; offer(null); }, // תחילת טעינה: הכניסה לרכב שנטען לא מזיזה תיק ולא מודיעה
     load(s, vid) { belongings.load(s, vid); quiet = false; k = 0; },
     /** לבדיקות ולצילום */
-    debug: () => ({ mode, item: belongings.held(), at: belongings.at(), visible: !!mesh && mesh.visible, triangles: G ? G.triangles : 0, k, offer: near ? (near.take ? 'take' : 'stow') : null, pos: mesh ? [bone.matrixWorld.elements[12], bone.matrixWorld.elements[13], bone.matrixWorld.elements[14]].map((v) => +v.toFixed(3)) : null, low: mesh ? lowest() : null }),
+    debug: () => ({ mode, item: belongings.held(), parcel: !!belongings.parcel(), at: belongings.at(), visible: !!mesh && mesh.visible, triangles: G ? G.triangles : 0, k, offer: near ? (near.take ? 'take' : 'stow') : null, pos: mesh ? [bone.matrixWorld.elements[12], bone.matrixWorld.elements[13], bone.matrixWorld.elements[14]].map((v) => +v.toFixed(3)) : null, low: mesh ? lowest() : null }),
     dispose() { offer(null); drop(); },
   };
   function lowest() { let y = 1e9; const e = bone.matrixWorld, p = mesh.geometry.attributes.position; for (let i = 0; i < p.count; i++) y = Math.min(y, v3.fromBufferAttribute(p, i).applyMatrix4(e).y); return +y.toFixed(3); }
