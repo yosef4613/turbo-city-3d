@@ -14,7 +14,7 @@ const MIN_TRI = 40, SCAN = 90; // רק רשתות ששוות את הבדיקה; 
 const SKIP = /^city-(walls|ground|prez|detail|shadow)/;
 const SPREAD = /^(brands-signs|city-signs)$/;
 // r5-fly: מכלי טיס — דברים קטנים (חניות, גדרות, שלטים) רק עד המרחק הזה: מעבר לו הם 2–4 פיקסלים. מתקצר בהדרגה עם הגובה
-const SMALL = /^(landside-(cars|signs|people|barriers)|airport-(fence|signs)|marina)/, SMALL_D = 700, SPREAD_D = [1100, 550];
+const SMALL = /^(landside-(cars|signs|people|barriers)|airport-(fence|signs)|marina)/, SMALL_D = 550, SPREAD_D = [1100, 550];
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
 

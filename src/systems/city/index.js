@@ -58,7 +58,7 @@ const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 240
 // סבב 6: low 110→60 (דוח GPU אמיתי ב-low קבוע: הצוואר הוא מילוי פיקסלים — 49 מ"ש ביום, 56 בלילה; 46 קריאות בלבד)
 // ‏?gpuprobe (UHD, ‏low): בגבעות בלילה החזיתות 7.7 מ"ש (29%) — וילות עם זכוכית מהרצפה לתקרה קרוב לתצפית → low 60→35
 const INT_DIST = { high: 420, medium: 280, low: 35 };
-const FLY_NOSHADOW = 125; // כמו ב-render: מפת הצל של low דועכת עד 125 מ' מהמצלמה
+const FLY_NOSHADOW = 100; // כמו ב-render: מפת הצל של low דועכת 88–125 מ' מהמצלמה, והיא גבוהה מהכלי ב-6–10 מ'
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 
 function pointInPoly(x, z, poly) {

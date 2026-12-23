@@ -1024,7 +1024,7 @@ export function createPedSim(ctx) {
       const V = api('vehicles');
       const list = V && V.listInto ? V.listInto(vlist) : V && V.list ? V.list() : [];
       vnear.length = 0; // r3-perf-cpu: אותו מערך (בלי הקצאה כל שני צעדים)
-      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
+      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (v.driver === 'player' && FV.alt > 4) continue; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
       reactCars(dt * 2);
     }
     if (tick % 4 === 0) { separate(); avoidStanding(); scanZebras(dt * 4); }

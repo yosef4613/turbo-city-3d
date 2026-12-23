@@ -1126,7 +1126,7 @@ export default function createRender() {
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
       if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
-      const skipSh = interior > 0 || probeNoShPass || (shOwn && quality === 'low' && FV.on && Math.min(FV.agl, FV.alt) > 125 && !override) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
+      const skipSh = interior > 0 || probeNoShPass || (shOwn && quality === 'low' && FV.on && Math.min(FV.agl, FV.alt) > 100 && !override) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;
