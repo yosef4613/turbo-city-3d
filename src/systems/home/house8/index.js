@@ -225,6 +225,16 @@ export function createHouse8(env) {
     call('core', 'save', 'auto');
     return true;
   }
+  // העלאת רמה בלי תשלום — מתנה של הסיפור (h1–h3, missions/actions/ch8_home.js). רק כלפי מעלה; true אם משהו השתנה
+  function grant(kind, level) {
+    if (kind !== 'int' && kind !== 'ext') return false;
+    const to = Math.min(MAX_LEVEL, level | 0);
+    if (to <= (kind === 'int' ? int : ext)) return false;
+    if (peekS) endPeek();
+    if (kind === 'ext') { ext = to; build(ext); syncCars(true); } else int = to;
+    ctx.emit('home:upgraded', { kind, level: to, price: 0, ext, int, grant: true });
+    return true;
+  }
   // ---------- כניסה ויציאה ----------
   function mountInterior(t) {
     const s = layout.main;
@@ -399,7 +409,7 @@ export function createHouse8(env) {
     levels: () => ({ ext, int, max: MAX_LEVEL }),
     level: (n) => levelOf(n),
     levelsList: () => LEVELS.map((L) => ({ n: L.n, name: L.name, he: L.he, price: L.price, garage: L.garage, inside: L.inside, insideHe: L.insideHe })),
-    canBuy, buy, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
+    canBuy, buy, grant, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
     enter, exit, isInside: () => inside,
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (view ? view.debug() : null),

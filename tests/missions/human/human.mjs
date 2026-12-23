@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { serve } from '../../../tools/serve.mjs';
 import { ROOT, loadWorld, makeEnv, readJson } from '../world_node.mjs';
 import { buildCourse } from '../../../src/systems/missions/routes.js';
+import { computeLayout } from '../../../src/systems/home/house8/layout.js';
 import { createRoadNet } from '../../../src/systems/missions/roadnet.js';
 
 const INPAGE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'inpage.js'), 'utf8');
@@ -51,7 +52,21 @@ export async function openGame(o = {}) {
   const log = (...a) => { if (!h.quiet) console.log(...a); };
   h.log = log;
   h.note = (t) => { h.notes.push(t); log('  !! ' + t); };
-  h.status = (full) => ev((f) => window.__H.status(f), full);
+  // הקירות של בית השחקן לפי הרמה (ההליכה ליד הבית עוקפת אותם, כמו עין אנושית)
+  const HC = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/home/house8.json'), 'utf8')); let ext0 = 0;
+  const homeBlocks = (n) => {
+    const L = computeLayout(HC, n), o = HC.origin, R = [];
+    for (const s of L.sites) R.push([s.x0, s.z0, s.x1, s.z1]);
+    const m = L.main, dx = m.x0 + m.doorX, w = m.T.palace ? 2.3 : m.T.grand ? 1.8 : 1.2; R.push([dx - w, m.z1, dx + w, m.z1 + (m.T.palace || m.T.grand ? 3.0 : 1.9)]);
+    for (const g of [L.garage.north, L.garage.south]) if (g) { R.push([g.x0, g.z0, g.x0 + 0.4, g.z1], [g.x1 - 0.4, g.z0, g.x1, g.z1]); const z = g === L.garage.north ? g.z0 : g.z1; R.push([g.x0, z - 0.2, g.x1, z + 0.2]); }
+    if (L.aqua) R.push([L.aqua.x0 - 1.2, L.aqua.z0 - 1.2, L.aqua.x1 + 1.2, L.aqua.z1 + 1.2]);
+    if (L.pad) for (const [a, b] of [[0.75, 0.75], [1, 0.37], [0.37, 1]]) R.push([L.pad.x - L.pad.r * a, L.pad.z - L.pad.r * b, L.pad.x + L.pad.r * a, L.pad.z + L.pad.r * b]);
+    if (L.fountain) R.push([L.fountain.x - L.fountain.r, L.fountain.z - L.fountain.r, L.fountain.x + L.fountain.r, L.fountain.z + L.fountain.r]);
+    return R.map((b) => [b[0] + o[0], b[1] + o[1], b[2] + o[0], b[3] + o[1]]);
+  };
+  h.status = async (full) => { const s = await ev((f) => window.__H.status(f), full); if (s.ext && s.ext !== ext0) { ext0 = s.ext; await ev((l) => window.__H.setBlocks(l), homeBlocks(ext0)); } return s; };
+  // בתוך הבית: הליכה עם מקשים; הדלת — בהליכה (או F, עד ש-walkdoor קיים), המדרגות — F
+  h.indoor = async (t, op = {}) => { const r = await ev(([x, z, op]) => window.__H.indoor(x, z, op), [t.x, t.z, op]); await h.pull(); log(`      בפנים → ${t.label || ''} (${t.x.toFixed(1)},${t.z.toFixed(1)}): ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d}`); return r; };
 
   // אירועים מאז הקריאה הקודמת → ציר הזמן (הזמן המדויק נרשם בתוך הדף, inpage.js takeEvents)
   h.pull = async () => {
@@ -154,6 +169,7 @@ export async function openGame(o = {}) {
   h.play = async (id, op = {}) => {
     let s = await h.status(true), waited = 0;
     const T0 = s.tick, tl0 = h.timeline.length;
+    if (op.force && !s.avail.some((a) => a.id === id)) s.avail = [{ id, x: null }];
     while (!s.avail.some((a) => a.id === id) && waited < 60 * 200) { await h.step(120); waited += 120; s = await h.status(true); }
     const av = s.avail.find((a) => a.id === id);
     const out = { id, ok: false, fails: [], secs: 0, waited: Math.round(waited / 60), steps: [], notes: [] };
@@ -170,7 +186,7 @@ export async function openGame(o = {}) {
       if ((await h.status()).vid) await h.driveTo(av, { stopShort: 8 }); else await h.walkTo(av, { near: 10, max: 60 * 60 });
     }
     await h.shot(id + '_start');
-    await h.tap('mission');
+    if (op.force) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true }); }, id); else await h.tap('mission');
     await h.step(10);
     s = await h.status();
     if (!s.a || s.a.id !== id) { out.why = 'G לא התחיל'; h.note(`${id}: G לא התחיל את המשימה ב-(${Math.round(s.p.x)},${Math.round(s.p.z)})`); return out; }
@@ -256,8 +272,18 @@ export async function openGame(o = {}) {
       if (a.target && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) > 60 && s.vid) await h.driveTo(a.target, { stopShort: 12 });
       await h.enterCar(vid); return;
     }
+    if (/^home_/.test(a.type) && a.target) {
+      const t = a.target, was = !!s.in;
+      if (t.label === 'הדלת') {
+        if (s.vid) { if (Math.hypot(t.x - s.p.x, t.z - s.p.z) > 45) await h.driveTo(t, { stopShort: 18 }); await h.exitCar(); }
+        if (was) await h.indoor(t, { near: 0.6 }); else await h.walkTo(t, { near: 0.9 });
+        for (let k = 0; k < 3; k++) { const q = await h.status(); if (!!q.in !== was || !q.a || q.a.stepId !== a.stepId) break; await h.tap('action'); await h.step(50); }
+        return;
+      }
+      if (was) { await h.indoor(t, { near: t.label === 'המדרגות' ? 0.7 : 0.6 }); await h.step(10); return; }
+    }
     const obj = a.objective || '', tg = a.target, d = tg ? Math.hypot(tg.x - s.p.x, tg.z - s.p.z) : 0;
-    if (/^F — |\(F\)/.test(obj)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); await h.step(60); return; }
+    if (/^F — |\(F\)/.test(obj)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); if (/מדרגות/.test(obj)) await h.step(110); await h.step(60); return; }
     if (/^G — /.test(obj)) { await h.tap('mission'); await h.step(60); return; }
     if (a.type === 'install') { if (tg && d > 2.5 && !s.vid) await h.walkTo(tg, { near: 1.6 }); else if (tg && s.vid && d > (tg.radius || 6)) await h.driveTo(tg, { stopShort: 5 }); else if (s.vid) await h.exitCar(); await h.hold('action', 60 * 6); return; }
     if (a.type === 'wait_time' && !tg) { await h.step(120); if (/G — /.test(obj)) await h.tap('mission'); await h.waitChange(60 * 20); return; }

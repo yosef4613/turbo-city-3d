@@ -559,6 +559,7 @@ export default function create() {
       levelsList: () => (house8 ? house8.levelsList() : []),
       canBuy: (kind) => (house8 ? house8.canBuy(kind) : { ok: false, reason: 'הבית לא מוכן' }),
       buyLevel: (kind) => (house8 ? house8.buy(kind) : false),
+      grant: (kind, level) => (house8 ? house8.grant(kind, level) : false), // בלי תשלום, רק כלפי מעלה (הסיפור)
       peek: (kind, n) => (house8 ? house8.peek(kind, n) : false),
       endPeek: () => (house8 ? house8.endPeek() : false),
       peeking: () => (house8 ? house8.peeking() : null),
