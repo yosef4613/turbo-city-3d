@@ -5,7 +5,7 @@
 //     people: [{ char, at: [x,z,yaw], room, sit?, use?: 'chief' (דמות שכבר במבנה), if? }],  props: [{ id, prop: {kind…}, at: [x,z,yaw], y, room, if? }],
 //     acts: [{ at: [x,z], room, r?, text: 'לפתוח את המגירה', hint?, if?,
 //              sec?, doing?: 'מחפשים…', pose?, sfx?,                               — עבודה: כמה זמן, מה כתוב, איזו תנוחה
-//              take?: id, put?: id, putAt?: [x,z,yaw], y?, show?: [id], hide?: [id], — חפצים (take: מהחדר ליד; put: מהיד לחדר)
+//              take?: id, put?: id, putAt?: [x,z,yaw], y?, show?: [id], hide?: [id], — חפצים (take: מהחדר ליד; put: מהיד לחדר; empty: true — היד מתרוקנת)
 //              flag?: 'x' | { x: v }, go?: [{ char, at }], gesture?: { char, kind },
 //              shot?: { from: [x,y,z], look: [x,y,z], fov? }, lines?: […],
 //              choice?: { flag, q, options: [{ id, label, lines, if }] } }] }
@@ -91,22 +91,25 @@ function offer(M, s, st, E) {
 function run(M, s, st, E, i) {
   if (st.busy != null || st.done.has(i)) return;
   const a = s.acts[i], R = st.R;
-  st.busy = i; st.auto = 0;
+  st.busy = i; st.auto = st.pw = 0;
   if (R) clearActs(st);
   E.stepChanged(M);
-  const after = () => { if (st.gone) return; effects(M, s, st, E, a); speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
+  const talk = () => { if (!st.gone) speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
+  // מי שהולך (go) — קודם מגיע, ואז מדברים (עד 6 שנ')
+  const after = () => { if (st.gone) return; effects(M, s, st, E, a); if (st.R && a.go && a.goWait !== false) { hold(E, st.R); st.come = { who: list(a.go).map((g) => g.char), t: 0, then: talk }; } else talk(); };
   if (a.sec && R) {
     hold(E, R);
     if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: null });
     if (a.at && a.face !== false) turn(R, a.face || a.at);
     R.work(a.sec, a.doing || a.text + '…', () => { handBack(E); after(); }, { sfx: a.sfx });
-  } else { if (a.sfx) E.play(a.sfx); after(); }
+  } else { if (R && a.face) turn(R, a.face); if (a.sfx) E.play(a.sfx); after(); }
 }
 const turn = (R, at) => { const dx = at[0] - R.st.x, dz = at[1] - R.st.z; if (Math.hypot(dx, dz) > 0.25) R.st.yaw = Math.atan2(dx, -dz); };
 const handBack = (E) => { const c = K.cur(); if (c && c.hand && !c.hand.inCar) K.setPose(E, K.carryPose(c.hand.P || {}, c.hand), { prop: c.hand.group }); else K.setPose(E, null, { prop: null }); };
 function effects(M, s, st, E, a) {
   const R = st.R;
   if (a.take) { const o = propOf(a.take); if (o || !R) { const sp = (o ? o.q : (s.props || []).find((x) => x.id === a.take) || {}).prop; if (R) hideProp(R, a.take); if (sp && a.keep !== false) giveHand(E, sp); E.emit('mission:action', { id: M.id, step: s.id, action: 'take', prop: a.take }); } }
+  if (a.empty) dropHand(E); // מה שביד עבר למישהו / לכיס
   if (a.put) { dropHand(E); if (R) showProp(R, a.put, a.putAt, a.y); E.emit('mission:action', { id: M.id, step: s.id, action: 'place', prop: a.put }); }
   if (R) { for (const x of list(a.hide)) hideProp(R, x); for (const x of list(a.show)) showProp(R, x); }
   for (const x of list(a.open)) { const o = propOf(x); if (o && o.p) { if (o.p.open) o.p.open(1); if (o.p.reveal) o.p.reveal(1); } }
@@ -132,7 +135,7 @@ function talkTick(E, st) {
   const T = st.talk, R = st.R;
   if (!T || !R) return;
   const c = E.speaking(), who = c ? c.char : null;
-  if (who === T.who || !who) return;
+  if (who === T.who || !who || (LIVE.people.has(who) && !LIVE.people.get(who))) return; // עוד נבנה
   T.who = who;
   for (const [ch, P] of LIVE.people) if (P && P.talk) { P.talk(ch === who); P.look({ x: R.st.x, z: R.st.z }); }
   if (T.a.shot) return;
@@ -190,19 +193,21 @@ export const HANDLERS = {
       const RM = roomsOf(E, s.room);
       const g = RM ? gate(M, st, E, s.room, s.door, dt) : 'off';
       if (g === 'out') {
-        if (st.R) { st.R = null; st.talk = null; st.ask = null; st.speaking = false; if (st.busy != null) { E.hush(M); st.busy = null; } LIVE.R = null; E.stepChanged(M); }
+        if (st.R) { st.R = null; st.come = null; st.talk = null; st.ask = null; st.speaking = false; if (st.busy != null) { E.hush(M); st.busy = null; } LIVE.R = null; E.stepChanged(M); }
         return st.over ? 'done' : null;
       }
       if (g === 'in') {
         const R = RM.R();
         if (st.R !== R) { st.R = R; if (st.over) { offer(M, s, st, E); return null; } sync(E, s, R); offer(M, s, st, E); }
       } else if (!st.win.length && !st.over) offer(M, s, st, E); // אין פנים: ליד הדלת
+      if (st.come) { const c = st.come; c.t += dt; if (c.t > 6 || (c.t > 0.3 && c.who.every((id) => { const P = LIVE.people.get(id); return !P || !P.path; }))) { st.come = null; c.then(); } return null; }
       if (st.talk) talkTick(E, st);
       if (st.busy != null) { if (st.ask && !st.speaking && (st.re = (st.re || 0) - dt) < 0 && st.askClosed) { st.askClosed = false; ask(M, s, st, E, st.ask.c); } return null; }
       const w = open(s, st);
       if (!w.length) { if (st.over || !st.R || !mustExit(M, s)) return st.over && st.R ? null : 'done'; st.over = true; E.stepChanged(M); return null; }
       if (w.join() !== st.win.join()) { sync(E, s, st.R); offer(M, s, st, E); }
       const a = s.acts[w[0]];
+      if (a.auto && st.R && (st.pw = (st.pw || 0) + dt) < 5 && [...LIVE.people.values()].some((P) => !P)) return null; // מי שצריך להיות כאן עוד לא נכנס
       if ((a.auto || !st.R) && !E.busy(M) && (st.auto = (st.auto || 0) + dt) > (a.auto ? a.wait || 0.8 : 0.5)) run(M, s, st, E, a.pick && st.want ? w.find((k) => s.acts[k].pick.endsWith('=' + st.want)) ?? w[0] : w[0]);
       return null;
     },
