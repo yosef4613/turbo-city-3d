@@ -156,6 +156,8 @@ export function buildShopMap(world) {
       set(b, id, 'street');
     }
   }
+  // 6. עסקים חדשים עם פנים (סבב 4): מחליפים סניפים של המותגים הנפוצים, אחרי כל החלוקה — שאר העיר נשארת בדיוק כמו שהייתה
+  freshShops(map);
   // שם המקום הראשי (TCS12 / G7) — לבניין הראשון של כל מותג (העסק של הכלכלה קודם)
   const first = new Map();
   for (const rec of [...map.values()].sort((a, c) => (a.why === 'biz' ? 0 : 1) - (c.why === 'biz' ? 0 : 1) || a.bid - c.bid)) {
@@ -165,6 +167,21 @@ export function buildShopMap(world) {
     if (p) rec.place = p.name;
   }
   return map;
+}
+
+// [מותג, כמה סניפים, הרובעים]; רק חנויות רגילות (why 'street') של מותג נפוץ (יותר מ-24 סניפים), ובמרחק 260 מ' לפחות זו מזו
+const FRESH = [['bakery', 9, ['oldtown', 'suburbs', 'downtown', 'marina']], ['garage', 6, ['suburbs', 'port_airport', 'oldtown', 'sports']], ['taxi', 5, ['downtown', 'suburbs', 'oldtown', 'marina']], ['toys', 5, ['oldtown', 'suburbs', 'downtown']], ['judaica', 6, ['oldtown', 'suburbs', 'downtown']]];
+function freshShops(map) {
+  const count = new Map(); for (const r of map.values()) count.set(r.brand, (count.get(r.brand) || 0) + 1);
+  const list = [...map.values()].filter((r) => r.why === 'street').sort((a, b) => hashStr('fresh' + a.bid) - hashStr('fresh' + b.bid));
+  for (const [id, n, dist] of FRESH) {
+    const got = [];
+    for (const r of list) {
+      if (got.length >= n) break;
+      if (r.why !== 'street' || !dist.includes(r.district) || count.get(r.brand) <= 24 || got.some((q) => Math.hypot(q.x - r.x, q.z - r.z) < 260)) continue;
+      count.set(r.brand, count.get(r.brand) - 1); r.brand = id; r.why = 'fresh'; got.push(r);
+    }
+  }
 }
 
 // סיכום (לבדיקות ולדוח)

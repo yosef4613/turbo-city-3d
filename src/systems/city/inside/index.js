@@ -93,7 +93,7 @@ export function createInside({ env, ctx, shops }) {
       K.label('welcome', 512, 110, (g, w, h) => { g.fillStyle = dcOf(id); g.fillRect(0, 0, w, h); text(g, 'ברוכים הבאים', w / 2, h / 2, w - 40, 64, '#fff', 'center', 800); });
       K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); def.build(K, { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true }); });
     }), 7, () => {});
-    ov.progress(0.6);
+    ov.progress(0.6); const cpu = run.last;
     const group = new THREE.Group(); group.name = 'inside-shop'; group.position.set(O.x, O.y, O.z); group.rotation.y = Math.atan2(-u[1], u[0]);
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x8a7458, 1.5), sun = new THREE.DirectionalLight(0xffe2ba, 1.1); sun.position.set(-3, 6, -4); sun.target.position.set(0, 0, def.D * 0.5);
     const M = insideMats(), drs = createDoors(C.K.doors, M.glass);
@@ -103,7 +103,7 @@ export function createInside({ env, ctx, shops }) {
     group.traverse((q) => { q.layers.set(INSIDE_LAYER); if (q.isMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; q.userData.tcShadowSet = true; } });
     call('render', 'add', group); group.updateMatrixWorld(true); C.bind();
     const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: { x0: -def.W / 2, x1: def.W / 2, z0: -0.1, z1: def.D } }] });
-    return { d, E, def, name, C, group, crowd, doors: drs, walker, hemi, sun, O, u, v, toWorld, ms: { ...C.ms }, actions: actions(C.K, E, def, name, d) };
+    return { d, E, def, name, C, group, crowd, doors: drs, walker, hemi, sun, O, u, v, toWorld, ms: { ...C.ms, cpu: Math.round(cpu.cpu), slice: Math.round(cpu.max) }, actions: actions(C.K, E, def, name, d) };
   }
   const dcOf = (id) => deep(id, '#23404f');
   function dispose() { if (!T) return; if (T.view) T.view.release(); try { T.crowd.detach(); } catch { /* */ } call('render', 'remove', T.group); T.doors.dispose(); T.C.dispose(); T = null; }
@@ -167,7 +167,7 @@ export function createInside({ env, ctx, shops }) {
     U.uNight.value = nf; U.uSkyC.value.copy(c.horizon).lerp(c.zenith, 0.4); U.uTime.value = ctx.clock ? ctx.clock.t : 0;
     T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
     const m = ctx.input.mouse ? ctx.input.mouse() : null, W = T.walker, st = W.st; if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
-    wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated;
+    wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated;
     T.view.frame(wst, dt || 1 / 60); T.crowd.frame(st.seated);
   }
   return {

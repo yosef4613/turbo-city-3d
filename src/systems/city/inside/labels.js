@@ -51,7 +51,7 @@ export function createLabels(W = 1024, H = 1024) {
   let top = 0, tex = null;
   function alloc(w, h) {
     let best = null;
-    for (const s of shelves) if (s.h >= h && s.h <= h * 1.5 && s.x + w <= W && (!best || s.h < best.h)) best = s;
+    for (const s of shelves) if (s.h >= h && s.h <= Math.max(h * 1.9, h + 30) && s.x + w <= W && (!best || s.h < best.h)) best = s;
     if (!best) { if (top + h > H) return null; best = { x: 0, y: top, h }; shelves.push(best); top += h + 2; }
     const r = [best.x, best.y]; best.x += w + 2; return r;
   }

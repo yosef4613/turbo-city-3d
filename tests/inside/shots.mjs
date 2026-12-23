@@ -22,6 +22,9 @@ const MALL = [
   ['dept_in', -50, 32, -PI / 2, 0], ['dept_wear', -59, 26, -0.6, 0], ['dept_home', -56, 37, -2.4, 0],
   ...[['books', -42], ['antenna', -30], ['brand', -18], ['sole', 18], ['eyes', 30], ['fishing', 42]].flatMap(([id, x]) => [['shop_' + id, x, 24.2, 0, -0.03], ['front_' + id, x, 31.5, 0, 0.02]]),
   ...[['post', -42.3], ['bay', -31], ['vine', -19.7], ['flowers', 19.7], ['haircut', 31], ['cellar', 42.3]].flatMap(([id, x]) => [['shop_' + id, x, 39.8, PI, -0.03], ['front_' + id, x, 32.5, PI, 0.02]]),
+  // הגלריה העליונה (סבב 4): [.., מפלס]
+  ['up_bridge', 0, 24.6, 0, -0.12, 1], ['up_west', -13, 24.2, -PI / 2, -0.05, 1], ['up_street', -31, 33, PI / 2, -0.1, 1],
+  ...[['suits', -30], ['toys', -18], ['judaica', 18], ['tools', 30]].map(([id, x]) => ['up_' + id, x, 20.6, 0, -0.03, 1]), ['up_bakery', -19.7, 43.4, PI, -0.03, 1], ['up_cafe', 19.7, 43.4, PI, -0.03, 1],
 ];
 const dist = process.env.TC3D_DIST || path.join(ROOT, 'dist');
 const server = await serve(dist, 0);
@@ -58,8 +61,8 @@ try {
     await page.waitForFunction(() => { window.__TC3D.step(1); return window.__TC3D.api('city').mall().inside(); }, null, { polling: 300 });
     await page.waitForTimeout(1500);
     console.log('בנייה', JSON.stringify(info.mall = await page.evaluate(() => window.__TC3D.api('city').mall().stats())));
-    for (const [n, x, z, yaw, pitch] of list) {
-      await page.evaluate(([x, z, yaw, pitch]) => { const T = window.__TC3D, m = T.api('city').mall(); m.walkTo(x, z, yaw, pitch); for (let i = 0; i < 9; i++) T.step(10); }, [x, z, yaw, pitch]);
+    for (const [n, x, z, yaw, pitch, lv = 0] of list) {
+      await page.evaluate(([x, z, yaw, pitch, lv]) => { const T = window.__TC3D, m = T.api('city').mall(); m.walkTo(x, z, yaw, pitch, lv); for (let i = 0; i < 9; i++) T.step(10); }, [x, z, yaw, pitch, lv]);
       await shot('mall_' + n);
     }
     await page.evaluate(() => window.__TC3D.api('city').mall().exit());
