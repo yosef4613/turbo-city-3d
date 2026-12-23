@@ -957,7 +957,8 @@ void main() {
   }
   if (vFlat > 0.5 && vFlat < 1.5) {
     float along = vUv.y; float across = abs(vUv.x);
-    f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.2, across) * smoothstep(0.0, 0.12, along) * 0.2;
+    f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.0, across) * smoothstep(0.0, 0.12, along) * 0.19;
+    f *= smoothstep(0.45, 1.0, uNight); // ביום האלומה על הכביש לא נראית
   } else {
     float r2 = dot(vUv, vUv);
     f = (exp(-r2 * 10.0) * 0.6 + exp(-r2 * 3.0) * 0.1) * clamp(1.0 - r2, 0.0, 1.0);
