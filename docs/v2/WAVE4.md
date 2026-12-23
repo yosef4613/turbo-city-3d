@@ -36,4 +36,27 @@
 כל מקום חדש נטען רק כשמתקרבים אליו (קובץ נפרד בבנייה), ורחוק ממנו — גרסה פשוטה אחת בקריאת ציור אחת או שתיים.
 
 ## מזהי המכונות
-(המתאם ממלא אחרי הפתיחה)
+לפנייה בין מכונות: send_message (claude-code-remote) עם המזהה המלא.
+
+| מס' | session_id |
+|---|---|
+| 42 | session_01LQv4znvsuvqaJrqahzS4HC |
+| 43 | session_01LQv4znKia9M5kW4AYtmgHr |
+| 44 | session_01LQv4zo2gA9CU6yqhR55jb9 |
+| 45 | session_01LQv4zpftaHySuyG6wg1GHR |
+| 46 | session_01LQv4zqYsfszTwPdPgfjvSX |
+| 47 | session_01LQv4zotcGhDnSpp7pgjddK |
+| 48 | session_01LQv4zqji2dGteap8YGSQe8 |
+| 49 | session_01LQv4zoBD8Ka4HgAdDHHTKw |
+| 50 | session_01LQv4zpvxgMfd6gvGiEArB8 |
+| 51 | session_01LQv4zrbbf1txKy6otvm7LS |
+| 52 | session_01LQv4zoRUN4AV3F33sQGWTw |
+| 53 | session_01LQv4zqRRhaeoEmDUVgKLyp |
+| 54 | session_01LQv4zpW5iHq4fTSZ4qVuij |
+| 55 | session_01LQv4zq2FBK9DhoovvcgGiR |
+| 56 | session_01LQv4zpLR35UMBfLRg3CtUm |
+| 57 | session_01LQv4zrqse3zPAXQaxxhhfe |
+| 58 | session_01LQv4zqjcaPy1Gs8JFsZkxD |
+| 59 | session_01LQv4znSqSpTta4njffU42D |
+| 60 | session_01LQv4zpmnXXujeZ9AQ5dXw2 |
+| 61 | session_01LQv4zrfJ9cB11h3WbSeyDj |
