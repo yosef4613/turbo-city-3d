@@ -205,6 +205,7 @@ const _b = {};
 function photo(R, list) {
   common(R, list, false);
   const n = R.stops.length, U0 = screen();
+  hideAll(); // המסך נוצר עם כרטיס גלוי — מוצג רק אחרי צילום
   R.keep(() => hideAll());
   R.stops.forEach((st, i) => {
     const van = i === 1;

@@ -50,7 +50,7 @@
       return { log, done: !M.active(), paid: A('economy').money() - m0, still: M.active() ? M.active().objective : null };
     },
     // לצילומים: מגיעים למשימה קטנה מסוימת, ומעמידים מצלמה מול נקודה (f קדימה, r ימינה, u למעלה — לפי h שלה)
-    async upto(id, n = 90) { for (let i = 0; i < n && A('missions').active() && !(window.__CAREER.cur && window.__CAREER.cur.id === id); i++) { J.act(window.__hooks || {}); T().render(); await sleep(0); } return window.__CAREER && window.__CAREER.cur && window.__CAREER.cur.id; },
+    async upto(id, n = 400) { for (let i = 0; i < n && A('missions').active() && !(window.__CAREER.cur && window.__CAREER.cur.id === id); i++) { J.act(window.__hooks || {}); T().render(); await sleep(0); } return window.__CAREER && window.__CAREER.cur && window.__CAREER.cur.id; },
     st(n) { for (let i = 0; i < n; i++) { T().step(1); T().render(); } },
     async foot(d = 0) { const R = window.__CAREER, P = A('player'), a = R.cur.at(R); if (P.vehicle()) { P.exit(true); T().step(3); } P.teleport(a.x + Math.sin(a.h || 0) * d, a.z - Math.cos(a.h || 0) * d, (a.h || 0) + Math.PI); J.st(4); for (let i = 0; i < 12; i++) { await sleep(120); T().render(); } J.st(16); return { ...a, y: P.position().y }; },
     see(at, f, r, u, ly = 1.1, fov = 50) { const h = at.h || 0, y = at.y != null ? at.y : 0; A('player').cameraCut({ x: at.x + Math.sin(h) * f + Math.cos(h) * r, y: y + u, z: at.z - Math.cos(h) * f + Math.sin(h) * r, lx: at.x, ly: y + ly, lz: at.z, duration: 90, then: 'back', fov, hard: true }); for (const e of document.querySelectorAll('.phone-wrap,.mbrief')) e.classList.remove('on'); J.st(6); },

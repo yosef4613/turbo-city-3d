@@ -63,6 +63,7 @@ export async function runCareer({ job, modes, hooks = '{}', extra, shots = [] })
       const only = (argv.find((a) => a.startsWith('--pick=')) || '').slice(7);
       for (const q of (argv.find((a) => a.startsWith('--q=')) || '--q=low,high').slice(4).split(',')) {
         const page = await open(`?test&seed=5&tod=11&quality=${q}`, { width: 1120, height: 630 });
+        await page.addStyleTag({ content: '.phone-wrap,.mbrief,.call,.subs{display:none!important}' }); // שיחות של הסיפור (מ-prepare) לא מכסות את הצילום
         const up = await page.evaluate(() => { const T = window.__TC3D; window.__careers.open(window.__jn); const e = T.errors(); return { jobs: T.api('missions').jobs().filter((x) => x.id === window.__jn), money: T.api('economy').money(), err: Object.entries(e).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join(';').slice(0, 200)) }; });
         if (!up.jobs.length || !up.jobs[0].available || up.err.length) console.log('הדף לא מוכן לצילום', q, JSON.stringify(up).slice(0, 600));
         for (const s of shots) {
