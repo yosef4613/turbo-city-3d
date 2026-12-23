@@ -14,7 +14,7 @@ const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳'];
 // מערכת צירים מקומית של פריט מסובב: P(lx, lz) → [x, z] בעולם. yaw=0: lz פנימה; yaw=π/2: lz → x חיובי
 const at = (x, z, yaw) => { const cs = Math.cos(yaw), sn = Math.sin(yaw); return (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs]; };
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) {
   const X0 = -14, X1 = 14, W1 = 20, Z0 = 0, Z1 = 24, H = 8.5, BW = 7, WH = 3.6;
   const bx = [-10.5, -3.5, 3.5, 10.5];            // מרכזי התאים
   K.outside(3, -12, 140);
@@ -67,6 +67,7 @@ export async function build(K, opt = {}) {
   // חלון גג משונן: פס זכוכית לאורך כל תא
   K.glassPane(0, H - 0.8, 17.5, 26, 0.4, 0); K.part('skylight');
 
+  yield;
   // ===== תא 1: גרר (פלטה) + מסילת מנוף שרשרת =====
   K.car(bx[0], 11.6, 0, YEL, { kind: 'tow' });
   K.box(bx[0], 0.62, 9.6, 0.1, 0.1, 0.9, '#c8312b');                        // כבל גרירה מפורס מהפלטה
@@ -86,6 +87,7 @@ export async function build(K, opt = {}) {
     K.part('hoist');
   }
 
+  yield;
   // ===== תא 2: אמבולנס (דלתות אחוריות פתוחות, אלונקה) =====
   K.car(bx[1], 11.0, 0, '#f1f1ee', { kind: 'van', siren: true, stripe: TURBO });
   { const z = 11.0 + 2.5;
@@ -95,6 +97,7 @@ export async function build(K, opt = {}) {
     K.box(bx[1] + 1.55, 0, z + 0.5, 0.35, 0.35, 0.55, '#d62b2b', { solid: true }); K.box(bx[1] + 1.55, 0.55, z + 0.5, 0.42, 0.42, 0.1, '#ffffff');  // תיק עזרה ראשונה
     K.part('ambulance'); }
 
+  yield;
   // ===== תא 3: משאית שירות דרכים =====
   K.car(bx[2], 11.0, 0, YEL, { kind: 'van', stripe: NAVY });
   K.box(bx[2] - 1.6, 0, 13.2, 0.55, 0.4, 0.5, '#c8312b', { solid: true }); K.box(bx[2] - 1.0, 0, 13.4, 0.5, 0.35, 0.45, '#c8312b', { solid: true });    // ג'ריקנים
@@ -102,6 +105,7 @@ export async function build(K, opt = {}) {
   K.tires(bx[2] + 1.9, 15.0, 4); K.tires(bx[2] - 1.9, 15.2, 3);
   K.box(bx[2], 0.006, 17.2, 1.7, 0.7, 0.01, '#e0b020'); K.floorText(bx[2], 17.2, 1.5, 0.5, K.text('שירות דרכים', { bg: null, fg: '#151516', size: 38 }), Math.PI, 0.016);
 
+  yield;
   // ===== תא 4: קבלת רכב גרור — מתקן הרמה, רכב מורם, מכונאי, דולי =====
   K.lift(bx[3], 11.2, 0, '#c8312b', 1.3, 30);
   K.mechanic(bx[3] + 1.0, 10.2, -1.4, '#2d5f8a');
@@ -111,6 +115,7 @@ export async function build(K, opt = {}) {
   for (let i = 0; i < 3; i++) K.box(bx[3] - 2.4 + i * 0.3, 0, 8.6, 0.2, 0.2, 0.7, '#e06a1a', { solid: i === 1 }); // קונוסים
   K.sign(bx[3], 2.2, 0.35, 3.0, 0.9, K.text('קבלת רכב גרור\nלרשום נזקים לפני הכניסה', { bg: '#0a141d', frame: YEL }), FACE.back, [0.5, 0.6], 512);
 
+  yield;
   // ===== קיר ציוד החילוץ (z=24): לוח חורים אפור, מדפים, כל פריט במקומו =====
   K.box(0, 0.5, Z1 - 0.05, 27.6, 0.06, 3.6, '#5d6a75');                                  // לוח חורים
   for (let k = 0; k < 14; k++) K.box(-13 + k * 2, 0.5, Z1 - 0.09, 0.03, 0.02, 3.5, '#4a5560');
@@ -151,8 +156,10 @@ export async function build(K, opt = {}) {
   for (let k = 0; k < 3; k++) { K.cyl(13.4, 1.0 + k * 0.5, 4.2 + k * 0, 0.14, 0.14, 0.4, 10, ['#d9a21e', '#2f6fb0', '#c8312b'][k]); }
   K.shelf(13.5, 20.2, 2.4, 0.5, 2.4, 4, Math.PI / 2);
 
+  yield;
   // ===== אגף הצוות: מחיצה כפולה (x=14) עם דלתות, שלושה חדרים =====
   const R = { wall: '#eceae4', floor: '#a9b0b4', ceil: '#dcdcd8', outer: '#eceae4' };
+  yield;
   // — חדר כוננות (z 10..24)
   K.room(X1, 10, W1, Z1, WH, { ...R, floor: '#3d4a62', doors: [{ side: 'left', a: 16, b: 17.4, h: 2.3 }, { side: 'left', a: 20.6, b: 23.4, h: 3.4 }, { side: 'front', a: 16.3, b: 17.7, h: 2.2 }] });
   // חלון זכוכית מחדר הכוננות אל האולם (ספי חלון + זכוכית + משקופים)
@@ -221,6 +228,7 @@ export async function build(K, opt = {}) {
   K.box(14.05, 0.1, 10.7, 0.04, 0.5, 0.5, '#6b4a2e'); K.cyl(14.5, 0, 10.7, 0.22, 0.17, 0.4, 10, '#7a5a3a', { solid: true }); K.box(14.5, 0.4, 10.7, 0.5, 0.5, 0.8, '#3f7f3c');
   K.part('standby');
 
+  yield;
   // — מלתחה ומקלחות (z 5..10)
   K.room(X1, 5, W1, 10, WH, { ...R, floor: '#bfc8cc', wall: '#e9eef0', doors: [{ side: 'left', a: 7, b: 8.4, h: 2.3 }, { side: 'back', a: 16.3, b: 17.7, h: 2.2 }, { side: 'front', a: 16.3, b: 17.7, h: 2.2 }] });
   K.lamp(17, WH - 0.04, 7.5, 1.6, 0.3, '#f4fbff', 7, 9);
@@ -234,6 +242,7 @@ export async function build(K, opt = {}) {
   K.box(16.2, 0, 5.2, 0.8, 0.25, 0.35, '#2a2d30'); for (let k = 0; k < 6; k++) K.cyl(16.25 + (k % 3) * 0.2, 0.35, 5.2, 0.05, 0.05, 0.28, 8, '#1d1f22');   // מתלה מגפיים
   K.part('washroom');
 
+  yield;
   // — כניסת הצוות והקשר (z 0..5): דלת הולכי רגל זכוכית, דלפק מוקדן, ארון מפתחות, לוח מודעות
   K.room(X1, Z0, W1, 5, WH, { ...R, floor: '#b5bcc0', doors: [{ side: 'front', a: 16.3, b: 17.7, h: 2.3 }, { side: 'left', a: 1.5, b: 4.5, h: 3.0 }, { side: 'back', a: 16.3, b: 17.7, h: 2.2 }] });
   K.glassPane(17, 0, Z0 + 0.04, 1.4, 2.3, 0); K.box(17, 2.3, Z0 + 0.06, 1.6, 0.1, 0.1, STEEL, { metal: true });
