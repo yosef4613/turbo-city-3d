@@ -20,7 +20,7 @@ const TYPE = {
   beam: { D: 1.2, clear: 8, pierStep: 30, ch: 8 }, // גשר קורות על הנהר: תעלה צרה (16 מ') — לסירות
   suspension: { D: 1.2, clear: 13, pierStep: 1e9 },
   long: { D: 2.2, clear: 20, pierStep: 36 },
-  golden: { D: 1.4, clear: 24, pierStep: 1e9, G: 0.07 }, // הגשר האדום (r4-island): הסיפון והמעקה כאן; המגדלים, הכבלים והמסבך — city/island/bridge.js
+  golden: { D: 1.4, clear: 24, pierStep: 1e9, G: 0.07, ease: 44 }, // הגשר האדום (r4-island): הסיפון והמעקה כאן; המגדלים, הכבלים והמסבך — city/island/bridge.js
   approach: { D: 1.6, clear: 0, pierStep: 30 },
   quay: { D: 6, clear: 0, pierStep: 1e9 },
 };
@@ -210,7 +210,9 @@ export function makeDeckFn(world, H) {
     //  2. באזור המתוכנן (ו-W סביבו) גם הקרקע נכנסת למעטפת — הסיפון לא "צולל" עם מצוק בשיפוע של יותר מ-G;
     //  3. ממוצע נע ברוחב W באזור הזה (קשתות פרבוליות), ומחוצה לו — הקרקע בדיוק כמו קודם.
     const dg = G_MAX * h;
-    const env = (a) => { const e = Float64Array.from(a); for (let i = 1; i <= N; i++) e[i] = Math.max(e[i], e[i - 1] - dg); for (let i = N - 1; i >= 0; i--) e[i] = Math.max(e[i], e[i + 1] - dg); return e; };
+    // ease (r4-island): השיפוע גדל בהדרגה ב-ease המטרים שאחרי הפה — עלייה רכה לגשר, בלי קפיצה גם במהירות
+    const dgAt = (i) => (T.ease ? dg * Math.min(1, Math.max(0.1, (Math.min(i - i0, i1 - i) * h) / T.ease)) : dg);
+    const env = (a) => { const e = Float64Array.from(a); for (let i = 1; i <= N; i++) e[i] = Math.max(e[i], e[i - 1] - dgAt(i)); for (let i = N - 1; i >= 0; i--) e[i] = Math.max(e[i], e[i + 1] - dgAt(i)); return e; };
     const dilate = (act, r) => { const o = new Uint8Array(N + 1); for (let i = 0, la = -1e9; i <= N; i++) { if (act[i]) la = i; if (i - la <= r) o[i] = 1; } for (let i = N, la = 1e9; i >= 0; i--) { if (act[i]) la = i; if (la - i <= r) o[i] = 1; } return o; };
     let designed = null, lastEnv = null;
     const yA = eA.y, yB = eB.y;
@@ -228,6 +230,7 @@ export function makeDeckFn(world, H) {
           const Dq = Math.min(T.D, 0.45 + 0.1 * (wet[i] === 2 ? dS[i] : 0));
           req[i] = wl[i] + Dq + 0.4 + c + (c > 0.5 ? crestLoss : 0) - ROAD_LIFT;
         }
+        if (T.ease) req[i] = Math.max(req[i], i * h < Lc / 2 ? eA.y : eB.y); // לא יורדים מתחת לגובה הפה (בלי שקע לפני החוף)
         if (eA.bank ? i <= i0 + half : i <= padA) req[i] = Math.max(req[i], eA.y);
         if (eB.bank ? i >= i1 - half : i >= padB) req[i] = Math.max(req[i], eB.y);
       }

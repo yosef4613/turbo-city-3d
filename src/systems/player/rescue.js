@@ -325,6 +325,9 @@ export function createRescue({ exitNow }) {
   function legitLock() {
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
+    // בתוך עסק, הקניון, הטרמינל, מגדל הרקיע או המוסך: השליטה של ההולך בפנים, השחקן שבחוץ נעול בכוונה (קודם הוא שוחרר אחרי 6 ש' והלך ברחוב)
+    for (const k of ['inside', 'rooms', 'mall', 'terminal', 'skytower']) { try { const I = A('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return 'home'; } catch { /* */ } }
+    try { const G = A('growth').interior(); if (G && G.inside && G.inside()) return 'home'; } catch { /* */ }
     try {
       const U = A('ui');
       if (U.cinematic && U.cinematic()) return 'cinematic';

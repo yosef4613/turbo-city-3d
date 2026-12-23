@@ -8,11 +8,11 @@
 import * as THREE from 'three';
 import { GeoBuilder, lin, roundRectShape, LOOK, LG, LIGHT_COLORS, setLookProvider } from './geo.js';
 import { setL1Provider } from './look.js';
-import { makeShape, stations, loft, surf } from './body.js';
+import { makeShape, stations, loft, surf, meshField } from './body.js';
 import { buildWheel } from './mesh_wheel.js';
 import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
-import { carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
+import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
@@ -59,11 +59,12 @@ function makeClassifier(S, info, lod) {
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
+    // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
+    if (i < 2 && !info.cabOnly && kind === 'car' && d < 0.075) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
       if (feat.has('cladding')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.clad) : A.clad };
-      if (livery === 'police') return { to: 'shell', a: fixed('#1f4fa8') };
       return { to: 'shell', a: paint };
     }
     // צד תחתון (4..9) ומדף קו החלונות (10)
@@ -121,11 +122,12 @@ function makeClassifier(S, info, lod) {
 // ---------- המעטפת ----------
 function skin(S, info, B, lod, extraSt) {
   const st = stations(S, lod, extraSt);
+  S.setStations(st); // מכאן הפרטים יושבים על הרשת עצמה
   const cls = makeClassifier(S, info, lod);
   const fd = info.kind === 'car' && !info.cabOnly && lod === 0 ? frontDoor(S, info) : null;
   const AOF = (y, i, d) => {
     // הסתרה אפויה: למטה כהה יותר, בתוך הקשתות
-    if (i < 2) return 0.35;
+    if (i < 2) return y < S.gc + 0.05 ? 0.35 : 0.7;
     let ao = 0.62 + 0.38 * smooth(S.gc, S.gc + 0.42, y);
     const af = S.archFac(d);
     if (af > 0 && i < 7) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));
@@ -154,6 +156,23 @@ function skin(S, info, B, lod, extraSt) {
       tgt.vert(x, y, z, q[w + 3], q[w + 4], q[w + 5], a, z * 6, y * 6 + x * 6, sh ? AOF(y, i0, st[s + (k >> 1)]) : undefined);
     }
   });
+  // שדות הגובה (חצי ימני, מהמשולשים של המעטפת): חזית / אחור / צד / למעלה
+  const parts = [B.shell, B.glass], n = parts.reduce((k, b) => k + b.n, 0), pos = new Float32Array(n * 9);
+  let m = 0;
+  for (const b of parts) for (let i = 0; i + 2 < b.n; i += 3) {
+    const o = i * 3, p = b._pos;
+    if (p[o] + p[o + 3] + p[o + 6] < 0) continue; // רק הצד הימני
+    for (let k = 0; k < 9; k++) pos[m * 3 + k] = p[o + k];
+    m += 3;
+  }
+  const zc = Math.min(0.9, S.L * 0.3), hz = S.L / 2;
+  let ff, fr, fs2, ft;
+  S.field = {
+    front: (x, y) => (ff || (ff = meshField(pos, m, 0, 1, 2, -1, 0.08, (P, a) => Math.min(P[a + 2], P[a + 5], P[a + 8]) < -hz + zc)))(x, y),
+    rear: (x, y) => (fr || (fr = meshField(pos, m, 0, 1, 2, 1, 0.08, (P, a) => Math.max(P[a + 2], P[a + 5], P[a + 8]) > hz - zc)))(x, y),
+    side: (z, y) => (fs2 || (fs2 = meshField(pos, m, 2, 1, 0, 1, 0.12)))(z, y),
+    top: (z, x) => (ft || (ft = meshField(pos, m, 2, 0, 1, 1, 0.12)))(z, x),
+  };
   return st;
 }
 
@@ -244,6 +263,7 @@ function buildLevel(info, level) {
     for (const k of Object.keys(sub)) B[k].append(sub[k]);
     S = full;
     if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
+    truckSigns(info, B, level);
   } else {
     S = makeShape(dm, ds, info.kind);
     const lay = doorLayout(S, info);
@@ -277,7 +297,7 @@ function lookData(S, info, door) {
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
   const lay = info.kind === 'truck' ? { gapsSide: [], gapsTop: [] } : doorLayout(S, info);
-  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc };
+  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
 }
 
 // רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)
@@ -336,6 +356,8 @@ export function buildGlow(glows, info) {
   }
   if (info && info.kind !== 'boat') {
     const L = info.len, W = info.w;
+    // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
+    for (const [cx, cy] of quad) { P.push(0, 0.022, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
     col.set('#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {
