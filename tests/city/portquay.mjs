@@ -42,7 +42,7 @@ const r = await page.evaluate(() => {
     for (let t = 0; t < 60; t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 12) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); if (t > 1) o.bump = Math.max(o.bump, Math.abs(q.y - W.raycastGround(q.x, q.z))); o.at = [+q.x.toFixed(1), +q.z.toFixed(1)]; if (done(q)) { o.ok = true; break; } }
     I.clear(); I.hold('handbrake'); T.stepOnly(150); I.clear(); return o;
   };
-  out.car.push(drive(1213.2, 2600, Math.PI, (q) => q.z > 2755), drive(1250, 2597.5, Math.PI / 2, (q) => q.x > 1296));
+  out.car.push(drive(1213.2, 2630, Math.PI, (q) => q.z > 2755), drive(1250, 2597.5, Math.PI / 2, (q) => q.x > 1296));
   return out;
 });
 ok('הקיר ישר: יבשה ומים בדיוק משני צדיו', r.edge.length === 0, JSON.stringify(r.edge));
