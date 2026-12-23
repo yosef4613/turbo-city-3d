@@ -1192,7 +1192,7 @@ export function withHandoff(base) {
 export function sceneHands(getE) {
   const list = new Set(); // מה שהסצנה יצרה
   // npc.hold (מכונה 53): החפץ ביד ימין של הדמות. אין — הוא מול החזה שלה (frame)
-  const hold = (E, p, who) => { const N = npcOf(E); try { if (N && typeof N.hold === 'function' && N.hold(who, p.group) !== false) p.inHand = who; } catch { /* */ } };
+  const hold = (E, p, who) => { const N = npcOf(E); try { if (N && typeof N.hold === 'function') { p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); if (N.hold(who, p.group) !== false) p.inHand = who; } } catch { /* */ } };
   const unhold = (E, c, p) => { if (!p.inHand) return; const N = npcOf(E); try { N.hold(p.inHand, null); } catch { /* */ } p.inHand = null; c.root.add(p.group); p.group.scale.setScalar(1); };
   return {
     // חפץ ביד של holder. כבר יש לו כזה (המסירה של השלב) — משתמשים בו, לא יוצרים שני
