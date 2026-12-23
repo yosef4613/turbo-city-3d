@@ -155,7 +155,7 @@ const tail = {
       let want = st.hold || red ? 0 : st.goT < 5 ? 6 : (st.base || 12) * (d > 140 ? 0.4 : d > 105 ? 0.7 : 1);
       if (st.lead != null) { st.blk = (st.blk || 0) + dt; if (st.blk < (st.mine ? 14 : 6)) want = Math.min(want, st.lead); else if (st.blk > 9) st.blk = 0; } else st.blk = 0;
       // הנהג בודק אם עוקבים: בלימה פתאומית בלי סיבה
-      if (!st.trick && st.stopped === 'done' && prog > st.total * 0.77 && !st.hold && !red) { st.trick = 5.5; st.trickOn = true; sfx(E, 'brake', 0.5); E.stepChanged(M); }
+      if (!st.trick && st.stopped === 'done' && prog > st.total * 0.67 && !st.hold && !red) { st.trick = 5.5; st.trickOn = true; sfx(E, 'brake', 0.5); E.stepChanged(M); }
       if (st.trickOn) { want = Math.min(want, 3.6); if ((st.trick -= dt) <= 0) { st.trickOn = false; st.trick = 1; E.stepChanged(M); } }
       const out = st.drv.control(v, dt, want); V.setControls(st.vid, out.controls);
       if (out.teleport && d > 25 && st.lead == null) V.teleport(st.vid, out.teleport);
