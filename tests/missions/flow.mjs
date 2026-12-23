@@ -34,7 +34,7 @@ await page.evaluate(() => {
     until(fn, sec, n = 10) { let k = 0; while (k < sec * 60) { T.step(n); k += n; pull(); if (k % 60 < n) T.api('ui').closePhone(); /* הטלפון נסגר לפי שעון אמיתי, והבדיקה רצה מהר ממנו */ if (fn()) return k / 60; } return -1; },
     count: (type, f) => seen.filter((e) => e.type === type && (!f || f(e.p))).length,
     flow: () => T.state().missions.flow, line: () => T.state().ui.storyNext || '',
-    finish(id) { const M = T.api('missions'); M.start(id, { force: true }); T.step(5); M.complete(); T.step(5); pull(); },
+    finish(id) { const M = T.api('missions'); M.start(id, { force: true, cut: true }); T.step(5); M.complete(); T.step(5); pull(); },
   };
 });
 const PART = (process.argv.find((x) => x.startsWith('--part=')) || '').slice(7);
