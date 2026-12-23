@@ -17,7 +17,7 @@ export const SYN = {
   attic: 5.2,                                         // המעקה המשונן מעל קיר האולם
   tower: { half: 4.6, h: 39.5 },                      // מגדלי הפינה: חצי צלע, גובה מעל F (הכדור המוזהב — מעליו)
   wing: { v0: 30, v1: 42, s0: -30, s1: 24, h: 17 },   // האגפים (סימטרי)
-  portico: { v: 21, s0: 36, s1: 46, h: 25 },          // האכסדרה
+  portico: { v: 21, s0: 36, s1: 46, h: 22.4 },          // האכסדרה
   podium: { v: 50, s0: -44, s1: 56, h: 6 },
   stairs: { v: 26, s0: 56, s1: 69, landing: [61.8, 63.2] },
   plaza: { v: 46, s0: 56, s1: 104 },
@@ -44,7 +44,9 @@ export const rectL = (v0, v1, s0, s1) => [toWorld(v0, s0), toWorld(v1, s0), toWo
 export const G0 = heightAt(...toWorld(0, SYN.stairs.s1)) + 0.13;
 export const F = G0 + SYN.podium.h;
 /** הדלת הראשית: נקודת העמידה לפניה (באכסדרה), והכיוון פנימה */
-export const DOOR = { v: 0, s: 38.6 };
+export const DOOR = { v: 0, s: 39.4 };
+/** שלוש דלתות הכניסה בחזית (v) */
+export const DOORS = [-13, 0, 13];
 export const doorOut = () => { const p = toWorld(DOOR.v, DOOR.s); return { x: p[0], z: p[1], y: F, heading: headingOf(0, -1) }; };
 /** נקודת הורדה/איסוף: על המדרכה, לפני עמודוני המחסום */
 export const curbPoint = () => { const p = toWorld(0, SYN.plaza.s1 + 1.6); return { x: p[0], z: p[1], heading: headingOf(0, -1) }; };
@@ -103,7 +105,9 @@ export function applySite(world) {
   const P = SYN.plaza;
   world.areas.push({ id: 'synagogue_plaza', kind: 'plaza', name: 'רחבת בית הכנסת הגדול', poly: rectL(-P.v, P.v, P.s0 + 11, P.s1).map(R1) });
   const pr = world.props || (world.props = {});
-  pr.trees = (pr.trees || []).filter((t) => !inLot(t[0], t[1], 2)).concat(siteTrees());
+  // גם עצי הרחוב שמול הרחבה יוצאים — שהמבט מהרחוב אל המדרגות יהיה פתוח
+  const facing = (t) => { const [v, s] = toLocal(t[0], t[1]); return Math.abs(v) < 44 && s > SYN.lot.s1 - 1 && s < SYN.street - 3; };
+  pr.trees = (pr.trees || []).filter((t) => !inLot(t[0], t[1], 2) && !facing(t)).concat(siteTrees());
   if (Array.isArray(pr.lamps)) pr.lamps = pr.lamps.filter((l) => !inLot(l[0], l[1], 0));
   const c = curbPoint();
   world.poi = (world.poi || []).filter((p) => p.id !== SYN.id);

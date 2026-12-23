@@ -1,5 +1,6 @@
 // טעינת העולם: world.json + החלקים (world_1.json …) → אובייקט אחד שלם.
 // fetchJson(name) → Promise<object>. בדפדפן: name => fetch(base + name).then(r => r.json())
+import { addPalm } from './palm.js';
 export function mergeWorldPart(world, part) {
   const walk = (dst, src) => {
     for (const k of Object.keys(src)) {
@@ -10,6 +11,7 @@ export function mergeWorldPart(world, part) {
     }
   };
   walk(world, part.data || {});
+  if (part.part === part.of) addPalm(world); // אי הדקל והגשר האדום (r4-island) — אחרי החלק האחרון
   return world;
 }
 export async function loadWorld(fetchJson) {

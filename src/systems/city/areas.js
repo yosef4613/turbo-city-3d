@@ -11,8 +11,8 @@ import { subtractTri, clipHalf } from './roads.js';
 
 const GRID = 24;
 const SURF = {
-  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13 },
-  site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08 },
+  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13, s: 9 }, // s — דוגמת הריצוף (street/ground_paint.js)
+  site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08, s: 2 },
   parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
   runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },
   taxiway: { k: K.ASPHALT, c: '#383b3f', lift: 0.075 },
@@ -157,7 +157,7 @@ function axisOf(ring) {
 
 // ריצוף הבלוקים העירוניים (בין הכבישים) — מרכז העסקים, העתיקה, המרינה והנמל; בשכבה "base" (מאחורי הכבישים)
 const BLOCK_SURF = {
-  downtown: { k: K.PAVERS, c: '#C8C1B3' }, oldtown: { k: K.STONE, c: '#D6C49F' }, marina: { k: K.PAVERS, c: '#D3CCBD' },
+  downtown: { k: K.PAVERS, c: '#C8C1B3' }, oldtown: { k: K.STONE, c: '#D6C49F' }, marina: { k: K.PAVERS, c: '#D3CCBD', s: 3 },
   port_airport: { k: K.CONCRETE, c: '#A9A59D' },
 };
 export function buildBlocks(world, env) {
@@ -170,7 +170,7 @@ export function buildBlocks(world, env) {
     let cx = 0, cz = 0;
     for (const p of ring) { cx += p[0]; cz += p[1]; }
     cx /= ring.length; cz /= ring.length;
-    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, 0], cut);
+    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, S.s || 0], cut);
     n++;
   }
   return n;
@@ -186,7 +186,7 @@ export function buildAreas(world, env) {
     const ax = axisOf(ring);
     const g = env.geo(ax.cx, ax.cz, 'ground');
     const yOf = S.fixed != null ? () => S.fixed : (x, z) => env.H(x, z) + S.lift;
-    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, 0], S.fixed != null ? null : cut);
+    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, S.s || 0], S.fixed != null ? null : cut);
     const mg = env.geo(ax.cx, ax.cz, 'marks');
     const yM = (x, z) => yOf(x, z) + 0.012;
     if (S.fixed != null) {

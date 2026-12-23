@@ -9,6 +9,7 @@ import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
 import { K } from './materials.js';
 import { LAMP_SODIUM } from './lamps.js';
 import { brandFor, brandMeta } from './brands.js';
+import { typeOfBrand, T as SHOP_T } from './street/types.js'; // (r4-gfx-streets) סוג החזית לפי מה שהחנות מוכרת
 
 // לוח הצבעים (15.1)
 const PAL = {
@@ -194,6 +195,15 @@ function parapetFar(g, ring, y, hgt, colr, roofCol, seed) {
   flatPoly(g, ring, y + hgt, roofCol, [K.ROOF, seed, 3, 0]);
 }
 
+// (r4-gfx-streets) צבע חזית החנות: הצבע העמוק של המותג (לא שחור — מוגבל מלמטה), אחרת אפור-חם מהקיר
+function storeCol(brand, base) {
+  const m = brand ? brandMeta(brand) : null;
+  if (!m || !m.colors || !m.colors.deep) return mixCol(base, [0.09, 0.09, 0.095], 0.75);
+  const c = col(m.colors.deep), k = Math.max(c[0], c[1], c[2]), f = k < 0.10 ? 0.10 / Math.max(k, 0.004) : 1;
+  return mixCol([Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)], [0.16, 0.15, 0.14], f > 4 ? 0.35 : 0.12);
+}
+// רוחב המפרץ של חזית חנות, מקודד בשבר של הזרע (street/shader.js)
+const bayW = (L) => Math.min(0.49, L / Math.max(1, Math.round(L / 4.5)) / 16);
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
@@ -461,7 +471,9 @@ function buildOne(b, env) {
     if (storeEdge) {
       gSeg[i] = 4.4;
       const sb = Math.max(1, Math.round(L / 4.5));
-      const sc = b.style === 'stone' ? base : mixCol(base, [0.25, 0.25, 0.26], 0.25), sp = [K.STORE, seed + i * 13 + 5, 4.4, b.style === 'stone' ? 1 : 0];
+      // (r4-gfx-streets) הפרמטר = 2·סוג + קשת אבן; צבע הקיר — צבע המותג (street/shader.js). הזרע אחיד לכל חזיתות החנות
+      const bid = shop ? brandFor(b.id) : null, sty = bid ? typeOfBrand(bid) : SHOP_T.GENERIC;
+      const sc = b.style === 'stone' ? base : storeCol(bid, base), sp = [K.STORE, seed + 5 + bayW(L), 4.4, 2 * sty + (b.style === 'stone' ? 1 : 0)];
       const up = [wk, seed + i * 13, st.flH, upEx(wk)];
       wall(g, a, c, y0, y0 + 4.4, 0, 4.4, sb, sc, sp);
       wall(g, a, c, y0 + 4.4, midTop, 0, midTop - y0 - 4.4, bays, base, up);
@@ -757,9 +769,9 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], c = ring[(i + 1) % ring.length], L = edgeLen(a, c);
     const pb = Math.max(1, Math.round(L / (stonePod ? 3.2 : 3)));
-    wall(g, a, c, y0, y0 + 4.4, 0, 4.4, Math.max(1, Math.round(L / 4.5)), mixCol(podCol, [0.2, 0.2, 0.2], 0.3), [K.STORE, seed + i * 13 + 5, 4.4, 0]);
+    wall(g, a, c, y0, y0 + 4.4, 0, 4.4, Math.max(1, Math.round(L / 4.5)), storeCol(brandFor(b.id), podCol), [K.STORE, seed + 5 + bayW(L), 4.4, 2 * (brandFor(b.id) ? typeOfBrand(brandFor(b.id)) : SHOP_T.BANK)]);
     wall(g, a, c, y0 + 4.4, y0 + podH, stonePod ? 3.6 : 0, (stonePod ? 3.6 : 0) + podH - 4.4, pb, podCol, podPar(i));
-    wall(gf, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, Math.max(1, Math.round(L / 4.5)), mixCol(podCol, [0.2, 0.2, 0.2], 0.3), [K.STORE, seed + i * 13 + 5, 4.4, 0]);
+    wall(gf, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, Math.max(1, Math.round(L / 4.5)), storeCol(brandFor(b.id), podCol), [K.STORE, seed + 5 + bayW(L), 4.4, 2 * (brandFor(b.id) ? typeOfBrand(brandFor(b.id)) : SHOP_T.BANK)]);
     wall(gf, a, c, y0 + 4.4, y0 + podH, stonePod ? 3.6 : 0, (stonePod ? 3.6 : 0) + podH - 4.4, pb, podCol, podPar(i));
   }
   flatPoly(g, ring, y0 + podH, col('#9b978f'), [K.ROOF, seed, 3, 0]);
@@ -983,10 +995,16 @@ function details(g, info, env) {
       const p2 = [mx + ux * w / 2 + nx * 0.05, yA, mz + uz * w / 2 + nz * 0.05];
       const p3 = [mx + ux * w / 2 + nx * d, yB, mz + uz * w / 2 + nz * d];
       const p4 = [mx - ux * w / 2 + nx * d, yB, mz - uz * w / 2 + nz * d];
-      g.quadAuto(p1, p4, p3, p2, ac, [K.PLAIN, 0, 3, 0]);
-      g.quadAuto(p1, p2, p3, p4, mixCol(ac, [0, 0, 0], 0.4), [K.PLAIN, 0, 3, 0]);
+      // (r4-gfx-streets) סוכך בד מפוספס (הפסים בשיידר — K.AWNING), עם צדדים סגורים
+      const ns = Math.max(3, Math.round(w / 0.9)), aT = [K.AWNING, 0, 3, 0], aU = [K.AWNING, 0, 3, 1];
+      const wc = [Math.max(ac[0], 0.03), Math.max(ac[1], 0.03), Math.max(ac[2], 0.03)];
+      g.quadAuto(p1, p4, p3, p2, wc, aT, [0, 0], [0, 1], [ns, 1], [ns, 0]);
+      g.quadAuto(p1, p2, p3, p4, wc, aU);
+      g.triAuto(p1, [p1[0], yB, p1[2]], p4, wc, aU); g.triAuto(p1, p4, [p1[0], yB, p1[2]], wc, aU);
+      g.triAuto(p2, [p2[0], yB, p2[2]], p3, wc, aU); g.triAuto(p2, p3, [p2[0], yB, p2[2]], wc, aU);
       // שוליים
-      g.quadAuto(p4, [p4[0], yB - 0.35, p4[2]], [p3[0], yB - 0.35, p3[2]], p3, fringe, [K.PLAIN, 0, 3, 0]);
+      g.quadAuto(p4, [p4[0], yB - 0.35, p4[2]], [p3[0], yB - 0.35, p3[2]], p3, wc, aT, [0, 1], [0, 1.3], [ns, 1.3], [ns, 1]);
+      g.quadAuto([p4[0], yB - 0.35, p4[2]], [p4[0], yB - 0.4, p4[2]], [p3[0], yB - 0.4, p3[2]], [p3[0], yB - 0.35, p3[2]], fringe, [K.PLAIN, 0, 3, 0]);
     }
   }
 }
