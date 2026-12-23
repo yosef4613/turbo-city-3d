@@ -49,6 +49,8 @@ export default function create() {
   let disabledControl = false;
   let lastBustWarn = -99;
   let needFirst = false;
+  let crimeT = -99; // מתי עלה הכוכב / נעשתה עבירה של ממש לאחרונה (לא מהירות) — ★1–★2 מתעייפים אחריה
+  let tired = 0; // 0..1 — כמה הניידות כבר מוותרות (רק ★1–★2)
   let lastTouchT = -99; // מתי ניידת נגעה בשחקן לאחרונה
   let chaseT = -99; // מתי עלה הכוכב הראשון — אין מעצר לפני bust.minAfter שנ' (יש זמן להבין ולהגיב)
   let groundT = 0, heliBackT = -99; // מתי ניידת ראתה את השחקן לאחרונה · עד מתי המסוק מתדלק
@@ -140,6 +142,7 @@ export default function create() {
     const prev = level;
     level = n;
     if (level > prev) {
+      if (reason !== 'resist') crimeT = t;
       heat = Math.max(heat, C.levels.heat[level]);
       peak = Math.max(peak, level);
       if (prev === 0) {
@@ -208,6 +211,7 @@ export default function create() {
     const base = amount ?? o[kind] ?? 0;
     const k = w ? o.witnessFactor : o.civilianFactor;
     counts.offenses++;
+    if (kind !== 'speeding') crimeT = t;
     if (w && P && level > 0) markSeen(P);
     addHeatRaw(base * k, kind, P);
     if (level > 0 && kind !== 'speeding') informedUntil = Math.max(informedUntil, t + C.dispatch);
@@ -252,7 +256,7 @@ export default function create() {
       sees: false, seeT: -99, siren: role !== 'patrol' && level > 0, born: t, seq: spawnSeq++,
       phase: (spawnSeq * 0.37) % 1, lat: ((spawnSeq % 3) - 1) * 2.4,
       prev: { x: v.x, y: v.y || 0, z: v.z, h: v.heading }, cur: { x: v.x, y: v.y || 0, z: v.z, h: v.heading },
-      goal: null, searchPt: null, best: boat ? { x: v.x, z: v.z } : Infinity, progT: t, roadSpd: 14, leaveT: 0, rb: null, hitT: -99,
+      at: null, ax: 0, az: 0, goal: null, searchPt: null, best: boat ? { x: v.x, z: v.z } : Infinity, progT: t, roadSpd: 14, leaveT: 0, rb: null, hitT: -99,
     };
     units.set(vid, u);
     V().setSiren(vid, u.siren);
@@ -668,14 +672,17 @@ export default function create() {
       if (informed()) {
         const pS = Math.abs(P.speed);
         // לא "מרמות": מתקרבות לאט כשקרובות, מהר כשרחוקות (אבל אף פעם לא מעל המהירות המרבית של הרכב)
-        let close = d < 22 ? (g.pit ? C.drive.pitClose ?? 2.2 : 0.8) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
+        // מאחוריו — במרחק follow (לא "דבוקות" לפגוש): מי שנכנס בקיר לא נמחץ מיד בין הקיר לניידת, ויש לו לאן לסגת
+        let close = d < 22 ? (g.pit ? C.drive.pitClose ?? 2.2 : clamp((d - C.drive.follow) * 0.35, -2, 0.8)) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
         if (t < (u.backT || 0) && d < 30) close = -2.5;
         vT = Math.min(vCap, Math.max(base, pS + close));
         // חסימה מלפנים: לא נגיחה חזיתית — מאטים ונעמדים בדרך
         if (g.block) vT = Math.min(vT, clamp((d - 12) * 0.5, 0, 10));
         // השחקן עוצר — מתקרבות ועוצרות לידו (מעצר)
-        if (pS < 3 && d < 16) vT = clamp((d - 6) * 0.9, 0, 8);
+        if (pS < 3 && d < 18) vT = clamp((d - C.drive.follow) * 0.9, 0, 8);
         // רק press ניידות לוחצות מקרוב; השאר שומרות מרחק מאחור — לא "גל" של חמש ניידות שסוגר מכל הצדדים בלי שום פתח
+        // ★1–★2, זמן מה בלי עבירה חדשה: הן מתעייפות ונשארות מאחור — מרדף קטן נגמר תוך דקה־דקה וחצי למי שנוסע סביר
+        if (tired > 0 && pS > 6 && d > 10) vT = Math.min(vT, lerp(pS + close, pS * C.tire.speed, tired));
         if (nearer(u, d) >= lv('press')) vT = Math.min(vT, pS < 3 ? clamp((d - 17) * 0.9, 0, 10) : d < 32 ? Math.max(0, pS - 2) : vT);
         if (!lv('pit') && d < 9 && pS > 3) vT = Math.min(vT, pS * 0.9); // ברמות נמוכות — בלי לדחוף
       } else vT = Math.min(vCap, base * g.vF);
@@ -729,6 +736,12 @@ export default function create() {
     // התקדמות אמיתית: מתקרבת ליעד (או נוסעת ישר אליו). נסיעה מהירה בכיוון הלא נכון — לא נחשבת
     if (gd < u.best - 4 || g.direct || (Math.abs(v.speed) > 6 && gd < u.best + 30)) { u.best = Math.min(gd, u.best); u.progT = t; }
     if (gd > u.best + 60) u.best = gd;
+    // רודפת שלא זזה 3.5 מ' כבר stuckMove שנ' (סבוכה בקיר / בניידת אחרת), רחוק מהשחקן ובלי שהוא רואה — מתחילה ממקום אחר
+    if (u.at == null || Math.hypot(v.x - u.ax, v.z - u.az) > 3.5) { u.ax = v.x; u.az = v.z; u.at = t; }
+    else if (chasing && d > 90 && t - u.at > C.drive.stuckMove && (tick + u.seq) % 20 === 0 && !playerSees(P, v.x, v.z)) {
+      const s = findSpawn(P, { ahead: u.role === 'intercept' });
+      if (s) { relocate(u, s); u.at = null; return; }
+    }
     if (t - u.progT > C.drive.relocateAfter && !playerSees(P, v.x, v.z)) {
       u.progT = t;
       u.best = Infinity;
@@ -1217,6 +1230,7 @@ export default function create() {
       if (tick % CHECK === 0 || seen) {
         seen = enabled && witnessed();
       }
+      { const af = C.tire.after[level] || 0; tired = af && !missionWanted ? clamp((t - crimeT - af) / C.tire.ramp, 0, 1) : 0; }
       // רמה: נראה / לא נראה, בריחה
       const told = level > 0 && !seen && t < informedUntil;
       if (level > 0) {
@@ -1228,7 +1242,7 @@ export default function create() {
             if (t - lastSpottedT > 3) { lastSpottedT = t; emit('police:spotted', {}); }
           }
           // המשך בריחה לעיני המשטרה — מסלים בהדרגה עד 2 כוכבים
-          if (level < Math.min(C.resist.maxLevel, capLevel()) && P.kmh > C.resist.minKmh) {
+          if (!tired && level < Math.min(C.resist.maxLevel, capLevel()) && P.kmh > C.resist.minKmh) {
             heat = Math.min(heat + C.resist.perSec * dt, C.levels.heat[C.resist.maxLevel]);
             if (heat >= C.levels.heat[level + 1]) setLevel(level + 1, 'resist', P);
           }

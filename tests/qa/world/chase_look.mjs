@@ -42,6 +42,8 @@ if (A.includes('boat')) {
     }
     if (s.rel || !s.w) break;
   }
+  // תקריב מהצד על סירת המשטרה (הדופן: "משטרה", פס האורות)
+  if (await g.ev(() => { const T = window.__TC3D, b = T.state().police.list.find((u) => u.boat); if (!b) return false; const v = T.api('vehicles').get(b.vid), rx = Math.cos(v.heading), rz = Math.sin(v.heading); T.api('render').setCameraOverride({ x: v.x + rx * 8 + rz * 3, y: 3.2, z: v.z + rz * 8 - rx * 3, lx: v.x, ly: 0.9, lz: v.z, fov: 50 }); return true; })) { await g.shot('boat_side'); await g.ev(() => window.__TC3D.api('render').setCameraOverride(null)); }
   await g.ev(() => { window.__BOT.up(); window.__TC3D.api('police').clear('test'); }); await g.step(900);
   console.log('15 שנ\' אחרי הסוף:', JSON.stringify(await g.ev(() => window.__TC3D.state().police.list.map((u) => [u.role, u.boat]))));
 }

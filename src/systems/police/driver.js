@@ -160,7 +160,7 @@ export function steerTo(p, v, o) {
     p.revN += o.dt;
     // נוסעים אחורה *מרחק* (revD), לא זמן: קודם 1.3 שנ' בחצי גז הזיזו את הניידת מטר וחצי, והיא חזרה לאותו קיר שוב ושוב.
     // משהו חוסם גם מאחור (0.6 שנ' בלי תזוזה) — מוותרים ומנסים קדימה
-    if (Math.hypot(v.x - p.rx, v.z - p.rz) < p.revD && !(p.revN > 0.6 && sp > -0.3)) {
+    if (Math.hypot(v.x - p.rx, v.z - p.rz) < p.revD && !(p.revN > 0.6 && sp > -0.3) && !(p.revN > 1.2 && Math.hypot(v.x - p.rx, v.z - p.rz) < p.revN * 0.8)) {
       // vehicles: רוורס של נהג מחשב = controls.reverse + גז (הבלם לבד רק עוצר)
       c.reverse = 1;
       c.throttle = 1;

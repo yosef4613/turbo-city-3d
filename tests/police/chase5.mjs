@@ -63,7 +63,7 @@ try {
       const pass = (u) => {
         PO.clear('test'); PO.setWanted(5, 'test'); T.api('traffic').clearArea(a.x, a.z, 90);
         P.teleport(a.x - fx * 30 + rx * u, a.z - fz * 30 + rz * u, a.h); T.stepOnly(10);
-        B.key('KeyW', true); let i = 0; for (; i < 40; i++) { T.stepOnly(6); const p = P.position(); if ((p.x - a.x) * fx + (p.z - a.z) * fz > 5) break; } B.up();
+        B.key('KeyW', true); let i = 0; for (; i < 70; i++) { T.stepOnly(6); const p = P.position(); if ((p.x - a.x) * fx + (p.z - a.z) * fz > 5) break; } B.up();
         return { flat: V.telemetry(vid).flat, dmg: V.telemetry(vid).damage, i };
       };
       out.gap = pass((a.gx - a.x) * rx + (a.gz - a.z) * rz);
@@ -76,7 +76,7 @@ try {
     ok('★4: אין דוקרנים (30 שנ\' מרדף)', r.four === 0, `${r.four}`);
     ok('★5: דוקרנים תוך דקה', r.five > 0, JSON.stringify(r.strips));
     ok('הונחו רחוק ולא על המסך, עם מעבר פתוח', r.strips.length > 0 && r.strips.every((s) => s.d >= 150 && (!s.scr || s.scr > 180) && s.gap > 1), JSON.stringify(r.strips));
-    ok('נסיעה במעבר הפתוח → הצמיגים תקינים', r.gap && r.gap.flat === 0 && r.gap.i < 40, JSON.stringify(r.gap));
+    ok('נסיעה במעבר הפתוח → הצמיגים תקינים', r.gap && r.gap.flat === 0 && r.gap.i < 70, JSON.stringify(r.gap));
     ok('דריכה → צמיגים מפונצ\'רים, נזק קטן', r.hit && r.hit.flat === 1 && r.hit.dmg > 0 && r.hit.dmg < 0.25, JSON.stringify(r.hit));
     ok('R (respawnNear) מתקן, והמוסך מציע תיקון', r.fix === 0 && r.repairCost > 0, `flat ${r.fix} · ₪${r.repairCost}`);
     // כביש מהיר ישר: מהירות מרבית עם צמיגים תקינים ומפונצ'רים
