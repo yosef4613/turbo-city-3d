@@ -174,7 +174,7 @@ if (uNight > 0.004) {
   vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
   vec3 lamp = lampLight(vWPos, lNw) * uNight;
   // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
-  vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.32;
+  vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.21;
   totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.5 * uWet) + 0.012 * uWet);
   if (uHead.w > 0.002) {
     vec2 hd = vWPos.xz - uHead.xy;
@@ -185,7 +185,7 @@ if (uNight > 0.004) {
       float lobe = exp(-q.x * q.x) + exp(-q.y * q.y);
       float I = lobe * smoothstep(0.4, 4.5, hf) * (1.0 - smoothstep(20.0, 46.0, hf)) * 17.0 / (17.0 + 0.10 * hf * hf);
       // הסף העליון של האלומה: בהיר לפני הקצה, ואז חיתוך רך
-      totalEmissiveRadiance += vec3(1.0, 0.93, 0.80) * lAlb * I * uHead.w * uNight * 3.6;
+      totalEmissiveRadiance += vec3(1.0, 0.93, 0.80) * lAlb * I * uHead.w * uNight * 1.5;
     }
   }
   if (uWet > 0.02) wetGlow = lampStreak(vWPos) * uNight * uWet;
@@ -320,7 +320,7 @@ if (fKind == 14.0) {
     }
     // אור החנות: חם או ניטרלי לכל חנות, חזק יותר ליד החלון למעלה
     vec3 lc = ty == 4.0 || ty == 5.0 || ty == 12.0 ? vec3(0.93, 1.0, 1.06) : mix(vec3(1.10, 0.90, 0.66), vec3(1.04, 0.97, 0.86), sh2);
-    sEmis = room * lc * gS * mix(0.44, 0.92, uNight);
+    sEmis = room * lc * gS * mix(0.44, 0.70, uNight);
     base = mix(base, vec3(0.012), gS);
   }
   // בלילה: אור החנות נשפך על המסגרת ופס השלט
