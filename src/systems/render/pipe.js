@@ -157,7 +157,7 @@ void main() {
 
 export function pipeSupported(renderer) { return renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float'); }
 
-export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc', innerScale = 1, msaa = null, edge = 0.025 }) {
+export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc', innerScale = 1, msaa = null, edge = 0.025, sabotage = '' }) {
   const q = PIPE_Q[level] || PIPE_Q.high;
   const gl = renderer.getContext();
   const fsScene = new THREE.Scene(); fsScene.name = 'tc-pipe'; fsScene.matrixWorldAutoUpdate = false;
@@ -193,9 +193,26 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
   const uFin = { tSrc: { value: sceneRT.texture }, tBloom: { value: ups[1].texture }, tBloom0: { value: downs[0].texture }, uBloom: { value: 0.4 }, uVig: { value: new THREE.Vector2(0.32, 0.25) }, toneMappingExposure: { value: 1 } };
   // הטון שלנו (tone.js) יושב ב-CustomToneMapping של three (installTone) — אותה עקומה כמו ב-low וב-post.js
   const TONE = tone === 'agx' ? 'AgXToneMapping' : tone === 'aces' ? 'ACESFilmicToneMapping' : 'CustomToneMapping';
-  const mTone = mat('tc-tone', TONE_FRAG, uFin, { TONE });
+  // sabotage — ‏?pipefail=link|black|rect|throw: תקלה בכוונה, לבדיקת המעבר לצינור הישן (tests/perf/gpu/pipe_fallback.mjs)
+  const breakIt = (src) => (sabotage === 'link' ? src.replace('void main() {', 'void main() { tcBroken;') : sabotage === 'black' ? src.replace(/\}\s*$/, 'gl_FragColor = vec4( 0.0 ); }')
+    : sabotage === 'rect' ? src.replace(/\}\s*$/, 'if ( vUv.x < 0.8 ) gl_FragColor = vec4( 0.0 ); }') : src);
+  const mTone = mat('tc-tone', breakIt(TONE_FRAG), uFin, { TONE });
   const uUp = { tSrc: { value: ldrRT.texture }, uSrc: { value: new THREE.Vector2(1, 1) } };
   const mScale = mat('tc-upscale', UP_FRAG, uUp, { EDGE: edge.toFixed(3) });
+
+  // אחרי הציור הראשון: כל התוכניות נקשרו, והמאגר שלם. מחזיר סיבה או null
+  let verified = false, fault = null; // fault נשמר: הציור הראשון הוא של הקומפילציה המוקדמת, שלא קוראת את התשובה
+  function verify() {
+    verified = true;
+    for (const m of [mFirst, mDown, mUp, mTone, mScale]) {
+      const cp = renderer.properties.get(m).currentProgram;
+      if (cp && cp.program && !gl.getProgramParameter(cp.program, gl.LINK_STATUS)) return 'שיידר לא נקשר: ' + m.name;
+    }
+    renderer.setRenderTarget(sceneRT);
+    const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    renderer.setRenderTarget(null);
+    return st === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost() ? null : 'מאגר הסצנה לא שלם (' + st + ')';
+  }
 
   let outW = 1, outH = 1, inner = innerScale;
   const v2 = new THREE.Vector2();
@@ -214,7 +231,9 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
   }
   function pass(m, rt) { mesh.material = m; renderer.setRenderTarget(rt); renderer.render(fsScene, fsCam); }
 
+  // מחזיר סיבה אם הצינור לא עובד כאן (index.js עובר לישן), אחרת null
   function render() {
+    if (sabotage === 'throw') throw new Error('pipefail');
     const ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate, sn = renderer.shadowMap.needsUpdate;
     renderer.autoClear = false;
     try {
@@ -240,6 +259,8 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
       renderer.autoClear = ac;
       renderer.setRenderTarget(null);
     }
+    if (!verified) fault = verify();
+    return fault;
   }
 
   return {
