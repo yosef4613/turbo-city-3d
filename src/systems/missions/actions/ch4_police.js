@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
-import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { D, clamp, smooth, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
 import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -315,7 +315,7 @@ const UP = 4.2; // רצפת קומה 1
 const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
 // ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
 const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
-// כבוי: המהלך בתוך המטה האמיתי עוד לא עבר בדיקה מקצה לקצה — השולחן שבחוץ. להפעלה: false (ואם המטה לא נטען — חוזר ל-true)
+// true — המטה לא נטען בפעם הזאת: חוזרים לשולחן שבחוץ. (עד r5 היה כבוי תמיד; נבדק מקצה לקצה בלי קריסה)
 let HQ_DEAD = false;
 export function roomsOf(E) { if (HQ_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
@@ -493,17 +493,22 @@ function streetRig(E, st, P) {
     },
   };
 }
-// מצלמה בתוך חדר (R.shot) עם מצב סצנה — אותו ממשק של createCam, לשימוש createSeq
-function roomCam(R) {
-  let last = null, hud = false;
-  const put = (a, b, sec) => {
-    if (!hud) { hud = true; cine(true); }
-    R.shot({ x: a.x, y: a.y, z: a.z, fov: a.fov, to: b ? { x: b.x, y: b.y, z: b.z } : undefined }, { x: (b || a).lx, y: (b || a).ly, z: (b || a).lz }, b ? sec : 1e5, b ? () => put(b) : undefined);
-    last = b || a;
+// מצלמה בתוך חדר, עם מצב סצנה — אותו ממשק של createCam, לשימוש createSeq. דרך player.cameraCut ולא R.shot: בזמן R.shot
+// יוסף לא מצויר במקום החדש שלו, והחור השקוף שבין המצלמה ליוסף נשאר ומוחק את מי שעומד שם
+function roomCam(E, R) {
+  const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'], P = E.api('player');
+  let a = null, b = null, t = 0, T = 0, on = false, now = null;
+  const put = (s) => {
+    if (!on) { on = true; cine(true); }
+    now = s; const p = R.world3(s.x, s.y, s.z), l = R.world3(s.lx, s.ly, s.lz);
+    P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: l.x, ly: l.y, lz: l.z, fov: s.fov || 50, duration: 1e6, then: 'hold', hard: true });
   };
   return {
-    go: (a, b, sec) => put(a || last || b, b, sec), hold: (a) => put(a), tick() {},
-    end() { if (hud) { hud = false; cine(false); } try { if (last) R.shot({ x: last.x, y: last.y, z: last.z, fov: last.fov }, { x: last.lx, y: last.ly, z: last.lz }, 0.05); } catch { /* */ } },
+    go(from, to, sec) { a = from || now || to; b = to; t = 0; T = Math.max(0.05, sec); put(a); },
+    hold(s) { a = s; b = null; put(s); },
+    tick(dt) { if (!on || !b) return; t += dt; const k = smooth(t / T), r = {}; for (const q of K) r[q] = (a[q] ?? 50) + ((b[q] ?? 50) - (a[q] ?? 50)) * k; put(r); },
+    on: () => on,
+    end() { if (!on) return; on = false; cine(false); try { P.cameraCut(null, { jump: true }); } catch { /* */ } },
   };
 }
 function roomRig(E, st, RM) {
@@ -511,8 +516,8 @@ function roomRig(E, st, RM) {
   R.locked = true;
   R.move({ x: DK.x, z: DK.z - 1.3, yaw: Math.PI }, 1);
   const fx = (out, side, up) => ({ x: DK.x + side, y: UP + up, z: DK.z - out });
-  who.go([DK.x - 0.1, DK.z + 0.85, 0]).then(() => { if (st.phase === 'mini_scene' && st.i < 1) who.sit([DK.x - 0.1, DK.z + 0.75, 0]); });
-  const cam = roomCam(R);
+  who.sit([DK.x - 0.1, DK.z + 0.75, 0]); // בחיתוך של תחילת הסצנה: הוא כבר ליד הכיסא
+  const cam = roomCam(E, R);
   const added = [];
   return {
     fx, lid: null, cam, R,
@@ -670,7 +675,6 @@ function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
-// כבוי יחד עם המטה: בבדיקה הדף קרס אחרי המשרד — השיחה בשער. להפעלה: false
 let PORT_DEAD = false;
 function portBroken(RM, st, dt) {
   const state = RM.state ? RM.state() : 'out';
@@ -732,7 +736,7 @@ function portScene(E, M, s, st, RM) {
       cam: (c) => c.go(two(), shot({ x: -3.6, y: 1.7, z: -1.0 }, { x: -3.9, y: 1.05, z: -3.1 }, 46), 2),
       end: () => { who.give(null); if (st.P.hand) st.P.hand.visible = false; portReceive(E, M, s, st, R); },
     },
-  ], { cam: roomCam(R) });
+  ], { cam: roomCam(E, R) });
 }
 // התיק ביד של יוסף — ומשם (m18.s4) אל הרכב ואל אלון
 function portReceive(E, M, s, st, R) {
