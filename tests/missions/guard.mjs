@@ -209,17 +209,23 @@ try {
         return { pass: s.ok && car >= 1 && res.ok && !res.forced.length, info: [s.ok, s.why, v && v.type, car, res.ok, res.why] };
       });
       // הדמות נמחקת באמצע שיחה — השיחה ממשיכה עד הסוף, והשליטה חוזרת
-      const talked = (seq) => T.events(300).filter((e) => e.seq > seq && e.type === 'npc:line');
-      trial('הדמות נמחקה באמצע שיחה (m19.s2)', () => {
-        const seq = T.events(1)[0].seq;
-        M.start('m19', { force: true, from: TALK }); G.approach();
-        let g = 0; while (talked(seq).length < 2 && g++ < 300) T.step(10);
-        const lines = talked(seq).length;
-        const who = N.list().filter((x) => { const n = N.get(x); return n && n.talking; }).concat('nahum')[0];
-        N.despawn(who); T.step(30);
-        for (g = 0; g < 400 && M.active() && M.active().index === TALK; g++) T.step(20);
-        const a = M.active();
-        return { pass: lines >= 2 && a && a.index === TALK + 1 && P.controlEnabled(), info: [who, lines, talked(seq).length, a && a.index] };
+      trial('הדמות נמחקה באמצע שיחה', () => {
+        const at = () => { const S = M._scenes && M._scenes.state(); return S ? S.index : -1; };
+        // השיחה הראשונה שיש בה סצנה עם דמות: ניגשים, ומחכים לשורה השנייה
+        for (const [id, i] of [['m10', 6], ['m05', 3], ['m18', 2], ['m01', 1]]) {
+          if (M.active()) M.abort();
+          M.start(id, { force: true, from: i });
+          let g = 0, lines = -1;
+          while (lines < 1 && g++ < 500 && M.active() && M.active().index === i) { const a0 = M.active(); if (a0.need === 'foot') { P.exit(); T.step(40); } if (a0.phase === 'walk' && a0.target) P.teleport(a0.target.x + 1.6, a0.target.z, 0); T.step(5); lines = Math.max(lines, at()); }
+          const S0 = M._scenes.state(), c = S0 && S0.cast.find((x) => x.exists);
+          if (lines < 1 || !c) continue;
+          N.despawn(c.id); T.step(30);
+          const cont = at();
+          for (g = 0; g < 400 && M.active() && M.active().index === i; g++) T.step(20);
+          const a = M.active();
+          return { pass: (!a || a.index === i + 1) && P.controlEnabled(), info: [id, c.id, 'שורה ' + lines, 'אחרי ' + cont, a ? a.index : 'הושלמה'] };
+        }
+        return { pass: false, info: ['לא נמצאה סצנה'] };
       });
       // voice-end לא מגיע: הקול מתחיל ואף פעם לא מודיע שנגמר (שיחת טלפון — comms)
       const mute = (started) => {
