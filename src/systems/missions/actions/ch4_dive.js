@@ -447,7 +447,7 @@ const pier_chest = {
     if (st.t > 2.7 && !st.map) {
       b.open(1); b.inside.visible = false;
       st.map = REAL.spawnProp(c, 'paper', { kind: 'map_half', w: 0.44, d: 0.3 }, null); c.hand = st.map;
-      P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) { st.map.sheet.rotation.x = -0.55; if (b.mapMat) st.map.sheet.material = b.mapMat; } // הקלף שהיה בתיבה
+      P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) { st.map.sheet.rotation.x = -0.55; st.map.sheet.castShadow = false; if (b.mapMat) st.map.sheet.material = b.mapMat; } // הקלף שהיה בתיבה
       REAL.act(M, s, E, 'take', st.map); pier_chest.shot(st, 1);
     }
     // מקרוב: חצי המפה ממלא את המסך

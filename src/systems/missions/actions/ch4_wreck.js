@@ -222,7 +222,7 @@ function buildWarm() {
   SEA.warmSea = put(g, seaMaterial(), 0, true); put(g, seaMaterial(), 1, true); put(g, foamMaterial());
   const plate = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: D2, forceSinglePass: true });
   put(pl, plate); put(pl, B({ color: 0xffffff }), 1); put(pl, B({ transparent: true, depthWrite: false }), 1); // לוח השם, רסס, עשן ובועות
-  put(pl, B({ map: t, transparent: true, depthWrite: false, side: D2, forceSinglePass: true })); put(pl, B({ map: t, alphaTest: 0.5, side: D2 })); // הזרם, חצי המפה
+  const pn = new THREE.PlaneGeometry(0.1, 0.1); pn.deleteAttribute('normal'); put(pn, B({ map: t, transparent: true, depthWrite: false, side: D2, forceSinglePass: true })); put(pl, B({ map: t, alphaTest: 0.5, side: D2 })); // הזרם, חצי המפה
   const wood = B({ map: t, vertexColors: true, side: D2 }); put(gu, wood); put(gu, wood, 1); // האונייה והקרקעית, עשב ודגים
   put(g, B({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); put(gu, B({ map: t, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: D2, fog: false, forceSinglePass: true })); // הכיפה והקרניים
   put(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 })); // החוט והחבל
@@ -238,7 +238,9 @@ export function heat(E, D = null) {
     if (y) r.compile(y, cam, sc);
     if (D) {
       const L = cam.layers.mask, v = D.root.visible; cam.layers.set(DIVE_LAYER); if (!D.root.parent && R.add) R.add(D.root); D.root.visible = true;
-      try { r.compile(D.root, cam, sc); if (y) r.compile(y, cam, sc); if (SEA.warmSea) r.compile(SEA.warmSea, cam, sc); if (r.initTexture) D.root.traverse((o) => { if (o.material && o.material.map) r.initTexture(o.material.map); }); } finally { cam.layers.mask = L; D.root.visible = v; }
+      // (D.root כבר בסצנה: traverseVisible ריק — אחרת האורות נספרים פעמיים והתוכניות לא מתאימות לציור)
+      const all = { traverseVisible() {}, traverse(f) { D.root.traverse(f); if (y) y.traverse(f); if (SEA.warmSea) f(SEA.warmSea); } };
+      try { r.compile(all, cam, sc); if (r.initTexture) D.root.traverse((o) => { if (o.material && o.material.map) r.initTexture(o.material.map); }); } finally { cam.layers.mask = L; D.root.visible = v; }
     }
   } catch (e) { console.warn('ch4: חימום נכשל', e && e.message); } finally { if (!had) PL.puppet(null); }
   return true;
@@ -834,7 +836,7 @@ export function dressChest(p) {
   lp.position.set(0, 0.38, 0.235); lp.add(l); a.castShadow = l.castShadow = true; a.receiveShadow = l.receiveShadow = true;
   const g = p.group, inside = g.children[g.children.length - 1]; for (const c of g.children) if (c !== inside) c.visible = false;
   // הצד הקדמי של החפץ המקורי הוא ‎+Z — מסובבים את המעטפת
-  const shell = new THREE.Group(); shell.rotation.y = Math.PI; shell.add(a, lp); g.add(shell); p.inside = inside; inside.position.y = 0.27; if (inside.children[0]) inside.children[0].material = p.mapMat = halfMapMat();
+  const shell = new THREE.Group(); shell.rotation.y = Math.PI; shell.add(a, lp); g.add(shell); p.inside = inside; inside.position.y = 0.27; if (inside.children[0]) { inside.children[0].material = p.mapMat = halfMapMat(); inside.children[0].castShadow = false; }
   const o0 = p.open, d0 = p.dispose; p.open = (k) => { o0(k); lp.rotation.x = k * 1.9; }; p.glow = () => {}; p.dispose = () => { a.geometry.dispose(); l.geometry.dispose(); m.dispose(); if (p.mapMat) p.mapMat.dispose(); d0(); };
   return p;
 }
