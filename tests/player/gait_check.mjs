@@ -48,7 +48,7 @@ for (const [name, v, run] of [['הליכה 1.3', 1.3, 0], ['הליכה 2.2', 2.2
 
 // מסלול מלא
 const c = fakeChar(), body = createBody(c), f = createFoot();
-f.x = f.z = 0; f.prev.x = f.prev.z = 0;
+f.x = f.z = 2000; f.prev.x = f.prev.z = 2000; // foot.js מגביל ל-1..3999
 const env = { ground: () => 0, boxes: () => [], vehicles: () => [], water: () => false };
 const seg = [[1.5, {}], [2, { fwd: 1 }], [2, { fwd: 1, run: true }], [1, { fwd: 1, run: true, side: 1 }], [1.2, {}], [0.1, { jump: true }], [1.5, {}], [1, { side: 1 }], [1, {}], [1, { fwd: 1, run: true }], [0.1, { fwd: 1, run: true, jump: true }], [1.5, { fwd: 1, run: true }], [2, {}]];
 let t = 0, slip = 0, slipAt = 0, maxW = 0, maxWAt = '', nPl = 0, slipSum = 0;
@@ -72,4 +72,24 @@ for (const [sec, ctl] of seg) for (let i = 0; i < Math.round(sec / dt); i++) {
 }
 ok('כף שטוחה על הקרקע לא מחליקה (ממוצע < 0.05 מ"ש)', slipSum / nPl < 0.05, `ממוצע ${(slipSum / nPl).toFixed(3)}, שיא ${slip.toFixed(2)} מ"ש ב-${slipAt.toFixed(2)} שנ'`);
 ok('שום מפרק לא קופץ (< 32 רד\'/ש)', maxW < 32, `${maxW.toFixed(1)} — ${maxWAt}`);
+// דמות סיפור: עמידה → סיבוב במקום (2.4 רד'/ש) → הליכה → עצירה → דיבור → ישיבה: צעדים במקום החלקה, ושום מפרק לא קופץ
+{
+  const { createNpcAnim } = await import('../../src/systems/player/npc/anim.js');
+  for (const posture of [0, 0.6]) {
+    const c2 = fakeChar(), a = createNpcAnim(c2, { seed: 9, posture, energy: 0.6, gesture: 'storyteller' });
+    let x = 0, z = 0, h = 0, tt = 0, mx = 0, mxAt = '', sl = 0, ns = 0, pk = 0, pq = {}, pf = {};
+    const run = (sec, f) => { for (let i = 0; i < sec * 60; i++) {
+      tt += dt; f(dt); a.place(x, z, h, dt); a.update(dt); a.apply(x, z, h);
+      c2.root.position.set(x, 0, z); c2.root.rotation.set(0, -h, 0); c2.root.updateMatrixWorld(true);
+      for (const n of BONES) { const q = c2.bones[n].quaternion; if (pq[n]) { const w = 2 * Math.acos(Math.min(1, Math.abs(q.dot(pq[n])))) / dt; if (w > mx) { mx = w; mxAt = `${n} ב-${tt.toFixed(2)}`; } pq[n].copy(q); } else pq[n] = q.clone(); }
+      for (const s of ['L', 'R']) { const p = wp(c2.bones['foot' + s]), on = p.y < DIM.ankleY + 0.004 && a.state() !== 'sit' && Math.abs(a.pose[s === 'L' ? 'lp' : 'rp']) < 0.02; if (on && pf[s]) { const d = Math.hypot(p.x - pf[s].x, p.z - pf[s].z) / dt; sl += d; ns++; pk = Math.max(pk, d); } pf[s] = on ? p : null; }
+    } };
+    run(2, () => {}); run(1.3, (d) => { h += 2.4 * d; }); run(1, () => {});
+    a.set('walk'); run(2.5, (d) => { x += Math.sin(h) * 1.2 * d; z -= Math.cos(h) * 1.2 * d; }); a.set('stand'); run(1.5, () => {});
+    a.talk(true); a.say('שלום יוסף, מה שלומך היום? בוא נדבר על המשאית.', 4); run(4, () => {}); a.talk(false);
+    for (const g of ['lift', 'count', 'shrug', 'connect']) { a.gesture(g, 1.6); run(2.4, () => {}); }
+    a.set('sit'); run(2, () => {}); a.set('stand'); run(2, () => {});
+    ok(`דמות (יציבה ${posture}): סיבוב, הליכה, דיבור, מחוות, ישיבה — בלי החלקה ובלי קפיצות`, sl / ns < 0.05 && mx < 26, `החלקה ${(sl / ns).toFixed(3)} (שיא ${pk.toFixed(2)}) מ"ש · מפרק ${mx.toFixed(1)} רד'/ש ${mxAt}`);
+  }
+}
 process.exitCode = fails ? 1 : 0;

@@ -59,7 +59,7 @@ export function createInertia() {
 // לכל רגל נשמרת סטייה בעולם (ex, ez, eyaw) בין "הכף הרצויה" (מהתנוחה) לכף בפועל. רגל במגע — הכף לא זזה בעולם, והסטייה
 // סופגת כל תנועה של הגוף. רגל באוויר — הסטייה נעלמת עד הנחיתה. בעמידה, סטייה גדולה → צעד קטן (הרגל עם הסטייה הגדולה קודם)
 export function createFeet() {
-  const mk = (K, sx) => ({ K, sx, x: 0, z: 0, yaw: 0, ex: 0, ez: 0, ey: 0, st: -1, sd: 0.3, sx0: 0, sz0: 0, sy0: 0, lift: 0, amp: 0 });
+  const mk = (K, sx) => ({ K, sx, x: 0, z: 0, yaw: 0, ex: 0, ez: 0, ey: 0, st: -1, sd: 0.3, sx0: 0, sz0: 0, sy0: 0, lift: 0, amp: 0, air: false });
   const L = mk(KL, -1), R = mk(KR, 1);
   let has = false, px = 0, pz = 0, rest = 0;
   const F = { x: 0, z: 0, yaw: 0 };
@@ -78,15 +78,17 @@ export function createFeet() {
       f.lift = Math.sin(Math.PI * f.st) * f.amp;
       if (f.st >= 1) { f.st = -1; f.lift = 0; rest = 0.04; }
     } else if (con) {
-      f.ex = f.x - F.x; f.ez = f.z - F.z; f.ey = wrap(f.yaw - F.yaw);
+      // נחתה עכשיו — ננעלת במקום הנחיתה (הסטייה שנשארה מהתנופה); אחרת — נשארת איפה שהייתה בעולם
+      if (!f.air) { f.ex = f.x - F.x; f.ez = f.z - F.z; f.ey = wrap(f.yaw - F.yaw); }
       const d = Math.hypot(f.ex, f.ez), lim = lerp(0.42, 0.3, w);
       if (d > lim) { f.ex *= lim / d; f.ez *= lim / d; }
       f.ey = clamp(f.ey, -0.8, 0.8);
-      f.lift = 0;
+      f.lift *= Math.exp(-dt * 14);
     } else {
       const k = Math.exp(-dt * (9 + 3 * spd));
-      f.ex *= k; f.ez *= k; f.ey *= k; f.lift = 0;
+      f.ex *= k; f.ez *= k; f.ey *= k; f.lift *= Math.exp(-dt * 14);
     }
+    f.air = !con && f.st < 0;
     f.x = F.x + f.ex; f.z = F.z + f.ez; f.yaw = F.yaw + f.ey;
     // חזרה למרחב הדמות
     p[f.K.gx] += f.ex * c + f.ez * s; p[f.K.gz] += -f.ex * s + f.ez * c;
@@ -104,8 +106,8 @@ export function createFeet() {
       const g = clamp(w, 0, 1);
       const zL = lerp(p.lz, fzL, g), zR = lerp(p.rz, fzR, g);
       if (jump > 1.2 + spd * dt * 2) {
-        want(p, L, zL, rx, rz, s, c, rh); L.x = F.x; L.z = F.z; L.yaw = F.yaw; L.ex = L.ez = L.ey = 0; L.st = -1; L.lift = 0;
-        want(p, R, zR, rx, rz, s, c, rh); R.x = F.x; R.z = F.z; R.yaw = F.yaw; R.ex = R.ez = R.ey = 0; R.st = -1; R.lift = 0;
+        want(p, L, zL, rx, rz, s, c, rh); L.x = F.x; L.z = F.z; L.yaw = F.yaw; L.ex = L.ez = L.ey = 0; L.st = -1; L.lift = 0; L.air = false;
+        want(p, R, zR, rx, rz, s, c, rh); R.x = F.x; R.z = F.z; R.yaw = F.yaw; R.ex = R.ez = R.ey = 0; R.st = -1; R.lift = 0; R.air = false;
         has = true; return;
       }
       if (g > 0.5) { if (L.st >= 0) { L.st = -1; } if (R.st >= 0) { R.st = -1; } }
@@ -119,11 +121,20 @@ export function createFeet() {
       // הגוף בין הרגליים בזמן שהן רחוקות (בלימה), ונמוך מספיק כדי להגיע לשתיהן
       const mx = (L.ex + R.ex) * 0.25, mz = (L.ez + R.ez) * 0.25;
       p.hx += mx * c + mz * s; p.hz += -mx * s + mz * c;
+      heelUp(p, KL, -1); heelUp(p, KR, 1);
       fitHips(p);
     },
     stepping: () => (L.st >= 0 ? -1 : R.st >= 0 ? 1 : 0),
     feet: [L, R],
   };
+}
+// רגל נעולה שנשארה מאחור: העקב עולה (כמו בדחיפה) לפני שהאגן יורד
+function heelUp(p, K, sx) {
+  const M = 0.838, dz = p[K.gz] - p.hz, dx = p[K.gx] - (p.hx + sx * DIM.legX);
+  if (dz <= 0.05) return;
+  const y = p.hy - (DIM.hipsY - DIM.thighY) - Math.sqrt(Math.max(0.12, M * M - dz * dz - dx * dx)), up = Math.min(0.12, y - p[K.gy]);
+  if (up <= 0) return;
+  p[K.gy] += up; p[K.gz] -= up * 0.3; p[K.gp] = Math.max(-1.05, p[K.gp] - up * 4.5);
 }
 // האגן לא גבוה ממה שהרגליים מגיעות אליו
 export function fitHips(p) {

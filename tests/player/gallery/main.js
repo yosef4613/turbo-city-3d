@@ -64,7 +64,7 @@ function makeYosefSim(c) {
   const g = new THREE.Group(); g.add(ch.mesh);
   if (!createBody) { const s = AN.createSolver(ch), P = AN.newPose(); AN.idlePose(P, c.t || 1); s.solve(P); return { g, tris: ch.triangles, dispose: () => ch.dispose() }; }
   const b = createBody(ch), f = createFoot(), S = b.S, dt = 1 / 60;
-  f.x = f.z = f.y = 0; f.prev.x = f.prev.z = f.prev.y = 0;
+  f.x = f.z = f.prev.x = f.prev.z = 2000; f.y = f.prev.y = 0;
   const env = { ground: () => 0, boxes: () => [], vehicles: () => [], water: () => false };
   let t = 0, said = null, forced = false;
   outer: for (const [sec, ctl] of c.script) for (let i = 0; i < Math.round(sec / dt); i++) {

@@ -193,7 +193,7 @@ export function gaitPose(p, phase, speed, run, turn, t, old = 0) {
   const k = smooth(0, 1.2, speed), kv = smooth(0.4, 2.4, speed); // מעבר מעמידה · נמרצות
   // האגן: הגובה הרצוי, מוגבל במה שהרגליים מגיעות אליו (ברך כמעט ישרה בנחיתה ובדחיפה)
   const mid = Math.cos(TAU * 2 * (phase - s / 2)); // 1 באמצע הדריכה
-  const wantY = lerp(0.929 - 0.004 * kv + 0.012 * k * mid, 0.9 - 0.026 * mid - 0.004 * Math.max(0, speed - 5), run);
+  const wantY = lerp(0.941 - 0.004 * kv + 0.012 * k * mid, 0.9 - 0.026 * mid - 0.004 * Math.max(0, speed - 5), run);
   const LM = lerp(0.842, 0.83, run) - 0.012 * old;
   const rL = legL.y + Math.sqrt(Math.max(0.09, LM * LM - legL.z * legL.z)) + HIP_DROP;
   const rR = legR.y + Math.sqrt(Math.max(0.09, LM * LM - legR.z * legR.z)) + HIP_DROP;

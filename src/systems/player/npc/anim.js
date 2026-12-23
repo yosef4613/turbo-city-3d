@@ -93,6 +93,8 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   function set(s) {
     if (s !== 'stand' && s !== 'walk' && s !== 'sit') return false;
     if (s === st) return true;
+    // מתחילים ללכת ברגל החופשית (בלי משקל), מתמיכה כפולה
+    if (s === 'walk' && W.walk <= 0) phase = shift > 0 ? 0.52 : 0.02;
     blendDur = s === 'sit' || st === 'sit' ? 0.6 : 0.35;
     st = s;
     return true;
