@@ -18,6 +18,7 @@ const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 export function collect(all) {
   const out = { handlers: {}, hooks: {}, worlds: [], files: [] };
   for (const f of Object.keys(all).sort()) {
+    if (all[f] === undefined) console.error(`missions/actions: ${f} עוד לא רץ — מעגל בין קובצי הבנייה, הסוגים שלו לא נרשמו (vite.config.js: missions-side)`);
     try {
       const m = all[f] || {};
       for (const k of ['HANDLERS', 'HOOKS', 'WORLD']) if (m[k] !== undefined && !isMap(m[k])) warn(`${f}: ${k} אינו אובייקט — מדלגים עליו`);

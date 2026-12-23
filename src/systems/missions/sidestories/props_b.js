@@ -101,10 +101,12 @@ registerProp('book_shelf', (o = {}) => {
 registerProp('sign_post', (o = {}) => {
   const W = o.w || 1.5, H = o.h || 0.6, y = o.y ?? 0.75, f = forge(), wood = o.leg || '#5a4632';
   for (const x of [-W / 2 + 0.08, W / 2 - 0.08]) f.box(0.07, y + H + 0.06, 0.07, x, (y + H + 0.06) / 2, -0.04, wood);
-  f.box(W + 0.1, H + 0.1, 0.04, 0, y + H / 2, 0, wood);
-  const p = wrap(f.mesh(), [W + 0.1, y + H + 0.06, 0.14]);
+  if (!o.tilt) f.box(W + 0.1, H + 0.1, 0.04, 0, y + H / 2, 0, wood);
+  const p = wrap(f.mesh(), [W + 0.1, y + H + 0.06, 0.14], { focus: { x: 0, y: y + H / 2, z: 0 } });
   const t = board(W, H, 768, (g, w, h) => { g.fillStyle = o.bg || '#4a2f1a'; g.fillRect(0, 0, w, h); g.strokeStyle = o.fg || '#ffe9a8'; g.lineWidth = 8; g.strokeRect(12, 12, w - 24, h - 24); const T = o.text || '', sz = Math.min(h * 0.34, (w * 1.55) / Math.max(6, T.length)); text(g, T, w / 2, h * (o.sub ? 0.38 : 0.5), sz, o.fg || '#ffe9a8', 900); if (o.sub) text(g, o.sub, w / 2, h * 0.76, Math.min(h * 0.18, (w * 1.6) / Math.max(8, o.sub.length)), '#ffffff', 700); }, { e: 0.1 });
-  t.position.set(0, y + H / 2, 0.024); p.group.add(t);
+  t.position.set(0, y + H / 2, 0.024);
+  // tilt: השלט תלוי עקום, ומתיישר עם p.open(k)
+  if (o.tilt) { const g = new THREE.Group(), b = forge().box(W + 0.1, H + 0.1, 0.04, 0, 0, 0, wood).mesh(); g.position.set(0, y + H / 2, 0); t.position.set(0, 0, 0.024); g.add(b, t); p.group.add(g); p.open = (k) => { g.rotation.z = o.tilt * (1 - k) * (1 + 0.25 * Math.sin(k * 14)); }; p.open(0); } else p.group.add(t);
   return p;
 });
 

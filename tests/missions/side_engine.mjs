@@ -33,8 +33,8 @@ try {
     P.teleport(q.x + Math.sin(q.h) * 14, q.z - Math.cos(q.h) * 14, q.h + Math.PI);
     await wait(20);
     const seen = M._sides().hook;
-    for (let i = 0; i < 90 && !M.active(); i++) { const p = P.position(); P.teleport(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z))); G.input.press('up'); await wait(1); }
-    G.input.release && G.input.release('up'); G.input.releaseAll && G.input.releaseAll();
+    G.input.hold('up'); for (let i = 0; i < 120 && !M.active(); i++) await wait(1);
+    G.input.clear();
     return { seen, a: M.active() && M.active().id };
   }).catch((e) => ({ err: e.message }));
   ok('הולכים אל יותם במקשים — הוא קורא, והסיפור מתחיל לבד', walk.a === 'ss_key' && walk.seen && walk.seen.char === 'ss_yotam', walk);

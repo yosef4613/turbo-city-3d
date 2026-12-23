@@ -215,7 +215,33 @@
      }
     ]
    },
-   "help": "יש שמונה תחנות. רק באחת רואים מטוסים: ליד הטרמינל"
+   "help": "יש שמונה תחנות. רק באחת רואים מטוסים: ליד הטרמינל",
+   "sayAt": [
+    {
+     "at": 0.55,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_station.12",
+       "char": "yosef",
+       "text": "יש בתיק לוח זמנים שהוא צייר לבד. כל הרכבות של העיר.",
+       "note": "בטלפון"
+      },
+      {
+       "id": "ss_station.13",
+       "char": "rivi",
+       "text": "יש שם טעויות?",
+       "note": "בטלפון"
+      },
+      {
+       "id": "ss_station.14",
+       "char": "yosef",
+       "text": "אחת. הוא הוסיף תחנה ליד הבית שלו.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "usher",
@@ -284,12 +310,12 @@
    "act": "look",
    "lines": [
     {
-     "id": "ss_station.12",
+     "id": "ss_station.15",
      "char": "yosef",
      "text": "רכבת. שני אנשים, גדול וקטן. ושעה: שש עשרים וחמש."
     },
     {
-     "id": "ss_station.13",
+     "id": "ss_station.16",
      "char": "rivi",
      "text": "הרכבת הזאת מסיימת בהיכל התערוכות. קצה הקו. ואחריה התחנה נסגרת, ונהיה חושך.",
      "note": "בטלפון"
@@ -314,7 +340,7 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_station.14",
+       "id": "ss_station.17",
        "char": "rivi",
        "text": "אימא שלו שואלת אם יש לו מעיל. אמרתי שיש לו אותך. זה לא הרגיע אותה.",
        "note": "בטלפון"
@@ -326,7 +352,7 @@
     "kind": "call",
     "lines": [
      {
-      "id": "ss_station.15",
+      "id": "ss_station.18",
       "char": "rivi",
       "text": "החשיך, והסדרן שם כבר רוצה לנעול. הוא מחזיק את הדלת עוד קצת. מהר.",
       "note": "בטלפון"
@@ -352,19 +378,19 @@
    ],
    "missLines": [
     {
-     "id": "ss_station.16",
+     "id": "ss_station.19",
      "char": "yosef",
      "text": "דודי? …רק רוח."
     },
     {
-     "id": "ss_station.17",
+     "id": "ss_station.20",
      "char": "yosef",
      "text": "גם פה לא. נשאר מקום אחד."
     }
    ],
    "lines": [
     {
-     "id": "ss_station.18",
+     "id": "ss_station.21",
      "char": "yosef",
      "text": "שקים עם נעליים קטנות. מצאתי."
     }
@@ -398,43 +424,43 @@
    },
    "lines": [
     {
-     "id": "ss_station.19",
+     "id": "ss_station.22",
      "char": "ss_dudi",
      "text": "אתה יוסף? ברדיו אתה יותר גבוה."
     },
     {
-     "id": "ss_station.20",
+     "id": "ss_station.23",
      "char": "yosef",
      "text": "נרדמת ברכבת?"
     },
     {
-     "id": "ss_station.21",
+     "id": "ss_station.24",
      "char": "ss_dudi",
      "text": "לא. סגרתי עיניים. אם חושבים שנרדמת, לא מורידים אותך עד הסוף."
     },
     {
-     "id": "ss_station.22",
+     "id": "ss_station.25",
      "char": "yosef",
      "text": "ומה יש בסוף?"
     },
     {
-     "id": "ss_station.23",
+     "id": "ss_station.26",
      "char": "ss_dudi",
      "text": "אבא."
     },
     {
-     "id": "ss_station.24",
+     "id": "ss_station.27",
      "char": "ss_dudi",
      "text": "הוא יוצא כשאני ישן וחוזר כשאני ישן. כבר תשעה ימים. אז חשבתי שאחד מאיתנו צריך להיות ער במקום של השני."
     },
     {
-     "id": "ss_station.25",
+     "id": "ss_station.28",
      "char": "rivi",
      "text": "יוסף, אימא שלו על הקו. היא רוצה רק לשמוע אותו.",
      "note": "בטלפון"
     },
     {
-     "id": "ss_station.26",
+     "id": "ss_station.29",
      "char": "ss_dudi",
      "text": "אימא? אני עם יוסף. הוא לא גבוה, אבל הוא בסדר."
     }
@@ -452,7 +478,7 @@
      "label": "מחכים איתו לרכבת",
      "lines": [
       {
-       "id": "ss_station.27",
+       "id": "ss_station.30",
        "char": "yosef",
        "text": "הגעת עד הסוף. חבל לפספס את הסוף."
       }
@@ -463,17 +489,17 @@
      "label": "נוסעים הביתה, אימא מחכה",
      "lines": [
       {
-       "id": "ss_station.28",
+       "id": "ss_station.31",
        "char": "yosef",
        "text": "אימא ערה. וגם אבא יהיה ער, אני אדאג לזה."
       },
       {
-       "id": "ss_station.29",
+       "id": "ss_station.32",
        "char": "ss_dudi",
        "text": "איך?"
       },
       {
-       "id": "ss_station.30",
+       "id": "ss_station.33",
        "char": "yosef",
        "text": "יש לי את ריבי."
       }
@@ -507,7 +533,7 @@
    "tod": 18.4,
    "lines": [
     {
-     "id": "ss_station.31",
+     "id": "ss_station.34",
      "char": "ss_dudi",
      "text": "שתי צפירות זה הוא. צפירה אחת זה סתם מישהו."
     }
@@ -554,32 +580,32 @@
    },
    "lines": [
     {
-     "id": "ss_station.32",
+     "id": "ss_station.35",
      "char": "ss_itzik",
      "text": "דודי?! מה אתה… איך…"
     },
     {
-     "id": "ss_station.33",
+     "id": "ss_station.36",
      "char": "ss_dudi",
      "text": "אבא. אתה ער."
     },
     {
-     "id": "ss_station.34",
+     "id": "ss_station.37",
      "char": "ss_itzik",
      "text": "…גם אתה."
     },
     {
-     "id": "ss_station.35",
+     "id": "ss_station.38",
      "char": "ss_itzik",
      "text": "יוסף, נכון? אני צריך להחזיר רכבת למוסך. עשרים דקות, לאט, בחושך, עם כל האורות."
     },
     {
-     "id": "ss_station.36",
+     "id": "ss_station.39",
      "char": "ss_dudi",
      "text": "יש שם מקום לשניים?"
     },
     {
-     "id": "ss_station.37",
+     "id": "ss_station.40",
      "char": "ss_itzik",
      "text": "תמיד היה."
     }
@@ -607,7 +633,7 @@
     "kind": "scene",
     "lines": [
      {
-      "id": "ss_station.38",
+      "id": "ss_station.41",
       "char": "ss_dudi",
       "text": "אני לא אירדם. אני רק אומר מראש."
      }
@@ -618,7 +644,7 @@
      "at": 0.2,
      "lines": [
       {
-       "id": "ss_station.39",
+       "id": "ss_station.42",
        "char": "ss_dudi",
        "text": "אני לא ישן. אני רק… סוגר… עיניים."
       }
@@ -629,13 +655,13 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_station.40",
+       "id": "ss_station.43",
        "char": "yosef",
        "text": "ריבי. אני צריך מישהו שיחליף נהג רכבת לעשרים דקות.",
        "note": "בלחש"
       },
       {
-       "id": "ss_station.41",
+       "id": "ss_station.44",
        "char": "rivi",
        "text": "מצאתי. אל תשאל מה הבטחתי לו.",
        "note": "בטלפון"
@@ -691,32 +717,32 @@
    },
    "lines": [
     {
-     "id": "ss_station.42",
+     "id": "ss_station.45",
      "char": "ss_itzik",
      "text": "הוא ישן?"
     },
     {
-     "id": "ss_station.43",
+     "id": "ss_station.46",
      "char": "yosef",
      "text": "הפעם באמת."
     },
     {
-     "id": "ss_station.44",
+     "id": "ss_station.47",
      "char": "ss_itzik",
      "text": "תשעה ימים אני רואה אותו רק ככה. חבל להעיר."
     },
     {
-     "id": "ss_station.45",
+     "id": "ss_station.48",
      "char": "yosef",
      "text": "הוא נסע חצי עיר בשביל זה."
     },
     {
-     "id": "ss_station.46",
+     "id": "ss_station.49",
      "char": "ss_dudi",
      "text": "אבא. אתה ער."
     },
     {
-     "id": "ss_station.47",
+     "id": "ss_station.50",
      "char": "ss_itzik",
      "text": "גם אתה. בוא. ארוחת ערב, בערב. כמו אנשים."
     }
@@ -734,7 +760,7 @@
    "after": 25,
    "lines": [
     {
-     "id": "ss_station.48",
+     "id": "ss_station.51",
      "char": "mordechai",
      "text": "הודעה מהרכבת: מהיום, נהג אחד צופר פעמיים כשהוא נכנס לתחנה האחרונה. זאת לא תקלה. זה \"לילה טוב\".",
      "note": "בשידור"
@@ -824,7 +850,7 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_station.49",
+     "id": "ss_station.52",
      "char": "ss_dudi",
      "text": "אני לא הלכתי לאיבוד. אני מחכה. יש הבדל."
     }

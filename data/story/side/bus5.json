@@ -387,7 +387,7 @@
       {
        "id": "ss_bus5.09",
        "char": "chani",
-       "text": "יוסף, מותק, הוא נוסע מהר?",
+       "text": "יוסף, הוא נוסע מהר?",
        "note": "בטלפון"
       },
       {
@@ -526,16 +526,36 @@
       "ss_bentzi",
       "ss_meir"
      ],
-     "say": {
+     "ride": {
       "kind": "scene",
       "lines": [
        {
         "id": "ss_bus5.20",
+        "char": "ss_zalman",
+        "text": "התאומים? הם יתחילו לריב עוד לפני שתעצור."
+       },
+       {
+        "id": "ss_bus5.21",
+        "char": "yosef",
+        "text": "על מה?"
+       },
+       {
+        "id": "ss_bus5.22",
+        "char": "ss_zalman",
+        "text": "על מי התחיל."
+       }
+      ]
+     },
+     "say": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "ss_bus5.23",
         "char": "ss_bentzi",
         "text": "קו חמש? אני בחלון!"
        },
        {
-        "id": "ss_bus5.21",
+        "id": "ss_bus5.24",
         "char": "ss_meir",
         "text": "אתה היית בחלון ביום האחרון! אני רשמתי!"
        }
@@ -552,16 +572,41 @@
      "board": [
       "ss_silent"
      ],
+     "ride": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "ss_bus5.25",
+        "char": "ss_bentzi",
+        "text": "אני ליד החלון."
+       },
+       {
+        "id": "ss_bus5.26",
+        "char": "ss_meir",
+        "text": "אני נולדתי קודם."
+       },
+       {
+        "id": "ss_bus5.27",
+        "char": "ss_bentzi",
+        "text": "בשלוש דקות!"
+       },
+       {
+        "id": "ss_bus5.28",
+        "char": "ss_meir",
+        "text": "שלוש דקות ליד החלון. אני רשמתי."
+       }
+      ]
+     },
      "say": {
       "kind": "scene",
       "lines": [
        {
-        "id": "ss_bus5.22",
+        "id": "ss_bus5.29",
         "char": "yosef",
         "text": "אליעזר נוסע היום בפעם האחרונה. יש מקום בסוף."
        },
        {
-        "id": "ss_bus5.23",
+        "id": "ss_bus5.30",
         "char": "yosef",
         "text": "הוא הוריד את הכובע. זה כן?"
        }
@@ -573,13 +618,13 @@
     "kind": "call",
     "lines": [
      {
-      "id": "ss_bus5.24",
+      "id": "ss_bus5.31",
       "char": "yosef",
       "text": "חני. אני צריך את זלמן מהדואר, שני תאומים שרבים, ואיש שלא מדבר.",
       "note": "בטלפון"
      },
      {
-      "id": "ss_bus5.25",
+      "id": "ss_bus5.32",
       "char": "chani",
       "text": "שני הראשונים אצלי בכרטסת. על השלישי יש רק הערה: \"אומר שלום עם הכובע\".",
       "note": "בטלפון"
@@ -590,7 +635,7 @@
     "kind": "scene",
     "lines": [
      {
-      "id": "ss_bus5.26",
+      "id": "ss_bus5.33",
       "char": "ss_zalman",
       "text": "שבע־עשרה חולצות שפכתי בגלל הרמזור הזה. מתגעגע לכל אחת."
      }
@@ -600,7 +645,7 @@
     "kind": "call",
     "lines": [
      {
-      "id": "ss_bus5.27",
+      "id": "ss_bus5.34",
       "char": "chani",
       "text": "הוא יצא בלעדיהם. נסה שוב, אני אעכב אותו עם טופס.",
       "note": "בטלפון"
@@ -609,11 +654,30 @@
    }
   },
   {
+   "id": "stopw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "רד עם כולם אל אליעזר",
+   "at": {
+    "x": 1178.5,
+    "z": 1807.5,
+    "h": 0.9,
+    "label": "אליעזר"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "stop",
    "type": "talk",
+   "foot": true,
    "hint": "רד עם כולם אל אליעזר",
    "kind": "scene",
    "scene": {
+    "at": {
+     "x": 1178.5,
+     "z": 1807.5,
+     "h": 0.9
+    },
     "cast": [
      {
       "char": "ss_eliezer",
@@ -679,17 +743,17 @@
    },
    "lines": [
     {
-     "id": "ss_bus5.28",
+     "id": "ss_bus5.35",
      "char": "ss_eliezer",
      "text": "התחנה הזאת… ביום חמישי היא תמיד הייתה מלאה."
     },
     {
-     "id": "ss_bus5.29",
+     "id": "ss_bus5.36",
      "char": "ss_zalman",
      "text": "איחרת אחת־עשרה שנה, אליעזר. הקפה שלי קר."
     },
     {
-     "id": "ss_bus5.30",
+     "id": "ss_bus5.37",
      "char": "ss_eliezer",
      "text": "דלת קדמית, בבקשה. סדר צריך להיות."
     }
@@ -707,12 +771,12 @@
      "label": "אני נוהג. אליעזר יושב עם כולם",
      "lines": [
       {
-       "id": "ss_bus5.31",
+       "id": "ss_bus5.38",
        "char": "yosef",
        "text": "שלושים שנה הסעת אותם. שב. היום אתה נוסע."
       },
       {
-       "id": "ss_bus5.32",
+       "id": "ss_bus5.39",
        "char": "ss_eliezer",
        "text": "אני? איפה יושבים?"
       }
@@ -723,12 +787,12 @@
      "label": "אליעזר נוהג, אני מפנה לו את הדרך",
      "lines": [
       {
-       "id": "ss_bus5.33",
+       "id": "ss_bus5.40",
        "char": "yosef",
        "text": "זה הקו שלך. אני נוסע לפניך, שלא תעצור בשום רמזור."
       },
       {
-       "id": "ss_bus5.34",
+       "id": "ss_bus5.41",
        "char": "ss_zalman",
        "text": "בלי רמזורים? אז על מה אשפוך?"
       }
@@ -764,7 +828,7 @@
      "at": 0.25,
      "lines": [
       {
-       "id": "ss_bus5.35",
+       "id": "ss_bus5.42",
        "char": "ss_eliezer",
        "text": "שלושים שנה ראיתי כביש. מפה רואים בתים."
       }
@@ -774,12 +838,12 @@
      "at": 0.6,
      "lines": [
       {
-       "id": "ss_bus5.36",
+       "id": "ss_bus5.43",
        "char": "ss_bentzi",
        "text": "תראה, מאיר. הים."
       },
       {
-       "id": "ss_bus5.37",
+       "id": "ss_bus5.44",
        "char": "ss_meir",
        "text": "אני רואה. אני בחלון."
       }
@@ -790,7 +854,7 @@
     "kind": "scene",
     "lines": [
      {
-      "id": "ss_bus5.38",
+      "id": "ss_bus5.45",
       "char": "ss_zalman",
       "text": "הקפה! שמונה־עשרה!"
      }
@@ -826,7 +890,7 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_bus5.39",
+       "id": "ss_bus5.46",
        "char": "ss_eliezer",
        "text": "אל תמהר שם מקדימה. מאחוריך יש קו חמש.",
        "note": "בקשר"
@@ -838,7 +902,7 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_bus5.40",
+       "id": "ss_bus5.47",
        "char": "ss_zalman",
        "text": "שלוש פניות ואף טיפה. זה לא אותו קו.",
        "note": "בקשר"
@@ -848,11 +912,30 @@
    ]
   },
   {
+   "id": "lastw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "רד עם כולם בתחנה האחרונה",
+   "at": {
+    "x": 918.2,
+    "z": 1667.6,
+    "h": 1.571,
+    "label": "התחנה האחרונה"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "last",
    "type": "talk",
+   "foot": true,
    "hint": "רד עם כולם בתחנה האחרונה",
    "kind": "scene",
    "scene": {
+    "at": {
+     "x": 918.2,
+     "z": 1667.6,
+     "h": 1.571
+    },
     "cast": [
      {
       "char": "ss_eliezer",
@@ -902,42 +985,42 @@
    },
    "lines": [
     {
-     "id": "ss_bus5.41",
+     "id": "ss_bus5.48",
      "char": "ss_silent",
      "text": "תודה, אליעזר."
     },
     {
-     "id": "ss_bus5.42",
+     "id": "ss_bus5.49",
      "char": "ss_eliezer",
      "text": "…עשרים שנה."
     },
     {
-     "id": "ss_bus5.43",
+     "id": "ss_bus5.50",
      "char": "ss_silent",
      "text": "עשרים שנה חשבתי איך להגיד את זה."
     },
     {
-     "id": "ss_bus5.44",
+     "id": "ss_bus5.51",
      "char": "ss_gavriel",
      "text": "האוטובוס הזה היה צריך להיות בחניה בשש."
     },
     {
-     "id": "ss_bus5.45",
+     "id": "ss_bus5.52",
      "char": "ss_eliezer",
      "text": "המנהל. אני אסביר. לקחתי מפתח שלא…"
     },
     {
-     "id": "ss_bus5.46",
+     "id": "ss_bus5.53",
      "char": "ss_gavriel",
      "text": "ומי לדעתך השאיר אותו בפנים? שורה שלוש, מאחורי הנהג. שמונה שנים של בית ספר. פעם אחת חיכית לי בגשם."
     },
     {
-     "id": "ss_bus5.47",
+     "id": "ss_bus5.54",
      "char": "ss_eliezer",
      "text": "גבי? עם התיק הענק?"
     },
     {
-     "id": "ss_bus5.48",
+     "id": "ss_bus5.55",
      "char": "ss_gavriel",
      "text": "עם התיק הענק. את הכובע תשאיר אצלך. את הקו אני עוד צריך."
     }
@@ -953,7 +1036,7 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_bus5.49",
+     "id": "ss_bus5.56",
      "char": "mordechai",
      "text": "עדכון ללוח האוטובוסים: קו חמש חזר. תחנה אחת, מול הים, כל אחר צהריים. זמן הגעה: בלי לחץ.",
      "note": "בשידור"
@@ -1048,7 +1131,7 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_bus5.50",
+     "id": "ss_bus5.57",
      "char": "ss_eliezer",
      "text": "עולה? דלת קדמית. סתם. שב, הים לא בורח."
     }
@@ -1068,7 +1151,7 @@
    ],
    "say": [
     {
-     "id": "ss_bus5.51",
+     "id": "ss_bus5.58",
      "char": "ss_silent",
      "text": "שלום."
     }

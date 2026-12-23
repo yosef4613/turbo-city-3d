@@ -192,6 +192,7 @@ const ss_people = {
     const q = st.L[st.k];
     if (st.phase === 'go') {
       const d = D(p, st.spot || q.tg);
+      if (q.ride && !st['r' + st.k]) { const k = 'g' + st.k; if (!st[k]) st[k] = d; else if (d < st[k] * 0.62 && d > 25 && !E.busy(M)) { st['r' + st.k] = true; E.say(M, talkOf(E, q.ride)); } } // ride: שורות בדרך אל האיש הזה
       if (N && d < 60 && !st.wv) { st.wv = true; for (const id of q.board) N.wave(id, true); }
       if (d < 13 && p.vid && p.kmh < 6) { st.phase = 'talk'; st.b = 0; if (N) for (const id of q.board) { N.wave(id, false); N.lookAt(id, p.x, null, p.z); } E.say(M, talkOf(E, { ...q.say }), () => { st.phase = 'board'; st.b = 0; }); E.stepChanged(M); }
       return null;
@@ -237,6 +238,8 @@ const ss_busride = {
       const b = E.vehicle(st.vid);
       doorsOf(E, st.vid, 1);
       if (b) V(E).setControls(st.vid, { brake: 1, handbrake: 1 });
+      // ירד מהאוטובוס באמצע: ליד התחנה האחרונה — הגענו; רחוק ממנה — חוזרים ועולים
+      if (st.in && b) { if (D(b, st.to) < (s.radius || 16) + 22) return 'done'; st.in = false; E.stepChanged(M); }
       return null;
     }
     if (!st.in) { st.in = true; doorsOf(E, st.vid, 0); E.stepChanged(M); }
@@ -307,7 +310,7 @@ const ss_train = {
   enter(M, s, st, E) {
     st.at = E.place(s.at, 'foot'); st.t = 0; st.arr = -1; st.req = { foot: true };
     if (s.tod && E.tod() < s.tod) { const c = api(E, 'core'); if (c && c.setTime) c.setTime(s.tod); }
-    const N = npcs(E); if (N && s.who) for (const [i, id] of s.who.entries()) if (!N.get(id)) N.spawn(id, { x: st.at.x + 0.9 + i, z: st.at.z + 0.6, heading: Math.PI });
+    const N = npcs(E); if (N && s.who) for (const [i, id] of s.who.entries()) { const q = E.pos(), h = q.heading || 0; if (N.get(id)) N.despawn(id); N.spawn(id, { x: q.x + Math.cos(h) * (0.95 + i), z: q.z + Math.sin(h) * (0.95 + i), heading: h }); }
     try { const T = E.api('traffic'); if (T.callTrain) st.called = T.callTrain(s.station, s.dist || 420); } catch { /* */ }
   },
   tick(M, s, st, E, dt) {
@@ -315,7 +318,7 @@ const ss_train = {
     if (s.lines && !st.said && st.t > 2.5 && D(E.pos(), st.at) < 25) { st.said = true; say(M, E, s.lines); }
     if (st.cam) { st.cam.tick(dt); if (st.arr > (s.after || 6)) { st.cam.end(); st.cam = null; } }
     if (st.arr >= 0) { st.arr += dt; if (st.arr > 0.7 && st.hn === 1) { st.hn = 2; sfx(E, 'horn', 0.9); } return st.arr > (s.after || 6) && !E.busy(M) ? 'done' : null; }
-    if (st.arr < 0 && st.called > 0 && st.t > Math.max(4, st.called - 9) && !E.busy(M)) ss_train.look(s, st, E);
+    if (st.arr < 0 && st.called > 0 && st.t > Math.max(4, st.called - 5) && !E.busy(M)) ss_train.look(s, st, E);
     if (st.t > (s.max || 75)) ss_train.arrive(st, E); // הרכבת התעכבה — הסיפור ממשיך
     return null;
   },
@@ -398,6 +401,7 @@ const ss_hold = {
   target: (M, s, st) => ({ x: st.pt.x, z: st.pt.z, radius: 2.4, label: s.where || '' }),
   objective: (M, s, st) => (st.say ? s.objective : st.near ? `החזק F · ${s.label} ${Math.round(st.k * 100)}%` : s.objective),
 };
+// בבוקר של שבת לא פותחים חנות — קופצים לראשון
 const ss_cut = {
   enter(M, s, st) { st.t = 0; st.req = null; },
   tick(M, s, st, E, dt) {
@@ -405,7 +409,7 @@ const ss_cut = {
     const U = api(E, 'ui');
     if (!st.t) { U.fade(true, 450); lockPlayer(E, true); }
     const t0 = st.t; st.t += dt;
-    if (t0 < 0.6 && st.t >= 0.6) { const c = api(E, 'core'), n = c.time ? c.time() : null; if (s.tod) c.setTime(s.tod, n && s.tod <= n.tod ? n.day + 1 : undefined); if (s.to) { const q = E.place(s.to, 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); } }
+    if (t0 < 0.6 && st.t >= 0.6) { const c = api(E, 'core'), n = c.time ? c.time() : null; if (s.tod) { let d = n && s.tod <= n.tod ? n.day + 1 : undefined; if (d && (d - 1) % 7 === 6) d++; c.setTime(s.tod, d); } if (s.to) { const q = E.place(s.to, 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); } }
     if (t0 < 1.3 && st.t >= 1.3) { U.fade(false, 700); lockPlayer(E, false); }
     return st.t > 1.9 ? 'done' : null;
   },
@@ -459,7 +463,11 @@ export const HANDLERS = { ss_fly, ss_room, ss_bus, ss_people, ss_busride, ss_esc
 // השעה מתקדמת עם הסיפור: מוקדם מהשעה הזאת — קופצים אליה, מאוחר — לא נוגעים
 const dusk = (h) => ({ enter(M, s, st, E) { const c = api(E, 'core'); if (c && c.setTime && E.tod() < h) c.setTime(h); } });
 
+// הסיפור קורה ביום שישי: בתחילתו הלוח מתקדם אל יום שישי הקרוב (יום 1 = ראשון), באותה שעה
+const friday = { enter(M, s, st, E) { const c = api(E, 'core'), n = c && c.time ? c.time() : null; if (!n || !c.setTime) return; const k = (5 - ((n.day - 1) % 7) + 7) % 7; if (k) c.setTime(n.tod, n.day + k); } };
+
 export const HOOKS = {
+  'ss_gemach.tow': friday,
   'ss_station.find': dusk(17.7),
   'ss_book.tell': dusk(18.5), 'ss_book.put': dusk(18.5),
   // יוני הביא את הרכב של הגמ"ח לבית החולים
@@ -468,7 +476,16 @@ export const HOOKS = {
 
 let CTX = null;
 // "התרופה מהאוויר" נפתחת רק כשיש טיסה במשחק (vehicles.air)
-export const WORLD = { init(ctx) { CTX = ctx; }, tick() { if (WORLD.ok || !CTX) return; try { if (CTX.api('vehicles').air) { WORLD.ok = true; CTX.api('missions').setFlag('air_ready', true); } } catch { /* */ } } };
+export const WORLD = {
+  init(ctx) { CTX = ctx; },
+  tick() {
+    if (!CTX) return;
+    if (!WORLD.ok) try { if (CTX.api('vehicles').air) { WORLD.ok = true; CTX.api('missions').setFlag('air_ready', true); } } catch { /* */ }
+    if ((WORLD.n = (WORLD.n || 0) + 1) % 10) return;
+    // נוסע שירד מהרכב (rider_X) ואותה דמות שעולה לסצנה (X) — שלא ייראו שניים
+    try { const N = CTX.api('npc'); for (const id of ['ss_nati', 'ss_dudi', 'ss_pinchas', 'ss_david']) if (N.get(id) && N.get('rider_' + id)) N.despawn('rider_' + id); } catch { /* */ }
+  },
+};
 
 // ---------- סימנים בעולם ----------
 // המכולה: נעולה לפני הסיפור, ופתוחה מהרגע שחתכו את המנעול
