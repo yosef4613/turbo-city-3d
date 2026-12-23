@@ -29,6 +29,9 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('con
 await page.addInitScript((d) => { globalThis.__DUR = d; window.AudioContext = undefined; window.webkitAudioContext = undefined; }, D);
 await page.goto(server.url + '?test&rstill&flow&keys&q=low');
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
+// הבוט שמשחק במקשים מכבה את הציור (renderer.render) כדי לרוץ מהר: שומרים את המקורי, ומחזירים אחרי כל קטע
+await page.evaluate(() => { const r = window.__TC3D.api('render').renderer(); window.__realRender = r.render; });
+const drawOn = () => page.evaluate(() => { const r = window.__TC3D.api('render').renderer(); r.render = window.__realRender; delete r.__off; });
 const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable'); await cdp.send('HeapProfiler.enable');
 const marks = [];
 async function mark(name) {
@@ -42,6 +45,6 @@ async function mark(name) {
 const run = (label, args) => new Promise((res) => { const f = fs.openSync(path.join(OUT, label + '.log'), 'w'), c = spawn('node', args, { cwd: WT, env: { ...process.env, STORY_CDP: 'http://127.0.0.1:' + PORT, TC3D_DIST: DIST, TC3D_SHOTS: OUT + '/shots12' }, stdio: ['ignore', f, f] }); const k = setTimeout(() => c.kill(), 60 * 60000); c.on('exit', (x) => { clearTimeout(k); console.log(`   ${label}: יציאה ${x} · ${Math.round((Date.now() - T0) / 1000)} שנ' אמת`); res(x); }); });
 const c12 = (a, b, x = []) => ['tests/missions/mar12.mjs', '--no-build', '--shots', `--from=${a}`, `--upto=${b}`, '--flow', ...x], c34 = (a, b) => ['tests/missions/mar34.mjs', `--dist=${DIST}`, `--shots=${OUT}/shots34`, `--from=${a}`, `--upto=${b}`, '--max-min=55', '--noprobe'], c56 = (a, b) => ['tests/missions/mar56.mjs', `--dist=${DIST}`, `--from=${a}`, `--upto=${b}`, '--shots', '--every=30', `--out=${OUT}/shots56`], hm = (id) => ['tests/missions/human/marseq.mjs', `--dist=${DIST}`, `--from=${id}`, '--n=1', `--shots=${OUT}/${id}`];
 const SEG = [['פרק 1', 'm01-05', ['tests/missions/mar12.mjs', '--no-build', '--shots', '--newgame', '--upto=m05']], ['', 'h1', hm('h1')], ['פרק 2', 'm06-10', c12('m06', 'm10')], ['', 'g2', hm('g2')], ['פרק 3', 'm11-15', c34('m11', 'm15')], ['', 'g3', hm('g3')], ['פרק 4', 'm16-19', c34('m16', 'm19')], ['', 'h2', hm('h2')], ['', 'm20', c34('m20', 'm20')], ['', 'g4', hm('g4')], ['פרק 5', 'm21-25', c56('m21', 'm25')], ['פרק 6', 'm26-29', c56('m26', 'm29')], ['', 'h3', hm('h3')], ['', 'm30', c56('m30', 'm30')], ['אחרי הסיפור', 'g5', hm('g5')]];
-for (const [ch, label, args] of SEG) { if (crashed) break; await mark((ch ? ch + ' · ' : '') + 'לפני ' + label); await run(label, args); }
+for (const [ch, label, args] of SEG) { if (crashed) break; await mark((ch ? ch + ' · ' : '') + 'לפני ' + label); await run(label, args); if (!crashed) await drawOn(); }
 if (!crashed) await mark('סוף');
 console.log('שגיאות עמוד:', errs.length, errs.slice(0, 5).join(' | ')); await browser.close(); process.exit(0);
