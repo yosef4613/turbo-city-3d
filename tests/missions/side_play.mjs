@@ -83,6 +83,7 @@ try {
         if (a.need === 'foot') { if (P.vehicle()) P.exit(); G.step(50); return { a }; }
         if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid && V.get(a.needVid); if (v) { P.teleport(v.x + 1.4, v.z, v.heading); G.step(2); P.enter(a.needVid); G.step(120); } else G.step(20); return { a }; }
         if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        if (/^ss_(room|hold|paint)$/.test(a.type)) M.trigger('ss-go'); // שלבים של act_side_b.js
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
         return { a };

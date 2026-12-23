@@ -1,0 +1,818 @@
+{
+ "id": "station",
+ "name": "התחנה האחרונה",
+ "giver": "ss_dudi",
+ "summary": "תיק של ילד נשאר בתחנה. הילד עצמו כבר בקצה השני של העיר, והערב יורד.",
+ "cast": {
+  "ss_dudi": {
+   "name": "דודי",
+   "role": "בן שמונה, יודע בדיוק איפה הוא",
+   "voice": "Leda",
+   "style": "ילד בן שמונה, רציני מאוד, מדויק, לא מפחד",
+   "gameVoice": {
+    "pitch": 285,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.24,
+    "age": 8,
+    "build": {
+     "width": 0.9,
+     "belly": 0
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "curly",
+     "color": "#7a4a24"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#f3d36a",
+     "main": "#2f4a6a",
+     "trousers": "#2f4a6a"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.8,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_itzik": {
+   "name": "יצחק",
+   "role": "נהג רכבת, אבא של דודי",
+   "voice": "Orus",
+   "style": "אבא בן שלושים ושמונה, עייף, חם, נדהם",
+   "gameVoice": {
+    "pitch": 116,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.78,
+    "age": 38,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#d9a982",
+    "hair": {
+     "style": "curly",
+     "color": "#5a3820"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#e8eef4",
+     "main": "#1f4a6b",
+     "trousers": "#26303c"
+    },
+    "accessories": [
+     "cap"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#5a3820"
+    }
+   }
+  },
+  "ss_sadran": {
+   "name": "הסדרן",
+   "role": "סדרן בתחנת הטרמינל",
+   "voice": "Enceladus",
+   "style": "סדרן בן חמישים, איטי, אוהב לוחות זמנים",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 5,
+    "rate": 5.0,
+    "wave": "square",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.75,
+    "age": 49,
+    "build": {
+     "width": 1.02,
+     "belly": 0.4
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#2b221b"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#dfe6ec",
+     "main": "#e07a24",
+     "trousers": "#2c323a"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "stubble",
+     "color": "#2b221b"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m07"
+  ],
+  "at": {
+   "x": 1172.6,
+   "z": 1801,
+   "h": 1.6,
+   "label": "תחנת העיר העתיקה"
+  },
+  "hours": [
+   14,
+   17.4
+  ],
+  "clock": 0.3,
+  "hook": {
+   "prop": {
+    "kind": "kid_bag",
+    "label": "תיק של ילד"
+   }
+  }
+ },
+ "intro": {
+  "kind": "call",
+  "lines": [
+   {
+    "id": "ss_station.01",
+    "char": "yosef",
+    "text": "תיק עם רכבות. בפנים פתק: \"דודי, כיתה ג׳. מצאתם? תתקשרו.\""
+   },
+   {
+    "id": "ss_station.02",
+    "char": "ss_dudi",
+    "text": "שלום. מצאת את התיק שלי? אני לא הלכתי לאיבוד. אני בתחנה. רק שהתחנה לא במקום הנכון.",
+    "note": "בטלפון"
+   },
+   {
+    "id": "ss_station.03",
+    "char": "yosef",
+    "text": "מה אתה רואה?"
+   },
+   {
+    "id": "ss_station.04",
+    "char": "ss_dudi",
+    "text": "איש כתום. ואף של מטוס, ענק. והטלפון שלי אומר אחוז אח—",
+    "note": "בטלפון"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "usherd",
+   "type": "drive_to",
+   "hint": "סע לתחנה שרואים ממנה מטוס",
+   "at": {
+    "x": 1911,
+    "z": 3279.1,
+    "label": "תחנת הטרמינל"
+   },
+   "radius": 14,
+   "say": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_station.10",
+      "char": "rivi",
+      "text": "שמונה תחנות יש בעיר. רק באחת רואים אף של מטוס. ילד חכם, חצי כתובת.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "ss_station.11",
+      "char": "rivi",
+      "text": "דיברתי עם אימא שלו. היא חשבה שהוא אצל חבר. היא נושמת, ואני איתה על הקו.",
+      "note": "בטלפון",
+      "keep": true
+     }
+    ]
+   },
+   "help": "יש שמונה תחנות. רק באחת רואים מטוסים: ליד הטרמינל"
+  },
+  {
+   "id": "usher",
+   "type": "talk",
+   "hint": "סע לתחנה שרואים ממנה מטוס",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_sadran",
+      "to": [
+       0.8,
+       1.4
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_station.05",
+     "char": "ss_sadran",
+     "text": "ילד עם חולצה צהובה? ישב פה מתחת ללוח, ושאל מתי הרכבת של שש עשרים וחמש."
+    },
+    {
+     "id": "ss_station.06",
+     "char": "yosef",
+     "text": "ומה אמרת?"
+    },
+    {
+     "id": "ss_station.07",
+     "char": "ss_sadran",
+     "text": "שמפה אין כזאת. הוא אמר: בטח שיש. אבא שלי נוהג בה."
+    },
+    {
+     "id": "ss_station.08",
+     "char": "yosef",
+     "text": "אז הוא לא הלך לאיבוד."
+    },
+    {
+     "id": "ss_station.09",
+     "char": "ss_sadran",
+     "text": "הוא ירד תחנות ספורות מוקדם מדי. צייר לי משהו על הלוח, אמר תודה, ועלה על הבאה."
+    }
+   ]
+  },
+  {
+   "id": "chalk",
+   "type": "inspect",
+   "hint": "הסתכל על הציור שהשאיר דודי",
+   "at": {
+    "x": 1914.6,
+    "z": 3276.4,
+    "h": 3.6,
+    "label": "הלוח"
+   },
+   "prop": {
+    "kind": "chalk_drawing",
+    "label": "הציור בגיר"
+   },
+   "act": "look",
+   "lines": [
+    {
+     "id": "ss_station.12",
+     "char": "yosef",
+     "text": "רכבת. שני אנשים, גדול וקטן. ושעה: שש עשרים וחמש."
+    },
+    {
+     "id": "ss_station.13",
+     "char": "rivi",
+     "text": "הרכבת הזאת מסיימת בהיכל התערוכות. קצה הקו. ואחריה התחנה נסגרת, ונהיה חושך.",
+     "note": "בטלפון"
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "type": "drive_to",
+   "hint": "הגע לקצה הקו לפני החושך",
+   "at": {
+    "x": 2668,
+    "z": 3060,
+    "h": 4.4,
+    "label": "תחנת היכל התערוכות"
+   },
+   "radius": 24,
+   "timeLimit": 260,
+   "sayAt": [
+    {
+     "at": 0.45,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_station.14",
+       "char": "rivi",
+       "text": "אימא שלו שואלת אם יש לו מעיל. אמרתי שיש לו אותך. זה לא הרגיע אותה.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ],
+   "failSay": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_station.15",
+      "char": "rivi",
+      "text": "החשיך, והסדרן שם כבר רוצה לנעול. הוא מחזיק את הדלת עוד קצת. מהר.",
+      "note": "בטלפון"
+     }
+    ]
+   }
+  },
+  {
+   "id": "find",
+   "type": "search",
+   "hint": "חפש את דודי ליד התחנה",
+   "help": "ילד שקר לו מחפש מקום בלי רוח",
+   "at": {
+    "x": 2668,
+    "z": 3060,
+    "h": 4.4,
+    "label": "תחנת היכל התערוכות"
+   },
+   "spots": [
+    "bin",
+    "crate",
+    "sacks"
+   ],
+   "missLines": [
+    {
+     "id": "ss_station.16",
+     "char": "yosef",
+     "text": "דודי? …רק רוח."
+    },
+    {
+     "id": "ss_station.17",
+     "char": "yosef",
+     "text": "גם פה לא. נשאר מקום אחד."
+    }
+   ],
+   "lines": [
+    {
+     "id": "ss_station.18",
+     "char": "ss_dudi",
+     "text": "אתה יוסף? ברדיו אתה יותר גבוה."
+    }
+   ]
+  },
+  {
+   "id": "sit",
+   "type": "talk",
+   "hint": "דבר עם דודי",
+   "kind": "scene",
+   "talkR": 9,
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_dudi",
+      "from": [
+       2.4,
+       1.8
+      ],
+      "to": [
+       0.5,
+       1.2
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "two",
+     "sec": 1.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_station.19",
+     "char": "yosef",
+     "text": "נרדמת ברכבת?"
+    },
+    {
+     "id": "ss_station.20",
+     "char": "ss_dudi",
+     "text": "לא. סגרתי עיניים. אם חושבים שנרדמת, לא מורידים אותך עד הסוף."
+    },
+    {
+     "id": "ss_station.21",
+     "char": "yosef",
+     "text": "ומה יש בסוף?"
+    },
+    {
+     "id": "ss_station.22",
+     "char": "ss_dudi",
+     "text": "אבא."
+    },
+    {
+     "id": "ss_station.23",
+     "char": "ss_dudi",
+     "text": "הוא יוצא כשאני ישן וחוזר כשאני ישן. כבר תשעה ימים. אז חשבתי שאחד מאיתנו צריך להיות ער במקום של השני."
+    },
+    {
+     "id": "ss_station.24",
+     "char": "rivi",
+     "text": "יוסף, אימא שלו על הקו. היא רוצה רק לשמוע אותו.",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_station.25",
+     "char": "ss_dudi",
+     "text": "אימא? אני עם יוסף. הוא לא גבוה, אבל הוא בסדר."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט: לחכות או לנסוע הביתה",
+   "q": "הרכבת של אבא מגיעה בשש עשרים וחמש.",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "wait",
+     "label": "מחכים איתו לרכבת",
+     "lines": [
+      {
+       "id": "ss_station.26",
+       "char": "yosef",
+       "text": "הגעת עד הסוף. חבל לפספס את הסוף."
+      }
+     ]
+    },
+    {
+     "id": "home",
+     "label": "נוסעים הביתה, אימא מחכה",
+     "lines": [
+      {
+       "id": "ss_station.27",
+       "char": "yosef",
+       "text": "אימא ערה. וגם אבא יהיה ער, אני אדאג לזה."
+      },
+      {
+       "id": "ss_station.28",
+       "char": "ss_dudi",
+       "text": "איך?"
+      },
+      {
+       "id": "ss_station.29",
+       "char": "yosef",
+       "text": "יש לי את ריבי."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "train",
+   "if": "choice=wait",
+   "type": "ss_train",
+   "hint": "חכה עם דודי לרכבת",
+   "station": "st_sports",
+   "at": {
+    "x": 2668,
+    "z": 3060,
+    "h": 4.4,
+    "label": "תחנת היכל התערוכות"
+   },
+   "who": [
+    "ss_dudi"
+   ],
+   "tod": 18.4,
+   "lines": [
+    {
+     "id": "ss_station.30",
+     "char": "ss_dudi",
+     "text": "שתי צפירות זה הוא. צפירה אחת זה סתם מישהו."
+    }
+   ]
+  },
+  {
+   "id": "dad",
+   "if": "choice=wait",
+   "type": "talk",
+   "hint": "הרכבת הגיעה",
+   "kind": "scene",
+   "talkR": 12,
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_dudi",
+      "to": [
+       -0.8,
+       1.4
+      ],
+      "look": "ss_itzik"
+     },
+     {
+      "char": "ss_itzik",
+      "from": [
+       7,
+       3
+      ],
+      "to": [
+       0.9,
+       1.6
+      ],
+      "look": "ss_dudi"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.4
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2.4
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_station.31",
+     "char": "ss_itzik",
+     "text": "דודי?! מה אתה… איך…"
+    },
+    {
+     "id": "ss_station.32",
+     "char": "ss_dudi",
+     "text": "אבא. אתה ער."
+    },
+    {
+     "id": "ss_station.33",
+     "char": "ss_itzik",
+     "text": "…גם אתה."
+    },
+    {
+     "id": "ss_station.34",
+     "char": "ss_itzik",
+     "text": "יוסף, נכון? אני צריך להחזיר רכבת למוסך. עשרים דקות, לאט, בחושך, עם כל האורות."
+    },
+    {
+     "id": "ss_station.35",
+     "char": "ss_dudi",
+     "text": "יש שם מקום לשניים?"
+    },
+    {
+     "id": "ss_station.36",
+     "char": "ss_itzik",
+     "text": "תמיד היה."
+    }
+   ]
+  },
+  {
+   "id": "ride",
+   "if": "choice=home",
+   "type": "deliver",
+   "hint": "הסע את דודי הביתה, בשקט",
+   "pickup": {
+    "x": 2668,
+    "z": 3060,
+    "h": 4.4,
+    "label": "תחנת היכל התערוכות"
+   },
+   "dropoff": {
+    "x": 3275.6,
+    "z": 2362,
+    "label": "הבית של דודי, בפרברים"
+   },
+   "cargo": "passenger",
+   "radius": 16,
+   "onPickup": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_station.37",
+      "char": "ss_dudi",
+      "text": "אני לא אירדם. אני רק אומר מראש."
+     }
+    ]
+   },
+   "sayAt": [
+    {
+     "at": 0.2,
+     "lines": [
+      {
+       "id": "ss_station.38",
+       "char": "ss_dudi",
+       "text": "אני לא ישן. אני רק… סוגר… עיניים."
+      }
+     ]
+    },
+    {
+     "at": 0.45,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_station.39",
+       "char": "yosef",
+       "text": "ריבי. אני צריך מישהו שיחליף נהג רכבת לעשרים דקות.",
+       "note": "בלחש"
+      },
+      {
+       "id": "ss_station.40",
+       "char": "rivi",
+       "text": "מצאתי. אל תשאל מה הבטחתי לו.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "doord",
+   "type": "drive_to",
+   "hint": "מישהו מחכה ליד הבית",
+   "at": {
+    "x": 3275.6,
+    "z": 2362,
+    "label": "הבית של דודי, בפרברים"
+   },
+   "radius": 14,
+   "if": "choice=home"
+  },
+  {
+   "id": "door",
+   "type": "talk",
+   "hint": "מישהו מחכה ליד הבית",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_itzik",
+      "to": [
+       0.9,
+       1.6
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_dudi",
+      "to": [
+       -0.8,
+       1.4
+      ],
+      "look": "ss_itzik"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2.4
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_station.41",
+     "char": "ss_itzik",
+     "text": "הוא ישן?"
+    },
+    {
+     "id": "ss_station.42",
+     "char": "yosef",
+     "text": "הפעם באמת."
+    },
+    {
+     "id": "ss_station.43",
+     "char": "ss_itzik",
+     "text": "תשעה ימים אני רואה אותו רק ככה. חבל להעיר."
+    },
+    {
+     "id": "ss_station.44",
+     "char": "yosef",
+     "text": "הוא נסע חצי עיר בשביל זה."
+    },
+    {
+     "id": "ss_station.45",
+     "char": "ss_dudi",
+     "text": "אבא. אתה ער."
+    },
+    {
+     "id": "ss_station.46",
+     "char": "ss_itzik",
+     "text": "גם אתה. בוא. ארוחת ערב, בערב. כמו אנשים."
+    }
+   ],
+   "if": "choice=home"
+  }
+ ],
+ "reward": {
+  "money": 550
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 25,
+   "lines": [
+    {
+     "id": "ss_station.47",
+     "char": "mordechai",
+     "text": "הודעה מהרכבת: מהיום, נהג אחד צופר פעמיים כשהוא נכנס לתחנה האחרונה. זאת לא תקלה. זה \"לילה טוב\".",
+     "note": "בשידור"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "bench",
+   "prop": {
+    "kind": "kids_bench"
+   },
+   "at": {
+    "x": 2664,
+    "z": 3063,
+    "h": 1.6
+   },
+   "solid": [
+    1.4,
+    0.5
+   ],
+   "if": "done"
+  },
+  {
+   "id": "drawA",
+   "prop": {
+    "kind": "chalk_drawing",
+    "text": "אבא ואני"
+   },
+   "at": {
+    "x": 2664.2,
+    "z": 3066,
+    "h": 1.6
+   },
+   "solid": [
+    1.4,
+    0.3
+   ],
+   "if": [
+    "done",
+    "choice=wait"
+   ]
+  },
+  {
+   "id": "drawB",
+   "prop": {
+    "kind": "chalk_drawing",
+    "drawing": "house",
+    "text": "אבא בבית"
+   },
+   "at": {
+    "x": 2664.2,
+    "z": 3066,
+    "h": 1.6
+   },
+   "solid": [
+    1.4,
+    0.3
+   ],
+   "if": [
+    "done",
+    "choice=home"
+   ]
+  },
+  {
+   "id": "horn",
+   "code": "two_horns",
+   "at": {
+    "x": 2716.9,
+    "z": 3057.8
+   },
+   "if": "done"
+  },
+  {
+   "id": "dudi",
+   "npc": "ss_dudi",
+   "at": {
+    "x": 2664.6,
+    "z": 3060.8,
+    "h": 1.6
+   },
+   "if": [
+    "done",
+    "@now:evening"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_station.48",
+     "char": "ss_dudi",
+     "text": "אני לא הלכתי לאיבוד. אני מחכה. יש הבדל."
+    }
+   ]
+  }
+ ]
+}

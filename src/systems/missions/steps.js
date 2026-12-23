@@ -148,8 +148,9 @@ const deliver = {
     st.person = s.cargo === 'passenger' || s.cargo === 'patient';
     if (s.weather) E.weather(s.weather);
     if (st.tow && st.pick) {
-      const role = M.id === 'm04' ? 'radio_van' : 'broken_car';
+      const role = s.car || (M.id === 'm04' ? 'radio_van' : 'broken_car');
       st.towVid = E.spawnNpc(M, role, E.shoulder(st.pick, 2), { driver: 'none' });
+      if (s.car && st.towVid) M.vehicles[s.car] = st.towVid; // סיפור צד: הרכב הנגרר ממשיך לשלבים הבאים
     }
     // נוסע / מטופל אמיתי: מחכה על המדרכה, נכנס לרכב, יושב בו ויוצא ביעד (jobs/riders_story.js)
     if (st.person) storyRiders.enter(M, s, st, E);

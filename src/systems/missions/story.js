@@ -27,6 +27,10 @@ export const ROLES = {
   // m24: הג׳יפ של הדייגים באי ("המפתחות בפנים") — מחכה ליד נמל הדייגים, ובו רודפים אחרי גדעון מהמגדלור
   police_block: { types: ['police', 'sedan'], name: 'ניידת במחסום' },
   works_truck: { types: ['truck'], name: 'משאית עבודות', color: 0xf2a33a }, // m28: "עבודות בגשר, נתיב אחד"
+  // סיפורי הצד (sidestories/act_side_b.js)
+  bus5: { types: ['bus'], name: 'האוטובוס של קו 5', color: 0x2f6fb0 },
+  gemach_van: { types: ['minivan', 'van'], name: 'הרכב של הגמ"ח', color: 0x5f7f9a },
+  gideon_red: { types: ['luxury', 'sedan'], name: 'הרכב האדום של גדעון', color: 0xc8102e, livery: 'mega_motors' },
   island_jeep: { types: ['island_jeep', 'jeep', 'suv'], name: 'הג׳יפ של הנמל', color: 0x4f6b3a },
 };
 

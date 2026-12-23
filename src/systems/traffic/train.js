@@ -273,7 +273,18 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   const update0 = update, place0 = place;
   function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt, focus); }
   function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
+  // סיפור צד ("התחנה האחרונה"): רכבת שאף אחד לא רואה מקבלת מקום לפני התחנה, כדי שלא יחכו לה שש דקות. מחזיר תוך כמה שניות תגיע (בערך)
+  function call(id, dist = 420) {
+    const i = stations.findIndex((q) => q.id === id), st = stations[i]; if (i < 0) return 0;
+    const left = (T) => { const d = T.dir > 0 ? P.wrap(st.s - T.s) : P.wrap(T.s - st.s); return d; };
+    const near1 = trains.find((T) => T.next === i && left(T) < dist + 200); if (near1) return left(near1) / 12;
+    const c = {}, far = (T) => { P.at(T.s, c); return (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2; };
+    const T = trains.slice().sort((a, b) => far(b) - far(a))[0];
+    T.s = P.wrap(st.s - T.dir * dist); T.v = 10; T.dwell = 0; T.at = null; T.door = 0; T.next = i; T.waitFor = null; showNext(T);
+    return dist / 12;
+  }
   return {
+    call,
     trains, stations, path: P, freight, near,
     update: updateAll, place: placeAll,
     count: () => trains.length,
