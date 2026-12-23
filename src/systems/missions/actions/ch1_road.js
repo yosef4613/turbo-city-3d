@@ -151,14 +151,15 @@ export const HOOKS = {
       forkTick(R, M, E, p);
       const busy = R.live && (R.live.saw || (R.live.near ?? 0) < 130);
       const still = p.kmh < 12;
-      if ((E.api('police').wanted() || 0) > 0) return null;
+      const cops = E.api('police').wanted() || 0; // כוכב אחד (שריטה בניידת) לא משתיק את הנסיעה; מרדף אמיתי כן
+      if (cops > 1) return null;
       if (talking || busy || (still && R.quiet < STILL)) { jamTick(R, M, E, p, step, true); return null; }
       const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = R.spec.gap || LULL;
       for (const x of R.beats) {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
-        if (still && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים
+        if ((still || cops) && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים, ובלי משטרה מאחור
         if (!fits(b, E, M)) continue;
         const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
         if (!due) break; // לפי הסדר
