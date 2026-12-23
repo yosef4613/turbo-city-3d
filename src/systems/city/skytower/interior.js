@@ -2,18 +2,19 @@
 // נטען בייבוא דינמי רק בכניסה הראשונה (קבוצה משלו ב-vite.config.js — 'skytower-in').
 // הפנים נבנים במקום האמיתי — בתוך המגדל, בגובה האמיתי — ובשכבה הרגילה של העיר: מעטפת המגדל חד־צדדית (פונה החוצה),
 // כך שמבפנים רואים את העיר האמיתית מבעד לזכוכית (בקומת התצפית — 272 מ' מעל הקרקע, ברמות הפירוט הרחוקות של העיר).
+// העיצוב (r4-gfx-inside2): הגאומטריה, האור האפוי והתוכן — interior_props.js (נתונים טהורים), השלטים — interior_signs.js,
+// החיבור לרשתות ולחומרים ותא המעלית — interior_link.js. כאן רק הבקר; השורות של העיצוב מסומנות interior_surf.
 //   הלובי (קומת הכניסה): תוכנית ה-Y של הבסיס, תקרה של 10.5 מ', דלפק כרטיסים ומודיעין, תערוכה על בניית המגדל (דגם
 //   ולוחות), חנות מזכרות, ספסלים, ומבואת המעליות בליבה. אנשים: מבקרים (גברים, בחורים, ילדים), עובדים ומאבטח.
-//   המעלית: F ליד הדלת → הדלתות נסגרות, מונה קומות וגובה (12 שנ', F — לדלג), צליל, והדלתות נפתחות למעלה.
+//   המעלית: תא זכוכית — F ליד הדלת → הדלתות נסגרות, מונה קומות וגובה (12 שנ', F — לדלג), התא עולה בתוך המגדל והעיר מתרחקת
+//   מבעד לזכוכית, צליל, והדלתות נפתחות למעלה.
 //   קומת התצפית: זכוכית מהרצפה עד התקרה מסביב, 3 טלסקופים (F — מבט מוגדל), שלטי כיוון עם מרחקים למקומות אמיתיים,
 //   מפת העיר, קפה קטן וספסלים.
 // הכלים: ההולך והאנשים של הטרמינל (city/airport/terminal), מסך המעבר, ומצלמת הפנים המשותפת (רואים את יוסף מאחור).
 import * as THREE from 'three';
-import { Geo, col } from '../geo.js';
-import { K } from '../materials.js';
 import { offsetRing } from '../buildings.js';
-import { FONT } from '../brands.js';
-import { SKY, toWorld, yOutline, wingLengths, tierY, wingDir } from './layout.js';
+import { makeFloor } from './interior_props.js';
+import { makeAtlas, materials, buildFloor, attach, doorSurf, signsGeometry, createCab } from './interior_link.js';
 import { createWalker } from '../airport/terminal/walker.js';
 import { createPeople } from '../airport/terminal/people.js';
 import { showOverlay } from '../airport/terminal/overlay.js';
@@ -21,12 +22,9 @@ import { createInteriorView } from '../../../shared/interior_cam.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 
 export const TICKET = 45;            // מחיר הכרטיס לתצפית (₪)
-export const DECK_TIER = 23;          // קומת התצפית — בתוך הנסיגה ה-23 (272 מ')
 const LIFT_S = 12;                    // משך הנסיעה במעלית
-const CORE_R = 3.6;                   // רדיוס הליבה (המעליות)
 const POOL = { high: { staff: 4, guard: 1, pax: 12, kid: 4 }, low: { staff: 3, guard: 1, pax: 8, kid: 3 } };
 
-const ringArea = (r) => { let s = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 function inPoly(x, z, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -36,282 +34,7 @@ function inPoly(x, z, poly) {
   return inside;
 }
 
-// ---------- התוכנית של קומה (מקומי: ראשית במרכז המגדל, צירים של העולם) ----------
-function makeFloor(kind, G0) {
-  const [cx, cz] = toWorld(SKY.T[0], SKY.T[1]);
-  const Ls = wingLengths();
-  const L = kind === 'deck' ? Ls[DECK_TIER] : Ls[0];
-  const y = kind === 'deck' ? G0 + 0.05 + tierY(DECK_TIER) + 0.3 : G0 + 0.2;
-  const H = kind === 'deck' ? 5.4 : 10.5;
-  // מקומי מ-(dv, ds) יחסית למרכז המגדל
-  const P = (dv, ds) => { const w = toWorld(SKY.T[0] + dv, SKY.T[1] + ds); return [w[0] - cx, w[1] - cz]; };
-  let outline = yOutline(L).map((p) => { const w = toWorld(p[0], p[1]); return [w[0] - cx, w[1] - cz]; });
-  if (ringArea(outline) < 0) outline = outline.reverse();
-  const glass = offsetRing(outline, -0.25), walk = offsetRing(outline, -0.6);
-  // כיוון כנף i (מקומי של העולם) ונקודה לאורכה
-  const wing = (i, u, side = 0) => { const [dv, ds] = wingDir(i); return P(dv * u - ds * side, ds * u + dv * side); };
-  const wingYaw = (i) => { const a = wing(i, 1), o = P(0, 0); return Math.atan2(a[0] - o[0], -(a[1] - o[1])); };
-  // הליבה: משושה, פאה ישרה פונה דרומה (אל הכניסה)
-  const sDir = P(0, 1); const sl = Math.hypot(sDir[0], sDir[1]); const sx = sDir[0] / sl, sz = sDir[1] / sl;
-  const core = [];
-  for (let k = 0; k < 6; k++) { const a = Math.atan2(sz, sx) + Math.PI / 6 + (k * Math.PI) / 3; core.push([Math.cos(a) * CORE_R, Math.sin(a) * CORE_R]); }
-  const ap = CORE_R * Math.cos(Math.PI / 6);
-  const liftDoor = [sx * ap, sz * ap], liftOut = [sx * (ap + 1.6), sz * (ap + 1.6)], cab = [sx * (ap - 1.4), sz * (ap - 1.4)];
-  const yawSouth = Math.atan2(sx, -sz), yawNorth = yawSouth + Math.PI;
-  return { kind, cx, cz, y, H, L, P, outline, glass, walk, wing, wingYaw, core, ap, liftDoor, liftOut, cab, sx, sz, yawSouth, yawNorth,
-    entry: P(0, 6.4), exitDoor: P(0, 7.3) };
-}
-
-// ---------- אטלס השלטים (קנבס אחד) ----------
-function makeAtlas() {
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 2048;
-  const g = c.getContext('2d');
-  const cells = [];
-  let x = 0, y = 0, rowH = 0;
-  const cell = (w, h, draw) => {
-    if (x + w > 2048) { x = 0; y += rowH + 4; rowH = 0; }
-    g.save(); g.translate(x, y); draw(g, w, h); g.restore();
-    const r = { u0: x / 2048, v0: 1 - (y + h) / 2048, u1: (x + w) / 2048, v1: 1 - y / 2048 };
-    cells.push(r); x += w + 4; rowH = Math.max(rowH, h);
-    return r;
-  };
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return { g, cell, tex };
-}
-const T = (g, w, h, title, sub, bg = '#0d2233', fg = '#F3F7FA', acc = '#FFD98A') => {
-  g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = acc; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-  g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `900 ${Math.round(h * (sub ? 0.36 : 0.5))}px ${FONT}`; g.fillStyle = fg; g.fillText(title, w / 2, sub ? h * 0.36 : h / 2 + 2);
-  if (sub) { g.font = `700 ${Math.round(h * 0.2)}px ${FONT}`; g.fillStyle = acc; g.fillText(sub, w / 2, h * 0.74); }
-};
-
-// ---------- בניית קומה ----------
-function buildFloor(F, world, atlas, quality) {
-  const g = new Geo(16384), gl = new Geo(4096), lit = new Geo(4096);
-  const signs = [];
-  const segs = [], boxes = [], spots = [], actions = [];
-  const box = (x, z, w, d, h, yaw, c, y0 = 0, opts = {}) => g.box(x, y0, z, w, d, h, -yaw, col(c), [K.PLAIN, 0, 3, 0], opts);
-  const solid = (x, z, w, d, yaw, h = 1.2) => boxes.push({ x, z, hw: (Math.abs(Math.cos(yaw)) * w + Math.abs(Math.sin(yaw)) * d) / 2, hd: (Math.abs(Math.sin(yaw)) * w + Math.abs(Math.cos(yaw)) * d) / 2, top: h });
-  const H = F.H, deck = F.kind === 'deck';
-  // רצפה: אבן מלוטשת בשני גוונים (טבעות), ותקרה
-  const floorA = col(deck ? '#2B3138' : '#E8E1D3'), floorB = col(deck ? '#3A424B' : '#CFC4AE'), ceil = col(deck ? '#1E2329' : '#F2EFE8');
-  for (const [ring, c, yy] of [[F.glass, floorA, 0], [offsetRing(F.glass, -2.2), floorB, 0.012], [offsetRing(F.glass, -2.6), floorA, 0.02]]) {
-    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; g.tri([0, yy, 0], [b[0], yy, b[1]], [a[0], yy, a[1]], [0, 1, 0], c, [0, 0], [0, 0], [0, 0], [K.PLAIN, 0, 3, 0]); }
-  }
-  for (let i = 0; i < F.glass.length; i++) { const a = F.glass[i], b = F.glass[(i + 1) % F.glass.length]; g.tri([0, H, 0], [a[0], H, a[1]], [b[0], H, b[1]], [0, -1, 0], ceil, [0, 0], [0, 0], [0, 0], [K.PLAIN, 0, 3, 0]); }
-  // תאורת תקרה: טבעת אור לאורך הזכוכית ופסים לאורך הכנפיים
-  const lr = offsetRing(F.glass, -1.2);
-  for (let i = 0; i < lr.length; i++) { const a = lr[i], b = lr[(i + 1) % lr.length]; lit.beam(a[0], H - 0.08, a[1], b[0], H - 0.08, b[1], 0.35, col(deck ? '#9FC7FF' : '#FFF1D6'), [K.PLAIN, 0, 3, 0]); }
-  for (let i = 0; i < 3; i++) { const a = F.wing(i, CORE_R + 1), b = F.wing(i, F.L[i] - 4); lit.beam(a[0], H - 0.06, a[1], b[0], H - 0.06, b[1], 0.6, col('#FFF6E4'), [K.PLAIN, 0, 3, 0]); }
-  // זכוכית מהרצפה עד התקרה + עמודונים (כל 1.55 מ', כמו הסנפירים בחוץ) + אדן
-  for (let i = 0; i < F.glass.length; i++) {
-    const a = F.glass[i], b = F.glass[(i + 1) % F.glass.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    gl.quadAuto([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], col('#BFD8E8'), [K.PLAIN, 0, 3, 0]);
-    const n = Math.max(1, Math.round(L / 1.55));
-    for (let k = 0; k < n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; g.box(x, 0, z, 0.09, 0.09, H, 0, col('#C9CED3'), [K.PLAIN, 0, 3, 0]); }
-    g.beam(a[0], 0.15, a[1], b[0], 0.15, b[1], 0.3, col('#B9BEC3'), [K.PLAIN, 0, 3, 0]);
-    if (!deck) g.beam(a[0], 4.6, a[1], b[0], 4.6, b[1], 0.12, col('#C9CED3'), [K.PLAIN, 0, 3, 0]);
-  }
-  // הליבה (המעליות): קירות אבן כהה, פס אור, ודלת מעלית בפאה הדרומית
-  const coreC = col(deck ? '#4A4036' : '#6B5B48');
-  for (let k = 0; k < 6; k++) {
-    const a = F.core[k], b = F.core[(k + 1) % 6];
-    g.quadAuto([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], H, a[1]], [b[0], H, b[1]], coreC, [K.PLAIN, 0, 3, 0]);
-    g.quadAuto([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], col('#D9D2C3'), [K.PLAIN, 0, 3, 0]); // בתוך התא
-    lit.beam(a[0] * 1.01, 3.2, a[1] * 1.01, b[0] * 1.01, 3.2, b[1] * 1.01, 0.1, col('#FFD98A'), [K.PLAIN, 0, 3, 0]);
-  }
-  const [dx, dz] = F.liftDoor, yawS = F.yawSouth;
-  box(dx * 1.03, dz * 1.03, 2.8, 0.12, 3.0, yawS, '#C9B27A');              // משקוף זהוב
-  const disp = atlas.cell(256, 96, (x2, w, h) => { x2.fillStyle = '#0a0f14'; x2.fillRect(0, 0, w, h); x2.font = `800 54px ${FONT}`; x2.fillStyle = '#FFB547'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.direction = 'ltr'; x2.fillText(deck ? '148 ▼' : 'G ▲', w / 2, h / 2 + 3); });
-  signs.push({ r: disp, x: dx * 1.08, z: dz * 1.08, y: 3.35, w: 1.1, h: 0.42, yaw: yawS });
-  actions.push({ id: 'lift', x: F.liftOut[0], z: F.liftOut[1], r: 2.2, text: deck ? 'מעלית — לרדת ללובי' : 'מעלית מהירה — לעלות לתצפית', sub: deck ? 'קומה 148 → G' : `כרטיס ₪${TICKET} · 12 שניות` });
-  // ספסלים: לאורך הכנפיים, ליד הזכוכית
-  const bench = (x, z, yaw) => {
-    box(x, z, 2.2, 0.6, 0.45, yaw, '#8A6A4A'); solid(x, z, 2.2, 0.6, yaw, 0.45);
-    spots.push({ kind: 'sit', x, z, yaw: yaw + Math.PI, tag: 'bench' });
-  };
-  for (let i = 0; i < 3; i++) {
-    const L = F.L[i], u = Math.min(L - 6, deck ? L * 0.55 : 18);
-    const [dv, ds] = wingDir(i);
-    for (const side of [-1, 1]) { const p = F.wing(i, u, side * (SKY.W / 2 - 1.9)); bench(p[0], p[1], F.wingYaw(i) + Math.PI / 2 * side); }
-    void dv; void ds;
-  }
-  if (!deck) buildLobby(F, world, atlas, { g, gl, lit, signs, boxes, spots, actions, box, solid });
-  else buildDeck(F, world, atlas, { g, gl, lit, signs, boxes, spots, actions, box, solid });
-  // מבקרים שעומדים ליד הזכוכית ומשוטטים
-  for (let i = 0; i < 3; i++) {
-    const L = F.L[i];
-    const p = F.wing(i, L - (deck ? 4.2 : 6), 0); spots.push({ kind: 'stand', x: p[0], z: p[1], yaw: F.wingYaw(i) });
-    const q = F.wing(i, Math.max(CORE_R + 3, L * 0.45), 1.6); spots.push({ kind: deck ? 'stand' : 'walk', x: q[0], z: q[1], yaw: F.wingYaw(i), sp: 0.9 });
-    const k2 = F.wing(i, L - (deck ? 6 : 9), -2); spots.push({ kind: i === 0 ? 'kid' : 'stand', x: k2[0], z: k2[1], yaw: F.wingYaw(i) + 0.6 });
-  }
-  if (quality === 'low') spots.splice(10);
-  // הגאומטריה
-  const mainGeo = g.build(), glassGeo = gl.build(), litGeo = lit.build();
-  return { mainGeo, glassGeo, litGeo, signs, colliders: { segs, boxes }, spots, actions };
-}
-
-function buildLobby(F, world, atlas, o) {
-  const { g, lit, signs, spots, actions, box, solid } = o;
-  // דלפק הכרטיסים והמודיעין — בכנף הדרום־מזרחית, ליד הכניסה
-  const dp = F.wing(2, 10.5, 0), dy = F.wingYaw(2);
-  box(dp[0], dp[1], 5.2, 1.1, 1.1, dy + Math.PI / 2, '#3B2F25'); box(dp[0], dp[1], 5.4, 1.3, 0.08, dy + Math.PI / 2, '#E8E1D3', 1.1);
-  lit.box(dp[0], 1.02, dp[1], 5.0, 1.12, 0.05, -(dy + Math.PI / 2), col('#FFD98A'), [K.PLAIN, 0, 3, 0]);
-  solid(dp[0], dp[1], 5.4, 1.4, dy + Math.PI / 2, 1.2);
-  const behind = F.wing(2, 11.9, 0);
-  spots.push({ kind: 'worker', x: behind[0], z: behind[1], yaw: dy + Math.PI, role: 'staff' });
-  const front = F.wing(2, 8.9, 0);
-  actions.push({ id: 'desk', x: front[0], z: front[1], r: 2.4, text: 'דלפק כרטיסים ומודיעין', sub: `כרטיס לתצפית ₪${TICKET}` });
-  signs.push({ r: atlas.cell(512, 128, (x2, w, h) => T(x2, w, h, 'כרטיסים · מודיעין', 'תצפית קומה 148')), x: behind[0], z: behind[1], y: 3.4, w: 3.2, h: 0.8, yaw: dy + Math.PI });
-  // חנות המזכרות — בכנף הדרום־מערבית
-  const sp = F.wing(1, 14, 0), sy = F.wingYaw(1);
-  for (const side of [-1, 1]) {
-    const p = F.wing(1, 16.5, side * 3.6); box(p[0], p[1], 4.5, 0.6, 2.2, sy, '#EDE6D8'); solid(p[0], p[1], 4.5, 0.7, sy, 2.2);
-    for (let k = 0; k < 3; k++) { const c = ['#C8312B', '#1F5FD1', '#F5B700', '#2E9E6A'][(k + (side > 0 ? 1 : 0)) % 4]; const q = F.wing(1, 15 + k * 1.4, side * 3.25); box(q[0], q[1], 0.5, 0.25, 0.35, sy, c, 0.75 + k * 0.45); }
-  }
-  box(sp[0], sp[1], 3.0, 1.0, 1.0, sy + Math.PI / 2, '#F2EFE8'); solid(sp[0], sp[1], 3.0, 1.1, sy + Math.PI / 2, 1.0);
-  const sw = F.wing(1, 15.2, 0); spots.push({ kind: 'worker', x: sw[0], z: sw[1], yaw: sy + Math.PI, role: 'staff' });
-  const sf = F.wing(1, 12.6, 0);
-  actions.push({ id: 'shop', x: sf[0], z: sf[1], r: 2.2, text: 'חנות המזכרות', sub: 'דגמים, גלויות, כובעים' });
-  signs.push({ r: atlas.cell(512, 128, (x2, w, h) => T(x2, w, h, 'מזכרות', null, '#5A1A2E', '#FFF', '#FFD98A')), x: sw[0], z: sw[1], y: 3.2, w: 2.6, h: 0.65, yaw: sy + Math.PI });
-  // התערוכה — בכנף הצפונית: דגם המגדל על במה עגולה ולוחות מידע
-  const mp = F.wing(0, 15, 0), my = F.wingYaw(0);
-  g.cyl(mp[0], 0, mp[1], 1.8, 1.8, 0.7, 20, col('#2F3540'), [K.PLAIN, 0, 3, 0], { topCol: col('#E8E1D3') });
-  lit.cyl(mp[0], 0.66, mp[1], 1.82, 1.82, 0.06, 20, col('#9FC7FF'), [K.PLAIN, 0, 3, 0], { noTop: true });
-  solid(mp[0], mp[1], 3.8, 3.8, 0, 0.7);
-  // הדגם: שלושה גלילים לכנפיים בגבהים מדורגים + ליבה וצריח (1:100)
-  const s = 0.01, ML = SKY.L0 * s * 3.2;
-  for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) {
-    const [dv, ds] = wingDir(i); const r = ML * (1 - k / 7), hh = (SKY.Hb * s) * 1.0;
-    const p = F.P(0, 0), q = F.P(dv * r * 0.5, ds * r * 0.5);
-    g.cyl(mp[0] + (q[0] - p[0]), 0.7 + (hh * k) / 6, mp[1] + (q[1] - p[1]), 0.32 * (1 - k / 8), 0.3 * (1 - k / 8), hh / 6, 8, col('#A9C0D3'), [K.PLAIN, 0, 3, 0]);
-  }
-  g.cyl(mp[0], 0.7, mp[1], 0.45, 0.2, SKY.Hb * s + 0.6, 10, col('#B8CCDC'), [K.PLAIN, 0, 3, 0]);
-  g.cyl(mp[0], 0.7 + SKY.Hb * s + 0.6, mp[1], 0.12, 0.01, 1.4, 6, col('#E8ECEF'), [K.PLAIN, 0, 3, 0]);
-  const look = F.wing(0, 12.4, 0);
-  actions.push({ id: 'model', x: look[0], z: look[1], r: 2.4, text: 'דגם המגדל', sub: '484 מטר · 27 נסיגות' });
-  spots.push({ kind: 'kid', x: F.wing(0, 13, 1.8)[0], z: F.wing(0, 13, 1.8)[1], yaw: my + Math.PI + 0.4 }, { kind: 'stand', x: F.wing(0, 13, -2)[0], z: F.wing(0, 13, -2)[1], yaw: my + Math.PI - 0.5 });
-  const facts = [['484 מטר', 'הגובה עם הצריח'], ['27 נסיגות', 'בספירלה כלפי מעלה'], ['3 כנפיים', 'סביב ליבה אחת'], ['12 שניות', 'במעלית לקומה 148']];
-  facts.forEach(([a, b], k) => {
-    const side = k % 2 ? 1 : -1, u = 11 + Math.floor(k / 2) * 6;
-    const p = F.wing(0, u, side * (SKY.W / 2 - 1.3)), c0 = F.wing(0, u, 0);
-    const fy = Math.atan2(c0[0] - p[0], -(c0[1] - p[1])); // הלוח פונה אל מרכז הכנף (אל המעבר)
-    for (const k2 of [-0.8, 0.8]) g.box(p[0] + Math.cos(fy) * k2, 0, p[1] + Math.sin(fy) * k2, 0.08, 0.08, 0.9, 0, col('#2B2F33'), [K.PLAIN, 0, 3, 0]);
-    signs.push({ r: atlas.cell(384, 448, (x2, w, h) => { x2.fillStyle = '#12293a'; x2.fillRect(0, 0, w, h); x2.strokeStyle = '#9EC9E8'; x2.lineWidth = 5; x2.strokeRect(6, 6, w - 12, h - 12); x2.direction = 'rtl'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.font = `900 64px ${FONT}`; x2.fillStyle = '#FFE6A6'; x2.fillText(a, w / 2, h * 0.38); x2.font = `700 34px ${FONT}`; x2.fillStyle = '#E8F1F6'; x2.fillText(b, w / 2, h * 0.62); }),
-      x: p[0], z: p[1], y: 0.9, w: 1.8, h: 2.1, yaw: fy });
-  });
-  // מאבטח בכניסה, ושלט גדול מעל המעליות
-  const gp = F.P(2.6, 5.4); spots.push({ kind: 'worker', x: gp[0], z: gp[1], yaw: F.yawNorth + 0.5, role: 'guard' });
-  actions.push({ id: 'exit', x: F.exitDoor[0], z: F.exitDoor[1], r: 1.8, text: 'לצאת לכיכר', sub: 'אגם המזרקות' });
-  signs.push({ r: atlas.cell(768, 160, (x2, w, h) => T(x2, w, h, 'מגדל הרקיע', 'ברוכים הבאים')), x: F.liftDoor[0] * 1.04, z: F.liftDoor[1] * 1.04, y: 6.0, w: 5.2, h: 1.08, yaw: F.yawSouth });
-}
-
-function buildDeck(F, world, atlas, o) {
-  const { g, lit, signs, spots, actions, box, solid } = o;
-  // הטלסקופים — בקצה כל כנף, מול הזכוכית
-  const [cx, cz] = [F.cx, F.cz];
-  const poi = (id) => (world.poi || []).find((p) => p.id === id);
-  for (let i = 0; i < 3; i++) {
-    const L = F.L[i], d = SKY.W * SKY.nose, p = F.wing(i, L - d - 0.6, 0), yaw = F.wingYaw(i);
-    g.cyl(p[0], 0, p[1], 0.12, 0.08, 1.1, 8, col('#2B2F33'), [K.PLAIN, 0, 3, 0]);
-    g.box(p[0] + Math.sin(yaw) * 0.15, 1.1, p[1] - Math.cos(yaw) * 0.15, 0.22, 0.6, 0.22, -yaw, col('#C8A043'), [K.PLAIN, 0, 3, 0]);
-    g.cyl(p[0], 0, p[1], 0.4, 0.4, 0.06, 10, col('#2B2F33'), [K.PLAIN, 0, 3, 0]);
-    solid(p[0], p[1], 0.6, 0.6, 0, 1.2);
-    const st = F.wing(i, L - d - 1.7, 0);
-    actions.push({ id: 'scope' + i, x: st[0], z: st[1], r: 1.5, text: 'טלסקופ — מבט מוגדל', sub: 'חצים — לכוון · F — לסיים', yaw });
-    // שלט כיוון: המקומות שבגזרה של הכנף, עם המרחק
-    const list = [['port_gate', 'הנמל'], ['airport_terminal', 'שדה התעופה'], ['lighthouse', 'המגדלור'], ['mall', 'הקניון'], ['garage_turbo', 'המוסך של טורבו'], ['city_square', 'כיכר העיר'], ['hills_lookout', 'התצפית בגבעות'], ['twin_towers', 'מגדלי התאומים'], ['sail_hotel', 'מלון המפרש'], ['island_harbor', 'נמל הדייגים']];
-    const home = (world.poi || []).find((q) => q.id === 'player_home');
-    if (home) list.push(['player_home', 'הבית']);
-    const mine = [];
-    for (const [id, name] of list) {
-      const q = id === 'player_home' ? home : poi(id); if (!q) continue;
-      const a = Math.atan2(q.x - cx, -(q.z - cz));
-      let da = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw));
-      if (Math.abs(da) <= Math.PI / 3 + 1e-6) mine.push([name, Math.hypot(q.x - cx, q.z - cz), da]);
-    }
-    mine.sort((a, b) => a[2] - b[2]);
-    const lines = mine.slice(0, 5);
-    const sg = F.wing(i, L - d - 2.4, 0);
-    const r = atlas.cell(512, 96 + lines.length * 64, (x2, w, h) => {
-      x2.fillStyle = '#0d1b26'; x2.fillRect(0, 0, w, h); x2.fillStyle = '#C8A043'; x2.fillRect(0, 0, w, 10);
-      x2.direction = 'rtl'; x2.textBaseline = 'middle';
-      x2.font = `800 40px ${FONT}`; x2.fillStyle = '#FFD98A'; x2.textAlign = 'center'; x2.fillText('מה רואים מכאן', w / 2, 52);
-      lines.forEach(([n, dist, da], k) => {
-        const yy = 116 + k * 64;
-        x2.textAlign = 'right'; x2.font = `700 36px ${FONT}`; x2.fillStyle = '#F3F7FA'; x2.fillText((da < -0.15 ? '◄ ' : da > 0.15 ? '► ' : '▲ ') + n, w - 24, yy);
-        x2.textAlign = 'left'; x2.fillStyle = '#9EC9E8'; x2.direction = 'ltr'; x2.fillText(dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m', 24, yy); x2.direction = 'rtl';
-      });
-    });
-    const hh = (96 + lines.length * 64) / 512 * 1.6;
-    box(sg[0], sg[1], 0.08, 0.08, 1.35, yaw, '#2B2F33');
-    signs.push({ r, x: sg[0] - Math.sin(yaw) * 0.05, z: sg[1] + Math.cos(yaw) * 0.05, y: 1.35, w: 1.6, h: hh, yaw: yaw + Math.PI });
-    spots.push({ kind: 'stand', x: F.wing(i, L - d - 2.2, 1.6)[0], z: F.wing(i, L - d - 2.2, 1.6)[1], yaw });
-  }
-  // מפת העיר — על הפאה הצפונית של הליבה
-  const ny = F.yawNorth, nx = -F.sx, nz = -F.sz, mp = [nx * (F.ap + 0.06), nz * (F.ap + 0.06)];
-  const mapR = atlas.cell(512, 512, (x2, w, h) => {
-    x2.fillStyle = '#0f2230'; x2.fillRect(0, 0, w, h);
-    const k = (w - 40) / 4000;
-    x2.strokeStyle = '#3b6f8f'; x2.lineWidth = 1.4;
-    for (const e of (world.roads && world.roads.edges) || []) { x2.beginPath(); e.pts.forEach((p, j) => { const X = 20 + p[0] * k, Y = 20 + p[1] * k; if (j) x2.lineTo(X, Y); else x2.moveTo(X, Y); }); x2.stroke(); }
-    x2.fillStyle = '#FFD98A'; x2.beginPath(); x2.arc(20 + cx * k, 20 + cz * k, 9, 0, 7); x2.fill();
-    x2.direction = 'rtl'; x2.textAlign = 'center'; x2.font = `800 28px ${FONT}`; x2.fillStyle = '#F3F7FA'; x2.fillText('אתם כאן', 20 + cx * k, 20 + cz * k - 18);
-  });
-  signs.push({ r: mapR, x: mp[0], z: mp[1], y: 0.9, w: 2.6, h: 2.6, yaw: ny });
-  actions.push({ id: 'map', x: nx * (F.ap + 1.5), z: nz * (F.ap + 1.5), r: 1.8, text: 'מפת העיר', sub: 'מה רואים מקומה 148' });
-  // הקפה — דלפק קטן מול הפאה הצפון־מזרחית ושני שולחנות
-  const ca = Math.atan2(nz, nx) + Math.PI / 3, cp = [Math.cos(ca) * (F.ap + 1.4), Math.sin(ca) * (F.ap + 1.4)], cy = Math.atan2(Math.cos(ca), -Math.sin(ca));
-  box(cp[0], cp[1], 3.0, 0.9, 1.05, cy + Math.PI / 2, '#5A3E2B'); lit.box(cp[0], 1.0, cp[1], 2.8, 0.9, 0.05, -(cy + Math.PI / 2), col('#FFE2A8'), [K.PLAIN, 0, 3, 0]);
-  solid(cp[0], cp[1], 3.0, 1.0, cy + Math.PI / 2, 1.1);
-  spots.push({ kind: 'worker', x: Math.cos(ca) * (F.ap + 0.5), z: Math.sin(ca) * (F.ap + 0.5), yaw: cy, role: 'staff' });
-  actions.push({ id: 'cafe', x: Math.cos(ca) * (F.ap + 2.6), z: Math.sin(ca) * (F.ap + 2.6), r: 1.8, text: 'קפה הרקיע', sub: 'קפה ומאפה' });
-  signs.push({ r: atlas.cell(384, 96, (x2, w, h) => T(x2, w, h, 'קפה הרקיע', null, '#3B2A1E', '#FFF', '#FFD98A')), x: Math.cos(ca) * (F.ap + 0.07), z: Math.sin(ca) * (F.ap + 0.07), y: 2.3, w: 1.9, h: 0.48, yaw: cy });
-  // שלט הקומה מעל המעלית
-  signs.push({ r: atlas.cell(768, 160, (x2, w, h) => T(x2, w, h, 'קומת התצפית · 148', '272 מטר מעל הקרקע')), x: F.liftDoor[0] * 1.04, z: F.liftDoor[1] * 1.04, y: 3.9, w: 4.0, h: 0.83, yaw: F.yawSouth });
-  // מעקה נמוך מול הזכוכית (לבטחון — וגם עוצר את ההולך)
-  const rr = offsetRing(F.glass, -0.45);
-  for (let i = 0; i < rr.length; i++) { const a = rr[i], b = rr[(i + 1) % rr.length]; g.beam(a[0], 1.0, a[1], b[0], 1.0, b[1], 0.07, col('#C8A043'), [K.PLAIN, 0, 3, 0]); }
-}
-
-function signsGeometry(list) {
-  const P = [], N = [], U = [];
-  for (const s of list) {
-    const c = Math.cos(s.yaw), sn = Math.sin(s.yaw); // הפנים של השלט פונים לכיוון yaw (קדימה = (sin, ‎-cos))
-    const fx = Math.sin(s.yaw), fz = -Math.cos(s.yaw), rx = Math.cos(s.yaw), rz = Math.sin(s.yaw);
-    const hw = s.w / 2, x = s.x + fx * 0.02, z = s.z + fz * 0.02;
-    // שמאל־ימין במבט מול השלט: ימין המתבונן = ‎-r
-    const A = [x + rx * hw, s.y, z + rz * hw], B = [x - rx * hw, s.y, z - rz * hw], C = [x - rx * hw, s.y + s.h, z - rz * hw], D = [x + rx * hw, s.y + s.h, z + rz * hw];
-    const r = s.r;
-    for (const [p, uv] of [[A, [r.u0, r.v0]], [B, [r.u1, r.v0]], [C, [r.u1, r.v1]], [A, [r.u0, r.v0]], [C, [r.u1, r.v1]], [D, [r.u0, r.v1]]]) { P.push(...p); N.push(fx, 0, fz); U.push(...uv); }
-    void c; void sn;
-  }
-  const gm = new THREE.BufferGeometry();
-  gm.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  gm.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  gm.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  return gm;
-}
-
 // ---------- הבקר: כניסה, הליכה, מעלית, טלסקופ, יציאה ----------
-let MATS = null;
-function materials() {
-  if (MATS) return MATS;
-  const uSelf = { value: 0.3 };
-  const main = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
-  main.onBeforeCompile = (sh) => {
-    sh.uniforms.uSelf = uSelf;
-    sh.fragmentShader = 'uniform float uSelf;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uSelf;');
-  };
-  main.customProgramCacheKey = () => 'skytower-in-main';
-  const glass = new THREE.MeshStandardMaterial({ color: 0xcfe6f2, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-  const lit = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  const sign = new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide });
-  MATS = { main, glass, lit, sign, uSelf };
-  return MATS;
-}
-
 export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
@@ -321,17 +44,18 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   await new Promise((r) => setTimeout(r, 30));
   const q = call('render', 'quality') === 'low' ? 'low' : 'high';
   const M = materials();
-  const atlas = makeAtlas();
+  const atlas = makeAtlas(world); // interior_surf
   const floors = {};
   for (const kind of ['lobby', 'deck']) {
     const F = makeFloor(kind, G0);
-    const B = buildFloor(F, world, atlas, q);
+    const B = buildFloor(F, world, atlas, q, TICKET); // interior_surf
     const group = new THREE.Group(); group.name = 'skytower-in-' + kind;
     group.position.set(F.cx, F.y, F.cz);
-    const main = new THREE.Mesh(B.mainGeo, M.main), glass = new THREE.Mesh(B.glassGeo, M.glass), lit = new THREE.Mesh(B.litGeo, M.lit);
+    const main = new THREE.Mesh(B.mainGeo, M[kind].mat), glass = new THREE.Mesh(B.glassGeo, M.glass); // interior_surf
     glass.renderOrder = 4;
-    group.add(main, glass, lit);
+    group.add(main, glass); // interior_surf
     F.signList = B.signs; F.group = group; F.B = B;
+    attach(M, F, group); // interior_surf
     // ההולך: בתוך הזכוכית, מחוץ לליבה (חוץ מהתא, כשנוסעים)
     const xs = F.walk.map((p) => p[0]), zs = F.walk.map((p) => p[1]);
     const bounds = { x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, z0: Math.min(...zs) - 1, z1: Math.max(...zs) + 1 };
@@ -339,6 +63,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     floors[kind] = F;
     ov.progress(kind === 'lobby' ? 0.35 : 0.6);
   }
+  const cab = createCab(M, atlas, floors), cabRing = offsetRing(floors.lobby.core, -0.36); call('render', 'add', cab.group); // interior_surf
   M.sign.map = atlas.tex; M.sign.needsUpdate = true;
   for (const F of Object.values(floors)) {
     const sm = new THREE.Mesh(signsGeometry(F.signList), M.sign); sm.renderOrder = 3; F.group.add(sm);
@@ -346,9 +71,8 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     call('render', 'add', F.group);
   }
   // דלתות המעלית (שתי כנפיים בכל קומה)
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0xc9b27a, metalness: 0.7, roughness: 0.3 });
   // שתי הכנפיים — רשת אחת לכל קומה (קריאת ציור אחת); בכל שינוי — רק המיקומים של הקודקודים
-  const doorBox = new THREE.BoxGeometry(1.05, 2.7, 0.08).toNonIndexed();
+  const doorBox = new THREE.BoxGeometry(0.78, 2.6, 0.05).toNonIndexed(); // interior_surf
   const pv = doorBox.attributes.position.array, pn = doorBox.attributes.normal.array, nvp = pv.length / 3;
   for (const F of Object.values(floors)) {
     const g2 = new THREE.BufferGeometry();
@@ -357,7 +81,8 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     for (let k = 0; k < 2; k++) for (let i = 0; i < nvp; i++) { const x = pn[i * 3], z = pn[i * 3 + 2]; nn[(k * nvp + i) * 3] = x * c + z * sn; nn[(k * nvp + i) * 3 + 1] = pn[i * 3 + 1]; nn[(k * nvp + i) * 3 + 2] = -x * sn + z * c; }
     g2.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
     g2.boundingSphere = new THREE.Sphere(new THREE.Vector3(F.liftDoor[0], 1.35, F.liftDoor[1]), 4);
-    const d = new THREE.Mesh(g2, doorMat); d.castShadow = false; d.receiveShadow = false; d.userData.tcShadowSet = true;
+    doorSurf(g2, pv, pn, nvp, 0.78, 2.6); // interior_surf
+    const d = new THREE.Mesh(g2, M[F.kind].mat); d.castShadow = false; d.receiveShadow = false; d.userData.tcShadowSet = true;
     F.group.add(d); F.doorMesh = d;
     F.open = 0; setDoors(F, 0);
   }
@@ -366,8 +91,8 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     const rx = Math.cos(F.yawSouth), rz = Math.sin(F.yawSouth), c = Math.cos(-F.yawSouth), sn = Math.sin(-F.yawSouth);
     const P = F.doorMesh.geometry.attributes.position, A = P.array;
     [-1, 1].forEach((side, kk) => {
-      const off = side * (0.53 + k * 1.0), ox = F.liftDoor[0] * 1.01 + rx * off, oz = F.liftDoor[1] * 1.01 + rz * off;
-      for (let i = 0; i < nvp; i++) { const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], o = (kk * nvp + i) * 3; A[o] = ox + x * c + z * sn; A[o + 1] = 1.35 + y; A[o + 2] = oz - x * sn + z * c; }
+      const off = side * (0.392 + k * 0.72), ox = F.liftDoor[0] * 0.982 + rx * off, oz = F.liftDoor[1] * 0.982 + rz * off; // interior_surf
+      for (let i = 0; i < nvp; i++) { const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], o = (kk * nvp + i) * 3; A[o] = ox + x * c + z * sn; A[o + 1] = 1.31 + y; A[o + 2] = oz - x * sn + z * c; }
     });
     P.needsUpdate = true;
   }
@@ -384,9 +109,9 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   if (cam) { cam.near = 0.08; cam.updateProjectionMatrix(); }
   // המצלמה (רואים את יוסף מאחור): במרחב המקומי של הקומה הנוכחית
   const view = createInteriorView(ctx, {
-    toWorld: (x, y, z, out) => out.set(floor.cx + x, floor.y + y, floor.cz + z),
-    block: (x, z) => (S.mode === 'lift' ? !inPoly(x, z, offsetRing(floor.core, -0.3)) : (!inPoly(x, z, floor.glass) || inPoly(x, z, floor.core))),
-    ceiling: () => floor.H - 0.2,
+    toWorld: (x, y, z, out) => out.set(floor.cx + x, (S.mode === 'lift' ? cab.y : floor.y) + y, floor.cz + z), // interior_surf (במעלית — עם התא)
+    block: (x, z) => (S.mode === 'lift' ? !inPoly(x, z, cabRing) : (!inPoly(x, z, floor.glass) || inPoly(x, z, floor.core))), // interior_surf
+    ceiling: () => (S.mode === 'lift' ? 2.72 : floor.H - 0.2), // interior_surf
     layer: 0,
   });
   const S = { mode: 'walk', ticket: false, lift: null, scope: null, menu: null, hintKey: '', bought: 0 };
@@ -462,6 +187,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     S.mode = 'lift'; hint(null);
     placeAt(from, 'cab');
     from.walker.st.yaw = from.yawSouth;
+    cab.at(from.y); setDoors(from, 1); // interior_surf
     S.lift = { from, to, t: -0.9, phase: 'close', ding: false };
     call('audio', 'play', 'click', { volume: 0.5 });
     ctx.emit('skytower:lift', { from: from.kind, to: to.kind });
@@ -469,16 +195,17 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   function stepLift(dt, skip) {
     const L = S.lift;
     L.t += dt;
-    if (L.phase === 'close') { setDoors(L.from, Math.max(0, 1 - (L.t + 0.9) / 0.9) * L.from.open); if (L.t >= 0) { setDoors(L.from, 0); L.phase = 'ride'; L.t = 0; } return; }
+    if (L.phase === 'close') { setDoors(L.from, Math.max(0, Math.min(1, -L.t / 0.7))); if (L.t >= 0) { setDoors(L.from, 0); L.phase = 'ride'; L.t = 0; } return; }
     if (L.phase === 'ride') {
       const up = L.to.kind === 'deck', k = Math.min(1, L.t / LIFT_S), e = k * k * (3 - 2 * k);
       const h = up ? e * (L.to.y - L.from.y) : (1 - e) * (L.from.y - L.to.y);
+      cab.at(floors.lobby.y + h); // interior_surf
       const fl = Math.round((h / (floors.deck.y - floors.lobby.y)) * 148);
       showPanel(`מעלית מהירה ${up ? '▲' : '▼'}<br><span style="font-size:52px;color:#FFE6A6">${fl === 0 ? 'G' : fl}</span><br><span style="font-size:20px;color:#9EC9E8">${Math.round(h)} מ' מעל הקרקע · F — לדלג</span>`);
       if (skip || k >= 1) {
         hidePanel();
         floor.group.visible = true;
-        floor = L.to;
+        floor = L.to; cab.at(floor.y); // interior_surf
         placeAt(floor, 'cab'); floor.walker.st.yaw = floor.yawSouth;
         setDoors(floor, 0);
         L.phase = 'open'; L.t = 0;
@@ -491,7 +218,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
       setDoors(floor, Math.min(1, L.t / 0.8));
       if (L.t >= 0.8) {
         placeAt(floor, 'liftOut');
-        S.mode = 'walk'; S.lift = null;
+        S.mode = 'walk'; S.lift = null; setDoors(floor, 0); // interior_surf
         toast(floor.kind === 'deck' ? 'קומת התצפית · 272 מטר — F ליד טלסקופ' : 'הלובי — היציאה לכיכר מאחוריך', 'info', 4200);
         ctx.emit('skytower:arrived', { floor: floor.kind });
       }
@@ -510,10 +237,10 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     sc.pitch = Math.max(-0.7, Math.min(0.15, sc.pitch + ((I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0)) * 0.4 * dt));
   }
   function frameScope() {
-    const sc = S.scope, x = floor.cx + sc.x, z = floor.cz + sc.z, y = floor.y + 1.55;
+    const sc = S.scope, x = floor.cx + sc.x + Math.sin(sc.yaw0) * 2.7, z = floor.cz + sc.z - Math.cos(sc.yaw0) * 2.7, y = floor.y + 1.55; // interior_surf (העין מעבר לזכוכית — בלי מעקה ועמודונים בשדה הראייה)
     const cp = Math.cos(sc.pitch);
     call('render', 'setCameraOverride', { x, y, z, lx: x + Math.sin(sc.yaw) * cp * 10, ly: y + Math.sin(sc.pitch) * 10, lz: z - Math.cos(sc.yaw) * cp * 10, fov: 16 });
-    call('player', 'puppet', { x, y: floor.y, z, heading: sc.yaw, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: false });
+    call('player', 'puppet', { x: floor.cx + sc.x, y: floor.y, z: floor.cz + sc.z, heading: sc.yaw, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: false });
   }
   // ---------- צעד ופריים ----------
   function step(dt) {
@@ -539,8 +266,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   function frame(night) {
     if (S.closed) return;
     const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-    M.uSelf.value = 0.22 + 0.4 * (night || 0);
-    for (const F of Object.values(floors)) F.group.visible = F === floor || !!(S.lift && S.lift.phase !== 'open' && F === S.lift.from);
+    cab.frame(floor, S, night || 0, now, nearest); // interior_surf (האור לפי השעה, הקומה המוצגת, התא והסימונים)
     if (S.mode === 'scope') { frameScope(); return; }
     const m = ctx.input.mouse ? ctx.input.mouse() : null, W = floor.walker;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
@@ -558,6 +284,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     call('render', 'setCameraOverride', null);
     if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); }
     try { if (people) people.detach(); } catch { /* */ }
+    call('render', 'remove', cab.group); cab.dispose(); // interior_surf
     for (const F of Object.values(floors)) { call('render', 'remove', F.group); F.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     atlas.tex.dispose();
     try { offChoice && offChoice(); } catch { /* */ }
@@ -582,6 +309,6 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     scope: () => (S.scope ? { yaw: S.scope.yaw, pitch: S.scope.pitch } : null),
     people: () => (people ? people.count() : null),
     view: () => view.debug(),
-    stats: () => ({ floor: floor.kind, buildMs, tris: Object.values(floors).reduce((n, F) => n + (F.B.mainGeo.attributes.position.count + F.B.glassGeo.attributes.position.count + F.B.litGeo.attributes.position.count) / 3, 0) | 0, signs: Object.values(floors).reduce((n, F) => n + F.signList.length, 0) }),
+    stats: () => ({ floor: floor.kind, buildMs, tris: Object.values(floors).reduce((n, F) => n + F.B.tris, 0) | 0, floors: Object.fromEntries(Object.values(floors).map((F) => [F.kind, F.B.tris | 0])), signs: Object.values(floors).reduce((n, F) => n + F.signList.length, 0) }),
   };
 }
