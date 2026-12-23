@@ -183,6 +183,7 @@ export default function createPlayer() {
     const C = ctx.api('city');
     _wo.x = x; _wo.y = y; _wo.z = z; _wd.x = dx; _wd.z = dz;
     const h = C.raycast(_wo, _wd, far);
+    if (h && typeof h.id === 'string' && h.id.startsWith('vol:')) return null; // מגדל השעון, המבצר: הקירות עצמם ב-volumes, והפתח פתוח
     return h && h.point && !C.raycast(_wo, UPV, 400) ? h : null;
   };
 
