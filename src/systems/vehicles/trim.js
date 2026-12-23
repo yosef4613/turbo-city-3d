@@ -973,8 +973,10 @@ export function truckSigns(info, B, level) {
     side('turbo', (z0 + z1) / 2, yc, w, h, dm.W / 2 + 0.03);
     patch(B.lights, (u, v) => [(u - 0.5) * dm.W * 0.8, top - 0.16 - dm.W * 0.4 + v * dm.W * 0.4, z1 + 0.06], 1, 1, 0.001, at, [0, 0, 1], (u, v) => decalUV('turboRear', u, v));
   } else {
-    // גרר: שלט על מגן הראש שמאחורי הקבינה, משני הצדדים של המשטח
-    side('turbo', (z0 + z1) / 2, dm.gc + 0.45, 1.0, 0.5, dm.W / 2 + 0.012);
+    // גרר: שלט על ארגז הכלים שמאחורי הגלגל, ועל דלת הקבינה
+    const { zr, r } = truckPlan(info), a = zr + r + 0.2, sp = Math.max(0.6, z1 - 0.25 - a), w = Math.min(0.78, sp * 0.86);
+    side('turbo', a + sp / 2, dm.gc + 0.43, w, w * 0.5, dm.W * 0.4 + 0.226);
+    side('turbo', z0 - 0.82, dm.belt - 0.66, 0.84, 0.42, dm.W / 2 + 0.012);
   }
   void level;
 }
