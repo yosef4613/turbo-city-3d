@@ -379,6 +379,14 @@
        1.2
       ],
       "look": "yosef"
+     },
+     {
+      "char": "ss_nati",
+      "to": [
+       -0.2,
+       8.7
+      ],
+      "look": "yosef"
      }
     ],
     "open": {

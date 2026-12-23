@@ -134,6 +134,8 @@ const M27_PARK = [[1541, 2334], [1553, 2331], [1572, 2319], [1620, 2301], [1722,
 export function missionKeepOut() {
   const out = [], band = (P, hw) => { for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, e = 1.5; out.push([[a[0] - ux * e - uz * hw, a[1] - uz * e + ux * hw], [b[0] + ux * e - uz * hw, b[1] + uz * e + ux * hw], [b[0] + ux * e + uz * hw, b[1] + uz * e - ux * hw], [a[0] - ux * e + uz * hw, a[1] - uz * e - ux * hw]]); } };
   out.push(Array.from({ length: 12 }, (_, i) => [M27_YARD.x + Math.cos((i / 12) * Math.PI * 2) * M27_YARD.r, M27_YARD.z + Math.sin((i / 12) * Math.PI * 2) * M27_YARD.r]));
+  // "התרופה מהאוויר": מנחת ראש הגבעה, השולחן לידו, והקרחת שבה מחכה רפאל
+  for (const [x, z, r] of [[3464, 506, 11.5], [3470, 514, 7], [3458, 655, 9.5]]) out.push(Array.from({ length: 12 }, (_, i) => [x + Math.cos((i / 12) * Math.PI * 2) * r, z + Math.sin((i / 12) * Math.PI * 2) * r]));
   band(M27_LOT, 4.9); band(M27_PARK, 3.2);
   return out;
 }

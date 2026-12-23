@@ -476,7 +476,16 @@ export const HOOKS = {
 
 let CTX = null;
 // "התרופה מהאוויר" נפתחת רק כשיש טיסה במשחק (vehicles.air)
-export const WORLD = { init(ctx) { CTX = ctx; }, tick() { if (WORLD.ok || !CTX) return; try { if (CTX.api('vehicles').air) { WORLD.ok = true; CTX.api('missions').setFlag('air_ready', true); } } catch { /* */ } } };
+export const WORLD = {
+  init(ctx) { CTX = ctx; },
+  tick() {
+    if (!CTX) return;
+    if (!WORLD.ok) try { if (CTX.api('vehicles').air) { WORLD.ok = true; CTX.api('missions').setFlag('air_ready', true); } } catch { /* */ }
+    if ((WORLD.n = (WORLD.n || 0) + 1) % 10) return;
+    // נוסע שירד מהרכב (rider_X) ואותה דמות שעולה לסצנה (X) — שלא ייראו שניים
+    try { const N = CTX.api('npc'); for (const id of ['ss_nati', 'ss_dudi', 'ss_pinchas', 'ss_david']) if (N.get(id) && N.get('rider_' + id)) N.despawn('rider_' + id); } catch { /* */ }
+  },
+};
 
 // ---------- סימנים בעולם ----------
 // המכולה: נעולה לפני הסיפור, ופתוחה מהרגע שחתכו את המנעול
