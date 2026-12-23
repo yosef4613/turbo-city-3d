@@ -208,7 +208,11 @@ export function boatKit(info, lv, H) {
     navL(nav.stern[0], nav.stern[1], nav.stern[2], '#fff4d8', [0, 0, 1]);
     { // זרקור קדמי (head)
       const c = B3(headAt[0], 0, headAt[1]);
-      Bd.lights.rbox(c[0], c[1], c[2], 0.16 * nk, 0.12 * nk, 0.08 * nk, 0.03 * nk, { c: lin('#cfd7de'), mr: [0.2, 0.1], g: LG.head }, 1);
+      if (H.v5) { // בית כהה מעוגל ופנס שפונה קדימה: עם UV מלא (0..1) החומר של הפנסים מצייר קערות ועדשות
+        const w = nk < 1 ? 0.075 : 0.14, h = nk < 1 ? 0.034 : 0.05, d = 0.1 * nk, z = c[2] - d / 2 - 0.004, a = { c: lin('#cfd7de'), mr: [0.2, 0.1], g: LG.head };
+        D.cbox(c[0], c[1], c[2], w * 2 + 0.03 * nk, h * 2 + 0.03 * nk, d, 0.02 * nk, dark);
+        for (const [u, v] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) Bd.lights.vert(c[0] - w + 2 * w * u, c[1] - h + 2 * h * v, z, 0, 0, -1, a, u, v);
+      } else Bd.lights.rbox(c[0], c[1], c[2], 0.16 * nk, 0.12 * nk, 0.08 * nk, 0.03 * nk, { c: lin('#cfd7de'), mr: [0.2, 0.1], g: LG.head }, 1);
       glows.push({ p: [c[0], c[1], c[2] - 0.06], n: [0, 0, -1], size: 0.9, g: LG.head, col: '#fff4e0' });
     }
     return {

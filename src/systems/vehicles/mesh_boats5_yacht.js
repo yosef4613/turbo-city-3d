@@ -37,8 +37,8 @@ function parts(T) {
     if (up.engine >= 1) for (const sd of [1, -1]) { const x = -L / 2; sw(D, [[x + 0.06, sd * ye, ze + 0.02], [x - 0.3, sd * ye, ze], [x - 0.34, sd * ye, ze]], [[r, r * 0.82, 2.6], [r * 1.02, r * 0.84, 2.6], [r * 1.1, r * 0.92, 2.6]], steel, { seg: 14 }); sw(D, [[x - 0.33, sd * ye, ze], [x - 0.335, sd * ye, ze]], [[r * 0.94, r * 0.76, 2.6], [r * 0.94, r * 0.76, 2.6]], black, { seg: 14, cap1: 'flat' }); }
     if (up.engine >= 2) for (const sd of [1, -1]) { const [xa, xb, y, za, zb] = I; loft(D, [[xa, 0.02], [xa + 0.16, 0.13], [xb - 0.35, 0.13], [xb, 0.015]].map(([x, d]) => [[x, sd * (y - 0.03), za], [x, sd * (y + d), za + 0.05], [x, sd * (y + d * 0.85), zb - 0.05], [x, sd * (y - 0.05), zb]]), C('#121417', 0.2, 0.4), { mirror: false, crease: [1, 2] }); for (let k = 0; k < 5; k++) cb(D, lerp(xa + 0.25, xb - 0.45, k / 4), sd * (y + 0.12), (za + zb) / 2, 0.05, 0.05, zb - za - 0.12, 0.012, C('#3d454c', 0.6, 0.35)); }
   };
-  // קשת / תורן קטן עם אנטנת מכ"ם פתוחה
-  const mast = (x, z, h) => { sw(D, [[x, 0, z - 0.03], [x - 0.12 * h, 0, z + h * 0.5], [x - 0.24 * h, 0, z + h]], [[0.13, 0.26, 2.4], [0.1, 0.17, 2.4], [0.06, 0.1, 2.4]], white, { seg: 10, cap1: 'flat' }); cylB(x + 0.16, 0, z + h * 0.52, 0.09, 0.11, 0.14, 'y', white, 10); box(D, x - 0.1 * h, x + 0.2, -0.05, 0.05, z + h * 0.42, z + h * 0.47, white, { bot: true }); cb(D, x + 0.16, 0, z + h * 0.52 + 0.12, 0.12, 0.95, 0.08, 0.03, white); };
+  // תורן: שתי רגליים משופעות שנפגשות למעלה (קשת צרה, בלי מוט רוחב), ופנס בראש
+  const mast = (x, z, h) => { for (const sd of [1, -1]) sw(D, [[x, sd * 0.42, z - 0.04], [x - 0.13 * h, sd * 0.34, z + h * 0.5], [x - 0.22 * h, sd * 0.2, z + h * 0.88], [x - 0.24 * h, 0, z + h * 0.97]], [[0.05, 0.2, 2.4], [0.045, 0.15, 2.4], [0.05, 0.11, 2.4], [0.05, 0.09, 2.4]], white, { seg: 9, ref: [0.9, 0.3, 0] }); cylB(x - 0.24 * h, 0, z + h * 0.99, 0.07, 0.06, 0.05, 'y', white, 10); };
   return { teak, teak2, sofa, win, planks, wing, platform, rail, doors, sunpad, helm, engines, mast };
 }
 // כננת עוגן וקליטים
@@ -47,7 +47,7 @@ function anchor(T, x) { const { D, box, cylB, cleat, C, steel, topZ, at, L } = T
 // ---------- Y-46: קרוזר עם גג קשיח נמוך ----------
 export function yacht46(info, lv, up) {
   const wide = up.design === 2, zS = 1.5, T = hull5(info, lv, up, {
-    hull: { rake: 2.2, flare: 0.5 }, zf: 1.15, rimW: 0.34, xFore: 2.4, inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
+    hull: { rake: 1.9, flare: 0.5 }, zf: 1.15, rimW: 0.34, xFore: 2.4, inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
     topZ: (x, sh) => 1.82 + sh * 0.9 + 0.2 * clamp((x - 0.5) / 3.5, 0, 1), lev: levels(wide, 0.62),
   }), Y = parts(T);
   const { D, Sh, Gl, C, gel, chrome, dark, vin, stripe, steel, floor, foredeck, rails, box, cylB, tube, cb, sw, slab, seat, bench, house, pillar, at, topZ, rimW, f4, gear, racing, pennant, flag, white } = T, { teak, teak2, sofa } = Y;
@@ -91,7 +91,7 @@ export function yacht46(info, lv, up) {
 // ---------- Y-60: יאכטה עם גשר עליון ----------
 export function yacht60(info, lv, up) {
   const wide = up.design === 2, zS = 1.98, T = hull5(info, lv, up, {
-    hull: { rake: 2.7, flare: 0.5 }, zf: 1.6, rimW: 0.38, xFore: 3.4, inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
+    hull: { rake: 2.15, flare: 0.5 }, zf: 1.6, rimW: 0.38, xFore: 3.4, inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
     topZ: (x, sh) => 2.16 + sh * 0.9 + 0.32 * clamp((x + 1) / 5, 0, 1), lev: levels(wide, 0.74),
   }), Y = parts(T);
   const { D, Sh, Gl, C, gel, chrome, dark, vin, stripe, steel, floor, foredeck, rails, box, cylB, tube, cb, sw, slab, seat, bench, house, pillar, at, topZ, rimW, f4, gear, racing, pennant, flag, white, loft, wheel, gauges } = T, { teak, teak2, sofa } = Y;

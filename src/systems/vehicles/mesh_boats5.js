@@ -26,7 +26,7 @@ function bimini(T, x0, x1, w, z, m, feet) {
 // משטחי רחצה משני צדי המנוע
 function steps(T, z, y0, y1, len, m) { const { box, L, gel } = T; for (const sd of [1, -1]) { const a = Math.min(sd * y0, sd * y1), c = Math.max(sd * y0, sd * y1); box(T.Sh, -L / 2 - len, -L / 2 + 0.02, a, c, z - 0.07, z, gel, { bot: true, s: 0.7 }); box(T.D, -L / 2 - len + 0.03, -L / 2, a + 0.03, c - 0.03, z, z + 0.012, m, { s: 1 }); } }
 // ציוד החרטום: קליטים, גלגלת עוגן
-function bowGear(T, x, xs) { T.stem(); const { cleat, at, topZ, box, chrome, steel, D, L } = T; for (const xx of xs) for (const sd of [1, -1]) cleat(xx, sd * (at(xx)[0] - 0.09), topZ(xx, at(xx)[1]) + 0.015); const z = topZ(x, at(x)[1]); box(D, x - 0.25, Math.min(L / 2 + 0.05, x + 0.1), -0.05, 0.05, z + 0.02, z + 0.06, chrome, { bot: true }); T.cylB(x + 0.05, 0, z + 0.05, 0.035, 0.035, 0.09, 'x', steel, 8); }
+function bowGear(T, x, xs) { T.stem(T.rubM); const { cleat, at, topZ, box, chrome, steel, D, L } = T; for (const xx of xs) for (const sd of [1, -1]) cleat(xx, sd * (at(xx)[0] - 0.09), topZ(xx, at(xx)[1]) + 0.015); const z = topZ(x, at(x)[1]); box(D, x - 0.25, Math.min(L / 2 + 0.05, x + 0.1), -0.05, 0.05, z + 0.02, z + 0.06, chrome, { bot: true }); T.cylB(x + 0.05, 0, z + 0.05, 0.035, 0.035, 0.09, 'x', steel, 8); }
 
 // ---------- F-600: סירת דיג עם קונסולה מרכזית וגגון ----------
 function f600(info, lv, up) {
@@ -38,9 +38,9 @@ function f600(info, lv, up) {
   const deck = C(lv.deck, 0, 0.75), deck2 = C('#cdc8b8', 0, 0.75);
   floor(-2.88, 0.95, deck, deck2, 7); floor(0.95, 1.74, deck2, deck2, 1, 0.76);
   { const w = (z) => hp(0.95, z, 1)[0] - rimW; f4(D, [B3(0.95, -w(0.5), 0.5), B3(0.95, w(0.5), 0.5), B3(0.95, w(0.76), 0.76), B3(0.95, -w(0.76), 0.76)], [0, 0, 1], white, { s: [0.55, 0.55, 0.9, 0.9] }); } // מדרגה לסיפון הזריקה
-  box(D, 1.08, 1.6, -0.36, 0.36, 0.764, 0.785, white, { s: 1, tf: 0.02, tb: 0.02, ty: 0.02 }); cylB(1.14, 0, 0.79, 0.035, 0.035, 0.012, 'y', chrome, 8);
+  if (up.design !== 1) { box(D, 1.08, 1.6, -0.36, 0.36, 0.764, 0.785, white, { s: 1, tf: 0.02, tb: 0.02, ty: 0.02 }); cylB(1.14, 0, 0.79, 0.035, 0.035, 0.012, 'y', chrome, 8); } // פתח (עם פסי מרוץ — בלי פתחים ביניהם)
   const fz = foredeck(1.72, 0.05, gel);
-  box(D, 1.98, 2.36, -0.2, 0.2, fz(2.1) - 0.02, fz(2.1) + 0.022, white, { tf: 0.02, tb: 0.02, ty: 0.02, s: 1 }); // תא העוגן
+  if (up.design !== 1) box(D, 1.98, 2.36, -0.2, 0.2, fz(2.1) - 0.02, fz(2.1) + 0.022, white, { tf: 0.02, tb: 0.02, ty: 0.02, s: 1 }); // תא העוגן
   strake((x) => 0.2 + 0.16 * clamp(x / 3, 0, 1), 0.045, 0.05, white);
   // ריפוד לאורך הדפנות מבפנים
   for (const sd of [1, -1]) cb(D, -1.35, sd * (at(-1.35)[0] - rimW - 0.035), 0.88, 2.1, 0.07, 0.17, 0.03, vin);
@@ -80,7 +80,7 @@ function f600(info, lv, up) {
 // ---------- F-740: דיג ספורט עם תא הגה ----------
 function f740(info, lv, up) {
   const T = hull5(info, lv, up, {
-    hull: { rake: 1.05, flare: 0.5 }, zf: 0.6, rimW: 0.18, xFore: 1.5, rub: ['#30373d', 0.2, 0.45], inner: ['#eceeea', 0, 0.5], flat: true, mastUp: 0.05,
+    hull: { rake: 1.0, flare: 0.5 }, zf: 0.6, rimW: 0.18, xFore: 1.5, rub: ['#30373d', 0.2, 0.45], inner: ['#eceeea', 0, 0.5], flat: true, mastUp: 0.05,
     topZ: (x, sh) => 1.17 + sh, lev: levels(up.design === 2, 0.68, 0.1),
   });
   const { C, D, Sh, Gl, zf, gel, white, dark, black, chrome, stripe, vin, floor, foredeck, rails, box, tube, cylB, wheel, at, topZ, rimW, f4, loft, slab, rect, cb, seat, cooler, holder, gauges, gear, strake, racing, pennant, alu, house, pillar } = T;
@@ -104,8 +104,8 @@ function f740(info, lv, up) {
   for (const sd of [1, -1]) { tube([-1.35, sd * 1.12, topZ(-1.35, 0)], [-1.62, sd * 0.9, zt], 0.03, alu, 7); tube([-1.5, sd * 1.01, 1.8], [-0.42, sd * 0.84, 1.95], 0.02, alu, 6); tube([-1.6, sd * 0.93, zt + 0.17], [0.9, sd * 0.84, zt + 0.17], 0.016, chrome, 5); for (const x of [-1.6, -0.4, 0.9]) tube([x, sd * 0.9, zt + 0.06], [x, sd * 0.9, zt + 0.18], 0.013, chrome, 4); }
   for (let k = 0; k < 6; k++) holder(-1.84, -0.75 + k * 0.3, zt - 0.02, 0.26, [-0.4, 0, 0.92]);
   cb(D, 0.86, 0, zt + 0.14, 0.12, 0.9, 0.07, 0.02, dark); for (const y of [-0.33, -0.11, 0.11, 0.33]) cb(D, 0.925, y, zt + 0.14, 0.02, 0.17, 0.045, 0.006, C('#eef3f6', 0.3, 0.15)); // שורת זרקורים
-  // תורן נמוך לפנס
-  T.sw(D, [[-0.55, 0, zt + 0.1], [-0.65, 0, zt + 0.5], [-0.72, 0, zt + 0.72]], [[0.07, 0.12], [0.05, 0.08], [0.035, 0.05]], white, { seg: 8, cap1: 'flat' }); box(D, -0.72, -0.64, -0.34, 0.34, zt + 0.5, zt + 0.54, white);
+  // תורן נמוך לפנס: קשת צרה, בלי מוט רוחב
+  for (const sd of [1, -1]) T.sw(D, [[-0.5, sd * 0.3, zt + 0.12], [-0.6, sd * 0.25, zt + 0.42], [-0.7, sd * 0.14, zt + 0.66], [-0.72, 0, zt + 0.7]], [0.032, 0.03, 0.03, 0.03], white, { seg: 8, ref: [0, 0, 1] });
   // לוח ההגה ומושבים
   loft(D, [[zf, 1.0, 0.8], [1.3, 0.96, 0.8], [1.52, 1.12, 0.78]].map(([z, xa, w]) => [[xa + 0.5, 0, z], [xa + 0.5, w, z], [xa, w, z], [xa, 0, z]]), (i) => (i ? dark : C('#d7d9d4', 0, 0.55)), { crease: [1, 2], creaseS: [1], cap1: black, s: (i) => (i ? 1 : 0.5) });
   wheel(0.87, -0.42, 1.4, 0.185, 0.45); gauges(1.03, [-0.6, -0.42, -0.24], 1.43, 0.05, 0.6); if (!up.elec) cb(D, 1.03, 0.2, 1.43, 0.04, 0.4, 0.18, 0.012, C('#39434c', 0.1, 0.3), { rx: -0.6 });
@@ -128,7 +128,7 @@ function f740(info, lv, up) {
 // ---------- M-600: סירת מנוע פתוחה עם מושבים בחרטום ----------
 function m600(info, lv, up) {
   const T = hull5(info, lv, up, {
-    hull: { rake: 0.95, flare: 0.45 }, zf: 0.52, rimW: 0.2, xFore: 2.3, rub: ['#c9d0d5', 0.9, 0.25], inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
+    hull: { rake: 0.86, flare: 0.45 }, zf: 0.52, rimW: 0.2, xFore: 2.3, rub: ['#c9d0d5', 0.9, 0.25], inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
     topZ: (x, sh) => 1.08 + sh * 0.8, lev: levels(up.design === 2, 0.5, 0.16),
   });
   const { C, D, Sh, zf, gel, white, dark, black, chrome, stripe, vin, floor, foredeck, rails, box, tube, cylB, wheel, hp, at, topZ, rimW, loft, cb, seat, bench, screen, gauges, gear, strake, racing, pennant, arch, steel } = T;
@@ -172,7 +172,7 @@ function m600(info, lv, up) {
 function m650(info, lv, up) {
   const wide = up.design === 2;
   const T = hull5(info, lv, up, {
-    hull: { rake: 1.7, flare: 0.36 }, zf: 0.44, rimW: 0.19, xFore: 0.62, rub: ['#16191c', 0.2, 0.4], inner: ['#2c3136', 0, 0.6], flat: true, mastUp: 0.05,
+    hull: { rake: 1.08, flare: 0.36 }, zf: 0.44, rimW: 0.19, xFore: 0.62, rub: ['#16191c', 0.2, 0.4], inner: ['#2c3136', 0, 0.6], flat: true, mastUp: 0.05,
     topZ: (x, sh) => 0.88 + sh * 0.7 - 0.05 * clamp((x - 1) / 2.2, 0, 1),
     // פס דינמי: דק בחרטום ומתרחב לירכתיים
     lev: ({ keel, bootZ, boot, stripe, paint, gel }) => { const k = (x) => clamp((3.0 - x) / 6, 0, 1); return [[(x) => keel(x) * 0.98, boot], [(x) => keel(x) * 0.42, boot], [() => bootZ - 0.02, gel], [() => bootZ + 0.02, paint], [(x, z) => z * 0.56 - (wide ? 0.2 : 0.17) * k(x) + 0.02, stripe], [(x, z) => z * 0.6 + (wide ? 0.13 : 0.02) * k(x), paint], [(x, z) => z * 0.6 + (wide ? 0.15 : 0.04) * k(x) + 0.03, paint], [(x, z) => z, null]]; },
@@ -182,7 +182,7 @@ function m650(info, lv, up) {
   floor(-3.12, 0.62, eva, eva2, 9); const fz = foredeck(0.62, 0.17, paint);
   strake((x) => 0.18 + 0.12 * clamp(x / 3.2, 0, 1), 0.05, 0.05, dark, -3.25, 2.4);
   // סיפון ארוך: פתח כהה שקוע, שני כונסי אוויר, קו מרכזי
-  cb(D, 1.75, 0, fz(1.75) + 0.005, 0.5, 0.46, 0.03, 0.012, dark, { rx: 0.03 });
+  cb(D, 1.75, 0, fz(1.75) + 0.01, 0.5, 0.46, 0.055, 0.016, dark, { rx: 0.05 });
   for (const sd of [1, -1]) loft(Sh, [[1.02, 0.02, 0.02], [1.1, 0.09, 0.06], [1.35, 0.075, 0.035], [1.55, 0.03, 0.004]].map(([x, w, h]) => [[x, 0, fz(x, 0.5) + h], [x, w * 0.8, fz(x, 0.5) + h * 0.8], [x, w, fz(x, 0.55) - 0.03]]), paint, { y: sd * 0.52, cap0: black });
   band(-2.55, -1.55, (x) => 0.66 + (x + 2.05) * 0.03, (x) => 0.73 + (x + 2.05) * 0.03, black, 0.008); band(-2.4, -1.4, (x) => 0.55 + (x + 2.05) * 0.03, (x) => 0.6 + (x + 2.05) * 0.03, black, 0.008); // חריצי צד
   // לוח המחוונים: גבשושית כפולה מאחורי השמשה
@@ -211,7 +211,7 @@ function m650(info, lv, up) {
 // ---------- M-800: סירת מנוע עם תא בחרטום ----------
 function m800(info, lv, up) {
   const T = hull5(info, lv, up, {
-    hull: { rake: 1.2, flare: 0.48 }, zf: 0.62, rimW: 0.21, xFore: 0.95, rub: ['#c9d0d5', 0.9, 0.25], inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
+    hull: { rake: 1.14, flare: 0.48 }, zf: 0.62, rimW: 0.21, xFore: 0.95, rub: ['#c9d0d5', 0.9, 0.25], inner: ['#efe9dc', 0, 0.55], flat: true, mastUp: 0.05,
     topZ: (x, sh) => 1.2 + sh, lev: levels(up.design === 2, 0.64, 0.12),
   });
   const { C, D, Sh, Gl, zf, gel, white, dark, black, chrome, stripe, vin, floor, foredeck, rails, box, tube, cylB, wheel, at, topZ, rimW, f4, loft, slab, rect, cb, seat, bench, screen, gauges, gear, strake, racing, pennant, sw, steel } = T;

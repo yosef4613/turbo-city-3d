@@ -44,8 +44,11 @@ export function boatParts(K) {
       else for (let k = 0; k < (M - 1) / 2; k++) f4(tgt, [p[k], p[k + 1], p[M - 2 - k], p[M - 1 - k]], out, m);
     }
   }
-  // גוף עגול לאורך מסלול בצירי הסירה (GeoBuilder.sweep): rx לרוחב, ry בכיוון הניצב
-  const sw = (tgt, pts, rad, a, o) => tgt.sweep(pts.map((q) => B3(...q)), rad, a, o);
+  // גוף עגול לאורך מסלול בצירי הסירה (GeoBuilder.sweep): rx לרוחב, ry בכיוון הניצב. מסלול שפונה לרוחב הסירה — rx לגובה (אחרת הציר מתנוון)
+  const sw = (tgt, pts, rad, a, o = {}) => {
+    const lat = !o.ref && pts.some((p, i) => { const q = pts[i + 1]; return q && Math.abs(q[1] - p[1]) > 0.9 * Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); });
+    tgt.sweep(pts.map((q) => B3(...q)), rad, a, lat ? { ...o, ref: [0, 1, 0] } : o);
+  };
   // תיבה עם פינות רכות לפי המרכז: אורך (x), רוחב (y), גובה (z). o כמו cbox (rx חיובי — נוטה אחורה)
   const cb = (tgt, x, y, z, lx, ly, lz, r, a, o) => tgt.cbox(y, z, -x, ly, lz, lx, r, a, o);
   // לוח מקומר לפי מתאר [[x, חצי רוחב]…] מאחור לחרטום: למעלה top, השפה side, ומלמטה בהיר
@@ -113,7 +116,7 @@ export function boatParts(K) {
   }
 
   // חרטומית: עמוד מעוגל בחוד, סוגר את מגן הצד
-  const stem = (m = steel) => { const z = K.topZ(L / 2, K.at(L / 2)[1]); sw(D, [[L / 2 - 0.05, 0, z - 0.15], [L / 2 - 0.03, 0, z - 0.11], [L / 2 - 0.02, 0, z - 0.02], [L / 2 - 0.03, 0, z + 0.022]], [0.02, 0.045, 0.05, 0.04], m, { seg: 9, cap1: 'flat', cap0: 'flat' }); };
+  const stem = (m = steel) => { const z = K.topZ(L / 2, K.at(L / 2)[1]), q = (dz, e) => [-hp(L / 2, z + dz, 1)[2] + e, 0, z + dz]; sw(D, [q(-0.17, 0), q(-0.13, 0.004), q(-0.04, 0.004), q(0.018, -0.01)], [0.014, 0.036, 0.042, 0.034], m, { seg: 9, cap1: 'flat', cap0: 'flat' }); };
   // עמוד לפנס
   const pole = (x, y, z0, z1) => { cylB(x, y, z0 + 0.02, 0.035, 0.03, 0.04, 'y', chrome, 8); tube([x, y, z0], [x, y, z1], 0.013, chrome, 6); };
 
@@ -243,7 +246,7 @@ export function hull5(info, lv, up, H) {
   const K = boatKit(info, lv, { v5: true, ...H }), P = boatParts(K);
   // פסי המרוץ: בצבע הפס, ואם הוא בהיר כמו הסיפון הלבן — בצבע הגוף
   const race = (deckLight) => (deckLight && lum(lv.stripe) > 0.6 ? K.paint : K.stripe);
-  return { ...K, ...P, up, lv, race, vin: K.C(lv.stripe, 0, 0.5) };
+  return { ...K, ...P, rubM: H.rub ? K.C(...H.rub) : K.chrome, up, lv, race, vin: K.C(lv.stripe, 0, 0.5) };
 }
 // רצועות הצבע בדופן של סירה קטנה: תחתית, קו מים, גוף, פס (ובעיצוב 2 — פס רחב), גוף. s0 — הגובה היחסי של הפס, th — עוביו
 export const levels = (wide, s0 = 0.6, th = 0.09, cap = null) => ({ keel, bootZ, boot, stripe, paint, gel }) => [
