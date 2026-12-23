@@ -59,6 +59,8 @@ function makeClassifier(S, info, lod) {
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
+    // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
+    if (i < 2 && !info.cabOnly && kind === 'car' && d < 0.075) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
@@ -125,7 +127,7 @@ function skin(S, info, B, lod, extraSt) {
   const fd = info.kind === 'car' && !info.cabOnly && lod === 0 ? frontDoor(S, info) : null;
   const AOF = (y, i, d) => {
     // הסתרה אפויה: למטה כהה יותר, בתוך הקשתות
-    if (i < 2) return 0.35;
+    if (i < 2) return y < S.gc + 0.05 ? 0.35 : 0.7;
     let ao = 0.62 + 0.38 * smooth(S.gc, S.gc + 0.42, y);
     const af = S.archFac(d);
     if (af > 0 && i < 7) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));

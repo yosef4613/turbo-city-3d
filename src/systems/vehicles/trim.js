@@ -427,22 +427,20 @@ export function carTrim(S, info, B, glows, sf) {
   // מכונית־על: פנסים דקים על פינות המכסה, פתחי אוויר גדולים, שפתון, פתחי מכסה
   function superFront() {
     const k0 = S.k0, topHW = (d) => S.section(Math.max(0.01, d)).pts[19][0];
-    const dF = k0 * 0.12, dL = k0 * 0.16, slant = k0 * 0.12;
     const comet = feat.has('lightLine');
-    const lampD = (u, v, e = 0) => dF - e + (dL + 2 * e) * v + slant * (1 - u);
-    const lampX = (d, u, sx, e = 0) => { const hw = topHW(d); return sx * (hw * (comet ? 0.52 : 0.56) - e + (hw * 0.97 - hw * (comet ? 0.52 : 0.56) + 2 * e) * u); };
+    // r4-gfx: פנס דק ומשוך לאחור על כתף המכסה — משטח אחד עם UV (הפנס עצמו בשיידר, עם עומק), במקום ערימת לוחות
+    const dF = k0 * 0.2, dL = 0.125, sweep = k0 * 0.16;
+    const lampX = (d, u, sx, e = 0) => { const hw = topHW(d); return sx * lerp(hw * (comet ? 0.46 : 0.5) - e, hw * 0.95 + e, u); };
+    const lampD = (u, v, e = 0) => dF + sweep * u * u + (v - 0.5) * (dL * (0.55 + 0.45 * u) + 2 * e);
     const lamp = (sx, e) => (u, v) => { const d = lampD(u, v, e); return T(d, lampX(d, u, sx, e)); };
     for (const sx of [-1, 1]) {
-      patch(B.detail, lamp(sx, 0.012), 6, 2, 0.004, A.gloss, UP);
-      patch(B.detail, lamp(sx, 0), 6, 2, 0.006, A.bezel, UP);
-      patch(B.lights, (u, v) => { const uu = 0.04 + u * 0.78, d = lampD(uu, 0.06 + v * 0.18); return T(d, lampX(d, uu, sx)); }, 5, 1, 0.01, L_DRL, UP);
-      patch(B.lights, (u, v) => { const uu = 0.25 + u * 0.4, d = lampD(uu, 0.45 + v * 0.35); return T(d, lampX(d, uu, sx)); }, 3, 1, 0.01, L_HEAD, UP);
-      patch(B.lights, (u, v) => { const uu = 0.84 + u * 0.15, d = lampD(uu, v); return T(d, lampX(d, uu, sx)); }, 1, 1, 0.01, amberL(sx), UP);
-      patch(B.glass, lamp(sx, 0.006), 6, 2, 0.016, COVER, UP);
+      patch(B.detail, lamp(sx, 0.012), 12, 3, 0.003, A.gloss, UP);
+      patch(B.lights, lamp(sx, 0), 12, 3, 0.0065, L_HEAD, UP, (u, v) => [u, v]);
+      patch(B.lights, (u, v) => { const uu = 0.6 + u * 0.32, d = lampD(uu, 0.08 + v * 0.12); return T(d, lampX(d, uu, sx)); }, 4, 1, 0.009, amberL(sx), UP);
       const d = lampD(0.55, 0.5), p = T(d, lampX(d, 0.55, sx));
       headAt.push([[p[0], p[1] + 0.03, p[2] - 0.02], [0, 0.25, -1]]);
     }
-    if (comet) patch(B.lights, (u, v) => { const x = (u - 0.5) * 2 * topHW(dF + slant) * 0.48, d = dF + slant + dL * 0.15 + v * 0.022; return T(d, x); }, 10, 1, 0.01, L_DRL, UP);
+    if (comet) { const y = nose - 0.05; front(-W * 0.3, W * 0.3, y, y + 0.012, 0.008, L_DRL, 14, 1, B.lights); }
     const yb0 = ybF;
     const iy0 = yb0 + 0.065, iy1 = nose - Math.max(0.06, (nose - gc) * 0.24);
     const wI = Math.min(wAtF(iy0), wAtF(iy1)) * 0.9, xa = W * 0.17;
@@ -506,8 +504,6 @@ export function carTrim(S, info, B, glows, sf) {
         tailAt.push([[p[0], p[1], p[2] + 0.03], RW]);
       }
       if (TP.bar) { rear(-tx0 - 0.01, tx0 + 0.01, tTop - 0.034, tTop - 0.004, 0.003, A.gloss, 12, 1); rear(-tx0, tx0, tTop - 0.026, tTop - 0.012, 0.006, L_TAILLED, 12, 1, B.lights); }
-      // קו המכסה של תא המטען על הדופן האחורית (סדאן): מתחת לפנסים, בין שני הצדדים
-      if (!S.boxy && !S.flatR && L - S.k3 > 0.45) rear(-tx0 + 0.01, tx0 - 0.01, ty0 - 0.035, ty0 - 0.029, 0.002, A.gloss, 10, 1);
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
@@ -522,8 +518,22 @@ export function carTrim(S, info, B, glows, sf) {
     const flR = (x0, x1, y0, y1) => (u, v) => { const p = R(lerp(x0, x1, u), lerp(y0, y1, v)); return p ? [p[0], p[1], cR[2] + (p[2] - cR[2]) * 0.25] : null; };
     patch(B.detail, flR(-0.29, 0.29, rpy - 0.022, rpy + 0.135), 3, 1, 0.006, A.black, RW);
     patch(B.lights, flR(-0.26, 0.26, rpy, rpy + 0.11), 4, 1, 0.012, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]);
-    const by0 = ybR + 0.02, by1 = ybR + (big ? 0.18 : 0.11);
-    rear(-W * 0.43, W * 0.43, by0, by1, 0.005, A.trim, 12, 1);
+    const by0 = ybR + 0.02, by1 = ybR + (big ? 0.18 : 0.12);
+    if (big || S.flatR) rear(-W * 0.43, W * 0.43, by0, by1, 0.005, A.trim, 12, 1);
+    else {
+      // r4-gfx — האחור (מה שרואים הכי הרבה ממצלמת הנהיגה): דיפיוזר כהה בצורת טרפז עם צלעות, קו הפגוש, שולי דלת תא המטען
+      // מהפנסים אל הפגוש, ופס מעל הלוחית עם שתי נורות
+      const dy1 = Math.min(ybR + 0.19, rpy - 0.06), dw = (v) => W * lerp(0.43, 0.33, v);
+      if (!feat.has('diffuser')) {
+        patch(B.detail, (u, v) => R((u - 0.5) * 2 * dw(v), lerp(by0 - 0.01, dy1, v)), 14, 3, 0.005, A.trim, RW);
+        for (const fx of [-0.42, -0.14, 0.14, 0.42]) patch(B.detail, (u, v) => R((fx + (u - 0.5) * 0.035) * W * 0.62, lerp(by0, dy1 - 0.02, v)), 1, 2, 0.013, A.satin, RW);
+      }
+      const ys = rpy - 0.035, xs = wAtR(ys) * 0.93, xt = TP.round ? W * 0.3 : tx0 + 0.015;
+      rear(-xs, xs, ys - 0.004, ys + 0.004, 0.002, A.gloss, 18, 1);
+      if (ty0 - ys > 0.08) for (const sx of [-1, 1]) patch(B.detail, (u, v) => R(sx * (xt + (u - 0.5) * 0.008), lerp(ys, ty0, v)), 1, 4, 0.002, A.gloss, RW);
+      const barA = feat.has('chromeLine') || feat.has('chromeBumpers') || info.id === 'luxury' || info.id === 'taxi' ? A.chrome : A.gloss;
+      if (ty0 - rpy > 0.17 || !TP.bar) rear(-0.31, 0.31, rpy + 0.142, rpy + 0.164, 0.012, barA, 6, 1);
+    }
     for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
     // טנדר: פגוש מדרגה מתחת לדלת האחורית, וידית באמצע הדלת
     if (S.flatR && !feat.has('chromeBumpers')) {
@@ -626,6 +636,7 @@ export function carTrim(S, info, B, glows, sf) {
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
+  if (kind === 'car' && !info.cabOnly) archLips(S, info, B, sf);
   // מגבים על בסיס השמשה
   if (S.k1 - S.k0 > 0.15) {
     const d = S.k0 + 0.03;
@@ -825,6 +836,31 @@ function decals(S, info, B, sf, coarse) {
   if (lv === 'maint') put('maint', mid + 0.1, b - 0.55, 0.62, 0.15);
 }
 
+// r4-gfx: שפת הקשת — פרופיל שלם סביב הגלגל: קיפול פנימה אל בית הגלגל, קצה בולט ומשטח שיורד אל הפח. בצבע הרכב (רוב
+// הדגמים) או חיפוי פלסטיק רחב (רכבי שטח). הגובה על הפח נדגם מחוץ לקשת, ולכן אין חורים ושברים בשפה.
+function archLips(S, info, B, sf) {
+  const clad = new Set(info.ds.feat || []).has('cladding');
+  const w = clad ? 0.07 : 0.026, out = clad ? 0.02 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
+  const a = clad ? { c: lin('#1a1c1f'), mr: [0, 0.72] } : paint;
+  const arc = Math.PI * ra, len = arc + 2 * st, nu = clad ? 20 : 16;
+  for (const da of [S.dA, S.dB]) for (const sx of [-1, 1]) {
+    // u → נקודה וכיוון החוצה (d, y): ישר למטה — חצי עיגול — ישר למטה
+    const at = (u, off) => {
+      const q = u * len;
+      if (q < st) return [da - ra - off, bot + q];
+      if (q > st + arc) return [da + ra + off, bot + (len - q)];
+      const th = ((q - st) / arc) * Math.PI;
+      return [da - Math.cos(th) * (ra + off), S.r + Math.sin(th) * (ra + off)];
+    };
+    const X = (u) => { const [d, y] = at(u, w + 0.012); return sf.S(d, Math.min(y, S.ySh(d) - 0.015), sx)[0] * sx; };
+    patch(clad ? B.detail : B.shell, (u, v) => {
+      const k = Math.round(v * 2), x = X(u);
+      const [d, y] = at(u, k === 2 ? w : -0.006);
+      return [sx * (k === 0 ? x - 0.08 : k === 1 ? x + out : x + 0.0015), y, d - S.L / 2];
+    }, nu, 2, 0, a, [sx, 0, 0]);
+  }
+}
+
 // ---------- פסי צבע וחיפוי: מדבקות על הצד, מפוצלות סביב הקשתות (coarse — לרמות הפירוט הנמוכות) ----------
 function liveries(S, info, B, sf, coarse) {
   const dm = info.d, feat = new Set(info.ds.feat || []), L = S.L, belt = dm.belt, SD = sf.S;
@@ -875,14 +911,6 @@ function liveries(S, info, B, sf, coarse) {
   if (feat.has('chromeBumpers')) stripe(belt - 0.23, belt - 0.19, fixed('#f1efe6'));
   if (feat.has('cladding') && !coarse) {
     const clad = { c: lin('#1d1f22'), mr: [0, 0.78] };
-    // קשתות: רצועה ברוחב ~7 ס"מ סביב הפתח, וסף תחתון לאורך הדלתות
-    for (const da of [S.dA, S.dB]) for (const sx of [-1, 1]) {
-      patch(B.detail, (u, v) => {
-        const th = lerp(-0.12, Math.PI + 0.12, u), rad = S.ra + 0.004 + v * 0.075;
-        const d = da - Math.cos(th) * rad, y = Math.max(S.yb(d) + 0.01, S.r + Math.sin(th) * rad);
-        return SD(d, y, sx);
-      }, 20, 2, 0.011, clad, [sx, 0, 0]);
-    }
     for (const sx of [-1, 1]) {
       const a0 = S.dA + S.ra + 0.06, a1 = S.dB - S.ra - 0.06;
       if (a1 > a0) patch(B.detail, (u, v) => { const d = lerp(a0, a1, u); return SD(d, S.yb(d) + 0.04 + v * 0.1, sx); }, 8, 1, 0.01, clad, [sx, 0, 0]);

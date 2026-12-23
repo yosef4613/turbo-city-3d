@@ -320,10 +320,10 @@ export function stations(S, lod, extra = []) {
   const L = S.L, list = [];
   const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(14 + L * 2.4);
   for (let i = 0; i <= n; i++) list.push((i / n) * L);
-  const fr = lod === 2 ? [0.03, 0.12, 0.35] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.006, 0.025, 0.06, 0.12, 0.22, 0.38, 0.6];
+  const fr = lod === 2 ? [0.03, 0.12, 0.35] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.01, 0.045, 0.12, 0.26, 0.5];
   fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);
-    if (k < (lod ? 2 : 4)) list.push(u * S.zfL + S.recTopF * u, L - u * S.zrL - S.recTopR * u);
+    if (lod && k < 2) list.push(u * S.zfL + S.recTopF * u, L - u * S.zrL - S.recTopR * u);
   });
   const ks = [S.k0, S.k1, S.k2, S.k3];
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) list.push(k - 0.035, k + 0.035); }
@@ -338,6 +338,11 @@ export function stations(S, lod, extra = []) {
   if (!lod) for (const e of extra) keep.add(e);
   // גב זקוף (ואן, רכב שטח): תחנה לכל כ-20 ס"מ גובה של הדופן האחורית — אחרת היא נבנית ממשולשים ארוכים עם כתמי הצללה
   const backs = new Set();
+  // החזית והאחור של כל רכב (L0): תחנה לכל ~גובה שווה של הדופן, כך שההצללה רציפה (בלי "קפלים" מתחת לשמשה האחורית)
+  if (!lod) for (let i = 1; i <= 5; i++) {
+    const t = i / 5;
+    for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * t), L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * t)]) { backs.add(e); list.push(e); }
+  }
   if (S.boxy && lod < 2) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
   list.sort((a, b) => a - b);
   for (const d of list) {

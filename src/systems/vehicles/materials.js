@@ -728,9 +728,9 @@ const LIGHT_COLOR = /* glsl */`
 		if ( tcHasUv > 0.5 ) {
 			// r4-gfx: בית כהה, פס אור יום שיורד לאורך הקצה החיצוני, וקערות כרום עם עדשה — בעומק 3 ס"מ מאחורי הזכוכית
 			float far = smoothstep( 0.006, 0.016, tcPx );
-			vec2 pm = tcPm - tcPar * 0.026;
+			vec2 pm = tcPm - tcPar * min( 0.026, tcHl * 0.17 );
 			float two = step( 0.27, tcWl );
-			float pr = clamp( tcHl * 0.27, 0.014, 0.05 );
+			float pr = clamp( tcHl * 0.25, 0.014, 0.05 );
 			float pcy = tcHl * 0.4;
 			vec2 d1 = pm - vec2( tcWl * mix( 0.5, 0.32, two ), pcy ), d2 = pm - vec2( tcWl * 0.64, pcy );
 			vec2 cc = ( two > 0.5 && dot( d2, d2 ) < dot( d1, d1 ) ) ? d2 : d1;
