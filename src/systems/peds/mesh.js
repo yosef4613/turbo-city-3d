@@ -385,6 +385,7 @@ const VERT_RIG = /* glsl */ `
       pp += nn * b * (lg ? 0.013 : 0.007);
       if (lg) { float c = smoothstep(1.57, 1.517, pp.y) * smoothstep(-0.02, 0.05, pp.z); pp.y -= 0.075 * c; pp.z += 0.012 * c; pp.x *= 1.0 - 0.1 * c; }
     }
+    if (hs > 1.12 && need == ${F.PEOT}) { pp.y = 1.648 - (1.648 - pp.y) * 0.5; pp.xz = mix(vec2(sign(pp.x) * 0.074, 0.018), pp.xz, 0.5); } // ילד: פאות דקות וקצרות (הראש שלו גדול פי 1.4 — הן נראו כמו שיער עד הלסת)
     if (hs > 1.12 && part == ${P.HEAD}) pp.x *= 1.0 + 0.07 * smoothstep(1.52, 1.60, pp.y); // ילד: פנים עגולות
     if (tile == ${S.HEAD} && (fl & ${F.HAT | F.CAP | F.BEANIE | F.FLATCAP}) != 0) { float c = smoothstep(1.665, 1.70, position.y); pp.xz *= 1.0 - 0.13 * c; pp.y -= 0.02 * smoothstep(1.71, 1.75, position.y); } // השיער נכנס מתחת לכובע
     vec3 pv = vec3(0.0, ${f3(NY)}, 0.0), nb = pv, dum = vec3(0.0);

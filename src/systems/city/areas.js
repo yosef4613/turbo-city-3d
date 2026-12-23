@@ -1,6 +1,7 @@
 // שטחים בנויים מ-world.areas: כיכרות ותצפית (אבן), חניונים, רציפים ושובר גלים (במים), מסלול ההמראה, מסלולי ההסעה,
 // הרחבה, חצרות המכולות ושטחי בנייני הציון — וגם מסלול המירוצים (אבני שפה אדום־לבן, יציע ושער הזינוק).
 // הפוליגונים נחתכים לרשת של 24 מ' כדי שהמשטח ילך לפי הקרקע.
+import { planParks } from '../../shared/parks.js';
 import * as THREE from 'three';
 import earcut from 'earcut';
 import { col, mixCol } from './geo.js';
@@ -387,6 +388,13 @@ export function surfaceLift(world) {
   };
   for (const a of world.areas || []) { const S = SURF[a.kind]; if (S && S.lift) add(a.poly, S.lift); }
   for (const b of world.blocks || []) if (BLOCK_SURF[b.district]) add(b.poly, 0.05);
+  // שבילי הפארקים והרחבות שלהם (parks/build.js: LOOK.lift, רחבה 0.13)
+  try {
+    const plan = planParks(world), ring = (c) => Array.from({ length: 20 }, (_, i) => [c.x + Math.cos((i / 20) * Math.PI * 2) * c.r, c.z + Math.sin((i / 20) * Math.PI * 2) * c.r]);
+    const path = (q, lift) => { const hw = q.w / 2; for (let i = 0; i + 1 < q.pts.length; i++) { const a = q.pts[i], b = q.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = ((b[0] - a[0]) / L) * hw, tz = ((b[1] - a[1]) / L) * hw, e = 0.3; add([[a[0] - tz - tx * e, a[1] + tx - tz * e], [b[0] - tz + tx * e, b[1] + tx + tz * e], [b[0] + tz + tx * e, b[1] - tx + tz * e], [a[0] + tz - tx * e, a[1] - tx - tz * e]], lift); } };
+    for (const p of plan.parks) { p.paths.forEach((q, i) => path(q, 0.082 + i * 0.0016)); add(ring(p.plaza), 0.13); }
+    for (const q of plan.prom) path(q, 0.07);
+  } catch { /* בלי פארקים — הקרקע כמו שהיא */ }
   return (x, z) => {
     let best = 0;
     for (const q of grid.get(Math.floor(x / C) * 1000 + Math.floor(z / C)) || []) {

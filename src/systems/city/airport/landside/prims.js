@@ -1,5 +1,6 @@
 // הצד של העיר — אבני בניין לגאומטריה (בגאומטריית האריחים של city, בלי קריאות ציור נוספות): לוחות ריצוף עם שפה,
 // דיסקים, ספסלים, בולארדים, עמודים, גגונים. כל הפונקציות מקבלות g = env.geo(x, z, שכבה) ומוסיפות משולשים.
+import { SLABS } from '../../../../shared/pads.js';
 import { col } from '../../geo.js';
 import { K } from '../../materials.js';
 import { flatRect, stripe } from '../util.js';
@@ -26,6 +27,7 @@ export const C = {
 // לוח שטוח (מלבן) עם שפה אנכית סביבו: פני העליון ב-y, הצלעות יורדות עד yBase (אם נתון). edges: [N,E,S,W] — אילו צלעות לבנות
 export function slab(g, x0, z0, x1, z1, y, colr, par, yBase = null, curbCol = C.curb, edges = [1, 1, 1, 1], cell = 48) {
   flatRect(g, x0, z0, x1, z1, y, colr, par, cell);
+  SLABS.push({ x0, z0, x1, z1, y }); // הנעליים והגלגלים עומדים על הלוח, לא בתוכו (city.standLift)
   if (yBase == null || y - yBase < 0.01) return;
   const h = y - yBase;
   const side = (ax, az, bx, bz, nx, nz) => {

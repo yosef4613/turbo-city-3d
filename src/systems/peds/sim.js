@@ -70,7 +70,7 @@ export function makeLook(seed, commercial, kindIn) {
   else { L.broad = 0.92 + r() * 0.2; if (r() < 0.45) L.belly = 0.03 + r() * 0.05; L.head = 1.0; L.leg = 0.95; L.stoop = 0.06 + r() * 0.24; }
   // עור ושיער
   L.skin = hex(pick(r, SKIN)); L.skin[1] *= 0.93; L.skin[2] *= 0.80; // גוון חם (שלא ייראו חיוורים בשמש)
-  { const q = r(); L.hair = kind === 'old' ? 0.55 + r() * 0.42 : kind === 'man' && q < 0.18 ? 0.22 + r() * 0.35 : q < 0.55 ? r() * 0.05 : q < 0.9 ? 1 + r() * 0.35 : 1.6 + r() * 0.4; }
+  { const q = r(); L.hair = kind === 'old' ? 0.55 + r() * 0.42 : kind === 'man' && q < 0.18 ? 0.22 + r() * 0.35 : q < 0.55 ? r() * 0.05 : q < 0.9 ? 1 + r() * 0.35 : 1.4 + r() * 0.25; }
   if ((kind === 'old' && r() < 0.4) || (kind === 'man' && r() < 0.12)) L.style |= 4; // קרחת
   L.shirt = hex(pick(r, WHITE)); L.pants = hex(pick(r, PANTS_D)); L.coat = hex(pick(r, SUIT)); L.acc = hex(pick(r, ACC));
   const casual = () => {

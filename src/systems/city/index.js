@@ -5,7 +5,7 @@
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
-import { PADS, padLift } from '../../shared/pads.js';
+import { PADS, padLift, slabLift } from '../../shared/pads.js';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -485,7 +485,7 @@ export default function create() {
       const h = ctx.api('world').heightAt(x, z) || 0;
       if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
       if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
-      const up = (areaLift ||= surfaceLift(world))(x, z);
+      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
     onRoad(x, z) {
