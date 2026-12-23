@@ -634,7 +634,7 @@ export function buildRoads(net, env) {
     else junction(j, E, gg, mg, env, signalHeads, ctx);
   }
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
-  for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  for (const q of E) if (q._wg && !q.struct && !q.e.beach /* סמטאות אי הדקל: חוף ומזחים (r4-island) */ && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
   // (r4-gfx-streets) משולשי המדרכה ליד עצים ומעברי חצייה נשמרים (WK) — לגומות ולהנמכות (street/marks.js)
   ctx.WK = net.WK = new FootGrid(8);
   const want = new Set(), key = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4);

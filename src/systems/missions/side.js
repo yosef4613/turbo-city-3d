@@ -11,6 +11,7 @@ import { groundJob } from './jobs/ground.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 import { createGigs } from './jobs/gigs.js';
+import { palmStunt, palmRace } from './island.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
 
@@ -24,6 +25,9 @@ export function createSide(E, side, acts) {
     const src = ((side && side.stunts) || []).find((x) => x.id === s.id) || {};
     return { ...src, ...s, at: s.ramp };
   });
+  // אי הדקל (r4-island): קפיצה ומסלול "סיבוב האי" — מוגדרים בקוד (island.js), בסוף הרשימות
+  races.push(palmRace());
+  { const st = palmStunt(); stunts.push({ ...st, ramp: { ...st.ramp, real: true }, at: st.ramp }); }
   const journalSrc = (side && side.journal) || { pages: [] };
   const pages = ((acts.journal && acts.journal.pages) || []).map((p) => ({ ...(journalSrc.pages.find((x) => x.id === p.id) || {}), ...p }));
   const photos = (jobs.photo && jobs.photo.spots) || [];
@@ -163,7 +167,10 @@ export function createSide(E, side, acts) {
   // ---------- ההצעות (עד limit בבת אחת) ----------
   function offers(limit) {
     const cand = [];
-    const nextRace = races.findIndex((r) => jobUnlocked('races') && (!r.unlockAfter || E.isDone(r.unlockAfter)) && S.racesWon[r.id] == null);
+    let nextRace = races.findIndex((r) => jobUnlocked('races') && (!r.unlockAfter || E.isDone(r.unlockAfter)) && S.racesWon[r.id] == null);
+    // ליד הזינוק של "סיבוב האי" (הכניסה לגשר) — הוא ההצעה, גם אם יש מירוצים קודמים שלא נוצחו
+    const palm = races.findIndex((r) => r.id === 'race_palm');
+    if (palm >= 0 && jobUnlocked('races') && S.racesWon.race_palm == null) { const p = E.pos(); if (p && dist(p, races[palm].start) < 350) nextRace = palm; }
     if (nextRace >= 0) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
@@ -223,7 +230,7 @@ export function createSide(E, side, acts) {
     if (r.wrong) return;
     if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
     const good = r.kmh >= need && (r.distance || 0) >= st.minDist;
-    if (!good && r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון
+    if (!good && r.soft && !st.real) return; // קפיצונת מקרית — לא נחשבת ניסיון (רמפה אמיתית — כן)
     stuntCand = null;
     if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
     else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
