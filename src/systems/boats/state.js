@@ -1,7 +1,7 @@
 // חנות הסירות — הכללים (קנייה, מכירה, שדרוג, דלק) והמצב שנשמר. טהור: בלי three ובלי עולם, נבדק גם ב-node.
 // המקור: 074g_boatshop.js — buy / sell / rename / refuel / order (הספנה), והמצב P(). שמירה בלי השדה נטענת כרגיל, בלי סירות.
 import { MOD, MODELS, NAMES, CLASS_HE, UP, upMax, upPrice, statsOf, sellValue, FUEL_PRICE } from './catalog.js';
-import { freeBerth, berth } from './berths.js';
+import { freeBerth, berth, fits } from './berths.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('en-US') + ' ₪';
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -19,7 +19,7 @@ export function createState({ money, spend, earn }) {
     const m = r && MOD[r.model];
     if (!m || typeof r.id !== 'string') return null;
     let n = Number(r.berth), bt = berth(n);
-    if (!bt || bt.kind !== 'mine' || taken.has(n)) { bt = freeBerth(m.cls, taken); if (!bt) return null; n = bt.n; }
+    if (!bt || bt.kind !== 'mine' || !fits(m.cls, bt) || taken.has(n)) { bt = freeBerth(m.cls, taken); if (!bt) return null; n = bt.n; }
     taken.add(n);
     const u = r.up || {}, up = {};
     for (const c of ['engine', 'tank', 'fishing', 'elec']) up[c] = int(u[c], c === 'fishing' ? m.fish0 : 0, upMax(m, c));

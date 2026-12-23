@@ -49,6 +49,8 @@ export function lanePose(b, len) {
 }
 /** איפה עומדים כדי לעלות: על המזח, מאחורי הירכתיים. */
 export const boardPose = (b) => ({ x: b.x, z: b.edge - b.side * 0.8, heading: b.heading });
+/** הסוג נכנס למקום הזה? אופנוע ים — רק במקום שלו; סירה — במקום מהגודל שלה או גדול יותר. */
+export const fits = (cls, b) => b.cls === cls || (cls !== 'jet' && CLASSES.indexOf(b.cls) > CLASSES.indexOf(cls));
 /** המקום הפנוי הראשון לסוג, או null. used — קבוצת מספרי המקומות התפוסים. */
 export function freeBerth(cls, used) {
   const i0 = CLASSES.indexOf(cls);
