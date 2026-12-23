@@ -10,6 +10,8 @@
 // ההאטה מכוילת: פי 4 ביחס למכונת הייחוס של השער (budget.json → calib.refMs), כך שהתוצאה דומה גם במכונה מהירה או איטית יותר.
 // מה זה לא בודק: כרטיס מסך (קריאות הציור מבוטלות — אחרת SwiftShader מסתיר את המעבד; קומפילציה והעלאות נשארות), רמקולים אמיתיים,
 // ורשת (שידור חי ויוטיוב — מדומים). ההאטה חלה על החוט הראשי בלבד, ולא על חוט השמע.
+// ההאטה של הדפדפן עצמה רועשת: שתי ריצות של אותה גרסה נבדלות בקלות ב-20% ויותר. להשוואת לפני/אחרי — שלוש ריצות לכל גרסה, לסירוגין;
+// הבדל קטן מזה לא אומר כלום. להשוואת זמן מעבד בלבד: --rate 1 (בלי האטה; יציב יותר).
 // דפדפן אחד בכל פעם: לא להריץ במקביל לבדיקה אחרת.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +30,7 @@ const REF = (JSON.parse(fs.readFileSync(path.join(ROOT, 'data/perf/budget.json')
 
 const errs = [];
 let R, calib, RATE, slow0 = 0, slow1 = 0;
-if (SAVED) { R = SAVED; calib = SAVED.calib; RATE = SAVED.rate; slow0 = SAVED.slow0 || 4; slow1 = SAVED.slow1 || 4; } else {
+if (SAVED) { R = SAVED; calib = SAVED.calib; RATE = SAVED.rate; slow0 = SAVED.slow0 || 1; slow1 = SAVED.slow1 || slow0; } else {
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
@@ -43,29 +45,25 @@ await page.addInitScript(() => {
 await page.goto(server.url + `?test&run&realidle&keys&kt&nomenu&nosave&rq=${Q}&tod=12&seed=3`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
 const cdp = await page.context().newCDPSession(page);
-// מהירות החוט הראשי עכשיו: עומס JS קבוע (כמו בשער), חציון של 9 — עם הלולאה עצורה, כדי שהמשחק לא ייכנס למדידה
-const speed = () => page.evaluate(() => {
-  const L = window.__TC3D.engine.loop; L.stop();
-  const once = () => { const t0 = performance.now(), a = new Float64Array(4096); let s = 0; for (let k = 0; k < 400; k++) for (let i = 0; i < 4096; i++) { a[i] = Math.sin(i * 0.01 + k) * a[(i * 7) & 4095] + 1; s += a[i]; } return performance.now() - t0 + (s === 0.5 ? 1 : 0); };
-  once(); once();
-  const r = []; for (let i = 0; i < 9; i++) r.push(once());
-  L.start();
-  return r.sort((x, y) => x - y)[4];
-});
-await page.waitForTimeout(3000); // שהטעינה תירגע לפני הכיול
-calib = await speed();
-// הכיול הראשון לבדו לא יציב (30–48 מ"ש על אותה מכונה): מאטים, מודדים את התוצאה, ומתקנים עד שהיא באמת פי 4 מהייחוס
-RATE = Number(arg('--rate', 0)) || (REF ? Math.max(1, 4 * REF / calib) : 4);
+// מהירות המכונה: עומס JS קבוע (כמו בשער) בדף ריק נפרד ובלי האטה — חציון של 15. לא בדף המשחק (טעינה וזבל נכנסים למדידה),
+// ולא תחת האטה: ההאטה של הדפדפן קופצת פי 2 משנייה לשנייה, ורק לאורך דקות היא מתמצעת
+const blank = await browser.newPage(); // הקשר נפרד — דף המשחק נשאר גלוי וממשיך כרגיל
+const speed = async () => {
+  return blank.evaluate(() => {
+    const once = () => { const t0 = performance.now(), a = new Float64Array(4096); let s = 0; for (let k = 0; k < 400; k++) for (let i = 0; i < 4096; i++) { a[i] = Math.sin(i * 0.01 + k) * a[(i * 7) & 4095] + 1; s += a[i]; } return performance.now() - t0 + (s === 0.5 ? 1 : 0); };
+    once(); once();
+    const r = []; for (let i = 0; i < 15; i++) r.push(once());
+    return r.sort((x, y) => x - y)[7];
+  });
+};
+calib = Infinity;
+for (let k = 0; k < 4; k++) { calib = Math.min(calib, await speed()); await page.waitForTimeout(700); } // הטוב מ-4: מיד אחרי הטעינה המעבד עוד עסוק
+RATE = Number(arg('--rate', 0)) || (REF ? Math.min(8, Math.max(1, 4 * REF / calib)) : 4);
+slow0 = calib / REF;
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
-if (REF && !argv.includes('--rate')) for (let k = 0; k < 5; k++) {
-  slow0 = (await speed()) / REF;
-  if (Math.abs(slow0 / 4 - 1) < 0.06) break;
-  RATE = Math.min(20, Math.max(1, RATE * 4 / slow0));
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
-}
 await page.mouse.click(320, 180); // פותח את השמע, כמו שחקן
 await page.waitForTimeout(1500);
-console.log(`קופסה שחורה — ${MIN} דקות, איכות ${Q}, מעבד איטי פי ${slow0.toFixed(1)} ממכונת הייחוס (האטה ${RATE.toFixed(1)}, כיול ${calib.toFixed(0)} מ"ש, ייחוס ${REF})`);
+console.log(`קופסה שחורה — ${MIN} דקות, איכות ${Q}, האטת מעבד פי ${RATE.toFixed(1)} (כיול ${calib.toFixed(0)} מ"ש, ייחוס ${REF})`);
 
 // התסריט רץ בתוך העמוד; כל קטע מקבל חלק מהזמן
 const run = page.evaluate(async ({ SEC, ONLY }) => {
@@ -130,12 +128,17 @@ const run = page.evaluate(async ({ SEC, ONLY }) => {
   return { ...O, sum: bb.summary(), report: bb.report(), playSec: bb.data().playSec - t0, flow: T.engine.loop.flow() };
 }, { SEC: MIN * 60, ONLY });
 R = await run.catch((e) => ({ error: e.message }));
-if (!R.error && REF) slow1 = (await speed().catch(() => 0)) / REF;
+// הזיכרון של ה-JS בסוף, אחרי ניקוי מלא — מה שהמשחק באמת מחזיק
+if (!R.error) { await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); R.heapMB = await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576)); }
+if (!R.error && REF) { // הטוב מ-4, כשהמשחק עצור — דגימה אחת בזמן שהוא רץ פסלה ריצות תקינות
+  await page.evaluate(() => window.__TC3D.engine.loop.stop()); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  slow1 = Infinity; for (let k = 0; k < 4; k++) { slow1 = Math.min(slow1, (await speed().catch(() => Infinity)) / REF); await blank.waitForTimeout(700); }
+}
 await browser.close(); await server.close();
 if (R.error) { console.error('✗ הריצה נפלה: ' + R.error); process.exit(2); }
 }
-// המעבד באמת היה איטי פי ~4 לאורך כל הריצה? אם לא (מכונה עמוסה, או שהמהירות השתנתה באמצע) — הריצה לא תקפה
-const BUSY = !!REF && !argv.includes('--rate') && [slow0, slow1].some((x) => x < 3.2 || x > 5);
+// המכונה עמוסה, או שהמהירות שלה השתנתה באמצע — הריצה לא תקפה
+const BUSY = !!REF && !argv.includes('--rate') && (slow0 > 1.6 || slow1 > 1.6 || Math.abs(slow1 / slow0 - 1) > 0.3);
 
 // ---------- הסיכום ----------
 const mins = R.playSec / 60, r1 = (x) => Math.round(x * 10) / 10;
@@ -144,7 +147,7 @@ const pad = (s, n) => String(s).padEnd(n), num = (s, n) => String(s).padStart(n)
 const by = new Map();
 for (const s of R.stalls) { const b = by.get(s.cause) || { n: 0, ms: 0, max: 0, what: new Map() }; b.n++; b.ms += s.ms; b.max = Math.max(b.max, s.ms); if (s.what) b.what.set(s.what, (b.what.get(s.what) || 0) + 1); by.set(s.cause, b); }
 const total = { n: R.stalls.length, ms: R.stalls.reduce((a, s) => a + s.ms, 0), max: Math.max(0, ...R.stalls.map((s) => s.ms)) };
-console.log(`\nשוחק ${r1(mins)} דק׳ · ${R.flow.fps} fps · p95 ${R.flow.p95} · p99 ${R.flow.p99} מ"ש (סוף הריצה) · האטה בפועל: ${r1(slow0)} בהתחלה, ${r1(slow1)} בסוף${BUSY ? '\n⚠ ההאטה בפועל רחוקה מפי 4 — הריצה לא תקפה להשוואה. להריץ שוב כשאין שום דבר אחר ברקע.' : ''}`);
+console.log(`\nשוחק ${r1(mins)} דק׳ · ${R.flow.fps} fps · p95 ${R.flow.p95} · p99 ${R.flow.p99} מ"ש (סוף הריצה) · מהירות המכונה מול הייחוס: ${r1(slow0)} בהתחלה, ${r1(slow1)} בסוף${BUSY ? '\n⚠ המכונה עמוסה או שינתה מהירות — הריצה לא תקפה להשוואה. להריץ שוב כשאין שום דבר אחר ברקע.' : ''}`);
 console.log(`\nתקיעות מעל 80 מ"ש לפי סיבה\nפעמים  לדקה  סה"כ(שנ׳)  הארוכה(מ"ש)  סיבה`);
 for (const [c, b] of [...by].sort((a, b2) => b2[1].ms - a[1].ms)) console.log(`${num(b.n, 6)} ${num(r1(b.n / mins), 5)} ${num(r1(b.ms / 1000), 10)} ${num(b.max, 12)}  ${causeName(c)}${b.what.size ? ' — ' + [...b.what].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([w, n]) => `${w} ×${n}`).join(', ') : ''}`);
 console.log(`${num(total.n, 6)} ${num(r1(total.n / mins), 5)} ${num(r1(total.ms / 1000), 10)} ${num(total.max, 12)}  סה"כ`);
@@ -167,7 +170,7 @@ if (argv.includes('--report')) console.log('\n' + R.report);
 const cuts = (k) => R.audio.filter((a) => a[1] === k && !['skip', 'station', 'exit-car', 'pause'].includes(a[4])).length; // מה שהשחקן עצמו עצר — לא קטיעה
 // 'קצב נמוך קבוע' (כל הפריימים ארוכים) הוא לא תקיעה — נמדד ב-frameMs, זמן הפריים הממוצע
 const jump = R.stalls.filter((s) => s.cause !== 'slow');
-const val = { stallsPerMin: r1(jump.length / mins), stallSecPerMin: r1(jump.reduce((a, s) => a + s.ms, 0) / 1000 / mins), frameMs: r1(R.playSec * 1000 / R.sum.frames), worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: SAVED ? SAVED.val.pageErrors : errs.length };
+const val = { over200: R.stalls.filter((s) => s.ms > 200).length, stallsPerMin: r1(jump.length / mins), stallSecPerMin: r1(jump.reduce((a, s) => a + s.ms, 0) / 1000 / mins), over100PerMin: r1(R.stalls.filter((s) => s.ms > 100).length / mins), frameMs: r1(R.playSec * 1000 / R.sum.frames), heapMB: R.heapMB || 0, worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: SAVED ? SAVED.val.pageErrors : errs.length };
 const INFO = MIN < 8 || ONLY.length || BUSY;
 const fails = Object.entries(LIMIT.limit || {}).filter(([k, l]) => val[k] > l).map(([k, l]) => `${k}: ${val[k]} > ${l}`);
 console.log('\n' + Object.entries(val).map(([k, v]) => `${k} ${v}${LIMIT.limit && LIMIT.limit[k] != null ? ' / ' + LIMIT.limit[k] : ''}`).join(' · '));

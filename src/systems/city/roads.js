@@ -676,6 +676,13 @@ export function* buildRoadsSteps(net, env) {
   const free = clearOfRoads(E, ctx.FP);
   net.clearAt = free; // (גם לתמרורי העצור ב-props.js)
   net.FP = ctx.FP.seal(); net.SH = ctx.SH.seal();
+  // פינות הצמתים וקצות הרחובות: המדרכה שם לא לאורך קטע כביש, ו-city.standLift צריך לדעת שהיא מוגבהת (הנעליים על הריצוף)
+  const WK = new FootGrid(24);
+  for (const w of ctx.walks) if (w.corner) {
+    const I0 = [w.I0[0], w.bI0 + CURB_H, w.I0[1]], I1 = [w.I1[0], w.bI1 + CURB_H, w.I1[1]], O0 = [w.O0[0], w.bO0 + CURB_H, w.O0[1]], O1 = [w.O1[0], w.bO1 + CURB_H, w.O1[1]];
+    WK.add(I0, I1, O1, -1); WK.add(I0, O1, O0, -1);
+  }
+  net.WK = WK.seal();
   net.crossings = ctx.cross; // (r3-pedestrians) מעברי החצייה שנבנו בפועל — להולכי הרגל (src/systems/peds)     // (r3-pedestrians) טביעת הרגל של משטחי הכביש — השטחים והבלוקים (areas.js) נחתכים לפיה
   for (let hi = signalHeads.length - 1; hi >= 0; hi--) {
     const h = signalHeads[hi];
@@ -936,7 +943,7 @@ const distSeg = (p, a, b) => {
 function walkRec(g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, extra = {}) {
   const len = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), u0 = extra.u0 || 0;
   const wd = Math.min(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
-  return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], ring: extra.ring ?? -1 };
+  return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], ring: extra.ring ?? -1, corner: extra.corner === true };
 }
 function emitWalk(w, ctx) {
   const { g } = w;
@@ -1398,7 +1405,7 @@ function endCap(j, E, g, env, ctx) {
       const sc = q.dist === 'oldtown' ? C.stone : C.pavers, sk = q.dist === 'oldtown' ? K.STONE : K.PAVERS;
       // (סבב 4: השפה החיצונית לא שוקעת בקרקע במדרון)
       const yo0 = it.deck != null ? y0 : Math.max(y0, yAt(env, null, o0[0], o0[1])), yo1 = it.deck != null ? y1 : Math.max(y1, yAt(env, null, o1[0], o1[1]));
-      ctx.walks.push(walkRec(g, p0, p1, o0, o1, y0, y1, yo0, yo1, sc, sk, 0.5, own, { style: paveStyle(q) }));
+      ctx.walks.push(walkRec(g, p0, p1, o0, o1, y0, y1, yo0, yo1, sc, sk, 0.5, own, { corner: true, style: paveStyle(q) }));
     }
   }
 }
@@ -1588,7 +1595,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       // עד 7 ס"מ מעל הכביש שלידה)
       const yoa = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * i) / (n - 1) : Math.max(yAcross(i), Y(oa[0], oa[1]));
       const yob = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * (i + 1)) / (n - 1) : Math.max(yAcross(i + 1), Y(ob[0], ob[1]));
-      ctx.walks.push(walkRec(g, a, b, oa, ob, ya, yb, yoa, yob, sc, sk, 0.5, own, { ring: j.type === 'round' ? j.ni : -1, style: paveStyle(c.qa) }));
+      ctx.walks.push(walkRec(g, a, b, oa, ob, ya, yb, yoa, yob, sc, sk, 0.5, own, { corner: true, ring: j.type === 'round' ? j.ni : -1, style: paveStyle(c.qa) }));
     }
   }
   // מעברי חצייה, קווי עצירה ורמזורים (הסימונים נבנים בסוף — רק על משטח כביש, ראו emitMarks)

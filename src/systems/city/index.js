@@ -481,7 +481,10 @@ export default function create() {
           if (d <= g.hw + g.sw) walk = true;
         }
       }
-      if (walk) return ROAD_LIFT + CURB_H;
+      // צומת: האספלט שלו, ואז המדרכה שבפינה (לא לאורך קטע — בלי זה עומדים בה בגובה הגוש והנעליים בתוך הריצוף)
+      const h = ctx.api('world').heightAt(x, z) || 0;
+      if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
+      if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
       const up = (areaLift ||= surfaceLift(world))(x, z);
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
@@ -666,7 +669,7 @@ export default function create() {
         for (const b of api.collidersNear(x, z, 0.6)) if ((typeof b.id === 'number' || b.id === 'vol:clocktower') && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
         return false;
       };
-      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt };
+      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt, lift: (x, z) => api.standLift(x, z) };
     },
     // (r3-pedestrians) הולכי הרגל — קיצור אל ה-api של המערכת peds (count, near, list, snapshot)
     pedestrians() { try { return ctx.api('peds') || null; } catch { return null; } },
