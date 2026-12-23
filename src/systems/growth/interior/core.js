@@ -179,10 +179,12 @@ export function createInteriors(ctx, places) {
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     call('player', 'teleport', pl.door.x, pl.door.z, pl.door.heading);
     call('player', 'setControlEnabled', false);
-    const ov = showOverlay(pl.name, 'נכנסים…', 0.1, { engine: ctx.engine, ...OV });
-    const t0 = performance.now(), LOAD = loadOf(pl);
+    const LOAD = loadOf(pl), quick = LOAD.ready() && !ctx.sync; // כבר נבנה — מעבר קצר בלבד
+    const ov = showOverlay(pl.name, 'נכנסים…', 0.1, { quick, engine: ctx.engine, ...OV });
+    const t0 = performance.now();
     try {
       I = await LOAD.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
       const { group, K, B, walker } = I;
       const R0 = A('render');
       R0.add(group);
@@ -239,10 +241,16 @@ export function createInteriors(ctx, places) {
     }
     if (LOAD) LOAD.release();
   }
-  function exit() {
+  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
+  function exit({ smooth = false } = {}) {
     if (state !== 'in') return false;
     state = 'exiting'; hint(null);
-    const ov = showOverlay(curPlace ? curPlace.name : 'המוסך', 'יוצאים…', 0, { engine: ctx.engine, ...OV, row: ['תודה ולהתראות'] });
+    const ov = showOverlay(curPlace ? curPlace.name : 'המוסך', 'יוצאים…', 0, { quick: !ctx.sync, engine: ctx.engine, ...OV, row: ['תודה ולהתראות'] });
+    if (smooth && !ctx.sync) { ov.shown.then(() => { if (state === 'exiting') swapOut(ov); }); return true; }
+    swapOut(ov);
+    return true;
+  }
+  function swapOut(ov) {
     restore();
     leave(curPlace && loadOf(curPlace));
     if (curPlace) call('player', 'teleport', curPlace.door.x, curPlace.door.z, curPlace.door.heading);
@@ -250,7 +258,6 @@ export function createInteriors(ctx, places) {
     ctx.emit('growth:interior', { place: curPlace && curPlace.id, inside: false });
     prevMode = 'foot'; state = 'out';
     ov.close(350);
-    return true;
   }
 
   // ההקשר של פעולה: toast, call, ctx, ו-moveTo(x, z, y, yaw) — מעלית / מעבר קומה (בלי בדיקת קירות), pos() — איפה ההולך
@@ -290,7 +297,7 @@ export function createInteriors(ctx, places) {
       hint({ keys: ['F'], text: a.text });
       if (input.pressed('action') || (a.exit && input.pressed('use'))) {
         if (input.consume) input.consume('action');
-        if (a.exit) exit();
+        if (a.exit) exit({ smooth: true });
         else { try { const msg = a.run ? a.run(runCtx()) : null; if (msg) toast(msg, a.icon || 'garage', 4200); } catch (e) { ctx.warn && ctx.warn('מוסך — פעולה: ' + (e && e.message)); } }
       }
     } else if (hintKey) hint(null);
@@ -319,7 +326,7 @@ export function createInteriors(ctx, places) {
       place: () => (curPlace && state === 'in' ? { id: curPlace.id, stage: curPlace.stage } : null),
       places: () => places().map((p) => ({ id: p.id, stage: p.stage, name: p.name, door: { ...p.door } })),
       enter: (id) => { const pl = places().find((p) => p.id === id) || places()[0]; return enter(pl); },
-      exit: () => exit(),
+      exit: (o) => exit(o),
       // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
       view: () => (I && I.view ? I.view.debug() : null),
       viewTestHide: (on) => { if (I && I.view) I.view.testHide(on); return !!(I && I.view); },

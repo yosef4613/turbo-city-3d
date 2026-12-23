@@ -164,13 +164,13 @@ export default function create() {
   }
   const dropIn = (V) => V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
 
-  // בבדיקות דטרמיניסטיות (ctx.sync), וכשהפנים כבר מוכן בזיכרון — נכנסים באותה קריאה (מחזיר true). אחרת — מסך מעבר (Promise)
+  // בבדיקות דטרמיניסטיות (ctx.sync) — נכנסים באותה קריאה (מחזיר true). במשחק — מסך מעבר, קצר כשהפנים כבר מוכן (מחזיר Promise)
   function enter() {
     if (!ready || inside || entering) return false;
     if ((call('police', 'wanted') || 0) > 0) { say('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     const t0 = performance.now();
-    if (!ctx.sync && !LOAD.ready()) return enterSoon(t0);
+    if (!ctx.sync) return enterSoon(t0);
     let V = null;
     try { V = LOAD.ensureNow(); } catch (e) { ctx.warn('בניית הפנים נכשלה', e && e.message); }
     if (!V) return false;
@@ -182,9 +182,9 @@ export default function create() {
     entering = true; hint('');
     call('player', 'teleport', doorOut.x, doorOut.z, doorOut.heading);
     call('player', 'setControlEnabled', false);
-    const ov = showOverlay('בית השכן', 'הבית של יוסף · נכנסים…', 0.1, { engine: ctx.engine, row: ['סלון', 'מטבח', 'חדרי שינה', 'מרתף'], icon: '🏠', bg: OV_BG });
+    const ov = showOverlay('בית השכן', 'הבית של יוסף · נכנסים…', 0.1, { quick: LOAD.ready(), engine: ctx.engine, row: ['סלון', 'מטבח', 'חדרי שינה', 'מרתף'], icon: '🏠', bg: OV_BG });
     let V = null;
-    try { V = await LOAD.ensure({ onProgress: ov.progress }); } catch (e) { ctx.warn('בניית הפנים נכשלה', e && e.message); }
+    try { V = await LOAD.ensure({ onProgress: ov.progress }); await ov.shown; } catch (e) { ctx.warn('בניית הפנים נכשלה', e && e.message); }
     entering = false;
     if (!V || !group) { if (V) LOAD.release(); ov.close(0); call('player', 'setControlEnabled', true); if (group) say('אי אפשר להיכנס כרגע', 'home'); return false; }
     mount(V, t0);
@@ -221,8 +221,22 @@ export default function create() {
     say('ביקור אצל השכן · F או E ליד הדלת — לצאת · לישון ולשמור — בבית שלך', 'home', 4200);
   }
 
-  function exit() {
+  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה)
+  let leaving = null;
+  function exit({ smooth = false } = {}) {
     if (!inside) return false;
+    if (smooth && !ctx.sync) {
+      if (leaving) return true;
+      hint('');
+      const ov = leaving = showOverlay('בית השכן', 'יוצאים…', 0, { quick: true, engine: ctx.engine, row: ['להתראות'], icon: '🏠', bg: OV_BG });
+      ov.shown.then(() => { if (leaving === ov) { swapOut(); ov.close(0); } });
+      return true;
+    }
+    swapOut();
+    return true;
+  }
+  function swapOut() {
+    if (leaving) { leaving.close(0); leaving = null; }
     inside = false;
     if (view) { view.release(); view = null; }
     sitT = 0; sitAt = null;
@@ -238,7 +252,6 @@ export default function create() {
     call('player', 'setControlEnabled', true);
     hint(''); prevMode = 'foot';
     ctx.emit('home:exited', { poi: NEIGHBOR_POI.id, house: 'neighbor' });
-    return true;
   }
 
   // r3-interior-cam: המצלמה של הפנים — חסימה לפי הקומה של יוסף (קירות + רהיטים גבוהים), תקרה, רצפה
@@ -429,7 +442,7 @@ export default function create() {
     update(dt) {
       if (!ready) return;
       if (promptT > 0) { promptT -= dt; if (promptT <= 0) prompt = null; }
-      if (entering) return; // מסך המעבר — הפנים עוד נבנה
+      if (entering || leaving) return; // מסך המעבר
       const input = ctx.input;
       if (!inside && house8) house8.update(dt, input, false);
       if (!inside && house8 && (house8.peeking() || house8.isInside() || house8.busy())) return;
@@ -482,7 +495,7 @@ export default function create() {
       const st = walker.st;
       // בית השכן: בלי שינה ובלי שמירה (החלטת הבעלים 13.12) — רק יציאה
       const nearExit = Math.abs(st.h - exitSpot.h) < 0.5 && Math.hypot(st.x - exitSpot.x, st.z - exitSpot.z) < 1.3;
-      if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit(); return; } }
+      if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit({ smooth: true }); return; } }
       else if (hintKey) hint('');
     },
     frame(alpha, real) {
@@ -555,7 +568,7 @@ export default function create() {
       inside: () => inside || !!(house8 && house8.isInside()),
       // הכניסה לבית השחקן (הפנים נבנה עכשיו, ברמת הפנים שנקנתה); לבית השכן — neighbor.enter()
       enter: () => (house8 && !inside && !entering ? house8.enter() : false),
-      exit: () => (inside ? exit() : house8 ? house8.exit() : false),
+      exit: (o) => (inside ? exit(o) : house8 ? house8.exit(o) : false),
       // r3-interior-cam: מצב מצלמת הפנים (לבדיקות) — בבית השכן או בבית השחקן
       view: () => (view ? view.debug() : house8 && house8.view ? house8.view() : null),
       viewTestHide: (on) => { if (view) { view.testHide(on); return true; } return !!(house8 && house8.viewTestHide && house8.viewTestHide(on)); },
@@ -614,7 +627,7 @@ export default function create() {
           };
         },
         enter: () => (house8 && (house8.isInside() || house8.busy()) ? false : enter()),
-        exit: () => exit(),
+        exit: (o) => exit(o),
         nearDoor: () => nearDoor(),
         stats: () => ({ far: stats.far, near: stats.near, interior: stats.interior, calls: inside ? 4 : lod === 'near' ? 2 : 1 }),
       },

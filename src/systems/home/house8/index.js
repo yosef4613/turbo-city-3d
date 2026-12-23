@@ -284,13 +284,13 @@ export function createHouse8(env) {
     innerG = null; I = null; walker = null;
     LOAD.release(); // נשאר בזיכרון לכניסה הבאה
   }
-  // בבדיקות דטרמיניסטיות (ctx.sync), וכשהפנים כבר מוכן בזיכרון — נכנסים באותה קריאה (מחזיר true). אחרת — מסך מעבר (Promise)
+  // בבדיקות דטרמיניסטיות (ctx.sync) — נכנסים באותה קריאה (מחזיר true). במשחק — מסך מעבר, קצר כשהפנים כבר מוכן (מחזיר Promise)
   function enter() {
     if (!group || inside || peekS || busy) return false;
     if ((call('police', 'wanted') || 0) > 0) { say('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     const t0 = performance.now();
-    if (!ctx.sync && (extJob || !LOAD.ready())) return enterSoon(t0);
+    if (!ctx.sync) return enterSoon(t0);
     let V = null;
     try { V = LOAD.ensureNow(); } catch (e) { ctx.warn('בניית הפנים של בית השחקן נכשלה', e && e.message); }
     if (!V) return false;
@@ -302,9 +302,9 @@ export function createHouse8(env) {
     busy = true; hintKey = ''; hint(null);
     call('player', 'teleport', doorOutW.x, doorOutW.z, 0);
     call('player', 'setControlEnabled', false);
-    const ov = showOverlay('הבית שלי', levelOf(int).inside.split(' — ')[0] + ' · נכנסים…', 0.1, { engine: ctx.engine, row: [levelOf(ext).name, 'רמה ' + ext, 'עיצוב פנים ' + int], ...OV });
+    const ov = showOverlay('הבית שלי', levelOf(int).inside.split(' — ')[0] + ' · נכנסים…', 0.1, { quick: LOAD.ready(), engine: ctx.engine, row: [levelOf(ext).name, 'רמה ' + ext, 'עיצוב פנים ' + int], ...OV });
     let V = null;
-    try { V = await LOAD.ensure({ onProgress: ov.progress }); } catch (e) { ctx.warn('בניית הפנים של בית השחקן נכשלה', e && e.message); }
+    try { V = await LOAD.ensure({ onProgress: ov.progress }); await ov.shown; } catch (e) { ctx.warn('בניית הפנים של בית השחקן נכשלה', e && e.message); }
     busy = false;
     if (!V || !group) { if (V) LOAD.release(); ov.close(0); call('player', 'setControlEnabled', true); if (group) say('אי אפשר להיכנס כרגע', 'home'); return false; }
     enterNow(V, t0);
@@ -329,8 +329,22 @@ export function createHouse8(env) {
     ctx.emit('home:entered', { poi: cfg.poi.id, house: 'player', ext, int, ms: Math.round(performance.now() - t0), tris: I.tris });
     say('ברוך הבא הביתה · ' + levelOf(int).inside.split(' — ')[0] + ' · ' + AK() + ' בחדר ההורים — לישון · ' + AK() + ' ליד הדלת — לצאת', 'home', 4200);
   }
-  function exit() {
+  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה)
+  let leaving = null;
+  function exit({ smooth = false } = {}) {
     if (!inside) return false;
+    if (smooth && !ctx.sync) {
+      if (leaving) return true;
+      hint(null);
+      const ov = leaving = showOverlay('הבית שלי', 'יוצאים…', 0, { quick: true, engine: ctx.engine, row: ['להתראות'], ...OV });
+      ov.shown.then(() => { if (leaving === ov) { swapOut(); ov.close(0); } });
+      return true;
+    }
+    swapOut();
+    return true;
+  }
+  function swapOut() {
+    if (leaving) { leaving.close(0); leaving = null; }
     inside = false;
     if (view) { view.release(); view = null; }
     unmountInterior();
@@ -343,7 +357,6 @@ export function createHouse8(env) {
     call('player', 'setControlEnabled', true);
     hint(null); prevMode = 'foot';
     ctx.emit('home:exited', { poi: cfg.poi.id, house: 'player' });
-    return true;
   }
   // פעולה ליד פריט (E): מיטה — חלון שינה; שולחן עבודה / ספרייה — הטלפון; לוח הבית — אפליקציית "הבית"; ועוד
   const ACT_SAY = {
@@ -353,7 +366,7 @@ export function createHouse8(env) {
   function doAction(a) {
     if (!a) return;
     if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], SLEEP); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
-    if (a.act === 'exit') { exit(); return; }
+    if (a.act === 'exit') { exit({ smooth: true }); return; }
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
@@ -384,7 +397,7 @@ export function createHouse8(env) {
     if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : '' } : null); }
     actNow = best;
     if (!best) return;
-    if (best.act === 'exit' && (input.pressed('action') || input.pressed('use'))) { exit(); return; }
+    if (best.act === 'exit' && (input.pressed('action') || input.pressed('use'))) { exit({ smooth: true }); return; }
     if (input.pressed('action')) {
       if (best.act === 'stairs') { walker.climb(best.s, 1.5); ctx.emit('home:stairs', { dir: best.s.dir, from: st.f }); }
       else doAction(best);
@@ -581,7 +594,7 @@ export function createHouse8(env) {
         if (peekS.t > PEEK_S || (peekS.t > 0.15 && (input.pressed('action') || input.pressed('use')))) endPeek();
         return;
       }
-      if (inside) { updateInside(dt, input); return; }
+      if (inside) { if (!leaving) updateInside(dt, input); return; }
       if (busy) return; // מסך המעבר — הפנים (או ההצצה) עוד נבנים
       carsT -= dt;
       if (carsT <= 0) { carsT = 1.0; try { syncCars(false); } catch (e) { /* בלי רכבים */ } }
