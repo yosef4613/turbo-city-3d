@@ -18,6 +18,7 @@ import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
+import { createOcclusion, cellsOf } from './occlusion.js';
 
 const TILE = 500;
 const CELL = 50;
@@ -130,6 +131,8 @@ export default function create() {
   // תמיד עובר על אותו משטח (three הופך את הסימן בעומק הפוך). ‎?cityprez=0 / api.setPrepass(false) — בלי (להשוואה)
   // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
   const prez = []; // [רשת הקירות, רשת העומק, האריח]
+  // r4-low (occlusion.js): אריחים שמוסתרים לגמרי מאחורי הבניינים הקרובים — לא מצוירים (רק ב-low). ‏?occl=0 — כבוי
+  let occ = null, occOn = true;
   // ‏?gpuprobe אמיתי (Intel UHD, ‏low): ברחוב המעבר עולה 0.5–1.3 מ"ש ולא חוסך (השיידר של החזית זול שם); חוסך 2–3 מ"ש
   // רק במבט מגובה על הרבה בניינים (התצפית בגבעות). לכן ב-low — 'auto': רק כשהמצלמה גבוהה מהקרקע (>18 מ', יורד ב-<12);
   // ב-medium/high — תמיד (שם החזית יקרה יותר). setPrepass(true|false|'auto') — בכוח / כבוי / לפי הגובה
@@ -598,6 +601,9 @@ export default function create() {
   // ובדרך — מטילי הצל הקרובים ל-low (בניינים מפושטים + "שאר" בלי הקטנים) לפי תאים של SH_CELL מ' (shadowProxy).
   function finishTiles() {
     let tris = 0;
+    occ = createOcclusion({ H });
+    if (ctx.params && ctx.params.get && ctx.params.get('occl') === '0') occOn = false;
+    Object.defineProperty(root.userData, 'occl', { value: { get stats() { return occ.stats(); }, get active() { return occOn && shadow.on && occ.active; }, seen: occ.seen, tiles: tileList, set(on) { occOn = !!on; } }, enumerable: false }); // לבדיקות, ולמים (render/water_cull.js)
     const layerTris = (layer, g) => { if (g && g.count) stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3); };
     const light = (g, i) => { const k = g.q[i * 4]; return k === K.LAMP || k === K.GLOW; };
     const small = (g, i) => !light(g, i) && triMaxEdge2(g, i) < SMALL_TRI * SMALL_TRI;
@@ -683,6 +689,7 @@ export default function create() {
         if (wr[1] + wr[3] > 0) {
           tris += wr[1] / 3;
           t.wBox = rangeBox(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3]));
+          t.wc = cellsOf(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3]));
           const m = new THREE.Mesh(share(wAttr, [wr[0], wr[1]], t.wBox), mats.facade);
           m.name = `city-walls-${t.key}`;
           m.matrixAutoUpdate = false;
@@ -701,6 +708,7 @@ export default function create() {
         if (gr[1] > 0) {
           tris += gr[1] / 3;
           t.gBox = rangeBox(G, gr[0], gr[0] + gr[1]);
+          t.gc = cellsOf(G, gr[0], gr[0] + gr[1]);
           const m = new THREE.Mesh(share(gAttr, [gr[0], gr[1]], t.gBox), mats.ground);
           m.name = `city-ground-${t.key}`;
           m.matrixAutoUpdate = false;
@@ -740,8 +748,11 @@ export default function create() {
         }
         if (pair.wm || pair.gm) { pairs.push(pair); pr.A.pair = pair; pr.B.pair = pair; }
       }
+      // "שאר הקירות" (בנייני ציון, גדרות, מחסנים): רק מה שמצויר בכל רמות הפירוט — לא קטנים ולא דקים (huge)
+      for (const t of merged || list) { occ.addTile(t.bld, t.bldFar); occ.addTile(t.walls, t.walls, (g, i) => huge(g, i) && !light(g, i)); }
       for (const t of list) t.walls = t.bld = t.bldFar = t.ground = t.marks = t.base = null;
     }
+    occ.finish();
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
       // תא שנחצה בין שני אריחים — החלקים מאוחדים למערך אחד
@@ -970,28 +981,50 @@ export default function create() {
     // זוג ששני האריחים שלו רחוקים ושניהם בחרוט הראייה — קריאה אחת במקום שתיים. אחד מהם מחוץ לחרוט — כל אחד לבד
     // (three מוריד את מי שבחוץ; הכדור של הזוג גדול מדי לבדיקה הזו). בכל מקרה התמונה זהה — רק מספר הקריאות משתנה.
     const fr = camObj ? camFrustum(camObj) : null;
+    const oc = !!camObj && occOn && shadow.on && !!occ && occ.begin(camObj);
+    for (let ti = 0; ti < tileList.length; ti++) {
+      const t = tileList[ti];
+      t.ow = oc && !t.cull && occ.hidden(t.wc); t.og = oc && !t.cull && occ.hidden(t.gc);
+    }
+    for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) t.detail.visible = t.dVis && !(oc && occ.hidden(detCells(t))); }
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
       let on = p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
       if (on && fr) on = inView(fr, p.A, cam) && inView(fr, p.B, cam);
+      const onW = on && !(p.A.ow || p.B.ow), onG = on && !(p.A.og || p.B.og); // אחד מהם מוסתר — רק השני, לבד
       const lv = p.A.lod === 3 && p.B.lod === 3 ? 3 : 2;
       if (lv !== p.lv) {
         if (p.wm) { const r = lv === 3 ? p.r3 : p.r2; p.wm.geometry.setDrawRange(r[0], r[1]); }
         if (p.gm) { const r = lv === 3 ? p.g3 : p.g2; p.gm.geometry.setDrawRange(r[0], r[1]); }
       }
       p.lv = lv;
-      if (on === p.on) continue;
-      p.on = on;
-      if (p.wm) p.wm.visible = on;
-      if (p.gm) p.gm.visible = on;
+      if (onW === p.onW && onG === p.onG) continue;
+      p.onW = onW; p.onG = onG; p.on = onW || onG;
+      if (p.wm) p.wm.visible = onW;
+      if (p.gm) p.gm.visible = onG;
     }
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti], p = t.pair && t.pair.on ? t.pair : null;
-      const vw = !t.cull && !(p && p.wm), vg = !t.cull && !(p && p.gm);
+      const vw = !t.cull && !t.ow && !(p && p.onW && p.wm), vg = !t.cull && !t.og && !(p && p.onG && p.gm);
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
       if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
     }
     syncPrez();
+  }
+  // שכבת הפרטים (occlusion): התאים של קירות האריחים שמתחתיה, מורחבים (מרפסות וכרכובים בולטים עד ~2 מ' מהקיר)
+  const detOn = [];
+  function detCells(t) {
+    if (t.oc) return t.oc;
+    const B = t.detail.geometry.boundingBox, out = [];
+    if (!B) return null;
+    for (const w of tileList) {
+      if (!w.wc) continue;
+      for (let i = 0; i < w.wc.length; i += 5) {
+        const x0 = Math.max(w.wc[i] - 3, B.min.x), x1 = Math.min(w.wc[i + 1] + 3, B.max.x), z0 = Math.max(w.wc[i + 2] - 3, B.min.z), z1 = Math.min(w.wc[i + 3] + 3, B.max.z);
+        if (x0 < x1 && z0 < z1) out.push(x0, x1, z0, z1, Math.min(B.max.y, w.wc[i + 4] + 3));
+      }
+    }
+    return (t.oc = Float32Array.from(out));
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
   function camFrustum(camObj) {
@@ -1059,13 +1092,15 @@ export default function create() {
         } else t.detail = { visible: false, dummy: true };
       }
       if (t.detail && !t.detail.dummy) {
-        t.detail.visible = d < detailDist * 1.15;
+        t.dVis = t.detail.visible = d < detailDist * 1.15;
+        if (detOn.indexOf(t) < 0) detOn.push(t);
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
         if (d > detailDist * 1.6 + t.size) {
           root.remove(t.detail);
           t.detail.geometry.dispose();
-          t.detail = null;
+          t.detail = null; t.oc = null;
+          detOn.splice(detOn.indexOf(t), 1);
           stats.detailFreed = (stats.detailFreed || 0) + 1;
         }
       }
