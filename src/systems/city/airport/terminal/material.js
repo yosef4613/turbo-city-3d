@@ -414,7 +414,7 @@ export function fixtures(B) {
         for (let q = 0; q < 3; q++) for (const e of [-1, 1]) {
           const p = P[q], r = P[q + 1], o0 = [p[0] - sa * e * Wd[q], p[1] - Wd[q] * 0.55, p[2] + ca * e * Wd[q]], o1 = [r[0] - sa * e * Wd[q + 1], r[1] - Wd[q + 1] * 0.55, r[2] + ca * e * Wd[q + 1]];
           const n = [ca * -0.3 - sa * e * 0.4, 0.85, sa * -0.3 + ca * e * 0.4];
-          if (e > 0) B.quad(p, r, o1, o0, n, G, S.leaf, { both: true, flat: true }); else B.quad(o0, o1, r, p, n, G, S.leaf, { both: true, flat: true });
+          if (e > 0) B.quad(p, r, o1, o0, n, G, S.leaf, { both: true, flat: true, size: 0.5 }); else B.quad(o0, o1, r, p, n, G, S.leaf, { both: true, flat: true, size: 0.5 });
         }
       }
     },

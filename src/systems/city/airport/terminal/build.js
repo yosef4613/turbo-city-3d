@@ -20,7 +20,7 @@ const C = {
 };
 
 function buildTerminal(P, L, holes = []) {
-  const B = createSurfBuilder({ y0: 0, f: 1, chunks: CHUNK, cap: 98304 });
+  const B = createSurfBuilder({ y0: 0, f: 1, chunks: CHUNK, fine: 1.35, cap: 196608 });
   const Gb = createSurfBuilder({ cap: 4096 });  // זכוכית
   const F = fixtures(B);
   const signs = [], segs = [], boxes = [], lamps = [], spots = [], days = [];
@@ -786,16 +786,53 @@ function outside(B, P, L) {
   });
 }
 
-/** האפייה: מנורות, צל מגע ואור יום של שני המפלסים → מפה אחת בשתי קומות [מפלס הנחיתות, האולם]. נתונים בלבד (הטקסטורה — material.js · bakeMap) */
+/**
+ * האפייה: מנורות, צל מגע ואור יום של שני המפלסים → מפה אחת בשתי קומות [מפלס הנחיתות, האולם]. נתונים בלבד (הטקסטורה — material.js · bakeMap).
+ * אותן נוסחאות ואותו פורמט כמו createBake (shared/interior_surf); המפה כאן ענקית (415 מ' × שתי קומות), ולכן אור המנורות וצל המגע
+ * בלולאות צמודות על התחום המדויק של כל חפץ (פי ~5 מהר), ורק אור היום דרך createBake עצמו.
+ */
 function bakeTerminal(lowerY, lists) {
   const B = createBake({ x0: HALL.x0 - 1.5, z0: HALL.z0 - 1.5, x1: HALL.x1 + 1.5, z1: ZWIN + 1.5, floors: [lowerY, 0], cell: 0.2, max: 2100 });
-  for (const q of lists) {
-    for (const l of q.lamps) B.lamp(l.x, l.z, l);
-    for (const c of q.contacts) B.box(c[0], c[1], c[2], c[3], { yaw: c[4], k: c[5], soft: c[6], f: c[7] });
-    for (const d of q.days) B.day(d[0], d[1], d[2], d[3], d[4], d[5], { f: 1, ...d[6] });
+  for (const q of lists) for (const d of q.days) B.day(d[0], d[1], d[2], d[3], d[4], d[5], { f: 1, ...d[6] });
+  const r = B.build(), im = r.tex.image, D = im.data, W = im.width, H = im.height / r.nf, x0 = r.x0, z0 = r.z0, cx = r.SX / W, cz = r.SZ / H, cell = Math.max(cx, cz);
+  const L = new Float32Array(W * im.height), A = new Float32Array(W * im.height).fill(1), E = new Float32Array(W * im.height);
+  const lo = (v, o, c) => Math.max(0, Math.floor((v - o) / c)), hi = (v, o, c, m) => Math.min(m - 1, Math.ceil((v - o) / c));
+  function lamp(l) {
+    const hh = Math.max(1.3, Math.min(4.2, l.h)), h2 = hh * hh, hw = l.w / 2, hd = l.d / 2, rr = l.r, r2 = rr * rr, room = l.room, off = l.f * W * H;
+    const i0 = lo(l.x - hw - rr, x0, cx), i1 = hi(l.x + hw + rr, x0, cx, W), j0 = lo(l.z - hd - rr, z0, cz), j1 = hi(l.z + hd + rr, z0, cz, H);
+    for (let j = j0; j <= j1; j++) {
+      const pz = z0 + (j + 0.5) * cz, qz = Math.max(Math.abs(pz - l.z) - hd, 0), qz2 = qz * qz; if (qz2 > r2) continue;
+      const oz = room ? Math.max(room[1] - pz, pz - room[3], 0) : 0; if (oz > 3) continue;
+      for (let i = i0, o = off + j * W + i0; i <= i1; i++, o++) {
+        const px = x0 + (i + 0.5) * cx, qx = Math.max(Math.abs(px - l.x) - hw, 0), d2 = qx * qx + qz2; if (d2 > r2) continue;
+        const e = h2 / (h2 + d2); let v = l.I * e * Math.sqrt(e) * (1 - d2 / r2);
+        if (room) { const ox = Math.max(room[0] - px, px - room[2], 0), od = ox + oz; if (od > 0.02) v *= od > 3 ? 0 : 0.35 * Math.exp(-od * 0.9); }
+        L[o] += v;
+      }
+    }
+    if (l.shape === false) return;
+    const s = Math.max(0.12, cell * 0.8) * 2, k = Math.min(1, 0.35 + l.I * 0.6);
+    for (let j = lo(l.z - hd - s, z0, cz); j <= hi(l.z + hd + s, z0, cz, H); j++) for (let i = lo(l.x - hw - s, x0, cx); i <= hi(l.x + hw + s, x0, cx, W); i++) {
+      const v = 1 - Math.hypot(Math.max(Math.abs(x0 + (i + 0.5) * cx - l.x) - hw, 0), Math.max(Math.abs(z0 + (j + 0.5) * cz - l.z) - hd, 0)) / s, o = l.f * W * H + j * W + i;
+      if (v > 0) E[o] = Math.max(E[o], v * v * k);
+    }
   }
-  const r = B.build(), im = r.tex.image;
-  return { data: im.data, w: im.width, h: im.height, x0: r.x0, z0: r.z0, SX: r.SX, SZ: r.SZ, nf: r.nf, floors: r.floors };
+  // צל מגע: [x, z, חצי רוחב, חצי עומק, yaw, עוצמה, רכות, קומה]
+  function box([x, z, hw, hd, yaw, k, soft, f]) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), ex = Math.abs(c) * hw + Math.abs(s) * hd + soft, ez = Math.abs(s) * hw + Math.abs(c) * hd + soft, off = f * W * H;
+    const i0 = lo(x - ex, x0, cx), i1 = hi(x + ex, x0, cx, W), j1 = hi(z + ez, z0, cz, H);
+    for (let j = lo(z - ez, z0, cz); j <= j1; j++) {
+      const dz = z0 + (j + 0.5) * cz - z;
+      for (let i = i0, o = off + j * W + i0; i <= i1; i++, o++) {
+        const dx = x0 + (i + 0.5) * cx - x, lx = Math.max(Math.abs(dx * c - dz * s) - hw, 0), lz = Math.max(Math.abs(dx * s + dz * c) - hd, 0), d2 = lx * lx + lz * lz;
+        if (d2 >= soft * soft) continue;
+        const q = d2 ? 1 - Math.sqrt(d2) / soft : 1; A[o] *= 1 - k * q * q;
+      }
+    }
+  }
+  for (const q of lists) { q.lamps.forEach(lamp); q.contacts.forEach(box); }
+  for (let i = 0; i < L.length; i++) { D[i * 4] = Math.min(255, L[i] * 127); D[i * 4 + 1] = Math.round((1 - A[i]) * 255); D[i * 4 + 3] = Math.min(255, E[i] * 255); }
+  return { data: D, w: W, h: im.height, x0, z0, SX: r.SX, SZ: r.SZ, nf: r.nf, floors: r.floors };
 }
 
 /**
