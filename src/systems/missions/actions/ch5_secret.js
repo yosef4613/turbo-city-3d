@@ -735,10 +735,25 @@ function garageSet(k) {
     };
   });
 }
+// הרחבה מול השולחן פנויה: הרכב של יוסף חונה 15 מ' בצד ולא על הדרך אל השולחן ולא מול המצלמה (גם מי שממשיך מכאן אחרי טעינה)
+function clearFront(k) {
+  const E = k.E, g = k.poi('garage_turbo'), r = E.api('world').nearestRoad(g.x, g.z, 60);
+  try { E.api('traffic').clearArea(g.x, g.z, 14); const C = E.api('city'), L = []; for (let x = -9; x <= 9; x += 3) for (let z = -9; z <= 9; z += 3) L.push({ x: g.x + x, z: g.z + z }); if (C.parkedClear) C.parkedClear(L, 2); } catch { /* */ }
+  if (!r) return;
+  let n = 0;
+  for (const v of k.V.list ? k.V.list() : []) {
+    if (v.driver === 'ai' || (dist(v, g) > 11 && dist(v, r) > 9)) continue;
+    for (const f of [15 + n * 8, -15 - n * 8]) {
+      const a = rel({ x: r.x, z: r.z, h: r.heading }, 0, f), q = E.shoulder(a, 0.3);
+      if (!q || E.isWater(q.x, q.z) || dist(q, g) < 11) continue;
+      k.V.teleport(v.id, { x: q.x, z: q.z, heading: q.heading }); n++; break;
+    }
+  }
+}
 const home = (k) => {
   let S = null, waved = false;
   return {
-    enter() { night(k); setWeather(k, 'cloudy', 25); },
+    enter() { night(k); setWeather(k, 'cloudy', 25); if (dist(k.pos(), k.poi('garage_turbo')) < 30) clearFront(k); },
     tick() {
       const p = k.pos();
       if (!S && dist(p, k.poi('garage_turbo')) < 200) { S = garageSet(k); ready(k, S, () => S.cast(k)); }
@@ -802,7 +817,7 @@ const joinStage = (k) => {
   }
   return {
     enter() {
-      night(k); S = garageSet(k);
+      night(k); clearFront(k); S = garageSet(k);
       const P = S.P;
       C = {
         sheet: camAt(P(0, 0.2, S.top + 0.98), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),

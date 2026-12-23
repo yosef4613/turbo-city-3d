@@ -45,6 +45,17 @@ function seatInBoat(E, M, at) {
 }
 
 // ================= מהבית אל הסירה: עובד גם כשכבר עומדים במרינה (ישר אחרי m19) =================
+// נסע עם הרכב עד קצה הרציף ונפל למים: הרכב כבר לא נחוץ, אז יוסף עומד על הרציף והרכב חוזר לכביש. קודם — "הרכב הושבת" ונכשלים
+function dryFoot(E, st, dt) {
+  const p = E.pos(); if (!p.vid) { st.sunk = 0; return false; }
+  const tm = V(E).telemetry(p.vid) || {}; if (tm.kind === 'boat') return false;
+  if (!tm.inWater) { st.sunk = 0; if ((st.dryT = (st.dryT || 0) - dt) < 0) { st.dryT = 0.4; if (!E.env().isWater(p.x, p.z)) { st.dry = st.dry1; st.dry1 = { x: p.x, z: p.z, h: p.heading }; } } return false; }
+  if ((st.sunk = (st.sunk || 0) + dt) < 0.7) return true;
+  const q = st.dry || st.dry1, vid = p.vid; st.sunk = 0; if (!q) return false;
+  E.api('ui').fade(true, 150); P(E).exit(true); P(E).teleport(q.x, q.z, q.h); V(E).respawnNear(vid); try { V(E).repair(vid); } catch { /* */ } E.api('ui').fade(false, 450);
+  E.notify('הרכב נשאר על הכביש. מכאן — ברגל אל הסירה', { ms: 3200 });
+  return true;
+}
 const to_boat = {
   enter(M, s, st, E) {
     st.dk = marinaDock(E); st.t = 0; st.req = null; noYoni(E, M); pierSolid(E, M);
@@ -52,6 +63,7 @@ const to_boat = {
   },
   tick(M, s, st, E, dt) {
     st.t += dt; hopRoad(E, st, st.dk);
+    if (dryFoot(E, st, dt)) return null;
     const p = E.pos(), d = dist(p, st.dk);
     if (d < 420) { const b = V(E).get(M.vehicles.boat_motor); if (!b || !near(b, st.dk, 260)) { const id = V(E).nearest(st.dk.x, st.dk.z, 60, (v) => v.type === 'motorboat' && v.driver === 'none' && !(M.npcs || []).includes(v.id)); if (id) M.vehicles.boat_motor = id; else { delete M.vehicles.boat_motor; E.ensureRole(M, 'boat_motor', E.place('marina', 'road')); } } }
     // הסירה מחכה עם החרטום החוצה (אחרי העגינה של m19 היא עמדה הפוך)

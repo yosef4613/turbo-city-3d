@@ -136,7 +136,7 @@
    {"at": 0.76, "kind": "call", "lines": [{"id": "m12.r38", "char": "rivi", "text": "נחום עומד ליד המים מהבוקר. אומר שהים מקדים היום. אל תשאל אותו למה."}, {"id": "m12.r39", "char": "yosef", "text": "למה?"}, {"id": "m12.r40", "char": "rivi", "text": "אמרתי אל תשאל. אני שאלתי. זה לקח ארבעים דקות."}]},
    {"at": 0.92, "kind": "msg", "lines": [{"id": "m12.r41", "char": "rivi", "text": "הוא מרבה מילים. תשאל קצר. בזה אתה אלוף."}]}
   ]},
-  "m13.s1": {"beats": [
+  "m13.s1": {"ease": 0.35, "beats": [
    {"at": 0.05, "kind": "scene", "lines": [{"id": "m13.r1", "char": "yoni", "text": "איפה הוא? איפה?"}, {"id": "m13.r2", "char": "yosef", "text": "מאחור. אל תסתובב."}, {"id": "m13.r3", "char": "yoni", "text": "אני לא מסתובב. אני מתמתח."}], "if": {"yoni": true}, "phase": "mini_spy"},
    {"at": 0.26, "kind": "call", "lines": [{"id": "m13.r4", "char": "shabtai", "text": "אני רואה אתכם במצלמות של העירייה. הוא נשאר ארבעים ושניים מטר אחריך. בכל פנייה."}, {"id": "m13.r5", "char": "yosef", "text": "נהג טוב."}, {"id": "m13.r6", "char": "shabtai", "text": "זה לא נהג. זה סרגל."}], "phase": "mini_spy"},
    {"at": 0.45, "kind": "scene", "lines": [{"id": "m13.r7", "char": "yoni", "text": "אם נעצור לקנות פלאפל, גם הוא יעצור?"}, {"id": "m13.r8", "char": "yosef", "text": "כן."}, {"id": "m13.r9", "char": "yoni", "text": "ויאכל אותו לבד, באוטו?"}, {"id": "m13.r10", "char": "yosef", "text": "כן."}, {"id": "m13.r11", "char": "yoni", "text": "קצת עצוב לי עליו."}], "if": {"yoni": true}, "phase": "mini_spy"},
@@ -144,7 +144,9 @@
    {"sec": 11, "kind": "scene", "lines": [{"id": "m13.r13", "char": "yoni", "text": "רגע, עכשיו אנחנו עוקבים אחריו?!"}, {"id": "m13.r14", "char": "yosef", "text": "הוא התחיל."}], "if": {"yoni": true}, "phase": "mini_flee"},
    {"sec": 33, "kind": "scene", "lines": [{"id": "m13.r15", "char": "yoni", "text": "הוא לא מאותת! גם עוקב אחרי אנשים, וגם לא מאותת!"}], "if": {"yoni": true}, "phase": "mini_flee"},
    {"sec": 60, "kind": "scene", "lines": [{"id": "m13.r16", "char": "yoni", "text": "ואם נתפוס אותו, מה שואלים?"}, {"id": "m13.r17", "char": "yosef", "text": "לאן הוא ממהר."}], "if": {"yoni": true}, "phase": "mini_flee"},
-   {"sec": 88, "kind": "scene", "lines": [{"id": "m13.r18", "char": "yoni", "text": "עוד סמטה! מי בנה את העיר הזאת, מישהו שאיבד משהו?"}], "if": {"yoni": true}, "phase": "mini_flee"}
+   {"sec": 88, "kind": "scene", "lines": [{"id": "m13.r18", "char": "yoni", "text": "עוד סמטה! מי בנה את העיר הזאת, מישהו שאיבד משהו?"}], "if": {"yoni": true}, "phase": "mini_flee"},
+   {"sec": 118, "phase": "mini_flee", "if": {"yoni": true}, "kind": "scene", "lines": [{"id": "m13.r60", "char": "yoni", "text": "תגיד, הוא מחכה לנו בפינות? איזה עלבון."}]},
+   {"sec": 150, "phase": "mini_flee", "kind": "call", "lines": [{"id": "m13.r61", "char": "shabtai", "text": "איבדתי אתכם במצלמות. גם הן לא מבינות את העיר העתיקה."}]}
   ]},
   "m14.s1": {"beats": [
    {"at": 0.03, "kind": "call", "lines": [{"id": "crew.shmuel.26", "char": "shmuel", "text": "שמעתי שמישהו נסע אחריך בסמטאות. אתה בסדר? אם הוא חוזר — תגיד לו שיש לי אף אדום, ואני לא מפחד להשתמש בו."}]},
@@ -231,6 +233,11 @@
    {"at": 0.72, "kind": "radio", "lines": [{"id": "m20.r10", "char": "mordechai", "text": "בוקר טוב למי שער, ובוקר טוב גם למי שעוד לא. ערפל קל על המפרץ, והמים שקטים. ככה נשמע אולם רגע לפני התו הראשון."}]},
    {"at": 0.86, "kind": "scene", "lines": [{"id": "m20.r11", "char": "yosef", "text": "אמרתי ליוני שאני מפחד מהים. זה עדיין נכון."}, {"id": "m20.r12", "char": "yosef", "text": "נוסעים."}]}
   ]},
+  "m20.s1": {"beats": [
+   {"sec": 20, "phase": "run", "kind": "call", "lines": [{"id": "m20.r60", "char": "shuki", "text": "אני על החוף, רץ במקביל אליך! כלומר, הולך. מהר."}]},
+   {"sec": 54, "phase": "run", "kind": "radio", "lines": [{"id": "m20.r61", "char": "nahum", "text": "היא רועדת? יפה. כשהיא מפסיקה לרעוד, אז לדאוג."}]},
+   {"sec": 90, "phase": "run", "kind": "call", "lines": [{"id": "m20.r62", "char": "rivi", "text": "הסירה שלהם עלתה יותר מהמוסך. אל תספר את זה ל\"דולפין\"."}]}
+  ]},
   "m21.s2": {"beats": [
    {"at": 0.12, "show": "siren", "max": 26, "kind": "call", "type": "fire", "phase": "drop", "lines": [{"id": "m21.r1", "char": "rivi", "text": "כבאית לפניך, עם סירנה. תן לה מקום."}], "after": [{"id": "m21.r2", "char": "yosef", "text": "עברה."}, {"id": "m21.r3", "char": "rivi", "text": "היא בדרך לטיילת. הגלים שם כבר עולים על הכביש, ואף אחד מהם לא עצר ברמזור."}]},
    {"at": 0.42, "kind": "call", "phase": "drop", "lines": [{"id": "m21.r4", "char": "shabtai", "text": "הנהר עלה עוד שישה סנטימטר. חישבתי שתגיע לפני השביעי."}, {"id": "m21.r5", "char": "yosef", "text": "ואם לא?"}, {"id": "m21.r6", "char": "shabtai", "text": "אז אצטרך לחשב מחדש. ואני לא אוהב את זה."}]},
@@ -259,8 +266,8 @@
    {"at": 0.86, "kind": "msg", "lines": [{"id": "m22.r7", "char": "shabtai", "text": "יש כבל באמבולנס. קושרים, ומושכים לאחור."}]}
   ]},
   "m22.s3": {"beats": [
-   {"at": 0.04, "kind": "scene", "lines": [{"id": "m22.r8", "char": "client", "name": "הזקן", "text": "נעים מאוד. אני מהשולחן."}, {"id": "m22.r9", "char": "client", "name": "הנהג", "text": "נעים מאוד. אני מהגג."}, {"id": "m22.r10", "char": "shmuel", "text": "ואני מבית החולים. יופי, כולם מכירים."}]},
-   {"at": 0.5, "kind": "scene", "lines": [{"id": "m22.r11", "char": "client", "name": "הנהג", "text": "מה ייקח אותי הביתה, אם האוטו שלי צף?"}, {"id": "m22.r12", "char": "client", "name": "הזקן", "text": "הבית שלי צף. תשאל אותו אם הוא עובר אצלך."}]},
+   {"at": 0.04, "keep": true, "kind": "scene", "lines": [{"id": "m22.r8", "char": "client", "name": "הזקן", "text": "נעים מאוד. אני מהשולחן."}, {"id": "m22.r9", "char": "client", "name": "הנהג", "text": "נעים מאוד. אני מהגג."}, {"id": "m22.r10", "char": "shmuel", "text": "ואני מבית החולים. יופי, כולם מכירים."}]},
+   {"at": 0.5, "keep": true, "kind": "scene", "lines": [{"id": "m22.r11", "char": "client", "name": "הנהג", "text": "מה ייקח אותי הביתה, אם האוטו שלי צף?"}, {"id": "m22.r12", "char": "client", "name": "הזקן", "text": "הבית שלי צף. תשאל אותו אם הוא עובר אצלך."}]},
    {"at": 0.8, "kind": "msg", "lines": [{"id": "m22.r13", "char": "rivi", "text": "הרופא כבר מחכה בחוץ, עם אלונקה."}]},
    {"on": "hit", "kind": "scene", "lines": [{"id": "m22.r14", "char": "client", "name": "הזקן", "text": "הבית שלי נסע חלק יותר."}]}
   ]},
@@ -272,10 +279,10 @@
    {"at": 0.88, "kind": "msg", "lines": [{"id": "m22.r25", "char": "rivi", "text": "הם מחכים בפתח הסמטה, מצד שמאל."}]}
   ]},
   "m22.s5": {"beats": [
-   {"at": 0.02, "kind": "scene", "lines": [{"id": "m22.11", "char": "client", "name": "אבא של הילדה", "text": "היא צוחקת! תודה. היא לא צחקה כל הערב.", "note": "אבא של הילדה"}]},
+   {"at": 0.02, "keep": true, "kind": "scene", "lines": [{"id": "m22.11", "char": "client", "name": "אבא של הילדה", "text": "היא צוחקת! תודה. היא לא צחקה כל הערב.", "note": "אבא של הילדה"}]},
    {"at": 0.14, "kind": "msg", "lines": [{"id": "m22.r26", "char": "shabtai", "text": "הכניסה לשדרות הנביאים מוצפת. תמשיך ישר עד הצומת, ואז שמאלה."}]},
-   {"at": 0.34, "kind": "scene", "lines": [{"id": "m22.r27", "char": "client", "name": "אבא של הילדה", "text": "היא שואלת אם האף שלך הוא כפתור."}, {"id": "m22.r28", "char": "shmuel", "text": "ודאי. לוחצים עליו, ואני עושה קול."}, {"id": "m22.r29", "char": "client", "name": "אבא של הילדה", "text": "היא לחצה."}, {"id": "m22.r30", "char": "shmuel", "text": "טוּט! עכשיו תור אבא. זה טיפול משפחתי."}]},
-   {"at": 0.6, "kind": "scene", "lines": [{"id": "crew.shmuel.07", "char": "shmuel", "text": "ילד במחלקה שאל אם אני רופא. אמרתי לו: אני מומחה. לחיוכים. ואצלי אין תור."}]},
+   {"at": 0.34, "keep": true, "kind": "scene", "lines": [{"id": "m22.r27", "char": "client", "name": "אבא של הילדה", "text": "היא שואלת אם האף שלך הוא כפתור."}, {"id": "m22.r28", "char": "shmuel", "text": "ודאי. לוחצים עליו, ואני עושה קול."}, {"id": "m22.r29", "char": "client", "name": "אבא של הילדה", "text": "היא לחצה."}, {"id": "m22.r30", "char": "shmuel", "text": "טוּט! עכשיו תור אבא. זה טיפול משפחתי."}]},
+   {"at": 0.6, "keep": true, "kind": "scene", "lines": [{"id": "crew.shmuel.07", "char": "shmuel", "text": "ילד במחלקה שאל אם אני רופא. אמרתי לו: אני מומחה. לחיוכים. ואצלי אין תור."}]},
    {"at": 0.82, "kind": "msg", "lines": [{"id": "m22.r31", "char": "rivi", "text": "הודעתי למיון. הרופא מחכה בכניסה."}]}
   ]},
   "m23.s1": {"beats": [
