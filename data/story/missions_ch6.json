@@ -408,7 +408,7 @@
    "name": "המירוץ הגדול",
    "giver": "shuki",
    "summary": "המירוץ הגדול על הגשר המואר, מול גדעון — מהכיכר ועד המגדלור. ניצחון, והמגדלור נדלק שוב מעל העיר.",
-   "start": {"after": ["m29"], "delay": 30, "time": "night", "at": "city_square"},
+   "start": {"after": ["m29"], "delay": 30, "time": "night", "nextDay": true, "at": "city_square"},
    "intro": {
     "kind": "scene",
     "lines": [

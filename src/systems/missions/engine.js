@@ -215,12 +215,13 @@ export function createEngine(ctx, story, acts) {
     if (name === 'evening') return h >= 17 && h < 20.5;
     return true;
   }
-  function setTimeOfDay(name) {
-    if (!TOD[name] || isPhase(name)) return;
+  // nextDay (start.nextDay, m30: "מחר — המירוץ הגדול"): תמיד למחרת, גם כשהשעה כבר מתאימה
+  function setTimeOfDay(name, nextDay = false) {
+    if (!TOD[name] || (!nextDay && isPhase(name))) return;
     api('ui').fade(true, 350);
     // CH1-06: שעה מוקדמת מהנוכחית = למחרת (לא "בוקר טוב" באותו ערב)
     const now = api('core').time ? api('core').time() : null;
-    if (now && Number.isFinite(now.tod) && Number.isFinite(now.day) && TOD[name] <= now.tod) api('core').setTime(TOD[name], now.day + 1);
+    if (now && Number.isFinite(now.tod) && Number.isFinite(now.day) && (nextDay || TOD[name] <= now.tod)) api('core').setTime(TOD[name], now.day + 1);
     else api('core').setTime(TOD[name]);
     api('ui').fade(false, 600);
   }
@@ -586,7 +587,7 @@ export function createEngine(ctx, story, acts) {
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false };
-    if (def.start.time) setTimeOfDay(def.start.time);
+    if (def.start.time) setTimeOfDay(def.start.time, !!def.start.nextDay && from === 0 && !opts.pose);
     if (def.start.weather) weather(def.start.weather);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
@@ -1238,6 +1239,7 @@ export function createEngine(ctx, story, acts) {
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
       if (M.introWait) out.intro = true;
       if (M.st && M.st.phase) out.phase = M.st.phase;
+      if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // במה שנועלת שליטה בכוונה (player/rescue.js)
       return out;
     },
     start: (id, opts = {}) => start(id, opts),
