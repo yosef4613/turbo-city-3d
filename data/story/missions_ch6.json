@@ -32,7 +32,7 @@
      "stage": "m26_drive",
      "hint": "הבא את השטר לעירייה לפני החתימה — דרך מטה המשטרה",
      "poi": "city_hall",
-     "time": 150,
+     "time": 175,
      "talk": {
       "go": {
        "kind": "msg",
@@ -140,7 +140,7 @@
    "name": "מכונית המירוץ",
    "giver": "shabtai",
    "summary": "שבתאי ויוני בונים מכונית מירוץ מחלקים שנאספים בכל העיר, ושוקי מלמד את הקיצורים במסלול.",
-   "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": "garage_turbo", "time": "morning", "car": true}}},
+   "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": {"x": 2979.2, "z": 2104.7, "heading": 1.67, "label": "שדרות הנהר"}, "time": "morning", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
