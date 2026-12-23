@@ -157,7 +157,7 @@ const g_gate = {
     st.C = W.mem.convoy; if (!st.C) { const q = atSite(f, -5, f.d / 2 + 16, Math.PI); V(E).teleport(st.vid, q); st.C = followers(W, E, st.vid, CONVOY.slice(0, 3)); }
     lock(E, true); cine(true); const y = floorY(E, f, -66, -42, 10, -14); st.at = { ...f, y };
     st.C.cars.forEach((c, i) => { st.C.leave(c.vid, null); });
-    const hv = f.d / 2; st.cam.go(shotOf(E, st.at, [4.5, 3.0, hv + 37, -5, 2.4, hv, 52]), shotOf(E, st.at, [1.5, 4.4, hv + 30, -5, 2.6, hv - 12, 52]), 4); st.G.open();
+    const hv = f.d / 2; st.cam.go(shotOf(E, st.at, [-19, 5.4, hv + 31, -3, 2.6, hv, 54]), shotOf(E, st.at, [-15, 4.2, hv + 23, -4, 2.6, hv - 8, 54]), 4); st.G.open();
     if (s.lines) st.lines = true;
   },
   tick(M, s, st, E, dt) {
