@@ -389,7 +389,9 @@ const chaseStage = (k) => {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
     phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); k.V.setLights(st.vid, true);
     const c = rel(O.B, 4.4, -0.6);
-    k.cam({ x: c.x, y: O.y + 1.5, z: c.z, lx: (O.stop.x + v.x) / 2, ly: O.y + 0.8, lz: (O.stop.z + v.z) / 2, fov: 50, ...HOLD });
+    // המצלמה מלווה את המכונית במבט, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב
+    const eye = { x: c.x, y: O.y + 1.5, z: c.z };
+    k.dolly(camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), camAt(eye, { x: O.stop.x, y: O.y + 0.75, z: O.stop.z }, 56), 1.7);
   }
   // עשן צמיגים
   function puff(x, z) {
