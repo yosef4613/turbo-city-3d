@@ -1,7 +1,7 @@
 // פרק 3, משימה 14 — קפיצה בגבעות (docs/v2/ch34_script.md):
 //   HOOKS m14.s2 — מסביב לשלב stunt הקיים (הוא ששופט): מבט פתיחה על הרמפה, מד מהירות עם פס ירוק, בלימה לפני הסלעים כשאין מספיק
 //                  מהירות, והקפיצה עצמה: מצלמה ליד הגלגל → הילוך איטי (core.setSimRate) מהצד אל מתחת לרכב → נחיתה, רעידה ואבק
-//   ch3_scope   — מכשיר המדידה בראש הגבעה: מסתכלים בקנה, מסובבים עד שהמגדלור הכבוי בצלב, ואז נפתח תא ובו הלוח החרוט
+//   ch3_scope   — מכשיר המדידה בראש הגבעה: מסתכלים בקנה, מסובבים עד שהמגדלור הכבוי בעיגול, ואז נפתח תא ובו הלוח החרוט
 // המצלמה של הקפיצה מחושבת בכל פריים מהמיקום המצויר (המאונטרפל) של הרכב — חלקה גם כשהסימולציה איטית.
 import { D, clamp, lerp, smooth, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, stage, cine, sfx, REAL } from './ch34_kit.js';
 import { addFx, removeFx } from '../jobs/fx.js';
@@ -270,12 +270,13 @@ function scopeUi(tod) {
   root.innerHTML = '<div class="o"></div><p></p>';
   const o = root.querySelector('.o'), cv = paintBay(tod); o.appendChild(cv);
   const v = document.createElement('div'); v.className = 'v'; o.appendChild(v);
-  let t = ''; for (let i = -9; i <= 9; i++) if (i) t += `<path d="M${50 + i * 4.6} ${i % 3 ? 49 : 48}V${i % 3 ? 51 : 52}M${i % 3 ? 49 : 48} ${50 + i * 4.6}H${i % 3 ? 51 : 52}"/>`;
-  o.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" fill="none" stroke="#14181c" stroke-width=".32"><path d="M2 50H46M54 50H98M50 2V46M50 54V98"/><circle cx="50" cy="50" r="6.5"/>${t}</svg>`);
+  // סימוני הכוונת: טבעות ושנתות מסביב (בלי קווים שחוצים את המרכז)
+  let t = ''; for (let i = 0; i < 36; i++) { const g = (i * Math.PI) / 18, r1 = 45, r2 = i % 9 ? (i % 3 ? 47 : 48.2) : 41; t += `M${(50 + Math.cos(g) * r1).toFixed(2)} ${(50 + Math.sin(g) * r1).toFixed(2)}L${(50 + Math.cos(g) * r2).toFixed(2)} ${(50 + Math.sin(g) * r2).toFixed(2)}`; }
+  o.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" fill="none" stroke="#14181c" stroke-width=".32"><path d="${t}"/><circle cx="50" cy="50" r="6.5"/><circle cx="50" cy="50" r="17" stroke-dasharray="3 2.34"/></svg>`);
   const hud = document.getElementById('hud') || document.body; hud.insertBefore(root, hud.firstChild); // מתחת לשורת המטרה
   const svg = o.querySelector('svg'), p = root.querySelector('p');
   return {
-    // az, el — מרכז הצלב; z — הגדלה; al — שקיפות
+    // az, el — מרכז הכוונת; z — הגדלה; al — שקיפות
     set(az, el, z, al, txt, ok) {
       const d = Math.min(window.innerWidth, window.innerHeight) * 0.86, k = (d / (6.4 * PX)) * z;
       o.style.width = o.style.height = d + 'px';
@@ -331,7 +332,7 @@ const scope = {
       return null;
     }
     if (st.phase === 'lock') {
-      // המגדלור מתקרב, והצלב מוזהב
+      // המגדלור מתקרב, והעיגול מוזהב
       const k = smooth(st.pt / 2.2), out = clamp((st.pt - 2.6) / 0.5);
       if (st.ui) st.ui.set(lerp(st.az, 0, k), lerp(st.el, T_EL + 0.15, k), 1 + k * 1.1, 1 - out, 'המגדלור. הוא כבוי', true);
       if (st.pt > 2.55 && !st.seq) scope.open(M, s, st, E);
@@ -385,7 +386,7 @@ const scope = {
   target(M, s, st, E) { return st.phase === 'walk' && D(E.pos(), SURVEY) > 2.3 ? { x: EYE.x, z: EYE.z, radius: st.req ? 1.3 : 25, label: 'מכשיר המדידה' } : null; },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return scope.target(M, s, st, E) ? s.objective : `${KEY()} — הסתכל בקנה`;
-    if (st.phase === 'mini_scope') return st.az > 0 ? 'A — סובב את הקנה שמאלה, עד הסוף' : 'W/S — כוון את המגדלור לאמצע הצלב';
+    if (st.phase === 'mini_scope') return st.az > 0 ? 'A — סובב את הקנה שמאלה, עד הסוף' : 'W/S — כוון את המגדלור לתוך העיגול';
     return 'הלוח החרוט';
   },
   exit(M, s, st, E) {
