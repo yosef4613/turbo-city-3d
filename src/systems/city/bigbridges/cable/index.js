@@ -116,7 +116,8 @@ function physics(P, env) {
     for (let k = 0; k < n; k++) {
       const x0 = p[0] + ((q[0] - p[0]) * k) / n, z0 = p[1] + ((q[1] - p[1]) * k) / n, x1 = p[0] + ((q[0] - p[0]) * (k + 1)) / n, z1 = p[1] + ((q[1] - p[1]) * (k + 1)) / n;
       const yy = y[0] + (y[1] - y[0]) * ((k + 0.5) / n), low = solid == null ? yy - gy < 2.75 : solid, y0 = low ? gy - 0.5 : yy - 0.5;
-      env.addCollider({ minX: Math.min(x0, x1) - 0.04, maxX: Math.max(x0, x1) + 0.04, minZ: Math.min(z0, z1) - 0.04, maxZ: Math.max(z0, z1) + 0.04, y0, y1: yy + h, h: yy + h - y0, id: 'cable-rail-' + id++, rail: true }, null);
+      env.addCollider({ minX: Math.min(x0, x1) - 0.04, maxX: Math.max(x0, x1) + 0.04, minZ: Math.min(z0, z1) - 0.04, maxZ: Math.max(z0, z1) + 0.04, y0, y1: yy + h, h: yy + h - y0, id: 'cable-rail-' + id++, rail: true,
+        seg: [x0, z0, x1, z1, 0.06, k ? 0 : 1, k + 1 < n ? 0 : 1] }, null); // קו המעקה לרכבים (vehicles/railPoly) — מחליקים לאורכו במקום להיתקע בפינות
     }
   };
   const opening = (x, z) => { // הפתח אל הפודסט של המדרגות
