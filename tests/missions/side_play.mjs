@@ -81,9 +81,16 @@ try {
         await new Promise((r) => setTimeout(r, 4));
         const RM = G.api('city').rooms && G.api('city').rooms(), q = M._room();
         if ((a.type === 'choice' || (q && q.ask)) && !a.intro && want != null) { if (M.trigger('choose', want)) { G.step(30); return { a, chose: want }; } }
+        if (q) a.q = q;
         if (a.intro || a.scene || a.locked) { M.trigger('skip'); G.step(20); return { a }; }
         if (q) { // בתוך מבנה: נכנסים בדלת, הולכים אל הפעולה, F
           a.q = q;
+          if (q.goto && !q.busy && !q.speaking) { // מקום בגובה בעולם הפתוח (מגדל השעון): קופצים עם הגובה, ואז F או הבחירה
+            if (P.vehicle()) { P.exit(); G.step(60); }
+            if (Math.hypot(P.position().x - q.goto.x, P.position().z - q.goto.z) > 0.7 || Math.abs(P.position().y - q.goto.y) > 1) { P.teleport(q.goto.x, q.goto.z, P.position().heading, q.goto.y); G.step(10); }
+            if (want != null && q.picks.some((x) => x && x.endsWith('=' + want)) && M.trigger('choose', want)) { G.step(10); return { a, chose: want }; }
+            M.trigger('interact'); G.step(20); return { a };
+          }
           if (q.speaking) { M.trigger('skip'); M.trigger('interact'); G.step(30); return { a }; }
           if (!q.in) { const d = RM && RM.door(q.room, q.door); if (d && RM.state() === 'out') { if (P.vehicle()) P.exit(); G.step(10); if (Math.hypot(P.position().x - d.x, P.position().z - d.z) > 2) P.teleport(d.x, d.z, d.heading); G.step(5); if (RM.state() === 'out') RM.enter(q.room, { door: d.id, force: true }); } G.step(4); await new Promise((r) => setTimeout(r, 60)); return { a }; }
           if (q.over) { RM.exit(q.door); G.step(20); return { a }; }
