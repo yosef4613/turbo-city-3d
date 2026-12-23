@@ -21,6 +21,7 @@ export const APPS = [
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
+  { id: 'fish', name: 'יומן דגים', icon: 'fish', c: '#1b8fb8', when: (U) => !!U.api('fishing', 'journal') }, // הדיג הגדול (fishing/life/app.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)

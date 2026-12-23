@@ -402,6 +402,10 @@
    },
    "geminiVoice": "Schedar",
    "style": "an ordinary friendly city resident, natural and lively, everyday tone"
-  }
+  },
+  {"id": "nissim", "name": "נסים אלמליח", "short": "נסים", "role": "הדייג הוותיק מהמרינה", "personality": "סבלני, מדבר במשלים של ים, לא ממהר לשום מקום.", "color": "#2b6f8f", "symbol": "🎣", "icon": "anchor", "gameVoice": {"pitch": 105, "range": 5, "rate": 3.9, "wave": "triangle", "vibrato": 0.15, "timbre": "זקן, חם", "pattern": "plain"}, "geminiVoice": "Algenib", "style": "a weathered old fisherman in his seventies, slow, gravelly and warm, pauses before the important word"},
+  {"id": "baruch", "name": "ר' ברוך", "short": "ברוך", "role": "המנהל של מטבח הצדקה בשוק", "personality": "חם, זריז, זוכר כל שם ואף פעם לא אומר אותו כשלא צריך.", "color": "#8a5a2b", "symbol": "🍲", "icon": "person", "gameVoice": {"pitch": 130, "range": 7, "rate": 5.0, "wave": "triangle", "vibrato": 0.1, "timbre": "עגול, נדיב", "pattern": "plain"}, "geminiVoice": "Achird", "style": "a warm, energetic man in his fifties who runs a charity kitchen, quick, kind and a little conspiratorial"},
+  {"id": "eliyahu", "name": "אליהו", "short": "אליהו", "role": "ילד בן תשע שיושב כל בוקר ליד בריכת הדיג", "personality": "עקשן ושקט, עם חוט ופקק.", "color": "#3a8fd0", "symbol": "👦", "icon": "person", "gameVoice": {"pitch": 230, "range": 9, "rate": 5.6, "wave": "triangle", "vibrato": 0.1, "timbre": "ילדותי", "pattern": "plain"}},
+  {"id": "zalman", "name": "סבא זלמן", "short": "זלמן", "role": "דייג זקן, סבא של אליהו", "personality": "מהסס בהתחלה, ואחר כך מתעורר לחיים ליד המים.", "color": "#6b6f76", "symbol": "👴", "icon": "person", "gameVoice": {"pitch": 110, "range": 5, "rate": 3.8, "wave": "sine", "vibrato": 0.2, "timbre": "זקן, רך", "pattern": "plain"}, "geminiVoice": "Algieba", "style": "a gentle grandfather in his eighties, soft and hesitant at first, then quietly glad"}
  ]
 }
