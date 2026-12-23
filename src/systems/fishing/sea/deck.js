@@ -55,20 +55,23 @@ export function createDeck(ctx, D) {
   }
   const say = (b, text, sec = 3.4) => { const c = crew.get(b.id), n = N(), u = ctx.api('ui'); u.subtitle(NAME[b.id], text, sec * 1000); if (c && n && n.talk) n.talk(c.id, true, text, sec); };
 
+  // קצה האבן שהסירה קשורה אליו: המזח שלה, או שובר הגלים (b.land — D.landing)
+  const quay = (b) => (b.land || b.def.berth).deck;
+
   // ---------- יוסף על הסיפון ----------
   function board(b, done) {
     const p = P().position(), d = dk(b), g = { x: p.x, y: p.y, z: p.z };
     S.b = b; S.on = true; S.sit = 0; S.speed = 0; S.x = cl(0.55, d.aft[0], d.aft[1]); S.z = d.aft[2] + 0.35; S.h = 0;
     // הצד של המזח: הסירה עם החרטום דרומה → המזח (מזרח) הוא בצד שמאל שלה
-    const lx = (840 - b.pose.x) * Math.cos(b.pose.heading); S.x = lx > 0 ? d.aft[1] - 0.15 : d.aft[0] + 0.15;
+    const lx = (quay(b)[0] - b.pose.x) * Math.cos(b.pose.heading); S.x = lx > 0 ? d.aft[1] - 0.15 : d.aft[0] + 0.15;
     S.hop = { t: 0, T: 0.95, from: g, dir: 1, done };
     P().setCrewed(true); P().enter(b.vid);
     camera(true);
   }
   function ashore(b, done) {
-    const d = dk(b), lx = (840 - b.pose.x) * Math.cos(b.pose.heading), edge = lx > 0 ? d.aft[1] : d.aft[0];
+    const d = dk(b), lx = (quay(b)[0] - b.pose.x) * Math.cos(b.pose.heading), edge = lx > 0 ? d.aft[1] : d.aft[0];
     S.x = edge; S.z = cl(b.def.type === 'albatross' ? 1.6 : 1.3, d.aft[2], d.aft[3]); S.sit = 0;
-    const q = b.def.berth.deck; S.hop = { t: 0, T: 0.95, to: { x: q[0] + 1.3, y: 1.7, z: cl(world(b, 0, 0, S.z).z, q[1] - 1.6, q[1] + 1.6) }, dir: -1, done };
+    const q = quay(b); S.hop = { t: 0, T: 0.95, to: { x: q[0] + (b.land ? -0.9 : 1.3), y: b.land ? b.land.y : 1.7, z: cl(world(b, 0, 0, S.z).z, q[1] - 1.6, q[1] + 1.6) }, dir: -1, done };
   }
   function off(at, heading) { // סוף: יוסף חוזר להיות הולך רגל רגיל
     camera(false); S.on = false; S.b = null; S.hop = null; S.lastYaw = null; S.shot = null;
