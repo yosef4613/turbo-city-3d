@@ -7,6 +7,7 @@ import { RoomGeo } from './kit_geo.js';
 import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople } from './kit_people.js';
+import { walkDoor } from './walkin.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const ROOMS_LAYER = 8;
@@ -15,11 +16,14 @@ const now = () => performance.now();
 export function slicer(ms = 10) { let t = now(); return async () => { if (now() - t > ms) { await new Promise((r) => (typeof MessageChannel !== 'undefined' ? ((c) => { c.port1.onmessage = r; c.port2.postMessage(0); })(new MessageChannel()) : setTimeout(r, 0))); t = now(); } }; }
 const nightOf = (t) => (t < 5.6 || t > 19.6 ? 1 : t < 7 ? (7 - t) / 1.4 : t > 18.2 ? (t - 18.2) / 1.4 : 0);
 
+/** חימום מראש כשמתקרבים לדלת: האטלס (בחתיכות) */
+export function warm() { return atlas(slicer(4)); }
+
 /** ctx, B — הגדרת המבנה (default של הקובץ), pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
-export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onExit }) {
+export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progress, onExit }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('חדרים: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
-  const T0 = now(), ms = {}, pause = slicer(9), mark = (k) => { ms[k] = Math.round(now() - T0); };
+  const T0 = now(), ms = {}, pause = slicer(16), mark = (k) => { ms[k] = Math.round(now() - T0); };
   const quality = call('render', 'quality') === 'low' ? 'low' : 'high', renderer = call('render', 'renderer');
   await atlas(pause); mark('atlas'); progress(0.2);
 
@@ -64,13 +68,13 @@ export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onEx
   const props = {}; for (const q of ST) for (const p of q.props) props[p.id] = p.me;
   const toast = (t, icon = 'info', msx = 3800) => call('ui', 'toast', t, { icon, ms: msx });
   const R = {
-    ctx, call, api: A, B, plan, mem, people, props, walker, nav, st, U, THREE, doorId: null,
+    ctx, call, api: A, world, B, plan, mem, people, props, walker, nav, st, U, THREE, doorId: null,
     tod: () => (ctx.clock ? ctx.clock.tod : 12), t: () => S.t, room: () => S.room, storey: () => st.si, quality, toast,
     emit: (type, p) => ctx.emit(type, p),
     sfx(id, o) { return call('audio', 'play', id, o || { volume: 0.6 }); },
     /** תשלום: true אם שולם; אחרת הודעה שאין מספיק */
     pay(price, why) { const ok = call('economy', 'spend', price, 'rooms:' + B.id + ':' + (why || '')); if (ok === false) { toast(`אין מספיק כסף — ₪${price}`, 'coin'); return false; } return true; },
-    earn(sum, why) { call('economy', 'earn', sum, 'rooms:' + B.id + ':' + (why || '')); },
+    earn(sum, why) { call('economy', 'add', sum, 'rooms:' + B.id + ':' + (why || '')); },
     /** תפריט: options = [{label, run}] */
     menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); },
     /** משפט של דמות (כתובית קצרה) + תנועת דיבור */
@@ -103,8 +107,15 @@ export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onEx
     const rm = a.room ? plan.roomOf.get(a.room) : null, p = a.at ? (Array.isArray(a.at) ? { x: a.at[0], z: a.at[1] } : a.at) : rm ? { x: (rm.x0 + rm.x1) / 2, z: (rm.z0 + rm.z1) / 2 } : { x: 0, z: 0 };
     return { ...a, x: p.x, z: p.z, r: a.r || 1.5, si: a.storey ?? (rm ? rm.storey.i : 0), roomId: a.room || null };
   }
-  // יציאות: כל דלת של המקום עם to (index.js) → פעולת "לצאת"
-  for (const d of pl.doors || []) { const q = d.inside || {}; actions.push({ id: 'exit' + (d.id === 'main' ? '' : ':' + d.id), exit: d.id, x: q.x ?? 0, z: q.z ?? -0.5, r: q.r || 1.9, si: q.storey || 0, text: d.exitText || 'לצאת', sub: d.exitSub || '' }); }
+  // יציאות: הולכים החוצה דרך הדלת. לכל דלת של המקום — הדלת החיצונית של התוכנית שקרובה ל-to/inside שלה
+  const exits = [];
+  for (const d of pl.doors || []) {
+    const q = d.inside || {}, si = q.storey || 0, S0 = plan.storeys[si]; if (!S0) continue; const tx = q.x ?? (d.to && d.to.at ? d.to.at[0] : 0), tz = q.z ?? (d.to && d.to.at ? d.to.at[1] : 0);
+    let D = null, bd = 1e9; for (const e of S0.doors) { if (e.rooms.length !== 1) continue; const k = Math.hypot(e.x - tx, e.z - tz); if (k < bd) { bd = k; D = e; } } if (!D) { ctx.warn('חדרים: אין דלת החוצה בתוכנית ל-' + d.id); continue; }
+    const o = D.out || [0, 1], at = [origin.x + D.x + o[0] * 0.35, origin.z + D.z + o[1] * 0.35];
+    exits.push({ id: d.id, si, x: D.x + o[0] * 0.35, z: D.z + o[1] * 0.35, out: o, w: D.w, D, wd: walkDoor(ctx, { id: 'rooms:' + B.id + ':' + d.id + ':out', name: pl.name, at, out: o, halfW: D.w / 2, y: origin.y + S0.y, side: 'exit', go: () => { S.leave = d.id; } }) });
+  }
+  const pose = { x: 0, z: 0, y: 0, mode: 'foot', heading: 0 };
   for (const a of (typeof B.actions === 'function' ? B.actions(R) : B.actions) || []) actions.push(normAct(a));
 
   function hint(h) { const k = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : ''; if (k === S.hintKey) return; S.hintKey = k; call('ui', 'prompt', h || null); }
@@ -115,14 +126,13 @@ export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onEx
   // ---------- פעולות ----------
   function nearest() {
     let b = null, bd = 1e9; const rid = S.room;
-    for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || d >= bd) continue; if (a.roomId && !a.any && rid && a.roomId !== rid && !a.exit) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
+    for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || d >= bd) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
     const P = people.near(st.x, st.z, st.si, Math.min(1.7, bd + 0.2), (p) => p.d.lines && p.vis && (!b || p.d.first));
     if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; R.say(P, L[k]); } };
     return b;
   }
   const val = (v) => (typeof v === 'function' ? v(R) : v);
   function act(a) {
-    if (a.exit) { close(a.exit); return true; }
     try { const r = a.run ? a.run(R, a) : null; if (typeof r === 'string') toast(r, a.icon || 'info', 4200); } catch (e) { ctx.warn('חדרים — ' + B.id + '/' + a.id + ': ' + (e && e.message)); }
     ctx.emit('rooms:action', { building: B.id, room: S.room, action: a.id }); return true;
   }
@@ -178,6 +188,8 @@ export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onEx
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
     walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
+    pose.x = origin.x + st.x; pose.z = origin.z + st.z; pose.y = origin.y + st.y; pose.heading = st.yaw; for (const e of exits) if (e.si === st.si) e.wd.step(dt, pose);
+    if (S.leave) { close(S.leave); return; }
     if (S.menu || R.locked) { hint(null); return; }
     const a = nearest();
     if (a) { hint({ keys: ['F'], text: val(a.text), sub: val(a.sub) || '' }); if (I.pressed('action')) { I.consume('action'); act(a); } } else hint(st.seated ? { keys: ['W'], text: 'לקום' } : null);
@@ -210,6 +222,7 @@ export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onEx
   // ---------- לפני שמראים ----------
   const rm = to.room ? plan.roomOf.get(to.room) : null;
   const spawn = to.at ? { x: to.at[0], z: to.at[1], yaw: to.yaw ?? 0, si: to.storey ?? (rm ? rm.storey.i : 0) } : rm ? { x: (rm.x0 + rm.x1) / 2, z: (rm.z0 + rm.z1) / 2, yaw: to.yaw ?? 0, si: rm.storey.i } : { x: 0, z: -1.6, yaw: 0, si: 0 };
+  if (to.fromDoor) { const e = exits.find((q) => q.id === to.fromDoor); if (e) { spawn.x = e.x - e.out[0] * 1.55; spawn.z = e.z - e.out[1] * 1.55; spawn.yaw = Math.atan2(-e.out[0], e.out[1]); spawn.si = e.si; } }
   walker.place(spawn.x, spawn.z, spawn.yaw, spawn.si); S.room = (walker.roomAt(st.x, st.z) || { id: plan.storeys[0].rooms[0].id }).id;
   call('render', 'add', root); root.updateMatrixWorld(true); U.uBInv.value.copy(root.matrixWorld).invert(); camL.set(st.x, st.y + 1.8, st.z + 2);
   // הדמויות: קודם אלה שרואים מהכניסה, והשאר בזמן פנוי כשכבר בפנים (מהקרובות לרחוקות)
@@ -232,7 +245,7 @@ export async function openBuilding({ ctx, B, pl, origin, to, mem, progress, onEx
 
   return {
     R, step, frame, close, plan, nearest, act, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
-    actions: () => actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, storey: a.si, room: a.roomId, exit: a.exit || null, text: val(a.text) })), run: (id) => { const a = actions.find((q) => q.id === id); return a ? act(a) : false; },
+    actions: () => actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, storey: a.si, room: a.roomId, text: val(a.text) })), exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, out: e.out, storey: e.si, w: e.w })), run: (id) => { const a = actions.find((q) => q.id === id); return a ? act(a) : false; },
     view, S, menu: () => (S.menu ? { title: S.menu.title, options: S.menu.options.map((o) => o.label) } : null), root,
   };
 }
