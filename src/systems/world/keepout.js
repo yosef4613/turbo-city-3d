@@ -114,7 +114,8 @@ export function lotKeepOut(c8, margin = 1.5) {
 
 // (r4-inside-civic) השביל אל מוזיאון המדע: עצים צמחו באמצע הריצוף והסתירו את הדלת. הרצועה לפי skytower/extras.js (safe('dome'))
 // רציף מחסן הסירות במרינה (משימה 17, missions/actions/ch4_tail.js): בלי סלעים ועשב שבולטים מהבטון
-export const quayKeepOut = () => [rect(935, 1155, 961, 1198)];
+// ורחבת מגדל השעון (משימה 12): שיחים פורחים כיסו את שושנת הרוחות שבאבן
+export const quayKeepOut = () => [rect(935, 1155, 961, 1198), rect(1460, 1715, 1487, 1744)];
 export function museumKeepOut(world) {
   const b = ((world && world.buildings) || []).find((q) => q.lm === 'dome'), poi = ((world && world.poi) || []).find((p) => p.id === 'science_museum');
   if (!b || !poi) return [];
