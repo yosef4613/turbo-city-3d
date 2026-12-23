@@ -54,7 +54,7 @@ function mkLane(net, kind, xs, zs, extra) {
     portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
     zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
     cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined,
-    cross: undefined, act: false, mark: 0,
+    cross: undefined, act: false, mark: 0, pedStep: -9,
   }, extra || {});
   net.lanes.push(lane);
   return lane;
@@ -512,13 +512,15 @@ export function buildNet(world, opts = {}) {
     }
   }
   // רשת לנתיבים (להטלה של רכבים חיצוניים על נתיב)
+  // connGrid — המחברים בתוך הצמתים בנפרד: בשביל מכשולים (השחקן, רכב עזוב, הולכי רגל) בתוך צומת, לא להצמדה של רכבים
   net.laneGrid = new Map();
+  net.connGrid = new Map();
   for (const ln of net.lanes) {
-    if (ln.kind === 'conn') continue;
+    const grid = ln.kind === 'conn' ? net.connGrid : net.laneGrid;
     for (let i = 0; i < ln.xs.length; i++) {
       const k = Math.floor(ln.xs[i] / 40) * 1000 + Math.floor(ln.zs[i] / 40);
-      let arr = net.laneGrid.get(k);
-      if (!arr) net.laneGrid.set(k, (arr = []));
+      let arr = grid.get(k);
+      if (!arr) grid.set(k, (arr = []));
       if (arr[arr.length - 1] !== ln.id) arr.push(ln.id);
     }
   }

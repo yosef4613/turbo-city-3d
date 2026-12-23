@@ -30,3 +30,9 @@ export function missionBanner(e, shown) {
   if (e.soft) return { k: 'משטרת טורבו סיטי', t: 'ניידת אחריך', s: 'אם תיעצר — רק אזהרה וקנס קטן. ' + ESCAPE_HINT, kind: 'gold', ms: 4600 };
   return { k: 'משטרת טורבו סיטי', t: 'זהירות — משטרה', s: 'אם תיעצר, המשימה תיכשל. ' + ESCAPE_HINT, kind: 'fail', ms: 5200 };
 }
+
+// שורת ההסבר בכרזה "נתפסת": הקנס, ואיפה השחקן נמצא עכשיו
+export function bustedText(e) {
+  const fine = e && e.fine ? `קנס: ₪${new Intl.NumberFormat('he-IL').format(e.fine)} · ` : '';
+  return fine + 'שוחררת ליד מטה המשטרה';
+}

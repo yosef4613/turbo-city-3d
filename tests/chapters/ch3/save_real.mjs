@@ -179,8 +179,8 @@ await session('R5', buildSave('m13', { p: P.market, readyIn: { m13: 40 }, announ
   await sleep(1200);
   const toast = await R.hud();
   await page.keyboard.press('KeyP');
-  const s1 = saveInfo(await R.ls('save1'));
-  ok('בטלפון: "שמור כאן" → tc3d.save.save1 עם resume.m13 = 0', !!s1 && s1.resume.m13 === 0 && /נשמר/.test(toast), JSON.stringify(s1 && { t: s1.t, resume: s1.resume }));
+  const s1 = saveInfo(await R.ls('slot1'));
+  ok('בטלפון: "שמור כאן" → tc3d.save.slot1 עם resume.m13 = 0', !!s1 && s1.resume.m13 === 0 && /נשמר/.test(toast), JSON.stringify(s1 && { t: s1.t, resume: s1.resume }));
   const sAuto = saveInfo(await R.ls('auto'));
   await sleep(3000);
   await reload();

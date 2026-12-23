@@ -608,6 +608,7 @@ export default function create() {
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),
       goToAction: (k) => (house8 ? house8.goToAction(k) : null),
+      doing: () => (house8 ? house8.doing() : null),
       stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
       // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
       walker: () => (house8 ? house8.walker() : null),
