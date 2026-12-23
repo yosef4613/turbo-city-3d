@@ -126,7 +126,7 @@ const flags = (R) => { const o = {}; for (const id of ['legend_heard', 'logbook_
 const slideKs = (R) => { const s = R.arch && R.arch.slides, o = {}; if (s) for (const id of Object.keys(SLIDES)) o[id] = L.slideK(s, id, R.t()); return o; };
 
 // ---------- החדרים ----------
-const WALL = m('plaster', '#e6d6b4'), LOW = m('slats', '#7c5232'), FLOOR = m('wood', '#946339', { gloss: 0.16 }), CELL = m('stone', '#b9a98b'), PAVE = m('stone', '#978a74');
+const WALL = m('plaster', '#e6d6b4'), LOW = m('slats', '#7c5232'), FLOOR = m('wood', '#946339', { gloss: 0.08 }), CELL = m('stone', '#b9a98b'), PAVE = m('stone', '#978a74');
 const pools = (room) => D.LIGHTS.pools.filter((q) => q.room === room).map((q) => { const p = pt(q.x, q.z); return { x: p.x, z: p.z, w: 0.3, d: 0.3, power: 1.1, range: q.r * 1.25, hide: true }; });
 const hang = (x, z, y, o = {}) => { const p = pt(x, z); return { x: p.x, z: p.z, w: 0.62, d: 0.62, round: true, y, power: 1, range: 4.4, color: '#ffe9bf', ...o }; };
 const rowLamps = D.LIGHTS.rows.flatMap((r) => [14.4, 17.5, 20.6].map((z) => { const p = pt(r.x, z); return { x: p.x, z: p.z, w: 0.2, d: 2, power: 1.15, range: 3.1, hide: true }; }));
