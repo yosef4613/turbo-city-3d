@@ -142,7 +142,7 @@ const CASES = [
   },
   {
     id: 'm18', title: 'ההוכחות מיעקב, לרכב, ולידיים של אלון',
-    actions: [['receive', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']],
+    actions: [['inspect', 'ledger'], ['receive', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']], alt: [['receive', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']] /* alt — בלי חדרים: בשער */,
     stops: [
       { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') || r.phase === 'port' ? '' : 'התיק לא ביד של יעקב') }, // עם חדרים: ההוכחות במשרד, לא בשער
       { step: 'm18.s4', phase: 'place', wait: 90, shot: 'm18_evidence_to_alon', check: (r) => (r.hand === 'briefcase' ? '' : 'התיק לא ביד') },
