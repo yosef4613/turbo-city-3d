@@ -569,7 +569,7 @@ function makeCar(B, r, tw, sty, lv) {
   const xl = h * st.lip; // פני השפה
   const big = st.tyre === 'truck';
   // מספר הקטעים: הצללית של הצמיג היא מה שרואים קודם (הנורמלים אנליטיים, כך שההצללה חלקה)
-  const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 24;
+  const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 22;
   const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
   tyre(B, r, rimR, h, xl, T, lv === 0 ? segT : seg, lv);
   rimLathe(B, rimR, xl, h, st.lipF, seg, lv, st.lock ? 0.024 : 0.012);
