@@ -87,7 +87,7 @@ try {
   ok('אבן דרך: תואר ומענק פעם אחת', r.rank.title === 'בעל עסק' && r.rank.next.n === 5 && r.again, JSON.stringify(r.rank));
   ok('נכס של פרק מאוחר נעול', !r.locked[0] && /פרק/.test(r.locked[1]), r.locked[1]);
   ok('בבנק המפרץ קונים נכס אחר', r.bank.every(Boolean), r.bank.join());
-  ok('השלט "בבעלות טורבו" בעולם', r.signs && r.signs.on && r.signs.tris > 0, JSON.stringify(r.signs));
+  ok('השלט "בבעלות טורבו" בעולם', r.signs === 2, r.signs + ' שלטים');
   ok('רמה ועובד מעלים את ההכנסה', r.grow[1] > r.grow[0] && r.grow[2] > r.grow[1] && r.grow[3] === 2 && !!r.grow[4], r.grow.join());
   ok('משלוח: מרימים ארגז ביד', r.start && r.lift[0] && r.lift[1] === 'carryHeavy', r.lift.join());
   ok('מתרחקים — הארגז חוזר לערימה', !r.away[0] && r.away[1] === 'corner:delivery:3' && !r.away[2], r.away.join());

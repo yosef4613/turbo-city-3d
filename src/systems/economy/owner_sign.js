@@ -1,17 +1,17 @@
 // השלט "בבעלות טורבו" בעולם: ליד הדלת של כל נכס שקנית — שלט בולט מהקיר (רואים אותו לאורך הרחוב) ולוח ליד הדלת.
-// כל השלטים יחד — רשת אחת, קנבס אחד וקריאת ציור אחת, בחומר של שלטי העיר (city/signs.js: אותה תוכנית שיידר, בלי קימפול באמצע משחק).
-// נבנה מחדש רק בקנייה, במכירה ובטעינה. אין נכסים — אין רשת.
+// השלטים של כל הנכסים רשומים מראש באטלס וברשת של שלטי העיר (city/signs.js, דרך city/props.js), מוסתרים עד שקונים:
+// אין קריאת ציור נוספת, אין חומר חדש ואין בנייה באמצע משחק. economy מדליקה אותם ב-city.ownerSigns(ids).
 import * as THREE from 'three';
-import { signMaterial, signGeometry } from '../city/signs.js';
 import { turboMark } from '../../shared/turbo_mark.js';
+import { ASSETS, wallOut } from './assets.js';
 
-const CW = 512, CH = 256;        // תא: השלט הבולט (למעלה) והלוח (למטה); ופס זהב לדפנות
+const CW = 512, CH = 256;        // תא אחד לשלט הבולט ואחד ללוח; הדפנות והעמוד — מהמסגרת הזהובה של התא
+const CURB = 0.12;               // המדרכה מעל הקרקע
 const EM = [0.1, 0.85];          // זוהר [יום, תוספת בלילה]
 const BLADE = { w: 1.5, h: 0.75, y: 2.42, out: 0.22, t: 0.08 }; // מתחת לסוכך של החנות
 const PLAQUE = { w: 1.24, h: 0.62, y: 1.78, t: 0.05, side: 2.85 };
 const SIDE = 1.75;               // מ' מאמצע הדלת אל הצד: השלט הבולט בצד אחד, הלוח בצד השני (בצד הראשון תלוי הלוגו של החנות)
 const POST = { w: 2.1, h: 1.05, y: 2.75, side: 3.2 }; // מקום בלי קיר ליד הדלת (קניון, תחנת דלק, שדה התעופה, הנמל): שלט על עמוד
-const WALL = 1.1;                // מ' מהנקודה שלפני הדלת אל הקיר (city/inside doors)
 
 const FONT = '"Arial Black", Heebo, Rubik, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
 function big(g, t, x, y, px, maxW, c) {
@@ -19,19 +19,19 @@ function big(g, t, x, y, px, maxW, c) {
   const k = Math.min(1, maxW / g.measureText(t).width);
   g.save(); g.translate(x, y); g.scale(k, 1); g.fillText(t, 0, 0); g.restore();
 }
-function paint(cv) {
-  const g = cv.getContext('2d');
-  const frame = (y, bg) => { g.fillStyle = '#f5b700'; g.fillRect(0, y, CW, CH); g.fillStyle = bg; g.fillRect(12, y + 12, CW - 24, CH - 24); };
-  frame(0, '#14161a');
+const frame = (g, bg) => { g.fillStyle = '#f5b700'; g.fillRect(0, 0, CW, CH); g.fillStyle = bg; g.fillRect(12, 12, CW - 24, CH - 24); };
+function paintBlade(g) {
+  frame(g, '#14161a');
   turboMark(g, CW - 104, 128, 66);
   big(g, 'בבעלות', 178, 80, 66, 280, '#ffffff');
   big(g, 'טורבו', 178, 168, 104, 290, '#ffc21a');
-  frame(CH, '#f7f1e2');
-  g.fillStyle = '#14161a'; g.beginPath(); g.arc(CW - 104, CH + 128, 86, 0, 7); g.fill();
-  turboMark(g, CW - 104, CH + 128, 56);
-  big(g, 'בבעלות', 178, CH + 80, 64, 280, '#14161a');
-  big(g, 'טורבו', 178, CH + 168, 100, 290, '#14161a');
-  g.fillStyle = '#c99400'; g.fillRect(0, CH * 2, CW, 16);
+}
+function paintPlaque(g) {
+  frame(g, '#f7f1e2');
+  g.fillStyle = '#14161a'; g.beginPath(); g.arc(CW - 104, 128, 86, 0, 7); g.fill();
+  turboMark(g, CW - 104, 128, 56);
+  big(g, 'בבעלות', 178, 80, 64, 280, '#14161a');
+  big(g, 'טורבו', 178, 168, 100, 290, '#14161a');
 }
 
 /** סדר הקודקודים של מרובע כך שהחזית פונה לכיוון n (החומר חד־צדדי, כמו שלטי העיר — אותה תוכנית שיידר) */
@@ -40,63 +40,55 @@ export function order(a, b, c, n) {
   return (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
 }
 
-/** heightAt(x, z) — גובה המדרכה. rebuild(list) — [{id, door: [x, z, nx, nz]}] של הנכסים בבעלות */
-export function createOwnerSigns({ add, remove, heightAt }) {
-  let mesh = null, tex = null, mat = null;
-  const box = (P, N, UV, E, c, ax, half, cell, plain = false) => {
-    // תיבה: c — מרכז, ax = [ציר הרוחב, ציר העובי] (אופקיים), half = [חצי רוחב, חצי גובה, חצי עובי]; cell 0/1 — התא בקנבס
-    const [u, w] = ax, H = CH * 2 + 16, v0 = 1 - (CH * (cell + 1)) / H, v1 = 1 - (CH * cell) / H, ve = 8 / H;
-    const at = (a, b, d) => [c[0] + u[0] * a * half[0] + w[0] * d * half[2], c[1] + b * half[1], c[2] + u[1] * a * half[0] + w[1] * d * half[2]];
-    const quad = (p, n, uv) => { for (const k of order(p[0], p[1], p[2], n)) { P.push(...p[k]); N.push(...n); UV.push(...uv[k]); E.push(...EM); } };
-    const pole = [[0.1, ve], [0.2, ve], [0.2, ve], [0.1, ve]], face = plain ? pole : [[0, v0], [1, v0], [1, v1], [0, v1]], edge = [[0.1, ve], [0.2, ve], [0.2, ve], [0.1, ve]];
-    for (const d of [1, -1]) {
-      // הימין של מי שמביט אל הפאה הזאת
-      const r = d * (u[0] * w[1] - u[1] * w[0]) > 0 ? 1 : -1;
-      quad([at(-r, -1, d), at(r, -1, d), at(r, 1, d), at(-r, 1, d)], [w[0] * d, 0, w[1] * d], face);
+// תיבה: c — מרכז, ax = [ציר הרוחב, ציר העובי] (אופקיים), half = [חצי רוחב, חצי גובה, חצי עובי]. plain — כולה בצבע המסגרת (עמוד, זרוע)
+function box(o, c, [u, w], half, plain = false) {
+  const at = (a, b, d) => [c[0] + u[0] * a * half[0] + w[0] * d * half[2], c[1] + b * half[1], c[2] + u[1] * a * half[0] + w[1] * d * half[2]];
+  const edge = [[0.3, 0.012], [0.4, 0.012], [0.4, 0.03], [0.3, 0.03]], face = plain ? edge : [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const quad = (p, n, uv) => { for (const k of order(p[0], p[1], p[2], n)) { o.P.push(...p[k]); o.N.push(...n); o.UV.push(...uv[k]); } };
+  for (const d of [1, -1]) {
+    const r = d * (u[0] * w[1] - u[1] * w[0]) > 0 ? 1 : -1; // הימין של מי שמביט אל הפאה הזאת
+    quad([at(-r, -1, d), at(r, -1, d), at(r, 1, d), at(-r, 1, d)], [w[0] * d, 0, w[1] * d], face);
+  }
+  for (const s of [1, -1]) {
+    quad([at(s, -1, 1), at(s, -1, -1), at(s, 1, -1), at(s, 1, 1)], [u[0] * s, 0, u[1] * s], edge);
+    quad([at(-1, s, 1), at(1, s, 1), at(1, s, -1), at(-1, s, -1)], [0, s, 0], edge);
+  }
+}
+const geometry = (o) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.UV, 2));
+  return g;
+};
+
+/** רישום כל השלטים באטלס של העיר, לפני board.finish(). H(x, z) — גובה הקרקע. מחזיר set(ids) — אילו נכסים בבעלות → כמה שלטים רואים */
+export function registerOwnerSigns(board, H) {
+  const cells = [paintBlade, paintPlaque].map((fn) => { const c = board.cell(CW, CH, fn, CW); board.cells[c].keep = true; return c; });
+  const doors = new Map(); // דלת → {ids, items}; שתי דירות באותה כניסה — שלט אחד
+  for (const a of ASSETS) {
+    const [x, z, nx, nz] = a.door, key = x + ',' + z;
+    if (doors.has(key)) { doors.get(key).ids.push(a.id); continue; }
+    const tx = -nz, tz = nx, WALL = wallOut(a), blade = { P: [], N: [], UV: [] }, plaque = { P: [], N: [], UV: [] };
+    if (a.post) {
+      const sx = x + tx * POST.side * a.post, sz = z + tz * POST.side * a.post, y = H(sx, sz) + CURB, h = POST.y - POST.h / 2;
+      box(blade, [sx, y + POST.y, sz], [[tx, tz], [nx, nz]], [POST.w / 2, POST.h / 2, 0.06]);
+      box(blade, [sx, y + h / 2 - 0.1, sz], [[tx, tz], [nx, nz]], [0.06, h / 2 + 0.1, 0.05], true);
+    } else {
+      const y = H(x, z) + CURB, wx = x - nx * WALL + tx * SIDE, wz = z - nz * WALL + tz * SIDE, o = BLADE.out + BLADE.w / 2;
+      box(blade, [wx + nx * o, y + BLADE.y, wz + nz * o], [[nx, nz], [tx, tz]], [BLADE.w / 2, BLADE.h / 2, BLADE.t / 2]);
+      box(blade, [wx + nx * (BLADE.out / 2), y + BLADE.y + BLADE.h / 2 - 0.08, wz + nz * (BLADE.out / 2)], [[nx, nz], [tx, tz]], [BLADE.out / 2, 0.03, 0.03], true);
+      box(plaque, [x - nx * (WALL - 0.03) - tx * PLAQUE.side, y + PLAQUE.y, z - nz * (WALL - 0.03) - tz * PLAQUE.side], [[tx, tz], [nx, nz]], [PLAQUE.w / 2, PLAQUE.h / 2, PLAQUE.t / 2]);
     }
-    for (const s of [1, -1]) {
-      quad(s > 0 ? [at(1, -1, 1), at(1, -1, -1), at(1, 1, -1), at(1, 1, 1)] : [at(-1, -1, -1), at(-1, -1, 1), at(-1, 1, 1), at(-1, 1, -1)], [u[0] * s, 0, u[1] * s], edge);
-      quad(s > 0 ? [at(-1, 1, 1), at(1, 1, 1), at(1, 1, -1), at(-1, 1, -1)] : [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)], [0, s, 0], edge);
+    const items = [[blade, cells[0]], [plaque, cells[1]]].filter(([o]) => o.P.length).map(([o, c]) => { const it = board.add(c, geometry(o), 0, 0, 0, 0, EM); it.toggle = it.hidden = true; return it; });
+    doors.set(key, { ids: [a.id], items });
+  }
+  return (ids) => {
+    const own = new Set(ids);
+    let n = 0;
+    for (const d of doors.values()) {
+      const on = d.ids.some((id) => own.has(id));
+      if (on) n++;
+      for (const it of d.items) if (it.hidden === on) { if (on) board.show(it); else board.hide(it); }
     }
-  };
-  function clear() { if (mesh) { remove(mesh); mesh.geometry.dispose(); mesh = null; } }
-  return {
-    rebuild(list) {
-      clear();
-      if (!list.length) return;
-      if (!tex) {
-        const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH * 2 + 16; paint(cv);
-        tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-        mat = signMaterial(tex);
-      }
-      const P = [], N = [], UV = [], E = [], seen = new Set();
-      for (const a of list) {
-        const [x, z, nx, nz] = a.door, key = x + ',' + z;
-        if (seen.has(key)) continue; // שתי דירות באותה כניסה — שלט אחד
-        seen.add(key);
-        const tx = -nz, tz = nx;
-        if (a.post) {
-          const sx = x + tx * POST.side * a.post, sz = z + tz * POST.side * a.post, yp = heightAt(sx, sz);
-          box(P, N, UV, E, [sx, yp + POST.y, sz], [[tx, tz], [nx, nz]], [POST.w / 2, POST.h / 2, 0.06], 0);
-          box(P, N, UV, E, [sx, yp + (POST.y - POST.h / 2) / 2, sz], [[tx, tz], [nx, nz]], [0.06, (POST.y - POST.h / 2) / 2, 0.05], 1, true);
-          continue;
-        }
-        const y = heightAt(x, z), wx = x - nx * WALL + tx * SIDE, wz = z - nz * WALL + tz * SIDE;
-        const o = BLADE.out + BLADE.w / 2;
-        box(P, N, UV, E, [wx + nx * o, y + BLADE.y, wz + nz * o], [[nx, nz], [tx, tz]], [BLADE.w / 2, BLADE.h / 2, BLADE.t / 2], 0);
-        box(P, N, UV, E, [wx + nx * (BLADE.out / 2), y + BLADE.y + BLADE.h / 2 - 0.08, wz + nz * (BLADE.out / 2)], [[nx, nz], [tx, tz]], [BLADE.out / 2, 0.03, 0.03], 1);
-        const px = x - nx * (WALL - 0.03) - tx * PLAQUE.side, pz = z - nz * (WALL - 0.03) - tz * PLAQUE.side;
-        box(P, N, UV, E, [px, y + PLAQUE.y, pz], [[tx, tz], [nx, nz]], [PLAQUE.w / 2, PLAQUE.h / 2, PLAQUE.t / 2], 1);
-      }
-      mesh = new THREE.Mesh(signGeometry(P, N, UV, E), mat);
-      mesh.name = 'owner-signs';
-      mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = true;
-      mesh.userData.tcShadowSet = true;
-      add(mesh);
-    },
-    info: () => ({ on: !!mesh, tris: mesh ? mesh.geometry.attributes.position.count / 3 : 0 }),
-    /** render עלה מחדש — מחזירים את הרשת לסצנה */
-    readd() { if (mesh) add(mesh); },
-    dispose() { clear(); if (tex) { tex.dispose(); mat.dispose(); tex = mat = null; } },
+    return n;
   };
 }

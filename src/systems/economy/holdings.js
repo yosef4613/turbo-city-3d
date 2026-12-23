@@ -103,7 +103,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
           id: a.id, group: a.group, name: a.name, price: pr, income: inc, base: a.income, owned: s.owned, poi: null,
           brand: a.brand, type: a.type, kind: a.kind, colors: a.colors, slogan: a.slogan, note: a.note, chapter: a.chapter,
           till: Math.floor(s.till), cap: inc * C.tillHours, earned: Math.round(s.earned), sell: api.sellPrice(a.id),
-          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, x: a.door[0], z: a.door[1], building: a.bid,
+          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
         });
       }
       return out;

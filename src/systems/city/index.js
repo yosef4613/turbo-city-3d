@@ -619,6 +619,8 @@ export default function create() {
     // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
+    /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
+    ownerSigns: (ids) => (props && props.ownerSigns ? props.ownerSigns(ids) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     shops() {
       const face = new Map();

@@ -2,6 +2,7 @@
 // (אטלס קנבס, מאירים בלילה), ספסלים, פחים, ברזי כיבוי ותמרורי עצור — וכולם נשברים (city:prop-broken).
 // סבב 4 (מהירות 45): כל התפאורה הקרובה (פנסים, רמזורים, ספסלים, פחים, ברזים, תמרורים) — רשת "שליפה" אחת (pull.js):
 // קריאת ציור אחת + אחת במעבר הצל (רק הפנסים והרמזורים הקרובים), במקום 13 + 5.
+import { registerOwnerSigns } from '../economy/owner_sign.js';
 import * as THREE from 'three';
 import { Geo, col, hash1 } from './geo.js';
 import { K, U } from './materials.js';
@@ -289,6 +290,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
     board.add(atlasCell(bbAtlas), geo, 0, 0, 0, 0, [0.04, 0.85]);
   }
 
+  // ---------- "בבעלות טורבו" ליד הדלתות (economy/owner_sign.js) — מוסתרים עד שקונים; באותה רשת, בלי קריאת ציור ----------
+  const ownerSigns = registerOwnerSigns(board, env.H);
+
   // ---------- שלטי החנויות ----------
   let signAtlas = null;
   const signs = env.signs;
@@ -508,6 +512,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   function setArmMode(v) { if (v !== armMode) { armMode = v; for (const h of signalHeads) h.armState = v; sigState.fill(''); } }
   return {
     armMode: setArmMode,
+    ownerSigns,
     setNearK(k) { if (k !== nearK) { nearK = k; set.dirty = true; } },
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },

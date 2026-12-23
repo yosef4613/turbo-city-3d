@@ -166,6 +166,7 @@ export function createPedSim(ctx) {
   const rnd = ctx.rng('peds').next;
   let graph = null, pn = null;
   let meshes = null;
+  let guests = []; // setGuests: [{x, y, z, yaw, look (makeLook), ph, amp}]
   let group = null;
   const agents = [];
   let nextId = 1;
@@ -1050,6 +1051,11 @@ export function createPedSim(ctx) {
         if (d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; vis.push(a);
       }
+      for (let i = 0; i < guests.length; i++) { // עומדים במקום קבוע (העובדים והלקוח של העסקים) — באותן רשתות
+        const a = guests[i], dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
+        a._d = d; a.headYaw = Math.sin(simT * 0.35 + i * 2.1) * 0.4; vis.push(a);
+      }
       vis.sort(byD);
       for (let i = 0; i < vis.length; i++) {
         const a = vis[i];
@@ -1112,6 +1118,8 @@ export function createPedSim(ctx) {
     get: (id) => { const a = agents.find((b) => b.id === id); return a ? pub(a) : null; },
     setDensity(d) { if (Number.isFinite(d)) density = Math.max(0, Math.min(3, d)); return density; },
     density: () => density,
+    /** אנשים שעומדים במקום קבוע, מצוירים עם הולכי הרגל בלי קריאת ציור נוספת: [{x, y, z, yaw, look — makeLook}] */
+    setGuests(l) { guests = (l || []).map((a, i) => ({ ...a, st: ST.WALK, ph: i * 1.7, amp: 0, headYaw: 0, _d: 0 })); return true; },
     setEnabled(v) { enabled = !!v; if (!enabled) { while (agents.length) removeAgent(agents.length - 1); if (meshes) { meshes.near.count = 0; meshes.far.count = 0; } } return enabled; },
     // בדיקות: האם הולך הרגל על משטח כביש (לא על מדרכה)
     audit() {
