@@ -63,7 +63,8 @@ function calibrate(E, s, st) {
 // ---------- הקפיצה ----------
 // J.stage: '' → 'wheel' (המטרים האחרונים) → 'air' → 'land' (1.25 שנ') → ''
 function startCine(E, J, vid) {
-  J.stage = 'wheel'; J.vid = vid; J.t = 0; J.view = true; J.far = 0; cine(true); // מצב סצנה: פסים, בלי מד, מפה וכרטיס J.fix = null; J.lt = 0;
+  J.stage = 'wheel'; J.vid = vid; J.t = 0; J.view = true; J.far = 0; J.fix = null; J.lt = 0;
+  cine(true); // מצב סצנה: פסים, בלי מד, מפה וכרטיס
   J.dust = createDust(34);
   J.marks = E.api('render').scene().getObjectByName('missions-markers'); if (J.marks) J.marks.visible = false; // בלי עמוד האור בתמונה
   J.set = stage(E, 'jump'); J.set.root.add(J.dust.mesh);
@@ -141,7 +142,7 @@ const jumpHook = {
     st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
     // G לנקודת התנופה (קפיצה במקום) — המסלול פנוי; ואחר כך פעם בשנייה
     J.ct = (J.ct || 0) + dt;
-    if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) clearRun(E, true); else if (J.ct > 1 && !J.stage) { J.ct = 0; clearRun(E, false); }
+    if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) { clearRun(E, true); if (J.stage) jumpHook.close(M, st, E); } // G באמצע הקפיצה — סוגרים את הקטע לפי המקום שהגיע אליו else if (J.ct > 1 && !J.stage) { J.ct = 0; clearRun(E, false); }
     J.lx = p.x; J.lz = p.z;
     if (J.intro) {
       if (J.seq.tick(dt) || (fHit && M.stepT > 0.5)) { J.seq.stop(); J.intro = false; lockPlayer(E, false); }
@@ -169,6 +170,7 @@ const jumpHook = {
     }
     // ---- תוך כדי קפיצה ----
     J.t += dt;
+    J.far = Math.max(J.far, along(p, L)); // עד לאן הגיע — גם אם הקטע נקטע באמצע
     if (fHit) { rate(E, 1); endView(E, J); }
     const T = V.telemetry(J.vid);
     if (!T || !v || p.vid !== J.vid || J.t > 7) { jumpHook.close(M, st, E); return; }
@@ -182,7 +184,7 @@ const jumpHook = {
     } else if (J.stage === 'air') {
       J.airT += dt;
       if ((J.airT > 0.2 && !T.airborne) || (J.airT > 0.8 && sp < 2)) { // גם מי שנתקע על הסלעים "נחת"
-        J.stage = 'land'; J.t2 = 0; J.far = along(p, L); // המרחק נקבע בנגיעה בקרקע
+        J.stage = 'land'; J.t2 = 0;
         rate(E, 1);
         const y = gy(E, p.x, p.z);
         for (const q of [-1, 1]) for (const e of [-1, 1]) J.dust.burst(p.x + N.x * q * 0.9 + A.x * e * 1.4, y, p.z + N.z * q * 0.9 + A.z * e * 1.4, { n: 8, r: 0.8, spread: 3, up: 1.3, life: 1.8, vx: A.x * 5, vz: A.z * 5 });
@@ -192,7 +194,7 @@ const jumpHook = {
   },
   // סוף הקטע: המצלמה והקצב חוזרים, והשופט מקבל את התשובה — רק מי שנחת מעבר לסלעים
   close(M, st, E) {
-    const J = st.J, held = J.held, far = Math.max(J.far || 0, along(E.pos(), L));
+    const J = st.J, held = J.held, far = J.far || 0;
     endCine(E, J);
     J.held = false;
     if (held && far > ROCK_END - 5) st.ok = true;

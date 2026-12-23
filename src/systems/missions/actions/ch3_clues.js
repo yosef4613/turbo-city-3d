@@ -8,7 +8,7 @@
 // התפאורה הקבועה — ch3_places.js. לכל סוג שלב save/restore (שמירה באמצע).
 import * as THREE from 'three';
 import { D, clamp, lerp, smooth, headingOf, wrap, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, stage, sfx, REAL } from './ch34_kit.js';
-import { TOWER, RING, VANE_Y, BAKERY, PIER, BOULDER, places, createDust, createFlock, createDrip, makeBoulder } from './ch3_places.js';
+import { TOWER, RING, VANE_Y, BAKERY, PIER, BOULDER, places, createDust, createFlock, createDrip, makeBoulder, litLike, glowLike, whiten } from './ch3_places.js';
 
 const F = () => KEY() + ' — ';
 const gy = (E, x, z) => REAL.groundY(E, x, z);
@@ -84,7 +84,8 @@ function glowMesh() { // החץ המאיר, מעל המרקם של הטבעת
     for (let i = 0; i < 2; i++) { q.beginPath(); q.moveTo(0, -r * 0.13); q.lineTo(r * 0.74, -r * 0.05); q.lineTo(r * 0.74, -r * 0.16); q.lineTo(r * 1.0, 0); q.lineTo(r * 0.74, r * 0.16); q.lineTo(r * 0.74, r * 0.05); q.lineTo(0, r * 0.13); q.closePath(); q.fill(); }
     glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace;
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(RING.r * 2, RING.r * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false }));
+  const m = new THREE.Mesh(whiten(new THREE.PlaneGeometry(RING.r * 2, RING.r * 2).rotateX(-Math.PI / 2), 4), glowLike(glowTex));
+  m.material.opacity = 0;
   m.userData.own = [m.material]; m.renderOrder = 4;
   return m;
 }
@@ -92,7 +93,9 @@ function northMark() { // משולש זהב על שפת הטבעת, בצפון �
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -RING.r * 0.98, -0.07, 0, -RING.r * 1.2, 0.07, 0, -RING.r * 1.2, 0, 0, -RING.r * 0.98, 0.07, 0, -RING.r * 1.2, -0.07, 0, -RING.r * 1.2], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0.5, 0.45, 0.45, 0.55, 0.45, 0.5, 0.5, 0.55, 0.45, 0.45, 0.45], 2));
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTex || (glowMesh(), glowTex), color: '#ffd24a', transparent: true, depthWrite: false }));
+  if (!glowTex) glowMesh();
+  const m = new THREE.Mesh(whiten(g, 4), glowLike(glowTex));
+  m.material.color.set('#ffd24a');
   m.userData.own = [m.material]; m.renderOrder = 4;
   return m;
 }
@@ -368,8 +371,8 @@ const postX = (i) => PIER.posts[i];
 function plateMesh() {
   const c = document.createElement('canvas'), W = 192, H = 320; c.width = W; c.height = H;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.25, emissive: new THREE.Color('#ffd98c'), emissiveMap: tex, emissiveIntensity: 0 });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.45, 0.025), mat);
+  const mat = litLike(tex); mat.roughness = 0.62; mat.metalness = 0.25; mat.emissive.set('#ffd98c');
+  const mesh = new THREE.Mesh(whiten(new THREE.BoxGeometry(0.27, 0.45, 0.025), 3), mat);
   mesh.userData.own = [tex, mat];
   const dots = []; let s = 77; const R = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   for (let i = 0; i < 420; i++) dots.push([R() * W, R() * H, 3 + R() * 13, R()]);
