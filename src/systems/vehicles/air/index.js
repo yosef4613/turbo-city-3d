@@ -271,9 +271,9 @@ export function createAir(host) {
     if (v && v.vis) {
       if (!shadow) shadow = createShadow(host.root);
       const g = v.vis.grp.position; sh.air = v.info.air; sh.x = g.x; sh.z = g.z; sh.floor = v.A.floor; sh.agl = g.y - v.A.floor; sh.yaw = v.A.yaw; sh.night = night;
-      sh.lift = v.A.water || v.A.floorKind === 'roof' || v.A.floorKind === 'pad' ? 0.02 : host.lift(v, g.x, g.z); shadow.frame(sh);
+      sh.lift = v.A.water || v.A.floorKind === 'roof' || v.A.floorKind === 'pad' ? 0.1 : host.lift(v, g.x, g.z); shadow.frame(sh);
     } else if (shadow) shadow.frame(null);
   }
 
-  return { api, hud, isAir, derive, init, makeVisual, disposeVisual, stepOne, update, frame, frameOne, place: flight.place, seat: (type) => SEATS[type], pads };
+  return { api, hud, isAir, derive, init, makeVisual, disposeVisual, stepOne, update, frame, frameOne, place(v, pose) { flight.place(v, pose); const p = v.A.ground && pads.at(v.p.x, v.p.z, v.p.y); v.A.padId = p ? p.id : null; if (p) v.A.from = p.id; }, seat: (type) => SEATS[type], pads };
 }

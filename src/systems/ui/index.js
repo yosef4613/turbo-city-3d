@@ -159,6 +159,11 @@ export default function create() {
   function addHomePoi() {
     if (!U || !U.map || !U.map.pois) return false;
     if (!U.map.pois.some((q) => q.id === 'air_center')) U.map.pois.push({ id: 'air_center', name: 'טורבו אוויר — מסוקים, מטוסים ובית ספר לטיסה', x: AIR.doorN.x, z: AIR.doorN.z - 8, ...(POI_STYLE.air_center || POI_STYLE.player_home) }); // r5-air-shop
+    // r5-fly: מועדון הטיסה — שם מחכים המסוק והמטוס (בקצה המזרחי של שדה התעופה)
+    try {
+      const q = ctx.api('vehicles').air.pad('airport_heli');
+      if (q && !U.map.pois.some((r) => r.id === 'air_club')) U.map.pois.push({ id: 'air_club', name: 'מועדון הטיסה — מסוק ומטוס קל', x: q.x + 18, z: q.z, icon: 'plane', tone: 'gold', big: true, short: 'טיסה' });
+    } catch { /* vehicles בגיבוי */ }
     const p = safe('home', 'poi');
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
     // r3-home8: "הבית שלי" (בית השחקן) + בית השכן (סמל אחר)
