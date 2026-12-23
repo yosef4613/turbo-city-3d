@@ -127,7 +127,7 @@ if (on('crash')) {
   await g.ev(() => { A.setMode('real'); V.teleport(p, { x: 1700, z: 1541, heading: Math.PI / 2, alt: 30 }); });
   s = await g.hold(['up'], 6); const dmg = s.damage; s = await g.hold([], 20);
   const ev = await g.toasts(); ok('מצב אמיתי: פגיעה בבניין — נזק, וחזרה למנחת', dmg > 0.4 || ev.some((e) => e.startsWith('air:recovered')), `נזק ${dmg} · ${ev.filter((e) => /crash|recovered/.test(e)).join(' ')}`);
-  await g.ev(() => { V.repair(A.current()); V.teleport(A.current(), { x: 300, z: 1500, heading: 0, alt: 12 }); }); s = await g.hold(['sink'], 14); s = await g.hold([], 3);
+  await g.ev(() => { V.repair(A.current()); V.teleport(A.current(), { x: 500, z: 2300, heading: 0, alt: 12 }); }); s = await g.hold(['sink'], 14); s = await g.hold([], 3);
   ok('מצב אמיתי: ירידה למים — חוזרים למנחת, לא נתקעים', s.pad && s.ground, `${s.pad}`);
   s = await g.ev(() => { V.teleport(h, { x: 2000, z: 3300, heading: 0 }); return A.setMode('easy'); }); ok('חוזרים למצב קל', s === 'easy');
   ok('אין כוכבי משטרה בגלל פגיעה בטיסה', (await g.ev(() => { const w = T.api('police').wanted(); return typeof w === 'number' ? w : w.level; })) === 0);

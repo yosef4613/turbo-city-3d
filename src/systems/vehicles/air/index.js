@@ -120,7 +120,7 @@ export function createAir(host) {
     try { flight.update(v, dt); } catch (e) { if (errs++ < 3) { ctx.warn('טיסה: ' + (e && (e.stack || e.message))); if (host.ctx.test) console.error('טיסה', e); } v.vel.set(0, 0, 0); return; }
     v.rpm = Math.round(A.spool * (v.info.air === 'heli' ? 2500 : 900 + 1700 * A.thr)); v.load = A.load; v.throttle = A.thr;
     // מים (מצב אמיתי) או התרסקות: רגע לראות מה קרה, ואז בחזרה למנחת — השחקן אף פעם לא נתקע
-    if (v.driver === 'player' && ((A.wetT > 1.5) || (v.destroyed && (A.ground ? A.deadT > 3.2 && A.airT === 0 : A.deadT > 14)))) recover(v.id);
+    if (v.driver === 'player' && ((A.wetT > 1.5) || (v.destroyed && (A.ground ? A.deadT > 2.4 && A.airT === 0 : A.deadT > 8)))) recover(v.id);
   }
   let errs = 0;
   const _pp = {};

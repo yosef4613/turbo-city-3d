@@ -97,6 +97,7 @@ export function createPlaces(U, env) {
     if (!p || !Number.isFinite(p.x)) return null;
     if (Math.abs(p.kmh || 0) > SHOW_KMH) return null;
     if (missionWantsF()) return null;
+    { const a = safe('vehicles', 'airState'); if (a) return null; } // r5-fly: במסוק / במטוס — F לא פותח תפריט של מקום שמתחתיו
     // בפנים של המוסך (growth — הליכה ברגל): ה-F שייך לפעולות שבפנים
     { const gi = safe('growth', 'interior'); if (gi && typeof gi.state === 'function' && gi.state() !== 'out') return null; }
     // בפנים של הקניון, של חנות או של מבנה אחר בעיר: אותו דבר — ה-F של מה שבפנים
