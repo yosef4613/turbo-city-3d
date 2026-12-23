@@ -9,6 +9,7 @@ import { B3, lerp, clamp } from './mesh_boat_kit.js';
 import { hull5, levels, upOf } from './mesh_boats5_kit.js';
 import { jet110, jet180 } from './mesh_boats5_jet.js';
 import { yacht46, yacht60 } from './mesh_boats5_yacht.js';
+import { buildDinghy, buildSail } from './mesh_boats6.js';
 
 // המנועים החיצוניים. מהמפעל — אפור בהיר עם פס בצבע הסירה; שדרוג 1 — מכסה גדול שחור עם פס כתום; 2 — עוד מנוע, לבנים עם פס אדום
 function motors(T, n, z, s) {
@@ -250,9 +251,11 @@ function m800(info, lv, up) {
   return T.finish([3.4, fz(3.4) + 0.06]);
 }
 
+const BUILD6 = { boat_r380: buildDinghy, boat_s720: buildSail }; // מכונה 86
 const BUILD = { boat_f600: f600, boat_f740: f740, boat_j110: jet110, boat_j180: jet180, boat_m600: m600, boat_m650: m650, boat_m800: m800, boat_y46: yacht46, boat_y60: yacht60 };
-export const hasShape5 = (id) => !!BUILD[id];
+export const hasShape5 = (id) => !!(BUILD[id] || BUILD6[id]);
 export function buildBoat5(info, custom = null) {
+  if (BUILD6[info.id]) return BUILD6[info.id](info, custom);
   const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
   return BUILD[info.id](info, lv, upOf(info.id, custom));
 }
