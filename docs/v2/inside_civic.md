@@ -64,8 +64,9 @@
 
 **הנורה "בשידור":** דולקת רק כשהתחנה באמת משדרת, לפי מצב התחנה ב-api של audio. לא טיימר ולא אקראי.
 
-**עוגנים:** `studio_guest`, `studio_window`, `tech_desk`, `record_booth`, `store_speakers`.
-**סיפור:** משימה 5 (שידור הבוקר), 21 (אזהרת הסערה), 29 (הרמקולים במחסן הציוד).
+**עוגנים:** `radio_door`, `studio_guest`, `studio_window`, `mordechai_mic`, `tech_desk`, `record_booth`, `store_speakers`.
+**פעולות מבחוץ:** `phones_blink` 0..6, `on_air` true/false/null, `host_hidden` true/false. השתיים האחרונות מתאפסות ביציאה.
+**סיפור:** משימה 5 נפתחת כאן, בכיסא האורח מול מרדכי (סוכם עם 65). משימה 21 (אזהרת הסערה). משימה 29 (שני רמקולים במחסן הציוד).
 
 ---
 
@@ -94,7 +95,7 @@
 4. לשאול את ראש העיר שאלה אחת (הוא עונה באריכות, אפשר לצאת באמצע).
 5. לחתום בספר האורחים.
 
-**עוגנים:** `info_desk`, `council_table`, `council_mayor`, `council_gideon`, `council_alon`, `mayor_desk`, `city_model`.
+**עוגנים:** `hall_door`, `info_desk`, `council_door` (כ-12 מ' מהשולחן), `council_table`, `council_mayor`, `council_gideon`, `council_alon`, `council_yosef`, `council_seats`, `mayor_desk`, `city_model`.
 **סיפור:** משימה 26. מניחים את השטר על שולחן החתימה, לפני החתימה.
 
 ---
@@ -122,7 +123,8 @@
 4. חדר המפות: להניח שקף על שולחן האור ולראות את תוואי הרכבת, הנהר והרחובות הישנים.
 5. הכספת במרתף: צירוף של שלוש ספרות שמוצאים במסמכים. בפנים: מטבע ותעודת מייסד.
 
-**עוגנים:** `archive_desk`, `shelf_ships`, `shelf_recipes`, `reading_desk`, `map_table`, `basement_safe`.
+**עוגנים:** `archive_desk` (= `visitors_book`), `clerk`, `reading_desk` (= `read_table`), `reading_stand`, `deed_drawer`, `map_table`, `basement_safe`, ולכל נושא `shelf_<שם>` ו-`slot_<שם>`: ships, maps, buildings, recipes, news, letters.
+**אירועי משימה 11 (סוכם עם 66):** `enter`, `ships_empty`, `maps_card`, `logbook_found`, `logbook_read`, `visitors_book`. מבחוץ: `logbook_line` 0..2, כיבוי אורות לפי שורה. מי שהולך ישר ל"מתכונים" מוצא את היומן גם בלי הרמזים.
 **סיפור:** משימה 11. יומן "הנשר" נמצא על מדף אמיתי תחת "מתכונים" (שורה m11.04), ובמדף "ספינות" יש רווח ריק. ספר המבקרים עם "ג. ברק" על הדלפק. ריבי בקול בלבד. משימה 26: השטר על שולחן העיון.
 
 ---
