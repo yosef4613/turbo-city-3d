@@ -694,13 +694,14 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
     if (!piers.length) return;
-    const zs = piers.map((p) => (p.poly[0][1] + p.poly[2][1]) / 2), zMin = Math.min(...zs), zMax = Math.max(...zs);
-    const P = piers.map((p) => {
+    const zs = piers.map((p) => (p.poly[0][1] + p.poly[2][1]) / 2), zMax = Math.max(...zs);
+    // r5-boats: pier_0 — חנות הסירות והמעגן של השחקן (סירות אמיתיות, boats/berths.js); בצד הצפוני של pier_1 רק סירות קצרות, כדי שהיאכטות יצאו
+    const P = piers.filter((p) => p.id !== 'pier_0').map((p) => {
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const [x, z] of p.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const along = x1 - x0 >= z1 - z0, cz = (z0 + z1) / 2, cx = (x0 + x1) / 2;
       const a = along ? [x0, cz] : [cx, z0], b = along ? [x1, cz] : [cx, z1];
-      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0 };
+      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMax ? 1 : 0, short: p.id === 'pier_1' ? -1 : 0 };
     });
     let seed = 7310;
     const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -861,12 +862,13 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (!sh.obj.visible && sh.phases[sh.ph].kind === 'away') continue;
       if ((sh.vs || 0) > 0.6) wakes.feed(i, sh.x, sh.z, sh.h, sh.vs, sh.obj.userData.info.B / 2, sh.L);
     }
+    try { const M = ctx.api('boats').moving() || []; for (let i = 0; i < M.length; i++) wakes.feed(M[i].id, M[i].x, M[i].z, M[i].h, M[i].v, M[i].B / 2, M[i].L); } catch { /* r5-boats: סירה עם סקיפר */ }
     // הסירה של השחקן
     try {
       const Pl = ctx.api('player');
       if (Pl && Pl.mode && Pl.mode() === 'drive') {
         const vid = Pl.vehicle ? Pl.vehicle() : null;
-        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) wakeBoat = g.type; }
+        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) { const sp = ctx.api('vehicles').spec(g.type) || {}; wakeBoat = { L: sp.len || 6, B: sp.w || 2.5 }; } }
         if (wakeBoat) {
           const p = Pl.position();
           if (p && Number.isFinite(p.x) && isWater(p.x, p.z)) {
@@ -875,8 +877,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
             const dtw = Math.max(1e-3, E.now() - (wakeP.t || 0));
             const v = Math.min(40, d / dtw);
             wakeP.x = p.x; wakeP.z = p.z; wakeP.t = E.now();
-            const len = wakeBoat === 'yacht' ? 20 : wakeBoat === 'fishboat' ? 11 : 6;
-            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, len === 20 ? 2.6 : len === 11 ? 1.8 : 1.25, len);
+            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, wakeBoat.B / 2, wakeBoat.L);
           }
         }
       }
