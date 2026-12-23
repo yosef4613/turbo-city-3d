@@ -1144,11 +1144,13 @@ export default function create() {
       drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
       await breathe();
       const airport = await import('./airport/index.js');
-      const preFleet = await takePrebuilt('airport.fleet'), preRows = await airport.takeEarlyRows();
+      const preFleet = await takePrebuilt('airport.fleet'), rowsP = airport.takeEarlyRows();
+      // השורות עוד לא מוכנות (מחשב עמוס) — לא עומדים ומחכים: הצי עולה בלי הלוגואים, ו-fleet.preload מחכה להן ב-prewarm
+      const finals = rowsP ? await Promise.race([rowsP, new Promise((r) => { setTimeout(r, 30, null); })]) : null;
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
       transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars, field: airport.hasField(world) }));
       await breathe();
-      transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet, finals: preRows }); // שדה התעופה החי (סבב 3)
+      transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet, finals, rowsP }); // שדה התעופה החי (סבב 3)
       await breathe();
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,

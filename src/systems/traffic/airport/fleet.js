@@ -110,8 +110,8 @@ const DET_LIGHT = `
 const SH_FAR = 115, SH_NIGHT = 240, SH_PLANE_LEN = 400;
 
 // pre — הנתונים מה-Worker (fleet_job.buildFleetData) או null: מחשבים כאן, אותה תוצאה
-// finals — השורות הגמורות של האטלס, עם הלוגואים (fleet_rows.js), או null: מציירים כאן, אותה תוצאה
-export function createFleet({ ctx, root, layout, pre = null, finals = null }) {
+// finals — השורות הגמורות של האטלס, עם הלוגואים (fleet_rows.js), או null: מציירים כאן, אותה תוצאה; rowsP — הן בדרך (preload מחכה להן)
+export function createFleet({ ctx, root, layout, pre = null, finals = null, rowsP = null }) {
   const group = new THREE.Group();
   group.name = 'airport-fleet';
   root.add(group);
@@ -173,7 +173,7 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null }) {
   function preload() {
     if (loadStarted) return loadP;
     loadStarted = true;
-    return (loadP = loadRows().catch(() => null).then((rows) => {
+    return (loadP = (rowsP || loadRows()).catch(() => null).then((rows) => {
       if (rows) { finals = rows; loadDone = true; if (!started) paintDirty(ROWS); return null; }
       loadStarted = false; setFast(true); // בלי Worker / OffscreenCanvas — הלוגואים והציור כאן
       return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
