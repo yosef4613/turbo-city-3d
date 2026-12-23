@@ -89,7 +89,9 @@ for (const q of qs) {
           const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
           lum += l; sat += mx ? (mx - mn) / mx : 0; if (mn > 246) clip++; if (l < 10) black++;
         }
-        const r = R.stats();
+        const r = R.stats(), st = T.statuses();
+        const down = Object.keys(st).filter((k) => st[k] !== 'ok');
+        if (down.length) return { err: 'מערכות בגיבוי: ' + down.join(',') + ' ' + JSON.stringify(T.errors()).slice(0, 200) };
         return { url, calls: r.calls, tris: r.triangles, programs: R.renderer().info.programs.length, newProg: R.renderer().info.programs.length - p0, lum: Math.round(lum / n), sat: Math.round((sat / n) * 100), clip: Math.round((clip / n) * 1000) / 10, black: Math.round((black / n) * 1000) / 10 };
       }, { s: POINTS[id], tod, kind, after, bolt: arg('bolt', '1') !== '0', first: c === conds[0] });
       const e = errs.slice(n0);

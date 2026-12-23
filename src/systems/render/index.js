@@ -936,7 +936,7 @@ export default function createRender() {
       updateRain(dt);
 
       // צל המגע: צל סביבה — נשאר גם בצל, בעננים ובלילה (רק מעט חלש יותר)
-      if (contact) contact.update(camera, dt, lerp(0.9, 0.78, L.night), W.fog);
+      if (contact) contact.update(camera, dt, lerp(0.9, 0.78, L.night), wx.S.cur.fog);
 
       if (probe) probe.open();
       updateEnv(false);
