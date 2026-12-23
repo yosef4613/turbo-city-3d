@@ -342,9 +342,12 @@ export function createFilm(U, hooks = {}) {
         p.group.position.set(q.x, R.ground(q.x, q.z), q.z);
         p.group.rotation.set(0, -(a.heading || 0), 0);
         p.group.visible = true;
+        // זאב האמיתי (player/npc) במקום דמות הסרט — הוא זה שידבר איתו בשלב הבא (לא שני זאבים, ולא "קופץ" למקום אחר)
+        if (U.api('npc', 'spawn', 'zeev', { x: q.x, z: q.z, heading: a.heading || 0 })) { p.group.visible = false; S.npcZeev = true; U.api('npc', 'wave', 'zeev', true); }
       }
       if (a.kind === 'pickup') {
         const q = R.point(a.at);
+        S.pickupPose = { x: q.x, z: q.z, heading: a.heading || 0 };
         const vid = ensurePickup({ x: q.x, z: q.z, heading: a.heading || 0 });
         if (vid) U.api('vehicles', 'teleport', vid, { x: q.x, z: q.z, heading: a.heading || 0 });
       }
@@ -371,7 +374,27 @@ export function createFilm(U, hooks = {}) {
     const o = (S.data.intro && S.data.intro.shot) || {};
     return { x: cx, y: R.ground(cx, cz) + (o.height || 2.1), z: cz, lx: tx, ly: R.ground(tx, tz) + 1.1, lz: tz, fov: o.fov || 48, duration: o.dur || 2.6, then: 'back' };
   }
+  // הטנדר של המשימה תופס את המקום של הטנדר מהסרט: טנדר אחד, ליד זאב (המשימה העמידה את שלה 60 מ' משם, ושחקן חדש עמד ליד הטנדר הלא נכון ולחץ E)
+  function adoptPickup(tries = 25) {
+    clearTimeout(S.adoptT);
+    if (!S.pickupPose || !S.vid) return;
+    const P = S.pickupPose, type = (U.api('vehicles', 'get', S.vid) || {}).type;
+    const a = U.api('missions', 'active');
+    let vid = a && a.needVid && a.needVid !== S.vid ? a.needVid : null;
+    if (!vid) for (const v of U.api('vehicles', 'list') || []) {
+      const c = v && typeof v === 'object' ? v : U.api('vehicles', 'get', v);
+      const id = c && (c.vid ?? c.id);
+      if (id && id !== S.vid && c.type === type && (!c.driver || c.driver === 'none') && Math.hypot(c.x - P.x, c.z - P.z) < 40) { vid = id; break; }
+    }
+    if (vid && vid !== U.api('player', 'vehicle')) {
+      U.api('vehicles', 'despawn', S.vid); S.vid = null;
+      U.api('vehicles', 'teleport', vid, P);
+    } else if (tries > 0) S.adoptT = setTimeout(() => adoptPickup(tries - 1), 200);
+  }
+  function talked() { if (S.npcZeev) U.api('npc', 'wave', 'zeev', false); S.npcZeev = false; } // השיחה התחילה — מכאן missions מטפלת בזאב
   function releaseStage() {
+    clearTimeout(S.adoptT);
+    if (S.npcZeev) { U.api('npc', 'despawn', 'zeev'); S.npcZeev = false; }
     if (S.props.zeev && S.props.zeev.group) S.props.zeev.group.visible = false;
     if (S.vid) { U.api('vehicles', 'despawn', S.vid); S.vid = null; }
   }
@@ -391,7 +414,7 @@ export function createFilm(U, hooks = {}) {
   }
 
   return {
-    load, preload, prepare, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, idle, dispose,
+    load, preload, prepare, play, frame, skip, finish, stageAtTerminal, adoptPickup, talked, startPose, introShot, releaseStage, idle, dispose,
     get gameTod() { return S.data && Number.isFinite(S.data.gameTod) ? S.data.gameTod : null; },
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },

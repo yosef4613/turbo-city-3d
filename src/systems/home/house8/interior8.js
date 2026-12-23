@@ -153,7 +153,7 @@ export function buildInterior8(site, hb, t) {
       placeItem(B, it, P, y0 + 0.012, toL, t);
       const solid = !(it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'chand' || it.k === 'swatch' || it.k === 'chair' || it.k === 'dchair' || it.k === 'turntable');
       if (solid) { const [cx, cz] = toL((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2); boxes.push({ x: cx, z: cz, hw: (it.x1 - it.x0) / 2, hd: (it.y1 - it.y0) / 2, c: 1, s: 0 }); }
-      if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, label: label(it, f) }); }
+      if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); const [ix0, iz0] = toL((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx: ix0, cz: iz0, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     // ---- תמונות נוף על הקירות הפנימיים (סלון, חדרי שינה, פינת אוכל, חדר עבודה, מבואה, ספרייה) ----
     const ART = new Set(['living', 'master', 'guest', 'dining', 'office', 'entry', 'lounge', 'hall', 'library']);

@@ -141,7 +141,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     T.people.place(T.walker.st.x, T.walker.st.z, door.lv);
     secPassed = false; bcPassed = false; cusPassed = null; lastZ = T.walker.st.z; lastX = T.walker.st.x;
     state = 'in';
-    frameIn(0);
+    try { frameIn(0); } catch (e) { ctx.warn('הטרמינל: הפריים הראשון — ' + (e && e.message)); } // תקלה כאן לא משאירה את מסך המעבר
     ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait);
@@ -175,7 +175,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     S.label('שלטים');
     const labels = yield* labelSteps(P);
     yield 0.3;
-    const board = createBoard(P, flights);
+    const board = createBoard(P, flights, { getRenderer: () => call('render', 'renderer') }); // r4-stall-drive: רק מה שהשתנה עולה לכרטיס
     yield;
     const sky = createSky();           // הנוף בחוץ: שמיים + השרוולים (המטוסים — הצי האמיתי של traffic, בשכבה שלנו)
     yield;

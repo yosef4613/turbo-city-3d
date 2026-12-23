@@ -46,6 +46,16 @@ export const LOOK = {
   kippah: 0x1d2433,
 };
 
+// מערכות הבגדים בארון של הבית: חולצה, מכנסיים, חגורה. הראשונה — הלבוש הרגיל (LOOK)
+export const OUTFITS = [
+  { id: 'white', name: 'חולצה לבנה, מכנסיים כהים', shirt: LOOK.shirt, trousers: LOOK.trousers, belt: LOOK.belt },
+  { id: 'blue', name: 'חולצה תכלת, מכנסיים כחולים', shirt: 0x9dbfe0, trousers: 0x1f2c47, belt: 0x2a1c14 },
+  { id: 'navy', name: 'חולצת עבודה כחולה', shirt: 0x2c4a78, trousers: 0x2b2d31, belt: 0x15110e },
+  { id: 'turbo', name: 'חולצת צוות טורבו', shirt: 0xf5b700, trousers: 0x22262d, belt: 0x15110e },
+  { id: 'green', name: 'חולצה ירוקה, מכנסי חאקי', shirt: 0x3f6b52, trousers: 0x8a7a5c, belt: 0x4a3322 },
+  { id: 'gray', name: 'חולצה אפורה, מכנסיים שחורים', shirt: 0x8f969e, trousers: 0x17191d, belt: 0x15110e },
+];
+
 export const BONES = ['root', 'hips', 'spine', 'chest', 'neck', 'head',
   'upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR',
   'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
@@ -676,8 +686,29 @@ export function buildCharacter(opts = {}) {
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
 
+  // החלפת בגדים: צובעים מחדש רק את קודקודי הבד (חולצה / מכנסיים / חגורה), ושומרים על ההצללה האפויה. בלי חומר או קריאת ציור נוספת.
+  // הבסיס והסיווג נבנים פעם אחת, בהחלפה הראשונה
+  let dress = null;
+  function setOutfit(o) {
+    const at = geometry.getAttribute('color'), a = at.array;
+    if (!dress) {
+      const kind = new Uint8Array(a.length / 3), g0 = geometry.groups[MAT_CLOTH], ix = geometry.index.array;
+      for (let k = g0.start; k < g0.start + g0.count; k++) {
+        const v = ix[k], r = a[v * 3], b = a[v * 3 + 2];
+        kind[v] = r > 0.25 ? (r < b * 1.4 ? 1 : 0) : b > r ? 2 : 3; // בהיר (לא עור) — חולצה · כחלחל כהה — מכנסיים · חום — חגורה
+      }
+      dress = { base: a.slice(), kind };
+    }
+    const from = [null, C.shirt, C.trousers, C.belt], to = [null, lin(o.shirt), lin(o.trousers), lin(o.belt)];
+    for (let v = 0; v < dress.kind.length; v++) {
+      const k = dress.kind[v];
+      if (k) for (let j = 0; j < 3; j++) a[v * 3 + j] = (dress.base[v * 3 + j] / from[k][j]) * to[k][j];
+    }
+    at.needsUpdate = true;
+  }
+
   return {
-    mesh, bones, skeleton, materials: [cloth, skin, gloss],
+    mesh, bones, skeleton, materials: [cloth, skin, gloss], setOutfit,
     triangles: geometry.index.count / 3,
     dispose() {
       geometry.dispose();

@@ -74,7 +74,7 @@ function builder() {
 // סבב r2-perf1: הדגימה היא מחולל (yield כל SCAN_CHUNK משולשים) — העבודה הדחויה של prepare מתחלקת על פני כמה
 // פריימים בתקציב של core/idle.js, במקום משימה אחת של 15–40 מ"ש (בפעם הראשונה, לפני שה-JIT התחמם). אותו חישוב
 // בדיוק, באותו סדר — אותה צללית.
-const SCAN_CHUNK = 192;
+const SCAN_CHUNK = 64; // r4-stall-drive: ‏192 → 64 (משולש ארוך נדגם בעשרות חתכים — מנה אחת הגיעה ל-8 מ"ש)
 // sg / gg — הגאומטריות של הגוף והזכוכית (נלקחות מהרכב פעם אחת, בהתחלה)
 function* sampleProfile(sg, gg, L) {
   if (!sg || !sg.attributes.position || !sg.attributes.aPaint) return null;
@@ -245,6 +245,7 @@ function* silhouetteGen(o, a, dbg = null) {
     B.quad([-p[5], p[2], p[0]], [p[5], p[2], p[0]], [p[6], p[3], p[0]], [-p[6], p[3], p[0]], hasG(b) ? GLASS : sideC.c, fx(hasG(b) ? 0 : sideC.m), h);
     B.quad([-p[6], p[3], p[0]], [p[6], p[3], p[0]], [p[7], p[4], p[0]], [-p[7], p[4], p[0]], sideC.c, fx(sideC.m), h);
   }
+  yield; // r4-stall-drive: גם החיתוך, הגלגלים, הפנסים והאריזה — כל אחד במנה משלו
   // גלגלים: מהמופעים של vehicles (המרכז במערכת המקומית; wp — נאסף בהתחלה); בלי — לפי בסיס הגלגלים
   if (wp.length < 4) {
     wp.length = 0;
@@ -264,6 +265,7 @@ function* silhouetteGen(o, a, dbg = null) {
       if (Math.cos(m) > -0.2) B.quad(P(k, xi), P(k + 1, xi), P(k + 1, xo), P(k, xo), RUBBER, f0, [0, -Math.cos(m), Math.sin(m)]);
     }
   }
+  yield;
   // פנסים: לפי הפנסים של vehicles (קבוצה 0 קדמי, 1 אחורי — LG ב-mesh_car), אחרת ליד קו החלונות
   const lb = [[1e9, -1e9, 1e9, -1e9], [1e9, -1e9, 1e9, -1e9]];
   if (lg && lg.attributes.aGrp) {
@@ -282,6 +284,7 @@ function* silhouetteGen(o, a, dbg = null) {
     const z = p[0] + (g ? 0.02 : -0.02), h = [0, 0, g ? 1 : -1];
     for (const s of [1, -1]) B.quad([s * e[0], e[2], z], [s * e[1], e[2], z], [s * e[1], e[3], z], [s * e[0], e[3], z], g ? TAIL : HEAD, [0, 0, g ? 2 : 1, 0], h);
   }
+  yield;
   return B.build();
 }
 // בנייה מלאה ברצף (בדיקות, ובלי ctx.defer)

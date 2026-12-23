@@ -67,7 +67,7 @@ export function createHelp(U, env) {
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const inCar = !!api('player', 'vehicle');
-    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', nChoices: e.nChoices };
+    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
@@ -94,6 +94,7 @@ export function createHelp(U, env) {
     const s = barState();
     if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
     const b = barFor(s);
+    bar.classList.toggle('tut', !!(U.opening && U.opening.steps && U.opening.steps.on) && s.ctx !== 'phone' && s.ctx !== 'map' && s.ctx !== 'menu'); // בהדרכה — רק המקש החשוב ו-F1; השאר בכרטיס שלה
     const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
     if (key === S.barKey) return;
     S.barKey = key;
@@ -165,6 +166,8 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      // משחק חדש: ההדרכה בצעדים (opening/steps.js) כבר אומרת מה עושים במשימה 1 — כרטיס שני עם אותו דבר רק מכסה. J עדיין מראה אותו
+      else if (S.pending.id === 'm01' && U.opening && U.opening.steps && U.opening.steps.on) S.pending = null;
       else if (cardAllowed(e)) showCard(S.pending.id);
     }
     const c = S.card;
@@ -257,6 +260,10 @@ export function createHelp(U, env) {
     const code = e.code;
     if (S.screen) {
       if (!e.repeat && (code === 'F1' || code === 'Escape')) closeScreen();
+      // גלילה במקלדת (בחלון נמוך "המשימה עכשיו" ו"איך משחקים" מתחת לקצה)
+      const pb = scr.querySelector('.hs-pb');
+      const dy = { ArrowDown: 90, ArrowUp: -90, PageDown: 420, PageUp: -420, Space: 420, KeyS: 90, KeyW: -90, End: 1e5, Home: -1e5 }[code];
+      if (pb && dy) pb.scrollTop += dy;
       return true; // המשחק עוצר — שום מקש לא מגיע אליו
     }
     if (code === 'F1') { if (!e.repeat) openScreen(); return true; }
@@ -287,6 +294,7 @@ export function createHelp(U, env) {
     showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
+    get cardVisible() { return !!(S.card && S.card.visible); },
     snapshot: () => ({
       bar: S.barId, barKeys: S.barKeys.slice(), screen: S.screen,
       card: S.card ? { id: S.card.id, visible: S.card.visible, manual: S.card.manual, age: Math.round(S.card.age * 10) / 10 } : null,

@@ -681,7 +681,13 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   const trkRng = ctx.rng('port-trucks'); // סימולציה — זרם עם זרע, לא Math.random (שתי ריצות זהות)
   const NTRUCK = 7, BOXC = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'];
   let trk = null, trkTry = 0;
+  // r4-stall-drive: בנייה במנות — מנה לכל צעד (מסלול ועצירות, רשתות, צורות לשכבה הרחוקה): קודם 16–20 מ"ש בצעד אחד
+  let trkGen = null;
   function buildTrucksLazy() {
+    if (!trkGen) trkGen = buildTrucksGen();
+    if (trkGen.next().done) trkGen = null;
+  }
+  function* buildTrucksGen() {
     const cr = PORT.cranes.filter(Boolean);
     if (trk || cr.length < 1) return;
     let lx = 0; for (const c of cr) lx += c.x; lx /= cr.length;
@@ -689,7 +695,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     const gx = gate ? gate.x - 2 : 1398, gz = gate ? gate.z : 2801;
     const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, 3048], [1296, 3048], [1296, gz + 4], [gx, gz + 4]], 2));
     // נקודת העצירה של כל עגורן על המסלול
-    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ss += 1) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    // (r4-stall-drive: המרחק משתנה לכל היותר מטר לכל מטר נסיעה — מדלגים על מה שבטוח רחוק יותר; אותה תוצאה בדיוק, ‎1/20 מהדגימות)
+    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } ss += Math.max(1, Math.floor(d - bd)); } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    yield;
     const g = createGB();
     // משאית סמי־טריילר (16.5 מ'): קבינה מקדימה (‎-Z), שלדה, גלגלים, עמודי הנעילה של המכולה
     g.box(0, 1.9, -6.9, 2.5, 2.6, 2.3, '#e8e8e2'); g.box(0, 2.2, -8.06, 2.3, 1.0, 0.05, '#24394c'); g.box(0, 3.35, -6.6, 2.4, 0.3, 1.6, '#d8d8d2');
@@ -704,7 +712,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     tm.castShadow = true; bm.castShadow = true;
     const cc = new THREE.Color();
     for (let i = 0; i < NTRUCK; i++) bm.setColorAt(i, cc.set(BOXC[i % 4]));
-    group.add(tm, bm);
+    yield;
     // בשכבה המשותפת של התנועה (farcars — BatchedMesh אחד, בלי קריאות ציור משלהן): משאית ריקה + משאית עם מכולה בכל צבע.
     // אם אין שכבה / אין מקום — ה-InstancedMesh למעלה (גיבוי)
     let fs = null;
@@ -713,21 +721,24 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (F) {
         const truckG = g.build();
         const empty = F.shape([{ g: truckG }]);
-        const full = BOXC.map((c) => { const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); return F.shape([{ g: truckG }, { g: b.build() }]); });
+        const full = [];
+        for (const c of BOXC) { yield; const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); full.push(F.shape([{ g: truckG }, { g: b.build() }])); }
         if (empty >= 0 && full.every((x) => x >= 0)) fs = { empty, full };
       }
     } catch { fs = null; }
     const T = [];
     for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
     for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + trkRng.next() * 20; }
+    yield;
     // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
     const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
     for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
+    group.add(tm, bm); // רק עכשיו — לפני שיש מיקומים המשאיות היו מופיעות בראשית
     trk = { path, stops, T, tm, bm, picked: 0, fs, ys };
     PORT.trucks = true;
   }
   function updateTrucks(dt) {
-    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1) buildTrucksLazy(); return; }
+    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1 || trkGen) buildTrucksLazy(); return; }
     const { path, stops, T } = trk;
     for (let i = 0; i < T.length; i++) {
       const t = T[i];

@@ -110,14 +110,16 @@ export default function create() {
     if (!cam) return;
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
-    const sync = (ctx.sync ?? ctx.test) || jump; // ?test&budget — כמו במשחק
+    // r4-stall-drive: קפיצת מצלמה (F4, משימה, יציאה מפנים) — לא "הכול מיד": הצמחייה בנתה את כל הבלוקים בפריים אחד (~20 מ"ש,
+    // ‎80 במחשב חלש). עכשיו — מנה גדולה יותר בזמן קצוב (vegetation.refresh, boost), והשאר בפריימים הבאים
+    const sync = !!(ctx.sync ?? ctx.test); // ?test&budget — כמו במשחק
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
     const q = quality(), Rk = q === 'high' ? ctx.api('render') : null, hk = Rk && Rk.lodK ? Rk.lodK() : 1; // r4-fast2x: מרחקי הפירוט ב-high
     const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, (LOD_K[q] || 1) * hk, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q);
+    if (veg) veg.refresh(camPos, sync, q, jump);
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
@@ -198,7 +200,10 @@ export default function create() {
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
       if (!areas) return null;
-      for (const a of areas.all(x, z)) if (a.kind === 'pier') return PIER_DECK;
+      for (const a of areas.all(x, z)) {
+        if (a.kind === 'pier') return PIER_DECK;
+        if (a.kind === 'breakwater') return 1.3; // שובר הגלים מצויר כרציף אבן (city/areas.js) — אפשר לעלות אליו מסירה
+      }
       return null;
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
@@ -220,6 +225,7 @@ export default function create() {
     districtAt: (x, z) => district(x, z),
     // כמה אריחי שטח סביב הנקודה עוד מוצגים בפירוט גס (מחכים ל-Worker) — מסך הקפיצה מחכה ל-0 (ui/warp.js)
     nearPending: (x, z) => (terrain && terrain.nearPending ? terrain.nearPending(x, z) : 0),
+    trunksNear: (x, z, r, out = []) => (veg && veg.trunksNear ? veg.trunksNear(x, z, r, out) : out), // גזעי עצים להתנגשות (vehicles)
     // מה יש באזור: גובה, מים, משטח, רובע, שטחים (areas) שמכילים את הנקודה, מקומות ועצים ברדיוס, הכביש הקרוב
     query(x, z, r = 50) {
       const inside = areas ? areas.all(x, z).map((a) => ({ id: a.id, kind: a.kind, name: a.name })) : [];

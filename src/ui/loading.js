@@ -22,7 +22,7 @@ export function createLoading(root) {
     const box = document.createElement('div');
     box.className = 'ld-logo';
     // עד שהלוגו מוכן התיבה מחוץ לזרימה ושקופה (לא display:none — הרוחב שלה קובע את גודל הציור)
-    const css = 'width:min(640px,60vw);aspect-ratio:1536/1024;';
+    const css = 'width:min(640px,60vw,68vh);aspect-ratio:1536/1024;';
     box.style.cssText = css + 'position:absolute;visibility:hidden';
     title.before(box);
     logo = mountLogoView(box, { fps: () => 30, dpr: 1.25 });

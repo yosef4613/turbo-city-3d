@@ -240,6 +240,7 @@ export function attachWarp(U) {
 
   function show() {
     if (!root) build();
+    try { U.ctx.input.clearKeys(); } catch { /* */ } // מקש גז שהיה לחוץ: השחרור שלו יגיע לשדה החיפוש ולא למשחק — והרכב היה ממשיך לבד
     open = true; root.style.display = 'flex';
     input.value = ''; render();
     setTimeout(() => input.focus(), 0);
@@ -251,8 +252,13 @@ export function attachWarp(U) {
   }
 
   window.addEventListener('keydown', (e) => {
-    // Esc לפני שתיבת החיפוש קיבלה פוקוס (פריים ארוך בפתיחה) — גם סוגר
-    if (open && e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    // הרשימה פתוחה: שום מקש לא מגיע למשחק. לחצו בתוך החלון (לא בשדה) — ההקלדה חוזרת לשדה החיפוש
+    if (open && e.code !== 'F4') {
+      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+      if (/^F\d+$/.test(e.code) || e.code === 'Tab') e.preventDefault();
+      if (e.target !== input) { e.stopImmediatePropagation(); input.focus(); }
+      return;
+    }
     if (e.code !== 'F4') return;
     const mode = U.api('core', 'mode');
     if (!open && mode && mode !== 'play') return; // לא בתפריט הפתיחה / בסרט

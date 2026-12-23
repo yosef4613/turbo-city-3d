@@ -257,7 +257,7 @@ try {
     await P.shot('R7_phone_save');
     const rows = await P.page.evaluate(() => [...document.querySelectorAll('[data-id^="sv_"]')].map((r) => r.dataset.id + ': ' + r.innerText.replace(/\s+/g, ' ')));
     log(`R7: אפליקציית השמירה: ${rows.join(' | ')}`);
-    await P.page.locator('[data-id="sv_save2"] button', { hasText: 'שמור כאן' }).click();
+    await P.page.locator('[data-id="sv_slot2"] button', { hasText: 'שמור כאן' }).click();
     await P.page.waitForTimeout(1500);
     const keys = await P.page.evaluate(() => Object.keys(localStorage).filter((k) => /save\./.test(k)));
     log(`   המפתחות ב-localStorage אחרי "שמור כאן" במשבצת 2 של הטלפון: ${keys.join(', ')}`);

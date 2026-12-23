@@ -8,8 +8,8 @@
     radial-gradient(ellipse at 50% 45%, rgba(3, 8, 13, 0) 55%, rgba(3, 8, 13, 0.45) 100%);
   backdrop-filter: none !important;
 }
-.tcui .menu.title.tco-live .ttl-logo { top: 3%; width: min(760px, 50vw); }
-.tcui .menu.title.tco-live .ttl-sub { top: calc(3% + min(760px, 50vw) * 0.655); font-size: 22px; }
+.tcui .menu.title.tco-live .ttl-logo { top: 3%; width: min(760px, 50vw, calc(70vh / var(--ui-k))); }
+.tcui .menu.title.tco-live .ttl-sub { top: calc(3% + min(760px, 50vw, calc(70vh / var(--ui-k))) * 0.655); font-size: 22px; }
 .tcui .menu.title.tco-live .ttl-menu { bottom: 8%; width: 380px; }
 .tcui .menu.title.tco-live .ttl-menu .btn { background: rgba(10, 20, 29, 0.5); backdrop-filter: blur(6px) !important; }
 .tcui .menu.title.tco-live .ttl-menu .btn.primary { background: linear-gradient(180deg, rgba(255, 224, 138, 0.34), rgba(255, 224, 138, 0.12)); }
