@@ -14,6 +14,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
   const by = new Map(list.map((a) => [a.id, a]));
   const biz = {}; // id → {owned, till, earned, lv, w}
   for (const a of list) biz[a.id] = fresh();
+  let reached = 0; // כמה אבני דרך כבר קיבלת (מכירה וקנייה חוזרת לא משלמות שוב)
   let slow = () => 1; // כמה מההכנסה נכנסת כשיש תקלה בעסק (live.js)
 
   const income = (a) => incomeOf(cfg, a, biz[a.id]);
@@ -56,12 +57,23 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     return lockReason(null, a.chapter, price.get(id)) || (where(id) ? null : C.whereText);
   }
 
-  function take(id) {
+  const owned = () => list.reduce((n, a) => n + (biz[a.id].owned ? 1 : 0), 0);
+  // אבן דרך: תואר ומענק (1, 5, 10, 20, 33 וכל 49 הנכסים)
+  function milestone() {
+    const M = C.milestones;
+    while (reached < M.length && owned() >= M[reached].n) {
+      const m = M[reached++];
+      change(m.bonus, 'business:milestone:' + m.n, 'business');
+      ctx.emit('business:milestone', { n: m.n, title: m.title, bonus: m.bonus });
+    }
+  }
+  function take(id, at = null) {
     const a = by.get(id);
     if (!a || biz[id].owned || lockReason(null, a.chapter, price.get(id))) return false;
     change(-price.get(id), 'business:buy:' + id, 'business');
     Object.assign(biz[id], fresh(), { owned: true, earned: biz[id].earned });
-    ctx.emit('business:bought', { id, group: a.group, price: price.get(id) });
+    ctx.emit('business:bought', { id, group: a.group, price: price.get(id), at });
+    milestone();
     return true;
   }
   function collectOne(id, remote) {
@@ -116,10 +128,15 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     buy(id) {
       const reason = why(id);
       if (reason) return { ok: false, reason };
-      return { ok: take(id), reason: null };
+      return { ok: take(id, where(id)), reason: null };
     },
     /** קנייה בלי תנאי המקום (סיפור, בדיקות) */
     buyBusiness: (id) => take(id),
+    /** התואר עכשיו והבא: {owned, title, from, next: {n, title, bonus} | null} */
+    standing() {
+      const M = C.milestones, cur = M[reached - 1];
+      return { owned: owned(), title: cur ? cur.title : null, from: cur ? cur.n : 0, next: M[reached] || null };
+    },
     sellPrice(id) {
       const a = by.get(id), s = biz[id];
       if (!a) return 0;
@@ -207,7 +224,8 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     },
     save: () => Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: s.owned, till: Math.floor(s.till), earned: Math.round(s.earned), ...(s.lv > 1 ? { lv: s.lv } : {}), ...(s.w ? { w: s.w } : {}) }])),
     // שמירה ישנה (10 עסקים, בלי lv ו-w) — אותם מזהים, והשאר ריק
-    load(b) {
+    reached: () => reached,
+    load(b, ms) {
       for (const a of list) {
         const x = b[a.id] || b[Object.keys(RENAMED).find((k) => RENAMED[k] === a.id)];
         const s = Object.assign(biz[a.id], fresh());
@@ -216,6 +234,9 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
         s.lv = Math.max(1, Math.min(C.levels, Math.round(x.lv) || 1));
         s.w = s.owned && candidatesOf(cfg, a).some((c) => c.id === x.w) ? x.w : null;
       }
+      // שמירה ישנה: התואר לפי מה שכבר יש, בלי מענק רטרואקטיבי
+      const n = owned(), have = C.milestones.filter((m) => m.n <= n).length;
+      reached = Number.isFinite(ms) ? Math.max(0, Math.min(C.milestones.length, ms)) : have;
     },
   };
 }

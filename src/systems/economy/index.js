@@ -408,6 +408,19 @@ export default function create() {
     chapter: () => cur(),
   };
 
+  // קנית במקום עצמו: הטלפון נסגר, והמצלמה מראה לרגע את החזית עם השלט החדש "בבעלות טורבו"
+  function reveal(id) {
+    const inside = ['inside', 'mall', 'rooms'].some((k) => { const m = call('city', k); return !!(m && m.inside && m.inside()); });
+    const a = api.asset(id), v = playerVid() ? call('vehicles', 'get', playerVid()) : null;
+    if (inside || !a || (v && Math.abs(v.kmh || 0) > 6)) return;
+    signs.rebuild(hold.list.filter((x) => hold.biz[x.id].owned)); signsDirty = false;
+    call('ui', 'closePhone');
+    // שלט על עמוד פונה אל הכביש — מבט מלפנים; שלט בולט מהקיר פונה לאורך הרחוב — מבט מהצד
+    const [x, z, nx, nz] = a.door, side = a.post ? a.post * 1.6 : 1.2, out = a.post ? 6.2 : 4.4, along = a.post ? side + 1.6 : 6.2;
+    const y = call('world', 'heightAt', x, z) || 0, px = x + nx * out - nz * along, pz = z + nz * out + nx * along;
+    call('player', 'cameraCut', { x: px, y: y + 2.3, z: pz, lx: x - nx - nz * side, ly: y + 2.2, lz: z - nz + nx * side, fov: 48, duration: 2.6, then: 'back', blend: 0.7 });
+  }
+
   // ---------- אירועים ----------
   function onMissionCompleted(e) {
     if (!e || !e.id) return;
@@ -484,6 +497,8 @@ export default function create() {
       signs = createOwnerSigns({ add: (m) => call('render', 'add', m), remove: (m) => call('render', 'remove', m), heightAt: (x, z) => (call('world', 'heightAt', x, z) || 0) + (call('city', 'standLift', x, z) || 0) });
       for (const t of ['business:bought', 'business:sold', 'city:ready']) ctx.on(t, () => { signsDirty = true; });
       for (const t of ['business:sold', 'business:hired', 'business:fired']) ctx.on(t, () => live.changed());
+      ctx.on('business:milestone', (e) => call('ui', 'toast', `${e.title}! מענק של ₪${e.bonus.toLocaleString('he-IL')}`, { kind: 'ok', icon: 'trophy', ms: 6000 }));
+      ctx.on('business:bought', (e) => { if (e && e.at === 'place') reveal(e.id); });
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
@@ -535,7 +550,7 @@ export default function create() {
     save() {
       return {
         v: 1, money, unlocked: [...unlockedSet], up: { ...up }, cars: [...ownedCars],
-        biz: hold.save(), live: live.save(),
+        biz: hold.save(), ms: hold.reached(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
@@ -547,7 +562,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
-      if (s.biz) { hold.load(s.biz); live.load(s.live); signsDirty = true; }
+      if (s.biz) { hold.load(s.biz, s.ms); live.load(s.live); signsDirty = true; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }
