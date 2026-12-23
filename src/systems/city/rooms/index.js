@@ -2,10 +2,10 @@
 // כל השאר (הערכה, והקובץ של כל מבנה) נטען רק בכניסה הראשונה. להוספת מבנה: docs/v2/rooms_kit.md — קובץ ‎<שם>.place.js וקובץ ‎<שם>.js.
 import { showOverlay } from '../airport/terminal/overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
-import { walkDoor } from './walkin.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance.js', '!./walkin.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };

@@ -8,7 +8,7 @@ import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople, warmLooks } from './kit_people.js';
 export { warmLooks };
-import { walkDoor } from './walkin.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const ROOMS_LAYER = 8;
