@@ -132,3 +132,11 @@ export function missionKeepOut() {
   band(M27_LOT, 4.9); band(M27_PARK, 3.2);
   return out;
 }
+
+// (r4-inside-towers) הרחבה הסלולה של תחנות הדלק: המגרש ועוד כ-4 מ' עד המדרכה (rooms/fuel_exterior.js)
+export function fuelKeepOut(world) {
+  return ((world && world.buildings) || []).filter((b) => b.style === 'gas' && Array.isArray(b.poly)).map((b) => {
+    const n = b.poly.length, cx = b.poly.reduce((a, q) => a + q[0], 0) / n, cz = b.poly.reduce((a, q) => a + q[1], 0) / n;
+    return b.poly.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1, k = (d + 5.5) / d; return [cx + (x - cx) * k, cz + (z - cz) * k]; });
+  });
+}

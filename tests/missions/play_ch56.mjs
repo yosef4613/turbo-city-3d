@@ -225,8 +225,16 @@ async function play(id) {
       continue;
     }
     // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
-    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
-    if (rm) {
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; if (R.building() === 'lighthouse') return { lh: true }; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
+    // המגדלור: הבמה עצמה עובדת בתוך החדר. הולכים במקשים (סיבוב ואז קדימה) אל המטרה, וה-F מטופל למטה כרגיל
+    if (rm && rm.lh && a.target && !/^F — /.test(s.obj || a.objective)) {
+      await ev((t) => { const T = window.__TC3D, RM = T.api('city').rooms(), pl = RM.places().find((q) => q.id === 'lighthouse'), I = T.input, X = t.x - pl.x, Z = t.z - pl.z; let on = {};
+        const key = (k, v) => { if (!!on[k] !== v) { on[k] = v; if (v) I.hold(k); else I.release(k); } };
+        for (let i = 0; i < 420 && RM.state() === 'in'; i++) { const p = RM.pos(), dx = X - p.x, dz = Z - p.z, d = Math.hypot(dx, dz), e = Math.atan2(Math.sin(Math.atan2(dx, -dz) - p.yaw), Math.cos(Math.atan2(dx, -dz) - p.yaw)); if (d < 0.35 && Z < 0) break; key('left', e < -0.08); key('right', e > 0.08); key('up', Math.abs(e) < 0.5); T.stepOnly(1); }
+        for (const k of ['left', 'right', 'up']) key(k, false); }, a.target);
+      await page.waitForTimeout(200); await run(6); continue;
+    }
+    if (rm && !rm.lh) {
       if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0), rm.q); await run(20); } else await run(30);
       await page.waitForTimeout(30);
       continue;
