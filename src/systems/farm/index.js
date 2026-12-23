@@ -84,13 +84,13 @@ export default function create() {
     w.t += dt;
     const k = Math.min(1, w.t / w.dur);
     if (w.kind === 'apple') {
-      prompt({ keys: [], text: 'קוטפים תפוחים…', sub: Math.round(k * 100) + '%' });
+      prompt({ keys: [], text: 'קוטפים תפוחים…', sub: Math.round(k * 100) + '%', small: true });
       if (k >= 1) { const n = R.pickApples(); stopHand(); toast(`קטפת ${n} × ${cfg.apple.unit}`); sound('pop'); ctx.emit('farm:harvested', { plot: ORCHARD.id, crop: 'apple', units: n }); }
       return;
     }
     const s = R.get(w.id);
     R.coverTo(s, w.k0 + (1 - w.k0) * k);
-    prompt({ keys: [], text: `${w.kind === 'harvest' && !R.byId[s.crop].machine ? 'קוטפים' : DOING[w.kind]}: ${s.p.name}`, sub: Math.round(R.done01(s) * 100) + '%' });
+    prompt({ keys: [], text: `${w.kind === 'harvest' && !R.byId[s.crop].machine ? 'קוטפים' : DOING[w.kind]}: ${s.p.name}`, sub: Math.round(R.done01(s) * 100) + '%', small: true });
     if (k >= 1) { stopHand(); finish(s); }
   }
   function finish(s) {
@@ -342,7 +342,7 @@ export default function create() {
       if (!P.foot || dist > 6) { if (promptOn) prompt(null); return; }
       if (tick % 6 === 0 || ctx.input.pressed('action')) {
         const b = busyUi(); target = b ? null : findTarget();
-        const d = target && describe(target); prompt(d ? { keys: d.keys, text: d.text, sub: d.sub, small: !d.keys.length } : null);
+        const d = target && describe(target); prompt(d ? { keys: d.keys, text: d.text, sub: d.sub, small: true } : null);
         if (d && d.act && ctx.input.pressed('action')) { ctx.input.consume('action'); d.act(); }
       }
     },
