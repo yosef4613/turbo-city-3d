@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // בדיקת משימות הצד על המשלוחים והמונית (src/systems/missions/jobs/gigs.js, data/jobs/gigs.json).
 // שימוש: node tests/jobs/gigs.mjs [--no-build]
-//  א) נתונים (Node): 4–6 משימות; לכל אחת עבודה (משלוח/מונית), דרגה, נותן שהוא דמות קיימת, שורות פתיחה וסיום;
+//  א) נתונים (Node): 4–8 משימות; לכל אחת עבודה (משלוח/מונית), דרגה, נותן שהוא דמות קיימת, שורות פתיחה וסיום;
 //     משלוח — חנות, חבילות ויעדים קיימים; מונית — יעד, איסוף וסוג נוסע מוכרים, מראה של גבר/בחור בלבד;
 //     הדרגות עולות לפי הסדר; על המסך רק גברים (דמות אישה — רק בהודעה).
 //  ב) דפדפן: בהתחלה רק הראשונה פתוחה · מתחילים אותה מההצעות (בלי כפייה) ומסיימים · הבאה נפתחת · משימה של דרגה 2 —
-//     סגורה עד שהדרגה עולה, ואז נפתחת · כל השש — מתחילות, נגמרות ומשלמות (הפותר הכללי), והסטטוס נשמר.
+//     סגורה עד שהדרגה עולה, ואז נפתחת · כולן — מתחילות, נגמרות ומשלמות (הפותר הכללי), והסטטוס נשמר.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -13,22 +13,30 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { TYPES } from '../../src/systems/missions/jobs/taxi.js';
+import { applySite } from '../../src/systems/city/synagogue/layout.js';
+import { mergeWorldPart } from '../../src/shared/worldload.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+// העולם כמו במשחק: כל החלקים, והמגרש של בית הכנסת הגדול (great_synagogue)
+function loadWorld() {
+  const dir = path.join(ROOT, 'data/world'), rd = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), W = rd('world.json');
+  for (const p of W.parts || []) mergeWorldPart(W, rd(p));
+  return applySite(W);
+}
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 
 // ---------- א) נתונים ----------
 console.log('— א) נתונים');
 const G = readJson('data/jobs/gigs.json').gigs;
 const dlv = readJson('data/jobs/delivery.json');
-const world = readJson('data/world/world.json');
+const world = loadWorld(); // + המקום great_synagogue, כמו במשחק
 const pois = new Set((world.pois || world.poi).map((p) => p.id));
 const chars = new Set(readJson('data/story/characters.json').characters.map((c) => c.id));
 const WOMEN = new Set(['rivi', 'chani', 'esti', 'malki']); // רק קול / טלפון / טקסט
-ok('4–6 משימות צד', G.length >= 4 && G.length <= 6, String(G.length));
+ok('4–8 משימות צד', G.length >= 4 && G.length <= 8, String(G.length));
 ok('משלוחים וגם מוניות', G.some((g) => g.job === 'delivery') && G.some((g) => g.job === 'taxi'));
 const badBase = G.filter((g) => !g.id || !g.title || !['delivery', 'taxi'].includes(g.job) || !(g.rank >= 1 && g.rank <= 5) || !chars.has(g.giver) || !(g.intro || []).length || !(g.done || []).length);
 ok('לכל משימה: כותרת, עבודה, דרגה, נותן קיים, פתיחה וסיום', !badBase.length, badBase.map((g) => g.id).join(','));
@@ -52,7 +60,7 @@ if (!argv.includes('--no-build')) {
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
 const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
   console.log('— ב) נפתחות, מתחילות, נגמרות');
@@ -62,7 +70,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test=missions');
-  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
   await page.addScriptTag({ content: solverSrc });
   const r = await page.evaluate(() => {
     const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), EC = T.api('economy');
@@ -116,6 +124,16 @@ try {
     out.runs.push(runGig('menashe_mincha'));
     rankUp('delivery', 3);
     out.runs.push(runGig('captain_meal'));
+    // בית הכנסת הגדול (r4-synagogue): ספסלים — לא בשבת; ההסעה — רק בערב
+    const C = T.api('core');
+    C.setTime(11, 7); T.step(80); out.shabbatBenches = st('shul_benches').open;
+    C.setTime(11, 9); T.step(80);
+    out.runs.push(runGig('shul_benches'));
+    rankUp('taxi', 3);
+    C.setTime(11, 9); T.step(80); out.elderNoon = st('elder_maariv').open;
+    C.setTime(17.5, 13); T.step(80); out.elderFriday = st('elder_maariv').open;
+    C.setTime(17.5, 9); T.step(80);
+    out.runs.push(runGig('elder_maariv'));
     out.final = status();
     return out;
   });
@@ -129,7 +147,8 @@ try {
   ok('בכרטיס ההוראות של משימת צד — הסיכום והכלל של המטען', fb && fb.brief && /ספרי קודש/.test(fb.brief.note) && /מרדכי/.test(fb.brief.summary), fb && fb.brief && (fb.brief.summary + ' | ' + fb.brief.note));
   const mn = r.runs.find((o) => o.id === 'menashe_mincha');
   ok('במונית של משימת צד — בקשת הנוסע בכרטיס', mn && mn.brief && /בעדינות/.test(mn.brief.note), mn && mn.brief && mn.brief.note);
-  ok('בסוף — כל השש הושלמו', r.final.length === 6 && r.final.every((g) => g.done), JSON.stringify(r.final.map((g) => g.id + ':' + g.done)));
+  ok('אל בית הכנסת הגדול: לא בשבת (וגם לא ביום שישי לפנות ערב), וההסעה — רק בערב', r.shabbatBenches === false && r.elderFriday === false && r.elderNoon === false, JSON.stringify([r.shabbatBenches, r.elderFriday, r.elderNoon]));
+  ok('בסוף — כולן הושלמו', r.final.length === 8 && r.final.every((g) => g.done), JSON.stringify(r.final.map((g) => g.id + ':' + g.done)));
   const se = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join('; ')));
   ok('בלי שגיאות', !se.length && !errors.filter((e) => !/favicon|requestfailed/.test(e)).length, se.concat(errors).slice(0, 4).join(' | '));
   await page.close();

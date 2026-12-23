@@ -1,6 +1,7 @@
 // עולם ושטח — גרסת הגיבוי: קרקע אפורה שטוחה (גובה 0), ים כחול שטוח, ומקומות (POI) מ-world.json אם יש, או משוערים.
 // טוענת את world.json (או world_0.json, world_1.json …) ומחזיקה אותו לכל המערכות דרך api.data().
 // החוזה המלא: PLAN.md, סעיף 12.3.
+import { applySite } from '../city/synagogue/layout.js';
 import * as THREE from 'three';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
 
@@ -78,7 +79,7 @@ export default function createWorldFallback() {
     needs: ['render'],
     async init(c) {
       ctx = c;
-      world = await ctx.data.parts('world/world');
+      world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       if (world && world.water && Array.isArray(world.water.sea) && world.water.sea.length) {
         // sea: מצולע אחד [[x,z]...] או רשימת מצולעים

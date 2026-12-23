@@ -175,7 +175,7 @@ async function enterCar(vid) {
 
 // משימות שביניהן ברצף (צמיחת המוסך, הבית) — לא שלנו: מסמנים שהושלמו, כדי להגיע למשימת הסיפור
 async function between() {
-  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
+  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
 }
 async function play(id) {
   // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
@@ -189,7 +189,7 @@ async function play(id) {
   }
   if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
   await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; v.t = 0; });
-  if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, from: k }), [id, STEP0]);
+  if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
   let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
@@ -222,6 +222,13 @@ async function play(id) {
       if (!r.a) { await tap('mission'); await run(30); }
       continue;
     }
+    // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
+    if (rm) {
+      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0), rm.q); await run(20); } else await run(30);
+      await page.waitForTimeout(30);
+      continue;
+    }
     if (a.intro || (a.type === 'talk' && !/^F — /.test(a.objective)) || (!s.ctl && a.phase !== 'count' && !/^F — /.test(a.objective))) { await run(30); continue; }
     if (/^F — /.test(s.obj || a.objective) || /^F — /.test(a.objective)) {
       if (/החזק/.test(a.objective)) { await ev(() => window.__p.hold('action')); await run(60); await shot(`${id}_${a.stepId}_hold`); for (let i = 0; i < 40; i++) { await run(30); const b = await st(); if (!b.a || b.a.stepId !== a.stepId || (b.a.phase || '') !== (a.phase || '')) break; } await ev(() => window.__p.release('action')); await run(5); } else { await tap('action'); await run(25); }
@@ -238,7 +245,12 @@ async function play(id) {
       if (d > 130) { const car = await ev((p) => window.__TC3D.api('vehicles').nearest(p.x, p.z, 80, (o) => o.driver !== 'ai'), s.p); if (car) { await enterCar(car); continue; } }
       const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: tg.x, z: tg.z }, { r: Math.max(0.8, Math.min((tg.radius || 1) * 0.6, 8)), max: slice }]);
       tele += r.jumps || 0;
-      if (r.why === 'end') await run(20);
+      if (r.why === 'end') {
+        // דלת של חדר אמיתי: עוברים את הסף בהליכה, ומחכים שהחדר ייטען
+        const dr = await ev((t) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R) return null; for (const p of R.places()) for (const q of p.doors) if (!q.hidden && Math.hypot(q.x - t.x, q.z - t.z) < 2.5) return { x: q.sill[0] - q.out[0], z: q.sill[1] - q.out[1] }; return null; }, tg);
+        if (dr) { await ev((t) => window.__p.walk(t, { r: 0.6, max: 160 }), dr); for (let i = 0; i < 60 && (await ev(() => window.__TC3D.api('city').rooms().state())) === 'entering'; i++) { await page.waitForTimeout(250); await run(2); } }
+        await run(20);
+      }
       continue;
     }
     const race = (a.type === 'race' && a.phase === 'run') || (a.type === 'scene' && a.phase === 'gates'), chase = a.type === 'chase' || a.type === 'follow';
@@ -262,7 +274,7 @@ async function play(id) {
   ok(`${id}: הושלמה`, done, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} · דיבור ${Math.round((v.talk / 60 / Math.max(1, secs)) * 100)}% · שתיקה ארוכה ${Math.round(v.maxGap / 60)}ש ב-${v.at} · שורות ${v.lines} · חילוצים ${tele} · כישלונות ${fails}`);
   log('פעולות: ' + v.marks.join(' '));
   log('זמנים: ' + rows.map(([k, t]) => k.replace(/\|+$/, '') + '=' + t).join(' · '));
-  if (!done) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true }); M.complete(); }, id);
+  if (!done) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true, cut: true }); M.complete(); }, id);
   await run(60);
   return done;
 }
@@ -270,7 +282,7 @@ async function play(id) {
 const order = Array.from({ length: 30 }, (_, i) => 'm' + String(i + 1).padStart(2, '0'));
 try {
   await run(30);
-  for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
+  for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
   // מתחילים ליד המוסך ברכב

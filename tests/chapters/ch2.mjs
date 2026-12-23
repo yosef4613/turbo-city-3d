@@ -5,7 +5,7 @@
 // לכל משימה: נפתחת אחרי ה-delay, הודעה "לחץ G", הטלפון (P) נפתח ונסגר, G מתחיל, GPS על הכבישים לכיוון היעד וסמן בעולם,
 // השיחות לפי הסדר ולא בבת אחת (כל שורה אחרי שהקודמת נגמרה), כרזת ההצלחה, הכסף, ה-unlock והדגלים, המשימה הבאה נפתחת.
 // כישלון מכוון אחד: m06 — מפסידים לשוקי (נהיגה איטית) → "לא הגעת ראשון" + "לנסות שוב?" → 1 במקלדת → מירוץ חוזר → ניצחון.
-// m07: מד הנוחות ו-150 שנ'; m08: ההתקנה במוסך (נתוני הרכב לפני/אחרי) והקפה מתחת ל-95 שנ'; m09–m10: הדמויות במקום, לילה, רדיו.
+// m07: הדופק של מנשה ו-170 שנ'; m08: ההרכבה ביד במוסך (נתוני הרכב לפני/אחרי) והקפה מתחת ל-95 שנ'; m09–m10: הדמויות במקום, לילה, רדיו.
 // קיצורי __TC3D רק כדי להגיע לפרק 2 (פרק 1 — start+complete בכוח) ולדלג על משימות עם --only/--from.
 // שימוש: node tests/chapters/ch2.mjs [--no-build] [--only=m08] [--from=m07] [--shots] [--car=oldpickup]
 //        TC3D_DIST=<תיקייה> לבחירת הבנייה · CH2_OUT=<תיקייה> לצילומים (ברירת מחדל /tmp/ch2/A)
@@ -93,6 +93,19 @@ async function enter(vid) {
   return (await G.ev(() => window.__TC3D.api('player').vehicle())) === vid;
 }
 
+// "F — …": לחיצה, או החזקה עד שההנחיה מתחלפת. מפתח המומנט (m08.s4): משחררים על 40
+let boltNo = 0;
+async function act(obj) {
+  if (/שחרר על/.test(obj)) {
+    await G.page.keyboard.down('KeyF'); await G.step([172, 141, 117][Math.min(boltNo++, 2)]); await G.page.keyboard.up('KeyF'); await G.step(60);
+  } else if (/החזק/.test(obj)) {
+    await G.page.keyboard.down('KeyF');
+    for (let k = 0; k < 40; k++) { await G.step(15); const a = (await G.st()).a; if (!a || !(a.objective || '').startsWith('F — ') && !/%/.test(a.objective || '')) break; }
+    await G.page.keyboard.up('KeyF'); await G.step(15);
+  } else await G.tap('KeyF', 60);
+  await pull();
+}
+
 // m06: השלב של המירוץ (מהשלב "התכנסות" עד הסוף); style — סגנון הנהיגה במירוץ
 async function raceRun(id, style, lbl) {
   let s = await G.st();
@@ -146,6 +159,7 @@ async function playMission(id) {
   if (!ok(`${id}: G מתחיל את המשימה`, s.a && s.a.id === id, JSON.stringify(s.a))) return false;
   console.log(`— ${id} "${def.name}"`);
   const stepsSeen = [];
+  let build = null;
   let failedOnce = false, guard = 0, last = '';
   const fails = [];
   while (guard++ < 400) {
@@ -158,8 +172,10 @@ async function playMission(id) {
       log(`${fmt((s.tick - t0) / 60)} ${a.stepId} ${a.type}${a.phase ? '/' + a.phase : ''}${a.need ? ' need=' + a.need : ''}${a.intro ? ' (פתיח)' : ''} — "${a.objective}"${a.target ? ` → ${Math.round(a.target.x)},${Math.round(a.target.z)} r${a.target.radius}` : ''}${s.ui.gps ? ` [GPS ${s.ui.gps.len} מ'${s.ui.gps.onRoads ? '' : ' קו ישר'}]` : ''}`);
       if (!stepsSeen.some((x) => x.k === k)) {
         stepsSeen.push({ k, stepId: a.stepId, tick: s.tick, type: a.type, phase: a.phase });
-        // GPS וסמן לכל שלב עם מטרה
-        if (a.target && !a.intro && a.phase !== 'count') {
+        // GPS וסמן לכל שלב עם מטרה (פעולה ברגל ליד הרכב — רק שהמטרה קרובה)
+        const local = !!a.target && !s.vid && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) < 60;
+        if (local) ok(`${id}/${a.stepId}${a.phase ? '/' + a.phase : ''}: מטרה קרובה לפעולה ברגל`, true, `${Math.round(Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z))} מ'`);
+        if (a.target && !local && !a.intro && a.phase !== 'count') {
           const g = s.ui.gps;
           const straight = Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z);
           const good = g && g.onRoads && Math.abs(g.x - a.target.x) < 3 && Math.abs(g.z - a.target.z) < 3 && (straight < 40 || g.len < straight * 2.6 + 80);
@@ -179,6 +195,10 @@ async function playMission(id) {
       await stepUntilChange(60 * 150);
       continue;
     }
+    // ההרכבה ביד (m08.s4, garage_build): לפני — מה על הרכב; אחרי — מנוע ובלמים 1 והודעה
+    if (a.type === 'garage_build' && !build) build = { sv0: await G.saveData(), tick: s.tick, bolt: 0 };
+    // כמו שחקן: "F — …" (לחיצה / החזקה)
+    if (/^F — /.test(a.objective || '')) { await act(a.objective); continue; }
     if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid || vid0; await enter(v); continue; }
     if (a.need === 'foot' || a.need === 'exit') { await G.tap('KeyE', 90); continue; }
     if (a.type === 'wait_time') {
@@ -190,16 +210,7 @@ async function playMission(id) {
         ok(`${id}/${a.stepId}: "חכה ללילה" — G מדלג ללילה`, s2.tod >= 20.5 || s2.tod < 5, `${tod0.toFixed(1)} → ${s2.tod.toFixed(1)}`);
         continue;
       }
-      const isInstall = a.stepId === 'm08.s3';
-      const sv0 = isInstall ? await G.saveData() : null;
       await stepUntilChange(60 * 60);
-      if (isInstall) {
-        const sv = await G.saveData();
-        const mine = (sv && sv.systems.vehicles.list) || [];
-        const before = (sv0 && sv0.systems.vehicles.list[0] || {}).upg, after = (mine[0] || {}).upg;
-        const toast = EV.find((e) => e.type === '__toast' && /השדרוג הותקן/.test(e.p.text) && e.tick >= s.tick);
-        ok('m08.s3: ההתקנה במוסך — מנוע ובלמים 1 על הרכב, והודעה', after && after.engine >= 1 && after.brakes >= 1 && !!toast, `לפני ${JSON.stringify(before)} → אחרי ${JSON.stringify(after)}${toast ? ' · ' + toast.p.text : ''}`);
-      }
       continue;
     }
     if (a.type === 'race') {
@@ -225,13 +236,25 @@ async function playMission(id) {
         continue;
       }
     }
+    // ברגל (תריס, כיסא גלגלים, מכסה, משקפת): הולכים — זמן ההליכה עובר, ואז במקום
+    if (a.target && !s.vid && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) < 150) {
+      await G.ev(([x, z]) => { const T = window.__TC3D, P = T.api('player'), p = P.position(); T.step(Math.max(10, Math.round((Math.hypot(x - p.x, z - p.z) / 5) * 60))); P.teleport(x, z, P.position().heading); T.step(10); }, [a.target.x, a.target.z]);
+      await pull();
+      continue;
+    }
     if (a.target) {
-      const style = id === 'm07' && a.type === 'deliver' && a.phase === 'drop' ? M07_STYLE : 'reasonable';
+      const rescue = id === 'm07' && a.type === 'rescue';
+      if (rescue) await G.ev(() => { window.__bpm = []; if (window.__bpmObs) return; window.__bpmObs = new MutationObserver((list) => { for (const r of list) { const el = r.target; if (el.tagName === 'B' && el.parentElement && el.parentElement.className === 'tc-pulse') for (const n of r.addedNodes) window.__bpm.push(+n.textContent); } }); window.__bpmObs.observe(document.body, { subtree: true, childList: true }); });
+      const style = rescue ? M07_STYLE : 'reasonable';
       const t1 = s.tick;
       const r = await driveTo(a.target, style, { stopShort: Math.min(4, (a.target.radius || 10) * 0.3) });
       log(`   נהיגה ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${((r.ticks || 0) / 60).toFixed(0)} שנ', שיא ${r.maxK} קמ"ש (${r.why})`);
       if (r.why === 'end' || r.why === 'timeout' || r.why === 'stuck') await G.step(60);
-      if (id === 'm07' && a.type === 'deliver' && a.phase === 'drop') RES.m07 = { secs: (((await G.st()).tick - t1) / 60), why: r.why };
+      if (rescue) {
+        const bpm = await G.ev(() => window.__bpm);
+        const prev = RES.m07 || { secs: 0, bpm: 0 };
+        RES.m07 = { secs: prev.secs + ((await G.st()).tick - t1) / 60, bpm: Math.max(prev.bpm, ...bpm), why: r.why };
+      }
       continue;
     }
     await stepUntilChange(60 * 30);
@@ -246,6 +269,12 @@ async function playMission(id) {
   ok(`${id}: הושלמה (${fmt(secs)} זמן משחק${failed.length ? ', כישלונות: ' + failed.map((f) => f.p.reason).join(',') : ''})`, !!done);
   if (!done) return false;
   lastDone = done.tick;
+  if (id === 'm08') {
+    const sv = await G.saveData();
+    const before = (build && build.sv0 && build.sv0.systems.vehicles.list[0] || {}).upg, after = (((sv && sv.systems.vehicles.list) || [])[0] || {}).upg;
+    const toast = EV.find((e) => e.type === '__toast' && /השדרוג הותקן/.test(e.p.text) && e.tick >= t0);
+    ok('m08.s4: ההרכבה במוסך — מנוע ובלמים 1 על הרכב, והודעה', !!build && after && after.engine >= 1 && after.brakes >= 1 && !!toast, `לפני ${JSON.stringify(before)} → אחרי ${JSON.stringify(after)}${toast ? ' · ' + toast.p.text : ''}`);
+  }
   // כרזת ההצלחה, כסף, פתיחות, דגלים
   const ban = since(done.tick - 5, '__banner').find((e) => /המשימה הושלמה/.test(e.p.text));
   ok(`${id}: כרזת "המשימה הושלמה"`, !!ban, ban ? ban.p.text : '');
@@ -268,11 +297,13 @@ async function playMission(id) {
     const a = stepTick(i), b = stepTick(i + 1) ?? done.tick;
     if (a == null) return;
     if (st.type === 'talk') checkLines(id, `${st.id} שיחה (לפני השלב הבא)`, voiced({ kind: st.kind, lines: st.lines }), a, b);
+    if (st.type !== 'talk' && st.lines) checkLines(id, `${st.id} שורות (לפני השלב הבא)`, voiced({ kind: st.kind, lines: st.lines }), a, b);
     if (st.say) checkLines(id, `${st.id} ${st.say.kind}`, voiced(st.say), stepTick(i, true));
     if (st.onPickup) checkLines(id, `${st.id} באיסוף`, voiced(st.onPickup), a);
     for (const od of st.onDone || []) checkLines(id, `${st.id} בסוף השלב`, voiced({ kind: od.do, lines: od.lines }), a);
     for (const k of ['onHalfTime', 'onDamage', 'onLead', 'onBehind']) if (st[k]) { const ids = voiced(st[k]); const got = ids.filter((x) => EV.some((e) => e.type === 'audio:voice-start' && e.tick >= a && e.p.lineId === x)); log(`   ${st.id} ${k}: ${got.length ? 'הושמע' : 'לא הושמע'}`); }
   });
+  if (def.outro) checkLines(id, 'שיחת הסיום (outro)', voiced({ kind: def.outro.kind, lines: def.outro.lines }), t0);
   for (const d of def.done.filter((x) => x.lines)) {
     if (d.do === 'msg') { const n = since(done.tick, '__notif').filter((e) => d.lines.some((l) => e.p.text.includes(l.text.slice(0, 20)))).length; log(`   הודעת סיום (msg): ${n ? 'הופיעה כהתראה' : 'לא נלכדה כהתראה (אולי בטלפון בלבד)'}`); continue; }
     checkLines(id, `סיום (${d.do})`, voiced({ kind: d.do, lines: d.lines }), done.tick);
@@ -315,11 +346,11 @@ try {
       if (RES.m06) ok(`m06: ניצחון בנהיגה "${arg('m06style', 'brisk')}" ברכב ${CAR}`, RES.m06.place === 1, `${RES.m06.time} שנ'`);
     }
     if (id === 'm07') {
-      const objs = EV.filter((e) => e.type === '__obj' && e.p.step === 'm07.s3' && /נוחות/.test(e.p.text || ''));
-      const comf = objs.map((e) => +(/נוחות (\d+)%/.exec(e.p.text) || [0, 100])[1]);
-      const left = objs.map((e) => (/ (\d+):(\d\d) /.exec(e.p.text + ' ') || []).slice(1)).filter((x) => x.length).map(([m, s]) => +m * 60 + +s);
-      const minC = comf.length ? Math.min(...comf) : null, minL = left.length ? Math.min(...left) : null;
-      ok(`m07: המטופל הגיע בזמן ובנוחות (נהיגה "${arg('m07style', 'careful')}")`, RES.m07 && minC != null && minC >= 75 && minL != null && minL > 0, `נסיעה ${RES.m07 ? RES.m07.secs.toFixed(0) : '—'} שנ' מתוך 150 (נשארו ${minL ?? '—'} שנ'), נוחות מינימלית ${minC ?? '—'}%`);
+      // הנוחות היא עכשיו הדופק של מנשה (מד על המסך): 75% נוחות ומעלה = דופק עד 111 (ועוד 12 כשנשארו פחות מ-40 שנ')
+      const lim = (DEFS.m07.steps.find((x) => x.type === 'rescue') || {}).time || 170;
+      const left = RES.m07 ? lim - RES.m07.secs : null;
+      const maxBpm = left != null && left < 40 ? 123 : 111;
+      ok(`m07: המטופל הגיע בזמן ובנוחות (נהיגה "${arg('m07style', 'careful')}")`, !!RES.m07 && RES.m07.bpm > 0 && RES.m07.bpm <= maxBpm && left > 0, `נסיעה ${RES.m07 ? RES.m07.secs.toFixed(0) : '—'} שנ' מתוך ${lim}, דופק מרבי ${RES.m07 ? RES.m07.bpm : '—'} (סף ${maxBpm})`);
     }
     if (id === 'm08') ok(`m08: הקפה מתחת ל-95 שנ' בנהיגה "${arg('m08style', 'reasonable')}"`, RES.m08 && RES.m08.time <= 95, RES.m08 ? `${RES.m08.time} שנ', נזק בזינוק ${Math.round(RES.m08.dmg0 * 100)}%` : 'אין הקפה');
     if (!okM) {

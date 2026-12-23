@@ -159,6 +159,7 @@ export const HANDLERS = { forgot, vignette };
 export const HOOKS = {
   // מרדכי משדר מהעמדה שלו מול הרחוב, ונורת "בשידור" דולקת. (הפנים של התחנה — מכונה 63, כשיהיה מוכן)
   'm05.s1': { enter(M, s, st, E) { studio(E); } },
+  'm05.s4': { enter(M, s, st, E) { st.mk = E.place('mall', 'road'); }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'הקניון' } : null) }, // מדברים בדרך, לא בעמידה
   'm05.s2': {
     enter(M, s, st, E) { const g = studio(E); if (g) { st.tg = { x: g.x + fwdX(g.heading) * 2.7, z: g.z + fwdZ(g.heading) * 2.7 }; } },
   },

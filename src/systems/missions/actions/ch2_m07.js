@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { addFx, removeFx, box, cyl, mat, sceneGroup, groundY } from '../jobs/fx.js';
 import { registerProps, makeProp } from './props.js';
-import { npcOf, player, carPoint, specOf, D, clamp, fwdX, fwdZ, openHood } from './ch1_kit.js';
+import { npcOf, player, carPoint, specOf, D, clamp, fwdX, fwdZ, openHood, headingOf } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 import { createDriver } from '../driver.js';
 import { runLengths, progressOn } from '../roadnet.js';
@@ -217,10 +217,19 @@ function sitMenashe(E) {
 }
 function unprop() { if (AMB && AMB.prop) { AMB.prop.p.dispose(); AMB.prop.G.userData.dispose(); AMB.prop = null; } }
 
+// מנשה מסובב את הכיסא אל יוסף כשהוא מתקרב ברגל (מדברים פנים אל פנים, לא אל הצד)
+function chairToYosef(E, dt) {
+  const c = AMB && AMB.chair, p = E.pos();
+  if (!c || !AMB.prop || p.vid || D(p, c) > 9 || D(p, c) < 0.6) return;
+  const e = Math.atan2(Math.sin(headingOf(p.x - c.x, p.z - c.z) - c.h), Math.cos(headingOf(p.x - c.x, p.z - c.z) - c.h));
+  if (Math.abs(e) < 0.04) return;
+  c.h += clamp(e, -dt * 1.8, dt * 1.8);
+  AMB.prop.G.rotation.y = -c.h;
+}
 export const HANDLERS = { wheelchair, rescue };
 export const HOOKS = {
-  'm07.s1': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); } },
-  'm07.s2': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); } },
+  'm07.s1': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
+  'm07.s2': { enter(M, s, st, E) { stage(M, E); sitMenashe(E); }, tick(M, s, st, E, dt) { chairToYosef(E, dt); return null; } },
   'm07.s3': { enter(M, s, st, E) { const a = AMB; if (!a) stage(M, E); unprop(); } },
   'm07.s4': { enter(M, s, st, E) { unprop(); if (M.ambHood && !E.api('vehicles').get(M.ambVid)) M.ambHood.dispose(); } },
 };

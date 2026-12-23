@@ -10,7 +10,7 @@
    "name": "אזהרת סערה",
    "giver": "mordechai",
    "summary": "מרדכי בשידור: \"תישארו בבית.\" הצוות יוצא לעבודה — שקי חול לשוק, וגנרטור לבית החולים.",
-   "start": {"after": ["m20"], "delay": 60, "time": "afternoon", "weather": "storm", "weatherSec": 90, "clock": 0.4, "nextDay": true, "bridge": {"kind": "chain", "after": 5, "cut": {"at": "garage_turbo", "time": "afternoon", "car": true}}},
+   "start": {"after": ["m20"], "delay": 60, "time": "afternoon", "weather": "storm", "weatherSec": 90, "clock": 0.4, "nextDay": true, "bridge": {"kind": "chain", "after": 5, "cut": {"at": "city_hall", "time": "afternoon", "car": true}}},
    "intro": {
     "kind": "radio",
     "lines": [
