@@ -298,7 +298,7 @@ export function lightColliders(env) {
   prism(6.4, 2, 8); prism(4.4, 8, 29.4); prism(R.R, 29.5, R.deck - 0.02); prism(2.85, R.deck, 36);
   if (env.addColliderTris) env.addColliderTris(T, id);
   return {
-    set(on) { deck.w = on ? R.R - 0.1 : -1; for (const b of low) b.h = on ? 0.01 : R.H; // לא 0: player ממלא 8 כשאין h
+    set(on) { deck.w = on ? R.R - 0.1 : -1; for (const b of low) { b.h = on ? 0.01 : R.H; b.y1 = b.h; } // לא 0: player ממלא 8 כשאין h; y1 — תיבות rail נמדדות לפי הגובה המוחלט
       for (const b of high) b.h = on ? 1.3 : -40; for (const b of lantern) b.h = on ? 5 : -40; },
   };
 }
