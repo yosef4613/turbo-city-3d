@@ -251,7 +251,7 @@ export default function createPlayer() {
     // קיר בין הרכב לנקודה (הקירות המדויקים; קופסאות ההתנגשות של בניין מסובב קטנות ממנו בעד 3 מ')
     const rx = x - v.x, rz = z - v.z, rl = Math.hypot(rx, rz) || 1;
     if (env.raycast({ x: v.x, y: v.y + 1, z: v.z }, { x: rx / rl, y: 0, z: rz / rl }, rl + 0.35)) return false;
-    for (const b of env.boxes(x, z, 1)) if (v.y < b.top - 0.1 && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return false;
+    for (const b of env.boxes(x, z, 1)) if (v.y < b.top - 0.1 && v.y + 1.9 > b.bottom && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return false;
     for (const o of V().list()) {
       if (o.id === v.id || Math.abs(o.x - x) > 12 || Math.abs(o.z - z) > 12 || Math.abs(o.y - v.y) > 2.5) continue;
       const sp = V().spec(o.type);
