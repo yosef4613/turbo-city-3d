@@ -91,7 +91,7 @@ window.__p = (() => {
   function walk(t, o) {
     o = o || {};
     const cam = T.api('render').camera(), k0 = key(M.active());
-    let ticks = 0, still = 0, last = null, jumps = 0;
+    let ticks = 0, still = 0, last = null, jumps = 0, det = 0;
     while (ticks < (o.max || 1500)) {
       const p = P.position(), dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
       if (d < (o.r || 1)) { off(); return { why: 'end', ticks, jumps }; }
@@ -103,7 +103,12 @@ window.__p = (() => {
       const q = P.position();
       if (last && Math.hypot(q.x - last.x, q.z - last.z) < 0.02) still += 4; else still = Math.max(0, still - 2);
       last = q;
-      if (still > 200) { P.teleport(q.x + (dx / d) * Math.min(d, 4), q.z + (dz / d) * Math.min(d, 4), 0); jumps++; still = 0; step(4); }
+      // תקוע מול מכשול: עוקפים בקשת (90° לצד אחד, ובפעם הבאה לצד השני, כל פעם רחוק יותר) — כמו שחקן; רק אחרי 4 ניסיונות מקפיצים
+      if (still > 60) {
+        still = 0; det++;
+        if (det > 4) { P.teleport(t.x, t.z, 0); jumps++; det = 0; step(4); }
+        else { const a = Math.atan2(dx, -dz) + (det % 2 ? 1.45 : -1.45), L = 5 + det * 4; for (let i = 0; i < 60 + det * 50; i += 4) { const w = P.position(), ee = cam.matrixWorld.elements, y2 = Math.atan2(-ee[8], ee[10]), r2 = wrap(a - y2); set('up', Math.cos(r2) > 0.38); set('down', Math.cos(r2) < -0.38); set('right', Math.sin(r2) > 0.38); set('left', Math.sin(r2) < -0.38); step(4); ticks += 4; if (Math.hypot(w.x - q.x, w.z - q.z) > L) break; } }
+      }
       if (key(M.active()) !== k0) { off(); return { why: 'step', ticks, jumps }; }
     }
     off();
