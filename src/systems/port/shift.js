@@ -255,7 +255,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
     const half = () => lenOf(c.cargo || (c.job && c.job.u)) / 2;
     const bayOf = (z) => Math.round((z - BAY_Z) / BAY_D) + 1;
     function label(j) { // j.out — מהערימה לגורר; j.tr בלי out — מהגורר לערימה; בלי גורר — למשאית כביש; own — סידור
-      const b = j.u.boxes[0], held = c.cargo === j.u, bay = (P) => `מפרץ ${bayOf(P.a)}`;
+      const b = j.u.boxes.find((q) => q.oz > 0) || j.u.boxes[0], held = c.cargo === j.u, bay = (P) => `מפרץ ${bayOf(P.a)}`;
       j.txt = {
         num: b.num, ci: b.ci, twin: j.u.boxes.length > 1,
         from: kind === 'sts' ? 'מהאונייה' : j.tr && !j.out ? 'מהגורר' : held ? 'מהערימה' : `מהערימה, ${bay(j.from())}`,
@@ -289,8 +289,8 @@ export function createShift({ ctx, sim, road, groundAt }) {
     }
     const api = {
       c, kind, k, get on() { return on; }, railY,
-      /** הסולם: ברגל המזרחית של מנוף החצר; ברגל היבשה של עגורן הרציף */
-      ladder: () => (kind === 'rtg' ? { x: RTG.cx + RTG.span / 2 + 1.7, z: c.a } : { x: 1218.2, z: c.z0 + 9 }),
+      /** הסולם: של מנוף החצר — זה שמצויר עליו, מתחת לתא (mesh.js rtgFrame), בצד הרציף; של העגורן — ברגל היבשה. h — הפנים אל הסולם */
+      ladder: () => (kind === 'rtg' ? { x: RTG.cx - RTG.span / 2 - 1.7, z: c.a + 3.2, h: Math.PI / 2 } : { x: 1217.5, z: c.z0 + 9, h: -Math.PI / 2 }),
       hold(v) { if (on || !!v === c.manual) return; if (v) { c.manual = true; ended = false; } else release(); }, // השחקן ליד הסולם — המנוף עוצר במקום
       take() { on = true; ended = false; c.manual = true; c.open = true; idle = 0; snap = null; c.va = c.vb = c.vy = 0; if (c.job) label(c.job); draws.add(draw); },
       leave() { if (!on && !c.manual) return; on = false; draws.delete(draw); release(); },
@@ -357,8 +357,11 @@ export function createShift({ ctx, sim, road, groundAt }) {
       cam(mode) {
         const fx = kind === 'rtg' ? 0 : -1, fz = kind === 'rtg' ? -1 : 0, y = c.y - 1;
         const at = (back, h, side = 0) => ({ x: c.x - fx * back - fz * side, y: h, z: c.z - fz * back + fx * side });
-        if (mode === 1) { const p = at(0.7, railY - 0.9), d = Math.max(4, p.y - y); return { ...p, lx: c.x, ly: y, lz: c.z, fov: clamp((2 * Math.atan(9.5 / d) * 180) / Math.PI, 30, 74) }; }
-        if (mode === 2) { const p = at(kind === 'rtg' ? 21 : 26, kind === 'rtg' ? sim.gy + 11 : c.y0 + 17, kind === 'rtg' ? 11 : -13); return { ...p, lx: c.x, ly: (c.y + sim.gy + 2) / 2, lz: c.z, fov: 55 }; }
+        if (mode === 1) { // למטה, ליד המטען: רואים את מה שמתחת לתופסן ולא את הגג של המכולה
+          const p = kind === 'rtg' ? at(7, railY - 0.8, 3.6) : at(4.8, Math.min(railY - 1, c.y + 9)), P = target(), ly = P ? Math.min(c.y - 2, P.y + 1) : sim.gy + 2;
+          return { ...p, lx: c.x, ly, lz: c.z, fov: kind === 'rtg' ? 62 : 58 };
+        }
+        if (mode === 2) { const p = at(kind === 'rtg' ? 21 : 22, kind === 'rtg' ? sim.gy + 11 : c.y0 + 22, kind === 'rtg' ? 11 : -11); return { ...p, lx: c.x, ly: (c.y + sim.gy + 2) / 2, lz: c.z, fov: 55 }; }
         const h = kind === 'rtg' ? railY - 2.6 : Math.max(railY - 3, 0) - Math.max(0, railY - 3 - c.y - 13) * 0.55; // בעגורן הגבוה המבט מתקרב כשהתופסן יורד (כמו מצלמת התופסן בתא אמיתי)
         const p = at(kind === 'rtg' ? 8.2 : 9.5, h), d = Math.hypot(p.y - y, 8);
         return { ...p, lx: c.x + fx * 0.8, ly: y, lz: c.z + fz * 0.8, fov: clamp((2 * Math.atan(9.2 / d) * 180) / Math.PI, 40, 66) };

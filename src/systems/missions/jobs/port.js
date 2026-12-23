@@ -315,7 +315,7 @@ const crane = {
     if (st.sub === 'climb') {
       st.w += dt;
       const k = clamp(st.w / 1.7, 0, 1), P = E.api('player');
-      P.puppet({ x: L.x - 0.25, y: st.y0 + 0.05 + k * 3.1, z: L.z, heading: -Math.PI / 2, climb: 1.8, speed: 0 });
+      P.puppet({ x: L.x + Math.sin(L.h) * 0.4, y: st.y0 + 0.05 + k * 3.1, z: L.z, heading: L.h, climb: 1.8, speed: 1 });
       if (st.w > 1.35 && !st.dark) { st.dark = true; try { E.api('ui').fade(true, 300); } catch { /* */ } }
       if (st.w > 1.75) crane.cab(M, st, E);
       return null;
@@ -341,7 +341,7 @@ const crane = {
     const P = E.api('player');
     P.setControlEnabled(false); E.lockMark();
     P.walkTo(L.x, L.z, true);
-    P.cameraCut({ x: L.x + 5.2, y: st.y0 + 2.4, z: L.z + 4.4, lx: L.x - 0.6, ly: st.y0 + 2.6, lz: L.z, fov: 52, duration: 1e6, then: 'hold', blend: 0.4 });
+    P.cameraCut({ x: L.x - Math.sin(L.h) * 3.4, y: st.y0 + 2.6, z: L.z + 5.2, lx: L.x + Math.sin(L.h) * 0.6, ly: st.y0 + 2.6, lz: L.z, fov: 52, duration: 1e6, then: 'hold', blend: 0.4 });
     E.stepChanged(M);
   },
   cab(M, st, E) {
@@ -358,7 +358,7 @@ const crane = {
     try { E.api('ui').fade(true, 200); } catch { /* */ }
     C.leave();
     P.puppet(null); P.setHidden(false); P.cameraCut(null, { jump: true }); P.setControlEnabled(true); E.lockMark(false);
-    P.walkTo(L.x + (C.kind === 'rtg' ? 0.9 : 0.6), L.z, true); P.view(-Math.PI / 2, -0.15);
+    P.walkTo(L.x, L.z + 1.5, true); P.view(Math.PI, -0.15);
     st.sub = 'walk'; st.armed = false; st.inCab = false;
     hidePanel();
     try { E.api('ui').fade(false, 400); } catch { /* */ }
