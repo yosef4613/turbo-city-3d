@@ -46,6 +46,14 @@ const PCF4 = `
 				) * 0.25;
 				#else
 `;
+// r4-fast2x: ב-medium/high נשאר הדיסק של three, אבל 5 הנקודות שלו הן אותן נקודות קבועות מסובבות כולן ב-phi. במקום sqrt, ‏cos ו-sin
+// לכל דגימה — סינוס וקוסינוס אחד לפיקסל, וסיבוב. אותן נקודות, אותה תמונה. three השתנה (לא נמצאו 5 קריאות) → בלי שינוי
+const DISK = Array.from({ length: 5 }, (_, k) => { const q = Math.sqrt((k + 0.5) / 5), a = k * 2.399963229728653; return [q * Math.cos(a), q * Math.sin(a)]; });
+function rotDisk(src) {
+  let n = 0;
+  const out = src.replace(/vogelDiskSample\( (\d), 5, phi \)/g, (m, k) => { n++; return `( tcRot * vec2( ${DISK[k][0].toFixed(7)}, ${DISK[k][1].toFixed(7)} ) )`; });
+  return n === 5 ? out.replace(PCF_IGN, PCF_IGN + ' float tcC = cos( phi ), tcS = sin( phi ); mat2 tcRot = mat2( tcC, tcS, - tcS, tcC );') : src;
+}
 // החלפה בקטע של getShadow (PCF) בלבד: מהשורה של phi ועד סוף הסכום (‎* 0.2;) — עטוף ב-#ifdef. לא נמצא → בלי שינוי
 function patchPcf(chunk) {
   const a = chunk.indexOf('#if defined( SHADOWMAP_TYPE_PCF )');
@@ -53,7 +61,7 @@ function patchPcf(chunk) {
   const j = i < 0 ? -1 : chunk.indexOf(') * 0.2;', i);
   if (a < 0 || i < 0 || j < 0) return chunk;
   const end = j + ') * 0.2;'.length;
-  return chunk.slice(0, i) + PCF4 + chunk.slice(i, end) + '\n\t\t\t\t#endif\n' + chunk.slice(end);
+  return chunk.slice(0, i) + PCF4 + rotDisk(chunk.slice(i, end)) + '\n\t\t\t\t#endif\n' + chunk.slice(end);
 }
 // סוף טווח הצל בשכבה אחת (low): דועך לפי המרחק מהמצלמה (רדיאלי — לא זז כשמסובבים אותה) במקום קו חיתוך בעומק 110 מ'
 const FADE1 = { from: 0.8, to: 1.14 };
