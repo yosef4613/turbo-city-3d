@@ -58,7 +58,7 @@ export function createWakes(root) {
       for (const [key, s] of src) {
         if (T - s.seen > 3 && (!s.pts.length || T - s.pts[0].t > 25)) { src.delete(key); continue; }
         if (n >= MAXSRC || !s.pts.length) continue;
-        if (cam && Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) > 1800) continue;
+        if (cam && Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) > (s.L > 40 ? 1800 : 700)) continue; // שובל של סירה קטנה לא נראה מרחוק
         const life = 14 + s.b * 0.6;
         // r3-perf3: החרטום + ההיסטוריה בלי מערך חדש בכל פריים (היה [{...}, ...s.pts] לכל מקור, 45 פעמים בשנייה)
         const hd = s.hd || (s.hd = { x: 0, z: 0, t: 0, w: 0, v: 0 });
