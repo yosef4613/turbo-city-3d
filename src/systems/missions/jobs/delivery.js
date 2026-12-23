@@ -538,7 +538,7 @@ export function markerMesh() {
   arrow.rotation.x = Math.PI;
   g.add(arrow);
   const ringG = new THREE.RingGeometry(0.45, 0.58, 28);
-  const rm = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+  const rm = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.7, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const ring = new THREE.Mesh(ringG, rm);
   ring.rotation.x = -Math.PI / 2;
   g.add(ring);

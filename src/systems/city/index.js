@@ -973,12 +973,27 @@ export default function create() {
   // בתוך render, אחרי עדכון המטריצות של המצלמה ולפני הסינון לפי החרוט ומעבר הצל), בשרשור — כמו render/shadows.js.
   let hooked = false;
   const sunDir = new THREE.Vector3(0, 1, 0);
+  // r5-cpu: בתנועה רצופה רמות הפירוט וההסתרה מחושבות בפריים אחד מתוך שניים, עם שוליים לפי התזוזה בפריים (occ.margin), שמגלים
+  // מראש את מה שעומד להיראות. מצלמה עומדת, קפיצה, סיבוב מהיר, זום — בכל פריים, בחישוב המדויק. בבדיקות (sync) — תמיד מדויק.
+  const LK = new Float64Array(8).fill(NaN); // המצלמה בפריים הקודם: x, y, z, כיוון (3), פתיחה, far
+  let lodFree = 0; // כמה מטרים מכסים השוליים של החישוב האחרון (0 — הוא נכון רק לפריים שלו)
+  function lodDue(cam) {
+    const e = cam.matrixWorld.elements, p5 = cam.projectionMatrix.elements[5];
+    const dx = e[12] - LK[0], dy = e[13] - LK[1], dz = e[14] - LK[2], v = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const c = e[8] * LK[3] + e[9] * LK[4] + e[10] * LK[5];
+    const soft = !ctx.sync && v < 2 && c > 0.9998 && (v > 1e-4 || c < 0.9999999) && Math.abs(p5 - LK[6]) < 2e-3 && cam.far === LK[7];
+    LK[0] = e[12]; LK[1] = e[13]; LK[2] = e[14]; LK[3] = e[8]; LK[4] = e[9]; LK[5] = e[10]; LK[6] = p5; LK[7] = cam.far;
+    if (soft && v <= lodFree) { lodFree = 0; return false; }
+    lodFree = soft ? v * 1.3 + 0.1 : 0;
+    if (occ) occ.margin(soft ? 3 : 0, lodFree);
+    return true;
+  }
   function beforeRender(cam) {
     if (!cam) return;
     const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
     const t0 = M ? performance.now() : 0;
     prezDecide(cam.position);
-    updateLod(cam.position, cam);
+    if (lodDue(cam)) updateLod(cam.position, cam);
     const t1 = M ? performance.now() : 0;
     updateShadowProxy(cam.position, sunDir);
     if (M) { const t2 = performance.now(); M.add('city.lod', t1 - t0); M.add('city.shadow', t2 - t1); }

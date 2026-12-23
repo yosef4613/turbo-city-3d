@@ -38,7 +38,7 @@ export function createEntrance(P) {
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.2).rotateX(-Math.PI / 2), mat2);
   rug.position.set(0, RUG_Y, -FRONT - 2.6);
   // הצצה פנימה + לוח + פסי זהב (רשת אחת), ושתי כנפיים
-  const atlas = paint(), gmat = new THREE.MeshBasicMaterial({ map: atlas, transparent: true, side: THREE.DoubleSide });
+  const atlas = paint(), gmat = new THREE.MeshBasicMaterial({ map: atlas, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
   const zF = -FRONT - 0.89, gold = [IW + 4, CH - 30, IW + 20, CH - 20], Q = [];
   Q.push(quad(-2.72, 0.02, 2.72, 3.4, -FRONT - 0.06, [0, 0, IW, 500]), quad(-3.0, 3.44, 3.0, 4.26, zF, [0, 504, IW, 636]));
   for (const x of [-2.95, 2.95]) Q.push(quad(x - 0.07, 0.1, x + 0.07, 3.4, zF, gold));
