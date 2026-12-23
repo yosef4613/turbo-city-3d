@@ -1,6 +1,6 @@
 // "פנס המפרץ" — המגדלור של אי הדקל (r4-island), בקצה המזרחי של הטבעת. עובד מההתחלה, בכל לילה.
 // לא המגדלור של הסיפור (landmarks.js, לבן־אדום, על האי הישן, נדלק במשימה 30): כאן מגדל מתומן מאבן זהובה עם פסים טורקיז,
-// כיפת נחושת כחולה, מרפסת שעולים אליה ברגל ושתי אלומות בגוון קר־לבן. נכנסים בהליכה דרך הדלת (door.js, בלי מקש): מדרגות הלולאה,
+// כיפת נחושת כחולה, מרפסת שעולים אליה ברגל ושתי אלומות בגוון קר־לבן. נכנסים בהליכה דרך הדלת (core/walkdoor.js, בלי מקש): מדרגות הלולאה,
 // ויוצאים אל המרפסת; ודרך הפתח של בית הפנס — חזרה למטה.
 // כאן: הכלים המשותפים לבנייה במקומי (frame/face/lathe — גם ל-resort.js), הגרסה הקרובה (lightJobs), הצללית (lightFar),
 // ההתנגשויות (lightColliders), והבקר (createLight): האלומה וההילה — רשת אחת שנוצרת בעליית המשחק (השיידר מתקמפל במסך הטעינה),
@@ -11,7 +11,7 @@ import { K, U } from '../materials.js';
 import { Geo } from '../geo.js';
 import { ACTIONS } from '../../../core/input.js';
 import { PALM, PALM_DISCS, palmXZ } from '../../../shared/palm.js';
-import { walkDoor } from './door.js'; // ← יוחלף ב-'../../../core/walkdoor.js' (מכונה 46), אותה חתימה
+import { walkDoor } from '../../../core/walkdoor.js';
 
 // ---------- כלים ----------
 /** מסגרת מקומית: ראשית ב-[s,l] של האי, ציר u בכיוון (ds,dl), v — מאונך (‎+90° ב-[s,l]). P(u,v) → עולם [x,z] */
@@ -298,7 +298,7 @@ export function lightColliders(env) {
   prism(6.4, 2, 8); prism(4.4, 8, 29.4); prism(R.R, 29.5, R.deck - 0.02); prism(2.85, R.deck, 36);
   if (env.addColliderTris) env.addColliderTris(T, id);
   return {
-    set(on) { deck.w = on ? R.R - 0.1 : -1; for (const b of low) b.h = on ? 0.01 : R.H; // לא 0: player ממלא 8 כשאין h
+    set(on) { deck.w = on ? R.R - 0.1 : -1; for (const b of low) { b.h = on ? 0.01 : R.H; b.y1 = b.h; } // לא 0: player ממלא 8 כשאין h; y1 — תיבות rail נמדדות לפי הגובה המוחלט
       for (const b of high) b.h = on ? 1.3 : -40; for (const b of lantern) b.h = on ? 5 : -40; },
   };
 }
@@ -445,13 +445,13 @@ export function createLight({ ctx, sw, mats }) {
       S.near = d < 60;
       if (S.up && d > R.R + 2) setUp(false); // קפיצה במפה, טעינה
       if (!S.near) return;
-      p.mode = call('player', 'mode');
+      p.foot = call('player', 'mode') !== 'drive';
       if (S.up) D.up.step(dt, p); else D.down.step(dt, p);
     },
     frame(night, t, cp, lit = true) { // lit — רק אחרי שהמגדלור הישן נדלק בסוף הסיפור
       S.on = lit && night > 0.02; S.angle = (t * SPIN) % (Math.PI * 2);
       const dx = cp.x - cx, dy = cp.y - R.lamp, dz = cp.z - cz, d = Math.hypot(dx, dy, dz) || 1;
-      mesh.visible = S.on && d < 4200;
+      mesh.visible = S.on && d < 4200 && !(cp.x > 1010 && cp.y < 30 && d > 700); // בתוך העיר בגובה הרחוב הבניינים מסתירים (כמו הצללית ב-index.js)
       if (mesh.visible) {
         mesh.rotation.y = -S.angle; // ציר האלומה בעולם: (cos angle, 0, sin angle)
         const al = Math.abs(dx * Math.cos(S.angle) + dz * Math.sin(S.angle)) / d; // כשהאלומה פונה אלינו — הבזק

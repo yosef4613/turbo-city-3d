@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// הטרמינל של שדה התעופה מבפנים (גרסה 2): ממשחק חדש (?test) — יוצאים מהרכב, הולכים ברגל לדלת הראשית → הנחיה "F — להיכנס
-// לטרמינל" → מסך מעבר → בפנים מציירים רק את הפנים (שכבת המצלמה, אין מעבר צל) → עוברים בכל האזורים (כניסה, מודיעין,
+// הטרמינל של שדה התעופה מבפנים (גרסה 2): ממשחק חדש (?test) — יוצאים מהרכב, הולכים ברגל לדלת הראשית → אין כפתור, F ו-E
+// לא עושים כלום → הולכים דרך הדלת (core/walkdoor.js) → מסך מעבר → בפנים מציירים רק את הפנים (שכבת המצלמה, אין מעבר צל) → עוברים בכל האזורים (כניסה, מודיעין,
 // צ'ק-אין, לוח הטיסות, בידוק — עוברים בגלאי, דיוטי פרי, חנויות, מתחם המזון, שערים, חדר תפילה, שירותים, פינת ילדים, טרקלין)
 // → קונים בחנות (תפריט "F — …", מקש 1 — הכסף יורד במחיר) → בודקים טיסה בצ'ק-אין → יושבים בשער (השעה מתקדמת) → לוח
-// הטיסות מתעדכן לפי שעון המשחק → אנשים: עובדים בדלפקים, נוסעים בתור ובמושבים → לילה → יציאה (חזרה לעולם, השליטה חוזרת)
+// הטיסות מתעדכן לפי שעון המשחק → אנשים: עובדים בדלפקים, נוסעים בתור ובמושבים → לילה → יציאה בהליכה דרך הדלת (חזרה לעולם, השליטה חוזרת)
 // → כניסה ויציאה שנייה (בלי דליפת זיכרון). ביצועים: בפנים פחות קריאות ציור ולא יותר CPU לפריים מאשר בחוץ ליד הטרמינל.
 // שימוש: node tests/airport/terminal.mjs [--no-build]
 import path from 'node:path';
@@ -67,6 +67,23 @@ try {
       T.input.release('up'); T.input.release('boost');
       const p = tm.pos(); return { ok: false, d: Math.hypot(x - p.x, z - p.z), at: p };
     };
+    // F ו-E ליד דלת: מחזיר לכל מקש אם לא קרה כלום (לא נכנסנו ולא יצאנו)
+    H.keys = async () => {
+      const was = H.tm().inside(), o = {};
+      for (const k of ['action', 'use']) {
+        T.input.tap(k); T.step(12); await new Promise((r) => setTimeout(r, 120));
+        o[k] = H.tm().inside() === was && !document.querySelector('[data-terminal-overlay]');
+        try { A('ui').closePhone(); } catch { /* */ }
+      }
+      return o;
+    };
+    // הולכים קדימה (בכיוון שכבר מסתכלים אליו) עד ש-done
+    H.walkUntil = async (done, n = 100) => {
+      T.input.hold('up');
+      for (let i = 0; i < n && !done(); i++) { T.step(4); await new Promise((r) => setTimeout(r, 16)); }
+      T.input.release('up'); T.step(2);
+      return done();
+    };
     // CPU לפריים (מ"ש): Σ(update + frame) של כל המערכות, בלי frame של render (ב-SwiftShader הוא מחכה ל-GPU בתוכנה);
     // והגשת הציור (render.frame) בנפרד; קריאות ומשולשים של הפריים האחרון
     H.flow = (n) => {
@@ -95,13 +112,19 @@ try {
   // (v2: הלוח מהטיסות האמיתיות של השדה — traffic 'airport:flights'; תנועה כל ~3 שעות משחק, לכן כמה טיסות ולא עשרות)
   ok('הטרמינל קיים (city.terminal) עם לוח טיסות מהשדה החי', s1.ok && s1.flights >= 3 && s1.live === s1.flights, `${s1.flights} טיסות, ${s1.live} מהשדה החי`);
   ok('ברגל — הולכים לדלת הראשית', s1.mode === 'foot' && s1.walk.ok, JSON.stringify(s1.walk));
-  ok('ליד הדלת: "F — להיכנס לטרמינל"', !!s1.prompt && s1.prompt.includes('להיכנס לטרמינל'), s1.prompt);
+  const k1 = await page.evaluate(async () => { const T = window.__TC3D, H = window.__H; await new Promise((r) => setTimeout(r, 300)); T.step(2); const k = await H.keys(); return { ...k, out: H.tm().state() === 'out' }; });
+  ok('ליד הדלת: בלי כפתור כניסה, F ו-E לא עושים כלום', !/להיכנס/.test(s1.prompt || '') && k1.action && k1.use && k1.out, JSON.stringify({ prompt: s1.prompt, ...k1 }));
   // מדידה בחוץ, ליד הטרמינל (מבט אל הבניין)
   const outM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(30); return H.flow(120); });
 
-  // ---------- 2) כניסה ----------
-  await page.evaluate(() => window.__TC3D.input.tap('action'));
-  const overlay = await page.evaluate(() => !!document.querySelector('[data-terminal-overlay]'));
+  // ---------- 2) כניסה בהליכה דרך הדלת ----------
+  const overlay = await page.evaluate(async () => {
+    const T = window.__TC3D, H = window.__H, P = T.api('player'), p = P.position();
+    P.teleport(p.x, p.z, Math.PI); T.step(2);
+    let seen = false;
+    await H.walkUntil(() => { seen = seen || !!document.querySelector('[data-terminal-overlay]'); return seen || H.tm().inside(); });
+    return seen;
+  });
   await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return window.__H.tm().inside(); }, null, { timeout: 120000, polling: 300 });
   const s2 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), tm = H.tm();
@@ -113,7 +136,8 @@ try {
   ok('מסך מעבר בכניסה', overlay);
   ok('בפנים: מציירים רק את שכבת הטרמינל', s2.layers === (1 << 7), 'mask ' + s2.layers);
   ok('השחקן בחוץ בלי שליטה (המצלמה של הטרמינל)', s2.ctl === false, String(s2.ctl));
-  ok('ליד הדלת מבפנים: "לצאת מהטרמינל"', !!s2.prompt && s2.prompt.includes('לצאת'), s2.prompt);
+  const k2 = await page.evaluate(async () => { const H = window.__H; const k = await H.keys(); return { ...k, in: H.tm().inside() }; });
+  ok('ליד הדלת מבפנים: בלי כפתור יציאה, F ו-E לא מוציאים', !/לצאת/.test(s2.prompt || '') && k2.action && k2.use && k2.in, JSON.stringify({ prompt: s2.prompt, ...k2 }));
   ok('הלוגואים של החברות והחנויות נטענו', s2.st.logos >= 15, `${s2.st.logos}/18`);
   await page.waitForTimeout(1500);
 
@@ -250,20 +274,25 @@ try {
   const s10 = await page.evaluate(() => { const T = window.__TC3D; T.setTime(22); T.step(10); T.render(); return { tod: T.state().tod, inside: window.__H.tm().inside() }; });
   ok('לילה: הטרמינל ממשיך לעבוד', s10.inside && s10.tod > 21.9);
 
-  // ---------- 11) יציאה ----------
-  const s11 = await page.evaluate(() => {
+  // ---------- 11) יציאה בהליכה ----------
+  const s11 = await page.evaluate(async () => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), A = (id) => T.api(id);
     T.setTime(12);
     tm.walkTo(0, 30, 0);
     const w1 = H.walkIn(0, 24.0, 800, 0.6), w0 = H.walkIn(6, 12, 1500, 0.7, true), w3 = H.walkIn(6, 3, 1500, 0.7), w2 = H.walkIn(0, 2.4, 1500, 0.7);
     T.step(3);
     const prompt = H.prompt();
-    T.input.tap('action'); T.step(5);
+    const k = await H.keys();
+    const stillIn = tm.inside();
+    { const q = tm.pos(); tm.walkTo(q.x, q.z, 0); }
+    const walked = await H.walkUntil(() => !tm.inside());
+    T.step(5);
     const p = A('player').position(), d = tm.door();
-    return { w2, prompt, state: tm.state(), layers: A('render').camera().layers.mask, ctl: A('player').controlEnabled(), mode: A('player').mode(), dist: Math.hypot(p.x - d.x, p.z - d.z), geo: A('render').renderer().info.memory };
+    return { w2, prompt, k, stillIn, walked, state: tm.state(), layers: A('render').camera().layers.mask, ctl: A('player').controlEnabled(), mode: A('player').mode(), dist: Math.hypot(p.x - d.x, p.z - d.z), geo: A('render').renderer().info.memory };
   });
   ok('הולכים חזרה אל הדלת (דרך הבידוק)', s11.w2.ok, JSON.stringify(s11.w2));
-  ok('יציאה: "לצאת מהטרמינל" → בחוץ, השליטה חוזרת', s11.prompt && s11.prompt.includes('לצאת') && s11.state === 'out' && s11.ctl === true && s11.mode === 'foot' && s11.dist < 4, `${s11.prompt} · ${s11.state} · ${Math.round(s11.dist * 10) / 10} מ'`);
+  ok('ליד הדלת מבפנים (אחרי הסיבוב): בלי כפתור, F ו-E לא מוציאים', !/לצאת/.test(s11.prompt || '') && s11.k.action && s11.k.use && s11.stillIn, JSON.stringify({ prompt: s11.prompt, ...s11.k }));
+  ok('יציאה בהליכה דרך הדלת → בחוץ, השליטה חוזרת', s11.walked && s11.state === 'out' && s11.ctl === true && s11.mode === 'foot' && s11.dist < 4, `${s11.state} · ${Math.round(s11.dist * 10) / 10} מ'`);
   ok('אחרי היציאה: המצלמה רואה שוב את העולם', s11.layers === 1, 'mask ' + s11.layers);
 
   // ---------- 12) כניסה ויציאה שנייה ----------
@@ -357,19 +386,23 @@ try {
   ok('מכס: הנתיב הירוק ודלתות היציאה', a4.c5.ok && a4.cus === 'green', JSON.stringify(a4.cus) + ' ' + JSON.stringify([a4.c1, a4.c2, a4.c3, a4.c4].map((x) => x.ok)));
   ok('אולם היוצאים: מקבלי פנים עם שלטים ונוסעים עם מזוודות', a4.ppl.greeters >= 3 && a4.ppl.walking >= 1, JSON.stringify(a4.ppl));
   ok('מדרגות נעות B: מאולם היוצאים למעלה (צד הנוסעים) — וחזרה למטה', a4.up.ok && a4.up.pos.lv === 0 && a4.down.ok && a4.down.pos.lv === 1, JSON.stringify(a4.up.pos) + ' ' + JSON.stringify(a4.down.pos));
-  ok('דלתות "יציאה · מוניות": הנחיה', !!a4.prompt && a4.prompt.includes('מוניות'), a4.prompt);
+  ok('ליד דלתות "יציאה · מוניות": בלי כפתור יציאה', !/לצאת|להיכנס/.test(a4.prompt || ''), String(a4.prompt));
   // ביצועים במפלס הנחיתות (אולם הכבודה, מבט על הסרטים)
   const lowM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); tm.walkTo(104, 30, -Math.PI / 2, -0.1, 1); T.step(30); return H.flow(120); });
   ok('מפלס הנחיתות: לא יותר קריאות ציור מאשר בחוץ', lowM.calls <= outM.calls + 5, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} / ${Math.round(lowM.tris / 1000)} אלף`);
   ok('מפלס הנחיתות: CPU לפריים לא גדל', lowM.cpu <= outM.cpu * 1.25 + 0.5, `בחוץ ${outM.cpu} מ"ש · למטה ${lowM.cpu} מ"ש`);
-  const a5 = await page.evaluate(() => {
+  const a5 = await page.evaluate(async () => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.arrZones(), A = (id) => T.api(id);
     tm.walkTo(Z.taxi[0], Z.taxi[1], 0, 0, 1); T.step(3);
-    T.input.tap('action'); T.step(5);
+    const k = await H.keys();
+    const stillIn = tm.inside();
+    const walked = await H.walkUntil(() => !tm.inside());
+    T.step(5);
     const p = A('player').position(), ts = tm.taxiStand();
-    return { state: tm.state(), dist: Math.hypot(p.x - ts.exit.x, p.z - ts.exit.z), ctl: A('player').controlEnabled(), mode: A('player').mode(), recent: tm.recentArrival(200) };
+    return { k, stillIn, walked, state: tm.state(), dist: Math.hypot(p.x - ts.exit.x, p.z - ts.exit.z), ctl: A('player').controlEnabled(), mode: A('player').mode(), recent: tm.recentArrival(200) };
   });
-  ok('יציאה לתחנת המוניות שבחוץ (ברגל, השליטה חוזרת)', a5.state === 'out' && a5.dist < 3 && a5.ctl === true && a5.mode === 'foot', JSON.stringify(a5));
+  ok('דלתות "יציאה · מוניות": F ו-E לא מוציאים', a5.k.action && a5.k.use && a5.stillIn, JSON.stringify(a5.k));
+  ok('יציאה בהליכה לתחנת המוניות שבחוץ (ברגל, השליטה חוזרת)', a5.walked && a5.state === 'out' && a5.dist < 3 && a5.ctl === true && a5.mode === 'foot', JSON.stringify(a5));
 
   const sysErr = await page.evaluate(() => window.__TC3D.errors());
   const errs = errors.filter((e) => !/GL Driver|GPU stall|ReadPixels/.test(e));

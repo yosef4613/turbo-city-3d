@@ -366,8 +366,9 @@ export function createSky() {
     envMesh,
     uniforms: U,
     // low: השמיים הזולים (on) או המלאים; restored — אחרי שחזור הקשר (הקובייה הישנה כבר לא קיימת)
-    setCache(renderer, on, restored = false) {
-      if (cache && (!on || restored)) {
+    // size — גודל הפאה: ‏384 ב-low, ‏512 ב-medium/high (r4-fast2x). הפאה הגדולה — כל 6 פריימים ולא 3: בממוצע אותה עבודה לפריים
+    setCache(renderer, on, restored = false, size = CACHE.size) {
+      if (cache && (!on || restored || cache.size !== size)) {
         bakeScene.remove(cache.cam);
         if (!restored) cache.rt.dispose();
         cache = null;
@@ -375,10 +376,10 @@ export function createSky() {
         mesh.material = fullMat;
       }
       if (on && !cache && renderer) {
-        const rt = new THREE.WebGLCubeRenderTarget(CACHE.size, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false });
+        const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false });
         const cam = new THREE.CubeCamera(1, 1000, rt);
         bakeScene.add(cam);
-        cache = { rt, cam, face: 0, tick: 0 };
+        cache = { rt, cam, face: 0, tick: 0, size };
         U.uSkyCube.value = rt.texture;
         for (let i = 0; i < 6; i++) bakeFace(renderer, i);
         mesh.material = cheapMat;
@@ -386,7 +387,7 @@ export function createSky() {
     },
     // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 30 פריימים; העננים והשעה זזים לאט)
     updateCache(renderer) {
-      if (!cache || ++cache.tick % CACHE.every) return;
+      if (!cache || ++cache.tick % (cache.size > CACHE.size ? CACHE.every * 2 : CACHE.every)) return;
       bakeFace(renderer, cache.face);
       cache.face = (cache.face + 1) % 6;
     },
