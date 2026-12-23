@@ -2,7 +2,7 @@
 // רכבי המשימה (נוצרים מחדש אם נעלמו), פעולות (SCHEMA: msg/call/radio/money/unlock/set_flag), שמירה.
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
-import { HANDLERS, requirement, fmtTime } from './steps.js';
+import { HANDLERS, requirement, fmtTime, hookOf } from './steps.js';
 import { realEnd, realState } from './actions/real.js';
 import { dockPose } from './dock.js';
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
@@ -387,6 +387,7 @@ export function createEngine(ctx, story, acts) {
     isDone: (id) => done.has(id),
     rng: () => rng(),
     isWater: (x, z) => env().isWater(x, z),
+    input: () => ctx.input, time: () => t, // לקבצי הפרקים: מקשים במיני־משחק, זמן משחק
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     nf: (n) => nfmt.format(n),
   };
@@ -654,6 +655,7 @@ export function createEngine(ctx, story, acts) {
       dynListeners.push([type, fn]);
     }
     H.enter(M, s, M.st, E);
+    { const hk = hookOf(s); if (hk && hk.enter) hk.enter(M, s, M.st, E); }
     if (M.def.roadblock && !M.roadblocked) { M.roadblocked = true; roadblock(M, M.def.roadblock); }
     const req = requirement(s);
     // CH1-10: שלב שדורש רכב — שורות הנסיעה מתחילות רק אחרי שנכנסים לרכב (tickMission)
@@ -815,6 +817,7 @@ export function createEngine(ctx, story, acts) {
     M.exited = true;
     const H = HANDLERS[s.type] || {};
     if (H.exit) H.exit(M, s, M.st, E);
+    { const hk = hookOf(s); if (hk && hk.exit) hk.exit(M, s, M.st, E); }
     for (const [type, fn] of dynListeners.splice(0)) ctx.off(type, fn);
     if (ok && s.onDone) runActions(s.onDone, M.id);
   }
@@ -1180,6 +1183,7 @@ export function createEngine(ctx, story, acts) {
       if (M.stepT > s.timeLimit) return finish(false, 'time');
     }
     M.st._act = (M.st._act || 0) + dt; // זמן פעיל בשלב (בלי ההמתנה לרכב)
+    { const hk = hookOf(s); if (hk && hk.tick) hk.tick(M, s, M.st, E, dt); }
     const r = H.tick(M, s, M.st, E, dt);
     if (r === 'done') completeStep();
     else if (r && r.fail) finish(false, r.fail);
