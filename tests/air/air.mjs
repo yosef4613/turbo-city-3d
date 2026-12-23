@@ -25,17 +25,29 @@ async function game() {
     toasts: () => page.evaluate(() => T.events(80).filter((e) => /^air:|exit-blocked/.test(e.type)).map((e) => e.type + ':' + JSON.stringify(e.payload))),
     coach: () => page.evaluate(() => { T.step(3); const c = document.querySelector('.airhud .coach.on'); return c ? c.textContent : ''; }),
     shot: async (n) => { await page.evaluate(() => T.step(2)); await page.screenshot({ path: `${SHOTS}/${n}.png`, timeout: 30000 }).catch(() => {}); },
-    // שחקן חדש שמסתכל על הסימון ומכוון אליו ב-A/D: רבע שנייה בכל פעם
-    async flyTo(tx, tz, { keys = ['up'], near = 60, max = 90, alt = null } = {}) {
-      let s = await g.step(1);
-      for (let t = 0; t < max * 4; t++) {
-        const d = Math.hypot(tx - s.x, tz - s.z); if (d < near) return { ...s, d, t: t / 4 };
-        let a = Math.atan2(tx - s.x, -(tz - s.z)) - s.heading; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
-        const k = [...keys]; if (a > 0.09) k.push('right'); else if (a < -0.09) k.push('left');
-        if (alt != null) { if (s.agl < alt - 6) k.push('climb'); else if (s.agl > alt + 10) k.push('sink'); }
-        s = await g.hold(k, 0.25);
-      }
-      return { ...s, d: Math.hypot(tx - s.x, tz - s.z), t: max, timeout: true };
+    // שחקן חדש שמסתכל על הסימון ומתקן ב-A/D כל רבע שנייה. רץ בתוך הדף (אירועי keydown/keyup אמיתיים) — אחרת כל תיקון מחכה לציור
+    async steer(o) {
+      await g.set([]);
+      return page.evaluate(([o, KEY]) => {
+        const held = new Set(), send = (t, k) => window.dispatchEvent(new KeyboardEvent(t, { code: KEY[k], bubbles: true }));
+        const set = (ks) => { for (const k of [...held]) if (!ks.includes(k)) { send('keyup', k); held.delete(k); } for (const k of ks) if (!held.has(k)) { send('keydown', k); held.add(k); } };
+        const id = A.current(), wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+        let s = A.state(id), t = 0, done = false; const tol = o.tol || 0.09;
+        for (; t < (o.max || 60); t += 0.25) {
+          const d = o.x != null ? Math.hypot(o.x - s.x, o.z - s.z) : 0;
+          if (o.x != null && !o.taxi && d < o.near) { done = true; break; }
+          if (o.untilGround && s.ground) { done = true; break; }
+          if (o.taxi && s.z > o.z - 8) { done = true; break; }
+          const want = o.heading != null ? o.heading + (o.line != null ? Math.max(-0.2, Math.min(0.2, (o.line - s.z) * 0.01)) : 0) : Math.atan2(o.x - s.x, -(o.z - s.z));
+          const a = wrap(want - s.heading); if (o.heading != null && o.line == null && Math.abs(a) < tol) { done = true; break; }
+          const k = [...(o.keys || [])]; if (a > tol) k.push('right'); else if (a < -tol) k.push('left');
+          if (o.alt != null) { if (s.agl < o.alt - 6) k.push('climb'); else if (s.agl > o.alt + 10) k.push('sink'); }
+          if (o.kmh != null) { if (s.kmh < o.kmh && Math.abs(a) < 0.5 || (o.taxi || o.heading != null) && s.kmh < o.kmh) k.push('up'); else if (s.thr > 0.1 && s.air === 'plane' && s.kmh > o.kmh) k.push('down'); }
+          set(k); T.engine.loop.step(o.fine ? 6 : 15, false); if (o.fine) t -= 0.15; s = A.state(id);
+        }
+        set([]); T.engine.loop.step(1, false);
+        return { ...A.state(id), t, timeout: !done };
+      }, [o, KEY]);
     },
   };
   return g;
@@ -53,11 +65,10 @@ if (on('heli')) {
   s = await g.hold(['climb'], 6); ok('Shift — ממריאים', s.agl > 25 && !s.ground, `גובה ${s.agl}`);
   s = await g.hold([], 3); ok('עוזבים הכול — מרחפים', Math.abs(s.vs) < 0.3 && s.kmh < 4, `${s.vs} מ/ש`);
   const p = await g.ev(() => A.pad('hospital'));
-  s = await g.flyTo(p.x, p.z, { near: 95, alt: 75, max: 80 }); ok('טסים משדה התעופה לבית החולים', !s.timeout, `${s.t} שנ', נזק ${s.damage}`);
+  s = await g.steer({ x: p.x, z: p.z, near: 95, alt: 75, max: 80, keys: ['up'] }); ok('טסים משדה התעופה לבית החולים', !s.timeout, `${s.t} שנ', נזק ${s.damage}`);
   await g.shot('heli_city');
   s = await g.hold([], 5);
-  s = await g.flyTo(p.x, p.z, { keys: [], near: 1, max: 0 });
-  for (let i = 0; i < 60 && Math.hypot(p.x - s.x, p.z - s.z) > 7; i++) { let a = Math.atan2(p.x - s.x, -(p.z - s.z)) - s.heading; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; s = await g.hold(Math.abs(a) > 0.2 ? [a > 0 ? 'right' : 'left'] : s.kmh < 22 ? ['up'] : [], 0.25); }
+  s = await g.steer({ x: p.x, z: p.z, near: 7, kmh: 22, tol: 0.2, max: 40 });
   await g.hold([], 2);
   s = await g.hold(['sink'], 26); ok('רווח — נוחתים על מנחת בית החולים, נחיתה רכה', s.ground && s.pad === 'hospital' && s.damage === 0, `${s.pad} נזק ${s.damage}`);
   await g.shot('heli_hospital');
@@ -73,18 +84,16 @@ if (on('plane')) {
   let s = await g.tap('use'); ok('E — נכנסים למטוס', !!s.vid && s.air === 'plane');
   await g.step(120);
   // הסעה אל המסלול, ופנייה מערבה
-  s = await g.flyTo(2598, 3592, { near: 12, keys: [], max: 0 });
-  for (let i = 0; i < 120 && s.z < 3592; i++) s = await g.hold(s.kmh < 32 ? ['up'] : s.thr > 0.1 ? ['down'] : [], 0.25);
-  for (let i = 0; i < 80 && Math.abs(Math.sin(s.heading) + 1) > 0.004; i++) s = await g.hold(['right', ...(s.kmh < 18 ? ['up'] : s.thr > 0.15 ? ['down'] : [])], 0.15);
+  s = await g.steer({ x: 2598, z: 3600, taxi: true, kmh: 32, max: 60 }); s = await g.steer({ heading: -Math.PI / 2, tol: 0.03, kmh: 18, fine: true, max: 40 });
   ok('מסיעים אל המסלול ומתיישרים', Math.abs(s.z - 3600) < 24 && s.ground, `z ${s.z} כיוון ${s.heading.toFixed(2)}`);
   s = await g.hold(['up'], 8); ok('צוברים מהירות', s.kmh > 90, s.kmh + ' קמ"ש');
   s = await g.hold(['up', 'climb'], 6); ok('Shift — ממריאים', !s.ground && s.agl > 12, `גובה ${s.agl}`);
   s = await g.hold([], 6); ok('עוזבים הכול — ממשיך לטוס ישר', !s.ground && s.kmh > 100 && Math.abs(s.roll) < 0.05, `${s.kmh} קמ"ש, גובה ${s.agl}`);
   await g.shot('plane_air');
-  s = await g.flyTo(300, 3000, { near: 160, alt: 90, keys: [] , max: 60 }); s = await g.flyTo(250, 3600, { near: 150, alt: 80, keys: [], max: 40 }); s = await g.flyTo(900, 3600, { near: 120, alt: 60, keys: [], max: 60 });
+  s = await g.steer({ x: 300, z: 3000, near: 160, alt: 90, max: 60 }); s = await g.steer({ x: 250, z: 3600, near: 150, alt: 80, max: 40 }); s = await g.steer({ x: 900, z: 3600, near: 120, alt: 60, max: 60 });
   ok('חוזרים אל קצה המסלול', !s.timeout && s.damage === 0, `גובה ${s.agl}`);
   s = await g.hold(['down'], 1.6);
-  for (let i = 0; i < 160 && !s.ground; i++) { let a = Math.PI / 2 - s.heading + Math.max(-0.2, Math.min(0.2, (3600 - s.z) * 0.01)); s = await g.hold(['sink', ...(a > 0.12 ? ['right'] : a < -0.12 ? ['left'] : [])], 0.25); }
+  s = await g.steer({ heading: Math.PI / 2, line: 3600, keys: ['sink'], untilGround: true, max: 45 });
   ok('נוחתים על המסלול בלי נזק', s.ground && s.damage === 0 && Math.abs(s.z - 3600) < 24, `${s.pad} z ${s.z}`);
   s = await g.hold(['down'], 10); ok('S — עוצרים, ולא נוסעים אחורה', s.kmh < 2, s.kmh + ' קמ"ש'); await g.shot('plane_landed');
   await g.set([]); s = await g.tap('use'); ok('E — יוצאים', !!s.foot && Math.abs(s.foot.z - 3600) < 30, JSON.stringify(s.foot));
@@ -113,7 +122,7 @@ if (on('crash')) {
   s = await g.hold(['up', 'climb'], 22); ok('עולים מעל הבניין וממשיכים', Math.hypot(s.x - x0, s.z - z0) > 40, `גובה ${s.y}`);
   await g.ev(() => { const p = A.spawn('plane_light', { x: 1500, z: 1470, heading: Math.PI / 2, alt: 60 }); V.teleport(h, { x: 2560, z: 3700, heading: 0 }); T.stepOnly(5); P.exit(); T.stepOnly(5); window.p = p; });
   await g.ev(() => { V.teleport(p, { x: 1500, z: 1470, heading: Math.PI / 2, alt: 60 }); P.enter(p); });
-  let far = 0, px = 1500, pz = 1470; for (let i = 0; i < 30; i++) { s = await g.hold(['up'], 1); far += Math.hypot(s.x - px, s.z - pz); px = s.x; pz = s.z; } ok('מצב קל: מטוס דרך מרכז העסקים ממשיך לטוס', !s.destroyed && far > 1200, `${Math.round(far)} מ', נזק ${s.damage}`);
+  await g.set(['up']); s = await g.ev(() => { let far = 0, x = 1500, z = 1470, s; for (let i = 0; i < 30; i++) { T.engine.loop.step(60, false); s = A.state(p); far += Math.hypot(s.x - x, s.z - z); x = s.x; z = s.z; } return { ...s, far }; }); const far = s.far; ok('מצב קל: מטוס דרך מרכז העסקים ממשיך לטוס', !s.destroyed && far > 1200, `${Math.round(far)} מ', נזק ${s.damage}`);
   // מצב אמיתי: התרסקות — נזק מלא, ואז חזרה למנחת
   await g.ev(() => { A.setMode('real'); V.teleport(p, { x: 1700, z: 1541, heading: Math.PI / 2, alt: 30 }); });
   s = await g.hold(['up'], 6); const dmg = s.damage; s = await g.hold([], 20);

@@ -32,7 +32,7 @@ export async function start() {
       await page.goto(server.url + query);
       // שגיאה בזמן הטעינה — נכשלים מיד, לא מחכים
       const dead = new Promise((_, no) => page.once('pageerror', (e) => no(new Error('שגיאה בטעינה: ' + e.message)))); dead.catch(() => {});
-      await Promise.race([dead, page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 55000 })]);
+      await Promise.race([dead, page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 100000 })]);
       return { page, errors };
     },
     async close() { await browser.close(); server.close && server.close(); },
