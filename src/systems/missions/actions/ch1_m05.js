@@ -106,13 +106,20 @@ const vignette = {
     const P = player(E), V = E.api('vehicles'), a = s.at;
     st.t = 0; st.i = -1;
     P.setControlEnabled(false); cine(true);
-    E.api('ui').fade(true, 260);
+    E.api('ui').fade(true, 0); // חיתוך: כולם זזים מאחורי השחור
     const vid = E.pos().vid;
     if (vid) { P.exit(true); if (s.car) V.teleport(vid, s.car); }
     if (s.time) E.setTimeOfDay(s.time);
     P.teleport(a.x, a.z, a.heading || 0);
     const at = (r, f) => ({ x: a.x + Math.cos(a.heading) * r + fwdX(a.heading) * f, z: a.z + Math.sin(a.heading) * r + fwdZ(a.heading) * f });
     st.at = at;
+    // הגרר ממשימה 4 (וכל רכב חונה אחר) לא מסתיר את המוסך: זז אחורה, מעבר לרכב של יוסף
+    const eye = (s.cams || []).slice(0, 1).flatMap((c) => [at(c.from[0], c.from[1]), at(c.to[0], c.to[1])]).concat([a]);
+    let n = 0;
+    for (const v of V.list ? V.list() || [] : []) {
+      if (!v || v.id === vid || v.driver === 'ai' || !eye.some((q) => D(v, q) < 8)) continue;
+      n++; V.teleport(v.id, s.car ? { x: s.car.x - fwdX(s.car.heading) * 12 * n, z: s.car.z - fwdZ(s.car.heading) * 12 * n, heading: s.car.heading } : { x: a.x - fwdX(a.heading) * 20 * n, z: a.z - fwdZ(a.heading) * 20 * n, heading: v.heading });
+    }
     for (const c of s.cast || []) {
       const p = at(c.right, c.fwd), l = c.look ? at(c.look[0], c.look[1]) : { x: a.x, z: a.z }, N = npcOf(E);
       if (N && N.get(c.char)) N.despawn(c.char);
