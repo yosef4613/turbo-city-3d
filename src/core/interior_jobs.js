@@ -1,0 +1,11 @@
+// העבודות שה-Worker של הפנים יודע לבנות (r4-stall-doors). כל עבודה: שם → (args) → התוצאה (BufferGeometry ונתונים פשוטים בלבד).
+// הקוד של עבודה חייב להיות "טהור": בלי document/window/canvas, בלי ctx, בלי Math.random, ובלי פונקציות בתוצאה.
+// שימו לב: מה שהבנייה כותבת לתוך הפרמטרים שלה (התוכנית) נשאר ב-Worker — להחזיר אותו בתוצאה.
+// עבודה חדשה = שורה כאן. אותו קובץ משמש גם את החוט הראשי כשאין Worker (interior_worker_client.js).
+export const JOBS = {
+  // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
+  'npc.geo': async ({ look, lods }) => {
+    const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
+    return buildNpcGeometry(look, lods);
+  },
+};

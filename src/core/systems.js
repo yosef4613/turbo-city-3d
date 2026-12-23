@@ -185,12 +185,13 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     onProgress && onProgress(1, null);
   }
 
-  function update(dt, paused) {
+  // covered — מסך מעבר אטום: כמו השהיה, אבל השמע ממשיך להתעדכן (הרדיו לא נקטע בכניסה לקניון)
+  function update(dt, paused, covered = false) {
     updates++;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.update) continue;
-      if (paused && !e.impl.alwaysUpdate) continue;
+      if ((paused || (covered && e.id !== 'audio')) && !e.impl.alwaysUpdate) continue;
       const t0 = timing ? now() : 0;
       try {
         if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
@@ -203,15 +204,16 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   }
 
   // קודם כל המערכות הרגילות, ואחריהן ה"מאוחרות" (late — render), בשני מעברים על אותו מערך
-  function frame(alpha, real) {
+  // onlyAlways — מסך מעבר אטום (engine.covered): רק מערכות שתמיד רצות (שמע, ממשק)
+  function frame(alpha, real, onlyAlways = false) {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (!e.impl || e.switching || !e.impl.frame || e.impl.late) continue;
+      if (!e.impl || e.switching || !e.impl.frame || e.impl.late || (onlyAlways && !e.impl.alwaysUpdate && e.id !== 'audio')) continue;
       runFrame(e, alpha, real);
     }
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (!e.impl || e.switching || !e.impl.frame || !e.impl.late) continue;
+      if (!e.impl || e.switching || !e.impl.frame || !e.impl.late || (onlyAlways && !e.impl.alwaysUpdate && e.id !== 'audio')) continue;
       runFrame(e, alpha, real);
     }
   }

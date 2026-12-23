@@ -1,24 +1,26 @@
-// פנים של עסקים בעיר: ליד הדלת של כל חנות עם מותג (city/shops.js) — "F — להיכנס ל…". בפנים: חדר אמיתי (rooms/*.js), המצלמה מאחורי יוסף,
+// פנים של עסקים בעיר: לכל חנות עם מותג (city/shops.js) נכנסים ויוצאים בהליכה דרך הדלת. בפנים: חדר אמיתי (rooms/*.js), המצלמה מאחורי יוסף,
 // מוכר שפונה אליך ומדבר, קונים, תפריט קנייה עם המלאי והמחירים של המשחק הקודם, ויציאה חזרה לרחוב.
 // החיבור: שורה אחת ב-city/index.js (withInside), ו-city.api.inside() לבדיקות. הבנייה במנות (compose.js · run) — בלי קיפאון.
 import * as THREE from 'three';
-import { compose, run, insideMats } from './compose.js';
+import { compose, insideMats } from './compose.js';
 import { setBrands, loadLogos, deep, accent, brandMeta, shopSign, menuBoard, text } from './labels.js';
 import { shell } from './shell.js';
 import { ROOMS } from './rooms/index.js';
 import { CATALOG, entryOf } from './catalog.js';
 import { createWalker } from './walker.js';
-import { createCrowd } from './crowd.js';
+import { crowdSteps } from './crowd.js';
 import { createDoors } from './doors.js';
-import { walkDoor, createStreetDoor, quickFade } from './doorway.js';
+import { createStreetDoor } from './doorway.js';
+import { walkDoor } from '../../../core/walkdoor.js';
+import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
 import { nightFactor } from './material.js';
 import { skyColors } from '../airport/terminal/outside.js';
-import { showOverlay } from '../airport/terminal/overlay.js';
+import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const INSIDE_LAYER = 8;
 const POOL = { high: { seller: 2, pax: 6, kid: 2 }, low: { seller: 2, pax: 5, kid: 2 } };
-const DOOR_R = 5, NEAR_R = 26, PREP_R = 13, PAGE = 7, MIN_SHOW = 700;
+const NEAR_R = 26, PAGE = 7, MIN_SHOW = 450;
 
 export function createInside({ env, ctx, shops }) {
   setBrands(env.brands || null);
@@ -31,7 +33,7 @@ export function createInside({ env, ctx, shops }) {
   function hint(h) { const k = h ? h.text + (h.sub || '') : ''; if (k === hintKey) return; hintKey = k; call('ui', 'prompt', h || null); }
 
   // ---------- הדלתות בעיר ----------
-  let DOORS = null, near = null, tick = 0, WD = null, SD = null, prep = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים, prep — חדר שנבנה מראש
+  let DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
   function doors() {
     if (DOORS) return DOORS;
     const list = shops() || []; if (!list.length) return [];
@@ -41,34 +43,36 @@ export function createInside({ env, ctx, shops }) {
   }
   const _p = {};
   const doorY = (d) => (env.H ? env.H(d.x - d.nx * 1.1, d.z - d.nz * 1.1) : 0);
+  // בניין שיש לו פנים בערכה של המבנים הגדולים (city/rooms, מכונות 62–64) — הדלת שלו קודמת, לא פותחים שם חנות
+  let TAKEN = null;
+  const taken = (d) => { if (!TAKEN) { TAKEN = []; try { const R = api('city').rooms && api('city').rooms(); const L = R && (R.doors ? R.doors() : []); for (const q of L || []) if (Number.isFinite(q.x)) TAKEN.push(q); } catch { /* */ } } return TAKEN.some((q) => Math.hypot(q.x - d.x, q.z - d.z) < 14); };
   function stepOut(dt) {
     const Pl = api('player'), p = Pl && (Pl.positionInto ? Pl.positionInto(_p) : Pl.position && Pl.position()); if (!p) return;
     const foot = call('player', 'mode') === 'foot';
-    if (WD) { WD.step(dt, { x: p.x, z: p.z, y: p.y, heading: p.heading, foot, mode: foot ? 'foot' : 'drive', kmh: p.kmh || 0 }); if (SD) SD.open(WD.amount || 0); if (state !== 'out') return; }
+    if (near) {
+      const d = Math.hypot(near.x - p.x, near.z - p.z);
+      if (foot) loader(near.brand).approach(d); // מתחיל לבנות ברקע כשמתקרבים ברגל
+      WD.step(dt, { x: p.x, z: p.z, foot }); SD.open(WD.amount); if (state !== 'out') return;
+    }
     if (++tick % 8) return;
-    let best = null; const R = walkDoor ? NEAR_R : DOOR_R * 1.35; let bd = R * R;
-    for (const d of doors()) { const q = (d.x - p.x) ** 2 + (d.z - p.z) ** 2; if (q < bd) { bd = q; best = d; } }
-    if (best && foot && bd < PREP_R * PREP_R && walkDoor) prepare(best);
+    let best = null, bd = NEAR_R * NEAR_R;
+    if (foot || Math.abs(p.kmh || 0) < 25) for (const d of doors()) { const q = (d.x - p.x) ** 2 + (d.z - p.z) ** 2; if (q < bd && !taken(d)) { bd = q; best = d; } }
     if (best === near) return;
     leaveDoor(); near = best; if (!best) return;
-    if (walkDoor) {
-      if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
-      SD.show(best, doorY(best));
-      WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 1.0, best.z - best.nz * 1.0], out: [best.nx, best.nz], halfW: 0.95, y: doorY(best), side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), preload: () => {}, go: () => enter(best) });
-      return;
-    }
-    call('ui', 'addPlace', { id: 'inside', name: 'להיכנס — ' + best.name, sub: '', x: best.x, z: best.z, r: DOOR_R, when: () => state === 'out' && (foot || Math.abs((Pl.position() || {}).kmh || 0) < 6), open: () => { enter(best); return true; } });
+    const y = doorY(best);
+    if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
+    SD.show(best, y);
+    // הסף: 0.6 מ' לפני החזית (השחקן נעצר בקיר כ-0.4 מ' ממנה)
+    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.5, best.z - best.nz * 0.5], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
-  function leaveDoor() { if (WD) { try { WD.dispose(); } catch { /* */ } WD = null; } if (SD) SD.hide(); if (!walkDoor) call('ui', 'removePlace', 'inside'); near = null; }
-  // בנייה מראש כשמתקרבים ברגל: 1.5 מ"ש בכל פריים, כך שהכניסה עצמה מיידית
-  function prepare(d) {
-    if (prep && prep.d === d) return;
-    dropPrep(); const E = entryOf(d.brand), def = ROOMS[E.room], q = { d, C: null, speed: 1.5 };
-    prep = q;
-    q.done = loadLogos().then(() => run(plan(d, E, def, E.name || d.name), () => q.speed)).then((C) => { q.C = C; if (q.dead) C.dispose(); return C; });
-    q.done.catch((e) => { ctx.warn('העסק: ' + (e && e.message)); if (prep === q) prep = null; });
+  function leaveDoor() { if (near) loader(near.brand).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
+  // טעינה אחת לכל מותג (core/interior_loader.js): נבנה ברקע ליד הדלת, ונשאר בזיכרון לביקור הבא — גם בסניף אחר
+  const LOADERS = new Map();
+  function loader(brand) {
+    let L = LOADERS.get(brand);
+    if (!L) LOADERS.set(brand, L = createInteriorLoader(ctx, { id: 'shop:' + brand, build: (S) => build(S, brand), drop, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') }));
+    return L;
   }
-  function dropPrep() { if (!prep) return; if (prep.C) prep.C.dispose(); else prep.dead = true; prep = null; }
 
   // ---------- כניסה ----------
   /** where — דלת בעיר (אובייקט), או מותג/חדר (לבדיקות ולקפיצה) */
@@ -81,67 +85,79 @@ export function createInside({ env, ctx, shops }) {
     const name = E.name || d.name || (brandMeta(d.brand) || {}).name || d.brand;
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     call('player', 'setControlEnabled', false);
-    const dc = deep(d.brand, '#23404f');
-    const ready = prep && prep.d === d, ov = ready ? quickFade() : showOverlay(name, E.say || 'נכנסים…', 0.15, { row: [], icon: '🚪', bg: `radial-gradient(ellipse at 50% 40%,${dc} 0%,#0b0f14 100%)` });
-    const t0 = performance.now();
-    try { T = await build(d, E, def, name, ov); } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); dispose(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
-    T.ms.total = Math.round(performance.now() - t0);
+    const dc = deep(d.brand, '#23404f'), L = loader(d.brand);
+    const ov = showOverlay(name, E.say || 'נכנסים…', 0.15, { quick: L.ready() && !ctx.sync, engine: ctx.engine, row: [], icon: '🚪', bg: `radial-gradient(ellipse at 50% 40%,${dc} 0%,#0b0f14 100%)` });
+    const t0 = performance.now(); leaveDoor();
+    try {
+      const V = await L.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
+      if (!V.fresh) V.crowd.attach(); V.fresh = false; V.C.bind();
+      T = Object.assign(V, place(d), { d, E, def, name, L, out: null }); T.actions = actions(V.C.K, E, name, d);
+      T.group.position.set(T.O.x, T.O.y, T.O.z); T.group.rotation.y = Math.atan2(-T.u[1], T.u[0]); T.group.updateMatrixWorld(true);
+      call('render', 'add', T.group);
+    } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); T = null; L.release(); L.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
+    T.ms.enter = Math.round(performance.now() - t0);
     call('render', 'setInterior', INSIDE_LAYER);
     const cam = call('render', 'camera'); if (cam) { T.near = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
-    T.walker.place(def.doorX || 0, 0.9, Math.PI);
+    T.walker.place(def.doorX || 0, 1.35, Math.PI);
     T.view = createInteriorView(ctx, {
       toWorld: (x, y, z, out) => { const w = T.toWorld(x, z); return out.set(w.x, T.O.y + y, w.z); },
       heading: (yaw) => { const lx = Math.sin(yaw), lz = -Math.cos(yaw); return Math.atan2(lx * T.u[0] + lz * T.v[0], -(lx * T.u[1] + lz * T.v[1])); },
       block: (x, z, y) => T.walker.camBlocked(x, z, 0.2, y), ceiling: () => def.H - 0.05, layer: INSIDE_LAYER,
     });
-    leaveDoor();
-    if (walkDoor) T.out = walkDoor(ctx, { id: 'shop-exit', name, at: [def.doorX || 0, 0], out: [0, -1], halfW: 0.95, y: 0, side: 'exit', open: () => true, go: () => exit() });
+    T.out = walkDoor(ctx, { id: 'shop-exit', name, at: [def.doorX || 0, 0.12], out: [0, -1], halfW: 0.9, side: 'exit', go: () => exit({ smooth: true }) });
     T.crowd.place(0, 1); state = 'in'; said = false; sayT = 0; frameIn(0);
-    ov.close(ready ? 60 : Math.max(0, MIN_SHOW - (performance.now() - t0)));
-    ctx.emit('inside:entered', { brand: d.brand, name, ms: T.ms.total });
+    ov.uncover(); await settled(ctx);
+    ov.close(Math.max(0, MIN_SHOW - (performance.now() - t0)));
+    ctx.emit('inside:entered', { brand: d.brand, name, ms: T.ms.enter });
     return true;
   }
-  // החדר עצמו: גאומטריה, אור ושלטים (generator — נבנה במנות)
-  const plan = (d, E, def, name) => compose({ bounds: { x0: -def.W / 2 - 0.4, x1: def.W / 2 + 0.4, z0: -0.4, z1: def.D + 0.4 }, px: 0.045, labels: [1024, 1024], cap: 26000 }, (K) => {
-    const id = d.brand;
-    K.label('brand', 768, 144, (g, w, h) => shopSign(g, id, w, h, name)); K.label('menu', 512, 440, (g, w, h) => menuBoard(g, w, h, E.items, { title: 'מחירון', ac: accent(id) }));
-    K.label('welcome', 512, 110, (g, w, h) => { g.fillStyle = dcOf(id); g.fillRect(0, 0, w, h); text(g, 'ברוכים הבאים', w / 2, h / 2, w - 40, 64, '#fff', 'center', 800); });
-    K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); def.build(K, { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true }); });
-  });
-  async function build(d, E, def, name, ov) {
-    const logos = loadLogos();
-    // איפה החדר עומד בעולם: בתוך הבניין (מאחורי הדלת), בגובה הרצפה. v — פנימה
-    const o0 = d.x != null ? d : { x: 0, z: 0, nx: 0, nz: -1 };
-    const v = [-o0.nx, -o0.nz], u = [v[1], -v[0]], O = { x: o0.x - o0.nx * 1.1, z: o0.z - o0.nz * 1.1, y: 0 }; O.y = (env.H ? env.H(O.x, O.z) : 0) + 0.05;
-    const toWorld = (x, z) => ({ x: O.x + x * u[0] + z * v[0], z: O.z + x * u[1] + z * v[1] });
-    await logos; ov.progress(0.25);
-    let C = null;
-    if (prep && prep.d === d) { prep.speed = 12; const q = prep; C = await q.done; prep = null; }
-    if (!C) C = await run(plan(d, E, def, name), 12);
-    ov.progress(0.6); const cpu = run.last;
-    const group = new THREE.Group(); group.name = 'inside-shop'; group.position.set(O.x, O.y, O.z); group.rotation.y = Math.atan2(-u[1], u[0]);
+  // איפה החדר עומד בעולם: בתוך הבניין (מאחורי הדלת), בגובה הרצפה. v — פנימה
+  function place(d) {
+    const o = d.x != null ? d : { x: 0, z: 0, nx: 0, nz: -1 }, v = [-o.nx, -o.nz], u = [v[1], -v[0]], O = { x: o.x - o.nx * 1.1, z: o.z - o.nz * 1.1, y: 0 }; O.y = (env.H ? env.H(O.x, O.z) : 0) + 0.05;
+    return { O, u, v, toWorld: (x, z) => ({ x: O.x + x * u[0] + z * v[0], z: O.z + x * u[1] + z * v[1] }) };
+  }
+  // הבנייה בצעדים (yield — נשימה). תלויה רק במותג, לא בסניף
+  function* build(S, id) {
+    const E = entryOf(id), def = ROOMS[E.room], name = E.name || (brandMeta(id) || {}).name || id, tA = performance.now(), logos = loadLogos();
+    yield S.CLOSE; yield logos; S.label('חדר');
+    const C = yield* compose({ bounds: { x0: -def.W / 2 - 0.4, x1: def.W / 2 + 0.4, z0: -0.4, z1: def.D + 0.4 }, px: 0.045, labels: [1024, 1024], cap: 26000 }, (K) => {
+      K.label('brand', 768, 144, (g, w, h) => shopSign(g, id, w, h, name)); K.label('menu', 512, 440, (g, w, h) => menuBoard(g, w, h, E.items, { title: 'מחירון', ac: accent(id) }));
+      K.label('welcome', 512, 110, (g, w, h) => { g.fillStyle = dcOf(id); g.fillRect(0, 0, w, h); text(g, 'ברוכים הבאים', w / 2, h / 2, w - 40, 64, '#fff', 'center', 800); });
+      K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); def.build(K, { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true }); });
+    });
+    yield 0.5; S.label('הרכבה');
+    const group = new THREE.Group(); group.name = 'inside-shop';
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x8a7458, 1.5), sun = new THREE.DirectionalLight(0xffe2ba, 1.1); sun.position.set(-3, 6, -4); sun.target.position.set(0, 0, def.D * 0.5);
     const M = insideMats(), drs = createDoors(C.K.doors, M.glass);
     group.add(C.main, C.glass, ...drs.meshes, hemi, sun, sun.target);
-    const crowd = await createCrowd(group, C.K.spots, { quality: call('render', 'quality') === 'low' ? 'low' : 'high', layer: INSIDE_LAYER, pool: POOL, workerRole: 'seller' });
-    ov.progress(0.9);
+    const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: { x0: -def.W / 2, x1: def.W / 2, z0: -1.6, z1: def.D } }] });
+    yield; S.label('דמויות');
+    const crowd = yield* crowdSteps(S, group, C.K.spots, { quality: call('render', 'quality') === 'low' ? 'low' : 'high', layer: INSIDE_LAYER, pool: POOL, workerRole: 'seller', eager: 4 });
+    yield 0.8;
     group.traverse((q) => { q.layers.set(INSIDE_LAYER); if (q.isMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; q.userData.tcShadowSet = true; } });
-    call('render', 'add', group); group.updateMatrixWorld(true); C.bind();
-    const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: { x0: -def.W / 2, x1: def.W / 2, z0: walkDoor ? -1.6 : -0.1, z1: def.D } }] });
-    return { d, E, def, name, C, group, crowd, doors: drs, walker, hemi, sun, O, u, v, toWorld, ms: { ...C.ms, cpu: Math.round(cpu.cpu), slice: Math.round(cpu.max) }, actions: actions(C.K, E, def, name, d) };
+    group.updateMatrixWorld(true); yield; S.label('כרטיס');
+    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx);
+    yield* S.warm(group, { layer: INSIDE_LAYER });
+    return { C, group, crowd, doors: drs, walker, hemi, sun, fresh: true, ms: { ...C.ms, total: Math.round(performance.now() - tA) } };
   }
   const dcOf = (id) => deep(id, '#23404f');
-  function dispose() { if (!T) return; if (T.out) { try { T.out.dispose(); } catch { /* */ } } if (T.view) T.view.release(); try { T.crowd.detach(); } catch { /* */ } call('render', 'remove', T.group); T.doors.dispose(); T.C.dispose(); T = null; }
-  function exit() {
+  function drop(V) { try { V.crowd.dispose(); } catch { /* */ } V.doors.dispose(); V.C.dispose(); }
+  // smooth — דרך הדלת: קודם המעבר נסגר ואז מחליפים מקום; בלי — מיד (קפיצה במפה, משימה)
+  function exit({ smooth = false } = {}) {
     if (state !== 'in') return false;
     state = 'exiting'; hint(null); closeMenu();
-    const ov = quickFade();
+    const ov = showOverlay(T.name, 'להתראות!', 0.5, { quick: !ctx.sync, engine: ctx.engine, row: [], icon: '🚪' });
+    if (smooth && !ctx.sync) ov.shown.then(() => { if (state === 'exiting') swapOut(ov); }); else swapOut(ov);
+    return true;
+  }
+  function swapOut(ov) {
     call('render', 'setInterior', 0); call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera'); if (cam && T.near != null) { cam.near = T.near; cam.updateProjectionMatrix(); }
-    const d = T.d, back = d.x != null ? d : null; dispose();
-    if (back) call('player', 'teleport', back.x + back.nx * 0.2, back.z + back.nz * 0.2, Math.atan2(back.nx, -back.nz));
-    call('player', 'setControlEnabled', true); state = 'out'; ov.close(120); ctx.emit('inside:exited', {});
-    return true;
+    const d = T.d, V = T; T = null;
+    if (V.out) V.out.dispose(); if (V.view) { V.view.release(); V.view = null; } V.crowd.detach(); call('render', 'remove', V.group); V.L.release();
+    if (d.x != null) call('player', 'teleport', d.x + d.nx * 0.7, d.z + d.nz * 0.7, Math.atan2(d.nx, -d.nz)); // 1.2 מ' מעבר לסף, בכיוון ההליכה
+    call('player', 'setControlEnabled', true); state = 'out'; ov.close(200); ctx.emit('inside:exited', {});
   }
 
   // ---------- פעולות ----------
@@ -155,8 +171,8 @@ export function createInside({ env, ctx, shops }) {
     taxi: () => ({ label: 'לבדוק עבודות נהג', run: () => call('ui', 'openPhone', 'jobs') }),
     night: () => ({ label: 'חדר ללילה · ₪120', run: () => { if (call('economy', 'spend', 120, 'hotel:night')) { const h = tod(); skip((h < 7 ? 7 - h : 31 - h) * 60, 'בוקר טוב! ישנת מצוין במלון'); } else toast('אין מספיק כסף — חדר עולה ₪120', 'coin'); } }),
   };
-  function actions(K, E, def, name, d) {
-    const A = walkDoor ? [] : [{ id: 'exit', x: def.doorX || 0, z: 0.5, r: 1.35, text: 'לצאת לרחוב', exit: true }]; // עם walkdoor יוצאים פשוט בהליכה
+  function actions(K, E, name, d) {
+    const A = [];
     for (const s of K.services) A.push({ id: s.id, x: s.x, z: s.z, r: s.r, text: E.service ? `${name} — לבחור` : `לקנות — ${name}`, menu: (page = 0) => shopMenu(E, name, d, page) });
     return A;
   }
@@ -180,13 +196,13 @@ export function createInside({ env, ctx, shops }) {
     W.step((I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0), 0, I.down('boost') ? 1 : 0, ((I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0)) * 2.2 * dt, dt);
     T.crowd.update(dt, st.x, st.z, Math.sin(st.yaw), -Math.cos(st.yaw));
     who.length = 0; who.push(st); T.doors.update(dt, who);
-    if (T.out) { T.out.step(dt, { x: st.x, z: st.z, y: 0, heading: st.yaw, foot: true, mode: 'foot', kmh: st.speed * 3.6 }); if (state !== 'in') return; }
+    T.out.step(dt, st); if (state !== 'in') return; // יוצאים בהליכה דרך הדלת
     sayT += dt; if (!said && sayT > 1.1) { said = true; if (T.E.say) toast(`המוכר: "${T.E.say}"`, 'chat', 4200); }
     if (menu) { hint(null); return; }
     const a = nearest(st.x, st.z);
     if (!a) { hint(null); return; }
-    hint({ keys: a.exit ? ['F', 'E'] : ['F'], text: a.text, sub: '' });
-    if (I.pressed('action') || (a.exit && I.pressed('use'))) { I.consume('action'); if (a.exit) { I.consume('use'); exit(); } else open(a.menu()); }
+    hint({ keys: ['F'], text: a.text, sub: '' });
+    if (I.pressed('action')) { I.consume('action'); open(a.menu()); }
   }
   function frameIn(dt) {
     const M = insideMats(), U = M.U, nf = nightFactor(tod()), c = skyColors(tod());

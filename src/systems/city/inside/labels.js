@@ -30,6 +30,7 @@ export function plate(g, w, h, main, sub, bg = '#1d2b36', fg = '#ffffff', ac = '
 }
 /** מחירון: [[שם, מחיר]…] על לוח כהה (או גיר) */
 export function menuBoard(g, w, h, items, o = {}) {
+  { const n = parseInt(String(o.ac || '').slice(1), 16) || 0; if (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 < 130) o = { ...o, ac: '#f2c230' }; } // צבע מותג כהה — לא קריא על הלוח
   g.fillStyle = o.bg || '#15181c'; g.fillRect(0, 0, w, h);
   g.strokeStyle = o.frame || '#8a5a30'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
   let y = 24;

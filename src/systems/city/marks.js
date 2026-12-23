@@ -10,7 +10,6 @@ export const EXTRA = {
   bakery: { id: 'bakery', name: 'המאפייה', kind: 'מאפייה', type: 'bakery', group: 'city', src: 'g7', mark: 'bread', colors: { deep: '#7a4522', accent: '#ffdc9c', light: '#fff4dc' }, parts: {} },
   toys: { id: 'toys', name: 'עולם הצעצועים', kind: 'צעצועים', type: 'toys', group: 'city', src: 'g7', mark: 'blocks', colors: { deep: '#c4452a', accent: '#ffd95a', light: '#fffbe8' }, parts: {} },
   judaica: { id: 'judaica', name: 'יודאיקה טורבו', kind: 'תשמישי קדושה', type: 'judaica', group: 'city', src: 'g7', mark: 'cup', colors: { deep: '#1f2a4a', accent: '#e0bd62', light: '#f7efd8' }, parts: {} },
-  garage: { id: 'garage', name: 'מוסך השכונה', kind: 'מוסך', type: 'garage', group: 'city', src: 'g7', mark: 'wrench', colors: { deep: '#24323c', accent: '#f08a24', light: '#ffffff' }, parts: {} },
   taxi: { id: 'taxi', name: 'מוניות טורבו', kind: 'תחנת מוניות', type: 'taxi', group: 'city', src: 'g7', mark: 'taxi', colors: { deep: '#1b1b1d', accent: '#ffc928', light: '#fff6d0' }, parts: {} },
 };
 
@@ -44,8 +43,6 @@ function mark(g, m, col) {
     B(); g.rect(-9, 0, 8.5, 8.5); g.rect(0.7, 0, 8.5, 8.5); g.rect(-4.2, -9.2, 8.5, 8.5); g.fill();
   } else if (m === 'cup') {
     B(); g.moveTo(-7, -9); g.lineTo(7, -9); g.quadraticCurveTo(6.5, 1, 1.2, 2.5); g.lineTo(1.2, 6.5); g.lineTo(5.5, 9); g.lineTo(-5.5, 9); g.lineTo(-1.2, 6.5); g.lineTo(-1.2, 2.5); g.quadraticCurveTo(-6.5, 1, -7, -9); g.fill();
-  } else if (m === 'wrench') {
-    g.lineWidth = 4; B(); g.moveTo(-6, 7); g.lineTo(3, -2); g.stroke(); g.lineWidth = 3.4; B(); g.arc(5.2, -4.4, 4, 0.2 * PI, 1.35 * PI); g.stroke();
   } else if (m === 'taxi') {
     B(); g.moveTo(-10, 5); g.lineTo(-10, 0); g.lineTo(-6, -1); g.lineTo(-3.5, -6); g.lineTo(4.5, -6); g.lineTo(7, -1); g.lineTo(10, 0); g.lineTo(10, 5); g.closePath(); g.fill(); B(); g.rect(-2.5, -9.5, 6, 2.6); g.fill(); B(); g.arc(-5.5, 6, 2.6, 0, 2 * PI); g.arc(5.8, 6, 2.6, 0, 2 * PI); g.fill();
   }

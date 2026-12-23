@@ -137,15 +137,14 @@ export function createGeo(cap = 60000) {
     pt: (x, z) => [T.x + x * T.c + z * T.s, T.z - x * T.s + z * T.c],
     rot: () => T.r, y0: () => T.y,
     get tris() { return ni / 3; }, get verts() { return nv; },
-    build() {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, nv * 3), 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(N.slice(0, nv * 4), 4, true));
-      g.setAttribute('color', new THREE.BufferAttribute(C.slice(0, nv * 4), 4, true));
-      g.setAttribute('aK', new THREE.BufferAttribute(KA.slice(0, nv * 4), 4, false));
-      g.setAttribute('uv', new THREE.BufferAttribute(UV.slice(0, nv * 2), 2, true));
-      g.setIndex(new THREE.BufferAttribute(nv < 65536 ? new Uint16Array(I.subarray(0, ni)) : I.slice(0, ni), 1));
-      g.computeBoundingBox(); g.computeBoundingSphere();
+    build() { const it = this.buildSteps(); let r; do r = it.next(); while (!r.done); return r.value; },
+    // בצעדים: כל מאגר — צעד (רשת גדולה: מיליוני מספרים). תיבת הגבול — מתוך סריקה אחת
+    * buildSteps() {
+      const g = new THREE.BufferGeometry(), A = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a.slice(0, nv * k), k, norm));
+      A('position', P, 3, false); yield; A('normal', N, 4, true); A('color', C, 4, true); yield; A('aK', KA, 4, false); A('uv', UV, 2, true); yield;
+      g.setIndex(new THREE.BufferAttribute(nv < 65536 ? new Uint16Array(I.subarray(0, ni)) : I.slice(0, ni), 1)); yield;
+      const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < nv * 3; i++) { const k = i % 3, q = P[i]; if (q < a[k]) a[k] = q; if (q > b[k]) b[k] = q; }
+      g.boundingBox = new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
       return g;
     },
   };

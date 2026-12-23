@@ -1,10 +1,11 @@
 // פנים — האנשים: הדמויות של הטרמינל (terminal/people.js — מאגר אחד שנשמר בין כניסות; גברים, בחורים וילדים בלבד), ומעליהן "מה הוא עושה":
 // מוכר שפונה ללקוח ומסביר, קונה שבוחן מדף, מתייעץ, מחכה בתור ומסתכל בשעון, אוכל, מנופף. וגם כתמי צל מתחת לרגליים (קריאת ציור אחת).
 import * as THREE from 'three';
-import { createPeople } from '../airport/terminal/people.js';
+import { peopleSteps } from '../airport/terminal/people.js';
 
-export async function createCrowd(group, spots, opts) {
-  const P = await createPeople(group, spots, opts);
+/** בצעדים (core/interior_loader.js): attach() בכניסה, detach() ביציאה, dispose() כשהמקום משתחרר מהזיכרון */
+export function* crowdSteps(S, group, spots, opts) {
+  const P = yield* peopleSteps(S, group, spots, opts);
   // כתמי הצל: ריבועים על הרצפה (מופעים), לכל האנשים ולשחקן
   const N = 48;
   const mat = new THREE.ShaderMaterial({
@@ -50,6 +51,7 @@ export async function createCrowd(group, spots, opts) {
       for (const p of P.people) if (p.holder.visible) put(p.x, p.y, p.z, p.state === 'sit' ? 1.15 : p.role === 'kid' ? 0.8 : 1.0);
       blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
     },
-    detach() { for (const p of P.people) { p.anim.talk(false); p.anim.wave(false); p.anim.point(false); p.anim.setLook(0, 0); p.actSpot = null; p.anim.setSeat('chair'); } P.detach(); group.remove(blobs); geo.dispose(); mat.dispose(); blobs.dispose(); },
+    detach() { for (const p of P.people) { p.anim.talk(false); p.anim.wave(false); p.anim.point(false); p.anim.setLook(0, 0); p.actSpot = null; p.anim.setSeat('chair'); } P.detach(); },
+    dispose() { this.detach(); group.remove(blobs); geo.dispose(); mat.dispose(); blobs.dispose(); },
   };
 }
