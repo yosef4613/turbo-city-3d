@@ -605,6 +605,13 @@ const alley_chase = {
       let best = null, bd = 40;
       for (let k = 0; k <= P.total; k += 5) { const q = pointAlong(P.pts, k), d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(k - s0) * 0.02; if (d < bd) { bd = d; best = k; } }
       if (best != null) s0 = Math.min(P.total - 5, best + 60);
+      else {
+        // יוסף לא על המסלול ("נסה שוב" מחזיר לתחילת השלב, או שחולץ מהמים): האפור היה מתחיל מאות מטרים ממנו, והמשימה נכשלה
+        // שוב תוך 9 שניות. ממשיכים מאותו מקום במרדף — יוסף על הדרך, 55 מ' מאחוריו
+        const a = pointAlong(P.pts, Math.max(0, s0 - 55));
+        if (Math.hypot(a.x - p.x, a.z - p.z) > 60) E.travelTo({ x: a.x, z: a.z, heading: a.heading });
+        s0 = Math.min(P.total - 5, Math.max(0, s0 - 55) + 60);
+      }
     }
     const q = pointAlong(P.pts, s0);
     M.greyVid = null;
