@@ -12,7 +12,7 @@ import { makeShape, stations, loft, surf, meshField } from './body.js';
 import { buildWheel } from './mesh_wheel.js';
 import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
-import { liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
+import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 import { buildMoto } from './mesh_moto.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
@@ -263,6 +263,7 @@ function buildLevel(info, level) {
     for (const k of Object.keys(sub)) B[k].append(sub[k]);
     S = full;
     if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
+    truckSigns(info, B, level);
   } else {
     S = makeShape(dm, ds, info.kind);
     const lay = doorLayout(S, info);

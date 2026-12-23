@@ -450,6 +450,20 @@ const X3 = {
 };
 Object.assign(T, X, W2, X3);
 
+// ---- r4-gfx: צי טורבו (בקשת הבעלים: "משאיות עם הלוגו — זו ההצלחה של השחקן") — גופים קיימים, בצהוב ושחור של טורבו ועם הלוגו
+// (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js
+{
+  const Y = '#F5B700', noF = (d, ...x) => ({ ...d, feat: (d.feat || []).filter((f) => !x.includes(f)) });
+  Object.assign(T, {
+    turbotruck: { ...T.truck, q: 'TB-TR-01', name: 'משאית טורבו', cat: 'heavy', colors: [Y], livery: 'turbo' },
+    turbotow: { ...T.tow, q: 'TB-TW-01', name: 'גרר טורבו', cat: 'heavy', colors: [Y], livery: 'turbo' },
+    turbovan: { ...T.cargovan, q: 'TB-VN-01', name: 'ואן טורבו', cat: 'work', colors: [Y], livery: 'turbo' },
+    turbopickup: { ...T.workpickup, q: 'TB-PK-01', name: 'טנדר טורבו', cat: 'work', colors: [Y], livery: 'turbo' },
+    turbobus: { ...T.longvan, q: 'TB-MB-01', name: 'אוטובוסון טורבו', cat: 'work', seats: 8, colors: [Y], livery: 'turbo', ds: { ...noF(T.longvan.ds, 'vanBox'), doors: 4 } },
+  });
+}
+export const FLEET = ['turbotruck', 'turbotow', 'turbovan', 'turbopickup', 'turbobus'];
+
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
 // הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;
 // ht/tt — הקצה העליון, hh/th — הגובה, hx0/hx1, tx0/tx1 — הקצוות; ind — איתות עגול נפרד [x, y, r]; gw/gy0/gy1 — הגריל; pf/pr — הלוחיות

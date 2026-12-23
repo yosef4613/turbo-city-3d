@@ -819,6 +819,7 @@ export function liveryBands(S, info) {
   if (lv === 'deliv') return [at(b - 0.15, b - 0.02, '#E06A1A'), at(gc + 0.3, gc + 0.38, '#E06A1A')];
   if (lv === 'svc') return [at(gc + 0.3, gc + 0.46, '#f5c400', 2), at(b - 0.09, b - 0.02, '#f5c400')];
   if (lv === 'maint') return [at(b - 0.31, b - 0.21, '#f4f6f8'), at(b - 0.38, b - 0.34, '#f4f6f8')];
+  if (lv === 'turbo') return [at(gc - 0.1, info.kind === 'truck' ? gc + 0.34 : gc + 0.2, '#15171b'), at(b - 0.13, b - 0.03, '#15171b'), at(b - 0.17, b - 0.15, '#f1f1ee')];
   return [];
 }
 // כיתוב על הדלתות / הצד — תא באטלס הלוחיות, ברשת הפנסים (בלי חומר ובלי קריאת ציור)
@@ -833,6 +834,11 @@ function decals(S, info, B, sf, coarse) {
   if (lv === 'taxi') put('taxi', mid + 0.1, b - 0.45, 0.56, 0.15);
   if (lv === 'deliv') put('deliv', L * 0.62, b - 0.4, 0.9, 0.2);
   if (lv === 'svc') put('svc', L * 0.62, b - 0.36, 0.9, 0.2);
+  if (lv === 'turbo' && info.kind === 'car') {
+    if (info.id === 'turbopickup') put('turbo', mid + 0.05, b - 0.62, 0.82, 0.41);
+    else if (info.id === 'turbobus') put('turbo', L * 0.6, dm.gc + 0.22, 1.16, b - dm.gc - 0.4);
+    else put('turbo', L * 0.64, b - 0.42, 1.9, 0.95);
+  }
   if (lv === 'maint') put('maint', mid + 0.1, b - 0.55, 0.62, 0.15);
 }
 
@@ -953,6 +959,22 @@ export function lodTrim(S, info, B, glows, level) {
     patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
     if (!info.cabOnly) { const ry = LP.plateR; patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }
   }
+}
+// שלטי טורבו על התיבה של המשאית (צדדים ואחור) / על דלתות הגרר — באטלס הלוחיות
+export function truckSigns(info, B, level) {
+  if (info.livery !== 'turbo') return;
+  const dm = info.d, L = dm.L, feat = new Set(info.ds.feat || []), at = { c: [1, 1, 1], mr: [0, 0.4], g: 10 };
+  const z0 = dm.hood + dm.ws + dm.roof + 0.1 - L / 2 + 0.08, z1 = L / 2 - 0.02;
+  const side = (name, zc, y0, w, h, x) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * x, y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, at, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
+  if (feat.has('cargoBox')) {
+    const top = dm.box || 3.2, bot = dm.gc + 0.62, h = Math.min((top - bot) * 0.8, (z1 - z0) * 0.46), w = h * 2, yc = (top + bot) / 2 - h / 2;
+    side('turbo', (z0 + z1) / 2, yc, w, h, dm.W / 2 + 0.03);
+    patch(B.lights, (u, v) => [(u - 0.5) * dm.W * 0.84, yc + h * 0.1 + v * dm.W * 0.42, z1 + 0.05], 1, 1, 0.001, at, [0, 0, 1], (u, v) => decalUV('turboRear', u, v));
+  } else {
+    // גרר: שלט על מגן הראש שמאחורי הקבינה, משני הצדדים של המשטח
+    side('turbo', (z0 + z1) / 2, dm.gc + 0.45, 1.0, 0.5, dm.W / 2 + 0.012);
+  }
+  void level;
 }
 // ---------- משאיות: שלדה, תיבה / משטח / סולם, פנסים אחוריים ----------
 export function truckBack(S, info, B, glows) {
