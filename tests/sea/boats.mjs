@@ -24,7 +24,7 @@ if (only.includes('rules')) {
   ok('10 דגמים, 2,600–58,000 ₪', MODELS.length === 10 && Math.min(...MODELS.map((m) => m.price)) === 2600 && Math.max(...MODELS.map((m) => m.price)) === 58000);
   const cnt = (c) => BERTHS.filter((b) => b.kind === 'mine' && b.cls === c).length;
   ok('10 מעגנים לפי גודל: 3 אופנועי ים, 3 עד 8 מ׳, 2 עד 12 מ׳, 2 יאכטות', cnt('jet') === 3 && cnt('small') === 3 && cnt('medium') === 2 && cnt('large') === 2);
-  ok('כל דגם נכנס למקום שלו (רוחב ועומק)', SHOW.every((b) => MOD[b.model].beam + 0.8 <= b.w && MOD[b.model].len + 0.9 <= b.d));
+  ok('כל דגם נכנס למקום שלו (רוחב ועומק)', SHOW.every((b) => MOD[b.model].beam + 0.8 <= b.w && MOD[b.model].len + 1.3 <= b.d));
   const got = []; for (let i = 0; i < 4; i++) got.push(S.buy('J-110', 0));
   ok('אופנוע ים רביעי — אין מקום, גם כשיש מקומות גדולים פנויים', got.slice(0, 3).every((r) => r.ok) && !got[3].ok, got[3].reason);
   const f = []; for (let i = 0; i < 8; i++) f.push(S.buy('M-600', 1));

@@ -11,9 +11,9 @@ export const GATE = { x: 934, z: 1050, heading: -Math.PI / 2 }; // הכניסה 
 export const DESK = { x: 917.6, z: 1050 };                      // דלפק המכירות של חנות הסירות
 export const FUEL = { x: 843.5, z: 1046, r: 11 };               // תחנת הדלק: סירה שעוצרת בטווח r
 export const FINGER = 0.7;                                      // רוחב אצבע (מ')
-export const GAP = 0.9;                                         // המרווח בין הירכתיים למזח
+export const GAP = 1.3;                                         // המרווח בין הירכתיים למזח (המנועים החיצוניים בולטים עד 1 מ')
 const W = { jet: 2.8, small: 4.4, medium: 5.6, large: 7.2 };    // רוחב המקום
-const D = { jet: 5, small: 9.6, medium: 13.2, large: 20 };    // עומק המקום (אורך האצבע 62%)
+const D = { jet: 5.4, small: 9.6, medium: 13.2, large: 20 };    // עומק המקום (אורך האצבע 62%)
 const EAST = 914;                                               // מכאן מערבה — המים עמוקים מספיק
 
 // side: ‎-1 צפון (שלך), 1 דרום (למכירה)
