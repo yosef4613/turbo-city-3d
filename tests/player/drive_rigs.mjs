@@ -20,7 +20,7 @@ fs.writeFileSync(mf, fs.readFileSync(mf, 'utf8').replace(/rider\((B\.shell|P), \
 const cf = path.join(D, 'src/systems/vehicles/mesh_cabin.js');
 fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('CABIN_RIG.set(info.id, {', 'CABIN_RIG.set(info.id, { roof: sp.roof, open, Lc: L, driverTop: rig.sh[1] + CROWN, driverD: rig.sh[2] + L / 2 - 0.02,'));
 const imp = (f) => import(pathToFileURL(path.join(D, 'src/systems/vehicles', f)).href);
-const { TYPES, mkInfo } = await imp('specs.js');
+const { TYPES, mkInfo, cabSeatD } = await imp('specs.js');
 const { buildCar } = await imp('mesh_car.js');
 const { CABIN_RIG } = await imp('mesh_cabin.js');
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -40,7 +40,7 @@ for (const t of TYPES) {
   const c = CABIN_RIG.get(t);
   if (!c) continue;
   // כמו vehicles.seat(): השורש
-  const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : (info.base || info.id) === 'tow' ? 1.5 : 1.0;
+  const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : cabSeatD(info);
   const big = info.kind !== 'car' || info.h > 2.2, y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1, z = d - info.len / 2, x = -info.w * 0.22;
   // משאית / גרר: הקבינה נבנית לבד ומוזזת לחזית הרכב (mesh_car.js, offZ)
   const oz = info.kind === 'truck' ? (info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L) / 2 : 0;
