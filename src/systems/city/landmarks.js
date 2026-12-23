@@ -75,6 +75,15 @@ export function* buildLandmarksSteps(world, env) {
       const wc = w.color ? col(w.color) : base, wb = w.bays || Math.max(1, Math.round(L / (w.bay || o.bay || 3)));
       const h0 = o.lobby ? o.lobby.h : 0;
       if (h0) wall(g, a, c, y0, y0 + h0, 0, h0, Math.max(1, Math.round(L / o.lobby.bay)), col(o.lobby.color), [o.lobby.kind, b.id + i, h0, o.lobby.ex]);
+      // o.vitrine — קומת הקרקע בקיר הרחוב פתוחה משני צידי הכניסה (vitrine); הקיר מתחיל מעליה, ונשאר שלם רק מאחורי שער הכניסה
+      if (o.vitrine && i === streetWall) {
+        const { h, half } = o.vitrine, at = (t) => [a[0] + ((c[0] - a[0]) * t) / L, a[1] + ((c[1] - a[1]) * t) / L], pr = [w.kind, b.id + i, w.flH || 3.6, w.ex || 0];
+        // שלושה קטעים: האמצעי רצוף מהקרקע עד הגג (גם הוא מסתיר את העיר שמאחור), ומעל החלונות — רק הקומה העליונה
+        const m0 = at(L / 2 - half), m1 = at(L / 2 + half), nb = (l) => Math.max(1, Math.round((wb * l) / L));
+        wall(g, a, m0, y0 + h, top, h, top - y0 - h, nb(L / 2 - half), wc, pr); wall(g, m1, c, y0 + h, top, h, top - y0 - h, nb(L / 2 - half), wc, pr);
+        wall(g, m0, m1, yb, y0, -(y0 - yb), 0, 1, mixCol(base, [0.3, 0.3, 0.3], 0.3), PL); wall(g, m0, m1, y0, top, 0, top - y0, nb(half * 2), wc, pr);
+        return;
+      }
       wall(g, a, c, y0 + h0, top, 0, top - y0 - h0, wb, wc, [w.kind, b.id + i, w.flH || 3.6, w.ex || 0]);
     });
     flatPoly(g, offsetRing(ring, -0.27), top, col(o.roof || '#C9C3B8'), [K.ROOF, b.id, 3, 0]);
@@ -176,6 +185,36 @@ export function* buildLandmarksSteps(world, env) {
     pane(F, s - w / 2 + 0.6, s + w / 2 - 0.6, out + 0.04, F.y0 + 0.05, F.y0 + h, o.glass || '#7FA3BC', [K.CURTAIN, 7 + Math.round(w), h * 0.62, o.ex == null ? 20 : o.ex], Math.max(2, Math.round((w - 1.2) / 1.7)));
     if (o.D !== 0) canopy(F, s - w / 2 - 0.8, s + w / 2 + 0.8, o.D || 3, F.y0 + h + 0.05, 0.45, o.canopy || colr, o);
   }
+  // אולם תצוגה שרואים מהרחוב: רצפה, קיר אחורי עם פס אור, תקרה מוארת, עמודוני חזית דקים, במות ורכבים. הצבע והאור אפויים (INDOOR), ~230 משולשים
+  const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1EE'], ['ev', '#2F7FD1'], ['crossover', '#AEB4BA'], ['hatch', '#E0A020']];
+  let showN = 0;
+  function vitrine(F, s0, s1, h, top, deep = 6) {
+    const g = F.g, y0 = F.y0, IN = [K.INDOOR, 0, 3, 0], p = (s, d, y) => at3(F.P(s, d), y), w = s1 - s0, n = Math.max(2, Math.round(w / 3.7));
+    const Q = (a, b, c, d, k) => g.quadAuto(a, b, c, d, col(k), IN);
+    for (let i = 0; i < n; i++) { // רצפה ותקרה בלוחות, מתכהות מעט לעומק
+      const a = s0 + (w * i) / n, b = s0 + (w * (i + 1)) / n;
+      for (const [d0, d1, f, c] of [[0, -deep / 2, i % 2 ? '#B4B9BE' : '#ABB0B6', '#C9CED3'], [-deep / 2, -deep, i % 2 ? '#969BA1' : '#8F949A', '#B3B8BE']]) {
+        upQ(g, p(a, d0, y0 + 0.02), p(b, d0, y0 + 0.02), p(b, d1, y0 + 0.02), p(a, d1, y0 + 0.02), col(f), IN, 1);
+        upQ(g, p(a, d0, y0 + h), p(b, d0, y0 + h), p(b, d1, y0 + h), p(a, d1, y0 + h), col(c), IN, -1);
+      }
+      upQ(g, p(a + 0.6, -1.6, y0 + h - 0.04), p(b - 0.6, -1.6, y0 + h - 0.04), p(b - 0.6, -2, y0 + h - 0.04), p(a + 0.6, -2, y0 + h - 0.04), [1.25, 1.25, 1.2], IN, -1);
+    }
+    // מעטפת הגומחה: שלושה קירות שלמים, מתחת לקרקע ועד הגג, צמודים מאחורי הקירות הצבועים. לא רואים אותם — הם מסתירים את העיר
+    // שמאחור במקום החזית שנפתחה (occlusion.js סופר רק מרובע רחב ורצוף; בלעדיהם שלושה אריחי עיר חזרו להיות מצוירים)
+    const e0 = s0 - 0.03, e1 = s1 + 0.03, dd = -deep - 0.03;
+    for (const [A, B] of [[[e0, 0], [e0, dd]], [[e0, dd], [e1, dd]], [[e1, dd], [e1, 0]]]) wall(g, F.P(...A), F.P(...B), y0 - 3, top, 0, 1, 1, col('#59616A'), PL);
+    for (const [a, b, k] of [[0, 1.1, '#3A4046'], [1.1, 1.22, '#C8312B'], [1.22, 3.9, '#59616A'], [3.9, h, '#747D87']]) wall(g, F.P(s0, -deep), F.P(s1, -deep), y0 + a, y0 + b, 0, b - a, 1, col(k), IN);
+    for (const [s, e] of [[s0, 1], [s1, -1]]) { const a = p(s, 0, y0), b = p(s, -deep, y0), t = p(s, -deep, y0 + h), u = p(s, 0, y0 + h); if (e > 0) Q(b, a, u, t, '#6B747E'); else Q(a, b, t, u, '#6B747E'); }
+    // החזית: מסד, משקוף ועמודונים דקים
+    bump(F, s0, s1, -0.12, 0.06, y0 - 0.1, y0 + 0.16, '#D8DCDF'); bump(F, s0, s1, -0.12, 0.06, y0 + 3.9, y0 + 4.02, '#D8DCDF');
+    for (let i = 1; i < n; i++) { const s = s0 + (w * i) / n; bump(F, s - 0.05, s + 0.05, -0.12, 0.05, y0 + 0.16, y0 + h, '#D8DCDF', PL, { noTop: true }); }
+    const m = 3, q0 = F.P(0, 0), q1 = F.P(0, 1), fw = [q1[0] - q0[0], q1[1] - q0[1]]; // החוצה, אל הרחוב
+    for (let i = 0; i < m; i++) {
+      const s = s0 + (w * (i + 0.5)) / m, c = F.P(s, -3), [type, hex] = SHOW[showN++ % SHOW.length], turn = (i % 2 ? -1 : 1) * 0.95;
+      g.cyl(c[0], y0 + 0.02, c[1], 2.75, 2.7, 0.16, 18, col('#E4E7EA'), IN, { topCol: col('#CDD2D7') });
+      (env.showCars = env.showCars || []).push({ type, hex, x: c[0], y: y0 + 0.18, z: c[1], h: Math.atan2(fw[0], -fw[1]) + turn });
+    }
+  }
   const tt = env.textTexture;
   const done = new Set();
   const safe = (name, fn) => { try { fn(); } catch (e) { done.add('!' + name); } };
@@ -232,7 +271,7 @@ export function* buildLandmarksSteps(world, env) {
   yield;
   safe('mega', () => {
     const b = byPoi.get('mega_motors'); if (!b) return;
-    const info = block(b, { color: '#C9D3DA', kind: K.CURTAIN, flH: 5.55, bay: 3.4, ex: 21, h: 12, cornice: { out: 0.3, h: 1.5, color: '#F1F1EE' },
+    const info = block(b, { color: '#C9D3DA', kind: K.CURTAIN, flH: 5.55, bay: 3.4, ex: 21, h: 12, cornice: { out: 0.3, h: 1.5, color: '#F1F1EE' }, vitrine: { h: 5.3, half: 5 },
       side: (k, sw, L) => (k === (sw + 2) % 4 ? { kind: K.METAL, ex: 11.1, color: '#6B7680', bays: Math.round(L) } : null) });
     const tex = tt('', { w: 1024, h: 200, draw: (g, w, h) => {
       g.fillStyle = '#C8312B'; g.fillRect(0, 0, w, h);
@@ -262,6 +301,8 @@ export function* buildLandmarksSteps(world, env) {
     portal(F, 0, 9, 4.6, '#C8312B', { D: 3.4, cool: 1, lamp: '#F4F8FF', pool: 14 });
     mass(F, -L / 2 + 1.5, L / 2 - 14, -31, -17, T - 1, T + 5, '#4A545C', [K.METAL, 5, 3, 5.6], { bay: 0.8, cap: '#C8312B' });
     gear(F, L / 2 - 7, -22, 7, 5, T - 1, 3, '#8F9396'); gear(F, -L / 2 + 10, -23, 8, 4, T + 5.3, 2, '#B5B1AA');
+    // חלונות הראווה: שני אולמות פתוחים אל הרחוב, ובהם רכבי תצוגה (ברשת התפאורה המשותפת — props.js; רחוק — הדגם הדל)
+    vitrine(F, -L / 2 + 0.7, -5, 5.3, info.top); vitrine(F, 5, L / 2 - 0.7, 5.3, info.top);
     done.add('mega');
   });
 
