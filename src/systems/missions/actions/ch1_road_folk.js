@@ -12,7 +12,7 @@ function lines(s) { const w = s.split(' '); if (w.length < 2) return [s]; let be
 // ---------- מעודדים עם שלט ----------
 export function fans(ctx, b) {
   const { E } = ctx, q = spot(ctx, { from: Math.max(125, b.ahead || 130), to: 215, side: 3.6, along: [-3, 0, 3], junction: 22 }); if (!q) return null;
-  const s = q.side, n = clamp(b.count || 6, 4, 7), fh = q.h + Math.PI + s * 0.3, S = rel(q, s * (q.hw + 1.75), 0.8), W = 3.5, H = 1.95, L = lines(b.sign || 'צוות טורבו!');
+  const s = q.side, n = clamp(b.count || 6, 4, 7), fh = q.h + Math.PI + s * 0.3, S = rel(q, s * (q.hw + 1.75), 0.8), W = 3.9, H = 2.15, L = lines(b.sign || 'צוות טורבו!');
   const P = painted(1024, 570, (g, w, h) => {
     g.fillStyle = '#e9cd97'; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(140,96,44,0.16)'; g.lineWidth = 3; for (let x = 8; x < w; x += 22) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 4, h); g.stroke(); } // גלי הקרטון
@@ -59,15 +59,15 @@ export function fork_sign(ctx, fork) {
   for (const side of [1, -1]) for (const k of [30, 24, 36, 43, 50, 18]) {
     if (at || sd - k < 2) continue;
     const q = along(A, LA, sd - k), W = roadAt(E, q.x, q.z); if (!W || W.bridge) continue;
-    const c = rel({ x: q.x, z: q.z, h: q.heading }, side * (W.hw + 1.9), 0); if (!free(E, c.x, c.z, 1.1, E.api('world').heightAt(q.x, q.z)) || (D(p, c) < 70 && inView(E, c.x, c.z))) continue;
+    const c = rel({ x: q.x, z: q.z, h: q.heading }, side * (W.hw + 2.2), 0); if (!free(E, c.x, c.z, 1.1, E.api('world').heightAt(q.x, q.z)) || (D(p, c) < 70 && inView(E, c.x, c.z))) continue;
     at = { ...c, side };
   }
   if (!at) return null;
-  const W = 3.1, H = 0.92, T = [[fork.a.sign, ta, '#1657a8', '#ffffff'], [fork.b.sign, tb, '#f5b700', '#14202e']];
+  const W = 4.1, H = 1.2, T = [[fork.a.sign, ta, '#1657a8', '#ffffff'], [fork.b.sign, tb, '#f5b700', '#14202e']];
   const P = painted(1024, 640, (g, w, h) => T.forEach(([s, a, bg, fg], k) => {
     const y0 = k * 304, hh = 296, left = a < -0.45, ax = left ? 118 : w - 118;
     g.fillStyle = bg; g.fillRect(0, y0, w, hh); g.strokeStyle = fg; g.lineWidth = 12; g.strokeRect(16, y0 + 16, w - 32, hh - 32);
-    text(g, s || '', left ? w * 0.58 : w * 0.42, y0 + hh / 2 + 6, 170, fg, w * 0.68);
+    text(g, s || '', left ? w * 0.58 : w * 0.42, y0 + hh / 2 + 6, 210, fg, w * 0.7);
     // החץ — בזווית האמיתית של הפנייה
     g.save(); g.translate(ax, y0 + hh / 2); g.rotate(clamp(a, -1.75, 1.75)); g.fillStyle = fg; g.beginPath(); g.moveTo(0, -88); g.lineTo(64, -14); g.lineTo(24, -14); g.lineTo(24, 82); g.lineTo(-24, 82); g.lineTo(-24, -14); g.lineTo(-64, -14); g.closePath(); g.fill(); g.restore();
   }), '#6d747c', 0.22);
@@ -111,7 +111,7 @@ export function workers(ctx, b) {
   const B = new Boxes(), N = 17, cable = [], hand = [X + s * 0.1, yx + PH + 2.02], sag = (k) => 4 * k * (1 - k) * 0.75;
   for (let k = 0; k <= N; k++) { const f = k / N; cable.push([O + (hand[0] - O) * f, yo + top + (hand[1] - yo - top) * f - sag(f), 0]); }
   for (let k = 0; k < N; k++) { const a = cable[k], c = cable[k + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); T.add(G.box(L, 0.035, 0.035), 0x1a1c1f, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 0], [0, 0, Math.atan2(c[1] - a[1], c[0] - a[0])]); }
-  for (let k = 0; k <= N; k++) { const a = cable[k]; T.add(G.cyl(0.05, 0.05, 0.1, 6), 0x1a1c1f, [a[0], a[1] - 0.06, 0]); B.add(0.2, 0.24, 0.2, a[0], a[1] - 0.34, 0, BULB[k % 5], 0.78); }
+  for (let k = 0; k <= N; k++) { const a = cable[k]; T.add(G.cyl(0.05, 0.05, 0.1, 6), 0x1a1c1f, [a[0], a[1] - 0.06, 0]); B.add(0.34, 0.42, 0.34, a[0], a[1] - 0.52, 0, BULB[k % 5], 0.78); }
   for (let k = 0; k < 5; k++) B.add(0.17, 0.17, 0.17, X - s * 0.1 + (k - 2) * 0.14, yx + 0.42, 2.05 + (k % 2) * 0.16, BULB[k], k);
   const body = solid(T), glow = B.mesh(true); fr.root.add(body, glow);
   const K = people(E, 2);
@@ -138,7 +138,7 @@ function roadWorkers(ctx, b) {
   T.add(G.lump(0.62, 1, 0.5, 4), 0x7a6046, [s * 0.35, 0.1, -1.95], [0, 0, 0], [1.25, 0.75, 1]).add(G.lump(0.35, 1.4, 0.5, 7), 0x6a5340, [s * -0.3, 0.05, -1.75]); // ערמת עפר
   // חרוטים מסביב, בצד הנוסעים, ותמרור עבודות
   for (const [x, z] of [[-1.35, -1.6], [-1.4, 0], [-1.35, 1.6], [-0.85, 3.2], [-0.25, 4.8]]) T.add(G.cone(0.26, 0.82, 10), 0xf0561a, [s * x, 0.43, z]).add(G.cyl(0.13, 0.18, 0.17, 10), 0xffffff, [s * x, 0.45, z], [0, 0, 0], [1.02, 1, 1.02], 0).add(G.box(0.56, 0.05, 0.56), 0x22252a, [s * x, 0.04, z]);
-  T.add(G.cyl(0.04, 0.04, 1.6, 6), 0x7d858c, [s * 0.35, 0.8, 5.3]).add(G.tri(0.78), 0xd1202a, [s * 0.35, 1.75, 5.33], [0, 0, 0], [1, 1, 1], 0).add(G.tri(0.55), 0xffd23f, [s * 0.35, 1.73, 5.39], [0, 0, 0], [1, 1, 1], 0).add(G.box(0.09, 0.3, 0.03), 0x14161a, [s * 0.35, 1.72, 5.46], [0, 0, 0.5], [1, 1, 1], 0);
+  T.add(G.cyl(0.04, 0.04, 1.6, 6), 0x7d858c, [s * -1.45, 0.8, 6.4]).add(G.tri(0.78), 0xd1202a, [s * -1.45, 1.75, 6.43], [0, 0, 0], [1, 1, 1], 0).add(G.tri(0.55), 0xffd23f, [s * -1.45, 1.73, 6.49], [0, 0, 0], [1, 1, 1], 0).add(G.box(0.09, 0.3, 0.03), 0x14161a, [s * -1.45, 1.72, 6.56], [0, 0, 0.5], [1, 1, 1], 0);
   fr.root.rotation.y = -q.h; fr.root.add(solid(T));
   const K = people(E, 4), men = [[0, 0.1, -0.62], [1.75, -1.1], [2.05, 0.2], [1.7, 1.45]].map(([r, f, dy], i) => { const c = rel(pit, s * r, f); return hivis(K.C.add({ x: c.x, z: c.z, y: i ? undefined : fr.y0 + dy, h: Math.atan2(pit.x - c.x, -(pit.z - c.z)), kind: i === 3 ? 'elder' : 'man', pose: i ? 0 : 3 })); });
   men[0].h = q.h + Math.PI; const C = E.api('city'), box = C.addSolid ? C.addSolid({ minX: pit.x - 0.7, maxX: pit.x + 0.7, minZ: pit.z - 0.7, maxZ: pit.z + 0.7, y0: fr.y0, y1: fr.y0 + 1.6 }) : null;
@@ -156,11 +156,11 @@ const BAL = [0xe8232e, 0xffc400, 0x1f7be0, 0x2fb344, 0xff7a1a, 0x9b3fd1, 0xfffff
 export function balloons(ctx, b) {
   const { E } = ctx, q = spot(ctx, { from: Math.max(125, b.ahead || 130), to: 215, side: 2.6, junction: 20 }); if (!q) return null;
   const eve = b.kids || E.tod() >= 17.5 || E.tod() < 5, M = eve ? 4 : 0, s = q.side, at = rel(q, s * (q.hw + 1.3), 0), N = 24, r = rand(31 + Math.round(at.x)), T = [];
-  for (let i = 0; i < N + M * 2; i++) { const c = BAL[i % BAL.length]; T.push(part().add(G.ball(0.34, 10, 8), c, [0, 0, 0], [0, 0, 0], [1, 1.2, 1], 0.35).add(G.ball(0.07, 5, 4), 0xffffff, [-0.14, 0.2, -0.25], [0, 0, 0], [1, 1.5, 0.5], 0).add(G.cone(0.07, 0.1, 6), c, [0, -0.44, 0]).add(G.box(0.018, 1.5, 0.018), 0xe8e8e8, [0, -1.22, 0], [0, 0, 0], [1, 1, 1], 0)); }
+  for (let i = 0; i < N + M * 2; i++) { const c = BAL[i % BAL.length]; T.push(part().add(G.ball(0.46, 10, 8), c, [0, 0, 0], [0, 0, 0], [1, 1.2, 1], 0.35).add(G.ball(0.07, 5, 4), 0xffffff, [-0.18, 0.27, -0.34], [0, 0, 0], [1, 1.5, 0.5], 0).add(G.cone(0.07, 0.1, 6), c, [0, -0.6, 0]).add(G.box(0.018, 1.5, 0.018), 0xe8e8e8, [0, -1.22, 0], [0, 0, 0], [1, 1, 1], 0)); }
   const fl = flock(E, 'road-balloons', at, T, 0, night(E) > 0.4 ? 0.62 : 0), K = people(E, 2 + M), h = q.h + Math.PI + s * 0.5;
   const boy = K.C.add({ x: at.x, z: at.z, h, kind: 'bochur', pose: 2 }), kid = K.C.add({ ...rel({ ...at, h }, s * 1.1, 0.3), h, kind: 'kid' }); kid.h = h; boy.cheerK = kid.cheerK = 0;
   // הצרור: כדור צפוף מעל היד; אחרי הבריחה כל אחד עולה בקצב שלו, והרוח לוקחת אותם מעל הכביש
-  const L = T.slice(0, N).map((_, i) => { const y = 1 - (2 * (i + 0.5)) / N, a = i * 2.4, w = Math.sqrt(1 - y * y); return { x: Math.cos(a) * w * 0.95, y: 3.75 + y * 0.95, z: Math.sin(a) * w * 0.95, a: r() * 6.3, up: 1.25 + r() * 0.75, dr: 0.8 + r() * 0.8, sx: (r() - 0.5) * 0.7, k: 0.9 + r() * 0.25 }; });
+  const L = T.slice(0, N).map((_, i) => { const y = 1 - (2 * (i + 0.5)) / N, a = i * 2.4, w = Math.sqrt(1 - y * y); return { x: Math.cos(a) * w * 1.25, y: 4 + y * 1.2, z: Math.sin(a) * w * 1.25, a: r() * 6.3, up: 1.25 + r() * 0.75, dr: 0.8 + r() * 0.8, sx: (r() - 0.5) * 0.7, k: 0.9 + r() * 0.25 }; });
   // בערב: עוד ילדים לאורך המדרכה, לכל אחד שני בלונים ביד
   const kids = Array.from({ length: M }, (_, i) => { const p = rel(q, s * (q.hw + 1 + (i % 2) * 0.7), [-5.4, -3.6, -1.9, 2.4][i]), a = K.C.add({ x: p.x, z: p.z, h, kind: 'kid', pose: 4 }); a.cheerK = 0; return a; });
   const off = { x: -Math.cos(q.h) * s, z: -Math.sin(q.h) * s }; // אל הכביש
@@ -169,14 +169,14 @@ export function balloons(ctx, b) {
     at: () => at,
     step(dt) {
       t += dt; const p = E.pos(); near = D(p, at); boy.face = kid.face = free0 < 0 ? { x: p.x, z: p.z } : null; for (const a of kids) a.face = { x: p.x, z: p.z };
-      if (free0 < 0 && near < 68) { free0 = 0; boy.base = boy.pose = 4; kid.base = kid.pose = 2; sound(E, 'whoosh', at, 0.4); }
+      if (free0 < 0 && (near < 34 || (near < 60 && ((at.x - p.x) * Math.sin(p.heading) - (at.z - p.z) * Math.cos(p.heading)) / near > 0.94))) { free0 = 0; boy.base = boy.pose = 4; kid.base = kid.pose = 2; sound(E, 'whoosh', at, 0.4); }
       if (free0 >= 0) { free0 += dt; for (const o of L) { const k = Math.min(1, free0 / 1.4); o.y += o.up * k * dt; o.x += (off.x * o.dr + o.sx * off.z) * k * dt; o.z += (off.z * o.dr - o.sx * off.x) * k * dt; } }
       K.step(dt); return false;
     },
     draw() {
       fl.root.visible = near < 260 && free0 < 55; K.draw(); if (!fl.root.visible) return;
       for (let i = 0; i < N; i++) { const o = L[i], w = Math.sin(t * 1.4 + o.a) * 0.13, tie = free0 < 0 ? 1 : Math.max(0, 1 - free0); fl.set(i, o.x + w, o.y + Math.sin(t * 1.9 + o.a) * 0.05, o.z + w * 0.6, (o.z * 0.35) * tie + w * 0.7, 0, -(o.x * 0.35) * tie + w, o.k); }
-      kids.forEach((a, i) => { const y = fl.lift(a.x, a.z); for (const e of [0, 1]) { const w = Math.sin(t * 1.6 + i * 2 + e * 3) * 0.12; fl.set(N + i * 2 + e, a.x - at.x + (e - 0.5) * 0.62 + w, y + 2.95 + e * 0.35, a.z - at.z + w * 0.5, 0, 0, w * 0.8, 1); } });
+      kids.forEach((a, i) => { const y = fl.lift(a.x, a.z); for (const e of [0, 1]) { const w = Math.sin(t * 1.6 + i * 2 + e * 3) * 0.12; fl.set(N + i * 2 + e, a.x - at.x + (e - 0.5) * 0.85 + w, y + 3.1 + e * 0.35, a.z - at.z + w * 0.5, 0, 0, w * 0.8, 1); } });
       fl.commit();
     },
     dispose() { fl.dispose(); K.dispose(); },
@@ -187,7 +187,7 @@ export function balloons(ctx, b) {
 export function hat(ctx, b) {
   const { E } = ctx, q = spot(ctx, { from: Math.max(125, b.ahead || 130), to: 215, side: 2.6, both: true, junction: 22 }); if (!q) return null;
   const s = q.side, a0 = rel(q, s * (q.hw + 1.4), 1), z1 = rel(q, -s * (q.hw + 1.6), -5), len = D(a0, z1);
-  const HT = part().add(G.cyl(0.2, 0.22, 0.24, 14), 0xf1e2b8, [0, 0.15, 0]).add(G.cyl(0.36, 0.36, 0.035, 18), 0xf1e2b8, [0, 0.03, 0]).add(G.cyl(0.226, 0.23, 0.07, 14), 0x5a1414, [0, 0.08, 0]);
+  const HT = part().add(G.cyl(0.2, 0.22, 0.24, 14), 0x1c1e26, [0, 0.15, 0]).add(G.cyl(0.37, 0.37, 0.04, 18), 0x1c1e26, [0, 0.02, 0]).add(G.cyl(0.3, 0.3, 0.035, 18), 0xf6ecd2, [0, 0.03, 0]).add(G.cyl(0.226, 0.23, 0.07, 14), 0xc8202a, [0, 0.08, 0]);
   const fl = flock(E, 'road-hat', a0, [HT], 1), K = people(E, 1), man = K.C.add({ x: a0.x, z: a0.z, h: q.h + Math.PI, kind: 'man' }); man.cheerK = 0;
   man.L.flags = (man.L.flags & ~(F.HAT | F.CAP)) | F.KIPPAH | F.JACKET | F.BEARD;
   const P = { x: 0, y: man.k * 1.72, z: 0 }; let t = 0, k = 0, near = 99, ph = 'wear', vy = 0, roll = 0;
@@ -196,7 +196,7 @@ export function hat(ctx, b) {
     at: () => (ph === 'done' ? man : { x: a0.x + P.x, z: a0.z + P.z }),
     step(dt) {
       const p = E.pos(), th = threats(E, q); near = D(p, q);
-      if (ph === 'wear') { if (near < 62) { ph = 'fly'; vy = 3.4; sound(E, 'whoosh', a0, 0.6); } K.step(dt); return false; }
+      if (ph === 'wear') { const al = ((q.x - p.x) * Math.sin(p.heading) - (q.z - p.z) * Math.cos(p.heading)) / (near || 1); if ((near < 52 && al > 0.94) || near < 24) { ph = 'fly'; vy = 3.4; sound(E, 'whoosh', a0, 0.6); } K.step(dt); return false; }
       t += dt;
       // הכובע: קשתות נמוכות עם הרוח, מתגלגל, עד המדרכה השנייה
       if (k < len) { const v = 2.1 + Math.sin(t * 2.1) * 0.8; k = Math.min(len, k + v * dt); P.x = dir.x * k; P.z = dir.z * k; vy -= 4.2 * dt; P.y += vy * dt; const g = fl.lift(a0.x + P.x, a0.z + P.z) + 0.12; if (P.y < g) { P.y = g; vy = k < len - 1.5 ? 2.2 + Math.sin(k) * 0.5 : 0; } roll += dt * (vy ? 7 : 2); } else { P.y = Math.max(fl.lift(a0.x + P.x, a0.z + P.z) + 0.02, P.y - 2 * dt); roll *= Math.max(0, 1 - dt * 5); }
@@ -213,7 +213,7 @@ export function hat(ctx, b) {
       const amp = man.amp, phs = man.ph; K.step(dt); man.amp = amp; man.ph = ph === 'done' ? man.ph : phs;
       return false;
     },
-    draw() { if (ph !== 'done') { fl.set(0, P.x, P.y, P.z, ph === 'wear' ? 0 : roll, -q.h, ph === 'wear' ? 0 : roll * 0.4, ph === 'wear' ? 1.15 : 1.9); fl.blob(0, P.x, fl.lift(a0.x + P.x, a0.z + P.z), P.z, 0.5); fl.commit(); } K.draw(); },
+    draw() { if (ph !== 'done') { fl.set(0, P.x, P.y, P.z, ph === 'wear' ? 0 : roll, -q.h, ph === 'wear' ? 0 : roll * 0.4, ph === 'wear' ? 1.15 : 2.3); fl.blob(0, P.x, fl.lift(a0.x + P.x, a0.z + P.z), P.z, 0.5); fl.commit(); } K.draw(); },
     dispose() { fl.dispose(); K.dispose(); },
   });
 }
