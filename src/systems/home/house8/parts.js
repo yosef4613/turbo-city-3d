@@ -93,9 +93,8 @@ export function opening(B, G, ax, az, ux, uz, nx, nz, a, b, y0, lo, hi, t, o) {
   B.box(w, fw, 0.08, fx, yb + fw / 2, fz, fc, K.lacquer, ry);
   B.box(fw, h, 0.08, fx - ux * (w / 2 - fw / 2), yb + h / 2, fz - uz * (w / 2 - fw / 2), fc, K.lacquer, ry);
   B.box(fw, h, 0.08, fx + ux * (w / 2 - fw / 2), yb + h / 2, fz + uz * (w / 2 - fw / 2), fc, K.lacquer, ry);
-  // חלוקה: חלון רגיל — אמצע אנכי; דלת זכוכית — אמצע; רחב מודרני — שני מלבנים
+  // חלוקה: מוט אנכי אחד בלבד (בלי מוט רוחבי — שלא תיווצר צורת צלב; אותו כלל בעיר)
   if (w > 0.8) B.box(0.045, h, 0.07, fx, yb + h / 2, fz, fc, K.lacquer, ry);
-  if (!o.modern && h > 1.1 && o.kind === 'win') B.box(w, 0.04, 0.07, fx, yb + h * 0.68, fz, fc, K.lacquer, ry);
   G.box(w - fw, h - fw, 0.025, fx - nx * 0.01, yb + h / 2, fz - nz * 0.01, C.glass, K.glass, ry, null, o.lit ? 1 : 0);
   // אדן אבן (חלון) / סף (דלת)
   if (o.kind === 'win' && lo > 0.05) B.box(w + 0.16, 0.06, t / 2 + 0.1, cx + nx * (t / 4 + 0.03), yb - 0.03, cz + nz * (t / 4 + 0.03), o.sill, K.marble, ry);

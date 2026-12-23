@@ -1,4 +1,4 @@
-// מה רואים מבחוץ מבעד לדלת הזכוכית: ציור פרספקטיבה של האולם שבפנים (תא באטלס השלטים של העיר — אפס קריאות ציור נוספות). d.view בוחר: lobby / clinic / police / garage / fire.
+// מה רואים מבחוץ מבעד לדלת הזכוכית: ציור פרספקטיבה של האולם שבפנים (תא באטלס השלטים של העיר — אפס קריאות ציור נוספות). d.view בוחר: lobby / clinic / police / garage / fire · showroom / towers / shop / club / depot.
 const mix = (a, b, k) => { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',')})`; };
 const VIEWS = {
   lobby: { wall: '#d8c9ac', floor: '#c9bda4', ceil: '#efe9dc', dado: '#6d4a2e', back: '#8a6238', desk: '#7a5230', lamp: '#fff3d2' },
@@ -7,6 +7,12 @@ const VIEWS = {
   police: { wall: '#d2c7b0', floor: '#cdc2a8', ceil: '#ece6d8', dado: '#24407a', back: '#1c3a7c', desk: '#80522c', lamp: '#fff3d2', star: true },
   garage: { wall: '#8d939a', floor: '#767d85', ceil: '#5b6169', dado: '#2c4a80', back: '#7f868e', lamp: '#f4f8ff', car: 'police', lanes: true },
   fire: { wall: '#cfc8ba', floor: '#8b9096', ceil: '#a9a69e', dado: '#a3302a', back: '#c9c2b4', lamp: '#fff6e0', car: 'fire', lanes: true },
+  // מכונה 64: מגה־מוטורס, מגדלי התאומים, תחנות הדלק, מועדון הסירות, מחסן הנמל
+  showroom: { wall: '#eef0f1', floor: '#e3e6e8', ceil: '#f7f8f8', dado: '#c81e1e', back: '#c81e1e', lamp: '#ffffff', show: true },
+  towers: { wall: '#cdd6de', floor: '#aeb9c4', ceil: '#eef3f7', dado: '#35506b', back: '#48657f', desk: '#2c445c', lamp: '#f2f8ff' },
+  shop: { wall: '#e7dcc4', floor: '#c9c3b6', ceil: '#f3f1ea', dado: '#123f63', back: '#2a6f9c', lamp: '#ffffff', shelves: true },
+  club: { wall: '#eee6d2', floor: '#a9753f', ceil: '#8a5c33', dado: '#14506a', back: '#58b4d4', lamp: '#ffe2a6', helm: true },
+  depot: { wall: '#9aa4ad', floor: '#8a9097', ceil: '#6b737b', dado: '#2f4f66', back: '#7f8a94', lamp: '#fff6e0', lanes: true, stacks: true },
 };
 export function drawView(g, w, h, id) {
   const V = VIEWS[id] || VIEWS.lobby, hy = h * 0.42, L = w * 0.24, R = w * 0.76, T = h * 0.2, B = h * 0.66;
@@ -48,6 +54,12 @@ export function drawView(g, w, h, id) {
     g.fillStyle = '#26333f'; g.fillRect(x - a * 0.88, y - 137 * z, a * 1.76, 52 * z); g.fillStyle = 'rgba(255,255,255,.22)'; poly('rgba(255,255,255,.2)', [x - a * 0.7, y - 137 * z], [x - a * 0.4, y - 137 * z], [x - a * 0.62, y - 85 * z], [x - a * 0.88, y - 85 * z]); g.fillStyle = '#f2c94c'; g.fillRect(x - a, y - 74 * z, a * 2, 8 * z); g.fillStyle = '#c3c9cf'; g.fillRect(x - a * 0.5, y - 60 * z, a, 24 * z); g.fillRect(x - a * 1.04, y - 26 * z, a * 2.08, 13 * z);
     g.fillStyle = '#fff4c8'; for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * a * 0.76, y - 48 * z, 9 * z, 0, 7); g.fill(); } g.fillStyle = '#2f6fe6'; g.fillRect(x - a * 0.8, y - 169 * z, 36 * z, 11 * z); g.fillRect(x + a * 0.8 - 36 * z, y - 169 * z, 36 * z, 11 * z);
   }
+  if (V.show) { const [x, y] = at(0, 0.42), a = 92, H2 = 24; shadow(x, y + 6, a * 1.7); g.fillStyle = '#c81e1e'; g.beginPath(); g.ellipse(x, y, a * 1.5, H2, 0, 0, 7); g.fill(); g.fillStyle = '#f6f7f8'; g.beginPath(); g.ellipse(x, y - 7, a * 1.46, H2 * 0.94, 0, 0, 7); g.fill(); // במה עגולה ומכונית אדומה מהצד
+    const b = y - 12; wheel(x - a * 0.62, b - 13, 15); wheel(x + a * 0.62, b - 13, 15); poly(grad('#e23a30', '#a31712', 0, b - 60, 0, b), [x - a, b - 12], [x - a * 0.98, b - 34], [x - a * 0.5, b - 40], [x - a * 0.2, b - 62], [x + a * 0.36, b - 62], [x + a * 0.68, b - 42], [x + a, b - 34], [x + a, b - 12]); poly('#1f2a35', [x - a * 0.38, b - 41], [x - a * 0.16, b - 57], [x + a * 0.32, b - 57], [x + a * 0.54, b - 41]); wheel(x - a * 0.62, b - 13, 13); wheel(x + a * 0.62, b - 13, 13); }
+  if (V.shelves) { const pal = ['#e24b3b', '#f2b631', '#3f9b57', '#3c79c9', '#f08a2c', '#8f5bb5', '#f4f1e8']; { const a = at(-0.34, 1, 0.78), b = at(0.34, 1, 0.02); g.fillStyle = '#123f63'; g.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.fillStyle = '#e8f6ff'; g.fillRect(a[0] + 5, a[1] + 14, b[0] - a[0] - 10, b[1] - a[1] - 20); for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) { g.fillStyle = pal[(i * 3 + r * 2) % 7]; g.fillRect(a[0] + 9 + i * ((b[0] - a[0] - 20) / 13), a[1] + 20 + r * ((b[1] - a[1] - 24) / 4), 6, (b[1] - a[1]) / 6); } }
+    for (const s of [-1, 1]) { const u0 = 0.4 * s, n = 9; poly('#123f63', at(u0, 0.12, 0), at(u0, 0.7, 0), at(u0, 0.7, 0.46), at(u0, 0.12, 0.46)); for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const d0 = 0.14 + (i * 0.55) / n, d1 = d0 + 0.05, v0 = 0.05 + r * 0.135; poly(pal[(i * 2 + r * 3 + (s > 0 ? 1 : 0)) % 7], at(u0, d0, v0), at(u0, d1, v0), at(u0, d1, v0 + 0.1), at(u0, d0, v0 + 0.1)); } poly('#f5b700', at(u0, 0.12, 0.44), at(u0, 0.7, 0.44), at(u0, 0.7, 0.48), at(u0, 0.12, 0.48)); } }
+  if (V.helm) { const [x, y] = at(0, 0.55), r = 38, cy = y - 72; { const a = at(-0.32, 1, 0.3), b = at(0.32, 1, 0.3); g.fillStyle = '#2f86ad'; g.fillRect(a[0], a[1] - 26, b[0] - a[0], 26); poly('#ffffff', [cx - 46, a[1] - 24], [cx - 46, a[1] - 58], [cx - 24, a[1] - 24]); } shadow(x, y, 34); g.fillStyle = '#5b3a20'; g.fillRect(x - 9, cy, 18, y - cy); g.strokeStyle = '#7a4a24'; g.lineWidth = 8; g.beginPath(); g.arc(x, cy, r, 0, 7); g.stroke(); g.lineWidth = 5; for (let i = 0; i < 4; i++) { const t = (i * Math.PI) / 4; g.beginPath(); g.moveTo(x - Math.cos(t) * (r + 13), cy - Math.sin(t) * (r + 13)); g.lineTo(x + Math.cos(t) * (r + 13), cy + Math.sin(t) * (r + 13)); g.stroke(); } g.fillStyle = '#d9a441'; g.beginPath(); g.arc(x, cy, 9, 0, 7); g.fill(); }
+  if (V.stacks) for (const [u, d, v0, c] of [[-0.62, 0.55, 0, '#c4532d'], [-0.62, 0.55, 0.32, '#2f6f9f'], [0.62, 0.55, 0, '#3f8a5a'], [0.62, 0.55, 0.32, '#d9a22f'], [0.1, 0.92, 0, '#8a4bb0']]) { const a = at(u - 0.26, d, v0 + 0.31), b = at(u + 0.26, d, v0); if (!v0) shadow((a[0] + b[0]) / 2, b[1], (b[0] - a[0]) * 0.56); g.fillStyle = c; g.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.fillStyle = 'rgba(0,0,0,.2)'; for (let i = 1; i < 9; i++) g.fillRect(a[0] + (i * (b[0] - a[0])) / 9, a[1] + 3, 3, b[1] - a[1] - 6); }
   // אור רך מלמעלה ועמעום בקצוות
   const v = g.createRadialGradient(cx, h * 0.45, h * 0.25, cx, h * 0.5, w * 0.62); v.addColorStop(0, 'rgba(255,248,226,.12)'); v.addColorStop(1, 'rgba(10,14,22,.34)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
 }

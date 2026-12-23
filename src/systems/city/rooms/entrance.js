@@ -14,13 +14,14 @@ export function drawEntrance(env, pl, d) {
   const kind = d.kind || 'glass', W = d.w || (kind === 'bay' ? 9 : kind === 'plain' ? 2 : 4.4), fr = d.color || '#2b3a4a', ac = d.accent || '#ffe2a6', H = kind === 'bay' ? 3.6 : 2.7;
   // החלל המואר שרואים מבעד לדלת, והמסגרת
   // מאחורי הזכוכית: ציור האולם שבפנים (entrance_view.js) — תא באטלס השלטים
-  box(0, 0.04, 0, W, 0.1, H, env.signBoard ? '#59616a' : '#e8d9b8', env.signBoard ? P : GL);
-  if (env.signBoard) { const vw = 640, vh = Math.round((vw * H) / W), cell = env.signBoard.cell(vw, vh, (x, w, h) => drawView(x, w, h, d.view), 512), [x, z] = at(0, 0.115); env.signBoard.add(cell, new THREE.PlaneGeometry(W, H), x, y0 + H / 2, z, Math.atan2(d.nx, d.nz), [0.35, 0.62]); }
+  // d.dark: מבנה חשוך (המגדלור לפני ההדלקה) — בלי אולם מואר ובלי מנורה מתחת לגגון
+  box(0, 0.04, 0, W, 0.1, H, d.dark ? '#14110d' : env.signBoard ? '#59616a' : '#e8d9b8', env.signBoard || d.dark ? P : GL);
+  if (env.signBoard && !d.dark) { const vw = 640, vh = Math.round((vw * H) / W), cell = env.signBoard.cell(vw, vh, (x, w, h) => drawView(x, w, h, d.view), 512), [x, z] = at(0, 0.115); env.signBoard.add(cell, new THREE.PlaneGeometry(W, H), x, y0 + H / 2, z, Math.atan2(d.nx, d.nz), [0.35, 0.62]); }
   for (const s of [-1, 1]) box(s * (W / 2 + 0.1), 0.12, 0, 0.24, 0.34, H + 0.2, fr); box(0, 0.12, H, W + 0.44, 0.34, 0.24, fr);
   // בצדי הפתח — זכוכית קבועה, והכנפיים הנעות (createLeaves) נכנסות מאחוריה
   const pw = d.halfW * 2; for (const s of [-1, 1]) box(s * pw / 2, 0.13, 0, 0.09, 0.12, H, fr);
   // חופה עם תאורה מתחת
-  const dep = d.depth || (kind === 'bay' ? 5.2 : kind === 'plain' ? 1.2 : 2.6), CW = W + (kind === 'bay' ? 1.6 : 1.4), yC = H + 0.3; box(0, dep / 2 + 0.1, yC, CW, dep, 0.26, d.canopy || fr); box(0, dep + 0.12, yC + 0.05, CW + 0.04, 0.06, 0.16, ac, GL); box(0, dep / 2 + 0.1, yC - 0.05, CW * 0.7, dep * 0.5, 0.06, '#fff6df', LAMP, { noTop: true, bottom: true });
+  const dep = d.depth || (kind === 'bay' ? 5.2 : kind === 'plain' ? 1.2 : 2.6), CW = W + (kind === 'bay' ? 1.6 : 1.4), yC = H + 0.3; box(0, dep / 2 + 0.1, yC, CW, dep, 0.26, d.canopy || fr); box(0, dep + 0.12, yC + 0.05, CW + 0.04, 0.06, 0.16, ac, d.dark ? P : GL); if (!d.dark) box(0, dep / 2 + 0.1, yC - 0.05, CW * 0.7, dep * 0.5, 0.06, '#fff6df', LAMP, { noTop: true, bottom: true });
   if (kind !== 'plain') for (const s of [-1, 1]) box(s * (CW / 2 - 0.25), dep - 0.15, 0, 0.2, 0.2, yC, fr);
   box(0, 1.0, 0.0, W * 0.9, 1.7, 0.03, '#3b3f44');
   if (d.label && env.signBoard) {
