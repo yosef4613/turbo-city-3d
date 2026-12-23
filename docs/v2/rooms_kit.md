@@ -88,6 +88,8 @@ RM.onEnter('hospital', (R) => { R.addPerson({…}); R.addAction({ id: 'm07', roo
 **דלתות** — `RM.doors()` → כל הדלתות הרשומות `[{x, z, building, door}]` · `RM.hold('hospital', 'er', 20)` — הדלת פתוחה מבחוץ.
 F של פעולה בחדר מופיע רק ליד נקודה; משימה שרוצה F משלה מוסיפה `R.addAction({..., first: true})` והיא קודמת לשאר.
 
+**העברה של יוסף** — אם הוא מועבר ביותר מ-6 מ' בזמן שבפנים (`player.teleport`), או שנטענת שמירה, הפנים נסגרים לבד ויוסף נשאר איפה שהועבר (`rooms:exit` עם `moved: true`). בתוך מבנה מזיזים אותו רק עם `R.move`.
+
 אירועים: `rooms:enter {building, door}` · `rooms:room {building, room}` · `rooms:action {building, room, action}` · `rooms:exit`.
 
 ## בדיקה וצילום
