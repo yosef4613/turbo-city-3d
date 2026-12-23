@@ -10,7 +10,7 @@ export function removeFx(o) { live.delete(o); }
 export function frameJobs(real) {
   if (!live.size) return;
   const dt = Math.min(0.1, real || 1 / 60);
-  for (const o of live) { try { o.frame(dt); } catch { live.delete(o); } }
+  for (const o of live) { try { o.frame(dt); } catch (err) { live.delete(o); console.warn('ציור של משימה נכבה:', err && err.stack ? err.stack : err); } }
 }
 export const fxCount = () => live.size;
 

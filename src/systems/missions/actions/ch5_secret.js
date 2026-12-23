@@ -11,6 +11,7 @@ import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, doorSet } from 
 import { rel, dist, wrap, ease, clamp, groundY, headingOf, LOOKS, rand } from './ch56_kit.js';
 import { sceneGroup } from '../jobs/fx.js';
 import { drawEagleStamp, drawRose } from './props.js';
+import { logAction } from './real.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
@@ -19,7 +20,7 @@ const night = (k) => { if (!k.E.isPhase('night')) k.E.setTimeOfDay('night'); };
 const setWeather = (k, w, sec) => { try { k.E.api('render').setWeather(w, sec); } catch { /* */ } };
 // שלב פנימי של הבמה: שם (לבדיקות ולמסך), ומה נדרש (ברגל / כלום)
 const phase = (k, name, req = null) => { k.st.phase = name; k.st.req = req; k.dirty(); };
-const act = (k, action, prop) => k.E.emit('mission:action', { id: k.M.id, step: k.s.id, action, prop });
+const act = (k, action, prop) => logAction(k.M, k.s, k.E, action, prop);
 const face = (k, at, h) => { try { k.P.teleport(at.x, at.z, h ?? at.h); } catch { /* */ } };
 const camAt = (p, l, fov) => ({ x: p.x, y: p.y, z: p.z, lx: l.x, ly: l.y, lz: l.z, fov });
 const HOLD = { sec: 60, hold: true };
@@ -388,7 +389,9 @@ const chaseStage = (k) => {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
     phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); k.V.setLights(st.vid, true);
     const c = rel(O.B, 4.4, -0.6);
-    k.cam({ x: c.x, y: O.y + 1.5, z: c.z, lx: (O.stop.x + v.x) / 2, ly: O.y + 0.8, lz: (O.stop.z + v.z) / 2, fov: 50, ...HOLD });
+    // המצלמה מלווה את המכונית במבט, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב
+    const eye = { x: c.x, y: O.y + 1.5, z: c.z };
+    k.dolly(camAt(eye, { x: v.x, y: O.y + 0.8, z: v.z }, 44), camAt(eye, { x: O.stop.x, y: O.y + 0.75, z: O.stop.z }, 56), 1.7);
   }
   // עשן צמיגים
   function puff(x, z) {

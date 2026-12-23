@@ -7,6 +7,7 @@ import { dist, rel, rand, clamp, ease, groundY, headingOf } from './ch56_kit.js'
 import { mat, textSign, beam, cyl, box, sphere, addFx, removeFx, LOOKS, makePerson } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { logAction } from './real.js';
+import { pointAlong, runLengths } from '../roadnet.js';
 import { coastSigned } from '../../../shared/terrain.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -22,7 +23,8 @@ const EXIT = { x: 788, z: 1229 }; // היציאה מהמרינה: אחרי שו�
 const DOCK = { x: 562, z: 1790 }; // לצד המזח של האי
 const FISHER = { x: 560.6, z: 1787.4, h: 0.9 };
 const CLINIC = { x: 492, z: 1816, h: Math.PI / 2 };
-const C = 10.4; // מהירות הגל הענק (מ'/ש')
+const C = 10.3; // מהירות הגל (מ'/ש') — כמו גל־העל של הסערה (render/water.js SWELL: 72 מ' ב-7 שנ')
+const WD = { x: 0.98, z: 0.199 };
 const SEA_Y = 0.25; // קו המים המצויר (render/water.js)
 const DOCTOR = { ...LOOKS.man, height: 1.79, age: 56, hair: { style: 'receding', color: '#b9b5ad' }, beard: { style: 'short', color: '#c4c0b8' }, glasses: { style: 'round', color: '#2a2a2a' }, outfit: { top: 'suit', shirt: '#9fc3dd', main: '#eef1f2', trousers: '#39424e', trim: '#dfe4e6' }, accessories: ['kippah'] };
 const PHARM = { ...LOOKS.man, height: 1.74, age: 34, beard: { style: 'short', color: '#33261c' }, outfit: { top: 'suit', shirt: '#dfe9ee', main: '#f1f4f4', trousers: '#2f3742', trim: '#e2e6e8' }, accessories: ['kippah'] };
@@ -163,7 +165,7 @@ function seaHud(k) {
     },
   };
 }
-const GOOD = [18, 62]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
+const GOOD = [18, 68]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
 
 function foamTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -213,7 +215,8 @@ function rogueWave(k, at, lead) {
         P.array[i * 3 + 1] = SEA_Y + (W ? W(x, z, t) : 0) + e * sh - 0.55 * clamp(1 - e / 0.28, 0, 1);
         // הפסגה לבנה, המדרון שמולנו כהה עם פסים, ומאחור שובל קצף
         const u = base[i * 3] / L, d = e / H, q = clamp(clamp((d - 0.7) * 3.6, 0, 1) * (0.55 + foam[i] * 0.6) + (u > 0 ? 0.14 : 0.05) * d * foam[(i * 7) % N], 0, 1);
-        col[i * 3] = 0.008 + 0.035 * d * d + q * 1.35; col[i * 3 + 1] = 0.014 + 0.15 * d * d + q * 1.5; col[i * 3 + 2] = 0.045 + 0.17 * d * d + q * 1.55;
+        // הצבעים של ים הלילה שמסביב (render/water.js): כחול כהה בבסיס, כחול-אפור על הפנים, וקצף קר למעלה — בלי תפר
+        col[i * 3] = 0.004 + 0.03 * d * d + q * 0.95; col[i * 3 + 1] = 0.014 + 0.075 * d * d + q * 1.15; col[i * 3 + 2] = 0.055 + 0.24 * d * d + q * 1.75;
       }
       P.needsUpdate = true; geo.attributes.color.needsUpdate = true;
     },
@@ -499,17 +502,17 @@ function coolerStage(k) {
         cine = true;
         st.t0 = M.t + 6;
         const road = () => {
-          const path = st.drop && E.routePath ? E.routePath([E.pos(), st.drop]) : null, on = (u) => path && path[Math.floor(path.length * u)];
+          const path = st.drop && E.routePath ? E.routePath([E.pos(), st.drop]) : null, lens = path && runLengths(path), on = (u) => { if (!path || path.length < 2) return null; const q = pointAlong(path, lens[lens.length - 1] * u); return [q.x, q.z]; };
           windLeaves(k);
-          const t1 = on(0.42);
+          const t1 = on(0.5);
           if (t1) k.after(0.5, () => fallenTree(k, t1));
           alongRoad(k, [
-            { at: 0, say: T.plan || [] },
-            { at: 0.14, msg: ['nahum', 'אני על הרציף, מחזיק את "הדולפין" בחבל. הרוח כבר לקחה לי כובע אחד.'] },
-            { at: 0.3, msg: ['rivi', 'עץ נפל בדרך למרינה. הכבאים שם. תאט, ותעבור לידם.'] },
-            { at: 0.48, say: T.count || [] },
-            { at: 0.64, msg: ['shmuel', 'אני על הקו עם האבא. הילד שואל אם באמת מישהו בא מהים. אמרתי לו: יוסף.'] },
-            { at: 0.8, msg: ['shabtai', 'בדקתי שוב. שבע שניות, בדיוק. הגלים לא מאחרים.'] },
+            { at: 0.03, msg: ['nahum', 'אני על הרציף, מחזיק את "הדולפין" בחבל. הרוח כבר לקחה לי כובע אחד.'] },
+            { at: 0.2, say: T.plan || [] },
+            { at: 0.36, msg: ['rivi', 'עץ נפל בדרך למרינה. הכבאים שם. תאט, ותעבור לידם.'] },
+            { at: 0.54, say: T.count || [] },
+            { at: 0.7, msg: ['shmuel', 'אני על הקו עם האבא. הילד שואל אם באמת מישהו בא מהים. אמרתי לו: יוסף.'] },
+            { at: 0.85, msg: ['shabtai', 'בדקתי שוב. שבע שניות, בדיוק. הגלים לא מאחרים.'] },
           ], () => st.drop);
         };
         if (p.vid && p.kmh > 6) { k.say(T.bridge || [], 'radio'); road(); } else bridgeShot(road);
@@ -535,7 +538,7 @@ function coolerStage(k) {
       const pr = prop(), vid = boatVid(), o = vid && V.object3d(vid);
       if (!pr || !o || !k.get('nahum')) { beat.done = true; return true; }
       const a = pr.group.position.clone(), b = new THREE.Vector3(), y = DECK.y;
-      k.lock(true); k.cinema(true);
+      k.lock(true); k.cinema(true); k.lightYosef(); k.warmFaces();
       k.look('nahum', { x: DECK.x, z: DECK.z });
       k.cam({ x: 884.6, y: y + 2.2, z: 1232.8, lx: 878.4, ly: y + 0.35, lz: 1228.4, fov: 50, sec: 9, hold: true });
       let bc = null;
@@ -567,24 +570,24 @@ function engineCord(k, { pulls = 2, onPull, onDone }) {
   };
   return o;
 }
-// הסלעים: על הקו הישר מהמרינה לאי. המצופים המוארים מקיפים אותם ממערב
-const GATES = [{ x: 566, z: 1436 }, { x: 528, z: 1636 }];
-const ROCKS = [[704, 1436, 7], [690, 1462, 4.5], [668, 1500, 8], [650, 1530, 5], [640, 1562, 7], [618, 1590, 4.5], [622, 1618, 6]];
+// הסלעים: על הקו הישר מהמרינה לאי. המצופים המוארים מקיפים אותם ממערב (מצד אי הדקל)
+const GATES = [{ x: 688, z: 1440 }, { x: 610, z: 1622 }];
+const ROCKS = [[744, 1400, 5], [752, 1432, 7.5], [734, 1466, 4.5], [712, 1504, 7], [698, 1540, 5], [680, 1582, 8], [662, 1622, 5.5]];
 function rocks(k) {
   const r = rand(909), parts = [], V = k.V;
   for (const [x, z, R0] of ROCKS) for (let i = 0; i < 4; i++) {
     const a = r() * 6.28, d = i ? R0 * 0.55 : 0, q = (i ? 0.45 + r() * 0.3 : 0.8) * R0, g = new THREE.IcosahedronGeometry(q, 1), P = g.attributes.position;
-    for (let j = 0; j < P.count; j++) { const s = 0.86 + 0.28 * Math.abs(Math.sin(P.getX(j) * 1.7 + P.getZ(j) * 2.3 + P.getY(j))); P.setXYZ(j, P.getX(j) * s, P.getY(j) * s * 0.62, P.getZ(j) * s); }
+    for (let j = 0; j < P.count; j++) { const s = 0.86 + 0.28 * Math.abs(Math.sin(P.getX(j) * 1.7 + P.getZ(j) * 2.3 + P.getY(j))); P.setXYZ(j, P.getX(j) * s, P.getY(j) * s * 0.85, P.getZ(j) * s); }
     g.translate(x + Math.cos(a) * d, SEA_Y - 0.2, z + Math.sin(a) * d);
     parts.push(g.index ? g.toNonIndexed() : g);
   }
   const geo = mergeGeometries(parts, false); geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#4d5356', roughness: 0.9, emissive: '#1b2226', emissiveIntensity: 0.8, flatShading: true }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#4d5356', roughness: 0.9, emissive: '#2c3438', emissiveIntensity: 1, flatShading: true }));
   mesh.userData.free = true; k.add(mesh);
   // קצף סביב כל סלע, ופנס אזהרה אדום על שלושה מהם
-  const fm = new THREE.MeshBasicMaterial({ map: glowTex(), color: '#b9cdd2', transparent: true, opacity: 0.5, depthWrite: false }), fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
+  const fm = new THREE.MeshBasicMaterial({ map: glowTex(), color: '#b9cdd2', transparent: true, opacity: 0.8, depthWrite: false }), fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
   const foam = new THREE.InstancedMesh(fg, fm, ROCKS.length); foam.frustumCulled = false; foam.userData.own = [fm, fg]; foam.renderOrder = 2; k.add(foam);
-  const lamps = [0, 2, 5].map((i) => { const [x, z, R0] = ROCKS[i], h = halo('#ff4a35', 7, 1), b = sphere(0.22, mat('#ff6a55', { e: '#ff2a18', ei: 2 })); h.position.set(x, R0 * 0.6 + 1.1, z); b.position.copy(h.position); k.add(h); k.add(b); return h; });
+  const lamps = [0, 2, 5].map((i) => { const [x, z, R0] = ROCKS[i], h = halo('#ff4a35', 7, 1), b = sphere(0.22, mat('#ff6a55', { e: '#ff2a18', ei: 2 })); h.position.set(x, R0 * 0.75 + 1.2, z); b.position.copy(h.position); k.add(h); k.add(b); return h; });
   const m4 = new THREE.Matrix4(), W = waveFn(k.E);
   k.onFrame((dt, t) => {
     ROCKS.forEach(([x, z, R0], i) => { const s = R0 * (3.3 + 0.35 * Math.sin(t * 0.9 + i)); m4.makeScale(s, 1, s); m4.setPosition(x, SEA_Y + 0.12 + (W ? W(x, z, k.E.clock()) : 0), z); foam.setMatrixAt(i, m4); });
@@ -606,9 +609,10 @@ function seaStage(k) {
   const tele = {};
   const now = () => E.clock();
   const hAt = (x, z, t) => (W ? W(x, z, t) : 0) + (rogue && !rogue.done ? rogue.extra(x, z, t) : 0);
-  // זווית הסירה מול הגל (הגלים ממערב): 0 — החרטום אל הגל, 90 — הגל בצד
-  const angOf = (v) => { const d = -Math.sin(v.heading); return { ang: (Math.acos(clamp(d, -1, 1)) * 180) / Math.PI, side: Math.cos(v.heading) > 0 ? 1 : -1 }; }; // side: 1 — הגל משמאל
+  // זווית הסירה מול הגל (כיוון ההתקדמות שלו: WD — ממערב, קצת מצפון): 0 — החרטום אל הגל, 90 — הגל בצד. side: 1 — הגל משמאל
+  const angOf = (v) => { const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), d = -(fx * WD.x + fz * WD.z); return { ang: (Math.acos(clamp(d, -1, 1)) * 180) / Math.PI, side: fx * WD.z - fz * WD.x > 0 ? 1 : -1 }; };
   // הים בולם את הסירה: רגיל — ~30 קמ"ש; גל שנשבר עליה — כמעט עוצר; עלתה נכון עם גז — גולשת קדימה
+  const bolt = () => { const R = E.api('render'); if (R.strike) R.strike(); };
   const setSea = (v, sec) => { sea = v; seaT = sec; };
   function lose(n, why, sound = 'clank') {
     if (n <= 0) return;
@@ -641,8 +645,8 @@ function seaStage(k) {
     const gas = gasT > 0.15;
     if (ang > GOOD[1] + 40) { lose(BAD.back * m * soft, 'גל מאחור — הסתובב אליו'); setSea(1.4, 1); }
     else if (ang > GOOD[1]) {
-      const sev = clamp((ang - GOOD[1]) / 22, 0.22, 1);
-      if (cooler) cooler.v += (Math.cos(v.heading) > 0 ? 1 : -1) * (1 + 1.5 * sev) * H;
+      const sev = clamp((ang - GOOD[1]) / 24, 0.2, 1);
+      if (cooler) cooler.v += angOf(v).side * (1 + 1.5 * sev) * H;
       lose(BAD.side * sev * m * soft, 'גל בצד — הצידנית החליקה!', 'splashBig'); setSea(1 + 1.8 * sev, 1.3);
     } else if (ang < GOOD[0]) { lose(BAD.slam * m * soft, 'ישר מול הגל — מכה בחרטום', 'splashBig'); setSea(2.6, 1.2); }
     else if (!gas) { lose(BAD.nogas * m * soft, 'בשבע — גז!', 'splash'); setSea(1.6, 1); }
@@ -662,7 +666,7 @@ function seaStage(k) {
     // מצופים עם אור: היציאה מהמרינה, ואמצע הדרך
     const red = mat('#d43a24', { r: 0.5, e: '#5a1208', ei: 0.6 }), buoys = [EXIT, ...GATES].map((b, i) => {
       const g = new THREE.Group(), body = cyl(0.75, 0.9, red), neck = cyl(0.12, 1.7, mat('#e8e4d8', { r: 0.6 })), top = sphere(0.16, mat('#fff3c4', { e: '#ffe08a', ei: 2 })), h = halo(i ? '#ffd27a' : '#8dffb0', i ? 11 : 7, 0.9);
-      body.position.y = 0.1; neck.position.y = 1.3; top.position.y = 2.2; h.position.y = 2.2; g.add(body, neck, top, h); g.position.set(b.x + (i ? 13 : 7), 0, b.z + (i ? 0 : -9)); // שער: עוברים ממערב למצוף k.add(g); return { g, h, i };
+      body.position.y = 0.1; neck.position.y = 1.3; top.position.y = 2.2; h.position.y = 2.2; g.add(body, neck, top, h); g.position.set(b.x + (i ? 13 : 7), 0, b.z + (i ? 0 : -9)); /* השער: עוברים ממערב למצוף */ k.add(g); return { g, h, i };
     });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     k.onFrame((dt, t) => {
@@ -743,14 +747,14 @@ function seaStage(k) {
           onDone: () => { engine.on = false; st.phase = 'rocks'; k.lock(false); k.note('המנוע עובד. סלעים משמאל — עקוף לפי המצוף המואר', { ms: 4000 }); k.dirty(); },
         }) };
         st.phase = 'engine';
-        k.lock(true); k.sound('clank'); k.warn('המנוע כבה!'); k.dirty();
+        k.lock(true); k.sound('clank'); bolt(); k.warn('המנוע כבה!'); k.dirty();
       }
       if (engine && engine.on) engine.cord.tick(dt);
       // הגל הענק — בכניסה לנמל
       if (!rogue && (gate >= GATES.length || dD < 170) && dD < 215 && dD > 60 && (!engine || !engine.on)) {
         rogue = rogueWave(k, p, 78);
         crest = null; scanAt = 0;
-        st.phase = 'rogue'; k.warn('גל ענק ממערב! סובב אליו את החרטום'); k.sound('thunder'); k.dirty();
+        st.phase = 'rogue'; k.warn('גל ענק ממערב! סובב אליו את החרטום'); k.sound('thunder'); bolt(); k.dirty();
       }
       if (rogue && !rogue.done) {
         const c = rogue.center();
@@ -799,7 +803,7 @@ function clinicStage(k) {
   function meet() {
     st.phase = 'door';
     k.dirty();
-    k.lock(true);
+    k.lock(true); k.lightYosef(); k.warmFaces();
     const me = cl.at(-2.55, -5.0), out = cl.at(-2.6, -3.35), h = CLINIC.h, y = groundY(E, me.x, me.z);
     const w = cl.at(0.4, -8.4), l = cl.at(-2.5, -3.7);
     const wide = { x: w.x, y: y + 1.7, z: w.z, lx: l.x, ly: y + 1.2, lz: l.z, fov: 44 };
