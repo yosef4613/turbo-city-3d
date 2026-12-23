@@ -265,6 +265,8 @@ export default function create() {
   const E = {
     get ground() { return ground; },
     get t() { return simT; },
+    sea: 0, // בלימה נוספת של הים הגבוה (setWave) — בלי תלות בגל המצויר
+    swell: null, // (x, z) → גובה גל־העל (render.waveAt), או null כשאין גל — נקבע פעם אחת בצעד (update)
     emit: (type, p) => ctx.emit(type, p),
     hit(v, kind, otherVid, dv, x, z, dir) {
       if (v.sleep) wake(v);
@@ -361,7 +363,7 @@ export default function create() {
     const v = {
       id, type: id0, info, driver: normDriver(opts.driver || 'none'), color, livery: opts.livery || null, plate: opts.plate || null,
       controls: { ...ZERO }, damage: 0, destroyed: false, dents: [], upg: { engine: 0, brakes: 0, grip: 0, nitro: 0 },
-      sleep: false, still: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
+      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
@@ -656,6 +658,9 @@ export default function create() {
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
     perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).
+    // sea — כמה הים בולם סירות: 0 רגיל · 0.6 ים גבוה (~30 קמ"ש) · 2.5 גל שנשבר על הסירה. משימה שמשנה — מחזירה ל-0
+    setWave(fn, sea) { waveX = typeof fn === 'function' ? fn : null; E.sea = Number(sea) > 0 ? Number(sea) : 0; },
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
     // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
@@ -724,11 +729,13 @@ export default function create() {
     let n = 0;
     for (let i = 0; i < cand.length; i++) {
       const v = cand[i];
-      const full = !v.sleep && n < fullN && v._d2 < fullR * fullR;
+      // r4: רכב שנפגע עכשיו (knockT) נשאר בפיזיקה מלאה עד שנרגע — בפשוטה (קינמטית) הדחיפה הצידה נמחקת, והרכב החונה כמעט לא זז
+      const full = !v.sleep && (v.knockT > simT || (n < fullN && v._d2 < fullR * fullR));
       if (full) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
+  const KNOCK_T = 3; // שנ' בפיזיקה מלאה אחרי התנגשות רכב ברכב
   const _cand = [];
   const _ppos = {};
   // r6-cpu: מחזירים -1/1 (מספר שלם) — הפרש של מספרים עשרוניים הוקצה כ"קופסה" בכל השוואה של המיון
@@ -767,12 +774,16 @@ export default function create() {
   const _gHead = new Int32Array(G_N * G_N), _gTail = new Int32Array(G_N * G_N), _gStamp = new Int32Array(G_N * G_N).fill(-1);
   let _gNext = new Int32Array(256);
   const _gV = [];
+  // גל־העל של הסערה לסירות: מה ש-render מצייר (waveAt לפי clock.t), ועוד גל של משימה (setWave — "גל ענק" של m23)
+  let waveR = null, waveT = 0, waveX = null;
+  const swellFn = (x, z) => (waveR ? Number(waveR.waveAt(x, z, waveT)) || 0 : 0) + (waveX ? Number(waveX(x, z, waveT)) || 0 : 0);
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
     stepNo++;
-    { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode; }
+    { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;
+      waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.swell = waveR || waveX ? swellFn : null; }
     chooseTiers();
     // 1) צעד לכל רכב פעיל
     const halfR2 = LOW.halfR * LOW.halfR;
@@ -847,7 +858,11 @@ export default function create() {
           if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
           const dv = collidePair(v, o, E);
           if (dv > 0 && o.sleep) wake(o);
-          if (o.tier === 'simple' || o.sleep) { if (dv > 0) o.tier = 'full'; }
+          if (dv > 1) {
+            if (o.tier === 'simple') setTier(o, 'full');
+            if (v.tier === 'simple') setTier(v, 'full');
+            o.knockT = v.knockT = simT + KNOCK_T;
+          } else if (o.tier === 'simple' && dv > 0) o.tier = 'full';
         }
       }
     }

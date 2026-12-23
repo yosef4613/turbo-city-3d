@@ -107,7 +107,7 @@ const CASES = [
       { step: 'm21.s3', phase: 'install', hold: 120, shot: 'm21_generator_install', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) },
     ],
   },
-  { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['give', 'parcel']], stops: [] },
+  { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']], stops: [] },
   { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
   { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
   // ---------- פרק 6 ----------
@@ -125,11 +125,10 @@ const CASES = [
     ],
   },
   {
-    id: 'm28', title: 'גלגל השיניים לדלת המגדלור, ומתקינים אותו עם שבתאי',
-    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear'], ['install', 'lighthouse_mech']],
+    id: 'm28', title: 'גלגל השיניים מהסדנה אל המנגנון שבתוך המגדלור (ההתקנה — במה: m28_fit)',
+    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear']],
     stops: [
       { step: 'm28.s1', phase: 'load', wait: 90, shot: 'm28_carry_gear', check: (r) => (r.pose === 'carryHeavy' ? '' : 'לא סחיבה כבדה: ' + r.pose) },
-      { step: 'm28.s2', phase: 'work', hold: 220, shot: 'm28_install_gear', check: () => '' },
     ],
   },
   { id: 'm29', title: 'שני רמקולים לכיכר, ומחברים אותם', actions: [['pick', 'speaker'], ['load', 'speaker'], ['pick', 'speaker'], ['load', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['install', 'speaker']], stops: [] },
@@ -170,7 +169,7 @@ if (!argv.includes('--no-build')) {
 }
 fs.mkdirSync(SHOTS, { recursive: true });
 const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 try {

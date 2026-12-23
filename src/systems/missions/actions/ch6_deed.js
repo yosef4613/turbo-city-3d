@@ -7,7 +7,7 @@ import { createCrowd, rel, dist, wrap, clamp, ease, groundY, headingOf, rand, LO
 import { addFx, removeFx, sceneGroup, mat, box, cyl } from '../jobs/fx.js';
 import { carSlotFor, trunkPointOf } from '../jobs/delivery.js';
 import { makeProp } from './props.js';
-import { stageAct } from './real.js';
+import { logAction } from './real.js';
 import { createDriver } from '../driver.js';
 import { runLengths, progressOn, pointAlong } from '../roadnet.js';
 
@@ -131,7 +131,7 @@ function hum(k, id, sec, volume = 0.5) { let h = null; const A = k.E.api('audio'
 function faceTo(k, at) { const p = k.pos(); if (!p.vid) k.P.teleport(p.x, p.z, headingOf(at.x - p.x, at.z - p.z)); }
 // רכב של המשימה שנשאר בעולם יחד עם הסט (לא נעלם מול העיניים כשהמשימה נגמרת)
 function leaveCar(k, S, vid) { if (!vid || S.vids.includes(vid)) return; S.vids.push(vid); k.M.npcs = k.M.npcs.filter((v) => v !== vid); }
-const acted = (k, action, prop) => stageAct(k.M, k.s, k.E, action, prop);
+const acted = (k, action, prop) => logAction(k.M, k.s, k.E, action, prop);
 // מסלול דרך כמה נקודות, על הכבישים (raw:true — קו ישר אל הנקודה, דרך שטח פתוח)
 function routeVia(E, pts) {
   const net = E.env().net, out = [];

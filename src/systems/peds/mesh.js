@@ -106,8 +106,7 @@ class G {
 // רמה 0 (קרוב): ~250 משולשים
 function nearGeometry() {
   const g = new G();
-  // צל רך מתחת לרגליים
-  g.disc(P.BODY, S.SHADOW, 0, 0, 0.012, 0, 0.32, 6, true, 0.24);
+  // הצל שמתחת לרגליים — render/contact.js (רך; כאן היה משושה כהה)
   // נעליים (חלק מהשוק — זזות איתה)
   for (const [sd, part] of [[-1, P.SHL], [1, P.SHR]]) {
     g.box(part, S.SHOE, sd * HIP_X, 0, 0.08, 0.1, 0.24, 0.1, 0.22, 0, 0.03);
