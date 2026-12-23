@@ -613,8 +613,8 @@ export default function create() {
       const o = (who && typeof who === 'object' ? who : opts) || {};
       if (o.kind === 'call') {
         const t = performance.now();
-        // שורה ארוכה (מעל 8 שנ׳) לא גורמת לצלצול חוזר באמצע אותה שיחה — כל עוד השיחה נמשכת (סבב 4)
-        if (t - lastCall > 8000 && !voices.engaged() && A && A.ac.state === 'running') { A.S.play('phoneRing', { v: 0.9 }, { sub: 'ui', prio: 5 }); opts = { ...(opts || {}), pre: 2.3 }; }
+        // שיחה חדשה מצלצלת, גם אם דיבור אחר נגמר רגע לפניה. בלי צלצול: אותה שיחה (גם אחרי שורה של מעל 8 שנ׳), או כשמישהו מדבר ממש עכשיו
+        if (t - lastCall > 8000 && !voices.speaking() && !voices.inCall() && A && A.ac.state === 'running') { A.S.play('phoneRing', { v: 0.9 }, { sub: 'ui', prio: 5 }); opts = { ...(opts || {}), pre: 2.3 }; }
         lastCall = t;
       }
       return voices.say(who, text, opts);
