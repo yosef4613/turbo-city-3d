@@ -281,7 +281,9 @@ for (const seg of SEGS) {
 }
 let gcMajor = null, gcMajorMs = null, gcMax = null;
 if (GCT) {
-  const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents.filter((e) => e.name === 'MajorGC' && e.dur);
+  // MajorGC מגיע כזוג אירועים (B/E) או כאירוע אחד עם dur
+  const all = JSON.parse((await browser.stopTracing()).toString()).traceEvents.filter((e) => e.name === 'MajorGC').sort((a, b) => a.ts - b.ts), open = new Map(), ev = [];
+  for (const e of all) { const k = e.pid + ':' + e.tid; if (e.ph === 'X') ev.push({ dur: e.dur || 0 }); else if (e.ph === 'B') open.set(k, e.ts); else if (e.ph === 'E' && open.has(k)) { ev.push({ dur: e.ts - open.get(k) }); open.delete(k); } }
   gcMajor = ev.length; gcMajorMs = Math.round(ev.reduce((a, e) => a + e.dur, 0) / 1000); gcMax = Math.round(Math.max(0, ...ev.map((e) => e.dur)) / 1000);
 }
 const cdpH = await page.context().newCDPSession(page);
