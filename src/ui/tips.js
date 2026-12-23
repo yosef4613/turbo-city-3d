@@ -112,7 +112,7 @@ export const TIPS = [
   { k: 'story', t: 'הסיפור — צוות טורבו', p: 'זאב מחכה לך בשדה התעופה עם הטנדר הישן. משימה חדשה — הודעה בטלפון וסמן על המפה; כל פרק מקרב את צוות טורבו לסוד המגדלור.', a: BY.story.a },
   { k: 'cam', t: 'המצלמה — C', p: '<kbd>C</kbd> מחליף את מרחק המצלמה, <kbd>Q</kbd> — מבט לאחור. העכבר מסובב את המצלמה סביב הרכב.', a: NEW_ART.cam },
   { k: 'help', t: 'שכחת מקש? — F1', p: '<kbd>F1</kbd> מראה את כל המקשים וההוראות, בכל רגע במשחק. <kbd>J</kbd> — שוב הכרטיס של המשימה: מה עושים עכשיו.', a: NEW_ART.help },
-  { k: 'save', t: 'שמירה', p: 'המשחק נשמר לבד כל שתי דקות ואחרי כל משימה בסיפור. אפשר גם לשמור מתי שרוצים — בטלפון (<kbd>P</kbd>), באפליקציה "שמירה", או בתפריט (<kbd>Esc</kbd>).', a: swapKey(swapKey(BY.save.a, 'F6', 'P'), 'Esc', 'Esc') },
+  { k: 'save', t: 'שמירה', p: 'המשחק נשמר לבד כל שתי דקות, אחרי כל משימה בסיפור וכשסוגרים את הדף. אפשר גם לשמור מתי שרוצים — בטלפון (<kbd>P</kbd>), באפליקציה "שמירה", או בתפריט (<kbd>Esc</kbd>).', a: swapKey(swapKey(BY.save.a, 'F6', 'P'), 'Esc', 'Esc') },
 ];
 
 const CSS = '.tc-tips{position:relative;width:min(720px,92vw);direction:rtl;color:#eef7ff;font:15px/1.5 ' + FONT + ';margin-top:14px;pointer-events:none;user-select:none}' +

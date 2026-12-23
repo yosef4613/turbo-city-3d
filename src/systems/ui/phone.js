@@ -375,7 +375,7 @@ export function createPhone(U) {
 
     save() {
       const meta = U.saveMeta();
-      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות. אפשר גם לשמור ידנית לאחת משלוש המשבצות.')];
+      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות, וגם כשסוגרים את הדף. אפשר גם לשמור ידנית לאחת משלוש המשבצות.')];
       for (const [sv, label] of [...KEEPS, ...OLD_KEEPS]) {
         const has = U.api('core', 'hasSave', sv), old = sv.startsWith('save');
         if (old && !has) continue;
