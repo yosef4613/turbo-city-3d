@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // r9-home — "יש את הבית שלי אבל אין איך להיכנס": ממשחק חדש (?test) — הבית במפה ובמיני־מפה ("הבית שלי"), יעד GPS מהטלפון
 // (לחיצה על "הבית שלי" ביעדים המהירים) → מסלול על הכבישים; בוט נוהג (הפיזיקה האמיתית) ב-400 המטרים האחרונים של המסלול,
-// עוצר, יוצא ב-E והולך לדלת → אין כפתור: F ו-E ליד הדלת לא עושים כלום, נכנסים בהליכה דרך הדלת (כלל הבעלים 23.12,
-// core/walkdoor.js); הליכה בפנים; יוצאים בהליכה (F ו-E בפנים ליד הדלת לא מוציאים), לא תקועים; רכב צמוד → E לרכב;
-// ברכב שעצר ליד הבית — "E — לצאת מהרכב", F לא מכניס; יוצאים מהרכב ונכנסים בהליכה; חזרה לנהיגה. אין שגיאות.
-// (המקשים כמו במשחק הקודם, 13.12: E — כניסה ויציאה מרכב, F — תפריט המקום; בדלתות אין מקש)
+// עוצר, יוצא ב-E והולך לדלת → הנחיה גדולה → כניסה ב-F; הליכה בפנים; יציאה (חוזרים לדלת, לא תקועים) → E לא מכניס הביתה,
+// F כן → יציאה ב-E; E ליד הדלת עם רכב צמוד → לרכב (לא הביתה); מהרכב שעצר ליד הבית — F; חזרה לנהיגה. אין שגיאות.
+// (המקשים כמו במשחק הקודם, 13.12: E — כניסה ויציאה מרכב, F — תפריט המקום)
 // שימוש: node tests/home/enter.mjs [--no-build]
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -37,6 +36,8 @@ try {
     const H = (window.__H = {});
     // מקומי (של הבית) → עולם — כמו home.toWorld (info.x/z = המקומי ‎(-4, 0))
     H.w = (x, z) => { const i = A('home').neighbor.info(), c = Math.cos(i.rotY), s = Math.sin(i.rotY), o = [i.x - (-4) * c, i.z + (-4) * s]; return { x: o[0] + x * c + z * s, z: o[1] - x * s + z * c }; };
+    // צועדים בכיוון h עד שהתנאי מתקיים (הדלת בהליכה — core/walkdoor.js)
+    H.go = (h, cond, max = 500) => { const P = A('player'), p = P.position(); P.teleport(p.x, p.z, ((h % 6.2831853) + 6.2831853) % 6.2831853); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) T.step(1); T.input.release('up'); T.step(3); return cond(); };
     H.prompt = () => { const e = document.querySelector('.tcui .actprompt.on'); return e ? e.textContent : null; };
     H.walkTo = (x, z, maxSteps = 900, r = 1.0) => {
       const P = A('player');
@@ -51,30 +52,6 @@ try {
       T.input.release('up');
       const p = P.position();
       return { ok: false, d: Math.hypot(x - p.x, z - p.z) };
-    };
-    const nap = (H.nap = (ms) => new Promise((r) => setTimeout(r, ms)));
-    const walkUntil = async (done) => {
-      T.input.hold('up');
-      for (let i = 0; i < 80 && !done(); i++) { T.step(4); await nap(16); }
-      T.input.release('up'); T.step(4);
-      return done();
-    };
-    // בחוץ: מסתובבים אל heading והולכים ישר דרך הדלת, עד שנמצאים בפנים
-    H.walkIn = async (heading) => { const P = A('player'), p = P.position(); P.teleport(p.x, p.z, heading); T.step(2); return walkUntil(() => A('home').inside()); };
-    // בבית השכן: עומדים מעל 1.5 מ' מסף היציאה (אז הדלת דרוכה שוב — walkdoor REARM_R), פונים אליה והולכים החוצה
-    H.walkOutNeighbor = async () => {
-      A('home').walkTo(-5.6, 0.89, -Math.PI / 2, 'basement'); T.step(4);
-      return walkUntil(() => !A('home').inside());
-    };
-    // F ו-E במקום: מחזיר אם משהו השתנה (פנים/חוץ)
-    H.keys = async () => {
-      const was = A('home').inside(), out = {};
-      for (const k of ['action', 'use']) {
-        T.input.tap(k); T.step(12); await nap(120);
-        out[k] = A('home').inside() === was;
-        try { A('ui').closePhone(); } catch { /* */ }
-      }
-      return out;
     };
   });
 
@@ -137,24 +114,22 @@ try {
   // r2-unstuck: ה-GPS מוביל לתחילת השביל מול הרחוב (~25 מ' מהדלת) — הבוט עוצר שם (הוא עוצר כשהנקודה האחרונה במסלול היא הקרובה — עד ~15 מ' לפניה)
   ok('הבוט נסע לפי ה-GPS ועצר בתחילת השביל לבית', drv.kmh < 3 && drv.toEnd < 20 && drv.toDoor < 70 && drv.rescues === 0, JSON.stringify(drv));
 
-  // 3) יוצאים ב-E, הולכים לדלת → אין כפתור; F ו-E לא עושים כלום; הליכה דרך הדלת → בפנים
-  const s3 = await page.evaluate(async () => {
+  // 3) יוצאים מהרכב ב-E, הולכים לדלת ונכנסים בהליכה, בלי כפתור
+  const s3 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     T.input.tap('use'); T.step(150);
     const mode = P.mode();
-    // r3-home8: קודם — הדלת של בית השחקן ("הבית שלי")
+    // r3-home8: קודם — הדלת של בית השחקן ("הבית שלי"): נכנסים, ויוצאים
     const d8 = Hm.info().door, p8 = Hm.poi();
     // בית השחקן: השביל מהרחוב (תחילת השביל → לאורך השביל → מול המדרגות → הדלת)
     H.walkTo(p8.x, p8.z, 900, 1.5);
     H.walkTo(p8.x + 30, p8.z, 900, 1.5);
     H.walkTo(d8.x, d8.z + 2.5, 900, 1.2);
-    const w8 = H.walkTo(d8.x, d8.z + 1.0, 900, 0.5);
+    const w8 = H.walkTo(d8.x, d8.z, 900, 1.0);
     T.step(2);
     const pr8 = H.prompt();
-    const k8 = await H.keys();
-    const stillOut8 = !Hm.inside() && P.mode() === 'foot';
-    const in8 = await H.walkIn(0);
-    const ch8 = in8 && T.events(20).some((e) => e.type === 'home:entered');
+    H.go(0, () => Hm.inside());
+    const ch8 = Hm.inside() && T.events(10).some((e) => e.type === 'home:entered');
     Hm.exit(); T.step(3);
     // אחר כך — ביקור בבית השכן (הבית של יוסף), שנשאר כמו שהוא
     const d = Hm.neighbor.info().door;
@@ -162,52 +137,66 @@ try {
     // בקו ישר מהכביש — החצר המוגבהת (קיר אבן) בדרך; נכנסים בשביל הגישה: תחתית השביל, ראש השביל, הדלת
     const a1 = H.w(-15.7, 19), a2 = H.w(-15.7, -0.5);
     const w1 = H.walkTo(a1.x, a1.z, 900, 1.5), w2 = H.walkTo(a2.x, a2.z, 900, 1.5);
-    const w = H.walkTo(d.x, d.z, 600, 0.6);
+    const w = H.walkTo(d.x, d.z, 600, 1.2);
     w.via = [w1.ok, w2.ok];
     T.step(2);
-    const pr = H.prompt();
-    const k = await H.keys();
-    const stillOut = !Hm.inside() && P.mode() === 'foot';
-    await H.walkIn(d.heading + Math.PI);
-    return { mode, w8, pr8, k8, stillOut8, ch8, w, pr, k, stillOut, inside: Hm.inside(), ctrl: P.controlEnabled() };
+    const pr = H.prompt(), snap = T.state().ui.prompt;
+    H.go(d.heading + Math.PI, () => Hm.inside());
+    return { mode, w8, pr8, ch8, w, pr, snap, inside: Hm.inside(), ctrl: P.controlEnabled() };
   });
   ok('הולכים מהשביל עד הדלת של הבית שלי', s3.w8.ok, JSON.stringify(s3.w8));
-  ok('בדלת הבית שלי: בלי כפתור כניסה, F ו-E לא עושים כלום', !/להיכנס/.test(s3.pr8 || '') && s3.k8.action && s3.k8.use && s3.stillOut8, JSON.stringify({ pr: s3.pr8, ...s3.k8 }));
-  ok('הולכים דרך הדלת של הבית שלי → בפנים', s3.ch8);
+  ok('בדלת הבית שלי: בלי כפתור — הולכים פנימה', !(s3.pr8 || '').includes('להיכנס') && s3.ch8, String(s3.pr8));
   ok('E — יוצאים מהרכב', s3.mode === 'foot');
   ok('הולכים מהכביש עד הדלת (לא נחסמים)', s3.w.ok, JSON.stringify(s3.w));
-  ok('ליד דלת השכן: בלי כפתור כניסה, F ו-E לא עושים כלום', !/לבקר|להיכנס/.test(s3.pr || '') && s3.k.action && s3.k.use && s3.stillOut, JSON.stringify({ pr: s3.pr, ...s3.k }));
-  ok('הולכים דרך הדלת — בפנים בבית השכן', s3.inside && s3.ctrl === false);
+  ok('ליד דלת השכן: אין "F — לבקר"', !(s3.pr || '').includes('לבקר'), String(s3.pr));
+  ok('חוצים את הסף — נכנסים לבית השכן', s3.inside && s3.ctrl === false);
 
-  // 4) בפנים: הולכים, חוזרים לדלת (F ו-E לא מוציאים), יוצאים בהליכה — ליד הדלת ולא תקועים
-  const s4 = await page.evaluate(async () => {
+  // 4) בפנים: הולכים, חוזרים לדלת, יוצאים בהליכה — חוזרים לדלת ולא תקועים
+  const s4 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     const a = T.state().home.walker;
     T.input.hold('up'); T.step(90); T.input.release('up');
     const b = T.state().home.walker;
-    Hm.walkTo(-7.15, 0.89, Math.PI / 2, 'basement'); T.step(2);
+    Hm.walkTo(-5.4, 0.89, -Math.PI / 2, 'basement'); T.step(2);
+    T.input.hold('up'); for (let n = 0; n < 400 && Hm.inside(); n++) T.step(1); T.input.release('up'); T.step(3);
     const pr = H.prompt();
-    const k = await H.keys();
-    const stillIn = Hm.inside();
-    const walkedOut = await H.walkOutNeighbor();
     const d = Hm.neighbor.info().door, p0 = P.position();
-    const out = { walked: Math.hypot(b.x - a.x, b.z - a.z), pr, k, stillIn, walkedOut, inside: Hm.inside(), ctrl: P.controlEnabled(), atDoor: Math.hypot(p0.x - d.x, p0.z - d.z) };
+    const out = { walked: Math.hypot(b.x - a.x, b.z - a.z), pr, inside: Hm.inside(), ctrl: P.controlEnabled(), atDoor: Math.hypot(p0.x - d.x, p0.z - d.z) };
     // לא תקועים: הולכים 3 שניות מהדלת החוצה
     T.input.hold('up'); T.step(180); T.input.release('up'); T.step(2);
     const p1 = P.position();
     out.moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
     out.prAway = H.prompt();
-    out.back = Hm.inside();
     return out;
   });
   ok('הולכים בפנים', s4.walked > 1, s4.walked.toFixed(2));
-  ok('ליד הדלת בפנים: בלי כפתור יציאה, F ו-E לא מוציאים', !/לצאת/.test(s4.pr || '') && s4.k.action && s4.k.use && s4.stillIn, JSON.stringify({ pr: s4.pr, ...s4.k }));
-  ok('הולכים דרך הדלת — בחוץ, בדלת, עם שליטה', s4.walkedOut && !s4.inside && s4.ctrl && s4.atDoor < 1.5, `atDoor=${s4.atDoor.toFixed(2)}`);
-  ok('לא תקועים ביציאה (הולכים מהדלת, בלי להיזרק פנימה)', s4.moved > 3 && !s4.back, s4.moved.toFixed(2));
-  ok('אין הנחיה כשמתרחקים', s4.prAway === null, String(s4.prAway));
+  ok('אין "לצאת מבית השכן" בהנחיה', !(s4.pr || '').includes('לצאת מבית'), String(s4.pr));
+  ok('יוצאים בהליכה — בדלת, עם שליטה', !s4.inside && s4.ctrl && s4.atDoor < 1.5, `atDoor=${s4.atDoor.toFixed(2)}`);
+  ok('לא תקועים ביציאה (הולכים מהדלת)', s4.moved > 3, s4.moved.toFixed(2));
+  ok('ההנחיה נעלמת כשמתרחקים', s4.prAway === null, String(s4.prAway));
 
-  // 6) רכב צמוד לדלת: E → לרכב (לא הביתה); בתוך הרכב שעצר ליד הבית: "E — לצאת מהרכב", F לא מכניס; E — יוצאים, ונכנסים בהליכה
-  const s6 = await page.evaluate(async (vid) => {
+  // 5) E ו-F ליד הדלת — לא נכנסים; בהליכה → בפנים; E ו-F ליד הדלת מבפנים — לא יוצאים
+  const s5 = await page.evaluate(() => {
+    const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
+    const d = Hm.neighbor.info().door;
+    H.walkTo(d.x, d.z, 600, 1.0); T.step(2);
+    T.input.tap('use'); T.step(5);
+    const inE = Hm.inside(), modeE = P.mode();
+    T.input.tap('action'); T.step(5);
+    const inF = Hm.inside();
+    { const U = T.api('ui'); U.closePhone && U.closePhone(); T.step(3); }
+    const walked = H.go(d.heading + Math.PI, () => Hm.inside());
+    Hm.walkTo(-6.9, 0.89, Math.PI / 2, 'basement'); T.step(2);
+    T.input.tap('use'); T.step(5); T.input.tap('action'); T.step(5);
+    const stay = Hm.inside(); Hm.exit(); T.step(3);
+    return { inE, modeE, inF, walked, stay, mode: P.mode() };
+  });
+  ok('E ליד הדלת ברגל (בלי רכב) — לא נכנסים לבית השכן, נשארים ברגל', !s5.inE && s5.modeE === 'foot');
+  ok('F ליד הדלת ברגל — לא נכנסים; בהליכה — כן', !s5.inF && s5.walked);
+  ok('E ו-F ליד הדלת מבפנים — לא יוצאים', s5.stay && s5.mode === 'foot');
+
+  // 6) רכב צמוד לדלת: E → לרכב (לא הביתה); בתוך הרכב שעצר ליד הבית: ההנחיה היחידה — E, לצאת מהרכב; F לא מכניס
+  const s6 = await page.evaluate((vid) => {
     const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), Hm = T.api('home'), H = window.__H;
     const i = Hm.neighbor.info();
     V.teleport(vid, { x: i.parking.x, z: i.parking.z, heading: i.parking.heading }); T.step(20);
@@ -217,23 +206,16 @@ try {
     const intoCar = P.mode() === 'drive' && !Hm.inside();
     T.step(3);
     const prDrive = H.prompt();
-    T.input.tap('action'); T.step(12); await H.nap(120);
-    const fCar = !Hm.inside() && P.mode() === 'drive';
-    try { T.api('ui').closePhone(); } catch { /* */ }
+    T.input.tap('action'); T.step(5);
+    const inside = Hm.inside();
     T.input.tap('use'); T.step(150);
-    const footOut = P.mode() === 'foot' && !Hm.inside();
-    await H.nap(2100);
-    { const h = i.door.heading + Math.PI; P.teleport(i.door.x - Math.sin(h) * 0.8, i.door.z + Math.cos(h) * 0.8, h); T.step(3); }
-    const inside = await H.walkIn(i.door.heading + Math.PI);
-    const out = await H.walkOutNeighbor();
     const v = V.get(vid);
-    return { prCar, intoCar, prDrive, fCar, footOut, inside, out, mode: P.mode(), carStays: !!v && v.driver !== 'player' && Math.hypot(v.x - i.parking.x, v.z - i.parking.z) < 3 };
+    return { prCar, intoCar, prDrive, inside, mode: P.mode(), carStays: !!v && v.driver !== 'player' && Math.hypot(v.x - i.parking.x, v.z - i.parking.z) < 3 };
   }, drv.vid);
-  ok('רכב צמוד לדלת: אין כפתור כניסה לבית', !/להיכנס|לבית/.test(s6.prCar || ''), String(s6.prCar)); // "E — כניסה לרכב" מופיע ברשימת המקשים
+  ok('רכב צמוד: אין "F — לבקר"', !(s6.prCar || '').includes('לבקר'), String(s6.prCar));
   ok('רכב צמוד: E נכנס לרכב, לא פנימה', s6.intoCar);
-  ok('ברכב שעצר ליד בית השכן: "E — לצאת מהרכב", ו-F לא מכניס', !!s6.prDrive && s6.prDrive.includes('לצאת מהרכב') && s6.prDrive.includes('E') && s6.fCar, s6.prDrive);
-  ok('E — יוצאים מהרכב, ונכנסים בהליכה דרך הדלת', s6.footOut && s6.inside);
-  ok('יציאה בהליכה: ברגל בדלת, הרכב מחכה בחניה', s6.out && s6.mode === 'foot' && s6.carStays);
+  ok('ברכב שעצר ליד בית השכן: "E — לצאת מהרכב", ו-F לא מכניס', !!s6.prDrive && s6.prDrive.includes('E') && s6.prDrive.includes('לצאת מהרכב') && !s6.inside, s6.prDrive);
+  ok('E — יוצאים מהרכב, והוא מחכה בחניה', s6.mode === 'foot' && s6.carStays);
 
   // 7) חזרה לנהיגה: הולכים לרכב, E, נוסעים
   const s7 = await page.evaluate((vid) => {

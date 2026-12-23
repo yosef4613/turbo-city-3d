@@ -87,7 +87,7 @@ function builder() {
 // סבב r2-perf1: הדגימה היא מחולל (yield כל SCAN_CHUNK משולשים) — העבודה הדחויה של prepare מתחלקת על פני כמה
 // פריימים בתקציב של core/idle.js, במקום משימה אחת של 15–40 מ"ש (בפעם הראשונה, לפני שה-JIT התחמם). אותו חישוב
 // בדיוק, באותו סדר — אותה צללית.
-const SCAN_CHUNK = 192;
+const SCAN_CHUNK = 64; // r4-stall-drive: ‏192 → 64 (משולש ארוך נדגם בעשרות חתכים — מנה אחת הגיעה ל-8 מ"ש)
 // sg / gg — הגאומטריות של הגוף והזכוכית (נלקחות מהרכב פעם אחת, בהתחלה)
 function* sampleProfile(sg, gg, L) {
   if (!sg || !sg.attributes.position || !sg.attributes.aPaint) return null;
@@ -333,6 +333,7 @@ function* silhouetteGen(o, a, dbg = null) {
     const py = Math.min(gy - 0.2, p[1] + (hz < 0 ? 0.2 : car ? 0.36 : 0.3)), oo = z + hz * 0.022;
     B.quad([-0.26, py, oo], [0.26, py, oo], [0.26, py + 0.12, oo], [-0.26, py + 0.12, oo], PLATE, [0, 0.8, 0, 0], h);
   }
+  yield; // r4-stall-drive: גם החיתוך, הגלגלים, הפנסים והאריזה — כל אחד במנה משלו
   // גלגלים: מהמופעים של vehicles (המרכז במערכת המקומית; wp — נאסף בהתחלה); בלי — לפי בסיס הגלגלים
   if (wp.length < (bike ? 2 : 4)) {
     wp.length = 0;
@@ -354,6 +355,7 @@ function* silhouetteGen(o, a, dbg = null) {
     const h = [s * (xo + 0.012), r, z], q = r * 0.62;
     for (let k = 0; k < 8; k += 2) { const u = P(k, xo + 0.012, q), v = P(k + 1, xo + 0.012, q), w = P(k + 2, xo + 0.012, q); B.tri(h, u, v, RIM, fx(0), [s, 0, 0], [0.45, 1, 1]); B.tri(h, v, w, RIM, fx(0), [s, 0, 0], [0.45, 1, 1]); }
   }
+  yield;
   // פנסים: לפי הפנסים של vehicles (קבוצה 0 קדמי, 1 אחורי — LG ב-mesh_car), אחרת ליד קו החלונות
   const lb = [[1e9, -1e9, 1e9, -1e9], [1e9, -1e9, 1e9, -1e9]];
   if (lg && lg.attributes.aGrp) {
@@ -373,6 +375,7 @@ function* silhouetteGen(o, a, dbg = null) {
     for (const s of [1, -1]) B.quad([s * e[0], e[2], z], [s * e[1], e[2], z], [s * e[1], e[3], z], [s * e[0], e[3], z], g ? TAIL : HEAD, [0, 0.8, g ? 2 : 1, 0], h);
   }
   contactInto(B, W / 2 + 0.05, L / 2 + 0.03);
+  yield;
   return B.build();
 }
 // צל המגע מתחת לרכב: מתומן כהה על הכביש (הרכב "יושב" על הקרקע; ב-low אין צל שמש מעבר ל-45 מ')

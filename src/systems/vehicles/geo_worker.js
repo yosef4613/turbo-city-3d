@@ -5,6 +5,7 @@
 import { mkInfo } from './specs.js';
 import { buildCar, buildGlow, buildWheel } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
+import { lookOf } from './geo.js';
 
 // copy — גאומטריה משותפת שנשמרת במטמון של ה-Worker (הגלגל: PAIRS ב-mesh_wheel.js, לפי רדיוס/רוחב/סגנון — אותו גלגל
 // לכמה דגמים): נשלח עותק. העברה (transfer) מנתקת את המערך המקורי, והדגם הבא עם אותו גלגל נכשל ב-postMessage
@@ -52,6 +53,7 @@ self.onmessage = (e) => {
       flame: ser(G.flame, tr), glowGeo: ser(glow, tr), wheelGeo: ser(wheel, tr, true),
       // glows — מערך עם שדה ex (נקודות הפליטה): שדה כזה לא עובר בהעתקה, אז בנפרד
       glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: G.door, doorHx,
+      look: lookOf(type), // r4-stall-drive: נתוני המראה לחומר הצבע — לאופנוע החישוב שלהם בונה דגם שלם (16 מ"ש בחוט הראשי)
     };
     self.postMessage({ type, lod, ok: true, G: out }, [...tr]);
   } catch (err) {

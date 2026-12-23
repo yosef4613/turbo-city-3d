@@ -475,12 +475,14 @@ export function floorJack(K, x, z, yaw = 0, c = '#c8312b') {
   f.r(0, 0.14, 0.15, 0, 0.26, -0.28, 0.09, c, 'carpaint'); f.l(0, 0.29, -0.3, cylP(0.07, 0.03), 8, STEEL, 'metal'); f.l(0, 0.1, 0.1, [[0.001, -0.16], [0.05, -0.16], [0.05, 0.16], [0.001, 0.16]], 8, CH, 'chrome', 'z'); f.r(0, 0.16, 0.3, 0, 0.95, 0.8, 0.035, CH, 'chrome'); f.r(0, 0.86, 0.74, 0, 0.98, 0.82, 0.055, RUB, 'rubber'); f.col(0.4, 0.8);
 }
 export function jerry(f, lx, lz, c = '#c8312b') { f.b(lx, 0, lz, 0.34, 0.17, 0.4, c, 'carpaint', { ao: 1 }); f.path([[lx - 0.12, 0.4, lz], [lx - 0.1, 0.47, lz], [lx + 0.06, 0.47, lz], [lx + 0.08, 0.4, lz]], 0.03, c, 'carpaint'); f.r(lx + 0.12, 0.38, lz, lx + 0.18, 0.46, lz, 0.05, YEL, 'paint'); f.r(lx - 0.12, 0.08, lz - 0.09, lx + 0.12, 0.32, lz - 0.09, 0.02, '#8e2018', 'carpaint'); f.r(lx + 0.12, 0.08, lz - 0.09, lx - 0.12, 0.32, lz - 0.09, 0.02, '#8e2018', 'carpaint'); }
+// מגן דוד (עזרה ראשונה, תיקי הצלה): שני משולשים
+function magen(f, x, y, z, r, t, c, mat) { for (const q of [1, -1]) f.path([0, 1, 2, 0].map((k) => { const a = k * Math.PI * 2 / 3; return [x + Math.sin(a) * r, y + q * Math.cos(a) * r, z]; }), t, c, mat); }
 // ארון עזרה ראשונה: מגן דוד אדום על הדלתות
 export function firstAid(f, lx, y, lz, w = 1.1, h = 1.3) {
   f.b(lx, y, lz - 0.12, w, 0.24, h, '#f4f4f1', 'carpaint'); for (const s of [-1, 1]) { f.b(lx + s * w * 0.25, y + 0.03, lz - 0.25, w * 0.48, 0.02, h - 0.06, '#fafaf8', 'carpaint'); f.b(lx + s * 0.05, y + h * 0.42, lz - 0.275, 0.02, 0.03, 0.18, CH, 'chrome'); }
-  for (const q of [1, -1]) f.path([0, 1, 2, 0].map((k) => { const a = k * Math.PI * 2 / 3; return [lx + Math.sin(a) * 0.21, y + h * 0.66 + q * Math.cos(a) * 0.21, lz - 0.272]; }), 0.034, '#c8201a', 'glow');
+  magen(f, lx, y + h * 0.66, lz - 0.272, 0.21, 0.034, '#c8201a', 'glow');
 }
-export function rescueBag(f, lx, lz, c = '#e8601a', y = 0) { f.b(lx, y, lz, 0.5, 0.3, 0.32, c, 'fabric', { ao: 1 }); f.b(lx, y + 0.05, lz - 0.17, 0.34, 0.05, 0.17, c, 'fabric'); f.b(lx, y + 0.2, lz, 0.51, 0.31, 0.035, '#e9eef0', 'chrome'); f.b(lx, y + 0.31, lz, 0.36, 0.2, 0.04, DARK, 'fabric'); f.b(lx, y + 0.1, lz - 0.2, 0.13, 0.01, 0.04, WHITE); f.b(lx, y + 0.055, lz - 0.2, 0.04, 0.01, 0.13, WHITE); }
+export function rescueBag(f, lx, lz, c = '#e8601a', y = 0) { f.b(lx, y, lz, 0.5, 0.3, 0.32, c, 'fabric', { ao: 1 }); f.b(lx, y + 0.05, lz - 0.17, 0.34, 0.05, 0.17, c, 'fabric'); f.b(lx, y + 0.2, lz, 0.51, 0.31, 0.035, '#e9eef0', 'chrome'); f.b(lx, y + 0.31, lz, 0.36, 0.2, 0.04, DARK, 'fabric'); magen(f, lx, y + 0.12, lz - 0.202, 0.075, 0.016, WHITE); }
 export function boots(f, lx, y, lz, c = RUB) { for (const s of [-0.055, 0.055]) { f.b(lx + s, y, lz - 0.05, 0.085, 0.24, 0.08, c, 'rubber'); f.b(lx + s, y + 0.08, lz + 0.02, 0.09, 0.11, 0.26, c, 'rubber'); f.b(lx + s, y + 0.27, lz + 0.02, 0.095, 0.115, 0.04, YEL, 'rubber'); } }
 export function radio(f, lx, y, lz) { // בסיס קשר: תיבה עם מסך ושנאים, מיקרופון, אנטנה
   f.b(lx, y, lz, 0.42, 0.26, 0.17, '#2a2d30', 'metal'); f.b(lx - 0.07, y + 0.08, lz - 0.135, 0.18, 0.006, 0.06, '#ffb84a', 'glow'); f.l(lx + 0.12, y + 0.1, lz - 0.13, [[0.001, -0.025], [0.03, -0.025], [0.03, 0]], 8, CH, 'chrome', 'z'); for (let k = 0; k < 4; k++) f.b(lx - 0.14 + k * 0.05, y + 0.03, lz - 0.135, 0.03, 0.006, 0.02, k ? WHITE : '#38e06a', 'glow');

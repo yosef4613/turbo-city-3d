@@ -76,7 +76,7 @@ export function buildShell(plan, opt) {
       // הפתחים: מסגרת, זכוכית/דלת, משקוף אבן
       for (const h of w.holes) {
         if (h.bay.wall !== w) continue;
-        openingShell(B, G, w, h, y0, sides[0], win++);
+        openingShell(B, G, w, h, y0, sides[0], win++, opt.door);
       }
     }
   }
@@ -170,7 +170,7 @@ export function buildShell(plan, opt) {
   if (opt.pave && opt.ground) for (const q of opt.pave) paveTerrain(B, [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]], opt.ground, COL.pavingDrive);
   if (opt.entrySteps && opt.entrySteps.n > 0) entrySteps(B, opt.entrySteps, P);
 
-  return { main: B.build(), glass: G.build(), tris: B.tris + G.tris };
+  return { main: B.build(), glass: G.build(), tris: B.tris + G.tris, leaf: (door && door.leaf) || null };
 }
 
 function segDist(x, z, w) {
@@ -201,7 +201,7 @@ function cladWall(B, w, s, y0, yTop, holes) {
 }
 
 // פתח בחזית: מסגרת אלומיניום, זכוכית (אטומה — G), דלת עץ, אדן ומשקוף אבן
-function openingShell(B, G, w, h, y0, s, idx) {
+function openingShell(B, G, w, h, y0, s, idx, mainDoor) {
   const width = h.b - h.a, height = h.hi - h.lo;
   if (width < 0.15 || height < 0.2) return;
   const xm = (h.a + h.b) / 2;
@@ -237,9 +237,13 @@ function openingShell(B, G, w, h, y0, s, idx) {
     G.box(width - 0.12, height - 0.12, 0.012, 0, height / 2, fo, COL.glass, K.glass, 0, null, lit);
     G.pop();
   } else {
-    // דלת עץ (סגורה, מבחוץ)
-    B.box(width - 0.06, height - 0.04, 0.05, 0, (height - 0.04) / 2, fo, COL.door, K.wood);
-    B.box(0.03, 0.3, 0.04, width / 2 - 0.16, 1.05, fo + offOut * 0.04, 0xb3a282, K.metal);
+    const c = Math.cos(ry), sn = Math.sin(ry), leaf = { x: ccx + fo * sn, y: y0 + h.lo, z: ccz + fo * c, w: width - 0.06, h: height - 0.04, color: COL.door };
+    if (mainDoor && Math.hypot(leaf.x - mainDoor.x, leaf.z - mainDoor.z) < 0.5 && y0 === LEVEL.basement) mainDoor.leaf = leaf; // דלת הכניסה: רשת נפרדת שנפתחת (doorleaf.js)
+    else {
+      // דלת עץ (סגורה, מבחוץ)
+      B.box(leaf.w, leaf.h, 0.05, 0, leaf.h / 2, fo, COL.door, K.wood);
+      B.box(0.03, 0.3, 0.04, width / 2 - 0.16, 1.05, fo + offOut * 0.04, 0xb3a282, K.metal);
+    }
   }
   B.pop();
 }

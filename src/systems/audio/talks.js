@@ -111,7 +111,7 @@ export function createYtTalks(o) {
       if (!cur) return;
       if (o.station() !== cur.sid) { this.abort(); return; }
       const L = o.listening(cur.sid) && o.canPlay();
-      if (!L && seq.active && !seq.paused) seq.pause();
+      if (!L && seq.active && !seq.paused) seq.pause('sentence');
       else if (L && seq.paused) seq.resume();
     },
     /** מעבר תחנה: השיחה נגמרת (הנגן של התחנה מתפרק ממילא) */

@@ -75,17 +75,27 @@ function scrubPlugin() {
 // אותם ערכים בדיוק. three בגרסה קבועה; אם הקוד שלו משתנה — הבנייה נכשלת כאן בקול ולא בשקט.
 function threeAllocPlugin() {
   const RX = /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/;
+  // הקריאה של v.x עצמה מקצה: לפונקציה מגיעים סוגים רבים (Vector3, Color…), ואז V8 עוטף כל מספר עשרוני שהוא קורא מהשדות. לכן
+  // הערכים נכתבים דרך מתודה של הסוג (tcPut), שרואה תמיד סוג אחד. מה שאינו מהסוגים האלה (מערך, אובייקט פשוט) — הקוד המקורי.
+  const vec = (n) => `function setValueV${n}f( gl, v ) {\n\n	if ( v.tcPut !== undefined ) { v.tcPut(); tcVec${n}( gl, this ); return; }\n`;
+  const mat = (n) => `function setValueM${n}( gl, v ) {\n\n	if ( v.elements !== undefined ) { if ( tcMat( this.cache, v.elements, tcM${n}, ${n * n} ) ) gl.uniformMatrix${n}fv( this.addr, false, tcM${n} ); return; }\n`;
   const swaps = [
-    [/gl\.uniform2f\( this\.addr, v\.x, v\.y \);/g, 1, 'tcU2[ 0 ] = v.x; tcU2[ 1 ] = v.y; gl.uniform2fv( this.addr, tcU2 );'],
-    [/gl\.uniform3f\( this\.addr, v\.x, v\.y, v\.z \);/g, 1, 'tcU3[ 0 ] = v.x; tcU3[ 1 ] = v.y; tcU3[ 2 ] = v.z; gl.uniform3fv( this.addr, tcU3 );'],
-    [/gl\.uniform3f\( this\.addr, v\.r, v\.g, v\.b \);/g, 1, 'tcU3[ 0 ] = v.r; tcU3[ 1 ] = v.g; tcU3[ 2 ] = v.b; gl.uniform3fv( this.addr, tcU3 );'],
-    [/gl\.uniform4f\( this\.addr, v\.x, v\.y, v\.z, v\.w \);/g, 1, 'tcU4[ 0 ] = v.x; tcU4[ 1 ] = v.y; tcU4[ 2 ] = v.z; tcU4[ 3 ] = v.w; gl.uniform4fv( this.addr, tcU4 );'],
+    ...[2, 3, 4].map((n) => [new RegExp(`function setValueV${n}f\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, vec(n)]),
+    ...[3, 4].map((n) => [new RegExp(`function setValueM${n}\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, mat(n)]),
     [/(class SingleUniform \{\s*constructor\( id, activeInfo, addr \) \{\s*this\.id = id;\s*this\.addr = addr;\s*)this\.cache = \[\];/g, 1, '$1this.cache = tcUniformCache( activeInfo.type );'],
   ];
   const HEAD = `
-const tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 );
+const tcD = new Float64Array( 4 ), tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 ), tcM3 = new Float32Array( 9 ), tcM4 = new Float32Array( 16 );
 const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
 function tcUniformCache( type ) { const n = tcFloatLen[ type ]; return n ? new Float64Array( n ).fill( NaN ) : []; }
+Vector2.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; };
+Vector3.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; tcD[ 2 ] = this.z; };
+Vector4.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; tcD[ 2 ] = this.z; tcD[ 3 ] = this.w; };
+Color.prototype.tcPut = function () { tcD[ 0 ] = this.r; tcD[ 1 ] = this.g; tcD[ 2 ] = this.b; };
+function tcVec2( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] ) return; tcU2[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU2[ 1 ] = c[ 1 ] = tcD[ 1 ]; gl.uniform2fv( u.addr, tcU2 ); }
+function tcVec3( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] && c[ 2 ] === tcD[ 2 ] ) return; tcU3[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU3[ 1 ] = c[ 1 ] = tcD[ 1 ]; tcU3[ 2 ] = c[ 2 ] = tcD[ 2 ]; gl.uniform3fv( u.addr, tcU3 ); }
+function tcVec4( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] && c[ 2 ] === tcD[ 2 ] && c[ 3 ] === tcD[ 3 ] ) return; tcU4[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU4[ 1 ] = c[ 1 ] = tcD[ 1 ]; tcU4[ 2 ] = c[ 2 ] = tcD[ 2 ]; tcU4[ 3 ] = c[ 3 ] = tcD[ 3 ]; gl.uniform4fv( u.addr, tcU4 ); }
+function tcMat( c, e, out, n ) { let d = false; for ( let i = 0; i < n; i ++ ) { if ( c[ i ] !== e[ i ] ) { c[ i ] = e[ i ]; d = true; } } if ( d ) for ( let i = 0; i < n; i ++ ) out[ i ] = c[ i ]; return d; }
 `;
   return {
     name: 'tc3d-three-alloc',

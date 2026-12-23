@@ -8,7 +8,7 @@
 //   aDet — הפרטים שהשיידר מצייר (חלונות, דלתות, זכוכית, קווי הכנף, מאוורר): ראו planes_q.js.
 import * as THREE from 'three';
 import { buildPlane, planeGeometry } from '../planes_q.js';
-import { rowV, ROW_KNOTS } from './livery_q.js';
+import { rowV, ROW_KNOTS } from './livery_field.js';
 
 /** פריסת שורה באטלס (פיקסלים, רוחב 2048) */
 export const ROW = { W: 2048, FUS: 1472, SW: 64, TAIL: 256 };

@@ -43,7 +43,7 @@ export function pausePoint(buf, from, within, want) {
   }
   const e = new Float32Array(n);
   for (let i = 0; i < n; i++) { let s = 0, k = 0; const a = (i0 + i) * W; for (let j = 0; j < W; j += 4) { const x = d[a + j] || 0; s += x * x; k++; } e[i] = Math.sqrt(s / k); }
-  const loud = Array.from(e).sort((a, b) => a - b)[Math.floor(n * 0.8)] || 0, th = Math.max(0.004, loud * 0.14);
+  const loud = Array.from(e).sort((a, b) => a - b)[Math.floor(n * 0.8)] || 0, th = Math.max(0.004, loud * 0.1);
   const runs = [];
   for (let i = 0; i < n; i++) if (e[i] <= th) { let j = i; while (j < n && e[j] <= th) j++; if (j - i >= 4) runs.push([i + i0, j + i0]); i = j; }
   const ahead = runs.filter((r) => r[1] > start + 2).map((r) => [Math.max(r[0], start), r[1], r[1] - r[0]]);

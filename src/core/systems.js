@@ -51,9 +51,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
 
   function record(e, phase, err) {
     const msg = (err && (err.stack || err.message)) || String(err);
+    note(e, phase, err, true);
+    console.warn(`[מערכת ${e.id}] שגיאה ב-${phase} — עוברת לגיבוי\n${msg}`);
+  }
+  // רישום שגיאה בלי מעבר לגיבוי (שמירה / טעינה)
+  function note(e, phase, err, quiet = false) {
     e.errors.push({ phase, error: String(err && err.message ? err.message : err), tick: updates });
     if (e.errors.length > 20) e.errors.shift();
-    console.warn(`[מערכת ${e.id}] שגיאה ב-${phase} — עוברת לגיבוי\n${msg}`);
+    if (!quiet) console.warn(`[מערכת ${e.id}] שגיאה ב-${phase}`, (err && (err.stack || err.message)) || err);
   }
 
   async function toFallback(e, phase, err) {
@@ -158,7 +163,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
       if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
-        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        // (בלשונית מוסתרת requestAnimationFrame לא נקרא — ממשיכים בכל מקרה אחרי 100 מ"ש)
+        await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
         tYield = now();
       }
       const tInit = now();
@@ -234,13 +240,17 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     const out = {};
     const run = (e, late = false) => {
       let to = 0;
+      const t0 = now();
       const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, e.impl.prewarmMs || timeoutMs); });
       return Promise.race([Promise.resolve().then(() => e.impl.prewarm(late ? (p) => { if (onProgress) onProgress((n + Math.max(0, Math.min(1, p))) / Math.max(1, all.length)); } : undefined)), t])
         .then((v) => { out[e.id] = v; }, (err) => { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); })
-        .finally(() => clearTimeout(to));
+        .finally(() => { clearTimeout(to); e.prewarmMs = now() - t0; });
     };
     const all = list.filter((e) => e.impl && typeof e.impl.prewarm === 'function');
     const early = all.filter((e) => !e.impl.late), late = all.filter((e) => e.impl.late);
+    // (r4-load) העיר עוד ממתינה ל-Worker (אריחים, לוגואים) והחוט הראשי פנוי: המאוחרות מתחילות כבר עכשיו את מה שאפשר
+    // (render — הגשת השיידרים לקומפילציה ברקע), וב-prewarm שלהן נשאר רק מה שהתווסף מאז
+    for (const e of late) if (typeof e.impl.prewarmEarly === 'function') Promise.resolve().then(() => e.impl.prewarmEarly()).catch(() => {});
     let n = 0;
     const tick = () => { n++; if (onProgress) onProgress(n / Math.max(1, all.length)); };
     await Promise.all(early.map((e) => run(e).then(tick)));
@@ -272,6 +282,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     reportError: (id, phase, err) => { const e = entries.get(id); if (e && e.impl) toFallback(e, phase, err); },
     statuses: () => Object.fromEntries([...entries.values()].map((e) => [e.id, e.status])),
     initTimes: () => Object.fromEntries([...entries.values()].map((e) => [e.id, Math.round(e.initMs || 0)])),
+    prewarmTimes: () => Object.fromEntries([...entries.values()].filter((e) => e.prewarmMs != null).map((e) => [e.id, Math.round(e.prewarmMs)])),
     initHeap: () => Object.fromEntries([...entries.values()].filter((e) => e.initHeapMB != null).map((e) => [e.id, e.initHeapMB])),
     errors: () => Object.fromEntries([...entries.values()].filter((e) => e.errors.length).map((e) => [e.id, e.errors.slice()])),
     snapshot() {
@@ -282,19 +293,30 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       }
       return out;
     },
+    // → { slices, weak }: weak — מערכות שלא מחזיקות את המצב המלא (גיבוי / מושבתת / שגיאה ב-save): save.js משאיר להן
+    // את מה שכבר שמור, כדי שתקלה במערכת לא תמחק את ההתקדמות של השחקן
     saveAll() {
-      const out = {};
+      const slices = {}, weak = [];
       for (const e of entries.values()) {
+        if (e.status === 'fallback' || e.status === 'failed' || !e.impl) weak.push(e.id);
         if (!e.impl || !e.impl.save) continue;
-        try { out[e.id] = e.impl.save(); } catch (err) { record(e, 'save', err); }
+        try { slices[e.id] = e.impl.save(); } catch (err) { note(e, 'save', err); if (!weak.includes(e.id)) weak.push(e.id); }
       }
-      return out;
+      return { slices, weak };
     },
-    loadAll(slices) {
+    // spare(id) — החלק של אותה מערכת מהגיבוי. חלק פגום לא מפיל את המערכת לגרסת הגיבוי (היה: שדה אחד פגום ב-missions →
+    // משחק בלי משימות): מנסים את הגיבוי, ואם אין — המערכת ממשיכה ממה שיש. מחזיר את המזהים שלא נטענו
+    loadAll(slices, spare = null) {
+      const bad = [];
       for (const e of entries.values()) {
-        if (!e.impl || !e.impl.load || !slices || !(e.id in slices)) continue;
-        try { e.impl.load(slices[e.id]); } catch (err) { toFallback(e, 'load', err); }
+        if (!e.impl || !e.impl.load || !slices) continue;
+        const list = [slices[e.id], spare && spare(e.id)];
+        if (list[0] == null) list.shift();
+        for (let i = 0; i < list.length && list[i] != null; i++) {
+          try { e.impl.load(list[i]); break; } catch (err) { note(e, 'load', err); if (i === 0) bad.push(e.id); }
+        }
       }
+      return bad;
     },
   };
 }

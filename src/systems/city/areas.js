@@ -7,7 +7,8 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { normRing, wall } from './buildings.js';
 import { FONT } from './brands.js';
-import { subtractTri, clipHalf } from './roads.js';
+import { subtractTri, clipTri } from './roads.js';
+import { drain } from '../../shared/slice.js';
 
 const GRID = 24;
 const SURF = {
@@ -67,17 +68,16 @@ function roadCutter(env) {
         const next = [];
         for (const p of pieces) {
           // החלק המשותף: אם אין, או שהכביש במפלס אחר בנקודה הזו (גשר מעל / כביש בתעלה) — לא חותכים
-          let r = p;
-          for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, t.p[i], t.p[(i + 1) % 3], true);
-          if (r.length < 3) { next.push(p); continue; }
+          const rn = clipTri(p, t.p), r = clipTri.out;
+          if (rn < 3) { next.push(p); continue; }
           let ar = 0, mx = 0, mz = 0;
-          for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length]; ar += A[0] * B[1] - B[0] * A[1]; mx += A[0]; mz += A[1]; }
-          mx /= r.length; mz /= r.length;
+          for (let i = 0; i < rn; i++) { const a = i * 2, b = i + 1 === rn ? 0 : a + 2; ar += r[a] * r[b + 1] - r[b] * r[a + 1]; mx += r[a]; mz += r[a + 1]; }
+          mx /= rn; mz /= rn;
           if (Math.abs(ar) / 2 < 1e-4) { next.push(p); continue; }
           // d = המשטח פחות הכביש: מוסתר מתחת לאספלט (≥ 4 ס"מ בכל נקודה; הבדיקה סופרת מ-3 ס"מ — מרווח) — לא חותכים (בלי
           // שברים מיותרים = בלי משולשים נוספים); הכביש רחוק מתחת (תעלה) או מעל (גשר) — מפלס אחר, לא חותכים
           let dmax = yOf(mx, mz) - planeY(t, mx, mz), dabs = Math.abs(dmax);
-          for (const v of r) { const d = yOf(v[0], v[1]) - planeY(t, v[0], v[1]); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
+          for (let i = 0; i < rn; i++) { const vx = r[i * 2], vz = r[i * 2 + 1], d = yOf(vx, vz) - planeY(t, vx, vz); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
           if (dmax < -0.04 || dabs > 1.5) { next.push(p); continue; }
           for (const o of subtractTri(p, t.p)) next.push(o);
         }
@@ -98,13 +98,33 @@ function emitPiece(g, piece, yOf, colr, par) {
   }
 }
 
+// משולש שטוח של 24 מ' מעל קרקע קמורה (גדת הנהר) "מרחף" מעל הקרקע — הולכים ושוקעים בו. תא כזה נחתך לתאים של 6 מ'.
+function bulges(piece, yOf) {
+  const tri = earcut(piece.flat());
+  for (let i = 0; i < tri.length; i += 3) {
+    const a = piece[tri[i]], b = piece[tri[i + 1]], c = piece[tri[i + 2]];
+    const ya = yOf(a[0], a[1]), yb = yOf(b[0], b[1]), yc = yOf(c[0], c[1]);
+    for (let u = 0; u <= 4; u++) for (let v = 0; u + v <= 4; v++) {
+      const wa = u / 4, wb = v / 4, wc = 1 - wa - wb;
+      if (wa * ya + wb * yb + wc * yc - yOf(wa * a[0] + wb * b[0] + wc * c[0], wa * a[1] + wb * b[1] + wc * c[1]) > 0.45) return true;
+    }
+  }
+  return false;
+}
+
 function fillPoly(g, ring, yOf, colr, par, cut = null) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
+  const pieces = [];
   for (let x = Math.floor(minX / GRID) * GRID; x < maxX; x += GRID) {
     for (let z = Math.floor(minZ / GRID) * GRID; z < maxZ; z += GRID) {
-      const piece = clipRect(ring, x, z, x + GRID, z + GRID);
-      if (piece.length < 3) continue;
+      const big = clipRect(ring, x, z, x + GRID, z + GRID);
+      if (big.length < 3) continue;
+      if (!bulges(big, yOf)) { pieces.push(big); continue; }
+      for (let sx = x; sx < x + GRID; sx += 6) for (let sz = z; sz < z + GRID; sz += 6) { const s = clipRect(big, sx, sz, sx + 6, sz + 6); if (s.length >= 3) pieces.push(s); }
+    }
+  }
+  for (const piece of pieces) {
       const flat = [];
       for (const p of piece) flat.push(p[0], p[1]);
       const tri = earcut(flat);
@@ -125,7 +145,6 @@ function fillPoly(g, ring, yOf, colr, par, cut = null) {
         const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
         if (uz * wx - ux * wz >= 0) g.triAuto(A, B, C, colr, par); else g.triAuto(A, C, B, colr, par);
       }
-    }
   }
 }
 // פס סימון ישר (מ-a ל-b ברוחב w)
@@ -160,7 +179,9 @@ const BLOCK_SURF = {
   downtown: { k: K.PAVERS, c: '#C8C1B3' }, oldtown: { k: K.STONE, c: '#D6C49F' }, marina: { k: K.PAVERS, c: '#D3CCBD', s: 3 },
   port_airport: { k: K.CONCRETE, c: '#A9A59D' },
 };
-export function buildBlocks(world, env) {
+export function buildBlocks(world, env) { return drain(buildBlocksSteps(world, env)); }
+// (r4-load) הבלוקים והשטחים כמחוללים — yield אחרי כל אחד (shared/slice.js)
+export function* buildBlocksSteps(world, env) {
   let n = 0;
   const cut = roadCutter(env);
   for (const b of world.blocks || []) {
@@ -172,14 +193,17 @@ export function buildBlocks(world, env) {
     cx /= ring.length; cz /= ring.length;
     fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, S.s || 0], cut);
     n++;
+    yield;
   }
   return n;
 }
 
-export function buildAreas(world, env) {
+export function buildAreas(world, env) { return drain(buildAreasSteps(world, env)); }
+export function* buildAreasSteps(world, env) {
   const white = col('#EDEDE6', 1.05), yellow = col('#F2C230');
   const cut = roadCutter(env);
   for (const a of world.areas || []) {
+    yield;
     const S = SURF[a.kind];
     if (!S || !a.poly || a.poly.length < 3) continue;
     const ring = normRing(a.poly);
