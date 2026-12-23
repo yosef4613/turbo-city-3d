@@ -819,7 +819,7 @@ function stagePower(k) {
       t += dt;
       const p = k.pos(), dh = dist(p, HOSP);
       if (!go && st.phase === 'go' && st.pick) go = journey(k, gpsPath(k, p, st.pick), items('go'));
-      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), { at: 0.33, run: (J) => { if (J.f > 0.45) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.49, run: (J) => { if (J.f < 0.62) parasol(k, J.at(J.f + 70 / J.L)); } }]);
+      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), { at: 0.42, run: (J) => { if (J.f > 0.54) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.51, run: (J) => { if (J.f < 0.64) parasol(k, J.at(J.f + 70 / J.L)); } }]);
       port(p);
       if (!tree && st.phase === 'drop' && dist(p, TREE) < 200) {
         tree = true;
