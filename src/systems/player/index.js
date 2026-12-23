@@ -367,6 +367,7 @@ export default function createPlayer() {
       if (!p) {
         if (pup && pup.layer && char) char.mesh.layers.disable(pup.layer);
         if (pup && char) { char.mesh.material = char.materials; char.mesh.castShadow = true; }
+        if (pup) charGroup.rotation.order = 'XYZ'; // r4-ch34
         pup = null; lastAnimKey = '';
         return true;
       }
@@ -380,7 +381,7 @@ export default function createPlayer() {
       if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
       pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
       pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
-      pup.climb = p.climb || 0; pup.visible = p.visible !== false;
+      pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.visible = p.visible !== false;
       return true;
     },
     puppetOn: () => !!pup,
@@ -572,7 +573,7 @@ export default function createPlayer() {
     }
     if (act.k > 0.001 && q.seatK < 0.1) actionPose(pose, act.kind, act.k, t); // פעולה של משימה בתוך חדר
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
-    charGroup.rotation.set(0, -q.heading, 0);
+    charGroup.rotation.set(q.pitch || 0, -q.heading, 0, 'YXZ'); // r4-ch34: pitch — הטיית הגוף (שחייה למעלה/למטה)
     solver.solve(pose);
     copyPose(lastPose, pose);
     return true;
@@ -627,9 +628,9 @@ export default function createPlayer() {
       const inp = ctx.input;
       simT += dt;
       // תנוחת הפעולה נכנסת ויוצאת בעדינות (ברכב — לא)
-      act.k = clamp(act.k + (act.want && state === 'foot' ? 1 : -1) * dt * 4, 0, 1);
+      act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? 1 : -1) * dt * 4, 0, 1); // r4-ch34: גם לבובה (שחייה, עבודה על סיפון הסירה)
       if (!act.want && act.k <= 0) act.kind = null;
-      if (act.prop) act.prop.visible = state === 'foot';
+      if (act.prop) act.prop.visible = state === 'foot' || !!pup;
       rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;

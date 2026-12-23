@@ -251,8 +251,13 @@
    "order": 4,
    "name": "הסירה",
    "giver": "nahum",
-   "summary": "קפטן נחום מוכר ליוסף את \"הדולפין\" — סירת מנוע ישנה וטובה. סיבוב ניסיון עד נמל הדייגים באי.",
-   "start": {"after": ["m18"], "delay": 20, "requireMoney": 1000},
+   "summary": "קפטן נחום מוכר ליוסף את \"הדולפין\" — סירת מנוע ישנה וטובה. שיעור שיט: לאט במרינה, בין המצופים, גז מלא אל האי, ועגינה.",
+   "start": {
+    "after": ["m18"],
+    "delay": 20,
+    "time": "noon", "requireMoney": 1000,
+    "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90}
+   },
    "intro": {
     "kind": "call",
     "lines": [
@@ -261,11 +266,13 @@
     ]
    },
    "steps": [
-    {"id": "m19.s1", "type": "drive_to", "hint": "סע למרינה", "poi": "marina", "radius": 20},
+    {"id": "m19.s1", "type": "drive_to", "hint": "סע למרינה", "poi": "marina", "radius": 30},
+    {"id": "m19.s1b", "type": "meet_nahum", "hint": "לך אל קפטן נחום, על המזח", "help": "קפטן נחום הולך על הרציף, ליד הסירה הלבנה. רד מהרכב ולך אליו."},
     {
      "id": "m19.s2",
      "type": "talk",
      "hint": "קנה את \"הדולפין\" מקפטן נחום",
+     "npc": false,
      "kind": "scene",
      "lines": [
       {"id": "m19.03", "char": "nahum", "text": "הנה היא. אל תסתכל על השריטות. כל שריטה — סיפור. השריטה הזאת? לוויתן. טוב, דולפין. טוב, מזח."},
@@ -274,49 +281,54 @@
       {"id": "m19.06", "char": "nahum", "text": "סגרנו! אתה יודע לסגור עסקה כמו שאתה יודע לנהוג. בלי מילים מיותרות."}
      ],
      "onDone": [{"do": "money", "amount": -1000}],
-     "handoff": {"from": "nahum", "to": "yosef", "prop": {"kind": "keys", "label": "המפתח של \"הדולפין\""}, "label": "קיבלת את המפתח של \"הדולפין\""}
+     "handoff": {
+      "from": "nahum",
+      "to": "yosef",
+      "prop": {"kind": "keys", "label": "המפתח של \"הדולפין\""},
+      "label": "קיבלת את המפתח של \"הדולפין\""
+     }
     },
     {
      "id": "m19.s3",
-     "type": "boat_to",
-     "hint": "סיבוב ניסיון: הפלג בסירה לנמל הדייגים באי",
-     "poi": "island_harbor",
-     "radius": 30,
-     "boat": "boat_motor",
-     "tips": ["tip.boat_throttle", "tip.boat_steer"],
-     "say": {
-      "kind": "call",
-      "lines": [
-       {"id": "m19.07", "char": "nahum", "text": "סיבוב ניסיון: עד נמל הדייגים באי וחזרה. ותקשיב לסירה — היא מדברת. קצת כמוך, כלומר מעט."}
-      ]
-     }
+     "type": "boat_lesson",
+     "hint": "צא מהמרינה לאט, ועבור בין המצופים",
+     "vehicle": "boat_motor",
+     "parts": ["slow", "slalom"],
+     "lines": [
+      {"id": "m19.11", "char": "nahum", "text": "קודם כול לאט. בתוך המרינה לא עושים גלים. אנשים שותים פה תה."},
+      {"id": "m19.12", "char": "nahum", "text": "עכשיו בין המצופים. סירה פונה מאחור, לא מלפנים."}
+     ],
+     "help": "W — גז, S — האט, A/D — הגה. החץ על כל מצוף מראה מאיזה צד עוברים."
+    },
+    {
+     "id": "m19.s3b",
+     "type": "boat_lesson",
+     "hint": "גז מלא אל נמל הדייגים באי",
+     "vehicle": "boat_motor",
+     "parts": ["gas", "stall", "island"],
+     "lines": [
+      {"id": "m19.07", "char": "nahum", "text": "סיבוב ניסיון: עד נמל הדייגים באי וחזרה. ותקשיב לסירה — היא מדברת. קצת כמוך, כלומר מעט."},
+      {"id": "m19.14", "char": "nahum", "text": "הא. היא עושה את זה לפעמים. תמשוך בחוט, פעמיים, ובנימוס."}
+     ],
+     "help": "W ו-Shift — גז מלא. המנוע נכבה? F פעמיים."
     },
     {
      "id": "m19.s4",
-     "type": "boat_to",
-     "hint": "חזור למרינה",
-     "poi": "marina",
-     "radius": 25,
-     "boat": "boat_motor",
-     "say": {
-      "kind": "call",
-      "lines": [
-       {"id": "m19.08", "char": "nahum", "text": "הגלים קטנים היום. תהנה מזה. בפעם הבאה הם לא יהיו כל כך נחמדים."}
-      ]
-     }
+     "type": "boat_lesson",
+     "hint": "חזור ועגון בסימון הצהוב",
+     "vehicle": "boat_motor",
+     "parts": ["home", "dock", "bye"],
+     "lines": [
+      {"id": "m19.08", "char": "nahum", "text": "הגלים קטנים היום. תהנה מזה. בפעם הבאה הם לא יהיו כל כך נחמדים."},
+      {"id": "m19.15", "char": "nahum", "text": "ועכשיו החלק הכי קשה: לעצור. בים אין בלמים. יש סבלנות."},
+      {"id": "m19.09", "char": "nahum", "text": "אתה נוהג בסירה כאילו נולדת על מזח. \"הדולפין\" שלך. תשמור עליה, והיא תשמור עליך."},
+      {"id": "m19.10", "char": "nahum", "text": "ועוד עצה: מחר בשש, כשתצא למפרץ — הזרם מושך דרומה. תכוון קצת צפונה, והגלים יעשו את השאר."}
+     ],
+     "help": "היכנס לאט לתוך הסימון הצהוב שליד הרציף, ועצור עם S."
     }
    ],
    "reward": {"money": 0, "unlock": ["vehicle:boat_motor"]},
-   "done": [
-    {
-     "do": "call",
-     "lines": [
-      {"id": "m19.09", "char": "nahum", "text": "אתה נוהג בסירה כאילו נולדת על מזח. \"הדולפין\" שלך. תשמור עליה, והיא תשמור עליך."},
-      {"id": "m19.10", "char": "nahum", "text": "ועוד עצה: מחר בשש, כשתצא למפרץ — הזרם מושך דרומה. תכוון קצת צפונה, והגלים יעשו את השאר."}
-     ]
-    },
-    {"do": "unlock", "what": "vehicle:boat_motor"}
-   ]
+   "done": [{"do": "unlock", "what": "vehicle:boat_motor"}]
   },
   {
    "id": "m20",
@@ -325,7 +337,12 @@
    "name": "מרוץ במפרץ",
    "giver": "nahum",
    "summary": "מרוץ סירות מול האנשים של גדעון אל המקום שבו \"הנשר\" שקעה. יוסף מוצא תיבה — ובה חצי מפה.",
-   "start": {"after": ["m19"], "delay": 0, "time": "dawn"},
+   "start": {
+    "after": ["m19"],
+    "delay": 0,
+    "time": "dawn",
+    "bridge": {"kind": "call", "char": "yaakov", "after": 8, "remind": 60}
+   },
    "intro": {
     "kind": "call",
     "lines": [
@@ -334,10 +351,11 @@
     ]
    },
    "steps": [
+    {"id": "m20.s0", "type": "to_boat", "hint": "מהר למרינה, אל \"הדולפין\"", "help": "\"הדולפין\" קשורה לרציף הדרומי במרינה. ליד הסירה — E."},
     {
      "id": "m20.s1",
      "type": "race",
-     "hint": "הגע ראשון למקום האונייה ששקעה",
+     "hint": "הגע ראשון אל התורן של \"הנשר\"",
      "route": [
       {"x": 860, "z": 1160, "approx": true, "near": "marina", "label": "מצוף 1"},
       {"x": 640, "z": 1760, "approx": true, "near": "island_bridge", "label": "מצוף 2"},
@@ -348,66 +366,54 @@
      "laps": 1,
      "mustWin": true,
      "boat": "boat_motor",
-     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.75}],
-     "onLead": {
-      "kind": "radio",
-      "lines": [
-       {"id": "m20.03", "char": "nahum", "text": "יפה! עכשיו תכוון צפונה מהמצוף. הזרם עובד בשבילך."}
-      ]
-     },
+     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.3}],
      "onBehind": {
       "kind": "radio",
       "lines": [
        {"id": "m20.04", "char": "nahum", "text": "אל תרדוף אחרי הגלים שלהם. סע ישר! ישר זה הקיצור הכי ותיק בעולם."}
       ]
+     },
+     "cue": {
+      "kind": "radio",
+      "lines": [{"id": "m20.03", "char": "nahum", "text": "יפה! עכשיו תכוון צפונה מהמצוף. הזרם עובד בשבילך."}]
      }
     },
     {
      "id": "m20.s2",
-     "type": "collect",
-     "hint": "הורד את הוו ומשוך את התיבה מהקרקעית",
-     "items": [{"poi": "shipwreck_site", "id": "eagle_chest", "label": "תיבה עם נשר על המכסה"}],
-     "winch": true,
-     "onDone": [
-      {
-       "do": "radio",
-       "lines": [
-        {"id": "m20.05", "char": "nahum", "text": "לאט… לאט… משהו כבד. תיבה! עם נשר על המכסה! מאה שנה היא חיכתה לך."}
-       ]
-      }
-     ]
+     "type": "wreck_dive",
+     "hint": "צלול אל \"הנשר\" והעלה את התיבה",
+     "vehicle": "boat_motor",
+     "lines": [
+      {"id": "m20.21", "char": "nahum", "text": "זה כאן. רואה את התורן? זאת היא. קח אוויר, קח את הוו, ותרד ישר למטה."},
+      {"id": "m20.05", "char": "nahum", "text": "לאט… לאט… משהו כבד. תיבה! עם נשר על המכסה! מאה שנה היא חיכתה לך."}
+     ],
+     "help": "עצור ליד התורן, קפוץ למים ושחה דרך הפתח שבסיפון. Space — למעלה."
     },
     {
      "id": "m20.s3",
-     "type": "chase",
-     "hint": "ברח עם התיבה בחזרה למרינה",
-     "mode": "escape",
-     "vehicleKind": "boat",
-     "until": "reach",
-     "poi": "marina",
-     "target": {"boat": "speedboat_mm"},
-     "say": {
+     "type": "boat_escape",
+     "hint": "ברח עם התיבה בין הסלעים שליד האי",
+     "vehicle": "boat_motor",
+     "say2": {
       "kind": "radio",
       "lines": [
        {"id": "m20.06", "char": "nahum", "text": "הם רודפים! תעבור קרוב לסלעים ליד האי. הם לא יעזו. אתה — כן. אני סומך עליך."}
       ]
-     }
+     },
+     "help": "כוון אל המעבר שבין שני מקבצי הסלעים, מדרום לאי."
     },
     {
      "id": "m20.s4",
-     "type": "inspect",
-     "hint": "פתח את התיבה",
-     "at": "marina",
-     "prop": {"kind": "chest", "label": "התיבה"},
-     "act": "פתח את התיבה",
-     "open": true,
+     "type": "pier_chest",
+     "hint": "פתח את התיבה על המזח",
      "kind": "scene",
      "lines": [
       {"id": "m20.07", "char": "yosef", "text": "חצי מפה. קרועה באלכסון. ובפינה כתוב משהו."},
       {"id": "m20.08", "char": "shabtai", "text": "תקרא לאט. כל מילה חשובה.", "note": "בטלפון"},
       {"id": "m20.09", "char": "yosef", "text": "\"המחצית השנייה — אצל האור.\""},
       {"id": "m20.10", "char": "shabtai", "text": "אצל האור… המגדלור. ברור. המנגנון מהשרטוט — יש בו תא סודי.", "note": "בטלפון"}
-     ]
+     ],
+     "help": "רד למזח, קח את התיבה מהסירה והנח אותה על הרציף."
     }
    ],
    "reward": {"money": 1200},
@@ -426,24 +432,8 @@
       {"id": "m20.14", "char": "mordechai", "text": "וכך נסגר עוד פרק. ובעיר שלנו? רוח מתחזקת מהמערב. נדבר על זה מחר. בינתיים — שיר של מלחים."}
      ]
     },
-    {
-     "do": "call",
-     "lines": [
-      {"id": "m20.18", "char": "zeev", "text": "שמעתי על התיבה. כל הכבוד, בני. ועוד דבר: המוסך שלי כבר צר עליכם. ליד הכניסה לעיר, מול שדה התעופה, יש מגרש גדול."},
-      {"id": "m20.19", "char": "yosef", "text": "ומה עם הסדנה שלך?"},
-      {"id": "m20.20", "char": "zeev", "text": "הסדנה תישאר סדנה. אני אשאר בה ואספר סיפורים. אתם — תגדלו."}
-     ]
-    },
-    {
-     "do": "set_flag",
-     "flag": "chapter_done",
-     "value": 4
-    },
-    {
-     "do": "set_flag",
-     "flag": "half_map_1",
-     "value": true
-    }
+    {"do": "set_flag", "flag": "chapter_done", "value": 4},
+    {"do": "set_flag", "flag": "half_map_1", "value": true}
    ],
    "fail": {
     "kind": "radio",

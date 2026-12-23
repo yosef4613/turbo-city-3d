@@ -107,8 +107,8 @@ const CASES = [
       { step: 'm18.s4', phase: 'place', wait: 90, shot: 'm18_evidence_to_alon', check: (r) => (r.hand === 'briefcase' ? '' : 'התיק לא ביד') },
     ],
   },
-  { id: 'm19', title: 'נחום מוסר את המפתח של הדולפין', actions: [['receive', 'keys']], stops: [{ step: 'm19.s2', wait: 120, shot: 'm19_boat_key', check: (r) => (has(r.held, 'keys') ? '' : 'המפתח לא ביד של נחום') }] },
-  { id: 'm20', title: 'הכננת מושכת את התיבה, ופותחים אותה', actions: [['winch', 'chest'], ['inspect', 'chest']], stops: [{ step: 'm20.s4', phase: 'look', wait: 150, shot: 'm20_open_chest', check: () => '' }] },
+  { id: 'm19', title: 'נחום מוסר את המפתח של הדולפין', actions: [['receive', 'keys'], ['pull', null], ['pull', null]], stops: [{ step: 'm19.s2', wait: 120, shot: 'm19_boat_key', check: (r) => (has(r.held, 'keys') ? '' : 'המפתח לא ביד של נחום') }] },
+  { id: 'm20', title: 'צוללים אל האונייה, הכננת מעלה את התיבה, הרודפים נרתעים, ופותחים אותה על המזח', actions: [['jump', null], ['hook', 'chest'], ['winch', 'chest'], ['rocks', null], ['unload', 'chest'], ['place', 'chest'], ['inspect', 'chest'], ['take', 'paper']], stops: [{ step: 'm20.s4', phase: 'look', wait: 150, shot: 'm20_open_chest', check: () => '' }] },
   // ---------- פרק 5 ----------
   {
     id: 'm21', title: 'שקי חול לשוק, וגנרטור שמחברים בבית החולים',
