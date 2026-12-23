@@ -42,6 +42,7 @@ export function createInside({ env, ctx, shops }) {
     for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; DOORS.push({ bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }); }
     return DOORS;
   }
+  { const R = api('render'); if (R && R.add) SD = createStreetDoor((g) => R.add(g)); } // כבר בטעינה: השיידר של הדלת מתקמפל ב-prewarm, ולא באמצע המשחק
   const _p = {};
   const doorY = (d) => (env.H ? env.H(d.x - d.nx * 1.1, d.z - d.nz * 1.1) : 0);
   // בניין שיש לו פנים בערכה של המבנים הגדולים (city/rooms, מכונות 62–64) — הדלת שלו קודמת, לא פותחים שם חנות
@@ -65,7 +66,7 @@ export function createInside({ env, ctx, shops }) {
     leaveDoor(); near = best; if (!best) return;
     const y = doorY(best);
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
-    SD.show(best, y);
+    SD.show(best, y); SD.light(tod());
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
     WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
