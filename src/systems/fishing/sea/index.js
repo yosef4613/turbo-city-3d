@@ -223,7 +223,7 @@ export async function createSea(ctx, core) {
     } else if (f.phase === 'bite') {
       ui.status('נשיכה!', 'F — להכות', true); ui.keys(null);
       if (F) { inp.consume('action'); hook(); return; }
-      if (f.t > 3.2) { const bt = core.engine().bait(f.cfg.bait); if (!bt.reuse && rnd() < 0.5) { if (baitN(f.cfg.bait) > 0) { useBait(f.cfg.bait); toast('הדג לקח את הפיתיון. שמים חדש'); } else { toast('הפיתיון נגמר', 'warn'); reelUp(); return; } } else toast('הדג עזב. ממתינים שוב'); f.phase = 'wait'; f.t = 0; f.fish = null; roll(); }
+      if (f.t > 3.2) { const bt = core.engine().bait(f.cfg.bait); if (!bt.reuse && rnd() < (core.gear.own('box') ? 0.2 : 0.5)) { if (baitN(f.cfg.bait) > 0) { useBait(f.cfg.bait); toast('הדג לקח את הפיתיון. שמים חדש'); } else { toast('הפיתיון נגמר', 'warn'); reelUp(); return; } } else toast('הדג עזב. ממתינים שוב'); f.phase = 'wait'; f.t = 0; f.fish = null; roll(); }
     } else if (f.phase === 'fight') {
       const elec = !!f.elec, side = inp.axis('x'); if (elec && F) { S.elec = !S.elec; sfx('ratchet', 0.4); }
       const q = f.fight.step(dt, { reel: elec ? S.elec : inp.down('action'), side }); f.depth = f.troll ? cl(q.dist * 0.18, 0.3, 4) : cl(q.dist - 4, 0, f.target);
