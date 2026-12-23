@@ -47,6 +47,18 @@ export function concat(L) {
   return o;
 }
 
+// החלק של הרשת שבין lo ל-hi לאורך ציר (חיתוך משולשים; קודקודים חדשים — אינטרפולציה)
+export function slab(M, ax, lo, hi) {
+  const ex = Object.keys(M).filter((k) => k.startsWith('v_')), P = [], N = [], C = [], U = [], X = ex.map(() => []), idx = [];
+  const V = (i) => ({ p: [...M.pos.subarray(i * 3, i * 3 + 3)], n: [...M.nor.subarray(i * 3, i * 3 + 3)], c: [...M.col.subarray(i * 3, i * 3 + 3)], u: [...M.uv.subarray(i * 2, i * 2 + 2)], x: ex.map((k) => M[k][i]) }), L = (a, b, t) => ({ p: a.p.map((v, k) => v + (b.p[k] - v) * t), n: a.n.map((v, k) => v + (b.n[k] - v) * t), c: a.c.map((v, k) => v + (b.c[k] - v) * t), u: a.u.map((v, k) => v + (b.u[k] - v) * t), x: a.x });
+  const cut = (Q, s, at) => { const o = []; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length], da = s * (a.p[ax] - at), db = s * (b.p[ax] - at); if (da >= 0) o.push(a); if ((da > 0 && db < 0) || (da < 0 && db > 0)) o.push(L(a, b, da / (da - db))); } return o; };
+  for (let i = 0; i < M.idx.length; i += 3) { let Q = [V(M.idx[i]), V(M.idx[i + 1]), V(M.idx[i + 2])]; Q = cut(cut(Q, 1, lo), -1, hi); if (Q.length < 3) continue; const o = P.length / 3; for (const v of Q) { P.push(...v.p); N.push(...v.n); C.push(...v.c); U.push(...v.u); v.x.forEach((q, k) => X[k].push(q)); } for (let k = 1; k + 1 < Q.length; k++) idx.push(o, o + k, o + k + 1); }
+  const r = { ...M, n: P.length / 3, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from(C), uv: Float32Array.from(U), idx: Uint32Array.from(idx) }; ex.forEach((k, j) => { r[k] = Float32Array.from(X[j]); }); return r;
+}
+// פתח מלבני [x0, z0, x1, z1] במשטח (חור המדרגות)
+export const punch = (M, [x0, z0, x1, z1]) => concat([slab(M, 0, -1e3, x0), slab(M, 0, x1, 1e3), slab(slab(M, 0, x0, x1), 2, -1e3, z0), slab(slab(M, 0, x0, x1), 2, z1, 1e3)].filter((q) => q.idx.length));
+export const STAIR_HOLE = [-2.655, -0.03, 0.07, 1.61];
+
 // רכיבים קשירים לפי מקום (קודקודים באותה נקודה = מחוברים) → רשימת רשתות
 export function components(M, p = 5e3) {
   const id = new Map(), rep = new Uint32Array(M.n);
@@ -64,6 +76,13 @@ export function simplify(M, err, { ratio = 0, nw = 0.02, flags = ['ErrorAbsolute
   const at = new Float32Array(M.n * 6); for (let i = 0; i < M.n; i++) for (let k = 0; k < 3; k++) { at[i * 6 + k] = M.nor[i * 3 + k]; at[i * 6 + 3 + k] = M.col[i * 3 + k]; }
   const [o] = Simp.simplifyWithAttributes(M.idx, M.pos, 3, at, 6, [nw, nw, nw, 0.02, 0.02, 0.02], null, Math.floor((M.idx.length / 3) * ratio) * 3, err, flags);
   return compact({ ...M, idx: o });
+}
+
+// פישוט אחרי האפייה: גם האור (נורות, יום, הצללה; 0..1) נחשב בשגיאה — קירות באור אחיד חוזרים לכמה משולשים
+export function simplifyLit(M, light, err, { nw = 0.01, lw = 0.13 } = {}) {
+  const K2 = 10, at = new Float32Array(M.n * K2); for (let i = 0; i < M.n; i++) { for (let k = 0; k < 3; k++) { at[i * K2 + k] = M.nor[i * 3 + k]; at[i * K2 + 3 + k] = M.col[i * 3 + k]; } at[i * K2 + 6] = light[0][i]; at[i * K2 + 7] = light[1][i]; at[i * K2 + 8] = light[2][i]; at[i * K2 + 9] = M.v_p[i]; }
+  const [o] = Simp.simplifyWithAttributes(M.idx, M.pos, 3, at, K2, [nw, nw, nw, 0.02, 0.02, 0.02, lw, lw, lw * 0.5, 1], null, 0, err, ['ErrorAbsolute']);
+  return compact({ ...M, idx: o, v_L: light[0], v_D: light[1], v_O: light[2] });
 }
 
 // הציר הראשי של ענן נקודות (מוט דק): { c, d, L, r }

@@ -1,6 +1,6 @@
 // בית השכן (גרסה 7) — מבחוץ: שכבות המעטפת, הדירה שמעל, הגג, הבית הצמוד, החצר והריהוט שלה → רשת קרובה (חומר הבית, material.js) ורחוקה.
 // נקרא מ-build.mjs. הצירים: x, z כמו במקור; y מוזז ב-2.9 (המרתף = 0).
-import { weld, pick, shift, concat, components, simplify, box, axis, prismRod, compact, PIN } from './mesh.mjs';
+import { weld, pick, shift, concat, components, simplify, box, axis, prismRod, compact, PIN, slab, punch, STAIR_HOLE } from './mesh.mjs';
 import { bvhOf, openness, cullHidden } from './rays.mjs';
 
 export const K = { plain: 0, stone: 1, plaster: 2, wood: 3, tile: 4, paving: 5, grass: 6, fabric: 7, metal: 8, glass: 9, roof: 10, soil: 11, lamp: 12, lacquer: 13, marble: 14, leaf: 15, asphalt: 16 };
@@ -41,7 +41,20 @@ export function buildExt(src, texel, report, ground) {
     for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const o = j * (a + 1) + i; idx.push(o, o + a + 1, o + a + 2, o, o + a + 2, o + 1); }
     const n = P.length / 3; put({ n, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from({ length: n * 3 }, (_, i) => hex(0xcdbf9f)[i % 3]), uv: new Float32Array(n * 2), idx: Uint32Array.from(idx) }, K.paving);
   }
+  // כורסת ביצה קלועה: קליפה של פסים (קווי אורך ורוחב) עם פתח מלפנים, כרית, ורגל עם צלב. (x, z) — המרכז, d — לאן פונים (1 = מזרחה), y0 — הרצפה
+  function eggChair(x, z, y0, d) {
+    const cy = y0 + 0.9, R = [0.36, 0.53, 0.4], P = [], N = [], idx = [], pt = (u, v, k = 1) => [x + d * Math.cos(u) * Math.cos(v) * R[0] * k, cy + Math.sin(v) * R[1] * k, z + Math.sin(u) * Math.cos(v) * R[2] * k];
+    const open = (u, v) => Math.cos(u) * Math.cos(v) > 0.42 && v > -0.62; // הפתח
+    const strip = (L, w, dir) => { for (let i = 0; i + 1 < L.length; i++) { const [u0, v0] = L[i], [u1, v1] = L[i + 1]; if (open(u0, v0) || open(u1, v1)) continue; const q = dir ? [pt(u0 - w, v0), pt(u0 + w, v0), pt(u1 + w, v1), pt(u1 - w, v1)] : [pt(u0, v0 - w), pt(u1, v1 - w), pt(u1, v1 + w), pt(u0, v0 + w)], n = [d * Math.cos((u0 + u1) / 2) * Math.cos(v0), Math.sin((v0 + v1) / 2), Math.sin((u0 + u1) / 2) * Math.cos(v0)], o = P.length / 3; for (const s of [1, -1]) for (const c of q) { P.push(...c); N.push(...n.map((e) => e * s)); } const f = d > 0 ? 1 : -1; const T = [[0, 1, 2], [0, 2, 3]]; for (const [a, b, c] of T) { idx.push(...(f > 0 ? [o + a, o + c, o + b] : [o + a, o + b, o + c])); idx.push(...(f > 0 ? [o + 4 + a, o + 4 + b, o + 4 + c] : [o + 4 + a, o + 4 + c, o + 4 + b])); } } };
+    for (let i = 0; i < 15; i++) { const u = (i / 15) * 6.2832; strip(Array.from({ length: 7 }, (_, k) => [u, -1.35 + k * 0.45]), 0.062, true); }
+    for (const v of [-1.0, -0.62, -0.25, 0.12, 0.5, 0.9]) strip(Array.from({ length: 13 }, (_, k) => [(k / 12) * 6.2832, v]), 0.055, false);
+    const mk = (P, N, idx, c, k) => { const n = P.length / 3; put({ n, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from({ length: n * 3 }, (_, i) => c[i % 3]), uv: new Float32Array(n * 2), idx: Uint32Array.from(idx) }, k); };
+    mk(P, N, idx, [0.45, 0.31, 0.16], K.plain);
+    { const P2 = [], N2 = [], I2 = [], A = 8, B = 4; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = (i / A) * 6.2832, v = -1.5708 + (j / B) * 3.1416, n = [Math.cos(u) * Math.cos(v), Math.sin(v), Math.sin(u) * Math.cos(v)]; P2.push(x + d * 0.05 + n[0] * 0.28, cy - 0.34 + n[1] * 0.1, z + n[2] * 0.31); N2.push(...n); } for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const o = j * (A + 1) + i; I2.push(o, o + A + 1, o + A + 2, o, o + A + 2, o + 1); } mk(P2, N2, I2, [0.62, 0.52, 0.36], K.fabric); }
+    boxes(K.metal, METAL, [[x - 0.03, y0 + 0.03, z - 0.03, x + 0.03, y0 + 0.4, z + 0.03], [x - 0.27, y0, z - 0.025, x + 0.27, y0 + 0.03, z + 0.025], [x - 0.025, y0, z - 0.27, x + 0.025, y0 + 0.03, z + 0.27]]);
+  }
   function site() {
+    eggChair(-3.2, 8.36, 2.9, 1); eggChair(-0.3, 8.36, 2.9, -1);
     const g = GATE, drop = -ground(g.x - 1.5, (g.z0 + g.z1) / 2), n = Math.ceil(drop / 0.17), rise = drop / n, L = [];
     for (let i = 0; i < n; i++) L.push([g.x - 0.32 * (i + 1), -drop - 0.4, g.z0, g.x - 0.32 * i, -rise * (i + 1) + 0.0, g.z1]);
     L.pop(); // המדרגה האחרונה היא הקרקע
@@ -65,12 +78,17 @@ export function buildExt(src, texel, report, ground) {
     const a = GATE.z0 - 0.2, b = GATE.z1 + 0.3;
     return concatOr(components(weld(M)).map((C) => { const B = box(C), z = B.c[2]; if (B.a[0] > -13 && B.b[2] < 6 && B.a[2] > -5.3 && B.s[2] < 0.6 && z > a && z < b) return null; if (B.s[2] > 3 && B.a[2] < a && B.b[2] > b && B.a[0] < -11) for (let i = 0; i < C.n; i++) if (C.pos[i * 3 + 2] < b) { const t = (b - C.pos[i * 3 + 2]) / B.s[2]; C.pos[i * 3 + 2] = b; C.pos[i * 3] += (B.a[0] - B.b[0]) * t; } return C; }).filter(Boolean), M);
   }
+  // הכנפיים של ארבע הדלתות החיצוניות. הכניסה והדלת לרחבה — כנפיים שנפתחות במשחק (doorleaf.js), והשתיים האחרות — עם החלונות (מוסתרות כשנמצאים בפנים)
+  const LEAF = [[-7.86, 0.89, 0, 1], [-6.65, -8.75, 2.9, 1], [-4.08, 7.71, 2.9, 0], [-1.23, -9.54, 2.9, 0]];
+  // הכנפיים של דלתות ההזזה (לחצר, ומחדר ההורים למרפסת) — גם הן עם החלונות
+  const leafOf = (C) => { const B = box(C), h = B.s[1]; if ((B.a[0] > -5.07 && B.b[0] < -4.94 && B.a[2] > 7.13 && B.b[2] < 9.89 && B.b[1] < 2.5) || (B.a[0] > -2.65 && B.b[0] < -0.9 && B.a[2] > 7.6 && B.b[2] < 7.76 && B.a[1] > 2.9 && B.b[1] < 5.4)) return 9; return LEAF.findIndex(([x, z, y]) => Math.abs(B.c[0] - x) < 0.1 && Math.abs(B.c[2] - z) < 0.1 && B.a[1] > y - 0.05 && B.b[1] < y + 2.3 && (C.idx.length / 3 < 20 || (x === -6.65 && C.idx.length / 3 === 30 && B.a[1] > y + 0.01)) && (h > 0.5 || B.s.every((v) => v < 1))); };
   function one(layer, b, M) {
     const m = man.mats[b.m], t = m.maps && m.maps.map ? m.maps.map.t : null, T = t ? TEX[t] || 'plain' : null, nb = layer === 'neighbour', n0 = M.idx.length / 3;
     if (!n0) return;
     if (layer === 'yard' && b.m === '45hsihkp614n') M = gap(M);
     M = weld(M);
     const before = near.length ? near.reduce((a, q) => a + q.idx.length / 3, 0) : 0, gb = glass.reduce((a, q) => a + q.idx.length / 3, 0);
+    if (layer === 'shell') { const keep = []; for (const C of components(M)) { const i = leafOf(C); if (i < 0) keep.push(C); else if (i >= 9 || !LEAF[i][3]) put(flat(C, METAL), K.lacquer, { list: glass }); } M = concatOr(keep, M); if (!M.idx.length) return; M = concatOr([slab(M, 1, -9, 2.6), punch(slab(M, 1, 2.6, 2.895), STAIR_HOLE), slab(M, 1, 2.895, 99)].filter((q) => q.idx.length), M); }
     const lum = M.n ? (M.col[0] + M.col[1] + M.col[2]) / 3 : 0;
     if (T === 'stone' || T === 'stone2') put(simplify(flat(M, nb ? STONE2 : STONE), nb ? 0.02 : 0.004), K.stone);
     else if (T === 'plaster') put(ledge(simplify(lum < 0.3 ? tint(M, avg(t)) : flat(M, layer === 'yard' ? WALL : M.col[2] / M.col[0] > 0.86 ? ROOF : nb ? STONE2 : TRIM), nb ? 0.03 : 0.006)), layer === 'yard' ? K.stone : lum < 0.3 ? K.wood : K.plaster);
@@ -131,7 +149,7 @@ export function buildExt(src, texel, report, ground) {
   for (const f of ['basement', 'ground']) for (const b of man.floors[f].batches) {
     if (b.mv || b.l === 'fence' || (f === 'ground' && (geos.get(b.g).names || []).includes('external-stair-reversed') && geos.get(b.g).names.length === 1)) continue; // המדרגות מופיעות בשתי הקומות
     const y = f === 'ground' ? 2.9 : 0, P = INNER[f];
-    const M = pick(geos.get(b.g), (c) => !PIN(c[0], c[2], P) && !egg(c, f) && !innerWall(b, c, f) && !(f === 'ground' && c[1] < -0.35));
+    const M = pick(geos.get(b.g), (c) => !PIN(c[0], c[2], P) && !(egg(c, f) && (geos.get(b.g).names || []).some((q) => q.includes('egg-chairs'))) && !innerWall(b, c, f) && !(f === 'ground' && c[1] < -0.35));
     one(f + '-' + b.l, b, shift(M, 0, y, 0));
   }
   site();
@@ -149,5 +167,5 @@ export function buildExt(src, texel, report, ground) {
 }
 // הצד החיצוני של הקירות הפנימיים — מאחורי האבן
 function innerWall(b, c, f) { return b.l === 'in' && (b.v || /^(1arot5r1jmfa4d|1msjj811hcr0jv|o2xqf7eoxt8x)$/.test(b.m)); }
-// כורסאות הביצה במרפסת — נבנות אצלנו (הקליעה במקור: 66 אלף משולשים)
+// כורסאות הביצה במרפסת — נבנות אצלנו, למטה ב-eggChair (הקליעה במקור: 66 אלף משולשים)
 export function egg(c, f) { return f === 'ground' && c[2] > 7.75 && c[0] > -4.9; }

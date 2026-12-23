@@ -2,8 +2,7 @@
 //   · שדה התעופה של city — המסלול, ציר ההסעה והקישורים, הרחבה (ומצולעי האספלט הנוספים). הגאומטריה — עותק של
 //     החלק הרלוונטי מ-airportLayout (src/systems/city/airport/layout.js; מערכת לא מייבאת מתיקייה של מערכת אחרת).
 //     כשמשנים שם את המסלול / ציר ההסעה / הרחבה / paved — לעדכן כאן.
-//   · מגרש הבית של יוסף (home) — המלבן (בכיוון הבית) סביב החדרים והחניה, מ-data/home (home.json + model.json),
-//     באותה המרה מקומי → עולם כמו ב-src/systems/home. ה-api של home לא חושף את המגרש (רק נקודה ומרכז).
+//   · מגרש בית השכן (home) — מ-data/home/home.json (lot, drive), באותה המרה מקומי → עולם כמו ב-src/systems/home/n7.
 //   · (r3-rail) המסילה בקטעים שעל הקרקע ועל הסוללה (חצץ, אדנים ומדרון) ומגדלי היציאה של התחנות — world.rail (גרסה 2).
 // פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
 import { RAIL, railPath } from '../../shared/rail.js';
@@ -37,19 +36,12 @@ export function airportKeepOut(world) {
   ];
 }
 
-// מגרש הבית: המלבן המקומי סביב החדרים (שתי הקומות) והחניה (drive), עם שוליים; → 4 פינות בעולם
-export function homeKeepOut(cfg, model, margin = 1.5) {
-  if (!cfg || !Array.isArray(cfg.origin) || !Number.isFinite(cfg.rotY)) return [];
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-  const add = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
-  // החדרים: z מקומי = ‎-y של המודל (כמו plan.js)
-  for (const F of Object.values((model && model.floors) || {})) for (const r of (F && F.rooms) || []) for (const p of r.poly || []) add(p[0], -p[1]);
-  for (const d of cfg.drive || []) { add(d.x0, d.z0); add(d.x1, d.z1); }
-  if (x0 > x1) { add(-16, -16); add(2, 16); } // בלי מודל — מלבן ברירת מחדל סביב הבית
-  x0 -= margin; x1 += margin; z0 -= margin; z1 += margin;
-  const c = Math.cos(cfg.rotY), s = Math.sin(cfg.rotY), ox = cfg.origin[0], oz = cfg.origin[1];
-  const W = (x, z) => [ox + x * c + z * s, oz - x * s + z * c]; // כמו toWorld של home
-  return [[W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)]];
+// מגרש בית השכן: גבול המגרש (cfg.lot, כולל הבית הצמוד) והשביל (cfg.drive), עם שוליים; → מצולעים בעולם
+export function homeKeepOut(cfg, margin = 1.5) {
+  if (!cfg || !Array.isArray(cfg.origin) || !Number.isFinite(cfg.rotY) || !Array.isArray(cfg.lot)) return [];
+  const b = bbox(cfg.lot), m = margin, c = Math.cos(cfg.rotY), s = Math.sin(cfg.rotY), ox = cfg.origin[0], oz = cfg.origin[1];
+  const W = ([x, z]) => [ox + x * c + z * s, oz - x * s + z * c]; // כמו toWorld של home
+  return [rect(b.x0 - m, b.z0 - m, b.x1 + m, b.z1 + m), ...(cfg.drive || []).map((d) => rect(d.x0 - m, d.z0 - m, d.x1 + m, d.z1 + m))].map((q) => q.map(W));
 }
 
 // (r3-rail) המסילה על הקרקע/הסוללה: רצועה ברוחב הסוללה (+ שוליים), במקטעים של ~8 מ'; ומגדלי היציאה של התחנות
