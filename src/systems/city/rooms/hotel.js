@@ -18,7 +18,7 @@ const numDoor = (K, side, u, n) => { const w = K.wall(side, u, 0.04); K.box(w, 1
 export default {
   id: 'hotel', style: 'lobby',
   storeys: [
-    { id: 'f24', name: 'קומה 24', y: 0, h: 3, rooms: [
+    { id: 'f24', name: 'קומה 24', y: 0, h: 3, horizon: 10, rooms: [
       { id: 'lifts', name: 'מבואת המעליות · קומה 24', r: [-4, -5, 4, 0], lamps: 'spot', wall: m('plaster', '#f3ecdd'), dado: m('veneer', '#a9774a'), dadoH: 1.1 },
       { id: 'corridor', name: 'המסדרון', r: [-14, -7.6, 14, -5], lamps: 'spot', lampStep: 3.2, floor: m('carpet', '#2f7f88'), wall: m('plaster', '#efe4cf'), dado: m('panel', '#d8c6a2'), dadoH: 1, windows: [{ side: 'w', n: 1 }, { side: 'e', n: 1 }] },
       { id: 'suite', name: 'חדר 2407', r: [-5, -17, 6, -7.6], h: 3, lamps: [{ x: 0.5, z: -12.6, w: 0.9, d: 0.9, y: 2.55, round: true, power: 1.25, range: 9 }, { x: -4.5, z: -11.9, w: 0.3, d: 0.3, y: 0.95, round: true, power: 0.5, range: 3.5 }, { x: -4.5, z: -14.9, w: 0.3, d: 0.3, y: 0.95, round: true, power: 0.5, range: 3.5 }, { x: 3.4, z: -9.4, w: 0.5, d: 0.5, power: 0.7, range: 6 }], floor: m('wood', '#c79a66'), wall: m('plaster', '#f1e9d8'), walls: { w: m('fabric', '#2f8e99') }, ceil: m('plaster', '#fbf8f0'), windows: [{ side: 'n', a: 1.4, b: 9.6, y0: 0.15, y1: 2.75 }], light: 0.95 },
@@ -26,7 +26,7 @@ export default {
     ], doors: [
       { at: [0, -5], w: 4, h: 2.6, kind: 'open' }, { at: [0.5, -7.6], w: 1.1, sign: '2407', color: '#a9774a' }, { at: [6, -10.8], w: 0.9, color: '#e8e2d4' },
     ] },
-    { id: 'f33', name: 'קומה 33', y: 4.4, h: 4, rooms: [
+    { id: 'f33', name: 'קומה 33', y: 4.4, h: 4, horizon: 10, rooms: [
       { id: 'rlift', name: 'מבואת המסעדה', r: [-4, -5, 4, 0], lamps: 'spot', floor: m('marble', '#e9e2d4') },
       { id: 'restaurant', name: 'מסעדת המפרש', r: [-13, -20, 13, -5], h: 4, lamps: [{ x: -9.5, z: -17.4, w: 0.4, d: 0.4, y: 2.5, round: true, power: 0.85, range: 7 }, { x: -4.8, z: -17.6, w: 0.4, d: 0.4, y: 2.7, round: true, power: 0.85, range: 7 }, { x: 0, z: -17.4, w: 0.4, d: 0.4, y: 2.5, round: true, power: 0.85, range: 7 }, { x: 5, z: -17.6, w: 0.4, d: 0.4, y: 2.7, round: true, power: 0.85, range: 7 }, { x: 9.6, z: -17.4, w: 0.4, d: 0.4, y: 2.5, round: true, power: 0.85, range: 7 }, { x: -9.8, z: -12.4, w: 0.4, d: 0.4, y: 2.6, round: true, power: 0.85, range: 7 }, { x: -9.6, z: -8, w: 0.4, d: 0.4, y: 2.5, round: true, power: 0.85, range: 7 }, { x: 5.6, z: -12.6, w: 0.4, d: 0.4, y: 2.6, round: true, power: 0.85, range: 7 }, { x: 9.2, z: -8.4, w: 0.4, d: 0.4, y: 2.6, round: true, power: 0.85, range: 7 }, { x: -2.4, z: -11.6, w: 0.4, d: 0.4, y: 2.5, round: true, power: 0.85, range: 7 }, { x: 0, z: -7.2, w: 0.4, d: 0.4, round: true, power: 0.85, range: 7 }], floor: m('herring', '#b98556'), wall: m('plaster', '#f0e6d2'), walls: { s: m('slats', '#8a5a33') }, ceil: m('plaster', '#24566b'), windows: [{ side: 'n', a: 0.8, b: 25.2, y0: 0.2, y1: 3.5 }, { side: 'w', a: 1, b: 14, y0: 0.2, y1: 3.5 }], light: 0.95 },
       { id: 'kitchen', name: 'המטבח הפתוח', r: [13, -17, 21, -6], style: 'tiled', floor: m('tile', '#b9c4c4'), wall: m('tile', '#f0f3f1'), lamps: 'strip', glass: [{ side: 'w', a: 3, b: 9, y0: 1, y1: 2.6 }] },

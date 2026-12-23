@@ -120,10 +120,18 @@ uniform vec3 uLamp; uniform vec3 uSun; uniform float uHor;
 varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; varying vec2 vGK;
 float rh(float n) { return fract(sin(n * 91.7) * 43758.5); }
 vec3 outdoors(vec3 d) {
-  float e = d.y + uHor, t = clamp(e * 1.6, 0.0, 1.0);
+  float sea = step(5.0, uHor), e = d.y + uHor - 10.0 * sea, t = clamp(e * 1.6, 0.0, 1.0); // horizon: 10 ומעלה — החלון פונה לים (בלי בניינים)
   vec3 day = mix(vec3(0.80, 0.90, 0.98), vec3(0.30, 0.55, 0.90), t), night = mix(vec3(0.075, 0.085, 0.14), vec3(0.012, 0.018, 0.045), t);
   vec3 c = mix(night, day, uDay);
   float a = atan(d.x, d.z) * 9.0;
+  if (sea > 0.5) {
+    if (e < 0.0) {
+      vec2 p = d.xz / max(-e, 0.015); float far = clamp(-e * 2.2, 0.0, 1.0), wv = sin(p.y * 2.3 + sin(p.x * 0.9) * 1.7 + uTimeR * 0.5) * sin(p.x * 1.7 - uTimeR * 0.35);
+      vec3 w = mix(vec3(0.62, 0.80, 0.88), vec3(0.08, 0.40, 0.52), sqrt(far)) + smoothstep(0.55, 1.0, wv) * 0.13 * smoothstep(0.05, 0.3, far);
+      c = mix(mix(vec3(0.05, 0.07, 0.12), vec3(0.012, 0.03, 0.055), far) + smoothstep(0.8, 1.0, wv) * 0.03, w, uDay);
+    } else c = mix(c, mix(vec3(0.09, 0.10, 0.16), vec3(0.93, 0.95, 0.96), uDay), exp(-e * 14.0) * 0.6);
+    return c * mix(0.9, 1.5, uDay);
+  }
   for (int i = 0; i < 2; i++) {
     float s = i == 0 ? 2.1 : 1.0, k = floor(a * s + float(i) * 7.0), f = fract(a * s + float(i) * 7.0);
     float h = (0.05 + 0.2 * rh(k + float(i) * 13.0)) * (i == 0 ? 1.0 : 0.72);
