@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// אוסף שורות דיבור חדשות מהנתונים אל תור ההקלטות (data/voices/QUEUE.json) — docs/v2/story_tools.md §7.
+//   node tools/voices_sync.mjs            — מראה מה חסר (לא כותב)
+//   node tools/voices_sync.mjs --write    — מוסיף לתור כ-todo
+//   --from=<תיקיית מאגר>                  — קורא את הנתונים מ-worktree אחר (ענף של מכונה אחרת)
+// הקול והסגנון: אותם אלה שכבר הוקלטו לדמות (מהתור), ולדמות חדשה — מ-characters.json. דמות לא משנה קול.
+// שורה שהטקסט שלה השתנה אחרי שהוקלטה — לא נוגעים, מדווחים: ההקלטה אומרת משהו אחר, צריך מזהה חדש.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+const SRC = path.resolve(arg('from') || ROOT);
+const read = (r, p) => JSON.parse(fs.readFileSync(path.join(r, p), 'utf8'));
+const qp = 'data/voices/QUEUE.json';
+const Q = read(ROOT, qp), index = read(ROOT, 'data/voices/index.json');
+const byKey = new Map(Q.queue.map((q) => [q.key, q]));
+const voice = new Map();
+for (const c of read(SRC, 'data/story/characters.json').characters) if (c.geminiVoice) voice.set(c.id, { voice: c.geminiVoice, style: c.style || '' });
+// מה שהוקלט קובע: הקול הנפוץ ביותר של הדמות בתור
+const tally = {};
+for (const q of Q.queue) if (q.status === 'done' && q.voice) { const k = q.voice + '\u0000' + (q.style || ''); const t = (tally[q.char] ||= {}); t[k] = (t[k] || 0) + 1; }
+for (const [c, t] of Object.entries(tally)) { const [v, style] = Object.entries(t).sort((a, b) => b[1] - a[1])[0][0].split('\u0000'); voice.set(c, { voice: v, style }); }
+
+const dirs = ['data/story', 'data/jobs', 'data/radio'];
+const files = dirs.flatMap((d) => { const p = path.join(SRC, d); return fs.existsSync(p) ? fs.readdirSync(p).filter((f) => f.endsWith('.json')).map((f) => d + '/' + f) : []; });
+const norm = (s) => String(s).replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ').trim();
+const add = [], changed = [], noVoice = [], bad = [], seen = new Map();
+for (const f of files) {
+  // הרדיו מוקלט גם מתור נפרד (QUEUE_shows.json) — כאן רק השדרן
+  if (f.startsWith('data/radio/') && !/mordechai\.json$/.test(f)) continue;
+  const ch = Number((f.match(/missions_ch(\d)/) || [])[1]) || 0;
+  const walk = (o) => {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.id === 'string' && typeof o.text === 'string' && typeof o.char === 'string') {
+      const had = seen.get(o.id);
+      if (had && norm(had) !== norm(o.text)) bad.push(`${f}: המזהה ${o.id} מופיע פעמיים עם טקסט שונה`);
+      if (!had) {
+        seen.set(o.id, o.text);
+        const q = byKey.get(o.id);
+        if (q) { if (norm(q.text) !== norm(o.text)) { if (q.status === 'todo') { q.text = o.text; add.push(q); } else !/[{}]/.test(o.text) && changed.push({ key: o.id, was: q.text, now: o.text }); } }
+        else if (!index[o.id]) {
+          const v = voice.get(o.char);
+          if (/[{}]/.test(o.text)) bad.push(`${f}: ${o.id} — טקסט עם משתנה, לא מקליטים`);
+          else if (!v) noVoice.push(`${o.id} (${o.char})`);
+          else { const n = { key: o.id, char: o.char, voice: v.voice, style: v.style, text: o.text, status: 'todo', prio: ch || 9, src: f }; Q.queue.push(n); byKey.set(o.id, n); add.push(n); }
+        }
+      }
+    }
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k]);
+  };
+  walk(read(SRC, f));
+}
+const todo = Q.queue.filter((q) => q.status === 'todo');
+console.log(`חדשות: ${add.length} · ממתינות להקלטה: ${todo.length} · מוקלטות: ${Q.queue.filter((q) => q.status === 'done').length}`);
+for (const q of add.slice(0, 200)) console.log(`  + ${q.key} [${q.char}] ${q.text}`);
+if (changed.length) { console.log(`\nטקסט שהשתנה אחרי ההקלטה (${changed.length}) — צריך מזהה חדש:`); for (const c of changed) console.log(`  ! ${c.key}\n      מוקלט: ${c.was}\n      עכשיו: ${c.now}`); }
+if (noVoice.length) console.log('\nדמות בלי קול:', noVoice.join(', '));
+for (const b of bad) console.log('  ✗', b);
+if (process.argv.includes('--write') && add.length) {
+  Q.total = Q.queue.length;
+  Q.byChar = Q.queue.reduce((o, q) => ((o[q.char] = (o[q.char] || 0) + 1), o), {});
+  // שורה אחת לכל רשומה — כמו שהקובץ תמיד נכתב (הבדלים קטנים ב-git)
+  const pj = (v) => (Array.isArray(v) ? '[' + v.map(pj).join(', ') + ']' : v && typeof v === 'object' ? '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + pj(x)).join(', ') + '}' : JSON.stringify(v));
+  const { queue, ...head } = Q;
+  const top = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${pj(v)}`).join(',\n');
+  fs.writeFileSync(path.join(ROOT, qp), `{\n${top},\n  "queue": [\n${queue.map((q) => '  ' + pj(q)).join(',\n')}\n]\n}\n`);
+  console.log('נכתב', qp);
+}
