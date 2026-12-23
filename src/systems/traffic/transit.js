@@ -182,7 +182,7 @@ export function createTransit(E) {
     const rail = world && world.rail;
     if (!rail || !Array.isArray(rail.loop) || rail.loop.length < 3) return;
     // (r3-rail) פרופיל גובה, שתי רכבות, דלתות ונוסעים — train.js
-    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }); return; }
+    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat }); return; }
     const H = (x, z) => Math.max(W().heightAt(x, z) || 0, 0.3) + (rail.deckHeight || RAIL_DECK);
     const pts = rail.loop.map(([x, z]) => [x, 0, z]);
     const path = makePath(pts, true);
@@ -872,6 +872,7 @@ export function createTransit(E) {
   // הקרובים (עד FAR_T מ' מהמצלמה, היסטרזיס) — כמו קודם: גוף וזכוכית נפרדים. רק הציור משתנה, לא התנועה.
   const FAR_T = [60, 52];
   const farObjs = [];
+  const farShapes = new Map(); // farParts → מזהה הצורה
   const _mw = new THREE.Matrix4();
   // grp: [גוף, זכוכית] (קרון, אונייה) — מוסתר כולו כשרחוק. מטוס: גוף, כן נסע ואורות ניווט (מוארים) — מוסתרים בנפרד;
   // ההבזק (strobe) נשאר
@@ -882,7 +883,13 @@ export function createTransit(E) {
     if (!F) return;
     const body = grp.children[0];
     if (!body || !body.isMesh) return;
-    if (plane) {
+    if (u.farParts) {
+      // גרסה מיוחדת למרחק (train_mesh.js / רכבת המשא): צורה אחת לכל סוג, גם כשיש כמה קרונות ממנו
+      // (farParts2 — מצב שני, למשל קרון משא בלי המכולה: train.js בוחר farId1 / farId2)
+      if (!farShapes.has(u.farParts)) farShapes.set(u.farParts, F.shape(u.farParts));
+      u.farId = u.farId1 = farShapes.get(u.farParts);
+      if (u.farParts2) u.farId2 = F.shape(u.farParts2);
+    } else if (plane) {
       const gear = u.gear || null, nav = grp.children.find((c) => c.isMesh && c !== body && c !== gear && c !== u.strobe) || null;
       u.farId = F.shape([{ g: body.geometry }, gear ? { g: gear.geometry } : null, nav ? { g: nav.geometry, glow: 4 } : null]);
       u.farHide = [body, gear, nav].filter(Boolean);
@@ -979,6 +986,7 @@ export function createTransit(E) {
     },
     dispose() {
       if (wakes) wakes.dispose();
+      if (trains2) trains2.dispose();
       root.remove(group);
       group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       for (const m of mats) m.dispose();
