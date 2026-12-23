@@ -87,6 +87,8 @@ export function addJobs(h) {
       if (p && p.state === 'hidden') { const a2 = same * 1.3, w = { x: s.p.x + Math.cos(a2) * 9, z: s.p.z + Math.sin(a2) * 9 }; await h.walkTo(w, { near: 1.5, max: 600, quiet: true }); await h.ev((p) => { window.__H.look(p.x, p.z, 60); }, p); }
       return;
     }
+    if (a.type === 'deliver' && !s.vid && /חזור אליו \(E\)/.test(a.objective) && a.target) { const vid = await h.ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 4), a.target); if (vid) await h.enterCar(vid); return; } // הנוסע מחכה ברכב
+    if (a.type === 'deliver' && a.phase === 'board') { await h.step(60); return; }
     if (a.type === 'ambulance' && s.vid && !a.need && a.target) { await h.driveTo(a.target, { stopShort: 4, speed: 17 }); await h.step(60); return; }
     return h.act(s, a, same);
   };

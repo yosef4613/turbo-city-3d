@@ -15,7 +15,7 @@ export function photoStep(spot) {
   const sh = spot.shot || {};
   return {
     id: `photo.${spot.id}.s1`, type: 'photo_shoot', interact: true, photo: spot.id, title: spot.title, poi: (spot.step && spot.step.poi) || spot.poi,
-    radius: (spot.step && spot.step.radius) || ARRIVE, subject: sh.subject || spot.poi, name: sh.name || spot.title, at: sh.at || null, prop: sh.prop || null, stand: sh.stand || null, r: sh.r || 0, dist: sh.d || 0, tall: !!sh.tall, time: sh.time || null, plane: !!sh.plane,
+    radius: (spot.step && spot.step.radius) || ARRIVE, subject: sh.subject || spot.poi, name: sh.name || spot.title, at: sh.at || null, prop: sh.prop || null, r: sh.r || 0, dist: sh.d || 0, tall: !!sh.tall, time: sh.time || null, plane: !!sh.plane,
     h: sh.h || 0, reward: spot.reward || 300, objective: 'סע לצלם: ' + spot.title,
   };
 }
@@ -95,33 +95,13 @@ function hidden(E, p, sb) {
   const len = d - sb.r - 6;
   if (len < 4) return false;
   // שתי קרניים: אל ראש הנושא, ואחת נמוכה יותר (גג רעפים גבוה מקופסת ההתנגשות של הבית)
-  for (const [y1, y2] of d > 400 ? [[y, ty]] : [[y, ty], [y - 1.4, sb.y0 + sb.h * 0.25]]) {
+  for (const [y1, y2] of [[y, ty], [y - 1.4, sb.y0 + sb.h * 0.25]]) {
     const L = Math.hypot(d, y2 - y1);
     try { const hit = C.raycast({ x: p.x, y: y1, z: p.z }, { x: (sb.x - p.x) / L, y: (y2 - y1) / L, z: (sb.z - p.z) / L }, len); if (hit && hit.distance < len) return true; } catch { return false; }
   }
   return false;
 }
 
-// נושא רחוק (המגדלור מהתצפית): נקודה בסביבת התצפית שממנה הקרקע לא מסתירה. לא ליד הרכבל — שם F קונה כרטיס
-function lookoutSpot(E, at, sb) {
-  const net = E.env().net, C = E.api('city');
-  if (!at || !net || !net.count) return null;
-  let cab = [];
-  try { const q = C.cablecar && C.cablecar(); const s = q && q.stations ? q.stations() : null; cab = s ? [s.top, s.bottom] : []; } catch { cab = []; }
-  let best = null;
-  for (const r of [45, 75, 110, 150, 200]) for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2, x0 = at.x + Math.cos(a) * r, z0 = at.z + Math.sin(a) * r;
-    const q = net.nearest(x0, z0, { maxDist: 40 });
-    if (!q || cab.some((c) => D(c, q) < 45)) continue;
-    // על שפת הכביש, בצד שפונה אל הנושא
-    const d = D(q, sb), x = q.x + ((sb.x - q.x) / d) * 9, z = q.z + ((sb.z - q.z) / d) * 9;
-    const y = groundY(E, x, z);
-    if (hidden(E, { x, y, z }, sb)) continue;
-    const sc = D(q, at) - y * 0.6;
-    if (!best || sc < best.sc) best = { x, z, heading: q.heading, sc };
-  }
-  return best;
-}
 function viewSpot(E, sb) {
   const net = E.env().net, C = E.api('world');
   if (!net || !net.count) return null;
@@ -147,7 +127,7 @@ const H = {
     st.tg = E.place(s.poi, 'road');
     st.r = s.radius;
     // מאיפה מצלמים: נקודה על הכביש במרחק שבו רואים את הנושא כולו, ושום דבר לא מסתיר (לא מתחתיו)
-    if (!s.plane) { st.sb = subjectOf(E, s); if (st.propAt && st.sb) { st.sb.x = st.propAt.x; st.sb.z = st.propAt.z; } const v = !st.sb ? null : s.stand ? { x: s.stand[0], z: s.stand[1] } : s.poi === s.subject ? viewSpot(E, st.sb) : lookoutSpot(E, st.tg, st.sb); if (v) { st.tg = v; st.r = 14; } }
+    if (!s.plane) { st.sb = subjectOf(E, s); if (st.propAt && st.sb) { st.sb.x = st.propAt.x; st.sb.z = st.propAt.z; } const v = st.sb ? viewSpot(E, st.sb) : null; if (v) { st.tg = v; st.r = 14; } }
     st.planeWait = 0;
     // מה שמרדכי ביקש לראות בתמונה (הכבאית) — עומד שם
     if (s.prop) { const q = roadSpot(E, s.subject), sh = q && E.shoulder(q, 1.5); if (sh) E.spawnNpc(M, s.prop, sh, { driver: 'none' }); if (sh) st.propAt = sh; }
@@ -205,7 +185,7 @@ const H = {
     if (!sb) return;
     st.cutSb = sb;
     const e = st.eye, d = Math.max(4, Math.hypot(sb.x - e.x, sb.z - e.z)), k = 0.7 / d;
-    const fov = clamp((2 * Math.atan((sb.h * 0.5) / d) * 180 / Math.PI) * (d > 400 ? 3 : 2.4), d > 400 ? 6 : 34, 68);
+    const fov = clamp((2 * Math.atan((sb.h * 0.5) / d) * 180 / Math.PI) * 2.4, 34, 68);
     E.api('player').cameraCut({ x: e.x + (sb.x - e.x) * k, y: e.y, z: e.z + (sb.z - e.z) * k, lx: sb.x, ly: sb.y0 + sb.h * 0.5, lz: sb.z, fov, duration: SHOW, then: 'back' });
   },
   // בכל פריים (לפני הציור): המסגרת על הנושא; אחרי הציור של אותו פריים (מיקרו־משימה) — העתקת התמונה לכרטיס
