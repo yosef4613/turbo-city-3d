@@ -17,7 +17,7 @@ import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
-import { precompile } from './precompile.js';
+import { precompile, waitPrograms, drawables } from './precompile.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
@@ -403,7 +403,28 @@ export default function createRender() {
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
     camKey = '';
-    if (emit) ctx.emit('render:quality', { level });
+    if (emit) { ctx.emit('render:quality', { level }); holdForPrograms(); }
+  }
+  // החלפת איכות באמצע המשחק (r4-stall-gc): כל החומרים מקבלים תוכנית חדשה (מספר שכבות הצל, טון בחומר או ב-postfx). קודם הן
+  // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
+  // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
+  let hold = 0;
+  let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
+  async function holdForPrograms() {
+    if (!live || lost) return;
+    const id = ++hold;
+    showOverlay('quality');
+    variants.setAsync(false);
+    try {
+      applyLighting();
+      camera.updateMatrixWorld();
+      shadows.update(shadowDir(), lightC, curLight.int);
+      await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000 });
+    } catch (err) { ctx.warn('קומפילציה אחרי החלפת איכות נכשלה', err && err.message); }
+    if (id !== hold) return; // הוחלפה שוב בינתיים
+    hold = 0;
+    variants.setAsync(true);
+    if (!lost) hideOverlay();
   }
 
   // ציור ישיר ב-low (r6-gpu, ‏?gpuprobe על Intel UHD אמיתי: ה-postfx — מאגר HDR עם עומק צף, ומעבר מסך מלא — היה 51–77%
@@ -564,6 +585,9 @@ export default function createRender() {
       t.textContent = 'הכרטיס הגרפי אותחל — משחזרים את התמונה…';
       sub.textContent = 'זה קורה כשהכרטיס הגרפי עמוס. המשחק ממתין ולא ממשיך בינתיים.';
       overlay.append(t, sub);
+    } else if (kind === 'quality') {
+      t.textContent = 'מחליפים איכות…';
+      overlay.append(t);
     } else {
       t.textContent = 'התמונה לא חזרה';
       sub.textContent = 'הדפדפן לא החזיר את הכרטיס הגרפי. אפשר לטעון מחדש — ההתקדמות נשמרת לפני הטעינה. כדאי לבחור איכות נמוכה יותר בהגדרות.';
@@ -609,6 +633,7 @@ export default function createRender() {
     renderer.info.autoReset = false;
     water.refreshTextures();
     applyQuality(quality, false, true);
+    if (live) variants.setAsync(true); // כל התוכניות נוצרות מחדש
     updateEnv(true);
     ctx.log('הקשר WebGL שוחזר (' + Math.round(performance.now() - lostAt) + ' מ"ש)');
   }
@@ -644,6 +669,20 @@ export default function createRender() {
       return obj;
     },
     remove(obj) { if (obj && obj.parent) obj.parent.remove(obj); },
+    // קומפילציה ברקע של אובייקט לפני שהוא נראה (r4-stall-gc): פנים של מבנה, מקום חדש שנטען בהתקרבות. obj — כבר בסצנה (מוסתר או
+    // בשכבה אחרת — בסדר); layer — שכבת הפנים (setInterior): האורות של אותה שכבה, אחרת יוצאות תוכניות של החוץ. האורות שלו צריכים
+    // להיות "גלויים" בזמן הקריאה. מחזיר הבטחה: כמה תוכניות עוד לא מוכנות (0 — אפשר להראות בלי קפיצה). במצב בדיקה — מיד.
+    async prepare(obj, { layer = 0, timeoutMs = 8000, onProgress = null } = {}) {
+      if (!renderer || lost || !obj) return 0;
+      if (variants) variants.scan(obj);
+      if (shadows) shadows.scan(obj);
+      const cam = new THREE.PerspectiveCamera();
+      if (renderer.capabilities.reversedDepthBuffer) cam._reversedDepth = true;
+      cam.layers.set(layer);
+      renderer.compile(drawables(obj), cam, scene);
+      if (ctx.sync ?? ctx.test) return 0;
+      return waitPrograms(renderer, timeoutMs, onProgress);
+    },
     weather: () => wx.S.kind,
     setWeather(kind, transitionSec = 20) {
       const prev = wx.S.kind;
@@ -858,6 +897,7 @@ export default function createRender() {
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
+      if (hold) return; // החלפת איכות: ממתינים לתוכניות (holdForPrograms)
       if (probe) probe.begin(real || ctx.STEP);
       const dt = Math.min(0.1, Math.max(0, real || 0));
       time += dt;
@@ -932,6 +972,7 @@ export default function createRender() {
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();
+      variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
@@ -939,12 +980,13 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
-    async prewarm() {
+    async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000 });
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test) });
+      if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
