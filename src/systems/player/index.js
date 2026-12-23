@@ -75,13 +75,23 @@ export default function createPlayer() {
   const V = () => ctx.api('vehicles');
   const W = () => ctx.api('world');
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
-  const ground = (x, z) => {
+  // y (לא חובה) — הגובה שבו עומדים: סיפון / גשר שגבוה ממנו ביותר מ-1.2 מ' הוא "תקרה" ולא קרקע (הולכים מתחתיו)
+  const ground = (x, z, y) => {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
     const w = W();
+    if (y != null) {
+      let h = w.heightAt(x, z);
+      const top = w.raycastGround(x, z);
+      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return top;
+      const dk = w.deckAt ? w.deckAt(x, z) : null;
+      if (dk != null && dk > h && dk <= y + 1.2) h = dk;
+      return Number.isFinite(h) ? h : 0;
+    }
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
     return Number.isFinite(g) ? g : 0;
   };
+  const vlist = [], vnear = [];
   const env = {
     ground,
     water: (x, z) => {
@@ -97,18 +107,29 @@ export default function createPlayer() {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
       const out = [];
       for (const b of list) {
+        // קופסה עם גבהים מוחלטים (מעקה של גשר, מפולת): רק מי שבגובה שלה נתקע בה — מתחת לגשר עוברים
+        if (b.y0 != null && b.y1 != null) { out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: b.y0, top: b.y1 }); continue; }
         const base = ground((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
         out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8) });
       }
       return out;
     },
     vehicles: (x, z) => {
-      const id = V().nearest(x, z, 7, (v) => v.id !== vid || state === 'foot');
-      if (!id) return [];
-      const v = V().get(id);
-      const s = v && V().spec(v.type);
-      if (!v || !s) return [];
-      return [{ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h }];
+      // כל כלי הרכב שנוגעים בנו (קודם — רק הקרוב ביותר לפי המרכז, עד 7 מ': דרך הקצה של משאית או בין שני רכבים צמודים עברו)
+      const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list();
+      vnear.length = 0;
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i];
+        if (v.id === vid && state !== 'foot') continue;
+        const d2 = (v.x - x) ** 2 + (v.z - z) ** 2;
+        if (d2 > 400) continue;
+        const s = specOf(v.type);
+        if (!s || !(s.len < 40) || d2 > (s.len / 2 + 2) ** 2) continue;
+        vnear.push({ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h });
+      }
+      const Tr = ctx.api('traffic');
+      if (Tr && Tr.trainsNear) Tr.trainsNear(x, z, 14, vnear); // קרונות הרכבת
+      return vnear;
     },
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
