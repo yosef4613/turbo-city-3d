@@ -1,0 +1,880 @@
+{
+ "id": "ss_bus5",
+ "kind": "side",
+ "name": "הנהג של קו 5",
+ "giver": "chani",
+ "zone": "downtown",
+ "summary": "אוטובוס של קו 5 יוצא בבוקר לדרך ועוצר בכל תחנה. בעיר אין קו 5 כבר אחת־עשרה שנה.",
+ "chars": {
+  "eliezer": {
+   "name": "אליעזר",
+   "role": "נהג אוטובוס, יום אחרון",
+   "look": {
+    "base": "driver",
+    "age": 67,
+    "hair": {
+     "style": "receding",
+     "color": "#b9b4aa"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#c4bfb5"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#a9c4de",
+     "main": "#23405f",
+     "trousers": "#23405f"
+    },
+    "accessories": [
+     "cap"
+    ]
+   }
+  },
+  "zalman": {
+   "name": "זלמן",
+   "role": "פקיד הדואר",
+   "look": {
+    "base": "man",
+    "age": 55,
+    "glasses": {
+     "style": "round",
+     "color": "#5a4632"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f0ece0",
+     "main": "#7a2f2a",
+     "trousers": "#3a342e"
+    }
+   }
+  },
+  "ben": {
+   "name": "בנצי",
+   "role": "התאום שאוהב חלון",
+   "look": {
+    "base": "man",
+    "age": 31,
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#d9e6c9",
+     "main": "#3b4a34",
+     "trousers": "#3b4a34"
+    }
+   }
+  },
+  "meir": {
+   "name": "מאיר",
+   "role": "התאום השני שאוהב חלון",
+   "look": {
+    "base": "man",
+    "age": 31,
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#e6d5c0",
+     "main": "#5a4030",
+     "trousers": "#5a4030"
+    }
+   }
+  },
+  "silent": {
+   "name": "האיש עם המעיל",
+   "role": "נוסע ששתק עשרים שנה",
+   "look": {
+    "base": "elder",
+    "age": 71,
+    "beard": {
+     "style": "full",
+     "color": "#b5b0a6"
+    },
+    "outfit": {
+     "top": "suit",
+     "shirt": "#ffffff",
+     "main": "#3a3d46",
+     "trousers": "#2c2e35",
+     "long": true
+    },
+    "accessories": [
+     "hat"
+    ]
+   }
+  },
+  "gavriel": {
+   "name": "גבריאל",
+   "role": "מנהל מסוף האוטובוסים",
+   "look": {
+    "base": "man",
+    "age": 34,
+    "outfit": {
+     "top": "suit",
+     "shirt": "#eef2f6",
+     "main": "#22324a",
+     "trousers": "#22324a"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m08"
+  ],
+  "at": {
+   "x": 2005.4,
+   "z": 1827.9,
+   "near": "city_square",
+   "label": "שדרות העצמאות"
+  },
+  "time": "afternoon",
+  "clock": 0.5,
+  "bridge": {
+   "kind": "call",
+   "char": "chani",
+   "after": 8,
+   "remind": 120,
+   "lines": [
+    {
+     "id": "ss_bus5.01",
+     "char": "chani",
+     "text": "יוסף, מותק של נהג, יש לי אוטובוס של קו חמש בשדרות העצמאות.",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_bus5.02",
+     "char": "yosef",
+     "text": "ומה הבעיה?",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_bus5.03",
+     "char": "chani",
+     "text": "שאין לנו קו חמש. ביטלו אותו לפני אחת־עשרה שנה.",
+     "note": "בטלפון"
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "id": "ss_bus5.s1",
+   "type": "follow",
+   "hint": "סע אחרי קו 5",
+   "help": "אוטובוס כחול עם הספרה 5. שמור מרחק, הוא נוסע לאט",
+   "target": {
+    "car": "bus",
+    "color": "#2f6fb0",
+    "route": [
+     {
+      "x": 2005.4,
+      "z": 1827.9
+     },
+     {
+      "x": 1607.7,
+      "z": 1855.2
+     },
+     {
+      "x": 1184.9,
+      "z": 1800.9,
+      "near": "old_town_market",
+      "label": "התחנה בדרך השוק"
+     }
+    ],
+    "char": "eliezer",
+    "label": "קו 5",
+    "stops": [
+     {
+      "x": 1607.7,
+      "z": 1855.2,
+      "sec": 9
+     }
+    ]
+   },
+   "minDist": 0,
+   "maxDist": 260,
+   "lesson": true,
+   "sayAt": [
+    {
+     "at": 0.12,
+     "lines": [
+      {
+       "id": "ss_bus5.04",
+       "char": "chani",
+       "text": "הוא נוסע מהר?",
+       "note": "בטלפון"
+      },
+      {
+       "id": "ss_bus5.05",
+       "char": "yosef",
+       "text": "כמו מישהו שלא רוצה להגיע."
+      }
+     ]
+    },
+    {
+     "near": {
+      "x": 1607.7,
+      "z": 1855.2
+     },
+     "r": 90,
+     "lines": [
+      {
+       "id": "ss_bus5.06",
+       "char": "yosef",
+       "text": "הוא עצר בתחנה. אין שם אף אחד. הוא פתח דלתות."
+      },
+      {
+       "id": "ss_bus5.07",
+       "char": "chani",
+       "text": "ואז?",
+       "note": "בטלפון"
+      },
+      {
+       "id": "ss_bus5.08",
+       "char": "yosef",
+       "text": "חיכה חצי דקה, אמר תודה, וסגר."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ss_bus5.s2",
+   "type": "talk",
+   "hint": "דבר עם הנהג של קו 5",
+   "at": {
+    "x": 1184.9,
+    "z": 1800.9,
+    "near": "old_town_market",
+    "label": "התחנה בדרך השוק"
+   },
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "eliezer",
+      "to": [
+       0.9,
+       0.7
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_bus5.09",
+     "char": "eliezer",
+     "text": "עולה? דלת קדמית בבקשה. סדר צריך להיות."
+    },
+    {
+     "id": "ss_bus5.10",
+     "char": "yosef",
+     "text": "אין קו חמש."
+    },
+    {
+     "id": "ss_bus5.11",
+     "char": "eliezer",
+     "text": "אני יודע. נהגתי בו שלושים שנה עד שביטלו. היום אני מחזיר את הכובע, ורציתי להיפרד ממנו כמו שצריך."
+    },
+    {
+     "id": "ss_bus5.12",
+     "char": "yosef",
+     "text": "מהקו? ריק?"
+    },
+    {
+     "id": "ss_bus5.13",
+     "char": "eliezer",
+     "text": "הוא לא ריק. פה ישב זלמן מהדואר, והקפה נשפך לו בכל רמזור. שם שני תאומים שרבו על החלון."
+    },
+    {
+     "id": "ss_bus5.14",
+     "char": "eliezer",
+     "text": "ובסוף ישב אחד עם מעיל. עשרים שנה, לא אמר מילה. ביום האחרון של הקו השאיר לי צעיף על המושב."
+    },
+    {
+     "id": "ss_bus5.15",
+     "char": "eliezer",
+     "text": "נשארה לי תחנה אחת, מול הים. אני אשב פה רגע, ואסע אליה לאט. אין נוסעים, אין לחץ."
+    }
+   ]
+  },
+  {
+   "id": "ss_bus5.s3",
+   "type": "collect",
+   "hint": "אסוף את הנוסעים של קו 5 לפני שהוא יוצא",
+   "help": "שלושה מקומות: הדואר, ארגז הכלים, והספסל בגן הרכבת",
+   "time": 420,
+   "board": true,
+   "say": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_bus5.16",
+      "char": "yosef",
+      "text": "חני. אני צריך את זלמן מהדואר, שני תאומים שרבים, ואיש שלא מדבר.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "ss_bus5.17",
+      "char": "chani",
+      "text": "שני הראשונים אצלי בכרטסת. על השלישי יש רק הערה: \"אומר שלום עם הכובע\".",
+      "note": "בטלפון"
+     }
+    ]
+   },
+   "items": [
+    {
+     "id": "zalman",
+     "at": {
+      "x": 1205,
+      "z": 1704,
+      "near": "old_town_market",
+      "label": "זלמן, סניף הדואר"
+     },
+     "board": [
+      "zalman"
+     ],
+     "say": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "ss_bus5.18",
+        "char": "zalman",
+        "text": "אליעזר? היום? חכה, אני לוקח קפה. לא יודע לנסוע איתו בלי קפה."
+       }
+      ]
+     }
+    },
+    {
+     "id": "twins",
+     "at": {
+      "x": 1113.6,
+      "z": 1504.6,
+      "near": "fire_station",
+      "label": "התאומים, חנות הכלים"
+     },
+     "board": [
+      "ben",
+      "meir"
+     ],
+     "say": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "ss_bus5.19",
+        "char": "ben",
+        "text": "קו חמש? אני בחלון!"
+       },
+       {
+        "id": "ss_bus5.20",
+        "char": "meir",
+        "text": "אתה היית בחלון ביום האחרון! אני רשמתי!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "silent",
+     "at": {
+      "x": 1300,
+      "z": 1130,
+      "near": "gas_station_1",
+      "label": "האיש עם המעיל, גן הרכבת"
+     },
+     "board": [
+      "silent"
+     ],
+     "say": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "ss_bus5.21",
+        "char": "yosef",
+        "text": "אליעזר נוסע היום בפעם האחרונה. יש מקום בסוף."
+       },
+       {
+        "id": "ss_bus5.22",
+        "char": "yosef",
+        "text": "הוא קם. זה כן?"
+       }
+      ]
+     }
+    }
+   ],
+   "rideTalk": [
+    {
+     "at": 0.5,
+     "lines": [
+      {
+       "id": "ss_bus5.23",
+       "char": "zalman",
+       "text": "שבע עשרה חולצות. שבע־עשרה חולצות שפכתי בגלל הרמזור הזה. מתגעגע לכל אחת."
+      }
+     ]
+    }
+   ],
+   "failSay": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_bus5.24",
+      "char": "chani",
+      "text": "הוא יצא בלעדיהם. ראיתי אותו פותח דלתות. נסה שוב, אני אעכב אותו עם טופס.",
+      "note": "בטלפון"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ss_bus5.s4",
+   "type": "talk",
+   "hint": "חזור עם כולם לתחנה בדרך השוק",
+   "at": {
+    "x": 1184.9,
+    "z": 1800.9,
+    "near": "old_town_market",
+    "label": "התחנה בדרך השוק"
+   },
+   "kind": "scene",
+   "alight": true,
+   "scene": {
+    "cast": [
+     {
+      "char": "eliezer",
+      "to": [
+       0.9,
+       1.4
+      ],
+      "look": "zalman"
+     },
+     {
+      "char": "zalman",
+      "to": [
+       -0.9,
+       1.0
+      ],
+      "look": "eliezer"
+     },
+     {
+      "char": "ben",
+      "to": [
+       -1.7,
+       0.4
+      ],
+      "look": "eliezer"
+     },
+     {
+      "char": "meir",
+      "to": [
+       -2.4,
+       0.9
+      ],
+      "look": "ben"
+     },
+     {
+      "char": "silent",
+      "to": [
+       -3.2,
+       1.2
+      ],
+      "look": "eliezer"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_bus5.25",
+     "char": "eliezer",
+     "text": "התחנה הזאת… תמיד הייתה מלאה בחמישי."
+    },
+    {
+     "id": "ss_bus5.26",
+     "char": "zalman",
+     "text": "איחרת אחת־עשרה שנה, אליעזר. הקפה שלי קר."
+    },
+    {
+     "id": "ss_bus5.27",
+     "char": "eliezer",
+     "text": "דלת קדמית, בבקשה. סדר צריך להיות."
+    },
+    {
+     "id": "ss_bus5.28",
+     "char": "chani",
+     "text": "יוסף, המנהל של המסוף על הקו השני. הוא רוצה את האוטובוס בחזרה בשש. מה להגיד לו?",
+     "note": "בטלפון"
+    }
+   ]
+  },
+  {
+   "id": "ss_bus5.s5",
+   "type": "choice",
+   "hint": "החלט מי נוהג עד הים",
+   "ask": "מי נוהג בקטע האחרון?",
+   "flag": "ss_bus5.choice",
+   "options": [
+    {
+     "id": "seat",
+     "label": "אני נוהג. אליעזר, שב עם כולם",
+     "lines": [
+      {
+       "id": "ss_bus5.29",
+       "char": "yosef",
+       "text": "שלושים שנה הסעת אותם. שב. היום אתה נוסע."
+      },
+      {
+       "id": "ss_bus5.30",
+       "char": "eliezer",
+       "text": "אני? איפה יושבים?"
+      }
+     ]
+    },
+    {
+     "id": "wheel",
+     "label": "אליעזר נוהג, ואני מפנה לו את הדרך",
+     "lines": [
+      {
+       "id": "ss_bus5.31",
+       "char": "yosef",
+       "text": "זה הקו שלך. אני נוסע לפניך, שלא תעצור בשום רמזור."
+      },
+      {
+       "id": "ss_bus5.32",
+       "char": "zalman",
+       "text": "בלי רמזורים? אז מה אשפוך?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ss_bus5.s6a",
+   "if": {
+    "flag": "ss_bus5.choice",
+    "is": "seat"
+   },
+   "type": "drive_to",
+   "hint": "הסע את קו 5 עד הים, בעדינות",
+   "at": {
+    "x": 937.2,
+    "z": 1635.9,
+    "near": "promenade",
+    "label": "התחנה האחרונה, מול הים"
+   },
+   "radius": 16,
+   "vehicle": "bus5",
+   "enterVehicleFirst": true,
+   "maxDamage": 45,
+   "rideTalk": [
+    {
+     "at": 0.8,
+     "lines": [
+      {
+       "id": "ss_bus5.33",
+       "char": "eliezer",
+       "text": "שלושים שנה ראיתי את העורף של הכביש. מפה רואים בתים."
+      }
+     ]
+    },
+    {
+     "at": 0.45,
+     "lines": [
+      {
+       "id": "ss_bus5.34",
+       "char": "ben",
+       "text": "תראה, מאיר. הים."
+      },
+      {
+       "id": "ss_bus5.35",
+       "char": "meir",
+       "text": "אני רואה. אני בחלון."
+      }
+     ]
+    }
+   ],
+   "onDamage": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_bus5.36",
+      "char": "zalman",
+      "text": "הקפה! שמונה־עשרה!"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ss_bus5.s6b",
+   "if": {
+    "flag": "ss_bus5.choice",
+    "is": "wheel"
+   },
+   "type": "convoy",
+   "hint": "סע לפני האוטובוס עד הים",
+   "at": {
+    "x": 937.2,
+    "z": 1635.9,
+    "near": "promenade",
+    "label": "התחנה האחרונה, מול הים"
+   },
+   "radius": 18,
+   "follower": {
+    "car": "bus",
+    "char": "eliezer"
+   },
+   "maxGap": 90,
+   "rideTalk": [
+    {
+     "at": 0.8,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_bus5.37",
+       "char": "eliezer",
+       "text": "אל תמהר שם מקדימה. מאחוריך יש קו חמש.",
+       "note": "בקשר"
+      }
+     ]
+    },
+    {
+     "at": 0.4,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_bus5.38",
+       "char": "zalman",
+       "text": "שלוש פניות ואף טיפה. זה לא אותו קו.",
+       "note": "בקשר"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ss_bus5.s7",
+   "type": "talk",
+   "hint": "רד עם כולם בתחנה האחרונה",
+   "at": {
+    "x": 937.2,
+    "z": 1635.9,
+    "near": "promenade",
+    "label": "התחנה האחרונה, מול הים"
+   },
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "eliezer",
+      "to": [
+       0.9,
+       1.0
+      ],
+      "look": "silent"
+     },
+     {
+      "char": "silent",
+      "to": [
+       -0.9,
+       1.1
+      ],
+      "look": "eliezer"
+     },
+     {
+      "char": "zalman",
+      "to": [
+       -1.9,
+       0.7
+      ],
+      "look": "eliezer"
+     },
+     {
+      "char": "gavriel",
+      "from": [
+       8,
+       3
+      ],
+      "to": [
+       2.1,
+       0.6
+      ],
+      "look": "eliezer"
+     }
+    ],
+    "close": {
+     "shot": "wide",
+     "sec": 2.4
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_bus5.39",
+     "char": "silent",
+     "text": "תודה, אליעזר."
+    },
+    {
+     "id": "ss_bus5.40",
+     "char": "eliezer",
+     "text": "…עשרים שנה."
+    },
+    {
+     "id": "ss_bus5.41",
+     "char": "silent",
+     "text": "עשרים שנה חשבתי איך להגיד את זה."
+    },
+    {
+     "id": "ss_bus5.42",
+     "char": "gavriel",
+     "text": "האוטובוס הזה היה צריך לחזור בשש."
+    },
+    {
+     "id": "ss_bus5.43",
+     "char": "eliezer",
+     "text": "המנהל. אני אסביר. לקחתי מפתח שלא—"
+    },
+    {
+     "id": "ss_bus5.44",
+     "char": "gavriel",
+     "text": "ומי לדעתך השאיר אותו בפנים? שורה שלוש, מאחורי הנהג. שמונה שנים של בית ספר. פעם אחת חיכית לי בגשם."
+    },
+    {
+     "id": "ss_bus5.45",
+     "char": "eliezer",
+     "text": "גבי? עם התיק הענק?"
+    },
+    {
+     "id": "ss_bus5.46",
+     "char": "gavriel",
+     "text": "עם התיק הענק. את הכובע תשאיר אצלך. את הקו אני עוד צריך."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 700
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_bus5.47",
+     "char": "mordechai",
+     "text": "עדכון ללוח האוטובוסים: קו חמש חזר. תחנה אחת, מול הים, כל יום אחר הצהריים. זמן הגעה: בלי לחץ.",
+     "note": "בשידור"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "stopA",
+   "if": {
+    "flag": "ss_bus5.choice",
+    "is": "seat"
+   },
+   "kind": "sign",
+   "text": "קו 5 · התחנה האחרונה",
+   "sub": "הנוסע אליעזר, מושב ראשון ליד החלון",
+   "bg": "#23405f",
+   "post": true,
+   "at": {
+    "x": 934.5,
+    "z": 1637,
+    "h": 6.19
+   }
+  },
+  {
+   "id": "stopB",
+   "if": {
+    "flag": "ss_bus5.choice",
+    "is": "wheel"
+   },
+   "kind": "sign",
+   "text": "קו 5 · התחנה האחרונה",
+   "sub": "הנהג אליעזר, שלושים שנה בזמן",
+   "bg": "#23405f",
+   "post": true,
+   "at": {
+    "x": 934.5,
+    "z": 1637,
+    "h": 6.19
+   }
+  },
+  {
+   "id": "bench",
+   "kind": "prop",
+   "prop": {
+    "kind": "bench",
+    "label": "הספסל של קו 5"
+   },
+   "at": {
+    "x": 933.6,
+    "z": 1640,
+    "h": 6.19
+   }
+  },
+  {
+   "id": "bus",
+   "kind": "vehicle",
+   "type": "bus",
+   "color": "#2f6fb0",
+   "at": {
+    "x": 938.5,
+    "z": 1648,
+    "h": 6.19
+   },
+   "hours": [
+    15,
+    18.5
+   ]
+  },
+  {
+   "id": "eliezer",
+   "kind": "npc",
+   "char": "eliezer",
+   "at": {
+    "x": 933.4,
+    "z": 1641.5,
+    "h": 1.4
+   },
+   "hours": [
+    15,
+    18.5
+   ],
+   "say": [
+    {
+     "id": "ss_bus5.48",
+     "char": "eliezer",
+     "text": "עולה? דלת קדמית. סתם. שב, הים לא בורח."
+    }
+   ]
+  },
+  {
+   "id": "silent",
+   "kind": "npc",
+   "char": "silent",
+   "at": {
+    "x": 933.4,
+    "z": 1643,
+    "h": 1.4
+   },
+   "hours": [
+    15,
+    18.5
+   ],
+   "say": [
+    {
+     "id": "ss_bus5.49",
+     "char": "silent",
+     "text": "שלום."
+    }
+   ]
+  }
+ ]
+}
