@@ -88,6 +88,27 @@ window.__solveMission = function solveMission(id, opts) {
     // הפעולות של הפרקים (רדיו, צופר, החזקה): כמו שחקן
     if (/^R — /.test(a.objective)) { T.step(10); T.input.tap('radio'); T.step(10); continue; }
     if (/^H — /.test(a.objective)) { T.input.hold('horn'); T.step(4); T.input.release('horn'); T.step(4); continue; }
+    // מבנה עם פנים (city.rooms): שחקן אמיתי נכנס בהליכה בדלת; כאן — RM.enter. טעינת הפנים אסינכרונית, לכן
+    // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
+    { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
+      if (RM && RM.door) {
+        const want = /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
+        if (want && !RM.inside()) {
+          if (P.vehicle()) { P.exit(); T.step(20); }
+          return (async () => {
+            RM.enter(want);
+            for (let i = 0; i < 150 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
+            const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, noRoom: !RM.inside() });
+            r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+            return r;
+          })();
+        }
+        if (want === 'police' && a.phase === 'place') { RM.walkTo(-11.9, -4.2, Math.PI, 1); T.step(20); RM.run('evidence'); T.step(420); continue; }
+        if (want === 'port' && RM.room() !== 'office') { RM.walkTo(-1.5, -1.6, -Math.PI / 2, 0); T.step(30); continue; }
+        if (want) { T.step(10); continue; }
+        if (RM.inside() && a.type !== 'alon_desk') { RM.exit(); T.step(60); continue; }
+      }
+    }
     const tg = a.target;
     switch (a.type) {
       case 'talk':
