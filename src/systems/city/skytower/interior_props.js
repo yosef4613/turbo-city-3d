@@ -326,7 +326,7 @@ function liftPortal(f, real, display, deck) {
 function coreShell(K, F, o) {
   const { H } = F, deck = F.kind === 'deck', faces = coreFaces(K, F), W = 3.6, wood = deck ? '#4A3020' : C.walnut;
   faces.forEach((f, i) => {
-    const q = (u0, u1, y0, y1, out = true) => K.face(K.G, f.p3(u0, y0, 0), f.p3(u1, y0, 0), f.p3(u1, y1, 0), f.p3(u0, y1, 0), out ? [-Math.sin(f.ang), 0, Math.cos(f.ang)] : [Math.sin(f.ang), 0, -Math.cos(f.ang)], K.cc(out ? wood : '#5d6266'), out ? S.wood : S.concrete, out ? 0 : -(u1 - u0), out ? 0 : -(y1 - y0), out ? 1 : 0);
+    const zi = -0.1, q = (u0, u1, y0, y1, out = true) => K.face(K.G, f.p3(u0, y0, out ? 0 : zi), f.p3(u1, y0, out ? 0 : zi), f.p3(u1, y1, out ? 0 : zi), f.p3(u0, y1, out ? 0 : zi), out ? [-Math.sin(f.ang), 0, Math.cos(f.ang)] : [Math.sin(f.ang), 0, -Math.cos(f.ang)], K.cc(out ? wood : '#5d6266'), out ? S.wood : S.concrete, out ? 0 : -(u1 - u0), out ? 0 : -(y1 - y0), out ? 1 : 0);
     const portal = o.portals.includes(i), op = i === 0;
     for (const out of [true, false]) if (op) { q(-W / 2, -0.75, 0, H, out); q(0.75, W / 2, 0, H, out); q(-0.75, 0.75, 2.6, H, out); } else q(-W / 2, W / 2, 0, H, out);
     // לוחות עץ, פס רצפה, רצועות פליז וסנפירים בחלק העליון
@@ -588,6 +588,8 @@ function buildDeck(F, K, pois) {
   // מעקה פליז מול הזכוכית: פס עליון, פס תחתון ועמודים
   const rr = offsetRing(F.glass, -0.45);
   for (let i = 0; i < rr.length; i++) { const a = rr[i], b = rr[(i + 1) % rr.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = K.frame(a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0])); f.tube(0, 1.03, 0, L, 1.03, 0, 0.035, 0.035, 6, C.gold, S.gold, false); f.tube(0, 0.6, 0, L, 0.6, 0, 0.014, 0.014, 5, C.brass, S.gold, false); const n = Math.max(1, Math.round(L / 1.6)); for (let k = 0; k < n; k++) { f.tube((k / n) * L, 0.02, 0, (k / n) * L, 1.0, 0, 0.018, 0.018, 4, C.brass, S.gold, false); } }
+  // מצפן פליז ברצפה סביב הליבה
+  W.forEach((f, i) => { const L = F.L[i]; for (const v of [-0.06, 0.06]) f.flat(5.6, 0.012, v * 12, 1.9, 0.035, C.gold, S.gold, v * 6); f.flat(4.9, 0.012, 0, 0.5, 0.5, C.gold, S.gold, Math.PI / 4); f.flat(4.9, 0.016, 0, 0.38, 0.38, '#3B4046', S.marble, Math.PI / 4); f.arc(0, 0.001, 0, 6.5, 6.55, -0.5, 0.5, 0.011, 10, C.gold, S.gold, { noAO: true, edge: false, noInner: true }); void L; });
   // תאורה נמוכה: נקודות אור בתקרה
   W.forEach((f, i) => { for (const u of [6.2, 9.4, 12]) for (const v of u > 11 ? [-1.6, 1.6] : [-4.2, 0, 4.2]) { if (u > F.L[i] - 1.6) continue; f.disc(u, H - 0.02, v, 0.09, 10, '#FFDDA6', S.glow, false); f.lamp(u, v, { w: 0.14, d: 0.14, h: 2.8, I: 0.34, r: 3.6 }); } });
   const CX = F.cx, CZ = F.cz, poi = (id) => pois.find((p) => p.id === id);
@@ -596,7 +598,7 @@ function buildDeck(F, K, pois) {
     telescope(f, L - 1.35, 0);
     f.action('scope' + i, L - 2.15, 0, 1.5, 'טלסקופ — מבט מוגדל', 'חצים — לכוון · F — לסיים', { yaw });
     // לוח כיוון משופע ליד המעקה: המקומות שבגזרה של הכנף, עם המרחק
-    const list = [['port_gate', 'הנמל'], ['airport_terminal', 'שדה התעופה'], ['lighthouse', 'המגדלור'], ['mall', 'הקניון'], ['garage_turbo', 'המוסך של טורבו'], ['city_square', 'כיכר העיר'], ['hills_lookout', 'התצפית בגבעות'], ['twin_towers', 'מגדלי התאומים'], ['sail_hotel', 'מלון המפרש'], ['island_harbor', 'נמל הדייגים'], ['player_home', 'הבית']];
+    const list = [['port_gate', 'הנמל'], ['airport_terminal', 'שדה התעופה'], ['lighthouse', 'המגדלור'], ['mall', 'הקניון'], ['garage_turbo', 'המוסך של טורבו'], ['city_square', 'כיכר העיר'], ['hills_lookout', 'התצפית בגבעות'], ['twin_towers', 'מגדלי התאומים'], ['sail_hotel', 'מלון המפרש'], ['island_harbor', 'נמל הדייגים'], ['science_museum', 'מוזיאון המדע'], ['stadium', 'היכל התערוכות'], ['police_hq', 'מטה המשטרה'], ['mega_motors', 'מגה־מוטורס'], ['hospital', 'בית החולים'], ['player_home', 'הבית']];
     const mine = [];
     for (const [id, name] of list) { const q = poi(id); if (!q) continue; const a = Math.atan2(q.x - CX, -(q.z - CZ)), da = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)); if (Math.abs(da) <= Math.PI / 3 + 1e-6) mine.push([name, Math.hypot(q.x - CX, q.z - CZ), da]); }
     mine.sort((a, b) => a[2] - b[2]);
