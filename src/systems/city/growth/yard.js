@@ -6,7 +6,7 @@ import { carPart } from '../street/parked_kinds.js';
 import * as art from './art.js';
 
 const P0 = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0];
-export const Y = { gold: '#F7B500', navy: '#1b2a38', white: '#f3f5f6', steel: '#8f989f', dark: '#23282d', sky: '#62C8F4' };
+export const Y = { gold: '#F7B500', navy: '#22364a', white: '#f3f5f6', steel: '#8f989f', dark: '#23282d', sky: '#62C8F4' };
 
 // ---------- רכב רגיל קל (כ-250 משולשים, אותה צללית של הרכבים בעיר; כולל צל מגע) ----------
 const CARS = new Map();
@@ -40,7 +40,7 @@ export function tree(k, fr, u, v, h = 5.5, seed = 1) {
   k.solid(fr, 'tree' + k.statics.length, u - 0.25, v - 0.25, u + 0.25, v + 0.25, 3, y);
 }
 export function palm(k, fr, u, v, h = 7, seed = 1) {
-  const [x, z] = fr.p(u, v), y = k.hy(fr, u, v), g = k.geo, c0 = col('#5c8a34'), c1 = col('#86ab46');
+  const [x, z] = fr.p(u, v), y = k.hy(fr, u, v), g = k.geo, c0 = col('#4a7a30'), c1 = col('#6b9440');
   g.cyl(x, y - 0.2, z, 0.27, 0.17, h + 0.2, 7, col('#8a7152'), P0, { noTop: true });
   g.cyl(x, y + h - 0.5, z, 0.2, 0.36, 0.6, 7, col('#6d5a3c'), P0);
   for (let i = 0; i < 11; i++) {
@@ -85,7 +85,7 @@ export function toolcart(k, fr, u, v, y) { k.box(fr, u, v, y + 0.12, 0.95, 0.5, 
 // דגלים: עמוד + בד מתנופף (שני צדדים, 3 מקטעים)
 export function flagpole(k, fr, u, v, n, h = 9) {
   const y = k.hy(fr, u, v), [x, z] = fr.p(u, v), cell = k.cellOnce('flag' + n, 192, 120, art.flag(n));
-  k.cyl(fr, u, v, y - 0.2, 0.075, 0.045, h + 0.2, 6, '#e6e8ea'); k.box(fr, u, v, y + h, 0.16, 0.16, 0.16, Y.gold, GL);
+  k.cyl(fr, u, v, y - 0.2, 0.075, 0.045, h + 0.2, 6, '#e6e8ea'); k.box(fr, u, v, y + h, 0.16, 0.16, 0.16, Y.gold, IN);
   const W = 2.7, Hh = 1.7, N = 3, wv = (f) => Math.sin(f * 4.2 + u) * 0.22 * f;
   for (const s of [1, -1]) for (let i = 0; i < N; i++) {
     const a = i / N, b = (i + 1) / N, p = (f, t) => { const uu = u + 0.08 + f * W, vv = v + wv(f), q = fr.p(uu, vv); return [q[0], y + h - 0.15 - (1 - t) * Hh - f * 0.18, q[1]]; };
@@ -140,8 +140,8 @@ export function transporter(k, fr, uf, v, heading) {
 export function solar(k, fr, u0, v0, u1, v1, y) {
   for (let v = v0 + 1; v < v1 - 0.6; v += 2.7) for (let u = u0; u + 4 <= u1 + 0.01; u += 4.3) {
     const p = (a, b, h) => { const [x, z] = fr.p(a, b); return [x, y + h, z]; }, c = col('#1c3b63', 0.85 + 0.35 * hash1(u * 3 + v * 7));
-    k.geo.quadAuto(p(u, v, 0.18), p(u, v + 1.7, 0.85), p(u + 4, v + 1.7, 0.85), p(u + 4, v, 0.18), c, P0);
-    k.geo.quadAuto(p(u + 4, v + 1.7, 0.85), p(u, v + 1.7, 0.85), p(u, v + 1.7, 0), p(u + 4, v + 1.7, 0), col('#b9bfc4'), P0);
+    k.geo.quadAuto(p(u, v, 0.18), p(u + 4, v, 0.18), p(u + 4, v + 1.7, 0.85), p(u, v + 1.7, 0.85), c, P0);
+    k.geo.quadAuto(p(u + 4, v + 1.7, 0), p(u, v + 1.7, 0), p(u, v + 1.7, 0.85), p(u + 4, v + 1.7, 0.85), col('#6f7a84'), P0);
   }
 }
 export function rooftop(k, fr, list, y) { // מזגנים ומפוחים
@@ -157,7 +157,7 @@ export function gate(k, fr, v, hw, big) {
   const yb = Math.min(k.hy(fr, -hw, v), k.hy(fr, hw, v)), yt = Math.max(k.hy(fr, -hw, v), k.hy(fr, hw, v)) + 0.1;
   if (!big) { // המתחם: שני קירות שלט נמוכים ועמודים
     for (const s of [-1, 1]) {
-      const y = k.hy(fr, s * (hw + 3.4), v); k.box(fr, s * hw, v, y - 0.2, 0.9, 0.9, 3.6, Y.navy); k.box(fr, s * hw, v, y + 3.4, 1.0, 1.0, 0.22, Y.gold, GL); k.solid(fr, 'gate' + s, s * hw - 0.45, v - 0.45, s * hw + 0.45, v + 0.45, 3.5, y);
+      const y = k.hy(fr, s * (hw + 3.4), v); k.box(fr, s * hw, v, y - 0.2, 0.9, 0.9, 3.6, Y.navy); k.box(fr, s * hw, v, y + 3.4, 1.0, 1.0, 0.22, Y.gold, IN); k.solid(fr, 'gate' + s, s * hw - 0.45, v - 0.45, s * hw + 0.45, v + 0.45, 3.5, y);
       k.box(fr, s * (hw + 3.7), v, y - 0.2, 6.4, 0.45, 2.2, Y.white); k.box(fr, s * (hw + 3.7), v, y + 2.0, 6.5, 0.55, 0.14, Y.gold); k.solid(fr, 'gatewall' + s, s > 0 ? hw + 0.5 : -hw - 6.9, v - 0.25, s > 0 ? hw + 6.9 : -hw - 0.5, v + 0.25, 2.2, y);
       k.sign(fr, s * (hw + 3.7), v + 0.25, y + 0.45, 6.0, 1.35, art.brand('המתחם של טורבו'), 0, [0.45, 0.6], 512);
     }
@@ -167,11 +167,11 @@ export function gate(k, fr, v, hw, big) {
   for (const s of [-1, 1]) {
     const u = s * (hw + 1.1);
     k.box(fr, u, v, yb - 0.4, 2.2, 1.7, yt - yb + H + B + 1.2, Y.navy); k.box(fr, u, v, yb - 0.35, 2.7, 2.2, 1.2, '#cfd4d7');
-    k.box(fr, u - s * 1.12, v, yt + 0.9, 0.06, 0.5, H + B - 0.6, Y.gold, GL); k.box(fr, u, v + 0.87, yt + 1.3, 0.35, 0.06, H + B - 1.2, Y.gold, GL);
-    k.box(fr, u, v, yt + H + B + 0.8, 2.5, 2.0, 0.3, Y.gold, GL);
+    k.box(fr, u - s * 1.12, v, yt + 0.9, 0.06, 0.5, H + B - 0.6, Y.gold, IN); k.box(fr, u, v + 0.87, yt + 1.3, 0.35, 0.06, H + B - 1.2, Y.gold, IN);
+    k.box(fr, u, v, yt + H + B + 0.8, 2.5, 2.0, 0.3, Y.gold, IN);
     k.solid(fr, 'gate' + s, u - 1.35, v - 1.1, u + 1.35, v + 1.1, H + B, yb);
   }
-  k.box(fr, 0, v, yt + H, hw * 2, 1.2, B, Y.navy, P0, { bottom: true }); k.box(fr, 0, v, yt + H + B, hw * 2, 1.4, 0.24, Y.gold, GL); k.box(fr, 0, v, yt + H - 0.12, hw * 2, 1.4, 0.14, Y.gold, GL, { bottom: true });
+  k.box(fr, 0, v, yt + H, hw * 2, 1.2, B, Y.navy, P0, { bottom: true }); k.box(fr, 0, v, yt + H + B, hw * 2, 1.4, 0.24, Y.gold, IN); k.box(fr, 0, v, yt + H - 0.12, hw * 2, 1.4, 0.14, Y.gold, IN, { bottom: true });
   for (const [e, a] of [[1, 0], [-1, Math.PI]]) k.sign(fr, 0, v + e * 0.64, yt + H + 0.2, hw * 2 - 1.6, B - 0.4, art.brand('צוות טורבו', '', {}), a, [0.5, 0.65], 1024);
   for (let u = -hw + 3; u < hw; u += 5.2) k.box(fr, u, v, yt + H - 0.3, 0.9, 0.5, 0.18, '#fff2cf', LAMP, { bottom: true });
 }

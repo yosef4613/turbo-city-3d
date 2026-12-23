@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // r4-gfx-inside2 — צילומי המתחם של טורבו מבחוץ לפי שלב, תמיד מאותן מצלמות (להשוואה לפני ואחרי), עם קריאות ציור ומשולשים וזמן הבנייה.
-// שימוש: node tests/inside2/compound_shots.mjs --dist <בנייה> --out <תיקייה> [--stages 2,3,4,5] [--tod 12|21] [--q low] [--view gate] [--cam "x,y,z,lx,ly,lz,fov"]
+// שימוש: node tests/inside2/compound_shots.mjs --dist <בנייה> --out <תיקייה> [--stages 2,3,4,5] [--tod 12|21] [--q low] [--view gate] [--cam "x,y,z,lx,ly,lz,fov;…"]
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -20,7 +20,7 @@ const VIEWS = {
   3: [['air', 2712, 14, 1372, 2648, 3, 1398, 58, true], ['walk', 2680, 1.75, 1409, 2648, 3.4, 1398, 68, true]],
   4: LOT, 5: LOT,
 };
-const cam = arg('cam', ''); if (cam) { const c = cam.split(',').map(Number); for (const s of stages) VIEWS[s] = [[arg('name', 'cam'), ...c.slice(0, 6), c[6] || 60, true]]; }
+const cam = arg('cam', ''); if (cam) for (const s of stages) VIEWS[s] = cam.split(';').map((t, i) => { const c = t.split(',').map(Number); return [arg('name', 'cam') + i, ...c.slice(0, 6), c[6] || 60, true]; });
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.setDefaultTimeout(300000);

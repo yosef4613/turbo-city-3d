@@ -9,7 +9,7 @@
 import { createFleet } from './fleet.js';
 import { interiorPlaces } from './frames.js';
 
-export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
+export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior', 'solidAt'];
 
 export default function create() {
   let ctx = null, cfg = null;
@@ -247,6 +247,7 @@ export default function create() {
       if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
       return stage;
     },
+    solidAt: (x, z, pad) => !!(world3d && world3d.solidAt && world3d.solidAt(x, z, pad)),
     finishBuild: () => finishBuildIfDue(true),
     fleet: () => (fleet ? fleet.info() : null),
     // הפנים: inside/state/place/places/enter(id)/exit/pos/walkTo/blocked/actions/run/info
