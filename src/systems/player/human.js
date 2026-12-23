@@ -47,11 +47,11 @@ export function buildHuman(look, opts) {
 }
 // אותה בנייה בחלקים קטנים (yield כל ~1–4 מ"ש): לקהל שנבנה ברקע. הערך המוחזר — הדמות.
 // for (const g = buildHumanSteps(look); !(r = g.next()).done;) … ; דמות שננטשה באמצע לא משאירה כלום על הכרטיס
-export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], name = 'npc-' + (lookIn.id || 'char') } = {}) {
+// opts.geos — הרשתות כבר נבנו ב-Worker (core/interior_jobs.js 'npc.geo')
+export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name = 'npc-' + (lookIn.id || 'char') } = {}) {
   const L = normLook(lookIn);
   const F = faceOf(L);
-  const geos = [];
-  for (const lod of lods) { geos.push(yield* buildGeometry(L, F, QUALITY[lod])); yield; }
+  if (!geos) { geos = []; for (const lod of lods) { geos.push(yield* buildGeometry(L, F, QUALITY[lod])); yield; } }
   const bones = {};
   for (const n of ALL_BONES) { const b = new THREE.Bone(); b.name = n; bones[n] = b; }
   for (const n of BONES) {
@@ -112,6 +112,12 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], name = 'npc-' + (
   };
 }
 
+// רק הרשתות (קוד טהור, רץ גם ב-Worker)
+export function buildHumanGeometry(look = {}, lods = [0, 1]) {
+  const L = normLook(look), F = faceOf(L);
+  return lods.map((lod) => { const g = buildGeometry(L, F, QUALITY[lod]); for (;;) { const r = g.next(); if (r.done) return { geometry: r.value.geometry, triangles: r.value.geometry.index.count / 3, pivots: r.value.pivots, headTop: r.value.headTop }; } });
+}
+
 // הפעלת עצמות הפנים והאצבעות (בלי הקצאות)
 function faceRig(b) {
   const rest = b.brow.position.y;
@@ -122,10 +128,10 @@ function faceRig(b) {
     setMouth(v) { b.jaw.rotation.x = -0.13 * clamp01(v); }, // הסנטר יורד (הציר מאחור)
     // מצמוץ: 0 פתוח … 1 סגור
     setBlink(v) { const a = -0.78 * clamp01(v); b.lidL.rotation.x = b.lidR.rotation.x = a; const e = 1 - 0.1 * clamp01(v); b.eyeL.scale.setScalar(e); b.eyeR.scale.setScalar(e); },
-    // מבט העיניים ביחס לראש (רדיאנים): yaw חיובי — ימינה, pitch חיובי — למעלה
+    // מבט העיניים ביחס לראש (רדיאנים): yaw חיובי — שמאלה (כמו סיבוב הראש ב-animator.js), pitch חיובי — למעלה
     setGaze(yaw, pitch) {
       const y = yaw < -0.45 ? -0.45 : yaw > 0.45 ? 0.45 : yaw, p = pitch < -0.25 ? -0.25 : pitch > 0.25 ? 0.25 : pitch;
-      b.eyeL.rotation.set(p, -y, 0); b.eyeR.rotation.set(p, -y, 0);
+      b.eyeL.rotation.set(p, y, 0); b.eyeR.rotation.set(p, y, 0);
     },
     setBrow(v) { b.brow.position.y = rest + 0.0042 * (v < -1 ? -1 : v > 1 ? 1 : v); },
     // אצבעות: curl 0 פרוסות … 1 אגרוף; thumb 0..1; point — האצבע המורה נשארת ישרה

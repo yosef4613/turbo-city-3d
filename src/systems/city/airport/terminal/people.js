@@ -78,36 +78,68 @@ const LV_FAR = 400; // מרחק "וירטואלי" לנקודה במפלס אח�
 // משותף לקניון (city/mall): opts.pool — כמה מכל תפקיד ({high, low}); בנקודה: role — תפקיד מפורש (למשל ילד שהולך עם אבא),
 // span — חצי אורך מסלול ההליכה (ברירת מחדל 28 מ'), sp — מהירות קבועה (משפחה הולכת יחד)
 
-export async function createPeople(group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null } = {}) {
+export async function createPeople(group, spots, opts = {}) {
+  const it = peopleSteps(null, group, spots, opts);
+  let r = it.next();
+  while (!r.done) r = it.next(r.value && typeof r.value.then === 'function' ? await r.value : undefined);
+  return r.value;
+}
+// אותו דבר בצעדים (r4-stall-doors — core/interior_loader.js): הרשתות של הדמויות נבנות ב-Worker, וכל דמות מורכבת בצעד משלה.
+// ההחזר — גם attach() (הדמויות משותפות לכל המקומות: מי שנכנסים אליו לוקח אותן אליו) ו-detach() ביציאה.
+export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, eager = 6 } = {}) {
   if (!LIB) {
-    const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
+    const [b, a] = yield Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
     LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
   }
   const want = pool[quality === 'low' ? 'low' : 'high'];
   if (!CACHE) CACHE = [];
   // השלמת המאגר עד הגודל הדרוש (נשמר בין כניסות)
-  for (const role of Object.keys(want)) {
-    const have = CACHE.filter((c) => c.role === role).length;
-    for (let i = have; i < want[role]; i++) {
-      const look = lookFor(role, i);
-      const b = LIB.buildNpc(look, { lods: [0, 1] });
-      const anim = LIB.createNpcAnim(b, { seed: 77 + i * 13 + role.length, posture: look.anim.posture, energy: look.anim.energy, gesture: look.anim.gesture });
-      // קריאת ציור אחת לדמות: הדמות עצמה כבר חומר אחד (player/human_mat.js); בלי ערפל בתוך המבנה
-      if (!b.single) for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
-      const holder = new THREE.Group();
-      holder.name = 'terminal-person-' + role + i;
-      holder.add(b.root);
-      CACHE.push({ role, i, b, anim, holder, look });
-    }
+  const todo = [];
+  for (const role of Object.keys(want)) for (let i = 0; i < want[role]; i++) if (!CACHE.some((c) => c.role === role && c.i === i)) todo.push({ role, i, look: lookFor(role, i) });
+  todo.sort((a, b) => a.i - b.i); // אחד מכל תפקיד קודם
+  if (S && !S.sync) for (const t of todo) t.geos = S.job('npc.geo', { look: t.look, lods: [0, 1] });
+  function make(t, geos) {
+    let c = CACHE.find((q) => q.role === t.role && q.i === t.i); // מקום אחר שנבנה במקביל כבר הוסיף אותה
+    if (c) return c;
+    const b = LIB.buildNpc(t.look, { lods: [0, 1], geos });
+    const anim = LIB.createNpcAnim(b, { seed: 77 + t.i * 13 + t.role.length, posture: t.look.anim.posture, energy: t.look.anim.energy, gesture: t.look.anim.gesture });
+    // קריאת ציור אחת לדמות: הדמות עצמה כבר חומר אחד (player/human_mat.js)
+    if (!b.single) for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
+    const holder = new THREE.Group();
+    holder.name = 'terminal-person-' + t.role + t.i;
+    holder.add(b.root);
+    CACHE.push(c = { role: t.role, i: t.i, b, anim, holder, look: t.look });
+    return c;
   }
-  const people = CACHE.filter((c) => { const n = CACHE.filter((d) => d.role === c.role && d.i <= c.i).length; return n <= want[c.role]; });
-  for (const p of people) {
-    p.spot = null; p.state = 'stand'; p.holder.visible = false; p.lodShown = -1; p.walk = null; p.route = null; p.age = 0; p.tick = p.i; p.acc = 0; p.y = 0; p.lv = 0; p.wait = 0;
+  // כמה דמויות מוכנות כבר בכניסה (eager); השאר מצטרפות אחריה, אחת־אחת, רחוק מהעין או מאחורי הגב
+  const first = S && !S.sync && S.after ? todo.splice(0, eager) : todo.splice(0);
+  for (const t of first) { const geos = t.geos ? yield t.geos : null; make(t, geos); yield; }
+  const people = CACHE.filter((c) => c.i < (want[c.role] || 0)).sort((a, b) => a.i - b.i);
+  let attached = false;
+  function reset(p) {
+    p.spot = null; p.state = 'stand'; p.holder.visible = false; p.lodShown = -1; p.walk = null; p.route = null; p.age = 0; p.tick = p.i; p.acc = 0; p.y = 0; p.lv = 0; p.wait = 0; p.hidden = false; p.late = false;
     if (p.props) for (const k of Object.keys(p.props)) { p.holder.remove(p.props[k]); } p.props = {};
     p.anim.set('stand');
     group.add(p.holder);
-    p.holder.traverse((o) => { o.layers.set(layer); if (o.isSkinnedMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; } });
+    p.holder.traverse((o) => { o.layers.set(layer); if (o.isSkinnedMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
   }
+  // לכאן: הדמויות משותפות לכל המקומות. גם מי שנבנה בינתיים בשביל מקום אחר
+  function attach() {
+    attached = true;
+    for (const c of CACHE) if (c.i < (want[c.role] || 0) && !people.includes(c)) people.push(c);
+    for (const p of people) reset(p);
+  }
+  if (todo.length) S.after(function* () {
+    for (const t of todo) {
+      const geos = yield t.geos;
+      const p = make(t, geos);
+      yield;
+      if (attached && !people.includes(p)) { people.push(p); reset(p); p.late = true; }
+      yield;
+    }
+  });
+  attach();
+  yield;
   // הנקודות לפי סוג התפקיד
   const free = spots.map((s, k) => ({ ...s, id: k, taken: null, lv: s.lv || 0, y: s.y || 0, role: s.role || (GUARD_TAGS[s.tag] && s.kind === 'worker' ? 'guard' : (s.kind === 'worker' ? workerRole : ROLE_OF[s.kind])) }));
   let plv = 0;   // המפלס של השחקן
@@ -162,14 +194,20 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
           const front = (dx * fwdX + dz * fwdZ) / Math.max(1e-3, d);
           if (p.lv === plv && d < 30 && front > -0.2) continue;
         }
-        const s = open.shift();
-        placeOn(p, s);
+        let at = 0;
+        if (p.late && !force) { // הצטרף אחרי הכניסה: לא "קופץ" מול העיניים
+          at = open.findIndex((s) => { const dx = s.x - px, dz = s.z - pz, d = Math.hypot(dx, dz); return s.lv !== plv || d > 18 || (dx * fwdX + dz * fwdZ) / Math.max(1e-3, d) < -0.2; });
+          if (at < 0) continue;
+          p.late = false;
+        }
+        placeOn(p, open.splice(at, 1)[0]);
       }
     }
   }
 
   return {
-    people,
+    people, attach,
+    geometries: () => people.flatMap((p) => p.b.lods),
     // px, pz — מיקום השחקן (מקומי); fwd — כיוון המבט
     update(dt, px, pz, fwdX, fwdZ, lv = 0) {
       if (lv !== plv) { plv = lv; tAssign = 0; }
@@ -244,6 +282,6 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
     },
     count: () => ({ total: people.length, shown: people.filter((p) => (p.spot || p.route) && p.holder.visible).length, sitting: people.filter((p) => p.spot && p.state === 'sit').length, queue: people.filter((p) => p.spot && p.spot.kind === 'queue').length, workers: people.filter((p) => p.spot && p.spot.kind === 'worker').length,
       bagwait: people.filter((p) => p.spot && p.spot.kind === 'bagwait' && p.holder.visible).length, greeters: people.filter((p) => p.spot && /greet/.test(p.spot.kind) && p.holder.visible).length, walking: people.filter((p) => p.route && p.holder.visible).length, carrying: people.filter((p) => p.route && !p.spot && p.holder.visible).length, tookBags: people.reduce((a, p) => a + (p.taken || 0), 0) }),
-    detach() { for (const p of people) { group.remove(p.holder); if (p.spot) p.spot.taken = null; p.spot = null; p.route = null; p.hidden = false; } },
+    detach() { attached = false; for (const p of people) { group.remove(p.holder); if (p.spot) p.spot.taken = null; p.spot = null; p.route = null; p.hidden = false; } },
   };
 }

@@ -73,12 +73,11 @@ export class Builder {
       sw[v * 4] = Math.max(0, Math.min(65535, sw[v * 4] + 65535 - s));
     }
     const inter = (arr, size, norm) => new THREE.BufferAttribute(arr, size, norm);
-    // 3 רכיבים מתוך 4 בתים (יישור) — דרך InterleavedBuffer
-    const il = (arr, size, norm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(arr, 4), size, 0, norm);
-    g.setAttribute('normal', il(nn, 3, true));
-    g.setAttribute('color', il(col, 3, true));
+    // נורמל, צבע ו-aK: 4 רכיבים (יישור ל-4 בתים; השיידר קורא 3 / 2) — מערכים פשוטים, שעוברים בין Worker לחוט הראשי בלי העתקה
+    g.setAttribute('normal', inter(nn, 4, true));
+    g.setAttribute('color', inter(col, 4, true));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    g.setAttribute('aK', il(kk, 2, false));
+    g.setAttribute('aK', inter(kk, 4, false));
     g.setAttribute('skinIndex', inter(new Uint8Array(this.si), 4, false));
     g.setAttribute('skinWeight', inter(sw, 4, true));
     g.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.idx), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx), 1));
