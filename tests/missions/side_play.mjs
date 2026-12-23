@@ -150,6 +150,10 @@ try {
     await page.evaluate(() => { const G = window.__TC3D; G.step(30); }); await snap('99_mark');
     const m2 = await page.evaluate(() => { const c = window.__TC3D.api('core'); const s = c.exportSave ? c.exportSave() : null; return s ? (c.importSave(s), true) : (c.save('manual'), c.load('manual'), true); }).then(marks, (e) => [{ err: e.message }]);
     ok(T('גם אחרי שמירה וטעינה'), m2.length === m1.length && m2.every((x) => x.on), JSON.stringify(m2));
+    if (JSON.stringify(s.world || []).includes('"later"')) { // מה שמשתנה רק ביום שאחרי (התשובה במכתב)
+      const now = m1.map((x) => x.key).join(); await page.evaluate((id) => window.__TC3D.api('missions')._sideLater(id), id); const m3 = await marks();
+      ok(T(`ולמחרת (${m3.length})`), m3.length > 0 && m3.every((x) => x.on), JSON.stringify({ now, m3 })); await snap('99_later');
+    }
     ok(T('בלי שגיאות'), !errors.length, errors.slice(0, 3).join(' | '));
     await page.close();
   }

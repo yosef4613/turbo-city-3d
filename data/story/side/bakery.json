@@ -290,8 +290,28 @@
      "lines": [
       {"id": "ss_bakery.45", "char": "ss_simcha", "text": "קח. תראה לו שיש לי כתב יד של אבא. שחסר חצי, אל תראה."},
       {"id": "ss_bakery.46", "char": "ss_simcha", "text": "ותגיד לו שגם אני רזיתי."}
+     ]
+    },
+    {
+     "n": "call",
+     "at": [6.4, -29.9],
+     "room": "bake",
+     "r": 1.6,
+     "phone": true,
+     "text": "לצלצל לצפורה",
+     "hint": "צלצל לצפורה, ביציאה מהסמטה",
+     "flag": "out",
+     "shot": {"from": [7.75, 1.62, -29.0], "look": [6.4, 1.42, -29.9], "fov": 44},
+     "lines": [
+      {"id": "ss_bakery.47", "char": "ss_tzipora", "text": "הלו? אם זה בקשר לפתקים, זאת לא אני."},
+      {"id": "ss_bakery.48", "char": "yosef", "text": "גברת צפורה, גם גצל מקבל פתקים?"},
+      {"id": "ss_bakery.49", "char": "ss_tzipora", "text": "בטח. לכל אחד אני כותבת ששלו יותר טוב. ככה שניהם קמים לעבודה."},
+      {"id": "ss_bakery.50", "char": "yosef", "text": "ומי קרע את הדף?"},
+      {"id": "ss_bakery.51", "char": "ss_tzipora", "text": "אבא שלהם. בכוונה! חצי לכל אחד, שיצטרכו אחד את השני."},
+      {"id": "ss_bakery.52", "char": "yosef", "text": "ולמה לא סיפרת להם?"},
+      {"id": "ss_bakery.53", "char": "ss_tzipora", "text": "אחת עשרה שנה, ואף אחד מהם לא שאל. רק התלוננו."}
      ],
-     "flag": "out"
+     "spot": [6.4, -29.9, 1.75]
     }
    ]
   },
@@ -362,19 +382,7 @@
       {"id": "ss_bakery.66", "char": "yosef", "text": "זה לא עובד ככה."}
      ]
     }
-   ],
-   "say": {
-    "kind": "call",
-    "lines": [
-     {"id": "ss_bakery.47", "char": "ss_tzipora", "text": "הלו? אם זה בקשר לפתקים, זאת לא אני.", "keep": true},
-     {"id": "ss_bakery.48", "char": "yosef", "text": "גברת צפורה, גם גצל מקבל פתקים?", "keep": true},
-     {"id": "ss_bakery.49", "char": "ss_tzipora", "text": "בטח. לכל אחד אני כותבת ששלו יותר טוב. ככה שניהם קמים לעבודה.", "keep": true},
-     {"id": "ss_bakery.50", "char": "yosef", "text": "ומי קרע את הדף?", "keep": true},
-     {"id": "ss_bakery.51", "char": "ss_tzipora", "text": "אבא שלהם. בכוונה! חצי לכל אחד, שיצטרכו אחד את השני.", "keep": true},
-     {"id": "ss_bakery.52", "char": "yosef", "text": "ולמה לא סיפרת להם?", "keep": true},
-     {"id": "ss_bakery.53", "char": "ss_tzipora", "text": "אחת עשרה שנה, ואף אחד מהם לא שאל. רק התלוננו.", "keep": true}
-    ]
-   }
+   ]
   },
   {
    "id": "meet",
@@ -693,7 +701,6 @@
      "fx": "taste",
      "pose": "eat",
      "sec": 3,
-     "text": "לטעום",
      "hint": "טעם את העוגה",
      "doing": "טועמים",
      "lines": [
@@ -704,7 +711,9 @@
       {"id": "ss_bakery.122", "char": "ss_simcha", "text": "אני אנהל!", "act": {"gesture": "point"}, "if": "end=together"},
       {"id": "ss_bakery.123", "char": "ss_simcha", "text": "זה הטעם של אבא.", "act": {"gesture": "thanks"}, "if": "end=secret"},
       {"id": "ss_bakery.124", "char": "ss_simcha", "text": "ניצחתי. אבל אל תגיד לגצל. שיישאר לו משהו.", "if": "end=secret"}
-     ]
+     ],
+     "auto": true,
+     "wait": 0.2
     },
     {"n": "go", "auto": true, "wait": 0.1, "if": "end=together", "at": [20.95, -30], "room": "bake", "flag": "stand"},
     {

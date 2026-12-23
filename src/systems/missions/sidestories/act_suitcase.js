@@ -242,14 +242,6 @@ export const HOOKS = {
     enter(M, s, st, E) { E.setFlag('ss_suitcase.opened', true); if (st.prop) st.prop.group.traverse((x) => { x.userData.tcShadowSet = true; }); },
     exit(M, s, st, E) { if (st.took) { E.play('ss_tune_bit'); giveHand(E, CASE); } },
   },
-  // השיחה עם פוגל מהאולם: הטלפון ליד האוזן כל זמן השורות שלה
-  'ss_suitcase.kalman': {
-    tick(M, s, st, E) {
-      const a = st.busy != null ? s.acts[st.busy] : null, on = !!(st.speaking && a && a.phone);
-      if (on !== !!st.phoning) { st.phoning = on; K.setPose(E, on ? 'phone' : null, { prop: null }); }
-      return undefined;
-    },
-  },
 };
 
 // ---------- בתוך בית החולים: הדברים של הסיפור הם מוצקים, והקרוסלה שעל המדף מנגנת ----------

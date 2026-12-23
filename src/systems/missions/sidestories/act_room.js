@@ -9,8 +9,8 @@
 //              flag?: 'x' | { x: v }, go?: [{ char, at }], gesture?: { char, kind },
 //              wear?: { char, id } (חפץ על הראש),
 //              shot?: { from: [x,y,z], look: [x,y,z], fov? }, lines?: […],
-//              away?: (בשלב) [id] — אנשי המבנה שמפנים את הבמה; mutual?: [א, ב] — שתי דמויות שמדברות זו עם זו ולא עם יוסף; linger?: שניות של מבט בלי מילים, back?: { char, lines } — עומד עם הגב כל השורות האלה,
-//              ובשורה: shot — צילום לשורה אחת, stand: { char, at } — הדמות מסתובבת / עוברת כשהשורה מתחילה,
+//              away?: (בשלב) [id] — אנשי המבנה שמפנים את הבמה; mutual?: [א, ב] — שתי דמויות שמדברות זו עם זו ולא עם יוסף; linger?: שניות של מבט בלי מילים, spin?: id — החפץ מסתובב לאורך העבודה (open מ-0 עד 1), back?: { char, lines } — עומד עם הגב כל השורות האלה, phone?: true — שיחה בטלפון, spot?: [x,z,yaw] — לאן יוסף זז בזמן השורות,
+//              ובשורה: shot — צילום לשורה אחת, stand: { char, at } — הדמות מסתובבת / עוברת כשהשורה מתחילה, give: { char, prop } — חפץ ליד שלה (prop: null — מורידה), hide: [id],
 //              choice?: { flag, q, options: [{ id, label, lines, if }] } }] }
 //   auto: true — קורה לבד, בלי F (מישהו פונה ליוסף כשנכנסים) · group: 'a' — פעולות סמוכות עם אותו שם נעשות בכל סדר ·
 //   pick: 'who=boy' — פעולות סמוכות עם pick הן חלופות: עושים אחת, והיא קובעת את הדגל (החלטה שעושים בידיים).
@@ -35,7 +35,7 @@ export function roomLook(R, spec, o, layer) { // חפץ בתוך החדר
   void layer;
   return p;
 }
-function release(c, P) { if (!P) return; if (P.side) { P.side = false; P.hold = false; } else if (P.remove) P.remove(); }
+function release(c, P) { if (!P) return; if (P.held && P.give) { P.give(null); P.held = false; } if (P.side) { P.side = false; P.hold = false; } else if (P.remove) P.remove(); }
 function sync(E, s, R, vis = {}) { // vis — מה שהוצג / הוסתר בפעולות של השלב (נשמר, כדי שטעינה באמצע תחזיר את החדר כמו שהיה)
   if (LIVE.R !== R) { LIVE.R = R; LIVE.people.clear(); LIVE.props.clear(); LIVE.spot.clear(); }
   const want = new Set();
@@ -45,10 +45,10 @@ function sync(E, s, R, vis = {}) { // vis — מה שהוצג / הוסתר בפ�
     want.add(q.char);
     const spot = JSON.stringify(q.at || 0) + (q.room || ''), had = LIVE.people.get(q.char);
     if (LIVE.people.has(q.char) && LIVE.spot.get(q.char) === spot && !(q.use && !LIVE.people.get(q.char))) continue;
-    if (had && !q.use && !had.side && (had.si ?? 0) === storeyOf(R, q)) { LIVE.spot.set(q.char, spot); if (q.sit) had.sit({ ...P3(q.at), sit: true }); else had.stand(P3(q.at)); continue; } // אותה דמות, מקום אחר באותה קומה
+    if (had && !q.use && !had.side && (had.si ?? 0) === storeyOf(R, q)) { LIVE.spot.set(q.char, spot); if (q.sit) had.sit({ ...P3(q.at), sit: true, seatH: q.seatH }); else had.stand(P3(q.at)); continue; } // אותה דמות, מקום אחר באותה קומה
     if (had) release(q.char, had);
     LIVE.people.set(q.char, null); LIVE.spot.set(q.char, spot);
-    const at = q.sit ? { ...P3(q.at), sit: true } : q.at;
+    const at = q.sit ? { ...P3(q.at), sit: true, seatH: q.seatH } : q.at;
     // use — מישהו שכבר חי במבנה (המפקד, השען) מקבל את התפקיד והקול, ואחרי הסיפור חוזר לשגרה
     if (q.use) { const P = R.people.get(q.use); if (!P) { LIVE.spot.delete(q.char); LIVE.late = true; /* עוד לא נבנה — ינסו שוב ב-tick */ continue; } if (P) { P.side = true; if (at) { P.path = null; if (q.sit) P.sit(at); else P.stand(P3(q.at)); } else P.hold = true; LIVE.people.set(q.char, P); } continue; }
     R.addPerson({ id: 'side_' + q.char, char: q.char, room: q.room, storey: q.storey, at }).then((P) => { if (LIVE.R === R && LIVE.people.has(q.char)) LIVE.people.set(q.char, P); else if (P && P.remove) P.remove(); }).catch((e) => E.warn('דמות בחדר: ' + q.char + ' ' + (e && e.message)));
@@ -152,7 +152,7 @@ function speak(M, s, st, E, a, lines, then) {
     return;
   }
   const R = st.R;
-  if (R) { hold(E, R); st.talk = { a, who: null }; handBack(E); if (a.shot) cut(E, R, a.shot.from, a.shot.look, a.shot.fov || 46); }
+  if (R) { hold(E, R, a.spot ? P3(a.spot) : null); if (a.spot) R.st.yaw = a.spot[2]; if (a.phone) st.phoning = true; st.talk = { a, who: null }; handBack(E); if (a.shot) cut(E, R, a.shot.from, a.shot.look, a.shot.fov || 46); }
   st.speaking = true; if (st.talk) st.talk.lines = L;
   E.say(M, { kind: 'scene', lines: L }, () => { if (st.gone) return; st.speaking = false; if (st.R) { hush(); letGo(E, st.R); } st.talk = null; then(); });
 }
@@ -162,7 +162,7 @@ function talkTick(E, st) {
   if (!T || !R) return;
   const c = E.speaking(), who = c ? c.char : null;
   // צילום לשורה אחת: { …שורה, shot: { from, look, fov } } — ואחריה המצלמה חוזרת לדובר
-  if (c && c.id !== T.id) { T.id = c.id; const l = (T.lines || []).find((x) => x.id === c.id); if (l && l.stand) { const P = LIVE.people.get(l.stand.char); if (P && P.stand) P.stand(P3(l.stand.at)); } if (l && l.shot) { cut(E, R, l.shot.from, l.shot.look, l.shot.fov || 46); T.one = true; } else if (T.one) { T.one = false; T.who = null; if (T.a.shot) cut(E, R, T.a.shot.from, T.a.shot.look, T.a.shot.fov || 46); } }
+  if (c && c.id !== T.id) { T.id = c.id; const l = (T.lines || []).find((x) => x.id === c.id); if (l && l.hide) for (const x of list(l.hide)) hideProp(R, x); if (l && l.give) { const P = LIVE.people.get(l.give.char); if (P && P.give) { P.give(l.give.prop ? makeProp(l.give.prop.kind, l.give.prop).group : null); P.held = !!l.give.prop; } } if (l && l.stand) { const P = LIVE.people.get(l.stand.char); if (P && P.stand) P.stand(P3(l.stand.at)); } if (l && l.shot) { cut(E, R, l.shot.from, l.shot.look, l.shot.fov || 46); T.one = true; } else if (T.one) { T.one = false; T.who = null; if (T.a.shot) cut(E, R, T.a.shot.from, T.a.shot.look, T.a.shot.fov || 46); } }
   if (who === T.who || !who || (LIVE.people.has(who) && !LIVE.people.get(who))) return; // עוד נבנה
   T.who = who;
   for (const [ch, P] of LIVE.people) if (P && P.talk) { const back = T.a.back && T.a.back.char === ch && T.a.back.lines.includes(c.id); if (back) { P.talk(false); P.faceT = null; P.look({ x: P.x + Math.sin(P.yaw), z: P.z - Math.cos(P.yaw) }); continue; } P.talk(ch === who); const o = T.a.mutual && T.a.mutual.includes(ch) ? LIVE.people.get(T.a.mutual.find((x) => x !== ch)) : null; if (o && Number.isFinite(o.x)) { P.faceT = { x: o.x, z: o.z }; P.look(P.faceT); } else P.look({ x: R.st.x, z: R.st.z }); }
@@ -233,6 +233,8 @@ export const HANDLERS = {
       if (LIVE.late && st.R && (st.lt = (st.lt || 0) + dt) > 0.4) { st.lt = 0; LIVE.late = false; sync(E, s, st.R, st.vis); }
       if (st.come) { const c = st.come; c.t += dt; if (c.t > 6 || (c.t > 0.3 && c.who.every((id) => { const P = LIVE.people.get(id); return !P || !P.path; }))) { st.come = null; c.then(); } return null; }
       if (st.talk) talkTick(E, st);
+      if (st.phoning) { if (st.speaking) K.setPose(E, 'phone', { prop: null }); else { st.phoning = false; handBack(E); } } // הטלפון ליד האוזן כל השיחה
+      { const a = st.busy != null && !st.speaking ? s.acts[st.busy] : null, o = a && a.spin && a.sec ? propOf(a.spin) : null; if (o && o.p && o.p.open) { st.spin = Math.min(1, (st.spin || 0) + dt / a.sec); o.p.open(st.spin); } else if (!a) st.spin = 0; }
       if (st.busy != null) { if (st.ask && !st.speaking && (st.re = (st.re || 0) - dt) < 0 && st.askClosed) { st.askClosed = false; ask(M, s, st, E, st.ask.c); } return null; }
       const w = open(s, st);
       if (!w.length) { if (st.over || !st.R || !mustExit(M, s)) return st.over && st.R ? null : 'done'; st.over = true; E.stepChanged(M); return null; }

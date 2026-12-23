@@ -227,7 +227,7 @@ export const parts = [
     o.beams = new THREE.Mesh(g, mt); o.beams.position.y = o.y0; o.beams.renderOrder = 3; o.beams.castShadow = false; o.beams.userData.tcShadowSet = true; o.root.add(o.beams);
     // השלט שמעל הדלת
     const tex = canvasTex(768, 150, (q, w, h) => { q.fillStyle = '#e9dfc4'; q.fillRect(0, 0, w, h); q.strokeStyle = '#6b3a28'; q.lineWidth = 9; q.strokeRect(9, 9, w - 18, h - 18); text(q, 'משק מנחם · עגבניות', w / 2, h / 2 + 4, 80, '#5b2417', 900); });
-    const sg = plane(2.9, 0.56, tex, { r: 0.9, e: 0.08 }); sg.rotation.y = Math.PI; sg.position.set(0, o.y0 + 3.98, -0.1); o.root.add(sg); o.own.push(tex);
+    const sg = plane(2.9, 0.56, tex, { r: 0.9, e: 0.08 }); sg.rotation.y = Math.PI; sg.position.set(0, o.y0 + 3.98, -0.1); o.root.add(sg); o.sign = sg; o.own.push(tex);
   },
   // ---------- שלב 6: תרנגולות וברזנט ----------
   (o) => {

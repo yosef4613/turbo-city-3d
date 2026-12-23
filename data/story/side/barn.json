@@ -1,611 +1,614 @@
 {
-  "id": "barn",
-  "name": "הרכב באסם",
-  "giver": "ss_elazar",
-  "summary": "לאלעזר מגיעות מחר מאתיים תרנגולות, ומאחור באסם יש משהו שאבא אסר לפתוח.",
-  "cast": {
-    "ss_elazar": {
-      "name": "אלעזר",
-      "role": "חקלאי מהצפון, הבן של מנחם",
-      "color": "#8fae5a",
-      "voice": "Achird",
-      "style": "a warm, tired farmer in his mid thirties, dry deadpan humour, talks to his hens as if they were stubborn clerks, quiet when moved",
-      "gameVoice": {"pitch": 142, "range": 4, "rate": 4.7, "wave": "triangle", "vibrato": 0.12, "pattern": "flat"},
-      "look": {
-        "height": 1.8,
-        "age": 34,
-        "build": {"width": 1.08, "shoulders": 1.08},
-        "skin": "#c08a62",
-        "hair": {"style": "short", "color": "#3a2a1c"},
-        "beard": {"style": "short", "color": "#3f2d1e"},
-        "outfit": {"top": "overalls", "shirt": "#c8553d", "main": "#4a6076", "trousers": "#4a6076", "shoes": "#3a2a1e"},
-        "accessories": ["kippah", "rag"],
-        "anim": {"posture": 0.1, "energy": 0.6, "gesture": "lively"}
-      }
-    },
-    "ss_arie": {
-      "name": "אריה",
-      "role": "רואה חשבון מסמטת הצורפים",
-      "color": "#6f86b8",
-      "voice": "Sadaltager",
-      "style": "a precise, slightly grumpy accountant of forty six, clipped and orderly, his voice softens against his will",
-      "gameVoice": {"pitch": 124, "range": 4, "rate": 4.6, "wave": "triangle", "vibrato": 0.12, "pattern": "down"},
-      "look": {
-        "height": 1.75,
-        "age": 46,
-        "build": {"width": 1.02, "belly": 0.25},
-        "skin": "#d0a07c",
-        "hair": {"style": "receding", "color": "#5b5048"},
-        "glasses": "square",
-        "face": {"wrinkles": 0.35},
-        "outfit": {"top": "vest", "shirt": "#f1f1ec", "main": "#39465c", "trousers": "#2c3446", "shoes": "#1c1512"},
-        "accessories": ["kippah", "pen", "watch"],
-        "anim": {"posture": 0.05, "energy": 0.4, "gesture": "firm"}
-      }
-    },
-    "ss_ovadia": {
-      "name": "עובדיה",
-      "role": "מחכה למונית",
-      "color": "#c08a4a",
-      "voice": "Zubenelgenubi",
-      "style": "an impatient, theatrical man around seventy, loud on the street, never forgets a coin",
-      "gameVoice": {"pitch": 132, "range": 4, "rate": 5.2, "wave": "triangle", "vibrato": 0.12, "pattern": "up"},
-      "look": {
-        "height": 1.66,
-        "age": 71,
-        "build": {"width": 1.08, "belly": 0.4},
-        "skin": "#b9845e",
-        "hair": {"style": "receding", "color": "#d9d6d0"},
-        "beard": {"style": "short", "color": "#dedbd5"},
-        "face": {"wrinkles": 0.8, "nose": "big"},
-        "outfit": {"top": "jacket", "shirt": "#eae4d4", "main": "#7a5a3c", "trousers": "#4a4038", "shoes": "#2a1e16"},
-        "accessories": ["cap"],
-        "anim": {"posture": 0.3, "energy": 0.9, "gesture": "lively"}
-      }
-    },
-    "ss_avram": {
-      "name": "ר׳ אברהם",
-      "role": "הנוסע האחרון, אבא של אריה",
-      "color": "#a8b4a0",
-      "voice": "Algieba",
-      "style": "a gentle man of eighty one, slow, amused at himself, speaks softly",
-      "gameVoice": {"pitch": 112, "range": 3, "rate": 3.7, "wave": "sine", "vibrato": 0.2, "pattern": "down"},
-      "look": {
-        "height": 1.68,
-        "age": 81,
-        "build": {"width": 0.94},
-        "skin": "#d6ab8a",
-        "hair": {"style": "receding", "color": "#ecebe6"},
-        "beard": {"style": "full", "color": "#f0eee9", "length": 0.8},
-        "glasses": "round",
-        "face": {"wrinkles": 0.95},
-        "outfit": {"top": "jacket", "shirt": "#f4f2ea", "main": "#2f3540", "trousers": "#2f3540", "shoes": "#15110e"},
-        "accessories": ["hat"],
-        "anim": {"posture": 0.5, "energy": 0.25, "gesture": "calm"}
-      }
-    }
+ "id": "barn",
+ "name": "הרכב באסם",
+ "giver": "ss_elazar",
+ "summary": "לאלעזר מגיעות מחר מאתיים תרנגולות, ומאחור באסם יש משהו שאבא אסר לפתוח.",
+ "cast": {
+  "ss_elazar": {
+   "name": "אלעזר",
+   "role": "חקלאי מהצפון, הבן של מנחם",
+   "color": "#8fae5a",
+   "voice": "Achird",
+   "style": "a warm, tired farmer in his mid thirties, dry deadpan humour, talks to his hens as if they were stubborn clerks, quiet when moved",
+   "gameVoice": {"pitch": 142, "range": 4, "rate": 4.7, "wave": "triangle", "vibrato": 0.12, "pattern": "flat"},
+   "look": {
+    "height": 1.8,
+    "age": 34,
+    "build": {"width": 1.08, "shoulders": 1.08},
+    "skin": "#c08a62",
+    "hair": {"style": "short", "color": "#3a2a1c"},
+    "beard": {"style": "short", "color": "#3f2d1e"},
+    "outfit": {"top": "overalls", "shirt": "#c8553d", "main": "#4a6076", "trousers": "#4a6076", "shoes": "#3a2a1e"},
+    "accessories": ["kippah", "rag"],
+    "anim": {"posture": 0.1, "energy": 0.6, "gesture": "lively"}
+   }
   },
-  "start": {
-    "after": ["m08"],
-    "at": {"x": 1613.4, "z": 260.6, "h": -0.3},
-    "hours": [7, 18],
-    "hook": {"char": "ss_elazar", "shout": {"id": "ss_barn.01", "char": "ss_elazar", "text": "מחר! אמרתי לכן מחר! אדוני, תסביר להן בבקשה מה זה מחר!"}}
+  "ss_arie": {
+   "name": "אריה",
+   "role": "רואה חשבון מסמטת הצורפים",
+   "color": "#6f86b8",
+   "voice": "Sadaltager",
+   "style": "a precise, slightly grumpy accountant of forty six, clipped and orderly, his voice softens against his will",
+   "gameVoice": {"pitch": 124, "range": 4, "rate": 4.6, "wave": "triangle", "vibrato": 0.12, "pattern": "down"},
+   "look": {
+    "height": 1.75,
+    "age": 46,
+    "build": {"width": 1.02, "belly": 0.25},
+    "skin": "#d0a07c",
+    "hair": {"style": "receding", "color": "#5b5048"},
+    "glasses": "square",
+    "face": {"wrinkles": 0.35},
+    "outfit": {"top": "vest", "shirt": "#f1f1ec", "main": "#39465c", "trousers": "#2c3446", "shoes": "#1c1512"},
+    "accessories": ["kippah", "pen", "watch"],
+    "anim": {"posture": 0.05, "energy": 0.4, "gesture": "firm"}
+   }
   },
-  "intro": {
-    "kind": "scene",
-    "lines": [
-      {"id": "ss_barn.02", "char": "ss_elazar", "text": "הזמנתי מאתיים תרנגולות למחר בשש. ארבע הגיעו היום. ברגל.", "act": {"gesture": "count"}},
-      {"id": "ss_barn.03", "char": "yosef", "text": "הן נראות החלטיות."},
-      {
-        "id": "ss_barn.04",
-        "char": "ss_elazar",
-        "text": "הן רוצות את האסם. והאסם מלא, כי אבא לא נתן לאף אחד להתקרב למה שמאחור.",
-        "act": {"gesture": "shrug"}
-      },
-      {"id": "ss_barn.05", "char": "ss_elazar", "text": "שלושים שנה שאלתי אותו. תמיד אותה תשובה: זה לא שלנו, זה רק בינתיים."},
-      {"id": "ss_barn.06", "char": "yosef", "text": "ומה הוא אומר היום?"},
-      {"id": "ss_barn.07", "char": "ss_elazar", "text": "הוא איננו כבר שנה. המפתח בכיס שלי, והיד לא הולכת. תפתח אתה.", "act": {"gesture": "give"}}
-    ]
+  "ss_ovadia": {
+   "name": "עובדיה",
+   "role": "מחכה למונית",
+   "color": "#c08a4a",
+   "voice": "Zubenelgenubi",
+   "style": "an impatient, theatrical man around seventy, loud on the street, never forgets a coin",
+   "gameVoice": {"pitch": 132, "range": 4, "rate": 5.2, "wave": "triangle", "vibrato": 0.12, "pattern": "up"},
+   "look": {
+    "height": 1.66,
+    "age": 71,
+    "build": {"width": 1.08, "belly": 0.4},
+    "skin": "#b9845e",
+    "hair": {"style": "receding", "color": "#d9d6d0"},
+    "beard": {"style": "short", "color": "#dedbd5"},
+    "face": {"wrinkles": 0.8, "nose": "big"},
+    "outfit": {"top": "jacket", "shirt": "#eae4d4", "main": "#7a5a3c", "trousers": "#4a4038", "shoes": "#2a1e16"},
+    "accessories": ["cap"],
+    "anim": {"posture": 0.3, "energy": 0.9, "gesture": "lively"}
+   }
   },
-  "steps": [
-    {
-      "id": "s1",
-      "type": "ss_barn",
-      "frame": "barn",
-      "name": "האסם",
-      "hint": "פתח את דלתות האסם",
-      "go": "סע אל האסם של אלעזר",
-      "taxi": "in",
-      "flat": true,
-      "acts": [
-        {
-                    "at": [0, -1.2],
-          "face": [0, 1],
-          "el": [2.0, -3.3, -0.5],
-          "text": "לפתוח את דלתות האסם",
-          "hint": "פתח את דלתות האסם",
-          "sec": 2.8,
-          "doing": "הדלתות נפתחות",
-          "pose": "pull",
-          "fx": "doors",
-          "flag": "opened",
-          "r": 1.8,
-          "shot": {"from": [-2.9, 2.0, -6.8], "look": [0.2, 2.0, 4], "fov": 56},
-          "lines": [
-            {"id": "ss_barn.08", "char": "ss_elazar", "text": "הנה הוא. כששאלתי מה מתחת לברזנט, הוא אמר: שולחן."},
-            {"id": "ss_barn.09", "char": "yosef", "text": "לשולחן הזה יש גלגלים.", "shot": {"from": [2.2, 1.5, 2.6], "look": [0, 0.7, 8], "fov": 44}}
-          ]
-        },
-        {
-                    "at": [-1.85, 8.4],
-          "face": [0, 8.4],
-          "el": [2.0, 4.2, 2.8],
-          "text": "למשוך את הברזנט",
-          "hint": "משוך את הברזנט",
-          "sec": 2.4,
-          "doing": "מושכים",
-          "pose": "pull",
-          "fx": "tarp",
-          "flag": "bare",
-          "r": 1.7,
-          "top": 1.7,
-          "shot": {"from": [-3.4, 2.3, 3.2], "look": [0.1, 0.9, 8.3], "fov": 56},
-          "talkShot": {"from": [2.9, 1.75, 3.0], "look": [-0.4, 1.05, 7.4], "fov": 50},
-          "lines": [
-            {"id": "ss_barn.10", "char": "yosef", "text": "מונית."},
-            {"id": "ss_barn.11", "char": "ss_elazar", "text": "אבא גידל עגבניות. מה לו ולמונית?"},
-            {"id": "ss_barn.12", "char": "yosef", "text": "תראה מה כתוב על הגג.", "shot": {"from": [1.1, 1.9, 4.2], "look": [0, 1.55, 8.4], "fov": 32}},
-            {
-              "id": "ss_barn.13",
-              "char": "ss_elazar",
-              "text": "אחת?! המונית הראשונה של העיר? בכיתה ג׳ סיפרו לנו שהיא אבדה!",
-              "shot": {"from": [1.1, 1.9, 4.2], "look": [0, 1.55, 8.4], "fov": 26}
-            },
-            {"id": "ss_barn.14", "char": "yosef", "text": "זו הפעם השנייה שאני מוריד כיסוי ומוצא מכונית. אני מתחיל לחשוד בכיסויים."}
-          ]
-        },
-        {
-                    "car": [1.45, 1.3],
-          "face": [0.6, 1.14],
-          "el": [2.35, 4.5, 2.7],
-          "text": "להסתכל על המונה",
-          "hint": "בדוק את המונה שעל הכנף",
-          "sec": 1.6,
-          "doing": "מנגבים את הזכוכית",
-          "pose": "look",
-          "r": 1.3,
-          "shot": {"car": 1, "from": [1.55, 1.62, 2.35], "look": [0.6, 1.2, 1.1], "fov": 38},
-          "talkShot": {"car": 1, "from": [1.0, 1.42, 2.15], "look": [0.6, 1.2, 1.14], "fov": 34},
-          "lines": [
-            {"id": "ss_barn.15", "char": "yosef", "text": "המונה עומד על ארבע עשרים. והדגל שלו למטה."},
-            {"id": "ss_barn.16", "char": "ss_elazar", "text": "מה זה אומר, למטה?"},
-            {"id": "ss_barn.17", "char": "yosef", "text": "שהנסיעה עוד לא נגמרה."}
-          ]
-        }
-      ]
-    },
-    {
-      "id": "s2",
-      "type": "ss_barn",
-      "frame": "barn",
-      "name": "האסם",
-      "hint": "בדוק את תא המטען",
-      "go": "סע אל האסם של אלעזר",
-      "taxi": "in",
-      "flat": true,
-      "acts": [
-        {
-                    "car": [0, -2.95],
-          "face": [0, -1.8],
-          "el": [1.75, 12.1, -2.2],
-          "text": "לפתוח את תא המטען",
-          "hint": "פתח את תא המטען של המונית",
-          "sec": 1.7,
-          "doing": "המכסה חורק",
-          "pose": "lift",
-          "sfx": "clank",
-          "fx": "trunk",
-          "r": 1.4,
-          "shot": {"car": 1, "from": [1.5, 2.15, -3.7], "look": [-0.05, 1.0, -1.9], "fov": 46},
-          "talkShot": {"car": 1, "from": [0.75, 2.0, -3.0], "look": [-0.1, 1.15, -1.85], "fov": 36},
-          "lines": [
-            {"id": "ss_barn.18", "char": "ss_elazar", "text": "חבילה. עם סרט. ופתק בכתב של אבא."},
-            {"id": "ss_barn.19", "char": "yosef", "text": "״הנוסע רץ בגשם ושכח אותה. לא שילם. צעק שהילד מחכה.״"},
-            {"id": "ss_barn.20", "char": "yosef", "text": "״אני מחנה כאן, רק עד שאמצא אותו.״"},
-            {"id": "ss_barn.21", "char": "ss_elazar", "text": "יש תאריך?"},
-            {"id": "ss_barn.22", "char": "yosef", "text": "לפני שלושים ושמונה שנה."},
-            {"id": "ss_barn.23", "char": "ss_elazar", "text": "כל יום שלישי הוא נסע לעיר. אמר שזה בשביל זרעים."}
-          ]
-        },
-        {
-                    "car": [0, -2.95],
-          "face": [0, -1.8],
-          "el": [1.75, 12.1, -2.2],
-          "text": "להרים את החבילה",
-          "hint": "הרם את החבילה",
-          "sec": 1.1,
-          "doing": "בזהירות",
-          "fx": "take",
-          "r": 1.4,
-          "shot": {"car": 1, "from": [1.5, 2.15, -3.7], "look": [-0.05, 1.0, -1.9], "fov": 46},
-          "lines": [
-            {"id": "ss_barn.24", "char": "yosef", "text": "מאחור כתוב: ״לא פתחתי. זה לא שלי.״"},
-            {"id": "ss_barn.25", "char": "ss_elazar", "text": "זה הוא. תפתח אתה, על שולחן העבודה. אני הבן שלו, לי אסור."}
-          ]
-        },
-        {
-                    "at": [-3.75, 4.95],
-          "face": [-4.9, 4.95],
-          "el": [-2.7, 6.6, -1.2],
-          "text": "לפתוח את העטיפה",
-          "hint": "פתח את החבילה על שולחן העבודה",
-          "sec": 2.6,
-          "doing": "הנייר נפתח",
-          "pose": "work",
-          "sfx": "step",
-          "fx": "unwrap",
-          "r": 1.3,
-          "shot": {"from": [-3.4, 1.85, 4.0], "look": [-4.55, 1.02, 4.95], "fov": 44},
-          "talkShot": {"from": [-3.75, 1.6, 4.45], "look": [-4.55, 1.04, 4.92], "fov": 36},
-          "lines": [
-            {"id": "ss_barn.26", "char": "yosef", "text": "מונית פח, עם מפתח קפיץ. וכרטיס."},
-            {"id": "ss_barn.27", "char": "yosef", "text": "״לאריה, בן שמונה. סמטת הצורפים ארבע.״"},
-            {"id": "ss_barn.28", "char": "ss_elazar", "text": "הכתובת הייתה בפנים?", "shot": {"from": [-2.0, 1.7, 4.2], "look": [-2.75, 1.5, 6.6], "fov": 38}},
-            {
-              "id": "ss_barn.29",
-              "char": "ss_elazar",
-              "text": "שלושים ושמונה שנה הוא חיפש אותה בחוץ.",
-              "shot": {"from": [-2.0, 1.7, 4.2], "look": [-2.75, 1.52, 6.6], "fov": 32}
-            },
-            {"id": "ss_barn.30", "char": "yosef", "text": "אז נוסעים."},
-            {"id": "ss_barn.31", "char": "ss_elazar", "text": "במה?"},
-            {"id": "ss_barn.32", "char": "yosef", "text": "היא באמצע נסיעה.", "shot": {"from": [2.6, 1.7, 3.4], "look": [0, 1.0, 8.2], "fov": 46}}
-          ]
-        }
-      ]
-    },
-    {
-      "id": "s3",
-      "type": "ss_barn",
-      "frame": "barn",
-      "name": "האסם",
-      "hint": "תקן את המונית",
-      "go": "סע אל האסם של אלעזר",
-      "taxi": "in",
-      "flat": true,
-      "acts": [
-        {
-                    "at": [2.35, 9.9],
-          "face": [3.7, 9.9],
-          "el": [2.2, 5.6, 2.6],
-          "text": "לקחת את המצבר מהטרקטור",
-          "hint": "קח מצבר מהטרקטור",
-          "sec": 2,
-          "doing": "מפרקים את המצבר",
-          "pose": "work",
-          "sfx": "clank",
-          "fx": "battake",
-          "r": 1.4,
-          "shot": {"from": [1.2, 1.9, 7.6], "look": [3.3, 1.0, 10.2], "fov": 50},
-          "lines": [{"id": "ss_barn.33", "char": "ss_elazar", "text": "תגיד לו שזה רק בינתיים."}]
-        },
-        {
-                    "car": [0, 2.95],
-          "face": [0, 1.6],
-          "el": [2.2, 4.6, 2.6],
-          "text": "להתקין את המצבר",
-          "hint": "התקן את המצבר במונית",
-          "sec": 3,
-          "doing": "מחברים את המצבר",
-          "pose": "work",
-          "sfx": "clank",
-          "fx": "battery",
-          "r": 1.4,
-          "shot": {"car": 1, "from": [1.7, 2.0, 3.5], "look": [0.1, 0.95, 1.7], "fov": 48}
-        },
-        {
-                    "car": [1.65, 1.55],
-          "face": [0.8, 1.45],
-          "el": [2.7, 3.9, 2.6],
-          "text": "לנפח את הגלגל",
-          "hint": "נפח את הגלגל הקדמי",
-          "taps": 4,
-          "sec": 3.4,
-          "doing": "מנפחים את הגלגל",
-          "sfx": "blowoff",
-          "fx": "pump",
-          "r": 1.3,
-          "shot": {"car": 1, "from": [3.0, 1.5, 3.7], "look": [0.7, 0.6, 1.3], "fov": 50},
-          "lines": [
-            {"id": "ss_barn.34", "char": "ss_elazar", "text": "הגלגל הזה היה שטוח יותר זמן ממה שאני חי."},
-            {"id": "ss_barn.35", "char": "ss_elazar", "text": "אני על ההגה. אתה מאחור. תגיד הופ."}
-          ]
-        },
-        {
-                    "car": [0, -2.85],
-          "face": [0, -1],
-          "text": "לדחוף את המונית החוצה",
-          "hint": "דחוף את המונית החוצה",
-          "taps": 4,
-          "sec": 9.5,
-          "doing": "הופ!",
-          "pose": "connect",
-          "sfx": "step",
-          "fx": "push",
-          "r": 1.4,
-          "solo": true,
-          "lines": [
-            {"id": "ss_barn.36", "char": "ss_elazar", "text": "היא משתעלת! היא חיה, והיא משתעלת!"},
-            {"id": "ss_barn.37", "char": "yosef", "text": "תן לי את ההגה. אתה תחזיק את החבילה."}
-          ]
-        }
-      ]
-    },
-    {
-      "id": "s4",
-      "type": "drive_to",
-      "vehicle": "taxi_one",
-      "at": {"x": 1396, "z": 1739},
-      "radius": 11,
-      "stop": true,
-      "hint": "סע במונית לסמטת הצורפים 4",
-      "say": {
-        "kind": "scene",
-        "lines": [
-          {"id": "ss_barn.38", "char": "ss_elazar", "text": "היא עושה חמישים. בירידה."},
-          {"id": "ss_barn.39", "char": "yosef", "text": "יש לנו זמן. הוא מחכה שלושים ושמונה שנה."},
-          {"id": "ss_barn.40", "char": "ss_elazar", "text": "הייתי בטוח שאבא לא אוהב את העיר. הוא בכלל נהג בה."},
-          {"id": "ss_barn.41", "char": "ss_elazar", "text": "השארתי לתרנגולות פתק על הדלת.", "optional": true},
-          {"id": "ss_barn.42", "char": "yosef", "text": "מה כתבת?", "optional": true},
-          {"id": "ss_barn.43", "char": "ss_elazar", "text": "מחר.", "optional": true}
-        ]
-      },
-      "sayAt": [
-        {
-          "near": {"x": 1250, "z": 1490},
-          "r": 55,
-          "lines": [
-            {"id": "ss_barn.44", "char": "ss_ovadia", "text": "מונית! מונית! רגע... אחת? אתה חייב לי עודף כבר ארבעים שנה!"},
-            {"id": "ss_barn.45", "char": "ss_elazar", "text": "סע, סע. נוסיף אותו לרשימה."}
-          ]
-        }
-      ],
-      "waiter": {"x": 1250, "z": 1490},
-      "stallSay": [{"id": "ss_barn.46", "char": "ss_elazar", "text": "תדפוק על לוח השעונים. אבא דפק על הכול."}],
-      "fixSay": [{"id": "ss_barn.47", "char": "ss_elazar", "text": "עובד. ככה הוא תיקן גם את הרדיו."}],
-      "coughs": [{"id": "ss_barn.48", "char": "ss_elazar", "text": "לא את. לא עכשיו."}]
-    },
-    {
-      "id": "s5",
-      "type": "ss_barn",
-      "frame": "world",
-      "name": "אריה",
-      "hint": "דבר עם אריה, בסמטת הצורפים 4",
-      "go": "סע לסמטת הצורפים 4",
-      "taxi": true,
-      "acts": [
-        {
-                    "at": [1401.7, 1743.1],
-          "face": [1399.7, 1745.4],
-          "el": [1397.9, 1743.0, 1.0],
-          "text": "לדבר עם אריה",
-          "hint": "גש אל אריה, ליד הדלת",
-          "r": 2.4,
-          "lines": [
-            {"id": "ss_barn.49", "char": "ss_arie", "text": "פה אסור לחנות. יש שלט. אני תליתי אותו.", "gesture": "point"},
-            {"id": "ss_barn.50", "char": "yosef", "text": "סמטת הצורפים ארבע?"},
-            {"id": "ss_barn.51", "char": "ss_arie", "text": "ארבע. ומי... רגע. אחת?"},
-            {"id": "ss_barn.52", "char": "ss_arie", "text": "המונית הזאת כבר עמדה כאן. ירד גשם. ישבתי בחלון וראיתי אותה נוסעת."},
-            {"id": "ss_barn.53", "char": "ss_elazar", "text": "אבא שלי נהג בה. שכחו אצלו משהו."}
-          ]
-        },
-        {
-                    "at": [1401.7, 1743.1],
-          "auto": true,
-          "el": [1398.5, 1744.2, 0.9],
-          "text": "אלעזר מושיט לו",
-          "hint": "אלעזר מושיט לאריה את המתנה",
-          "sec": 2,
-          "doing": "אלעזר מושיט את המתנה",
-          "fx": "hand",
-          "shot": {"from": [1401.0, 1.6, 1742.4], "look": [1399.1, 1.2, 1744.9], "fov": 40},
-          "lines": [
-            {"id": "ss_barn.54", "char": "ss_arie", "text": "״לאריה, בן שמונה.״ אני בן ארבעים ושש."},
-            {"id": "ss_barn.55", "char": "ss_elazar", "text": "היה פקק."}
-          ]
-        },
-        {
-                    "at": [1401.7, 1743.1],
-          "auto": true,
-          "wait": 0.7,
-          "text": "אריה מותח את הקפיץ",
-          "hint": "אריה מותח את הקפיץ",
-          "sec": 9,
-          "doing": "הקפיץ מתקתק",
-          "fx": "toy",
-          "shot": {"from": [1400.4, 1.45, 1743.0], "look": [1399.7, 1.15, 1745.4], "fov": 36},
-          "lines": [
-            {"id": "ss_barn.56", "char": "ss_arie", "text": "רגע. אני צריך להתקשר."},
-            {"id": "ss_barn.57", "char": "ss_arie", "text": "אבא? זה אריה. לא, הכול בסדר. המתנה הגיעה.", "phone": true, "gesture": "think"},
-            {"id": "ss_barn.58", "char": "ss_arie", "text": "כן. זאת ששכחת במונית.", "gesture": "think"},
-            {"id": "ss_barn.59", "char": "ss_arie", "text": "כל השנים הייתי אומר לו: בטח, אבא. בטח שכחת אותה במונית."},
-            {"id": "ss_barn.60", "char": "ss_arie", "text": "הוא שואל אם שילמנו לנהג.", "phone": false},
-            {"id": "ss_barn.61", "char": "ss_elazar", "text": "ארבע עשרים."},
-            {"id": "ss_barn.62", "char": "ss_arie", "text": "ארבע עשרים. בלי קבלה. ואל תספרו לאף אחד, אני רואה חשבון.", "gesture": "give"}
-          ]
-        },
-        {
-                    "car": [1.45, 1.3],
-          "face": [0.6, 1.14],
-          "el": [1398.4, 1743.2, -0.6],
-          "text": "להרים את הדגל של המונה",
-          "hint": "הרם את הדגל של המונה",
-          "sec": 1.1,
-          "doing": "הדגל עולה",
-          "pose": "reach",
-          "fx": "meter",
-          "r": 1.4,
-          "shot": {"car": 1, "from": [2.2, 1.75, 3.3], "look": [0.45, 1.3, 0.9], "fov": 44},
-          "lines": [
-            {"id": "ss_barn.63", "char": "yosef", "text": "הנסיעה נגמרה.", "shot": {"car": 1, "from": [2.4, 1.7, 4.6], "look": [0.1, 1.15, 0.4], "fov": 46}},
-            {"id": "ss_barn.64", "char": "ss_elazar", "text": "אז היא פנויה. ואבא החנה אותה רק עד שימצא."},
-            {"id": "ss_barn.65", "char": "ss_arie", "text": "מונית צריכה נוסעים. ליד השוק יש תחנה."},
-            {"id": "ss_barn.66", "char": "ss_elazar", "text": "או באמצע הכיכר. שכיתה ג׳ תראה שהיא לא אבדה."},
-            {"id": "ss_barn.67", "char": "ss_elazar", "text": "או שחוזרים הביתה, לאסם. הקש עוד חם."},
-            {"id": "ss_barn.68", "char": "ss_arie", "text": "מי שיושב ליד ההגה מחליט. ככה זה במוניות."}
-          ]
-        }
-      ]
-    },
-    {
-      "id": "s6",
-      "type": "choice",
-      "flag": "home",
-      "vehicle": "taxi_one",
-      "q": "איפה חונה מונית 1?",
-      "hint": "נהג במונית 1 אל אחת משלוש החניות",
-      "say": {
-        "kind": "scene",
-        "lines": [
-          {"id": "ss_barn.69", "char": "ss_elazar", "text": "היא נוסעת אחרת. קלה יותר."},
-          {"id": "ss_barn.70", "char": "yosef", "text": "בארבע עשרים."},
-          {"id": "ss_barn.71", "char": "ss_elazar", "text": "תחנה אותה איפה שתחנה. אני לא מתערב. רק יושב כאן ומתערב.", "optional": true}
-        ]
-      },
-      "options": [
-        {"id": "road", "label": "להחנות בתחנה, שתעבוד", "short": "תחנת המוניות", "at": {"x": 1330, "z": 1807, "h": 1.69}, "face": false},
-        {"id": "square", "label": "להחנות בכיכר, שיראו", "short": "כיכר העיר", "at": {"x": 1983, "z": 1744, "h": 3.1416}, "face": false},
-        {"id": "barn", "label": "להחנות באסם, בבית", "short": "האסם", "at": {"x": 1612, "z": 272.3, "h": 0}, "face": false}
-      ]
-    },
-    {
-      "id": "s7",
-      "type": "ss_barn",
-      "frame": "world",
-      "name": "המונית",
-      "hint": "נגב את האבק מהמונית",
-      "taxi": true,
-      "park": true,
-      "acts": [
-        {
-                    "car": [-1.45, 0.5],
-          "face": [0, 0.5],
-          "text": "לנגב את האבק מהמונית",
-          "hint": "נגב את האבק מהמונית",
-          "taps": 3,
-          "sec": 5,
-          "doing": "האבק יורד",
-          "pose": "work",
-          "sfx": "whoosh",
-          "fx": "polish",
-          "r": 1.5,
-          "shot": {"car": 1, "from": [-2.9, 1.9, 4.6], "look": [0, 0.8, 0.3], "fov": 50},
-          "lines": [
-            {"id": "ss_barn.72", "char": "ss_elazar", "text": "בבוקר ביצים, אחר הצהריים מונית. אבא עשה כל אחד מהם בנפרד.", "if": "home=road"},
-            {"id": "ss_barn.73", "char": "ss_ovadia", "text": "פנוי? סוף סוף! אני עומד פה ארבעים שנה!", "gesture": "wave", "if": "home=road"},
-            {"id": "ss_barn.74", "char": "ss_elazar", "text": "היה פקק.", "if": "home=road"},
-            {"id": "ss_barn.75", "char": "ss_avram", "text": "זאת היא. ישבתי מאחור, מימין. ירד גשם.", "if": "home=square"},
-            {"id": "ss_barn.76", "char": "ss_elazar", "text": "אתה הנוסע? שכחת אצלנו משהו?", "if": "home=square"},
-            {"id": "ss_barn.77", "char": "ss_avram", "text": "בדקתי עכשיו. הפעם לא.", "if": "home=square"},
-            {"id": "ss_barn.78", "char": "ss_elazar", "text": "מאתיים תרנגולות יישנו סביב מונית. לך תסביר את זה לווטרינר.", "if": "home=barn"},
-            {"id": "ss_barn.79", "char": "ss_arie", "text": "באתי לבדוק משהו. אפשר לשבת רגע מאחור? לא צריך לנסוע.", "if": "home=barn"},
-            {"id": "ss_barn.80", "char": "ss_elazar", "text": "שב. המונה סגור.", "if": "home=barn"}
-          ]
-        }
-      ]
-    }
-  ],
-  "outro": {
-    "kind": "scene",
-    "lines": [
-      {"id": "ss_barn.81", "char": "ss_elazar", "text": "יוסף, תפתח יד. ארבע עשרים."},
-      {"id": "ss_barn.82", "char": "yosef", "text": "זה שלך."},
-      {"id": "ss_barn.83", "char": "ss_elazar", "text": "זה של הנהג. אבא היה קם אם הייתי לוקח."}
-    ]
-  },
-  "reward": {"money": 420},
-  "world": [
-    {"id": "nopark", "prop": {"kind": "noparking"}, "at": {"x": 1397.2, "z": 1744.7, "h": 0.44}},
-    {"id": "arie", "npc": "ss_arie", "at": {"x": 1399.7, "z": 1745.4, "h": 0.44}, "steps": ["s4", "s6"]},
-    {"id": "ovadia7", "npc": "ss_ovadia", "at": {"x": 1328.3, "z": 1809.6, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=road"},
-    {"id": "shimon7", "npc": "ss_avram", "at": {"x": 1980.7, "z": 1746.4, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=square"},
-    {"id": "arie7", "npc": "ss_arie", "at": {"x": 1614.3, "z": 268.4, "h": -2.57}, "steps": ["s7", "s7"], "if": "home=barn"},
-    {
-      "id": "hens",
-      "prop": {"kind": "plaque", "post": true, "w": 0.95, "h": 0.5, "lines": ["200 תרנגולות", "הגיעו מחר, כמו שסוכם"], "bg": "#efe4c6"},
-      "at": {"x": 1608.6, "z": 263.2, "h": 0},
-      "if": "done"
-    },
-    {"id": "t_road", "code": "barn_taxi", "at": {"x": 1330, "z": 1807, "h": 1.69}, "if": ["done", "home=road"]},
-    {
-      "id": "p_road",
-      "prop": {"kind": "plaque", "post": true, "w": 1.0, "h": 0.5, "lines": ["תחנת מוניות", "מונית 1 · אלעזר"], "bg": "#f6c42c", "fg": "#17181a"},
-      "at": {"x": 1333.6, "z": 1809.2, "h": 0.2},
-      "if": ["done", "home=road"]
-    },
-    {
-      "id": "e_road",
-      "npc": "ss_elazar",
-      "at": {"x": 1328.6, "z": 1809.5, "h": 0.6},
-      "if": ["done", "home=road"],
-      "gesture": "wave",
-      "say": [
-        {"id": "ss_barn.84", "char": "ss_elazar", "text": "עובדיה נוסע איתי כל יום. הוא מקזז את העודף."},
-        {"id": "ss_barn.85", "char": "ss_elazar", "text": "שלוש ביצים ונסיעה לשוק. יש לי תפריט."},
-        {"id": "ss_barn.86", "char": "ss_elazar", "text": "בלילה אני לוחץ על המונה, רק לראות שכתוב פנוי."}
-      ]
-    },
-    {
-      "id": "a_road",
-      "npc": "ss_arie",
-      "at": {"x": 1399.7, "z": 1745.4, "h": 0.44},
-      "if": ["done", "home=road"],
-      "hold": {"kind": "tintaxi"},
-      "say": [
-        {"id": "ss_barn.87", "char": "ss_arie", "text": "אני נותן לה לנסוע פעם ביום. שתי הקפות. הקפיץ לא צעיר."},
-        {"id": "ss_barn.88", "char": "ss_arie", "text": "הורדתי את השלט ליום אחד. חנו לי בכניסה. החזרתי אותו."}
-      ]
-    },
-    {"id": "t_square", "code": "barn_taxi", "at": {"x": 1983, "z": 1744, "h": 3.1416}, "if": ["done", "home=square"]},
-    {"id": "r_square", "code": "barn_rope", "at": {"x": 1983, "z": 1744, "h": 3.1416}, "if": ["done", "home=square"]},
-    {
-      "id": "p_square",
-      "prop": {"kind": "plaque", "brass": true, "post": true, "w": 1.15, "h": 0.56, "lines": ["מונית 1", "הנסיעה האחרונה: 38 שנה", "נהג: מנחם"]},
-      "at": {"x": 1980.7, "z": 1743.2, "h": -1.5708},
-      "if": ["done", "home=square"]
-    },
-    {
-      "id": "s_square",
-      "npc": "ss_avram",
-      "at": {"x": 1980.5, "z": 1745.4, "h": -1.2},
-      "if": ["done", "home=square"],
-      "say": [
-        {"id": "ss_barn.89", "char": "ss_avram", "text": "אני הנוסע ששכח. בא לפה כל יום שלישי, לבדוק שלא שכחתי עוד משהו."},
-        {"id": "ss_barn.90", "char": "ss_avram", "text": "ילד אחד שאל אותי מה זה מונה. הסברתי לו שעה. ארבע עשרים."},
-        {"id": "ss_barn.91", "char": "ss_avram", "text": "הבן שלי מתקשר עכשיו כל ערב. שואל איפה השארתי את המפתחות."}
-      ]
-    },
-    {
-      "id": "e_barn",
-      "npc": "ss_elazar",
-      "at": {"x": 1614.6, "z": 261.6, "h": -0.3},
-      "if": ["done", "home!=road"],
-      "say": [
-        {"id": "ss_barn.92", "char": "ss_elazar", "text": "מאתיים. כולן בפנים. אף אחת לא שאלה אם כבר מחר."},
-        {"id": "ss_barn.93", "char": "ss_elazar", "text": "הדלת מאחור פתוחה עכשיו. אין שם כלום. אני בודק כל בוקר.", "if": "home=square"}
-      ]
-    },
-    {"id": "t_barn", "code": "barn_taxi", "at": {"x": 1612, "z": 272.3, "h": 0}, "if": ["done", "home=barn"]},
-    {
-      "id": "a_barn",
-      "npc": "ss_arie",
-      "at": {"x": 1614.3, "z": 268.4, "h": -0.4},
-      "if": ["done", "home=barn"],
-      "hold": {"kind": "tintaxi"},
-      "say": [
-        {"id": "ss_barn.94", "char": "ss_arie", "text": "אני בא בימי שישי. יושב מאחור, מימין. לא נוסעים לשום מקום."},
-        {"id": "ss_barn.95", "char": "ss_arie", "text": "תרנגולת הטילה לי על המושב. רשמתי את זה כהכנסה."}
-      ]
-    }
+  "ss_avram": {
+   "name": "ר׳ אברהם",
+   "role": "הנוסע האחרון, אבא של אריה",
+   "color": "#a8b4a0",
+   "voice": "Algieba",
+   "style": "a gentle man of eighty one, slow, amused at himself, speaks softly",
+   "gameVoice": {"pitch": 112, "range": 3, "rate": 3.7, "wave": "sine", "vibrato": 0.2, "pattern": "down"},
+   "look": {
+    "height": 1.68,
+    "age": 81,
+    "build": {"width": 0.94},
+    "skin": "#d6ab8a",
+    "hair": {"style": "receding", "color": "#ecebe6"},
+    "beard": {"style": "full", "color": "#f0eee9", "length": 0.8},
+    "glasses": "round",
+    "face": {"wrinkles": 0.95},
+    "outfit": {"top": "jacket", "shirt": "#f4f2ea", "main": "#2f3540", "trousers": "#2f3540", "shoes": "#15110e"},
+    "accessories": ["hat"],
+    "anim": {"posture": 0.5, "energy": 0.25, "gesture": "calm"}
+   }
+  }
+ },
+ "start": {
+  "after": ["m08"],
+  "at": {"x": 1613.4, "z": 260.6, "h": -0.3},
+  "hours": [7, 18],
+  "hook": {"char": "ss_elazar", "shout": {"id": "ss_barn.01", "char": "ss_elazar", "text": "מחר! אמרתי לכן מחר! אדוני, תסביר להן בבקשה מה זה מחר!"}}
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {"id": "ss_barn.02", "char": "ss_elazar", "text": "הזמנתי מאתיים תרנגולות למחר בשש. ארבע הגיעו היום. ברגל.", "act": {"gesture": "count"}},
+   {"id": "ss_barn.03", "char": "yosef", "text": "הן נראות החלטיות."},
+   {"id": "ss_barn.04", "char": "ss_elazar", "text": "הן רוצות את האסם. והאסם מלא, כי אבא לא נתן לאף אחד להתקרב למה שמאחור.", "act": {"gesture": "shrug"}},
+   {"id": "ss_barn.05", "char": "ss_elazar", "text": "שלושים שנה שאלתי אותו. תמיד אותה תשובה: זה לא שלנו, זה רק בינתיים."},
+   {"id": "ss_barn.06", "char": "yosef", "text": "ומה הוא אומר היום?"},
+   {"id": "ss_barn.07", "char": "ss_elazar", "text": "הוא איננו כבר שנה. המפתח בכיס שלי, והיד לא הולכת. תפתח אתה.", "act": {"gesture": "give"}}
   ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "ss_barn",
+   "frame": "barn",
+   "name": "האסם",
+   "hint": "פתח את דלתות האסם",
+   "go": "סע אל האסם של אלעזר",
+   "taxi": "in",
+   "flat": true,
+   "acts": [
+    {
+     "at": [0, -1.2],
+     "face": [0, 1],
+     "el": [2.0, -3.3, -0.5],
+     "text": "לפתוח את דלתות האסם",
+     "hint": "פתח את דלתות האסם",
+     "sec": 2.8,
+     "doing": "הדלתות נפתחות",
+     "pose": "pull",
+     "fx": "doors",
+     "flag": "opened",
+     "r": 1.8,
+     "shot": {"from": [-2.9, 2.0, -6.8], "look": [0.2, 2.0, 4], "fov": 56},
+     "lines": [
+      {"id": "ss_barn.08", "char": "ss_elazar", "text": "הנה הוא. כששאלתי מה מתחת לברזנט, הוא אמר: שולחן."},
+      {"id": "ss_barn.09", "char": "yosef", "text": "לשולחן הזה יש גלגלים.", "shot": {"from": [2.2, 1.5, 2.6], "look": [0, 0.7, 8], "fov": 44}}
+     ]
+    },
+    {
+     "at": [-1.85, 8.4],
+     "face": [0, 8.4],
+     "el": [2.9, 5.9, -2.3],
+     "text": "למשוך את הברזנט",
+     "hint": "משוך את הברזנט",
+     "sec": 2.4,
+     "doing": "מושכים",
+     "pose": "pull",
+     "fx": "tarp",
+     "flag": "bare",
+     "r": 1.7,
+     "top": 1.7,
+     "shot": {"from": [-3.4, 2.3, 3.2], "look": [0.1, 0.9, 8.3], "fov": 56},
+     "talkShot": {"from": [2.9, 1.75, 3.0], "look": [-0.4, 1.05, 7.4], "fov": 50},
+     "lines": [
+      {"id": "ss_barn.10", "char": "yosef", "text": "מונית."},
+      {"id": "ss_barn.11", "char": "ss_elazar", "text": "אבא גידל עגבניות. מה לו ולמונית?"},
+      {"id": "ss_barn.12", "char": "yosef", "text": "תראה מה כתוב על הגג.", "shot": {"from": [1.1, 1.9, 4.2], "look": [0, 1.55, 8.4], "fov": 32}},
+      {
+       "id": "ss_barn.13",
+       "char": "ss_elazar",
+       "text": "אחת?! המונית הראשונה של העיר? בכיתה ג׳ סיפרו לנו שהיא אבדה!",
+       "shot": {"from": [1.1, 1.9, 4.2], "look": [0, 1.55, 8.4], "fov": 26}
+      },
+      {"id": "ss_barn.14", "char": "yosef", "text": "זו הפעם השנייה שאני מוריד כיסוי ומוצא מכונית. אני מתחיל לחשוד בכיסויים."}
+     ]
+    },
+    {
+     "car": [1.45, 1.3],
+     "face": [0.6, 1.14],
+     "el": [2.35, 4.5, 2.7],
+     "text": "להסתכל על המונה",
+     "hint": "בדוק את המונה שעל הכנף",
+     "sec": 1.6,
+     "doing": "מנגבים את הזכוכית",
+     "pose": "look",
+     "r": 1.3,
+     "shot": {"car": 1, "from": [1.55, 1.62, 2.35], "look": [0.6, 1.2, 1.1], "fov": 38},
+     "talkShot": {"car": 1, "from": [1.0, 1.42, 2.15], "look": [0.6, 1.2, 1.14], "fov": 34},
+     "lines": [
+      {"id": "ss_barn.15", "char": "yosef", "text": "המונה עומד על שלוש שמונים. והדגל שלו למטה."},
+      {"id": "ss_barn.16", "char": "ss_elazar", "text": "מה זה אומר, למטה?"},
+      {"id": "ss_barn.17", "char": "yosef", "text": "שהנסיעה עוד לא נגמרה."}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "ss_barn",
+   "frame": "barn",
+   "name": "האסם",
+   "hint": "בדוק את תא המטען",
+   "go": "סע אל האסם של אלעזר",
+   "taxi": "in",
+   "flat": true,
+   "acts": [
+    {
+     "car": [0, -2.95],
+     "face": [0, -1.8],
+     "el": [1.75, 12.1, -2.2],
+     "text": "לפתוח את תא המטען",
+     "hint": "פתח את תא המטען של המונית",
+     "sec": 1.7,
+     "doing": "המכסה חורק",
+     "pose": "lift",
+     "sfx": "clank",
+     "fx": "trunk",
+     "r": 1.4,
+     "shot": {"car": 1, "from": [1.5, 2.15, -3.7], "look": [-0.05, 1.0, -1.9], "fov": 46},
+     "talkShot": {"car": 1, "from": [0.75, 2.0, -3.0], "look": [-0.1, 1.15, -1.85], "fov": 36},
+     "lines": [
+      {"id": "ss_barn.18", "char": "ss_elazar", "text": "חבילה. עם סרט. ופתק בכתב של אבא."},
+      {"id": "ss_barn.19", "char": "yosef", "text": "״הנוסע רץ בגשם ושכח אותה. לא שילם. צעק שהילד מחכה.״"},
+      {"id": "ss_barn.20", "char": "yosef", "text": "״אני מחנה כאן, רק עד שאמצא אותו.״"},
+      {"id": "ss_barn.21", "char": "ss_elazar", "text": "יש תאריך?"},
+      {"id": "ss_barn.22", "char": "yosef", "text": "לפני שלושים ושמונה שנה."},
+      {"id": "ss_barn.23", "char": "ss_elazar", "text": "כל יום שלישי הוא נסע לעיר. אמר שזה בשביל זרעים."}
+     ]
+    },
+    {
+     "car": [0, -2.95],
+     "face": [0, -1.8],
+     "el": [1.75, 12.1, -2.2],
+     "text": "להרים את החבילה",
+     "hint": "הרם את החבילה",
+     "sec": 1.1,
+     "doing": "בזהירות",
+     "fx": "take",
+     "r": 1.4,
+     "shot": {"car": 1, "from": [1.5, 2.15, -3.7], "look": [-0.05, 1.0, -1.9], "fov": 46},
+     "lines": [
+      {"id": "ss_barn.24", "char": "yosef", "text": "מאחור כתוב: ״לא פתחתי. זה לא שלי.״"},
+      {"id": "ss_barn.25", "char": "ss_elazar", "text": "זה הוא. תפתח אתה, על שולחן העבודה. אני הבן שלו, לי אסור."}
+     ]
+    },
+    {
+     "at": [-3.75, 4.95],
+     "face": [-4.9, 4.95],
+     "el": [-2.7, 6.6, -1.2],
+     "text": "לפתוח את העטיפה",
+     "hint": "פתח את החבילה על שולחן העבודה",
+     "sec": 2.6,
+     "doing": "הנייר נפתח",
+     "pose": "work",
+     "sfx": "step",
+     "fx": "unwrap",
+     "r": 1.3,
+     "shot": {"from": [-3.4, 1.85, 4.0], "look": [-4.55, 1.02, 4.95], "fov": 44},
+     "talkShot": {"from": [-3.75, 1.6, 4.45], "look": [-4.55, 1.04, 4.92], "fov": 36},
+     "lines": [
+      {"id": "ss_barn.26", "char": "yosef", "text": "מונית פח, עם מפתח קפיץ. וכרטיס."},
+      {"id": "ss_barn.27", "char": "yosef", "text": "״לאריה, בן שמונה. סמטת הצורפים ארבע.״"},
+      {"id": "ss_barn.28", "char": "ss_elazar", "text": "הכתובת הייתה בפנים?", "shot": {"from": [-2.0, 1.7, 4.2], "look": [-2.75, 1.5, 6.6], "fov": 38}},
+      {
+       "id": "ss_barn.29",
+       "char": "ss_elazar",
+       "text": "שלושים ושמונה שנה הוא חיפש אותה בחוץ.",
+       "shot": {"from": [-2.0, 1.7, 4.2], "look": [-2.75, 1.52, 6.6], "fov": 32}
+      },
+      {"id": "ss_barn.30", "char": "yosef", "text": "אז נוסעים."},
+      {"id": "ss_barn.31", "char": "ss_elazar", "text": "במה?"},
+      {"id": "ss_barn.32", "char": "yosef", "text": "היא באמצע נסיעה.", "shot": {"from": [2.6, 1.7, 3.4], "look": [0, 1.0, 8.2], "fov": 46}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "ss_barn",
+   "frame": "barn",
+   "name": "האסם",
+   "hint": "תקן את המונית",
+   "go": "סע אל האסם של אלעזר",
+   "taxi": "in",
+   "flat": true,
+   "acts": [
+    {
+     "at": [2.35, 9.9],
+     "face": [3.7, 9.9],
+     "el": [2.2, 5.6, 2.6],
+     "text": "לקחת את המצבר מהטרקטור",
+     "hint": "קח מצבר מהטרקטור",
+     "sec": 2,
+     "doing": "מפרקים את המצבר",
+     "pose": "work",
+     "sfx": "clank",
+     "fx": "battake",
+     "r": 1.4,
+     "shot": {"from": [1.2, 1.9, 7.6], "look": [3.3, 1.0, 10.2], "fov": 50},
+     "lines": [{"id": "ss_barn.33", "char": "ss_elazar", "text": "תגיד לו שזה רק בינתיים."}]
+    },
+    {
+     "car": [0, 2.95],
+     "face": [0, 1.6],
+     "el": [2.2, 4.6, 2.6],
+     "text": "להתקין את המצבר",
+     "hint": "התקן את המצבר במונית",
+     "sec": 3,
+     "doing": "מחברים את המצבר",
+     "pose": "work",
+     "sfx": "clank",
+     "fx": "battery",
+     "r": 1.4,
+     "shot": {"car": 1, "from": [1.7, 2.0, 3.5], "look": [0.1, 0.95, 1.7], "fov": 48}
+    },
+    {
+     "car": [1.65, 1.55],
+     "face": [0.8, 1.45],
+     "el": [2.7, 3.9, 2.6],
+     "text": "לנפח את הגלגל",
+     "hint": "נפח את הגלגל הקדמי",
+     "taps": 4,
+     "sec": 3.4,
+     "doing": "מנפחים את הגלגל",
+     "sfx": "blowoff",
+     "fx": "pump",
+     "r": 1.3,
+     "shot": {"car": 1, "from": [3.0, 1.5, 3.7], "look": [0.7, 0.6, 1.3], "fov": 50},
+     "lines": [
+      {"id": "ss_barn.34", "char": "ss_elazar", "text": "הגלגל הזה היה שטוח יותר זמן ממה שאני חי."},
+      {"id": "ss_barn.35", "char": "ss_elazar", "text": "אני על ההגה. אתה מאחור. תגיד הופ."}
+     ]
+    },
+    {
+     "car": [0, -2.85],
+     "face": [0, -1],
+     "text": "לדחוף את המונית החוצה",
+     "hint": "דחוף את המונית החוצה",
+     "taps": 4,
+     "sec": 9.5,
+     "doing": "הופ!",
+     "pose": "connect",
+     "sfx": "step",
+     "fx": "push",
+     "r": 1.4,
+     "solo": true,
+     "lines": [
+      {"id": "ss_barn.36", "char": "ss_elazar", "text": "היא משתעלת! היא חיה, והיא משתעלת!"},
+      {"id": "ss_barn.37", "char": "yosef", "text": "תן לי את ההגה. אתה תחזיק את החבילה."}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "drive_to",
+   "vehicle": "taxi_one",
+   "at": {"x": 1396, "z": 1739},
+   "radius": 11,
+   "stop": true,
+   "hint": "סע במונית לסמטת הצורפים 4",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {"id": "ss_barn.38", "char": "ss_elazar", "text": "אבא אמר שהיא עושה שמונים. בירידה."},
+     {"id": "ss_barn.39", "char": "yosef", "text": "יש לנו זמן. הוא מחכה שלושים ושמונה שנה."},
+     {"id": "ss_barn.40", "char": "ss_elazar", "text": "הייתי בטוח שאבא לא אוהב את העיר. הוא בכלל נהג בה."},
+     {"id": "ss_barn.41", "char": "ss_elazar", "text": "השארתי לתרנגולות פתק על הדלת.", "optional": true},
+     {"id": "ss_barn.42", "char": "yosef", "text": "מה כתבת?", "optional": true},
+     {"id": "ss_barn.43", "char": "ss_elazar", "text": "מחר.", "optional": true}
+    ]
+   },
+   "sayAt": [
+    {"at": 0.22, "lines": [{"id": "ss_barn.96", "char": "ss_elazar", "text": "אתה שומע? היא מצפצפת בסיבובים. אבא גם."}]},
+    {
+     "near": {"x": 1250, "z": 1490},
+     "r": 55,
+     "lines": [
+      {"id": "ss_barn.44", "char": "ss_ovadia", "text": "מונית! מונית! רגע... אחת? אתה חייב לי עודף כבר ארבעים שנה!"},
+      {"id": "ss_barn.45", "char": "ss_elazar", "text": "סע, סע. נוסיף אותו לרשימה."}
+     ]
+    },
+    {
+     "at": 0.72,
+     "lines": [
+      {"id": "ss_barn.97", "char": "ss_elazar", "text": "כל הבתים האלה חדשים. והיא נוסעת כאילו כלום."},
+      {"id": "ss_barn.98", "char": "yosef", "text": "היא זוכרת את הדרך."}
+     ]
+    }
+   ],
+   "waiter": {"x": 1250, "z": 1490},
+   "stallSay": [{"id": "ss_barn.46", "char": "ss_elazar", "text": "תדפוק על לוח השעונים. אבא דפק על הכול."}],
+   "fixSay": [{"id": "ss_barn.47", "char": "ss_elazar", "text": "עובד. ככה הוא תיקן גם את הרדיו."}],
+   "coughs": [{"id": "ss_barn.48", "char": "ss_elazar", "text": "לא את. לא עכשיו."}]
+  },
+  {
+   "id": "s5",
+   "type": "ss_barn",
+   "frame": "world",
+   "name": "אריה",
+   "hint": "דבר עם אריה, בסמטת הצורפים 4",
+   "go": "סע לסמטת הצורפים 4",
+   "taxi": true,
+   "acts": [
+    {
+     "at": [1401.7, 1743.1],
+     "face": [1399.7, 1745.4],
+     "el": [1397.9, 1743.0, 1.0],
+     "text": "לדבר עם אריה",
+     "hint": "גש אל אריה, ליד הדלת",
+     "r": 2.4,
+     "lines": [
+      {"id": "ss_barn.49", "char": "ss_arie", "text": "פה אסור לחנות. יש שלט. אני תליתי אותו.", "gesture": "point"},
+      {"id": "ss_barn.50", "char": "yosef", "text": "סמטת הצורפים ארבע?"},
+      {"id": "ss_barn.51", "char": "ss_arie", "text": "ארבע. ומי... רגע. אחת?"},
+      {"id": "ss_barn.52", "char": "ss_arie", "text": "המונית הזאת כבר עמדה כאן. ירד גשם. ישבתי בחלון וראיתי אותה נוסעת."},
+      {"id": "ss_barn.53", "char": "ss_elazar", "text": "אבא שלי נהג בה. שכחו אצלו משהו."}
+     ]
+    },
+    {
+     "at": [1401.7, 1743.1],
+     "auto": true,
+     "el": [1398.5, 1744.2, 0.9],
+     "text": "אלעזר מושיט לו",
+     "hint": "אלעזר מושיט לאריה את המתנה",
+     "sec": 2,
+     "doing": "אלעזר מושיט את המתנה",
+     "fx": "hand",
+     "shot": {"from": [1401.0, 1.6, 1742.4], "look": [1399.1, 1.2, 1744.9], "fov": 40},
+     "lines": [{"id": "ss_barn.54", "char": "ss_arie", "text": "״לאריה, בן שמונה.״ אני בן ארבעים ושש."}, {"id": "ss_barn.55", "char": "ss_elazar", "text": "היה פקק."}]
+    },
+    {
+     "at": [1401.7, 1743.1],
+     "auto": true,
+     "wait": 0.7,
+     "text": "אריה מותח את הקפיץ",
+     "hint": "אריה מותח את הקפיץ",
+     "sec": 9,
+     "doing": "הקפיץ מתקתק",
+     "fx": "toy",
+     "shot": {"from": [1400.4, 1.45, 1743.0], "look": [1399.7, 1.15, 1745.4], "fov": 36},
+     "lines": [
+      {"id": "ss_barn.56", "char": "ss_arie", "text": "רגע. אני צריך להתקשר."},
+      {"id": "ss_barn.57", "char": "ss_arie", "text": "אבא? זה אריה. לא, הכול בסדר. המתנה הגיעה.", "phone": true, "gesture": "think"},
+      {"id": "ss_barn.58", "char": "ss_arie", "text": "כן. זאת ששכחת במונית.", "gesture": "think"},
+      {"id": "ss_barn.59", "char": "ss_arie", "text": "כל השנים הייתי אומר לו: בטח, אבא. בטח שכחת אותה במונית."},
+      {"id": "ss_barn.60", "char": "ss_arie", "text": "הוא שואל אם שילמנו לנהג.", "phone": false},
+      {"id": "ss_barn.61", "char": "ss_elazar", "text": "שלוש שמונים."},
+      {"id": "ss_barn.62", "char": "ss_arie", "text": "שלוש שמונים. בלי קבלה. ואל תספרו לאף אחד, אני רואה חשבון.", "gesture": "give"}
+     ]
+    },
+    {
+     "car": [1.45, 1.3],
+     "face": [0.6, 1.14],
+     "el": [1398.4, 1743.2, -0.6],
+     "text": "להרים את הדגל של המונה",
+     "hint": "הרם את הדגל של המונה",
+     "sec": 1.1,
+     "doing": "הדגל עולה",
+     "pose": "reach",
+     "fx": "meter",
+     "r": 1.4,
+     "shot": {"car": 1, "from": [2.2, 1.75, 3.3], "look": [0.45, 1.3, 0.9], "fov": 44},
+     "lines": [
+      {"id": "ss_barn.63", "char": "yosef", "text": "הנסיעה נגמרה.", "shot": {"car": 1, "from": [2.4, 1.7, 4.6], "look": [0.1, 1.15, 0.4], "fov": 46}},
+      {"id": "ss_barn.64", "char": "ss_elazar", "text": "אז היא פנויה. ואבא החנה אותה רק עד שימצא."},
+      {"id": "ss_barn.65", "char": "ss_arie", "text": "מונית צריכה נוסעים. ליד השוק יש תחנה."},
+      {"id": "ss_barn.66", "char": "ss_elazar", "text": "או באמצע הכיכר. שכיתה ג׳ תראה שהיא לא אבדה."},
+      {"id": "ss_barn.67", "char": "ss_elazar", "text": "או שחוזרים הביתה, לאסם. הקש עוד חם."},
+      {"id": "ss_barn.68", "char": "ss_arie", "text": "מי שיושב ליד ההגה מחליט. ככה זה במוניות."}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "choice",
+   "flag": "home",
+   "vehicle": "taxi_one",
+   "q": "איפה חונה מונית 1?",
+   "hint": "נהג במונית 1 אל אחת משלוש החניות",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {"id": "ss_barn.69", "char": "ss_elazar", "text": "היא נוסעת אחרת. קלה יותר."},
+     {"id": "ss_barn.70", "char": "yosef", "text": "בשלוש שמונים."},
+     {"id": "ss_barn.71", "char": "ss_elazar", "text": "תחנה אותה איפה שתחנה. אני לא מתערב. רק יושב כאן ומתערב.", "optional": true}
+    ]
+   },
+   "options": [
+    {"id": "road", "label": "להחנות בתחנה, שתעבוד", "short": "תחנת המוניות", "at": {"x": 1330, "z": 1807, "h": 1.69}, "face": false},
+    {"id": "square", "label": "להחנות בכיכר, שיראו", "short": "כיכר העיר", "at": {"x": 1983, "z": 1744, "h": 3.1416}, "face": false},
+    {"id": "barn", "label": "להחנות באסם, בבית", "short": "האסם", "at": {"x": 1612, "z": 272.3, "h": 0}, "face": false}
+   ],
+   "sayAt": [{"near": {"x": 1500, "z": 900}, "r": 260, "lines": [{"id": "ss_barn.99", "char": "ss_elazar", "text": "שים לב, היא כבר לא מצפצפת. היא יודעת שהולכים הביתה."}]}]
+  },
+  {
+   "id": "s7",
+   "type": "ss_barn",
+   "frame": "world",
+   "name": "המונית",
+   "hint": "נגב את האבק מהמונית",
+   "taxi": true,
+   "park": true,
+   "acts": [
+    {
+     "car": [-1.45, 0.5],
+     "face": [0, 0.5],
+     "text": "לנגב את האבק מהמונית",
+     "hint": "נגב את האבק מהמונית",
+     "taps": 3,
+     "sec": 5,
+     "doing": "האבק יורד",
+     "pose": "work",
+     "sfx": "whoosh",
+     "fx": "polish",
+     "r": 1.5,
+     "shot": {"car": 1, "from": [-2.9, 1.9, 4.6], "look": [0, 0.8, 0.3], "fov": 50},
+     "lines": [
+      {"id": "ss_barn.72", "char": "ss_elazar", "text": "בבוקר ביצים, אחר הצהריים מונית. אבא עשה כל אחד מהם בנפרד.", "if": "home=road"},
+      {"id": "ss_barn.73", "char": "ss_ovadia", "text": "פנוי? סוף סוף! אני עומד פה ארבעים שנה!", "gesture": "wave", "if": "home=road"},
+      {"id": "ss_barn.74", "char": "ss_elazar", "text": "היה פקק.", "if": "home=road"},
+      {"id": "ss_barn.75", "char": "ss_avram", "text": "זאת היא. ישבתי מאחור, מימין. ירד גשם.", "if": "home=square"},
+      {"id": "ss_barn.76", "char": "ss_elazar", "text": "אתה הנוסע? שכחת אצלנו משהו?", "if": "home=square"},
+      {"id": "ss_barn.77", "char": "ss_avram", "text": "בדקתי עכשיו. הפעם לא.", "if": "home=square"},
+      {"id": "ss_barn.78", "char": "ss_elazar", "text": "מאתיים תרנגולות יישנו סביב מונית. לך תסביר את זה לווטרינר.", "if": "home=barn"},
+      {"id": "ss_barn.79", "char": "ss_arie", "text": "באתי לבדוק משהו. אפשר לשבת רגע מאחור? לא צריך לנסוע.", "if": "home=barn"},
+      {"id": "ss_barn.80", "char": "ss_elazar", "text": "שב. המונה סגור.", "if": "home=barn"}
+     ]
+    }
+   ]
+  }
+ ],
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {"id": "ss_barn.81", "char": "ss_elazar", "text": "יוסף, תפתח יד. שלוש שמונים."},
+   {"id": "ss_barn.82", "char": "yosef", "text": "זה שלך."},
+   {"id": "ss_barn.83", "char": "ss_elazar", "text": "זה של הנהג. אבא היה קם אם הייתי לוקח."}
+  ]
+ },
+ "reward": {
+  "money": 380
+ },
+ "world": [
+  {"id": "nopark", "prop": {"kind": "noparking"}, "at": {"x": 1397.2, "z": 1744.7, "h": 0.44}},
+  {"id": "arie", "npc": "ss_arie", "at": {"x": 1399.7, "z": 1745.4, "h": 0.44}, "steps": ["s4", "s6"]},
+  {"id": "ovadia7", "npc": "ss_ovadia", "at": {"x": 1328.3, "z": 1809.6, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=road"},
+  {"id": "shimon7", "npc": "ss_avram", "at": {"x": 1980.7, "z": 1746.4, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=square"},
+  {"id": "arie7", "npc": "ss_arie", "at": {"x": 1614.3, "z": 268.4, "h": -2.57}, "steps": ["s7", "s7"], "if": "home=barn"},
+  {
+   "id": "hens",
+   "prop": {"kind": "plaque", "post": true, "w": 0.95, "h": 0.5, "lines": ["200 תרנגולות", "הגיעו מחר, כמו שסוכם"], "bg": "#efe4c6"},
+   "at": {"x": 1608.6, "z": 263.2, "h": 0},
+   "if": "done"
+  },
+  {"id": "t_road", "code": "barn_taxi", "at": {"x": 1330, "z": 1807, "h": 1.69}, "if": ["done", "home=road"]},
+  {
+   "id": "p_road",
+   "prop": {"kind": "plaque", "post": true, "w": 1.0, "h": 0.5, "lines": ["תחנת מוניות", "מונית 1 · אלעזר"], "bg": "#f6c42c", "fg": "#17181a"},
+   "at": {"x": 1333.6, "z": 1809.2, "h": 0.2},
+   "if": ["done", "home=road"]
+  },
+  {
+   "id": "e_road",
+   "npc": "ss_elazar",
+   "at": {"x": 1328.6, "z": 1809.5, "h": 0.6},
+   "if": ["done", "home=road"],
+   "gesture": "wave",
+   "say": [
+    {"id": "ss_barn.84", "char": "ss_elazar", "text": "עובדיה נוסע איתי כל יום. הוא מקזז את העודף."},
+    {"id": "ss_barn.85", "char": "ss_elazar", "text": "שלוש ביצים ונסיעה לשוק. יש לי תפריט."},
+    {"id": "ss_barn.86", "char": "ss_elazar", "text": "בלילה אני לוחץ על המונה, רק לראות שכתוב פנוי."}
+   ]
+  },
+  {
+   "id": "a_road",
+   "npc": "ss_arie",
+   "at": {"x": 1399.7, "z": 1745.4, "h": 0.44},
+   "if": ["done", "home=road"],
+   "hold": {"kind": "tintaxi"},
+   "say": [
+    {"id": "ss_barn.87", "char": "ss_arie", "text": "אני נותן לה לנסוע פעם ביום. שתי הקפות. הקפיץ לא צעיר."},
+    {"id": "ss_barn.88", "char": "ss_arie", "text": "הורדתי את השלט ליום אחד. חנו לי בכניסה. החזרתי אותו."}
+   ]
+  },
+  {"id": "t_square", "code": "barn_taxi", "at": {"x": 1983, "z": 1744, "h": 3.1416}, "if": ["done", "home=square"]},
+  {"id": "r_square", "code": "barn_rope", "at": {"x": 1983, "z": 1744, "h": 3.1416}, "if": ["done", "home=square"]},
+  {
+   "id": "p_square",
+   "prop": {"kind": "plaque", "brass": true, "post": true, "w": 1.15, "h": 0.56, "lines": ["מונית 1", "הנסיעה האחרונה: 38 שנה", "נהג: מנחם"]},
+   "at": {"x": 1980.7, "z": 1743.2, "h": -1.5708},
+   "if": ["done", "home=square"]
+  },
+  {
+   "id": "s_square",
+   "npc": "ss_avram",
+   "at": {"x": 1980.5, "z": 1745.4, "h": -1.2},
+   "if": ["done", "home=square"],
+   "say": [
+    {"id": "ss_barn.89", "char": "ss_avram", "text": "אני הנוסע ששכח. בא לפה כל יום שלישי, לבדוק שלא שכחתי עוד משהו."},
+    {"id": "ss_barn.90", "char": "ss_avram", "text": "ילד אחד שאל אותי מה זה מונה. הסברתי לו שעה. שלוש שמונים."},
+    {"id": "ss_barn.91", "char": "ss_avram", "text": "הבן שלי מתקשר עכשיו כל ערב. שואל איפה השארתי את המפתחות."}
+   ]
+  },
+  {
+   "id": "e_barn",
+   "npc": "ss_elazar",
+   "at": {"x": 1614.6, "z": 261.6, "h": -0.3},
+   "if": ["done", "home!=road"],
+   "say": [
+    {"id": "ss_barn.92", "char": "ss_elazar", "text": "מאתיים. כולן בפנים. אף אחת לא שאלה אם כבר מחר."},
+    {"id": "ss_barn.93", "char": "ss_elazar", "text": "הדלת מאחור פתוחה עכשיו. אין שם כלום. אני בודק כל בוקר.", "if": "home=square"}
+   ]
+  },
+  {"id": "t_barn", "code": "barn_taxi", "at": {"x": 1612, "z": 272.3, "h": 0}, "if": ["done", "home=barn"]},
+  {
+   "id": "a_barn",
+   "npc": "ss_arie",
+   "at": {"x": 1614.3, "z": 268.4, "h": -0.4},
+   "if": ["done", "home=barn"],
+   "hold": {"kind": "tintaxi"},
+   "say": [
+    {"id": "ss_barn.94", "char": "ss_arie", "text": "אני בא בימי שישי. יושב מאחור, מימין. לא נוסעים לשום מקום."},
+    {"id": "ss_barn.95", "char": "ss_arie", "text": "תרנגולת הטילה לי על המושב. רשמתי את זה כהכנסה."}
+   ]
+  }
+ ]
 }

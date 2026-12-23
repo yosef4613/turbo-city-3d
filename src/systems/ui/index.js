@@ -222,6 +222,9 @@ export default function create() {
   }
 
   // ===== שיחות (קבוצת שורות call מהסיפור, או phoneMessage עם app:'call') =====
+  // מתקשר בלי כרטיס משלו (צפורה, הדייג) מקבל את הכרטיס הכללי עם השם שלו; "לקוח" סתם — מי שאין לו שם
+  const named = (c) => !!c && (c.id !== 'client' || c.name !== (resolveChar('client') || {}).name);
+  const callerOf = (c, who) => (c && c.id !== 'yosef' ? c : !c && who && who !== 'client' ? { ...resolveChar('client'), name: String(who), short: String(who) } : null);
   function callLine(who, text, ms) {
     const c = resolveChar(who);
     const p = pose();
@@ -230,18 +233,18 @@ export default function create() {
       // שורה של יוסף בלי שיחה פתוחה — ממשיכה את השיחה האחרונה (זאב...), לא "לקוח" (R5-12)
       const recentRec = st.lastCaller && performance.now() - st.lastCaller.t < 30000 ? st.lastCaller : null;
       const recent = recentRec ? recentRec.c : null;
-      const caller = c && c.id !== 'yosef' ? c : !c && who && who !== 'client' ? { ...resolveChar('client'), name: String(who), short: String(who) } : recent || resolveChar('client');
+      const caller = callerOf(c, who) || recent || resolveChar('client');
       // ברכב בתנועה — דיבורית (כרטיס קטן; הטקסט בכתובית) כדי לא לכסות את מד המהירות ואת הכביש. ברכב עומד — בטלפון,
       // ואם מתחילים לנסוע באמצע השיחה היא עוברת לדיבורית (callToHands)
       const inCar = !!safe('player', 'vehicle') && !!p && Math.abs(p.kmh || 0) > 5;
       // הפתיחה: השיחה הראשונה של זאב בדיבורית, יוסף כבר הולך. והמשך של אותה שיחה (שורה שהגיעה אחרי הפסקה) — באותו מצב כמו קודם
-      const same = recentRec && (!c || c.id === 'yosef' || c.id === recentRec.c.id);
+      const same = recentRec && (!c ? !who || who === 'client' || who === recentRec.c.name : c.id === 'yosef' || c.id === recentRec.c.id);
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
       st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.cine || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
-    } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
-    if (st.call.caller && st.call.caller.id !== 'client') st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
+    } else if (!named(st.call.caller) && callerOf(c, who)) { st.call.caller = callerOf(c, who); if (st.call.hands) hud.setHandsfree(st.call.caller, nameOf(st.call.caller), (performance.now() - st.call.t0) / 1000); else phone.callName(st.call.caller, st.call.caller.name); }
+    if (named(st.call.caller)) st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
     clearTimeout(st.call.endT);
     if (!st.call.hands) phone.callLine(nameOf(who), text);
     st.call.endT = setTimeout(endCall, (ms || 3000) + 2200);
@@ -250,7 +253,7 @@ export default function create() {
     if (!st.call) return;
     const c = st.call;
     st.call = null;
-    if (c.caller && c.caller.id !== 'client') st.lastCaller = { c: c.caller, t: performance.now(), hands: c.hands };
+    if (named(c.caller)) st.lastCaller = { c: c.caller, t: performance.now(), hands: c.hands };
     clearTimeout(c.endT);
     hud.setHandsfree(null);
     if (!c.hands) phone.endCall(false, c.byPhone);
