@@ -18,6 +18,7 @@ import { FONT } from './brands.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
+import { buildPortQuay, inLiveYard, LIVE_YARD } from './portquay.js'; // הרציף, הנתיבים והערימה החיה (r5-port)
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
 const WHITE = '#F4F1EA', WARM = '#FFE2B0';
@@ -439,6 +440,7 @@ export function* buildLandmarksSteps(world, env) {
     for (const b of world.buildings || []) {
       if (b.style !== 'containers') continue;
       const ring = normRing(b.poly);
+      { const c = centroid(ring); if (inLiveYard(c[0], c[1])) continue; } // כאן עומדת הערימה החיה (systems/port)
       // הציר הארוך
       let A = ring[0], B = ring[1], D = ring[3] || ring[2];
       if (edgeLen(ring[0], ring[1]) < edgeLen(ring[1], ring[2])) { A = ring[1]; B = ring[2]; D = ring[0]; }
@@ -458,6 +460,7 @@ export function* buildLandmarksSteps(world, env) {
       for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
       env.addCollider({ minX, maxX, minZ, maxZ, h: tiers * 2.6, id: b.id, y0: env.H(minX, minZ) - 0.3, y1: env.H(minX, minZ) + tiers * 2.6 }, ring);
     }
+    { const S = LIVE_YARD.box; env.addCollider({ ...S, h: 2.6, id: 'port-stack', y0: 2.6, y1: 5.2 }, null); }
     // המכולות — בגאומטריית האריחים (סטטיות): בלי קריאת ציור משלהן (קודם InstancedMesh: קריאה + קריאה בצל, מכל העיר)
     for (const o of list) {
       const c = col(o.c);
@@ -510,6 +513,7 @@ export function* buildLandmarksSteps(world, env) {
         cranes++;
       }
     }
+    buildPortQuay(world, env, board, anim.cranes);
     done.add('port:' + cranes);
   }
   function crane(g, x, z, ux, uz, nx, nz, colr, y0) {
@@ -562,7 +566,15 @@ export function* buildLandmarksSteps(world, env) {
     const cr = { x, z, nx, nz, y0, H, gauge, q, ph: anim.cranes.length * 17.3, items: [pull.add(kT, I, null, 2, true), pull.add(kS, I, null, 2, true), pull.add(kC, I, null, 2, true)], k: anim.cranes.length, placed: false };
     anim.cranes.push(cr);
     PORT.cranes[cr.k] = { x, z, y0, st: null }; // systems/port מחבר לכאן את מצב העגורן
-    env.addCollider({ minX: Math.min(...legs.map((l) => l[0])) - 1, maxX: Math.max(...legs.map((l) => l[0])) + 1, minZ: Math.min(...legs.map((l) => l[2])) - 1, maxZ: Math.max(...legs.map((l) => l[2])) + 1, h: 4, id: 'crane', y0, y1: y0 + 4 }, null);
+    // כל רגל על בוגי משלה (גלגלי פלדה על המסילה), והתנגשות לכל רגל בנפרד — הולכים ונוסעים מתחת לעגורן
+    const ang = Math.atan2(uz, ux), dk = col('#33383C'), st = col('#8C9298');
+    for (const L of legs) {
+      g.box(L[0], y0 + 0.35, L[2], 4.4, 1.25, 0.95, ang, c, par);
+      for (const o of [-1.55, -0.55, 0.55, 1.55]) g.box(L[0] + ux * o, y0 - 0.22, L[2] + uz * o, 0.72, 0.5, 0.6, ang, dk, par, { topCol: st });
+      for (const o of [-2.35, 2.35]) g.box(L[0] + ux * o, y0 + 0.2, L[2] + uz * o, 0.3, 0.8, 0.8, ang, col('#F5B700'), par);
+      const ax = Math.abs(ux) * 2.5 + Math.abs(nx) * 0.75, az = Math.abs(uz) * 2.5 + Math.abs(nz) * 0.75;
+      env.addCollider({ minX: L[0] - ax, maxX: L[0] + ax, minZ: L[2] - az, maxZ: L[2] + az, h: 4, id: 'crane', y0: y0 - 0.3, y1: y0 + 4 }, null);
+    }
   }
 
   // ---------- בית החולים ----------

@@ -10,6 +10,7 @@ import { normRing, wall } from './buildings.js';
 import { FONT } from './brands.js';
 import { subtractTri, clipTri } from './roads.js';
 import { drain } from '../../shared/slice.js';
+import { LIVE_YARD, QUAY_LIFTS } from './portquay.js';
 
 const GRID = 24;
 const SURF = {
@@ -280,8 +281,11 @@ export function* buildAreasSteps(world, env) {
     } else if (a.kind === 'yard') {
       // r3-buildings-gfx: חצר המכולות — נתיבי נסיעה צהובים לאורך, וקווי משבצות לבנים לשורות המכולות (בשכבת הסימונים, בלי קריאות)
       const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
-      for (let t = ax.wlo + 6; t < ax.whi - 4; t += 24) { const A = P(ax.lo + 4, t), B = P(ax.hi - 4, t); stripe(mg, A[0], A[1], B[0], B[1], 0.22, yM, yellow); }
-      for (let s = ax.lo + 8; s < ax.hi - 8; s += 13) for (let t = ax.wlo + 9; t + 12 < ax.whi - 4; t += 24) { const A = P(s, t), B = P(s, t + 12); stripe(mg, A[0], A[1], B[0], B[1], 0.12, yM, white); }
+      // (r5-port) באזור הערימה החיה ולאורך נתיבי הגוררים — הסימונים של portquay.js במקום אלה
+      const live = a.id === 'port_yard' ? (p) => p[0] < 1218.5 || (p[0] < LIVE_YARD.x1 && p[1] < 2790) : () => false;
+      if (a.id === 'port_yard') { for (const [x, z0] of [[1242, 2790], [1266, 2564]]) stripe(mg, x, z0, x, 3036, 0.22, yM, yellow); }
+      else for (let t = ax.wlo + 6; t < ax.whi - 4; t += 24) { const A = P(ax.lo + 4, t), B = P(ax.hi - 4, t); stripe(mg, A[0], A[1], B[0], B[1], 0.22, yM, yellow); }
+      for (let s = ax.lo + 8; s < ax.hi - 8; s += 13) for (let t = ax.wlo + 9; t + 12 < ax.whi - 4; t += 24) { const A = P(s, t), B = P(s, t + 12); if (!live(A) && !live(B)) stripe(mg, A[0], A[1], B[0], B[1], 0.12, yM, white); }
     } else if (a.kind === 'apron') {
       const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
       for (let s = ax.lo + 30; s < ax.hi - 30; s += 60) { const A = P(s, ax.wlo + 4), B = P(s, ax.whi - 4); stripe(mg, A[0], A[1], B[0], B[1], 0.25, yM, yellow); }
@@ -388,6 +392,7 @@ export function surfaceLift(world) {
   };
   for (const a of world.areas || []) { const S = SURF[a.kind]; if (S && S.lift) add(a.poly, S.lift); }
   for (const b of world.blocks || []) if (BLOCK_SURF[b.district]) add(b.poly, 0.05);
+  for (const q of QUAY_LIFTS) add(q.poly, q.lift); // הרציף ודרכי הגוררים (portquay.js)
   // שבילי הפארקים והרחבות שלהם (parks/build.js: LOOK.lift, רחבה 0.13)
   try {
     const plan = planParks(world), ring = (c) => Array.from({ length: 20 }, (_, i) => [c.x + Math.cos((i / 20) * Math.PI * 2) * c.r, c.z + Math.sin((i / 20) * Math.PI * 2) * c.r]);

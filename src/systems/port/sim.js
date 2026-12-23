@@ -60,7 +60,7 @@ export function createPortSim(opts) {
   function split(u, i) {
     const b = u.boxes.splice(i, 1)[0];
     const c = Math.cos(u.h), s = Math.sin(u.h); // האורך: קדימה = (sin h, ‎−cos h); oz חיובי — לאחור
-    const n = { boxes: [b], x: u.x - s * b.oz, y: u.y, z: u.z + c * b.oz, h: u.h, held: null, stage: u.stage, dest: 'road', busy: true, t: u.t };
+    const n = { boxes: [b], x: u.x - s * b.oz, y: u.y, z: u.z + c * b.oz, h: u.h, held: null, stage: u.stage, dest: 'road', busy: true, t: u.t, tq: u.tq };
     b.oz = 0; b.u = n;
     S.units.add(n);
     return n;
@@ -82,7 +82,7 @@ export function createPortSim(opts) {
     for (let b = zone[0]; b <= zone[1]; b++) for (const c of S.cells[b]) {
       const h = c.us.length + c.rsv;
       if (h >= TIERS - 1 || c.lock) continue;
-      const sc = h + rnd() * 1.6;
+      const top = c.us[c.us.length - 1], sc = h + rnd() * 1.6 + (top && top.tq ? 2.5 : 0); // לא קוברים מכולה שירדה מהאונייה וממתינה ליציאה
       if (sc < bs) { bs = sc; best = c; }
     }
     return best;
@@ -95,7 +95,8 @@ export function createPortSim(opts) {
       const u = c.us[c.us.length - 1];
       if (u.busy || u.dest !== dest) continue;
       if (S.t - u.t < 4 && S.t > 60) continue;
-      if (u.t > bt) { bt = u.t; best = u; }
+      const sc = u.t + (u.tq ? 1e5 : 0); // מה שירד מהאונייה — קודם
+      if (sc > bt) { bt = sc; best = u; }
     }
     return best;
   }
@@ -172,6 +173,7 @@ export function createPortSim(opts) {
   const innerS = (R, z) => nearS(R, LANE_IN, z, R.L - 230, R.L);
   const railStop = B ? nearS(B, opts.rail.x - TRAILER_MID, opts.rail.z + RAIL_LANE, 200, B.L) : 0;
   const cross0 = B ? nearS(B, CROSS.x0 - 5, 3035.5, 300, 600) : 0, crossB0 = B ? nearS(B, CROSS.x1 + 5, 3031, 600, B.L) : 0;
+  const mergeB = B ? nearS(B, 1215, 2799, 900, B.L) : 0; // קו ההמתנה של מי שחוזר מהרכבת
   for (let i = 0; i < NTRACT; i++) S.tractors.push({ i, R: A, s: 20 + i * 47, v: 0, lat: 0, cargo: null, stop: null, x: 0, z: 0, h: 0, th: 0, tx: 0, tz: 0, wait: 0, col: i % 3, far: false });
   const _p = { x: 0, z: 0, h: 0 };
   function pose(t) {
@@ -206,7 +208,7 @@ export function createPortSim(opts) {
       for (let q = 0; q < 2; q++) { // הקבינה, וזנב הנגרר
         const ox = q ? o.x - Math.sin(o.th) * 12.4 : o.x, oz = q ? o.z + Math.cos(o.th) * 12.4 : o.z;
         const dx = ox - t.x, dz = oz - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx);
-        if (al > 0.5 && al < 30 && la < 2.3 + Math.max(0, dh) * 3) gap = Math.min(gap, al);
+        if (al > 0.5 && al < 30 && la < (onQuay(t) && ((o.lat > 0.2 && o.lat < 4.6) || (t.lat > 0.2 && t.lat < 4.6)) ? 3.6 : 2.3) + Math.max(0, dh) * 3) gap = Math.min(gap, al);
       }
     }
     const pl = opts.playerAt ? opts.playerAt() : null;
@@ -218,6 +220,11 @@ export function createPortSim(opts) {
       if (d > -1 && d < 26) { if (d > 0.6 || !opts.crossClear || opts.crossClear()) { if (d > 0.6 && opts.crossClear && !opts.crossClear()) vmax = Math.min(vmax, Math.max(0, (d - 0.5) * 0.6)); } else vmax = 0; }
     }
     // מיזוג לנתיב הפנימי: מי שחוזר מהרכבת נותן קדימות למי שמסתובב בלולאה הקצרה
+    // (רק אחד מהם בפינה בכל רגע: מי שכבר בתוכה ממשיך)
+    if (B) {
+      if (t.R === B && t.s > mergeB - 20 && t.s < mergeB) { let busy = false; for (const o of S.tractors) if (o.R === A && o.s > quayEnd - 12 && o.s < quayEnd + 42) busy = true; if (busy) vmax = Math.min(vmax, Math.max(0, (mergeB - 0.6 - t.s) * 0.6)); }
+      if (t.R === A && t.s > quayEnd - 14 && t.s < quayEnd + 0.5) { let busy = false; for (const o of S.tractors) if (o.R === B && o.s >= mergeB && o.s < mergeB + 44) busy = true; if (busy) vmax = Math.min(vmax, Math.max(0, (quayEnd - t.s) * 0.6)); }
+    }
     let latT = 0;
     if (t.stop) {
       const d = t.stop.s - t.s;
@@ -229,7 +236,7 @@ export function createPortSim(opts) {
     if (!t.stop && t.lat > 1 && t.v < 0.6) for (const o of S.tractors) {
       if (o === t || o.lat > 1 || Math.abs(o.x - LANE_PASS) > 1.5) continue;
       const back = t.z - o.z; // נוסעים דרומה: מי שמאחור — z קטן יותר
-      if (back > -13 && back < 4 + o.v * 3.2 && (o.v > 0.5 || Math.abs(back) < 13)) vmax = 0;
+      if (back > -14 && back < 12 + o.v * 5 && (o.v > 0.5 || back < 14)) { vmax = 0; break; }
     }
     // הצידה (נוסעים דרומה: ימין = מערב = לכיוון המים)
     if (t.lat !== latT) { const st = Math.min(1.5, 0.25 + t.v * 0.28) * dt; if (t.v > 0.15) t.lat = Math.abs(latT - t.lat) <= st ? latT : t.lat + Math.sign(latT - t.lat) * st; }

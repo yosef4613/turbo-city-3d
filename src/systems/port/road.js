@@ -108,6 +108,11 @@ export function createRoad(E, sim, opts) {
     return g;
   }
   // הכביש שאליו משתלבים (או שחוצים) פנוי?
+  function crossClear(hit, wait) { // חוצים את הנתיב הנגדי: רק מי שבנקודה עצמה או מגיע אליה. אחרי 12 שנ' — גם מול רכב שעומד רחוק יותר
+    const cs = hit.lane.cars;
+    if (cs) for (let i = 0; i < cs.length; i++) { const c = cs[i], d = hit.s - c.s, v = Math.max(0, c.v || 0); if (d > -6.5 - (v < 0.5 ? 0 : 1) && d < (wait > 12 ? 6.5 : 8) + v * 2.6) return false; }
+    return true;
+  }
   function laneClear(hit, back) {
     const cs = hit.lane.cars;
     if (cs) for (let i = 0; i < cs.length; i++) { const c = cs[i], d = hit.s - c.s; if (d > -16 && d < back + Math.max(0, c.v || 0) * 2.2) return false; }
@@ -136,7 +141,7 @@ export function createRoad(E, sim, opts) {
       }
       if (t.go > 0) { t.go -= dt; stop = t.s; }
       if (t.s < L.sMerge + 0.5 && !laneClear(L.out, 16)) stop = Math.min(stop, L.sMerge);
-      if (t.s < 6 && t.s < L.sLane && !laneClear(oppIn || (oppIn = E.nearestLane(GATE_IN.x - 1.8, GATE_IN.z, Math.PI, 14, ['road']) || L.out), 14)) stop = Math.min(stop, 3);
+      if (t.s < 6 && t.s < L.sLane && !crossClear(oppIn || (oppIn = E.nearestLane(GATE_IN.x - 1.8, GATE_IN.z, Math.PI, 14, ['road']) || L.out), t.wt || 0)) stop = Math.min(stop, 3);
     } else {
       if (t.cargo || (L.st && L.st.t >= 0 && L.st.truck === t) || (L.hide0 < 1e8 && t.w > 0)) stop = L.sStop;
       const here = t.s > L.sStop - 0.06 && t.v < 0.08;
@@ -162,6 +167,7 @@ export function createRoad(E, sim, opts) {
     // הכיוון: אמצע הרכב על המסלול — מיתר בין הסרנים
     const x = _p.x, z = _p.z; at(R, Math.max(0, t.s - 2.2), _p); const bx = _p.x, bz = _p.z; at(R, Math.min(R.L, t.s + 2.2), _p);
     t.x = x; t.z = z; if (Math.hypot(_p.x - bx, _p.z - bz) > 0.5) t.h = Math.atan2(_p.x - bx, -(_p.z - bz));
+    t.wt = t.v < 0.1 ? (t.wt || 0) + dt : 0;
     if (t.s >= R.L - 0.05) nextLeg(t);
   }
   let oppIn = null;
