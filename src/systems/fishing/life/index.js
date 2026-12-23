@@ -163,7 +163,7 @@ export function createLife(ctx) {
     if ((F('spots') || []).some((q) => q.water === 'pond')) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note });
     out.push({ id: 'nets', kind: 'nets', ...data.shifts.nets, name: 'מתלה הרשתות', sub: hoursText(data.shifts.nets) });
     // אחרי 'הדגים של המטבח' — דוכן לתרומה נוספת
-    if (stories && stories.done('fish_kitchen')) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, look: { coat: '#f4f2ea', shirt: '#f4f2ea', peot: true } });
+    if (stories && stories.done('fish_kitchen')) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', ...data.kitchen, r: 3.2, noClerk: true });
     return out;
   };
   // שולחן / ביתן שמכונה 86 כבר בנתה: {x, z, heading (‎+Z = הצד של השחקן), top}

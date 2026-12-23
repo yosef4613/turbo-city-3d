@@ -43,6 +43,9 @@ try {
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
     const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(async () => { for (let i = 0; i < 7; i++) { window.__TC3D.step(1); await new Promise((r) => setTimeout(r, 95)); } }); /* המעבר של המצלמה בחדר הוא לפי זמן אמיתי */ await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
     // לפתוח את הסיפור (המשימות שלפניו הושלמו), לעמוד 25 מ' מהמקום
+    // סיפור שנפתח בדגל כללי ('@g:…', למשל סיפורי הדיג — אחרי כמה תפיסות)
+    const flag = typeof s.start.if === 'string' && s.start.if.startsWith('@g:') ? s.start.if.slice(3) : null;
+    if (flag) await page.evaluate((f) => window.__TC3D.api('missions').setFlag(f, true), flag);
     const st0 = await page.evaluate(({ id, after }) => {
       const G = window.__TC3D, M = G.api('missions');
       G.step(20);
@@ -95,6 +98,7 @@ try {
           }
           G.step(30); return { a };
         }
+        if (a.type === 'fish_catch') { for (const [fid, water] of [['FS-LK-01', 'pond'], ['FS-SE-03', 'shore'], ['FS-SE-05', 'sea']]) G.api('fishing').land({ id: fid, name: fid, size: 1, len: 50, kg: 2.5, value: 50, keep: true }, { water }); G.step(60); return { a }; }
         if (a.need === 'foot') { if (P.vehicle()) P.exit(); G.step(50); return { a }; }
         if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid && V.get(a.needVid); if (v) { P.teleport(v.x + 1.4, v.z, v.heading); G.step(2); P.enter(a.needVid); G.step(120); } else G.step(20); return { a }; }
         if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }

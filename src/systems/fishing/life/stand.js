@@ -41,13 +41,14 @@ export function buildStand(S, def, o = {}) {
   if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); } // על שולחן / ביתן של מכונה 86 — השלט שלה
   const cool = cooler(); cool.position.set(-1.45, 0, 0.25); cool.rotation.y = 0.25; g.add(cool);
   const c = toWorld(S, 0.05, -0.68);
-  const men = createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
+  // במטבח אין מוכר: ר' ברוך עצמו עומד שם (world בקובץ הסיפור)
+  const men = def.noClerk ? null : createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
   return {
     group: g, men, parent: g,
     lift: o.top ? o.top - TRAY_Y : 0, // שולחן של מכונה 86 בגובה אחר
     from: { x: -1.45, y: 0.45, z: 0.25 }, to: { x: 0.2, y: o.top || TRAY_Y, z: 0 },
-    frame(night, t, cam) { men.frame(night, t, cam); },
-    dispose() { disposeTree(g); men.group.removeFromParent(); men.dispose(); },
+    frame(night, t, cam) { if (men) men.frame(night, t, cam); },
+    dispose() { disposeTree(g); if (men) { men.group.removeFromParent(); men.dispose(); } },
   };
 }
 
