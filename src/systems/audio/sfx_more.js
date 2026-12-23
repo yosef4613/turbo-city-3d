@@ -50,6 +50,18 @@ function brass(c, o, t, m, d, v) {
 }
 
 export const MORE_ONE = {
+  /* מגדל השעון (r4-fortress): צלצול קצר ורך בשעה עגולה — ארבעה צלילים יורדים ופעימה נמוכה אחת */
+  towerChime(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 2600, 0.5, o);
+    [64, 60, 62, 55].forEach((m, i) => bell(c, lp, t + i * 0.72, mtof(m), 0.10 * v, 2.2));
+    return bell(c, lp, t + 3.4, mtof(48), 0.15 * v, 3.6);
+  },
+  /* תקתוק המנגנון */
+  clockTick(c, o, t, p) {
+    noise(c, 'white', t, t + 0.05, env(c, filt(c, 'bandpass', 2100, 3, o), t, 0.001, 0.12 * V(p), 0.004, 0.02));
+    metal(c, o, t, 0.012 * V(p), 900, 2, 0.08);
+    return t + 0.12;
+  },
   /* ---------- הרכב ---------- */
   /* התנגשות חזקה: מכת גוף נמוכה, קריסת פח, ו(אם p.glass) זכוכית. p.v — עוצמה (≈ impulse/40) */
   crash(c, o, t, p) {
