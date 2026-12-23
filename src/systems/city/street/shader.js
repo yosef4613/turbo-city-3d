@@ -50,7 +50,7 @@ if (isRoad) {
     vec2 cid = vec2(floor(vFac.x / 46.0), floor(vFac.y / lw) + vPar.y * 7.0);
     float hs = h21(cid + 3.7), sl = fract(vFac.x / 46.0) * 46.0 - 6.0 - hs * 22.0, sL = 5.0 + 11.0 * fract(hs * 7.3);
     float sk = step(0.52, fract(hs * 13.1)) * smoothstep(0.0, 2.5, sl) * (1.0 - smoothstep(sL * 0.75, sL, sl));
-    if (sk > 0.0) base *= 1.0 - 0.45 * sk * (1.0 - smoothstep(0.07, 0.13, abs(abs(mod(vFac.y, lw) - lw * 0.5 + (hs - 0.5) * 0.7 + sl * 0.02) - 0.78))) * (0.6 + 0.8 * g0.a) * vis;
+    if (sk > 0.0) base *= 1.0 - 0.45 * sk * (1.0 - smoothstep(0.07, 0.13, abs(abs(mod(vFac.y, lw) - lw * 0.5 + (hs - 0.5) * 0.7 + sl * 0.02) - 0.78))) * (0.75 + 0.4 * g1.a) * vis;
     // מכסי ביוב (מרכז נתיב, אחד לכ-31 מ') — יצוק, טבעת ודוגמת פסים
     float mc = floor(vFac.x / 31.0), mh = h21(vec2(mc, vPar.y * 5.0 + roadW));
     vec2 mp = vec2(vFac.x - (mc + 0.2 + 0.6 * mh) * 31.0, vFac.y - lw * (floor(mh * 7.7 * vPar.y / 7.7) + 0.5) - 0.12);
