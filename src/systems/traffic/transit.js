@@ -593,6 +593,16 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     group.add(marina, marinaGlass, marinaFar);
     marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
   }
+  // סירת הכיבוי בהדגמה: שלושה סילונים (חרטום, גג, מגדל) — ברשת של השובל. [z מקומי, גובה, זווית מהחרטום, מהירות, זווית מעל האופק]
+  const JET = [[-11, 5, -0.62, 23, 0.86], [-3.7, 8.1, 0.75, 19, 0.95], [6.6, 6.4, 2.45, 20, 0.9]];
+  function feedJets(cp) {
+    for (let i = 0; i < ships.length; i++) {
+      const sh = ships[i];
+      if (!(sh.jet > 0.02) || (cp && Math.abs(sh.x - cp.x) + Math.abs(sh.z - cp.z) > 1800)) continue;
+      const sx = Math.sin(sh.h), sz = -Math.cos(sh.h);
+      for (let j = 0; j < JET.length; j++) { const q = JET[j]; wakes.jet(j, sh.x - sx * q[0], q[1], sh.z - sz * q[0], sh.h + q[2], q[3] * (0.35 + 0.65 * sh.jet), q[4], Math.min(1, sh.jet * 1.5)); }
+    }
+  }
   // ---------- השובל ----------
   let wakes = null, lastNow = 0;
   function feedWakes() {
@@ -727,7 +737,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       uTime.value = E.now();
       placeFar();
       if (port) { try { let c = null; try { c = ctx.api('render').camera(); } catch { /* */ } port.frame(c, a, real, night); } catch (e) { portFail(e); } }
-      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
+      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { feedJets(cp); wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
       if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
     },
     busAcc: (a, v, v0, p) => (a.haul ? (port ? port.haulAcc(a, v, v0, p) : 1e9) : busAcc(a, v, v0, p)),
