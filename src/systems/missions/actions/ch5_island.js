@@ -251,7 +251,7 @@ function windowTex(kind) {
     for (let i = 0; i < 6; i++) { g.fillRect(30 + i * 14, 42 + (i % 3) * 4, 8, 18 - (i % 3) * 4); g.fillRect(32 + i * 14, 84, 7, 16); }
     g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(150, 0, 80, 176);
   }
-  g.fillStyle = '#e9eef0'; g.fillRect(124, 0, 7, 176); g.fillRect(0, 84, 256, 6);
+  g.fillStyle = '#e9eef0'; g.fillRect(82, 0, 6, 176); g.fillRect(168, 0, 6, 176); // שלוש כנפיים, בלי פס רוחב (הבעלים: בלי חלונות בצורת צלב)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
