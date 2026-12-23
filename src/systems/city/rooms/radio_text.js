@@ -272,5 +272,6 @@ export const DESK = {
 };
 export const SIGNS = { onAir: 'בשידור', now: 'עכשיו בשידור', idle: 'האולפן פנוי', idleSub: 'מרדכי מסדר דפים', away: 'שידור חוץ', tag: 'התחנה שנוסעת איתכם', freq: '101.7 FM' };
 export const TICKER_IDLE = 'ברוכים הבאים ל"קול טורבו" · 101.7 · סעו לאט, חייכו מהר · עמדת ההקלטה פתוחה לכל מי שרוצה לברך';
+export const TICKER_TUNE = 'הרדיו על תחנה אחרת · לשמוע את קול טורבו: בורר התחנות בספרייה';
 /* מה כתוב על המסך לפי סוג השידור (nowPlaying().kind) */
 export const KINDS = { podcast: 'פודקאסט', segment: 'פינה', show: 'תוכנית', song: 'שיר', news: 'מבזק חדשות', ad: 'פרסומת', host: 'מרדכי', mission: 'מרדכי בשידור', live: 'שידור חי' };
