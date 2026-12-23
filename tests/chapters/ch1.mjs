@@ -54,6 +54,8 @@ const net = createRoadNet(world.roads);
 const POI = new Map((world.poi || []).map((p) => [p.id, p]));
 const STORY = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_ch1.json'), 'utf8'));
 const DEF = new Map(STORY.missions.map((m) => [m.id, m]));
+const VOICED = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/voices/index.json'), 'utf8'))));
+const ROAD = /^m\d\d\.r\d+$/; // שיחות הדרך (data/story/road.json) — לפי מקום ולפי מה שקורה, לא בסדר קבוע
 
 // מה מצופה מכל משימה (מ-missions_ch1.json + TURBO3D_STORY): פרס, פתיחות, דגלים, הבאה ו-delay
 const SPEC = {
@@ -94,7 +96,8 @@ function expectedLines(m) {
     add(s.stuckSay, 'scene', true);
     add(s.strap && s.strap.say, 'scene', true);
     add(s.say, 'scene');
-    for (const q of s.sayAt || []) add(q.say, 'scene', true); // לפי מקום בדרך
+    for (const q of s.sayAt || []) add(q.say || q, 'scene', true); // לפי מקום בדרך
+    add(s.bye, 'scene', true); // פרידה שלא עוצרת את השחקן
     add(s.onPickup, 'scene');
     add(s.onHalfTime, 'scene', true);
     add(s.onMid, 'scene', true);
@@ -103,6 +106,7 @@ function expectedLines(m) {
   }
   add(m.outro, 'scene'); // שיחת הסיום — עכשיו שלב (<id>.out)
   for (const a of m.done || []) if (a.lines) add({ kind: a.do, lines: a.lines }, a.do);
+  for (const e of seq) if (!VOICED.has(e.id)) e.opt = true; // עוד לא הוקלטה: כתובית בלבד, בלי voice-start
   return seq.filter((e) => e.id.startsWith(m.id + '.')); // שורות של בן הלוויה (comp.*) אינן שורות המשימה
 }
 
@@ -205,7 +209,7 @@ async function checkStepTarget(s) {
 function linesByAttempt(rec, id) {
   const marks = rec.log.filter((e) => e.type === 'mission:started' && e.p.id === id).map((e) => e.tick);
   const items = [];
-  for (const e of rec.log) if (e.type === 'audio:voice-start' && e.p.lineId && e.p.lineId.startsWith(id + '.')) items.push({ tick: e.tick, id: e.p.lineId, src: 'voice' });
+  for (const e of rec.log) if (e.type === 'audio:voice-start' && e.p.lineId && e.p.lineId.startsWith(id + '.')) if (!ROAD.test(e.p.lineId)) items.push({ tick: e.tick, id: e.p.lineId, src: 'voice' });
   for (const m of rec.msgs) if (m.lineId && m.lineId.startsWith(id + '.') && m.app === 'messages') items.push({ tick: m.tick, id: m.lineId, src: 'msg' });
   items.sort((a, b) => a.tick - b.tick);
   const att = marks.map(() => []);
