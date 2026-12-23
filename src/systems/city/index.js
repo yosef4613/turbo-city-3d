@@ -113,6 +113,7 @@ export default function create() {
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
+  let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
   let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
@@ -401,6 +402,8 @@ export default function create() {
     skytower: () => (lm && lm.skytower) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
+    /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
+    civicDoors: () => civicDoors,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1159,6 +1162,7 @@ export default function create() {
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
@@ -1260,6 +1264,7 @@ export default function create() {
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
       if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
+      if (civicDoors && cp) civicDoors.see(cp.x, cp.z);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
