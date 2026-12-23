@@ -11,7 +11,7 @@ const DRIVERS = [
   { name: 'מחשב חלש, 15 פריימים בשנייה', every: 4, lag: 20, dead: 0.08 },
   { name: 'נהג לא מדויק', every: 4, lag: 28, dead: 0.2 },
 ];
-const s = await serve(opt('dist', 'dist'), 0);
+const s = await serve(opt('dist', process.env.TC3D_DIST || 'dist'), 0);
 const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0;
 for (const d of DRIVERS) {
