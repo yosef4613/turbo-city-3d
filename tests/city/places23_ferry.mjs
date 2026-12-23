@@ -9,7 +9,7 @@ const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0),
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } }); page.setDefaultTimeout(200000); const errs = [];
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || (m.type() === 'warning' && /חדרים|\[rooms\]/.test(t))) errs.push(t); }); page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=10'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
+  await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=10&ferryhall'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
   const r = await page.evaluate(async () => {
     const T = window.__TC3D, RM = T.api('city').rooms(), E = T.api('economy'), money = () => E.money(), abs = () => { const c = T.state(); return c.day * 1440 + c.tod * 60; }, o = {}, act = (id) => { const a = RM.actions().find((q) => q.id === id); RM.walkTo(a.x, a.z, 0, a.storey); T.stepOnly(3); const n = RM.near(); RM.run(id); T.stepOnly(3); return n && (n.id || n); }, tickets = () => T.events(400).filter((e) => (e.type || e[0]) === 'ferry:ticket').length;
     o.has = [RM.has('ferry'), RM.has('ferry_isle')]; E.add(500, 'test');

@@ -3,7 +3,7 @@ import { m } from './kit_mat.js';
 import { FONT } from './kit_signs.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
 import FERRYB from '../../../../quarry/brands/data/city_2.js';
-import { FARE, SIDES, hm, sailings, ticketOf } from './ferry_link.js';
+import { FARE, LINK, SIDES, hm, sailings, ticketOf } from './ferry_link.js';
 
 export const C = { navy: '#12314f', deep: '#05162c', copper: '#ad6e48', cream: '#f3e3c7', sea: '#2f86a6', orange: '#e8662e', rope: '#cdb487' };
 export const NAVY = m('flat', C.navy, { gloss: 0.5 }), WHITE = m('flat', '#f5f3ec', { gloss: 0.4 }), COP = m('metal', '#c98a5a', { gloss: 0.9 }), ORG = m('flat', C.orange, { gloss: 0.5 }), ROPE = m('fabric', C.rope), STEEL = m('metal', '#c3c9ce', { gloss: 0.7 }), BLK = m('flat', '#16191d', { gloss: 0.4 }), LAMP = m('flat', '#fff0cc', { glow: 1 }), TEAK = m('wood', '#a87546'), DECK = m('wood', '#8f8468'), GLS = m('flat', '#27465a', { gloss: 0.95 });
@@ -13,6 +13,7 @@ export const logo = (g, w, h) => { g.fillStyle = '#021833'; g.fillRect(0, 0, w, 
 /** לוח ההפלגות מהצד הזה */
 export const sailBoard = (from) => (g, w, h, t, R) => {
   g.fillStyle = '#0a1622'; g.fillRect(0, 0, w, h); g.fillStyle = C.navy; g.fillRect(0, 0, w, h * 0.19); T(g, 'הפלגות אל ' + SIDES[SIDES[from].to].name, w * 0.97, h * 0.1, h * 0.105, C.cream, { align: 'right', max: w * 0.7 }); T(g, hm(R.tod() * 60), w * 0.03, h * 0.1, h * 0.105, '#ffc04a', { align: 'left' });
+  if (!LINK.on && !R.ctx.test) { T(g, 'השירות נפתח בקרוב', w / 2, h * 0.5, h * 0.15, '#ffc04a', { max: w * 0.9 }); T(g, 'בינתיים עוברים לעיר בגשר', w / 2, h * 0.7, h * 0.09, '#f6efdc', { max: w * 0.9 }); return; }
   sailings(from, R.tod()).forEach((s, i) => { const y = h * (0.29 + i * 0.145); g.fillStyle = i % 2 ? '#0f1f2e' : '#142a3c'; g.fillRect(0, y - h * 0.068, w, h * 0.136); T(g, hm(s.min), w * 0.94, y, h * 0.1, '#f6efdc', { align: 'right' }); T(g, i ? 'בזמן' : s.eta <= 12 ? 'עולים' : 'הבאה', w * 0.52, y, h * 0.085, i ? '#9fc3d6' : '#7fe08a'); T(g, 'בעוד ' + (s.eta < 60 ? s.eta + ' דק׳' : Math.floor(s.eta / 60) + ':' + String(s.eta % 60).padStart(2, '0') + ' שע׳'), w * 0.05, y, h * 0.085, '#ffc04a', { align: 'left' }); });
   const K = ticketOf(R.ctx); g.fillStyle = K ? '#1f5a3a' : '#33200f'; g.fillRect(0, h * 0.87, w, h * 0.13); T(g, K ? `יש כרטיס: ${SIDES[K.from].name} ← ${SIDES[K.to].name}` : `כרטיס ברגל ₪${FARE} · 00:30–05:30 לא מפליגים`, w / 2, h * 0.937, h * 0.07, K ? '#d8ffe0' : '#ffd9a0', { max: w * 0.95 });
 };
