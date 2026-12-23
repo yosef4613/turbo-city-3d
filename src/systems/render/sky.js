@@ -288,16 +288,16 @@ export function createSky() {
   // r4-low: חצי פאה כל 3 פריימים (היה פאה שלמה — ‎147 אלף פיקסלים של השיידר המלא כל פריים שלישי): חצי מהעבודה, וחצי
   // מהקפיצה. הקובייה מתחדשת כל 36 פריימים (~0.8 שנ') — העננים זזים בזמן הזה פחות מטקסל. ‏half: 0/1 — חצי, אחרת הכול
   const CACHE = { size: 384, every: 3 };
-  let cache = null; // { rt, cam, face, tick, half }
+  let cache = null; // { rt, cam, face, tick, half, size }
   function bakeFace(renderer, f, half = -1) {
     const cam = cache.cam;
     if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
     const rt = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
-    const H = CACHE.size / 2;
-    if (half >= 0) { cache.rt.scissorTest = true; cache.rt.scissor.set(0, half * H, CACHE.size, H); }
+    const N = cache.size, H = N / 2;
+    if (half >= 0) { cache.rt.scissorTest = true; cache.rt.scissor.set(0, half * H, N, H); }
     renderer.setRenderTarget(cache.rt, f, 0);
     renderer.render(bakeScene, cam.children[f]);
-    if (half >= 0) { cache.rt.scissorTest = false; cache.rt.scissor.set(0, 0, CACHE.size, CACHE.size); }
+    if (half >= 0) { cache.rt.scissorTest = false; cache.rt.scissor.set(0, 0, N, N); }
     renderer.setRenderTarget(rt, face, mip);
   }
   return {
@@ -306,8 +306,9 @@ export function createSky() {
     uniforms: U,
     // low (r6-gpu, ‏HD 620): עננים ב-3 אוקטבות — רבע מחישוב הרעש בכל פיקסל של שמיים (בגבעות ~חצי מסך)
     // low: השמיים הזולים (on) או המלאים; restored — אחרי שחזור הקשר (הקובייה הישנה כבר לא קיימת)
-    setCache(renderer, on, restored = false) {
-      if (cache && (!on || restored)) {
+    // size — גודל הפאה: ‏384 ב-low, ‏512 ב-medium/high (r4-fast2x)
+    setCache(renderer, on, restored = false, size = CACHE.size) {
+      if (cache && (!on || restored || cache.size !== size)) {
         bakeScene.remove(cache.cam);
         if (!restored) cache.rt.dispose();
         cache = null;
@@ -315,10 +316,10 @@ export function createSky() {
         mesh.material = fullMat;
       }
       if (on && !cache && renderer) {
-        const rt = new THREE.WebGLCubeRenderTarget(CACHE.size, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false });
+        const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false });
         const cam = new THREE.CubeCamera(1, 1000, rt);
         bakeScene.add(cam);
-        cache = { rt, cam, face: 0, tick: 0, half: 0 };
+        cache = { rt, cam, face: 0, tick: 0, half: 0, size };
         U.uSkyCube.value = rt.texture;
         for (let f = 0; f < 6; f++) bakeFace(renderer, f);
         mesh.material = cheapMat;

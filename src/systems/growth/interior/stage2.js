@@ -9,7 +9,7 @@
 // הצירים: x לאורך החזית — באותו כיוון כמו u של מסגרת החוץ (frames.js; כשהחזית צפונה: מזרחה). שימו לב: כשעומדים בפנים ומסתכלים פנימה, x חיובי בצד שמאל; מרכז הקיר לרחוב של המוסך הישן = 0, z פנימה. המוסך הישן: x ‎-10.8..10.8, z 0.25..17.6. האולם: x 13.6..28.6, z 0.6..18.4.
 import { FACE } from './kit.js';
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) {
   const museum = !!opt.museum;
   K.outside(9, -10, 140);
   // ===== המוסך הישן, משופץ =====
@@ -64,10 +64,12 @@ export async function build(K, opt = {}) {
   }, 2);
   K.part('reception');
 
+  yield;
   // ===== המעבר המקורה אל האולם (x 10.8..13.6, z 5..9) =====
   K.room(X1, 5, 13.6, 9, 3.2, { wall: '#eef1f3', floor: '#8a9196', ceil: '#e6e8ea', both: true, outer: '#d0d4d8', doors: [{ side: 'left', a: 5, b: 9, h: 3.2 }, { side: 'right', a: 5, b: 9, h: 3.2 }] });
   K.lamp(12.2, 3.15, 7, 0.25, 1.4, '#f6fbff', 0, 8);
 
+  yield;
   // ===== האולם החדש (GHALL): 3 תאים תחת גג שקוף + 3 חדרים מאחור =====
   const AX0 = 13.6, AX1 = 28.6, AZ0 = 0.6, AZB = 11.2, AZ1 = 18.4, RY = 4.6, RH = 4.4, bw = (AX1 - AX0) / 3;
   K.flat(AX0, AZ0, AX1, AZB, 0, '#9a9fa3', true);
@@ -102,6 +104,7 @@ export async function build(K, opt = {}) {
   for (let i = 0; i < 8; i++) K.box(b3 + 0.5, 0.02 + (i % 2) * 0.02, bz + 2.6 + i * 0.12, 0.08, 0.1, 0.04, '#7d858d', { metal: true }); // שרשרת
   K.part('bays3');
 
+  yield;
   // ===== שלושת החדרים מאחור (GHALL: ROOMS) =====
   const ROOMS = [['מחסן חלקים', '#c9a24a'], ['תא צבע', '#3f8f5a'], ['חישוקים וצמיגים', '#9aa4ad']];
   ROOMS.forEach(([name, c], i) => {

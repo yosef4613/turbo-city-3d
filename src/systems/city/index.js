@@ -206,7 +206,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
-      c.detail = null; c.pg = null; c.pj = 0; c.pb = null;
+      c.detail = null; c.dc = null; c.pg = null; c.pj = 0; c.pb = null;
     }
     dsize = sz;
   }
