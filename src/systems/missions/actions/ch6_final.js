@@ -255,14 +255,13 @@ function raceStage(k) {
     enter() {
       keepNight(E);
       if (!st.course || !setCourse()) return; // אין מסלול — המירוץ הרגיל של ה-handler
-      crowd = k.crowd(130);
-      const br = line.bridges(E); S.bridge0 = br[0] ? br[0][0] : 380;
-      layout();
+      S.jobs = [() => { crowd = k.crowd(130); }, () => { const br = line.bridges(E); S.bridge0 = br[0] ? br[0][0] : 380; }, layout];
       S.ok = true;
       E.stepChanged(M);
     },
     tick(dt) {
       if (!S.ok) return undefined;
+      if (S.jobs.length) { S.jobs.shift()(); return 'hold'; }
       const p = E.pos();
       if (st.phase === 'gather') {
         decor(dt);
@@ -358,13 +357,14 @@ function cliffStage(k) {
   const { E, s, V, P, N } = k, U = E.api('ui');
   const S = { mode: 'dark', t: 0, at: 0, pv: null };
   let crowd = null;
+  const jobs = []; // בנייה כבדה — אחת בכל צעד, כשהמסך שחור
   const R = (r, f) => rel(CLIFF, r, f);
   function stand() {
     if (E.pos().vid) P.exit(true);
     P.teleport(CLIFF.x, CLIFF.z, CLIFF.h);
     if (S.pv && V.get(S.pv)) V.teleport(S.pv, { x: 238, z: 2054.6, heading: -Math.PI / 2 + 0.25 });
-    for (const [id, [r, f]] of Object.entries(CAST)) { const p = R(r, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(CLIFF.x - p.x, CLIFF.z - p.z) }); }
-    crowd = cliffSet(k); crowd.face = CLIFF; crowd.cheer = 1;
+    for (const [id, [r, f]] of Object.entries(CAST)) jobs.push(() => { const p = R(r, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(CLIFF.x - p.x, CLIFF.z - p.z) }); });
+    jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = CLIFF; crowd.cheer = 1; });
   }
   function talk() {
     const y = k.ground(CLIFF.x, CLIFF.z), c = (r, f, h, r2, f2, h2, fov) => { const a = R(r, f), b = R(r2, f2); return { x: a.x, y: y + h, z: a.z, lx: b.x, ly: y + h2, lz: b.z, fov }; };
@@ -385,6 +385,7 @@ function cliffStage(k) {
     tick(dt) {
       S.t += dt;
       if (S.mode === 'dark' && S.t > 0.6) { S.mode = 'set'; S.at = S.t; stand(); }
+      else if (S.mode === 'set' && jobs.length) jobs.shift()();
       else if (S.mode === 'set' && S.t > S.at + 0.5) { S.mode = 'talk'; U.fade(false, 700); talk(); }
       return S.mode === 'done' ? 'done' : 'hold';
     },
@@ -398,14 +399,16 @@ function cliffStage(k) {
 function lightStage(k) {
   const { E, st, s, N } = k;
   const S = { mode: 'walk', t: 0 };
+  const jobs = [];
   let L = null, hold = null, crowd = null, fin = null, credits = null, fw = null;
   function build() {
     L = lighthouseRoom(k);
     L.gear(true); L.lever(0); L.spin(0); L.lamp(true); L.prints(false); L.wind(0.15);
-    crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3;
-    for (const [id, [r, f]] of Object.entries(CAST)) { if (id === 'shabtai') continue; const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); }
-    k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) }); // מחכה בפנים, ליד הידית — לא בדרך אליה
-    fw = createFireworks(k); fw.warm(); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
+    // שבתאי מחכה בפנים, ליד הידית — לא בדרך אליה. כל השאר נבנה דבר אחד בצעד
+    k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) });
+    jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
+    for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
+    jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
     hold = k.holdF({ at: L.A.standLever, r: 1.7, sec: 4.6, label: 'משוך את הידית לאט', pose: 'pull', onProgress(q) { L.lever(ease(q)); L.spin(q * q * 1.5); if (q > (S.creak || 0)) { S.creak = q + 0.24; k.sound('creak'); } }, onDone: ignite });
   }
   function ignite() {
@@ -421,6 +424,7 @@ function lightStage(k) {
       S.t += dt;
       const p = E.pos();
       if (!L) { if (D(p, TOWER) < 150) build(); return 'hold'; }
+      if (jobs.length) jobs.shift()();
       st.req = p.vid && D(p, TOWER) < 45 ? { foot: true } : null;
       if (S.mode === 'walk') {
         if (L.inside() && !S.in) { S.in = true; k.look('shabtai', { x: p.x, y: L.F + 1.6, z: p.z }); }
@@ -429,12 +433,12 @@ function lightStage(k) {
         if (hold.on && !S.camOn) { S.camOn = true; k.cam({ ...L.shot('lever'), sec: 9, hold: true }); }
       } else if (S.mode === 'spin') {
         if (S.t > 1.6 && !S.lamp) { S.lamp = true; k.cam({ ...L.shot('wide'), sec: 4, hold: true }); L.spin(4.5); L.headlights(1); k.sound('swell'); }
-        if (S.t > 3.2) { S.mode = 'finale'; keepNight(E, 3); fin = finale(k, { L, crowd, cliff: CLIFF, lines: s.lines, credits: CREDITS_AT_M30, fw }); }
+        if (S.t > 3.2 && !jobs.length) { S.mode = 'finale'; keepNight(E, 3); fin = finale(k, { L, crowd, cliff: CLIFF, lines: s.lines, credits: CREDITS_AT_M30, fw }); }
       } else {
         if ((S.live = (S.live || 0) + dt) > 5) { S.live = 0; k.alive(); }
         const over = fin.tick(dt);
         if (S.mode === 'finale' && over) { if (CREDITS_AT_M30) { S.mode = 'credits'; credits = playCredits(E, { onDone: () => { S.credDone = true; } }); } else S.mode = 'out'; }
-        if (S.mode === 'credits' && S.credDone) S.mode = 'out';
+        if (S.mode === 'credits') { credits.tick(); if (S.credDone) S.mode = 'out'; }
         if (S.mode === 'out') return 'done'; // exit מחזיר את יוסף, המצלמה והשליטה
       }
       return 'hold';
