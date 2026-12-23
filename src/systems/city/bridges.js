@@ -457,6 +457,7 @@ function railing(q, g, env, type) {
     const a = S[i], b = S[i + 1];
     const elev = up(a) || up(b);
     if (!elev && !hwy && type !== 'quay') continue;
+    const railAt = (j, sd) => j >= 0 && j + 1 < S.length && (type === 'quay' ? up(S[j], sd) || up(S[j + 1], sd) : up(S[j]) || up(S[j + 1]));
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     for (const sd of [-1, 1]) {
       const el = type === 'quay' ? up(a, sd) || up(b, sd) : elev;
@@ -485,6 +486,8 @@ function railing(q, g, env, type) {
         env.addCollider({
           minX: Math.min(x0, x1) - RAIL_T, maxX: Math.max(x0, x1) + RAIL_T, minZ: Math.min(z0, z1) - RAIL_T, maxZ: Math.max(z0, z1) + RAIL_T,
           h: y1 - gm, id: `rail:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(d0, d1) - 0.45, y1, rail: true,
+          // קו המעקה עצמו (לרכבים — vehicles/railPoly): קצוות, חצי עובי, והאם הקצה פתוח (1) או ממשיך לקטע הבא (0)
+          seg: [x0, z0, x1, z1, RAIL_T, k > 0 || railAt(i - 1, sd) ? 0 : 1, k + 1 < n || railAt(i + 1, sd) ? 0 : 1],
         }, null);
       }
     }

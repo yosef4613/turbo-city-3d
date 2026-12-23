@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // תחושת הנהיגה — בדיקות מספריות עם יעדים כתובים (סבב 4, משוב הבעלים: "הרווח לא עוצר מספיק — הרכב ממשיך לנסוע").
 // רץ ב-Node בלי דפדפן (שניות): אותו physics.js, רכב אחד על קרקע שטוחה (tests/vehicles/sim.mjs), נהג 'player'.
-// לכל 19 דגמי הכביש (+ 3 הסירות — שפיות): בלם יד 100→0, בלם (S) 100→0, גלישה מ-50 קמ"ש בלי גז, בלם → רוורס,
+// לכל דגמי הכביש (+ 3 הסירות — שפיות): בלם יד 100→0, בלם (S) 100→0, גלישה מ-50 קמ"ש בלי גז, בלם → רוורס,
 // רדיוס סיבוב, סלאלום, היגוי מלא ב-60, דריפט מבוקר (כמו שחקן במקלדת), בלם יד + הגה עד עצירה, קפיצה ונחיתה.
 // שימוש: node tests/vehicles/handling.mjs [--table]   (TC3D_PHYSICS=<קובץ> — להשוואה מול גרסה אחרת של physics.js)
 import { makeCar, set, step, kmh, upY, LAND, BOAT, accelTo, stopFrom, flatGround, deckY, pitchOf, DT } from './sim.mjs';
@@ -17,38 +17,49 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const deg = (r) => (r * 180) / Math.PI;
 const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : String(x));
 
-// קבוצות: כבדים (אוטובוס/משאית/כבאית — vmax נמוך, בדיקות מ-80), כבדים־בינוניים (אמבולנס, גרר, הטנדר הישן), מכוניות־על, רגילים
-const BIG = new Set(['bus', 'truck', 'firetruck']);
-const HEAVY = new Set(['ambulance', 'tow', 'oldpickup']); // כבדים־בינוניים, והטנדר הישן (צמיגים ובלמים ישנים)
-const SPORTY = new Set(['sport', 'wedge', 'comet']);
-const grp = (t) => (BIG.has(t) ? 'big' : HEAVY.has(t) ? 'heavy' : SPORTY.has(t) ? 'sporty' : 'car');
+// קבוצות (לפי המפרט, כדי שדגם חדש ייכנס לבד): כבדים (אוטובוס/משאית — vmax נמוך, בדיקות מ-80), כבדים־בינוניים (אמבולנס, גרר,
+// מסחריות, הטנדר הישן — צמיגים ובלמים חלשים יותר), מכוניות־על, דו־גלגלי/טרקטורון, רגילים.
+// r4 (ביקורת): הרשימות היו של 19 הדגמים הראשונים — 70 הדגמים נבדקו מול יעדים לא שלהם, והבדיקה קרסה בקטנוע (לא מגיע ל-100)
+const grp = (t) => {
+  const i = mkInfo(t), k = i.vmax * 3.6;
+  if (i.form) return k < 30 ? 'cycle' : k < 80 ? 'slow' : 'moto';
+  if ((i.kind === 'bus' || i.kind === 'truck') && k < 120) return 'big';
+  if (i.kind === 'truck' || i.mass > 3000 || i.mu <= 1.02) return 'heavy';
+  if (i.mu >= 1.28) return 'sporty';
+  return 'car';
+};
+const SPEED = { car: 100, sporty: 100, heavy: 100, big: 80, moto: 100, slow: 45, cycle: 18 }; // קמ"ש — ממנה בולמים ובה הסלאלום (כבדים: 70)
+const SLALOM = { ...SPEED, big: 70 };
+// בדיקות המהירות הבינונית (גלישה, הגה מלא, דריפט, קפיצה) — מה שהדגם מגיע אליו
+const cap = (t, k) => Math.min(k, Math.round(mkInfo(t).vmax * 3.6 * 0.8));
+const turnOf = (t) => mkInfo(t).wb; // רדיוס הסיבוב תלוי בבסיס הגלגלים (לימוזינה, מיקרו)
 
 // ---- היעדים (מטרים, שניות, מעלות) ----
 const T = {
   // בלם יד בקו ישר: "100→0 בתוך ~35–40 מ'" לרכב רגיל; מכוניות־על (יותר אחיזה) קצר יותר; כבדים — מ-80 קמ"ש
-  hb: { car: [33, 41], sporty: [28, 35], heavy: [36, 46], big: [24, 34] },
+  hb: { car: [33, 41], sporty: [28, 35], heavy: [36, 46], big: [24, 34], moto: [30, 37], slow: [6, 9], cycle: [0.8, 2] },
   // בלם רגיל (ABS): חזק מבלם היד
-  brk: { car: [28, 36], sporty: [26, 32], heavy: [34, 43], big: [22, 31] },
+  brk: { car: [28, 36], sporty: [26, 32], heavy: [34, 43], big: [22, 31], moto: [26, 32], slow: [5.5, 8], cycle: [0.8, 2] },
   // גלישה מ-50 קמ"ש בלי גז ובלי בלם — עד עצירה מלאה (בלי "רחיפה")
-  coast: { car: [4.5, 9, 60], sporty: [4.5, 8.5, 55], heavy: [6, 12, 80], big: [6, 12, 80] },
-  // רדיוס סיבוב ב-15 קמ"ש
-  turn: { car: [3.6, 5.4], sporty: [3.6, 5.2], heavy: [4.5, 7], big: [5.5, 9] },
+  coast: { car: [4.5, 9, 60], sporty: [4.5, 8.5, 55], heavy: [6, 12, 80], big: [6, 12, 80], moto: [4.5, 9, 60], slow: [4.5, 9, 60], cycle: [1.5, 4, 10] },
+  // רדיוס סיבוב ב-15 קמ"ש, ביחס לבסיס הגלגלים (מיקרו 1.9 מ' ולימוזינה 6.2 מ' — לא אותו מספר במטרים)
+  turn: { car: [1.5, 1.75], long: [1.2, 1.75], two: [1.55, 2] },
 };
 
 const rows = [];
 for (const t of LAND) {
   const g = grp(t);
-  const sp = g === 'big' ? 80 : 100;
+  const sp = SPEED[g];
   const r = { t, g, big: makeCar(t).ph.big };
   // 1) בלם יד בקו ישר
   { const v = makeCar(t); r.hb = stopFrom(v, sp, { handbrake: 1 }); }
   // 2) בלם רגיל (S)
   { const v = makeCar(t); r.brk = stopFrom(v, sp, { brake: 1 }); }
   // 3) גלישה מ-50 קמ"ש
-  { const v = makeCar(t); accelTo(v, 50); set(v, {}); const z0 = v.p.z; let n = 0; for (; n < 60 * 60; n++) { step(v); if (Math.abs(v.speed) < 0.15 && v.vel.length() < 0.2) break; } r.coast = { t: n * DT, d: Math.abs(v.p.z - z0) }; }
+  { const v = makeCar(t); accelTo(v, cap(t, 50)); set(v, {}); const z0 = v.p.z; let n = 0; for (; n < 60 * 60; n++) { step(v); if (Math.abs(v.speed) < 0.15 && v.vel.length() < 0.2) break; } r.coast = { t: n * DT, d: Math.abs(v.p.z - z0) }; }
   // 4) בלם → רוורס: מחזיקים S מ-30 קמ"ש. הזמן מ"כמעט עומד" (‎<0.3 מ"ש) עד הילוך אחורי, ועד ‎-1 מ"ש אחורה; מהירות מרבית לאחור
   {
-    const v = makeCar(t); accelTo(v, 30);
+    const v = makeCar(t); accelTo(v, cap(t, 30));
     let tStop = -1, tGear = -1, tBack = -1, minV = 0;
     for (let i = 0; i < 60 * 8; i++) {
       set(v, { brake: 1 }); step(v);
@@ -70,20 +81,20 @@ for (const t of LAND) {
   }
   // 6) סלאלום: הגה מלא ימינה/שמאלה כל 0.67 שנ׳, 8 פעמים, ב-100 קמ"ש (כבדים 70) — ואחר כך 2 שנ׳ ישר
   {
-    const v = makeCar(t); accelTo(v, g === 'big' ? 70 : 100); const h0 = v.heading; let maxB = 0, minUp = 1;
+    const v = makeCar(t); accelTo(v, SLALOM[g]); const h0 = v.heading; let maxB = 0, minUp = 1;
     for (let k = 0; k < 8; k++) for (let i = 0; i < 40; i++) { set(v, { throttle: 0.6, steer: k % 2 ? 1 : -1 }); step(v); maxB = Math.max(maxB, Math.abs(v.beta)); minUp = Math.min(minUp, upY(v)); }
     for (let i = 0; i < 120; i++) { set(v, { throttle: 0.3 }); step(v); maxB = Math.max(maxB, Math.abs(v.beta)); }
     r.slalom = { maxB: deg(maxB), endH: Math.abs(deg(wrap(v.heading - h0))), minUp };
   }
   // 7) הגה מלא ב-60 קמ"ש (3 שנ׳): תאוצה צידית יציבה, בלי החלקה ובלי "לגרד" את המהירות
   {
-    const v = makeCar(t); accelTo(v, 60); let maxB = 0, lat = 0, minUp = 1;
-    for (let i = 0; i < 180; i++) { set(v, { throttle: kmh(v) < 60 ? 0.5 : 0.2, steer: 1 }); step(v); maxB = Math.max(maxB, Math.abs(v.beta)); minUp = Math.min(minUp, upY(v)); if (i > 120) lat = Math.max(lat, Math.abs(v.w.y * v.speed) / 9.81); }
+    const v6 = cap(t, 60), v = makeCar(t); accelTo(v, v6); let maxB = 0, lat = 0, minUp = 1;
+    for (let i = 0; i < 180; i++) { set(v, { throttle: kmh(v) < v6 ? 0.5 : 0.2, steer: 1 }); step(v); maxB = Math.max(maxB, Math.abs(v.beta)); minUp = Math.min(minUp, upY(v)); if (i > 120) lat = Math.max(lat, Math.abs(v.w.y * v.speed) / 9.81); }
     r.s60 = { maxB: deg(maxB), lat, end: kmh(v), minUp };
   }
   // 8) דריפט מבוקר — כמו שחקן במקלדת: 80 קמ"ש, רווח+ימינה 0.4 שנ׳, אחר כך גז+ימינה 2 שנ׳, ואז גז חלקי והגה ישר
   {
-    const v = makeCar(t); accelTo(v, 80);
+    const v = makeCar(t); accelTo(v, cap(t, 80));
     for (let i = 0; i < 24; i++) { set(v, { steer: 1, handbrake: 1 }); step(v); }
     let held = 0, maxB = 0, minK = 999, turned = 0, prev = v.heading, minUp = 1;
     for (let i = 0; i < 120; i++) { set(v, { throttle: 1, steer: 1 }); step(v); const b = Math.abs(v.beta); maxB = Math.max(maxB, b); if (b > deg2rad(12)) held++; minK = Math.min(minK, kmh(v)); turned += wrap(v.heading - prev); prev = v.heading; minUp = Math.min(minUp, upY(v)); }
@@ -92,7 +103,7 @@ for (const t of LAND) {
   }
   // 9) בלם יד + הגה מלא מ-70 קמ"ש עד עצירה: הזנב מסתובב, אבל הרכב עוצר (בלי "החלקה אינסופית")
   {
-    const v = makeCar(t); accelTo(v, 70); const h0 = v.heading; let n = 0, minUp = 1;
+    const v = makeCar(t); accelTo(v, cap(t, 70)); const h0 = v.heading; let n = 0, minUp = 1;
     for (; n < 60 * 10; n++) { set(v, { steer: 1, handbrake: 1 }); step(v); minUp = Math.min(minUp, upY(v)); if (v.vel.length() < 0.3) break; }
     r.hbTurn = { t: n * DT, turned: Math.abs(deg(wrap(v.heading - h0))), minUp };
   }
@@ -100,7 +111,7 @@ for (const t of LAND) {
   {
     const gr = flatGround({ ramp: { z0: -150, z1: -164, h: 2 } });
     const v = makeCar(t, { x: 0, z: 0, heading: 0 }, { ground: gr });
-    const target = g === 'big' ? 70 : 80;
+    const target = cap(t, g === 'big' ? 70 : 80);
     let air = 0, wasAir = false, landings = 0, tl = -1, maxY = -Infinity, minC = 4, minUp = 1;
     for (let i = 0; i < 60 * 30; i++) {
       set(v, { throttle: kmh(v) < target ? 1 : 0.3 }); step(v); minUp = Math.min(minUp, upY(v));
@@ -116,7 +127,7 @@ function deg2rad(d) { return (d * Math.PI) / 180; }
 
 for (const r of rows) {
   const { t, g } = r;
-  const sp = g === 'big' ? 80 : 100;
+  const sp = SPEED[g];
   const [a, b] = T.hb[g];
   ok(`בלם יד ${sp}→0 (${t})`, r.hb && r.hb.done && r.hb.dist >= a && r.hb.dist <= b, `${f1(r.hb.dist)} מ', ${r.hb.t.toFixed(2)} שנ׳ (יעד ${a}–${b})`);
   ok(`בלם יד ישר (${t})`, r.hb.lat < 0.5 && r.hb.yaw < 3, `סטייה ${r.hb.lat.toFixed(2)} מ', סיבוב ${r.hb.yaw.toFixed(1)}°`);
@@ -127,23 +138,24 @@ for (const r of rows) {
   ok(`גלישה 50→0 בלי גז (${t})`, r.coast.t >= e1 && r.coast.t <= e2 && r.coast.d <= e3, `${r.coast.t.toFixed(1)} שנ׳, ${r.coast.d.toFixed(0)} מ' (יעד ${e1}–${e2} שנ׳, ≤ ${e3} מ')`);
   const rv = r.rev;
   ok(`בלם → רוורס בלי השהיה (${t})`, rv.tGear >= 0 && rv.tGear - rv.tStop <= 0.15 && rv.tBack - rv.tStop <= 0.6, `עמד ${rv.tStop.toFixed(2)} → הילוך אחורי ${rv.tGear.toFixed(2)} → ‎-1 מ"ש ${rv.tBack.toFixed(2)} שנ׳`);
-  ok(`רוורס: עד ~30 קמ"ש; S+רווח בעמידה — לא רוורס (${t})`, rv.revKmh > 12 && rv.revKmh < 33 && rv.hold, `${rv.revKmh.toFixed(0)} קמ"ש, מחזיק: ${rv.hold}`);
-  const [t1, t2] = T.turn[g];
-  ok(`רדיוס סיבוב ב-15 קמ"ש (${t})`, r.turn >= t1 && r.turn <= t2, `${r.turn.toFixed(2)} מ' (יעד ${t1}–${t2})`);
-  const sl = r.slalom, slB = g === 'big' ? 6 : 14;
-  ok(`סלאלום ${g === 'big' ? 70 : 100} קמ"ש יציב (${t})`, sl.maxB < slB && sl.endH < 10 && sl.minUp > 0.9, `החלקה מרבית ${sl.maxB.toFixed(1)}° (< ${slB}), סטיית כיוון בסוף ${sl.endH.toFixed(1)}°, up ${sl.minUp.toFixed(2)}`);
+  ok(`רוורס: עד ~30 קמ"ש (דו־גלגלי ~10); S+רווח בעמידה — לא רוורס (${t})`, rv.revKmh > (mkInfo(t).form === 'bike' ? 6 : 12) && rv.revKmh < (mkInfo(t).form === 'bike' ? 14 : 33) && rv.hold, `${rv.revKmh.toFixed(0)} קמ"ש, מחזיק: ${rv.hold}`);
+  const two = !!mkInfo(t).form, cyc = g === 'cycle', wb = turnOf(t), [t1, t2] = T.turn[two ? 'two' : wb > 4 ? 'long' : 'car'];
+  ok(`רדיוס סיבוב ב-15 קמ"ש (${t})`, r.turn / wb >= t1 && r.turn / wb <= t2, `${r.turn.toFixed(2)} מ', ${(r.turn / wb).toFixed(2)} × בסיס הגלגלים (יעד ${t1}–${t2})`);
+  const sl = r.slalom, slB = g === 'big' ? 6 : cyc ? 25 : 14;
+  ok(`סלאלום ${SLALOM[g]} קמ"ש יציב (${t})`, sl.maxB < slB && sl.endH < (cyc ? 20 : 10) && sl.minUp > 0.9, `החלקה מרבית ${sl.maxB.toFixed(1)}° (< ${slB}), סטיית כיוון בסוף ${sl.endH.toFixed(1)}°, up ${sl.minUp.toFixed(2)}`);
   // (לפי האחיזה של הדגם: רכבי שטח וטנדרים — פחות)
-  const s6 = r.s60, latMin = g === 'big' ? 0.65 : g === 'heavy' ? 0.85 : Math.min(1.0, 0.88 * mkInfo(t).mu);
-  ok(`הגה מלא ב-60 קמ"ש (${t})`, s6.lat >= latMin && s6.maxB < 8 && s6.end > 48 && s6.minUp > 0.9, `${s6.lat.toFixed(2)}g (≥ ${latMin}), החלקה ${s6.maxB.toFixed(1)}°, מהירות בסוף ${s6.end.toFixed(0)} קמ"ש`);
+  const s6 = r.s60, latMin = g === 'big' ? 0.65 : g === 'heavy' || g === 'slow' ? 0.83 * mkInfo(t).mu : cyc ? 0.5 : Math.min(1.0, 0.88 * mkInfo(t).mu), v6 = cap(t, 60);
+  ok(`הגה מלא ב-${v6} קמ"ש (${t})`, s6.lat >= latMin && s6.maxB < (cyc ? 20 : 8) && s6.end > (cyc ? 0.55 : two ? 0.72 : 0.8) * v6 && s6.minUp > 0.9, `${s6.lat.toFixed(2)}g (≥ ${latMin.toFixed(2)}), החלקה ${s6.maxB.toFixed(1)}°, מהירות בסוף ${s6.end.toFixed(0)} קמ"ש`);
   const dr = r.drift;
   if (r.big) ok(`בלם יד בכבד — בלי דריפט (${t})`, dr.maxB < 20 && dr.minUp > 0.9, `החלקה מרבית ${dr.maxB.toFixed(0)}°`);
+  else if (two) ok(`בלם יד + הגה בדו־גלגלי/טרקטורון: בלי סחרור, מתיישר (${t})`, dr.maxB < 45 && dr.turned < 200 && dr.rec >= 0 && dr.rec <= 2 && dr.minUp > 0.9, `זווית מרבית ${dr.maxB.toFixed(0)}°, הסתובב ${dr.turned.toFixed(0)}° ב-2 שנ׳, התיישר תוך ${dr.rec.toFixed(2)} שנ׳`);
   else {
     ok(`דריפט מבוקר: נכנס ומחזיק (${t})`, dr.maxB >= 20 && dr.maxB < 70 && dr.held >= 0.8 && dr.minK > 30, `זווית מרבית ${dr.maxB.toFixed(0)}°, ‎>12° במשך ${dr.held.toFixed(2)} שנ׳, מהירות מזערית ${dr.minK.toFixed(0)} קמ"ש`);
     ok(`דריפט מבוקר: לא מסתחרר ומתיישר (${t})`, dr.turned < 200 && dr.rec >= 0 && dr.rec <= 2 && dr.minUp > 0.9, `הסתובב ${dr.turned.toFixed(0)}° ב-2 שנ׳, התיישר תוך ${dr.rec.toFixed(2)} שנ׳`);
   }
   ok(`בלם יד + הגה מ-70: עוצר (${t})`, r.hbTurn.t < 3.5 && r.hbTurn.minUp > 0.85, `נעצר תוך ${r.hbTurn.t.toFixed(2)} שנ׳, הסתובב ${r.hbTurn.turned.toFixed(0)}°`);
-  const j = r.jump, cMin = g === 'big' ? 2 : 4;
-  ok(`קפיצה ונחיתה (${t})`, j.landings === 1 && j.over < 0.06 && j.minC >= cMin && j.minUp > 0.85, `באוויר ${j.air.toFixed(2)} שנ׳, נחיתות ${j.landings}, מעל גובה הנסיעה ${(j.over * 100).toFixed(1)} ס"מ, גלגלים על הקרקע ≥ ${j.minC}`);
+  const j = r.jump, cMin = g === 'big' || two ? 2 : 4;
+  if (!cyc) ok(`קפיצה ונחיתה (${t})`, j.landings === 1 && j.over < 0.06 && j.minC >= cMin && j.minUp > 0.85, `באוויר ${j.air.toFixed(2)} שנ׳, נחיתות ${j.landings}, מעל גובה הנסיעה ${(j.over * 100).toFixed(1)} ס"מ, גלגלים על הקרקע ≥ ${j.minC}`);
 }
 
 // ---- נהגים אוטומטיים: העקומה הישנה של ההגה נשמרת בדיוק (traffic/drive.js ו-police/driver.js מחשבים לפיה) ----

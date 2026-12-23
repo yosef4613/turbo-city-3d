@@ -473,20 +473,30 @@ export function buildProps(world, net, signalHeads, env, mats) {
     }
     moved.clear();
   }
-  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב
+  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב.
+  // r4 (ביקורת הנהיגה): לפי המלבן של הרכב. קודם — עיגול של 1.85 מ' סביב המרכז: העמוד עבר דרך מכסה המנוע לפני שנשבר, ובאוטובוס —
+  // דרך 4 מטרים של אוטובוס; ומהצד — עמוד נשבר במרחק חצי מטר מהרכב
+  const sizes = new Map();
+  function sizeOf(type) {
+    let s = sizes.get(type);
+    if (!s) { const q = env.vehicleSize && env.vehicleSize(type); s = { l: ((q && q.len) || 4.6) / 2, w: ((q && q.w) || 1.85) / 2 }; sizes.set(type, s); }
+    return s;
+  }
   function hits(vlist) {
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       if (!v || !(Math.abs(v.speed) > 3.5)) continue;
-      const x0 = Math.floor((v.x - 4) / CELL), x1 = Math.floor((v.x + 4) / CELL), z0 = Math.floor((v.z - 4) / CELL), z1 = Math.floor((v.z + 4) / CELL);
+      const S = sizeOf(v.type), R = S.l + 1, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
+      const ahead = Math.abs(v.speed) / 30; // הדרך עד הבדיקה הבאה
+      const x0 = Math.floor((v.x - R) / CELL), x1 = Math.floor((v.x + R) / CELL), z0 = Math.floor((v.z - R) / CELL), z1 = Math.floor((v.z + R) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
         const l = grid.get(i * 1000 + j);
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
           const b = l[k];
           if (b.broken || b.solid) continue;
-          const dx = b.x - v.x, dz = b.z - v.z, rr = b.r + 1.5;
-          if (dx * dx + dz * dz < rr * rr) breakProp(b.id, v.id);
+          const dx = b.x - v.x, dz = b.z - v.z;
+          if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
         }
       }
     }

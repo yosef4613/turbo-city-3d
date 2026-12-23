@@ -77,7 +77,8 @@ export function derive(info, upg = {}) {
     hbFront: big ? 0.75 : 0.8, hbMu: 0.9,
     wbG: info.wb * info.mu * (1 + 0.055 * grp) * G * (big ? 0.9 : 1), steerSlack: big ? 0.1 : sporty ? 0.075 : 0.085, steerMin: big ? 0.09 : 0.07,
     steerT0: big ? 0.2 : sporty ? 0.085 : 0.11, steerT1: big ? 0.4 : sporty ? 0.18 : 0.22,
-    revMax: big ? 5.5 : 8.5, esc: big ? 3 : sporty ? 4.5 : 5,
+    revMax: big ? 5.5 : info.form === 'bike' ? 3 : 8.5, // דו־גלגלי: לאחור — דוחפים ברגליים (~10 קמ"ש)
+    esc: big ? 3 : sporty ? 4.5 : 5,
     ClA: boat ? 0 : sporty ? 0.55 : 0.18,
     maxSteer: big ? 0.6 : 0.62, steerHi: big ? 0.2 : sporty ? 0.11 : 0.13,
     // כבדים (אוטובוס, משאית, כבאית, גרר): כמעט בלי דריפט — בלם יד בעיקר עוצר
@@ -287,7 +288,8 @@ const planeY = (bp, x, z) => bp.h + bp.gx * (x - bp.cx) + bp.gz * (z - bp.cz);
 export function stepFull(v, dt, E) {
   const s = v.ph;
   const ctl = controlsFor(v, dt);
-  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y, v._gi || (v._gi = {})); return stepBoat(v, dt, E, ctl); }
+  // סירה: בלי גובה (null) — המים נשארים גם מתחת לרציף או לגשר נמוך (אחרת info חושב שהיא "על הסיפון")
+  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, null, v._gi || (v._gi = {})); return stepBoat(v, dt, E, ctl); }
   const info = v.info;
   const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY, v._gi || (v._gi = {}));
   v.gnd = g0;
@@ -679,6 +681,7 @@ function stepBoat(v, dt, E, ctl) {
     const fwd = _f.set(0, 0, -1).applyQuaternion(v.q);
     _F.set(0, -s.m * G, 0); _T.set(0, 0, 0);
     wet = 0;
+    let grounded = 0;
     for (const [fx, fy] of BUOY) {
       const P = _a.set(fy * b.B, -b.draft * 0.5 - s.comY, -fx * b.L).applyQuaternion(v.q).add(v.p);
       const wy = E.ground.water(P.x, P.z);
@@ -696,10 +699,22 @@ function stepBoat(v, dt, E, ctl) {
         }
       }
       if (gh > P.y) {
-        // קרקע / חוף: נדחפים למעלה, חיכוך חזק
-        const pen = gh - P.y;
+        // קרקע / חוף: נדחפים למעלה, חיכוך חזק. r4: הדחיפה למעלה — עד 0.35 מ' עומק. קודם בלי גבול: סירה מהירה שפגעה בגדה תלולה
+        // (רציף הנמל, קיר הטיילת) עפה 20 מ' לאוויר והתהפכה
+        const pen = Math.min(gh - P.y, 0.35);
         _b.set(-_vc.x * s.m * 0.8, s.m * G * 2.5 * pen - _vc.y * s.m * 0.5, -_vc.z * s.m * 0.8);
         _F.add(_b); _T.add(_c.crossVectors(_d, _b));
+        grounded++;
+        // עמוק יותר — גדה תלולה: קיר. הכיוון — במורד הקרקע; עוצרים את המהירות אליו ונדחפים החוצה
+        if (gh - P.y > 0.5) {
+          const gx = E.ground.height(P.x + 0.6, P.z, P.y) - E.ground.height(P.x - 0.6, P.z, P.y), gz = E.ground.height(P.x, P.z + 0.6, P.y) - E.ground.height(P.x, P.z - 0.6, P.y);
+          const gl = Math.hypot(gx, gz);
+          if (gl > 0.6) {
+            const nx = -gx / gl, nz = -gz / gl, vn = v.vel.x * nx + v.vel.z * nz;
+            v.p.x += nx * 0.06; v.p.z += nz * 0.06;
+            if (vn < 0) { v.vel.x -= nx * vn * 1.15; v.vel.z -= nz * vn * 1.15; if (-vn > 3) E.hit(v, 'terrain', null, -vn, P.x, P.z, null); }
+          }
+        }
       }
     }
     const vf = v.vel.dot(fwd), vr = v.vel.dot(right), vu = v.vel.dot(up);
@@ -731,6 +746,8 @@ function stepBoat(v, dt, E, ctl) {
       _T.addScaledVector(right, s.I[0] * 0.25 * plane * (1 - plane * 0.6) * inW);
       v.load = ctl.thr;
     }
+    // עלתה על החוף: רוורס מושך אותה בחזרה אל המים (קודם — המדחף באוויר, והסירה נשארה שם לתמיד)
+    if (grounded && ctl.thr > 0 && v.dir < 0 && !v.destroyed) _F.addScaledVector(fwd, -s.m * ctl.thr * Math.min(7, 1.2 * grounded + 1.5) * clamp(1 - Math.max(0, -vf) / 2.5, 0, 1));
     // ריסון סיבוב
     _a.copy(v.w).addScaledVector(up, -v.w.dot(up));
     _T.addScaledVector(_a, -s.I[0] * 2.4);
@@ -755,7 +772,7 @@ function stepBoat(v, dt, E, ctl) {
 export function stepSimple(v, dt, E) {
   const s = v.ph;
   const ctl = controlsFor(v, dt);
-  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y, v._gi || (v._gi = {})); stepBoat(v, dt, E, ctl); return; }
+  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, null, v._gi || (v._gi = {})); stepBoat(v, dt, E, ctl); return; }
   // r6-cpu: עומד במקום עם בלם (רכב של התנועה ברמזור / בפקק): הצעד המלא לא משנה כלום חוץ מהסל"ד — המהירות נשארת 0,
   // הכיוון לא זז (yawRate = 0), והגובה והנטייה נדגמים מאותה קרקע באותה נקודה. מדלגים על שאילתות הקרקע, בתנאי שהצעד
   // הקודם היה מלא באותה נקודה בדיוק (לא הוזז מבחוץ — התנגשות / teleport) והמנוע בהילוך ראשון בלי החלפה

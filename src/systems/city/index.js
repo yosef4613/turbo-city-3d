@@ -1163,6 +1163,7 @@ export default function create() {
         makeSignAtlas: brands.makeSignAtlas,
         textTexture: brands.textTexture,
         brands,
+        vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
         mats, net,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,

@@ -725,6 +725,7 @@ function bankRails(q, g, env, ctx, poiPts) {
         env.addCollider({
           minX: Math.min(x0, x1) - 0.15, maxX: Math.max(x0, x1) + 0.15, minZ: Math.min(z0, z1) - 0.15, maxZ: Math.max(z0, z1) + 0.15,
           h: top - Math.min(y0, y1), id: `bank:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(y0, y1) - 0.3, y1: top, rail: true,
+          seg: [x0, z0, x1, z1, 0.15, k > 0 || pts[i - 1] ? 0 : 1, k + 1 < n || pts[i + 2] ? 0 : 1], // כמו ב-bridges.js
         }, null);
       }
     }
