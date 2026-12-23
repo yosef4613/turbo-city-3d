@@ -138,7 +138,9 @@ export function createInteriorLoader(ctx, spec) {
   // לא דרך ctx.defer: התור שם נעצר על העבודה הראשונה כשהפריים מלא, ובמחשב חלש כל פריים מלא — הבנייה לא הייתה מתקדמת.
   // כאן: פרוסה אחת אחרי כל פריים, ולא יותר מ-BG_SLICE
   let atClose = false;
-  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || !!(ctx.engine && ctx.engine.covered);
+  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || !!(ctx.engine && ctx.engine.covered) || inOther();
+  // השחקן בתוך מקום אחר: לא בונים ברקע (הדמויות המשותפות היו עוברות לכאן מול עיניו). ממשיכים ב-approach אחרי היציאה
+  function inOther() { for (const m of ALL.values()) if (m !== me && m.busy()) return true; return false; }
   function pumpBg() {
     if (bgOn || bgIdle()) return;
     bgOn = true;
@@ -197,7 +199,7 @@ export function createInteriorLoader(ctx, spec) {
     stats: () => ({ ...st, progress: prog }),
     // בכל צעד בחוץ. d — מרחק לדלת (מ'). בבדיקות דטרמיניסטיות (ctx.sync) — לא בונים ברקע
     approach(d) {
-      if (ctx.sync || busy) return;
+      if (ctx.sync || busy || inOther()) return;
       near = d < CLOSE_R;
       if (d < PREFETCH_R) {
         if (st.mode === 'fg') return;
@@ -306,8 +308,9 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
 // target — מאגר היעד שאליו יצויר (מפת סביבה): three מקמפל תוכנית אחרת לכל מרחב צבע/מיפוי טונים, אז מחממים מול היעד הנכון.
+//   lights — אורות אחרים מאלה שדולקים בקבוצה (המוסך: מספר הנורות הדלוקות משתנה לפי המקום), עם programsOnly — רק התוכניות.
 //   בלי target — הציור הרגיל למסך. extra — עצמים שמצוירים גם הם במקום (יוסף), מול האורות שלו.
-export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null } = {}) {
+export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null, lights: lit = null, programsOnly = false } = {}) {
   const R = ctx.api('render'), renderer = R && R.renderer ? R.renderer() : null, scene = R && R.scene ? R.scene() : null, cam = R && R.camera ? R.camera() : null;
   if (!renderer || !scene || !cam) return;
   const geos = new Map(), mats = new Map(), texs = new Set();
@@ -324,7 +327,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null 
   if (layer && !target) { const P = ctx.api('player'), pr = P && P.puppetMesh ? P.puppetMesh() : null; if (pr) look(pr); for (const x of extra || []) if (x) x.traverse(look); }
   // 1) מאגרים (עם target הם כבר עלו)
   if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
-  if (!target) for (const g of geos.keys()) {
+  if (!target && !programsOnly) for (const g of geos.keys()) {
     const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
     upScene.children.length = 0; upScene.children.push(m);
     const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
@@ -333,7 +336,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null 
     yield;
   }
   // 2) טקסטורות
-  if (!target) for (const t of texs) yield* textureOnce(renderer, t);
+  if (!target && !programsOnly) for (const t of texs) yield* textureOnce(renderer, t);
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)
   const c2 = cam.clone(false); c2.layers.set(layer);
   let ls = scene;
@@ -348,11 +351,16 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null 
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
   // 4) השימוש הראשון בכל תוכנית (‏three קורא אז את המשתנים שלה, ובדפדפן בלי קומפילציה מקבילה — מחכה לה): כל אחת בצעד משלה,
-  //    עם חיתוך ריק — שום פיקסל לא נצבע. רק לשכבת פנים (האורות של הקבוצה לבדה)
-  if (layer) {
+  //    עם חיתוך ריק — שום פיקסל לא נצבע. שכבה 0 — מול האורות של העיר, בלי שאר הסצנה
+  if (!layer) {
+    ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {};
+    scene.traverseVisible((o) => { if (o.isLight && o.layers.test(c2.layers)) ls.children.push(o); });
+    yield;
+  }
+  {
     const lights = ls.children.slice(), R2 = new THREE.Vector4();
     for (const [o, m] of mats.values()) {
-      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {};
+      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
       const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();
@@ -361,7 +369,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null 
       yield;
     }
   }
-  if (layer) ls.children = [];
+  ls.children = [];
 }
 const sent = new WeakMap(); // טקסטורה → הגרסה שכבר עלתה דרך textureOnce
 function* textureOnce(renderer, t) {
