@@ -205,6 +205,7 @@ function stage(M, E) {
   if (!vid) return;
   if (V.setSteam) V.setSteam(vid, true);
   const sp = specOf(E, vid), c = carPoint(E, vid, (sp.w || 2) / 2 + 1.5, -0.6);
+  unprop(); // כניסה חוזרת לשלב — הכיסא הקודם לא נשאר בסצנה
   AMB = { chair: { x: c.x, z: c.z, h: c.h + Math.PI / 2 } };
   if (N && !N.get('shmuel')) { const a = carPoint(E, vid, (sp.w || 2) / 2 + 1.7, 0.9); addPerson(E, { id: 'shmuel', look: 'shmuel', char: 'shmuel', wave: true }, { x: a.x, z: a.z, heading: a.h + Math.PI / 2 }); }
 }

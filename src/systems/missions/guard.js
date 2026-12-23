@@ -14,6 +14,7 @@ import { createDriver } from './driver.js';
 import { runLengths, pointAlong, progressOn } from './roadnet.js';
 import { ROLES } from './story.js';
 import { CHAPTER_HOOKS } from './actions/index.js';
+import { REAL } from './actions/real.js';
 
 const CHECK = 0.5; // שניות בין בדיקות
 const AUTO_RESUME = 1.5; // אחרי טעינה: נותנים למסך ולעולם להתייצב, ואז ממשיכים את המשימה לבד
@@ -55,6 +56,7 @@ export function createGuard(host) {
   const npcSeen = new Map(); // מראה חיצוני אינו נשמר — רק מקום אחרון
   let cp = null; // נקודת הביניים האחרונה של השלב הפעיל
   let want = null; // נקודת ביניים שמחכה לשחזור (אחרי כישלון / טעינה / כניסה מחדש)
+  let props0 = new Set(); // החפצים שהיו לפני השלב
   let npc0 = 0; // כמה רכבי משימה היו לפני השלב
   let again = { m: null, key: '' }; // האתחול האחרון של השחקן, ומאיפה
   let wait = null; // שחזור שמחכה שהשחקן יהיה ברכב: {cp, from}
@@ -222,6 +224,7 @@ export function createGuard(host) {
             const sp = H.dropSpot(M, s, st, E, st.rp.placed);
             putProp(q, sp.x, sp.z, -(sp.h || 0) - Math.PI);
             q.state = 'placed';
+            { const c = REAL.cur(); if (c && !c.placed.includes(q)) c.placed.push(q); }
             st.rp.placed++;
           } else if (s.prop.from === 'hand' && q.state === 'shop') {
             // היה ביד והיד ריקה אחרי הטעינה: החפץ מחכה ליד יוסף
@@ -522,6 +525,7 @@ export function createGuard(host) {
     walkers.clear();
     lastM = null;
     npc0 = M.npcs.length;
+    { const c = REAL.cur(); props0 = new Set(c ? c.props : null); }
     if (want && want.from !== 'load' && want.from !== 'repair' && !M.retryPose && JOBS.has(M.def.kind)) want = null; // עבודה חדשה — תמיד מההתחלה
     if (want && (want.id !== M.id || want.index !== M.index || (want.intro && !want.outro))) want = null;
     if (!want || want.outro || safeStep === M.step.id) return;
@@ -658,8 +662,9 @@ export function createGuard(host) {
   function reenter(w) {
     const M = host.M;
     if (!M || !M.step) return;
-    if (KNOWN.has(M.step.type)) dropProps(M);
+    const hand = M.step.type === 'deliver' && M.step.prop && M.step.prop.from === 'hand' && M.st.rp ? M.st.rp.list.find((q) => props0.has(q)) : null;
     host.exitStep(false);
+    try { dropProps(hand); } catch (err) { warn('חפצי השלב:', err && err.message); }
     dropNpcs(M);
     want = w ? { ...w, from: 'repair' } : null;
     host.enterStep(M.index);
@@ -698,21 +703,19 @@ export function createGuard(host) {
       else V().despawn(vid);
     }
   }
-  // החפצים של הכניסה הקודמת לשלב (אחרת יהיו שניים מכל דבר)
-  function dropProps(M) {
-    const st = M.st, list = st.rp ? st.rp.list : st.items ? st.items.map((x) => x.prop).filter(Boolean) : [];
-    for (const q of list) {
-      if (q.state === 'carry') {
-        if (M.step.prop && M.step.prop.from === 'hand') continue;
-        const v = V().nearest(E.pos().x, E.pos().z, 400);
-        if (v) HANDLERS.deliver.loadInto({ rp: { list } }, E, q, v); // מפנה את הידיים
-      }
-      hide(q);
-    }
-    if (st.prop && M.step.type !== 'deliver') hide(st.prop);
-    if (st.table) hide(st.table);
+  // החפצים שהשלב יצר (מה שהיה לפניו — נשאר): אחרת הכניסה מחדש מוסיפה עוד אחד מכל דבר
+  function dropProps(back) {
+    const c = REAL.cur();
+    if (!c) return;
+    const mine = (p) => !props0.has(p);
+    if (c.hand && mine(c.hand)) { c.hand = null; P().setAction(null, { prop: null }); }
+    c.cargo = c.cargo.filter((p) => !mine(p) && p !== back);
+    c.placed = c.placed.filter((p) => !mine(p) && p !== back);
+    for (const p of [...c.held.keys()]) if (mine(p) || p === back) c.held.delete(p);
+    for (const p of [...c.props]) if (mine(p)) REAL.dropProp(c, p);
+    // חפץ שבא ביד משלב קודם (ההוכחות של m18) — חוזר ליד
+    if (back) { back.group.removeFromParent(); back.group.visible = true; c.hand = back; P().setAction(REAL.carryPose(host.M.step.prop, back), { prop: back.group }); }
   }
-  function hide(q) { try { q.group.removeFromParent(); q.group.visible = false; q.state = 'gone'; } catch { /* */ } }
   // הסולם: repair של ה-handler ← התיקון המיוחד ← כניסה מחדש מנקודת הביניים ← השלמה
   function fix(kind, own) {
     const M = host.M, s = M.step;

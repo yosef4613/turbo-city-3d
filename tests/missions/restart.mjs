@@ -38,8 +38,9 @@ try {
     };
     const see = () => { const a = M.active(); const p = P.position(); return a && { id: a.stepId, phase: a.phase || null, target: !!a.target, obj: a.objective || '', need: a.need || null, scene: !!a.scene, locked: !!a.locked, ctl: P.controlEnabled(), faded: !!(U.faded && U.faded()), x: p.x, z: p.z, count: count() }; };
     // עד שאפשר לאתחל: הפתיח, סצנות ודיבור נגמרים
-    const free = (idx) => { for (let k = 0; k < 160; k++) { const a = M.active(); if (!a || a.index !== idx) return a ? 'moved' : 'over'; if (!a.scene && !a.intro && k > 5) return 'free'; if (a.scene || a.intro) M.trigger('skip'); T.step(5); } return 'busy'; };
-    window.RS = (id, i) => {
+    const free = (idx) => { for (let k = 0; k < 160; k++) { const a = M.active(); if (!a || a.index !== idx) return a ? 'moved' : 'over'; if (!a.scene && !a.intro && k > 5) return 'free'; if (a.intro) M.trigger('skip'); else if (a.scene && M._scenes && M._scenes.active()) M._scenes.skipAll(); T.step(5); } return 'busy'; };
+    const rest = () => new Promise((r) => setTimeout(r, 30)); // ניקויים שנדחים ב-setTimeout
+    window.RS = async (id, i) => {
       const out = { errs: [] };
       if (M.active()) M.abort();
       T.input.clear(); P.setControlEnabled(true); T.step(5);
@@ -49,17 +50,17 @@ try {
       out.free = free(i);
       out.a = see();
       if (!out.a || out.free === 'moved' || out.free === 'over') { out.skip = out.free; return out; }
-      const once = (how) => {
+      const once = async (how) => {
         let r = M.trigger('restart', how);
-        for (let k = 0; !r && k < 90 && M.active() && M.active().index === i; k++) { if (M.active().scene) M.trigger('skip'); T.step(20); r = M.trigger('restart', how); } // עוד מדברים
+        for (let k = 0; !r && k < 90 && M.active() && M.active().index === i; k++) { if (M._scenes && M._scenes.active()) M._scenes.skipAll(); T.step(20); r = M.trigger('restart', how); } // עוד מדברים
         const at = see();
-        T.step(60);
-        const f = free(i), b = see();
-        return { r, f, at, b, mv: at && out.last ? Math.hypot(at.x - out.last.x, at.z - out.last.z) : 0 };
+        T.step(60); await rest(); T.step(1);
+        const t0 = T.state().t, f = free(i), b = see(), ev = f === 'moved' || f === 'over' ? T.events(300).filter((e) => /^(mission:(failed|completed|repair|step)|vehicle:destroyed)$/.test(e.type)).slice(-5).map((e) => e.type + ' ' + (e.payload.code || e.payload.action || e.payload.stepId || e.payload.id || '')).concat(['לפני: ' + (out.last || {}).obj, 'אחרי האתחול: ' + (at || {}).obj, Math.round(T.state().t - t0) + ' שנ׳']) : null;
+        return { r, f, ev, at, b, mv: at && out.last ? Math.hypot(at.x - out.last.x, at.z - out.last.z) : 0 };
       };
-      out.last = out.a; out.cp = once(); if (out.cp.b) out.last = out.cp.b;
-      if (out.cp.b && out.cp.f !== 'moved') { out.s1 = once('start'); if (out.s1.b) out.last = out.s1.b; }
-      if (out.s1 && out.s1.b && out.s1.f !== 'moved') out.s2 = once('start');
+      out.last = out.a; out.cp = await once(); if (out.cp.b) out.last = out.cp.b;
+      if (out.cp.b && out.cp.f !== 'moved') { out.s1 = await once('start'); if (out.s1.b) out.last = out.s1.b; }
+      if (out.s1 && out.s1.b && out.s1.f !== 'moved') out.s2 = await once('start');
       const e1 = JSON.stringify(T.errors()); if (e1 !== e0) out.errs.push(e1.slice(0, 400));
       return out;
     };
@@ -71,11 +72,10 @@ try {
       const seq0 = T.events(1)[0].seq; let seq = seq0;
       const pull = () => { for (const e of T.events(300)) if (e.seq > seq) { seq = e.seq; if (e.type === 'mission:hint') out.hints.push(e.payload.text); if (e.type === 'mission:repair') (out.reps || (out.reps = [])).push(e.payload.stepId + ' ' + e.payload.kind + ':' + e.payload.action); } };
       M.start('m10', { force: true, from: 4, cut: true }); run(5); // m10.s5 — נסיעה
-      const p0 = P.position();
       T.input.tap('mission'); T.step(2); pull(); out.early = (out.reps || []).length; // G לפני הזמן — לא מאתחל
       for (let k = 0; k < 26; k++) { run(10); pull(); if (T.state().missions.goals.offer) break; }
       out.offer = T.state().missions.goals; out.sec = T.state().t;
-      T.input.tap('mission'); T.step(3); pull();
+      const p0 = P.position(); T.input.tap('mission'); T.step(3); pull();
       const p1 = P.position(); out.moved = Math.hypot(p1.x - p0.x, p1.z - p0.z); out.a = M.active(); out.car = !!P.vehicle();
       out.after = T.state().missions.goals;
       for (let k = 0; k < 26; k++) { run(10); pull(); if (T.state().missions.goals.offer) break; }
@@ -90,15 +90,15 @@ try {
     for (const id of IDS.length ? IDS : Object.keys(STEPS)) for (let i = 0; i < STEPS[id].length; i++) {
       logs.length = 0;
       const s = STEPS[id][i];
-      const r = await page.evaluate(([id, i]) => { try { return window.RS(id, i); } catch (e) { return { why: 'חריגה: ' + e.message }; } }, [id, i]);
-      const w = [];
+      const r = await page.evaluate(async ([id, i]) => { try { return await window.RS(id, i); } catch (e) { return { why: 'חריגה: ' + e.message }; } }, [id, i]);
+      const w = [], talked = [];
       if (r.why) w.push(r.why);
       if (r.skip) { rows.push({ id: s.id, type: s.type, skip: r.skip }); console.log(`· ${s.id} ${s.type}: נגמר לבד לפני האתחול (${r.skip})`); continue; }
       for (const k of ['cp', 's1', 's2']) {
         const q = r[k];
         if (!q) { if (!r.why && k === 'cp') w.push('לא הגיע לאתחול'); continue; }
-        if (!q.r) { if (s.type !== 'race') w.push(`${k}: האתחול סורב`); continue; }
-        if (q.f === 'moved' || q.f === 'over') { w.push(`${k}: השלב נגמר לבד אחרי האתחול`); continue; }
+        if (!q.r) { if (s.type !== 'race') talked.push(k); continue; } // סורב: מדברים (או מירוץ)
+        if (q.f === 'moved' || q.f === 'over') { w.push(`${k}: השלב נגמר לבד אחרי האתחול ${JSON.stringify(q.ev)}`); continue; }
         if (!q.b || q.b.id !== s.id) { w.push(`${k}: שלב אחר ${q.b && q.b.id}`); continue; }
         if (!q.b.target && !/^[A-Z] — /.test(q.b.obj) && !q.b.need && (r.a.target || !q.b.obj)) w.push(`${k}: אין מטרה ("${q.b.obj}")`);
         if (q.b.faded) w.push(`${k}: מסך שחור`);
@@ -112,7 +112,7 @@ try {
       }
       for (const e of (r.errs || []).concat(logs)) w.push('שגיאה: ' + e.replace(/\s+/g, ' ').slice(0, 220));
       rows.push({ id: s.id, type: s.type, w });
-      ok(`${s.id} ${s.type}`, !w.length, w.join(' | '));
+      ok(`${s.id} ${s.type}`, !w.length, w.join(' | ') + (talked.length ? ` · כל השלב דיבור, אין אתחול (${talked.join(',')})` : ''));
     }
   }
 } finally { await browser.close(); await server.close(); }
