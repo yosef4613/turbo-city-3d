@@ -73,7 +73,7 @@ export function createInside({ env, ctx, shops }) {
     leaveDoor(); near = best; if (!best) return;
     const y = doorY(best);
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
-    SD.show(best, y, (entryOf(best.brand) || {}).room, !!(bizOf(best) || {}).owned); SD.light(tod());
+    SD.show(best, y, (entryOf(best.brand) || {}).room); SD.light(tod());
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
     WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => (testLock ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
@@ -196,7 +196,7 @@ export function createInside({ env, ctx, shops }) {
   function sit(tag) { const st = T.walker.st, free = T.C.K.spots.filter((s) => s.kind === 'sit' && (!tag || s.tag === tag) && !T.crowd.people.some((p) => p.spot && Math.hypot(p.spot.x - s.x, p.spot.z - s.z) < 0.1)).sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0]; if (!free) return false; T.walker.place(free.x, free.z, free.yaw); T.walker.sit(true); return true; }
   const ACTS = {
     balance: () => ({ label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${call('economy', 'money') || 0}`, 'coin') }),
-    deals: () => ({ label: 'עסקים למכירה בעיר', run: () => call('ui', 'openPhone', 'business') }),
+    deals: () => ({ label: 'נכסים למכירה בעיר', run: () => call('ui', 'openPhone', 'business') }),
     repair: () => ({ label: 'לתקן את הרכב שבחוץ', run: () => { const r = call('economy', 'repair'); toast(r ? 'הרכב תוקן — כמו חדש!' : 'הרכב תקין, או שאין מספיק כסף', 'wrench'); } }),
     taxi: () => ({ label: 'לבדוק עבודות נהג', run: () => call('ui', 'openPhone', 'jobs') }),
     night: () => ({ label: 'חדר ללילה · ₪120', run: () => { if (call('economy', 'spend', 120, 'hotel:night')) { const h = tod(); skip((h < 7 ? 7 - h : 31 - h) * 60, 'בוקר טוב! ישנת מצוין במלון'); } else toast('אין מספיק כסף — חדר עולה ₪120', 'coin'); } }),

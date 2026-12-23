@@ -318,7 +318,7 @@ export function createPhone(U) {
         r._act = () => {
           if (!next) return;
           if (U.api('economy', 'buyUpgrade', part)) { U.toast('שודרג: ' + PART_NAME[part] + ' ' + (cur + 1), { kind: 'ok', icon: 'upgrades' }); refresh(); }
-          else U.toast('אין מספיק כסף', { kind: 'warn' });
+          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         };
         r.addEventListener('click', r._act);
         r.style.cursor = 'pointer';
@@ -364,8 +364,8 @@ export function createPhone(U) {
       for (const b of list) {
         out.push(item('b_' + b.id, iconEl('shop', 28, b.owned ? tok['tc-ok'] : tok['tc-gold']), b.name, (b.owned ? 'שלך · ' : 'מחיר ' + fmtMoney(b.price) + ' · ') + 'הכנסה ' + fmtMoney(b.income) + ' לשעה', b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : h('span', { class: 'pill gold', text: 'קנה' }), () => {
           if (b.owned) { const p = U.poi(b.poi); if (p) U.setGps({ x: p.x, z: p.z }, { user: true, label: b.name }); return; }
-          if (U.api('economy', 'buyBusiness', b.id)) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
-          else U.toast('אין מספיק כסף', { kind: 'warn' });
+          if ((U.api('economy', 'buy', b.id) || {}).ok) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
+          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         }));
       }
       return out;

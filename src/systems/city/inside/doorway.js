@@ -50,8 +50,6 @@ function paint() {
     g.fillStyle = 'rgba(255,255,255,.2)'; for (const [a, w] of [[60, 44], [128, 16]]) { g.beginPath(); g.moveTo(a, 0); g.lineTo(a + w, 0); g.lineTo(a + w - 90, CH); g.lineTo(a - 90, CH); g.fill(); }
     g.fillStyle = '#2b3137'; g.fillRect(0, 0, 15, CH); g.fillRect(FW - 15, 0, 15, CH); g.fillRect(0, 0, FW, 9); g.fillRect(0, CH - 24, FW, 24); g.fillStyle = '#e8c477'; g.fillRect(FW - 44, 118, 12, 92);
   });
-  // שלט הבעלות: לוח פליז ליד הדלת של חנות שיוסף קנה
-  cell(KINDS.length + 1, () => { const q = g.createLinearGradient(0, 0, FW, CH); q.addColorStop(0, '#f6dc94'); q.addColorStop(0.45, '#d2a043'); q.addColorStop(1, '#a87726'); g.fillStyle = q; g.fillRect(0, 0, FW, CH); g.strokeStyle = '#3a2410'; g.lineWidth = 8; g.strokeRect(12, 12, FW - 24, CH - 24); g.fillStyle = '#3a2410'; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, y, s] of [['בבעלות', 78, 50], ['יוסף', 146, 74], ['יהודה', 214, 74], ['טורבו סיטי', 272, 32]]) { g.font = `800 ${s}px Rubik,Arial`; g.fillText(t, FW / 2, y); } for (const x of [30, FW - 30]) for (const y of [30, CH - 30]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); } });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
 }
 // התא באטלס → uv של מלבן (flip — תמונת ראי)
@@ -63,14 +61,13 @@ export function createStreetDoor(add) {
   const mat = new THREE.MeshBasicMaterial({ map: paint(), transparent: true, side: THREE.DoubleSide });
   const back = new THREE.Mesh(setCell(new THREE.PlaneGeometry(2.14, 2.62), 0), mat); back.position.set(0, 1.31, 0.03);
   const L = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.98, 2.46), KINDS.length), mat), R = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.98, 2.46), KINDS.length, true), mat); // R — תמונת ראי: הידיות באמצע
-  const plaque = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.6, 0.75), KINDS.length + 1), mat); plaque.position.set(1.5, 1.72, 0.05); plaque.visible = false;
   for (const m of [L, R]) m.position.set(0, 1.25, 0.08);
-  [back, L, R, plaque].forEach((m, i) => { m.castShadow = false; m.receiveShadow = false; m.userData.tcShadowSet = true; m.renderOrder = 2 + (i ? 1 : 0); });
-  g.add(back, L, R, plaque); add(g);
+  [back, L, R].forEach((m, i) => { m.castShadow = false; m.receiveShadow = false; m.userData.tcShadowSet = true; m.renderOrder = 2 + (i ? 1 : 0); });
+  g.add(back, L, R); add(g);
   const place = (k) => { L.position.x = -0.49 - 0.86 * k; R.position.x = 0.49 + 0.86 * k; };
   return {
     /** room — סוג החדר (catalog.js): בוחר את הציור שמבעד לדלת, בלי להעלות טקסטורה */
-    show(d, y, room, owned = false) { plaque.visible = owned; setCell(back.geometry, Math.max(0, KINDS.indexOf(VIEW[room] || 'shelves'))); g.position.set(d.x - d.nx * 1.02, y, d.z - d.nz * 1.02); g.rotation.y = Math.atan2(d.nx, d.nz); g.visible = true; place(0); }, open: place, hide() { g.visible = false; },
+    show(d, y, room) { setCell(back.geometry, Math.max(0, KINDS.indexOf(VIEW[room] || 'shelves'))); g.position.set(d.x - d.nx * 1.02, y, d.z - d.nz * 1.02); g.rotation.y = Math.atan2(d.nx, d.nz); g.visible = true; place(0); }, open: place, hide() { g.visible = false; },
     light(tod) { mat.color.setScalar(0.92 - 0.24 * nightFactor(tod)); }, // בלילה החשיפה בחוץ גבוהה יותר
   };
 }

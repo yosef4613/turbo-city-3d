@@ -1,8 +1,11 @@
-// הלוגואים של 10 העסקים לאפליקציית "נכסים" — מפענח הנתיבים של מותגי העיר (TCB), מועתק ומותאם מ-quarry/brands/tcb.js
+// הלוגואים של הנכסים לאפליקציית "נכסים" — מפענח הנתיבים של מותגי העיר (TCB), מועתק ומותאם מ-quarry/brands/tcb.js
 // (חוק 12.0/1: מערכת לא מייבאת את quarry). הנתונים — brand_data.js (עותק של חלקי ה-logo בלבד), נטענים לפי דרישה.
 // כל לוגו מצויר פעם אחת לקנבס במטמון (לפי מותג וגודל); ה-DOM רק מציב את אותו קנבס שוב — בלי ציור מחדש ב-render.
 
+// 10 העסקים הוותיקים — brand_data.js. כל שאר המותגים — אותו צייר של שלטי העיר (city/brands.js), שכבר טעון במשחק.
+// דירות, אוטובוסים ומטוסים — סמל קטן מצויר כאן (GLYPH).
 let DATA = null; // {ALPH2, LOGOS}
+let CITY = null; // city/brands.js: drawBrand, hasPart, hasExtra, drawExtraLogo
 let loading = null;
 const waiters = new Set();
 
@@ -11,7 +14,7 @@ export function loadLogos(onReady) {
   if (DATA) return Promise.resolve(true);
   if (onReady) waiters.add(onReady);
   if (!loading) {
-    loading = import('./brand_data.js').then((m) => {
+    loading = Promise.all([import('./brand_data.js'), cityBrands()]).then(([m]) => {
       DATA = { ALPH2: m.ALPH2, LOGOS: m.LOGOS };
       buildIndex(m.ALPH2);
       const ws = [...waiters];
@@ -21,6 +24,9 @@ export function loadLogos(onReady) {
     }).catch(() => { loading = null; return false; });
   }
   return loading;
+}
+async function cityBrands() {
+  try { const m = await import('../../city/brands.js'); await m.loadFiles(['city_0.js', 'city_1.js', 'city_2.js']); CITY = m; } catch { CITY = null; }
 }
 export const logosReady = () => !!DATA;
 
@@ -108,36 +114,80 @@ const PLATES = new Map(); // לוחית זמנית (לפני שהנתונים נ
  * קנבס הלוגו בגודל CSS נתון (חד לפי devicePixelRatio). מצויר פעם אחת ונשמר במטמון — אותו אלמנט חוזר בכל render.
  * לפני שהנתונים נטענו — לוחית בצבעי המותג עם האות הראשונה (colors: {deep, accent, light}).
  */
-export function logoEl(id, w, h, colors, name, cls = 'bz-logo') {
-  const key = id + ':' + w + 'x' + h;
-  if (DATA && DATA.LOGOS[id]) {
+// uid — כמה כרטיסים עם אותו לוגו באותו מסך (8 דירות): קנבס לכל אחד, כי אלמנט יכול לעמוד רק במקום אחד
+export function logoEl(id, w, h, colors, name, cls = 'bz-logo', uid = '') {
+  const key = id + ':' + w + 'x' + h + uid;
+  const how = painter(id);
+  if (how) {
     let c = CACHE.get(key);
     if (!c) {
-      c = mk(w, h, cls);
-      const g = c.getContext('2d');
-      g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
-      drawFine(g, id, 0, 0, w, h);
+      c = mk(w, h, cls + ' plate');
+      plate(c, w, h, colors, name);
       CACHE.set(key, c);
+      later(() => {
+        const g = c.getContext('2d');
+        g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
+        how(g, id, w, h, colors || {});
+        c.classList.remove('plate');
+      });
     }
     return c;
   }
   let c = PLATES.get(key);
   if (!c) {
     c = mk(w, h, cls + ' plate');
-    const g = c.getContext('2d');
-    g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
-    const col = colors || {};
-    const gr = g.createLinearGradient(0, 0, w, h);
-    gr.addColorStop(0, col.deep || '#222');
-    gr.addColorStop(1, col.accent || col.deep || '#444');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = col.light || '#fff';
-    g.font = `800 ${Math.round(h * 0.5)}px Rubik, Assistant, Heebo, Arial, sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(name || '?').trim().charAt(0), w / 2, h / 2 + 1);
+    plate(c, w, h, colors, name);
     PLATES.set(key, c);
   }
   return c;
+}
+
+function plate(c, w, h, colors, name) {
+  const g = c.getContext('2d');
+  g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
+  const col = colors || {};
+  const gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, col.deep || '#222');
+  gr.addColorStop(1, col.accent || col.deep || '#444');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = col.light || '#fff';
+  g.font = `800 ${Math.round(h * 0.5)}px Rubik, Assistant, Heebo, Arial, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(name || '?').trim().charAt(0), w / 2, h / 2 + 1);
+}
+
+// מי מצייר את הלוגו: הנתונים של הטלפון / הלוגו הווקטורי של שלטי העיר / הסימן של המשחק הקודם / סמל קטן. null — עוד לא נטען, או אין
+function painter(id) {
+  if (DATA && DATA.LOGOS[id]) return (g, b, w, h) => drawFine(g, b, 0, 0, w, h);
+  if (GLYPH[id]) return drawGlyph;
+  if (CITY && CITY.hasPart(id, 'logo')) return (g, b, w, h, c) => { g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); CITY.drawBrand(g, b, 'logo', 0, 0, w, h); };
+  if (CITY && CITY.hasExtra(id)) return (g, b, w, h, c) => { const s = Math.min(w, h) * 0.86; g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); CITY.drawExtraLogo(g, b, (w - s) / 2, (h - s) / 2, s); };
+  return null;
+}
+// 49 לוגואים וקטוריים בבת אחת = עצירה: מציירים עד 6 מ"ש בכל פריים, ועד אז רואים לוחית בצבעי המותג
+const Q = [];
+let ticking = false;
+function later(fn) { Q.push(fn); if (!ticking) { ticking = true; requestAnimationFrame(drain); } }
+function drain() {
+  const t0 = performance.now();
+  while (Q.length && performance.now() - t0 < 6) { try { Q.shift()(); } catch { /* לוגו פגום — נשארת הלוחית */ } }
+  if (Q.length) requestAnimationFrame(drain); else ticking = false;
+}
+// הסמלים שאין להם מותג: בית דירות, אוטובוס, מטוס — ביחידות של 24×24, ופס זהב של טורבו בחברות
+const GLYPH = {
+  apt: ['M4 21V6l8-4 8 4v15h-5v-5H9v5z', 'M7.5 8h2.2v2.2H7.5zM10.9 8h2.2v2.2h-2.2zM14.3 8h2.2v2.2h-2.2zM7.5 12h2.2v2.2H7.5zM10.9 12h2.2v2.2h-2.2zM14.3 12h2.2v2.2h-2.2z'],
+  co_bus: ['M3 6.5C3 5 4 4 5.5 4h13C20 4 21 5 21 6.5V18h-1.6a2.2 2.2 0 0 1-4.3 0H8.9a2.2 2.2 0 0 1-4.3 0H3z', 'M4.8 6.4h4.2v4.4H4.8zM9.9 6.4h4.2v4.4H9.9zM15 6.4h4.2v4.4H15z'],
+  co_air: ['M21.5 3.2c-1-1-2.700-.6-3.700.4L14 7.400 4.600 5 3 6.600l7.600 4.200-3.600 3.600-2.700-.4L3 15.300l3.700 2 2 3.700 1.300-1.300-.4-2.700 3.600-3.600 4.200 7.600 1.600-1.600L16.600 10l3.900-3.900c1-1 1.900-2 1-2.900z', ''],
+};
+function drawGlyph(g, id, w, h, c) {
+  const co = id !== 'apt', s = (Math.min(w, h) * (co ? 0.6 : 0.74)) / 24;
+  g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h);
+  if (co) { g.fillStyle = c.accent; g.fillRect(0, h * 0.86, w, h * 0.06); }
+  g.save();
+  g.translate(w / 2 - 12 * s, h * (co ? 0.44 : 0.5) - 12 * s); g.scale(s, s);
+  g.fillStyle = c.accent || '#fff'; g.fill(new Path2D(GLYPH[id][0]));
+  if (GLYPH[id][1]) { g.fillStyle = c.deep || '#222'; g.fill(new Path2D(GLYPH[id][1])); }
+  g.restore();
 }
 
 function mk(w, h, cls) {

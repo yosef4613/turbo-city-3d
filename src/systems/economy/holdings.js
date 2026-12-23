@@ -23,7 +23,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
   // ---------- איפה השחקן: ליד הנכס, או בבנק המפרץ ----------
   let banks = null;
   function bankDoors() {
-    if (!banks || !banks.length) banks = (call('city', 'shops') || []).filter((s) => s.brand === BANK_BRAND && s.sign).map((s) => ({ bid: s.bid, x: s.sign.x, z: s.sign.z }));
+    if (!banks || !banks.length) banks = (call('city', 'shops') || []).filter((s) => s.brand === BANK_BRAND && s.sign).map((s) => ({ bid: s.bid, x: s.sign.x + s.sign.nx * 1.5, z: s.sign.z + s.sign.nz * 1.5 }));
     return banks;
   }
   const indoor = () => { const I = call('city', 'inside'); return I && I.inside && I.inside() ? I.stats() : null; };
@@ -32,7 +32,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     const s = indoor();
     if (s) return s.brand === BANK_BRAND;
     const m = indoorMall();
-    if (m) return !!(m.nearShop && m.nearShop() === BANK_BRAND);
+    if (m) return m.nearAction() === 'shop-bay'; // הסניף של הקניון (C2-BANK במשחק הקודם)
     const p = call('player', 'position');
     return !!p && bankDoors().some((b) => (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < C.bankRadius ** 2);
   }
@@ -105,6 +105,13 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     buyWhere: (id) => where(id),
     whyNot: (id) => why(id),
     atBank: () => atBank(),
+    /** הסניף הקרוב של בנק המפרץ: {x, z} (לנקודה שלפני הדלת) */
+    nearestBank() {
+      const p = call('player', 'position') || { x: 0, z: 0 };
+      let best = null, bd = Infinity;
+      for (const b of bankDoors()) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd) { bd = d; best = b; } }
+      return best && { x: best.x, z: best.z };
+    },
     /** הקנייה של השחקן: רק במקום או בבנק. מחזיר {ok, reason} */
     buy(id) {
       const reason = why(id);
