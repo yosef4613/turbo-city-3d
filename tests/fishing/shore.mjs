@@ -57,7 +57,7 @@ async function part2() {
   await ev(() => { const E = window.__TC3D.api('fishing').engine(); window.__c = E.catchFish; E.catchFish = () => ({ id: 'FS-SE-14', name: 'דג נפוח', size: 1, sizeName: 'בינוני', len: 24, kg: 0.28, value: 26, keep: false }); });
   const m0 = (await g.full()).money; await g.cast(); await g.until('bite', 25); await g.press('KeyF'); await g.fight(); s = await g.until('show', 6);
   ok('דג נפוח: כרטיס "תפוס ושחרר"', s.phase === 'show' && /תפוס ושחרר/.test(s.card || ''), s.card); await g.step(0.6); await g.press('KeyF'); await g.until('aim', 6);
-  f = await g.full(); ok('לא בצידנית, והמענק התקבל', f.creel.length === 0 && f.money === m0 + 26 && f.log.released === 1, `${m0} → ${f.money}`);
+  f = await g.full(); ok('לא בצידנית, והמענק התקבל', f.creel.length === 0 && f.log.granted === 26 && f.money >= m0 + 26 && f.log.released === 1, `${m0} → ${f.money} (מענק ${f.log.granted}, והשאר פרסים על מין ראשון)`);
   // לא לוחצים בנשיכה — הדג עוזב, וממשיכים לחכות
   await g.cast(); await g.until('bite', 25); await g.step(9.5); s = await g.snap(); ok('לא לחצנו בזמן: הדג עזב, והקרס עדיין במים', ['wait', 'bite', 'aim'].includes(s.phase) && (await g.full()).log.lost >= 1, s.phase);
   await g.press('KeyE'); await g.step(0.3); await ev(() => { window.__TC3D.api('fishing').engine().catchFish = window.__c; });

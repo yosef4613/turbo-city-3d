@@ -116,7 +116,7 @@ try {
   ok('מה שנושך בעמדה של דג היום — הדג הגדול', df.c.id === df.f.id && df.c.len === df.f.len && df.c.size === 3, df.c);
   m = await money();
   await land(df.f.id, { spot: df.f.spot, len: df.c.len, kg: df.c.kg, value: df.c.value, size: 3 });
-  ok('דג היום: בונוס (יחד פי 3)', (await money()) - m >= Math.min(cfg.dayFish.cap, df.c.value * cfg.dayFish.bonus) && (await jp()).prizes.dayFish.caught, `${(await money()) - m} / ${df.c.value}`);
+  ok('דג היום: בונוס (יחד פי 2)', (await money()) - m >= Math.min(cfg.dayFish.cap, df.c.value * cfg.dayFish.bonus) && (await jp()).prizes.dayFish.caught, `${(await money()) - m} / ${df.c.value}`);
 
   // הזמנות
   await step(90);
