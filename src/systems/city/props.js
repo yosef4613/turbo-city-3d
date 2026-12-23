@@ -307,7 +307,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const bbs = (world.props && world.props.billboards) || [];
   // שלטי החוצות ושלטי החנויות — באטלס השלטים הסטטיים של העיר (signs.js; יחד עם שלטי בנייני הציון — רשת אחת)
   const board = env.signBoard || (env.signBoard = new SignBoard());
-  const atlasCell = (a) => board.cell(a.canvas.width, a.canvas.height, (g, w, h) => g.drawImage(a.canvas, 0, 0, w, h), 2048);
+  const atlasCell = (a) => board.cell(a.w, a.h, (g) => a.paint(g), 2048, 'atlas');
+  const ren = () => { try { return env.renderer ? env.renderer() : null; } catch { return null; } };
   const bbBrands = bbs.map((bb, i) => env.brandForBillboard(bb, i));
   let bbAtlas = null;
   if (bbs.length) {
@@ -358,7 +359,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     fixWinding(geo);
     const cell = atlasCell(bbAtlas), a0 = bbAtlas;
     board.add(cell, geo, 0, 0, 0, 0, [0.04, 0.85]);
-    bbAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (i) => a0.uv(i), refresh() { a0.refresh(); board.redraw(cell); } };
+    bbAtlas = { cells: a0.cells, uv: (i) => a0.uv(i), refresh() { board.redraw(cell, ren()); } };
   }
 
   // ---------- שלטי החנויות ----------
@@ -404,11 +405,17 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
     const cell = atlasCell(signAtlas), a0 = signAtlas;
+    board.cells[cell].keep = true;
     board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
-    signAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (id) => a0.uv(id), refresh() { a0.refresh(); board.redraw(cell); } };
+    signAtlas = { cells: a0.cells, uv: (id) => a0.uv(id), refresh() { board.redraw(cell, ren()); } };
   }
 
   // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
+  // הרזולוציה של הגיליון לפי מה שרואים (r4-stall-gc): ב-low המסך עצמו ~690 שורות, והגיליון עד 2048×4096; אחרת 1080 ועד 2048×6144
+  {
+    const low = env.quality === 'low', r = ren(), cap = (r && r.capabilities && r.capabilities.maxTextureSize) || 8192;
+    board.fit = { rows: low ? 700 : 1080, atlas: low ? 0.8 : 1, maxH: Math.min(cap, low ? 4096 : 6144), ground: (x, z) => env.H(x, z) };
+  }
   const boardMesh = board.finish('city-signs');
   if (boardMesh) group.add(boardMesh);
 
@@ -534,7 +541,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, frame, near,
-    breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
+    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],

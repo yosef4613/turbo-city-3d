@@ -1163,6 +1163,7 @@ export default function create() {
         brandForBillboard: brands.brandForBillboard,
         makeBillboardAtlas: brands.makeBillboardAtlas,
         makeSignAtlas: brands.makeSignAtlas,
+        renderer: () => ctx.api('render').renderer(), quality: ctx.api('render').quality(),
         textTexture: brands.textTexture,
         brands,
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
@@ -1213,6 +1214,7 @@ export default function create() {
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
       ctx.on('render:context-lost', () => { if (occl) occl.lost(); });
+      ctx.on('render:context-lost', () => { if (props && props.signBoard) props.signBoard.restore(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
@@ -1228,6 +1230,7 @@ export default function create() {
         if (props.signAtlas) props.signAtlas.refresh();
         if (props.bbAtlas) props.bbAtlas.refresh();
         if (lm && lm.onBrands) lm.onBrands();
+        if (props.signBoard) props.signBoard.release(env.renderer()); // כל התאים סופיים — הקנבס משתחרר אחרי ההעלאה
       }).catch((e) => ctx.warn('המותגים לא נטענו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },

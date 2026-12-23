@@ -101,28 +101,18 @@ export function brandForBillboard(bb, i) {
 }
 
 // ---------- אטלס שלטי החנויות: 4 עמודות של 512×84, ואחריהן מדבקות הלוגו לחלון הראווה (96×96, 21 בשורה; מפתח "id#d") ----------
+// r4-stall-gc: paint(g) מצייר ישר לתא של גיליון השלטים (signs.js) — בלי קנבס ביניים באותו גודל
 export function makeSignAtlas(ids) {
   const CW = 512, CH = 84, COLS = 4, DW = 96, DCOLS = 21;
   const rows = Math.ceil(ids.length / COLS), drows = Math.ceil(ids.length / DCOLS);
-  const c = mk(CW * COLS, Math.max(84, CH * rows + DW * drows));
-  const g = c.getContext('2d');
+  const w = CW * COLS, h = Math.max(84, CH * rows + DW * drows);
   const cells = new Map();
   ids.forEach((id, i) => cells.set(id, { x: (i % COLS) * CW, y: Math.floor(i / COLS) * CH, w: CW, h: CH }));
   ids.forEach((id, i) => cells.set(id + '#d', { x: (i % DCOLS) * DW, y: CH * rows + Math.floor(i / DCOLS) * DW, w: DW, h: DW, decal: id }));
-  const redraw = () => {
-    g.clearRect(0, 0, c.width, c.height);
-    for (const [id, r] of cells) if (r.decal) drawDecal(g, r.decal, r.x, r.y, r.w, r.h); else drawShopSign(g, id, r.x, r.y, r.w, r.h);
-  };
-  redraw();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
   return {
-    tex, cells, canvas: c,
-    uv(id) { const r = cells.get(id); return r ? [r.x / c.width, 1 - (r.y + r.h) / c.height, (r.x + r.w) / c.width, 1 - r.y / c.height] : [0, 0, 0, 0]; },
-    refresh() { redraw(); tex.needsUpdate = true; },
+    cells, w, h,
+    paint(g) { for (const [id, r] of cells) if (r.decal) drawDecal(g, r.decal, r.x, r.y, r.w, r.h); else drawShopSign(g, id, r.x, r.y, r.w, r.h); },
+    uv(id) { const r = cells.get(id); return r ? [r.x / w, 1 - (r.y + r.h) / h, (r.x + r.w) / w, 1 - r.y / h] : [0, 0, 0, 0]; },
   };
 }
 // מדבקת חלון הראווה: לוחית לבנה מעוגלת עם הלוגו (או הסימן הישן) ופס בצבע המותג
@@ -187,22 +177,16 @@ function shade(hex, k) {
   return '#' + c.getHexString();
 }
 
-// ---------- אטלס שלטי החוצות: 4 עמודות של 512×200 ----------
+// ---------- אטלס שלטי החוצות: 4 עמודות של 512×200, תא אחד לכל מותג (שלטים עם אותו מותג חולקים תא) ----------
 export function makeBillboardAtlas(list) {
   const CW = 512, CH = 200, COLS = 4;
-  const rows = Math.ceil(list.length / COLS);
-  const c = mk(CW * COLS, Math.max(CH, CH * rows));
-  const g = c.getContext('2d');
-  const cells = list.map((id, i) => ({ id, x: (i % COLS) * CW, y: Math.floor(i / COLS) * CH, w: CW, h: CH }));
-  const redraw = () => { for (const r of cells) drawBillboard(g, r.id, r.x, r.y, r.w, r.h); };
-  redraw();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  const ids = [...new Set(list)], rows = Math.ceil(ids.length / COLS), w = CW * COLS, h = Math.max(CH, CH * rows);
+  const at = new Map(ids.map((id, i) => [id, { id, x: (i % COLS) * CW, y: Math.floor(i / COLS) * CH, w: CW, h: CH }]));
+  const cells = list.map((id) => at.get(id));
   return {
-    tex, cells, canvas: c,
-    uv(i) { const r = cells[i]; return [r.x / c.width, 1 - (r.y + r.h) / c.height, (r.x + r.w) / c.width, 1 - r.y / c.height]; },
-    refresh() { redraw(); tex.needsUpdate = true; },
+    cells, w, h,
+    paint(g) { for (const r of at.values()) drawBillboard(g, r.id, r.x, r.y, r.w, r.h); },
+    uv(i) { const r = cells[i]; return [r.x / w, 1 - (r.y + r.h) / h, (r.x + r.w) / w, 1 - r.y / h]; },
   };
 }
 export function drawBillboard(g, id, x, y, w, h) {

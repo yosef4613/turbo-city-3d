@@ -524,7 +524,7 @@ export function buildLandmarks(world, env) {
       env.brands.drawBrand(g, 'mall', 'logo', w - 330, 14, 310, h - 28, 'contain');
       g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
       g.font = `900 120px ${FONT}`; g.fillStyle = '#FFE08A'; g.fillText('קניון טורבו', w - 360, h / 2 + 4);
-    } }).image; board.redraw(cellOf(tex)); } };
+    } }).image; board.redraw(cellOf(tex), env.renderer ? env.renderer() : null); } };
   }
   function marinaClub(b) {
     const info = block(b, { color: '#F4F1EA', kind: K.VILLA, flH: 3.0, bay: 3.6, h: b.h });
