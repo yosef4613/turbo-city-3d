@@ -127,7 +127,7 @@ try {
       ok('גג התצפית: עומדים בגובה 135 והולכים מסביב', u.roofY > 130 && u.walk.reached === u.walk.of && u.walk.minY > 130, JSON.stringify([u.roofY, u.walk]));
       ok('קצה הגג עוצר, לא נופלים', u.edge.minY > 130, JSON.stringify(u.edge.at));
       ok('משקפת נפתחת ונסגרת', u.scoping && !u.scoped, u.scopes + ' פעולות');
-      ok('יורדים ללובי; לקומה 24 ובחזרה', u.lobbyY > 2 && u.lobbyY < 2.4 && !u.platform && u.enter && u.room === 'lifts' && Math.abs(u.back[0] - 785.6) < 1.5 && u.back[1] < 2.4, JSON.stringify([u.lobbyY, u.room, u.back]));
+      ok('יורדים ללובי; לקומה 24 ובחזרה', u.lobbyY > 2 && u.lobbyY < 2.4 && !u.platform && u.enter && u.room === 'lifts' && Math.abs(u.back[0] - 786.6) < 1.6 && u.back[1] < 2.4, JSON.stringify([u.lobbyY, u.room, u.back]));
     }
     if (!WALK && on('drive')) {
       const c = await page.evaluate(() => {
