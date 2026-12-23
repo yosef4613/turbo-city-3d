@@ -229,9 +229,9 @@ function m29Show(k) {
     T(10, () => {
       const c = bs(0.7, 2.4, 1.35);
       cut({ ...c, lx: b.x, ly: SQ.y + 1.05, lz: b.z, fov: 40 });
-      const v = (q) => { if (song) { try { A().musicVolume('fest-song', q); } catch { /* */ } } };
-      v(0.35);
-      k.dialogue(lines(s, 'm29.15'), { cam: false, lock: false, holdCam: true, then: () => v(0.9) });
+// בלי הקלטה עדיין — כטקסט על המסך; ממשיך מעל הצילום של המפרץ
+      if (N) { N.talk('menashe', true); k.after(3.4, () => { if (N.get('menashe')) N.talk('menashe', false); }); }
+      k.note('מנשה: "כל החיים חיכיתי לראות את המפרץ ככה. ומחר — גם עם אור במגדלור."', { ms: 6500 });
       if (N) N.lookAt('menashe', 1880, 60, 1700);
     });
     // 4: המפרץ (מנשה ממשיך לדבר מעל התמונה), ואז המגדלור החשוך
@@ -497,11 +497,15 @@ function m28Fit(k) {
     const w = L.shot('window');
     // הפנים: מהצד של החלון, בתוך החדר
     const near = (o, side) => { const X = (r, f) => [y.x + sx * r + fx(h) * f, y.z + sz * r + fz(h) * f]; const [cx, cz] = X(side * 1.5, -0.55), [lx, lz] = X(o, 0); return { x: cx, y: L.F + 1.72, z: cz, lx, ly: L.F + 1.52, lz, fov: 40 }; };
-    k.dialogue(lines(s, 'm28.07', 'm28.12', 'm28.09', 'm28.10'), {
-      holdCam: true, shots: { 'm28.07': w, 'm28.12': 'hold', 'm28.09': near(0.6, -1), 'm28.10': near(-0.45, 1) },
-      onLine: (id) => { if (!N) return; if (id === 'm28.09') N.lookAt('shabtai', y.x - sx * 0.45, L.F + 1.6, y.z - sz * 0.45); else N.lookAt('shabtai', a.x, L.F + 1.6, a.z); },
-      then: () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); },
-    });
+    const face = (id) => { if (!N) return; if (id === 'm28.09') N.lookAt('shabtai', y.x - sx * 0.45, L.F + 1.6, y.z - sz * 0.45); else N.lookAt('shabtai', a.x, L.F + 1.6, a.z); };
+    const end = () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); };
+    // "נדליק?" — והתשובה בלי הקלטה: שבתאי פונה אליו, וטקסט על המסך
+    k.dialogue(lines(s, 'm28.07'), { holdCam: true, lock: false, shots: { 'm28.07': w }, onLine: face, then: () => {
+      if (N) { face('m28.09'); N.talk('shabtai', true); }
+      k.cam({ ...near(0.6, -1), sec: 4, hold: true });
+      k.note('שבתאי: "לא עכשיו. אחרי המירוץ."', { ms: 3600 });
+      k.after(3.2, () => { if (N) N.talk('shabtai', false); k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }); });
+    } });
   }
   k.onDispose(() => { if (bar) bar.remove(); });
   return {
