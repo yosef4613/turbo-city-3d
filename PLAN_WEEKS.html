@@ -1,11 +1,14 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>תוכנית טורבו סיטי 3D</title>
+<meta name="claude:search" content="תוכנית הגרסאות של המשחק טורבו סיטי 3D: מה כבר באתר, מה נבנה עכשיו ומה בהמשך. קו אוטובוס עם עשר תחנות, כרטיס לכל גרסה, רשימת המקומות שנכנסים אליהם, סיפורי הצד, וטבלה מהתוכנית הישנה לחדשה.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE work — the owner's roadmap: one version a week, clear and final
+/* VOICE work — the owner's roadmap: the living version plan
    IDEA a city bus line map: "Line Turbo", each weekly version a stop with its own colour and date
-   PICTURE the full route across the first screen, 8 stops with dates, version 1 filled as done
+   PICTURE the full route across the first screen, 10 stops, the live version filled
    COLOUR white ground, black ink, a line colour per version
    TYPE Rubik 800 for titles and stop names + Assistant for text
    LAYOUT laptop: title + how-it-works row, then the route full width; phone: title, vertical route, cards */
@@ -44,7 +47,7 @@ h2{font-size:clamp(26px,3vw,34px);margin:0 0 6px;font-weight:800;line-height:1.1
 .vers{display:grid;gap:18px}
 .ver{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:0 26px;background:var(--bg);border:1px solid var(--rule);border-radius:14px;padding:20px 22px}
 .ver header{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin-bottom:12px}
-.ver .n{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--c);color:#fff;font:800 22px "Rubik",sans-serif}
+.ver .n{flex:none;display:grid;place-items:center;min-width:46px;height:46px;padding:0 13px;border-radius:23px;background:var(--c);color:#fff;font:800 22px "Rubik",sans-serif}
 .ver h3{margin:0;font-size:23px;line-height:1.15}
 .ver .meta{margin:2px 0 0;font-size:15px;color:var(--mute)}
 .col h4{margin:0 0 6px;font:700 15px "Rubik",sans-serif;color:var(--mute)}
@@ -72,247 +75,91 @@ th{font-weight:700;color:var(--mute);font-size:14px}
 @media(max-width:900px){.ver{grid-template-columns:1fr}.col{margin-top:12px}.ver header{margin-bottom:0}.now{grid-template-columns:1fr}}
 @media(max-width:1100px) and (min-width:861px){.stop b{font-size:15px}.stop span{font-size:13px}}
 @media(max-width:860px){.route{grid-template-columns:1fr;margin-top:30px}.stop{border-top:0;border-right:12px solid var(--c);padding:0 34px 20px 0;min-height:64px}.stop::before{top:-2px;right:-21px}.how{grid-template-columns:1fr}}
-</style>
-
-<div lang="he" dir="rtl">
+.places{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.places li{padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--rule);font-size:16px}
+.places.in li{background:var(--c4);border-color:var(--c4);color:#fff;font-weight:600}
+.big{font:800 clamp(34px,5vw,52px)/1 "Rubik",sans-serif;display:block}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:18px 30px;margin:24px 0 0}
+.ask div{border-top:3px solid var(--c)}
+.ask p{margin:2px 0 0;color:var(--mute);font-size:16px}
+.ask h3{margin:8px 0 0;font-size:18px}
+</style></head><body>
 <section class="band"><div class="wrap">
-  <h1>התוכנית של טורבו סיטי 3D</h1>
-  <p class="lead">כל מה שהיה במשחק הקודם נכנס לכאן, ועוד הרבה מעבר לזה. כל שבוע יוצאת גרסה אחת עם נושא אחד. בשלישי וברביעי בונים, עד 65% מהשימוש השבועי, ובסוף מפרסמים. בשאר השבוע אתה משחק ושולח הערות, והן נכנסות לגרסה הבאה.</p>
-  <div class="how">
-    <div><h3>גרסה = שבוע</h3><p>גרסה 2 נבנית ב-8–9.12, גרסה 3 ב-15–16.12, וכן הלאה עד גרסה 8.</p></div>
-    <div><h3>עדכון = פרסום בתוך השבוע</h3><p>בקישור יופיע <bdi>v2.1</bdi>, ואחריו <bdi>v2.2</bdi>. כל עדכון הוא אותה גרסה, עם עוד תיקונים.</p></div>
-    <div><h3>"סבב" — מילה פנימית</h3><p>ככה אני מחלק את העבודה בין הסוכנים. לא תראה אותה יותר בקישור.</p></div>
-  </div>
-
-  <ol class="route" aria-label="הגרסאות לפי שבועות">
-    <li class="stop done" style="--c:var(--c1)"><span class="v">גרסה 1 ✓</span><b>הבסיס</b><span>עיר, נהיגה, 30 משימות, 8 תחנות רדיו</span><em>1–4.12</em></li>
-    <li class="stop next" style="--c:var(--c2)"><span class="v">גרסה 2</span><b>ברור ואמיתי</b><span>הוראות, משימות אמיתיות, חנוכה</span><em>8–9.12</em></li>
-    <li class="stop" style="--c:var(--c3)"><span class="v">גרסה 3</span><b>עיר חיה</b><span>אנשים בכל מקום, 32 דגמים</span><em>15–16.12</em></li>
-    <li class="stop" style="--c:var(--c4)"><span class="v">גרסה 4</span><b>הבית והשכונה</b><span>8 רמות, בתי כנסת, חנויות</span><em>22–23.12</em></li>
-    <li class="stop" style="--c:var(--c5)"><span class="v">גרסה 5</span><b>ים</b><span>נמל, שיט, דייג</span><em>29–30.12</em></li>
-    <li class="stop" style="--c:var(--c6)"><span class="v">גרסה 6</span><b>שמיים</b><span>מסוק, מטוס, שדה פעיל</span><em>5–6.1</em></li>
-    <li class="stop" style="--c:var(--c7)"><span class="v">גרסה 7</span><b>העיר עובדת</b><span>אוטובוסים, קריירות, עסקים</span><em>12–13.1</em></li>
-    <li class="stop" style="--c:var(--c9)"><span class="v">גרסה 8</span><b>הצפון והחווה</b><span>יער, כפר, שדות, מעבורת</span><em>19–20.1</em></li>
-    <li class="stop" style="--c:var(--c10)"><span class="v">גרסה 9</span><b>עונות וחגים</b><span>חורף ושלג, בעלי חיים</span><em>26–27.1</em></li>
-    <li class="stop" style="--c:var(--c8)"><span class="v">גרסה 10</span><b>הסיפור הגדול</b><span>פרקים 7–8, העיר משתנה</span><em>2–3.2</em></li>
-  </ol>
+<h1>התוכנית של טורבו סיטי 3D</h1>
+<p class="lead">עודכן ב-23.12. קודם המשחק חלק ובלי קטיעות, אחר כך הוא נראה טוב יותר והסיפור מושלם, ואז טסים, שטים וקונים. גרסה יוצאת כשהיא עוברת ביקורת, ולא לפי תאריך.</p>
+<ol class="route" aria-label="הגרסאות לפי הסדר"><li class="stop done" style="--c:var(--c1)"><span class="v">2.0.4 ✓</span><b>גרסת השבוע</b><span>רכבת, קניון, טרמינל, מגדל</span><em>באתר עכשיו</em></li><li class="stop next" style="--c:var(--c2)"><span class="v">2.0.5</span><b>בלי קטיעות</b><span>השמע והתקיעות</span><em>בבנייה</em></li><li class="stop next" style="--c:var(--c3)"><span class="v">2.1</span><b>מראה ופנים</b><span>כל העיר, ונכנסים למבנים</span><em>בבנייה</em></li><li class="stop next" style="--c:var(--c4)"><span class="v">2.2</span><b>הסיפור הראשי</b><span>30 המשימות מחדש</span><em>בבנייה</em></li><li class="stop " style="--c:var(--c5)"><span class="v">2.3</span><b>מקומות חדשים</b><span>בית הכנסת הגדול, אי הדקל</span><em>בבנייה</em></li><li class="stop " style="--c:var(--c6)"><span class="v">גרסה 3</span><b>ים ושמיים</b><span>טסים, שטים וקונים</span><em>הבאה בתור</em></li><li class="stop " style="--c:var(--c7)"><span class="v">גרסה 4</span><b>עסקים וסיפורים</b><span>35 נכסים, סיפורי צד</span><em>הבאה בתור</em></li><li class="stop " style="--c:var(--c9)"><span class="v">גרסה 5</span><b>הצפון והחווה</b><span>יער, כפר, אגם</span><em>בהמשך</em></li><li class="stop " style="--c:var(--c10)"><span class="v">גרסה 6</span><b>עונות וחגים</b><span>שלג, בעלי חיים</span><em>בהמשך</em></li><li class="stop " style="--c:var(--c8)"><span class="v">גרסה 7</span><b>הסיפור הגדול</b><span>פרקים 7–8</span><em>בהמשך</em></li></ol>
 </div></section>
-
-<section class="band alt"><div class="wrap now">
-  <div>
-    <h2>השבוע: גרסה 1 נסגרת</h2>
-    <p class="sub">עד 90% מהשימוש, רק מה שדחוף</p>
-    <ul>
-      <li>מי שנופל לים או לנהר מפונה לבית החולים וממשיך לשחק. רכב שהתהפך חוזר לכביש ב-R.</li>
-      <li>40 הדפים: רמז לכל דף בטלפון, רמז לקנייה שמסומן במפה, והסיפור לא נחסם בגללם.</li>
-      <li>הבית מסומן במפה, ונכנסים אליו ב-E או ב-F.</li>
-      <li>ההקלטות שנשארו (81 שורות ו-20 קטעי רדיו). הן כמעט לא צורכות שימוש.</li>
-    </ul>
-  </div>
-  <div>
-    <h3>מה כבר יש בגרסה 1</h3>
-    <ul>
-      <li>עיר של 4×4 ק"מ: מפרץ, נהר, גבעות, אי עם מגדלור</li>
-      <li>נהיגה, יוסף ברגל, תנועה, משטרה עד 5 כוכבים</li>
-      <li>30 משימות ב-6 פרקים, מירוצים, קפיצות ו-40 דפים</li>
-      <li>טלפון, מוסך, 10 עסקים, שדה תעופה חי</li>
-      <li>8 תחנות רדיו עם פודקאסטים, 840 שורות מוקלטות</li>
-      <li>רכבים בעיצוב חדש, 45–60 פריימים במחשב חלש</li>
-    </ul>
-  </div>
-</div></section>
-
-<section class="band"><div class="wrap">
-  <h2>הגרסאות, אחת אחת</h2>
-  <p class="sub">מה תראה בסוף כל שבוע. בצהוב — רעיונות שלי, מעבר למה שביקשת.</p>
-  <div class="vers">
-
-    <article class="ver" style="--c:var(--c2)"><header><span class="n">2</span><div><h3>ברור ואמיתי</h3><p class="meta">8–9.12 · שלישי–רביעי</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>על המסך תמיד כתוב מה אפשר ללחוץ עכשיו. ב-F1 יש מסך עם כל המקשים.</li>
-        <li>לפני כל משימה מופיע מסך הוראות: מה עושים, לאן, כמה זמן יש ומה מקבלים.</li>
-        <li>משימות אמיתיות: חבילה שמרימים, מעמיסים ופורקים. במונית רואים את הנוסע עולה ויורד.</li>
-        <li>רמז לקנייה בכל מקום שאפשר להיתקע בו.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>משלוחים עם אופי:</b> ביצים וזכוכית צריך להסיע בעדינות, אוכל חם צריך להביא מהר, וספרי קודש — בלי אף מכה.</li>
-        <li><b>נוסעים עם אופי:</b> אחד ממהר לתפילה, אחד לטיסה, ואחד מבקש נסיעה שקטה. הטיפ תלוי באיך שנהגת.</li>
-        <li><b>חנוכה בעיר:</b> חנוכיות בחלונות בלילה, חנוכייה גדולה בכיכר, ומשימה של סופגניות חמות.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>עוברים על פרקים 1–6 מההתחלה עד הסוף: הבוטים והבודק משחקים ומתקנים כל מקום שנתקעים בו.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c3)"><header><span class="n">3</span><div><h3>עיר חיה</h3><p class="meta">15–16.12</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>ברחובות יש אנשים (גברים, בחורים וילדים). הם הולכים במדרכות, מחכים בתחנות, קונים בשוק ויוצאים מבית הכנסת.</li>
-        <li>הם מגיבים לך: זזים מהדרך, חוצים במעבר חציה ומנפנפים למונית.</li>
-        <li>רואים נהגים בתוך הרכבים, ובתנועה נוסעים 32 דגמי רכב חדשים.</li>
-        <li>יוסף והדמויות מקבלים פנים, ידיים ותנועות טבעיות.</li>
-        <li>אנשים רחוקים מצוירים בזול, כך שהמשחק לא מתאט.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>העיר לפי השעה:</b> בבוקר יש עומס ואוטובוסים מלאים, ובלילה הרחובות שקטים.</li>
-        <li><b>שוק חי:</b> רוכלים קוראים, ילדים משחקים בגינה, ובחורים בדרך לישיבה עם ספרים.</li>
-        <li><b>עבודה מהרחוב:</b> מישהו מנפנף למונית, ומשם מתחילה נסיעה.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>משימה בשוק הצפוף, ומרדף ברחובות מלאים.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c4)"><header><span class="n">4</span><div><h3>הבית והשכונה</h3><p class="meta">22–23.12</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>הבית שלך ב-8 רמות, עם פנים לכל רמה, לפי הבית של המשחק הקודם. מרמה 5 יש בריכה, וברמות 7–8 מנחת. בטלפון משדרגים, ואפשר להציץ בכל רמה לפני שקונים.</li>
-        <li>בתי כנסת בשכונות, בית כנסת גדול במרכז וישיבה. נכנסים פנימה: ספסלים, ארון קודש, בימה וארונות ספרים.</li>
-        <li>חנויות שנכנסים אליהן וקונים בהן: מאפייה, מכולת, פיצרייה, ספרים וכלי עבודה.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>אוסף רכבים:</b> חניון בבית שמתמלא בכל רכב שקנית, וכל דגם מקבל כרטיס משלו.</li>
-        <li><b>סדנת עיטוף:</b> צובעים ומעטפים את הרכב בלוגואים של העיר.</li>
-        <li><b>משימות חסד:</b> חלוקת סלי מזון לפני שבת, הסעה דחופה לבית החולים, וגמ"ח רכבים.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>מעבר לבית חדש, משלוח ספרים לישיבה, והסעה לבית הכנסת שצריך להספיק בזמן.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c5)"><header><span class="n">5</span><div><h3>ים</h3><p class="meta">29–30.12</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>נמל חי: אוניות משא נכנסות, עגורנים פורקים וטוענים מכולות, ומשאיות לוקחות אותן.</li>
-        <li>שיט: סירות מכל מזח, 4–6 סוגים.</li>
-        <li>דייג מהחוף ובים העמוק, לפי מערכת הדייג של המשחק הקודם: חכה, פיתיון ו-24 סוגי דגים.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>רישיונות:</b> מבחן קצר ומהנה לכל כלי, שפותח אותו. מתחילים ברישיון סירה.</li>
-        <li><b>מירוצי סירות</b> בין מצופים במפרץ, ומונית ים לאי.</li>
-        <li><b>גשר נפתח:</b> כשעוברת אונייה, הגשר על הנהר עולה. אפשר לחכות, או לקפוץ.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>"הדייג הוותיק מהמרינה", ונהג משאית מכולות בנמל.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c6)"><header><span class="n">6</span><div><h3>שמיים</h3><p class="meta">5–6.1</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>מטיסים מסוק ומטוס קטן, מהשדה ומהמנחת שבבית.</li>
-        <li>שדה תעופה פעיל: טיסות לפי לוח, נוסעים, ורכבי שירות ליד המטוסים.</li>
-        <li>הטרמינל מבפנים, ואפשר לעלות למטוס.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>רישיון טיס</b> במבחן קצר.</li>
-        <li><b>טבעות בשמיים:</b> מסלול טבעות ומירוץ אווירי מעל המפרץ.</li>
-        <li><b>מסוק חילוץ:</b> משימות הצלה בגבעות ובים.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>טיסה ראשונה אל המגדלור, וחילוץ בסערה.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c7)"><header><span class="n">7</span><div><h3>העיר עובדת</h3><p class="meta">12–13.1</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>קווי אוטובוס עם מספרים, תחנות עם לוח, ומסלול במפה. אפשר לנסוע כנוסע או לעבוד כנהג.</li>
-        <li>קריירות נוספות מהמשחק הקודם.</li>
-        <li>10 העסקים שלך מבפנים, עם עובדים ולקוחות, ודירות לקנייה.</li>
-        <li>אימפריית עסקים: קונים את חברת האוטובוסים, את מסוף הנמל ואת חברת התעופה.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>צוות טורבו גדל:</b> מגייסים נהגים לצוות ושולחים אותם לעבודות. הם מדווחים בקשר ומכניסים כסף.</li>
-        <li><b>אירועים ליד השחקן:</b> שריפה, רכב תקוע, סופה בטיילת. אפשר לעצור ולעזור.</li>
-        <li><b>לוח עברי במשחק:</b> בערב שבת יש עומס של משלוחי חלות ופרחים.</li>
-        <li><b>אתגר יומי והישגים.</b></li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>משימות בתחנה המרכזית, ויום עבודה מלא בצוות טורבו.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c9)"><header><span class="n">8</span><div><h3>הצפון והחווה</h3><p class="meta">19–20.1</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>אזור חדש בצפון, כמו במשחק הקודם: יער, רכס, כפר, שדות ואגם.</li>
-        <li>חווה עם הגידולים של המשחק הקודם: זורעים, קוצרים בטרקטור ומוכרים.</li>
-        <li>מעבורת בין החוף לאי.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>ראלי ביער:</b> דרכי עפר עם קפיצות.</li>
-        <li><b>מהשדה לעיר:</b> מספקים קמח למאפייה וירקות למכולת, והמחיר עולה כשמגיעים טרי.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>משימה בכפר, ותעלומה שמתחילה ביער.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c10)"><header><span class="n">9</span><div><h3>עונות וחגים</h3><p class="meta">26–27.1</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>4 עונות כמו במשחק הקודם: חורף עם גשם כבד, שלג בגבעות ואביב פורח.</li>
-        <li>בעלי חיים: ציפורים בעיר, ופרות ותרנגולות בחווה.</li>
-        <li>חגים לפי הלוח העברי, עם משימות מיוחדות לכל חג. מתחילים בפורים, עם משלוחי מנות בכל העיר.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>נהיגה בשלג:</b> כביש חלק, שלג על הגגות וקרח על האגם.</li>
-        <li><b>פינוי שלג:</b> עבודה על מפונה שלג שפותחת את הדרך לגבעות.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>משימת חורף: דרך חסומה בשלג, ומישהו שצריך להגיע אליו.</p></div>
-    </article>
-
-    <article class="ver" style="--c:var(--c8)"><header><span class="n">10</span><div><h3>הסיפור הגדול</h3><p class="meta">2–3.2</p></div></header>
-      <div class="col"><h4>מה תראה</h4><ul>
-        <li>פרקים 7–8 מחברים את כל מה שנבנה: ים, שמיים, הנמל, האוטובוסים, הצפון והבית.</li>
-        <li>כל השורות החדשות מוקלטות.</li>
-        <li>ליטוש אחרון על כל המשחק.</li>
-      </ul></div>
-      <div class="col idea"><h4>הצעות שלי</h4><ul>
-        <li><b>העיר משתנה עם הסיפור:</b> המגדלור נדלק, נבנה גשר חדש ונפתחת שכונה. רואים בעיר עצמה כמה התקדמת.</li>
-        <li><b>מצב צילום</b> לתמונות יפות מהמשחק.</li>
-      </ul></div>
-      <div class="col story"><h4>בסיפור</h4><p>סוד המגדלור נפתר, והסיום מתרחש בכל העיר.</p></div>
-    </article>
-  </div>
-</div></section>
-
 <section class="band alt"><div class="wrap">
-  <h2>בכל גרסה, בלי יוצא מן הכלל</h2>
-  <p class="sub">גרסה שלא עומדת באחד מאלה לא מתפרסמת</p>
-  <ol class="rules">
-    <li><b>מהירות וזרימה</b><span>מודדים על מחשב חלש: 45–60 פריימים בשנייה, בלי קפיצות. מה שמאט את המשחק לא נכנס.</span></li>
-    <li><b>כיף קודם</b><span>בונים מה שמרגישים במשחק, ולא מערכות מסובכות שלא רואים.</span></li>
-    <li><b>לא נתקעים</b><span>בוטים משחקים כל משימה מההתחלה עד הסוף, ובודק משחק כמו שחקן. מה שנמצא מתוקן באותו שבוע.</span></li>
-    <li><b>הסיפור גדל</b><span>כל גרסה מוסיפה משימות שמשתמשות במה שנבנה בה.</span></li>
-    <li><b>65% ועוצרים</b><span>אם משהו לא נגמר בשבוע שלו, הוא נגמר ביום שלישי הבא, לפני הנושא החדש.</span></li>
-  </ol>
-</div></section>
-
+<h2>מה שביקשת היום, ולאן זה נכנס</h2>
+<div class="ask">
+<div style="--c:var(--c6)"><h3>לטוס במסוק ובמטוס</h3><p>גרסה 3, כולל בית ספר לטיסה וקנייה</p></div>
+<div style="--c:var(--c6)"><h3>סירות ומטוסים לקנייה</h3><p>גרסה 3: 10 סירות ו-4 כלי טיס</p></div>
+<div style="--c:var(--c7)"><h3>הרבה יותר עסקים</h3><p>גרסה 4: מ-10 ל-35 נכסים, ועוד 4 חברות גדולות</p></div>
+<div style="--c:var(--c7)"><h3>סיפורי צד מעניינים</h3><p>גרסה 4: 12 סיפורים חדשים להתחלה</p></div>
+<div style="--c:var(--c3)"><h3>מקומות שבאמת נכנסים אליהם</h3><p>2.1 ו-2.3: מ-6 ל-28</p></div>
+<div style="--c:var(--c4)"><h3>סיפור ראשי מושלם</h3><p>2.2: כל 30 המשימות מחדש</p></div>
+</div></div></section>
 <section class="band"><div class="wrap">
-  <h2>כל מה שהיה במשחק הקודם, ולאן הוא נכנס</h2>
-  <p class="sub">לפי השלבים של המשחק הקודם. ביום שלישי הרשימה תתרחב לכל פריט (ראו מתחת לטבלה).</p>
-  <div class="scroll"><table class="old">
-    <thead><tr><th>מהמשחק הקודם</th><th>בגרסה</th></tr></thead>
-    <tbody>
-      <tr><td>השכונות, הווילות, מרכז העסקים והעירייה</td><td>כבר יש · אנשים בגרסה 3</td></tr>
-      <tr><td>יום ולילה, שמע ומוסיקה, המוסך עם הרכב המסתובב, סרטון הפתיחה</td><td>כבר יש</td></tr>
-      <tr><td>בית החולים, הפארק והקניון</td><td>כבר יש · נכנסים בגרסה 4</td></tr>
-      <tr><td>משימות עם פעולות אמיתיות, הדרכה וניווט</td><td>2</td></tr>
-      <tr><td>כל רכב וכל אדם, ואנשים שנוסעים ליעד ברכב, במונית, באוטובוס או ברגל</td><td>3</td></tr>
-      <tr><td>הבית ב-8 רמות עם פנים לכל רמה</td><td>4</td></tr>
-      <tr><td>חנויות ונכסים, עם הכנסה וזהות לכל חנות</td><td>4 ו-7</td></tr>
-      <tr><td>הנמל, מזח הנפט, האוניות והסירות</td><td>5</td></tr>
-      <tr><td>הדייג, מהחוף ומהים העמוק</td><td>5</td></tr>
-      <tr><td>האי והגשר המתרומם</td><td>5</td></tr>
-      <tr><td>שדה התעופה: הצד האווירי וצד היבשה, והשחקן בשדה</td><td>6</td></tr>
-      <tr><td>מסוקים ושירותי חירום: כיבוי ורפואת חירום</td><td>6 ו-7</td></tr>
-      <tr><td>רכבת הנוסעים, המסוף ותחנות הרכבת</td><td>7</td></tr>
-      <tr><td>קווי האוטובוס עם לוחות זמנים</td><td>7</td></tr>
-      <tr><td>בית הזיקוק, מסוף הנפט ומסוף היבוא, שרשרת הדלק</td><td>7</td></tr>
-      <tr><td>התעשייה והמחסנים, תחנת הכוח וחצר הרכבות</td><td>7</td></tr>
-      <tr><td>13 הקריירות, עם עבודות, שכר והתקדמות</td><td>7</td></tr>
-      <tr><td>אירועים בעולם: אש וכבאית, נפילה ואמבולנס, בורח ושוטר</td><td>7</td></tr>
-      <tr><td>הצפון: היער, הרכס, הכפר, השדות והאגם</td><td>8</td></tr>
-      <tr><td>החווה והמעבורת</td><td>8</td></tr>
-      <tr><td>העונות ובעלי החיים</td><td>9</td></tr>
-    </tbody>
-  </table></div>
-  <p class="note" style="margin-top:16px"><b>כדי שלא יפוספס כלום:</b> ביום שלישי, לפני שבונים, סוכן עובר על כל הקוד והנתונים של המשחק הקודם. כל מקום, רכב, סירה, כלי טיס, מקצוע, חנות, עסק ואירוע נכנס לרשימה עם גרסה משלו. בסוף כל גרסה מסמנים מה נכנס, וגרסה לא נסגרת עד שכל הפריטים שלה נכנסו.</p>
-</div></section>
-
+<h2>הגרסאות, אחת אחת</h2><p class="sub">בצהוב: רעיונות שלי, מעבר למה שביקשת.</p>
+<div class="vers"><article class="ver" style="--c:var(--c2)"><header><span class="n">2.0.5</span><div><h3>בלי קטיעות ובלי תקיעות</h3><p class="meta">בבנייה · צ'אטים 42–47 · יוצאת ראשונה, בלי לחכות לשאר</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>הרדיו והקולות לא נקטעים, גם כשהמחשב עמוס.</li><li>אף משפט לא נחתך באמצע מילה, והמוזיקה לא נעלמת כשמדברים.</li><li>נסיעה בכל העיר בלי עצירות, וכניסה מהירה למבנים.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>דוח תקיעות:</b> כפתור אחד במשחק שמעתיק מה נתקע ולמה, כדי שתוכל להדביק לי.</li><li><b>מדידה אצלך:</b> הסוכן הפרטי שלך מודד במחשב האמיתי, לפני ואחרי.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>שיחות של משימות נשמעות עד הסוף, ולא מתחלפות בקול ממוחשב.</p></div></article>
+<article class="ver" style="--c:var(--c3)"><header><span class="n">2.1</span><div><h3>מראה חדש ופנים למבנים</h3><p class="meta">בבנייה · צ'אטים 48–55 ו-62–64</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>שיפור שרואים גם באיכות נמוכה, כמו במחשב שלך: בניינים, רחובות, חנויות, אור, שמיים, מים, עצים וכלי רכב.</li><li>יוסף והדמויות עם פנים, ידיים ותנועה טבעית.</li><li>פנים אמיתיים ל-22 מקומות נוספים (הרשימה המלאה למטה).</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>בכל חדר יש מה לעשות:</b> לפחות שתי פעולות, ואנשים שעובדים ולא רק עומדים.</li><li><b>מוזיאון שעובד:</b> לוחצים, והמנופים, הגלגלים והמים זזים.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>בית החולים, העירייה, הארכיון והמגדלור הופכים למקומות שהמשימות מתרחשות בתוכם.</p></div></article>
+<article class="ver" style="--c:var(--c4)"><header><span class="n">2.2</span><div><h3>הסיפור הראשי, מושלם מההתחלה עד הסוף</h3><p class="meta">בבנייה · צ'אטים 65–68, וצ'אט 69 מבקר</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>כל 30 המשימות נבנות מחדש, בתוך אותו סיפור.</li><li>כל מה שמדברים עליו נמצא בעולם ורואים אותו, וכל פעולה היא תנועה אמיתית.</li><li>משימה זורמת למשימה: שיחה, מישהו שמחכה, משהו שקורה בדרך.</li><li>נכשלת? ממשיכים מנקודת ביניים, ולא מההתחלה.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>סצנות קצרות</b> עם מצלמה מבוימת. אפשר לדלג.</li><li><b>ציון לכל משימה:</b> מה שמתחת ל-8 מתוך 10 חוזר לתיקון.</li><li><b>סיום שזוכרים:</b> המירוץ הגדול, והמגדלור שנדלק מעל העיר.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>פרקים 1–6. העלילה והדמויות לא משתנות, רק הדרך שבה חווים אותן.</p></div></article>
+<article class="ver" style="--c:var(--c5)"><header><span class="n">2.3</span><div><h3>מקומות חדשים</h3><p class="meta">בבנייה · צ'אטים 56–59 · יוצאת אחרי הסיפור</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>בית הכנסת הגדול, בסגנון בית הכנסת של בעלז בירושלים, מבחוץ ומבפנים. מקום מכובד: נכנסים רק ברגל.</li><li>אי בצורת דקל, וגשר תלוי אדום מעל המפרץ.</li><li>גשר מיתרים עם הרכבת, וגשר שנפתח לאוניות בנמל.</li><li>מבצר על ההר עם הרכבל, ומגדל שעון שמראה את שעת המשחק.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>שביל הנחש:</b> עולים למבצר ברגל, ורואים מלמעלה את כל העיר.</li><li><b>הגשר נפתח:</b> אפשר לחכות לאונייה, או לקפוץ.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>נוסעי המונית שמבקשים "מעריב" מגיעים לבית הכנסת הגדול.</p></div></article>
+<article class="ver" style="--c:var(--c6)"><header><span class="n">3</span><div><h3>ים ושמיים: טסים, שטים וקונים</h3><p class="meta">הבאה בתור</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li><b>טסים באמת במסוק ובמטוס:</b> המראה, טיסה מעל כל העיר ונחיתה. היום הם רק תפאורה.</li><li><b>מטוסים ומסוקים לקנייה:</b> מסוק קל, מסוק מנהלים, מטוס קל ומטוס דו־מנועי. חונים בשדה, ובבית ברמות 7–8 על המנחת.</li><li><b>10 סירות לקנייה</b> כמו במשחק הישן, מאופנוע ים ועד היאכטה "אדמירל 60", עם מעגן משלך במרינה.</li><li>שדרוג, צבע ומכירה לסירות ולכלי הטיס.</li><li>דיג מהחוף ובים העמוק, עם 24 סוגי דגים.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>בית ספר לטיסה:</b> שיעור קצר ומבחן: ריחוף, מעבר בטבעות ונחיתה.</li><li><b>מצב קל ומצב אמיתי</b> לטיסה, כדי שכל אחד יצליח.</li><li><b>עבודות באוויר ובים:</b> חילוץ, כיבוי אש, סיור לתיירים, מונית ים ומשלוחים לאי.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>טיסה ראשונה אל המגדלור, וחילוץ בלב סערה.</p></div></article>
+<article class="ver" style="--c:var(--c7)"><header><span class="n">4</span><div><h3>עסקים וסיפורי צד</h3><p class="meta">הבאה בתור</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li><b>מ-10 עסקים ל-35 נכסים:</b> 23 עסקים, 8 דירות להשכרה ו-4 קומות משרדים, כמו במשחק הישן.</li><li><b>חברות גדולות לקנייה:</b> אוטובוסים, מוניות, מסוף הנמל וחברת תעופה. רואים את הסמל שלך על הרכבים והמטוסים.</li><li>בכל עסק נכנסים פנימה: עובדים, לקוחות, מלאי ושדרוג שמשנה את החנות.</li><li>סיפורי צד חדשים, הרבה יותר מעניינים (12 הראשונים למטה).</li><li>קריירות נוספות ונהג אוטובוס, בתי כנסת בשכונות וישיבה.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>החלטות שמשנות:</b> את מי להעסיק, מה למכור, ומתי לעזור למתחרה.</li><li><b>אירועים בעסק:</b> משלוח שאיחר, מקרר שהתקלקל, לקוח גדול שמגיע פתאום.</li><li><b>סיפורים שמשאירים סימן:</b> חנות שנפתחת, אדם שזוכר אותך, רכב שקיבלת.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>גדעון ממגה־מוטורס מתחרה בך על אותם עסקים.</p></div></article>
+<article class="ver" style="--c:var(--c9)"><header><span class="n">5</span><div><h3>הצפון והחווה</h3><p class="meta">בהמשך</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>אזור חדש: יער, רכס, כפר, שדות ואגם.</li><li>חווה: זורעים, קוצרים בטרקטור ומוכרים.</li><li>מעבורת בין החוף לאי.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>ראלי ביער</b> על דרכי עפר עם קפיצות.</li><li><b>מהשדה לעיר:</b> מספקים קמח וירקות לעסקים שלך.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>משימה בכפר, ותעלומה שמתחילה ביער.</p></div></article>
+<article class="ver" style="--c:var(--c10)"><header><span class="n">6</span><div><h3>עונות וחגים</h3><p class="meta">בהמשך</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>ארבע עונות: גשם כבד, שלג בגבעות ואביב פורח.</li><li>בעלי חיים בעיר ובחווה.</li><li>חגים לפי הלוח העברי, עם משימה לכל חג.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>נהיגה בשלג</b> ועבודה על מפונה שלג.</li><li><b>פורים:</b> משלוחי מנות בכל העיר נגד השעון.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>דרך חסומה בשלג, ומישהו שצריך להגיע אליו.</p></div></article>
+<article class="ver" style="--c:var(--c8)"><header><span class="n">7</span><div><h3>הסיפור הגדול</h3><p class="meta">בהמשך</p></div></header>
+<div class="col"><h4>מה תראה</h4><ul><li>פרקים 7–8 מחברים את הכול: ים, שמיים, עסקים, הצפון והבית.</li><li>כל השורות החדשות מוקלטות.</li></ul></div>
+<div class="col idea"><h4>רעיונות שלי</h4><ul><li><b>העיר משתנה עם הסיפור:</b> גשר חדש נבנה, שכונה חדשה נפתחת.</li><li><b>מצב צילום</b> לתמונות יפות מהמשחק.</li></ul></div>
+<div class="col story"><h4>בסיפור</h4><p>הסיום מתרחש בכל העיר.</p></div></article>
+</div></div></section>
 <section class="band alt"><div class="wrap">
-  <h2>עוד רעיונות במאגר</h2>
-  <p class="sub">לא משובצים עדיין. כל אחד מהם יכול להחליף נושא בגרסה, לפי מה שתבחר.</p>
-  <ul class="bank">
-    <li><b>פורים</b><span>משלוחי מנות בכל העיר נגד השעון</span></li>
-    <li><b>סוכות</b><span>סוכות במרפסות, ומשלוחי סכך וקישוטים</span></li>
-    <li><b>ל"ג בעומר</b><span>מדורות בעיר ומשימות כבאית</span></li>
-    <li><b>חידות בעיר העתיקה</b><span>מסלול של רמזים בין הסמטאות</span></li>
-    <li><b>לילה במגדלור</b><span>עולים למעלה ומדליקים את האור בסערה</span></li>
-    <li><b>ראלי בגבעות</b><span>מסלולי עפר וקפיצות</span></li>
-    <li><b>מבחן חניה ונהיגה מדויקת</b><span>אתגרים קצרים עם כוכבים</span></li>
-    <li><b>הרדיו מספר עליך</b><span>מרדכי מדווח על מה שעשית במשחק</span></li>
-  </ul>
+<h2>לאן נכנסים</h2><p class="sub">6 מקומות פתוחים היום</p>
+<ul class="places in"><li>הקניון</li><li>הטרמינל</li><li>המוסך</li><li>הבית</li><li>הבית החדש</li><li>מגדל הרקיע</li></ul>
+<p class="sub">ועוד 22 שנבנים עכשיו</p>
+<ul class="places"><li>בית החולים</li><li>מטה המשטרה</li><li>תחנת הכיבוי</li><li>קול טורבו</li><li>העירייה</li><li>הארכיון</li><li>מוזיאון המדע</li><li>היכל התערוכות</li><li>מגה־מוטורס</li><li>המגדלור</li><li>מלון המפרש</li><li>מגדלי התאומים</li><li>השוק</li><li>תחנות הדלק</li><li>הנמל והמרינה</li><li>מאפייה</li><li>מכולת</li><li>בנק</li><li>חנות ספרים</li><li>מוסך שכונתי</li><li>משרד המוניות</li><li>בית הכנסת הגדול</li></ul>
 </div></section>
-</div>
+<section class="band"><div class="wrap">
+<h2>12 סיפורי הצד הראשונים</h2><p class="sub">לכל אחד התחלה, תפנית וסוף, וכל אחד משאיר סימן בעיר. אחריהם נכנסים גם סיפורי האזורים של המשחק הישן.</p>
+<ul class="bank"><li><b>המפתח שנשכח</b><span>נוסע שכח במונית מפתח ישן. חמישה מקומות בעיר, עד שמגלים איזו דלת הוא פותח.</span></li><li><b>השעון שמאחר</b><span>מגדל השעון מאחר בדקה כל לילה. מישהו עושה את זה בכוונה, ויש לו סיבה טובה.</span></li><li><b>שתי מאפיות</b><span>שני אחים, בעלי מאפיות מתחרות, לא מדברים שנים. אתה השליח של שניהם.</span></li><li><b>הרכב באסם</b><span>מוצאים שלד של רכב ישן, מחפשים כל חלק בעיר, ומשקמים אותו במוסך.</span></li><li><b>המזוודה הלא נכונה</b><span>שתי מזוודות זהות התחלפו בשדה התעופה, ושתי טיסות עומדות להמריא.</span></li><li><b>האורח מחדר 7</b><span>אורח במלון המפרש משאיר כל בוקר מעטפה עם רמז. לאן הוא מוביל?</span></li><li><b>הספר שחזר</b><span>ספר ישן מהשוק, עם שם של משפחה בכריכה. מחזירים אותו הביתה.</span></li><li><b>מכולה 118</b><span>מכולה שאף אחד לא מזמין נשארת בנמל שנים. פותחים אותה.</span></li><li><b>התרופה מהאוויר</b><span>הכביש להר נחסם, והדרך היחידה להביא תרופה בזמן היא במסוק.</span></li><li><b>התחנה האחרונה</b><span>ילד נרדם ברכבת והתעורר בקצה הקו. צריך למצוא אותו לפני הלילה.</span></li><li><b>גמ"ח הרכבים</b><span>משפחה צריכה רכב עד ערב שבת. אוספים, מתקנים, צובעים ומוסרים.</span></li><li><b>הנהג של קו 5</b><span>נהג אוטובוס ותיק יוצא לפנסיה. מארגנים לו נסיעה אחרונה שהוא לא מצפה לה.</span></li></ul>
+</div></section>
+<section class="band alt"><div class="wrap">
+<h2>ביקורת לאורך כל הדרך</h2><p class="sub">מבקרים שלא בנו את מה שהם בודקים. גרסה שלא עומדת בזה לא מתפרסמת.</p>
+<ul class="rules">
+<li><b>סיפור</b><span>ציון לכל משימה. מתחת ל-8 חוזר לתיקון.</span></li>
+<li><b>מהירות</b><span>אף שיפור במראה לא נכנס אם הוא מאט את המשחק.</span></li>
+<li><b>מראה</b><span>לפני ואחרי, גם באיכות נמוכה. לא רואים הבדל? לא גמור.</span></li>
+<li><b>שמע</b><span>אפס קטיעות ואפס משפטים חתוכים.</span></li>
+<li><b>שחקן חדש</b><span>משחק מההתחלה, ומוודא שהשמירות הישנות נטענות.</span></li>
+</ul></div></section>
+<section class="band"><div class="wrap">
+<h2>מהתוכנית הישנה לחדשה</h2><p class="sub">שום דבר לא נמחק. זה מה שהיה בתוכנית של 4.12, ומה קרה איתו.</p>
+<table><thead><tr><th>גרסה בתוכנית הישנה</th><th>איפה זה עכשיו</th></tr></thead><tbody><tr><td><b>2 · ברור ואמיתי</b></td><td>נכנס. חנוכה ירדה לבקשתך</td></tr><tr><td><b>3 · עיר חיה</b></td><td>אנשים ברחובות ודגמי הרכב נכנסו · פנים ותנועה: 2.1</td></tr><tr><td><b>4 · הבית והשכונה</b></td><td>הבית ב-8 רמות והקניון נכנסו · חנויות: 2.1 · בית הכנסת הגדול: 2.3 · בתי כנסת בשכונות וישיבה: 4</td></tr><tr><td><b>5 · ים</b></td><td>הנמל והאוניות נכנסו · הגשר הנפתח: 2.3 · סירות ודיג: 3</td></tr><tr><td><b>6 · שמיים</b></td><td>הטרמינל ולוח הטיסות נכנסו · טיסה: 3</td></tr><tr><td><b>7 · העיר עובדת</b></td><td>הרכבת והתחנות נכנסו · עסקים, קריירות ואוטובוסים: 4</td></tr><tr><td><b>8 · הצפון והחווה</b></td><td>5</td></tr><tr><td><b>9 · עונות וחגים</b></td><td>6</td></tr><tr><td><b>10 · הסיפור הגדול</b></td><td>7</td></tr></tbody></table>
+<p class="note" style="margin-top:20px">הרשימה המלאה של כל פריט מהמשחק הישן שמורה במאגר, בתיקייה <a href="https://github.com/yosef4613/turbo-city-3d/tree/main/docs/old_game" style="color:inherit">docs/old_game</a>. <b>המשחק עצמו:</b> <a href="https://yosef4613.github.io/turbo-city-3d/play/" style="color:inherit">טורבו סיטי 3D</a>.</p>
+</div></section>
+</body></html>
