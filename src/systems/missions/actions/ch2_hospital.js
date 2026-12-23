@@ -323,11 +323,3 @@ const m05s5 = {
 const HOOK_PUT = (E) => { try { E.api('missions').trigger('interact'); } catch { /* */ } };
 
 export const HOOKS = { 'm05.s5': m05s5, 'm07.s5': m07s5, 'm10.s2': m10s2, 'm10.s3': m10s3, 'm10.s4': m10s4 };
-// שמירה שנטענת בזמן שיוסף בתוך בית החולים: סוגרים את הפנים, ויוסף נשאר במקום שנשמר
-export const WORLD = {
-  init(ctx) {
-    ctx.on('core:loaded', () => {
-      try { const RM = ctx.api('city').rooms(); if (!RM || !RM.inside() || RM.building() !== ID) return; const P = ctx.api('player'), p = { ...P.position() }; cine(false); P.cameraCut(null); RM.exit(); P.teleport(p.x, p.z, p.heading || 0); } catch { /* */ }
-    });
-  },
-};

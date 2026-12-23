@@ -86,3 +86,12 @@ export function lead(R, L, dt) {
   L.i++; P.faceT = null;
   if (L.i < L.way.length) go(R, P, L.way[L.i], L.speed || 2.1);
 }
+
+// שמירה שנטענת בזמן שיוסף בתוך מבנה: סוגרים את הפנים, ויוסף נשאר במקום שנשמר
+export const WORLD = {
+  init(ctx) {
+    ctx.on('core:loaded', () => {
+      try { const RM = ctx.api('city').rooms(); if (!RM || !RM.inside()) return; const P = ctx.api('player'), p = { ...P.position() }; cine(false); P.cameraCut(null); RM.exit(); P.teleport(p.x, p.z, p.heading || 0); } catch { /* */ }
+    });
+  },
+};
