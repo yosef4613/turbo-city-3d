@@ -187,6 +187,8 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     if (S.mode === 'fade') { const f = S.fade; f.t += dt; if (f.mid && f.t > 0.28) { const g = f.mid; f.mid = null; g(); visibility(true); } if (f.t > 0.65 && veil) veil.style.opacity = '0'; if (f.t > 0.8) S.mode = 'walk'; return; }
     if (S.cut) { S.cut.t += dt; hint(null); if (S.cut.t >= S.cut.sec) { const d = S.cut.done; S.cut = null; if (d) d(R); } return; }
     if (S.hold) { const h = S.hold; h.t += dt; const k = Math.min(1, h.t / h.sec); hint({ keys: [], text: h.text, sub: '▰'.repeat(Math.round(k * 10)) + '▱'.repeat(10 - Math.round(k * 10)) }); if (k >= 1) { S.hold = null; hint(null); if (h.done) h.done(R); } return; }
+    // תפריט שהחלון שלו נעלם בלי אירוע (הוחלף בחלון אחר לפני שהוצג) — לא משאיר את יוסף נעול; ממשק המשחק סוגר לבד אחרי 20 שנ'
+    if (S.menu && (S.menu.age = (S.menu.age || 0) + dt) > 23) S.menu = null;
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
     walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
