@@ -11,6 +11,7 @@ import * as THREE from 'three';
 let LIB = null;          // { buildNpc, createNpcAnim }
 let CACHE = null;        // המאגר שנבנה (נשמר בין כניסות)
 let MAT = null;
+const GEOS = new Map(); // רשתות שבדרך מה-Worker (תפקיד+מספר → הבטחה): שני מקומות שנבנים יחד לא מזמינים אותן פעמיים
 function peopleMat() {
   if (!MAT) { MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, envMapIntensity: 0.5 }); MAT.fog = false; MAT.name = 'terminal-people'; }
   return MAT;
@@ -98,7 +99,11 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
   for (const role of Object.keys(want)) for (let i = 0; i < want[role]; i++) if (!CACHE.some((c) => c.role === role && c.i === i)) todo.push({ role, i, look: lookFor(role, i) });
   todo.sort((a, b) => a.i - b.i); // אחד מכל תפקיד קודם
   // הרשתות ב-Worker — רק אם המחולל יודע לבנות אותן לבד (מחולל שמצייר גם פנים בקנבס — דמות שלמה בצעד)
-  if (S && !S.sync && LIB.geoJob) for (const t of todo) t.geos = S.job('npc.geo', { look: t.look, lods: [0, 1] });
+  if (S && !S.sync && LIB.geoJob) for (const t of todo) {
+    const k = t.role + t.i;
+    if (!GEOS.has(k)) { const p = S.job('npc.geo', { look: t.look, lods: [0, 1] }); GEOS.set(k, p); p.catch(() => GEOS.delete(k)); }
+    t.geos = GEOS.get(k);
+  }
   function* make(t, geos) {
     let c = CACHE.find((q) => q.role === t.role && q.i === t.i); // מקום אחר שנבנה במקביל כבר הוסיף אותה
     if (c) return c;
@@ -112,6 +117,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     holder.name = 'terminal-person-' + t.role + t.i;
     holder.add(b.root);
     CACHE.push(c = { role: t.role, i: t.i, b, anim, holder, look: t.look });
+    GEOS.delete(t.role + t.i);
     return c;
   }
   // כמה דמויות מוכנות כבר בכניסה (eager); השאר מצטרפות אחריה, אחת־אחת, רחוק מהעין או מאחורי הגב
