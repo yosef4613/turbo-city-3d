@@ -15,7 +15,7 @@ export function build(argv) {
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
 export async function openGame(query, viewport = { width: 480, height: 270 }) {
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport });
   const errors = [];

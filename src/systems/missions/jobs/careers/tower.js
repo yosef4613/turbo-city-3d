@@ -46,7 +46,8 @@ function gateMesh(E) {
 function cabMesh(E) {
   const g = sceneGroup(E, 'tower-cab'), parts = [], N = 12, R = 6.2;
   for (let i = 0; i < N; i++) {
-    const a = ((i + 0.5) / N) * Math.PI * 2, b = (i / N) * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a);
+    const a = (i / N) * Math.PI * 2, b = ((i + 0.5) / N) * Math.PI * 2, // העמודים בין הכיוונים הראשיים — לא מול קו הגישה
+      sx = Math.sin(a), cz = Math.cos(a);
     parts.push([0.13, 3.6, 0.13, Math.sin(b) * R, 0.2, Math.cos(b) * R, '#e4e6e4', b]);
     parts.push([3.3, 0.5, 0.16, sx * (R - 0.05), -2.35, cz * (R - 0.05), '#d5d8d6', a], [3.3, 0.35, 0.3, sx * R, 1.75, cz * R, '#3a4046', a]);
     parts.push([2.9, 0.09, 1.0, sx * (R - 0.85), -1.62, cz * (R - 0.85), '#7d5a3c', a], [2.7, 0.75, 0.7, sx * (R - 0.75), -2.05, cz * (R - 0.75), '#3f464d', a]);
@@ -70,10 +71,10 @@ const CSS = `
 .tc-tw .msg{position:absolute;left:50%;bottom:262px;transform:translateX(-50%);max-width:620px;padding:7px 16px;border-radius:12px;background:rgba(10,60,44,.93);border:1px solid #3fc58c;font-size:14.5px;text-align:center;opacity:0;transition:opacity .25s}
 .tc-tw .msg.bad{background:rgba(92,24,14,.95);border-color:#ff7a5c}.tc-tw .msg.on{opacity:1}
 .tc-tw .cards{position:absolute;right:14px;top:148px;width:292px;display:flex;flex-direction:column;gap:7px}
-.tc-tw .c{pointer-events:auto;cursor:pointer;border-radius:12px;padding:7px 11px;background:rgba(9,20,28,.88);border:1px solid rgba(255,255,255,.13);border-right:5px solid #57c8e8}
+.tc-tw .c{pointer-events:auto;cursor:pointer;border-radius:12px;padding:7px 11px;background:rgba(9,20,28,.96);border:1px solid rgba(255,255,255,.13);border-right:5px solid #57c8e8}
 .tc-tw .c.dep{border-right-color:#ffb84d}.tc-tw .c.truck,.tc-tw .c.doctor{border-right-color:#ff5d4a}
-.tc-tw .c.sel{background:rgba(16,44,58,.96);border-color:#8fe3ff;border-right-width:5px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
-.tc-tw .c .t{display:flex;align-items:center;gap:8px}.tc-tw .c .t b{direction:ltr;font-size:15.5px;color:#fff;letter-spacing:.03em}
+.tc-tw .c.sel{background:rgba(16,44,58,.99);border-color:#8fe3ff;border-right-width:5px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.tc-tw .c .t{display:flex;align-items:center;gap:8px}.tc-tw .c .t b,.tc-tw .c .t em{white-space:nowrap;flex:none}.tc-tw .c .t b{direction:ltr;font-size:15.5px;color:#fff;letter-spacing:.03em}
 .tc-tw .c .t span{font-size:11.5px;color:#a7c3cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-tw .c .t em{margin-right:auto;font-style:normal;font-variant-numeric:tabular-nums;font-size:13px;color:#cfe9f2}
 .tc-tw .c .s{font-size:12.5px;color:#dcebef;margin-top:1px}.tc-tw .c .w{font-size:12px;margin-top:2px;color:#79e2ab}.tc-tw .c .w.no{color:#ff9d7d}
 .tc-tw .c .s.ask{color:#ffe08a}
@@ -166,7 +167,7 @@ function createScreen(st, s) {
     b.strokeStyle = 'rgba(120,230,210,.6)'; b.setLineDash([12, 9]); b.beginPath(); b.moveTo(50, 74); b.lineTo(1250, 74); b.stroke(); b.setLineDash([]);
     b.font = '600 20px system-ui,sans-serif'; b.fillStyle = 'rgba(150,220,215,.75)'; b.textAlign = 'center';
     for (let k = 1; k <= 7; k++) { b.fillRect(KM(k * 1000) - 1, 64, 2, 20); b.fillText(k + ' ק״מ', KM(k * 1000), 134); }
-    b.textAlign = 'right'; b.fillText('קו הגישה', 1300, 28); b.fillText('סף המסלול', 1306, 112);
+    b.textAlign = 'right'; b.fillText('קו הגישה', 1300, 28); b.fillText('סף המסלול', 1306, 134);
     b.strokeStyle = 'rgba(92,214,190,.25)'; b.beginPath(); b.moveTo(0, 148); b.lineTo(1320, 148); b.stroke();
     // השדה: מסלול, ציר, קישורים, רחבה, עמדות
     const T = L.taxi, R = L.runway;
@@ -201,7 +202,7 @@ function createScreen(st, s) {
       if (air) { x = KM(L.runway.tdz - p.x); y = 74; if (x < 30) x = 30; } else if (p.phase === 'climb') { if (p.nx > 2790) continue; x = X(p.nx); y = Z(p.nz); } else { x = X(p.nx); y = Z(p.nz); }
       plane(x, y, air ? Math.PI / 2 : p.heading, c, big);
       if (it && !it.done) {
-        g.fillStyle = c; g.font = '700 20px system-ui,sans-serif'; g.fillText(it.name, x, air ? (it.id % 2 ? 52 : 108) : y - 18);
+        g.fillStyle = c; g.font = '700 20px system-ui,sans-serif'; g.fillText(it.name, x, air ? (it.id % 2 ? 52 : 108) : p.nz < 3480 ? y + 44 : y - 18);
         if (it.req) { g.fillStyle = it.safe ? '#4fd08c' : '#ff7a5c'; g.beginPath(); g.arc(x + 24, y - (air ? 0 : 2), 5, 0, 7); g.fill(); }
         if (st.sel === it) { g.strokeStyle = '#eafcff'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 23, 0, 7); g.stroke(); }
       }
@@ -243,12 +244,13 @@ function camera(st, E, dt, first) {
   if (it) {
     if (it.kind === 'truck') { tx = st.tx; ty = 4; tz = st.tz; } else { tx = it.p.x; ty = it.p.y + 3; tz = it.p.z; }
     const d = Math.hypot(tx - CAB.x, tz - CAB.z);
-    fov = clamp((Math.atan(62 / d) * 360) / Math.PI, 15, 48);
+    fov = clamp((Math.atan(62 / d) * 360) / Math.PI, 6.5, 48);
     // רחוק באוויר: מכוונים אל אותו כיוון, 900 מ' מכאן — שהמעבר יהיה חלק
     if (d > 900) { const k = 900 / d; ty = CAB.y + (ty - CAB.y) * k; tx = CAB.x + (tx - CAB.x) * k; tz = CAB.z + (tz - CAB.z) * k; }
   }
   const k = first ? 1 : 1 - Math.exp(-3.2 * dt);
   v.x += (tx - v.x) * k; v.y += (ty - v.y) * k; v.z += (tz - v.z) * k; v.fov += (fov - v.fov) * k;
+  if (st.cab) st.cab.visible = v.fov > 24; // במשקפת — בלי מסגרות החלון
   const dx = v.x - CAB.x, dz = v.z - CAB.z, L = Math.hypot(dx, dz) || 1, cx = CAB.x + (dx / L) * CAB.r, cz = CAB.z + (dz / L) * CAB.r;
   if (first) P.cameraCut({ x: cx, y: CAB.y, z: cz, lx: v.x, ly: v.y, lz: v.z, fov: v.fov, duration: 9999, then: 'hold', hard: true });
   else if (!P.cameraMove(cx, CAB.y, cz, v.x, v.y, v.z, v.fov)) P.cameraCut({ x: cx, y: CAB.y, z: cz, lx: v.x, ly: v.y, lz: v.z, fov: v.fov, duration: 9999, then: 'hold', hard: true });
