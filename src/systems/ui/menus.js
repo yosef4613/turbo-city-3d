@@ -5,6 +5,7 @@ import { h, num, fmtMoney } from './dom.js';
 import { iconEl } from './icons.js';
 import { settingsSections } from './controls.js';
 import { createNav } from './nav.js';
+import { buildId } from '../../ui/version.js';
 
 export function createMenus(U) {
   const { tok } = U;
@@ -17,14 +18,9 @@ export function createMenus(U) {
   const btn = (text, on, cls = '', extra) => h('button', { class: 'btn tc-interactive ' + cls, data: { nav: '1' }, on: { click: on } }, h('span', { text }), extra || null);
 
   // ===== מסך הפתיחה =====
-  // הגרסה האמיתית: BUILD_ID.txt שליד index.html בגרסה שפורסמה (‎/play/‎ — רק שם הקובץ קיים, אז בלי 404 בקונסול בבנייה מקומית)
+  // הגרסה האמיתית (ui/version.js); המספר הקצר מופיע תמיד גם בפינת המסך
   const verEl = h('div', { class: 'ttl-ver', text: 'Turbo City 3D' });
-  if (!U.test && /\/play\/(index\.html)?$/.test(location.pathname)) {
-    fetch('BUILD_ID.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
-      t = String(t || '').trim();
-      if (/^[\w.\-]{2,40}$/.test(t)) verEl.textContent = 'Turbo City 3D · ' + t;
-    }).catch(() => { /* */ });
-  }
+  if (!U.test) buildId().then((t) => { if (t) verEl.textContent = 'Turbo City 3D · ' + t; });
   const logoBox = h('div', { class: 'ttl-logo' }, h('div', { class: 'fallback-logo' }, h('b', {}, 'טורבו ', h('span', { text: 'סיטי' }))));
   const ttlMenu = h('div', { class: 'ttl-menu' });
   const scrTitle = h('div', { class: 'scr' }, logoBox, h('div', { class: 'ttl-sub', text: 'צוות טורבו וסוד המגדלור' }), ttlMenu,
