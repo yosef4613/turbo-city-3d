@@ -204,7 +204,7 @@ export function* buildMasksSteps(world) {
   yield;
   const texB = new Uint8Array(B2 * 4);
   for (let i = 0; i < B2; i++) {
-    texB[i * 4] = bd[i]; texB[i * 4 + 1] = bf[i]; texB[i * 4 + 2] = bu[i]; texB[i * 4 + 3] = Math.min(255, verge[i] * 1.6);
+    texB[i * 4] = bd[i]; texB[i * 4 + 1] = bf[i]; texB[i * 4 + 2] = bu[i]; texB[i * 4 + 3] = Math.min(255, verge[i] * 1.25);
   }
   // טקסטורה C — מהשטח המשותף
   const C2 = NC * NC, csC = MAP / NC;

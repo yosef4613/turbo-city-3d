@@ -91,12 +91,13 @@ const LAYERS = [
     const m = fbm(4, 4, 23), m2 = share('f', 9, 3), pd = fbm(5, 3, 57), r = rng(77);
     const P = new Float32Array(N * N).fill(0), G = new Float32Array(N * N), O = new Float32Array(N * N);
     // טלאי אספלט: מלבנים כהים/בהירים עם שפה חתוכה
-    for (let k = 0; k < 7; k++) {
-      const w = 34 + r() * 74, h = 24 + r() * 46, x0 = r() * N, y0 = r() * N, t = r() < 0.72 ? -0.17 - r() * 0.1 : 0.14, sw = r() < 0.5;
+    // (מעט ובגוון קרוב: שבעה כהים חזרו כל 19 מ' ונראו כמו ריבועים שחורים לאורך כל כביש)
+    for (let k = 0; k < 4; k++) {
+      const w = 34 + r() * 74, h = 24 + r() * 46, x0 = r() * N, y0 = r() * N, t = r() < 0.65 ? -0.06 - r() * 0.05 : 0.06, sw = r() < 0.5;
       const W = sw ? h : w, H = sw ? w : h;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const p = ((y0 + y) & M) * N + ((x0 + x) & M), e = Math.min(x, y, W - x, H - y);
-        P[p] = t; if (e < 1.6) G[p] = Math.max(G[p], 0.75);
+        P[p] = t; if (e < 1.6) G[p] = Math.max(G[p], 0.4);
       }
     }
     for (let k = 0; k < 7; k++) { let s = [r() * N, r() * N, r() * 6.28]; for (let q = 0; q < 2; q++) { s = crawl(G, ...s, 80 + r() * 110, 0.5, r, 0.55, 0.95); s[2] += (r() - 0.5) * 2; } }
