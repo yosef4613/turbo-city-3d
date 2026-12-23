@@ -510,7 +510,7 @@ function addSigns(env) {
   for (const s of [-1, 1]) b.add(gate, new THREE.PlaneGeometry(2.6, 0.76), B.x1 - 0.66, 4.4, bridgeAt(B.x1).z + s * (B.w + 0.7), Math.PI / 2, [0.2, 0.9]);
 }
 
-// ---------- המפרש: בד לבן באמצע החזית, מתנפח קדימה; בלילה מחליף צבעים ----------
+// ---------- המפרש: בד לבן באמצע החזית, מתנפח קדימה; בלילה מואר בלבן חם שעובר לתכלת ----------
 function sailMesh() {
   const { Y, H } = HOTEL, n = 24, M = 8, P = [], T = [], idx = [], h0 = 17, h1 = H * 0.95;
   for (let k = 0; k <= n; k++) {
@@ -536,13 +536,12 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * wp;
   #include <logdepthbuf_vertex>
 }`;
-// המפרש: בד לבן עם תפרים אנכיים ואופקיים, מואר מהשמש; בלילה — זוהר מבפנים שעובר בין צבעים (לאט, מלמטה למעלה)
+// המפרש: בד לבן עם תפרים אנכיים ואופקיים, מואר מהשמש; בלילה — מואר בעדינות מלמטה, בלי צבעים זועקים
 const SAIL_FRAG = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
 uniform float uNight; uniform float uTime; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSkyHor;
 varying vec3 vN; varying vec2 vUv; varying vec3 vW;
-vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
 void main(){
   #include <logdepthbuf_fragment>
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
@@ -552,8 +551,11 @@ void main(){
   vec3 base = vec3(0.93, 0.93, 0.91) * (1.0 - seam);
   float dif = max(dot(N, normalize(uSun)), 0.0);
   vec3 c = base * (uSkyHor * 0.95 + uSunCol * dif * 0.7 + 0.18) * (1.0 - uNight * 0.85);
-  vec3 glow = hue(fract(uTime * 0.02 + vUv.y * 0.35)) * (0.55 + 0.45 * vUv.x * (1.0 - vUv.x) * 4.0);
-  c += glow * uNight * 1.3 * (1.0 - seam * 2.0);
+  // זרקורים מלמטה על בד לבן: לבן חם בבסיס, תכלת עדין למעלה, ונשימה איטית
+  float breath = 0.94 + 0.06 * sin(uTime * 0.35 - vUv.y * 3.0);
+  float beam = 0.82 + 0.18 * pow(0.5 + 0.5 * cos((vUv.x - 0.5) * 18.85), 2.0) * (1.0 - vUv.y);
+  vec3 glow = mix(vec3(0.95, 0.78, 0.55), vec3(0.40, 0.55, 0.72), smoothstep(0.05, 0.95, vUv.y)) * mix(0.78, 0.46, vUv.y);
+  c += glow * beam * breath * (0.7 + 1.2 * vUv.x * (1.0 - vUv.x)) * uNight * (1.0 - seam * 2.0);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
