@@ -323,6 +323,7 @@ export default function create() {
   // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
   function showChoice(id, question, options, o) {
     st.pendingChoice = null;
+    subtitle(null, ''); // השורה כבר נאמרה עד סופה — הכתובית שלה לא נשארת מתחת לתפריט
     if (st.call && !st.call.hands) callToHands();
     if (phone.isOpen) phone.close();
     menus.choice(id, question, options, o);

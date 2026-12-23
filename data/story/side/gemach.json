@@ -484,6 +484,7 @@
    "hint": "בקש גלגלים מגדעון",
    "poi": "mega_motors",
    "radius": 14,
+   "vehicle": "tow_truck",
    "sayAt": [
     {
      "at": 0.3,

@@ -8,7 +8,7 @@
 // הכול בצעדי הסימולציה (tick), בלי setTimeout ובלי Math.random. בכל צעד אין הקצאות — רק בהחלפת שוט ובתכנון.
 import { clamp, damp, wrapAngle, headingOf } from '../../core/util.js';
 
-const MAX_CAST = 5; // כתובות ב-cast
+const MAX_CAST = 6; // כתובות ב-cast
 const MAX_AUTO = 4; // בלי cast — הדוברים שבשורות
 const GAP = 0.28; // הפסקה אחרי סוף הקול
 const MIN_LINE = 1.8;
