@@ -229,7 +229,7 @@ export function createHouse8(env) {
       for (const m of [a, b]) { m.receiveShadow = false; m.castShadow = false; m.userData.shadow = false; L.add(m); }
       inner.add(L);
     }
-    marks = I.floors.map((L) => createActionMarks(I.actions.filter((a) => a.f === L.f && a.act !== 'exit')));
+    marks = I.floors.map((L) => createActionMarks(I.actions.filter((a) => a.f === L.f && a.act !== 'exit'), { y: 0.05 }));
     for (const q of marks) if (q) { q.mesh.visible = false; group.add(q.mesh); }
     group.add(inner);
     walker = createWalker8(I);

@@ -279,7 +279,7 @@ export function mountInside(b, group, ceil) {
   group.updateMatrixWorld(true);
   u.uInv.value.copy(group.matrixWorld).invert();
 }
-export function unmountInside() { if (TEX) { TEX.dispose(); TEX = null; } }
+export function unmountInside() { yosefBack(); if (TEX) { TEX.dispose(); TEX = null; } }
 const DAY = { amb: [0.7, 0.69, 0.67], ambG: [0.54, 0.495, 0.44], lamp: [0.66, 0.56, 0.41], day: [1.3, 1.2, 1.02] }, NIGHT = { amb: [0.72, 0.61, 0.49], ambG: [0.54, 0.42, 0.31], lamp: [1.18, 0.88, 0.57], day: [0, 0, 0] };
 export function insideFrame(nf, dt = 0.016) {
   const { u, glass } = INSIDE(), L = (a, b, i) => a[i] + (b[i] - a[i]) * nf;
@@ -287,18 +287,22 @@ export function insideFrame(nf, dt = 0.016) {
   u.uAmb.value.setRGB(L(DAY.amb, NIGHT.amb, 0), L(DAY.amb, NIGHT.amb, 1), L(DAY.amb, NIGHT.amb, 2));
   u.uAmbG.value.setRGB(L(DAY.ambG, NIGHT.ambG, 0), L(DAY.ambG, NIGHT.ambG, 1), L(DAY.ambG, NIGHT.ambG, 2));
   u.uLampC.value.setRGB(L(DAY.lamp, NIGHT.lamp, 0), L(DAY.lamp, NIGHT.lamp, 1), L(DAY.lamp, NIGHT.lamp, 2));
-  u.uDayC.value.setRGB(L(DAY.day, NIGHT.day, 0), L(DAY.day, NIGHT.day, 1), L(DAY.day, NIGHT.day, 2)); u.uGain.value = 1.1;
+  u.uDayC.value.setRGB(L(DAY.day, NIGHT.day, 0), L(DAY.day, NIGHT.day, 1), L(DAY.day, NIGHT.day, 2)); u.uGain.value = 1.22 - 0.07 * nf;
   const g = 1 - 0.55 * nf; glass.color.setRGB(0.72 * g, 0.84 * g, 0.89 * g);
 }
 
 // האור על יוסף בפנים: החומר שלו (player/onepass.js) מואר רק מאור השמיים, ולכן בלילה הוא כמעט שחור בחדר מואר.
 // אם החומר חושף את "המילוי" שלו (mat.userData.fill — Color), הוא מקבל את אור המנורות
-let YM = null, ymT = 0;
+let YM = null, ymT = 0, YF = null;
+const yosefMat = () => { const m = YM && YM.parent ? YM.material : null; return m && !Array.isArray(m) && m.name === 'yosef-onepass' ? m : null; };
 export function lightYosef(scene, nf) {
   if (!scene) return;
-  if ((!YM || !YM.parent || YM.material.name !== 'yosef-onepass') && ++ymT % 90 === 1) { YM = null; scene.traverse((o) => { if (!YM && o.isMesh && o.material && o.material.name === 'yosef-onepass') YM = o; }); } // חיפוש נדיר (פעם ב-90 פריימים)
-  const f = YM && YM.material.userData.fill; if (f) f.setRGB(0.12 + 0.36 * nf, 0.1 + 0.27 * nf, 0.08 + 0.17 * nf);
+  if (!yosefMat() && ++ymT % 90 === 1) { YM = null; scene.traverse((o) => { if (!YM && o.isMesh && o.material && o.material.name === 'yosef-onepass') YM = o; }); } // חיפוש נדיר (פעם ב-90 פריימים)
+  const m = yosefMat(), f = m && m.userData.fill; if (!f || !f.isColor) return;
+  if (!YF) YF = { f, was: f.clone() };
+  f.setRGB(0.12 + 0.36 * nf, 0.1 + 0.27 * nf, 0.08 + 0.17 * nf);
 }
+const yosefBack = () => { if (YF) { YF.f.copy(YF.was); YF = null; } }; // ביציאה — כמו שהיה
 
 // ---------- צבעים ----------
 export const hex = (s) => (typeof s === 'string' ? parseInt(s.slice(1), 16) : s);
