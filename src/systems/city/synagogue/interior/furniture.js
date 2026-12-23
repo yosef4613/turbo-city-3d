@@ -130,7 +130,7 @@ export function buildFurniture(G, E) {
 
 // ===== נברשת קריסטל אחת (5.5×3.4 מ') — x, y (התחתית), z =====
 export function buildChandelier(G, glows, x, y, z, top, k = 0, hi = false) {
-  const Q = hi ? 1.3 : 0.45;
+  const Q = hi ? 1.3 : 0.4;
   G.push(x, y, z, k * 0.21);
   const gold = () => G.mat(C.gold, K.gold), cry = (c = '#ffffff') => G.mat(c, K.crystal);
   gold(); G.lathe(0, 0, [[0, 0.02], [0.07, 0.1], [0.05, 0.2], [0.2, 0.34], [0.24, 0.42], [0.08, 0.55], [0.07, 1.2], [0.22, 1.42], [0.26, 1.6], [0.1, 1.8], [0.07, 2.5], [0.18, 2.68], [0.2, 2.82], [0.08, 3.0], [0.06, 3.6], [0.15, 3.78], [0.06, 3.96], [0.05, 4.7], [0.32, 4.86], [0.4, 4.98], [0.12, 5.1], [0.05, 5.4]], hi ? 10 : 6);
@@ -147,7 +147,7 @@ export function buildChandelier(G, glows, x, y, z, top, k = 0, hi = false) {
   });
   // מחרוזות בדולח: מכתר עליון אל הטבעות (קשת תלויה), וקערה תחתונה
   const strand = (r0, h0, r1, h1, n, m, sag, off, size = 0.034) => { n = Math.round(n * Q); for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU, c = Math.cos(a), s = Math.sin(a); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, q = Math.sin(t * PI) * sag, r = r0 + (r1 - r0) * t - q * 0.5, h = h0 + (h1 - h0) * t - q; G.drop(c * r, h, s * r, size * big, size * 2.1 * big, size * 2.6 * big, 3, i + j); } } };
-  const big = hi ? 1 : 1.32; cry(); strand(0.38, 4.96, 0.72, 3.8, 14, 7, 0.16, 0); strand(0.7, 3.78, 1.12, 2.76, 18, 6, 0.14, 0.5); strand(1.12, 2.74, 1.5, 1.62, 22, 6, 0.16, 0); strand(1.5, 1.6, 0.24, 0.42, 22, 8, 0.2, 0.5, 0.042); strand(0.95, 1.5, 0.95, 1.05, 14, 2, 0, 0, 0.05); G.drop(0, -0.12, 0, 0.1, 0.16, 0.2, 5);
+  const big = hi ? 1 : 1.4; cry(); strand(0.38, 4.96, 0.72, 3.8, 14, 7, 0.16, 0); strand(0.7, 3.78, 1.12, 2.76, 18, 6, 0.14, 0.5); strand(1.12, 2.74, 1.5, 1.62, 22, 6, 0.16, 0); strand(1.5, 1.6, 0.24, 0.42, 22, 8, 0.2, 0.5, 0.042); strand(0.95, 1.5, 0.95, 1.05, 14, 2, 0, 0, 0.05); G.drop(0, -0.12, 0, 0.1, 0.16, 0.2, 5);
   G.pop();
   glows.push([x, y + 2.6, z, 3.6, 0, 0.34]);
   tiers.forEach(([r, h, n]) => { for (let i = 0; i < n; i += 2) { const a = i / n * TAU + k; glows.push([x + Math.cos(a) * r, y + h + 0.3, z + Math.sin(a) * r, 0.34, 0, 0.5]); } });

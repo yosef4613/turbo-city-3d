@@ -177,7 +177,8 @@ void main() {
     vec3 r = reflect(-v, n); float nv = clamp(dot(n, v), 0.0, 1.0), fr = pow(1.0 - nv, 5.0);
     col += env(r, lod) * (f0 + (max(vec3(0.75 - lod * 0.12), f0) - f0) * fr) * spec * ao * (0.4 + 0.6 * ao);
   }
-  gl_FragColor = vec4(col + emis, 1.0);
+  vec3 o = (col + emis) * 0.74; o = mix(vec3(dot(o, vec3(0.3, 0.59, 0.11))), o, 0.86); // עקומת הטונים של המשחק (tc) בהירה ורוויה — מאזנים כאן
+  gl_FragColor = vec4(o, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -228,7 +229,7 @@ void main() {
   #include <logdepthbuf_fragment>
   float e = smoothstep(0.0, 0.16, vQ.y) * smoothstep(1.0, 0.8, vQ.y), d = exp(-vQ.z * 1.7) * smoothstep(0.0, 0.06, vQ.z) * smoothstep(1.0, 0.7, vQ.z);
   float b = 0.72 + 0.28 * sin(vQ.y * 31.0 + vS) * sin(vQ.y * 13.0 + vS * 2.0 + uTime * 0.05);
-  gl_FragColor = vec4(uSunCol * vec3(1.0, 0.9, 0.72) * e * d * b * 0.036 * uK, 1.0);
+  gl_FragColor = vec4(uSunCol * vec3(1.0, 0.9, 0.72) * e * d * b * 0.019 * uK, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -269,7 +270,7 @@ void main() {
   float r = length(vC); if (r > 1.0) discard; float a;
   if (vI.x < 0.5) a = pow(1.0 - r, 2.6);
   else { float t = atan(vC.y, vC.x); a = pow(1.0 - r, 5.0) + pow(1.0 - r, 2.0) * pow(abs(cos(t * 3.0)), 40.0) * 0.8; }
-  gl_FragColor = vec4(mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.93, 0.8), vI.x) * a * vI.y * uBulb, 1.0);
+  gl_FragColor = vec4(mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.93, 0.8), vI.x) * a * vI.y * uBulb * 0.72, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

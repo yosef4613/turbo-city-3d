@@ -25,7 +25,7 @@ function geometry(n, fine) {
   const tri = (a, s, f, A, B, C, q) => idx.push(v(A, q, a, s, f), v(B, q, a, s, f), v(C, q, a, s, f));
   // רגליים ונעליים
   for (const [s, th, sh] of [[-1, P.THL, P.SHL], [1, P.THR, P.SHR]]) {
-    const x = s * 0.095, m = fine ? 6 : 4; rings(th, S.PANTS, [[0.46, 0.062, 0.068, x], [0.93, 0.085, 0.095, x]], { seg: m }); rings(sh, S.PANTS, [[0.05, 0.055, 0.062, x], [0.5, 0.062, 0.068, x]], { seg: m });
+    const x = s * 0.095, m = fine ? 6 : 3; rings(th, S.PANTS, [[0.46, 0.062, 0.068, x], [0.93, 0.085, 0.095, x]], { seg: m }); rings(sh, S.PANTS, [[0.05, 0.055, 0.062, x], [0.5, 0.062, 0.068, x]], { seg: m });
     rings(sh, S.SHOE, fine ? [[0, 0.05, 0.135, x, 0.05], [0.045, 0.05, 0.13, x, 0.045], [0.085, 0.04, 0.075, x, 0.015]] : [[0, 0.05, 0.135, x, 0.05], [0.08, 0.042, 0.09, x, 0.02]], { seg: m, cap: 1 });
   }
   // הגו והמעיל
@@ -42,14 +42,14 @@ function geometry(n, fine) {
     for (const s of [-1, 1]) { rings(P.HEAD, S.BLACK, [[NY + 0.176, 0.011, 0.006, s * 0.034, 0.093], [NY + 0.19, 0.011, 0.006, s * 0.034, 0.094]], { seg: 4 }); rings(P.HEAD, S.HAIR, [[NY + 0.202, 0.02, 0.008, s * 0.035, 0.092], [NY + 0.212, 0.018, 0.008, s * 0.035, 0.09]], { seg: 4, cap: 0.1 }); rings(P.HEAD, S.SKIN, [[NY + 0.13, 0.008, 0.012, s * 0.084, 0], [NY + 0.165, 0.012, 0.022, s * 0.088, -0.002], [NY + 0.195, 0.008, 0.016, s * 0.086, -0.004]], { seg: 5 }); }
   }
   // זקן מעוגל (מהאוזניים אל מתחת לסנטר), כיפה, כובע
-  rings(P.HEAD, S.HAIR, fine ? [[NY - 0.045, 0.012, 0.01, 0, 0.085], [NY - 0.01, 0.042, 0.026, 0, 0.076], [NY + 0.035, 0.064, 0.046, 0, 0.058], [NY + 0.085, 0.079, 0.058, 0, 0.03], [NY + 0.135, 0.085, 0.05, 0, 0.012]] : [[NY - 0.04, 0.02, 0.012, 0, 0.082], [NY + 0.04, 0.07, 0.05, 0, 0.055], [NY + 0.11, 0.083, 0.052, 0, 0.02]], { f: F.BEARD, seg: fine ? 9 : 6 });
+  rings(P.HEAD, S.HAIR, fine ? [[NY - 0.045, 0.012, 0.01, 0, 0.085], [NY - 0.01, 0.042, 0.026, 0, 0.076], [NY + 0.035, 0.064, 0.046, 0, 0.058], [NY + 0.085, 0.079, 0.058, 0, 0.03], [NY + 0.135, 0.085, 0.05, 0, 0.012]] : [[NY - 0.04, 0.02, 0.012, 0, 0.082], [NY + 0.04, 0.07, 0.05, 0, 0.055], [NY + 0.11, 0.083, 0.052, 0, 0.02]], { f: F.BEARD, seg: fine ? 9 : 4 });
   rings(P.HEAD, S.ACC, fine ? [[NY + 0.236, 0.082, 0.096, 0, -0.012], [NY + 0.272, 0.066, 0.08, 0, -0.012], [NY + 0.293, 0.034, 0.042, 0, -0.012]] : [[NY + 0.236, 0.084, 0.098, 0, -0.012], [NY + 0.285, 0.05, 0.06, 0, -0.012]], { f: F.KIPPAH, cap: 0.4, seg: fine ? 10 : 5 });
-  const h = fine ? 14 : 7;
+  const h = fine ? 14 : 6;
   rings(P.HEAD, S.BLACK, fine ? [[NY + 0.236, 0.09, 0.104, 0, 0], [NY + 0.232, 0.166, 0.182, 0, 0.004], [NY + 0.243, 0.172, 0.188, 0, 0.004], [NY + 0.244, 0.1, 0.116, 0, 0]] : [[NY + 0.236, 0.172, 0.188, 0, 0.004], [NY + 0.244, 0.1, 0.116, 0, 0]], { f: F.HAT, seg: h }); rings(P.HEAD, S.BLACK, fine ? [[NY + 0.24, 0.099, 0.115], [NY + 0.335, 0.093, 0.11], [NY + 0.362, 0.08, 0.098], [NY + 0.352, 0.04, 0.06]] : [[NY + 0.24, 0.099, 0.115], [NY + 0.35, 0.088, 0.105]], { f: F.HAT, seg: h, cap: fine ? -0.6 : 0.4 });
   // ידיים
   for (const [s, a] of [[-1, P.ARL], [1, P.ARR]]) {
-    const x = s * 0.236, m = fine ? 7 : 4; rings(a, S.SLEEVE, fine ? [[0.81, 0.042, 0.047, x + s * 0.012], [1.33, 0.057, 0.066, x], [1.43, 0.045, 0.055, x - s * 0.02]] : [[0.81, 0.042, 0.047, x + s * 0.012], [1.35, 0.057, 0.066, x], [1.43, 0.045, 0.055, x - s * 0.02]], { seg: m, cap: fine ? 1 : 0 });
-    if (fine) rings(a, S.WHITE, [[0.795, 0.036, 0.042, x + s * 0.012], [0.815, 0.037, 0.043, x + s * 0.012]], { seg: 6 }); rings(a, S.SKIN, fine ? [[0.66, 0.012, 0.02, x + s * 0.01], [0.72, 0.024, 0.042, x + s * 0.012], [0.805, 0.028, 0.034, x + s * 0.012]] : [[0.67, 0.016, 0.026, x + s * 0.01], [0.805, 0.028, 0.034, x + s * 0.012]], { seg: fine ? 6 : 4 });
+    const x = s * 0.236, m = fine ? 7 : 3; rings(a, S.SLEEVE, fine ? [[0.81, 0.042, 0.047, x + s * 0.012], [1.33, 0.057, 0.066, x], [1.43, 0.045, 0.055, x - s * 0.02]] : [[0.81, 0.042, 0.047, x + s * 0.012], [1.35, 0.057, 0.066, x], [1.43, 0.045, 0.055, x - s * 0.02]], { seg: m, cap: fine ? 1 : 0 });
+    if (fine) rings(a, S.WHITE, [[0.795, 0.036, 0.042, x + s * 0.012], [0.815, 0.037, 0.043, x + s * 0.012]], { seg: 6 }); rings(a, S.SKIN, fine ? [[0.66, 0.012, 0.02, x + s * 0.01], [0.72, 0.024, 0.042, x + s * 0.012], [0.805, 0.028, 0.034, x + s * 0.012]] : [[0.67, 0.016, 0.026, x + s * 0.01], [0.805, 0.028, 0.034, x + s * 0.012]], { seg: fine ? 6 : 3 });
   }
   const g = new THREE.BufferGeometry();
   for (const [k, a, z] of [['position', pos, 3], ['normal', nrm, 3], ['aPart', part, 1], ['aSlot', slot, 1], ['aFlag', flag, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, z));
@@ -62,5 +62,5 @@ export function makeFigures(max) {
     for (const a of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim']) { const t = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, t); }
     const m = new THREE.InstancedMesh(g, material, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.frustumCulled = false; m.userData.shadow = false; m.name = name; return m;
   };
-  return { near: mk(geometry(10, true), 'synagogue-men-near'), far: mk(geometry(6, false), 'synagogue-men-far'), material };
+  return { near: mk(geometry(10, true), 'synagogue-men-near'), far: mk(geometry(5, false), 'synagogue-men-far'), material };
 }

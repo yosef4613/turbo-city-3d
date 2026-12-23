@@ -1,4 +1,4 @@
-// בית הכנסת מבפנים — כל החישוב הכבד (גאומטריה, אפייה, עיטורים) כ-generator אחד: רץ ב-Worker (worker.js), ואם אין — בפרוסות בחוט הראשי.
+// בית הכנסת מבפנים — כל החישוב הכבד (גאומטריה, אפייה, עיטורים) כ-generator אחד: עבודת 'synagogue.geo' ב-Worker של הפנים (core/interior_jobs.js). קוד טהור.
 import { Geo } from './geom.js';
 import { HALL, chandeliers } from './plan.js';
 import { buildHall } from './hall.js';

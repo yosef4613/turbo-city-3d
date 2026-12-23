@@ -10,6 +10,12 @@ export const JOBS = {
     r.counters = P.shops.map((s) => s.counter || null); // הבנייה קובעת את מקום הדלפקים בתוך התוכנית — מחזירים אותם
     return r;
   },
+  // בית הכנסת הגדול: כל הגאומטריה, האור האפוי ושכבות העיטור (OffscreenCanvas; אין — אותה עבודה בחוט הראשי)
+  'synagogue.geo': async ({ hi }) => {
+    const { buildAll } = await import('../systems/city/synagogue/interior/build.js');
+    const g = buildAll(hi); let r = g.next(); while (!r.done) r = g.next();
+    return r.value;
+  },
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');

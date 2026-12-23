@@ -20,13 +20,13 @@ function tallitGeo() {
   const ring = (v) => { const y = v < 0.12 ? 1.56 - v * 0.9 : 1.452 - (v - 0.12) * 0.98, rx = v < 0.12 ? 0.085 + v * 1.85 : 0.302 + (v - 0.12) * 0.035, rz = v < 0.12 ? 0.085 + v * 0.75 : 0.175 + (v - 0.12) * 0.09; return [y, rx, rz]; };
   const f = (u, v) => { const a = (0.055 + u * 0.89) * TAU + Math.PI / 2, [y, rx, rz] = ring(v), w = 1 + 0.045 * Math.sin(u * 38) * v; return [Math.cos(a) * rx * w, y, Math.sin(a) * rz * w - 0.01]; };
   const NV = 8; // שורות — כל שורה צבע (פסים כהים ליד השוליים)
-  for (let j = 0; j < NV; j++) { const v0 = [0, 0.12, 0.4, 0.66, 0.73, 0.78, 0.85, 0.9][j], v1 = [0.12, 0.4, 0.66, 0.73, 0.78, 0.85, 0.9, 1][j], dark = j === 3 || j === 5; G.mat(dark ? '#20222a' : '#efece4'); G.surf(8, 1, (u, v) => f(u, v0 + (v1 - v0) * v), { flip: false, ao: (u) => 0.82 + 0.18 * Math.sin(u * 38 + 1.5) }); }
+  for (let j = 0; j < NV; j++) { const v0 = [0, 0.12, 0.4, 0.66, 0.73, 0.78, 0.85, 0.9][j], v1 = [0.12, 0.4, 0.66, 0.73, 0.78, 0.85, 0.9, 1][j], dark = j === 3 || j === 5; G.mat(dark ? '#20222a' : '#efece4'); G.surf(7, 1, (u, v) => f(u, v0 + (v1 - v0) * v), { flip: false, ao: (u) => 0.82 + 0.18 * Math.sin(u * 38 + 1.5) }); }
   G.mat('#efece4'); for (const s of [0.01, 0.99]) { const p = f(s, 1); G.box(p[0] - 0.012, p[1] - 0.2, p[2] - 0.012, p[0] + 0.012, p[1], p[2] + 0.012, 't'); }
   return finish(G);
 }
 function hatGeo(kind) { // 0 — כובע שוליים, 1 — שטריימל; הראש במרכז 0, תחתית הכובע ב-0
   const G = new Geo(300);
-  if (kind) { G.mat('#2b170c'); G.lathe(0, 0, [[0.1, 0.0, 0.6], [0.165, 0.015, 0.8], [0.185, 0.055], [0.18, 0.1], [0.155, 0.125], [0.11, 0.12, 0.7]], 14); G.mat('#111114'); G.lathe(0, 0, [[0.115, 0.1, 0.7], [0.1, 0.15], [0.06, 0.175], [0, 0.182]], 12); } else { G.mat('#101014'); G.lathe(0, 0, [[0.09, 0, 0.6], [0.19, 0.004], [0.198, 0.016], [0.19, 0.02], [0.112, 0.016, 0.7], [0.108, 0.115], [0.095, 0.138], [0.05, 0.13], [0, 0.125]], 14); }
+  if (kind) { G.mat('#2b170c'); G.lathe(0, 0, [[0.1, 0.0, 0.6], [0.176, 0.018, 0.8], [0.185, 0.09], [0.12, 0.128, 0.7]], 9); G.mat('#111114'); G.lathe(0, 0, [[0.115, 0.1, 0.7], [0.08, 0.165], [0, 0.182]], 6); } else { G.mat('#101014'); G.lathe(0, 0, [[0.09, 0, 0.6], [0.19, 0.004], [0.198, 0.016], [0.19, 0.02], [0.112, 0.016, 0.7], [0.108, 0.115], [0.095, 0.138], [0.05, 0.13], [0, 0.125]], 14); }
   return finish(G);
 }
 function finish(G) { // Geo → גאומטריה רגילה עם צבע לינארי (לחומר למברט)
@@ -36,11 +36,10 @@ function finish(G) { // Geo → גאומטריה רגילה עם צבע לינא
   return g;
 }
 
-/** טעינת ספריית הדמויות (פעם אחת; נקרא מוקדם, כדי שהבנייה בפרוסות לא תחכה) */
-export async function loadPeople() {
+async function loadPeople() { // ספריית הדמויות — פעם אחת
   if (!LIB) { const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; }
 }
-/** generator — בפרוסות. opts: { layer, level (0..1), shabbat, tod, low, seats, stands } */
+/** generator (core/interior_loader.js: yield — נשימה או הבטחה). opts: job — S.job (הרשתות של הדמויות ב-Worker), { layer, level (0..1), shabbat, tod, low, seats, stands } */
 export function* createCrowd(group, o) {
   const R = rng(4177 + Math.floor(o.tod) * 31 + (o.shabbat ? 7 : 0)), max = 140, want = Math.max(2, Math.round(max * o.level));
   const morning = (o.tod > 5.5 && o.tod < 11.3), tallits = morning ? 0.62 : 0, full = o.level > 0.6;
@@ -65,9 +64,9 @@ export function* createCrowd(group, o) {
     if (dad && spots.length < want) { const n = pews.find((q) => q.z === s.z && Math.abs(q.x - s.x) < 0.8 && !used.has(q.x + ',' + q.z)); if (n) { used.add(n.x + ',' + n.z); take(n, { role: 'kid', stand }); } }
   }
   // ---------- הדמויות המפורטות ----------
-  yield;
+  yield loadPeople();
   if (!DET) DET = [];
-  const nDet = Math.min(o.low ? 6 : 8, Math.max(1, Math.floor(want / 4)));
+  const nDet = Math.min(o.low ? 5 : 8, Math.max(1, Math.floor(want / 4)));
   for (const q of spots) if (q.role === 'kid') q.tallit = false;
   const mat = DET.mat || (DET.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 })); mat.fog = false; mat.name = 'synagogue-people';
   // הקרובים ביותר למסלול (המעבר המרכזי); עדיפות לעומדים ולקצות הספסלים
@@ -77,7 +76,8 @@ export function* createCrowd(group, o) {
     const s = near[i], kid = s.role === 'kid', key = (kid ? 'k' : 'm' + (i % 8)) + (o.low ? 'L' : ''); let e = DET.find((d) => d.key === key && !det.some((q) => q.e === d));
     if (!e) {
       const r = rng(900 + i * 61 + (kid ? 5 : 0)), age = kid ? 9 : 24 + Math.floor(r() * 48), gray = age > 56, hc = gray ? '#b4afa6' : ['#2a201a', '#1c1613', '#4a3526', '#6a4a30'][Math.floor(r() * 4)];
-      const b = LIB.buildNpc({ id: 'syn' + key + i, height: kid ? 1.32 : 1.7 + r() * 0.15, age, skin: ['#cf9f80', '#d8a988', '#c99673', '#e0b494'][Math.floor(r() * 4)], build: { width: 0.96 + r() * 0.14, belly: kid ? 0 : r() * 0.5, shoulders: 0.98 }, hair: { style: 'short', color: hc }, beard: { style: kid ? 'none' : age < 27 ? 'short' : 'full', color: hc }, glasses: !kid && r() < 0.45 ? { style: 'round', color: '#2a2a2a' } : null, face: { jaw: 1, nose: 'straight', cheeks: 0.45, wrinkles: Math.max(0, (age - 38) / 45) }, outfit: kid ? { top: 'vest', shirt: '#f4f2ec', main: '#1f2430', trousers: '#1f2430', trim: '#1f2430', shoes: '#141414' } : { top: 'suit', shirt: '#f6f5f0', main: ['#141519', '#17181d', '#1a1b21'][i % 3], trousers: '#141519', trim: '#141519', shoes: '#101010' }, accessories: ['kippah'] }, { lods: o.low ? [1] : [0, 1] });
+      const look = { id: 'syn' + key + i, height: kid ? 1.32 : 1.7 + r() * 0.15, age, skin: ['#cf9f80', '#d8a988', '#c99673', '#e0b494'][Math.floor(r() * 4)], build: { width: 0.96 + r() * 0.14, belly: kid ? 0 : r() * 0.5, shoulders: 0.98 }, hair: { style: 'short', color: hc }, beard: { style: kid ? 'none' : age < 27 ? 'short' : 'full', color: hc }, glasses: !kid && r() < 0.45 ? { style: 'round', color: '#2a2a2a' } : null, face: { jaw: 1, nose: 'straight', cheeks: 0.45, wrinkles: Math.max(0, (age - 38) / 45) }, outfit: kid ? { top: 'vest', shirt: '#f4f2ec', main: '#1f2430', trousers: '#1f2430', trim: '#1f2430', shoes: '#141414' } : { top: 'suit', shirt: '#f6f5f0', main: ['#141519', '#17181d', '#1a1b21'][i % 3], trousers: '#141519', trim: '#141519', shoes: '#101010' }, accessories: ['kippah'] }, lods = o.low ? [1] : [0, 1];
+      const geos = o.job ? yield o.job('npc.geo', { look, lods }) : null, b = LIB.buildNpc(look, { lods, geos });
       for (const m of b.lods) { m.geometry.clearGroups(); m.material = mat; }
       const holder = new THREE.Group(); holder.name = 'synagogue-person'; holder.add(b.root);
       e = { key, b, holder, anim: LIB.createNpcAnim(b, { seed: 31 + i * 17, posture: gray ? 0.3 : 0.08, energy: 0.2, gesture: 'calm' }), kid }; DET.push(e);
@@ -89,7 +89,7 @@ export function* createCrowd(group, o) {
   // ---------- הקהל ----------
   yield;
   const men = spots.filter((s) => !s.det), P = makeFigures(Math.max(1, men.length));
-  P.material.name = 'synagogue-crowd'; P.material.userData.glow.value = 0.1;
+  P.material.name = 'synagogue-crowd'; P.material.userData.glow.value = 0.03;
   const hm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); hm.fog = false; hm.name = 'synagogue-cloth'; hm.emissive.setRGB(0, 0, 0);
   yield; const tg = tallitGeo(), hg = hatGeo(0), sg = hatGeo(1);
   const nT = spots.filter((s) => s.tallit).length, T = new THREE.InstancedMesh(tg, hm, Math.max(1, nT)), H = new THREE.InstancedMesh(o.shabbat ? sg : hg, hm, spots.length + 1);
@@ -125,7 +125,7 @@ export function* createCrowd(group, o) {
         if (cam && s.dd > 2 && (s.x - cx) * cam.dx + (s.z - cz) * cam.dz < s.dd * 0.2) continue;
         pose(s, time, s.am); const nr = s.dd < lim, m = nr ? g0 : g1, i = nr ? nn++ : nf++, a = m.geometry.attributes, sit = s.y > 0.3 && !s.stand && !s.bima;
         M.toArray(m.instanceMatrix.array, i * 16);
-        w4(a.iShirt, i, s.shirt[0], s.shirt[1], s.shirt[2], 0); w4(a.iPants, i, s.pants[0], s.pants[1], s.pants[2], 0); w4(a.iSkin, i, s.skin[0], s.skin[1], s.skin[2], s.hair); w4(a.iAcc, i, 0.05, 0.05, 0.07, s.flags); w4(a.iAnim, i, 0, 0, sit ? 1 : 0, s.headY);
+        w4(a.iShirt, i, s.shirt[0], s.shirt[1], s.shirt[2], 0); w4(a.iPants, i, s.pants[0], s.pants[1], s.pants[2], 0); w4(a.iSkin, i, s.skin[0], s.skin[1], s.skin[2], s.hair); w4(a.iAcc, i, 0, 0, s.role === 'kid' ? 0.05 : 0, s.flags); w4(a.iAnim, i, 0, 0, sit ? 1 : 0, s.headY);
         if (s.tallit) M.toArray(T.instanceMatrix.array, nt++ * 16);
         if (s.shtr) { M2.makeTranslation(0, 1.73, -0.005).premultiply(M); M2.toArray(H.instanceMatrix.array, nh++ * 16); }
       }

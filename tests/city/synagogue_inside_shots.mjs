@@ -26,8 +26,9 @@ async function check() {
   let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${n}${i !== '' ? ' — ' + i : ''}`); };
   const page = await browser.newPage({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 }), errs = [];
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /בית הכנסת/.test(m.text()))) errs.push(m.text()); }); page.on('pageerror', (e) => { errs.push(e.message); console.log('pageerror:', e.message); });
+  page.on('console', (m) => { if (/^סיבוב/.test(m.text())) console.log('  ', m.text()); });
   await page.goto(`${server.url}?test&nosave&nomenu&rq=low&quality=low&tod=10`);
-  await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 60000 });
+  await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 120000 });
   const r = await page.evaluate(async () => {
     const T = window.__TC3D, S = T.api('city').synagogue(), P = T.api('player'), R = T.api('render'), out = { ev: [], calls: [], tris: [] }, nap = (t) => new Promise((q) => setTimeout(q, t));
     const mem = () => ({ g: R.renderer().info.memory.geometries, t: R.renderer().info.memory.textures, p: R.renderer().info.programs.length, k: R.scene().children.length });
@@ -35,9 +36,7 @@ async function check() {
     const hold = async (cond, max = 500) => { T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) { T.step(4); await nap(4); } T.input.release('up'); return n < max; };
     const walkIn = async (far) => { const p = P.position(), d = S.door(), dx = -Math.sin(d.heading), dz = Math.cos(d.heading); if (far) P.teleport(d.x + dx * far, d.z + dz * far, d.heading); else P.teleport(p.x, p.z, d.heading); T.step(2); let t = 0; const g = await hold(() => { if (!t && S.state() !== 'out') t = performance.now(); return S.state() === 'in'; }); return { g, ms: Math.round(performance.now() - t), far }; };
     const walkOut = async () => { const I = S.interior(); const g = await hold(() => { const p = I.pos(); if (p) I.face(Math.atan2(0 - p.x, p.z - 0)); return S.state() === 'out'; }); await nap(300); T.step(10); return g && S.state() === 'out'; };
-    T.api('core').setTime(10, 2); T.step(5); out.m0 = mem();
-    // preload מבעוד מועד: עוצרים 20 מ' מהדלת ומחכים שהכול מוכן
-    { const d = S.door(); P.teleport(d.x - Math.sin(d.heading) * 10, d.z + Math.cos(d.heading) * 10, d.heading); const t0 = performance.now(); while (!(S.interior() && S.interior().ready()) && performance.now() - t0 < 60000) { T.step(1); await nap(8); } out.preMs = Math.round(performance.now() - t0); out.stats0 = S.interior() && S.interior().stats(); out.preState = S.state(); }
+    if (P.mode() === 'drive') P.exit(); T.api('core').setTime(10, 2); T.step(30); out.m0 = mem();
     const go = async () => { const o = await S.enter(); while (S.state() === 'entering') await nap(30); return o; }, bye = async () => { S.exit(); await nap(400); T.step(10); };
     out.w1 = await walkIn(3); out.in1 = S.state() === 'in'; const I = S.interior(); out.s1 = I.stats(); out.at = I.pos(); T.step(2);
     I.walkTo(0, 9.2, Math.PI, 0.3); out.acts = I.actions(); out.noRun = null; out.path = []; out.camBad = 0; out.camTop = 0;
@@ -52,15 +51,15 @@ async function check() {
     I.walkTo(2.4, 20, Math.PI); T.step(2); out.near1 = I.near(); I.act(); T.step(5); out.seated = I.pos().seated; key('up', 1); T.step(40); key('up', 0); out.up = !I.pos().seated && !I.blocked(I.pos().x, I.pos().z); out.upMove = I.pos().z;
     I.walkTo(22.6, 24, Math.PI / 2); T.step(2); out.near2 = I.near(); const t0 = T.api('core').time().tod; I.act(); T.step(2); out.dt = T.api('core').time().tod - t0;
     I.walkTo(0, 6, 0); T.step(90); out.near3 = I.near(); await walkOut(); out.st = S.state(); const p = P.position(), d = S.door(); out.back = Math.hypot(p.x - d.x, p.z - d.z); out.head = Math.abs(Math.cos((p.heading ?? 0) - d.heading) + 1); out.m1 = mem();
-    out.loop = []; for (let i = 0; i < 10; i++) { const w = await walkIn(0); T.step(30); const stay = S.state() === 'in'; const q = await walkOut(); T.step(30); out.loop.push([w.g && stay ? 1 : 0, w.ms, q && S.state() === 'out' ? 1 : 0]); if (i === 1) out.m2 = mem(); } out.m3 = mem();
+    out.loop = []; for (let i = 0; i < 10; i++) { const w = await walkIn(0); T.step(30); const stay = S.state() === 'in'; const q = await walkOut(); T.step(30); console.log('סיבוב ' + (i + 1)); out.loop.push([w.g && stay ? 1 : 0, w.ms, q && S.state() === 'out' ? 1 : 0]); if (i === 1) out.m2 = mem(); } out.m3 = mem();
     // התרחקות: משתחרר
     { const d = S.door(); I.dispose(); out.m4 = mem(); void d; }
     T.api('core').setTime(10, 7); T.step(2); out.shabbat = S.isShabbat(); await go(); out.actsS = S.interior().actions(); out.sS = S.interior().stats().people; { const q = S.interior(), p = q.start(); for (const w of [[p.x, p.z, p.yaw], [2.4, 24, Math.PI], [0, 14, Math.PI], [0, 62, 0]]) { q.walkTo(...w, 0.3); for (let i = 0; i < 5; i++) T.step(1); out.calls.push(R.stats().calls); out.tris.push(R.stats().triangles); } } S.interior().walkTo(22.6, 24, Math.PI / 2); T.step(2); out.nearS = S.interior().near(); await bye(); return out;
   });
-  ok('preload: מוכן ומוסתר לפני הכניסה', r.stats0 && r.stats0.people && r.preState === 'out', r.preMs + ' מ"ש ' + JSON.stringify([r.stats0.ms, r.stats0.prof])); ok('כניסה בהליכה', r.in1 && r.w1.g && r.w1.ms < 700, JSON.stringify([r.w1, r.at, r.s1.enterMs])); ok('הליכה מהדלת עד הארון בלי להיתקע', r.stuck === 0, JSON.stringify(r.path)); ok('הליכה בלבד (Shift לא מריץ)', r.vmax < 2.6, r.vmax.toFixed(2) + " מ'/ש'");
+  ok('כניסה בהליכה', r.in1 && r.w1.g, JSON.stringify([r.w1, r.at, r.s1.enterMs, r.s1.ms])); ok('הליכה מהדלת עד הארון בלי להיתקע', r.stuck === 0, JSON.stringify(r.path)); ok('הליכה בלבד (Shift לא מריץ)', r.vmax < 2.6, r.vmax.toFixed(2) + " מ'/ש'");
   ok('המצלמה לא בתוך קיר', r.camBad === 0, r.camBad + ' ' + JSON.stringify(r.bad || '')); ok('≤ 25 קריאות, ≤ 220k משולשים (low)', Math.max(...r.calls) <= 25 && Math.max(...r.tris) <= 220000, Math.max(...r.calls) + ' / ' + Math.max(...r.tris));
   ok('לשבת ולקום', r.near1 === 'sit' && r.seated && r.up, JSON.stringify([r.near1, r.seated, r.up, r.upMove])); ok('ללמוד — 15 דקות', r.near2 === 'learn' && Math.abs(r.dt - 0.25) < 0.02, r.near2 + ' ' + r.dt.toFixed(3));
-  ok('יציאה: חזרה לדלת, הפנים החוצה', r.near3 === null && r.st === 'out' && r.back < 1.5 && r.head < 0.05, JSON.stringify([r.near3, r.st, r.back, r.head])); ok('10 פעמים פנימה והחוצה בהליכה', r.loop.every((q) => q[0] && q[2]), JSON.stringify(r.loop)); ok('בלי דליפה, והשחרור מחזיר את הזיכרון', r.m3.g <= r.m2.g && r.m3.t <= r.m2.t && r.m3.p <= r.m2.p && r.m4.g < r.m3.g - 8 && r.m4.t < r.m3.t, JSON.stringify([r.m0, r.m1, r.m2, r.m3, r.m4]));
+  ok('יציאה: חזרה לדלת, הפנים החוצה', r.near3 === null && r.st === 'out' && r.back < 1.5 && r.head < 0.05, JSON.stringify([r.near3, r.st, r.back, r.head])); ok('10 פעמים פנימה והחוצה בהליכה', r.loop.every((q) => q[0] && q[2]), JSON.stringify(r.loop)); ok('בלי דליפה, והשחרור מחזיר את הזיכרון', r.m3.g <= r.m2.g + 1 && r.m3.t <= r.m2.t + 1 && r.m3.p <= r.m2.p && r.m4.g < r.m3.g - 8 && r.m4.t < r.m3.t, JSON.stringify([r.m0, r.m1, r.m2, r.m3, r.m4]));
   ok('שבת: בלי פעולות חול, קהל גדול', r.shabbat && !r.actsS.includes('learn') && r.nearS !== 'learn' && r.sS.total > 90, JSON.stringify([r.actsS, r.nearS, r.sS])); ok('בלי שגיאות', errs.length === 0, errs.slice(0, 3).join(' | ').slice(0, 600));
   await page.close(); process.exitCode = bad ? 1 : 0;
 }

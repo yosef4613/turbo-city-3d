@@ -190,6 +190,13 @@ export function buildHall(G1, G0, leaves, E) {
     G.mat(C.wall, K.stone); G.archWall(p0, -VEST.x, VEST.x, 0, VEST.h, h, { div: 2 }); G.archWall(p1, -HX, HX, 0, NARTHEX.h, h, { div: 3 });
     G.mat(C.woodL, K.wood); G.reveal(p1, h, 0, -0.7, 0, 12, 0.8);
     for (const p of [p0, p1]) { G.mat(C.wood, K.wood); G.sweep(p, Geo.archPath(h, 12), bandProf(0.46, 0.16)); }
+    // הקיר שרואים כשנכנסים: חיפוי עץ, לוחות גילוף, כרכוב ופנסי קיר משני צדי הפתח
+    for (const s of [-1, 1]) {
+      const a = Math.min(s * (h.w + 0.5), s * VEST.x), b = a + VEST.x - h.w - 0.5, z = I.z0 - 0.07, pw = zPl(z, -1), m = (a + b) / 2, w = (b - a) / 2;
+      G.mat(C.wood, K.wood); G.box(a, 0, z, b, 4.5, I.z0, 'bk'); G.mat(C.woodL, K.wood); G.sweep(pw, line(a, 4.42, b, 4.42), cornice(0.34, 0.28)); G.sweep(pw, line(a, 1.3, b, 1.3), cornice(0.14, 0.12)); G.mat(C.wood, K.gilt, L.vine); G.quad([a, 4.0, z - 0.01], [b, 4.0, z - 0.01], [b, 4.42, z - 0.01], [a, 4.42, z - 0.01], [0, 0, -1], [0, 0, 4, 1]);
+      for (const q of [-1, 1]) { const c0 = Math.min(m, m + q * w) + 0.1, c1 = Math.max(m, m + q * w) - 0.1; framed(G, pw, c0, 0.16, c1, 1.2, {}); framed(G, pw, c0, 1.55, c1, 3.88, { k: K.gilt, m: 0.12, d: 0.07 }); }
+      lantern(m, z - 0.3, 3.5, 2.75, 0.17); G.mat(C.brass, K.gold); G.tube([[m, 3.45, z - 0.3], [m, 3.5, z - 0.15], [m, 3.3, z]], 0.02, 4); lamps.push([m, 2.8, z - 0.55, 2.6]);
+    }
     G.mat(C.goldD, K.gold); G.sweep(p1, Geo.archPath({ ...h, w: h.w + 0.16, ry: h.ry + 0.16 }, 12), [[0, 0.1], [0.03, 0.17], [0.06, 0.1]]);
     for (const s of [-1, 1]) {
       wall(s * (h.w + 0.35), 6.35, s * HX, 6.35, 0.7);
