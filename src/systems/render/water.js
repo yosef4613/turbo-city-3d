@@ -5,7 +5,7 @@
 //   מטקסטורה שנוצרת בקוד (סכום גלי סינוס שלמים — מתאחה בלי תפרים).
 // - צבע: רדוד → אמצע → עמוק (PLAN 15.1), פרנל, השתקפות השמיים (אותו צבע אופק של הערפל), ניצוצות השמש/הירח,
 //   קצף בחוף ובפסגות בסערה, טיפות גשם. הערפל של הסצנה חל גם כאן (atmo.js).
-// - השתקפות (סבב 4): ב-medium/high — מישורית, מצוירת מתוך onBeforeRender של המים (בלי צלליות, בלי מעבר post נוסף;
+// - השתקפות (סבב 4): ב-medium/high — מישורית, מצוירת לפני הציור הראשי (scene.onBeforeRender; בלי צלליות, בלי מעבר post נוסף;
 //   עיוות לפי הנורמלים → "פסי אור" ארוכים בלילה). רק כשיש מים קרובים בכיוון המבט, ורק מה שיכול להשתקף במים
 //   שבתמונה (פירוט ב-createWater): high — כמעט הכול, חצי רזולוציה, כל פריים; medium ו-GPU משולב (HD 620) — זולה:
 //   שמיים, בניינים וציוני דרך גדולים, שליש/רבע רזולוציה, כל פריים שני/שלישי.
@@ -14,6 +14,7 @@
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
+import { PALM_POLYS } from '../../shared/palm.js';
 import { atmoUniforms } from './atmo.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
@@ -39,6 +40,7 @@ export function bakeMask(lakes) {
   g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
   g.fillStyle = '#fff';
   g.beginPath(); polyPath(g, SEA_POLY, k); polyPath(g, ISLAND_POLY, k); g.fill('evenodd');
+  g.fillStyle = '#000'; g.beginPath(); for (const p of PALM_POLYS) polyPath(g, p, k); g.fill('nonzero'); // אי הדקל (r4-island)
   const river = makeCanvas(N), gr = river.getContext('2d', { willReadFrequently: true });
   gr.fillStyle = '#000'; gr.fillRect(0, 0, N, N);
   gr.fillStyle = '#fff';
@@ -65,6 +67,12 @@ export function bakeMask(lakes) {
   const G = gr.getImageData(0, 0, N, N).data;
   const B = blurred(sea, 26);
   const A = blurred(all, 1.2);
+  // r4-island: הטשטוש "רואה" שחור מחוץ לקנבס — פס רדוד ישר לאורך קצה המסכה, באמצע הים. בשוליים: העומק של הפיקסל שממנו הטשטוש שלם
+  const BE = 60;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const cx = Math.max(BE, Math.min(N - 1 - BE, x)), cy = Math.max(BE, Math.min(N - 1 - BE, y));
+    if (cx !== x || cy !== y) B[(y * N + x) * 4] = Math.max(B[(y * N + x) * 4], B[(cy * N + cx) * 4]);
+  }
   const out = new Uint8Array(N * N * 4);
   for (let i = 0, j = 0; i < N * N; i++, j += 4) {
     out[j] = R[j]; out[j + 1] = G[j]; out[j + 2] = B[j]; out[j + 3] = A[j];
@@ -486,7 +494,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     uReflMat: { value: new THREE.Matrix4() },
     uReflOn: { value: 0 },
     uCityLight: col(0xffb866),
-    uNight: { value: 0 }, // לפי בהירות השמיים בזנית (onBeforeRender) — אורות העיר נראים כשהשמיים כהים
+    uNight: { value: 0 }, // לפי בהירות השמיים בזנית (renderReflection) — אורות העיר נראים כשהשמיים כהים
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     ...atmoUniforms(),
   };
@@ -726,8 +734,14 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     o.visible = false;
   }
 
+  // נקרא מ-scene.onBeforeRender של המצלמה הראשית (render/index.js): אחרי עדכון המטריצות ורמות הפירוט של הפריים, ולפני
+  // ש-three פותח את מצב הציור של הסצנה. לכן ההשתקפות והציור הראשי חולקים אותו מצב אורות (renderStates[0]), ואף חומר לא
+  // מחליף תוכנית ביניהם. קודם המעבר יצא מ-onBeforeRender של רשת המים — ציור מקונן עם מצב אורות שני: כל חומר מואר חישב
+  // מחדש פרמטרים ומפתח תוכנית פעמיים בכל מעבר (~170 ק"ב זבל לצעד ב-high).
   function renderReflection(renderer, scene, camera) {
     if (busy) return;
+    // המים לא מצוירים (מוסתרים, סצנה מוסתרת בקומפילציה המוקדמת, או מצב פנים — שכבה אחרת) — בלי השתקפות
+    if (!mesh.visible || !scene.visible || !camera.layers.test(mesh.layers)) return;
     const z = uniforms.uSkyZenith.value;
     const lum = z.r * 0.2126 + z.g * 0.7152 + z.b * 0.0722;
     uniforms.uNight.value = 1 - Math.min(1, Math.max(0, (lum - 0.004) / 0.05));
@@ -805,7 +819,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     hide(mesh);
     renderer.xr.enabled = false;
     renderer.shadowMap.autoUpdate = false;
-    // המטריצות בעולם כבר עודכנו בציור הראשי של הפריים הזה (המעבר מתבצע מתוכו) — בלי מעבר נוסף על כל הסצנה
+    // המטריצות בעולם כבר עודכנו בפריים הזה (scene.onBeforeRender רץ אחרי העדכון) — בלי מעבר נוסף על כל הסצנה
     scene.matrixWorldAutoUpdate = false;
     try {
       renderer.setRenderTarget(rt);
@@ -827,8 +841,6 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     RS.renders++;
     U.value = fresh ? 1 : Math.min(1, U.value + dt / FADE);
   }
-  mesh.onBeforeRender = renderReflection;
-
   function applyCfg() {
     reflCfg = pickCfg(curQ);
     RS.mode = reflCfg ? reflCfg.mode : 'off';
@@ -841,6 +853,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   const out = {
     mesh,
     uniforms,
+    renderReflection,
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
       const n = sizes[q] || 200;

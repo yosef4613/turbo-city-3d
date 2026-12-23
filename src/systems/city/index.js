@@ -11,6 +11,8 @@ import { Geo, triMaxEdge2 } from './geo.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoads, buildRoads } from './roads.js';
 import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
+import { buildStreetMarks } from './street/marks.js';
+import { groundReady } from './street/ground_tex.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildAreas, buildBlocks } from './areas.js';
@@ -400,6 +402,8 @@ export default function create() {
     cablecar: () => (lm && lm.cablecar) || null,
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
+    // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
+    island: () => (lm && lm.island) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
@@ -1097,6 +1101,23 @@ export default function create() {
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
 
+  // (r4-gfx-streets) פנסי הרכב של השחקן על הכביש — בשיידר הקרקע (בכל רמת איכות, בלי אור חי): מיקום, כיוון ועוצמה
+  const headRec = { on: 0 };
+  function headlights(night) {
+    const h = U.uHead.value;
+    let on = 0;
+    if (night > 0.004) {
+      const P = ctx.api('player'), id = P && P.vehicle ? P.vehicle() : null;
+      const v = id != null && id !== false ? ctx.api('vehicles').get(id && id.id != null ? id.id : id) : null;
+      if (v && !v.destroyed && v.kind !== 'boat' && v.lights !== false) {
+        const s = Math.sin(v.heading), c = Math.cos(v.heading), L = (v.len || 4.4) * 0.5;
+        h.set(v.x + s * L, v.z - c * L, v.y || 0, 1); U.uHeadDir.value.set(s, -c, 0, 0); on = 1;
+      }
+    }
+    if (!on) h.w = 0;
+    headRec.on = on;
+  }
+
   return {
     id: 'city',
     needs: ['world'],
@@ -1149,7 +1170,9 @@ export default function create() {
         spots: [],
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
+      env.trees = (world.props && world.props.trees) || [];
       const { signalHeads } = buildRoads(net, env);
+      stats.street = buildStreetMarks(world, net, env); // (r4-gfx-streets) גומות עצים והנמכות במעברי חצייה
       mark();
       buildBridges(net, env);
       env.rail = buildRail(world, env);
@@ -1163,6 +1186,7 @@ export default function create() {
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      try { lm = (await import('./island/index.js')).withIsland(lm, { world, env, ctx }); } catch (e) { ctx.warn('אי הדקל לא נבנה: ' + (e && e.message)); } // אי הדקל והגשר האדום (r4-island)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
@@ -1194,6 +1218,7 @@ export default function create() {
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       setQuality(rq());
+      await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
       ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
@@ -1247,8 +1272,10 @@ export default function create() {
       const sd = r.sunDirection();
       if (sd) U.uSun.value.set(sd.x, sd.y, sd.z);
       U.uSunCol.value.set(tod > 16.5 && tod < 19.5 ? 0xffb46b : 0xfff4e5);
+      if (r.skyTint) r.skyTint(U.uSkyTop.value, U.uSkyHor.value, U.uSunCol.value); // r4-gfx-light: אותם שמיים כמו בתמונה (גם במזג אוויר)
       const w = r.wetness();
       U.uWet.value = Number.isFinite(w) ? w : 0;
+      headlights(night);
       const env = r.envMap();
       if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
       const cam = r.camera();
