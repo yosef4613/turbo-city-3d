@@ -290,7 +290,7 @@ const race = {
     // הקו המלא (כל ההקפות), להתקדמות היריבים ולמיקום
     const full = [[st.start.x, st.start.z]];
     for (const cp of st.cps) full.push([cp.x, cp.z]);
-    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(full);
+    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(boat ? full : E.alongRoads(full));
     st.lens = runLengths(st.full);
     st.cpS = [];
     let hint = 1;
