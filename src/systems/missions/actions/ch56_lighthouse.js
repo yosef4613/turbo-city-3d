@@ -3,14 +3,14 @@
 //   L.A.<עוגן>      {x, y, z, h} — h הכיוון שאליו פונים בעמידה שם (mech / cell / lever / window / lamp — החפץ עצמו, h אל תוך החדר)
 //   L.inside(p?)    השחקן (או נקודה) בפנים · L.way() — המטרה הבאה בדרך פנימה: הדלת מבחוץ, ואז null כשבפנים · L.wayOut() — אותו דבר החוצה
 //   L.gear(on)      הגלגל הראשי במקום / חסר · L.spin(speed) — רדיאן לשנייה (0 — עוצר) · L.angle(a) — זווית ישירה (סיבוב ביד)
-//   L.cell(k)       דלתית התא הסודי 0..1 · L.lever(k) — הידית האדומה 0..1 · L.lamp — בלי פעולה (הדגלים מדליקים)
+//   L.cell(k)       דלתית התא הסודי 0..1 · L.lever(k) — הידית האדומה 0..1 · L.lamp(on) — מנורת עבודה חלשה (לא האור של המגדלור)
 //   L.headlights(k) אור פנסי מכונית שנכנס מהחלון 0..1 · L.prints(on) — עקבות רטובות מהדלת למנגנון
 //   L.gearAt({x,y,z,yaw}) הגלגל הראשי מחוץ לציר (רצפה A.gearFloor, כננת A.hoist, הציר A.gearSlot) · null — חוזר לציר
 //   L.rel(r, f)     נקודה על הרצפה יחסית לגלגל הראשי (r ימינה, f אל תוך החדר) · L.show(o) — חפץ שלא בקבוצת הבמה, שייראה גם בחדר האמיתי
 //   L.shot(name)    צילומים מוכנים ל-k.cam: 'wide' | 'mech' | 'lift' | 'cell' | 'lever' | 'window' | 'door' (בתוך החדר, מתחת לתקרה)
 // המתאם נשאר בין שלבים (הבמה הבאה קוראת שוב ל-lighthouseRoom), ונמחק כשאין במה שמשתמשת בו והשחקן בחוץ.
 // דמויות בפנים: רק מעמידים (k.npc עם A.standShabtai), בלי הליכה. השומר והילד של החדר מוסתרים כל עוד יש במה.
-// האור של המגדל לא כאן: lighthouse_test — הבהוב של 5 שנ', lighthouse_lit — דולק (החדר קורא את הדגלים לבד). L.lamp לא עושה דבר.
+// האור של המגדל לא כאן: lighthouse_test — הבהוב של 5 שנ', lighthouse_lit — דולק (החדר קורא את הדגלים לבד).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addFx, removeFx, groundY, headingOf } from '../jobs/fx.js';
@@ -122,7 +122,7 @@ const INNER = 8, ROOM_ID = 'lighthouse';
 function build(k) {
   const E = k.E, RM = E.api('city').rooms(), P = E.api('player'), RD = E.api('render'), pl = RM.places().find((q) => q.id === ROOM_ID), door = RM.door(ROOM_ID);
   const X = pl.x, Z = pl.z, root = new THREE.Group(), ids = new Set(), shown = new Set(), own = [];
-  const want = { gear: null, at: null, cell: 0, lever: 0, spin: 0, ang: null, hl: 0, prints: false };
+  const want = { gear: null, at: null, lamp: 0, cell: 0, lever: 0, spin: 0, ang: null, hl: 0, prints: false };
   let F = groundY(E, door.wx + 1.7, door.wz), R = null, beam = null, prints = null, ext = false, locked = false, wasIn = false, back = 0, doorT = 0, out = false;
   const W = (x, y, z, h) => ({ x: X + x, y: F + y, z: Z + z, h });
   const A = {
@@ -211,17 +211,18 @@ function build(k) {
     gearAt(p) { want.at = p ? { x: p.x - X, y: p.y - F, z: p.z - Z, yaw: p.yaw || 0, roll: 0 } : null; if (R && R.mech) R.mech.gearAt(want.at); },
     A, F, root, rel: relOf(A), show(o) { if (o) shown.add(o); },
     inside, gear(on) { want.gear = on !== false; apply(); }, spin(s) { want.spin = s || 0; want.ang = null; apply(); }, angle(a) { want.ang = a; apply(); }, angleNow: () => (R && R.lh ? R.lh.A : want.ang || 0),
-    cell(q) { want.cell = q; apply(); }, lever(q) { want.lever = q; apply(); }, lamp() {},
+    cell(q) { want.cell = q; apply(); }, lever(q) { want.lever = q; apply(); }, lamp(on) { want.lamp = on === false ? 0 : 0.34; }, // מנורת עבודה: אור חם וחלש בחדר בזמן הסצנה
     // מסובב את הגלגל הגדול קדימה (sec שנ') ועוצר כשהתא הסודי ברווח שבין שני חישורים
     toCell(sec) { const g = (Math.PI * 2) / 5, a0 = L.angleNow(); let a1 = 1.48; while (a1 < a0 + 0.9) a1 += g; let u = 0; L.owner.onTick((dt) => { if (u >= 1) return; u = Math.min(1, u + dt / sec); L.angle(a0 + (a1 - a0) * u * u * (3 - 2 * u)); }); },
-    // הפנס של המגדל נדלק לבד לפי הדגל lighthouse_lit; פנסי היד תמיד דולקים
+    // הפנס של המגדל נדלק לבד לפי הדגל lighthouse_lit
     headlights(q) { if (Math.abs(q - want.hl) > 0.004) { want.hl = q; apply(); } }, prints(on) { want.prints = on !== false; apply(); }, wind() {},
     shot: (n) => sh(...SHOTS[n]),
     way(label = 'הדלת') { return inside() || RM.state() !== 'out' ? null : { ...A.outside, radius: 1.3, label }; },
     wayOut(label = 'החוצה') { return inside() ? { ...W(0, 0, 0.1, Math.PI), radius: 0.9, label } : null; },
     at: { x: X, z: Z }, far: 14, later: [],
     bind(kk) { k = kk; const f = kk.npc; if (!kk._lh) { kk._lh = true; kk.npc = (id, ...a) => { ids.add(id); const g = f(id, ...a); sweep(); return g; }; kk.onTick(step); } if (R && inside()) { if (!beam) settle(R); else if (out) { R.mech.people(false); out = false; } } return L; },
-    release() { want.spin = 0; }, tick() { sweep(); if (back > 0 && --back === 0 && !ext) keep.cameraCut(null); if (!L.owner && L.idle > 0.8 && !out && R && inside() && R.mech) { out = true; R.mech.people(true); } }, // הסצנה נגמרה — השומר והילד חוזרים
+    release() { want.spin = 0; }, tick() { sweep(); if (want.lamp && L.owner && R && R.lh && inside() && R.lh.k < want.lamp) R.lh.k = want.lamp; // החדר מחשב מ-k את כל התאורה שלו (0 חשוך, 1 המגדלור דולק)
+      if (back > 0 && --back === 0 && !ext) keep.cameraCut(null); if (!L.owner && L.idle > 0.8 && !out && R && inside() && R.mech) { out = true; R.mech.people(true); } }, // הסצנה נגמרה — השומר והילד חוזרים
     destroy() {
       off(); E.pos = pos0; for (const n in wrap) if (P[n] === wrap[n]) P[n] = keep[n];
       if (inside()) { view(false); R.locked = false; if (R.mech) R.mech.people(true); }
