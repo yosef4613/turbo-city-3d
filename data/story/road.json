@@ -70,7 +70,8 @@
    {"at": 0.86, "kind": "call", "lines": [{"id": "crew.shuki.14", "char": "shuki", "text": "מנוע חדש, בלמים חדשים… רגע, בלמים? טוב, גם זה חשוב. כך אומרים."}], "phase": "go"},
    {"at": 0.2, "show": "ducks", "kind": "scene", "lines": [{"id": "m08.r7", "char": "yoni", "text": "ברווזים! עצור!"}], "after": [{"id": "m08.r8", "char": "yoni", "text": "ברווז ותשעה קטנים. שבתאי אמר שבלי השדרוג נגיע מחר. הוא לא חישב אותם."}], "phase": "drop"},
    {"at": 0.5, "kind": "msg", "lines": [{"id": "m08.r9", "char": "shuki", "text": "יצאתי, עם הבלמים! אי אפשר לבלום איתם. הם בארגז."}], "phase": "drop"},
-   {"at": 0.72, "kind": "call", "lines": [{"id": "m08.r10", "char": "shabtai", "text": "לפי החישוב היית אמור להגיע לפני שש דקות."}, {"id": "m08.r11", "char": "yosef", "text": "היו ברווזים."}, {"id": "m08.r12", "char": "shabtai", "text": "כמה?"}, {"id": "m08.r13", "char": "yosef", "text": "עשרה."}, {"id": "m08.r14", "char": "shabtai", "text": "מוסיף אותם לנוסחה."}], "phase": "drop"}
+   {"at": 0.72, "kind": "call", "lines": [{"id": "m08.r10", "char": "shabtai", "text": "לפי החישוב היית אמור להגיע לפני שש דקות."}, {"id": "m08.r11", "char": "yosef", "text": "היו ברווזים."}, {"id": "m08.r12", "char": "shabtai", "text": "כמה?"}, {"id": "m08.r13", "char": "yosef", "text": "עשרה."}, {"id": "m08.r14", "char": "shabtai", "text": "מוסיף אותם לנוסחה."}], "phase": "drop"},
+   {"at": 0.87, "kind": "scene", "phase": "drop", "lines": [{"id": "m08.r40", "char": "yoni", "text": "אני לא רואה את שוקי ליד המוסך. אם הוא לא שם, הוא שוטף כוסות. אני כבר מוציא סבון."}]}
   ]},
   "m08.s5": {"beats": [
    {"sec": 24, "kind": "call", "lines": [{"id": "m08.r15", "char": "shabtai", "text": "אני שומע את המנוע עד המוסך. הוא שר בדיוק בתדר שחישבתי."}], "phase": "run"},
