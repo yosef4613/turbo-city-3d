@@ -3,6 +3,7 @@
 // 074a (weights, effDepth, pickSize) — tests/fishing/engine.mjs משווה מול הקוד הישן עצמו.
 // createFishEngine({ species, gear }) — הנתונים מ-data/fishing/{species,gear}.json. rnd — פונקציה 0..1 (בסימולציה: ctx.rng).
 // water: 'pond' (בריכה/אגם) · 'shore' (מזח/חוף) · 'sea' (מהסירה)
+import { priceOf } from './market.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const RARE = { 'FS-SE-05': 1, 'FS-SE-07': 1, 'FS-SE-12': 1 };   // לוקוס, ברקודה ומורנה — נדירים מהחוף
 const ROCK = { 'FS-SE-05': 1, 'FS-SE-12': 1 };
@@ -61,9 +62,10 @@ export function createFishEngine({ species, gear }) {
     return { minLen, maxLen, minPrice: valueOf(id, size, minLen), maxPrice: valueOf(id, size, maxLen) };
   }
   // דג אחד: { id, name, size 0..3, sizeName, len (ס"מ), kg, value, keep }
+  // valueOf, priceRange — המחירים של המשחק הקודם; ה-value של דג שנתפס כבר בשקלים של היום (market.js)
   function makeFish(q, size, rnd, minLen = 12) {
     const len = Math.max(minLen, Math.round(q.base * SCALE[size] * (0.88 + rnd() * 0.22))), kg = weightKg(q.id, len);
-    return { id: q.id, name: q.name, size, sizeName: SIZES[size], len, kg: kg < 10 ? Math.round(kg * 100) / 100 : Math.round(kg * 10) / 10, value: valueOf(q.id, size, len), keep: q.keep };
+    return { id: q.id, name: q.name, size, sizeName: SIZES[size], len, kg: kg < 10 ? Math.round(kg * 100) / 100 : Math.round(kg * 10) / 10, value: gear.pay ? priceOf(gear.pay, valueOf(q.id, size, len)) : valueOf(q.id, size, len), keep: q.keep };
   }
   const rollSize = (p, rnd) => { let r = rnd() * 100; for (let i = 0; i < 4; i++) { r -= p[i]; if (r < 0) return i; } return 3; };
 

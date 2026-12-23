@@ -62,6 +62,7 @@ export function createLife(ctx) {
   const keeps = (q) => (q.keep !== undefined ? q.keep !== false : (species(q.id) || {}).keep !== false);
   const keepers = () => creel().filter(keeps);
   const keepKg = () => keepers().reduce((a, q) => a + (Number(q.kg) || 0), 0);
+  const note = () => { const t = F('marketNote'); return t ? ` · ${t}` : ''; };
   const creelValue = () => keepers().reduce((a, q) => a + (Number(q.value) || 0), 0);
   const toShow = (list) => list.map((q) => ({ sp: species(q.id), len: q.len })).filter((q) => q.sp);
 
@@ -130,7 +131,7 @@ export function createLife(ctx) {
     const out = [];
     const list = keepers();
     if (!list.length) return out; // צידנית ריקה — התפריט של החנות נשאר כמו שהוא (FISH-A הוא כבר פריט בחנות)
-    out.push({ label: `למכור את הדגים (${list.length}) · ${money(F('quote', 1) || creelValue())}`, run: () => sell('shop', indoorStage(at)) });
+    out.push({ label: `למכור את הדגים (${list.length}) · ${money(F('quote', 1) || creelValue())}${note()}`, run: () => sell('shop', indoorStage(at)) });
     if (licence('FISH-OFF') === 'can') for (const L of licences()) if (L.id === 'FISH-OFF') out.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     return out;
   }
@@ -194,7 +195,7 @@ export function createLife(ctx) {
     const opts = [];
     const n = keepers().length;
     if (id === 'kitchen') opts.push({ label: n ? `לתרום ${n} דגים למטבח` : 'לתרום דגים — הצידנית ריקה', run: () => donate() });
-    else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(F('quote', def.rate) || 0)}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
+    else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(F('quote', def.rate) || 0)}${note()}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
     if (id === 'booth') for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     if (id === 'booth') opts.push({ label: 'לקנות פיתיון', run: () => openBaits() });
     const kind = id === 'sorting' ? 'sorting' : id === 'nets' ? 'nets' : null;
@@ -312,7 +313,7 @@ export function createLife(ctx) {
       achievements: data.achievements.map((a) => ({ ...a, on: S.ach[a.id] != null, day: S.ach[a.id], have: Math.min(a.n, state.stat(S, a.stat)) })),
       trophies: wallData().trophies,
       notebook: notebookOwned() && stories ? stories.notebook() : null,
-      creel: { count: keepers().length, kg: keepKg(), value: creelValue() },
+      creel: { count: keepers().length, kg: keepKg(), value: F('quote', 1) || creelValue() },
     };
   }
 

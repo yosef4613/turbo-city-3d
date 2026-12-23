@@ -19,10 +19,10 @@ try {
   const labels = [];
   for (const re of [/^רשת הרמה/, /^משקל דגים/, /^אפוד דייג/, /^קופסת ציוד/, /^צידנית לדגים/, /^חוט דיג/, /^חכת מצוף/, /^תולעת ים/]) { const q = await find(re); labels.push(q ? q.label : String(re)); if (out && /משקל/.test(String(re))) await g.shot(`${out}/shop.jpg`); await close(); }
   ok('בחנות כתוב מה כל דבר עושה, לפני הקנייה', labels.every((t) => /₪\d+ — .{6,}/.test(t)), '\n    ' + labels.join('\n    '));
-  await ev(() => window.__TC3D.api('fishing').gear.give('bait-sea-worm', 20)); let m0 = await money(), q = await buy(/^תולעת ים/);
+  await ev(() => window.__TC3D.api('fishing').gear.give('bait-sea-worm', 5)); let m0 = await money(), q = await buy(/^תולעת ים/);
   ok('20 תולעים: התיק מלא, ולא גובים', /התיק מלא/.test(q || '') && (await money()) === m0, q);
   await buy(/^אפוד דייג/); m0 = await money(); q = await buy(/^תולעת ים/);
-  ok('עם אפוד דייג יש מקום', (await money()) === m0 - 18 && (await g.full()).own['bait-sea-worm'] === 21, q);
+  ok('עם אפוד דייג יש מקום', (await money()) === m0 - 18 && (await g.full()).own['bait-sea-worm'] === 24, q);
   q = await buy(/^אפוד דייג/); ok('אפוד שני: בבעלותך', /בבעלותך/.test(q || '')); await close();
   await I('exit'); await g.step(1, true);
   // ---------- החלפת פיתיון באמצע ההמתנה ----------
@@ -54,6 +54,14 @@ try {
   await g.down('KeyF'); await g.step(0.1); await g.up('KeyF'); await g.step(0.1); await g.press('KeyE'); await g.step(0.6); await g.press('KeyF'); await g.step(0.8);
   const a = await many(false), b = await many(true);
   ok('בלי רשת הרמה דג גדול נשמט לפעמים, ועם רשת — אף פעם', a.slips > 0 && b.slips === 0 && b.land >= a.land && b.land >= 22, `בלי: ${JSON.stringify(a)} · עם: ${JSON.stringify(b)}`);
+  // ---------- לסיפור (מכונה 68): דג ראשון בטוח, ותפיסה לבד אחרי שלושה כישלונות ----------
+  await ev(() => { const F = window.__TC3D.api('fishing'); F.engine().catchFish = window.__cf; F.stop(); window.__ev = []; }); await g.step(0.6);
+  const story = await ev(async () => { const T = window.__TC3D, F = T.api('fishing'), In = T.input, st = (n) => T.engine.loop.step(n, false), out = {}; const seen = () => T.events(300).filter((e) => /^fishing:(landed|lost)$/.test(e.type)).map((e) => [e.seq, e.type.slice(8), e.payload.id, e.payload.fails]);
+    const cast = () => { st(60); In.hold('action'); st(45); In.release('action'); };
+    F.gear.give('bait-bread', 12); let s0 = Math.max(0, ...seen().map((q) => q[0])); out.started = F.start('marina_1', { sure: true, assist: 3 }); await new Promise((r) => setTimeout(r, 300)); st(60); cast();
+    let n = 0; for (; n < 1500 && F.state().phase !== 'show'; n++) { if (F.state().phase === 'aim' && n > 60) cast(); st(6); } out.log = seen().filter((q) => q[0] > s0); out.sec = n / 10; return out; });
+  const lostN = story.log.filter((q) => q[1] === 'lost').length, got = story.log.find((q) => q[1] === 'landed');
+  ok('סיפור: מי שלא נוגע אחרי ההטלה — אחרי 3 כישלונות הדג עולה לבד, ו-landed מגיע עם id', story.started && lostN === 3 && !!got && !!got[2], JSON.stringify(story));
   // ---------- משקל דגים ----------
   const w = await ev(() => { const F = window.__TC3D.api('fishing'); F.sell(0); const L = () => { for (const [v, kg] of [[100, 3.42], [58, 0.744]]) F.land({ id: 'FS-SE-03', name: 'דניס', size: 1, len: 40, kg, value: v, keep: true }, { water: 'shore' }); };
     L(); const r = { a: F.weightText(3.42), qa: F.quote(1), sa: F.sell(1).sum }; F.gear.give('scale'); L(); return { ...r, b: F.weightText(3.42), qb: F.quote(1), sb: F.sell(1).sum }; });

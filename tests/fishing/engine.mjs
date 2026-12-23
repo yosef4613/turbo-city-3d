@@ -65,6 +65,13 @@ const sc = E.sizeChances(3, 'lure-coast-plug', 'shore'), pc = E.speciesChances(3
 ok('40,000 דגים: הגדלים והמינים לפי הסיכויים', sc.every((p, i) => Math.abs((sz[i] / T) * 100 - p) < 1) && pc.every((p) => Math.abs(((cnt[p.id] || 0) / T) * 100 - p.pct) < 1), sz.map((n) => ((n / T) * 100).toFixed(1)).join('/'));
 ok('ההמתנה לנשיכה בתחום המקור', minW >= 1.8 && maxW <= WAITS[5] * 1.11, `${minW.toFixed(1)}–${maxW.toFixed(1)} שנ׳`);
 ok('הדג הראשון: בינוני, נשמר, 28–60 ס"מ בסיס', Array.from({ length: 200 }, () => E.catchFish({ rod: 'rod-l1', bait: 'bait-bread', water: 'shore', easy: true }, rnd)).every((c) => c.keep && c.size === 1));
+{ // הרווח (market.js): עקומה אחת, שוק שמתמלא ומתאושש, מקום שמתרוקן
+  const { priceOf, createMarket, createRest } = await import('../../src/systems/fishing/market.js'), P = gear.pay, v = species.species.map((s) => s.value).sort((a, b) => a - b), p = v.map((x) => priceOf(P, x));
+  ok('המחירים של היום: אותו סדר בין הדגים כמו במקור, ואף דג לא ירד מתחת ל-60%', p.every((x, i) => !i || x >= p[i - 1]) && p[0] > v[0] * 2 && priceOf(P, 2300) > 1500, `${v[0]}→${p[0]} · 60→${priceOf(P, 60)} · 500→${priceOf(P, 500)} · 2300→${priceOf(P, 2300)}`);
+  const m = createMarket(P), one = [{ id: 'a', value: 150 }], lot = Array.from({ length: 40 }, () => ({ id: 'a', value: 150 })); const first = m.apply(one, 0)[0]; m.apply(lot, 0, true); const now = m.factor('a', 0), other = m.factor('b', 0), later = m.factor('a', P.half * 3);
+  ok('שוק: הדג הראשון במחיר מלא, אחרי 40 מאותו מין זול, מין אחר לא נפגע, ולמחרת מתאושש', first === 1 && now === P.floor && other === 1 && later > 0.7, `${first} → ${now.toFixed(2)} → ${later.toFixed(2)}`);
+  const m2 = createMarket(P); m2.load(JSON.parse(JSON.stringify(m.save()))); ok('השוק נשמר ונטען', Math.abs(m2.factor('a', 5) - m.factor('a', 5)) < 1e-9);
+  const r = createRest(P.rest); let t = 0; const s0 = r.slow('x', 0); for (let i = 0; i < 40; i++) { t += 15; r.take('x', t); } ok('מקום אחד: אחרי הרבה דגים ההמתנה מתארכת, ובמקום אחר לא; אחרי רבע שעה מתאושש', s0 === 1 && r.slow('x', t) > 2.5 && r.slow('y', t) === 1 && r.slow('x', t + 1500) === 1, r.slow('x', t).toFixed(1)); }
 ok('בלי משקל דגים — בערך; עם משקל — מדויק', kgAbout(0.744) === 'כ-750 ג׳' && kgAbout(3.42) === 'כ-3.5 ק״ג' && kgAbout(27.3) === 'כ-27 ק״ג' && kgExact(0.744) === '744 ג׳' && kgExact(3.42) === '3.42 ק״ג' && kgExact(27.3) === '27.3 ק״ג');
 ok('משקל לתצוגה', kgText(0.744) === '744 ג׳' && kgText(3.42) === '3.4 ק״ג' && kgText(27.3) === '27 ק״ג');
 

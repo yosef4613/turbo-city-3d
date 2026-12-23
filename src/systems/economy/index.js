@@ -587,6 +587,8 @@ export default function create() {
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
+      // דיג: ניסיון (XP) לכל תפיסה, בקצב של עבודה רגילה ולא לפי הכסף — אחרת דג יקר פותח נכסים מהר מדי. המספר מ-fishing (gear.json · pay.xp)
+      ctx.on('fishing:landed', (e) => { if (e && e.xp > 0) { const s = jobState('fishing'); s.count++; s.xp += e.xp; } });
       ctx.on('story:chapter', (e) => { if (e && Number.isFinite(e.chapter)) chapter = Math.max(chapter, Math.min(6, e.chapter)); });
       ctx.on('player:poi-enter', (e) => { if (e && e.poi === cfg.vehicles.spot.poi) { garage.at = true; } });
       ctx.on('player:poi-leave', (e) => {
