@@ -3,6 +3,8 @@
 ## הכלים (להריץ לבד, לא במקביל לבדיקות דפדפן אחרות)
 | כלי | מה |
 |---|---|
+| `node tests/perf/gpu/fast2x.mjs` | **high מול v2.0.4 ב-24 מצבים** (r4-fast2x) — להריץ לפני כל גרסה, לבד. נכשל כשמצב חורג מהתקרה שלו. `docs/v2/fast2x.md` |
+| `node tests/perf/gpu/occl_check.mjs` | הסתרת אריחים (`city/occl.js`) לא מעלימה בניינים בנסיעה. |
 | `node tests/perf/gpu/fill.mjs` | **המודל העיקרי.** לכל קטגוריה (שמיים, מים, שטח, כבישים/בסיסים, צמחייה, עיר, רכבים): כמה פרגמנטים נוצרים (raster), כמה עוברים את בדיקת העומק בסדר הציור האמיתי (shaded — נספר ב-stencil), וזמן SwiftShader לפרגמנט ולקודקודים. הערכה = קודקודים + פרגמנטים מוצללים × עלות לפרגמנט ("SwiftShader-ms עם early-Z"). |
 | `node tests/perf/gpu/cost.mjs` | זמן SwiftShader לכל קריאת ציור (סנכרון ב-readPixels), לפי קטגוריה ורשת + "העלות המוערכת" של render. |
 | `node tests/perf/gpu/autoq.mjs` | סימולציה של בקר הרזולוציה (node, בלי דפדפן). |
