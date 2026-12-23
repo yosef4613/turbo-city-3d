@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // לאן הולך זמן הטעינה (מכונה 91): פרופיל של החוט הראשי מהכתובת ועד "מוכן לנהיגה", ‏init ו-prewarm לכל מערכת.
-//   node tests/review/load_prof.mjs <בנייה בלי מזעור> [--rate 5.2] [--json קובץ] [--n 40] [--menu — עד מסך הפתיחה]
+//   node tests/review/load_prof.mjs <בנייה בלי מזעור> [--rate 5.2] [--json קובץ] [--n 40] [--menu — עד מסך הפתיחה] [--rq low — רמה קבועה; בלי: כמו שהמשחק בוחר] [--net — ‏20Mbps/40ms]
 // ציור מבוטל, מטמון ריק, בלי האטת רשת. ההשוואה בין בניות: שני קבצי ‎--json ל-load_cmp.mjs. "כולל" — כל פונקציה פעם אחת בכל מחסנית.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,11 +18,13 @@ const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {}; });
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+if (argv.includes('--net')) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 20 * 125000, uploadThroughput: 625000 }); }
 await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');
-await page.goto(server.url + (argv.includes('--menu') ? '' : '?nosave&nomenu&rq=low'), { waitUntil: 'commit' });
+await page.goto(server.url + (argv.includes('--menu') ? '' : '?nosave&nomenu' + (arg('--rq', '') ? '&rq=' + arg('--rq', '') : '')), { waitUntil: 'commit' });
 if (argv.includes('--menu')) await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /משחק חדש/.test(b.textContent) && b.offsetParent !== null), null, { timeout: 300000, polling: 100 });
 else await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000, polling: 100 });
 const wall = await page.evaluate(() => performance.now());
+const sysMs = await page.evaluate(() => { const T = window.__TC3D; try { return { q: T.api('render').quality(), init: T.initTimes && T.initTimes(), pre: T.prewarmTimes && T.prewarmTimes() }; } catch { return null; } });
 const { profile: P } = await cdp.send('Profiler.stop');
 await browser.close(); await server.close();
 const by = new Map(P.nodes.map((n) => [n.id, n])), self = new Map(); P.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + P.timeDeltas[i] / 1000));
@@ -33,4 +35,4 @@ const busy = Object.values(slf).reduce((a, b) => a + b, 0), files = {}; for (con
 console.log(`${(wall / 1000).toFixed(1)} שנ' עד מוכן · החוט הראשי עסוק ${(busy / 1000).toFixed(1)} · פנוי ${(idle / 1000).toFixed(1)}`);
 const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v).toString().padStart(6)} ${k}`).join('\n');
 if (N > 0) console.log('כולל:\n' + top(inc, N) + '\nעצמי:\n' + top(slf, N));
-if (out) fs.writeFileSync(out, JSON.stringify({ wall, busy, idle, inc, slf, files }));
+if (out) fs.writeFileSync(out, JSON.stringify({ sysMs, wall, busy, idle, inc, slf, files }));
