@@ -172,7 +172,8 @@ export default defineConfig({
             // (r4-bridges) shared/bigbridges.js — קבועים בלי תלויות שנקראים כבר באתחול של city ושל התנועה: אותו קובץ, מאותה סיבה
             { name: 'micro', test: /(quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)|src[\\/]shared[\\/]bigbridges)\.js$/, priority: 7 },
             // r5-port: הסימולציה והפריסה של הנמל (בלי תלות באף מערכת) — קובץ משלהן: game עבר את 1.3 מ"ב
-            { name: 'port-sim', test: /src[\\/]systems[\\/]port[\\/](plan|sim|routes|sizes)\.js$/, priority: 7 },
+            { name: 'port-sim', test: /src[\\/]systems[\\/]port[\\/](plan|sim|routes|sizes|mesh|ferry_mesh)\.js$/, priority: 7 },
+            { name: 'port-sim', test: /src[\\/]shared[\\/](ferry|portstate)\.js$/, priority: 7 }, // נקראים באתחול של sizes.js
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל

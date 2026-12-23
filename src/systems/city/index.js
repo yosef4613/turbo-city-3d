@@ -1335,6 +1335,7 @@ export default function create() {
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       await breathe();
       try { (await import('../boats/pier_build.js')).buildPier({ env, ctx }); } catch (e) { ctx.warn('המזח של חנות הסירות: ' + (e && e.message)); } // r5-boats
+      try { (await import('./ferrypier.js')).buildFerryPiers({ env }); } catch (e) { ctx.warn('מסופי המעבורת: ' + (e && e.message)); } // r5-port
       await breathe();
       lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       await breathe();

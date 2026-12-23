@@ -1,5 +1,8 @@
 // כלי רכב — הקרקע לפיזיקה: גובה (world.heightAt), נורמל, משטח ואחיזה, גשרים (city.heightOnRoad), מים (world.isWater).
 // במגרש הניסוי (?test=vehicles) — הקרקע של המגרש גוברת.
+import { PORT } from '../../shared/portstate.js';
+import { ferryDeck } from '../../shared/ferry.js';
+
 const MU = { ground: 1, road: 1, asphalt: 1, grass: 0.78, sand: 0.62, rock: 0.88, water: 0.5, dirt: 0.82 };
 
 export function createGround(ctx, tg) {
@@ -14,6 +17,7 @@ export function createGround(ctx, tg) {
   // r4: רציפים (world.deckAt) — קודם רכב שעלה על רציף שקע דרך הדק אל המים (יוסף ברגל עמד עליו). קודם בדיקת מלבן זולה
   let piers = null;
   function pierDeck(x, z) {
+    if (PORT.ferry) { const f = ferryDeck(x, z); if (f != null) return f; } // סיפון המעבורת (shared/ferry.js)
     const w = W();
     if (!piers) {
       const d = w.data && w.data();
@@ -72,7 +76,7 @@ export function createGround(ctx, tg) {
         o.bridge = b != null && b > rawH(x, z) - 0.5 ? b : null;
         if (o.bridge != null && y != null && y > o.bridge - 1.5) o.water = null;
         o.mu = MU[sf] || 1;
-        if (sf === 'water' && o.bridge == null) o.mu = MU.sand;
+        if (sf === 'water') o.mu = o.bridge == null ? MU.sand : 1; // על מזח או סיפון המעבורת — אחיזה רגילה
       }
       const wet = Number(ctx.api('render').wetness()) || 0;
       o.mu *= 1 - 0.17 * Math.max(0, Math.min(1, wet));

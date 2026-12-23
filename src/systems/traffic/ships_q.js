@@ -13,6 +13,7 @@ import { BOAT_T, boatOutline } from '../../../quarry/vehicles/boats.js';
 import { createGB } from './geo.js';
 import { CARGO_BRANDS, TRIM_WIN } from './ships_atlas.js';
 import { shipSize } from '../port/sizes.js';
+import { buildCarFerry } from '../port/ferry_mesh.js';
 
 export { createShipAtlas, CARGO_BRANDS } from './ships_atlas.js';
 
@@ -290,6 +291,7 @@ const SLOOP = [{ hull: '#fbfbf8', stripe: '#1f6fb0', sail: '#ffffff', jib: '#f7f
 export function buildShipQ(kind, name, atlas, liv = 0) {
   if (SMALL.has(kind)) return smallBoat(kind, liv, atlas);
   const sb = createSB(atlas);
+  if (kind === 'carferry') return buildCarFerry(sb, atlas, name); // המעבורת לאי
   const D = shipSize(kind), type = BOAT_T[D.type] ? D.type : 'motor';
   const T = BOAT_T[type];
   const lv = Object.assign({}, LV[kind] || (kind === 'sloop' ? { ...SLOOP[liv % 3], sup: '#ffffff', deck: '#d9b98a', boot: '#23394f' } : T.lv[liv % T.lv.length]));

@@ -24,6 +24,8 @@ import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
+import { PORT } from '../../shared/portstate.js';
+import { addFerry, ferryDeck } from '../../shared/ferry.js';
 import { planParks } from '../../shared/parks.js';
 
 const SIZE = WORLD_SIZE;
@@ -207,6 +209,7 @@ export default function create() {
     parkedSpawns: () => (world && world.spawns && world.spawns.parked) || [],
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
+      if (PORT.ferry) { const f = ferryDeck(x, z); if (f != null) return f; } // סיפון המעבורת — קרקע שזזה (shared/ferry.js)
       if (!areas) return null;
       for (const a of areas.all(x, z)) {
         if (a.kind === 'pier') return PIER_DECK;
@@ -277,6 +280,7 @@ export default function create() {
           cableKeep = cc.keepOut;
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
+      addFerry(world); // המעבורת לאי (r5-port)
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
       if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)

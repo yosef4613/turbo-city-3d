@@ -46,6 +46,7 @@ export const POI_STYLE = {
   // אי הדקל (r4-island)
   palm_island: { icon: 'palm', tone: 'green', big: true }, palm_marina: { icon: 'anchor', tone: 'teal' }, palm_hotel: { icon: 'home', tone: 'sand' },
   bay_light: { icon: 'lighthouse', tone: 'orange' }, red_bridge: { icon: null, tone: 'orange', label: true },
+  ferry_city: { icon: 'anchor', tone: 'blue', short: 'מעבורת' }, ferry_island: { icon: 'anchor', tone: 'blue', short: 'מעבורת' }, // המעבורת לאי (r5-port)
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress

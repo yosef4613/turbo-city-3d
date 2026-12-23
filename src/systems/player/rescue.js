@@ -31,6 +31,7 @@
 // · ידני: להחזיק R שנייה וחצי ("תקוע? החזק R") — לחיצה קצרה על R עדיין מחליפה תחנה (audio מחליף בשחרור).
 // · נקודה בטוחה אחרונה (כמו E.last במשחק הקודם, 074zu_locks_phys): נשמרת כל שנייה כשהכול תקין — גיבוי כשאין כביש קרוב.
 // אירוע: 'player:unstuck' {reason, x, z, vid}.
+import { PORT } from '../../shared/portstate.js';
 import './rescue.css';
 import { headingOf } from '../../core/util.js';
 
@@ -427,6 +428,7 @@ export function createRescue({ exitNow }) {
 
   // ---------- הבדיקה (כל רבע שנייה) ----------
   function check(step) {
+    if (PORT.onFerry) { stuckT = 0; buildT = 0; wetT = 0; setHint(null); return; } // על סיפון המעבורת בהפלגה: הרכב קשור והסיפון זז — לא תקוע ולא במים
     const P = A('player'), V = A('vehicles'), W = A('world');
     const vid = P.vehicle();
     let wet = false, boat = false;
