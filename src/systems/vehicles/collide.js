@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 
 const CELL = 64;
+// סבב 4 (הקצאות): מספר עשרוני שעובר כארגומנט / תוצאה של פונקציה שלא נכנסת ב-inline "נארז" בערימה בכל קריאה. הבדיקה רצה
+// לכל רכב ער בכל צעד — לכן הנקודה והתחום עוברים דרך מערכים קבועים (_pt, _box), והלולאות באינדקס. אותו חישוב בדיוק.
+const _pt = new Float64Array(2); // הנקודה הנבדקת: x, z
+const _box = new Float64Array(4); // minX, maxX, minZ, maxZ
 const _d = new THREE.Vector3(), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qi = new THREE.Quaternion();
 
 // ---------- אינדקס סטטי של מצולעים ----------
@@ -25,7 +29,10 @@ export function createStatic() {
   }
   // r6-cpu: סימון "כבר נבדק" בתוך המצולע (מונה) — במקום Set שמתרוקן בכל קריאה (לכל רכב בכל צעד) ומקצה מחדש
   let mark = 0;
-  function near(minX, maxX, minZ, maxZ, out) {
+  function near(minX, maxX, minZ, maxZ, out) { _box[0] = minX; _box[1] = maxX; _box[2] = minZ; _box[3] = maxZ; return nearBox(out); }
+  // אותו חיפוש, והתחום ב-_box
+  function nearBox(out) {
+    const minX = _box[0], maxX = _box[1], minZ = _box[2], maxZ = _box[3];
     out.length = 0;
     mark++;
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
@@ -47,10 +54,11 @@ export function createStatic() {
     for (const P of polys) if (P.id === id && P.minX !== Infinity) { P.minX = Infinity; P.maxX = -Infinity; P.minZ = Infinity; P.maxZ = -Infinity; n++; }
     return n;
   }
-  return { add, remove, near, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
+  return { add, remove, near, nearBox, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
 }
 
-function inPoly(x, z, a) {
+function inPoly(a) {
+  const x = _pt[0], z = _pt[1];
   let inside = false;
   const n = a.length / 2;
   for (let i = 0, j = n - 1; i < n; j = i++) {
@@ -59,8 +67,9 @@ function inPoly(x, z, a) {
   }
   return inside;
 }
-// הנקודה הקרובה על שפת המצולע
-function nearestEdge(x, z, a, out) {
+// הנקודה הקרובה על שפת המצולע (out: x, z, נורמל x, z, מרחק)
+function nearestEdge(a, out) {
+  const x = _pt[0], z = _pt[1];
   const n = a.length / 2;
   let best = Infinity;
   for (let i = 0, j = n - 1; i < n; j = i++) {
@@ -72,7 +81,7 @@ function nearestEdge(x, z, a, out) {
     const d = (x - qx) ** 2 + (z - qz) ** 2;
     if (d < best) { best = d; out[0] = qx; out[1] = qz; out[2] = -dz; out[3] = dx; }
   }
-  return Math.sqrt(best);
+  out[4] = Math.sqrt(best);
 }
 
 // נקודות המתאר של הרכב (במישור XZ): פינות + לאורך הצדדים
@@ -86,11 +95,15 @@ export function outline(v) {
   for (let i = 1; i < nW; i++) { const x = -hw + (2 * hw * i) / nW; pts.push([x, -hl], [x, hl]); }
   // מעט עיגול בפינות הקדמיות
   pts[0] = [hw * 0.9, -hl]; pts[1] = [-hw * 0.9, -hl];
+  pts.R = Math.hypot(hw, hl);
   return pts;
 }
 
 // פתרון מגע: n — כיוון ההזזה של הרכב (מהמכשול החוצה), depth, נקודה
-function resolveStatic(v, px, pz, nx, nz, depth, E, kind, id) {
+const _rs = new Float64Array(5); // px, pz, nx, nz, depth
+const _dir = { x: 0.5, z: 0.5 }, _dir2 = { x: 0.5, z: 0.5 }; // כיוון המכה ל-E.hit (נקרא מיד, לא נשמר)
+function resolveStatic(v, E, kind, id) {
+  const px = _rs[0], pz = _rs[1], nx = _rs[2], nz = _rs[3], depth = _rs[4];
   const s = v.ph;
   const slop = 0.005;
   v.p.x += nx * Math.max(0, depth - slop);
@@ -116,7 +129,8 @@ function resolveStatic(v, px, pz, nx, nz, depth, E, kind, id) {
   const ix = nx * j - (tl > 1e-4 ? (tx / tl) * jt : 0), iz = nz * j - (tl > 1e-4 ? (tz / tl) * jt : 0);
   applyImpulse(v, ix, 0, iz, _d);
   const dv = j / s.m;
-  E.hit(v, kind, null, dv, px, pz, { x: -nx, z: -nz }, id);
+  _dir.x = -nx; _dir.z = -nz;
+  E.hit(v, kind, null, dv, px, pz, _dir, id);
   return dv;
 }
 
@@ -133,7 +147,7 @@ export function applyImpulse(v, ix, iy, iz, r) {
 }
 
 const _near = [];
-const _q4 = [0, 0, 0, 0];
+const _q4 = new Float64Array(5);
 // רכב מול הסטטי
 export function collideStatic(v, statics, E, extra) {
   const info = v.info;
@@ -144,14 +158,17 @@ export function collideStatic(v, statics, E, extra) {
   const fx = sn, fz = -cs; // קדימה
   const ox = v.p.x + fx * s.comZ, oz = v.p.z + fz * s.comZ;
   const hw = info.w * 0.5, hl = info.len * 0.5;
-  const R = Math.hypot(hw, hl) + 0.5;
-  const list = statics.near(ox - R, ox + R, oz - R, oz + R, _near);
-  if (extra) for (const P of extra) list.push(P);
+  // רדיוס המלבן — קבוע לדגם (Math.hypot מקצה גם בקוד ממוטב)
+  const pts = v._outline || (v._outline = outline(v));
+  const R = pts.R + 0.5;
+  _box[0] = ox - R; _box[1] = ox + R; _box[2] = oz - R; _box[3] = oz + R;
+  const list = statics.nearBox(_near);
+  if (extra) for (let i = 0; i < extra.length; i++) list.push(extra[i]);
   if (!list.length) return 0;
   const yb = v.p.y - s.comY;
   let maxDv = 0;
-  const pts = v._outline || (v._outline = outline(v));
-  for (const P of list) {
+  for (let li = 0; li < list.length; li++) {
+    const P = list[li];
     if (yb > P.top - 0.3 || yb + info.h < P.base - 3) continue;
     // 1) נקודות הרכב בתוך המצולע
     // r3-perf-cpu: "הטוב ביותר" במשתנים (לא אובייקט לכל נקודה) ולולאה באינדקס (בלי פירוק [lx, lz] דרך איטרטור)
@@ -161,8 +178,10 @@ export function collideStatic(v, statics, E, extra) {
       // מקומי → עולם: ימין = (cos h, sin h), אחורה = (-sin h, cos h)
       const wx = ox + lx * cs - lz * sn, wz = oz + lx * sn + lz * cs;
       if (wx < P.minX || wx > P.maxX || wz < P.minZ || wz > P.maxZ) continue;
-      if (!inPoly(wx, wz, P.pts)) continue;
-      const d = nearestEdge(wx, wz, P.pts, _q4);
+      _pt[0] = wx; _pt[1] = wz;
+      if (!inPoly(P.pts)) continue;
+      nearestEdge(P.pts, _q4);
+      const d = _q4[4];
       if (bd < 0 || d > bd) { bd = d; bx = wx; bz = wz; bnx = _q4[0] - wx; bnz = _q4[1] - wz; }
     }
     // 2) פינות המצולע בתוך הרכב
@@ -180,7 +199,8 @@ export function collideStatic(v, statics, E, extra) {
     }
     if (bd > 1e-4) {
       const l = Math.hypot(bnx, bnz) || 1;
-      const dv = resolveStatic(v, bx, bz, bnx / l, bnz / l, bd, E, P.kind === 'building' ? 'building' : P.kind, P.id);
+      _rs[0] = bx; _rs[1] = bz; _rs[2] = bnx / l; _rs[3] = bnz / l; _rs[4] = bd;
+      const dv = resolveStatic(v, E, P.kind === 'building' ? 'building' : P.kind, P.id);
       if (dv > maxDv) maxDv = dv;
     }
   }
@@ -188,18 +208,19 @@ export function collideStatic(v, statics, E, extra) {
 }
 
 // ---------- רכב מול רכב ----------
-function corners(v) {
+function corners(v, o) {
   const info = v.info, s = v.ph;
   const cs = Math.cos(v.heading), sn = Math.sin(v.heading);
-  const ox = v.p.x + sn * s.comZ, oz = v.p.z - cs * s.comZ;
-  return { ox, oz, cs, sn, hw: info.w * 0.5, hl: info.len * 0.5 };
+  o.ox = v.p.x + sn * s.comZ; o.oz = v.p.z - cs * s.comZ; o.cs = cs; o.sn = sn; o.hw = info.w * 0.5; o.hl = info.len * 0.5;
+  return o;
 }
 
 function penetrate(A, ca, cb, out) {
   // נקודות של A בתוך המלבן של B → כיוון ההזזה של A
   const pts = A._outline || (A._outline = outline(A));
-  let best = null;
-  for (const [lx, lz] of pts) {
+  let hit = false;
+  for (let k = 0; k < pts.length; k++) {
+    const pk = pts[k], lx = pk[0], lz = pk[1];
     const wx = ca.ox + lx * ca.cs - lz * ca.sn, wz = ca.oz + lx * ca.sn + lz * ca.cs;
     const dx = wx - cb.ox, dz = wz - cb.oz;
     const bx = dx * cb.cs + dz * cb.sn, bz = -dx * cb.sn + dz * cb.cs;
@@ -208,17 +229,18 @@ function penetrate(A, ca, cb, out) {
     let nx, nz, d;
     if (px < pz) { d = px; const sx = Math.sign(bx) || 1; nx = sx * cb.cs; nz = sx * cb.sn; }
     else { d = pz; const sz = Math.sign(bz) || 1; nx = -sz * cb.sn; nz = sz * cb.cs; }
-    if (!best || d > best.d) best = { d, x: wx, z: wz, nx, nz };
+    if (!hit || d > out.d) { hit = true; out.d = d; out.x = wx; out.z = wz; out.nx = nx; out.nz = nz; }
   }
-  if (best) Object.assign(out, best);
-  return !!best;
+  return hit;
 }
 
-const _pa = {}, _pb = {};
+const _pa = { d: 0.5, x: 0.5, z: 0.5, nx: 0.5, nz: 0.5 }, _pb = { d: 0.5, x: 0.5, z: 0.5, nx: 0.5, nz: 0.5 };
+const _ca = { ox: 0.5, oz: 0.5, cs: 0.5, sn: 0.5, hw: 0.5, hl: 0.5 }, _cb = { ox: 0.5, oz: 0.5, cs: 0.5, sn: 0.5, hw: 0.5, hl: 0.5 };
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3();
 export function collidePair(A, B, E) {
   const ya = A.p.y - A.ph.comY, yb = B.p.y - B.ph.comY;
   if (ya > yb + B.info.h || yb > ya + A.info.h) return 0;
-  const ca = corners(A), cb = corners(B);
+  const ca = corners(A, _ca), cb = corners(B, _cb);
   const ha = penetrate(A, ca, cb, _pa), hb = penetrate(B, cb, ca, _pb);
   if (!ha && !hb) return 0;
   // n: כיוון ההזזה של A
@@ -229,10 +251,10 @@ export function collidePair(A, B, E) {
   const fa = mb / (ma + mb), fb = ma / (ma + mb);
   A.p.x += nx * d * fa; A.p.z += nz * d * fa;
   B.p.x -= nx * d * fb; B.p.z -= nz * d * fb;
-  const ra = _a.set(px - A.p.x, 0, pz - A.p.z).clone();
-  const rb = _b.set(px - B.p.x, 0, pz - B.p.z).clone();
-  const va = new THREE.Vector3().crossVectors(A.w, ra).add(A.vel);
-  const vb = new THREE.Vector3().crossVectors(B.w, rb).add(B.vel);
+  const ra = _ra.set(px - A.p.x, 0, pz - A.p.z);
+  const rb = _rb.set(px - B.p.x, 0, pz - B.p.z);
+  const va = _a.crossVectors(A.w, ra).add(A.vel);
+  const vb = _b.crossVectors(B.w, rb).add(B.vel);
   const vn = (va.x - vb.x) * nx + (va.z - vb.z) * nz;
   if (vn >= 0) return 0;
   const e = 0.25;
@@ -240,7 +262,8 @@ export function collidePair(A, B, E) {
   applyImpulse(A, nx * j, 0, nz * j, ra);
   applyImpulse(B, -nx * j, 0, -nz * j, rb);
   const dva = j / ma, dvb = j / mb;
-  E.hit(A, 'vehicle', B.id, dva, px, pz, { x: -nx, z: -nz });
-  E.hit(B, 'vehicle', A.id, dvb, px, pz, { x: nx, z: nz });
+  _dir.x = -nx; _dir.z = -nz; _dir2.x = nx; _dir2.z = nz;
+  E.hit(A, 'vehicle', B.id, dva, px, pz, _dir);
+  E.hit(B, 'vehicle', A.id, dvb, px, pz, _dir2);
   return Math.max(dva, dvb);
 }
