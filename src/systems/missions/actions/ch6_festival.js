@@ -91,7 +91,7 @@ function m29Mingle(k) {
     } });
     if (q.id !== 'shmuel') { say(); return; }
     // שמואל: זיקוק ניסיון עולה מאחורי העירייה, ורק אז הוא אומר את השורה שלו
-    k.lock(true);
+    k.lock(true); k.cinema(true);
     const f = fest();
     if (f.fw) f.fw.launch({ x: 1862, z: 1712, y: SQ.y + 62, kind: 'ball', color: '#ffcf4a', color2: '#4fb4ff', size: 0.9, rise: 1.1 });
     if (N) N.lookAt('shmuel', 1846, 70, 1709);
@@ -110,12 +110,12 @@ function m29Mingle(k) {
         k.npc('mordechai', SPOTS.host, { force: false, keep: true });
         const q = SPOTS.host;
         if (dist(p, q) < 70 && !p.vid) {
-          phase = 'test'; k.lock(true);
+          phase = 'test'; k.lock(true); k.cinema(true);
           if (N) N.talk('mordechai', true);
           k.cam({ ...eye(q.x + 5.2, 1.9, q.z - 2.2, q.x, 2.5, q.z + 0.5, 42), sec: 2.4, hold: true });
           k.note('מרדכי: "בדיקה… אחת, שתיים. שומעים אותי?"');
           k.after(2.3, () => { if (N) N.talk('mordechai', false); f.cheer(1, 2.6); k.sound('cheer'); k.note('הקהל: "שומעיייים!"'); k.cam({ ...eye(1925, 4.6, 1714, 1950, 0.6, 1722, 56), sec: 2.6, hold: true }); });
-          k.after(4.8, () => { k.cam(null); k.lock(false); phase = 'walk'; k.dirty(); });
+          k.after(4.8, () => { k.cam(null); k.cinema(false); k.lock(false); phase = 'walk'; k.dirty(); });
         }
       }
       if (phase === 'walk' && !p.vid) {
@@ -167,7 +167,7 @@ function m29Show(k) {
   k.every(4, () => { if (phase === 'choir' || phase === 'fire') k.alive(); }); // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
 
   function speech(f) {
-    phase = 'speech';
+    phase = 'speech'; k.cinema(true);
     // ערב עמוק יותר — בתוך החיתוך הראשון, בלי מסך שחור
     if (E.tod() >= 17 && E.tod() < 20.2) { try { E.api('core').setTime(20.2); } catch { /* */ } }
     k.npc('mordechai', SPOTS.host, { keep: true }); k.npc('mayor', { ...SPOTS.mic }, { keep: true }); k.npc('menashe', SPOTS.bench, { force: false, keep: true });
@@ -240,7 +240,7 @@ function m29Show(k) {
     if (over()) return;
     end = true; phase = 'end';
     if (shot) shot.stop();
-    k.cam(null); k.lock(false); f.cheer(0.8, 4);
+    k.cam(null); k.cinema(false); k.lock(false); f.cheer(0.8, 4);
     k.after(0.6, () => { phase = 'out'; });
   }
   return {
@@ -459,7 +459,7 @@ function m28Fit(k) {
     k.look('shabtai', { x: L.A.mech.x, y: L.A.mech.y, z: L.A.mech.z });
     lift = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 4.2, label: 'הרם את הגלגל בכננת', pose: 'pull',
       onProgress: (u) => { place(u, Math.sin(u * 20) * 0.03 * u, 0); if (k.t - tick0 > 0.42) { tick0 = k.t; k.sound('clank'); } },
-      onDone: () => { phase = 'align'; t0 = k.t; k.lock(true); k.cam({ ...L.shot('mech'), sec: 9, hold: true }); bar = alignBar(); k.note('שבתאי: "לאט… עכשיו רק ליישר מול הציר."'); } });
+      onDone: () => { phase = 'align'; t0 = k.t; k.lock(true); k.cinema(true); k.cam({ ...L.shot('mech'), sec: 9, hold: true }); bar = alignBar(); k.note('שבתאי: "לאט… עכשיו רק ליישר מול הציר."'); } });
     phase = 'lift'; k.dirty();
   }
   const zone = () => Math.min(0.62, 0.26 + miss * 0.09);
@@ -467,11 +467,11 @@ function m28Fit(k) {
   function seat() { phase = 'seat'; slide = 0; if (bar) bar.remove(); bar = null; k.sound('clank'); k.dirty(); }
   function startTurn() {
     G.group.visible = false; ropes.forEach((r) => { r.visible = false; }); L.gear(true); L.angle(0);
-    k.sound('clank'); k.lock(false); k.cam(null);
+    k.sound('clank'); k.lock(false); k.cinema(false); k.cam(null);
     phase = 'turn';
     turn = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 5, label: 'סובב סיבוב אחד ביד', pose: 'work',
       onProgress: (u) => { if (!said) { said = true; k.say(lines(s, 'm28.06'), 'scene', () => { heard = true; }); } L.angle(ease(u) * Math.PI * 2); if (k.t - tick0 > 0.5) { tick0 = k.t; k.sound('clank'); } },
-      onDone: () => { phase = 'listen'; t0 = k.t; L.spin(0.7); k.lock(true); k.cam({ ...L.shot('mech'), sec: 6, hold: true }); } });
+      onDone: () => { phase = 'listen'; t0 = k.t; L.spin(0.7); k.lock(true); k.cinema(true); k.cam({ ...L.shot('mech'), sec: 6, hold: true }); } });
     k.dirty();
   }
   function flash() {
@@ -490,7 +490,7 @@ function m28Fit(k) {
     k.dialogue(lines(s, 'm28.07', 'm28.12', 'm28.09', 'm28.10'), {
       holdCam: true, shots: { 'm28.07': w, 'm28.12': 'hold', 'm28.09': 'hold', 'm28.10': 'hold' },
       onLine: () => { if (N) N.lookAt('shabtai', a.x, L.F + 1.6, a.z); },
-      then: () => { k.cam(null); k.lock(false); k.after(0.4, () => { phase = 'out'; }); },
+      then: () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); },
     });
   }
   k.onDispose(() => { if (bar) bar.remove(); });
