@@ -450,7 +450,7 @@ const pier_chest = {
       REAL.act(M, s, E, 'take', st.map); pier_chest.shot(st, 1);
     }
     // מקרוב: חצי המפה ממלא את המסך
-    if (st.map && st.t > 4.4 && !st.zoom) { st.zoom = true; const g = st.map.sheet || st.map.group, w = new THREE.Vector3(), fx = fwdX(st.a), fz = fwdZ(st.a), rx = Math.cos(st.a), rz = Math.sin(st.a); st.cam.track((_t, t) => { g.getWorldPosition(w); const k = lerp(1.25, 1, smooth(t / 1.4)); return { x: w.x - (fx * 0.34 - rx * 0.12) * k, y: w.y + 0.4 * k, z: w.z - (fz * 0.34 - rz * 0.12) * k, lx: w.x, ly: w.y, lz: w.z, fov: 44 }; }); }
+    if (st.map && st.t > 4.4 && !st.zoom) { st.zoom = true; const g = st.map.sheet || st.map.group, w = new THREE.Vector3(), fx = fwdX(st.a), fz = fwdZ(st.a), rx = Math.cos(st.a), rz = Math.sin(st.a); st.cam.track((_t, t) => { g.getWorldPosition(w); const k = lerp(1.25, 1, smooth(t / 1.4)); return { x: w.x - (fx * 0.07 - rx * 0.03) * k, y: w.y + 0.62 * k, z: w.z - (fz * 0.07 - rz * 0.03) * k, lx: w.x, ly: w.y, lz: w.z, fov: 42 }; }); }
     if (st.t > 1.6 && !st.said) { st.said = true; E.say(M, { kind: s.kind || 'scene', lines: s.lines || [] }, () => { st.fin = true; }); }
     return st.fin && st.t > 7.2 ? 'done' : null;
   },
@@ -460,7 +460,7 @@ const pier_chest = {
     else st.cam.go({ x: m.x - fx * 0.55 + rx * 1.0, y: y + 1.95, z: m.z - fz * 0.55 + rz * 1.0, lx: m.x + fx * 0.6 + rx * 0.1, ly: y + 1.12, lz: m.z + fz * 0.6 + rz * 0.1, fov: 46 }, { x: m.x - fx * 0.25 + rx * 0.62, y: y + 1.82, z: m.z - fz * 0.25 + rz * 0.62, lx: m.x + fx * 0.62 + rx * 0.12, ly: y + 1.14, lz: m.z + fz * 0.62 + rz * 0.12, fov: 40 }, 7);
   },
   interact(M, s, st, E) {
-    const p = E.pos(), c = REAL.rt(E); if (p.vid) return false;
+    const p = E.pos(), c = REAL.rt(E); if (p.vid) { if (st.phase !== 'off') return false; P(E).exit(); return true; } // גם F מוריד למזח
     if (st.phase === 'pick' && near(p, pier_chest.boatAt(st, E), 6)) {
       c.cargo = c.cargo.filter((q) => q !== st.box); st.box.state = 'carry'; st.box.vid = null; c.hand = st.box; P(E).setAction('carryHeavy', { prop: st.box.group }); REAL.act(M, s, E, 'unload', st.box); st.phase = 'carry'; sfx(E, 'pickup', 0.7); E.stepChanged(M); return true;
     }

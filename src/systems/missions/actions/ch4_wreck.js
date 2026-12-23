@@ -798,7 +798,7 @@ export function dressChest(p) {
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x1 = s * (0.2 - i * 0.022), z1 = -0.1 + i * 0.038; F([s * 0.02, -0.05 + i * 0.02], [x1, z1], [s * 0.02, -0.02 + i * 0.022], 1 - i * 0.06); }
   F([-0.034, -0.08], [0.034, -0.08], [0, 0.09]); F([-0.045, 0.13], [0.045, 0.13], [0, 0.03], 0.8); lid.add(ball(0.026, 8, 6), { p: e(0, -0.09, 0.03), s: [1, 0.6, 1.2] }, br); F([0, -0.112], [0.012, -0.085], [0.055, -0.1]);
   lid.box(0.09, 0.09, 0.02, { p: [0, -0.02, -0.262] }, br);
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, emissive: 0x2a1c0a, emissiveIntensity: 0.6 }), a = new THREE.Mesh(base.build(), m), lp = new THREE.Group(), l = new THREE.Mesh(lid.transform(new THREE.Matrix4().makeTranslation(0, 0, -0.235)).build(), m);
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, emissive: 0x3a2812, emissiveIntensity: 0.9 }), a = new THREE.Mesh(base.build(), m), lp = new THREE.Group(), l = new THREE.Mesh(lid.transform(new THREE.Matrix4().makeTranslation(0, 0, -0.235)).build(), m);
   lp.position.set(0, 0.38, 0.235); lp.add(l); a.castShadow = l.castShadow = true; a.receiveShadow = l.receiveShadow = true;
   const g = p.group, inside = g.children[g.children.length - 1]; for (const c of g.children) if (c !== inside) c.visible = false;
   // הצד הקדמי של החפץ המקורי הוא ‎+Z — מסובבים את המעטפת

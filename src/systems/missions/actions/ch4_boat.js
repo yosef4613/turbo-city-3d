@@ -13,7 +13,7 @@ const SLOW = 15; // קמ"ש במרינה
 const EXIT = [{ x: 851, z: 1210 }, { x: 825, z: 1224 }, { x: 798, z: 1246 }];
 const SL = { x: 776, z: 1276, h: headingOf(-62, 232), gap: 58, n: 5, off: 8 };
 const buoyAt = (i) => ({ x: SL.x + fwdX(SL.h) * SL.gap * i, z: SL.z + fwdZ(SL.h) * SL.gap * i, sg: i % 2 ? 1 : -1 });
-const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off, z: b.z + Math.sin(SL.h) * b.sg * SL.off }; };
+const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off + fwdX(SL.h) * 3, z: b.z + Math.sin(SL.h) * b.sg * SL.off + fwdZ(SL.h) * 3 }; };
 const ISLAND = { x: 592, z: 1768 };
 const tickSea = (E, st, dt) => { st.seaT = (st.seaT ?? 1) + dt; if (st.seaT > 0.5) { st.seaT = 0; seaTick(E.api); } };
 const spray = (E, M) => scoped(E, M, 'spray', () => createSpray(E));
@@ -308,7 +308,7 @@ const boat_lesson = {
       }
     }
     const q = partOf(s, st); if (!q) return 'done';
-    if (!st.on) { st.on = true; if (q.enter) q.enter(M, s, st, E); E.stepChanged(M); }
+    if (!st.on) { st.on = true; st.phase = s.parts[st.i]; if (q.enter) q.enter(M, s, st, E); E.stepChanged(M); }
     if (q.tick(M, s, st, E, dt, p)) { if (q.exit) q.exit(M, s, st, E); st.on = false; st.i++; M.dirty = true; E.stepChanged(M); if (!partOf(s, st)) return 'done'; }
     return null;
   },
