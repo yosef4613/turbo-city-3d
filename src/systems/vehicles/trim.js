@@ -835,6 +835,11 @@ function decals(S, info, B, sf, coarse) {
   if (lv === 'deliv') put('deliv', L * 0.62, b - 0.4, 0.9, 0.2);
   if (lv === 'svc') put('svc', L * 0.62, b - 0.36, 0.9, 0.2);
   if (lv === 'turbo' && info.kind === 'car') {
+    // גם מאחור (הבעלים: רואים את הלוגו מכל צד): על הדלתות האחוריות / דלת הארגז. במונית — אין מקום בין הפנסים
+    if (S.boxy || S.flatR) {
+      const h = S.flatR ? 0.3 : 0.4, y0 = S.flatR ? dm.tail - 0.52 : b - 0.36;
+      patch(B.lights, (u, v) => sf.R((u - 0.5) * h * 2, y0 + v * h), coarse ? 2 : 6, coarse ? 1 : 3, coarse ? 0.012 : 0.007, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [0, 0, 1], (u, v) => decalUV('turboRear', u, v));
+    }
     if (info.id === 'turbo_pickup') put('turbo', mid + 0.05, b - 0.62, 0.82, 0.41);
     else if (info.id === 'turbo_bus') put('turbo', L * 0.6, dm.gc + 0.22, 1.16, b - dm.gc - 0.4);
     else if (info.id === 'turbo_taxi') { put('turbo', mid + 0.1, b - 0.6, 0.76, 0.38); put('taxi', (fd[1] + S.dB - S.ra) / 2 + 0.1, b - 0.46, 0.5, 0.13); }
