@@ -7,7 +7,7 @@ import { S, mul, mix, rnd } from './inside.js';
 const PI = Math.PI;
 const b0 = (B, w, h, d, x, y0, z, c, k, skip = null, ry = 0) => B.box(w, h, d, x, y0 + h / 2, z, c, k, ry, skip);
 const SB = { bottom: true }, SBN = { bottom: true, nz: true }, SN = { nz: true };
-export const GOLD = 0xd4af37, SILVER = 0xd9dde0;
+export const GOLD = 0xb48f42, SILVER = 0xd9dde0;
 
 // ---------- ספרים ----------
 const BOOKC = [0x6d3a2a, 0x7c2430, 0x2c3f63, 0x4a3526, 0x2f4d3a, 0x8a5a34, 0x3c3a44, 0x7a6a44];

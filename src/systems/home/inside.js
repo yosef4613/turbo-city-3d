@@ -287,7 +287,7 @@ export function insideFrame(nf, dt = 0.016) {
   u.uAmb.value.setRGB(L(DAY.amb, NIGHT.amb, 0), L(DAY.amb, NIGHT.amb, 1), L(DAY.amb, NIGHT.amb, 2));
   u.uAmbG.value.setRGB(L(DAY.ambG, NIGHT.ambG, 0), L(DAY.ambG, NIGHT.ambG, 1), L(DAY.ambG, NIGHT.ambG, 2));
   u.uLampC.value.setRGB(L(DAY.lamp, NIGHT.lamp, 0), L(DAY.lamp, NIGHT.lamp, 1), L(DAY.lamp, NIGHT.lamp, 2));
-  u.uDayC.value.setRGB(L(DAY.day, NIGHT.day, 0), L(DAY.day, NIGHT.day, 1), L(DAY.day, NIGHT.day, 2)); u.uGain.value = 0.9 - 0.24 * nf; // לפי עקומת הטונים של tone.js (בהירה מ-ACES באמצע)
+  u.uDayC.value.setRGB(L(DAY.day, NIGHT.day, 0), L(DAY.day, NIGHT.day, 1), L(DAY.day, NIGHT.day, 2)); u.uGain.value = 0.8 - 0.2 * nf; // לפי עקומת הטונים של tone.js (בהירה מ-ACES באמצע)
   const g = 1 - 0.55 * nf; glass.color.setRGB(0.72 * g, 0.84 * g, 0.89 * g);
 }
 
