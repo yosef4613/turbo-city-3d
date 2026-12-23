@@ -201,7 +201,8 @@ async function walkTo(t) {
 }
 async function driveTo(t, o = {}) {
   const s = await st();
-  const pts = roadPath({ x: s.p.x, z: s.p.z }, t);
+  let pts = roadPath({ x: s.p.x, z: s.p.z }, t);
+  if (o.race) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); const d = Math.hypot(t.x - s.p.x, t.z - s.p.z); if (L > d * 2 + 60) pts = [[s.p.x, s.p.z], [t.x, t.z]]; } // נקודת ביקורת קרובה: לא מקיפים את כל המסלול
   return ev(([pts, o]) => window.__bot.drive(pts, { ...o }), [pts, o]);
 }
 async function waitChange(maxTicks = 60 * 120) {

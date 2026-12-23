@@ -43,10 +43,14 @@ const arrive = {
   objective: (M, s) => s.objective,
 };
 
+let laps = 0; // כמה פעמים כבר יצאנו להקפה
 export const HANDLERS = { arrive };
 export const HOOKS = {
   // "תשעים ושתיים שניות" נשמעת רק כשזה באמת בערך הזמן; אחרת שבתאי כותב את המספר האמיתי
+  // עזרה שקטה: אחרי הקפה שלא הספיקה, הזמן מתארך ב-5 שניות בכל ניסיון (עד 110)
+  'm08.s4': { enter() { laps = 0; } },
   'm08.s5': {
+    enter(M, s) { s.timeTarget = Math.min(110, 95 + laps * 5); s.objective = laps ? `הקפה אחת במסלול, מתחת ל-${s.timeTarget} שניות` : s.hint; laps++; },
     exit(M, s, st, E) {
       const t = st.result && st.result.time;
       if (!t) return;
