@@ -103,7 +103,7 @@ export function* buildOutside() {
       if (full) for (const sd of [-1, 1]) for (let j = 0; j < 5; j++) { if (R(i * 9 + j, sd + 3 + row) < 0.15) continue; jar(m, c + sd * (dw / 2 - t - 0.42), Y, bd + dir * (2.2 + j * 1.55), 0.8 + R(j, i) * 0.35, R(i, j) < 0.5 ? C.jar : C.jarL); }
       yield;
     }
-    if (row === 1) { const a0 = S.a0 + 3 * dw - t, a1 = S.a0 + 6 * dw + t; for (let i = 0; i <= 12; i++) { const a = a0 + ((a1 - a0) * i) / 12; bx(a - 0.09, Y + 3.0, bd - 0.8, a + 0.09, Y + 3.18, back + 0.6, C.woodD, { ...FINE, light: 0.6, skip: '+y' }); } bx(a0 - 0.2, Y + 3.18, bd - 0.6, a1 + 0.2, Y + 3.46, back + 0.5, C.plasterD, { ...FINE, tc: C.plaster, skip: '+y', light: 0.5 }); }
+    if (row === 1) { const a0 = S.a0 + 3 * dw - t, a1 = S.a0 + 6 * dw + t; for (let i = 0; i <= 12; i++) { const a = a0 + ((a1 - a0) * i) / 12; bx(a - 0.09, Y + 3.0, bd - 0.8, a + 0.09, Y + 3.18, back + 0.6, C.woodD, { ...FINE, light: 0.6, skip: '+y' }); } bx(a0 - 0.2, Y + 3.18, bd - 0.6, a1 + 0.2, Y + 3.46, back + 0.5, C.plasterD, { ...FINE, tc: C.pave, skip: '+y', light: 0.5 }); }
   }
   yield;
   // ---- מגדל התצפית ----
