@@ -41,7 +41,9 @@ registerProps({
     for (const x of [-0.24, 0.24]) { b.add(at(box(0.05, 1.02, 0.06, wd), x, 0.55, 0)); b.add(at(box(0.06, 0.05, 0.42, dk), x, 0.03, 0)); }
     b.add(at(box(0.44, 0.05, 0.05, dk), 0, 0.3, 0)); b.add(at(box(0.44, 0.03, 0.26, wd), 0, 0.68, 0));
     const top = box(0.6, 0.03, 0.44, wd); top.rotation.x = 0.42; b.add(at(top, 0, 1.12, 0)); const lip = box(0.6, 0.05, 0.03, dk); b.add(at(lip, 0, 1.05, 0.2));
-    b.rotation.z = 0.07;
+    // החריטה של הנגר, על משטח הספר
+    const cut = plane(0.42, 0.15, canvasTex(420, 150, (q, W, H) => { q.clearRect(0, 0, W, H); text(q, 'יונה ב׳ · נגר', W / 2 + 2, H / 2 + 3, 62, 'rgba(255,226,180,0.55)', 800); text(q, 'יונה ב׳ · נגר', W / 2, H / 2, 62, '#2a160a', 800); }), { r: 0.9, transparent: true, e: 0.1 });
+    cut.rotation.x = -Math.PI / 2 + 0.42; b.add(at(cut, 0, 1.139, 0.005)); b.rotation.z = 0.07;
     return { group: g, size: [0.62, 1.25, 0.46], height: 1.25, open(k) { b.rotation.z = 0.07 * (1 - k); }, dispose: own(g) };
   },
   toolbox: () => {

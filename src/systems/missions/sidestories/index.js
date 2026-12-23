@@ -27,7 +27,16 @@ export function createSideStories(E, defs, h) {
   const open = (d) => ready && !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
   const startSpot = (d) => { if (!spots.has(d.id)) spots.set(d.id, fixedSpot(E, d.start.at)); return spots.get(d.id); };
   // המקום של שלב: שם ממשיכים סיפור שהושהה
-  const stepAt = (d, i) => { for (let k = i; k < d.steps.length; k++) { const s = d.steps[k], a = s.at || s.poi || s.pickup || (s.options && s.options[0].at); if (a) return a; } return d.start.at; };
+  // שלב בתוך מבנה — הדלת שלו; שלב בלי מקום — המקום האחרון שלפניו (שם עצרו), לא של השלב הבא
+  const placeOfStep = (s) => {
+    if (s.type === 'room') { try { const RM = E.api('city').rooms(), q = RM && RM.door(s.room, s.door); return q ? { x: q.x, z: q.z } : null; } catch { return null; } }
+    return s.near || s.at || s.poi || (s.options && s.options[0].at) || null;
+  };
+  const stepAt = (d, i) => {
+    if (d.steps[i] && d.steps[i].type === 'deliver') return d.steps[i].pickup;
+    for (let k = Math.min(i, d.steps.length - 1); k >= 0; k--) { const s = d.steps[k]; if (k < i && !condOk(s.if)) continue; const a = k < i && s.type === 'deliver' ? s.dropoff : placeOfStep(s); if (a) return a; }
+    return d.start.at;
+  };
 
   function offers(max = OPEN_MAX) {
     const p = E.pos(), out = [];
