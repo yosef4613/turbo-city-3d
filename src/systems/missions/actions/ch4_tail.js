@@ -470,6 +470,8 @@ const dock_sneak = {
   restore(M, s, st, E, d) { if (d && d.i >= 0) { st.phase = 'sneak'; st.i = Math.min(COVERS.length - 1, d.i); } },
   tick(M, s, st, E, dt) {
     const S = st.S, p = E.pos(), N = REAL.npcOf(E); cast17(S, M);
+    // יוני עוד ישב ברכב כשהשלב התחיל, ויצא אחרי יוסף: שולחים אותו חזרה עד שהוא באמת לא איתו
+    if (!p.vid && (st.yt = (st.yt || 0) - dt) <= 0) { st.yt = 0.5; const c = N && N.companion && N.companion(); if (c && c.mode === 'with') yoniAway(E, true); }
     const g = (N && N.get('gideon')) || S.gd || G0, d = D(p, g);
     if (st.phase === 'go') { if (D(p, ENTRY) < 5 || (p.x < 966 && p.x > 930 && Math.abs(p.z - 1175) < 30)) { st.phase = 'sneak'; st.i = 0; E.stepChanged(M); } return null; }
     // התרחק מאוד — חוזרים לכניסה, בלי עונש
