@@ -326,7 +326,7 @@ function buildWorkshop(k) {
   const lm = new THREE.MeshBasicMaterial({ vertexColors: true });
   g.add(B.mesh(sm, 'ws'), L.mesh(lm, 'ws-lights'));
   // כתם אור על המדרכה
-  { const pos = [], col = [], c = P(0, 1.6, 0.13), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.42, 0.32, 0.19, 0, 0, 0, 0, 0, 0); }
+  { const pos = [], col = [], c = P(0, 1.6, 0.045), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.42, 0.32, 0.19, 0, 0, 0, 0, 0, 0); }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
   g.traverse((o) => { if (o.geometry) o.userData.free = true; });
@@ -381,7 +381,15 @@ function helpCarry(k, id) {
 // ---------- m28.s1 — החרט מסיים, מעמיסים בשניים, נסיעת לילה עדינה, ופנימה עם שבתאי ----------
 function m28Gear(k) {
   const { st, E, N } = k;
-  let ws = null, sp = null, spin = 0, speed = 9, made = null, works = false, L = null, carry = '', texts = 0;
+  let ws = null, sp = null, spin = 0, speed = 9, made = null, works = false, L = null, carry = '', quiet = 0, far = false;
+  // הנסיעה ארוכה (כ-3 דק'): אחרי 32 שנ' של שקט — הודעה קצרה מהצוות. האחרונה מחכה לאי
+  const TEXTS = [
+    ['shabtai', 'פיניתי מקום ליד המנגנון. הכננת מוכנה, והתה רותח.'],
+    ['yoni', 'אני ער! תגיד לשבתאי שישאיר לי בורג אחד לסובב.'],
+    ['shmuel', 'נוסע עם גלגל שיניים באמצע הלילה? לאט־לאט. גם גלגלים צריכים לישון.'],
+    ['shuki', 'פעם ראשונה שאני אומר את זה: אל תמהר.'],
+    ['rivi', 'אני רואה אותך במפה. הכביש פנוי עד המגדלור.'],
+  ];
   const gear = () => st.rp && st.rp.list[0];
   const tray = () => ({ x: ws.P(0, 1.45, 0).x, y: ws.Y + 0.3, z: ws.P(0, 1.45, 0).z });
   const putGear = (y, q) => { const g = gear(); if (!g) return; g.group.position.set(q.x, y, q.z); g.group.rotation.set(0, 0, 0); };
@@ -420,9 +428,9 @@ function m28Gear(k) {
       if (g.state === 'carry' && ph === 'load' && carry !== 'turner') { carry = 'turner'; helpCarry(k, 'fest_turner'); }
       if (ph === 'drop' && carry === 'turner') { carry = 'done'; if (N && N.get('fest_turner')) { N.follow('fest_turner', null); N.wave('fest_turner', true); k.after(5, () => N.get('fest_turner') && N.wave('fest_turner', false)); } }
       if (ph === 'drop') {
-        const t = k.M.t - st.t0;
-        if (texts === 0 && t > 32 && !E.busy(k.M)) { texts = 1; k.say([{ char: 'shabtai', text: 'פיניתי מקום ליד המנגנון. הכננת מוכנה, והתה רותח.' }], 'msg'); }
-        if (texts === 1 && t > 70 && !E.busy(k.M)) { texts = 2; k.say([{ char: 'yoni', text: 'אני ער! תגיד לשבתאי שישאיר לי בורג אחד לסובב.' }], 'msg'); }
+        if (E.busy(k.M)) quiet = 0; else quiet += dt;
+        if (!far && p.x < 640 && !E.busy(k.M)) { far = true; quiet = 0; k.say([{ char: 'shabtai', text: 'אני רואה פנסים על הגשר. זה אתה? הדלת פתוחה.' }], 'msg'); }
+        else if (quiet > 32 && TEXTS.length && dist(p, TOWER) > 260) { quiet = 0; const [char, text] = TEXTS.shift(); k.say([{ char, text }], 'msg'); }
       }
       if (!works && (ph === 'drop' || ph === 'load') && dist(p, WORKS) < 230) { works = true; buildWorks(k); }
       if (!L && dist(p, TOWER) < 150 && !inShop) {
