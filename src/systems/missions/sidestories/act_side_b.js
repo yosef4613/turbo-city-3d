@@ -331,7 +331,7 @@ const ss_train = {
   look(s, st, E) { if (st.cam || !s.cam) return; const [x, up, z, lx, lup, lz] = s.cam, y = REAL.groundY(E, st.at.x, st.at.z); st.cam = createCam(E); st.cam.go({ x, y: y + up, z, lx, ly: y + lup, lz, fov: 52 }, { x: x + 5, y: y + up + 1.5, z: z - 3, lx, ly: y + lup - 1, lz, fov: 48 }, 14); },
   exit(M, s, st, E) { if (st.cam) { st.cam.end(); st.cam = null; } const N = npcs(E); if (N && s.who && st.arr < 0) for (const id of s.who) N.despawn(id); },
   target: (M, s, st) => ({ x: st.at.x, z: st.at.z, radius: 5 }),
-  objective: (M, s, st) => (st.arr >= 0 ? 'הרכבת נכנסת לתחנה' : s.objective),
+  objective: (M, s, st) => (st.bye ? s.objective : st.arr >= 0 ? 'הרכבת נכנסת לתחנה' : s.objective),
 };
 
 // ---------- הרכב של הגמ"ח: משייפים וצובעים ----------
