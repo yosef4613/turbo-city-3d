@@ -1,5 +1,6 @@
 // אולם המכס מבפנים: אולם קבלה עם הנתיב הירוק והאדום, אולם השיקוף עם שער שמכולה עוברת בו כל הזמן, חדר הבקרה, ומחסן הארגזים שלא נאספו.
 // המטרות: משמרת בודק שיקוף (6 מכולות: הצללית מול הרשימה), וארגז סגור במחיר קבוע שפותחים ורואים מה בפנים. הכללים והמספרים: customs_data.js. הצירים: docs/v2/rooms_kit.md
+import { cityMap } from './kit_signs.js';
 import { m } from './kit_mat.js';
 import { sheet, sheetStep } from './civic_build.js';
 import { signArt } from './entrance_sign.js';
@@ -127,6 +128,9 @@ function furnishControl(K) {
   K.desk([15.6, -15.9, 0], { w: 1.8, color: '#3d4654', body: '#1d3a4e', chair: '#1d4a66' });
   K.shelf(K.wall('n', 7.4, 0.25), { kind: 'rack', w: 1.6, h: 2.1 }); K.shelf(K.wall('s', 1.4, 0.2), { kind: 'files', w: 1.8, h: 1.35 }); K.plant([12.8, -16.4, 0], { s: 1.0 });
   GALLERY.forEach((q, i) => K.sign({ x: 13.2 + i * 1.55 + 0.9, z: -16.87, y: 1.5, w: 1.4, h: 0.8, yaw: PI, px: 260, key: 'cu-gal' + i, draw: (g, w, h) => scanArt(g, 0, 0, w, h, { no: 3, seen: q.seen, bad: -1 }, 1) }));
+  // הקיר הדרומי: מפת העיר החיה עם הנמל מסומן, ופינת קפה
+  K.tv(K.wall('s', 5.0, 0.05), { w: 3.0, h: 1.7, y: 1.2, id: 'cuMap', fps: 1, draw: cityMap({ title: 'מכולות בדרך לעיר', marks: () => [{ x: 1430, z: 2829, color: '#ffb24a', r: 9, label: 'המכס', blink: true }, { x: 1250, z: 2800, color: '#7fe0ff', r: 6, label: 'הרציף' }] }) });
+  K.sofa(K.wall('s', 5.0, 0.5), { w: 2.1, color: '#c39e57' }); K.rug(16.9, -11.0, 2.9, 1.7, { color: '#b98d44' }); K.table([17.0, -11.0, 0], { w: 0.8, round: true, h: 0.42, color: '#e8dfcd', chairs: 0 });
   K.sign({ text: 'התפיסות המוזרות של השנה', x: 15.65, z: -16.87, y: 2.45, w: 4.2, h: 0.36, yaw: PI, bg: '#c39e57', fg: '#123043' });
   K.put([12.9, -13.4, PI / 2], 1.6, 0.6, 1.0, (g) => { g.box(0, 0, 0, 1.6, 0.85, 0.6, m('veneer', '#1d3a4e'), { bev: 0.02 }); g.box(0, 0.85, 0, 1.6, 0.05, 0.6, DARK); g.rod([0.4, 0.9, 0], [0.4, 1.15, -0.1], 0.012, STEEL, 5); g.ball(0.4, 1.17, -0.11, 0.04, 0.05, 0.04, BLACK, 8, 6); for (let i = 0; i < 6; i++) g.cyl(-0.55 + i * 0.13, 0.9, 0, 0.035, 0.035, 0.03, [GO, CYAN, STOP][i % 3], 8); });
 }
