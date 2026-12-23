@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { box, cyl, mat, groundY, sceneGroup } from '../jobs/fx.js';
 import { registerProps, makeProp } from './props.js';
-import { npcOf, player, D, headingOf, fwdX, fwdZ } from './ch1_kit.js';
+import { npcOf, player, D, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 
 registerProps({
@@ -45,7 +45,7 @@ export function benchOff(E) { if (BENCH) { BENCH.p.dispose(); BENCH.j.dispose();
 const lapse = {
   enter(M, s, st, E) {
     st.t = -0.35; st.n = -1;
-    const P = player(E); P.setControlEnabled(false);
+    const P = player(E); P.setControlEnabled(false); cine(true);
     E.api('ui').fade(true, 280);
     st.vid = E.pos().vid || M.lastCar;
     st.c = E.api('world').poi(s.cam.poi);
@@ -68,14 +68,14 @@ const lapse = {
         st.moved = true;
         const V = E.api('vehicles'), a = s.then, v = st.vid && V.get(st.vid);
         if (a) { const q = E.place({ x: a.x, z: a.z, approx: true }, 'road') || a, pose = { x: q.x, z: q.z, heading: Number.isFinite(a.heading) ? a.heading : q.heading || 0 }; if (v) { V.teleport(st.vid, pose); if (!E.pos().vid) P.enter(st.vid, true); } else P.teleport(pose.x, pose.z, pose.heading); }
-        P.cameraCut(null); E.api('ui').fade(false, 700);
+        P.cameraCut(null); cine(false); E.api('ui').fade(false, 700);
       }
       if (st.out > 0.8) return 'done';
     }
     return null;
   },
   target: () => null,
-  exit(M, s, st, E) { const P = player(E); P.cameraCut(null); P.setControlEnabled(true); if (E.api('core').time && Math.abs(E.api('core').time().tod - s.to) > 0.6 && !st.moved) E.api('core').setTime(s.to); },
+  exit(M, s, st, E) { const P = player(E); cine(false); P.cameraCut(null); P.setControlEnabled(true); if (E.api('core').time && Math.abs(E.api('core').time().tod - s.to) > 0.6 && !st.moved) E.api('core').setTime(s.to); },
 };
 
 let mask = null;
@@ -103,18 +103,18 @@ const binoculars = {
     const L = st.L, y = groundY(E, L.x, L.z), u = Math.min(1, st.t / 11), r = 520 - 110 * u, a = 1.14 + 0.05 * u; // מהכיוון של התצפית, מעל העצים
     if (!st.back) player(E).cameraCut({ x: L.x + Math.sin(a) * r, y: 74 - 10 * u, z: L.z - Math.cos(a) * r, lx: L.x + Math.sin(st.t * 0.7) * 0.8, ly: y + 21 + Math.sin(st.t * 1.1) * 0.5, lz: L.z, fov: 10, duration: 9, then: 'hold' });
     if (!st.said && st.t > 2.2) { st.said = true; E.say(M, { kind: s.kind || 'scene', lines: s.lines }, () => { st.over = st.t; }); }
-    if (st.over != null && !st.back && st.t > st.over + 0.6) { st.back = st.t; lens(false); player(E).cameraCut(null); player(E).setAction(null); }
+    if (st.over != null && !st.back && st.t > st.over + 0.6) { st.back = st.t; lens(false); cine(false); player(E).cameraCut(null); player(E).setAction(null); }
     return st.back && st.t > st.back + 0.5 ? 'done' : null;
   },
   interact(M, s, st, E) {
     if (st.ph !== 'walk' || !st.near) return false;
-    const P = player(E); P.teleport(st.stand.x, st.stand.z, st.h); P.setControlEnabled(false); P.setAction('look'); lens(true); E.play('click');
+    const P = player(E); P.teleport(st.stand.x, st.stand.z, st.h); P.setControlEnabled(false); P.setAction('look'); cine(true); lens(true); E.play('click');
     st.ph = st.phase = 'look'; st.t = 0; M.dirty = true;
     return true;
   },
   target: (M, s, st) => (st.ph === 'walk' && !st.near ? { ...st.stand, radius: 1.4, label: 'המשקפת' } : null),
   objective: (M, s, st) => (st.ph === 'walk' ? (st.near ? 'F — הבט במשקפת' : 'לך אל המשקפת שליד המעקה') : 'המגדלור. כבוי.'),
-  exit(M, s, st, E) { lens(false); const P = player(E); P.cameraCut(null); P.setAction(null); P.setControlEnabled(true); const p = st.p, g = st.g; setTimeout(() => { p.dispose(); g.userData.dispose(); }, st.ph === 'look' ? 30000 : 0); },
+  exit(M, s, st, E) { lens(false); cine(false); const P = player(E); P.cameraCut(null); P.setAction(null); P.setControlEnabled(true); const p = st.p, g = st.g; setTimeout(() => { p.dispose(); g.userData.dispose(); }, st.ph === 'look' ? 30000 : 0); },
 };
 
 export const HANDLERS = { lapse, binoculars };

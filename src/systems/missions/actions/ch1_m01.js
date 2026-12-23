@@ -138,7 +138,17 @@ export const HOOKS = {
     tick(M, s, st, E, dt) { st.zt += dt; if (st.zt > 1.2 && !st.zdone) { st.zdone = true; zeevAtHood(M, E, st.vid); } if (hood && st.prog > 0) hood.want = clamp(st.prog / (s.seconds || 1), 0, 1); return null; },
     exit(M, s, st, E) { if (hood) hood.want = 1; E.play('clank'); },
   },
-  'm01.s6': { enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } } },
+  'm01.s6': {
+    enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.lt = 0; },
+    // "האי ההוא, עם המגדל" — רואים אותו מהמים. (כשבמאי הסצנות של 68 נכנס, act.shot שבשורה עושה את זה, והקטע הזה מיותר)
+    tick(M, s, st, E, dt) {
+      const c = E.speaking(), sh = s.lines[0].act && s.lines[0].act.shot;
+      if (!c || c.id !== s.lines[0].id || !sh || st.lh) return null;
+      st.lt += dt;
+      if (st.lt > 2.4) { st.lh = true; player(E).cameraCut({ x: sh.at.x, y: sh.at.y, z: sh.at.z, lx: sh.look.x, ly: sh.look.y, lz: sh.look.z, fov: sh.fov, duration: 20, then: 'hold' }); }
+      return null;
+    },
+  },
   'm01.s7': {
     enter(M, s, st, E) { const vid = steam(M, E, true); st.vid = vid; const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.tk = 0; if (npcOf(E) && !npcOf(E).get('zeev')) zeevAtHood(M, E, vid); },
     tick(M, s, st, E, dt) { if (st.holding) { st.tk -= dt; if (st.tk <= 0) { st.tk = 0.55; E.play('clank'); } } return null; },
