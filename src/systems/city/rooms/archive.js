@@ -9,8 +9,8 @@ import { TOPICS, TOPIC_IDS, PEOPLE_LINES, SAFE, SLIDES, SPARE_DRAWERS } from './
 import { toStoreys, furnisher, pt, at, back, M, art, flatArt, sheet, sheetStep, effects, lightPatch } from './civic_build.js';
 
 const P = D.PALETTE, B1 = D.BASEMENT_Y;
-const OAK = m('veneer', '#96643a', { gloss: 0.25 }), OAKD = m('veneer', '#7a4e2e', { gloss: 0.2 }), OAKL = m('veneer', '#c08a50', { gloss: 0.3 }), BRASS = M.brass, IRON = m('metal', P.iron), STONE = m('stone', '#cbbd9f'), STONED = m('stone', '#a3967f'), CRATE = m('wood', '#b08a56'), CRATED = m('veneer', '#7d5c34'), GREEN = m('flat', P.lampGreen, { gloss: 0.6, glow: 0.35 }), WARM = m('flat', '#ffe2a8', { glow: 1 }), PAPER = M.paper, BOOKS = m('books', '#ffffff'), LEATH = ['#7a2f26', '#2f4f5c', '#5a6b3a', '#8a6a34', '#4a3558', '#6b4a33'].map((c) => m('leather', c));
-const BOXC = ['#a88b63', '#8b9478', '#8f7f86', '#a87556', '#7f8f98', '#b59f66'].map((c) => m('plaster', c)), FILES = ['#8c8a7a', '#6f7f86', '#94785a', '#77684e'].map((c) => m('slats', c, { scale: 0.42 }));
+const OAK = m('veneer', '#7d5030', { gloss: 0.25 }), OAKD = m('veneer', '#5c3820', { gloss: 0.2 }), OAKL = m('veneer', '#99683c', { gloss: 0.3 }), BRASS = M.brass, IRON = m('metal', P.iron), STONE = m('stone', '#cbbd9f'), STONED = m('stone', '#a3967f'), CRATE = m('wood', '#b08a56'), CRATED = m('veneer', '#7d5c34'), GREEN = m('flat', P.lampGreen, { gloss: 0.6, glow: 0.35 }), WARM = m('flat', '#ffe2a8', { glow: 1 }), PAPER = M.paper, BOOKS = m('books', '#ffffff'), LEATH = ['#7a2f26', '#2f4f5c', '#5a6b3a', '#8a6a34', '#4a3558', '#6b4a33'].map((c) => m('leather', c));
+const BOXC = ['#8a6f4c', '#6f7860', '#74666c', '#8b5e44', '#64737c', '#97834f'].map((c) => m('plaster', c)), FILES = ['#8c8a7a', '#6f7f86', '#94785a', '#77684e'].map((c) => m('slats', c, { scale: 0.42 }));
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // ---------- תוכן של מדף, במרחב מקומי שבו z לאורך המדף ו-x החוצה מהפנים (s = ±1) ----------
@@ -126,7 +126,7 @@ const flags = (R) => { const o = {}; for (const id of ['legend_heard', 'logbook_
 const slideKs = (R) => { const s = R.arch && R.arch.slides, o = {}; if (s) for (const id of Object.keys(SLIDES)) o[id] = L.slideK(s, id, R.t()); return o; };
 
 // ---------- החדרים ----------
-const WALL = m('plaster', '#f6e8c9'), LOW = m('slats', '#a57548'), FLOOR = m('wood', '#c08a54', { gloss: 0.16 }), CELL = m('stone', '#d8c9ab'), PAVE = m('stone', '#b8ab94');
+const WALL = m('plaster', '#e6d6b4'), LOW = m('slats', '#7c5232'), FLOOR = m('wood', '#946339', { gloss: 0.16 }), CELL = m('stone', '#b9a98b'), PAVE = m('stone', '#978a74');
 const pools = (room) => D.LIGHTS.pools.filter((q) => q.room === room).map((q) => { const p = pt(q.x, q.z); return { x: p.x, z: p.z, w: 0.3, d: 0.3, power: 1.1, range: q.r * 1.25, hide: true }; });
 const hang = (x, z, y, o = {}) => { const p = pt(x, z); return { x: p.x, z: p.z, w: 0.62, d: 0.62, round: true, y, power: 1, range: 4.4, color: '#ffe9bf', ...o }; };
 const rowLamps = D.LIGHTS.rows.flatMap((r) => [14.4, 17.5, 20.6].map((z) => { const p = pt(r.x, z); return { x: p.x, z: p.z, w: 0.2, d: 2, power: 1.15, range: 3.1, hide: true }; }));
@@ -137,15 +137,15 @@ const ST = { x0: -D.STAIR.x1, x1: -D.STAIR.x0 }, HOLE = [-16, -16, ST.x1, -12.2]
 const storeys = toStoreys(DATA, {
   levels: [{ id: 'cellar', y: BASE, h: 3.3 }, { id: 'g', y: 0, h: 5.2 }],
   style: {
-    hall: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 1.1, windows: [{ side: 's', a: 1.4, b: 4.2, y0: 1.35, y1: 4.2 }, { side: 's', a: 5.6, b: 8.4, y0: 1.35, y1: 4.2 }, { side: 's', a: 9.8, b: 11.9, y0: 1.35, y1: 4.2 }, { side: 's', a: 19.6, b: 22.2, y0: 1.35, y1: 4.2 }], frameDark: true, lamps: [hang(0, 4.6, 3.6), hang(-6.6, 7.6, 3.6), hang(-12, 7.6, 3.6), hang(4.6, 7, 3.6), ...pools('hall')] },
-    stacks: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#f2e6cc'), light: 1.0, lamps: [...rowLamps, { ...hang(0, 11.4, 3.9), power: 0.9 }, { ...hang(-13.6, 11.2, 3.9), power: 0.7 }, { ...hang(5.6, 11.2, 3.9), power: 0.7 }] },
-    maps: { style: 'wood', floor: FLOOR, wall: m('plaster', '#c9d2c4'), dado: LOW, dadoH: 1.1, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 1.08, windows: [{ side: 's', a: 2.4, b: 5.6, y0: 1.5, y1: 3.4 }], frameDark: true, lamps: [hang(12.4, 6.6, 2.7, { range: 3.6 }), hang(12.2, 10.6, 3, { power: 0.8 }), ...pools('maps')] },
+    hall: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 0.9, windows: [{ side: 's', a: 1.4, b: 4.2, y0: 1.35, y1: 4.2 }, { side: 's', a: 5.6, b: 8.4, y0: 1.35, y1: 4.2 }, { side: 's', a: 9.8, b: 11.9, y0: 1.35, y1: 4.2 }, { side: 's', a: 19.6, b: 22.2, y0: 1.35, y1: 4.2 }], frameDark: true, lamps: [hang(0, 4.6, 3.6), hang(-6.6, 7.6, 3.6), hang(-12, 7.6, 3.6), hang(4.6, 7, 3.6), ...pools('hall')] },
+    stacks: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#f2e6cc'), light: 0.82, lamps: [...rowLamps, { ...hang(0, 11.4, 3.9), power: 0.9 }, { ...hang(-13.6, 11.2, 3.9), power: 0.7 }, { ...hang(5.6, 11.2, 3.9), power: 0.7 }] },
+    maps: { style: 'wood', floor: FLOOR, wall: m('plaster', '#c9d2c4'), dado: LOW, dadoH: 1.1, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 0.92, windows: [{ side: 's', a: 2.4, b: 5.6, y0: 1.5, y1: 3.4 }], frameDark: true, lamps: [hang(12.4, 6.6, 2.7, { range: 3.6 }), hang(12.2, 10.6, 3, { power: 0.8 }), ...pools('maps')] },
     stairs: { style: 'wood', floor: STONE, wall: CELL, dado: null, base: STONED, ceil: m('plaster', '#cfc3a6'), light: 1.0, lamps: [{ ...hang(11.6, 14, 3), power: 0.9 }], floorHole: HOLE, link: 'foot' },
   },
   door: { entry: { kind: 'double', color: '#8a5c36', h: 2.9 }, maps: { frame: true, frameM: OAKD }, stairs: { frame: true, frameM: OAKD }, arch: { frame: true, frameM: OAKD } },
   extraRooms: [
-    { level: 'cellar', id: 'basement', name: 'המרתף', r: [-7.6, -24, 8, -12.4], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 1.05, lamps: [hang(4.6, 18.5, 2.5, { range: 3.8, w: 0.36, d: 0.36 }), hang(3.8, 15.4, 2.5, { range: 3, w: 0.36, d: 0.36 }), hang(-3.8, 18, 2.5, { range: 3.4, w: 0.36, d: 0.36, power: 0.8 }), ...pools('basement')] },
-    { level: 'cellar', id: 'cellar_e', name: 'מחסן הארגזים', r: [-16, -24, -7.6, -16.2], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.95, lamps: [hang(12.4, 19.6, 2.5, { range: 4, w: 0.36, d: 0.36 })] },
+    { level: 'cellar', id: 'basement', name: 'המרתף', r: [-7.6, -24, 8, -12.4], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.88, lamps: [hang(4.6, 18.5, 2.5, { range: 3.8, w: 0.36, d: 0.36 }), hang(3.8, 15.4, 2.5, { range: 3, w: 0.36, d: 0.36 }), hang(-3.8, 18, 2.5, { range: 3.4, w: 0.36, d: 0.36, power: 0.8 }), ...pools('basement')] },
+    { level: 'cellar', id: 'cellar_e', name: 'מחסן הארגזים', r: [-16, -24, -7.6, -16.2], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.8, lamps: [hang(12.4, 19.6, 2.5, { range: 4, w: 0.36, d: 0.36 })] },
     { level: 'cellar', id: 'foot', name: 'תחתית המדרגות', r: [-16, -16.2, -8, -12.2], h: 3.6, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('plaster', '#cfc3a6'), light: 1.0, lamps: [{ x: -11.6, z: -14, w: 0.3, d: 0.3, power: 1, range: 3, hide: true }], ceilHole: HOLE, link: 'stairs' },
   ],
   extraDoors: [{ level: 'cellar', at: [-7.6, -20.1], w: 5.2, kind: 'open', h: 2.75 }, { level: 'cellar', at: [-15.15, -16.2], w: 1.5, kind: 'open', h: 2.3 }],
@@ -154,7 +154,7 @@ const storeys = toStoreys(DATA, {
 const MOVED = { crates_1: 'cellar_e', crates_2: 'cellar_e', crates_3: 'cellar_e', crates_5: 'cellar_e', stair_lamp: 'none', handrail: 'none' };
 
 const BEFORE = {
-  hall(K) { K.rug(0, -4.6, 2.6, 8.4, { tex: 'carpet', color: '#6b2f2c' }); K.G.at(0, 0, 0, 0); for (const s of [-1, 1]) K.G.flat(s * 1.2 - 0.04, -8.7, s * 1.2 + 0.04, -0.5, 0.016, m('carpet', '#c79a3e'), true); beams(K, -7.6, 16, -10.2, 0, 5.2, 5); },
+  hall(K) { K.rug(0, -4.6, 2.6, 8.4, { tex: 'carpet', color: '#5c2424' }); K.G.at(0, 0, 0, 0); for (const s of [-1, 1]) K.G.flat(s * 1.2 - 0.04, -8.7, s * 1.2 + 0.04, -0.5, 0.016, m('carpet', '#c79a3e'), true); beams(K, -7.6, 16, -10.2, 0, 5.2, 5); },
   stacks(K) {
     beams(K, -7.6, 16, -24, -10.2, 5.2, 5); for (const r of D.ROW_SIGNS) { const p = pt(r.x, r.z, r.face); K.put(p, 0, 0, 0, (g) => { g.box(0, r.y - 0.03, 0.02, r.w + 0.06, r.h + 0.06, 0.05, OAKD, { bottom: true, bev: 0.01 }); }); art(K, p, r.y, r.w, r.h, (g, w, h) => Art.rowSign(g, w, h, { left: r.left, right: r.right }), { out: 0.012, key: r.id, px: r.right ? 448 : 314 }); }
     // פסי האור של השורות — חפצים נפרדים, כדי שאפשר יהיה לכבות שורה
