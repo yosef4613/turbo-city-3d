@@ -185,7 +185,8 @@ async function boot() {
   engine.fresh = fresh;
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
-  await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
+  await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys,
+    (id) => { const R = systems.entries.get('render').impl; return R && R.submitPart ? R.submitPart(id) : null; });
 
   if (PERSIST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
   // עובדות על המחשב — ל-ui (אזהרה כשבוחרים איכות גבוהה בכרטיס משולב): settings.get('gpuWeak') / get('gpuName')

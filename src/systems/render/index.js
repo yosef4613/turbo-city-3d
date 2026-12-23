@@ -474,6 +474,9 @@ export default function createRender() {
   // בלי מסך פתיחה (‏?nomenu), במצב בדיקה, או בלי KHR_parallel_shader_compile — הכול במסך הטעינה, כמו קודם. ‏?split=0 — כבוי, ‏?split=1 — גם בלי התוסף (בדיקה: tests/review/split_check.mjs).
   let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
   let laterP = null, laterHold = false;
+  const LIGHTS = { point: 3, spot: 2 }; // כל האורות של הסצנה אחרי שכל המערכות עלו (police/fx, traffic/fire, vehicles) — נבדק ב-prewarm
+  const sentObj = new WeakSet(), parts = []; // submitPart
+  const partLoad = () => !(ctx.sync ?? ctx.test) && ctx.params.get('part') !== '0' && (ctx.params.get('part') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
   const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') !== '0' && (ctx.params.get('split') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
   const _ss = new THREE.Sphere();
   const shown = (o) => {
@@ -1210,6 +1213,23 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
+    // r5-cpu: מיד אחרי ה-init של כל מערכת (main.js) — החומרים שהיא הוסיפה נשלחים לקומפילציה, בלי להמתין. הדרייבר מקמפל בתהליך
+    // של הכרטיס בזמן שהמערכות הבאות נבנות, וההמתנה שבסוף הטעינה מתקצרת (במחשב אמיתי היא הייתה 25 מתוך 48 שניות). ‏?part=0 — כבוי.
+    async submitPart(id) {
+      if (!renderer || lost || !partLoad()) return;
+      const bare = water.bare;
+      const fresh = [];
+      scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !sentObj.has(o) && !(bare && o === water.mesh)) fresh.push(o); });
+      if (!fresh.length) return;
+      applyLighting();
+      camera.updateMatrixWorld();
+      const split = splitLoad(), take = new Set();
+      for (const o of fresh) if (!split || shown(o)) { take.add(o); sentObj.add(o); }
+      if (!take.size) return;
+      const n = renderer.info.programs.length;
+      await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: true, lights: LIGHTS, pick: (o) => take.has(o) });
+      parts.push([id, renderer.info.programs.length - n]);
+    },
     // הגשה מוקדמת (r4-load): כל מה שכבר בסצנה נשלח לקומפילציה בזמן שהעיר מחכה ל-Worker; ה-prewarm עצמו מחכה לתוצאה
     prewarmEarly() {
       if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
@@ -1228,6 +1248,12 @@ export default function createRender() {
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
       const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
       if (splitLoad()) later = 1;
+      if (parts.length) {
+        let np = 0, ns = 0;
+        scene.traverseVisible((o) => { if (o.isPointLight) np++; else if (o.isSpotLight) ns++; });
+        if (np !== LIGHTS.point || ns !== LIGHTS.spot) ctx.warn(`הגשה מוקדמת: מספר האורות השתנה (${np}, ${ns}) — לעדכן את LIGHTS`);
+        ctx.log('הגשה מוקדמת: ' + parts.map(([id, n]) => id + ' ' + n).join(', '));
+      }
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);

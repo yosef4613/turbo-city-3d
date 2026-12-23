@@ -162,11 +162,20 @@ export function drawables(obj, pick = null) {
 }
 
 // משלב אחד לשני: כמה תוכניות נוספו
-export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false, pick = null, noPost = false, sliceMs = 30 }) {
+export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false, pick = null, noPost = false, sliceMs = 30, part = false, lights = null }) {
   const t0 = performance.now();
   const progs = () => (renderer.info.programs ? renderer.info.programs.length : 0);
   const n0 = progs();
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  // lights — מספר האורות הסופי של הסצנה ({point, spot}): מספר האורות הוא חלק ממפתח התוכנית, וחלקם נוצרים רק במערכות
+  // המאוחרות (רכב השחקן, משטרה, כבאות). בהגשה של חלק מהסצנה — אורות כבויים משלימים את החסר, אחרת הכול היה מתקמפל פעמיים
+  const extra = [];
+  if (lights) {
+    let np = 0, ns = 0;
+    scene.traverseVisible((o) => { if (o.isPointLight) np++; else if (o.isSpotLight) ns++; });
+    for (; np < lights.point; np++) extra.push(new THREE.PointLight(0xffffff, 0));
+    for (; ns < lights.spot; ns++) extra.push(new THREE.SpotLight(0xffffff, 0));
+  }
   const res = { ms: 0, programs: 0, scene: 0, depth: 0, post: 0, depthVariants: 0, parallel, notReady: 0, warmed: 0, warmMs: 0 };
   variants.scan(scene);
   variants.sync();
@@ -174,7 +183,7 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   // 1) ה-postfx: פריים דרך ה-composer כשהסצנה מוסתרת — מעברי המסך המלא בלבד (לקנבס, כמו בציור האמיתי). ראשון:
   //    הציור הזה "רואה" 0 אורות, ומעבר הצל של הפריים הבא מצויר עם מצב האורות של ה-setupLights הקודם (three קורא לו
   //    אחרי מעבר הצל) — הקומפילציות שאחריו (הסצנה, העומק) מחזירות את מצב האורות האמיתי.
-  if (post && !noPost && typeof post.render === 'function') {
+  if (post && !noPost && !part && typeof post.render === 'function') {
     const np = progs();
     const vis = scene.visible;
     scene.visible = false;
@@ -194,7 +203,8 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
       root.children = all.slice(i, i + n);
       if (rt) renderer.setRenderTarget(rt);
       if (fogOff) scene.fog = null;
-      try { renderer.compile(root, camera, scene); } finally { renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
+      if (extra.length) scene.children.push(...extra);
+      try { renderer.compile(root, camera, scene); } finally { if (extra.length) scene.children.splice(scene.children.indexOf(extra[0]), extra.length); renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
       i += n;
       const ms = performance.now() - t;
       n = Math.max(noPost ? 1 : 4, Math.min(400, Math.round(n * Math.min(4, sliceMs / Math.max(1, ms))))); // ~30 מ"ש לחתיכה
@@ -204,6 +214,7 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   // 2) הסצנה, ו-3) העומק (מעבר הצל: בלי ערפל, אותם אורות) — מוגשים יחד, וההמתנה אחת: הדרייבר מקמפל הכול במקביל
   try { await submit(drawables(scene, pick), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
   const n1 = progs();
+  if (part) { res.programs = n1; return res; }
   res.scene = n1 - n0 - res.post;
   try {
     // tcShadowMask === 0 (shadows.js) — בלי אף שכבה (ב-low: חלקי רכב שאינם הגוף, traffic-far) — לא מצויר בצל
