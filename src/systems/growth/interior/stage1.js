@@ -19,7 +19,7 @@ const photo = (car, year, bg) => (g, w, h) => {
   g.fillStyle = '#3a2a1e'; g.font = `700 ${h * 0.13}px Arial`; g.textAlign = 'center'; g.fillText(year, w / 2, h * 0.86);
 };
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) {
   const X0 = -10.8, X1 = 10.8, Z0 = 0.25, Z1 = 17.6, H = 6.2;
   const plaster = '#d6ccb6', floor = '#76736b';
   K.outside(0, -10);
@@ -43,6 +43,7 @@ export async function build(K, opt = {}) {
   K.car(PX, 7.3, 0, '#2f6fb0', { kind: 'pickup', old: true });
   K.floorText(PX + 1.6, 3.6, 1.6, 0.5, K.text('בור עבודה — זהירות', { bg: '#e0b020', fg: '#151516', size: 34 }), Math.PI);
   K.part('pit');
+  yield;
   // ---- תא 2: רכב עם מכסה מנוע פתוח, ג'ק, צמיג, ויוני ----
   K.car(4.8, 7.6, 0, '#b8312b', { hood: true });
   K.box(4.8, 0, 4.4, 0.35, 1.2, 0.18, '#c8312b', { metal: true });     // ג'ק
@@ -51,6 +52,7 @@ export async function build(K, opt = {}) {
   K.box(6.2, 0, 9.8, 0.6, 0.45, 0.9, '#c8312b', { solid: true });       // עגלת כלים
   for (let i = 0; i < 4; i++) K.box(6.2, 0.15 + i * 0.2, 9.55, 0.5, 0.02, 0.03, '#d0d4d8');
 
+  yield;
   // ---- הקיר האחורי: קיר כלים, שולחן עבודה, תיבת כלים, מדחס ----
   K.toolWall(-3.2, 1.05, Z1 - 0.06, 7, 1.7, FACE.door);
   K.bench(-3.2, Z1 - 0.5, 4.2, 0);
@@ -59,6 +61,7 @@ export async function build(K, opt = {}) {
   for (let i = 0; i < 5; i++) K.box(-7.6, 0.12 + i * 0.22, Z1 - 0.76, 0.9, 0.02, 0.04, '#d0d4d8');
   K.cyl(-9.6, 0.25, 15.6, 0.32, 0.32, 1.1, 14, '#c8312b', { solid: true }); K.box(-9.6, 0, 15.6, 0.9, 0.5, 0.25, '#30343a');
   K.sign(-3.2, 3.2, Z1 - 0.05, 4.6, 1.0, K.text('המוסך של זאב\nמאז 1972 · תיקונים · צבע · מנוע', { bg: '#3a2414', fg: '#f3d48a', fg2: '#e9dcc0', frame: '#d9a55a' }), FACE.door, [0.55, 0.65], 768);
+  yield;
   // ---- הקיר השמאלי: מדפי חלקים, צמיגים, חביות שמן ----
   K.shelf(X0 + 0.45, 9.5, 4, 0.6, 2.4, 5, Math.PI / 2);
   K.shelf(X0 + 0.45, 14.2, 3.4, 0.6, 2.4, 5, Math.PI / 2);
@@ -67,6 +70,7 @@ export async function build(K, opt = {}) {
   // עגלת ריתוך + בלוני גז
   K.box(1.2, 0, 13.3, 0.7, 0.5, 0.75, '#2f5d4a', { solid: true }); K.cyl(1.0, 0.75, 13.4, 0.11, 0.11, 0.9, 10, '#7a2a20'); K.cyl(1.4, 0.75, 13.4, 0.11, 0.11, 0.9, 10, '#3a5a7a');
 
+  yield;
   // ---- המשרד של זאב (פינה ימנית אחורית): קירות עם חלון אל הסדנה ----
   const OX0 = 5.2, OZ0 = 12.4, OH = 2.8;
   K.room(OX0, OZ0, X1, Z1, OH, { wall: '#efe4cc', outer: '#cfc3a8', both: true, floor: '#8a6a48', ceil: false, doors: [{ side: 'left', a: 13.0, b: 14.0, h: 2.15 }, { side: 'front', a: 6.2, b: 9.6, h: 0.01 }] });

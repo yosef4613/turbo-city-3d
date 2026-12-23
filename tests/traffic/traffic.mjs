@@ -167,7 +167,7 @@ try {
       const r = await page.evaluate(() => {
         const s = window.__TC3D.step(900);
         const t = { ...s.traffic, transit: { ...s.traffic.transit } };
-        delete t.perf; delete t.transit.airportDraw; delete t.transit.groundDraw;
+        delete t.perf; delete t.transit.airportDraw; delete t.transit.groundDraw; delete t.transit.wakes; // השובל — ציור בזמן אמת, לא סימולציה
         if (t.transit.port) { t.transit.port = { ...t.transit.port }; delete t.transit.port.logos; delete t.transit.port.logosN; }
         return { t, v: s.vehicles };
       });

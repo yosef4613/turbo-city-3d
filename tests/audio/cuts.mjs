@@ -132,7 +132,7 @@ try {
   Object.assign(out, { min: +min.toFixed(2), hint: s1.hint, sr: s1.sr, base: +(s1.base * 1000).toFixed(1), outLat: +(s1.outLat * 1000).toFixed(0), avgLat: s1.lat && +(s1.lat * 1000).toFixed(0), fps: +(s1.fr / (min * 60)).toFixed(1),
     underruns: s1.u - s0.u, underrunMs: Math.round((s1.d - s0.d) * 1000), perMin: +((s1.u - s0.u) / min).toFixed(1),
     capP50: +(c[c.length >> 1] || 0).toFixed(3), capP95: +(c[Math.floor(c.length * 0.95)] || 0).toFixed(3), capMax: +(c[c.length - 1] || 0).toFixed(3),
-    radioHoles: H.length, radioHoleMs: H.reduce((s, h) => s + h[1], 0), radioHolesList: H.slice(0, 12), radio: s1.a.radio, mixer: s1.a.mixer && { peak: s1.a.mixer.peak, voices: s1.a.mixer.voices, dropped: s1.a.mixer.dropped }, voices: s1.a.voices,
+    radioHoles: H.length, radioHoleMs: H.reduce((s, h) => s + h[1], 0), radioHolesList: H.slice(0, 12), radio: s1.a.radio, mixer: s1.a.mixer && { peak: s1.a.mixer.peak, voices: s1.a.mixer.voices, dropped: s1.a.mixer.dropped }, voices: s1.a.voice, title: s1.a.title,
     offline: `${(s1.off - s0.off).toFixed(0)} שנ׳ קול ב-${((s1.offMs - s0.offMs) / 1000).toFixed(1)} שנ׳`, state: s1.st, cpu: s1.a.cpu, health: s1.a.health, rt: rtN, errors: errors.slice(0, 5) });
   if (rec) out.rec = analyse(new Float32Array(new Uint8Array(fs.readFileSync(recFile)).buffer.slice(0, (fs.statSync(recFile).size >> 3) << 3)));
 } finally {
