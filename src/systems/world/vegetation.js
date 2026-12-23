@@ -369,6 +369,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       bill.count = 0; bill.frustumCulled = false; bill.castShadow = false; bill.receiveShadow = true;
       bill.userData.tcShadowSet = true;
       bill.name = 'tree-far';
+      bill.userData.shadowMinDist = 400; // r4-fast2x: רק בשכבת הצל הרחוקה (מצויר מ-500 מ'; קודם נכנס כולו לשלוש המפות)
       group.add(bill);
     } catch (e) {
       bill = null;
