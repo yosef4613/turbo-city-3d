@@ -294,7 +294,7 @@ export default function create() {
     },
     damage: (v, a) => { if (!warming) damage(v, a); },
   };
-  let warming = false, warmed = false;
+  let warming = false, warmMs = 0;
 
   function damage(v, amt) {
     if (amt <= 0 || v.destroyed) return;
@@ -677,7 +677,7 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
-    perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
     // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
@@ -790,7 +790,7 @@ export default function create() {
     for (const w of v.wheels) { w.contact = false; w.sLen = v.ph.susp; w.spinV = 0; }
   }
 
-  // סבב 4 (GC): "חימום" של הפיזיקה — פעם אחת, לפני הצעד הראשון. V8 ממטב את הצעד המלא לפי הענפים שכבר רצו בו; ענף שרץ
+  // סבב 4 (GC): "חימום" של הפיזיקה — פעם אחת, במסך הטעינה (prewarm). V8 ממטב את הצעד המלא לפי הענפים שכבר רצו בו; ענף שרץ
   // לראשונה באמצע המשחק (קפיצה, בלם יד, ניטרו, גשר, מים, מכה…) זרק את הקוד הממוטב, והרכב חזר לשניות של קוד מפורש שמקצה
   // כל מספר (נמדד: 8 פעמים ב-15 שנ' נהיגה). כאן כמה רכבים זמניים, מחוץ לרשימה ובלי אירועים (warming), עוברים בכל הענפים.
   // לא נוגע במצב המשחק: בלי מספרי רכב, בלי אקראיות ובלי ציור
@@ -816,6 +816,7 @@ export default function create() {
         { brake: 1, keys: 1 }, { brake: 0.6, steer: -0.4 }, { handbrake: 1 }, { reverse: 1, throttle: 0.5 }, {}, { keys: 1 },
       ];
       for (const at of spots) for (const v of cars) for (let k = 0; k < P.length; k++) {
+        if (at !== spots[0] && v !== cars[0]) continue; // גשר ומים — רכב אחד מספיק
         ground.setCurrent(null); ground.info(at[0], at[1], null);
         place(v, { x: at[0], z: at[1], heading: 0.4 * k }, ground);
         Object.assign(v.controls, C0, P[k]);
@@ -824,7 +825,7 @@ export default function create() {
         v.dir = 1; v.gear = 1 + (k % 3); v.shift = 0; v.inWater = false; v.waterKill = false; v.damage = 0;
         if (k === 1) { v.p.y += 1.2; v.w.set(0.3, 0.2, 0.4); } // באוויר ונחיתה
         if (k === 9) { v.q.set(0, 0, 0.8, 0.6); v.flipT = 1.98; } // על הצד — מתיישר
-        for (let n = 0; n < (k === 1 ? 26 : k === 3 ? 9 : 5); n++) {
+        for (let n = 0; n < (k === 1 ? 26 : k === 3 ? 9 : 3); n++) {
           if (k === 3) { // החלקה לשני הצדדים, עם סיבוב לתוכה ונגדה (דריפט, ESC)
             const lat = n & 1 ? 16 : 6, sd = n & 2 ? -1 : 1;
             v.vel.set(Math.sin(v.heading) * sp + Math.cos(v.heading) * lat * sd, 0, -Math.cos(v.heading) * sp + Math.sin(v.heading) * lat * sd);
@@ -859,7 +860,6 @@ export default function create() {
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
   function update(dt) {
     const t0 = performance.now();
-    if (!warmed) { warmed = true; warmJit(); }
     simT += dt;
     stepNo++;
     packVL();
@@ -1270,6 +1270,8 @@ export default function create() {
       root.add(spot, spotTarget);
       if (testMode) spawnShowroom();
     },
+    // בזמן מסך הטעינה, אחרי האתחול של כל המערכות (לא ב-init — עד סוף הטעינה V8 כבר היה זורק את מה שנלמד)
+    prewarm() { const t0 = performance.now(); warmJit(); warmMs = performance.now() - t0; return null; },
     update,
     frame,
     save: () => ({ list: [...list.values()].filter((v) => v.driver === 'player').map((v) => { const o = pub(v); return { type: v.type, x: o.x, z: o.z, heading: v.heading, damage: v.damage, color: v.color, upg: v.upg }; }) }),
