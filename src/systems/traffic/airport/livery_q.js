@@ -284,9 +284,19 @@ function markFuselage(ctx, id, q) {
 
 const RGB = new Map();
 function rgb(h) { let c = RGB.get(h); if (!c) { c = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; RGB.set(h, c); } return c; }
+/* שדה הצבע → קנבס, עם קצוות חלקים: דגימה אחת לכל פיקסל, ורק היכן שהצבע מתחלף — ממוצע של 4×4 דגימות (בלי "מדרגות" בפסים) */
 function paintField(W, H, fn) {
-  const c = create(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = rgb(fn(x, y)), k = (y * W + x) * 4; d[k] = p[0]; d[k + 1] = p[1]; d[k + 2] = p[2]; d[k + 3] = 255; }
+  const c = create(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data, F = new Array(W * H);
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++) F[k++] = fn(x, y);
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) {
+    const o = F[k]; let r, gg, b;
+    if ((x && F[k - 1] !== o) || (x < W - 1 && F[k + 1] !== o) || (y && F[k - W] !== o) || (y < H - 1 && F[k + W] !== o)) {
+      r = gg = b = 0;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const p = rgb(fn(x + (i - 1.5) / 4, y + (j - 1.5) / 4)); r += p[0]; gg += p[1]; b += p[2]; }
+      r /= 16; gg /= 16; b /= 16;
+    } else { const p = rgb(o); r = p[0]; gg = p[1]; b = p[2]; }
+    const q = k * 4; d[q] = r; d[q + 1] = gg; d[q + 2] = b; d[q + 3] = 255;
+  }
   g.putImageData(img, 0, 0); return c;
 }
 
@@ -469,27 +479,58 @@ export function draw(ctx, id, part = 'atlas', x = 0, y = 0, w = 512, h = 512, op
 
 /* ---- הצי: שורה באטלס ----
    paintRow(ctx, id, x, y, W, H, fusW, tailW): הגליל של הפיוזלאז׳ (fusW × H; ‏u אף→זנב, ‏v מ-0.05- עד 1.05 — שוליים נגד התפר בשדרה),
-   ארבעה ריבועי צבע (eng, t, b, u) ברוחב W − fusW − 2·tailW, וזנב שמאל / ימין (tailW × H). בלי לוגו טעון — בלי הסמלים. */
+   ארבעה ריבועי צבע (eng, t, b, u) ברוחב W − fusW − 2·tailW, וזנב שמאל / ימין (tailW × H). בלי לוגו טעון — בלי הסמלים.
+   ההיקף פרוס לא אחיד: הצדדים (שם החברה, הסמל, הפסים) מקבלים פי 1.5 שורות, הגג והבטן — פחות. כך השם חד יותר באותו גודל אטלס.
+   rowV(v) → 0..1 בתוך השורה (גם fleet_mesh.js ממפה דרכה); ROW_KNOTS — הקפלים (שם יש קודקודים ברשת). */
 export const ROW_V0 = -0.05, ROW_V1 = 1.05;
+export const ROW_KNOTS = [0.13, 0.38, 0.62, 0.87];
+const VK = [ROW_V0, ...ROW_KNOTS, ROW_V1], VW = [0.66, 1.5, 0.4667, 1.5, 0.66], VY = [0];
+VW.forEach((w, i) => VY.push(VY[i] + w * (VK[i + 1] - VK[i])));
+VY.forEach((y, i) => { VY[i] = y / VY[5]; });
+VY[5] = 1;
+const pw = (X, Y, x) => { let i = 0; while (i < X.length - 2 && x > X[i + 1]) i++; return Y[i] + ((x - X[i]) / (X[i + 1] - X[i])) * (Y[i + 1] - Y[i]); };
+export const rowV = (v) => pw(VK, VY, v);
+const unrowV = (y) => pw(VY, VK, y);
+/* קווי הלוחות על הגוף: חיבורי החתכים, כיפת המכ״ם וקו אורך עדין מתחת לדלתות — דקים וחלשים (כמו במטוס אמיתי מקרוב) */
+function panelLines(ctx, x, y, w, h) {
+  ctx.save(); ctx.fillStyle = 'rgba(12,20,30,0.17)';
+  for (const u of [0.036, 0.085, 0.155, 0.235, 0.33, 0.43, 0.53, 0.62, 0.7, 0.79, 0.88, 0.945]) ctx.fillRect(Math.round(x + u * w), y, 1, h);
+  for (const v of [0.075, 0.33, 0.67, 0.925]) ctx.fillRect(x + 0.085 * w, Math.round(y + rowV(v) * h), 0.86 * w, 1);
+  ctx.restore();
+}
+/* הזנב: ציר ההגה (30% אחוריים, מקביל לשפת הזרימה) וקווי הלוחות. ‏(s,h): לאורך הסנפיר מקדימה 0 לאחור 1, מלמעלה 0 למטה 1 */
+function tailLines(ctx, x, y, w, h, left) {
+  const X = (s) => x + (left ? 1 - s : s) * w, line = (a, b) => { ctx.beginPath(); ctx.moveTo(X(a[0]), y + a[1] * h); ctx.lineTo(X(b[0]), y + b[1] * h); ctx.stroke(); };
+  ctx.save(); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(12,20,30,0.34)';
+  line([0.875, 0.02], [0.655, 1]); line([0.8, 0.36], [1, 0.36]);
+  ctx.strokeStyle = 'rgba(12,20,30,0.16)'; line([0.56, 0.06], [0.05, 1]);
+  ctx.restore();
+}
 //   marksOnly — השורה כבר צוירה בלי הסמלים (הלוגו הגיע עכשיו): רק הסמלים והזנבות מעליה. שדה הצבע (חישוב לכל פיקסל,
 //   ‏~280 אלף פיקסלים) לא משתנה, ובציור המלא הסמלים מצוירים אחריו בדיוק כך — אותה תוצאה בלי החישוב.
 export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false) {
   const r = parseId(id);
   if (r.kind !== 'air') throw new Error('liveries: הצי צריך עטיפה של חברה ' + id);
-  const q = r.q, has = isLoaded(id), span = ROW_V1 - ROW_V0;
+  const q = r.q, has = isLoaded(id);
   if (!marksOnly) {
-    const fc = paintField(fusW, H, (px, py) => field(q, px / (fusW - 1), ROW_V0 + (py / (H - 1)) * span));
+    const fc = paintField(fusW, H, (px, py) => field(q, px / (fusW - 1), unrowV(py / (H - 1))));
     ctx.drawImage(fc, x, y);
+    panelLines(ctx, x, y, fusW, H);
   }
-  if (has) {
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, fusW, H); ctx.clip();
-    ctx.translate(x, y); ctx.scale(fusW, H); ctx.scale(1, 1 / span); ctx.translate(0, -ROW_V0);
-    markFuselage(ctx, r.id, q); ctx.restore();
+  if (has) {   // הסמלים: בכל אזור של ההיקף — המתיחה הישרה שלו
+    for (let i = 0; i < 5; i++) {
+      if (i === 2) continue;
+      const y0 = y + VY[i] * H, h = (VY[i + 1] - VY[i]) * H, k = h / (VK[i + 1] - VK[i]);
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y0, fusW, h); ctx.clip();
+      ctx.translate(x, y0 - VK[i] * k); ctx.scale(fusW, k);
+      markFuselage(ctx, r.id, q); ctx.restore();
+    }
   }
   const sw = W - fusW - 2 * tailW, cells = [q.eng, q.t, q.b, q.u];
   if (!marksOnly) cells.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x + fusW, y + (i * H) / 4, sw, H / 4); });
   drawSurface(ctx, id, 'tail_left', x + W - 2 * tailW, y, tailW, H);
   drawSurface(ctx, id, 'tail_right', x + W - tailW, y, tailW, H);
+  tailLines(ctx, x + W - 2 * tailW, y, tailW, H, true); tailLines(ctx, x + W - tailW, y, tailW, H, false);
 }
 export function loadLogos(ids) { return load(ids); }
 export function logosLoaded(id) { try { return isLoaded(id); } catch { return false; } }
