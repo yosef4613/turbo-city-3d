@@ -87,7 +87,8 @@ export function createOwnerSet({ brand, name, places, steams = [], layer }) {
     stand = add(B.geo()); boxes.push({ x: s.x, z: s.z, hw: 0.24, hd: 0.2, on: () => shown });
     if (places.crates) { const q = places.crates, n = local(q.x, q.z, q.rot), C = [R.front, R.side, R.top], G = builder(); for (const [x, y, z, w, h, d, r] of [[-0.2, 0, 0.12, 0.42, 0.34, 0.4, 0.05], [0.24, 0, 0.1, 0.38, 0.3, 0.38, -0.08], [0.02, 0, -0.27, 0.4, 0.28, 0.32, 0.12], [-0.16, 0.34, 0.12, 0.36, 0.28, 0.34, -0.12], [0.22, 0.3, 0.1, 0.32, 0.26, 0.3, 0.16], [-0.1, 0.62, 0.12, 0.3, 0.24, 0.28, 0.3]]) { const L = local(x, z, r); G.box((a, yy, b) => { const p = L(a, yy, b); return n(p[0], yy, p[2]); }, -w / 2, y, -d / 2, w / 2, y + h, d / 2, C); } crates = add(G.geo()); crates.userData.per = 30; crates.visible = false; boxes.push({ x: q.x, z: q.z, hw: 0.42, hd: 0.42, on: () => shown && crates.visible }); }
   }
-  const PUFF = 5; if (steams.length) { const S = builder(); for (let i = 0; i < steams.length * PUFF; i++) S.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], R.steam); steam = add(S.geo(), 6); steam.frustumCulled = false; }
+  const PUFF = 5, HEAD = steams.some((q) => q.big) ? { x: 0, y: 1.74, z: 0, s: 0.13, big: true, head: true } : null; if (HEAD) steams = steams.concat(HEAD); // HEAD — האדים סביב המגבעת של יוסף, רק בזמן העיצוב
+  if (steams.length) { const S = builder(); for (let i = 0; i < steams.length * PUFF; i++) S.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], R.steam); steam = add(S.geo(), 6); steam.frustumCulled = false; steam.material = mat.clone(); steam.material.depthWrite = false; } // בלי כתיבת עומק: ריבועים שקופים לא חותכים זה את זה
   const set = {
     group, mat, boxes: boxes.map((b) => ({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, lv: 0, top: 1, src: b })), places,
     /** v — null (לא למכירה) או { owned, price, income, back, reason, till, level, crates, staff } */
@@ -97,11 +98,12 @@ export function createOwnerSet({ brand, name, places, steams = [], layer }) {
       if (!v) return; const k = JSON.stringify(v); if (k === key) return; key = k; board(g, brand, name, { ...v, level: Math.max(0.05, v.level || 0) }); tex.needsUpdate = true;
     },
     puff(sec) { puff = sec; },
-    frame(dt, tod, cx, cz) {
-      mat.color.setScalar(0.86 - 0.16 * nightFactor(tod)); if (!steam) return; puff = Math.max(0, puff - dt); set.t = (set.t || 0) + dt; const p = steam.geometry.attributes.position; let n = 0;
-      for (const s of steams) { const k = puff > 0 && s.big ? 2.3 : 1, a = Math.atan2(cx - s.x, cz - s.z), ux = Math.cos(a), uz = -Math.sin(a); for (let i = 0; i < PUFF; i++) { const f = (set.t * (0.28 + 0.12 * (k - 1)) + i / PUFF) % 1, r = (s.s || 0.1) * (0.35 + f * 1.25) * k * Math.min(1, (1 - f) * 4), x = s.x + Math.sin(set.t * 0.9 + i * 2.1) * 0.03 * f * k, y = s.y + f * 0.46 * k; p.setXYZ(n++, x - ux * r, y - r, s.z - uz * r); p.setXYZ(n++, x + ux * r, y - r, s.z + uz * r); p.setXYZ(n++, x + ux * r, y + r, s.z + uz * r); p.setXYZ(n++, x - ux * r, y + r, s.z - uz * r); } } p.needsUpdate = true;
+    /** cx, cz — המצלמה (הריבועים פונים אליה); px, pz — יוסף. הכול במערכת של החדר */
+    frame(dt, tod, cx, cz, px = 0, pz = 0) {
+      mat.color.setScalar(0.86 - 0.16 * nightFactor(tod)); if (!steam) return; steam.material.color.copy(mat.color); puff = Math.max(0, puff - dt); set.t = (set.t || 0) + dt; const p = steam.geometry.attributes.position; let n = 0;
+      for (const s of steams) { if (s.head) { const l = Math.hypot(cx - px, cz - pz) || 1; s.x = px + (cx - px) / l * 0.2; s.z = pz + (cz - pz) / l * 0.2; } const k = s.head ? (puff > 0 ? 1.6 : 0) : puff > 0 && s.big ? 1.9 : 1, a = Math.atan2(cx - s.x, cz - s.z), ux = Math.cos(a), uz = -Math.sin(a); for (let i = 0; i < PUFF; i++) { const f = (set.t * (0.28 + 0.12 * (k - 1)) + i / PUFF) % 1, r = (s.s || 0.1) * (0.35 + f * 1.25) * k * Math.min(1, (1 - f) * 4), x = s.x + Math.sin(set.t * 0.9 + i * 2.1) * 0.03 * f * k, y = s.y + f * 0.46 * k; p.setXYZ(n++, x - ux * r, y - r, s.z - uz * r); p.setXYZ(n++, x + ux * r, y - r, s.z + uz * r); p.setXYZ(n++, x + ux * r, y + r, s.z + uz * r); p.setXYZ(n++, x - ux * r, y + r, s.z - uz * r); } } p.needsUpdate = true;
     },
-    dispose() { for (const q of group.children) q.geometry.dispose(); tex.dispose(); if (mat !== MAT0) mat.dispose(); },
+    dispose() { for (const q of group.children) q.geometry.dispose(); tex.dispose(); if (steam) steam.material.dispose(); if (mat !== MAT0) mat.dispose(); },
   };
   set.show(null); return set;
 }
