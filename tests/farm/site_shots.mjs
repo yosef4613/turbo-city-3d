@@ -33,18 +33,19 @@ await page.waitForFunction(() => document.body.dataset.state === 'ready', null, 
 await page.addStyleTag({ content: '#app > *:not(#game) { visibility: hidden !important }' }).catch(() => {});
 for (const s of SHOTS.filter((x) => !only.length || only.includes(x.id))) for (const tod of TODS) {
   const [u, y, v, lu, ly, lv] = s.cam, [x, z] = farmW(u, v), [lx, lz] = farmW(lu, lv);
-  const r = await page.evaluate(({ x, y, z, lx, ly, lz, tod, fov }) => {
+  const r = await page.evaluate(({ x, y, z, lx, ly, lz, tod, fov, apples }) => {
     const T = window.__TC3D, Wd = T.api('world'), R = T.api('render'), d = Math.hypot(lx - x, lz - z) || 1; T.setTime(tod);
     T.api('player').teleport(x - ((lx - x) / d) * 30, z - ((lz - z) / d) * 30, 0);
     R.setCameraOverride({ x, y: Wd.heightAt(x, z) + y, z, lx, ly: Wd.heightAt(lx, lz) + ly, lz, fov }); T.step(12); T.step(1); T.step(1);
     // העלות של האתר: אותו פריים עם האתר ובלעדיו
-    const a = T.api(T.statuses().farm ? 'farm' : 'farmdev'), s = a && a.site && a.site(), one = () => { T.step(1); const q = R.stats(); return [q.calls, Math.round(q.triangles / 100) / 10]; };
+    const a = T.api(T.statuses().farm ? 'farm' : 'farmdev'), s = a && a.site && a.site(); if (s && apples) { s.setApples(true, [2, 5, 11]); T.step(1); } const one = () => { T.step(1); const q = R.stats(); return [q.calls, Math.round(q.triangles / 100) / 10]; };
     const on = one(), pr = R.renderer().info.programs.length; let off = null; if (s) { const v = s.group.parent; v.remove(s.group); off = one(); v.add(s.group); T.step(1); }
     return { on, off, add: off && [on[0] - off[0], Math.round((on[1] - off[1]) * 10) / 10], pr };
-  }, { x, y, z, lx, ly, lz, tod, fov: s.fov });
-  await page.screenshot({ path: path.join(OUT, `${s.id}_${Q}_${tod}.jpg`), type: 'jpeg', quality: JQ });
+  }, { x, y, z, lx, ly, lz, tod, fov: s.fov, apples: process.argv.includes('--apples') });
+  await page.screenshot({ path: path.join(OUT, `${s.id}_${Q}_${tod}.jpg`), type: 'jpeg', quality: JQ, timeout: 120000 });
   console.log(s.id, Q, tod, JSON.stringify(r));
 }
+if (process.argv.includes('--progs')) console.log(await page.evaluate(() => { const T = window.__TC3D, R = T.api('render').renderer(), s = T.api(T.statuses().farm ? 'farm' : 'farmdev').site(), P = new Set(); s.group.traverse((o) => { if (o.isMesh) { const m = R.properties.get(o.material); for (const p of (m.programs ? m.programs.values() : [])) P.add(o.name + ' ' + p.id + ' ' + p.usedTimes + ' ' + p.name); } }); return [...P].join('\n'); }));
 const st = await page.evaluate(() => { const T = window.__TC3D, a = T.api(T.statuses().farm ? 'farm' : 'farmdev'), s = a && a.site && a.site(); return s ? { info: s.info, statics: s.statics.length, ready: s.ready, meshes: s.group.children.map((m) => [m.name, m.visible, Math.round(m.geometry.attributes.position.count / 3)]) } : null; });
 console.log(JSON.stringify(st)); console.log('מערכות:', JSON.stringify(await page.evaluate(() => { const T = window.__TC3D, e = T.errors(); return { farm: T.statuses().farmdev || T.statuses().farm, e: JSON.stringify(e).slice(0, 1500) }; }))); for (const e of [...new Set(errs)].slice(0, 12)) console.log('שגיאה:', e.slice(0, 600));
 await browser.close(); server.close && server.close();

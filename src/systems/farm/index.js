@@ -4,10 +4,9 @@
 // F — הפעולה: לחרוש, לזרוע (בוחרים בטלפון), להשקות, לקצור, לקטוף תפוחים, לקנות ולמכור; בטרקטור — להוריד ולהרים את הכלי. P תמיד טלפון.
 // רחוק: רק השעון (tick) — בלי ציור, בלי מבנים ובלי טרקטור.
 import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, inFarm } from '../../shared/farm.js';
-import { createVolume, addVolume, removeVolume } from '../../shared/volumes.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
-import { createSite, glassMat } from './site.js';
+import { createSite, glassMat, poolMat } from './site.js';
 import { createFx } from './fx.js';
 import { createImplement, IMPL } from './implements.js';
 import * as THREE from 'three';
@@ -20,7 +19,7 @@ const DOING = { plow: 'חורשים', sow: 'זורעים', water: 'משקים', 
 const POSE = { plow: 'work', sow: 'give', water: 'fuel', harvest: 'rummage', apple: 'reach' };
 
 export default function create() {
-  let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, vol = false, statics = [];
+  let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
   let fx = null, fxT = 0, fxHold = 0;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
   let tick = 0, dist = 1e9, lastAbs = null;
@@ -217,20 +216,17 @@ export default function create() {
 
   // ---------- המבנים ----------
   function mountSite() {
-    const V = A('vehicles'), W0 = A('world');
+    const V = A('vehicles');
     statics = site.statics || [];
     if (V && V.addStatic) for (const s of statics) V.addStatic(s.pts, s.h, s.id, s.base || 0);
-    // להולך הרגל ולמצלמה: אותם קירות כ"נפח" (shared/volumes.js) — נכנסים בפתחים, והקירות עוצרים
-    const v = createVolume('farm', { x: 0, z: 0, ax: 1, az: 0 });
-    for (const s of statics) { const P0 = s.pts; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length], y = Math.min(W0.heightAt(a[0], a[1]), W0.heightAt(b[0], b[1])); v.wall(a[0], a[1], b[0], b[1], (s.base || y) - 0.4, s.h + 0.4, 0.04, undefined, s.h > 1.6); } }
-    if (statics.length) { addVolume(v); vol = true; }
+    // הולך הרגל, המצלמה, המדרגות והתקרות — site.js רושם לבד (shared/volumes.js, 'farm')
     siteOn = true;
     call('render', 'add', site.group);
     applySite();
   }
   function unmountSite() {
     const V = A('vehicles'); if (V && V.removeStatic) for (const s of statics) V.removeStatic(s.id);
-    statics = []; if (vol) { removeVolume('farm'); vol = false; }
+    statics = [];
     if (siteOn) call('render', 'remove', site.group); siteOn = false;
   }
   let sApple = null, sOwn = null;
@@ -321,7 +317,7 @@ export default function create() {
         implMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); implMat.name = 'farm-implement';
         const g = createImplement('plow').body; implGeo.set('warm', { body: g });
         const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
-        const gl = new THREE.Mesh(g, glassMat()); gl.name = 'farm-glass-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl);
+        for (const mt of [glassMat(), poolMat()]) { const gl = new THREE.Mesh(g, mt); gl.name = mt.name + '-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl); }
       }
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
       ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); if (siteOn) call('render', 'add', site.group); } });
