@@ -112,8 +112,14 @@ window.__solveMission = function solveMission(id, opts) {
         // כל מבנה אחר עם פנים: המטרה היא הדלת שלו ולא קרה כלום — נכנסים (פעם אחת לכל שלב פנימי), ובפנים עושים את הפעולה של
         // המשימה (המזהה שלה מתחיל ב-"mNN_"). בלי פעולה כזאת — המטרה עצמה בתוך המבנה (המגדלור), או שיוצאים אליה בטלפורט
         if (!/^m(2[1-9]|30)$/.test(id)) { /* פרקים 1–4 והעבודות: הפותר נשאר סינכרוני */ } else if (RM.inside()) {
-          const q = RM.actions().find((x) => String(x.id).startsWith(id + '_'));
-          if (q) { if (RM.near() !== q.id && Number.isFinite(q.x)) RM.walkTo(q.x, q.z, undefined, q.storey); T.step(5); RM.run(q.id); T.step(60); continue; }
+          // RM.run לא בודק when — לכן קודם עומדים שם, ומפעילים רק אם זו הפעולה שהשחקן רואה (RM.near)
+          let did = false;
+          for (const q of RM.actions()) {
+            if (!String(q.id).startsWith(id + '_')) continue;
+            if (RM.near() !== q.id) { const w = RM.pos(); RM.walkTo(q.x, q.z, undefined, q.storey); if (RM.near() !== q.id) { RM.walkTo(w.x, w.z, w.yaw, w.storey); continue; } }
+            T.step(5); RM.run(q.id); T.step(60); did = true; break;
+          }
+          if (did) continue;
           if (a.type !== 'alon_desk' && !a.target && a.type !== 'scene' && a.type !== 'talk' && same > 20) { RM.exit(); T.step(60); continue; }
         } else if (a.target && same > 4 && !(opts.entered || '').includes(key + ';')) {
           const pl = RM.places().find((b) => b.doors.some((d) => !d.hidden && Math.hypot(d.x - a.target.x, d.z - a.target.z) < 2.5));
