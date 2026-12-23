@@ -121,7 +121,8 @@ export function createComms(env) {
   function begin(g, line, resume) {
     const kind = g.kind;
     const who = line.char || 'client';
-    const name = charName(who);
+    const name = line.name || charName(who); // line.name — דובר מזדמן (הדייג, הרופא)
+    if (env.api('ui').speaker) env.api('ui').speaker(who, line.name || null);
     const from = (g.travel && g.travel.from && g.travel.from.line === line && g.travel.from.at) || 0; // המשך של שורה שנקטעה
     const silentLine = mute(line, g);
     const sec = Math.max(0.3, lineTime(line, kind) - from);
