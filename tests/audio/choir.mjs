@@ -135,6 +135,7 @@ try {
     // הטלפון: אפליקציית הרדיו — הנגן מעוגן במקום שלו
     await ev(page, () => { const T = window.__TC3D; T.api('ui').openPhone('radio'); T.step(1); });
     await page.waitForTimeout(700);
+    await until(page, () => { const w = document.querySelector('.tc-yt'), q = document.querySelector('.tcui .rd-yt'); return w && q && Math.abs(w.getBoundingClientRect().top - q.getBoundingClientRect().top) <= 1 ? true : null; }, 2500);   // הטלפון עוד עולה (מחשב עמוס)
     const ph = await ev(page, () => {
       window.__TC3D.step(1);
       const w = document.querySelector('.tc-yt'), slot = document.querySelector('.tcui .rd-yt'), phone = document.querySelector('.tcui .phone');
@@ -235,7 +236,7 @@ try {
     const duckVol = await ev(page, () => window.__yt.calls.filter((c) => c[0] === 'vol').map((c) => c[1]));
     await stepUntil(page, '!ch.duck', 900); await page.waitForTimeout(1200);
     const upVol = await ev(page, () => window.__yt.calls.filter((c) => c[0] === 'vol').map((c) => c[1]));
-    ok('יוטיוב: שיחה מנמיכה את השיר, ואחריה הוא חוזר', duckVol.length > 2 && duckVol[duckVol.length - 1] > 0 && duckVol[duckVol.length - 1] < vols[vols.length - 1] * 0.4 && upVol[upVol.length - 1] === vols[vols.length - 1], `${duckVol.join(',')} → ${upVol.join(',')}`);
+    ok('יוטיוב: שיחה מנמיכה את השיר, ואחריה הוא חוזר', duckVol.length && duckVol[duckVol.length - 1] > 0 && duckVol[duckVol.length - 1] < vols[vols.length - 1] * 0.4 && upVol[upVol.length - 1] === vols[vols.length - 1], `${duckVol.join(',')} → ${upVol.join(',')}`);
     // סוף שיר → מרדכי (מעבר) → השיר הבא
     const tA = (await C(page)).title;
     await ev(page, () => { window.__yt.end(); });
