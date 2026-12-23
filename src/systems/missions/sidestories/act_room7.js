@@ -14,7 +14,7 @@ registerProps({
       q.fillStyle = o.old ? '#d6c48a' : '#2f7fd1'; q.fillRect(0, 0, W, H);
       q.fillStyle = 'rgba(255,255,255,0.12)'; for (let i = 0; i < W; i += 9) q.fillRect(i, 0, 3, H);
       text(q, o.num || '', o.sub ? W * 0.84 : W / 2, H / 2, H * 0.78, o.old ? '#4a3a1c' : '#ffffff', 900, 'ltr');
-      if (o.sub) text(q, o.sub, W * 0.38, H / 2, H * 0.5, o.old ? '#4a3a1c' : '#eaf3ff', 700);
+      if (o.sub) text(q, o.sub, o.num ? W * 0.38 : W / 2, H / 2, Math.min(H * 0.55, (W * 1.7) / o.sub.length), o.old ? '#4a3a1c' : '#eaf3ff', 700);
     });
     g.add(at(plane(w, h, tex, { ds: true, r: 0.85, e: 0.25 }), 0, h / 2, 0.004));
     return { group: g, size: [w, h, 0.01], height: h, flat: true, dispose: own(g) };

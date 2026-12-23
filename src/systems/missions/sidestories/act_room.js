@@ -91,7 +91,7 @@ function offer(M, s, st, E) {
 function run(M, s, st, E, i) {
   if (st.busy != null || st.done.has(i)) return;
   const a = s.acts[i], R = st.R;
-  st.busy = i; st.auto = 0;
+  st.busy = i; st.auto = st.pw = 0;
   if (R) clearActs(st);
   E.stepChanged(M);
   const talk = () => { if (!st.gone) speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
@@ -135,7 +135,7 @@ function talkTick(E, st) {
   const T = st.talk, R = st.R;
   if (!T || !R) return;
   const c = E.speaking(), who = c ? c.char : null;
-  if (who === T.who || !who) return;
+  if (who === T.who || !who || (LIVE.people.has(who) && !LIVE.people.get(who))) return; // עוד נבנה
   T.who = who;
   for (const [ch, P] of LIVE.people) if (P && P.talk) { P.talk(ch === who); P.look({ x: R.st.x, z: R.st.z }); }
   if (T.a.shot) return;
@@ -207,6 +207,7 @@ export const HANDLERS = {
       if (!w.length) { if (st.over || !st.R || !mustExit(M, s)) return st.over && st.R ? null : 'done'; st.over = true; E.stepChanged(M); return null; }
       if (w.join() !== st.win.join()) { sync(E, s, st.R); offer(M, s, st, E); }
       const a = s.acts[w[0]];
+      if (a.auto && st.R && (st.pw = (st.pw || 0) + dt) < 5 && [...LIVE.people.values()].some((P) => !P)) return null; // מי שצריך להיות כאן עוד לא נכנס
       if ((a.auto || !st.R) && !E.busy(M) && (st.auto = (st.auto || 0) + dt) > (a.auto ? a.wait || 0.8 : 0.5)) run(M, s, st, E, a.pick && st.want ? w.find((k) => s.acts[k].pick.endsWith('=' + st.want)) ?? w[0] : w[0]);
       return null;
     },
