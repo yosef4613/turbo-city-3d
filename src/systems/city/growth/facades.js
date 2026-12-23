@@ -68,7 +68,8 @@ export function office(k, fr, o) {
   ring(k, fr, U0, V0, U1, V1, yb, y0 - yb + 0.6, 0.1, Y.navy); ring(k, fr, U0, V0, U1, V1, y0 + HH - 0.3, 1.0, 0.25, Y.navy); ring(k, fr, U0, V0, U1, V1, y0 + HH + 0.7, 0.3, 0.38, Y.gold, IN);
   // בליטת הכניסה: שער כהה סביב פתח מואר, גגון ושלטים. uE — ציר הדלת (growth/frames.js)
   const uE = o.door;
-  for (const e of [-1, 1]) { k.box(fr, uE + e * 3.35, V1 + 0.6, yb, 2.7, 1.6, y0 - yb + 3.1, Y.navy); k.solid(fr, 'office-p' + e, uE + e * 3.35 - 1.35, V1, uE + e * 3.35 + 1.35, V1 + 1.4, 4, yb); }
+  // העמודים צרים: מ-28.1 ימינה עומד יוסף כשהוא תולה את השלט הישן (g4.s8)
+  for (const e of [-1, 1]) { k.box(fr, uE + e * 2.65, V1 + 0.6, yb, 1.3, 1.6, y0 - yb + 3.1, Y.navy); k.solid(fr, 'office-p' + e, uE + e * 2.65 - 0.65, V1, uE + e * 2.65 + 0.65, V1 + 1.4, 4, yb); }
   k.box(fr, uE, V1 + 0.6, y0 + 3.1, 9.4, 1.6, HH - 0.9, Y.navy, P0, { bottom: true }); k.box(fr, uE, V1 + 0.6, y0 + HH + 2.2, 9.9, 2.1, 0.35, Y.gold, IN);
   k.box(fr, uE, V1 + 0.04, y0 - 0.3, 4, 0.06, 3.4, '#1d2a35'); k.sign(fr, uE, V1 + 0.09, y0 + 0.02, 3.8, 3.05, art.lobbyDoor, 0, [0.72, 0.18], 384); // דלתות הזזה ולובי חם
   for (const e of [-1, 1]) k.box(fr, uE + e * 1.95, V1 + 0.5, y0, 0.14, 0.5, 3.05, Y.gold, IN);
