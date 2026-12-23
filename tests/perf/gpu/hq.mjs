@@ -4,6 +4,7 @@
 //   קריאות ציור, משולשים, תוכניות שיידר, מעברים (כל renderer.render / יעד ציור), גודל יעדי הציור, פיקסלים שנכתבו
 //   (פיקסלים × מעברי מסך מלא), וזמן SwiftShader לכל קבוצה (סנכרון readPixels לפני ואחרי כל קריאה — כמו cost.mjs).
 // node tests/perf/gpu/hq.mjs [--q medium,high] [--stops a,b] [--conds day,night,rain] [--frames 3] [--json f] [--shots dir]
+//   ‏--bench 'city-facade|city-ground' — מחיר השיידר של חומרים לפי שם (כל קריאה 5 פעמים, המהירה), ובשדה gaps — ציור ראשון מול חזרה: פער = כפל ציור: להשוות גרסאות של שיידר
 //   ‏--params 'x=1&y=2' — פרמטרים לכתובת (השוואה: ‎--params wrefl=off) · ‏TC3D_DIST — בנייה אחרת.
 // הקנבס: 1280×720 CSS ב-dpr 1.5 (כמו אצל הבעלים); high מצייר ב-pixelRatio 1.25 (‏1600×900), medium ב-1 (‏1280×720).
 // להריץ לבד (דפדפן אחד במכונה בזמן מדידה).
@@ -88,7 +89,7 @@ async function placeAt(page, st) {
 }
 
 async function measure(page) {
-  return page.evaluate(async (FRAMES) => {
+  return page.evaluate(async ([FRAMES, BENCH]) => {
     const T = window.__TC3D; const R = T.api('render');
     const ren = R.renderer(); const gl = ren.getContext(); const main = R.scene();
     const owner = (top) => {
@@ -132,20 +133,30 @@ async function measure(page) {
     };
     let fin = 0;
     { const v = []; for (let i = 0; i < 30; i++) { sync(); const t0 = performance.now(); sync(); v.push(performance.now() - t0); } v.sort((a, b) => a - b); fin = v[15]; }
-    let rec = null;
+    let rec = null, bench = null;
     const origRBD = ren.renderBufferDirect.bind(ren);
     ren.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+      if (bench && scene === main && bench.re.test(material.name || material.type)) {
+        // אותה קריאה כמה פעמים ברצף, והמהירה מביניהן: מחיר השיידר של החומר הזה, כמעט בלי רעש המכונה
+        let m = Infinity, first = 0;
+        for (let i = 0; i < bench.n; i++) { sync(); const t0 = performance.now(); origRBD(camera, scene, geometry, material, object, group); sync(); const dt = performance.now() - t0 - fin; if (!i) first = dt; m = Math.min(m, dt); }
+        const on = (object.name || object.type) + '|' + (material.name || material.type); (bench.gap[on] || (bench.gap[on] = [0, 0]))[0] += first; bench.gap[on][1] += m;
+        const k = material.name || material.type; bench.out[k] = (bench.out[k] || 0) + m;
+        return undefined;
+      }
       if (!rec) return origRBD(camera, scene, geometry, material, object, group);
       sync();
-      const t0 = performance.now();
+      const tr0 = ren.info.render.triangles, t0 = performance.now();
       origRBD(camera, scene, geometry, material, object, group);
       sync();
       const ms = Math.max(0, performance.now() - t0 - fin);
       const k = cat(object, scene, material);
-      const e = rec.cats[k] || (rec.cats[k] = { ms: 0, n: 0 });
-      e.ms += ms; e.n++;
+      const e = rec.cats[k] || (rec.cats[k] = { ms: 0, n: 0, tris: 0 });
+      const dt = ren.info.render.triangles - tr0;
+      e.ms += ms; e.n++; e.tris += dt;
       const nm = k + ':' + (object.name || object.type).slice(0, 28) + '|' + (material.name || material.type).slice(0, 20);
       rec.objs[nm] = (rec.objs[nm] || 0) + ms;
+      rec.otris[nm] = (rec.otris[nm] || 0) + dt;
     };
     // מעברים: כל renderer.render — עם היעד וגודלו (המים, מפת הסביבה, הצל עוברים דרך render או renderBufferDirect)
     // זיכרון לפריים (מ"ב, הערכה): מה שהכרטיס כותב וקורא במאגרים. בכרטיס משולב הזיכרון משותף עם המעבד (~20–40 ג'יגה לשנייה),
@@ -206,7 +217,7 @@ async function measure(page) {
     for (let i = 0; i < 14; i++) { T.render(); await yieldTask(); }
     const frames = [], cal = [calib()];
     for (let f = 0; f < FRAMES; f++) {
-      rec = { cats: {}, objs: {}, passes: {}, mem: 0 };
+      rec = { cats: {}, objs: {}, otris: {}, passes: {}, mem: 0 };
       ren.info.reset();
       sync();
       const t0 = performance.now();
@@ -222,17 +233,20 @@ async function measure(page) {
       // פריים שני (שכבות הצל המדורגות, ההשתקפות) הייתה נמדדת תמיד או אף פעם. ‏FRAMES זוגי → בדיוק חצי מכל סוג.
     }
     cal.push(calib());
+    const mats = {}, gaps = {}; // gaps — [ציור ראשון, חזרה]: פער גדול = כפל ציור (פיקסלים שהוצללו ואז הוסתרו)
+    if (BENCH) {
+      for (let r = 0; r < 3; r++) { bench = { re: new RegExp(BENCH), n: 5, out: {}, gap: {} }; T.render(); for (const k in bench.gap) { const g = gaps[k] || (gaps[k] = [Infinity, Infinity]); g[0] = Math.min(g[0], bench.gap[k][0]); g[1] = Math.min(g[1], bench.gap[k][1]); } for (const k in bench.out) mats[k] = Math.min(mats[k] || Infinity, bench.out[k]); bench = null; await yieldTask(); }
+    }
     ren.renderBufferDirect = origRBD; ren.render = origRender;
     // הפריים השלם, סנכרון אחד בסוף ובלי מדידה סביב כל קריאה: זה הזמן שמשווים בו. ‏sum (סכום הקריאות) כולל תקורה קבועה לכל
     // קריאה — הסנכרון שובר את מעבר הציור — ולכן הוא מנפח קבוצות עם הרבה קריאות. הוא טוב רק לדירוג
     const wh = [];
-    for (let f = 0; f < Math.max(8, FRAMES); f++) { sync(); const t0 = performance.now(); T.render(); sync(); wh.push(performance.now() - t0); await yieldTask(); }
-    cal.push(calib());
+    for (let f = 0; f < (BENCH ? 4 : 20); f++) { sync(); const t0 = performance.now(); T.render(); sync(); wh.push(performance.now() - t0); await yieldTask(); }
     const catNames = [...new Set(frames.flatMap((f) => Object.keys(f.rec.cats)))];
     const cats = {};
     // ממוצע (לא חציון): עם עדכון מדורג של שכבות הצל / השתקפות כל פריים שני — הפריימים מתחלפים, והממוצע הוא העלות האמיתית
     const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-    for (const c of catNames) cats[c] = { ms: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].ms : 0))), n: Math.max(...frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].n : 0))) };
+    for (const c of catNames) cats[c] = { ms: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].ms : 0))), n: Math.max(...frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].n : 0))), tris: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].tris : 0))) };
     const objAgg = {};
     for (const f of frames) for (const [k, v] of Object.entries(f.rec.objs)) (objAgg[k] || (objAgg[k] = [])).push(v);
     const top = Object.entries(objAgg).map(([k, v]) => [k, med(v.concat(new Array(Math.max(0, frames.length - v.length)).fill(0)))]).sort((a, b) => b[1] - a[1]).slice(0, 40);
@@ -241,17 +255,21 @@ async function measure(page) {
     const sh = ren.shadowMap;
     return {
       cal: mean(cal), whole: mean(wh),
+      // המהירה מבין 5 רביעיות פריימים (רביעייה = מחזור מלא של שכבות הצל): המכונה משותפת, ורעש רק מוסיף זמן
+      best: Math.min(...[0, 4, 8, 12, 16].filter((i) => i < wh.length).map((i) => mean(wh.slice(i, i + 4)))),
       wall: med(frames.map((f) => f.wall)), sum, cats, top,
+      // משולשים לכל אובייקט, ממוצע לפריים (מדד בלי רעש — למצוא גיאומטריה מיותרת)
+      topTris: Object.entries(frames.reduce((o, f) => { for (const [k, v] of Object.entries(f.rec.otris)) o[k] = (o[k] || 0) + v / frames.length; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 40),
       calls: Math.max(...frames.map((f) => f.calls)), tris: Math.max(...frames.map((f) => f.tris)),
       mem: mean(frames.map((f) => f.rec.mem)),
       // עבודה תקופתית (מפת הסביבה: פעם בכמה שניות) — לא חלק מהפריים הרגיל; הסכום שלה והפריים הגרוע
       env: mean(frames.map((f) => Object.entries(f.rec.cats).reduce((a, [k, v]) => a + (/PMREM|TcSkyEnv/.test(k) ? v.ms : 0), 0))),
-      passes: frames[frames.length - 1].rec.passes,
+      mats, gaps: Object.entries(gaps).sort((a, b) => b[1][0] - b[1][1] - a[1][0] + a[1][1]).slice(0, 25), passes: frames[frames.length - 1].rec.passes,
       programs: ren.info.programs.length,
       canvas: [ren.domElement.width, ren.domElement.height], pr: ren.getPixelRatio(), quality: snap.quality,
       shadowOn: sh.enabled, water: snap.water || null,
     };
-  }, FRAMES);
+  }, [FRAMES, arg('--bench', '')]);
 }
 
 const out = { frames: FRAMES, params: EXTRA, runs: [] };
