@@ -427,7 +427,8 @@ const race = {
       // בשליש האחרון עד קצת מאחורי השחקן, ומי שכבר הפסיד — כך לכל האורך: המירוץ צמוד, ומי שנוהג נקי עוקף
       const lost = s.mustWin ? RACE_LOST.get(s.id) || 0 : 0, total = st.lens[st.lens.length - 1] || 1;
       const late = Math.max(0, Math.min(1, (ps / total - 0.6) / 0.2)), edge = lost ? -14 : 25 - 39 * late;
-      const k = st.boat && s.mustWin && gap > edge ? (gap > 150 ? 0.6 : gap > 70 ? 0.7 : 0.8)
+      // מי שכבר הפסיד ואיבד רגע בפנייה האחרונה: יריב שמוביל ב-40 מ' חייב להיות איטי בבירור מ-14 מ'/שנ', אחרת לא מדביקים אותו עד הקו
+      const k = st.boat && s.mustWin && gap > edge ? (gap > 150 ? 0.6 : gap > 70 ? (lost ? 0.62 : 0.7) : lost && gap > 15 ? 0.68 : 0.8)
         : gap > 220 ? 0.75 : gap > 90 ? 0.86 : lost && gap > edge ? 0.88 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
       const out = r.drv.control(v, dt, r.base * k);
       E.api('vehicles').setControls(r.vid, out.controls);
