@@ -13,7 +13,8 @@ export const DECKS = {
   albatross: { y: 1.05, aft: [-0.98, 0.98, 1.25, 2.95], fish: [0.66, 2.1], seat: [0.5, -0.38], helm: [-0.5, -0.38], lift: 1.2 },
 };
 
-export function createDeck(ctx, D) {
+export function createDeck(ctx, D, book, voiced) {
+  const lines = new Map(((book && book.lines) || []).map((l) => [l.id, l]));
   const V = () => ctx.api('vehicles'), P = () => ctx.api('player'), N = () => ctx.api('npc');
   const S = { b: null, x: 0, z: 0, h: Math.PI / 2, sit: 0, speed: 0, hop: null, on: false, camOn: false, camMode: 'orbit', yawOff: 0, view: { yaw: 0, pitch: 0, idle: 9 }, lastYaw: null, shot: null, dist: 5.2, cy: 0, pose: null };
   const dk = (b) => DECKS[b.def.type];
@@ -54,6 +55,14 @@ export function createDeck(ctx, D) {
     });
   }
   const say = (b, text, sec = 3.4) => { const c = crew.get(b.id), n = N(), u = ctx.api('ui'); u.subtitle(NAME[b.id], text, sec * 1000); if (c && n && n.talk) n.talk(c.id, true, text, sec); };
+  // שורה מהקובץ: עם הקלטה — מערכת השמע (והיא מציגה את הכתובית); בלעדיה — כתובית
+  const line = (b, key, sec = 3.4) => {
+    const l = lines.get(`fsea.${b.id}.${key}`); if (!l) return;
+    if (!(voiced && voiced[l.id])) { say(b, l.text, sec); return; }
+    const c = crew.get(b.id), n = N();
+    ctx.api('audio').say(l.char, l.text, { lineId: l.id });
+    if (c && n && n.talk) n.talk(c.id, true, l.text, sec);
+  };
 
   // קצה האבן שהסירה קשורה אליו: המזח שלה, או שובר הגלים (b.land — D.landing)
   const quay = (b) => (b.land || b.def.berth).deck;
@@ -139,7 +148,7 @@ export function createDeck(ctx, D) {
   }
 
   return {
-    S, world, board, ashore, off, seat, helm, step, camera, setShot, skipperOn, skipperOff, skipperAt, say, name: (b) => NAME[b.id], npc: (b) => crew.get(b.id) || null, deckOf: dk, C,
+    S, world, board, ashore, off, seat, helm, step, camera, setShot, skipperOn, skipperOff, skipperAt, line, name: (b) => NAME[b.id], npc: (b) => crew.get(b.id) || null, deckOf: dk, C,
     dispose() { for (const id of [...crew.keys()]) skipperOff({ id }); if (S.on) off(null); },
   };
 }

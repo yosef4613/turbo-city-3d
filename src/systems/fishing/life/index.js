@@ -9,6 +9,7 @@ import { startShift, inHours, hoursText } from './shifts.js';
 import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
 import { createBoatLicence } from './boat_licence.js';
+import { createRewards } from './rewards.js';
 
 const NEAR = 70, FAR = 100;
 // המקומות של מכונה 86 (places/index.js → placesOf) — כשקיימים: שולחן המיון והביתן שלה, והדוכנים שלנו יושבים עליהם
@@ -21,7 +22,7 @@ export function createLife(ctx) {
   const F = (fn, ...a) => call('fishing', fn, ...a);
   let S = state.fresh();
   let data = null, voiceIdx = {}, speciesById = new Map();
-  let stories = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, trophy = null, trophyOn = false, disposed = false;
+  let stories = null, rewards = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, trophy = null, trophyOn = false, disposed = false;
   const transfers = [];
   const stands = new Map(); // id → {def, S, obj}
   let placesOf = null, p86 = null;
@@ -54,10 +55,26 @@ export function createLife(ctx) {
       if (typeof q.keep === 'boolean') d.keep = q.keep;
     }
     stories = createStories({ call, data, state: () => S });
+    // הפרסים (prizes.json): הישגים נוספים, כסף להישגים הוותיקים, אלבומים, דג היום, הזמנות ותחרות
+    const prizes = await ctx.data.json('fishing/prizes.json').catch(() => null);
+    if (prizes) {
+      data.achievements = [...data.achievements.map((a) => ({ ...a, money: prizes.achievementMoney[a.id] || 0 })), ...prizes.achievements];
+      const all = (Array.isArray(list) && list.length ? list : data.species).map((q) => ({ ...q, base: q.base ?? q.len }));
+      rewards = createRewards(ctx, { api, call, toast, data, cfg: prizes, list: all, S: () => S, clock, take, openContest: () => (rewards ? showMenu(rewards.contestMenu()) : false) });
+    }
     for (const load of Object.values(PLACES)) await load().then((m) => { placesOf = m.placesOf; }).catch(() => {});
     return true;
   }
   const species = (id) => speciesById.get(id) || null;
+  // הזמנה: דג אחד מהצידנית, במחיר כפול, ורואים אותו עובר לדוכן
+  function take(id, counter, mult) {
+    const r = F('take', id, counter, mult);
+    if (!r) return null;
+    S.sold.count += 1; S.sold.sum += r.paid;
+    const st = stands.get(counter);
+    if (st && st.obj) playTransfer(st.obj, toShow([r]));
+    return r;
+  }
 
   // ---------- הצידנית ----------
   function creel() { const c = F('creel'); const l = Array.isArray(c) ? c : (c && c.fish) || []; return l.filter((q) => q && q.id); }
@@ -101,6 +118,7 @@ export function createLife(ctx) {
     const lines = data.lines[where] || data.lines.shop;
     say(trophyFish ? pick(data.lines.trophy) : pick(lines));
     toast(`${C.name}: ${r.count === 1 ? 'דג אחד' : r.count + ' דגים'} · ${money(r.sum)}`, { kind: 'ok', icon: 'coin', ms: 4200 });
+    if (rewards) rewards.check();
     return r;
   }
   // מסירה למטבח (סיפור 'הדגים של המטבח', ותרומה אחריו): הדגים עוברים אל שולחן המטבח, בלי תשלום
@@ -112,6 +130,7 @@ export function createLife(ctx) {
     S.donated += (r && r.count) || list.length;
     if (st && st.obj) playTransfer(st.obj, toShow((r && r.fish && r.fish.length) ? r.fish : list));
     say(data.lines.donate && data.lines.donate[0], 'ר\' ברוך');
+    if (rewards) rewards.check();
     return true;
   }
 
@@ -155,9 +174,8 @@ export function createLife(ctx) {
   function onLanded(e) {
     if (!data || !e || !e.id) return;
     const r = state.record(S, e, e.water || state.waterOf(e.spot, e.id, F('spots')), day());
-    for (const a of state.unlock(S, data.achievements, day())) toast(`הישג חדש: ${a.name} — ${a.desc}`, { kind: 'ok', icon: 'trophy', ms: 5000 });
-    if (r.newSpecies && species(e.id)) toast(`מין חדש ביומן הדגים: ${species(e.id).name}`, { icon: 'book', ms: 3500 });
     if (r.wall && state.sizeIndex(e.size) >= 2) toast('הדג עולה לקיר השיאים בבית', { icon: 'trophy', ms: 3500 });
+    if (rewards) rewards.landed(e, r);
     if (stories) stories.check();
   }
 
@@ -191,6 +209,7 @@ export function createLife(ctx) {
     return obj;
   }
   function menuFor(id) {
+    const orders = rewards && (id === 'market' || id === 'sorting') ? rewards.orderOptions(id, (sp) => keepers().some((q) => q.id === sp)) : [];
     const def = standDefs().find((q) => q.id === id);
     if (!def) return null;
     const st = stands.get(id);
@@ -205,12 +224,12 @@ export function createLife(ctx) {
       const d = data.shifts[kind], ok = inHours(clock().tod, d);
       opts.push({ label: ok ? `${d.name} · ${d.min} דק׳ · ${money(d.pay)}` : `${d.name} — רק ${hoursText(d)}`, run: () => (ok ? beginShift(kind) : toast(`${d.name}: בין ${hoursText(d)}`, { icon: 'clock' })) });
     }
-    return { title: def.name, opts };
+    return { title: def.name, opts: [...orders, ...opts] };
   }
-  function openMenu(id) {
-    const m = menuFor(id);
-    if (!m || !m.opts.length) return false;
-    menu = { id: 'fish-place:' + (++seq), ...m };
+  const openMenu = (id) => showMenu(menuFor(id));
+  function showMenu(m) {
+    if (!m || (!m.opts.length && !m.title)) return false;
+    menu = { id: 'fish-place:' + (++seq), title: m.title, opts: m.opts };
     call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
     return true;
   }
@@ -279,6 +298,7 @@ export function createLife(ctx) {
     call('core', 'setTime', h, dd);
     S.shifts[s.kind] = (S.shifts[s.kind] || 0) + 1;
     toast(`סיימת: ${s.def.name} · +${money(s.def.pay)}`, { kind: 'ok', icon: 'coin', ms: 4500 });
+    if (rewards) rewards.check();
     ctx.emit('fishing:shift', { kind: s.kind, pay: s.def.pay });
   }
 
@@ -291,6 +311,8 @@ export function createLife(ctx) {
       trophies: S.trophies.map((q) => ({ ...q, sp: species(q.id), dayName: dayName(q.day) })).filter((q) => q.sp),
       achievements: (data.achievements || []).map((a) => ({ name: a.name, on: S.ach[a.id] != null })),
       notebook: notebookOwned(),
+      cups: S.pz.cups, podiums: S.pz.podiums, collectorRod: S.pz.albums.pond != null,
+      stories: Object.fromEntries(data.stories.list.map((q) => [q.id, !!(stories && stories.done(q.id))])),
     };
   }
   function showWall() {
@@ -316,6 +338,7 @@ export function createLife(ctx) {
       trophies: wallData().trophies,
       notebook: notebookOwned() && stories ? stories.notebook() : null,
       creel: { count: keepers().length, kg: keepKg(), value: F('quote', 1) || creelValue() },
+      prizes: rewards ? rewards.journal() : null,
     };
   }
 
@@ -336,12 +359,14 @@ export function createLife(ctx) {
     syncStands();
     if (stories) stories.check();
     boats.sync();
+    if (rewards) { rewards.tick(); if (S.counts.total > 0) rewards.check(); }
   }
   function frame() {
-    if (!data || !stands.size) return;
+    if (!data || (!stands.size && !(rewards && rewards.scene))) return;
     const cam = call('render', 'camera'), night = call('render', 'isNight') ? 1 : 0;
     const cp = cam && cam.position;
     for (const st of stands.values()) if (st.obj && st.obj.frame) st.obj.frame(night, t, cp);
+    if (rewards) rewards.frame(night, t, cp);
   }
 
   const offs = [];
@@ -360,6 +385,7 @@ export function createLife(ctx) {
     load(s) {
       if (shift) endShift('cancel');
       S = state.restore(s);
+      if (rewards) { rewards.reset(); rewards.gear(); }
       if (stories) stories.check();
       if (trophyOn) showWall();
     },
@@ -371,6 +397,7 @@ export function createLife(ctx) {
       for (const st of stands.values()) if (st.obj) st.obj.dispose();
       for (const id of placeIds) call('ui', 'removePlace', 'fish-' + id);
       hideWall();
+      if (rewards) rewards.reset();
       if (current.life === life) current.life = null;
     },
     // ---- api (מצטרף ל-ctx.api('fishing')) ----
@@ -378,6 +405,9 @@ export function createLife(ctx) {
     species, journal, buyLicence, sell, shopOptions, donate, keepKg, keepers,
     hasTrophy: () => !!data && hasWall(),
     tod: () => clock().tod,
+    special: (fish, spot) => (rewards ? rewards.special(fish, spot) : fish),
+    rentFactor: () => (rewards ? rewards.rentFactor() : 1),
+    get rewards() { return rewards; },
     waterOf: (spot, id) => state.waterOf(spot, id, F('spots')),
     spotFor(water, p) {
       const list = (F('spots') || []).filter((q) => q && Number.isFinite(q.x) && (!water || q.water === water));
@@ -387,7 +417,8 @@ export function createLife(ctx) {
     // לבדיקות
     test: { get state() { return S; }, standSpots: () => standDefs().map((d) => { const P = place(d), f = toWorld(P, 0.05, 0.75); return { id: d.id, x: P.x, z: P.z, fx: f.x, fz: f.z }; }), get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
   };
-  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test };
+  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test, special: life.special, rentFactor: life.rentFactor };
+  Object.defineProperty(life.test, 'rewards', { get: () => rewards, enumerable: false });
   current.life = life;
   return life;
 }

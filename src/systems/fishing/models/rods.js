@@ -2,6 +2,7 @@
 // מרחב החכה (group): הראשית במקום שהיד הימנית אוחזת, החכה לאורך ‎+Y, והצד של הטבעות והכיפוף — ‎-Z (כשהחכה מוטה קדימה — למטה).
 // בפנים (inner) הגאומטריה בנויה לאורך ‎-z עם ‎+y למעלה. bend(k) ‏0–1 — החכה מתכופפת לפי המתח.
 import * as THREE from 'three';
+import { collector, GOLD } from './collector.js';
 import { MB, SF, lin } from './mb.js';
 import { fishInst, setAnim } from './mat.js';
 
@@ -27,7 +28,7 @@ function bendAt(s, k, act, L, z0, out) {
 }
 
 export function rodGeometry(id) {
-  const R = RODS[id], m = new MB(), hl = R.handle[0], seat = Math.min(0.24, hl * 0.42), butt = hl - seat, zF = -seat + 0.012, L = R.len - butt + zF; // החלק הגמיש מתחיל מיד אחרי הידית
+  const R = collector.on ? { ...RODS[id], ...GOLD } : RODS[id], m = new MB(), hl = R.handle[0], seat = Math.min(0.24, hl * 0.42), butt = hl - seat, zF = -seat + 0.012, L = R.len - butt + zF; // החלק הגמיש מתחיל מיד אחרי הידית
   const r0 = (R.dia[0] / 2000) * THICK, r1 = (R.dia[1] / 2000) * THICK, rad = (s) => r0 * 0.8 + (r1 - r0 * 0.8) * Math.pow(s, 0.85);
   const flex = (s) => [s, R.act, L, 3];
   const blank = lin(R.blank), tip = lin(R.tip), wrap = lin(R.wrap), dark = lin('#15171a');

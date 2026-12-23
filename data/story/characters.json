@@ -402,6 +402,9 @@
    },
    "geminiVoice": "Schedar",
    "style": "an ordinary friendly city resident, natural and lively, everyday tone"
-  }
- ]
+  },
+    {"id": "sea_uri", "name": "אורי", "short": "אורי", "role": "סקיפר הסירה \"שחף\"", "personality": "איש ים שקט ומעשי, מדבר קצר וברור, אוהב כשהדג עולה.", "color": "#1d4f91", "symbol": "⚓", "icon": "anchor", "gameVoice": {"pitch": 112, "range": 6, "rate": 4.8, "wave": "triangle", "vibrato": 0.12, "timbre": "חם, ישיר", "pattern": "plain"}, "geminiVoice": "Orus", "style": "a calm friendly boat skipper in his forties, short practical sentences, warm and encouraging"},
+    {"id": "sea_gavriel", "name": "גבריאל", "short": "גבריאל", "role": "סקיפר הסירה \"אלבטרוס\"", "personality": "ותיק ונינוח, מכיר כל שונית, לא ממהר לשום מקום.", "color": "#7a2e2a", "symbol": "⚓", "icon": "anchor", "gameVoice": {"pitch": 96, "range": 6, "rate": 4.0, "wave": "triangle", "vibrato": 0.2, "timbre": "עמוק, נינוח", "pattern": "rolling"}, "geminiVoice": "Zubenelgenubi", "style": "an experienced boat skipper in his late fifties, unhurried, deep and kindly, dry humour"},
+    {"id": "sea_rafael", "name": "רפאל המדריך", "short": "רפאל", "role": "מדריך בבית הספר לשייט", "personality": "מדריך סבלני ומדויק, מסביר פעם אחת ונותן לנסות.", "color": "#c43b2f", "symbol": "⚓", "icon": "anchor", "gameVoice": {"pitch": 124, "range": 6, "rate": 5.0, "wave": "triangle", "vibrato": 0.1, "timbre": "ברור, רגוע", "pattern": "plain"}, "geminiVoice": "Sadaltager", "style": "a patient boating instructor in his thirties, clear and measured, encouraging"}
+  ]
 }
