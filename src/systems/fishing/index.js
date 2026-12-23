@@ -4,6 +4,7 @@
 // קניות: 'mall:bought' / 'inside:bought' — שם המוצר → הציוד (gear.json · shop).
 import { createFishEngine, kgText } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
+import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 85) — נטען ליד המרינה
 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
 const SPOT_R = 3.4;     // מ' — "לדוג כאן"
@@ -16,6 +17,7 @@ const fresh = () => ({ own: {}, rod: null, bait: null, creel: [], rec: {}, n: {}
 export default function create() {
   let ctx = null, eng = null, gear = null, G = fresh();
   const spots = new Map(), items = new Map();
+  let sea = null;
   let shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
   const toast = (t, kind = 'ok') => call('ui', 'toast', t, { kind, icon: 'pin', ms: 3600 });
@@ -56,6 +58,7 @@ export default function create() {
   const pos = () => call('player', 'position');
   // עמדה שאפשר להתחיל בה עכשיו: מסומנת, ואם אין — כל מקום על מזח
   function here(p) {
+    if (sea && sea.owns(p.x, p.z)) return null;
     const c = closest(p.x, p.z);
     if (c && c.dist < SPOT_R && c.spot.water !== 'sea') return c.spot;
     return freeSpot(p.x, p.z, p.heading);
@@ -228,6 +231,7 @@ export default function create() {
         return createFight({ kg: o.kg, pow: q.sea ? q.sea.pow : 1, line: (o.line || r.line || r.power || 2) * strong, reelSpeed: r.reelSpeed, dist: F.dist, cap: F.cap || r.cap || (r.throw ? r.throw * 2 + 14 : 60), wave: F.wave, storm: F.storm, easy: o.easy, shore: !!r.power, reef: o.species === 'FS-SE-05' && !!F.reef, rnd: ctx.rng('fight').next });
       },
     },
+    sea: () => (sea ? sea.get() : null), loadSea: () => (sea ? sea.load() : null),
     load, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
     // שורת המקשים הקבועה (ui/help) — null כשלא דגים
     keys: () => (shore && busy ? shore.hud.keys() : null),
@@ -245,10 +249,12 @@ export default function create() {
       for (const l of ge.licences) items.set(l.id, { ...l, kind: 'licence', licence: true });
       for (const s of st.spots) addSpot(s);
       ctx.on('mall:bought', bought); ctx.on('inside:bought', bought); ctx.on('fishing:bought', bought);
+      sea = createSeaGate(ctx, api);
       ctx.emit('fishing:ready', {});
       ctx.on('ui:choice', (e) => { if (!asking || !e || e.id !== asking.id) return; const a = asking; asking = null; const o = a.opts[e.choice]; if (o) o[1](); });
     },
     update(dt) {
+      if (sea) sea.update(dt);
       if (shore && shore.active()) { shore.update(dt); return; }
       if (busy) return;
       tick++;
@@ -257,8 +263,8 @@ export default function create() {
       farT = 0;
       scan();
     },
-    frame(alpha, real) { if (shore && shore.active()) shore.frame(alpha, real); },
-    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift }),
+    frame(alpha, real) { if (sea) sea.frame(alpha, real); if (shore && shore.active()) shore.frame(alpha, real); },
+    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift, sea: sea ? sea.save() : null }),
     load(s) {
       if (shore && shore.active()) shore.stop(true);
       busy = null; asking = null; told.clear();
@@ -277,9 +283,10 @@ export default function create() {
         N.gift = !!s.gift;
       }
       G = N;
+      if (sea) sea.load_(isObj(s) ? s.sea : null);
     },
-    snapshot: () => ({ phase: api.state().phase, near: near ? near.id : null, rod: G.rod, bait: G.bait, own: { ...G.own }, creel: G.creel.length, total: G.total, loaded: !!shore, ...(shore && shore.active() ? { live: shore.snapshot() } : {}) }),
-    dispose() { if (shore) shore.dispose(); shore = null; call('ui', 'removePlace', 'fishing'); },
+    snapshot: () => ({ phase: api.state().phase, near: near ? near.id : null, rod: G.rod, bait: G.bait, own: { ...G.own }, creel: G.creel.length, total: G.total, sea: sea ? sea.snapshot() : null, loaded: !!shore, ...(shore && shore.active() ? { live: shore.snapshot() } : {}) }),
+    dispose() { if (sea) sea.dispose(); sea = null; if (shore) shore.dispose(); shore = null; call('ui', 'removePlace', 'fishing'); },
     api,
   };
 }

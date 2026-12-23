@@ -2,13 +2,15 @@
 // הים העמוק — החישוב הנקי (sea/model.js) ב-Node: הנקודות על המפה, הנתיבים, הסיכויים, המשקולות, ההשכרה ומבחן הסירה. שנייה אחת.
 import fs from 'node:fs';
 import { createModel, createExam, KNOT } from '../../src/systems/fishing/sea/model.js';
+import { createFishEngine } from '../../src/systems/fishing/engine.js';
 import { heightAt, isWater } from '../../src/shared/terrain.js';
 const J = (p) => JSON.parse(fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8'));
 const D = J('data/fishing/sea.json'), W = J('data/world/world.json');
 const { PALM_BAY_PATH } = await import('../../src/shared/palm.js');
 let bad = 0, n = 0;
 const ok = (name, c, info = '') => { n++; if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); };
-const M = createModel(D, { heightAt });
+const eng = createFishEngine({ species: J('data/fishing/species.json'), gear: J('data/fishing/gear.json') });
+const M = createModel(D, { heightAt, engine: eng });
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 // ---------- המפה ----------
@@ -31,14 +33,15 @@ const calm = M.seaState({ kind: 'clear', wind: 0.35, swell: 0 }), storm = M.seaS
 ok('הים: רגוע ← סערה', !calm.storm && storm.storm && storm.wave > 2 && calm.wave < 0.8, `${calm.wave} / ${storm.wave} מ', ${calm.wind} / ${storm.wind} קשר`);
 const [A, B] = D.boats;
 const top = (boat, spot, hour) => { const cfg = M.advise(boat, spot, spot.depth, calm), o = M.odds(cfg, { spot, bottom: spot.depth, sea: calm, hour, knots: 0 }); return [cfg, o]; };
-{ const [c, o] = top(A, D.spots[0], 11); ok('השונית: לוקוס בראש, המשקולת מגיעה', o[0].q.id === 'FS-SE-05' && M.effDepth(c, 24, calm) === 24, `${o[0].q.name} ${o[0].pct.toFixed(0)}% · ${c.weight}`); }
-{ const [, o] = top(A, D.spots[1], 6); ok('מדף החוף: מקרל בראש', o[0].q.id === 'FS-SE-02', `${o[0].q.name} ${o[0].pct.toFixed(0)}%`); }
-{ const [c, o] = top(B, D.spots[4], 23); ok('קצה המדף בלילה: חכת עומק; דג חרב אפשרי', c.rod === 'SR-DEEP' && o.find((r) => r.q.id === 'FS-SE-08').w > 0, `${c.weight} ${c.bait} · ${M.effDepth(c, 320, calm)} מ'`); }
-{ const cfg = { rod: 'SR-TROLL', bait: 'sea-plug', weight: 'w0', bottom: true, depth: 4 }, c = { spot: D.spots[2], bottom: 66, sea: calm, hour: 18 }; const s = (kn) => M.weights(cfg, { ...c, knots: kn }).reduce((q, r) => q + r.w, 0); ok('טרולינג: רק בשיט איטי', s(4.5) > 6 * s(0) && s(12) < s(4.5) / 5, `${s(4.5).toFixed(0)} מול ${s(0).toFixed(0)}`); }
-ok('סערה: המשקולת מגיעה פחות', M.reach({ weight: 'w300', rod: 'SR-JIG' }, storm) < M.reach({ weight: 'w300', rod: 'SR-JIG' }, calm) * 0.75);
-{ let t = 0; const sz = [0, 0, 0, 0]; for (let i = 0; i < 4000; i++) { const cfg = M.advise(A, D.spots[0], 24, calm), q = M.bite(cfg, { spot: D.spots[0], bottom: 24, sea: calm, hour: 11, knots: 0 }, rnd); t += q.sec; sz[M.pickSize(cfg, rnd)]++; } ok('נשיכה תוך שניות; הגדלים לפי הטבלה', t / 4000 < 8 && sz[0] > sz[2] && sz[3] > 100, `${(t / 4000).toFixed(1)} שנ' · ${sz}`); }
-{ const q = D.fish[5], f = M.makeFish(q, 3, rnd); ok('טונה שיא: אורך ומשקל אמיתיים', f.len > 190 && f.len < 250 && f.kg > 110, `${f.len} ס"מ ${f.kg} ק"ג ₪${f.value}`); ok('טונה בלי גאף — רשת לא מספיקה', !M.landing(A, f, rnd).good && M.landing(B, f, rnd).tool === 'gaff'); }
-ok('"תפוס ושחרר": מורנה ודג חרב', D.fish.filter((q) => !q.keep).map((q) => q.id).join() === 'FS-SE-12,FS-SE-08');
+for (const b of D.boats) for (const k of Object.keys(b.baits)) if (!eng.bait(k)) ok('פיתיון לא מוכר ' + k, false);
+{ const [c, o] = top(A, D.spots[0], 11); ok('השונית: לוקוס בראש, המשקולת מגיעה', o[0].id === 'FS-SE-05' && M.effDepth(c, 24, calm) === 24, `${o[0].name} ${o[0].pct.toFixed(0)}% · ${c.weight}`); }
+{ const [, o] = top(A, D.spots[1], 6); ok('מדף החוף: מקרל בראש', o[0].id === 'FS-SE-02', `${o[0].name} ${o[0].pct.toFixed(0)}%`); }
+{ const [c, o] = top(B, D.spots[4], 23); ok('קצה המדף בלילה: חכת עומק; דג חרב אפשרי', c.rod === 'SR-DEEP' && o.find((r) => r.id === 'FS-SE-08').pct > 3, `${c.weight} ${c.bait} · ${M.effDepth(c, 320, calm)} מ' · ${o.find((r) => r.id === 'FS-SE-08').pct.toFixed(0)}%`); }
+ok('סערה: המשקולת מגיעה פחות', M.reach({ weight: 'w300', rod: 'SR-JIG', bait: 'sea-jig' }, storm) < M.reach({ weight: 'w300', rod: 'SR-JIG', bait: 'sea-jig' }, calm) * 0.75);
+{ const jig = { rod: 'SR-JIG', bait: 'sea-jig', weight: 'w150', bottom: true }, c = { spot: D.spots[1], bottom: 38, sea: calm, hour: 6, knots: 0 }, av = (j) => { let t = 0; for (let i = 0; i < 500; i++) t += M.bite(jig, { ...c, jig: j }, rnd); return t / 500; }; ok('ג׳יג: מי שמקפיץ מקבל נשיכות מהר', av(1) < av(0) * 0.55 && av(1) < 8, `${av(1).toFixed(1)} מול ${av(0).toFixed(1)} שנ'`); }
+{ const cfg = { rod: 'SR-TROLL', bait: 'sea-plug', weight: 'w0', bottom: true, depth: 4 }, c = { spot: D.spots[2], bottom: 66, sea: calm, hour: 18 }, av = (kn) => { let t = 0; for (let i = 0; i < 300; i++) t += M.bite(cfg, { ...c, knots: kn }, rnd); return t / 300; }; ok('טרולינג: נושכים בשיט איטי', av(4.5) <= av(0) && av(4.5) <= av(12), `${av(4.5).toFixed(1)} / ${av(0).toFixed(1)}`); }
+{ const f = { kg: 90 }; ok('טונה גדולה: רשת לא מספיקה, גאף כן', !M.landing(A, f, rnd).good && M.landing(B, f, rnd).tool === 'gaff' && M.landing(A, { kg: 4 }, rnd).ok); }
+{ let q = null; for (let i = 0; i < 50 && !q; i++) q = M.catchFish(M.advise(B, D.spots[3], 160, calm), { spot: D.spots[3], bottom: 160, sea: calm, hour: 6, knots: 0 }, rnd); ok('תפיסה בים: אורך, משקל ומחיר', q.len > 20 && q.kg > 0 && q.value > 0, `${q.name} ${q.len} ס"מ ${q.kg} ק"ג ₪${q.value}`); }
 
 // ---------- השכרה ----------
 { const r = { from: 600, hours: 2 }; ok('השכרה: מחיר, שעה נוספת, החזרה בלי עגינה', M.price(A, 2) === 140 && M.settle(A, r, 700, 'berth').sum === 0 && M.settle(B, r, 725, 'berth').sum === 120 && M.settle(A, r, 700, 'left').sum === 60); }
