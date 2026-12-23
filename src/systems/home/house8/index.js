@@ -13,7 +13,7 @@ import { EYE as EYE8 } from '../walker.js';
 import { ACTIONS } from '../../../core/input.js';
 import { createInteriorView, segBoxBlock } from '../../../shared/interior_cam.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
-import { INSIDE, mountInside } from '../inside.js';
+import { INSIDE, mountInside, unmountInside } from '../inside.js'; // interior_surf
 
 // שם המקש של פעולה (מהמיפוי של core/input — אחרי החלפת המקשים E/F הטקסטים מתעדכנים מעצמם)
 const keyOf = (a) => { const k = (ACTIONS[a] || [])[0] || ''; return k.startsWith('Key') ? k.slice(3) : k; };
@@ -219,7 +219,7 @@ export function createHouse8(env) {
     const s = layout.main;
     const t0 = performance.now();
     I = buildInterior8(s, built.bases[s.b], t);
-    // r4-gfx-inside2: חומר הפנים המשותף (interior_surf) והאור האפוי של הבנייה הזו; טבעת עדינה לכל פעולה — בקומה של ההולך
+    // interior_surf: חומר הפנים המשותף (interior_surf) והאור האפוי של הבנייה הזו; טבעת עדינה לכל פעולה — בקומה של ההולך
     const IN = INSIDE();
     mountInside(I.bake, group, I.ceil);
     inner = new THREE.Group(); inner.name = 'house8-interior';
@@ -247,7 +247,7 @@ export function createHouse8(env) {
   function unmountInterior() {
     if (inner) { group.remove(inner); inner.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     for (const q of marks || []) if (q) { group.remove(q.mesh); q.dispose(); }
-    marks = null; if (I) I.bake.dispose();
+    marks = null; unmountInside(); // interior_surf
     inner = null; I = null; walker = null;
   }
   function enter() {
@@ -548,7 +548,7 @@ export function createHouse8(env) {
         wst.x = st.x; wst.z = st.z; wst.y = st.climb ? st.h : st.eyeY - EYE8; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
         wst.speed = st.climb ? 1.3 : st.speed; wst.run = st.speed > 2.5 ? 1 : 0;
         if (view) view.frame(wst, real || 1 / 60);
-        showFloors(st);
+        showFloors(st); // interior_surf
         if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
         return;
       }

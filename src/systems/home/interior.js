@@ -6,7 +6,7 @@
 // מחזיר גם את נתוני ההליכה: קטעי קיר להתנגשות, רהיטים, משטחים.
 import { K, pointIn } from './geom.js';
 import { createBake } from '../../shared/interior_surf.js';
-import { createInside, bakeFloors, S as SK } from './inside.js';
+import { createInside, bakeFloors, bakeData, S as SK } from './inside.js';
 import * as Pr from './props.js';
 import { LEVEL, WALL_H } from './plan.js';
 import { addFurniture } from './furniture.js';
@@ -139,7 +139,7 @@ export function buildInterior(plan) {
   Bk.box((S.xLeft + S.xRight) / 2, (S.zN + S.zS) / 2, (S.xRight - S.xLeft) / 2, (S.zS - S.zN) / 2, { k: 0.5, soft: 0.4, f: 0 });
 
   return {
-    tris: B.tris, main: B.build(), glass: B.buildGlass(), bake: Bk.build(),
+    tris: B.tris, main: B.build(), glass: B.buildGlass(), bake: bakeData(Bk),
     colliders, boxes, lamps,
   };
 }

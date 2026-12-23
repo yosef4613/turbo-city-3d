@@ -5,7 +5,7 @@
 // מדרגות, וכל הריהוט של המחולל (plan8.js), ומה שעל הקירות. מחזיר גם את מה שההליכה צריכה: משטחים, קירות (קטעים), רהיטים (מלבנים) ונקודות הפעולה.
 import { K } from '../geom.js';
 import { createBake } from '../../../shared/interior_surf.js';
-import { createInside, bakeFloors, S, hex, mul, mix } from '../inside.js';
+import { createInside, bakeFloors, bakeData, S, hex, mul, mix } from '../inside.js';
 import { gen, WT, label, EXT_IN } from './plan8.js';
 import { placeItem, kitchenStyle } from './furniture8.js';
 import { sidesOf, spans, cover, trim, onWall } from './rooms8.js';
@@ -45,7 +45,7 @@ export function buildInterior8(site, hb, t) {
       const [ax, az] = toL(r.x0, r.y0), [bx, bz] = toL(r.x1, r.y1), out = rect(r), poly = [[ax, az], [bx, az], [bx, bz], [ax, bz]];
       const holes = inR(hole, r) ? [holePoly(hole)] : [], tile = TILE_ROOMS.has(r.t);
       const kind = out ? K.tile : kidsRoom(r) ? S.planks : tile ? (rich ? K.marble : K.tile) : P.marble ? K.marble : P.plank ? S.planks : t >= 5 ? K.marble : K.tile;
-      const col = out ? 0xd9cdb4 : kidsRoom(r) ? 0xc79a62 : tile ? hex(P.tile) : hex(P.floor);
+      const col = out ? 0xd9cdb4 : kidsRoom(r) ? 0xc79a62 : mul(hex(tile ? P.tile : P.floor), kind === K.marble ? 0.88 : 0.96);
       B.flat(poly, y0 + 0.012, col, kind, true, holes);
       if (rich && !out && !kidsRoom(r) && r.x1 - r.x0 > 3) inlay(B, ax, az, bx, bz, y0 + 0.0155, r, t, hole && inR(hole, r), P); // פס שיש/עץ כהה מסביב לחדר
       roomFloors.push({ poly, holes, out, t: r.t });
@@ -126,7 +126,7 @@ export function buildInterior8(site, hb, t) {
   // הכניסה: נקודת העמידה מבפנים מול הדלת
   const [ix, iz] = toL(site.doorX, site.D - 0.75);
   const fl = flights.map((q) => { const [ax, az] = toL(q.x0, q.y0), [bx, bz] = toL(q.x1, q.y1); return { f: q.f, x0: ax, z0: az, x1: bx, z1: bz, up: q.up, y0: hb + q.f * fh, rise: fh }; });
-  return { meshes, bake: Bk.build(), ceil: fh - 0.16, tris, floors, flights: fl, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb };
+  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb };
 }
 const floorsY = (hb, fh, nf) => Array.from({ length: nf }, (_, f) => hb + f * fh);
 
@@ -145,7 +145,7 @@ function wallStyle(r, t, P, kids) {
   if (r.t === 'dining') { o.accent = 'N'; o.accentC = mix(acc, 0xf2e8d6, t >= 7 ? 0.72 : 0.62); if (t >= 4) dado(t >= 5 ? white : mul(wood, 1.15), t >= 5 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 5 ? white : wood, gold ? K.metal : t >= 5 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 5 ? 0xe6dfd0 : wood); return o; }
   if (r.t === 'library' || r.t === 'office') { if (t >= 3) dado(mul(wood, t >= 7 ? 1.5 : 1.15), K.wood, gold ? Pr.GOLD : wood, gold ? K.metal : K.wood, gold ? Pr.GOLD : mul(wood, 0.8), 1.0); o.c = mix(wall, 0x5a6a4a, 0.18); return o; }
   if (r.t === 'entry' || r.t === 'hall') { if (t >= 2) dado(t >= 7 ? 0xf0e6d2 : t >= 4 ? white : mul(wood, 1.2), t >= 7 ? K.marble : t >= 4 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 4 ? white : wood, gold ? K.metal : t >= 4 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 4 ? 0xe6dfd0 : wood, 0.95); if (t >= 7) o.frames = true; return o; }
-  if (r.t === 'game' || r.t === 'gym' || r.t === 'hobby') { o.accent = 'N'; o.accentC = r.t === 'gym' ? 0x5f8f9a : r.t === 'hobby' ? 0xc98f4a : mix(acc, 0x2f5a6a, 0.6); return o; }
+  if (r.t === 'game' || r.t === 'gym' || r.t === 'hobby') { o.accent = 'N'; o.accentC = r.t === 'gym' ? 0x5f8f9a : r.t === 'hobby' ? 0xc98f4a : t >= 6 ? mix(fab, 0x8fb0c0, 0.45) : mix(acc, 0x2f5a6a, 0.6); return o; }
   if (r.t === 'trophy' || r.t === 'display') { o.c = mix(fab, 0xf0e6d4, 0.72); if (t >= 5) dado(white, S.paint, gold ? Pr.GOLD : white, gold ? K.metal : S.paint, gold ? Pr.GOLD : 0xe6dfd0, 0.8); return o; }
   return o;
 }
@@ -168,8 +168,8 @@ function doorway(B, gp, toL, y0, yc, { wallC, trimC, trimK, t, metalC, woodC }) 
   const a = gp.v ? toL(gp.x, gp.a) : toL(gp.a, gp.y), b = gp.v ? toL(gp.x, gp.b) : toL(gp.b, gp.y), H = 2.16;
   B.segBox(a[0], a[1], b[0], b[1], y0 + H, yc, WT - 0.008, wallC, K.plaster, { top: true });
   B.at((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, gp.v ? Math.PI / 2 : 0); const W = gp.b - gp.a, c = trimC, k = trimK;
-  for (const s of [-1, 1]) { B.box(0.03, H, WT + 0.02, s * (W / 2 - 0.015), H / 2, 0, c, k, 0, { bottom: true }); for (const q of [-1, 1]) B.box(0.075, H + 0.06, 0.022, s * (W / 2 + 0.032), (H + 0.06) / 2, q * (WT / 2 + 0.012), c, k, 0, { bottom: true, [q > 0 ? 'nz' : 'pz']: true }); }
-  B.box(W - 0.06, 0.03, WT + 0.02, 0, H - 0.015, 0, c, k); for (const q of [-1, 1]) { B.box(W + 0.14, 0.09, 0.026, 0, H + 0.075, q * (WT / 2 + 0.013), c, k, 0, { [q > 0 ? 'nz' : 'pz']: true }); if (t >= 7) B.box(W + 0.2, 0.03, 0.05, 0, H + 0.13, q * (WT / 2 + 0.02), Pr.GOLD, K.metal); }
+  for (const s of [-1, 1]) { B.box(0.03, H, WT + 0.02, s * (W / 2 - 0.015), H / 2, 0, c, k, 0, { bottom: true }); for (const q of [-1, 1]) B.box(0.075, H, 0.022, s * (W / 2 + 0.032), H / 2, q * (WT / 2 + 0.012), c, k, 0, { bottom: true, [q > 0 ? 'nz' : 'pz']: true }); }
+  B.box(W - 0.06, 0.03, WT + 0.02, 0, H - 0.015, 0, c, k); for (const q of [-1, 1]) { B.box(W + 0.15, 0.1, 0.026, 0, H + 0.048, q * (WT / 2 + 0.013), c, k, 0, { [q > 0 ? 'nz' : 'pz']: true }); if (t >= 7) B.box(W + 0.21, 0.03, 0.05, 0, H + 0.11, q * (WT / 2 + 0.02), Pr.GOLD, K.metal); }
   B.at(W / 2 + 0.032, 1.55, WT / 2 + 0.024, 0); B.tilt(0, 0, 0, 0.25, 'z'); B.box(0.018, 0.11, 0.014, 0, 0, 0.007, t >= 6 ? Pr.GOLD : t >= 3 ? 0xd9dde0 : woodC, t >= 3 ? K.metal : K.wood, 0, SN); B.pop(); B.pop();
   B.pop();
 }
@@ -198,7 +198,7 @@ function windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids }) {
       B.pane(w - fw, H - fw, 0, lo + H / 2, Zb, 0.07, 0.13);
       // וילון: מוט, שני צדדים (בחדר רחצה — וילון קצר)
       if (r.t === 'wet' || r.t === 'storage') return;
-      const top = Math.min(hi + 0.16, ih - 0.12), long = tall || ((r.t === 'living' || r.t === 'master' || r.t === 'lounge' || r.t === 'dining') && t >= 3 && !lowItem(X, s, h)), yb = long ? 0.04 : lo - 0.16, cw = Math.min(0.42, w * 0.3), cc = kids ? 0xf0c46a : t >= 7 ? hex(P.fab) : r.t === 'kitchen' ? 0xf4efe2 : mix(hex(t >= 4 ? P.fab : P.acc), 0xf4ead8, t >= 4 ? 0.25 : 0.35);
+      const top = Math.min(hi + 0.16, ih - 0.12), long = tall || ((r.t === 'living' || r.t === 'master' || r.t === 'lounge' || r.t === 'dining') && t >= 3 && !lowItem(X, s, h)), yb = long ? 0.04 : lo - 0.16, cw = Math.min(0.42, w * 0.3), cc = kids ? 0xf0c46a : t >= 7 ? hex(P.fab) : r.t === 'kitchen' ? 0xf4efe2 : mix(hex(t >= 4 ? P.fab : P.acc), 0xf4ead8, t >= 4 ? 0.25 : 0.52);
       const room = Math.min(cw / 2 + 0.05, h.a - s.lo, s.hi - h.b); // לא נכנסים לקיר הסמוך
       for (const q of [-1, 1]) { B.at(q * (w / 2 + Math.max(0, room) - cw / 2 + 0.03), top - 0.02, 0.06, 0); Pr.curtain(B, cw, top - 0.02 - yb, cc, { tie: rich && long, band: rich ? Pr.GOLD : null }); B.pop(); }
       const rl = w / 2 + Math.max(0.02, room); B.rod([-rl, top, 0.08], [rl, top, 0.08], 0.012, rich ? Pr.GOLD : t >= 4 ? metalC : hex(P.wood), rich || t >= 4 ? K.metal : K.wood, 5); for (const q of [-1, 1]) B.ball(0.024, q * rl, top, 0.08, rich ? Pr.GOLD : t >= 4 ? metalC : hex(P.wood), rich || t >= 4 ? K.metal : K.wood, 5, 3);

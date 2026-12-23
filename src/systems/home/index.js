@@ -19,8 +19,8 @@ import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
 import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
 import { createHouse8 } from './house8/index.js';
-import { createActionMarks } from '../../shared/interior_surf.js';
-import { INSIDE, mountInside, insideFrame } from './inside.js';
+import { createActionMarks } from '../../shared/interior_surf.js'; // interior_surf
+import { INSIDE, mountInside, unmountInside, insideFrame } from './inside.js'; // interior_surf
 
 // בית השכן — ה-POI (במקום player_home של פעם; home.json נשאר כמו שהוא)
 const NEIGHBOR_POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
@@ -149,12 +149,11 @@ export default function create() {
       ctx.warn('בניית הפנים נכשלה', e && e.message);
       return false;
     }
-    // r4-gfx-inside2: חומר הפנים המשותף (interior_surf) והאור האפוי
-    mountInside(interiorData.bake, group, WALL_H);
-    inner = new THREE.Mesh(interiorData.main, INSIDE().mat);
+    mountInside(interiorData.bake, group, WALL_H); // interior_surf: האור האפוי; שתי הרשתות — בחומר ובזכוכית של INSIDE
+    inner = new THREE.Mesh(interiorData.main, INSIDE().mat); // interior_surf
     inner.name = 'home-interior';
-    inner.castShadow = false; inner.receiveShadow = false; inner.userData.shadow = false;
-    innerGlass = new THREE.Mesh(interiorData.glass, INSIDE().glass);
+    inner.castShadow = false; inner.receiveShadow = false; inner.userData.shadow = false; // interior_surf
+    innerGlass = new THREE.Mesh(interiorData.glass, INSIDE().glass); // interior_surf
     innerGlass.name = 'home-interior-glass';
     innerGlass.renderOrder = 2;
     innerGlass.userData.shadow = false;
@@ -192,7 +191,7 @@ export default function create() {
     sitT = 0; sitAt = null;
     if (inner) { group.remove(inner); inner.geometry.dispose(); inner = null; }
     if (innerGlass) { group.remove(innerGlass); innerGlass.geometry.dispose(); innerGlass = null; }
-    if (interiorData) interiorData.bake.dispose();
+    unmountInside(); // interior_surf
     interiorData = null; walker = null; stats.interior = 0;
     nearGlass.visible = true;
     HOME_UNIFORMS.uInterior.value = 0;
@@ -462,7 +461,7 @@ export default function create() {
       const pk8 = house8 ? house8.peeking() : null;
       const in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
       HOME_UNIFORMS.uInterior.value = inside || in8 ? 0.95 + 0.45 * nf : 0;
-      if (inside || in8) insideFrame(nf, real || 1 / 60);
+      if (inside || in8) insideFrame(nf, real || 1 / 60); // interior_surf
       if (house8 && !inside) house8.frame(real);
       const cam = call('render', 'camera');
       if (!inside && cam) {

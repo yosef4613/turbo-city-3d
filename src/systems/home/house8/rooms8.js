@@ -7,10 +7,13 @@ const eq = (a, b) => Math.abs(a - b) < 1e-6;
 // צד: { id, r, lo, hi — תחום לאורך הקיר (מטרים במרחב הבניין), inward — הכיוון פנימה, pt(u) → [x, z] על פני הקיר, holes: [{a, b, lo, hi, o?, open?}] }
 export function sidesOf(g, site, f, r) {
   const out = [];
+  // בפינה שהצד הסמוך שלה פתוח (בלי קיר) — פני הקיר ממשיכים עד הגבול
+  const openAt = (id, u) => g.edges.some((e) => e.k === 'open' && (e.a === r || e.b === r) && !!e.v === (id === 'E' || id === 'W') && eq(e.v ? e.x : e.y, id === 'N' ? r.y0 : id === 'S' ? r.y1 : id === 'W' ? r.x0 : r.x1) && u > (e.v ? e.y0 : e.x0) - 0.02 && u < (e.v ? e.y1 : e.x1) + 0.02);
+  const mg = (id, u) => (openAt(id, u) ? 0 : r['m' + id]);
   for (const id of ['N', 'E', 'S', 'W']) {
     const v = id === 'E' || id === 'W', line = id === 'N' ? r.y0 : id === 'S' ? r.y1 : id === 'W' ? r.x0 : r.x1, m = r['m' + id], ext = m > WT;
     const plane = line + (id === 'N' || id === 'W' ? 1 : -1) * (ext ? EXT_IN - 0.006 : WT / 2 + 0.002);
-    const a0 = v ? r.y0 : r.x0, a1 = v ? r.y1 : r.x1, lo = a0 + (v ? r.mN : r.mW), hi = a1 - (v ? r.mS : r.mE), holes = [];
+    const a0 = v ? r.y0 : r.x0, a1 = v ? r.y1 : r.x1, lo = a0 + mg(v ? 'N' : 'W', line), hi = a1 - mg(v ? 'S' : 'E', line), holes = [];
     if (ext) {
       const X = !eq(line, 0) && !eq(line, v ? site.W : site.D); // קיר חיצוני שאינו על קו הבניין (מרפסת הגג בארמון)
       if (X) { if (id === 'S') for (const c of [2.2, 6.2, 10.2]) if (c + 0.75 > a0 && c - 0.75 < a1) holes.push({ a: Math.max(lo, c - 0.75), b: Math.min(hi, c + 0.75), lo: 0, hi: 2.5, o: { kind: 'french' } }); }

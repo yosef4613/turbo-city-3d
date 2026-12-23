@@ -247,13 +247,19 @@ export function INSIDE() {
 // אחרי בנייה: המפה האפויה והמקום של הבית בעולם. הקומות — הרצפה של כל קומה; מהקומה השנייה הסף מוזז כך שהתקרה
 // (15 ס"מ מתחת לרצפה הבאה) שייכת לקומה שלה
 export const bakeFloors = (ys) => ys.map((y, i) => (i ? y + 0.225 : y));
-export function mountInside(bake, group, ceil) {
+// קוד הבנייה טהור (רץ גם ב-Worker): האפייה חוזרת כנתונים פשוטים, והטקסטורה נוצרת כאן, בחיבור
+export function bakeData(Bk) { const b = Bk.build(), im = b.tex.image; return { data: im.data, W: im.width, H: im.height, x0: b.x0, z0: b.z0, SX: b.SX, SZ: b.SZ, nf: b.nf, floors: b.floors }; }
+let TEX = null;
+export function mountInside(b, group, ceil) {
   const { u } = INSIDE();
-  applyBake(u, bake, { ceil });
+  unmountInside();
+  TEX = new THREE.DataTexture(b.data, b.W, b.H, THREE.RGBAFormat); TEX.magFilter = TEX.minFilter = THREE.LinearFilter; TEX.generateMipmaps = false; TEX.needsUpdate = true;
+  applyBake(u, { ...b, tex: TEX }, { ceil });
   group.updateMatrixWorld(true);
   u.uInv.value.copy(group.matrixWorld).invert();
 }
-const DAY = { amb: [0.6, 0.595, 0.585], ambG: [0.4, 0.365, 0.325], lamp: [0.86, 0.72, 0.52] }, NIGHT = { amb: [0.62, 0.53, 0.43], ambG: [0.44, 0.34, 0.25], lamp: [1.12, 0.84, 0.54] };
+export function unmountInside() { if (TEX) { TEX.dispose(); TEX = null; } }
+const DAY = { amb: [0.6, 0.595, 0.585], ambG: [0.4, 0.365, 0.325], lamp: [0.5, 0.43, 0.32] }, NIGHT = { amb: [0.62, 0.53, 0.43], ambG: [0.44, 0.34, 0.25], lamp: [0.92, 0.69, 0.45] };
 export function insideFrame(nf, dt = 0.016) {
   const { u, glass } = INSIDE(), L = (a, b, i) => a[i] + (b[i] - a[i]) * nf;
   u.uDay.value = 1 - nf; u.uTime.value = (u.uTime.value + dt) % 1000;

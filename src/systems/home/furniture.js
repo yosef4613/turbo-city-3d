@@ -138,7 +138,6 @@ function bed(B, w, d, h, o) {
   B.soft(w + 0.05, mTop + 0.045 - (fTop - 0.1), z1 + 0.035 - zD0, 0, fTop - 0.1, (zD0 + z1 + 0.035) / 2, o.duvet ?? C.white, K.fabric, 0.07, 0.03, { flatB: true }); // פוך תפוח
   B.soft(w + 0.055, 0.075, 0.24, 0, mTop + 0.005, zD0 + 0.12, shade(acc, 1.06), K.fabric, 0.03, 0, { flatB: true }); // קיפול הפוך
   B.soft(w + 0.075, 0.2, 0.5, 0, mTop - 0.135, z1 + 0.045 - 0.25, acc, K.fabric, 0.04, 0.012, { flatB: true }); // שמיכה בקצה
-  for (const q of [0.12, 0.38]) fbox(B, w + 0.078, 0.022, 0.03, 0, mTop + 0.045, z1 - q, shade(acc, 0.72), K.fabric, S_B);
   // כריות: שתי שכבות נשענות, וכרית נוי
   const n = w >= 1.2 ? 2 : 1, pw = Math.min(0.66, (w - 0.14) / n - 0.03);
   for (let i = 0; i < n; i++) {
