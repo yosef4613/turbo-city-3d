@@ -67,6 +67,9 @@ const put = (K, p, fn) => K.at(p.x, p.z, p.side === 'l' ? -Math.PI / 2 : p.side 
 
 /** אחרי build של החדר: מה שהשדרוג מוסיף */
 export function extras(K, o, level, def) {
+  // העובד ששכר השחקן מסדר סחורה כבר ברמה 0; ברמות הגבוהות הוא אחד משני העובדים
+  const spot = (act, near, yaw) => { const e = place(K, 0.7, 0.7, def, { near, sides: ['m'], gap: 0.12 }) || place(K, 0.7, 0.7, def, { near, gap: 0 }); if (e) K.person((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, { yaw, kind: 'worker', act }); };
+  if (o.hired) spot('stock', K.D - 4.4, Math.PI / 2);
   if (!level) return;
   if (def.upgrade) def.upgrade(K, o, level);
   if (def.extras === false) return;
@@ -104,7 +107,6 @@ export function extras(K, o, level, def) {
     const q = place(K, 1.7, 0.9, def, { near: 2.2, sides: ['l', 'r'] }); if (q) put(K, q, () => { const b = q.side === 'm' ? 0.45 : 0; K.at(0, b - 0.45, 0, () => K.sofa(1.5, '#31443f')); K.solid(-0.85, b - 0.9, 0.85, b, 0.8); });
   }
   // ---- עובדים: אחד מסדר סחורה (רמה 1), ועוד אחד שמציע ללקוחות (רמה 2)
-  const spot = (act, near, yaw) => { const e = place(K, 0.7, 0.7, def, { near, sides: ['m'], gap: 0.12 }) || place(K, 0.7, 0.7, def, { near, gap: 0 }); if (e) K.person((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, { yaw, kind: 'worker', act }); };
   spot('stock', D - 3.4, -Math.PI / 2); if (level > 1) spot('chat', 3.6, 0.5);
 }
 const KINDS = { bakery: 'bread', grocery: 'cereal', fish: 'cans', cafe: 'pastry', restaurant: 'jars', icecream: 'candy', cellar: 'wine0', books: 'books1', clothes: 'parcels', tools: 'cans', pharmacy: 'jars', toys: 'candy' };
