@@ -5,6 +5,7 @@
 import { HANDLERS, requirement, fmtTime } from './steps.js';
 import { realEnd, realState } from './actions/real.js';
 import { dockPose } from './dock.js';
+import { ambientTick, ambientReset } from './actions/stage.js'; // התפאורה של פרקים 5–6
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse } from './routes.js';
@@ -389,6 +390,8 @@ export function createEngine(ctx, story, acts) {
     isWater: (x, z) => env().isWater(x, z),
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     nf: (n) => nfmt.format(n),
+    tod: () => ctx.clock.tod, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
+    setFlag: (name, v) => setFlag(name, v), flag: (name) => flags[name],
   };
   // ---------- צמיחת המוסך (מכונה 28: data/garage/growth.json, האירוע growth:stage) ----------
   function growthStage() {
@@ -1021,6 +1024,8 @@ export function createEngine(ctx, story, acts) {
     }
   }
 
+  // מצב הסיפור לתפאורה של פרקים 5–6 (near — כבר בסוף פרק 4: הקוד נטען מראש)
+  const ambInfo = { get active() { return M ? { id: M.id, index: M.index, step: M.step ? M.step.id : null } : null; }, done: (id) => done.has(id), flag: (n) => flags[n], get near() { return done.has('m19') || (!!M && M.id >= 'm20' && M.id <= 'm30'); } };
   // ---------- צעד ----------
   function update(dt, gPressed) {
     const t0 = performance.now();
@@ -1038,6 +1043,7 @@ export function createEngine(ctx, story, acts) {
       tickMission(dt);
     }
     side.tick(dt, p);
+    ambientTick(E, dt, ambInfo);
     crewSafe(() => crew.tick(dt, p));
     npcTick();
     retryTick(p);
@@ -1300,6 +1306,7 @@ export function createEngine(ctx, story, acts) {
   }
   function load(s) {
     if (!s) return;
+    ambientReset();
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
     npcStop();
