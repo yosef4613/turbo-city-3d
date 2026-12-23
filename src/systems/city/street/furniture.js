@@ -305,7 +305,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // ---------- 4. הרחבות ----------
   const PZ = { pass: true, gap: 0.3 };
   for (const a of plazas) {
-    if (a.id === 'skytower_plaza') continue; // האגם והמזרקות — עיצוב משלו (skytower/)
+    if (a.id === 'skytower_plaza' || a.id === 'synagogue_plaza') continue; // עיצוב משלהן: האגם והמזרקות (skytower/), רחבת בית הכנסת — בלי דוכנים ובתי קפה (synagogue/)
     const cx = a.poly.reduce((s, p) => s + p[0], 0) / a.poly.length, cz = a.poly.reduce((s, p) => s + p[1], 0) / a.poly.length;
     const ax = a.poly[1][0] - a.poly[0][0], az = a.poly[1][1] - a.poly[0][1], al = Math.hypot(ax, az) || 1, ux = ax / al, uz = az / al, vx = -uz, vz = ux;
     const poi = (world.poi || []).find((p) => p.id === a.id);

@@ -386,7 +386,7 @@ if (needBrowser) {
         return out;
       }, { st: acts[1], pg: pages[0] });
       ok('קפיצה: activity:stunt + פרס', r2.stunt === 1 && r2.stuntEv.length === 1 && r2.stuntPay === acts[1].reward, `${r2.stunt} ₪${r2.stuntPay} ${JSON.stringify(r2.dbg)}`);
-      ok('דף יומן נאסף: activity:collected {count:1, total:40}', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 40, JSON.stringify(r2.pageEv));
+      ok('דף יומן נאסף: activity:collected {count:1, total:35} (5 דפים נפתחים רק אחרי m25)', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 35, JSON.stringify(r2.pageEv));
       const se = await sysErrors(page);
       ok('צד: אין שגיאות', !se.length && !errors.length, se.concat(errors).slice(0, 3).join(' | '));
       await page.close();
@@ -518,7 +518,7 @@ if (needBrowser) {
       const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
       const cases = [
         { id: 'm01', from: 1, char: 'zeev', at: null },
-        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', intro: true },
+        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', dz: -6 }, // מהרחוב — 6 מ' פנימה זה כבר בתוך הקיר
         { id: 'm06', from: 2, char: 'shuki', at: { x: 960, z: 2227 } }, // השיחה עם שוקי — m06.s3
         { id: 'm07', from: 1, char: 'menashe', at: 'old_town_market' }, // מנשה (יש לו מראה) פותח את השיחה
       ];
@@ -529,7 +529,7 @@ if (needBrowser) {
         for (const c of cases) {
           const r = { id: c.id };
           const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
-          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
+          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + (c.dz || 6), 0); T.step(30); }
           const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
           M.start(c.id, { force: true, from: c.from });
           let seen = false, talking = false, faces = null, steps = 0, inList = 0, dist = 0;
@@ -542,7 +542,8 @@ if (needBrowser) {
               if (g.talking) talking = true;
               if (g.talking) { const pn = P.position(); dist = Math.max(dist, Math.hypot(pn.x - g.x, pn.z - g.z)); } // מיוסף עכשיו — הוא ניגש אליה
               // פונה למי שמדברים איתו: יוסף, או דמות אחרת בסצנה (m07: מנשה ושמואל)
-              if (g.talking) faces = [P.position(), ...N.list().filter((id) => id !== c.char).map((id) => N.get(id)).filter((q) => q && Math.hypot(q.x - g.x, q.z - g.z) < 6)].some((p) => { const d = Math.atan2(p.x - g.x, -(p.z - g.z)) - g.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.8; });
+              // מי שיושב (מנשה בכיסא הגלגלים) מפנה רק את הראש — הגוף נשאר עם הכיסא
+              if (g.talking && g.state !== 'sit') faces = [P.position(), ...N.list().filter((id) => id !== c.char).map((id) => N.get(id)).filter((q) => q && Math.hypot(q.x - g.x, q.z - g.z) < 6)].some((p) => { const d = Math.atan2(p.x - g.x, -(p.z - g.z)) - g.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.8; });
             }
             const a = M.active();
             if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); T.step(3); } // ניגשים אל הדמות

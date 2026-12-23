@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export const MAT_CLOTH = 0, MAT_SKIN = 1, MAT_GLOSS = 2;
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const gauss = (x, s) => { const q = (x * x) / (s * s); return q > 40 ? 0 : Math.exp(-q); }; // מעבר ל-40: פחות מ-1e-17
+export const gauss = (x, s) => Math.exp(-(x * x) / (s * s));
 export const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 export const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 export const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -64,23 +64,12 @@ export class Builder {
   }
 }
 
-// איחוד משקלים לפי עצם, 4 הגדולים, סכום 1. בלי Map ובלי sort (רץ לכל קודקוד): הרשימות קצרות, והסדר יציב כמו קודם
-const WB = new Int32Array(32), WV = new Float64Array(32);
 export function normW(list) {
-  let n = 0;
-  for (let i = 0; i < list.length; i++) {
-    const b = list[i][0], w = list[i][1];
-    if (!(w > 1e-4)) continue;
-    let j = 0; while (j < n && WB[j] !== b) j++;
-    if (j < n) WV[j] += w; else if (n < 32) { WB[n] = b; WV[n] = w; n++; }
-  }
-  for (let i = 1; i < n; i++) { const b = WB[i], w = WV[i]; let j = i - 1; while (j >= 0 && WV[j] < w) { WB[j + 1] = WB[j]; WV[j + 1] = WV[j]; j--; } WB[j + 1] = b; WV[j + 1] = w; }
-  if (n > 4) n = 4;
-  let s = 0; for (let i = 0; i < n; i++) s += WV[i];
-  s = s || 1;
-  const out = new Array(n);
-  for (let i = 0; i < n; i++) out[i] = [WB[i], WV[i] / s];
-  return out;
+  const m = new Map();
+  for (const [b, w] of list) if (w > 1e-4) m.set(b, (m.get(b) || 0) + w);
+  const arr = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const s = arr.reduce((a, e) => a + e[1], 0) || 1;
+  return arr.map(([b, w]) => [b, w / s]);
 }
 
 // נורמלים חלקים — כולל קודקודים כפולים באותו מקום (גבולות צבע) שמקבלים נורמל משותף
@@ -91,22 +80,19 @@ export function computeNormals(p, idx) {
     const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
     const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    n[a] += nx; n[a + 1] += ny; n[a + 2] += nz; n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; n[c] += nx; n[c + 1] += ny; n[c + 2] += nz;
+    for (const q of [a, b, c]) { n[q] += nx; n[q + 1] += ny; n[q + 2] += nz; }
   }
-  // קודקודים באותו מקום (עד 0.05 מ"מ) — טבלת גיבוב על מספרים שלמים (במקום מחרוזת לכל קודקוד)
-  const N = p.length / 3;
-  let size = 16; while (size < N * 2) size *= 2;
-  const mask = size - 1, head = new Int32Array(size).fill(-1), rep = new Int32Array(N), S = new Float64Array(N * 3), K3 = new Int32Array(N * 3);
-  for (let v = 0; v < N; v++) {
-    const q = v * 3, x = Math.round(p[q] * 2e4), y = Math.round(p[q + 1] * 2e4), z = Math.round(p[q + 2] * 2e4);
-    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & mask;
-    for (;;) { const r = head[h]; if (r < 0) { head[h] = v; rep[v] = v; K3[q] = x; K3[q + 1] = y; K3[q + 2] = z; break; } if (K3[r * 3] === x && K3[r * 3 + 1] === y && K3[r * 3 + 2] === z) { rep[v] = r; break; } h = (h + 1) & mask; }
-    const r = rep[v] * 3;
-    S[r] += n[q]; S[r + 1] += n[q + 1]; S[r + 2] += n[q + 2];
+  const key = (q) => `${Math.round(p[q] * 2e4)},${Math.round(p[q + 1] * 2e4)},${Math.round(p[q + 2] * 2e4)}`;
+  const acc = new Map();
+  for (let q = 0; q < p.length; q += 3) {
+    const k = key(q);
+    const s = acc.get(k);
+    if (s) { s[0] += n[q]; s[1] += n[q + 1]; s[2] += n[q + 2]; } else acc.set(k, [n[q], n[q + 1], n[q + 2]]);
   }
-  for (let v = 0; v < N; v++) {
-    const q = v * 3, r = rep[v] * 3, l = Math.hypot(S[r], S[r + 1], S[r + 2]) || 1;
-    n[q] = S[r] / l; n[q + 1] = S[r + 1] / l; n[q + 2] = S[r + 2] / l;
+  for (let q = 0; q < p.length; q += 3) {
+    const s = acc.get(key(q));
+    const l = Math.hypot(s[0], s[1], s[2]) || 1;
+    n[q] = s[0] / l; n[q + 1] = s[1] / l; n[q + 2] = s[2] / l;
   }
   return n;
 }

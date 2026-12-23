@@ -21,7 +21,7 @@ const noise3 = createNoise3D(mulberry(7310));
 const col = (hex) => new THREE.Color(hex);
 
 // ---------- אטלס העלים (קנבס, 1024×512; 4×2 תאים) ----------
-// 0 עלים רחבים · 1 מחטים · 2 כף דקל · 3 אטום (חצי עליון: מרקם עלים מלא לליבת הצמרת; חצי תחתון: לבן — גזעים, סלעים, עץ)
+// 0 עלים רחבים · 1 מחטים · 2 כף דקל · 3 אטום (חצי עליון: מרקם עלים מלא לליבת הצמרת; חצי תחתון: לבן — גזעים, סלעים, עץ; בפינה שלו פרח בודד)
 // 4 עלים קטנים ומאורכים (זית) · 5 שרשרות תלויות (אקליפטוס) · 6 פרחים · 7 גבעולים מהקרקע (עשב, שיבולים, ירק)
 // R = בהירות העלה, G = כיסוי (alpha). רקע שחור אטום — בלי בעיות premultiply במיפמפים.
 export const ATLAS_COLS = 4, ATLAS_ROWS = 2;
@@ -30,6 +30,8 @@ export const CELL = { BROAD: 0, NEEDLE: 1, PALM: 2, SOLID: 3, SMALL: 4, HANG: 5,
 export const cellUV = (k, u, v) => ({ x: ((k % ATLAS_COLS) + u) / ATLAS_COLS, y: 1 - (Math.floor(k / ATLAS_COLS) + 1 - v) / ATLAS_ROWS });
 const OP = cellUV(CELL.SOLID, 0.5, 0.2);
 export const UV_OPAQUE = [OP.x, OP.y];
+// פרח בודד (4 פינות נגד כיוון השעון)
+export const UV_BLOOM = [cellUV(CELL.SOLID, 0.765, 0.015), cellUV(CELL.SOLID, 0.985, 0.015), cellUV(CELL.SOLID, 0.985, 0.235), cellUV(CELL.SOLID, 0.765, 0.235)];
 export function createLeafAtlas() {
   let cv = null;
   const W = 1024, H = 512, C = 256;
@@ -95,6 +97,10 @@ export function createLeafAtlas() {
     g.fillStyle = fill(120); g.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 620; i++) leaf(rnd() * 256, rnd() * 122, rnd() * 6.28, 14 + rnd() * 9, 5 + rnd() * 2.5, 105 + rnd() * 120);
     g.fillStyle = '#fff'; g.fillRect(0, 128, 256, 128);
+    // הפינה הימנית התחתונה (64×64): פרח בודד — UV_BLOOM
+    g.fillStyle = 'rgb(200,0,0)'; g.fillRect(188, 188, 68, 68);
+    for (let k = 0; k < 7; k++) { const b = (k / 7) * 6.283; g.save(); g.translate(224, 224); g.rotate(b); g.fillStyle = fill(k % 2 ? 250 : 215); g.beginPath(); g.ellipse(17, 0, 13, 8, 0, 0, 6.3); g.fill(); g.restore(); }
+    g.fillStyle = fill(95); g.beginPath(); g.arc(224, 224, 7, 0, 6.3); g.fill();
   });
   // אקליפטוס — שרשרות עלים מוארכים שתלויות כלפי מטה
   cell(CELL.HANG, () => {
@@ -393,7 +399,7 @@ function palm(lod) {
 function plane(lod) { // דולב — עץ שדרה גבוה: גזע בהיר מנומר, צמרת סגלגלה מכמה "קומות"
   const pale = col('#CFC5AA'), brown = col('#8C8066');
   return clumpTree(lod, {
-    H: 5.2, y0: 3.7, y1: 12.4, R: 4.5, crown: [0.1, 7.9, 0], crownR: [3.9, 4.6, 3.9], leaf: '#4F8A33', tip: '#A3CB57', cell: CELL.BROAD, dark: 0.45, n: 11, size: 1.62, bark: '#8F8670',
+    H: 5.2, y0: 3.7, y1: 12.4, R: 4.5, crown: [0.1, 7.9, 0], crownR: [3.9, 4.6, 3.9], leaf: '#4F8A33', tip: '#8DB24C', cell: CELL.BROAD, dark: 0.45, n: 11, size: 1.62, bark: '#8F8670',
     barkFn: (p) => (noise3(p.x * 2.4, p.y * 1.5, p.z * 2.4) > 0.05 ? pale : brown).clone().multiplyScalar((0.7 + 0.3 * clamp01(p.y)) * (1 - 0.35 * clamp01((p.y - 3.6) / 2))),
     trunks: [{ pts: [[0, -0.3, 0], [0.08, 2.4, 0.05], [0.18, 4.6, 0], [0.1, 7.2, 0]], r: 0.29, taper: 0.6 }],
     clumps: [
@@ -406,7 +412,7 @@ function plane(lod) { // דולב — עץ שדרה גבוה: גזע בהיר מ
 }
 function oak(lod) { // אלון — רחב מגובהו, גזע עבה ונמוך, צמרת כיפתית כבדה ולא סימטרית
   return clumpTree(lod, {
-    H: 3.4, y0: 1.9, y1: 8.4, R: 5.0, crown: [0, 4.9, 0], crownR: [4.8, 3.3, 4.6], leaf: '#3F6B2A', tip: '#86A84A', cell: CELL.BROAD, dark: 0.43, n: 10, size: 1.6, bark: '#94826A', branchR: 0.17, seed: 3,
+    H: 3.4, y0: 1.9, y1: 8.4, R: 5.0, crown: [0, 4.9, 0], crownR: [4.8, 3.3, 4.6], leaf: '#3F6B2A', tip: '#789843', cell: CELL.BROAD, dark: 0.43, n: 10, size: 1.6, bark: '#94826A', branchR: 0.17, seed: 3,
     trunks: [{ pts: [[0, -0.3, 0], [-0.15, 1.1, 0.1], [0.05, 2.3, 0], [0.1, 4.2, 0]], r: 0.44, taper: 0.55, flare: 0.65 }],
     clumps: [
       { c: [0.1, 6.9, 0.1], s: [2.5, 1.5, 2.4] },
@@ -432,7 +438,7 @@ function olive(lod) { // זית — גזע מפותל ומפוצל, צמרת כ�
 }
 function pine(lod) { // אורן הצנובר — גזע גבוה אדמדם, ענפים שנפתחים כמו מטרייה, צמרת שטוחה בכמה מדפים
   return clumpTree(lod, {
-    H: 8.0, y0: 6.9, y1: 11.4, R: 5.4, crown: [0.8, 8.4, 0], crownR: [4.9, 2.6, 4.8], leaf: '#34602F', tip: '#7FA544', cell: CELL.NEEDLE, dark: 0.45, n: 10, size: 1.95, upBias: 1.0, bark: '#B98058', branchR: 0.13, stripe: 5, seed: 11, upN: 0.7,
+    H: 8.0, y0: 6.9, y1: 11.4, R: 5.4, crown: [0.8, 8.4, 0], crownR: [4.9, 2.6, 4.8], leaf: '#34602F', tip: '#72953E', cell: CELL.NEEDLE, dark: 0.45, n: 10, size: 1.95, upBias: 1.0, bark: '#B98058', branchR: 0.13, stripe: 5, seed: 11, upN: 0.7,
     trunks: [{ pts: [[0, -0.3, 0], [0.12, 2.6, 0], [0.55, 5.4, 0.1], [0.85, 8.6, 0]], r: 0.33, taper: 0.5, segs: 5 }],
     clumps: [
       { c: [0.8, 10.2, 0], s: [2.6, 0.95, 2.5] },
@@ -444,7 +450,7 @@ function pine(lod) { // אורן הצנובר — גזע גבוה אדמדם, ע
 }
 function ficus(lod) { // פיקוס השדרות — רחב, צפוף וכהה־מבריק, כמה גזעים שזורים ושורשי אוויר; שפת הצמרת נמוכה וישרה
   return clumpTree(lod, {
-    H: 3.6, y0: 2.7, y1: 9.2, R: 4.7, crown: [0, 5.4, 0], crownR: [4.5, 3.7, 4.5], leaf: '#2E6330', tip: '#7DB04A', cell: CELL.BROAD, dark: 0.39, n: 10, size: 1.5, bark: '#A0978A', branchR: 0.16, seed: 17,
+    H: 3.6, y0: 2.7, y1: 9.2, R: 4.7, crown: [0, 5.4, 0], crownR: [4.5, 3.7, 4.5], leaf: '#2E6330', tip: '#6F9E43', cell: CELL.BROAD, dark: 0.39, n: 10, size: 1.5, bark: '#A0978A', branchR: 0.16, seed: 17,
     trunks: [
       { pts: [[0, -0.3, 0], [0.1, 1.4, 0], [-0.05, 2.6, 0.1], [0, 4.4, 0]], r: 0.42, taper: 0.45, flare: 0.8 },
       { pts: [[0.42, -0.3, 0.3], [0.3, 1.4, 0.2], [0.9, 3.6, 0.6]], r: 0.17, taper: 0.3, flare: 0.3, sides: 4, segs: 3 }, { pts: [[-0.45, -0.3, -0.22], [-0.28, 1.5, -0.16], [-1.0, 3.6, -0.5]], r: 0.18, taper: 0.3, flare: 0.3, sides: 4, segs: 3 },
@@ -460,7 +466,7 @@ function ficus(lod) { // פיקוס השדרות — רחב, צפוף וכהה־
 function eucalyptus(lod) { // אקליפטוס — גבוה ודק, גזע לבנבן חלק, צרורות עלים תלויים עם אוויר ביניהם
   const pale = col('#DDD5C4'), strip = col('#A98F72');
   return clumpTree(lod, {
-    H: 11, y0: 4.6, y1: 15.2, R: 4.2, crown: [0.4, 9.8, 0], crownR: [3.7, 5.6, 3.7], leaf: '#55794A', tip: '#A9BE78', cell: CELL.HANG, dark: 0.49, n: 14, size: 1.8, core: false, bark: '#CFC6B4', branchR: 0.11, hang: true, seed: 23,
+    H: 11, y0: 4.6, y1: 15.2, R: 4.2, crown: [0.4, 9.8, 0], crownR: [3.7, 5.6, 3.7], leaf: '#55794A', tip: '#9AAD6E', cell: CELL.HANG, dark: 0.49, n: 14, size: 1.8, core: false, bark: '#CFC6B4', branchR: 0.11, hang: true, seed: 23,
     barkFn: (p) => (noise3(p.x * 2, p.y * 0.7, p.z * 2) > 0.28 ? strip : pale).clone().multiplyScalar(0.68 + 0.32 * clamp01(p.y / 1.4)),
     trunks: [{ pts: [[0, -0.3, 0], [-0.1, 3.4, 0.1], [0.35, 7.6, 0], [0.5, 12.6, 0.1]], r: 0.34, taper: 0.7, segs: 6 }],
     clumps: [
