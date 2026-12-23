@@ -194,7 +194,7 @@ export function createInside({ env, ctx, shops }) {
   function sit(tag) { const st = T.walker.st, free = T.C.K.spots.filter((s) => s.kind === 'sit' && (!tag || s.tag === tag) && !T.crowd.people.some((p) => p.spot && Math.hypot(p.spot.x - s.x, p.spot.z - s.z) < 0.1)).sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0]; if (!free) return false; T.walker.place(free.x, free.z, free.yaw); T.walker.sit(true); return true; }
   const ACTS = {
     balance: () => ({ label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${call('economy', 'money') || 0}`, 'coin') }),
-    deals: () => ({ label: 'עסקים למכירה בעיר', run: () => call('ui', 'openPhone', 'business') }),
+    deals: () => ({ label: 'נכסים למכירה בעיר', run: () => call('ui', 'openPhone', 'business') }),
     repair: () => ({ label: 'לתקן את הרכב שבחוץ', run: () => { const r = call('economy', 'repair'); toast(r ? 'הרכב תוקן — כמו חדש!' : 'הרכב תקין, או שאין מספיק כסף', 'wrench'); } }),
     taxi: () => ({ label: 'לבדוק עבודות נהג', run: () => call('ui', 'openPhone', 'jobs') }),
     night: () => ({ label: 'חדר ללילה · ₪120', run: () => { if (call('economy', 'spend', 120, 'hotel:night')) { const h = tod(); skip((h < 7 ? 7 - h : 31 - h) * 60, 'בוקר טוב! ישנת מצוין במלון'); } else toast('אין מספיק כסף — חדר עולה ₪120', 'coin'); } }),
@@ -219,7 +219,7 @@ export function createInside({ env, ctx, shops }) {
     for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     if (n > 1) opts.push({ label: 'עוד…', run: () => open(shopMenu(E, name, d, (page + 1) % n)) });
     for (const a of E.do || []) if (opts.length < 8) opts.push(ACTS[a]());
-    if (d.biz && opts.length < 8) opts.push({ label: 'העסק עצמו — לקנות או לנהל', run: () => call('ui', 'openPhone', 'business') });
+    if (d.biz && opts.length < 8) opts.push({ label: 'העסק עצמו — לקנות או לנהל', run: () => call('ui', 'openPhone', 'bizinfo', { id: d.biz, title: name }) });
     return { title: name, opts };
   }
   function open(m) { menu = { id: 'inside:' + Math.random().toString(36).slice(2, 8), ...m }; call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); }
