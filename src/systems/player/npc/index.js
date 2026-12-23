@@ -747,10 +747,12 @@ export function createNpc(ctx) {
     spawn: (id, pose) => spawn(id, pose || {}),
     despawn,
     scene: (id, opts) => scene(id, opts || {}),
-    talk(id, on) {
+    // text, sec — השורה שנאמרת: הפה והידיים לפי המילים (בלי — תנועת דיבור כללית)
+    talk(id, on, text, sec) {
       const n = npcs.get(id);
       if (!n) return false;
       talk(n, on);
+      if (on && text && n.anim.say) n.anim.say(text, sec);
       return true;
     },
     lookAt(id, x, y, z) {

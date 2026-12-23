@@ -908,7 +908,7 @@ export function createScenes(host) {
       const P = api('player');
       if (typeof P.speak === 'function') { try { P.speak(on && S.line ? S.line.text : null, on ? S.dur : 0); } catch { /* */ } } else yosefAct(on ? 'talk' : null);
     }
-    else { const a = visibleActor(w); if (a && a.exists) api('npc').talk(w, on); }
+    else { const a = visibleActor(w); if (a && a.exists) api('npc').talk(w, on, on && S.line ? S.line.text : null, S.dur); }
   }
   function next() {
     talk(false);
