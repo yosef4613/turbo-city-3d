@@ -410,7 +410,7 @@ export function createNpc(ctx) {
       if (v) { const sp = V().spec(v.type) || { len: 5, w: 2 }; out.push({ x: v.x, z: v.z, r: Math.max(sp.len || 5, sp.w || 2) / 2 + 0.3 }); }
       return out;
     },
-    nameOf: (c) => names.get(c) || c,
+    nameOf: (c) => names.get(c) || (looks[c] && looks[c].name) || c, // looks — גם דמויות של סיפורי צד, שנוספות אחרי הטעינה
   });
 
   // ---------- הבמה (w68-scene, missions/scenes.js) ----------
@@ -795,6 +795,14 @@ export function createNpc(ctx) {
         n.grip.add(obj); n.held = obj;
       }
       n.anim.hold(!!obj);
+      return true;
+    },
+    // חפץ על הראש (קסדה, כובע): מצויר בלבד, של מי שהעביר. null — מורידים
+    wear(id, obj) {
+      const n = npcs.get(id), head = n && n.b.bones && n.b.bones.head;
+      if (!head) return false;
+      if (n.worn) { n.worn.removeFromParent(); n.worn = null; }
+      if (obj) { head.add(obj); n.worn = obj; }
       return true;
     },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים

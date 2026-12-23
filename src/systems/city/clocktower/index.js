@@ -234,7 +234,10 @@ export function withClocktower(lm, { env, ctx }) {
   }
   let pl = null;
   const playerPos = () => { try { pl = pl || ctx.api('player'); return pl.positionInto ? pl.positionInto(S.pos) : pl.position(); } catch { return null; } };
-  try { ctx.on('clock:hour', chime); } catch { /* */ }
+  // האיחור של השעון בדקות (סיפור הצד "השעון שמאחר", missions/sidestories/act_clock.js → setLate): המחוגים, המנגנון והצלצול — יחד
+  let late = 0;
+  const shown = () => (late ? (ctx.clock.tod - late / 60 + 24) % 24 : ctx.clock.tod);
+  try { ctx.on('clock:hour', () => { if (!late) chime(); }); } catch { /* */ }
 
   const prevFrame = lm.frame, prevStep = lm.step;
   lm.step = function (dt) {
@@ -242,6 +245,7 @@ export function withClocktower(lm, { env, ctx }) {
     if (IN.ctl && IN.d < 9 && (S.tick = (S.tick || 0) - dt) <= 0) { S.tick = 1; const p = playerPos(); if (p && p.y > Y + 12) { try { ctx.api('audio').play('clockTick', { x: T.x, z: T.z, y: Y + T.mech + 3, volume: 0.35 }); } catch { /* */ } } }
     if ((IN.t -= dt) > 0) return;
     IN.t = 0.4;
+    { const h = Math.floor(shown()); if (h !== S.lastHour) { if (late && h === (S.lastHour + 1) % 24) chime(); S.lastHour = h; } } // מאחר — מצלצל כשהמחוגים מגיעים לשעה
     const p = playerPos(); if (!p) return;
     IN.d = Math.hypot(p.x - T.x, p.z - T.z);
     if (IN.d < NEAR) loadInside(); else if (IN.d > FARR) dropInside();
@@ -251,17 +255,18 @@ export function withClocktower(lm, { env, ctx }) {
     const d = cam ? Math.hypot(cam.x - T.x, cam.z - T.z) : 0;
     hands.mesh.visible = d < RANGE;
     if (d < RANGE) {
-      const A = handAngles(ctx.clock.tod);
+      const A = handAngles(shown());
       for (let i = 0; i < 4; i++) { hands.turn(i * 2, -A.h); hands.turn(i * 2 + 1, -A.m); }
       const u = t - S.chimeT;
       hands.turn(BELL, u >= 0 && u < 9 ? Math.sin(u * 3.2) * 0.42 * Math.exp(-u * 0.38) : 0);
       hands.flush();
     }
-    if (IN.ctl) { const see = d < SEE; if (IN.ctl.group.visible !== see) { IN.ctl.group.visible = see; plug(!see); } if (see) IN.ctl.frame(t, ctx.clock.tod, d, cam); }
+    if (IN.ctl) { const see = d < SEE; if (IN.ctl.group.visible !== see) { IN.ctl.group.visible = see; plug(!see); } if (see) IN.ctl.frame(t, shown(), d, cam); }
   };
   lm.clocktower = {
     info: () => ({ x: T.x, z: T.z, floor: Y, mech: Y + T.mech, top: Y + T.roof, door: { x: towerW(T.H + 2.2, 0)[0], z: towerW(T.H + 2.2, 0)[1], heading: Math.atan2(-T.ax, T.az) + Math.PI * 2 }, inside: IN.state, chimes: S.chimes, handsVisible: hands.mesh.visible }),
     angles: () => ({ h: -hands.parts[0].ang, m: -hands.parts[1].ang }),
+    late: () => late, setLate(min) { late = Number.isFinite(min) ? min : 0; }, // דקות איחור
     chime, inside: () => IN.ctl, load: loadInside,
     local: (a, b) => { const p = towerW(a, b); return { x: p[0], z: p[1] }; },
     dispose() { removeVolume('clocktower'); },

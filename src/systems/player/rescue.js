@@ -379,6 +379,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
+    if (why === 'rooms' || why === 'home' || why === 'puppet' || why === 'cablecar') lockAll = 0; // נעול בכוונה בלי הגבלה: הזמן בתוך המבנה לא נספר נגד השיחה שבאה אחריו (שיחת הסיום נקטעה)
     if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && why !== 'rooms' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }

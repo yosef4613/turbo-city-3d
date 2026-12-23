@@ -15,6 +15,7 @@ export const ROLES = {
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
   old_coupe: { types: ['muscle', 'sport'], name: 'הקופה של זאב', color: 0x1f5fa8 }, // m06: חיכתה עשרים שנה מתחת לכיסוי
+  taxi_one: { types: ['oldtaxi', 'taxi'], name: 'מונית 1', color: 0xa8925e }, // סיפור הצד "הרכב באסם"
   grey_sedan: { types: ['grey_sedan', 'sedan'], name: 'הרכב האפור', color: 0x8a8f96 },
   mm_truck: { types: ['mm_truck', 'truck'], name: 'המשאית של מגה־מוטורס', color: 0x1f56b8, livery: 'mega_motors' },
   gideon_gt: { types: ['gideon_gt', 'wedge', 'sport'], name: 'המכונית של גדעון', color: 0x111111 },
@@ -62,6 +63,8 @@ export function normalizeDef(def) {
 }
 
 // טוען את כל הסיפור: {chapters, defs:[...], order:[id], chars:Map, lines:Map(id→{char,text})}
+import { condOk } from './sidestories/cond.js';
+import { loadSideStories } from './sidestories/load.js';
 export async function loadStory(data) {
   const chapters = await data.json('story/chapters.json');
   const charsJ = await data.json('story/characters.json');
@@ -92,6 +95,9 @@ export async function loadStory(data) {
     const g = await data.json('story/missions_home.json');
     for (const m of (g && g.missions) || []) defs.push(normalizeDef({ ...m, kind: 'home', chapter: 0, title: m.name }));
   } catch { /* אין קובץ — אין משימות בית */ }
+  // סיפורי הצד (data/story/side/*.json, sidestories/): אותה צורה, kind 'side' — לא חלק מסדר הסיפור
+  const sides = (await loadSideStories(data).catch((e) => { console.warn('סיפורי הצד לא נטענו:', e); return []; })).map(normalizeDef);
+  defs.push(...sides);
   const main = order.slice(); // 30 המשימות (פרס סוף הסיפור, מהדורות החדשות)
   insertSlots(order, defs);
   const lines = new Map();
@@ -103,7 +109,7 @@ export async function loadStory(data) {
   };
   walk(defs);
   walk(side);
-  return { chapters: (chapters && chapters.chapters) || [], meta: chapters || {}, defs, order, main, chars, side, lines };
+  return { chapters: (chapters && chapters.chapters) || [], meta: chapters || {}, defs, sides, order, main, chars, side, lines };
 }
 
 // המוסך והבית הם חלק חובה מהסיפור הראשי (החלטת הבעלים 23.12): start.slot = המשימה שאחריה הן נכנסות לרצף.
@@ -144,7 +150,8 @@ export function lineForStage(l, stage) {
   void byStage;
   return { ...rest, ...best, char: best.char || l.char };
 }
-const staged = (lines) => (lines.some((l) => l && l.byStage) ? lines.map((l) => lineForStage(l)) : lines);
+// שורה עם if — נאמרת רק כשהתנאי מתקיים (מה שהשחקן בחר)
+const staged = (lines) => { const l0 = lines.some((l) => l && l.if) ? lines.filter((l) => condOk(l.if)) : lines; return l0.some((l) => l && l.byStage) ? l0.map((l) => lineForStage(l)) : l0; };
 
 // קבוצת שורות מכל צורה: {kind, lines} · [שורות] · שורה אחת
 export function asGroup(g, kind = 'scene') {

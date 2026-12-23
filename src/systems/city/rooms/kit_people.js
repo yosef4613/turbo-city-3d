@@ -106,7 +106,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
     get: (id) => list.find((p) => p.id === id) || null,
     /** לשלוח דמות לנקודה (באותה קומה); done — כשהגיעה */
     go(P, to, done, speed) { if (typeof P === 'string') P = api.get(P); if (!P) return false; to = toP(to); const path = nav.path(P.si, P.x, P.z, to.x, to.z); if (!path) { if (done) done(false); return false; } P.path = path; P.pi = 1; P.goal = to; P.done = done || null; P.lie = false; P.y = 0; P.anim.talk(false); P.anim.point(false); P.sp = speed || P.d.speed || 1.15; P.anim.setWalk(P.sp); set(P, 'walk'); return true; },
-    place(P, at, act) { if (typeof P === 'string') P = api.get(P); if (!P) return; P.path = null; if (Number.isFinite(at.storey) && at.storey !== P.si) { groups[P.si].remove(P.holder); P.si = at.storey; groups[P.si].add(P.holder); } settle(P, toP(at), act); },
+    place(P, at, act) { if (typeof P === 'string') P = api.get(P); if (!P) return; P.path = null; P.roomNow = null; /* חדר אחר — נבדק מחדש, אחרת הדמות לא מצוירת */ if (Number.isFinite(at.storey) && at.storey !== P.si) { groups[P.si].remove(P.holder); P.si = at.storey; groups[P.si].add(P.holder); } settle(P, toP(at), act); },
     talk(P, on, look) { if (typeof P === 'string') P = api.get(P); if (P) { P.anim.talk(on); P.talkT = on ? 99 : 0; if (look) P.faceT = look; else if (!on) P.faceT = null; } },
     hide(P, on = true) { if (typeof P === 'string') P = api.get(P); if (P) P.hidden = on; },
     near(x, z, si, r = 1.6, f = null) { let b = null, bd = r; for (const p of list) { if (p.si !== si || p.hidden || (f && !f(p))) continue; const q = Math.hypot(p.x - x, p.z - z); if (q < bd) { bd = q; b = p; } } return b; },
