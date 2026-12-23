@@ -205,7 +205,7 @@
 .tcui .banner.on { animation: tcui-banner var(--bd, 3.6s) var(--tc-ease) forwards; }
 .tcui .banner .k { font-size: var(--tc-fs-sm); letter-spacing: 4px; color: var(--tc-gold); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
 .tcui .banner .t { font-size: 58px; font-weight: 800; line-height: 1.1; color: var(--tc-ink); text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9); margin: 6px 0; }
-.tcui .banner.gold .t { background: linear-gradient(180deg, #fff6d4, var(--tc-gold) 55%, var(--ui-gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.7)); }
+.tcui .banner.gold .t { background: linear-gradient(180deg, #fff6d4, var(--tc-gold) 55%, var(--ui-gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.7)); }
 .tcui .banner.fail .t { color: var(--tc-red); }
 .tcui .banner .s { font-size: var(--tc-fs-lg); color: var(--tc-ink); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }
 .tcui .banner .s .num { color: var(--tc-ok); font-weight: 700; }
