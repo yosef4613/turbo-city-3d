@@ -416,7 +416,7 @@ const chaseStage = (k) => {
     GUIDES.forEach((g, i) => todo.push(() => guide(g, i)));
     // שתי ניידות סוגרות את העלייה לגשר, ויפתחו נתיב
     const n = k.E.env().net.nearest(GATE.x, GATE.z, { maxDist: 40 }) || GATE, c = { x: n.x, z: n.z, h: Math.PI / 2 };
-    for (const sd of [-1, 1]) todo.push(() => { const a = rel(c, sd * 2.9, sd * 0.6), vid = k.car('police_block', { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); cars.push({ vid, to: { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 } }); });
+    for (const sd of [-1, 1]) todo.push(() => { const a = rel(c, sd * 2.9, sd * 0.6), to = { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 }, vid = k.car('police_block', opened ? to : { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); cars.push({ vid, to }); }); // אחרי "נסה שוב" על הגשר הנתיב כבר פתוח
   }
   // תושב עם פנס בפינה, מצביע לכיוון שאליו גדעון פנה
   function guide(g, i) {
