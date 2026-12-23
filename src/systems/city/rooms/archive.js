@@ -169,6 +169,8 @@ const BEFORE = {
     K.prop('mark', s, (g) => { g.cyl(0, 0, 0, 0.001, 0.13, 0.22, m('flat', '#ffcf4a', { glow: 1 }), 4, { bottom: false }); }); K.prop('lit', s, (g) => { for (const [x, y, w, h] of [[0, 0.17, 0.56, 0.025], [0, -0.02, 0.56, 0.025], [-0.27, -0.02, 0.025, 0.215], [0.27, -0.02, 0.025, 0.215]]) g.box(x, y, 0, w, h, 0.03, m('flat', '#ffd766', { glow: 1 }), { bottom: true }); });
   },
   maps(K) { K.rug(-12.2, -6.6, 5, 4.2, { tex: 'rug', color: '#8fa7a0' }); beams(K, -16, -7.8, -12.2, 0, 4, 3); },
+  // משקוף אבן לפתח שבין תחתית המדרגות למחסן הארגזים
+  foot(K) { const g = K.G; g.at(0, 0, 0, 0); for (const x of [-15.93, -14.37]) g.box(x, 0, -16.2, 0.16, 2.3, 0.5, CELL, { bev: 0.015 }); g.box(-15.15, 2.27, -16.2, 1.72, 0.14, 0.5, CELL, { bev: 0.015, bottom: true }); },
   basement(K) { arches(K, [[-7.6, -12.4, 8, -24]], 3.2); }, cellar_e(K) { arches(K, [[-16, -16.2, -7.6, -24]], 3.2); },
 };
 // קורות עץ לרוחב התקרה
@@ -243,7 +245,7 @@ const LADDER_ACT = { id: 'ladder', room: 'stacks', storey: 1, at: at(-0.2, D.LAD
 
 export default (place) => {
   const B = {
-    style: 'wood', storeys, world: place.world, furnish: furnisher(D.FURNITURE, DRAW, { hall: D.ROOMS.hall, stacks: 0, maps: 0, stairs: 0, basement: 0, cellar_e: 0 }, { before: BEFORE, moved: MOVED }), actions: ACTIONS,
+    style: 'wood', storeys, world: place.world, furnish: furnisher(D.FURNITURE, DRAW, { hall: D.ROOMS.hall, stacks: 0, maps: 0, stairs: 0, foot: 0, basement: 0, cellar_e: 0 }, { before: BEFORE, moved: MOVED }), actions: ACTIONS,
     people: (R) => { const a = R.api('missions'), ms = a && a.active ? a.active() : null, on = L.peopleAt(R.tod(), ms && ms.id); return PEOPLE.filter((p) => on.includes(p.id)); },
     start(R) {
       R._ladAct = R.addAction(LADDER_ACT); R.world = place.world; R.arch = L.archiveInit(R.mem.state); R.arch.find.last = null; const S = R.plan.storeys[1];
