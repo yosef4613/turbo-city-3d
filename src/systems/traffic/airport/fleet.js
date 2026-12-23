@@ -208,10 +208,11 @@ export function createFleet({ ctx, root, layout }) {
     return Math.min(fa, fa + dx * shFwd.x + dy * shFwd.y + dz * shFwd.z) < SH_FAR + r;
   }
   const put = (p, mesh, j, i) => { const a = mesh.instanceMatrix.array, s = p.src; for (let k = 0; k < 16; k++) a[j * 16 + k] = s[i * 16 + k]; };
-  // הגיזום למעבר הראשי — ב-scene.onBeforeRender (אחרי עדכון המצלמה, לפני ההעלאה לכרטיס): בלי איחור של פריים
+  // הגיזום (ראשי וצל) — ב-scene.onBeforeRender: לפי המצלמה של הציור עצמו (אחרי עדכון, לפני ההעלאה לכרטיס), בלי איחור
   const fr = new THREE.Frustum(), frM = new THREE.Matrix4(), sph = new THREE.Sphere();
+  let sunNow = null, groundNow = 0;
   function cullMain(cam) {
-    cam.updateMatrixWorld();
+    shadowFrustum(cam);
     frM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     fr.setFromProjectionMatrix(frM, cam.coordinateSystem, cam.reversedDepth);
     for (const k of kinds.values()) for (const p of k.lv) {
@@ -224,6 +225,16 @@ export function createFleet({ ctx, root, layout }) {
       }
       p.mesh.count = j; p.mesh.visible = j > 0;
       if (j) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); }
+      // הצל
+      const sm = p.sh;
+      let n = 0;
+      for (let i = 0; i < p.n; i++) if (shadowNear(p, i, cam, sunNow, groundNow)) put(p, sm, n++, i);
+      sm.count = n; sm.visible = n > 0;
+      if (n) {
+        sm.instanceMatrix.needsUpdate = true; sm.computeBoundingSphere();
+        // render/shadows.js כבר רץ בפריים הזה — אם הרשת הייתה ריקה הוא כיבה לה את ביטי הצל; מחזירים את המותרים
+        sm.layers.mask |= sm.userData.tcShadowMask | 0;
+      }
     }
     // גלגלים, רגליים ומדחפים (חלקים קטנים — כדור של 6 מ' סביב כל אחד)
     for (const I of [tyres, struts, propsI]) {
@@ -381,14 +392,14 @@ void main() {
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (patcher.pending()) patcher.pump(); // r4-stall-drive: רצועה לפריים, ורק אחריה שורה חדשה
     else if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
-    let dLod = D_LOD, low = false, sun = null, shCam = null;
+    let dLod = D_LOD, low = false;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {
       const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
       // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
       // משולשים בשביל כמה פיקסלים בערפל). מטוס בנחיתה עם אורות — נשאר
       if (R && R.quality && R.quality() === 'low') { dLod = D_LOD_LOW; low = installHook(R); }
-      if (low) { if (R.sunDirection) sun = R.sunDirection(); shCam = R.camera(); if (shCam) shadowFrustum(shCam); }
+      if (low) sunNow = R.sunDirection ? R.sunDirection() : null;
     } catch { /* מתעלמים */ }
     for (const k of kinds.values()) for (const p of k.lv) p.n = 0;
     tyres.n = 0; struts.n = 0; propsI.n = 0;
@@ -501,15 +512,9 @@ void main() {
       p.mesh.count = p.n; p.mesh.visible = p.n > 0;
       if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); calls++; tris += p.n * p.tris; }
       p.mesh.castShadow = !low; // ב-low הצל מהרשת הנפרדת (אחרת — כמו קודם: render מדליק צל לרשת)
-      let j = 0;
-      if (low && p.n && shCam) {
-        const sm = p.sh;
-        for (let i = 0; i < p.n; i++) if (shadowNear(p, i, shCam, sun, groundY)) put(p, sm, j++, i);
-        if (j) { sm.instanceMatrix.needsUpdate = true; sm.count = j; sm.computeBoundingSphere(); }
-      }
-      p.sh.count = j; p.sh.visible = j > 0;
+      if (!low || !p.n) { p.sh.count = 0; p.sh.visible = false; } // ב-low — הרשימה נבנית בציור (cullMain)
     }
-    split = low;
+    split = low; groundNow = groundY;
     for (const [I, tt] of [[tyres, tyreTris], [struts, strutTris], [propsI, propTris]]) {
       { const a = I.mesh.instanceMatrix.array; for (let i = 0, e = I.n * 16; i < e; i++) a[i] = I.src[i]; }
       I.mesh.count = I.n; I.mesh.visible = I.n > 0;
