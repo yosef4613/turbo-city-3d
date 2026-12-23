@@ -81,7 +81,7 @@
         out.puts.push(store(slot).t);
       }
       out.rows = s.rows.map((r) => r.ok); V().teleport(s.fk.vid, { x: 1126, z: 2533, heading: -Math.PI / 2 }); T().step(10); out.leave = s.sub;
-      if (shots) { T().step(150); await cam('warehouse_leave', [1150, 7, 2536, 1158, 3.6, 2549, 55]); }
+      if (shots) { for (let i = 0; i < 45; i++) { T().step(2); T().render(); await sleep(15); } const q = tr.grp.position; await cam('warehouse_leave', [q.x - 5, q.y + 4.6, q.z - 8.5, q.x + 1, q.y + 1.3, q.z, 52]); }
       wait(500, () => !M().active()); T().step(30); out.trackGone = tr.gone; out.done = !M().active(); out.paid = money() - m0; return out;
     },
     async racks(shots) {

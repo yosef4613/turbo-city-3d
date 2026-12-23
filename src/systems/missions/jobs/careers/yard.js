@@ -123,7 +123,7 @@ export function createYard(E, K) {
   // ---------- משאית המשטח (עבודת המחסן): מרכז, כיוון הקבינה h ----------
   function addTruck(x, z, h) {
     const g = K.geo(), dk = 1.05, L0 = -1.95, L1 = 4.25;
-    g.box(0, 0.55, 1.1, 0.9, 0.28, 8.2, { col: INK, skip: '' });
+    g.box(0, 0.55, 0.45, 0.9, 0.28, 7.4, { col: INK, skip: '' });
     g.box(0, dk - 0.16, (L0 + L1) / 2, 2.4, 0.15, L1 - L0, { col: '#8d959c', ao: 0, skip: '' }); g.quad([-1.18, dk, L1], [1.18, dk, L1], [1.18, dk, L0], [-1.18, dk, L0], { cell: 'wood', col: '#e9d3ab' });
     for (const s of [-1, 1]) { g.box(s * 1.2, dk - 0.17, (L0 + L1) / 2, 0.05, 0.16, L1 - L0, { col: '#2d72b8', ao: 0, skip: '' }); for (let k = 0; k < 5; k++) g.box(s * 1.232, dk - 0.13, L0 + 0.6 + k * 1.28, 0.01, 0.07, 0.4, { col: k % 2 ? '#fff' : '#d5201f', ao: 0, skip: '' }); g.box(s * 0.95, 0.5, 0.35, 0.36, 0.4, 1.3, { col: '#4a5159', skip: '' }); }
     g.box(0, dk, L0 + 0.03, 2.36, 1.3, 0.06, { cell: 'grille', col: '#cfd5da', ao: 0, skip: '' });
@@ -136,7 +136,7 @@ export function createYard(E, K) {
       g.box(s * (w / 2 + 0.01), 1.45, -2.75, 0.02, 0.05, 0.2, { col: '#e9edf0', skip: '' }); g.box(s * (w / 2 + 0.2), 1.75, -3.75, 0.1, 0.5, 0.22, { col: INK, skip: '' }); g.box(s * 0.85, 0.85, c0 - 0.02, 0.36, 0.2, 0.06, { col: '#fdf7dc', ao: 0, skip: '' }); g.box(s * 1.0, 0.62, L1 + 0.02, 0.3, 0.14, 0.05, { col: '#d5201f', ao: 0, skip: '' });
     }
     g.box(0, 0.42, c0 - 0.04, 2.32, 0.3, 0.16, { col: '#e9edf0', skip: '' }); g.box(0, 1.0, c0 - 0.005, 1.5, 0.42, 0.03, { cell: 'grille', ao: 0, skip: '' });
-    const wheel = (zz, xs) => { for (const s of [-1, 1]) for (const q of xs) { const gx = s * q; for (let i = 0; i < 14; i++) { const t0 = (i / 14) * 6.2832, t1 = ((i + 1) / 14) * 6.2832, r = 0.46, R = (t, o, k = r) => [gx + o, 0.46 + Math.cos(t) * k, zz + Math.sin(t) * k]; g.quad(R(t1, -0.13), R(t1, 0.13), R(t0, 0.13), R(t0, -0.13), { col: '#1b1c1e' }); const e = s * 0.13, c = [gx + e, 0.46, zz]; for (const [k, col, o] of [[0.46, '#1b1c1e', 0], [0.27, '#dfe4e8', 0.008 * s]]) { const a = R(t0, e + o, k), b = R(t1, e + o, k), m = [c[0] + o, c[1], c[2]]; g.quad(m, s > 0 ? a : b, s > 0 ? b : a, m, { col }); } } } };
+    const wheel = (zz, xs) => { for (const s of [-1, 1]) for (const q of xs) { const gx = s * q; for (let i = 0; i < 14; i++) { const t0 = (i / 14) * 6.2832, t1 = ((i + 1) / 14) * 6.2832, r = 0.46, R = (t, o, k = r) => [gx + o, 0.46 + Math.cos(t) * k, zz + Math.sin(t) * k]; g.quad(R(t1, -0.13), R(t1, 0.13), R(t0, 0.13), R(t0, -0.13), { col: '#1b1c1e' }); const e = s * 0.13, c = [gx + e, 0.46, zz]; for (const [k, col, o] of [[0.46, '#1b1c1e', 0], [0.29, '#c3cad0', 0.008 * s], [0.2, '#8d959c', 0.014 * s], [0.09, '#2d72b8', 0.03 * s]]) { const a = R(t0, e + o, k), b = R(t1, e + o, k), m = [c[0] + o, c[1], c[2]]; g.quad(m, s > 0 ? a : b, s > 0 ? b : a, m, { col }); } } } };
     wheel(-3.25, [1.02]); wheel(2.0, [1.0]); wheel(3.15, [1.0]);
     const m = new THREE.Mesh(g.build(), K.mat); m.name = 'depot-truck'; m.castShadow = m.receiveShadow = true;
     const grp = new THREE.Group(); grp.add(m); grp.userData.own = [m.geometry]; grp.position.set(x, G, z); grp.rotation.y = -h; root.add(grp);
