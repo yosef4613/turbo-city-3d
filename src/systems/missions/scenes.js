@@ -463,7 +463,7 @@ export function createScenes(host) {
       // מישהו עוד בדרך — יוסף עוקב אחריו; עוד לא הופיע — לא מסתובב אל אוויר
       const a = visibleActor(ref);
       if (a && !a.exists) return;
-      if (point(ref, P1)) P.gaze(P1.x, P1.y, P1.z);
+      if (point(ref, P1)) P.gaze(P1.x, P1.y - (S.st.lift ? S.st.lift(S.Y.x, S.Y.z) : 0), P1.z);
     }
   }
   function endGesture(a) {
@@ -580,6 +580,7 @@ export function createScenes(host) {
       if (d < 1.7) s -= 9 * (1 - d / 2.4);
     }
     const count = S.cast.length + 1;
+    if (kind === 'wide' || kind === 'two' || kind === 'pan') s -= overlap(c, kind);
     for (let i = 0; i < count; i++) {
       const id = i ? S.cast[i - 1].id : 'yosef';
       const u = subject(id, sC);
@@ -621,8 +622,27 @@ export function createScenes(host) {
     }
     return s;
   }
+  // אף אחד לא מוסתר מאחורי אחר: המרחק בזווית בין כל שניים בתמונה (מי שעוד הולך — גם במקום שהוא נמצא בו עכשיו)
+  const angA = new Float64Array(12), angL = new Float64Array(12), angO = new Int8Array(12);
+  function overlap(c, kind) {
+    let n = 0, bad = 0;
+    const put1 = (x, z, who) => { const L = Math.hypot(x - c.x, z - c.z); angA[n] = headingOf(x - c.x, z - c.z); angL[n] = L; angO[n++] = who; };
+    for (let i = 0; i <= S.cast.length; i++) {
+      const id = i ? S.cast[i - 1].id : 'yosef', u = subject(id, sC);
+      if (!u) continue;
+      put1(u.x, u.z, i);
+      const a = i ? S.cast[i - 1] : null;
+      if (a && a.exists && !a.arrived) put1(a.x, a.z, i);
+    }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (angO[i] === angO[j]) continue;
+      const need = 0.5 / Math.max(0.8, Math.min(angL[i], angL[j])), d = headDiff(angA[i], angA[j]);
+      if (d < need) bad += (kind === 'wide' ? 7 : 4) * (1 - d / need);
+    }
+    return bad;
+  }
   // הווריאציה הטובה ביותר של סוג שוט (מועתקת ל-out). מחזיר ציון
-  const V_TWO = [0.3, 0.12, 0.5, -0.12, 0.75], V_CLOSE = [0.6, 0.42, 0.85, 1.1, 1.35], V_WIDE = [0.2, -0.15, 0.55, -0.5, 0.9, -0.85];
+  const V_TWO = [0.3, 0.12, 0.5, -0.12, 0.75], V_CLOSE = [0.6, 0.42, 0.85, 1.1, 1.35], V_WIDE = [0.2, -0.15, 0.55, -0.5, 0.9, -0.85, 1.2];
   function propose(kind, spk, lis, out) {
     const A = subject(spk, sA) || subject('yosef', sA);
     let best = -99;
