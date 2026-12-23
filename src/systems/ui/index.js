@@ -281,7 +281,7 @@ export default function create() {
       menus.close();
       if (fullmap.isOpen) closeMap(true);
       st.mapPause = false;
-      setHudMode('on');
+      setHudMode(st.cine ? 'cine' : 'on');
     }
   }
   function openMap(fromPause) {
@@ -306,7 +306,7 @@ export default function create() {
     const was = st.mapPause;
     st.mapPause = false;
     if (was && safe('core', 'mode') === 'pause') safe('core', 'resume');
-    else setHudMode('on');
+    else setHudMode(st.cine ? 'cine' : 'on');
     return true;
   }
   // הנחיה אחת על המסך: של מערכת אחרת (ui.prompt — דלת הבית, הטרמינל) ואם אין — של תפריט המקום ("F — המוסך של טורבו")
@@ -648,6 +648,8 @@ export default function create() {
     },
     // r2-unstuck: המסך שחור עכשיו (fade פתוח) — לשומר הכללי של השחקן (player/rescue.js)
     faded: () => !!(fadeEl && fadeEl.classList.contains('on')),
+    // סצנה של משימה (missions/actions/ch56_kit.js): הממשק במצב קולנוע בלי לעצור את המשחק. תפריט/מפה שנפתחו — קודמים
+    cine(on) { st.cine = !!on; if (safe('core', 'mode') === 'play' && !fullmap.isOpen) setHudMode(on ? 'cine' : 'on'); return true; },
     // סרט הפתיחה או מסך הפתיחה פעילים — השליטה נעולה בכוונה
     cinematic() {
       try { const o = U.opening; return !!(o && ((o.film && o.film.playing) || (o.title && o.title.on))); } catch { return false; }
