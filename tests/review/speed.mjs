@@ -115,7 +115,7 @@ async function oneRun(rep) {
       city: (sec) => drive(Math.max(sec, 600), CITY),
       mission: async (sec) => { A('missions').start('m01'); const w = await drive(sec, CITY); try { A('missions').abort(); } catch (e) { /* */ } return w; },
       police: async (sec) => { await intoCar(); A('police').setWanted(3, 'mission'); const w = await drive(sec, CENTER); calm(); return w; },
-      rainnight: async (sec) => { A('world').setWeather ? A('world').setWeather('rain') : null; T.setTime(22); const w = await drive(sec, CENTER); T.setTime(12); A('world').setWeather ? A('world').setWeather('clear') : null; return w; },
+      rainnight: async (sec) => { A('render').setWeather('rain', 0); T.setTime(22); const w = await drive(sec, CENTER); T.setTime(12); A('render').setWeather('clear', 0); return w; },
       interiors: async () => {
         const out = {};
         calm(); if (P.mode() === 'drive') { P.exit(); await until(() => P.mode() !== 'drive', 5); }
