@@ -133,12 +133,13 @@ function bridgeWay(M, s, st, E, dt, level) {
 function bridgeEnd(E, st) { if (st.jump && st.jump.cam) st.jump.cam.end(); E.api('ui').removeMarker('ch4:bridge'); }
 
 // ================= שלב 1: לברוח =================
-let TRIES = 0; // ניסיונות שלא הצליחו — מהשני כוכב אחד
+let TRIES = 0; // ניסיונות שלא הצליחו — כבר בניסיון החוזר כוכב אחד ובלי מחסום, ומהשלישי הניידות מאבדות אותך מהר יותר
 const mall_escape = {
   enter(M, s, st, E) {
     st.phase = 'mini_flee';
     st.req = { vehicle: true };
-    E.api('police').setWanted(TRIES++ >= 2 ? 1 : 2, 'mission:' + M.id);
+    st.easy = TRIES++;
+    E.api('police').setWanted(st.easy >= 1 ? 1 : 2, 'mission:' + M.id);
     say(E, M, s, 'm18.04', 'call');
     say(E, M, s, 'm18.05', 'call');
     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
@@ -170,7 +171,7 @@ const mall_escape = {
     if (!st.park && D(p, AT(75, MID)) < 420) st.park = buildParking(E);
     if (!st.marked) { st.marked = true; const m = AT(T0 - 2, MID); E.api('ui').setMarker('ch4:parking', { x: m.x, z: m.z, kind: 'item', label: 'חניון הקניון — שתי יציאות', color: '#4aa3ff' }); }
     // מחסום אחד, פעם אחת: שתי ניידות על חלק מהכביש שבדרך (נשאר צד לעבור)
-    if (!st.block && M.stepT > 5 && p.vid && p.kmh > 25) roadblockAhead(M, st, E);
+    if (!st.block && !st.easy && M.stepT > 5 && p.vid && p.kmh > 25) roadblockAhead(M, st, E);
     const seen = level > 0 && !(POL.searchArea && POL.searchArea());
     st.slow = p.kmh < 9 && seen && M.stepT > 12 ? (st.slow || 0) + dt : 0;
     st.warnT = (st.warnT || 0) - dt;
@@ -190,6 +191,7 @@ const mall_escape = {
     if (level === 0 && M.stepT > 1) { mall_escape.lose(M, s, st, E, 'away'); return null; }
     if (!seen && level > 0 && M.stepT > 6 && !st.saidLost && !E.busy(M)) { st.saidLost = true; say(E, M, s, 'm18.07', 'radio'); }
     st.hidden = seen ? 0 : st.hidden + dt;
+    if (st.easy >= 2 && level > 0 && st.hidden > 7) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
     let k = seen ? 1 : clamp(1 - st.hidden / 18, 0.08, 1);
     if (inside && st.from) k = Math.min(k, clamp(st.from < 0 ? (T1 - q.t) / (T1 - T0) : (q.t - T0) / (T1 - T0), 0.04, 1));
     showMeter('m18', { label: 'קשר עין', k, color: k > 0.66 ? '#e5533d' : k > 0.33 ? '#f2b33a' : '#4cd17b', hint: inside ? 'המשך עד היציאה השנייה' : seen ? '★'.repeat(level) + ' · רואים אותך' : '★'.repeat(level) + ' · מחפשים אותך' });
