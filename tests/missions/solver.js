@@ -148,6 +148,32 @@ window.__solveMission = function solveMission(id, opts) {
         break;
       case 'stunt': {
         // נוסעים אל הרמפה מ-160 מ', עם ניטרו
+        // כמו שחקן: G לנקודת התנופה שעל הכביש, ואז גז וניטרו ישר לאמצע הרמפה (עד 3 ניסיונות; אחר כך — מ-250 מ' בקו ישר, לקפיצות בלי נקודת תנופה)
+        if (tg && tg.heading != null && !opts.noG && (out.gTry = (out.gTry || 0) + 1) <= 3) {
+          const cv = V.get(P.vehicle() || '');
+          if (!opts.noSport && !(cv && cv.type === 'sport')) { const pp = P.position(); if (cv) { P.exit(); T.step(40); } const sv = V.spawn('sport', { x: pp.x, z: pp.z, heading: pp.heading }); if (sv) { if (cv) V.despawn(cv.id); P.teleport(pp.x + 2, pp.z, pp.heading); T.step(2); P.enter(sv); T.step(40); } }
+          const q0 = P.position(); T.input.tap('mission'); T.step(40);
+          const q1 = P.position();
+          if (Math.hypot(q1.x - q0.x, q1.z - q0.z) > 5 || Math.hypot(q1.x - tg.x, q1.z - tg.z) < 160) {
+            { const cv2 = P.vehicle(); if (cv2 && V.get(cv2).damage > 0.2) V.repair(cv2); }
+            const h0 = q1.heading, ax = Math.sin(tg.heading), az = -Math.cos(tg.heading);
+            T.input.hold('up'); T.input.hold('boost');
+            for (let k = 0; k < 400; k++) {
+              T.step(2);
+              const a2 = M.active(); if (!a2 || a2.stepId !== a.stepId) break;
+              const q = P.position(), al = (q.x - tg.x) * ax + (q.z - tg.z) * az;
+              if (al > 90) break;
+              // מכוונים לנקודה על ציר הרמפה, 18 מ' קדימה (לפני הרמפה — אל תחילתה)
+              const t2 = al < -20 ? { x: tg.x - ax * 6, z: tg.z - az * 6 } : { x: tg.x + ax * (al + 18), z: tg.z + az * (al + 18) };
+              const want = Math.atan2(t2.x - q.x, -(t2.z - q.z)), er = Math.atan2(Math.sin(want - q.heading), Math.cos(want - q.heading));
+              if (er < -0.03) { T.input.hold('left'); T.input.release('right'); } else if (er > 0.03) { T.input.hold('right'); T.input.release('left'); } else { T.input.release('left'); T.input.release('right'); }
+              if (k > 200 && Math.abs(q.kmh || 0) < 3) break;
+            }
+            for (const kk of ['up', 'boost', 'left', 'right']) T.input.release(kk);
+            T.input.hold('down'); T.step(60); T.input.release('down'); T.step(90);
+            break;
+          }
+        }
         if (tg) {
           const h = tg.heading != null ? tg.heading : P.position().heading;
           // קפיצה אמיתית צריכה מהירות מלאה: מכונית ספורט, תנופה של 250 מ'
