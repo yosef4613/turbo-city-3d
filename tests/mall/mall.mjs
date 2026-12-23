@@ -123,7 +123,7 @@ try {
   ok('השחקן בחוץ בלי שליטה (המצלמה של הקניון)', s2.ctl === false, String(s2.ctl));
   ok('ליד הדלת מבפנים: "F או E — לצאת לחניה"', !!s2.prompt && s2.prompt.includes('לצאת') && s2.prompt.includes('F') && s2.prompt.includes('E'), s2.prompt);
   console.log('  בנייה:', JSON.stringify(s2.st.ms), 'משולשים', s2.st.tris, 'שלטים', s2.st.signs, 'דלתות', s2.st.doors);
-  ok('השלטים: כל התאים נכנסים לאטלס (בלי שלטים שחורים)', s2.st.atlas > 0 && s2.st.atlas <= 4096, `גובה ${s2.st.atlas} מתוך 4096 · ${s2.st.signs} שלטים`);
+  ok('השלטים: כל התאים נכנסים לאטלס (בלי שלטים שחורים)', s2.st.atlas > 0 && s2.st.atlas <= s2.st.atlasH, `גובה ${s2.st.atlas} מתוך ${s2.st.atlasH} · ${s2.st.signs} שלטים`);
   ok('הפנים: עד 300 אלף משולשים', s2.st.tris <= 300000, String(s2.st.tris));
   await page.waitForTimeout(1200);
   await page.evaluate(() => { const m = window.__H.m(); m.walkTo(0, 3.2, Math.PI, -0.05); window.__TC3D.step(30); });
@@ -148,7 +148,7 @@ try {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan();
     const out = [];
     // מהכניסה: מסביב למזרקה אל הרחוב
-    H.route([[6.5, 8], [6.5, 22], [3, 29]]);
+    H.route([[0, 8.3], [5, 9], [5, 22], [3, 29]]); // בין המזרקה למדרגות הנעות (סבב 4)
     for (const s of pl.shops) {
       // בנתיב ההליכה של הרחוב (z=29 / 35 — באמצע: עציצים וספסלים) מול הדלת → פנימה בדלת → אל הדלפק
       const sg = s.side === 'N' ? -1 : 1, zStreet = s.side === 'N' ? 29 : 35, zDoor = s.front + sg * 1.6, c = s.counter;
@@ -260,6 +260,24 @@ try {
   });
   ok('קירות: לא עוברים דרך חלונות הראווה, בין חנויות, החזית, המזרקה והאגפים', s7.fails.length === 0, s7.fails.join(', ') || '36 ניסיונות');
 
+  // ---------- 7ב) מדרגות נעות וגלריה עליונה (סבב 4) ----------
+  const s7b = await page.evaluate(() => {
+    const T = window.__TC3D, H = window.__H, m = H.m(), res = {};
+    m.walkTo(6.6, 6.2, Math.PI); // מול המדרגה העולה במזרח
+    T.input.hold('up'); let up = false; for (let i = 0; i < 160 && !up; i++) { T.step(10); up = m.pos().lv === 1 && m.pos().z > 21.2; } T.input.release('up');
+    res.up = up; res.y = m.pos().y;
+    // המעקה: לא נופלים לרחוב
+    m.walkTo(-20, 25, Math.PI, 0, 1); T.input.hold('up'); T.step(120); T.input.release('up'); res.rail = m.pos().z < 26 && m.pos().lv === 1;
+    // חנות עליונה: נכנסים, תפריט עם מחירים
+    m.walkTo(-18, 24, 0, 0, 1); const a = m.actions().find((x) => x.id === 'shop-up-toys'); res.shop = !!a;
+    if (a) { const w = H.route([[-18, 20.5], [a.x, a.z]], false); T.step(2); res.near = m.nearAction(); T.input.tap('action'); T.step(2); const mm = m.menu(); res.menu = mm && mm.options.length; T.api('ui').closeChoice(); T.step(2); res.w = w.ok; }
+    // יורדים
+    m.walkTo(8, 21.6, 0, 0, 1); T.input.hold('up'); let dn = false; for (let i = 0; i < 160 && !dn; i++) { T.step(10); dn = m.pos().lv === 0 && m.pos().z < 7.2; } T.input.release('up'); res.down = dn;
+    m.walkTo(0, 30, 0); return res;
+  });
+  ok('מדרגות נעות: עולים לגלריה (6.5 מ\') ויורדים; המעקה עוצר', s7b.up && Math.abs(s7b.y - 6.5) < 0.2 && s7b.down && s7b.rail, JSON.stringify(s7b));
+  ok('חנות בגלריה (עולם הצעצועים): נכנסים וקונים', s7b.shop && s7b.w && s7b.near === 'shop-up-toys' && s7b.menu >= 4, JSON.stringify(s7b));
+
   // ---------- 8) אנשים ----------
   const s8 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, m = H.m();
@@ -287,7 +305,7 @@ try {
     T.setTime(12);
     m.walkTo(0, 30, 0);
     m.walkTo(4, 30, 0);
-    const w = H.route([[8.2, 24], [8.2, 5], [0, 2.2]], false);
+    const w = H.route([[5, 24], [5, 9], [0, 8.3], [0, 2.2]], false);
     T.step(3);
     const prompt = H.prompt();
     T.input.tap('use'); T.step(5);
