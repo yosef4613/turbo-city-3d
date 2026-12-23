@@ -41,8 +41,12 @@ const drives = async () => {
   const min = await g.ev(() => { if (__S.A('core').mode() !== 'play') __S.A('core').resume(); return __S.A('player').vehicle() ? 2.5 : 1.2; }); // נוסעים / הולכים באמת, במקשים
   let best = 0;
   for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
-    const a = await g.ev(() => __S.A('player').position()); await g.hold(k, 80);
-    const b = await g.ev(() => __S.A('player').position()); best = Math.max(best, Math.hypot(b.x - a.x, b.z - a.z));
+    // בתוך הבית הולך ה-walker של הבית, והשחקן עצמו נשאר ליד הדלת (עם ctl:false) — מודדים את מי שבאמת הולך
+    const a = await g.ev(() => __S.body()); await g.hold(k, 80);
+    let b = await g.ev(() => __S.body());
+    // הלכו אל הדלת ונכנסו (core/walkdoor.js — כניסה בהליכה, בלי מקש): ממשיכים ללכת מבפנים
+    if (a.in !== b.in) continue;
+    best = Math.max(best, Math.hypot(b.x - a.x, b.z - a.z));
     if (best > min) return true;
   }
   return false;
@@ -71,7 +75,17 @@ try {
     const p2 = await g.ev(() => __S.profile());
     const same = w0.mode !== 'drive' || w2.type === w0.type;
     ok(`${n}: השמירה שלו — על הקרקע, אותו רכב, אותה התקדמות`, !clean(w2) && grounded(w2) && same && !diff(p0, p2), clean(w2) + ' ' + J([w0.type, w2.type, w2.dy, w2.water]) + ' ' + diff(p0, p2));
-    ok(`${n}: נוסעים/הולכים במקשים`, await drives(), J(await g.ev(() => __S.where())));
+    ok(`${n}: נוסעים/הולכים במקשים`, await drives(), J(await g.ev(() => [__S.body(), __S.where()])));
+    if (n === 'home') { // שמירה מתוך הבית: אחרי הטעינה נכנסים בהליכה, הולכים בפנים, ויוצאים — בלי F
+      await g.ev(() => { __TC3D.load('x'); __S.steps(130); });
+      let into = false, out = false, moved = 0;
+      for (let i = 0; i < 4 && !into; i++) { await g.hold('KeyW', 60); into = await g.ev(() => __S.A('home').inside()); }
+      await g.page.waitForTimeout(400); await g.step(60); // המעבר בדלת אסינכרוני
+      for (const k of ['KeyW', 'KeyA', 'KeyD']) { const a = await g.ev(() => __S.body()); await g.hold(k, 60); const b = await g.ev(() => __S.body()); if (a.in && b.in) moved = Math.max(moved, Math.hypot(b.x - a.x, b.z - a.z)); }
+      const door = await g.ev(() => { const h = __S.A('home'), d = h.info().door, w = __S.body(); h.exit(); __S.steps(30); return [d, w, h.inside(), __S.where().ctl]; });
+      out = !door[2] && door[3];
+      ok('home: אחרי הטעינה נכנסים בהליכה, הולכים בתוך הבית, ויוצאים עם שליטה', into && moved > 1 && out, J([into, moved, out, door]));
+    }
   }
 
   if (!only.length) {
