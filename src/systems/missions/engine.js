@@ -726,13 +726,15 @@ export function createEngine(ctx, story, acts) {
     if (M) storyAvail = [];
     if (!M) {
       // שמירה ישנה: המוסך והבית מוצעים לצד הסיפור — הם באים על חשבון הצעות הצד, לא בנוסף אליהן
-      for (const o of side.offers(Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)))) {
+      // סיפורי הצד בתוך אותה מכסה: עד שניים (מה שהתחילו, ואז הקרובים ביותר), והשאר עבודות
+      const room = Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)), tales = sides.offers(Math.max(1, Math.min(2, room - 1))), left = room - tales.length;
+      for (const o of left > 0 ? side.offers(left) : []) {
         if (M && M.id === o.id) continue;
         const def = o.def();
         if (!def) continue;
         offers.push({ id: o.id, kind: o.kind, def, at: place(def.start.at, 'road') });
       }
-      for (const o of sides.offers()) offers.push({ id: o.id, kind: 'side', def: o.def(), at: place(o.at, 'road'), resume: o.resume });
+      for (const o of tales) offers.push({ id: o.id, kind: 'side', def: o.def(), at: place(o.at, 'road'), resume: o.resume });
     }
     // הודעה אחת לכל משימה חדשה — לא יותר
     for (const a of [...storyAvail, ...offers]) {
