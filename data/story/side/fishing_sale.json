@@ -1,0 +1,102 @@
+{
+ "version": 1,
+ "note": "משפטי המוכרים והמנהלים (life/sale.js, shifts.js). הקלטה: כמו כל שורות הסיפור.",
+ "shop": [
+  {
+   "id": "fsale.shop.01",
+   "char": "client",
+   "text": "דגים טריים! ישר לקרח, ואתה ישר לקופה."
+  },
+  {
+   "id": "fsale.shop.02",
+   "char": "client",
+   "text": "יפה מאוד. את זה אני שם בחזית."
+  },
+  {
+   "id": "fsale.shop.03",
+   "char": "client",
+   "text": "משקל הגון. מי לימד אותך?"
+  }
+ ],
+ "sorting": [
+  {
+   "id": "fsale.sort.01",
+   "char": "client",
+   "text": "תניח כאן, אני שוקל. בלי להתמקח."
+  },
+  {
+   "id": "fsale.sort.02",
+   "char": "client",
+   "text": "קרח מתחת, קרח מעל. ככה זה נשאר טרי."
+  }
+ ],
+ "market": [
+  {
+   "id": "fsale.mkt.01",
+   "char": "client",
+   "text": "דגים מהבוקר! כבר מחכים להם בתור."
+  },
+  {
+   "id": "fsale.mkt.02",
+   "char": "client",
+   "text": "לשוק אתה מגיע עם דגים כאלה? ברוך הבא."
+  }
+ ],
+ "booth": [
+  {
+   "id": "fsale.booth.01",
+   "char": "client",
+   "text": "פה לוקחים קצת פחות, אבל לא צריך לסחוב עד העיר."
+  },
+  {
+   "id": "fsale.booth.02",
+   "char": "client",
+   "text": "נראה טוב. ישר לצידנית שלי."
+  }
+ ],
+ "empty": [
+  {
+   "id": "fsale.empty.01",
+   "char": "client",
+   "text": "אין לך מה למכור. הדגים עוד במים."
+  }
+ ],
+ "trophy": [
+  {
+   "id": "fsale.trophy.01",
+   "char": "client",
+   "text": "דג כזה לא רואים כל יום!"
+  }
+ ],
+ "sortShift": [
+  {
+   "id": "fsale.shift.01",
+   "char": "client",
+   "text": "כל דג לארגז שלו. שמאלה, למעלה, ימינה."
+  },
+  {
+   "id": "fsale.shift.02",
+   "char": "client",
+   "text": "סיימת? נקי ומסודר. הנה השכר."
+  }
+ ],
+ "netShift": [
+  {
+   "id": "fsale.net.01",
+   "char": "client",
+   "text": "שישה קרעים. אחד אחד, ולמתוח טוב."
+  },
+  {
+   "id": "fsale.net.02",
+   "char": "client",
+   "text": "הרשת כמו חדשה. כל הכבוד."
+  }
+ ],
+ "donate": [
+  {
+   "id": "fsale.donate.01",
+   "char": "baruch",
+   "text": "תודה. זה ייכנס לסירים עוד היום."
+  }
+ ]
+}
