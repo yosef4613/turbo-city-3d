@@ -121,3 +121,11 @@ export function museumKeepOut(world) {
   const c = bbox(b.poly), cx = (c.x0 + c.x1) / 2, zDoor = c.z0 - 5, hw = 5.5;
   return [[[poi.x - hw, poi.z + 4], [poi.x + hw, poi.z + 4], [cx + hw + 2.5, zDoor], [cx + hw + 2.5, c.z0], [cx - hw - 2.5, c.z0], [cx - hw - 2.5, zDoor]]];
 }
+
+// (r4-inside-towers) הרחבה הסלולה של תחנות הדלק: המגרש ועוד כ-4 מ' עד המדרכה (rooms/fuel_exterior.js)
+export function fuelKeepOut(world) {
+  return ((world && world.buildings) || []).filter((b) => b.style === 'gas' && Array.isArray(b.poly)).map((b) => {
+    const n = b.poly.length, cx = b.poly.reduce((a, q) => a + q[0], 0) / n, cz = b.poly.reduce((a, q) => a + q[1], 0) / n;
+    return b.poly.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1, k = (d + 5.5) / d; return [cx + (x - cx) * k, cz + (z - cz) * k]; });
+  });
+}

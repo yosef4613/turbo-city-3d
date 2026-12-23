@@ -8,7 +8,7 @@ import { drawView } from './entrance_view.js';
 const P = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0];
 export function drawEntrance(env, pl, d) {
   if (!Number.isFinite(d.wx)) return;
-  const g = env.geo(d.wx, d.wz, 'walls'), ang = Math.atan2(-d.nx, d.nz) , ux = Math.cos(ang), uz = Math.sin(ang), y0 = env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2);
+  const g = env.geo(d.wx, d.wz, 'walls'), ang = Math.atan2(-d.nx, d.nz) , ux = Math.cos(ang), uz = Math.sin(ang), y0 = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2); // d.y — כשהדלת על מרפסת
   const at = (u, o) => [d.wx + ux * u + d.nx * o, d.wz + uz * u + d.nz * o];
   const box = (u, o, y, w, dp, h, c, par = P, opt) => { const [x, z] = at(u, o); g.box(x, y0 + y, z, w, dp, h, ang, col(c), par, opt); };
   const kind = d.kind || 'glass', W = d.w || (kind === 'bay' ? 9 : kind === 'plain' ? 2 : 4.4), fr = d.color || '#2b3a4a', ac = d.accent || '#ffe2a6', H = kind === 'bay' ? 3.6 : 2.7;
@@ -32,7 +32,7 @@ export function drawEntrance(env, pl, d) {
 
 /** כנפי הדלתות של כל המבנים: רשת אחת (מופעים), מוצגת רק כשיש דלת עד 60 מ'. הכנפיים נפתחות לפי amount של הדלת בהליכה */
 export function createLeaves(places, env, add) {
-  const list = []; for (const pl of places) for (const d of pl.doors) if (!d.hidden && d.draw !== false) { const y = env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), a = Math.atan2(-d.nx, d.nz); for (const s of [-1, 1]) list.push({ d, s, y, a, h: d.kind === 'bay' ? 3.5 : 2.62 }); }
+  const list = []; for (const pl of places) for (const d of pl.doors) if (!d.hidden && d.draw !== false) { const y = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), a = Math.atan2(-d.nx, d.nz); for (const s of [-1, 1]) list.push({ d, s, y, a, h: d.kind === 'bay' ? 3.5 : 2.62 }); }
   if (!list.length) return null;
   const geo = new THREE.BoxGeometry(1, 1, 0.05), mat = new THREE.MeshStandardMaterial({ color: 0x9fc4d4, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.55 }); mat.name = 'rooms-entrance-leaf';
   const im = new THREE.InstancedMesh(geo, mat, 24), o = new THREE.Object3D(); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.userData.shadow = false; im.userData.tcShadowSet = true; im.name = 'rooms-entrance-leaves'; add(im);
