@@ -159,6 +159,8 @@ const haul = {
   },
   debug: (st) => ({ ...st.H.snapshot(), sub: st.sub, vid: st.vid, dest: st.dest, inside: st.inside, stop: st.H.req ? st.H.stopAt() : null, drop: st.H.dest ? st.H.destStop() : null, park: st.park }),
 };
+// כרטיס ההוראות נסגר לבד רק בנסיעה מהירה — בתא ובמלגזה הוא היה נשאר על המסך (J מחזיר אותו)
+const closeCard = (E) => { try { const U = E.api('ui'); if (U.closeBrief) U.closeBrief(); } catch { /* */ } };
 function fadeOut(E, fn) { const U = E.api('ui'); try { U.fade(true, 250); } catch { /* */ } try { fn(); } catch { /* */ } try { U.fade(false, 600); } catch { /* */ } }
 
 // ---------- ספירה ----------
@@ -259,7 +261,7 @@ const fork = {
     if (!E.vehicle(fk.vid)) return { fail: 'vehicle' };
     fk.step(dt);
     const inside = fk.mounted();
-    if (inside !== st.inside) { st.inside = inside; if (inside) st.sub = 'work'; E.stepChanged(M); }
+    if (inside !== st.inside) { st.inside = inside; if (inside) { st.sub = 'work'; closeCard(E); } E.stepChanged(M); }
     st.hint = inside ? fk.hint() : null;
     const k = (st.hint ? st.hint.text : '') + !!fk.load;
     if (k !== st.key) { st.key = k; E.stepChanged(M); }
@@ -347,6 +349,7 @@ const crane = {
   cab(M, st, E) {
     const P = E.api('player');
     P.puppet(null); P.setHidden(true);
+    closeCard(E);
     st.C.take(); st.been = true; st.sub = 'cab'; st.w = 0; st.cut = null; st.inCab = true;
     crane.camera(st, E);
     try { E.api('ui').fade(false, 450); } catch { /* */ }
