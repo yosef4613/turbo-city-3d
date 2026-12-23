@@ -52,6 +52,8 @@ const to_boat = {
     }
     return null;
   },
+  // G: קפיצה לכניסה של המרינה (ביבשה, עם הרכב), ומשם ברגל
+  travel(M, s, st, E) { if (dist(E.pos(), st.dk) < 260) return false; const q = E.place('marina', 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); return true; },
   target(M, s, st, E) { const b = V(E).get(M.vehicles.boat_motor), p = E.pos(), q = b && dist(p, b) < 420 ? b : st.dk, w = p.vid && dist(p, st.dk) > 90 ? null : pierWay(E, p); return w || { x: q.x, z: q.z, radius: 4, label: '"הדולפין"' }; },
   objective(M, s, st, E) { const p = E.pos(), d = dist(p, st.dk); return d > 90 ? 'מהר למרינה — גדעון כבר בסירה' : p.vid ? 'צא מהרכב ורוץ אל "הדולפין" (E)' : d > 6 ? 'רוץ על המזח אל "הדולפין"' : 'E — עלה ל"דולפין"'; },
   exit() {},
