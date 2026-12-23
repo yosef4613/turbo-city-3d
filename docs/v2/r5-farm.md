@@ -32,7 +32,7 @@
 | כל ה-20, שעה ברצף | 137 (מונית: 143, העבודה הכי פחות משתלמת) |
 
 ## הטרקטור והכלים
-הכלי נתקע בגדרות, בקירות וברכבים (`vehicles.setTool`, ‏`collide.js`), ומעבר ל-45 מ' מצויר בפחות מ-100 משולשים (`tests/farm/tool_hit.mjs`).
+הכלי נתקע בגדרות, בקירות וברכבים (`vehicles.setTool`, ‏`collide.js`), ומעבר ל-45 מ' מצויר בפחות מ-100 משולשים (`tests/farm/tool_hit.mjs`). הכלי נשאר בחווה: ביציאה לכביש הוא מתנתק, כי הכנף שלו (4.4 מ') נתפסה במעקה של כביש הטבעת והטרקטור זחל ב-6 קמ"ש.
 
 ## ידוע ופתוח
 - לא נבדק על מחשב אמיתי עם כרטיס מסך ורמקולים. לצליל של הטרקטור אף אחד לא האזין.
@@ -48,5 +48,5 @@
 החווה שואלת רק `economy.businesses()` ומחפשת `id === 'farmshop' && owned`. בלי השורה הכול עובד, רק אי אפשר לקנות את החנות.
 
 ## בדיקות
-`tests/farm/`: `rules_node`, `crops_geo_node` (בלי דפדפן) · `farm` (המחזור ברגל, 31) · `drive` (בטרקטור, 15) · `walk` (12) ו-`site_walk` (כניסה למבנים, מדרגות) · `tractor` (22) · `tool_hit` (12) · `season` (עונה שלמה במקשים, 14) · `balance_node` · `programs` (בלי שיידרים חדשים) · `shots`, `site_shots`, `crops_shots` (צילומים).
+`tests/farm/`: `rules_node`, `crops_geo_node` (בלי דפדפן) · `farm` (המחזור ברגל, 31) · `drive` (בטרקטור, 15) · `walk` (12) ו-`site_walk` (כניסה למבנים, מדרגות) · `tractor` (22) · `tool_hit` (14) · `season` (עונה שלמה במקשים, 14) · `balance_node` · `programs` (בלי שיידרים חדשים) · `shots`, `site_shots`, `crops_shots` (צילומים).
 על הבנייה שאחרי מיזוג 6db47fd5: smoke 24, missions 146/146, save 51/51, vehicles 64. לפני המיזוג הזה: economy 54/54, city/fortress 53/53.

@@ -23,4 +23,10 @@ await drive('KeyS', 200); const gap = await E(() => { const a = __F.A('vehicles'
 // 5) רמת פירוט
 const lod = async (d) => E((dd) => { const [x, z] = __F.W(-60, 89.5 - dd), g = __F.A('vehicles').get(__T); __F.A('render').setCameraOverride({ x, y: g.y + 6, z, lx: g.x, ly: g.y, lz: g.z, fov: 50 }); for (let i = 0; i < 3; i++) __TC3D.render(); let m = null; __F.A('render').scene().traverse((o) => { if (o.name === 'farm-implement') m = o; }); return m && m.visible ? m.geometry.attributes.position.count / 3 : 0; }, d);
 const a = await lod(10), b = await lod(75); ok('מרחוק הכלי בצורה פשוטה', a > 800 && b <= 120, `${a} → ${b}`);
+// 6) יוצאים לכביש: הכלי נשאר בחווה, הטרקטור נוסע חופשי ליד המעקה של כביש הטבעת; חוזרים — והוא מחובר
+const has = () => E(() => { let n = 0; __F.A('vehicles').object3d(__T).traverse((o) => { if (o.name === 'farm-implement') n++; }); return n; });
+await E(() => { __F.A('render').setCameraOverride(null); __F.A('vehicles').teleport(__T, { x: 1649, z: 423.5, heading: 1.75 }); __F.st(30); });
+const n0 = await has(), k = await (async () => { await page.keyboard.down('KeyW'); await step(page, 300); const v = await E(() => __F.A('vehicles').get(__T).kmh); await page.keyboard.up('KeyW'); return v; })();
+ok('בכביש: בלי הכלי, ולא נתקעים במעקה', n0 === 0 && k > 20, `${k} קמ"ש`);
+await E((h) => __put(-60, 89.5, h), E90); ok('חוזרים לחווה: הכלי מחובר', await has() === 1);
 void key; ok('בלי שגיאות', !S.errors.length, S.errors.slice(0, 2).join('|')); await S.end();

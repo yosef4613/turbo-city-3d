@@ -351,7 +351,11 @@ export default function create() {
       if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: חורשים, זורעים, משקים וקוצרים. הכול ב-F ליד השדה', 'info'); ctx.emit('farm:visited', {}); }
       doors(dt);
       const tr = P.vid && T && P.vid === T.vid;
-      if (tr) { stepTractor(dt); return; }
+      if (tr) {
+        // הכלי נשאר בחווה: רחב מהנתיב (4.4 מ'), ובכביש הטבעת הכנף שלו נתפסה במעקה. מתחבר שוב כשחוזרים
+        if (dist > (tool.vid ? 14 : 8)) { if (tool.vid) { dropTool(); tool.down = false; } if (promptOn) prompt(null); return; }
+        stepTractor(dt); return;
+      }
       if (tool.vid && !tool.down) { /* הכלי נשאר על הטרקטור */ }
       if (W) { stepHand(dt); return; }
       if (!P.foot || dist > 6) { if (promptOn) prompt(null); return; }

@@ -117,7 +117,8 @@ try {
   ok('רדיוס סיבוב קטן (עד 5 מ׳)', R > 2 && R < 5, R.toFixed(2) + ' מ׳');
   await page.keyboard.down('w');
   r = await run(page, 300);
-  ok('W — נוסע, עד כ-32 קמ"ש', r.kmh > 27 && r.kmh < 34, `${r.kmh.toFixed(0)} קמ"ש, ${r.path.toFixed(0)} מ׳`);
+  const why = r.kmh > 27 ? '' : ' · ' + JSON.stringify(await page.evaluate(() => { const T = window.__TC3D, g = T.api('vehicles').get(window.H.id), P = T.api('player'); return { hits: T.events(200).filter((e) => /collision|prop/.test(e.type)).slice(-3).map((e) => e.payload || e), up: T.input ? P.controlEnabled() : null, x: g.x, z: g.z, h: g.heading, mode: P.mode(), near: T.api('vehicles').list().filter((v) => v.id !== window.H.id && Math.hypot(v.x - g.x, v.z - g.z) < 9).map((v) => [v.type, v.driver]), menu: T.api('ui').isOpen(), core: T.api('core').mode() }; }));
+  ok('W — נוסע, עד כ-32 קמ"ש', r.kmh > 27 && r.kmh < 34, `${r.kmh.toFixed(0)} קמ"ש, ${r.path.toFixed(0)} מ׳${why}`);
   const spin = await page.evaluate(async () => { const H = window.H; await H.raf(); H.T.step(1); const a = H.wheels(); H.T.step(1); const b = H.wheels(), d = (i) => { const q = b[i].a - a[i].a; return Math.atan2(Math.sin(q), Math.cos(q)); }; return { f: [d(0), d(1)], r: [d(2), d(3)], v: H.V.get(H.id).speed }; });
   ok('הגלגל הקדמי מסתובב מהר יותר, ושני הצדדים לאותו כיוון', Math.abs(spin.f[0] / spin.r[0] - 1.58) < 0.12 && Math.sign(spin.f[0]) === Math.sign(spin.r[1]) && Math.sign(spin.f[0]) === Math.sign(spin.f[1]), JSON.stringify(spin.f.concat(spin.r).map((q) => +q.toFixed(3))) + ` ${spin.v.toFixed(1)} מ/ש`);
   await page.keyboard.down('Shift'); r = await run(page, 90); await page.keyboard.up('Shift');
