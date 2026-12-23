@@ -1601,6 +1601,7 @@ export function createEngine(ctx, story, acts) {
 
   // מה לצייר בתלת־ממד (markers3d.js)
   function visuals() {
+    if (scenes.active()) return { starts: [], target: null, next: null, items: [], pages: [], sparks: [], ramps: [] }; // בסצנה — בלי סימונים מעל הראש
     const p = pos || readPos();
     const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), sparks: side.visiblePages(p, 650), ramps: side.visibleRamps(p, 260) };
     if (!M) {

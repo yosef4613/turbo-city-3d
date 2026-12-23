@@ -549,6 +549,18 @@ export default function createPlayer() {
     return out;
   }
 
+  // המדרכה והכביש מצוירים מעל קרקע המשחק (city.standLift) — רק הציור של יוסף מורם, כמו ברכבים ובדמויות
+  const up = { x: NaN, z: 0, t: 0, v: 0 };
+  function standLift() {
+    if (!(Math.abs(foot.x - up.x) < 0.15 && Math.abs(foot.z - up.z) < 0.15)) {
+      const first = !(Math.abs(foot.x - up.x) + Math.abs(foot.z - up.z) < 3), c = ctx.api('city');
+      up.x = foot.x; up.z = foot.z;
+      up.t = c && c.standLift && Math.abs(foot.y - ground(foot.x, foot.z)) < 0.05 ? c.standLift(foot.x, foot.z) : 0;
+      if (first) up.v = up.t;
+    }
+    up.v += (up.t - up.v) * 0.2;
+    return up.v;
+  }
   function placeCharacter(alpha) {
     const t = simT + alpha / 60;
     const key = animKeyFor();
@@ -558,7 +570,7 @@ export default function createPlayer() {
     let px, py, pz, ph;
     if (key === 'foot') {
       footPose(pose, t, alpha);
-      px = lerp(foot.prev.x, foot.x, alpha); py = lerp(foot.prev.y, foot.y, alpha) + yOff; pz = lerp(foot.prev.z, foot.z, alpha);
+      px = lerp(foot.prev.x, foot.x, alpha); py = lerp(foot.prev.y, foot.y, alpha) + yOff + standLift(); pz = lerp(foot.prev.z, foot.z, alpha);
       yOff *= 0.84;
       if (Math.abs(yOff) < 1e-3) yOff = 0;
       ph = angleLerp(foot.prev.heading, foot.heading, alpha);

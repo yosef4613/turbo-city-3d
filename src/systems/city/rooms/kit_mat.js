@@ -12,7 +12,7 @@ export const TEX = {
   flat: [0, 1, 0.05], plaster: [1, 3, 0], terrazzo: [2, 1.8, 0.75], tile: [3, 1.2, 0.35], wood: [4, 1.6, 0.35], veneer: [5, 1.4, 0.18],
   concrete: [6, 3, 0.06], carpet: [7, 1.2, 0], panel: [8, 1.2, 0], metal: [9, 1, 0.3], fabric: [10, 0.5, 0], vinyl: [11, 2, 0.6],
   epoxy: [12, 4, 0.5], stone: [13, 1.6, 0.05], marble: [14, 2.4, 0.8], leaf: [15, 0.6, 0.05], books: [16, 1.2, 0], roller: [17, 0.8, 0.12],
-  drawers: [18, 1.2, 0.12], paper: [19, 1, 0], rug: [20, 2, 0], perf: [21, 0.5, 0.05], checker: [22, 1.2, 0.6], herring: [23, 1.6, 0.4],
+  drawers: [18, 1.2, 0.12], paper: [19, 1, 0], rug: [20, 2, 0], perf: [21, 0.5, 0.05], checker: [22, 2.4, 0.6], herring: [23, 1.6, 0.4],
   brick: [24, 1.5, 0], slats: [25, 0.8, 0.1], leather: [26, 0.8, 0.2], acoustic: [27, 0.9, 0], hazard: [28, 1, 0.1], grass: [29, 1, 0],
   rack: [30, 0.6, 0.1], bottles: [31, 1, 0.15], screen: [32, 1, 0.3], keys: [33, 0.6, 0.05],
 };
@@ -47,9 +47,9 @@ const DRAW = [
   (g) => { for (let j = 0; j < 8; j++) { const l = g.createLinearGradient(0, j * 32, 0, j * 32 + 32); l.addColorStop(0, g255(150)); l.addColorStop(0.2, g255(250)); l.addColorStop(0.8, g255(225)); l.addColorStop(1, g255(130)); g.fillStyle = l; g.fillRect(0, j * 32, N, 32); } }, // תריס גלילה
   (g) => { base(g, 236); for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { g.strokeStyle = g255(120); g.lineWidth = 2; g.strokeRect(i * 128 + 3, j * 64 + 3, 122, 58); g.fillStyle = g255(110); g.fillRect(i * 128 + 46, j * 64 + 14, 36, 5); } }, // מגירות
   (g, r) => { base(g, 205); for (let k = 0; k < 26; k++) { g.save(); g.translate(r() * N, r() * N); g.rotate((r() - 0.5) * 0.3); g.fillStyle = ['#ffffff', '#fff6c8', '#dcebf7', '#f7dcd6'][k % 4]; g.fillRect(-18, -24, 36, 48); g.fillStyle = '#8a8f96'; for (let i = 0; i < 6; i++) g.fillRect(-13, -17 + i * 7, 26 * (0.5 + r() * 0.5), 1.6); g.fillStyle = '#c0392b'; g.fillRect(-1.5, -23, 3, 3); g.restore(); } }, // לוח מודעות
-  (g, r) => { base(g, 225); g.strokeStyle = '#8c2f2a'; g.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = i * 64 + 32, y = j * 64 + 32; g.fillStyle = (i + j) % 2 ? '#b8860b' : '#8a5a4a'; g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x + 24, y); g.lineTo(x, y + 24); g.lineTo(x - 24, y); g.closePath(); g.fill(); g.fillStyle = '#f3e7cf'; g.beginPath(); g.arc(x, y, 7, 0, 6.3); g.fill(); } noise(g, r, 1200, 120, 255, 0.7, 1.4, 0.14); }, // שטיח מעוטר
+  (g, r) => { g.fillStyle = '#dcc7a0'; g.fillRect(0, 0, N, N); g.strokeStyle = '#8c2f2a'; g.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = i * 64 + 32, y = j * 64 + 32; g.fillStyle = (i + j) % 2 ? '#b8860b' : '#8a5a4a'; g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x + 24, y); g.lineTo(x, y + 24); g.lineTo(x - 24, y); g.closePath(); g.fill(); g.fillStyle = '#f3e7cf'; g.beginPath(); g.arc(x, y, 7, 0, 6.3); g.fill(); } noise(g, r, 1200, 120, 255, 0.7, 1.4, 0.14); }, // שטיח מעוטר
   (g) => { base(g, 235); g.fillStyle = g255(70); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { g.beginPath(); g.arc((i + 0.5) * 21.33, (j + 0.5) * 21.33, 3.4, 0, 6.3); g.fill(); } }, // לוח מחורר
-  (g, r) => { base(g, 245); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { g.fillStyle = g255(92 + r() * 14); g.fillRect(i * 64, j * 64, 64, 64); } grid(g, 4, 4, 1.4, 160, 0.7); }, // שחמט
+  (g, r) => { base(g, 245); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { g.fillStyle = g255(138 + r() * 12); g.fillRect(i * 64, j * 64, 64, 64); } grid(g, 4, 4, 1.4, 160, 0.7); }, // שחמט
   (g, r) => { base(g, 214); const w = 32, L = 96; for (let i = -4; i < 12; i++) for (let j = -4; j < 12; j++) { const v = 188 + rng(((i + 16) % 8) * 13 + ((j + 16) % 8) * 57)() * 62; g.save(); g.translate(i * w * 2, j * w * 2); g.rotate(Math.PI / 4); g.fillStyle = g255(v); g.strokeStyle = g255(130); g.lineWidth = 1.4; g.fillRect(0, 0, L / 2.1, 22); g.strokeRect(0, 0, L / 2.1, 22); g.rotate(-Math.PI / 2); g.fillStyle = g255(v - 14); g.fillRect(-L / 2.1, 0, L / 2.1, 22); g.strokeRect(-L / 2.1, 0, L / 2.1, 22); g.restore(); } void r; }, // אדרת דג
   (g, r) => { base(g, 178); for (let j = 0; j < 12; j++) for (let i = 0; i < 5; i++) { const y = j * 21.33, x = i * 64 - (j % 2 ? 32 : 0); g.fillStyle = g255(196 + rng(((i % 4) + 4) * 7 + j * 31)() * 56); g.fillRect(x + 1.5, y + 1.5, 61, 18.3); } noise(g, r, 600, 160, 240, 0.7, 1.8, 0.25); }, // לבנים
   (g) => { for (let i = 0; i < 8; i++) { const l = g.createLinearGradient(i * 32, 0, i * 32 + 32, 0); l.addColorStop(0, g255(80)); l.addColorStop(0.15, g255(250)); l.addColorStop(0.75, g255(228)); l.addColorStop(1, g255(90)); g.fillStyle = l; g.fillRect(i * 32, 0, 32, N); } }, // פסי עץ אנכיים
@@ -98,13 +98,13 @@ export function m(tex, color = '#ffffff', o = null) {
   cache.set(key, v);
   return v;
 }
-export const KIND = { normal: 0, window: 1, alarm: 2, flicker: 3 };
+export const KIND = { normal: 0, window: 1, alarm: 2, flicker: 3, lamp: 4, sky: 5 }; // sky — רקע פתוח (גג, מרפסת): הנוף בלי ברק של זגוגית. // lamp — מנורה: כבה בהפסקת חשמל (R.power)
 
 // ---------- השיידר ----------
 export function buildingUniforms() {
   return {
-    uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 },
-    uLamp: { value: new THREE.Color(1, 0.955, 0.88) }, uSun: { value: new THREE.Color(1, 0.97, 0.9) }, uHor: { value: 0 },
+    uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 }, uPow: { value: 1 },
+    uLamp: { value: new THREE.Color(1.03, 0.955, 0.845) }, uSun: { value: new THREE.Color(1, 0.97, 0.9) }, uHor: { value: 0 },
   };
 }
 const VH = /* glsl */`
@@ -115,28 +115,31 @@ varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; vary
 const FH = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uArr; uniform sampler2D uLight;
-uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm;
+uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm; uniform float uPow;
 uniform vec3 uLamp; uniform vec3 uSun; uniform float uHor;
 varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; varying vec2 vGK;
 float rh(float n) { return fract(sin(n * 91.7) * 43758.5); }
 vec3 outdoors(vec3 d) {
-  float e = d.y + uHor, t = clamp(e * 1.6, 0.0, 1.0);
-  vec3 day = mix(vec3(0.80, 0.90, 0.98), vec3(0.30, 0.55, 0.90), t), night = mix(vec3(0.075, 0.085, 0.14), vec3(0.012, 0.018, 0.045), t);
-  vec3 c = mix(night, day, uDay);
-  float a = atan(d.x, d.z) * 9.0;
+  float e = d.y + uHor, t = clamp(e * 1.7, 0.0, 1.0), a = atan(d.x, -d.z);
+  vec3 day = mix(vec3(0.86, 0.93, 0.97), vec3(0.33, 0.60, 0.92), pow(t, 0.7)), night = mix(vec3(0.085, 0.10, 0.17), vec3(0.012, 0.018, 0.045), t);
+  float cl = sin(a * 5.0 + 1.3) * sin(a * 11.0 + e * 9.0) * smoothstep(0.12, 0.35, e) * (1.0 - smoothstep(0.4, 0.75, e));
+  vec3 c = mix(night, day + max(cl, 0.0) * 0.35, uDay);
+  float hill = 0.045 + 0.03 * sin(a * 3.0) + 0.016 * sin(a * 7.3 + 1.0);
+  if (e < hill) c = mix(vec3(0.035, 0.045, 0.075), vec3(0.62, 0.76, 0.82), uDay);
   for (int i = 0; i < 2; i++) {
-    float s = i == 0 ? 2.1 : 1.0, k = floor(a * s + float(i) * 7.0), f = fract(a * s + float(i) * 7.0);
-    float h = (0.05 + 0.2 * rh(k + float(i) * 13.0)) * (i == 0 ? 1.0 : 0.72);
-    if (e < h) {
-      vec2 w = vec2(f * 6.0, (e + 1.0) * 46.0); vec2 wf = fract(w); float win = step(0.25, wf.x) * step(0.3, wf.y) * step(wf.x, 0.8) * step(wf.y, 0.85);
-      float lit = step(0.55, rh(floor(w.x) + k * 9.0 + floor(w.y) * 31.0));
-      vec3 b = mix(vec3(0.60, 0.62, 0.64), vec3(0.72, 0.64, 0.52), rh(k * 3.0)) * (i == 0 ? 1.12 : 0.86);
-      vec3 bd = b * (1.0 - 0.35 * win), bn = vec3(0.02, 0.022, 0.035) + win * lit * vec3(0.9, 0.62, 0.28);
-      c = mix(bn, bd, uDay); c = mix(c, mix(vec3(0.05, 0.06, 0.1), vec3(0.76, 0.86, 0.95), uDay), i == 0 ? 0.45 : 0.2);
+    float fi = float(i), s = (i == 0 ? 15.0 : 8.0), u = a * s + fi * 5.3, k = floor(u), f = u - k, r1 = rh(k + fi * 13.0), h = (i == 0 ? 0.05 + 0.13 * r1 : 0.015 + 0.085 * r1), wd = 0.10 * rh(k * 1.7 + 3.0);
+    if (e < h && f > wd && f < 1.0 - wd) {
+      vec2 w = vec2((f - wd) / (1.0 - 2.0 * wd) * (4.0 + floor(r1 * 3.0)), (h - e) * (i == 0 ? 110.0 : 72.0)), wf = fract(w), wi = floor(w);
+      float win = step(0.24, wf.x) * step(wf.x, 0.76) * step(0.3, wf.y) * step(wf.y, 0.8), lit = step(0.62, rh(wi.x * 7.0 + k * 9.0 + wi.y * 31.0));
+      vec3 wc = mix(vec3(0.86, 0.80, 0.70), mix(vec3(0.80, 0.62, 0.50), vec3(0.66, 0.72, 0.78), step(0.5, rh(k * 3.1))), step(0.35, rh(k * 5.7)));
+      vec3 bd = wc * (f < 0.55 ? 0.92 : 0.74) * (1.0 - 0.30 * win), bn = vec3(0.022, 0.026, 0.042) + win * lit * vec3(0.95, 0.66, 0.30);
+      c = mix(mix(bn, bd, uDay), mix(vec3(0.05, 0.06, 0.1), vec3(0.78, 0.88, 0.95), uDay), i == 0 ? 0.55 : 0.18);
     }
   }
-  if (e < 0.02) c = mix(c, mix(vec3(0.03), vec3(0.30, 0.42, 0.26), uDay), 1.0 - smoothstep(-0.03, 0.02, e));
-  return c * mix(0.9, 1.5, uDay);
+  float tr = -0.012 + 0.022 * abs(sin(a * 23.0)) + 0.012 * abs(sin(a * 41.0 + 2.0));
+  if (e < tr) c = mix(vec3(0.015, 0.025, 0.022), mix(vec3(0.24, 0.42, 0.20), vec3(0.36, 0.52, 0.27), abs(sin(a * 31.0))), uDay);
+  if (e < -0.035) c = mix(vec3(0.03, 0.032, 0.04), vec3(0.56, 0.57, 0.56), uDay);
+  return c * mix(0.9, 1.32, uDay);
 }
 `;
 const FB = /* glsl */`
@@ -146,20 +149,20 @@ const FB = /* glsl */`
   vec4 tx = texture(uArr, vUvL);
   vec3 base = vTint.rgb * vTint.rgb * tx.rgb;
   float kd = vGK.y; float glow = vTint.a;
-  if (kd > 0.5 && kd < 1.5) {
+  if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
     vec3 o = outdoors(V);
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
-    diffuseColor.rgb = (o + gl * uDay) * 0.62;
+    diffuseColor.rgb = (o + gl * uDay * step(kd, 1.5)) * 0.72;
   } else {
     vec2 luv = (vLoc.xz + nn.xz * 0.24 - uLRect.xy) * uLRect.zw;
     vec4 L = texture(uLight, luv);
     float upw = max(nn.y, 0.0), dnw = max(-nn.y, 0.0), sidew = 1.0 - upw - dnw;
-    float shade = upw + sidew * (0.85 + 0.13 * nn.x - 0.10 * nn.z) + dnw * 0.66;
-    float lamp = L.r * L.r * 1.55, day = L.g * L.g * 1.25 * uDay;
+    float shade = upw + sidew * (0.93 + 0.12 * nn.x - 0.10 * nn.z) + dnw * 0.66;
+    float lamp = L.r * L.r * 1.6, day = L.g * L.g * 1.25 * uDay;
     float ground = step(hgt, 0.06) * step(0.5, upw);
     float ao = vGK.x * mix(1.0, L.b, ground);
     ao *= mix(1.0, (0.60 + 0.40 * smoothstep(0.0, 1.5, hgt)) * (1.0 - 0.24 * smoothstep(uStorey.y - 0.75, uStorey.y, hgt)), sidew);
-    vec3 li = uLamp * lamp * shade + vec3(0.085, 0.09, 0.10) + uSun * day * (0.65 + 0.35 * shade);
+    vec3 li = mix(vec3(0.55, 0.75, 1.0) * 0.13, uLamp, uPow) * lamp * shade + vec3(0.095, 0.092, 0.092) * (0.35 + 0.65 * uPow) + uSun * day * (0.65 + 0.35 * shade);
     vec3 c = base * li * ao;
     float gls = aGloss;
     if (gls > 0.02) {
@@ -167,10 +170,10 @@ const FB = /* glsl */`
         float vy = max(-V.y, 0.03);
         vec2 hit = vLoc.xz + V.xz / vy * (uStorey.y - hgt);
         float dist = length(hit - vLoc.xz);
-        float lm = texture(uLight, (hit - uLRect.xy) * uLRect.zw, 1.0 + dist * 0.12).a * (1.0 - smoothstep(7.0, 26.0, dist));
+        float lm = texture(uLight, (hit - uLRect.xy) * uLRect.zw, 2.3 + dist * 0.1).a * (1.0 - smoothstep(7.0, 26.0, dist));
         float fr = 0.05 + 0.75 * pow(1.0 - vy, 4.0);
         c = mix(c, c * 0.72 + uLamp * lamp * 0.24, fr * gls);
-        c += uLamp * lm * gls * (0.20 + fr * 1.5) * ao;
+        c += uLamp * uPow * lm * gls * (0.17 + fr * 1.5) * ao;
       } else {
         vec3 R = reflect(V, nn);
         float sp = smoothstep(0.72, 1.0, R.y) * lamp;
@@ -178,7 +181,7 @@ const FB = /* glsl */`
       }
     }
     if (kd > 1.5 && kd < 2.5) glow *= mix(0.12, 1.0, uAlarm * step(0.5, fract(uTimeR * 1.6)));
-    if (kd > 2.5) glow *= 0.86 + 0.14 * sin(uTimeR * 13.0 + vLoc.x * 9.0);
+    if (kd > 3.5) glow *= mix(0.02, 1.0, uPow); else if (kd > 2.5) glow *= 0.86 + 0.14 * sin(uTimeR * 13.0 + vLoc.x * 9.0);
     c = mix(c, base * 1.55, glow);
     c = mix(c, c * vec3(1.35, 0.42, 0.36), uAlarm * (0.35 + 0.35 * sin(uTimeR * 6.5)));
     diffuseColor.rgb = c;
@@ -209,7 +212,7 @@ export function createRoomMaterial(U, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '');
     patchOccluder(sh);
   };
-  mat.customProgramCacheKey = () => 'rooms-3' + OCC_KEY;
+  mat.customProgramCacheKey = () => 'rooms-6' + OCC_KEY;
   return mat;
 }
 void OCC_UNIFORMS;

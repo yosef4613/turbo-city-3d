@@ -1,6 +1,7 @@
 // משימה 6 — שוקי: הקופה הישנה של זאב מתחת לכיסוי, מירוץ לאורך הטיילת עם יריב שיש לו אופי, ופלאפל למנצח.
 //   { type: 'uncover', role } — ליד המוסך רכב מכוסה: F מושך את הבד, ונשאר רכב אמיתי של התפקיד.
 //   על race: "drama": true — שוקי קופץ רגע לפני ה"צא", צופר כשהוא עוקף, מנסה הכול לפני הסוף — ונכנס רחב מדי לסיבוב האחרון.
+import { progressOn } from '../roadnet.js';
 import * as THREE from 'three';
 import { box, cyl, sphere, mat, sceneGroup, groundY } from '../jobs/fx.js';
 import { registerProps } from './props.js';
@@ -130,9 +131,13 @@ export const HOOKS = {
       // צופר כשהוא חולף צמוד
       if (d < 7 && !o.near && o.t > 4) { o.near = 6; E.play('horn'); } o.near = Math.max(0, (o.near || 0) - dt) || 0;
       // הקטע האחרון: נותן הכול — ואז רחב מדי בסיבוב
-      if (left < 330 && left > 150) r.base = o.base * 1.14;
+      // המירוץ הראשון צמוד לכל נהג: הפער ביניכם קובע כמה הוא לוחץ (מוביל בהרבה — משוויץ ומאט, מפגר — רודף)
+      const pr = progressOn(st.full, st.lens, p.x, p.z, st.pi, 30), gap = prog - pr.s; // חיובי: שוקי לפנים
+      const press = gap > 60 ? 0.55 : gap > 25 ? 0.7 : gap > 6 ? 0.86 : gap < -45 ? 1.12 : 1;
+      if (left > 95) r.base = o.base * press;
+      if (left < 330 && left > 150 && gap < 12) r.base = o.base * 1.14;
       else if (left <= 150 && left > 95 && !o.miss) { o.miss = true; o.missT = 1.5; E.play('skid'); E.flash('שוקי רחב מדי בסיבוב!', 1400, 'ok'); }
-      else if (left <= 95) r.base = o.base;
+      else if (left <= 95) r.base = o.base * (gap > 0 ? 0.7 : 0.95); // אחרי הטעות הוא מתאושש לאט: מי שנצמד — עובר אותו
       if (o.missT > 0) { o.missT -= dt; r.base = o.base * 0.45; }
       return null;
     },
