@@ -125,7 +125,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     T.people.place(T.walker.st.x, T.walker.st.z, 0);
     secPassed = false; bcPassed = false; cusPassed = null; lastZ = T.walker.st.z; lastX = T.walker.st.x;
     state = 'in';
-    frameIn(0);
+    try { frameIn(0); } catch (e) { ctx.warn('הטרמינל: הפריים הראשון — ' + (e && e.message)); } // תקלה כאן לא משאירה את מסך המעבר
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait);
     ctx.emit('terminal:entered', { ms: buildMs, tris: T.tris });

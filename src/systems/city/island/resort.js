@@ -2,7 +2,7 @@
 // לכל מקום: הגרסה הקרובה (resortJobs → near.js, מחוללים עם yield), צללית קצרה (…Far → far.js) והתנגשויות (resortColliders → index.js).
 // הסירות והיאכטות כאן קשורות למזחים (סטטיות). העצים והפנסים של המקומות — בעולם עצמו (shared/palm.js, palmPlaces), עם שלוליות האור הרגילות.
 import * as THREE from 'three';
-import { col, mixCol, rngOf } from '../geo.js';
+import { col, mixCol, rngOf, Geo } from '../geo.js';
 import { K } from '../materials.js';
 import { PALM, PALM_DISCS } from '../../../shared/palm.js';
 import { frame, face, face3, fbox, fbeam, lathe, flat, rect, lit, LAMPP, UP, DOWN, colAt, colLine, bench, signCell } from './light.js';
@@ -22,8 +22,12 @@ const TIERS = [[20, 36, 12], [36, 52, 9], [52, 68, 6], [68, 83, 4]]; // [זוו�
 const topOf = (n) => Y + 0.5 + n * FL;
 const AR = { u0: 19.8, u1: 32.2, hw: 10.8, w: 6.7, spring: 16, rise: 15, top: 44 }; // הקשת
 const LOB = { u0: 23.4, u1: 31.6, h: 5.4 }; // אולם הכניסה, בין רגלי הקשת
-/** הכניסה הראשית — הסף והכיוון החוצה, בפורמט של walkDoor (at, out, halfW, y): מוכן ללובי שיתווסף */
-export const HOTEL_DOOR = (() => { const p = HF.P(LOB.u0 - 0.25, 0), q = HF.P(LOB.u0 - 1.25, 0); return { id: 'palm-hotel', name: 'מלון הדקל', at: p, out: [q[0] - p[0], q[1] - p[1]], halfW: 1.5, y: Y + 0.05 }; })();
+/** הכניסות (הפנים: city/rooms/palmhotel*.js): הראשית בין רגלי הקשת, והבריכה — בקצה האגף שמול הבריכה. נקודת הקיר (wx, wz), הכיוון החוצה, ואיפה עומדים מולה */
+const doorAt = (u, v, du, dv) => { const w = HF.P(u, v), q = HF.P(u + du, v + dv), L = Math.hypot(q[0] - w[0], q[1] - w[1]), nx = (q[0] - w[0]) / L, nz = (q[1] - w[1]) / L; return { wx: w[0], wz: w[1], nx, nz, x: w[0] + nx * 2, z: w[1] + nz * 2, heading: (Math.atan2(-nx, nz) + Math.PI * 2) % (Math.PI * 2) }; };
+const END = 83 * RAD, PDR = 28.95 / Math.sin(END);
+export const HOTEL_DOORS = { main: doorAt(LOB.u0, 0, -1, 0), pool: doorAt(PDR * Math.cos(END), PDR * Math.sin(END), -Math.sin(END), Math.cos(END)) };
+/** הסף של הדלת הראשית בפורמט של walkDoor (at, out, halfW, y) */
+export const HOTEL_DOOR = (() => { const d = HOTEL_DOORS.main; return { id: 'palm-hotel', name: 'מלון הדקל', at: [d.wx + d.nx * 0.8, d.wz + d.nz * 0.8], out: [d.nx, d.nz], halfW: 1.5, y: Y + 0.05 }; })();
 const q3 = (p, y) => [p[0], y, p[1]];
 const dirOf = (F, u, v) => { const o = F.P(0, 0), p = F.P(u, v); return [p[0] - o[0], 0, p[1] - o[1]]; };
 const pol = (r, deg) => [r * Math.cos(deg * RAD), r * Math.sin(deg * RAD)];
@@ -140,10 +144,10 @@ function* lobby(g, F) {
   wall(L.u0, -1); wall(L.u1, 1);
   prism(g, F, [[L.u0 - 0.7, -w], [L.u1 + 0.7, -w], [L.u1 + 0.7, w], [L.u0 - 0.7, w]], yt, yt + 0.6, CREAM, lit(0.7), { topCol: TURQ });
   yield;
-  // הדלתות: מסגרת זהב, שתי כנפי זכוכית מוארות מבפנים, ידיות וחלון עליון
+  // הפתח: מסגרת זהב, חלון עליון, ומאחוריו תמונת הלובי. הכנפיים נעות — hotelLeaves
   { const u = L.u0 + 0.12, h = dirOf(F, -1, 0), Q = (v, y, d = 0) => q3(F.P(u - d, v), y), glow = col('#C99B5E');
-    face(g, Q(-1.9, Y), Q(1.9, Y), Q(1.9, yt), Q(-1.9, yt), h, col('#EAD2A8'), lit(1));
-    for (const e of [-1, 1]) { face(g, Q(e * 0.06, Y + 0.12, 0.05), Q(e * 1.55, Y + 0.12, 0.05), Q(e * 1.55, Y + 2.9, 0.05), Q(e * 0.06, Y + 2.9, 0.05), h, col('#A9D3D6'), [K.STORE, SHOPLIT(5000, 1), 3.7, 0], [[0.08, 0.47], [0.36, 0.47], [0.36, 3.2], [0.08, 3.2]]); for (const v of [0.05, 1.6]) fbox(g, F, u - 0.12, e * v, 0.16, 0.1, Y, 3.0, GOLD, lit(0.6), { noTop: true }); fbox(g, F, u - 0.24, e * 0.28, 0.08, 0.07, Y + 0.8, 1.1, WHITE, lit(0.6)); fbox(g, F, u - 0.12, e * 0.82, 0.12, 1.5, Y, 0.16, GOLD, lit(0.6)); fbox(g, F, u - 0.14, e * 1.9, 0.5, 0.34, Y, L.h, CREAM, lit(0.7), { noTop: true }); }
+    face(g, Q(-1.9, Y), Q(1.9, Y), Q(1.9, yt), Q(-1.9, yt), h, col('#EAD2A8'), lit(1)); // מה שרואים בפנים — lobbyView (לוח השלטים)
+    for (const e of [-1, 1]) { fbox(g, F, u - 0.12, e * 1.6, 0.16, 0.1, Y, 3.0, GOLD, lit(0.6), { noTop: true }); fbox(g, F, u - 0.14, e * 1.9, 0.5, 0.34, Y, L.h, CREAM, lit(0.7), { noTop: true }); }
     fbox(g, F, u - 0.14, 0, 0.24, 3.5, Y + 2.95, 0.22, GOLD, lit(0.6), { bottom: true });
     face(g, Q(-1.6, Y + 3.25, 0.05), Q(1.6, Y + 3.25, 0.05), Q(1.6, yt - 0.2, 0.05), Q(-1.6, yt - 0.2, 0.05), h, glow, lit(1.6)); }
   // החופה, ומתחתיה שטיח ונורות
@@ -153,6 +157,19 @@ function* lobby(g, F) {
   for (const e of [-1, 1]) for (const u of [c0 + 0.5, c0 + 3.4]) lathe(g, F, u, e * 4.4, [{ r: 0.42, y: Y, c: CREAM, p: lit(0.6) }, { r: 0.42, y: Y + 0.35, c: GOLD }, { r: 0.2, y: Y + 0.5 }, { r: 0.2, y: Y + 4.0 }], { n: 6 });
   flat(g, rect(F, c0 - 1.4, -1.35, L.u0 - 0.05, 1.35), Y + 0.085, col('#A8324A'), lit(0.35)); for (const e of [-1, 1]) flat(g, rect(F, c0 - 1.4, e * 1.35 - 0.08, L.u0 - 0.05, e * 1.35 + 0.08), Y + 0.09, GOLD, lit(0.5));
   yield;
+}
+
+/** שתי כנפי הזכוכית של הדלת הראשית: רשתות קטנות בחומר של העיר, מחליקות הצידה לפי open() (0..1) — רק כשקרובים */
+export function hotelLeaves(mats, open) {
+  const F = HF, u = LOB.u0 + 0.05, h = dirOf(F, -1, 0), o = F.P(0, 0), q = F.P(0, 1), dv = [q[0] - o[0], q[1] - o[1]], c = F.P(u, 0);
+  const meshes = [-1, 1].map((e) => {
+    const g = new Geo(256), Q = (v, y, d = 0) => q3(F.P(u - d, v), y);
+    for (const z of [1, -1]) face(g, Q(e * 0.06, Y + 0.12), Q(e * 1.52, Y + 0.12), Q(e * 1.52, Y + 0.42), Q(e * 0.06, Y + 0.42), h.map((k) => k * z), TURQ, lit(0.7));
+    for (const [a, b, y0, y1] of [[0.02, 0.1, 0.05, 2.92], [1.46, 1.54, 0.05, 2.92], [0.1, 1.46, 0.05, 0.16], [0.1, 1.46, 2.82, 2.92], [0.1, 1.46, 0.42, 0.48], [0.1, 1.46, 1.98, 2.03], [0.76, 0.8, 0.48, 1.98]]) fbox(g, F, u, e * (a + b) / 2, 0.07, b - a, Y + y0, y1 - y0, GOLD, lit(0.6), { bottom: true });
+    fbox(g, F, u - 0.1, e * 0.22, 0.05, 0.05, Y + 0.85, 1.0, WHITE, lit(0.7), { bottom: true });
+    const m = new THREE.Mesh(g.build(), mats.facade); m.name = 'city-island-hotel-door'; m.castShadow = m.receiveShadow = false; m.userData.tcShadowSet = true; m.visible = false; m.userData.e = e; return m;
+  });
+  return { meshes, frame(cp, near) { const v = near && Math.hypot(cp.x - c[0], cp.z - c[1]) < 160; for (const m of meshes) { m.visible = v; if (v) { const k = open(), s = k * k * (3 - 2 * k) * 1.5 * m.userData.e; m.position.set(dv[0] * s, 0, dv[1] * s); } } } };
 }
 
 const FOUNT = 7.4; // המזרקה (u)
@@ -439,8 +456,22 @@ function* gate(g) {
 }
 
 /** השלטים — באטלס השלטים של העיר (env.signBoard), בעליית המשחק: בלי חומר וטקסטורה חדשים */
+// הלובי כפי שרואים אותו מבעד לדלת: שדרת קשתות, דקלים, נברשת והאקווריום בקצה (אותה תוכנית כמו city/rooms/palmhotel.js)
+function lobbyView(g, w, h) {
+  const cx = w / 2, hy = h * 0.56, F = 1.02 * w, X = (x, d) => cx + (x * F) / d, Yp = (y, d) => hy - ((y - 1.6) * F) / d * 0.8, poly = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+  const q = (x0, y0, d0, x1, y1, d1, c) => poly([[X(x0, d0), Yp(y0, d0)], [X(x1, d1), Yp(y0, d1)], [X(x1, d1), Yp(y1, d1)], [X(x0, d0), Yp(y1, d0)]], c), fl = (x0, x1, d0, d1, c, y = 0) => poly([[X(x0, d0), Yp(y, d0)], [X(x1, d0), Yp(y, d0)], [X(x1, d1), Yp(y, d1)], [X(x0, d1), Yp(y, d1)]], c);
+  g.fillStyle = '#e6d6b8'; g.fillRect(0, 0, w, h); fl(-14, 14, 1.2, 26, '#efe3cc'); fl(-14, 14, 1.2, 26, '#f4ead6', 6.6);
+  for (const s of [-1, 1]) { fl(s * 5.3, s * 4.9, 1.5, 24, '#3f8f88'); q(s * 11, 0, 2, s * 11, 6.6, 26, '#d8c6a4'); } for (let d = 6; d < 25; d += 4.5) fl(-6, 6, d, d + 0.35, '#caa35c', 6.2);
+  q(-11, 0, 26, 11, 6.6, 26, '#dccbaa'); q(-4.9, 0, 25, 4.9, 0.8, 25, '#2f7f79'); let l = g.createLinearGradient(0, Yp(3.95, 25), 0, Yp(0.8, 25)); l.addColorStop(0, '#9be8f0'); l.addColorStop(1, '#1a7fa8'); q(-4.4, 0.8, 25, 4.4, 3.95, 25, l); for (const [x, y, c] of [[-3, 1.2, '#ff7f8a'], [-2, 1, '#ffc04a'], [2.6, 1.3, '#d088e6'], [3.5, 1.1, '#ff9a5a'], [-1, 2.6, '#ffd24a'], [1.2, 2.2, '#ff8a3a'], [0.3, 3.1, '#ffffff']]) { g.fillStyle = c; g.beginPath(); g.ellipse(X(x, 25), Yp(y, 25), w * 0.012, w * 0.008, 0, 0, 6.3); g.fill(); }
+  poly([...Array.from({ length: 13 }, (_, i) => [X(-4.9 + (i * 9.8) / 12, 25), Yp(4.1 + 1.8 * Math.sin((i / 12) * Math.PI), 25)])], '#2c7a74');
+  for (const s of [-1, 1]) for (let i = 4; i >= 0; i--) { const d = 5.4 + i * 4.5, d2 = d + 4.5; if (i < 4) { g.strokeStyle = '#c79a4c'; g.lineWidth = Math.max(1.5, (0.09 * F) / d); g.beginPath(); for (let k = 0; k <= 12; k++) { const t = k / 12, D = d + (d2 - d) * t, y = 3.35 + 1.75 * Math.sin(t * Math.PI); k ? g.lineTo(X(s * 6.2, D), Yp(y, D)) : g.moveTo(X(s * 6.2, D), Yp(y, D)); } g.stroke(); } const a = X(s * 6.2 - 0.31, d), b = X(s * 6.2 + 0.31, d); g.fillStyle = '#f6eddc'; g.fillRect(a, Yp(3.35, d), b - a, Yp(0, d) - Yp(3.35, d)); g.fillStyle = '#c79a4c'; g.fillRect(a - 2, Yp(3.45, d), b - a + 4, Math.max(2, Yp(3.3, d) - Yp(3.45, d))); }
+  fl(-1.3, 1.3, 1.2, 7, '#c4a673'); fl(-1.15, 1.15, 1.2, 6.8, '#356f6c'); g.fillStyle = '#caa35c'; g.beginPath(); g.ellipse(cx, Yp(0, 14), (3 * F) / 14, (3 * F) / 14 * 0.13, 0, 0, 6.3); g.fill(); g.fillStyle = '#4c9790'; g.beginPath(); g.ellipse(cx, Yp(0, 14), (2.6 * F) / 14, (2.6 * F) / 14 * 0.12, 0, 0, 6.3); g.fill();
+  for (const [x, d] of [[-4.1, 14.5], [4.1, 14.5], [-3.7, 8], [3.7, 8]]) { const px = X(x, d), z = F / d; g.fillStyle = '#e8dcc4'; g.fillRect(px - z * 0.42, Yp(0.6, d), z * 0.84, Yp(0, d) - Yp(0.6, d)); g.strokeStyle = '#8f7354'; g.lineWidth = z * 0.2; g.beginPath(); g.moveTo(px, Yp(0.6, d)); g.lineTo(px + z * 0.12, Yp(3.8, d)); g.stroke(); g.lineWidth = z * 0.13; for (let i = 0; i < 11; i++) { const a = Math.PI * (1.08 - (i / 10) * 1.16), dx = Math.cos(a), dy = Math.sin(a); g.strokeStyle = i % 2 ? '#4e8a4a' : '#3a6f3c'; g.beginPath(); g.moveTo(px + z * 0.12, Yp(3.8, d)); g.quadraticCurveTo(px + dx * z * 0.9, Yp(4.1 + dy * 0.7, d), px + dx * z * 1.5, Yp(3.2 + dy * 0.9, d)); g.stroke(); } }
+  for (const d of [18, 10]) { const z = F / d, y = Yp(4.75, d); g.strokeStyle = '#c79a4c'; g.lineWidth = Math.max(1, z * 0.05); g.beginPath(); g.moveTo(cx, Yp(6.6, d)); g.lineTo(cx, y); g.stroke(); g.beginPath(); g.ellipse(cx, y, z * 1.35, z * 0.24, 0, 0, 6.3); g.stroke(); l = g.createRadialGradient(cx, y, 0, cx, y, z * 2.2); l.addColorStop(0, 'rgba(255,240,200,.6)'); l.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = l; g.fillRect(cx - z * 2.2, y - z * 2.2, z * 4.4, z * 4.4); g.fillStyle = '#fffbe8'; for (let i = 0; i < 12; i++) { const a = i * 0.5236; g.beginPath(); g.arc(cx + Math.cos(a) * z * 1.35, y + Math.sin(a) * z * 0.24 - z * 0.12, z * 0.11, 0, 6.3); g.fill(); } }
+}
 export function resortSigns(env) {
   const b = env.signBoard; if (!b) return;
+  { const p = HF.P(LOB.u0 + 0.105, 0); b.add(b.cell(512, 472, lobbyView, 512), new THREE.PlaneGeometry(3.2, 2.95), p[0], Y + 0.02 + 1.475, p[1], Math.PI - HF.heading(-1, 0), [0.62, 0.95]); }
   const put = (F, cell, u, v, y, w, h, du, dv, em = [0.12, 0.95]) => { const p = F.P(u, v); b.add(cell, new THREE.PlaneGeometry(w, h), p[0], y, p[1], Math.PI - F.heading(du, dv), em); };
   const isle = signCell(b, 1024, 220, 'אי הדקל', { bg: '#0F6B70', fg: '#FFF3D2' });
   put(GF, isle, -0.27, 0, SIGNY, 13, 2.8, -1, 0); put(GF, isle, 0.27, 0, SIGNY, 13, 2.8, 1, 0);
