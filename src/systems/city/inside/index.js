@@ -8,11 +8,13 @@ import { shell } from './shell.js';
 import { levelDef, extras } from './upgrade.js';
 import { ROOMS } from './rooms/index.js';
 import { CATALOG, entryOf, restItems } from './catalog.js';
+import { keepMenu } from './keep_menu.js';
 import { wearShopMenu } from '../../player/wardrobe_menu.js';
 import { createWalker } from './walker.js';
 import { crowdSteps } from './crowd.js';
 import { createDoors } from './doors.js';
 import { createStreetDoor } from './doorway.js';
+import { createOwnerSet, findPlaces, stockOf } from './owner.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
 import { nightFactor } from './material.js';
@@ -28,7 +30,7 @@ export function createInside({ env, ctx, shops }) {
   setBrands(env.brands || null);
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
-  let state = 'out', T = null, hintKey = '', menu = null, said = false, sayT = 0, bag = [], lastT = performance.now();
+  let state = 'out', T = null, hintKey = '', menu = null, said = false, sayT = 0, bag = [], lastT = performance.now(), OWN = {}, ownT = 0, shelving = 0; // OWN — עסק → { shelved }: מתי סידרו את הסחורה (owner.js)
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
   const toast = (t, icon = 'shop', ms = 3200) => call('ui', 'toast', t, { icon, ms });
   const tod = () => (ctx.clock ? ctx.clock.tod : 12);
@@ -108,7 +110,7 @@ export function createInside({ env, ctx, shops }) {
       const V = await L.ensure({ onProgress: ov.progress });
       if (!ctx.sync) await ov.shown;
       if (!V.fresh) V.crowd.attach(); V.fresh = false; V.C.bind();
-      T = Object.assign(V, place(d), { d, E, def, name, L, out: null }); T.actions = actions(V.C.K, E, name, d);
+      T = Object.assign(V, place(d), { d, E, def, name, L, out: null }); T.actions = actions(V.C.K, E, name, d); T.biz = null; ownRefresh(true);
       T.group.position.set(T.O.x, T.O.y, T.O.z); T.group.rotation.y = Math.atan2(-T.u[1], T.u[0]); T.group.updateMatrixWorld(true);
       call('render', 'add', T.group);
     } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); T = null; L.release(); L.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
@@ -148,17 +150,21 @@ export function createInside({ env, ctx, shops }) {
     const M = insideMats(), drs = createDoors(C.K.doors, M.glass);
     group.add(C.main, C.glass, ...drs.meshes, hemi, sun, sun.target);
     const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: { x0: -def.W / 2, x1: def.W / 2, z0: -1.6, z1: def.D } }] });
+    // קניית החנות (owner.js): לוח "למכירה" ליד הדלפק, ארגזי הסחורה והעובד של הבעלים. מקום פנוי — לפי ההולך, אחרי שכל הרהיטים במקום
+    yield; const places = findPlaces(C.K, def, walker.blocked), flag = { on: false }, set = createOwnerSet({ brand: id, name, places, steams: C.K.steams, layer: INSIDE_LAYER }); group.add(set.group);
+    if (places && places.staff) C.K.spots.push({ kind: 'worker', act: 'stock', tag: 'owned', owned: true, ...places.staff, lv: 0, y: 0 });
+    for (const b of set.boxes) walker.addBox(b);
     yield; S.label('דמויות');
-    const crowd = yield* crowdSteps(S, group, C.K.spots, { quality: call('render', 'quality') === 'low' ? 'low' : 'high', layer: INSIDE_LAYER, pool: POOL, workerRole: 'seller', eager: 4 });
+    const crowd = yield* crowdSteps(S, group, C.K.spots, { spotActive: (s) => !s.owned || flag.on, quality: call('render', 'quality') === 'low' ? 'low' : 'high', layer: INSIDE_LAYER, pool: POOL, workerRole: 'seller', eager: 4 });
     yield 0.8;
     group.traverse((q) => { q.layers.set(INSIDE_LAYER); if (q.isMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; q.userData.tcShadowSet = true; } });
     group.updateMatrixWorld(true); yield; S.label('כרטיס');
-    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx);
+    for (const tx of [C.goods, C.signs, C.mapTex, set.mat.map]) yield* S.texture(tx);
     yield* S.warm(group, { layer: INSIDE_LAYER });
-    return { C, group, crowd, doors: drs, walker, hemi, sun, fresh: true, ms: { ...C.ms, total: Math.round(performance.now() - tA) } };
+    return { C, group, crowd, doors: drs, walker, hemi, sun, set, flag, fresh: true, ms: { ...C.ms, total: Math.round(performance.now() - tA) } };
   }
   const dcOf = (id) => deep(id, '#23404f');
-  function drop(V) { try { V.crowd.dispose(); } catch { /* */ } V.doors.dispose(); V.C.dispose(); }
+  function drop(V) { try { V.crowd.dispose(); } catch { /* */ } V.doors.dispose(); V.set.dispose(); V.C.dispose(); }
   // smooth — דרך הדלת: קודם המעבר נסגר ואז מחליפים מקום; בלי — מיד (קפיצה במפה, משימה)
   function exit({ smooth = false } = {}) {
     if (state !== 'in') return false;
@@ -203,8 +209,48 @@ export function createInside({ env, ctx, shops }) {
   };
   function actions(K, E, name, d) {
     const A = [];
-    for (const s of K.services) A.push({ id: s.id, x: s.x, z: s.z, r: s.r, text: E.service ? `${name} — לבחור` : `לקנות — ${name}`, menu: (page = 0) => shopMenu(E, name, d, page) });
+    for (const s of K.services.slice().sort((p, q) => (p.id === 'steam') - (q.id === 'steam'))) if (s.id === 'steam') A.push({ id: 'steam', x: s.x, z: s.z, r: s.r, text: 'לעצב את המגבעת בקיטור', menu: () => steamMenu(name, d) }); else A.push({ id: s.id, x: s.x, z: s.z, r: s.r, text: E.service ? `${name} — לבחור` : `לקנות — ${name}`, menu: (page = 0) => shopMenu(E, name, d, page) });
     return A;
+  }
+  // ---------- קניית החנות עצמה (owner.js) ----------
+  // העסק שבבניין הזה (הכלכלה קובעת איזה בניין): רק בו קונים. בסניף אחר של אותו מותג — אין לוח
+  function bizOf(d) { const L = call('economy', 'businesses') || []; return (d.bid != null && L.find((b) => b.building === d.bid)) || (d.biz && L.find((b) => b.id === d.biz)) || null; }
+  const absH = () => (Number.isFinite(ctx.clock && ctx.clock.day) ? ctx.clock.day : 0) * 24 + tod();
+  function ownRefresh(first = false) {
+    const b = bizOf(T.d), S0 = T.set; T.biz = b; T.flag.on = !!(b && b.owned); if (T.flag.on) for (const p of T.crowd.people) if (p.role === 'seller' && !p.spot) p.late = false; // העובד של הבעלים מתחיל מיד
+    if (!b || !S0.places) { S0.show(null); T.crates = 0; return; }
+    const q = stockOf(OWN[b.id], absH()), crates = b.owned ? (shelving > 0 ? Math.min(q.crates, Math.ceil(shelving * 2)) : q.crates) : 0;
+    if (b.owned && !first && crates > T.crates && !shelving) toast('הגיעה סחורה לחנות!', 'shop');
+    T.crates = crates; S0.show({ owned: b.owned, price: b.price, income: b.income, back: Math.round(b.price / Math.max(1, b.income)), reason: b.owned || b.available ? null : (b.reason || 'עוד לא למכירה'), earned: (b.earned || 0) + (b.till || 0), lv: b.level || 1, level: Math.round((b.stock != null ? b.stock : q.level) * 20) / 20, crates, staff: b.worker ? (call('economy', 'worker', b.id) || {}).name || null : null });
+  }
+  function ownerActions() {
+    const b = T.biz, P = T.set.places; if (!b || !P) return []; const at = (p, r) => ({ x: p.x - Math.sin(p.rot) * 0.6, z: p.z - Math.cos(p.rot) * 0.6, r }), L = [{ id: 'owner', ...at(P.stand, 1.05), text: b.owned ? `${T.name} — החנות שלך` : `לקנות את החנות · ₪${b.price.toLocaleString('en-US')}`, sub: b.owned ? '' : `מכניסה ₪${b.income} לשעה`, menu: ownerMenu }];
+    if (T.crates && P.crates && !shelving) L.push({ id: 'crates', ...at(P.crates, 1.15), text: 'לסדר את הסחורה על המדפים', run: () => { shelving = 3; toast('מסדרים את הסחורה…', 'shop', 2200); } });
+    return L;
+  }
+  function ownerMenu() {
+    const b = T.biz, id = b.id, N = (n) => '₪' + Math.round(n).toLocaleString('en-US'), again = () => { if (T) ownRefresh(true); };
+    if (!b.owned) {
+      if (!b.available) return { title: `${T.name} · ${N(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
+      return { title: `${T.name} · ${N(b.price)} · מכניסה ${N(b.income)} לשעה`, opts: [{ label: `לקנות את החנות · ${N(b.price)}`, run: () => {
+        const r = call('economy', 'buy', id) || {}; if (!r.ok) { toast(r.reason || `אין מספיק כסף — החנות עולה ${N(b.price)}`, 'coin'); return; }
+        OWN[id] = {}; again(); toast(`מזל טוב! ${T.name} — שלך`, 'shop', 4600); ctx.emit('inside:owned', { id, brand: T.d.brand });
+      } }, { label: 'מה יוצא לי מזה?', run: () => toast(`${N(b.income)} בכל שעה, גם כשאינך כאן. תוך ${Math.round(b.price / Math.max(1, b.income))} דקות היא מחזירה את המחיר`, 'coin', 5200) }] };
+    }
+    const opts = [{ label: b.till > 0 ? `לקחת את הקופה · ${N(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', id) || 0; toast(n ? `לקחת ${N(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); again(); } }];
+    if (T.crates) opts.push({ label: 'לסדר את הסחורה', run: () => { shelving = 3; } });
+    const up = call('economy', 'nextUpgrade', id), W = call('economy', 'candidates', id) || [];
+    if (up) opts.push({ label: `לשדרג לרמה ${up.level} · ${N(up.price)} (עוד ${N(up.add)} לשעה)`, run: () => { if (call('economy', 'upgradeBusiness', id)) { again(); toast(`${T.name} — רמה ${up.level}!`, 'shop'); } else toast(up.reason || 'אין מספיק כסף', 'coin'); } });
+    if (W.length) opts.push({ label: b.worker ? 'להחליף עובד' : 'לשכור עובד מצטיין', run: () => open({ title: 'מי יעבוד כאן?', opts: W.map((c) => ({ label: `${c.name} — ${c.trait} · ${N(c.fee)} (עוד ${N(c.add)} לשעה)${c.id === b.worker ? ' ✓' : ''}`, run: () => { if (c.id === b.worker) return; if (call('economy', 'hire', id, c.id)) { again(); toast(`${c.name} התחיל לעבוד אצלך`, 'shop'); } else toast('אין מספיק כסף', 'coin'); } })) }) });
+    opts.push({ label: 'כל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }, { label: `למכור את החנות · ${N(b.sell)}`, run: () => open({ title: `למכור את ${T.name}?`, opts: [{ label: `כן, למכור ב-${N(b.sell)}`, run: () => { if (call('economy', 'sellBusiness', id)) { delete OWN[id]; again(); toast(`${T.name} נמכרה`, 'coin'); } } }] }) });
+    return { title: `${T.name} — שלך`, opts };
+  }
+  // קיטור: רק למגבעת שעל הראש. השוליים מתעצבים, יוצאים אדים, והמראה מראה את התוצאה
+  function steamMenu(name, d) {
+    const W = (api('player') || {}).wardrobe, on = W && W.worn().hat;
+    if (!W || !on || !on.startsWith('hat-')) return { title: 'עיצוב מגבעות', opts: [{ label: 'קודם שמים מגבעת — לבחור אחת', run: () => open(shopMenu(entryOf(d.brand), name, d)) }] };
+    const H = { W, open, toast, buy: (n, p) => buy(d.brand, 'עיצוב מגבעת: ' + n, p), after: (x, done) => { T.set.puff(3.5); skip(5, `${x.name} — המגבעת כמו חדשה (עברו 5 דקות)`); Promise.resolve(done).then(() => { if (T && T.view) T.view.mirror(4.5, true); }); } };
+    return wearShopMenu(H, 'steam', 'עיצוב בקיטור');
   }
   // חנות לבוש: קונים, יוסף לובש מיד, והמצלמה מראה אותו מלפנים. מספרה: יושבים בכיסא, עוברות כמה דקות, וקמים עם המראה החדש
   function wearMenu(E, name, d) {
@@ -216,20 +262,23 @@ export function createInside({ env, ctx, shops }) {
     return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => open(shopMenu({ ...E, wear: null, items: rest }, name, d)) }] : []);
   }
   function shopMenu(E, name, d, page = 0) {
+    if (E.keep) return keepMenu({ open, toast: (t) => toast(t, 'shop', 4200), buy: (n, p) => buy(d.brand, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, name, { size: PAGE,
+      extra: T && T.biz ? [{ label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) }] : [] });
     if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
     const n = Math.ceil(E.items.length / PAGE), opts = [];
     for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     if (n > 1) opts.push({ label: 'עוד…', run: () => open(shopMenu(E, name, d, (page + 1) % n)) });
     for (const a of E.do || []) if (opts.length < 8) opts.push(ACTS[a]());
-    if (d.biz && opts.length < 8) opts.push({ label: 'העסק עצמו — לקנות או לנהל', run: () => call('ui', 'openPhone', 'bizinfo', { id: d.biz, title: name }) });
+    if (T && T.biz && opts.length < 8) opts.push({ label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) });
     return { title: name, opts };
   }
   function open(m) { menu = { id: 'inside:' + Math.random().toString(36).slice(2, 8), ...m }; call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.opts[e.choice]; if (o && state === 'in') { try { o.run(); } catch (err) { ctx.warn('העסק: ' + (err && err.message)); } } });
+  const acts = () => (T.biz ? T.actions.concat(ownerActions()) : T.actions);
+  const nearest = (x, z) => { let b = null, bd = 1e9; for (const a of acts()) { const q = Math.hypot(x - a.x, z - a.z); if (q < a.r && q < bd) { bd = q; b = a; } } return b; };
   // שדרוג תוך כדי ביקור: מסך קצר, והחנות כבר משופצת
   ctx.on('business:upgraded', (e) => { if (!e || state !== 'in' || !T || T.d.biz !== e.id || (T.def.level | 0) === levelOf(T.d)) return; const d = T.d; setTimeout(() => { if (state !== 'in' || !T || T.d !== d) return; exit(); enter(d).then((ok) => { if (ok) toast('השיפוץ הסתיים — תסתכל מסביב', 'shop'); }); }, 700); });
-  const nearest = (x, z) => { let b = null, bd = 1e9; for (const a of T.actions) { const q = Math.hypot(x - a.x, z - a.z); if (q < a.r && q < bd) { bd = q; b = a; } } return b; };
 
   const who = [];
   function stepIn(dt) {
@@ -240,11 +289,13 @@ export function createInside({ env, ctx, shops }) {
     who.length = 0; who.push(st); T.doors.update(dt, who);
     T.out.step(dt, st); if (state !== 'in') return; // יוצאים בהליכה דרך הדלת
     sayT += dt; if (!said && sayT > 1.1) { said = true; const w = hiredOf(T.d); if (w) toast(`${w.name}, העובד שלך: "הכול מסודר, בוס. הקופה מלאה והמדפים גם."`, 'chat', 4200); else if (T.E.say) toast(`המוכר: "${T.E.say}"`, 'chat', 4200); }
+    ownT += dt; if (shelving > 0) { shelving = Math.max(0, shelving - dt); if (!shelving && T.biz) { (OWN[T.biz.id] = OWN[T.biz.id] || {}).shelved = absH(); call('economy', 'restock', T.biz.id); toast('המדפים מלאים', 'shop'); } ownT = 9; }
+    if (ownT > (T.biz && T.biz.owned ? 2 : 6)) { ownT = 0; if (T.d.bid != null) ownRefresh(); }
     if (menu) { hint(null); return; }
     const a = nearest(st.x, st.z);
     if (!a) { hint(null); return; }
-    hint({ keys: ['F'], text: a.text, sub: '' });
-    if (I.pressed('action')) { I.consume('action'); open(a.menu()); }
+    hint({ keys: ['F'], text: a.text, sub: a.sub || '' });
+    if (I.pressed('action')) { I.consume('action'); if (a.run) a.run(); else open(a.menu()); }
   }
   function frameIn(dt) {
     const M = insideMats(), U = M.U, nf = nightFactor(tod()), c = skyColors(tod());
@@ -252,7 +303,7 @@ export function createInside({ env, ctx, shops }) {
     T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
     const m = ctx.input.mouse ? ctx.input.mouse() : null, W = T.walker, st = W.st; if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated;
-    T.view.frame(wst, dt || 1 / 60); T.crowd.frame(st.seated);
+    T.view.frame(wst, dt || 1 / 60); T.set.frame(dt || 0, tod(), st.x, st.z); T.crowd.frame(st.seated);
   }
   return {
     step(dt) { try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) stepIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } },
@@ -267,7 +318,7 @@ export function createInside({ env, ctx, shops }) {
       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
       walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
       blocked: (x, z) => (T ? T.walker.blocked(x, z) : null),
-      actions: () => (T ? T.actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
+      actions: () => (T ? acts().map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
       nearAction: () => { if (!T) return null; const a = nearest(T.walker.st.x, T.walker.st.z); return a ? a.id : null; },
       menu: () => (menu ? { title: menu.title, options: menu.opts.map((o) => o.label) } : null),
       views: () => { if (!T) return []; const W = T.def.W, D = T.def.D; return T.def.views || [{ name: '', x: T.def.doorX || 0, z: 2.6, yaw: Math.PI, pitch: -0.02 }, { name: 'b', x: W * 0.12, z: D * 0.62, yaw: Math.PI * 0.72, pitch: -0.02 }]; },
@@ -275,7 +326,8 @@ export function createInside({ env, ctx, shops }) {
       openShop: () => { if (!T || !T.actions.length) return false; open(T.actions[0].menu()); return true; }, choose: (re) => { const i = menu ? menu.opts.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = menu.opts[i].label; ctx.emit('ui:choice', { id: menu.id, choice: i }); return l; }, // לבדיקות
       bag: () => bag.slice(),
       stats: () => (T ? { brand: T.d.brand, ms: T.ms, tris: T.C.tris, labels: [T.C.labels.used, T.C.labels.H], people: T.crowd.count() } : { inside: false, state }),
-      save: () => ({ bag: bag.slice(-200) }), load(s) { if (s && Array.isArray(s.bag)) bag = s.bag.filter((b) => b && b.item); },
+      own: () => (T ? { biz: T.biz && T.biz.id, owned: !!(T.biz && T.biz.owned), crates: T.crates, places: T.set.places, staff: T.crowd.people.some((p) => p.spot && p.spot.owned), steams: T.C.K.steams.length } : null), // לבדיקות
+      save: () => ({ bag: bag.slice(-200), ...(Object.keys(OWN).length ? { own: OWN } : {}) }), load(s) { OWN = s && s.own && typeof s.own === 'object' ? { ...s.own } : {}; if (s && Array.isArray(s.bag)) bag = s.bag.filter((b) => b && b.item); },
     },
   };
 }
