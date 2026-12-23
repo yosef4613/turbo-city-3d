@@ -532,12 +532,12 @@ function beats(E, M, s, st, G) {
     {
       name: 'look', min: 1.3,
       start: () => { photo.visible = false; G.look(yosefEyes()); },
-      cam: (c) => c.go(shot(fx(0.9, 0.85, 1.3), fx(-0.75, 0, 1.16), 38), shot(fx(0.55, 0.6, 1.28), fx(-0.75, 0, 1.17), 34), 1.3),
+      cam: (c) => c.go(G.R ? shot(fx(0.45, 1.75, 1.7), fx(-0.75, 0, 1.25), 36) : shot(fx(0.9, 0.85, 1.3), fx(-0.75, 0, 1.16), 38), G.R ? shot(fx(0.2, 1.5, 1.6), fx(-0.78, 0, 1.3), 32) : shot(fx(0.55, 0.6, 1.28), fx(-0.75, 0, 1.17), 34), 1.3),
     },
     {
       name: 'phone', kind: 'scene', min: 2.8, lines: linesOf(s, 'm18.10'),
       start: () => { phone.visible = true; at(phone, fx(-0.8, -0.13, 1.24)); phone.rotation.z = -0.35; sfx(E, 'chirp', 0.4); G.talk(true); },
-      cam: (c) => c.go(null, shot(fx(0.62, 0.55, 1.3), fx(-0.74, -0.04, 1.16), 33), 0.9),
+      cam: (c) => c.go(null, G.R ? shot(fx(0.05, 1.3, 1.55), fx(-0.8, 0, 1.3), 30) : shot(fx(0.62, 0.55, 1.3), fx(-0.74, -0.04, 1.16), 33), 0.9),
       end: () => { phone.visible = false; G.talk(false); },
     },
     {
