@@ -407,6 +407,9 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
         const j = Math.sin(t * 23) * 0.006;
         put('L', -0.2, hy + 0.36 + j, -0.4, -0.35); put('R', 0.2, hy + 0.36 - j, -0.4, 0.35);
         pose.cp -= 0.08 * e; pose.hdp += 0.06 * e;
+      } else if (gShow === 'hold') {
+        // מחזיק חפץ מול הגוף, בשתי ידיים (המפתחות, המעטפה, הפלאפל) — actions/real.js שם את החפץ בדיוק בין הכפות
+        put('L', -0.1, hy + 0.05, -0.36, -0.45); put('R', 0.1, hy + 0.05, -0.36, 0.45);
       } else if (gShow === 'watch') {
         // מסתכל בשעון: שורש כף יד שמאל מורם לפני החזה, הראש מוטה אליו
         put('L', -0.04, hy + 0.5, -0.27, -0.6);
@@ -459,7 +462,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     talking: () => talkOn,
     wave(on) { waveOn = !!on; },
     waving: () => waveOn,
-    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks' | 'nod' | 'shrug' | 'give' | 'think' | 'open'); null — מפסיקים
+    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks' | 'nod' | 'shrug' | 'give' | 'think' | 'open' | 'hold'); null — מפסיקים
     gesture(kind, sec = 1.5) { if (!kind) { gUntil = 0; return; } gKind = kind; gUntil = t + Math.max(0.2, sec); },
     gesturing: () => (gw > 0.05 ? gShow : null),
     setLook(yaw, pitch) { lookYT = clamp(+yaw || 0, -1.1, 1.1); lookPT = clamp(+pitch || 0, -0.5, 0.5); },

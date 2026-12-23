@@ -24,6 +24,7 @@ import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
 const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
 const STORY_TYPES = [...BASE_TYPES];
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
+const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -65,7 +66,7 @@ if (run('a')) {
           if (!q) { badPlace.push(s.id + ' לא נפתרה'); continue; }
           const wet = env.isWater(q.x, q.z);
           if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
-          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
+          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
           if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }
@@ -394,7 +395,7 @@ if (needBrowser) {
         return out;
       }, { st: acts[1], pg: pages[0] });
       ok('קפיצה: activity:stunt + פרס', r2.stunt === 1 && r2.stuntEv.length === 1 && r2.stuntPay === acts[1].reward, `${r2.stunt} ₪${r2.stuntPay} ${JSON.stringify(r2.dbg)}`);
-      ok('דף יומן נאסף: activity:collected {count:1, total:40}', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 40, JSON.stringify(r2.pageEv));
+      ok('דף יומן נאסף: activity:collected {count:1, total:35} (5 דפים נפתחים רק אחרי m25)', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 35, JSON.stringify(r2.pageEv));
       const se = await sysErrors(page);
       ok('צד: אין שגיאות', !se.length && !errors.length, se.concat(errors).slice(0, 3).join(' | '));
       await page.close();
@@ -480,7 +481,10 @@ if (needBrowser) {
         out.tutorialAlive = !!M.active() && M.active().id === 'm01';
         out.tutorialRepaired = !!pk && (V.get(pk).damage || 0) < 0.1;
         out.m01 = window.__solveMission('m01', { noStart: true }).ok;
-        // הדרכה: הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05). ב-m01 — ב-m02 החדשה אין נהיגה
+        // הדרכה: הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05).
+        // (ב-m02 החדשה אין יותר נסיעה — הבדיקה על שלב הנסיעה של משימת ההדרכה m01.s3)
+        if (M.active()) M.abort();
+        T.step(5);
         M.start('m01', { force: true, from: 2 });
         T.step(30);
         a = M.active(); g = 0;
@@ -523,8 +527,8 @@ if (needBrowser) {
       const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
       const cases = [
         { id: 'm01', from: 1, char: 'zeev', at: null },
-        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo' },
-        { id: 'm06', from: 2, char: 'shuki', at: { x: 903, z: 1421 } },
+        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', dz: -6 }, // מהרחוב — 6 מ' פנימה זה כבר בתוך הקיר
+        { id: 'm06', from: 2, char: 'shuki', at: { x: 960, z: 2227 } }, // השיחה עם שוקי — m06.s3
         { id: 'm07', from: 1, char: 'menashe', at: 'old_town_market' }, // מנשה (יש לו מראה) פותח את השיחה
       ];
       const res = await page.evaluate((cases) => {
@@ -534,7 +538,7 @@ if (needBrowser) {
         for (const c of cases) {
           const r = { id: c.id };
           const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
-          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
+          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + (c.dz || 6), 0); T.step(30); }
           const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
           M.start(c.id, { force: true, from: c.from });
           let seen = false, talking = false, faces = null, steps = 0, inList = 0, dist = 0;
@@ -633,7 +637,8 @@ if (needBrowser) {
         T.step(20);
         C.save('ctltest');
         const out = [];
-        const getCar = () => { let a = M.active(); for (let g = 0; g < 5 && a && a.need; g++) { const p = P.position(); const vid = a.needVid || V.spawn('sport', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); } return a; };
+        // קודם יוצאים מהרכב הנוכחי ורק אז בוחרים רכב: רכב משימה רחוק (הקופה של m06 בטיילת) נבנה מחדש אחרי היציאה
+        const getCar = () => { let a = M.active(); for (let g = 0; g < 5 && a && a.need; g++) { if (P.vehicle()) { P.exit(); T.step(40); a = M.active(); if (!a || !a.need) break; } const p = P.position(); const vid = a.needVid || V.spawn('sport', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); } return a; };
         const trial = (name, start, until) => {
           if (M.active()) M.abort();
           start();
@@ -643,18 +648,18 @@ if (needBrowser) {
           out.push({ name, locked, ctl: P.controlEnabled(), active: M.active() ? M.active().id : null, conv: N.conversing() });
         };
         trial('ספירה במירוץ (m06)', () => {
-          M.start('m06', { force: true, from: 2 }); T.step(30); getCar();
+          M.start('m06', { force: true, from: 3 }); T.step(30); getCar();
           const a = M.active(); if (a && a.target) { V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: a.target.heading || 0 }); }
         }, () => (M.active() || {}).phase === 'count');
-        trial('התקנה במוסך (m08.s3)', () => {
+        trial('התקנה במוסך (m08.s4)', () => {
           const g = W.poi('garage_turbo'); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(g.x + 3, g.z + 3, 0); T.step(10);
-          M.start('m08', { force: true, from: 2 }); T.step(30); const a = getCar(); if (a && a.target && P.vehicle()) V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: 0 });
-          // ההתקנה אמיתית (MISSIONS_REAL): עוצרים במוסך, יוצאים, ניגשים למכסה המנוע ומחזיקים את מקש הפעולה — השליטה ננעלת בזמן העבודה
+          M.start('m08', { force: true, from: 3 }); T.step(30); const a = getCar(); if (a && a.target && P.vehicle()) V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: 0 });
+          // ההרכבה ביד (garage_build): עוצרים במוסך, יוסף יוצא, שבתאי ויוני פותחים מכסה, ומחזיקים את מקש הפעולה להנמכת המנוע — השליטה ננעלת בזמן ההחזקה
           for (let k = 0; k < 60; k++) {
             T.step(10);
             const b = M.active(); if (!b) break;
             if (b.need === 'foot') { P.exit(); T.step(40); continue; }
-            if (b.phase === 'work') { M.trigger('interact'); break; }
+            if (b.phase === 'work') { T.step(130); M.trigger('interact'); break; } // אחרי פתיחת המכסה (1.5 שנ׳) — כדי לבדוק את הנעילה של ההחזקה עצמה
             if (b.target) { if (P.vehicle()) V.teleport(P.vehicle(), { x: b.target.x, z: b.target.z, heading: 0 }); else P.teleport(b.target.x, b.target.z, 0); T.step(5); }
           }
         }, () => (M.active() || {}).phase === 'work');

@@ -413,6 +413,7 @@ export function createNpc(ctx) {
   const stageHead = { x: 0, y: 0, z: 0 };
   // המדרכה המצוירת גבוהה מקרקע המשחק — הגבהים לבמאי הם מה שרואים
   const liftAt = (x, z) => { const c = C(); return (c && c.standLift && c.standLift(x, z)) || 0; };
+  const drawLift = (x, y, z) => { const c = C(); return c && c.standLift && Math.abs(y - ground(x, z)) < 0.03 ? c.standLift(x, z) : 0; }; // כמה הציור גבוה ממיקום המשחק
   function unstage() {
     const s = onStage;
     onStage = null;
@@ -440,17 +441,17 @@ export function createNpc(ctx) {
         if (id === 'yosef') {
           yosefHead(stageHead);
           const p = P().positionInto ? P().positionInto(yPos) : P().position();
-          o.x = stageHead.x; o.y = stageHead.y; o.z = stageHead.z; o.gy = p.y; o.h = p.heading; o.walk = false; o.sit = false; o.ride = (P().vehicle && P().vehicle()) || null;
-          if (!o.ride) { const up = liftAt(p.x, p.z); o.y += up; o.gy += up; }
+          const lf = drawLift(p.x, p.y, p.z); // המצלמה מביטה בראש המצויר — על מדרכה הוא 25 ס"מ מעל קרקע המשחק
+          o.x = stageHead.x; o.y = stageHead.y + lf; o.z = stageHead.z; o.gy = p.y + lf; o.h = p.heading; o.walk = false; o.sit = false; o.ride = (P().vehicle && P().vehicle()) || null;
           return true;
         }
         const n = npcs.get(id);
         if (!n) return false;
-        o.x = n.x; o.y = eyeY(n); o.z = n.z; o.gy = n.y; o.h = n.h; o.walk = !!n.walk; o.sit = n.state === 'sit'; o.ride = n.ride && n.ride.vid ? n.ride.vid : null;
-        if (!o.ride) { const up = liftAt(n.x, n.z); o.y += up; o.gy += up; }
+        const lf = drawLift(n.x, n.y, n.z);
+        o.x = n.x; o.y = eyeY(n) + lf; o.z = n.z; o.gy = n.y + lf; o.h = n.h; o.walk = !!n.walk; o.sit = n.state === 'sit'; o.ride = n.ride && n.ride.vid ? n.ride.vid : null;
         return true;
       },
-      look(id, x, y, z) { const n = npcs.get(id); if (!n) return; y -= liftAt(n.x, n.z); n.lookPlayer = 0; if (!n.look3) n.look3 = { x, y, z }; n.look3.x = x; n.look3.y = y; n.look3.z = z; },
+      look(id, x, y, z) { const n = npcs.get(id); if (!n) return; y -= drawLift(n.x, n.y, n.z); n.lookPlayer = 0; if (!n.look3) n.look3 = { x, y, z }; n.look3.x = x; n.look3.y = y; n.look3.z = z; },
       listen(id, on) { const n = npcs.get(id); if (n && n.listen !== !!on) { n.listen = !!on; n.listenT = 0; } },
       place(id, x, z, h) { const n = npcs.get(id); if (!n) return false; place(n, { x, z, heading: h, state: n.state }); return true; },
       // יוצאת מהסצנה: הולכת ל-(x,z) ונעלמת כשלא רואים אותה

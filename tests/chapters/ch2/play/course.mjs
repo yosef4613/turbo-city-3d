@@ -32,7 +32,7 @@ function distToPath(path, x, z) {
 }
 
 export function courses() {
-  for (const [mid, sid] of [['m06', 'm06.s3'], ['m08', 'm08.s4']]) {
+  for (const [mid, sid] of [['m06', 'm06.s4'], ['m08', 'm08.s5']]) {
     const s = ch2.find((m) => m.id === mid).steps.find((x) => x.id === sid);
     const c = buildCourse(s.route, env, { laps: s.laps || 1 });
     const path = c.path;

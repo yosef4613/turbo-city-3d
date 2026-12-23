@@ -118,6 +118,7 @@ async function browserPart() {
   await page.goto(server.url + '?test&rstill&keys');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 300000 });
   await page.keyboard.press('KeyX'); // מחווה — נפתח הקשר השמע (ההקלטות מתנגנות באמת)
+  await page.addScriptTag({ path: path.join(ROOT, 'tests/missions/solver.js') });
   const sleep = (ms) => page.waitForTimeout(ms);
   await page.evaluate(installHelpers, { names: Object.fromEntries([...chars].map(([k, c]) => [k, c.short || c.name])), kinds: Object.fromEntries([...LINES].map(([k, l]) => [k, l.kind])), looks: Object.keys(looks) });
   const L = (fn, ...a) => page.evaluate(([fn, a]) => window.__L[fn](...a), [fn, a]);
@@ -178,6 +179,8 @@ async function browserPart() {
     return n;
   }
   const st = () => L('st');
+  // עד שלב מסוים (כולל כל הפעולות שבדרך); בלי untilStep — עד סוף המשימה
+  const solve = async (id, o = {}) => { const r = await page.evaluate(([id, o]) => { const r = window.__solveMission(id, { noStart: true, ...o }); return { ok: r.ok, why: r.why, forced: r.forced }; }, [id, o]); check(r.ok && !r.forced.length, `${id} ${o.untilStep || 'עד הסוף'}`, r.ok && !r.forced.length ? 'הגיע בלי כפייה' : `${r.why} ${r.forced.join(',')}`); return r; };
   const until = (expr, max = 3000, chunk = 15) => L('until', expr, max, chunk);
 
   // ---------- m01 ----------
@@ -211,7 +214,7 @@ async function browserPart() {
     const fa = await frame('m01_05_after_talk');
     const s3 = await st();
     if (s3.active && s3.active.target) note(`אחרי השיחה: "${s3.active.objective}" — הטנדר ${Math.hypot(s3.active.target.x - s3.p.x, s3.active.target.z - s3.p.z).toFixed(0)} מ' מיוסף`);
-    if (fa.voice && /^m01\.(08|09|1\d)$/.test(fa.voice.lineId)) check(false, 'm01.s3 say', `שורת נסיעה ${fa.voice.lineId} ("${fa.voice.text.slice(0, 40)}…") מתנגנת כשיוסף עוד ברגל, לפני שנכנס לטנדר`);
+    if (fa.voice && /^m01\.(08|09|1\d|2[1-3])$/.test(fa.voice.lineId)) check(false, 'm01.s3 say', `שורת נסיעה ${fa.voice.lineId} ("${fa.voice.text.slice(0, 40)}…") מתנגנת כשיוסף עוד ברגל, לפני שנכנס לטנדר`);
     // כניסה לטנדר: טלפורט ליד, F במקלדת
     await page.evaluate(() => { const T = window.__TC3D; const a = T.api('missions').active(); const t = a.target; T.api('player').teleport(t.x - 3.2, t.z + 1.5, 1.57); T.step(10); });
     await key('KeyE'); await L('step', 60);
@@ -220,9 +223,14 @@ async function browserPart() {
     const fd = await frame('m01_07_driving');
     const zv = await L('zeevNear');
     check(zv.inVan, 'm01.s3 זאב', zv.inVan ? 'זאב יושב בטנדר' : `זאב מדבר בטנדר (כתוביות "זאב: …") אבל לא נמצא בו — ${zv.desc}`);
-    // הגעה למוסך: טלפורט 45 מ' לפני היעד, W עד הסיום
-    await L('toTarget', 45);
-    await page.keyboard.down('KeyW'); const ok1 = await until('!window.__TC3D.api("missions").active() || window.__TC3D.api("missions").active().id !== "m01"', 1200, 10); await page.keyboard.up('KeyW');
+    // התקלה על הגשר, המכסה, ההידוק והרדיו (m01.s4–s8)
+    await solve('m01', { untilStep: 'm01.s9' });
+    await frame('m01_07b_restarted');
+    // הגעה למוסך (m01.s9, עוצרים): טלפורט 30 מ' לפני היעד, W ואז S
+    await L('toTarget', 30);
+    await page.keyboard.down('KeyW'); await until('(() => { const a = window.__TC3D.api("missions").active(); if (!a || a.id !== "m01") return true; const p = window.__TC3D.api("player").position(); return Math.hypot(a.target.x - p.x, a.target.z - p.z) < 14; })()', 1200, 10); await page.keyboard.up('KeyW');
+    await page.keyboard.down('KeyS'); await until('!window.__TC3D.api("missions").active() || window.__TC3D.api("missions").active().id !== "m01" || window.__TC3D.api("player").position().kmh < 4', 300, 5); await page.keyboard.up('KeyS');
+    await L('step', 60);
     await frame('m01_08_done_0s');
     await page.keyboard.down('KeyS'); await L('step', 40); await page.keyboard.up('KeyS');
     await L('step', 120); await frame('m01_09_done_2s');
@@ -234,10 +242,8 @@ async function browserPart() {
   if (argv.includes('--moments')) {
     const active = async () => (await st()).active;
     const atGarage = () => page.evaluate(() => { const T = window.__TC3D, P = T.api('player'), g = T.api('world').poi('garage_turbo'); const vid = P.vehicle(); if (vid) T.api('vehicles').teleport(vid, { x: g.x + 6, z: g.z + 14, heading: 0 }); else P.teleport(g.x + 6, g.z + 14, 0); T.step(20); });
-    console.log('\n-- m02.s3 (ריבי בטלפון ליד המוסך) והסיום --');
-    await L('force', 'm02', 1, {}); await L('toTarget', 18);
-    await page.keyboard.down('KeyW'); await until('(window.__TC3D.api("missions").active()||{}).stepId === "m02.s3"', 900, 30); await page.keyboard.up('KeyW');
-    await page.keyboard.down('KeyS'); await L('step', 60); await page.keyboard.up('KeyS');
+    console.log('\n-- m02.s6 (ריבי בטלפון ליד המוסך) והסיום --');
+    await L('force', 'm02', 5, {});
     await frame('k02_1_s3_rivi_a'); await L('step', 240); await frame('k02_1_s3_rivi_b');
     await until('!window.__TC3D.api("missions").active()', 2400, 30);
     await frame('k02_2_done_0s'); await L('step', 120); await frame('k02_3_done_2s'); await L('step', 300); await frame('k02_4_done_7s');
@@ -270,7 +276,7 @@ async function browserPart() {
     if (!(await active())) { await key('KeyG'); await L('step', 60); }
     if (!(await active())) { note('G לא התחיל את m05 — start רגיל'); await L('startNormal', 'm05'); await L('step', 30); }
     for (let i = 0; i < 6; i++) { await frame('k05_1_radio_phone_' + i); await L('step', 360); }
-    await L('force', 'm05', 3, {}); await L('toTarget', 40); await L('step', 30); await frame('k05_2_square_marker');
+    await L('force', 'm05', 6, {}); await L('toTarget', 40); await L('step', 30); await frame('k05_2_square_marker');
     await L('toTarget', 4); await page.keyboard.down('KeyS'); await L('step', 90); await page.keyboard.up('KeyS');
     await L('step', 60); await frame('k05_3_passenger_a'); await L('step', 300); await frame('k05_3_passenger_b');
     await L('toTarget', 20); await page.keyboard.down('KeyW'); await until('!window.__TC3D.api("missions").active()', 900, 20); await page.keyboard.up('KeyW');
@@ -294,16 +300,14 @@ async function browserPart() {
     await converse('m02_01_intro');
     await L('step', 30);
     await frame('m02_02_after_intro');
-    await L('enterRole');
-    await page.keyboard.down('KeyW'); await L('step', 200); await page.keyboard.up('KeyW');
-    await frame('m02_03_s1_drive');
-    await L('toTarget', 30); await page.keyboard.down('KeyW'); await until('window.__TC3D.api("missions").active() && window.__TC3D.api("missions").active().stepId !== "m02.s1"', 600, 10); await page.keyboard.up('KeyW');
-    await frame('m02_04_s1_gas_done');
-    await page.keyboard.down('KeyW'); await L('step', 200); await page.keyboard.up('KeyW');
-    await frame('m02_05_s2_call_yoni');
-    await L('toTarget', 30); await page.keyboard.down('KeyW'); await until('window.__TC3D.api("missions").active() && window.__TC3D.api("missions").active().stepId === "m02.s3"', 900, 10); await page.keyboard.up('KeyW');
-    await page.keyboard.down('KeyS'); await L('step', 40); await page.keyboard.up('KeyS');
-    for (let i = 0; i < 6; i++) { await L('step', 150); await frame('m02_06_s3_rivi_' + i); if (!(await st()).active) break; }
+    await solve('m02', { untilStep: 'm02.s2' });
+    await frame('m02_03_s2_shutter');
+    await solve('m02', { untilStep: 'm02.s3' });
+    await L('step', 60); await frame('m02_04_s3_yoni');
+    await solve('m02', { untilStep: 'm02.s4' });
+    await L('step', 60); await frame('m02_05_s4_jerrycan');
+    await solve('m02', { untilStep: 'm02.s6' });
+    for (let i = 0; i < 6; i++) { await L('step', 150); await frame('m02_06_s6_rivi_' + i); if (!(await st()).active) break; }
     await until('!window.__TC3D.api("missions").active()', 1500, 15);
     await frame('m02_07_done_0s'); await L('step', 180); await frame('m02_08_done_3s'); await L('step', 300); await frame('m02_09_done_8s');
   }
@@ -357,7 +361,8 @@ async function browserPart() {
     let a5 = (await st()).active;
     if (!a5 || a5.id !== 'm05') { note('m05 לא התחילה מהרדיו — start רגיל'); await L('startNormal', 'm05'); await L('step', 30); }
     for (let i = 0; i < 6; i++) { await L('step', 240); await frame('m05_01_phone_' + i); }
-    for (const [k, st2] of [['s2', 'm05.s2'], ['s3', 'm05.s3'], ['s4', 'm05.s4']]) {
+    await solve('m05', { untilStep: 'm05.s5' }); // s1–s4: החזרת הניידת, מרדכי בשידור, ריבי
+    for (const [k, st2] of [['s5', 'm05.s5'], ['s6', 'm05.s6'], ['s7', 'm05.s7']]) {
       await until(`(window.__TC3D.api("missions").active()||{}).stepId === "${st2}"`, 900, 15);
       await L('enterAny');
       await L('toTarget', 35); await L('step', 20); await frame(`m05_${k}_0_pickup_marker`);
@@ -369,6 +374,9 @@ async function browserPart() {
       await frame(`m05_${k}_3_drop`);
       await L('step', 240); await frame(`m05_${k}_4_drop_4s`);
     }
+    await solve('m05', { untilStep: 'm05.s8' }); await L('step', 90); await frame('m05_8_forgot');
+    await solve('m05', { untilStep: 'm05.s9' }); await L('step', 150); await frame('m05_8_evening');
+    await solve('m05');
     for (let i = 1; i <= 5; i++) { await L('step', 240); await frame('m05_9_done_' + i); }
   }
 
