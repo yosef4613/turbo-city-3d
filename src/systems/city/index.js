@@ -94,7 +94,7 @@ export default function create() {
   let graph = { nodes: [], edges: [], classes: {} };
   let net = null;
   let props = null;
-  let lhT = -9, lhOn = true, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
+  let lhT = -9, lhOn = false, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
   const lighthouseLit = () => {
     try {
       const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
@@ -109,8 +109,8 @@ export default function create() {
       }
       const e = ctx.status('economy') === 'ok' ? ctx.api('economy') : null;
       if (e && typeof e.unlocked === 'function') return !!e.unlocked('lighthouse_on');
-      return !m; // בלי מערכת המשימות/הכלכלה (בדיקות העיר) — דולקת כמו קודם
-    } catch { return true; }
+      return false; // לא יודעים שהוא תוקן — כבוי (הבעלים 23.12: "התאורה במגדל כבוי עד שזה מתוקן בסיפור")
+    } catch { return false; }
   };
   let mats = null;
   let bvh = null, bvhIds = null;

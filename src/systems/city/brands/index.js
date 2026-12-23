@@ -77,9 +77,9 @@ export function withBrands(lm, { world, env, ctx }) {
     const KEYS = ['sports', 'local', 'streets', 'wraps'];
     const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
     const MKN = KEYS.map((k) => 'city.brands.' + k);
-    lm.frame = function (night, t, cam) {
+    lm.frame = function (night, t, cam, ...rest) {
       const tp = MK ? performance.now() : 0;
-      if (prevFrame) prevFrame.call(lm, night, t, cam);
+      if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
       const t0 = performance.now();
       if (MK) MK.add('city.lm+airport', t0 - tp);
       const now = t0, dt = Math.min(0.25, (now - last) / 1000); last = now;
