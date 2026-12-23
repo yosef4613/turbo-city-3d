@@ -175,14 +175,29 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
     if (!it) {
       if (!npc || making || pool.length >= 14) return null;
       const look = LOOKS[pool.length % LOOKS.length];
-      // נוסע חדש נבנה ב-Worker ועולה בתחנה הבאה (קודם נבנה בתוך הפריים שבו הרכבת עצרה)
-      if (!npc.sync) { making = true; npc.npcSoon(look, [1]).then((b) => add(look, b), () => {}).finally(() => { making = false; }); return null; }
+      if (!npc.sync) { make(); return null; } // עוד לא מוכן — יעלה בתחנה הבאה
       try { it = add(look, npc.buildNpc(look, { lods: [1] })); } catch { return null; }
     }
     it.busy = true;
     it.p.root.visible = true;
     group.add(it.p.root);
     return it;
+  }
+  // נוסע אחד ברקע (npc/pool.js): קודם כולם נבנו בתוך הפריים שבו הרכבת עצרה — צעד של ~115 מ"ש לארבעה
+  function make() {
+    if (making) return;
+    const look = LOOKS[pool.length % LOOKS.length];
+    making = true;
+    npc.npcSoon(look, [1]).then((b) => add(look, b), () => {}).finally(() => { making = false; });
+  }
+  // ליד תחנה: מכינים נוסעים מראש, אחד בכל פעם, כדי שהרציף לא יהיה ריק כשהרכבת מגיעה
+  const READY = 8;
+  let prepT = 0;
+  function prepare(dt) {
+    if (pool.length >= READY || making || (prepT -= dt) > 0) return;
+    prepT = 0.5;
+    if (npc && npc.sync) return;
+    for (const st of stations) if ((st.x - focusRef.x) ** 2 + (st.z - focusRef.z) ** 2 < NEAR * NEAR) { if (npc) make(); else loadNpc(); return; }
   }
   function add(look, b) {
     const anim = npc.createNpcAnim(b, { seed: seedN++, posture: look.age > 65 ? 0.5 : 0.2, energy: 0.5, gesture: 'calm' });
@@ -246,6 +261,7 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
   // ---- עדכון ----
   function update(dt, focus) {
     if (focus) focusRef = focus;
+    prepare(dt);
     for (const T of trains) {
       if (T.dwell > 0) {
         T.dwell -= dt; T.v = 0;
