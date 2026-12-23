@@ -1,9 +1,11 @@
 // בית הכנסת הגדול — הסעות ועבודות אל המקום (המונית, משימות הצד, המשלוחים). בלי three.
 //   · בשבת אין: לא מציעים נסיעה או משלוח אל המקום. נסיעה נמשכת כמה שעות משחק (שעת משחק = דקה), ולכן מפסיקים להציע כבר לפני.
-//   · מי שיורד כאן הולך ברגל: מהמדרכה, בין העמודונים שעל הציר, ברחבה, במדרגות ואל הדלת.
-import { SYN, F, G0, DOOR, toWorld, toLocal, isShabbat } from './layout.js';
+//   · מי שיורד כאן הולך ברגל: מהמדרכה, בין שני עמודונים ליד הציר, ברחבה, במדרגות ואל הדלת.
+import { SYN, F, G0, toWorld, toLocal, isShabbat } from './layout.js';
 
 export const SHUL = SYN.id;
+/** אמצע המרווח שבין עמודון המחסום שעל הציר לזה שלידו (bollards ב-massing.js: 54 מרווחים שווים) */
+export const GAP_V = SYN.lot.vFront / 54;
 const MARGIN = 3; // שעות משחק לפני השקיעה
 
 export const ridesOff = (day, tod) => isShabbat(day, tod) || isShabbat(day, tod + MARGIN);
@@ -15,11 +17,10 @@ export function closedNow(E, dest) {
   return !!t && ridesOff(t.day, t.tod);
 }
 
-/** גובה הדרך על הציר (v=0): רחבה, שני מהלכי מדרגות עם משטח ביניהם, ופודיום; undefined — הקרקע שבחוץ */
+/** גובה הדרך ליד הציר: שני מהלכי מדרגות עם משטח ביניהם, ופודיום; undefined — הרחבה והמדרכה (הקרקע) */
 export function walkY(s) {
   const { s0, s1, landing: [l0, l1] } = SYN.stairs;
-  if (s >= SYN.plaza.s1) return undefined;
-  if (s >= s1) return G0;
+  if (s >= s1) return undefined;
   if (s <= s0) return F;
   const run = (s1 - l1) + (l0 - s0), done = s > l1 ? s1 - s : s > l0 ? s1 - l1 : s1 - l1 + (l0 - s);
   return G0 + (F - G0) * (done / run);
@@ -36,7 +37,7 @@ export function walkIn(from, car) {
     const half = (along ? car.len : car.w) / 2 + 0.9, dir = me[0] > 0 ? -1 : 1;
     at(cs[0] + dir * half, me[1]); at(cs[0] + dir * half, Math.max(curb, cs[1] - (along ? car.w : car.len) / 2 - 0.9));
   }
-  at(0, curb); at(0, SYN.stairs.s1); at(0, SYN.stairs.s0); at(0, DOOR.s);
+  at(GAP_V, curb); at(GAP_V, SYN.stairs.s1); at(GAP_V, SYN.stairs.s0); at(0, SYN.portico.s1); at(0, SYN.hall.s1 + 1.5);
   return pts;
 }
 export const sOf = (x, z) => toLocal(x, z)[1];

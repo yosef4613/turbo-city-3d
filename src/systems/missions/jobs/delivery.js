@@ -11,7 +11,7 @@ import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
 import { buildNpc } from '../../player/npc/build.js';
 import { createNpcAnim } from '../../player/npc/anim.js';
-import { SHUL, closedNow, walkY, sOf } from '../../city/synagogue/rides.js';
+import { SHUL, GAP_V, closedNow, walkY, sOf } from '../../city/synagogue/rides.js';
 import { toWorld as shulPt, headingOf as shulH } from '../../city/synagogue/layout.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
@@ -951,7 +951,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     const st = run.R.stops[i];
     if (st.poi === SHUL) {
       // בית הכנסת הגדול: אין כאן דלת של בית — הגבאי מחכה על המדרכה, ליד הכניסה לרחבה, ואחר כך הולך פנימה
-      const h = shulH(0, 1), [x, z] = shulPt(3.2, 105.5), y = groundY(E, x, z), [ix, iz] = shulPt(1.2, 70);
+      const h = shulH(0, 1), [x, z] = shulPt(GAP_V * 3, 105.5), y = groundY(E, x, z), [ix, iz] = shulPt(GAP_V * 3, 70); // מול מרווח בין עמודונים
       d = { door: { group: new THREE.Group(), setOpen() {}, dispose() {} }, spot: { x, z, h }, y, front: { x: x + fwdX(h) * 1.45, z: z + fwdZ(h) * 1.45 }, cust: null, phase: 'closed', t: 0, open: 0, talkT: 0, said: false, wall: false, gone: false, outdoor: { x: ix, z: iz } };
       run.doors.set(i, d);
       ensureCustomer(run, i);

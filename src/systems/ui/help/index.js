@@ -223,6 +223,8 @@ export function createHelp(U, env) {
     const pan = h('div', { class: 'hs-pan' },
       h('header', { class: 'hs-ph' }, h('span', { class: 'hs-logo' }, iconEl('keyboard', 28, '#10141c')),
         h('div', { class: 'hs-t' }, h('h2', { text: 'כל המקשים וההוראות' }), h('small', { text: 'המקשים לפי המקום במקלדת — עובדים גם כשהמקלדת בעברית. המשחק עוצר כל עוד המסך פתוח.' })),
+        // הקופסה השחורה (core/blackbox.js): "העתק דוח תקיעות" גם מכאן; ההעתקה חסומה — הטקסט המסומן בהגדרות
+        h('button', { class: 'hs-x hs-bb', on: { click: async () => { const bb = U.ctx.engine && U.ctx.engine.blackbox; if (bb) U.toast(await bb.copy() ? 'הדוח הועתק. מדביקים בצ׳אט עם Ctrl+V' : 'ההעתקה נחסמה. הדוח בהגדרות, בלשונית "תקיעות"', { kind: 'info', ms: 3200 }); } } }, h('span', { text: 'העתק דוח תקיעות' })),
         h('button', { class: 'hs-x', on: { click: () => closeScreen() } }, ...kbds('F1'), h('i', { text: 'או' }), ...kbds('Esc'), h('span', { text: 'סגירה' }))),
       h('div', { class: 'hs-pb' }, h('div', { class: 'hs-grid' }, ...groups), h('div', { class: 'hs-low' }, missionBox(), howto)));
     scr.replaceChildren(pan);

@@ -3,7 +3,7 @@
 //   node tests/city/synagogue.mjs [--data] [--only=a,b,…] [--headed]
 //  א) Node: המגרש על נתוני העולם (applySite) — 4 בניינים, מזהים = מקום במערך, המקום ליד כביש, אין כביש / בניין אחר / נקודת
 //     משימה בתוך המגרש, אידמפוטנטי; השבת והגובה של הדרך; אין שמות קודש ונוסחי תפילה בקבצים ובמשימות הצד.
-//  ב) דפדפן (rq=low): map · foot (מהמדרכה עד הדלת) · car (סדאן ואופנוע) · radio · police · door · taxi · shabbat.
+//  ב) דפדפן (rq=low): map · foot (מהמדרכה עד הדלת) · car (סדאן ואופנוע) · radio · police · door (בהליכה) · taxi · shabbat.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { mergeWorldPart } from '../../src/shared/worldload.js';
 import { SYN, F, G0, DOOR, applySite, inLot, toWorld, toLocal, curbPoint, isShabbat } from '../../src/systems/city/synagogue/layout.js';
-import { walkY, walkIn, ridesOff } from '../../src/systems/city/synagogue/rides.js';
+import { walkY, walkIn, ridesOff, GAP_V } from '../../src/systems/city/synagogue/rides.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -47,10 +47,10 @@ const once = JSON.stringify([W.buildings.length, W.areas.length, W.poi.length, W
 applySite(W);
 ok('נתונים: החלה חוזרת לא משנה כלום', once === JSON.stringify([W.buildings.length, W.areas.length, W.poi.length, W.props.trees.length, W.buildings[SYN.ids.hall]]) && W.areas.filter((a) => a.id === 'synagogue_plaza').length === 1);
 ok('שבת לפי הלוח: שישי בערב ושבת — כן; שישי בבוקר ומוצאי שבת — לא; ההסעות נפסקות עוד לפני', isShabbat(6, 19) && isShabbat(7, 11) && !isShabbat(6, 10) && !isShabbat(7, 21) && !isShabbat(1, 19) && isShabbat(14, 11) && ridesOff(6, 16) && !ridesOff(6, 12) && !ridesOff(7, 21));
-let mono = true; for (let s = 104; s > SYN.stairs.s0; s -= 0.25) { const a = walkY(s - 0.25), b = walkY(s); if (b != null && a < b - 1e-9) mono = false; }
-ok('הדרך של היורדים: עולה מהרחבה אל הפודיום', mono && walkY(90) === G0 && Math.abs(walkY(50) - F) < 1e-6 && walkY(110) === undefined);
+let mono = true; for (let s = SYN.stairs.s1; s > SYN.stairs.s0; s -= 0.25) { const a = walkY(s - 0.25), b = walkY(s); if (b != null && a < b - 1e-9) mono = false; }
+ok('הדרך של היורדים: עולה מהרחבה אל הפודיום', mono && walkY(90) === undefined && Math.abs(walkY(50) - F) < 1e-6 && Math.abs(walkY(SYN.stairs.s1 - 0.01) - G0) < 0.05);
 {
-  // משני צידי הכביש, רכב לאורך הכביש: הדרך לא עוברת דרך הרכב, ונכנסת לרחבה רק על הציר (בין העמודונים)
+  // משני צידי הכביש, רכב לאורך הכביש: הדרך לא עוברת דרך הרכב, ונכנסת לרחבה רק במרווח שבין העמודונים
   let bad = 0;
   for (const side of [1, -1]) for (const v0 of [-12, 0, 9]) {
     const [cx, cz] = toWorld(v0, SYN.street + 2), [fx, fz] = toWorld(v0 + 0.3, SYN.street + 2 + side * 1.5);
@@ -58,10 +58,10 @@ ok('הדרך של היורדים: עולה מהרחבה אל הפודיום', mo
     for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 40; k++) {
       const v = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * k) / 40, s = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * k) / 40;
       if (Math.abs(v - v0) < 2.4 && Math.abs(s - SYN.street - 2) < 0.92) bad++;
-      if (s < SYN.plaza.s1 + 0.4 && Math.abs(v) > 0.2) bad++;
+      if (s < SYN.plaza.s1 + 0.4 && s > SYN.stairs.s1 && Math.abs(v - GAP_V) > 0.2) bad++;
     }
   }
-  ok('הדרך של היורדים: עוקפת את הרכב ונכנסת לרחבה על הציר', bad === 0, String(bad));
+  ok('הדרך של היורדים: עוקפת את הרכב, ונכנסת לרחבה במרווח שבין העמודונים', bad === 0, String(bad));
 }
 {
   const files = [], dir = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) dir(p); else if (/\.js$/.test(f.name)) files.push([path.relative(ROOT, p), fs.readFileSync(p, 'utf8')]); } };
@@ -79,7 +79,7 @@ if (process.argv.includes('--data')) { console.log(`${n - fails}/${n}`); process
 const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const errs = [];
-const G = { SYN, DOOR, F, G0, curb: curbPoint() };
+const G = { SYN, DOOR, F, G0, GAP_V, curb: curbPoint() };
 try {
   const page = await browser.newPage({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(300000);
@@ -118,11 +118,11 @@ try {
   if (want('foot')) {
     const r = await page.evaluate(() => {
       const T = window.__TC3D, H = window.__syn, P = T.api('player');
-      H.foot(0, H.G.SYN.plaza.s1 + 1.6);
+      H.foot(H.G.GAP_V, H.G.SYN.plaza.s1 + 3);
       const path = [H.local()];
       T.input.hold('up');
       let stuck = 0, far = 0;
-      for (let i = 0; i < 260; i++) { T.step(20); const a = path[path.length - 1], b = H.local(); path.push(b); if (a.s - b.s < 0.05) { if (++stuck > 6) break; } else stuck = 0; far = Math.max(far, Math.abs(b.v)); if (b.s < H.G.DOOR.s + 1.5) break; }
+      for (let i = 0; i < 260; i++) { T.step(20); const a = path[path.length - 1], b = H.local(); path.push(b); if (a.s - b.s < 0.05) { if (++stuck > 6) break; } else stuck = 0; far = Math.max(far, Math.abs(b.v)); if (b.s < H.G.DOOR.s + 1) break; }
       T.input.clear(); T.step(5);
       return { end: H.local(), n: path.length, far, y: [90, 70, 62.5, 50].map((s) => { const q = path.find((p) => p.s <= s); return q ? q.y : null; }), rules: H.rules(), mode: P.mode() };
     });
@@ -226,15 +226,20 @@ try {
     const r = await page.evaluate(async () => {
       const T = window.__TC3D, H = window.__syn, S = H.S, wait = async (st) => { for (let i = 0; i < 200 && S.state() !== st; i++) { T.step(4); await new Promise((q) => setTimeout(q, 30)); } return S.state(); };
       T.api('police').clear('test');
-      const d = S.door(); H.foot(0, H.G.DOOR.s); T.step(20);
+      const d = S.door();
       const out = { door: d, before: S.state() };
-      T.api('police').setWanted(1, 'test'); out.wanted = await S.enter(); T.api('police').clear('test'); T.step(5);
-      out.enter = await S.enter(); out.in = await wait('in'); T.step(40); out.rules = H.rules();
+      // הדלת מגיבה להליכה בלבד (core/walkdoor.js): חוצים את הסף עם 'up', בלי שום כפתור
+      const push = async (k) => { T.input.hold('up'); for (let i = 0; i < k && S.state() === 'out'; i++) { T.step(3); await new Promise((q) => setTimeout(q, 15)); } T.input.clear(); return S.state(); };
+      H.foot(0, H.G.DOOR.s + 3); T.api('police').setWanted(1, 'test'); out.wanted = await push(50); out.sign = document.body.innerText.includes('המשטרה מחפשת'); T.api('police').clear('test'); T.step(5);
+      H.foot(0, H.G.DOOR.s + 3); T.step(30); out.amount0 = Math.max(...S.doorAmount());
+      T.input.hold('up'); T.step(40); out.amount1 = Math.max(...S.doorAmount()); T.input.clear();
+      out.enter = await push(80); out.in = await wait('in'); T.step(40); out.rules = H.rules();
       out.exit = S.exit(); out.out = await wait('out'); T.step(20); out.rules2 = H.rules(); out.pos = H.local();
       return out;
     });
-    ok('הדלת: עם כוכבים לא נכנסים', r.before === 'out' && r.wanted === false, JSON.stringify([r.before, r.wanted]));
-    ok('הדלת: נכנסים (state = in), והכללים של הפנים פעילים', r.in === 'in' && r.rules && r.rules.zone === 'in', JSON.stringify([r.enter, r.in, r.rules]));
+    ok('הדלת: עם כוכבים לא נכנסים', r.before === 'out' && r.wanted === 'out' && r.sign, JSON.stringify([r.before, r.wanted, r.sign]));
+    ok('הדלת: נפתחת לבד כשמתקרבים', r.amount1 > 0.5, JSON.stringify([r.amount0, r.amount1]));
+    ok('הדלת: נכנסים בהליכה, בלי כפתור (state = in), והכללים של הפנים פעילים', r.in === 'in' && r.rules && r.rules.zone === 'in', JSON.stringify([r.enter, r.in, r.rules]));
     ok('הדלת: יוצאים אל האכסדרה', r.in === 'in' && r.out === 'out' && Math.hypot(r.pos.v - DOOR.v, r.pos.s - DOOR.s) < 8 && !(r.rules2 && r.rules2.hush), JSON.stringify([r.exit, r.out, r.pos, r.rules2]));
   }
 
@@ -264,11 +269,11 @@ try {
       }
       out.ended = ended; out.first = tr[0]; out.last = tr[tr.length - 1]; out.n = tr.length;
       out.maxY = Math.max(...tr.map((q) => q[2]));
-      out.side = tr.filter((q) => q[1] < H.G.SYN.plaza.s1 && Math.abs(q[0]) > 0.4).length;
+      out.side = tr.filter((q) => q[1] < H.G.SYN.plaza.s1 && q[1] > H.G.SYN.stairs.s1 && Math.abs(q[0] - H.G.GAP_V) > 0.3).length;
       return out;
     });
     ok('מונית: נסיעת "maariv" מגיעה לבית הכנסת הגדול', r.dropoff === 'great_synagogue' && /בית הכנסת הגדול/.test(r.board) && !/כיכר/.test(r.board) && r.ended > 0, JSON.stringify([r.dropoff, r.board, r.pick, r.ended]));
-    ok('מונית: הנוסע הולך על הציר, עולה במדרגות ונכנס בדלת', r.last && r.last[1] < DOOR.s + 3 && r.side === 0 && Math.abs(r.maxY - F) < 0.4, JSON.stringify([r.first, r.last, r.n, r.maxY, r.side]));
+    ok('מונית: הנוסע עובר בין העמודונים, עולה במדרגות ונכנס בדלת', r.last && r.last[1] < DOOR.s + 3 && r.side === 0 && Math.abs(r.maxY - F) < 0.4, JSON.stringify([r.first, r.last, r.n, r.maxY, r.side]));
   }
   if (want('shabbat')) {
     const r = await page.evaluate(() => {
