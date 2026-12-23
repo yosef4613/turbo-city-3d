@@ -187,7 +187,7 @@ export async function createSea(ctx, core) {
   // המצלמה בזמן הדיג: מאחורי הכתף ומהצד, רואים את יוסף, החכה, החוט והמים
   function shot(C, p) {
     const b = S.b, f = S.f; if (!f) return; const h = b.pose.heading + f.stand.h, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), show = f.phase === 'show', fight = f.phase === 'fight' || f.phase === 'land', k = -1;
-    if (show) { C.x = p.x + fx * 2.5 + rx * 1.0; C.z = p.z + fz * 2.5 + rz * 1.0; C.y = p.y + 1.55; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.y + 0.82; C.fov = 47; return; }
+    if (show) { C.x = p.x + fx * 2.9 + rx * 1.15; C.z = p.z + fz * 2.9 + rz * 1.15; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + 0.92; C.fov = 47; return; }
     const back = f.troll ? 2.1 : 3.5, s = f.troll ? 3.3 : 2.5; const yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2);
     const a = S.look, ca = Math.cos(a), sa = Math.sin(a), bx = -fx * back + rx * s * k, bz = -fz * back + rz * s * k;
     C.x = p.x + bx * ca - bz * sa; C.z = p.z + bx * sa + bz * ca; C.y = p.y + 2.15 - cl(deck.S.view.pitch + 0.2, -0.4, 0.3) * 2.4; C.lx = p.x + fx * (fight ? 3 : 2.2); C.lz = p.z + fz * (fight ? 3 : 2.2); C.ly = p.y + (fight ? 0.25 : 0.55); C.fov = 56;

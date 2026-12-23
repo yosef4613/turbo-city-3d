@@ -118,7 +118,7 @@ export function createDeck(ctx, D) {
     const b = S.b, t = { ...C };
     S.cy = S.cy ? damp(S.cy, b.pose.y || 0, 1.4, dt) : b.pose.y || 0; // הגלים מניעים את הסירה, לא את המצלמה
     const px = PU.x, pz = PU.z, py = S.hop ? PU.y : S.cy + dk(b).y;
-    if (S.shot) S.shot(t, { x: px, y: py, z: pz });
+    if (S.shot) S.shot(t, { x: px, y: py, z: pz, top: (b.pose.y || 0) + dk(b).y }); // top — הסיפון עצמו, עם הגל: בתמונה עם הדג הראש לא נחתך
     else {
       // הולכים עם הכיוון של הסירה: כשהעכבר נח — המצלמה חוזרת לאט אל מאחוריה
       if (S.lastYaw == null) { S.lastYaw = b.pose.heading; S.yawOff = wrap(b.pose.heading - S.view.yaw) + 0.5; }

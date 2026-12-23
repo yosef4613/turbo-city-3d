@@ -18,7 +18,7 @@ async function boot(z, { hour = 10, money = 5000, lic = true } = {}) {
   const g = await start({ view: [1280, 720], quality: QL }), SM = { width: 320, height: 180 }; await g.page.setViewportSize(SM);
   g.warn = []; g.page.on('console', (m) => { if (m.type() === 'warning' && /עוברת לגיבוי|הים העמוק|דיג/.test(m.text())) g.warn.push(m.text().slice(0, 300)); });
   g.step = (k = 1) => g.page.evaluate((c) => { const L = window.__TC3D.engine.loop; for (let i = 0; i < c; i += 10) L.step(Math.min(10, c - i), false); }, k); // בלי ציור — מהיר
-  g.pic = async (name) => { if (!shots) return; await g.page.setViewportSize({ width: 1280, height: 720 }); await g.step(1); await g.ev(() => window.__TC3D.render()); await g.shot(`${name}_${QL}`); await g.page.setViewportSize(SM); };
+  g.pic = async (name) => { if (!shots) return; await g.page.setViewportSize({ width: 1280, height: 720 }); await g.page.waitForTimeout(250); await g.step(1); await g.ev(() => window.__TC3D.render()); await g.shot(`${name}_${QL}`); await g.page.setViewportSize(SM); };
   g.snap = () => g.ev(() => { const s = window.__TC3D.api('fishing').sea(); return s ? s.snapshot() : null; });
   g.until = async (f, max = 6000, chunk = 20) => { let s = await g.snap(); for (let i = 0; i < max && !f(s); i += chunk) { await g.step(chunk); s = await g.snap(); } return s; };
   await g.ev(([z, hour, money, lic]) => { const T = window.__TC3D; T.setTime(hour); T.api('render').setWeather('clear', 0); const P = T.api('player'); P.exit(); T.stepOnly(150); P.teleport(846, z, -Math.PI / 2); T.api('economy').add(money, 'test'); if (lic) T.api('fishing').grantLicence('FISH-OFF'); return T.api('fishing').loadSea().then(() => 1); }, [z, hour, money, lic]);
