@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Geo } from '../geo.js';
 import { K } from '../materials.js';
 import { partOf } from '../pull.js';
-import { makePedMeshes, F } from '../../peds/mesh.js';
+import { makePedMeshes, pedBody, putPed, F } from '../../peds/mesh.js';
 import { parkRng } from '../../../shared/parks.js';
 import { PL, C, mul, quadC, triOut, blob, tube } from './prims.js';
 
@@ -160,27 +160,29 @@ const SHIRT = ['#F2C230', '#E2452F', '#2F7FE0', '#35B36B', '#FF8A2A', '#8A4FD0',
 const ROLES = [[0, 0], [0, 2], [1, 0], [2, 0], [2, 1], [3, 0], [3, 1], [4, 0], [5, 0], [6, 0], [6, 1]];
 
 export function createKids(sites) {
-  const N = ROLES.length, set = makePedMeshes(N, 1), mesh = set.near;
+  const N = ROLES.length, set = makePedMeshes(N, 1, 'park-kids'), mesh = set.near;
   set.far.geometry.dispose(); set.far.dispose && set.far.dispose();
   mesh.name = 'city-park-kids'; mesh.count = N; mesh.visible = false;
   mesh.matrixAutoUpdate = false; mesh.frustumCulled = true;
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 15);
   mesh.userData.tcShadowSet = true; mesh.receiveShadow = true;
   { // בלי המשולשים של אביזרים שאין כאן (עגלה, מטרייה, תיקים, מצחייה)
-    const use = F.HAT | F.KIPPAH | F.BEARD, ix = mesh.geometry.index.array, fl = mesh.geometry.attributes.aFlag.array, keep = [];
-    for (let i = 0; i < ix.length; i += 3) if (!fl[ix[i]] || (fl[ix[i]] & use)) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    const use = F.HAT | F.KIPPAH | F.BEARD | F.PEOT, ix = mesh.geometry.index.array, D = mesh.geometry.attributes.aData, fl = (v) => D.getZ(v), keep = [];
+    for (let i = 0; i < ix.length; i += 3) if (fl(ix[i]) <= 0 || (fl(ix[i]) & use)) keep.push(ix[i], ix[i + 1], ix[i + 2]);
     mesh.geometry.setIndex(keep);
   }
   const at = mesh.geometry.attributes, lin = (h) => { const n = parseInt(h.slice(1), 16), f = (v) => v * v * 0.9 + v * 0.1; return [f(((n >> 16) & 255) / 255), f(((n >> 8) & 255) / 255), f((n & 255) / 255)]; };
-  const S4 = (a, i, c, w) => { a.setXYZW(i, c[0], c[1], c[2], w); };
-  const sc = new Float32Array(N), PH = new Float32Array(N);
+  const sc = new Float32Array(N), PH = new Float32Array(N), HIP = new Float32Array(N); // HIP — כמה הישבן מעל כף הרגל (ביחידות הדמות)
   ROLES.forEach(([role, k], i) => {
     const adult = role === 6;
     sc[i] = adult ? 0.97 : 0.6 + ((i * 37) % 11) * 0.014; PH[i] = i * 1.7;
-    S4(at.iShirt, i, lin(adult ? (k ? '#F4F4F0' : '#A9C6E0') : SHIRT[i % SHIRT.length]), 0);
-    S4(at.iPants, i, lin(adult ? '#1d1f24' : PANTS[i % PANTS.length]), 0);
-    S4(at.iSkin, i, lin(SKIN[i % SKIN.length]), adult ? (k ? 0.85 : 0.1) : 0.04 + (i % 3) * 0.05);
-    S4(at.iAcc, i, lin(adult ? '#14161a' : KIP[i % KIP.length]), adult ? F.BEARD | (k ? F.HAT : F.KIPPAH) : F.KIPPAH);
+    const L = pedBody({
+      kind: adult ? (k ? 'old' : 'man') : 'kid', h: sc[i] * 1.75, style: 0, pat: adult ? 0 : [0, 3, 1, 0][i % 4],
+      shirt: lin(adult ? (k ? '#F4F4F0' : '#A9C6E0') : SHIRT[i % SHIRT.length]), coat: lin(adult ? '#1d1f24' : SHIRT[(i * 3 + 2) % SHIRT.length]), pants: lin(adult ? '#1d1f24' : PANTS[i % PANTS.length]),
+      skin: lin(SKIN[i % SKIN.length]), hair: adult ? (k ? 0.85 : 0.1) : 0.04 + (i % 3) * 0.05,
+      acc: lin(adult ? '#14161a' : KIP[i % KIP.length]), flags: adult ? F.BEARD | (k ? F.HAT | F.JACKET : F.KIPPAH | F.TUCK) : F.KIPPAH | (i % 3 ? 0 : F.TUCK) | (i % 2 ? F.PEOT : 0),
+    });
+    HIP[i] = L.hip - 0.06; putPed(at, i, L);
   });
   const arr = mesh.instanceMatrix.array, anim = at.iAnim.array;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
@@ -202,20 +204,20 @@ export function createKids(sites) {
     for (let i = 0; i < N; i++) {
       const role = ROLES[i][0], k = ROLES[i][1], c = sc[i];
       if (role === 0) { // נדנדה: הישבן על המושב, הגוף נוטה עם החבל
-        const w = S.swings[k], a = angSw(k, t), up = -SW.L + 0.03 - 0.84 * c, cy = Math.cos(a) * up, cz = Math.sin(a) * up;
+        const w = S.swings[k], a = angSw(k, t), up = -SW.L + 0.03 - HIP[i] * c, cy = Math.cos(a) * up, cz = Math.sin(a) * up;
         put(i, w.x + Math.sin(S.uYaw) * cz, w.y + cy, w.z + Math.cos(S.uYaw) * cz, S.uYaw, a, 0, 0, 1, 0.2 * Math.sin(t + k));
       } else if (role === 1) { // מגלשה: סולם → ישיבה → גלישה → ריצה חזרה לסולם
         const T = ((t + 2) % 11), d0 = TOWER.v + 0.75;
         if (T < 3) { const f = T / 3, v = TOWER.v - 1.55 + 0.6 * f; put(i, X(TOWER.u, v), S.tower.y + (TOWER.h + 0.05) * f, Z(TOWER.u, v), yawL(0, 1), 0.12, t * 7, 0.7, 2, 0); }
-        else if (T < 4.2) { const f = (T - 3) / 1.2, v = TOWER.v - 0.9 + 1.5 * f; put(i, X(TOWER.u, v), S.tower.dk + 0.02 - (f > 0.6 ? 0.84 * c * (f - 0.6) * 2.5 - 0.0 : 0), Z(TOWER.u, v), yawL(0, 1), 0, t * 7, f > 0.6 ? 0 : 0.6, f > 0.6 ? 1 : 0, 0); }
-        else if (T < 5.9) { const f = (T - 4.2) / 1.7, d = 0.1 + 3.2 * f * f * 0.75 + 0.8 * f, dd = Math.min(3.3, d), v = d0 + dd, sl = f < 0.12 || f > 0.85 ? 0.05 : 0.5; put(i, X(TOWER.u, v), S.tower.y + slideH(dd) + 0.07 - 0.84 * c, Z(TOWER.u, v), yawL(0, 1), -sl * 0.35, 0, 0, f > 0.25 && f < 0.8 ? 1 : 1, 0); }
+        else if (T < 4.2) { const f = (T - 3) / 1.2, v = TOWER.v - 0.9 + 1.5 * f; put(i, X(TOWER.u, v), S.tower.dk + 0.02 - (f > 0.6 ? HIP[i] * c * (f - 0.6) * 2.5 - 0.0 : 0), Z(TOWER.u, v), yawL(0, 1), 0, t * 7, f > 0.6 ? 0 : 0.6, f > 0.6 ? 1 : 0, 0); }
+        else if (T < 5.9) { const f = (T - 4.2) / 1.7, d = 0.1 + 3.2 * f * f * 0.75 + 0.8 * f, dd = Math.min(3.3, d), v = d0 + dd, sl = f < 0.12 || f > 0.85 ? 0.05 : 0.5; put(i, X(TOWER.u, v), S.tower.y + slideH(dd) + 0.07 - HIP[i] * c, Z(TOWER.u, v), yawL(0, 1), -sl * 0.35, 0, 0, f > 0.25 && f < 0.8 ? 1 : 1, 0); }
         else { // ריצה חזרה בקשת סביב המגלשה
           const f = (T - 5.9) / 5.1, a = -Math.PI / 2 + Math.PI * (1 - f), R = 1.9, vm = TOWER.v + 1.35, v = vm + Math.sin(a) * 2.95, u = TOWER.u + Math.cos(a) * R;
           put(i, X(u, v), H(X(u, v), Z(u, v)) + 0.12, Z(u, v), yawL(Math.sin(a) * R, -Math.cos(a) * 2.95), 0.08, t * 10, 1.15, 0, 0);
         }
       } else if (role === 2) { // קרוסלה
         const a = angCar(t) + k * Math.PI + 0.5, r = 0.95, x = S.car.x + Math.cos(a) * r, z = S.car.z + Math.sin(a) * r;
-        if (k === 0) put(i, x, S.car.y + 0.3 + 0.12 - 0.84 * c + 0.25, z, Math.atan2(Math.cos(a), Math.sin(a)), 0, 0, 0, 1, 0.4 * Math.sin(t * 0.8));
+        if (k === 0) put(i, x, S.car.y + 0.3 + 0.12 - HIP[i] * c + 0.25, z, Math.atan2(Math.cos(a), Math.sin(a)), 0, 0, 0, 1, 0.4 * Math.sin(t * 0.8));
         else put(i, x, S.car.y + 0.3, z, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, 0, 0, 3, 0.5 * Math.sin(t * 0.7));
       } else if (role === 3) { // תופסת: שניים רצים סביב המתקנים, המרחק ביניהם משתנה
         const w = 0.34, a = t * w + k * (0.42 + 0.16 * Math.sin(t * 0.5)), R = S.r - 2.3 + 0.35 * Math.sin(a * 3), u = Math.cos(a) * R, v = Math.sin(a) * R, x = X(u, v), z = Z(u, v);
@@ -224,8 +226,8 @@ export function createKids(sites) {
         if (S.kind === 'train') put(i, X(DOME.u - 1.0, DOME.v), S.domeY + 0.1 + 1.3 - 0.35, Z(DOME.u - 1.0, DOME.v), yawL(1, 0), 0, t * 1.2, 0, 4, 0.3 * Math.sin(t));
         else { const f = 0.5 - 0.5 * Math.cos(t * 0.35), a = 0.9, r = DOME.r * (1.02 - 0.42 * f); put(i, X(DOME.u + Math.cos(a) * r, DOME.v + Math.sin(a) * r), S.domeY + 0.15 + 0.85 * f, Z(DOME.u + Math.cos(a) * r, DOME.v + Math.sin(a) * r), yawL(-Math.cos(a), -Math.sin(a)), 0.45, t * 3, 0.55, 2, 0); }
       } else if (role === 5) { // ארגז חול: יושב על השפה וחופר
-        put(i, X(SAND.u - 0.1, SAND.v - SAND.r), S.sandY + 0.34 - 0.84 * c, Z(SAND.u - 0.1, SAND.v - SAND.r), yawL(0, 1), 0.22 + 0.1 * Math.sin(t * 2.4), 0, 0, 1, 0.35 * Math.sin(t * 0.9));
-      } else { const b = S.seats[k]; put(i, b[0], b[1] - 0.86 * c, b[2], b[3], 0, 0, 0, 1, 0.5 * Math.sin(t * 0.4 + k * 2)); }
+        put(i, X(SAND.u - 0.1, SAND.v - SAND.r), S.sandY + 0.34 - HIP[i] * c, Z(SAND.u - 0.1, SAND.v - SAND.r), yawL(0, 1), 0.22 + 0.1 * Math.sin(t * 2.4), 0, 0, 1, 0.35 * Math.sin(t * 0.9));
+      } else { const b = S.seats[k]; put(i, b[0], b[1] - (HIP[i] + 0.02) * c, b[2], b[3], 0, 0, 0, 1, 0.5 * Math.sin(t * 0.4 + k * 2)); }
     }
     const M4 = mesh.instanceMatrix; M4.needsUpdate = true; at.iAnim.needsUpdate = true;
   }

@@ -767,8 +767,32 @@ export function makePedMaterial() {
 // תכונות המופע (vec4 כל אחת)
 export const PED_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim', 'iCoat', 'iBody'];
 
-// InstancedMesh עם תכונות המופע; שתי רמות פירוט חולקות חומר אחד (תוכנית שיידר אחת)
-export function makePedMeshes(maxNear, maxFar) {
+// לקהלים אחרים (בית הכנסת, גני השעשועים, המבצר): מראה פשוט ← כל תכונות המופע.
+// L: { h, kind?, shirt, pants, skin, hair, acc, flags, coat?, style?, pat?, broad?, belly?, head?, stoop?, leg? } — מה שחסר מושלם לפי הגיל והגובה.
+// L.hip — גובה האגן ביחידות הדמות: ישיבה = גובה המושב פחות L.hip × קנה המידה
+export function pedBody(L) {
+  const kid = L.kind === 'kid' || L.h < 1.45, old = L.kind === 'old', teen = !kid && (L.kind === 'teen' || L.kind === 'bochur' || L.kind === 'bachur');
+  const v = (L.h * 971.3) % 1, w = (L.h * 377.7) % 1, t = clamp01((L.h - 1.08) / 0.34);
+  L.broad ??= kid ? 1.02 - t * 0.12 + v * 0.06 : teen ? 0.84 + v * 0.12 : 0.92 + v * 0.2;
+  L.belly ??= !kid && !teen && w > 0.55 ? 0.02 + v * 0.055 : 0;
+  L.head ??= kid ? 1.42 - t * 0.2 : teen ? 1.03 : 1;
+  L.leg ??= kid ? 0.82 + t * 0.08 : old ? 0.95 : 1;
+  L.stoop ??= old ? 0.06 + w * 0.14 : 0;
+  L.coat ??= L.acc; L.style ??= 0; L.pat ??= 0;
+  L.hip = (0.9 * 1.765) / (0.815 * L.leg + 0.085 + 0.6 + 0.265 * L.head);
+  return L;
+}
+const put4 = (at, i, a, b, c, d) => { const r = at.array, o = i * 4; r[o] = a; r[o + 1] = b; r[o + 2] = c; r[o + 3] = d; };
+export function putPed(g, i, L, ph = 0, amp = 0, pose = 0, head = 0) {
+  if (L.hip === undefined) pedBody(L);
+  put4(g.iShirt, i, L.shirt[0], L.shirt[1], L.shirt[2], L.pat); put4(g.iPants, i, L.pants[0], L.pants[1], L.pants[2], L.leg);
+  put4(g.iSkin, i, L.skin[0], L.skin[1], L.skin[2], L.hair); put4(g.iAcc, i, L.acc[0], L.acc[1], L.acc[2], L.flags);
+  put4(g.iCoat, i, L.coat[0], L.coat[1], L.coat[2], L.style); put4(g.iBody, i, L.broad, L.belly, L.head, L.stoop);
+  put4(g.iAnim, i, ph, amp, pose, head);
+}
+
+// InstancedMesh עם תכונות המופע; שתי רמות פירוט חולקות חומר אחד (תוכנית שיידר אחת). name — שם לקהל אחר (לא peds)
+export function makePedMeshes(maxNear, maxFar, label = 'peds') {
   const mat = makePedMaterial();
   const mk = (geo, max, name) => {
     for (const a of PED_ATTRS) { const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); at.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(a, at); }
@@ -781,5 +805,5 @@ export function makePedMeshes(maxNear, maxFar) {
     m.name = name;
     return m;
   };
-  return { near: mk(nearGeometry(), maxNear, 'peds-near'), far: mk(farGeometry(), maxFar, 'peds-far'), material: mat };
+  return { near: mk(nearGeometry(), maxNear, label + '-near'), far: mk(farGeometry(), maxFar, label + '-far'), material: mat };
 }

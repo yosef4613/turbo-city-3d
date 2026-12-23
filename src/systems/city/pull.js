@@ -68,7 +68,7 @@ export function packKinds(kinds, PC) {
 
 // החומר: חומר הבניינים (onBeforeCompile שלו קודם) + השליפה; customProgramCacheKey קבוע
 export function pullMaterial(base, texU, map, key) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness, metalness: base.metalness, map: map || null });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness ?? 1, metalness: base.metalness ?? 0, map: map || null });
   m.name = 'city-pull-' + key;
   const baseObc = base.onBeforeCompile;
   m.onBeforeCompile = function (sh, r) {
