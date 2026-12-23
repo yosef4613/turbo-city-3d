@@ -13,7 +13,7 @@ import { REAL as K, KEY } from '../actions/real.js';
 import { here, giveHand, dropHand } from '../actions/kit.js';
 import { cine } from '../actions/ch1_kit.js';
 import { registerProps, makeProp, canvasTex, text, plane } from '../actions/props.js';
-import { mat, box, cyl, addFx, removeFx, ease, clamp, LOOKS } from '../jobs/fx.js';
+import { mat, box, cyl, ease, clamp, LOOKS } from '../jobs/fx.js';
 import { markerMesh, groundY } from '../jobs/delivery.js';
 import { TOWER as T, towerW, towerFloorY, towerFlights } from '../../../shared/clocktower.js';
 
@@ -37,9 +37,9 @@ registerProps({
   },
   // שעון כיס: זהב, לוח לבן. הלוח אל ‎+Z
   pocketwatch: () => {
-    const g = new THREE.Group(), gd = mat('#d9a93a', { r: 0.3, m: 0.7 }), c = cyl(0.045, 0.018, gd); c.rotation.x = Math.PI / 2; g.add(at(c, 0, 0.05, 0));
+    const g = new THREE.Group(), gd = mat('#d9a93a', { r: 0.35, m: 0.4, e: 0x8a6414, ei: 0.5 }), c = cyl(0.045, 0.018, gd); c.rotation.x = Math.PI / 2; g.add(at(c, 0, 0.05, 0));
     const tex = canvasTex(128, 128, (q, w) => { q.fillStyle = '#fbf6e6'; q.beginPath(); q.arc(64, 64, 62, 0, 7); q.fill(); q.strokeStyle = '#22303b'; q.lineWidth = 5; for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; q.beginPath(); q.moveTo(64 + Math.sin(a) * 46, 64 - Math.cos(a) * 46); q.lineTo(64 + Math.sin(a) * 56, 64 - Math.cos(a) * 56); q.stroke(); } q.lineWidth = 7; q.beginPath(); q.moveTo(64, 64); q.lineTo(40, 46); q.moveTo(64, 64); q.lineTo(64, 18); q.stroke(); void w; });
-    g.add(at(plane(0.076, 0.076, tex, { transparent: true, r: 0.4, e: 0.2 }), 0, 0.05, 0.0105)); g.add(at(cyl(0.008, 0.02, gd), 0, 0.105, 0));
+    const f = plane(0.076, 0.076, tex, { transparent: true, r: 0.4, e: 0.2 }), k = new THREE.Mesh(f.geometry, f.material); k.rotation.y = Math.PI; g.add(at(f, 0, 0.05, 0.0105)); g.add(at(k, 0, 0.05, -0.0105)); // לוח משני הצדדים: רואים אותו גם מולו g.add(at(cyl(0.008, 0.02, gd), 0, 0.105, 0));
     const ch = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 5, 12), gd); ch.userData.own = [ch.geometry]; g.add(at(ch, 0, 0.13, 0));
     return { group: g, size: [0.09, 0.15, 0.02], height: 0.15, dispose: own(g) };
   },
@@ -88,7 +88,7 @@ registerProps({
 });
 
 // ================= האיחור =================
-const S = { ctx: null, tween: null, watch: null };
+const S = { ctx: null, tween: null, watch: null, held: null }; // held — חפץ אחר בידו של ר׳ זלמן (השלט שהוא חורט)
 const tower = (api) => { try { const C = api('city'); return C.clocktower ? C.clocktower() : null; } catch { return null; } };
 const flagOf = (k) => { try { return S.ctx.api('missions').flag(k); } catch { return undefined; } };
 function applyLate() { const c = S.ctx && tower((id) => S.ctx.api(id)); if (!c || !c.setLate) return; const v = S.tween != null ? S.tween : flagOf(FLAG) === 'out' ? 0 : LATE; if (c.late() !== v) c.setLate(v); }
@@ -125,6 +125,7 @@ export const WORLD = {
     if (!N.get(ZALMAN)) { if (S.watch) S.watch.removeFromParent(); return; }
     const lent = !!(a && a.id === 'ss_clock' && a.index < 6);
     if (!S.watch) S.watch = makeProp('pocketwatch', {}).group;
+    if (S.held) return;
     const has = !!S.watch.parent;
     if (!lent && !has) { S.watch.position.set(0, 0, 0); S.watch.rotation.set(Math.PI, 0, 0); N.hold(ZALMAN, S.watch); } else if (lent && has) { N.hold(ZALMAN, null); S.watch.removeFromParent(); }
   },
@@ -155,7 +156,6 @@ function pathOf(p) { const h = p.y - FY; let bu = 0, bd = 1e9; for (let u = 0; u
 // ================= דמויות שהסיפור מזיז =================
 // WALK: id → { pts: [{x,y,z}], i, speed, h, face, done } — הליכה בגובה מדויק (npc.follow), גם במדרגות
 const WALK = new Map(), MINE = new Set();
-let walkFx = null;
 const npc = (E) => K.npcOf(E);
 function ensure(E, id, p, face, look) {
   const N = npc(E);
@@ -171,8 +171,8 @@ function walk(E, id, pts, face, speed = 1.45, end) {
   if (!g) return;
   const w = { E, id, pts, i: 0, speed, x: g.x, y: g.y, z: g.z, h: g.heading, face, end };
   WALK.set(id, w);
-  N.follow(id, () => ({ x: w.x, y: w.y, z: w.z, heading: w.h, state: w.i < w.pts.length ? 'walk' : 'stand', speed: w.speed }));
-  if (!walkFx) walkFx = addFx({ frame: (dt) => { for (const q of [...WALK.values()]) stepWalk(q, dt); if (!WALK.size) { removeFx(walkFx); walkFx = null; } } });
+  w.t = E.time();
+  N.follow(id, () => { const t = E.time(), dt = Math.min(0.1, t - w.t); w.t = t; if (dt > 0 && WALK.get(id) === w) stepWalk(w, dt); return { x: w.x, y: w.y, z: w.z, heading: w.h, state: w.i < w.pts.length ? 'walk' : 'stand', speed: w.speed }; }); // צעדי המשחק, לא פריימים
 }
 function stepWalk(w, dt) {
   const N = npc(w.E);
@@ -215,7 +215,7 @@ const FX = {
     dur: 15.5,
     tick(c, t) {
       const { E, s, mem } = c;
-      once(c, 'cam0', true, () => { cutTo(E, s, { from: [2.9, 1.5, 2.2], look: [-0.4, 2.7, -0.2], fov: 62 }); mem.h0 = E.tod(); mem.h1 = mem.h0 > 17.55 ? mem.h0 + 0.2 : 17.62; });
+      once(c, 'cam0', true, () => { cutTo(E, s, { from: [2.9, 1.5, 2.2], look: [-0.4, 2.7, -0.2], fov: 62 }); mem.h0 = E.tod(); mem.h1 = mem.h0 > 17.3 ? mem.h0 + 0.12 : 17.38; });
       if (t < 3.6) setTod(E, mem.h0 + (mem.h1 - mem.h0) * ease(t / 3.5));
       once(c, 'come', t > 3.4, () => { drop(E, SHIMON); const p = pathAt(PATH.len - 3.4); ensure(E, SHIMON, p, pathAt(PATH.len)); cutTo(E, s, { from: [3.0, 1.85, -1.5], look: [-2.8, 0.7, -2.8], fov: 50 }); walk(E, SHIMON, [pathAt(PATH.len - 1.6), pathAt(PATH.len), spot(E, [-2.85, -2.85], true), spot(E, [0.4, -2.55], true), spot(E, [1.55, -1.9], true), spot(E, [1.62, 0.42], true)], spot(E, [0.4, 0.42], true), 1.35); });
       once(c, 'a', t > 4.4, () => lineAt(c, 'a'));
@@ -256,11 +256,11 @@ const FX = {
       if (t < 4) setTod(E, mem.h0 + mem.d * ease(t / 3.8)); else setTod(E, 22.09 + 0.05 * clamp((t - 4) / 17, 0, 1));
       // אחד עשר, ושמעון. נבנים אחד אחד בזמן שהשעון רץ, ואז הולכים אל הדלת בשורה
       for (let n = 0; n < CREWN; n++) {
-        const id = 'ss_clock_w' + n, u = (t - 3.6) * 1.45 + STOP.lead - n * 0.95, key = 'p' + n;
+        const id = 'ss_clock_w' + n, u = (t - 3.6) * 1.45 + STOP.lead - n * 0.95 - [0, 0.3, -0.15, 0.2, -0.25, 0.1][n % 6], key = 'p' + n;
         if (mem[key] === 0) continue;
         if (!mem[key]) { if (t < 0.3 + n * 0.25) continue; const o = mem[key] = { x: STOP.way[0][0], z: STOP.way[0][1], y: FY - 30, heading: 0, state: 'walk', speed: 1.4 }; ensure(E, id, o, null, CREW[n % CREW.length]); N.follow(id, () => o); }
         const o = mem[key], p = wayAt(STOP.way, Math.max(0, u));
-        o.x = p.x; o.z = p.z; o.heading = p.h; o.y = u < 0 ? FY - 30 : groundY(E, p.x, p.z);
+        const sd = [0.32, -0.3, 0.12, -0.38, 0.36, -0.1][n % 6] * clamp((p.len - u) / 3, 0, 1); o.x = p.x + Math.cos(p.h) * sd; o.z = p.z + Math.sin(p.h) * sd; o.heading = p.h; o.y = u < 0 ? FY - 30 : groundY(E, p.x, p.z);
         if (u >= p.len) { mem[key] = 0; drop(E, id); E.play('step'); }
       }
       once(c, 'wide', t > 3.9, () => cutTo(E, { up: false }, STOP.wide));
@@ -271,7 +271,7 @@ const FX = {
       if (mem.bus && t > 17.4) { try { A('vehicles').setControls(mem.bus, { throttle: 0.55 }); } catch { /* */ } }
       void st; void dt;
     },
-    end(c) { if (c.mem.bus) { try { c.E.api('vehicles').despawn(c.mem.bus); } catch { /* */ } } for (let i = 0; i < CREWN; i++) drop(c.E, 'ss_clock_w' + i); const U = c.E.api('ui'); U.fade(true, 10); setTimeout(() => U.fade(false, 700), 250); },
+    end(c) { if (c.mem.bus) { try { c.E.api('vehicles').despawn(c.mem.bus); } catch { /* */ } } for (let i = 0; i < CREWN; i++) drop(c.E, 'ss_clock_w' + i); drop(c.E, SHIMON); drop(c.E, ZALMAN); /* בחושך: הסימן שבעולם מעמיד אותם במקום הקבוע שלהם */ const U = c.E.api('ui'); U.fade(true, 10); setTimeout(() => U.fade(false, 700), 250); },
   },
 };
 const CREWN = 11;
@@ -327,14 +327,15 @@ function run(M, s, st, E, i) {
     K.player(E).cameraCut(null); st.come = { id: q.char, t: 0, then: talk }; return;
   }
   const fx = () => { if (a.fx && FX[a.fx]) { hold(E, st, true); st.fx = { F: FX[a.fx], t: 0, c: { M, s, st, E, a, mem: {} }, then: talk }; } else talk(); };
+  if (a.npcHold) { const N = npc(E), q = makeProp(a.npcHold.prop.kind, a.npcHold.prop); q.group.position.set(0, -0.02, 0.02); q.group.rotation.set(Math.PI, 0, 0); S.watch && S.watch.removeFromParent(); N.hold(a.npcHold.char, q.group); S.held = q; st.unhold = () => { N.hold(a.npcHold.char, null); q.dispose(); S.held = null; st.unhold = null; }; }
   if (a.sec) {
     hold(E, st, true);
     if (a.tool) giveHand(E, { ...a.tool, small: true });
     const h = K.cur() && K.cur().hand;
-    if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: a.tool && h ? h.group : null });
+    if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: (a.tool || a.withHand) && h ? h.group : null });
     if (a.shot) cutTo(E, s, a.shot);
     if (a.sfx) E.play(a.sfx);
-    st.work = { t: 0, bt: 0, a, then: () => { if (a.tool && !a.keep) dropHand(E); rest(E); fx(); } };
+    st.work = { t: 0, bt: 0, a, then: () => { if (st.unhold) st.unhold(); if (a.tool && !a.keep) dropHand(E); rest(E); fx(); } };
   } else { if (a.sfx) E.play(a.sfx); if (a.pose) K.setPose(E, a.pose, { prop: null }); fx(); }
 }
 function effects(M, s, st, E, a) {
@@ -365,6 +366,7 @@ function talkTick(E, s, st) {
   const N = npc(E), me = here(E), g = N && N.get(c.char);
   hush(E, st); st.said = new Set();
   if (g && !walking(c.char)) { N.talk(c.char, true); N.lookAt(c.char, me.x, me.y + 1.6, me.z); st.said.add(c.char); }
+  for (const [x, y] of Object.entries(Q.a.toward || {})) { const u = N && N.get(x), v = N && N.get(y); if (u && v && !walking(x)) { N.lookAt(x, v.x, v.y + 1.6, v.z); st.said.add(x); } }
   const nm = Q.cams && Q.cams[c.id], sh = nm && s.shots && s.shots[nm];
   if (sh) { cutTo(E, s, sh); Q.wide = true; return; }
   if (Q.fx || (Q.a.shot && !Q.wide)) return;
@@ -474,6 +476,7 @@ export const HANDLERS = {
     repair: () => true,
     exit(M, s, st, E) {
       st.gone = true;
+      if (st.unhold) st.unhold();
       if (st.fx && st.fx.F.end) st.fx.F.end(st.fx.c);
       st.fx = null; st.work = null; S.tween = null; ROOM.hold = null; K.showBar(null);
       hush(E, st);
