@@ -17,10 +17,11 @@ export const fxCount = () => live.size;
 // גובה הקרקע (כביש קודם, אחרת שטח)
 export function groundY(E, x, z) {
   const C = E.api('city');
+  const up = (C && C.standLift && C.standLift(x, z)) || 0; // המשטח שרואים, לא קרקע הפיזיקה
   const r = C && C.heightOnRoad ? C.heightOnRoad(x, z) : null;
-  if (r != null && Number.isFinite(r)) return r;
+  if (r != null && Number.isFinite(r)) return r + up;
   const h = E.api('world').heightAt(x, z);
-  return Number.isFinite(h) ? h : 0;
+  return (Number.isFinite(h) ? h : 0) + up;
 }
 
 // כיוון "קדימה" של רכב לפי heading (כמו ב-vehicles: קדימה = (sin h, -cos h))

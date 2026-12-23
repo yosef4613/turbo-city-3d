@@ -370,3 +370,34 @@ function raceTrack(env) {
   for (let k = -30; k <= 30; k += 15) g.cyl(gx + s.tx * k + rx * sd * 8.6, y, gz + s.tz * k + rz * sd * 8.6, 0.2, 0.2, 9, 6, steel, [K.PLAIN, 0, 3, 0]);
   g.box(gx + rx * sd * 4.5, y + 9, gz + rz * sd * 4.5, 72, 11, 0.35, ang, col('#F4F4F0'), [K.PLAIN, 0, 3, 0]);
 }
+
+// כמה המשטח המצויר (רחבה, חניה, גוש…) גבוה מהקרקע בנקודה — city.standLift. רשת תאים, כל מצולע עם התיבה שלו.
+export function surfaceLift(world) {
+  const C = 60, grid = new Map();
+  const add = (poly, lift) => {
+    if (!poly || poly.length < 3 || !(lift > 0)) return;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    const it = { poly, lift, x0, x1, z0, z1 };
+    for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) {
+      const k = a * 1000 + b;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(it);
+    }
+  };
+  for (const a of world.areas || []) { const S = SURF[a.kind]; if (S && S.lift) add(a.poly, S.lift); }
+  for (const b of world.blocks || []) if (BLOCK_SURF[b.district]) add(b.poly, 0.05);
+  return (x, z) => {
+    let best = 0;
+    for (const q of grid.get(Math.floor(x / C) * 1000 + Math.floor(z / C)) || []) {
+      if (q.lift <= best || x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
+      let inside = false;
+      const P = q.poly;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) inside = !inside;
+      }
+      if (inside) best = q.lift;
+    }
+    return best;
+  };
+}

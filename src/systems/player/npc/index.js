@@ -589,6 +589,23 @@ export function createNpc(ctx) {
   }
 
   // ---------- ציור ----------
+  // המדרכה והכביש מצוירים מעל קרקע המשחק (city.standLift) — רק הציור מורם, כמו ברכבים; המיקום ב-API לא משתנה
+  function standLift(n) {
+    if (n.lx == null || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
+      const first = n.lx == null || Math.abs(n.x - n.lx) + Math.abs(n.z - n.lz) > 3, was = n.upT, ly = n.ly;
+      n.lx = n.x; n.lz = n.z; n.ly = n.y;
+      n.upT = visLift(n.x, n.y, n.z);
+      if (first) n.up = n.upT;
+      else if (!was !== !n.upT && Math.abs(ly - n.y) < 0.4) n.up += ly - n.y; // הועמדה על המשטח המצויר עצמו והתחילה ללכת — בלי קפיצה
+    }
+    n.up += (n.upT - n.up) * 0.2;
+    return n.up;
+  }
+  // 0 מתחת לגג של חדר, על רציף או בכל מקום שלא עומדים בו על הקרקע עצמה
+  function visLift(x, y, z) {
+    const c = C();
+    return c && c.standLift && Math.abs(y - ground(x, z)) < 0.03 ? c.standLift(x, z) : 0;
+  }
   function drawNpc(n, alpha) {
     const g = n.group;
     if (g.visible !== n.visible) {
@@ -607,7 +624,7 @@ export function createNpc(ctx) {
       o.getWorldQuaternion(tmpQ);
       g.quaternion.copy(tmpQ).multiply(tmpQ2.setFromAxisAngle(AXY, -rd.lh));
     } else {
-      g.position.set(lerp(n.px, n.x, alpha), lerp(n.py, n.y, alpha), lerp(n.pz, n.z, alpha));
+      g.position.set(lerp(n.px, n.x, alpha), lerp(n.py, n.y, alpha) + standLift(n), lerp(n.pz, n.z, alpha));
       g.rotation.set(0, -angleLerp(n.ph, n.h, alpha), 0);
     }
     const belt = !!(o && rd.belt);
