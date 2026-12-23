@@ -154,7 +154,6 @@ function lobby(K, acts) {
   K.lamp(60, FL - 0.06, 14, 3.2, 0.3, '#fff6df', 12, 18); K.lamp(76, FL - 0.06, 14, 3.2, 0.3, '#fff6df', 12, 18); K.lamp(56, FL - 0.06, 22, 2, 0.3, '#fff2d8', 0, 12);
   acts.push({ id: 'reception5', y: 0, x: 72, z: 18.6, r: 2.4, text: 'דלפק הקבלה — אפליקציית המוסך', run: ({ call }) => { call('ui', 'openPhone', 'garage'); return null; } });
   acts.push({ id: 'map5', y: 0, x: 83.6, z: 16, r: 3.4, text: 'מפת העיר הענקית', run: () => 'מפת העיר: הצי של טורבו מסומן בנקודות צהובות — המוסך, תחנת החילוץ והמטה.' });
-  acts.push({ id: 'exit5', y: 0, x: 66, z: 6.6, r: 2.4, text: 'לצאת מהמטה', run: ({ call }) => { const I = call('growth', 'interior'); if (I && I.exit) I.exit(); return null; } });
   K.part('lobby');
 }
 
