@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { TYPES, mkInfo, cabSeatD, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG, setL1Job } from './mesh_car.js';
 import { offload } from '../../core/interior_offload.js';
+import { takePrebuilt } from '../../core/prebuild.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
@@ -1425,6 +1426,9 @@ export default function create() {
         const first = ['sedan', 'hatch', 'taxi', 'suv', 'ev', 'minivan', 'van', 'police', 'pickup', 'luxury', 'truck', 'bus', 'jeep', 'sport'];
         const order = [...first, ...TYPES.filter((t) => !first.includes(t))];
         order.near = first;
+        // הרכב שהשחקן מתחיל בו: הגאומטריה הקרובה הוכנה ב-Worker מתחילת הטעינה (core/main.js) — ה-enter של player צריך אותה מיד
+        const nearPre = await takePrebuilt('vehicle.near');
+        if (nearPre) { try { adoptGeo(nearPre.type, false, nearPre.G); } catch (e) { ctx.warn('הרכב של השחקן ייבנה כאן: ' + (e && e.message)); } }
         startGeoWorker(order);
         if (typeof Worker !== 'undefined' && !(ctx.sync ?? ctx.test)) setL1Job((type) => offload('vehicle.l1', { type }));
       }
