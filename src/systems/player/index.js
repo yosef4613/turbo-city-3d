@@ -33,7 +33,7 @@ export default function createPlayer() {
   let approach = null; // נקודות דרך אל הדלת
   let pendingExit = false;
   let closingDoor = null; // הדלת נסגרת לבד אחרי יציאה שנקטעה בהליכה
-  let approachT = 0, seqStartYaw = 0;
+  let approachT = 0, approachStall = 0, seqStartYaw = 0;
   let yOff = 0;
   let camIdx = 0; // מצב המצלמה ברכב (DRIVE_MODES)
   let lastCamEv = null;
@@ -64,6 +64,7 @@ export default function createPlayer() {
   const poseC = newPose();
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
   const onCollision = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.impulse / 40, 0.05, 0.8)); };
+  const onProp = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.dv * 0.18, 0.05, 0.4)); };
   const onLanded = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp((e.airtime || 0) * 0.35, 0.05, 0.5)); };
   const onMouseDown = () => {
     if (ctx.test) return;
@@ -75,11 +76,14 @@ export default function createPlayer() {
   const V = () => ctx.api('vehicles');
   const W = () => ctx.api('world');
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
-  const ground = (x, z) => {
+  // yRef — הגובה של מי ששואל (הדמות, הרכב של המצלמה): סיפון שגבוה ממנו ב-1.5 מ' ומעלה הוא גשר *מעליו*, לא הקרקע שלו.
+  // קודם מי שהלך על הגדה מתחת לגשר "קפץ" אל הסיפון, והמצלמה של רכב שעבר שם נזרקה אל מעל הגשר
+  const ground = (x, z, yRef) => {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
     const w = W();
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
+    else if (yRef !== undefined && g > yRef + 1.5) { const h = w.heightAt(x, z); if (Number.isFinite(h) && h < g) g = h; }
     return Number.isFinite(g) ? g : 0;
   };
   const env = {
@@ -207,6 +211,38 @@ export default function createPlayer() {
   }
   let noExitT = -99;
 
+  // ---------- r4 (ביקורת הנהיגה): איפה עומדים כשיוצאים ----------
+  // קודם — תמיד הצד השמאלי, גם כשיש שם קיר, מעקה, רכב או מים: יוסף הופיע בתוך הבניין (ונדחף לצד אחר שלו), ובכניסה חזרה
+  // הלך 6 שניות אל דלת שחסומה בקיר
+  function standable(v, x, z) {
+    if (env.water(x, z) || Math.abs(ground(x, z) - v.y) > 1.3) return false;
+    // קיר בין הרכב לנקודה (הקירות המדויקים; קופסאות ההתנגשות של בניין מסובב קטנות ממנו בעד 3 מ')
+    const rx = x - v.x, rz = z - v.z, rl = Math.hypot(rx, rz) || 1;
+    if (env.raycast({ x: v.x, y: v.y + 1, z: v.z }, { x: rx / rl, y: 0, z: rz / rl }, rl + 0.35)) return false;
+    for (const b of env.boxes(x, z, 1)) if (v.y < b.top - 0.1 && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return false;
+    for (const o of V().list()) {
+      if (o.id === v.id || Math.abs(o.x - x) > 12 || Math.abs(o.z - z) > 12 || Math.abs(o.y - v.y) > 2.5) continue;
+      const sp = V().spec(o.type);
+      const c = Math.cos(o.heading), s = Math.sin(o.heading), dx = x - o.x, dz = z - o.z;
+      if (sp && Math.abs(dx * c + dz * s) < sp.w / 2 + 0.3 && Math.abs(-dx * s + dz * c) < sp.len / 2 + 0.3) return false;
+    }
+    return true;
+  }
+  const doorFree = (v, g) => { const w = carToWorld(v, g.door.x, g.door.z); return standable(v, w.x, w.z); };
+  // הנקודה הפנויה הקרובה סביב הרכב כשהדלת חסומה: הצד השני, אחורה, קדימה, ואז בטבעות. null — הכול חסום
+  function altExit(v, g) {
+    const hx = g.halfW + 0.55, hz = g.len / 2 + 0.7;
+    for (const [lx, lz] of [[hx, g.door.z], [-hx, g.len * 0.3], [hx, g.len * 0.3], [0, hz], [0, -hz]]) {
+      const w = carToWorld(v, lx, lz);
+      if (standable(v, w.x, w.z)) return w;
+    }
+    for (let r = hz + 1; r < hz + 8; r += 1.2) for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, x = v.x + Math.sin(a) * r, z = v.z - Math.cos(a) * r;
+      if (standable(v, x, z)) return { x, z };
+    }
+    return null;
+  }
+
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
   function enter(id, instant = false) {
     const v = id && V().get(id);
@@ -221,7 +257,8 @@ export default function createPlayer() {
     V().setControls(id, park(v));
     pendingExit = false;
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v)) {
+    // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -240,7 +277,7 @@ export default function createPlayer() {
       }
       pts.push([geo.door.x, geo.door.z]);
       approach = pts;
-      approachT = 0;
+      approachT = 0; approachStall = 0;
     }
     ctx.emit('player:enter-vehicle', { vid: id, type: v.type });
     return true;
@@ -261,8 +298,15 @@ export default function createPlayer() {
         return false;
       }
     }
+    if (v && !land && !geo) geo = seatGeometry(V(), vid);
+    const alt = v && !land && geo && !doorFree(v, geo) ? altExit(v, geo) : null;
     V().setDriver(vid, 'none');
-    if (land) {
+    if (alt) {
+      state = 'foot';
+      foot.x = alt.x; foot.z = alt.z; foot.heading = headingOf(alt.x - v.x, alt.z - v.z);
+      foot.y = ground(foot.x, foot.z);
+      setDoor(V(), old, 0);
+    } else if (land) {
       state = 'foot';
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
       foot.y = ground(foot.x, foot.z);
@@ -580,6 +624,7 @@ export default function createPlayer() {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('vehicle:collision', onCollision);
       ctx.on('vehicle:landed', onLanded);
+      ctx.on('vehicle:prop-hit', onProp);
       rescue.init(ctx);
       if (ctx.test) {
         // _testHole(r) — בור ברדיוס r סביב יוסף (ברגל), ויוסף נופל לתוכו · _testHole(0) — ביטול
@@ -674,9 +719,10 @@ export default function createPlayer() {
               // מיישרים את הדמות אל הדלת (המיזוג בפריים מחליק את זה)
             }
           }
-          // לא מגיעים תוך 6 שניות — מתחילים את הכניסה מהמקום
+          // הדרך חסומה (קיר, מעקה) — לא נשארים ללכת במקום: אחרי 0.6 שנ' בלי תזוזה, או 6 שנ' בסך הכול, מתחילים את הכניסה
           approachT += dt;
-          if (approach && approachT > 6) { approach = null; seqT = prevSeqT = 0; }
+          approachStall = Math.hypot(foot.x - foot.prev.x, foot.z - foot.prev.z) < 0.25 * dt ? approachStall + dt : 0;
+          if (approach && (approachT > 6 || approachStall > 0.6)) { approach = null; seqT = prevSeqT = 0; }
           if (!approach) seqStartYaw = wrapAngle(foot.heading - v.heading);
         } else {
           seqT += dt;

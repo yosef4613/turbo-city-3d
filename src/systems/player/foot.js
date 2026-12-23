@@ -107,7 +107,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
   f.z = clamp(nz, 1, 3999);
 
   // קרקע, קפיצה, נפילה
-  const g = env.ground(f.x, f.z);
+  const g = env.ground(f.x, f.z, f.y);
   let jumped = false, landed = 0;
   if (f.grounded) {
     if (jump && f.landT <= 0.05) {

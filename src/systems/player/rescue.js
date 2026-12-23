@@ -60,6 +60,7 @@ const MSG = {
   manual: 'חולצת — חזרת לכביש הקרוב',
   'manual-car': 'הרכב חזר לכביש',
 };
+const MSG_BOAT = 'הסירה חזרה למים העמוקים'; // סירה שעלתה על החוף / התהפכה / הושבתה — respawnNear מציב אותה במים
 const nf = new Intl.NumberFormat('he-IL');
 
 export function createRescue({ exitNow }) {
@@ -178,12 +179,18 @@ export function createRescue({ exitNow }) {
     tilt: 'הרכב הפוך · R — להחזיר את הרכב לכביש',
     dead: 'הרכב הושבת · R — גרירה לכביש ותיקון · E — לצאת',
   };
-  function setHint(kind) {
+  const HINTS_BOAT = {
+    stuck: 'הסירה תקועה · R — להחזיר אותה למים',
+    tilt: 'הסירה התהפכה · R — להחזיר אותה למים',
+    dead: 'הסירה הושבתה · R — גרירה ותיקון',
+  };
+  const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
+  function setHint(kind, boat) {
     if (hint === kind) return;
     hint = kind;
     dom();
     if (!hintEl) return;
-    if (kind) hintEl.textContent = HINTS[kind];
+    if (kind) hintEl.textContent = (boat ? HINTS_BOAT : HINTS)[kind];
     hintEl.classList.toggle('on', !!kind);
   }
   function recover(vid) {
@@ -199,7 +206,7 @@ export function createRescue({ exitNow }) {
     const r = V.respawnNear ? V.respawnNear(vid) : null;
     A('ui').fade(false, 450);
     recovered++;
-    A('ui').toast(r ? (fee ? `הרכב נגרר לכביש ותוקן · ₪ ${fee}` : 'הרכב חזר לכביש') : 'לא הצלחנו להזיז את הרכב — E לצאת', { kind: r ? 'ok' : 'warn', ms: 2500 });
+    A('ui').toast(r ? (isBoat(vid) ? MSG_BOAT + (fee ? ` · ₪ ${fee}` : '') : fee ? `הרכב נגרר לכביש ותוקן · ₪ ${fee}` : 'הרכב חזר לכביש') : 'לא הצלחנו להזיז את הרכב — E לצאת', { kind: r ? 'ok' : 'warn', ms: 2500 });
     ctx.emit('player:recovered', { vid, kind, fee, ok: !!r });
   }
 
@@ -285,7 +292,8 @@ export function createRescue({ exitNow }) {
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
     lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
-    if (MSG[reason]) A('ui').toast(MSG[reason], { kind: 'info', ms: 3000 });
+    const msg = vid && isBoat(vid) ? MSG_BOAT : MSG[reason];
+    if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
   }
   // יוסף (או הרכב שלו) → נקודה בטוחה על הכביש הקרוב
@@ -422,7 +430,7 @@ export function createRescue({ exitNow }) {
       // תקוע: גז/רוורס בלי תזוזה, נטוי מאוד, או מושבת — 5 שנ' ברצף
       // מתחת לקרקע/לכביש (שומר כללי) — גם סירה שנפלה מתחת לקרקעית
       if (underCheck(v.x, v.y, v.z, step, true)) { autoCar(vid, 'car-underground'); return; }
-      if (!boat && !wet && P.controlEnabled()) {
+      if (!wet && P.controlEnabled()) {
         const inp = ctx.input;
         const dead = (v.damage || 0) >= 0.999;
         // upY (r2-unstuck): גם רכב הפוך לגמרי (על הגג — pitch/roll מראים 0). הפיזיקה מיישרת לבד אחרי 2 שנ' כשהוא כמעט עומד;
@@ -431,14 +439,14 @@ export function createRescue({ exitNow }) {
         const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55 || upY < 0.55;
         const flipped = upY < 0.3 || ((Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1);
         const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6;
-        const stuck = dead || tilt || pushing || (tm.onGround === false && Math.abs(v.speed) < 0.3);
+        const stuck = dead || tilt || pushing || (!boat && tm.onGround === false && Math.abs(v.speed) < 0.3);
         stuckT = stuck ? stuckT + step : 0;
         // בתוך בניין (גז בלי תזוזה, המרכז בתוך קופסת בניין) — 3 שנ'
         buildT = pushing && inBuilding(v.x, v.y, v.z, 1) ? buildT + step : 0;
         if (buildT >= BUILD_AUTO) { autoCar(vid, 'building'); return; }
         if (flipped && !dead && stuckT >= TILT_AUTO) { autoCar(vid, 'tilt'); return; }
         if (!dead && !flipped && pushing && stuckT >= STUCK_AUTO) { autoCar(vid, 'stuck'); return; }
-        if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck');
+        if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
         else if (!stuck) setHint(null);
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {
