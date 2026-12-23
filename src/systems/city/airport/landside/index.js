@@ -26,7 +26,7 @@ export function buildLandside(L, world, env, ctx) {
   const warn = (m) => { try { ctx.warn(m); } catch { /* */ } };
   const t0 = performance.now();
   let buildMs = 0;
-  const signs = createLandsideSigns(ctx, S);
+  const signs = createLandsideSigns(ctx, S, env.primes);
   const B = createSignBatch(signs.uvOf);
   // מעקב אחרי שכבות האריחים שנוגעים בהן (גאומטריה חדשה באריח שלא היה בו — קריאת ציור נוספת)
   const touched = new Map(), fresh = [];

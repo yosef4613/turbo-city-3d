@@ -158,7 +158,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
       if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
-        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        // (בלשונית מוסתרת requestAnimationFrame לא נקרא — ממשיכים בכל מקרה אחרי 100 מ"ש)
+        await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
         tYield = now();
       }
       const tInit = now();
@@ -234,10 +235,11 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     const out = {};
     const run = (e, late = false) => {
       let to = 0;
+      const t0 = now();
       const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, e.impl.prewarmMs || timeoutMs); });
       return Promise.race([Promise.resolve().then(() => e.impl.prewarm(late ? (p) => { if (onProgress) onProgress((n + Math.max(0, Math.min(1, p))) / Math.max(1, all.length)); } : undefined)), t])
         .then((v) => { out[e.id] = v; }, (err) => { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); })
-        .finally(() => clearTimeout(to));
+        .finally(() => { clearTimeout(to); e.prewarmMs = now() - t0; });
     };
     const all = list.filter((e) => e.impl && typeof e.impl.prewarm === 'function');
     const early = all.filter((e) => !e.impl.late), late = all.filter((e) => e.impl.late);
@@ -272,6 +274,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     reportError: (id, phase, err) => { const e = entries.get(id); if (e && e.impl) toFallback(e, phase, err); },
     statuses: () => Object.fromEntries([...entries.values()].map((e) => [e.id, e.status])),
     initTimes: () => Object.fromEntries([...entries.values()].map((e) => [e.id, Math.round(e.initMs || 0)])),
+    prewarmTimes: () => Object.fromEntries([...entries.values()].filter((e) => e.prewarmMs != null).map((e) => [e.id, Math.round(e.prewarmMs)])),
     initHeap: () => Object.fromEntries([...entries.values()].filter((e) => e.initHeapMB != null).map((e) => [e.id, e.initHeapMB])),
     errors: () => Object.fromEntries([...entries.values()].filter((e) => e.errors.length).map((e) => [e.id, e.errors.slice()])),
     snapshot() {

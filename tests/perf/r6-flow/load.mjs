@@ -27,7 +27,7 @@ for (let run = 1; run <= 2; run++) {
   // דגימת הפס עד ready
   const bar = [];
   while (true) {
-    const s = await page.evaluate(() => { const i = document.querySelector('#loading .ld-bar > i'); return [document.body.dataset.state || '', i ? parseFloat(i.style.width) || 0 : 0, (document.querySelector('#loading .ld-msg') || {}).textContent || '']; });
+    const s = await page.evaluate(() => { const i = document.querySelector('#loading .ld-bar > i'); return [document.body.dataset.state || '', i ? 100 * (Number((/scaleX\(([\d.]+)/.exec(i.style.transform) || [])[1]) || 0) : 0, (document.querySelector('#loading .ld-msg') || {}).textContent || '']; });
     bar.push([Date.now() - t0, s[1], s[2]]);
     if (s[0] === 'ready' || s[0] === 'error' || Date.now() - t0 > 300000) break;
     await page.waitForTimeout(100);

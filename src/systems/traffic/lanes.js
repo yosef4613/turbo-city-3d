@@ -539,42 +539,43 @@ export function buildNet(world, opts = {}) {
 // קונפליקטים: כל זוג מחברים (גם מצמתים שונים — צמתים צפופים שהקופסאות שלהם חופפות) שקווי האמצע שלהם מתקרבים מתחת ל-2.7 מ'.
 // לכל זוג — הטווח על השני (s) שבו רכב עוד חוסם. ובנוסף "אזורים": נתיב כביש שעובר בתוך קופסה של צומת אחר —
 // רכב בנתיב כזה נותן זכות קדימה למי שמחזיק את המחבר, ומי שמבקש את המחבר מחכה לרווח בנתיב.
+// (מכונה 46) רשת תאים צפופה על המלבן החוסם (CSR במערכים מוקלדים, במקום Map של מערכים). הנקודות בתוך תא — לפי סדר ההכנסה,
+// והמפתח gx*W+gz כך ששלושת השכנים ב-z רצופים: 3×3 סביב תא = שלושה טווחים. סדר המעבר כמו קודם ← תוצאה זהה בדיוק.
+function cellGrid(X, Z, n, CELL) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let p = 0; p < n; p++) { const x = X[p], z = Z[p]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  if (!n) x0 = x1 = z0 = z1 = 0;
+  // שוליים של שני תאים מכל צד: גם נקודת שאילתה בשוליים — בתוך המערך
+  const gx0 = Math.floor(x0 / CELL) - 2, gz0 = Math.floor(z0 / CELL) - 2;
+  const H = Math.floor(x1 / CELL) - gx0 + 3, W = Math.floor(z1 / CELL) - gz0 + 3;
+  const start = new Int32Array(H * W + 1), items = new Int32Array(n), cellOf = new Int32Array(n);
+  for (let p = 0; p < n; p++) { const c = (Math.floor(X[p] / CELL) - gx0) * W + Math.floor(Z[p] / CELL) - gz0; cellOf[p] = c; start[c + 1]++; }
+  for (let c = 0, e = H * W; c < e; c++) start[c + 1] += start[c];
+  // מילוי מהסוף להתחלה: start[c+1] יורד עד תחילת התא, ובסוף מזיזים חזרה — בלי מערך עזר
+  for (let p = n - 1; p >= 0; p--) items[--start[cellOf[p] + 1]] = p;
+  // עכשיו start[c+1] = תחילת התא c; הסוף שלו = start[c+2] (או n)
+  start[0] = 0;
+  const S = start; // תחילת התא c היא S[c+1]
+  // key(x,z) — התא, או -1 מחוץ לתחום (אין שם נקודות)
+  const key = (x, z) => { const i = Math.floor(x / CELL) - gx0, j = Math.floor(z / CELL) - gz0; return i < 1 || j < 1 || i >= H - 1 || j >= W - 1 ? -1 : i * W + j; };
+  const from = (c) => S[c + 1], to = (c) => (c + 2 <= H * W ? S[c + 2] : n);
+  return { items, W, key, from, to };
+}
+
 function computeAllConflicts(net) {
   const R = 2.7, R2 = R * R, CELL = R;
   const conns = net.lanes.filter((l) => l.kind === 'conn');
   const N = conns.length;
-  const sx = [], sz = [], ss = [], own = [];
   const off = new Int32Array(N + 1);
-  const o = {};
+  const o = { x: 0, z: 0, tx: 0, tz: 0, i: 0 };
+  for (let ci = 0; ci < N; ci++) off[ci + 1] = off[ci] + Math.max(1, Math.ceil(conns[ci].L / 1.2)) + 1;
+  const nP = off[N];
+  const sx = new Float64Array(nP), sz = new Float64Array(nP), ss = new Float64Array(nP), own = new Int32Array(nP);
   for (let ci = 0; ci < N; ci++) {
-    const c = conns[ci];
-    off[ci] = sx.length;
-    const m = Math.max(1, Math.ceil(c.L / 1.2));
-    for (let k = 0; k <= m; k++) { const s = (c.L * k) / m; pointAt(c, s, o); sx.push(o.x); sz.push(o.z); ss.push(s); own.push(ci); }
+    const c = conns[ci], p0 = off[ci], m = off[ci + 1] - p0 - 1;
+    for (let k = 0; k <= m; k++) { const s = (c.L * k) / m; pointAt(c, s, o); sx[p0 + k] = o.x; sz[p0 + k] = o.z; ss[p0 + k] = s; own[p0 + k] = ci; }
   }
-  off[N] = sx.length;
-  const grid = new Map();
-  for (let p = 0; p < sx.length; p++) { const k = Math.floor(sx[p] / CELL) * 100003 + Math.floor(sz[p] / CELL); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(p); }
-  // זוגות מחבר-מחבר: הטווח על b שקרוב ל-a
-  const pairs = new Map();
-  for (let b = 0; b < N; b++) {
-    for (let p = off[b]; p < off[b + 1]; p++) {
-      const x = sx[p], z = sz[p], gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
-      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-        const arr = grid.get((gx + dx) * 100003 + gz + dz);
-        if (!arr) continue;
-        for (const q of arr) {
-          const a = own[q];
-          if (a === b) continue;
-          if ((sx[q] - x) ** 2 + (sz[q] - z) ** 2 >= R2) continue;
-          const pk = a * N + b;
-          const r = pairs.get(pk);
-          if (!r) pairs.set(pk, [ss[p], ss[p]]);
-          else { if (ss[p] < r[0]) r[0] = ss[p]; if (ss[p] > r[1]) r[1] = ss[p]; }
-        }
-      }
-    }
-  }
+  const G = cellGrid(sx, sz, nP, CELL), gi = G.items, GW = G.W;
   // מיזוג (אותו נתיב יעד) — חוסם עד שהשני יצא לגמרי
   for (const A of conns) {
     for (const cid of net.lanes[A.to].prev) {
@@ -583,58 +584,92 @@ function computeAllConflicts(net) {
       if (B.kind === 'conn') A.conf.push({ c: B.id, end: 1e9, merge: true });
     }
   }
-  for (const [pk, r] of pairs) {
-    const a = Math.floor(pk / N), b = pk % N;
-    const A = conns[a], B = conns[b];
-    if (A.to === B.to) continue;
-    A.conf.push({ c: B.id, end: r[1] + 1.0, start: r[0] });
-  }
-  // אזורים: נתיבי כביש/טבעת שעוברים ליד מחבר שאינו שלהם. סינון גס: רשת של 24 מ' עם המחברים
-  const CC = 24;
-  const coarse = new Set();
-  for (let p = 0; p < sx.length; p++) coarse.add(Math.floor(sx[p] / CC) * 100003 + Math.floor(sz[p] / CC));
-  const nearConn = (x, z) => {
-    const gx = Math.floor(x / CC), gz = Math.floor(z / CC);
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (coarse.has((gx + dx) * 100003 + gz + dz)) return true;
-    return false;
-  };
-  for (const ln of net.lanes) {
-    if (ln.kind === 'conn' || ln.bridge) continue;
-    const hits = new Map(); // ci → [s0, s1 על הנתיב, cs0, cs1 על המחבר]
-    const n = ln.xs.length;
-    for (let i = 0; i + 1 < n; i++) {
-      if (!nearConn(ln.xs[i], ln.zs[i]) && !nearConn(ln.xs[i + 1], ln.zs[i + 1])) continue;
-      const segL = ln.cs[i + 1] - ln.cs[i];
-      const m = Math.max(1, Math.ceil(segL / 1.2));
-      for (let k = 0; k <= m; k++) {
-        const t = k / m;
-        const x = ln.xs[i] + (ln.xs[i + 1] - ln.xs[i]) * t, z = ln.zs[i] + (ln.zs[i + 1] - ln.zs[i]) * t, s = ln.cs[i] + segL * t;
-        const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
-        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-          const arr = grid.get((gx + dx) * 100003 + gz + dz);
-          if (!arr) continue;
-          for (const q of arr) {
-            if ((sx[q] - x) ** 2 + (sz[q] - z) ** 2 >= R2) continue;
-            const ci = own[q];
-            const C = conns[ci];
-            if (C.from === ln.id || C.to === ln.id) continue;
-            const F = net.lanes[C.from], T = net.lanes[C.to];
-            void F; void T;
-            if (ln.kind === 'ring' && (F.ring === ln.ring || T.ring === ln.ring)) continue;
-            const r = hits.get(ci);
-            if (!r) hits.set(ci, [s, s, ss[q], ss[q]]);
-            else { if (s < r[0]) r[0] = s; if (s > r[1]) r[1] = s; if (ss[q] < r[2]) r[2] = ss[q]; if (ss[q] > r[3]) r[3] = ss[q]; }
+  // זוגות מחבר-מחבר: הטווח על האחד שקרוב לשני. הקרבה סימטרית — כל זוג נבדק פעם אחת (a < b), ומתעדכנים שני הטווחים.
+  // b עולה, והשותפים של b ממוינים ← ברשימת conf של כל מחבר השותפים לפי הסדר (כמו קודם)
+  const slot = new Int32Array(N).fill(-1);
+  const la = [], b0 = new Float64Array(N), b1 = new Float64Array(N), a0 = new Float64Array(N), a1 = new Float64Array(N);
+  for (let b = 0; b < N; b++) {
+    la.length = 0;
+    for (let p = off[b]; p < off[b + 1]; p++) {
+      const x = sx[p], z = sz[p], s = ss[p], c0 = G.key(x, z);
+      for (let c = c0 - GW; c <= c0 + GW; c += GW) {
+        for (let cc = c - 1; cc <= c + 1; cc++) {
+          for (let i = G.from(cc), e = G.to(cc); i < e; i++) {
+            const q = gi[i], a = own[q];
+            if (a >= b) break; // בתוך תא הנקודות לפי סדר המחברים
+            const ex = sx[q] - x, ez = sz[q] - z;
+            if (ex * ex + ez * ez >= R2) continue;
+            const sa = ss[q];
+            if (slot[a] < 0) { slot[a] = 1; la.push(a); b0[a] = b1[a] = s; a0[a] = a1[a] = sa; }
+            else { if (s < b0[a]) b0[a] = s; if (s > b1[a]) b1[a] = s; if (sa < a0[a]) a0[a] = sa; if (sa > a1[a]) a1[a] = sa; }
           }
         }
       }
     }
-    if (!hits.size) continue;
+    if (!la.length) continue;
+    if (la.length > 1) la.sort((p, q) => p - q);
+    const B = conns[b];
+    for (const a of la) {
+      slot[a] = -1;
+      const A = conns[a];
+      if (A.to === B.to) continue;
+      B.conf.push({ c: A.id, end: a1[a] + 1.0, start: a0[a] });
+      A.conf.push({ c: B.id, end: b1[a] + 1.0, start: b0[a] });
+    }
+  }
+  // אזורים: נתיבי כביש/טבעת שעוברים ליד מחבר שאינו שלהם. סינון גס: רשת של 24 מ' עם המחברים
+  const CC = 24;
+  const coarse = new Set(); // תאים שיש מחבר בהם או בשכניהם (3×3)
+  {
+    let lx = NaN, lz = NaN;
+    for (let p = 0; p < nP; p++) {
+      const gx = Math.floor(sx[p] / CC), gz = Math.floor(sz[p] / CC);
+      if (gx === lx && gz === lz) continue;
+      lx = gx; lz = gz;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) coarse.add((gx + dx) * 100003 + gz + dz);
+    }
+  }
+  const nearConn = (x, z) => coarse.has(Math.floor(x / CC) * 100003 + Math.floor(z / CC));
+  const hc = [], h0 = [], h1 = [], h2 = [], h3 = []; // הפגיעות של הנתיב הנוכחי: ci, [s0, s1 על הנתיב, cs0, cs1 על המחבר]
+  for (const ln of net.lanes) {
+    if (ln.kind === 'conn' || ln.bridge) continue;
+    hc.length = 0;
+    const n = ln.xs.length, X = ln.xs, Z = ln.zs, CS = ln.cs, lid = ln.id, isRing = ln.kind === 'ring';
+    let nearA = nearConn(X[0], Z[0]);
+    for (let i = 0; i + 1 < n; i++) {
+      const nearB = nearConn(X[i + 1], Z[i + 1]), skip = !nearA && !nearB;
+      nearA = nearB;
+      if (skip) continue;
+      const segL = CS[i + 1] - CS[i];
+      const m = Math.max(1, Math.ceil(segL / 1.2));
+      for (let k = 0; k <= m; k++) {
+        const t = k / m;
+        const x = X[i] + (X[i + 1] - X[i]) * t, z = Z[i] + (Z[i + 1] - Z[i]) * t, s = CS[i] + segL * t;
+        const c0 = G.key(x, z);
+        if (c0 < 0) continue;
+        for (let c = c0 - GW; c <= c0 + GW; c += GW) {
+          for (let ii = G.from(c - 1), e = G.to(c + 1); ii < e; ii++) {
+            const q = gi[ii];
+            const ex = sx[q] - x, ez = sz[q] - z;
+            if (ex * ex + ez * ez >= R2) continue;
+            const ci = own[q], cs = ss[q], j = slot[ci];
+            if (j < 0) {
+              const C = conns[ci];
+              if (C.from === lid || C.to === lid || (isRing && (net.lanes[C.from].ring === ln.ring || net.lanes[C.to].ring === ln.ring))) continue;
+              slot[ci] = hc.length; hc.push(ci); h0[hc.length - 1] = s; h1[hc.length - 1] = s; h2[hc.length - 1] = cs; h3[hc.length - 1] = cs;
+            } else { if (s < h0[j]) h0[j] = s; if (s > h1[j]) h1[j] = s; if (cs < h2[j]) h2[j] = cs; if (cs > h3[j]) h3[j] = cs; }
+          }
+        }
+      }
+    }
+    if (!hc.length) continue;
     ln.zones = [];
-    for (const [ci, r] of hits) {
-      const C = conns[ci];
-      ln.zones.push({ c: C.id, s0: r[0], s1: r[1], cs0: r[2], cs1: r[3] });
+    for (let j = 0; j < hc.length; j++) {
+      const C = conns[hc[j]];
+      slot[hc[j]] = -1;
+      ln.zones.push({ c: C.id, s0: h0[j], s1: h1[j], cs0: h2[j], cs1: h3[j] });
       if (!C.cross) C.cross = [];
-      C.cross.push({ lane: ln.id, s0: r[0], s1: r[1], cs0: r[2], cs1: r[3] });
+      C.cross.push({ lane: ln.id, s0: h0[j], s1: h1[j], cs0: h2[j], cs1: h3[j] });
     }
     ln.zones.sort((p, q) => p.s0 - q.s0);
   }
@@ -649,54 +684,51 @@ function computeRoadZones(net) {
   for (const l of roads) total += Math.ceil(l.L / 1.2) + l.xs.length;
   const PX = new Float64Array(total), PZ = new Float64Array(total), PS = new Float64Array(total), PL = new Int32Array(total);
   let n = 0;
-  const grid = new Map();
   for (const l of roads) {
-    for (let i = 0; i + 1 < l.xs.length; i++) {
-      const segL = l.cs[i + 1] - l.cs[i];
+    const X = l.xs, Z = l.zs, CS = l.cs;
+    for (let i = 0; i + 1 < X.length; i++) {
+      const segL = CS[i + 1] - CS[i];
       const m = Math.max(1, Math.ceil(segL / 1.2));
       for (let k = 0; k < m && n < total; k++) {
-        const t = k / m, x = l.xs[i] + (l.xs[i + 1] - l.xs[i]) * t, z = l.zs[i] + (l.zs[i + 1] - l.zs[i]) * t;
-        PX[n] = x; PZ[n] = z; PS[n] = l.cs[i] + segL * t; PL[n] = l.id;
-        const key = Math.floor(x / CELL) * 100003 + Math.floor(z / CELL);
-        const a = grid.get(key);
-        if (a) a.push(n); else grid.set(key, [n]);
+        const t = k / m;
+        PX[n] = X[i] + (X[i + 1] - X[i]) * t; PZ[n] = Z[i] + (Z[i + 1] - Z[i]) * t; PS[n] = CS[i] + segL * t; PL[n] = l.id;
         n++;
       }
     }
   }
-  const pairs = new Map();
+  const G = cellGrid(PX, PZ, n, CELL), gi = G.items, GW = G.W;
   const lanes = net.lanes;
-  for (let p = 0; p < n; p++) {
-    const x = PX[p], z = PZ[p], s = PS[p], li = PL[p];
-    const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-      const arr = grid.get((gx + dx) * 100003 + gz + dz);
-      if (!arr) continue;
-      for (let k = 0; k < arr.length; k++) {
-        const q = arr[k];
-        const mi = PL[q];
-        if (mi === li) continue;
-        if ((PX[q] - x) ** 2 + (PZ[q] - z) ** 2 >= R2) continue;
-        const l = lanes[li], m = lanes[mi], ms = PS[q];
-        if (l.kind === 'ring' && m.kind === 'ring') continue;
-        // ההמשך הישיר (קצה של אחד ליד תחילת השני) — לא אזור
-        if (l.endNode === m.startNode && s > l.L - 3 && ms < 3) continue;
-        if (m.endNode === l.startNode && ms > m.L - 3 && s < 3) continue;
-        const key = li * 1000003 + mi;
-        const r = pairs.get(key);
-        if (!r) pairs.set(key, [li, mi, s, s, ms, ms]);
-        else { if (s < r[2]) r[2] = s; if (s > r[3]) r[3] = s; if (ms < r[4]) r[4] = ms; if (ms > r[5]) r[5] = ms; }
+  // הנקודות של כל נתיב רצופות: לכל נתיב רשימת שכנים לפי סדר הגילוי (slot — המקום ברשימה), ואז ישר ל-rzones
+  const slot = new Int32Array(lanes.length).fill(-1);
+  let cnt = 0;
+  for (let p = 0; p < n;) {
+    const li = PL[p], l = lanes[li], lRing = l.kind === 'ring';
+    let list = null;
+    for (; p < n && PL[p] === li; p++) {
+      const x = PX[p], z = PZ[p], s = PS[p];
+      const c0 = G.key(x, z);
+      for (let c = c0 - GW; c <= c0 + GW; c += GW) {
+        for (let k = G.from(c - 1), e = G.to(c + 1); k < e; k++) {
+          const q = gi[k], mi = PL[q];
+          if (mi === li) continue;
+          const ex = PX[q] - x, ez = PZ[q] - z;
+          if (ex * ex + ez * ez >= R2) continue;
+          const m = lanes[mi], ms = PS[q];
+          if (lRing && m.kind === 'ring') continue;
+          // ההמשך הישיר (קצה של אחד ליד תחילת השני) — לא אזור
+          if (l.endNode === m.startNode && s > l.L - 3 && ms < 3) continue;
+          if (m.endNode === l.startNode && ms > m.L - 3 && s < 3) continue;
+          const j = slot[mi];
+          if (j < 0) { if (!list) list = []; slot[mi] = list.length; list.push({ lane: mi, s0: s, s1: s, os0: ms, os1: ms }); }
+          else { const r = list[j]; if (s < r.s0) r.s0 = s; if (s > r.s1) r.s1 = s; if (ms < r.os0) r.os0 = ms; if (ms > r.os1) r.os1 = ms; }
+        }
       }
     }
+    if (!list) continue;
+    for (const r of list) slot[r.lane] = -1;
+    cnt += list.length;
+    l.rzones = list.sort((a, b) => a.s0 - b.s0);
   }
-  let cnt = 0;
-  for (const r of pairs.values()) {
-    const l = lanes[r[0]];
-    if (!l.rzones) l.rzones = [];
-    l.rzones.push({ lane: r[1], s0: r[2], s1: r[3], os0: r[4], os1: r[5] });
-    cnt++;
-  }
-  for (const l of roads) if (l.rzones) l.rzones.sort((a, b) => a.s0 - b.s0);
   net.stats.rzones = cnt;
 }
 
