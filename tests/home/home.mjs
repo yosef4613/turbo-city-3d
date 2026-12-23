@@ -71,16 +71,18 @@ try {
   ok('מעבר רמות פירוט (קרוב/רחוק)', lodNear === 'near' && lodFar === 'far', `${lodNear}/${lodFar}`);
   await page.evaluate(() => window.__TC3D.api('render').setCameraOverride(null));
 
-  // כניסה: השחקן ליד הדלת, F (תפריט המקום — כמו במשחק הקודם)
+  // כניסה: השחקן ליד הדלת — F לא עושה כלום, וצועדים פנימה (core/walkdoor.js)
   const enter = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
     T.api('player').teleport(d.x, d.z, d.heading); T.step(15);
     const near = H.neighbor.nearDoor();
     T.input.tap('action'); T.step(5);
-    return { near, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.neighbor.stats(), ev: T.events(30).map((e) => e.type) };
+    const viaF = H.inside(), P = T.api('player'), go = (h, cond, max = 400) => { const p = P.position(); P.teleport(p.x, p.z, ((h % 6.2831853) + 6.2831853) % 6.2831853); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) T.step(1); T.input.release('up'); T.step(3); return cond(); };
+    go(d.heading + Math.PI, () => H.inside());
+    return { near, viaF, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.neighbor.stats(), ev: T.events(30).map((e) => e.type) };
   });
-  ok('ליד הדלת → הנחיה', enter.near);
-  ok('F נכנס הביתה', enter.inside && enter.ev.includes('home:entered'));
+  ok('ליד הדלת; F לא מכניס', enter.near && !enter.viaF);
+  ok('חוצים את הסף בהליכה → בפנים', enter.inside && enter.ev.includes('home:entered'));
   ok('הפנים נבנה (≤ 80 אלף משולשים)', enter.stats.interior > 5000 && enter.stats.interior <= 80000, `interior=${enter.stats.interior}`);
   ok('שליטת השחקן כבויה בפנים', enter.ctrl === false);
 
@@ -91,7 +93,7 @@ try {
     T.input.hold('up'); T.step(90); T.input.release('up');
     const b = T.state().home.walker;
     // לכיוון הקיר המערבי (פונים מערבה) — לא עוברים אותו
-    T.api('home').walkTo(-7.3, 0.89, -Math.PI / 2, 'basement');
+    T.api('home').walkTo(-7.3, 1.75, -Math.PI / 2, 'basement'); // לצד הדלת — לא דרכה
     T.input.hold('up'); T.step(120); T.input.release('up');
     const c = T.state().home.walker;
     return { a, b, c };
