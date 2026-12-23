@@ -200,7 +200,7 @@ try {
     const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), Hm = T.api('home'), H = window.__H;
     const i = Hm.neighbor.info();
     V.teleport(vid, { x: i.parking.x, z: i.parking.z, heading: i.parking.heading }); T.step(20);
-    { const q = H.w(-13.6, -2.4); P.teleport(q.x, q.z, i.door.heading); } T.step(3); // החניה — מחוץ לשער
+    { const q = H.w(-17.4, -2.2); P.teleport(q.x, q.z, i.door.heading); } T.step(3); // החניה מחוץ לשער; עומדים בצד הנהג
     const prCar = H.prompt();
     T.input.tap('use'); T.step(150);
     const intoCar = P.mode() === 'drive' && !Hm.inside();

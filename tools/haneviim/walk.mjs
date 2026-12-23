@@ -18,8 +18,8 @@ export const any = (B, c, lo, hi) => { for (let w = lo >> 5; w <= hi >> 5; w++) 
 const top = (B, c, lo, hi) => { for (let y = hi; y >= lo; y--) if (B[c * WD + (y >> 5)] & (1 << (y & 31))) return y; return -1; };
 export function flood(B, seeds, { R = 0.2, up = 12, down = 14 } = {}) {
   const disk = (R) => { const r = Math.round(R / G.c), D = []; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 0.5) D.push([i, j]); return D; }, D0 = disk(R), D1 = disk(0.13);
-  // החדר הקטן ליד הסלון העליון: בין המיטה לקיר נשארו 50 ס"מ — שם מותר להתקרב יותר
-  const tight = (x, z, l) => { const X = G.x0 + x * G.c, Z = G.z0 + z * G.c; return X > -2.3 && X < -0.7 && Z > -7.5 && Z < -5.1 && l * G.v + G.y0 > 2.5; };
+  // מעברים של 45–50 ס"מ: ליד המיטה בחדר הקטן שליד הסלון העליון, ובין הכיסאות לדלת הזכוכית בפינת האוכל — שם מותר להתקרב יותר
+  const tight = (x, z, l) => { const X = G.x0 + x * G.c, Z = G.z0 + z * G.c; const up = l * G.v + G.y0 > 2.5; return up ? X > -2.3 && X < -0.7 && Z > -7.5 && Z < -5.1 : X > -5.1 && X < 0.2 && Z > 7 && Z < 8; };
   const seen = new Map(), Q = [];
   const ok = (x, z, l) => { for (const [i, j] of tight(x, z, l) ? D1 : D0) { const a = x + i, b = z + j; if (a < 0 || b < 0 || a >= G.W || b >= G.H) return false; if (any(B, b * G.W + a, l + 15, l + 64)) return false; } return true; };
   const push = (x, z, l0) => { if (x < 0 || z < 0 || x >= G.W || z >= G.H) return; const c = z * G.W + x, l = top(B, c, Math.max(0, l0 - down), Math.min(G.L - 70, l0 + up)); if (l < 0) return; const S = seen.get(c); if (S && S.some((q) => Math.abs(q - l) < 20)) return; if (!ok(x, z, l)) return; if (S) S.push(l); else seen.set(c, [l]); Q.push(x, z, l); };
