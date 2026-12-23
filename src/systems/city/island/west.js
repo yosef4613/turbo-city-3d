@@ -72,4 +72,8 @@ export function rampSides(env) {
     if (h < 0.35) continue;
     env.addCollider({ minX: c[0] - 0.4, maxX: c[0] + 0.4, minZ: c[2] - 0.4, maxZ: c[2] + 0.4, h: h - 0.2, y0: Y - 0.4, y1: Y + h - 0.2, rail: true, id: `palmramp:${sd}:${u.toFixed(1)}` });
   }
+  // המעקה של מרפסת התצפית ועמודי הפרגולה: עוצרים גם רכב וגם הולך רגל
+  const box = (c, r, h, id) => env.addCollider({ minX: c[0] - r, maxX: c[0] + r, minZ: c[2] - r, maxZ: c[2] + r, h, y0: Y - 0.3, y1: Y + h, rail: true, id });
+  for (let i = 0; i <= 64; i++) { const a = -2.35 + (4.7 * i) / 64; box(at(VIEW.u + Math.cos(a) * VIEW.r, Math.sin(a) * VIEW.r, Y), 0.5, 1.05, 'palmview:' + i); }
+  for (const [u, l] of [[-2.4, -2.4], [2.4, -2.4], [2.4, 2.4], [-2.4, 2.4]]) box(at(VIEW.u + u, l, Y), 0.3, 2.9, `palmview:p${u}:${l}`);
 }

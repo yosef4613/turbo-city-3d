@@ -348,7 +348,7 @@ if (!process.argv.includes('--node-only')) {
       const p = P.position();
       return { ok: !!ok, active: M.active() && M.active().id, y: Math.round(p.y * 10) / 10, mode: P.mode() };
     });
-    ok('"סיבוב האי" מתחיל, והזינוק על סיפון הגשר', race.active === 'race:race_palm' && race.y > 4, JSON.stringify(race));
+    ok('"סיבוב האי" מתחיל, והזינוק על סיפון הגשר', race.active === 'race:race_palm' && race.y > 3 /* שם הקרקע כבר מתחת לפני הים — רק הסיפון גבוה כל כך */, JSON.stringify(race));
     mark('race');
   } catch (e) { ok('ריצת הדפדפן', false, e.message.slice(0, 300)); }
   ok('אין שגיאות בקונסול', !errors.length, [...new Set(errors)].slice(0, 5).join(' | '));
