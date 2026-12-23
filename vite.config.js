@@ -180,10 +180,11 @@ export default defineConfig({
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
-            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 1_800_000 },
+            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_400_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
-            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },
-            { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5 },
+            // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
+            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
+            { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
           ],
         },
       },
