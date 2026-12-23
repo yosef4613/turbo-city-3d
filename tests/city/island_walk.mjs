@@ -53,6 +53,24 @@ if (only.includes('drive')) {
   const go = await run({ pts: side(4), key: 'up', max: 60 }); ok('נסיעה על הגשר לאי', good(go, 1.5, 90), fmt(go));
   const bk = await run({ pts: side(-4).reverse(), key: 'up', max: 60 }); ok('נסיעה על הגשר חזרה', good(bk, 1.5, 90), fmt(bk));
 }
+if (only.includes('solid')) { // רכב לא עובר דרך וילה ולא דרך רגל של מגדל הגשר
+  const T = await page.evaluate(() => { const I = window.__TC3D.api('city').island(), D = I.deck, c = D.at(D.L * 0.225); return { lots: I.plan.lots.filter((v) => v.id % 37 === 0).map((v) => [v.s, v.l, v.dir, v.d]), leg: [c.x, c.z, c.tx, c.tz] }; });
+  const { palmXZ: X } = await import('../../src/shared/palm.js');
+  const cases = T.lots.map(([s, l, d, dep]) => ({ a: X(s - d[0] * 11, l - d[1] * 11), b: X(s + d[0] * 11, l + d[1] * 11), lim: 11 - dep / 2 + 1 }));
+  const [x, z, tx, tz] = T.leg; cases.push({ a: [x - tx * 16 - tz * 10.6, z - tz * 16 + tx * 10.6], b: [x + tx * 4 - tz * 18.6, z + tz * 4 + tx * 18.6], lim: 17, leg: true });
+  const R = await page.evaluate(async (cases) => {
+    const T = window.__TC3D, P = T.api('player'); if (P.mode() !== 'drive') { T.input.tap('use'); T.stepOnly(200); }
+    const out = [];
+    for (const c of cases) {
+      const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], L = Math.hypot(dx, dz);
+      P.teleport(c.a[0], c.a[1], Math.atan2(dx, -dz)); T.stepOnly(10); T.input.clear(); T.input.hold('up');
+      let m = 0; for (let k = 0; k < 24; k++) { T.stepOnly(10); const p = P.position(); m = Math.max(m, ((p.x - c.a[0]) * dx + (p.z - c.a[1]) * dz) / L); }
+      T.input.clear(); out.push({ mode: P.mode(), m: Math.round(m * 10) / 10, lim: c.lim, leg: !!c.leg });
+    }
+    return out;
+  }, cases);
+  ok('רכב נעצר בווילות וברגל של מגדל הגשר', R.every((q) => q.mode === 'drive' && q.m < q.lim), JSON.stringify(R));
+}
 if (only.includes('walk') || only.includes('docks')) ok('ירדנו מהרכב', (await foot()) === 'foot');
 if (only.includes('walk')) {
   const go = await run({ pts: side(10), key: 'up', key2: 'boost', max: 180 }); ok('הליכה על מדרכת הגשר לאי', good(go, 1.5, 90), fmt(go));
@@ -71,24 +89,6 @@ if (only.includes('docks')) {
     if (good(r, 0.3, 88) && good(q, 0.3, 88)) n++; else fail.push([A.map(Math.round), fmt(r), fmt(q)]);
   }
   ok(`מזחים: הולכים עד הקצה וחזרה (חלק ${pi + 1}/${pn})`, n === tot, `${n}/${tot} ${JSON.stringify(fail.slice(0, 3))}`);
-}
-if (only.includes('solid')) { // רכב לא עובר דרך וילה ולא דרך רגל של מגדל הגשר
-  const T = await page.evaluate(() => { const I = window.__TC3D.api('city').island(), D = I.deck, c = D.at(D.L * 0.225); return { lots: I.plan.lots.filter((v) => v.id % 37 === 0).map((v) => [v.s, v.l, v.dir, v.d]), leg: [c.x, c.z, c.tx, c.tz] }; });
-  const { palmXZ: X } = await import('../../src/shared/palm.js');
-  const cases = T.lots.map(([s, l, d, dep]) => ({ a: X(s - d[0] * 11, l - d[1] * 11), b: X(s + d[0] * 11, l + d[1] * 11), lim: 11 - dep / 2 + 1 }));
-  const [x, z, tx, tz] = T.leg; cases.push({ a: [x - tx * 16 - tz * 10.6, z - tz * 16 + tx * 10.6], b: [x + tx * 4 - tz * 18.6, z + tz * 4 + tx * 18.6], lim: 17, leg: true });
-  const R = await page.evaluate(async (cases) => {
-    const T = window.__TC3D, P = T.api('player'); if (P.mode() !== 'drive') { T.input.tap('use'); T.stepOnly(200); }
-    const out = [];
-    for (const c of cases) {
-      const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], L = Math.hypot(dx, dz);
-      P.teleport(c.a[0], c.a[1], Math.atan2(dx, -dz)); T.stepOnly(10); T.input.clear(); T.input.hold('up');
-      let m = 0; for (let k = 0; k < 24; k++) { T.stepOnly(10); const p = P.position(); m = Math.max(m, ((p.x - c.a[0]) * dx + (p.z - c.a[1]) * dz) / L); }
-      T.input.clear(); out.push({ mode: P.mode(), m: Math.round(m * 10) / 10, lim: c.lim, leg: !!c.leg });
-    }
-    return out;
-  }, cases);
-  ok('רכב נעצר בווילות וברגל של מגדל הגשר', R.every((q) => q.mode === 'drive' && q.m < q.lim), JSON.stringify(R));
 }
 ok('אין שגיאות', !errs.length, errs[0] || '');
 await browser.close(); await server.close(); process.exit(bad ? 1 : 0);
