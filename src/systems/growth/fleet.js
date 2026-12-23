@@ -57,6 +57,8 @@ export function createFleet(ctx) {
       if (!T || !want) return;
       const s = T.fleetStats();
       cap = Math.min(want, s.target >> 1);
+      // היעד של התנועה ירד (למשל בתחילת משימה) — שהצי לא יהיה רוב התנועה
+      if (s.count > cap + 1) { fresh = false; if (--wait <= 0) { T.refreshFleet(cap - s.count); wait = 10; } return; }
       if (s.count >= cap) { fresh = false; return; }
       // אחרי עליית שלב — מחליפים מיד את מה שלא רואים; אחר כך — כלי אחד כל 5 שניות עד שמגיעים ליעד
       if (fresh) { T.refreshFleet(cap - s.count); fresh = false; wait = 10; } else if (--wait <= 0) { T.refreshFleet(1); wait = 10; }

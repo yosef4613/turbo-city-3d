@@ -938,13 +938,14 @@ export default function create() {
       for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.owner === 'traffic') mine++; if (a.fleet) list.push({ vid: a.vid, type: a.type }); }
       return { count: list.length, traffic: mine, target: net ? target() : 0, list };
     },
-    // מעלים עד n רכבים רגילים שלא רואים — ובמקומם ייוולדו כלי צי (ההופעה הרגילה של התנועה)
+    // מעלים עד n רכבים רגילים שלא רואים — ובמקומם ייוולדו כלי צי (ההופעה הרגילה של התנועה). n שלילי: מעלים כלי צי עודפים
     refreshFleet(n) {
       if (!fleetFn || testMode) return 0;
       let k = 0;
-      for (let i = agents.length - 1; i >= 0 && k < n; i--) {
+      const extra = n < 0, m = Math.abs(n);
+      for (let i = agents.length - 1; i >= 0 && k < m; i--) {
         const a = agents[i];
-        if (a.owner !== 'traffic' || a.fleet || visible(a.x, a.z)) continue;
+        if (a.owner !== 'traffic' || !!a.fleet !== extra || visible(a.x, a.z)) continue;
         dropAgent(a, true); k++;
       }
       return k;
