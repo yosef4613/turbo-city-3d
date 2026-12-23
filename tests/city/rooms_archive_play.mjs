@@ -23,6 +23,8 @@ await page.evaluate(() => {
 const ev = (f, a) => page.evaluate(f, a);
 ok('נכנסים', await ev(() => window.__H.RM.enter('archive', { force: true })), await ev(() => window.__H.RM.stats().enterMs) + ' ms');
 await ev(() => { const H = window.__H, R = H.R(); R.ctx.on('rooms:action', (e) => { if (e.id) H.ev.push(e.id); }); H.s(5); });
+{ const q = await ev(() => { const H = window.__H, T = window.__TC3D; let n = 0; const off = T.api('city') && H.R().ctx.on('player:unstuck', () => n++); H.s(60 * 9); return { n, free: T.api('player').controlEnabled(), txt: document.body.innerText.includes('כניסה לרכב'), inside: H.RM.inside() }; });
+  ok('9 שניות בפנים: השומר לא "משחרר" את יוסף שבחוץ, ושורת המקשים לא מציעה כניסה לרכב', q.inside && q.n === 0 && !q.free && !q.txt, q); }
 // ---------- משימה 11 ----------
 let r = await ev(() => { const H = window.__H; H.ev.length = 0; H.R().command('m11_begin'); H.s(5); return H.ev.slice(); }); ok('משימה 11: enter', r.includes('enter'), r);
 r = await ev(() => { const H = window.__H; H.ev.length = 0; const n = H.act('shelf_ships'), sh = H.sheet(); return { n, sh, ev: H.ev.slice() }; }); ok('מדף הספינות: כרטיס ואירוע', r.n === 'shelf_ships' && r.sh && r.ev.includes('ships_empty'), r); await shot('ships'); ok('הדף נסגר ב-F', await ev(() => window.__H.close()));
