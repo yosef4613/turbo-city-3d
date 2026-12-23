@@ -95,11 +95,11 @@ export const ITEMS = [
 
   // ---------- דלפקי השירות ----------
   ...SERVICES.map((s, i) => F('services', 'counter_' + s.counter, 'counter', COUNTER_X[i], 12.8, 3.4, 0.8, 1.15, P, { color: PAL.wood, service: s.id, art: ['counterSign', { id: s.id }] })),
-  ...SERVICES.map((s, i) => F('services', 'counter_sign_' + s.counter, 'sign', COUNTER_X[i], 12.8, 2.2, 0.08, 0.7, P, { hang: true, y: 2.5, art: ['counterSign', { id: s.id }], live: 'counter' })),
+  ...SERVICES.map((s, i) => F('services', 'counter_sign_' + s.counter, 'sign', COUNTER_X[i], 12.8, 1.8, 0.08, 0.56, P, { hang: true, y: 2.1, art: ['counterSign', { id: s.id }], live: 'counter' })),
   F('services', 'partition', 'partition', 13.2, 12.8, 1.6, 0.8, 1.5),
   F('services', 'end_cabinet', 'filing', 28.3, 12.8, 1.4, 0.8, 1.6, P),
   F('services', 'ticket_machine', 'ticket_machine', 13.3, 3.4, 0.6, 0.5, 1.45, H, { art: ['sign', { id: 'ticket' }], live: 'ticket' }),
-  W('services', 'queue_board', 'screen', 20.8, 15.97, 4.6, 1.3, 2.55, P, { art: ['queueBoard', {}], live: 'queue' }),
+  W('services', 'queue_board', 'screen', 20.8, 15.97, 4.6, 1.3, 2.75, P, { art: ['queueBoard', {}], live: 'queue' }),
   F('services', 'row_a', 'chair_row', 21, 5.2, 6.4, 0.6, 0.9, 0),
   F('services', 'row_b', 'chair_row', 21, 8, 6.4, 0.6, 0.9, 0),
   F('services', 'forms_stand', 'forms_stand', 28.3, 5.4, 1.6, 0.9, 1.1, -H, { art: ['sign', { id: 'forms' }] }),
@@ -214,6 +214,9 @@ export const ACTIONS = [
   A('deed_frame', 'council', 'deed_frame', 12.6, 34.2, H, 'לקרוא את השטר', { show: 'saved' }),
   A('ask_mayor', 'office', 'mayor_table', 21, 34.6, H, 'לשאול את ראש העיר', { who: 'mayor' }),
   A('speech', 'office', 'speech_page', 22.6, 32.3, H, 'להציץ בנאום'),
+  A('gallery_view', 'gallery', 'gal_bench_l', 6, 18.1, P, 'להשקיף על האולם'),
+  A('gallery_rest', 'gallery', 'gal_bench_r', -7.4, 20.7, 0, 'לשבת רגע על הספסל'),
+  A('coffee', 'secretariat', 'coffee_corner', -26.6, 37.5, 0, 'להכין כוס קפה'),
   A('events', 'secretariat', 'events_board', -21.5, 37.7, 0, 'לקרוא את לוח האירועים'),
 ];
 

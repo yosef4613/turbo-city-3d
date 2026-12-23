@@ -276,13 +276,15 @@ const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]
 export const crosses = (P) => P.some((a, i) => P.some((c, j) => { const b = P[(i + 1) % P.length], d = P[(j + 1) % P.length]; return j > i + 1 && !(i === 0 && j === P.length - 1) && turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b); }));
 const sharp = (P) => P.some((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]]; return (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1) > 0.77; }); // פינה חדה מ-40 מעלות
 // הגושים של העיר: {pts (מטרים בעולם), h, color}. בלוק בנוי → מצולע הבלוק עצמו (פחות הכביש); השאר → תיבות לפי קרבה
-function cityBoxes(world, cell, tol) {
+function* cityBoxes(world, cell, tol) {
   const byBlock = new Map(), loose = [], boxes = [];
   for (const b of world.buildings) {
     if (b.style === 'lighthouse') continue;
     if (b.block == null) loose.push(b); else { if (!byBlock.has(b.block)) byBlock.set(b.block, []); byBlock.get(b.block).push(b); }
   }
+  let n = 0;
   for (const [id, list] of byBlock) {
+    if (++n % 12 === 0) yield;
     const block = world.blocks[id], low = list.filter((b) => b.h < HIGH), covered = list.reduce((a, b) => a + areaOf(b), 0) / Math.abs(polyArea(block.poly));
     const wet = world.water.river.some((p) => inPoly(p, block.poly)); // הנהר עובר בתוך הבלוק: אין להניח עליו גוש
     let shape = !wet && covered >= FILL && low.length >= 3 ? inset(fewer(block.poly, tol), 9) : null;
@@ -304,6 +306,12 @@ function cityBoxes(world, cell, tol) {
 
 /** דגם העיר: {size, positions (9 מספרים למשולש), colors (אינדקס ב-palette לכל משולש), triangles, counts, places} */
 export function cityModel(world) {
+  const g = cityModelSteps(world); let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/** אותו חישוב בצעדים קצרים (yield בין החלקים), כדי לבנות ברקע בלי לעצור את המשחק */
+export function* cityModelSteps(world) {
   const pos = [], col = [], counts = {};
   let part = 'land';
   const tri = (a, b, c, color) => { pos.push(...a, ...b, ...c); col.push(color); counts[part] = (counts[part] || 0) + 1; };
@@ -334,22 +342,26 @@ export function cityModel(world) {
   };
   const h = MODEL_SIZE / 2;
   prism([[-h, -h], [h, -h], [h, h], [-h, h]], -0.08, 0, C.land, C.edge);
+  yield;
   part = 'water';
   fillPoly(world.water.sea, 0.004, C.water, 14);
   fillPoly(world.water.river, 0.006, C.water, 6);
   part = 'island';
   fillPoly(world.water.island, 0.012, C.land, 8);
+  yield;
   part = 'areas';
   for (const a of world.areas) {
     const c = a.kind === 'park' ? C.park : a.kind === 'sand' ? C.sand : a.kind === 'pier' || a.kind === 'breakwater' ? C.pier : a.kind === 'plaza' ? C.sand : a.kind === 'runway' || a.kind === 'taxiway' ? C.road : a.kind === 'apron' || a.kind === 'yard' ? C.port : null;
     if (c !== null) fillPoly(a.poly, a.kind === 'runway' || a.kind === 'taxiway' ? 0.016 : a.kind === 'apron' || a.kind === 'yard' ? 0.013 : 0.015, c, 5);
   }
+  yield;
   part = 'coast';
   const onEdge = (a, b) => [0, 1].some((k) => (Math.abs(a[k]) < 1 && Math.abs(b[k]) < 1) || (Math.abs(a[k] - WORLD) < 1 && Math.abs(b[k] - WORLD) < 1));
   for (const ring of [world.water.sea, world.water.island]) {
     const R = simplifyRing(clipSquare(ring), 14);
     for (let i = 0; i < R.length; i++) { const a = R[i], b = R[(i + 1) % R.length]; if (!onEdge(a, b)) ribbon([a, b], 0.035, 0.017, C.sand); }
   }
+  yield;
   part = 'roads';
   for (const e of world.roads.edges) {
     const w = e.cls === 'highway' ? 0.055 : e.cls === 'avenue' ? 0.042 : e.cls === 'street' && e.bridge ? 0.03 : 0;
@@ -359,12 +371,13 @@ export function cityModel(world) {
   part = 'buildings';
   const room = MODEL_BUDGET - col.length - 24, cost = (b) => b.pts.length - 2 + b.pts.length * 2;
   let boxes = [], used = 0;
-  for (const [cell, tol] of [[45, 12], [75, 18], [90, 26], [120, 36], [160, 48], [220, 70]]) { used = cell; boxes = cityBoxes(world, cell, tol); if (boxes.reduce((a, b) => a + cost(b), 0) <= room) break; }
+  for (const [cell, tol] of [[45, 12], [75, 18], [90, 26], [120, 36], [160, 48], [220, 70]]) { used = cell; boxes = yield* cityBoxes(world, cell, tol); if (boxes.reduce((a, b) => a + cost(b), 0) <= room) break; }
   for (const b of boxes) {
     const color = b.alt && b.color === C.house ? C.house2 : b.alt && b.color === C.old ? C.old2 : b.color, top = 0.022 + b.h * KV, pts = b.pts.map(M);
     if (pts.length === 4) prism(pts, 0.01, top, color);
     else { for (const t of earClip(pts)) flat(t[0], t[1], t[2], top, color); walls(pts, 0.01, top, color); }
   }
+  yield;
   part = 'landmarks';
   const lh = world.poi.find((p) => p.id === 'lighthouse'), [lx, lz] = toModel(lh.x, lh.z), sq = (r) => [[lx - r, lz - r], [lx + r, lz - r], [lx + r, lz + r], [lx - r, lz + r]];
   prism(sq(0.035), 0.012, 0.22, C.lhWhite); prism(sq(0.045), 0.22, 0.29, C.lhRed);
