@@ -11,9 +11,12 @@ const keyOf = (id, part, fx, fy, w, h, fit) => `${id}/${part}|${f4(fx)},${f4(fy)
 const frac = (v) => { const f = f4(v - Math.floor(v)); return f >= 1 ? 0 : f; };
 
 // בקשה מראש: החלק P של המותג יצויר במלבן (x, y, w, h) כלשהו באטלס (רק השבר של x, y משנה)
-export function want(id, part, P, x, y, w, h, fit) {
+// keep — נשאר גם אחרי release (שלטים שמצוירים שוב תוך כדי המשחק — שדה התעופה)
+const KEEP = new Set();
+export function want(id, part, P, x, y, w, h, fit, keep = false) {
   if (!hasWorker()) return;
   const fx = frac(x), fy = frac(y), k = keyOf(id, part, fx, fy, w, h, fit);
+  if (keep) KEEP.add(k);
   if (DONE.has(k) || PEND.has(k)) return;
   PEND.set(k, exact({ kind: 'exact', part: P, w: Math.ceil(fx + w), h: Math.ceil(fy + h), x: fx, y: fy, bw: w, bh: h, fit })
     .then((bmp) => { DONE.set(k, bmp); }, () => {}).finally(() => PEND.delete(k)));
@@ -29,4 +32,4 @@ export function blit(g, id, part, x, y, w, h, fit) {
 // ההמתנה לכל מה שבדרך
 export const settled = () => Promise.all([...PEND.values()]);
 // האטלס צויר — התמונות משתחררות
-export function release() { for (const b of DONE.values()) if (b.close) b.close(); DONE.clear(); }
+export function release() { for (const [k, b] of DONE) if (!KEEP.has(k)) { DONE.delete(k); if (b.close) b.close(); } }

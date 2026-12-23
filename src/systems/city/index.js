@@ -11,9 +11,9 @@ import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoadsSteps, buildRoadsSteps } from './roads.js';
-import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
+import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
 import { buildBuildingsSteps } from './buildings.js';
-import { buildLandmarks } from './landmarks.js';
+import { buildLandmarksSteps } from './landmarks.js';
 import { buildAreasSteps, buildBlocksSteps } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
@@ -1096,6 +1096,7 @@ export default function create() {
         mats, net,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
+        primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
         spots: [],
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
@@ -1108,7 +1109,7 @@ export default function create() {
       const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       mark();
       await breathe();
-      buildBridges(net, env);
+      await sliced(buildBridgesSteps(net, env));
       await breathe();
       env.rail = buildRail(world, env);
       await breathe();
@@ -1116,12 +1117,18 @@ export default function create() {
       await sliced(buildBuildingsSteps(world, env));
       await breathe();
       mark();
-      lm = buildLandmarks(world, env);
+      lm = await sliced(buildLandmarksSteps(world, env));
+      await breathe();
       lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
+      await breathe();
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
+      await breathe();
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
+      await breathe();
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
+      await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      await breathe();
       mark();
       await breathe();
       await sliced(buildAreasSteps(world, env));
@@ -1168,8 +1175,8 @@ export default function create() {
         .then(async () => {
           if (lm && lm.onBrands) { lm.onBrands(); await breathe(); }
           await sliced(props.paintSigns(), 20);
-          const gl = ctx.api('render').renderer(), tex = props.signTex();
-          if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
+          const gl = ctx.api('render').renderer();
+          for (const tex of [props.signTex(), ...env.primes]) if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
           brands.releaseLogos();
         }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות

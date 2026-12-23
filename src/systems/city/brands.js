@@ -97,7 +97,16 @@ export function makeSignAtlas(ids) {
 // הבקשות מראש ל-Worker: הלוגו בשלט ובמדבקה של כל מותג, והפוסטר (או הלוגו) בשלט החוצות — אותם מלבנים כמו בציור למטה
 const signLogoBox = (P, x, y, w, h) => { const lh = h - 22, lw = Math.min(150, (lh * P.w) / P.h); return [x + w - 14 - lw, y + 8, lw, lh]; };
 const DECAL_IN = 11;
+// לוגואים שמצוירים בבנייני הציון ובשדה התעופה תוך כדי הבנייה — ראשונים בתור: [מותג, x, y, w, h] כמו בקריאה ל-drawBrand שם
+// (landmarks.js, airport/signs.js, airport/landside/signs.js). מלבן שהשתנה שם ולא כאן — רק מצויר שם בעצמו, כמו קודם.
+const FIXED = [
+  ['mall', 694, 14, 310, 228], ['fuel', 12, 12, 232, 200],
+  ['airport', 2048 - 40 - 206 * 1.27 + 6, 24, 206 * 1.27 - 12, 194], ['airport', 768 - 24 - 148 * 1.3 + 4, 18, 148 * 1.3 - 8, 140],
+  ['rental', 502, 26, 238, 160],
+];
 export function* wantLogos(signIds, boardIds) {
+  for (const [id, x, y, w, h] of FIXED) { const P = PARTS.get(id + '/logo'); if (P) want(id, 'logo', P, x, y, w, h, 'contain', true); }
+  yield;
   for (const id of signIds) {
     const P = PARTS.get(id + '/logo');
     if (!P) continue;

@@ -344,7 +344,8 @@ export function buildSigns(L, env, ctx, world) {
     return load().then(() => { setFast(false); if (!started) flush(); });
   }
   // האטלס (בלי הלוגואים) עולה לכרטיס כבר בבנייה (init — מסך הטעינה מוצג), עם מיפמפים
-  patcher.prime();
+  // (r4-load) env.primes — ההעלאה ברצועות, אחרי הבנייה (city/index.js); בלי הרשימה — עכשיו
+  if (env && env.primes) env.primes.push(tex); else patcher.prime();
   // לוח היציאות בחזית — מהטיסות האמיתיות (traffic/airport/flights.js); מציירים מחדש רק כשמשהו בלוח השתנה
   try {
     ctx.on('airport:flights', (e) => {

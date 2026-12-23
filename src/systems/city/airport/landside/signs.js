@@ -72,7 +72,7 @@ function wayfind(g, rect, main, sub, icon, arrow = '↑', bg = '#14324a') {
 }
 
 /** createLandsideSigns(ctx) → { tex, uvOf(name), cellRect(name), paint(name, tod, extra), refresh(tod, extra), patcher } */
-export function createLandsideSigns(ctx, S) {
+export function createLandsideSigns(ctx, S, primes = null) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv);
@@ -245,7 +245,8 @@ export function createLandsideSigns(ctx, S) {
     g.fillStyle = '#f2f2ee'; g.fillRect(...CELLS.white);
   }
   paintAll();
-  patcher.prime();
+  // (r4-load) primes — ההעלאה ברצועות, אחרי הבנייה (city/index.js); בלי הרשימה — עכשיו
+  if (primes) primes.push(tex); else patcher.prime();
   // תאים שתלויים בלוגואים (נצבעים מחדש כשנטענו)
   const WITH_LOGO = { 'taxi-big': ['airport-taxi'], 'taxi-pole': ['airport-taxi'], 'hotel-name': ['apt-hotel'], 'hotel-pylon': ['apt-hotel'], 'bus-ad1': ['aurelia'], 'bus-ad2': ['apt-dutyfree'] };
   const WITH_BRAND = ['welcome', 'rent-main'];

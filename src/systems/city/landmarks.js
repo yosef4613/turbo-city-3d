@@ -5,6 +5,7 @@
 // החלקים הנעים של העגורנים — ברשת התפאורה המשותפת (pull.js, env.pull); המזרקה — רשת אחת שמוצגת רק מקרוב.
 import * as THREE from 'three';
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
+import { drain } from '../../shared/slice.js';
 import { SignBoard } from './signs.js';
 import { PullSet, partOf } from './pull.js';
 import { K } from './materials.js';
@@ -16,7 +17,9 @@ import { PORT } from '../../shared/portstate.js';
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 function centroid(r) { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[1]; } return [x / r.length, z / r.length]; }
 
-export function buildLandmarks(world, env) {
+export function buildLandmarks(world, env) { return drain(buildLandmarksSteps(world, env)); }
+// (r4-load) כמחולל — yield לפני כל בניין ציון (shared/slice.js)
+export function* buildLandmarksSteps(world, env) {
   const MK = env.marks || null; // ?test&budget — מקטעי זמן
   const group = new THREE.Group();
   group.name = 'city-landmarks';
@@ -101,6 +104,7 @@ export function buildLandmarks(world, env) {
   const safe = (name, fn) => { try { fn(); } catch (e) { done.add('!' + name); } };
 
   // ---------- המוסך של טורבו ----------
+  yield;
   safe('garage', () => {
     const b = byPoi.get('garage_turbo'); if (!b) return;
     const info = block(b, { color: '#F4F1EA', kind: K.RIBBON, flH: 6.2, bay: 3.2, h: 7.5 });
@@ -130,6 +134,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- מגה־מוטורס ----------
+  yield;
   safe('mega', () => {
     const b = byPoi.get('mega_motors'); if (!b) return;
     const info = block(b, { color: '#C9D3DA', kind: K.CURTAIN, flH: 6, bay: 4, ex: 1, h: 12 });
@@ -155,6 +160,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
+  yield;
   safe('radio', () => {
     const b = byPoi.get('radio_station'); if (!b) return;
     const info = block(b, { color: '#EFE6D2', kind: K.RIBBON, flH: 3.6, bay: 3, h: 22 });
@@ -202,6 +208,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- המגדלור ----------
+  yield;
   safe('lighthouse', () => {
     const b = byPoi.get('lighthouse'); if (!b) return;
     const ring = normRing(b.poly);
@@ -256,6 +263,7 @@ export function buildLandmarks(world, env) {
   // ---------- מסלול המירוצים: אבני שפה אדום־לבן, יציע, שער הזינוק ----------
 
   // ---------- הטרמינל ומגדל הפיקוח ----------
+  yield;
   safe('terminal', () => {
     const b = byPoi.get('airport_terminal'); if (!b) return;
     const info = block(b, { color: '#7FA3BC', kind: K.CURTAIN, flH: 4.5, bay: 3.2, ex: 1, h: 16, parapet: 0 });
@@ -281,6 +289,7 @@ export function buildLandmarks(world, env) {
     wallSign(info, i0, Math.min(L * 0.5, 120), 6.5, info.top - 7.5, tex, 0.3);
     done.add('terminal');
   });
+  yield;
   safe('tower', () => {
     const b = (world.buildings || []).find((x) => x.style === 'control_tower'); if (!b) return;
     const ring = normRing(b.poly);
@@ -300,6 +309,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- הנמל: מכולות ועגורנים ----------
+  yield;
   safe('port', () => port());
   function port() {
     const C = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#AEB4BA', '#F5B700', '#6E1F2B', '#2AA6B8', '#4A4F55', '#E9DFC8', '#3E6E8E'];
@@ -436,6 +446,7 @@ export function buildLandmarks(world, env) {
   }
 
   // ---------- בית החולים ----------
+  yield;
   safe('hospital', () => {
     const b = byPoi.get('hospital'); if (!b) return;
     const info = block(b, { color: '#F4F1EA', kind: K.RIBBON, flH: 3.6, bay: 3.2, h: b.h });
@@ -455,6 +466,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- העירייה, המשטרה, הארכיון, הכיבוי, הקניון, המרינה ----------
+  yield;
   safe('civic', () => {
     for (const b of world.buildings || []) {
       if (b.style === 'civic') civic(b);
@@ -570,6 +582,7 @@ export function buildLandmarks(world, env) {
   }
 
   // ---------- מזרקת כיכר העיר ----------
+  yield;
   safe('fountain', () => {
     const p = pois.get('city_square'); if (!p) return;
     const g = env.geo(p.x, p.z, 'walls');
