@@ -20,8 +20,9 @@ const POSE = { plow: 'work', sow: 'give', water: 'fuel', harvest: 'rummage', app
 
 export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, vol = false, statics = [];
+  let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
   let tick = 0, dist = 1e9, lastAbs = null;
-  const cp = { x: 0, z: 0 };
+  const cp = { x: 0, z: 0, dx: 0, dz: 0 };
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   let W = null;       // עבודה ביד: { id, kind, t, dur, k0, x, z } (id 'A6-APPLE' — קטיף תפוחים)
   let T = null;       // הטרקטור של החווה: { vid, own }
@@ -43,7 +44,7 @@ export default function create() {
 
   // ---------- הנחיה על המסך ----------
   function prompt(p) {
-    const k = p ? [(p.keys || []).join(), p.text, p.sub].join('|') : '';
+    const k = p ? [(p.keys || []).join(), p.text, p.sub, p.small].join('|') : '';
     if (k === lastPrompt) return;
     lastPrompt = k;
     if (p || promptOn) call('ui', 'prompt', p || null);
@@ -197,7 +198,7 @@ export default function create() {
       if (k === 'harvest' && !c.machine) sub = `${s.p.name} · את ${c.name} קוטפים ביד`;
       if (s.p.gh) sub = 'בחממה עובדים ביד';
     } else sub = tool.down ? 'נוסעים על השדה, הלוך וחזור' : 'נוסעים לשדה ומורידים את הכלי';
-    if (inFarm(P.x, P.z, 12)) prompt({ keys: ['F'], text: (tool.down ? 'להרים את ' : 'להוריד את ') + TOOL_NAME[tool.kind], sub: msg || sub }); else prompt(null);
+    if (inFarm(P.x, P.z, 12)) prompt({ keys: ['F'], text: (tool.down ? 'להרים את ' : 'להוריד את ') + TOOL_NAME[tool.kind], sub: msg || sub, small: true }); else prompt(null);
     if (ctx.input.pressed('action') && inFarm(P.x, P.z, 12) && !busyUi()) { tool.down = !tool.down; ctx.input.consume('action'); sound(tool.down ? 'land' : 'whoosh', { volume: 0.5 }); }
   }
   function frameTool(dt) {
@@ -299,6 +300,14 @@ export default function create() {
       if (!cfg || !Array.isArray(cfg.crops)) throw new Error('farm.json חסר');
       R = createRules(cfg);
       draw = createCropsDraw(R);
+      // הרענון — מתוך renderer.render (כמו world): לפי המצלמה שמצוירת באמת, גם כשסצנה מזיזה אותה אחרי השחקן
+      const base = draw.group.updateMatrixWorld.bind(draw.group);
+      draw.group.updateMatrixWorld = (force) => {
+        const cam = call('render', 'camera');
+        if (cam) { const w = call('render', 'weather'); const q = cam.quaternion, dx = -2 * (q.x * q.z + q.w * q.y), dz = -(1 - 2 * (q.x * q.x + q.y * q.y)), dl = Math.sqrt(dx * dx + dz * dz); cp.x = cam.position.x; cp.z = cam.position.z; cp.dx = dl > 0.75 ? dx / dl : 0; cp.dz = dl > 0.75 ? dz / dl : 0; // כיוון המבט; מבט תלול מלמעלה — בלי סינון לפי כיוון
+          draw.frame(pend, cp, quality(), w === 'storm' ? 0.2 : w === 'rain' ? 0.12 : 0.07); pend = 0; }
+        base(force);
+      };
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
       ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
@@ -335,8 +344,7 @@ export default function create() {
     frame(alpha, real) {
       if (!draw) return;
       const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return;
-      const w = call('render', 'weather'); { const e = cam.matrixWorld.elements; cp.x = e[12]; cp.z = e[14]; } // המבט שצויר באמת (גם כשסצנה מזיזה את המצלמה)
-      draw.frame(dt, cp, quality(), w === 'storm' ? 0.2 : w === 'rain' ? 0.12 : 0.07);
+      pend += dt;
       if (dist < 700) draw.warm();
       frameTool(dt);
       if (site && site.frame) site.frame(dt, cam);

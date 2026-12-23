@@ -196,6 +196,7 @@ export function createCropsDraw(R) {
     const T = Q[q] || Q.high, a2 = T.a * T.a, b2 = T.b * T.b;
     for (const l of L) l.n = 0;
     let tris = 0, patches = 0;
+    const cone = cam.dx !== 0 || cam.dz !== 0;
     for (const p of PLOTS) {
       const s = R.get(p.id), e = st.get(p.id), stage = R.stage(s), op = s.op;
       if (e.rev !== s.rev || e.stage !== stage) { if (e.rev !== s.rev) paintSoil(s); e.rev = s.rev; e.stage = stage; }
@@ -207,6 +208,7 @@ export function createCropsDraw(R) {
         const o = i * 6, cell = P[o + 3];
         if (op) { const c = op.cells[cell]; if (sowing ? !c : op.kind === 'harvest' && c) continue; }
         const dx = P[o] - cam.x, dz = P[o + 2] - cam.z, d2 = dx * dx + dz * dz, h = P[o + 4];
+        if (cone && d2 > 100) { const f = dx * cam.dx + dz * cam.dz; if (f < 0 || f * f < d2 * 0.116) continue; } // מחוץ לתמונה (70 מעלות לכל צד)
         patches++;
         if (d2 < a2) { add(L[0], sh.r[0], P[o], P[o + 1], P[o + 2], h > fl, k, gs * (0.93 + h * 0.14), 0.92 + h * 0.16, 0.97 + ((h * 7) % 1) * 0.06); tris += sh.tris[0]; }
         else if (d2 < b2 || op) { add(L[1], sh.r[1], P[o], P[o + 1], P[o + 2], h > fl, k, gs * (0.93 + h * 0.14), 0.92 + h * 0.16, 0.97 + ((h * 7) % 1) * 0.06); tris += sh.tris[1]; }
@@ -224,7 +226,7 @@ export function createCropsDraw(R) {
     info = { tris: Math.round(tris), inst: L[0].n + L[1].n + L[2].n, patches, layers: L.map((l) => l.n), rows: used };
   }
 
-  let lx = 1e9, lz = 1e9, lrev = -1, lq = '', lsig = '', age = 0;
+  let lx = 1e9, lz = 1e9, ldx = 0, ldz = 0, lrev = -1, lq = '', lsig = '', age = 0;
   return {
     group,
     get info() { return info; },
@@ -236,10 +238,10 @@ export function createCropsDraw(R) {
       if (!vis) { lrev = -1; return false; }
       U.time.value = (U.time.value + dt) % 1000; U.wind.value = wind;
       age += dt;
-      const step = d > 0 ? 6 : q === 'low' ? 2.4 : 3.2, moved = Math.abs(cam.x - lx) > step || Math.abs(cam.z - lz) > step;
+      const step = d > 0 ? 6 : q === 'low' ? 2.4 : 3.2, moved = Math.abs(cam.x - lx) > step || Math.abs(cam.z - lz) > step || (cam.dx === 0 && cam.dz === 0 ? ldx !== 0 || ldz !== 0 : cam.dx * ldx + cam.dz * ldz < 0.976);
       let sig = lsig; if (age > 0.5 || lrev < 0) { age = 0; sig = ''; for (const p of PLOTS) sig += R.stage(R.get(p.id)); }
       if (!moved && lrev === R.rev && lq === q && sig === lsig) return false;
-      lx = cam.x; lz = cam.z; lrev = R.rev; lq = q; lsig = sig;
+      lx = cam.x; lz = cam.z; ldx = cam.dx; ldz = cam.dz; lrev = R.rev; lq = q; lsig = sig;
       rebuild(cam, q);
       return true;
     },
