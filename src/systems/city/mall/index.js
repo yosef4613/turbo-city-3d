@@ -20,6 +20,7 @@ import { primePeople } from '../airport/terminal/people.js';
 import { createDoors } from '../inside/doors.js';
 import { CATALOG, restItems } from '../inside/catalog.js';
 import { wearShopMenu } from '../../player/wardrobe_menu.js';
+import { buildMallGrounds } from './grounds.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
@@ -57,6 +58,8 @@ export function withMall(lm, { world, env, ctx }) {
   const _door = { x: 0, z: 0, foot: true };
   let entTick = 0;
   try { ent = createEntrance(P); (lm.group || env.group || null)?.add?.(ent.group); if (!ent.group.parent) { const R = api('render'); if (R && R.add) R.add(ent.group); } } catch (e) { ctx.warn('הקניון: הכניסה מבחוץ — ' + (e && e.message)); ent = null; }
+
+  let grounds = null; try { grounds = buildMallGrounds({ world, env }); } catch (e) { ctx.warn('הפיתוח סביב הקניון: ' + (e && e.message)); }
 
   function hint(h) {
     const key = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : '';
@@ -357,7 +360,7 @@ export function withMall(lm, { world, env, ctx }) {
     if (ent && near < 260 && ++entTick % 60 === 1) ent.light(nightFactor(tod()));
     LOAD.approach(near);
     if (hintKey) hint(null);
-    if (state === 'out' && dIn.amount === 0) Z.seen(d);
+    if (state === 'out' && dIn.every((q) => q.door.amount === 0)) Z.seen(near);
   }
   const who = [];
   function stepIn(dt) {
@@ -439,6 +442,7 @@ export function withMall(lm, { world, env, ctx }) {
     // הדלתות בחוץ, אחת לכל צד: הסף, הכיוון החוצה, וכמה פתוחה
     gates: () => dIn.map((q, i) => ({ x: q.x, z: q.z, out: q.out, amount: q.door.amount, locked: q.door.locked, open: ent ? ent.open(i) : null })),
     exit: (o) => exit(o),
+    grounds: () => (grounds ? grounds.sides : []), // הפיתוח בחוץ: ארבעת הצדדים של הבניין (לבדיקות)
     door: () => ({ x: P.doorOut.x, z: P.doorOut.z, nx: -P.v[0], nz: -P.v[1] }), // nx, nz — החוצה
     plan: () => ({ shops: P.shops.map((s) => ({ id: s.id, name: s.name, x: s.x, front: s.front, side: s.side, counter: s.counter || null, items: s.items.length })), foods: P.foods.map((f) => ({ id: f.id, x: f.x })), OX: P.OX, OZ: P.OZ, G: P.G, yaw: P.yaw }),
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
