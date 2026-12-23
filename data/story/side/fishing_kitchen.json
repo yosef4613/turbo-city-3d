@@ -21,7 +21,6 @@
    "at": {
     "x": 1340.0,
     "z": 1834.0,
-    "approx": true,
     "near": "old_town_market",
     "label": "המטבח של השוק"
    }
@@ -78,7 +77,6 @@
     "at": {
      "x": 1340.0,
      "z": 1834.0,
-     "approx": true,
      "near": "old_town_market",
      "label": "המטבח"
     },

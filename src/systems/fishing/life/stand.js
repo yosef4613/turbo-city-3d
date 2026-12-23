@@ -8,7 +8,7 @@ import { box, mat, cooler, signBoard, disposeTree } from './show.js';
 
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export function clerkLook(o = {}) {
-  return { kind: o.kind || 'man', h: o.h || 1.74, skin: lin(o.skin || '#c99673'), hair: o.hair ?? 0.04, pants: lin(o.pants || '#2a2d33'), shirt: lin(o.shirt || '#eceae4'), coat: lin(o.coat || '#3c5f6b'), acc: lin(o.acc || '#141821'), style: STYLE.HIVIS === undefined ? 0 : 0, flags: F.TUCK | F.KIPPAH | F.BEARD | (o.peot ? F.PEOT : 0) };
+  return { kind: o.kind || 'man', h: o.h || 1.74, skin: lin(o.skin || '#c99673'), hair: o.hair ?? 0.04, pants: lin(o.pants || '#2a2d33'), shirt: lin(o.shirt || '#eceae4'), coat: lin(o.coat || '#3c5f6b'), acc: lin(o.acc || '#141821'), style: STYLE.HIVIS === undefined ? 0 : 0, flags: F.TUCK | F.KIPPAH | (o.kind === 'kid' ? 0 : F.BEARD) | (o.peot ? F.PEOT : 0) };
 }
 
 // מקומי → עולם (rotation.y = h)

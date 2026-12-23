@@ -43,10 +43,10 @@ export default function create(K) {
       out.push(h('div', { class: 'ph-card fj-lic' + (owned ? ' on' : '') },
         h('div', { class: 'fj-lichead' }, iconEl(owned ? 'check' : can ? 'card' : 'lock', 26, owned ? K.tok['tc-ok'] : can ? K.tok['tc-gold'] : K.tok['tc-mut']),
           h('div', { class: 'tx' }, h('b', { text: L.name }), h('small', { text: L.sub })),
-          h('span', { class: 'pill ' + (owned ? 'ok' : can ? 'gold' : ''), text: owned ? 'בבעלותך' : L.price ? fmtMoney(L.price) : 'במבחן' })),
+          h('span', { class: 'pill ' + (owned ? 'ok' : can ? 'gold' : ''), text: owned ? 'בבעלותך' : L.exam ? 'במבחן' : fmtMoney(L.price) })),
         L.progress && !owned ? h('div', {}, h('div', { class: 'fj-prog' }, h('span', { text: 'בבריכה' }), h('div', { class: 'fj-bar' }, h('i', { style: { width: (L.progress.pond / L.progress.needPond) * 100 + '%' } })), num(L.progress.pond + '/' + L.progress.needPond)),
           h('div', { class: 'fj-prog' }, h('span', { text: 'בחוף' }), h('div', { class: 'fj-bar' }, h('i', { style: { width: (L.progress.shore / L.progress.needShore) * 100 + '%' } })), num(L.progress.shore + '/' + L.progress.needShore))) : null,
-        !owned && can && L.id === 'deep' ? btn('לקנות · ' + fmtMoney(L.price), () => { F('buyLicence', L.id); K.rerender(); }, 'primary', 'coin')
+        !owned && can && L.id === 'FISH-OFF' ? btn('לקנות · ' + fmtMoney(L.price), () => { F('buyLicence', L.id); K.rerender(); }, 'primary', 'coin')
           : !owned ? h('small', { class: 'mut', text: L.progress && !L.progress.ready ? L.progress.missing : 'משיגים ' + L.at }) : null));
     }
     return out;

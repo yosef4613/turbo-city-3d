@@ -14,7 +14,6 @@ export const fresh = () => ({
   counts: { total: 0, pond: 0, shore: 0, sea: 0 },
   trophies: [],  // הדגים הטובים ביותר (עד 4) — {id, len, kg, size, value, day}
   ach: {},       // id → יום
-  lic: {},       // id → true
   sold: { count: 0, sum: 0 },
   shifts: { sorting: 0, nets: 0 },
   donated: 0,
@@ -85,10 +84,10 @@ export function unlock(S, defs, day) {
   return out;
 }
 
-// כמה חסר לרישיון דיג עמוק
-export function deepProgress(S, need) {
+// כמה חסר לרישיון (water — המונים של מערכת הדיג: {pond, shore, sea})
+export function deepProgress(water, need) {
   const n = need || { pond: 15, shore: 10 };
-  const pond = Math.min(S.counts.pond, n.pond), shore = Math.min(S.counts.shore, n.shore);
+  const pond = Math.min(water.pond || 0, n.pond), shore = Math.min(water.shore || 0, n.shore);
   const left = [n.pond - pond ? `${n.pond - pond} בבריכה` : '', n.shore - shore ? `${n.shore - shore} בחוף` : ''].filter(Boolean);
-  return { pond, shore, needPond: n.pond, needShore: n.shore, ready: !left.length, line: `בבריכה ${pond}/${n.pond} · בחוף ${shore}/${n.shore}`, missing: left.length ? 'חסרות תפיסות: ' + left.join(' ו-') : '' };
+  return { pond, shore, needPond: n.pond, needShore: n.shore, ready: !left.length, missing: left.length ? 'חסרות תפיסות: ' + left.join(' ו-') : '' };
 }

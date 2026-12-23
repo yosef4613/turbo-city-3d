@@ -113,6 +113,7 @@ export function buildInterior8(site, hb, t, fishWall = false) {
       if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     for (const r of g.rooms) if (r.t === 'kitchen') kitchen(X, r, t, P, { boxes, Bk, lamps });
+    if (X.fishWall) X.fishRoom = pickFishRoom(X);
     for (const r of g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);
     for (const L of lamps) Bk.lamp(L[0], L[2], { w: 0.18, d: 0.18, h: 1.3, I: L[3], r: L[4], f, shape: false });
     // השטח הפנוי באמצע הסלון (לעמידת אורחים)
@@ -264,21 +265,41 @@ function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
 }
 const at3 = (p, y) => [p[0], y, p[1]];
 
-// ---------- מה שעל הקירות ובפינות: תמונות, שעון, ציורי ילדים, ווים, מנורות קיר ----------
-const ART = new Set(['living', 'master', 'dining', 'office', 'entry', 'lounge', 'hall', 'library', 'game', 'hobby', 'gym', 'trophy']);
-function decorate(X, r, t, P, kids, lamps) {
-  const { B, g, y0, f, ih } = X, rich = t >= 6, fc = rich ? Pr.GOLD : hex(P.wood), fk = rich ? K.metal : K.wood;
-  // קטעי קיר פנויים בגובה העיניים: בלי פתחים ובלי רהיטים גבוהים
+// קטעי קיר פנויים בגובה העיניים: בלי פתחים ובלי רהיטים גבוהים
+function freeSpans(X, r) {
+  const { g } = X;
   const tall = (it) => it.h > 1.15 && it.k !== 'chand' && it.k !== 'rug' && !it.gone;
   const free = [];
   for (const s of r.sides) for (const [a, b] of spans({ ...s, holes: [...s.holes.map((h) => ({ ...h, a: h.a - (h.o ? 0.34 : 0.12), b: h.b + (h.o ? 0.34 : 0.12) })), ...g.items.filter((it) => it.room === r.i && tall(it) && s.near(it, 0.6)).map((it) => ({ a: s.u0(it) - 0.06, b: s.u1(it) + 0.06, lo: 0, hi: 9 })), ...(g.stairs && s.near(g.stairs, 0.6) ? [{ a: s.id === 'N' || s.id === 'S' ? g.stairs.x0 : g.stairs.y0, b: s.id === 'N' || s.id === 'S' ? g.stairs.x1 : g.stairs.y1, lo: 0, hi: 9 }] : [])] }, 1.15, 2.05, 0.45)) free.push({ s, a, b });
   free.sort((p, q) => q.b - q.a - (p.b - p.a));
+  return free;
+}
+
+// קיר השיאים של הדיג (fishing/life/trophy.js): הקטע הפנוי הרחב ביותר בקומת הכניסה — עם העדפה לסלון ולכניסה
+const FISH_ROOMS = { living: 0.5, entry: 0.25, hall: 0.2, dining: 0.15, lounge: 0.15, office: 0 };
+function pickFishRoom(X) {
+  let best = null, bs = 0;
+  for (const r of X.g.rooms) {
+    if (!(r.t in FISH_ROOMS)) continue;
+    const f = freeSpans(X, r)[0], w = f ? f.b - f.a - 0.12 : 0;
+    if (w < 0.85) continue;
+    const s = Math.min(w, 1.8) + FISH_ROOMS[r.t];
+    if (s > bs) { bs = s; best = r.i; }
+  }
+  return best;
+}
+
+// ---------- מה שעל הקירות ובפינות: תמונות, שעון, ציורי ילדים, ווים, מנורות קיר ----------
+const ART = new Set(['living', 'master', 'dining', 'office', 'entry', 'lounge', 'hall', 'library', 'game', 'hobby', 'gym', 'trophy']);
+function decorate(X, r, t, P, kids, lamps) {
+  const { B, g, y0, f, ih } = X, rich = t >= 6, fc = rich ? Pr.GOLD : hex(P.wood), fk = rich ? K.metal : K.wood;
+  const free = freeSpans(X, r);
   const take = (w, fn, y = 1.58) => { const q = free.find((e) => e.b - e.a >= w + 0.12); if (!q) return false; const u = (q.a + q.b) / 2; onWall(X, q.s, u, y, fn); const { s, a, b } = q; free.splice(free.indexOf(q), 1); for (const [c, d] of [[a, u - w / 2 - 0.12], [u + w / 2 + 0.12, b]]) if (d - c > 0.4) free.push({ s, a: c, b: d }); free.sort((p, o) => o.b - o.a - (p.b - p.a)); return true; };
   const seed = f * 31 + r.i * 5 + t;
-  // קיר השיאים של הדיג (fishing/life/trophy.js): בסלון שומרים את הקטע הפנוי הרחב ביותר, ובלי תמונות עליו
-  if (X.fishWall && r.t === 'living' && !X.site.fishSpot && free.length) {
+  // קיר השיאים של הדיג: בחדר שנבחר (pickFishRoom) — בלי תמונות על הקטע הזה
+  if (r.i === X.fishRoom && free.length) {
     const w = Math.min(1.8, free[0].b - free[0].a - 0.12);
-    if (w >= 0.85) take(w, () => { const a = B.origin(0, 0, 0), b = B.origin(0, 0, 1); X.site.fishSpot = { f, x: a[0], y: y0, z: a[2], nx: b[0] - a[0], nz: b[2] - a[2], w }; }, 1.6);
+    take(w, () => { const a = B.origin(0, 0, 0), b = B.origin(0, 0, 1); X.site.fishSpot = { f, x: a[0], y: y0, z: a[2], nx: b[0] - a[0], nz: b[2] - a[2], w, room: r.t }; }, 1.6);
   }
   if (kids) {
     for (let i = 0; i < 4 + (t >> 1); i++) if (!take(0.32, () => Pr.kidDrawing(B, 0, 0, 0.006, 1, i + r.i, (i % 2 ? -1 : 1) * 0.07), 1.35 + (i % 3) * 0.17)) break;

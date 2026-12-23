@@ -1,5 +1,5 @@
 // שתי המשמרות (074zzP מהמשחק הקודם: 30 דק׳ · ₪60 · 14–18, ו-45 דק׳ · ₪75 · 16–22) — עם פעולה שרואים:
-//   מיון: דג אחרי דג על הדלפק, וחץ שמאלה / למעלה / ימינה מחליק אותו לארגז של המין שלו.
+//   מיון: דג אחרי דג על הדלפק, ו-← / F / → מחליק אותו לארגז השמאלי / האמצעי / הימני (לא ↑ — הוא פותח את הטלפון).
 //   תיקון רשת: ששה קרעים; F בכל קרע — יוסף עומד מולו, המחט רצה והחוט נתפר.
 import * as THREE from 'three';
 import { makeFish, box, mat, signBoard, disposeTree } from './show.js';
@@ -13,9 +13,9 @@ export function startShift(kind, E, S, stand) {
   return kind === 'nets' ? nets(E, S, stand) : sorting(E, S, stand);
 }
 
-function lockPlayer(E, S, at, camL, lookL, fov = 52) {
+function lockPlayer(E, S, at, camL, lookL, fov = 52, heading = facing(S)) {
   const p = toWorld(S, at[0], at[1]);
-  E.call('player', 'teleport', p.x, p.z, facing(S));
+  E.call('player', 'teleport', p.x, p.z, heading);
   E.call('player', 'setControlEnabled', false);
   const c = toWorld(S, camL[0], camL[2]), l = toWorld(S, lookL[0], lookL[2]);
   E.call('player', 'cameraCut', { x: c.x, y: S.y + camL[1], z: c.z, lx: l.x, ly: S.y + lookL[1], lz: l.z, fov, duration: 9999, then: 'hold', blend: 0.5 });
@@ -40,7 +40,8 @@ function sorting(E, S, stand) {
   const order = [];
   for (let i = 0; i < def.items; i++) order.push(i % bins.length);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(E.rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  lockPlayer(E, S, [0, 0.92], [0.02, 2.05, 1.35], [0.02, 0.86, -0.05], 50);
+  // יוסף בקצה הימני של הדלפק, פונה אליו — לא מסתיר את הארגזים
+  lockPlayer(E, S, [1.3, 0.22], [0.0, 2.2, 1.45], [0.05, 0.82, -0.06], 46, Math.atan2(-Math.cos(S.h), -Math.sin(S.h)));
   let cur = null, i = 0, t = 0, wrong = 0, done = false, doneT = 0, mistakes = 0;
   E.say(E.data.lines.sortShift[0]);
   const next = () => {
@@ -53,7 +54,7 @@ function sorting(E, S, stand) {
     return true;
   };
   next();
-  const prompt = () => E.call('ui', 'prompt', { keys: ['←', '↑', '→'], text: cur ? `${bins[cur.bin].name} — לאיזה ארגז?` : 'סיימנו', sub: `${i}/${order.length} · E — להפסיק` });
+  const prompt = () => E.call('ui', 'prompt', { keys: ['←', 'F', '→'], text: cur ? `${bins[cur.bin].name} — לאיזה ארגז?` : 'סיימנו', sub: `${i}/${order.length} · E — להפסיק` });
   prompt();
   const home = new THREE.Vector3(0.05, TRAY_Y + 0.04, 0.2), from = new THREE.Vector3(-0.66, 1.1, 0.0), p = new THREE.Vector3();
   return {
@@ -64,7 +65,7 @@ function sorting(E, S, stand) {
       const I = E.ctx.input;
       t += dt;
       if (I.pressed('use')) { I.consume('use'); E.call('ui', 'toast', 'הפסקת את המשמרת — בלי שכר', { icon: 'clock' }); return 'cancel'; }
-      I.consume('action');
+      const mid = I.pressed('action'); if (mid) I.consume('action');
       if (done) { doneT += dt; return doneT > 1.6 ? 'done' : null; }
       if (!cur) return null;
       if (cur.state === 'in') {
@@ -79,7 +80,7 @@ function sorting(E, S, stand) {
         cur.f.group.position.x = home.x + (wrong > 0 ? Math.sin(wrong * 40) * 0.05 : 0);
         if (wrong > 0) wrong = Math.max(0, wrong - dt);
         let pick = -1;
-        if (I.pressed('left')) pick = 0; else if (I.pressed('up')) pick = 1; else if (I.pressed('right')) pick = 2;
+        if (I.pressed('left')) pick = 0; else if (mid) pick = 1; else if (I.pressed('right')) pick = 2;
         if (pick >= 0 && pick < crates.length) {
           if (pick !== cur.bin) { wrong = 0.45; mistakes++; E.call('ui', 'toast', `זה ${bins[cur.bin].name} — לא לארגז של ${bins[pick].name}`, { icon: 'info', ms: 1800 }); }
           else { cur.state = 'out'; cur.u = 0; cur.to = crates[pick]; E.call('player', 'gesture', 'work', 0.7); }

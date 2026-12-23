@@ -24,7 +24,7 @@ export function createLife(ctx) {
   const toast = (text, o) => call('ui', 'toast', text, o);
   const clock = () => call('core', 'time') || { tod: ctx.clock ? ctx.clock.tod : 12, day: ctx.clock ? ctx.clock.day : 1, dayName: '' };
   const day = () => clock().day || 1;
-  const rnd = () => (ctx.rng ? ctx.rng.next() : Math.random());
+  const rnd = () => ctx.rng('fishlife').next();
 
   // ---------- נתונים ----------
   async function init() {
@@ -78,7 +78,7 @@ export function createLife(ctx) {
     } catch (e) { ctx.warn('דיג: אנימציית המכירה — ' + (e && e.message)); return null; }
   }
   function sell(where, stage) {
-    const C = data && data.counters[where];
+    const C = data && (where === 'booth' ? data.booth : data.counters[where]);
     if (!C) return null;
     const list = keepers();
     if (!list.length) { say(data.lines.empty && data.lines.empty[0]); if (stage && stage.own) stage.own.dispose(); return { sum: 0, count: 0, fish: [] }; }
@@ -122,40 +122,28 @@ export function createLife(ctx) {
     if (!data) return [];
     const out = [];
     const list = keepers();
-    out.push({ label: list.length ? `למכור את הדגים (${list.length}) · ${money(creelValue())}` : 'למכור דגים — הצידנית ריקה', run: () => sell('shop', list.length ? indoorStage(at) : null) });
-    for (const id of ['fish-a', 'deep']) if (licence(id) === 'can') { const L = data.licences[id]; out.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(id) }); }
+    if (list.length) out.push({ label: `למכור את הדגים (${list.length}) · ${money(creelValue())}`, run: () => sell('shop', indoorStage(at)) }); // צידנית ריקה — התפריט של החנות כמו שהוא
+    for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) out.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     return out;
   }
 
   // ---------- רישיונות ----------
-  function licence(id) {
-    if (S.lic[id] || F('licence', id) === 'owned') return 'owned';
-    if (!data || !data.licences[id]) return 'none';
-    if (id === 'fish-a') return 'can';
-    if (id === 'deep') return state.deepProgress(S, data.licences.deep.need).ready ? 'can' : 'none';
-    return F('licence', id) || 'none';
-  }
-  function grant(id, quiet) {
-    if (S.lic[id]) return;
-    S.lic[id] = true;
-    if (F('licence', id) !== 'owned') F('grantLicence', id);
-    if (!quiet && data && data.licences[id]) toast(`קיבלת ${data.licences[id].name}`, { kind: 'ok', icon: 'card', ms: 4500 });
-  }
+  // המזהים והמצב — של מערכת הדיג (gear.json: FISH-A, FISH-OFF, BOAT-B). כאן רק הקנייה של הרישיון לדיג עמוק והתצוגה.
+  const licences = () => (F('licences') || []).map((L) => ({ ...L, status: L.state }));
+  const licence = (id) => F('licence', id) || 'none';
+  const water = () => (F('log') || {}).water || { pond: 0, shore: 0, sea: 0 };
   function buyLicence(id) {
-    const L = data && data.licences[id];
-    if (!L || licence(id) !== 'can') return false;
-    if (!call('economy', 'spend', L.price, 'licence:' + id)) { toast(`אין מספיק כסף — ${L.name} עולה ${money(L.price)}`, { icon: 'coin' }); return false; }
-    grant(id);
+    const L = licences().find((q) => q.id === id);
+    if (!L || licence(id) !== 'can' || !L.price || L.exam) return false; // רישיון סירה — רק במבחן (sea/*)
+    if (!call('economy', 'spend', L.price, 'fishing:' + L.name)) { toast(`אין מספיק כסף — ${L.name} עולה ${money(L.price)}`, { icon: 'coin' }); return false; }
+    F('grantLicence', id);
     return true;
   }
 
   // ---------- תפיסה ----------
   function onLanded(e) {
     if (!data || !e || !e.id) return;
-    const water = state.waterOf(e.spot, e.id, F('spots'));
-    const before = state.deepProgress(S, data.licences.deep.need).ready;
-    const r = state.record(S, e, water, day());
-    if (!before && state.deepProgress(S, data.licences.deep.need).ready && licence('deep') !== 'owned') toast('15 תפיסות בבריכה ו-10 בחוף — אפשר לקנות רישיון דיג עמוק (ביומן הדגים בטלפון)', { kind: 'ok', icon: 'card', ms: 6500 });
+    const r = state.record(S, e, e.water || state.waterOf(e.spot, e.id, F('spots')), day());
     for (const a of state.unlock(S, data.achievements, day())) toast(`הישג חדש: ${a.name} — ${a.desc}`, { kind: 'ok', icon: 'trophy', ms: 5000 });
     if (r.newSpecies && species(e.id)) toast(`מין חדש ביומן הדגים: ${species(e.id).name}`, { icon: 'book', ms: 3500 });
     if (r.wall && state.sizeIndex(e.size) >= 2) toast('הדג עולה לקיר השיאים בבית', { icon: 'trophy', ms: 3500 });
@@ -167,8 +155,11 @@ export function createLife(ctx) {
     if (!data) return [];
     const out = [];
     for (const [id, c] of Object.entries(data.counters)) if (c.x != null) out.push({ id, kind: 'counter', ...c, sub: c.note });
+    // ביתן הבריכה — רק כשיש בריכה: המקום מ-places (anchor), ובלעדיו — ליד העמדה של הבריכה
+    const pondSpot = (F('spots') || []).find((q) => q.water === 'pond');
+    if (pondSpot) out.push({ id: 'booth', kind: 'counter', ...data.booth, sub: data.booth.note, x: pondSpot.x + data.booth.dx, z: pondSpot.z + data.booth.dz });
     out.push({ id: 'nets', kind: 'nets', ...data.shifts.nets, name: 'מתלה הרשתות', sub: hoursText(data.shifts.nets) });
-    const k = stories && stories.mark('fishing_kitchen');
+    const k = stories && stories.mark('fish_kitchen');
     if (k) out.push({ id: 'kitchen', kind: 'counter', name: 'המטבח של השוק', sub: 'דגים לשבת — מי שיש לו, מביא', x: k.x, z: k.z, heading: k.heading, r: 3.2, look: { coat: '#f4f2ea', shirt: '#f4f2ea', peot: true } });
     return out;
   };
@@ -192,7 +183,7 @@ export function createLife(ctx) {
     const n = keepers().length;
     if (id === 'kitchen') opts.push({ label: n ? `לתרום ${n} דגים למטבח` : 'לתרום דגים — הצידנית ריקה', run: () => donate() });
     else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(creelValue() * def.rate)}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
-    if (id === 'booth' && licence('fish-a') !== 'owned') opts.push({ label: `${data.licences['fish-a'].name} · ${money(data.licences['fish-a'].price)}`, run: () => buyLicence('fish-a') });
+    if (id === 'booth') for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     const kind = id === 'sorting' ? 'sorting' : id === 'nets' ? 'nets' : null;
     if (kind) {
       const d = data.shifts[kind], ok = inHours(clock().tod, d);
@@ -293,12 +284,12 @@ export function createLife(ctx) {
   // ---------- יומן (לאפליקציה בטלפון) ----------
   function journal() {
     if (!data) return null;
-    const deep = state.deepProgress(S, data.licences.deep.need);
+    const W = water(), lic = licences().map((L) => ({ ...L, ...(data.licences[L.id] || {}), id: L.id, name: L.name, price: L.price, status: L.status, progress: L.need ? state.deepProgress(W, L.need) : null }));
     return {
       species: data.species.map((sp) => ({ ...sp, log: S.log[sp.id] || null })),
       habitats: data.habitats, sizes: state.SIZE_HE, counts: { ...S.counts }, sold: { ...S.sold },
       caught: Object.keys(S.log).length,
-      licences: Object.entries(data.licences).map(([id, L]) => ({ id, ...L, status: licence(id), progress: id === 'deep' ? deep : null })),
+      licences: lic,
       achievements: data.achievements.map((a) => ({ ...a, on: S.ach[a.id] != null, day: S.ach[a.id], have: Math.min(a.n, state.stat(S, a.stat)) })),
       trophies: wallData().trophies,
       notebook: notebookOwned() && stories ? stories.notebook() : null,
@@ -334,9 +325,7 @@ export function createLife(ctx) {
   const offs = [];
   const on = (type, fn) => { offs.push([type, fn]); ctx.on(type, fn); };
   on('fishing:landed', onLanded);
-  on('fishing:licence', (e) => { if (e && e.id) S.lic[e.id] = true; });
   on('ui:choice', onChoice);
-  for (const ev of ['mall:bought', 'inside:bought']) on(ev, (e) => { if (e && /FISH-A/.test(String(e.item))) grant('fish-a'); });
   on('home:entered', (e) => { if (e && e.house === 'player') { trophyOn = true; showWall(); } });
   on('home:exited', (e) => { if (e && e.house === 'player') { trophyOn = false; hideWall(); } });
   on('mission:completed', (e) => { if (e && /^fish_/.test(e.id) && stories) stories.completed(e.id); });
@@ -347,7 +336,6 @@ export function createLife(ctx) {
     load(s) {
       if (shift) endShift('cancel');
       S = state.restore(s);
-      for (const id of Object.keys(S.lic)) if (S.lic[id] && F('licence', id) !== 'owned') F('grantLicence', id);
       if (stories) stories.check();
       if (trophyOn) showWall();
     },
@@ -364,7 +352,7 @@ export function createLife(ctx) {
     },
     // ---- api (מצטרף ל-ctx.api('fishing')) ----
     api: null,
-    species, journal, licence, buyLicence, sell, shopOptions, donate, keepKg, keepers,
+    species, journal, buyLicence, sell, shopOptions, donate, keepKg, keepers,
     hasTrophy: () => !!data && hasWall(),
     tod: () => clock().tod,
     waterOf: (spot, id) => state.waterOf(spot, id, F('spots')),
@@ -376,7 +364,7 @@ export function createLife(ctx) {
     // לבדיקות
     test: { get state() { return S; }, get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
   };
-  life.api = { journal, licence, buyLicence, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test };
+  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test };
   current.life = life;
   return life;
 }

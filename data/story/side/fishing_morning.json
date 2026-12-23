@@ -20,7 +20,6 @@
    "at": {
     "x": 1300.0,
     "z": 1000.0,
-    "approx": true,
     "near": "west_park",
     "label": "בריכת הדיג",
     "pond": true
@@ -115,7 +114,6 @@
     "at": {
      "x": 1286.0,
      "z": 1052.0,
-     "approx": true,
      "near": "west_park",
      "label": "סבא זלמן"
     },
@@ -156,7 +154,6 @@
     "at": {
      "x": 1300.0,
      "z": 1000.0,
-     "approx": true,
      "near": "west_park",
      "label": "בריכת הדיג",
      "pond": true

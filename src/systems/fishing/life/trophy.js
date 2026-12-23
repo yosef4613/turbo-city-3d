@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeFish, disposeTree } from './show.js';
 import { SIZE_HE } from './state.js';
+import { drawFish } from './draw.js';
 
 function canvasPlane(w, h, px, draw) {
   const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w);
@@ -29,9 +30,24 @@ function brass(g, x, y, w, h, rows) {
 }
 const dateText = (day, dayName) => (dayName ? `יום ${day} · ${dayName}` : `יום ${day}`);
 
+// דג ששוחרר לא תולים על לוח — תמונה ממוסגרת מלפני השחרור
+function photo(sp, w, h, name, rows) {
+  const g = new THREE.Group(); g.name = name;
+  g.add(canvasPlane(w, h, 640, (c, W, H) => {
+    c.fillStyle = '#5c371d'; c.fillRect(0, 0, W, H); c.fillStyle = '#f6f1e4'; c.fillRect(W * 0.035, W * 0.035, W * 0.93, H - W * 0.07);
+    const x = W * 0.08, y = H * 0.1, iw = W * 0.84, ih = H * 0.52;
+    const gr = c.createLinearGradient(0, y, 0, y + ih); gr.addColorStop(0, '#7fc4dd'); gr.addColorStop(1, '#2a6d8c'); c.fillStyle = gr; c.fillRect(x, y, iw, ih);
+    drawFish(c, sp, W / 2, y + ih / 2, Math.min(iw * 0.9, ih / Math.max(0.3, sp.body * 1.5)));
+    c.fillStyle = '#2b1d08'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    [...rows, 'צולם ושוחרר'].forEach((t, i) => { let px = H * (i ? 0.075 : 0.1); c.font = `${i ? 600 : 900} ${px}px system-ui, Arial`; while (px > 9 && c.measureText(t).width > iw) { px -= 1; c.font = `${i ? 600 : 900} ${px}px system-ui, Arial`; } c.fillText(t, W / 2, H * (0.68 + i * 0.085)); });
+  }));
+  return g;
+}
+
 function mount(sp, t, w, h, name, rows) {
+  if (!sp.keep) return photo(sp, w, h, name, rows);
   const g = new THREE.Group();
-  g.add(canvasPlane(w, h, 512, (c, W, H) => { wood(c, W, H); brass(c, W * 0.2, H * 0.66, W * 0.6, H * 0.26, rows); }));
+  g.add(canvasPlane(w, h, 768, (c, W, H) => { wood(c, W, H); brass(c, W * 0.2, H * 0.66, W * 0.6, H * 0.26, rows); }));
   const f = makeFish(sp, t.len);
   const k = (w * 0.84) / f.length; f.group.scale.multiplyScalar(k);
   f.group.position.set(0, h * 0.12, Math.min(0.09, sp.body * w * 0.2) + 0.012);
@@ -41,7 +57,7 @@ function mount(sp, t, w, h, name, rows) {
 }
 
 function medal(a, on) {
-  return canvasPlane(0.13, 0.17, 128, (g, W, H) => {
+  return canvasPlane(0.13, 0.17, 256, (g, W, H) => {
     g.fillStyle = on ? '#b23a2e' : '#59616a'; g.beginPath(); g.moveTo(W * 0.3, 0); g.lineTo(W * 0.7, 0); g.lineTo(W * 0.62, H * 0.45); g.lineTo(W * 0.38, H * 0.45); g.fill();
     const gr = g.createRadialGradient(W * 0.42, H * 0.55, 4, W / 2, H * 0.62, W * 0.42); gr.addColorStop(0, on ? '#fff0b0' : '#aab3bc'); gr.addColorStop(1, on ? '#c6932b' : '#5f6770');
     g.fillStyle = gr; g.beginPath(); g.arc(W / 2, H * 0.62, W * 0.4, 0, 7); g.fill();
