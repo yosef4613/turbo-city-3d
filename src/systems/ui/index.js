@@ -578,7 +578,7 @@ export default function create() {
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
     // הכנסה מעסק — הבזק עדין בארנק (מטבע מבריק + הסכום הצף עם שם העסק), בלי הודעה בתור (r7-hud)
     on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
-    for (const t of ['business:bought', 'business:sold']) on(t, () => hud.status.markAssets());
+    for (const t of ['business:bought', 'business:sold', 'business:upgraded', 'business:hired']) on(t, () => hud.status.markAssets());
     on('job:completed', () => hud.status.markCareer());
     on('job:rank', (e) => { const j = (safe('economy', 'jobs') || []).find((x) => x.id === e.job); hud.toast('דרגה חדשה ב' + ((j && j.name) || 'עבודה') + ': ' + (e.name || ''), { kind: 'ok', icon: 'trophy' }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
@@ -591,7 +591,7 @@ export default function create() {
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
-    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
+    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired', 'business:event', 'business:event-done', 'business:income', 'business:full',
       'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
