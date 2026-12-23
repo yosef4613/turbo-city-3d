@@ -404,6 +404,8 @@ export default function create() {
     mall: () => (lm && lm.mall) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
     rooms: () => (lm && lm.rooms) || null,
+    // מרפסות גבוהות בעולם האמיתי (rooms/highdeck.js): open(id, {spot}), close(), active(), list()
+    decks: () => (lm && lm.decks) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1162,6 +1164,7 @@ export default function create() {
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
+      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       mark();
       buildAreas(world, env);

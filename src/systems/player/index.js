@@ -74,17 +74,23 @@ export default function createPlayer() {
 
   const V = () => ctx.api('vehicles');
   const W = () => ctx.api('world');
+  // r4-inside-towers: "מרפסת" גבוהה בעולם האמיתי (גג המלון, מרפסת המגדלור, גשר התאומים): כל עוד היא פעילה, יוסף עומד רק עליה.
+  // { ground(x, z) → גובה או null (מחוץ למרפסת — נעצרים בקצה, כמו בשפת המים) } — rooms/highdeck.js
+  let platform = null;
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
   const ground = (x, z) => {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
+    if (platform && state === 'foot') { const y = platform.ground(x, z); if (y != null) return y; }
     const w = W();
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
     return Number.isFinite(g) ? g : 0;
   };
+  const NO_BOXES = [];
   const env = {
     ground,
     water: (x, z) => {
+      if (platform) return platform.ground(x, z) == null;
       const w = W();
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
@@ -95,6 +101,7 @@ export default function createPlayer() {
       return !(Number.isFinite(dk) && dk > 0.2);
     },
     boxes: (x, z, r) => {
+      if (platform) return platform.boxes || NO_BOXES;
       const list = ctx.api('city').collidersNear(x, z, r) || [];
       const out = [];
       for (const b of list) {
@@ -351,6 +358,9 @@ export default function createPlayer() {
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
     enter: (id) => enter(id),
+    /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
+    setPlatform(p) { platform = p || null; return !!platform; },
+    platform: () => !!platform,
     exit: () => exit(),
     teleport,
     setControlEnabled(v) { controlEnabled = !!v; },
