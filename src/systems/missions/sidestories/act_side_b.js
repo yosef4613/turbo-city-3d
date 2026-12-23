@@ -6,6 +6,7 @@
 //   ss_escort — השחקן נוסע לפני האוטובוס, והוא אחריו. {at, riders, maxGap, sayAt}
 //   ss_train  — מחכים לרכבת אמיתית שנכנסת לתחנה. {station, at, lines, who}
 //   ss_paint  — מחזיקים F ליד הרכב: מרכיבים, משייפים (ומתגלות אותיות) או צובעים. {role, mode: 'fix' | 'sand' | 'paint', colorFlag, crew, lines}
+//   ss_fly    — טסים במסוק (מכונה 74, vehicles.air). {from: איפה הוא מחכה, to: {x,z,r}, land: false — רק עוברים מעל, time, meter, riders, sayAt}
 //   ss_hold   — מחזיקים F מול תפאורה שכבר עומדת בעולם. {act: 'c118' (חיתוך המנעול ופתיחת המכולה), at, reach, seconds, lines}
 //   ss_cut    — הלילה עובר: החשכה קצרה, מקום ושעה חדשים. {to, tod}
 // הכול דטרמיניסטי; מה שנוצר בשלב נמחק ב-exit, חוץ מהאוטובוס והרכב של הגמ"ח (M.vehicles — המנוע מנקה בסוף הסיפור).
@@ -13,11 +14,11 @@ import * as THREE from 'three';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { createDriver } from '../driver.js';
 import { buildPath } from '../routes.js';
-import { pointAlong, polyLength } from '../roadnet.js';
+import { pointAlong, polyLength, progressOn } from '../roadnet.js';
 import { registerMark } from './world.js';
 import { condOk } from './cond.js';
-import { REAL, D, clamp, lerp, headingOf, fwdX, fwdZ, createCam, sideShot, lockPlayer, sfx, npcPath } from '../actions/ch34_kit.js';
-import { makeProp } from '../actions/props.js';
+import { REAL, D, clamp, lerp, headingOf, fwdX, fwdZ, createCam, sideShot, lockPlayer, sfx, npcPath, showMeter } from '../actions/ch34_kit.js';
+import { makeProp, canvasTex, plane, text } from '../actions/props.js';
 import './props_b.js';
 
 const api = (E, id) => { try { return E.api(id); } catch { return null; } };
@@ -55,13 +56,17 @@ const ss_room = {
     const hit = i === st.right || st.done.length >= s.spots.length - 1;
     st.done.push(i);
     E.stepChanged(M);
-    if (hit) { st.busy = true; sfx(E, 'pickup'); if (s.found && st.R) st.R.toast(s.found, 'info', 4200); say(M, E, s.lines, () => { st.fin = true; }); return; }
+    if (hit) { st.busy = true; ss_room.exit(M, s, st); sfx(E, 'pickup'); if (s.found && st.R) st.R.toast(s.found, 'info', 4200); say(M, E, s.lines, () => { st.fin = true; }); return; }
     const ml = s.missLines && s.missLines[(st.done.length - 1) % s.missLines.length];
     if (ml) say(M, E, [ml]); else E.notify('לא כאן');
   },
   tick(M, s, st, E) {
-    if (st.fin) return 'done';
     const K = rooms(E);
+    if (st.fin) { // מצאנו — יוצאים בהליכה, ורק אז הסיפור ממשיך ברחוב
+      const inn = !!(K && K.inside && K.inside()) && s.exit !== false;
+      if (inn !== st.out) { st.out = inn; E.stepChanged(M); }
+      return inn ? null : 'done';
+    }
     if (!st.door || !K) { if (!st.busy) { st.busy = true; say(M, E, s.lines, () => { st.fin = true; }); } return null; } // אין מבנה — הסיפור לא נתקע
     const R = K.building && K.building() === s.room && K.R ? K.R() : null;
     if (R !== st.R) { st.R = null; if (R && !st.busy) ss_room.arm(M, s, st, E, R); E.stepChanged(M); }
@@ -75,7 +80,7 @@ const ss_room = {
   },
   // לבדיקה האוטומטית: כאילו נמצא כאן
   manual(M, s, st, E, name) { if (name !== 'ss-go' || st.busy) return false; ss_room.found(M, s, st, E, st.right); return true; },
-  objective: (M, s, st) => (st.busy ? s.objective : st.R ? `${s.objective} · ${st.done.length}/${s.spots.length}` : `היכנס ל${s.where || 'מבנה'}`),
+  objective: (M, s, st) => (st.out ? 'צא החוצה, דרך הדלת' : st.busy ? s.objective : st.R ? `${s.objective} · ${st.done.length}/${s.spots.length}` : `היכנס ל${s.where || 'מבנה'}`),
 };
 
 // ---------- האוטובוס ----------
@@ -93,6 +98,7 @@ function doorsOf(E, vid, want) {
       for (const sd of [-1, 1]) { const w = new THREE.Mesh(BOX, GLASS); w.scale.set(0.03, 1.95, 0.6); w.position.set(1.31, 1.42, z + sd * 0.31); w.userData = { z, sd }; q.wings.push(w); q.g.add(w); }
     }
     o.add(q.g); DOORS.set(vid, q);
+    for (const [w, h, x, y, z, ry, big] of [[1.9, 0.46, 0, 2.72, -6.03, Math.PI, 1], [2.6, 0.5, 1.3, 2.62, -2.2, Math.PI / 2, 0], [2.6, 0.5, -1.3, 2.62, -2.2, -Math.PI / 2, 0], [1.1, 0.5, 0, 2.6, 6.03, 0, 1]]) { const t = plane(w, h, canvasTex(512, Math.round((512 * h) / w), (g, W, H) => { g.fillStyle = '#14181d'; g.fillRect(0, 0, W, H); text(g, '5', W * 0.86, H * 0.54, H * 0.82, '#ffc928', 900, 'ltr'); text(g, 'מול הים', W * 0.4, H * 0.54, H * (big ? 0.5 : 0.56), '#ffc928', 800); }), { ds: true, e: 0.5 }); t.position.set(x, y, z); t.rotation.y = ry; o.add(t); }
     q.fx = { frame(dt) { if (!q.g.parent || !E.vehicle(vid)) { removeFx(q.fx); DOORS.delete(vid); return; } q.k += clamp(q.want - q.k, -dt * 1.3, dt * 1.3); q.g.visible = q.k > 0.01; for (const w of q.wings) { w.position.z = w.userData.z + w.userData.sd * (0.31 + 0.56 * q.k); w.position.x = 1.31 + 0.07 * Math.min(1, q.k * 4); } } };
     addFx(q.fx);
   }
@@ -101,7 +107,7 @@ function doorsOf(E, vid, want) {
 function busAt(M, E, pose) {
   if (E.roleVehicle(M, BUS)) return M.vehicles[BUS];
   const vid = E.spawnNpc(M, BUS, { x: pose.x, z: pose.z, heading: pose.heading || 0 }, { driver: 'ai' }); // 'none' ישן ולא זז עם setControls
-  if (vid) M.vehicles[BUS] = vid;
+  if (vid) { M.vehicles[BUS] = vid; doorsOf(E, vid, 0); }
   return vid;
 }
 // אנשים שיושבים באוטובוס: צמודים לרכב בקואורדינטות מקומיות (נראים דרך החלונות)
@@ -248,6 +254,11 @@ const ss_busride = {
 };
 
 // ---------- השחקן מפנה את הדרך, והאוטובוס אחריו ----------
+// נקודה על המסלול, במרחק s מההתחלה
+function onPath(path, s) {
+  for (let i = 1; i < path.length; i++) { const [x0, z0] = path[i - 1], [x1, z1] = path[i], L = Math.hypot(x1 - x0, z1 - z0); if (s <= L || i === path.length - 1) { const k = L ? Math.min(1, s / L) : 0; return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k }; } s -= L; }
+  return { x: path[0][0], z: path[0][1] };
+}
 const ss_escort = {
   enter(M, s, st, E) {
     st.req = { vehicle: true }; st.said = {}; st.to = E.place(s.at, 'road');
@@ -256,19 +267,27 @@ const ss_escort = {
     seatIn(E, st.vid, s.riders || [], s.driver); doorsOf(E, st.vid, 0);
     // האוטובוס נוסע בדרך של הכבישים אל היעד; המהירות שלו לפי המרחק מהשחקן
     st.path = E.routePath([{ x: v.x, z: v.z }, st.to]) || [[v.x, v.z], [st.to.x, st.to.z]];
-    st.drv = createDriver(st.path, { speed: 12 });
+    st.drv = createDriver(st.path, { speed: 12 }); st.jam = 0;
+    if (v && E.pos().vid && D(E.pos(), v) < 45) ss_escort.line(st, E);
+  },
+  // מסדרים את השיירה על הכביש: האוטובוס בתחילת הדרך, והרכב של יוסף לפניו (לא זה לרוחב זה)
+  line(st, E) {
+    const p = E.pos(), v = E.vehicle(st.vid); if (!v || !p.vid || p.vid === st.vid) return;
+    const s0 = clamp(progressOn(st.path, st.drv.lens, v.x, v.z, 1, st.path.length).s, 6, 1e9);
+    const put = (id, at) => { const a = onPath(st.path, at), b = onPath(st.path, at + 5); V(E).teleport(id, { x: a.x, z: a.z, heading: Math.atan2(b.x - a.x, -(b.z - a.z)) }); };
+    put(st.vid, s0); put(p.vid, s0 + 17); st.drv = createDriver(st.path, { speed: 12 }); st.jam = 0;
   },
   tick(M, s, st, E, dt) {
     const p = E.pos(), v = E.vehicle(st.vid);
     if (!v) { delete M.vehicles[BUS]; ss_escort.enter(M, s, st, E); return null; }
     const d = D(p, v), dp = D(p, st.to), dv = D(v, st.to);
-    // השחקן לפניו — נוסע; השחקן מאחור או רחוק מדי — מחכה לו
-    const ahead = dp < dv + 6;
-    const far = d > (s.maxGap || 90);
-    st.lag = far ? (st.lag || 0) + dt : 0;
+    // השחקן על אותו מסלול ומאחור — האוטובוס מאט ומחכה; לפניו (או בדרך אחרת) — נוסע אחריו לפי המרחק, ואף פעם לא נתקע
+    const pr = progressOn(st.path, st.drv.lens, p.x, p.z, 1, st.path.length), on = pr.dist < 22, behind = on && pr.s < st.drv.progress() - 4;
+    st.jam = p.vid && d < 16 && dv > 60 && Math.abs(p.kmh) > 0.6 && Math.abs(p.kmh) < 9 ? st.jam + dt : Math.max(0, st.jam - dt * 0.3); if (st.jam > 7) { ss_escort.line(st, E); return null; }
+    st.lag = d > (s.maxGap || 90) ? (st.lag || 0) + dt : 0;
     if (st.lag > 6 && !st.warned) { st.warned = true; E.notify('חכה לאוטובוס — הוא מאחוריך'); }
     if (d < 70) st.warned = false;
-    const want = !p.vid ? 0 : dp < 45 ? 7 : ahead ? clamp((d - 14) * 0.45, 0, 13.5) : 0;
+    const want = !p.vid ? 0 : dp < 45 ? 7 : behind ? 2.5 : d > 200 ? 8 : clamp((d - 14) * 0.45, 0, 13.5);
     const near = dv < 14;
     const o = st.drv.control(v, dt, near ? 0 : want);
     V(E).setControls(st.vid, want < 0.5 || near ? { brake: 1, handbrake: 1 } : o.controls);
@@ -294,13 +313,17 @@ const ss_train = {
   tick(M, s, st, E, dt) {
     st.t += dt;
     if (s.lines && !st.said && st.t > 2.5 && D(E.pos(), st.at) < 25) { st.said = true; say(M, E, s.lines); }
+    if (st.cam) { st.cam.tick(dt); if (st.arr > (s.after || 6)) { st.cam.end(); st.cam = null; } }
     if (st.arr >= 0) { st.arr += dt; if (st.arr > 0.7 && st.hn === 1) { st.hn = 2; sfx(E, 'horn', 0.9); } return st.arr > (s.after || 6) && !E.busy(M) ? 'done' : null; }
+    if (st.arr < 0 && st.called > 0 && st.t > Math.max(4, st.called - 9) && !E.busy(M)) ss_train.look(s, st, E);
     if (st.t > (s.max || 75)) ss_train.arrive(st, E); // הרכבת התעכבה — הסיפור ממשיך
     return null;
   },
   arrive(st, E) { if (st.arr >= 0) return; st.arr = 0; st.hn = 1; sfx(E, 'horn', 0.9); },
   event(M, s, st, E, type, e) { if (type === 'transit:arrived' && e && e.kind === 'train' && e.stop === s.station) { ss_train.arrive(st, E); M.dirty = true; } },
-  exit(M, s, st, E) { const N = npcs(E); if (N && s.who && st.arr < 0) for (const id of s.who) N.despawn(id); },
+  // הרכבת מתקרבת: המצלמה עולה אל הרציף ורואים אותה נכנסת
+  look(s, st, E) { if (st.cam || !s.cam) return; const [x, up, z, lx, lup, lz] = s.cam, y = REAL.groundY(E, st.at.x, st.at.z); st.cam = createCam(E); st.cam.go({ x, y: y + up, z, lx, ly: y + lup, lz, fov: 52 }, { x: x + 5, y: y + up + 1.5, z: z - 3, lx, ly: y + lup - 1, lz, fov: 48 }, 14); },
+  exit(M, s, st, E) { if (st.cam) { st.cam.end(); st.cam = null; } const N = npcs(E); if (N && s.who && st.arr < 0) for (const id of s.who) N.despawn(id); },
   target: (M, s, st) => ({ x: st.at.x, z: st.at.z, radius: 5 }),
   objective: (M, s, st) => (st.arr >= 0 ? 'הרכבת נכנסת לתחנה' : s.objective),
 };
@@ -309,16 +332,18 @@ const ss_train = {
 const ss_paint = {
   enter(M, s, st, E) {
     st.k = 0; st.at = E.place(s.at, 'road'); st.vid = E.ensureRole(M, s.role, E.shoulder(st.at, 2)); st.phase = 'go'; st.req = null;
-    if (s.mode !== 'fix') { st.L = makeProp('old_letters', {}); if (s.mode === 'paint') st.L.open(1); }
+    if (s.mode !== 'fix') { const l = [makeProp('old_letters', {}), makeProp('old_letters', {})]; st.L = { l, open: (k) => l.forEach((q) => q.open(k)), dispose: () => l.forEach((q) => q.dispose()) }; if (s.mode === 'paint') st.L.open(1); }
     ss_paint.hang(s, st, E);
   },
-  hang(s, st, E) { // האותיות על דופן ימין של הרכב
+  hang(s, st, E) { // האותיות על שתי הדפנות של הרכב
     if (!st.L) return; const o = V(E).object3d ? V(E).object3d(st.vid) : null; if (!o) return;
-    const sp = V(E).spec((E.vehicle(st.vid) || {}).type) || {}; o.add(st.L.group); st.L.group.position.set((sp.w || 1.85) / 2 + 0.03, 0.62, 0.35); st.L.group.rotation.y = Math.PI / 2; st.hung = o;
+    const sp = V(E).spec((E.vehicle(st.vid) || {}).type) || {}; st.L.l.forEach((q, i) => { const k = i ? -1 : 1; o.add(q.group); q.group.position.set(k * ((sp.w || 1.85) / 2 + 0.03), 0.62, 0.35); q.group.rotation.y = k * Math.PI / 2; }); st.hung = o;
   },
   save: (st) => ({ k: Math.round(st.k * 100) / 100 }),
   restore(M, s, st, E, q) { st.k = Math.min(0.9, (q && q.k) || 0); },
-  stand(st, E) { const v = E.vehicle(st.vid); if (!v) return null; const c = Math.cos(v.heading), q = Math.sin(v.heading), x = 1.75, z = 0.35; return { x: v.x + x * c - z * q, z: v.z + x * q + z * c, v }; },
+  stand(st, E) { const v = E.vehicle(st.vid); if (!v) return null; const c = Math.cos(v.heading), q = Math.sin(v.heading), z = 0.35, p = E.pos();
+    // הצד שיוסף קרוב אליו — צד אחד יכול להיות חסום בגרר או בקיר
+    const at = (x) => ({ x: v.x + x * c - z * q, z: v.z + x * q + z * c, v }), a = at(1.75), b = at(-1.75); return D(p, a) <= D(p, b) ? a : b; },
   tick(M, s, st, E, dt) {
     if (st.phase === 'say') { if (st.cam) st.cam.tick(dt); return st.fin ? 'done' : null; }
     const w = ss_paint.stand(st, E); if (!w) { st.vid = E.ensureRole(M, s.role, E.shoulder(st.at, 2)); ss_paint.hang(s, st, E); return null; }
@@ -327,7 +352,7 @@ const ss_paint = {
     if (near !== st.near) { st.near = near; M.dirty = true; }
     if (s.crew && !st.crew && D(p, w) < 30) { st.crew = true; const N = npcs(E), h = w.v.heading; s.crew.forEach((id, i) => { if (N && !N.get(id)) { const a = 2.9 + i * 0.5, b = -1.4 + i * 3.4; N.spawn(id, { x: w.v.x + Math.cos(h) * a - Math.sin(h) * b, z: w.v.z + Math.sin(h) * a + Math.cos(h) * b, heading: h - Math.PI / 2 }); st.mine = (st.mine || []).concat(id); } }); }
     const on = near && isKeyed(E);
-    if (on && !st.on) { REAL.faceTo && REAL.faceTo(E, w.v.x, w.v.z); lockPlayer(E, true); REAL.setPose(E, 'work'); st.cam = createCam(E, { hud: true }); st.cam.hold(sideShot({ x: w.v.x, y: (w.v.y || 0) + 0.9, z: w.v.z }, { x: w.x, z: w.z }, { dist: 3.4, up: 0.9, fov: 46 })); }
+    if (on && !st.on) { REAL.faceTo(E, w.v); lockPlayer(E, true); REAL.setPose(E, 'work'); st.cam = createCam(E, { hud: true }); st.cam.hold(sideShot({ x: w.v.x, y: (w.v.y || 0) + 0.9, z: w.v.z }, { x: w.x, z: w.z }, { dist: 3.4, up: 0.9, fov: 46 })); }
     if (!on && st.on) ss_paint.off(st, E);
     st.on = on;
     if (!on) return null;
@@ -355,7 +380,7 @@ const ss_hold = {
     const p = E.pos(), near = !p.vid && D(p, st.pt) < 2.4;
     if (near !== st.near) { st.near = near; M.dirty = true; }
     const on = near && isKeyed(E);
-    if (on && !st.on) { REAL.faceTo(E, s.at.x, s.at.z); lockPlayer(E, true); REAL.setPose(E, 'work'); const y = REAL.groundY(E, st.pt.x, st.pt.z); st.cam = createCam(E, { hud: true }); const h = s.at.h; st.cam.hold({ x: st.pt.x + fwdX(h) * 3.4 + Math.cos(h) * 1.9, y: y + 2.1, z: st.pt.z + fwdZ(h) * 3.4 + Math.sin(h) * 1.9, lx: s.at.x + fwdX(h) * 2, ly: y + 1.25, lz: s.at.z + fwdZ(h) * 2, fov: 54 }); }
+    if (on && !st.on) { REAL.faceTo(E, s.at); lockPlayer(E, true); REAL.setPose(E, 'work'); const y = REAL.groundY(E, st.pt.x, st.pt.z); st.cam = createCam(E, { hud: true }); const h = s.at.h; st.cam.hold({ x: st.pt.x + fwdX(h) * 3.4 + Math.cos(h) * 1.9, y: y + 2.1, z: st.pt.z + fwdZ(h) * 3.4 + Math.sin(h) * 1.9, lx: s.at.x + fwdX(h) * 2, ly: y + 1.25, lz: s.at.z + fwdZ(h) * 2, fov: 54 }); }
     if (!on && st.on) ss_hold.off(st, E);
     st.on = on;
     if (!on) return null;
@@ -388,14 +413,62 @@ const ss_cut = {
   target: () => null,
 };
 
-export const HANDLERS = { ss_room, ss_bus, ss_people, ss_busride, ss_escort, ss_train, ss_paint, ss_hold, ss_cut };
+// ---------- טיסה ----------
+const airOf = (E) => { try { return V(E).air || null; } catch { return null; } };
+const HELI = 'ss_heli';
+const ss_fly = {
+  events: () => ['air:land', 'air:recovered'],
+  enter(M, s, st, E) {
+    st.said = {}; st.t = st.t || 0; st.req = null;
+    const A = airOf(E), v = E.vehicle(M.vehicles[HELI]), p = E.pos();
+    if (!v && A) { const f = s.from || { x: p.x + 9, z: p.z, h: 0 }, vid = A.spawn('heli_light', { x: f.x, z: f.z, heading: f.h || 0 }, { color: 0xd2342a }); if (vid) M.vehicles[HELI] = vid; }
+    const q = E.vehicle(M.vehicles[HELI]) || p; st.d0 = Math.max(80, D(q, s.to));
+    if (s.riders && s.riders.length && M.vehicles[HELI]) seatHeli(E, M.vehicles[HELI], s.riders);
+  },
+  save: (st) => ({ t: Math.round(st.t) }),
+  restore(M, s, st, E, q) { st.t = Math.min((q && q.t) || 0, (s.time || 0) * 0.5); },
+  tick(M, s, st, E, dt) {
+    const A = airOf(E), vid = M.vehicles[HELI];
+    if (!A || !vid) return 'done'; // אין טיסה בגרסה הזאת — הסיפור ממשיך (לא נפתח בכלל בלי הדגל air_ready)
+    if (!E.vehicle(vid)) { delete M.vehicles[HELI]; ss_fly.enter(M, s, st, E); return null; }
+    const p = E.pos(), q = A.state(vid), d = D(q, s.to);
+    if (p.vid !== vid) { if (st.up) { st.up = false; M.dirty = true; } return null; }
+    if (!st.up) { st.up = true; M.dirty = true; }
+    if (s.time) { if (!q.ground || st.off) st.t += dt; if (!q.ground) st.off = true; if (s.meter) showMeter('ss-cool', { label: s.meter, k: 1 - st.t / s.time, hint: '', color: st.t / s.time > 0.7 ? '#e5533d' : '#4aa8e8' }); if (st.t > s.time) return { fail: 'time' }; }
+    sayAlong(M, s, st, E, 1 - d / st.d0);
+    const g = q.ground ? 1 : 0; if (g !== st.g) { st.g = g; M.dirty = true; }
+    if (st.over) return 'done';
+    if (s.land === false) return d < (s.to.r || 300) && !q.ground ? 'done' : null;
+    return q.ground && !q.water && d < (s.to.r || 14) && q.kmh < 6 ? 'done' : null;
+  },
+  wantsInteract: () => true,
+  // המסוק של בית החולים: בלי רישיון של מכונה 75 — שמואל נתן את המפתח
+  interact(M, s, st, E) { const vid = M.vehicles[HELI], v = E.vehicle(vid), p = E.pos(); if (p.vid || !v || D(p, v) > 6) return false; return !!api(E, 'player').enter(vid, true); },
+  manual(M, s, st, E, name) { if (name !== 'ss-go') return false; const vid = M.vehicles[HELI], P = api(E, 'player'); if (vid && P.vehicle() !== vid) { if (P.vehicle()) P.exit(true); P.enter(vid, true); return true; } if (vid) { const y = E.api('world').heightAt(s.to.x, s.to.z) || 0; V(E).teleport(vid, { x: s.to.x, z: s.to.z, y: s.land === false ? y + 60 : y, heading: 0 }); if (s.land === false) st.over = true; } return true; },
+  exit(M, s, st, E) { showMeter('ss-cool', null); if (s.riders) standUp(E, s.riders); },
+  target(M, s, st, E) { const v = E.vehicle(M.vehicles[HELI]); return st.up || !v ? { x: s.to.x, z: s.to.z, radius: s.to.r || 14, label: s.to.label || '' } : { x: v.x, z: v.z, radius: 5, label: 'המסוק' }; },
+  objective(M, s, st, E) { const v = E.vehicle(M.vehicles[HELI]), p = E.pos(); if (!st.up) return v && D(p, v) < 6 ? 'F — עלה למסוק' : 'לך אל המסוק'; const d = D(p, s.to); return s.land !== false && d < 60 && !st.g ? `${s.hintLand || 'נחת כאן'} · רווח מוריד` : st.g ? `${s.objective} · Shift ממריא` : s.objective; },
+  timeLeft: (M, s, st) => (s.time ? Math.max(0, s.time - st.t) : null),
+};
+function seatHeli(E, vid, ids) {
+  const N = npcs(E); if (!N) return;
+  ids.forEach((id, i) => { const v0 = V(E).get(vid); if (!v0) return; if (!N.get(id)) N.spawn(id, { x: v0.x, z: v0.z, heading: v0.heading }); const x = i ? 0.45 : -0.45, z = 0.75; N.follow(id, () => { const v = V(E).get(vid); if (!v) return null; const c = Math.cos(v.heading), q = Math.sin(v.heading); return { x: v.x + x * c - z * q, y: v.y + 0.35, z: v.z + x * q + z * c, heading: v.heading, state: 'sit' }; }); });
+}
+
+export const HANDLERS = { ss_fly, ss_room, ss_bus, ss_people, ss_busride, ss_escort, ss_train, ss_paint, ss_hold, ss_cut };
+// השעה מתקדמת עם הסיפור: מוקדם מהשעה הזאת — קופצים אליה, מאוחר — לא נוגעים
+const dusk = (h) => ({ enter(M, s, st, E) { const c = api(E, 'core'); if (c && c.setTime && E.tod() < h) c.setTime(h); } });
+
 export const HOOKS = {
+  'ss_station.find': dusk(17.7),
+  'ss_book.tell': dusk(18.5), 'ss_book.put': dusk(18.5),
   // יוני הביא את הרכב של הגמ"ח לבית החולים
   'ss_gemach.last': { enter(M, s, st, E) { const p = E.pos(), q = E.shoulder(E.place(s.near, 'road'), 2), vid = M.vehicles.gemach_van; if (vid && E.vehicle(vid) && D(E.vehicle(vid), p) > 90) V(E).teleport(vid, { x: q.x, z: q.z, heading: q.heading || 0 }); else E.ensureRole(M, 'gemach_van', q); } },
 };
 
 let CTX = null;
-export const WORLD = { init(ctx) { CTX = ctx; } };
+// "התרופה מהאוויר" נפתחת רק כשיש טיסה במשחק (vehicles.air)
+export const WORLD = { init(ctx) { CTX = ctx; }, tick() { if (WORLD.ok || !CTX) return; try { if (CTX.api('vehicles').air) { WORLD.ok = true; CTX.api('missions').setFlag('air_ready', true); } } catch { /* */ } } };
 
 // ---------- סימנים בעולם ----------
 // המכולה: נעולה לפני הסיפור, ופתוחה מהרגע שחתכו את המנעול
@@ -414,6 +487,15 @@ registerMark('two_horns', {
   on() { const h = { n: 0, t: 0 }; if (CTX) h.un = CTX.on('transit:arrived', (e) => { if (e && e.kind === 'train' && e.stop === 'st_sports') { h.n = 2; h.t = 0; } }); return h; },
   off(E, w, h) { if (typeof h.un === 'function') h.un(); },
   tick(E, w, h, dt) { if (h.n > 0 && (h.t -= dt) <= 0) { h.n--; h.t = 0.8; try { E.api('audio').play('horn', { x: 2716.9, z: 3057.8, volume: 1 }); } catch { /* */ } } },
+});
+// המנחת שנשאר בראש הגבעה: אפשר לנחות בו גם אחרי הסיפור
+registerMark('hill_pad', {
+  on(E, w, pt) {
+    const p = makeProp('hill_pad'), A = airOf(E), W = E.api('world'); p.group.position.set(pt.x, pt.y, pt.z); p.group.rotation.y = -pt.h; E.api('render').add(p.group);
+    if (A && A.registerPad) A.registerPad({ id: 'ss_hill', name: 'מנחת ראש הגבעה', kind: 'heli', x: pt.x, z: pt.z, y: W.heightAt(pt.x, pt.z), r: 6, heading: 0 });
+    return { p };
+  },
+  off(E, w, h) { if (h.p) { E.api('render').remove(h.p.group); h.p.dispose(); } },
 });
 // הרכב של הגמ"ח, בצבע שהשחקן בחר, עם האותיות
 registerMark('gemach_car', {

@@ -89,6 +89,8 @@ const talk = {
     st.waitInteract = !!s.interact;
     st.who = st.waitInteract ? null : E.stage(M, s);
     if (st.who) { st.phase = 'walk'; st.req = { foot: true }; st.autoExit = true; st.wt = 0; return; }
+    // סצנה ברגל: קודם יוסף יוצא מהרכב (לבד, כשעצר), ורק אז מתחילים
+    if (s.foot === true && E.pos().vid) { st.autoExit = st.pending = true; return; }
     if (!st.waitInteract) talk.begin(M, s, st, E);
   },
   walkTick(M, s, st, E, dt) {

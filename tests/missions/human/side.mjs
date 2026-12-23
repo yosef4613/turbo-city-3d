@@ -38,6 +38,10 @@ h.act = async (s, a, same) => {
       await h.walkTo({ x: dr.x + o[0] * 3, z: dr.z + o[1] * 3 }, { near: 0.8, max: 2400 });
       await h.ev(([x, z]) => window.__H.look(x, z), [dr.x - o[0] * 6, dr.z - o[1] * 6]); await h.hold('up', 120); await h.page.waitForTimeout(1500); await h.step(60); return;
     }
+    if (/^צא החוצה/.test(a.objective || '')) { // יוצאים בהליכה
+      await h.ev(() => { const R = window.__TC3D.api('city').rooms(), e = (R.exits() || [])[0]; if (e) { const o = e.out || [0, 1]; R.walkTo(e.x - o[0] * 2.2, e.z - o[1] * 2.2, Math.atan2(o[0], -o[1]), e.si); } });
+      await h.step(20); await h.hold('up', 160); await h.page.waitForTimeout(900); await h.step(60); return;
+    }
     await h.shot(id + '_room');
     const S = def.steps.find((x) => id + '.' + x.id === a.stepId);
     const spot = await h.ev((sid) => { const R = window.__TC3D.api('city').rooms(), L = (R.actions() || []).filter((x) => String(x.id).startsWith(sid + '.') || x.first); const w = L[0]; if (!w) return null; R.walkTo(w.x, w.z + 0.5, 0, w.si); return { id: w.id, text: typeof w.text === 'string' ? w.text : '' }; }, a.stepId);
@@ -47,10 +51,30 @@ h.act = async (s, a, same) => {
   if (a.type === 'ss_bus' && s.vid && tg) { const r = await h.ev((o) => window.__H.tail(o), { gap: 26, max: 60 * 14 }); await h.pull(); if (same % 2 === 0) await h.shot(id + '_bus' + (sn++)); if (r.why === 'novehicle') await h.step(60); return; }
   if (/עלה לאוטובוס/.test(a.objective || '')) { if (s.vid) { await h.exitCar(); return; } await h.walkTo(tg, { near: 5.5, max: 1200 }); await h.tap('action'); await h.step(260); return; }
   if (a.type === 'ss_escort' && s.vid) { const gap = +(/(\d+) מ׳/.exec(a.objective || '') || [])[1] || 0; if (gap > 55 || d < 14) { await h.step(90); return; } await h.driveTo(tg, { speed: 11, stopShort: 5, max: 60 * 6 }); if (same % 3 === 0) await h.shot(id + '_esc' + (sn++)); return; }
-  if ((a.type === 'ss_paint' || a.type === 'ss_hold') && tg) {
+  if ((a.type === 'ss_paint' || a.type === 'ss_hold' || a.type === 'ss_page') && tg) {
     if (/^החזק F/.test(a.objective || '')) { await h.shot(id + '_' + a.stepId.split('.')[1]); await h.hold('action', 200); await h.shot(id + '_' + a.stepId.split('.')[1] + '_mid'); await h.hold('action', 60 * 8); await h.shot(id + '_' + a.stepId.split('.')[1] + '_end'); await wait0(60 * 40); return; }
     if (s.vid && d < 40) { await h.exitCar(); return; }
     if (!s.vid && d < 60) { await h.walkTo(tg, { near: 1.2, max: 2400 }); await h.step(20); return; }
+  }
+  { const S = def.steps.find((x) => id + '.' + x.id === a.stepId); if (S && S.type === 'drive_to' && S.onFoot && tg && !a.intro) { if (s.vid) await h.exitCar(); else await h.walkTo(tg, { near: 1.2, max: 2400 }); await h.step(30); return; } }
+  if (a.type === 'ss_fly' && tg) { // טיסה במקשים: W/S, A/D, Shift עולה, רווח יורד
+    if (!s.vid) { if (d > 4) await h.walkTo(tg, { near: 2.6, max: 2400 }); await h.tap('action'); await h.step(90); return; }
+    const f = await h.ev(([x, z, sid]) => {
+      const T = window.__TC3D, A = T.api('vehicles').air, M = T.api('missions'), id = A.current(), KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', climb: 'ShiftLeft', sink: 'Space' }, held = new Set();
+      if (!id) return null; const send = (t, k) => window.dispatchEvent(new KeyboardEvent(t, { code: KEY[k], bubbles: true }));
+      const set = (ks) => { for (const k of [...held]) if (!ks.includes(k)) { send('keyup', k); held.delete(k); } for (const k of ks) if (!held.has(k)) { send('keydown', k); held.add(k); } };
+      let q = A.state(id), D = 0;
+      for (let t = 0; t < 12; t += 0.25) {
+        const m = M.active(); if (!m || m.stepId !== sid) break;
+        D = Math.hypot(x - q.x, z - q.z); let a = Math.atan2(x - q.x, -(z - q.z)) - q.heading; a = Math.atan2(Math.sin(a), Math.cos(a));
+        const k = [], want = Math.min(130, Math.max(0, D - 3) * 0.7), over = D < 7;
+        if (!over && q.agl > 12) { if (a > 0.08) k.push('right'); else if (a < -0.08) k.push('left'); if (Math.abs(a) < 0.5 && q.kmh < want) k.push('up'); else if (q.kmh > want + 8) k.push('down'); }
+        const alt = D > 90 ? 55 : 28; if (over && q.kmh < 8) k.push('sink'); else if (q.agl < alt - 6) k.push('climb'); else if (q.agl > alt + 12) k.push('sink');
+        set(k); window.__H.step(15); q = A.state(id);
+      }
+      set([]); window.__H.step(2); return { d: Math.round(D), agl: Math.round(q.agl), kmh: Math.round(q.kmh), ground: q.ground, dmg: q.damage };
+    }, [tg.x, tg.z, a.stepId]);
+    await h.pull(); console.log('      טיסה → ' + JSON.stringify(f)); if (same % 2 === 0) await h.shot(id + '_fly' + (sn++)); return;
   }
   if (a.type === 'ss_train') { await wait0(60 * 10); await h.shot(id + '_train' + (sn++)); return; }
   if (a.type === 'ss_people' && s.vid && tg && d < 14) { await h.step(90); if (same % 2 === 0) await h.shot(id + '_ppl' + (sn++)); return; }

@@ -228,9 +228,10 @@ export default function create() {
     const fast = p && Math.abs(p.kmh || 0) > FAST_KMH;
     if (!st.call) {
       // שורה של יוסף בלי שיחה פתוחה — ממשיכה את השיחה האחרונה (זאב...), לא "לקוח" (R5-12)
+      const peer = st.callPeer && performance.now() - st.callPeer.t < 8000 ? st.callPeer.c : null; st.callPeer = null;
       const recentRec = st.lastCaller && performance.now() - st.lastCaller.t < 30000 ? st.lastCaller : null;
       const recent = recentRec ? recentRec.c : null;
-      const caller = c && c.id !== 'yosef' ? c : !c && who && who !== 'client' ? { ...resolveChar('client'), name: String(who), short: String(who) } : recent || resolveChar('client');
+      const caller = c && c.id !== 'yosef' ? c : !c && who && who !== 'client' ? { ...resolveChar('client'), name: String(who), short: String(who) } : peer || recent || resolveChar('client');
       // ברכב בתנועה — דיבורית (כרטיס קטן; הטקסט בכתובית) כדי לא לכסות את מד המהירות ואת הכביש. ברכב עומד — בטלפון,
       // ואם מתחילים לנסוע באמצע השיחה היא עוברת לדיבורית (callToHands)
       const inCar = !!safe('player', 'vehicle') && !!p && Math.abs(p.kmh || 0) > 5;
@@ -638,6 +639,7 @@ export default function create() {
     setGps(t) { return setGps(t, { mission: !(t && t.kind === 'user'), user: !!(t && t.kind === 'user'), label: t && t.label }); },
     phoneMessage(from, text, opts = {}) { if (phone) phoneMessage(from, text, opts); },
     // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
+    callWith(id, name) { const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     openPhone(app) {
       if (!phone || menus.isOpen) return false;

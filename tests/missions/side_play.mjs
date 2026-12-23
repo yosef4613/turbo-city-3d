@@ -41,7 +41,7 @@ try {
     await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
-    const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(() => window.__TC3D.step(2)); await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
+    const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(async () => { for (let i = 0; i < 7; i++) { window.__TC3D.step(1); await new Promise((r) => setTimeout(r, 95)); } }); /* המעבר של המצלמה בחדר הוא לפי זמן אמיתי */ await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
     // לפתוח את הסיפור (המשימות שלפניו הושלמו), לעמוד 25 מ' מהמקום
     const st0 = await page.evaluate(({ id, after }) => {
       const G = window.__TC3D, M = G.api('missions');
@@ -101,6 +101,7 @@ try {
         if (a.type === 'drive_to' && /^קח את הרכב/.test(a.objective) && !P.vehicle()) { const v = V.nearest(a.target.x, a.target.z, 8); if (v) { P.teleport(v.x + 2, v.z, 0); G.step(2); P.enter(v.id || v, true); G.step(60); return { a }; } }
         if (/^ss_(bus|escort)$/.test(a.type)) G.step(90); // נסיעה של האוטובוס עצמו
         if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        if (a.type === 'ss_fly') { M.trigger('ss-go'); G.step(60); return { a }; }
         if (/^ss_(room|hold|paint)$/.test(a.type)) M.trigger('ss-go'); // שלבים של act_side_b.js
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
