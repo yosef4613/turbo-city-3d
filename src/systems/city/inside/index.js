@@ -71,7 +71,7 @@ export function createInside({ env, ctx, shops }) {
     leaveDoor(); near = best; if (!best) return;
     const y = doorY(best);
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
-    SD.show(best, y); SD.light(tod());
+    SD.show(best, y, (entryOf(best.brand) || {}).room); SD.light(tod());
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
     WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => (testLock ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
