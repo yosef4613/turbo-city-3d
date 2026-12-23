@@ -32,7 +32,7 @@ export function fishGeometry(id, lod = 0) {
   const bodySf = [skin, 0, S.scale || 0.6, 0], finSf = [0.5, 0, 0, 1];
 
   // ---------- הגוף ----------
-  const R = lod ? (S.eel ? 15 : 10) : (S.eel ? 22 : S.scutes ? 17 : 19), H = lod ? 4 : 7, N = H * 2, ex = S.flat ? 0.75 : 0.88;
+  const R = lod ? (S.eel ? 15 : 10) : (S.eel ? 22 : S.scutes ? 17 : S.barbels && S.barbels.length > 2 ? 18 : 19), H = lod ? 4 : 7, N = H * 2, ex = S.flat ? 0.75 : 0.88;
   const pt = (u, v, sd) => { // נקודה על העור: v מהבטן (0) לגב (1), sd — הצד
     const g = (v - 0.5) * Math.PI, y = Math.sin(g), w = wid(u) * Math.pow(Math.max(0, Math.cos(g)), ex);
     return [sd * w, y > 0 ? top(u) * y : bot(u) * y, zOf(u)];
@@ -51,7 +51,7 @@ export function fishGeometry(id, lod = 0) {
 
   // ---------- סנפירי גב ובטן ----------
   for (const f of S.fins) {
-    const sp = f.spiny || 0, long = f.b - f.a > 0.3, n = lod ? (long ? 8 : 4) : (long ? (S.eel ? 24 : S.barbels ? 15 : 20) : 9), h = curve(f.h.map((y, i) => [i / (f.h.length - 1), y]));
+    const sp = f.spiny || 0, long = f.b - f.a > 0.3, n = lod ? (long ? 8 : 4) : (long ? (S.eel ? 24 : S.barbels ? 13 : 20) : 9), h = curve(f.h.map((y, i) => [i / (f.h.length - 1), y]));
     let p0 = null;
     for (let i = 0; i <= n; i++) {
       const t = i / n, u = f.a + (f.b - f.a) * t, sg = f.top ? 1 : -1, by = (f.top ? top(u) : -bot(u)) * 0.93;

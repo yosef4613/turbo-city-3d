@@ -105,6 +105,8 @@ export function fishMaterial() {
             diffuseColor.rgb *= mix( 1.0, ( 0.76 + 0.24 * edge ) * ( 0.93 + 0.14 * fRnd ), k );
           }
         }`)
+      // בלילה הדג ביד עדיין נראה: מעט מהצבע שלו עצמו
+      .replace('#include <emissivemap_fragment>', 'if ( vSf.z > 0.5 ) totalEmissiveRadiance += diffuseColor.rgb * 0.045;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( vSf.x - 0.12 * fSilver + ( fRnd - 0.5 ) * 0.22 * fScale, 0.04, 1.0 );')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp( vSf.y + 0.34 * fSilver, 0.0, 1.0 );')
       .replace('#include <normal_fragment_maps>', /* glsl */`
@@ -118,7 +120,7 @@ export function fishMaterial() {
       .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
         reflectedLight.indirectDiffuse *= 1.0 + 0.7 * vSf.w + 0.75 * fSilver; // כסף בצל: מחזיר את אור הסביבה מכל הצדדים`);
   };
-  mat.customProgramCacheKey = () => 'fishing-models-2';
+  mat.customProgramCacheKey = () => 'fishing-models-3';
   return mat;
 }
 export function disposeMaterial() { if (mat) { mat.dispose(); mat = null; } }
