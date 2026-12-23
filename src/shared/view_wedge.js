@@ -8,14 +8,14 @@ export function viewWedge(camera, out) {
   const e = camera.matrixWorld.elements, P = camera.projectionMatrix.elements;
   const tx = 1 / P[0], ty = 1 / P[5];
   const fx = -e[8], fy = -e[9], fz = -e[10], fl = Math.sqrt(fx * fx + fz * fz);
-  if (fl < 0.3) return false;
+  if (!(fl >= 0.3)) return false; // (גם NaN — מצלמה לא תקינה לפריים אחד במעבר בין סצנות: אין טריז, הכול נראה)
   const hx = fx / fl, hz = fz / fl;
   let half = 0;
   for (let i = 0; i < 4; i++) {
     const a = i & 1 ? tx : -tx, b = i & 2 ? ty : -ty;
     const x = fx + e[0] * a + e[4] * b, z = fz + e[2] * a + e[6] * b;
     const f = x * hx + z * hz, s = Math.abs(z * hx - x * hz);
-    if (f <= 1e-3) return false;
+    if (!(f > 1e-3)) return false;
     const h = Math.atan2(s, f);
     if (h > half) half = h;
   }

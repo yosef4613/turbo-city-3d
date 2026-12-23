@@ -1379,7 +1379,10 @@ export default function create() {
       R.registerMaterial(mats.facade, { kind: 'building' });
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
-      ctx.on('render:context-lost', () => { if (props && props.signBoard) props.signBoard.restore(); });
+      // הכרטיס אותחל, או ש-render עבר לגיבוי (renderer חדש): הגיליון עולה מחדש, והקנבס שלו כבר שוחרר
+      const signsBack = () => { if (props && props.signBoard) props.signBoard.restore(); };
+      ctx.on('render:context-lost', signsBack);
+      ctx.on('core:system-fallback', (e) => { if (!e || !e.id || e.id === 'render') signsBack(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
