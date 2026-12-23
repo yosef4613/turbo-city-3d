@@ -29,7 +29,7 @@ function plane(w, h, tex, o = {}) {
   return mesh;
 }
 // שושנת רוח (לחריטה באבן ולשרטוט)
-function drawRose(g, cx, cy, r, color, width) {
+export function drawRose(g, cx, cy, r, color, width) {
   g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = width;
   g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
   g.beginPath(); g.arc(cx, cy, r * 0.72, 0, TAU); g.stroke();
@@ -45,7 +45,7 @@ function drawRose(g, cx, cy, r, color, width) {
   g.restore();
 }
 // חותמת "נשר עם עוגן" (הסמל של "הנשר" — המכולה, השטר, הארכיון)
-function drawEagleStamp(g, cx, cy, r, color, cracked) {
+export function drawEagleStamp(g, cx, cy, r, color, cracked) {
   g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = r * 0.07;
   g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
   g.beginPath(); g.arc(cx, cy, r * 0.84, 0, TAU); g.stroke();

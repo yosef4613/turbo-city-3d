@@ -17,11 +17,10 @@ import { addFx, removeFx, sceneGroup, groundY } from '../jobs/fx.js';
 
 export const TOWER = { x: 196, z: 2050, r: 5.6, out: 7.25, poi: 'lighthouse' };
 const TAU = Math.PI * 2;
-let ROOM = null;
 
 // ---------- אפייה: כל התפאורה ברשת אחת, צבע לכל קודקוד כולל אור הפנסים ----------
 const LIGHTS = [{ x: -2.7, y: 2.5, z: 1.5, k: 1.0 }, { x: 0.9, y: 1.35, z: 4.2, k: 0.75 }];
-function baker() {
+export function baker(lights = LIGHTS, amb = 0.1) {
   const list = [], n = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
   return {
     add(geo, color, m, o = {}) {
@@ -33,8 +32,8 @@ function baker() {
       const glow = o.glow || 0;
       for (let i = 0; i < P.count; i++) {
         p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i);
-        let l = 0.1 + 0.04 * n.y;
-        for (const L of LIGHTS) {
+        let l = amb + 0.04 * n.y;
+        for (const L of lights) {
           const dx = L.x - p.x, dy = L.y - p.y, dz = L.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 0.01;
           l += (L.k * (0.25 + 0.75 * Math.max(0, (n.x * dx + n.y * dy + n.z * dz) / d))) / (0.62 + d * d * 0.27);
         }
@@ -54,13 +53,88 @@ function baker() {
     },
   };
 }
-const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+export const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 // פאה מ-4 נקודות (הסדר: נגד כיוון השעון כשמסתכלים עליה)
-function quad(a, b, c, d) {
+export function quad(a, b, c, d) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...a, ...b, ...c, ...a, ...c, ...d]), 3));
   g.computeVertexNormals();
   return g;
+}
+
+// ---------- "חציבה": חדר בתוך בניין אטום, או רהיט שאי אפשר לעבור דרכו ----------
+// c: { x, z, r (רדיוס ההשפעה), skip(box) → להתעלם מקופסה של city, boxes: [{minX,maxX,minZ,maxZ,h}], floor(x,z) → גובה או null }. מחזיר ביטול.
+// העטיפה — על החזית של ctx.api('city') (collidersNear, heightOnRoad), פעם אחת לכל החציבות; כשאין אף אחת — מוחזר המקור.
+const CARVES = [];
+let HOOK = null;
+const near2 = [];
+export function carve(E, c) {
+  CARVES.push(c);
+  if (!HOOK) {
+    const C = E.api('city');
+    void C.collidersNear(c.x, c.z, 1); void C.heightOnRoad(c.x, c.z);
+    const oNear = C.collidersNear, oH = C.heightOnRoad;
+    const nNear = function (x, z, r = 10, only) {
+      const l = oNear.call(C, x, z, r, only);
+      if (only === 'rail') return l;
+      let hit = false;
+      for (const q of CARVES) if (Math.abs(x - q.x) < q.r + r && Math.abs(z - q.z) < q.r + r) { hit = true; break; }
+      if (!hit) return l;
+      near2.length = 0;
+      for (const b of l) { let ok = true; for (const q of CARVES) if (q.skip && q.skip(b)) { ok = false; break; } if (ok) near2.push(b); }
+      for (const q of CARVES) for (const b of q.boxes || []) if (b.maxX > x - r && b.minX < x + r && b.maxZ > z - r && b.minZ < z + r) near2.push(b);
+      return near2;
+    };
+    const nH = function (x, z) {
+      for (const q of CARVES) if (q.floor && Math.abs(x - q.x) < q.r && Math.abs(z - q.z) < q.r) { const y = q.floor(x, z); if (y != null) return y; }
+      return oH.call(C, x, z);
+    };
+    C.collidersNear = nNear; C.heightOnRoad = nH;
+    HOOK = () => { if (C.collidersNear === nNear) C.collidersNear = oNear; if (C.heightOnRoad === nH) C.heightOnRoad = oH; HOOK = null; };
+  }
+  return () => { const i = CARVES.indexOf(c); if (i >= 0) CARVES.splice(i, 1); if (!CARVES.length && HOOK) HOOK(); };
+}
+
+// ---------- תפאורה שנשארת בין שלבים ----------
+// persist(key, k, make): make(k) → { at:{x,z}, far, destroy(), tick?(dt) }. הבמה הבאה עם אותו key מקבלת את אותו עצם; כשאין במה — נמחק כשהשחקן מתרחק
+const KEPT = new Map();
+export function persist(key, k, make) {
+  let o = KEPT.get(key);
+  if (!o) {
+    o = make(k);
+    KEPT.set(key, o);
+    const E = k.E;
+    const fxo = addFx({ frame(dt) {
+      if (o.tick) o.tick(dt);
+      o.idle = o.owner ? 0 : (o.idle || 0) + dt;
+      const p = E.pos();
+      if (o.idle > 1.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) > o.far) { removeFx(fxo); KEPT.delete(key); o.destroy(); }
+    } });
+  }
+  o.owner = k;
+  k.onDispose(() => { if (o.owner === k) { o.owner = null; if (o.release) o.release(); } });
+  return o;
+}
+
+// דלת בקיר אטום: משקוף אבן, פתח חשוך עם אור חם, ודלת עץ. במרחב המקומי: מרכז הסף ב-(0,0,0), החוצה = +X. מחזיר את הכנף (rotation.y: 0 סגורה)
+export function doorSet(parent, own, stone = '#8f8371') {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+  const q = cv.getContext('2d'); q.fillStyle = '#0c0907'; q.fillRect(0, 0, 64, 128);
+  const g = q.createRadialGradient(30, 62, 4, 32, 66, 62); g.addColorStop(0, 'rgba(255,176,84,.85)'); g.addColorStop(0.45, 'rgba(150,84,34,.55)'); g.addColorStop(1, 'rgba(12,9,7,0)'); q.fillStyle = g; q.fillRect(0, 0, 64, 128);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.MeshBasicMaterial({ map: t }); own.push(t, pm);
+  const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 2.3), pm); portal.userData.free = true; portal.position.set(0.03, 1.13, 0); portal.rotation.y = Math.PI / 2; parent.add(portal);
+  const sm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x6b4a2a, emissiveIntensity: 0.1 }); own.push(sm);
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const std = (parts) => {
+    const L = parts.map(([c, m]) => { const e = box.toNonIndexed().applyMatrix4(m); e.deleteAttribute('uv'); const col = new THREE.Color(c), n = e.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); e.setAttribute('color', new THREE.BufferAttribute(a, 3)); return e; });
+    const m = new THREE.Mesh(mergeGeometries(L), sm); for (const e of L) e.dispose();
+    m.userData.free = true; m.castShadow = true; return m;
+  };
+  parent.add(std([[stone, M4(-0.1, 1.2, -0.76, 0, 0, 0, 0.5, 2.5, 0.26)], [stone, M4(-0.1, 1.2, 0.76, 0, 0, 0, 0.5, 2.5, 0.26)], [stone, M4(-0.1, 2.5, 0, 0, 0, 0, 0.56, 0.3, 2.0)], [stone, M4(0.25, -0.05, 0, 0, 0, 0, 0.7, 0.16, 1.7)]]));
+  const leaf = new THREE.Group(); leaf.position.set(0.16, 0.04, -0.64); parent.add(leaf);
+  leaf.add(std([...[0, 1, 2, 3, 4].map((i) => [i % 2 ? '#6e4526' : '#7b4f2d', M4(0, 1.13, 0.125 + i * 0.25, 0, 0, 0, 0.06, 2.24, 0.243)]), ['#2f3135', M4(0.035, 0.5, 0.6, 0, 0, 0, 0.02, 0.09, 1.1)], ['#2f3135', M4(0.035, 1.8, 0.6, 0, 0, 0, 0.02, 0.09, 1.1)], ['#c4963c', M4(0.07, 1.08, 1.12, 0, 0, 0, 0.09, 0.05, 0.05)]]));
+  return leaf;
 }
 
 const WIN = { a: 0.84, half: 0.15, y0: 1.05, y1: 2.15 }; // החלון: זווית (x=cos, z=sin), חצי רוחב, גבהים
@@ -204,14 +278,8 @@ function build(k) {
   prints.userData.free = true; prints.visible = false; prints.renderOrder = 2; root.add(prints);
 
   // ---- מבחוץ: משקוף, פתח חשוך עם אור חם, ודלת עץ שמתנדנדת ברוח ----
-  const portalTex = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const q = cv.getContext('2d'); q.fillStyle = '#0c0907'; q.fillRect(0, 0, 64, 128); const g = q.createRadialGradient(30, 62, 4, 32, 66, 62); g.addColorStop(0, 'rgba(255,176,84,.85)'); g.addColorStop(0.45, 'rgba(150,84,34,.55)'); g.addColorStop(1, 'rgba(12,9,7,0)'); q.fillStyle = g; q.fillRect(0, 0, 64, 128); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const portalM = new THREE.MeshBasicMaterial({ map: portalTex }); own.push(portalTex, portalM);
-  const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 2.3), portalM); portal.userData.free = true; portal.position.set(7.33, 1.13, 0); portal.rotation.y = Math.PI / 2; root.add(portal);
-  const stdM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x6b4a2a, emissiveIntensity: 0.1 }); own.push(stdM);
-  const std = (parts) => { const L = parts.map(([c, m]) => { const g = box.toNonIndexed().applyMatrix4(m); g.deleteAttribute('uv'); const q = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }); const m = new THREE.Mesh(mergeGeometries(L), stdM); for (const g of L) g.dispose(); m.userData.free = true; m.castShadow = true; return m; };
-  root.add(std([['#8f8371', M4(7.2, 1.2, -0.76, 0, 0, 0, 0.5, 2.5, 0.26)], ['#8f8371', M4(7.2, 1.2, 0.76, 0, 0, 0, 0.5, 2.5, 0.26)], ['#9a8d79', M4(7.2, 2.5, 0, 0, 0, 0, 0.56, 0.3, 2.0)], ['#7d7364', M4(7.55, -0.05, 0, 0, 0, 0, 0.7, 0.16, 1.7)]]));
-  const leaf = new THREE.Group(); leaf.position.set(7.46, 0.04, -0.64); root.add(leaf);
-  leaf.add(std([...[0, 1, 2, 3, 4].map((i) => [i % 2 ? '#6e4526' : '#7b4f2d', M4(0, 1.13, 0.125 + i * 0.25, 0, 0, 0, 0.06, 2.24, 0.243)]), ['#2f3135', M4(0.035, 0.5, 0.6, 0, 0, 0, 0.02, 0.09, 1.1)], ['#2f3135', M4(0.035, 1.8, 0.6, 0, 0, 0, 0.02, 0.09, 1.1)], ['#c4963c', M4(0.07, 1.08, 1.12, 0, 0, 0, 0.09, 0.05, 0.05)]]));
+  const dg = new THREE.Group(); dg.position.set(7.3, 0, 0); root.add(dg);
+  const leaf = doorSet(dg, own);
 
   // ---- עוגנים (עולם) ----
   const W = (x, y, z, h) => ({ x: TOWER.x + x, y: F + y, z: TOWER.z + z, h });
@@ -234,24 +302,13 @@ function build(k) {
   bx(6.4, -1.05, 0.95, 0.35); bx(6.4, 1.05, 0.95, 0.35);
   bx(-4.75, 0, 0.62, 1.6); bx(-3.95, 2.35, 0.25, 0.25); bx(0.6, 4.4, 0.8, 0.45); bx(-1.95, 4.5, 0.75, 0.4);
   for (let i = 0; i < 9; i++) { const a = -0.62 - i * 0.2; bx(Math.cos(a) * 4.85, Math.sin(a) * 4.85, 0.5, 0.5); }
-  const C = E.api('city');
-  const isTower = (b) => b.id !== 'lighthouse-room' && b.minX < TOWER.x && b.maxX > TOWER.x && b.minZ < TOWER.z && b.maxZ > TOWER.z;
-  void C.collidersNear(TOWER.x, TOWER.z, 1); void C.heightOnRoad(TOWER.x, TOWER.z);
-  const oNear = C.collidersNear, oH = C.heightOnRoad;
-  const near2 = [];
-  const nNear = function (x, z, r = 10, only) {
-    const l = oNear.call(C, x, z, r, only);
-    if (only === 'rail' || Math.abs(x - TOWER.x) > 9 + r || Math.abs(z - TOWER.z) > 9 + r) return l;
-    near2.length = 0;
-    for (const b of l) if (!isTower(b)) near2.push(b);
-    for (const b of walls) if (b.maxX > x - r && b.minX < x + r && b.maxZ > z - r && b.minZ < z + r) near2.push(b);
-    return near2;
-  };
-  const nH = function (x, z) { const dx = x - TOWER.x, dz = z - TOWER.z; return dx * dx + dz * dz < 7.5 * 7.5 ? F : oH.call(C, x, z); };
-  C.collidersNear = nNear; C.heightOnRoad = nH;
-  const unhook = () => { if (C.collidersNear === nNear) C.collidersNear = oNear; if (C.heightOnRoad === nH) C.heightOnRoad = oH; };
+  const uncarve = carve(E, {
+    x: TOWER.x, z: TOWER.z, r: 9, boxes: walls,
+    skip: (b) => b.minX < TOWER.x && b.maxX > TOWER.x && b.minZ < TOWER.z && b.maxZ > TOWER.z,
+    floor: (x, z) => { const dx = x - TOWER.x, dz = z - TOWER.z; return dx * dx + dz * dz < 7.5 * 7.5 ? F : null; },
+  });
 
-  let speed = 0, ang = 0, owner = null, t = 0, lampOn = true, wind = 1;
+  let speed = 0, ang = 0, t = 0, lampOn = true, wind = 1;
   const setAng = (a) => { ang = a; main.rotation.z = a; g2.rotation.z = -a * 2.6; g3.rotation.z = -a * 3.58; };
   const L = {
     A, F, root,
@@ -268,8 +325,9 @@ function build(k) {
   const near1 = (p) => p.x < TOWER.x + 10.6 && p.x > TOWER.x && Math.abs(p.z - TOWER.z) < 0.7;
   const rmin = E.api('render');
   let dry = null;
-  const fx = addFx({
-    frame(dt) {
+  Object.assign(L, {
+    at: { x: TOWER.x, z: TOWER.z }, far: 8.5, release() { speed = 0; },
+    tick(dt) {
       t += dt;
       if (speed) setAng(ang + speed * dt);
       const p = E.pos(), inn = L.inside(p);
@@ -281,23 +339,18 @@ function build(k) {
       const d = Math.hypot(p.x - (TOWER.x + 7.4), p.z - TOWER.z), open = d < 3.4 || inn ? 1.75 : 0.75 + 0.45 * wind * Math.sin(t * 1.3) + 0.2 * wind * Math.sin(t * 3.1);
       leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 3.5);
       if (lampOn) flameM.color.setRGB(1, 0.72 + 0.05 * Math.sin(t * 9) + 0.03 * Math.sin(t * 23), 0.36);
-      if (!owner && Math.hypot(p.x - TOWER.x, p.z - TOWER.z) > 8.5) destroy();
     },
-  });
-  function destroy() {
-    if (ROOM === L) ROOM = null;
-    removeFx(fx); unhook();
+    destroy() {
+    uncarve();
     if (dry) { try { if (rmin.weather() === 'cloudy') rmin.setWeather(dry, 3); } catch { /* */ } }
     root.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); });
     for (const o of own) o.dispose();
     root.userData.dispose();
-  }
-  L.adopt = (kk) => { owner = kk; kk.onDispose(() => { if (owner === kk) { owner = null; speed = 0; if (Math.hypot(E.pos().x - TOWER.x, E.pos().z - TOWER.z) > 8.5) destroy(); } }); };
+    },
+  });
   L.lever(0); L.cell(0); L.lamp(true); setAng(0);
   return L;
 }
 export function lighthouseRoom(k) {
-  if (!ROOM) ROOM = build(k);
-  ROOM.adopt(k);
-  return ROOM;
+  return persist('lighthouse', k, build);
 }
