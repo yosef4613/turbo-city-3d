@@ -5,6 +5,7 @@ import { dist, fx, fz, headingOf, rel, clamp, ease } from './ch56_kit.js';
 import { lighthouseRoom, TOWER } from './ch56_lighthouse.js';
 import { textSign } from '../jobs/fx.js';
 import { makeSong } from '../../audio/lib/songs.js';
+import { choirBuffer } from './ch56_choir_sound.js';
 import { makeProp } from './props.js';
 import { realState } from './real.js';
 
@@ -151,19 +152,20 @@ function m29Mingle(k) {
 // ---------- m29.s3 — הנאום הקצר, המקהלה והזיקוקים ----------
 const OFFSHORE = [{ x: 112, z: 1925 }, { x: 80, z: 2010 }, { x: 92, z: 1850 }];
 const BAY = [{ x: 640, z: 1960 }, { x: 560, z: 2010 }, { x: 610, z: 1880 }], NEARBY = [{ x: 1862, z: 1712 }, { x: 1846, z: 1698 }, { x: 1868, z: 1688 }];
-// השיר: מנגינה מקורית, איטית וחגיגית, ואז גדלה (המלחין המקומי — כלים, בלי מילים)
+// השיר: מנגינה מקורית, איטית וחגיגית, ואז גדלה. כאן הליווי הכלי (המלחין המקומי); הבנים שרים מעליו (ch56_choir_sound.js — אותם תווים, קצב ואקורדים)
 const SONG = {
-  len: 62, sfx: [], amb: [],
+  len: 50, sfx: [], amb: [],
   cues: [
-    { t0: 0, t1: 17.2, bpm: 84, ch: 'D A/C# Bm G D G A D', cb: 3, pad: 'str', padV: 0.6, bass: 'cello', arp: 'harp', arpR: 0.5, arpV: 0.35, v: 0.85, fadeIn: 0.4, mel: { i: 'flute', s: 'A4:1 D5:1 E5:1 F#5:2 E5:1 D5:1 F#5:1 A5:1 G5:3 F#5:1 E5:1 D5:1 B4:2 D5:1 C#5:1 E5:1 A4:1 D5:3', v: 0.62, loop: 1, dbl: 'str', dblV: 0.55 } },
-    { t0: 17.2, t1: 60, bpm: 96, ch: 'D G A D Bm Em A D', cb: 4, pad: 'str', padV: 0.6, bass: 'bass', pulse: 'pizz', pulseR: 0.5, pulseV: 0.35, timp: 1, timpEvery: 2, startCym: 1, roll: 1.2, end: 'hit', v: 0.95, mel: { i: 'brass', s: 'D5:1 F#5:1 A5:2 B5:1 A5:1 G5:2 E5:1 G5:1 C#5:1 E5:1 D5:3 r:1 B4:1 D5:1 F#5:2 G5:1 F#5:1 E5:2 A5:1.5 G5:.5 E5:1 C#5:1 D5:4', v: 0.5, loop: 1, dbl: 'str', dblV: 0.6 } },
+    { t0: 0, t1: 17.2, bpm: 84, ch: 'D A/C# Bm G D G A D', cb: 3, pad: 'str', padV: 0.6, bass: 'cello', arp: 'harp', arpR: 0.5, arpV: 0.35, v: 0.85, fadeIn: 0.4, mel: { i: 'flute', s: 'A4:1 D5:1 E5:1 F#5:2 E5:1 D5:1 F#5:1 A5:1 G5:3 F#5:1 E5:1 D5:1 B4:2 D5:1 C#5:1 E5:1 A4:1 D5:3', v: 0.34, loop: 1, dbl: 'str', dblV: 0.55 } },
+    { t0: 17.2, t1: 47.2, bpm: 96, ch: 'D G A D Bm Em A D', cb: 4, pad: 'str', padV: 0.6, bass: 'bass', pulse: 'pizz', pulseR: 0.5, pulseV: 0.35, timp: 1, timpEvery: 2, startCym: 1, roll: 1.2, end: 'hit', v: 0.95, mel: { i: 'brass', s: 'D5:1 F#5:1 A5:2 B5:1 A5:1 G5:2 E5:1 G5:1 C#5:1 E5:1 D5:3 r:1 B4:1 D5:1 F#5:2 G5:1 F#5:1 E5:2 A5:1.5 G5:.5 E5:1 C#5:1 D5:4', v: 0.3, loop: 1, dbl: 'str', dblV: 0.6 } },
   ],
 };
 function m29Show(k) {
   const { s, st, E, N } = k;
   let phase = 'go', shot = null, song = false, end = false;
   const A = () => E.api('audio');
-  const stopSong = () => { if (song) { song = false; try { A().stopMusic('fest-song'); } catch { /* */ } } };
+  const stopSong = () => { if (song) { song = false; try { A().stopMusic('fest-song'); A().stopMusic('fest-choir'); } catch { /* */ } } };
+  const songVol = (v) => { if (song) { try { A().musicVolume('fest-song', v * 0.75); A().musicVolume('fest-choir', v); } catch { /* */ } } };
   const cut = (c, sec) => { if (shot) shot.stop(); shot = null; k.cam({ ...c, sec: sec || 4, hold: true }); };
   const move = (a, b, sec) => { if (shot) shot.stop(); shot = k.dolly(a, b, sec); };
   // צילום פנים: מרחק קדימה, הצידה, גובה המצלמה
@@ -200,10 +202,16 @@ function m29Show(k) {
     k.npc('mayor', { ...SQ.p(5.6, 2.2, SQ.H), h: SQ.h - 0.6 }, { keep: true });
     if (N) N.lookAt('mordechai', SQ.x - 3, SQ.y + 2.6, SQ.z);
     f.sing(true);
-    if (!song) { try { song = !!A().placeMusic('fest-song', { spec: SONG, volume: 0.9 }); } catch { song = false; } }
+    if (!song) {
+      try {
+        song = !!A().placeMusic('fest-song', { spec: SONG, volume: 0.68 });
+        // הקולות מתחילים יחד עם הליווי (placeMusic מתחיל 0.05 שנ' אחרי הקריאה). אין placeBuffer או שהחוצץ לא מוכן — נשאר הליווי
+        const v = choirBuffer(); if (v && A().placeBuffer) song = !!A().placeBuffer('fest-choir', v, { volume: 0.9, at: 0.02 }) || song;
+      } catch { /* */ }
+    }
     // המנצח: ידיים בתנועה (talk) והנפה של היד בתחילת כל משפט
     let up = false;
-    const beat = () => { if (over()) return; if (N && N.get('mordechai')) { up = !up; N.talk('mordechai', true); N.wave('mordechai', up); } k.after(up ? 1.1 : 1.7, beat); };
+    const beat = () => { if (over()) return; if (N && N.get('mordechai')) { up = !up; N.talk('mordechai', true); N.wave('mordechai', up); } k.after(f.t - f.songT < 17 ? 1.071 : 1.25, beat); }; // חצי תיבה
     beat();
     move(eye(SQ.x + 9.5, 2.6, SQ.z - 5.5, SQ.x - 2.4, 2.9, SQ.z + 0.6, 40), eye(SQ.x + 6.6, 2.9, SQ.z + 3.6, SQ.x - 2.6, 2.9, SQ.z - 0.4, 40), 8.5);
     // מאחורי המקהלה: מרדכי מנצח, ומאחוריו כל הכיכר
@@ -225,21 +233,22 @@ function m29Show(k) {
     // 2: הילדים בשורה הראשונה
     T(4.6, () => move(eye(1931.4, 1.5, 1707.5, 1937.5, 1.25, 1712.5, 44), eye(1931.4, 1.5, 1709.5, 1937.5, 1.25, 1714, 44), 2.7));
     // (לצילום מאחורי מנשה — זיקוקים מעל רחוב הספר, מאחורי הבמה כמו שרואים משם)
-    T(6.6, () => [0, 1, 2, 3].forEach((i) => f.fw.launch({ x: 1905 + (i % 2) * 8, z: 1826 - i * 5, y: SQ.y + 58 + (i % 3) * 11, kind: ['ball', 'willow', 'ring', 'ball'][i], size: 0.75, rise: 0.8 + i * 0.45 })));
+    T(6.6, () => [0, 1, 2, 3].forEach((i) => f.fw.launch({ x: 1904 + (i % 2) * 7, z: 1753 - i * 3, y: SQ.y + 25 + (i % 3) * 5, kind: ['ball', 'ring', 'ball', 'willow'][i], size: 0.36, rise: 0.8 + i * 0.45 })));
     // 3: מנשה על הספסל — קודם מעבר לכובעים, ואז הפנים שלו
-    T(7.3, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); cut(eye(b.x + 0.7, 1.75, b.z - 2.4, 1928, 8, 1719, 62)); });
+    T(7.3, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); cut(eye(b.x + 0.6, 1.6, b.z - 2.1, 1927, 4.6, 1719, 60)); });
     T(10, () => {
       const c = bs(0.7, 2.4, 1.35);
       cut({ ...c, lx: b.x, ly: SQ.y + 1.05, lz: b.z, fov: 40 });
 // בלי הקלטה עדיין — כטקסט על המסך; ממשיך מעל הצילום של המפרץ
       if (N) { N.talk('menashe', true); k.after(3.4, () => { if (N.get('menashe')) N.talk('menashe', false); }); }
+      songVol(0.5); k.after(5, () => songVol(0.9));
       k.note('מנשה: "כל החיים חיכיתי לראות את המפרץ ככה. ומחר — גם עם אור במגדלור."', { ms: 6500 });
       if (N) N.lookAt('menashe', 1880, 60, 1700);
     });
     // 4: המפרץ (מנשה ממשיך לדבר מעל התמונה), ואז המגדלור החשוך
-    T(11.6, () => start(7, { sites: BAY, y: [95, 180], size: 2.7, rate: 2.2, finale: 0 }));
+    T(11.6, () => start(7.4, { sites: BAY, y: [90, 165], size: 2.6, rate: 1.7, finale: 5 }));
     T(13, () => move({ x: 905, y: 17, z: 1905, lx: 420, ly: 62, lz: 2010, fov: 52 }, { x: 885, y: 22, z: 1912, lx: 420, ly: 66, lz: 2005, fov: 50 }, 5.8));
-    T(17.4, () => start(6.4, { sites: OFFSHORE, y: [95, 180], size: 2.6, rate: 2.2, finale: 3.6 }));
+    T(17, () => start(6.6, { sites: OFFSHORE, y: [90, 170], size: 2.5, rate: 1.6, finale: 5.6 }));
     T(18.8, () => move({ x: 452, y: 8, z: 2392, lx: 178, ly: 58, lz: 2060, fov: 46 }, { x: 436, y: 11, z: 2384, lx: 182, ly: 62, lz: 2060, fov: 44 }, 5.8));
     // 5: חזרה לכיכר — הסיום
     T(23.2, () => start(9.6, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.25, rate: 1.35, finale: 6 }));
