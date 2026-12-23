@@ -18,6 +18,8 @@ export const ATMO = {
   params: { value: { x: 1, y: 1 / 650, z: 6, w: 0.6 } },
   // טווח הראייה: x — תחילת ההתמזגות, y — הסוף (מרחק רדיאלי, מ'); y = 0 — כבוי
   view: { value: { x: 0, y: 0 } },
+  // לילה (0..1): אורות (חלונות, פנסים, שלטים) "חודרים" את הערפל — קו רקיע מואר מרחוק ולא צללית כהה
+  night: { value: 0 },
 };
 
 const PARS_VERTEX = /* glsl */`
@@ -41,6 +43,7 @@ const PARS_FRAGMENT = /* glsl */`
 	uniform vec3 atmoSunColor;
 	uniform vec4 atmoParams;
 	uniform vec2 atmoView;
+	uniform float atmoNight;
 	#ifdef FOG_EXP2
 		uniform float fogDensity;
 	#else
@@ -72,7 +75,18 @@ const FRAGMENT = /* glsl */`
 			// טווח הראייה (low): מרחק רדיאלי ≥ עומק, כך שמה שנחתך ב-camera.far כבר בצבע האופק במלואו
 			if ( atmoView.y > 0.0 ) tcView = smoothstep( atmoView.x, atmoView.y, tcDist );
 		}
-		float fogFactor = max( 1.0 - exp( - fogDensity * fogDensity * tcFogD * tcFogD * tcHeightK ), tcView );
+		float tcFogA = 1.0 - exp( - fogDensity * fogDensity * tcFogD * tcFogD * tcHeightK );
+		if ( atmoNight > 0.01 ) {
+			// פיקסל בהיר מהערפל עצמו = מקור אור: הערפל בולע ממנו פחות (גם בטווח הראייה — עד סמוך לסוף). הסף יחסי לבהירות
+			// הערפל: בגשם (ערפל כהה) גם חזית רחוקה שהחלונות הדולקים בה התמצעו לאור עמום בולטת. חם (אדום > כחול) — מוקדם יותר
+			vec3 tcC = tcEnc ? gl_FragColor.rgb : sqrt( max( gl_FragColor.rgb, vec3( 0.0 ) ) );
+			vec3 tcF = tcEnc ? fogColor : sqrt( max( fogColor, vec3( 0.0 ) ) );
+			float tcL = max( tcC.r, max( tcC.g, tcC.b ) ) + clamp( tcC.r - tcC.b, 0.0, 0.3 ) - max( tcF.r, max( tcF.g, tcF.b ) );
+			float tcP = atmoNight * smoothstep( 0.06, 0.32, tcL );
+			tcFogA *= 1.0 - 0.85 * tcP;
+			tcView = mix( tcView, tcView * tcView * tcView, tcP );
+		}
+		float fogFactor = max( tcFogA, tcView );
 	#else
 		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
@@ -121,6 +135,7 @@ export function installAtmosphere() {
     u.atmoSunColor = ATMO.sunColor;
     u.atmoParams = ATMO.params;
     u.atmoView = ATMO.view;
+    u.atmoNight = ATMO.night;
   };
   add(THREE.UniformsLib.fog);
   for (const k of Object.keys(THREE.ShaderLib)) add(THREE.ShaderLib[k].uniforms);
@@ -139,5 +154,5 @@ export function uninstallAtmosphere() {
 
 // המדים לחומר משלנו (ShaderMaterial עם fog:true)
 export function atmoUniforms() {
-  return { atmoSunDir: ATMO.sunDir, atmoSunColor: ATMO.sunColor, atmoParams: ATMO.params, atmoView: ATMO.view };
+  return { atmoSunDir: ATMO.sunDir, atmoSunColor: ATMO.sunColor, atmoParams: ATMO.params, atmoView: ATMO.view, atmoNight: ATMO.night };
 }

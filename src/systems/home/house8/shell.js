@@ -12,6 +12,8 @@ const kindOf = (T) => (T.mat === 'stone' ? K.stone : T.mat === 'glass' ? K.metal
 // ground(x, z) — גובה השטח במקומי (מטרים, יחסית ל-Y0 של הקבוצה)
 export function buildHouse8(layout, cfg, ground, opt = {}) {
   const B = createBuilder(), G = createBuilder();
+  const tall = []; // המבנים הגבוהים (לחסימת המצלמה מבחוץ)
+  let heli = null, padTop = 0; // המסוק על המנחת — רשת נפרדת, כדי שמשימה תוכל לפנות את המנחת (house8.padClear)
   const blocks = [], bases = {}, doors = [];
   const gstat = (x0, z0, x1, z1, step = 1.0) => {
     let mx = -1e9, mn = 1e9;
@@ -124,7 +126,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     // מסד
     B.box(s.W + 0.12, hb - (st.mn - 0.4), s.D + 0.12, (s.x0 + s.x1) / 2, (hb + st.mn - 0.4) / 2, (s.z0 + s.z1) / 2, plinthCol, K.stone, 0, { bottom: true, top: true });
     B.box(s.W + 0.2, 0.06, s.D + 0.2, (s.x0 + s.x1) / 2, hb - 0.03, (s.z0 + s.z1) / 2, C.stoneLight, K.stone, 0, { bottom: true });
-    blocks.push(rectPoly(s.x0 - 0.1, s.z0 - 0.1, s.x1 + 0.1, s.z1 + 0.1));
+    blocks.push(rectPoly(s.x0 - 0.1, s.z0 - 0.1, s.x1 + 0.1, s.z1 + 0.1)); tall.push([s.x0 - 0.1, s.z0 - 0.1, s.x1 + 0.1, s.z1 + 0.1]);
     const nfWalls = s.nf;
     const outline = (f) => {
       if (s.type === 'PH8' && f === 2) return [[0, 0], [s.W, 0], [s.W, s.D], [12.4, s.D], [12.4, 7], [0, 7]];
@@ -383,7 +385,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     B.box(0.4, 0.01, 3.0, P.x + 1.0, top + 0.01, P.z, C.white, K.lacquer);
     B.box(1.6, 0.01, 0.4, P.x, top + 0.01, P.z, C.white, K.lacquer);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; B.box(0.18, 0.12, 0.18, P.x + Math.cos(a) * (P.r - 0.2), top + 0.06, P.z + Math.sin(a) * (P.r - 0.2), 0x9fd36a, K.lamp); }
-    helicopter(B, G, P.x + 0.3, top, P.z - 0.2, 0.35);
+    { const HB = createBuilder(); helicopter(HB, HB, P.x + 0.3, top, P.z - 0.2, 0.35); heli = HB.build(); padTop = top; }
     blocks.push(poly);
     // המדרגות בצד הצפון-מערבי (שם השטח גבוה — מעט מדרגות)
     stairsTo(P.x - Math.sqrt(P.r * P.r - 9) - 0.1, P.z - 3, top, -1, 0, 1.6);
@@ -501,7 +503,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     }
   }
 
-  return { main: B.build(), glass: G.build(), tris: B.tris + G.tris, blocks, bases, doors, stallsY };
+  return { main: B.build(), glass: G.build(), heli, padTop, tall, tris: B.tris + G.tris, blocks, bases, doors, stallsY };
 }
 
 // ---------- רמת פירוט רחוקה: קופסאות, גגות, הבריכה והמנחת, עצים פשוטים ----------

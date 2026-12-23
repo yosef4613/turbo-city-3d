@@ -1,6 +1,6 @@
 // מוסך טורבו גדל — מנוע הפנים המשותף (בקשת הבעלים: "למוסך שזה המרכז של המשחק חייב לכל רמה עיצוב פנים מדויק מאוד").
 // כמו הטרמינל והבית: נכנסים ויוצאים בהליכה, דרך כל אחד מהפתחים (place.gates; core/walkdoor.js), בלי כפתור. F ליד המוסך פותח את תפריט
-// המוסך (ui/places.js) — גם ברכב. מסך מעבר קצר, ובפנים — הליכה במבט עיניים
+// המוסך (ui/places.js) — גם ברכב; וברכב אפשר גם לנסוע לאט אל תוך שער גדול (driveIn). מסך מעבר קצר, ובפנים — הליכה במבט עיניים
 // (חצים/WASD, Shift ריצה, עכבר) עם התנגשות בקירות (קטעים עם עובי) וברהיטים (מלבנים). הפנים נבנה בצעדים (core/interior_loader.js):
 // מתחיל ברקע כשמתקרבים, מסתיים מאחורי מסך המעבר, וביציאה נשאר בזיכרון לכניסה הבאה (טוען אחד לכל מקום);
 // בפנים מציירים רק את שכבת המוסך (render.setInterior(GARAGE_LAYER)); השחקן נשאר ליד הדלת מבחוץ בלי שליטה, והמצלמה שלנו.
@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
+import { createActionMarks } from '../../../shared/interior_surf.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
@@ -22,6 +23,8 @@ export const GARAGE_LAYER = 8;
 const IN_GAP = 0.7; // קו הסף מבפנים: מ' מהקיר (ההולך נעצר ב-0.27)
 const R = 0.27, CS = 6;
 const WARM = new THREE.Color(1, 0.9, 0.78);
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const dayOf = (tod) => Math.min(ss(5.2, 6.8, tod), 1 - ss(18.3, 19.8, tod));
 
 // הבונים: נטענים לפי הצורך (כל אחד בקובץ משלו; קובץ שעוד לא קיים — "הפנים בבנייה")
 const MODS = import.meta.glob('./stage[1-9].js');
@@ -125,7 +128,7 @@ export function createInteriors(ctx, places) {
     let q = LOADS.get(pl.id);
     if (!q) {
       q = { pl, load: null };
-      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') });
+      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { if (V.marks) V.marks.dispose(); try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') });
       LOADS.set(pl.id, q);
     }
     q.pl = pl;
@@ -148,17 +151,18 @@ export function createInteriors(ctx, places) {
       const group = yield* K.finishSteps(ctx.clock ? ctx.clock.tod : 12);
       group.position.set(pl.origin.x, pl.origin.y, pl.origin.z);
       group.rotation.y = pl.origin.rotY;
+      const marks = createActionMarks(B.actions || []); if (marks) group.add(marks.mesh); // interior_surf
       group.traverse((o) => { o.layers.set(GARAGE_LAYER); if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
       group.updateMatrixWorld(true);
       yield 0.7;
       const walker = createWalker(B.colliders || K.colliders(), B.bounds || null, typeof B.groundAt === 'function' ? B.groundAt : null);
-      const V = { group, K, B, walker, actions: B.actions || [],
+      const V = { group, K, B, walker, marks, inv: new THREE.Matrix4().copy(group.matrixWorld).invert(), near: null, actions: B.actions || [],
         // הפתחים מבפנים: חוצים את הסף — יוצאים מאותו פתח
         doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-exit-' + i, at: [g.x, g.z + IN_GAP], out: [0, -1], halfW: g.halfW, y: 0, side: 'exit', go: () => { gate = g; exit({ smooth: true }); } }) })), t: 0, view: null };
       place(V);
       yield;
       // מצב הפריים הראשון (שמיים, מסכים, אילו קומות מצוירות) — כדי שהתוכניות יתקמפלו מול האורות שבאמת יידלקו
-      K.update(0, 0, ctx.clock ? ctx.clock.tod : 12);
+      K.update(0, 0, ctx.clock ? ctx.clock.tod : 12); K.ambient(dayOf(ctx.clock ? ctx.clock.tod : 12), V.inv); // interior_surf
       if (typeof K.onWalk === 'function') K.onWalk(walker.st);
       yield;
       S.label('כרטיס');
@@ -194,6 +198,7 @@ export function createInteriors(ctx, places) {
       I = await LOAD.ensure({ onProgress: ov.progress });
       if (!ctx.sync) await ov.shown;
       const { group, K, B, walker } = I;
+      K.activate(); // interior_surf: החומרים משותפים לכל מקומות המוסך שבזיכרון
       const R0 = A('render');
       R0.add(group);
       group.updateMatrixWorld(true);
@@ -292,11 +297,29 @@ export function createInteriors(ctx, places) {
     outDoors = list.map((pl) => ({ pl, on: false, doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-' + i, name: pl.name, at: [g.sill.x, g.sill.z], out: g.out, halfW: g.halfW, side: 'enter', open: wantedMsg, go: () => { enter(pl, g); } }) })) }));
     return outDoors;
   }
+  // ברכב: נוסעים לאט (עד 14 קמ"ש) אל תוך שער גדול — נכנסים, והרכב מחכה בחוץ. לא באמצע משימה
+  let slowT = 0, lastFree = null;
+  function driveIn(p, dt) {
+    const kmh = p.kmh || 0; let hit = null;
+    if (kmh > 1.5 && kmh < 14 && !call('missions', 'active') && wantedMsg() === true) for (const q of doorsOf(places())) {
+      if (q.pl.id === 'showroom' || Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z) > 90) continue;
+      for (const { g } of q.doors) {
+        if (g.halfW < 2.2) continue; // דלת של הולכי רגל
+        const fx = -g.out[0], fz = -g.out[1], dx = p.x - g.sill.x, dz = p.z - g.sill.z, t = dx * fx + dz * fz, s = Math.abs(-dx * fz + dz * fx);
+        if (t > -3 && t < 3.5 && s < Math.min(g.halfW, 2.8) && Math.sin(p.heading || 0) * fx - Math.cos(p.heading || 0) * fz > 0.85) { hit = { pl: q.pl, g }; break; }
+      }
+      if (hit) break;
+    }
+    slowT = hit ? slowT + dt : 0;
+    if (slowT > 0.35) { slowT = 0; enter(hit.pl, hit.g); }
+  }
   function stepOut(dt) {
     const Pl = A('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     pose.x = p.x; pose.z = p.z; pose.foot = call('player', 'mode') === 'foot';
+    // הקירות של המתחם והסניף רשומים רק להתנגשות של רכבים: מי שברגל ונכנס לתוך קיר — חוזר לנקודה האחרונה שבחוץ
+    if (pose.foot) { if (call('growth', 'solidAt', p.x, p.z, 0.25)) { if (lastFree && Math.hypot(p.x - lastFree.x, p.z - lastFree.z) < 3) { call('player', 'teleport', lastFree.x, lastFree.z, p.heading); pose.x = lastFree.x; pose.z = lastFree.z; } } else (lastFree || (lastFree = { x: 0, z: 0 })), lastFree.x = p.x, lastFree.z = p.z; }
     let best = null, bd = 1e9;
     for (const q of doorsOf(places())) {
       let d = Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z);
@@ -306,6 +329,7 @@ export function createInteriors(ctx, places) {
       } else if (q.on) { q.on = false; for (const x of q.doors) x.d.step(dt, null); }
       if (d < bd) { bd = d; best = q.pl; }
     }
+    if (!pose.foot) { driveIn(p, dt); if (state !== 'out') return; } else slowT = 0;
     // הבנייה ברקע: רק המקום הקרוב; האחרים נעצרים עד שיהיו הקרובים
     if (best && bd < 500) loadOf(best).approach(bd);
     if (best !== nearPl) { if (nearPl && (!best || nearPl.id !== best.id)) { const q = LOADS.get(nearPl.id); if (q) q.load.approach(1e9); } nearPl = best; }
@@ -318,7 +342,7 @@ export function createInteriors(ctx, places) {
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
     for (const { d } of I.doors) { d.step(dt, W.st); if (state !== 'in') return; }
-    const a = nearestAction(W.st.x, W.st.z);
+    const a = I.near = nearestAction(W.st.x, W.st.z);
     if (a) {
       hint({ keys: ['F'], text: a.text });
       if (input.pressed('action')) {
@@ -330,7 +354,9 @@ export function createInteriors(ctx, places) {
   function frameIn(dt) {
     if (!I) return;
     I.t += dt;
-    I.K.update(I.t, dt, ctx.clock ? ctx.clock.tod : 12);
+    const tod = ctx.clock ? ctx.clock.tod : 12;
+    I.K.update(I.t, dt, tod); I.K.ambient(dayOf(tod), I.inv); I.K.lightAt(I.walker.st.x, I.walker.st.z, I.walker.st.y); // interior_surf
+    if (I.marks) I.marks.update(I.t, I.near);
     const W = I.walker;
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);

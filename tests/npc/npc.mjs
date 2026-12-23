@@ -168,6 +168,16 @@ const SCRIPT = ([IDS, LINES]) => {
   for (; cs < 3000 && N.conversing(); cs += 10) T.step(10);
   out.car = { steps: cs, done: hc && hc.done, ctl: P.controlEnabled(), cam: P.cameraMode(), mode: P.mode() };
   out.snap = T.state().npc;
+  // מחוות בשם (גם יוסף) וחפץ ביד: שם לא מוכר — false; החפץ יורד בלי ששחררו לו את הגאומטריה
+  P.exit(); T.step(120);
+  out.gest = { npc: ['nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'take', 'lift', 'work', 'connect', 'brace', 'watch', 'thanks'].map((k) => { const r = N.gesture('shuki', k, 1); T.step(5); return r; }),
+    bad: N.gesture('shuki', 'xyz', 1), noone: N.gesture('nobody', 'nod', 1), me: P.gesture('nod', 1), meBad: P.gesture('xyz', 1) };
+  {
+    const o3 = window.__npcRoot().clone(false); let freed = 0; o3.geometry = { dispose() { freed++; } };
+    out.gest.hold = N.hold('shuki', o3); out.gest.on = !!(o3.parent && o3.parent.parent && o3.parent.parent.isBone); T.step(5);
+    out.gest.off = N.hold('shuki', null); out.gest.clean = !o3.parent && freed === 0; out.gest.holdBad = N.hold('nobody', o3);
+    P.setAction('carry'); out.gest.meBusy = P.gesture('nod', 1); P.setAction('connect'); T.step(5); P.setAction(null);
+  }
   // ניקוי
   for (const id of IDS) N.despawn(id);
   T.step(2);
@@ -222,6 +232,7 @@ if (!ONLY_SHOTS) {
     types.slice(0, 8).join(' '));
   ok('ביטול: converse(null) — נגמר, שליטה ומצלמה חוזרות', !o.afterCancel.conv && o.afterCancel.ctl === true && o.afterCancel.cam !== 'cut', JSON.stringify(o.afterCancel));
   ok('שיחה מתוך רכב', o.entered && o.carMode === 'drive' && o.car.done && o.car.ctl && o.car.cam !== 'cut' && o.car.mode === 'drive', JSON.stringify(o.car));
+  ok('מחוות בשם וחפץ ביד (npc.gesture / npc.hold / player.gesture)', o.gest.npc.every((x) => x === true) && o.gest.bad === false && o.gest.noone === false && o.gest.me === true && o.gest.meBad === false && o.gest.meBusy === false && o.gest.hold && o.gest.on && o.gest.off && o.gest.clean && o.gest.holdBad === false, JSON.stringify(o.gest));
   ok('despawn — הכול נוקה (קבוצת npc ריקה, רכבי התפאורה נמחקו)', o.rootCount1 === o.rootCount0 && o.listAfter.length === 0 && o.propVehicles.every((x) => !x) && o.despawnAgain === false, `${o.rootCount0}→${o.rootCount1}`);
   ok('שתי ריצות זהות (דטרמיניסטי)', JSON.stringify(A.o) === JSON.stringify(Bv.o), A.o.tick + ' צעדים');
   ok('אין שגיאות בקונסול', A.errors.length + Bv.errors.length === 0, A.errors.concat(Bv.errors).slice(0, 3).join(' | '));

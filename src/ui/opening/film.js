@@ -9,6 +9,7 @@ import { createResolver, shotCamera, makePath, clamp, lerp } from './cine.js';
 import { createAirliner, createOldMan, createRadioBooth } from './props.js';
 import { h } from './dom.js';
 import { iconEl } from '../../systems/ui/icons.js';
+import { runSteps, warmSteps } from '../../core/interior_loader.js';
 
 const PRELOAD_WAIT = 3000; // מ"ש — כמה הסרט ממתין לשורות המוקלטות לפני השוט הראשון
 
@@ -65,6 +66,18 @@ export function createFilm(U, hooks = {}) {
     }
     S.props[name] = p;
     return p;
+  }
+  // r4-stall-warp: השחקנים של הסרט נבנים ועולים לכרטיס לפני השוט הראשון (על המסך השחור, או כבר במסך הפתיחה) — צעד אחרי צעד.
+  // קודם: כל אחד נבנה בפריים של החיתוך אל השוט שלו
+  let prepP = null;
+  function prepare() {
+    if (U.ctx.sync) return Promise.resolve();
+    if (!prepP) prepP = runSteps(prepSteps()).catch((e) => U.ctx.warn('opening: הכנה', e && e.message));
+    return prepP;
+  }
+  function* prepSteps() {
+    for (const name of ['plane', 'zeev', 'booth']) { const p = prop(name); yield; if (p && p.group) yield* warmSteps(U.ctx, p.group); }
+    for (const shot of (S.data && S.data.shots) || []) for (const a of shot.actors || []) if (a.kind === 'pickup' && a.route) { routeFor(a, shot.id); yield; }
   }
   function pickupType() {
     const types = U.api('vehicles', 'types') || [];
@@ -170,6 +183,21 @@ export function createFilm(U, hooks = {}) {
     }
   }
 
+  // r4-stall-warp: איפה המצלמה של השוט הבא — פרטי העיר סביבו נבנים ברקע עוד בזמן השוט הנוכחי (city.focus)
+  function focusNext() {
+    const shot = S.data.shots[S.i + 1];
+    if (!shot || U.ctx.sync) return;
+    const A = new Map();
+    try {
+      for (const a of shot.actors || []) {
+        const p = a.at ? R.point(a.at) : a.path ? R.point(a.path[0]) : a.route ? routeFor(a, shot.id).at(a.start || 0) : null;
+        if (p) A.set(a.kind, { x: p.x, y: a.at && a.at.roof ? roofAt(p.x, p.z) : p.y || 0, z: p.z, heading: a.heading ?? p.heading ?? 0 });
+      }
+      const c = shotCamera(R, shot, 0, A);
+      U.api('city', 'focus', c.x, c.z);
+    } catch { /* ייבנה בשוט עצמו */ }
+  }
+
   // ===== כרטיסי כותרת =====
   function showCaption(c, key) {
     const node = c.kind === 'logo'
@@ -240,7 +268,7 @@ export function createFilm(U, hooks = {}) {
     el.classList.add('on');
     U.api('ui', 'fade', true, 0);
     // ממתינים (עד 3 שנ׳, על מסך שחור) שהשורות של הסרט מפוענחות — בדרך כלל כבר נטענו במסך הפתיחה
-    await Promise.race([preload(), new Promise((r) => setTimeout(r, PRELOAD_WAIT))]);
+    await Promise.race([Promise.all([preload(), prepare()]), new Promise((r) => setTimeout(r, PRELOAD_WAIT))]);
     if (!S.on || S.ended || run !== S.run) return true;
     S.started = performance.now();
     next();
@@ -254,6 +282,7 @@ export function createFilm(U, hooks = {}) {
     if (!shot) { finish(false); return; }
     setupShot(shot);
     el.dataset.shot = shot.id;
+    focusNext();
   }
   function frame(dt) {
     if (!S.on) return;
@@ -287,6 +316,7 @@ export function createFilm(U, hooks = {}) {
     S.ended = true;
     S.on = false;
     S.fadingOut = false;
+    U.api('city', 'focus');
     for (const v of S.voices) U.api('audio', 'stopVoice', v);
     S.voices = [];
     S.talkUntil = 0;
@@ -341,6 +371,8 @@ export function createFilm(U, hooks = {}) {
     const o = (S.data.intro && S.data.intro.shot) || {};
     return { x: cx, y: R.ground(cx, cz) + (o.height || 2.1), z: cz, lx: tx, ly: R.ground(tx, tz) + 1.1, lz: tz, fov: o.fov || 48, duration: o.dur || 2.6, then: 'back' };
   }
+  // הטנדר נשאר בעולם (המשימה לוקחת אותו), והדמות של הסרט מתחלפת בזאב האמיתי
+  function handOver() { if (S.props.zeev && S.props.zeev.group) S.props.zeev.group.visible = false; S.vid = null; }
   function releaseStage() {
     if (S.props.zeev && S.props.zeev.group) S.props.zeev.group.visible = false;
     if (S.vid) { U.api('vehicles', 'despawn', S.vid); S.vid = null; }
@@ -361,7 +393,7 @@ export function createFilm(U, hooks = {}) {
   }
 
   return {
-    load, preload, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, idle, dispose,
+    load, preload, prepare, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, handOver, idle, dispose,
     get gameTod() { return S.data && Number.isFinite(S.data.gameTod) ? S.data.gameTod : null; },
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },

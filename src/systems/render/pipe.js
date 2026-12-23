@@ -3,7 +3,7 @@
 // כאן:
 //   1. הסצנה → מאגר R11G11B10F (‏4 בתים לפיקסל ולא 8, כפול מספר הדגימות של MSAA), ברזולוציה פנימית innerScale מהקנבס.
 //   2. bloom — הסף והניקוי בתוך ההורדה הראשונה (ישר לחצי רזולוציה), ואותה פירמידה: 13 דגימות למטה, 9 למעלה, אותו radius.
-//   3. bloom (SCREEN), ‏ACES/AgX של three, ויגנט ו-sRGB — ברזולוציה הפנימית.
+//   3. bloom (SCREEN), הטון (tone.js; ‏ACES/AgX — ?tone=), ויגנט ו-sRGB — ברזולוציה הפנימית.
 //   4. הגדלה חדה ששומרת קצוות (EASU של FSR1) לרזולוציה המלאה של הקנבס. הממשק הוא HTML מעל הקנבס — תמיד חד.
 // ההגדלה: ציור ב-70% מהקנבס = חצי מהפיקסלים. במחשב של הבעלים (1536×864 ב-dpr 1.25) הקנבס היה 1536×864 והדפדפן מתח
 // אותו ל-1920×1080 בסינון ליניארי; כאן הקנבס עצמו 1920×1080 — קצוות וטקסט של שלטים חדים יותר, בפחות פיקסלים של סצנה.
@@ -62,7 +62,7 @@ void main() {
 }
 `;
 
-// הטון — ברזולוציה הפנימית: bloom (SCREEN), ACES/AgX של three, ויגנט (בליניארי, כמו קודם) ו-sRGB → תמונה רגילה של 8 ביט.
+// הטון — ברזולוציה הפנימית: bloom (SCREEN), הטון, ויגנט (בליניארי, כמו קודם) ו-sRGB → תמונה רגילה של 8 ביט.
 // ההגדלה עובדת על התמונה המוגמרת (כמו ש-FSR1 דורש: צבע תפיסתי), וכל החישוב היקר — על פחות פיקסלים.
 const TONE_FRAG = /* glsl */`
 #include <common>
@@ -157,7 +157,7 @@ void main() {
 
 export function pipeSupported(renderer) { return renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float'); }
 
-export function createPipe({ renderer, scene, camera, level = 'high', tone = 'aces', innerScale = 1, msaa = null, edge = 0.025, sabotage = '' }) {
+export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc', innerScale = 1, msaa = null, edge = 0.025, sabotage = '' }) {
   const q = PIPE_Q[level] || PIPE_Q.high;
   const gl = renderer.getContext();
   const fsScene = new THREE.Scene(); fsScene.name = 'tc-pipe'; fsScene.matrixWorldAutoUpdate = false;
@@ -191,7 +191,8 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'ac
   const ldrRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   ldrRT.texture.name = 'tc-ldr';
   const uFin = { tSrc: { value: sceneRT.texture }, tBloom: { value: ups[1].texture }, tBloom0: { value: downs[0].texture }, uBloom: { value: 0.4 }, uVig: { value: new THREE.Vector2(0.32, 0.25) }, toneMappingExposure: { value: 1 } };
-  const TONE = tone === 'agx' ? 'AgXToneMapping' : 'ACESFilmicToneMapping';
+  // הטון שלנו (tone.js) יושב ב-CustomToneMapping של three (installTone) — אותה עקומה כמו ב-low וב-post.js
+  const TONE = tone === 'agx' ? 'AgXToneMapping' : tone === 'aces' ? 'ACESFilmicToneMapping' : 'CustomToneMapping';
   // sabotage — ‏?pipefail=link|black|rect|throw: תקלה בכוונה, לבדיקת המעבר לצינור הישן (tests/perf/gpu/pipe_fallback.mjs)
   const breakIt = (src) => (sabotage === 'link' ? src.replace('void main() {', 'void main() { tcBroken;') : sabotage === 'black' ? src.replace(/\}\s*$/, 'gl_FragColor = vec4( 0.0 ); }')
     : sabotage === 'rect' ? src.replace(/\}\s*$/, 'if ( vUv.x < 0.8 ) gl_FragColor = vec4( 0.0 ); }') : src);

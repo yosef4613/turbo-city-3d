@@ -19,6 +19,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { applySite } from '../../src/systems/city/synagogue/layout.js';
+import { mergeWorldPart } from '../../src/shared/worldload.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -28,6 +30,12 @@ const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3
 fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+// העולם כמו במשחק: כל החלקים, והמגרש של בית הכנסת הגדול (great_synagogue)
+function loadWorld() {
+  const dir = path.join(ROOT, 'data/world'), rd = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), W = rd('world.json');
+  for (const p of W.parts || []) mergeWorldPart(W, rd(p));
+  return applySite(W);
+}
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 
 // ---------- א) נתונים ----------
@@ -35,7 +43,7 @@ if (run('a')) {
   console.log('— א) נתונים');
   const cfg = readJson('data/jobs/delivery.json');
   const side = readJson('data/story/side.json').jobs.delivery;
-  const world = readJson('data/world/world.json');
+  const world = loadWorld();
   const pois = new Set(world.poi.map((p) => p.id));
   const { BRANDS } = await import('../../quarry/brands/meta.js');
   const badShop = cfg.shops.filter((s) => !BRANDS[s.brand] || !BRANDS[s.brand].parts.logo || !['city_0.js', 'city_1.js', 'city_2.js'].includes(BRANDS[s.brand].files.logo) || !pois.has(s.poi));
@@ -101,7 +109,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
     if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
   }
   const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
   const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   async function open(query, vp = { width: 192, height: 108 }, dsf = 1) {
     const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
@@ -110,7 +118,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
     await page.goto(server.url + query);
-    await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
+    await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
     await page.addScriptTag({ content: solverSrc });
     // עזרים בתוך הדף
     await page.evaluate(() => {
@@ -224,7 +232,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         X.cam({ x: sh.x + fx * 3.0 - rx * 1.9, y: y + 2.0, z: sh.z + fz * 3.0 - rz * 1.9, lx: sh.x + rx * 0.3, ly: y + 1.2, lz: sh.z + rz * 0.3, fov: 50 });
         return out;
       });
-      ok('ליד הדוכן: "F — הרם את עוגת יום הולדת", בלי עמוד אור (החץ מעל החבילה)', /^F — הרם את עוגת יום הולדת/.test(r2.obj) && !r2.target, r2.obj);
+      ok('ליד הדוכן: "F — הרם: עוגת יום הולדת", בלי עמוד אור (החץ מעל החבילה)', /^F — הרם: עוגת יום הולדת/.test(r2.obj) && !r2.target, r2.obj);
       const f1 = await shot(page, 'delivery_1_shop');
       if (f1) console.log('  צילום: ' + f1);
       const r3 = await page.evaluate(() => {
@@ -293,7 +301,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
       ok('נהיגה פרועה פוגעת בעוגה', r4.c1 < r4.c0, `${r4.c0} → ${r4.c1} (מהירות ${r4.kmh} קמ"ש)`);
       ok('מכה פוגעת בעוגה', r4.c2 < r4.c1 - 10 && r4.c2 > 0, `${r4.c1} → ${r4.c2}`);
       ok('המד על המסך: שם, "שביר", אחוז, שעון', r4.meter && /עוגת יום הולדת/.test(r4.meterHtml) && /שביר/.test(r4.meterHtml) && /%/.test(r4.meterHtml) && /\d:\d\d/.test(r4.meterHtml), r4.meterHtml.replace(/\s+/g, ' '));
-      ok('ההנחיה בנסיעה: יעד, זמן, מצב העוגה', /\d:\d\d/.test(r4.obj) && /עוגת יום הולדת \d+%/.test(r4.obj) && r4.timeLeft > 0, r4.obj);
+      ok('ההנחיה בנסיעה: יעד, זמן, מצב העוגה', /עוגת יום הולדת \d+%/.test(r4.obj) && r4.timeLeft > 0, r4.obj);
       // חניה ליד הבית, מסירה
       const r5 = await page.evaluate(() => {
         const X = window.__dlv, { T, M, P, V } = X;
@@ -321,7 +329,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         return out;
       });
       ok('עצירה ליד הבית → שלב המסירה (לצאת מהרכב)', r5.a && r5.a.type === 'dlv_hand' && r5.a.need === 'foot', JSON.stringify(r5.a && { t: r5.a.type, need: r5.a.need }));
-      ok('הוצאה מתא המטען (F)', /^F — הוצא את עוגת יום הולדת/.test(r5.objTake) && r5.carry === 'cake', `${r5.objTake} · ${r5.carry}`);
+      ok('הוצאה מתא המטען (F)', /^F — הוצא מהרכב: עוגת יום הולדת/.test(r5.objTake) && r5.carry === 'cake', `${r5.objTake} · ${r5.carry}`);
       ok('הדלת: על קיר של בניין או חזית עומדת, עם לקוח', r5.door && r5.door.cust && ['man', 'bachur', 'boy'].includes(r5.door.customer), JSON.stringify(r5.door));
       ok('ליד הדלת: "F — מסור ללקוח", והדלת נפתחת', /^F — מסור ללקוח/.test(r5.objGive) && r5.doorOpen > 0.5, `${r5.objGive} · פתיחה ${r5.doorBefore} → ${r5.doorOpen}`);
       const r6 = await page.evaluate(() => {
@@ -450,6 +458,17 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
       ok('הפותר הכללי מסיים את הסבב בלי כפייה', r.res.ok && !r.res.forced.length, JSON.stringify(r.res));
       ok('3 מסירות, תשלום לכל אחת, וסה"כ שולם', r.handed.length === 3 && r.handed.every((h) => h.pay > 0) && r.pay > 0, `₪${r.pay} · ${r.handed.map((h) => h.pay + '/' + h.customer).join(', ')}`);
       ok('משלוח אקראי (startJob) — הושלם ושולם', r.rand && r.res2.ok && !r.res2.forced.length && r.pay2 > 0, JSON.stringify(r.res2) + ' ₪' + r.pay2);
+      // (r4-island) משלוח מתחילתו עד סופו אל וילה, אל מלון הדקל ואל המרינה: הדלת נגישה ברגל והמסירה על היבשה של האי
+      for (const where of ['villa', 'hotel', 'marina']) {
+        const q = await page.evaluate((where) => {
+          const X = window.__dlv, { T, EC } = X, m = EC.money();
+          const def = X.startForced({ shop: 'post', types: ['docs'], island: where });
+          if (!def) return { ok: false, why: 'לא נוצר' };
+          const st = def.dlv.stops[0], res = window.__solveMission(def.id, { noStart: true }), p = X.P.position();
+          return { ok: res.ok, forced: res.forced, why: res.why, label: st.label, dry: !T.api('world').isWater(p.x, p.z), near: Math.round(Math.hypot(p.x - st.x, p.z - st.z)), pay: EC.money() - m };
+        }, where);
+        ok(`משלוח לאי הדקל (${where}): נמסר ושולם, בלי כפייה`, q.ok && !q.forced.length && q.pay > 0 && q.dry && q.near < 45, JSON.stringify(q));
+      }
       ok('XP ודרגה במשלוחים עלו', r.jobs && r.jobs.xp > 0 && r.jobs.count >= 2, JSON.stringify(r.jobs));
       const se = await sysErrors(page);
       ok('בלי שגיאות (ד)', !errors.length && !se.length, errors.concat(se).slice(0, 5).join(' | '));

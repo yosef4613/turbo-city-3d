@@ -3,7 +3,7 @@ import { PEDS_API } from './index.js';
 
 export default function createFallback() {
   const api = {};
-  for (const k of PEDS_API) api[k] = () => (k === 'near' || k === 'list' || k === 'crossings' ? [] : k === 'count' || k === 'density' ? 0 : null);
+  for (const k of PEDS_API) api[k] = () => (k === 'near' || k === 'list' || k === 'zebras' || k === 'crossings' ? [] : k === 'count' || k === 'density' ? 0 : null);
   api.snapshot = () => ({ ready: false, fallback: true });
   return {
     id: 'peds',

@@ -13,18 +13,19 @@ const COLOR = { taxi: 'tc-gold', delivery: 'tc-blue', ambulance: 'tc-red', tow: 
 const DESC = {
   delivery: 'חבילות ברחבי העיר — מהר יותר, בונוס זמן',
   taxi: 'נוסעים מנקודה לנקודה — טיפ על נסיעה חלקה',
-  ambulance: 'משמרת של 4 קריאות — נסיעה עדינה משתלמת',
+  ambulance: 'משמרת של כמה קריאות — נסיעה עדינה משתלמת', // המספר — מ-side.json (shiftLength), ב-create
   tow: 'רכב תקוע אל המוסך — בלי שריטה',
   ground: 'בשדה התעופה: לתדלק מטוס, לפרוק מזוודות או לדחוף מטוס מהשער',
   photo: 'צילומים ל"קול טורבו" של מרדכי',
   races: 'מירוצי רחוב — פרס למקום הראשון',
 };
 // מרחקים טיפוסיים (מ' על הכביש) — לפי התבניות ב-data/story/side.json (minDist..maxDist × 1.3 בגלל הפניות)
+const shift = { n: 3 }; // קריאות במשמרת אמבולנס
 function quoteInfos(id) {
   switch (id) {
     case 'delivery': return [{ distance: 780 }, { distance: 3380, timeUsed: 0 }];
     case 'taxi': return [{ distance: 650 }, { distance: 3900, smooth: 1 }];
-    case 'ambulance': { const lo = 4 * 520, hi = 4 * 1690; return [{ distance: lo, timeLimit: 200 + 0.16 * lo }, { distance: hi, timeLimit: 200 + 0.16 * hi, damage: 0 }]; }
+    case 'ambulance': { const n = shift.n, lo = n * 520, hi = n * 1690, b = n * 50; return [{ distance: lo, timeLimit: b + 0.16 * lo }, { distance: hi, timeLimit: b + 0.16 * hi, damage: 0 }]; }
     case 'tow': return [{ distance: 910 }, { distance: 2340, damage: 0 }];
     case 'ground': return [{ distance: 600 }, { distance: 1200, damage: 0 }];
     case 'racing': return [{ prize: 500, place: 1 }, { prize: 1500, place: 1 }];
@@ -35,6 +36,10 @@ function quoteInfos(id) {
 export default function create(K) {
   const { U, tok, h, num, fmtMoney, iconEl, avatarEl, sec, empty, item, btn } = K;
   const onView = () => { const v = K.view(); return K.isOpen() && v && v.app === 'team'; };
+  U.ctx.data.json('story/side.json').then((d) => {
+    const n = d && d.jobs && d.jobs.ambulance && d.jobs.ambulance.template && d.jobs.ambulance.template.shiftLength;
+    if (n > 0) { shift.n = n; DESC.ambulance = `משמרת של ${n} קריאות — נסיעה עדינה משתלמת`; }
+  }).catch(() => { /* נשאר הטקסט הכללי */ });
 
   // שם לעבודה הפעילה ('job:delivery' → "משלוחים")
   function jobTitle(id, mJobs) {

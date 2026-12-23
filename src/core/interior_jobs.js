@@ -3,22 +3,25 @@
 // שימו לב: מה שהבנייה כותבת לתוך הפרמטרים שלה (התוכנית) נשאר ב-Worker — להחזיר אותו בתוצאה.
 // עבודה חדשה = שורה כאן. אותו קובץ משמש גם את החוט הראשי כשאין Worker (interior_worker_client.js).
 export const JOBS = {
-  // הקניון: כל הגאומטריה הקבועה + האור האפוי
-  'mall.geo': async ({ b, poi, G }) => {
-    const [{ makePlan }, { buildMall }] = await Promise.all([import('../systems/city/mall/plan.js'), import('../systems/city/mall/build.js')]);
-    const P = makePlan(b, poi, () => G), r = buildMall(P);
-    r.counters = P.shops.map((s) => s.counter || null); // הבנייה קובעת את מקום הדלפקים בתוך התוכנית — מחזירים אותם
-    return r;
+  // בית הכנסת הגדול: כל הגאומטריה, האור האפוי ושכבות העיטור (OffscreenCanvas; אין — אותה עבודה בחוט הראשי)
+  'synagogue.geo': async ({ hi }) => {
+    const { buildAll } = await import('../systems/city/synagogue/interior/build.js');
+    const g = buildAll(hi); let r = g.next(); while (!r.done) r = g.next();
+    return r.value;
   },
-  // הטרמינל: האולם וצד הנחיתה (הפריסה L — נתונים בלבד) + האור האפוי של שלושתם; המדרגות — במנורות של שני המפלסים
+  // מפת האור והצל של הקניון ושל חנות (city/inside/roommap_calc.js)
+  'inside.map': async (d) => (await import('../systems/city/inside/roommap_calc.js')).roomMapNow(d),
+  // הטרמינל: האולם וצד הנחיתה (הפריסה L — נתונים בלבד) והמפה האפויה של שני המפלסים (terminal/build.js · buildTerminalAll)
   'terminal.geo': async ({ L }) => {
-    const [{ makePlan }, { makeArrivals }, { buildTerminal, bake }, { buildArrivals }] = await Promise.all([import('../systems/city/airport/terminal/plan.js'),
-      import('../systems/city/airport/terminal/arrivals/plan.js'), import('../systems/city/airport/terminal/build.js'), import('../systems/city/airport/terminal/arrivals/build.js')]);
-    const P = makePlan(L), A = makeArrivals(P);
-    const G = buildTerminal(P, L, [A.wells.A, A.wells.B]), AR = buildArrivals(P, A);
-    bake(AR.lower, AR.lamps, A.Y + 4.5);
-    bake(AR.esc, G.lamps.concat(AR.lamps), 6);
-    return { G, AR };
+    const [{ makePlan }, { makeArrivals }, { buildTerminalAll }] = await Promise.all([import('../systems/city/airport/terminal/plan.js'),
+      import('../systems/city/airport/terminal/arrivals/plan.js'), import('../systems/city/airport/terminal/build.js')]);
+    const P = makePlan(L);
+    return buildTerminalAll(P, L, makeArrivals(P));
+  },
+  // מגדל הרקיע: הלובי, התצפית ותא המעלית — גאומטריה, אפייה ונתונים (skytower/interior_props.js)
+  'skytower.geo': async (o) => {
+    const { buildFloorData, buildCabData } = await import('../systems/city/skytower/interior_props.js');
+    return { lobby: buildFloorData('lobby', o), deck: buildFloorData('deck', o), cab: buildCabData() };
   },
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {
@@ -42,4 +45,6 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
+  'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
 };

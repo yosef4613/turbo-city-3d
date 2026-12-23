@@ -175,6 +175,11 @@ export function createDirector(host) {
     const n = cur.n;
     host.talk(n, npcTalks);
     n.listen = !npcTalks;
+    if (npcTalks) host.expect(n); // הפה והידיים — כשהקול מתחיל
+    host.listen(n, !npcTalks);
+    cur.npcTalks = npcTalks;
+    const Y = host.P();
+    if (Y.listen) Y.listen(npcTalks || remote);
     n.listenT = 0;
     cur.dur = lineDuration(line);
     cur.started = false; cur.wait = 0;
@@ -192,9 +197,9 @@ export function createDirector(host) {
     cur.voice = vid || null;
     // הקול יכול להתחיל כבר בתוך say (התור ריק) — audio:voice-start נשלח לפני שידענו את המזהה
     const early = cur.voice && recentStart.get(cur.voice);
-    cur.sub = { name: host.nameOf(who) + (/בטלפון/.test(String(line.note || '')) ? ' (בטלפון)' : ''), text };
+    cur.sub = { name: (line.name || host.nameOf(who)) + (/בטלפון/.test(String(line.note || '')) ? ' (בטלפון)' : ''), text };
     // הכתובית — כשהקול מתחיל (onVoiceStart); בלי קול — מיד
-    if (!cur.voice) showSub(cur.dur);
+    if (!cur.voice) { showSub(cur.dur); if (npcTalks) host.say(n, text, cur.dur); else if (who === 'yosef' && !remote && Y.speak) Y.speak(text, cur.dur); }
     else if (early) markStarted(early);
     host.emit('npc:line', { id: cur.id, index: cur.i, char: who, lineId: line.id || null, remote, voice: cur.voice });
   }
@@ -217,9 +222,12 @@ export function createDirector(host) {
     stopVoice();
     host.talk(c.n, false);
     c.n.listen = false;
+    host.listen(c.n, false);
     host.setFocus(c.n, false);
     cur = null;
     const P = host.P();
+    if (P.lookAt) P.lookAt(null);
+    if (P.listen) P.listen(false);
     P.cameraCut(null);
     P.setControlEnabled(c.prevCtl !== false);
     c.handle.done = true;
@@ -257,6 +265,9 @@ export function createDirector(host) {
     // צעד סימולציה
     update(dt) {
       if (!cur) return;
+      // יוסף מסתכל על בן השיחה (עיניים וראש; הגוף כבר פונה אליו)
+      const P = host.P();
+      if (P.lookAt) { host.headOf(cur.n, A); P.lookAt(A.x, A.y, A.z); }
       if (cur.gap >= 0) {
         cur.gap -= dt;
         if (cur.gap <= 0) next();

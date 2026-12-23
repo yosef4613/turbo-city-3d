@@ -14,13 +14,14 @@ import { buildShipQ, createShipAtlas, CARGO_BRANDS, buildMarinaQ, marinaMat } fr
 import { createWakes } from './wakes.js';
 import { PORT } from '../../shared/portstate.js';
 import { isWater, heightAt } from '../../shared/terrain.js';
+import { HARBOR, TB, harborShipPaths, unberthTurn } from '../../shared/bigbridges.js';
 
 const RAIL_DECK = 9;
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
-export function createTransit(E) {
-  const { ctx, cfg, net, world, root, drv } = E;
+export function* createTransitSteps(E) { // מחולל: yield בין השלבים הכבדים של ההקמה (shared/slice.js)
+  const { ctx, cfg, net, world, root, drv, field } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
   const W = () => ctx.api('world');
   const group = new THREE.Group();
   group.name = 'transit';
@@ -352,6 +353,15 @@ export function createTransit(E) {
     grp.userData.info = m.info;
     return grp;
   }
+  // המטוסים הישנים של השדה מוסתרים תמיד כששדה התעופה החי עובד (airport/index.js): בעלייה — קבוצה ריקה עם אותם סימנים,
+  // והרשת נבנית (fillPlanes) רק אם השדה החי נכשל
+  const lazy = [];
+  function lazyPlane(id, make) {
+    const grp = new THREE.Group();
+    grp.userData.strobe = new THREE.Object3D(); grp.userData.info = { id };
+    lazy.push(() => { const o = make(); if (!o) return; grp.add(...o.children); Object.assign(grp.userData, o.userData); });
+    return grp;
+  }
   function buildPlanes() {
     const P = (world && world.paths && world.paths.planes) || [];
     const get = (id) => P.find((p) => p.id === id);
@@ -370,7 +380,8 @@ export function createTransit(E) {
       ];
       const ids = ['AC-NB-01', 'AC-MW-01', 'AC-NB-01'];
       for (let k = 0; k < ids.length; k++) {
-        const obj = planeObj(ids[k], liveryFor(k * 3 + 1));
+        const make = () => planeObj(ids[k], liveryFor(k * 3 + 1));
+        const obj = field ? lazyPlane(ids[k], make) : make();
         if (!obj) continue;
         group.add(obj);
         const pl = { obj, phases, ph: 0, s: 0, t: 0, id: ids[k], sid: '' };
@@ -547,8 +558,10 @@ export function createTransit(E) {
     if (cin && cout) {
       const B = cin.pts[cin.pts.length - 1];
       const dz = B[1] - 2700; // (אם המחולל הזיז את הרציף)
-      const inP = cin.pts.slice(0, 4).concat([[1140, 2860 + dz], [PORTX - 2, 2790 + dz], [PORTX, 2700 + dz]]);
-      const outP = [[PORTX, 2700 + dz], [1162, 2630 + dz], [1100, 2606 + dz], [1032, 2660 + dz], [1020, 2780 + dz], [1000, 2930 + dz]].concat(cout.pts.slice(3));
+      // (r4-bridges) עם גשר המגדלים: כל האוניות עוברות ישר דרך הפתח (shared/bigbridges.js harborShipPaths)
+      const HP = world.bigbridges ? harborShipPaths(cin.pts, cout.pts) : null;
+      const inP = HP ? HP.cargoIn : cin.pts.slice(0, 4).concat([[1140, 2860 + dz], [PORTX - 2, 2790 + dz], [PORTX, 2700 + dz]]);
+      const outP = HP ? HP.cargoOut : [[PORTX, 2700 + dz], [1162, 2630 + dz], [1100, 2606 + dz], [1032, 2660 + dz], [1020, 2780 + dz], [1000, 2930 + dz]].concat(cout.pts.slice(3));
       cargo = mk('container', 'נשר הים', [
         { kind: 'move', path: P(inP), v: sp.cargo, slow: 1, berth: 1 },
         { kind: 'dock', t: 300, cranes: 1 },
@@ -556,8 +569,8 @@ export function createTransit(E) {
         { kind: 'away', t: 120 },
       ], 0);
       cargo.ph = 1; cargo.t = 20; // בתחילת המשחק האונייה כבר ברציף והעגורנים עובדים
-      const tin = [[-3000, 3010], [-600, 2990], [700, 2960], [1000, 2950], [1060, 2830 + dz], [1130, 2808 + dz], [PORTX - 4, 2850 + dz], [PORTX + 1, 2935 + dz]];
-      const tout = [[PORTX + 1, 2935 + dz], [1172, 2990 + dz], [1100, 3004 + dz], [1000, 2985], [700, 2990], [-600, 3030], [-3000, 3080]];
+      const tin = HP ? HP.tankerIn : [[-3000, 3010], [-600, 2990], [700, 2960], [1000, 2950], [1060, 2830 + dz], [1130, 2808 + dz], [PORTX - 4, 2850 + dz], [PORTX + 1, 2935 + dz]];
+      const tout = HP ? HP.tankerOut : [[PORTX + 1, 2935 + dz], [1172, 2990 + dz], [1100, 3004 + dz], [1000, 2985], [700, 2990], [-600, 3030], [-3000, 3080]];
       tanker = mk('tanker', 'אורה', [
         { kind: 'move', path: P(tin), v: sp.cargo * 0.9, slow: 1, berth: 1 },
         { kind: 'dock', t: 240 },
@@ -587,16 +600,50 @@ export function createTransit(E) {
       const P0 = P(f.pts), P1 = P(f.pts.slice().reverse());
       mk('ferry', 'מעבורת האי', [{ kind: 'move', path: P0, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }, { kind: 'move', path: P1, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }], 0);
     }
+    // מתחת לגשר האדום (shared/palm.js → paths.ships 'palm_bay'): שלושה כלי שיט נמוכים מהסיפון (עד 14.5 מ' כולל התורן —
+    // tests/roads/clearance.mjs), הלוך אל המפרץ, עוגנים, וחוזרים. מדורגים בשליש מחזור: בממוצע אחד מתחת לגשר כל ~2 דקות
+    const bay = get('palm_bay');
+    if (bay) {
+      const out = P(bay.pts), back = P(bay.pts.slice().reverse()), v = 7, dock = 45, away = 20, T = out.L / v + dock + back.L / v + away;
+      [['ferry', 'אוניית המפרץ', 0], ['trawl', 'דג הזהב', 1], ['yachtL', 'הדקל', 0]].forEach(([kind, name, liv], i) => {
+        const sh = mk(kind, name, [{ kind: 'move', path: out, v }, { kind: 'dock', t: dock }, { kind: 'move', path: back, v }, { kind: 'away', t: away }], liv);
+        let tau = (230 + (i * T) / 3) % T; // הראשון כבר בדרך אל הגשר בתחילת המשחק
+        while (true) { const ph = sh.phases[sh.ph], d = ph.path ? ph.path.L / ph.v : ph.t; if (tau < d) { if (ph.path) sh.s = tau * ph.v; else sh.t = tau; break; } tau -= d; sh.ph = (sh.ph + 1) % sh.phases.length; }
+      });
+    }
     // הגוררות וסירת הנתב: עוקבות אחרי האונייה שהן מלוות (ליד הרציף), ובשאר הזמן קשורות במעגן הגוררות בצפון האגן
     if (cargo) {
       const dz = 0;
       const fol = (kind, name, liv, home, lead, off, when) => { const sh = mk(kind, name, [{ kind: 'follow' }], liv); Object.assign(sh, { home, lead, off, when, x: home[0], z: home[1], h: home[2] }); return sh; };
-      const near = (L) => (sh) => { const ph = sh.phases[sh.ph]; if (ph.kind === 'dock') return sh.t > ph.t - 45; if (ph.kind !== 'move') return false; return (ph.berth && ph.path.L - sh.s < L) || (ph.unberth && sh.s < 420); };
+      // (r4-bridges) הגוררות נשארות בתוך האגן: פוגשות את האונייה רק אחרי שעברה את גשר המגדלים, ונפרדות לפניו
+      const brg = !!world.bigbridges;
+      const near = (L) => (sh) => { const ph = sh.phases[sh.ph]; if (ph.kind === 'dock') return sh.t > ph.t - 45; if (ph.kind !== 'move') return false; if (brg && ph.gateS > 0) return ph.berth ? sh.s > ph.gateS + sh.L / 2 + 70 : ph.unberth ? sh.s < ph.gateS - sh.L / 2 - 95 : false; return (ph.berth && ph.path.L - sh.s < L) || (ph.unberth && sh.s < 420); };
       fol('tug', 'עוז', 0, [1186, 2606 + dz, 0], cargo, [0, -cargo.L / 2 - 26], near(520));
       fol('tug', 'איתן', 1, [1186, 2580 + dz, 0], cargo, [0, cargo.L / 2 + 22], near(520));
       if (tanker) fol('tug', 'גבור', 2, [1160, 2584 + dz, 0], tanker, [-14, 0], near(480));
-      fol('pilot', 'נתב 1', 0, [1150, 2600 + dz, 0], cargo, [22, -10], (sh) => { const ph = sh.phases[sh.ph]; return ph.kind === 'move' && ph.berth && ph.path.L - sh.s < 1400 && ph.path.L - sh.s > 250; });
+      fol('pilot', 'נתב 1', 0, [1150, 2600 + dz, 0], cargo, [22, -10], (sh) => { const ph = sh.phases[sh.ph]; if (ph.gateS > 0) return ph.kind === 'move' && !!ph.berth && sh.s > ph.gateS - 900 && sh.s < ph.gateS - sh.L / 2 - 120; return ph.kind === 'move' && ph.berth && ph.path.L - sh.s < 1400 && ph.path.L - sh.s > 250; });
     }
+  }
+  // ---------- גשר המגדלים (r4-bridges): אונייה שנתיבה עובר בפתח מבקשת פתיחה, ומחכה במרחק בטוח עד שהכנפיים למעלה ----------
+  const GATE_ASK = 330, GATE_HOLD = 62; // מ' (מהחרטום): מתי מבקשים, ואיפה עוצרים אם עוד סגור
+  const gateReq = { name: '', dist: 0, wait: 0, out: false };
+  function markGates() {
+    if (!world || !world.bigbridges) return;
+    for (const sh of ships) for (const ph of sh.phases) {
+      if (ph.kind !== 'move') continue;
+      const p = ph.path; let best = -1, bd = 14;
+      for (let s = 0; s < p.L; s += 2) { samplePath(p, s, _q); const d = Math.hypot(_q.x - TB.x, _q.z - TB.zc); if (d < bd) { bd = d; best = s; } }
+      if (best >= 0) ph.gateS = best;
+    }
+  }
+  // מחזיר את המהירות המותרת לאונייה (v) לפי מצב הגשר
+  function gateSpeed(sh, ph, v) {
+    const bow = ph.gateS - sh.s - sh.L / 2; // מהחרטום לציר הכביש
+    if (bow > GATE_ASK || bow < -(sh.L + 24)) return v;
+    if (bow < GATE_HOLD - 3) { HARBOR.passing = true; return v; } // בתוך הפתח / כבר עברה את קו ההמתנה — ממשיכה עד הסוף
+    if (!HARBOR.req || bow < HARBOR.req.dist) { gateReq.name = sh.name; gateReq.dist = bow; gateReq.out = !!ph.unberth; HARBOR.req = gateReq; }
+    if (HARBOR.open) return v;
+    return Math.min(v, Math.max(0, (bow - GATE_HOLD) * 0.055)); // האטה הדרגתית עד עצירה בקו ההמתנה
   }
   // עוקבת: נוסעת אל המטרה (מהירות מוגבלת, פנייה הדרגתית); קרוב — מקבלת את הכיוון של המטרה
   function updateFollower(sh, dt) {
@@ -610,6 +657,13 @@ export function createTransit(E) {
       th = L.h;
       sh.busy = true;
     } else { tx = sh.home[0]; tz = sh.home[1]; th = sh.home[2]; sh.busy = false; }
+    // (r4-bridges) המטרה בצד השני של גשר המגדלים — קודם דרך אמצע הפתח (לא דרך הקשתות והמגדלים); הנתב נמוך ועובר גם כשהגשר סגור
+    if (HARBOR.built) {
+      const sd = sh.x < TB.x ? -1 : 1;
+      if ((tx - TB.x) * sd < 14 && Math.abs(sh.z - TB.zc) > 7 && Math.abs(sh.x - TB.x) < 400) { tx = TB.x + sd * 34; tz = TB.zc; }
+      else if ((tx - TB.x) * sd < 0) { tx = TB.x - sd * 34; tz = TB.zc; }
+      else if (Math.abs(sh.x - TB.x) < 30 && (tx - TB.x) * sd >= 0) { tx = TB.x + sd * 34; tz = TB.zc; }
+    }
     const dx = tx - sh.x, dz = tz - sh.z, dist = Math.hypot(dx, dz);
     const vmax = sh.kind === 'pilot' ? 11 : 8;
     const v = Math.min(vmax, dist * 0.6);
@@ -671,15 +725,24 @@ export function createTransit(E) {
   const trkRng = ctx.rng('port-trucks'); // סימולציה — זרם עם זרע, לא Math.random (שתי ריצות זהות)
   const NTRUCK = 7, BOXC = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'];
   let trk = null, trkTry = 0;
+  // r4-stall-drive: בנייה במנות — מנה לכל צעד (מסלול ועצירות, רשתות, צורות לשכבה הרחוקה): קודם 16–20 מ"ש בצעד אחד
+  let trkGen = null;
   function buildTrucksLazy() {
+    if (!trkGen) trkGen = buildTrucksGen();
+    if (trkGen.next().done) trkGen = null;
+  }
+  function* buildTrucksGen() {
     const cr = PORT.cranes.filter(Boolean);
     if (trk || cr.length < 1) return;
     let lx = 0; for (const c of cr) lx += c.x; lx /= cr.length;
     const gate = (world.poi || []).find((p) => p.id === 'port_gate');
     const gx = gate ? gate.x - 2 : 1398, gz = gate ? gate.z : 2801;
-    const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, 3048], [1296, 3048], [1296, gz + 4], [gx, gz + 4]], 2));
+    const zs = world.bigbridges ? 3030 : 3048; // (r4-bridges) הפנייה הדרומית — לפני שדרת המגדלים, לא עליה
+    const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, zs], [1296, zs], [1296, gz + 4], [gx, gz + 4]], 2));
     // נקודת העצירה של כל עגורן על המסלול
-    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ss += 1) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    // (r4-stall-drive: המרחק משתנה לכל היותר מטר לכל מטר נסיעה — מדלגים על מה שבטוח רחוק יותר; אותה תוצאה בדיוק, ‎1/20 מהדגימות)
+    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } ss += Math.max(1, Math.floor(d - bd)); } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    yield;
     const g = createGB();
     // משאית סמי־טריילר (16.5 מ'): קבינה מקדימה (‎-Z), שלדה, גלגלים, עמודי הנעילה של המכולה
     g.box(0, 1.9, -6.9, 2.5, 2.6, 2.3, '#e8e8e2'); g.box(0, 2.2, -8.06, 2.3, 1.0, 0.05, '#24394c'); g.box(0, 3.35, -6.6, 2.4, 0.3, 1.6, '#d8d8d2');
@@ -694,7 +757,7 @@ export function createTransit(E) {
     tm.castShadow = true; bm.castShadow = true;
     const cc = new THREE.Color();
     for (let i = 0; i < NTRUCK; i++) bm.setColorAt(i, cc.set(BOXC[i % 4]));
-    group.add(tm, bm);
+    yield;
     // בשכבה המשותפת של התנועה (farcars — BatchedMesh אחד, בלי קריאות ציור משלהן): משאית ריקה + משאית עם מכולה בכל צבע.
     // אם אין שכבה / אין מקום — ה-InstancedMesh למעלה (גיבוי)
     let fs = null;
@@ -703,21 +766,24 @@ export function createTransit(E) {
       if (F) {
         const truckG = g.build();
         const empty = F.shape([{ g: truckG }]);
-        const full = BOXC.map((c) => { const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); return F.shape([{ g: truckG }, { g: b.build() }]); });
+        const full = [];
+        for (const c of BOXC) { yield; const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); full.push(F.shape([{ g: truckG }, { g: b.build() }])); }
         if (empty >= 0 && full.every((x) => x >= 0)) fs = { empty, full };
       }
     } catch { fs = null; }
     const T = [];
     for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
     for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + trkRng.next() * 20; }
+    yield;
     // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
     const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
     for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
+    group.add(tm, bm); // רק עכשיו — לפני שיש מיקומים המשאיות היו מופיעות בראשית
     trk = { path, stops, T, tm, bm, picked: 0, fs, ys };
     PORT.trucks = true;
   }
   function updateTrucks(dt) {
-    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1) buildTrucksLazy(); return; }
+    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1 || trkGen) buildTrucksLazy(); return; }
     const { path, stops, T } = trk;
     for (let i = 0; i < T.length; i++) {
       const t = T[i];
@@ -816,6 +882,7 @@ export function createTransit(E) {
   const wakeP = { x: null, z: null, h: 0, t: 0 };
   function updateShips(dt) {
     let docked = false, dockT = 0;
+    HARBOR.req = null; HARBOR.passing = false;
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i];
       const ph = sh.phases[sh.ph];
@@ -831,6 +898,8 @@ export function createTransit(E) {
       const rem = ph.path.L - sh.s;
       if (ph.slow) v = Math.min(v, 0.8 + rem * 0.04);
       if (sh.s < 60 && sh.ph > 0) v = Math.min(v, 1 + sh.s * 0.08);
+      if (ph.unberth && ph.gateS > 0 && sh.s < ph.gateS - sh.L / 2 - 40) v = Math.min(v, 3.2); // הגוררות מסובבות אותה לאט באגן
+      if (ph.gateS > 0 && HARBOR.built) v = gateSpeed(sh, ph, v);
       sh.vs = v;
       sh.s += v * dt;
       if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
@@ -853,7 +922,7 @@ export function createTransit(E) {
         const prev = sh.phases[(sh.ph + sh.phases.length - 1) % sh.phases.length], next = sh.phases[(sh.ph + 1) % sh.phases.length];
         samplePath(prev.path, prev.path.L, _q);
         const h0 = _q.h;
-        const nx = next.path ? samplePath(next.path, 1, _ah).h : h0;
+        const nx = next.path && !(next.gateS > 0) ? samplePath(next.path, 1, _ah).h : h0;
         const f = Math.max(0, Math.min(1, (sh.t - ph.t * 0.75) / Math.max(1, ph.t * 0.25)));
         const d = Math.atan2(Math.sin(nx - h0), Math.cos(nx - h0));
         h = h0 + d * (f * f * (3 - 2 * f));
@@ -861,6 +930,8 @@ export function createTransit(E) {
       } else {
         const sS = Math.min(ph.path.L, sh.s + (sh.vs || 0) * alpha * STEP_S);
         samplePath(ph.path, sS, _q); h = samplePath(ph.path, sS + Math.max(25, sh.L * 0.3), _ah).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5;
+        // (r4-bridges) יציאה מהרציף: נמשכת הצידה ומסתובבת בהדרגה באמצע האגן
+        if (ph.unberth && ph.gateS > 0 && sS < ph.gateS - sh.L / 2 - 30) { const prev = sh.phases[(sh.ph + sh.phases.length - 2) % sh.phases.length], h0 = samplePath(prev.path, prev.path.L, _ah).h; h = h0 + Math.atan2(Math.sin(h - h0), Math.cos(h - h0)) * unberthTurn(sS, ph.gateS - sh.L / 2 - 30); }
       }
       sh.x = _q.x; sh.z = _q.z; sh.h = h;
       const big = Math.min(1, 30 / Math.max(6, sh.L)); // אוניות גדולות מתנדנדות פחות
@@ -931,12 +1002,12 @@ export function createTransit(E) {
 
   const cOut = { buses: 0, trains: 0, planes: null, ships: 0 };
   // ---------- הקמה ----------
-  buildLines();
-  try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
-  try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
-  try { buildShips(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
-  try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
-  try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
+  yield; buildLines();
+  yield; try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
+  yield; try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
+  yield; try { buildShips(); markGates(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
+  yield; try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
+  yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   return {
     update(dt, focus) {
@@ -985,6 +1056,7 @@ export function createTransit(E) {
       for (const m of mats) m.dispose();
     },
     lines, vbus,
+    fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
   };
 }

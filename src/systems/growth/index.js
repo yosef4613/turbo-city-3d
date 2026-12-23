@@ -9,7 +9,7 @@
 import { createFleet } from './fleet.js';
 import { interiorPlaces } from './frames.js';
 
-export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
+export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior', 'story', 'solidAt'];
 
 export default function create() {
   let ctx = null, cfg = null;
@@ -103,6 +103,18 @@ export default function create() {
     return { ok: true, stage: n, building: !!build };
   }
 
+  // מימון מתוך הסיפור (מכונה 68, החלטת הבעלים 23.12): השלב הוא חובה ברצף הראשי, ולכן הוא נפתח בלי מחיר, דרגה ועבודות.
+  // בנייה שכבר התחילה בכסף של השחקן — נגמרת עכשיו, והכסף חוזר אליו.
+  function grant(n) {
+    n = Math.min(5, Math.round(n) || 0);
+    if (stage >= n) return false;
+    for (let k = stage + 1; k <= n; k++) {
+      if (build && build.stage === k && S(k).price > 0) call('economy', 'add', S(k).price, 'garage:growth:grant');
+      complete(k);
+    }
+    return true;
+  }
+
   function complete(n) {
     const prev = stage;
     stage = Math.max(stage, n);
@@ -127,6 +139,22 @@ export default function create() {
   function checkOvertake() {
     const ix = index();
     if (ix.passed && !seen.has('overtake')) { msg('rivi', 'overtake', {}, 'overtake'); ctx.emit('growth:overtake', ix); refresh3d(); }
+  }
+
+  // ---------- הבנייה בסיפור (משימות g2–g5, שלב grow) ----------
+  // story(n, t): t<1 — רק מציגים בעולם את אתר הבנייה של שלב n (בלי כסף, בלי שעות, לא נשמר); t>=1 — השלב נפתח (grant של מכונה 68
+  // אם קיימת, אחרת כמו complete), בלי הודעות "נפתח!" — הסיפור עצמו מספר. בנייה ששולמה ועוד לא נגמרה — הכסף חוזר. story(n, null) — מסתירים
+  let show = null; // {stage, t}
+  function story(n, t = 1) {
+    if (stage >= n || t === null || !S(n)) { const had = !!show; show = null; if (had) refresh3d(); return stage >= n; }
+    if (t < 1) { show = { stage: n, t: Math.max(0, t) }; refresh3d(); return true; }
+    show = null;
+    for (let i = stage + 1; i <= n; i++) seen.add('opened:' + i).add('ready:' + i);
+    if (n >= 4) seen.add('moved').add('zeev').add('gideon');
+    if (typeof api.grant === 'function') { api.grant(n); if (stage >= n) return true; }
+    if (build && build.stage <= n) call('economy', 'add', S(build.stage).price, 'garage:growth:refund');
+    complete(n);
+    return true;
   }
 
   // ---------- ה-POI ----------
@@ -174,14 +202,15 @@ export default function create() {
       world3d.set(view());
     }).catch((e) => { w3dFailed = true; ctx.warn && ctx.warn('growth', e && e.message); }).finally(() => { w3dLoading = false; });
   }
-  const view = () => ({ stage, build: build ? { stage: build.stage, t: buildT() } : null, lot: lot(), branch: cfg.branch, annex: cfg.annex, overtake: seen.has('overtake') });
+  const view = () => ({ stage, build: show && show.stage > stage ? { ...show } : build ? { stage: build.stage, t: buildT() } : null, lot: lot(), branch: cfg.branch, annex: cfg.annex, overtake: seen.has('overtake') });
   const buildT = () => { if (!build) return 0; const s = S(build.stage); const tot = (s && s.build) || 1; return Math.max(0, Math.min(1, 1 - (build.until - absHour()) / tot)); };
 
   // ---------- אירועים ----------
   function onHour() {
     const h = absHour();
     if (lastHour == null) { lastHour = h; return; }
-    const n = Math.max(0, Math.min(24, Math.round(h - lastHour)));
+    // כמו העסקים (economy.onHour): שעה לכל היותר — הכנסה על זמן שמשחקים, לא על שינה או קפיצת שעון
+    const n = Math.max(0, Math.min(1, Math.round(h - lastHour)));
     lastHour = h;
     const s = S(stage);
     if (s && s.income > 0 && n > 0) { const v = s.income * n; earned += v; call('economy', 'add', v, 'garage:growth:income'); }
@@ -215,6 +244,7 @@ export default function create() {
     info: () => ({ stage, build: build ? { ...status(build.stage) } : null, next: status(stage + 1), cur: status(stage), money: money(), rank: rank(), rankName: RANKS[rank() - 1] || '', jobs: jobsDone(), index: index(), earned, bonusPaid, lot: lot() ? { ...lot() } : null }),
     stages: () => (cfg ? cfg.stages.map((s) => status(s.id)) : []),
     invest: (n) => invest(n),
+    grant: (n) => grant(n),
     pois: () => pois(),
     poi: (id) => pois().find((p) => p.id === id) || null,
     index: () => index(),
@@ -234,7 +264,9 @@ export default function create() {
       if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
       return stage;
     },
+    solidAt: (x, z, pad) => !!(world3d && world3d.solidAt && world3d.solidAt(x, z, pad)),
     finishBuild: () => finishBuildIfDue(true),
+    story: (n, t) => story(n, t),
     fleet: () => (fleet ? fleet.info() : null),
     // הפנים: inside/state/place/places/enter(id)/exit/pos/walkTo/blocked/actions/run/info
     interior: () => (interiors ? interiors.api : null),
@@ -273,6 +305,7 @@ export default function create() {
     update(dt) {
       tick++;
       if (fleet) fleet.update(dt, tick);
+      if (fleet && world3d) world3d.fleetStep(dt); // fleet: כלי צי שיוצא מהשער (world3d)
       if (interiors) interiors.step(dt);
       if (tick % 30 === 0) {
         if (finishBuildIfDue(false)) return;
@@ -286,10 +319,12 @@ export default function create() {
     load(s) {
       if (!s) return;
       stage = Math.max(1, Math.min(5, Math.round(s.stage) || 1));
+      show = null;
       build = s.build && s.build.stage > stage ? { stage: s.build.stage, until: absHour() + (Number(s.build.left) || 0) } : null;
       seen.clear();
       if (Array.isArray(s.seen)) for (const k of s.seen) seen.add(k);
       earned = s.earned || 0; bonusPaid = s.bonusPaid || 0;
+      lastHour = absHour(); // השעון כבר של השמירה (core/save.js) — בלי זה ההפרש בין הימים שולם כהכנסה
       syncFlag();
       syncPois(true);
       refresh3d();

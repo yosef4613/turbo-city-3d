@@ -1,0 +1,88 @@
+{
+ "version": "v204",
+ "state": "middle",
+ "expect": {
+  "profile": {
+   "money": 392600,
+   "up": {
+    "engine": 3,
+    "brakes": 2,
+    "grip": 0,
+    "nitro": 0
+   },
+   "cars": [
+    "ev",
+    "oldpickup",
+    "story:tow_truck"
+   ],
+   "biz": [
+    "icecream"
+   ],
+   "jobs": {},
+   "done": [
+    "m01",
+    "m02",
+    "m03",
+    "m04",
+    "m05",
+    "m06",
+    "m07",
+    "m08",
+    "m09",
+    "m10",
+    "m11",
+    "m12",
+    "m13"
+   ],
+   "chapter": 3,
+   "flags": {
+    "growth_stage": 1,
+    "team_named": true,
+    "chapter_done": 2,
+    "shuki_joined": true,
+    "shmuel_joined": true,
+    "shabtai_joined": true,
+    "gideon_refused": true,
+    "legend_heard": true,
+    "logbook_found": true,
+    "clue_old_town": true,
+    "clue_marina": true,
+    "gideon_suspected": true
+   },
+   "home": [
+    1,
+    1
+   ],
+   "growth": 1,
+   "day": 1
+  },
+  "where": {
+   "mode": "drive",
+   "type": "ev",
+   "x": 1920,
+   "z": 1678,
+   "dy": 0,
+   "water": false,
+   "upY": 1,
+   "dmg": 0,
+   "ctl": true,
+   "hidden": false,
+   "inside": [],
+   "core": "play",
+   "wanted": 0,
+   "releasing": false,
+   "act": null,
+   "retry": null,
+   "call": "handsfree",
+   "faded": false,
+   "preview": null,
+   "cam": "chase",
+   "tod": 10.352,
+   "choice": false,
+   "units": 1,
+   "veh": 44
+  },
+  "color": "#C8312B"
+ },
+ "raw": "{\"v\":1,\"at\":1798013182480,\"clock\":{\"t\":21.15000000000008,\"tod\":10.352499999998928,\"day\":1,\"scale\":1},\"systems\":{\"core\":{},\"render\":{\"kind\":\"clear\",\"wet\":0,\"manualUntil\":-1},\"world\":{},\"city\":{\"broken\":[\"lamp:2681\"],\"mall\":{\"bag\":[]}},\"vehicles\":{\"list\":[{\"type\":\"ev\",\"x\":1919.9861415988626,\"z\":1677.8170069525042,\"heading\":1.5,\"damage\":0,\"color\":\"#C8312B\",\"upg\":{\"engine\":3,\"brakes\":2,\"grip\":0,\"nitro\":0}}]},\"player\":{\"mode\":\"drive\",\"x\":1919.9861415988626,\"z\":1677.8170069525042,\"heading\":1.5,\"vtype\":\"ev\",\"cam\":0},\"traffic\":{\"density\":1,\"t\":21.15},\"economy\":{\"v\":1,\"money\":392600,\"unlocked\":[\"phone_app\",\"garage_save\",\"garage\",\"jobs:tow\",\"vehicle:tow_truck\",\"jobs:delivery\",\"jobs:taxi\",\"jobs:races\",\"jobs:ambulance\",\"garage_upgrades\",\"journal_pages\",\"poi:marina_pier\"],\"up\":{\"engine\":3,\"brakes\":2,\"grip\":0,\"nitro\":0},\"cars\":[\"story:tow_truck\",\"ev\"],\"biz\":{\"icecream\":{\"owned\":true,\"till\":0,\"earned\":0}},\"jobs\":{},\"done\":[\"m01\",\"m02\",\"m03\",\"m04\",\"m05\",\"m06\",\"m07\",\"m08\",\"m09\",\"m10\",\"m11\",\"m12\",\"m13\"],\"chapter\":3,\"hist\":[{\"t\":9,\"day\":1,\"tod\":10.15,\"delta\":100,\"reason\":\"mission:m01\",\"money\":600},{\"t\":9,\"day\":1,\"tod\":10.15,\"delta\":150,\"reason\":\"mission:m02\",\"money\":750},{\"t\":9,\"day\":1,\"tod\":10.16,\"delta\":200,\"reason\":\"mission:m03\",\"money\":950},{\"t\":10,\"day\":1,\"tod\":10.16,\"delta\":250,\"reason\":\"mission:m04\",\"money\":1200},{\"t\":10,\"day\":1,\"tod\":10.17,\"delta\":600,\"reason\":\"mission:m05\",\"money\":1800},{\"t\":10,\"day\":1,\"tod\":10.17,\"delta\":400,\"reason\":\"mission:m06\",\"money\":2200},{\"t\":11,\"day\":1,\"tod\":10.18,\"delta\":450,\"reason\":\"mission:m07\",\"money\":2650},{\"t\":11,\"day\":1,\"tod\":10.18,\"delta\":500,\"reason\":\"mission:m08\",\"money\":3150},{\"t\":11,\"day\":1,\"tod\":10.19,\"delta\":150,\"reason\":\"mission:m09\",\"money\":3300},{\"t\":12,\"day\":1,\"tod\":10.2,\"delta\":200,\"reason\":\"mission:m10\",\"money\":3500},{\"t\":12,\"day\":1,\"tod\":10.2,\"delta\":300,\"reason\":\"mission:m11\",\"money\":3800},{\"t\":12,\"day\":1,\"tod\":10.21,\"delta\":350,\"reason\":\"mission:m12\",\"money\":4150},{\"t\":13,\"day\":1,\"tod\":10.21,\"delta\":400,\"reason\":\"mission:m13\",\"money\":4550},{\"t\":13,\"day\":1,\"tod\":10.22,\"delta\":400000,\"reason\":\"test\",\"money\":404550},{\"t\":13,\"day\":1,\"tod\":10.22,\"delta\":-1600,\"reason\":\"garage:engine\",\"money\":402950},{\"t\":13,\"day\":1,\"tod\":10.22,\"delta\":-3400,\"reason\":\"garage:engine\",\"money\":399550},{\"t\":13,\"day\":1,\"tod\":10.22,\"delta\":-1100,\"reason\":\"garage:brakes\",\"money\":398450},{\"t\":13,\"day\":1,\"tod\":10.22,\"delta\":-5200,\"reason\":\"vehicle:ev\",\"money\":393250},{\"t\":17,\"day\":1,\"tod\":10.28,\"delta\":-150,\"reason\":\"garage:paint\",\"money\":393100},{\"t\":17,\"day\":1,\"tod\":10.28,\"delta\":-500,\"reason\":\"business:buy:icecream\",\"money\":392600}],\"stats\":{\"earned\":{\"mission\":4050,\"test\":400000},\"spent\":{\"upgrade\":6100,\"vehicle\":5200,\"paint\":150,\"business\":500}}},\"missions\":{\"v\":1,\"done\":[\"m01\",\"m02\",\"m03\",\"m04\",\"m05\",\"m06\",\"m07\",\"m08\",\"m09\",\"m10\",\"m11\",\"m12\",\"m13\"],\"flags\":{\"growth_stage\":1,\"team_named\":true,\"chapter_done\":2,\"shuki_joined\":true,\"shmuel_joined\":true,\"shabtai_joined\":true,\"gideon_refused\":true,\"legend_heard\":true,\"logbook_found\":true,\"clue_old_town\":true,\"clue_marina\":true,\"gideon_suspected\":true},\"chapter\":3,\"readyIn\":{\"m14\":8.4},\"resume\":{},\"announced\":[\"m01\",\"m02\",\"offer:job\"],\"side\":{\"used\":{\"tow\":[\"side.tow.06\"],\"taxi\":[\"side.taxi.07\"],\"ambulance\":[\"side.ambulance.03\",\"side.ambulance.02\",\"side.ambulance.07\",\"side.ambulance.08\"]},\"racesWon\":{},\"photos\":[],\"stunts\":{},\"pages\":[],\"jobsDone\":{},\"rot\":0,\"jhint\":null,\"dlv\":{\"special\":{}},\"gigs\":{\"done\":[],\"told\":[\"lab_samples\"]}},\"crew\":{\"recent\":[],\"used\":{},\"moneyStep\":6,\"last\":null,\"n\":0}},\"police\":{\"enabled\":true},\"audio\":{\"station\":\"kol_turbo\",\"shows\":{\"done\":2,\"newsN\":2,\"newsDue\":true,\"aired\":{},\"sinceNews\":1000000021},\"kt\":null},\"ui\":{\"messages\":[{\"from\":\"zeev\",\"name\":\"זאב\",\"text\":\"\\\"ברוך הבא\\\" — מחכה לך בטרמינל. לחץ G כשתגיע.\",\"t\":\"10:08\",\"read\":false,\"me\":false},{\"from\":\"zeev\",\"name\":\"זאב\",\"text\":\"\\\"המפתחות\\\" — מחכה לך במוסך של טורבו. לחץ G כשתגיע.\",\"t\":\"10:08\",\"read\":false,\"me\":false},{\"from\":\"shmuel\",\"name\":\"שמואל\",\"text\":\"\\\"דגימות דחופות לבית החולים\\\" — משימה חדשה בטלפון, \\\"צוות טורבו\\\". לחץ G כשתגיע.\",\"t\":\"10:10\",\"read\":false,\"me\":false},{\"from\":\"rivi\",\"name\":\"ריבי\",\"text\":\"אפשר להשקיע בשלב הבא: שיפוץ והרחבה. פתח את \\\"טורבו גדל\\\" בטלפון.\",\"t\":\"10:11\",\"read\":false,\"me\":false},{\"from\":\"rivi\",\"name\":\"ריבי\",\"text\":\"עבודה ראשונה! חבילה דחופה מהשוק בעיר העתיקה לקניון במרכז. חנות תבלינים פותחת סניף, ומישהו שכח את השלט.\",\"t\":\"10:19\",\"read\":false,\"me\":false}]},\"home\":{\"inside\":false,\"house8\":{\"ext\":1,\"int\":1,\"cars\":[]}},\"growth\":{\"v\":1,\"stage\":1,\"build\":null,\"seen\":[\"ready:2\"],\"earned\":0,\"bonusPaid\":0},\"npc\":{\"companion\":{\"want\":true,\"mode\":\"with\"}},\"peds\":{}}}"
+}
