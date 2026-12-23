@@ -19,6 +19,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { applySite } from '../../src/systems/city/synagogue/layout.js';
+import { mergeWorldPart } from '../../src/shared/worldload.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -28,6 +30,12 @@ const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3
 fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+// העולם כמו במשחק: כל החלקים, והמגרש של בית הכנסת הגדול (great_synagogue)
+function loadWorld() {
+  const dir = path.join(ROOT, 'data/world'), rd = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), W = rd('world.json');
+  for (const p of W.parts || []) mergeWorldPart(W, rd(p));
+  return applySite(W);
+}
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 
 // ---------- א) נתונים ----------
@@ -35,7 +43,7 @@ if (run('a')) {
   console.log('— א) נתונים');
   const cfg = readJson('data/jobs/delivery.json');
   const side = readJson('data/story/side.json').jobs.delivery;
-  const world = readJson('data/world/world.json');
+  const world = loadWorld();
   const pois = new Set(world.poi.map((p) => p.id));
   const { BRANDS } = await import('../../quarry/brands/meta.js');
   const badShop = cfg.shops.filter((s) => !BRANDS[s.brand] || !BRANDS[s.brand].parts.logo || !['city_0.js', 'city_1.js', 'city_2.js'].includes(BRANDS[s.brand].files.logo) || !pois.has(s.poi));
@@ -101,7 +109,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
     if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
   }
   const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
   const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   async function open(query, vp = { width: 192, height: 108 }, dsf = 1) {
     const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
@@ -110,7 +118,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
     await page.goto(server.url + query);
-    await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
+    await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
     await page.addScriptTag({ content: solverSrc });
     // עזרים בתוך הדף
     await page.evaluate(() => {
