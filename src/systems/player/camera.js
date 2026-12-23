@@ -140,7 +140,7 @@ export function createCameraRig() {
         ch.orbitY = clamp(ch.orbitY, -2.2, 2.2); ch.orbitP = clamp(ch.orbitP, -0.6, 0.5);
         const lb = info.lookBack ? Math.PI : 0;
         ch.lookBack = damp(ch.lookBack, lb, 14, dt);
-        dQuat.copy(hood.q).multiply(tmpQ.setFromEuler(eul.set(-0.05 + ch.orbitP, hood.yaw + ch.orbitY + ch.lookBack, 0, 'YXZ')));
+        dQuat.copy(hood.q).multiply(tmpQ.setFromEuler(eul.set((c.air ? -0.13 : -0.05) + ch.orbitP, hood.yaw + ch.orbitY + ch.lookBack, 0, 'YXZ')));
         dFov = 72 + 6 * sf;
       } else if (c.air) {
         // r5-fly: מסוק / מטוס — מצלמה משלהם (vehicles/air/camera.js); קירות וקרקע — כמו ברכב
