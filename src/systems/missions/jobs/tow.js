@@ -204,7 +204,7 @@ export const tow = {
     const J = (E.api('economy').jobs() || []).find((x) => x.id === 'tow');
     st.rank = (J && J.rank) || 1;
     if (st.rank >= 3) st.fast = true;
-    E.notify(`גרר · דרגה ${st.rank}: ${TOW_RANKS[st.rank - 1] || TOW_RANKS[0]}`, { ms: 2600 });
+    if (!s.story) E.notify(`גרר · דרגה ${st.rank}: ${TOW_RANKS[st.rank - 1] || TOW_RANKS[0]}`, { ms: 2600 });
     if (c) {
       makeVisuals(E, st);
       // הבעלים מחכה ליד הרכב (מערכת הדמויות) — בצד הרחוק מהכביש
@@ -213,7 +213,7 @@ export const tow = {
       const f = fwd(c.heading);
       const ox = c.x + (out.x / ol) * (st.cwd / 2 + 1.4) - f.x * 1.2, oz = c.z + (out.z / ol) * (st.cwd / 2 + 1.4) - f.z * 1.2;
       st.ownerAt = { x: ox, z: oz };
-      makePerson(LOOKS.driver, 31).then((h) => {
+      if (!s.story) makePerson(LOOKS.driver, 31).then((h) => {
         if (!h) return;
         if (!st.vis || st.done) { h.dispose(); return; }
         st.owner = h;
@@ -310,9 +310,9 @@ export const tow = {
         st.done = true;
         // בונוס זמן (עד 25% מהשכר, לפי הזמן שנשאר)
         const frac = clamp((tl / st.T) * 2, 0, 1);
-        const q = E.api('economy').jobQuote('tow', { distance: (M.def.quote || {}).distance || 0, timeLimit: st.T, damage: (100 - st.cond) / 100 });
+        const q = s.story ? null : E.api('economy').jobQuote('tow', { distance: (M.def.quote || {}).distance || 0, timeLimit: st.T, damage: (100 - st.cond) / 100 });
         const bonus = q && q.pay > 0 ? round10(q.pay * 0.25 * frac) : 0;
-        E.notify(`הרכב בעמדת השירות במוסך · מצב ${Math.round(st.cond)}% · ${tl > 0 ? 'נשאר ' + fmt(tl) : 'באיחור'}`, { kind: 'ok', ms: 3500 });
+        if (!s.story) E.notify(`הרכב בעמדת השירות במוסך · מצב ${Math.round(st.cond)}% · ${tl > 0 ? 'נשאר ' + fmt(tl) : 'באיחור'}`, { kind: 'ok', ms: 3500 });
         if (bonus > 0) { E.api('economy').add(bonus, 'job:tow:time'); E.notify(`בונוס זמן: ₪${E.nf(bonus)}`, { kind: 'ok' }); }
         return 'done';
       }
@@ -411,7 +411,7 @@ export const tow = {
     }
     if (st.phase === 'drop') {
       st.phase = 'lowering'; st.lowT = 0; st.lowAt = M.t;
-      E.flash('מוריד את הרכב…', 1400);
+      if (!s.story) E.flash('מוריד את הרכב…', 1400);
       E.stepChanged(M);
       return true;
     }

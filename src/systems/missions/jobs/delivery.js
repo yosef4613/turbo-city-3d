@@ -6,6 +6,8 @@
 // ו"משימה מיוחדת" בכל דרגה חדשה: בלי פגיעה — פי 2 (074v_econ: econOnPay / econSpecialFor).
 // הנתונים: data/jobs/delivery.json. החיבורים: side.js (makeJob, tick), steps.js (HANDLERS, requirement: needVehicle).
 // ארבעה סוגי שלבים: dlv_shop (נסיעה לחנות) · dlv_load (ברגל: הרמה והעמסה) · dlv_drive (נסיעה לדלת) · dlv_hand (ברגל: מסירה).
+import { hash01, onIsland, roadDist, villaStops, nearestVilla } from '../island.js';
+import { PALM } from '../../../shared/palm.js';
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
@@ -736,6 +738,25 @@ export function createDelivery(E, cfg, jobDef, state) {
     return q ? { x: q.x, z: q.z, heading: q.heading, cls: q.cls } : { x: p.x, z: p.z, heading: p.heading || 0, cls: 'street' };
   };
 
+  // יעד באי הדקל: הגרלה לפי הזרע (cfg.island.chance), או רחוב שכבר נפל על האי → כתובת של וילה.
+  // force.island — 'villa' | 'hotel' | 'marina' (משימות צד ובדיקות)
+  function islandStop(stop, seed, force) {
+    const C = cfg.island;
+    if (!C || !poiOf('palm_island')) return null;
+    let kind = (force && force.island) || null;
+    if (!kind && !force && hash01(seed) < C.chance) { const h = hash01(seed + 1); kind = h < C.hotel ? 'hotel' : h < C.hotel + C.marina ? 'marina' : 'villa'; }
+    const there = onIsland(stop);
+    if (!kind && !there) return null;
+    if (kind === 'hotel' || kind === 'marina') {
+      const id = kind === 'hotel' ? 'palm_hotel' : 'palm_marina';
+      const q = roadAt(id);
+      if (q) return { ...q, poi: id, label: `${poiName(id)}, ${PALM.name}` };
+    }
+    const all = villaStops(E.env().net);
+    const v = there && !kind ? nearestVilla(E.env().net, stop) : all[Math.floor(hash01(seed + 2) * all.length) % all.length];
+    return v ? { x: v.x, z: v.z, heading: v.heading, cls: v.cls, poi: null, label: v.label, number: v.number } : null;
+  }
+
   // ---------- הגדרת העבודה ----------
   // force (בדיקות): {shop, types:[...]} — חנות וחבילות קבועות
   function makeJob(here, force) {
@@ -782,12 +803,18 @@ export function createDelivery(E, cfg, jobDef, state) {
         const dd = E.api('world').district ? E.api('world').district(q.x, q.z) : null;
         stop = { ...q, poi: null, label: dd && dd.name ? fmt(T.street, { district: String(dd.name).replace(/^ה/, '') }) : T.door };
       }
-      const dist = Math.max(80, D(prev, stop) * 1.3);
+      // הלקוח והדלת (אותו סדר הגרלות כמו תמיד — גם כשהיעד מוחלף לאי)
+      const pc = pickCustomer(i), ck = stop.poi === SHUL ? 'man' : pc; // בבית הכנסת — הגבאי
+      const seed = Math.floor(rnd() * 1e6);
+      let number = 2 + Math.floor(rnd() * 60);
+      const surname = pick(SURNAMES);
+      // אי הדקל (r4-island): חלק מהדלתות — וילות, מלון הדקל או המרינה; בחירה לפי הזרע של הדלת, בלי לצרוך אקראיות
+      if (!stop.poi) { const isle = islandStop(stop, seed, force); if (isle) { stop = isle; if (isle.number) number = isle.number; } }
+      // אל האי ומתוכו — אורך הנסיעה האמיתי (דרך הגשר), לא קו אווירי
+      const dist = Math.max(80, onIsland(stop) || onIsland(prev) ? roadDist(E.env().net, prev, stop) : D(prev, stop) * 1.3);
       const tm = cfg.time;
       const time = Math.max(tm.minLeg || 60, Math.round(((tm.base + tm.perMeter * dist) * (spec.timeMul || 1)) / 5) * 5) + (i ? tm.handoff || 0 : 0);
-      let ck = pickCustomer(i);
-      if (stop.poi === SHUL) ck = 'man'; // הגבאי
-      stops.push({ x: stop.x, z: stop.z, heading: stop.heading, cls: stop.cls || 'street', poi: stop.poi, label: stop.label, dist: Math.round(dist), time, customer: ck, seed: Math.floor(rnd() * 1e6), number: 2 + Math.floor(rnd() * 60), surname: pick(SURNAMES) });
+      stops.push({ x: stop.x, z: stop.z, heading: stop.heading, cls: stop.cls || 'street', poi: stop.poi, label: stop.label, dist: Math.round(dist), time, customer: ck, seed, number, surname });
       parcels.push({ type, stop: i });
       prev = stop;
     }

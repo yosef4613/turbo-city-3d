@@ -10,6 +10,7 @@ import { buildCharacter, DIM } from './character.js';
 import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
 import { actionPose, HOLD } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
+import { volumeFloor, volumeMove, volumeRay, volumeAt } from '../../shared/volumes.js'; // r4-fortress: מקומות עם כמה מפלסים (מגדל השעון, המבצר)
 import { seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
 import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
@@ -75,28 +76,34 @@ export default function createPlayer() {
   const V = () => ctx.api('vehicles');
   const W = () => ctx.api('world');
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
-  const ground = (x, z) => {
+  // y — הגובה של מי ששואל (רק במקום עם כמה מפלסים; בלי y — גובה הכניסה של המקום)
+  const ground = (x, z, y) => {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
     const w = W();
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
-    return Number.isFinite(g) ? g : 0;
+    return volumeFloor(x, z, y, Number.isFinite(g) ? g : 0);
   };
   const env = {
     ground,
+    move: volumeMove,
     water: (x, z) => {
       const w = W();
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
       if (Number.isFinite(h) && h >= -0.45) return false;
-      // (r4-island) על סיפון של גשר / מזח (env.addDeck) מעל המים — הולכים; קודם כל גשר מעל ים עמוק עצר את ההליכה
-      return !(w.raycastGround(x, z) > 0.3);
+      // על סיפון מעל המים (גשר, אי בנוי, מזח — env.addDeck) הולכים; קודם גשר מעל ים עמוק עצר את ההליכה (r4-island, r4-inside-towers)
+      if (w.raycastGround(x, z) > 0.3) return false;
+      const c = ctx.api('city'), dk = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
+      return !(Number.isFinite(dk) && dk > 0.2);
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
-      const out = [];
+      const out = [], here = ground(x, z);
       for (const b of list) {
+        if (b.y1 < here - 1) continue; // כולה מתחת למשטח שהולכים עליו (עמוד של גשר מתחת לסיפון)
+        if (typeof b.id === 'string' && b.id.startsWith('vol:')) continue; // הולך הרגל נכנס — הקירות עצמם ב-volumes
         const base = ground((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
         out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8) });
       }
@@ -112,7 +119,10 @@ export default function createPlayer() {
     },
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
-      return r && r.point ? r : null;
+      const hit = r && r.point && !(typeof r.id === 'string' && r.id.startsWith('vol:')) ? r : null;
+      const t = volumeAt(o.x, o.z, far + 1) ? volumeRay(o, d, far) : Infinity;
+      if (t < Infinity && !(hit && hit.distance <= t)) return { point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t }, distance: t };
+      return hit;
     },
   };
 
@@ -302,14 +312,14 @@ export default function createPlayer() {
     return { x: w.x, z: w.z, y: lerp(v.y + fr.rootY, ground(w.x, w.z), fr.ground), heading: wrapAngle(v.heading + fr.head), fr };
   }
 
-  function teleport(x, z, heading = 0) {
+  function teleport(x, z, heading = 0, y = undefined) { // y — המפלס (רק במקום עם כמה מפלסים)
     if ((state === 'drive' || state === 'enter') && vid) {
       if (state === 'enter') { state = 'drive'; approach = null; setDoor(V(), vid, 0); }
       V().teleport(vid, { x, z, heading });
     } else {
       if (state === 'exit') { setDoor(V(), vid, 0); state = 'foot'; vid = null; geo = null; }
       foot.x = x; foot.z = z; foot.heading = heading;
-      foot.y = ground(x, z); foot.vy = 0; foot.grounded = true; foot.speed = 0; foot.slide = null;
+      foot.y = ground(x, z, y); foot.vy = 0; foot.grounded = true; foot.speed = 0; foot.slide = null;
       savePrev(foot);
       cam.yaw = heading;
     }

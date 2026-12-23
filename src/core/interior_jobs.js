@@ -3,19 +3,14 @@
 // שימו לב: מה שהבנייה כותבת לתוך הפרמטרים שלה (התוכנית) נשאר ב-Worker — להחזיר אותו בתוצאה.
 // עבודה חדשה = שורה כאן. אותו קובץ משמש גם את החוט הראשי כשאין Worker (interior_worker_client.js).
 export const JOBS = {
-  // הקניון: כל הגאומטריה הקבועה + האור האפוי
-  'mall.geo': async ({ b, poi, G }) => {
-    const [{ makePlan }, { buildMall }] = await Promise.all([import('../systems/city/mall/plan.js'), import('../systems/city/mall/build.js')]);
-    const P = makePlan(b, poi, () => G), r = buildMall(P);
-    r.counters = P.shops.map((s) => s.counter || null); // הבנייה קובעת את מקום הדלפקים בתוך התוכנית — מחזירים אותם
-    return r;
-  },
   // בית הכנסת הגדול: כל הגאומטריה, האור האפוי ושכבות העיטור (OffscreenCanvas; אין — אותה עבודה בחוט הראשי)
   'synagogue.geo': async ({ hi }) => {
     const { buildAll } = await import('../systems/city/synagogue/interior/build.js');
     const g = buildAll(hi); let r = g.next(); while (!r.done) r = g.next();
     return r.value;
   },
+  // מפת האור והצל של הקניון ושל חנות (city/inside/roommap_calc.js)
+  'inside.map': async (d) => (await import('../systems/city/inside/roommap_calc.js')).roomMapNow(d),
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
