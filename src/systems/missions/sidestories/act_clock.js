@@ -433,7 +433,10 @@ export const HANDLERS = {
       const a = s.acts[st.win[0]];
       if (a.auto) {
         const q = a.at && spot(E, a.at, s.up), close = !q || (D(p, q) < (a.r || 2.6) && Math.abs(p.y - q.y) < 2 && !p.vid);
-        if (close && !list(a.wait).some(walking) && !E.busy(M) && (st.auto = (st.auto || 0) + dt) > 0.4) run(M, s, st, E, st.win[0]);
+        if (close) st.wt = (st.wt || 0) + dt;
+        // מי שצריך להיות כאן (wait) — מחכים לו, אבל לא יותר מ-9 שניות
+        const late = list(a.wait).some((id) => { const g = npc(E) && npc(E).get(id); return walking(id) || (g && s.meet && D(g, spot(E, s.meet, s.up)) > 2); });
+        if (close && (!late || st.wt > 9) && !E.busy(M) && (st.auto = (st.auto || 0) + dt) > 0.4) run(M, s, st, E, st.win[0]);
         return null;
       }
       const n = p.vid ? null : nearest(E, s, st, p);
@@ -508,12 +511,17 @@ function escort(E, s, st, p) {
   if (st.busy != null && !st.fx) return;
   const inside = onTower(p);
   if (g.y > FY + 0.5) {
-    const ug = g.y > MY - 0.3 && D(g, pathAt(PATH.len)) > 0.6 ? PATH.len + 3 : pathOf(g), up = isUp(p) ? PATH.len - 0.2 : inside ? pathOf(p) + 1.7 : 0;
-    if (ug - up < 0.5 || (walking(id) && st.eu != null && Math.abs(st.eu - up) < 1)) return;
-    st.eu = up;
-    const pts = ug > PATH.len ? [spot(E, [1.5, -2.45], true), spot(E, [-2.6, -2.85], true)] : [];
-    for (let u = Math.min(ug, PATH.len) - 0.7; u > up; u -= 0.7) pts.push(pathAt(u));
-    if (up <= 0) pts.push(spot(E, [2.4, 1.2], false));
-    if (pts.length) walk(E, id, pts, null, D(g, p) > 6 || Math.abs(g.y - p.y) > 3 ? 2.6 : 1.7);
+    // יורד אחרי יוסף: המסלול מתארך בקצה ככל שיוסף מתקדם, ולא נבנה מחדש באמצע ההליכה
+    const up = isUp(p) ? PATH.len - 0.2 : inside ? pathOf(p) + 1.7 : 0, far = D(g, p) > 6 || Math.abs(g.y - p.y) > 3;
+    let w = WALK.get(id);
+    if (!w || w.tail == null) {
+      const top = g.y > MY - 0.3, [a] = local(g.x, g.z), ug = top ? PATH.len : pathOf(g);
+      if (ug - up < 0.5) return;
+      walk(E, id, top ? (a > 0.4 ? [spot(E, [1.5, -2.45], true)] : []).concat([spot(E, [-2.7, -2.85], true)]) : [pathAt(ug)], null, 1.7);
+      w = WALK.get(id); if (!w) return; w.tail = ug;
+    }
+    w.speed = far ? 2.9 : 1.7;
+    while (w.tail > up + 0.3) { w.tail = Math.max(up, w.tail - 0.7); w.pts.push(pathAt(w.tail)); }
+    if (up <= 0 && !w.out) { w.out = true; w.pts.push(spot(E, [2.4, 1.2], false)); }
   } else if (!walking(id) && s.meet && !(D(g, spot(E, s.meet, false)) < 0.6)) walk(E, id, (inside || onTower(g) ? [spot(E, [2.6, 0], false), spot(E, [5.2, 0], false)].filter((q) => onTower(g)) : []).concat([spot(E, s.meet, false)]), spot(E, s.meetFace || [9, 0], false), 1.7);
 }

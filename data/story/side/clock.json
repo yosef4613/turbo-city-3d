@@ -314,6 +314,7 @@
           "r": 2.6,
           "label": "ר׳ זלמן",
           "emptyAfter": true,
+          "wait": ["ss_shimon"],
           "hint": "רד עם שמעון אל ר׳ זלמן",
           "lines": [
             {"id": "ss_clock.50", "char": "ss_zalman", "text": "הוא קפץ! שבע דקות, בבת אחת! מה מצאת שם?"},
@@ -605,14 +606,14 @@
       "id": "shimB",
       "npc": "ss_shimon",
       "at": {"x": 1942.69, "z": 1737.17, "h": 1.512},
-      "if": ["done", "wedge=in", {"any": ["@now:evening", "@now:night"]}],
+      "if": ["done", "wedge=in", "@now:evening"],
       "say": [{"id": "ss_clock.99", "char": "ss_shimon", "text": "עליתי לבדוק. הטריז לא זז. מי שהידק, הידק."}, {"id": "ss_clock.100", "char": "ss_shimon", "text": "אתמול הנהג חיכה עוד דקה. מעצמו. אמרתי לו שהשעון מתחיל להשפיע."}]
     },
     {
       "id": "shimA",
       "npc": "ss_shimon",
       "at": {"x": 1946.2, "z": 1757.7, "h": -0.5},
-      "if": ["done", "wedge=out"],
+      "if": ["done", "wedge=out", "!@now:night"],
       "say": [
         {"id": "ss_clock.101", "char": "ss_shimon", "text": "עשר ושבע. כתוב. אתמול הלכנו לאט, ומישהו אפילו סיפר בדיחה."},
         {"id": "ss_clock.102", "char": "ss_shimon", "text": "אני עדיין עולה כל יום. ר׳ זלמן נתן לי את פח השמן. הוא אומר שזה מינוי."}
