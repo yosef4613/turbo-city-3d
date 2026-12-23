@@ -31,6 +31,8 @@ function ringStats(buf, end, n, scratch) {
 export function createLoop({ update, frame, idle = null, manual = false, budgeted = false }) {
   let acc = 0;
   let last = 0;
+  // הילוך איטי (הקפיצה ב-m14): כמה זמן סימולציה עובר בכל שנייה אמיתית. 1 — רגיל. rateLeft — שניות אמיתיות עד שחוזרים לבד ל-1
+  let rate = 1, rateLeft = 0;
   let running = false;
   let rafId = 0;
   let ticks = 0;
@@ -59,7 +61,8 @@ export function createLoop({ update, frame, idle = null, manual = false, budgete
     if (real > 0.25) real = 0.25; // חזרה מלשונית מוסתרת
     const tStart = performance.now();
     if (!manual) {
-      acc += real;
+      if (rate !== 1 && (rateLeft -= real) <= 0) rate = 1;
+      acc += real * rate;
       let n = 0;
       const t0 = tStart;
       // כמה צעדים נכנסים בתקציב לפי עלות צעד ממוצעת (לפחות 2: גם במחשב איטי מאוד המשחק לא "קופא")
@@ -144,6 +147,14 @@ export function createLoop({ update, frame, idle = null, manual = false, budgete
       if (idle) idle(t0, true);
       if (render) frame(0, STEP);
     },
+    // k: 0.2–1 · sec: זמן אמיתי עד החזרה ל-1 (עד 6 שנ'). הצעד עצמו לא משתנה (1/60) — רק כמה צעדים בשנייה; step() הידני לא מושפע
+    setRate(k, sec = 4) {
+      k = Number(k); sec = Number(sec);
+      rate = Number.isFinite(k) ? Math.min(1, Math.max(0.2, k)) : 1;
+      rateLeft = Number.isFinite(sec) ? Math.min(6, Math.max(0, sec)) : 4;
+      return rate;
+    },
+    get rate() { return rate; },
     flow,
     flowReset() { flowCount = 0; },
     get ticks() { return ticks; },

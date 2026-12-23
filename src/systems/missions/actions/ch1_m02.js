@@ -247,6 +247,15 @@ const refuel = {
     return !st.near ? "סחוב את הג'ריקן אל פתח הדלק" : st.on ? `ממלא דלק… ${Math.round((st.pour / (s.seconds || 4)) * 100)}%` : 'F — החזק: מלא דלק';
   },
   exit(M, s, st, E) { player(E).setAction(null, { prop: null }); st.can.dispose(); st.g.userData.dispose(); },
+  // נקודת ביניים (guard.js): הג'ריקן ביד, וכמה דלק כבר נמזג
+  save: (st) => ({ phase: st.phase, pour: Math.round(st.pour * 10) / 10, full: st.full ? 1 : 0 }),
+  restore(M, s, st, E, q) {
+    if (!q || q.phase !== 'carry') return true;
+    st.phase = 'carry'; st.near = false; st.pour = q.pour || 0;
+    if (q.full) st.full = 0.001;
+    player(E).setAction('carrySmall', { prop: st.can.group });
+    return true;
+  },
 };
 
 // ---------- יוני על הסולם, מנקה את השלט ----------
@@ -264,12 +273,28 @@ function yoniUp(E, on) {
   if (!N || !G) return;
   if (!on) { const p = doorPoint(-1.6, DEEP + 1.3); N.follow('yoni', null); N.spawn('yoni', { x: p.x, z: p.z, heading: G.f.h }); if (G.ladder) { G.ladder.removeFromParent(); G.ladder = null; } return; }
   holdKettle(E, false);
-  ladder(E);
+  ladder(E); G.down = false;
   const p = doorPoint(-0.9, DEEP + 0.55);
   if (!N.get('yoni')) N.spawn('yoni', { x: p.x, z: p.z, heading: G.f.h + Math.PI });
   const y = groundY(E, p.x, p.z) + UP;
   N.follow('yoni', () => ({ x: p.x, y, z: p.z, heading: G ? G.f.h + Math.PI : 0, state: 'stand' }));
   if (N.wave) N.wave('yoni', true); // היד משפשפת מול השלט
+}
+
+// סיים לנקות: יורד מהסולם אל המדרכה (הסולם נשאר מתחת לשלט). now — כבר למטה (הסצנה מתחילה עכשיו)
+function yoniDown(E, now) {
+  const N = npcOf(E);
+  if (!N || !G || (G.down && !now)) return;
+  G.down = true;
+  if (N.wave) N.wave('yoni', false);
+  const a = doorPoint(-0.9, DEEP + 0.55), b = doorPoint(-1.5, DEEP + 1.25), y = groundY(E, a.x, a.z);
+  if (now) { N.follow('yoni', null); const g = N.get('yoni'); if (!g || D(g, b) > 0.8) N.spawn('yoni', { x: b.x, z: b.z, heading: G.f.h }); return; }
+  let t = 0;
+  N.follow('yoni', (id, dt) => {
+    t += Number.isFinite(dt) ? dt : 1 / 60;
+    const k = clamp(t / 1.7, 0, 1), w = clamp((t - 1.7) / 0.7, 0, 1);
+    return { x: a.x + (b.x - a.x) * w, z: a.z + (b.z - a.z) * w, y: k < 1 ? y + UP * (1 - k) : groundY(E, a.x, a.z), heading: G ? G.f.h + (k < 1 ? Math.PI : Math.PI * (1 - w)) : 0, state: w > 0 && w < 1 ? 'walk' : 'stand', speed: 1.2 };
+  });
 }
 
 export const HANDLERS = { shutter, refuel };
@@ -284,11 +309,14 @@ export const HOOKS = {
   'm02.s3': { enter(M, s, st, E) { garageFront(E); if (G) { G.want = 1; G.lock.visible = false; } yoniIn(E); } },
   'm02.s4': {
     enter(M, s, st, E) { garageFront(E); if (G) { G.want = 1; G.lock.visible = false; } setWipe(0); yoniUp(E, true); st.wt = 0; },
-    tick(M, s, st, E, dt) { st.wt += dt; setWipe(smooth(clamp((st.wt - 1.5) / 16, 0, 1)) * 0.7); return null; },
+    tick(M, s, st, E, dt) { st.wt += dt; setWipe(smooth(clamp((st.wt - 1.5) / 16, 0, 1)) * 0.7); if (st.full || st.wt > 18) yoniDown(E); return null; },
   },
   'm02.s5': {
-    enter(M, s, st, E) { garageFront(E); if (G) G.want = 1; st.w0 = G ? Math.max(0.5, G.wipe) : 1; st.wt = 0; if (npcOf(E) && !npcOf(E).get('yoni')) yoniUp(E, true); },
-    tick(M, s, st, E, dt) { st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1)); return null; },
+    enter(M, s, st, E) { garageFront(E); if (G) G.want = 1; st.w0 = G ? Math.max(0.5, G.wipe) : 1; st.wt = 0; ladder(E); yoniDown(E, true); }, // המצלמה על השלט — act.shot שבשורה m02.13
+    tick(M, s, st, E, dt) {
+      st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1));
+      return null;
+    },
     exit(M, s, st, E) { setWipe(1); yoniUp(E, false); },
   },
   // ריבי בטלפון: כבר אפשר לצאת לדרך — הקו במפה מוביל אל השוק, שם מתחילה משימה 3

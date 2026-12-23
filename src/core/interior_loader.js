@@ -28,7 +28,7 @@ export const CLOSE_R = 110;     // מ' מהדלת: גם העבודה בחוט ה
 export const FAR_R = 420;       // התרחק: הבנייה ברקע נעצרת (ממשיכה כשחוזרים)
 const KEEP = 2;                 // כמה מקומות נשארים בזיכרון
 const BG_SLICE = 8;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
-const FG_SLICE = 26;            // מ"ש — פרוסה מאחורי מסך המעבר
+const FG_SLICE = 40;            // מ"ש — פרוסה מאחורי מסך המעבר
 const MAX_MS = 60000;           // גג לכניסה: אחריו מוותרים, והשליטה חוזרת לשחקן
 const STEP_WARN = 15;
 
@@ -70,6 +70,8 @@ export function createInteriorLoader(ctx, spec) {
     job: (name, args, direct) => (ctx.sync && direct ? direct() : offload(name, args)),
     label(t) { mark(); label = t; },
     texture: (tex, o) => textureSteps(rcall('renderer'), tex, o),
+    // עדכון של חלק מאטלס שכבר עלה (למשל שלט שצויר אחרי הכניסה): canvas — החלק, x, y — הפינה שלו בקנבס של האטלס; last — לבנות מיפים
+    patch: (tex, canvas, x, y, last) => patchTexture(rcall('renderer'), tex, canvas, x, y, last),
     // עבודה שלא מעכבת את הכניסה: ברקע, אחרי ש-build הסתיים (גם כשהשחקן כבר בפנים). ב-ctx.sync אין "אחר כך" — לבדוק S.sync
     after: (g) => { later.push(g); },
     warm: (group, o = {}) => warmSteps(ctx, group, o),
@@ -267,7 +269,7 @@ export function dropAllInteriors() { for (const m of ALL.values()) if (!m.busy()
 
 // ---------- לכרטיס המסך, צעד אחר צעד ----------
 // אטלס גדול (קנבס): הקצאה בלי תוכן, ואז רצועות. בסוף — mipmaps. הטקסטורה נשארת CanvasTexture רגילה (needsUpdate עובד).
-export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
+export function* textureSteps(renderer, tex, { rows = 256, until = Infinity } = {}) { // until — רק עד השורה הזאת (השאר יגיע ב-S.patch)
   const img = tex && tex.image;
   if (!renderer || !tex || !img || typeof renderer.initTexture !== 'function') return;
   const W = img.width, H = img.height, src = tex.source;
@@ -284,7 +286,7 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
     yield;
     tex.generateMipmaps = false;
     const box = new THREE.Box2(), at = new THREE.Vector2();
-    for (let y = 0; y < H; y += rows) {
+    for (let y = 0; y < H && y < until; y += rows) {
       const h = Math.min(rows, H - y);
       g.clearRect(0, 0, W, rows); g.drawImage(img, 0, y, W, h, 0, 0, W, h);
       // רצועה חלקית בסוף: flipY הופך את כל הרצועה, לכן השורות שלה יושבות בתחתית הקנבס
@@ -297,6 +299,14 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
     if (mips) { tex.generateMipmaps = true; const one = document.createElement('canvas'); one.width = one.height = 1; one.getContext('2d').drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); const t1 = new THREE.CanvasTexture(one); t1.colorSpace = tex.colorSpace; t1.generateMipmaps = false; t1.flipY = tex.flipY; renderer.copyTextureToTexture(t1, tex, null, new THREE.Vector2(0, tex.flipY ? H - 1 : 0)); t1.dispose(); }
   } finally { src.dataReady = true; tex.generateMipmaps = mips; strip.dispose(); }
   yield;
+}
+
+function patchTexture(renderer, tex, canvas, x, y, last = false) {
+  if (!renderer || !tex || !tex.image) return;
+  const t = new THREE.CanvasTexture(canvas), m = tex.generateMipmaps, H = tex.image.height;
+  t.colorSpace = tex.colorSpace; t.generateMipmaps = false; t.flipY = tex.flipY; t.premultiplyAlpha = tex.premultiplyAlpha; t.minFilter = t.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = !!last && m;
+  try { renderer.copyTextureToTexture(t, tex, null, new THREE.Vector2(x, tex.flipY ? H - y - canvas.height : y)); } finally { tex.generateMipmaps = m; t.dispose(); }
 }
 
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).

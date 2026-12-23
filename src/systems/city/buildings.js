@@ -90,7 +90,7 @@ const STYLE = {
 // בנייני ציון מטופלים ב-landmarks.js
 export const LANDMARK_STYLES = new Set(['garage', 'showroom', 'radio', 'civic', 'hospital', 'firehouse', 'mall', 'marina', 'terminal',
   'control_tower', 'stadium', 'lighthouse', 'gas', 'containers',
-  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
+  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
 
 export function ringArea(p) {
   let a = 0;
@@ -449,7 +449,7 @@ function roofGear(g, gf, ring, y, id, big) {
     box([g], -sd * R * 0.42, R * 0.28, R * 0.7, R * 0.26, 1.8, dk, LV);
   } else {                  // שני מגדלי קירור עגולים ליד חדר נמוך
     box(both, 0, R * 0.3, R * 0.9, R * 0.45, 3.2, grey, LV);
-    for (const u of [-0.34, 0.34]) { const q = at(u * R, -R * 0.34); for (const G of both) G.cyl(q[0], y, q[1], Math.min(2.2, R * 0.24), Math.min(1.9, R * 0.21), 2.9, G === g ? 6 : 5, dk, LV, { topPar: PL }); }
+    for (const u of [-0.34, 0.34]) { const q = at(u * R, -R * 0.34); g.cyl(q[0], y, q[1], Math.min(2.2, R * 0.24), Math.min(1.9, R * 0.21), 2.9, 6, dk, LV, { topPar: PL }); }
   }
   if (big && h(5) < 0.6) {  // תורן דק עם נורה אדומה
     const q = at(R * 0.62 * (h(6) - 0.5), R * 0.2), mh = 6 + 8 * h(7);
@@ -802,15 +802,15 @@ function buildOne(b, env) {
 function pilotisFloor(g, gf, ring, y0, gH, base, seed, streetWall) {
   const n = ring.length;
   const inner = offsetRing(ring, -1.5);
-  const plaster = mixCol(base, [0.62, 0.6, 0.57], 0.3), back = mixCol(base, [0.36, 0.35, 0.34], 0.5);
+  const plaster = mixCol(base, [0.62, 0.6, 0.57], 0.3), back = mixCol(base, [0.42, 0.37, 0.30], 0.45).map((x) => (Math.floor(x * 255) + 0.5) / 255);
   const y1 = y0 + gH;
   for (let i = 0; i < n; i++) {
     const a = inner[i], c = inner[(i + 1) % n], L = edgeLen(a, c);
     const lobby = i === streetWall || i === (streetWall + 2) % n;
-    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 20] : [K.PLAIN, 0, 3, 0];
+    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 20] : [K.PUNCHED, seed + i * 13 + 5, gH, 22.36];   // r4: חיפוי אבן, חלונות קטנים ודלת מחסן — לא קיר חלק
     const cc = lobby ? col('#3A4A56') : back;
-    wall(g, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
-    wall(gf, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
+    wall(g, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / (lobby ? 1.8 : 3.4))), cc, par);
+    wall(gf, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / (lobby ? 1.8 : 3.4))), cc, par);
     // תקרת הקומה (פונה למטה) בין הקיר החיצוני לפנימי
     const o0 = ring[i], o1 = ring[(i + 1) % n];
     quadDir(g, [o0[0], y1, o0[1]], [o1[0], y1, o1[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], false, mixCol(base, [0.5, 0.5, 0.5], 0.35), [K.PLAIN, 0, 3, 0]);
@@ -838,6 +838,24 @@ function pilotisCols(g, ring, y0, gH, base) {
       const t = j / k, px = o0[0] + (o1[0] - o0[0]) * t - nx * 0.35, pz = o0[1] + (o1[1] - o0[1]) * t - nz * 0.35;
       g.box(px, y0, pz, 0.55, 0.55, gH, Math.atan2(uz, ux), plaster, [K.PLAIN, 0, 3, 0], { noTop: true });
     }
+  }
+}
+// r4: תיבות דואר ליד הלובי, ספסל אבן ועציץ מתחת לקומת העמודים (פרטים — מקרוב)
+function pilotisStuff(g, ring, y0, streetWall) {
+  const inner = offsetRing(ring, -1.5), n = ring.length;
+  for (const i of [streetWall, (streetWall + 1) % n]) {
+    if (i < 0) continue;
+    const a = inner[i], c = inner[(i + 1) % n], L = edgeLen(a, c);
+    if (L < 7) continue;
+    const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux, ang = Math.atan2(uz, ux);
+    const P = (u, v) => [a[0] + ux * u + nx * v, a[1] + uz * u + nz * v];
+    const m0 = P(L * 0.72, 0.16), m1 = P(L * 0.72 + 1.9, 0.16);
+    wall(g, P(L * 0.72 - 0.08, 0.1), P(L * 0.72 + 1.98, 0.1), y0 + 0.75, y0 + 1.85, 0, 1.1, 1, col('#3A2A1E'), [K.PLAIN, 0, 3, 0]);
+    wall(g, m0, m1, y0 + 0.83, y0 + 1.77, 0, 0.94, 6, col('#A9AEB2'), [K.CURTAIN, 3, 0.235, 0]);
+    const s = P(L * 0.2, 0.5), t = P(L * 0.2 + 1.7, 0.5);
+    g.box(s[0], y0, s[1], 1.8, 0.45, 0.45, ang, col('#B9AE9A'), [K.PLAIN, 0, 3, 0]);
+    g.box(t[0], y0, t[1], 0.6, 0.6, 0.55, ang, col('#8A5A3C'), [K.PLAIN, 0, 3, 0], { noTop: true });
+    g.cyl(t[0], y0 + 0.5, t[1], 0.42, 0.1, 0.9, 5, col('#4E7A3A'), [K.PLAIN, 0, 3, 0], { noTop: true });
   }
 }
 // תחתית הבליטה של גג רעפים (בין קו הקיר לקצה הגג) — כהה; בגמלון רק בצלעות הארוכות
@@ -1051,8 +1069,10 @@ function details(g, info, env) {
         const L = edgeLen(a, c);
         if (L < 1.6) continue;
         const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
-        const mx = (a[0] + c[0]) / 2 + uz * (dd / 2 - 0.04), mz = (a[1] + c[1]) / 2 - ux * (dd / 2 - 0.04);
-        g.box(mx, yy, mz, L + dd * 2 - 0.08, dd + 0.08, hh, Math.atan2(uz, ux), cc, [K.PLAIN, 0, 3, 0]);
+        // r4: רק הפאות שרואים מהרחוב — חזית ותחתית (4 משולשים במקום 10)
+        const e = dd - 0.04, o0 = [a[0] - ux * e + uz * dd, a[1] - uz * e - ux * dd], o1 = [c[0] + ux * e + uz * dd, c[1] + uz * e - ux * dd];
+        wall(g, o0, o1, yy, yy + hh, 0, hh, 1, cc, [K.PLAIN, 0, 3, 0]);
+        quadDir(g, [o0[0], yy, o0[1]], [o1[0], yy, o1[1]], [c[0], yy, c[1]], [a[0], yy, a[1]], false, mixCol(cc, [0, 0, 0], 0.35), [K.PLAIN, 0, 3, 0]);
       }
     }
   }
@@ -1060,7 +1080,7 @@ function details(g, info, env) {
   if (info.lantern) for (const L of info.lantern) wallLantern(g, L);
   // תחתית הבליטה של הגג (מרזב) — רק מקרוב
   if (info.eave) eaves(g, ringTop, top, info.eave.tc, info.eave.gable);
-  if (A.pilotis) pilotisCols(g, ring, y0, gH, base);
+  if (A.pilotis) { pilotisCols(g, ring, y0, gH, base); pilotisStuff(g, ring, y0, streetWall); }
   // פרגולה ליד חדר היציאה לגג (בתים מודרניים) וארובה בבתים עם רעפים
   const rY = info.roofY != null ? info.roofY : top;
   if (b.style === 'house' && roof === 'flat' && A.roofRoom && hash1(b.id * 151 + 3) < 0.5) pergola(g, ringTop, rY, seed);
@@ -1137,7 +1157,10 @@ function details(g, info, env) {
         if (hash1(b.id * 977 + i * 131 + f * 17 + k) > 0.16) continue;
         const t = (k + 0.86) / bays;
         const px = a[0] + (c[0] - a[0]) * t + uz * 0.35, pz = a[1] + (c[1] - a[1]) * t - ux * 0.35;
-        g.box(px, startY + f * flH + 0.25, pz, 0.8, 0.6, 0.55, ang, col('#E4E4E0'), [K.LOUVER, 0, 3, 0]);
+        const by = startY + f * flH + 0.25, Q = (u, v) => [px + ux * u + uz * v, pz + uz * u - ux * v], ac = col('#E4E4E0'), lp = [K.LOUVER, 0, 3, 0];
+        const q0 = Q(-0.4, -0.3), q1 = Q(0.4, -0.3), q2 = Q(0.4, 0.3), q3 = Q(-0.4, 0.3);   // r4: בלי הגב הצמוד לקיר
+        wall(g, q3, q2, by, by + 0.55, 0, 0.55, 1, ac, lp); wall(g, q0, q3, by, by + 0.55, 0, 0.55, 1, ac, lp); wall(g, q2, q1, by, by + 0.55, 0, 0.55, 1, ac, lp);
+        quadDir(g, [q0[0], by, q0[1]], [q1[0], by, q1[1]], [q2[0], by, q2[1]], [q3[0], by, q3[1]], false, mixCol(ac, [0, 0, 0], 0.4), [K.PLAIN, 0, 3, 0]);
       }
     }
   }

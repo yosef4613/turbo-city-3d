@@ -3,6 +3,12 @@
 // שימו לב: מה שהבנייה כותבת לתוך הפרמטרים שלה (התוכנית) נשאר ב-Worker — להחזיר אותו בתוצאה.
 // עבודה חדשה = שורה כאן. אותו קובץ משמש גם את החוט הראשי כשאין Worker (interior_worker_client.js).
 export const JOBS = {
+  // בית הכנסת הגדול: כל הגאומטריה, האור האפוי ושכבות העיטור (OffscreenCanvas; אין — אותה עבודה בחוט הראשי)
+  'synagogue.geo': async ({ hi }) => {
+    const { buildAll } = await import('../systems/city/synagogue/interior/build.js');
+    const g = buildAll(hi); let r = g.next(); while (!r.done) r = g.next();
+    return r.value;
+  },
   // מפת האור והצל של הקניון ושל חנות (city/inside/roommap_calc.js)
   'inside.map': async (d) => (await import('../systems/city/inside/roommap_calc.js')).roomMapNow(d),
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))

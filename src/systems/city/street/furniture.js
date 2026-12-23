@@ -47,6 +47,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   const pois = new Hash(16);
   for (const p of world.poi || []) if (Number.isFinite(p.x)) pois.put(p.x - 5, p.z - 5, p.x + 5, p.z + 5, p);
   for (const id of ['city_square', 'mall', 'hospital', 'old_town_market']) { const p = (world.poi || []).find((q) => q.id === id); if (p) occupy(p.x + 18, p.z + 12, 1.6); } // עמודי "מוניות" (brands/local.js)
+  // מקומות שהסיפור צריך פנויים (פרקים 1–2): פתח המוסך והקופה המכוסה, הכניסה לקניון, מטה המשטרה, האולם של גדעון
+  for (const [x, z, r] of [[1419, 2184, 5], [1412, 2183, 4], [1404, 2183, 3.5], [2268, 1169, 5], [2281, 1172, 3], [2402.6, 1866.5, 3.5], [2426.7, 1730.5, 7]]) occupy(x, z, r);
   const blds = new Hash(24);
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;
@@ -303,7 +305,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // ---------- 4. הרחבות ----------
   const PZ = { pass: true, gap: 0.3 };
   for (const a of plazas) {
-    if (a.id === 'skytower_plaza') continue; // האגם והמזרקות — עיצוב משלו (skytower/)
+    if (a.id === 'skytower_plaza' || a.id === 'synagogue_plaza') continue; // עיצוב משלהן: האגם והמזרקות (skytower/), רחבת בית הכנסת — בלי דוכנים ובתי קפה (synagogue/)
     const cx = a.poly.reduce((s, p) => s + p[0], 0) / a.poly.length, cz = a.poly.reduce((s, p) => s + p[1], 0) / a.poly.length;
     const ax = a.poly[1][0] - a.poly[0][0], az = a.poly[1][1] - a.poly[0][1], al = Math.hypot(ax, az) || 1, ux = ax / al, uz = az / al, vx = -uz, vz = ux;
     const poi = (world.poi || []).find((p) => p.id === a.id);

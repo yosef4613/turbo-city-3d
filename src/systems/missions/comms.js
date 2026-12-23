@@ -153,6 +153,8 @@ export function createComms(env) {
       // והשורה של יוסף פותחת שיחה חדשה עם "לקוח" (R5-12). ה-ui סוגר בעצמו ~1.6 שנ' אחרי סוף הקול
       const guard = Math.max(readTime(line.text) * 2 + 4, sec + 5);
       if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms: Math.round(guard * 1000), name });
+      // יוסף ברגל — הטלפון ליד האוזן כל עוד השיחה נמשכת (תנוחה בלבד, player/index.js)
+      if (kind === 'call') { const P = env.api('player'); if (P && P.phoneCall) P.phoneCall(guard + 2); }
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
       // רשת ביטחון, עד שהקול מתחיל. מרגע שהתחיל — לפי האורך שלו (onVoiceStart)
       left = voiceId ? guard : readTime(line.text);

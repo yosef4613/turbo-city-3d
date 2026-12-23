@@ -16,6 +16,7 @@ export function* crowdSteps(S, group, spots, opts) {
   const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const blobs = new THREE.InstancedMesh(geo, mat, N); blobs.frustumCulled = false; blobs.renderOrder = 1; blobs.name = 'inside-blobs'; blobs.layers.set(opts.layer || 0); blobs.count = 0;
   group.add(blobs);
+  const flat = () => { for (const p of P.people) if (p.b && p.b.setShade) p.b.setShade(0); }; // הצל כאן — blobs, ולא הנקודות של הדמות
   const m = new THREE.Matrix4(); let px = 0, pz = 0, py = 0, t = 0;
   const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
   function act(p, dt) {
@@ -45,7 +46,7 @@ export function* crowdSteps(S, group, spots, opts) {
     people: P.people,
     update(dt, x, z, fx, fz, lv = 0, y = 0) { px = x; pz = z; py = y; t += dt; P.update(dt, x, z, fx, fz, lv); for (const p of P.people) if (p.spot && p.d < 25) act(p, dt); },
     frame(seated = false) {
-      P.frame();
+      P.frame(); flat();
       let n = 0; const put = (x, y, z, s) => { if (n < N) { m.makeScale(s, 1, s); m.setPosition(x, y + 0.022, z); blobs.setMatrixAt(n++, m); } };
       if (!seated) put(px, py, pz, 1.05);
       for (const p of P.people) if (p.holder.visible) put(p.x, p.y, p.z, p.state === 'sit' ? 1.15 : p.role === 'kid' ? 0.8 : 1.0);
