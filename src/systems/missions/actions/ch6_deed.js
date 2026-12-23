@@ -176,7 +176,7 @@ function openCase() {
   const top = box(0.5, 0.05, 0.36, c); top.position.set(0, 0.025, -0.18); lid.add(top);
   for (const x of [-0.14, 0.14]) { const l = box(0.04, 0.03, 0.02, br); l.position.set(x, 0.02, -0.365); lid.add(l); }
   const deed = makeProp('paper', { kind: 'deed', w: 0.42, d: 0.3 });
-  deed.group.position.set(0, 0.08, 0); g.add(deed.group);
+  deed.group.position.set(0, 0.08, 0); deed.group.rotation.y = Math.PI; g.add(deed.group);
   return { group: g, open(k) { lid.rotation.x = ease(k) * 1.9; }, dispose() { deed.dispose(); g.removeFromParent(); } };
 }
 function folder(color = '#8a5a2b', label = 'המכולה') {
@@ -320,11 +320,11 @@ function m26Case(k) {
 const HQ = { x: 2400.7, z: 1866.2 }, HQ_ALON = { x: 2404.1, z: 1865.2, h: -Math.PI / 2 };
 const WAY = [
   { id: 'block', x: 2204, z: 1748.4, r: 26, label: 'הכיכר' },
-  { id: 'north', x: 2183.5, z: 1594, r: 26, label: 'עוקפים מצפון' },
-  { id: 'avenue', x: 2001.2, z: 1604, r: 28, label: 'השדרה' },
+  { id: 'north', x: 2150, z: 1578, r: 24, label: 'עוקפים מצפון' },
+  { id: 'avenue', x: 2003.6, z: 1636, r: 22, label: 'השדרה' },
 ];
-// שלושה ג'יפים: הרחוב שממנו נכנסים (from) ונקודת הכניסה למסלול (join)
-const SUVS = [{ from: [2294.4, 1700], join: [2297, 1742] }, { from: [2232, 1665.6], join: [2189, 1668] }, { from: [2092.5, 1552], join: [2095, 1590] }];
+// שלושה ג'יפים: הרחוב שממנו נכנסים (from) ומרכז הצומת שבו הם מצטרפים (join)
+const SUVS = [{ from: [2292.8, 1700], join: [2295.6, 1744] }, { from: [2238, 1660.4], join: [2196, 1665.5] }, { from: [2093, 1540], join: [2096, 1581] }];
 
 // הרחוב סגור: משאית במה לרוחב, מחסומים, שלט ופועלים
 function closedStreet(k, c, n = 4) {
@@ -353,11 +353,11 @@ function closedStreet(k, c, n = 4) {
 function chaser(k, def, route, lens, i, hooks) {
   const [fx, fz] = def.from, [jx, jz] = def.join;
   const j = progressOn(route, lens, jx, jz, 1, route.length), jp = pointAlong(route, j.s + 14);
-  const path = [[fx, fz], [fx + (jx - fx) * 0.8, fz + (jz - fz) * 0.8], [jp.x, jp.z], ...route.slice(jp.i).map((p) => [p[0], p[1]])];
-  const pl = runLengths(path), drv = createDriver(path, { speed: 20 }), JOIN = pl[2], RUN = Math.hypot(jx - fx, jz - fz);
-  const c = { state: 'wait', T: 0, vid: null, bump: 0, hits: 0, passed: false };
-  let pi = 1;
-  c.spawn = () => { if (!c.vid) c.vid = k.car('mm_black_suv', { x: fx, z: fz, h: headingOf(jx - fx, jz - fz) }); };
+  const path = [[fx, fz], [jx, jz], [jp.x, jp.z], ...route.slice(jp.i).map((p) => [p[0], p[1]])];
+  const JOIN = runLengths(path)[2], drv = createDriver(path, { speed: 20 }), RUN = Math.hypot(jx - fx, jz - fz);
+  const E = k.E, c = { state: 'wait', T: 0, vid: null, bump: 0, hits: 0, passed: false, jam: 0 };
+  let pi = j.i;
+  c.spawn = () => { if (c.vid) return; E.api('traffic').clearArea((fx + jx) / 2, (fz + jz) / 2, RUN / 2 + 8); c.vid = k.car('mm_black_suv', { x: fx, z: fz, h: headingOf(jx - fx, jz - fz) }); };
   c.drop = (why) => { if (c.state !== 'go') return; c.state = 'drop'; c.T = 0; hooks.drop(i, why); };
   c.hit = () => { if (c.state === 'go' && c.bump <= 0) { c.hits++; c.bump = 1.8; } };
   c.tick = (dt, ps) => {
@@ -366,7 +366,7 @@ function chaser(k, def, route, lens, i, hooks) {
     if (c.state === 'wait') {
       if (ps > j.s - 220) c.spawn();
       // יוצא בזמן כזה שיגיע לצומת כשתי שניות לפני יוסף
-      if (c.vid && ps > j.s - Math.max(9, vp) * (RUN / 9 + 2.4)) { c.state = 'go'; hooks.start(i); }
+      if (c.vid && ps > j.s - Math.max(9, vp) * (RUN / 9 + 2.4)) { c.state = 'go'; if (dist(p, { x: jx, z: jz }) > 55) E.api('traffic').clearArea(jx, jz, 16);  hooks.start(i); }
       return;
     }
     const v = k.vehicle(c.vid);
@@ -374,31 +374,34 @@ function chaser(k, def, route, lens, i, hooks) {
     c.T += dt;
     const d = dist(v, p);
     if (c.state === 'drop') {
-      // בולם אל שפת הכביש; נמחק רק כשלא רואים
-      const h = drv.poseAt(drv.progress() + 8).heading;
-      k.V.setControls(c.vid, c.T < 1.4 ? { brake: 0.7, steer: clamp(wrap(h + 0.35 - v.heading) * 2, -1, 1) } : { brake: 1, handbrake: 1 });
+      // יורד מהנתיב אל שפת הכביש ונעצר שם (לא חוסם); נמחק רק כשלא רואים
+      const e = rel(drv.poseAt(drv.progress() + 11), 4.3, 0), o = drv.control(v, dt, 9);
+      k.V.setControls(c.vid, c.T < 3.2 ? { ...o.controls, steer: clamp(wrap(headingOf(e.x - v.x, e.z - v.z) - v.heading) * 2.2, -1, 1) } : { brake: 1, handbrake: 1 });
       if (d > 170) { k.V.despawn(c.vid); c.state = 'gone'; }
       return;
     }
-    const pr = progressOn(path, pl, p.x, p.z, pi, 20), me = drv.progress(), gap = (pr.s < 2 ? ps - j.s + JOIN : pr.s) - me; pi = pr.i;
+    // המרחק ביניהם לאורך המסלול של יוסף (me — הג'יפ; לפני הצומת — כאילו הוא עוד מאחוריו)
+    const me = drv.progress(), gap = ps - (j.s + 14 + (me - JOIN)), off = progressOn(route, lens, p.x, p.z, pi, 24); pi = off.i;
     c.bump = Math.max(0, c.bump - dt);
-    if (gap > 9) c.passed = true;
     const joined = me > JOIN - 4;
+    if (joined && gap > 9) c.passed = true;
     const want = !joined ? 15 : c.bump > 0 ? Math.max(5, vp - 3) : gap > 40 ? vp + 9 : gap > 9 ? vp + 5 : gap > -8 ? vp + 1.5 : gap > -26 ? Math.max(6, vp * 0.78) : 6;
     const out = drv.control(v, dt, clamp(want, 5, 25)), ctl = out.controls;
     if (joined && Math.abs(wrap(v.heading - p.heading)) < 1) {
       let aim = null;
       if (gap <= -8 && gap > -34) {
         // לפניו: זז לנתיב שלו וחוסם
-        const q = pointAlong(path, pr.s), lat = (p.x - q.x) * Math.cos(q.heading) + (p.z - q.z) * Math.sin(q.heading), f = drv.poseAt(me + 9 + Math.abs(v.speed) * 0.5);
+        const q = pointAlong(route, ps), lat = (p.x - q.x) * Math.cos(q.heading) + (p.z - q.z) * Math.sin(q.heading), f = drv.poseAt(me + 9 + Math.abs(v.speed) * 0.5);
         aim = rel(f, clamp(lat, -2.8, 2.8), 0);
       } else if (d < 15) aim = c.bump > 0 ? rel(drv.poseAt(me + 14), i % 2 ? 2.4 : -2.4, 0) : rel(p, 0, gap > 9 ? 1 : 3 + vp * 0.25); // לידו או מאחוריו: דוחף, ואחרי מכה מתרחק לרגע
       if (aim) ctl.steer = clamp(wrap(headingOf(aim.x - v.x, aim.z - v.z) - v.heading) * 2.2, -1, 1);
     }
     k.V.setControls(c.vid, ctl);
     if (out.teleport && d > 55) k.V.teleport(c.vid, out.teleport);
-    if (c.passed && (d > 60 || pr.dist > 90)) c.drop('lost');
-    else if (c.T > 19 || c.hits >= 4) c.drop('time');
+    c.jam = d < 10 && vp < 1.6 ? c.jam + dt : 0; // נתקעו זה בזה — הג'יפ מפנה
+    if (c.jam > 2.5) c.drop('time');
+    else if (c.passed && (d > 60 || off.dist > 90)) c.drop('lost');
+    else if (c.T > 20 || c.hits >= 4) c.drop('time');
   };
   c.stop = () => { if (c.vid && c.state !== 'gone') { try { k.V.setControls(c.vid, { brake: 1, handbrake: 1 }); } catch { /* */ } } };
   return c;
@@ -422,6 +425,8 @@ function m26Drive(k) {
     enter() {
       keepTime(E, 11, 12.6, 11.9);
       st.phase = 'hq'; st.req = { vehicle: true };
+      // אלון מלווה את הנסיעה: המשטרה לא עוצרת את יוסף בגלל המרוץ
+      { const Pol = E.api('police'); Pol.clear && Pol.clear('mission:m26'); Pol.setEnabled(false); k.onDispose(() => Pol.setEnabled(true)); }
       carryCase(k);
       talk('go');
       k.npc('alon', HQ_ALON);
@@ -902,7 +907,7 @@ function m27Turbo(k) {
 const ROLL = { stand: { x: 1911.6, z: 3352.2, h: Math.PI / 2 }, from: { x: 1921.4, z: 3352.6, h: -Math.PI / 2 }, road: { x: 1911, z: 3347.6 } };
 function m27Wheels(k) {
   const { E, s, st, M } = k, say = s.talk || {}, A = ROLL.stand, F = ROLL.from;
-  let rack = null, w = null, got = 0, rt = -1, hop = null, fell = 0;
+  let rack = null, w = null, got = 0, rt = -1, hop = null, fell = 0, cam = false;
   const go = (p) => { st.phase = p; k.dirty(); };
   const R = 0.33, L = dist(A, F), SPD = 4.1; // מ"ש
   const at = (d) => ({ x: F.x + ((A.x - F.x) * d) / L, z: F.z + ((A.z - F.z) * d) / L });
@@ -940,6 +945,8 @@ function m27Wheels(k) {
       if (st.phase === 'end') return 'done';
       if (st.phase === 'go' && rack && dist(p, A) < 20 && (!p.vid || p.kmh < 7)) { go('stand'); st.req = { foot: true }; k.N.wave('wheel_man', true); }
       if (st.phase === 'stand') { if (dist(p, A) > 45) { go('go'); st.req = { vehicle: true }; } else if (standing()) { k.N.wave('wheel_man', false); go('catch'); k.after(0.7, () => { rack[got].visible = false; roll(); }); } }
+      // מצלמה נמוכה מאחורי הכתף: רואים את הגלגל מתגלגל מהמכונאי
+      if (st.phase === 'catch' && standing() !== cam) { cam = !cam; if (cam) { const a = { ...A }, c = rel(a, 1.25, -2.3), l = rel(a, -0.2, 3.2), gy = k.ground(A.x, A.z); k.cam({ x: c.x, y: gy + 1.5, z: c.z, lx: l.x, ly: gy + 0.75, lz: l.z, fov: 56, hold: true }); } else k.cam(null); }
       if (st.phase === 'catch' && w) {
         if (hop) {
           hop.t = Math.min(1, hop.t + dt / 0.75); const u = hop.t, e = ease(u);
@@ -1230,21 +1237,35 @@ function m27Build(k) {
 
 // ---------- השיעור של שוקי ----------
 // המסלול הוא החלק של המירוץ הגדול שסביב הנהר, בכיוון ההפוך: הגשר המערבי ← קיצור בחניון ← קיצור בטיילת הנהר ← הגשר התלוי ← הכיכר
-const LOT = [{ x: 1194, z: 2407, raw: true }, { x: 1255, z: 2427, raw: true }, { x: 1319, z: 2433, raw: true }, { x: 1327, z: 2469, raw: true }];
-const PARK = [{ x: 1532, z: 2352 }, { x: 1541, z: 2334, raw: true }, { x: 1575, z: 2318, raw: true }, { x: 1642, z: 2281, raw: true }, { x: 1705, z: 2249, raw: true }, { x: 1744, z: 2247 }];
+// הנקודות שבשטח (raw) עוברות בין העצים, העמודים והבניינים: לפחות 2.8 מ' מכל אחד
+const pt = (x, z, raw = true) => ({ x, z, raw });
+const LOT = [pt(1190, 2397), pt(1214, 2403), pt(1286, 2431), pt(1303, 2435), pt(1313, 2467), pt(1319, 2473)];
+const PARK = [pt(1536.3, 2352, false), pt(1541, 2334), pt(1553, 2331), pt(1572, 2319), pt(1620, 2301), pt(1722, 2248), pt(1739, 2249), pt(1744, 2256)];
 const FINISH = { x: 1966, z: 1763.8 };
 const GATES = [
-  { x: 1225, z: 2417, say: 'lot', label: 'קיצור: דרך החניון' }, { x: 1321.5, z: 2443, after: 'straight', label: 'היציאה מהחניון' }, { x: 1562, z: 2324, say: 'park', label: 'קיצור: טיילת הנהר' }, { x: 1673, z: 2265, after: 'legal', label: 'סוף הטיילת' },
+  { x: 1234, z: 2410.8, say: 'lot', label: 'קיצור: דרך החניון' }, { x: 1307.5, z: 2449.4, after: 'straight', label: 'היציאה מהחניון' }, { x: 1590, z: 2312.2, say: 'park', label: 'קיצור: טיילת הנהר' }, { x: 1690, z: 2265.3, after: 'legal', label: 'סוף הטיילת' },
   { x: 2038.5, z: 2145, say: 'bridge', road: true, label: 'הגשר התלוי' }, { x: 2012.6, z: 1792, say: 'corner', road: true, label: 'הפנייה ליד הכיכר' },
 ];
 function m27Lesson(k) {
   const { E, s, st, M } = k, say = s.talk || {}, net = E.env().net, g0 = k.poi('garage_turbo'), old = g0.z < 2400;
   const near = net.nearest(g0.x, g0.z, { maxDist: 90 }) || g0;
-  const pts = old ? [near, { x: 1146, z: 2254 }, { x: 1184, z: 2388 }, ...LOT, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH] : [near, { x: 1327, z: 2469 }, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH];
+  const pts = old ? [near, { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LOT, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH] : [near, { x: 1319, z: 2473 }, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH];
   const path = routeVia(E, pts), lens = runLengths(path), LEN = lens[lens.length - 1];
-  const gates = GATES.filter((g) => old || g.x > 1400).map((g) => { const pr = progressOn(path, lens, g.x, g.z, 1, path.length), q = pointAlong(path, pr.s); return { ...g, x: q.x, z: q.z, h: q.heading, s: pr.s, W: g.road ? 7.6 : 4.6, state: 0, mesh: null }; });
+  const gates = GATES.filter((g) => old || g.x > 1400).map((g) => { const pr = progressOn(path, lens, g.x, g.z, 1, path.length), q = pointAlong(path, pr.s); return { ...g, x: q.x, z: q.z, h: q.heading, s: pr.s, W: g.road ? 7.6 : 4.2, state: 0, mesh: null }; });
   let vid = null, drv = null, i1 = 1, ps = 0, gi = 0, wait = 0, missed = 0, end = null, fin = false, farSaid = false, go = false;
   const said = new Set(), talk = (id, f) => { if (id && !said.has(id) && (say[id] || f)) { said.add(id); if (say[id]) E.say(M, say[id]); if (f) f(); } };
+  // הקיצורים נראים בשטח: רחבת חניה עם סימוני חניה, ושביל חצץ לאורך הנהר
+  const strips = [{ pts: LOT.slice(1), w: 8.5, c: '#4c5056', lot: true }, { pts: PARK.slice(1), w: 5.2, c: '#b7a88a' }];
+  function strip(o) {
+    const B = batch(), P = o.pts.map((q) => [q.x, q.z]), L = runLengths(P), T2 = L[L.length - 1];
+    for (let s = 0; s < T2; s += 3) {
+      const q = pointAlong(P, s + 1.5), y = k.ground(q.x, q.z), c = { x: q.x, z: q.z, h: q.heading };
+      B.box(o.c, o.w, 0.08, 3.5, q.x, y + 0.03, q.z, -q.heading);
+      if (o.lot) { for (const sd of [-1, 1]) { const e = rel(c, sd * (o.w / 2 - 1.1), 0); B.box('#f2f2ee', 2.0, 0.085, 0.12, e.x, y + 0.035, e.z, -q.heading); } } else for (const sd of [-1, 1]) { const e = rel(c, sd * (o.w / 2), 0); B.box('#e9e2cf', 0.16, 0.12, 3.5, e.x, y + 0.05, e.z, -q.heading); }
+    }
+    const m = B.mesh({ shadow: false, r: 0.95 }); k.add(m); o.done = true;
+    if (o.lot) { const a = o.pts[0], y = k.ground(a.x, a.z), g = new THREE.Group(), s = twoSided(() => board(1.0, 1.0, (c, w, h) => { c.fillStyle = '#1d57b8'; c.fillRect(0, 0, w, h); words(c, 'P', w / 2, h * 0.54, h * 0.8, '#ffffff', 900); }, 128), 0.9); const po = cyl(0.05, 2.6, mat('#8a8f96', { m: 0.5, r: 0.4 })); po.position.y = 1.3; s.position.y = 2.7; g.add(po, s); g.position.set(a.x + 1, y, a.z - 7); k.add(g); }
+  }
   function gateMesh(g) {
     const B = batch(), y = k.ground(g.x, g.z), W = (r, up) => { const p = rel(g, r, 0); return [p.x, y + up, p.z]; };
     for (const sgn of [-1, 1]) { const p = W(sgn * g.W, 0.15); B.cyl('#30343a', 0.7, 0.3, 0.7, p[0], p[1], p[2]); B.bar('#f5b700', W(sgn * g.W, 0.2), W(sgn * g.W, 4.6), 0.09); for (let i = 0; i < 4; i++) { const q = W(sgn * g.W, 0.8 + i * 1.0); B.cyl('#1b1b1b', 0.2, 0.32, 0.2, q[0], q[1], q[2]); } }
@@ -1287,6 +1308,7 @@ function m27Lesson(k) {
       if (pr.dist < 60) { i1 = pr.i; ps = Math.max(ps, pr.s); }
       if (!go) { k.V.setControls(vid, { brake: 1, handbrake: 1 }); if (d < 30 && p.kmh < 60) { go = true; st.phase = 'gates'; talk('first'); k.sound('horn'); k.dirty(); } return 'hold'; }
       for (const g of gates) if (!g.mesh && dist(p, g) < 260) { gateMesh(g); break; }
+      for (const o of strips) if (!o.done && (old || !o.lot) && dist(p, o.pts[0]) < 230) { strip(o); break; }
       if (!end && dist(p, FINISH) < 190) end = finishSet();
       const g = gates[gi];
       if (g) {
