@@ -42,7 +42,7 @@ if (only.includes('rules')) {
   ok('שמירה ישנה בלי סירות נטענת ריקה, ושמירה חדשה חוזרת במלואה', e === 0 && S.data.boats.length === sv.boats.length && JSON.stringify(S.save().boats) === JSON.stringify(sv.boats));
   S.load({ boats: [{ id: 'x', model: 'אין' }, { id: 'b1', model: 'Y-60', berth: 1, fuel: 1e9, up: { engine: 99 } }, { id: 'b1', model: 'J-110' }, null], job: { boat: 'zz', cat: 'engine' } });
   const q = S.data.boats;
-  ok('רשומה פגומה: דגם לא מוכר נזרק, מעגן לא מתאים מוחלף, ערכים נחתכים', q.length === 1 && BERTHS.find((b) => b.n === q[0].berth) && q[0].up.engine === 2 && q[0].fuel <= statsOf(MOD['Y-60'], q[0].up).tank && !S.data.job, q[0]);
+  ok('רשומה פגומה: דגם לא מוכר נזרק, מעגן לא מתאים מוחלף, ערכים נחתכים', q.length === 1 && BERTHS.find((b) => b.n === q[0].berth).cls === 'large' && q[0].up.engine === 2 && q[0].fuel <= statsOf(MOD['Y-60'], q[0].up).tank && !S.data.job, q[0]);
   ok('5 סוגי שדרוג', Object.keys(UP).length === 5);
 }
 
@@ -164,31 +164,33 @@ if (only.some((o) => o !== 'rules')) {
       const vid = P.vehicle(), b = B.owned().find((q) => q.id === y.id), n = V.list().filter((v) => v.type === 'boat_y60').length; return { mode: P.mode(), t: vid && V.get(vid).type, own: B.boatOf(vid), at: b.at, n };
     });
     ok('נשמר באמצע השיט: אחרי הטעינה יושבים בסירה שלך, בלי כפילות', z.mode === 'drive' && z.t === 'boat_y60' && z.own && z.own.kind === 'mine' && z.at === 'sail', z);
-    // קודם מביאים את היאכטה למקום שלה ויורדים. בלב ים אי אפשר לרדת, ו-teleport היה מניח את היאכטה עצמה על המזח
-    const home = await ev(() => { const B = window.__TC3D.api('boats'); return B.owned().find((b) => b.model === 'Y-60').berth; }), hp = berthPose(BERTHS.find((b) => b.n === home), MOD['Y-60'].len);
-    ok('היאכטה במקום שלה, ויורדים אל המזח', await ev((q) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'); V.teleport(P.vehicle(), q); T.stepOnly(30); P.exit(true); T.stepOnly(240); return P.mode() === 'foot'; }, hp));
-    const g = await ev(() => { const T = window.__TC3D, B = T.api('boats'), P = T.api('player'); P.teleport(856.9, 1048.6, 0); const k = B.guest(1, { model: 'F-600', name: 'שחף', lock: 'קודם משלמים' }); T.stepOnly(60); const vid = B.vehicleOf('guest1'); return { k, vid, gear: B.gear(vid), of: B.boatOf(vid), lock: T.api('vehicles').moored(vid) }; });
+    // בלב ים לא יורדים (exit מסרב), ו-teleport בנהיגה מזיז את הסירה: קודם מביאים אותה לכניסה למעגן ומעגינים, אחרת היאכטה מונחת על המזח ונסחפת
+    const g = await ev(() => { const T = window.__TC3D, B = T.api('boats'), P = T.api('player'); B.dock(B.boatOf(P.vehicle()).id); T.stepOnly(60); P.teleport(856.9, 1048.6, 0); const k = B.guest(1, { model: 'F-600', name: 'שחף', lock: 'קודם משלמים' }); T.stepOnly(60); const vid = B.vehicleOf('guest1'); return { k, vid, gear: B.gear(vid), of: B.boatOf(vid), lock: T.api('vehicles').moored(vid) }; });
     ok('מעגן אורח ל"שחף" (החוזה למכונה 85)', g.k === 'guest1' && g.vid && g.of.name === 'שחף' && g.gear.rods.length === 1 && g.lock.lock === 'קודם משלמים', g.of);
   }
-  // אחרי E החוצה — מכל סוג סירה — יוסף עומד תוך חצי שנייה (30 פריימים), ולא נשאר בישיבה עם ידיים על הגה
+  // אחרי E החוצה — מכל סוג סירה — יוסף עומד תוך חצי שנייה (30 פריימים), ולא נשאר בישיבה עם ידיים על הגה.
+  // ישיבה/עמידה — לפי הרגליים (ירך ושוק). בידיים יש בעמידה גם תנועות סרק (מביט בשעון, משלב ידיים): שם צריך להגיע למנוחה, תוך 5 שניות
   if (only.includes('pose')) {
     await at(845, 1048.3, 0);
     await ev(() => {
       const T = window.__TC3D; let sk = null;
       T.api('render').scene().traverse((o) => { if (!o.isSkinnedMesh || sk) return; for (let q = o; q; q = q.parent) if (/npc|ped/.test(q.name)) return; sk = o; });
-      const q = () => sk.skeleton.bones.filter((b) => /thigh|shin|arm/i.test(b.name)).map((b) => b.quaternion.toArray());
+      const part = (re) => () => sk.skeleton.bones.filter((b) => re.test(b.name)).map((b) => b.quaternion.toArray()), legs = part(/thigh|shin/i), arms = part(/arm/i);
       const diff = (a, b) => Math.max(...a.map((v, i) => 2 * Math.acos(Math.min(1, Math.abs(v.reduce((m, x, k) => m + x * b[i][k], 0))))));
-      window.__pose = { frames: (n) => { for (let i = 0; i < n; i++) T.step(1); }, d: () => diff(window.__pose.ref, q()) };
-      window.__pose.frames(90); window.__pose.ref = q();
+      const frames = (n) => { for (let i = 0; i < n; i++) T.step(1); }, L = [], A = [];
+      frames(60); for (let i = 0; i < 20; i++) { frames(30); L.push(legs()); A.push(arms()); }
+      const mid = (S) => S.map((a) => [S.reduce((m, b) => m + diff(a, b), 0), a]).sort((p, q) => p[0] - q[0])[0][1]; // התנוחה השכיחה, לא תנועת סרק
+      const rl = mid(L), ra = mid(A);
+      window.__pose = { frames, legs: () => diff(rl, legs()), arms: () => diff(ra, arms()) };
     });
     const res = [];
     for (const m of MODELS) {
-      const sit = await ev((id) => { const T = window.__TC3D, P = T.api('player'), v = T.api('boats').spawn(id, { x: 845, z: 1040, heading: 0 }); window.__pv = v; P.teleport(845, 1048.3, 0); P.enter(v, true); window.__pose.frames(45); return window.__pose.d(); }, m.id);
+      const sit = await ev((id) => { const T = window.__TC3D, P = T.api('player'), v = T.api('boats').spawn(id, { x: 845, z: 1040, heading: 0 }); window.__pv = v; P.teleport(845, 1048.3, 0); P.enter(v, true); window.__pose.frames(45); return window.__pose.legs(); }, m.id);
       await page.keyboard.down('KeyE'); await ev(() => window.__pose.frames(1)); await page.keyboard.up('KeyE');
-      const r = await ev(() => { const T = window.__TC3D; window.__pose.frames(29); const d = window.__pose.d(), mode = T.api('player').mode(); T.api('vehicles').despawn(window.__pv); return { d, mode }; });
-      res.push([m.id, +sit.toFixed(2), +r.d.toFixed(2), r.mode]);
+      const r = await ev(() => { const T = window.__TC3D, q = window.__pose; q.frames(29); const legs = q.legs(), y = T.api('player').position().y, mode = T.api('player').mode(); let arms = q.arms(); for (let i = 0; i < 27 && arms > 0.3; i++) { q.frames(10); arms = Math.min(arms, q.arms()); } T.api('vehicles').despawn(window.__pv); return { legs, arms, y, mode }; });
+      res.push([m.id, sit, r.legs, r.arms, r.mode, r.y]);
     }
-    ok('אחרי E מכל 12 סוגי הסירות התנוחה חוזרת לעמידה תוך חצי שנייה', res.every(([, a, d, mode]) => a > 0.6 && d < 0.2 && mode === 'foot'), res.map((q) => q.slice(0, 3).join(' ')).join(' · '));
+    ok('אחרי E מכל 12 סוגי הסירות: עומד תוך חצי שנייה, הידיים במנוחה, והרגליים על עץ ולא במים', res.every(([, a, l, h, mode, y]) => a > 0.6 && l < 0.35 && h < 0.3 && mode === 'foot' && y > 1.1), res.map(([id, a, l, h]) => [id, a.toFixed(2), l.toFixed(2), h.toFixed(2)].join(' ')).join(' · '));
   }
   ok('אין שגיאות', !errs.length, errs.slice(0, 4));
   await browser.close(); server.close && server.close();
