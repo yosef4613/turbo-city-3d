@@ -1129,7 +1129,7 @@ export const blueCurb = (q, side) => PAINTED.has(q.dist) && q.sw >= 2.4 && !q.st
 // נקודה וכיוון במרחק s לאורך הרצועה
 export function drawAt(q, s) {
   const S = q.draw; let i = 0;
-  while (i < S.length - 2 && S[i + 1].s < s) i++;
+  for (let hi = S.length - 2; i < hi;) { const m = (i + hi) >> 1; if (S[m + 1].s < s) i = m + 1; else hi = m; } // הראשון ש-S[i + 1].s >= s
   const a = S[i], b = S[i + 1], f = (s - a.s) / (b.s - a.s || 1), L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L };
 }
@@ -1139,7 +1139,7 @@ export function parkBays(net, world, H) {
   if (net.bays) return net.bays;
   const stops = busStops(world || {}), out = net.bays = [], G = 40, grid = new Map();
   for (const q of net.E) for (const p of q.draw || []) { const k = Math.floor(p.x / G) * 100003 + Math.floor(p.z / G), l = grid.get(k); if (l) l.push([q, p]); else grid.set(k, [[q, p]]); }
-  const busy = (q, x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [o, p] of grid.get((Math.floor(x / G) + i) * 100003 + Math.floor(z / G) + j) || []) if (o !== q && !(p.deck != null && p.deck > H(x, z) + 3.5) && Math.hypot(p.x - x, p.z - z) < o.hw + 3.2) return true; return false; };
+  const busy = (q, x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = grid.get((Math.floor(x / G) + i) * 100003 + Math.floor(z / G) + j); if (l) for (let k = 0; k < l.length; k++) { const o = l[k][0], p = l[k][1]; if (o !== q && hypot2(p.x - x, p.z - z) < o.hw + 3.2 && !(p.deck != null && p.deck > H(x, z) + 3.5)) return true; } } return false; };
   for (const q of net.E) {
     const S = q.draw; if (!S || S.length < 2 || !(q.sw >= 2.4) || q.struct || q.alley || q.race) continue;
     for (const side of [-1, 1]) {
@@ -1272,6 +1272,7 @@ function flareF(q, s) {
   return f;
 }
 
+const SQ = new Float64Array(12); // ארבע הפינות של קטע הרצועה (line)
 // קו סימון לאורך הרצועה: off — היסט מהמרכז (ימינה +), w — רוחב, dash/gap — 0 = רציף
 function line(q, g, env, off, w, dash, gap, colr, r0 = null, r1 = null) {   // r0..r1 — רק בקטע הזה (מ' לאורך)
   const S = q.draw;
@@ -1294,22 +1295,25 @@ function line(q, g, env, off, w, dash, gap, colr, r0 = null, r1 = null) {   // r
   // (סבב 5) כל קטע של הרצועה הוא שני משולשים על האלכסון L(a)→R(b) (במרחב t לאורך / f לרוחב: t = f). כל קודקוד של
   // הקו — מהמפה של המשולש שהוא עליו (מיקום וגובה), לא אינטרפולציה בין השפות: בקטע "מפותל" (שיפוע רוחבי שמשתנה)
   // על מדרון הקו ריחף עד 0.2 מ' מעל האספלט או שקע עד 0.4 מ' מתחתיו, ובעיקול "ברח" עד 15 ס"מ אל מחוץ לשפה
-  const corner = (smp, side) => { const rx = -smp.tz, rz = smp.tx; return [smp.x + rx * q.hw * side, side < 0 ? smp.yl : smp.yr, smp.z + rz * q.hw * side]; };
+  const corner = (o, smp, side) => { const rx = -smp.tz, rz = smp.tx; SQ[o] = smp.x + rx * q.hw * side; SQ[o + 1] = side < 0 ? smp.yl : smp.yr; SQ[o + 2] = smp.z + rz * q.hw * side; };
   // (סבב 5) בקטע עם crown (חתך "גגון") הרצועה היא שני מרובעים עם קודקוד אמצע — כל חצי עם האלכסון שלו
   const crowned = (a, b) => !!(a.crn || b.crn);
-  const midP = (smp) => [smp.x, (smp.yl + smp.yr) / 2 + (smp.crn || 0), smp.z];
-  const onSurf = (a, b, t, f) => {
-    let La, Lb, Rb, Ra, ff = f;
-    if (crowned(a, b)) {
-      if (f <= 0.5) { La = corner(a, -1); Lb = corner(b, -1); Rb = midP(b); Ra = midP(a); ff = f * 2; }
-      else { La = midP(a); Lb = midP(b); Rb = corner(b, 1); Ra = corner(a, 1); ff = f * 2 - 1; }
-    } else { La = corner(a, -1); Lb = corner(b, -1); Rb = corner(b, 1); Ra = corner(a, 1); }
-    const at3 = (k) => (t >= ff ? La[k] + (Lb[k] - La[k]) * t + (Rb[k] - Lb[k]) * ff : La[k] + (Ra[k] - La[k]) * ff + (Rb[k] - Ra[k]) * t);
-    return [at3(0), at3(1) + 0.015, at3(2)];
+  const midP = (o, smp) => { SQ[o] = smp.x; SQ[o + 1] = (smp.yl + smp.yr) / 2 + (smp.crn || 0); SQ[o + 2] = smp.z; };
+  // המרובע ב-SQ: ‏La, Lb, Rb, Ra (שלושה מספרים לכל פינה); half — הקטע כולו / החצי השמאלי / הימני של חתך "גגון"
+  const load = (a, b, half) => {
+    if (half === 2) { midP(0, a); midP(3, b); } else { corner(0, a, -1); corner(3, b, -1); }
+    if (half === 1) { midP(6, b); midP(9, a); } else { corner(6, b, 1); corner(9, a, 1); }
   };
+  const at3 = (k, t, ff) => (t >= ff ? SQ[k] + (SQ[k + 3] - SQ[k]) * t + (SQ[k + 6] - SQ[k + 3]) * ff : SQ[k] + (SQ[k + 9] - SQ[k]) * ff + (SQ[k + 6] - SQ[k + 9]) * t);
+  const onSurf = (t, ff) => [at3(0, t, ff), at3(1, t, ff) + 0.015, at3(2, t, ff)];
+  const F0 = fOf(off - w / 2), F1 = fOf(off + w / 2);
   const piece = (a, b, t0, t1) => {
-    const f0 = fOf(off - w / 2), f1 = fOf(off + w / 2);
-    upQuad(g, onSurf(a, b, t0, f0), onSurf(a, b, t1, f0), onSurf(a, b, t1, f1), onSurf(a, b, t0, f1), colr, par);
+    const cr = crowned(a, b), h0 = !cr ? 0 : F0 <= 0.5 ? 1 : 2, h1 = !cr ? 0 : F1 <= 0.5 ? 1 : 2;
+    const f0 = h0 === 0 ? F0 : h0 === 1 ? F0 * 2 : F0 * 2 - 1, f1 = h1 === 0 ? F1 : h1 === 1 ? F1 * 2 : F1 * 2 - 1;
+    load(a, b, h0);
+    const p0 = onSurf(t0, f0), p1 = onSurf(t1, f0);
+    if (h1 !== h0) load(a, b, h1);
+    upQuad(g, p0, p1, onSurf(t1, f1), onSurf(t0, f1), colr, par);
   };
   const quadSeg = (a, b, sa, sb) => {
     // a,b — דגימות; sa,sb — מרחקים בתוך הקטע (לחתיכת מקף)
