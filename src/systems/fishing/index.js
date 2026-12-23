@@ -6,6 +6,7 @@ import { createFishEngine, kgText } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
+const FREE_R = 600;     // מ' — רחוק: הדגמים והטקסטורה משתחררים
 const SPOT_R = 3.4;     // מ' — "לדוג כאן"
 const CREEL_MAX = 50;   // כמו במשחק הקודם
 const int = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
@@ -16,7 +17,7 @@ const fresh = () => ({ own: {}, rod: null, bait: null, creel: [], rec: {}, n: {}
 export default function create() {
   let ctx = null, eng = null, gear = null, G = fresh();
   const spots = new Map(), items = new Map();
-  let shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
+  let places = null, shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
   const toast = (t, kind = 'ok') => call('ui', 'toast', t, { kind, icon: 'pin', ms: 3600 });
 
@@ -35,14 +36,16 @@ export default function create() {
     spots.set(s.id, { dir: 0, water: 'shore', zone: 'pier', depth: 4, name: 'עמדת דיג', ...s });
     return true;
   }
+  // הסיפון שעומדים עליו: מזח (world.deckAt) או סיפון עץ (city: מזח הדיג, מזחי הווילות)
+  const deckY = (x, z) => { const d = ctx.api('world').deckAt(x, z); if (d != null) return d; const h = ctx.api('city').heightOnRoad(x, z); return h != null && h < 4 ? h : null; };
   // כל מקום על מזח ליד מים: העומק והכיוון נבדקים בשטח
   function freeSpot(x, z, heading) {
     const W = ctx.api('world');
-    if (!W.deckAt || W.deckAt(x, z) == null) return null;
+    if (!W.deckAt || deckY(x, z) == null) return null;
     let best = null, bs = -9;
     for (let i = 0; i < 8; i++) {
       const h = (i * Math.PI) / 4, wx = x + Math.sin(h) * 4.5, wz = z - Math.cos(h) * 4.5;
-      if (!W.isWater(wx, wz) || W.deckAt(wx, wz) != null) continue;
+      if (!W.isWater(wx, wz) || deckY(wx, wz) != null) continue;
       const d = -W.heightAt(wx, wz), s = Math.cos(h - (heading || 0)) + Math.min(1, d / 6);
       if (d > 0.9 && s > bs && clear(x, z, h)) { bs = s; best = { id: 'free', name: 'המזח', x, z, dir: h, water: 'shore', zone: 'pier', depth: Math.round(d * 10) / 10, free: true }; }
     }
@@ -73,6 +76,7 @@ export default function create() {
     if (!p || !Number.isFinite(p.x)) { away = true; setNear(null); return; }
     const c = closest(p.x, p.z);
     if (c && c.dist < WARM_R) load();
+    else if (shore && (!c || c.dist > FREE_R)) { shore.dispose(); shore = null; shoreP = null; }
     const s = here(p);
     if (s && s.free) load();
     away = !s && !(c && c.dist < 30);
@@ -230,7 +234,7 @@ export default function create() {
         return createFight({ kg: o.kg, pow: q.sea ? q.sea.pow : 1, line: (o.line || r.line || r.power || 2) * strong, reelSpeed: r.reelSpeed, dist: F.dist, cap: F.cap || r.cap || (r.throw ? r.throw * 2 + 14 : 60), wave: F.wave, storm: F.storm, easy: o.easy, shore: !!r.power, reef: o.species === 'FS-SE-05' && !!F.reef, rnd: ctx.rng('fight').next });
       },
     },
-    load, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
+    load, places: () => places, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
     // שורת המקשים הקבועה (ui/help) — null כשלא דגים
     keys: () => (shore && busy ? shore.hud.keys() : null),
   };
@@ -246,6 +250,10 @@ export default function create() {
       for (const [k, L] of [['rod', ge.rods], ['searod', ge.seaRods], ['bait', ge.baits], ['weight', ge.weights], ['tool', ge.tools]]) for (const i of L) items.set(i.id, { ...i, kind: k });
       for (const l of ge.licences) items.set(l.id, { ...l, kind: 'licence', licence: true });
       for (const s of st.spots) addSpot(s);
+      // הבריכה, מזח הדיג בטיילת והעמדות שלהם (places/ — מכונה 86)
+      const { placesOf } = await import('./places/index.js');
+      places = placesOf(ctx.api('world').data());
+      for (const s of places.spots) if (!s.known) addSpot({ ...s, isWater: s.water === 'pond' ? (x, z) => places.waterY(x, z) != null : undefined });
       ctx.on('mall:bought', bought); ctx.on('inside:bought', bought); ctx.on('fishing:bought', bought);
       ctx.emit('fishing:ready', {});
       ctx.on('ui:choice', (e) => { if (!asking || !e || e.id !== asking.id) return; const a = asking; asking = null; const o = a.opts[e.choice]; if (o) o[1](); });
