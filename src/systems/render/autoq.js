@@ -110,6 +110,14 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     return n % 2 ? a[n >> 1] : (a[n / 2 - 1] + a[n / 2]) / 2;
   };
 
+  // lock (‏high ידני, יעד 25 מ"ש): במסך של 60Hz הפריימים מגיעים ב-16.7 או 33.3 — פריים של 24 מ"ש נותן תערובת, והחציון קופץ
+  // בין השניים (למעלה-למטה בלי סוף). ממוצע בלי ה-10% הארוכים: הקצב האמיתי, ותקיעה בודדת עדיין לא מורידה.
+  const trimmed = (n) => {
+    const a = Array.from(ring.subarray(0, n)).sort((x, y) => x - y), k = Math.max(1, Math.ceil(n * 0.9));
+    let s = 0; for (let i = 0; i < k; i++) s += a[i];
+    return s / k;
+  };
+
   // החירום יורד לרצפה — לא מתחתיה (דוח הבודק R5-04: הרצפה לא נאכפה, ו-640×360 מטושטש מדי)
   const emScale = () => Math.max(AQ.EM_SCALE, minScale);
   // חירום מותר: רמה גבוהה מ-low, או רזולוציה מעל המינימום — אלא אם כבר התברר שהפיקסלים לא הצוואר (cpu-bound)
@@ -156,7 +164,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     if (S.rt < AQ.RES_WINDOW) return null;
     if (S.rn < AQ.MIN_FRAMES && S.rt < AQ.MAX_WIN) return null; // מעט מדי פריימים — מחכים עוד (פריים חריג בודד)
     const n = Math.min(S.rn, ring.length);
-    const ms = median(n), win = S.rt;
+    const ms = lock ? trimmed(n) : median(n), win = S.rt;
     S.rt = 0; S.rn = 0;
     S.lastMs = Math.round(ms * 10) / 10;
     S.lastFps = Math.round(10000 / ms) / 10;

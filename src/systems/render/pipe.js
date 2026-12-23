@@ -3,8 +3,8 @@
 // כאן:
 //   1. הסצנה → מאגר R11G11B10F (‏4 בתים לפיקסל ולא 8, כפול מספר הדגימות של MSAA), ברזולוציה פנימית innerScale מהקנבס.
 //   2. bloom — הסף והניקוי בתוך ההורדה הראשונה (ישר לחצי רזולוציה), ואותה פירמידה: 13 דגימות למטה, 9 למעלה, אותו radius.
-//   3. מעבר אחרון אחד, ברזולוציה המלאה של הקנבס: הגדלה חדה ששומרת קצוות (EASU של FSR1, בקיצור — ראו UP), bloom (SCREEN),
-//      ACES/AgX של three, ויגנט ו-sRGB. הממשק הוא HTML מעל הקנבס — תמיד חד.
+//   3. bloom (SCREEN), ‏ACES/AgX של three, ויגנט ו-sRGB — ברזולוציה הפנימית.
+//   4. הגדלה חדה ששומרת קצוות (EASU של FSR1) לרזולוציה המלאה של הקנבס. הממשק הוא HTML מעל הקנבס — תמיד חד.
 // ההגדלה: ציור ב-70% מהקנבס = חצי מהפיקסלים. במחשב של הבעלים (1536×864 ב-dpr 1.25) הקנבס היה 1536×864 והדפדפן מתח
 // אותו ל-1920×1080 בסינון ליניארי; כאן הקנבס עצמו 1920×1080 — קצוות וטקסט של שלטים חדים יותר, בפחות פיקסלים של סצנה.
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4( position.xy, 1.0, 1.0 ); }
 `;
 
-// ההורדה הראשונה: סף הבהירות (כמו LuminanceMaterial) על כל דגימה, ובדיקת NaN/Inf לפי הביטים (פיקסל NaN אחד היה
+// ההורדה הראשונה: סף הבהירות (כמו LuminanceMaterial) על כל דגימה, ובדיקת NaN/Inf לפי הביטים על הסכום (פיקסל NaN אחד היה
 // מתפשט בפירמידה למלבן שחור — רק בכרטיס אמיתי). ההורדות הבאות — אותן 13 דגימות בלי סף.
 const DOWN = /* glsl */`
 uniform sampler2D tSrc;
@@ -29,7 +29,6 @@ varying vec2 vUv;
 vec3 tap( vec2 o ) {
 	vec3 c = texture2D( tSrc, vUv + o * uTexel ).rgb;
 	#ifdef FIRST
-	if ( ( floatBitsToUint( c.r ) & 0x7f800000u ) == 0x7f800000u || ( floatBitsToUint( c.g ) & 0x7f800000u ) == 0x7f800000u || ( floatBitsToUint( c.b ) & 0x7f800000u ) == 0x7f800000u ) return vec3( 0.0 );
 	c *= smoothstep( uThr.x, uThr.y, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) );
 	#endif
 	return c;
@@ -38,6 +37,9 @@ void main() {
 	vec3 c = ( tap( vec2( -1.0, 1.0 ) ) + tap( vec2( 1.0, 1.0 ) ) + tap( vec2( -1.0, -1.0 ) ) + tap( vec2( 1.0, -1.0 ) ) ) * 0.125;
 	c += ( tap( vec2( -2.0, 2.0 ) ) + tap( vec2( 0.0, 2.0 ) ) + tap( vec2( 2.0, 2.0 ) ) + tap( vec2( -2.0, 0.0 ) ) + tap( vec2( 0.0 ) )
 		+ tap( vec2( 2.0, 0.0 ) ) + tap( vec2( -2.0, -2.0 ) ) + tap( vec2( 0.0, -2.0 ) ) + tap( vec2( 2.0, -2.0 ) ) ) * 0.05556;
+	#ifdef FIRST
+	if ( ( floatBitsToUint( c.r + c.g + c.b ) & 0x7f800000u ) == 0x7f800000u ) c = vec3( 0.0 );
+	#endif
 	gl_FragColor = vec4( c, 1.0 );
 }
 `;
@@ -55,24 +57,36 @@ void main() {
 }
 `;
 
-// ההגדלה (UP): 4 הטקסלים שמסביב לנקודה. אין ביניהם הפרש (שמיים, כביש, קיר — רוב המסך) → ערבוב ליניארי, וזהו: 4 קריאות.
-// יש קצה → EASU: עוד 8 טקסלים, כיוון הקצה ועוצמתו, וגרעין לנצ'וש מתוח לאורך הקצה; התוצאה מוגבלת לטווח של 4 הקרובים
-// (בלי הילות). הצבעים נדחסים קודם ב-c/(1+max) — אחרת פנס בוהק ב-HDR "בולע" את הקצה שלידו — ונפתחים בחזרה בסוף.
-const FINAL = /* glsl */`
+// הטון — ברזולוציה הפנימית: bloom (SCREEN), ACES/AgX של three, ויגנט (בליניארי, כמו קודם) ו-sRGB → תמונה רגילה של 8 ביט.
+// ההגדלה עובדת על התמונה המוגמרת (כמו ש-FSR1 דורש: צבע תפיסתי), וכל החישוב היקר — על פחות פיקסלים.
+const TONE_FRAG = /* glsl */`
 #include <common>
 #include <tonemapping_pars_fragment>
 uniform sampler2D tSrc;
-uniform sampler2D tBloom;
-uniform vec2 uSrc;       // גודל המאגר הפנימי
+uniform sampler2D tBloom;  // הפירמידה מרמה 1 (רבע רזולוציה) ומטה
+uniform sampler2D tBloom0; // הרמה הראשונה (חצי): נדגמת כאן, במקום עוד מעבר של 10 דגימות בחצי מסך
 uniform float uBloom;
 uniform vec2 uVig;       // offset, darkness
 varying vec2 vUv;
-vec3 sq( vec3 c ) { return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
-vec3 usq( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 1e-3 ); }
+void main() {
+	vec3 c = min( max( texelFetch( tSrc, ivec2( gl_FragCoord.xy ), 0 ).rgb, vec3( 0.0 ) ), vec3( 6.0e4 ) );
+	vec3 b = mix( texture2D( tBloom0, vUv ).rgb, texture2D( tBloom, vUv ).rgb, 0.72 ) * uBloom;
+	c = c + b - min( c * b, 1.0 ); // SCREEN
+	c = TONE( c );
+	c *= smoothstep( 0.8, uVig.x * 0.799, distance( vUv, vec2( 0.5 ) ) * ( uVig.y + uVig.x ) );
+	gl_FragColor = sRGBTransferOETF( vec4( c, 1.0 ) );
+}
+`;
+
+// ההגדלה: אין הפרש בין פיקסלים שכנים (שמיים, כביש, קיר — רוב המסך) → דגימה ליניארית אחת.
+// יש קצה → EASU: ‏12 טקסלים, כיוון הקצה ועוצמתו, וגרעין לנצ'וש מתוח לאורך הקצה; התוצאה מוגבלת לטווח של 4 הקרובים (בלי הילות).
+const UP_FRAG = /* glsl */`
+uniform sampler2D tSrc;
+uniform vec2 uSrc;       // גודל המאגר הפנימי
+varying vec2 vUv;
 float lu( vec3 c ) { return c.g + 0.5 * ( c.r + c.b ); }
-#ifdef UP
 ivec2 gB, gM;
-vec3 px( int x, int y ) { return sq( texelFetch( tSrc, clamp( gB + ivec2( x, y ), ivec2( 0 ), gM ), 0 ).rgb ); }
+vec3 px( int x, int y ) { return texelFetch( tSrc, clamp( gB + ivec2( x, y ), ivec2( 0 ), gM ), 0 ).rgb; }
 void eset( inout vec2 dir, inout float len, float w, float lA, float lB, float lC, float lD, float lE ) {
 	float dc = lD - lC, cb = lC - lB;
 	float lenX = max( abs( dc ), abs( cb ) );
@@ -94,15 +108,17 @@ void etap( inout vec3 aC, inout float aW, vec2 off, vec2 dir, vec2 len2, float l
 	float w = wB * wA;
 	aC += c * w; aW += w;
 }
-vec3 fetchScene() {
+void main() {
+	// הקצה מתגלה מההפרש בין פיקסלים שכנים של הדגימה עצמה
+	vec3 s0 = texture2D( tSrc, vUv ).rgb;
+	float l0 = lu( s0 );
+	if ( abs( dFdx( l0 ) ) + abs( dFdy( l0 ) ) < EDGE ) { gl_FragColor = vec4( s0, 1.0 ); return; }
 	vec2 pp = vUv * uSrc - 0.5;
 	vec2 fp = floor( pp ); pp -= fp;
 	gB = ivec2( fp ); gM = ivec2( uSrc ) - 1;
 	vec3 f = px( 0, 0 ), g = px( 1, 0 ), j = px( 0, 1 ), k = px( 1, 1 );
 	vec3 mn = min( min( f, g ), min( j, k ) ), mx = max( max( f, g ), max( j, k ) );
 	float fL = lu( f ), gL = lu( g ), jL = lu( j ), kL = lu( k );
-	float hi = max( max( fL, gL ), max( jL, kL ) ), lo = min( min( fL, gL ), min( jL, kL ) );
-	if ( hi - lo < EDGE * hi + 0.004 ) return usq( mix( mix( f, g, pp.x ), mix( j, k, pp.x ), pp.y ) );
 	vec3 b = px( 0, -1 ), c = px( 1, -1 ), e = px( -1, 0 ), h = px( 2, 0 ), i = px( -1, 1 ), l = px( 2, 1 ), n = px( 0, 2 ), o = px( 1, 2 );
 	float bL = lu( b ), cL = lu( c ), eL = lu( e ), hL = lu( h ), iL = lu( i ), lL = lu( l ), nL = lu( n ), oL = lu( o );
 	vec2 dir = vec2( 0.0 ); float len = 0.0;
@@ -130,24 +146,13 @@ vec3 fetchScene() {
 	etap( aC, aW, vec2( 1.0, 0.0 ) - pp, dir, len2, lob, clp, g );
 	etap( aC, aW, vec2( 1.0, 2.0 ) - pp, dir, len2, lob, clp, o );
 	etap( aC, aW, vec2( 0.0, 2.0 ) - pp, dir, len2, lob, clp, n );
-	return usq( min( mx, max( mn, aC / aW ) ) );
-}
-#else
-vec3 fetchScene() { return texelFetch( tSrc, ivec2( gl_FragCoord.xy ), 0 ).rgb; }
-#endif
-void main() {
-	vec3 c = min( max( fetchScene(), vec3( 0.0 ) ), vec3( 6.0e4 ) );
-	vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
-	c = c + b - min( c * b, 1.0 ); // SCREEN
-	c = TONE( c );
-	c *= smoothstep( 0.8, uVig.x * 0.799, distance( vUv, vec2( 0.5 ) ) * ( uVig.y + uVig.x ) );
-	gl_FragColor = sRGBTransferOETF( vec4( c, 1.0 ) );
+	gl_FragColor = vec4( min( mx, max( mn, aC / aW ) ), 1.0 );
 }
 `;
 
 export function pipeSupported(renderer) { return renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float'); }
 
-export function createPipe({ renderer, scene, camera, level = 'high', tone = 'aces', innerScale = 1, msaa = null, edge = 0.06 }) {
+export function createPipe({ renderer, scene, camera, level = 'high', tone = 'aces', innerScale = 1, msaa = null, edge = 0.025 }) {
   const q = PIPE_Q[level] || PIPE_Q.high;
   const gl = renderer.getContext();
   const fsScene = new THREE.Scene(); fsScene.name = 'tc-pipe'; fsScene.matrixWorldAutoUpdate = false;
@@ -177,10 +182,14 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'ac
   const mFirst = mat('tc-bloom-first', DOWN, uDown(), { FIRST: '' });
   const mDown = mat('tc-bloom-down', DOWN, uDown());
   const mUp = mat('tc-bloom-up', UPS, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0.72 } });
-  const uFin = { tSrc: { value: sceneRT.texture }, tBloom: { value: ups[0].texture }, uSrc: { value: new THREE.Vector2(1, 1) }, uBloom: { value: 0.4 }, uVig: { value: new THREE.Vector2(0.32, 0.25) }, toneMappingExposure: { value: 1 } };
+  // התמונה המוגמרת לפני ההגדלה (8 ביט, כבר ב-sRGB)
+  const ldrRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  ldrRT.texture.name = 'tc-ldr';
+  const uFin = { tSrc: { value: sceneRT.texture }, tBloom: { value: ups[1].texture }, tBloom0: { value: downs[0].texture }, uBloom: { value: 0.4 }, uVig: { value: new THREE.Vector2(0.32, 0.25) }, toneMappingExposure: { value: 1 } };
   const TONE = tone === 'agx' ? 'AgXToneMapping' : 'ACESFilmicToneMapping';
-  const mCopy = mat('tc-final', FINAL, uFin, { TONE });
-  const mScale = mat('tc-final-up', FINAL, uFin, { TONE, UP: '', EDGE: edge.toFixed(3) });
+const mTone = mat('tc-tone', TONE_FRAG, uFin, { TONE });
+  const uUp = { tSrc: { value: ldrRT.texture }, uSrc: { value: new THREE.Vector2(1, 1) } };
+  const mScale = mat('tc-upscale', UP_FRAG, uUp, { EDGE: edge.toFixed(3) });
 
   let outW = 1, outH = 1, inner = innerScale;
   const v2 = new THREE.Vector2();
@@ -189,7 +198,8 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'ac
     outW = v2.x; outH = v2.y;
     const w = Math.max(16, Math.round(outW * inner)), h = Math.max(16, Math.round(outH * inner));
     if (sceneRT.width !== w || sceneRT.height !== h) sceneRT.setSize(w, h);
-    uFin.uSrc.value.set(w, h);
+    if (w !== outW && (ldrRT.width !== w || ldrRT.height !== h)) ldrRT.setSize(w, h);
+    uUp.uSrc.value.set(w, h);
     let a = w, b = h;
     for (let i = 0; i < downs.length; i++) {
       a = Math.max(1, Math.round(a / 2)); b = Math.max(1, Math.round(b / 2));
@@ -212,12 +222,13 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'ac
       m.uniforms.tSrc.value = src.texture; m.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
       pass(m, downs[i]); src = downs[i];
     }
-    for (let i = ups.length - 1; i >= 0; i--) {
+    for (let i = ups.length - 1; i >= 1; i--) {
       mUp.uniforms.tSrc.value = src.texture; mUp.uniforms.tBase.value = downs[i].texture; mUp.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
       pass(mUp, ups[i]); src = ups[i];
     }
     uFin.toneMappingExposure.value = renderer.toneMappingExposure;
-    pass(sceneRT.width === outW && sceneRT.height === outH ? mCopy : mScale, null);
+    // ברזולוציה מלאה — הטון ישר לקנבס
+    if (sceneRT.width === outW && sceneRT.height === outH) pass(mTone, null); else { pass(mTone, ldrRT); pass(mScale, null); }
     } finally {
       renderer.shadowMap.autoUpdate = sa; renderer.shadowMap.needsUpdate = sn;
       renderer.autoClear = ac;
@@ -240,12 +251,12 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'ac
     setBloom(v) { uFin.uBloom.value = v; },
     setSharpen() { /* ההגדלה עצמה חדה */ },
     // הקומפילציה מראש: שני המעברים האחרונים (הרזולוציה הדינמית יכולה להגיע ל-100%)
-    warm() { for (const m of [mCopy, mScale]) { mesh.material = m; renderer.compile(fsScene, fsCam); } },
+    warm() { for (const m of [mTone, mScale]) { mesh.material = m; renderer.compile(fsScene, fsCam); } },
     render,
     dispose() {
       sceneRT.dispose(); if (sceneRT.depthTexture) sceneRT.depthTexture.dispose();
-      for (const t of downs.concat(ups)) t.dispose();
-      for (const m of [mFirst, mDown, mUp, mCopy, mScale]) m.dispose();
+      for (const t of downs.concat(ups, ldrRT)) t.dispose();
+      for (const m of [mFirst, mDown, mUp, mTone, mScale]) m.dispose();
       tri.dispose();
     },
   };
