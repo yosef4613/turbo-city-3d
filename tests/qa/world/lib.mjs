@@ -12,7 +12,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const DIST = path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 export const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'world'));
 
-export async function start({ query = '', view = [960, 540], quality = 'low' } = {}) {
+export async function start({ query = '', view = [960, 540], quality = 'low', base = '?test&keys' } = {}) {
   fs.mkdirSync(SHOTS, { recursive: true });
   const server = await serve(DIST, 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -24,7 +24,7 @@ export async function start({ query = '', view = [960, 540], quality = 'low' } =
     page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
-    await page.goto(server.url + '?test&keys&quality=' + quality + (q ? '&' + q.replace(/^[?&]/, '') : ''));
+    await page.goto(server.url + base + '&quality=' + quality + (q ? '&' + q.replace(/^[?&]/, '') : ''));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 120000 });
     g.page = page;
     return page;

@@ -14,6 +14,7 @@ const INST_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
 const byD = (a, b) => a._d - b._d;
 function w4(at, i, a0, a1, a2, a3) { const arr = at.array, o = i * 4; arr[o] = a0; arr[o + 1] = a1; arr[o + 2] = a2; arr[o + 3] = a3; }
 
+const NONE = Object.freeze([]);
 const TAU = Math.PI * 2;
 const DENS = { downtown: 3.2, oldtown: 3.6, marina: 2.6, island: 1.5, suburbs: 1.0, sports: 0.9, hills: 0.5, port_airport: 0.6, rural: 0.25 };
 const CLS_W = { avenue: 1.25, street: 1.0, lane: 0.7 };
@@ -76,6 +77,8 @@ const ST = { WALK: 0, LINK: 1, WAIT: 2, SIT: 3, STOP: 4, IDLE: 5, DODGE: 6, FALL
 const ST_NAME = ['walk', 'link', 'wait', 'sit', 'stop', 'idle', 'dodge', 'fall', 'look', 'inside', 'plaza'];
 
 export function createPedSim(ctx) {
+  // (מכונה 61) הסימולציה בזרם אקראי עם זרע (כמו כל המערכות — core/rng.js), כי התנועה מגיבה להולכי הרגל
+  const rnd = ctx.rng('peds').next;
   let graph = null, pn = null;
   let meshes = null;
   let group = null;
@@ -202,7 +205,7 @@ export function createPedSim(ctx) {
   }
 
   function newAgent(look, x, y, z) {
-    const a = { id: nextId++, look, x, y, z, yaw: 0, st: ST.WALK, lane: null, s: 0, dir: 1, off: 0, v: look.v, vCur: look.v, ph: Math.random() * TAU, amp: 0,
+    const a = { id: nextId++, look, x, y, z, yaw: 0, st: ST.WALK, lane: null, s: 0, dir: 1, off: 0, v: look.v, vCur: look.v, ph: rnd() * TAU, amp: 0,
       pose: 0, pitch: 0, headYaw: 0, path: null, pi: 0, pt: 0, link: null, t: 0, tEnd: 0, bench: null, after: 0, lookAt: null, wait: 0, blockT: 0, hop: 0, cooldown: 0,
       lastStepX: x, lastStepZ: z, gone: false, stop: null, onRoad: false, crossing: false, door: null };
     agents.push(a);
@@ -219,10 +222,10 @@ export function createPedSim(ctx) {
   function spawnOne(px, pz, R, ci, initial) {
     if (!candidates.length || candW <= 0) return false;
     for (let tries = 0; tries < 6; tries++) {
-      let u = Math.random() * candW, c = candidates[0];
+      let u = rnd() * candW, c = candidates[0];
       for (const k of candidates) { u -= k.w; if (u <= 0) { c = k; break; } }
       const l = c.l;
-      const s = 1 + Math.random() * (l.len - 2);
+      const s = 1 + rnd() * (l.len - 2);
       const p = sampleLane(l, s, _ls);
       const d = Math.hypot(p.x - px, p.z - pz);
       if (d > R) continue;
@@ -231,10 +234,10 @@ export function createPedSim(ctx) {
       if (nearAvoid(p.x, p.z, 6)) continue;
       const look = makeLook(nextId * 7919 + Math.floor(simT * 13), !!COMMERCIAL[l.dist]);
       const a = newAgent(look, p.x, p.y, p.z);
-      placeOnLane(a, l, s, Math.random() < 0.5 ? 1 : -1);
+      placeOnLane(a, l, s, rnd() < 0.5 ? 1 : -1);
       // יוצא מחנות (באזור מסחרי, ליד דלת)
-      if (!initial && l.doors.length && Math.random() < 0.3) {
-        const dr = l.doors[Math.floor(Math.random() * l.doors.length)];
+      if (!initial && l.doors.length && rnd() < 0.3) {
+        const dr = l.doors[Math.floor(rnd() * l.doors.length)];
         if (!nearAvoid(dr.x, dr.z, 8) && !(ci && Math.hypot(dr.x - ci.x, dr.z - ci.z) < 12)) {
           a.s = dr.s;
           const q2 = sampleLane(l, dr.s, _ls);
@@ -267,8 +270,8 @@ export function createPedSim(ctx) {
       // עומדים בחלק החיצוני של המדרכה ופונים אל הכביש
       const o = l.side * (l.w * 0.5 - 0.45);
       a.x = p.x + p.nx * o; a.z = p.z + p.nz * o;
-      a.yaw = Math.atan2(-p.nx * l.side, -p.nz * l.side) + (Math.random() - 0.5) * 0.6;
-      a.t = 0; a.tEnd = 4 + Math.random() * 8;
+      a.yaw = Math.atan2(-p.nx * l.side, -p.nz * l.side) + (rnd() - 0.5) * 0.6;
+      a.t = 0; a.tEnd = 4 + rnd() * 8;
       return true;
     }
     return false;
@@ -285,7 +288,7 @@ export function createPedSim(ctx) {
   function plazaFree(x, z) { return !onRoadAt(x, z, pn.H(x, z) + 0.1) && !(pn.buildingAt && pn.buildingAt(x, z)) && !nearAvoid(x, z, 3); }
   function plazaPoint(P) {
     for (let k = 0; k < 12; k++) {
-      const x = P.minX + Math.random() * (P.maxX - P.minX), z = P.minZ + Math.random() * (P.maxZ - P.minZ);
+      const x = P.minX + rnd() * (P.maxX - P.minX), z = P.minZ + rnd() * (P.maxZ - P.minZ);
       if (inPoly(x, z, P.poly) && plazaFree(x, z)) return [x, z];
     }
     return null;
@@ -301,7 +304,7 @@ export function createPedSim(ctx) {
       const q = plazaPoint(P);
       if (q && Math.hypot(q[0] - a.x, q[1] - a.z) > 4 && plazaSegClear(P, a.x, a.z, q[0], q[1])) { a.tgt = q; return; }
     }
-    a.tgt = null; a.t = 0; a.tEnd = 3 + Math.random() * 4; // אין לאן — עומד ומסתכל
+    a.tgt = null; a.t = 0; a.tEnd = 3 + rnd() * 4; // אין לאן — עומד ומסתכל
   }
   function spawnPlaza(px, pz, R, ci, initial) {
     const tod = ctx.clock ? ctx.clock.tod : 12;
@@ -315,7 +318,7 @@ export function createPedSim(ctx) {
       const look = makeLook(nextId * 6151 + 3, true);
       const a = newAgent(look, q[0], plazaY(q[0], q[1]), q[1]);
       a.st = ST.PLAZA; a.plaza = P; P.n++;
-      a.yaw = Math.random() * TAU;
+      a.yaw = rnd() * TAU;
       plazaNext(a);
       return true;
     }
@@ -348,7 +351,7 @@ export function createPedSim(ctx) {
       let tot = 0;
       const w = opts.map((o) => { const v = o.kind === 'cross' ? 0.9 : 1; tot += v; return v; });
       tot += 0.04;
-      let u = Math.random() * tot;
+      let u = rnd() * tot;
       for (let i = 0; i < opts.length; i++) { u -= w[i]; if (u <= 0) { ch = opts[i]; break; } }
     }
     if (!ch) { // פרסה
@@ -390,18 +393,70 @@ export function createPedSim(ctx) {
       const need = (Math.hypot(X.cA[0] - X.cB[0], X.cA[1] - X.cB[1]) + 1) / (Math.max(0.8, a ? a.vCur : 1.2) * 1.6) + 2.5;
       return e > 1.5 && e < len - need; // אחרי האדום־לכולם, ועוד נשאר מספיק זמן לעבור (במקור: ≥ 2.5 שנ' של ירוק)
     }
-    // בלי רמזור: אין רכב שמתקרב (6 מ' + 0.9 שנ' של נסיעה) ואין רכב על המעבר
+    // בלי רמזור: אין רכב על המעבר, ואין רכב שיגיע אליו לפני שנעבור. רכב שעצר / זוחל לפני המעבר — נותן לנו זכות קדימה
+    // (התנועה עוצרת למי שמחכה על השפה — zebras() למטה), אז לא מחכים שהוא ייעלם
     for (const v of vnear) {
       const dx = v.x - X.x, dz = v.z - X.z;
       const d = Math.hypot(dx, dz);
-      if (d < X.hw + 3) return false;
-      const sp = Math.abs(v.speed || 0);
+      if (d > 45) continue;
+      const half = isBig(v.type) ? 5 : 2.4, sp = Math.abs(v.speed || 0);
+      if (d < half + 1.8 && Math.abs(dx * -X.tz + dz * X.tx) < X.hw) return false; // עומד על המעבר
       if (sp < 0.8) continue;
-      const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
-      const toward = -(dx * fx + dz * fz) / (d || 1);
-      if (toward > 0.3 && d < 6 + X.hw + sp * 0.9 + 3) return false;
+      const sg = Math.sign(v.speed || 1), fx = Math.sin(v.heading) * sg, fz = -Math.cos(v.heading) * sg;
+      const toward = -(dx * fx + dz * fz) / (d || 1), gap = d - half - 1.8;
+      if (toward > 0.3 && gap < 3 + sp * 3 && !(sp < 3 && gap > 2)) return false;
     }
     return true;
+  }
+
+  // ---------- מי על המעבר ומי מחכה לו — בשביל התנועה (traffic קוראת zebras() ועוצרת) ----------
+  // לכל מעבר פעיל: zn/zu/zv — מי שעכשיו על הכביש (מיקום ומהירות לרוחב, u = ימינה מהכיוון של המעבר), zc — מישהו מחכה על
+  // השפה בלי רמזור. גם השחקן ברגל: עומד על השפה ופונה לכביש, או כבר על המעבר. בלי הקצאות אחרי הפעם הראשונה.
+  const zact = [], zgrid = new Map();
+  const ZMAX = 10;
+  let zT = 0, plX = null, plXT = 0;
+  function zAdd(X) {
+    if (X.zt !== zT) { X.zt = zT; X.zn = 0; X.zc = false; if (!X.zu) { X.zu = new Float32Array(ZMAX); X.zv = new Float32Array(ZMAX); } zact.push(X); }
+    return X;
+  }
+  function zPut(X, u, v) { zAdd(X); if (X.zn < ZMAX) { X.zu[X.zn] = u; X.zv[X.zn] = v; X.zn++; } }
+  function scanZebras(dt) {
+    zT++; zact.length = 0;
+    for (const a of agents) {
+      const lk = a.link;
+      if (a.st === ST.LINK && lk && lk.X) {
+        const X = lk.X;
+        if (a.crossing) {
+          const u = (a.x - X.x) * -X.tz + (a.z - X.z) * X.tx, B = a.path[Math.min(a.path.length - 1, a.pi + 1)];
+          zPut(X, u, Math.sign((B[0] - a.x) * -X.tz + (B[1] - a.z) * X.tx) * a.vCur * 1.6);
+        } else if (!X.sig && !a.crossGo && a.pi === lk.wait && a.wait > 0.5) zAdd(X).zc = true;
+      } else if (a.resume && a.resume.lk.X && (a.st === ST.DODGE || a.st === ST.FALL || a.st === ST.LOOK)) { // קפץ / נפל באמצע המעבר
+        const X = a.resume.lk.X;
+        zPut(X, (a.x - X.x) * -X.tz + (a.z - X.z) * X.tx, 0);
+      }
+    }
+    // השחקן
+    const P = api('player');
+    if (!P || !P.mode || P.mode() !== 'foot') { plX = null; return; }
+    const pp = playerPos();
+    if (!zgrid.size) for (const X of graph.crossings) { const k = Math.floor(X.x / 40) * 100003 + Math.floor(X.z / 40); let l = zgrid.get(k); if (!l) zgrid.set(k, (l = [])); l.push(X); }
+    let best = null, bu = 0;
+    const gx = Math.floor(pp.x / 40), gz = Math.floor(pp.z / 40);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = zgrid.get((gx + i) * 100003 + gz + j);
+      if (l) for (const X of l) {
+        const dx = pp.x - X.x, dz = pp.z - X.z;
+        if (Math.abs(dx * X.tx + dz * X.tz) > 2.6) continue;
+        const u = dx * -X.tz + dz * X.tx;
+        if (Math.abs(u) < X.hw + 2.4) { best = X; bu = u; }
+      }
+    }
+    if (best !== plX) { plX = best; plXT = 0; }
+    if (!best) return;
+    const vu = (Math.sin(pp.heading || 0) * -best.tz - Math.cos(pp.heading || 0) * best.tx);
+    if (Math.abs(bu) < best.hw - 0.2) { plXT = 0; zPut(best, bu, vu * (pp.speed || 0)); }
+    else if (!best.sig && vu * -Math.sign(bu) > 0.35) { plXT += dt; if (plXT < 14) zAdd(best).zc = true; } // עומד סתם על השפה — אחרי 14 שנ' כבר לא מחכים לו
+    else plXT = 0;
   }
 
   // ---------- הצעד ----------
@@ -417,14 +472,14 @@ export function createPedSim(ctx) {
           a.cooldown = 1.5;
           const sTo = a.s + a.dir * 1.2;
           for (const b of l.benches) {
-            if (Math.abs(b.s - sTo) < 0.9 && b.busy < 2 && !(a.look.flags & F.CART) && Math.random() < 0.18 && !nearAvoid(b.x, b.z)) { sitDown(a, b); return; }
+            if (Math.abs(b.s - sTo) < 0.9 && b.busy < 2 && !(a.look.flags & F.CART) && rnd() < 0.18 && !nearAvoid(b.x, b.z)) { sitDown(a, b); return; }
           }
           for (const dr of l.doors) {
             if (Math.abs(dr.s - sTo) < 0.9 && !nearAvoid(dr.x, dr.z)) {
-              const u = Math.random();
+              const u = rnd();
               if (u < 0.08) { goShop(a, dr); return; }
               if (u < 0.16) { // מסתכל בחלון הראווה
-                a.st = ST.IDLE; a.t = 0; a.tEnd = 2.5 + Math.random() * 3.5; a.lookYaw = Math.atan2(dr.ox, dr.oz); stat.looks++;
+                a.st = ST.IDLE; a.t = 0; a.tEnd = 2.5 + rnd() * 3.5; a.lookYaw = Math.atan2(dr.ox, dr.oz); stat.looks++;
                 return;
               }
             }
@@ -479,7 +534,7 @@ export function createPedSim(ctx) {
       case ST.PLAZA: {
         if (!a.tgt) { a.t += dt; a.amp = Math.max(0, a.amp - dt * 3); if (a.t > a.tEnd) plazaNext(a); break; }
         const dx = a.tgt[0] - a.x, dz = a.tgt[1] - a.z, d = Math.hypot(dx, dz);
-        if (d < 0.3) { a.tgt = null; a.t = 0; a.tEnd = Math.random() < 0.5 ? 0.5 : 2 + Math.random() * 6; break; }
+        if (d < 0.3) { a.tgt = null; a.t = 0; a.tEnd = rnd() < 0.5 ? 0.5 : 2 + rnd() * 6; break; }
         const st = Math.min(d, a.vCur * 0.9 * dt);
         a.x += (dx / d) * st; a.z += (dz / d) * st; a.y = plazaY(a.x, a.z);
         a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), dt * 5);
@@ -492,7 +547,7 @@ export function createPedSim(ctx) {
         a.t += dt;
         a.amp = Math.max(0, a.amp - dt * 3);
         if (a.st === ST.IDLE && a.lookYaw != null) a.yaw = turnTo(a.yaw, a.lookYaw, dt * 4);
-        if (a.st === ST.STOP && a.t > a.tEnd) { a.t = 0; a.tEnd = 5 + Math.random() * 10; a.yaw += (Math.random() - 0.5) * 0.7; }
+        if (a.st === ST.STOP && a.t > a.tEnd) { a.t = 0; a.tEnd = 5 + rnd() * 10; a.yaw += (rnd() - 0.5) * 0.7; }
         if (a.st === ST.SIT && a.t > a.tEnd) standUp(a);
         else if (a.st === ST.IDLE && a.t > a.tEnd) { a.st = ST.WALK; a.lookYaw = null; }
         break;
@@ -538,7 +593,7 @@ export function createPedSim(ctx) {
     a.crossGo = false; a.crossing = false;
     if (lk && lk.X) { lk.X.users = Math.max(0, lk.X.users - 1); stat.crossed++; }
     if (!lk) { a.st = ST.WALK; return; }
-    if (lk.kind === 'sit') { a.st = ST.SIT; a.t = 0; a.tEnd = 15 + Math.random() * 35; a.amp = 0; return; }
+    if (lk.kind === 'sit') { a.st = ST.SIT; a.t = 0; a.tEnd = 15 + rnd() * 35; a.amp = 0; return; }
     if (lk.kind === 'shop-in') { a.st = ST.INSIDE; a.gone = true; stat.shops++; return; }
     if (lk.kind === 'cross-on') { enterLane(a, lk.to, lk.toEnd); return; }
     if (lk.kind === 'door-out' || lk.kind === 'return' || lk.kind === 'off-road') { placeOnLane(a, lk.to, Math.max(0.01, Math.min(lk.to.len - 0.01, lk.s)), lk.dir || a.dir); return; }
@@ -581,7 +636,7 @@ export function createPedSim(ctx) {
     if (!l) { a.st = ST.WALK; return; }
     const hit = graph.nearestLane(a.x, a.z, 12);
     const L2 = hit ? hit.l : l, s = hit ? hit.s : a.s;
-    const dir = L2 === l ? a.dir : Math.random() < 0.5 ? 1 : -1;
+    const dir = L2 === l ? a.dir : rnd() < 0.5 ? 1 : -1;
     const off = dir * Math.min(a.look.k, L2.w * 0.5 - 0.35);
     const p = sampleLane(L2, s, _ls);
     const fromRoad = onRoadAt(a.x, a.z, a.y - 0.15);
@@ -596,6 +651,11 @@ export function createPedSim(ctx) {
   const RC_MAX = 256;
   const rcSp = new Float32Array(RC_MAX), rcHw = new Float32Array(RC_MAX), rcHl = new Float32Array(RC_MAX), rcFx = new Float32Array(RC_MAX), rcFz = new Float32Array(RC_MAX);
   const bigType = new Map();
+  function isBig(ty) {
+    let big = bigType.get(ty);
+    if (big === undefined) { big = /bus|truck|semi|tanker|fire|tow|garbage|van/.test(ty); bigType.set(ty, big); }
+    return big;
+  }
   function reactCars(dt) {
     const P = api('player');
     const vid = P && P.vehicle ? P.vehicle() : null;
@@ -611,9 +671,7 @@ export function createPedSim(ctx) {
       rcSp[j] = sp;
       if (sp < 1.5) continue;
       nMoving++;
-      const ty = v.type || '';
-      let big = bigType.get(ty);
-      if (big === undefined) { big = /bus|truck|semi|tanker|fire|tow|garbage|van/.test(ty); bigType.set(ty, big); }
+      const big = isBig(v.type || '');
       const sg = Math.sign(v.speed || 1);
       rcHw[j] = big ? 1.35 : 1.0; rcHl[j] = big ? 5 : 2.4;
       rcFx[j] = Math.sin(v.heading) * sg; rcFz[j] = -Math.cos(v.heading) * sg;
@@ -633,12 +691,14 @@ export function createPedSim(ctx) {
         const along = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
         // פגיעה: בתוך גוף הרכב
         if (Math.abs(lat) < hw + 0.15 && along > -hl && along < hl + 0.4 && sp > 3.5) { fall(a, v, fx, fz, sp); break; }
+        // על מעבר חצייה, ורכב מחשב שעוד יכול לעצור — הוא עוצר (traffic רואה את המעבר); לא קופצים מכל רכב שמאט לפנינו
+        if (a.crossing && v.driver === 'ai' && (sp * sp) / 7 + 0.4 < along - hl) continue;
         // סכנה: הרכב יגיע אליו בתוך ~1.3 שנ'
         if (Math.abs(lat) < hw + 0.9 && along > hl - 0.5 && along < hl + sp * 1.3 + 2.5) { dodge(a, v, fx, fz, lat, hw); break; }
       }
       if (horn && pv && a.st !== ST.LOOK && a.st !== ST.FALL && a.st !== ST.DODGE && !a.crossing) {
         const d = Math.hypot(a.x - pv.x, a.z - pv.z);
-        if (d < 35 && Math.random() < dt * 6) { startLook(a, pv, 1.6 + Math.random()); if (Math.random() < 0.25) a.pose = 4; stat.looks++; }
+        if (d < 35 && rnd() < dt * 6) { startLook(a, pv, 1.6 + rnd()); if (rnd() < 0.25) a.pose = 4; stat.looks++; }
       }
     }
   }
@@ -718,7 +778,7 @@ export function createPedSim(ctx) {
     const t0 = performance.now();
     tick++; simT += dt;
     if (tick % 30 === 1) checkInside();
-    if (inside) return;
+    if (inside) { zact.length = 0; return; }
     const q = Q[qual];
     const pp = playerPos();
     const px = pp.x, pz = pp.z;
@@ -752,7 +812,7 @@ export function createPedSim(ctx) {
       if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
       reactCars(dt * 2);
     }
-    if (tick % 4 === 0) separate();
+    if (tick % 4 === 0) { separate(); scanZebras(dt * 4); }
     for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
     const ms = performance.now() - t0;
     stat.ms = stat.ms * 0.95 + ms * 0.05;
@@ -861,6 +921,8 @@ export function createPedSim(ctx) {
     },
     // on=false: בלי סינון לפי חרוט הראייה; at={x,z} — נקודת הייחוס לרמות הפירוט (המצלמה המוחלפת של הבדיקה)
     setCull(on, at) { noCull = !on; viewAt = at && Number.isFinite(at.x) ? { x: at.x, z: at.z } : null; return !noCull; },
+    // מעברי חצייה פעילים עכשיו (מערך פנימי — לקריאה בלבד): מי על הכביש ומי מחכה על השפה. ריק כשהמערכת כבויה
+    zebras: () => (enabled ? zact : NONE),
     graphStats: () => (graph ? { ...graph.stats } : null),
     crossings: (x, z, r = 200) => (graph ? graph.crossings.filter((X) => (X.x - x) ** 2 + (X.z - z) ** 2 < r * r).map((X) => ({ id: X.id, x: X.x, z: X.z, sig: X.sig, light: X.last, cA: X.cA, cB: X.cB, nid: X.nid, heading: X.heading })) : []),
   };
