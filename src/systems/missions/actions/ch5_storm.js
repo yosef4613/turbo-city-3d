@@ -762,6 +762,8 @@ function stagePower(k) {
   // הנמל: יעקב עומד ליד הגנרטור עם פנס, מצביע, ומדבר פנים אל פנים כשיוסף ניגש
   function port(p) {
     const q = st.rp && st.rp.list[0];
+    // עזב באמצע השיחה (נכנס לרכב, התרחק) — המצלמה והשליטה חוזרות מיד
+    if (port1 && port1.talk && !port1.talk.done && (p.vid || dist(p, port1.c) > 14)) { port1.talk.done = true; k.cam(null); k.cinema(false); k.lock(false); port1.talk = null; }
     if (!q || q.state === 'car') return;
     const g = q.group.position;
     if (!port1) {
@@ -787,10 +789,10 @@ function stagePower(k) {
     const d = dist(p, n);
     if (d < 60 && !port1.said) k.look('yaakov', p);
     if (d < 55 && !port1.pt) { port1.pt = true; N.wave('yaakov', true); k.after(3.5, () => { N.wave('yaakov', false); N.point('yaakov', true); }); }
-    if (!port1.said && !p.vid && d < 6.5) {
+    if (!port1.said && !p.vid && d < 6.5 && !k.busy()) {
       port1.said = true; N.point('yaakov', false);
       const w = rel2(port1.c, -2.6, 3.6), y = k.ground(port1.c.x, port1.c.z);
-      k.dialogue(s.meet.lines, { wide: { x: w.x, y: y + 1.9, z: w.z, lx: port1.c.x + 0.4 * Math.cos(port1.c.h), ly: y + 0.95, lz: port1.c.z + 0.4 * Math.sin(port1.c.h), fov: 48 }, shots: { [s.meet.lines[0].id]: 'wide' } });
+      port1.talk = k.dialogue(s.meet.lines, { wide: { x: w.x, y: y + 1.9, z: w.z, lx: port1.c.x + 0.4 * Math.cos(port1.c.h), ly: y + 0.95, lz: port1.c.z + 0.4 * Math.sin(port1.c.h), fov: 48 }, shots: { [s.meet.lines[0].id]: 'wide' } });
     }
   }
   // מבפנים (מכונה 62, אם קיים): חשוך; נכנסים בהליכה בדלת המיון, ומחברים את הגנרטור במפרץ. בחוץ — אפשר תמיד, ליד הדלת
@@ -819,7 +821,7 @@ function stagePower(k) {
       t += dt;
       const p = k.pos(), dh = dist(p, HOSP);
       if (!go && st.phase === 'go' && st.pick) go = journey(k, gpsPath(k, p, st.pick), items('go'));
-      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), { at: 0.42, run: (J) => { if (J.f > 0.54) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.51, run: (J) => { if (J.f < 0.64) parasol(k, J.at(J.f + 70 / J.L)); } }]);
+      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), ...(port1 && port1.said ? [] : [{ at: 0, kind: 'call', lines: s.meet.lines }]), { at: 0.42, run: (J) => { if (J.f > 0.54) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.51, run: (J) => { if (J.f < 0.64) parasol(k, J.at(J.f + 70 / J.L)); } }]);
       port(p);
       if (!tree && st.phase === 'drop' && dist(p, TREE) < 200) {
         tree = true;
