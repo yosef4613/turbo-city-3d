@@ -9,6 +9,8 @@ import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/u
 import { buildCharacter, characterSteps, prepHumans, YOSEF } from './character.js';
 import { createWardrobe } from './wardrobe.js';
 import { closetMenu } from './wardrobe_menu.js';
+import { createBag, bagMenu } from './bag.js'; // התיק שקנה: ביד, על הגב או בתא המטען
+import { belongings } from '../../shared/belongings.js';
 import { offload } from '../../core/interior_offload.js';
 import { breathe } from '../../core/interior_loader.js';
 import { createSurface } from './surface.js'; // גובה המשטח שרואים (מדרכה, כביש, רחבה) מעל הגובה הפיזי — שהנעליים לא יהיו קבורות
@@ -74,6 +76,7 @@ export default function createPlayer() {
   let canvasEl = null;
   let envTex = null, envCheck = 0;
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
+  let bag = null;
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
   const matOf = () => char.material;
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
@@ -809,6 +812,7 @@ export default function createPlayer() {
     const up = key === 'foot' && !foot.grounded ? Math.max(0, foot.y - ground(foot.x, foot.z, foot.y)) : 0;
     contact.k = key === 'foot' ? 1 - smooth(0.05, 0.9, up) : key === 'sit' ? 0 : liftShade;
     contact.y = charGroup.position.y - up;
+    bagStep(dt, key, 0);
     const p = body.run(dt);
     if (act.prop) { placeProp(); const b = p.hy - 0.94; if (state === 'foot' && act.k >= 1) { act.prop.position.y += b; act.prop.position.x += p.hx; } }
     const ph2 = body.phoneK() > 0.35;
@@ -816,6 +820,17 @@ export default function createPlayer() {
     if (phone && phone.visible !== ph2) phone.visible = ph2;
     return true;
   }
+
+  // התיק (bag.js): איך היד מחזיקה אותו בפריים הזה
+  const bagIn = { S: null, foot: false, boarding: false, inside: false, speed: 0, seat: 0, act: false, prop: false, swim: false };
+  function bagStep(dt, key, seat) {
+    if (!bag) return;
+    const b = bagIn; b.S = body.S; b.boarding = state === 'enter' && !!approach; b.foot = !!pup || key === 'foot'; b.inside = !!pup; b.speed = pup ? pup.speed : foot.speed; b.seat = seat;
+    b.act = act.k > 0.1 && act.kind !== 'talk'; b.prop = !!act.prop && (!!act.want || act.k > 0.1); b.swim = (act.want && act.kind === 'swim') || !!(pup && pup.pitch);
+    bag.pose(b, dt);
+  }
+  const bagAt = { free: false, x: 0, y: 0, z: 0, vid: null, last: null };
+  const bagOut = { char: null, visible: false, inside: false, floor: 0, dt: 0, camera: null };
 
   // r3-interior-cam: התנוחה והמקום של "הבובה" (יוסף בתוך מבנה) — אותם מחוללים של הליכה/עמידה/ישיבה
   function placePuppet(dt) {
@@ -837,6 +852,7 @@ export default function createPlayer() {
     fillLook(S, q.x, q.y, q.z, q.heading);
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(q.pitch || 0, -q.heading, 0, 'YXZ'); // r4-ch34: pitch — הטיית הגוף (שחייה למעלה/למטה)
+    bagStep(dt, 'foot', q.seatK);
     body.run(dt);
     if (phone) phone.visible = false;
     return true;
@@ -876,13 +892,17 @@ export default function createPlayer() {
   }
   const wardrobe = createWardrobe(YOSEF, (look) => setLook(look).catch((e) => { ctx.warn('בגדים: ' + (e && e.message)); return false; }));
   api.wardrobe = wardrobe.api;
+  api.belongings = belongings; // תיקים וכלי בית שקנה (shared/belongings.js)
+  api.bag = () => (bag ? bag.debug() : null);
   // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
   api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
   // הארון בבית: player.openWardrobe() — תפריט של מה שיש לו
   let closet = null;
   api.openWardrobe = (after) => {
     const U = ctx.api('ui'), H = { W: wardrobe.api, buy: () => false, toast: (t) => U.toast(t, { icon: 'info', ms: 2200 }), after: (x, p) => { H.toast(x.name); if (after) after(x, p); }, open(m) { closet = { id: 'closet:' + (++lookSeqMenu), opts: m.opts }; U.choice(closet.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); } };
-    H.open(closetMenu(H)); return true;
+    const m = closetMenu(H);
+    if (belongings.list('bags').length) m.opts.push({ label: 'התיקים שלי', run: () => H.open(bagMenu(H)) });
+    H.open(m); return true;
   };
   let lookSeqMenu = 0;
   const onCloset = (e) => { if (!closet || !e || e.id !== closet.id) return; const c = closet; closet = null; const o = c.opts[e.choice]; if (o) o.run(); };
@@ -898,6 +918,7 @@ export default function createPlayer() {
       body = createBody(char);
       phone = makePhone(); // נראה בפריים הראשון בלבד (הקומפילציה מראש של render מכירה אותו), ואז מוסתר עד לשיחה
       charGroup.add(char.mesh);
+      bag = createBag({ ctx, group: charGroup });
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('vehicle:collision', onCollision);
@@ -938,6 +959,7 @@ export default function createPlayer() {
       act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? ACTION_RATE[act.kind] || 3 : -3) * dt, 0, 1); // r4-ch34: גם לבובה
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot' || !!pup;
+      if (bag) { const b = bagAt; b.free = state === 'foot' && !pup && !act.want && controlEnabled && !cut && !fly && !guided && !hiddenBy; b.x = foot.x; b.y = foot.y; b.z = foot.z; b.vid = state === 'drive' ? vid : null; b.last = lastVid; bag.step(b); }
       rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;
@@ -1101,6 +1123,7 @@ export default function createPlayer() {
       const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
       const cm = cameraMode();
       char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
+      if (bag) { const b = bagOut; b.char = char; b.visible = char.mesh.visible; b.inside = !!pup; b.floor = pup ? pup.y : charGroup.position.y; b.dt = real; b.camera = camera; bag.frame(b); }
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);
@@ -1144,11 +1167,12 @@ export default function createPlayer() {
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
       const near = v || (lastVid && V().get(lastVid));
       const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
-      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save() };
+      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save(), own: bag ? bag.save(st ? near.id : null) : null };
     },
     load(s) {
       if (!s) return;
       wardrobe.load(s.wear); // שמירה ישנה בלי wear — הבגדים הרגילים
+      if (bag) bag.clear();
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
@@ -1181,6 +1205,7 @@ export default function createPlayer() {
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }
+      if (bag) bag.load(s.own, lastVid); // אחרי הרכב: תיק שהיה בתא המטען — בתא של הרכב שנטען. שמירה ישנה — ריק
     },
     snapshot() {
       const p = position();
@@ -1193,6 +1218,7 @@ export default function createPlayer() {
     dispose() {
       if (canvasEl) canvasEl.removeEventListener('mousedown', onMouseDown);
       if (vid) setDoor(V(), vid, 0);
+      if (bag) { bag.dispose(); bag = null; }
       if (phone) { phone.userData.dispose(); phone.removeFromParent(); phone = null; }
       ctx && ctx.api('render').remove(root);
       if (char) { char.mesh.material = matOf(); char.dispose(); }

@@ -7,6 +7,7 @@ import { createSpeech } from './speech.js';
 import { createTalker } from './talker.js';
 import { actionPose, phonePose } from './action_pose.js';
 import { gesturePose, isGesture, LOOKS_DOWN } from './gestures.js';
+import { bagPose } from './bag.js';
 import { DIM } from './character.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -30,6 +31,7 @@ export function createBody(char) {
     seatK: 0, seatH: 0.46, climb: 0, climbK: 0, // בובה
     lookOn: false, lookY: 0, lookP: 0, // מטרת מבט (יחסית לגוף)
     talk: false, listen: false, phone: false, level: undefined,
+    bagK: 0, bagW: 0.05, bagRoll: false, // תיק ביד (bag.js)
   };
   let lastKey = '', acc = 0, prevSp = 0, land = 0, lean = 0, tk = 0, phk = 0, lsn = 0, brake = 0, turnS = 0, handsBusy = 0;
   let gKind = null, gUntil = 0, gw = 0, gShow = null, gU = 0; // מחווה בשם (gesture)
@@ -156,6 +158,7 @@ export function createBody(char) {
     } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); sit = true; }
     else { seq(pose); }
     layers(pose, dt, sit);
+    if (S.bagK > 0.001 && (key === 'foot' || key === 'air')) bagPose(pose, S);
     inertia.apply(pose, dt);
     if (key === 'foot' && S.seatK < 0.05) fitHips(pose, S.moving);
     solver.solve(pose);

@@ -1339,7 +1339,7 @@
    {
     "key": "biz:hats",
     "kind": "business",
-    "name": "כובעי הכתר",
+    "name": "כובעי הדר",
     "price": 600,
     "min": 34,
     "chapter": 2,
@@ -1348,7 +1348,7 @@
    {
     "key": "biz:bags",
     "kind": "business",
-    "name": "דרך צלחה",
+    "name": "ארוז ומוכן",
     "price": 600,
     "min": 34,
     "chapter": 2,
@@ -1375,7 +1375,7 @@
    {
     "key": "biz:homeware",
     "kind": "business",
-    "name": "הבית הטוב",
+    "name": "בית יפה",
     "price": 660,
     "min": 35,
     "chapter": 2,

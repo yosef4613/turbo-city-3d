@@ -31,7 +31,7 @@ const DEFS = {};
 for (const f of fs.readdirSync(path.join(INSIDE, 'rooms'))) {
   if (f === 'index.js' || !f.endsWith('.js')) continue;
   const d = (await imp('rooms/' + f)).default;
-  if (d && d.id) DEFS[d.id] = { W: d.W, D: d.D, doorX: d.doorX || 0 };
+  if (d && d.id) DEFS[d.id] = { W: d.W, D: d.D, doorX: d.doorX || 0, maxTris: d.maxTris || MAX_TRIS }; // maxTris — תקציב מוצהר לאולם גדול
 }
 
 const results = [];
@@ -381,7 +381,7 @@ try {
       const viewCalls = await page.evaluate((views) => { const T = window.__TC3D, H = window.__H, I = H.I(), p = I.pos(); const out = views.map((v) => { I.walkTo(v.x, v.z, v.yaw, v.pitch || 0); T.step(20); return H.calls(); }); I.walkTo(p.x, p.z, p.yaw); T.step(5); return out; }, a.views);
       ok(`${tag} בפנים: המצלמה רואה רק את שכבת הפנים`, a.layers === LAYER, 'mask ' + a.layers);
       ok(`${tag} השחקן בחוץ בלי שליטה`, a.ctl === false, String(a.ctl));
-      ok(`${tag} עד ${MAX_TRIS} משולשים`, a.st.tris > 0 && a.st.tris <= MAX_TRIS, String(a.st.tris));
+      ok(`${tag} עד ${def.maxTris} משולשים`, a.st.tris > 0 && a.st.tris <= def.maxTris, String(a.st.tris));
       ok(`${tag} יש מוכר`, a.st.people && a.st.people.workers >= 1, JSON.stringify(a.st.people));
 
       const services = a.actions.filter((x) => x.id !== 'exit');
