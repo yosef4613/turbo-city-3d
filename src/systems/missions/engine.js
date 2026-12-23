@@ -1631,7 +1631,7 @@ export function createEngine(ctx, story, acts) {
     return out;
   }
 
-  if (ctx.test) publicApi._scenes = scenes; // tests/missions/scenes.mjs
+  if (ctx.test) { publicApi._scenes = scenes; publicApi._comms = comms; } // tests/missions/scenes.mjs · flow.mjs
   return {
     api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
     // r2-unstuck: חלון שנסגר לבד כי השחקן זז (150 מ' — למשל המשטרה העבירה אותו לתחנה) או אחרי 20 שנ' — לא מבטל את ההצעה;

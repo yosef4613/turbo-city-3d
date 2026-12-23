@@ -55,9 +55,10 @@ const a = await ev(() => {
   const T = window.__TC3D, f = window.__f, W = T.api('world');
   if (f.M.active()) f.M.abort();
   for (let i = 1; i <= 10; i++) f.finish('m' + String(i).padStart(2, '0'));
+  f.M._comms.reset(); // דילגנו על עשר משימות — בלי 30 השורות שנשארו בתור הדיבור
   const g = W.poi('garage_turbo');
   if (f.P.vehicle()) { f.P.exit(true); T.step(30); }
-  f.P.teleport(g.x + 90, g.z + 90, 0);
+  f.P.teleport(g.x + 75, g.z + 75, 0);
   let av = null; const ready = f.until(() => !!(av = f.M.available().find((x) => x.id === 'g2')), 40); T.step(60);
   if (!av) return { st: f.flow(), wait: -1, ready, next: f.M.storyNext() };
   const st = f.flow(), seen0 = T.api('npc').get('shabtai');
