@@ -5,7 +5,7 @@
 // השכר: של side.json, ועד 25% יותר לפי הציון (מרכוז, בלי הסתרה). עד סבב 4 זה היה "סע לשם ולחץ F" בלי שום תמונה.
 import * as THREE from 'three';
 import { addFx, removeFx, groundY, clamp } from './fx.js';
-import { cancelJob, roadSpot } from './common.js';
+import { roadSpot } from './common.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const TIME_HE = { evening: 'שקיעה', night: 'לילה', morning: 'בוקר' };
@@ -237,7 +237,6 @@ const H = {
     if (st.state === 'none') return 'חכה — מטוס עומד להמריא. המצלמה מוכנה';
     return 'סובב את המבט אל הסימון הצהוב: ' + s.name;
   },
-  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
   exit(M, s, st, E) {
     if (st.fx) { removeFx(st.fx); st.fx = null; }
     hideAll();
