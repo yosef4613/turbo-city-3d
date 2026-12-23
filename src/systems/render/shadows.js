@@ -56,10 +56,40 @@ function patchPcf(chunk) {
 }
 // r4-fast2x: כל השכבות הן אור אחד. ‏CSM מצליל את האור המלא (BRDF) פעם לכל שכבה שהפיקסל בתחומה, ומערבב את *התוצאות*; כאן
 // מערבבים את *הצל* של השכבות באותם משקלים, ומצלילים פעם אחת — אותה תוצאה בדיוק (ה-BRDF ליניארי בעוצמת האור), בפחות עבודה.
+// ועוד: משטח שפונה הלאה מהשמש — בלי לדגום צל; משטח בצל מלא — בלי ה-BRDF. שניהם תרמו אפס בדיוק (‏dotNL = 0 או אור = 0), ואלה
+// רוב הקירות והכביש ברחוב. שני המסלולים כך (high/medium עם מעבר בין שכבות, low עם שכבה אחת).
+const RE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+const SH = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
+const ONE = `#elif defined (USE_SHADOWMAP)
+		float csmS = 1.0;
+		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+		if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {
+
+			#pragma unroll_loop_start
+			for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+
+				#if ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
+				if ( linearDepth >= CSM_cascades[ i ].x && linearDepth < CSM_cascades[ i ].y ) {
+					directionalLightShadow = directionalLightShadows[ i ];
+					csmS = ( directLight.visible && receiveShadow ) ? ${SH} : 1.0;
+				}
+				#endif
+
+			}
+			#pragma unroll_loop_end
+			if ( csmS > 0.0 ) {
+				directLight.color *= csmS;
+				${RE}
+			}
+
+		}
+
+	`;
 const FADE_ONE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )
 		vec2 cascade;
 		float cascadeCenter, closestEdge, margin, csmx, csmy, csmS = 0.0;
 		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+		if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {
 
 		#pragma unroll_loop_start
 		for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
@@ -74,19 +104,24 @@ const FADE_ONE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )
 				if ( linearDepth >= csmx && ( linearDepth < csmy || UNROLLED_LOOP_INDEX == CSM_CASCADES - 1 ) ) {
 					float ratio = clamp( min( linearDepth - csmx, csmy - linearDepth ) / max( margin, 1e-6 ), 0.0, 1.0 );
 					directionalLightShadow = directionalLightShadows[ i ];
-					float sh = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;
+					float sh = ( directLight.visible && receiveShadow ) ? ${SH} : 1.0;
 					csmS += ( UNROLLED_LOOP_INDEX == CSM_CASCADES - 1 && linearDepth >= cascadeCenter ) ? mix( 1.0, sh, ratio ) : sh * ratio;
 				}
 			#endif
 
 		}
 		#pragma unroll_loop_end
-		directLight.color *= csmS;
-		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+		if ( csmS > 0.0 ) {
+			directLight.color *= csmS;
+			${RE}
+		}
+
+		}
 	`;
 function patchFade(chunk) {
   const a = chunk.indexOf('#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )'), b = chunk.indexOf('#elif defined (USE_SHADOWMAP)', a);
-  return a < 0 || b < 0 ? chunk : chunk.slice(0, a) + FADE_ONE + chunk.slice(b);
+  const c = chunk.indexOf('#elif ( NUM_DIR_LIGHT_SHADOWS > 0 )', b);
+  return a < 0 || b < 0 || c < 0 ? chunk : chunk.slice(0, a) + FADE_ONE + ONE + chunk.slice(c);
 }
 const CASCADE_LAYER = 10;
 // עדכון מדורג של השכבות (r3-perf-gpu, ‏high): השכבה הקרובה (עד ~63 מ') — בכל פריים; שתי הרחוקות (63–308 מ', 308–1400 מ')

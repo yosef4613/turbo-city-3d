@@ -383,6 +383,12 @@ export default function createPlayer() {
       return true;
     },
     puppetOn: () => !!pup,
+    // הרשת של יוסף עם החומר שלו בתוך מבנה — לחימום התוכנית לפני הכניסה (core/interior_loader.js · warmSteps)
+    puppetMesh() {
+      if (!char) return null;
+      try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } } catch (e) { return null; }
+      const m = Object.create(char.mesh); m.material = onePass; return m;
+    },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     cameraCut(c) {
       if (!c) { cut = null; emitCam(); return true; }

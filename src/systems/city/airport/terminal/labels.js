@@ -7,6 +7,7 @@ import { FONT, drawBrand } from '../../brands.js';
 import { logoOf } from '../signs.js';
 import { BRANDS } from '../../../../../quarry/brands/meta.js';
 import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf } from './plan.js';
+import { textureSteps } from '../../../../core/interior_loader.js';
 
 export function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 export function fit(g, str, maxW, size, weight) {
@@ -135,13 +136,12 @@ function adPanel(g, x, y, w, h, id, line) {
   text(g, line, x + w / 2, y + h * 0.8, w - 40, 36, '#ffffff', 'center', 700);
 }
 
-/** createLabels(P) → { tex, uvOf(name), refresh(), logos() } — אטלס 2048×4096 עם אריזה במדפים */
-export function createLabels(P) {
+const HAS_LOGO = /^(welcome|rental|hotel|ad-|ck-|shop-|gate-)/; // התאים שמשתנים כשלוגו נטען
+/** labelSteps(P) → { tex, uvOf(name), refreshSteps(renderer), logos() } — אטלס ברוחב 2048 עם אריזה במדפים. בצעדים: כל שלט — צעד (core/interior_loader.js) */
+export function* labelSteps(P) {
   GATE_AIRLINE = {};
   for (const g of P.gates) GATE_AIRLINE[g.gate] = g.airline;
-  const W = 2048, H = 4096;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const W = 2048;
   const cells = cellList();
   const rect = new Map();
   let x = 0, y = 0, rowH = 0;
@@ -150,22 +150,27 @@ export function createLabels(P) {
     rect.set(c.name, [x, y, c.w, c.h]); c.rect = rect.get(c.name);
     x += c.w + 4; rowH = Math.max(rowH, c.h);
   }
+  const H = Math.min(4096, Math.ceil((y + rowH + 4) / 256) * 256); // הגובה — לפי מה שבשימוש
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true }); // בזיכרון הרגיל: ההעלאה ברצועות לא מחכה לכרטיס
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  let seen = -1;
   function countLogos() { let n = 0; for (const id of Object.keys(AIRLINES).concat(SHOPS.map((s) => s.id), [HOTEL.id, 'airport-taxi'])) if (logoOf(id)) n++; return n; }
-  function repaint() {
-    g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);
-    for (const c of cells) { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); }
-    tex.needsUpdate = true;
-    seen = countLogos();
-  }
-  repaint();
+  const drawOne = (c) => { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); };
+  let seen = countLogos(); // לפני הציור: לוגו שנטען באמצע — ייצבע ב-refreshSteps
+  g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);
+  yield;
+  for (const c of cells) { drawOne(c); yield; }
   return {
     tex,
     uvOf(name) { const r = rect.get(name); if (!r) return null; return [r[0] / W, 1 - (r[1] + r[3]) / H, (r[0] + r[2]) / W, 1 - r[1] / H]; },
-    // לוגואים שנטענו בינתיים — ציור מחדש (מוחזר true כשצויר)
-    refresh() { const n = countLogos(); if (n !== seen) { repaint(); return true; } return false; },
+    // לוגואים שנטענו בינתיים — התאים שלהם מצוירים מחדש ועולים לכרטיס, בצעדים (null — אין מה)
+    refreshSteps(renderer) {
+      const n = countLogos();
+      if (n === seen) return null;
+      seen = n;
+      return (function* () { for (const c of cells) if (HAS_LOGO.test(c.name)) { drawOne(c); yield; } yield* textureSteps(renderer, tex); })();
+    },
     logos: () => countLogos(),
     dispose() { tex.dispose(); },
   };
@@ -179,7 +184,7 @@ export function createLabels(P) {
 // ברצועות (tex_patch.js). getRenderer — בלעדיו העלאה מלאה כמו קודם · screens: false — בלי מסכי השערים (הלוח שבחוץ) ·
 // sync — הכול באותה קריאה (בדיקות). update נקרא בכל פריים.
 export function createBoard(P, flights, { getRenderer = null, screens = true, sync = false } = {}) {
-  const W = 1024, H = 1024;
+  const W = 1024, H = 800;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', { willReadFrequently: true });
   const tex = new THREE.CanvasTexture(cv);
@@ -241,33 +246,30 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
   ];
   if (screens) for (const gt of P.gates) cells.push({ rect: RECT['gscreen-' + gt.gate], key: (now) => rowsKey(boardRows(flights, now, 'dep', 1, gt.gate)), paint: (now) => paintScreen(gt, boardRows(flights, now, 'dep', 1, gt.gate)[0]) });
   g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
-  let next = cells.length;   // התא הבא לבדיקה בדקה הנוכחית (cells.length — סיימנו)
-  // תא אחד שהשתנה; מחזיר false כשאין עוד
-  function step(now) {
-    while (next < cells.length) {
-      const c = cells[next++], k = c.key(now);
+  // בצעדים: כל yield — תא שצויר או רצועה שעלתה. אם הטקסטורה עוד לא בכרטיס — העלאה מלאה (הראשונה)
+  function* paint(now) {
+    for (const c of cells) {
+      const k = c.key(now);
       if (k === c.last) continue;
       c.last = k; c.paint(now);
-      if (!patcher) tex.needsUpdate = true;
-      else if (sync) patcher.patch(...c.rect);
-      else patcher.queue(...c.rect);
-      return true;
+      if (patcher && patcher.queue(...c.rect)) { yield; while (patcher.pump()) yield; } else tex.needsUpdate = true;
+      yield;
     }
-    return false;
   }
+  let run = null; // העדכון שבאמצע (update)
   return {
     tex,
     uvOf(name) { const r = RECT[name]; if (!r) return null; return [r[0] / W, 1 - (r[1] + r[3]) / H, (r[0] + r[2]) / W, 1 - r[1] / H]; },
-    // now — דקות מחצות. הפעם הראשונה, בלי כרטיס ובבדיקות — הכול מיד; אחר כך תא / רצועה אחת בכל קריאה
+    // now — דקות מחצות. נקרא בכל פריים: צעד אחד בכל קריאה; הפעם הראשונה, בלי כרטיס ובבדיקות — הכול מיד
     update(now) {
-      const m = Math.floor(now), first = lastMin < 0;
-      if (patcher && patcher.pending()) { patcher.pump(); return false; }
-      if (next < cells.length) { step(lastMin); return false; }
-      if (m === lastMin) return false;
-      lastMin = m; next = 0;
-      if (first || sync || !patcher) while (step(m)); else step(m);
+      if (run) { if (run.next().done) run = null; return false; }
+      const first = lastMin < 0, it = this.updateSteps(now);
+      if (!it) return false;
+      if (first || sync || !patcher) while (!it.next().done); else { run = it; if (run.next().done) run = null; }
       return true;
     },
+    // אותו דבר בצעדים, למי שמריץ אותם בתקציב שלו (null — אותה דקה, אין מה לצייר)
+    updateSteps(now) { const m = Math.floor(now); if (m === lastMin) return null; lastMin = m; return paint(m); },
     nextFor(gate, now) { return boardRows(flights, now, 'dep', 1, gate)[0] || null; },
     rows: (now, kind = 'dep', n = 8) => boardRows(flights, now, kind, n).map((r) => ({ code: r.f.code, num: r.f.num, city: r.f.city, gate: r.f.gate, time: hhmm(r.f.t + r.f.late), status: STATUS[r.st].he, st: r.st })),
     statusOf,
