@@ -171,7 +171,12 @@ export function createEngine(ctx, story, acts) {
 
   function ensureRole(m, role, near) {
     const cur = m.vehicles[role];
-    if (cur && vehicle(cur)) return cur;
+    if (cur && vehicle(cur)) {
+      // הרכב של המשימה נשאר בנהר משלב קודם — קודם מוציאים אותו לכביש (m02)
+      const V = api('vehicles'), tm = V.telemetry ? V.telemetry(cur) : null;
+      if (tm && tm.inWater && tm.kind !== 'boat' && V.respawnNear) V.respawnNear(cur);
+      return cur;
+    }
     const p = readPos();
     if (p.vid) {
       const v = vehicle(p.vid);
@@ -446,6 +451,7 @@ export function createEngine(ctx, story, acts) {
     time: () => t, // שניות משחק מתחילת הריצה
     lockMark: (on = true) => { if (M && M.st) M.st.stgLock = on ? (M.st.stgLock || 0) + 1 : 0; }, // "השליטה נעולה בכוונה, ומתקדמים" — rescue.js דרך active().locked
     hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
+    npcLine: () => { const N = npcApi(); return N && N.conversing && N.conversing() ? npcIx : -1; },
     speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
     setTimeOfDay, isPhase, weather, cinematic,
@@ -510,8 +516,11 @@ export function createEngine(ctx, story, acts) {
   // ---------- המעבר ממשימה למשימה (flow.js) והרמזים (goals.js) ----------
   // מונה שעולה בכל שורה של סצנה: player/rescue.js יודע שהשליטה נעולה בכוונה, ומתי היא באמת נתקעה
   let sceneN = 1;
-  ctx.on('npc:line', () => { sceneN++; });
+  let npcIx = -1; // השורה הנוכחית בשיחה פנים אל פנים
+  ctx.on('npc:line', (e) => { sceneN++; npcIx = e && Number.isFinite(e.index) ? e.index : -1; });
   const director = () => scenes.active(); // סצנה מבוימת פעילה (scenes.js)
+  // המוסך עבר (שלב 4) — garage_turbo במקום חדש: המקומות השמורים נמחקים
+  ctx.on('growth:poi', () => { placeCache.clear(); });
   const flow = createFlow({
     story: () => (M || retry ? null : storyAvail.find((a) => a.kind === 'story') || null),
     start: (id) => start(id),

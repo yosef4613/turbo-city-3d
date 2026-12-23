@@ -139,7 +139,8 @@ export const HOOKS = {
     exit(M, s, st, E) { if (hood) hood.want = 1; E.play('clank'); },
   },
   'm01.s6': {
-    enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.lt = 0; },
+    enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } },
+    // "האי ההוא, עם המגדל" — הבמאי (scenes.js) מראה אותו מהמים, לפי act.shot שבשורה
   },
   'm01.s7': {
     enter(M, s, st, E) { const vid = steam(M, E, true); st.vid = vid; const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.tk = 0; if (npcOf(E) && !npcOf(E).get('zeev')) zeevAtHood(M, E, vid); },

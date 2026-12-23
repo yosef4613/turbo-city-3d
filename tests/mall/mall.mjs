@@ -178,8 +178,9 @@ try {
     }
     return out;
   });
+  const WEAR = new Set(['sole', 'eyes', 'haircut']); // חנויות לבוש (player/wardrobe.js): קודם קטגוריה ואז פריטים; הקנייה עצמה — tests/player/wardrobe.mjs
   for (const r of shopsRes) {
-    const good = r.r1 && r.r2 && r.r3 && r.act === 'shop-' + r.id && !!r.prompt && r.prompt.startsWith('F') && r.open && r.menu && r.menu.options.length >= 4 && r.menu.options.filter((o) => o.includes('₪')).length >= 4 && r.doorOpen > 0.5 && r.back;
+    const good = r.r1 && r.r2 && r.r3 && r.act === 'shop-' + r.id && !!r.prompt && r.prompt.startsWith('F') && r.open && r.menu && (WEAR.has(r.id) ? r.menu.options.length >= 1 : r.menu.options.length >= 4 && r.menu.options.filter((o) => o.includes('₪')).length >= 4) && r.doorOpen > 0.5 && r.back;
     ok(`חנות ${r.name}: דלת ההזזה נפתחת, תפריט עם מחירים`, good, good ? r.menu.options.slice(0, 3).join(' | ') : JSON.stringify(r));
   }
   await page.evaluate(() => { const m = window.__H.m(); m.walkTo(18, 22.5, 0, -0.08); window.__TC3D.step(40); });

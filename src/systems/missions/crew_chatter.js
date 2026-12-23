@@ -144,6 +144,8 @@ export function createCrew(E, data) {
 
   // ---------- אירועי המשחק ----------
   function event(type, e) {
+    // שורת צוות שנאמרה מתוך משימה (sayAt / say) — נשמעה כבר, ולא תחזור סתם כך
+    if (type === 'audio:voice-start') { const id = e && e.lineId; if (id && /^crew\./.test(id) && (!fired || fired.id !== id) && !S.recent.includes(id)) { S.recent.push(id); if (S.recent.length > RECENT) S.recent.shift(); S.used[id] = (S.used[id] || 0) + 1; } return; }
     if (type === 'settings:changed') { if (e.key === 'crewChatter' && e.value === false) { pending.clear(); E.cancel(); } return; }
     if (type === 'weather:changed') {
       const w = WET.has(e.kind);
