@@ -40,8 +40,8 @@ export function createRoadNet(rg) {
     edges.set(ed.id, ed);
     const k1 = a + '|' + b, k2 = b + '|' + a;
     if (!pair.has(k1) || pair.get(k1).len > ed.len) { pair.set(k1, ed); pair.set(k2, ed); }
-    // סמטה צרה "ארוכה" פי 2.5: ניידת נכנסת אליה רק כשאין דרך אחרת (כביש רגיל מהיר ממנה בכל מקרה)
-    if (!g.hasLink(a, b)) g.addLink(a, b, { len: ed.len * (e.cls === 'lane' ? 2.5 : 1) });
+    // סמטה צרה "ארוכה" פי 4: ניידת נכנסת אליה רק כשאין דרך אחרת (כביש רגיל מהיר ממנה בכל מקרה)
+    if (!g.hasLink(a, b)) g.addLink(a, b, { len: ed.len * (e.cls === 'lane' ? 4 : 1) });
     na.links.push({ to: b, edge: ed });
     nb.links.push({ to: a, edge: ed });
     for (let i = 1; i < pts.length; i++) {
