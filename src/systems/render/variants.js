@@ -85,6 +85,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     // (בלי בדיקת "כבר קומפל": חומר משותף — רכב חדש עם אותו חומר כמו הקיימים — צריך את אותו צבע מופע כמוהם)
     if (o.isInstancedMesh && !o.instanceColor && BUILTIN(m) && o.instanceMatrix) {
       o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3);
+      if (drawing) fresh.set(o, renderer.info.render.frame);
       stats.instColors++;
     }
     if (m.transparent && m.side === THREE.DoubleSide && !m.isShaderMaterial) {
@@ -195,6 +196,12 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
   }
 
   // ---------- הווים ----------
+  // צבע מופעים שנוצר מתוך הציור (מצא: מכונה 52 — גלגלים שחורים לרכב שנולד באמצע המשחק): three מעלה את מאגרי המופעים פעם אחת
+  // בתחילת כל render(), לפני ההכנה שלנו. ציור באותו render() היה שומר VAO בלי הצבע — והרשת נשארת שחורה לתמיד. לכן מדלגים
+  // על הרשת עד ה-render() הבא, שבו הצבע כבר הועלה.
+  const fresh = new WeakMap(); // רשת → מספר ה-render() שבו נוצר הצבע
+  let drawing = false;
+  const tooFresh = (o) => o.isInstancedMesh && fresh.has(o) && (fresh.get(o) === renderer.info.render.frame || !fresh.delete(o));
   // ציור ראשון של רשת / חומר שלא הוכנו: נרמול + וריאנט + CSM (shadows.adopt) — לפני ש-three מחשב את התוכנית
   function drawPrep(o, mat) {
     if (!(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) { o.userData.tcVariant = mat; return mat; }
@@ -205,7 +212,8 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     if (o.material !== mat) return mat; // three מצייר חומר אחר (overrideMaterial וכדומה) — לא נוגעים
     stats.drawPrep++;
     if (shadows) shadows.adopt(mat);
-    visit(o);
+    drawing = true;
+    try { visit(o); } finally { drawing = false; }
     if (shadows && o.material !== mat) shadows.adopt(o.material);
     return o.material;
   }
@@ -264,10 +272,12 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
       if (sc === scene) {
         if (obj.userData.tcVariant !== mat) mat = drawPrep(obj, mat);
+        if (tooFresh(obj)) return undefined;
         if (asyncOn && !readyToDraw(mat, obj)) return undefined;
       }
       else if (sc === null && mat && mat.isMeshDepthMaterial) {
         if (obj.userData.tcVariant !== obj.material) shadowPrep(obj, mat);
+        if (tooFresh(obj)) return undefined;
         // עומק בלי alphaTest: המפה לא משפיעה (רק החיתוך קורא אותה) — בלי map: תוכנית עומק אחת לחומרים עם מפה ובלי,
         // ובלי דגימת טקסטורה לכל פיקסל של מפת הצל. three מעתיק את המפה מהחומר מחדש לפני כל ציור צל.
         if (mat.map !== null && !(mat.alphaTest > 0)) mat.map = null;

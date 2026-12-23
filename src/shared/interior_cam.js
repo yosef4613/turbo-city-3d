@@ -15,7 +15,7 @@
 // הכול במרחב המקומי של המבנה (x, y, z; y למעלה; קדימה = (sin yaw, ‎-cos yaw)) — toWorld ממיר לעולם.
 import * as THREE from 'three';
 
-export const INTERIOR_CAM = { dist: 2.6, run: 0.35, pivot: 1.5, shoulder: 0.22, elev: 0.15, fov: 66, fovFirst: 68, minDist: 0.3, hideDist: 0.4 };
+export const INTERIOR_CAM = { dist: 2.6, run: 0.35, pivot: 1.5, shoulder: 0.22, elev: 0.15, fov: 66, fovFirst: 68, minDist: 0.3, hideDist: 0.66 };
 
 // ---------- שקיפות של מה שבין המצלמה לשחקן (בחומר של המבנה) ----------
 // uOccA — המצלמה, uOccB — החזה של השחקן (שניהם במרחב המקומי של הרשת = vLoc), uOccR — רדיוס (0 = כבוי)
@@ -204,7 +204,7 @@ export function createInteriorView(ctx, o) {
     const ahead = 2.0;
     v.look.set(st.x + Math.sin(yaw) * ahead, floorY + (near ? 1.52 : 0.95) - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6), st.z - Math.cos(yaw) * ahead);
     v.fov = C.fov + 3 * (st.run || 0);
-    v.hiddenBody = v.dist < C.hideDist;
+    v.hiddenBody = v.dist < C.hideDist + (v.hiddenBody ? 0.08 : 0); // הגוף ברוחב חצי מטר: קרוב מזה המצלמה כבר בתוך החולצה
   }
 
   function startBlend(dur) {

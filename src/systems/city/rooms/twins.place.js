@@ -14,6 +14,6 @@ export default ({ H }) => {
       twins_manager: { room: 'office', at: [-1.5, -7], yaw: 0 }, twins_meeting: { room: 'meeting', at: [7.2, -11.2], yaw: 0 },
       twins_model: { room: 'lounge', at: [-4, -4.2], yaw: 0 },
     },
-    doors: [{ id: 'main', ...door, kind: 'glass', w: 4, color: '#3d5a75', accent: '#dcebff', label: 'מגדלי התאומים · כניסה', to: { room: 'lobby', at: [0, -1.8], yaw: 0 } }],
+    doors: [{ id: 'main', ...door, kind: 'glass', view: 'towers', w: 4, color: '#3d5a75', accent: '#dcebff', label: 'מגדלי התאומים · כניסה', to: { room: 'lobby', at: [0, -1.8], yaw: 0 } }],
   };
 };
