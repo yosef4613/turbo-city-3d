@@ -25,4 +25,21 @@ export const JOBS = {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
     return buildNpcGeometry(look, lods);
   },
+  // בית השכן: הפנים (קירות, רהיטים, אור אפוי) + נתוני ההליכה
+  'home.int': async ({ model }) => {
+    const [{ buildPlan }, { buildInterior }] = await Promise.all([import('../systems/home/plan.js'), import('../systems/home/interior.js')]);
+    return buildInterior(buildPlan(model));
+  },
+  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה)
+  'house8.int': async ({ cfg, n, hb, t }) => {
+    const [{ computeLayout }, { buildInterior8 }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/interior8.js')]);
+    return buildInterior8(computeLayout(cfg, n).main, hb, t);
+  },
+  // בית השחקן מבחוץ (קנייה, הצצה): הרשת הקרובה, ו-far — גם הרחוקה. הגובה — השטח המשותף (shared/terrain.js), כמו world.heightAt
+  'house8.ext': async ({ cfg, n, Y0, far }) => {
+    const [{ computeLayout }, { buildHouse8, buildHouse8Far }, { heightAt }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/shell.js'), import('../shared/terrain.js')]);
+    const ground = (x, z) => heightAt(cfg.origin[0] + x, cfg.origin[1] + z) - Y0;
+    const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
+    return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
+  },
 };

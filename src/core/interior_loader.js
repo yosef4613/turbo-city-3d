@@ -1,4 +1,4 @@
-// מנגנון הטעינה של כל מקום שנכנסים אליו (r4-stall-doors, מכונה 46). המדריך לכותבי תוכן: docs/v2/stall_doors.md.
+// מנגנון הטעינה של כל מקום שנכנסים אליו (r4-stall-doors, מכונה 46). המדריך לכותבי תוכן: docs/v2/interiors_guide.md.
 // מקום נבנה בגנרטור, צעד אחרי צעד: כל yield הוא "נקודת נשימה" שבה המשחק ממשיך לרוץ. אותו גנרטור רץ בשלושה קצבים:
 //   · ברקע — כשהשחקן מתקרב: פרוסה של עד 8 מ"ש אחרי כל פריים. העבודה הכבדה (גאומטריה, אפייה, דמויות) — ב-Worker.
 //   · מאחורי מסך המעבר — פרוסות של עד 26 מ"ש, וביניהן הדפדפן מצייר, מטפל בקלט ומזין את השמע.
@@ -20,8 +20,6 @@
 //   yield* S.texture(canvasTexture);       — העלאת אטלס גדול לכרטיס ברצועות
 //   S.after(function* () {…});             — צעדים שלא חייבים לפני הכניסה (עוד דמויות): רצים ברקע אחרי שהמקום מוכן
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
-//     rt — התוכניות לציור לתוך יעד (לפני cubeSteps: ההשתקפות מצוירת בתוכניות אחרות מהמסך) · also — שמות של אובייקטים בסצנה
-//     שנראים גם בפנים (השחקן, המטוסים): התוכניות שלהם מול האורות של המקום
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
 
@@ -161,7 +159,7 @@ export function createInteriorLoader(ctx, spec) {
     pumpBg();
   }
   function start() {
-    if (st.state === 'ready' && key !== String(variant()) && !busy) drop();
+    if (st.state !== 'none' && key !== String(variant()) && !busy) drop(); // מוכן או באמצע בנייה — של רמה אחרת
     if (st.state === 'none') { begin(); atClose = false; }
   }
 
@@ -189,7 +187,7 @@ export function createInteriorLoader(ctx, spec) {
   }
   function drop() {
     const i = kept.indexOf(me); if (i >= 0) kept.splice(i, 1);
-    if (gen) { const g = gen; settle(new Error('הבנייה בוטלה')); try { g.return(); } catch { /* */ } }
+    if (gen) { const g = gen; settle(Object.assign(new Error('הבנייה בוטלה'), { cancelled: true })); try { g.return(); } catch { /* */ } }
     const old = T; T = null; st.state = 'none'; st.mode = ''; later = []; laterOn = null;
     if (old) { try { dropT(old); } catch (e) { ctx.warn('פנים ' + id + ': שחרור — ' + (e && e.message)); } }
   }
@@ -205,8 +203,9 @@ export function createInteriorLoader(ctx, spec) {
       near = d < CLOSE_R;
       if (d < PREFETCH_R) {
         if (st.mode === 'fg') return;
+        if (st.state !== 'none' && key !== String(variant())) drop(); // הרמה השתנתה — בונים את החדשה
         if (st.state === 'ready') return;
-        if (st.state === 'none') { if (failedAt && now() - failedAt < 30000) return; start(); waiters.push({ resolve() {}, reject(e) { failedAt = now(); ctx.warn('פנים ' + id + ': הבנייה ברקע — ' + (e && e.message)); } }); }
+        if (st.state === 'none') { if (failedAt && now() - failedAt < 30000) return; start(); waiters.push({ resolve() {}, reject(e) { if (e && e.cancelled) return; failedAt = now(); ctx.warn('פנים ' + id + ': הבנייה ברקע — ' + (e && e.message)); } }); }
         st.mode = 'bg'; pumpBg();
       } else if (d > FAR_R && st.mode === 'bg') st.mode = '';
     },
@@ -244,7 +243,9 @@ export function createInteriorLoader(ctx, spec) {
 export async function settled(ctx, n = 2) { if (ctx.sync) return; for (let i = 0; i < n; i++) await nextFrame(); }
 
 // מפת סביבה: 6 פאות של group לבדה (בלי הסצנה של העיר), אחת בכל צעד. o: { x, y, z, near?, far?, layer }
+// o.ctx — קודם מחממים את התוכניות של הצילום (יעד ליניארי — אחרות משל המסך), כדי שהפאה הראשונה לא תקמפל הכול בבת אחת
 export function* cubeSteps(renderer, scene, group, rt, o) {
+  if (o.ctx) yield* warmSteps(o.ctx, group, { layer: o.layer || 0, target: rt });
   const cc = new THREE.CubeCamera(o.near || 0.3, o.far || 1000, rt);
   cc.children.forEach((c) => c.layers.set(o.layer || 0));
   cc.position.set(o.x, o.y, o.z);
@@ -306,28 +307,26 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
-export function* warmSteps(ctx, group, { layer = 0, rt = null, also = [] } = {}) {
+// target — מאגר היעד שאליו יצויר (מפת סביבה): three מקמפל תוכנית אחרת לכל מרחב צבע/מיפוי טונים, אז מחממים מול היעד הנכון.
+//   בלי target — הציור הרגיל למסך. extra — עצמים שמצוירים גם הם במקום (יוסף), מול האורות שלו.
+export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null } = {}) {
   const R = ctx.api('render'), renderer = R && R.renderer ? R.renderer() : null, scene = R && R.scene ? R.scene() : null, cam = R && R.camera ? R.camera() : null;
   if (!renderer || !scene || !cam) return;
   const geos = new Map(), mats = new Map(), texs = new Set();
-  let mine = true;
-  const take = (o) => {
+  const look = (o) => {
     if (!o.geometry || !o.material) return;
-    if (mine && !geos.has(o.geometry)) geos.set(o.geometry, o);
+    if (!geos.has(o.geometry)) geos.set(o.geometry, o);
     for (const m of [].concat(o.material)) {
       const k = m.uuid + (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '') + (o.isSkinnedMesh ? 's' : '') + Object.keys(o.geometry.attributes).sort().join();
       if (!mats.has(k)) mats.set(k, [o, m]);
-      for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (mine && m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
+      for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
     }
   };
-  group.traverse(take);
-  mine = false;
-  for (const n of also) { const o = scene.getObjectByName(n); if (o) o.traverse(take); }
-  // כל פעולה מול היעד הנכון (התוכנית תלויה בו), והחזרה של מה שהיה
-  const onTarget = (f) => { const was = renderer.getRenderTarget(), pf = renderer.getActiveCubeFace(), pm = renderer.getActiveMipmapLevel(); renderer.setRenderTarget(rt); try { return f(); } finally { renderer.setRenderTarget(was, pf, pm); } };
-  // 1) מאגרים
+  group.traverse(look);
+  if (layer && !target) { const P = ctx.api('player'), pr = P && P.puppetMesh ? P.puppetMesh() : null; if (pr) look(pr); for (const x of extra || []) if (x) x.traverse(look); }
+  // 1) מאגרים (עם target הם כבר עלו)
   if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
-  for (const g of geos.keys()) {
+  if (!target) for (const g of geos.keys()) {
     const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
     upScene.children.length = 0; upScene.children.push(m);
     const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
@@ -336,15 +335,17 @@ export function* warmSteps(ctx, group, { layer = 0, rt = null, also = [] } = {})
     yield;
   }
   // 2) טקסטורות
-  for (const t of texs) yield* textureOnce(renderer, t);
+  if (!target) for (const t of texs) yield* textureOnce(renderer, t);
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)
   const c2 = cam.clone(false); c2.layers.set(layer);
   let ls = scene;
-  if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverse((o) => { if (o.isLight) ls.children.push(o); }); }
+  if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
   for (const [o, m] of mats.values()) {
     const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
-    try { waits.push(onTarget(() => renderer.compileAsync(p, c2, ls))); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); }
+    const rt0 = renderer.getRenderTarget();
+    if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
+    try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
     yield;
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
@@ -361,8 +362,9 @@ export function* warmSteps(ctx, group, { layer = 0, rt = null, also = [] } = {})
       const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
-      renderer.getScissor(R2); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 0, 0);
-      try { onTarget(() => renderer.render(ls, c2)); } catch (e) { ctx.warn('חימום ציור — ' + (e && e.message)); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setScissorTest(st); renderer.setScissor(R2); }
+      const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();
+      renderer.getScissor(R2); if (buf) renderer.setRenderTarget(buf); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 0, 0);
+      try { renderer.render(ls, c2); } catch (e) { ctx.warn('חימום ציור — ' + (e && e.message)); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt0); renderer.setScissorTest(st); renderer.setScissor(R2); }
       yield;
     }
   }

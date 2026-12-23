@@ -659,6 +659,8 @@ export default function createRender() {
     stats: () => ({ ...statsCache }),
     setCameraOverride(pose) { override = pose || null; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
+    // המאגר שהסצנה מצוירת אליו (קלט ה-postfx), או null — ישר למסך (low). לחימום תוכניות: core/interior_loader.js
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {
       if (!mat || opts.wet === false || wetMats.has(mat)) return;
@@ -758,6 +760,15 @@ export default function createRender() {
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
+      // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
+      // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית
+      {
+        const prevHook = scene.onBeforeRender;
+        scene.onBeforeRender = function (r, sc, cam, rt) {
+          if (prevHook) prevHook.call(this, r, sc, cam, rt);
+          if (cam === camera && water) water.renderReflection(r, sc, cam);
+        };
+      }
 
       applyQuality(quality, false);
 
@@ -927,12 +938,16 @@ export default function createRender() {
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
     // מוסתרים), חומרי העומק של הצל, וה-postfx — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
-    async prewarm() {
+    // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
+    // גומרים אותה בפריימים הראשונים של המשחק
+    prewarmMs: 45000,
+    async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn });
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress });
+      if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
     },

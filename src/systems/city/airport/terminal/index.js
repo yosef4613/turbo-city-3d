@@ -254,13 +254,12 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     yield* boardSteps(V);
     // הכרטיס: מאגרים, אטלסים ברצועות, תוכניות — ואז ההשתקפות, פאה בכל צעד
     S.label('כרטיס');
-    V.cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-    yield* S.warm(group, { layer: TERMINAL_LAYER, rt: V.cubeRT });
+    yield* S.warm(group, { layer: TERMINAL_LAYER });
     yield 0.85;
     S.label('השתקפות');
     yield* envSteps(V);
     yield 0.92;
-    yield* S.warm(group, { layer: TERMINAL_LAYER, also: ['yosef-root', 'airport-fleet'] }); // התוכניות של המסך, עם מפת הסביבה
+    yield* S.warm(group, { layer: TERMINAL_LAYER, extra: [findFleet()] }); // התוכניות של המסך עם מפת הסביבה, ושל המטוסים בחוץ
     ms.total = Math.round(performance.now() - tA);
     return V;
   }
@@ -270,20 +269,24 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const renderer = call('render', 'renderer'), scene = call('render', 'scene');
     if (!renderer || !scene) return;
     try {
+      if (!V.cubeRT) V.cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
       V.lower.visible = V.lowerGlass.visible = V.lowerGroup.visible = false;
       V.main.visible = V.glass.visible = V.signs.visible = V.sky.mesh.visible = V.bridges.group.visible = V.doorsUp.group.visible = true;
       applyLight({ ...V, under: 0 }, tod());
       V.people.frame();
-      yield* cubeSteps(renderer, scene, V.group, V.cubeRT, { x: P.OX, y: P.G + 5.5, z: P.OZ + 28, far: 1500, layer: TERMINAL_LAYER });
+      yield* cubeSteps(renderer, scene, V.group, V.cubeRT, { x: P.OX, y: P.G + 5.5, z: P.OZ + 28, far: 1500, layer: TERMINAL_LAYER, ctx });
       V.mat.envMap = V.cubeRT.texture; V.mat.envMapIntensity = 0.85;
       V.envTod = tod();
     } catch (e) { ctx.warn('הטרמינל: מפת הסביבה — ' + (e && e.message)); }
   }
   // המטוסים בחוץ: הצי של התנועה (InstancedMesh) — גם בשכבה שלנו
   let fleet = null;
-  function showFleet() {
+  function findFleet() {
     if (!fleet || !fleet.parent) { const sc = call('render', 'scene'); fleet = (sc && sc.getObjectByName('airport-fleet')) || null; }
-    if (fleet) fleet.traverse((o) => o.layers.enable(TERMINAL_LAYER));
+    return fleet;
+  }
+  function showFleet() {
+    if (findFleet()) fleet.traverse((o) => o.layers.enable(TERMINAL_LAYER));
   }
 
   // שחרור מהזיכרון (המקום הישן ביותר, או איכות אחרת). החומרים עצמם נשמרים (MATS)
