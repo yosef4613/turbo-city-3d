@@ -76,7 +76,7 @@ export default {
       // מכונת קפה בצבע ים
       geo.box(0.32, y, -0.24, 0.98, y + 0.08, 0.26, '#3a3f44', S.metal); geo.box(0.32, y + 0.08, 0.02, 0.98, y + 0.4, 0.26, '#dfe5e7', S.chrome); geo.box(0.32, y + 0.36, -0.24, 0.98, y + 0.56, 0.26, AQUA, S.gloss); for (const x of [0.5, 0.8]) { geo.cyl(x, y + 0.27, -0.12, 0.05, 0.08, '#dfe5e7', S.chrome, { seg: 6 }); geo.rod([x, y + 0.31, -0.14], [x, y + 0.28, -0.34], 0.018, '#17191c', S.gloss, { seg: 4 }); } for (let i = 0; i < 4; i++) geo.cyl(0.42 + i * 0.15, y + 0.56, 0, 0.045, 0.09, i % 2 ? '#ffffff' : '#f2d24a', S.gloss, { seg: 6, r2: 0.055 });
     });
-    K.at(-3.2, cz + 0.15, 0, () => K.display(1.9, ['cakes', 'pastry'], { c: '#7fc0c8', k: S.wood, h: 1.3, d: 0.8, top: WOOD, sc: 1 }));
+    K.at(-3.2, cz + 0.15, 0, () => K.display(1.9, ['cakes', 'pastry'], { c: '#7fc0c8', k: S.wood, h: 1.3, d: 0.8, top: WOOD, sc: 1 })); K.at(-3.2, cz + 0.15, 0, () => K.row('@sandwich|basket|thermos|mat', -0.93, 0.93, 1.34, -0.1, { sc: 0.95 })); // כריך, מארז פיקניק, תרמוס ומחצלת
     // ---- לוח התפריט, ומתחתיו מדף
     K.label('coast_menu', 508, 330, (g, a, b) => {
       g.fillStyle = '#1f5a72'; g.fillRect(0, 0, a, b); g.strokeStyle = '#e9d9b4'; g.lineWidth = 16; g.strokeRect(8, 8, a - 16, b - 16); text(g, 'טעם של ים', a / 2, 54, a - 80, 56, '#ffe08a', 'center', 900);

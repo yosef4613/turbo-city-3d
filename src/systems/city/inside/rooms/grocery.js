@@ -27,12 +27,12 @@ export default {
     const { S, COL, geo } = K, W = K.W, D = K.D, H = K.H, w = W / 2, wh = '#ece7da', red = '#d2352b';
     const sh = { c: wh, k: S.metal, backC: '#c9c2b0', price: red, h: 2.42, n: 6, d: 0.44 };
     // הקיר הימני: מדפים עד התקרה, ועליהם קרטונים
-    const G = [['paper', 'cans', 'oil', 'pasta', 'cereal', 'snacks'], ['cleaning', 'oil', 'cans', 'jars', 'pasta', 'cereal'], ['paper', 'cleaning', 'jars', 'coffee', 'snacks', 'cereal']];
+    const G = [['paper', 'cans', '@water6', 'pasta', 'cereal', 'snacks'], ['cleaning', 'oil', 'cans', 'jars', 'pasta', 'cereal'], ['paper', 'cleaning', 'jars', 'coffee', 'snacks', 'cereal']];
     const z0 = 1.5, z1 = D - 1.0, n = Math.max(2, Math.round((z1 - z0) / 2.4)), L = (z1 - z0) / n;
     for (let i = 0; i < n; i++) K.left(z0 + L * (i + 0.5), () => { K.shelf(L - 0.04, G[i % 3], sh); K.row('parcels', -L / 2 + 0.1, L / 2 - 0.1, 2.45, -0.32, { sc: 1.1 }); });
     // גונדולה לאורך המעבר
     const gl = Math.min(3.4, D - 5.6);
-    K.at(-1.72, 2.35 + gl / 2 + 0.4, Math.PI / 2, () => K.gondola(gl, ['juice', 'snacks', 'cereal', 'candy'], ['bottles', 'cans', 'jars', 'coffee'], { c: wh, backC: '#c9c2b0', price: red, h: 1.62, n: 4, endGoods: ['bottles', 'snacks', 'candy', 'snacks'] }));
+    K.at(-1.72, 2.35 + gl / 2 + 0.4, Math.PI / 2, () => K.gondola(gl, ['juice', 'snacks', 'cereal', 'candy'], ['bottles', 'cans', 'jars', 'coffee'], { c: wh, backC: '#c9c2b0', price: red, h: 1.62, n: 4, endGoods: ['bottles', '@cleankit', 'candy', '@school'] }));
     for (const s of [-1, 1]) K.at(-1.72, 2.75 + gl / 2, s * Math.PI / 2, () => { K.row(s > 0 ? 'paper' : 'parcels', -gl / 2 + 0.1, -0.1, 1.66, -0.22, { sc: 0.92, deep: 0 }); K.row(s > 0 ? 'parcels' : 'paper', 0.1, gl / 2 - 0.1, 1.66, -0.22, { sc: 0.92, deep: 0 }); }); K.at(-1.72, 2.75, 0, () => K.row('paper', -0.36, 0.36, 1.66, 0.06, { sc: 0.92, deep: 0 }));
     // "שטיח" של אריחים מצוירים לאורך המעבר — כמו בחנויות הישנות
     for (let i = -3; i < 2; i++) for (let j = 5; j < Math.floor((D - 3.1) / 0.3); j++) { const b = i === -3 || i === 1; if (!b && (i + j) % 2) continue; K.floor(i * 0.3 + 0.15, j * 0.3, i * 0.3 + 0.45, (j + 1) * 0.3, b ? '#a8553a' : '#7fa58a', 11, 30, H, 0.006); }

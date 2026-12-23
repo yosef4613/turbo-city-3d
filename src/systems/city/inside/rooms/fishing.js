@@ -2,6 +2,7 @@
 import { row, tone } from '../goods.js';
 import { text } from '../labels.js';
 import { Q, tube, ring, disc, drum, wash } from './shapes_r1.js';
+import { bait, fishScale, landingNet, fisherVest, folio } from './shapes_stock.js';
 
 // שורה: מצופים ופתיונות תלויים (גדולים וצבעוניים — נראים גם מרחוק)
 row('lures', (g, w, h, r) => {
@@ -67,7 +68,12 @@ export default {
     K.back(W / 2 - 1.25, () => { const y = 2.2; ring(K, 0, y, -0.14, 0.46, 0.125, '#f5f0e4', S.gloss, { seg: 16, tube: 6, c2: red, every: 2 }); ring(K, 0, y, -0.15, 0.62, 0.02, rope, S.fabric, { seg: 12, tube: 3 }); K.at(0, -0.02, 0, () => K.shelf(1.7, ['fishing', 'jars'], { h: 1.3, n: 2, d: 0.36, c: wood, led: '#ffe2b0' })); });
     K.back(-W / 2 + 1.0, () => { for (const s of [-1, 1]) { geo.rod([s * 0.5, 0.25, -0.08], [-s * 0.42, 2.6, -0.1], 0.03, '#d9b27c', S.wood); const p = (t, w) => [s * (0.5 - 0.92 * t) + w, 0.25 + 2.35 * t]; const a = p(0.02, -0.1), b = p(0.02, 0.1), c = p(0.3, 0.09), d = p(0.3, -0.09); Q(K, [a[0], a[1], -0.13], [b[0], b[1], -0.13], [c[0], c[1], -0.13], [d[0], d[1], -0.13], [0, 0, -1], s > 0 ? red : '#1f5f86', S.gloss); } });
     // ---- הדלפק: עץ עם חבל עבה ----
-    K.at(-0.5, D - 2.2, 0, () => { K.counter(3.0, { c: '#8a5f38', top: '#c79a62', topK: S.wood, logo: o.logo, led: 0 }); for (const y of [0.16, 0.9]) tube(K, [[-1.55, y, -0.39], [-0.5, y - 0.03, -0.41], [0.5, y - 0.03, -0.41], [1.55, y, -0.39]], 0.04, rope, S.fabric, 5); K.row('lures', -1.4, -0.3, 1.07, -0.2, { sc: 0.8, deep: 0 }); });
+    K.at(-0.5, D - 2.2, 0, () => { K.counter(3.0, { c: '#8a5f38', top: '#c79a62', topK: S.wood, logo: o.logo, led: 0 }); for (const y of [0.16, 0.9]) tube(K, [[-1.55, y, -0.39], [-0.5, y - 0.03, -0.41], [0.5, y - 0.03, -0.41], [1.55, y, -0.39]], 0.04, rope, S.fabric, 5); K.row('lures', -1.4, -0.3, 1.07, -0.2, { sc: 0.8, deep: 0 }); [['#e6c88f', '#b5762f'], ['#ffd21f', '#2f8f57'], ['#c86a5a', '#8a2f2a'], ['#6f9a2a', '#3f5f1a'], ['#aebfc8', '#1f5aa6']].forEach((q, i) => bait(K, -0.14 + i * 0.125, 1.07, -0.2, q[0], q[1], 1.15)); fishScale(K, 1.24, 1.07, -0.1); }); // פיתיונות: לחם, תירס, תולעת, חגב, דגיג; ומשקל דיגיטלי
+    // בין השלט לגלגל ההצלה: רשת הרמה, אפוד דייג ורישיון הדיג
+    K.back((-0.4 + Math.min(4.2, W / 3) / 2 + W / 2 - 1.95) / 2, () => { landingNet(K, 0.36, 2.35, -0.08); fisherVest(K, -0.3, 2.42); if (o.city) { K.label('fishing_lic', 200, 128, (g, a, b) => { g.fillStyle = '#f4f8fa'; g.fillRect(0, 0, a, b); g.fillStyle = '#1f5f86'; g.fillRect(0, 0, a, 40); text(g, 'רישיון דיג', a / 2, 22, a - 20, 32, '#ffffff', 'center', 900); text(g, 'FISH-A', a / 2, 68, a - 40, 36, '#1f5f86', 'center', 900); text(g, 'דיג בסיסי', a / 2, 104, a - 40, 24, '#23262b', 'center', 700); }); geo.box(-0.52, 1.24, -0.03, -0.08, 1.54, 0, wood, S.wood, { skip: 'k' }); K.sign('fishing_lic', -0.3, 1.26, -0.035, 0.4, 0.256, 0.4); } });
+    // ציוד חוף: צידנית ונרתיק על המדף, ומעמד חכה בקצה קיר החכות
+    K.back(W / 2 - 1.25, () => { K.row('@cooler', -0.75, -0.2, 1.33, -0.2, { sc: 0.95 }); folio(K, 0.45, 1.33, -0.24, '#1f6a8a', 0.42, 0.26); });
+    K.left(1.9 + RL + 0.42, () => { const y = 0.78; for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [0, -0.5]]) geo.rod([x, 0, z], [0, y, -0.28], 0.018, '#c9ced3', S.metal, { seg: 4 }); geo.cyl(0, y - 0.02, -0.28, 0.035, 0.12, '#f2752a', S.gloss, { seg: 6 }); geo.rod([0, y + 0.05, -0.28], [0.05, 2.5, -0.1], 0.018, '#1d4f8f', S.gloss, { seg: 4 }); geo.rod([0, 0.35, -0.3], [0, y + 0.08, -0.28], 0.026, '#c79a62', S.wood, { seg: 4 }); K.solid(-0.2, -0.5, 0.2, 0, 1); });
     // ---- קיר הציוד (‎+x — שמאל המסך): מדפים, ומעליהם הרשת ----
     const SL = Math.min(2.6, (D - 3.6) / 2);
     for (let z = 1.95 + SL / 2; z + SL / 2 < D - 1.4; z += SL + 0.15) K.right(z, () => {

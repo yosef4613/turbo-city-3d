@@ -3,6 +3,7 @@
 import { shade } from '../geom.js';
 import { strip } from './food_parts.js';
 import { oven, boule, challah, baguettes, basket, flour, fill, plaque, brand, tag, CRUST } from './shapes_food.js';
+import { rugelach, burekas, babka, rollsBag } from './shapes_stock.js';
 
 export default {
   id: 'bakery', W: 8.8, D: 9, H: 3.5,
@@ -25,6 +26,8 @@ export default {
     const cz = D - 2.75;
     K.at(-1.85, cz, 0, () => { K.display(3.1, ['pastry', 'pastry'], { c: '#f1e7d2', sc: 0.95 }); basket(K, -1.28, 1.29, 0.08, 0.24, 0.17); for (const [x, z] of [[-1.38, 0.02], [-1.2, 0.02], [-1.28, 0.16]]) geo.ball(x, 1.42, z, 0.09, CRUST[2], S.plain, { seg: 6, rings: 2, half: true }); for (const [x, c] of [[0.72, '#7a3f1e'], [1.24, '#f4ead4']]) { geo.cyl(x, 1.29, 0.08, 0.06, 0.1, '#eef1f2', S.gloss, { seg: 8, r2: 0.03, caps: '' }); geo.cyl(x, 1.39, 0.08, 0.2, 0.02, '#eef1f2', S.gloss, { seg: 11 }); geo.cyl(x, 1.41, 0.08, 0.165, 0.11, c, S.plain, { seg: 11, top: shade(c, 1.2) }); for (let i = 0; i < 5; i++) geo.ball(x + Math.cos(i * 1.257) * 0.11, 1.52, 0.08 + Math.sin(i * 1.257) * 0.11, 0.025, '#c8281e', S.gloss, { seg: 4, rings: 2 }); } });
     K.at(0.65, cz, 0, () => { K.counter(1.8, { d: 0.75, h: 1.1, c: wood, accent: COL.brass, till: 0.2, wx: 0 }); for (let i = 0; i < 5; i++) geo.box(-0.84 + i * 0.35, 0.36, -0.392, -0.56 + i * 0.35, 1.0, -0.375, i % 2 ? '#c08a50' : '#a06c3a', S.wood, { skip: 'k' }); challah(K, -0.52, 1.155, -0.05, 0.42); });
+    // מה שבתפריט ונמצא רק כאן: מגש רוגלך, מגש בורקס ועוגת שמרים על הוויטרינה, שקית לחמניות על הדלפק
+    K.at(-1.85, cz, 0, () => { rugelach(K, -0.7, 1.29, 0.02); burekas(K, -0.19, 1.29, 0.02); babka(K, 0.32, 1.29, 0.02, 0.32); }); K.at(0.65, cz, 0, () => rollsBag(K, 0.68, 1.155, -0.1));
     if (W > 10) K.at(3.35, cz, 0, () => K.display(2.6, ['pastry', 'bread'], { c: '#f1e7d2', sc: 0.95 }));
     // ---- סלי הבאגטים על מדרגת עץ (מימין במסך)
     K.at(-w + 2.05, 3.55, 0, () => { geo.box(-0.85, 0, -0.1, 0.75, 0.26, 0.62, wood, S.wood); baguettes(K, -0.42, 0.26, 0.26, 0.3, 0.42, 6); baguettes(K, 0.36, 0.26, 0.26, 0.3, 0.42, 6, { c: '#8f6230' }); basket(K, -0.02, 0, -0.42, 0.33, 0.32); for (const [x, z, r] of [[-0.14, -0.5, 0.12], [0.13, -0.52, 0.12], [0.0, -0.3, 0.13], [0.02, -0.43, 0.13]]) geo.ball(x, 0.25 + (r > 0.12 ? 0.05 : 0), z, r, CRUST[r > 0.12 ? 2 : 0], S.plain, { seg: 7, rings: 2, half: true }); K.solid(-0.86, -0.72, 0.76, 0.62, 0.8); });
