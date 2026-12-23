@@ -66,15 +66,20 @@ export function withRooms(lm, { world, env, ctx }) {
     d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, y: pl.y, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
   }
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
+  const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', heading: 0 };
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = p.y || 0; pose.heading = p.heading || 0; pose.mode = call('player', 'mode');
     for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
-    if (leaves) leaves.update(p.x, p.z);
+    for (const h of held) h.t -= dt; while (held.length && held[0].t <= 0) held.shift();
+    if (leaves) leaves.update(p.x, p.z, held);
   }
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
   lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) T.step(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
   lm.frame = function (...a) { if (pf) pf.apply(lm, a); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
+
+  // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
+  ctx.on('job:patient-delivered', () => { if (mem.hospital) mem.hospital.delivered = (mem.hospital.delivered || 0) + 1; });
 
   lm.rooms = {
     inside: () => state === 'in', state: () => state, building: () => (state === 'in' ? cur.pl.id : null), room: () => (T ? T.R.room() : null),
@@ -82,6 +87,8 @@ export function withRooms(lm, { world, env, ctx }) {
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
     enter, exit: (door) => (T ? T.close(door || (T.R.doorId)) : false),
+    /** להחזיק דלת פתוחה מבחוץ sec שניות (אלונקה שנכנסת, משלוח) */
+    hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
     R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
