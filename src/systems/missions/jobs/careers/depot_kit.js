@@ -165,7 +165,7 @@ export const solidCount = () => SOLID.size;
 
 // ---------- הלוח הקטן על המסך (הזמנה, סימונים, טעויות, מדים) ----------
 let el = null, last = '';
-const CSS = `.tc-wh{position:fixed;left:14px;top:114px;z-index:30;direction:rtl;font-family:${FONT};background:rgba(14,18,24,.92);color:#f3f1ea;border-radius:12px;padding:9px 12px 10px;min-width:206px;max-width:250px;box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:none;border:1px solid rgba(255,255,255,.12)}
+const CSS = `.tc-wh{position:fixed;left:14px;top:114px;z-index:12;direction:rtl;font-family:${FONT};background:rgba(14,18,24,.92);color:#f3f1ea;border-radius:12px;padding:9px 12px 10px;min-width:206px;max-width:250px;box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:none;border:1px solid rgba(255,255,255,.12)}
 .tc-wh h4{margin:0 0 6px;font-size:13px;font-weight:800;display:flex;justify-content:space-between;gap:10px}.tc-wh h4 b{color:#ffd23f;font-variant-numeric:tabular-nums}
 .tc-wh .r{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;padding:2px 0}.tc-wh .r i{width:15px;height:15px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.35);font-style:normal;font-size:12px;line-height:14px;text-align:center}
 .tc-wh .r.ok{opacity:.55}.tc-wh .r.on{color:#ffe07a}.tc-wh .r span{flex:1}.tc-wh .r em{font-style:normal;font-variant-numeric:tabular-nums}
