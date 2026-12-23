@@ -484,7 +484,7 @@ export function* buildLandmarksSteps(world, env) {
       if (best) {
         const nx = -best.dx, nz = -best.dz; // מהיבשה אל המים
         const ux = -nz, uz = nx;
-        for (const o of [-52, -26, 0, 26]) { // מול ארבעת מפרצי המכולות החיות של האונייה (systems/port)
+        for (const o of [52, 26, 0, -26]) { // מול ארבעת מפרצי המכולות החיות של האונייה (systems/port)
           const x = B[0] + best.dx * (best.d + 13) + ux * o, z = B[1] + best.dz * (best.d + 13) + uz * o;
           if (terrainWater(x, z) || !terrainWater(x + nx * 30, z + nz * 30)) continue;
           crane(env.geo(x, z, 'walls'), x, z, ux, uz, nx, nz, cranes % 2 ? '#E06A1A' : '#2F7FD1', env.H(x, z) + 0.3);

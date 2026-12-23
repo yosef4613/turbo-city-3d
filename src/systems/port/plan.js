@@ -14,7 +14,7 @@ export const ROWS = [1227.6, 1230.5, 1233.4, 1236.3];
 export const BAYS = 12, BAY_Z = 2618, BAY_D = 12.8, TIERS = 4;
 export const bayZ = (b) => BAY_Z + b * BAY_D;
 export const RTG = { cx: 1232, span: 26, h: 17.5, travel: 13.6 };
-export const RTG_ZONE = [[0, 5], [6, 11]];
+export const RTG_ZONE = [[0, 3], [4, 7], [8, 11]];
 // מסוף הרכבת
 export const RAIL_LANE = 6.3, RAIL_BUF = [9.7, 12.6], RAIL_H = 15;
 
