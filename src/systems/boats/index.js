@@ -435,7 +435,7 @@ export default function create() {
       if (tick % 10 === 5) dock.people(P0, S.data.job ? units.get(S.data.job.boat) : null);
     },
     prewarm() { P0 = call('player', 'position') || P0; syncFleet(true); fleet.frame(null); return null; }, // הגאומטריה והתוכנית — במסך הטעינה
-    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { fleet.frame(c.position, fleetMade); fleetMade = 0; } },
+    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { fleet.frame(c, fleetMade); fleetMade = 0; } },
     save: () => (S ? S.save() : {}),
     load(s) {
       if (trial) trial = null;

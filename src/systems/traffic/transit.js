@@ -558,8 +558,19 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function marinaLod(cp) {
     if (!marina || !cp) return;
     const d = Math.hypot(cp.x - marinaInfo.cx, cp.z - marinaInfo.cz);
-    const near = d < (marina.visible ? 480 : 440);
-    marina.visible = near; marinaGlass.visible = near; marinaFar.visible = !near && d < 1300;
+    const near = d < (marinaGlass.visible ? 480 : 440);
+    // r5-boats: מזח רחוק מ-100 מ' — הגרסה הפשוטה. הקרובים הם תמיד רצף: מהראשון (עם המצופים) או עד האחרון
+    const Z = marinaInfo.piers, R = marinaInfo.ranges, n = Z.length;
+    let a = 0, b = near ? n : 0; // המזחים המפורטים: [a, b)
+    if (near) {
+      const close = (z) => Math.hypot(Math.max(840 - cp.x, 0, cp.x - 936), z - cp.z) < 100;
+      while (b > 0 && !close(Z[b - 1])) b--;
+      if (b === n) while (a < n && !close(Z[a])) a++;
+    }
+    const pre = a === 0, s = R.body, f = R.far, n0 = pre ? 0 : s[a + 1], n1 = b ? s[b + 1] : 0;
+    marina.geometry.setDrawRange(n0, Math.max(0, n1 - n0));
+    if (pre) { const q = b ? f[b + 1] : 0; marinaFar.geometry.setDrawRange(q, f[n + 1] - q); } else marinaFar.geometry.setDrawRange(0, f[a + 1]);
+    marina.visible = n1 > n0; marinaGlass.visible = near; marinaFar.visible = d < 1300 && marinaFar.geometry.drawRange.count > 0;
   }
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
@@ -592,7 +603,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     marinaFar.userData.shadow = false;
     marinaFar.visible = false;
     group.add(marina, marinaGlass, marinaFar);
-    marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
+    marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz, ranges: B.ranges, piers: P.map((p) => p.a[1]) };
   }
   // סירת הכיבוי בהדגמה: שלושה סילונים (חרטום, גג, מגדל) — ברשת של השובל. [z מקומי, גובה, זווית מהחרטום, מהירות, זווית מעל האופק]
   const JET = [[-11, 5, -0.62, 23, 0.86], [-3.7, 8.1, 0.75, 19, 0.95], [6.6, 6.4, 2.45, 20, 0.9]];
