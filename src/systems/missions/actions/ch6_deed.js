@@ -437,7 +437,7 @@ function m26Drive(k) {
       keepTime(E, 11, 12.6, 11.9);
       st.phase = 'hq'; st.req = { vehicle: true };
       // אלון מלווה את הנסיעה: המשטרה לא עוצרת את יוסף בגלל המרוץ
-      { const Pol = E.api('police'); Pol.clear && Pol.clear('mission:m26'); Pol.setEnabled(false); k.onDispose(() => Pol.setEnabled(true)); }
+      { const Pol = E.api('police'); Pol.clear && Pol.clear('mission:m26'); } // הניידות הרגילות כבויות לכל המשימה (police: false בנתונים)
       carryCase(k);
       talk('go');
       k.npc('alon', HQ_ALON);
