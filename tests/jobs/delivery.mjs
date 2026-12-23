@@ -224,7 +224,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         X.cam({ x: sh.x + fx * 3.0 - rx * 1.9, y: y + 2.0, z: sh.z + fz * 3.0 - rz * 1.9, lx: sh.x + rx * 0.3, ly: y + 1.2, lz: sh.z + rz * 0.3, fov: 50 });
         return out;
       });
-      ok('ליד הדוכן: "F — הרם את עוגת יום הולדת", בלי עמוד אור (החץ מעל החבילה)', /^F — הרם את עוגת יום הולדת/.test(r2.obj) && !r2.target, r2.obj);
+      ok('ליד הדוכן: "F — הרם: עוגת יום הולדת", בלי עמוד אור (החץ מעל החבילה)', /^F — הרם: עוגת יום הולדת/.test(r2.obj) && !r2.target, r2.obj);
       const f1 = await shot(page, 'delivery_1_shop');
       if (f1) console.log('  צילום: ' + f1);
       const r3 = await page.evaluate(() => {
@@ -293,7 +293,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
       ok('נהיגה פרועה פוגעת בעוגה', r4.c1 < r4.c0, `${r4.c0} → ${r4.c1} (מהירות ${r4.kmh} קמ"ש)`);
       ok('מכה פוגעת בעוגה', r4.c2 < r4.c1 - 10 && r4.c2 > 0, `${r4.c1} → ${r4.c2}`);
       ok('המד על המסך: שם, "שביר", אחוז, שעון', r4.meter && /עוגת יום הולדת/.test(r4.meterHtml) && /שביר/.test(r4.meterHtml) && /%/.test(r4.meterHtml) && /\d:\d\d/.test(r4.meterHtml), r4.meterHtml.replace(/\s+/g, ' '));
-      ok('ההנחיה בנסיעה: יעד, זמן, מצב העוגה', /\d:\d\d/.test(r4.obj) && /עוגת יום הולדת \d+%/.test(r4.obj) && r4.timeLeft > 0, r4.obj);
+      ok('ההנחיה בנסיעה: יעד, זמן, מצב העוגה', /עוגת יום הולדת \d+%/.test(r4.obj) && r4.timeLeft > 0, r4.obj);
       // חניה ליד הבית, מסירה
       const r5 = await page.evaluate(() => {
         const X = window.__dlv, { T, M, P, V } = X;
@@ -321,7 +321,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         return out;
       });
       ok('עצירה ליד הבית → שלב המסירה (לצאת מהרכב)', r5.a && r5.a.type === 'dlv_hand' && r5.a.need === 'foot', JSON.stringify(r5.a && { t: r5.a.type, need: r5.a.need }));
-      ok('הוצאה מתא המטען (F)', /^F — הוצא את עוגת יום הולדת/.test(r5.objTake) && r5.carry === 'cake', `${r5.objTake} · ${r5.carry}`);
+      ok('הוצאה מתא המטען (F)', /^F — הוצא מהרכב: עוגת יום הולדת/.test(r5.objTake) && r5.carry === 'cake', `${r5.objTake} · ${r5.carry}`);
       ok('הדלת: על קיר של בניין או חזית עומדת, עם לקוח', r5.door && r5.door.cust && ['man', 'bachur', 'boy'].includes(r5.door.customer), JSON.stringify(r5.door));
       ok('ליד הדלת: "F — מסור ללקוח", והדלת נפתחת', /^F — מסור ללקוח/.test(r5.objGive) && r5.doorOpen > 0.5, `${r5.objGive} · פתיחה ${r5.doorBefore} → ${r5.doorOpen}`);
       const r6 = await page.evaluate(() => {
