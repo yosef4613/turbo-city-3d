@@ -227,7 +227,7 @@ export default function createGarage(K) {
     const cell = (kind, r, vis) => h('button', { class: 'gr-swb tc-interactive' + (r.on ? ' cur' : ''), title: r.name, data: { nav: '1', id: kind + '_' + r.id }, on: { click: () => startPreview(kind, r.id) } }, vis, h('span', { text: r.name }));
     return [
       h('div', { class: 'gr-sec' }, h('span', { text: 'חישוקים' }), h('small', {}, num(c.rims.length), ' סוגים · ', money(c.rims[0] ? c.rims[0].price : 0), ' לסט')),
-      h('div', { class: 'gr-swatches' + (wide ? ' wide' : '') }, ...c.rims.map((r) => cell('rim', r, rimEl(r.id)))),
+      h('div', { class: 'gr-swatches rims' + (wide ? ' wide' : '') }, ...c.rims.map((r) => cell('rim', r, rimEl(r.id)))),
       h('div', { class: 'gr-sec' }, h('span', { text: 'צבע הגג' }), h('small', {}, money(c.roofs[1] ? c.roofs[1].price : 0), ' לצביעה')),
       h('div', { class: 'gr-swatches' + (wide ? ' wide' : '') }, ...c.roofs.map((r) => cell('roof', r, swatch(r.hex || (gv.vehicle.color || '#888'), wide ? 44 : 38)))),
     ];

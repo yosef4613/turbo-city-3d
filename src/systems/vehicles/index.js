@@ -118,7 +118,7 @@ export default function create() {
     if (!v.vis) return;
     const u = v.vis.paint.userData.U.uRoof.value;
     if (!v.roof) { u.w = 0; return; }
-    _rc.set(v.roof); u.set(_rc.r, _rc.g, _rc.b, v.info.h * 0.9);
+    _rc.set(v.roof); u.set(_rc.r, _rc.g, _rc.b, v.info.h * 0.87);
   }
   function geomsFor(type, lod) {
     const key = type + (lod ? ':far' : '');

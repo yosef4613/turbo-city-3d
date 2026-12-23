@@ -43,7 +43,7 @@ export function careerJob(J, c, used) {
   used.push(v.id);
   const base = { id: 'job:' + c.id, kind: 'job', job: c.id, title: c.name + (v.name ? ' · ' + v.name : ''), giver: c.giver || 'rivi', chapter: 0, start: {}, reward: { money: 0 } };
   const def = c.makeJob({ ...J, v, base, data: DATA[c.id] || null });
-  if (def) { def.variant = v.id; def.career = c.id; }
+  if (def) { if (!def.summary) def.summary = v.desc || c.desc || ''; def.variant = v.id; def.career = c.id; }
   return def;
 }
 export const careerData = (id) => DATA[id] || null;
