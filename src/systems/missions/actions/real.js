@@ -215,9 +215,13 @@ function frame(dt) {
   } else mk.group.visible = false;
   // חפצים בידיים של דמות (npc): מול החזה שלה
   const N = npcOf(c.E);
+  if (c.held.size) c.holdT = (c.holdT || 0) - dt;
+  const lift = c.held.size && c.holdT <= 0;
+  if (lift) c.holdT = 1.1;
   for (const [p, who] of c.held) {
     const g = N && N.get(who);
     if (!g) continue;
+    if (lift && N.gesture && !g.rider) N.gesture(who, 'hold', 1.6); // היד מושטת ומחזיקה — החפץ לא מרחף ליד גוף עם ידיים שמוטות
     const h = g.heading || 0;
     p.group.position.set(g.x + fwdX(h) * 0.34, (g.y || 0) + 1.0, g.z + fwdZ(h) * 0.34);
     p.group.rotation.set(0, -h, 0);
