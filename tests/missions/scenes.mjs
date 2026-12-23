@@ -54,7 +54,7 @@ const PAGE = () => {
     return !h || h.distance > L * 0.97;
   };
   const R = window.__scn = { pops: [], ypop: 0, mouth: [], bad: [], maxMs: 0, done: 0, prev: {}, lastSeq: 0, seen };
-  R.reset = () => { R.pops = []; R.ypop = 0; R.mouth = []; R.bad = []; R.maxMs = 0; R.done = 0; R.prev = {}; };
+  R.reset = () => { R.pops = []; R.ypop = 0; R.mouth = []; R.bad = []; R.over = null; R.maxMs = 0; R.done = 0; R.prev = {}; };
   // n צעדים; ציור בסוף
   R.adv = (n) => {
     for (let k = 0; k < n; k += 3) {
@@ -79,7 +79,9 @@ const PAGE = () => {
         }
       }
       const c = cam().position, gy = T.api('world').raycastGround(c.x, c.z);
-      if (Number.isFinite(gy) && c.y < gy + 0.25 && gy - c.y < 2.5) R.bad.push('מתחת לקרקע');
+      if (Number.isFinite(gy) && c.y < gy + 0.25 && gy - c.y < 2.5) R.bad.push([+c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), +gy.toFixed(1)]);
+      // משטח מעל המצלמה: רושמים גם את השטח עצמו ואת סיפון הכביש, כדי לדעת אם זה גשר
+      if (Number.isFinite(gy) && gy - c.y >= 2.5) R.over = { cam: +c.y.toFixed(1), top: +gy.toFixed(1), terrain: +T.api('world').heightAt(c.x, c.z).toFixed(1), deck: T.api('city').heightOnRoad(c.x, c.z), x: +c.x.toFixed(0), z: +c.z.toFixed(0) };
     }
     return S().state();
   };
@@ -117,7 +119,7 @@ const PAGE = () => {
       }
       let max = 0, p = cam().position.clone();
       for (let i = 0; i < 70 && !S().active(); i++) { T.stepOnly(1); const q = cam().position; max = Math.max(max, q.distanceTo(p)); p = q.clone(); }
-      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, max: +max.toFixed(2), ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
+      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
       R.scenes.push(rec);
       inside = false;
       return out;
@@ -211,7 +213,7 @@ try {
       if (s.mouth.length) f.push('פה בלי קול');
       if (s.gone.length) f.push('לא על הבמה: ' + s.gone.join());
       if (!s.face) f.push('לא הגיעו למקום'); else if (!s.face.every((x) => x.off < 0.6 && x.err < 0.7)) f.push('מבט/מקום ' + JSON.stringify(s.face));
-      if (s.bad) f.push('מתחת לקרקע'); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
+      if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });

@@ -1046,8 +1046,12 @@ export function createScenes(host) {
       if (S.hide) shotFor(); else cut(['wide', 'two', 'over'], a ? a.id : S.lead, 'yosef');
     }
     const ready = !a || a.arrived || (a.exists && !a.pending && Math.hypot(a.x - a.mx, a.z - a.mz) < 1.7);
-    if ((S.t >= S.openSec && ready) || S.t > ENTER_MAX) { S.phase = 'lines'; next(); }
+    // גם מי שלא מדבר ראשון — מחכים לו קצת, שלא יחתכו לשוט בלעדיו
+    let all = true;
+    for (let i = 0; i < S.cast.length; i++) { const q = S.cast[i]; if (!q.gone && !q.arrived && (q.pending || Math.hypot(q.x - q.mx, q.z - q.mz) > 2.4)) all = false; }
+    if ((S.t >= S.openSec && ready && (all || S.t > 4.5)) || S.t > ENTER_MAX) { S.phase = 'lines'; next(); }
   }
+  const late = (a) => !a.gone && !a.arrived;
   function closing() {
     S.phase = 'close'; S.ct = 0;
     const c = S.spec && S.spec.close;
@@ -1264,7 +1268,7 @@ export function createScenes(host) {
     stepExtras();
     if (S.phase === 'enter') enterTick();
     else if (S.phase === 'lines') lineTick(dt);
-    else if (S.phase === 'close') { S.ct += dt; if (S.ct >= S.closeSec) { finish('done'); return; } }
+    else if (S.phase === 'close') { S.ct += dt; if (S.ct >= S.closeSec && (S.ct > 3.5 || !S.cast.some(late))) { finish('done'); return; } } // מי שעוד בדרך — מגיע לפני שהסצנה נגמרת
     if (!S) return;
     if (S.want && S.hide && S.t >= BLEND_IN && S.shT > 0.9 && S.phase === 'lines') { S.want = false; shotFor(); }
     if (S.nocam && S.phase !== 'enter') S.want = false;

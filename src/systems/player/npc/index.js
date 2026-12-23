@@ -605,7 +605,7 @@ export function createNpc(ctx) {
       if (hd > 0.05) {
         const want = headingOf(dx, dz);
         const rel = wrapAngle(want - n.h);
-        const lim = n.focus || n.staged ? TURN_LIMIT_TALK : TURN_LIMIT;
+        const lim = n.staged ? 0.16 : n.focus ? TURN_LIMIT_TALK : TURN_LIMIT;
         if (n.state !== 'sit' && !n.walk && !n.follow && !n.rider && !n.drive && Math.abs(rel) > lim) n.turnTo = want;
         yaw = -clamp(rel, -1.1, 1.1); // anim: חיובי = שמאלה
         pitch = clamp(Math.atan2(ty - eyeY(n), hd), -0.5, 0.5);
@@ -748,6 +748,7 @@ export function createNpc(ctx) {
     lookAt(id, x, y, z) {
       const n = npcs.get(id);
       if (!n) return false;
+      if (n.staged) return true; // על הבמה — רק הבמאי קובע לאן מסתכלים
       if (x === null || x === undefined || !Number.isFinite(x)) { n.look3 = null; n.lookPlayer = n.focus ? n.lookPlayer : 0; return true; }
       if (!Number.isFinite(z)) return false;
       n.look3 = { x, y: Number.isFinite(y) ? y : ground(x, z) + 1.6, z };
