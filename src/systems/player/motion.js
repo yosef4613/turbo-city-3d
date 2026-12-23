@@ -139,9 +139,11 @@ function heelUp(p, K, sx) {
 // האגן לא גבוה ממה שהרגליים מגיעות אליו
 // move — 0 בעמידה (רגליים כמעט ישרות) … 1 בהליכה (הברך רכה, בלי "נעילה")
 export function fitHips(p, move = 1) {
-  const M = 0.8446 - 0.0026 * move, drop = DIM.hipsY - DIM.thighY;
-  const dL = Math.hypot(p.lx - (p.hx - DIM.legX), p.lz - p.hz), dR = Math.hypot(p.rx - (p.hx + DIM.legX), p.rz - p.hz);
-  const a = p.ly + Math.sqrt(Math.max(0.12, M * M - dL * dL)) + drop, b = p.ry + Math.sqrt(Math.max(0.12, M * M - dR * dR)) + drop;
+  const M = 0.8436 - 0.0016 * move, drop = DIM.hipsY - DIM.thighY, X = DIM.legX;
+  // מפרקי הירך בפועל: האגן נוטה (hr), מסתובב (hyaw) ורוכן (hp)
+  const sr = Math.sin(p.hr) * X, sy = Math.sin(p.hyaw) * X, zp = -drop * Math.sin(p.hp);
+  const dL = Math.hypot(p.lx - (p.hx - X), p.lz - (p.hz + zp + sy)), dR = Math.hypot(p.rx - (p.hx + X), p.rz - (p.hz + zp - sy));
+  const a = p.ly + Math.sqrt(Math.max(0.12, M * M - dL * dL)) + drop + sr, b = p.ry + Math.sqrt(Math.max(0.12, M * M - dR * dR)) + drop - sr;
   const m = Math.min(a, b);
   if (p.hy > m) p.hy = m;
 }
