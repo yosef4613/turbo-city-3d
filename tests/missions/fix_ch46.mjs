@@ -115,9 +115,10 @@ async function reset(x, z, heading = 0) {
 // ---------- ד) m20: G ביבשה במירוץ הסירות ----------
 {
   await reset(1414, 2195);
-  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(60); T.api('missions').start('m20', { force: true, from: 0 }); T.step(30); });
-  await ev(() => { const T = window.__TC3D; T.input.tap('mission'); T.step(90); });
-  { const s0 = await S(); ok('m20.s0: G — קופצים לכניסה של המרינה, ביבשה', s0.a && s0.a.stepId === 'm20.s0' && !s0.water && Math.hypot(s0.p.x - 975, s0.p.z - 1180) < 160, JSON.stringify(s0.p)); }
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(240); /* עד שהוא יושב ברכב */ T.api('missions').start('m20', { force: true, from: 0 }); T.step(30); });
+  // שיחת הפתיחה קודם; ואז G
+  await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (let i = 0; i < 90 && M.active() && M.active().intro; i++) T.step(20); T.step(20); T.input.tap('mission'); T.step(90); });
+  { const s0 = await S(); ok('m20.s0: G — קופצים לכניסה של המרינה, ביבשה', s0.a && s0.a.stepId === 'm20.s0' && !s0.water && Math.hypot(s0.p.x - 975, s0.p.z - 1180) < 160, JSON.stringify({ p: s0.p, a: s0.a, retry: s0.retry })); }
   await reset(1414, 2195);
   await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(60); T.api('missions').start('m20', { force: true, from: 1 }); T.step(30); });
   const car = await ev(() => window.__TC3D.api('player').vehicle());
@@ -142,7 +143,7 @@ async function reset(x, z, heading = 0) {
   await ev(() => { const T = window.__TC3D, a = T.api('missions').active(), V = T.api('vehicles'); const t = a.target; V.teleport(T.api('player').vehicle(), { x: t.x + 60, z: t.z, heading: 0 }); T.step(60 * 3); });
   s = await S();
   const started = s.a && !/סע אל/.test(s.a.objective);
-  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'); V.teleport(T.api('player').vehicle(), { x: 1414, z: 2195, heading: 0 }); T.step(60 * 15); });
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'); V.teleport(T.api('player').vehicle(), { x: 1414, z: 2195, heading: 0 }); T.step(60 * 33); }); // 30 שנ' לחזור לטווח (RULES.back), עם ספירה על המסך
   const evs = await ev((q) => window.__TC3D.events(400).filter((e) => e.seq > q && (e.type === 'mission:failed' || /voice|comms|line/.test(e.type))).map((e) => ({ t: e.type, p: e.payload })), seq0);
   const fail = evs.find((e) => e.t === 'mission:failed');
   const lines = JSON.stringify(evs.filter((e) => e.t !== 'mission:failed'));

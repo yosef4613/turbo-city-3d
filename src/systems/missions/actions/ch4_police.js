@@ -313,7 +313,11 @@ const dropAlon = (E) => { const Np = REAL.npcOf(E); if (Np) { try { Np.point('al
 // ---------- בתוך המטה (city.rooms(), id 'police') — כשאין, נשארת הגרסה שבחוץ ----------
 const UP = 4.2; // רצפת קומה 1
 const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
-export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('police') ? RM : null; } catch { return null; } }
+// ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
+const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
+// כבוי: המהלך בתוך המטה האמיתי עוד לא עבר בדיקה מקצה לקצה — השולחן שבחוץ. להפעלה: false (ואם המטה לא נטען — חוזר ל-true)
+let HQ_DEAD = true;
+export function roomsOf(E) { if (HQ_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
 const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, radius: 1.5, label: 'מטה המשטרה' }; };
 
@@ -321,13 +325,24 @@ const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, r
 const drive_in = {
   enter(M, s, st, E) {
     st.npcUp = true; // אנחנו שמים את אלון (ולא real.js על המדרכה)
-    st.rooms = !!roomsOf(E);
+    const RM = roomsOf(E);
+    st.rooms = !!RM;
+    st.err0 = RM && RM.err ? RM.err() : null;
     if (st.rooms) return;
+    drive_in.outside(st);
+  },
+  outside(st) {
     const y = spot('yosef');
     st.spots = [{ x: y.x, z: y.z, h: y.heading, npc: 'alon' }];
   },
   // עם חדרים: אחרי הפריקה התיק ביד, נכנסים בהליכה, ואצל אלון F (הפעולה 'evidence' של המטה) מקדמת את המשימה
-  objective(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? 'עלה למשרד של אלון בקומה 1' : 'היכנס למטה עם התיק') : null; },
+  objective(M, s, st, E) {
+    const RM = st.rooms && st.phase === 'place' && roomsOf(E);
+    if (!RM) return null;
+    if (!insideHQ(RM)) return 'היכנס למטה עם התיק';
+    const at = RM.pos();
+    return at && at.storey === 1 ? 'היכנס למשרד של אלון והנח את התיק' : 'עלה במעלית (F) לקומה 2, לאלון';
+  },
   target(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? false : hqDoor(RM)) : null; },
   interact(M, s, st) { return !!(st.rooms && st.phase === 'place'); },
   tick(M, s, st, E, dt) {
@@ -353,9 +368,21 @@ const drive_in = {
     if (!st.rooms || st.phase !== 'place') return null;
     const RM = roomsOf(E);
     if (!RM) return null;
+    // המטה לא נטען (שגיאה חדשה או מעבר תקוע) — חוזרים לשולחן שבחוץ
+    const state = RM.state(), err = RM.err ? RM.err() : null;
+    st.load = state === 'entering' ? (st.load || 0) + dt : 0;
+    if (st.load > 8 || (state === 'out' && err && err !== st.err0)) { HQ_DEAD = true; st.rooms = false; drive_in.outside(st); buildDesk(E); seatAlon(E); E.stepChanged(M); return null; }
     const cur = REAL.cur();
     if (cur) {
       REAL.setMark(cur, null);
+      // הפעולה של המטה שמה את התיק שלה — התיק שלנו יורד מהיד (לא שני תיקים)
+      const Rm = insideHQ(RM) && RM.R();
+      if (Rm && cur.hand && Rm.locked && Rm.carrying && Rm.props.folder && Rm.carrying() === Rm.props.folder) {
+        REAL.act(M, s, E, 'give', cur.hand);
+        REAL.setPose(E, null, { prop: null });
+        REAL.dropProp(cur, cur.hand);
+        cur.hand = null;
+      }
       const R = insideHQ(RM) && RM.R();
       if (R && cur.hand && st.shown !== R) { st.shown = R; try { R.show(cur.hand.group); } catch { /* */ } } // התיק נראה גם בפנים
     }
@@ -364,8 +391,6 @@ const drive_in = {
   },
   exit(M, s, st, E) {
     if (st.cop) { E.api('vehicles').despawn(st.cop.vid); st.cop = null; }
-    // עם חדרים: התיק עבר לאלון בפעולה של המטה
-    if (st.rooms && REAL.cur() && REAL.cur().hand) REAL.act(M, s, E, 'give', REAL.cur().hand);
   },
 };
 function passingCop(M, st, E) {
@@ -584,7 +609,9 @@ const alon_desk = {
       if (cur.hand) { REAL.setPose(E, null, { prop: null }); REAL.dropProp(cur, cur.hand); cur.hand = null; }
     }
     REAL.setPose(E, null, { prop: null });
-    if (!roomsOf(E)) alon_desk.begin(M, s, st, E, null);
+    const RM0 = roomsOf(E);
+    st.err0 = RM0 && RM0.err ? RM0.err() : null;
+    if (!RM0) alon_desk.begin(M, s, st, E, null);
   },
   begin(M, s, st, E, RM) {
     lockPlayer(E, true);
@@ -592,9 +619,22 @@ const alon_desk = {
     st.seq = beats(E, M, s, st, st.G);
   },
   tick(M, s, st, E, dt) {
+    // יצאו מהמשרד באמצע — מנקים ומשחררים; בכניסה הבאה הסצנה מתחילה שוב
+    if (st.seq && st.G && st.G.R) {
+      const RM = roomsOf(E);
+      if (!RM || !insideHQ(RM)) {
+        st.seq.stop(); st.G.rm(); lockPlayer(E, false); REAL.setPose(E, null, {});
+        for (const m of st.papers || []) { m.removeFromParent(); for (const q of m.userData.own) q.dispose(); }
+        st.seq = null; st.G = null; st.papers = null; E.stepChanged(M);
+        return null;
+      }
+    }
     if (!st.seq) {
       // בחדר: מחכים שיוסף בפנים ושהסצנה של ההנחה נגמרה
-      const RM = roomsOf(E), R = RM && insideHQ(RM) && RM.R();
+      const RM = roomsOf(E);
+      // המטה לא נטען — הסצנה ליד השולחן שבחוץ
+      if (!RM || (RM.state() === 'out' && RM.err && RM.err() && RM.err() !== st.err0) || (st.load = RM.state() === 'entering' ? (st.load || 0) + dt : 0) > 8) { if (RM) HQ_DEAD = true; alon_desk.begin(M, s, st, E, null); E.stepChanged(M); return null; }
+      const R = insideHQ(RM) && RM.R();
       if (R && !R.locked && R.people.get('alon')) { alon_desk.begin(M, s, st, E, RM); E.stepChanged(M); }
       return null;
     }
@@ -609,7 +649,7 @@ const alon_desk = {
     return true;
   },
   save: () => ({}),
-  objective: (M, s, st) => (st.seq ? 'רס"ר אלון בודק את ההוכחות' : 'חזור למשרד של אלון, בקומה 1'),
+  objective: (M, s, st) => (st.seq ? 'רס"ר אלון בודק את ההוכחות' : 'חזור למשרד של אלון, בקומה 2'),
   target(M, s, st, E) { const RM = !st.seq && roomsOf(E); return RM && !insideHQ(RM) ? hqDoor(RM) : null; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
@@ -626,20 +666,24 @@ const alon_desk = {
 };
 
 // ================= המשרד של יעקב (city.rooms(), id 'port') — כשאין, נשארת השיחה בשער =================
-function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
+function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('port') ? RM : null; } catch { return null; } }
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
-let PORT_DEAD = false;
+// כבוי יחד עם המטה: בבדיקה הדף קרס אחרי המשרד — השיחה בשער. להפעלה: false
+let PORT_DEAD = true;
 function portBroken(RM, st, dt) {
   const state = RM.state ? RM.state() : 'out';
   st.load = state === 'entering' || (inPort(RM) && !(RM.R() && RM.R().people.get('yaakov'))) ? (st.load || 0) + dt : 0;
-  if (st.load > 8 || (state === 'out' && RM.err && RM.err())) PORT_DEAD = true;
+  // שגיאה שנוספה מאז שהשלב התחיל (לא שגיאה ישנה של מבנה אחר)
+  const err = RM.err ? RM.err() : null;
+  if (st.err0 === undefined) st.err0 = err;
+  if (st.load > 8 || (state === 'out' && err && err !== st.err0)) PORT_DEAD = true;
   return PORT_DEAD;
 }
 // m18.s2 — היעד הוא הדלת, והשלב נגמר כשנכנסים בהליכה
 const toPort = {
-  enter(M, s, st, E) { st.port = !!portRooms(E); },
+  enter(M, s, st, E) { const RM = portRooms(E); st.port = !!RM; st.err0 = RM && RM.err ? RM.err() : null; },
   tick(M, s, st, E, dt) {
     const RM = st.port && portRooms(E);
     if (!RM || portBroken(RM, st, dt)) return undefined;
@@ -667,6 +711,7 @@ function portScene(E, M, s, st, RM) {
   cs.scale.setScalar(0.8);
   R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
   st.P = { R, meshes: [book, cs], papers: [book] };
+  if (R.removeAction) R.removeAction('sign'); // אין "לחתום ביומן" כשההוכחות בדרך
   const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
   return createSeq(E, M, [
     {
@@ -691,7 +736,7 @@ function portScene(E, M, s, st, RM) {
 }
 // התיק ביד של יוסף — ומשם (m18.s4) אל הרכב ואל אלון
 function portReceive(E, M, s, st, R) {
-  if (st.received) return;
+  if (st.received || st.ending) return; // עצירה באמצע לא "מוסרת" את התיק
   st.received = true;
   const cur = REAL.rt(E), ho = s.handoff || {};
   const pr = REAL.spawnProp(cur, (ho.prop && ho.prop.kind) || 'briefcase', ho.prop || {});
@@ -702,7 +747,9 @@ function portReceive(E, M, s, st, R) {
   E.notify(ho.label || 'קיבלת את ההוכחות', { kind: 'ok' });
 }
 function portEnd(E, st) {
+  st.ending = true;
   if (st.seq) st.seq.stop();
+  st.ending = false;
   const P = st.P;
   if (!P) return;
   st.P = null;
@@ -724,8 +771,10 @@ function gateTalk(E, M, s, st) {
 }
 const atPort = {
   enter(M, s, st, E) {
-    st.port = !!portRooms(E);
+    const RM = portRooms(E);
+    st.port = !!RM;
     if (!st.port) return;
+    st.err0 = RM.err ? RM.err() : null;
     st.req = undefined; st.who = null; st.phase = 'port';
     // בלי התיק שבידי הדמות שבחוץ — הוא יגיע במשרד
     const cur = REAL.cur();
@@ -735,6 +784,7 @@ const atPort = {
     if (!st.port) return undefined;
     const RM = portRooms(E);
     if (!RM || (!st.seq && portBroken(RM, st, dt))) { portEnd(E, st); gateTalk(E, M, s, st); return 'wait'; }
+    if (st.seq && !inPort(RM)) { if (st.received) return 'done'; portEnd(E, st); st.seq = null; E.stepChanged(M); return 'wait'; }
     if (st.seq) return st.seq.tick(dt) ? 'done' : 'wait';
     const R = inPort(RM) && RM.R();
     if (R && R.room() === 'office' && R.people.get('yaakov') && !R.locked) st.seq = portScene(E, M, s, st, RM);
