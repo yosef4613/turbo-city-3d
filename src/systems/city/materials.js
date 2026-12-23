@@ -3,15 +3,19 @@
 // המדים המשותפים (U) מתעדכנים פעם בפריים מ-index.js: לילה, אחוז חלונות דולקים, צבעי השמיים להשתקפות.
 import * as THREE from 'three';
 import { LAMPS_GLSL } from './lamps.js';
+// (r4-gfx-streets) הקרקע וחזיתות החנויות (K.STORE, K.AWNING) — street/
+import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STORE_FRAG, STORE_END } from './street/shader.js';
+import { groundTex } from './street/ground_tex.js';
+import { buildGoodsTex } from './street/goods_tex.js';
 
 // סוגי המשטחים (aPar.x)
 export const K = {
   PLAIN: 0, PUNCHED: 1, RIBBON: 2, CURTAIN: 3, SHOP: 4, METAL: 5, TILES: 6, VILLA: 7, CONTAINER: 8,
-  LAMP: 9, ROOF: 10, GLASS: 11, GLOW: 12, LOUVER: 13, STORE: 14,
+  LAMP: 9, ROOF: 10, GLASS: 11, GLOW: 12, LOUVER: 13, STORE: 14, AWNING: 15,
   // ground
   ASPHALT: 20, PAVERS: 21, CURB: 22, GRASS: 23, STONE: 24, CONCRETE: 25, DIRT: 26, KERB: 27, DECK: 28,
   // סבב 4: הסימונים (קווים, מעברי חצייה, כיסויים) — באותה רשת של הקרקע; הצבע מהקודקוד כמו שהוא, חלק יותר
-  MARK: 29,
+  MARK: 29, // aPar.w: 0 קו · 1 גומת עץ · 2 פס מישושי · 3 הנמכת מדרכה (street/marks.js)
 };
 
 export const U = {
@@ -33,6 +37,9 @@ export const U = {
   // סבב 6: מתגי "זול" (מילוי פיקסלים על GPU משולב) — x רעש (vnoise/fbm2 → קבוע), y השתקפות השמיים המזויפת בזכוכית,
   // z חדרים בחלונות (interior mapping), w אור הפנסים על הקירות. ענף לפי uniform — בלי וריאנט שיידר. city.setCheap()
   uCheap: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // (r4-gfx-streets) מרקמי הקרקע, הסחורה בחלונות הראווה, ופנסי הרכב של השחקן: uHead = (x, z, y, עוצמה), uHeadDir = (כיוון x, z)
+  uGndTex: { value: null }, uGoodsTex: { value: null },
+  uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector4(0, -1, 0, 0) },
 };
 
 const COMMON = /* glsl */`
@@ -349,39 +356,8 @@ else if (fKind == 13.0) {
   base *= 0.8 + 0.2 * l;
   rough = 0.5; metal = 0.4;
 }
-// חזית חנות בקומת הקרקע (aPar.x = 4 מסומן על החלק התחתון — כאן: ex >= 10 → ויטרינה)
-if (fKind == 14.0) {
-  // ויטרינה: זכוכית גדולה 0.45–3.3 מ' עם מסגרת כהה וקורה
-  float m = bmask(vec2(fu, f.y), vec2(0.06, 0.45), vec2(0.94, 3.25), vec2(aa.x, aa.y * flH));
-  if (ex > 0.5) {
-    // קשת אבן (העיר העתיקה): פתח עם ראש חצי עגול
-    float xm = (fu - 0.5) * 4.5;
-    float inArch = (abs(xm) < 1.55 && f.y < 2.35) || length(vec2(xm, f.y - 2.35)) < 1.55 ? 1.0 : 0.0;
-    float ring = (abs(xm) < 1.85 && f.y < 2.35) || length(vec2(xm, f.y - 2.35)) < 1.85 ? 1.0 : 0.0;
-    base = mix(base, base * 1.15 + 0.04, (ring - inArch) * (1.0 - far));
-    m = inArch * step(0.08, f.y);
-  }
-  float door = bmask(vec2(fu, f.y), vec2(0.38, 0.0), vec2(0.62, 2.6), vec2(aa.x, aa.y * flH)) * step(0.62, rnd);
-  float fasc = bmask(vec2(0.5, f.y), vec2(0.0, 3.3), vec2(1.0, 4.4), vec2(1e-4, aa.y * flH));
-  base = mix(base, vec3(0.16, 0.17, 0.18), (1.0 - m) * 0.0);
-  base = mix(base, base * 0.55 + vec3(0.03), fasc * step(ex, 0.5));
-  m = max(m, door);
-  // מוצגים בפנים: מדפים כהים בגובה שונה ועמוד באמצע
-  float shelf = (1.0 - smoothstep(0.0, 0.03, abs(fract(fu * 3.0 + rnd) - 0.5) - 0.32)) * step(f.y, 1.2 + rnd * 1.2);
-  float midM = 1.0 - smoothstep(0.0, 0.02, abs(fu - 0.5) - 0.012);
-  float lm = m * (1.0 - 0.65 * shelf) * (1.0 - midM);
-  base = mix(base, vec3(0.12), m * midM * (1.0 - far));
-  glass = mix(m * (1.0 - midM), 0.7, far);
-  lit = mix(lm, 0.55, far) * (0.35 + 0.4 * step(0.25, rnd)) * step(0.12, rnd);
-  // סבב 4: בלילה חלק מהחנויות סגורות — תריס גלילה ממתכת (לא ויטרינה מוארת שטוחה)
-  float shut = step(rnd, 0.12 + 0.33 * uNight) * m;
-  float ribS = 0.78 + 0.22 * step(0.4, fract(f.y * 7.0));
-  base = mix(base, vec3(0.50, 0.52, 0.53) * mix(ribS, 0.9, far), shut);
-  glass *= 1.0 - shut; lit *= 1.0 - shut;
-  litCol = mix(vec3(1.0, 0.8, 0.55), vec3(0.85, 0.92, 1.0), step(0.6, rnd));
-  glassTint = vec3(0.12, 0.13, 0.13);
-  rough = 0.7;
-}
+// חזית חנות בקומת הקרקע וסוכך (street/shader.js)
+${STORE_FRAG}
 // בסיס/יסודות מתחת לקומת הקרקע (בשיפוע): בלי חלונות
 if (f.y < 0.0 && fKind > 0.5 && fKind < 15.0 && fKind != 6.0 && fKind != 9.0 && fKind != 12.0) { glass = 0.0; lit = 0.0; base *= 0.72; }
 if (fKind == 9.0) {
@@ -519,6 +495,7 @@ emis += dark * (roomDay * 0.03 + vec3(0.25, 0.4, 0.8) * tv * 0.35 * (1.0 - drape
 emis += roomDay * glass * 0.16 * (1.0 - uNight) * (1.0 - 0.35 * float(tower));
 // קירות בלילה: אור סביבה ליילי עדין (שמיים + זוהר העיר) — לא שחור
 emis += base * (1.0 - glass) * uNight * (vec3(0.030, 0.036, 0.055) + vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
+${STORE_END}
 diffuseColor.rgb = base;
 float cGlass = glass; float cJit = jit;
 `;
@@ -535,7 +512,7 @@ function patchFacade(mat) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = COMMON + LAMPS_GLSL + sh.fragmentShader
+    sh.fragmentShader = COMMON + LAMPS_GLSL + 'uniform highp sampler2DArray uGoodsTex;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE_FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
@@ -552,113 +529,34 @@ function patchFacade(mat) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-3';
+  mat.customProgramCacheKey = () => 'tc3d-facade-4';
   return mat;
 }
 
-// ---------- הקרקע: אספלט, מדרכות, אבני שפה, דשא ----------
-const GROUND_FRAG = /* glsl */`
-float fKind = floor(vPar.x + 0.5);
-float ex = vPar.w;
-vec3 base = diffuseColor.rgb;
-float rough = 0.92;
-vec2 wp = vWPos.xz;
-if (fKind == 20.0 || fKind == 28.0) {
-  float n = fbm2(wp * 0.15);
-  float g = h21(floor(wp * 9.0));
-  float patchv = smoothstep(0.62, 0.66, vnoise(wp * 0.035 + seedOff));
-  base *= 0.86 + 0.2 * n + 0.07 * (g - 0.5);
-  base = mix(base, base * 0.78, patchv * 0.6);
-  // פסי צמיגים כהים לאורך הנתיב (u = רוחב יחסי)
-  float tr = smoothstep(0.18, 0.0, abs(fract(vFac.y / 3.5) - 0.28)) + smoothstep(0.18, 0.0, abs(fract(vFac.y / 3.5) - 0.72));
-  base *= 1.0 - 0.07 * tr * (1.0 - smoothstep(0.5, 2.0, fwidth(vFac.y)));
-  rough = 0.9;
-}
-else if (fKind == 21.0) {
-  // מרצפות 40×40
-  vec2 t = wp / 0.4; vec2 ft = fract(t);
-  vec2 aa = fwidth(t) + 1e-4;
-  float j = bmask(ft, vec2(0.04), vec2(0.96), aa);
-  float tv = h21(floor(t));
-  base *= mix(0.78, 0.94 + 0.1 * tv, mix(j, 0.85, smoothstep(0.3, 0.9, aa.x)));
-  base *= 0.92 + 0.12 * fbm2(wp * 0.3);
-  rough = 0.85;
-}
-else if (fKind == 22.0) {
-  // אבן שפה: צבועה (אדום-לבן / כחול-לבן) לפי ex
-  if (ex > 0.5) {
-    float s = step(0.5, fract(vFac.x / 1.0));
-    vec3 pc = ex > 1.5 ? vec3(0.08, 0.24, 0.62) : vec3(0.62, 0.08, 0.07);
-    base = mix(vec3(0.86, 0.86, 0.84), pc, s);
-  }
-  base *= 0.92 + 0.1 * vnoise(wp * 2.0);
-  rough = 0.8;
-}
-else if (fKind == 23.0) {
-  float n = fbm2(wp * 0.25);
-  base *= 0.8 + 0.35 * n;
-  rough = 0.95;
-}
-else if (fKind == 24.0) {
-  // אבן משתלבת / אבן ירושלמית מסותתת (סמטאות, כיכרות)
-  vec2 t = wp / vec2(0.9, 0.6); t.x += floor(t.y) * 0.5; vec2 ft = fract(t);
-  vec2 aa = fwidth(t) + 1e-4;
-  float j = bmask(ft, vec2(0.05), vec2(0.95), aa);
-  float tv = h21(floor(t));
-  base *= mix(0.72, 0.9 + 0.18 * tv, mix(j, 0.85, smoothstep(0.3, 0.9, aa.x)));
-  rough = 0.82;
-}
-else if (fKind == 25.0) {
-  base *= 0.88 + 0.16 * fbm2(wp * 0.5 + vWPos.y);
-  rough = 0.85;
-}
-else if (fKind == 26.0) {
-  base *= 0.8 + 0.3 * fbm2(wp * 0.3);
-  rough = 1.0;
-}
-else if (fKind == 27.0) {
-  float s = step(0.5, fract(vFac.x / 3.0));
-  base = mix(vec3(0.85, 0.85, 0.83), vec3(0.75, 0.1, 0.08), s);
-  rough = 0.6;
-}
-else if (fKind == 29.0) {
-  // סימונים (היו חומר נפרד, חספוס 0.65): הצבע מהקודקוד בלי רעש
-  rough = 0.65;
-}
-diffuseColor.rgb = base;
-`;
-
-// שלוליות האור של הפנסים על הקרקע: albedo × אור הפנס × לילה; כביש רטוב — מחזיר יותר (וקצת ברק בלי albedo)
-const GROUND_LAMP = /* glsl */`
-if (uNight > 0.004) {
-  vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-  vec3 lamp = lampLight(vWPos, lNw) * uNight;
-  // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
-  vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.32;
-  totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.9 * uWet) + 0.025 * uWet);
-}
-`;
-
+// ---------- הקרקע: אספלט, מדרכות, אבני שפה, דשא — street/shader.js ----------
 function patchGround(mat, key) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = COMMON + LAMPS_GLSL + 'const vec2 seedOff = vec2(3.1, 7.7);\n' + sh.fragmentShader
+    sh.fragmentShader = COMMON + LAMPS_GLSL + STREET_UNIFORMS + STREAK_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= rough / 0.9;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP)
+      .replace('#include <opaque_fragment>', GROUND_OUT);
   };
   mat.customProgramCacheKey = () => 'tc3d-' + key;
   return mat;
 }
 
 export function makeMaterials() {
+  U.uGndTex.value = groundTex();
+  if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
   const facade = patchFacade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
   facade.name = 'city-facade';
   // הכבישים "מנצחים" את השטח (polygonOffset שלילי). סבב 4: הקרקע, הריצוף שמתחת (base) והסימונים (marks) — רשת אחת
   // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
   // לכביש ולשטחים, הסימונים 1.2–1.6 ס"מ מעל המשטח (בעומק ההפוך/הלוגריתמי polygonOffset ממילא כמעט לא עוזר)
-  const ground = patchGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-1');
+  const ground = patchGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-2');
   ground.name = 'city-ground';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
   return { facade, ground };
