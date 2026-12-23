@@ -5,6 +5,8 @@
 // ceilingLamp — h הוא גובה התקרה, והגוף תלוי ממנה באורך opt.drop; hob — h הוא גובה המשטח שעליו יושבות הכיריים.
 import * as THREE from 'three';
 import { K } from './geom.js';
+import { S } from './inside.js';
+import { seforim, plant as plantProp, rug as rugProp, landscape } from './props.js';
 
 // פלטה חמה וטבעית (כמו במודל המקורי)
 const C = {
@@ -127,35 +129,27 @@ function front(B, x0, x1, y0, y1, zb, c, k, handle, hc, ft = 0.019) {
 // מיטה: מסגרת עץ על רגליים, מזרן, שמיכת פוך לבנה, שמיכה מקופלת בצבע בד, כריות, ראש מיטה מרופד בתעלות
 function bed(B, w, d, h, o) {
   h = Math.max(h, 0.8);
-  const fab = o.color ?? C.fabric, wood = o.wood ?? C.oak, head = o.head ?? shade(fab, 0.93);
-  const hbT = 0.09, z0 = -d / 2 + hbT, z1 = d / 2, fl = z1 - z0, fz = (z0 + z1) / 2;
-  const legH = 0.1, fTop = legH + 0.22, mTop = fTop + 0.2;
+  const fab = o.color ?? C.fabric, wood = o.wood ?? C.oak, head = o.head ?? shade(fab, 0.93), acc = o.accent ?? C.rose;
+  const hbT = 0.09, z0 = -d / 2 + hbT, z1 = d / 2, fl = z1 - z0, fz = (z0 + z1) / 2, legH = 0.1, fTop = legH + 0.2, mTop = fTop + 0.24;
   for (const sx of [-1, 1]) for (const sz of [z0 + 0.09, z1 - 0.09]) fbox(B, 0.06, legH, 0.06, sx * (w / 2 - 0.09), 0, sz, shade(wood, 0.8), K.wood, S_TB);
-  fbox(B, w, fTop - legH, fl, 0, legH, fz, wood, K.wood, S_BN);                                   // מסגרת
-  fbox(B, w - 0.07, 0.22, fl - 0.05, 0, fTop - 0.02, fz - 0.015, C.linen, K.fabric, S_BN);       // מזרן
-  const zD0 = z0 + 0.62;
-  fbox(B, w + 0.02, mTop + 0.035 - (fTop - 0.07), z1 + 0.03 - zD0, 0, fTop - 0.07, (zD0 + z1 + 0.03) / 2, C.white, K.fabric, S_B); // פוך
-  fbox(B, w + 0.03, 0.05, 0.2, 0, mTop + 0.02, zD0 + 0.1, 0xf8f5f0, K.fabric, S_B);              // קיפול הפוך
-  fbox(B, w + 0.05, 0.15, 0.46, 0, mTop - 0.075, z1 + 0.045 - 0.23, fab, K.fabric, S_B);      // שמיכה מקופלת (נשפכת מעט על הצדדים)
-  fbox(B, w + 0.052, 0.025, 0.06, 0, mTop + 0.05, z1 - 0.12, shade(fab, 0.9), K.fabric, S_B);   // קו הקיפול
-  // כריות
-  const n = w >= 1.2 ? 2 : 1, pw = Math.min(0.64, (w - 0.16) / n - 0.04), pz = z0 + 0.27;
+  fbox(B, w, fTop - legH, fl, 0, legH, fz, wood, K.wood, S_BN);                                    // מסגרת
+  B.soft(w - 0.05, 0.26, fl - 0.04, 0, fTop - 0.02, fz - 0.01, C.linen, K.fabric, 0.05, 0, { nz: true, flatB: true }); // מזרן
+  const zD0 = z0 + 0.6;
+  B.soft(w + 0.05, mTop + 0.045 - (fTop - 0.1), z1 + 0.035 - zD0, 0, fTop - 0.1, (zD0 + z1 + 0.035) / 2, o.duvet ?? C.white, K.fabric, 0.07, 0.03, { flatB: true }); // פוך תפוח
+  B.soft(w + 0.055, 0.075, 0.24, 0, mTop + 0.005, zD0 + 0.12, shade(acc, 1.06), K.fabric, 0.03, 0, { flatB: true }); // קיפול הפוך
+  B.soft(w + 0.075, 0.2, 0.5, 0, mTop - 0.135, z1 + 0.045 - 0.25, acc, K.fabric, 0.04, 0.012, { flatB: true }); // שמיכה בקצה
+  // כריות: שתי שכבות נשענות, וכרית נוי
+  const n = w >= 1.2 ? 2 : 1, pw = Math.min(0.66, (w - 0.14) / n - 0.03);
   for (let i = 0; i < n; i++) {
-    const px = n === 1 ? 0 : (i - 0.5) * (pw + 0.05);
-    fbox(B, pw, 0.1, 0.38, px, mTop - 0.005, pz, 0xf7f4ef, K.fabric, S_B);
-    fbox(B, pw - 0.08, 0.04, 0.3, px, mTop + 0.09, pz, 0xf7f4ef, K.fabric, S_B);
+    const px = n === 1 ? 0 : (i - 0.5) * (pw + 0.04);
+    tiltX(B, px, mTop + 0.02, z0 + 0.13, -0.5); B.soft(pw, 0.38, 0.13, 0, 0, 0, shade(acc, 1.12), K.fabric, 0.055); B.pop();
+    B.soft(pw - 0.02, 0.12, 0.4, px, mTop - 0.005, z0 + 0.36, 0xf9f7f2, K.fabric, 0.05, 0.03, { flatB: true });
   }
-  // כרית נוי מוטה (ורוד עתיק / זית)
-  tiltX(B, 0, mTop + 0.02, pz + 0.24, -0.35);
-  fbox(B, Math.min(0.5, w * 0.35), 0.36, 0.11, 0, 0, 0, o.accent ?? C.rose, K.fabric, S_B);
-  B.pop();
-  // ראש מיטה: גב עץ + תעלות מרופדות
-  fbox(B, w, h - 0.08, 0.04, 0, 0.08, -d / 2 + 0.02, wood, K.wood, S_BN);
+  if (w >= 1.2) { tiltX(B, 0, mTop + 0.06, z0 + 0.58, -0.55); B.soft(0.4, 0.28, 0.1, 0, 0, 0, o.accent2 ?? shade(acc, 0.7), K.fabric, 0.045); B.pop(); }
+  // ראש מיטה: גב עץ ותעלות מרופדות
+  fbox(B, w + 0.04, h - 0.08, 0.04, 0, 0.08, -d / 2 + 0.02, wood, K.wood, S_BN);
   const np = Math.max(3, Math.round((w - 0.08) / 0.27)), cw = (w - 0.08) / np;
-  for (let i = 0; i < np; i++) {
-    const cx = -w / 2 + 0.04 + (i + 0.5) * cw;
-    fbox(B, cw - 0.012, h - 0.04 - 0.28, 0.05, cx, 0.28, -d / 2 + 0.065, head, K.fabric, S_BN);
-  }
+  for (let i = 0; i < np; i++) B.soft(cw - 0.006, h - 0.04 - 0.28, 0.06, -w / 2 + 0.04 + (i + 0.5) * cw, 0.28, -d / 2 + 0.068, head, K.fabric, 0.022, 0, { nz: true, flatB: true });
 }
 
 // ארון בגדים: גוף, 2–3 דלתות גבוהות + שורת דלתות עליונה, קווי רווח כהים, ידיות פליז ארוכות, בסיס כהה
@@ -177,37 +171,34 @@ function wardrobe(B, w, d, h, o) {
 
 // ספה / כורסה: רגלי עץ, בסיס, ידיות, משענת, n כריות מושב + n כריות גב מוטות, כריות נוי
 function sofa(B, w, d, h, o, n) {
-  const fab = o.color ?? C.fabric, legH = 0.08, baseTop = 0.34, seatTop = 0.47;
-  const armW = n === 1 ? Math.min(0.15, w * 0.17) : Math.min(0.18, w * 0.09), armH = n === 1 ? 0.6 : 0.62;
-  const backT = 0.18, inner = w - 2 * armW, zIn = -d / 2 + backT;
+  const fab = o.color ?? C.fabric, legH = 0.09, baseTop = 0.3, seatTop = 0.47, sk = o.leather ? S.leather : K.fabric;
+  const armW = n === 1 ? Math.min(0.17, w * 0.19) : Math.min(0.2, w * 0.1), armH = n === 1 ? 0.6 : 0.62;
+  const backT = 0.2, inner = w - 2 * armW, zIn = -d / 2 + backT;
   const leg = shade(o.wood ?? C.oak2, 0.72);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl(0.022, legH, sx * (w / 2 - 0.07), legH / 2, sz * (d / 2 - 0.07), leg, K.wood, 8, false, 0.016);
-  // משענת לכל הרוחב (מאחור), ידיות לפניה, בסיס ביניהן
-  fbox(B, w, h - 0.06 - legH, backT, 0, legH, -d / 2 + backT / 2, fab, K.fabric, S_B);
-  for (const s of [-1, 1]) {
-    fbox(B, armW, armH - legH, d - backT, s * (w / 2 - armW / 2), legH, zIn + (d - backT) / 2, fab, K.fabric, { bottom: true, nz: true });
-    fbox(B, armW + 0.008, 0.035, d - backT + 0.008, s * (w / 2 - armW / 2), armH - 0.01, zIn + (d - backT) / 2, shade(fab, 1.03), K.fabric, { bottom: true, nz: true });
-  }
-  fbox(B, inner, baseTop - legH, d - backT, 0, legH, zIn + (d - backT) / 2, shade(fab, 0.95), K.fabric, { bottom: true, nz: true, px: true, nx: true });
-  // כריות
-  const cw = inner / n, sd = d - backT + 0.015, bh = h - 0.03 - seatTop, t = -0.2;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl(0.02, legH, sx * (w / 2 - 0.08), legH / 2, sz * (d / 2 - 0.08), leg, K.wood, 8, false, 0.03);
+  B.soft(w - 0.03, h - 0.08 - legH, backT, 0, legH, -d / 2 + backT / 2, fab, sk, 0.06);           // משענת
+  for (const s of [-1, 1]) B.soft(armW, armH - legH, d - 0.02, s * (w / 2 - armW / 2), legH, 0, fab, sk, 0.06); // ידיות
+  fbox(B, inner, baseTop - legH, d - backT - 0.03, 0, legH, zIn + (d - backT) / 2, shade(fab, 0.86), sk, { bottom: true, nz: true, px: true, nx: true });
+  const cw = inner / n, sd = d - backT + 0.01, bh = h - 0.02 - seatTop, t = -0.2;
   for (let i = 0; i < n; i++) {
     const cx = -inner / 2 + (i + 0.5) * cw;
-    fbox(B, cw - 0.012, seatTop - 0.02 - baseTop, sd, cx, baseTop, zIn + sd / 2, fab, K.fabric, { bottom: true, nz: true });
-    fbox(B, cw - 0.06, 0.02, sd - 0.06, cx, seatTop - 0.02, zIn + sd / 2, fab, K.fabric, S_B);
-    tiltX(B, cx, seatTop - 0.02, zIn + Math.sin(-t) * bh, t);
-    fbox(B, cw - 0.012, bh, 0.17, 0, 0, 0.085, shade(fab, 1.02), K.fabric, S_BN);
+    B.soft(cw - 0.012, seatTop - baseTop, sd, cx, baseTop, zIn + sd / 2, shade(fab, 1.04), sk, 0.045, 0.025, { nz: true, flatB: true });
+    tiltX(B, cx, seatTop - 0.01, zIn + Math.sin(-t) * bh, t);
+    B.soft(cw - 0.014, bh, 0.19, 0, 0, 0.085, shade(fab, 1.08), sk, 0.06, 0, { nz: true });
     B.pop();
   }
   // כריות נוי בפינות
   if (o.cushions !== false) {
-    const acc = [o.accent ?? C.olive, o.accent2 ?? C.rose];
+    const acc = [o.accent ?? C.olive, o.accent2 ?? C.rose, o.accent ?? C.olive];
     for (let s = 0; s < (n === 1 ? 1 : 2); s++) {
-      const sx = n === 1 ? 0 : (s ? 1 : -1) * (inner / 2 - 0.27);
-      tiltX(B, sx, seatTop, zIn + 0.27, -0.3);
-      fbox(B, 0.42, 0.4, 0.12, 0, 0, 0, acc[s], K.fabric, S_B, s ? -0.12 : 0.12);
+      const sx = n === 1 ? 0 : (s ? 1 : -1) * (inner / 2 - 0.24);
+      tiltX(B, sx, seatTop + 0.015, zIn + 0.29, -0.35);
+      B.soft(0.42, 0.4, 0.14, 0, 0, 0, acc[s], K.fabric, 0.06);
+      if (n > 1) { const q = s ? -1 : 1; B.soft(0.34, 0.32, 0.12, q * 0.3, 0, 0.05, acc[s + 1], K.fabric, 0.05); }
       B.pop();
     }
+    // שמיכה סרוגה על הידית
+    if (n > 1) { fbox(B, armW + 0.03, 0.02, 0.4, w / 2 - armW / 2, armH + 0.002, 0.1, shade(acc[0], 1.15), K.fabric, S_B); fbox(B, 0.014, 0.3, 0.4, w / 2 + 0.008, armH - 0.29, 0.1, shade(acc[0], 1.1), K.fabric, S_B); }
   }
 }
 
@@ -223,7 +214,7 @@ function chair(B, w, d, h, o) {
   fbox(B, w, 0.035, d, 0, sy - 0.035, 0, wood, K.wood, S_B);
   fbox(B, w - 2 * lt - 0.024, 0.1, 0.022, 0, h - 0.13, -d / 2 + lt / 2 + 0.01, wood, K.wood);
   fbox(B, w - 2 * lt - 0.024, 0.05, 0.02, 0, h - 0.3, -d / 2 + lt / 2 + 0.01, wood, K.wood);
-  if (o.color != null) fbox(B, w - 0.04, 0.03, d - 0.08, 0, sy, 0.015, o.color, K.fabric, S_B);
+  if (o.color != null) B.soft(w - 0.04, 0.05, d - 0.07, 0, sy - 0.005, 0.015, o.color, K.fabric, 0.02, 0.008, { flatB: true });
 }
 
 // שולחן: פלטה + 4 רגליים + סרגלים; h<0.6 → שולחן קפה עם מדף תחתון; opt.round — פלטה עגולה על רגל מרכזית
@@ -288,51 +279,9 @@ function officechair(B, w, d, h, o) {
   }
 }
 
-// מדפי ספרים: דפנות, מדפים, גב כהה, ושורות ספרים בגוונים רגועים (קבוצות, ערימות שוכבות, אגרטל)
+// ארון ספרים (props.seforim): מדפים מלאים בספרי קודש, מעל ארון תחתון
 function bookcase(B, w, d, h, o) {
-  const wood = o.wood ?? C.oak, t = 0.022, pl = 0.07, t0 = B.tris;
-  for (const s of [-1, 1]) fbox(B, t, h, d, s * (w / 2 - t / 2), 0, 0, wood, K.wood, S_BN);
-  fbox(B, w - 2 * t, t, d, 0, h - t, 0, wood, K.wood, S_NLR);
-  fbox(B, w - 2 * t, pl, 0.018, 0, 0, d / 2 - 0.025, shade(wood, 0.85), K.wood, { bottom: true, px: true, nx: true, top: true });
-  fbox(B, w - 2 * t, t, d, 0, pl, 0, wood, K.wood, { ...S_NLR, bottom: true });
-  zquad(B, -w / 2 + t, w / 2 - t, pl + t, h - t, -d / 2 + 0.004, shade(wood, 0.72), K.wood);
-  const nS = Math.max(2, Math.round((h - 0.1) / 0.37)), sp = (h - t - pl - t) / nS;
-  for (let i = 1; i < nS; i++) fbox(B, w - 2 * t, t, d - 0.01, 0, pl + t + i * sp - t, 0.005, wood, K.wood, S_NLR);
-  // ספרים
-  const R = rng(o.seed ?? Math.round(w * 97 + h * 31 + d * 7));
-  const pal = [0xa5aa91, 0xc5aba1, 0xd7cbb8, 0x8c907f, 0xb7a68a, 0x6f7a72, 0xe8e2d8, 0x9e8a78, 0x7d8a8f, 0xc9b79a, 0x5f6660];
-  const budget = 395 - (B.tris - t0), per = budget / nS;
-  const xL = -w / 2 + t + 0.012, xR = w / 2 - t - 0.012, zf = d / 2 - 0.02;
-  for (let s = 0; s < nS; s++) {
-    const yb = pl + t + s * sp, ch = sp - t, s0 = B.tris;
-    let x = xL + R() * 0.05;
-    while (x < xR - 0.05 && B.tris - s0 < per - 10) {
-      const r = R();
-      if (r < 0.14 && xR - x > 0.26) {            // ערימה שוכבת
-        const k = 2 + Math.floor(R() * 3), bw = 0.18 + R() * 0.06; let y = yb;
-        for (let j = 0; j < k; j++) {
-          const bt = 0.025 + R() * 0.02, ww = bw - R() * 0.03;
-          fbox(B, ww, bt, d * 0.7, x + bw / 2 + (R() - 0.5) * 0.01, y, zf - d * 0.35, pal[Math.floor(R() * pal.length)], K.plain, S_BN);
-          y += bt;
-        }
-        x += bw + 0.03 + R() * 0.04;
-      } else if (r < 0.24) {                        // רווח, לפעמים אגרטל קטן
-        const gw = 0.08 + R() * 0.12;
-        if (R() < 0.5 && gw > 0.12) B.cyl(0.035, Math.min(ch * 0.55, 0.16), x + gw / 2, yb + Math.min(ch * 0.55, 0.16) / 2, 0, R() < 0.5 ? C.white : C.olive, K.lacquer, 8, true, 0.025);
-        x += gw;
-      } else {                                      // קבוצת ספרים עומדים, מיושרים לחזית
-        const k = 4 + Math.floor(R() * 6), bd = d * (0.62 + R() * 0.2);
-        const hs = [], ts = [];
-        for (let j = 0; j < k; j++) { hs.push(ch * (0.62 + R() * 0.26)); ts.push(0.02 + R() * 0.025); }
-        for (let j = 0; j < k && x + ts[j] < xR && B.tris - s0 < per - 8; j++) {
-          const skip = { bottom: true, nz: true, nx: j > 0 && hs[j - 1] >= hs[j], px: j < k - 1 && hs[j + 1] >= hs[j] && x + ts[j] + ts[j + 1] < xR && B.tris - s0 + 8 < per - 8 };
-          fbox(B, ts[j], hs[j], bd, x + ts[j] / 2, yb, zf - bd / 2, pal[Math.floor(R() * pal.length)], K.plain, skip);
-          x += ts[j];
-        }
-        x += 0.02 + R() * 0.06;
-      }
-    }
-  }
+  seforim(B, w, d, h, { wood: o.wood ?? C.oak, metal: o.handle ?? C.brass, seed: o.seed ?? Math.round(w * 97 + h * 31 + d * 7), glass: !!o.glass, light: !!o.light, t: o.t ?? 3 });
 }
 
 // ───────────────────────────── מטבח ─────────────────────────────
@@ -340,7 +289,7 @@ function bookcase(B, w, d, h, o) {
 // קטע מטבח: גוף, בסיס כהה שקוע, דלתות כל ~0.6 מ' עם ידיות, משטח אבן; opt.sink / opt.hob — מיקום לאורך X;
 // opt.upper — ארונות עליונים (1.45–2.2, עומק 0.35) עם פס תאורה מתחתם וקולט אדים מעל הכיריים
 function kitchenRun(B, w, d, h, o) {
-  const fc = o.front ?? o.color ?? C.sand, top = o.top ?? C.stone, hc = o.handle ?? C.brass;
+  const fc = o.front ?? o.color ?? C.sand, top = o.top ?? C.stone, tk = o.topK ?? K.marble, hc = o.handle ?? C.brass;
   const kick = 0.1, ct = 0.03, ft = 0.019, z0 = -d / 2, zb = d / 2 - 0.02 - ft, yT = h - ct;
   fbox(B, w, kick, 0.02, 0, 0, zb - 0.06, C.dark, K.plain, S_TB);
   carcass(B, -w / 2, w / 2, kick, yT, z0, zb, fc, K.lacquer, { nz: true, top: true, bottom: true });
@@ -358,10 +307,10 @@ function kitchenRun(B, w, d, h, o) {
   if (o.sink != null) {
     const sw = Math.min(0.55, w - 0.14), sx = clamp(o.sink, -w / 2 + sw / 2 + 0.05, w / 2 - sw / 2 - 0.05);
     const hz0 = z0 + 0.13, hz1 = Math.min(hz0 + 0.4, zF - 0.06), ax = sx - sw / 2, bx = sx + sw / 2;
-    if (ax > -w / 2 + 0.001) fbox(B, ax + w / 2, ct, d, (ax - w / 2) / 2, yT, 0, top, K.marble, S_BN);
-    if (bx < w / 2 - 0.001) fbox(B, w / 2 - bx, ct, d, (bx + w / 2) / 2, yT, 0, top, K.marble, S_BN);
-    fbox(B, sw, ct, hz0 - z0, sx, yT, (z0 + hz0) / 2, top, K.marble, { bottom: true, nz: true, px: true, nx: true });
-    fbox(B, sw, ct, zF - hz1, sx, yT, (hz1 + zF) / 2, top, K.marble, { bottom: true, px: true, nx: true });
+    if (ax > -w / 2 + 0.001) fbox(B, ax + w / 2, ct, d, (ax - w / 2) / 2, yT, 0, top, tk, S_BN);
+    if (bx < w / 2 - 0.001) fbox(B, w / 2 - bx, ct, d, (bx + w / 2) / 2, yT, 0, top, tk, S_BN);
+    fbox(B, sw, ct, hz0 - z0, sx, yT, (z0 + hz0) / 2, top, tk, { bottom: true, nz: true, px: true, nx: true });
+    fbox(B, sw, ct, zF - hz1, sx, yT, (hz1 + zF) / 2, top, tk, { bottom: true, px: true, nx: true });
     const rt = [[ax, hz0], [bx, hz0], [bx, hz1], [ax, hz1]], rb = [[ax + 0.012, hz0 + 0.012], [bx - 0.012, hz0 + 0.012], [bx - 0.012, hz1 - 0.012], [ax + 0.012, hz1 - 0.012]];
     basin(B, rt, rb, yT, yT - 0.19, C.steel, K.metal, shade(C.steel, 0.9));
     B.flat(circle(0.035, 8, sx, (hz0 + hz1) / 2 + 0.06), yT - 0.189, 0x5a5d5b, K.metal, true);
@@ -372,7 +321,7 @@ function kitchenRun(B, w, d, h, o) {
     B.rod([sx, ty, fz], [sx, ty, fz + 0.2], 0.013, tap);
     B.rod([sx, ty + 0.013, fz + 0.2], [sx, ty - 0.06, fz + 0.2], 0.012, tap);
     B.rod([sx + 0.025, h + 0.06, fz], [sx + 0.09, h + 0.1, fz], 0.006, tap);
-  } else fbox(B, w, ct, d, 0, yT, 0, top, K.marble, S_BN);
+  } else fbox(B, w, ct, d, 0, yT, 0, top, tk, S_BN);
   if (hasHob) hob(B, 0.58, 0.5, h, {}, hx, -0.01);
   // ארונות עליונים
   if (o.upper) {
@@ -493,17 +442,17 @@ function vanity(B, w, d, h, o) {
   const mw = Math.min(w - 0.1, 0.8), my0 = h + 0.33, my1 = Math.min(my0 + 0.8, 2.15);
   fbox(B, mw + 0.03, my1 - my0 + 0.03, 0.018, 0, my0 - 0.015, -d / 2 + 0.009, o.frame ?? C.brass, K.metal, S_N);
   zquad(B, -mw / 2, mw / 2, my0, my1, -d / 2 + 0.0185, 0xc3cac9, K.metal);   // גב כסוף מאחורי הזכוכית
-  fbox(B, mw, my1 - my0, 0.006, 0, my0, -d / 2 + 0.021, 0xc6d0d0, K.glass, S_N);
+  fbox(B, mw, my1 - my0, 0.004, 0, my0, -d / 2 + 0.021, 0xc4d2d8, S.mirror, S_N);
 }
 
 // מקלחת פינתית: מגש, 2 קירות זכוכית (חזית חלקית + צד) עם פרופילים כהים, ראש גשם וברז מערבל על הקיר האחורי
 function shower(B, w, d, h, o) {
-  const c = C.white, gl = 0xd3dcda, fr = o.frame ?? C.dark, tt = 0.045, gy = h - tt;
+  const c = C.white, fr = o.frame ?? C.dark, tt = 0.045, gy = h - tt;
   fbox(B, w, tt, d, 0, 0, 0, c, K.lacquer, S_BN);
   yquad(B, -0.06, 0.06, -d / 2 + 0.1, -d / 2 + 0.13, tt + 0.0006, 0x8a8d8b, K.metal);
   const zfr = d / 2 - 0.02, xs = w / 2 - 0.02, fw = Math.min(w * 0.55, w - 0.5);
-  fbox(B, fw, gy - 0.01, 0.008, xs - fw / 2, tt, zfr, gl, K.glass, S_B);                        // חזית
-  fbox(B, 0.008, gy - 0.01, d - 0.02, xs, tt, -0.01, gl, K.glass, S_BN);                          // צד
+  B.pane(fw, gy - 0.01, xs - fw / 2, tt + gy / 2, zfr, 0.12, 0.22);                                // חזית
+  B.at(xs, 0, -0.01, Math.PI / 2); B.pane(d - 0.02, gy - 0.01, 0, tt + gy / 2, 0, 0.12, 0.22); B.pop(); // צד
   fbox(B, 0.022, gy, 0.022, xs, tt, zfr, fr, K.metal, S_B);                                       // עמוד פינה
   fbox(B, 0.018, gy, 0.018, xs - fw, tt, zfr, fr, K.metal, S_B);
   fbox(B, 0.018, gy, 0.018, xs, tt, -d / 2 + 0.009, fr, K.metal, { bottom: true, nz: true });
@@ -540,74 +489,19 @@ function bathtub(B, w, d, h, o) {
 
 // צמח בעציץ: עציץ קרמיקה, אדמה, וגושי עלווה (שני קונוסים לכל גוש) — עץ קטן אם h>1.0, שיח אחרת
 function plant(B, w, d, h, o) {
-  const R0 = Math.min(w, d) / 2, pr = clamp(R0 * 0.62, 0.1, 0.26), ph = clamp(h * 0.3, 0.18, 0.45);
-  const pot = o.pot ?? C.cream, soil = 0x5a4a3b;
-  B.cyl(pr * 0.78, ph, 0, ph / 2, 0, pot, K.lacquer, 12, false, pr);
-  B.flat(circle(pr, 12), ph, pot, K.lacquer, true, [circle(pr - 0.012, 12)]);
-  basin(B, circle(pr - 0.012, 12), circle(pr - 0.02, 12), ph, ph - 0.035, shade(pot, 0.8), K.lacquer, soil);
-  const R = rng(o.seed ?? Math.round(h * 113 + w * 17));
-  const greens = [0x6b7a52, 0x7d8a5f, 0x5e6b48, 0x8a9468, 0x72805a];
-  const stem = 0x6a5e48;
-  const blob = (x, y, z, r, hh, col) => {
-    B.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((R() - 0.5) * 0.5, R() * 6.28, (R() - 0.5) * 0.5)).setPosition(x, y, z));
-    B.cyl(r * 0.25, hh * 0.45, 0, -hh * 0.225, 0, col, K.leaf, 8, false, r);
-    B.cyl(r, hh * 0.55, 0, hh * 0.275, 0, col, K.leaf, 8, false, r * 0.12);
-    B.pop();
-  };
-  const top = h, fy = ph - 0.03;
-  if (h > 1.0) {   // עץ קטן: גזע + כתר
-    const cr = clamp(Math.max(R0, h * 0.2), 0.24, 0.45), cy = top - cr * 0.9;
-    B.rod([0, fy, 0], [0.02, cy, 0.01], 0.018, stem, K.wood, 5);
-    B.rod([0.015, cy - cr * 0.9, 0.01], [-cr * 0.45, cy - cr * 0.2, 0.05], 0.011, stem, K.wood, 5);
-    const nb = 9;
-    for (let i = 0; i < nb; i++) {
-      const a = (i / nb) * 6.28 + R() * 0.5, rr = i === 0 ? 0 : cr * (0.4 + R() * 0.25);
-      const y = cy + (i === 0 ? cr * 0.2 : (R() - 0.5) * cr * 0.9);
-      blob(Math.cos(a) * rr, y, Math.sin(a) * rr, cr * (0.55 + R() * 0.2), cr * (0.9 + R() * 0.4), greens[i % greens.length]);
-    }
-  } else {         // שיח עלים רחבים
-    const cr = clamp(R0 * 0.9, 0.15, 0.4), nb = 8;
-    for (let i = 0; i < nb; i++) {
-      const a = (i / nb) * 6.28 + R() * 0.6, rr = i < 2 ? cr * 0.15 : cr * (0.4 + R() * 0.3);
-      const hh = (top - ph) * (0.55 + R() * 0.35);
-      blob(Math.cos(a) * rr, ph + hh * 0.5, Math.sin(a) * rr, cr * (0.32 + R() * 0.15), hh, greens[i % greens.length]);
-    }
-  }
+  const seed = o.seed ?? Math.round(h * 113 + w * 17);
+  plantProp(B, h, clamp(Math.min(w, d) / 2 * 1.15, 0.2, 0.42), { pot: o.pot ?? C.cream, seed, kind: o.kind ?? seed });
 }
 
-// תמונה מופשטת: מסגרת (4 פסים), קנבס שקוע ו-2–3 מלבני צבע חמים. מרכז בגובה opt.y (1.5), h = גובה התמונה
+// תמונת נוף במסגרת (props.landscape). מרכז בגובה opt.y (1.5), h = גובה התמונה
 function art(B, w, d, h, o) {
-  const cy = o.y ?? 1.5, y0 = cy - h / 2, y1 = cy + h / 2, f = clamp(Math.min(w, h) * 0.04, 0.018, 0.04);
-  const fr = o.frame ?? C.oak2, fk = K.wood;
-  fbox(B, w, f, d, 0, y1 - f, 0, fr, fk, S_N);
-  fbox(B, w, f, d, 0, y0, 0, fr, fk, S_N);
-  fbox(B, f, h - 2 * f, d, -w / 2 + f / 2, y0 + f, 0, fr, fk, { nz: true, top: true, bottom: true });
-  fbox(B, f, h - 2 * f, d, w / 2 - f / 2, y0 + f, 0, fr, fk, { nz: true, top: true, bottom: true });
-  const zc = d / 2 - 0.008, ix0 = -w / 2 + f, ix1 = w / 2 - f, iy0 = y0 + f, iy1 = y1 - f;
-  zquad(B, ix0, ix1, iy0, iy1, zc, o.paper ?? 0xf0ebe1);
-  const R = rng(o.seed ?? Math.round(w * 41 + h * 13));
-  const warm = [0xc4805e, 0xd6b27a, 0xc5aba1, 0x9c6b52, 0xb59a7a, 0xa5aa91];
-  const m = Math.min(ix1 - ix0, iy1 - iy0) * 0.13, W = ix1 - ix0 - 2 * m, H = iy1 - iy0 - 2 * m;
-  const L = ix0 + m, Bt = iy0 + m, s = Math.floor(R() * warm.length);
-  // מלבן גדול, פס צר גבוה, ריבוע קטן חופף
-  const r1 = [L, L + W * (0.5 + R() * 0.15), Bt, Bt + H * (0.45 + R() * 0.2)];
-  const xs = L + W * (0.62 + R() * 0.12), r2 = [xs, Math.min(xs + W * 0.16, L + W), Bt + H * 0.15, Bt + H];
-  const r3 = [L + W * (0.25 + R() * 0.15), 0, Bt + H * (0.5 + R() * 0.15), 0];
-  r3[1] = r3[0] + W * 0.28; r3[3] = Math.min(r3[2] + W * 0.28, Bt + H);
-  zquad(B, r1[0], r1[1], r1[2], r1[3], zc + 0.0012, warm[s % warm.length]);
-  zquad(B, r2[0], r2[1], r2[2], r2[3], zc + 0.0012, warm[(s + 1) % warm.length]);
-  if ((o.shapes ?? 3) > 2) zquad(B, r3[0], r3[1], r3[2], r3[3], zc + 0.0024, warm[(s + 2) % warm.length]);
+  B.at(0, o.y ?? 1.5, -d / 2, 0);
+  landscape(B, w, h, o.frame ?? C.oak2, o.seed ?? Math.round(w * 41 + h * 13));
+  B.pop();
 }
 
 // שטיח: בסיס דק בצבע שוליים, שדה פנימי בהיר ושני פסים דקים
-function rug(B, w, d, h, o) {
-  const c = o.color ?? C.fabric, th = Math.min(h, 0.03);
-  fbox(B, w, th, d, 0, 0, 0, shade(c, 0.86), K.fabric, S_B);
-  const b = Math.min(0.12, Math.min(w, d) * 0.08);
-  yquad(B, -w / 2 + b, w / 2 - b, -d / 2 + b, d / 2 - b, th + 0.0006, shade(c, 1.06), K.fabric);
-  const s = b * 0.45;
-  for (const [x0, x1, z0, z1] of [[-w / 2 + s, w / 2 - s, -d / 2 + s, -d / 2 + s + 0.012], [-w / 2 + s, w / 2 - s, d / 2 - s - 0.012, d / 2 - s]]) yquad(B, x0, x1, z0, z1, th + 0.0006, shade(c, 1.0), K.fabric);
-}
+function rug(B, w, d, h, o) { rugProp(B, w, d, o.color ?? C.fabric, { t: o.t ?? 3, kids: !!o.kids }); }
 
 // גוף תאורה תלוי: רוזטה בתקרה (h = גובה התקרה), כבל, אהיל קוני (kind lamp) ודיסק מפזר זוהר מתחת
 function ceilingLamp(B, w, d, h, o) {

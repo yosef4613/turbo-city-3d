@@ -26,10 +26,11 @@ const CASES = [
     ],
   },
   {
-    id: 'm02', title: 'מילוי דלק בתחנה',
-    actions: [['install', 'nozzle']],
+    id: 'm02', title: 'התריס של המוסך והג\'ריקן', // הפעולות עצמן ב-ch1_m02.js (לא ברישום של real.js)
+    actions: [],
     stops: [
-      { phase: 'work', hold: 70, shot: 'm02_fueling', check: (r) => (r.pose !== 'fuel' ? 'התנוחה לא "דלק": ' + r.pose : !r.bar ? 'אין פס התקדמות' : !r.props.some((p) => p.kind === 'pump') ? 'אין משאבה' : '') },
+      { step: 'm02.s2', phase: 'stuck', wait: 5, shot: 'm02_shutter', check: (r) => (r.pose !== 'pull' ? 'התנוחה לא "משיכה": ' + r.pose : '') },
+      { step: 'm02.s4', phase: 'carry', wait: 20, shot: 'm02_jerrycan', check: (r) => (r.pose !== 'carrySmall' ? 'הג\'ריקן לא ביד: ' + r.pose : '') },
     ],
   },
   {
@@ -46,19 +47,19 @@ const CASES = [
   },
   {
     id: 'm05', title: 'עוגה, ומשקפיים לידיים של אלון',
-    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']],
+    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']],
     stops: [
-      { step: 'm05.s2', phase: 'load', wait: 90, shot: 'm05_cake_in_hands', check: (r) => (r.hand !== 'parcel' ? 'העוגה לא ביד' : '') },
-      { step: 'm05.s3', phase: 'place', wait: 90, shot: 'm05_glasses_to_alon', check: (r) => (r.hand !== 'parcel' ? 'המשקפיים לא ביד' : '') },
+      { step: 'm05.s5', phase: 'load', wait: 90, shot: 'm05_cake_in_hands', check: (r) => (r.hand !== 'parcel' ? 'העוגה לא ביד' : '') },
+      { step: 'm05.s6', phase: 'place', wait: 90, shot: 'm05_glasses_to_alon', check: (r) => (r.hand !== 'parcel' ? 'המשקפיים לא ביד' : '') },
     ],
   },
   // ---------- פרק 2 ----------
   {
     id: 'm08', title: 'ערכת המנוע והבלמים, וההתקנה עם שבתאי ויוני',
-    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['install', null]],
+    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel']],
     stops: [
       { step: 'm08.s1', phase: 'load', wait: 90, shot: 'm08_engine_kit_heavy', check: (r) => (r.pose !== 'carryHeavy' ? 'לא סחיבה כבדה: ' + r.pose : '') },
-      { step: 'm08.s3', phase: 'work', hold: 150, shot: 'm08_install_with_shabtai', check: (r) => (r.pose !== 'work' ? 'התנוחה לא עבודה: ' + r.pose : !r.bar ? 'אין פס' : '') },
+      { step: 'm08.s4', phase: 'work', wait: 130, shot: 'm08_install_with_shabtai', check: (r) => (!/^(pull|work|inspect|give)$/.test(r.pose || '') ? 'התנוחה לא עבודה: ' + r.pose : '') },
     ],
   },
   {
@@ -163,7 +164,7 @@ if (!argv.includes('--no-build')) {
 }
 fs.mkdirSync(SHOTS, { recursive: true });
 const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 try {

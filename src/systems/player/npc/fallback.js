@@ -45,6 +45,7 @@ export default function createFallback() {
     point: () => false,
     companion: () => null,
     lookOf: () => null,
+    stage: () => null,
     converse(id, lines) {
       if (cur) end(true);
       if (id === null || id === undefined) return null;

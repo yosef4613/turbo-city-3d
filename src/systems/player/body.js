@@ -167,6 +167,7 @@ export function createBody(char) {
     reset() { feet.reset(); inertia.reset(); lastKey = ''; prevSp = S.speed; acc = 0; },
     say(text, sec) { speech.say(text, sec); },
     hush() { speech.stop(); },
+    blend(sec) { inertia.start(sec); }, // מעבר רך כשהתנוחה מתחלפת
     gesture(kind, sec) { if (!kind) { gKind = null; return true; } if (!isGesture(kind)) return false; if (kind === gShow && !gKind) gU = 0; gKind = kind; gUntil = Math.max(0.2, +sec || 1.5); return true; },
     phoneK: () => phk,
     talkK: () => tk,

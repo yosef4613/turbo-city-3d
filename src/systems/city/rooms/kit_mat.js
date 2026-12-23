@@ -120,10 +120,18 @@ uniform vec3 uLamp; uniform vec3 uSun; uniform float uHor;
 varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; varying vec2 vGK;
 float rh(float n) { return fract(sin(n * 91.7) * 43758.5); }
 vec3 outdoors(vec3 d) {
-  float e = d.y + uHor, t = clamp(e * 1.7, 0.0, 1.0), a = atan(d.x, -d.z);
+  float sea = step(5.0, uHor), e = d.y + uHor - 10.0 * sea, t = clamp(e * 1.7, 0.0, 1.0), a = atan(d.x, -d.z); // horizon: 10 ומעלה — החלון פונה לים (בלי בניינים)
   vec3 day = mix(vec3(0.86, 0.93, 0.97), vec3(0.33, 0.60, 0.92), pow(t, 0.7)), night = mix(vec3(0.085, 0.10, 0.17), vec3(0.012, 0.018, 0.045), t);
   float cl = sin(a * 5.0 + 1.3) * sin(a * 11.0 + e * 9.0) * smoothstep(0.12, 0.35, e) * (1.0 - smoothstep(0.4, 0.75, e));
   vec3 c = mix(night, day + max(cl, 0.0) * 0.35, uDay);
+  if (sea > 0.5) {
+    if (e < 0.0) {
+      vec2 p = d.xz / max(-e, 0.015); float far = clamp(-e * 2.2, 0.0, 1.0), wv = sin(p.y * 2.3 + sin(p.x * 0.9) * 1.7 + uTimeR * 0.5) * sin(p.x * 1.7 - uTimeR * 0.35);
+      vec3 w = mix(vec3(0.62, 0.80, 0.88), vec3(0.08, 0.40, 0.52), sqrt(far)) + smoothstep(0.55, 1.0, wv) * 0.13 * smoothstep(0.05, 0.3, far);
+      c = mix(mix(vec3(0.05, 0.07, 0.12), vec3(0.012, 0.03, 0.055), far) + smoothstep(0.8, 1.0, wv) * 0.03, w, uDay);
+    } else c = mix(c, mix(vec3(0.09, 0.10, 0.16), vec3(0.93, 0.95, 0.96), uDay), exp(-e * 14.0) * 0.6);
+    return c * mix(0.9, 1.32, uDay);
+  }
   float hill = 0.045 + 0.03 * sin(a * 3.0) + 0.016 * sin(a * 7.3 + 1.0);
   if (e < hill) c = mix(vec3(0.035, 0.045, 0.075), vec3(0.62, 0.76, 0.82), uDay);
   for (int i = 0; i < 2; i++) {
@@ -152,7 +160,7 @@ const FB = /* glsl */`
   if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
     vec3 o = outdoors(V);
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
-    diffuseColor.rgb = (o + gl * uDay * step(kd, 1.5)) * 0.62;
+    diffuseColor.rgb = (o + gl * uDay * step(kd, 1.5)) * 0.72;
   } else {
     vec2 luv = (vLoc.xz + nn.xz * 0.24 - uLRect.xy) * uLRect.zw;
     vec4 L = texture(uLight, luv);

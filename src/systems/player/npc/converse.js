@@ -197,7 +197,7 @@ export function createDirector(host) {
     cur.voice = vid || null;
     // הקול יכול להתחיל כבר בתוך say (התור ריק) — audio:voice-start נשלח לפני שידענו את המזהה
     const early = cur.voice && recentStart.get(cur.voice);
-    cur.sub = { name: host.nameOf(who) + (/בטלפון/.test(String(line.note || '')) ? ' (בטלפון)' : ''), text };
+    cur.sub = { name: (line.name || host.nameOf(who)) + (/בטלפון/.test(String(line.note || '')) ? ' (בטלפון)' : ''), text };
     // הכתובית — כשהקול מתחיל (onVoiceStart); בלי קול — מיד
     if (!cur.voice) { showSub(cur.dur); if (npcTalks) host.say(n, text, cur.dur); else if (who === 'yosef' && !remote && Y.speak) Y.speak(text, cur.dur); }
     else if (early) markStarted(early);

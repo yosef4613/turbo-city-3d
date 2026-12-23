@@ -10,7 +10,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const ease = (t) => t * t * (3 - 2 * t);
 
-export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take'];
+export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take',
+  // ערכת הפעולות (missions/actions/kit.js). 'talk' — body.js (ידיים מדברות)
+  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'talk'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.94, z: -0.34 },
@@ -21,9 +23,12 @@ export const HOLD = {
   work: { x: 0.13, y: 0.98, z: -0.5 },
   connect: { x: 0.04, y: 1.04, z: -0.5 },
   take: { x: 0, y: 1.07, z: -0.5 },
+  drag: { x: 0.26, y: 0.84, z: -0.2 }, // קצה הכבל ביד ימין, לצד הגוף
+  plug: { x: 0.1, y: 0.98, z: -0.56 },
+  turn: { x: 0.1, y: 0.94, z: -0.56 }, // מפתח ברגים
 };
 // קצב הכניסה של התנוחה (1/שנ'): הרמת חפץ — מתכופפים ומרימים, לא "קופצים" אליו
-export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8 };
+export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2 };
 const LIFT = { carry: 0.62, carryHeavy: 0.55, carrySmall: 0.25 };
 // ברירת מחדל למידות החפץ: חצי רוחב, גובה, חצי עומק (מ')
 export const DEF_BOX = { hw: 0.2, h: 0.24, hd: 0.15 };
@@ -48,10 +53,21 @@ function side(p, K, e, b, elb, low) {
   fingers(p, K, e, 0.42, 0.25, 0);
 }
 
+// יד אחת במקום פשוט (ערכת הפעולות): הכף קדימה ופנימה, והאצבעות מכופפות לפי הפעולה
+const CURL = { lift: 0.35, rummage: 0.4, reach: 0.8, drag: 0.85, plug: 0.75, turn: 0.85, peek: 0.2, crouch: 0.35 };
+let curl = 0.5, palmDown = 0;
+function hand(p, K, w, x, y, z, k) {
+  const e = w * k, sx = K.sx;
+  putHand(p, K, e, x, y, z, 0.2 * sx);
+  aimHand(p, K, e, -0.12 * sx, -0.25, -0.96, -sx * (1 - palmDown), -palmDown - 0.1, 0);
+  fingers(p, K, e, curl, 0.4, 0);
+}
+
 // p — התנוחה של הפריים (אחרי עמידה/הליכה) · kind — שם התנוחה · k — משקל · t — זמן (לתנועה מחזורית) · box — מידות החפץ
 export function actionPose(p, kind, k, t, box) {
   k = clamp(k, 0, 1);
   if (!kind || k <= 0.001) return p;
+  curl = CURL[kind] ?? 0.5; palmDown = kind === 'crouch' || kind === 'peek' || kind === 'rummage' ? 0.9 : 0;
   const b = box || DEF_BOX, e = ease(k), mid = Math.sin(Math.PI * k); // mid — שיא תנועת הגוף באמצע הכניסה/היציאה
   switch (kind) {
     case 'carry': // ארגז מול הבטן, בשתי ידיים
@@ -123,6 +139,47 @@ export function actionPose(p, kind, k, t, box) {
     case 'phone': phonePose(p, e, t); break;
     case 'connect': gesturePose(p, 'connect', e, t); break;
     case 'take': gesturePose(p, 'take', e, 0.4); break; // מושיט שתי ידיים לקבל — כל עוד הפעולה נמשכת
+    case 'lift': // מתכופפים עמוק, שתי הידיים מתחת לחפץ שעל הרצפה
+      p.hy -= 0.36 * k; p.hp += 0.5 * k; p.sp += 0.22 * k; p.cp += 0.14 * k; p.hdp += 0.12 * k;
+      hand(p, KL, 1, -0.2, 0.26, -0.56, k); hand(p, KR, 1, 0.2, 0.26, -0.56, k);
+      break;
+    case 'rummage': { // מחטטים בשתי ידיים בתוך מגירה / ארגז, הראש עוקב
+      const a = Math.sin(t * 5.2), b = Math.sin(t * 5.2 + 2.1);
+      p.hy -= 0.14 * k; p.hp += 0.36 * k; p.sp += 0.16 * k; p.cp += 0.08 * k; p.hdp += 0.22 * k; p.hdy += 0.16 * Math.sin(t * 2.3) * k;
+      hand(p, KL, 1, -0.16 + b * 0.05, 0.72 + a * 0.05, -0.56 - b * 0.05, k);
+      hand(p, KR, 1, 0.16 + a * 0.05, 0.72 + b * 0.05, -0.56 - a * 0.05, k);
+      break;
+    }
+    case 'reach': // תופסים ידית ומושכים: משקל הגוף אחורה
+      hand(p, KR, 1, 0.16, 1.04, -0.52 + 0.05 * Math.sin(t * 3), k);
+      hand(p, KL, 1, -0.1, 1.0, -0.44 + 0.05 * Math.sin(t * 3), k);
+      p.hp -= 0.05 * k; p.sp += (0.05 + 0.05 * Math.sin(t * 3)) * k; p.hy -= 0.05 * k; p.hdp += 0.12 * k;
+      break;
+    case 'drag': // מושכים כבל: היד לצד הגוף, הגוף נוטה קצת קדימה
+      hand(p, KR, 1, 0.26, 0.9, -0.18, k);
+      p.elbR = lerp(p.elbR, 0.3, k); p.sp += 0.1 * k; p.hdp -= 0.04 * k;
+      break;
+    case 'plug': { // תוקעים תקע: דוחפים ומסובבים קצת
+      const a = Math.sin(t * 6) * 0.025;
+      hand(p, KR, 1, 0.1, 1.0, -0.58 + a, k); hand(p, KL, 1, -0.12, 0.98, -0.52 - a, k);
+      p.hp += 0.14 * k; p.sp += 0.1 * k; p.hdp += 0.2 * k;
+      break;
+    }
+    case 'turn': { // מהדקים: יד ימין מסובבת את המפתח במעגל, שמאל מחזיקה
+      const a = t * 5;
+      hand(p, KR, 1, 0.1 + Math.cos(a) * 0.08, 0.98 + Math.sin(a) * 0.08, -0.56, k);
+      hand(p, KL, 1, -0.18, 0.92, -0.5, k);
+      p.hp += 0.16 * k; p.sp += 0.12 * k; p.sr += 0.04 * Math.cos(a) * k; p.hdp += 0.24 * k;
+      break;
+    }
+    case 'peek': // צמודים לפינה: הברכיים כפופות, הגוף נשען הצידה והראש מציץ
+      p.hy -= 0.12 * k; p.hp += 0.14 * k; p.sr -= 0.2 * k; p.cr -= 0.1 * k; p.hdr += 0.12 * k; p.hdy -= 0.1 * k + 0.05 * Math.sin(t * 0.9) * k;
+      hand(p, KL, 1, -0.2, 1.22, -0.36, k); hand(p, KR, 1, 0.14, 1.1, -0.38, k);
+      break;
+    case 'crouch': // כפופים מאחורי מחסה, ידיים על הברכיים, הראש למעלה ומביט
+      p.hy -= 0.42 * k; p.hp += 0.62 * k; p.sp += 0.14 * k; p.cp += 0.06 * k; p.hdp -= 0.6 * k; p.hdy += 0.28 * Math.sin(t * 0.9) * k;
+      hand(p, KL, 1, -0.15, 0.5, -0.44, k); hand(p, KR, 1, 0.15, 0.5, -0.44, k);
+      break;
     default:
       break;
   }

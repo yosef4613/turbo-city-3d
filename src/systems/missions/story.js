@@ -56,8 +56,6 @@ export function normalizeDef(def) {
   d.kind = d.kind || 'custom';
   d.start = { after: [], delay: 0, ...(d.start || {}) };
   d.steps = (d.steps || []).map(normalizeStep);
-  // זמני (מכונה 65) עד שהמנוע של 68 תומך ב-outro: השיחה של הסוף היא שלב אחרון
-  if (d.outro && d.outro.lines && !d.steps.some((s) => s.id === d.id + '.out')) d.steps.push(normalizeStep({ id: d.id + '.out', type: 'talk', hint: d.title, kind: d.outro.kind || 'scene', scene: d.outro.scene, lines: d.outro.lines, ckpt: false }, d.steps.length));
   d.reward = d.reward || {};
   d.done = d.done || [];
   return d;
@@ -89,6 +87,13 @@ export async function loadStory(data) {
     const g = await data.json('story/missions_growth.json');
     for (const m of (g && g.missions) || []) defs.push(normalizeDef({ ...m, kind: 'growth', chapter: 0, title: m.name }));
   } catch { /* אין קובץ — אין משימות צמיחה */ }
+  // משימות הבית (data/story/missions_home.json, מכונה 60) — אותה צורה
+  try {
+    const g = await data.json('story/missions_home.json');
+    for (const m of (g && g.missions) || []) defs.push(normalizeDef({ ...m, kind: 'home', chapter: 0, title: m.name }));
+  } catch { /* אין קובץ — אין משימות בית */ }
+  const main = order.slice(); // 30 המשימות (פרס סוף הסיפור, מהדורות החדשות)
+  insertSlots(order, defs);
   const lines = new Map();
   const walk = (o) => {
     if (Array.isArray(o)) return o.forEach(walk);
@@ -98,7 +103,31 @@ export async function loadStory(data) {
   };
   walk(defs);
   walk(side);
-  return { chapters: (chapters && chapters.chapters) || [], meta: chapters || {}, defs, order, chars, side, lines };
+  return { chapters: (chapters && chapters.chapters) || [], meta: chapters || {}, defs, order, main, chars, side, lines };
+}
+
+// המוסך והבית הם חלק חובה מהסיפור הראשי (החלטת הבעלים 23.12): start.slot = המשימה שאחריה הן נכנסות לרצף.
+// בלי slot במשימת צמיחה — הנקודות שנקבעו: g2 אחרי m10, g3 אחרי m15, g4 אחרי m20, g5 אחרי m30; בית: h1 אחרי m05, h2 אחרי m19.
+export const GROWTH_SLOTS = { h1: 'm05', g2: 'm10', g3: 'm15', h2: 'm19', g4: 'm20', g5: 'm30' };
+export function insertSlots(order, defs) {
+  const end = new Map(); // slot → המשימה האחרונה שנכנסה אחריו (שתיים באותו מקום — לפי הסדר בקבצים)
+  // home לפני growth: h2 ו-g4 יכולות להיות סמוכות, והבית קודם
+  const extra = defs.filter((d) => d.kind === 'home').concat(defs.filter((d) => d.kind === 'growth'));
+  let left = extra.length;
+  // slot יכול להצביע גם על משימה שנכנסת בעצמה (h1 אחרי g2) — עוברים שוב עד שאין מה להכניס
+  for (let pass = 0; left && pass < 4; pass++) {
+    for (const d of extra) {
+      if (d.seq) continue;
+      const slot = d.start.slot || GROWTH_SLOTS[d.id];
+      const i = slot ? order.indexOf(end.get(slot) || slot) : -1;
+      if (i < 0) continue;
+      order.splice(i + 1, 0, d.id);
+      end.set(slot, d.id);
+      d.seq = true;
+      left--;
+    }
+  }
+  return order;
 }
 
 // צמיחת המוסך (docs/v2/MISSIONS_REAL.md §3): שורה יכולה להיות שונה לפי שלב המוסך — byStage: {"2": {id, char, text}, "4": {...}}.
@@ -130,6 +159,9 @@ export function asGroup(g, kind = 'scene') {
 export function stepPlaces(s) {
   const out = [];
   for (const k of ['poi', 'at', 'pickup', 'dropoff']) if (s[k]) out.push(s[k]);
+  // ערכת הפעולות (actions/kit.js): שני קצות הכבל, מקומות החיפוש, מה שמציצים עליו (דמות — לא מקום)
+  for (const k of ['a', 'b']) if (s[k] && s.type === 'cable') out.push(s[k]);
+  if (Array.isArray(s.spots)) for (const q of s.spots) { const p = q && typeof q === 'object' ? q.at || (Number.isFinite(q.x) ? q : null) : null; if (p) out.push(p); }
   if (s.landAt) out.push(s.landAt);
   if (s.route) out.push(...s.route);
   if (s.target && s.target.route) out.push(...s.target.route);
