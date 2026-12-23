@@ -234,6 +234,8 @@
       return out;
     },
     ambUnload(opts) {
+      // r4-inside-kit: בלי העמוד הזמני — הדלת האמיתית של המיון
+      const erDoor = () => { const RM = A('city').rooms && A('city').rooms(), d = RM && RM.door('hospital', 'er'); return d ? { position: { x: d.wx, z: d.wz } } : null; };
       opts = opts || {};
       const M = A('missions'), P = A('player'), S = scene();
       const a = M.active();
@@ -247,7 +249,7 @@
       let d0 = null;
       for (let k = 0; k < 200 && M.active() && M.active().stepId === step0; k++) {
         T().step(6);
-        const st = S.getObjectByName('amb-stretcher'), sg = S.getObjectByName('amb-sign');
+        const st = S.getObjectByName('amb-stretcher'), sg = S.getObjectByName('amb-sign') || erDoor();
         if (st && st.visible && sg) {
           const d = Math.hypot(st.position.x - sg.position.x, st.position.z - sg.position.z);
           if (d0 == null) d0 = d;

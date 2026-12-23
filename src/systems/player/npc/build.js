@@ -49,7 +49,8 @@ function normLook(look = {}) {
 export function buildNpc(lookIn = {}, opts = {}) {
   const L = normLook(lookIn);
   const lodsWanted = opts.lods || [0, 1];
-  const geos = lodsWanted.map((lod) => buildGeometry(L, QUALITY[lod]));
+  // opts.geos — הרשתות כבר נבנו (ב-Worker של הפנים: core/interior_jobs.js 'npc.geo' → buildNpcGeometry)
+  const geos = opts.geos || lodsWanted.map((lod) => buildGeometry(L, QUALITY[lod]));
 
   // שלד: 18 העצמות של יוסף + לסת ועפעפיים (ילדים של הראש)
   const bones = {};
@@ -146,6 +147,11 @@ function sharedMaterials() {
 }
 
 // ---------- הרשת ----------
+// רק הרשתות (קוד טהור, רץ גם ב-Worker): [{geometry, triangles, pivots, headTop}] לכל רמת פירוט
+export function buildNpcGeometry(lookIn = {}, lods = [0, 1]) {
+  const L = normLook(lookIn);
+  return lods.map((lod) => buildGeometry(L, QUALITY[lod]));
+}
 function buildGeometry(L, q) {
   const O = L.outfit, top = O.top;
   const acc = L.accessories;
