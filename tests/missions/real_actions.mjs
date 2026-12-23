@@ -67,7 +67,15 @@ const CASES = [
     stops: [{ step: 'm09.s2', wait: 120, shot: 'm09_gideon_offer', check: (r) => (has(r.held, 'parcel') ? '' : 'המעטפה לא ביד של גדעון') }],
   },
   // ---------- פרק 3 ----------
-  { id: 'm11', title: 'היומן בארכיון', actions: [['inspect', 'paper']], stops: [{ phase: 'look', wait: 110, shot: 'm11_logbook', check: (r) => (r.pose ? '' : 'אין תנוחת בדיקה') }] },
+  {
+    id: 'm11', title: 'החיפוש בארכיון: מגירות, היומן, חידת המפה וספר המבקרים',
+    actions: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
+    stops: [
+      { step: 'm11.s2', phase: 'open', wait: 100, shot: 'm11_drawer', check: () => '' },
+      { step: 'm11.s2', phase: 'carry', wait: 30, shot: 'm11_carry_logbook', check: (r) => (/^carry/.test(r.pose || '') ? '' : 'היומן לא ביד: ' + r.pose) },
+      { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
+    ],
+  },
   {
     id: 'm12', title: 'טבעת האבן מול השבשבת, הסלע, נחום, והחלודה במזח',
     actions: [['inspect', 'stone_rose'], ['inspect', 'iron_plate']],
@@ -80,7 +88,14 @@ const CASES = [
   },
   { id: 'm13', title: 'הרכב הנטוש: כרטיס ופתק על המושב', actions: [['inspect', 'card_note']], stops: [{ phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
   { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'mini_scope', wait: 20, shot: 'm14_scope', check: (r) => (r.pose === 'look' ? '' : 'לא מסתכל בקנה: ' + r.pose) }] },
-  { id: 'm15', title: 'הרמזים על שולחן העבודה', actions: [['inspect', 'clues']], stops: [{ phase: 'look', wait: 110, shot: 'm15_clues_table', check: () => '' }] },
+  {
+    id: 'm15', title: 'שלושה רמזים, השרטוט, ומפת הנמל',
+    actions: [['place', 'rose'], ['place', 'note'], ['place', 'plate'], ['inspect', 'blueprint'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
+    stops: [
+      { step: 'm15.s2', phase: 'seq', wait: 150, shot: 'm15_decode', check: () => '' },
+      { step: 'm15.s2', phase: 'mini_map', wait: 90, shot: 'm15_port_map', check: () => '' },
+    ],
+  },
   // ---------- פרק 4 ----------
   {
     id: 'm16', title: 'קסדה, השומר עם הפנס, המנוף, החותמת, החריץ והשומר שחזר',
