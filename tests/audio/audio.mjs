@@ -29,7 +29,7 @@ const LOADED = !process.env.TC3D_STRICT && os.loadavg()[0] > os.cpus().length;
 const timing = (name, cond, info = '') => (LOADED && !cond ? console.log(`~ ${name} — ${info} (המחשב עמוס: עומס ${os.loadavg()[0].toFixed(1)} על ${os.cpus().length} ליבות — לא נספר)`) : ok(name, cond, info));
 
 (await import('node:fs')).mkdirSync(SHOTS, { recursive: true });
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
