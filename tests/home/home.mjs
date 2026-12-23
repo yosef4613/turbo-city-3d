@@ -90,6 +90,7 @@ try {
   const enter = await page.evaluate(async () => {
     const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
     const h = d.heading + Math.PI; // פנימה; עומדים 0.8 מ' לפני נקודת הדלת, כדי שתהיה חצייה
+    if (T.api('player').vehicle()) { T.api('player').exit(); T.step(60); } // משחק חדש מתחיל ברכב
     T.api('player').teleport(d.x - Math.sin(h) * 0.8, d.z + Math.cos(h) * 0.8, h); T.step(15);
     const near = H.neighbor.nearDoor();
     const pr = JSON.stringify(T.state().ui.prompt || '');
