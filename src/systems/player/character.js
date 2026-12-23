@@ -29,6 +29,7 @@ export function buildCharacter(opts = {}) {
   mesh.name = 'yosef';
   mesh.removeFromParent();
   mesh.add(h.bones.root); // כמו תמיד: העצמות תחת הרשת
+  h.setShade(0); // צל המגע של יוסף — render/contact.js
   return {
     mesh, bones: h.bones, skeleton: h.skeleton, material: h.material, materials: h.materials,
     triangles: h.triangles[0], points: h.points,

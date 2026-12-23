@@ -164,12 +164,10 @@ function hatGeo(g, n, segs, flag = HATF) {
   }
 }
 
-// צל מגע רך: ריבוע (2 משולשים), העיגול והריכוך — בשיידר הפיקסל
-function shadowGeo(g) { const q = 0.3; g.poly(P.SHADOW, S.SHADOW, 0, [[-q, 0.03, q], [q, 0.03, q], [q, 0.03, -q], [-q, 0.03, -q]]); }
+// צל המגע שמתחת לרגליים — render/contact.js (משותף לרכבים ולכל האנשים)
 // רמה 0 (קרוב)
 function nearGeometry() {
   const g = new G();
-  shadowGeo(g);
   // אגן (מכנסיים) וגו (חולצה/מעיל) — הקו ביניהם הוא קו החגורה
   g.loft(P.TORSO, S.PELV, 0, [ring(12, 0.845, 0.148, 0.098, 0.112, 0, 0, 2.4), ring(12, 0.962, 0.163, 0.106, 0.108, 0, 0, 2.3)], { bot: [0, 0.8, 0] });
   g.loft(P.TORSO, S.TOP, 0, [
@@ -265,7 +263,6 @@ function propsGeo(g, near) {
 // רמה 1 (רחוק): אותם חלקים, משבצות ומיקומים — הציור זהה, רק פחות צלעות
 function farGeometry() {
   const g = new G();
-  shadowGeo(g);
   const R = (y, rx, rf, rb, cz = 0, e = 2.3) => ring(6, y, rx, rf, rb, 0, cz, e);
   g.loft(P.TORSO, S.TOP, 0, [R(0.958, 0.168, 0.114, 0.114), R(1.30, 0.182, 0.130, 0.128), R(1.40, 0.170, 0.092, 0.106), R(1.5, 0.056, 0.05, 0.058)]);
   g.loft(P.SKIRT, S.SKIRT, 0, [ring(6, 0, 1, 1, 1, 0, 0, 2.3), ring(6, 1, 1, 1, 1, 0, 0, 2.3)], { ao: 0.92 }); // עם חולצה בפנים — זה האגן (בשיידר)

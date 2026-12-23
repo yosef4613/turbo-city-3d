@@ -77,10 +77,13 @@ const FRAGMENT = /* glsl */`
 		}
 		float tcFogA = 1.0 - exp( - fogDensity * fogDensity * tcFogD * tcFogD * tcHeightK );
 		if ( atmoNight > 0.01 ) {
-			// פיקסל בהיר בהרבה מהערפל = מקור אור: הערפל בולע ממנו פחות (גם בטווח הראייה — עד סמוך לסוף)
-			float tcL = max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) );
-			float tcP = atmoNight * smoothstep( tcEnc ? 0.45 : 0.22, tcEnc ? 0.8 : 0.9, tcL );
-			tcFogA *= 1.0 - 0.72 * tcP;
+			// פיקסל בהיר מהערפל עצמו = מקור אור: הערפל בולע ממנו פחות (גם בטווח הראייה — עד סמוך לסוף). הסף יחסי לבהירות
+			// הערפל: בגשם (ערפל כהה) גם חזית רחוקה שהחלונות הדולקים בה התמצעו לאור עמום בולטת. חם (אדום > כחול) — מוקדם יותר
+			vec3 tcC = tcEnc ? gl_FragColor.rgb : sqrt( max( gl_FragColor.rgb, vec3( 0.0 ) ) );
+			vec3 tcF = tcEnc ? fogColor : sqrt( max( fogColor, vec3( 0.0 ) ) );
+			float tcL = max( tcC.r, max( tcC.g, tcC.b ) ) + clamp( tcC.r - tcC.b, 0.0, 0.3 ) - max( tcF.r, max( tcF.g, tcF.b ) );
+			float tcP = atmoNight * smoothstep( 0.06, 0.32, tcL );
+			tcFogA *= 1.0 - 0.85 * tcP;
 			tcView = mix( tcView, tcView * tcView * tcView, tcP );
 		}
 		float fogFactor = max( tcFogA, tcView );

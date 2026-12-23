@@ -20,7 +20,8 @@ let fails = 0;
 const ok = (name, cond, info) => { console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); if (!cond) fails++; };
 
 // עומק הקורה כמו בציור (bridges.js: bottomAt)
-const D_OF = { beam: 1.2, suspension: 1.2, long: 2.2, approach: 1.6 };
+// golden (הגשר האדום): מתחת לסיפון יש מסבך עד 3.7 מ' (city/island/bridge.js) — תחתית המיתר התחתון ב-3.95
+const D_OF = { beam: 1.2, suspension: 1.2, long: 2.2, approach: 1.6, golden: 3.95 };
 const bottom = (y, wl, D) => y - Math.max(0.45, Math.min(D, y - wl - 0.35));
 
 // ---- 1. פרופיל המרווח של כל גשר ----
@@ -50,7 +51,8 @@ for (const b of bridges) console.log(`   e${b.edge} (${b.type}, שרשרת ${b.c
 
 // ---- 2. נתיבי האוניות והמעבורת ----
 // גובה כלי השיט מעל המים (המודלים ב-traffic/transit.js: מטען — הגשר והמנוף עד ~31 מ', תענוגות ~37 מ', מעבורת ~12.5 מ')
-const SHIP_H = { cargo: 31, cruise: 37, ferry: 12.5 };
+// palm (מתחת לגשר האדום): הגבוה מהשלושה — אוניית המפרץ, 13.85 מ' לפי המודל (ships_q.js) + נדנוד
+const SHIP_H = { cargo: 31, cruise: 37, ferry: 12.5, palm: 14.5 };
 const segX = (a, b, c, d) => {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
   if (Math.abs(den) < 1e-9) return null;
