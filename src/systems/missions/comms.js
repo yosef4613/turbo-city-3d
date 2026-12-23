@@ -4,6 +4,7 @@
 // כל קבוצה שייכת ל"בעלים" (מזהה משימה) — cancel(owner) מוחק את מה שעוד לא הושמע (למשל כשהמשימה נכשלה).
 const LINE_GAP = 0.35; // שניות בין שורות
 const GROUP_GAP = 0.8; // בין קבוצות
+const VOICE_WAIT = 30; // שניות שקול יכול לחכות בתור הקולות לפני שמדלגים על השורה (כמו converse.js)
 const TOAST_GAP = 1.8; // בין התראות
 const TOAST_DEDUPE = 8; // אותה התראה לא חוזרת בתוך…
 const TOAST_MAX = 3; // התראות שממתינות (הישנות נזרקות)
@@ -13,7 +14,8 @@ export const readTime = (text) => Math.max(2.2, 0.8 + String(text || '').length 
 export function createComms(env) {
   // env: { api(id), chars: Map, fast: bool }
   const queue = []; // {owner, kind, line, first, last, group}
-  let cur = null; // {item, voiceId, left, phase:'play'|'gap'}
+  let cur = null; // {item, voiceId, left, started, wait}
+  const starts = new Map(); // voiceId → האורך בפועל (audio:voice-start יכול להגיע בתוך say, לפני שיש לנו מזהה)
   let gapLeft = 0;
   const toasts = [];
   let toastGap = 0;
@@ -60,7 +62,14 @@ export function createComms(env) {
       left = voiceId ? readTime(line.text) * 2 + 4 : readTime(line.text);
     }
     if (env.fast) left = Math.min(left, voiceId ? 0.5 : 0.3);
-    cur = { item, voiceId, left };
+    cur = { item, voiceId, left, started: !voiceId || !!env.fast, wait: 0 };
+    if (voiceId && !cur.started && starts.has(voiceId)) voiceStarted(starts.get(voiceId));
+  }
+  // הקול התחיל: רשת הביטחון נמדדת מעכשיו ולפי האורך האמיתי של ההקלטה (r4-review: m26.17 נמשכת 48 שנ׳ ונקטעה אחרי 14;
+  // ושורה שחיכתה בתור מאחורי דובר אחר "נגמרה" לפני שהתחילה)
+  function voiceStarted(dur) {
+    cur.started = true;
+    cur.left = Math.max(cur.left, (Number(dur) || 0) + 3);
   }
 
   function end() {
@@ -119,6 +128,12 @@ export function createComms(env) {
       if (vid) env.api('audio').stopVoice(vid);
       return true;
     },
+    onVoiceStart(id, dur) {
+      if (!id) return;
+      starts.set(id, dur);
+      if (starts.size > 8) starts.delete(starts.keys().next().value);
+      if (cur && cur.voiceId === id && !cur.started) voiceStarted(dur);
+    },
     onVoiceEnd(id) {
       if (cur && cur.voiceId && cur.voiceId === id) end();
     },
@@ -128,7 +143,7 @@ export function createComms(env) {
     tick(dt) {
       t += dt;
       if (cur) {
-        cur.left -= dt;
+        if (!cur.started) { cur.wait += dt; if (cur.wait >= VOICE_WAIT) cur.left = 0; } else cur.left -= dt;
         if (cur.left <= 0) {
           const vid = cur.voiceId;
           end();
@@ -144,7 +159,7 @@ export function createComms(env) {
       }
       if (recent.size > 40) for (const [k, v] of recent) if (t - v > TOAST_DEDUPE * 2) recent.delete(k);
     },
-    reset() { queue.length = 0; cur = null; toasts.length = 0; groupsDone.clear(); },
+    reset() { queue.length = 0; cur = null; starts.clear(); toasts.length = 0; groupsDone.clear(); },
     charName,
   };
 }
