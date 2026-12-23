@@ -1,5 +1,5 @@
 diff --git a/src/systems/player/character.js b/src/systems/player/character.js
-index 6540710f..2513d615 100644
+index 9f781f8f..d3f91115 100644
 --- a/src/systems/player/character.js
 +++ b/src/systems/player/character.js
 @@ -1,7 +1,7 @@
@@ -26,7 +26,7 @@ index 6540710f..2513d615 100644
    mesh.name = 'yosef';
    mesh.removeFromParent();
 diff --git a/src/systems/player/index.js b/src/systems/player/index.js
-index 2e9e3b79..2eb91eae 100644
+index 13582a63..0eb0aa05 100644
 --- a/src/systems/player/index.js
 +++ b/src/systems/player/index.js
 @@ -6,7 +6,11 @@
@@ -42,26 +42,17 @@ index 2e9e3b79..2eb91eae 100644
  import { createSurface } from './surface.js'; // גובה המשטח שרואים (מדרכה, כביש, רחבה) מעל הגובה הפיזי — שהנעליים לא יהיו קבורות
  import { SEAT, GAIT } from './animator.js';
  import { createBody } from './body.js'; // התנוחה של יוסף: כל המצבים והשכבות (מעברים, נעילת כפות, מבט, דיבור, טלפון)
-@@ -383,7 +387,8 @@ export default function createPlayer() {
+@@ -446,7 +450,8 @@ export default function createPlayer() {
        if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
        pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
        pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
 -      pup.climb = p.climb || 0; pup.visible = p.visible !== false;
-+      pup.climb = p.climb || 0; pup.noShade = !!p.noShade; // למקום יש כתם צל משלו
++      pup.climb = p.climb || 0; pup.noShade = !!p.noShade; if (pup.noShade) contact.k = 0; // למקום יש כתם צל משלו
 +      pup.visible = p.visible !== false;
        return true;
      },
      puppetOn: () => !!pup,
-@@ -570,7 +575,7 @@ export default function createPlayer() {
-       charGroup.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -head));
-       if (key === 'sit') { const v = carNow(vid); fillLook(S, _wp.x, _wp.y - 0.5, _wp.z, v ? v.heading : 0); } else S.lookOn = false;
-     }
--    char.setShade(key === 'foot' ? 1 - smooth(0.05, 0.9, foot.y - (foot.grounded ? foot.y : ground(foot.x, foot.z))) : key === 'sit' ? 0 : liftShade);
-+    char.setShade(pup && pup.noShade ? 0 : key === 'foot' ? 1 - smooth(0.05, 0.9, foot.y - (foot.grounded ? foot.y : ground(foot.x, foot.z))) : key === 'sit' ? 0 : liftShade);
-     const p = body.run(dt);
-     if (act.prop) { placeProp(); const b = p.hy - 0.94; if (state === 'foot' && act.k >= 1) { act.prop.position.y += b; act.prop.position.x += p.hx; } }
-     const ph2 = body.phoneK() > 0.35;
-@@ -612,6 +617,40 @@ export default function createPlayer() {
+@@ -718,6 +723,42 @@ export default function createPlayer() {
      if (onePass) { onePass.envMap = tex; onePass.needsUpdate = true; }
    }
  
@@ -90,6 +81,8 @@ index 2e9e3b79..2eb91eae 100644
 +  }
 +  const wardrobe = createWardrobe(YOSEF, (look) => setLook(look).catch((e) => { ctx.warn('בגדים: ' + (e && e.message)); return false; }));
 +  api.wardrobe = wardrobe.api;
++  // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
++  api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
 +  // הארון בבית: player.openWardrobe() — תפריט של מה שיש לו
 +  let closet = null;
 +  api.openWardrobe = (after) => {
@@ -102,7 +95,7 @@ index 2e9e3b79..2eb91eae 100644
    // ---------- המערכת ----------
    return {
      id: 'player',
-@@ -629,6 +668,7 @@ export default function createPlayer() {
+@@ -735,6 +776,7 @@ export default function createPlayer() {
        ctx.on('vehicle:landed', onLanded);
        ctx.on('audio:voice-start', onVoiceStart);
        ctx.on('audio:voice-end', onVoiceEnd);
@@ -110,7 +103,7 @@ index 2e9e3b79..2eb91eae 100644
        rescue.init(ctx);
        if (ctx.test) {
          // _testHole(r) — בור ברדיוס r סביב יוסף (ברגל), ויוסף נופל לתוכו · _testHole(0) — ביטול
-@@ -845,9 +885,10 @@ export default function createPlayer() {
+@@ -968,9 +1010,10 @@ export default function createPlayer() {
      save() {
        const p = position();
        const v = vid && V().get(vid);
@@ -122,16 +115,3 @@ index 2e9e3b79..2eb91eae 100644
        if (!s || !Number.isFinite(s.x)) return;
        controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
        if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
-diff --git a/src/systems/player/index.js b/src/systems/player/index.js
-index 2eb91eae..b147e33c 100644
---- a/src/systems/player/index.js
-+++ b/src/systems/player/index.js
-@@ -387,7 +387,7 @@ export default function createPlayer() {
-       if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
-       pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
-       pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
--      pup.climb = p.climb || 0; pup.noShade = !!p.noShade; // למקום יש כתם צל משלו
-+      pup.climb = p.climb || 0; pup.noShade = !!p.noShade; if (pup.noShade && char) char.setShade(0); // למקום יש כתם צל משלו
-       pup.visible = p.visible !== false;
-       return true;
-     },

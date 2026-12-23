@@ -60,6 +60,9 @@ buy(id) { const x = W0().items().find((q) => q.id === id), cat = { shirt: 'חו�
   ok('מורידים כובע, והארון נפתח', !off.worn.hat && off.ow, off);
   const st = await page.evaluate(async () => { const H = window.H; H.T.save('wear'); await H.W().wear('shirt-sky'); const mid = H.W().worn().shirt; H.T.load('wear'); for (let i = 0; i < 40 && (H.W().busy() || H.W().worn().shirt !== 'shirt-white'); i++) await new Promise((r) => setTimeout(r, 50)); return { mid, now: H.W().worn() }; });
   ok('שמירה וטעינה', st.mid === 'shirt-sky' && st.now.shirt === 'shirt-white' && st.now.over === 'suit-navy', st);
+  const of = await page.evaluate(async () => { const H = window.H, P = H.A('player'), g0 = H.mesh().geometry.uuid; if (!P.setOutfit) return null; const n0 = P.outfit(), a = P.setOutfit('turbo'), id = P.outfit(); for (let i = 0; i < 80 && H.W().busy(); i++) await new Promise((r) => setTimeout(r, 50)); H.step(2); const g1 = H.mesh().geometry.uuid, b = P.setOutfit('mine'); return { n0, a, id, changed: g0 !== g1, b, back: P.outfit(), over: H.W().worn().over, list: P.outfits().map((o) => o.id) }; });
+  ok('הארון בבית: outfits / outfit / setOutfit מעל אותה מלתחה', of && of.n0 === 'mine' && of.a && of.id === 'turbo' && of.changed && of.b && of.back === 'mine' && of.over === 'suit-navy', of);
+  await wait(() => !window.H.W().busy());
   await shot('99_street', 30);
   ok('אין שגיאות', !errs.length, errs.slice(0, 4));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); } finally { await browser.close(); await server.close(); }
