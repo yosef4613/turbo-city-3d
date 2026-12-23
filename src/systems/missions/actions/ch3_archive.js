@@ -180,7 +180,7 @@ const CABS = [
   { id: 'recipes', label: 'מתכונים', color: '#a24a3e' },
 ].map((c, i) => ({ ...c, i, x: BX + i * STEP }));
 const DESK = { x: 1876.6, z: 1847.35, top: 0.84 };
-const VISIT = { x: 1877.25, z: 1847.35 }, LOG = { x: 1876.2, z: 1847.4 };
+const VISIT = { x: 1877.25, z: 1847.35 }, LOG = { x: 1876.15, z: 1847.4 };
 const CENTER = { x: 1871.5, z: 1848.2 };
 const ROOM_DOOR = { x: 1870.8, z: 1847.4 };
 const ORDER = [0, 2, 4];
@@ -191,7 +191,7 @@ const deskStand = (x) => ({ x, z: DESK.z + 0.88 });
 const CELL = {
   sign: (i) => [0, i * 128, 512, i * 128 + 128],
   card: (i) => [512, i * 200, 1024, i * 200 + 190], // 0 ספינות · 1 מפות · 2 בניינים · 3 עיתונים · 4 מתכונים
-  banner: [0, 640, 512, 768],
+  banner: [0, 640, 512, 736],
   bulbOn: [4, 772, 60, 828],
   bulbOff: [68, 772, 124, 828],
   dust: [0, 840, 256, 1020],
@@ -217,8 +217,9 @@ function atlasDraw(g) {
   card(2, ['רישום צינורות הביוב', 'כרך ג׳'], { bg: '#6e4a30', fg: '#f3dfae', edge: '#d8b56a', size: 48 });
   card(3, ['"קול הנמל"', 'מחירי הדגים'], { bg: '#e9e4d6', size: 58 });
   card(4, ['ספר המתכונים', 'של טבח "הנשר"'], { bg: '#7d2f28', fg: '#ffe6a8', edge: '#e0b657', size: 58 });
-  g.fillStyle = '#e8b53c'; g.fillRect(0, 640, 512, 128);
-  text(g, 'יום ניקיון בארכיון', 256, 706, 60, '#2a1c08', { weight: 800, max: 490 });
+  g.fillStyle = '#f4ead2'; g.fillRect(0, 640, 512, 96);
+  g.strokeStyle = '#7a4a28'; g.lineWidth = 8; g.strokeRect(6, 646, 500, 84);
+  text(g, 'ארכיון העירייה — יום מיון', 256, 691, 44, '#2a1c08', { weight: 800, max: 470 });
   g.fillStyle = '#ffe9a0'; g.fillRect(0, 768, 64, 64);
   g.fillStyle = '#3a372f'; g.fillRect(64, 768, 64, 64);
   // תחתית מגירה ריקה: אבק, ומלבן נקי במקום שבו עמד הכרך
@@ -235,19 +236,26 @@ function atlasDraw(g) {
 // ---------- ספר המבקרים והיומן (קנבסים לתקריב) ----------
 function drawVisitors(g, W, H) {
   g.fillStyle = '#f6eedb'; g.fillRect(0, 0, W, H);
-  text(g, 'ספר המבקרים — ארכיון העירייה', W / 2, 62, 46, '#3a2a18', { weight: 800 });
-  g.strokeStyle = '#b9a882'; g.lineWidth = 2;
-  const rows = [['א. כהן', 'תוכנית בית', 'אתמול'], ['ש. פרץ', 'מפת ביוב', 'אתמול'], ['מ. לוי', 'עיתון ישן', 'לפני יומיים'], ['ג. ברק', 'יומן "הנשר"', 'לפני שבוע']];
-  text(g, 'שם', W - 150, 130, 30, '#7a6440'); text(g, 'ביקש', W / 2, 130, 30, '#7a6440'); text(g, 'מתי', 160, 130, 30, '#7a6440');
+  text(g, 'ספר המבקרים — ארכיון העירייה', W / 2, 52, 46, '#3a2a18', { weight: 800 });
+  g.strokeStyle = '#b9a882'; g.lineWidth = 3;
+  const rows = [['א. כהן', 'תוכנית בית', 'אתמול'], ['ש. פרץ', 'מפת ביוב', 'אתמול'], ['מ. לוי', 'עיתון ישן', 'לפני יומיים']];
+  text(g, 'שם', W - 160, 114, 30, '#7a6440'); text(g, 'ביקש', W / 2, 114, 30, '#7a6440'); text(g, 'מתי', 160, 114, 30, '#7a6440');
   rows.forEach((r, i) => {
-    const y = 210 + i * 112;
-    g.beginPath(); g.moveTo(40, y + 52); g.lineTo(W - 40, y + 52); g.stroke();
-    const ink = i === 3 ? '#14235a' : '#4a4436';
-    text(g, r[0], W - 150, y, i === 3 ? 66 : 44, ink, { weight: i === 3 ? 800 : 500 });
-    text(g, r[1], W / 2, y, i === 3 ? 52 : 44, ink, { weight: i === 3 ? 800 : 500 }); text(g, r[2], 160, y, 36, ink, { weight: 500 });
+    const y = 172 + i * 74;
+    g.beginPath(); g.moveTo(40, y + 36); g.lineTo(W - 40, y + 36); g.stroke();
+    r.forEach((v, k) => text(g, v, [W - 160, W / 2, 160][k], y, 40, '#6a6252', { weight: 500 }));
   });
-  g.strokeStyle = '#d0352a'; g.lineWidth = 9;
-  g.beginPath(); g.ellipse(W - 150, 546, 130, 56, -0.04, 0, Math.PI * 2); g.stroke();
+  text(g, 'ביקש: יומן "הנשר" · לפני שבוע', W / 2, 432, 52, '#14235a', { weight: 800 });
+  text(g, 'חתימה:', W - 110, 540, 40, '#7a6440');
+  // כתב יד גדול: נטוי, עם סלסול מתחת
+  g.save(); g.translate(W / 2 - 40, 560); g.rotate(-0.06); g.transform(1, 0, -0.18, 1, 0, 0);
+  g.font = `italic 800 190px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = '#10204f';
+  g.fillText('ג. ברק', 0, 0);
+  g.strokeStyle = '#10204f'; g.lineWidth = 9; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(290, 92); g.bezierCurveTo(60, 150, -180, 60, -330, 105); g.stroke();
+  g.restore();
+  g.strokeStyle = '#d0352a'; g.lineWidth = 10;
+  g.beginPath(); g.ellipse(W / 2 - 40, 562, 385, 135, -0.05, 0, Math.PI * 2); g.stroke();
 }
 // mode: 'title' | 'last' (hi: -1..3) | 'torn'
 function drawSpread(g, W, H, mode, hi) {
@@ -323,7 +331,7 @@ function buildSet(E) {
   const st = stage(E, 'archive');
   const gy = REAL.groundY(E, CENTER.x, CENTER.z);
   const atlas = paintCanvas(1024, 1024, atlasDraw);
-  const fixed = boxSet(140), moving = boxSet(38), quads = quadSet(19, atlas);
+  const fixed = boxSet(240), moving = boxSet(38), quads = quadSet(22, atlas);
   const Y = (h) => gy + h;
   for (const c of CABS) {
     const zc = BACK + DEPTH / 2;
@@ -350,16 +358,32 @@ function buildSet(E) {
   fixed.add(DESK.x + 0.08, Y(DESK.top + 0.03), DESK.z - 0.34, 0.22, 0.06, 0.14, '#3a3a3a');
   fixed.add(DESK.x + 0.08, Y(DESK.top + 0.22), DESK.z - 0.36, 0.04, 0.36, 0.04, '#c9a24a');
   fixed.add(DESK.x + 0.08, Y(DESK.top + 0.42), DESK.z - 0.29, 0.42, 0.11, 0.18, '#2f7a55');
-  fixed.add(VISIT.x, Y(DESK.top + 0.02), VISIT.z, 0.52, 0.04, 0.42, '#5b2a22'); // ספר המבקרים
-  // שלט עומד, וארגזי קרטון של יום ניקיון
-  const sb = { x: 1864.55, z: 1847.9 };
-  fixed.add(sb.x, Y(0.55), sb.z, 0.06, 1.1, 0.06, '#54321c');
-  fixed.add(sb.x, Y(1.28), sb.z, 1.26, 0.36, 0.05, '#54321c');
-  for (const [x, z, h, s] of [[1878.2, 1846.6, 0.2, 0.4], [1878.25, 1846.62, 0.57, 0.34], [1878.75, 1847.0, 0.18, 0.36], [1864.9, 1846.55, 0.2, 0.4]]) {
-    fixed.add(x, Y(h), z, s + 0.08, s, s, '#b58a55'); fixed.add(x, Y(h + s / 2 + 0.01), z, s + 0.1, 0.03, 0.1, '#d9bd8a');
+  fixed.add(VISIT.x, Y(DESK.top + 0.02), VISIT.z, 0.62, 0.04, 0.47, '#5b2a22'); // ספר המבקרים
+  // במת עץ נמוכה ושטיח לפני שולחן הקריאה
+  for (let i = 0; i < 24; i++) fixed.add(1864.25 + i * 0.64, Y(0.012), 1847.55, 0.62, 0.024, 2.85, i % 2 ? '#a57c50' : '#94693f');
+  fixed.add(DESK.x, Y(0.03), 1848.2, 2.5, 0.02, 1.15, '#8e3a32');
+  fixed.add(DESK.x, Y(0.042), 1848.2, 2.2, 0.008, 0.9, '#a94b3c');
+  // סככה: ארבעה עמודים, קורה, ובד בפסים
+  for (const x of [1864.2, 1879.25]) {
+    for (const z of [BACK + 0.06, 1848.95]) fixed.add(x, Y(1.62), z, 0.11, 3.24, 0.11, '#54321c');
+    st.solid({ minX: x - 0.08, maxX: x + 0.08, minZ: 1848.87, maxZ: 1849.03, minY: gy, maxY: gy + 3 });
   }
+  for (let i = 0; i < 16; i++) fixed.add(1864.2 + 0.47 + i * 0.94, Y(3.27), 1847.5, 0.94, 0.07, 2.95, i % 2 ? '#f0e3c2' : '#2f6b4f');
+  fixed.add(1871.72, Y(3.18), 1848.95, 15.15, 0.11, 0.11, '#54321c');
+  for (let i = 0; i < 16; i++) fixed.add(1864.2 + 0.47 + i * 0.94, Y(3.1), 1849.0, 0.6, 0.14, 0.04, i % 2 ? '#f0e3c2' : '#2f6b4f');
+  fixed.add(1871.5, Y(2.86), 1848.93, 3.95, 0.78, 0.06, '#54321c');
+  // שתי מנורות עומדות
+  for (const x of [1864.75, 1878.75]) {
+    fixed.add(x, Y(0.05), 1847.7, 0.42, 0.06, 0.42, '#2c2f33');
+    fixed.add(x, Y(0.95), 1847.7, 0.06, 1.8, 0.06, '#c9a24a');
+    fixed.add(x, Y(2.14), 1847.7, 0.5, 0.1, 0.5, '#8a5a1c');
+  }
+  // ערמות תיקים: מה שעוד לא מוין
+  const FOLDER = ['#d9bd8a', '#b23b2e', '#3f6f8f', '#e9dcba', '#5c7a4a'];
+  [[1865.0, 1848.55, 7], [1874.3, 1846.55, 9], [1878.3, 1846.55, 8], [1878.75, 1847.05, 5], [1875.0, 1846.5, 5]].forEach(([x, z, n], k) => {
+    for (let i = 0; i < n; i++) fixed.add(x + ((i * 7 + k) % 3 - 1) * 0.025, Y(0.05 + i * 0.075), z, 0.42, 0.07, 0.3, FOLDER[(i + k) % 5], ((i * 5 + k) % 7 - 3) * 0.06);
+  });
   fixed.commit();
-  fixed.mesh.castShadow = true;
   st.root.add(fixed.mesh, moving.mesh, quads.mesh);
   for (const c of CABS) st.solid({ minX: c.x - CW / 2, maxX: c.x + CW / 2, minZ: BACK, maxZ: FRONT, minY: gy, maxY: gy + 2.4 });
   st.solid({ minX: DESK.x - 1, maxX: DESK.x + 1, minZ: DESK.z - 0.43, maxZ: DESK.z + 0.43, minY: gy, maxY: gy + 0.7 });
@@ -399,7 +423,7 @@ function buildSet(E) {
   open.add(openCover.mesh, openPage, flip);
   open.visible = false;
   st.add(open, LOG.x, gy + DESK.top, LOG.z);
-  const vpage = page(visit, 0.48, 0.34);
+  const vpage = page(visit, 0.58, 0.41);
   st.add(vpage, VISIT.x, gy + DESK.top + 0.043, VISIT.z);
   vpage.rotation.set(-Math.PI / 2, 0, 0);
   const mapPage = page(match, 0.96, 0.679);
@@ -409,7 +433,7 @@ function buildSet(E) {
 
   const s = SET = { E, stage: st, gy, fixed, moving, quads, book, open, flip, spread, visit, match, mapPage, cabs: CABS.map((c) => ({ ...c, pull: 0, shut: 0, lit: true, item: 0, checked: false })), deskLit: true, fx: null, away: 0 };
   CABS.forEach((c, i) => quads.set(i, [c.x, gy + 2.02, FRONT + 0.015], [0.6, 0, 0], [0, 0.15, 0], CELL.sign(i)));
-  quads.set(11, [sb.x, gy + 1.28, sb.z + 0.032], [0.6, 0, 0], [0, 0.15, 0], CELL.banner);
+  quads.set(11, [1871.5, gy + 2.86, 1848.965], [1.9, 0, 0], [0, 0.357, 0], CELL.banner);
   paintParts(s);
   // שומר: אם המשימה נעלמה (ביטול) — מנקים
   s.fx = addFx({ frame: (dt) => { s.away += dt; if (s.away < 1) return; s.away = 0; let a = null; try { a = E.api('missions').active(); } catch { /* */ } if (!a || a.id !== 'm11') dropSet(); } });
@@ -448,6 +472,7 @@ function paintParts(s) {
     } else { Q.hide(q); if (c.id === 'ships') Q.hide(10); }
     Q.set(13 + c.i, [c.x, gy + 2.754, BACK + 0.42], [0.13, 0, 0], [0, 0, -0.11], c.lit ? CELL.bulbOn : CELL.bulbOff);
   }
+  [1864.75, 1878.75].forEach((x, i) => Q.set(19 + i, [x, gy + 1.98, 1847.7 + 0.2], [0.17, 0, 0], [0, 0.11, 0], s.deskLit ? CELL.bulbOn : CELL.bulbOff));
   M.set(35, DESK.x + 0.08, gy + DESK.top + 0.36, DESK.z - 0.29, 0.34, 0.025, 0.14, s.deskLit ? '#fff2b8' : '#3a372f');
   if (s.deskLit) Q.set(18, [DESK.x + 0.08, gy + DESK.top + 0.358, DESK.z - 0.215], [0.18, 0, 0], [0, 0.025, 0], CELL.bulbOn); else Q.hide(18);
   // גלילי מפות במגירת המפות
@@ -713,9 +738,9 @@ function visitSeq(M, s, st, E) {
   st.cam = st.cam || createCam(E);
   st.seq = createSeq(E, M, [
     {
-      name: 'sign', min: 3.5, lines: linesOf(s, 'm11.09'),
+      name: 'sign', min: 4.5, lines: linesOf(s, 'm11.09'),
       start: () => hideYosef(E, true),
-      cam: (cam) => cam.go({ x: VISIT.x, y: top + 0.6, z: VISIT.z + 0.4, lx: VISIT.x, ly: top, lz: VISIT.z, fov: 48 }, { x: VISIT.x + 0.08, y: top + 0.4, z: VISIT.z + 0.2, lx: VISIT.x + 0.08, ly: top, lz: VISIT.z + 0.06, fov: 44 }, 4.5),
+      cam: (cam) => cam.go({ x: VISIT.x, y: top + 0.56, z: VISIT.z + 0.2, lx: VISIT.x, ly: top, lz: VISIT.z, fov: 46 }, { x: VISIT.x, y: top + 0.44, z: VISIT.z + 0.14, lx: VISIT.x, ly: top, lz: VISIT.z + 0.03, fov: 46 }, 3.5),
       end: () => hideYosef(E, false),
     },
     {
