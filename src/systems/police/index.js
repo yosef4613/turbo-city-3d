@@ -10,6 +10,7 @@ import { planRoute, newPilot, followPath, steerTo } from './driver.js';
 import { createPoliceFx } from './fx.js';
 import { createScenario } from './scenario.js';
 
+const NARROW = 8; // סמטה (רוחב 6–7 מ'): נוהגים לאט, ולא חותכים פינות
 const CHECK = 6; // בדיקת ראייה ועבירות — כל 6 צעדים (10 פעמים בשנייה)
 const fmt = (n) => new Intl.NumberFormat('he-IL').format(n);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -193,8 +194,9 @@ export default function create() {
     const o = C.offenses;
     const w = force || witnessed();
     if ((kind === 'redLight' || kind === 'speeding') && !w) return;
-    // במרדף (2+) עבירות תנועה קלות לא מעלות עוד כוכבים — רק "מחזיקות" את המשטרה על השחקן
-    if ((kind === 'redLight' || kind === 'speeding') && level >= 2) { if (P) markSeen(P); return; }
+    // במרדף עבירות תנועה קלות לא מעלות עוד כוכבים — רק "מחזיקות" את המשטרה על השחקן. גם ב-★1: מי שבורח נוסע מהר,
+    // ובלי זה ★1 הפך ל-★★ תוך 3 שנ' (ההסלמה בכוכב הראשון — רק resist, כ-30 שנ' של בריחה לעיני ניידת)
+    if ((kind === 'redLight' || kind === 'speeding') && level >= 1) { if (P) markSeen(P); return; }
     const base = amount ?? o[kind] ?? 0;
     const k = w ? o.witnessFactor : o.civilianFactor;
     counts.offenses++;
@@ -472,10 +474,19 @@ export default function create() {
     }
     if (u.role === 'patrol') {
       if (!u.goal || Math.hypot(u.goal.x - u.cur.x, u.goal.z - u.cur.z) < 25 || t - u.goalT > 45) {
-        const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
-        let n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
-        // סיור — ברחובות, לא בסמטה צרה (הניידת חותכת שם פינות על המדרכה ונתקעת)
-        if (n && n.links.every((l) => l.edge.cls === 'lane')) n = net.nodes.get((n.links.find((l) => net.nodes.get(l.to).links.some((q) => q.edge.cls !== 'lane')) || { to: n.id }).to);
+        // עדיף יעד שלפני הניידת — פניית פרסה ברחוב צר מעלה אותה על המדרכה
+        let a = 0, r = 0;
+        for (let k = 0; k < 6; k++) {
+          a = rngSearch.range(0, Math.PI * 2); r = rngSearch.range(120, 360);
+          if ((P.x + Math.cos(a) * r - u.cur.x) * Math.sin(u.cur.h) - (P.z + Math.sin(a) * r - u.cur.z) * Math.cos(u.cur.h) > 40) break;
+        }
+        // סיור — ברחובות ובשדרות, לא בסמטאות (צרות מדי: הניידת חתכה שם פינות, ירדה מהכביש ונתקעה מול בניין)
+        const gx = P.x + Math.cos(a) * r, gz = P.z + Math.sin(a) * r;
+        let n = null, nd = Infinity;
+        if (net) for (const q of net.nodesNear(gx, gz, 220)) {
+          const d = Math.hypot(q.x - gx, q.z - gz);
+          if (d < nd && q.links.some((l) => l.edge.width > NARROW)) { nd = d; n = q; }
+        }
         u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };
         u.goalT = t;
       }
@@ -604,6 +615,7 @@ export default function create() {
     if ((tick + u.seq) % 30 === 0 && net) {
       const r = net.nearestRoad(v.x, v.z, 30);
       u.roadSpd = r ? r.edge.speed : 12;
+      u.narrow = !!r && r.edge.width <= NARROW;
     }
     let vT;
     const chasing = (u.role === 'chase' || u.role === 'intercept') && level > 0;
@@ -621,7 +633,7 @@ export default function create() {
         if (pS < 3 && d < 16) vT = clamp((d - 6) * 0.9, 0, 8);
         if (!lv('pit') && d < 9 && pS > 3) vT = Math.min(vT, pS * 0.9); // ברמות נמוכות — בלי לדחוף
       } else vT = Math.min(vCap, base * g.vF);
-    } else vT = Math.min(vCap, Math.max(8, u.roadSpd * g.vF));
+    } else vT = Math.min(vCap, Math.max(u.narrow ? 5.5 : 8, u.roadSpd * g.vF));
 
     let tx = g.x, tz = g.z, cap = null;
     if (g.direct) {
@@ -632,13 +644,13 @@ export default function create() {
       const need = !u.pilot.path || t - u.pilot.pathT > C.drive.repath * (chasing ? 1 : 3) || (gk !== u.pilot.goalKey && t - u.pilot.pathT > 0.5);
       if (need && pathBudget > 0 && net) {
         pathBudget--;
-        const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z);
+        const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z, chasing ? 90 : 400);
         u.pilot.pathT = t;
         u.pilot.goalKey = gk;
         if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
       }
-      const look = clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
-      const f = followPath(u.pilot, v, look, C.drive.corner, C.drive.decel);
+      const look = u.narrow ? clamp(3.5 + Math.abs(v.speed) * 0.45, 5.5, 14) : clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
+      const f = followPath(u.pilot, v, look, u.narrow ? C.drive.cornerNarrow : C.drive.corner, C.drive.decel);
       if (f) {
         tx = f.x; tz = f.z; cap = f.cap;
         if (f.last && f.endDist < (wet ? 40 : 12) && (wet || !chasing)) vT = Math.min(vT, f.endDist);
@@ -1295,7 +1307,7 @@ export default function create() {
       heli: heli ? { x: r1(heli.x), y: r1(heli.y), z: r1(heli.z), sees: !!heli.sees, leaving: heli.leaving } : null,
       search: search && level > 0 ? { x: r1(search.x), z: r1(search.z), r: Math.round(search.r) } : null,
       evade: r1(evade), bust: r1(bust), releasing: !!release, counts: { ...counts }, fair: api.fair(),
-      list: [...units.values()].map((u) => ({ vid: u.vid, role: u.role, x: r1(u.cur.x), z: r1(u.cur.z), sp: r1(u.v ? u.v.speed : 0), sees: u.sees, stuck: u.pilot.stuck || 0 })),
+      list: [...units.values()].map((u) => ({ vid: u.vid, role: u.role, x: r1(u.cur.x), z: r1(u.cur.z), sp: r1(u.v ? u.v.speed : 0), sees: u.sees, stuck: u.pilot.stuck || 0, path: u.pilot.path ? u.pilot.path.length - u.pilot.pi : 0, goal: u.goal ? [Math.round(u.goal.x), Math.round(u.goal.z)] : null })),
     };
   }
 }

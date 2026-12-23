@@ -66,6 +66,7 @@ export function installBot() {
   function onScreen(x, z) {
     const cam = T.api('render').camera(); cam.updateMatrixWorld();
     const y = W.heightAt(x, z) + 1; const v = cam.position.clone().set(x, y, z);
+    const e = cam.matrixWorld.elements; if ((x - cam.position.x) * -e[8] + (z - cam.position.z) * -e[10] <= 0) return 0; // מאחורי המצלמה
     const d = v.distanceTo(cam.position); v.project(cam);
     if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || d > 300) return 0;
     const P = cam.position, D = Math.hypot(x - P.x, z - P.z);
