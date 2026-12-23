@@ -525,6 +525,7 @@ export default function create() {
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
     on('police:spotted', () => { hud.setSearching(false); hud.setSearch(null); }); // רואים אותך — העיגול הישן כבר לא נכון
     on('radio:station', (e) => { const s = stationInfo(e.id, e.name); hud.setRadio(s); hud.setSong(null, s && s.tagline); hud.setTicker(null); if (st.lastMode === 'play') hud.stationCard(s); phone.refresh(); });
+    on('radio:listening', (e) => { hud.setListening(e.by || null); phone.refresh(); });
     on('radio:nowplaying', (e) => hud.setSong(e && e.title));
     on('radio:ticker', (e) => {
       const t = String((e && e.text) || '');
@@ -622,7 +623,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
+      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -812,6 +813,7 @@ export default function create() {
       st.weather = safe('render', 'weather') || 'clear';
       const s0 = safe('audio', 'station');
       if (s0) hud.setRadio(stationInfo(s0));
+      hud.setListening(safe('audio', 'listening'));
       const np = safe('audio', 'nowPlaying');
       hud.setSong(np && np.title);
       window.addEventListener('keydown', onKeyDown, true);

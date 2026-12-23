@@ -31,8 +31,9 @@ export function createHud(U) {
   const rFq = h('div', { class: 'fq' });
   const rSong = h('div', { class: 'song' });
   const rTick = h('div', { class: 'tick' });
+  const rHead = h('span', { class: 'hp', title: 'באוזניות' }, iconEl('headphones', 18, tok['tc-gold']));   // מאזינים באוזניות (ברגל)
   const radio = h('div', { class: 'radio glass tc-card off' },
-    h('div', { class: 'st' }, h('i', { class: 'dot' }), rSt, h('span', { class: 'eq' }, h('i'), h('i'), h('i'))), rFq, rSong, rTick);
+    h('div', { class: 'st' }, h('i', { class: 'dot' }), rSt, rHead, h('span', { class: 'eq' }, h('i'), h('i'), h('i'))), rFq, rSong, rTick);
   root.append(h('div', { class: 'hud-tl hide-cine' }, clockbox, radio));
 
   // ---- מטרה
@@ -252,9 +253,13 @@ export function createHud(U) {
   }
 
   // ===== רדיו =====
+  // הלוחית — רק כששומעים: ברכב, או באוזניות (radio:listening). by: 'car' | 'room' | 'headphones' | null; undefined — audio בגיבוי ישן
+  const RD = { on: false, by: undefined };
+  function radioShow() { radio.classList.toggle('off', !RD.on || RD.by === null); radio.classList.toggle('head', RD.by === 'headphones'); }
+  function setListening(by) { RD.by = by; radioShow(); }
   function setRadio(st) {
-    if (!st || st.id === 'off') { radio.classList.add('off'); rTick.replaceChildren(); return; }
-    radio.classList.remove('off');
+    RD.on = !!st && st.id !== 'off'; radioShow();
+    if (!RD.on) { rTick.replaceChildren(); return; }
     radio.style.setProperty('--st', st.color || tok['tc-gold']);
     rSt.textContent = st.name;
     rFq.textContent = st.freq ? st.freq : '';
@@ -535,7 +540,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
-    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, pumpRank, showNotif, setHandsfree, frame,
+    setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, pumpRank, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },

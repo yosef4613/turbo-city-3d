@@ -84,6 +84,7 @@ export function createHelp(U, env) {
       s.sub = !!e.subOn || e.call === 'hands';
       // ליד מקום עם תפריט (המוסך, עסק — ui/places.js): "F — המוסך של טורבו" גם בשורה
       s.place = U.placeNear ? U.placeNear() : null;
+      s.phones = !inCar && api('audio', 'listening') === 'headphones';   // באוזניות R מחליף תחנה גם ברגל
       if (talking) s.ctx = 'talk';
       else if (act) {
         const b = activeBrief(act);
