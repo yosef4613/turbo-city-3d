@@ -71,11 +71,11 @@ try {
     ok('זזים באמצע הטעינה — מתחילים מחדש', ra.afterAbort === 'reset' || ra.afterAbort === 'start', ra.afterAbort);
     const rl = await page.evaluate((s) => window.__jobs.ambLoad({ shotAt: s ? 6 : 0 }), shots);
     if (rl.paused) { await shot('load', 'amb_load'); await page.evaluate(() => window.__jobs.ambFinishLoad()); }
-    const rl2 = await page.evaluate(() => ({ phase: window.__jobs.phase(), obj: window.__jobs.objective(), left: (window.__TC3D.api('missions').active() || {}).timeLeft, siren: !!window.__TC3D.api('vehicles').telemetry(window.__TC3D.api('player').vehicle()).siren }));
+    const rl2 = await page.evaluate(() => (window.__TC3D.step(3), { phase: window.__jobs.phase(), obj: window.__jobs.objective(), left: (window.__TC3D.api('missions').active() || {}).timeLeft, siren: !!window.__TC3D.api('vehicles').telemetry(window.__TC3D.api('player').vehicle()).siren }));
     ok('בזירה הסירנה כבויה', rl.sirenAtScene === false);
     ok('אלונקה וחובשים יוצאים', rl.seen.stretcher && rl.seen.medicsWalk, JSON.stringify(rl.seen));
     ok('הפצוע עולה על האלונקה', rl.seen.onStretcher);
-    ok('אחרי הטעינה — "בדרך למיון" עם זמן ומצב, וסירנה', rl2.phase === 'transport' && /בדרך למיון · מצב הפצוע 100%/.test(rl2.obj) && rl2.left > 0 /* הזמן — בתג של ההנחיה (timeLeft) */ && rl2.siren, rl2.obj);
+    ok('אחרי הטעינה — "בדרך למיון" עם זמן ומצב, וסירנה', rl2.phase === 'transport' && /בדרך למיון · מצב הפצוע 100%/.test(rl2.obj) && rl2.left > 0 /* הזמן — בתג של ההנחיה (timeLeft) */ && rl2.siren, JSON.stringify(rl2));
 
     // 3) הנסיעה
     const rd = await page.evaluate(() => window.__jobs.ambDrive());
