@@ -88,6 +88,7 @@ export function addJobs(h) {
       return;
     }
     if (a.type === 'deliver' && !s.vid && /חזור אליו \(E\)/.test(a.objective) && a.target) { const vid = await h.ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 4), a.target); if (vid) await h.enterCar(vid); return; } // הנוסע מחכה ברכב
+    if (a.type === 'race' && a.phase === 'run' && s.vid && a.target) { const m = /נקודה (\d+)\/(\d+)/.exec(a.objective) || [0, 1, 1], end = +m[2] - m[1] < 2; await h.driveTo(a.target, { speed: end ? 24 : 34, boost: !end, race: true, stopShort: 2, max: 60 * 40 }); return; } // ניטרו בישורות; בשתי הנקודות האחרונות (הפינה שעל הנהר) — לאט
     if (a.type === 'deliver' && a.phase === 'board') { await h.step(60); return; }
     if (a.type === 'ambulance' && s.vid && !a.need && a.target) { await h.driveTo(a.target, { stopShort: 4, speed: 17 }); await h.step(60); return; }
     return h.act(s, a, same);
