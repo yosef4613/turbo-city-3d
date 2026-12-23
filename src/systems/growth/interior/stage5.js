@@ -230,13 +230,13 @@ function mapDraw(scale = 1) {
 const floors = {};
 // ---------- קומה 1: חדר בקרה ----------
 floors[1] = (K, acts) => {
-  workRoom(K, { wall: '#3d4c60', floor: '#333f4e', floorMat: 'carpet', ceil: '#232c38', wallMat: 'paint', sill: 0.9, frame: '#1d242d', core: '#4a586a', coreFloor: '#6b747e' });
+  workRoom(K, { wall: '#62768f', floor: '#4f6077', floorMat: 'carpet', ceil: '#3d495a', wallMat: 'paint', sill: 0.9, frame: '#1d242d', core: '#4a586a', coreFloor: '#6b747e' });
   const u = unit(K, 0, 0);
   // תקרה טכנית כהה עם מסילות אור כחולות־לבנות
-  for (let i = 0; i <= 8; i++) u.box(48 + i * 4.6, FL - 0.18, 13, 0.1, 18, 0.12, '#161c24', 'metal'); for (const z of [6.5, 11, 15.5, 20]) { u.box(66, FL - 0.24, z, 34, 0.1, 0.05, '#cfe6ff', 'glow'); K.light(66, FL - 0.2, z, { w: 34, d: 0.2, I: 0.42, r: 5 }); }
+  for (let i = 0; i <= 8; i++) u.box(48 + i * 4.6, FL - 0.18, 13, 0.1, 18, 0.12, '#161c24', 'metal'); for (const z of [6.5, 11, 15.5, 20]) { u.box(66, FL - 0.24, z, 34, 0.1, 0.05, '#cfe6ff', 'glow'); K.light(66, FL - 0.2, z, { w: 34, d: 0.2, I: 0.62, r: 6 }); }
   // קירות: לוחות אקוסטיים עם פסי לד
-  for (const [x, f] of [[TX0, FACE.right]]) { const q = unit(K, x, 13, f); for (let k = 0; k < 9; k++) { q.box(-7.6 + k * 1.9, 0.3, 0.05, 1.75, 0.06, 3.2, k % 2 ? '#2c3a4d' : '#33445a', 'fabric'); if (k % 2) q.box(-7.6 + k * 1.9 + 0.95, 0.3, 0.06, 0.04, 0.03, 3.2, '#3aa0ff', 'glow'); } }
-  { const q = unit(K, 74.6, 22.2, Math.PI); for (let k = 0; k < 11; k++) { q.box(-10.4 + k * 2.08, 0.3, 0.05, 1.95, 0.06, 3.2, k % 2 ? '#2c3a4d' : '#33445a', 'fabric'); } q.box(0, 0.22, 0.06, 22.8, 0.03, 0.05, '#3aa0ff', 'glow'); }
+  for (const [x, f] of [[TX0, FACE.right]]) { const q = unit(K, x, 13, f); for (let k = 0; k < 9; k++) { q.box(-7.6 + k * 1.9, 0.3, 0.05, 1.75, 0.06, 3.2, k % 2 ? '#4b5f7b' : '#5a7090', 'fabric'); if (k % 2) q.box(-7.6 + k * 1.9 + 0.95, 0.3, 0.06, 0.04, 0.03, 3.2, '#3aa0ff', 'glow'); } }
+  { const q = unit(K, 74.6, 22.2, Math.PI); for (let k = 0; k < 11; k++) { q.box(-10.4 + k * 2.08, 0.3, 0.05, 1.95, 0.06, 3.2, k % 2 ? '#4b5f7b' : '#5a7090', 'fabric'); } q.box(0, 0.22, 0.06, 22.8, 0.03, 0.05, '#3aa0ff', 'glow'); }
   // קיר מסכים חי (K.screen — קנבס שמצויר מחדש פעמיים בשנייה): מפת העיר עם הצי הנע, רשימת הצי, יומן משימות
   const FLEET = [['גרר 1', 0.0], ['אמבולנס 1', 1.3], ['מונית 1', 2.1], ['משלוח 1', 3.2], ['גרר 2', 4.0], ['אמבולנס 2', 5.1]];
   const MS = ['חילוץ — כביש הטבעת', 'משלוח — נמל', 'מונית — נתב״ג', 'גרירה — הגדה', 'אמבולנס — קניון'];
@@ -265,7 +265,7 @@ floors[1] = (K, acts) => {
   { const q = unit(K, 82, 21.75, Math.PI); for (let k = 0; k < 6; k++) { const x = -3.2 + k * 0.72; q.box(x, 0, 0, 0.68, 0.8, 2.1, '#15191e', 'metal'); q.box(x, 0.1, 0.405, 0.6, 0.012, 1.9, '#232b34', 'peg'); for (let r = 0; r < 7; r++) for (let e = 0; e < 3; e++) if ((r * 3 + e * 5 + k) % 4) q.quad([x - 0.2 + e * 0.12, 0.3 + r * 0.24, 0.415], [x - 0.15 + e * 0.12, 0.3 + r * 0.24, 0.415], [x - 0.15 + e * 0.12, 0.33 + r * 0.24, 0.415], [x - 0.2 + e * 0.12, 0.33 + r * 0.24, 0.415], ['#38e06a', '#3aa0ff', '#f5b700'][(r + e + k) % 3], 'glow'); } K.col.box(80.6, 21.75, 2.3, 0.45); }
   clock(K, 65.4, 2.9, 22.14, 'z-');
   // חדר תדריכים (זכוכית) בפינה הקדמית־מערבית
-  K.wall(46, 14, 58, 14, 0, 1.0, '#33445a', { both: true }); K.wall(58, 4.2, 58, 14, 0, 1.0, '#33445a', { both: true }); K.glassPane(52, 1.0, 14, 12, 2.6, 0); K.glassPane(58, 1.0, 9.1, 9.8, 2.6, Math.PI / 2); u.box(52, 3.56, 14, 12.1, 0.1, 0.08, '#8b98a6', 'metal'); u.box(58, 3.56, 9.1, 0.1, 9.9, 0.08, '#8b98a6', 'metal'); u.box(58, 0, 14, 0.12, 0.12, 3.6, '#8b98a6', 'metal'); u.box(52, 0.98, 14, 12, 0.2, 0.04, '#8b98a6', 'metal'); u.box(58, 0.98, 9.1, 0.2, 9.8, 0.04, '#8b98a6', 'metal');
+  K.wall(46, 14, 58, 14, 0, 1.0, '#5a7090', { both: true }); K.wall(58, 4.2, 58, 14, 0, 1.0, '#5a7090', { both: true }); K.glassPane(52, 1.0, 14, 12, 2.6, 0); K.glassPane(58, 1.0, 9.1, 9.8, 2.6, Math.PI / 2); u.box(52, 3.56, 14, 12.1, 0.1, 0.08, '#8b98a6', 'metal'); u.box(58, 3.56, 9.1, 0.1, 9.9, 0.08, '#8b98a6', 'metal'); u.box(58, 0, 14, 0.12, 0.12, 3.6, '#8b98a6', 'metal'); u.box(52, 0.98, 14, 12, 0.2, 0.04, '#8b98a6', 'metal'); u.box(58, 0.98, 9.1, 0.2, 9.8, 0.04, '#8b98a6', 'metal');
   table(K, 52, 9, 5, 1.4, 0.75, '#caa56b'); for (let k = 0; k < 4; k++) { officeChair(K, 50 + k * 1.3, 7.8, 0, '#2f5a8a'); officeChair(K, 50 + k * 1.3, 10.2, Math.PI, '#2f5a8a'); }
   frame(K, 46.1, 1.2, 9, 4, 1.7, FACE.right, '#8b98a6', 'metal', 0.06); K.sign(46.12, 1.2, 9, 4, 1.7, (gc, w, h) => { gc.fillStyle = '#f4f3ee'; gc.fillRect(0, 0, w, h); gc.fillStyle = C.turbo; gc.fillRect(0, 0, w, h * 0.16); gc.direction = 'rtl'; gc.textAlign = 'center'; gc.fillStyle = '#fff'; gc.font = `800 ${h * 0.12}px Arial`; gc.fillText('תדריך משמרת', w / 2, h * 0.12); gc.fillStyle = '#222'; gc.textAlign = 'right'; gc.font = `600 ${h * 0.1}px Arial`; ['1. מסלולי גרירה פתוחים', '2. אמבולנסים — מוכנים', '3. משלוחים — נמל וקניון', '4. חדשות המירוץ הגדול'].forEach((t, i) => gc.fillText(t, w * 0.92, h * (0.34 + i * 0.16))); }, FACE.right, [0.5, 0.6], 512);
   acts.push({ id: 'wall1', y: 4, x: 83.4, z: 15, r: 3.2, text: 'קיר המסכים — הצי בזמן אמת', run: () => 'קיר המסכים: מפת העיר, הצי בזמן אמת (מיקום ומהירות), ויומן המשימות.' });

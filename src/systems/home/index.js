@@ -555,6 +555,7 @@ export default function create() {
       parkedCars: () => (house8 ? house8.parkedCars() : []),
       syncCars: () => (house8 ? house8.syncCars() : false),
       // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
+      padClear: (on) => (house8 ? house8.padClear(on) : null), // המנחת: לפנות את המסוק החונה (משימות)
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),
       goToAction: (k) => (house8 ? house8.goToAction(k) : null),

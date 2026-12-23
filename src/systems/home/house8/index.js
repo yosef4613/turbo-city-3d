@@ -32,7 +32,7 @@ export function createHouse8(env) {
   let layout = null, built = null, Y0 = 0;
   let ext = 1, int = 1;
   let lod = 'far';
-  let doorW = null, doorOutW = null, wdIn = null;
+  let doorW = null, doorOutW = null, wdIn = null, heliMesh = null, padFree = false;
   let blockW = [];
   let farR2 = 0;
   let lastValid = null, lastVeh = null, prevMode = null, hintKey = '';
@@ -92,6 +92,8 @@ export function createHouse8(env) {
     for (const m of [near, nearGlass, far, sign]) if (m) { group.remove(m); m.geometry.dispose(); if (m === sign) { m.material.map.dispose(); m.material.dispose(); } }
     near = new THREE.Mesh(built.main, mat); near.name = 'house8-near';
     nearGlass = new THREE.Mesh(built.glass, mat); nearGlass.name = 'house8-near-glass';
+    if (heliMesh) { heliMesh.geometry.dispose(); heliMesh = null; }
+    if (built.heli) { heliMesh = new THREE.Mesh(built.heli, mat); heliMesh.name = 'house8-heli'; heliMesh.castShadow = true; heliMesh.visible = !padFree; near.add(heliMesh); }
     far = new THREE.Mesh(farG.main, mat); far.name = 'house8-far';
     for (const m of [near, nearGlass, far]) { m.castShadow = true; m.receiveShadow = true; }
     nearGlass.castShadow = false; // זכוכית דקה — בלי מעבר צל (חוסך קריאות בכל שכבת צל)
@@ -345,7 +347,7 @@ export function createHouse8(env) {
       const L = computeLayout(cfg, target);
       const b = buildHouse8(L, cfg, ground);
       const g = new THREE.Group(); g.name = 'house8-peek';
-      const m1 = new THREE.Mesh(b.main, mat), m2 = new THREE.Mesh(b.glass, mat);
+      const m1 = new THREE.Mesh(b.main, mat), m2 = new THREE.Mesh(b.glass, mat); if (b.heli) m1.add(new THREE.Mesh(b.heli, mat));
       m1.castShadow = m1.receiveShadow = m2.castShadow = m2.receiveShadow = true;
       g.add(m1, m2);
       group.add(g);
@@ -440,6 +442,12 @@ export function createHouse8(env) {
       if (!a) return null;
       walker.place(a.x, a.z, a.f, walker.st.yaw);
       return { f: a.f, label: a.label };
+    },
+    // המנחת (רמות 7–8): לפנות / להחזיר את המסוק החונה — למשימה שמנחיתה עליו מסוק. מחזיר {x, y, z, r} בעולם, או null אם אין מנחת
+    padClear(on = true) {
+      padFree = !!on; if (heliMesh) heliMesh.visible = !padFree;
+      const P = layout && layout.pad; if (!P) return null;
+      const w = toW(P.x, P.z); return { x: round(w.x), z: round(w.z), r: P.r, y: round(Y0 + (built.padTop || 0)) };
     },
     setLevels(e, i, rebuild = true) {
       const ne = Math.max(1, Math.min(MAX_LEVEL, e | 0 || 1)), ni = Math.max(1, Math.min(MAX_LEVEL, i | 0 || 1));
