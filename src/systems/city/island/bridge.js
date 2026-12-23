@@ -143,7 +143,8 @@ export function bridgeColliders(D, add) {
     const R = (l0, l1, a) => [[-a, l0], [a, l0], [a, l1], [-a, l1]].map(([q, l]) => [c.x + c.tx * q - c.tz * l, c.z + c.tz * q + c.tx * l]);
     const box = (ring, y0, y1, id) => { let a = Infinity, b = Infinity, p = -Infinity, q = -Infinity; for (const [x, z] of ring) { a = Math.min(a, x); p = Math.max(p, x); b = Math.min(b, z); q = Math.max(q, z); } add({ minX: a, maxX: p, minZ: b, maxZ: q, h: y1 - y0, y0, y1, id }, ring); };
     for (const sd of [-1, 1]) box(R(sd > 0 ? BRIDGE.off - 1.6 : -BRIDGE.off - 2.3, sd > 0 ? BRIDGE.off + 2.3 : -BRIDGE.off + 1.6, 3), 0, c.y + BRIDGE.H, 'redbridge:t' + (f < 0.5 ? 0 : 1) + sd);
-    box(R(-BRIDGE.off - 6.5, BRIDGE.off + 6.5, 8.5), -5, 5.6, 'redbridge:p' + (f < 0.5 ? 0 : 1));
+    // הבסיס במים (לסירות): משני צדי הסיפון בלבד — קופסה שמרכזה מתחת לסיפון נחשבת אצל הולך הרגל לקיר בגובה הכביש
+    for (const sd of [-1, 1]) box(R(sd > 0 ? 13 : -BRIDGE.off - 6.5, sd > 0 ? BRIDGE.off + 6.5 : -13, 8.5), -5, 5.6, 'redbridge:p' + (f < 0.5 ? 0 : 1) + sd);
   }
 }
 
