@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { lin } from './geo.js';
 import { mkInfo } from './specs.js';
 import { B3, lerp, clamp, boatKit } from './mesh_boat_kit.js';
+import { buildBoat5, hasShape5 } from './mesh_boats5.js';
 
 export { boatOutline } from './mesh_boat_kit.js';
 
@@ -17,6 +18,7 @@ export { boatOutline } from './mesh_boat_kit.js';
 // דגם עם צורה משלו — mesh_boats5.js; אחרת הצורה של b.as (סירת הסיפור הקרובה), מתוחה למידות של הדגם.
 const AS = new Map();
 export function buildBoat(info, custom = null) {
+  if (hasShape5(info.id)) return buildBoat5(info, custom);
   const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
   if (!info.b.as) return buildBase(info, lv);
   if (!AS.has(info.b.as)) AS.set(info.b.as, mkInfo(info.b.as));

@@ -4,7 +4,7 @@
 //
 // boatKit(info, lv, H) בונה את הגוף ומחזיר את הכלים. H — מה ששונה בין הדגמים:
 //   hull {rake, flare} · topZ(x, sheer) גובה השפה · lev(k) רצועות הצבע בדופן · rimW רוחב השפה · xFore מכאן קדימה סיפון סגור ·
-//   rub / inner / rim — צבעי מגן הצד, הדופן הפנימית והשפה · flat — רצפה ישרה (לא עולה עם הסיפון) · zf גובה הרצפה · mastUp — פנס התורן
+//   rub / inner / rim — צבעי מגן הצד, הדופן הפנימית והשפה · flat — רצפה ישרה (לא עולה עם הסיפון) · zf גובה הרצפה · mastUp — פנס התורן · v5 — תיקוני קצה החרטום של דגמי החנות
 import * as THREE from 'three';
 import { GeoBuilder, lin } from './geo.js';
 import { LG, lightsGeo } from './mesh_car.js';
@@ -140,7 +140,7 @@ export function boatKit(info, lv, H) {
     f4(rim ? D : Sh, [tp(i)(sd), tp(i + 1)(sd), tp(i + 1, rimW, 0.015)(sd), tp(i, rimW, 0.015)(sd)], [0, 1, 0], rim || gel);
     if (x1 <= xFore + 0.3) { const q = (j, z) => { const [x, w, sh] = st[j]; if (z == null) return B3(x, sd * Math.max(0.01, w - rimW), topZ(x, sh) + 0.015); const zi = z + (H.flat ? 0 : sh), p = hp(x, zi, 1); return [sd * Math.max(0.01, p[0] - rimW), zi, p[2]]; }; f4(D, [q(i, zf), q(i + 1, zf), q(i + 1), q(i)], [-sd, 0, 0], inner, { s: [0.5, 0.5, 0.95, 0.95] }); }
     // מגן הצד: רצועה בולטת מתחת לשפה
-    const r = (j, z, out) => { const [x, , sh] = st[j], p = hp(x, topZ(x, sh) - z, sd); return [p[0] + sd * out, p[1], p[2]]; };
+    const r = (j, z, out) => { const [x, , sh] = st[j], p = hp(x, topZ(x, sh) - z, sd); return [p[0] + sd * out, p[1], p[2] - (H.v5 ? out * fOf(x) * 0.9 : 0)]; }; // v5 — הבליטה גם קדימה, לאורך החרטום
     f4(D, [r(i, 0.13, 0.02), r(i + 1, 0.13, 0.02), r(i + 1, 0.06, 0.035), r(i, 0.06, 0.035)], [sd, 0, 0], rub); f4(D, [r(i, 0.06, 0.035), r(i + 1, 0.06, 0.035), r(i + 1, 0.02, 0), r(i, 0.02, 0)], [0, 1, 0], rub);
     void x0;
   }
@@ -153,7 +153,7 @@ export function boatKit(info, lv, H) {
   // סיפון חרטום מקומר מ-x0 עד החוד
   const foredeck = (x0, crown, a, tgt = Sh) => {
     const xs = [x0, ...st.map((s) => s[0]).filter((x) => x > x0 + 0.05)];
-    const p = (x, t) => { const [w, sh] = at(x), h = topZ(x, sh) + 0.015; return B3(x, t * (w - rimW * 0.9), h + crown * (1 - t * t) * clamp((w / b.B) * 2, 0, 1)); };
+    const p = (x, t) => { const [w, sh] = at(x), h = topZ(x, sh) + 0.015; return B3(x, t * (H.v5 ? Math.max(0, w - rimW * 0.9) : w - rimW * 0.9), h + crown * (1 - t * t) * clamp((w / b.B) * 2, 0, 1)); };
     const T = [-1, -0.6, -0.2, 0.2, 0.6, 1];
     const nn = (x, t) => { const n = [t * crown * 1.6 / (b.B / 2), 1, 0.06], l = Math.hypot(...n); return n.map((v) => v / l); };
     for (let i = 0; i + 1 < xs.length; i++) for (let k = 0; k < 5; k++) f4(tgt, [p(xs[i], T[k]), p(xs[i], T[k + 1]), p(xs[i + 1], T[k + 1]), p(xs[i + 1], T[k])], [0, 1, 0], a, { n: [nn(xs[i], T[k]), nn(xs[i], T[k + 1]), nn(xs[i + 1], T[k + 1]), nn(xs[i + 1], T[k])] });
@@ -195,12 +195,12 @@ export function boatKit(info, lv, H) {
   // גימור: פנסי הניווט והזרקור, והרכבת הגאומטריות. headAt — מקום הזרקור [x, z]
   const finish = (headAt) => {
     // פנסי ניווט: ירוק ימין, אדום שמאל, לבן בתורן ובירכתיים — במקומות הקבועים של specs.js
-    const nav = info.nav;
+    const nav = info.nav, nk = H.navK || 1; // navK — גודל הפנסים (קטן באופנוע ים)
     const navL = (x, y, z, col, n) => {
       const c = B3(x, y, z);
-      box(D, x - 0.06, x + 0.06, y - 0.05, y + 0.05, z - 0.1, z - 0.03, dark);
-      Bd.lights.rbox(c[0], c[1], c[2], 0.09, 0.07, 0.12, 0.02, { c: lin(col), mr: [0, 0.2], g: LG.aux }, 1);
-      glows.push({ p: c, n, size: 0.55, g: LG.aux, col, omni: true });
+      if (nk === 1) box(D, x - 0.06, x + 0.06, y - 0.05, y + 0.05, z - 0.1, z - 0.03, dark); else box(D, x - 0.06 * nk, x + 0.06 * nk, y - 0.05 * nk, y + 0.05 * nk, z - 0.1, z - 0.03 * nk, dark);
+      Bd.lights.rbox(c[0], c[1], c[2], 0.09 * nk, 0.07 * nk, 0.12 * nk, 0.02 * nk, { c: lin(col), mr: [0, 0.2], g: LG.aux }, 1);
+      glows.push({ p: c, n, size: 0.55 * nk, g: LG.aux, col, omni: true });
     };
     navL(nav.side[0], nav.side[1], nav.side[2], '#20d050', [1, 0, 0]);
     navL(nav.side[0], -nav.side[1], nav.side[2], '#ff2020', [-1, 0, 0]);
@@ -208,7 +208,7 @@ export function boatKit(info, lv, H) {
     navL(nav.stern[0], nav.stern[1], nav.stern[2], '#fff4d8', [0, 0, 1]);
     { // זרקור קדמי (head)
       const c = B3(headAt[0], 0, headAt[1]);
-      Bd.lights.rbox(c[0], c[1], c[2], 0.16, 0.12, 0.08, 0.03, { c: lin('#cfd7de'), mr: [0.2, 0.1], g: LG.head }, 1);
+      Bd.lights.rbox(c[0], c[1], c[2], 0.16 * nk, 0.12 * nk, 0.08 * nk, 0.03 * nk, { c: lin('#cfd7de'), mr: [0.2, 0.1], g: LG.head }, 1);
       glows.push({ p: [c[0], c[1], c[2] - 0.06], n: [0, 0, -1], size: 0.9, g: LG.head, col: '#fff4e0' });
     }
     return {
