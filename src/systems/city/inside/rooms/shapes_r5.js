@@ -7,10 +7,10 @@ const TAU = Math.PI * 2;
 
 /** מגבעת (כ-90 משולשים): שוליים אליפטיים שמתעקלים בצדדים, סרט, כתר עם קפל. o: {s, band, brim, round, up} */
 export function hat(K, x, y, z, c, o = {}) {
-  const s = o.s || 1, n = o.seg || 11, bw = (o.brim || 0.062) * s, H = (o.h || 0.108) * s, rx = 0.082 * s, rz = 0.1 * s, up = (o.up == null ? 0.02 : o.up) * s, band = o.band || shade(c, 0.35), top = shade(c, 1.35), k = o.k == null ? S.fabric : o.k;
+  const s = o.s || 1, n = o.seg || 9, bw = (o.brim || 0.055) * s, H = (o.h || 0.135) * s, rx = 0.082 * s, rz = 0.1 * s, up = (o.up == null ? 0.02 : o.up) * s, band = o.band || shade(c, 0.35), top = shade(c, 1.35), k = o.k == null ? S.fabric : o.k;
   const P = (i, m, yy) => { const a = i / n * TAU; return [x + Math.sin(a) * rx * m, y + yy, z - Math.cos(a) * rz * m]; };
   const B = (i) => { const a = i / n * TAU, m = 1 + bw / ((rx + rz) / 2), sd = Math.abs(Math.sin(a)); return [x + Math.sin(a) * rx * m, y + 0.004 + up * sd * sd - 0.006 * s * Math.max(0, Math.cos(a)), z - Math.cos(a) * rz * m]; };
-  const y1 = 0.032 * s, y0 = 0.004;
+  const y1 = 0.036 * s, y0 = 0.004;
   for (let i = 0; i < n; i++) {
     const a = (i + 0.5) / n * TAU, out = [Math.sin(a), 0, -Math.cos(a)];
     Q(K, P(i, 1, y0), P(i + 1, 1, y0), B(i + 1), B(i), [0, 1, 0], shade(c, 1.12), k, [0.6, 0.6, 1, 1]);
@@ -22,17 +22,17 @@ export function hat(K, x, y, z, c, o = {}) {
 }
 /** כובע מצחייה (כ-60) */
 export function cap(K, x, y, z, c, o = {}) {
-  const s = o.s || 1, r = 0.092 * s; K.ball(x, y, z, r, c, S.fabric, { seg: 9, rings: 3, half: true, sy: 1.12, sz: 1.12 });
+  const s = o.s || 1, r = 0.092 * s; K.ball(x, y, z, r, c, S.fabric, { seg: 8, rings: 3, half: true, sy: 1.12, sz: 1.12 });
   const v = o.visor || shade(c, 0.72), n = 5, P = (i, m, dy) => { const a = -1.0 + 2.0 * i / n; return [x + Math.sin(a) * r * (1 + (m - 1) * 0.3), y + dy, z - Math.cos(a) * r * 1.12 * m]; };
   for (let i = 0; i < n; i++) Q(K, P(i, 0.96, 0.012 * s), P(i + 1, 0.96, 0.012 * s), P(i + 1, 1.72, -0.002 * s), P(i, 1.72, -0.002 * s), [0, 1, 0], v, S.fabric, [0.7, 0.7, 1, 1]);
   K.box(x - 0.012 * s, y + 0.045 * s, z - r * 1.13, x + 0.012 * s, y + 0.07 * s, z - r * 0.9, o.mark || '#f2d58a', S.gloss, { skip: 'k' });
 }
 /** כיפה (כ-50): על כרית או בערימה */
-export function kippah(K, x, y, z, c, o = {}) { const s = o.s || 1; K.ball(x, y, z, 0.085 * s, c, S.fabric, { seg: 10, rings: 2, half: true, sy: 0.55 }); if (o.rim) K.cyl(x, y, z, 0.088 * s, 0.01, o.rim, S.fabric, { seg: 10, caps: '' }); }
+export function kippah(K, x, y, z, c, o = {}) { const s = o.s || 1; K.ball(x, y, z, 0.085 * s, c, S.fabric, { seg: 8, rings: 2, half: true, sy: 0.55 }); if (o.rim) K.cyl(x, y, z, 0.088 * s, 0.01, o.rim, S.fabric, { seg: 10, caps: '' }); }
 /** קופסת כובעים עגולה (כ-50) */
 export function hatbox(K, x, y, z, r, h, c, lid) { K.cyl(x, y, z, r, h, c, S.gloss, { seg: 11, caps: '' }); K.cyl(x, y + h - 0.05, z, r + 0.008, 0.055, lid, S.gloss, { seg: 11 }); }
 /** ראש עץ לעיצוב כובע (לא דמות): גוש עגול על רגל קצרה */
-export function block(K, x, y, z, c = '#b98a55') { K.cyl(x, y, z, 0.07, 0.03, shade(c, 0.6), S.wood, { seg: 8 }); K.cyl(x, y + 0.03, z, 0.03, 0.07, shade(c, 0.8), S.wood, { seg: 6, caps: '' }); K.cyl(x, y + 0.1, z, 0.082, 0.08, c, S.wood, { seg: 10, caps: 'b' }); K.ball(x, y + 0.18, z, 0.082, c, S.wood, { seg: 10, rings: 2, half: true, sy: 0.6 }); }
+export function block(K, x, y, z, c = '#b98a55') { K.cyl(x, y, z, 0.07, 0.03, shade(c, 0.6), S.wood, { seg: 7 }); K.cyl(x, y + 0.03, z, 0.03, 0.07, shade(c, 0.8), S.wood, { seg: 5, caps: '' }); K.cyl(x, y + 0.1, z, 0.082, 0.08, c, S.wood, { seg: 8, caps: 'b' }); K.ball(x, y + 0.18, z, 0.082, c, S.wood, { seg: 8, rings: 2, half: true, sy: 0.6 }); }
 
 /** מזוודה קשיחה (כ-90): צלעות, פינות, גלגלים וידית. w×h×d; o: {lie — שוכבת, handle, tag} */
 export function suitcase(K, x, y, z, w, h, d, c, o = {}) {
@@ -61,3 +61,5 @@ export function panHung(K, x, y, z, r, c, o = {}) { const { geo } = K; geo.box(x
 export function lamp(K, x, y, z, s, c, shadeC = '#ffe2ae') { const { geo } = K; geo.cyl(x, y, z, 0.075 * s, 0.02 * s, c, S.gloss, { seg: 9 }); geo.ball(x, y + 0.11 * s, z, 0.075 * s, c, S.gloss, { seg: 8, rings: 4, sy: 1.25 }); geo.cyl(x, y + 0.18 * s, z, 0.012 * s, 0.09 * s, '#c79a45', S.gloss, { seg: 4, caps: '' }); geo.cyl(x, y + 0.25 * s, z, 0.15 * s, 0.17 * s, shadeC, S.lamp, { seg: 11, r2: 0.095 * s, caps: 't' }); }
 /** אגרטל (כ-45) */
 export function vase(K, x, y, z, r, h, c) { const { geo } = K; geo.cyl(x, y, z, r * 0.6, h * 0.45, c, S.gloss, { seg: 9, r2: r, caps: '', aoB: 0.7 }); geo.cyl(x, y + h * 0.45, z, r, h * 0.35, c, S.gloss, { seg: 9, r2: r * 0.42, caps: '' }); geo.cyl(x, y + h * 0.8, z, r * 0.42, h * 0.2, shade(c, 1.15), S.gloss, { seg: 9, r2: r * 0.6, top: shade(c, 0.3) }); }
+/** ציור של שלט קצר (K.label): רקע, צבע, טקסט שמתכווץ לרוחב */
+export function txt(g, w, h, bg, fg, t) { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; let s = h * 0.66; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; do { g.font = `800 ${s}px Rubik,Arial`; s -= 2; } while (g.measureText(t).width > w - 18 && s > 10); g.fillText(t, w / 2, h / 2 + 2); }

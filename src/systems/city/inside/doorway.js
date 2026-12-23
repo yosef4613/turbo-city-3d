@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { nightFactor } from './material.js';
 
-const FW = 256, CH = 320, COLS = 4, ROWS = 4; // אטלס 4×4: 15 הצצות פנימה לפי סוג החנות, והתא האחרון — הכנף
-const KINDS = ['shelves', 'bread', 'ice', 'tables', 'books', 'clothes', 'shoes', 'flowers', 'desk', 'cases', 'bottles', 'toys', 'barber', 'garage', 'fish'];
+const FW = 256, CH = 320, COLS = 4, ROWS = 5; // אטלס 4×5: 18 הצצות פנימה לפי סוג החנות, והתא האחרון — הכנף
+const KINDS = ['shelves', 'bread', 'ice', 'tables', 'books', 'clothes', 'shoes', 'flowers', 'desk', 'cases', 'bottles', 'toys', 'barber', 'garage', 'fish', 'hats', 'bags', 'home'];
 // סוג החדר (inside/rooms) → ציור. מה שלא כאן — מדפי מכולת
-const VIEW = { bakery: 'bread', icecream: 'ice', cafe: 'tables', restaurant: 'tables', books: 'books', clothes: 'clothes', shoes: 'shoes', flowers: 'flowers', bank: 'desk', post: 'desk', hotel: 'desk', taxi: 'desk', phones: 'cases', gadgets: 'cases', optics: 'cases', judaica: 'cases', cellar: 'bottles', pharmacy: 'bottles', toys: 'toys', barber: 'barber', garage: 'garage', fish: 'fish' };
+const VIEW = { bakery: 'bread', icecream: 'ice', cafe: 'tables', restaurant: 'tables', books: 'books', clothes: 'clothes', shoes: 'shoes', flowers: 'flowers', bank: 'desk', post: 'desk', hotel: 'desk', taxi: 'desk', phones: 'cases', gadgets: 'cases', optics: 'cases', judaica: 'cases', cellar: 'bottles', pharmacy: 'bottles', toys: 'toys', barber: 'barber', garage: 'garage', fish: 'fish', hats: 'hats', bags: 'bags', homeware: 'home',
+  market: 'flowers', farmmarket: 'shelves', stationk: 'shelves', supermarket: 'shelves', coastcafe: 'tables', diner: 'tables', bistro: 'tables', boats: 'fish', hostel: 'desk' };
 const PAL = ['#c8452f', '#2f78a8', '#e8ae36', '#4c9150', '#7f4f97', '#f3ead6', '#d9742e'];
-const WALLS = { shelves: ['#fdf0d2', '#efd29c'], bread: ['#ffe9bf', '#e9b56c'], ice: ['#fdeef2', '#c9ecec'], tables: ['#f6d9a8', '#b9764a'], books: ['#ecd3a4', '#a67444'], clothes: ['#f1ede4', '#c9c2b4'], shoes: ['#f7efe0', '#d7b98f'], flowers: ['#eef7df', '#b7d79c'], desk: ['#e9f0f4', '#a9c0cf'], cases: ['#eaf3fa', '#b4cfe3'], bottles: ['#eef6ee', '#bcd6c4'], toys: ['#fff1b8', '#f7c65c'], barber: ['#eaf4f4', '#a9d0d2'], garage: ['#cfd4d8', '#8f989f'], fish: ['#e3f4fa', '#8fc8dc'] };
+const WALLS = { shelves: ['#fdf0d2', '#efd29c'], bread: ['#ffe9bf', '#e9b56c'], ice: ['#fdeef2', '#c9ecec'], tables: ['#f6d9a8', '#b9764a'], books: ['#ecd3a4', '#a67444'], clothes: ['#f1ede4', '#c9c2b4'], shoes: ['#f7efe0', '#d7b98f'], flowers: ['#eef7df', '#b7d79c'], desk: ['#e9f0f4', '#a9c0cf'], cases: ['#eaf3fa', '#b4cfe3'], bottles: ['#eef6ee', '#bcd6c4'], toys: ['#fff1b8', '#f7c65c'], barber: ['#eaf4f4', '#a9d0d2'], garage: ['#cfd4d8', '#8f989f'], fish: ['#e3f4fa', '#8fc8dc'], hats: ['#fbedd0', '#d9b886'], bags: ['#eef4f4', '#9fc0c6'], home: ['#f4f2e2', '#c2d2bd'] };
 const FLOORS = { ice: '#e6d6cc', desk: '#c9c4b8', cases: '#cfd3d6', bottles: '#cfd3cc', garage: '#80868b', fish: '#b9c6ca', barber: '#c5c9c8', flowers: '#c8b795', clothes: '#a98a68' };
 function inside(g, k) {
   const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, O = (c, x, y, a, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }, P = (c, ...q) => { g.fillStyle = c; g.beginPath(); q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]))); g.fill(); };
@@ -31,6 +32,9 @@ function inside(g, k) {
   if (k === 'barber') for (const x of [70, 186]) { R('#7c5636', x - 40, 78, 80, 88); R('#d7eef4', x - 34, 84, 68, 76); P('rgba(255,255,255,.55)', [x - 20, 84], [x - 4, 84], [x - 30, 160], [x - 34, 160], [x - 34, 130]); R('#7c5636', x - 44, 172, 88, 7); O('rgba(0,0,0,.25)', x, 286, 30, 6); R('#aab1b6', x - 3, 250, 6, 34); R('#8c2f2a', x - 24, 232, 48, 18); R('#a83a34', x - 19, 184, 38, 50); R('#23262b', x - 30, 220, 9, 7); R('#23262b', x + 21, 220, 9, 7); }
   if (k === 'garage') { R('#5a636b', 20, 78, 216, 62); for (let i = 0; i < 9; i++) R('#dfe4e7', 32 + i * 23, 88 + (i % 3) * 4, 5, 34 - (i % 4) * 5); O('rgba(0,0,0,.35)', 128, 276, 92, 11); P('#c8452f', [48, 268], [46, 226], [78, 216], [96, 182], [160, 182], [178, 216], [210, 226], [208, 268]); P('#26333f', [86, 214], [101, 188], [155, 188], [170, 214]); R('#23262b', 92, 238, 72, 14); O('#fff4c8', 68, 238, 12, 8); O('#fff4c8', 188, 238, 12, 8); R('#23262b', 52, 262, 26, 16); R('#23262b', 178, 262, 26, 16); }
   if (k === 'fish') { R('#2b7f9c', 54, 80, 148, 50); P('#e9f4f7', [92, 105], [120, 92], [150, 105], [120, 118]); P('#e9f4f7', [146, 105], [166, 93], [166, 117]); O('#2b7f9c', 106, 102, 3); counter(186, '#e6eef0', '#ffffff', 20, 216); P('#f7fcfe', [24, 194], [232, 194], [240, 236], [16, 236]); for (let i = 0; i < 10; i++) { const x = 42 + (i % 5) * 42, y = 205 + (i > 4 ? 19 : 0), c = i % 3 ? '#8fa6b2' : '#ef8f6a'; O(c, x, y, 14, 5.5); P(c, [x + 11, y], [x + 20, y - 6], [x + 20, y + 6]); O('#1c2428', x - 9, y - 1, 1.5); } }
+  if (k === 'hats') { for (let r = 0; r < 4; r++) { const y = 76 + r * 38; shelf(16, y + 27, 224, '#6b3f22'); for (let i = 0; i < 6; i++) { const x = 36 + i * 37, c = ['#17181c', '#2b2f38', '#17181c', '#4b3524', '#26304a'][(i + r) % 5]; O(c, x, y + 24, 16, 4); P(c, [x - 10, y + 24], [x - 8, y + 6], [x, y + 9], [x + 8, y + 6], [x + 10, y + 24]); R('#8a8f98', x - 10, y + 18, 20, 3); } } counter(240, '#4a2a1a', '#d9ad55', 70, 116); }
+  if (k === 'bags') { const C = ['#1f5f9f', '#a8323a', '#e0a02a', '#2f7a68', '#2b2f36', '#d9702a']; for (let r = 0; r < 2; r++) { const y = 74 + r * 62; shelf(18, y + 52, 220, '#c08a4e'); for (let i = 0; i < 6; i++) { const x = 24 + i * 36, h = 34 + ((i * 5 + r * 7) % 12), c = C[(i + r * 2) % 6]; R('#9aa3ab', x + 8, y + 48 - h, 12, 5); R(c, x, y + 52 - h, 28, h); for (let q = 1; q < 4; q++) R('rgba(255,255,255,.25)', x + q * 7, y + 55 - h, 2, h - 6); } } O('#b9c0c6', 128, 262, 92, 24); O('#33383e', 128, 255, 90, 21); R('#d9691f', 80, 232, 96, 18); for (const [x, c] of [[62, C[1]], [108, C[0]], [150, C[2]], [188, C[3]]]) { R(c, x - 14, 212, 28, 44); R('rgba(255,255,255,.25)', x - 6, 216, 3, 36); R('rgba(255,255,255,.25)', x + 4, 216, 3, 36); } }
+  if (k === 'home') { for (let r = 0; r < 4; r++) { const y = 92 + r * 33; shelf(16, y + 25, 224, '#c79a62'); for (let i = 0; i < 8; i++) { const x = 32 + i * 27, c = ['#c8452f', '#2f6b74', '#e0a83a', '#fbfcfc'][(i + r) % 4]; if ((i + r) % 3) { R(c, x - 10, y + 10, 20, 15); R(c, x - 13, y + 8, 26, 3); } else { O('#fbfcfc', x, y + 14, 11); O(c, x, y + 14, 6); } } } for (let i = 0; i < 6; i++) { R('#22262a', 47 + i * 32, 62, 3, 14); O('#c9733c', 48 + i * 32, 84, 11); } counter(226, '#2c4a52', '#f4efe2', 44, 168); R('#c8452f', 92, 208, 34, 18); O('#e0a83a', 164, 215, 14, 12); }
   // מנורות
   for (const x of [58, 128, 198]) { const w = g.createRadialGradient(x, 44, 2, x, 44, 44); w.addColorStop(0, 'rgba(255,253,235,1)'); w.addColorStop(0.25, 'rgba(255,244,205,.75)'); w.addColorStop(1, 'rgba(255,238,190,0)'); g.fillStyle = w; g.fillRect(x - 44, 0, 88, 88); }
   // המשקוף
@@ -46,6 +50,8 @@ function paint() {
     g.fillStyle = 'rgba(255,255,255,.2)'; for (const [a, w] of [[60, 44], [128, 16]]) { g.beginPath(); g.moveTo(a, 0); g.lineTo(a + w, 0); g.lineTo(a + w - 90, CH); g.lineTo(a - 90, CH); g.fill(); }
     g.fillStyle = '#2b3137'; g.fillRect(0, 0, 15, CH); g.fillRect(FW - 15, 0, 15, CH); g.fillRect(0, 0, FW, 9); g.fillRect(0, CH - 24, FW, 24); g.fillStyle = '#e8c477'; g.fillRect(FW - 44, 118, 12, 92);
   });
+  // שלט הבעלות: לוח פליז ליד הדלת של חנות שיוסף קנה
+  cell(KINDS.length + 1, () => { const q = g.createLinearGradient(0, 0, FW, CH); q.addColorStop(0, '#f6dc94'); q.addColorStop(0.45, '#d2a043'); q.addColorStop(1, '#a87726'); g.fillStyle = q; g.fillRect(0, 0, FW, CH); g.strokeStyle = '#3a2410'; g.lineWidth = 8; g.strokeRect(12, 12, FW - 24, CH - 24); g.fillStyle = '#3a2410'; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, y, s] of [['בבעלות', 78, 50], ['יוסף', 146, 74], ['יהודה', 214, 74], ['טורבו סיטי', 272, 32]]) { g.font = `800 ${s}px Rubik,Arial`; g.fillText(t, FW / 2, y); } for (const x of [30, FW - 30]) for (const y of [30, CH - 30]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); } });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
 }
 // התא באטלס → uv של מלבן (flip — תמונת ראי)
@@ -57,13 +63,14 @@ export function createStreetDoor(add) {
   const mat = new THREE.MeshBasicMaterial({ map: paint(), transparent: true, side: THREE.DoubleSide });
   const back = new THREE.Mesh(setCell(new THREE.PlaneGeometry(2.14, 2.62), 0), mat); back.position.set(0, 1.31, 0.03);
   const L = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.98, 2.46), KINDS.length), mat), R = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.98, 2.46), KINDS.length, true), mat); // R — תמונת ראי: הידיות באמצע
+  const plaque = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.6, 0.75), KINDS.length + 1), mat); plaque.position.set(1.5, 1.72, 0.05); plaque.visible = false;
   for (const m of [L, R]) m.position.set(0, 1.25, 0.08);
-  [back, L, R].forEach((m, i) => { m.castShadow = false; m.receiveShadow = false; m.userData.tcShadowSet = true; m.renderOrder = 2 + (i ? 1 : 0); });
-  g.add(back, L, R); add(g);
+  [back, L, R, plaque].forEach((m, i) => { m.castShadow = false; m.receiveShadow = false; m.userData.tcShadowSet = true; m.renderOrder = 2 + (i ? 1 : 0); });
+  g.add(back, L, R, plaque); add(g);
   const place = (k) => { L.position.x = -0.49 - 0.86 * k; R.position.x = 0.49 + 0.86 * k; };
   return {
     /** room — סוג החדר (catalog.js): בוחר את הציור שמבעד לדלת, בלי להעלות טקסטורה */
-    show(d, y, room) { setCell(back.geometry, Math.max(0, KINDS.indexOf(VIEW[room] || 'shelves'))); g.position.set(d.x - d.nx * 1.02, y, d.z - d.nz * 1.02); g.rotation.y = Math.atan2(d.nx, d.nz); g.visible = true; place(0); }, open: place, hide() { g.visible = false; },
+    show(d, y, room, owned = false) { plaque.visible = owned; setCell(back.geometry, Math.max(0, KINDS.indexOf(VIEW[room] || 'shelves'))); g.position.set(d.x - d.nx * 1.02, y, d.z - d.nz * 1.02); g.rotation.y = Math.atan2(d.nx, d.nz); g.visible = true; place(0); }, open: place, hide() { g.visible = false; },
     light(tod) { mat.color.setScalar(0.92 - 0.24 * nightFactor(tod)); }, // בלילה החשיפה בחוץ גבוהה יותר
   };
 }

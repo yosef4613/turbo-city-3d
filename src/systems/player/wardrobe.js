@@ -7,7 +7,7 @@
 const it = (id, slot, shop, name, price, look) => ({ id, slot, shop, name, price, look });
 const over = (top, main) => ({ outfit: { top, main } });
 
-export const SLOTS = { shirt: 'חולצות', over: 'חליפות, אפודות וסוודרים', trousers: 'מכנסיים', neck: 'עניבות וצעיפים', hat: 'כובעים', kippah: 'כיפות', shoes: 'נעליים', glasses: 'משקפיים', hair: 'תספורת', beard: 'זקן' };
+export const SLOTS = { shirt: 'חולצות', over: 'חליפות, אפודות וסוודרים', trousers: 'מכנסיים', neck: 'עניבות וצעיפים', hat: 'כובעים', brim: 'עיצוב המגבעת', kippah: 'כיפות', shoes: 'נעליים', glasses: 'משקפיים', hair: 'תספורת', beard: 'זקן' };
 /** המקומות שאפשר להוריד מהם (חוזרים למה שיש מתחת) */
 export const OPTIONAL = { over: 'בלי שכבה עליונה', neck: 'בלי עניבה וצעיף', hat: 'בלי כובע', glasses: 'בלי משקפיים' };
 
@@ -40,6 +40,23 @@ export const ITEMS = [
   it('hat-black', 'hat', 'dept', 'מגבעת שחורה', 150, { acc: 'hat', outfit: { hat: '#0d0d10' } }),
   it('hat-grey', 'hat', 'dept', 'מגבעת אפורה', 150, { acc: 'hat', outfit: { hat: '#3e434b' } }),
   it('cap-blue', 'hat', 'dept', 'כובע מצחייה כחול', 50, { acc: 'cap', outfit: { cap: '#234e80' } }),
+  // כובעי הדר (סבב 5): מגבעות, מצחיות וכיפות. SOLD_ALSO — מה שהחנות מוכרת וכבר היה בכלבו וביודאיקה
+  it('hat-wide', 'hat', 'hats', 'מגבעת שחורה רחבת שוליים', 320, { acc: 'hat', outfit: { hat: '#0d0d10', hatWide: 0.08, hatBand: '#26282e' } }),
+  it('hat-round', 'hat', 'hats', 'מגבעת שחורה עגולה', 280, { acc: 'hat', outfit: { hat: '#101014', hatRound: true, hatBand: '#2a2c33' } }),
+  it('hat-navy', 'hat', 'hats', 'מגבעת כחול לילה', 240, { acc: 'hat', outfit: { hat: '#1c2742', hatBand: '#0b0f1c' } }),
+  it('hat-brown', 'hat', 'hats', 'מגבעת חומה', 220, { acc: 'hat', outfit: { hat: '#4a3220', hatBand: '#1d130c' } }),
+  it('hat-straw', 'hat', 'hats', 'כובע קש לקיץ', 90, { acc: 'hat', outfit: { hat: '#c9a566', hatWide: 0.08, hatBand: '#4a2f1c' } }),
+  it('cap-black', 'hat', 'hats', 'כובע מצחייה שחור', 60, { acc: 'cap', outfit: { cap: '#1c1e23' } }),
+  it('cap-green', 'hat', 'hats', 'כובע מצחייה ירוק', 60, { acc: 'cap', outfit: { cap: '#2f6b45' } }),
+  it('cap-red', 'hat', 'hats', 'כובע מצחייה אדום', 60, { acc: 'cap', outfit: { cap: '#a8322a' } }),
+  it('cap-turbo', 'hat', 'hats', 'כובע מצחייה של טורבו', 75, { acc: 'cap', outfit: { cap: '#e0a514' } }),
+  it('kippah-white', 'kippah', 'hats', 'כיפה לבנה לשבת', 35, { outfit: { kippah: '#ece8dc' } }),
+  it('kippah-brown', 'kippah', 'hats', 'כיפת זמש חומה', 45, { outfit: { kippah: '#5b3a24' } }),
+  it('kippah-grey', 'kippah', 'hats', 'כיפה אפורה', 40, { outfit: { kippah: '#5a5f68' } }),
+  // עיצוב מגבעת בקיטור — שירות: נשאר על המגבעת, לא פריט בארון
+  it('brim-down', 'brim', 'steam', 'שוליים למטה מלפנים', 30, { outfit: { hatBrim: 'down' } }),
+  it('brim-flat', 'brim', 'steam', 'שוליים ישרים', 30, { outfit: { hatBrim: 'flat' } }),
+  it('brim-up', 'brim', 'steam', 'שוליים למעלה', 30, { outfit: { hatBrim: 'up' } }),
   it('kippah-black', 'kippah', 'judaica', 'כיפת קטיפה שחורה', 0, { outfit: { kippah: '#101218' } }),
   it('kippah-navy', 'kippah', 'judaica', 'כיפת קטיפה כחולה', 45, { outfit: { kippah: '#16264a' } }),
   it('kippah-large', 'kippah', 'judaica', 'כיפה שחורה גדולה', 55, { outfit: { kippah: '#101218', kippahSize: 0.74 } }),
@@ -67,6 +84,8 @@ export const SETS = [
     return { id, name, shirt: 'home-' + id + '-s', trousers: 'home-' + id + '-t' };
   }),
 ];
+const SOLD_ALSO = { hats: new Set(['hat-black', 'hat-grey', 'cap-blue', 'kippah-black', 'kippah-navy', 'kippah-large']) };
+const SERVICE = new Set(['haircut', 'steam']); // נעשה במקום: לא נכנס לארון
 export const BY_ID = new Map(ITEMS.map((x) => [x.id, x]));
 const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };
 
@@ -97,12 +116,12 @@ export function createWardrobe(base, apply) {
       if (o) { if (cur === 'mine') mine = { shirt: worn.shirt, trousers: worn.trousers, over: worn.over, neck: worn.neck }; const w = { ...worn, shirt: o.shirt, trousers: o.trousers }; delete w.over; delete w.neck; worn = w; } else { if (!mine) return false; const w = { ...worn }; for (const k of Object.keys(mine)) if (mine[k]) w[k] = mine[k]; else delete w[k]; worn = w; }
       refresh(); return true;
     },
-    items: (shop, slot) => ITEMS.filter((x) => (!shop || x.shop === shop) && (!slot || x.slot === slot)).map((x) => ({ id: x.id, slot: x.slot, shop: x.shop, name: x.name, price: x.price, owned: owned.has(x.id), worn: worn[x.slot] === x.id })),
+    items: (shop, slot) => ITEMS.filter((x) => (!shop || x.shop === shop || (SOLD_ALSO[shop] && SOLD_ALSO[shop].has(x.id))) && (!slot || x.slot === slot)).map((x) => ({ id: x.id, slot: x.slot, shop: x.shop, name: x.name, price: x.price, owned: owned.has(x.id), worn: worn[x.slot] === x.id })),
     owned: (id) => owned.has(id), worn: () => ({ ...worn }),
     /** קנו: נכנס לארון. תספורת וזקן — שירות, לא נשמרים בארון */
-    own(id) { const x = BY_ID.get(id); if (!x) return false; if (x.shop !== 'haircut') owned.add(id); return true; },
+    own(id) { const x = BY_ID.get(id); if (!x) return false; if (!SERVICE.has(x.shop)) owned.add(id); return true; },
     /** ללבוש. מחזיר הבטחה שמתקיימת כשיוסף כבר נראה כך (או null אם אין שינוי) */
-    wear(id) { const x = BY_ID.get(id); if (!x || (x.shop !== 'haircut' && !owned.has(id))) return null; worn = { ...worn, [x.slot]: id }; if (x.slot === 'hair') delete worn.hat; /* כדי לראות את התספורת; הכובע נשאר בארון */ return refresh(); },
+    wear(id) { const x = BY_ID.get(id); if (!x || (!SERVICE.has(x.shop) && !owned.has(id))) return null; worn = { ...worn, [x.slot]: id }; if (x.slot === 'hair') delete worn.hat; /* כדי לראות את התספורת; הכובע נשאר בארון */ return refresh(); },
     takeOff(slot) { if (!OPTIONAL[slot] || !worn[slot]) return null; const w = { ...worn }; delete w[slot]; worn = w; return refresh(); },
     look: () => lookOf(base, worn), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
@@ -112,7 +131,7 @@ export function createWardrobe(base, apply) {
     load(s) {
       owned = new Set(START); worn = { ...BASE }; mine = null;
       for (const id of (s && s.owned) || []) if (BY_ID.has(id)) owned.add(id);
-      for (const [slot, id] of Object.entries((s && s.worn) || {})) { const x = BY_ID.get(id); if (x && x.slot === slot && (owned.has(id) || x.shop === 'haircut')) worn[slot] = id; }
+      for (const [slot, id] of Object.entries((s && s.worn) || {})) { const x = BY_ID.get(id); if (x && x.slot === slot && (owned.has(id) || SERVICE.has(x.shop))) worn[slot] = id; }
       if (s && s.mine && Object.values(s.mine).every((id) => !id || owned.has(id))) mine = { ...s.mine };
       return refresh();
     },

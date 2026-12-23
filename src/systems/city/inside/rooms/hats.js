@@ -1,8 +1,9 @@
 // כובעי הדר — חנות הכובעים: קיר מגבעות אמיתיות על מדפים מוארים, קיר כובעי מצחייה בצבעים, שולחן כיפות, קופסאות עגולות על המדף העליון,
 // מראה משולשת, ופינת הכובען: קיטור מנחושת, ראשי עץ וכבש שוליים (F — לעצב את המגבעת). בלי בובות ראווה ובלי ראשים: מדפים, ווים וגושי עץ בלבד.
+import { shade } from '../geom.js';
 import { row, along, vol, tone } from '../goods.js';
 import { mirror, tube } from './shapes_r1.js';
-import { hat, cap, kippah, hatbox, block } from './shapes_r5.js';
+import { hat, cap, kippah, hatbox, block, txt } from './shapes_r5.js';
 
 const pk = (r, a) => a[Math.floor(r() * a.length) % a.length];
 row('caps', (g, w, h, r) => { along(w, r, 66, 70, 14, (x, ww, i) => { // כובעי מצחייה מלפנים-צד
@@ -25,14 +26,14 @@ export default {
   build(K, o) {
     const { S, geo } = K, W = K.W, D = K.D, H = K.H, w = W / 2, wal = '#6b3f22', dark = '#3a2114', gold = '#d9ad55', cream = '#f3e6c6', plum = '#4a2f4f', copper = '#d0793f';
     const BL = '#17181c', felt = [BL, '#20232a', BL, '#3a3e47', BL, '#4b3524', BL, '#26304a'];
-    // ---- קיר המגבעות (מימין במסך): ארון עץ עם גב שמנת מואר, 4 מדפים של כובעים אמיתיים, ומעליהם קופסאות עגולות
+    // ---- קיר המגבעות (מימין במסך): ארון עץ עם גב שמנת מואר, 3 מדפים של כובעים אמיתיים, ומעליהם קופסאות עגולות
     const a = 1.7, b = D - 2.35, L = b - a;
     K.left((a + b) / 2, () => {
       const h = 2.62, d = 0.46, n = 3, bw = L / n; geo.box(-L / 2, 0, -0.04, L / 2, h, 0, cream, S.fabric, { skip: 'k', aoB: 0.85 });
-      geo.box(-L / 2, 0, -d, L / 2, 0.5, 0, wal, S.wood); for (let i = 0; i < n * 2; i++) { const x = -L / 2 + (i + 0.5) * bw / 2; geo.box(x - bw / 4 + 0.04, 0.09, -d - 0.018, x + bw / 4 - 0.04, 0.43, -d, shade2(wal, 1.15), S.wood, { skip: 'k' }); geo.ball(x, 0.27, -d - 0.035, 0.022, gold, S.gloss, { seg: 5, rings: 3 }); }
+      geo.box(-L / 2, 0, -d, L / 2, 0.5, 0, wal, S.wood); for (let i = 0; i < n * 2; i++) { const x = -L / 2 + (i + 0.5) * bw / 2; geo.box(x - bw / 4 + 0.04, 0.09, -d - 0.018, x + bw / 4 - 0.04, 0.43, -d, shade(wal, 1.15), S.wood, { skip: 'k' }); geo.ball(x, 0.27, -d - 0.035, 0.022, gold, S.gloss, { seg: 5, rings: 3 }); }
       for (let i = 0; i <= n; i++) { const x = -L / 2 + 0.03 + (L - 0.06) * i / n; geo.box(x - 0.035, 0.5, -d, x + 0.035, h, 0, wal, S.wood, { skip: 'k' }); }
-      for (let r = 0; r < 4; r++) { const y = 0.56 + r * 0.5; geo.box(-L / 2 + 0.03, y - 0.035, -d + 0.02, L / 2 - 0.03, y, 0, wal, S.wood, { skip: 'k' }); K.led(-L / 2 + 0.07, y + 0.44, -0.1, L / 2 - 0.07, '#ffdf9e', 1);
-        for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const x = -L / 2 + bw * (i + (j + 0.5) / 3) + (j - 1) * -0.02, q = i * 3 + j + r * 2, c = felt[(q + r) % 8]; geo.cyl(x, y, -0.23, 0.05, 0.07 + (j % 2) * 0.05, gold, S.gloss, { seg: 6, caps: '', r2: 0.03 }); hat(K, x, y + 0.07 + (j % 2) * 0.05, -0.23, c, { s: 1.22, seg: 10, band: c === BL ? '#3a3d44' : '#15161a', brim: r === 3 ? 0.078 : 0.062, up: (q % 3) * 0.014 + 0.008, round: q % 4 === 3 }); } }
+      for (let r = 0; r < 3; r++) { const y = 0.58 + r * 0.67; geo.box(-L / 2 + 0.03, y - 0.035, -d + 0.02, L / 2 - 0.03, y, 0, wal, S.wood, { skip: 'k' }); K.led(-L / 2 + 0.07, y + 0.61, -0.1, L / 2 - 0.07, '#ffdf9e', 1);
+        for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const x = -L / 2 + bw * (i + (j + 0.5) / 3) + (j - 1) * -0.02, q = i * 3 + j + r * 2, c = felt[(q + r) % 8]; geo.cyl(x, y, -0.23, 0.05, 0.08 + (j % 2) * 0.12, gold, S.gloss, { seg: 5, caps: '', r2: 0.03 }); hat(K, x, y + 0.08 + (j % 2) * 0.12, -0.23, c, { s: 1.5, seg: 9, band: c === BL ? '#3a3d44' : '#15161a', brim: r === 2 ? 0.07 : 0.055, up: (q % 3) * 0.014 + 0.008, round: q % 4 === 3 }); } }
       geo.box(-L / 2 - 0.04, h, -d - 0.05, L / 2 + 0.04, h + 0.12, 0, dark, S.wood); geo.box(-L / 2 - 0.05, h + 0.09, -d - 0.07, L / 2 + 0.05, h + 0.13, 0, gold, S.gloss);
       const bx = [['#efe2c4', '#7a2f3a'], ['#2f4a45', '#e6c98a'], ['#e7d2cf', '#5a3a4a'], ['#c9a05a', '#3a2418'], ['#33405e', '#e9dcc0']]; for (let i = 0; i < 6; i++) { const q = bx[i % 5], x = -L / 2 + (i + 0.5) * L / 6; hatbox(K, x, h + 0.13, -0.27, 0.2, 0.24 + (i % 2) * 0.08, q[0], q[1]); if (i % 3 === 0) hatbox(K, x + 0.02, h + 0.37, -0.27, 0.16, 0.2, bx[(i + 2) % 5][0], bx[(i + 2) % 5][1]); }
       K.solid(-L / 2, -d - 0.02, L / 2, 0.05, 2.6); K.light(0, -0.9, 1.25, 0.85, [1, 0.86, 0.6], L * 0.85, 0);
@@ -48,7 +49,7 @@ export default {
     });
     // ---- פינת הכובען: קיטור מנחושת, ראשי עץ, כבש שוליים
     K.right(6.3, () => {
-      const L2 = 2.0; geo.box(-L2 / 2, 0, -0.62, L2 / 2, 0.88, 0, wal, S.wood); geo.box(-L2 / 2 - 0.03, 0.88, -0.66, L2 / 2 + 0.03, 0.94, 0, dark, S.wood); for (let i = 0; i < 3; i++) { const x = -L2 / 2 + (i + 0.5) * L2 / 3; geo.box(x - 0.28, 0.5, -0.64, x + 0.28, 0.8, -0.62, shade2(wal, 1.2), S.wood, { skip: 'k' }); geo.ball(x, 0.65, -0.655, 0.022, gold, S.gloss, { seg: 5, rings: 3 }); }
+      const L2 = 2.0; geo.box(-L2 / 2, 0, -0.62, L2 / 2, 0.88, 0, wal, S.wood); geo.box(-L2 / 2 - 0.03, 0.88, -0.66, L2 / 2 + 0.03, 0.94, 0, dark, S.wood); for (let i = 0; i < 3; i++) { const x = -L2 / 2 + (i + 0.5) * L2 / 3; geo.box(x - 0.28, 0.5, -0.64, x + 0.28, 0.8, -0.62, shade(wal, 1.2), S.wood, { skip: 'k' }); geo.ball(x, 0.65, -0.655, 0.022, gold, S.gloss, { seg: 5, rings: 3 }); }
       // הדוד: גוף נחושת, כיפה, מד לחץ, צינור כפוף ופייה
       const sx = -0.52; geo.cyl(sx, 0.94, -0.3, 0.17, 0.05, dark, S.metal, { seg: 12 }); geo.cyl(sx, 0.99, -0.3, 0.15, 0.3, copper, S.gloss, { seg: 14, caps: '' }); geo.ball(sx, 1.29, -0.3, 0.15, copper, S.gloss, { seg: 14, rings: 3, half: true, sy: 0.8 }); for (const y of [1.0, 1.27]) geo.cyl(sx, y, -0.3, 0.157, 0.022, gold, S.gloss, { seg: 14, caps: '' });
       geo.cyl(sx, 1.4, -0.3, 0.02, 0.09, gold, S.gloss, { seg: 6 }); tube(K, [[sx + 0.1, 1.33, -0.3], [sx + 0.2, 1.48, -0.31], [sx + 0.36, 1.48, -0.32], [sx + 0.44, 1.36, -0.33]], 0.02, gold, S.gloss, 5); geo.cyl(sx + 0.44, 1.3, -0.33, 0.045, 0.06, copper, S.gloss, { seg: 8, r2: 0.022 });
@@ -57,7 +58,7 @@ export default {
       geo.box(0.76, 0.94, -0.42, 0.96, 0.97, -0.2, '#8a929b', S.metal); geo.box(0.8, 0.97, -0.38, 0.92, 1.05, -0.24, '#3a3f46', S.metal); geo.box(0.83, 1.09, -0.36, 0.89, 1.13, -0.26, wal, S.wood); // מגהץ כובענים
       geo.box(-L2 / 2, 1.62, -0.24, L2 / 2, 1.66, 0, wal, S.wood); for (let i = 0; i < 4; i++) block(K, -0.72 + i * 0.48, 1.66, -0.12, ['#b98a55', '#a5713f', '#c69a63', '#8f5f36'][i]);
       for (let i = 0; i < 6; i++) { geo.cyl(-0.8 + i * 0.32, 1.44, -0.03, 0.055, 0.05, ['#7c1f2b', '#1f3a6b', '#23262b', '#b98a2f', '#2c6b46', '#8a8f98'][i], S.gloss, { seg: 8 }); } // גלילי סרט
-      K.label('hats_steam', 384, 72, (g, lw, lh) => txt(g, lw, lh, plum, '#f2d9a0', 'עיצוב מגבעות בקיטור')); K.sign('hats_steam', 0, 2.22, -0.03, 1.8, 0.34, 0.8); K.solid(-L2 / 2, -0.66, L2 / 2, 0.05, 1.3); K.service(0, -1.15, 1.35, 'steam'); K.light(0, -0.7, 1.1, 0.85, [1, 0.84, 0.58], 1.2, 0);
+      K.label('hats_steam', 384, 72, (g, lw, lh) => txt(g, lw, lh, plum, '#f2d9a0', 'עיצוב מגבעות בקיטור')); K.sign('hats_steam', 0, 2.22, -0.03, 1.8, 0.34, 0.8); K.solid(-L2 / 2, -0.66, L2 / 2, 0.05, 1.3); K.service(0, -1.15, 1.35, 'steam'); K.steam(sx + 0.44, 1.24, -0.4, 0.085, true); K.light(0, -0.7, 1.1, 0.85, [1, 0.84, 0.58], 1.2, 0);
     });
     // ---- מרכז: שולחן עגול לכיפות, ולפניו עמודון מגבעות
     const tz = 3.55; K.at(0.15, tz, 0, () => {
@@ -77,12 +78,10 @@ export default {
     for (const [dx, rt] of [[-0.58, 0.55], [0, 0], [0.58, -0.55]]) K.at(-w + 1.35 + dx * 0.8, D - 0.62 - (dx ? 0.13 : 0), rt, () => { mirror(K, 0, 0.62, 0.5, 1.5, gold); geo.box(-0.28, 0, -0.06, 0.28, 0.56, 0, wal, S.wood); });
     K.at(-w + 1.35, D - 0.55, 0, () => { K.solid(-0.8, -0.35, 0.8, 0.3, 1.8); K.light(0, -0.7, 1.2, 0.8); });
     // ---- עץ כובעים ליד הדלת, שטיח ומנורות
-    K.at(1.95, 1.7, 0.4, () => { geo.cyl(0, 0, 0, 0.22, 0.05, dark, S.wood, { seg: 9 }); geo.cyl(0, 0.05, 0, 0.03, 1.72, wal, S.wood, { seg: 6 }); for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2, y = i % 2 ? 1.36 : 1.68, X = Math.sin(t) * 0.24, Z = Math.cos(t) * 0.24; geo.rod([0, y - 0.05, 0], [X, y + 0.03, Z], 0.013, gold, S.gloss, { seg: 4 }); if (i % 2) cap(K, X, y + 0.02, Z, ['', '#c8392b', '', '#2f7a4a', '', '#1f4f8f'][i], { s: 1.1 }); else hat(K, X, y + 0.02, Z, felt[(i + 3) % 8], { s: 1.15, seg: 9 }); } K.solid(-0.24, -0.24, 0.24, 0.24, 1.6); });
-    K.rug(-1.35, 2.0, 1.65, D - 2.75, '#5a2440', '#7a3a55');
+    K.at(w - 0.62, 0.95, 0.4, () => { geo.cyl(0, 0, 0, 0.22, 0.05, dark, S.wood, { seg: 9 }); geo.cyl(0, 0.05, 0, 0.03, 1.72, wal, S.wood, { seg: 6 }); for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2, y = i % 2 ? 1.36 : 1.68, X = Math.sin(t) * 0.24, Z = Math.cos(t) * 0.24; geo.rod([0, y - 0.05, 0], [X, y + 0.03, Z], 0.013, gold, S.gloss, { seg: 4 }); if (i % 2) cap(K, X, y + 0.02, Z, ['', '#c8392b', '', '#2f7a4a', '', '#1f4f8f'][i], { s: 1.1 }); else hat(K, X, y + 0.02, Z, felt[(i + 3) % 8], { s: 1.15, seg: 9 }); } K.solid(-0.24, -0.24, 0.24, 0.24, 1.6); });
+    K.rug(-1.35, 2.0, 1.65, D - 2.75, '#35182a', '#4a2238');
     for (const [x, z] of [[-1.3, 2.7], [1.5, 2.7], [-1.3, 5.2], [1.5, 5.2]]) K.pendant(x, z, H - 0.85, { style: 'globe', r: 0.2, lr: 2.3, i: 0.95 }); K.track(-1.1, 1.5, D - 2.4, 3, { color: gold, r: 1.5, i: 0.6 });
     K.light(0, D / 2, W * 0.62, 0.26, [1, 0.9, 0.7], 0, D);
     K.person(-1.75, 4.9, { yaw: Math.PI / 2 * -1, act: 'browse' }); K.person(1.9, 3.1, { yaw: Math.PI / 2, act: 'browse', kind: 'kid', role: 'kid' }); K.person(0.75, D - 3.05, { kind: 'queue', act: 'wait', yaw: Math.PI });
   },
 };
-function shade2(c, k) { const n = parseInt(c.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return [f(n >> 16), f((n >> 8) & 255), f(n & 255)]; }
-function txt(g, w, h, bg, fg, t) { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; let s = h * 0.66; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; do { g.font = `800 ${s}px Rubik,Arial`; s -= 2; } while (g.measureText(t).width > w - 18 && s > 10); g.fillText(t, w / 2, h / 2 + 2); }

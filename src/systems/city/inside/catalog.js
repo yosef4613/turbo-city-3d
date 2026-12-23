@@ -36,6 +36,9 @@ export const CATALOG = {
   vine: { room: 'pharmacy', items: mallItems('vine'), say: 'במה אפשר לעזור?' },
   toys: { room: 'toys', name: 'עולם הצעצועים', items: [['מכונית שלט', 140], ['קוביות בנייה', 90], ['דובי גדול', 75], ['פאזל 500', 60], ['רכבת עץ', 120]], say: 'המתנה הכי טובה — כאן.' },
   judaica: { room: 'judaica', wear: 'judaica', name: 'יודאיקה טורבו', items: [['גביע כסף', 280], ['פמוטים', 340], ['סידור מהודר', 85], ['נרות שבת', 24], ['מגש לחלות', 160]], say: 'שלום עליכם! לחתן או לבית?' },
+  hats: { room: 'hats', wear: 'hats', name: 'כובעי הדר', items: [['קופסת כובע לנסיעה', 60], ['מברשת לכובעים', 35], ['כיסוי גשם למגבעת', 25]], say: 'שלום וברכה! מגבעת לשבת, או מצחייה לשמש?' },
+  bags: { room: 'bags', name: 'ארוז ומוכן', keep: 'bags', items: [], say: 'לאן נוסעים? יש לנו תיק לכל דרך.' },
+  homeware: { room: 'homeware', name: 'בית יפה', keep: 'home', items: [], say: 'ברוך הבא! מה חסר בבית?' },
   // ---- שירותים ----
   bay: { room: 'bank', items: mallItems('bay'), do: ['balance', 'deals'], say: 'בנק המפרץ, איך אפשר לעזור?' },
   post: { room: 'post', items: mallItems('post'), say: 'לשלוח או לאסוף?' },
@@ -51,5 +54,5 @@ void COFFEE;
 export const entryOf = (brand) => CATALOG[brand] || null;
 
 // בחנות לבוש: מה עוד נמכר חוץ ממה שלובשים
-const KEEP_ITEMS = { eyes: ['נרתיק קשיח', 'ערכת ניקוי עדשות'], judaica: null };
-export const restItems = (E) => (!E.wear ? E.items : E.wear === 'judaica' ? E.items : E.items.filter((i) => (KEEP_ITEMS[E.wear] || []).includes(i[0])));
+const KEEP_ITEMS = { eyes: ['נרתיק קשיח', 'ערכת ניקוי עדשות'], judaica: null, hats: null };
+export const restItems = (E) => (!E.wear ? E.items : KEEP_ITEMS[E.wear] === null ? E.items : E.items.filter((i) => (KEEP_ITEMS[E.wear] || []).includes(i[0])));

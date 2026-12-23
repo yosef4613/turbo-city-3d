@@ -73,8 +73,8 @@ export const UPPER = [
   { id: 'up-cafe', cat: 'cafe', room: 'cafe', name: 'קפה טורבו — הגלריה', brand: 'cafe', side: 'S', x: 19.7 },
   { id: 'win-books', name: 'ספרים ועיתונים', brand: 'books', side: 'N', x: -42, window: ['books0', 'books1', 'books2'] },
   { id: 'win-gifts', name: 'מתנות', side: 'N', x: 42, window: ['gifts', 'silver', 'gifts'], colors: ['#5a1f3a', '#f2c230'] },
-  { id: 'win-home', name: 'בית יפה', side: 'S', x: -42.3, window: ['pots', 'plates', 'mugs'], colors: ['#2c4a52', '#f2d9a8'] },
-  { id: 'win-bags', name: 'תיקים ומזוודות', side: 'S', x: -31, window: ['bags', 'bags', 'bags'], colors: ['#3a2a1c', '#e0b070'] },
+  { id: 'win-home', name: 'בית יפה', brand: 'homeware', side: 'S', x: -42.3, window: ['kettles', 'plates', 'pots'], colors: ['#2c4a52', '#f2d9a8'] },
+  { id: 'win-bags', name: 'ארוז ומוכן', brand: 'bags', side: 'S', x: -31, window: ['suitcases', 'leather', 'suitcases'], colors: ['#b04a12', '#ffe9c4'] },
   { id: 'win-eyes', name: 'משקפי המגדלים', brand: 'eyes', side: 'S', x: 31, window: ['glasses', 'glasses', 'glasses'] },
   { id: 'win-shoes', name: 'סוליה — ילדים', brand: 'sole', side: 'S', x: 42.3, window: ['shoes1', 'shoes0', 'shoes1'] },
 ];

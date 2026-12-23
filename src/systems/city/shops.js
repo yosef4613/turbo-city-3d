@@ -170,7 +170,8 @@ export function buildShopMap(world) {
 }
 
 // [מותג, כמה סניפים, הרובעים]; רק חנויות רגילות (why 'street') של מותג נפוץ (יותר מ-24 סניפים), ובמרחק 260 מ' לפחות זו מזו
-const FRESH = [['bakery', 9, ['oldtown', 'suburbs', 'downtown', 'marina']], ['garage', 6, ['suburbs', 'port_airport', 'oldtown', 'sports']], ['taxi', 5, ['downtown', 'suburbs', 'oldtown', 'marina']], ['toys', 5, ['oldtown', 'suburbs', 'downtown']], ['judaica', 6, ['oldtown', 'suburbs', 'downtown']]];
+const FRESH = [['bakery', 9, ['oldtown', 'suburbs', 'downtown', 'marina']], ['garage', 6, ['suburbs', 'port_airport', 'oldtown', 'sports']], ['taxi', 5, ['downtown', 'suburbs', 'oldtown', 'marina']], ['toys', 5, ['oldtown', 'suburbs', 'downtown']], ['judaica', 6, ['oldtown', 'suburbs', 'downtown']],
+  ['hats', 6, ['oldtown', 'downtown', 'suburbs', 'marina']], ['bags', 6, ['downtown', 'oldtown', 'suburbs', 'marina']], ['homeware', 6, ['suburbs', 'oldtown', 'downtown', 'marina']]]; // סבב 5 — בסוף, כדי שהקודמות לא יזוזו
 function freshShops(map) {
   const count = new Map(); for (const r of map.values()) count.set(r.brand, (count.get(r.brand) || 0) + 1);
   const list = [...map.values()].filter((r) => r.why === 'street').sort((a, b) => hashStr('fresh' + a.bid) - hashStr('fresh' + b.bid));
