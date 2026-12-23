@@ -94,13 +94,15 @@ function run(M, s, st, E, i) {
   st.busy = i; st.auto = 0;
   if (R) clearActs(st);
   E.stepChanged(M);
-  const after = () => { if (st.gone) return; effects(M, s, st, E, a); speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
+  const talk = () => { if (!st.gone) speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
+  // מי שהולך (go) — קודם מגיע, ואז מדברים (עד 6 שנ')
+  const after = () => { if (st.gone) return; effects(M, s, st, E, a); if (st.R && a.go && a.goWait !== false) { hold(E, st.R); st.come = { who: list(a.go).map((g) => g.char), t: 0, then: talk }; } else talk(); };
   if (a.sec && R) {
     hold(E, R);
     if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: null });
     if (a.at && a.face !== false) turn(R, a.face || a.at);
     R.work(a.sec, a.doing || a.text + '…', () => { handBack(E); after(); }, { sfx: a.sfx });
-  } else { if (a.sfx) E.play(a.sfx); after(); }
+  } else { if (R && a.face) turn(R, a.face); if (a.sfx) E.play(a.sfx); after(); }
 }
 const turn = (R, at) => { const dx = at[0] - R.st.x, dz = at[1] - R.st.z; if (Math.hypot(dx, dz) > 0.25) R.st.yaw = Math.atan2(dx, -dz); };
 const handBack = (E) => { const c = K.cur(); if (c && c.hand && !c.hand.inCar) K.setPose(E, K.carryPose(c.hand.P || {}, c.hand), { prop: c.hand.group }); else K.setPose(E, null, { prop: null }); };
@@ -191,13 +193,14 @@ export const HANDLERS = {
       const RM = roomsOf(E, s.room);
       const g = RM ? gate(M, st, E, s.room, s.door, dt) : 'off';
       if (g === 'out') {
-        if (st.R) { st.R = null; st.talk = null; st.ask = null; st.speaking = false; if (st.busy != null) { E.hush(M); st.busy = null; } LIVE.R = null; E.stepChanged(M); }
+        if (st.R) { st.R = null; st.come = null; st.talk = null; st.ask = null; st.speaking = false; if (st.busy != null) { E.hush(M); st.busy = null; } LIVE.R = null; E.stepChanged(M); }
         return st.over ? 'done' : null;
       }
       if (g === 'in') {
         const R = RM.R();
         if (st.R !== R) { st.R = R; if (st.over) { offer(M, s, st, E); return null; } sync(E, s, R); offer(M, s, st, E); }
       } else if (!st.win.length && !st.over) offer(M, s, st, E); // אין פנים: ליד הדלת
+      if (st.come) { const c = st.come; c.t += dt; if (c.t > 6 || (c.t > 0.3 && c.who.every((id) => { const P = LIVE.people.get(id); return !P || !P.path; }))) { st.come = null; c.then(); } return null; }
       if (st.talk) talkTick(E, st);
       if (st.busy != null) { if (st.ask && !st.speaking && (st.re = (st.re || 0) - dt) < 0 && st.askClosed) { st.askClosed = false; ask(M, s, st, E, st.ask.c); } return null; }
       const w = open(s, st);
