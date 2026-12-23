@@ -9,6 +9,7 @@
 //   (low), צף ולוגריתמי, בלי תלות ביחידות של polygonOffset.
 // בלי הקצאות בפריים: רשימת הרכבים (listInto) ומידות הדגמים מתרעננות כל REFRESH פריימים לתוך רשומות קבועות.
 import * as THREE from 'three';
+import { PED_CROWDS } from '../../shared/ped_crowds.js';
 
 const MAX = 64, MAX_CARS = 40;
 const NEAR = 48, FAR = 72; // דעיכה עם המרחק מהמצלמה (מ')
@@ -234,6 +235,7 @@ export function createContact({ ctx, scene }) {
         if (g.visible && g.isGroup && n < MAX && g.position.distanceToSquared(cp) < FAR * FAR) putRoot(g, cp);
       }
       putPeds(pedNear, cp); putPeds(pedFar, cp);
+      for (const m of PED_CROWDS) if (m.parent && m.parent.visible) putPeds(m, cp);
       uniforms.uK.value = k; uniforms.uFog.value = fog;
       mesh.count = n;
       if (n) {

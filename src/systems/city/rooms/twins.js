@@ -71,6 +71,23 @@ for (const [zs, zn] of [[-3.6, -4.42], [-9.6, -10.42]]) for (const x of [-8.3, -
 DESKS.push([0.2, -10.42, true], [1.9, -10.42, true]);
 const worker = (k, v, extra) => { const [x, z, north] = DESKS[k]; return { id: 'w' + k, role: k % 2 ? 'visitor' : 'clerk', v, room: 'office', do: 'type', at: { x, z: z + (north ? -0.75 : 0.75), yaw: north ? Math.PI : 0, sit: true }, extra }; };
 
+// ציורי המבואה לגשר: שני המגדלים, והגשר שנבנה ביניהם שלב אחרי שלב
+const skyBack = (g, w, h, a = '#7fb4dc', b = '#f3e7cf') => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+const twoTowers = (g, w, h, x0, x1, tw, top) => { for (const x of [x0, x1]) { g.fillStyle = '#4c6a86'; g.fillRect(x - tw / 2, top, tw, h - top); g.fillStyle = 'rgba(255,240,200,.55)'; for (let r = 0; r < 14; r++) for (let c = 0; c < 4; c++) if ((r * 5 + c * 3 + (x > w / 2 ? 1 : 0)) % 4) g.fillRect(x - tw * 0.4 + c * tw * 0.21, top + h * 0.03 + r * h * 0.065, tw * 0.13, h * 0.035); } };
+const bridgeStep = (i, title) => (g, w, h) => {
+  skyBack(g, w, h, i === 3 ? '#2b4a86' : '#7fb4dc', i === 3 ? '#f2a65a' : '#f3e7cf'); const H = h * 0.82, y = H * 0.46, a = w * 0.3, b = w * 0.7; twoTowers(g, w, H, w * 0.18, w * 0.82, w * 0.24, H * 0.1); g.lineCap = 'round';
+  g.strokeStyle = '#2d3e4f'; g.lineWidth = h * 0.012; g.beginPath(); g.moveTo(a, y); g.quadraticCurveTo(w / 2, y + H * (i ? 0.02 : 0.1), b, y); g.stroke();
+  if (i > 0) { const n = i === 1 ? 3 : 6; g.fillStyle = '#c96a2a'; for (let k = 0; k < n; k++) g.fillRect(a + (k * (b - a)) / 6, y - H * 0.02, (b - a) / 6 - 2, H * 0.05); if (i === 1) { g.strokeStyle = '#f2b705'; g.beginPath(); g.moveTo(w * 0.56, H * 0.05); g.lineTo(w * 0.56, y - H * 0.02); g.stroke(); g.fillRect(w * 0.51, y - H * 0.02, w * 0.1, H * 0.05); } }
+  if (i > 1) { g.fillStyle = '#bfe6f5'; g.fillRect(a, y - H * 0.13, b - a, H * 0.11); g.strokeStyle = '#ffffff'; g.lineWidth = 2; for (let k = 0; k <= 6; k++) { const x = a + (k * (b - a)) / 6; g.beginPath(); g.moveTo(x, y - H * 0.13); g.lineTo(x, y - H * 0.02); g.stroke(); } }
+  if (i > 2) { g.fillStyle = '#1b2230'; for (let k = 0; k < 5; k++) { const x = a + ((k + 0.7) * (b - a)) / 5.6; g.fillRect(x - 2, y - H * 0.085, 5, H * 0.065); g.beginPath(); g.arc(x, y - H * 0.1, 3.6, 0, 7); g.fill(); } }
+  g.fillStyle = '#f7f3e8'; g.fillRect(0, H, w, h - H); g.fillStyle = '#1d2f42'; g.font = `800 ${h * 0.115}px Rubik, Heebo, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(`${i + 1} · ${title}`, w / 2, H + (h - H) * 0.52);
+};
+const bridgeCut = (g, w, h) => {
+  g.fillStyle = '#16324c'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,205,240,.14)'; g.lineWidth = 1; for (let x = 0; x < w; x += h / 8) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += h / 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = '#d7ecfb'; g.lineWidth = 3; const a = w * 0.2, b = w * 0.66, y = h * 0.4; for (const [x, s] of [[a, -1], [b, 1]]) g.strokeRect(s < 0 ? x - w * 0.13 : x, h * 0.12, w * 0.13, h * 0.76); g.strokeRect(a, y, b - a, h * 0.17); for (let k = 0; k < 12; k++) { const x0 = a + (k * (b - a)) / 12, x1 = x0 + (b - a) / 12; g.beginPath(); g.moveTo(x0, k % 2 ? y : y + h * 0.17); g.lineTo(x1, k % 2 ? y + h * 0.17 : y); g.stroke(); }
+  g.strokeStyle = g.fillStyle = '#ffc857'; g.lineWidth = 2.5; const m0 = w * 0.43; g.beginPath(); g.moveTo(m0, y + h * 0.19); g.lineTo(m0, h * 0.88); g.stroke(); for (const [yy, d] of [[y + h * 0.19, 1], [h * 0.88, -1]]) { g.beginPath(); g.moveTo(m0, yy); g.lineTo(m0 - 7, yy + d * 12); g.lineTo(m0 + 7, yy + d * 12); g.fill(); }
+  g.direction = 'rtl'; g.textBaseline = 'middle'; g.textAlign = 'right'; g.font = `800 ${h * 0.1}px Rubik, Heebo, Arial`; g.fillText('118 מ׳', m0 - w * 0.015, h * 0.73); g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = `900 ${h * 0.12}px Rubik, Heebo, Arial`; g.fillText('גשר השמיים', w * 0.975, h * 0.2); g.fillStyle = '#bfe0f5'; g.font = `600 ${h * 0.074}px Rubik, Heebo, Arial`; ['רצפת זכוכית', 'זז 3 ס״מ ברוח', '(זה בסדר)'].forEach((t, i) => g.fillText(t, w * 0.975, h * (0.4 + i * 0.15)));
+};
 export default {
   id: 'twins', style: 'office',
   storeys: [
@@ -80,7 +97,7 @@ export default {
     { id: 'f29', name: 'קומה 29', y: 12, h: 3.1, horizon: 0.22, rooms: [
       { id: 'office', name: 'קומה 29 — המשרדים', r: [-12, -14, 6, 0], floor: m('carpet', '#4f6580'), wall: m('plaster', '#e8edf1'), base: STEEL_D, lamps: 'strip', frameDark: true, windows: [{ side: 'n', n: 6, y0: 0.55, y1: 2.7 }, { side: 's', n: 5, y0: 0.55, y1: 2.7 }] },
       { id: 'meeting', name: 'חדר הישיבות', r: [6, -14, 12, -8.5], floor: m('carpet', '#6a4a55'), wall: m('slats', '#a9774a'), frameDark: true, windows: [{ side: 'e', n: 2, y0: 0.6, y1: 2.6 }], glass: [{ side: 'w', a: 1.9, b: 5.35, y0: 0.08, y1: 2.6 }] },
-      { id: 'foyer', name: 'המבואה לגשר', r: [6, -8.5, 12, -5.5], floor: m('marble', '#cfd8e0'), wall: m('plaster', '#5b7897'), lamps: 'spot' },
+      { id: 'foyer', name: 'המבואה לגשר', r: [6, -8.5, 12, -5.5], floor: m('marble', '#cfd8e0'), wall: m('plaster', '#dfe6ec'), dado: m('slats', '#8a6238'), dadoH: 1.15, lamps: 'spot' },
       { id: 'kitchen', name: 'המטבחון', r: [6, -5.5, 12, 0], floor: m('tile', '#c4cdd2'), wall: m('plaster', '#f2e6cf'), frameDark: true, windows: [{ side: 's', n: 2 }] },
     ], doors: [
       { at: [6, -9.6], w: 1.2, h: 2.5, kind: 'slide', sign: 'חדר ישיבות' }, { at: [6, -7], w: 3, kind: 'open' }, { at: [6, -2.7], w: 2.6, h: 2.5, kind: 'open' },
@@ -179,7 +196,12 @@ export default {
       K.sign({ text: 'גשר השמיים ←\nלטרקלין: 17 מ׳, גובה 118', x: 11.78, z: -7, y: 2.66, w: 2.2, h: 0.42, yaw: -Math.PI / 2, bg: '#173a5c' });
       K.plant([11.3, -8.1, 0], { s: 0.9 }); K.plant([11.3, -5.9, 0], { s: 0.9 });
       K.rug(9, -7, 5.4, 1.5, { tex: 'carpet', color: '#2f4f74' });
-      K.picture(K.wall('n', 3), { kind: 'sea', w: 1.4, h: 0.85 }); K.bench(K.wall('s', 3, 0.35), { n: 2 });
+      // קיר הסיפור של הגשר: ארבעה שלבי בנייה (קיר צפון), ומולו חתך הגשר עם הגובה
+      ['הכבל הראשון', 'הקורות עולות', 'רצפת הזכוכית', 'נפתח לקהל'].forEach((t, i) => K.picture(K.wall('n', 0.95 + i * 1.3, 0.02), { w: 1.05, h: 0.78, y: 1.32, frame: '#2d3e4f', kind: 'bridge' + i, draw: bridgeStep(i, t) }));
+      K.picture(K.wall('s', 3, 0.02), { w: 3.6, h: 1.05, y: 1.3, frame: '#2d3e4f', kind: 'bridgeCut', draw: bridgeCut });
+      K.bench(K.wall('s', 3, 0.35), { n: 2 });
+      // פס אור על הרצפה מוביל אל הדלת
+      for (const z of [-7.82, -6.18]) K.put([8.9, z, 0], 0, 0, 0, (g) => g.box(0, 0.002, 0, 5.2, 0.014, 0.05, m('flat', '#a9d4f2', { glow: 0.9 })));
     },
     kitchen(K) {
       K.kitchen(K.wall('e', 2.4, 0.33), { w: 3, color: '#3f5f86', top: '#e9ecef' });

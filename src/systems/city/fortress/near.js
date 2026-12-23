@@ -6,7 +6,8 @@ import { K } from '../materials.js';
 import { FONT } from '../brands.js';
 import { signGeometry, signMaterial } from '../signs.js';
 import { Mesher, OUT, IN } from '../mesher.js';
-import { makePedMeshes, F } from '../../peds/mesh.js';
+import { makePedMeshes, pedBody, putPed, PED_ATTRS as AT, F } from '../../peds/mesh.js';
+import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 import { ACTIONS } from '../../../core/input.js';
 import { FORT, fortFrame, fortW, fortL, PATH, legH, PALACE, KEEP, CISTERN, SHADE, fortHeading, groundAt, spotW } from '../../../shared/fortress.js';
 import { buildOutside, buildCistern, C } from './build.js';
@@ -48,7 +49,7 @@ function* drawSigns(world) {
 // ---------- המטיילים (רשת המופעים של הולכי הרגל — אותה תוכנית שיידר) ----------
 const PAL = { shirt: ['#e9e4d6', '#8fb3c9', '#d98f4e', '#5f7f5a', '#c9b98a', '#7d93b5', '#b95f4a'], pants: ['#2f3540', '#4b4438', '#6d6452', '#28303a'], skin: ['#e0b08c', '#c98f6a', '#a8714f', '#eac3a0'], acc: ['#e8dcc0', '#8a5a34', '#c8452f', '#2f5f7a'] };
 const hx = (h) => { const c = col(h); return c; };
-function look(i, kid) { const r = (k) => hash1(i * 131 + k * 17 + 3), p = (a, k) => hx(a[Math.floor(r(k) * a.length)]); return { h: kid ? 1.28 + r(1) * 0.2 : 1.7 + r(1) * 0.14, shirt: p(PAL.shirt, 2), pants: p(PAL.pants, 3), skin: p(PAL.skin, 4), hair: r(5) < 0.2 ? 1 : 0, acc: p(PAL.acc, 6), flags: (r(7) < 0.55 ? F.CAP : F.KIPPAH) | (r(8) < 0.6 ? F.PACK : 0) | (!kid && r(9) < 0.45 ? F.BEARD : 0) }; }
+function look(i, kid) { const r = (k) => hash1(i * 131 + k * 17 + 3), p = (a, k) => hx(a[Math.floor(r(k) * a.length)]); return pedBody({ kind: kid ? 'kid' : 'man', h: kid ? 1.28 + r(1) * 0.2 : 1.7 + r(1) * 0.14, shirt: p(PAL.shirt, 2), pants: p(PAL.pants, 3), skin: p(PAL.skin, 4), hair: !kid && r(5) < 0.2 ? 0.85 : r(5) * 0.12, acc: p(PAL.acc, 6), flags: (r(7) < 0.55 ? F.CAP : F.KIPPAH) | (r(8) < 0.6 ? F.PACK : 0) | (!kid && r(9) < 0.45 ? F.BEARD : 0) | (r(10) < 0.4 ? F.TUCK : 0) | (r(11) < 0.3 ? F.GLASSES : 0) }); }
 // עומדים / יושבים: [a, b, y, מבט אל (a,b), תנוחה (0 עומד, 1 יושב, 4 מנופף), ילד]
 const STAND = [
   [2.4, -9.6, Y, [6.5, -6.4], 0], [3.6, -10.8, Y, [6.5, -6.4], 0], [5.2, -11.2, Y, [6.5, -6.4], 0, 1], [1.6, -8.0, Y, [6.5, -6.4], 0], [2.2, -6.2, Y, [6.5, -6.4], 0, 1],
@@ -123,11 +124,11 @@ export async function createNear({ ctx, env, world, rock }) {
   const mission = createFortMission({ ctx, props: { lamp, jar }, key });
 
   // המטיילים
-  const peds = makePedMeshes(26, 1), crowdM = peds.near; peds.far.geometry.dispose(); group.add(crowdM); crowdM.userData.tcShadowSet = true; // רמת פירוט אחת: קריאת ציור אחת, ורק מי שבכיוון המבט
+  const peds = makePedMeshes(26, 1, 'fortress-people'), crowdM = peds.near; PED_CROWDS.add(crowdM); peds.far.geometry.dispose(); group.add(crowdM); crowdM.userData.tcShadowSet = true; // רמת פירוט אחת: קריאת ציור אחת, ורק מי שבכיוון המבט
   const P = [], pp = pathPts();
   STAND.forEach(([a, b, y, t, pose, kid], i) => { const p = fortW(a, b), q = fortW(t[0], t[1]); P.push({ L: look(i, kid), x: p[0], z: p[1], y, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]), pose, ph: i * 1.7, amp: 0 }); });
   ROUTES.forEach((r, i) => { const pts = (r.kind === 'path' ? pp : r.pts.map((q) => [q[0], q[1], Y])).map((q) => [...fortW(q[0], q[1]), q[2]]), S = [0]; for (let k = 1; k < pts.length; k++) S.push(S[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); P.push({ L: look(i + 40, r.kid), route: { pts, S, len: S[S.length - 1], v: r.v, off: (r.t0 ?? i * 0.2) }, pose: 0, ph: 0, amp: 0.62, x: 0, y: 0, z: 0, yaw: 0 }); });
-  const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E3 = new THREE.Euler(0, 0, 0, 'YXZ'), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), AT = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
+  const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E3 = new THREE.Euler(0, 0, 0, 'YXZ'), V3 = new THREE.Vector3(), S3 = new THREE.Vector3();
   let camObj = null;
   function crowd(t, cam, night) {
     if (!camObj) camObj = call('render', 'camera') || null;
@@ -140,9 +141,9 @@ export async function createNear({ ctx, env, world, rock }) {
       const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, d2 = dx * dx + dy * dy + dz * dz, under = p.y < Y - 16 && p.y > Y - 19;
       if (d2 > 110 * 110 || (under && !inside && d2 > 900)) continue;
       if (e && dx * -e[8] + dy * -e[9] + dz * -e[10] < -2.5) continue; // מאחורי המצלמה
-      const q = crowdM, k = n++, sc = p.L.h / 1.75, g = q.geometry.attributes, w4 = (a, x, y, z, w) => { const o = k * 4, A = a.array; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = w; };
-      E3.set(0, p.yaw, 0); M4.compose(V3.set(p.x, p.pose === 1 ? p.y + 0.48 - 0.9 * sc : p.y, p.z), Q4.setFromEuler(E3), S3.set(sc, sc, sc)).toArray(q.instanceMatrix.array, k * 16);
-      w4(g.iShirt, ...p.L.shirt, 0); w4(g.iPants, ...p.L.pants, 0); w4(g.iSkin, ...p.L.skin, p.L.hair); w4(g.iAcc, ...p.L.acc, p.L.flags); w4(g.iAnim, p.pose === 4 ? t * 1.3 : p.ph % (TAU * 64), p.amp, p.pose, p.route ? 0 : Math.sin(t * 0.5 + p.ph) * 0.45);
+      const q = crowdM, k = n++, sc = p.L.h / 1.75;
+      E3.set(0, p.yaw, 0); M4.compose(V3.set(p.x, p.pose === 1 ? p.y + 0.48 - p.L.hip * sc : p.y, p.z), Q4.setFromEuler(E3), S3.set(sc, sc, sc)).toArray(q.instanceMatrix.array, k * 16);
+      putPed(q.geometry.attributes, k, p.L, p.pose === 4 ? t * 1.3 : p.ph % (TAU * 64), p.amp, p.pose, p.route ? 0 : Math.sin(t * 0.5 + p.ph) * 0.45);
     }
     { const q = crowdM; q.count = n; q.visible = n > 0; if (n) { q.instanceMatrix.needsUpdate = true; for (const a of AT) q.geometry.attributes[a].needsUpdate = true; } }
   }
@@ -182,7 +183,7 @@ let seen = false;
     },
     dispose() {
       mission.leave(); call('ui', 'removePlace', 'fort_guide'); if (npcs) { call('npc', 'despawn', 'fort_guide'); call('npc', 'despawn', 'fort_elkana'); }
-      for (const g of tmp) g.dispose(); crowdM.geometry.dispose(); peds.material.dispose(); tex.dispose(); signs.material.dispose();
+      for (const g of tmp) g.dispose(); PED_CROWDS.delete(crowdM); crowdM.geometry.dispose(); peds.material.dispose(); tex.dispose(); signs.material.dispose();
     },
   };
 }

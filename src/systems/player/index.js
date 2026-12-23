@@ -460,7 +460,7 @@ export default function createPlayer() {
     cameraCut(c) {
       if (!c) { cut = null; emitCam(); return true; }
       if (![c.x, c.y, c.z, c.lx, c.ly, c.lz].every(Number.isFinite)) return false;
-      cut = { x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 55, t: 0, duration: Number.isFinite(c.duration) ? c.duration : 3, then: c.then || 'back', px: c.x, py: c.y, pz: c.z, plx: c.lx, ply: c.ly, plz: c.lz };
+      cut = { x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 55, t: 0, duration: Number.isFinite(c.duration) ? c.duration : 3, then: c.then || 'back', px: c.x, py: c.y, pz: c.z, plx: c.lx, ply: c.ly, plz: c.lz, hard: !!c.hard };
       emitCam();
       return true;
     },

@@ -9,7 +9,7 @@
 // הכלי: הרכב של העבודה הוא טנדר התחזוקה של השדה (הפיזיקה), ובמקומו מצויר הכלי האמיתי (ground/index.js מסתיר את הרכב).
 
 import { addFx, removeFx, groundY, angDiff, mat, box, textSign, sceneGroup, padMesh } from './fx.js';
-import { cancelJob, expectedPay } from './common.js';
+import { expectedPay } from './common.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const GROUND_KINDS = ['fuel', 'bags', 'push'];
@@ -162,7 +162,6 @@ export const ground = {
     if (ph === 'hooked') return r.planePhase === 'pushback' ? 'דוחפים את המטוס לאחור…' : 'מחובר — ממתינים לאישור דחיפה';
     return `סע עם הגורר אל מול האף של המטוס ב${where} — פנים אל המטוס, ועצור על הסימון הצהוב`;
   },
-  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
   timeLeft(M, s, st) { return st.T ? Math.max(0, st.T - (M.t - st.t0)) : null; },
   exit(M, s, st, E) {
     const g = G(E);

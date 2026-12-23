@@ -65,7 +65,7 @@ export function computeLayout(cfg, n) {
     aqua.x1 = aqua.x0 + aqua.w; aqua.z1 = aqua.z0 + aqua.d;
   }
   const pad = L.pad ? { x: cfg.pad.x, z: cfg.pad.z, r: cfg.pad.r } : null;
-  const fountain = L.fountain ? (L.n === 7 ? { x: main.x0 + main.doorX, z: main.z1 + 4.6, r: 1.7 } : { x: pad.x - 6.5, z: 5.2, r: 1.6 }) : null;
+  const fountain = L.fountain ? (L.n === 7 ? { x: main.x0 + main.doorX + 6, z: main.z1 + 4.6, r: 1.7 } /* ליד המדרגות, לא מולן: על הסף היא חסמה את הכניסה בהליכה */ : { x: pad.x - 6.5, z: 5.2, r: 1.6 }) : null;
   const flags = [];
   for (let i = 0; i < (L.flags || 0); i++) flags.push({ x: L.n === 8 ? main.x0 + main.W / 2 : main.x1 + 1.2 + i * 1.6, z: L.n === 8 ? main.z1 + 1.4 : main.z1 + 1.2 });
 
