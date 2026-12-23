@@ -168,7 +168,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     S.vx = camL.x; S.vz = camL.z; S.visT = S.t; const ch = st.si !== S.vsi; S.vsi = st.si;
     S.vis.clear(); sight(st.si, st.x, st.z, S.room, S.vis); const cr = walker.roomAt(camL.x, camL.z, st.si); if (cr) sight(st.si, camL.x, camL.z, cr.id, S.vis);
     // ליד מדרגות או חלל כפול — גם הקומה המחוברת
-    const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.vis) { const q = plan.roomOf.get(id); if (q && q.link) linked.add(q.link); } void rr;
+    const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.vis) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
     for (const Q of ST) {
       if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.vis); for (const p of Q.props) p.me.visible = !p.hidden && (S.vis.has(p.p.room) || p.me === S.carry || p.always); }
       else { const v = new Set(); for (const id of linked) { const q = plan.roomOf.get(id); if (q && q.storey === Q.S) { v.add(id); } } Q.g.visible = v.size > 0; if (v.size) { Q.b.main.show(v); for (const p of Q.props) p.me.visible = v.has(p.p.room); } }
