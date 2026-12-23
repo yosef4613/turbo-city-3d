@@ -4,6 +4,12 @@
 
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
+  // אי הדקל והגשר האדום (r4-island) — ראשונים ברשימה
+  ['palm_island', 'אי הדקל'],
+  ['palm_marina', 'מרינת הדקל'],
+  ['palm_hotel', 'מלון הדקל'],
+  ['bay_light', 'פנס המפרץ'],
+  ['red_bridge', 'הגשר האדום'],
   ['sky_tower', 'מגדל הרקיע ואגם המזרקות'],
   ['twin_towers', 'מגדלי התאומים'],
   ['science_museum', 'מוזיאון המדע'],
@@ -57,6 +63,8 @@ export function attachWarp(U) {
     }
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
+    // פנים המבנים של ערכת החדרים (city/rooms): קופצים אל מול הדלת, ונכנסים בהליכה
+    try { const RM = U.api('city', 'rooms'); for (const p of (RM && RM.places ? RM.places() : [])) { const d = p.doors.find((q) => !q.hidden); if (d) top.push({ id: '@room_' + p.id, name: p.name + ' — הכניסה', sub: 'מול הדלת, נכנסים בהליכה', go: () => goStation(RM.door(p.id, d.id)) }); } } catch { /* */ }
     // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
     const CC = U.api('city', 'cablecar');
     if (CC && CC.stations) {
@@ -66,8 +74,21 @@ export function attachWarp(U) {
         top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה ברגל', go: () => goStation(st.door) });
       }
     }
+    // מגדל השעון (r4-fortress): הכניסה, וחדר המנגנון שלמעלה
+    const CT = U.api('city', 'clocktower');
+    if (CT && CT.info) {
+      const i = CT.info(), p = CT.local(1.9, 0);
+      top.push({ id: '@clock_door', name: 'מגדל השעון', sub: 'קופצים לכניסה ברגל', go: () => goStation(i.door) });
+      top.push({ id: '@clock_mech', name: 'מגדל השעון — חדר המנגנון', sub: 'גלגלי השיניים והמרפסת', go: () => { CT.load(); goStation({ ...p, y: i.mech, heading: i.door.heading }); } });
+    }
+    // מבצר הצוק (r4-fortress): תחתית השביל, הארמון ובור המים
+    const FT = U.api('city', 'fortress');
+    if (FT && FT.spot) for (const [k, label, sub] of [['foot', 'מבצר הצוק — שביל הנחש', 'תחתית השביל, ליד הרכבל'], ['view', 'מבצר הצוק — מרפסת הארמון', 'הנוף על כל העיר'], ['stairs', 'מבצר הצוק — בור המים', 'ראש המדרגות'], ['dig', 'מבצר הצוק — החפירה', 'ד"ר אלקנה · משימת צד']]) top.push({ id: '@fort_' + k, name: label, sub, go: () => { FT.load(); goStation({ ...FT.spot(k), heading: FT.heading(1, 0) }); } });
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
-    const rest = P.filter((p) => !PIN.some(([id]) => id === p.id) && !/^cablecar_/.test(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+    // אי הדקל לפני הכול — גם לפני "מבפנים" והרכבל
+    const palm = top.filter((e) => /^(palm_|bay_light$|red_bridge$)/.test(e.id));
+    if (palm.length) top.splice(0, top.length, ...palm, ...top.filter((e) => !palm.includes(e)));
+    const rest = P.filter((p) => !PIN.some(([id]) => id === p.id) && !/^(cablecar_|clock_tower|fortress)/.test(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
     return { top, rest };
   }
 
@@ -77,6 +98,7 @@ export function attachWarp(U) {
     try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
     try { const SK = U.api('city', 'skytower'); if (SK && SK.inside && SK.inside()) SK.exit(); } catch { /* */ }
     try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
+    try { const RM = U.api('city', 'rooms'); if (RM && RM.inside && RM.inside()) RM.exit(); } catch { /* */ } // פנים המבנים (city/rooms)
   }
 
   function jump(x, z, heading) {
@@ -91,7 +113,7 @@ export function attachWarp(U) {
   function goStation(d) {
     leaveInteriors();
     if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
-    U.api('player', 'teleport', d.x, d.z, Number.isFinite(d.heading) ? d.heading : 0);
+    U.api('player', 'teleport', d.x, d.z, Number.isFinite(d.heading) ? d.heading : 0, d.y);
     U.emit('debug:warp', { x: d.x, z: d.z });
   }
 
