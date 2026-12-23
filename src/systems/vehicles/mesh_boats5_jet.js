@@ -52,7 +52,7 @@ function mirror(T, x, y, z, sd, m, s = 1) {
 }
 // השדרוגים: כונס כתום על המכסה, סנפירים אדומים, מיכלים אדומים מאחור, מסך בכידון, פסים ודגלון
 function jetGear(T, Q) {
-  const { up, D, Sh, loft, sw, cb, cylB, C, org, red, black, steel, rubber, display, whip, racing, pennant, vin, top, zp, S0, stripe } = T;
+  const { up, D, Sh, loft, sw, cb, cylB, C, org, red, black, rubber, display, whip, racing, pennant, vin, top, zp, S0 } = T;
   const [bx, bz] = Q.bar;
   if (up.engine >= 1) { // כונס אוויר: פתוח לחרטום, עם צלעות
     const [xs, w, h] = Q.scoop, sec = [[xs + 0.24, 0.96, 1], [xs + 0.1, 1, 0.98], [xs - 0.14, 0.86, 0.72], [xs - 0.34, 0.6, 0.12]];
@@ -68,8 +68,11 @@ function jetGear(T, Q) {
   if (up.elec >= 2) whip(S0 + 0.12, -0.3, zp, 1.1);
   if (up.design === 1) racing((x, t) => top(x, Math.abs(t)), () => 1, Q.race[0], Q.race[1], 0.035, Q.race[2], T.race(false), 8, Sh, 0.35);
   if (up.design === 2) pennant(Q.flag[0], Q.flag[1], 0.72, vin);
-  void steel; void stripe;
 }
+
+// הטבלאות נמדדו מקו המים; כאן הכול עולה ב-LIFT, כדי שהגל לא יציף את שקעי הרגליים (המושב והפנסים ב-specs.js — כבר אחרי ההרמה)
+const LIFT = 0.16;
+function done(T, hx, hz) { for (const b of Object.values(T.Bd)) b.translate(0, LIFT, 0); return T.finish([hx, hz + LIFT]); }
 
 // ---------- J-110 ----------
 export function jet110(info, lv, up) {
@@ -104,7 +107,7 @@ export function jet110(info, lv, up) {
   sw(D, [[-1.74, -0.09, zp + 0.01], [-1.75, -0.07, zp + 0.05], [-1.75, 0.07, zp + 0.05], [-1.74, 0.09, zp + 0.01]], [0.012, 0.012, 0.012, 0.012], chrome, { seg: 6 });
   T.pole(-1.7, 0.42, zp + 0.01, 0.9);
   jetGear(T, Q);
-  return T.finish([1.6, 0.655]);
+  return done(T, 1.6, 0.655);
 }
 
 // ---------- J-180 ----------
@@ -129,7 +132,7 @@ export function jet180(info, lv, up) {
     saddle: [[-1.46, 0.13, 0.62, 0.815], [-1.4, 0.18, 0.58, 0.85], [-1.02, 0.2, 0.58, 0.865], [-0.98, 0.195, 0.58, 0.8], [-0.58, 0.195, 0.58, 0.8], [-0.53, 0.185, 0.58, 0.74], [-0.12, 0.165, 0.6, 0.73], [0.1, 0.13, 0.62, 0.79], [0.24, 0.08, 0.68, 0.81]], steps: [2, 3, 4, 5],
     scoop: [0.98, 0.22, 0.15], can: -1.66, race: [0.5, 1.82, 0.13], flag: [1.62, 0.52],
   };
-  const T = base(info, lv, up, Q), { D, Gl, Sh, cb, sw, C, dark, black, stripe, loft, f4, top, vin, zp, paint, steel, rubber } = T;
+  const T = base(info, lv, up, Q), { D, Gl, Sh, cb, sw, C, dark, black, stripe, loft, f4, top, vin, zp, paint, steel } = T;
   // להבי צד: כנף מקופלת מהחרטום אל הברך, צפה מעל כונס אוויר עמוק
   for (const sd of [1, -1]) {
     loft(Sh, [[1.36, 0.4, 0.47, 0.012], [1.0, 0.505, 0.5, 0.045], [0.7, 0.585, 0.55, 0.06], [0.48, 0.6, 0.59, 0.045], [0.32, 0.56, 0.61, 0.01]].map(([x, y, z, h]) => [[x, sd * (y - 0.035), z + h], [x, sd * (y + 0.012), z], [x, sd * (y - 0.015), z - h], [x, sd * (y - 0.13), z], [x, sd * (y - 0.035), z + h]]), (i, k) => (k < 2 ? paint : T.mk('#14171a')), { mirror: false, crease: [1, 2] });
@@ -145,8 +148,7 @@ export function jet180(info, lv, up) {
   if (!up.elec) { cb(D, 0.45, 0, 0.92, 0.04, 0.26, 0.11, 0.015, black, { rx: -0.6 }); cb(D, 0.432, 0, 0.932, 0.02, 0.2, 0.07, 0.006, C('#7f97a6', 0.3, 0.2), { rx: -0.6 }); }
   // זנב: ידית אחיזה ככנף מאחורי האוכף, שתי יציאות פליטה
   for (const sd of [1, -1]) { sw(D, [[-1.34, sd * 0.19, 0.6], [-1.5, sd * 0.2, 0.74], [-1.56, sd * 0.13, 0.785], [-1.57, 0, 0.79]], [[0.02, 0.034], [0.018, 0.036], [0.018, 0.04], [0.018, 0.04]], dark, { seg: 8 }); sw(D, [[-1.78, sd * 0.36, 0.16], [-1.95, sd * 0.36, 0.16]], [0.055, 0.06], steel, { seg: 10 }); T.cylB(-1.945, sd * 0.36, 0.16, 0.045, 0.045, 0.012, 'z', black, 10); }
-  void rubber;
   T.pole(-1.8, 0.44, zp + 0.01, 0.82);
   jetGear(T, Q);
-  return T.finish([1.72, 0.555]);
+  return done(T, 1.72, 0.555);
 }
