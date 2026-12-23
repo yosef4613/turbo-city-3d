@@ -118,6 +118,15 @@ export default function createPlayer() {
     },
   };
 
+  // קיר מדויק בכיוון ההליכה (foot.js), או null. בתוך הבניין (גג מעל הראש) — null, כדי לא לחסום יציאה
+  const _wo = { x: 0, y: 0, z: 0 }, _wd = { x: 0, y: 0, z: 0 }, UPV = { x: 0, y: 1, z: 0 };
+  env.wall = (x, y, z, dx, dz, far) => {
+    const C = ctx.api('city');
+    _wo.x = x; _wo.y = y; _wo.z = z; _wd.x = dx; _wd.z = dz;
+    const h = C.raycast(_wo, _wd, far);
+    return h && h.point && !C.raycast(_wo, UPV, 400) ? h : null;
+  };
+
   // ---------- עזרים ----------
   // "חניה" בזמן כניסה/יציאה/בלי שליטה: בולמים רק כשנוסעים. בעמידה — בלם יד בלבד, כי אצל נהג 'player'
   // בלם מוחזק בעמידה = הילוך אחורי (vehicles/physics) — והרכב היה זוחל אחורה מהדמות.
