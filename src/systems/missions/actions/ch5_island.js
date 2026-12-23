@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dist, rel, rand, clamp, ease, groundY, headingOf } from './ch56_kit.js';
-import { mat, textSign, beam, cyl, box, sphere, addFx, removeFx, LOOKS } from '../jobs/fx.js';
+import { mat, textSign, beam, cyl, box, sphere, addFx, removeFx, LOOKS, makePerson } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { logAction } from './real.js';
 import { coastSigned } from '../../../shared/terrain.js';
@@ -374,7 +374,15 @@ function coolerStage(k) {
   function bridgeShot(then) {
     const h = groundY(E, BRIDGE.x + 8, BRIDGE.z);
     if (!sir) { sir = true; for (const id of M.npcs || []) { const v = V.get(id); if (v && dist(v, BRIDGE) < 60) V.setSiren(id, true); } }
-    k.npc('alon', { x: BRIDGE.x + 5.2, z: BRIDGE.z - 1.7, y: groundY(E, BRIDGE.x + 5.2, BRIDGE.z - 1.7), h: Math.PI / 2 - 0.3 });
+    // דמות של npc מצוירת רק עד 60 מ' מהשחקן — אלון על הגשר (1.7 ק"מ) הוא דמות מבוימת, באותו מראה
+    const al = { x: BRIDGE.x + 5.2, z: BRIDGE.z - 1.7 };
+    let man = null, over = false;
+    makePerson(k.N && k.N.lookOf ? k.N.lookOf('alon') || LOOKS.man : LOOKS.man).then((q) => {
+      if (!q) return;
+      if (over || k.dead) { q.dispose(); return; }
+      man = q; q.root.position.set(al.x, groundY(E, al.x, al.z), al.z); q.root.rotation.y = -(Math.PI / 2 - 0.3); k.add(q.root);
+      k.onFrame((dt) => { if (!over) q.update(dt); }); k.onDispose(() => { if (!over) { over = true; q.dispose(); } });
+    });
     if (!lights) {
       // אורות המחסום: כחול ואדום מתחלפים על הגגות
       lights = [];
@@ -389,7 +397,7 @@ function coolerStage(k) {
     const fin = () => {
       if (done) return; done = true;
       fade(true, 220);
-      k.after(0.3, () => { k.cinema(false); if (dl) dl.stop(); k.gone('alon'); k.P.cameraCut(null); });
+      k.after(0.3, () => { k.cinema(false); if (dl) dl.stop(); if (!over) { over = true; if (man) man.dispose(); } k.P.cameraCut(null); });
       k.after(1.3, () => { fade(false, 400); k.lock(false); then(); });
     };
     fade(true, 220);
@@ -472,7 +480,7 @@ function coolerStage(k) {
 }
 
 // ================= שלב 2: השיט =================
-const BAD = { side: 13, back: 6, slam: 4, nogas: 3, crate: 5 };
+const BAD = { side: 13, back: 4, slam: 4, nogas: 3, crate: 5 };
 function seaStage(k) {
   const { M, s, st, E, V, P } = k;
   const W = waveFn(E);
