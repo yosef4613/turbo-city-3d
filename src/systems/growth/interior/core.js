@@ -1,5 +1,5 @@
 // מוסך טורבו גדל — מנוע הפנים המשותף (בקשת הבעלים: "למוסך שזה המרכז של המשחק חייב לכל רמה עיצוב פנים מדויק מאוד").
-// כמו הטרמינל והבית: נכנסים ברגל (F ליד הדלת; ברכב F פותח את תפריט המוסך — ui/places.js), מסך מעבר קצר, ובפנים — הליכה במבט עיניים
+// כמו הטרמינל והבית: נכנסים ויוצאים בהליכה דרך השער, בלי כפתור (core/walkdoor.js; ברכב — נוסעים לאט אל תוך השער, או F לתפריט המוסך — ui/places.js), מסך מעבר קצר, ובפנים — הליכה במבט עיניים
 // (חצים/WASD, Shift ריצה, עכבר) עם התנגשות בקירות (קטעים עם עובי) וברהיטים (מלבנים). הפנים נבנה רק בכניסה ומשוחרר ביציאה;
 // בפנים מציירים רק את שכבת המוסך (render.setInterior(GARAGE_LAYER)); השחקן נשאר ליד הדלת מבחוץ בלי שליטה, והמצלמה שלנו.
 //
@@ -12,10 +12,10 @@
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
 
 export const GARAGE_LAYER = 8;
-const DOOR_R = 1.7; // צמוד לדלת: מי שיוצא מהרכב ליד המוסך מקבל קודם את תפריט המוסך (F), ולפנים — הולכים עד הדלת
 const R = 0.27, CS = 6;
 const WARM = new THREE.Color(1, 0.9, 0.78);
 
@@ -220,28 +220,67 @@ export function createInteriors(ctx, places) {
     return true;
   }
 
+  // ---------- הדלתות: נכנסים ויוצאים בהליכה, בלי כפתור (core/walkdoor.js) ----------
+  const DW = { doors: new Map(), sig: '', t: 0, list: [] };
+  const wanted = () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true);
+  function syncDoors() {
+    if (DW.t-- > 0) return DW.list;
+    DW.t = 30; DW.list = places();
+    const sig = DW.list.map((p) => p.id + p.stage + ':' + p.door.x.toFixed(1) + ',' + p.door.z.toFixed(1)).join('|');
+    if (sig === DW.sig) return DW.list;
+    DW.sig = sig;
+    for (const d of DW.doors.values()) d.dispose();
+    DW.doors.clear();
+    for (const pl of DW.list) {
+      const fx = Math.sin(pl.door.heading), fz = -Math.cos(pl.door.heading); // פנימה
+      pl.gate = { x: pl.door.x + fx * 0.9, z: pl.door.z + fz * 0.9, fx, fz, halfW: pl.id === 'showroom' ? 1.9 : 2.5 }; // קו הקיר: הנקודה door — 0.9 מ' לפניו
+      DW.doors.set(pl.id, walkDoor(ctx, { id: 'garage:' + pl.id, name: pl.name, at: [pl.gate.x, pl.gate.z], out: [-fx, -fz], halfW: pl.gate.halfW, side: 'enter', open: wanted, go: () => enter(DW.list.find((q) => q.id === pl.id) || pl) }));
+    }
+    return DW.list;
+  }
+  // ברכב: נוסעים לאט (עד 14 קמ"ש) אל תוך השער הגדול — נכנסים, והרכב מחכה בחוץ. לא באמצע משימה
+  let slowT = 0;
+  function driveIn(p, pl, dt) {
+    const g = pl.gate, dx = p.x - g.x, dz = p.z - g.z, t = dx * g.fx + dz * g.fz, s = Math.abs(-dx * g.fz + dz * g.fx), kmh = p.kmh || 0;
+    const facing = Math.sin(p.heading || 0) * g.fx - Math.cos(p.heading || 0) * g.fz;
+    const ok = pl.id !== 'showroom' && t > -3.6 && t < 3 && s < g.halfW && facing > 0.85 && kmh > 1.5 && kmh < 14 && !call('missions', 'active') && wanted() === true;
+    slowT = ok ? slowT + dt : 0;
+    if (slowT > 0.35) { slowT = 0; enter(pl); }
+  }
+  // יציאה בהליכה: עומדים 1.4 מ' מחוץ לסף, עם הגב למוסך (exit עצמו מחזיר לנקודת הדלת). x — הדלת שיצאו ממנה (מקומי)
+  function walkOut(x, z) {
+    const pl = curPlace, w = I && I.group.localToWorld(new THREE.Vector3(x, 0, z - 2.2));
+    if (!exit() || !pl || !w) return;
+    call('player', 'teleport', w.x, w.z, (pl.door.heading + Math.PI) % (Math.PI * 2));
+  }
+  function stepExits(dt, st) {
+    if (!I.doorsOut) {
+      const sp = I.B.spawn || { x: 0 }, L = [{ x: sp.x, z: 0.85, halfW: curPlace && curPlace.id === 'showroom' ? 1.9 : 2.5 }].concat(I.K.exits || []);
+      I.doorsOut = L.map((e, k) => walkDoor(ctx, { id: 'garage-exit' + k, name: 'היציאה', at: [e.x, e.z], out: [0, -1], halfW: e.halfW, y: 0, side: 'exit', go: () => walkOut(e.x, e.z) }));
+    }
+    for (const D of I.doorsOut) { D.step(dt, st); if (state !== 'in') return; }
+  }
+
   // ההקשר של פעולה: toast, call, ctx, ו-moveTo(x, z, y, yaw) — מעלית / מעבר קומה (בלי בדיקת קירות), pos() — איפה ההולך
   const runCtx = () => ({ toast, call, ctx, moveTo: (x, z, y, yaw) => { if (!I) return false; I.walker.place(x, z, Number.isFinite(yaw) ? yaw : I.walker.st.yaw, y); return true; }, pos: () => (I ? { ...I.walker.st } : null) });
   function nearestAction(x, z) {
     let best = null, bd = 1e9;
     const y = I.walker.st.y;
-    for (const a of I.actions) { if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of I.actions) { if (a.exit) continue; if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
     return best;
   }
-  function stepOut() {
+  function stepOut(dt) {
     const Pl = A('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     const mode = call('player', 'mode');
     const was = prevMode; prevMode = mode;
     let best = null, bd = 1e9;
-    for (const pl of places()) { const d = Math.hypot(p.x - pl.door.x, p.z - pl.door.z); if (d < bd) { bd = d; best = pl; } }
+    for (const pl of syncDoors()) { const d = Math.hypot(p.x - pl.door.x, p.z - pl.door.z); if (d < bd) { bd = d; best = pl; } }
     if (!best || bd > 60) { if (hintKey) hint(null); return; }
-    // ברגל ליד הדלת: F — להיכנס (ההנחיה שלנו גוברת על תפריט המקום, כמו בבית ובטרמינל). ברכב — F פותח את תפריט המוסך (ui/places.js)
-    if (mode === 'foot' && bd < DOOR_R) {
-      hint({ keys: ['F'], text: 'להיכנס — ' + best.name, sub: 'הפנים של המוסך' });
-      if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume && ctx.input.consume('action'); enter(best); }
-    } else if (hintKey) hint(null);
+    const D = DW.doors.get(best.id);
+    if (D) D.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
+    if (state === 'out' && mode === 'drive') driveIn(p, best, dt); else slowT = 0;
   }
   function stepIn(dt) {
     const input = ctx.input, W = I.walker;
@@ -249,13 +288,14 @@ export function createInteriors(ctx, places) {
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
+    stepExits(dt, W.st);
+    if (state !== 'in') return;
     const a = I.near = nearestAction(W.st.x, W.st.z);
     if (a) {
       hint({ keys: ['F'], text: a.text });
-      if (input.pressed('action') || (a.exit && input.pressed('use'))) {
+      if (input.pressed('action')) {
         if (input.consume) input.consume('action');
-        if (a.exit) exit();
-        else { try { const msg = a.run ? a.run(runCtx()) : null; if (msg) toast(msg, a.icon || 'garage', 4200); } catch (e) { ctx.warn && ctx.warn('מוסך — פעולה: ' + (e && e.message)); } }
+        { try { const msg = a.run ? a.run(runCtx()) : null; if (msg) toast(msg, a.icon || 'garage', 4200); } catch (e) { ctx.warn && ctx.warn('מוסך — פעולה: ' + (e && e.message)); } }
       }
     } else if (hintKey) hint(null);
   }
@@ -276,7 +316,7 @@ export function createInteriors(ctx, places) {
 
   return {
     step(dt) {
-      try { if (state === 'out') stepOut(); else if (state === 'in' && I) stepIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
+      try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) stepIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
     },
     frame(dt) { if (state === 'in' && I) { try { frameIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); } } },
     api: {

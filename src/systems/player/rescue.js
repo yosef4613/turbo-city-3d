@@ -323,6 +323,7 @@ export function createRescue({ exitNow }) {
   // שליטה נעולה בלי סיבה → משחררים. סיבות לגיטימיות: שיחה פנים אל פנים, בתוך הבית, סרט/מסך הפתיחה, הפינוי,
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
+    try { if (A('player').puppetOn && A('player').puppetOn()) return 'puppet'; } catch { /* */ } // יוסף מוצג כבובה (פנים מבנה, צלילה, עבודה על סיפון)
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
     // בתוך עסק, הקניון, הטרמינל, מגדל הרקיע או המוסך: השליטה של ההולך בפנים, השחקן שבחוץ נעול בכוונה (קודם הוא שוחרר אחרי 6 ש' והלך ברחוב)
@@ -348,7 +349,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
-    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && lockAll >= LOCK_MAX) {
+    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
       return releaseLock('max');
@@ -482,6 +483,11 @@ export function createRescue({ exitNow }) {
     for (const R of [250, 600]) {
       const q = W.nearestRoad ? W.nearestRoad(v.x, v.z, R) : null;
       if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < 0.05)) { r = q; break; }
+    }
+    // (r4-bridges) הכביש הקרוב ביותר הוא הפתח של גשר המגדלים כשהכנפיים למעלה (אין שם כביש) — מחפשים סביב, קודם הקרוב
+    for (let d = 60; !r && d <= 480; d += 60) for (let k = 0; !r && k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, q = W.nearestRoad ? W.nearestRoad(v.x + Math.sin(a) * d, v.z + Math.cos(a) * d, 40) : null;
+      if (q && !q.bridge && !W.isWater(q.x, q.z)) r = q;
     }
     if (!r) { if (!inMission) startHospital('car-water'); return; }
     pend = { t: 0.45, vid, at: { x: r.x, z: r.z }, inMission };

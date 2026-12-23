@@ -20,10 +20,10 @@ import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
 import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
-// סוגי השלבים של הפרקים: actions/ch<N>*.js (export const HANDLERS = { … }) — ב-Node אין import.meta.glob, לכן קוראים את השמות מהקוד
-const ACT_DIR = path.join(ROOT, 'src/systems/missions/actions');
-const STORY_TYPES = [...BASE_TYPES, ...fs.readdirSync(ACT_DIR).filter((f) => /^ch\d.*\.js$/.test(f))
-  .flatMap((f) => ((fs.readFileSync(path.join(ACT_DIR, f), 'utf8').match(/export const HANDLERS = \{([^}]*)\}/) || [])[1] || '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean))];
+// סוגי השלבים של קובצי הפרקים (actions/ch<N>*.js): ב-Node אין import.meta.glob, אז טוענים אותם כאן
+const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
+const STORY_TYPES = [...BASE_TYPES];
+for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -70,9 +70,12 @@ if (run('a')) {
         }
       }
       for (const a of m.done || []) if (!ACTIONS.has(a.do)) badAct.push(m.id + ':' + a.do);
+      // הודעת טקסט (קבוצה עם kind: 'msg') לא נשמעת בקול — לא חייבת להיות בתור ההקלטות
+      const texts = new Set();
+      (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) texts.add(l.id); Object.values(o).forEach(walk); } })(m);
       for (const l of defLines(m)) {
         if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
-        if (!queue.has(l.id)) badLine.push(l.id);
+        if (!queue.has(l.id) && !texts.has(l.id)) badLine.push(l.id);
       }
       if (m.giver && !chars.has(m.giver)) badChar.push(m.id + ' giver ' + m.giver);
     }

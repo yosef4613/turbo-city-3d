@@ -15,6 +15,7 @@ import { loadLogos, setBrands } from '../inside/labels.js';
 import { nightFactor } from '../inside/material.js';
 import { createWalker } from '../inside/walker.js';
 import { crowdSteps } from '../inside/crowd.js';
+import { primePeople } from '../airport/terminal/people.js';
 import { createDoors } from '../inside/doors.js';
 import { CATALOG } from '../inside/catalog.js';
 import { skyColors } from '../airport/terminal/outside.js';
@@ -26,6 +27,8 @@ import { ACTIONS } from '../../../core/input.js';
 
 export const MALL_LAYER = 8;
 // שם המקש מתוך ACTIONS (כמו במשחק הקודם: F — מקום/דלת/פעולה, E — רכב); KeyF → "F"
+// השלטים שרואים מהאטריום בכניסה; הגלריה, הכלבו, הסופר ופנים החנויות — מצוירים שנייה אחרי הכניסה
+const EARLY = /^(welcome|banner|p-|exit|upstairs|directory|foodcourt|food-|shop-|juice|pretzel|dept$|super$)/;
 const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/, '');
 const KF = keyOf('action');
 const WARM = new THREE.Color(1, 0.9, 0.78);
@@ -127,9 +130,10 @@ export function withMall(lm, { world, env, ctx }) {
   function* build(S) {
     const tA = performance.now(), ms = {}, logos = loadLogos();
     yield S.CLOSE;
+    const crowdO = { quality: call('render', 'quality') === 'low' ? 'low' : 'high', pool: POOL, eager: 3 }; primePeople(S, crowdO); // ב-Worker, במקביל לגאומטריה
     S.label('סמלים'); yield logos; yield 0.1;
     S.label('גאומטריה, אור ושלטים');
-    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], cap: 150000 }, (K) => buildMall(K, P), S);
+    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], early: EARLY, cap: 150000 }, (K) => buildMall(K, P), S);
     Object.assign(ms, C.ms); yield 0.55;
     S.label('הרכבה');
     const M = insideMats(), group = new THREE.Group();
@@ -150,14 +154,14 @@ export function withMall(lm, { world, env, ctx }) {
     const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: HALL }, { y: Y2, bounds: HALL, areas }], ramps: ESCALATORS });
     yield 0.6;
     S.label('דמויות');
-    const tP = performance.now(), q = call('render', 'quality');
-    const people = yield* crowdSteps(S, group, C.K.spots, { quality: q === 'low' ? 'low' : 'high', layer: MALL_LAYER, pool: POOL, workerRole: 'seller' });
+    const tP = performance.now();
+    const people = yield* crowdSteps(S, group, keepSeats(C.K.spots), { ...crowdO, layer: MALL_LAYER, workerRole: 'seller' });
     ms.people = Math.round(performance.now() - tP); yield 0.75;
     group.traverse((obj) => { obj.layers.set(MALL_LAYER); if (obj.isMesh || obj.isPoints) { obj.castShadow = false; obj.receiveShadow = false; obj.userData.shadow = false; obj.userData.tcShadowSet = true; } });
     bagMesh.traverse((o) => o.layers.set(MALL_LAYER)); // השקית ביד — מחוץ לקבוצה המסובבת (במרחב העולם)
     group.updateMatrixWorld(true); yield;
     S.label('כרטיס');
-    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx);
+    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx, tx === C.signs ? { until: C.labels.until } : undefined);
     yield 0.9;
     yield* S.warm(group, { layer: MALL_LAYER });
     ms.total = Math.round(performance.now() - tA);
@@ -246,6 +250,15 @@ export function withMall(lm, { world, env, ctx }) {
     return false;
   }
 
+  // ספסלים: בכל ספסל שני נשאר מקום פנוי ליוסף (השאר — גם זוגות שמדברים). keep — הדמויות לא מתיישבות שם
+  const BENCH = new Set(['atrium', 'street', 'gallery']);
+  function keepSeats(spots) {
+    const heads = [];
+    for (const s of spots) if (s.kind === 'sit' && BENCH.has(s.tag)) { let h = heads.find((q) => q.lv === (s.lv || 0) && Math.hypot(q.x - s.x, q.z - s.z) < 1.5); if (!h) { h = { x: s.x, z: s.z, lv: s.lv || 0, keep: heads.length % 2 === 0 }; heads.push(h); s.keep = h.keep; } }
+    return spots.filter((s) => !s.keep);
+  }
+  const seatFree = (a) => T.K.spots.some((s) => s.kind === 'sit' && (s.lv || 0) === a.lv && Math.hypot(s.x - a.x, s.z - a.z) < 1.5 && !T.people.people.some((p) => p.spot && p.spot.x === s.x && p.spot.z === s.z));
+
   function makeActions(K) {
     const A = [];
     const add = (id, x, z, r, text, menuFn, keys = [KF], lv = 0) => A.push({ id, x, z, r, text, menu: menuFn, keys, lv });
@@ -277,13 +290,13 @@ export function withMall(lm, { world, env, ctx }) {
     // ספסלים — לשבת לנוח
     for (const s of K.spots) if (s.kind === 'sit' && (s.tag === 'atrium' || s.tag === 'street' || s.tag === 'gallery')) {
       if (A.some((a) => a.id.startsWith('bench') && a.lv === (s.lv || 0) && Math.hypot(a.x - s.x, a.z - s.z) < 1.5)) continue;
-      add('bench-' + A.length, s.x, s.z, 1.3, 'לשבת על הספסל', () => { sitNear(s.tag, 3); toast('נחים רגע… המזרקה והאנשים מסביב', 'clock', 2500); return null; }, [KF], s.lv || 0);
+      add('bench-' + A.length, s.x, s.z, 1.3, 'לשבת על הספסל', () => { if (!sitNear(s.tag, 3)) return null; toast('נחים רגע… המזרקה והאנשים מסביב', 'clock', 2500); return null; }, [KF], s.lv || 0);
     }
     return A;
   }
   function nearestAction(x, z) {
     let best = null, bd = 1e9; const lv = T.walker.st.lv;
-    for (const a of T.actions) { if (a.lv !== lv || T.walker.st.ramp) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of T.actions) { if (a.lv !== lv || T.walker.st.ramp) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd && (!a.id.startsWith('bench-') || seatFree(a))) { bd = d; best = a; } }
     return best;
   }
   function openMenu(id, fn) {

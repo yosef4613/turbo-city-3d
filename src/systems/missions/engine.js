@@ -6,6 +6,7 @@ import { HANDLERS, requirement, fmtTime } from './steps.js';
 import { realEnd, realState, sceneHands } from './actions/real.js';
 import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
+import { ambientTick, ambientReset } from './actions/stage.js'; // התפאורה של פרקים 5–6
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse, alongRoads } from './routes.js';
@@ -34,7 +35,7 @@ function startR2(a, env) {
 }
 const SIDE_LIMIT = 4;
 const RESPAWN_FAR = 700;
-const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, evening: 18.4, night: 21.5 };
+const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, afternoon: 15.2, evening: 18.4, night: 21.5 };
 const nfmt = new Intl.NumberFormat('he-IL');
 
 export function createEngine(ctx, story, acts) {
@@ -247,9 +248,9 @@ export function createEngine(ctx, story, acts) {
     api('core').setTime(at % 24, L.day + Math.floor(at / 24));
     if (k >= 1) lapse = null;
   }
-  function weather(kind) {
+  function weather(kind, sec = 12) { // sec — משך המעבר בשניות (m21: הסערה נבנית לאט, start.weatherSec)
     const k = kind === 'storm_ending' ? 'rain' : kind;
-    api('render').setWeather(k, 12);
+    api('render').setWeather(k, sec);
   }
   function cinematic(name) {
     if (name === 'lighthouse_on') setFlag('lighthouse_lit', true); // האלומה נדלקת עכשיו (city: רק אחרי ההדלקה)
@@ -293,7 +294,7 @@ export function createEngine(ctx, story, acts) {
   function npcConverse(m, g, onDone) {
     const N = npcApi();
     const group = asGroup(g);
-    if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false)) return false;
+    if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false && !(g.scene && g.scene.cast))) return false; // npc:false עם cast כתוב — סצנה בכל זאת (m08.s3)
     if (scenes.play(m, (g && g.scene) || null, group.lines, { onDone, owner: m ? m.id : '' })) return true;
     const ch = npcSpeaker(group.lines);
     if (!ch) return false;
@@ -483,8 +484,14 @@ export function createEngine(ctx, story, acts) {
     isDone: (id) => done.has(id),
     rng: () => rng(),
     isWater: (x, z) => env().isWater(x, z),
+    time: () => t, // זמן משחק, לקובצי הפרקים
+    // נעילת שליטה בכוונה (סצנה, מיני־משחק) מתוך עזר שאין לו גישה ל-st: כל קריאה מקדמת את מונה ההתקדמות (active().locked), false — שחרור
+    lockMark: (on = true) => { if (M && M.st) M.st.stgLock = on ? (M.st.stgLock || 0) + 1 : 0; },
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
+    axis: (a) => (ctx.input && ctx.input.axis ? ctx.input.axis(a) : 0), // ההגה של השחקן (במות: רכב שמאט במים)
     nf: (n) => nfmt.format(n),
+    tod: () => ctx.clock.tod, clock: () => ctx.clock.t, quality: () => ctx.settings.get('quality'),
+    setFlag: (name, v) => setFlag(name, v), flag: (name) => flags[name],
     kit: KIT, // עזרי הפעולות לקובצי הפרקים (actions/ch*.js)
   };
   // ---------- צמיחת המוסך (מכונה 28: data/garage/growth.json, האירוע growth:stage) ----------
@@ -772,7 +779,7 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
-    if (def.start.weather) weather(def.start.weather);
+    if (def.start.weather) weather(def.start.weather, def.start.weatherSec);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
       const ch = story.chapters.find((c) => c.num === chapter);
@@ -873,7 +880,7 @@ export function createEngine(ctx, story, acts) {
     if (M.def.roadblock && !M.roadblocked) { M.roadblocked = true; roadblock(M, M.def.roadblock); }
     const req = requirement(s);
     // CH1-10: שלב שדורש רכב — שורות הנסיעה מתחילות רק אחרי שנכנסים לרכב (tickMission)
-    if (s.say && s.type !== 'wait_time') { if (req && (req.vehicle || req.role || req.boat) && gate()) M.st._pendSay = true; else say(M, s.say); }
+    if (s.say && s.type !== 'wait_time' && !M.st.noSay) { if (req && (req.vehicle || req.role || req.boat) && gate()) M.st._pendSay = true; else say(M, s.say); }
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
       const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
@@ -1083,6 +1090,7 @@ export function createEngine(ctx, story, acts) {
     if (!M) return;
     const m = M;
     const def = m.def;
+    policeBack(def);
     if (ok) {
       exitStep(false);
       M = null;
@@ -1269,6 +1277,8 @@ export function createEngine(ctx, story, acts) {
     }
   }
 
+  // מצב הסיפור לתפאורה של פרקים 5–6 (near — כבר בסוף פרק 4: הקוד נטען מראש)
+  const ambInfo = { get active() { return M ? { id: M.id, index: M.index, step: M.step ? M.step.id : null } : null; }, done: (id) => done.has(id), flag: (n) => flags[n], get near() { return done.has('m19') || (!!M && M.id >= 'm20' && M.id <= 'm30'); } };
   // ---------- צעד ----------
   function update(dt, gPressed) {
     const t0 = performance.now();
@@ -1291,7 +1301,9 @@ export function createEngine(ctx, story, acts) {
       if (p.vid) M.touched.add(p.vid);
       tickMission(dt);
     }
+    if (policeSync) { policeSync = false; if (!policeOff && done.has('m03')) api('police').setEnabled(true); }
     side.tick(dt, p);
+    ambientTick(E, dt, ambInfo);
     crewSafe(() => crew.tick(dt, p));
     npcTick();
     lapseTick(dt);
@@ -1354,10 +1366,13 @@ export function createEngine(ctx, story, acts) {
     if (v && (Number(v.damage) || 0) > 0.3) { api('vehicles').repair(vid); comms.notify('שבתאי תיקן את הרכב לפני המשימה', { ms: 3000 }); }
   }
   // הדרכה (m01–m03): בלי משטרה (R5-08). מחזירים בסוף המשימה
+  // police: false במשימה (חירום בסערה, המרוץ לעירייה, המירוץ הגדול) — בלי ניידות שעוצרות באמצע; חוזרת בכל סיום, כישלון או טעינה
   let policeOff = false;
+  let policeSync = false; // אחרי טעינה: police.load מחזיר "כבויה" משמירה באמצע משימת חירום — מדליקים בצעד הראשון (אחרי ההדרכה, m03)
+  function policeBack(def) { if (policeOff && !(def && TUTORIAL.has(def.id))) { api('police').setEnabled(true); policeOff = false; } }
   function tutorialPolice(def) {
     const P = api('police');
-    if (TUTORIAL.has(def.id)) { if (!policeOff) { P.setEnabled(false); P.clear && P.clear('tutorial'); policeOff = true; } }
+    if (TUTORIAL.has(def.id) || def.police === false) { if (!policeOff) { P.setEnabled(false); P.clear && P.clear('tutorial'); policeOff = true; } }
     else if (policeOff) { P.setEnabled(true); policeOff = false; }
   }
 
@@ -1501,6 +1516,7 @@ export function createEngine(ctx, story, acts) {
       else if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // שלב של פרק שנועל בכוונה: מספר שעולה כל עוד הוא מתקדם
       if (M.def.card === false) out.card = false;
       if (M.st && M.st.phase) out.phase = M.st.phase;
+      if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // במה שנועלת שליטה בכוונה (player/rescue.js)
       return out;
     },
     start: (id, opts = {}) => start(id, opts),
@@ -1572,8 +1588,12 @@ export function createEngine(ctx, story, acts) {
   }
   function load(s) {
     if (!s) return;
+    ambientReset();
+    policeBack(null);
+    policeSync = true;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    comms.clear();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();
