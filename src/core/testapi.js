@@ -21,6 +21,8 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
   const api = {
     version: 1,
     ready: true,
+    engine, // הליבה עצמה (loop, idle) — לבדיקות
+    get blackbox() { return engine.blackbox; }, // הקופסה השחורה (‎?test&run‎)
     step(n = 1) {
       loop.step(n);
       return state();
