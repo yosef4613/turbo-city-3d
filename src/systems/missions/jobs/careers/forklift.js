@@ -262,7 +262,7 @@ export function createForklift(E, opt) {
         const up = F.find((y) => y + DROP + OVER > S.y + 0.05);
         if (up !== undefined) return { ok: true, text: `F — הרם ל${F.length > 1 ? 'קומה ' + (F.indexOf(up) + 1) : 'גובה המשטח'}`, run: () => go(up + DROP + OVER) };
       }
-      if (S.y > CARRY + 0.05) return clearDown(CARRY) ? { ok: true, text: F.length ? 'F — הורד בחזרה למטה' : 'F — הורד לגובה נסיעה', run: () => go(CARRY) } : { text: 'סע קצת אחורה (S) כדי להוריד' };
+      if (S.y > CARRY + 0.05) return clearDown(CARRY) ? { ok: true, text: F.length ? 'F — להוריד בחזרה (או סע קדימה להניח)' : 'F — הורד לגובה נסיעה', run: () => go(CARRY) } : { text: 'סע קצת אחורה (S) כדי להוריד' };
       if (F.length) return { ok: false, text: 'סע קדימה אל המקום הפנוי' };
       return slow ? { ok: true, text: 'F — הנח על הרצפה', floor: true, run: () => put(null) } : { text: 'סע אל היעד', floor: true };
     }

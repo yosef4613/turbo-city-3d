@@ -14,7 +14,7 @@ export const STALLS = [59, 63, 67, 71, 75, 79];         // חניית אורחי
 export const STALL_OWN = { u: 59, v: 8, h: S }, STALL_LONG = { u: 95, v: 10.5, h: W };
 export const BACK = { u: 16.5, v: 12, h: S };           // הרכב של השחקן מחכה לו כאן בסוף
 export const STRIP = { v: 68, v0: 60.5, v1: 75.5 };     // רצועת הסלאלום
-export const RAMP = { u: 27, w: 3, v0: 24, v1: 33, v2: 43, v3: 52, h: 1.1 };
+export const RAMP = { u: 27, w: 3.4, v0: 24, v1: 33, v2: 43, v3: 52, h: 1.1 };
 export const CURB = 19;                                  // שפת המדרכה הצפונית
 export const STOPLINE = { v: 44, u0: 88, u1: 97 };
 export const DOCK = { u: 98, bays: [30, 35, 40], v0: 25.5, v1: 43.5, h: 1.1 };
@@ -66,8 +66,8 @@ export const EXAMS = {
     list: [slalom([30, 44, 58, 72], 50),
       { id: 'hook', type: 'hook', name: 'רוורס לרכב תקוע', par: 90, car: { u: 82, v: 34, h: W, type: 'sedan', color: '#2F7FD1' }, from: { u: 66, v: 34, r: 9 },
         say: 'הרכב הכחול תקוע. הבא אליו את הגב של הגרר, ישר אל החזית שלו.', text: 'סע אחורה אל חזית הרכב הכחול ועצור צמוד אליו, ישר' },
-      turn(75, { cones: corner(0.4), id: 'towturn', name: 'גרירה במסדרון', say: 'עכשיו שניכם יחד במסדרון. לאט, והנגרר יבוא אחריך.', text: 'גרור את הרכב דרך המסדרון הצהוב, לאט' }),
-      { id: 'drop', type: 'drop', name: 'הורדה במפרץ', par: 60, say: 'יש לפניך מפרץ מסומן. הרכב הנגרר נכנס כולו לתוך המלבן.', text: 'המשך ישר עד שהרכב הנגרר כולו בתוך המלבן הכחול, ועצור' }] },
+      turn(75, { cones: corner(0.4), id: 'towturn', name: 'הובלה במסדרון', say: 'הרכב על המשטח. עכשיו שניכם יחד במסדרון — לאט, שלא יזוז.', text: 'הובל את הרכב דרך המסדרון הצהוב, לאט' }),
+      { id: 'drop', type: 'drop', name: 'הורדה במפרץ', par: 60, say: 'יש לפניך מפרץ מסומן. הרכב שעל המשטח — כולו מעל המלבן, ומורידים.', text: 'המשך ישר עד שהרכב שעל המשטח כולו מעל המלבן הכחול, ועצור' }] },
   emergency: { lic: 'LIC-07', type: 'ambulance', name: 'חירום', seat: ['front'], siren: true,
     intro: 'אבנר. על הגג יש כוס מים. מהר — אבל שמישהו יוכל לשתות ממנה בסוף.',
     list: [

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { addFx, removeFx, groundY, makePerson, LOOKS, headingOf, sceneGroup } from '../fx.js';
 import { expectedPay, roadSpot } from '../common.js';
 import { curbSpot } from '../delivery.js';
+import { heb } from '../../places.js';
 import { createYard, GATE, DOCK, SLOT_NAMES } from './yard.js';
 import { depotKit, palletGeo, crateGeo, panel, mmss } from './depot_kit.js';
 
@@ -163,7 +164,7 @@ const MODES = {
       }
       E.stepChanged(M); return true;
     },
-    goal(st, s) { const q = s.plan.stops[st.i]; if (!q) return 'הסבב הושלם'; return st.phase === 'drive' ? `סע אל ${q.name} ועצור ליד נקודת הקבלה (${st.i + 1}/${s.plan.stops.length})` : st.hold ? `הבא את הארגז אל נקודת הקבלה — ${q.name}` : `פרוק ל${q.name}: ארגזים מספר ${st.i + 1} מהדלת האחורית (F)`; },
+    goal(st, s) { const q = s.plan.stops[st.i]; if (!q) return 'הסבב הושלם'; return st.phase === 'drive' ? `סע אל ${q.name} ועצור ליד נקודת הקבלה (${st.i + 1}/${s.plan.stops.length})` : st.hold ? `הבא את הארגז אל נקודת הקבלה — ${q.name}` : `פרוק ${heb('ל', q.name)}: ארגזים מספר ${st.i + 1} מהדלת האחורית (F)`; },
     target(st, s) { const q = s.plan.stops[st.i]; if (!q) return null; if (st.phase === 'drive') return st.pt0 ? { x: st.pt0.x, z: st.pt0.z, radius: 12, label: q.name } : { x: q.x, z: q.z, radius: 15, label: q.name }; return st.hold ? { x: st.pt0.x, z: st.pt0.z, radius: 1.8, label: 'נקודת הקבלה' } : { ...at(st.v, 0, REAR + 0.9), radius: 1.6, label: 'הדלת האחורית' }; },
     panel: (st, s) => ({ rows: s.plan.stops.map((q, i) => { const n = st.crates.filter((c) => c.stop === i && c.st === 'done').length; return { text: `${i + 1} · ${q.name}`, right: `${n}/2`, color: COL[i], ok: n === 2, on: i === st.i }; }), meters: [{ name: 'בתא המטען', text: `${st.crates.filter((c) => c.st === 'truck').length} ארגזים`, k: st.crates.filter((c) => c.st === 'truck').length / st.crates.length, color: '#f2b81e' }] }),
   },
@@ -186,9 +187,9 @@ const MODES = {
       // המטען מחליק כשהתאוצה (לצד או לאורך) גדולה ממה שהרצועות מחזיקות
       const sp = v.speed, a = st.a, k = Math.min(1, dt * 5); if (a.h == null || Math.abs(wrap(v.heading - a.h)) > 0.08 || Math.abs(sp - a.v) > 1.5) { a.h = v.heading; a.v = sp; } // (קפיצה: הצבה מחדש של הרכב, לא נהיגה)
       a.lat += (clamp((wrap(v.heading - a.h) / dt) * sp, -12, 12) - a.lat) * k; a.lon += (clamp((sp - a.v) / dt, -12, 12) - a.lon) * k; a.h = v.heading; a.v = sp;
-      const hold = 2.7 + 1.1 * st.tight, g = Math.hypot(a.lat, a.lon), ex = g - hold;
+      const hold = 2.7 + 1.1 * st.tight, lon = a.lon * (a.lon * sp > 0 ? 0.55 : 0.85), g = Math.hypot(a.lat, lon) || 1e-6, ex = g - hold;
       if (ex > 0 && Math.abs(sp) > 1.5) {
-        const m = Math.min(ex, 4) * 0.085 * dt; st.off.x += (-a.lat / g) * m; st.off.z += (a.lon / g) * m; st.tight = Math.max(0, st.tight - ex * 0.05 * dt);
+        const m = Math.min(ex, 4) * 0.085 * dt; st.off.x += (-a.lat / g) * m; st.off.z += (lon / g) * m; st.tight = Math.max(0, st.tight - ex * 0.05 * dt);
         if ((st.sq = (st.sq || 0) - dt) <= 0) { st.sq = 1.1; E.play('clank'); if (!st.warned) { st.warned = true; E.notify('המטען מחליק! האט לפני סיבובים', { kind: 'warn', now: true }); } }
       } else if (ex < -1.5) st.warned = false;
       const o = Math.hypot(st.off.x, st.off.z); st.slip = clamp(o / 0.55, 0, 1);
@@ -226,7 +227,10 @@ const MODES = {
       st.rig.box(); st.i = 0; st.pal = []; st.moves = [];
       const geos = [0, 1].map((k) => palletGeo(st.K, { color: COL[k], kind: k ? 'carton' : 'wrap', h: 0.95 }).geo); st.own.push(...geos);
       for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(geos[k % 2], st.K.mat); m.position.set(k % 2 ? 0.56 : -0.56, FLOOR, B1 - 0.75 - (k >> 1) * 1.35); st.rig.root.add(m); st.pal.push({ m }); }
-      st.man = st.Y.person(1098.4, DOCK.z[s.plan.docks[0]] + 1.9, Math.PI / 2, 'worker', 8); const pl = st.man.place; st.man.place = () => { pl(); if (st.man.P) st.man.P.root.position.y = st.Y.G + DOCK.h; };
+      s.plan.docks.forEach((d, i) => { const o = st.Y.person(1098.4, DOCK.z[d] + 1.9, Math.PI / 2, i ? 'driver' : 'worker', 8 + i), pl = o.place; o.place = () => { pl(); if (o.P) o.P.root.position.y = st.Y.G + DOCK.h; }; }); // עובד על כל רציף
+      // הסחורה להעמסה כבר מחכה על הרציף השני
+      const bg = [2, 0].map((k) => palletGeo(st.K, { color: COL[k], kind: k ? 'carton' : 'drums', h: 0.9 }).geo), z = DOCK.z[s.plan.docks[1]]; st.own.push(...bg);
+      st.next = [0, 1, 2, 3].map((k) => { const m = new THREE.Mesh(bg[k % 2], st.K.mat); m.position.set(1099.4 - (k >> 1) * 1.35, st.Y.G + DOCK.h, z + (k % 2 ? -0.56 : 0.56)); st.Y.root.add(m); return { m }; });
     },
     start(M, s, st, E) { go(M, st, E, 'park', IN); },
     // המרחק של אחורי המשאית מהרציף, הסטייה לצד והזווית
@@ -248,7 +252,7 @@ const MODES = {
       st.mt += dt; st.rig.door(true); let all = true;
       for (const q of st.moves) { const k = clamp((st.mt - q.t0) / 1.6, 0, 1), e = k * k * (3 - 2 * k); if (k < 1) all = false; if (k <= 0) continue; if (!q.s) { q.s = true; if (q.out) st.Y.root.attach(q.m); else st.Y.root.attach(q.m); E.play('place'); } q.m.position.lerpVectors(q.a, q.b, e); }
       if (!all) return null;
-      if (st.i === 0) { st.i = 1; st.away = true; E.notify(`הרציף ריק — עכשיו להעמסה ברציף ${s.plan.docks[1] + 1}`, { kind: 'ok' }); const z = DOCK.z[s.plan.docks[1]]; if (st.man) { st.man.z = z + 1.9; st.man.place(); } st.pal.forEach((q, k) => { q.m.position.set(1099.2 - (k >> 1) * 1.35, st.Y.G + DOCK.h, z + (k % 2 ? 0.56 : -0.56)); }); st.rig.door(false); go(M, st, E, 'park', IN); return null; }
+      if (st.i === 0) { st.i = 1; st.away = true; E.notify(`הרציף ריק — עכשיו להעמסה ברציף ${s.plan.docks[1] + 1}`, { kind: 'ok' }); st.pal = st.next; st.rig.door(false); go(M, st, E, 'park', IN); return null; }
       for (const q of st.pal) st.rig.root.attach(q.m); st.rig.door(false); return 'done';
     },
     plan(st, s) { // מהארגז אל הרציף (או להפך), אחד אחרי השני
@@ -283,7 +287,7 @@ const haul = {
     if (st.phase === 'go') {
       const n = D(p, YARD_C) < 45; if (n !== st.near) { st.near = n; E.stepChanged(M); }
       const foot = s.mode === 'heavy'; // מתחילים ברגל, ליד הרצועות
-      if (foot ? p.mode === 'foot' && D(p, v) < 14 : p.vid === st.vid) { st.t0 = M.t; H.start(M, s, st, E); }
+      if (foot ? p.mode === 'foot' && D(p, v) < 14 : p.vid === st.vid) { st.t0 = M.t; quiet(() => E.api('ui').closeBrief()); H.start(M, s, st, E); }
       return null;
     }
     const left = s.time - (M.t - st.t0), r = H.tick(M, s, st, E, dt);

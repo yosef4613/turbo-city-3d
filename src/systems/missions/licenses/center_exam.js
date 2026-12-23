@@ -57,16 +57,18 @@ export function createExam(C) {
   function dress(E, st) {
     const g = sceneGroup(E, 'license-dress'), kids = st.kids = g, roof = st.H + (st.X.type === 'taxi' ? 0.02 : 0.02);
     const sg = kids.userData.sign = [];
-    const zS = st.X.type === 'taxi' ? 0.55 : st.X.type === 'tow' ? -st.L / 2 + 1.7 : -st.L / 2 + 1.3, w = st.X.type === 'taxi' ? 1.05 : 1.5, h = w * 0.36;
+    const zS = st.X.type === 'taxi' ? 0.95 : st.X.type === 'tow' ? -st.L / 2 + 1.7 : st.L / 2 - 0.5, w = st.X.type === 'taxi' ? 1.05 : 1.5, h = w * 0.36;
     const yS = st.X.type === 'taxi' ? roof - 0.03 : roof + 0.05;
     const b = box(w + 0.1, h + 0.08, 0.16, mat(0xf5b700, { m: 0.1, r: 0.6 })); b.position.set(0, yS + h / 2 + 0.05, zS); b.castShadow = false; kids.add(b);
-    for (const k of [1, -1]) { const q = textSign(['מבחן'], { w, h, bg: '#ffffff', fg: '#c8202a' }); q.position.set(0, yS + h / 2 + 0.05, zS + k * 0.085); if (k < 0) q.rotation.y = Math.PI; kids.add(q); sg.push(q); }
+    for (const k of [1, -1]) { const q = textSign(['מבחן'], { w, h, bg: '#ffffff', fg: '#c8202a' }); q.position.set(0, yS + h / 2 + 0.05, zS + k * 0.085); q.material.emissiveIntensity = 0.12;
+      { const cv = q.material.map.image, x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#c8202a'; x.font = `900 ${Math.round(cv.height * 0.86)}px Arial, sans-serif`; x.fillText('מבחן', cv.width / 2, cv.height * 0.54); q.material.map.needsUpdate = true; }
+      if (k < 0) q.rotation.y = Math.PI; kids.add(q); sg.push(q); }
     if (st.X.list.some((e) => e.cup)) {
       const cup = st.cupG = new (kids.constructor)(), rim = mat(0xeaf4fa, { m: 0.1, r: 0.25 }), wat = mat(0x4fb0e8, { m: 0, r: 0.12, e: 0x0e4a78, ei: 0.5 });
       const tray = cyl(0.62, 0.05, mat(0xb9c0c5, { m: 0.6, r: 0.35 })); cup.add(tray);
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832, r = cyl(0.03, 0.95, rim); r.position.set(Math.cos(a) * 0.36, 0.5, Math.sin(a) * 0.36); r.castShadow = false; cup.add(r); }
       const w2 = st.water = cyl(0.34, 1, wat); w2.castShadow = false; cup.add(w2);
-      cup.position.set(0, roof + 0.06, st.L / 2 - 1.5); kids.add(cup);
+      cup.scale.setScalar(0.85); cup.position.set(0, roof + 0.06, st.L / 2 - 1.9); kids.add(cup);
     }
     // הילדים זזים עם מודל הרכב
     st.fx = addFx({ frame: () => {
@@ -102,6 +104,7 @@ export function createExam(C) {
         if (Math.abs(c.v - STRIP.v) > 7 || q.side === side) { lose(M, st, E, COST.side, 'דילגת על צד בסלאלום', 'side'); tell(st, 'פעם מימין ופעם משמאל, לסירוגין.'); }
         q.side = side; q.k++;
       }
+      if (q.k > 0 && c.u < ex.us[q.k - 1] - 2.5) { q.k--; q.side = q.k ? -q.side : 0; } // חזר אחורה לפני הקונוס — אפשר לתקן את הצד
       q.pu = c.u;
       if (c.u > 24 && c.u < 86 && c.corners.some((k) => k.v < STRIP.v0 - 0.2 || k.v > STRIP.v1 + 0.2)) lineHit(M, st, E, q);
       return { live: q.k >= n ? 'המשך ישר עד סוף הרצועה' : `קונוס ${q.k + 1} מתוך ${n}${q.side ? ` · עכשיו עבור ${q.side < 0 ? 'מימין' : 'משמאל'} לו` : ''}`, done: q.k >= n && c.u > ex.us[n - 1] + 6 };
@@ -142,7 +145,7 @@ export function createExam(C) {
       return { live: inn && g < 3 ? `בפנים · מדרכה ${m1(g)} מ׳ · ${Math.round(ang * 57.3)}°` : 'המקום הפנוי בין שתי המכוניות', tone: inn && g < ex.near && ang < 0.075 ? 'good' : '' };
     },
     hill(M, st, E, ex, q, c, dt) {
-      const on = Math.abs(c.u - RAMP.u) < 3, top = c.v > 35.4 && c.v < 41;
+      const on = Math.abs(c.u - RAMP.u) < RAMP.w, top = c.v > 35.4 && c.v < 41;
       if (!q.held) {
         if (on && top && c.still > 0.8) { q.held = 1; q.at = c.v; q.w = 0; E.play('ding'); tell(st, 'יפה. עכשיו — סע, ובלי להתגלגל.', 0.1); }
         else if (on && c.v > 45) { lose(M, st, E, COST.skip, 'לא עצרת למעלה', 'skip'); q.held = 2; }
@@ -174,16 +177,16 @@ export function createExam(C) {
       if (q.on) {
         q.on += dt;
         if (q.on > 1.5) { st.towed = !!V().attachTow(st.vid, st.car); E.play('clank'); return { done: true }; }
-        return { live: 'מחברים את הכבל והזרוע…', tone: 'good' };
+        return { live: 'מושכים אותו בכבל אל המשטח…', tone: 'good' };
       }
       q.ready = g < 2.4 && g > -0.6 && lat < 1.1 && ang < 0.35 && c.kmh < 2;
       if (q.ready && q.go) {
         if (lat > 0.45) lose(M, st, E, 3, `סטייה של ${m1(lat)} מ׳ מהרכב`, 'lat'); if (ang > 0.14) lose(M, st, E, 3, 'הגרר עקום מול הרכב', 'angle'); if (g > 1.6) lose(M, st, E, 2, 'רחוק מדי — הכבל נמתח', 'gap');
-        q.on = 0.01; E.stepChanged(M); return { live: 'מחברים…' };
+        q.on = 0.01; E.stepChanged(M); return { live: 'מחברים את הכבל…' };
       }
       q.go = false;
       if (q.rd !== q.ready) { q.rd = q.ready; E.stepChanged(M); }
-      return { live: q.ready ? 'F — לחבר את הרכב' : g < 18 && ang < 1 ? `רווח ${m1(g)} מ׳ · סטייה ${m1(lat)} מ׳ · ${Math.round(ang * 57.3)}°` : 'הגב של הגרר — אל חזית הרכב הכחול', tone: q.ready ? 'good' : '' };
+      return { live: q.ready ? 'F — להעלות על המשטח' : g < 18 && ang < 1 ? `רווח ${m1(g)} מ׳ · סטייה ${m1(lat)} מ׳ · ${Math.round(ang * 57.3)}°` : 'הגב של הגרר — אל חזית הרכב הכחול', tone: q.ready ? 'good' : '' };
     },
     drop(M, st, E, ex, q, c, dt) {
       const o = V().get(st.car); if (!o) return { done: true };
@@ -394,7 +397,7 @@ export function createExam(C) {
         case 'load': return 'המגרש נפתח…';
         case 'board': return 'הבוחן עולה לרכב — חכה רגע';
         case 'go': return `${n} · ${ex.name} — סע אל הסימון`;
-        case 'do': return (ex.type === 'hook' || ex.type === 'drop') && st.q.ready && !st.q.on ? `F — ${ex.type === 'hook' ? 'לחבר את הרכב התקוע' : 'להוריד את הרכב במפרץ'}` : `${n} · ${ex.text}`;
+        case 'do': return (ex.type === 'hook' || ex.type === 'drop') && st.q.ready && !st.q.on ? `F — ${ex.type === 'hook' ? 'לחבר כבל ולהעלות את הרכב על המשטח' : 'להוריד את הרכב במפרץ'}` : `${n} · ${ex.text}`;
         case 'pause': return 'יפה, ממשיכים…';
         case 'finish': return 'חזור לקו הסיום הירוק ועצור';
         case 'verdict': return 'הבוחן מסכם את הציון…';

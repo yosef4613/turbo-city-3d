@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // הטיפול ברכב (r5-careers): דלק ותדלוק (economy/fuel.js), שירות הגרירה (towservice.js), חישוקים וגג (style.js), ושמירה.
-// שימוש: node tests/jobs/care.mjs [--no-build] [--shots <תיקייה>] [--q low]
+// שימוש: node tests/jobs/care.mjs [--no-build] [--shots <תיקייה>] [--q low|high] (האיכות נקבעת ב-quality.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { setQuality } from './quality.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 if (!argv.includes('--no-build')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
-// --part fuel,empty,tow,style — רק חלק מהבדיקה (כל חלק עומד בפני עצמו, אפשר להריץ במקביל)
-const PARTS = arg('--part', 'fuel,empty,tow,style').split(',');
+// --part fuel,empty,tow,style,old — רק חלק מהבדיקה (כל חלק עומד בפני עצמו, אפשר להריץ במקביל)
+const PARTS = arg('--part', 'fuel,empty,tow,style,old').split(',');
 const OUT = arg('--shots', ''), Q = arg('--q', 'low');
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 let bad = 0, n = 0;
@@ -24,8 +25,9 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.exposeFunction('__shot', async (name) => { if (OUT) await page.screenshot({ path: path.join(OUT, `${name}_${Q}.jpg`), type: 'jpeg', quality: 80 }); });
-  await page.goto(`${server.url}?test&seed=3&tod=11&q=${Q}&quality=${Q}`);
+  await page.goto(`${server.url}?test&persist&nosave&seed=3&tod=11`);
   await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 200000 });
+  await setQuality(page, Q);
   await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/helpers.js'), 'utf8') });
   await page.evaluate(() => {
     const T = window.__TC3D, A = (i) => T.api(i);
@@ -135,6 +137,35 @@ try {
   ok('קנייה: הגלגלים התחלפו, הגג נצבע, ₪220, ולא משלמים פעמיים', R.buy && !R.again && R.roof && R.g0 !== R.g1 && R.paid === 220, `₪${R.paid} ${JSON.stringify(R.st)}`);
   ok('דו־גלגלי — בלי חישוקי מוסך', R.bike === false);
   ok('שמירה וטעינה: החישוקים, הגג והדלק', R.after && R.after.rim === 'chrome' && !!R.after.roof && Math.abs(R.fuel - 42) < 1, `${JSON.stringify(R.after)} ${R.fuel}`);
+  }
+  // ---------- שמירות אמיתיות מלפני הדלק והרישיונות, ומשימת סיפור עם מיכל כמעט ריק ----------
+  if (has('old')) {
+    for (const f of ['v204_start', 'v204_middle', 'v204_end']) {
+      const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/save/fixtures', f + '.json'), 'utf8')).raw;
+      const o = await page.evaluate((raw) => {
+        const { T, A } = C, EC = A('economy'), P = A('player'), V = A('vehicles'), M = A('missions');
+        localStorage['tc3d.save.old'] = raw; const r = T.load('old'); T.step(30);
+        const me = P.vehicle() || P.lastVehicle(), f0 = me ? EC.fuel(me) : null, p = P.position();
+        const mine = EC.ownedVehicles().filter((v) => !v.boat).map((v) => { const vid = EC.takeVehicle(v.id); const q = vid && EC.fuel(vid); return q ? q.pct : null; }).filter((x) => x != null);
+        const st = V.spawn('hatch', { x: p.x + 20, z: p.z + 20, heading: 0 }, { driver: 'none' }), street = EC.fuel(st).pct; V.despawn(st);
+        const L = M.license;
+        const miss = [['LIC-06', 'm04'], ['LIC-02', 'm05'], ['LIC-03', 'm05'], ['LIC-07', 'm07']].filter(([id, m]) => M.isDone(m) && !L.owned(id)).map((x) => x[0]);
+        const blocked = M.jobs().filter((j) => ['taxi', 'delivery', 'tow', 'ambulance', 'ground'].includes(j.id) && !j.available && M.isDone({ taxi: 'm05', delivery: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07' }[j.id])).map((j) => j.id);
+        return { r, me: f0 ? f0.pct : 100, mine, street, miss, blocked, own: L.list().filter((l) => l.state === 'owned').map((l) => l.id), done: M.progress().done.length };
+      }, raw);
+      ok(`${f}: כל רכב מתחיל עם מיכל מלא`, o.r && o.me > 99 && o.street > 99 && o.mine.every((x) => x > 99), JSON.stringify([o.me, o.mine, o.street]));
+      ok(`${f}: הרישיונות של מקצועות שנפתחו — בכיס, ואף עבודה לא נחסמה`, !o.miss.length && !o.blocked.length, `${o.done} משימות · ${o.own.join(' ')}`);
+    }
+    // הדלק מחושב רק לרכב של השחקן: רכבי התנועה לא מקבלים מיכל ולא זוחלים
+    const s = await page.evaluate(() => {
+      const { T, A } = C, EC = A('economy'), P = A('player'), V = A('vehicles'), M = A('missions'), o = {};
+      const id0 = M.list().find((m) => m.status !== 'done' && /^m\d+$/.test(m.id)) || { id: 'm06' };
+      C.car('sedan', 1961, 1760, 0); o.id = id0.id; o.start = M.start(id0.id, { force: true }); T.step(30); window.__jobs.enterRole(); o.act = !!M.active();
+      let id = P.vehicle(); if (!id) id = C.car('sedan', P.position().x, P.position().z, 0); o.type = V.get(id).type;
+      EC.setFuel(id, 6.2); const v = V.get(id); o.min = 100; for (let i = 0; i < 40; i++) { V.teleport(id, { x: v.x + (i % 2 ? 0 : 12), z: v.z, heading: 0 }); T.step(6); if (P.vehicle() === id) o.min = Math.min(o.min, EC.fuel(id).pct); }
+      o.same = P.vehicle() === id; o.pct = EC.fuel(id).pct; T.input.hold('up'); T.step(200); o.kmh = V.get(id).kmh; T.input.release('up'); M.abort(); return o;
+    });
+    ok('משימת סיפור עם מיכל כמעט ריק: הדלק לא יורד מתחת לרזרבה והרכב נוסע', s.start && s.act && s.same && s.min >= 5.9 && s.min < 6.21 && s.pct >= 5.9 && s.kmh > 25, JSON.stringify(s));
   }
   ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 600)); }

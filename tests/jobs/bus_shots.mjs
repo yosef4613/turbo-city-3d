@@ -9,7 +9,7 @@ const argv = process.argv.slice(2), Q = argv[0] === 'high' ? 'high' : 'low';
 const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : path.join(ROOT, 'docs/v2/r5-careers');
 fs.mkdirSync(OUT, { recursive: true });
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : ['line', 'school', 'airport'];
-const G = await openGame(`?test&seed=3&tod=9.5&nomenu&quality=${Q}&rq=${Q}`, { width: 1280, height: 720 });
+const G = await openGame(`?test&seed=3&tod=9.5&nomenu&rq=${Q}`, { width: 1280, height: 720 });
 const { page, errors } = G;
 await page.evaluate(() => { const T = window.__TC3D; window.__jobs.prepare(); T.api('economy').unlock('jobs:bus'); T.api('missions').license.grant('LIC-05'); if (T.setTime) T.setTime(10); });
 const snap = async (name) => {
@@ -35,7 +35,9 @@ for (const mode of only) {
     else { await run(1, (d) => d.phase === 'board' && d.bags.includes('hold') && d.waiting === 0 && d.bags.filter((b) => b === 'curb').length === 2); M.trigger('interact'); T.step(20); }
     const d = dbg(), v = V.get(P.vehicle()), f = d.dock.f, r = d.dock.r;
     window.__cam = (fx, rx, y, lf, lr, ly, fov = 50) => { P.cameraCut({ x: v.x + f.x * fx + r.x * rx, y: v.y + y, z: v.z + f.z * fx + r.z * rx, lx: v.x + f.x * lf + r.x * lr, ly: v.y + ly, lz: v.z + f.z * lf + r.z * lr, duration: 60, then: 'hold', fov, hard: true }); T.step(1); for (let i = 0; i < 6; i++) T.render(); };
-    if (mode === 'airport') window.__cam(-3.2, 8.5, 2.6, 1.2, 1.2, 1.0); else window.__cam(12.5, 6.5, 2.7, 3.2, 1.6, 1.2);
+    if (mode === 'airport') window.__cam(-3.5, 6.2, 2.3, 2.2, 1.2, 0.9, 58); else if (mode === 'school') window.__cam(11, 3.6, 2.3, 3.5, 1.6, 1.1, 56); else window.__cam(12.5, 6.5, 2.7, 3.2, 1.6, 1.2);
+    try { T.api('ui').closeBrief(); T.api('ui').closePhone && T.api('ui').closePhone(); } catch { /* */ }
+    for (let i = 0; i < 4; i++) T.render();
   }, mode);
   await page.waitForTimeout(300);
   await snap('bus_' + mode);

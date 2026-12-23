@@ -97,7 +97,7 @@ export default function create() {
       // ומאגר היעד האמיתיים. חימום משלנו — רק כשהמערכת עולה אחרי החימום של הליבה (החלפה/גיבוי), ומול הסצנה עצמה
       // (בלי היעד — עם 0 אורות ובלי ערפל: 6 תוכניות כפולות שאף פעם לא מצוירות)
       if (ctx.engine && ctx.engine.ready) { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera(), r.scene && r.scene()); } catch { /* בלי חימום */ } }
-      if (pendingLoad) { eng.load(pendingLoad); lic.load(pendingLoad.lic); desk.load(pendingLoad.desk); pendingLoad = null; }
+      if (pendingLoad) { eng.load(pendingLoad); lic.load(pendingLoad.lic, pendingLoad); desk.load(pendingLoad.desk); pendingLoad = null; }
       worldInit(ctx);
     },
     update(dt) {
@@ -124,7 +124,7 @@ export default function create() {
     save: () => (eng ? { ...eng.save(), lic: lic.save(), desk: desk.save() } : pendingLoad || {}),
     load(s) {
       if (!s) return;
-      if (eng) { eng.load(s); lic.load(s.lic); desk.load(s.desk); }
+      if (eng) { eng.load(s); lic.load(s.lic, s); desk.load(s.desk); }
       else pendingLoad = s;
     },
     snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),

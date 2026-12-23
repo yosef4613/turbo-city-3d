@@ -4,7 +4,7 @@
 //   airport — F מעמיס ומוריד מזוודות · express — מדלגים על תחנות ריקות ועוצרים כשצלצלו.
 //   ביטול באמצע ומהר מדי: הכול מתנקה. דילוג על נוסעים שלוש פעמים — העבודה נכשלת.
 // "נהיגה" בבדיקה: האוטובוס מוצב בתחנה (vehicles.teleport) — נבדקת הלוגיקה של התחנה, ותחנה אחת (line, השנייה) במקשים: גז, בלם ועצירה.
-// שימוש: node tests/jobs/bus.mjs [--no-build] [--shots] [--only line,school]
+// שימוש: node tests/jobs/bus.mjs [--no-build] [--only line,school]
 import { openGame, results, ok, finish, build } from './career_helpers.mjs';
 
 const argv = process.argv.slice(2);

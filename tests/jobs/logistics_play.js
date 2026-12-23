@@ -44,7 +44,7 @@
           let q = W(v, 0, 4.3); P().teleport(q.x, q.z, v.heading); T().step(15); if (s.rig.open < 0.6) { F(); T().step(90); T().render(); T().step(30); wait(40, () => { T().render(); return s.rig.open > 0.6; }); for (let i = 0; i < 40 && s.rig.open < 0.95; i++) { T().render(); await sleep(20); } }
           if (shots && k === 0 && c === 1) { q = W(v, 2.6, 8.6); const l = W(v, 0, 2.4); await cam('logistics_round', [q.x, v.y + 3.1, q.z, l.x, v.y + 1.7, l.z, 50]); }
           F(); T().step(20); o.left.push(left());
-          if (shots && k === 0 && c === 1) { P().teleport(pt.x + Math.sin(pt.h) * 1.6, pt.z - Math.cos(pt.h) * 1.6, pt.h + Math.PI); T().step(30); await cam('logistics_shop', [pt.x + Math.sin(pt.h) * 6 + Math.cos(pt.h) * 3, pt.y + 2.3, pt.z - Math.cos(pt.h) * 6 + Math.sin(pt.h) * 3, pt.x, pt.y + 0.9, pt.z, 50]); }
+          if (shots && k === 0 && c === 1) { P().teleport(pt.x + Math.sin(pt.h) * 1.6, pt.z - Math.cos(pt.h) * 1.6, pt.h + Math.PI); T().step(30); await cam('logistics_shop', [pt.x - Math.sin(pt.h) * 2.5 - Math.cos(pt.h) * 5, pt.y + 2.6, pt.z + Math.cos(pt.h) * 2.5 - Math.sin(pt.h) * 5, pt.x + Math.sin(pt.h) * 0.8, pt.y + 0.9, pt.z - Math.cos(pt.h) * 0.8, 52]); }
           P().teleport(pt.x + Math.sin(pt.h) * 1.5, pt.z - Math.cos(pt.h) * 1.5, pt.h + Math.PI); T().step(15); F(); T().step(20);
         }
         o.doorShut = k < 2 ? st() && !!s.rig : o.doorShut; if (M().active()) into(s.vid);
@@ -83,7 +83,7 @@
         }
         for (const k of ['down', 'left', 'right', 'handbrake']) I.release(k);
         o['m' + r] = s.m && { d: r2(s.m.dist), l: r2(s.m.lat), a: r2(s.m.ang) }; if (s.phase !== 'move') break; o.rounds++;
-        if (!r) { wait(170); T().render(); if (shots) await cam('logistics_unload', [1109, 7.5, z - 7.5, 1100.3, 4.2, z, 55]); wait(400, () => s.i === 1); o.onDock = s.pal.filter((q) => q.m.position.x < 1101 && q.m.position.x > 1095).length; } else wait(500, () => !M().active());
+        if (!r) { wait(170); T().render(); if (shots) await cam('logistics_unload', [1109, 7.5, z - 7.5, 1100.3, 4.2, z, 55]); wait(400, () => s.i === 1); o.onDock = s.moves.filter((q) => q.m.position.x < 1101 && q.m.position.x > 1095).length; } else wait(500, () => !M().active());
       }
       o.err = s.err; T().step(30); o.done = !M().active(); o.paid = money() - m0; return o;
     },

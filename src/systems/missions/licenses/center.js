@@ -119,7 +119,7 @@ export function createCenter(ctx, eng, lic) {
   HANDLERS.license_exam = exam.handler;
 
   ctx.on('license:granted', (e) => {
-    const l = BY[e && e.id]; if (!l || e.how === 'history') return;
+    const l = BY[e && e.id]; if (!l || e.how === 'history' || e.how === 'air') return; // air — בית הספר לטיסה (מכונה 75) מציג תעודה משלו
     const opens = l.opens ? 'נפתחה עבודה חדשה!' : l.job ? 'מעכשיו 10% יותר בכל עבודה במקצוע' : l.desc;
     celebrate({ code: l.code, name: 'רישיון ' + l.name, text: opens }, e.how === 'exam' ? 2600 : 300);
     const A = api('audio'); try { A.play('missionPass', { volume: 0.7 }); } catch { /* */ }

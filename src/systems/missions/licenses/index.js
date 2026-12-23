@@ -35,10 +35,13 @@ export function createLicenses(ctx) {
     ctx.emit('license:granted', { id, name: nameOf(id), how });
     return true;
   }
-  // כבר עבד במקצוע לפני שהיו רישיונות
-  function fromHistory() {
-    const list = (ctx.api('economy').jobs && ctx.api('economy').jobs()) || [];
-    for (const l of LICENSES) if (l.job && list.some((j) => j.id === l.job && j.count > 0)) S.own[l.id] = 1;
+  // שמירה מלפני הרישיונות: כל מקצוע שכבר נפתח (לפי הסיפור) או שכבר עבדו בו — הרישיון שלו במתנה. s — השמירה של missions
+  const OPENED = { taxi: 'm05', delivery: 'm05', tow: 'm04', ambulance: 'm07' }; // כמו JOB_AFTER ב-side.js
+  function fromHistory(s) {
+    const done = new Set((s && s.done) || []), jobs = (s && s.side && s.side.jobsDone) || {};
+    const eco = (ctx.api('economy').jobs && ctx.api('economy').jobs()) || []; // economy נטענת לפני missions (needs)
+    const worked = (j) => jobs[j] > 0 || eco.some((x) => x.id === j && x.count > 0);
+    for (const l of LICENSES) if (l.job && (worked(l.job) || done.has(OPENED[l.job]))) S.own[l.id] = 1;
     if (S.own['LIC-06']) S.own['LIC-03'] = 1; // גרר דורש משאית קלה
   }
   return {
@@ -48,10 +51,10 @@ export function createLicenses(ctx) {
     tried(id, score) { S.tries[id] = (S.tries[id] || 0) + 1; if (score > (S.best[id] || 0)) S.best[id] = score; },
     center: null, // center.js (מרכז הרישוי): start(id) · canStart(id) · fee(id) — נטען עם הקריירות
     save() { const o = JSON.parse(JSON.stringify(S)), x = this.center && this.center.save(); if (x) o.exam = x; return o; },
-    load(s) {
+    load(s, all) {
       S = { own: { 'LIC-01': 1 }, tries: {}, best: {} };
       if (s && s.own) S = { own: { 'LIC-01': 1, ...s.own }, tries: { ...(s.tries || {}) }, best: { ...(s.best || {}) } };
-      else fromHistory(); // שמירה מלפני הרישיונות
+      else fromHistory(all); // שמירה מלפני הרישיונות
       if (this.center) this.center.load(s && s.exam); // נשמר באמצע מבחן
     },
   };

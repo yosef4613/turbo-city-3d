@@ -30,7 +30,7 @@ function planRoute(J, mode, n) {
   if (mode === 'airport') {
     const L = loops.find((l) => l.stops.some((s) => s.id === 'bus_2_term_in'));
     const by = (id) => L && L.stops.find((s) => s.id === id);
-    const list = L ? ['bus_2_s4', 'bus_2_s5', 'bus_2_term_in', 'bus_2_term_out', 'bus_2_s11'].map(by).filter(Boolean).map(fixStop) : [];
+    const list = L ? ['bus_2_s3', 'bus_2_s4', 'bus_2_term_in', 'bus_2_term_out', 'bus_2_s11'].map(by).filter(Boolean).map(fixStop) : [];
     if (list.length >= 4) { for (const s of list) if (/term_in/.test(s.id)) s.name = 'הטרמינל — הורדה'; else if (/term_out/.test(s.id)) s.name = 'הטרמינל — איסוף'; return { line: 'שאטל', name: 'שאטל לשדה התעופה', stops: list }; }
   }
   // הקו שהתחנה שלו הכי קרובה לשחקן (עם מעט אקראיות — שלא תמיד אותו קו), ומשם ברצף
