@@ -206,7 +206,7 @@ function m29Show(k) {
       try {
         song = !!A().placeMusic('fest-song', { spec: SONG, volume: 0.68 });
         // הקולות מתחילים יחד עם הליווי (placeMusic מתחיל 0.05 שנ' אחרי הקריאה). אין placeBuffer או שהחוצץ לא מוכן — נשאר הליווי
-        const v = choirBuffer(); if (v && A().placeBuffer) song = !!A().placeBuffer('fest-choir', v, { volume: 0.9, at: 0.02 }) || song;
+        const v = choirBuffer(); if (v && A().placeBuffer) song = !!A().placeBuffer('fest-choir', v, { volume: 0.9 }) || song;
       } catch { /* */ }
     }
     // המנצח: ידיים בתנועה (talk) והנפה של היד בתחילת כל משפט

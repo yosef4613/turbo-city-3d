@@ -45,7 +45,7 @@ const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function'
 export async function renderChoir(o = {}) {
   const OAC = typeof OfflineAudioContext === 'function' ? OfflineAudioContext : null;
   if (!OAC) return null;
-  const SR = o.sr || 24000, T = 0.03, off = new OAC(2, Math.ceil(CHOIR_LEN * SR), SR), R = rng(2905);
+  const SR = o.sr || 24000, T = 0.06, off = new OAC(2, Math.ceil(CHOIR_LEN * SR), SR), R = rng(2905);
   const gain = (v, to) => { const n = off.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
   const master = gain(o.gain || GAIN, off.destination);
   const dry = gain(0.82, master);
@@ -95,7 +95,7 @@ function room(off, from, to, gain) {
   [0.019, 0.027].forEach((s, i) => { const d = dl(s), g = gain(0.5); send.connect(d); d.connect(g); g.connect(mg, 0, i); });
 }
 // עוצמה כללית: נקבעה במדידה (tests/missions/choir_sound.mjs), כך שהשיא מתחת ל-0.9
-const GAIN = 1;
+const GAIN = 1.25;
 
 let BUF = null, job = null;
 export const choirBuffer = () => BUF;

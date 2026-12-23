@@ -23,7 +23,7 @@ const r = await p.evaluate(async () => {
     const d = (await C.renderChoir({ parts: [k], dry: true })).getChannelData(0), bad = []; let n = 0, worst = 0;
     for (const x of C.SCORE[k]) {
       if (x.d < 0.3) continue;
-      const N = 2048, s0 = Math.floor((x.t + Math.min(0.28, x.d * 0.5) + 0.03) * sr), lo = Math.floor(sr / 1200), hi = Math.ceil(sr / 150), ac = [];
+      const N = 2048, s0 = Math.floor((x.t + Math.min(0.28, x.d * 0.5) + 0.06) * sr), lo = Math.floor(sr / 1200), hi = Math.ceil(sr / 150), ac = [];
       for (let lag = lo; lag <= hi; lag++) { let s = 0, e1 = 0, e2 = 0; for (let i = 0; i < N; i++) { const a = d[s0 + i], c = d[s0 + i + lag]; s += a * c; e1 += a * a; e2 += c * c; } ac.push(s / Math.sqrt(e1 * e2 + 1e-12)); }
       const mx = Math.max(...ac); let j = ac.findIndex((v, i) => i > 0 && i < ac.length - 1 && v > mx * 0.93 && v >= ac[i - 1] && v >= ac[i + 1]); if (j < 1) j = ac.indexOf(mx);
       const y0 = ac[j - 1] ?? ac[j], y1 = ac[j], y2 = ac[j + 1] ?? ac[j], f = sr / (lo + j + (y0 - y2) / (2 * (y0 - 2 * y1 + y2) || 1)), cents = 1200 * Math.log2(f / C.hz(x.m));
