@@ -147,7 +147,7 @@ ok(r.w && r.p.y > 1.4, 'יורדים ברגל אל המרינה', JSON.stringify
 
 // ---------- 3. עומדים במרינה עשר דקות: תנועה, תורים, בלי תקיעה ----------
 r = await ev(() => {
-  const H = __F, P = H.A('player'); const lv = P.lastVehicle(); if (lv) H.A('vehicles').despawn(lv); P.teleport(917, 1237, -1.7); H.bad = {}; const a = H.s().stats, t0 = [];
+  const H = __F, P = H.A('player'); const lv = P.lastVehicle(); if (lv) H.A('vehicles').despawn(lv); H.T.setTime(10); P.teleport(917, 1237, -1.7); H.bad = {}; const a = H.s().stats, t0 = [];
   let was = H.s().dock, dep = 0, maxDock = 0, still = 0, maxStill = 0;
   for (let i = 0; i < 10 * 60; i++) { H.st(60); const s = H.s(); if (s.dock !== was) { if (!s.dock) { dep++; t0.push(i); } was = s.dock; } if (s.dock) maxDock = Math.max(maxDock, s.t); const st = s.cars.some((c) => ((c.st === 'out' && c.s < H.f().routes()[c.side].sOff) || (c.st === 'in' && c.slot != null)) && c.v < 0.05); still = st ? still + 1 : 0; maxStill = Math.max(maxStill, still); }
   const b = H.s(); return { dep, maxDock, maxStill, bad: H.bad, a, b: b.stats, cars: b.cars.length };
@@ -170,7 +170,7 @@ ok(r.t && !Object.keys(r.bad).length, 'רכב נטוש על המזח — ממש�
 r = await ev(() => {
   const H = __F, T = H.T, P = H.A('player'); const o = {};
   P.teleport(917, 1237, -1.7); T.setTime(1.5);
-  H.until(() => H.s().dock === 'A', 260, 30); H.until(() => H.s().t > 75, 90, 30); o.night = H.s().dock === 'A' && H.s().phase === 'load'; T.setTime(11); H.until(() => !H.s().dock, 60, 30); o.day = !H.s().dock;
+  H.until(() => H.s().dock === 'A', 260, 30); T.setTime(1.5); H.until(() => H.s().t > 75, 90, 30); o.night = H.s().dock === 'A' && H.s().phase === 'load'; T.setTime(11); H.until(() => !H.s().dock, 60, 30); o.day = !H.s().dock;
   // רחוק: בלי רכבים, ממשיכה לעבוד
   P.teleport(2200, 2000, 0); H.st(60); const n0 = H.s().stats.trips; H.st(60 * 330); const s = H.s(); o.far = s.stats.trips - n0; o.vids = s.cars.filter((c) => c.vid).length;
   // שמירה באמצע ההפלגה → טעינה על היבשה

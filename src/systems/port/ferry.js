@@ -131,7 +131,7 @@ export function createFerry(E) {
     if ((divT -= dt) > 0) return; divT = 0.3;
     for (const id of ['A', 'B']) {
       const R = routes[id];
-      if (!R.hi || queued(id) >= QUEUE_N || closed(id)) continue;
+      if (!R.hi || queued(id) >= QUEUE_N || closed(id) || cars.some((c) => c.st === 'out' && c.side === id && c.s > R.sMerge - 1)) continue; // יורדת חוצה עכשיו
       const cs = R.hi.lane.cars; if (!cs) continue;
       for (const a of cs) {
         if (a.owner !== 'traffic' || a.fleet || a.bus || a.haul || a.kind !== 'car' || a.len > 5.2 || a.ferryNo || a.ghost || a.s < R.hi.s - 5 || a.s > R.hi.s + 2) continue;
@@ -242,6 +242,7 @@ export function createFerry(E) {
   const eta = (id) => { // שניות עד העגינה הבאה במזח
     const D = 5 + RAMP_T, ph = sh.phases[sh.ph], sail = sh.phases[0].path.L / F.v + 14;
     if (dock) return dock.id === id ? 0 : Math.max(0, F.dwell - doneT) + sail + D;
+    if (!ph.path) return 0; // עוד לא היה צעד
     const rem = (ph.path.L - sh.s) / F.v + 8, to = ph.astern ? 'A' : 'B';
     return to === id ? rem : rem + F.dwell + sail + D;
   };
@@ -343,7 +344,7 @@ export function createFerry(E) {
       } else if (c.st === 'out') {
         const R = routes[c.side]; let stop = R.outR.L;
         if (c.w > 14) c.force = true; // לא מחכים לנצח לכביש עמוס
-        if (R.ho && c.s < R.sMerge + 0.4 && !(laneClear(R.ho.lane, R.ho.s, c.force ? 5 : 12, 18, c.force) && (R.cross == null || laneClear(R.hi.lane, R.cross, 5, 16, c.force)))) stop = R.sMerge;
+        if (R.ho && c.s < R.sMerge + 0.4 && !(!cars.some((o) => o.st === 'in' && o.side === c.side && o.s < 26) && laneClear(R.ho.lane, R.ho.s, c.force ? 5 : 12, 18, c.force) && (R.cross == null || laneClear(R.hi.lane, R.cross, 5, 16, c.force)))) stop = R.sMerge;
         move(c, dt, stop, R.outR);
         if (c.s >= R.outR.L - 0.08) { toRoad(c, R); continue; }
       } else if (c.st === 'back') { // ברוורס אל המקום
