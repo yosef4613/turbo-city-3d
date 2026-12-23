@@ -26,13 +26,13 @@ function polyLen(pts) {
   for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); s.push(L); }
   return { L, s };
 }
-function at(pts, cum, d) {
-  const L = cum[cum.length - 1];
+function at(pts, dists, d) {
+  const L = dists[dists.length - 1];
   if (d <= 0) return pts[0];
   if (d >= L) return pts[pts.length - 1];
-  let lo = 0, hi = cum.length - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= d) lo = m; else hi = m; }
-  const t = (d - cum[lo]) / (cum[hi] - cum[lo] || 1);
+  let lo = 0, hi = dists.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dists[m] <= d) lo = m; else hi = m; }
+  const t = (d - dists[lo]) / (dists[hi] - dists[lo] || 1);
   return [pts[lo][0] + (pts[hi][0] - pts[lo][0]) * t, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * t];
 }
 function intersect(px, pz, dx, dz, qx, qz, ex, ez) {
@@ -207,7 +207,7 @@ export function* buildNetSteps(world, opts = {}) {
     let sw = SW(e.cls, dist);
     if (e.bridge) sw = e.cls === 'highway' ? 0 : Math.min(sw, 2.4);
     const skip = ia === ib || e.tag === 'racetrack' || L < 1;
-    return { e, ei, a: ia, b: ib, pts, cum: s, L, hw: width / 2, sw, cls: e.cls, speed, dist, nF: Math.max(0, e.lanesF ?? 1), nB: Math.max(0, e.lanesB ?? 1), skip, trimA: 0, trimB: 0, marginA: 0.6, marginB: 0.6 };
+    return { e, ei, a: ia, b: ib, pts, dists: s, L, hw: width / 2, sw, cls: e.cls, speed, dist, nF: Math.max(0, e.lanesF ?? 1), nB: Math.max(0, e.lanesB ?? 1), skip, trimA: 0, trimB: 0, marginA: 0.6, marginB: 0.6 };
   });
 
   // ---- הקשרים בכל צומת (כמו city: כיוון מהצומת אל נקודה במרחק min(14, L/2)) ----
@@ -215,8 +215,8 @@ export function* buildNetSteps(world, opts = {}) {
   for (const q of E) {
     if (q.skip) continue;
     const d = Math.min(14, q.L / 2);
-    const p0 = q.pts[0], pA = at(q.pts, q.cum, d);
-    const p1 = q.pts[q.pts.length - 1], pB = at(q.pts, q.cum, q.L - d);
+    const p0 = q.pts[0], pA = at(q.pts, q.dists, d);
+    const p1 = q.pts[q.pts.length - 1], pB = at(q.pts, q.dists, q.L - d);
     let ax = pA[0] - p0[0], az = pA[1] - p0[1]; let l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
     let bx = pB[0] - p1[0], bz = pB[1] - p1[1]; l = Math.hypot(bx, bz) || 1; bx /= l; bz /= l;
     inc[q.a].push({ ei: q.ei, end: 0, dx: ax, dz: az, ang: Math.atan2(az, ax) });
@@ -297,7 +297,7 @@ export function* buildNetSteps(world, opts = {}) {
     if (s1 - s0 < 0.5) continue;
     // דגימה כל ≤5 מ' בין החיתוכים, כיוון מוחלק (כמו city)
     const ss = [s0];
-    for (let i = 1; i < q.cum.length - 1; i++) if (q.cum[i] > s0 + 0.5 && q.cum[i] < s1 - 0.5) ss.push(q.cum[i]);
+    for (let i = 1; i < q.dists.length - 1; i++) if (q.dists[i] > s0 + 0.5 && q.dists[i] < s1 - 0.5) ss.push(q.dists[i]);
     ss.push(s1);
     const S = [];
     for (let i = 0; i < ss.length - 1; i++) {
@@ -308,10 +308,10 @@ export function* buildNetSteps(world, opts = {}) {
     S.push(s1);
     // (חניה) מצומת אמיתי יוצאים ישר לנתיב המוזז; רק כשהרחוב ממשיך ברחוב אחר — מעבר הדרגתי
     const mouth = (n) => J[n].type === 'junction' || J[n].type === 'round', mA = mouth(q.a), mB = mouth(q.b);
-    const mid = at(q.pts, q.cum, q.L / 2), near = stops.filter((b) => Math.hypot(b.x - mid[0], b.z - mid[1]) < q.L / 2 + 40);
+    const mid = at(q.pts, q.dists, q.L / 2), near = stops.filter((b) => Math.hypot(b.x - mid[0], b.z - mid[1]) < q.L / 2 + 40);
     const smp = S.map((s) => {
-      const p = at(q.pts, q.cum, s);
-      const pa = at(q.pts, q.cum, Math.max(0, s - 2)), pb = at(q.pts, q.cum, Math.min(q.L, s + 2));
+      const p = at(q.pts, q.dists, s);
+      const pa = at(q.pts, q.dists, Math.max(0, s - 2)), pb = at(q.pts, q.dists, Math.min(q.L, s + 2));
       let tx = pb[0] - pa[0], tz = pb[1] - pa[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       let st = 1e9; for (const b of near) st = Math.min(st, Math.hypot(b.x - p[0], b.z - p[1]));
       return [p[0], p[1], tx, tz, Math.min(mA ? 99 : s - s0, mB ? 99 : s1 - s), st];
