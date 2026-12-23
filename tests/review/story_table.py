@@ -8,7 +8,7 @@ if det in args: args.remove(det)
 M={}
 for f in args: M.update(json.load(open(f))['missions'])
 import os
-ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../data/story'); T={}
+ROOT=os.environ.get('STORY_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../data/story'); T={}
 for c in ['ch1','ch2','ch3','ch4','ch5','ch6','growth']:
     for m in json.load(open(f'{ROOT}/missions_{c}.json'))['missions']:
         for s in m['steps']: T[s['id']]=s['type']
