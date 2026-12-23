@@ -250,6 +250,8 @@ const objCount = {};
     const key = kind + '|' + Math.round(x) + ':' + Math.round(z);
     if (agg.has(key)) return;
     agg.set(key, 1);
+    // (r4-island) עץ על האי הירוק שבמרכז כיכר (מטר פנימה מאבן השפה) — לא על האספלט שמתחתיו
+    if (/^עץ/.test(info) && B.world.roads.nodes.some((n) => n.kind === 'roundabout' && n.r && Math.hypot(n.x - x, n.z - z) < n.r - 1)) return;
     add('obj_on_road', t.cls === 'road' ? sevRoad : 'medium', x, z, `${info} על ה${t.cls === 'road' ? 'אספלט' : 'שוליים'} של ${own(t.o)}`);
   };
   const P = world.props || {};
