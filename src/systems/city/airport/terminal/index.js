@@ -545,8 +545,6 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     lastZ = st.z; lastX = st.x;
     T.people.update(dt, st.x, st.z, Math.sin(st.yaw), -Math.cos(st.yaw), st.lv);
     stepArrivals(dt);
-    (st.lv === 1 ? dTaxi : dOut).step(dt, st);
-    if (state !== 'in') return;
     if (menu) { if (hintKey) hint(null); return; }
     const a = nearestAction(st.x, st.z);
     if (a) {

@@ -28,7 +28,8 @@ export function interiorPlaces(stage, cfg, H, museum) {
   if (stage >= 3 && cfg && cfg.branch) {
     const b = cfg.branch, fr = frame(b.x, b.z, b.heading);
     let y = -Infinity; for (const [u, v] of [[-17, -25], [11, -25], [11, -1], [-17, -1], [-3, -13]]) y = Math.max(y, H(...fr.p(u, v)));
-    mk('branch', fr, -3, -1, -3, 'תחנת החילוץ של טורבו', 3, y + 0.07, [[-10.5, 2.3], [-3.5, 2.3], [3.5, 2.3], [10.5, 2.3], [17, 0.7]]);
+    // ארבעה תאים צמודים (כל 7 מ'); הדלת הראשית (x=0) היא בין שני האמצעיים — הסף רציף, בלי רווח
+    mk('branch', fr, -3, -1, -3, 'תחנת החילוץ של טורבו', 3, y + 0.07, [[-10.5, 3.5], [-3.5, 3.5], [3.5, 3.5], [10.5, 3.5], [17, 0.7]]);
   }
   if (stage >= 4 && cfg && cfg.lots) {
     const L = cfg.lots[cfg.lot] || cfg.lots.A, fr = frame(L.x, L.z, L.heading || 0);

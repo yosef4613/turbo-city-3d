@@ -27,7 +27,7 @@ import { ACTIONS } from '../../../core/input.js';
 export const MALL_LAYER = 8;
 // שם המקש מתוך ACTIONS (כמו במשחק הקודם: F — מקום/דלת/פעולה, E — רכב); KeyF → "F"
 const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/, '');
-const KF = keyOf('action');
+const KF = keyOf('action'), KE = keyOf('use');
 const WARM = new THREE.Color(1, 0.9, 0.78);
 const CAR_R = 22, MIN_SHOW = 450;
 const POOL = { high: { seller: 12, guard: 1, pax: 18, kid: 6 }, low: { seller: 8, guard: 1, pax: 12, kid: 4 } };
