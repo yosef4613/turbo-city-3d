@@ -27,6 +27,13 @@ export async function drive({ view = [960, 540], quality = 'low', query = '' } =
       return P.vehicle() === id ? id : null;
     };
     N.other = (type, p) => { const id = A('vehicles').spawn(type, p, { driver: 'none' }); N.made.push(id); return id; };
+    // מחזיקים פעולות עד n צעדים או עד תנאי (מהירות / אירוע); מחזיר כמה צעדים עברו. המצלמה לשמיים — זול, הצילום מחזיר אותה
+    N.until = (acts, n, o = {}) => {
+      T.input.clear(); for (const a of acts) T.input.hold(a);
+      const e0 = (T.events(1)[0] || { seq: 0 }).seq; let i = 0;
+      while (i < n) { T.stepOnly(1); i++; const k = A('vehicles').get(N.vid); if (o.kmh && k.speed * 3.6 >= o.kmh) break; if (o.below != null && Math.abs(k.speed) * 3.6 <= o.below) break; if (o.ev && T.events(20).some((e) => e.seq > e0 && e.type === o.ev && (!e.payload.vid || e.payload.vid === N.vid))) break; }
+      T.input.clear(); return i;
+    };
     const st = {};
     N.sample = () => {
       const V = A('vehicles');
@@ -50,7 +57,12 @@ export async function drive({ view = [960, 540], quality = 'low', query = '' } =
     // אירועים מאז סימון
     N.mark = () => { const e = T.events(5000); N._n = e.length ? e[e.length - 1].n || e.length : 0; N._len = e.length; };
   });
+  // צילום: מחזירים את מצלמת המשחק לשני פריימים (בלי צעדי סימולציה כמעט), ואז שוב לשמיים
+  const shot0 = g.shot;
+  g.shot = async (n) => { await g.ev(() => { window.__NAV.sky(false); window.__TC3D.stepOnly(1); }); const p = await shot0(n); await g.ev(() => window.__NAV.sky(true)); return p; };
+  g.until = (acts, n, o) => g.ev(([a, n, o]) => window.__NAV.until(a, n, o), [acts, n, o || {}]);
   g.sit = (type, p, o) => g.ev(([t, q, w]) => window.__NAV.sit(t, q, w), [type, p, o]);
   g.run = (plan, every) => g.ev(([p, e]) => window.__NAV.run(p, e), [plan, every || 1]);
+  await g.ev(() => window.__NAV.sky(true));
   return g;
 }

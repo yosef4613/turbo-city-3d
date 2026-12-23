@@ -5,14 +5,14 @@ import { drive } from './nav_lib.mjs';
 
 const want = (process.argv[2] || '').split(',').filter(Boolean);
 const TAG = process.env.NAV_TAG || '';
-const g = await drive();
+const g = await drive({ view: [640, 360] });
 const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : String(x));
 const smp = () => g.ev(() => window.__NAV.sample());
 const seq = () => g.ev(() => (window.__TC3D.events(1)[0] || { seq: 0 }).seq);
 const evs = (s, re) => g.ev(([s, re]) => window.__TC3D.events(300).filter((e) => e.seq > s && new RegExp(re).test(e.type)).map((e) => ({ t: e.type, ...e.payload })), [s, re]);
 const shot = (n) => g.shot(TAG + n);
 // מאיצים עד מהירות (מקש W אמיתי), בלי לעבור max צעדים
-async function upTo(k, max = 900, extra = []) { let n = 0; for (const c of ['KeyW', ...extra]) await g.page.keyboard.down(c); while (n < max) { await g.step(5); n += 5; if ((await smp()).kmh >= k) break; } for (const c of ['KeyW', ...extra]) await g.page.keyboard.up(c); return n / 60; }
+const upTo = async (k, max = 900) => (await g.until(['up'], max, { kmh: k })) / 60; // מאיצים עד מהירות
 const fwd = (p, d, side = 0) => ({ x: p.x + Math.sin(p.heading) * d + Math.cos(p.heading) * side, z: p.z - Math.cos(p.heading) * d + Math.sin(p.heading) * side, heading: p.heading });
 
 const S = {
@@ -22,11 +22,10 @@ const S = {
       await g.sit(type, p, { clear: 200 });
       await upTo(k, 1200);
       const a = await smp(), s0 = await seq();
-      await g.hold(['KeyW', 'KeyD'], 14);
-      let min = 999, out = 0; const kk = ['KeyW'];
-      for (const c of kk) await g.page.keyboard.down(c);
-      for (let i = 0; i < 30; i++) { await g.step(5); const b = await smp(); min = Math.min(min, b.kmh); if (b.y < b.g - 0.6 || b.y < a.y - 3) out++; if (i === 8 && type !== 'bus') await shot('rail_' + type + k); }
-      for (const c of kk) await g.page.keyboard.up(c);
+      await g.until(['up', 'right'], type === 'bus' ? 20 : 7);
+      const r = await g.run([[['up'], 200]]);
+      const min = Math.min(...r.map((q) => q.kmh)), out = r.filter((q) => q.y < q.g - 0.6).length;
+      if (type !== 'bus') await shot('rail_' + type + k);
       const b = await smp(), e = await evs(s0, 'collision');
       console.log(`מעקה ${type}: ${f(a.kmh, 0)} קמ"ש → מזערי ${f(min, 0)}, סוף ${f(b.kmh, 0)}; מכות ${e.length} (עד ${f(Math.max(0, ...e.map((q) => q.impulse)))}), y ${f(a.y)}→${f(b.y)}, נזק ${f(b.dmg, 2)}, זז ${f(Math.hypot(a.x - b.x, a.z - b.z), 0)} מ', נפל ${out}`);
     }
@@ -54,14 +53,13 @@ const S = {
       const o = await g.ev(([t, q]) => window.__NAV.other(t, q), [other, { ...q, heading: base.heading + (side ? 0 : 1.2) }]);
       await g.step(40);
       const s0 = await seq();
-      await g.page.keyboard.down('KeyW');
-      let v0 = 0, hit = false, maxO = 0, spin = 0, ph = null;
-      for (let i = 0; i < 90 && !hit; i++) { v0 = (await smp()).kmh; if (v0 > 50) await g.page.keyboard.up('KeyW'); await g.step(3); hit = (await evs(s0, 'collision')).length > 0; }
-      await g.page.keyboard.up('KeyW');
-      const after = (await smp()).kmh;
-      for (let i = 0; i < 40; i++) { await g.step(4); const v = await g.ev((id) => window.__TC3D.api('vehicles').get(id), o); maxO = Math.max(maxO, Math.abs(v.speed) * 3.6); if (ph != null) spin += Math.abs(Math.atan2(Math.sin(v.heading - ph), Math.cos(v.heading - ph))); ph = v.heading; if (i === 6) await shot(`parked_${me}_${other}`); }
+      await upTo(50, 400); await g.until([], 200, { ev: 'vehicle:collision' });
+      const e = await evs(s0, 'collision'), after = (await smp()).kmh;
+      await shot(`parked_${me}_${other}`);
+      const { maxO, spin } = await g.ev((id) => { const T = window.__TC3D, V = T.api('vehicles'); let maxO = 0, spin = 0, ph = V.get(id).heading; for (let i = 0; i < 160; i++) { T.stepOnly(1); const v = V.get(id); maxO = Math.max(maxO, Math.abs(v.speed) * 3.6); spin += Math.abs(Math.atan2(Math.sin(v.heading - ph), Math.cos(v.heading - ph))); ph = v.heading; } return { maxO, spin }; }, o);
+      const v0 = (e.find((q) => q.vid !== o) || {}).impulse;
       const v = await g.ev((id) => window.__TC3D.api('vehicles').get(id), o), m = await smp();
-      console.log(`${me} פוגע ב-${other} ב-${f(v0, 0)}: אני אחרי ${f(after, 0)} → ${f(m.kmh, 0)}; האחר זז ${f(Math.hypot(v.x - q.x, v.z - q.z))} מ', עד ${f(maxO, 0)} קמ"ש, סיבוב ${f(spin * 57.3, 0)}°, נזק אני ${f(m.dmg, 2)} הוא ${f(v.damage, 2)}, upY ${f(m.upY, 2)}`);
+      console.log(`${me} פוגע ב-${other} ב-50, מכה ${f(v0)}: אני אחרי ${f(after, 0)} → ${f(m.kmh, 0)}; האחר זז ${f(Math.hypot(v.x - q.x, v.z - q.z))} מ', עד ${f(maxO, 0)} קמ"ש, סיבוב ${f(spin * 57.3, 0)}°, נזק אני ${f(m.dmg, 2)} הוא ${f(v.damage, 2)}, upY ${f(m.upY, 2)}`);
     }
   },
   // פניות בצומת ב-50 וב-100, בלימה, רוורס, דריפט — עם צילום המצלמה
@@ -77,7 +75,7 @@ const S = {
       const turned = (tr[44].h - a.h) * 57.3;
       await g.sit(type, p, { clear: 260 });
       await upTo(50, 1500); const b0 = await smp();
-      await g.page.keyboard.down('KeyS'); let n = 0; while (n < 400) { await g.step(2); n += 2; if ((await smp()).kmh < 1) break; } const b1 = await smp(); await g.step(100); const b2 = await smp(); await g.page.keyboard.up('KeyS');
+      const n = await g.until(['down'], 400, { below: 1 }), b1 = await smp(); await g.until(['down'], 100); const b2 = await smp();
       if (type === 'sedan') await shot('reverse');
       console.log(`${type}: 0→50 ${f(t50)} שנ'; ימינה 0.75 שנ' ב-50: ${f(turned, 0)}°, החלקה ${maxD}°, גלגול ${f(maxRoll)}°, תנודות ${osc}; בלימה 50→0 ${f(Math.hypot(b1.x - b0.x, b1.z - b0.z))} מ' ב-${f(n / 60)} שנ'; רוורס אחרי 1.7 שנ' ${f(b2.kmh, 0)} קמ"ש`);
     }
@@ -105,9 +103,8 @@ const S = {
       if (!p) { console.log('אין חוף'); return; }
       await g.sit(type, p, { clear: 30 });
       const s0 = await seq();
-      await g.page.keyboard.down('KeyW'); let t = 0, wet = -1, minY = 9, done = -1;
-      while (t < 1500) { await g.step(10); t += 10; const s = await smp(); if (s.wet && wet < 0) { wet = t; } minY = Math.min(minY, s.y); if (wet >= 0 && t === wet + 60) await shot('water_' + type); if ((await evs(s0, 'player:(unstuck|rescued|recovered)')).length) { done = t; break; } }
-      await g.page.keyboard.up('KeyW'); await g.step(60);
+      const wet = await g.until(['up'], 900, { ev: 'vehicle:in-water' }); await g.until(['up'], 50); await shot('water_' + type);
+      const minY = (await smp()).y, done = wet + 50 + await g.until(['up'], 900, { ev: 'player:unstuck' }); await g.step(60);
       const s = await smp();
       console.log(`מים ${type}: נכנס אחרי ${f(wet / 60)} שנ', עומק y ${f(minY)}, חילוץ אחרי ${f((done - wet) / 60)} שנ' ${JSON.stringify(await evs(s0, 'player:(unstuck|rescued|recovered)'))}; עכשיו y-קרקע ${f(s.y - s.g, 2)}`);
     }
@@ -151,7 +148,7 @@ const S = {
       const p = await g.ev(() => window.__NAV.sideWall('sedan', 1.2));
       await g.sit('sedan', p, { clear: 60 }); await g.step(30);
       for (let i = 0; i < 4 && (await g.ev(() => window.__TC3D.api('player').cameraMode())) !== mode; i++) await g.tap('KeyC', 40);
-      const r = await g.ev(() => { const N = window.__NAV; let inn = 0, n = 0, jump = 0, last = null, close = 0; const T = window.__TC3D; for (const [a, k] of [[['up'], 80], [['down'], 160], [['down', 'left'], 80], [['up', 'left'], 100], [['down', 'right'], 100]]) { T.input.clear(); for (const x of a) T.input.hold(x); for (let i = 0; i < k; i++) { T.step(1); n++; if (N.camIn()) inn++; const s = N.sample(); const rel = [s.cam[0] - s.x, s.cam[1] - s.y, s.cam[2] - s.z]; if (Math.hypot(rel[0], rel[2]) < 2.5) close++; if (last) jump = Math.max(jump, Math.hypot(rel[0] - last[0], rel[1] - last[1], rel[2] - last[2])); last = rel; } } T.input.clear(); return { n, inn, jump, close }; });
+      const r = await g.ev(() => { const N = window.__NAV; let inn = 0, n = 0, jump = 0, last = null, close = 0; const T = window.__TC3D; for (const [a, k] of [[['up'], 80], [['down'], 160], [['down', 'left'], 80], [['up', 'left'], 100], [['down', 'right'], 100]]) { T.input.clear(); for (const x of a) T.input.hold(x); N.sky(false); for (let i = 0; i < k; i++) { T.stepOnly(1); n++; if (N.camIn()) inn++; const s = N.sample(); const rel = [s.cam[0] - s.x, s.cam[1] - s.y, s.cam[2] - s.z]; if (Math.hypot(rel[0], rel[2]) < 2.5) close++; if (last) jump = Math.max(jump, Math.hypot(rel[0] - last[0], rel[1] - last[1], rel[2] - last[2])); last = rel; } } T.input.clear(); return { n, inn, jump, close }; });
       console.log(`מצלמה ${mode}: בתוך בניין ${r.inn}/${r.n} פריימים, צמודה מ-2.5 מ' ${r.close}, קפיצה מרבית ${f(r.jump, 2)} מ' בפריים`); await shot('cam_' + mode);
     }
   },
@@ -192,9 +189,9 @@ const S = {
     for (const type of ['sedan', 'bus', 'motorbike']) for (const k of [1, 0]) {
       if (!l[k]) continue;
       const p = l[k]; await g.sit(type, { x: p.x - 28, z: p.z, heading: Math.PI / 2 }, { clear: 60 });
-      const s0 = await seq(); let d = null, v = 0; await g.page.keyboard.down('KeyW');
-      for (let i = 0; i < 200; i++) { await g.step(2); const s = await smp(); const e = await evs(s0, 'prop-broken'); if (e.length) { d = Math.hypot(e[0].x - s.x, e[0].z - s.z); v = s.kmh; await shot('lamp_' + type); break; } }
-      await g.page.keyboard.up('KeyW'); await g.step(6); console.log(`עמוד (${p.x | 0},${p.z | 0}) ${type}: נשבר במרחק ${f(d)} מ' מהמרכז, ב-${f(v, 0)} קמ"ש, אחרי ${f((await smp()).kmh, 0)}`);
+      const s0 = await seq(); await g.until(['up'], 400, { ev: 'city:prop-broken' });
+      const q = await smp(), e = await evs(s0, 'prop-broken'), d = e.length ? Math.hypot(e[0].x - q.x, e[0].z - q.z) : NaN, v = q.kmh; await shot('lamp_' + type);
+      await g.step(6); console.log(`עמוד (${p.x | 0},${p.z | 0}) ${type}: נשבר במרחק ${f(d)} מ' מהמרכז, ב-${f(v, 0)} קמ"ש, אחרי ${f((await smp()).kmh, 0)}`);
     }
   },
 };
@@ -203,7 +200,8 @@ await g.ev(() => {
   const boxes = (x, z, r) => (A('city').collidersNear(x, z, r) || []).filter((b) => !b.rail && typeof b.id === 'number').map((b) => ({ ...b }));
   N.inBox = (p, m = 0.05) => boxes(p.x, p.z, 1).some((b) => p.x > b.minX + m && p.x < b.maxX - m && p.z > b.minZ + m && p.z < b.maxZ - m);
   // קרני העיר (BVH של הבניינים): קיר מאונך במרחק d מהנקודה בכיוון heading
-  const ray = (x, z, h, far) => A('city').raycast({ x, y: A('world').raycastGround(x, z) + 1, z }, { x: Math.sin(h), y: 0, z: -Math.cos(h) }, far);
+  // (הנורמל של ה-BVH פונה פנימה או החוצה לפי כיוון הטבעת — מיישרים אותו אל השואל)
+  const ray = (x, z, h, far) => { const r = A('city').raycast({ x, y: A('world').raycastGround(x, z) + 1, z }, { x: Math.sin(h), y: 0, z: -Math.cos(h) }, far); if (r && r.normal.x * Math.sin(h) - r.normal.z * Math.cos(h) > 0) { r.normal.x *= -1; r.normal.z *= -1; } return r; };
   const flat = (x, z) => { const g0 = A('world').raycastGround(x, z); return [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([a, b]) => Math.abs(A('world').raycastGround(x + a, z + b) - g0) < 0.8); };
   N.camIn = () => { const c = A('render').camera().position; return boxes(c.x, c.z, 0.5).some((b) => c.x > b.minX + 0.3 && c.x < b.maxX - 0.3 && c.z > b.minZ + 0.3 && c.z < b.maxZ - 0.3 && c.y < b.y1 && c.y > b.y0 && (() => { const r = A('city').raycast({ x: c.x, y: c.y, z: c.z }, { x: 0, y: 1, z: 0 }, 200); return !!r; })()); };
   N.scan = (fn) => { for (let x = 1500; x < 2600; x += 17) for (let z = 1200; z < 2000; z += 17) { const r = A('city').nearestRoad(x, z, 12); if (!r || r.bridge || !flat(x, z)) continue; const q = fn(x, z); if (q) return q; } return null; };

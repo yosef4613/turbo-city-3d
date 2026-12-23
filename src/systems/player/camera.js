@@ -168,6 +168,9 @@ export function createCameraRig() {
         ch.coll = allow < ch.coll ? allow : damp(ch.coll, allow, 2.5, dt);
         const full = pivot.distanceTo(dPos);
         if (ch.coll < full) { tmpV.subVectors(dPos, pivot).normalize(); dPos.copy(pivot).addScaledVector(tmpV, Math.max(1.2, ch.coll - 0.35)); }
+        // קיר מאחורי הרכב (רוורס אל קיר, סמטה): המצלמה נדחפת קדימה עד לתוך הרכב — רואים משענות ראש מבפנים. מתרוממים אל מעל הגג
+        const near = L * 0.5 + 1.8 - Math.hypot(dPos.x - anchor.x, dPos.z - anchor.z);
+        if (near > 0) dPos.y = Math.max(dPos.y, ch.y + H + 0.35 + 0.9 * Math.min(1, near / 1.2));
         const gy = info.env.ground(dPos.x, dPos.z, anchor.y) + 0.4;
         if (dPos.y < gy) dPos.y = gy;
         // נקודת מבט: מעט קדימה לפי המהירות
