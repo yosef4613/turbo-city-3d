@@ -104,19 +104,20 @@ try {
     log(`m06 זמינה אחרי ${w} שנ'`);
     await save('old');
     await point('m06_before_G', { expect: { id: 'm06', stepId: 'm06.s1' } });
-    // s1 בדרך לטיילת
-    await step(240);
-    await point('m06_s1_driving', { expect: { id: 'm06', stepId: 'm06.s1' } });
+    // s1 — מסירים את הכיסוי (F); s2 — בדרך לטיילת
+    await until('m06', (x) => x && x.stepId === 'm06.s2' && !x.need);
+    await step(60);
+    await point('m06_s1_driving', { expect: { id: 'm06', stepId: 'm06.s2' } });
     let a = await act();
     await near(a.target, 40);
-    await until('m06', (x) => x && x.stepId === 'm06.s2');
-    await step(240); // באמצע השיחה עם שוקי
-    await point('m06_s2_mid_talk', { expect: { id: 'm06', stepId: 'm06.s2' } });
     await until('m06', (x) => x && x.stepId === 'm06.s3');
+    await step(240); // באמצע השיחה עם שוקי
+    await point('m06_s2_mid_talk', { expect: { id: 'm06', stepId: 'm06.s3' } });
+    await until('m06', (x) => x && x.stepId === 'm06.s4');
     // קו הזינוק → הספירה
     await until('m06', (x) => x && x.phase === 'count');
     await step(40);
-    await point('m06_s3_countdown', { drift: 60, expect: { id: 'm06', stepId: 'm06.s3' }, after: async (A, B, C) => {
+    await point('m06_s3_countdown', { drift: 60, expect: { id: 'm06', stepId: 'm06.s4' }, after: async (A, B, C) => {
       // אחרי G — הספירה שוב, יריב אחד
       await until('m06', (x) => x && x.phase === 'run');
       const D = await snap();
@@ -126,7 +127,7 @@ try {
     a = await act();
     if (a && a.phase !== 'run') await until('m06', (x) => x && x.phase === 'run');
     for (let k = 0; k < 2; k++) { const t = (await act()).target; await G.driveTo({ x: t.x, z: t.z }, { speed: 30, race: true, boost: true }); }
-    await point('m06_s3_mid_race', { expect: { id: 'm06', stepId: 'm06.s3' }, after: async () => {
+    await point('m06_s3_mid_race', { expect: { id: 'm06', stepId: 'm06.s4' }, after: async () => {
       const D = await snap();
       row('m06_s3_mid_race', 'אחרי החידוש: חוזרים לקו הזינוק (gather), אין יריב לפני הספירה', D.active && D.active.phase === 'gather' && D.rivals === 0, `${D.active && D.active.phase} יריבים=${D.rivals} "${D.active && D.active.objective}"`);
     } });
@@ -148,13 +149,15 @@ try {
     await until('m07', (x) => x && x.stepId === 'm07.s2');
     await step(200);
     await point('m07_s2_mid_talk', { expect: { id: 'm07', stepId: 'm07.s2' } });
-    await until('m07', (x) => x && x.stepId === 'm07.s3' && x.phase === 'drop');
+    await until('m07', (x) => x && x.stepId === 'm07.s4'); // s3 — כיסא הגלגלים (F); s4 — ההסעה
     // באמצע ההסעה: נוסעים 25 שנ' לכיוון בית החולים
     a = await act();
     await G.driveTo({ x: a.target.x, z: a.target.z }, { speed: 14, max: 60 * 25 });
     const mid = await snap();
-    await point('m07_s3_mid_patient', { expect: { id: 'm07', stepId: 'm07.s3' }, after: async (A, B, C) => {
-      row('m07_s3_mid_patient', 'אחרי החידוש: ההסעה מתחילה מהאיסוף (המטופל "חוזר" לשוק) — מתועד', C && C.active && C.active.phase === 'pickup', `${C && C.active && C.active.phase} "${C && C.active && C.active.objective}" (לפני: "${mid.active && mid.active.objective}")`);
+    await point('m07_s3_mid_patient', { expect: { id: 'm07', stepId: 'm07.s4' }, after: async () => {
+      // ההסעה היא שלב בפני עצמו (rescue): אחרי החידוש — שעון מלא מחדש, ומנשה ברכב
+      const r = await ev(() => { const M = window.__TC3D.api('missions'), a = M.active(), n = window.__TC3D.api('npc').riding('menashe'); return { left: a && a.timeLeft, ride: n ? n.phase : null, obj: a && a.objective }; });
+      row('m07_s3_mid_patient', 'אחרי החידוש: ההסעה מתחילה מחדש עם שעון מלא, והמטופל ברכב — מתועד', r.left > 160 && !!r.ride, `נשארו ${Math.round(r.left)} שנ' · מנשה=${r.ride} "${r.obj}" (לפני: "${mid.active && mid.active.objective}")`);
     } });
     await complete();
     await step(60);
@@ -178,17 +181,17 @@ try {
     await point('m08_s2_engine_delivered', { expect: { id: 'm08', stepId: 'm08.s2' } });
     a = await act();
     await near(a.target, 30);
-    await until('m08', (x) => x && x.stepId === 'm08.s2' && x.phase === 'drop');
-    a = await act();
-    await near(a.target, 30);
-    await until('m08', (x) => x && x.stepId === 'm08.s3');
-    await until('m08', (x) => x && x.stepId === 'm08.s3' && /\d$/.test(x.objective || ''));
-    await step(150);
-    await point('m08_s3_mid_install', { expect: { id: 'm08', stepId: 'm08.s3' }, after: async (A, B, C) => {
-      // אחרי G — ההתקנה מתחילה שוב ומסתיימת; השליטה חוזרת
-      await until('m08', (x) => x && x.stepId === 'm08.s4');
+    await until('m08', (x) => x && x.stepId === 'm08.s3'); // שוקי מגיע עם הבלמים
+    await until('m08', (x) => x && x.stepId === 'm08.s4' && x.phase === 'work'); // ההרכבה ביד
+    await step(130); // המכסה נפתח
+    await G.page.keyboard.down('KeyF'); await step(100); // באמצע הנמכת המנוע (השליטה נעולה)
+    await point('m08_s3_mid_install', { drift: 30, expect: { id: 'm08', stepId: 'm08.s4' }, after: async (A, B, C) => {
+      // אחרי G — ההרכבה מתחילה שוב ומסתיימת; השליטה חוזרת
+      await G.page.keyboard.up('KeyF');
+      G.bolts = 0;
+      await until('m08', (x) => x && x.stepId === 'm08.s5');
       const D = await snap();
-      row('m08_s3_mid_install', 'אחרי החידוש: ההתקנה הסתיימה והשליטה חזרה', D.ctl === true && D.active && D.active.stepId === 'm08.s4', `${D.active && D.active.stepId} ctl=${D.ctl}`);
+      row('m08_s3_mid_install', 'אחרי החידוש: ההרכבה הסתיימה והשליטה חזרה', D.ctl === true && D.active && D.active.stepId === 'm08.s5', `${D.active && D.active.stepId} ctl=${D.ctl}`);
     } });
     // השדרוג על הרכב (הקפה): נשמר ב-vehicles.save → upg
     const upg = async () => { const s = await save('upg'); const l = (s.json && s.json.systems && s.json.systems.vehicles && s.json.systems.vehicles.list) || []; return l[0] ? l[0].upg : null; };
@@ -202,7 +205,7 @@ try {
     await until('m08', (x) => x && x.phase === 'count');
     await until('m08', (x) => x && x.phase === 'run');
     for (let k = 0; k < 2; k++) { const t = (await act()).target; await G.driveTo({ x: t.x, z: t.z }, { speed: 30, race: true }); }
-    await point('m08_s4_mid_lap', { expect: { id: 'm08', stepId: 'm08.s4' } });
+    await point('m08_s4_mid_lap', { expect: { id: 'm08', stepId: 'm08.s5' } });
     await complete();
     await step(60);
     await point('m08_done_before_m09', { noG: true, after: async (A, B) => {
@@ -221,10 +224,10 @@ try {
     await until('m09', (x) => x && x.stepId === 'm09.s2');
     await step(300);
     await point('m09_s2_mid_talk', { expect: { id: 'm09', stepId: 'm09.s2' } });
-    await until('m09', (x) => x && x.stepId === 'm09.s3');
+    await until('m09', (x) => x && x.stepId === 'm09.s4'); // s3 — גדעון קורא אחריך; s4 — הנסיעה חזרה
     a = await act();
     await near(a.target, 120);
-    await point('m09_s3_return', { expect: { id: 'm09', stepId: 'm09.s3' } });
+    await point('m09_s3_return', { expect: { id: 'm09', stepId: 'm09.s4' } });
     a = await act();
     await near(a.target, 10);
     await runActive(G, 'm09', {});
@@ -239,21 +242,22 @@ try {
     let a = await act();
     await near(a.target, 30);
     await until('m10', (x) => x && x.stepId === 'm10.s2');
-    await step(300);
-    await point('m10_s2_mid_talk', { expect: { id: 'm10', stepId: 'm10.s2' } });
+    await step(900); // באמצע סצנת האגדה (כ-50 שנ')
+    await point('m10_s2_mid_legend', { expect: { id: 'm10', stepId: 'm10.s2' } });
     await until('m10', (x) => x && x.stepId === 'm10.s3');
-    await step(300);
-    await point('m10_s3_waiting_day', { expect: { id: 'm10', stepId: 'm10.s3' } });
-    // שמירה בלילה (השחקן חיכה) → טעינה → G
-    await ev(() => window.__TC3D.setTime(21.8));
-    await step(30);
+    await step(200);
+    await point('m10_s2_mid_talk', { expect: { id: 'm10', stepId: 'm10.s3' } });
+    // במקום ההמתנה ללילה: השמש שוקעת מול העיניים (lapse)
+    await until('m10', (x) => x && x.stepId === 'm10.s4');
+    await step(240);
+    await point('m10_s3_waiting_day', { expect: { id: 'm10', stepId: 'm10.s4' } });
+    await until('m10', (x) => x && x.stepId === 'm10.s5');
     a = await act();
-    log(`   m10 אחרי שהגיע הלילה: ${a && a.stepId} "${a && a.objective}"`);
-    await point('m10_night', { expect: { id: 'm10', stepId: 'm10.s4' }, after: async (A, B, C) => {
+    log(`   m10 אחרי השקיעה: ${a && a.stepId} "${a && a.objective}"`);
+    await point('m10_night', { expect: { id: 'm10', stepId: 'm10.s5' }, after: async (A, B, C) => {
       row('m10_night', 'אחרי טעינה בלילה: עדיין לילה', B.tod >= 20.5 || B.tod < 5, `tod=${B.tod}`);
     } });
     a = await act();
-    if (a && a.stepId === 'm10.s3') { await tap('mission'); await step(30); a = await act(); }
     if (a && a.target) await near(a.target, 8);
     const r = await runActive(G, 'm10', {});
     row('m10', 'm10 הסתיימה אחרי החידוש (בלילה)', r.completed);
@@ -261,14 +265,17 @@ try {
     await point('ch2_done', { noG: true, after: async (A, B) => {
       row('ch2_done', 'הפרק גמור: m06–m10 + chapter_done=2 + legend_heard', ['m06', 'm07', 'm08', 'm09', 'm10'].every((id) => B.done.includes(id)) && B.flags.chapter_done === 2 && B.flags.legend_heard === true, JSON.stringify(B.flags));
     } });
-    // טעינה של שמירה ישנה (לפני m06) באותו משחק — כמו "טען" בטלפון: ה-unlock והשדרוגים של הפרק לא "דולפים"
-    const lo = await load('old');
-    await step(60);
-    const O = await snap();
-    log(`   טעינת השמירה הישנה (לפני m06): ${lo.ok} · done=${O.done} · unlocked=${O.unlocked} · up=${JSON.stringify(O.up)}`);
-    row('old_save', 'שמירה ישנה (לפני m06) נטענה: m06–m10 לא גמורות', lo.ok && !O.done.includes('m06') && !O.done.includes('m10'));
-    row('old_save', 'ה-unlock של פרק 2 לא נשארים אחרי טעינת שמירה ישנה', !O.unlocked.some((u) => ['jobs:races', 'jobs:ambulance', 'garage_upgrades'].includes(u)), `unlocked=${O.unlocked}`);
-    row('old_save', 'הדגלים של פרק 2 התאפסו', !O.flags.shuki_joined && O.flags.chapter_done !== 2, JSON.stringify(O.flags));
+    // (השמירה 'old' נוצרת בבלוק של m06 — בלי m06 ב---only אין מה לטעון)
+    if (ONLY.includes('m06')) {
+      // טעינה של שמירה ישנה (לפני m06) באותו משחק — כמו "טען" בטלפון: ה-unlock והשדרוגים של הפרק לא "דולפים"
+      const lo = await load('old');
+      await step(60);
+      const O = await snap();
+      log(`   טעינת השמירה הישנה (לפני m06): ${lo.ok} · done=${O.done} · unlocked=${O.unlocked} · up=${JSON.stringify(O.up)}`);
+      row('old_save', 'שמירה ישנה (לפני m06) נטענה: m06–m10 לא גמורות', lo.ok && !O.done.includes('m06') && !O.done.includes('m10'));
+      row('old_save', 'ה-unlock של פרק 2 לא נשארים אחרי טעינת שמירה ישנה', !O.unlocked.some((u) => ['jobs:races', 'jobs:ambulance', 'garage_upgrades'].includes(u)), `unlocked=${O.unlocked}`);
+      row('old_save', 'הדגלים של פרק 2 התאפסו', !O.flags.shuki_joined && O.flags.chapter_done !== 2, JSON.stringify(O.flags));
+    }
   }
 } catch (e) {
   console.error(e);

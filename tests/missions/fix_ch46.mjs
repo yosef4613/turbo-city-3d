@@ -48,14 +48,17 @@ async function reset(x, z, heading = 0) {
 // ---------- א) m19: הרציף והדולפין ----------
 {
   await reset(950, 1185, -Math.PI / 2);
-  await ev(() => { const M = window.__TC3D.api('missions'); M.start('m19', { force: true, from: 2 }); window.__TC3D.step(30); });
-  const boat = await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), a = T.api('missions').active(); const t = a && a.target; const id = t && V.nearest(t.x, t.z, 6); const v = id && V.get(id); return v ? { id, x: v.x, z: v.z, type: v.type, water: T.api('world').isWater(v.x, v.z), deckNear: T.api('world').deckAt(v.x, v.z + 2.8) ?? T.api('world').deckAt(v.x, v.z - 2.8) } : null; });
+  await ev(() => { const M = window.__TC3D.api('missions'); M.start('m19', { force: true, from: 3 }); window.__TC3D.step(30); });
+  const boat = await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), a = T.api('missions').active(); const t = a && a.target; const id = t && V.nearest(t.x, t.z, 6); const v = id && V.get(id); return v ? { id, x: v.x, z: v.z, type: v.type, water: T.api('world').isWater(v.x, v.z), deckNear: T.api('world').deckAt(v.x, v.z + 4.2) ?? T.api('world').deckAt(v.x, v.z - 4.2) } : null; });
   ok('m19.s3: הדולפין צמוד לרציף, במים', boat && boat.water && boat.deckNear != null, JSON.stringify(boat));
   // הליכה אמיתית במקשים: מערבה מהחוף אל הדק (x<936), לאורך הרציף
   await ev(() => { const T = window.__TC3D; T.api('player').teleport(950, 1184.6, -Math.PI / 2); T.step(5); });
   let s = await S();
   await ev(() => window.__TC3D.input.hold('up'));
-  for (let k = 0; k < 300 && boat && s.p.x - boat.x > 1; k++) { await step(4); s = await S(); }
+  for (let k = 0; k < 700 && boat && s.p.x - boat.x > 1.5; k++) { await step(4); s = await S(); }
+  // פונים אל הסירה (ירכתיים אל הדק) וניגשים לשפה
+  if (boat) await ev((b) => { const T = window.__TC3D, P = T.api('player'), p = P.position(); P.teleport(p.x, p.z, Math.atan2(b.x - p.x, -(b.z - p.z))); }, boat);
+  await step(70);
   await ev(() => window.__TC3D.input.release('up'));
   await step(20);
   s = await S();
@@ -113,6 +116,10 @@ async function reset(x, z, heading = 0) {
 {
   await reset(1414, 2195);
   await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(60); T.api('missions').start('m20', { force: true, from: 0 }); T.step(30); });
+  await ev(() => { const T = window.__TC3D; T.input.tap('mission'); T.step(90); });
+  { const s0 = await S(); ok('m20.s0: G — קופצים לכניסה של המרינה, ביבשה', s0.a && s0.a.stepId === 'm20.s0' && !s0.water && Math.hypot(s0.p.x - 975, s0.p.z - 1180) < 160, JSON.stringify(s0.p)); }
+  await reset(1414, 2195);
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('minivan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(60); T.api('missions').start('m20', { force: true, from: 1 }); T.step(30); });
   const car = await ev(() => window.__TC3D.api('player').vehicle());
   await ev(() => { const T = window.__TC3D; T.input.tap('mission'); T.step(60); });
   let s = await S();
@@ -120,7 +127,7 @@ async function reset(x, z, heading = 0) {
   ok('m20.s1: G ביבשה — עלית לדולפין (לא מכונית בים)', s.kind === 'boat' && carPos && !carPos.water, JSON.stringify({ kind: s.kind, vtype: s.vtype, car: carPos }));
   await ev(() => { const T = window.__TC3D; T.input.tap('mission'); T.step(60); });
   s = await S();
-  ok('m20.s1: G שוב — הסירה ליד קו הזינוק, במים', s.kind === 'boat' && s.water && s.a && s.a.target && Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) < 60, JSON.stringify({ p: s.p, t: s.a && s.a.target }));
+  ok('m20.s1: G שוב — הסירה במים, בטווח הפלגה מקו הזינוק', s.kind === 'boat' && s.water && s.a && s.a.target && Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) < 1200, JSON.stringify({ p: s.p, t: s.a && s.a.target })); // עד 1200 מ' שטים; רחוק מזה G מקפיץ
 }
 
 // ---------- ו) m17: ממשיכים מעקב מרחוק (באג הבעלים) ----------

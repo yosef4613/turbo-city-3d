@@ -16,7 +16,7 @@ function world(o={}){
     walkTo:(x,z,s)=>{if(x===null){walkY=null;return true}if(s){y.x=x;y.z=z}else walkY={x,z};return true},walking:()=>!!walkY,gaze:(x,yy,z)=>{gaze=x===null?null:{x,z}},view(){},action:()=>act,setAction:k=>{act=k}};
   const A={say:(w)=>{if(vo)return null;vo={id:'v'+(++voId),t:1.5};const v=vo;queueMicrotask(()=>{});S.event('audio:voice-start',{id:v.id,duration:1.5,who:w});return v.id},stopVoice:id=>{if(vo&&vo.id===id){vo=null;S.event('audio:voice-end',{id})}},speaking:()=>!!vo};
   const map={npc:N,player:P,audio:A,ui:{subtitle(){}},world:{poi:id=>id==='garage_turbo'?{x:20,z:-20}:null},city:{raycast:()=>null},vehicles:{list:()=>o.cars||[],get:id=>(o.cars||[]).find(c=>c.id===id),spec:()=>({w:1.9,len:4.6,h:1.5,kind:'car'})},render:{camera:()=>cam}};
-  const looks={};for(const i of ['zeev','yoni','shabtai','shuki','mordechai','yaakov','gideon'])looks[i]={};
+  const looks=o.looks||{};if(!o.looks)for(const i of ['zeev','yoni','shabtai','shuki','mordechai','yaakov','gideon'])looks[i]={};
   const inp={d:false,p:false};
   const S=createScenes({api:i=>map[i],isWater:()=>false,readPos:()=>y,npcLooks:{characters:looks},emit:(t,p)=>{if(t==='scene:cine')cine=p.on;ev.push(t+(p&&p.kind?':'+p.kind+'>'+p.on:''))},notify(){},input:{down:()=>inp.d,pressed:()=>inp.p,consume(){inp.p=false}},recorded:o.recorded,hands:o.hands});
   if(o.vid)vid=o.vid;
@@ -58,6 +58,37 @@ run('נעלם',{},conv,null,(w,n)=>{if(n===400)w.N.despawn('zeev')});
 run('F מוחזק',{},conv,null,(w,n)=>{if(n===420){w.inp.d=true;w.inp.p=true}if(n===500)w.inp.d=false});
 for(const at of [1,10,30,80,200,500]){const w=world();let d=0;w.S.play(null,null,conv,{onDone:()=>d++});for(let i=0;i<at;i++)w.step();w.S.stop();const w2=world();let d2=0;w2.S.play(null,null,conv,{onDone:()=>d2++});for(let i=0;i<at;i++)w2.step();w2.S.skipAll();const z=w2.npcs.get('zeev');ok('עצירה ודילוג בצעד '+at,d===0&&w.ctl&&!w.cut&&!w.cine&&d2===1&&w2.ctl&&!w2.cut&&!w2.cine)}
 {const w=world();let d=0;const pts=[0,1,2].map(i=>({x:i*5,y:3+i,z:5,lx:0,ly:1,lz:0,t:i*2}));w.S.camPath(pts,{onDone:()=>d++});let n=0;while(w.S.active()&&n<999){w.step();n++}ok('תנועת מצלמה',d===1&&w.ctl&&!w.cut&&!w.cine&&n>240&&n<300)}
+
+// ---------- כל הסצנות שבנתוני הסיפור (פרקים 1–6): מי אמור לעמוד על הבמה — והאם הוא עומד ----------
+// רק מה שעובר דרך scenes.js: ‏talk מסוג scene, פתיח וסיום מסוג scene. שלבים עם קוד במה משלהם (stage, port_meet…) לא נבדקים כאן
+{
+  const fs=await import('node:fs'), {fileURLToPath}=await import('node:url');
+  const root=fileURLToPath(new URL('../../data/story/',import.meta.url));
+  const J=(f)=>JSON.parse(fs.readFileSync(root+f,'utf8'));
+  const real=J('npc_looks.json').characters, REMOTE=/בטלפון|בקשר|בשידור|מרחוק|ברדיו/;
+  const SHOTS=new Set(['wide','two','over','close','prop','pan','follow']);
+  let own=0;
+  for(let c=1;c<=6;c++)for(const m of J(`missions_ch${c}.json`).missions){
+    const groups=[];
+    for(const k of ['intro','outro'])if(m[k]&&m[k].lines&&(m[k].kind||'scene')==='scene')groups.push([m.id+'.'+k,m[k]]);
+    for(const s of m.steps)if(s.lines&&(s.kind||'scene')==='scene'){if(s.type==='talk')groups.push([s.id,s]);else own++;}
+    for(const [id,g] of groups){
+      const why=[],cast=(g.scene&&g.scene.cast)||[];
+      if(g.npc===false&&!cast.length)why.push('npc:false בלי cast — קול בלבד');
+      const w=world({looks:real});let on=new Set(),off=new Set(),none=false;
+      const h=g.npc===false&&!cast.length?null:w.S.play(null,g.scene||null,g.lines,{});
+      for(let n=0;h&&n<9000&&w.S.active();n++){w.step();const s=w.S.state();if(s&&s.phase!=='settle')for(const a of s.cast){if(a.exists)on.add(a.id);if(a.gone)off.add(a.id)}if(s&&s.nocam)none=true}
+      if(h===false)why.push('אין אף דמות להעמיד');
+      for(const x of cast)if(!on.has(x.char))why.push(x.char+' ב-cast ולא עומד'+(real[x.char]?'':' (אין מראה)'));
+      for(const ch of new Set(g.lines.filter(l=>l.char!=='yosef'&&!(l.note&&REMOTE.test(l.note))).map(l=>l.char)))if(!on.has(ch)&&h)why.push(ch+' מדבר ולא עומד'+(real[ch]?'':' (אין מראה — קול בלבד)'));
+      if(off.size)why.push('ירד מהבמה: '+[...off]);
+      if(none)why.push('בלי שוט');
+      for(const l of g.lines){const q=l.act&&l.act.shot;if(q&&(typeof q==='string'?!SHOTS.has(q):!(q.at&&q.look)))why.push(l.id+': shot לא מוכר')}
+      ok('נתונים '+id,!why.length,why.join(' · ')||[...on].join(', '));
+    }
+  }
+  console.log(`  (${own} שלבים עם שורות פנים אל פנים רצים בקוד משלהם ולא דרך scenes.js)`);
+}
 
 console.log(`\n${all-bad}/${all} עברו`);
 process.exit(bad?1:0);
