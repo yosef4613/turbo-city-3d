@@ -18,6 +18,7 @@ import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
 import { precompile } from './precompile.js';
+import { createEnvSlices } from './env_slices.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
@@ -359,8 +360,16 @@ export default function createRender() {
   }
 
   // ---------- מפת הסביבה (PMREM מהשמיים) ----------
+  // r4-low: ב-low העדכון המחזורי (השעה זזה מעט) — במנות, אחת בפריים (env_slices.js), ובלי אפייה מלאה של השמיים הנראים (הם
+  // מתחדשים ממילא ב-updateCache). קפיצה בשעה / במזג האוויר, שחזור הקשר, ורמות אחרות — מיד, כמו קודם. ‏?envsl=0 — כבוי
+  let slices = null;
   function updateEnv(force) {
     if (!renderer || lost) return;
+    if (slices && slices.busy) {
+      let d = Math.abs(ctx.clock.tod - envTod); d = Math.min(d, 24 - d);
+      if (!force && quality === 'low' && d < 1 && Math.abs(wx.S.cur.overcast - envOvercast) < 0.3) { slices.step(); return; }
+      slices.cancel(); envDirty = true;
+    }
     const tod = ctx.clock.tod;
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
@@ -369,8 +378,13 @@ export default function createRender() {
     if (!force && !envDirty && dt < (lowQ ? 0.2 : 0.08) && Math.abs(oc - envOvercast) < (lowQ ? 0.08 : 0.04)) return;
     // לא יותר מפעם ב-45 פריימים (כשהמחשב איטי השעה "קופצת" בין פריימים)
     if (!force && !envDirty && frames - lastEnvFrame < 45) return;
+    const small = lowQ && !force && dt < 0.5 && Math.abs(oc - envOvercast) < 0.2;
     lastEnvFrame = frames;
     envTod = tod; envOvercast = oc; envDirty = false;
+    if (small && ctx.params.get('envsl') !== '0') {
+      if (!slices) slices = createEnvSlices(renderer);
+      if (slices.ready(pmrem, envTarget)) { slices.start({ pmrem, envTarget, cubeRT, cubeCam, envScene }); slices.step(); return; }
+    }
     cubeCam.update(renderer, envScene);
     if (sky.bakeAll) sky.bakeAll(renderer); // השמיים הזולים (low) — מיד באותה שעה ובאותו מזג אוויר
     envTarget = pmrem.fromCubemap(cubeRT.texture, envTarget);
@@ -605,6 +619,7 @@ export default function createRender() {
     hideOverlay();
     // האובייקטים של ההקשר הישן כבר לא קיימים — לא קוראים להם dispose (רק אזהרות "object does not belong to this context")
     pmrem = new THREE.PMREMGenerator(renderer);
+    if (slices) slices.cancel();
     envTarget = null;
     envDirty = true;
     post = null;

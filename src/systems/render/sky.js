@@ -202,6 +202,17 @@ function buildFragment() {
   must(sd);
   // שמש קצת גדולה מהאמיתית (קריא במשחק), רכה בשוליים
   f = f.replace(sd, '#if defined( TC_ENV ) || defined( TC_BAKE )\n\t\t\tfloat sundisc = 0.0;\n\t\t\t#else\n\t\t\tfloat sundisc = smoothstep( 0.99990, 0.999945, cosTheta ) * showSunDisc;\n\t\t\t#endif');
+  // באפיות (r4-low): מתחת לאופק הנוסחה של EXTRA_FINAL נותנת צבע אחד — האובך (tcHz = 1, אלפא 0) באפיית השמיים, וצבע הקרקע
+  // במפת הסביבה. חצי מהפיקסלים של הקובייה חישבו לזה את כל הפיזור והעננים — יוצאים מיד, אותו ערך בדיוק.
+  const dir = 'vec3 direction = normalize( vWorldPosition - cameraPosition );';
+  must(dir);
+  f = f.replace(dir, dir + `
+			#ifdef TC_BAKE
+			if ( direction.y < -0.02 ) { gl_FragColor = vec4( min( max( tcAtmoColor( direction, uFogColor ), vec3( 0.0 ) ), vec3( 6.0e4 ) ), 0.0 ); return; }
+			#endif
+			#ifdef TC_ENV
+			if ( direction.y < -0.121 ) { gl_FragColor = vec4( min( max( uGroundColor + uFlash * vec3( 0.75, 0.8, 1.0 ) * 0.4, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 ); return; }
+			#endif`);
   const out = 'gl_FragColor = vec4( texColor, 1.0 );';
   must(out);
   f = f.replace(out, EXTRA_FINAL);
@@ -274,14 +285,19 @@ export function createSky() {
   bakeMesh.frustumCulled = false;
   const bakeScene = new THREE.Scene();
   bakeScene.add(bakeMesh);
+  // r4-low: חצי פאה כל 3 פריימים (היה פאה שלמה — ‎147 אלף פיקסלים של השיידר המלא כל פריים שלישי): חצי מהעבודה, וחצי
+  // מהקפיצה. הקובייה מתחדשת כל 36 פריימים (~0.8 שנ') — העננים זזים בזמן הזה פחות מטקסל. ‏half: 0/1 — חצי, אחרת הכול
   const CACHE = { size: 384, every: 3 };
-  let cache = null; // { rt, cam, face, tick }
-  function bakeFace(renderer, f) {
+  let cache = null; // { rt, cam, face, tick, half }
+  function bakeFace(renderer, f, half = -1) {
     const cam = cache.cam;
     if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
     const rt = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    const H = CACHE.size / 2;
+    if (half >= 0) { cache.rt.scissorTest = true; cache.rt.scissor.set(0, half * H, CACHE.size, H); }
     renderer.setRenderTarget(cache.rt, f, 0);
     renderer.render(bakeScene, cam.children[f]);
+    if (half >= 0) { cache.rt.scissorTest = false; cache.rt.scissor.set(0, 0, CACHE.size, CACHE.size); }
     renderer.setRenderTarget(rt, face, mip);
   }
   return {
@@ -302,17 +318,18 @@ export function createSky() {
         const rt = new THREE.WebGLCubeRenderTarget(CACHE.size, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false });
         const cam = new THREE.CubeCamera(1, 1000, rt);
         bakeScene.add(cam);
-        cache = { rt, cam, face: 0, tick: 0 };
+        cache = { rt, cam, face: 0, tick: 0, half: 0 };
         U.uSkyCube.value = rt.texture;
         for (let f = 0; f < 6; f++) bakeFace(renderer, f);
         mesh.material = cheapMat;
       }
     },
-    // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 18 פריימים; העננים והשעה זזים לאט)
+    // כל CACHE.every פריימים — החצי הבא (כל הקובייה מתחדשת כל 36 פריימים; העננים והשעה זזים לאט)
     updateCache(renderer) {
       if (!cache || ++cache.tick % CACHE.every) return;
-      bakeFace(renderer, cache.face);
-      cache.face = (cache.face + 1) % 6;
+      bakeFace(renderer, cache.face, cache.half);
+      cache.half ^= 1;
+      if (!cache.half) cache.face = (cache.face + 1) % 6;
     },
     // אפייה מלאה (6 פאות) — אחרי התאורה הראשונה, ובכל עדכון של מפת הסביבה (שעה / מזג אוויר — index.js)
     bakeAll(renderer) { if (cache && renderer) for (let f = 0; f < 6; f++) bakeFace(renderer, f); },
