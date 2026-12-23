@@ -6,7 +6,7 @@
 // cycle  — מחזור מלא: אונייה מבקשת → פעמון ורמזור → מחסום → התנועה עוצרת → הכנפיים עולות → עוברת → יורדות → התנועה ממשיכה.
 // player — עומד על הכנף: לא עולה; בקצה כנף מורמת: לא נלכד ולא נופל לקרקע; קפיצה מעל הפתח; נפילה למים → חילוץ.
 // mission— לא נפתח במרדף, במשימה שעוברת כאן, או לפני שעבר המרווח; ונפתח כשהמשימה בנויה על זה.
-// cable  — גשר המיתרים: קיים, הרכבת עוברת עליו, הולכים עליו מגדה לגדה, ולא "קופצים" אליו מלמטה.
+// cable  — גשר המיתרים: קיים, במצב תקין וברחוק/קרוב. ההליכה, הרכבת והמעבר מתחתיו — tests/city/cablebridge_probe.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -252,6 +252,11 @@ if (needBrowser) {
     ok('משימה פעילה ליד הנמל (m16) — לא נפתח', r.active === 'm16' && /^mission/.test(r.near), JSON.stringify([r.active, r.near, r.err]));
     ok('אונייה שמבקשת בזמן המשימה ממתינה, והגשר נשאר סגור', r.opened === 0 && r.waits > 0, JSON.stringify({ waits: r.waits, req: r.req, why: r.why }));
     ok('משימה שבנויה על זה (request story) — פותחת', r.story === true && r.storyState === 'bell' || r.storyState === 'gates-down', r.storyState);
+  }
+
+  if (ONLY.includes('cable')) {
+    const r = await page.evaluate(() => { const T = window.__TC3D, c = T.api('city').bigbridges().cable; if (!c) return null; const i = c.info(); T.api('player').teleport(i.pylon.x - 30, i.pylon.z + 40, 0); for (let k = 0; k < 30; k++) T.stepOnly(10); return { far: i, near: c.info() }; });
+    ok('גשר המיתרים: עמוד ≥ 80 מ\' וכמה עשרות מיתרים, והפירוט נטען כשמתקרבים', r && r.far.pylon.top >= 80 && r.far.stays >= 40 && r.near.near === true, JSON.stringify(r && r.near).slice(0, 260));
   }
 
   ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 4).join(' | '));

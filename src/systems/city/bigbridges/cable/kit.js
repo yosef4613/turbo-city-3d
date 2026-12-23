@@ -186,6 +186,7 @@ void main() {
   vec3 amb = mix(uSkyHor, uSkyTop, 0.5) * mix(0.78, 0.10, uNight);
   if (vW.y < 0.0) { a = vW.z; c = vC * (amb + uSunCol * 0.35 * day) + vG * uNight; a = clamp(a + max(vG.r, vG.b) * uNight * 0.28, 0.0, 0.85); }
   else { a = clamp(vW.y + 0.5 - abs(vW.x), 0.0, 1.0) * vW.z; c = vC * (amb + uSunCol * vL * 0.9 * day) + vG * uNight;
+    c *= mix(vec3(1.0), vec3(0.50, 0.55, 0.62), day * (1.0 - smoothstep(0.9, 2.6, vW.y))); // מיתר דק מרחוק ביום: כהה מהשמיים, אחרת הוא נעלם מולם
     float rr = clamp(vW.x / max(vW.y, 0.01), -1.0, 1.0); c *= mix(1.0, 0.70 + 0.42 * sqrt(max(0.0, 1.0 - (rr - 0.35) * (rr - 0.35) * 0.55)), smoothstep(1.5, 4.0, vW.y)); } // קרוב — עגול
   if (a < 0.004) discard;
   gl_FragColor = vec4(c, a);
