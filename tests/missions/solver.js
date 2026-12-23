@@ -8,6 +8,8 @@ window.__solveMission = function solveMission(id, opts) {
   const seen = [];
   let seq = opts.sinceSeq != null ? opts.sinceSeq : (T.events(1)[0] || { seq: 0 }).seq;
   const pull = () => { for (const e of T.events(300)) if (e.seq > seq) { seq = e.seq; seen.push(e); } };
+  // משימה קודמת השאירה אותנו בתוך מבנה (טלפורט לא יוצא ממנו) — יוצאים לפני שמתחילים
+  { const C = T.api('city'); const RM = C && C.rooms ? C.rooms() : null; if (!opts.noStart && RM && RM.inside && RM.inside()) { RM.exit('main'); T.step(30); } }
   if (!opts.noStart) {
     const ok = opts.viaG ? (T.input.tap('mission'), !!M.active()) : M.start(id, { force: true });
     if (!ok) { out.why = 'start'; return out; }
