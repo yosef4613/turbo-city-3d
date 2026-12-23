@@ -14,13 +14,13 @@ export const farmH = (h = 0) => { const q = (h - F.a) % (Math.PI * 2); return q 
 export const farmRotY = F.a;
 
 // הגבול של כל החווה (מגודר), והשער בדרך
-export const BOUNDS = { u0: -148, v0: 14.5, u1: 152, v1: 206 };
+export const BOUNDS = { u0: -156, v0: 14.5, u1: 158, v1: 206 };
 export const GATE = { u: 0, v: 14.5, w: 9 };
 // דרכי עפר/חצץ: [u0, v0, u1, v1, רוחב]
 export const TRACKS = [
   { id: 'spine', pts: [[0, 3], [0, 200]], w: 6.5 },
-  { id: 'cross', pts: [[-147, 89.5], [149, 89.5]], w: 5 },
-  { id: 'south', pts: [[-147, 145], [52, 145]], w: 5 },
+  { id: 'cross', pts: [[-155, 89.5], [157, 89.5]], w: 5 },
+  { id: 'south', pts: [[-155, 145], [52, 145]], w: 5 },
 ];
 export const YARD = { u0: -44, v0: 14, u1: 44, v1: 84 }; // חצר המשק (חצץ)
 

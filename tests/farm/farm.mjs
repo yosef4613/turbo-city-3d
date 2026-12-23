@@ -47,11 +47,11 @@ await key(page, 'KeyF'); await step(page, 420); ok('הושקה וגדל', await 
 
 // 5) גדל כשרחוקים, בחישוב בלבד; 4 שלבים
 const seen = [];
-await E(() => { __F.A('player').teleport(1500, 2200, 0); __TC3D.stepOnly(60); });
-const far0 = await E(() => __F.A('farm').draw()); await E(() => __TC3D.stepOnly(600));
+await E(() => { __F.A('player').teleport(1500, 2200, 0); __F.st(60); });
+const far0 = await E(() => __F.A('farm').draw()); await E(() => __F.st(600));
 ok('רחוק: הזמן רץ, בלי ציור', !far0.visible && await E(() => __F.pl('D1-F4').left) < 200, `עוד ${await E(() => __F.pl('D1-F4').left)} שנ׳`);
 await E(() => __F.go(110, 97)); await step(page, 60);
-for (let i = 0; i < 50; i++) { const k = await E(() => { const s = __F.pl('D1-F4').stage; __F.A('farm').grow(5); __TC3D.stepOnly(2); return s; }); if (seen[seen.length - 1] !== k) seen.push(k); }
+for (let i = 0; i < 50; i++) { const k = await E(() => { const s = __F.pl('D1-F4').stage; __F.A('farm').grow(5); __F.st(2); return s; }); if (seen[seen.length - 1] !== k) seen.push(k); }
 ok('ארבעת השלבים לפי הסדר', seen.join() === '1,2,3,4', seen.join());
 
 // 6) קציר ביד ומכירה
@@ -64,7 +64,7 @@ const m1 = await money(); await key(page, 'KeyF'); await tapBtn('sell_onion'); o
 await E(() => __F.go(65, 122.6)); await step(page, 20); ok('הנחיה במטע', /תפוחים/.test(await prompt()), await prompt()); await key(page, 'KeyF'); await step(page, 200); ok('3 ארגזי תפוחים', await E(() => __F.A('farm').info().bag.apple) === 3);
 
 // 8) שמירה וטעינה
-const before = await E(() => JSON.stringify(__F.A('farm').plots().map((p) => [p.id, p.phase, p.crop]))); await E(() => { __TC3D.save('t'); __F.A('farm').grow(5000); __TC3D.load('t'); __TC3D.stepOnly(5); });
+const before = await E(() => JSON.stringify(__F.A('farm').plots().map((p) => [p.id, p.phase, p.crop]))); await E(() => { __TC3D.save('t'); __F.A('farm').grow(5000); __TC3D.load('t'); __F.st(5); });
 ok('שמירה וטעינה', await E(() => JSON.stringify(__F.A('farm').plots().map((p) => [p.id, p.phase, p.crop]))) === before && await E(() => __F.A('farm').info().bag.apple) === 3);
 
 // 9) החנות כעסק: קונים, והתוצרת נמכרת ב-10% יותר

@@ -21,6 +21,7 @@ const POSE = { plow: 'work', sow: 'give', water: 'fuel', harvest: 'rummage', app
 export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, vol = false, statics = [];
   let tick = 0, dist = 1e9, lastAbs = null;
+  const cp = { x: 0, z: 0 };
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   let W = null;       // עבודה ביד: { id, kind, t, dur, k0, x, z } (id 'A6-APPLE' — קטיף תפוחים)
   let T = null;       // הטרקטור של החווה: { vid, own }
@@ -149,7 +150,7 @@ export default function create() {
       if (!implMat) { implMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); implMat.name = 'farm-implement'; }
       const body = g.body || g, m = new THREE.Mesh(body, implMat);
       m.name = 'farm-implement'; m.castShadow = true; m.userData.shadowMaxDist = 60;
-      if (g.spin) { const q = new THREE.Mesh(g.spin, implMat); q.name = 'farm-implement-spin'; q.position.set(...g.axis); q.castShadow = false; q.userData.shadow = false; m.add(q); tool.spin = q; } else tool.spin = null;
+      if (g.spin) { const q = new THREE.Mesh(g.spin, implMat); q.name = 'farm-implement-spin'; q.position.set(...g.pivot); q.castShadow = false; q.userData.shadow = false; m.add(q); tool.spin = q; tool.r = g.r || 0.4; } else tool.spin = null;
       m.position.set(0, tool.y, 0); o.add(m);
       tool.mesh = m; tool.on = o; tool.name = kind; tool.vid = vid;
     }
@@ -161,7 +162,6 @@ export default function create() {
     if (ok(s.last)) return s.last;
     return (R.cropsFor(s).find((c) => ok(c.id)) || {}).id || null;
   }
-  const _seen = [];
   function stepTractor(dt) {
     const v = P, back = (IMPL[TOOL[tool.kind]] || { back: 2.6 }).back, fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
     const [iu, iv] = farmL(v.x - fx * back, v.z - fz * back), [au, av0] = farmL(v.x, v.z), du = au - iu, dv = av0 - iv, L = Math.hypot(du, dv) || 1, hu = du / L, hv = dv / L;
@@ -171,7 +171,6 @@ export default function create() {
     setTool(P.vid, tool.kind);
     const reach = cfg.work.reach; let msg = '', sub = '';
     if (tool.down && v.speed > 0.4) {
-      _seen.length = 0;
       for (const q of PLOTS) {
         if (iu < q.u0 - reach || iu > q.u1 + reach || iv < q.v0 - reach || iv > q.v1 + reach) continue;
         const e = R.get(q.id), kind = R.need(e);
@@ -203,8 +202,8 @@ export default function create() {
   }
   function frameTool(dt) {
     if (!tool.mesh) return;
-    const to = tool.down ? 0 : 0.42; tool.y += (to - tool.y) * Math.min(1, dt * 6); tool.mesh.position.y = tool.y;
-    if (tool.spin && tool.down) tool.spin.rotation.x -= Math.min(6, Math.abs(P.speed) * 1.6) * dt;
+    const to = tool.down ? 0 : (IMPL[TOOL[tool.name]] || {}).lift || 0.3; tool.y += (to - tool.y) * Math.min(1, dt * 6); tool.mesh.position.y = tool.y;
+    if (tool.spin && tool.down) tool.spin.rotation.x -= Math.max(-12, Math.min(12, P.speed / tool.r)) * dt;
   }
 
   // ---------- המבנים ----------
@@ -288,6 +287,7 @@ export default function create() {
     grow(sec = 600) { R.tick(sec); return R.S.clock; },
     // לצילומים ולבדיקות: כל החלקות בשלב k (1–4), כל חלקה עם הגידול שלה
     debugStage(k) { const g = [0, 0.1, 0.4, 0.8, 1.01][k] || 0; for (const s of R.plots.values()) { const c = R.byId[s.crop || s.p.def]; s.op = null; s.crop = c.id; s.phase = 'growing'; s.planted = R.S.clock - c.grow * g; s.ready = s.planted + c.grow; s.rev++; } R.bump(); return k; },
+    debugSeeds(crop, n = 1) { if (R.byId[crop]) R.addSeeds(crop, n); return { ...R.S.seeds }; },
     draw: () => ({ ...(draw ? draw.info : {}), visible: !!(draw && draw.group.visible), site: siteOn, dist: Math.round(dist) }),
   };
 
@@ -335,7 +335,8 @@ export default function create() {
     frame(alpha, real) {
       if (!draw) return;
       const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return;
-      const w = call('render', 'weather'); draw.frame(dt, cam.position, quality(), w === 'storm' ? 0.2 : w === 'rain' ? 0.12 : 0.07);
+      const w = call('render', 'weather'); { const e = cam.matrixWorld.elements; cp.x = e[12]; cp.z = e[14]; } // המבט שצויר באמת (גם כשסצנה מזיזה את המצלמה)
+      draw.frame(dt, cp, quality(), w === 'storm' ? 0.2 : w === 'rain' ? 0.12 : 0.07);
       if (dist < 700) draw.warm();
       frameTool(dt);
       if (site && site.frame) site.frame(dt, cam);
