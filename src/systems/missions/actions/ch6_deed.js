@@ -437,7 +437,7 @@ function m26Drive(k) {
       keepTime(E, 11, 12.6, 11.9);
       st.phase = 'hq'; st.req = { vehicle: true };
       // אלון מלווה את הנסיעה: המשטרה לא עוצרת את יוסף בגלל המרוץ
-      { const Pol = E.api('police'); Pol.clear && Pol.clear('mission:m26'); Pol.setEnabled(false); k.onDispose(() => Pol.setEnabled(true)); }
+      { const Pol = E.api('police'); Pol.clear && Pol.clear('mission:m26'); } // הניידות הרגילות כבויות לכל המשימה (police: false בנתונים)
       carryCase(k);
       talk('go');
       k.npc('alon', HQ_ALON);
@@ -1310,7 +1310,11 @@ function m27Lesson(k) {
       vid = k.car('shuki_coupe', { ...rel({ x: q.x, z: q.z, h: q.heading }, 1.8, 0), h: q.heading }, { driver: 'ai' });
       drv = createDriver(path, { speed: 17, startS: s0 });
       k.npc('shuki', { x: q.x + 3, z: q.z, h: q.heading }); k.N.board('shuki', { vid, seat: 'driver', instant: true });
-      k.V.setUpgrades(vid, { engine: 3, brakes: 3, grip: 3 }); // הרכב שלו משופר — הוא זה שמוביל
+      k.V.setUpgrades(vid, { engine: 1, brakes: 3, grip: 3 }); // הרכב שלו משופר — הוא זה שמוביל
+      // בשיעור הכביש כמעט ריק: פחות תנועה, ופנוי לפני שוקי
+      const T = E.api('traffic'), old0 = T.density ? T.density() : null;
+      if (old0 != null) { T.setDensity(Math.min(old0, 0.3)); k.onDispose(() => T.setDensity(old0 === 0.3 ? 1 : old0)); }
+      k.every(1.2, () => { const v = go && k.vehicle(vid); if (!v) return; const a = pointAlong(path, Math.min(LEN, drv.progress() + 75)); if (dist(a, k.pos()) > 85) T.clearArea(a.x, a.z, 32); });
     },
     tick(dt) {
       const p = k.pos(), v = k.vehicle(vid);
@@ -1330,13 +1334,30 @@ function m27Lesson(k) {
       }
       // שוקי: נוסע לפניך, מאט כשאתה רחוק, ועוצר כשפספסת שער
       const gap = drv.progress() - ps, home = LEN - drv.progress() < 6;
-      let want = missed ? 0 : gap > 75 ? 0 : gap > 50 ? 8 : gap < 16 ? 30 : gap < 30 ? 26 : 18;
+      let want = missed ? 0 : gap > 75 ? 0 : gap > 50 ? 8 : gap < 16 ? 27 : gap < 30 ? 24 : 18;
       if (g && !missed && drv.progress() > g.s + 45) want = 0;
       wait = want === 0 ? wait + dt : 0;
       if (wait > 7 && gap > 75 && !farSaid) { farSaid = true; talk('far'); }
+      const here = pointAlong(path, drv.progress()), side = (q) => (q.x - here.x) * Math.cos(here.heading) + (q.z - here.z) * Math.sin(here.heading);
+      const mine = side(v), his = side(p), off = strips.some((o) => o.pts.some((q) => dist(v, q) < 26)), back = gap < 3 && gap > -32 && d < 36;
+      if (Math.abs(mine) > 3.8 + (back ? 2 : 0)) want = Math.min(want, 12); // סטה מהקו — קודם מתיישר
+      if (back && d < 11 && Math.abs(mine - his) < 2.4) want = Math.min(want, Math.max(4, p.kmh / 3.6 - 1)); // לא דוחף מאחור
       const o = drv.control(v, dt, corner(path, drv.progress(), want));
+      // יוסף לפניו: בכביש — עובר לנתיב הפנוי ועוקף (הוא המורה). בשבילים הצרים נשאר מאחור
+      if (back && !off && want > 0) {
+        const to = his > 0 ? his - 3.5 : his + 3.5, q = rel(pointAlong(path, drv.progress() + 9 + Math.abs(v.speed) * 0.5), clamp(to, -4.4, 4.4), 0);
+        o.controls.steer = clamp(wrap(headingOf(q.x - v.x, q.z - v.z) - v.heading) * 2, -1, 1);
+      }
+      o.controls.throttle *= 1 - 0.65 * Math.abs(o.controls.steer);
       // הודף מהמסלול (תנועה, מדרכה): אחרי רגע חוזר אליו
       const at = pointAlong(path, drv.progress());
+      // נשאר הרבה מאחור (נתקע): מחכה לך בהמשך הדרך, מעבר לפנייה או רחוק
+      if (gap < -45 && d > 45 && !missed) {
+        let s2 = ps + 200;
+        for (let q = 110; q < 200; q += 10) { const b = pointAlong(path, Math.min(LEN - 8, ps + q)); if (Math.abs(wrap(headingOf(b.x - p.x, b.z - p.z) - (p.heading ?? v.heading))) > 0.75) { s2 = ps + q; break; } }
+        if (g) s2 = Math.min(s2, Math.max(g.s + 40, ps + 110));
+        if (s2 < LEN - 12) { drv = createDriver(path, { speed: 17, startS: s2 }); const b = pointAlong(path, s2); offT = 0; k.V.teleport(vid, { x: b.x, z: b.z, heading: b.heading }); return 'hold'; }
+      }
       offT = dist(v, at) > 13 ? offT + dt : 0;
       if (offT > 1.8 && d > 16) { offT = 0; o.teleport = { x: at.x, z: at.z, heading: at.heading }; }
       k.V.setControls(vid, home || want === 0 ? { brake: 1 } : o.controls);
