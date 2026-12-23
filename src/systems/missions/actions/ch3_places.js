@@ -164,7 +164,7 @@ function buildTower(o, ctx) {
   // הרחבה: עיגול מרוצף צמוד לקרקע (לא מדרגה)
   for (let i = 0; i < 28; i++) for (let j = 0; j < 4; j++) {
     const r0 = 1.4 + j * 1.05, r1 = r0 + 1.05, a0 = (i * TAU) / 28, a1 = ((i + 1) * TAU) / 28;
-    const P = (r, a) => { const x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; return [x, groundY(E, x, z) + 0.14, z]; };
+    const P = (r, a) => { const x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; return [x, groundY(E, x, z) + 0.13, z]; };
     const e = j === 3 ? '#a2937a' : j % 2 ? '#fff1d6' : '#e6d5b4', q = (i % 4) / 4;
     g.at(0, 0, 0).quad(P(r1, a1), P(r1, a0), P(r0, a0), P(r0, a1), { cell: 'pave', col: e, uv: [q, 0, q + 0.25, 0.25], n: [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]] });
   }

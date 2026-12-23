@@ -189,8 +189,8 @@ const ring = {
       { // מעל הגגות, צפונה־מערבה, עד המרינה
         lines: lineAt(s, 'm12.03'), kind: 'call', min: 4.6,
         cam: (c) => c.track((k) => { // מתחיל בחץ (למטה בפריים), עולה ישר מעל המגדל, ואז קדימה — הים והמרינה מעל הגגות
-          const up = smooth(k * 1.45), fw = smooth((k - 0.42) / 0.58), q = smooth((k - 0.15) / 0.75), d = lerp(-3.4, 30, fw);
-          return { x: RING.x + nw.x * d, y: g + lerp(2.7, 36, up), z: RING.z + nw.z * d, lx: lerp(RING.x + nw.x * 4, PIER.posts[0], q), ly: lerp(g + 1.0, -6, q), lz: lerp(RING.z + nw.z * 4, PIER.postZ, q), fov: lerp(60, 36, smooth((k - 0.35) / 0.65)) };
+          const up = smooth(k * 1.45), fw = smooth((k - 0.42) / 0.58), q = smooth((k - 0.15) / 0.75), d = lerp(-3.4, 70, fw);
+          return { x: RING.x + nw.x * d, y: g + lerp(2.7, 30, up) + 34 * fw, z: RING.z + nw.z * d, lx: lerp(RING.x + nw.x * 4, PIER.posts[0], q), ly: lerp(g + 1.0, -6, q), lz: lerp(RING.z + nw.z * 4, PIER.postZ, q), fov: lerp(60, 40, smooth((k - 0.35) / 0.65)) };
         }, 5.6),
       },
     ], { cam: st.cam });

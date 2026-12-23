@@ -272,7 +272,7 @@ const turnHead = (st) => { const o = places().survey; if (o && o.head) o.head.ro
 const door = (k) => { const o = places().survey; if (o && o.door) o.door.rotation.y = -SCOPE_H + smooth(k) * 1.9; };
 const scope = {
   wantsInteract: () => true,
-  enter(M, s, st, E) { st.phase = 'walk'; st.req = null; st.drip = createDrip(s.msgs, 1.5); st.az = AZ_R - 1; st.el = -0.5; st.t = 0; turnHead(st); door(0); st.cam = createCam(E, { hud: true }); },
+  enter(M, s, st, E) { st.phase = 'walk'; st.req = null; st.drip = createDrip(s.msgs, 1.5); st.az = AZ_R - 1; st.el = -1.1; st.t = 0; turnHead(st); door(0); st.cam = createCam(E, { hud: true }); },
   tick(M, s, st, E, dt) {
     st.t += dt;
     st.cam.tick(dt);
@@ -346,11 +346,11 @@ const scope = {
       { min: 0.7, start: () => REAL.setPose(E, 'inspect', {}) },
       { // מוציא ומרים אל העיניים
         min: 2.8, lines: linesOf(s, 'm14.08'), kind: 'scene',
-        start: () => { c.hand = t; REAL.setPose(E, 'carrySmall', { prop: t.group }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
-        cam: (k) => { const p = E.pos(), a = { x: p.x + FX * 0.95 + RX * 1.05, y: y + 1.6, z: p.z + FZ * 0.95 + RZ * 1.05, lx: p.x + FX * 0.2 + RX * 0.05, ly: y + 1.3, lz: p.z + FZ * 0.2 + RZ * 0.05, fov: 50 }; k.go(a, { ...a, x: a.x - RX * 0.2, z: a.z - RZ * 0.2, lx: p.x + FX * 0.3 + RX * 0.2, ly: y + 1.08, lz: p.z + FZ * 0.3 + RZ * 0.2, fov: 21 }, 3.2); },
+        start: () => { c.hand = t; REAL.setPose(E, 'give', { prop: t.group, dy: 0.06, dx: -0.08 }); t.group.traverse((o) => { if (o.material && o.material.emissive) o.material.emissiveIntensity = 0.08; }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
+        cam: (k) => { const p = E.pos(), a = { x: p.x - FX * 0.75 + RX * 0.7, y: y + 1.95, z: p.z - FZ * 0.75 + RZ * 0.7, lx: p.x + FX * 0.5 + RX * 0.1, ly: y + 1.3, lz: p.z + FZ * 0.5 + RZ * 0.1, fov: 52 }; k.go(a, { x: p.x + FX * 0.05 + RX * 0.36, y: y + 1.62, z: p.z + FZ * 0.05 + RZ * 0.36, lx: p.x + FX * 0.58 + RX * 0.08, ly: y + 1.22, lz: p.z + FZ * 0.58 + RZ * 0.08, fov: 40 }, 2.6); },
       },
       { // ומאחוריו — המפרץ והעיר
-        min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call',
+        min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call', start: () => REAL.setPose(E, 'carrySmall', { prop: t.group }),
         cam: (k) => { const p = E.pos(); k.go({ x: p.x - FX * 3.2 + RX * 1.6, y: y + 1.9, z: p.z - FZ * 3.2 + RZ * 1.6, lx: p.x + FX * 6, ly: y + 0.9, lz: p.z + FZ * 6, fov: 52 }, { x: p.x - FX * 5.2 + RX * 2.4, y: y + 2.7, z: p.z - FZ * 5.2 + RZ * 2.4, lx: p.x + FX * 8, ly: y + 0.8, lz: p.z + FZ * 8, fov: 52 }, 7); },
       },
     ], { cam: st.cam });
