@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // משימות המוסך g2–g5 במקשים אמיתיים (השחקן האנושי): מתחילתן ועד סופן, בלי כישלון ובלי שגיאות, עם שמירה וטעינה באמצע,
 // יציאה מהרכב, רכב שנהרס ו"נסה שוב"; השלב של המוסך נפתח במשימה עצמה, ומי שכבר קנה אותו — מקבל את המחיר בחזרה.
-//   node tests/missions/garage_missions.mjs [--no-build] [--only=g3] [--deep] [--shots=dir]     (--deep: שמירה וטעינה בכל שלב, ~6 דק׳)
+//   node tests/missions/garage_missions.mjs [--no-build] [--only=g3] [--deep] [--shots=dir]     (--deep: שמירה וטעינה בכל שלב; בלי יציאה מהרכב ורכב נהרס)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -43,14 +43,14 @@ try {
       // טעויות: יוצאים מהרכב באמצע הנסיעה; הרכב המוביל נהרס
       if (key === 'g3.s4|drive' && !did.exit && !a.need && s.vid) { did.exit = true; await h.exitCar(); await h.step(60); return true; }
       // המשאית נהרסת באמת: הנזק שלה מלא, והאירוע יוצא — השלב עצמו צריך להיכשל, ו"נסה שוב" מחזיר משאית שלמה
-      if (key === 'g4.s4|stop' && !did.wreck) { did.wreck = true; did.why = await M(() => { const T = window.__TC3D, g = T.api('vehicles'), get = g.get, v = T.api('player').vehicle() || (g.list().find((q) => q.type === 'truck') || {}).id; let n = 0; g.get = (id) => { const o = get.call(g, id); return o && id === v && n < 60 ? (n++, { ...o, damage: 1 }) : o; }; for (let i = 0; i < 90 && T.api('missions').active(); i++) window.__H.step(1); g.get = get; return T.api('missions').active() ? 'לא נכשלה' : 'נכשלה'; }); return true; }
+      if (key === 'g4.s4|stop' && !a.need && !did.wreck) { did.wreck = true; did.why = await M(() => { const T = window.__TC3D, g = T.api('vehicles'), get = g.get, o0 = T.state().player, v = T.api('player').vehicle() || (g.list().filter((q) => q.type === 'truck' && q.driver !== 'ai').sort((x, y) => Math.hypot(x.x - o0.x, x.z - o0.z) - Math.hypot(y.x - o0.x, y.z - o0.z))[0] || {}).id; let n = 0; g.get = (id) => { const o = get.call(g, id); return o && id === v && n < 60 ? (n++, { ...o, damage: 1 }) : o; }; for (let i = 0; i < 90 && T.api('missions').active(); i++) window.__H.step(1); g.get = get; return T.api('missions').active() ? 'לא נכשלה' : 'נכשלה'; }); return true; }
       return false;
     } });
     const st = await M(() => ({ stage: window.__TC3D.api('growth').stage(), ctl: window.__TC3D.api('player').controlEnabled(), cam: window.__TC3D.api('player').cameraMode(), hud: document.querySelector('.tcui').dataset.hud || '', scale: (window.__TC3D.api('render').scene().getObjectByName('growth') || { scale: { y: 1 } }).scale.y }));
     ok(`${id}: מתחילתה עד סופה`, r.ok, `${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')} · שורות ${r.lines} · ${r.why || ''} ${r.fails.join(',')}`);
     ok(`${id}: השלב נפתח במשימה (${st0}→${st.stage}), והשליטה, המצלמה והמסך חזרו`, st.stage >= n && st.ctl && st.cam !== 'cut' && st.hud !== 'cine' && Math.abs(st.scale - 1) < 1e-6, JSON.stringify(st));
-    if (id === 'g4') ok('g4: משאית שנהרסה — המשימה נכשלת, ו"נסה שוב" מחזיר לשיירה', did.why === 'נכשלה' && r.ok, String(did.why));
-    if (id === 'g3') ok('g3: יציאה מהרכב באמצע הדרך — חוזרים אליו וממשיכים', did.exit && r.ok);
+    if (id === 'g4' && !deep) ok('g4: משאית שנהרסה — המשימה נכשלת, ו"נסה שוב" מחזיר לשיירה', did.why === 'נכשלה' && r.ok, String(did.why));
+    if (id === 'g3' && !deep) ok('g3: יציאה מהרכב באמצע הדרך — חוזרים אליו וממשיכים', did.exit && r.ok);
     ok(`${id}: שמירה וטעינה (${did.load || 0}) — ממשיכים מאותו שלב`, did.load && r.ok);
     console.log('   רגעים מתים:', (r.dead || []).join('; ') || 'אין', '· הערות:', r.notes.join('; ') || 'אין', `· ${Math.round((Date.now() - T0) / 1000)} שנ׳`);
   }
