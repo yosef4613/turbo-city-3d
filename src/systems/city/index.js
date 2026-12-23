@@ -596,6 +596,7 @@ export default function create() {
       return { point: { x: hit.point.x, y: hit.point.y, z: hit.point.z }, normal: { x: n.x, y: n.y, z: n.z }, id: bvhIds[vi], distance: hit.distance };
     },
     lampUniforms: () => (fb ? null : U), // שדה האור של פנסי הרחוב (lamps.js) — לטיפות הגשם של render
+    roadHeightFn: () => api.heightOnRoad, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js)
     heightOnRoad(x, z) {
       if (fb) return null;
       const l = bridgeGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));

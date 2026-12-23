@@ -196,19 +196,23 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   // covered — מסך מעבר אטום: כמו השהיה, אבל השמע ממשיך להתעדכן (הרדיו לא נקטע בכניסה לקניון)
   function update(dt, paused, covered = false) {
     updates++;
+    let t0 = timing || probe ? now() : 0; // קריאת שעון אחת בין מערכת למערכת (הסוף של זו = ההתחלה של הבאה)
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.update) continue;
       if ((paused || (covered && e.id !== 'audio')) && !e.impl.alwaysUpdate) continue;
-      const t0 = timing || probe ? now() : 0;
       try {
         if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
         e.impl.update(dt);
       } catch (err) {
         toFallback(e, 'update', err);
       }
-      if (probe) probe[i * 2] += now() - t0;
-      if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).u += now() - t0;
+      if (timing || probe) {
+        const t1 = now();
+        if (probe) probe[i * 2] += t1 - t0;
+        if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).u += t1 - t0;
+        t0 = t1;
+      }
     }
   }
 

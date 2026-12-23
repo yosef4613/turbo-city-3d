@@ -931,6 +931,7 @@ export default function create() {
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
+    ground.begin();
     stepNo++;
     packVL();
     { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;

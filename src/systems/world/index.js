@@ -196,6 +196,7 @@ export default function create() {
     data: () => world, // world.json המלא (או null) — קריאה בלבד!
     size: () => [SIZE, SIZE],
     heightAt: hAt,
+    heightFn: () => hAt, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js: ‎~130 בצעד) — בלי העטיפה של ctx.api
     normalAt,
     isWater: waterAt,
     waterLevel: () => 0,
