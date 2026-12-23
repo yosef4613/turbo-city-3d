@@ -695,18 +695,34 @@ function fountain(px, y, pz) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
   const pa = geo.attributes.position, na = geo.attributes.normal;
-  const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), s = new THREE.Vector3();
+  // בלי סגירות, פירוק מערכים וקריאות setXYZ (רץ בכל פריים ליד הכיכר — ~430 קודקודים, ~33 ק"ב לפריים): הסילון המקומי
+  // בטבלה שטוחה, המטריצות נקראות ישר, והתוצאה נכתבת ישר למערכים. אותו חישוב כמו applyMatrix4 / applyMatrix3().normalize()
+  const nl = local.length, LT = new Float64Array(nl * 6);
+  local.forEach(([lv, ln], i) => { LT.set(lv, i * 6); LT.set(ln, i * 6 + 3); });
+  const PA = pa.array, NA = na.array, JR = { start: jetStart * 3, count: (pa.count - jetStart) * 3 };
   const place = (t) => {
-    jets.forEach((j, k) => {
-      const f = 0.9 + 0.1 * Math.sin(t * 6 + k);
-      m.compose(j.pos, j.q, s.set(j.sc[0], j.sc[1] * f, j.sc[2]));
+    const E = m.elements, Q = nm.elements;
+    for (let k = 0; k < jets.length; k++) {
+      const j = jets[k];
+      m.compose(j.pos, j.q, s.set(j.sc[0], j.sc[1] * (0.9 + 0.1 * Math.sin(t * 6 + k)), j.sc[2]));
       nm.getNormalMatrix(m);
-      local.forEach(([lv, ln], i) => {
-        v.set(lv[0], lv[1], lv[2]).applyMatrix4(m); pa.setXYZ(j.at + i, v.x, v.y, v.z);
-        v.set(ln[0], ln[1], ln[2]).applyMatrix3(nm).normalize(); na.setXYZ(j.at + i, v.x, v.y, v.z);
-      });
-    });
-    pa.addUpdateRange(jetStart * 3, (pa.count - jetStart) * 3); na.addUpdateRange(jetStart * 3, (na.count - jetStart) * 3);
+      for (let i = 0; i < nl; i++) {
+        const o = i * 6, a = (j.at + i) * 3;
+        const x = LT[o], yy = LT[o + 1], z = LT[o + 2];
+        const w = 1 / (E[3] * x + E[7] * yy + E[11] * z + E[15]);
+        PA[a] = (E[0] * x + E[4] * yy + E[8] * z + E[12]) * w;
+        PA[a + 1] = (E[1] * x + E[5] * yy + E[9] * z + E[13]) * w;
+        PA[a + 2] = (E[2] * x + E[6] * yy + E[10] * z + E[14]) * w;
+        const lx = LT[o + 3], ly = LT[o + 4], lz = LT[o + 5];
+        const nx = Q[0] * lx + Q[3] * ly + Q[6] * lz, ny = Q[1] * lx + Q[4] * ly + Q[7] * lz, nz = Q[2] * lx + Q[5] * ly + Q[8] * lz;
+        const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        NA[a] = nx * l; NA[a + 1] = ny * l; NA[a + 2] = nz * l;
+      }
+    }
+    // אותו טווח תמיד; נוסף רק אם הקודם כבר הועלה (כשהמזרקה לא בתמונה, רשימת הטווחים גדלה בכל פריים)
+    if (!pa.updateRanges.length) pa.updateRanges.push(JR);
+    if (!na.updateRanges.length) na.updateRanges.push(JR);
     pa.needsUpdate = true; na.needsUpdate = true;
   };
   place(0);

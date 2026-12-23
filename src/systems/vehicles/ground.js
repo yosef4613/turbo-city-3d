@@ -20,6 +20,11 @@ export function createGround(ctx, tg) {
       if (cur && cur.fakeFloor && cur.water != null && h >= cur.water - 0.02) return cur.water - 6;
       return h;
     },
+    // סבב 4 (הקצאות): הגובה ב-n נקודות בבת אחת — B: [x, y, z, תוצאה] לכל נקודה. אותו חישוב כמו height, בלי לארוז את
+    // הקואורדינטות והתוצאה בכל קריאה (12 גלגלים ו-8 נקודות גוף לכל רכב בפיזיקה המלאה בכל צעד)
+    heights(B, n) {
+      for (let i = 0; i < n; i++) B[i * 4 + 3] = api.height(B[i * 4], B[i * 4 + 2]);
+    },
     // פעם אחת לרכב בצעד. out — אובייקט של הרכב לשימוש חוזר (r6-cpu: בלי הקצאה בכל צעד); בלי — אובייקט חדש
     info(x, z, y, out) {
       const o = out || {};
