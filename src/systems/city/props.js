@@ -307,7 +307,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const bbs = (world.props && world.props.billboards) || [];
   // שלטי החוצות ושלטי החנויות — באטלס השלטים הסטטיים של העיר (signs.js; יחד עם שלטי בנייני הציון — רשת אחת)
   const board = env.signBoard || (env.signBoard = new SignBoard());
-  const atlasCell = (a) => board.cell(a.w, a.h, (g) => a.paint(g), 2048, 'atlas');
+  // (r4-load) התאים שלהם נשארים ריקים בבנייה; paintSigns מצייר אותם פעם אחת, אחרי שהלוגואים מוכנים (index.js)
+  const paints = []; // [תא, ציור]
+  const atlasCell = (a) => { const c = board.cell(a.width, a.height, null, 2048, 'atlas'); for (const fn of a.paints()) paints.push([c, fn]); return c; };
   const ren = () => { try { return env.renderer ? env.renderer() : null; } catch { return null; } };
   const bbBrands = bbs.map((bb, i) => env.brandForBillboard(bb, i));
   let bbAtlas = null;
@@ -358,9 +360,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     // ודא כיוון הפנים (CCW מול הנורמל)
     fixWinding(geo);
-    const cell = atlasCell(bbAtlas), a0 = bbAtlas;
-    board.add(cell, geo, 0, 0, 0, 0, [0.04, 0.85]);
-    bbAtlas = { cells: a0.cells, uv: (i) => a0.uv(i), refresh() { board.redraw(cell, ren()); } };
+    board.add(atlasCell(bbAtlas), geo, 0, 0, 0, 0, [0.04, 0.85]);
   }
 
   // ---------- שלטי החנויות ----------
@@ -405,10 +405,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    const cell = atlasCell(signAtlas), a0 = signAtlas;
+    const cell = atlasCell(signAtlas);
     board.cells[cell].keep = true;
     board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
-    signAtlas = { cells: a0.cells, uv: (id) => a0.uv(id), refresh() { board.redraw(cell, ren()); } };
   }
 
   // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
@@ -419,6 +418,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   const boardMesh = board.finish('city-signs');
   if (boardMesh) group.add(boardMesh);
+  function* paintSigns() {
+    for (const [cell, fn] of paints.splice(0)) { board.paint(cell, fn); yield; }
+    if (board.tex) board.tex.needsUpdate = true;
+  }
 
   // ---------- שבירה ----------
   const falling = [];
@@ -567,7 +570,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near,
-    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat,
+    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],

@@ -76,10 +76,11 @@ export class SignBoard {
     this.mesh = null; this.canvas = null; this.tex = null;
   }
   // תא באטלס: w×h (פיקסלים של הציור), draw(g, w, h); maxW — רוחב מרבי באטלס (הקטנה); near — המרחק הקרוב ביותר (מ') שממנו רואים
-  // את השלט, כשהגובה מעל הקרקע מטעה (רציף של רכבת, מזח); ‏'atlas' — אטלס של שלטים רבים
+  // את השלט, כשהגובה מעל הקרקע מטעה (רציף של רכבת, מזח); ‏'atlas' — אטלס של שלטים רבים.
+  // draw = null — תא שמצויר בחלקים אחרי finish (paint)
   cell(w, h, draw, maxW = 1024, near = 0) {
     const s = Math.min(1, (maxW > HALF && maxW < W ? HALF : maxW) / w);
-    this.cells.push({ w, h, s, draw, near, x: 0, y: 0, pw: Math.ceil(w * s), ph: Math.ceil(h * s) });
+    this.cells.push({ w, h, s, draw, parts: null, near, x: 0, y: 0, pw: Math.ceil(w * s), ph: Math.ceil(h * s) });
     return this.cells.length - 1;
   }
   // גאומטריה של three (position, normal, uv 0..1 בתוך התא) במיקום (x, y, z) ובסיבוב y (כמו mesh.position / mesh.rotation.y);
@@ -178,12 +179,19 @@ export class SignBoard {
     return this.mesh;
   }
   draw(i, cv = this.canvas, x = this.cells[i].x, y = this.cells[i].y) {
+    const c = this.cells[i];
+    if (c.draw) this.within(i, c.draw, true, cv, x, y);
+    if (c.parts) for (const fn of c.parts) this.within(i, fn, false, cv, x, y);
+  }
+  // ציור חלק מתא, מעל מה שכבר יש בו (העלאה לכרטיס — כשהקורא מסמן tex.needsUpdate). החלקים נשמרים — לציור מחדש (restore)
+  paint(i, fn) { const c = this.cells[i]; (c.parts || (c.parts = [])).push(fn); if (this.canvas) this.within(i, fn, false); }
+  within(i, fn, clear = true, cv = this.canvas, x = this.cells[i].x, y = this.cells[i].y) {
     const c = this.cells[i], g = cv.getContext('2d');
     g.save();
     g.beginPath(); g.rect(x, y, c.pw, c.ph); g.clip();
-    g.clearRect(x, y, c.pw, c.ph);
+    if (clear) g.clearRect(x, y, c.pw, c.ph);
     g.translate(x, y); g.scale(c.pw / c.w, c.ph / c.h);
-    try { c.draw(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
+    try { fn(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
     g.restore();
   }
   // ציור מחדש של תא (למשל אחרי טעינת המותגים). הגיליון כבר בכרטיס — מעלים רק את התא (r4-stall-gc: קודם עלו מחדש כל ~100 מ"ב)
@@ -218,13 +226,14 @@ export class SignBoard {
   // הכרטיס אותחל (אובדן הקשר): הטקסטורה תועלה מחדש, ולכן צריך שוב את הקנבס
   restore() {
     if (!this.tex) return;
-    if (!this.canvas) {
+    const freed = !this.canvas; // אובדן באמצע הטעינה: עוד לא צויר הכול, והקנבס נשאר
+    if (freed) {
       this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = this.H;
       for (let i = 0; i < this.cells.length; i++) this.draw(i);
       this.tex.image = this.canvas;
     }
     this.tex.needsUpdate = true;
-    this.release();
+    if (freed) this.release();
   }
   // הסתרת שלט (כיווץ הקודקודים שלו לנקודה)
   hide(it) {

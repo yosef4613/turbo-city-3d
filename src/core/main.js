@@ -22,6 +22,7 @@ import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
 import { createBlackbox } from './blackbox.js';
+import { startPrebuild } from './prebuild.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -41,7 +42,7 @@ if (diagMod) diagMod.then((m) => { diagEarly = m.earlyDiag(); }).catch(() => {})
 
 // פריימים מאחורי מסך הטעינה עד שהציור "מתייצב": אין תוכניות שיידר, גאומטריות וטקסטורות חדשות stable פריימים ברצף,
 // והתור של העבודה הדחויה ריק (loop.step(0) — ריקון התור ופריים ציור, בלי סימולציה). לכל היותר maxMs.
-async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, stable = 3, minFrames = 3 } = {}) {
+async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, stable = 2, minFrames = 3 } = {}) {
   let ren = null;
   try { const R = systems.api('render'); ren = R && R.renderer ? R.renderer() : null; } catch { ren = null; }
   const sig = () => {
@@ -53,6 +54,8 @@ async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, sta
   while (performance.now() - t0 < maxMs) {
     await new Promise((r) => requestAnimationFrame(() => r()));
     loop.step(0);
+    // מאחורי מסך הטעינה אין מה לשמור על קצב פריימים: העבודה הדחויה בפרוסות גדולות (במשחק — 2 מ"ש לפריים)
+    if (idle.pending) idle.run(performance.now(), 30, 30);
     frames++;
     const s = sig();
     same = s === last ? same + 1 : 0;
@@ -76,7 +79,22 @@ function createMarks() {
   };
 }
 
+// קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
+const BOOT_CODE = [
+  (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
+];
+const BOOT_FILES = [
+  'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/model.json', 'home/home.json', 'home/house8.json',
+  'traffic/config.json', 'economy/econ.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
+  'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
+  ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
+  'activities/races.json', 'activities/stunts.json', 'activities/journal.json', 'activities/places.json', 'jobs/delivery.json', 'jobs/gigs.json',
+];
+
 async function boot() {
+  // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
+  startPrebuild({ 'airport.fleet': null });
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: !PERSIST });
@@ -159,6 +177,11 @@ async function boot() {
   loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
   await data.ready();
+  // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
+  data.prefetch(prof.files || BOOT_FILES);
+  const fresh = !(SYNC && !REALIDLE) && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
+  engine.fresh = fresh;
+  for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
@@ -219,12 +242,12 @@ async function boot() {
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };
-  if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs) });
+  if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs), files: data.loads().map((l) => l.path) });
   engine.ready = true;
 
   if (TEST) {
     input.setEnabled(params.has('keys'));
-    exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine });
+    exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine, timings });
   }
   if (diagMod) {
     try {

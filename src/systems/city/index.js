@@ -8,20 +8,24 @@ import * as THREE from 'three';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
-import { Geo, triMaxEdge2 } from './geo.js';
+import { Geo } from './geo.js';
+import { packPair, transfers } from './tiles.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoads, buildRoads } from './roads.js';
-import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
-import { buildBuildings } from './buildings.js';
-import { buildLandmarks } from './landmarks.js';
-import { buildAreas, buildBlocks } from './areas.js';
+import { prepareRoadsSteps, buildRoadsSteps } from './roads.js';
+import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
+import { buildBuildingsSteps } from './buildings.js';
+import { buildLandmarksSteps } from './landmarks.js';
+import { buildAreasSteps, buildBlocksSteps } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createOccluder } from './occl.js';
 import { createRockslide } from './rockslide.js';
+import { sliced, breathe } from '../../shared/slice.js';
+import { textureSteps } from '../../core/interior_loader.js';
 
 const TILE = 500;
+const LAYERS = ['walls', 'bld', 'bldFar', 'ground', 'marks', 'base']; // שכבות הגאומטריה של אריח בזמן הבנייה
 const CELL = 50;
 const DETAIL = { high: 540, medium: 400, low: 100 }; // סבב 6: low 140→100 (מרפסות וכרכובים — מעבר ל-100 מ' 1–2 פיקסלים)
 // סבב 4: גודל התא של שכבת הפרטים — ב-low תאים של 250 מ' (פחות משולשים), ב-medium/high של 500 מ' (פחות קריאות)
@@ -123,6 +127,7 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  let buildP = null;  // אריזת האריחים ב-Worker (packTiles)
   const vlist = []; // vehicles.listInto — הרשומות נשמרות בין הקריאות
   let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
   // סבב 6 — מעבר עומק מקדים לקירות: בתוך אריח (500 מ') הבניינים לא ממוינים לפי המרחק, וכל פיקסל של חזית הוצלל בממוצע
@@ -397,6 +402,19 @@ export default function create() {
     return { d: bestD, x: bx, z: bz, t: bt, heading: Math.atan2(bestS.bx - bestS.ax, -(bestS.bz - bestS.az)), seg: bestS };
   }
   const api = {
+    // לבנות מראש את הפרטים סביב מקום שהמצלמה תקפוץ אליו (סרט הפתיחה); בלי ארגומנטים — מבטל
+    focus(x, z) { focus = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null; },
+    // כמה תאי פרטים (מרפסות, כרכובים) סביב הנקודה עוד לא נבנו — מסך הקפיצה מחכה ל-0 (ui/warp.js)
+    nearPending(x, z) {
+      let n = 0;
+      if (fb) return 0;
+      for (const t of dlists[dsize]) {
+        if (t.detail || !t.jobs.length) continue;
+        const ex = Math.max(0, Math.abs(x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(z - t.cz) - t.size / 2);
+        if (ex * ex + ez * ez < Math.min(160, detailDist) ** 2) n++;
+      }
+      return n;
+    },
     // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
@@ -602,35 +620,23 @@ export default function create() {
   // שניהם רצופים באמצע, ורשת שלישית ("הזוג") מציירת את שניהם בקריאה אחת כששניהם רחוקים. בלי שכפול זיכרון: שלוש
   // הגיאומטריות חולקות את אותן תכונות (BufferAttribute — אותו חוצץ ב-GPU), כל אחת עם טווח ציור וכדור חוסם משלה.
   // ובדרך — מטילי הצל הקרובים ל-low (בניינים מפושטים + "שאר" בלי הקטנים) לפי תאים של SH_CELL מ' (shadowProxy).
-  function finishTiles() {
-    let tris = 0;
+  // (r4-load) האריזה עצמה (tiles.js) רצה ב-Worker במקביל לעליית שאר המערכות: קודם packTiles שולח את הזוגות (המערכים מועברים
+  // בלי העתקה), וכל תוצאה הופכת לרשתות (placePair) לפי הסדר; prewarm מחכה לכולן. בלי Worker — אותה פונקציה כאן, בחתיכות.
+  let packer = null, packReady = false;
+  function startPacker() {
+    if (typeof Worker !== 'function') return;
+    try {
+      packer = new Worker(new URL('./tiles_worker.js', import.meta.url), { type: 'module' });
+      packer.onmessage = (e) => { if (e.data && e.data.ready) packReady = true; };
+      packer.onerror = () => { packReady = false; };
+    } catch { packer = null; }
+  }
+  async function packTiles() {
     const layerTris = (layer, g) => { if (g && g.count) stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3); };
-    const light = (g, i) => { const k = g.q[i * 4]; return k === K.LAMP || k === K.GLOW; };
-    const small = (g, i) => !light(g, i) && triMaxEdge2(g, i) < SMALL_TRI * SMALL_TRI;
-    // "דק": רוחב (2·שטח / הצלע הארוכה) קטן מ-THIN — לא נראה מרחוק
-    const thin = (g, i) => {
-      const P = g.p, a = i * 3;
-      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
-      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      return Math.sqrt(cx * cx + cy * cy + cz * cz) < THIN * Math.sqrt(triMaxEdge2(g, i));
-    };
-    const mid = (g, i) => !light(g, i) && !small(g, i) && thin(g, i);
-    const huge = (g, i) => light(g, i) || (!small(g, i) && !thin(g, i));
-    const width2 = (g, i) => {
-      const P = g.p, a = i * 3;
-      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
-      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      return (cx * cx + cy * cy + cz * cz) / (triMaxEdge2(g, i) || 1e-9);
-    };
-    const hThin = (g, i) => Geo.pick(g, 1, i) && width2(g, i) < THIN_G * THIN_G;
-    const hWide = (g, i) => Geo.pick(g, 1, i) && width2(g, i) >= THIN_G * THIN_G;
-    const shCells = new Map();
     const cnt = (...l) => l.reduce((n, g) => n + (g ? g.count : 0), 0);
     const byPair = new Map();
     for (const t of tiles.values()) {
-      for (const L of ['walls', 'bld', 'bldFar', 'ground', 'marks', 'base']) layerTris(L, t[L]);
+      for (const L of LAYERS) layerTris(L, t[L]);
       const i = t.i, j = t.j;
       const pk = Math.floor(i / 2) * 100 + j;
       const p = byPair.get(pk) || { key: pk, A: null, B: null };
@@ -638,116 +644,46 @@ export default function create() {
       byPair.set(pk, p);
     }
     const nearTris = (t) => (cnt(t.bld, t.walls) + cnt(t.ground, t.base, t.marks)) / 3;
+    const opt = { small: SMALL_TRI, thin: THIN, thinG: THIN_G, lamp: K.LAMP, glow: K.GLOW, mark: K.MARK, cell: SH_CELL };
+    const jobs = [];
     for (const pr of byPair.values()) {
       const list = [pr.A, pr.B].filter(Boolean);
       // זוג "קל" (אחד מהם כמעט ריק — קצה העיר — או שניהם יחד קטנים): אריח אחד של 1000×500 מ' בכל הרמות — קריאה אחת
       // במקום שתיים גם קרוב. רמת הפירוט — לפי המלבן המשותף.
-      let merged = null;
+      let merged = false;
       if (pr.A && pr.B) {
         const a = nearTris(pr.A), b = nearTris(pr.B);
         if (Math.min(a, b) < MERGE_MIN || a + b < MERGE_SUM) {
-          merged = [pr.A, pr.B];
+          merged = true;
           pr.A.cx = (pr.A.cx + pr.B.cx) / 2; pr.A.hx = TILE;
           pr.B.mergedInto = pr.A;
           pr.B = null;
         }
       }
-      const W = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.bld, t.walls, t.bldFar), 0)));
-      const G = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.ground, t.base, t.marks), 0)));
-      // A: [מלא | קטנים | שאר דק | שאר רחב | מפושט] · B במראה: [מפושט | שאר רחב | שאר דק | קטנים | מלא] (וכך גם בקרקע)
-      // — הרחוקים באמצע
-      const wPart = { bld: (t) => W.append(t.bld), small: (t) => W.append(t.walls, small), mid: (t) => W.append(t.walls, mid), huge: (t) => W.append(t.walls, huge), far: (t) => W.append(t.bldFar) };
-      const gPart = { v: (t) => { G.append(t.ground, 2); G.append(t.base, 2); }, m: (t) => G.append(t.marks, 0, K.MARK), ht: (t) => { G.append(t.ground, hThin); G.append(t.base, hThin); }, hw: (t) => { G.append(t.ground, hWide); G.append(t.base, hWide); } };
-      const emit = (t, order, part, geo) => {
-        const at = {};
-        const grp = t && merged ? merged : t ? [t] : [];
-        for (const k of order) { at[k] = geo.count; for (const x of grp) part[k](x); at[k + '1'] = geo.count; }
-        return at;
-      };
-      const wa = emit(pr.A, ['bld', 'small', 'mid', 'huge', 'far'], wPart, W), ga = emit(pr.A, ['v', 'm', 'ht', 'hw'], gPart, G);
-      const wb = emit(pr.B, ['far', 'huge', 'mid', 'small', 'bld'], wPart, W), gb = emit(pr.B, ['hw', 'ht', 'm', 'v'], gPart, G);
-      const wAll = W.count, gAll = G.count;
-      // טווחים [התחלה, אורך] לכל רמה: 0 קרוב, 1 בינוני, 2 רחוק, 3 רחוק מאוד (בקרקע — כמו 2)
-      const R = (a, b) => [a, b - a];
-      const sides = [
-        [pr.A, [...R(wa.bld, wa.huge1), ...R(wa.small, wa.far1), ...R(wa.mid, wa.far1), ...R(wa.huge, wa.far1)], [...R(ga.v, ga.hw1), ...R(ga.m, ga.hw1), ...R(ga.ht, ga.hw1), ...R(ga.hw, ga.hw1)], [wa.mid, wa.far1]],
-        [pr.B, [...R(wb.huge, wb.bld1), ...R(wb.far, wb.small1), ...R(wb.far, wb.mid1), ...R(wb.far, wb.huge1)], [...R(gb.hw, gb.v1), ...R(gb.hw, gb.m1), ...R(gb.hw, gb.ht1), ...R(gb.hw, gb.hw1)], [wb.far, wb.mid1]],
-      ];
-      const wAttr = wAll ? W.build(true) : null, gAttr = gAll ? G.build(true) : null;
-      const share = (src, range, box) => {
-        const g = new THREE.BufferGeometry();
-        for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
-        g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-        g.setDrawRange(range[0], range[1]);
-        return g;
-      };
-      for (const [t, wr, gr, sh] of sides) {
-        if (!t) continue;
-        shadowCells(shCells, W, sh[0], sh[1]);
-        t.lod = -1; t.wr = wr; t.gr = gr;
-        // הכדור החוסם — של האריח עצמו (לא של כל החוצץ)
-        if (wr[1] + wr[3] > 0) {
-          tris += wr[1] / 3;
-          t.wBox = rangeBox(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3]));
-          const m = new THREE.Mesh(share(wAttr, [wr[0], wr[1]], t.wBox), mats.facade);
-          m.name = `city-walls-${t.key}`;
-          m.matrixAutoUpdate = false;
-          m.receiveShadow = true;
-          // הטלת הצל — שלנו (setShadowMode): ב-low מטילה רק הרשת של הצל הקרוב (city-shadow), לא האריחים
-          m.castShadow = true;
-          m.userData.tcShadowSet = true;
-          m.userData.lodRange = t.wr;
-          root.add(m);
-          t.meshes.push(m);
-          t.wm = m;
-          // [רמה 0: הבניינים המלאים | רמה 1: "שאר רחב" + המפושטים] — רציפים בשני הצדדים (A ישר, B במראה)
-          t.pz = t === pr.A ? [...R(wa.bld, wa.bld1), ...R(wa.huge, wa.far1)] : [...R(wb.bld, wb.bld1), ...R(wb.far, wb.huge1)];
-          t.pm = addPrez(m, t, share(wAttr, [t.pz[0], t.pz[1]], t.wBox));
-        }
-        if (gr[1] > 0) {
-          tris += gr[1] / 3;
-          t.gBox = rangeBox(G, gr[0], gr[0] + gr[1]);
-          const m = new THREE.Mesh(share(gAttr, [gr[0], gr[1]], t.gBox), mats.ground);
-          m.name = `city-ground-${t.key}`;
-          m.matrixAutoUpdate = false;
-          m.castShadow = false;
-          m.receiveShadow = true;
-          // render מדליק צל לכל רשת — למשטחים שטוחים: רק קבלת צל (בלי הטלה)
-          m.userData.tcShadowSet = true;
-          m.userData.lodRange = t.gr;
-          root.add(m);
-          t.meshes.push(m);
-          t.gm = m;
-        }
-        setTileLod(t, 0);
-        if (t.wm || t.gm) tileList.push(t);
-      }
-      // רשת הזוג (רק כששני האריחים קיימים): החלקים הרחוקים של שניהם — מ"שאר" של A עד "שאר" של B
-      if (pr.A && pr.B) {
-        // r2 / r3 — הטווח של רמה 2 / 3 (רמה 3 רק כששני האריחים ברמה 3)
-        const pair = { A: pr.A, B: pr.B, wm: null, gm: null, on: false, lv: 2, r2: [wa.mid, wb.mid1 - wa.mid], r3: [wa.huge, wb.huge1 - wa.huge], g2: [ga.ht, gb.ht1 - ga.ht], g3: [ga.hw, gb.hw1 - ga.hw] };
-        if (pr.A.wm && pr.B.wm && wb.mid1 > wa.mid) {
-          const box = rangeBox(W, wa.mid, wb.mid1);
-          const m = new THREE.Mesh(share(wAttr, [wa.mid, wb.mid1 - wa.mid], box), mats.facade);
-          m.name = `city-walls-${pr.A.key}-${pr.B.key}`;
-          m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; m.userData.tcShadowSet = true;
-          m.visible = false;
-          root.add(m);
-          pair.wm = m;
-        }
-        if (pr.A.gm && pr.B.gm && gb.ht1 > ga.ht) {
-          const box = rangeBox(G, ga.ht, gb.ht1);
-          const m = new THREE.Mesh(share(gAttr, [ga.ht, gb.ht1 - ga.ht], box), mats.ground);
-          m.name = `city-ground-${pr.A.key}-${pr.B.key}`;
-          m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false; m.userData.tcShadowSet = true;
-          m.visible = false;
-          root.add(m);
-          pair.gm = m;
-        }
-        if (pair.wm || pair.gm) { pairs.push(pair); pr.A.pair = pair; pr.B.pair = pair; }
-      }
-      for (const t of list) t.walls = t.bld = t.bldFar = t.ground = t.marks = t.base = null;
+      const data = (t) => { const o = {}; for (const L of LAYERS) { const g = t[L]; o[L] = g && g.count ? { p: g.p, n: g.n, c: g.c, f: g.f, q: g.q, count: g.count } : null; t[L] = null; } return o; };
+      const D = list.map(data);
+      jobs.push([pr, { A: merged ? D : pr.A ? [D[0]] : [], B: pr.B ? [D[D.length - 1]] : [], opt }]);
     }
+    const outs = new Array(jobs.length);
+    const shCells = new Map();
+    let tris = 0;
+    const place = async (k, out) => { tris += placePair(jobs[k][0], out, shCells); jobs[k][1] = null; await breathe(); };
+    if (packer && packReady) {
+      const waits = jobs.map((_, k) => new Promise((r) => { outs[k] = r; }));
+      packer.onmessage = (e) => {
+        const m = e.data;
+        if (m.ready) return;
+        if (m.error) ctx.warn('אריזת אריחים ב-Worker: ' + m.error);
+        outs[m.id](m.out || packPair(m.job));
+      };
+      for (let k = 0; k < jobs.length; k++) {
+        const job = jobs[k][1], tr = [];
+        for (const t of [...job.A, ...job.B]) for (const L of LAYERS) if (t[L]) tr.push(...transfers({ ...t[L], count: 0 }));
+        packer.postMessage({ id: k, job }, tr);
+      }
+      for (let k = 0; k < jobs.length; k++) await place(k, await waits[k]);
+    } else for (let k = 0; k < jobs.length; k++) await place(k, packPair(jobs[k][1]));
+    if (packer) { packer.terminate(); packer = null; }
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
       // תא שנחצה בין שני אריחים — החלקים מאוחדים למערך אחד
@@ -760,46 +696,74 @@ export default function create() {
       return { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: c.y0, y1: c.y1, pos };
     });
     shadow.tris = shadow.cells.reduce((a, c) => a + c.pos.length / 9, 0);
+    setShadowMode(shadow.on);
   }
-  // קופסה של הקודקודים [a, b) ב-Geo
-  function rangeBox(g, a, b) {
-    const box = new THREE.Box3();
-    const P = g.p;
-    for (let i = a * 3; i < b * 3; i += 3) {
-      const x = P[i], y = P[i + 1], z = P[i + 2];
-      if (x < box.min.x) box.min.x = x; if (x > box.max.x) box.max.x = x;
-      if (y < box.min.y) box.min.y = y; if (y > box.max.y) box.max.y = y;
-      if (z < box.min.z) box.min.z = z; if (z > box.max.z) box.max.z = z;
+  // הרשתות של זוג ארוז
+  function placePair(pr, out, shCells) {
+    let tris = 0;
+    const attrs = (a) => (a ? {
+      position: new THREE.BufferAttribute(a.p, 3), normal: new THREE.BufferAttribute(a.nor, 3, true),
+      color: new THREE.BufferAttribute(a.col, 3, a.col instanceof Uint16Array), aFac: new THREE.BufferAttribute(a.f, 2), aPar: new THREE.BufferAttribute(a.q, 4),
+    } : null);
+    const wAttr = attrs(out.w), gAttr = attrs(out.g);
+    const share = (src, start, count, box) => {
+      const g = new THREE.BufferGeometry();
+      for (const k in src) g.setAttribute(k, src[k]);
+      g.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
+      g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+      g.setDrawRange(start, count);
+      return g;
+    };
+    const mesh = (kind, name, geo) => {
+      const m = new THREE.Mesh(geo, kind === 'walls' ? mats.facade : mats.ground);
+      m.name = `city-${kind}-${name}`;
+      m.matrixAutoUpdate = false;
+      m.receiveShadow = true;
+      // הטלת הצל — שלנו (setShadowMode): ב-low מטילה רק הרשת של הצל הקרוב (city-shadow), לא האריחים; משטחים שטוחים — רק מקבלים
+      m.castShadow = kind === 'walls';
+      m.userData.tcShadowSet = true;
+      root.add(m);
+      return m;
+    };
+    for (const c of out.cells) {
+      let q = shCells.get(c.k);
+      if (!q) shCells.set(c.k, (q = { parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity }));
+      q.parts.push(c.pos);
+      q.x0 = Math.min(q.x0, c.b[0]); q.x1 = Math.max(q.x1, c.b[1]); q.y0 = Math.min(q.y0, c.b[2]); q.y1 = Math.max(q.y1, c.b[3]); q.z0 = Math.min(q.z0, c.b[4]); q.z1 = Math.max(q.z1, c.b[5]);
     }
-    if (box.isEmpty()) box.set(new THREE.Vector3(), new THREE.Vector3());
-    return box;
-  }
-  // המשולשים [a, b) של W לתאי הצל (לפי המרכז), עם גבולות מדויקים לכל תא. שני מעברים: ספירה, ואז העתקה למערך
-  // בגודל המדויק (בלי מערכי JS ענקיים בזמן הטעינה)
-  function shadowCells(cells, W, a, b) {
-    const P = W.p;
-    const keyOf = (o) => Math.floor((P[o] + P[o + 3] + P[o + 6]) / 3 / SH_CELL) * 100000 + Math.floor((P[o + 2] + P[o + 5] + P[o + 8]) / 3 / SH_CELL);
-    const local = new Map();
-    for (let i = a; i < b; i += 3) { const k = keyOf(i * 3); local.set(k, (local.get(k) || 0) + 9); }
-    const at = new Map();
-    for (const [k, n] of local) {
-      let c = cells.get(k);
-      if (!c) cells.set(k, (c = { parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity }));
-      const arr = new Float32Array(n);
-      c.parts.push(arr);
-      at.set(k, { c, arr, n: 0 });
-    }
-    for (let i = a; i < b; i += 3) {
-      const o = i * 3;
-      const e = at.get(keyOf(o)), c = e.c;
-      for (let v = 0; v < 9; v += 3) {
-        const x = P[o + v], y = P[o + v + 1], z = P[o + v + 2];
-        e.arr[e.n++] = x; e.arr[e.n++] = y; e.arr[e.n++] = z;
-        if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x;
-        if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
-        if (z < c.z0) c.z0 = z; if (z > c.z1) c.z1 = z;
+    for (const s of out.sides) {
+      const t = pr[s.which];
+      t.lod = -1; t.wr = s.wr; t.gr = s.gr;
+      // הכדור החוסם — של האריח עצמו (לא של כל החוצץ)
+      if (s.wBox) {
+        tris += s.wr[1] / 3;
+        const m = mesh('walls', t.key, share(wAttr, s.wr[0], s.wr[1], s.wBox));
+        t.wBox = m.geometry.boundingBox;
+        m.userData.lodRange = t.wr;
+        t.meshes.push(m);
+        t.wm = m;
+        t.pz = s.pz;
+        t.pm = addPrez(m, t, share(wAttr, s.pz[0], s.pz[1], s.wBox));
       }
+      if (s.gBox) {
+        tris += s.gr[1] / 3;
+        const m = mesh('ground', t.key, share(gAttr, s.gr[0], s.gr[1], s.gBox));
+        t.gBox = m.geometry.boundingBox;
+        m.userData.lodRange = t.gr;
+        t.meshes.push(m);
+        t.gm = m;
+      }
+      setTileLod(t, 0);
+      if (t.wm || t.gm) tileList.push(t);
     }
+    if (out.pair) {
+      const p = out.pair, pair = { A: pr.A, B: pr.B, wm: null, gm: null, on: false, lv: 2, r2: p.r2, r3: p.r3, g2: p.g2, g3: p.g3 };
+      const name = `${pr.A.key}-${pr.B.key}`;
+      if (pr.A.wm && pr.B.wm && p.wBox) { pair.wm = mesh('walls', name, share(wAttr, p.r2[0], p.r2[1], p.wBox)); pair.wm.visible = false; }
+      if (pr.A.gm && pr.B.gm && p.gBox) { pair.gm = mesh('ground', name, share(gAttr, p.g2[0], p.g2[1], p.gBox)); pair.gm.visible = false; }
+      if (pair.wm || pair.gm) { pairs.push(pair); pr.A.pair = pair; pr.B.pair = pair; }
+    }
+    return tris;
   }
 
   // ---------- הצל הקרוב של העיר ב-low (סבב 4) ----------
@@ -1032,6 +996,8 @@ export default function create() {
 
   // שכבת הפרטים: נבנית לתאים קרובים (בבדיקה — הכול בבת אחת), מוסתרת ברחוקים. סבב 4: ב-low תאים של 250 מ' (היו
   // אריחים של 500 מ' במרחק בציר הגדול — ארבעה אריחים של פרטים, ~110k משולשים בעיר העתיקה), מרחק אוקלידי למלבן
+  // focus — מקום שהמצלמה עומדת לקפוץ אליו (השוט הבא של סרט): הפרטים סביבו נבנים מראש, ומוצגים כשהיא שם
+  let focus = null;
   function updateDetail(cam, budgetMs) {
     const t0 = performance.now();
     const dl = dlists[dsize];
@@ -1040,9 +1006,11 @@ export default function create() {
       if (!t.jobs.length && !t.detail) continue;
       const ex = Math.max(0, Math.abs(cam.x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(cam.z - t.cz) - t.size / 2);
       const d = Math.sqrt(ex * ex + ez * ez);
-      const want = d < detailDist;
+      let dn = d;
+      if (focus) { const fx = Math.max(0, Math.abs(focus.x - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(focus.z - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz)); }
+      const want = dn < detailDist;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
-      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
+      if (!want && t.pg && dn > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
         if (performance.now() - t0 > budgetMs) continue;
         // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
@@ -1085,7 +1053,7 @@ export default function create() {
         t.detail.visible = d < detailDist * 1.15;
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
-        if (d > detailDist * 1.6 + t.size) {
+        if (dn > detailDist * 1.6 + t.size) {
           root.remove(t.detail);
           if (occl && t.oc) { occl.remove(t.oc); t.oc = null; }
           t.detail.geometry.dispose();
@@ -1146,9 +1114,11 @@ export default function create() {
       });
       mats = makeMaterials();
       const deckY = makeDeckFn(world, H);
+      startPacker();
       const T = [performance.now()];
       const mark = () => T.push(performance.now());
-      net = prepareRoads(world, { H, district: districtAt, deckY });
+      await breathe();
+      net = await sliced(prepareRoadsSteps(world, { H, district: districtAt, deckY }));
       mark();
       indexRoads();
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
@@ -1172,36 +1142,60 @@ export default function create() {
         mats, net,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
+        primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
         spots: [],
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
+      // (r4-load) הבנייה בחתיכות (shared/slice.js) — מסך הטעינה זז בין השלבים; אותו סדר ואותה תוצאה
+      await breathe();
+      // הלוגואים מתחילים להיטען ולהיצייר (ב-Worker) כבר עכשיו, במקביל לבנייה; השלטים עצמם — בסוף (paintSigns)
+      const logosP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js'])
+        .then(() => sliced(brands.wantLogos(new Set([...brands.shopMap().values()].map((r) => r.brand)), new Set(((world.props && world.props.billboards) || []).map(brands.brandForBillboard)))));
+      logosP.catch(() => {});
+      if (ctx.engine && ctx.engine.fresh) import('./airport/signs.js').then((m) => m.earlyAirportLogos()).catch(() => {});
       // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
       env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
-      const { signalHeads } = buildRoads(net, env);
+      const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       mark();
-      buildBridges(net, env);
+      await breathe();
+      await sliced(buildBridgesSteps(net, env));
+      await breathe();
       env.rail = buildRail(world, env);
+      await breathe();
       mark();
-      buildBuildings(world, env);
+      await sliced(buildBuildingsSteps(world, env));
+      await breathe();
       mark();
-      lm = buildLandmarks(world, env);
-      lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
+      lm = await sliced(buildLandmarksSteps(world, env));
+      await breathe();
+      lm = await sliced((await import('./airport/index.js')).withAirportSteps(lm, { world, env, ctx })); // שדה התעופה החי (סבב 3)
+      await breathe();
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
+      await breathe();
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
+      await breathe();
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
+      await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      await breathe();
       mark();
-      buildAreas(world, env);
-      buildBlocks(world, env);
+      await breathe();
+      await sliced(buildAreasSteps(world, env));
+      await sliced(buildBlocksSteps(world, env));
       mark();
+      await breathe();
       props = buildProps(world, net, signalHeads, env, mats);
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();
-      finishTiles();
+      await breathe();
+      const tilesP = packTiles(); // ברקע (Worker) — prewarm מחכה
+      tilesP.catch(() => {});
       makeShadowMesh();
       mark();
+      await breathe();
       buildBVH();
+      await breathe();
       mark();
       buildGraph();
       mark();
@@ -1227,15 +1221,19 @@ export default function create() {
       ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       stats.initMs = Math.round(performance.now() - t0);
-      ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
+      buildP = tilesP.then(() => ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`));
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
-      // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
-      brandsP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
-        if (props.signAtlas) props.signAtlas.refresh();
-        if (props.bbAtlas) props.bbAtlas.refresh();
-        if (lm && lm.onBrands) lm.onBrands();
-        if (props.signBoard) props.signBoard.release(env.renderer()); // כל התאים סופיים — הקנבס משתחרר אחרי ההעלאה
-      }).catch((e) => ctx.warn('המותגים לא נטענו', e && e.message));
+      // המותגים: כשהלוגואים והפוסטרים מוכנים (Worker) — השלטים מצוירים, תא אחרי תא, ועולים לכרטיס ברצועות (prewarm מחכה)
+      brandsP = logosP.catch((e) => ctx.warn('המותגים לא נטענו', e && e.message))
+        .then(() => brands.logosSettled())
+        .then(async () => {
+          if (lm && lm.onBrands) { lm.onBrands(); await breathe(); }
+          await sliced(props.paintSigns(), 20);
+          const gl = ctx.api('render').renderer();
+          for (const tex of [props.signTex(), ...env.primes]) if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
+          brands.releaseLogos();
+          if (props.signBoard) props.signBoard.release(gl); // r4-stall-gc: כל התאים סופיים והגיליון בכרטיס — הקנבס משתחרר
+        }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },
     // מסך הטעינה (core/systems.prewarmAll): קבצי המותגים, ולוגואי שדה התעופה כשמתחילים ליד הטרמינל — נטענים, מצוירים
@@ -1244,6 +1242,7 @@ export default function create() {
       if (fb) return null;
       const t0 = performance.now();
       const jobs = [];
+      if (buildP) await buildP; // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
       let timer = null;
@@ -1288,7 +1287,7 @@ export default function create() {
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
       let tm = M ? performance.now() : 0;
-      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 2.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
       if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
-import { buildNpc } from '../../player/npc/build.js';
+import { prebuildNpc, takeNpc } from '../../player/npc/pool.js';
 import { createNpcAnim } from '../../player/npc/anim.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
@@ -569,7 +569,7 @@ export function customerLook(kind, seed) {
 }
 export function customerMesh(kind, seed) {
   const look = customerLook(kind, seed);
-  const b = buildNpc(look, { lods: [0, 1] });
+  const b = takeNpc(look);
   const an = look.anim;
   const anim = createNpcAnim(b, { seed, posture: an.posture, energy: an.energy, gesture: an.gesture });
   const group = new THREE.Group();
@@ -948,6 +948,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     const front = { x: spot.x + fwdX(spot.h) * 1.45, z: spot.z + fwdZ(spot.h) * 1.45 };
     d = { door, spot, y, front, cust: null, phase: 'closed', t: 0, open: 0, talkT: 0, said: false, wall: !!wall, gone: false };
     run.doors.set(i, d);
+    try { prebuildNpc(customerLook(st.customer, st.seed)); } catch { /* ייבנה כשיופיע */ } // הלקוח מאחורי הדלת
     return d;
   }
   function ensureCustomer(run, i) {

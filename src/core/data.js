@@ -63,6 +63,13 @@ export function createData(base = './data/') {
     }
   }
 
+  // מכונה 46: מה שהעלייה צריכה — הבקשות יוצאות יחד מיד בהתחלה (כל מערכת ביקשה את שלה בתורה, אחת אחרי השנייה — ברשת אמיתית
+  // זה עשרות "הלוך־חזור"). json() של המערכת מקבלת את אותה הבטחה. קובץ שאיננו ברשימת הקבצים — מדלגים.
+  async function prefetch(paths) {
+    await ready();
+    for (const p of paths) if (manifest.has(p)) json(p);
+  }
+
   // base בלי סיומת, למשל 'world/world':
   // 1) world.json עם parts:[...] → נטען וממוזג; 2) world.json בלי parts — כמו שהוא; 3) רק world_0.json, world_1.json …
   async function parts(baseName) {
@@ -86,6 +93,7 @@ export function createData(base = './data/') {
   return {
     ready,
     json,
+    prefetch,
     text,
     parts,
     has: (path) => !!manifest && manifest.has(path),
