@@ -486,12 +486,12 @@ const dock_sneak = {
       st.k = 0; st.last = null; st.tr++; if (st.tr >= 3) { st.tr = 0; const n = COVERS[st.i]; E.api('player').teleport(n.x, n.z, -0.6); } // שלוש פעמים: עוברים למחסה הבא
       E.notify('גדעון כמעט ראה אותך. זוז רק כשהגב שלו אליך', { ms: 3500, now: true }); return null;
     }
-    if (D(p, COVERS[st.i]) < 1.7) { if (st.i === COVERS.length - 1) return 'done'; st.i++; sfx(E, 'click', 0.4); E.stepChanged(M); }
+    if (D(p, COVERS[st.i]) < 1.7) { if (st.i === COVERS.length - 1) { st.fin = true; return 'done'; } st.i++; sfx(E, 'click', 0.4); E.stepChanged(M); }
     return null;
   },
   target(M, s, st) { if (st.phase === 'go') return { ...ENTRY, radius: 3, label: 'המעבר אל הרציף' }; const c = COVERS[st.i]; return { x: c.x, z: c.z, radius: 1.3, label: c.label }; },
   objective: (M, s, st) => (st.phase === 'go' ? 'לך ברגל אל הרציף, בין הבניינים' : ['התגנב אל הסירה שעל העגלה', 'התגנב אל ערמת הארגזים', 'התגנב אל הארגזים הגדולים'][st.i] || s.objective),
-  exit(M, s, st, E) { showMeter('m17f', null); yoniAway(E, false); },
+  exit(M, s, st, E) { showMeter('m17f', null); if (!st.fin) yoniAway(E, false); }, // ממשיכים להאזנה — יוני עדיין מחכה ליד הרכב
 };
 
 // יוני מחכה ליד הרכב ולא נכנס להתגנבות; חוזר כשהיא נגמרת
