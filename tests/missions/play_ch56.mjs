@@ -32,17 +32,21 @@ window.__p = (() => {
   const set = (k, v) => { if (!!keys[k] !== !!v) { keys[k] = v; v ? I.hold(k) : I.release(k); } };
   const off = () => { for (const k in keys) set(k, false); };
   // ---- יומן דיבור ----
-  const V0 = { talk: 0, gap: 0, maxGap: 0, maxGapAt: '', lines: [], on: new Set(), seq: (T.events(1)[0] || { seq: 0 }).seq, marks: [] };
+  const V0 = { talk: 0, gap: 0, maxGap: 0, maxGapAt: '', lines: [], on: new Set(), seq: (T.events(1)[0] || { seq: 0 }).seq, marks: [], t: 0, mAcc: 0, msgs: -1, read: 0 };
   function audit(n) {
     const a = M.active();
     for (const e of T.events(120)) { if (e.seq <= V0.seq) continue; V0.seq = e.seq;
-      if (e.type === 'audio:voice-start') { V0.on.add(e.payload.id); V0.lines.push([Math.round(T.state === 0 ? 0 : a ? a.t : -1), a ? a.stepId : '', e.payload.lineId || '']); }
+      if (e.type === 'audio:voice-start') { V0.on.add(e.payload.id); V0.lines.push([Math.round(V0.t / 60), a ? a.stepId : '', e.payload.lineId || '']); }
       if (e.type === 'audio:voice-end') V0.on.delete(e.payload.id);
       if (e.type === 'mission:failed') V0.marks.push('נכשל:' + (e.payload.code || ''));
       if (e.type === 'mission:action') V0.marks.push(e.payload.action + ':' + e.payload.prop);
     }
     if (!a) return;
-    const talking = V0.on.size > 0;
+    V0.t += n;
+    // הודעת טקסט: 4 שניות קריאה — גם היא תוכן
+    if ((V0.mAcc += n) >= 30) { V0.mAcc = 0; const m = (T.state().ui || {}).messages || 0; if (m > V0.msgs && V0.msgs >= 0) { V0.read = 240; V0.lines.push([Math.round(V0.t / 60), a.stepId, 'הודעה']); } V0.msgs = m; }
+    if (V0.read > 0) V0.read -= n;
+    const talking = V0.on.size > 0 || V0.read > 0;
     if (talking) { V0.talk += n; V0.gap = 0; } else { V0.gap += n; if (V0.gap > V0.maxGap) { V0.maxGap = V0.gap; V0.maxGapAt = a.stepId + (a.phase ? '/' + a.phase : ''); } }
   }
   const step = (n) => { T.stepOnly(n); audit(n); };
@@ -124,7 +128,7 @@ const page = await browser.newPage({ viewport: SMALL, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + `?test&rstill&nosave&q=${opt('quality', 'low')}`);
+await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`);
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
 await page.addScriptTag({ content: BOT });
 const ev = (fn, a) => page.evaluate(fn, a);
@@ -166,17 +170,18 @@ async function between() {
   return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
 }
 async function play(id) {
+  // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
   let s = await st(), w = 0;
-  while (!s.avail.some((a) => a.id === id) && w < 9000) { await run(60); w += 60; s = await st(); if (!s.avail.some((a) => a.id === id) && w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); } }
-  const av = s.avail.find((a) => a.id === id);
-  if (!av) { ok(`${id}: זמינה`, false); return false; }
-  if (av.x != null && Math.hypot(av.x - s.p.x, av.z - s.p.z) > 24) {
-    log(`נסיעה לנקודת ההתחלה (${Math.round(Math.hypot(av.x - s.p.x, av.z - s.p.z))} מ')`);
-    await ev(([x, z]) => { const P = window.__TC3D.api('player'); P.teleport(x + 6, z, 0); window.__p.run(20); }, [av.x, av.z]);
+  const step0 = STEP0 && id === FROM;
+  while (!(s.a && s.a.id === id) && w < 9000) {
+    await run(60); w += 60; s = await st();
+    if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev(() => window.__TC3D.api('missions').abort()); continue; }
+    if (step0 && s.avail.some((a) => a.id === id)) break;
+    if (w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); else if (w >= 600) await tap('mission'); }
   }
-  await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; });
-  if (STEP0 && id === FROM) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, from: k }), [id, STEP0]);
-  else await tap('mission');
+  if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
+  await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; v.t = 0; });
+  if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
   let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
@@ -237,8 +242,9 @@ async function play(id) {
   s = await st();
   const secs = Math.round((s.tick - t0) / 60);
   const done = await ev((id) => window.__TC3D.api('missions').isDone(id), id);
-  const v = await ev(() => { const v = window.__p.V0; return { talk: v.talk, maxGap: v.maxGap, at: v.maxGapAt, lines: v.lines.length, marks: v.marks }; });
+  const v = await ev(() => { const v = window.__p.V0; return { talk: v.talk, maxGap: v.maxGap, at: v.maxGapAt, lines: v.lines.length, list: v.lines, marks: v.marks }; });
   await run(60 * 6); await shot(`${id}_done`);
+  log('תוכן: ' + v.list.map((l) => l[0] + 'ש ' + l[2]).join(' · '));
   ok(`${id}: הושלמה`, done, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} · דיבור ${Math.round((v.talk / 60 / Math.max(1, secs)) * 100)}% · שתיקה ארוכה ${Math.round(v.maxGap / 60)}ש ב-${v.at} · שורות ${v.lines} · חילוצים ${tele} · כישלונות ${fails}`);
   log('פעולות: ' + v.marks.join(' '));
   log('זמנים: ' + rows.map(([k, t]) => k.replace(/\|+$/, '') + '=' + t).join(' · '));
