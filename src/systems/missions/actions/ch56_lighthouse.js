@@ -20,35 +20,43 @@ const TAU = Math.PI * 2;
 
 // ---------- אפייה: כל התפאורה ברשת אחת, צבע לכל קודקוד כולל אור הפנסים ----------
 const LIGHTS = [{ x: -2.7, y: 2.5, z: 1.5, k: 1.0 }, { x: 0.9, y: 1.35, z: 4.2, k: 0.75 }];
+// mesh(חומר) — נאפה מיד · mesh(חומר, later) — רשת ריקה, והאפייה נכנסת לתור later (פונקציות, אחת לצעד), ~150 גופים בצעד, בלי עצירה
+const FLAT = new WeakMap(); // גאומטריה → בלי אינדקס (המערכים לקריאה בלבד)
+const flatOf = (geo) => { let f = FLAT.get(geo); if (!f) { const g = geo.index ? geo.toNonIndexed() : geo; f = { p: g.attributes.position.array, n: g.attributes.normal.array }; FLAT.set(geo, f); } return f; };
 export function baker(lights = LIGHTS, amb = 0.1) {
-  const list = [], n = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
-  return {
-    add(geo, color, m, o = {}) {
-      let g = geo.index ? geo.toNonIndexed() : geo.clone();
-      if (m) g.applyMatrix4(m);
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-      const P = g.attributes.position, N = g.attributes.normal, C = new Float32Array(P.count * 3);
-      c.set(color);
-      const glow = o.glow || 0;
-      for (let i = 0; i < P.count; i++) {
-        p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i);
-        let l = amb + 0.04 * n.y;
-        for (const L of lights) {
-          const dx = L.x - p.x, dy = L.y - p.y, dz = L.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 0.01;
-          l += (L.k * (0.25 + 0.75 * Math.max(0, (n.x * dx + n.y * dy + n.z * dz) / d))) / (0.62 + d * d * 0.27);
+  const jobs = [], c = new THREE.Color(), nm = new THREE.Matrix3(), ID = new THREE.Matrix4();
+  let verts = 0;
+  // לקודקודים של כל הגופים מ-i0 עד i1: מיקום, כיוון, וצבע כפול האור של המנורות
+  function fill(P, N, C, i0, i1, at) {
+    for (let j = i0; j < i1; j++) {
+      const { f, r, g, b, m, flat, glow } = jobs[j], e = (m || ID).elements, q = nm.getNormalMatrix(m || ID).elements;
+      for (let i = 0; i < f.p.length; i += 3, at += 3) {
+        const a = f.p[i], d = f.p[i + 1], h = f.p[i + 2], u = f.n[i], v = f.n[i + 1], w = f.n[i + 2];
+        const x = e[0] * a + e[4] * d + e[8] * h + e[12], y = e[1] * a + e[5] * d + e[9] * h + e[13], z = e[2] * a + e[6] * d + e[10] * h + e[14];
+        let nx = q[0] * u + q[3] * v + q[6] * w, ny = q[1] * u + q[4] * v + q[7] * w, nz = q[2] * u + q[5] * v + q[8] * w;
+        const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L;
+        P[at] = x; P[at + 1] = y; P[at + 2] = z; N[at] = nx; N[at + 1] = ny; N[at + 2] = nz;
+        if (glow) { C[at] = r * glow; C[at + 1] = g * glow; C[at + 2] = b * glow; continue; }
+        let l = 0.6;
+        if (!flat) {
+          l = amb + 0.04 * ny;
+          for (const o of lights) { const dx = o.x - x, dy = o.y - y, dz = o.z - z, dd = Math.sqrt(dx * dx + dy * dy + dz * dz) + 0.01; l += (o.k * (0.25 + 0.75 * Math.max(0, (nx * dx + ny * dy + nz * dz) / dd))) / (0.62 + dd * dd * 0.27); }
+          l = Math.min(1.25, l);
         }
-        l = o.flat ? 0.6 : Math.min(1.25, l);
-        const w = glow || l;
-        C[i * 3] = c.r * w * (glow ? 1 : 1.06); C[i * 3 + 1] = c.g * w * (glow ? 1 : 0.92); C[i * 3 + 2] = c.b * w * (glow ? 1 : 0.72);
+        C[at] = r * l * 1.06; C[at + 1] = g * l * 0.92; C[at + 2] = b * l * 0.72;
       }
-      g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-      list.push(g);
-    },
-    mesh(material) {
-      const g = mergeGeometries(list, false);
-      for (const x of list) x.dispose();
-      const m = new THREE.Mesh(g, material);
+    }
+    return at;
+  }
+  return {
+    add(geo, color, m, o = {}) { const f = flatOf(geo); c.set(color); jobs.push({ f, r: c.r, g: c.g, b: c.b, m: m || null, flat: !!o.flat, glow: o.glow || 0 }); verts += f.p.length; },
+    mesh(material, later) {
+      const geo = new THREE.BufferGeometry(), P = new Float32Array(verts), N = new Float32Array(verts), C = new Float32Array(verts), m = new THREE.Mesh(geo, material);
       m.userData.free = true; m.castShadow = false; m.receiveShadow = false;
+      const end = () => { geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.computeBoundingSphere(); m.visible = true; jobs.length = 0; };
+      if (!later) { fill(P, N, C, 0, jobs.length, 0); end(); return m; }
+      let i = 0, at = 0; m.visible = false;
+      later.push(() => { const j = Math.min(jobs.length, i + 150); at = fill(P, N, C, i, j, at); i = j; if (i < jobs.length) return true; end(); return false; });
       return m;
     },
   };
@@ -64,7 +72,7 @@ export function quad(a, b, c, d) {
 
 // ---------- "חציבה": חדר בתוך בניין אטום, או רהיט שאי אפשר לעבור דרכו ----------
 // c: { x, z, r (רדיוס ההשפעה), skip(box) → להתעלם מקופסה של city, boxes: [{minX,maxX,minZ,maxZ,h}], floor(x,z) → גובה או null }. מחזיר ביטול.
-// העטיפה — על החזית של ctx.api('city') (collidersNear, heightOnRoad), פעם אחת לכל החציבות; כשאין אף אחת — מוחזר המקור.
+// העטיפה — על החזית של ctx.api('city') (collidersNear, heightOnRoad, standLift), פעם אחת לכל החציבות; כשאין אף אחת — מוחזר המקור.
 const CARVES = [];
 let HOOK = null;
 const near2 = [];
@@ -73,7 +81,9 @@ export function carve(E, c) {
   if (!HOOK) {
     const C = E.api('city');
     void C.collidersNear(c.x, c.z, 1); void C.heightOnRoad(c.x, c.z);
-    const oNear = C.collidersNear, oH = C.heightOnRoad;
+    if (C.standLift) void C.standLift(c.x, c.z);
+    const oNear = C.collidersNear, oH = C.heightOnRoad, oLift = C.standLift;
+    const floorAt = (x, z) => { for (const q of CARVES) if (q.floor && Math.abs(x - q.x) < q.r && Math.abs(z - q.z) < q.r) { const y = q.floor(x, z); if (y != null) return y; } return null; };
     const nNear = function (x, z, r = 10, only) {
       const l = oNear.call(C, x, z, r, only);
       if (only === 'rail') return l;
@@ -86,17 +96,19 @@ export function carve(E, c) {
       return near2;
     };
     const nH = function (x, z) {
-      for (const q of CARVES) if (q.floor && Math.abs(x - q.x) < q.r && Math.abs(z - q.z) < q.r) { const y = q.floor(x, z); if (y != null) return y; }
-      return oH.call(C, x, z);
+      const y = floorAt(x, z);
+      return y != null ? y : oH.call(C, x, z);
     };
-    C.collidersNear = nNear; C.heightOnRoad = nH;
-    HOOK = () => { if (C.collidersNear === nNear) C.collidersNear = oNear; if (C.heightOnRoad === nH) C.heightOnRoad = oH; HOOK = null; };
+    const nLift = function (x, z) { return floorAt(x, z) != null ? 0 : (oLift && oLift.call(C, x, z)) || 0; }; // הרצפה של החדר היא כבר הגובה שרואים
+    C.collidersNear = nNear; C.heightOnRoad = nH; C.standLift = nLift;
+    HOOK = () => { if (C.collidersNear === nNear) C.collidersNear = oNear; if (C.heightOnRoad === nH) C.heightOnRoad = oH; if (C.standLift === nLift) C.standLift = oLift; HOOK = null; };
   }
   return () => { const i = CARVES.indexOf(c); if (i >= 0) CARVES.splice(i, 1); if (!CARVES.length && HOOK) HOOK(); };
 }
 
 // ---------- תפאורה שנשארת בין שלבים ----------
-// persist(key, k, make): make(k) → { at:{x,z}, far, destroy(), tick?(dt) }. הבמה הבאה עם אותו key מקבלת את אותו עצם; כשאין במה — נמחק כשהשחקן מתרחק
+// later: [פונקציות] — בנייה בפריסה: אחת בכל צעד; פונקציה שמחזירה true נקראת שוב. ready(k, o, f) — f כשהכול בנוי
+// persist(key, k, make): make(k) → { at:{x,z}, far, destroy(), tick?(dt), later? }. הבמה הבאה עם אותו key מקבלת את אותו עצם; כשאין במה — נמחק כשהשחקן מתרחק
 const KEPT = new Map();
 export function persist(key, k, make) {
   let o = KEPT.get(key);
@@ -108,13 +120,17 @@ export function persist(key, k, make) {
       if (o.tick) o.tick(dt);
       o.idle = o.owner ? 0 : (o.idle || 0) + dt;
       const p = E.pos();
-      if (o.idle > 1.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) > o.far) { removeFx(fxo); KEPT.delete(key); o.destroy(); }
+      if (o.idle > 1.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) > o.far) { removeFx(fxo); KEPT.delete(key); if (o.later) o.later.length = 0; o.destroy(); }
     } });
   }
   o.owner = k;
+  if (o.later && o.later.length) k.onTick(() => { const f = o.owner === k && o.later[0]; if (f && f() !== true) o.later.shift(); });
   k.onDispose(() => { if (o.owner === k) { o.owner = null; if (o.release) o.release(); } });
   return o;
 }
+
+export const built = (o) => !o.later || !o.later.length;
+export function ready(k, o, f) { if (built(o)) { f(); return; } let done = false; k.onTick(() => { if (!done && built(o)) { done = true; f(); } }); }
 
 // דלת בקיר אטום: משקוף אבן, פתח חשוך עם אור חם, ודלת עץ. במרחב המקומי: מרכז הסף ב-(0,0,0), החוצה = +X. מחזיר את הכנף (rotation.y: 0 סגורה)
 export function doorSet(parent, own, stone = '#8f8371') {
@@ -237,7 +253,7 @@ function build(k) {
     B.add(cy, '#7a5a22', M4(x, y - 0.13, z, 0, 0, 0, 0.09, 0.08, 0.09)); B.add(cy, '#7a5a22', M4(x, y + 0.14, z, 0, 0, 0, 0.07, 0.05, 0.07));
     if (hang) B.add(cy, iron, M4(x, (y + 0.16 + H) / 2, z, 0, 0, 0, 0.008, H - y - 0.16, 0.008));
   }
-  const room = B.mesh(matl);
+  const later = [], room = B.mesh(matl, later);
   root.add(room);
 
   const add = (geo, color, m, o) => { const b = baker(); for (const x of Array.isArray(geo) ? geo : [[geo, color, m, o]]) b.add(...x); const q = b.mesh(matl); root.add(q); return q; };
@@ -313,21 +329,22 @@ function build(k) {
   const setAng = (a) => { ang = a; main.rotation.z = a; g2.rotation.z = -a * 2.6; g3.rotation.z = -a * 3.58; };
   const L = {
     A, F, root,
-    inside(p) { const q = p || E.pos(); return Math.hypot(q.x - TOWER.x, q.z - TOWER.z) < 6.0; },
-    way(label = 'הדלת') { return L.inside() ? null : near1(E.pos()) ? { ...A.door, radius: 1.2, label } : { ...A.outside, radius: 1.4, label }; },
-    wayOut(label = 'החוצה') { const p = E.pos(); if (!L.inside() && (p.x > TOWER.x + 8.3 || Math.hypot(p.x - TOWER.x, p.z - TOWER.z) > 9.5)) return null; return p.x < A.door.x - 0.4 || Math.abs(p.z - TOWER.z) > 0.6 ? (Math.hypot(p.x - A.door.x, p.z - A.door.z) > 0.9 ? { ...A.door, radius: 1, label } : { ...A.outside, radius: 1.4, label }) : { ...A.outside, radius: 1.4, label }; },
+    // "בפנים" כולל את הסף (פתח הדלת)
+    inside(p) { const q = p || E.pos(), x = q.x - TOWER.x, z = q.z - TOWER.z; return Math.hypot(x, z) < 6.0 || (x > 0 && x < 7.7 && Math.abs(z) < 1); },
+    way(label = 'הדלת') { return L.inside() ? null : near1(E.pos()) ? { ...A.door, radius: 0.9, label } : { ...A.outside, radius: 1.4, label }; },
+    wayOut(label = 'החוצה') { const p = E.pos(); if (p.x > TOWER.x + 8.3 || Math.hypot(p.x - TOWER.x, p.z - TOWER.z) > 9.5) return null; return p.x < A.door.x + 0.5 && (p.x < A.door.x - 0.4 || Math.abs(p.z - TOWER.z) > 0.6) ? (Math.hypot(p.x - A.door.x, p.z - A.door.z) > 0.9 ? { ...A.door, radius: 1, label } : { ...A.outside, radius: 1.4, label }) : { ...A.outside, radius: 1.4, label }; },
     gear(on) { main.visible = on !== false; }, spin(s) { speed = s || 0; }, angle(a) { speed = 0; setAng(a); }, angleNow: () => ang,
     cell(q) { lid.rotation.y = q * 1.95; }, lever(q) { levA.rotation.x = -0.6 + 1.2 * q; },
     lamp(on) { lampOn = on !== false; flames.visible = lampOn; matl.color.setScalar(lampOn ? 1 : 0.42); },
     headlights(q) { beam.visible = q > 0.01; beamM.opacity = 0.13 * q; }, prints(on) { prints.visible = on !== false; },
     wind(q) { wind = q; }, shot: (n) => ({ ...SHOTS[n] }),
   };
-  // נקודה בקו הדלת, קרוב אליה — אפשר ללכת ישר פנימה
-  const near1 = (p) => p.x < TOWER.x + 10.6 && p.x > TOWER.x && Math.abs(p.z - TOWER.z) < 0.7;
+  // ליד הדלת (עד 1.9 מ' מנקודת הכניסה, או כבר בינה לבין הסף) — אפשר ללכת ישר פנימה
+  const near1 = (p) => Math.hypot(p.x - A.outside.x, p.z - A.outside.z) < 1.9 || (p.x < A.outside.x && p.x > TOWER.x + 7 && Math.abs(p.z - TOWER.z) < 1.3);
   const rmin = E.api('render');
   let dry = null;
   Object.assign(L, {
-    at: { x: TOWER.x, z: TOWER.z }, far: 8.5, release() { speed = 0; },
+    later, at: { x: TOWER.x, z: TOWER.z }, far: 8.5, release() { speed = 0; },
     tick(dt) {
       t += dt;
       if (speed) setAng(ang + speed * dt);

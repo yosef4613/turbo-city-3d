@@ -7,9 +7,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { groundY, clamp } from '../jobs/fx.js';
 import { createCrowd, rand, dist, headingOf } from './ch56_kit.js';
 import { createFireworks } from './ch56_fireworks.js';
+import { prepareChoir, dropChoir, beatAt } from './ch56_choir_sound.js';
 
 export const SQ = {
-  x: 1926.5, z: 1719, h: Math.PI / 2, y: 6, W: 16, D: 9, H: 1.1, // הבמה: מרכז, כיוון (אל הקהל), רוחב, עומק, גובה
+  x: 1926.5, z: 1719, h: Math.PI / 2, y: 6.13, W: 16, D: 9, H: 1.1, // הבמה: מרכז, כיוון (אל הקהל), רוחב, עומק, גובה
   cx: 1961, cz: 1720.6, // מרכז הכיכר (המזרקה)
   p: (r, f, y = 0) => ({ x: 1926.5 + f, y: SQ.y + y, z: 1719 + r, h: Math.PI / 2 }),
 };
@@ -205,7 +206,7 @@ function make(E) {
     root.add(L.mesh(litM, 'fest-lights'));
     yield;
     // כתמי אור חמים על הריצוף (רק בערב)
-    { const pos = [], col = []; const disc = (x, z, rr, c) => { for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, b = ((i + 1) / 20) * TAU; pos.push(x, Y + 0.15, z, x + Math.cos(b) * rr, Y + 0.15, z + Math.sin(b) * rr, x + Math.cos(a) * rr, Y + 0.15, z + Math.sin(a) * rr); col.push(...c, 0, 0, 0, 0, 0, 0); } };
+    { const pos = [], col = []; const disc = (x, z, rr, c) => { for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, b = ((i + 1) / 20) * TAU; pos.push(x, Y + 0.03, z, x + Math.cos(b) * rr, Y + 0.03, z + Math.sin(b) * rr, x + Math.cos(a) * rr, Y + 0.03, z + Math.sin(a) * rr); col.push(...c, 0, 0, 0, 0, 0, 0); } };
       const W = [0.36, 0.23, 0.115], W2 = [0.24, 0.16, 0.085];
       disc(1938, 1719, 14, [0.5, 0.35, 0.19]); disc(1935, 1708, 9, W2); disc(1935, 1730, 9, W2);
       for (const [x, z] of [[1943, 1697], [1960, 1697], [1976, 1697], [1991, 1697], [1953, 1743], [1965, 1743], [1977, 1743], [1991, 1743]]) disc(x, z, 13, W);
@@ -272,16 +273,19 @@ function make(E) {
     f.fw = createFireworks(E, { max: E.quality() === 'low' ? 5200 : 8000 });
     f.fw.warm();
     f.people = true;
+    try { if (E.api('audio').placeBuffer) prepareChoir(); } catch { /* */ } // הקולות מתרנדרים ברקע, דקות לפני השיר
     // המיית הקהל: שני מקורות קול בכיכר
     try { const A = E.api('audio'); for (const [x, z] of [[1942, 1712], [1966, 1734]]) { const h = A.play('crowd', { loop: true, x, y: Y + 1.6, z, volume: 0.55 }); if (h) f.sounds.push(h); } } catch { /* */ }
   }
 
   Object.assign(f, {
     startBuild() { if (!f.job && !f.ready) f.job = build(); },
-    startPeople() { if (!f.job && f.ready && !f.crowd) f.job = fill(); },
+    // הולכי הרגל של העיר לא מכירים את הבמה וחוצים אותה: בערב הפתיחה כולם כבר בכיכר, אז בסביבה אין עוברי אורח
+    walkers(on) { try { const P = E.api('peds'); if (!on && f.dens == null) { f.dens = P.density(); P.setDensity(0); } else if (on && f.dens != null) { P.setDensity(f.dens); f.dens = null; } } catch { /* */ } },
+    startPeople() { if (!f.job && f.ready && !f.crowd) { f.job = fill(); f.walkers(false); } },
     // בלי פרוסות — כששלב מתחיל ישר כאן (טעינה, "נסה שוב") וצריך את הכיכר עכשיו
     cheer(v, sec = 3) { f.cheerTo = v; f.cheerT = sec; },
-    sing(on) { f.singing = !!on; },
+    sing(on) { if (on && !f.singing) f.songT = f.t; f.singing = !!on; },
     // דמויות הסיפור בכיכר
     npc(id, at, state) { const N = E.api('npc'); if (!N || !N.spawn) return; N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h || 0, state }); f.npcs.add(id); },
     // דמות אחת בכל כמה צעדים (בניית דמות — כ-20 מ"ש)
@@ -291,7 +295,7 @@ function make(E) {
       if (Q) f.npc(...Q); else f.cast = true;
     },
     castDown() { f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
-    peopleDown() { f.castDown(); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; },
+    peopleDown() { f.castDown(); f.walkers(true); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; dropChoir(); },
     step(dt, pos) {
       f.t += dt;
       if (f.job) { const t0 = performance.now(), r = f.job.next(), ms = performance.now() - t0; f.steps = (f.steps || 0) + 1; if (ms > (f.worst || [0])[0]) f.worst = [Math.round(ms * 10) / 10, f.steps, f.ready]; if (r.done) f.job = null; }
@@ -303,7 +307,9 @@ function make(E) {
         dodge(dt, pos);
         for (const q of f.riders) { const h = q.d.h; q.c.x = q.d.x + Math.sin(h) * -0.06; q.c.z = q.d.z + Math.cos(h) * 0.06; q.c.h = h; q.d.pose = q.d.pose === 2 ? 0 : q.d.pose; }
         const k = f.singing ? 1 : 0.18;
-        for (const c of f.choir) { const s = Math.sin(f.t * 2.3 + c.ph * 0.25); c.a.z = c.z + s * 0.055 * k; c.a.yaw = s * 0.16 * k; c.a.pose = 0; c.a.hop = 0; }
+        for (const c of f.choir) { const b = f.singing ? beatAt(f.t - f.songT) : f.t * 0.7, s = Math.sin(b * Math.PI * 0.5 + c.ph * 0.18); // מצד לצד — ארבע פעימות
+          c.a.z = c.z + s * 0.055 * k; c.a.yaw = s * 0.16 * k; c.a.pose = 0;
+          c.a.hop = f.singing ? 0.014 * Math.max(0, Math.cos(b * Math.PI * 2)) : 0; } // נשימה קטנה על כל פעימה
       }
       if (f.fw) f.fw.tick(dt);
     },

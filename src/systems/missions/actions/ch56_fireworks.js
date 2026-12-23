@@ -137,7 +137,7 @@ export function createFireworks(kOrE, o = {}) {
 
   const fw = {
     mesh, flash: 0,
-    get busy() { return shells.length > 0 || shows.some((s) => !s.done); }, get count() { return n; }, get booms() { return booms; },
+    get busy() { return shells.length > 0 || shows.some((s) => !s.done); }, get count() { return n; }, get booms() { return booms; }, get live() { let c = 0; for (const s of shells) if (s.burst) c++; return c; },
     warm() { try { const r = R.renderer(); if (r && r.compileAsync) r.compileAsync(mesh, R.camera(), R.scene()).catch(() => {}); } catch { /* */ } return fw; },
     launch(q) {
       if (dead) return null;

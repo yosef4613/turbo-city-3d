@@ -875,7 +875,7 @@ export function createEngine(ctx, story, acts) {
     if (M.def.roadblock && !M.roadblocked) { M.roadblocked = true; roadblock(M, M.def.roadblock); }
     const req = requirement(s);
     // CH1-10: שלב שדורש רכב — שורות הנסיעה מתחילות רק אחרי שנכנסים לרכב (tickMission)
-    if (s.say && s.type !== 'wait_time') { if (req && (req.vehicle || req.role || req.boat) && gate()) M.st._pendSay = true; else say(M, s.say); }
+    if (s.say && s.type !== 'wait_time' && !M.st.noSay) { if (req && (req.vehicle || req.role || req.boat) && gate()) M.st._pendSay = true; else say(M, s.say); }
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
       const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
@@ -1584,6 +1584,7 @@ export function createEngine(ctx, story, acts) {
     policeSync = true;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    comms.clear();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();

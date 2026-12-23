@@ -83,7 +83,6 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
         if (m && m.chair) { go(m.chair.x, m.chair.z); person('menashe', { ...m.chair, state: 'sit' }, null); const c = m.cam; move(c, { ...c, fov: (c.fov || 44) * 0.86 }, 8); aimRay(m.chair, m.chair.y + 40); return; }
         const o = { x: 210.6, z: 2048.7, h: -Math.PI / 2 }; // ברחבה הפנויה, הקהל מאחוריו
         go(cliff.x, cliff.z, -Math.PI / 2);
-        for (const id of ['gideon', 'mayor', 'alon', 'shuki', 'yoni', 'shabtai']) k.gone(id);
         person('menashe', o, lamp);
         move(at(o, 1.3, 2.4, 1.35, -0.3, 0, 1.5, 44), at(o, 0.8, 1.7, 1.45, -0.18, 0, 1.55, 40), 7);
       },
@@ -133,6 +132,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
       if (ended) return;
       i = Math.min(i + 1, SHOTS.length - 1); t = 0; said = spoke = false;
       glow.style.opacity = i ? '0.85' : '0';
+      if (i > 0) { for (const id of ['gideon', 'mayor', 'alon', 'shuki', 'yoni', 'shabtai']) k.gone(id); L.root.visible = false; } // עזבנו את הצוק: לא מציירים מה שלא רואים
       if (i > 1) k.gone('menashe');
       for (const [n, id] of [[3, 'shmuel'], [4, 'nahum'], [5, 'yaakov'], [6, 'zeev']]) if (n !== i) k.gone(id);
       if (i === 2) menasheOff();
@@ -181,7 +181,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
       if (show) show.stop();
       veil.remove(); glow.remove();
       if (music) { try { A.stopMusic('m30-finale'); } catch { /* */ } }
-      menasheOff();
+      menasheOff(); L.root.visible = true;
       P.puppet(null); P.setHidden(false);
       U.fade(true, 0);
       P.teleport(246, 2051.3, -Math.PI / 2); // על הדרך, כשהמגדלור הדולק כולו מולו
