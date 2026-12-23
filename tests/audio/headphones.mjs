@@ -65,7 +65,7 @@ const radioApp = async () => {
 /* שעון הנגן, כל 40 מ"ש — והבדיקה: רציף (לא חוזר ולא עומד), באותו קצב כמו השעון האמיתי, ובאותה טעינה */
 const rec = (kind) => ev((kind) => {
   const T = window.__TC3D, sys = () => T.state().audio; window.__rec = [];
-  const read = { stream: () => { const s = sys().stream; return [s.time, s.plays, s.audible && !s.paused]; }, yt: () => { const c = sys().choir || {}; return [0, c.id + '/' + c.played, !!c.playing && c.driving]; },
+  const read = { stream: () => { const s = sys().stream; return [s.time, s.plays, s.audible && !s.paused]; }, yt: () => { const c = sys().choir || {}; return [c.time || 0, c.id + '/' + c.played, !!c.playing && c.driving]; },
     pod: () => { const k = sys().kt, p = k.pos || {}; return [(+p.i || 0) * 1000 + (+p.t || 0), k.cur ? k.cur.id : null, k.phase !== 'idle']; } }[kind];
   clearInterval(window.__recT); window.__recT = setInterval(() => { const r = read(); window.__rec.push([performance.now() / 1000, ...r]); }, 40);
 }, kind);
@@ -78,7 +78,7 @@ const got = async (kind) => {
     if (!a[i][3]) hush++;
   }
   const wall = a[a.length - 1][0] - a[0][0], ran = a[a.length - 1][1] - a[0][1];
-  return { good: a.length > 5 && ids.size === 1 && !back && !hush && (kind === 'yt' || still < 0.6), ids: [...ids], back, hush, still: +still.toFixed(2), wall: +wall.toFixed(1), ran: +ran.toFixed(1), n: a.length };
+  return { good: a.length > 5 && ids.size === 1 && !back && !hush && still < 0.6 && Math.abs(ran - wall) < 0.6, ids: [...ids], back, hush, still: +still.toFixed(2), wall: +wall.toFixed(1), ran: +ran.toFixed(1), n: a.length };
 };
 /* E אמיתי: החוצה ופנימה */
 const exitCar = async () => { await key('KeyE'); return until(() => window.__TC3D.state().player.state !== 'exit' && window.__TC3D.api('player').mode() === 'foot', null, 25000); };
@@ -155,6 +155,9 @@ try {
       const mall = await ev(async () => { const m = window.__TC3D.api('city').mall(); await m.enter(); return m.inside(); }); await wait(1500); const inM = await live(), pm = await ev(() => window.__TC3D.state().player.phones);
       await ev(() => window.__TC3D.api('city').mall().exit()); await wait(600);
       ok('בתוך הקניון — מתנגן, והאוזניות על הראש', mall && inM && pm);
+      const home = await ev(async () => { const H = window.__TC3D.api('home'); await H.enter(); return true; }); const hin = await until(() => window.__TC3D.api('home').inside(), null, 15000); await wait(700); const inH = await live(), ph = await ev(() => window.__TC3D.state().player.phones);
+      await ev(() => { try { window.__TC3D.api('home').exit(); } catch (e) { /* */ } }); await wait(600);
+      ok('בתוך הבית — מתנגן, והאוזניות על הראש', home && hin && inH && ph, { hin, inH, ph });
       const cab = await ev(() => { const T = window.__TC3D, P = T.api('player'), C = T.api('city').cablecar(), s = C.platform('bottom', 12, 6.3); P.teleport(s.x, s.z, 0); for (let i = 0; i < 400; i++) { if (C.board('bottom')) return true; C.advance(0.5); } return false; });
       const rd = await until(() => window.__TC3D.api('city').cablecar().state().mode === 'riding', null, 20000), inC = await live(); await ev(() => window.__TC3D.api('city').cablecar().abort());
       ok('ברכבל — מתנגן', cab && rd && inC, { cab, rd, inC });
