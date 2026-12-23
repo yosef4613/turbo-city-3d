@@ -39,8 +39,8 @@ const PAL = {
   blueGrey: ['#DCE4E2', '#D0DCDC', '#E3E8E3', '#C9D7D8'],
   jerusalem: ['#DFC797', '#D8BE8A', '#E6D0A2', '#DCC28C'],
   // r4-gfx-buildings: לבנים, וטיח בגוונים עמוקים יותר — שכנים לא באותו לבן־קרם
-  brick: ['#9A5440', '#A8654A', '#8A4A3A', '#B07A58'],
-  brickSand: ['#C2A077', '#B8946A', '#CBB08C'],
+  brick: ['#AE5A42', '#B96A4A', '#A04E3A', '#C07E58'],
+  brickSand: ['#D2A872', '#C99A66', '#D9B586'],
   clay: ['#C98F6B', '#BE8260', '#D2A27A', '#C4785A'],
   sage: ['#A9B08F', '#B5BA9E', '#9CA585'],
   dusty: ['#93A7B2', '#A5B5BC', '#8799A6'],
@@ -439,7 +439,7 @@ function roofGear(g, gf, ring, y, id, big) {
     box([g], -sd * R * 0.42, R * 0.28, R * 0.7, R * 0.26, 1.8, dk, LV);
   } else {                  // שני מגדלי קירור עגולים ליד חדר נמוך
     box(both, 0, R * 0.3, R * 0.9, R * 0.45, 3.2, grey, LV);
-    for (const u of [-0.34, 0.34]) { const q = at(u * R, -R * 0.34); for (const G of both) G.cyl(q[0], y, q[1], Math.min(2.2, R * 0.24), Math.min(1.9, R * 0.21), 2.9, G === g ? 8 : 5, dk, LV, { topPar: PL }); }
+    for (const u of [-0.34, 0.34]) { const q = at(u * R, -R * 0.34); for (const G of both) G.cyl(q[0], y, q[1], Math.min(2.2, R * 0.24), Math.min(1.9, R * 0.21), 2.9, G === g ? 6 : 5, dk, LV, { topPar: PL }); }
   }
   if (big && h(5) < 0.6) {  // תורן דק עם נורה אדומה
     const q = at(R * 0.62 * (h(6) - 0.5), R * 0.2), mh = 6 + 8 * h(7);
@@ -693,8 +693,8 @@ function buildOne(b, env) {
       const dh = Math.min(16, 5 + 0.35 * edgeLen(ringTop[0], ringTop[1]));
       slantTop([g, gf], ringTop, top, dh, Math.floor(ROLL(b.id, 13) * 4) % 4, base, [kind, seed, st.flH, ex], st.bay, top - y0 - (gSeg[0] || 0), mixCol(base, [0.55, 0.57, 0.6], 0.6));
     } else {
-    // בתים פרטיים (1–2 קומות): מעקה פשוט גם מקרוב — הגג בגובה הקופינג (מהרחוב לא רואים את השקע; חוסך משולשים)
-    if (b.style === 'house' || b.style === 'farm') { parapetFar(g, ringTop, top, 0.9, base, roofCol, seed); roofY = top + 0.9; } else {
+    // בתים פרטיים (1–2 קומות): מעקה פשוט גם מקרוב — הגג בגובה הקופינג (מהרחוב לא רואים את השקע; חוסך משולשים). r4: גם בעיר העתיקה — מממן את המרפסות וציוד הגג
+    if (b.style === 'house' || b.style === 'farm' || b.style === 'stone' || nT > 4) { parapetFar(g, ringTop, top, 0.9, base, roofCol, seed); roofY = top + 0.9; } else {
       flatPoly(g, offsetRing(ringTop, -0.27), top, roofCol, [K.ROOF, seed, 3, 0]);
       const capCol = (b.style === 'fisher' || b.style === 'white') && hash1(b.id * 7 + 5) < 0.35 ? col(pick(['#3C7FA8', '#2F6E96', '#5C9BB8'], hash1(b.id))) : mixCol(base, [1, 1, 1], 0.15);
       parapet(g, ringTop, top, 0.9, base, capCol);
@@ -728,7 +728,7 @@ function buildOne(b, env) {
     roofTop = top + roofH;
   }
   if (st.crown) { towerCrown(g, ringTop, top, totalH, base, seed, b.id); towerCrown(gf, ringTop, top, totalH, base, seed, b.id, true); } else if (b.style === 'glass' || b.style === 'office') {
-    if (!A.slant || nT !== 4) roofGear(g, gf, ringTop, top, b.id, totalH > 45);
+    if (!A.slant || nT !== 4) roofGear(g, gf, ringTop, roofY, b.id, totalH > 45);
     // חלק מהמשרדים: פס אור בראש הבניין (נדלק בלילה — נראה מהגבעות)
     if (hash1(b.id * 89 + 3) < 0.26 && !A.slant) crownBand(g, gf, ringTop, top - 1.5, b.id);
   }
@@ -968,8 +968,8 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
     }
     y = yTop;
   }
-  flatPoly(g, shaft, top, col('#8f8b84'), [K.ROOF, seed, 3, 0]);
-  parapet(g, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
+  // ראש מגדל בגובה 80+ מ' — מעקה פשוט גם מקרוב (הפנים שלו לא נראים מהרחוב)
+  parapetFar(g, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#8f8b84'), seed);
   parapetFar(gf, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#8f8b84'), seed);
   towerCrown(g, shaft, top, totalH, base, seed, b.id);
   towerCrown(gf, shaft, top, totalH, base, seed, b.id, true);
@@ -988,11 +988,7 @@ function towerCrown(g, ring, top, totalH, base, seed, id, far = false) {
     wall(g, a, c, top + 0.9, top + 0.9 + h1, 0, h1, Math.max(1, Math.round(edgeLen(a, c) / 1.6)), glassCol, [K.CURTAIN, seed + 3, 3.7, 0]);
   }
   const t2 = top + 0.9 + h1;
-  if (far) parapetFar(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#9a9a96'), seed);
-  else {
-    flatPoly(g, inner, t2, col('#9a9a96'), [K.ROOF, seed, 3, 0]);
-    parapet(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
-  }
+  parapetFar(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#9a9a96'), seed);
   let cx = 0, cz = 0;
   for (const p of inner) { cx += p[0]; cz += p[1]; }
   cx /= inner.length; cz /= inner.length;

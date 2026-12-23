@@ -167,7 +167,7 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 15.0) {
     float joint = 1.0 - bmask(fract(bk), vec2(0.03, 0.08), vec2(0.97, 0.92), aa2);
     float bv = h21(floor(bk) + seed);
     base *= mix(1.0, 0.80 + 0.34 * bv, fade);
-    base = mix(base, vec3(0.62, 0.58, 0.53), joint * 0.6 * mix(0.35, 1.0, fade) * step(0.01, fade));
+    base = mix(base, base * 0.55 + vec3(0.26, 0.23, 0.19), joint * 0.6 * mix(0.35, 1.0, fade) * step(0.01, fade));
     // נדבך לבנים עומדות מעל כל קומה
     base *= 1.0 - 0.12 * bmask(vec2(0.5, fv), vec2(0.0, 0.93), vec2(1.0, 0.99), aa);
   } else if (mat == 2.0) {
