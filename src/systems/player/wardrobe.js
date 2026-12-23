@@ -58,6 +58,15 @@ export const ITEMS = [
   it('beard-short', 'beard', 'haircut', 'זקן קצר ומסודר', 40, { beard: { style: 'short' } }),
   it('beard-full', 'beard', 'haircut', 'זקן מלא', 55, { beard: { style: 'full' } }),
 ];
+// המערכות של הארון בבית (r4-review-world: outfits / outfit / setOutfit): חולצה, מכנסיים וחגורה שיש ליוסף מההתחלה. לא נמכרות (home)
+export const SETS = [
+  { id: 'white', name: 'חולצה לבנה, מכנסיים כהים', shirt: 'shirt-white', trousers: 'tr-dark' },
+  ...[['blue', 'חולצה תכלת, מכנסיים כחולים', '#9dbfe0', '#1f2c47', '#2a1c14'], ['navy', 'חולצת עבודה כחולה', '#2c4a78', '#2b2d31', '#15110e'], ['turbo', 'חולצת צוות טורבו', '#f5b700', '#22262d', '#15110e'],
+    ['green', 'חולצה ירוקה, מכנסי חאקי', '#3f6b52', '#8a7a5c', '#4a3322'], ['gray', 'חולצה אפורה, מכנסיים שחורים', '#8f969e', '#17191d', '#15110e']].map(([id, name, a, b, belt]) => {
+    const [sn, tn] = name.includes(',') ? name.split(', ') : [name, 'מכנסי עבודה כהים']; ITEMS.push({ ...it('home-' + id + '-s', 'shirt', 'home', sn, 0, { outfit: { shirt: a } }), home: true }, { ...it('home-' + id + '-t', 'trousers', 'home', tn + (id === 'turbo' ? ' (טורבו)' : ''), 0, { outfit: { trousers: b, belt } }), home: true });
+    return { id, name, shirt: 'home-' + id + '-s', trousers: 'home-' + id + '-t' };
+  }),
+];
 export const BY_ID = new Map(ITEMS.map((x) => [x.id, x]));
 const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };
 
@@ -74,9 +83,20 @@ export function lookOf(base, worn) {
 
 /** base — המראה הרגיל. apply(look) — בונה את יוסף מחדש ומחליף (index.js); נקרא פעם אחת גם אחרי כמה שינויים ברצף */
 export function createWardrobe(base, apply) {
-  let owned = new Set(Object.values(BASE)), worn = { ...BASE }, shown = JSON.stringify(worn), busy = 0;
+  const START = [...Object.values(BASE), ...ITEMS.filter((x) => x.home).map((x) => x.id)]; // מה שיש לו מההתחלה
+  let owned = new Set(START), mine = null, worn = { ...BASE }, shown = JSON.stringify(worn), busy = 0;
   function refresh() { const k = JSON.stringify(worn); if (k === shown) return null; shown = k; busy++; return Promise.resolve(apply(lookOf(base, worn))).finally(() => { busy--; }); }
+  // המערכת שלובשים עכשיו: אחת מ-SETS, או 'mine' — צירוף משלו (מה שקנה)
+  const outfit = () => { const q = !worn.over && !worn.neck && SETS.find((o) => o.shirt === worn.shirt && o.trousers === worn.trousers); return q ? q.id : 'mine'; };
   const api = {
+    outfits() { const L = SETS.map((o) => ({ id: o.id, name: o.name })); if (outfit() === 'mine' || mine) L.push({ id: 'mine', name: 'הבגדים שקניתי' }); return L; },
+    outfit,
+    setOutfit(id) {
+      const o = SETS.find((q) => q.id === id), cur = outfit(); if (!o && id !== 'mine') return false;
+      if (id === cur) return true;
+      if (o) { if (cur === 'mine') mine = { shirt: worn.shirt, trousers: worn.trousers, over: worn.over, neck: worn.neck }; const w = { ...worn, shirt: o.shirt, trousers: o.trousers }; delete w.over; delete w.neck; worn = w; } else { if (!mine) return false; const w = { ...worn }; for (const k of Object.keys(mine)) if (mine[k]) w[k] = mine[k]; else delete w[k]; worn = w; }
+      refresh(); return true;
+    },
     items: (shop, slot) => ITEMS.filter((x) => (!shop || x.shop === shop) && (!slot || x.slot === slot)).map((x) => ({ id: x.id, slot: x.slot, shop: x.shop, name: x.name, price: x.price, owned: owned.has(x.id), worn: worn[x.slot] === x.id })),
     owned: (id) => owned.has(id), worn: () => ({ ...worn }),
     /** קנו: נכנס לארון. תספורת וזקן — שירות, לא נשמרים בארון */
@@ -88,11 +108,12 @@ export function createWardrobe(base, apply) {
   };
   return {
     api,
-    save: () => ({ owned: [...owned].filter((x) => !Object.values(BASE).includes(x)), worn: { ...worn } }),
+    save: () => ({ owned: [...owned].filter((x) => !START.includes(x)), worn: { ...worn }, ...(mine ? { mine: { ...mine } } : {}) }),
     load(s) {
-      owned = new Set(Object.values(BASE)); worn = { ...BASE };
+      owned = new Set(START); worn = { ...BASE }; mine = null;
       for (const id of (s && s.owned) || []) if (BY_ID.has(id)) owned.add(id);
       for (const [slot, id] of Object.entries((s && s.worn) || {})) { const x = BY_ID.get(id); if (x && x.slot === slot && (owned.has(id) || x.shop === 'haircut')) worn[slot] = id; }
+      if (s && s.mine && Object.values(s.mine).every((id) => !id || owned.has(id))) mine = { ...s.mine };
       return refresh();
     },
   };
