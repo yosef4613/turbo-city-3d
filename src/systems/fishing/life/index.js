@@ -8,6 +8,7 @@ import { createTransfer, cooler, disposeTree } from './show.js';
 import { startShift, inHours, hoursText } from './shifts.js';
 import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
+import { createBoatLicence } from './boat_licence.js';
 
 const NEAR = 70, FAR = 100;
 // המקומות של מכונה 86 (places/index.js → placesOf) — כשקיימים: שולחן המיון והביתן שלה, והדוכנים שלנו יושבים עליהם
@@ -28,6 +29,7 @@ export function createLife(ctx) {
   const clock = () => call('core', 'time') || { tod: ctx.clock ? ctx.clock.tod : 12, day: ctx.clock ? ctx.clock.day : 1, dayName: '' };
   const day = () => clock().day || 1;
   const rnd = () => ctx.rng('fishlife').next();
+  const boats = createBoatLicence({ api, call, toast }); // רישיון הסירה: לתיק הרישיונות ולחנות הסירות
 
   // ---------- נתונים ----------
   async function init() {
@@ -325,6 +327,7 @@ export function createLife(ctx) {
     syncPlaces();
     syncStands();
     if (stories) stories.check();
+    boats.sync();
   }
   function frame() {
     if (!data || !stands.size) return;
@@ -337,6 +340,8 @@ export function createLife(ctx) {
   const on = (type, fn) => { offs.push([type, fn]); ctx.on(type, fn); };
   on('fishing:landed', onLanded);
   on('ui:choice', onChoice);
+  on('fishing:licence', (e) => { if (e && e.id === 'BOAT-B') boats.sync('exam'); });
+  on('boats:bought', () => boats.bought());
   on('home:entered', (e) => { if (e && e.house === 'player') { trophyOn = true; showWall(); } });
   on('home:exited', (e) => { if (e && e.house === 'player') { trophyOn = false; hideWall(); } });
   on('mission:completed', (e) => { if (e && /^ss_fish_/.test(e.id) && stories) stories.toast(e.id); });
