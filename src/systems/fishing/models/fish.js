@@ -25,7 +25,7 @@ const WHITE = [1, 1, 1];
 // lod 0 — ביד ומקרוב; 1 — בצידנית, בשולחן, ובמים
 export function fishGeometry(id, lod = 0) {
   const S = SPECIES[id], k = S.k, m = new MB(), top = curve(S.top), bot = curve(S.bot), wid = curve(S.wid), uT = S.uT;
-  const zOf = (u) => -0.5 + u * uT, K = S.swim[0], A = S.swim[1], md = S.flat ? 2 : 1, cw = S.tuna || S.bill ? 0.5 : 1;
+  const zOf = (u) => -0.5 + u * uT, K = S.und[0], A = S.und[1], md = S.flat ? 2 : 1, cw = S.tuna || S.bill ? 0.5 : 1;
   const env = (s) => A * (S.eel ? 0.3 + 0.7 * s : 0.1 + 0.9 * Math.pow(clamp(s, 0, 1), 1.9));
   const mv = (z, flap = 0) => [env(z + 0.5), K * (z + 0.5), cw, md + clamp(flap, 0, 0.9)];
   const skin = S.skin || (S.scale ? 0.42 : 0.35);
