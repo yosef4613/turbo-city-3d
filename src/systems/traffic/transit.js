@@ -668,6 +668,7 @@ export function createTransit(E) {
   }
   // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
   // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
+  const trkRng = ctx.rng('port-trucks'); // סימולציה — זרם עם זרע, לא Math.random (שתי ריצות זהות)
   const NTRUCK = 7, BOXC = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'];
   let trk = null, trkTry = 0;
   function buildTrucksLazy() {
@@ -708,7 +709,7 @@ export function createTransit(E) {
     } catch { fs = null; }
     const T = [];
     for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
-    for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + Math.random() * 20; }
+    for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + trkRng.next() * 20; }
     // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
     const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
     for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
@@ -742,7 +743,7 @@ export function createTransit(E) {
       }
       t.v += Math.max(-4 * dt, Math.min(1.5 * dt, vmax - t.v));
       t.s += Math.max(0, t.v) * dt;
-      if (t.s >= path.L) { t.st = 'gone'; t.t = 8 + Math.random() * 18; if (t.stop) { t.stop.truck = null; t.stop = null; } }
+      if (t.s >= path.L) { t.st = 'gone'; t.t = 8 + trkRng.next() * 18; if (t.stop) { t.stop.truck = null; t.stop = null; } }
     }
   }
   const _tm4 = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tup = new THREE.Vector3(0, 1, 0), _tz = new THREE.Vector3(0, 0, 0);

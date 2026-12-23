@@ -126,6 +126,8 @@ export default defineConfig({
   base: './',
   publicDir: false,
   plugins: [dataPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
+  // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
+  worker: { format: 'es' },
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',

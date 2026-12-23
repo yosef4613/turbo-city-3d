@@ -12,6 +12,7 @@
 /*@@SFXLIB-BEGIN*/
 /* TCSFXLIB — המתכונים של כל הצלילים. אותו קוד בדיוק נטען בדף התוכנית (Sound_plan.html), כדי שהבעלים ישמע לפני הבנייה.
    צליל קצר: ONE[שם](c, out, t, p) → זמן הסוף. צליל מתמשך: LOOP[שם](c, out, p) → {set(p,t), stop(t)}. ‏p.v — עוצמה (ברירת מחדל 1). */
+import { kr } from './krate.js';
 const TCSFXLIB=(function(){
  const R=Math.random,NB=new WeakMap(),rr=(a,b)=>a+R()*(b-a),mtof=m=>440*Math.pow(2,(m-69)/12);
  function bufs(c){let b=NB.get(c);if(b)return b;const n=Math.floor(c.sampleRate*3),mk=()=>c.createBuffer(1,n,c.sampleRate),w=mk(),p=mk(),br=mk(),wd=w.getChannelData(0),pd=p.getChannelData(0),bd=br.getChannelData(0);
@@ -19,13 +20,13 @@ const TCSFXLIB=(function(){
   /* חיבור רך בין הסוף להתחלה — בלי "קליק" בלולאה */const F=Math.floor(c.sampleRate*.02);for(const d of [wd,pd,bd])for(let i=0;i<F;i++){const a=i/F;d[n-F+i]=d[n-F+i]*(1-a)+d[i]*a}
   b={white:w,pink:p,brown:br};NB.set(c,b);return b}
  function noise(c,kind,t,end,dest,rate){const s=c.createBufferSource();s.buffer=bufs(c)[kind||'white'];s.loop=true;if(rate)s.playbackRate.value=rate;s.connect(dest);s.start(t,R()*2.5);if(end)s.stop(end);return s}
- function osc(c,type,f,t,end,dest){const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(dest);o.start(t);if(end)o.stop(end);return o}
- function filt(c,type,f,q,dest){const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(dest);return b}
+ function osc(c,type,f,t,end,dest){const o=kr(c.createOscillator());o.type=type;o.frequency.setValueAtTime(f,t);o.connect(dest);o.start(t);if(end)o.stop(end);return o}
+ function filt(c,type,f,q,dest){const b=kr(c.createBiquadFilter());b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(dest);return b}
  function gn(c,v,dest){const g=c.createGain();g.gain.value=v;g.connect(dest);return g}
  function pan(c,p,dest){if(!c.createStereoPanner)return dest;const s=c.createStereoPanner();s.pan.value=p;s.connect(dest);return s}
  /* מעטפה: עלייה a, החזקה hold, דעיכה (קבוע זמן rel/4) */
  function env(c,dest,t,a,peak,hold,rel){const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a+hold,rel/4);g.connect(dest);return g}
- function lfo(c,f,depth,param,type,t){const o=c.createOscillator();o.type=type||'sine';o.frequency.value=f;const g=c.createGain();g.gain.value=depth;o.connect(g);g.connect(param);o.start(t||c.currentTime);return o}
+ function lfo(c,f,depth,param,type,t){const o=kr(c.createOscillator());o.type=type||'sine';o.frequency.value=f;const g=c.createGain();g.gain.value=depth;o.connect(g);g.connect(param);o.start(t||c.currentTime);return o}
  function shaper(c,k,dest){const s=c.createWaveShaper(),n=256,cu=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;cu[i]=Math.tanh(k*x)/Math.tanh(k)}s.curve=cu;s.connect(dest);return s}
  const stopAll=(a,t)=>{for(const s of a)try{s.stop(t)}catch(e){}};
  const V=p=>p&&p.v!=null?p.v:1;
