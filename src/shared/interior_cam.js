@@ -15,7 +15,7 @@
 // הכול במרחב המקומי של המבנה (x, y, z; y למעלה; קדימה = (sin yaw, ‎-cos yaw)) — toWorld ממיר לעולם.
 import * as THREE from 'three';
 
-export const INTERIOR_CAM = { dist: 2.6, run: 0.35, pivot: 1.5, shoulder: 0.22, elev: 0.15, fov: 66, fovFirst: 68, minDist: 0.3, hideDist: 0.4 };
+export const INTERIOR_CAM = { dist: 2.6, run: 0.35, pivot: 1.5, shoulder: 0.22, elev: 0.15, fov: 66, fovFirst: 68, minDist: 0.3, hideDist: 0.66 };
 
 // ---------- שקיפות של מה שבין המצלמה לשחקן (בחומר של המבנה) ----------
 // uOccA — המצלמה, uOccB — החזה של השחקן (שניהם במרחב המקומי של הרשת = vLoc), uOccR — רדיוס (0 = כבוי)
@@ -128,7 +128,7 @@ export function createInteriorView(ctx, o) {
   const wA = new THREE.Vector3(), wB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const out = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: C.fov };
   const cutPos = new THREE.Vector3(), cutLook = new THREE.Vector3();
-  let cutK = 0, cutFov = 55;
+  let cutK = 0, cutFov = 55, cutHard = false;
   const toW = (x, y, z, dst) => { const r = o.toWorld(x, y, z, dst); if (r && r !== dst) dst.set(r.x, r.y, r.z); return dst; };
 
   // הזווית של "מבט במראה": מלפנים, ואם יש שם רהיט או קיר — הזווית הקרובה ביותר לחזית שבה רואים את יוסף ממרחק סביר
@@ -204,7 +204,7 @@ export function createInteriorView(ctx, o) {
     const ahead = 2.0;
     v.look.set(st.x + Math.sin(yaw) * ahead, floorY + (near ? 1.52 : 0.95) - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6), st.z - Math.cos(yaw) * ahead);
     v.fov = C.fov + 3 * (st.run || 0);
-    v.hiddenBody = v.dist < C.hideDist;
+    v.hiddenBody = v.dist < C.hideDist + (v.hiddenBody ? 0.08 : 0); // הגוף ברוחב חצי מטר: קרוב מזה המצלמה כבר בתוך החולצה
   }
 
   function startBlend(dur) {
@@ -254,8 +254,9 @@ export function createInteriorView(ctx, o) {
       // קטע מצולם של משימה בתוך חדר (player.cameraCut): מעבר רך אליו ובחזרה
       {
         const ct = call('player', 'cutNow') || null;
-        if (ct) { cutPos.set(ct.x, ct.y, ct.z); cutLook.set(ct.lx, ct.ly, ct.lz); cutFov = ct.fov || 55; }
-        cutK = clamp(cutK + (ct ? 1 : -1) * dt / 0.5, 0, 1);
+        // hard — חיתוך ישר (סצנות הבית: השוט הראשון עומד במקום מהפריים הראשון, בלי מעוף דרך הקיר)
+        if (ct) { cutHard = !!ct.hard; cutPos.set(ct.x, ct.y, ct.z); cutLook.set(ct.lx, ct.ly, ct.lz); cutFov = ct.fov || 55; }
+        cutK = cutHard ? (ct ? 1 : 0) : clamp(cutK + (ct ? 1 : -1) * dt / 0.5, 0, 1);
         if (cutK > 0) { const e = easeIO(cutK); wA.lerp(cutPos, e); wB.lerp(cutLook, e); fov += (cutFov - fov) * e; }
       }
       out.x = wA.x; out.y = wA.y; out.z = wA.z; out.lx = wB.x; out.ly = wB.y; out.lz = wB.z; out.fov = fov;

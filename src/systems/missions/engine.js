@@ -835,6 +835,13 @@ export function createEngine(ctx, story, acts) {
     return true;
   }
 
+  // לפני מעבר למקום אחר: יוצאים מכל מבנה שהשחקן בתוכו (h3 נגמרת במרפסת הבית — ו-m30 התחילה ברכב, עם המצלמה עוד בבית)
+  function leaveInside() {
+    const out = (I) => { if (I && typeof I.exit === 'function' && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) I.exit(); };
+    try { out(api('home')); } catch { /* */ }
+    try { const G = api('growth'); if (G.interior) out(G.interior()); } catch { /* */ }
+    for (const k of ['rooms', 'mall', 'terminal', 'skytower', 'inside']) { try { const C = api('city'); if (C[k]) out(C[k]()); } catch { /* */ } }
+  }
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -847,6 +854,7 @@ export function createEngine(ctx, story, acts) {
     if (T) { const now = ctx.clock.tod; api('core').setTime(T, ctx.clock.day + (c.day || T <= now ? 1 : 0)); }
     const q = c.to.at ? place(c.to.at, c.to.foot ? 'foot' : 'road') : null;
     if (q) {
+      leaveInside();
       const P = api('player');
       if (c.to.car) {
         // מתחילים כבר ברכב: זה שנהג בו אחרון (לא סירה), ואם אין — רכב שמחכה שם

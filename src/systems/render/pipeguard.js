@@ -24,7 +24,7 @@ export function createPipeGuard(renderer) {
     gl.blitFramebuffer(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, 0, 0, N, N, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     if (P.__webglFramebuffer) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglFramebuffer); gl.blitFramebuffer(0, 0, w, h, 0, N, N, N * 2, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, buf.length, gl.STREAM_READ); // חוצץ טרי
     gl.readPixels(0, 0, N, N * 2, gl.RGBA, gl.UNSIGNED_BYTE, 0);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     wait = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);

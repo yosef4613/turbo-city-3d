@@ -97,6 +97,8 @@ export function growthKeepOut(cfg, margin = 2) {
   if (L) rect(L.x, L.z, L.w, L.d, L.heading || 0);
   const b = cfg.branch;
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
+  const a = cfg.annex && cfg.annex.box; // האולם של שלב 2, ליד המוסך הישן: העשב הגבוה צמח מתוך הרצפה שלו
+  if (a) out.push([[a[0] - 0.5, a[1] - 0.5], [a[2] + 0.5, a[1] - 0.5], [a[2] + 0.5, a[3] + 0.5], [a[0] - 0.5, a[3] + 0.5]]);
   return out;
 }
 // r3-home8: מגרש בית השחקן (data/home/house8.json) — המגרש, השביל מהרחוב, הטרסה הדרומית והמנחת; המקומי = עולם פחות origin (בלי סיבוב)
