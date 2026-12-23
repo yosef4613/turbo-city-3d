@@ -191,6 +191,11 @@ export function buildAircenter(L, env0) {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.cyl(p.x + Math.cos(a) * (p.r + 0.95), yT, p.z + Math.sin(a) * (p.r + 0.95), 0.13, 0.1, 0.14, 6, i % 2 ? N.sky : N.warm, LAMP); }
     g.box(2579, yT, z0 + 0.6, 0.3, 0.3, 1.7, 0, N.navy, PL); g.box(2579, yT + 1.3, z0 + 0.6, 6.4, 0.2, 1.5, 0, N.navy, PL, { bottom: true }); sign(cell(512, 112, (c, w, h) => text(c, w, h, 'מועדון הטיסה', '', '#12293A', '#F5B700')), 6.1, 1.3, 2579, yT + 2.05, z0 + 0.72, 0);
   }
+  // זרקורי רחבה (r4-crit-look): בלילה הרחבה הייתה שחורה. פנסים על קצה הגג של האולם וההאנגר ועל שני עמודים במועדון — בשכבת כתמי האור הקיימת
+  for (const [x, z, r, h] of [[2292, H.z1 + 1.7, 27, 9.1], [2318, H.z1 + 1.7, 27, 9.6], [2344, H.z1 + 1.7, 27, 9.1], [2377, R.z1 + 1.1, 27, 8.4], [2407, R.z1 + 1.1, 27, 8.4], [2569.5, 3447.2, 27, 9], [2606, 3447.2, 27, 9]]) {
+    if (z > 3446) { post(g, x, yT, z, 9, 0.09); } g.box(x, G + h - 0.1, z, 1.1, 0.45, 0.22, 0, N.warm, LAMP, { bottom: true }); g.box(x, G + h + 0.12, z, 1.2, 0.5, 0.08, 0, C.dark, PL, { bottom: true });
+    if (env.spots) env.spots.push([x, z + 0.3, r, 0xe8f0ff, 0.75, 0, h - 0.15]);
+  }
   // קו ההסעה מההאנגר אל הציר, וממנו ימינה ושמאלה
   const yellow = N.gold, zL = 3490; polyStripe(gm(2392, zL), [[2294, zL], [2414.5, zL]], 0.22, yM, yellow); for (const q of A.bays) stripe(gm(q.x, 3480), q.x, 3470, q.x, zL, 0.16, yM, yellow);
   for (const s of [-1, 1]) polyStripe(gm(2354, 3510), filletPath([[2354, zL], [2354, L.taxi.z], [2354 + s * 40, L.taxi.z]], 22, 2).map((p) => [p.x, p.z]), 0.25, s < 0 ? yM + 0.001 : yM, yellow);

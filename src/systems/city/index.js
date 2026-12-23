@@ -94,7 +94,7 @@ export default function create() {
   const root = new THREE.Group();
   root.name = 'city';
   const tiles = new Map();
-  let sheets = null; const farW = [], farG = []; // האריחים הרחוקים בקריאה אחת (far_sheet.js)
+  let sheets = null, sheetOn = true, pairOn = true; const farW = [], farG = []; // האריחים הרחוקים בקריאה אחת (far_sheet.js)
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
   let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
@@ -789,6 +789,7 @@ export default function create() {
     if (one.w && one.g) {
       sheets = { w: createFarSheet({ attrs: attrsOf(one.w), name: 'city-walls-sheet', material: mats.facade, tag: 'sw' }), g: createFarSheet({ attrs: attrsOf(one.g), name: 'city-ground-sheet', material: mats.ground, tag: 'sg' }) };
       root.add(sheets.w.mesh, sheets.g.mesh);
+      Object.defineProperty(root.userData, 'farSheet', { value: { set(on, pairs = true) { sheetOn = !!on; pairOn = !!pairs; }, reset() { sheets.w.reset(); sheets.g.reset(); }, stats: () => ({ w: sheets.w.stats(), g: sheets.g.stats() }) }, enumerable: false }); // לבדיקה: tests/city/far_sheet.mjs
     }
     occ.finish();
     stats.tris = Math.round(tris);
@@ -1078,7 +1079,7 @@ export default function create() {
     if (camObj && props && props.view) props.view(camObj, occOn && shadow.on);
     if (camObj && statics) statics.update(camObj, occOn && shadow.on, oc);
     // low: כל הרחוקים שבתמונה — רשת אחת לקירות ואחת לקרקע. בשאר הרמות (צל והשתקפות מכל אריח) — זוגות, כמו קודם
-    const sh = sheets && shadow.on && fr ? sheets : null;
+    const sh = sheets && sheetOn && shadow.on && fr ? sheets : null;
     if (sh) {
       let nw = 0, ng = 0;
       for (let ti = 0; ti < tileList.length; ti++) {
@@ -1092,7 +1093,7 @@ export default function create() {
     } else if (sheets) { sheets.w.hide(); sheets.g.hide(); for (let ti = 0; ti < tileList.length; ti++) tileList[ti].nw = tileList[ti].ng = false; }
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
-      let on = !sh && p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
+      let on = !sh && pairOn && p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
       if (on && fr) on = inView(fr, p.A, cam) && inView(fr, p.B, cam);
       const onW = on && !(p.A.ow || p.B.ow), onG = on && !(p.A.og || p.B.og); // אחד מהם מוסתר — רק השני, לבד
       const lv = p.A.lod === 3 && p.B.lod === 3 ? 3 : 2;

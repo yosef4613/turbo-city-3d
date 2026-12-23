@@ -450,7 +450,7 @@ export function* buildLandmarksSteps(world, env) {
       const n = Math.floor(LL / 22), step = LL / n, wS = WW * 0.62;
       for (let i = 0; i < n; i++) {
         const s = step * (i + 0.5), mid = Math.abs(i + 0.5 - n / 2) < 2.6;
-        if (!mid) { const [x, z] = at(s, WW / 2); info.g.box(x, yT, z, 4.6, wS, 0.55, ang, frame, PL); for (let q = -2; q <= 2; q++) info.g.box(x + vx * q * wS / 5.2, yT + 1.05, z + vz * q * wS / 5.2, 3.7, 0.25, 0.08, ang, frame, PL); info.g.box(x, yT + 0.55, z, 3.6, wS - 1, 0.5, ang, glassC, [K.CURTAIN, 7820, 3, 1], { topCol: col('#3f6f8c') }); }
+        if (!mid) { const [x, z] = at(s, WW / 2); info.g.box(x, yT, z, 4.6, wS, 0.55, ang, frame, PL); for (let q = -2; q <= 2; q++) info.g.box(x + vx * q * wS / 5.2, yT + 1.05, z + vz * q * wS / 5.2, 3.7, 0.25, 0.08, ang, frame, PL); info.g.box(x, yT + 0.55, z, 3.6, wS - 1, 0.5, ang, glassC, [K.CURTAIN, 7820, 3, 1], { topCol: col('#4f86a6'), topPar: PL }); }
         for (const t of [0.07, 0.93]) { const [x, z] = at(s + step / 2, WW * t); if (i + 1 < n) { info.g.box(x, yT, z, 5.2, 2.6, 1.7, ang, unit, [K.METAL, 0, 3, 0]); info.g.cyl(x, yT + 1.7, z, 0.95, 0.95, 0.25, 10, col('#3a4046'), PL); } }
       }
       for (const t of [0.12, 0.88]) { const [x, z] = at(LL / 2, WW * t); info.g.box(x, yT + 0.15, z, LL - 14, 0.8, 0.5, ang, duct, PL); }

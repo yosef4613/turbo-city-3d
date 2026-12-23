@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 const KEYS = [['p', 3], ['nor', 3], ['col', 3], ['f', 2], ['q', 4]];
-const WASTE = 36000; // אינדקסים (12k משולשים)
+const WASTE = 24000, WASTE_K = 0.2; // העודף המותר: אינדקסים (8k משולשים), או חמישית ממה שבתמונה
 
 /** מאחד את המאגרים של כל הזוגות (outs[k][kind] של tiles.js) למאגר אחד, ומזיז את האינדקסים והטווחים. מחזיר { p, nor, col, f, q, i } או null */
 export function* unify(outs, kind) {
@@ -43,7 +43,7 @@ export function createFarSheet({ attrs, name, material, tag }) {
   const cur = [];
   const g = new THREE.BufferGeometry();
   for (const k in attrs) if (k !== 'index') g.setAttribute(k, attrs[k]);
-  const alloc = (c) => { cap = c; arr = new Uint32Array(cap); attr = new THREE.BufferAttribute(arr, 1); attr.setUsage(THREE.DynamicDrawUsage); g.setIndex(attr); };
+  const alloc = (c) => { cap = c; arr = new Uint32Array(cap); attr = new THREE.BufferAttribute(arr, 1); g.setIndex(attr); }; // בשימוש סטטי בכוונה: ב-ANGLE/D3D11 אינדקס "דינמי" מועתק מחדש בכל ציור, ואצלנו הוא משתנה רק כשאריח נכנס לתמונה
   alloc(300000);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1e5, -1e3, -1e5), new THREE.Vector3(1e5, 1e4, 1e5));
   g.setDrawRange(0, 0);
@@ -73,7 +73,7 @@ export function createFarSheet({ attrs, name, material, tag }) {
       if (s < e.s || s + c > e.s + e.c) all = true; else { e.ok = true; waste += e.c - c; }
     }
     for (let k = 0; k < cur.length; k++) { const e = cur[k]; if (!e.ok) { waste += e.c; if (e.t.lod < 2) all = true; } }
-    if (n + add > cap || waste > Math.max(WASTE, want * 0.35)) all = true;
+    if (n + add > cap || waste > Math.max(WASTE, want * WASTE_K)) all = true;
     if (all) {
       for (let k = 0; k < cur.length; k++) cur[k].live = false;
       cur.length = 0; n = 0;
@@ -88,5 +88,5 @@ export function createFarSheet({ attrs, name, material, tag }) {
     }
     m.visible = n > 0;
   }
-  return { mesh: m, update, hide() { m.visible = false; }, stats: () => ({ ...stats, idx: n, cap, tiles: cur.length }) };
+  return { mesh: m, update, hide() { m.visible = false; }, reset() { for (const e of cur) e.live = false; cur.length = 0; n = 0; }, stats: () => ({ ...stats, idx: n, cap, tiles: cur.length }) };
 }
