@@ -14,7 +14,7 @@ export const WRECK = { x: 450, z: 2720 };
 export const ROCKS = {
   gate: { x: 664, z: 2212, half: 11 },
   list: [
-    { x: 643, z: 2226, r: 6.2, h: 7.4 }, { x: 634, z: 2210, r: 7.4, h: 9.8 }, { x: 645, z: 2196, r: 4.4, h: 4.2 }, { x: 622, z: 2222, r: 4.6, h: 3.4 }, { x: 650, z: 2240, r: 2.6, h: 1.2 },
+    { x: 643, z: 2226, r: 6.2, h: 7.4 }, { x: 634, z: 2210, r: 7.4, h: 9.8 }, { x: 645, z: 2196, r: 4.4, h: 4.2 }, { x: 622, z: 2222, r: 4.6, h: 3.4 }, { x: 634, z: 2243, r: 2.8, h: 1.3 },
     { x: 684, z: 2224, r: 5.8, h: 6.2 }, { x: 694, z: 2208, r: 7.0, h: 8.8 }, { x: 682, z: 2194, r: 3.8, h: 3.6 }, { x: 706, z: 2222, r: 4.2, h: 3.0 }, { x: 679, z: 2240, r: 2.2, h: 1.0 },
   ],
   shoal: { x: 583, z: 2205 }, // כאן הסירה הרודפת עולה על שרטון (קרקעית רדודה אמיתית של האי)
@@ -319,12 +319,12 @@ export function dolphinGeo() {
 }
 // רסס וטיפות: burst(x,y,z,n,עוצמה)
 export function createSpray(E, n = 48, smoke = false) {
-  const g = smoke ? new THREE.IcosahedronGeometry(0.16, 1) : new THREE.TetrahedronGeometry(0.06), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(smoke ? { color: 0x8d9296, transparent: true, opacity: 0.42, depthWrite: false } : { color: 0xe9f6f8 }), n), o = new THREE.Object3D(), P = [];
+  const g = smoke ? new THREE.IcosahedronGeometry(0.11, 1) : new THREE.TetrahedronGeometry(0.06), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(smoke ? { color: 0x8d9296, transparent: true, opacity: 0.3, depthWrite: false } : { color: 0xe9f6f8 }), n), o = new THREE.Object3D(), P = [];
   for (let i = 0; i < n; i++) P.push({ t: 9, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, s: 1 });
   m.name = smoke ? 'ch4-smoke' : 'ch4-spray'; m.frustumCulled = false; m.count = n;
   const R = E.api('render'); if (R && R.add) R.add(m);
   let k = 0, live = 0;
-  const put = (i) => { const q = P[i]; o.position.set(q.x, q.y, q.z); o.rotation.set(q.t * 5, q.t * 7 + i, 0); o.scale.setScalar(q.y < -0.4 || (smoke && q.t > 1.9) ? 0.0001 : smoke ? q.s * (0.5 + q.t * 1.5) * (1 - clamp(q.t / 1.9) ** 3) : q.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
+  const put = (i) => { const q = P[i]; o.position.set(q.x, q.y, q.z); o.rotation.set(q.t * 5, q.t * 7 + i, 0); o.scale.setScalar(q.y < -0.4 || (smoke && q.t > 1.9) ? 0.0001 : smoke ? q.s * (0.5 + q.t * 0.85) * (1 - clamp(q.t / 1.9) ** 3) : q.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
   for (let i = 0; i < n; i++) put(i);
   m.visible = false;
   return {
@@ -758,3 +758,29 @@ export function createNamePlate() {
   return { mesh: m, ensure(E, vid) { const V = E.api('vehicles'), o = vid && V.object3d ? V.object3d(vid) : null; if (!o) { m.removeFromParent(); return; } if (m.parent !== o) o.add(m); }, dispose() { m.removeFromParent(); g.dispose(); t.dispose(); m.material.dispose(); } };
 }
 export const namePlate = (E, M) => { const v = M.vehicles && M.vehicles.boat_motor; if (v) scoped(E, M, 'name', () => createNamePlate()).ensure(E, v); };
+// התיבה של "הנשר": קרשים, חישוקי ברזל עם מסמרות, מכסה קמור ונשר פליז על המכסה. מלבישים על החפץ 'chest' הקיים (המפה שבפנים נשארת)
+export function dressChest(p) {
+  const wd = C('#8a5a30'), wk = C('#5b3719'), ir = C('#7b8288'), br = C('#e3b23e'), bd = C('#9a7224'), in0 = C('#2a1a10'), base = new Geo(), lid = new Geo();
+  const w = (x, y, z) => mix(wd, wk, 0.25 + 0.55 * noise2(x * 3 + 9, (y + z) * 26));
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { base.box(0.76, 0.115, 0.03, { p: [0, 0.07 + i * 0.12, s * 0.235] }, w); base.box(0.03, 0.115, 0.46, { p: [s * 0.37, 0.07 + i * 0.12, 0] }, w); }
+  base.box(0.74, 0.03, 0.46, { p: [0, 0.02, 0] }, wk); base.box(0.7, 0.01, 0.42, { p: [0, 0.24, 0] }, in0);
+  for (const x of [-0.27, 0.27]) { base.box(0.055, 0.375, 0.515, { p: [x, 0.19, 0] }, ir); for (const s of [-1, 1]) for (const y of [0.06, 0.19, 0.32]) base.add(ball(0.014, 6, 5), { p: [x, y, s * 0.26] }, br); }
+  for (const s of [-1, 1]) for (const z of [-1, 1]) base.box(0.05, 0.38, 0.05, { p: [s * 0.37, 0.19, z * 0.235] }, bd); // פינות פליז
+  for (const s of [-1, 1]) base.add(new THREE.TorusGeometry(0.06, 0.013, 6, 12), { p: [s * 0.395, 0.2, 0], r: [0, 1.5708, 0] }, br); // ידיות
+  base.box(0.13, 0.13, 0.03, { p: [0, 0.3, -0.255] }, br); base.add(ball(0.02, 6, 5), { p: [0, 0.3, -0.272] }, in0);
+  // המכסה הקמור (הציר מאחור; ‎-Z הוא הצד של המנעול). מרחב הציר: y=0.38, z=+0.235
+  const R0 = 0.245, N = 9, arc = (k) => { const a = Math.PI * (k / N); return [Math.sin(a) * R0 * 0.72, -R0 * Math.cos(a)]; };
+  for (let k = 0; k < N; k++) { const [y0, z0] = arc(k), [y1, z1] = arc(k + 1), c = w(k * 3, 1, k), c2 = mul(c, 0.72); lid.quad([-0.385, y0, z0], [-0.385, y1, z1], [0.385, y1, z1], [0.385, y0, z0], [c2, c, c, c2]); for (const x of [-0.27, 0.27]) lid.quad([x - 0.03, y0 * 1.05 + 0.006, z0 * 1.03], [x - 0.03, y1 * 1.05 + 0.006, z1 * 1.03], [x + 0.03, y1 * 1.05 + 0.006, z1 * 1.03], [x + 0.03, y0 * 1.05 + 0.006, z0 * 1.03], ir); for (const s of [-1, 1]) lid.tri([s * 0.385, 0, 0], [s * 0.385, y0, z0], [s * 0.385, y1, z1], mul(wk, 0.8)); }
+  // הנשר: פרוש כנפיים, מצופה פליז
+  const e = (x, z, d = 0.022) => [x, Math.sqrt(Math.max(0, 1 - (z / R0) ** 2)) * R0 * 0.72 + d, z], F = (a, b, c, k = 1) => lid.tri(e(...a), e(...b), e(...c), [mul(br, k), br, mul(br, 0.75)]);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x1 = s * (0.2 - i * 0.022), z1 = -0.1 + i * 0.038; F([s * 0.02, -0.05 + i * 0.02], [x1, z1], [s * 0.02, -0.02 + i * 0.022], 1 - i * 0.06); }
+  F([-0.03, -0.06], [0.03, -0.06], [0, 0.09]); F([-0.045, 0.13], [0.045, 0.13], [0, 0.03], 0.8); lid.add(ball(0.026, 8, 6), { p: e(0, -0.085, 0.006), s: [1, 0.6, 1.2] }, br); F([0, -0.115], [0.02, -0.09], [0.045, -0.105]);
+  lid.box(0.09, 0.09, 0.02, { p: [0, -0.02, -0.262] }, br);
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, emissive: 0x2a1c0a, emissiveIntensity: 0.6 }), a = new THREE.Mesh(base.build(), m), lp = new THREE.Group(), l = new THREE.Mesh(lid.transform(new THREE.Matrix4().makeTranslation(0, 0, -0.235)).build(), m);
+  lp.position.set(0, 0.38, 0.235); lp.add(l); a.castShadow = l.castShadow = true; a.receiveShadow = l.receiveShadow = true;
+  const g = p.group, inside = g.children[g.children.length - 1]; for (const c of g.children) if (c !== inside) c.visible = false;
+  // הצד הקדמי של החפץ המקורי הוא ‎+Z — מסובבים את המעטפת
+  const shell = new THREE.Group(); shell.rotation.y = Math.PI; shell.add(a, lp); g.add(shell); p.inside = inside; inside.position.y = 0.27;
+  const o0 = p.open, d0 = p.dispose; p.open = (k) => { o0(k); lp.rotation.x = k * 1.9; }; p.glow = () => {}; p.dispose = () => { a.geometry.dispose(); l.geometry.dispose(); m.dispose(); d0(); };
+  return p;
+}

@@ -10,7 +10,7 @@ import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMa
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles'), NPC = (E) => REAL.npcOf(E);
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
 const SLOW = 15; // קמ"ש במרינה
-const EXIT = [{ x: 851, z: 1205 }, { x: 827, z: 1213 }, { x: 800, z: 1244 }];
+const EXIT = [{ x: 851, z: 1210 }, { x: 825, z: 1224 }, { x: 798, z: 1246 }];
 const SL = { x: 776, z: 1276, h: headingOf(-62, 232), gap: 58, n: 5, off: 8 };
 const buoyAt = (i) => ({ x: SL.x + fwdX(SL.h) * SL.gap * i, z: SL.z + fwdZ(SL.h) * SL.gap * i, sg: i % 2 ? 1 : -1 });
 const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off, z: b.z + Math.sin(SL.h) * b.sg * SL.off }; };
@@ -122,7 +122,7 @@ export function startCord(E, st, o = {}) {
 
 // ================= השיעור =================
 const PARTS = {
-  // --- לאט במרינה: השכן שותה תה על קצה שובר הגלים ---
+  // --- לאט במרינה: השכן שותה תה על קצה רציף המעבורת ---
   slow: {
     enter(M, s, st, E) { st.k = 0; say(E, M, linesOf(s, 'm19.11')); },
     tick(M, s, st, E, dt, p) {
@@ -133,7 +133,7 @@ const PARTS = {
       const fast = p.kmh > SLOW + 2;
       if (near(p, tea, 34) && N && N.get('tea_man')) {
         N.lookAt('tea_man', p.x, 1.5, p.z);
-        if (fast && !st.spill) { st.spill = true; spray(E, M).burst(tea.x + 1.2, tea.y + 0.1, tea.z + 1.2, 34, 1.1); sfx(E, 'splash', 0.7); E.notify('הגל שלך שפך לשכן את התה', { ms: 2800 }); } else if (!fast && near(p, tea, 24) && !st.spill && !st.hi) { st.hi = true; N.gesture('tea_man', 'thanks', 2.4); E.notify('השכן מרים לך כוס תה', { ms: 2400 }); }
+        if (fast && !st.spill) { st.spill = true; spray(E, M).burst(tea.x - 0.9, tea.y + 0.1, tea.z - 1.2, 34, 1.1); sfx(E, 'splash', 0.7); E.notify('הגל שלך שפך לשכן את התה', { ms: 2800 }); } else if (!fast && near(p, tea, 24) && !st.spill && !st.hi) { st.hi = true; N.gesture('tea_man', 'thanks', 2.4); E.notify('השכן מרים לך כוס תה', { ms: 2400 }); }
       }
       if (fast && !st.slowHint) { st.slowHint = true; E.notify('שחרר את הגז. בתוך המרינה — לאט', { ms: 2600 }); }
       showMeter('boat', { label: `לאט: ${Math.round(p.kmh)} קמ"ש`, k: p.kmh / 32, color: fast ? '#e5533d' : '#4cd17b', hint: fast ? 'S — האט' : p.kmh < 4 ? 'W — גז' : `עד ${SLOW} קמ"ש` });
@@ -268,7 +268,7 @@ function wheel(E, st, q, v) {
   V(E).setControls(p.vid, { steer: clamp(e * 2, -1, 1), throttle: u.speed < k * (Math.abs(e) > 1 ? 0.6 : 1) ? 0.6 : 0, brake: u.speed > k + 1.5 ? 0.5 : 0 });
 }
 function unwheel(E, st) { if (!st.wh) return; st.wh = false; lockPlayer(E, false); const N = NPC(E); if (N && N.get('nahum')) N.point('nahum', false); }
-function teaSpot() { return { x: 812.6, z: 1197.5, y: 1.22, h: 2.35 }; } // על קצה שובר הגלים, מול פתח המרינה
+function teaSpot() { return { x: 861.6, z: 1230.6, y: 1.7, h: -0.64 }; } // על קצה רציף המעבורת, מול היציאה
 // הדולפין מלווה את הסירה כל כמה שניות
 function escort(M, st, E, dt, p) {
   const dl = dolphin(E, M); st.es = (st.es ?? 2) - dt;
@@ -328,7 +328,7 @@ const deal = {
     const d = marinaDock(E), N = nahum(E, M), sg = d.sz || 1, c = st.c4 = { t: 0, cam: createCam(E), n: 0, sg };
     // שניהם על שפת הרציף, הסירה מאחוריהם. x לאורך הרציף, k — פנימה מהמים אל הדק
     const at = (x, k, y = 0) => ({ x: d.x + x, z: d.z + sg * (d.edge + k), y: d.deck + y }); c.at = at; c.d = d;
-    const a = at(2.35, 0.7), b = at(0.8, 0.95), q = E.pos();
+    const a = at(0.35, 0.75), b = at(1.95, 0.8), q = E.pos();
     if (N && N.get('nahum')) { N.follow('nahum', () => ({ x: a.x, z: a.z, heading: headingOf(b.x - a.x, b.z - a.z), state: 'stand' })); N.wave('nahum', false); }
     if (!q.vid) P(E).teleport(b.x, b.z, headingOf(a.x - b.x, a.z - b.z));
     lockPlayer(E, true);
@@ -338,9 +338,9 @@ const deal = {
     const N = NPC(E), d = c.d, at = c.at, S = (n, p, l, f, p2, l2, f2, sec) => { if (c.n >= n) return; c.n = n; c.cam.go({ ...p, lx: l.x, ly: l.y, lz: l.z, fov: f }, { ...p2, lx: l2.x, ly: l2.y, lz: l2.z, fov: f2 }, sec); };
     const boat = { x: d.x, y: 0.7, z: d.z };
     if (N && N.get('nahum')) { N.talk('nahum', E.busy(M) && (c.t < 9 || (c.t * 0.5) % 1 < 0.8)); if (c.t > 0.8 && !c.pt) { c.pt = true; N.point('nahum', true); N.lookAt('nahum', boat.x, 0.6, boat.z); } if (c.t > 4.4 && c.pt && !c.pe) { c.pe = true; N.point('nahum', false); const p = E.pos(); N.lookAt('nahum', p.x, d.deck + 1.6, p.z); } }
-    if (c.t < 3.4) S(1, at(-5.4, 0.6, 2.1), at(0.3, -1.3, -0.15), 56, at(-4.7, 0.3, 1.9), at(0.4, -1.2, -0.1), 53, 3.6);
-    else if (c.t < 7.2) S(2, at(-4.3, -0.6, 0.9), { x: d.x - 1.2, y: 0.3, z: d.z - 1.1 * -c.sg }, 40, at(-3.9, -1.2, 0.6), { x: d.x - 1.2, y: 0.28, z: d.z + 0.95 * c.sg }, 33, 4);
-    else S(3, at(2.9, 3.5, 1.75), at(1.35, 0.5, 1.05), 48, at(2.3, 3.1, 1.7), at(1.45, 0.6, 1.15), 42, 12);
+    if (c.t < 3.4) S(1, at(5.7, 0.9, 2.0), at(0.5, -1.0, 0.1), 54, at(5.1, 0.6, 1.85), at(0.5, -0.9, 0.2), 50, 3.6);
+    else if (c.t < 7.2) S(2, at(4.3, -0.6, 0.9), { x: d.x + 1.2, y: 0.3, z: d.z - 1.1 * -c.sg }, 40, at(3.9, -1.2, 0.6), { x: d.x + 1.2, y: 0.28, z: d.z + 0.95 * c.sg }, 33, 4);
+    else S(3, at(-0.7, 3.6, 1.75), at(1.0, 0.5, 1.05), 48, at(-0.2, 3.1, 1.7), at(1.05, 0.6, 1.15), 42, 12);
   },
   exit(M, s, st, E) { const c = st.c4; if (!c) return; c.cam.end(); lockPlayer(E, false); const N = NPC(E); if (N && N.get('nahum')) { N.point('nahum', false); N.talk('nahum', false); } },
 };

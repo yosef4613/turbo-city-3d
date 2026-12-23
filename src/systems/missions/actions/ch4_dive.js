@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx, cine } from './ch34_kit.js';
 import { makeProp } from './props.js';
 import { createDriver } from '../driver.js';
-import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate } from './ch4_wreck.js';
+import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate, dressChest } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles');
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
@@ -176,7 +176,7 @@ const wreck_dive = {
       st.fade = false; st.cam.end(); if (!D.ready) D.buildAll();
       st.S = {}; interior(E, D, true, st.S);
       st.p = { x: START.x, y: START.y, z: START.z }; st.yaw = headingOf(-START.x * 0.7, 21); st.vel = { f: 0.6, y: -0.6 }; st.pst = { inside: false }; st.air = AIR; st.silt = 0; st.lift = 0; st.b2 = 0; st.help = 0; st.led = false; st.tips = null; st.k = 0; st.reveal = 0;
-      const g = (st.chest = makeProp('chest', {})).group; D.toDive(CHEST_AT[0], CHEST_AT[1], CHEST_AT[2], g.position); g.rotation.setFromRotationMatrix(SHIP_M); g.rotateY(0.5); g.scale.setScalar(1.15); g.traverse((o) => { o.layers.set(DIVE_LAYER); o.castShadow = o.receiveShadow = false; }); D.root.add(g);
+      const g = (st.chest = dressChest(makeProp('chest', {}))).group; D.toDive(CHEST_AT[0], CHEST_AT[1], CHEST_AT[2], g.position); g.rotation.setFromRotationMatrix(SHIP_M); g.rotateY(0.5); g.scale.setScalar(1.15); g.traverse((o) => { o.layers.set(DIVE_LAYER); o.castShadow = o.receiveShadow = false; }); D.root.add(g);
       st.phase = 'mini_dive'; st.t = 0; P(E).setAction('swim'); E.api('ui').fade(false, 500); E.stepChanged(M);
       wreck_dive.swim(M, s, st, E, 1 / 60, D);
     }
@@ -209,11 +209,10 @@ const wreck_dive = {
     // --- התיבה ---
     const ch = st.chest.group.position, dc = Math.hypot(p.x - ch.x, p.y - ch.y - 0.5, p.z - ch.z);
     const was = st.nearChest; st.nearChest = !st.hooked && dc < 2.3; if (!!was !== st.nearChest) E.stepChanged(M);
-    if (st.chest.glow) st.chest.glow(st.hooked ? 0.12 : 0.3 + 0.16 * Math.sin(st.t * 3)); // נצנוץ הנחושת: רואים אותה גם במחסן החשוך
     if (!st.nearChest && !st.hooked) { st.auto = false; if (st.k > 0) { REAL.showBar(null); st.k = Math.max(0, st.k - dt * 0.2); } }
     if (st.nearChest) {
       if (busy) {
-        st.k = Math.min(1, st.k + dt / 3);
+        st.k = Math.min(1, st.k + dt / 3); { const L = Math.hypot(p.x - ch.x, p.z - ch.z) || 1, e = 1 - Math.exp(-3 * dt); p.x = lerp(p.x, ch.x + ((p.x - ch.x) / L) * 0.85, e); p.z = lerp(p.z, ch.z + ((p.z - ch.z) / L) * 0.85, e); p.y = lerp(p.y, ch.y + 0.92, e); } // יורד אל התיבה ועומד מולה
         st.yaw = wrap(st.yaw + clamp(wrap(headingOf(ch.x - p.x, ch.z - p.z) - st.yaw), -3 * dt, 3 * dt));
         REAL.showBar({ label: 'מחבר את הוו לתיבה…', k: st.k, hint: st.auto ? '' : `החזק ${KEY()}` });
         if (st.k > 0.4) { st.lift = smooth((st.k - 0.4) / 0.35); st.siltOn = true; if (!st.crk) { st.crk = true; sfx(E, 'bump', 0.6); } }
@@ -253,9 +252,9 @@ const wreck_dive = {
     }
     if (ins && !st.hooked && st.k > 0 && st.nearChest) {
       // מחברים את הוו: מהצד, רואים את הידיים, התיבה והקורה
-      const ch = st.chest.group.position, a = headingOf(ch.x - p.x, ch.z - p.z), q0 = { x: (p.x + ch.x) / 2 - Math.cos(a) * 2.4 - fwdX(a) * 0.7, y: ch.y + 1.25, z: (p.z + ch.z) / 2 - Math.sin(a) * 2.4 - fwdZ(a) * 0.7 }; D.collide(q0, 0.25, { inside: true });
-      st.cp = st.cp || { ...q0, l: { ...p } }; const e = 1 - Math.exp(-4 * dt), l = st.cp; for (const k of ['x', 'y', 'z']) l[k] = lerp(l[k], q0[k], e); l.l.x = lerp(l.l.x, (p.x + ch.x) / 2, e); l.l.y = lerp(l.l.y, ch.y + 0.45, e); l.l.z = lerp(l.l.z, (p.z + ch.z) / 2, e);
-      put(l, l.l, 56); return;
+      const ch = st.chest.group.position, a = headingOf(ch.x - p.x, ch.z - p.z), q0 = { x: (p.x + ch.x) / 2 - Math.cos(a) * 2.7 - fwdX(a) * 0.5, y: ch.y + 1.35, z: (p.z + ch.z) / 2 - Math.sin(a) * 2.7 - fwdZ(a) * 0.5 }; D.collide(q0, 0.25, { inside: true });
+      st.cp = st.cp || { ...q0, l: { ...p } }; const e = 1 - Math.exp(-4 * dt), l = st.cp; for (const k of ['x', 'y', 'z']) l[k] = lerp(l[k], q0[k], e); l.l.x = lerp(l.l.x, (p.x + ch.x) / 2, e); l.l.y = lerp(l.l.y, ch.y + 0.8, e); l.l.z = lerp(l.l.z, (p.z + ch.z) / 2, e);
+      put(l, l.l, 62); return;
     }
     const up = ins ? 0.75 : 1.0 - clamp(st.pitch, -0.8, 0.5) * 1.5, sd = ins ? 0.85 : 0, c = { x: p.x - fwdX(h) * d - Math.cos(h) * sd, y: p.y + up, z: p.z - fwdZ(h) * d - Math.sin(h) * sd };
     D.collide(c, 0.28, { inside: ins });
@@ -274,22 +273,22 @@ const wreck_dive = {
   save: (st) => ({ hooked: !!st.hooked }),
   restore(M, s, st, E, d) { if (d && d.hooked) st.hooked = true; },
   startWinch(M, st, E) {
-    const c = REAL.rt(E); st.box = REAL.spawnProp(c, 'chest', {}, { x: 0, y: -20, z: 0 }); st.line = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 6), new THREE.MeshStandardMaterial({ color: 0xd9c79a, roughness: 0.9 })); c.root.add(st.line);
+    const c = REAL.rt(E); st.box = dressChest(REAL.spawnProp(c, 'chest', {}, { x: 0, y: -20, z: 0 })); st.line = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 6), new THREE.MeshStandardMaterial({ color: 0xd9c79a, roughness: 0.9 })); c.root.add(st.line);
     st.phase = 'winch'; st.t = 0; st.w = 0; st.auto = false; st.holding = false; st.swing = 0; st.kf = 0; E.stepChanged(M);
   },
   // יוסף ליד המנוף הקטן: מחזיקים F, התיבה עולה נוטפת, המנוף מסתובב והיא נוחתת בסירה
   winch(M, s, st, E, dt, vid) {
     if (!vid || !V(E).get(vid)) return null;
-    const me = onBoat(E, vid, 0.45, 1.02, 2.15), h = V(E).get(vid).heading;
+    const me = onBoat(E, vid, 0.86, 1.02, 1.62), h = V(E).get(vid).heading;
     if (st.holding && !st.auto && !keyDown(E, 'action')) st.holding = false;
     if (st.w < 1 && st.t > 40) { st.holding = st.auto = true; }
     if (st.holding && st.w < 1) { st.w = Math.min(1, st.w + dt / 4.2); st.kf += dt; if (st.kf > 0.45) { st.kf = 0; sfx(E, 'reel', 0.35); } }
     if (st.w >= 1) st.swing = Math.min(1, st.swing + dt / 1.5);
-    P(E).setAction(st.swing >= 1 ? 'look' : st.holding ? 'pull' : 'work'); P(E).puppet({ x: me.x, y: me.y, z: me.z, heading: h + Math.PI * 0.93, speed: 0, visible: true });
+    P(E).setAction(st.swing >= 1 ? 'look' : st.holding ? 'pull' : 'work'); P(E).puppet({ x: me.x, y: me.y, z: me.z, heading: h + Math.PI * 1.08, speed: 0, visible: true });
     // הדרך של התיבה: ישר למעלה מתחת לקצה המנוף, ואז פנימה אל הספסל האחורי
     const sw = smooth(st.swing), tx = lerp(DAVIT.tip[0], 0, sw), tz = lerp(DAVIT.tip[2], 1.62, sw), y = lerp(lerp(-1.6, 2.15, st.w), 1.44, clamp((sw - 0.55) / 0.45)), b = onBoat(E, vid, tx, y, tz), tip = onBoat(E, vid, lerp(DAVIT.tip[0], 0.1, sw), DAVIT.tip[1], lerp(DAVIT.tip[2], 1.9, sw));
     const swg = 0.09 * Math.sin(st.t * 2.1) * (1 - sw) * st.w; b.x += swg * Math.cos(h); b.z += swg * Math.sin(h);
-    st.box.group.position.set(b.x, b.y, b.z); st.box.group.rotation.set(0.05 * Math.sin(st.t * 1.7) * (1 - sw), -h + Math.PI + 0.35 * (1 - sw), swg); if (st.box.glow) st.box.glow(0.22);
+    st.box.group.position.set(b.x, b.y, b.z); st.box.group.rotation.set(0.05 * Math.sin(st.t * 1.7) * (1 - sw), -h + Math.PI + 0.35 * (1 - sw), swg);
     const lt = { x: b.x, y: b.y + 0.5, z: b.z }, L = Math.hypot(tip.x - lt.x, tip.y - lt.y, tip.z - lt.z) || 1; st.line.visible = st.swing < 0.97; st.line.position.set((tip.x + lt.x) / 2, (tip.y + lt.y) / 2, (tip.z + lt.z) / 2); st.line.scale.y = L; st.line.quaternion.setFromUnitVectors(_c.set(0, 1, 0), _q.set(tip.x - lt.x, tip.y - lt.y, tip.z - lt.z).normalize());
     if (b.y > 0.05 && st.swing < 1) { st.dr = (st.dr || 0) - dt; if (st.dr <= 0) { st.dr = 0.05; spray(E, M).drip(b.x, b.y + 0.05, b.z); } if (!st.out) { st.out = true; spray(E, M).burst(b.x, 0.1, b.z, 26, 0.8); sfx(E, 'splash', 0.7); radio(E, M, linesOf(s, 'm20.05'), () => { st.said = true; }); } }
     // מצלמה: מהצד, רואים את יוסף, החבל והמים. בסוף — קרוב על הנשר שעל המכסה
@@ -347,7 +346,7 @@ const boat_escape = {
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); namePlate(E, M);
     const p = E.pos(), Va = V(E); if (!p.vid) return null;
-    if (!chestOf(E)) loadChest(E, p.vid, REAL.spawnProp(REAL.rt(E), 'chest', {}, null));
+    if (!chestOf(E)) loadChest(E, p.vid, dressChest(REAL.spawnProp(REAL.rt(E), 'chest', {}, null)));
     if (Va.get(p.vid).damage > 0.75) { Va.repair(p.vid); E.notify('"הדולפין" חזקה יותר ממה שהיא נראית', { ms: 2500 }); }
     const mm = mmBoat(E, M, { x: p.x - 60, z: p.z + 70, heading: headingOf(60, -70) }), v = mm && Va.get(mm);
     if (!v) return null;
@@ -368,6 +367,8 @@ const boat_escape = {
       const out = st.drv.control(v, dt, d > 90 ? 26 : d > 45 ? 19 : d > 26 ? 15 : 7); out.controls.boost = d > 110 ? 1 : 0; Va.setControls(mm, out.controls);
       if (d > 190) { const a = p.heading + Math.PI + 0.25, q = { x: p.x + fwdX(a) * 120, z: p.z + fwdZ(a) * 120 }; if (E.isWater(q.x, q.z)) Va.teleport(mm, { ...q, heading: headingOf(p.x - q.x, p.z - q.z) }); }
       showMeter('gap', { label: 'הרודפים', k: clamp(1 - (d - 15) / 110), hint: `${Math.round(d)} מ' מאחוריך` });
+      // נתקעו על סלע: גל אחד מחזיר למים
+      st.stk = p.kmh < 4 && near(p, GATE, 70) ? (st.stk || 0) + dt : 0; if (st.stk > 2.5) { st.stk = 0; E.api('ui').fade(true, 200); Va.teleport(p.vid, { x: 654, z: 2264, heading: headingOf(GATE.x - 654, GATE.z - 2264) }); E.api('ui').fade(false, 500); }
       const inX = Math.abs(p.x - GATE.x) < 46;
       if (st.t > 60 && !st.hint2) { st.hint2 = true; E.notify('המעבר מסומן בין שני הסלעים הגדולים', { ms: 3000 }); }
       if ((st.t > 110 && dist(p, GATE) < 500) || p.z < GATE.z + 6 && (inX || p.z < GATE.z - 45)) {
@@ -429,7 +430,7 @@ const pier_chest = {
     // המקום על הדק: באמצע הרציף, כמה צעדים לכיוון החוף
     st.spot = d.sz ? { x: d.x + 5, z: d.z + d.sz * (d.edge + 2.4), y: d.deck } : { x: d.x + d.sx * (d.edge + 2.4), z: d.z + 5, y: d.deck };
     st.box = chestOf(E); // בוקר: השמש נמוכה מעל הבניינים (לא קופצים בזמן)
-    if (!st.box) { st.box = REAL.spawnProp(REAL.rt(E), 'chest', {}, { ...st.spot, h: Math.PI / 2 }); st.phase = 'open'; }
+    if (!st.box) { st.box = dressChest(REAL.spawnProp(REAL.rt(E), 'chest', {}, { ...st.spot, h: Math.PI / 2 })); st.phase = 'open'; }
   },
   boatAt(st, E) { const v = st.box && st.box.vid && V(E).get(st.box.vid); return v ? { x: v.x, z: v.z } : st.dk; },
   tick(M, s, st, E, dt) {
@@ -443,7 +444,7 @@ const pier_chest = {
     const b = st.box;
     if (!st.map) b.open(clamp((st.t - 0.7) / 1.5));
     if (st.t > 2.7 && !st.map) {
-      b.open(1); b.group.children[b.group.children.length - 1].visible = false;
+      b.open(1); b.inside.visible = false;
       st.map = REAL.spawnProp(c, 'paper', { kind: 'map_half', w: 0.44, d: 0.3 }, null); c.hand = st.map;
       P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) st.map.sheet.rotation.x = -0.55;
       REAL.act(M, s, E, 'take', st.map); pier_chest.shot(st, 1);
