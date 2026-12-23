@@ -5,6 +5,7 @@ import { col } from '../../geo.js';
 import { K } from '../../materials.js';
 import { stripe } from '../util.js';
 import { C, PL, MET, GLOW, LAMPK, GLS, PAV, ASP, MARK, CRB, GRS, slab, disc, annulus, block, bench, bollard, tube, man } from './prims.js';
+import { flower } from '../../parks/prims.js';
 
 export function buildFront(Z) {
   const { S, env, B } = Z;
@@ -60,14 +61,17 @@ export function buildFront(Z) {
   for (const [bx0, bx1] of beds) {
     const bz0 = curbS + 5, bz1 = zN - 8;
     slab(gg((bx0 + bx1) / 2, (bz0 + bz1) / 2), bx0, bz0, bx1, bz1, yB + 0.32, C.grass, GRS, yB, col('#c9c2b2'));
-    // שיחים נמוכים ופרחים: גבעולים ירוקים (חרוט קטן) וכתר צבעוני — שורות
-    const palette = [col('#e8c13a'), col('#f4f1e8'), col('#d6403a'), col('#e8883a'), col('#8a5cc0')];
-    let n = 0;
-    for (let x = bx0 + 1.2; x < bx1 - 0.8; x += 1.5) for (let z = bz0 + 1.1; z < bz1 - 0.8; z += 1.5) {
-      n++;
-      const gb = gm(x, z), j = ((n * 37) % 11) / 11;
-      gb.cyl(x + (j - 0.5) * 0.3, yB + 0.32, z + (j - 0.5) * 0.3, 0.42, 0.14, 0.4 + j * 0.15, 7, col('#3f7a3a'), PL);
-      gb.cyl(x + (j - 0.5) * 0.3, yB + 0.62 + j * 0.15, z + (j - 0.5) * 0.3, 0.34, 0.1, 0.16, 7, palette[Math.abs(Math.floor(x / 1.5) + 2 * Math.floor(z / 1.5)) % 5], PL);
+    // שטיחי פרחים בפסים (כמו בכיכרות): משטח צבע נמוך עם דופן ירוקה, ועליו פרחים קטנים כמעט שטוחים. מעט משולשים, ונקרא גם מרחוק
+    const palette = [['#c9a93e', '#f3d465'], ['#d9d5c6', '#fbf8ee']]; // שני צבעים מתחלפים
+    const rows = Math.floor((bz1 - bz0 - 0.6) / 1.7), w0 = (bz1 - bz0 - 0.6) / rows;
+    for (let k = 0, n = 0; k < rows; k++) {
+      const z0 = bz0 + 0.5 + k * w0, z1 = z0 + w0 - 0.4, yF = yB + 0.46, [c0, c1] = palette[k % 2].map((c) => col(c));
+      gm(bx0, z0).box((bx0 + bx1) / 2, yB + 0.3, (z0 + z1) / 2, bx1 - bx0 - 1, z1 - z0, yF - yB - 0.3, 0, col('#4a7f36'), GRS, { topCol: c0, bottom: false });
+      for (let x = bx0 + 0.7; x < bx1 - 0.6; x += 0.62) for (let q = 0; q < 2; q++) {
+        n++;
+        const a = ((n * 37) % 23) / 23, b = ((n * 53) % 19) / 19;
+        flower(gm(x, z0), x + (b - 0.5) * 0.4, yF + 0.03 + 0.03 * a, z0 + (z1 - z0) * (0.12 + 0.5 * q + 0.3 * a), 0.07 + 0.04 * b, a * 6.283, 0.06 + 0.1 * b, c1);
+      }
     }
     // שני ספסלים בין הערוגה לציר, פונים אליו
     const west = bx0 < cx, bxc = west ? bx1 + 2.2 : bx0 - 2.2, ang = west ? -Math.PI / 2 : Math.PI / 2;

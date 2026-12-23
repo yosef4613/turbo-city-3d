@@ -21,7 +21,7 @@ export function buildPedGraph(pn) {
     const off = q.hw + q.sw * 0.5;
     for (const side of [-1, 1]) {
       const n = q.draw.length;
-      const x = new Float32Array(n), z = new Float32Array(n), y = new Float32Array(n), s = new Float32Array(n);
+      const x = new Float32Array(n), z = new Float32Array(n), y = new Float32Array(n), s = new Float32Array(n), k = new Float32Array(n);
       let L = 0;
       for (let i = 0; i < n; i++) {
         const p = q.draw[i];
@@ -29,14 +29,18 @@ export function buildPedGraph(pn) {
         x[i] = p.x + rx * off * side; z[i] = p.z + rz * off * side;
         const ix = p.x + rx * (q.hw - 0.3) * side, iz = p.z + rz * (q.hw - 0.3) * side;
         const yr = (FP && FP.yAt(ix, iz, H(ix, iz) + ROAD_LIFT)) ?? H(ix, iz) + ROAD_LIFT;
-        y[i] = Math.max(yr, H(x[i], z[i]) + ROAD_LIFT) + CURB_H;
+        // המדרכה מצוירת כמישור בין שפת הכביש (yr) לשפה החיצונית, שלא שוקעת בקרקע (roads.js · gy) — ולכן הגובה באמצע הוא הממוצע,
+        // ו-k הוא השיפוע לרוחב. לפי הקרקע שבאמצע הרגליים ריחפו או שקעו עד 8 ס"מ במדרון (ממצא 71)
+        const land = Math.max(yr, H(p.x + rx * (q.hw + q.sw) * side, p.z + rz * (q.hw + q.sw) * side) + ROAD_LIFT);
+        const yo = p.flat ? land + p.flat * (yr - land) : land;
+        y[i] = (yr + yo) / 2 + CURB_H; k[i] = ((yo - yr) / q.sw) * side;
         if (i) L += Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]);
         s[i] = L;
       }
       if (L < 6) continue;
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       for (let i = 0; i < n; i++) { minX = Math.min(minX, x[i]); maxX = Math.max(maxX, x[i]); minZ = Math.min(minZ, z[i]); maxZ = Math.max(maxZ, z[i]); }
-      const lane = { id: lanes.length, ei, side, x, z, y, s, len: L, w: q.sw, dist: q.dist, cls: q.e.cls, na: q.e.a, nb: q.e.b, minX, maxX, minZ, maxZ, links: [[], []], doors: [], benches: [] };
+      const lane = { id: lanes.length, ei, side, x, z, y, k, s, len: L, w: q.sw, dist: q.dist, cls: q.e.cls, na: q.e.a, nb: q.e.b, minX, maxX, minZ, maxZ, links: [[], []], doors: [], benches: [] };
       lanes.push(lane);
       laneOf.set(ei * 2 + (side > 0 ? 1 : 0), lane);
     }
@@ -195,7 +199,7 @@ export function hyp(x, z) {
 }
 
 // נקודה על נתיב במרחק s: מיקום, גובה, כיוון (tx,tz) והנורמל ימינה (nx,nz)
-const _sp = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, i: 0 };
+const _sp = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, k: 0, i: 0 }; // k — שיפוע לרוחב, לאורך (nx,nz)
 export function sampleLane(l, s, out = _sp) {
   const S = l.s, n = S.length;
   if (s <= 0) s = 0; else if (s >= l.len) s = l.len;
@@ -203,7 +207,7 @@ export function sampleLane(l, s, out = _sp) {
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
   const seg = S[hi] - S[lo] || 1e-6, t = (s - S[lo]) / seg;
   const dx = l.x[hi] - l.x[lo], dz = l.z[hi] - l.z[lo], L = hyp(dx, dz) || 1;
-  out.x = l.x[lo] + dx * t; out.z = l.z[lo] + dz * t; out.y = l.y[lo] + (l.y[hi] - l.y[lo]) * t;
+  out.x = l.x[lo] + dx * t; out.z = l.z[lo] + dz * t; out.y = l.y[lo] + (l.y[hi] - l.y[lo]) * t; out.k = l.k[lo] + (l.k[hi] - l.k[lo]) * t;
   out.tx = dx / L; out.tz = dz / L;
   out.nx = -out.tz; out.nz = out.tx; out.i = lo; // ימין לכיוון הנסיעה (rot)
   return out;

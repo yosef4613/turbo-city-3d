@@ -74,16 +74,24 @@ try {
     }, { id, q: hook.q }));
     const log = []; let guard = 0, sn = 50, lastObj = '', lastTalk = '', last = '', stuck = 0, over = false, ci = 0;
     while (guard++ < 1500) {
-      const r = await page.evaluate(async ({ id, want }) => {
+      const r = await page.evaluate(async ({ id, want, shots }) => {
         const G = window.__TC3D, M = G.api('missions'), P = G.api('player'), V = G.api('vehicles');
         const a = M.active();
         if (!a || a.id !== id) return { over: true };
         await new Promise((r) => setTimeout(r, 4));
         const RM = G.api('city').rooms && G.api('city').rooms(), q = M._room();
+        if (shots && q && q.ask && window.__askSeen !== a.stepId) { window.__askSeen = a.stepId; G.step(30); return { a, ask: true }; } // רגע ההחלטה — מצלמים לפני שבוחרים
         if ((a.type === 'choice' || (q && q.ask)) && !a.intro && want != null) { if (M.trigger('choose', want)) { G.step(30); return { a, chose: want }; } }
+        if (q) a.q = q;
         if (a.intro || a.scene || a.locked) { M.trigger('skip'); G.step(20); return { a }; }
         if (q) { // בתוך מבנה: נכנסים בדלת, הולכים אל הפעולה, F
           a.q = q;
+          if (q.goto && !q.busy && !q.speaking) { // מקום בגובה בעולם הפתוח (מגדל השעון): קופצים עם הגובה, ואז F או הבחירה
+            if (P.vehicle()) { P.exit(); G.step(60); }
+            if (Math.hypot(P.position().x - q.goto.x, P.position().z - q.goto.z) > 0.7 || Math.abs(P.position().y - q.goto.y) > 1) { P.teleport(q.goto.x, q.goto.z, P.position().heading, q.goto.y); G.step(10); }
+            if (want != null && q.picks.some((x) => x && x.endsWith('=' + want)) && M.trigger('choose', want)) { G.step(10); return { a, chose: want }; }
+            M.trigger('interact'); G.step(20); return { a };
+          }
           if (q.speaking) { M.trigger('skip'); M.trigger('interact'); G.step(30); return { a }; }
           if (!q.in) { const d = RM && RM.door(q.room, q.door); if (d && RM.state() === 'out') { if (P.vehicle()) P.exit(); G.step(10); if (Math.hypot(P.position().x - d.x, P.position().z - d.z) > 2) P.teleport(d.x, d.z, d.heading); G.step(5); if (RM.state() === 'out') RM.enter(q.room, { door: d.id, force: true }); } G.step(4); await new Promise((r) => setTimeout(r, 60)); return { a }; }
           if (q.over) { RM.exit(q.door); G.step(20); return { a }; }
@@ -106,8 +114,9 @@ try {
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
         return { a };
-      }, { id, want: choice[ci] });
+      }, { id, want: choice[ci], shots });
       if (r.over) { over = true; break; }
+      if (r.ask) { await snap(String(++sn).padStart(2, '0') + 'q_' + r.a.stepId.split('.')[1]); continue; }
       if (r.chose) { ci++; log.push('» ' + r.chose); }
       const k = r.a.stepId + '|' + r.a.objective;
       if (r.a.stepId !== last) { last = r.a.stepId; log.push(`${r.a.stepId.split('.')[1]} ${r.a.objective}`); await snap(String(log.length).padStart(2, '0') + '_' + last.split('.')[1]); }

@@ -49,7 +49,7 @@
     }
    }
   },
-  "ss_eliezer": {
+  "ss_eliezerb": {
    "name": "אליעזר",
    "role": "נהג אוטובוס, יום אחרון",
    "voice": "Algenib",
@@ -97,7 +97,7 @@
     }
    }
   },
-  "ss_zalman": {
+  "ss_zalmanp": {
    "name": "זלמן",
    "role": "פקיד הדואר",
    "voice": "Umbriel",
@@ -351,7 +351,7 @@
      "label": "התחנה בדרך השוק"
     }
    ],
-   "driver": "ss_eliezer",
+   "driver": "ss_eliezerb",
    "stops": [
     {
      "x": 1607.7,
@@ -442,7 +442,7 @@
    "scene": {
     "cast": [
      {
-      "char": "ss_eliezer",
+      "char": "ss_eliezerb",
       "to": [
        0.7,
        1.5
@@ -463,7 +463,7 @@
    "lines": [
     {
      "id": "ss_bus5.12",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "עולה? דלת קדמית בבקשה. סדר צריך להיות."
     },
     {
@@ -473,7 +473,7 @@
     },
     {
      "id": "ss_bus5.14",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "אני יודע. היום אני מחזיר את הכובע, ורציתי להיפרד מהקו כמו שצריך."
     },
     {
@@ -483,17 +483,17 @@
     },
     {
      "id": "ss_bus5.16",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "הוא לא ריק. פה ישב זלמן מהדואר, והקפה נשפך לו בכל רמזור. שם שני תאומים שרבו על החלון."
     },
     {
      "id": "ss_bus5.17",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "ובסוף אחד עם מעיל. עשרים שנה, לא אמר מילה. ביום האחרון של הקו השאיר לי צעיף על המושב."
     },
     {
      "id": "ss_bus5.18",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "נשארה לי תחנה אחת, מול הים. אשב פה רגע, ואסע אליה לאט. אין נוסעים, אין לחץ."
     }
    ],
@@ -520,14 +520,14 @@
      },
      "hint": "מצא את זלמן ליד הדואר",
      "board": [
-      "ss_zalman"
+      "ss_zalmanp"
      ],
      "say": {
       "kind": "scene",
       "lines": [
        {
         "id": "ss_bus5.19",
-        "char": "ss_zalman",
+        "char": "ss_zalmanp",
         "text": "אליעזר? היום? חכה, אני לוקח קפה. לא יודע לנסוע איתו בלי קפה."
        }
       ]
@@ -549,7 +549,7 @@
       "lines": [
        {
         "id": "ss_bus5.20",
-        "char": "ss_zalman",
+        "char": "ss_zalmanp",
         "text": "התאומים? הם יתחילו לריב עוד לפני שתעצור."
        },
        {
@@ -559,7 +559,7 @@
        },
        {
         "id": "ss_bus5.22",
-        "char": "ss_zalman",
+        "char": "ss_zalmanp",
         "text": "על מי התחיל."
        }
       ]
@@ -660,7 +660,7 @@
     "lines": [
      {
       "id": "ss_bus5.33",
-      "char": "ss_zalman",
+      "char": "ss_zalmanp",
       "text": "שבע־עשרה חולצות שפכתי בגלל הרמזור הזה. מתגעגע לכל אחת."
      }
     ]
@@ -704,15 +704,15 @@
     },
     "cast": [
      {
-      "char": "ss_eliezer",
+      "char": "ss_eliezerb",
       "to": [
        0.9,
        1.7
       ],
-      "look": "ss_zalman"
+      "look": "ss_zalmanp"
      },
      {
-      "char": "ss_zalman",
+      "char": "ss_zalmanp",
       "from": [
        -3,
        -1
@@ -721,7 +721,7 @@
        -0.8,
        1.6
       ],
-      "look": "ss_eliezer"
+      "look": "ss_eliezerb"
      },
      {
       "char": "ss_bentzi",
@@ -733,7 +733,7 @@
        -1.7,
        1.2
       ],
-      "look": "ss_eliezer"
+      "look": "ss_eliezerb"
      },
      {
       "char": "ss_meir",
@@ -757,7 +757,7 @@
        -3.1,
        1.5
       ],
-      "look": "ss_eliezer"
+      "look": "ss_eliezerb"
      }
     ],
     "open": {
@@ -768,17 +768,17 @@
    "lines": [
     {
      "id": "ss_bus5.35",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "התחנה הזאת… ביום חמישי היא תמיד הייתה מלאה."
     },
     {
      "id": "ss_bus5.36",
-     "char": "ss_zalman",
+     "char": "ss_zalmanp",
      "text": "איחרת אחת־עשרה שנה, אליעזר. הקפה שלי קר."
     },
     {
      "id": "ss_bus5.37",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "דלת קדמית, בבקשה. סדר צריך להיות."
     }
    ]
@@ -801,7 +801,7 @@
       },
       {
        "id": "ss_bus5.39",
-       "char": "ss_eliezer",
+       "char": "ss_eliezerb",
        "text": "אני? איפה יושבים?"
       }
      ]
@@ -817,7 +817,7 @@
       },
       {
        "id": "ss_bus5.41",
-       "char": "ss_zalman",
+       "char": "ss_zalmanp",
        "text": "בלי רמזורים? אז על מה אשפוך?"
       }
      ]
@@ -841,11 +841,11 @@
    },
    "radius": 18,
    "riders": [
-    "ss_zalman",
+    "ss_zalmanp",
     "ss_bentzi",
     "ss_meir",
     "ss_silent",
-    "ss_eliezer"
+    "ss_eliezerb"
    ],
    "sayAt": [
     {
@@ -853,7 +853,7 @@
      "lines": [
       {
        "id": "ss_bus5.42",
-       "char": "ss_eliezer",
+       "char": "ss_eliezerb",
        "text": "שלושים שנה ראיתי כביש. מפה רואים בתים."
       }
      ]
@@ -879,7 +879,7 @@
     "lines": [
      {
       "id": "ss_bus5.45",
-      "char": "ss_zalman",
+      "char": "ss_zalmanp",
       "text": "הקפה! שמונה־עשרה!"
      }
     ]
@@ -901,9 +901,9 @@
     "label": "התחנה האחרונה, מול הים"
    },
    "radius": 24,
-   "driver": "ss_eliezer",
+   "driver": "ss_eliezerb",
    "riders": [
-    "ss_zalman",
+    "ss_zalmanp",
     "ss_bentzi",
     "ss_meir",
     "ss_silent"
@@ -915,7 +915,7 @@
      "lines": [
       {
        "id": "ss_bus5.46",
-       "char": "ss_eliezer",
+       "char": "ss_eliezerb",
        "text": "אל תמהר שם מקדימה. מאחוריך יש קו חמש.",
        "note": "בקשר"
       }
@@ -927,7 +927,7 @@
      "lines": [
       {
        "id": "ss_bus5.47",
-       "char": "ss_zalman",
+       "char": "ss_zalmanp",
        "text": "שלוש פניות ואף טיפה. זה לא אותו קו.",
        "note": "בקשר"
       }
@@ -962,7 +962,7 @@
     },
     "cast": [
      {
-      "char": "ss_eliezer",
+      "char": "ss_eliezerb",
       "to": [
        0.9,
        1.6
@@ -975,15 +975,15 @@
        -0.8,
        1.5
       ],
-      "look": "ss_eliezer"
+      "look": "ss_eliezerb"
      },
      {
-      "char": "ss_zalman",
+      "char": "ss_zalmanp",
       "to": [
        -1.8,
        1.2
       ],
-      "look": "ss_eliezer"
+      "look": "ss_eliezerb"
      },
      {
       "char": "ss_gavriel",
@@ -995,7 +995,7 @@
        2.0,
        1.3
       ],
-      "look": "ss_eliezer"
+      "look": "ss_eliezerb"
      }
     ],
     "open": {
@@ -1015,7 +1015,7 @@
     },
     {
      "id": "ss_bus5.49",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "…עשרים שנה."
     },
     {
@@ -1030,7 +1030,7 @@
     },
     {
      "id": "ss_bus5.52",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "המנהל. אני אסביר. לקחתי מפתח שלא…"
     },
     {
@@ -1040,7 +1040,7 @@
     },
     {
      "id": "ss_bus5.54",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "גבי? עם התיק הענק?"
     },
     {
@@ -1185,7 +1185,7 @@
   },
   {
    "id": "eliezer",
-   "npc": "ss_eliezer",
+   "npc": "ss_eliezerb",
    "at": {
     "x": 920,
     "z": 1671.6,
@@ -1199,7 +1199,7 @@
    "say": [
     {
      "id": "ss_bus5.57",
-     "char": "ss_eliezer",
+     "char": "ss_eliezerb",
      "text": "עולה? דלת קדמית. סתם. שב, הים לא בורח."
     }
    ]

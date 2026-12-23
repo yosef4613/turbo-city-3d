@@ -23,7 +23,8 @@ export function createSideStories(E, defs, h) {
   const spots = new Map(); // id → המקום של ההתחלה
 
   const hoursOk = (d) => { const q = d.start.hours; if (!q) return true; const x = h.tod(); return q[0] <= q[1] ? x >= q[0] && x < q[1] : x >= q[0] || x < q[1]; };
-  const open = (d) => !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
+  let ready = false; // הקוד של הסיפורים נטען (lazy.js)
+  const open = (d) => ready && !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
   const startSpot = (d) => { if (!spots.has(d.id)) spots.set(d.id, fixedSpot(E, d.start.at)); return spots.get(d.id); };
   // המקום של שלב: שם ממשיכים סיפור שהושהה
   const stepAt = (d, i) => { for (let k = i; k < d.steps.length; k++) { const s = d.steps[k], a = s.at || s.poi || s.pickup || (s.options && s.options[0].at); if (a) return a; } return d.start.at; };
@@ -98,10 +99,11 @@ export function createSideStories(E, defs, h) {
   }
 
   return {
-    defs, offers, world,
+    defs, offers, world, setReady() { ready = true; },
     isOpen: (id) => { const d = defs.find((x) => x.id === id); return !!d && open(d); },
     tick(dt) {
       t += dt;
+      if (!ready) return;
       world.tick(dt);
       if ((acc += dt) < 0.1) return;
       const s = acc; acc = 0;

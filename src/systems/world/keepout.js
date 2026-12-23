@@ -137,6 +137,7 @@ export function missionKeepOut() {
   // "התרופה מהאוויר": מנחת ראש הגבעה, השולחן לידו, והקרחת שבה מחכה רפאל
   for (const [x, z, r] of [[3464, 506, 11.5], [3470, 514, 7], [3458, 655, 9.5]]) out.push(Array.from({ length: 12 }, (_, i) => [x + Math.cos((i / 12) * Math.PI * 2) * r, z + Math.sin((i / 12) * Math.PI * 2) * r]));
   band(M27_LOT, 4.9); band(M27_PARK, 3.2);
+  out.push(rect(1605.5, 256, 1618.5, 280.5)); // האסם של סיפור הצד (missions/sidestories/barn_build.js): לא צומח עשב ברצפה
   return out;
 }
 

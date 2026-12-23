@@ -172,7 +172,7 @@ if (needBrowser) {
       ok('אף שלב לא נפתר בכפייה (trigger force)', !forcedAll.length, forcedAll.join(' '));
       const st = await page.evaluate(() => window.__TC3D.state().missions);
       ok('כל 30 מסומנות done', st.done === ids.length, st.done + '');
-      ok('ביצועים: ≤ 0.3 מ"ש לצעד בממוצע', st.ms <= 0.3, st.ms + ' מ"ש (שיא ' + st.maxMs + ')');
+      ok('ביצועים: ≤ 0.3 מ"ש לצעד בממוצע', st.avgMs <= 0.3, st.avgMs + ' מ"ש (שיא ' + st.maxMs + ', בסוף ' + st.ms + ')');
       const se = await sysErrors(page);
       ok('אין שגיאות מערכת', !se.length, se.join(' | '));
       ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));

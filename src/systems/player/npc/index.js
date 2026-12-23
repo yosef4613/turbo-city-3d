@@ -133,6 +133,7 @@ export function createNpc(ctx) {
     const k = n.height / 1.78;
     const e = n.eye;
     // ישיבה: האגן יורד מ-0.95 ל-0.495 (NPC_SIT/chairPose)
+    if (n.state === 'sit' && n.lowSeat) return n.y + (n.lowSeat.hipY + (e - 1.05) * Math.cos(n.lowSeat.rec) + 0.1) * k; // מושב נמוך: נשענים לאחור (riders.js)
     return n.y + (n.state === 'sit' ? (e - 0.455) * k : e * k);
   }
   function headOf(n, out) {
@@ -544,7 +545,8 @@ export function createNpc(ctx) {
     if (!local && n.ride) n.ride.vid = null;
     // ברכב: ידיים על הירכיים וגב למשענת (גם בכניסה וביציאה); החגורה — רק כשיושבים
     const inCar = local || !!(n.rider && n.rider.phase !== 'walk' && n.rider.phase !== 'out' && n.rider.phase !== 'leave' && n.rider.phase !== 'stood');
-    if (n.anim.setSeat && inCar !== !!n.carSeat) { n.carSeat = inCar; n.anim.setSeat(inCar ? 'car' : 'chair'); }
+    const low = inCar && n.rider && n.rider.seat ? n.rider.seat.low || null : null;
+    if (n.anim.setSeat && (inCar !== !!n.carSeat || low !== (n.lowSeat || null))) { n.carSeat = inCar; n.lowSeat = low; n.anim.setSeat(inCar ? 'car' : 'chair', low); }
     if (wasRide !== local) { n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h; }
     // הליכה מכוונת (החבר שהולך אחרי יוסף): אל נקודה או בכיוון, במהירות נתונה; נחסם — עוצרים
     n.driving = false;
@@ -793,6 +795,14 @@ export function createNpc(ctx) {
         n.grip.add(obj); n.held = obj;
       }
       n.anim.hold(!!obj);
+      return true;
+    },
+    // חפץ על הראש (קסדה, כובע): מצויר בלבד, של מי שהעביר. null — מורידים
+    wear(id, obj) {
+      const n = npcs.get(id), head = n && n.b.bones && n.b.bones.head;
+      if (!head) return false;
+      if (n.worn) { n.worn.removeFromParent(); n.worn = null; }
+      if (obj) { head.add(obj); n.worn = obj; }
       return true;
     },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים
