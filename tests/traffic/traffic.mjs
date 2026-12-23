@@ -159,14 +159,30 @@ try {
 
   // ---------- 3) דטרמיניזם ----------
   {
-    const run = async () => {
+    // משווים את הסימולציה בלבד. מצב הציור תלוי בשעון (Worker שמפענח לוגואים, צי המטוסים שנטען ברקע) ולא נכנס להשוואה:
+    // זה מה שהפיל את הבדיקה לפעמים (port.logos ‏1 מול 2, ‏logosN ‏0 מול 4 כשהמחשב עמוס)
+    const run = async (wait = 0) => {
       const { page, errors } = await open('?test=traffic&seed=5');
-      const r = await page.evaluate(() => { const s = window.__TC3D.step(900); const t = { ...s.traffic }; delete t.perf; return JSON.stringify({ t, v: s.vehicles }); });
+      if (wait) await page.waitForTimeout(wait);
+      const r = await page.evaluate(() => {
+        const s = window.__TC3D.step(900);
+        const t = { ...s.traffic, transit: { ...s.traffic.transit } };
+        delete t.perf; delete t.transit.airportDraw; delete t.transit.groundDraw; delete t.transit.wakes; // השובל — ציור בזמן אמת, לא סימולציה
+        if (t.transit.port) { t.transit.port = { ...t.transit.port }; delete t.transit.port.logos; delete t.transit.port.logosN; }
+        return { t, v: s.vehicles };
+      });
       await page.close();
       return { r, errors };
     };
-    const a = await run(), b = await run();
-    ok('דטרמיניסטי: שתי ריצות זהות (900 צעדים)', a.r === b.r);
+    const diff = (x, y, p = '', out = []) => {
+      if (x && y && typeof x === 'object' && typeof y === 'object') for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) diff(x[k], y[k], p + '.' + k, out);
+      else if (x !== y) out.push(`${p}: ${JSON.stringify(x)} / ${JSON.stringify(y)}`);
+      return out;
+    };
+    // הריצה השנייה מתחילה 6 שנ' אחרי הטעינה — כך שתלות בשעון נתפסת תמיד, ולא רק במחשב עמוס
+    const a = await run(), b = await run(6000);
+    const df = diff(a.r, b.r);
+    ok('דטרמיניסטי: שתי ריצות זהות (900 צעדים)', df.length === 0, df.slice(0, 5).join(' | '));
     ok('אין שגיאות בקונסול (דטרמיניזם)', a.errors.length + b.errors.length === 0, a.errors.concat(b.errors).slice(0, 3).join(' | '));
   }
 

@@ -24,8 +24,8 @@ export default function create(K) {
     const out = [];
     const tabs = h('div', { style: { display: 'flex', gap: '6px', margin: '4px 0 8px' } },
       ...[['dep', 'המראות', 'plane'], ['arr', 'נחיתות', 'plane']].map(([k, label]) => h('button', {
-        class: 'pill ' + (S.tab === k ? 'gold' : ''), style: { flex: '1', padding: '7px 0', cursor: 'pointer' }, text: label,
-        onclick: () => { S.tab = k; K.refresh(); },
+        class: 'btn small tc-interactive' + (S.tab === k ? ' primary' : ''), style: { flex: '1', justifyContent: 'center' }, data: { nav: '1', id: 'fl_' + k }, text: label,
+        on: { click: () => { S.tab = k; K.refresh(); } }, // לא onclick: h() שם פונקציה בתכונת HTML והיא לא רצה — הלשונית "נחיתות" לא נפתחה
       })));
     out.push(tabs);
     const D = S.data;
@@ -36,9 +36,8 @@ export default function create(K) {
       h('span', { text: 'שעה' }), h('span', { text: 'טיסה' }), h('span', { text: S.tab === 'dep' ? 'יעד' : 'מוצא' }), h('span', { text: 'שער' }), h('span', { style: { textAlign: 'end' }, text: 'מצב' })));
     if (!list.length) out.push(empty('plane', S.tab === 'dep' ? 'אין המראות כרגע' : 'אין נחיתות כרגע'));
     for (const r of list.slice(0, 14)) out.push(row(r, S.tab));
-    out.push(h('label', { style: { display: 'flex', gap: '6px', alignItems: 'center', fontSize: '12px', opacity: '0.75', marginTop: '10px', cursor: 'pointer' } },
-      h('input', { type: 'checkbox', checked: S.cargo, onchange: (e) => { S.cargo = !!e.target.checked; K.refresh(); } }), h('span', { text: 'להציג גם טיסות מטען' })));
-    void iconEl;
+    out.push(h('button', { class: 'btn small tc-interactive', style: { width: '100%', marginTop: '10px' }, data: { nav: '1', id: 'fl_cargo' }, on: { click: () => { S.cargo = !S.cargo; K.refresh(); } } },
+      iconEl(S.cargo ? 'check' : 'plane', 18, tok[S.cargo ? 'tc-ok' : 'tc-mut']), h('span', { text: S.cargo ? 'טיסות מטען מוצגות' : 'להציג גם טיסות מטען' })));
     return out;
   }
   let last = 0;

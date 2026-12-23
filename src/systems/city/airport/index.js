@@ -83,9 +83,9 @@ export function withAirport(lm, { world, env, ctx }) {
       if (parts.bridges) parts.bridges.step(dt);
     };
     const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
-    lm.frame = function (night, t, cam) {
+    lm.frame = function (night, t, cam, ...rest) {
       const tp = MK ? performance.now() : 0;
-      if (prevFrame) prevFrame.call(lm, night, t, cam);
+      if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
       if (MK) MK.add('city.lm.base', performance.now() - tp);
       const tl = MK ? performance.now() : 0;
       if (landside) landside.frame(night, t, cam);
@@ -118,7 +118,7 @@ export function withAirport(lm, { world, env, ctx }) {
         if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
         const c = render && render.camera ? render.camera() : null;
         const cv = render && render.canvas ? render.canvas() : null;
-        parts.lights.frame(c, cv ? cv.height : 720);
+        parts.lights.frame(c, render && render.sceneHeight ? render.sceneHeight() : cv ? cv.height : 720);
       }
       const ts = MK ? performance.now() : 0;
       if (parts.tower) parts.tower.frame(night);
@@ -159,7 +159,7 @@ export function withAirport(lm, { world, env, ctx }) {
     lm.airport.preloadIfNear = () => (parts.signs && nearPlayer() === true ? parts.signs.preload() : null);
     group.userData.airport = lm.airport; // לבדיקות (מוצאים בסצנה לפי השם)
     // הטרמינל מבפנים (גרסה 2): נכנסים ברגל בדלת הראשית — הקוד כולו ב-terminal/
-    try { withTerminal(lm, { L, ctx, world }); } catch (e) { ctx.warn('הטרמינל מבפנים לא נבנה: ' + (e && e.message)); }
+    try { withTerminal(lm, { L, ctx, world, env }); } catch (e) { ctx.warn('הטרמינל מבפנים לא נבנה: ' + (e && e.message)); }
     if (lm.done) lm.done.add('airport');
   } catch (e) { ctx.warn('שדה התעופה (מבנים) לא נבנה: ' + (e && e.message)); }
   return lm;

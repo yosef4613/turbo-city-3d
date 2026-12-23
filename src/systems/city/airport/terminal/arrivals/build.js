@@ -366,7 +366,6 @@ export function buildArrivals(P, A) {
     const x0 = ex.x - ex.w / 2, x1 = ex.x + ex.w / 2, z = LOW.z0;
     box(x0 - 0.2, 0, z - 0.3, x0, 3.2, z + 0.15, C.dark, TK.metal); box(x1, 0, z - 0.3, x1 + 0.2, 3.2, z + 0.15, C.dark, TK.metal);
     box(x0 - 0.2, 3.0, z - 0.3, x1 + 0.2, 3.3, z + 0.15, C.dark, TK.metal);
-    for (let i = 0; i < 4; i++) { const a = x0 + i * ex.w / 4; gbox(a + 0.05 + (i % 2 ? 0.6 : 0), 0.05, z + 0.02, a + ex.w / 4 - 0.05 + (i % 2 ? 0.6 : 0), 2.95, z + 0.06); }
     box(x0 - 0.4, 0, z - 2.6, x1 + 0.4, 6.0, z - 2.5, '#e9f2f8', TK.glow);            // אור היום בחוץ
     box(x0 - 0.4, 0, z - 2.6, x1 + 0.4, 0.02, z, '#bdbcb6', TK.apron);
     box(x0 + 0.3, 0.002, z + 0.2, x1 - 0.3, 0.012, z + 2.6, '#3b3f44', TK.carpet);

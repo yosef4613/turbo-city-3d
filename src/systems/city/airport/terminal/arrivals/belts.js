@@ -210,6 +210,8 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     tex,
     uvOf(name) { const r = RECT[name]; if (!r) return null; return [r[0] / 1024, 1 - (r[1] + r[3]) / 512, (r[0] + r[2]) / 1024, 1 - r[1] / 512]; },
     prefill,
+    // כניסה חדשה לטרמינל (המקום נשאר בזיכרון): סרטים ריקים, שערים סגורים, ומונה המזוודות מתחילת הכניסה
+    reset(now) { emitted.clear(); lastNow = now; bags.count = 0; for (const b of belts) { b.list.length = 0; b.pend = 0; b.emitT = 0; b.seq = 0; } for (const g of gates) g.open = g.want = 0; },
     // סרט "פעיל": יש עליו מזוודות, מזוודות בדרך מעגלה, או טיסה שנחתה ובדרך אליו — רק שם עומדים נוסעים ומחכים
     activeBelt(n) {
       const b = belts.find((x) => x.c.n === n);

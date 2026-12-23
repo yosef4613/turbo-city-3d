@@ -8,6 +8,8 @@ import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
 const HIST_MAX = 40;
+const TAKE_R = 60;    // מ' — רכב שלך שקרוב אליך: נכנסים אליו במקום; רחוק יותר — מביאים אותו למוסך
+const TOW_FEE = 150;  // גרירה ותיקון של רכב שלך שהושבת או טבע (כמו player/rescue.js)
 const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
 // כשאין ב-vehicles את הדגם המבוקש (גרסת הגיבוי) — הסוג הקרוב
 const TYPE_FALLBACK = { hatch: 'hatch', sedan: 'sedan', pickup: 'van', minivan: 'van', jeep: 'van', ev: 'sedan', suv: 'van', sport: 'sport', luxury: 'sedan', wedge: 'sport', comet: 'sport', oldpickup: 'van', tow: 'tow', racecar: 'sport' };
@@ -52,7 +54,7 @@ export default function create() {
 
   function change(delta, reason, cat) {
     delta = Math.round(delta);
-    if (!delta) return;
+    if (!delta || !Number.isFinite(delta)) return;
     money = Math.max(0, money + delta);
     const c = cat || String(reason || '').split(':')[0] || 'other';
     const bucket = delta > 0 ? stats.earned : stats.spent;
@@ -189,6 +191,9 @@ export default function create() {
   // ---------- התצוגה לפני קנייה ----------
   function previewStart(kind, data) {
     if (!showroom) return null;
+    // בזמן נסיעה — בלי מצלמה על הבמה (קודם המצלמה עזבה את הכביש והרכב המשיך לנסוע בלי שרואים)
+    const mine = playerVid(), mv = mine ? call('vehicles', 'get', mine) : null;
+    if (mv && Math.abs(mv.kmh || 0) > 12) { showroom.stop(); return null; }
     const res = showroom.start(kind, data);
     if (res) ctx.emit('garage:preview', { kind, id: data.id || data.part || data.color || null, price: data.price || 0 });
     return res;
@@ -207,12 +212,15 @@ export default function create() {
     }
     return out;
   }
+  const chased = () => Number(call('police', 'wanted')) > 0;
   function paintCatalog() {
     const P = cfg.paint;
     const base = P.palette.map((c) => ({ id: c.id, name: c.name, hex: c.hex, price: P.price, special: false, locked: !isUnlocked('garage'), reason: isUnlocked('garage') ? null : UNLOCK_TEXT.garage }));
     const sp = P.special.map((c) => { const r = lockReason(c.unlock, c.chapter); return { id: c.id, name: c.name, hex: c.hex, price: c.price, special: true, note: c.note || '', locked: !!r, reason: r }; });
     return [...base, ...sp];
   }
+  const colorOf = (vid) => { const st = call('vehicles', 'saveState', vid); return knownColor.get(vid) || (st && st.color) || null; };
+  const sameColor = (vid, hex) => String(colorOf(vid) || '').toLowerCase() === String(hex).toLowerCase();
   function paintById(color) {
     if (!color) return null;
     const s = String(color).toLowerCase();
@@ -236,6 +244,31 @@ export default function create() {
     return carById(id);
   }
 
+  const isMine = (id) => ownedCars.has(id) || !!(carById(id) && carById(id).owned);
+  // ה-vid של רכב שבבעלותך אם הוא בחוץ (או null)
+  function vidOf(id) {
+    const vid = [...myCars].find(([, m]) => m === id)?.[0] || null;
+    if (vid && !call('vehicles', 'get', vid)) { myCars.delete(vid); return null; }
+    return vid;
+  }
+  function takeInfo(id) {
+    const out = { reason: null, fee: 0, broken: false, far: false, garage: false };
+    if (!isMine(id)) { out.reason = 'הרכב לא שלך'; return out; }
+    const vid = vidOf(id), mine = playerVid();
+    if (vid && vid === mine) { out.reason = 'אתה כבר נוהג ברכב הזה'; return out; }
+    const P = call('player', 'position'), v = vid ? call('vehicles', 'get', vid) : null, me = mine ? call('vehicles', 'get', mine) : null;
+    const d = P && v ? Math.hypot(v.x - P.x, v.z - P.z) : Infinity;
+    if (!garage.at && d > TAKE_R) { out.reason = 'הרכב מחכה לך במוסך של טורבו'; out.garage = true; return out; }
+    if (me && Math.abs(me.kmh || 0) > 6) { out.reason = 'קודם עוצרים את הרכב'; return out; }
+    if (v) {
+      const tm = call('vehicles', 'telemetry', vid) || {};
+      out.far = d > TAKE_R;
+      out.broken = v.damage >= 1 || !!tm.inWater || !!call('world', 'isWater', v.x, v.z);
+      if (out.broken) out.fee = Math.min(TOW_FEE, money); // כמו R ברכב מושבת (player/rescue.js)
+    }
+    return out;
+  }
+
   function spawnOwned(id) {
     const m = modelOf(id);
     if (!m || !showroom) return null;
@@ -254,7 +287,7 @@ export default function create() {
     money: () => money,
     can: (amount) => Number.isFinite(amount) && money >= amount,
     add(amount, reason) {
-      if (!(amount > 0)) return false;
+      if (!(amount > 0) || !Number.isFinite(amount)) return false;
       change(amount, reason || 'other');
       return true;
     },
@@ -279,14 +312,14 @@ export default function create() {
       ctx.emit('garage:upgraded', { part, level: up[part], vid: vid || undefined });
       return true;
     },
-    // --- תיקון וצבע ---
+    // --- תיקון וצבע --- (מהטלפון, בכל מקום; אבל לא באמצע מרדף — אחרת כל נזק נמחק בלחיצה)
     repairCost(vid) {
       const v = call('vehicles', 'get', vid);
       if (!v) return 0;
       return repairPrice(cfg, v.damage, valueOfType(v.type));
     },
     repair(vid) {
-      if (!isUnlocked('garage')) return false;
+      if (!isUnlocked('garage') || chased()) return false;
       const cost = api.repairCost(vid);
       if (!(cost > 0) || money < cost) return false;
       change(-cost, 'garage:repair', 'repair');
@@ -297,7 +330,7 @@ export default function create() {
     paintCatalog,
     paint(vid, color) {
       const c = paintById(color);
-      if (!c || c.locked || !call('vehicles', 'get', vid)) return false;
+      if (!c || c.locked || !call('vehicles', 'get', vid) || sameColor(vid, c.hex) || chased()) return false; // לא גובים על הצבע שכבר יש
       const setColor = fn('vehicles', 'setColor');
       if (!setColor || money < c.price) return false;
       change(-c.price, 'garage:paint', 'paint');
@@ -319,15 +352,24 @@ export default function create() {
       ctx.emit('garage:vehicle', { id, type: resolveType(m), price: m.price, vid: vid || undefined });
       return true;
     },
-    // הוצאת רכב שבבעלותך מהמוסך (הוא מחכה בחניה). enter — השחקן נכנס אליו
+    // הוצאת רכב שבבעלותך מהמוסך (הוא מחכה בחניה). enter — השחקן נכנס אליו: רק ליד המוסך או ליד הרכב עצמו, וכשעומדים
+    // (כמו activateOwnedVehicle במשחק הקודם). הרכב מגיע אל השחקן — לא השחקן אל הרכב.
     takeVehicle(id, opts = {}) {
-      if (!(ownedCars.has(id) || (carById(id) && carById(id).owned))) return null;
-      let vid = [...myCars].find(([, m]) => m === id)?.[0] || null;
-      if (vid && !call('vehicles', 'get', vid)) { myCars.delete(vid); vid = null; }
+      if (!isMine(id)) return null;
+      if (opts.enter && takeInfo(id).reason) return null;
+      const T = opts.enter ? takeInfo(id) : null;
+      let vid = vidOf(id);
       if (!vid) vid = spawnOwned(id);
-      if (vid && opts.enter) call('player', 'enter', vid);
+      if (!vid || !opts.enter) return vid;
+      if (T.fee > 0) change(-T.fee, 'rescue:tow', 'repair');
+      if (T.broken) call('vehicles', 'repair', vid);
+      if (T.far || T.broken) { const pose = showroom.parkingPose(0, vid); if (pose) call('vehicles', 'teleport', vid, pose); }
+      if (playerVid()) call('player', 'exit');
+      call('player', 'enter', vid);
       return vid;
     },
+    // מה יקרה ב"הוצא מהמוסך": {reason — למה אי אפשר עכשיו (או null), fee — גרירה ותיקון לרכב מושבת, broken, far, garage — צריך לבוא למוסך}
+    takeInfo: (id) => takeInfo(id),
     // --- תצוגה לפני קנייה ---
     previewUpgrade(part) {
       if (!PARTS.includes(part)) return null;
@@ -348,14 +390,14 @@ export default function create() {
       const v = vid ? call('vehicles', 'get', vid) : null;
       if (!v) return null;
       const r = previewStart('paint', { color: c.hex, id: c.id, price: c.price, type: v.type, vid });
-      return { kind: 'paint', color: c.hex, name: c.name, price: c.price, reason: c.locked ? c.reason : money < c.price ? 'אין מספיק כסף' : null, vid: r ? r.vid : null };
+      return { kind: 'paint', color: c.hex, name: c.name, price: c.price, reason: c.locked ? c.reason : chased() ? 'בזמן מרדף אי אפשר לצבוע' : sameColor(vid, c.hex) ? 'זה כבר הצבע של הרכב' : money < c.price ? 'אין מספיק כסף' : null, vid: r ? r.vid : null };
     },
     previewVehicle(id) {
-      const m = carById(id);
+      const m = String(id).startsWith('story:') && ownedCars.has(id) ? { price: 0, ...modelOf(id) } : carById(id);
       if (!m) return null;
       const spec = call('vehicles', 'spec', resolveType(m));
-      const owned = !!m.owned || ownedCars.has(id);
-      const r = previewStart('vehicle', { id, price: owned ? 0 : m.price, type: resolveType(m) });
+      const owned = isMine(id);
+      const r = previewStart('vehicle', { id, price: owned ? 0 : m.price, type: resolveType(m), color: owned ? colorOf(vidOf(id)) || m.color : m.color });
       return { kind: 'vehicle', id, name: m.name, price: m.price, owned, reason: owned ? null : lockReason('garage', m.chapter, m.price), stats: statBars(spec, {}, cfg), vid: r ? r.vid : null };
     },
     preview: () => (showroom ? showroom.info() : null),
@@ -377,14 +419,15 @@ export default function create() {
       const spec = v ? call('vehicles', 'spec', v.type) : null;
       return {
         open: garage.at, unlocked: { garage: isUnlocked('garage'), upgrades: isUnlocked('garage_upgrades') }, money, chapter: cur(),
-        vehicle: v ? { vid, type: v.type, name: (spec && spec.name) || v.type, damage: damage01(v.damage), repairCost: api.repairCost(vid), stats: statBars(spec, up, cfg), color: knownColor.get(vid) || null } : null,
+        vehicle: v ? { vid, type: v.type, name: (spec && spec.name) || v.type, damage: damage01(v.damage), repairCost: api.repairCost(vid), stats: statBars(spec, up, cfg), color: colorOf(vid) } : null,
         upgrades: cfg.upgrades.order.map((part) => {
           const P = cfg.upgrades.parts[part];
           const next = upgradeCatalog().find((c) => c.part === part && c.level === up[part] + 1) || null;
           return { part, name: P.name, icon: P.icon, desc: P.desc, level: up[part], max: MAX_LEVEL, next };
         }),
         paints: paintCatalog(),
-        vehicles: vehicleCatalog(),
+        // וגם הרכבים שקיבלת בסיפור (הגרר, מכונית המירוץ, "הנשר") — קודם הם לא הופיעו ואי אפשר היה להוציא אותם
+        vehicles: [...ownedVehicles().filter((v) => v.story && !v.boat).map((v) => ({ id: v.id, q: null, type: v.type, name: v.name, price: 0, chapter: 1, class: 'story', desc: 'שלך — מהסיפור', owned: true, available: false, reason: null, vid: v.vid })), ...vehicleCatalog()],
         preview: showroom ? showroom.info() : null,
       };
     },
@@ -511,7 +554,9 @@ export default function create() {
   function onHour() {
     const a = absHour();
     if (lastAbsHour == null) { lastAbsHour = a; return; }
-    const h = Math.max(0, Math.min(24, a - lastAbsHour));
+    // שעה אחת לכל היותר: העסקים מכניסים על זמן שמשחקים (כמו במשחק הקודם — "דקה של משחק פעיל"), לא על קפיצת שעון.
+    // קודם שינה עד הבוקר מילאה את כל הקופות בבת אחת — ושינה חוזרת נתנה כסף בלי סוף
+    const h = Math.max(0, Math.min(1, a - lastAbsHour));
     lastAbsHour = a;
     accrue(h);
   }

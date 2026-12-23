@@ -62,15 +62,102 @@ function depthProxies(scene, skip) {
   return root;
 }
 
-const race = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+// ממתינים עד שכל התוכניות מוכנות (KHR_parallel_shader_compile — שאלה שלא חוסמת), עד timeoutMs. כל התוכניות, ולא רק ה"נוכחית"
+// של כל חומר (כמו compileAsync): חומר שקוף דו-צדדי מגיש שתיים. מחזיר כמה עוד לא מוכנות
+const used = new WeakSet();
+export async function waitPrograms(renderer, timeoutMs, onProgress = null) {
+  const t0 = performance.now();
+  const left = new Set(renderer.info.programs || []);
+  const n = left.size;
+  for (;;) {
+    // ...ומיד גם ה"שימוש הראשון" (getUniforms): יומני השיידר, מצב הקישור ורשימת האחידים — עשרות שאלות שחוסמות את החוט הראשי.
+    // בלי זה הן נשאלות בציור הראשון של כל תוכנית, באמצע נסיעה (מדידה של מכונה 44: ‏21 חסימות ב-21 שנ' ב-SwiftShader)
+    const ts = performance.now();
+    for (const p of left) {
+      if (p.isReady && !p.isReady()) continue;
+      left.delete(p);
+      if (p.program && !used.has(p)) { used.add(p); try { p.getUniforms(); p.getAttributes(); } catch { /* הציור ידווח */ } }
+      if (performance.now() - ts > 12) break; // פס הטעינה ממשיך לזוז
+    }
+    if (onProgress && n) onProgress(1 - left.size / n);
+    if (!left.size || performance.now() - t0 > timeoutMs) return left.size;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+}
+
+// ציור ראשון לכל תוכנית (r4-stall-gc) — מאחורי מסך הטעינה. גם אחרי שהתוכנית מוכנה, הציור הראשון שלה עולה: three שואל את
+// הדרייבר על כל האחידים (עשרות שאלות חוסמות לתוכנית), ו-ANGLE/D3D11 (Windows) משלים גרסה של השיידר לפי מבנה הקודקודים ורק
+// בציור עצמו. לכל תוכנית שעוד לא צוירה: "בובה" של הרשת הקטנה ביותר שמשתמשת בה, בציור אחד של הסצנה לפיקסל אחד.
+const WARM_VERTS = 60000;
+const noop = () => {};
+export function warmDraw({ renderer, scene, camera, post }) {
+  const best = new Map(); // תוכנית → { o, m, n }
+  scene.traverse((o) => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.geometry) return;
+    const pos = o.geometry.attributes && o.geometry.attributes.position;
+    if (!pos || !pos.count || pos.count > WARM_VERTS) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || m.visible === false || !renderer.properties.has(m)) continue;
+      const prog = renderer.properties.get(m).currentProgram;
+      if (!prog) continue;
+      const e = best.get(prog);
+      if (!e || pos.count < e.n) best.set(prog, { o, m, n: pos.count });
+    }
+  });
+  const root = new THREE.Object3D();
+  root.name = 'tc-warm';
+  root.userData.tcProxy = true;
+  root.matrixAutoUpdate = false;
+  for (const { o, m } of best.values()) {
+    const p = Object.create(o);
+    p.material = m; p.children = []; p.parent = root; p.visible = true; p.frustumCulled = false; p.castShadow = false;
+    p.layers = new THREE.Layers(); p.layers.mask = camera.layers.mask;
+    p.updateMatrixWorld = noop; p.onBeforeRender = noop; p.onAfterRender = noop;
+    p.modelViewMatrix = new THREE.Matrix4(); p.normalMatrix = new THREE.Matrix3();
+    if (o.isInstancedMesh && !o.count && o.instanceMatrix && o.instanceMatrix.count) p.count = 1;
+    root.children.push(p);
+  }
+  const buf = post && post.composer && post.composer.inputBuffer;
+  const prevRT = renderer.getRenderTarget(), auto = renderer.autoClear;
+  const vp = new THREE.Vector4();
+  if (buf) { vp.copy(buf.viewport); buf.viewport.set(0, 0, 1, 1); } else { renderer.getViewport(vp); renderer.setViewport(0, 0, 1, 1); }
+  scene.children.push(root);
+  root.parent = scene;
+  try {
+    renderer.setRenderTarget(buf || null);
+    renderer.autoClear = true;
+    renderer.render(scene, camera);
+  } finally {
+    const i = scene.children.indexOf(root);
+    if (i >= 0) scene.children.splice(i, 1);
+    root.parent = null; root.children.length = 0;
+    renderer.autoClear = auto;
+    renderer.setRenderTarget(prevRT);
+    if (buf) buf.viewport.copy(vp); else renderer.setViewport(vp);
+  }
+  return best.size;
+}
+
+// כל מה שמצויר מתחת ל-obj, בלי האורות שלו (compile מוסיף את האורות של הסצנה, ושל אובייקט שכבר בתוכה — פעם שנייה)
+export function drawables(obj) {
+  const root = new THREE.Object3D();
+  root.userData.tcProxy = true;
+  obj.traverse((o) => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    const p = Object.create(o);
+    p.children = []; p.parent = null;
+    root.children.push(p);
+  });
+  return root;
+}
 
 // משלב אחד לשני: כמה תוכניות נוספו
-export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 12000 }) {
+export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false }) {
   const t0 = performance.now();
   const progs = () => (renderer.info.programs ? renderer.info.programs.length : 0);
   const n0 = progs();
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
-  const res = { ms: 0, programs: 0, scene: 0, depth: 0, post: 0, depthVariants: 0, parallel };
+  const res = { ms: 0, programs: 0, scene: 0, depth: 0, post: 0, depthVariants: 0, parallel, notReady: 0, warmed: 0, warmMs: 0 };
   variants.scan(scene);
   variants.sync();
   shadows.scan(scene);
@@ -84,39 +171,39 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
     try { post.render(0); } catch (err) { warn('קומפילציה מראש (postfx) נכשלה', err && err.message); } finally { scene.visible = vis; }
     res.post = progs() - np;
   }
-  const compile = (root, target) => (parallel ? race(renderer.compileAsync(root, camera, target), timeoutMs) : renderer.compile(root, camera, target));
   // הציור האמיתי הולך למאגר ה-HDR של ה-postfx (מרחב צבע ליניארי) — מקמפלים מול אותו מאגר (גם מעבר הצל מצויר
-  // למאגר — מפת הצל — ליניארי, בלי טון)
-  const prevRT = renderer.getRenderTarget();
+  // למאגר — מפת הצל — ליניארי, בלי טון). המאגר מוחזר מיד אחרי ההגשה (compile סינכרוני, ורק ההמתנה ארוכה): קודם הוא נשאר
+  // מחובר לכל זמן ההמתנה, וכשהזמן נגמר ("prewarm — עבר הזמן", ‏pc2) המשחק התחיל לצייר לתוכו — ב-low זה מאגר של 1×1.
   const buf = post && post.composer && post.composer.inputBuffer;
+  const submit = (root, target, rt) => {
+    const prev = renderer.getRenderTarget();
+    if (rt) renderer.setRenderTarget(rt);
+    try { renderer.compile(root, camera, target); } finally { renderer.setRenderTarget(prev); }
+  };
+  // 2) הסצנה, ו-3) העומק (מעבר הצל: בלי ערפל, אותם אורות) — מוגשים יחד, וההמתנה אחת: הדרייבר מקמפל הכול במקביל
+  try { submit(scene, null, buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
+  const n1 = progs();
+  res.scene = n1 - n0 - res.post;
   try {
-    if (buf) renderer.setRenderTarget(buf);
-    // 2) הסצנה
-    try { await compile(scene, null); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
-    const n1 = progs();
-    res.scene = n1 - n0 - res.post;
-    // 3) העומק (מעבר הצל: בלי ערפל, אותם אורות)
-    try {
-      // tcShadowMask === 0 (shadows.js) — בלי אף שכבה (ב-low: חלקי רכב שאינם הגוף, traffic-far) — לא מצויר בצל
-      const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0);
-      res.depthVariants = root.children.length;
-      if (root.children.length) {
-        const fog = scene.fog;
-        scene.fog = null;
-        // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר
-        // (low, בלי postfx) הבובות קומפלו מול הקנבס (עם ACES) — 9 תוכניות שהצל האמיתי אף פעם לא השתמש בהן, והצל
-        // קימפל את שלו בפריים הראשון. מאגר זמני קטן — אותו מפתח תוכנית כמו בציור הצל.
-        let tmpRT = null;
-        if (!buf) { tmpRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true }); renderer.setRenderTarget(tmpRT); }
-        let p;
-        try { p = compile(root, scene); } finally { scene.fog = fog; }
-        try { await p; } finally { if (tmpRT) { renderer.setRenderTarget(buf || prevRT); tmpRT.dispose(); } }
-      }
-    } catch (err) { warn('קומפילציה מראש (צל) נכשלה', err && err.message); }
-    const n2 = progs();
-    res.depth = n2 - n1;
-  } finally {
-    renderer.setRenderTarget(prevRT);
+    // tcShadowMask === 0 (shadows.js) — בלי אף שכבה (ב-low: חלקי רכב שאינם הגוף, traffic-far) — לא מצויר בצל
+    const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0);
+    res.depthVariants = root.children.length;
+    if (root.children.length) {
+      // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר
+      // (low, בלי postfx) הבובות קומפלו מול הקנבס (עם ACES) — 9 תוכניות שהצל האמיתי אף פעם לא השתמש בהן, והצל
+      // קימפל את שלו בפריים הראשון. מאגר זמני קטן — אותו מפתח תוכנית כמו בציור הצל.
+      const fog = scene.fog;
+      const tmpRT = buf ? null : new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+      scene.fog = null;
+      try { submit(root, scene, buf || tmpRT); } finally { scene.fog = fog; if (tmpRT) tmpRT.dispose(); }
+    }
+  } catch (err) { warn('קומפילציה מראש (צל) נכשלה', err && err.message); }
+  res.depth = progs() - n1;
+  res.notReady = await waitPrograms(renderer, timeoutMs, onProgress);
+  if (warm && !res.notReady) {
+    const tw = performance.now();
+    try { res.warmed = warmDraw({ renderer, scene, camera, post }); } catch (err) { warn('ציור ראשון מראש נכשל', err && err.message); }
+    res.warmMs = Math.round(performance.now() - tw);
   }
   res.programs = progs();
   res.ms = Math.round(performance.now() - t0);

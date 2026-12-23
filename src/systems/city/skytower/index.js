@@ -18,6 +18,10 @@ import { SKY, toWorld, yOutline, wingLengths, tierY, ledgePairs, lakeRing, siteB
 import { createShow } from './show.js';
 import { buildExtras } from './extras.js';
 import { buildExpo } from './expo.js';
+import { showOverlay } from '../../../core/interior_overlay.js';
+import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { walkDoor, arrive } from '../../../core/walkdoor.js';
+import { createSlideDoors } from '../../../shared/slide_doors.js';
 
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const TW = (p) => toWorld(p[0], p[1]);
@@ -424,11 +428,36 @@ export function withSkytower(lm, { world, env, ctx }) {
   const far = { on: false }, _far = new THREE.Matrix4();
   const prevFrame = lm.frame, prevStep = lm.step;
   lm.done = done;
-  // ---------- מגדל הרקיע מבפנים (r3-skytower-in): F צמוד לדלת שמתחת לחופה → הלובי; המעלית → התצפית ----------
+  // ---------- מגדל הרקיע מבפנים (r3-skytower-in): נכנסים ויוצאים בהליכה (core/walkdoor.js) בדלת שמתחת לחופה → הלובי; המעלית → התצפית ----------
   const [doorX, doorZ] = toWorld(0, SKY.T[1] + 10.4);
-  const [outX, outZ] = toWorld(0, SKY.T[1] + 13.5);
-  const IN = { ctl: null, loading: false, placed: false };
+  const sill = toWorld(0, SKY.T[1] + 9.5), outN = [toWorld(0, 1)[0] - toWorld(0, 0)[0], toWorld(0, 1)[1] - toWorld(0, 0)[1]]; // הסף: לפני הפינה שעוצרת את השחקן
+  const outP = arrive(sill, outN, 'exit');
+  const IN = { ctl: null, loading: false };
+  // הדלת מבחוץ: משקוף, שתי כנפי זכוכית שנפתחות ואור מהלובי — בפינה שבין שתי הכנפיים הדרומיות
+  const front = createSlideDoors({ w: 3.0, h: 3 });
+  { const [fx, fz] = toWorld(0, SKY.T[1] + 9.0); front.group.name = 'skytower-door'; front.group.position.set(fx, G0 + 0.05, fz); front.group.rotation.y = Math.atan2(-outN[0], -outN[1]); front.group.visible = false; group.add(front.group); }
+  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, side: 'enter',
+    open: () => ((icall('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });
   const icall = (id, fn, ...a) => { try { const s2 = ctx.api(id); return s2 && typeof s2[fn] === 'function' ? s2[fn](...a) : undefined; } catch (e) { return undefined; } };
+  // הבנייה בצעדים (core/interior_loader.js): interior.js נטען רק כשמתקרבים לדלת, ואחרי היציאה הפנים נשאר בזיכרון
+  let IMOD = null;
+  const LOAD = createInteriorLoader(ctx, { id: 'skytower', variant: () => (icall('render', 'quality') === 'low' ? 'low' : 'high'),
+    build: function* (S) { const m = import('./interior.js'); m.catch(() => {}); yield S.CLOSE; IMOD = yield m; return yield* IMOD.buildTower(S, { ctx, world, G0 }); },
+    drop: (V) => IMOD.dropTower(V) });
+  const _pos = {}, pose = { x: 0, z: 0, foot: true }; let carHint = false;
+  // בכל צעד בחוץ: הטעינה מראש, והדלת
+  function stepOut(dt) {
+    const P = ctx.api('player'), p = P.positionInto ? P.positionInto(_pos) : P.position();
+    if (!p) return;
+    const d = Math.hypot(p.x - sill[0], p.z - sill[1]), mode = P.mode();
+    LOAD.approach(d);
+    front.group.visible = d < 160;
+    pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
+    doorIn.step(dt, d < 60 ? pose : null);
+    front.set(0, doorIn.amount);
+    const h = mode === 'drive' && d < 22 && Math.abs(p.kmh || 0) < 6 && !IN.loading;
+    if (h !== carHint) { carHint = h; icall('ui', 'prompt', h ? { keys: ['E'], text: 'לצאת מהרכב', sub: 'הכניסה למגדל הרקיע — ברגל, בדלת' } : null); }
+  }
   async function enterInterior(start = 'lobby') {
     if (IN.ctl || IN.loading) return false;
     if ((icall('police', 'wanted') || 0) > 0) { icall('ui', 'toast', 'לא עכשיו — המשטרה מחפשת אותך', { icon: 'badge' }); return false; }
@@ -436,24 +465,25 @@ export function withSkytower(lm, { world, env, ctx }) {
     if (icall('player', 'mode') === 'drive') icall('player', 'exit');
     icall('player', 'teleport', doorX, doorZ, headingOf(0, -1));
     icall('player', 'setControlEnabled', false);
+    const ov = showOverlay('מגדל הרקיע', start === 'deck' ? 'קומת התצפית · עולים…' : 'הלובי · נכנסים…', 0.1, { quick: LOAD.ready() && !ctx.sync, engine: ctx.engine, row: ['לובי', 'מעלית מהירה', 'תצפית 148'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
+    const t0 = performance.now();
     try {
-      const mod = await import('./interior.js');
-      IN.ctl = await mod.enterTower({ ctx, world, G0, start, onExit: () => { IN.ctl = null; icall('player', 'teleport', outX, outZ, headingOf(0, 1)); icall('player', 'setControlEnabled', true); } });
-    } catch (e) { warn('הפנים — ' + (e && e.message)); IN.ctl = null; icall('player', 'setControlEnabled', true); }
+      const V = await LOAD.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
+      IN.ctl = V.enter({ ctx, V, start, t0, onExit: () => { IN.ctl = null; LOAD.release(); icall('player', 'teleport', outP.x, outP.z, headingOf(0, 1)); icall('player', 'setControlEnabled', true); } });
+      ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
+      ov.close(Math.max(0, 450 - (performance.now() - t0)));
+    } catch (e) { warn('הפנים — ' + (e && e.message)); IN.ctl = null; LOAD.release(); LOAD.drop(); ov.close(0); icall('player', 'setControlEnabled', true); }
     IN.loading = false;
     return !!IN.ctl;
   }
   lm.step = function (dt) {
     if (prevStep) prevStep.call(lm, dt);
-    if (!IN.placed) {
-      // תפריט המקום: F צמוד לדלת (ברגל בלבד — E נשאר לרכב)
-      IN.placed = !!icall('ui', 'addPlace', { id: 'skytower_door', name: 'מגדל הרקיע', sub: 'הלובי והמעלית לתצפית · קומה 148', x: doorX, z: doorZ, r: 4.5,
-        when: () => !IN.ctl && !IN.loading && icall('player', 'mode') === 'foot', open: () => { enterInterior('lobby'); return true; } });
-    }
-    if (IN.ctl) { try { IN.ctl.step(dt); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
+    if (!IN.ctl && !IN.loading) { try { stepOut(dt); } catch (e) { warn('הדלת — ' + (e && e.message)); } }
+    if (IN.ctl) { try { IN.ctl.step(dt); front.set(0, IN.ctl ? IN.ctl.doorAmount() : 0); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
   };
-  lm.frame = function (night, t, cam) {
-    if (prevFrame) prevFrame.call(lm, night, t, cam);
+  lm.frame = function (night, t, cam, ...rest) {
+    if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     if (IN.ctl) { try { IN.ctl.frame(night); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
     if (extras) extras.frame(night, t, cam);
     const px = cam ? cam.x : tx, pz = cam ? cam.z : tz;
@@ -479,7 +509,7 @@ export function withSkytower(lm, { world, env, ctx }) {
       const b = parts.beacon.pts;
       b.visible = night > 0.05; // אורות הצריח — רק כשמחשיך (ביום: בלי קריאת ציור ובלי תוכנית שיידר)
       b.matrix.copy(_far); b.matrixWorldNeedsUpdate = true;
-      if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * cv.height) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
+      if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * (render.sceneHeight ? render.sceneHeight() : cv.height)) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
     }
     if (parts.show && parts.show.frame) {
       parts.show.frame(night, t, cam, d);
@@ -488,12 +518,13 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
-    // הפנים: enter('lobby'|'deck'), exit(), inside(), in() — הבקר (לבדיקות), door() — הדלת בחוץ
+    // הפנים: enter('lobby'|'deck'), exit(), inside(), in() — הבקר (לבדיקות), door() — הדלת בחוץ, sill() — קו הסף
     enter: (start) => enterInterior(start),
-    exit: () => (IN.ctl ? IN.ctl.exit() : false),
+    exit: (o) => (IN.ctl ? IN.ctl.exit(o) : false),
     inside: () => !!IN.ctl,
     in: () => IN.ctl,
     door: () => ({ x: doorX, z: doorZ }),
+    sill: () => ({ x: sill[0], z: sill[1], out: outN.slice(), open: doorIn.amount }),
     info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor|twins|dome|wheel|sail|expo)$/.test(n)), far: far.on, extras: extras ? extras.state() : null }),
     show: () => (parts.show && parts.show.state ? parts.show.state() : null),
     startShow: (delay) => (parts.show && parts.show.start ? parts.show.start(delay) : false),

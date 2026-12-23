@@ -396,6 +396,8 @@ export function createEngine(ctx, story, acts) {
     return Number(flags.growth_stage) || 1;
   }
   setStageSource(growthStage);
+  // המוסך עבר למתחם אחר — garage_turbo במקום חדש: המקומות והמסלולים השמורים נמחקים (קודם המשימות הובילו למוסך הישן עד טעינה מחדש; 69/68)
+  ctx.on('growth:poi', () => { placeCache.clear(); courses.clear(); });
   ctx.on('growth:stage', (e) => {
     const n = Number(e && (e.stage ?? e.to));
     if (Number.isFinite(n) && n > (Number(flags.growth_stage) || 1)) { flags.growth_stage = n; ctx.emit('story:flag', { name: 'growth_stage', value: n }); }
@@ -914,8 +916,9 @@ export function createEngine(ctx, story, acts) {
 
   function abort(silent) {
     if (!M) return;
+    const story = M.def.kind === 'story' || M.def.kind === 'custom';
     finish(false, 'abort');
-    if (!silent) comms.notify('המשימה הופסקה — אפשר לחזור אליה מהסמן במפה');
+    if (!silent) comms.notify(story ? 'המשימה הופסקה — אפשר לחזור אליה מהסמן במפה' : 'העבודה בוטלה — אפשר להתחיל שוב מהטלפון, ב"צוות טורבו"');
   }
 
   // ההצעה "לנסות שוב?" לא נשארת לנצח (R5-03): נסגרת כשמשימה אחרת מתחילה, אחרי 20 שנ', או כשמתרחקים 400 מ' ממקום הכישלון
@@ -1188,6 +1191,7 @@ export function createEngine(ctx, story, acts) {
   const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
   function onEvent(type, e) {
     if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
+    else if (type === 'audio:voice-start') comms.onVoiceStart(e.id, e.duration);
     const p = pos || readPos();
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
@@ -1222,11 +1226,11 @@ export function createEngine(ctx, story, acts) {
       if (!M.step) {
         // הפתיח עוד מתנגן (השלב הראשון — שיחה — מחכה לו)
         const s0 = M.def.steps[Math.max(0, M.index)] || M.def.steps[0];
-        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true };
+        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, title: M.def.title, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true };
       }
       const H = HANDLERS[M.step.type] || {};
       const tl = H.timeLeft ? H.timeLeft(M, M.step, M.st, E) : M.step.timeLimit ? Math.max(0, M.step.timeLimit - M.stepT) : null;
-      const out = { id: M.id, index: M.index, stepId: M.step.id, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
+      const out = { id: M.id, index: M.index, stepId: M.step.id, title: M.def.title, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
       if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
       const g = M.introWait ? null : gate();
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }

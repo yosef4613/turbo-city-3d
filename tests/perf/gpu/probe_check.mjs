@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-await page.goto(server.url + '?test&run&nosave&gpuprobe&probesec=0.3&probesettle=0.2&probestart=1&probespots=s3&rweak=1&rsoft=0');
+await page.goto(server.url + '?test&run&nosave&gpuprobe&probesec=0.3&probesettle=0.2&probestart=1&probespots=s3&rweak=1&rsoft=0' + (process.argv.includes('--high') ? '&rq=high' : ''));
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
 let res = null;
 const t0 = Date.now();
@@ -25,7 +25,7 @@ const after = await page.evaluate(() => { const T = window.__TC3D; const s = T.s
 let fails = 0;
 const ok = (n, c, i = '') => { if (!c) fails++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 ok('הבדיקה הסתיימה ויש דוח', !!(res && res.report), JSON.stringify(res && !res.report ? res : {}).slice(0, 200));
-ok('כל הגרסאות נמדדו', res && res.results && res.results[0] && res.results[0].rows.length === 24, String(res && res.results && res.results[0] && res.results[0].rows.length));
+ok('כל הגרסאות נמדדו', res && res.results && res.results[0] && res.results[0].rows.length === (process.argv.includes('--high') ? 26 : 24), String(res && res.results && res.results[0] && res.results[0].rows.length));
 ok('הכול חזר: השמיים גלויים, מציירים', after.visibleSky && after.calls > 0, JSON.stringify(after));
 ok('שכבת הדוח על המסך', after.overlay);
 ok('אין שגיאות בקונסול', errs.length === 0, errs.slice(0, 3).join(' | '));

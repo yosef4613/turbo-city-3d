@@ -85,8 +85,8 @@ function drawCell(name, g, x, y, w, h) {
   way(g, x, y, w, h, n, null);
 }
 
-/** createArrivalsLabels(signs) → { tex, uvOf(name), dispose() } — אטלס 2048×2048 לפי התאים שבשימוש (+ שלטי מקבלי הפנים) */
-export function createArrivalsLabels(signs) {
+/** arrivalsLabelSteps(signs) → { tex, uvOf(name), dispose() } — אטלס ברוחב 2048 לפי התאים שבשימוש (+ שלטי מקבלי הפנים). בצעדים: כל שלט — צעד */
+export function* arrivalsLabelSteps(signs) {
   const want = new Map();
   for (const s of signs) if (!want.has(s.cell)) want.set(s.cell, s.w / s.h);
   for (let i = 0; i < GREET_SIGNS.length; i++) want.set('greet-' + i, 0.7 / 0.42);
@@ -100,12 +100,13 @@ export function createArrivalsLabels(signs) {
     if (x + c.w > W) { x = 0; y += rowH + 4; rowH = 0; }
     c.rect = [x, y, c.w, c.h]; x += c.w + 4; rowH = Math.max(rowH, c.h);
   }
-  const H = Math.min(4096, Math.pow(2, Math.ceil(Math.log2(Math.max(256, y + rowH)))));
+  const H = Math.min(4096, Math.ceil((y + rowH + 4) / 256) * 256);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);
+  yield;
   const rect = new Map();
-  for (const c of cells) { rect.set(c.name, c.rect); g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); drawCell(c.name, g, ...c.rect); g.restore(); }
+  for (const c of cells) { rect.set(c.name, c.rect); g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); drawCell(c.name, g, ...c.rect); g.restore(); yield; }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return {

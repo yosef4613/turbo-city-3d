@@ -181,7 +181,8 @@ export default function create() {
   function onHour() {
     const h = absHour();
     if (lastHour == null) { lastHour = h; return; }
-    const n = Math.max(0, Math.min(24, Math.round(h - lastHour)));
+    // כמו העסקים (economy.onHour): שעה לכל היותר — הכנסה על זמן שמשחקים, לא על שינה או קפיצת שעון
+    const n = Math.max(0, Math.min(1, Math.round(h - lastHour)));
     lastHour = h;
     const s = S(stage);
     if (s && s.income > 0 && n > 0) { const v = s.income * n; earned += v; call('economy', 'add', v, 'garage:growth:income'); }
@@ -251,7 +252,10 @@ export default function create() {
       try {
         const H = (x, z) => { const W = A('world'); const v = W && W.heightAt ? W.heightAt(x, z) : 0; return Number.isFinite(v) ? v : 0; };
         const m = await import('./interior/core.js');
-        interiors = m.createInteriors(ctx, () => interiorPlaces(stage, cfg, H, stage >= 4));
+        // נקרא בכל צעד: המקומות (עם גובה השטח מתחתיהם) משתנים רק עם השלב או המגרש
+        let pk = '', pv = [];
+        const places = () => { const k = stage + '|' + cfg.lot; if (k !== pk) { pv = interiorPlaces(stage, cfg, H, stage >= 4); pk = k; } return pv; };
+        interiors = m.createInteriors(ctx, places);
       } catch (e) { interiors = null; ctx.warn && ctx.warn('growth: פנים — ' + (e && e.message)); }
       const f = ctx.params && ctx.params.get ? Number(ctx.params.get('growth')) : NaN;
       if (Number.isFinite(f) && f >= 1) forced = Math.min(5, Math.round(f));
@@ -287,6 +291,7 @@ export default function create() {
       seen.clear();
       if (Array.isArray(s.seen)) for (const k of s.seen) seen.add(k);
       earned = s.earned || 0; bonusPaid = s.bonusPaid || 0;
+      lastHour = absHour(); // השעון כבר של השמירה (core/save.js) — בלי זה ההפרש בין הימים שולם כהכנסה
       syncFlag();
       syncPois(true);
       refresh3d();
