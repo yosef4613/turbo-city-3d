@@ -148,7 +148,7 @@ function barnLive(o, dt) {
   }
   // הברזנט: מכוסה עד שמושכים; הסיפור הופסק — חוזר למקום; בסוף — איננו
   const bare = flag('bare') && act, tk = RUN.tarpK != null ? RUN.tarpK : bare ? 1 : 0;
-  o.tarp.visible = !done() && RUN.step < 3; if (o.tarp.visible && tk !== o.tk) { o.tk = tk; pullTarp(o.tarp, tk); }
+  o.tarp.visible = !done() && !flag('free') && RUN.step < 3; if (o.tarp.visible && tk !== o.tk) { o.tk = tk; pullTarp(o.tarp, tk); }
   // התרנגולות
   const H = o.hens;
   if (done()) H.set(24, ALL); else if (!H.zone) { H.set(4, YARD, THREE_HENS); const h = H.list[3]; h.y = 1.62; h.t = 1e9; h.roost = true; }

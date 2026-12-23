@@ -529,7 +529,7 @@
     {"id": "arie", "npc": "ss_arie", "at": {"x": 1399.7, "z": 1745.4, "h": 0.44}, "steps": ["s4", "s6"]},
     {"id": "ovadia7", "npc": "ss_ovadia", "at": {"x": 1328.3, "z": 1809.6, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=road"},
     {"id": "shimon7", "npc": "ss_shimon", "at": {"x": 1980.7, "z": 1746.4, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=square"},
-    {"id": "arie7", "npc": "ss_arie", "at": {"x": 1610.0, "z": 268.6, "h": 2.7}, "steps": ["s7", "s7"], "if": "home=barn"},
+    {"id": "arie7", "npc": "ss_arie", "at": {"x": 1614.3, "z": 268.4, "h": -2.57}, "steps": ["s7", "s7"], "if": "home=barn"},
     {
       "id": "hens",
       "prop": {"kind": "plaque", "post": true, "w": 0.95, "h": 0.5, "lines": ["200 תרנגולות", "הגיעו מחר, כמו שסוכם"], "bg": "#efe4c6"},
@@ -599,7 +599,7 @@
     {
       "id": "a_barn",
       "npc": "ss_arie",
-      "at": {"x": 1610.1, "z": 269.0, "h": -0.35},
+      "at": {"x": 1614.3, "z": 268.4, "h": -0.4},
       "if": ["done", "home=barn"],
       "hold": {"kind": "tintaxi"},
       "say": [
