@@ -113,6 +113,7 @@ export default function create() {
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
+  let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
   let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
@@ -401,6 +402,8 @@ export default function create() {
     skytower: () => (lm && lm.skytower) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
+    // פנים של עסקים בעיר (city/inside — חדר אמיתי לכל סוג חנות)
+    inside: () => (lm && lm.inside) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1158,6 +1161,7 @@ export default function create() {
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
+      try { (await import('./inside/index.js')).withInside(lm, { env, ctx, shops: () => ctx.api('city').shops() }); if (insideSave) lm.inside.load(insideSave); } catch (e) { ctx.warn('פנים העסקים: ' + (e && e.message)); } // סבב 4 — r4-gfx-inside1
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       mark();
       buildAreas(world, env);
@@ -1267,8 +1271,8 @@ export default function create() {
         if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
-    save: () => ({ ...(props ? { broken: props.save() } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}) }),
-    load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); if (slice && slice.mall) { if (lm && lm.mall) lm.mall.load(slice.mall); else mallSave = slice.mall; } },
+    save: () => ({ ...(props ? { broken: props.save() } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}), ...(lm && lm.inside ? { inside: lm.inside.save() } : {}) }),
+    load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); if (slice && slice.mall) { if (lm && lm.mall) lm.mall.load(slice.mall); else mallSave = slice.mall; } if (slice && slice.inside) { if (lm && lm.inside) lm.inside.load(slice.inside); else insideSave = slice.inside; } },
     snapshot() {
       if (fb) return { ...fb.snapshot(), mode: 'fallback-grid' };
       const c = props.count();

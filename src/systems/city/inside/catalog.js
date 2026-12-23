@@ -1,0 +1,50 @@
+// פנים — הקטלוג: לכל מותג בעיר (city/shops.js · buildShopMap — 630 חנויות) איזה חדר נפתח, מה נמכר ובכמה, ומה המוכר אומר.
+// המלאי והמחירים מהמשחק הקודם (UNIQUE_SHOP_STOCK, 028_C2_D2_D3_p332 · ISHOP 074zzP · SHOP_CATALOG 028 · A6_MARKET 049) — docs/old_game/01_businesses.md, סעיפים 33–58.
+// room — קובץ ב-rooms/. do: פעולות מיוחדות (index.js · ACTS). say — מה המוכר אומר בכניסה (טקסט).
+import { SHOPS, FOODS, DEPT_SHOP, SUPER_SHOP } from '../mall/plan.js';
+const mallItems = (id) => { const s = SHOPS.concat(FOODS).find((x) => x.id === id); return s ? s.items : []; };
+
+const COFFEE = [['אספרסו', 14], ['קפה הפוך', 18], ['תה עם נענע', 12], ['מאפה חם', 16], ['כריך גבינה', 26]];
+export const CATALOG = {
+  // ---- המזון ----
+  bakery: { room: 'bakery', name: 'המאפייה', items: [['לחם כפרי', 9], ['חלה טרייה', 14], ['לחמניות — חבילה', 12], ['רוגלך — מגש', 28], ['בורקס', 12], ['עוגת שמרים', 32]], say: 'בוקר טוב! הלחם יצא מהתנור לפני רגע.' },
+  corner: { room: 'grocery', items: [['לחם', 9], ['חלב', 7], ['ביצים', 14], ['ארגז ירקות', 50], ['ערכת ניקיון', 60], ['מארז לבית הספר', 36], ['מים', 6]], say: 'שלום שכן! מה חסר בבית?' },
+  market: { room: 'grocery', items: [['לחם', 18], ['ארגז ירקות', 50], ['ערכת ניקיון', 60], ['מארז לבית הספר', 36]], say: 'ברוך הבא לשוק! הכול טרי מהבוקר.' },
+  shibolet: { room: 'grocery', items: SUPER_SHOP.items, say: 'ברוכים הבאים לשיבולת.' },
+  farmmarket: { room: 'grocery', items: [['זרעים', 35], ['סל קטיף', 65], ['כפפות עבודה', 48], ['ריבת תפוחים', 42]], say: 'ישר מהשדה!' },
+  stationk: { room: 'grocery', items: [['נרתיק כרטיס', 35], ['עיתון', 12], ['קפה', 24], ['כבל טעינה', 75]], say: 'הרכבת עוד מעט — להזדרז?' },
+  fishmarket: { room: 'fish', items: [['דג סול', 58], ['פילה סלמון', 72], ['קרפיון שלם', 46], ['דגים מלוחים', 28]], say: 'הדגים הגיעו מהנמל לפני שעה.' },
+  cafe: { room: 'cafe', items: mallItems('cafe'), sit: true, say: 'מה תשתה היום?' },
+  coastcafe: { room: 'cafe', items: [['קפה', 26], ['לימונדה', 24], ['כריך פיקניק', 38], ['תרמוס', 85]], sit: true, say: 'שולחן ליד החלון פנוי.' },
+  driverscafe: { room: 'cafe', items: [['קפה נהג', 22], ['ארוחת נהג', 35], ['מים', 18], ['חטיף', 12]], sit: true, say: 'קפה לדרך, נהג?' },
+  bistro: { room: 'restaurant', items: [['מרק היום', 42], ['שניצל עם תוספת', 58], ['סלט גדול', 38], ['קינוח', 26]], sit: true, say: 'שולחן לאחד? בבקשה.' },
+  table: { room: 'restaurant', items: mallItems('table'), sit: true, say: 'האוכל חם, תתיישב.' },
+  icecream: { room: 'icecream', items: mallItems('icecream'), sit: true, say: 'איזה טעם? אפשר לטעום.' },
+  cellar: { room: 'cellar', items: mallItems('cellar'), say: 'משהו לכבוד שבת?' },
+  // ---- חנויות ----
+  books: { room: 'books', items: mallItems('books'), say: 'הספרים החדשים על השולחן באמצע.' },
+  antenna: { room: 'phones', items: mallItems('antenna'), say: 'אפשר לעזור עם הטלפון?' },
+  eyes: { room: 'optics', items: mallItems('eyes'), say: 'אפשר למדוד הכול, המראות משם.' },
+  sole: { room: 'shoes', items: mallItems('sole'), say: 'איזו מידה?' },
+  dept: { room: 'clothes', items: DEPT_SHOP.counters.clothes.items, say: 'החליפות בצד ימין.' },
+  flowers: { room: 'flowers', items: mallItems('flowers'), say: 'זר לשבת?' },
+  fishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
+  coastfishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
+  boatrental: { room: 'fishing', items: [['אפוד הצלה', 120], ['חבל עגינה', 55], ['מפת החוף', 30], ['קרם הגנה', 32]], say: 'הסירות קשורות למזח.' },
+  tools: { room: 'tools', items: [['סט בוקסות', 180], ['כפפות עבודה', 55], ['סט מקדחים', 95], ['רצועות קשירה', 120], ['ערכת תיקון', 180]], say: 'מה בונים היום?' },
+  vine: { room: 'pharmacy', items: mallItems('vine'), say: 'במה אפשר לעזור?' },
+  toys: { room: 'toys', name: 'עולם הצעצועים', items: [['מכונית שלט', 140], ['קוביות בנייה', 90], ['דובי גדול', 75], ['פאזל 500', 60], ['רכבת עץ', 120]], say: 'המתנה הכי טובה — כאן.' },
+  judaica: { room: 'judaica', name: 'יודאיקה טורבו', items: [['גביע כסף', 280], ['פמוטים', 340], ['סידור מהודר', 85], ['נרות שבת', 24], ['מגש לחלות', 160]], say: 'שלום עליכם! לחתן או לבית?' },
+  // ---- שירותים ----
+  bay: { room: 'bank', items: mallItems('bay'), do: ['balance', 'deals'], say: 'בנק המפרץ, איך אפשר לעזור?' },
+  post: { room: 'post', items: mallItems('post'), say: 'לשלוח או לאסוף?' },
+  haircut: { room: 'barber', items: mallItems('haircut'), service: 20, say: 'התור שלך! תתיישב בכיסא.' },
+  fuel: { room: 'fuelshop', items: [['מיכל דלק 10 ליטר', 120], ['שמן מנוע', 65], ['נוזל שמשות', 28], ['קפה נהג', 22], ['חטיף', 12], ['מים', 8]], do: ['repair'], say: 'משאבה 3 פנויה. קפה לדרך?' },
+  garage: { room: 'garage', name: 'מוסך השכונה', items: [['ערכת תיקון', 180], ['שמן מנוע', 65], ['נורות לפנסים', 48], ['מגבים', 55]], do: ['repair'], say: 'תכניס אותו לליפט, נראה מה יש לו.' },
+  taxi: { room: 'taxi', name: 'מוניות טורבו — המשרד', items: [['כרטיסיית נסיעות', 150], ['מפת העיר', 30], ['קפה מהמכונה', 8]], do: ['taxi'], say: 'מוניות טורבו, שלום! לאן?' },
+  hotel: { room: 'hotel', items: [['ארוחת בוקר', 55], ['עיתון', 12]], do: ['night'], say: 'ברוך הבא למלון. חדר ללילה?' },
+};
+CATALOG.hotel2 = CATALOG.seahotel = CATALOG.hostel = CATALOG.hotel;
+CATALOG.lakec = CATALOG.coastcafe; CATALOG.marina = CATALOG.boatrental;
+void COFFEE;
+export const entryOf = (brand) => CATALOG[brand] || null;
