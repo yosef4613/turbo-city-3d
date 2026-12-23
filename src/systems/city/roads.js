@@ -5,6 +5,7 @@ import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
 import { isWater as terrainWater } from '../../shared/terrain.js';
+import { TB } from '../../shared/bigbridges.js';
 
 export const ROAD_LIFT = 0.1;     // הכביש מעל הקרקע
 export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
@@ -400,6 +401,8 @@ export function prepareRoads(world, env) {
       const dy = env.deckY(q, s);
       return { s, x: p[0], z: p[1], tx, tz, deck: dy };
     });
+    // (r4-bridges) גשר המגדלים: הקטע שבין הצירים לא נבנה כאן (gap) — הכנפיים הן רשת נעה (bigbridges/tower)
+    if (q.e.bridgeType === 'bascule') for (const p of q.samples) { if (p.z > TB.hingeN - 0.05 && p.z < TB.hingeS - 0.05) p.gap = true; else if (p.z > TB.hingeN - TB.pier - 0.05 && p.z < TB.hingeS + TB.pier - 0.05) p.tower = true; }
   }
   // חיבורים חלקים (2 קשתות באותו רוחב): כיוון משותף בנקודת החיבור
   for (const j of J) {
@@ -510,6 +513,7 @@ export function prepareRoads(world, env) {
       for (let k = 0; k < n; k++) {
         const s = a.s + ((b.s - a.s) * k) / n, t = k / n;
         dense.push({ s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: k ? env.deckY(q, s) : a.deck });
+        if (a.gap) dense[dense.length - 1].gap = true;
       }
     }
     { const e = q.draw[D1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
@@ -968,6 +972,7 @@ function ribbon(q, g, env, ctx) {
   const own = { e: q.e.id };
   for (let i = 0; i + 1 < rows.length; i++) {
     const a = rows[i], b = rows[i + 1];
+    if (a.p.gap) continue;
     // u = אורך (מ'), v = רוחב (מ' מהשול השמאלי) — לפסי הצמיגים
     const A = [a.L[0], a.yL, a.L[1]], Bq = [b.L[0], b.yL, b.L[1]], Cq = [b.R[0], b.yR, b.R[1]], D = [a.R[0], a.yR, a.R[1]];
     if (a.p.crown || b.p.crown) {
@@ -989,6 +994,7 @@ function ribbon(q, g, env, ctx) {
     for (const side of [-1, 1]) {
       for (let i = 0; i + 1 < rows.length; i++) {
         const a = rows[i], b = rows[i + 1];
+        if (a.p.gap) continue;
         const ia = side > 0 ? a.R : a.L, ib = side > 0 ? b.R : b.L;
         const yia = side > 0 ? a.yR : a.yL, yib = side > 0 ? b.yR : b.yL;
         const oa = [ia[0] + a.rx * sw * side, ia[1] + a.rz * sw * side], ob = [ib[0] + b.rx * sw * side, ib[1] + b.rz * sw * side];
@@ -1087,6 +1093,7 @@ function line(q, g, env, off, w, dash, gap, colr) {
   };
   const quadSeg = (a, b, sa, sb) => {
     // a,b — דגימות; sa,sb — מרחקים בתוך הקטע (לחתיכת מקף)
+    if (a.gap) return;
     edgeY(a); edgeY(b);
     const span = b.s - a.s || 1;
     const ta = (sa - a.s) / span, tb = (sb - a.s) / span, fc = fOf(off);

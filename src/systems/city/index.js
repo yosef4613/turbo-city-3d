@@ -288,6 +288,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
+          if (S[i].gap) continue; // (r4-bridges) הכנפיים הנפתחות — סיפון נע (bigbridges/tower)
           const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);

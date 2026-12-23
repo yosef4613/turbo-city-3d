@@ -17,6 +17,7 @@ import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
+import { extendWorld } from '../../shared/bigbridges.js';
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -245,6 +246,8 @@ export default function create() {
       world = await ctx.data.parts('world/world');
       validateWorld(world);
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
+      // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
+      try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       let cableKeep = [];
       try {
         if (world && world.roads && Array.isArray(world.poi) && !world.cablecar) {
