@@ -41,6 +41,13 @@ export const PROBE_VARIANTS = [
   { id: 'citylamps', name: 'city: בלי אור הפנסים על הקירות', city: { cheap: { lamps: true } } },
   { id: 'res70', name: 'רזולוציה 70%', scale: 0.7 },
   { id: 'res50', name: 'רזולוציה 50%', scale: 0.5 },
+  // r4-fast2x (medium/high, ‏?rq=high): צינור הציור החדש מול הישן, ומה כל חלק עולה
+  { id: 'oldpost', name: 'הצינור הישן (postprocessing, RGBA16F), בכל רזולוציית המסך', pipe: { old: true }, hq: true },
+  { id: 'msaa2', name: 'החלקת קצוות ×2 (במקום ×4)', pipe: { msaa: 2 }, hq: true },
+  { id: 'msaa0', name: 'בלי החלקת קצוות (MSAA)', pipe: { msaa: 0 }, hq: true },
+  { id: 'inner100', name: 'הסצנה ברזולוציה מלאה (בלי הגדלה)', pipe: { inner: 1 }, hq: true },
+  { id: 'inner50', name: 'הסצנה ב-50% והגדלה', pipe: { inner: 0.5 }, hq: true },
+  { id: 'noocc', name: 'city: בלי הסתרת אריחים (occl)', city: { occl: false }, hq: true },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
 ];
 
@@ -52,6 +59,9 @@ const f1 = (v) => (v >= 0 ? v.toFixed(1) : '—');
 //        setScale(k), meta() → {gpu, canvas, quality, pr}, sky(), water()
 export function createGpuProbe({ ctx, renderer, scene, hooks }) {
   const params = ctx.params;
+  const hq = !!(hooks.setPipe && hooks.meta().quality !== 'low');
+  // ב-low — בלי הגרסאות של הצינור של high; ב-high — בלי ההשוואות שקיימות רק ב-low
+  const VARS = PROBE_VARIANTS.filter((v) => (hq ? !v.composer && !v.skyFull && !v.pcf5 : !v.hq));
   const SEC = Math.max(0.05, Number(params.get('probesec')) || 1.5);
   const SETTLE = Math.max(0.05, Number(params.get('probesettle')) || Math.min(1, SEC));
   const START = Number(params.get('probestart')) || (ctx.test ? 0.2 : 6);
@@ -114,6 +124,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (v.city) applyCity(v.city, on);
     if (v.pcf5 && hooks.setPcf5) hooks.setPcf5(on);
     if (v.scale) hooks.setScale(on ? v.scale : 1);
+    if (v.pipe && hooks.setPipe) hooks.setPipe(on ? v.pipe : null);
     hideList = null;
   }
 
@@ -127,9 +138,11 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
         citySaved = { cheap: typeof C.cheap === 'function' ? C.cheap() : null, prepass: typeof C.prepass === 'function' ? C.prepass() : null };
         if (c.prepass != null && typeof C.setPrepass === 'function') C.setPrepass(c.prepass);
         if (c.cheap && typeof C.setCheap === 'function') C.setCheap(c.cheap);
+        if (c.occl === false && C.setOccl) { C.setOccl(false); citySaved.occl = true; }
       } else if (citySaved) {
         if (citySaved.prepass != null && typeof C.setPrepass === 'function') C.setPrepass(citySaved.prepass);
         if (citySaved.cheap && typeof C.setCheap === 'function') C.setCheap(citySaved.cheap);
+        if (citySaved.occl && C.setOccl) C.setOccl(true);
         citySaved = null;
       }
     } catch { /* city בגיבוי — בלי המתגים */ }
@@ -224,12 +237,12 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     }
     if (state === 'warm') { phaseT += dt; if (phaseT < WARM) return; state = 'variant'; }
     if (state === 'variant') {
-      const v = PROBE_VARIANTS[vi];
+      const v = VARS[vi];
       applyVariant(v, true);
       cur = { variant: v, gpu: [], wall: [] };
       phaseT = 0; state = 'settle';
       const r = runs[ri];
-      status(`בדיקת GPU: ${r.spot.name} (${r.when}) — ${v.name}\nנקודה ${ri + 1}/${runs.length} · גרסה ${vi + 1}/${PROBE_VARIANTS.length}`);
+      status(`בדיקת GPU: ${r.spot.name} (${r.when}) — ${v.name}\nנקודה ${ri + 1}/${runs.length} · גרסה ${vi + 1}/${VARS.length}`);
       return;
     }
     phaseT += dt;
@@ -248,7 +261,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
       applyVariant(v, false);
       cur = null;
       vi++;
-      state = vi < PROBE_VARIANTS.length ? 'variant' : 'spot';
+      state = vi < VARS.length ? 'variant' : 'spot';
       if (state === 'spot') ri++;
     }
   }
