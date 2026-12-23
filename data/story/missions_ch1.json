@@ -13,7 +13,8 @@
     "after": [],
     "delay": 0,
     "at": "airport_terminal",
-    "time": "morning"
+    "time": "morning",
+    "clock": 0.5
    },
    "intro": {
     "kind": "call",
@@ -385,7 +386,8 @@
     "at": "garage_turbo",
     "bridge": {
      "kind": "chain"
-    }
+    },
+    "clock": 0.5
    },
    "steps": [
     {
@@ -514,30 +516,6 @@
        "act": {
         "shot": "close"
        }
-      },
-      {
-       "id": "m02.09",
-       "char": "yoni",
-       "text": "צוות! יש לנו גם שם?",
-       "act": {
-        "gesture": "welcome"
-       }
-      },
-      {
-       "id": "m02.10",
-       "char": "yosef",
-       "text": "טורבו. צוות טורבו.",
-       "act": {
-        "shot": "close"
-       }
-      },
-      {
-       "id": "m02.11",
-       "char": "zeev",
-       "text": "צוות טורבו… נשמע כמו משהו שמרדכי היה אומר ברדיו. אני אוהב את זה.",
-       "act": {
-        "gesture": "nod"
-       }
       }
      ]
     },
@@ -554,6 +532,21 @@
         "id": "m02.31",
         "char": "zeev",
         "text": "לפני שמתחילים, הטנדר צמא. הג'ריקן ליד הדלת."
+       },
+       {
+        "id": "m02.09",
+        "char": "yoni",
+        "text": "צוות! יש לנו גם שם?"
+       },
+       {
+        "id": "m02.10",
+        "char": "yosef",
+        "text": "טורבו. צוות טורבו."
+       },
+       {
+        "id": "m02.11",
+        "char": "zeev",
+        "text": "צוות טורבו… נשמע כמו משהו שמרדכי היה אומר ברדיו. אני אוהב את זה."
        }
       ]
      }
@@ -603,7 +596,7 @@
     {
      "id": "m02.s6",
      "type": "talk",
-     "hint": "ענה לריבי",
+     "hint": "ריבי על הקו — אפשר כבר לנסוע לשוק",
      "kind": "call",
      "lines": [
       {
@@ -699,7 +692,8 @@
     "bridge": {
      "kind": "chain",
      "after": 4
-    }
+    },
+    "clock": 0.5
    },
    "intro": {
     "kind": "msg",
@@ -906,7 +900,8 @@
      "kind": "call",
      "char": "mordechai",
      "after": 8
-    }
+    },
+    "clock": 0.5
    },
    "intro": {
     "kind": "call",
@@ -1125,7 +1120,8 @@
       "at": "garage_turbo",
       "time": "morning"
      }
-    }
+    },
+    "clock": 0.5
    },
    "steps": [
     {

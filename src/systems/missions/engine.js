@@ -43,6 +43,7 @@ export function createEngine(ctx, story, acts) {
   const resume = {}; // id → אינדקס השלב לחידוש
   const announced = new Set();
   let t = 0;
+  let clkWant = null; // קצב השעון שהמשימה ביקשה
   let M = null; // המשימה הפעילה
   let retry = null; // {id, index, pose, def?}
   let chapter = 0;
@@ -502,7 +503,7 @@ export function createEngine(ctx, story, acts) {
         announced.add(a.id);
         crewSafe(() => crew.hush(15));
         const where = a.def.start.at ? placeName(a.def.start.at) : '';
-        api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
+        if (!(a.def.start.bridge && a.def.start.bridge.kind === 'chain')) api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
         announced.add('offer:' + a.kind);
         crewSafe(() => crew.hush(10));
@@ -1037,6 +1038,10 @@ export function createEngine(ctx, story, acts) {
   function update(dt, gPressed) {
     const t0 = performance.now();
     t += dt;
+    { // "start.clock": 0.5 — השעון זז לאט יותר בזמן משימה, כדי שהיום לא ייגמר באמצע הסיפור (פרק 1 מתחיל בבוקר ונגמר בערב)
+      const want = (ctx.settings.get('timeScale') ?? 1) * (M && M.def.start && M.def.start.clock > 0 ? M.def.start.clock : 1);
+      if (clkWant !== want) { clkWant = want; ctx.clock.scale = want; }
+    }
     const p = readPos();
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);

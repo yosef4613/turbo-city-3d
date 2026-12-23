@@ -49,6 +49,7 @@ const lapse = {
     E.api('ui').fade(true, 280);
     st.vid = E.pos().vid || M.lastCar;
     st.c = E.api('world').poi(s.cam.poi);
+    if (s.lines) E.say(M, { kind: 'scene', lines: s.lines }); // הקול ממשיך מעל השקיעה
   },
   tick(M, s, st, E, dt) {
     st.t += dt;
@@ -58,7 +59,7 @@ const lapse = {
     if (n !== st.n) { st.n = n; core.setTime(s.from + (s.to - s.from) * (n / 10)); if (n === 0) E.api('ui').fade(false, 500); }
     const c = st.c, y = 0, e = u * u * (3 - 2 * u), C = s.cam;
     P.cameraCut({ x: c.x + C.from[0] + (C.to[0] - C.from[0]) * e, y: y + C.from[1] + (C.to[1] - C.from[1]) * e, z: c.z + C.from[2] + (C.to[2] - C.from[2]) * e, lx: c.x, ly: y + (C.ly || 20), lz: c.z, fov: C.fov || 40, duration: 9, then: 'hold' });
-    if (u >= 1 && !st.out) {
+    if (u >= 1 && !st.out && (!s.lines || !E.speaking() || st.t > sec + 9)) {
       st.out = 0.001; E.api('ui').fade(true, 350);
     }
     if (st.out) {

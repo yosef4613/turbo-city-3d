@@ -92,6 +92,10 @@ window.__solveMission = function solveMission(id, opts) {
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
         T.step(15);
         break;
+      case 'garage_build': // לוחצים פעם אחת ונותנים לפעולה להיגמר (לחיצה חוזרת מאפסת את מפתח המומנט)
+        if (tg) { tp(tg); T.step(20); }
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(300); } else T.step(30);
+        break;
       case 'wait_time':
         if (tg) { tp(tg); T.step(3); } else if (/G — /.test(a.objective)) { T.input.tap('mission'); T.step(3); } else T.step(30);
         break;

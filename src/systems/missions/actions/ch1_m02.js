@@ -216,18 +216,23 @@ const refuel = {
     if (!sp) return 'done';
     const near = D(E.pos(), sp) < 1.9;
     if (near !== st.near) { st.near = near; M.dirty = true; }
+    if (st.full) { // הטנק מלא: מניחים את הג'ריקן, ונותנים למשפט שבאוויר להיגמר (עד 7 שנ׳)
+      if (!st.down) { st.down = true; player(E).setAction(null, { prop: null }); const p = E.pos(); st.can.group.removeFromParent(); st.g.position.set(p.x + 0.5, groundY(E, p.x + 0.5, p.z), p.z); st.g.add(st.can.group); st.can.group.position.set(0, 0, 0); st.can.group.rotation.set(0, 0, 0); M.dirty = true; }
+      st.full += dt;
+      return st.full > 0.6 && (!E.speaking() || st.full > 7) ? 'done' : null;
+    }
     // בזמן שיוסף מתדלק — יוני מנקה את השלט
     if (st.phase === 'carry') {
       if (st.on && near && (st.auto || E.actionDown())) {
         st.pour += dt; if (Math.floor(st.pour * 2) !== st.gl) { st.gl = Math.floor(st.pour * 2); E.play('plop'); }
-        if (st.pour >= (s.seconds || 4)) { const V = E.api('vehicles'); if (V.refuel) V.refuel(st.vid); E.play('clank'); return 'done'; }
+        if (st.pour >= (s.seconds || 4)) { const V = E.api('vehicles'); if (V.refuel) V.refuel(st.vid); E.play('clank'); st.full = 0.001; }
         if (Math.round(st.pour * 5) !== st.pc) { st.pc = Math.round(st.pour * 5); M.dirty = true; }
       } else if (st.on) { st.on = false; player(E).setAction('carrySmall', { prop: st.can.group }); M.dirty = true; }
     }
     return null;
   },
   interact(M, s, st, E) {
-    if (!st.near) return false;
+    if (!st.near || st.full) return false;
     if (st.phase === 'pick') { st.phase = 'carry'; st.near = false; player(E).setAction('carrySmall', { prop: st.can.group }); E.play('pickup'); M.dirty = true; return true; }
     const c = refuel.cap(st, E), p = E.pos();
     st.on = true; st.auto = !E.actionDown();
@@ -235,8 +240,9 @@ const refuel = {
     player(E).setAction('fuel', { prop: st.can.group });
     return true;
   },
-  target(M, s, st, E) { const p = refuel.spot(st, E); return p && !st.near ? { x: p.x, z: p.z, radius: 1.3, label: st.phase === 'pick' ? "הג'ריקן" : 'פתח הדלק' } : null; },
+  target(M, s, st, E) { const p = refuel.spot(st, E); return p && !st.near && !st.full ? { x: p.x, z: p.z, radius: 1.3, label: st.phase === 'pick' ? "הג'ריקן" : 'פתח הדלק' } : null; },
   objective(M, s, st) {
+    if (st.full) return 'הטנק מלא!';
     if (st.phase === 'pick') return st.near ? "F — הרם את הג'ריקן" : "קח את הג'ריקן שליד הדלת";
     return !st.near ? "סחוב את הג'ריקן אל פתח הדלק" : st.on ? `ממלא דלק… ${Math.round((st.pour / (s.seconds || 4)) * 100)}%` : 'F — החזק: מלא דלק';
   },
@@ -281,5 +287,6 @@ export const HOOKS = {
     tick(M, s, st, E, dt) { st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1)); return null; },
     exit(M, s, st, E) { setWipe(1); yoniUp(E, false); },
   },
-  'm02.s6': { enter(M, s, st, E) { garageFront(E); setWipe(1); if (G) G.want = 1; } },
+  // ריבי בטלפון: כבר אפשר לצאת לדרך — הקו במפה מוביל אל השוק, שם מתחילה משימה 3
+  'm02.s6': { enter(M, s, st, E) { garageFront(E); setWipe(1); if (G) G.want = 1; st.mk = E.place('old_town_market', 'road'); }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'השוק' } : null) },
 };

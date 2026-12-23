@@ -92,6 +92,7 @@ window.__bot = (() => {
       const endD = Math.hypot(pts[pts.length - 1][0] - v.x, pts[pts.length - 1][1] - v.z);
       if (!o.race && (left < (o.stopShort || 4) + 1 || endD < (o.stopShort || 4) + 1)) vmax = 0;
       if (o.race) vmax = Math.max(vmax, 12);
+      { const q = M.active(); if (q && /עצור בצד/.test(q.objective || '')) vmax = 0; } // המשימה מבקשת לעצור באמצע הדרך
       maxK = Math.max(maxK, Math.round(spd * 3.6));
       // תקיעה: נוסעים אחורה קצת
       if (spd < 0.8 && ticks > 60) stuck += N; else stuck = Math.max(0, stuck - N);
@@ -166,6 +167,7 @@ async function shot(name) {
 const log = (...a) => console.log('   ', ...a);
 const timings = [];
 const notes = [];
+let bolt = 0; const BOLT = [172, 141, 117]; // צעדים עד 40 נ״מ בכל בורג (ch2_m08.js, BOLTS)
 const msgCount = {}; // הודעות (toast / phone) לכל משימה
 async function enterVehicle(vid) {
   // הולכים אל הרכב (זמן הליכה אמיתי) ולוחצים F
@@ -266,13 +268,18 @@ async function playMission(id) {
     if (/^רגע — /.test(a.objective || '')) { await step(30); continue; }
     // פעולה ברגל: "F — …" (הרם, העמס, מסור, בדוק) או "F — החזק: …" (התקנה)
     if (/^F — /.test(a.objective || '')) {
+      if (/שחרר על/.test(a.objective)) { // מפתח המומנט: מחזיקים, ומשחררים כשהמחוג על 40
+        await ev(() => window.__TC3D.input.hold('action')); await step(BOLT[bolt++ % BOLT.length]);
+        if (bolt === 1) await shot(id + '_' + String(guard).padStart(3, '0') + '_bolt');
+        await ev(() => window.__TC3D.input.release('action')); await step(90); continue;
+      }
       if (/החזק/.test(a.objective)) {
         await ev(() => window.__TC3D.input.hold('action'));
         for (let n = 0; n < 60 * 20; n += 30) {
           await step(30);
           if (n === 90) await shot(id + '_' + String(guard).padStart(3, '0') + '_' + a.stepId.replace(/.*\./, '') + '_hold');
           const b = (await st()).a;
-          if (!b || b.id !== id || b.stepId !== a.stepId || b.phase !== a.phase) break;
+          if (!b || b.id !== id || b.stepId !== a.stepId || b.phase !== a.phase || (n > 30 && !/F —|%|…/.test(b.objective || ''))) break;
         }
         await ev(() => window.__TC3D.input.release('action'));
       } else { await ev(() => window.__TC3D.input.tap('action')); await step(30); }

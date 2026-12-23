@@ -331,7 +331,7 @@ export function createRescue({ exitNow }) {
     } catch { /* */ }
     try {
       const m = A('missions').active();
-      if (m && (m.type === 'race' || m.type === 'wait_time')) return 'mission';
+      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette')) return 'mission'; // סצנות מבוימות של הסיפור (עד ~50 שנ׳)
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     return null;
