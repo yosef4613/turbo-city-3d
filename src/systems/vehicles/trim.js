@@ -838,6 +838,7 @@ function decals(S, info, B, sf, coarse) {
     if (info.id === 'turbo_pickup') put('turbo', mid + 0.05, b - 0.62, 0.82, 0.41);
     else if (info.id === 'turbo_bus') put('turbo', L * 0.6, dm.gc + 0.22, 1.16, b - dm.gc - 0.4);
     else if (info.id === 'turbo_taxi') { put('turbo', mid + 0.1, b - 0.6, 0.76, 0.38); put('taxi', (fd[1] + S.dB - S.ra) / 2 + 0.1, b - 0.46, 0.5, 0.13); }
+    else if (info.id === 'turbo_ambulance') put('turbo', L * 0.57, b - 0.36, 1.5, 0.75);
     else put('turbo', L * 0.64, b - 0.42, 1.9, 0.95);
   }
   if (lv === 'maint') put('maint', mid + 0.1, b - 0.55, 0.62, 0.15);
