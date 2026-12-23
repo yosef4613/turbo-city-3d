@@ -13,7 +13,7 @@ export async function open({ server, browser }, { query = '', w = 480, h = 270, 
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(180000);
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error' || /עוברת לגיבוי|הדיג לא נטען/.test(m.text())) errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) console.log('  חסר:', r.status(), r.url()); }); page.on('console', (m) => { if (m.type() === 'error' || /עוברת לגיבוי|הדיג לא נטען/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(`${server.url}?test&keys&nosave&nomenu&blur=0&seed=7&rq=${quality}&tod=${tod}${query}`);
   await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });

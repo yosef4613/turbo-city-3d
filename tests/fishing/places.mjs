@@ -14,7 +14,7 @@ ok('15 עמדות עם מים לפניהן', spots.length === 15 && spots.every(
 if (!process.argv.includes('--plan')) {
   const { chromium } = await import('playwright'), { serve } = await import('../../tools/serve.mjs'), server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
   const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: 320, height: 180 } }), errs = [];
-  page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' || /דיג:/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+  page.on('pageerror', (e) => errs.push(e.message)); page.on('response', (r) => { if (r.status() >= 400) console.log('  חסר:', r.status(), r.url()); }); page.on('console', (m) => { if (m.type() === 'error' || /דיג:/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await page.goto(`${server.url}?test&tod=12&rq=low`); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 240000 });
   await page.evaluate(() => { const T = window.__TC3D, P = T.api('player'); for (let i = 0; i < 400 && P.mode() !== 'foot'; i += 10) { if (i % 80 === 0) T.input.tap('use'); T.stepOnly(10); } });
   ok('יוסף ברגל', await page.evaluate(() => window.__TC3D.api('player').mode()) === 'foot');
