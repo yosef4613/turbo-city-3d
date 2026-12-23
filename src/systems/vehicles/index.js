@@ -787,7 +787,7 @@ export default function create() {
         return { x: 0, y: s[1] - 0.42, z: s[2], eye: { x: 0, y: s[1] + 0.72, z: s[2] - 0.05 } };
       }
       if (info.seatAt) { // r5-boats: המושב האמיתי ליד ההגה. הנוסע — בצד השני, באופנוע ים — מאחור על האוכף
-        const [bx, by, bz] = info.seatAt, back = info.jet && sx > 0 ? 0.46 : 0, x = info.jet ? 0 : sx * Math.abs(by), z = -bx + back;
+        const [bx, by, bz] = info.seatAt, back = info.jet && sx > 0 ? 0.46 : 0, x = info.jet ? 0 : -sx * by, z = -bx + back;
         return { x, y: bz, z, eye: { x, y: bz + 1.14, z: z - 0.03 } };
       }
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
@@ -1306,7 +1306,7 @@ export default function create() {
       if (vis.sail) { // המנור נפתח אל הצד שאליו הרוח נושבת, חצי מהזווית שלה; קשורה — באמצע
         const s = Math.sin(v.heading), c = Math.cos(v.heading), lx = E.wind ? E.wind.x * c + E.wind.z * s : 0, lz = E.wind ? -E.wind.x * s + E.wind.z * c : 1;
         const from = Math.atan2(Math.abs(lx), lz), want = v.moor ? 0 : Math.sign(lx || 1) * Math.max(0.12, Math.min(1.25, from * 0.5)) + Math.sin(simT * 2.3) * 0.02;
-        vis.sail.rotation.y += (want - vis.sail.rotation.y) * Math.min(1, dtR * 1.6); vis.sail.updateMatrix();
+        vis.sail.rotation.y += (want - vis.sail.rotation.y) * Math.min(1, dtR * 1.6); vis.sail.scale.x = vis.sail.rotation.y < 0 ? -1 : 1; vis.sail.updateMatrix(); // הבטן של הבד — לצד שאליו הרוח נושבת
       }
       // דו־גלגלי: נטייה בפנייה — atan(v·ω/g) לפי שינוי הכיוון, מוחלק (גם יוסף נוטה — הוא יושב במערכת של הרכב)
       if (v.info.form === 'bike') {
