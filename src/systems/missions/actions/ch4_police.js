@@ -590,7 +590,7 @@ function beats(E, M, s, st, G) {
     {
       name: 'shake', kind: 'scene', min: 2.6, lines: linesOf(s, 'm18.12'),
       start: () => { REAL.setPose(E, 'give', {}); G.point(true); sfx(E, 'step', 0.5); REAL.act(M, s, E, 'give', { kind: 'handshake' }); },
-      cam: (c) => c.go(null, shot(fx(1.05, 3.3, 1.45), fx(1.1, 1.5, 1.15), 38), 0.8),
+      cam: (c) => c.go(null, G.R ? shot(fx(1.05, 3.7, 1.6), fx(1.1, 1.5, 1.32), 42) : shot(fx(1.05, 3.3, 1.45), fx(1.1, 1.5, 1.15), 38), 0.8),
     },
     {
       name: 'word', kind: 'scene', min: 2, lines: linesOf(s, 'm18.13'),
@@ -716,7 +716,7 @@ function portScene(E, M, s, st, RM) {
   R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
   st.P = { R, meshes: [book, cs], papers: [book] };
   if (R.removeAction) R.removeAction('sign'); // אין "לחתום ביומן" כשההוכחות בדרך
-  const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
+  const two = () => shot({ x: -3.3, y: 1.95, z: -0.55 }, { x: -3.85, y: 1.34, z: -3.2 }, 54);
   return createSeq(E, M, [
     {
       name: 'ledger', kind: 'scene', min: 3, lines: linesOf(s, 'm18.08'),
