@@ -18,6 +18,7 @@ export function createCars(S) {
   const nitroOn = new Map();
   let stepT = 0, lastT = 0, nitroSeen = false;
   const out = { engines: 0, list: [] };
+  let maxE = MAX_ENGINES;            // הירידה החיננית (index.js govern) מורידה אותו במחשב עמוס
   const _list = [], candD = new Float64Array(MAX_ENGINES), candV = [], chV = [], chMine = [];
 
   function telemetryOf(V, id, v, now) {
@@ -56,7 +57,7 @@ export function createCars(S) {
     for (let k = 0; k < n; k++) candV[k] = null;
     for (const [id, m] of manual) if (m.until > now && !chV.some((c) => c.id === id) && !list.some((v) => v.id === id)) { chV.unshift({ id, type: 'demo', x: L.x, y: L.y, z: L.z, kmh: m.kmh ?? 40 }); chMine.unshift(true); }
     out.engines = 0; out.list.length = 0;
-    for (let k = 0; k < chV.length && k < MAX_ENGINES; k++) voice(env, chV[k], chMine[k], now, dt);
+    for (let k = 0; k < chV.length && k < maxE; k++) voice(env, chV[k], chMine[k], now, dt);
     // סירנות של ניידות קרובות כשיש רמת חיפוש
     if (env.wanted > 0) {
       let n = 0;
@@ -84,7 +85,7 @@ export function createCars(S) {
     const p = prev.get(v.id) || { kmh: T.kmh, gear: T.gear, load: T.load, nitro: 0, x: v.x, z: v.z, t: now, shiftT: 0 };
     const pos = mine ? null : { x: v.x, y: (v.y || 0) + 0.7, z: v.z };
     const o = mine ? { sub: 'player', prio: 5, fast: true } : { pos, ref: kind === 'car' ? 7 : 10, max: RANGE, prio: 2 };
-    const key = v.id;
+    const key = mine ? 'me:' + v.id : v.id;   // הרכב שלי והרכב של אחרים — לולאות נפרדות (המנוע שלי מלא ובמרכז; של אחרים — רזה ובמרחב)
     // דופלר מקורב: המהירות הרדיאלית ביחס למאזין (לרכבים אחרים)
     let dop = 1;
     if (!mine && p.t < now) {
@@ -101,9 +102,9 @@ export function createCars(S) {
       // עזיבת גז בסל"ד גבוה → פיצוצי אגזוז
       if (mine && p.load > 0.65 && T.load < 0.15 && T.rpm > 4300 && kind === 'car') S.play('pop', { v: 0.55 }, { sub: 'player', prio: 3 });
       const air = T.onGround === false;
-      S.loop('eng:' + key, 'motor', { rpm: Math.round(T.rpm * (air ? 1.08 : 1) * dop), load: air ? load * 0.6 : load, cyl: kind === 'truck' || kind === 'bus' ? 6 : 4, kind, v: mine ? 1 : 0.85, ev: T.ev ? 1 : 0 }, o);
+      S.loop('eng:' + key, 'motor', { rpm: Math.round(T.rpm * (air ? 1.08 : 1) * dop), load: air ? load * 0.6 : load, cyl: kind === 'truck' || kind === 'bus' ? 6 : 4, kind, v: mine ? 1 : 0.85, ev: T.ev ? 1 : 0, lite: mine ? 0 : 1 }, o);
       out.engines++;
-      if (out.list.length < MAX_ENGINES) out.list.push([key, Math.round(T.rpm), T.gear, +(+load).toFixed(2)]);
+      if (out.list.length < MAX_ENGINES) out.list.push([v.id, Math.round(T.rpm), T.gear, +(+load).toFixed(2)]);
       // צמיגים
       const slip = cl(T.slip || 0);
       if (T.onGround !== false && slip > 0.18 && T.kmh > 12) S.loop('skid:' + key, 'skid', { s: cl((slip - 0.18) / 0.6), kmh: T.kmh, v: mine ? 1 : 0.9 }, mine ? { sub: 'player', prio: 4, fast: true } : { pos, ref: 9, max: 140, prio: 2, fast: true });
@@ -112,7 +113,7 @@ export function createCars(S) {
       if (decel > 5 && T.kmh > 4 && slip < 0.3 && T.onGround !== false) S.loop('brake:' + key, 'brake', { sq: T.kmh < 35 ? 0.8 : 0.25, scrub: cl(decel / 14), v: mine ? 0.9 : 0.7 }, mine ? { sub: 'player', prio: 3, fast: true } : { pos, ref: 8, max: 90, prio: 1, fast: true });
       // ניטרו: לפי האירוע vehicle:nitro אם המערכת פולטת אותו; אחרת לפי telemetry (בגיבוי: 1 כשלוחצים)
       // סדר העדיפות: telemetry.nitroOn (סבב 3) → האירוע vehicle:nitro → nitro > 0 (גיבוי / engine() ידני)
-      nOn = T.nitroOn !== undefined ? !!T.nitroOn : nitroSeen ? !!nitroOn.get(key) : T.nitro > 0;
+      nOn = T.nitroOn !== undefined ? !!T.nitroOn : nitroSeen ? !!nitroOn.get(v.id) : T.nitro > 0;
       if (nOn) {
         if (!(p.nitro > 0)) { if (mine) S.play('nitroOn', { v: 0.9 }, { sub: 'player', prio: 4 }); else S.play('nitroOn', { v: 0.7 }, { pos, ref: 8, max: 100, prio: 2 }); } S.loop('nitro:' + key, 'nitro', { v: mine ? 1 : 0.8 }, mine ? { sub: 'player', prio: 4 } : { pos, ref: 8, max: 100, prio: 1 }); }
     }
@@ -122,6 +123,7 @@ export function createCars(S) {
 
   return {
     tick,
+    setMax(n) { maxE = Math.max(1, Math.min(MAX_ENGINES, n)); },
     manual(vid, q, now) { manual.set(vid, { ...q, until: now + 0.6 }); },
     nitroEvent(vid, on) { nitroSeen = true; nitroOn.set(vid, !!on); },
     stats: () => ({ engines: out.engines, list: out.list.slice() }),
