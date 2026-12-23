@@ -110,10 +110,12 @@ export const grow = {
     st.finish = () => { setK(1); if (st.rig) { st.rig.dispose(); st.rig = null; } if (film) { film.dispose(); film = null; } if (fr) { fr(); fr = null; } };
     const ready = (b) => { const i = quiet(() => G.site()); return !!(i && (b ? i.build === n : i.stage >= n && !i.build)); };
     lock(E, true); cine(true); dip(E, true, 250);
+    // הרכב החונה של יוסף לא מסתיר את המגרש (שלב 2 — ליד המדרכה של המוסך)
+    if (n === 2) { const c = rel(f, 9, 7), id = V(E).nearest(c.x, c.z, 13, (v) => v.driver !== 'ai'); if (id) st.carAside = () => { const q = atSite(f, -13, 6.4, Math.PI / 2); V(E).teleport(id, q); }; }
     const beats = [{ min: 0.35, start() { if (E.pos().vid) quiet(() => V(E).setControls(E.pos().vid, { brake: 1, handbrake: 1 })); } }];
     const still = shotOf(E, { ...f, y: y0 }, o.C[1]); // אותה זווית לפני הבנייה ואחריה
     if (!st.had) beats.push(
-      { min: 2.3, start() { sun(0); cam.hold(still); dip(E, false, 350); } },
+      { min: 2.3, start() { if (st.carAside) st.carAside(); sun(0); cam.hold(still); dip(E, false, 350); } },
       { min: 0.25, start() { dip(E, true, 160); } },
       { min: 0.3, max: 6, until: () => ready(true), start() { sun(0); quiet(() => G.story(n, 0.12)); st.rig = rig(E, f, o, y0); W.root.add(st.rig.root); if (o.tower) { film = towerFilm(E, f, y0); film.set(0); W.root.add(film.g); } fr = W.frame((dt) => { if (st.rig) st.rig.frame(dt); }); move(o.A, 3.0); }, end() { dip(E, false, 220); } },
       { min: 2.7, start() { sfx(E, 'clank', 0.6); }, tick(dt, t) { sun(t / 2.7 * 0.34); if (film) film.set(t / 2.7 * 0.4); if ((T += dt) > 0.75) { T = 0; sfx(E, 'clank', 0.35); } } },
