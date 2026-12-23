@@ -521,6 +521,9 @@ export default function create() {
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
+    // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
+    parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
+    parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     shops() {
       const face = new Map();
       for (const s of signs) {
@@ -1104,6 +1107,18 @@ export default function create() {
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
 
+  // (r4-gfx-streets) מכוניות חונות (street/parked.js): מתחלפות ברכב אמיתי לפני פגיעה או כשעומדים לידן, ומתמלאות לפי השעה
+  const pkArg = { V: null, vlist: null, pos: null, foot: false, hour: 12 }, pkPos = {};
+  function stepParked(V, list) {
+    if (!props || !props.parked) return;
+    const P = ctx.api('player');
+    if (!P || !P.position) return;
+    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod;
+    pkArg.pos = (P.positionInto && P.positionInto(pkPos)) || P.position();
+    pkArg.foot = P.mode ? P.mode() === 'foot' : false;
+    props.parked.step(pkArg);
+  }
+
   // (r4-gfx-streets) פנסי הרכב של השחקן על הכביש — בשיידר הקרקע (בכל רמת איכות, בלי אור חי): מיקום, כיוון ועוצמה
   const headRec = { on: 0 };
   function headlights(night) {
@@ -1260,6 +1275,7 @@ export default function create() {
         const V = ctx.api('vehicles');
         const list = typeof V.listInto === 'function' ? V.listInto(vlist) : V.list();
         if (Array.isArray(list) && list.length) props.hits(list);
+        stepParked(V, Array.isArray(list) ? list : []);
       }
     },
     frame() {

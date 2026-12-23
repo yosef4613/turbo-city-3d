@@ -15,7 +15,7 @@ export const K = {
   // המספרים 16–19 מחולקים בין הענפים (המתאם, 23.12): ‏16 LOGGIA ו-17 INDUS (r4-gfx-buildings) · 18 ASHLAR (r4-synagogue) · 19 INDOOR
   INDOOR: 19, // פנים שרואים מבעד לזכוכית (r4-inside-towers): הצבע והאור אפויים בקודקוד, אותו דבר ביום ובלילה
   // r4-gfx-buildings: עמודת מרפסות (בליטה עם מרפסות עמוקות) · אולם/מחסן (u במטרים, ex = גובה הקיר)
-  LOGGIA: 16, INDUS: 17,
+  LOGGIA: 16, INDUS: 17, CARPAINT: 18, CARGLASS: 19, // 18–19: מכוניות חונות (street/parked.js)
   // ground
   ASPHALT: 20, PAVERS: 21, CURB: 22, GRASS: 23, STONE: 24, CONCRETE: 25, DIRT: 26, KERB: 27, DECK: 28,
   // סבב 4: הסימונים (קווים, מעברי חצייה, כיסויים) — באותה רשת של הקרקע; הצבע מהקודקוד כמו שהוא, חלק יותר
