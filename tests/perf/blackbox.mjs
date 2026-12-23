@@ -130,6 +130,8 @@ const run = page.evaluate(async ({ SEC, ONLY }) => {
   return { ...O, sum: bb.summary(), report: bb.report(), playSec: bb.data().playSec - t0, flow: T.engine.loop.flow() };
 }, { SEC: MIN * 60, ONLY });
 R = await run.catch((e) => ({ error: e.message }));
+// הזיכרון של ה-JS בסוף, אחרי ניקוי מלא — מה שהמשחק באמת מחזיק
+if (!R.error) { await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); R.heapMB = await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576)); }
 if (!R.error && REF) slow1 = (await speed().catch(() => 0)) / REF;
 await browser.close(); await server.close();
 if (R.error) { console.error('✗ הריצה נפלה: ' + R.error); process.exit(2); }
@@ -167,7 +169,7 @@ if (argv.includes('--report')) console.log('\n' + R.report);
 const cuts = (k) => R.audio.filter((a) => a[1] === k && !['skip', 'station', 'exit-car', 'pause'].includes(a[4])).length; // מה שהשחקן עצמו עצר — לא קטיעה
 // 'קצב נמוך קבוע' (כל הפריימים ארוכים) הוא לא תקיעה — נמדד ב-frameMs, זמן הפריים הממוצע
 const jump = R.stalls.filter((s) => s.cause !== 'slow');
-const val = { stallsPerMin: r1(jump.length / mins), stallSecPerMin: r1(jump.reduce((a, s) => a + s.ms, 0) / 1000 / mins), frameMs: r1(R.playSec * 1000 / R.sum.frames), worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: SAVED ? SAVED.val.pageErrors : errs.length };
+const val = { stallsPerMin: r1(jump.length / mins), stallSecPerMin: r1(jump.reduce((a, s) => a + s.ms, 0) / 1000 / mins), over100PerMin: r1(R.stalls.filter((s) => s.ms > 100).length / mins), frameMs: r1(R.playSec * 1000 / R.sum.frames), heapMB: R.heapMB || 0, worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: SAVED ? SAVED.val.pageErrors : errs.length };
 const INFO = MIN < 8 || ONLY.length || BUSY;
 const fails = Object.entries(LIMIT.limit || {}).filter(([k, l]) => val[k] > l).map(([k, l]) => `${k}: ${val[k]} > ${l}`);
 console.log('\n' + Object.entries(val).map(([k, v]) => `${k} ${v}${LIMIT.limit && LIMIT.limit[k] != null ? ' / ' + LIMIT.limit[k] : ''}`).join(' · '));
