@@ -402,9 +402,9 @@ if (fKind > 14.5 && fKind < 17.5) {
     // פני הרמה: עפר, חצץ וכתמים (ox — מיקום בעולם)
     vec2 g1 = vWPos.xz * 0.16, gi = floor(g1), gf = fract(g1); gf = gf * gf * (3.0 - 2.0 * gf);
     float gn = mix(mix(h21(gi), h21(gi + vec2(1.0, 0.0)), gf.x), mix(h21(gi + vec2(0.0, 1.0)), h21(gi + vec2(1.0, 1.0)), gf.x), gf.y);
-    vec2 pb = vWPos.xz * 2.6; float pa = fwidth(pb.x) + fwidth(pb.y), pv = h21(floor(pb));
+    vec2 pb = vWPos.xz * 6.5; float pa = fwidth(pb.x) + fwidth(pb.y), pv = h21(floor(pb));
     base *= 0.84 + 0.30 * gn;
-    base *= 1.0 + (step(0.86, pv) * 0.16 - step(pv, 0.12) * 0.16) * (1.0 - smoothstep(0.3, 1.2, pa));
+    base *= 1.0 + (step(0.88, pv) * 0.10 - step(pv, 0.10) * 0.10) * (1.0 - smoothstep(0.3, 1.2, pa));
     rough = 1.0;
   } else if (fKind < 15.5) {
     // צוק: שכבות אופקיות לא אחידות, חריצי סחיפה אנכיים וכתמי פטינה — בלי תאים (שלא ייראה כמו לבנים)
@@ -426,12 +426,12 @@ if (fKind > 14.5 && fKind < 17.5) {
     // נדבכים: 0 אבן גדולה, 1 אבן קטנה, 2 מרצפות, 3 אבן שדה
     vec2 bs = seed < 0.5 ? vec2(0.95, 0.46) : seed < 1.5 ? vec2(0.55, 0.28) : seed < 2.5 ? vec2(1.1, 0.75) : vec2(0.42, 0.24);
     vec2 st = f / bs; float rw = floor(st.y);
+    vec2 sa = fwidth(st) + 1e-4;                       // לפני ההסטה של הנדבך (אחרת קו מקווקו בין נדבכים)
     st.x += h21(vec2(rw, seed + 1.0));
-    vec2 sa = fwidth(st) + 1e-4;
     float fd = 1.0 - smoothstep(0.3, 0.85, max(sa.x, sa.y));
     vec2 fs = fract(st);
     float bv = h21(floor(st) + seed * 17.0), bv2 = h21(floor(st) + 41.0);
-    vec2 e = seed > 2.5 ? vec2(0.07, 0.10) * (0.6 + bv) : seed > 1.5 ? vec2(0.022, 0.03) : vec2(0.02, 0.038);
+    vec2 e = seed > 2.5 ? vec2(0.045, 0.07) * (0.6 + bv) : seed > 1.5 ? vec2(0.022, 0.03) : vec2(0.02, 0.038);
     float inb = bmask(fs, e, 1.0 - e, sa * 0.7);
     vec3 bc = base * (0.84 + 0.26 * bv);
     bc = mix(bc, bc * vec3(1.06, 0.93, 0.78), bv2 * 0.6);

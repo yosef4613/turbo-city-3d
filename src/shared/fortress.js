@@ -74,7 +74,7 @@ export function fortVolume() {
   v.solid(rimOff(4.5), Y - 13); v.solid(rimOff(8.5), Y - 27);
   // ---- השביל: הגוף חסום מהצדדים, הקטעים פתוחים ----
   const P = PATH, w = P.w, tn = P.turn;
-  v.solid(R(P.a1 - 8, P.b0 + P.step - w - 0.4, P.a0 + tn + 4, P.bTop + w), Y - 1).cam = false;
+  v.solid(R(P.a1 - 8, P.b0 + P.step - w - 0.4, P.a0 + tn + 4, P.bTop + w), Y - 1).cam = false; v.solids[v.solids.length - 1].walk = false;
   P.legs.forEach((l, k) => {
     v.ramp(l.a0, l.b, l.h0, l.a1, l.b, l.h1, w);
     if (k) { v.wall(l.a0, l.b - w, l.a1, l.b - w, l.h0, 0.95, 0.16, l.h1, false); } // מעקה אבן נמוך בצד החיצוני

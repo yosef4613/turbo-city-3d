@@ -1,7 +1,7 @@
 // "מקומות עם נפח" (r4-fortress) — רצפות זו מעל זו, חדרים, מדרגות ובורות שהולכים בהם ברגל, בלי מסך מעבר.
 // הקרקע של המשחק היא גובה אחד לכל (x, z); מקום שיש בו כמה מפלסים (מגדל עם מדרגות, בור מים בתוך ההר) נרשם כאן, והשחקן
 // שואל לפי הגובה שלו: floor(x, z, y) — הרצפה הגבוהה ביותר שלא יותר מצעד מעליו. בלי three ובלי DOM (רץ גם בבדיקות Node).
-//   floors — מצולעים קמורים או קעורים עם מישור גובה (שטוח, מדרגות = שיפוע). solids — גוף מלא: ההר, מהצד הוא קיר ומלמעלה רצפה (cam: false — לא חוסם מצלמה).
+//   floors — מצולעים קמורים או קעורים עם מישור גובה (שטוח, מדרגות = שיפוע). solids — גוף מלא: ההר, מהצד הוא קיר ומלמעלה רצפה (cam: false — לא חוסם מצלמה; walk: false — לא עומדים עליו).
 //   voids — חלל בתוך גוף מלא (בור, חדר). walls — קירות אנכיים (עיגול הדמות נדחף מהם). ceils — תקרות (רק למצלמה).
 // מי ששואל: player/index.js (קרקע, התנגשות וקרן המצלמה). מחוץ לתחום של מקום — שום עבודה (בדיקת תחום אחת לכל מקום).
 // קופסת התנגשות של העיר (city.addCollider) ששייכת למקום כזה מקבלת מזהה "vol:<id>": רכבים נעצרים בה, והולך הרגל מדלג עליה.
@@ -89,7 +89,7 @@ export function volumeFloor(x, z, y, base) {
   const lim = y + STEP_UP;
   let best = base;
   for (const f of c.floors) { const h = hAt(f, x, z); if (h <= lim && h > best && inPoly(x, z, f.P)) best = h; }
-  if (c.solids.length && !hollowAt(c, x, z, y)) for (const s of c.solids) { const h = hAt(s, x, z); if (h <= lim && h > best && inPoly(x, z, s.P)) best = h; }
+  if (c.solids.length && !hollowAt(c, x, z, y)) for (const s of c.solids) { if (s.walk === false) continue; const h = hAt(s, x, z); if (h <= lim && h > best && inPoly(x, z, s.P)) best = h; }
   return best;
 }
 // גוף מלא חוסם את הנקודה למי שבגובה y?
