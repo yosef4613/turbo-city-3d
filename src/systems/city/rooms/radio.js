@@ -44,14 +44,19 @@ const emit = (R, id, value) => R.emit('rooms:action', { building: 'radio', room:
 const keep = (R) => { R.mem.state = L.save(R.rad.st); };
 
 // ---------- דפים על המסך ----------
-function hintKeys(R, text) { const n = (R._hk = (R._hk || 0) + 1); if (!text) { R.call('ui', 'prompt', null); return; } R.after(0.1, () => { if (R._hk === n) R.call('ui', 'prompt', { keys: [], text, sub: '' }); }); }
-function closeSheet(R) { hintKeys(R, null); R.locked = false; if (R._sheet) R._sheet.close(); }
+function closeSheet(R) { R.locked = false; if (R._sheet) R._sheet.close(); }
+// דף שתופס שליטה משתחרר לבד: יוסף הועבר ממקומו, או חצי דקה בלי נגיעה
+function watchSheet(R) {
+  const S = R._sheet, A = R.rad; if (!S || !S.keys) { A.held = null; return; }
+  const I = R.ctx.input, H = A.held && A.held.S === S ? A.held : (A.held = { S, x: R.st.x, z: R.st.z, t: R.t() });
+  if (['left', 'right', 'up', 'down', 'action', 'use'].some((k) => I.pressed(k) || I.down(k))) H.t = R.t();
+  if (Math.hypot(R.st.x - H.x, R.st.z - H.z) > 0.6 || R.t() - H.t > 30) { if (A.st.rec.phase !== 'idle' && A.st.rec.phase !== 'review') { A.st.rec = L.recNew(); R.redraw('rec'); } closeSheet(R); A.held = null; }
+}
 function browse(R, o) {
   let i = o.start || 0; const n = o.n;
-  sheet(R, { title: o.title, w: o.w, h: o.h, live: true, draw: (g, w, h) => o.draw(g, w, h, i), keys: (Q, I) => {
+  sheet(R, { title: o.title, w: o.w, h: o.h, live: true, foot: n > 1 ? '◄ ► לדפדף · F — לסגור' : 'F — לסגור', draw: (g, w, h) => o.draw(g, w, h, i), keys: (Q, I) => {
     if (n > 1 && I.pressed('left')) { I.consume('left'); i = (i + 1) % n; } else if (n > 1 && I.pressed('right')) { I.consume('right'); i = (i + n - 1) % n; } else if (I.pressed('action')) { I.consume('action'); closeSheet(Q); }
   } });
-  hintKeys(R, n > 1 ? '◄ ► לדפדף · F — לסגור' : 'F — לסגור');
 }
 
 // ---------- חידון ----------
@@ -83,13 +88,12 @@ function recordMenu(R) {
 }
 function record(R, to, greet) {
   const A = R.rad; A.st.rec = L.recStart(A.st.rec, to, greet, R.t()); R.redraw('rec');
-  sheet(R, { title: 'הקלטה', w: 760, h: 420, live: true, keys: (Q, I) => { if (I.pressed('use')) { I.consume('use'); A.st.rec = L.recNew(); closeSheet(Q); } }, draw: (g, w, h) => {
+  sheet(R, { title: 'הקלטה', w: 760, h: 420, live: true, foot: 'E — לעזוב', keys: (Q, I) => { if (I.pressed('use')) { I.consume('use'); A.st.rec = L.recNew(); closeSheet(Q); } }, draw: (g, w, h) => {
     const v = L.recView(A.st.rec, R.t());
     g.fillStyle = '#10232b'; g.fillRect(0, 0, w, h); g.save(); g.translate(20, 16); Art.waveScreen(g, 720, 236, v); g.restore();
     g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFE08A'; g.font = `800 30px ${Art.FONT}`; g.fillText(T.RECORD_TEXT[v.phase] || '', w / 2, 284);
     g.fillStyle = '#fff'; g.font = `600 26px ${Art.FONT}`; wrap(g, v.text, w / 2, 328, w - 60, 34, v.phase === 'rec' || v.phase === 'play' ? v.words : v.text.length);
   } });
-  hintKeys(R, 'E — לעזוב');
 }
 function wrap(g, s, x, y, max, lh, n) { let line = '', k = 0; const out = []; for (const w of String(s).slice(0, Math.max(0, n)).split(' ')) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; } out.push(line); for (const l of out) g.fillText(l, x, y + k++ * lh); }
 function review(R) {
@@ -112,14 +116,14 @@ function guest(R) {
 // ---------- קונסולה, מיון, ספרייה ----------
 function mixer(R) {
   const A = R.rad; let i = 0; if (A.mix.done) A.mix = L.mixNew();
-  sheet(R, { title: 'הקונסולה', w: 640, h: 440, live: true, draw: (g, w, h) => {
+  sheet(R, { title: 'הקונסולה', w: 640, h: 440, live: true, foot: '▲▼ להזיז · ◄► ערוץ · F — לקום', draw: (g, w, h) => {
     g.fillStyle = '#263238'; g.fillRect(0, 0, w, h); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFE08A'; g.font = `800 26px ${Art.FONT}`; g.fillText(A.mix.done ? 'איזון מושלם!' : 'כל מחוון לפס הירוק', w / 2, 30);
     T.MIXER.forEach((c, k) => { const x = w - 90 - k * 150, y0 = 80, H = 270, v = A.mix.v[k]; g.fillStyle = k === i ? '#3d5560' : '#1b2428'; g.fillRect(x - 58, 56, 116, 350); g.fillStyle = '#0b1012'; g.fillRect(x - 5, y0, 10, H); g.fillStyle = '#35a864'; g.fillRect(x - 30, y0 + H * (1 - c.hi), 60, H * (c.hi - c.lo)); g.fillStyle = v >= c.lo && v <= c.hi ? '#7dffb0' : '#f2a33a'; g.fillRect(x - 34, y0 + H * (1 - v) - 9, 68, 18); g.fillStyle = '#fff'; g.font = `700 24px ${Art.FONT}`; g.fillText(c.name, x, 382); });
   }, keys: (Q, I) => {
     const move = (d) => { A.mix = L.mixSet(A.mix, i, A.mix.v[i] + d); if (A.mix.done) { Q.toast(T.MIXER_TEXT.done, 'talk', 4500); Q.sfx('ding', { volume: 0.5 }); emit(Q, 'mixer_done'); closeSheet(Q); } else Q.sfx('uiClick', { volume: 0.3 }); };
     if (I.pressed('left')) { I.consume('left'); i = Math.min(3, i + 1); } else if (I.pressed('right')) { I.consume('right'); i = Math.max(0, i - 1); } else if (I.pressed('up')) { I.consume('up'); move(0.08); } else if (I.pressed('down')) { I.consume('down'); move(-0.08); } else if (I.pressed('action')) { I.consume('action'); closeSheet(Q); }
   } });
-  R.toast(T.MIXER_TEXT.ask, 'talk', 4000); hintKeys(R, '▲▼ להזיז · ◄► ערוץ · F — לקום');
+  R.toast(T.MIXER_TEXT.ask, 'talk', 4000);
 }
 function sortAsk(R) {
   const A = R.rad, r = T.RECORDS.find((x) => x.id === A.sort.list[A.sort.i]);
@@ -240,7 +244,7 @@ export default (place) => {
     },
     step(R, dt) {
       const A = R.rad; if (!A) return;
-      sheetStep(R, false);
+      watchSheet(R); sheetStep(R, false);
       const ph = A.st.rec.phase; A.st.rec = L.recStep(A.st.rec, R.t());
       if (A.st.rec.phase !== ph) { R.redraw('rec'); if (A.st.rec.phase === 'rec') R.sfx('uiClick', { volume: 0.6 }); }
       if (A.st.rec.phase === 'review' && ph !== 'review') R.after(0.6, () => { if (A.st.rec.phase === 'review') { closeSheet(R); review(R); } });
@@ -251,7 +255,7 @@ export default (place) => {
     stop(R) {
       inside = false; if (!R.rad) return;
       for (const off of R.rad.off) if (typeof off === 'function') off();
-      if (R._sheet) R._sheet.close(true); hintKeys(R, null);
+      if (R._sheet) R._sheet.close(true);
       R.rad.st = L.leave(R.rad.st); keep(R); if (R.rad.st.save.queue.length) watchOutside(R.ctx, R.mem);
     },
   };

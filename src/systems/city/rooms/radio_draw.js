@@ -183,6 +183,17 @@ function shelves(g, p, n, fill) {
 function sleeves(g, p, s, j) { let x = -s.w / 2, i = 0; while (x < s.w / 2 - 0.05) { const k = hash(i * 7.1 + j * 13.3 + p.w + p.x), bw = 0.07 + k * 0.1; if (k > 0.12) g.box(x + bw / 2, s.y, -0.02, Math.min(bw, s.w / 2 - x) - 0.012, Math.min(s.h, 0.34) * (0.86 + 0.14 * k), p.d - 0.1, COL[Math.floor(k * 37 + i) % 6]); x += bw; i++; } }
 function tapesRow(g, p, s, j) { let x = -s.w / 2 + 0.02, i = 0; while (x < s.w / 2 - 0.2) { const k = hash(i * 3.7 + j * 5.9), c = COL[(i + j * 2) % 6]; if (k < 0.25) { for (let q = 0; q < 3; q++) g.box(x + 0.11, s.y + q * 0.055, -0.01, 0.2, 0.05, p.d - 0.12, COL[(q + i) % 6], { bev: 0.006 }); } else { g.box(x + 0.11, s.y, 0, 0.21, Math.min(s.h, 0.23), 0.06, c, { bev: 0.008 }); g.box(x + 0.11, s.y + 0.05, -0.034, 0.09, 0.09, 0.004, CREAM); } x += 0.24; i++; } }
 
+/** תקליטים ממוסגרים על קיר: n בשורה, מרכז (x,z), הפנים אל yaw */
+function discs(K, x, z, yaw, n, start = 0, y = 1.45) {
+  for (let i = 0; i < n; i++) {
+    const P = K.pt({ x, z, yaw }, (i - (n - 1) / 2) * 0.72, 0);
+    K.put(P, 0, 0, 0, (g) => { g.box(0, y - 0.04, 0.012, 0.6, 0.62, 0.035, WAL, { bev: 0.015, bottom: true }); g.plane(0, y, -0.008, 0.52, 0.54, m('fabric', i % 2 ? '#1f5563' : '#8d3b34')); });
+    art(K, P, y + 0.05, 0.44, 0.44, (g, w, h) => Art.recordLabel(g, w, h, { i: (i + start) % 6 }), { out: 0.014, key: 'disc' + ((i + start) % 6), px: 128 });
+  }
+}
+/** מנורות תלויות מהתקרה */
+function pendants(K, h, list, color = '#e0b54a') { for (const [x, z] of list) K.put([x, z, 0], 0, 0, 0, (g) => { g.cyl(0, h - 0.62, 0, 0.24, 0.07, 0.18, m('metal', color, { gloss: 0.7 }), 16); g.cyl(0, h - 0.626, 0, 0.2, 0.2, 0.008, m('flat', '#fff0cc', { glow: 1 }), 16, { bottom: true }); g.rod([0, h - 0.44, 0], [0, h, 0], 0.007, DARK, 4); }); }
+
 // ---------- תוספות לכל חדר (צירי הערכה: פנימה = ‎-z) ----------
 export const AFTER = {
   lobby(K) {
@@ -214,9 +225,23 @@ export const AFTER = {
     // דלת המשא: פתח אל הרחוב, ומעליו תריס שעולה
     K.put([-8.5, -25 + 0.09, Math.PI], 0, 0, 0, (g) => { g.plane(0, 0, -0.005, 3, 2.8, m('flat', '#bfe3f2', { glow: 0.9 })); g.plane(0, 0, -0.008, 3, 0.9, m('flat', '#9aa0a0', { glow: 0.5 })); for (const s of [-1, 1]) g.box(s * 1.56, 0, -0.08, 0.14, 2.95, 0.18, m('hazard', '#ffffff'), { bev: 0.02 }); g.box(0, 2.82, -0.09, 3.3, 0.3, 0.22, m('metal', '#7d878e'), { bev: 0.04, bottom: true }); });
     K.prop('cargoDoor', { x: -8.5, z: -25 + 0.15, yaw: Math.PI }, (g) => { for (let i = 0; i < 14; i++) g.box(0, i * 0.2, i % 2 ? 0 : 0.012, 3, 0.19, 0.05, m('metal', i % 2 ? '#c3cad0' : '#aab3ba', { gloss: 0.5 }), { bev: 0.012, bottom: true }); g.box(0, 0.12, -0.05, 0.3, 0.05, 0.05, DARK); });
+    pendants(K, 3.2, [[-5.1, -23], [-9.5, -21.4]], '#c9382e');
     K.put([-5.1, -23.9, 0], 0, 0, 0, (g) => { g.flat(-1.05, -0.2, 1.05, 0.05, 0.012, m('hazard', '#ffffff'), true); });
   },
-  library(K) { K.rug(2, -20.6, 4.6, 2.6, { tex: 'rug', color: '#9a5a44' }); },
+  booth(K) {
+    K.rug(-7, -4.4, 3.8, 3.6, { tex: 'rug', color: '#c9774a' });
+    discs(K, -5.1, -9.2 + 0.09, Math.PI, 3, 0);
+    discs(K, -3.2 - 0.09, -1.7, -Math.PI / 2, 2, 3);
+    pendants(K, 3.2, [[-6.6, -4.4], [-8.4, -2]], '#2f7f91');
+    // גלי קול צבעוניים על קיר החזית
+    K.put([-7.4, -0.09, 0], 0, 0, 0, (g) => { for (let i = 0; i < 22; i++) { const h = 0.12 + 0.55 * Math.abs(Math.sin(i * 0.9) * Math.sin(i * 0.37)); g.box(-2.5 + i * 0.24, 1.55 - h / 2, -0.015, 0.11, h, 0.025, i % 5 ? SKY : AMBER, { bottom: true }); } });
+  },
+  tech(K) {
+    K.rug(-9.6, -13.2, 3.4, 4.2, { tex: 'rug', color: '#4f8fa0' });
+    pendants(K, 3.6, [[-8.2, -13], [-11.8, -12.4], [-10.2, -16.4]], '#d9a441');
+    discs(K, -12.6, -18.2 + 0.09, Math.PI, 3, 2, 1.9);
+  },
+  library(K) { discs(K, 14.4 - 0.09, -21.4, -Math.PI / 2, 4, 1); K.rug(2, -20.6, 4.6, 2.6, { tex: 'rug', color: '#9a5a44' }); },
   meeting(K) { K.rug(10.4, -13.4, 3.4, 4.8, { tex: 'rug', color: '#7fa6a8' }); },
 };
 
@@ -229,7 +254,7 @@ export function roomStyles() {
     lobby: { floor: m('terrazzo', '#ece5d6', { gloss: 0.3 }), wall: m('plaster', '#f8f0dd'), dado: oakDado, dadoH: 1.1, rail: OAKL, base, ceil: white, light: 1.08, lamps: [...pools('lobby'), panel(-0.5, -1.6), panel(5.6, -1.6), panel(11.6, -1.6), panel(3.4, -6.8), panel(10, -6.8)] },
     booth: { floor: m('carpet', '#7795a0'), wall: m('plaster', '#dbe8ea'), dado: m('slats', '#7fb0b8'), dadoH: 1.1, rail: OAKL, base: m('veneer', '#2f7f91'), ceil: white, light: 1.05, lamps: [...pools('booth'), panel(-6, -2.6), panel(-6, -6.6), panel(-12, -6.8)] },
     studio: { floor: m('wood', '#d09c64', { gloss: 0.22 }), wall: m('plaster', '#78a9b4'), dado: m('slats', '#c48d5a'), dadoH: 1.15, rail: GOLD, base, ceil: m('plaster', '#c9b596'), walls: { n: m('plaster', '#b0784a') }, light: 1.05, lamps: [...pools('studio'), panel(-3.6, -11, { color: '#ffe2ae' }), panel(3.6, -11, { color: '#ffe2ae' })] },
-    tech: { floor: m('carpet', '#66757f'), wall: m('plaster', '#8ba3ae'), dado: m('slats', '#6f8a96'), dadoH: 1.1, base: m('flat', '#44535c'), ceil: m('plaster', '#d5dcde'), light: 0.95, lamps: [...pools('tech'), panel(-9, -11.4), panel(-9, -16)] },
+    tech: { floor: m('carpet', '#8a9ca8'), wall: m('plaster', '#c4d6dc'), dado: m('slats', '#92b0ba'), dadoH: 1.1, base: m('flat', '#55666f'), ceil: m('plaster', '#eef1f0'), light: 1.12, lamps: [...pools('tech'), panel(-9, -11.4), panel(-9, -16)] },
     meeting: { floor: m('wood', '#d9ac74', { gloss: 0.2 }), wall: m('plaster', '#f6eeda'), dado: oakDado, dadoH: 1.0, rail: OAKL, base, ceil: white, light: 1.08, lamps: [...pools('meeting'), panel(10.4, -12), panel(10.4, -15.2)] },
     library: { floor: m('wood', '#bd8a58', { gloss: 0.2 }), wall: m('plaster', '#f0e0bd'), dado: m('slats', '#b9834f'), dadoH: 1.1, base, ceil: m('plaster', '#f7efdc'), light: 1.08, lamps: [...pools('library'), panel(2, -21.8, { color: '#ffe6b8' }), panel(8, -21.8, { color: '#ffe6b8' })] },
     store: { floor: m('concrete', '#bdbcb4'), wall: m('plaster', '#e2e0d6'), dado: m('plaster', '#9fb0b0'), dadoH: 1.1, base: m('hazard', '#ffffff'), ceil: m('plaster', '#e0e0da'), light: 1.05, lamps: [...pools('store'), panel(-5.5, -21.6), panel(-11, -21.6)] },
