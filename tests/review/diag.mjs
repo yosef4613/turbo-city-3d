@@ -38,7 +38,7 @@ const calib = await page.evaluate(() => {
   const r = []; for (let i = 0; i < 7; i++) r.push(run()[0]);
   return r.sort((x, y) => x - y)[3];
 });
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: Math.min(10, Math.max(1.5, REF ? 4 * REF / calib : 4)) });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(arg('--rate', 0)) || 5.2 });
 await page.goto(server.url + '?test&run&realidle&keys&kt&nomenu&nosave&rsoft=0&rq=low&tod=12&seed=3');
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 600000 });
 await page.mouse.click(320, 180);
@@ -57,7 +57,7 @@ await page.evaluate(() => {
   window.__OLD = new Set(ren.info.programs.map((p) => p.cacheKey));
   window.__LINK.length = 0;
   window.__LONG = []; let last = 0;
-  const tick = (t) => { if (last && t - last > 100) window.__LONG.push([last, t - last]); last = t; requestAnimationFrame(tick); };
+  window.__N = 0; const tick = (t) => { window.__N++; if (last && t - last > 100) window.__LONG.push([last, t - last]); last = t; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   const ids = ['city_square', 'old_town_market', 'mall', 'hospital', 'city_square'].map((i) => W.poi(i)).filter(Boolean), pts = [];
   for (let i = 0; i + 1 < ids.length; i++) for (const q of C.route({ x: ids[i].x, z: ids[i].z }, { x: ids[i + 1].x, z: ids[i + 1].z }) || []) pts.push([q[0], q[1]]);
@@ -89,7 +89,7 @@ const R = await page.evaluate(() => {
     for (const k of pr.keys()) if (!who.has(k)) who.set(k, `${m.type} "${m.name}" על ${where}`);
   }
   const bb = window.__TC3D.blackbox;
-  return { progs: fresh.map((p) => ({ name: p.name, type: p.type, who: who.get(p.cacheKey) || '(לא זוהה)' })), link: window.__LINK, long: window.__LONG, stalls: bb ? bb.data().stalls : [] };
+  return { nframes: window.__N, progs: fresh.map((p) => ({ name: p.name, type: p.type, who: who.get(p.cacheKey) || '(לא זוהה)' })), link: window.__LINK, long: window.__LONG, stalls: bb ? bb.data().stalls : [] };
 });
 await browser.close(); await server.close();
 
@@ -110,7 +110,7 @@ let t = profile.startTime;
 for (let i = 0; i < profile.samples.length; i++) {
   const d = profile.timeDeltas[i] || 0; t += d;
   const ms = (t - nav) / 1000, k = R.long.findIndex(([s, len]) => ms >= s && ms <= s + len);
-  if (k < 0 || by.get(profile.samples[i]).callFrame.functionName === '(idle)') continue;
+  if (k < 0 || ['(idle)', '(program)'].includes(by.get(profile.samples[i]).callFrame.functionName)) continue; // (program) — גם זמן ההאטה עצמה
   const o = owner(profile.samples[i]); per[k].set(o, (per[k].get(o) || 0) + d / 1000);
 }
 const frames = R.long.map(([s, len], i) => ({ t: Math.round((s - t0) / 1000), ms: Math.round(len), links: R.link.filter((l) => l.t >= s && l.t <= s + len).length, top: [...per[i]].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => [k, Math.round(v)]) }));
@@ -124,5 +124,17 @@ const sum = (list, title) => {
 sum(frames.filter((f) => f.t < 60), '60 השניות הראשונות');
 sum(frames.filter((f) => f.t >= 60), 'אחר כך');
 console.log(`תוכניות שיידר חדשות בנסיעה: ${R.progs.length}`);
+// עלות לפריים לפי קובץ ופונקציה (self, כל הריצה) — להשוואה בין בניות
+const perFile = new Map(), perFn = new Map();
+for (let i = 0; i < profile.samples.length; i++) {
+  const c = by.get(profile.samples[i]).callFrame, d = (profile.timeDeltas[i] || 0) / 1000;
+  if (c.functionName === '(idle)' || c.functionName === '(program)') continue;
+  const f = c.functionName === '(garbage collector)' ? 'GC' : c.url ? srcOf(c) : 'מנוע';
+  perFile.set(f, (perFile.get(f) || 0) + d); perFn.set(`${f}·${c.functionName}`, (perFn.get(`${f}·${c.functionName}`) || 0) + d);
+}
+out.nframes = R.nframes;
+out.perFrameFile = Object.fromEntries([...perFile].map(([k, v]) => [k, +(v / R.nframes).toFixed(3)]));
+out.perFrameFn = Object.fromEntries([...perFn].sort((a, b) => b[1] - a[1]).slice(0, 80).map(([k, v]) => [k, +(v / R.nframes).toFixed(3)]));
+console.log(`פריימים ${R.nframes} · מ"ש JS לפריים ${([...perFile.values()].reduce((a, b) => a + b, 0) / R.nframes).toFixed(1)}`);
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 process.exit(0);

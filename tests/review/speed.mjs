@@ -46,7 +46,7 @@ async function oneRun(rep) {
     const r = []; for (let i = 0; i < 7; i++) r.push(run()[0]);
     return r.sort((x, y) => x - y)[3];
   });
-  const RATE = Math.min(10, Math.max(1.5, REF ? 4 * REF / calib : 4));
+  const RATE = Number(arg('--rate', 0)) || 5.2; // קבוע: הכיול קפץ בין 31 ל-47 והאטה השתנתה בין ריצות (3.6 מול 5.2)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
   const t0 = Date.now();
   await page.goto(server.url + `?test&run&realidle&keys&kt&nomenu&nosave&rsoft=0&rq=${Q}&tod=12&seed=3`);
