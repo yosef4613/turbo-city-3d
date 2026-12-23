@@ -1506,7 +1506,11 @@
      "type": "forgot",
      "hint": "הנוסע שכח מזוודה",
      "who": "rider_client",
-     "run": "airport_terminal",
+     "run": {
+      "x": 1884.5,
+      "z": 3371,
+      "h": 0.0
+     },
      "prop": {
       "kind": "suitcase"
      },
