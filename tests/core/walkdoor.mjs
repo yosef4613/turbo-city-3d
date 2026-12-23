@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// בדיקת הדלת בהליכה (src/core/walkdoor.js) — ב-Node, בלי דפדפן. node tests/core/walkdoor.mjs
+import { walkDoor, arrive, DOOR } from '../../src/core/walkdoor.js';
+let fail = 0; const ok = (n, c, x = '') => { console.log((c ? '✓ ' : '✗ ') + n + (x !== '' ? ' — ' + x : '')); if (!c) fail++; };
+let clock = 1e6; performance.now = () => clock;
+const prompts = []; const ctx = { api: () => ({ prompt: (p) => prompts.push(p) }), warn: console.log };
+const DT = 1 / 60;
+// עולם קטן: דלת אחת, שני צדדים. בחוץ z<0 (out = [0,-1]); בפנים מערכת צירים משלה, הסף ב-z=0 והפנים z>0
+function world(opt = {}) {
+  const W = { where: 'out', p: { x: 0, z: -12, foot: true }, ins: 0, outs: 0, pre: 0, max: 0 };
+  const at = [0, 0], out = [0, -1];
+  W.enter = walkDoor(ctx, { id: 'e', name: 'הקניון', at, out, halfW: 1.2, side: 'enter', open: opt.open, preload: () => W.pre++, go: () => { W.ins++; W.where = 'in'; const a = arrive(at, out, 'enter'); W.p.x = a.x; W.p.z = a.z; } });
+  W.exit = walkDoor(ctx, { id: 'x', at, out, halfW: 1.2, side: 'exit', go: () => { W.outs++; W.where = 'out'; const a = arrive(at, out, 'exit'); W.p.x = a.x; W.p.z = a.z; } });
+  W.walk = (vx, vz, sec) => { for (let i = 0; i < sec * 60; i++) { clock += DT * 1000; W.p.x += vx * DT; W.p.z += vz * DT; W.tick(); } };
+  W.tick = () => { (W.where === 'out' ? W.enter : W.exit).step(DT, W.p); (W.where === 'out' ? W.exit : W.enter).step(DT, null); W.max = Math.max(W.max, W.enter.amount); };
+  return W;
+}
+{ const W = world(); W.walk(0, 2, 4); ok('רחוק מ-3.5 מ׳ — סגורה', W.enter.amount === 0, W.p.z.toFixed(1)); W.walk(0, 2, 1); ok('ב-3.5 מ׳ — נפתחת', W.enter.amount > 0.5, W.enter.amount.toFixed(2)); W.walk(0, 2, 1.2); ok('חוצים בהליכה → בפנים, פעם אחת', W.where === 'in' && W.ins === 1); ok('preload פעם אחת', W.pre === 1); }
+{ const W = world(); W.p.x = 1.6; W.walk(0, 2, 7); ok('ליד הדלת, מחוץ לרוחב — לא נכנסים', W.ins === 0); }
+{ const W = world(); W.p.foot = false; W.walk(0, 2, 7); ok('ברכב — לא נכנסים והדלת לא נפתחת', W.ins === 0 && W.max === 0); }
+{ const W = world(); W.walk(0, 2, 6.3); ok('נכנס', W.where === 'in', W.p.z.toFixed(2)); W.walk(0, -2, 0.7); ok('הסתובב מיד — לא נזרק החוצה', W.where === 'in' && W.outs === 0); W.p.z = 1; W.walk(0, 2, 1); W.walk(0, -2, 1.8); ok('התרחק 1.5 מ׳ וחזר — יוצא', W.where === 'out' && W.outs === 1); }
+{ const W = world(); let good = true; for (let k = 0; k < 10; k++) { const n = W.ins; for (let i = 0; i < 100 && W.ins === n; i++) W.walk(0, 2, 0.1); W.walk(0, 2, 0.5); if (W.where !== 'in') good = false; const m = W.outs; for (let i = 0; i < 100 && W.outs === m; i++) W.walk(0, -2, 0.1); W.walk(0, -2, 0.5); if (W.where !== 'out') good = false; } ok('10 פעמים הלוך ושוב, בלי להיזרק חזרה', good && W.ins === 10 && W.outs === 10, `${W.ins}/${W.outs}`); }
+{ const W = world(); W.tick(); W.p.z = 0.5; W.tick(); W.walk(0, 0, 1); ok('קפיצה אל מעבר לסף — לא נכנסים', W.ins === 0); }
+{ clock += 1e5; const W = world(); W.tick(); W.p.z = -0.9; W.tick(); W.walk(0, 0, 1); ok('קפיצה אל מול הדלת — לא נכנסים לבד', W.ins === 0); W.walk(0, 2, 0.6); ok('ואז צועד פנימה בעצמו — נכנס', W.ins === 1); }
+{ let why = 'סגור עד 08:00'; const W = world({ open: () => why }); W.walk(0, 2, 6.2); ok('סגור — לא נכנסים, והשלט אומר למה', W.ins === 0 && W.max === 0 && prompts.some((p) => p && p.text === why)); why = true; W.p.z = -5; W.walk(0, 2, 3); ok('נפתח — נכנסים', W.ins === 1); }
+{ const W = world(); W.enter.dispose(); W.walk(0, 2, 7); ok('dispose', W.ins === 0); }
+ok('arrive: 1.2 מ׳ מעבר לסף, באותו כיוון', Math.abs(arrive([5, 5], [1, 0], 'exit').x - 5 - DOOR.ARRIVE) < 1e-9 && arrive([5, 5], [1, 0], 'enter').dir[0] === -1);
+console.log(fail ? `נכשלו ${fail}` : 'הכול עבר'); process.exit(fail ? 1 : 0);
