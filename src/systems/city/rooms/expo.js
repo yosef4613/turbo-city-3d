@@ -423,9 +423,22 @@ const VIEWS = {
 const run = (R, r) => { effects(R, 'expo', r.out, VIEWS); save(R); };
 const host = (R) => { const line = L.hostLine(L.themeNow(R.ex), R.ex.host++); const P = R.people.get('host'); if (P && !R.ex.host_hidden) R.say(P, line, 5); else R.toast('המציג: ' + line, 'talk', 5200); };
 
+// תפריט משלנו (ולא R.menu של הערכה): אם המסך נסגר בלי בחירה (משימה, שיחה) או שהשחקן הוזז, לא נשארים נעולים
+let menuSeq = 0;
+function menu(R, title, options) {
+  const id = 'expo:' + ++menuSeq;
+  R.menuQ = { id, title, options, at: { x: R.st.x, z: R.st.z } }; R.locked = true;
+  R.call('ui', 'choice', id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+}
+function onChoice(R, e) {
+  const q = R.menuQ; if (!q || !e || e.id !== q.id) return;
+  R.menuQ = null; R.locked = !!R.insp; const o = q.options[e.choice]; if (o) o.run();
+}
+function closeMenu(R) { if (!R.menuQ) return; R.call('ui', 'closeChoice', R.menuQ.id); R.menuQ = null; R.locked = !!R.insp; }
+
 function stageMenu(R, page = 0) {
   const T = D.THEMES[L.themeNow(R.ex)], N = 5, list = T.cars.slice(page * N, page * N + N);
-  R.menu(D.UI.stagePick, [
+  menu(R, D.UI.stagePick, [
     ...list.map((c, i) => ({ label: (page * N + i === R.ex.stage.pick ? '✓ ' : '') + L.specOf(c.id).name, run: () => pickStage(R, page * N + i) })),
     { label: page ? 'חזרה לעמוד הראשון' : 'עוד רכבים…', run: () => stageMenu(R, page ? 0 : 1) },
   ]);
@@ -434,19 +447,18 @@ function pickStage(R, i) { const r = L.stageSelect(R.ex.stage, i, R.t()); R.ex.s
 
 function startInspect(R, slot) {
   const c = D.showOf(L.themeNow(R.ex)).cars[slot]; if (!c) return;
-  R.insp = { slot, id: c.id, cam: L.camInit(c.id), promptT: 0, t0: R.t() };
+  R.insp = { slot, id: c.id, cam: L.camInit(c.id), promptT: 0, t0: R.t(), at: { x: R.st.x, z: R.st.z } };
   R.locked = true; R.call('player', 'setHidden', true); R.cars.near(slot, 0);
   const r = L.seeCar(R.ex, c.id); R.ex.seen = r.s.seen; effects(R, 'expo', r.out, VIEWS); save(R);
 }
 function endInspect(R) {
-  if (!R.insp) return; R.insp = null; R.locked = false; if (R._sheet) R._sheet.close(true);
+  if (!R.insp) return; closeMenu(R); R.insp = null; R.locked = false; if (R._sheet) R._sheet.close(true);
   R.call('player', 'setHidden', false); R.call('render', 'setCameraOverride', null); R.call('ui', 'prompt', null); R.nearT = 0;
 }
 function inspectMenu(R) {
   const I = R.insp; if (!I) return;
   const next = L.STATIONS[(L.STATIONS.indexOf(I.cam.station) + 1) % L.STATIONS.length];
-  R.inspMenu = true;
-  R.menu(L.specOf(I.id).name, [
+  menu(R, L.specOf(I.id).name, [
     { label: 'לעבור אל: ' + D.UI.stations[next], run: () => { if (R.insp) R.insp.cam = L.camStation(R.insp.cam, next); } },
     ...(I.cam.dims.door ? [{ label: I.cam.doorWant ? D.UI.doorClose : D.UI.doorOpen, run: () => { if (R.insp) { R.insp.cam = L.camDoor(R.insp.cam); R.sfx(R.insp.cam.doorWant ? 'doorOpen' : 'doorClose', { volume: 0.6 }); } } }] : []),
     { label: D.UI.card, run: () => sheet(R, { w: 760, h: 500, title: D.UI.card, draw: (g, w, h) => Art.specSheet(g, w, h, { id: I.id, catalog: vehicleCatalog(R) }) }) },
@@ -471,11 +483,11 @@ const RUN = {
   gearbox: (R) => { const r = L.gearShift(R.ex.gear, null, R.t()); R.ex.gear = r.s; run(R, { out: r.out }); if (r.out.length) R.toast(D.TECH.gearbox.title + ' · ' + D.TECH.gearbox.names[r.s.gear === 'R' ? 0 : r.s.gear === 'N' ? 1 : +r.s.gear + 1], 'info', 2600); },
   suspension: (R) => { const r = L.suspCycle(R.ex.susp); R.ex.susp = r.s; run(R, { out: r.out }); R.sfx('clank', { volume: 0.5 }); },
   chassis: (R) => { const r = L.chassisCycle(R.ex.chassis); R.ex.chassis = r.s; run(R, { out: r.out }); R.sfx('click', { volume: 0.6 }); R.toast(D.TECH.chassis.lines[(r.s.k || 0) % 3], 'info', 5200); },
-  cafe: (R) => R.menu(D.CAFE.name, L.CAFE_MENU.map((it, i) => ({ label: `${it.name} · ₪${it.price}`, run: () => { if (!R.pay(it.price, 'cafe')) return; const r = L.cafeBuy(i, Infinity); R.sfx(it.meal ? 'place' : 'coin'); effects(R, 'expo', r.out.filter((o) => o.type !== 'sound'), VIEWS); } }))),
+  cafe: (R) => menu(R, D.CAFE.name, L.CAFE_MENU.map((it, i) => ({ label: `${it.name} · ₪${it.price}`, run: () => { if (!R.pay(it.price, 'cafe')) return; const r = L.cafeBuy(i, Infinity); R.sfx(it.meal ? 'place' : 'coin'); effects(R, 'expo', r.out.filter((o) => o.type !== 'sound'), VIEWS); } }))),
   cafe_sit: (R) => { const q = item('chair_3a'), p = placeOf(q, R.plan.roomOf.get('hall')); R.sit({ x: p.x, z: p.z, yaw: p.yaw, sit: true }); R.toast(D.CAFE.lines[1], 'talk', 3600); },
 };
 for (let i = 0; i < 8; i++) RUN['car_' + (i + 1)] = (R) => startInspect(R, i);
-for (let i = 0; i < 6; i++) RUN['booth_' + (i + 1)] = (R) => R.menu('דוכן ' + D.BOOTHS[i].name, [
+for (let i = 0; i < 6; i++) RUN['booth_' + (i + 1)] = (R) => menu(R, 'דוכן ' + D.BOOTHS[i].name, [
   { label: D.UI.leaflet, run: () => takeLeaflet(R, i) },
   { label: 'לשמוע את איש המכירות', run: () => { const n = R.sellN || (R.sellN = {}); const line = L.sellerLine(i, n[i] = (n[i] ?? -1) + 1, R.api('missions')?.progress?.()); const P = R.people.get('seller_' + (i + 1)); if (P) R.say(P, line, 4.5); else R.toast(D.BOOTHS[i].seller + ': ' + line, 'talk', 4600); } },
 ]);
@@ -507,7 +519,7 @@ export default (place) => ({
   furnish: furnisher(D.FURNITURE, DRAW, D.ROOMS, { after: { hall: after } }),
   actions: ACTIONS, people: PEOPLE, ambience: [{ id: 'crowd', volume: 0.07 }],
   async start(R) {
-    R.inspMenu = false; R.offChoice = R.ctx.on('ui:choice', () => { R.inspMenu = false; });
+    R.menuQ = null; R.offChoice = R.ctx.on('ui:choice', (e) => onChoice(R, e));
     R.toWorld = (p) => ({ x: place.x + p.x, y: place.y + (p.y || 0), z: place.z + p.z });
     R.anchor = (id) => { const a = D.ANCHORS[id]; if (!a) return null; const p = pt(a.x, a.z, a.face), w = R.toWorld({ x: p.x, y: 0, z: p.z }); return { ...p, y: 0, storey: 0, room: 'hall', world: { x: w.x, y: w.y, z: w.z, heading: p.yaw } }; };
     const day = R.ctx.clock ? R.ctx.clock.day : 1;
@@ -552,11 +564,16 @@ export default (place) => ({
     // הבמה
     const sp = L.stagePose(ex.stage, t), car = R.stageCar(L.themeNow(ex), sp.car ?? ex.stage.pick), k = Math.max(0.02, 1 - sp.drop);
     R.props.turntable.rotation.y = sp.angle; car.grp.scale.setScalar(k * flagScale(car)); car.grp.position.y = DECK;
+    // מי שהוזז מהמקום (משימה, סצנה) — הדף והבחינה נסגרים, כדי שלא יישאר נעול
+    if (R._sheet && !R.sheetAt) R.sheetAt = { x: R.st.x, z: R.st.z }; else if (!R._sheet) R.sheetAt = null;
+    if (R.sheetAt && Math.hypot(R.st.x - R.sheetAt.x, R.st.z - R.sheetAt.z) > 1.5) { R._sheet.close(true); R.sheetAt = null; }
+    if (R.insp && Math.hypot(R.st.x - R.insp.at.x, R.st.z - R.insp.at.z) > 1.5) endInspect(R);
+    if (R.menuQ && Math.hypot(R.st.x - R.menuQ.at.x, R.st.z - R.menuQ.at.z) > 1.5) closeMenu(R);
     sheetStep(R, false);
     const In = R.insp;
     if (In) {
       R.locked = true;
-      if (!R._sheet && !R.inspMenu) {
+      if (!R._sheet && !R.menuQ) {
         const yaw = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0), zoom = (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0);
         In.cam = L.camStep(In.cam, { yaw, zoom }, dt);
         if (I.pressed('use')) { I.consume('use'); endInspect(R); return; }
@@ -578,7 +595,7 @@ export default (place) => ({
     R.call('render', 'setCameraOverride', { x: e.x, y: e.y, z: e.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 });
   },
   stop(R) {
-    if (!R.ex) return; endInspect(R); if (R.offChoice) R.offChoice(); if (R.hum) R.call('audio', 'stop', R.hum); if (R._sheet) R._sheet.close(true); save(R);
+    if (!R.ex) return; endInspect(R); closeMenu(R); if (R.offChoice) R.offChoice(); if (R.hum) R.call('audio', 'stop', R.hum); if (R._sheet) R._sheet.close(true); save(R);
     for (const k of ['cars', 'boards', 'mech']) if (R[k]) { R[k].dispose(); R[k] = null; }
   },
 });
