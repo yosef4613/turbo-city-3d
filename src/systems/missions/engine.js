@@ -387,7 +387,7 @@ export function createEngine(ctx, story, acts) {
     isDone: (id) => done.has(id),
     rng: () => rng(),
     isWater: (x, z) => env().isWater(x, z),
-    input: () => ctx.input, time: () => t, // לקבצי הפרקים: מקשים במיני־משחק, זמן משחק
+    input: ctx.input, time: () => t, // לקבצי הפרקים: מקשים במיני־משחק, זמן משחק
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     nf: (n) => nfmt.format(n),
   };
