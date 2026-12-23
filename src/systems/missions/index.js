@@ -57,6 +57,7 @@ export default function create() {
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
+        voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)

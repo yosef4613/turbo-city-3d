@@ -10,6 +10,7 @@ import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
+import { sayHow } from './travel.js';
 import { createSide } from './side.js';
 import { createCrew } from './crew_chatter.js';
 import { missionBrief } from './brief.js';
@@ -66,7 +67,7 @@ export function createEngine(ctx, story, acts) {
   let markerIds = new Set();
 
   // hold — שיחה פנים אל פנים פעילה: השורה הבאה בתור מחכה לסוף השיחה, ולא נכנסת בין השורות שלה (r3-voice)
-  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv });
+  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv, dur: (id) => (acts.voiceDur || {})[id], vid: () => (pos || readPos()).vid });
 
   // ---------- סביבה: מקומות, רשת כבישים ----------
   function env() {
@@ -353,7 +354,20 @@ export function createEngine(ctx, story, acts) {
   function say(m, g, onDone) {
     const group = asGroup(g);
     if (!group) { if (onDone) onDone(); return; }
-    comms.play(group, { owner: m ? m.id : '', onDone });
+    const how = m && M === m ? sayHow(m.step, g) : null; // 'travel' — שורות נסיעה, 'event' — onMid / onDamage… (travel.js)
+    if (how === 'travel') comms.playTravel(group, { ...travelOf(m), owner: m.id, onDone, resume: g.resume });
+    else comms.play(group, { owner: m ? m.id : '', onDone, urgent: how === 'event' });
+  }
+  // כמה נשאר עד היעד של השלב (קו אווירי × 1.3) ובאיזו מהירות נוסעים — לפיזור שורות הנסיעה
+  function travelOf(m) {
+    const s = m.step, H = HANDLERS[s.type] || HANDLERS.drive_to;
+    return {
+      foot: !!s.onFoot, cruise: s.onFoot ? 3.5 : 14, speed: () => (pos ? pos.speed : 0),
+      remaining: () => {
+        const tg = M === m && m.step === s && pos && H.target ? H.target(m, s, m.st, E) : null;
+        return tg ? Math.max(0, Math.hypot(tg.x - pos.x, tg.z - pos.z) - (tg.radius || 0)) * 1.3 : null;
+      },
+    };
   }
   function runActions(list, owner) {
     for (const a of list || []) {
@@ -452,6 +466,9 @@ export function createEngine(ctx, story, acts) {
     refreshAvailability();
   });
   // ---------- המעבר ממשימה למשימה (flow.js) והרמזים (goals.js) ----------
+  // מונה שעולה בכל שורה של סצנה: player/rescue.js יודע שהשליטה נעולה בכוונה, ומתי היא באמת נתקעה
+  let sceneN = 1;
+  ctx.on('npc:line', () => { sceneN++; });
   const director = () => false; // סצנה מבוימת פעילה (scenes.js — מתחבר במיזוג)
   // המוסך עבר (שלב 4) — garage_turbo במקום חדש: המקומות השמורים נמחקים
   ctx.on('growth:poi', () => { placeCache.clear(); });
@@ -976,6 +993,7 @@ export function createEngine(ctx, story, acts) {
 
   function completeStep() {
     if (!M) return;
+    comms.arrive(M.id); // הגיעו: שורות הנסיעה שנשארו נזרקות (חוץ מ-keep)
     const s = M.step;
     M.lastResult = M.st.result || (s.type === 'deliver' ? { timeLeft: M.st.timeLeft, time: s.time, dmg: M.st.dmg || 0 } : M.lastResult);
     exitStep(true);
@@ -1370,7 +1388,7 @@ export function createEngine(ctx, story, acts) {
 
   const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
   function onEvent(type, e) {
-    if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
+    comms.event(type, e); // סוף קול, מכה חזקה, משטרה
     const p = pos || readPos();
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
@@ -1405,7 +1423,7 @@ export function createEngine(ctx, story, acts) {
       if (!M.step) {
         // הפתיח עוד מתנגן (השלב הראשון — שיחה — מחכה לו)
         const s0 = M.def.steps[Math.max(0, M.index)] || M.def.steps[0];
-        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true, scene: !!npcConv || director(), ...(M.def.card === false ? { card: false } : null) };
+        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true, scene: !!npcConv || director(), locked: npcConv || director() ? sceneN : 0, ...(M.def.card === false ? { card: false } : null) };
       }
       const H = HANDLERS[M.step.type] || {};
       const tl = H.timeLeft ? H.timeLeft(M, M.step, M.st, E) : M.step.timeLimit ? Math.max(0, M.step.timeLimit - M.stepT) : null;
@@ -1414,7 +1432,7 @@ export function createEngine(ctx, story, acts) {
       const g = M.introWait ? null : gate();
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
       if (M.introWait) out.intro = true;
-      if (npcConv || director()) out.scene = true;
+      if (npcConv || director()) { out.scene = true; out.locked = sceneN; }
       if (M.def.card === false) out.card = false;
       if (M.st && M.st.phase) out.phase = M.st.phase;
       return out;
