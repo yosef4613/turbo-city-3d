@@ -113,6 +113,8 @@ async function run(vp, tag) {
     return set.size;
   });
   ok(tag + ': הלוגו מצויר (צבעים רבים)', px > 6, 'צבעים: ' + px);
+  // הטלפון עולה באנימציה: מודדים כשהוא במקום (במכונה עמוסה המדידה תפסה אותו באמצע הדרך)
+  await page.waitForFunction(() => { const p = document.querySelector('.phone').getBoundingClientRect(); return p.bottom <= innerHeight && !document.querySelector('.phone .view').getAnimations().some((a) => a.playState === 'running'); }, null, { timeout: 8000 }).catch(() => {});
   ok(tag + ': רשימה — בלי גלישה', !(await overflow(page)).length, JSON.stringify(await overflow(page)));
   await shot(page, P('01_business_list'));
 

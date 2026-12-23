@@ -170,8 +170,8 @@
 @keyframes tcui-police { 0% { opacity: 1; transform: scaleX(1); } 100% { opacity: 1; transform: scaleX(-1); } }
 
 /* ===== הודעות — מתחת לארנק ===== */
-.tcui .toasts { top: 210px; right: 24px; width: 330px; }
-.tcui[data-phone='on'] .toasts { top: 320px; }
+.tcui .hud-tr .toasts { position: relative; top: auto; right: auto; width: 284px; align-self: flex-start; } /* ברוחב הארנק — רחב יותר היה מזיז אותו */
+.tcui .wanted.idle + .toasts { margin-top: -50px; } /* אין כוכבים — המקום שלהם פנוי */
 .tcui .hud .toast { border-radius: 12px; border-right-width: 3px; }
 
 /* ===== למעלה משמאל — שעון ורדיו ===== */
