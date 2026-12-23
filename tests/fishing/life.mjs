@@ -136,6 +136,31 @@ try {
     ok('האנימציה נגמרה ונוקתה', (await ev(() => window.__TC3D.api('fishing').lifeTest.transfers())) === 0);
   }
 
+  if (want('mall')) {
+    for (const id of ['FS-SE-03', 'FS-SE-02', 'FS-LK-01']) await land(id);
+    const M = (fn, ...a) => ev(([f, x]) => window.__TC3D.api('city').mall()[f](...x), [fn, a]);
+    await ev(() => { window.__TC3D.api('city').mall().enter(); window.__TC3D.step(60); });
+    await settle(1200, 60);
+    ok('בתוך הקניון', await ev(() => window.__TC3D.api('city').mall().inside()));
+    const act = (await M('actions')).find((a) => a.id === 'shop-fishing');
+    ok('דלפק "קרס וחכה"', !!act);
+    if (act) {
+      const plan = await M('plan'), c = plan.shops.find((q) => q.id === 'fishing');
+      await M('walkTo', act.x, act.z, Math.atan2(c.counter.x - act.x, -(c.counter.z - act.z)));
+      await settle(200, 40);
+      await key('KeyF', 6); await settle(200);
+      const menu = await M('menu');
+      ok('בתפריט: למכור את הדגים, ולקנות ציוד', !!menu && menu.options[0].includes('למכור את הדגים') && menu.options.some((t) => t.includes('ציוד')), menu && menu.options.join(' | '));
+      const value = await ev(() => window.__TC3D.api('fishing').creel().reduce((a, q) => a + q.value, 0)), m0 = await money();
+      await key('Digit1', 30);
+      ok('מחיר מלא בחנות', (await money()) - m0 === value, `${(await money()) - m0} / ${value}`);
+      await step(40); await settle(400, 4); await shot('20-mall-sale');
+      ok('הדגים עוברים אל הדלפק', (await ev(() => window.__TC3D.api('fishing').lifeTest.transfers())) === 1);
+      await step(500);
+    }
+    await ev(() => { window.__TC3D.api('city').mall().exit(); window.__TC3D.step(90); });
+  }
+
   if (want('shift')) {
     await ev(() => window.__TC3D.api('core').setTime(14.6, 2)); await step(10);
     await goStand('sorting');
