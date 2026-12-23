@@ -66,7 +66,7 @@ export function createScreens(defs, U, R) {
     const cv = document.createElement('canvas'); cv.width = d.px; cv.height = Math.max(16, Math.round((d.px * d.h) / d.w));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
     const mat = new THREE.MeshBasicMaterial({ map: tex, color: d.round ? 0xffffff : 0xffffff, transparent: false, alphaTest: d.round ? 0.5 : 0 }); mat.color.setScalar(d.round ? 0.95 : 1.35); mat.fog = false; expMat(mat, U);
-    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; me.name = 'rooms-screen';
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; if (d.flat) { me.position.set(d.x, d.y, d.z); me.rotation.set(-Math.PI / 2, -d.yaw, 0, 'YXZ'); } /* (63) מסך שוכב על שולחן: yaw = לאן מסתכל הקורא */ me.name = 'rooms-screen';
     return { d, cv, g: cv.getContext('2d'), tex, mat, me, next: 0, drawn: false };
   });
   const paint = (q, t) => { try { q.g.save(); q.d.draw(q.g, q.cv.width, q.cv.height, t, R); q.g.restore(); q.tex.needsUpdate = true; q.drawn = true; } catch (e) { if (!q.err) { q.err = true; console.warn('[rooms] מסך', e); } } };
@@ -90,7 +90,7 @@ export function cityMap(o = {}) {
     if (!bg || key !== w + 'x' + h) {
       key = w + 'x' + h; bg = document.createElement('canvas'); bg.width = w; bg.height = h; const c = bg.getContext('2d'); c.fillStyle = o.bg || '#0b1c2a'; c.fillRect(0, 0, w, h);
       const poly = (P, f) => { if (!P || !P.length) return; c.beginPath(); P.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.closePath(); c.fillStyle = f; c.fill(); };
-      for (const q of [].concat((W.water && (W.water.polys || W.water.areas || W.water)) || [])) poly(q.poly || q.pts, o.water || '#123a55'); for (const q of W.areas || []) if (q.kind === 'park') poly(q.poly, o.park || '#143528');
+      { const w = W.water || {}, ring = (q) => q && (q.poly || q.ring || q.pts || (Array.isArray(q) && Array.isArray(q[0]) ? q : null)), sea = o.water || '#123a55'; poly(ring(w.sea), sea); poly(ring(w.river), sea); for (const l of w.lakes || []) poly(ring(l), sea); poly(ring(w.island), o.bg || '#0b1c2a'); } for (const q of W.areas || []) if (q.kind === 'park') poly(q.poly, o.park || '#143528');
       for (const e of (W.roads && W.roads.edges) || []) { const big = (e.w || e.width || 0) > 13 || /highway|main|avenue/.test(e.kind || e.cls || ''); c.strokeStyle = big ? o.road2 || '#5f9ec4' : o.road || '#2f6484'; c.lineWidth = big ? Math.max(1.6, w / 420) : Math.max(0.8, w / 900); c.beginPath(); (e.pts || []).forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.stroke(); }
     }
     g.drawImage(bg, 0, 0); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
