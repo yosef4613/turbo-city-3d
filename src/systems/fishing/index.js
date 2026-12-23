@@ -1,0 +1,285 @@
+// הדיג הגדול — המערכת (מכונה 84). החוזה: docs/v2/FISHING.md; הפירוט למכונות האחרות: docs/v2/r5-fish-core.md.
+// הקובץ הזה נטען עם המשחק ולכן הוא קל: עמדות, ציוד, צידנית, שיאים, רישיונות, שמירה, וה-api. ההטלה, הציור והמסך — shore.js
+// (קובץ נפרד, נטען כשמתקרבים לעמדה). כשלא דגים: רק בדיקת מרחק לעמדות, פעם בשנייה.
+// קניות: 'mall:bought' / 'inside:bought' — שם המוצר → הציוד (gear.json · shop).
+import { createFishEngine, kgText } from './engine.js';
+import { createFight, LOST_TEXT } from './fight.js';
+
+const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
+const SPOT_R = 3.4;     // מ' — "לדוג כאן"
+const CREEL_MAX = 50;   // כמו במשחק הקודם
+const int = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
+const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+
+const fresh = () => ({ own: {}, rod: null, bait: null, creel: [], rec: {}, n: {}, water: { pond: 0, shore: 0, sea: 0 }, total: 0, lost: 0, freed: 0, sold: 0, earned: 0, granted: 0, best: null, lic: {}, gift: false });
+
+export default function create() {
+  let ctx = null, eng = null, gear = null, G = fresh();
+  const spots = new Map(), items = new Map();
+  let shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
+  const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
+  const toast = (t, kind = 'ok') => call('ui', 'toast', t, { kind, icon: 'pin', ms: 3600 });
+
+  // ---------- טעינה עצלה ----------
+  function load() {
+    if (shoreP) return shoreP;
+    shoreP = import('./shore.js').then((m) => m.createShore({ ctx, api, engine: eng, call, toast, state: () => G, useBait, busy: (b) => { busy = b; } }))
+      .then((s) => { shore = s; return s; })
+      .catch((e) => { shoreP = null; ctx.warn('הדיג לא נטען: ' + (e && e.message)); return null; });
+    return shoreP;
+  }
+
+  // ---------- עמדות ----------
+  function addSpot(s) {
+    if (!s || !s.id || !Number.isFinite(s.x) || !Number.isFinite(s.z)) return false;
+    spots.set(s.id, { dir: 0, water: 'shore', zone: 'pier', depth: 4, name: 'עמדת דיג', ...s });
+    return true;
+  }
+  // כל מקום על מזח ליד מים: העומק והכיוון נבדקים בשטח
+  function freeSpot(x, z, heading) {
+    const W = ctx.api('world');
+    if (!W.deckAt || W.deckAt(x, z) == null) return null;
+    let best = null, bs = -9;
+    for (let i = 0; i < 8; i++) {
+      const h = (i * Math.PI) / 4, wx = x + Math.sin(h) * 4.5, wz = z - Math.cos(h) * 4.5;
+      if (!W.isWater(wx, wz) || W.deckAt(wx, wz) != null) continue;
+      const d = -W.heightAt(wx, wz), s = Math.cos(h - (heading || 0)) + Math.min(1, d / 6);
+      if (d > 0.9 && s > bs) { bs = s; best = { id: 'free', name: 'המזח', x, z, dir: h, water: 'shore', zone: 'pier', depth: Math.round(d * 10) / 10, free: true }; }
+    }
+    return best;
+  }
+  function closest(x, z) {
+    let b = null, bd = 1e9;
+    for (const s of spots.values()) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s; } }
+    return b ? { spot: b, dist: bd } : null;
+  }
+  const pos = () => call('player', 'position');
+  // עמדה שאפשר להתחיל בה עכשיו: מסומנת, ואם אין — כל מקום על מזח
+  function here(p) {
+    const c = closest(p.x, p.z);
+    if (c && c.dist < SPOT_R && c.spot.water !== 'sea') return c.spot;
+    return freeSpot(p.x, p.z, p.heading);
+  }
+  function setNear(s) {
+    if (s === near || (s && near && s.id === near.id && Math.hypot(s.x - near.x, s.z - near.z) < 1)) return;
+    near = s;
+    call('ui', 'removePlace', 'fishing');
+    if (s) call('ui', 'addPlace', { id: 'fishing', name: 'לדוג כאן', sub: s.name, x: s.x, z: s.z, r: 5, when: () => !busy && call('player', 'mode') === 'foot', open: () => { api.start(s.id); return false; } });
+  }
+  function scan() {
+    const p = call('player', 'mode') === 'foot' ? pos() : null;
+    if (!p || !Number.isFinite(p.x)) { away = true; setNear(null); return; }
+    const c = closest(p.x, p.z);
+    if (c && c.dist < WARM_R) load();
+    const s = here(p);
+    if (s && s.free) load();
+    away = !s && !(c && c.dist < 30);
+    setNear(s);
+  }
+
+  // ---------- ציוד ----------
+  const own = (id) => G.own[id] || 0;
+  function give(id, n = 1) {
+    const it = items.get(id);
+    if (!it || !(n > 0)) return false;
+    if (it.licence) return api.grantLicence(id);
+    const once = it.kind !== 'bait' || it.reuse;
+    G.own[id] = once ? 1 : own(id) + Math.floor(n) * (it.pack || 1);
+    if (it.kind === 'rod' && (!G.rod || eng.lvOf(id) > eng.lvOf(G.rod))) equip(id);
+    else if (it.kind === 'bait' && !G.bait) G.bait = id;
+    ctx.emit('fishing:gear', { id, count: G.own[id] });
+    return true;
+  }
+  function equip(id) {
+    const it = items.get(id);
+    if (!it || !own(id) || (it.kind !== 'rod' && it.kind !== 'bait')) return false;
+    if (it.kind === 'rod') G.rod = id; else G.bait = id;
+    ctx.emit('fishing:gear', { id, count: own(id), equipped: true });
+    return true;
+  }
+  // הפיתיונות שיש ומתאימים לחכה ולמים
+  const baitsFor = (rod, water) => gear.baits.filter((b) => own(b.id) > 0 && eng.baitFits(rod, b.id, water)).map((b) => b.id);
+  function useBait(id) {
+    const b = eng.bait(id);
+    if (!b || b.reuse || !own(id)) return own(id);
+    if (--G.own[id] <= 0) delete G.own[id];
+    return own(id);
+  }
+  const gearApi = {
+    own, give, equip, baitsFor, use: useBait,
+    rod: () => G.rod, bait: () => G.bait, item: (id) => items.get(id) || null,
+    list: () => [...items.values()].filter((i) => !i.licence && own(i.id)).map((i) => ({ id: i.id, name: i.name, kind: i.kind, count: own(i.id), desc: i.desc || '', reuse: !!i.reuse, equipped: i.id === G.rod || i.id === G.bait })),
+  };
+  // קנייה בחנות (קרס וחכה, חנות דיג החוף, ביתן): שם המוצר → הציוד
+  function bought(e) {
+    const id = e && e.item && gear.shop[e.item];
+    if (!id) return;
+    const had = own(id), it = items.get(id);
+    if (!give(id)) return;
+    if (it.licence) return;
+    if (it.kind === 'rod') toast(had ? `${it.name} כבר בציוד שלך` : `${it.name} — בציוד. זאת החכה שתהיה לך ביד`);
+    else if (it.kind === 'bait') toast(`${it.name}: ${own(id)} בתיק הדיג`);
+  }
+
+  // ---------- תפיסות, שיאים, מכירה ----------
+  // c: { id, name, size, len, kg, value, keep } (engine.catchFish / seaCatch) · o: { spot, water, rod, bait }
+  function land(c, o = {}) {
+    if (!c || !eng.species(c.id)) return null;
+    const water = G.water[o.water] === undefined ? 'shore' : o.water, prev = G.rec[c.id], record = !prev || c.len > prev.len;
+    const row = { id: c.id, size: int(c.size), len: c.len, kg: c.kg, value: c.value, spot: o.spot || null, water, rod: o.rod || null, bait: o.bait || null, day: ctx.clock.day };
+    G.n[c.id] = int(G.n[c.id]) + 1; G.total++; G.water[water]++;
+    if (record) G.rec[c.id] = { ...row };
+    if (!G.best || c.value > G.best.value) G.best = { ...row };
+    const keep = c.keep !== false;
+    if (keep) { G.creel.push(row); if (G.creel.length > CREEL_MAX) G.creel.shift(); }
+    else { G.freed++; G.granted += c.value; call('economy', 'add', c.value, 'fishing:מענק ממכון חקר הים'); }
+    ctx.emit('fishing:landed', { id: c.id, len: c.len, kg: c.kg, size: row.size, value: c.value, keep, spot: row.spot, record, water });
+    if (!keep) ctx.emit('fishing:released', { id: c.id, len: c.len, kg: c.kg, grant: c.value });
+    checkLicences();
+    return { ...row, name: c.name, keep, record, first: G.n[c.id] === 1 };
+  }
+  function lost(why, extra = {}) { G.lost++; ctx.emit('fishing:lost', { why, ...extra }); }
+  function sell(rate = 1, where = 'fishing') {
+    const fish = G.creel.map((r) => ({ ...r, name: eng.species(r.id).name, price: Math.max(1, Math.floor(r.value * rate)) }));
+    const sum = fish.reduce((n, r) => n + r.price, 0);
+    if (!fish.length) return { sum: 0, count: 0, fish };
+    G.creel = []; G.sold += fish.length; G.earned += sum;
+    call('economy', 'add', sum, 'fishing:מכירת דגים');
+    ctx.emit('fishing:sold', { sum, count: fish.length, where });
+    return { sum, count: fish.length, fish };
+  }
+
+  // ---------- רישיונות ----------
+  function licence(id) {
+    if (G.lic[id]) return 'owned';
+    const L = gear.licences.find((l) => l.id === id);
+    if (!L) return 'none';
+    return !L.need || Object.entries(L.need).every(([k, n]) => G.water[k] >= n) ? 'can' : 'none';
+  }
+  const told = new Set();
+  function checkLicences() {
+    if (told.has('FISH-OFF') || licence('FISH-OFF') !== 'can') return;
+    told.add('FISH-OFF');
+    toast('השלמת 15 תפיסות בבריכה ו-10 בחוף — אפשר לקנות רישיון דיג עמוק');
+  }
+  function grantLicence(id) {
+    const L = gear.licences.find((l) => l.id === id);
+    if (!L) return false;
+    if (G.lic[id]) return true;
+    G.lic[id] = 1;
+    ctx.emit('fishing:licence', { id });
+    toast(`${L.name} — בבעלותך!`);
+    return true;
+  }
+  // בלי רישיון: GIFT.trial תפיסות ניסיון, ואז צריך FISH-A
+  const trialLeft = () => (G.lic['FISH-A'] ? Infinity : Math.max(0, gear.gift.trial - G.total));
+
+  // ---------- התחלה וסיום ----------
+  function firstGift() {
+    if (G.gift) return false;
+    G.gift = true;
+    give(gear.gift.rod); G.own[gear.gift.bait] = own(gear.gift.bait) + gear.gift.count; G.bait = G.bait || gear.gift.bait;
+    return true;
+  }
+  function askLicence(spot) {
+    const price = gear.licences[0].price;
+    ask('fishing:licence-ask', `נגמרו תפיסות הניסיון. רישיון דיג בסיסי עולה ₪${price}`, [
+      ['לקנות עכשיו ולהמשיך לדוג', () => { if (call('economy', 'spend', price, 'fishing:רישיון דיג')) { grantLicence('FISH-A'); api.start(spot); } else toast(`אין מספיק כסף — הרישיון עולה ₪${price}`, 'warn'); }],
+      ['לא עכשיו', () => {}],
+    ]);
+  }
+  let asking = null;
+  function ask(id, q, opts) { asking = { id, opts }; call('ui', 'choice', id, q, opts.map((o, i) => ({ id: i, label: o[0] }))); }
+
+  const api = {
+    // עמדות
+    spots: () => [...spots.values()].map((s) => ({ ...s })), addSpot, removeSpot: (id) => spots.delete(id),
+    nearest(x, z) { const c = closest(x, z); return c ? { ...c.spot, dist: c.dist } : null; },
+    start(id) {
+      if (busy || !eng) return false;
+      const p = pos(), s = (id && id !== 'free' && spots.get(id)) || (p && here(p));
+      if (!s || call('player', 'mode') !== 'foot') return false;
+      if (trialLeft() <= 0) { askLicence(s.id); return false; }
+      const gift = firstGift();
+      if (!G.rod) give(gear.gift.rod);
+      busy = 'load';
+      load().then((m) => { if (busy !== 'load') return; busy = null; if (m) m.start(s, { gift }); });
+      return true;
+    },
+    stop() { if (shore && shore.active()) { shore.stop(); return true; } busy = null; return false; },
+    state: () => (shore && shore.active() ? shore.state() : { phase: 'idle', spot: null, rod: G.rod, bait: G.bait }),
+    busy: () => !!busy,
+    // sea/* תופס את הדיג בזמן שהשחקן דג מהסירה (שלא תיפתח הטלה מהיבשה) — hold(null) משחרר
+    hold(who) { if (who && busy && busy !== who) return false; busy = who || null; return true; },
+    // ציוד
+    gear: gearApi,
+    // צידנית, יומן, מכירה
+    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell,
+    log: () => ({ species: Object.fromEntries(Object.entries(G.n).map(([id, n]) => [id, { n, best: G.rec[id] ? { ...G.rec[id] } : null }])), total: G.total, lost: G.lost, released: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, water: { ...G.water }, best: G.best ? { ...G.best } : null }),
+    land, lost,
+    // רישיונות
+    licence, grantLicence, licences: () => gear.licences.map((l) => ({ ...l, state: licence(l.id) })), trialLeft,
+    // מנוע, מאבק ומסך משותפים (גם לסירה)
+    engine: () => eng, kgText, lostText: (why) => LOST_TEXT[why] || LOST_TEXT.hook,
+    // begin({ species, len, kg, rod, line?, from: {dist, cap?, wave?, storm?} }) → המאבק של fight.js (step בכל צעד)
+    fight: {
+      begin(o) {
+        const q = eng.species(o.species) || {}, r = eng.rod(o.rod) || {}, F = o.from || {}, strong = own('line-strong') ? 1.25 : 1;
+        return createFight({ kg: o.kg, pow: q.sea ? q.sea.pow : 1, line: (o.line || r.line || r.power || 2) * strong, reelSpeed: r.reelSpeed, dist: F.dist, cap: F.cap || r.cap || (r.throw ? r.throw * 2 + 14 : 60), wave: F.wave, storm: F.storm, easy: o.easy, shore: !!r.power, reef: o.species === 'FS-SE-05' && !!F.reef, rnd: ctx.rng('fight').next });
+      },
+    },
+    load, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
+    // שורת המקשים הקבועה (ui/help) — null כשלא דגים
+    keys: () => (shore && busy ? shore.hud.keys() : null),
+  };
+
+  return {
+    id: 'fishing',
+    needs: ['world', 'player', 'economy', 'ui'],
+    async init(c) {
+      ctx = c;
+      const [sp, ge, st] = await Promise.all(['species', 'gear', 'spots'].map((n) => ctx.data.json(`fishing/${n}.json`)));
+      if (!sp || !ge || !st) throw new Error('חסרים נתוני דיג (data/fishing)');
+      gear = ge; eng = createFishEngine({ species: sp, gear: ge });
+      for (const [k, L] of [['rod', ge.rods], ['searod', ge.seaRods], ['bait', ge.baits], ['weight', ge.weights], ['tool', ge.tools]]) for (const i of L) items.set(i.id, { ...i, kind: k });
+      for (const l of ge.licences) items.set(l.id, { ...l, kind: 'licence', licence: true });
+      for (const s of st.spots) addSpot(s);
+      ctx.on('mall:bought', bought); ctx.on('inside:bought', bought); ctx.on('fishing:bought', bought);
+      ctx.emit('fishing:ready', {});
+      ctx.on('ui:choice', (e) => { if (!asking || !e || e.id !== asking.id) return; const a = asking; asking = null; const o = a.opts[e.choice]; if (o) o[1](); });
+    },
+    update(dt) {
+      if (shore && shore.active()) { shore.update(dt); return; }
+      if (busy) return;
+      tick++;
+      farT += dt;
+      if (farT < (away ? 1 : 0.2)) return;
+      farT = 0;
+      scan();
+    },
+    frame(alpha, real) { if (shore && shore.active()) shore.frame(alpha, real); },
+    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift }),
+    load(s) {
+      if (shore && shore.active()) shore.stop(true);
+      busy = null; asking = null; told.clear();
+      const N = fresh();
+      if (isObj(s)) {
+        if (isObj(s.own)) for (const [k, v] of Object.entries(s.own)) if (items.has(k) && int(v)) N.own[k] = int(v);
+        N.rod = N.own[s.rod] && eng.rod(s.rod) ? s.rod : null; N.bait = N.own[s.bait] && eng.bait(s.bait) ? s.bait : null;
+        const row = (r) => isObj(r) && eng.species(r.id) && Number.isFinite(r.len) && Number.isFinite(r.value);
+        if (Array.isArray(s.creel)) N.creel = s.creel.filter(row).slice(-CREEL_MAX).map((r) => ({ ...r }));
+        if (isObj(s.rec)) for (const [k, r] of Object.entries(s.rec)) if (row(r)) N.rec[k] = { ...r };
+        if (isObj(s.n)) for (const [k, v] of Object.entries(s.n)) if (eng.species(k)) N.n[k] = int(v);
+        if (isObj(s.water)) for (const k of Object.keys(N.water)) N.water[k] = int(s.water[k]);
+        for (const k of ['total', 'lost', 'freed', 'sold', 'earned', 'granted']) N[k] = int(s[k]);
+        N.best = row(s.best) ? { ...s.best } : null;
+        if (isObj(s.lic)) for (const l of gear.licences) if (s.lic[l.id]) N.lic[l.id] = 1;
+        N.gift = !!s.gift;
+      }
+      G = N;
+    },
+    snapshot: () => ({ phase: api.state().phase, near: near ? near.id : null, rod: G.rod, bait: G.bait, own: { ...G.own }, creel: G.creel.length, total: G.total, loaded: !!shore, ...(shore && shore.active() ? { live: shore.snapshot() } : {}) }),
+    dispose() { if (shore) shore.dispose(); shore = null; call('ui', 'removePlace', 'fishing'); },
+    api,
+  };
+}
