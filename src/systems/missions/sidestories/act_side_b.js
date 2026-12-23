@@ -192,6 +192,7 @@ const ss_people = {
     const q = st.L[st.k];
     if (st.phase === 'go') {
       const d = D(p, st.spot || q.tg);
+      if (q.ride && !st['r' + st.k]) { const k = 'g' + st.k; if (!st[k]) st[k] = d; else if (d < st[k] * 0.62 && d > 25 && !E.busy(M)) { st['r' + st.k] = true; E.say(M, talkOf(E, q.ride)); } } // ride: שורות בדרך אל האיש הזה
       if (N && d < 60 && !st.wv) { st.wv = true; for (const id of q.board) N.wave(id, true); }
       if (d < 13 && p.vid && p.kmh < 6) { st.phase = 'talk'; st.b = 0; if (N) for (const id of q.board) { N.wave(id, false); N.lookAt(id, p.x, null, p.z); } E.say(M, talkOf(E, { ...q.say }), () => { st.phase = 'board'; st.b = 0; }); E.stepChanged(M); }
       return null;
@@ -237,6 +238,8 @@ const ss_busride = {
       const b = E.vehicle(st.vid);
       doorsOf(E, st.vid, 1);
       if (b) V(E).setControls(st.vid, { brake: 1, handbrake: 1 });
+      // ירד מהאוטובוס באמצע: ליד התחנה האחרונה — הגענו; רחוק ממנה — חוזרים ועולים
+      if (st.in && b) { if (D(b, st.to) < (s.radius || 16) + 22) return 'done'; st.in = false; E.stepChanged(M); }
       return null;
     }
     if (!st.in) { st.in = true; doorsOf(E, st.vid, 0); E.stepChanged(M); }
@@ -307,7 +310,7 @@ const ss_train = {
   enter(M, s, st, E) {
     st.at = E.place(s.at, 'foot'); st.t = 0; st.arr = -1; st.req = { foot: true };
     if (s.tod && E.tod() < s.tod) { const c = api(E, 'core'); if (c && c.setTime) c.setTime(s.tod); }
-    const N = npcs(E); if (N && s.who) for (const [i, id] of s.who.entries()) if (!N.get(id)) N.spawn(id, { x: st.at.x + 0.9 + i, z: st.at.z + 0.6, heading: Math.PI });
+    const N = npcs(E); if (N && s.who) for (const [i, id] of s.who.entries()) { const q = E.pos(), h = q.heading || 0; if (N.get(id)) N.despawn(id); N.spawn(id, { x: q.x + Math.cos(h) * (0.95 + i), z: q.z + Math.sin(h) * (0.95 + i), heading: h }); }
     try { const T = E.api('traffic'); if (T.callTrain) st.called = T.callTrain(s.station, s.dist || 420); } catch { /* */ }
   },
   tick(M, s, st, E, dt) {
@@ -315,7 +318,7 @@ const ss_train = {
     if (s.lines && !st.said && st.t > 2.5 && D(E.pos(), st.at) < 25) { st.said = true; say(M, E, s.lines); }
     if (st.cam) { st.cam.tick(dt); if (st.arr > (s.after || 6)) { st.cam.end(); st.cam = null; } }
     if (st.arr >= 0) { st.arr += dt; if (st.arr > 0.7 && st.hn === 1) { st.hn = 2; sfx(E, 'horn', 0.9); } return st.arr > (s.after || 6) && !E.busy(M) ? 'done' : null; }
-    if (st.arr < 0 && st.called > 0 && st.t > Math.max(4, st.called - 9) && !E.busy(M)) ss_train.look(s, st, E);
+    if (st.arr < 0 && st.called > 0 && st.t > Math.max(4, st.called - 5) && !E.busy(M)) ss_train.look(s, st, E);
     if (st.t > (s.max || 75)) ss_train.arrive(st, E); // הרכבת התעכבה — הסיפור ממשיך
     return null;
   },

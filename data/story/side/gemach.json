@@ -273,11 +273,30 @@
    ]
   },
   {
+   "id": "checkw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "לך אל שבתאי",
+   "at": {
+    "x": 1424,
+    "z": 2168,
+    "h": 5.5,
+    "label": "שבתאי"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "check",
    "type": "talk",
+   "foot": true,
    "hint": "שמע מה שבתאי מצא",
    "kind": "scene",
    "scene": {
+    "at": {
+     "x": 1424,
+     "z": 2168,
+     "h": 5.5
+    },
     "cast": [
      {
       "char": "shabtai",
@@ -339,14 +358,67 @@
     "heavy": true
    },
    "spot": "crate",
-   "keep": false
+   "keep": false,
+   "sayAt": [
+    {
+     "at": 0.5,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_gemach.10",
+       "char": "ss_alter",
+       "text": "בחור, אם יש שם מצבר שמדבר פחות ממני, קח אותו.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "gideond",
    "type": "drive_to",
    "hint": "בקש גלגלים מגדעון",
    "poi": "mega_motors",
-   "radius": 14
+   "radius": 14,
+   "sayAt": [
+    {
+     "at": 0.3,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_gemach.14",
+       "char": "yoni",
+       "text": "שבתאי אומר שלגדעון יש מגרש שלם של גלגלים, ואף אחד מהם לא שמח.",
+       "note": "בטלפון"
+      }
+     ]
+    },
+    {
+     "at": 0.7,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_gemach.15",
+       "char": "gideon",
+       "text": "שמעתי שמישהו מחפש גלגלים. אני לא זמין. אני עומד בחוץ ומחכה לך.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gideonw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "בקש גלגלים מגדעון",
+   "at": {
+    "x": 2417.5,
+    "z": 1729.6,
+    "h": 4.712,
+    "label": "גדעון"
+   },
+   "radius": 2.6
   },
   {
    "id": "gideon",
@@ -358,8 +430,8 @@
      {
       "char": "gideon",
       "to": [
-       0.8,
-       1.4
+       0.5,
+       1.6
       ],
       "look": "yosef"
      }
@@ -367,21 +439,26 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 2417.5,
+     "z": 1729.6,
+     "h": 4.712
     }
    },
    "lines": [
     {
-     "id": "ss_gemach.10",
+     "id": "ss_gemach.11",
      "char": "gideon",
      "text": "גלגלים. לגמ\"ח. ומה אני מקבל?"
     },
     {
-     "id": "ss_gemach.11",
+     "id": "ss_gemach.12",
      "char": "yosef",
      "text": "תודה."
     },
     {
-     "id": "ss_gemach.12",
+     "id": "ss_gemach.13",
      "char": "gideon",
      "text": "…חשבתי שתגיד את זה. קח. ואל תספר לאיש שנתתי. יש לי שם רע לשמור עליו."
     }
@@ -404,17 +481,43 @@
    "role": "gemach_van",
    "at": "garage_turbo",
    "hint": "הרכב את המצבר והגלגלים",
+   "sayAt": [
+    {
+     "at": 0.35,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_gemach.16",
+       "char": "ss_alter",
+       "text": "נו, הוא שאל עליי?",
+       "note": "בטלפון"
+      },
+      {
+       "id": "ss_gemach.17",
+       "char": "yosef",
+       "text": "ר׳ אלתר, הוא רכב.",
+       "note": "בטלפון"
+      },
+      {
+       "id": "ss_gemach.18",
+       "char": "ss_alter",
+       "text": "ככה זה לפני שמכירים.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ],
    "label": "מרכיבים",
    "seconds": 5,
    "where": "הרכב של הגמ\"ח",
    "lines": [
     {
-     "id": "ss_gemach.13",
+     "id": "ss_gemach.19",
      "char": "yoni",
      "text": "הוא השתעל! זה סימן טוב?"
     },
     {
-     "id": "ss_gemach.14",
+     "id": "ss_gemach.20",
      "char": "shabtai",
      "text": "אצל רכבים, כן."
     }
@@ -436,22 +539,22 @@
    ],
    "lines": [
     {
-     "id": "ss_gemach.15",
+     "id": "ss_gemach.21",
      "char": "yoni",
      "text": "יוסף! מתחת לכחול יש לבן. ומתחת ללבן יש אותיות!"
     },
     {
-     "id": "ss_gemach.16",
+     "id": "ss_gemach.22",
      "char": "yosef",
      "text": "\"גמ\"ח אברהם. קח. תחזיר מלא.\""
     },
     {
-     "id": "ss_gemach.17",
+     "id": "ss_gemach.23",
      "char": "ss_alter",
      "text": "…לא ידעתי שזה עוד שם."
     },
     {
-     "id": "ss_gemach.18",
+     "id": "ss_gemach.24",
      "char": "ss_alter",
      "text": "לפני שלושים ושתיים שנה אברהם השאיל לי את הרכב הזה, לחתונה שלי. באתי להחזיר, והוא כבר לא היה. אז לא החזרתי. המשכתי."
     }
@@ -503,19 +606,19 @@
    "npc": false,
    "lines": [
     {
-     "id": "ss_gemach.19",
+     "id": "ss_gemach.25",
      "char": "chani",
      "text": "יוסף, אבא וילד יוצאים עכשיו מבית החולים, ואין מונית עד מוצאי שבת. יש בגמ\"ח עוד רכב?",
      "note": "בטלפון"
     },
     {
-     "id": "ss_gemach.20",
+     "id": "ss_gemach.26",
      "char": "yosef",
      "text": "יש בגמ\"ח רכב אחד.",
      "note": "בטלפון"
     },
     {
-     "id": "ss_gemach.21",
+     "id": "ss_gemach.27",
      "char": "chani",
      "text": "ושתי משפחות.",
      "note": "בטלפון"
@@ -534,17 +637,17 @@
      "label": "שלי. אלך ברגל עד יום ראשון",
      "lines": [
       {
-       "id": "ss_gemach.22",
+       "id": "ss_gemach.28",
        "char": "yosef",
        "text": "שלי. אלך ברגל."
       },
       {
-       "id": "ss_gemach.23",
+       "id": "ss_gemach.29",
        "char": "yoni",
        "text": "אתה גר על גבעה!"
       },
       {
-       "id": "ss_gemach.24",
+       "id": "ss_gemach.30",
        "char": "yosef",
        "text": "לאט."
       }
@@ -555,13 +658,13 @@
      "label": "של גדעון. הוא כבר התחיל",
      "lines": [
       {
-       "id": "ss_gemach.25",
+       "id": "ss_gemach.31",
        "char": "yosef",
        "text": "גדעון. עוד בקשה אחת.",
        "note": "בטלפון"
       },
       {
-       "id": "ss_gemach.26",
+       "id": "ss_gemach.32",
        "char": "gideon",
        "text": "אתה יודע שיש לזה סוף? …יש אחד אדום בחזית. עם המדבקה שלי. הגדולה.",
        "note": "בטלפון"
@@ -593,7 +696,7 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_gemach.27",
+       "id": "ss_gemach.33",
        "char": "gideon",
        "text": "רואים את המדבקה? מרחוק? יופי. סע במרכז.",
        "note": "בטלפון"
@@ -616,7 +719,7 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_gemach.28",
+       "id": "ss_gemach.34",
        "char": "yoni",
        "text": "ואיך אני אגיע הביתה? אתה הסעת אותי!",
        "note": "בטלפון"
@@ -626,11 +729,30 @@
    ]
   },
   {
+   "id": "motiw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "לך אל האבא שמחכה",
+   "at": {
+    "x": 2656,
+    "z": 1259.8,
+    "h": 4.4,
+    "label": "האבא שמחכה"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "moti",
    "type": "talk",
+   "foot": true,
    "hint": "תן את המפתחות לאבא",
    "kind": "scene",
    "scene": {
+    "at": {
+     "x": 2656,
+     "z": 1259.8,
+     "h": 4.4
+    },
     "cast": [
      {
       "char": "ss_moti",
@@ -661,30 +783,30 @@
    },
    "lines": [
     {
-     "id": "ss_gemach.29",
+     "id": "ss_gemach.35",
      "char": "ss_moti",
      "text": "הוא שאל כל השבוע באיזה רכב נוסעים הביתה. אמרתי לו: באיזה שיהיה. זה יפה פי מאה."
     },
     {
-     "id": "ss_gemach.30",
+     "id": "ss_gemach.36",
      "char": "ss_moti",
      "text": "מתי להחזיר?",
      "if": "choice=mine"
     },
     {
-     "id": "ss_gemach.31",
+     "id": "ss_gemach.37",
      "char": "yosef",
      "text": "כשתגמרו לחייך.",
      "if": "choice=mine"
     },
     {
-     "id": "ss_gemach.32",
+     "id": "ss_gemach.38",
      "char": "ss_moti",
      "text": "מה כתוב פה? \"מגה־מוטורס\"? הוא יודע שזה בחינם?",
      "if": "choice=gideon"
     },
     {
-     "id": "ss_gemach.33",
+     "id": "ss_gemach.39",
      "char": "yosef",
      "text": "הוא מתרגל.",
      "if": "choice=gideon"
@@ -708,7 +830,7 @@
     "kind": "call",
     "lines": [
      {
-      "id": "ss_gemach.34",
+      "id": "ss_gemach.40",
       "char": "yoni",
       "text": "הבאתי לך את הרכב של הגמ\"ח. חניתי אותו כמעט ישר.",
       "note": "בטלפון"
@@ -721,9 +843,21 @@
      "kind": "call",
      "lines": [
       {
-       "id": "ss_gemach.35",
+       "id": "ss_gemach.41",
        "char": "ss_alter",
        "text": "יוסף, אני לא לוחץ. השמש לוחצת.",
+       "note": "בטלפון"
+      }
+     ]
+    },
+    {
+     "at": 0.8,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_gemach.42",
+       "char": "ss_alter",
+       "text": "תראה בית עם שמונה אופניים בחצר. אל תספור. תחנה.",
        "note": "בטלפון"
       }
      ]
@@ -733,7 +867,7 @@
     "kind": "call",
     "lines": [
      {
-      "id": "ss_gemach.36",
+      "id": "ss_gemach.43",
       "char": "ss_alter",
       "text": "קרוב מדי לשקיעה. ננסה שוב, ומוקדם יותר.",
       "note": "בטלפון"
@@ -742,8 +876,22 @@
    }
   },
   {
+   "id": "keysw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "לך אל שלמה",
+   "at": {
+    "x": 3144.4,
+    "z": 2409.8,
+    "h": 1.571,
+    "label": "שלמה"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "keys",
    "type": "talk",
+   "foot": true,
    "hint": "מסור לשלמה את המפתחות",
    "kind": "scene",
    "handoff": {
@@ -756,6 +904,11 @@
     "label": "המפתחות אצל שלמה"
    },
    "scene": {
+    "at": {
+     "x": 3144.4,
+     "z": 2409.8,
+     "h": 1.571
+    },
     "cast": [
      {
       "char": "ss_shlomo",
@@ -801,32 +954,32 @@
    },
    "lines": [
     {
-     "id": "ss_gemach.37",
+     "id": "ss_gemach.44",
      "char": "ss_yanki",
      "text": "אבא, יש פה אותיות! גמ… ח… אברהם!"
     },
     {
-     "id": "ss_gemach.38",
+     "id": "ss_gemach.45",
      "char": "ss_shlomo",
      "text": "אברהם אוחיון?"
     },
     {
-     "id": "ss_gemach.39",
+     "id": "ss_gemach.46",
      "char": "ss_alter",
      "text": "רחוב האורנים. היה לו צחוק ששומעים מהמדרגות."
     },
     {
-     "id": "ss_gemach.40",
+     "id": "ss_gemach.47",
      "char": "ss_shlomo",
      "text": "זה אבא שלי. שנים שאלנו אותו איפה הרכב. הוא תמיד אמר: בתיקון."
     },
     {
-     "id": "ss_gemach.41",
+     "id": "ss_gemach.48",
      "char": "ss_alter",
      "text": "הוא צדק. שלושים ושתיים שנה תיקון."
     },
     {
-     "id": "ss_gemach.42",
+     "id": "ss_gemach.49",
      "char": "ss_alter",
      "text": "שבת שלום, שלמה. תחזיר מלא. לא דלק. ילדים."
     }
@@ -842,7 +995,7 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_gemach.43",
+     "id": "ss_gemach.50",
      "char": "mordechai",
      "text": "שבת שלום, טורבו סיטי. גמ\"ח אברהם חזר לכביש. מי שצריך רכב, המפתח בקופסה. מי שלא, שישאיר קצת דלק.",
      "note": "בשידור"
@@ -920,18 +1073,18 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_gemach.44",
+     "id": "ss_gemach.51",
      "char": "ss_alter",
      "text": "שלושה רכבים! ושולחן. לשולחן אני כבר קשור."
     },
     {
-     "id": "ss_gemach.45",
+     "id": "ss_gemach.52",
      "char": "ss_alter",
      "text": "הוא כבר לא שותק. עכשיו אי אפשר להשתיק אותו.",
      "if": "choice=mine"
     },
     {
-     "id": "ss_gemach.46",
+     "id": "ss_gemach.53",
      "char": "ss_alter",
      "text": "גדעון התקשר. שאל אם מישהו ראה את המדבקה.",
      "if": "choice=gideon"

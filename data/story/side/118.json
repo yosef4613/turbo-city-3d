@@ -949,32 +949,33 @@
   },
   {
    "id": "sign",
-   "type": "install",
-   "hint": "תלה את השלט של דוד",
+   "type": "ss_page",
+   "hint": "יישר את השלט של דוד",
    "at": {
-    "x": 919,
-    "z": 1650.6,
-    "h": 1.571,
-    "label": "המקום של השלט"
+    "x": 917,
+    "z": 1652,
+    "h": 1.571
    },
-   "where": "המקום של השלט",
-   "seconds": 4,
-   "label": "תולה את השלט",
-   "pose": "work",
+   "where": "השלט",
    "prop": {
-    "kind": "sign",
+    "kind": "sign_post",
     "label": "השלט של דוד",
     "text": "האופניים של דוד",
     "sub": "פותחים ביום ראשון",
     "bg": "#b23b2e",
     "fg": "#fff4dc",
     "w": 1.7,
-    "h": 0.6
+    "h": 0.6,
+    "tilt": 0.2
    },
-   "helper": [
-    "ss_david",
-    "ss_pinchas"
-   ],
+   "hold": 3.5,
+   "label": "מיישרים את השלט",
+   "cam": {
+    "dist": 3.4,
+    "up": 0.35,
+    "fov": 44,
+    "side": 0.9
+   },
    "lines": [
     {
      "id": "ss_118.57",
@@ -1195,6 +1196,32 @@
    "steps": [
     "bike",
     "open"
+   ]
+  },
+  {
+   "id": "dv0",
+   "npc": "ss_david",
+   "at": {
+    "x": 919.4,
+    "z": 1650.2,
+    "h": 5.2
+   },
+   "steps": [
+    "sign",
+    "sign"
+   ]
+  },
+  {
+   "id": "pn0",
+   "npc": "ss_pinchas",
+   "at": {
+    "x": 919.6,
+    "z": 1653.9,
+    "h": 4.3
+   },
+   "steps": [
+    "sign",
+    "sign"
    ]
   },
   {
