@@ -24,7 +24,8 @@ export function autoHelp(i) {
   if (s.type === 'follow') return 'שומרים מרחק: לא קרוב מדי, ולא לאבד אותו מהעין';
   if (s.type === 'stunt') return 'G מעביר לנקודת התנופה. משם גז מלא, ישר לאמצע הרמפה';
   if (where) return `${where}. המסלול מסומן במפה (M)`;
-  if (/^[A-Z] /.test(i.objective || '')) return 'עמוד קרוב, מול הסימן הצהוב, ולחץ F';
+  if (/^F /.test(i.objective || '')) return 'עמוד קרוב, מול הסימן הצהוב, ולחץ F';
+  if (/^[A-Z] /.test(i.objective || '')) return `לחץ ${i.objective[0]} כאן, בלי לזוז`; // m01.s8: R מדליק את הרדיו
   return '';
 }
 

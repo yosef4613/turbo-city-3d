@@ -289,7 +289,8 @@ export function createInteriors(ctx, places) {
   // הדלתות מבחוץ: אחת לכל פתח; נבנות מחדש כשהשלב (רשימת המקומות) משתנה
   let outDoors = [], outFor = null;
   const pose = { x: 0, z: 0, foot: true };
-  const wantedMsg = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  let hold = '', holdT = 0; // הדלת סגורה לרגע: משימה שעובדים בה ליד הדלת, שלא ייכנסו בטעות (כמו holdDoor של הבית)
+  const wantedMsg = () => (hold ? hold : (call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   function doorsOf(list) {
     if (list === outFor) return outDoors;
     for (const q of outDoors) for (const x of q.doors) x.d.dispose();
@@ -371,10 +372,12 @@ export function createInteriors(ctx, places) {
 
   return {
     step(dt) {
+      if (hold && (holdT -= dt) <= 0) hold = '';
       try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) stepIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
     },
     frame(dt) { if (state === 'in' && I) { try { frameIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); } } },
     api: {
+      holdDoor(why) { hold = why || ''; holdT = 0.5; }, // קוראים בכל צעד; בלי קריאה חוזרת — נפתחת לבד
       inside: () => state === 'in',
       state: () => state,
       place: () => (curPlace && state === 'in' ? { id: curPlace.id, stage: curPlace.stage } : null),

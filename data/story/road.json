@@ -344,6 +344,7 @@
   ]},
   "g3.s4": {"beats": [
    {"at": 0.3, "kind": "call", "lines": [{"id": "g3.r7", "char": "rivi", "text": "האמבולנס של שמואל כבר חונה ליד הסניף. אין שם עדיין סניף. הוא חונה ליד הרעיון."}]},
+   {"at": 0.52, "kind": "call", "lines": [{"id": "g3.r61", "char": "shuki", "text": "סניף! עם חניה? אני צריך חניה ארוכה. לא בשביל הרכב, בשביל הבלימה."}, {"id": "g3.r62", "char": "yosef", "text": "יש ארבעה תאים."}, {"id": "g3.r63", "char": "shuki", "text": "אז אני צריך את כולם."}]},
    {"at": 0.74, "kind": "scene", "lines": [{"id": "g3.r8", "char": "yoni", "text": "אם עכשיו יש לנו שני מוסכים, איפה אני נרדם כשאני נרדם?"}, {"id": "g3.r9", "char": "yosef", "text": "איפה שנרדמת."}]}
   ]},
   "g4.s2": {"beats": [
@@ -356,6 +357,23 @@
    {"at": 0.33, "kind": "call", "lines": [{"id": "g4.r20", "char": "zeev", "text": "אני יושב על המדרגה ורואה את השיירה מתרחקת. תגיד לי משהו טוב."}, {"id": "g4.r21", "char": "yosef", "text": "השלט איתנו."}, {"id": "g4.r22", "char": "zeev", "text": "זה מספיק לי."}]},
    {"at": 0.64, "kind": "call", "lines": [{"id": "g4.r9", "char": "shmuel", "text": "אני מאחור, באמבולנס. להדליק אורות, או שזה מוגזם?"}, {"id": "g4.r10", "char": "yoni", "text": "מוגזם."}, {"id": "g4.r11", "char": "shmuel", "text": "אז רק קצת."}]},
    {"at": 0.84, "kind": "scene", "lines": [{"id": "g4.r12", "char": "yoni", "text": "הנה הוא. שם, אחרי העיקול. זה שלנו?"}, {"id": "g4.r13", "char": "yosef", "text": "שלנו."}]}
+  ]},
+  "h1.s2": {"beats": [
+   {"at": 0.42, "kind": "scene", "phase": "drop", "lines": [{"id": "h1.r61", "char": "zeev", "text": "בדרך הזאת למדתי לנהוג. סבא ישב לידי ולא אמר מילה. רק החזיק חזק את הדלת."}, {"id": "h1.r62", "char": "yosef", "text": "הוא פחד?"}, {"id": "h1.r63", "char": "zeev", "text": "הוא אמר שהוא מחזיק אותה בשבילי."}]},
+   {"at": 0.74, "kind": "scene", "phase": "drop", "lines": [{"id": "h1.r64", "char": "yoni", "text": "יש שם חתול?"}, {"id": "h1.r65", "char": "zeev", "text": "היה. הוא עבר דירה. לא השאיר כתובת."}]}
+  ]},
+  "h2.s1": {"beats": [
+   {"at": 0.3, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h2.r61", "char": "yoni", "text": "שלושה מגשים, והאמצעי חריף. אם אני טועם רק מהצדדים, זה נחשב לטעום?"}, {"id": "h2.r62", "char": "yosef", "text": "נחשב."}, {"id": "h2.r63", "char": "yoni", "text": "אז טעמתי."}]},
+   {"at": 0.56, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r64", "char": "shmuel", "text": "אני מביא כיסא מהאמבולנס. הוא מתקפל. לפעמים כשיושבים עליו."}]},
+   {"at": 0.8, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h2.r65", "char": "yoni", "text": "מחר אתם בים. אז היום נוסעים לאט. נכון?"}, {"id": "h2.r66", "char": "yosef", "text": "לאט."}]}
+  ]},
+  "h3.s1": {"beats": [
+   {"at": 0.28, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r61", "char": "zeev", "text": "על הכיסא הזה סבא שלי ישב כל ערב, עם הפנים לים. שאלתי אותו פעם: למה אתה מחכה?"}, {"id": "h3.r62", "char": "yosef", "text": "ומה הוא אמר?"}, {"id": "h3.r63", "char": "zeev", "text": "\"אני לא מחכה. אני מתאמן.\""}]},
+   {"at": 0.54, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h3.r64", "char": "yoni", "text": "הכיסא חורק. תקשיב. … זה שיר?"}, {"id": "h3.r65", "char": "yosef", "text": "זה בורג."}, {"id": "h3.r66", "char": "yoni", "text": "בורג ששר. שבתאי לא יאמין לי."}]},
+   {"at": 0.78, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r67", "char": "shmuel", "text": "הטייס אומר שיש ערפל על הגבעה. מנשה אמר לו: יופי, מרגיש כמו בבית."}]}
+  ]},
+  "m10.s6": {"beats": [
+   {"sec": 9, "kind": "scene", "if": {"yoni": true}, "lines": [{"id": "m10.r61", "char": "yoni", "text": "אתה רואה אותו?"}, {"id": "m10.r62", "char": "yosef", "text": "אני רואה איפה הוא היה צריך להאיר."}]}
   ]}
  }
 }

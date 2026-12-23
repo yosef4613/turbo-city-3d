@@ -203,6 +203,8 @@ const BUILD = {
   // הסרט
   ribbon() { const p = REAL.spawnProp; void p; const g = new THREE.Group(), po = new Boxes(), hs = []; for (const x of [-2.2, 2.2]) po.add(0.12, 1.15, 0.12, x, 0, 0, '#c9a227').add(0.5, 0.08, 0.5, x, 0, 0, '#8a6a1a').add(0.2, 0.16, 0.2, x, 1.15, 0, '#f5d060'); g.add(po.mesh()); for (const s of [-1, 1]) { const v = new THREE.Group(), r = new Boxes().add(2.2, 0.2, 0.02, -s * 1.1, -0.1, 0, '#d0202a').mesh(); v.position.set(s * 2.2, 1.02, 0); v.add(r); g.add(v); hs.push([v, s]); } const bow = new Boxes().add(0.34, 0.34, 0.06, 0, -0.17, 0, '#e8303a').add(0.5, 0.16, 0.05, 0, -0.08, 0.02, '#f0505a').mesh(); bow.position.set(0, 1.02, 0.02); g.add(bow); return { group: g, h: 1.0, set(k) { const a = clamp((k - 0.8) / 0.2); for (const [v, s] of hs) v.rotation.z = s * smooth(a) * 1.35; bow.position.y = 1.02 - smooth(a) * 0.95; } }; },
 };
+// עובדים בחוץ ליד המוסך (מגרש, העמסה, פריקה) — הדלת לא מכניסה בטעות (g2: מי שהלך לאורך הקיר נכנס, והסצנה התנגנה בלעדיו)
+function keepOut(E) { quiet(() => { const I = E.api('growth').interior(); if (I && !I.inside() && I.holdDoor) I.holdDoor('קודם מסיימים כאן'); }); }
 const g_fix = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
@@ -221,6 +223,7 @@ const g_fix = {
     // העוזרים עומדים ליד
     if (!st.up && D(p, st.at) < 45) { st.up = true; st.helpers.forEach((q) => { const w = rel(st.at, q.at[0], q.at[1]); st.W.npc(q.char, { ...w, h: headingOf(st.at.x - w.x, st.at.z - w.z) }); quiet(() => N(E).lookAt(q.char, st.at.x, gy(E, st.at.x, st.at.z) + 1, st.at.z)); }); }
     const near = D(p, st.stand) <= 2;
+    if (D(p, st.stand) < 45) keepOut(E);
     st.phase = near ? 'work' : 'walk'; if (!near) rideSay(M, s, st, E, dt, st.at);
     st.req = p.vid && D(p, st.stand) < 42 ? { foot: true } : !p.vid && D(p, st.stand) > 160 ? { vehicle: true } : null;
     if (st.holding) REAL.setMark(c, null); else REAL.setMark(c, st.stand.x, st.stand.z, 1.5);
@@ -301,7 +304,7 @@ const g_load = {
     const p = E.pos(); if (st.setTick) st.setTick(dt); rideAlong(st, E); rideSay(M, s, st, E, dt, st.at);
     if (st.phase === 'talk') return st.sc.tick(dt) ? 'done' : null;
     if (st.phase === 'go') { st.req = D(p, st.at) > 60 && !p.vid ? { vehicle: true } : null; if (st.keep && D(p, st.at) < 30) quiet(() => N(E).lookAt(st.keep.id, p.x, null, p.z)); if (D(p, st.at) <= 24 && (!p.vid || p.kmh < 6)) { st.phase = 'load'; E.stepChanged(M); } else REAL.setMark(REAL.rt(E), st.at.x, st.at.z, 1.4, false); return null; }
-    st.L.tick(dt);
+    keepOut(E); st.L.tick(dt);
     if (!st.L.done()) return null;
     if (s.onPickup) E.say(M, s.onPickup);
     if (!s.lines) return 'done';
