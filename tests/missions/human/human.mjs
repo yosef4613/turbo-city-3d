@@ -213,7 +213,7 @@ export async function openGame(o = {}) {
         if (!q.a) { h.note(`${id}: אחרי כישלון (${out.fails.at(-1)}) G לא מחזיר (retry=${q.retry}, prompt=${JSON.stringify(q.prompt)})`); await h.step(240); await h.tap('mission'); await h.step(30); if (!(await h.status()).a) { out.why = 'אי אפשר לנסות שוב'; break; } }
         last = ''; continue;
       }
-      if (a.id !== id) { out.why = 'פעילה אחרת ' + a.id; break; }
+      if (a.id !== id) { if (h.timeline.slice(tl0).some((e) => e.type === 'mission:completed' && e.p && e.p.id === id)) out.ok = true; else out.why = 'פעילה אחרת ' + a.id; break; } // הבאה כבר התחילה לבד (chain)
       const k = [a.stepId, a.phase || '', a.need || '', a.intro ? 'i' : ''].join('|');
       if (k !== last) {
         out.steps.push({ k, t: Math.round((s.tick - tStart) / 60), obj: a.objective });
