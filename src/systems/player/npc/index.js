@@ -591,9 +591,10 @@ export function createNpc(ctx) {
   // ---------- ציור ----------
   // המדרכה והכביש מצוירים מעל קרקע המשחק (city.standLift) — רק הציור מורם, כמו ברכבים; המיקום ב-API לא משתנה
   function standLift(n) {
-    if (n.lx == null || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
+    const c = C(), rev = c && c.surfaceRev ? c.surfaceRev() : 0;
+    if (n.lx == null || n.upRev !== rev || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
       const first = n.lx == null || Math.abs(n.x - n.lx) + Math.abs(n.z - n.lz) > 3, was = n.upT, ly = n.ly;
-      n.lx = n.x; n.lz = n.z; n.ly = n.y;
+      n.lx = n.x; n.lz = n.z; n.ly = n.y; n.upRev = rev;
       n.upT = visLift(n.x, n.y, n.z);
       if (first) n.up = n.upT;
       else if (!was !== !n.upT && Math.abs(ly - n.y) < 0.4) n.up += ly - n.y; // הועמדה על המשטח המצויר עצמו והתחילה ללכת — בלי קפיצה

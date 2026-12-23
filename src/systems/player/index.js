@@ -607,11 +607,12 @@ export default function createPlayer() {
   }
 
   // המדרכה והכביש מצוירים מעל קרקע המשחק (city.standLift) — רק הציור של יוסף מורם, כמו ברכבים ובדמויות
-  const up = { x: NaN, z: 0, t: 0, v: 0 };
+  const up = { x: NaN, z: 0, t: 0, v: 0, rev: 0 };
   function standLift() {
-    if (!(Math.abs(foot.x - up.x) < 0.15 && Math.abs(foot.z - up.z) < 0.15)) {
-      const first = !(Math.abs(foot.x - up.x) + Math.abs(foot.z - up.z) < 3), c = ctx.api('city');
-      up.x = foot.x; up.z = foot.z;
+    const c = ctx.api('city'), rev = c && c.surfaceRev ? c.surfaceRev() : 0;
+    if (rev !== up.rev || !(Math.abs(foot.x - up.x) < 0.15 && Math.abs(foot.z - up.z) < 0.15)) {
+      const first = !(Math.abs(foot.x - up.x) + Math.abs(foot.z - up.z) < 3);
+      up.x = foot.x; up.z = foot.z; up.rev = rev;
       up.t = c && c.standLift && Math.abs(foot.y - ground(foot.x, foot.z)) < 0.05 ? c.standLift(foot.x, foot.z) : 0;
       if (first) up.v = up.t;
     }
