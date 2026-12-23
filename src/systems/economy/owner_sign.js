@@ -7,7 +7,7 @@ import { signMaterial, signGeometry } from '../city/signs.js';
 const CW = 512, CH = 256;        // תא: השלט הבולט (למעלה) והלוח (למטה); ופס זהב לדפנות
 const EM = [0.1, 0.85];          // זוהר [יום, תוספת בלילה]
 const BLADE = { w: 1.5, h: 0.75, y: 2.42, out: 0.22, t: 0.08 }; // מתחת לסוכך של החנות
-const PLAQUE = { w: 1.24, h: 0.62, y: 1.78, t: 0.05 };
+const PLAQUE = { w: 1.24, h: 0.62, y: 1.78, t: 0.05, side: 2.3 };
 const SIDE = 1.75;               // מ' מאמצע הדלת אל הצד: השלט הבולט בצד אחד, הלוח בצד השני (בצד הראשון תלוי הלוגו של החנות)
 const POST = { w: 2.1, h: 1.05, y: 2.75, side: 3.2 }; // מקום בלי קיר ליד הדלת (קניון, תחנת דלק, שדה התעופה, הנמל): שלט על עמוד
 const WALL = 1.1;                // מ' מהנקודה שלפני הדלת אל הקיר (city/inside doors)
@@ -90,7 +90,7 @@ export function createOwnerSigns({ add, remove, heightAt }) {
         const o = BLADE.out + BLADE.w / 2;
         box(P, N, UV, E, [wx + nx * o, y + BLADE.y, wz + nz * o], [[nx, nz], [tx, tz]], [BLADE.w / 2, BLADE.h / 2, BLADE.t / 2], 0);
         box(P, N, UV, E, [wx + nx * (BLADE.out / 2), y + BLADE.y + BLADE.h / 2 - 0.08, wz + nz * (BLADE.out / 2)], [[nx, nz], [tx, tz]], [BLADE.out / 2, 0.03, 0.03], 1);
-        const px = x - nx * (WALL - 0.03) - tx * SIDE, pz = z - nz * (WALL - 0.03) - tz * SIDE;
+        const px = x - nx * (WALL - 0.03) - tx * PLAQUE.side, pz = z - nz * (WALL - 0.03) - tz * PLAQUE.side;
         box(P, N, UV, E, [px, y + PLAQUE.y, pz], [[tx, tz], [nx, nz]], [PLAQUE.w / 2, PLAQUE.h / 2, PLAQUE.t / 2], 1);
       }
       mesh = new THREE.Mesh(signGeometry(P, N, UV, E), mat);

@@ -136,6 +136,14 @@ export default function create(K) {
         h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים ליד הדלת או בבנק המפרץ. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }
 
+  // מה שקורה עכשיו באחד העסקים (economy/live.js): משלוח, תקלה או לקוח גדול — מטפלים במקום עצמו; בתקלה אפשר גם טכנאי
+  function eventCard(id) {
+    const e = U.api('economy', 'businessEvent');
+    if (!e || (id && e.id !== id)) return [];
+    const acts = h('div', { class: 'bz-ev-acts' }, btn('נווט לשם', () => { U.setGps({ x: e.x, z: e.z }, { user: true, label: e.name }); U.toast('ה-GPS מכוון אל ' + e.name, { kind: 'info', icon: 'nav' }); }, 'primary', 'nav'));
+    if (e.technician) acts.append(abtn(['טכנאי ב-', mny(e.technician)], () => { if (U.api('economy', 'callTechnician')) K.refresh(); else U.toast('אין מספיק כסף לטכנאי', { kind: 'warn', icon: 'coin' }); }, 'bz-tech', 'wrench'));
+    return [h('div', { class: 'ph-card bz-ev', data: { event: e.kind } }, h('div', { class: 'bz-ev-h' }, iconEl(e.kind === 'fault' ? 'wrench' : e.kind === 'customer' ? 'person' : 'shop', 20, tok['tc-gold']), h('b', { text: e.name })), h('small', { text: e.text }), acts)];
+  }
   // השדרוג הבא: שלוש רמות, כל אחת מוסיפה רבע מההכנסה
   function grow(b) {
     const u = U.api('economy', 'nextUpgrade', b.id), max = 3;
@@ -171,7 +179,7 @@ export default function create(K) {
     const own = all.filter((b) => b.owned);
     const n = (g) => all.filter((b) => b.group === g).length;
     if (!tab) tab = own.length ? 'own' : 'biz';
-    const out = [summary(all), h('div', { class: 'bz-tabs' }, ...TABS.map(([id, name]) => {
+    const out = [...eventCard(), summary(all), h('div', { class: 'bz-tabs' }, ...TABS.map(([id, name]) => {
       const cnt = id === 'own' ? own.length : n(id);
       return h('button', { class: 'bz-tab tc-interactive' + (tab === id ? ' on' : ''), data: { nav: '1', id: 'tab_' + id, tab: id }, on: { click: () => { tab = id; keepScroll = 0; K.rerender(); } } }, h('span', { text: name }), h('small', {}, num(cnt)));
     }))];
@@ -202,6 +210,7 @@ export default function create(K) {
         h('div', { class: 'bz-hero-n' }, h('b', { text: short(b) }), b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : null),
         h('small', { text: [addr(b), b.type, b.group === 'biz' ? 'עסק ' + b.kind : ''].filter(Boolean).join(' · ') }),
         b.slogan ? h('div', { class: 'bz-slogan', text: '״' + b.slogan + '״' }) : null)));
+    if (b.owned) out.push(...eventCard(b.id));
     if (b.owned) out.push(h('div', { class: 'ph-card bz-till-card' }, till(b, true)));
     const acts = h('div', { class: 'bz-acts' });
     if (!b.owned) {

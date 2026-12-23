@@ -5,6 +5,7 @@
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
 import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars, damage01 } from './model.js';
 import { createHoldings } from './holdings.js';
+import { createLive } from './live.js';
 import { createOwnerSigns } from './owner_sign.js';
 import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
@@ -29,6 +30,7 @@ export default function create() {
   const up = { engine: 0, brakes: 0, grip: 0, nitro: 0 };
   const ownedCars = new Set(); // מזהי דגמים (econ.vehicles.list) + 'story:<key>'
   let hold = null; // הנכסים — holdings.js
+  let live = null; // אירועים ועובדים ליד העסקים — live.js
   let signs = null, signsDirty = true; // "בבעלות טורבו" ליד הדלתות — owner_sign.js
   const jobs = {}; // id → {xp, count, earned}
   const done = new Set(); // משימות שהסתיימו (למתנות ולפרק)
@@ -454,6 +456,7 @@ export default function create() {
     const h = Math.max(0, Math.min(1, a - lastAbsHour));
     lastAbsHour = a;
     hold.accrue(h);
+    live.hour();
   }
 
   // ---------- המערכת ----------
@@ -475,8 +478,12 @@ export default function create() {
       hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
+      live = createLive({ ctx, cfg, call, money: () => money, change, hold });
+      Object.assign(api, live.api);
+      await live.init();
       signs = createOwnerSigns({ add: (m) => call('render', 'add', m), remove: (m) => call('render', 'remove', m), heightAt: (x, z) => (call('world', 'heightAt', x, z) || 0) + (call('city', 'standLift', x, z) || 0) });
       for (const t of ['business:bought', 'business:sold', 'city:ready']) ctx.on(t, () => { signsDirty = true; });
+      for (const t of ['business:sold', 'business:hired', 'business:fired']) ctx.on(t, () => live.changed());
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
@@ -505,11 +512,14 @@ export default function create() {
       });
       if (ctx.test && ctx.params.get('test') === 'economy') demo = createDemo(ctx, api, { cfg, quote, state: () => ({ up, money, biz: hold.biz, jobs }) });
     },
-    update() {
+    frame() { live.frame(); },
+    update(dt) {
       tick++;
+      live.update(dt);
       if (demo) demo.update(tick);
       showroom.update(tick);
       if (tick % 15 !== 0) return;
+      live.slowStep();
       if (signsDirty && fn('render', 'add')) { signsDirty = false; signs.rebuild(hold.list.filter((a) => hold.biz[a.id].owned)); }
       // השדרוגים — על כל רכב שהשחקן נוהג בו
       const vid = playerVid();
@@ -525,7 +535,7 @@ export default function create() {
     save() {
       return {
         v: 1, money, unlocked: [...unlockedSet], up: { ...up }, cars: [...ownedCars],
-        biz: hold.save(),
+        biz: hold.save(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
@@ -537,7 +547,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
-      if (s.biz) { hold.load(s.biz); signsDirty = true; }
+      if (s.biz) { hold.load(s.biz); live.load(s.live); signsDirty = true; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }
@@ -564,7 +574,7 @@ export default function create() {
         money, chapter: cur(), freeRoam, up: { ...up },
         unlocked: [...unlockedSet].sort(),
         biz: { owned: owned.map(([k]) => k), till: owned.reduce((a, [, s]) => a + Math.floor(s.till), 0) },
-        signs: signs ? signs.info() : null,
+        signs: signs ? signs.info() : null, live: live ? live.info() : null,
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), rank: rankInfo(s.xp, cfg.jobs.ranks).rank, count: s.count }])),
         cars: [...ownedCars], parked: myCars.size,
         preview: showroom ? showroom.info() : null,
@@ -577,6 +587,7 @@ export default function create() {
     dispose() {
       if (showroom) showroom.dispose();
       if (signs) signs.dispose();
+      if (live) live.dispose();
       for (const vid of myCars.keys()) call('vehicles', 'despawn', vid);
       myCars.clear();
     },
