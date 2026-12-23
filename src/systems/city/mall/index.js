@@ -1,5 +1,4 @@
-// הקניון מבפנים (גרסה 2, בקשת הבעלים): נכנסים ברגל בדלתות הזכוכית שבחזית (E ליד הכניסה; גם מרכב שעצר בחניה מול
-// הכניסה), מסך מעבר קצר, ובפנים — אטריום עם מזרקה חיה, רחוב פנימי עם גג זכוכית (אור יום נכנס; בלילה — מנורות), 12 חנויות
+// הקניון מבפנים (גרסה 2, בקשת הבעלים): נכנסים ויוצאים בהליכה בדלתות הזכוכית שבחזית, בלי כפתור (core/walkdoor.js), מסך מעבר קצר, ובפנים — אטריום עם מזרקה חיה, רחוב פנימי עם גג זכוכית (אור יום נכנס; בלילה — מנורות), 12 חנויות
 // עם דלתות הזזה, חלונות ראווה מלאים, שלט מותג אמיתי, דלפק ומוכר; כלבו השדרה, סופר שיבולת ומתחם המזון. ליד דלפק —
 // "F — …" ותפריט קנייה עם המלאי והמחירים של המשחק הקודם (הכסף יורד והפריט נכנס לתיק — נשמר עם המשחק).
 // אותה שיטה של הטרמינל (city/airport/terminal) ואותם כלים: ההולך, האנשים, החומר, האפייה, מסך המעבר והשלטים.
@@ -18,6 +17,7 @@ import { peopleSteps } from '../airport/terminal/people.js';
 import { createSky, skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, cubeSteps, settled } from '../../../core/interior_loader.js';
+import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../core/input.js';
 
@@ -27,7 +27,7 @@ const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/,
 const KF = keyOf('action'), KE = keyOf('use');
 const WARM = new THREE.Color(1, 0.9, 0.78);
 let MATS = null;
-const DOOR_R = 4.0, CAR_R = 22, MIN_SHOW = 450;
+const CAR_R = 22, MIN_SHOW = 450;
 const POOL = { high: { seller: 12, guard: 1, pax: 16, kid: 6 }, low: { seller: 8, guard: 1, pax: 10, kid: 4 } };
 const PAGE = 7; // פריטים בעמוד תפריט (מקשים 1–9: 7 + "עוד" + "לסגור")
 
@@ -40,7 +40,7 @@ export function withMall(lm, { world, env, ctx }) {
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
 
-  let state = 'out', T = null, hintKey = '', prevMode = null, menu = null, buildMs = 0;
+  let state = 'out', T = null, hintKey = '', menu = null, buildMs = 0;
   const bag = [];                // התיק: מה שנקנה בקניון (נשמר)
   const _pos = {};
   // r3-interior-cam: המצלמה מאחור (יוסף נראה בשכבת הקניון) / גוף ראשון — src/shared/interior_cam.js
@@ -92,7 +92,7 @@ export function withMall(lm, { world, env, ctx }) {
     if (R && typeof R.setInterior === 'function') R.setInterior(MALL_LAYER);
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
-    T.walker.place(P.door.x, P.door.z + 1.4, Math.PI);
+    { const a = arrive(IN_AT, IN_OUT, 'enter'); T.walker.place(a.x, a.z, Math.PI); }
     T.view = createInteriorView(ctx, {
       toWorld: (x, y, z, out) => { const w = P.toWorld(x, z); return out.set(w.x, P.G + y, w.z); },
       // כיוון מקומי → עולם (הקניון מסובב: הצירים u, v)
@@ -223,6 +223,13 @@ export function withMall(lm, { world, env, ctx }) {
     LOAD.release();
   }
 
+  // ================= הדלת: נכנסים ויוצאים בהליכה (core/walkdoor.js) =================
+  const outN = [-P.v[0], -P.v[1]], sill = P.toWorld(0, -1.2), IN_AT = [0, 0.6], IN_OUT = [0, -1];
+  const doorIn = walkDoor(ctx, { id: 'mall', name: 'קניון טורבו', at: [sill.x, sill.z], out: outN, halfW: 2.3, side: 'enter',
+    open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enter(); } });
+  const doorOut = walkDoor(ctx, { id: 'mall-exit', at: IN_AT, out: IN_OUT, halfW: 2.3, side: 'exit', go: () => { exit({ smooth: true }); } });
+  const pose = { x: 0, z: 0, foot: true };
+
   // ================= יציאה =================
   // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
   function exit({ smooth = false } = {}) {
@@ -241,10 +248,9 @@ export function withMall(lm, { world, env, ctx }) {
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
     leave();
-    const o = P.toWorld(0, -2.6);
+    const o = P.toWorld(0, -2.6); // מעבר לסף, בכיוון ההליכה החוצה
     call('player', 'teleport', o.x, o.z, P.yaw);
     call('player', 'setControlEnabled', true);
-    prevMode = 'foot';
     state = 'out';
     ov.close(450);
     ctx.emit('mall:exited', {});
@@ -290,7 +296,6 @@ export function withMall(lm, { world, env, ctx }) {
   function makeActions(G) {
     const A = [];
     const add = (id, x, z, r, text, menuFn, keys = [KF]) => A.push({ id, x, z, r, text, menu: menuFn, keys });
-    add('exit', P.door.x, P.door.z + 0.9, 3.0, 'לצאת לחניה', 'exit', [KF, KE]);
     add('directory', 5.6, 4.6, 1.8, 'מפת הקניון', () => { toast('מערב: כלבו השדרה · מזרח: שיבולת · צפון הרחוב: דף ועט, אנטנה, חנות המותג, סוליה, משקפי המגדלים, קרס וחכה · דרום: דואר, בנק, בית מרקחת, מתחם המזון, פרחים, מספרה, מרתף הכרם', 'map', 8000); return null; });
     add('fountain', FOUNTAIN.x, FOUNTAIN.z - FOUNTAIN.r - 1.0, 1.7, 'לזרוק מטבע למזרקה', () => ({ title: 'המזרקה', opts: [{ label: 'לזרוק מטבע ולבקש משאלה · ₪1', run: () => { if (call('economy', 'spend', 1, 'mall:fountain')) { toast('פלופ! המטבע שקע במים — שתתגשם המשאלה', 'coin'); ctx.emit('mall:coin', {}); } } }] }));
     for (const s of P.shops) {
@@ -330,7 +335,6 @@ export function withMall(lm, { world, env, ctx }) {
     ctx.emit('mall:menu', { id, title: m.title, options: m.opts.map((o) => o.label) });
   }
   function openAction(a) {
-    if (a.menu === 'exit') { exit({ smooth: true }); return; }
     openMenu(a.id, a.menu);
   }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
@@ -347,18 +351,15 @@ export function withMall(lm, { world, env, ctx }) {
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     const d = Math.hypot(p.x - P.doorOut.x, p.z - P.doorOut.z);
-    if (ent) ent.update(d, dt);
     LOAD.approach(d);
     const mode = call('player', 'mode');
-    const was = prevMode; prevMode = mode;
-    if (d > 60) { if (hintKey) hint(null); return; }
-    if (mode === 'foot' && d < DOOR_R) {
-      hint({ keys: [KF], text: 'להיכנס לקניון', sub: 'קניון טורבו' });
-      if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume('action'); enter(); }
-    } else if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) {
-      hint({ keys: [KF], text: 'להיכנס לקניון', sub: `הרכב יחכה בחניה · ${KE} — לצאת מהרכב` });
-      if (ctx.input.pressed('action')) { ctx.input.consume('action'); enter(); }
-    } else if (hintKey) hint(null);
+    pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
+    doorIn.step(dt, d < 60 ? pose : null);
+    if (ent) ent.update(d, doorIn.amount);
+    if (state !== 'out') return;
+    // ברכב שעצר ליד הכניסה: יוצאים מהרכב ונכנסים ברגל
+    if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) hint({ keys: [KE], text: 'לצאת מהרכב', sub: 'הכניסה לקניון — ברגל, בדלת' });
+    else if (hintKey) hint(null);
   }
   const who = [];
   function stepIn(dt) {
@@ -368,6 +369,8 @@ export function withMall(lm, { world, env, ctx }) {
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
     const st = W.st;
+    doorOut.step(dt, st);
+    if (state !== 'in') return;
     T.people.update(dt, st.x, st.z, Math.sin(st.yaw), -Math.cos(st.yaw));
     // דלתות ההזזה: השחקן והאנשים שקרובים
     who.length = 0; who.push(st);
@@ -377,7 +380,7 @@ export function withMall(lm, { world, env, ctx }) {
     const a = nearestAction(st.x, st.z);
     if (a) {
       hint({ keys: a.keys, text: a.text, sub: '' });
-      if (input.pressed('action') || (a.menu === 'exit' && input.pressed('use'))) { input.consume('action'); if (a.menu === 'exit') input.consume('use'); openAction(a); }
+      if (input.pressed('action')) { input.consume('action'); openAction(a); }
     } else if (hintKey) hint(null);
   }
 
@@ -454,6 +457,7 @@ export function withMall(lm, { world, env, ctx }) {
     menu: () => (menu ? { id: menu.action, title: menu.title, options: menu.opts.map((o) => o.label) } : null),
     doors: () => (T ? T.doors.state() : []),
     entranceOpen: () => (ent ? ent.open() : null),
+    sill: () => ({ x: sill.x, z: sill.z, out: outN.slice(), inside: { at: IN_AT.slice(), out: IN_OUT.slice() } }),
     bag: () => bag.slice(),
     stats() {
       if (!T) return { inside: false, state };
