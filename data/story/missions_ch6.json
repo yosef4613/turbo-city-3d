@@ -134,6 +134,7 @@
   },
   {
    "id": "m27",
+   "police": false,
    "chapter": 6,
    "order": 2,
    "name": "מכונית המירוץ",
@@ -376,6 +377,7 @@
   },
   {
    "id": "m28",
+   "police": false,
    "chapter": 6,
    "order": 3,
    "name": "המגדלור",

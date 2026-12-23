@@ -448,6 +448,7 @@
   },
   {
    "id": "m25",
+   "police": false,
    "chapter": 5,
    "order": 5,
    "name": "הסוד",
