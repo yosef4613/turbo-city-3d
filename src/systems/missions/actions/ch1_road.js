@@ -100,8 +100,9 @@ function showTick(R, M, E, p, dt) {
   if (L.saw) R.quiet = 0; // אירוע שעוד רחוק לא נחשב למשהו שקורה
   if (end || L.passed || L.t > (L.b.max || 70)) { TAIL.add({ S: L.S, E, t: 0 }); R.live = null; }
 }
+// אחרי דקה מוותרים — אבל לא כשהשחקן עומד ליד: עץ או שלט לא נעלמים מול העיניים
 function tailTick(dt) {
-  for (const x of TAIL) { x.t += dt; let end = false; try { const p = x.E.pos(), q = x.S.at && x.S.at(); end = x.S.tick(dt, { near: q ? D(p, q) : 0, tail: true }) === 'gone' || !q || D(p, q) > 170 || x.t > 60; } catch { end = true; } if (end) { TAIL.delete(x); try { x.S.dispose(); } catch { /* */ } } }
+  for (const x of TAIL) { x.t += dt; let end = false; try { const p = x.E.pos(), q = x.S.at && x.S.at(); end = x.S.tick(dt, { near: q ? D(p, q) : 0, tail: true }) === 'gone' || !q || D(p, q) > 170 || (x.t > 60 && D(p, q) > 80) || x.t > 240; } catch { end = true; } if (end) { TAIL.delete(x); try { x.S.dispose(); } catch { /* */ } } }
 }
 let stepped = false; // בזמן משימה — בכל צעד (HOOKS); בין משימות — כל חצי שנייה
 export const WORLD = { init() {}, tick(dt) { if (TAIL.size && !stepped) tailTick(dt); stepped = false; }, dispose() { for (const x of TAIL) { try { x.S.dispose(); } catch { /* */ } } TAIL.clear(); } };

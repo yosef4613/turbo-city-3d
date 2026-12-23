@@ -45,11 +45,11 @@ function junctions(net) {
   DEG.set(net, l = net.nodes.filter((q) => (n.get(q.id) || 0) > 2 && Number.isFinite(q.x)));
   return l;
 }
-const nearJunction = (net, x, z, r) => junctions(net).some((q) => Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r);
+export const nearJunction = (net, x, z, r) => junctions(net).some((q) => Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r);
 export function roadAt(E, x, z) {
   const net = E.env().net, q = net.count ? net.nearest(x, z, { maxDist: 16 }) : null; if (!q) return null;
   const c = net.classes[q.cls] || {}, hw = (c.width || 10) / 2, n = c.lanes || 1;
-  return { cls: q.cls, bridge: q.bridge, hw, n, lane: n === 1 ? hw * 0.44 : hw - (hw * 0.92) / n / 2 - 0.3 }; // lane — מרכז הנתיב הימני
+  return { cls: q.cls, bridge: q.bridge, hw, n, lane: n === 1 ? hw * 0.44 : hw - (hw * 0.92) / n / 2 - 0.3, inner: n === 1 ? hw * 0.44 : (hw / n) * 0.55 }; // lane — מרכז הנתיב הימני, inner — הפנימי
 }
 function inRing(ring, x, z) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 /** אין שם מים, בניין, קיר או גובה אחר מ-y0 */
@@ -72,7 +72,8 @@ export function spot(ctx, o) {
     const e = ctx.ahead(m - sight, 0), c = ctx.ahead(m - sight / 2, 0); if (Math.abs(wrap(e.h - q.h)) > 0.3 || Math.abs(wrap(c.h - q.h)) > 0.3) continue;
     const R = roadAt(E, q.x, q.z); if (!R || R.bridge || (R.cls === 'highway') !== fast || R.hw * 2 < (o.minW || 0)) continue;
     if (nearJunction(net, q.x, q.z, o.junction || 24)) continue;
-    const y = W.heightAt(q.x, q.z), up = C.heightOnRoad ? C.heightOnRoad(q.x, q.z) : null;
+    const y = W.heightAt(q.x, q.z); { let hid = false; for (const back of [30, 50]) { const v = ctx.ahead(m - back, 0), yv = W.heightAt(v.x, v.z) + 3.2; for (const f of [0.25, 0.5, 0.75]) { const c2 = ctx.ahead(m - back * (1 - f), 0); if (W.heightAt(c2.x, c2.z) > yv + (y + 0.8 - yv) * f) hid = true; } } if (hid) continue; } // לא מאחורי ראש של עלייה
+    const up = C.heightOnRoad ? C.heightOnRoad(q.x, q.z) : null;
     if (E.isWater(q.x, q.z) || (up != null && Math.abs(up - y) > 0.8)) continue;
     const ok = (s) => { for (let r = R.hw + 0.8; r <= R.hw + (o.side || 3); r += 1.1) for (const f of o.along || [0]) { const p = rel(q, s * r, f); if (!free(E, p.x, p.z, 0.45, y)) return false; } return true; };
     const sides = [1, -1].filter(ok);
@@ -87,12 +88,17 @@ export function spot(ctx, o) {
 const LIST = [];
 export const cars = (E) => { const V = E.api('vehicles'); return V.listInto ? V.listInto(LIST) || LIST : V.list(); };
 export function roadCar(E, type, pts, s0, off, o = {}) {
-  const V = E.api('vehicles'), L = runLengths(pts), total = L[L.length - 1], p = along(pts, L, s0), h = p.heading;
+  const V = E.api('vehicles'), L = runLengths(pts), p = along(pts, L, s0), h = p.heading;
   const vid = V.spawn(type, { x: p.x + Math.cos(h) * off, z: p.z + Math.sin(h) * off, heading: h }, { driver: 'ai', color: o.color, livery: o.livery });
   if (!vid) return null;
   if (V.setLights) V.setLights(vid, true);
   if (o.speed && V.push) for (let i = 0; i < o.speed; i++) V.push(vid, Math.sin(h), -Math.cos(h));
-  let i = 1, stuck = 0;
+  return pilot(E, vid, pts, L, s0, off);
+}
+/** הנהג עצמו: רכב קיים, על הקו pts */
+export function pilot(E, vid, pts, L, s0, off) {
+  const V = E.api('vehicles'), total = L[L.length - 1];
+  let i = 1, stuck = 0, back = 0;
   const c = {
     vid, s: s0, off, total, pts, L, v: V.get(vid), end: false,
     get: () => V.get(vid),
@@ -111,13 +117,44 @@ export function roadCar(E, type, pts, s0, off, o = {}) {
       for (const q of cars(E)) { if (q.id === vid) continue; const dx = q.x - v.x, dz = q.z - v.z, f = dx * fx + dz * fz; if (f < 1 || f > 9 + sp * 1.6 || Math.abs(-dx * fz + dz * fx) > 1.9) continue; const va = Math.max(0, q.speed * Math.cos(q.heading - v.heading)); want = Math.min(want, va + Math.max(0, f - 7.5) * 0.7); }
       const k = { steer: clamp(err * 2.2, -1, 1), throttle: 0, brake: 0, handbrake: 0 };
       if (want < 0.4) { k.brake = 1; k.handbrake = sp < 1 ? 1 : 0; } else if (sp < want - 0.4) k.throttle = clamp((want - sp) / 4 + 0.35, 0, 1); else if (sp > want + 1.2) k.brake = clamp((sp - want) / 6, 0, 1);
+      // נתקע בפינה או בעמוד: קצת אחורה עם הגה הפוך; מחוץ לתמונה — פשוט ממשיך קדימה על הקו
+      if (back > 0) { back -= dt; k.throttle = 0; k.brake = 0; k.handbrake = 0; k.reverse = 0.8; k.steer = -k.steer; }
       V.setControls(vid, k);
-      stuck = k.throttle > 0 && sp < 0.5 ? stuck + dt : 0; c.stuck = stuck;
+      stuck = k.throttle > 0 && sp < 0.6 ? stuck + dt : Math.max(0, stuck - dt * 2);
+      if (stuck > 2.2) { stuck = 0; if (inView(E, v.x, v.z)) back = 1.3; else { const n = along(pts, L, Math.min(total, c.s + 12)); V.teleport(vid, { x: n.x + Math.cos(n.heading) * c.off, z: n.z + Math.sin(n.heading) * c.off, heading: n.heading }); c.s += 12; } }
     },
     horn(volume = 0.9) { const v = V.get(vid); if (v) sound(E, 'horn', v, volume); },
     dispose() { const v = V.get(vid); if (v && v.driver !== 'player' && E.pos().vid !== vid) V.despawn(vid); },
   };
   return c;
+}
+
+/** רכבי התנועה שמגיעים למכשול שחוסם את הצד s של הכביש ב-q: עוברים לנהג שלנו, עוקפים בחצי הפנוי כשאין מי שבא ממול,
+ *  וממשיכים עד שהם רחוקים או מחוץ לתמונה (גם אחרי שהאירוע נמחק). path — מסלול השחקן; at — כמה מטרים לאורכו */
+export function detour(E, path, at, s, W) {
+  const V = E.api('vehicles'), Tr = E.api('traffic'), pts = s > 0 ? path.slice() : path.slice().reverse(), L = runLengths(pts), S = s > 0 ? at : L[L.length - 1] - at, q = along(pts, L, S), l = new Map(); let last = E.time(), off = false;
+  const fx = Math.sin(q.heading), fz = -Math.cos(q.heading);
+  const loop = addFx({ frame() {
+    const t = E.time(), dt = Math.min(0.1, t - last), me = E.pos(); last = t; if (dt <= 0) return;
+    if (!off) for (const v of cars(E)) { // עדיין של התנועה, בצד החסום, 5–34 מ' לפני המכשול
+      if (l.has(v.id) || !Tr.isAi(v.id) || Math.cos(v.heading - q.heading) < 0.7) continue;
+      const f = (q.x - v.x) * fx + (q.z - v.z) * fz, r = -(v.x - q.x) * fz + (v.z - q.z) * fx; if (f < 5 || f > 34 || r < -0.5 || r > W.hw + 0.5) continue;
+      Tr.release(v.id); V.setDriver(v.id, 'ai'); l.set(v.id, pilot(E, v.id, pts, L, Math.max(0, S - f), r));
+    }
+    for (const [id, c] of l) {
+      const v = V.get(id); if (!v) { l.delete(id); continue; }
+      const left = S - c.s, near = left < 24 && left > -9; let want = 11, to = W.lane;
+      if (near) {
+        to = -W.inner; want = 6;
+        const busy = [...cars(E), { ...me, id: 'me' }].some((o) => { if (o.id === id || o.id === me.vid) return false; const d = -((o.x - q.x) * fx + (o.z - q.z) * fz), r = -(o.x - q.x) * fz + (o.z - q.z) * fx; return r < 0.6 && r > -W.hw && d < 9 && d > -42 && (Math.cos((o.heading || 0) - q.heading) < 0 || (o.id === 'me' && d > -9)); });
+        if (busy && left > 9 && c.off > 0) { to = W.lane; want = left < 15 ? 0 : 4; }
+      }
+      c.drive(dt, want, to, 3);
+      const d = Math.hypot(v.x - me.x, v.z - me.z); if (d > 190 || (d > 60 && !inView(E, v.x, v.z)) || (c.end && !inView(E, v.x, v.z))) { c.dispose(); l.delete(id); }
+    }
+    if (off && !l.size) removeFx(loop);
+  } });
+  return { count: () => l.size, dispose() { off = true; } };
 }
 
 // ---------- הבהוב אורות שרואים גם ביום: שני כתמי אור על הרכב (קריאת ציור אחת, חומר משותף) ----------
@@ -143,7 +180,7 @@ export function flashers(E, vid, back = false) {
 
 // ---------- להקה: הרבה חלקים שזזים, ברשת אחת ובקריאת ציור אחת ----------
 let VC = null;
-const vcMat = () => VC || (VC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }));
+const vcMat = () => VC || (VC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, emissive: 0x0b0b0a }));
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 /** תבנית של חלק: part().add(גאומטריה, צבע, [x,y,z], [rx,ry,rz], [sx,sy,sz], כמה כהה למטה) */
 export function part() {
@@ -167,9 +204,10 @@ export const G = {
   cyl: (a, b, h, n = 7) => new THREE.CylinderGeometry(a, b, h, n),
   cone: (r, h, n = 6) => new THREE.ConeGeometry(r, h, n),
   box: (w, h, d) => new THREE.BoxGeometry(w, h, d),
+  tri: (r) => new THREE.CylinderGeometry(r, r, 0.05, 3).rotateX(Math.PI / 2).rotateZ(Math.PI), // משולש אזהרה, פונה אל +z
 };
-/** list: תבניות, אחת לכל חלק. set(i, x,y,z, rx,ry,rz, sx,sy?,sz?) במטרים יחסית ל-at · commit() — פעם בפריים. blobs — כמה כתמי צל על הקרקע */
-export function flock(E, name, at, list, blobs = 0) {
+/** lit — מאיר מעצמו (בלוני לד בערב). list: תבניות, אחת לכל חלק. set(i, x,y,z, rx,ry,rz, sx,sy?,sz?) במטרים יחסית ל-at · commit() — פעם בפריים. blobs — כמה כתמי צל על הקרקע */
+export function flock(E, name, at, list, blobs = 0, lit = 0) {
   const root = sceneGroup(E, name), y0 = groundY(E, at.x, at.z); root.position.set(at.x, y0, at.z);
   let nv = 0, ni = 0; const off = list.map((T) => { const o = nv; nv += T.p.length / 3; ni += T.i.length; return o; });
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
@@ -177,7 +215,8 @@ export function flock(E, name, at, list, blobs = 0) {
   const g = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage), aN = new THREE.BufferAttribute(N, 3).setUsage(THREE.DynamicDrawUsage), aC = new THREE.BufferAttribute(C, 3);
   g.setAttribute('position', aP); g.setAttribute('normal', aN); g.setAttribute('color', aC); g.setIndex(new THREE.BufferAttribute(I, 1));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 45);
-  const mesh = new THREE.Mesh(g, vcMat()); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh);
+  const mat = lit ? new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(lit) }) : null, mesh = new THREE.Mesh(g, mat || vcMat()); mesh.name = name;
+  mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh);
   // צל מגע רך (render/contact.js): רשת שלא מצוירת, רק המקומות שלה
   let shade = null; if (blobs) { shade = new THREE.InstancedMesh(g, vcMat(), blobs); shade.count = 0; new THREE.Group().add(shade); PED_CROWDS.add(shade); }
   return {
@@ -195,7 +234,7 @@ export function flock(E, name, at, list, blobs = 0) {
     hide(j) { P.fill(0, off[j] * 3, off[j] * 3 + list[j].p.length); },
     blob(j, x, y, z, k) { if (shade && j < blobs) { shade.setMatrixAt(j, _m.compose(_p.set(at.x + x, y0 + y, at.z + z), _q.identity(), _s.setScalar(k))); if (shade.count <= j) shade.count = j + 1; } },
     commit() { aP.needsUpdate = true; aN.needsUpdate = true; },
-    dispose() { if (shade) { PED_CROWDS.delete(shade); shade.dispose(); } root.userData.dispose(); g.dispose(); },
+    dispose() { if (shade) { PED_CROWDS.delete(shade); shade.dispose(); } root.userData.dispose(); g.dispose(); if (mat) mat.dispose(); },
   };
 }
 /** רשת קבועה מתבנית אחת (שלט, עמודים): קריאת ציור אחת */
