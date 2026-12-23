@@ -67,7 +67,7 @@ export function createHelp(U, env) {
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const inCar = !!api('player', 'vehicle');
-    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', nChoices: e.nChoices };
+    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
@@ -257,6 +257,10 @@ export function createHelp(U, env) {
     const code = e.code;
     if (S.screen) {
       if (!e.repeat && (code === 'F1' || code === 'Escape')) closeScreen();
+      // גלילה במקלדת (בחלון נמוך "המשימה עכשיו" ו"איך משחקים" מתחת לקצה)
+      const pb = scr.querySelector('.hs-pb');
+      const dy = { ArrowDown: 90, ArrowUp: -90, PageDown: 420, PageUp: -420, Space: 420, KeyS: 90, KeyW: -90, End: 1e5, Home: -1e5 }[code];
+      if (pb && dy) pb.scrollTop += dy;
       return true; // המשחק עוצר — שום מקש לא מגיע אליו
     }
     if (code === 'F1') { if (!e.repeat) openScreen(); return true; }

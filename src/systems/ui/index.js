@@ -679,7 +679,7 @@ export default function create() {
       const pt = readTokens(root, Object.values(PAL).map((v) => 'ui-map-' + v));
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
-        ctx, tok, pal, rootEl: root, objective: () => st.objective, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
+        ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
         busy: () => busy(), api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
@@ -726,7 +726,7 @@ export default function create() {
       phone = createPhone(U);
       menus = createMenus(U);
       help = createHelp(U, () => ({
-        mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, open: isOpen(), choice: menus.choiceOpen,
+        mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
         nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, hud: st.hudMode,

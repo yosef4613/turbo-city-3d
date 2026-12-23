@@ -196,7 +196,7 @@ export function createHouse8(env) {
     if (cur >= MAX_LEVEL) return { ok: false, reason: 'כבר ברמה הגבוהה ביותר', price: 0, next: null };
     const next = cur + 1, price = priceOf(next);
     const money = call('economy', 'money');
-    if (Number.isFinite(money) && money < price) return { ok: false, reason: 'חסר ' + (price - money).toLocaleString('he-IL') + ' ₪', price, next };
+    if (Number.isFinite(money) && money < price) return { ok: false, reason: 'חסר ₪' + (price - money).toLocaleString('he-IL'), price, next };
     return { ok: true, reason: null, price, next };
   }
   function buy(kind) {

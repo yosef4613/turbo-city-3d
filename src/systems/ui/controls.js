@@ -126,7 +126,7 @@ export function settingsSections(U) {
     h('h3', { text: 'מקשים' }), h('p', { text: 'המקשים לפי המיקום במקלדת — עובדים גם כשהמקלדת בעברית. F1 — כל המקשים וההוראות, בכל רגע במשחק.' }),
     ...KEY_GROUPS.flatMap(([title, , rows]) => [
       h('h4', { class: 'keys-h', text: title }),
-      h('div', { class: 'keys-grid' }, ...rows.map(([label, a, b]) => h('div', { class: 'row' }, h('div', { class: 'lab', text: label }), keycaps(a, b)))),
+      h('div', { class: 'keys-grid' }, ...rows.map(([label, a, b]) => h('div', { class: 'row', data: { nav: '1' } }, h('div', { class: 'lab', text: label }), keycaps(a, b)))),
     ]),
   ];
   return [

@@ -258,7 +258,7 @@ export function createPhone(U) {
         const p = U.poi(id);
         if (!p) return null;
         const d = Math.hypot(p.x - pose.x, p.z - pose.z);
-        return item('d_' + id, iconEl(icon, 26, tok['tc-gold']), label, p.name + ' · ' + (d >= 1000 ? nf1.format(d / 1000) + ' ק"מ' : Math.round(d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: p.x, z: p.z }, { user: true, label: p.name }); U.toast('GPS: ' + p.name, { kind: 'info', icon: 'nav' }); refresh(); });
+        return item('d_' + id, iconEl(icon, 26, tok['tc-gold']), label, (p.name !== label ? p.name + ' · ' : '') + (d >= 1000 ? nf1.format(d / 1000) + ' ק"מ' : Math.round(d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: p.x, z: p.z }, { user: true, label: p.name }); U.toast('GPS: ' + p.name, { kind: 'info', icon: 'nav' }); refresh(); });
       };
       // (r3-rail) תחנות הרכבת — היעד: הכניסה לתחנה מהמדרכה
       const stations = ((U.map && U.map.railStations) || []).map((st) => ({ ...st, d: Math.hypot(st.gx - pose.x, st.gz - pose.z) })).sort((a, b) => a.d - b.d);

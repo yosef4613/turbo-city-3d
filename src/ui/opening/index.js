@@ -90,6 +90,7 @@ export function attachOpening(U) {
     U.handsUntil = performance.now() + 20000; // השיחה של זאב בדיבורית — הטלפון לא מכסה את יוסף ואת טיפ ההליכה
     if (U.api('core', 'mode') !== 'play') U.api('core', 'setMode', 'play');
     const started = U.api('missions', 'start', 'm01') || U.api('missions', 'start', 'm01', { force: true });
+    film.adoptPickup();
     tutorial.stop(); tutorial.start(); // מסתנכרן עם השלב הנוכחי של משימה 1
     steps.startNew();
     perfRestore();
@@ -188,7 +189,7 @@ export function attachOpening(U) {
   on('core:saved', (e) => slots.onCoreSaved(e));
   on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
-  on('mission:step', (e) => { if (e.id === 'm01' && e.index >= 2) film.releaseStage(); });
+  on('mission:step', (e) => { if (e.id !== 'm01') return; if (e.index >= 1) film.talked(); if (e.index >= 2) { film.adoptPickup(0); film.releaseStage(); } });
   on('mission:completed', (e) => { if (e.id === 'm01') film.releaseStage(); });
   on('mission:failed', (e) => { if (e.id === 'm01') film.releaseStage(); });
 

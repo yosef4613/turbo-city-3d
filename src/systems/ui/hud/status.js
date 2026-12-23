@@ -156,7 +156,7 @@ export function createStatus(U) {
     const key = own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
     if (key === S.listKey) return;
     S.listKey = key;
-    if (!own.length) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך עסקים — קונים באפליקציית העסקים בטלפון' })); return; }
+    if (!own.length) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך עסקים — קונים בטלפון (P), ב"נכסים"' })); return; }
     const rows = own.slice(0, 5).map((b) => {
       const f = clamp(b.till / Math.max(1, b.cap), 0, 1);
       const bar = h('i'); bar.style.transform = 'scaleX(' + f.toFixed(3) + ')';
@@ -168,7 +168,7 @@ export function createStatus(U) {
       );
     });
     if (own.length > 5) rows.push(h('div', { class: 'wl-more', text: 'ועוד ' + (own.length - 5) + '…' }));
-    rows.push(h('div', { class: 'wl-foot', text: 'הפירוט המלא — באפליקציית העסקים' }));
+    rows.push(h('div', { class: 'wl-foot', text: 'הפירוט המלא — בטלפון, ב"נכסים"' }));
     list.replaceChildren(...rows);
   }
   function setExpanded(on) {

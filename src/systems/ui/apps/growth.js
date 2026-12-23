@@ -9,7 +9,7 @@ export default function create(K) {
   const info = () => U.api('growth', 'info');
   const stages = () => U.api('growth', 'stages') || [];
   const onView = () => { const v = K.view(); return K.isOpen() && v && v.app === 'growth'; };
-  const row = (label, value, ok) => h('div', { class: 'gr-row' + (ok === false ? ' bad' : ok ? ' ok' : '') }, h('span', { text: label }), h('b', { text: value }));
+  const row = (label, value, ok) => h('div', { class: 'gr-row' + (ok === false ? ' bad' : ok ? ' ok' : '') }, h('span', { text: label }), h('b', {}, value));
   const css = (el, o) => { Object.assign(el.style, o); return el; };
 
   function bar(label, v, max, color) {
@@ -68,7 +68,7 @@ export default function create(K) {
         row('מחיר', fmtMoney(nx.price), I.money >= nx.price),
         row('נפתח אחרי', nx.afterTitle || nx.after, !reasons.some((r) => r.startsWith('נפתח אחרי'))),
         row('דרגת הצוות', nx.rankName + ` (שלך: ${I.rankName})`, I.rank >= nx.rank),
-        nx.jobs ? row('עבודות צוות', `${I.jobs} / ${nx.jobs}`, I.jobs >= nx.jobs) : null,
+        nx.jobs ? row('עבודות צוות', num(`${I.jobs} / ${nx.jobs}`), I.jobs >= nx.jobs) : null,
         row('תאים אחרי השלב', String(nx.totalBays || '')),
         h('div', { class: 'gr-acts' }, btn(nx.can ? `השקע ${fmtMoney(nx.price)}` : 'עוד לא', () => invest(nx.id), nx.can ? 'primary' : 'ghost', nx.can ? 'garage' : 'lock'))));
     } else if (!nx && I.stage >= 5) out.push(h('div', { class: 'ph-card' }, h('b', { text: 'מטה צוות טורבו — הגדול בעיר. כל הכבוד!' })));
