@@ -491,6 +491,17 @@ async function playSpecial(a, obj, s) {
     if (a.scene || a.intro) { await step(60); return true; }
     await leaveBuilding(); return true;
   }
+  // הדיג עם נחום (m12): מטילים, מחכים למצוף, F, ומגלגלים — במקשים בלבד
+  if (a.type === 'ch3_fishing' && /תפוס דג|יש דג/.test(obj)) {
+    const ph = await ev(() => window.__TC3D.api('fishing').state().phase);
+    if (ph !== mini.fishPh) { mini.fishPh = ph; await shot('fish-' + ph); }
+    if (ph === 'aim') { await kd('action'); await step(50); await ku('action'); await step(10); }
+    else if (ph === 'bite') { await press('action'); }
+    else if (ph === 'fight') { await kd('action'); await step(45); await ku('action'); await step(9); }
+    else if (ph === 'show') { await step(120); await shot('fish-card'); await press('action'); await step(30); }
+    else await step(15);
+    return true;
+  }
   // ---- חידות ----
   if (/^A\/D — בחר מקום/.test(obj)) {
     mini.match = mini.match || { sel: 1, k: 0 };

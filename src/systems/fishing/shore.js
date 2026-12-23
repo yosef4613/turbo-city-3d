@@ -73,7 +73,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   const warm = () => { ensureScene(); return F3.setup(ctx).then(() => (R3.prepare ? R3.prepare(glow) : 0)); };
 
   // ---------- התחלה וסיום ----------
-  function start(spot, { gift = false } = {}) {
+  function start(spot, { gift = false, easy = false } = {}) {
     const p = call('player', 'position');
     if (on || !p) return false;
     root = R3.scene() && R3.scene().getObjectByName('yosef-root');
@@ -81,7 +81,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     on = true; busy('shore');
     const G = gearState();
     S = { spot, phase: 'aim', t: 0, T: 0, base: spot.dir || 0, aim: 0, aimS: 0, charge: 0, dirUp: 1, charging: false, held: true, far: 0, rod: G.rod, bait: null, info: engine.rod(G.rod), level: Number.isFinite(spot.waterY) ? spot.waterY : SEA_Y,
-      x: p.x, y: p.y, z: p.z, hx: 0, hy: 0, hz: 0, edge: 1, biteAt: 0, dip: 0, msg: '', msgT: 0, fight: null, c: null, row: null, k: 0, crank: 0, first: G.total === 0, uiOpen: false, off: 0, reeling: false, jumpT: 0, cam: null, sndT: 0 };
+      x: p.x, y: p.y, z: p.z, hx: 0, hy: 0, hz: 0, edge: 1, biteAt: 0, dip: 0, msg: '', msgT: 0, fight: null, c: null, row: null, k: 0, crank: 0, first: G.total === 0 || easy, uiOpen: false, off: 0, reeling: false, jumpT: 0, cam: null, sndT: 0 };
     ensureScene(); group.visible = true;
     setRod(G.rod); pickBait();
     call('player', 'setControlEnabled', false);

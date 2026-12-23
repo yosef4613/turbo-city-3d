@@ -229,15 +229,16 @@ export default function create() {
     // עמדות
     spots: () => [...spots.values()].map((s) => ({ ...s })), freeAt: freeSpot, addSpot, removeSpot: (id) => spots.delete(id),
     nearest(x, z) { const c = closest(x, z); return c ? { ...c.spot, dist: c.dist } : null; },
-    start(id) {
+    // o.story — דיג של הסיפור הראשי (m12): בלי לבקש רישיון, ונוח כמו הדג הראשון גם למי שכבר דג
+    start(id, o = {}) {
       if (busy || !eng) return false;
       const p = pos(), s = (id && id !== 'free' && spots.get(id)) || (p && here(p));
       if (!s || call('player', 'mode') !== 'foot') return false;
-      if (trialLeft() <= 0) { askLicence(s.id); return false; }
+      if (!o.story && trialLeft() <= 0) { askLicence(s.id); return false; }
       const gift = firstGift();
       if (!G.rod) give(gear.gift.rod);
       busy = 'load';
-      load().then((m) => { if (busy !== 'load') return; busy = null; if (m) m.start(s, { gift }); });
+      load().then((m) => { if (busy !== 'load') return; busy = null; if (m) m.start(s, { gift: gift && !o.story, easy: !!o.story }); });
       return true;
     },
     stop() { if (shore && shore.active()) { shore.stop(); return true; } busy = null; return false; },

@@ -132,6 +132,19 @@ function hlsScrubPlugin() {
   };
 }
 
+// קובצי המשימות שנכנסים ל-story-base: הקבצים האלה וכל קובץ משימות שהם מייבאים, עד הסוף
+const STORY_DIR = path.resolve(import.meta.dirname, 'src/systems/missions');
+const STORY_BASE = (function storyBase(roots) {
+  const out = new Set(), todo = roots.map((f) => path.join(STORY_DIR, f));
+  while (todo.length) {
+    const f = todo.pop();
+    if (out.has(f) || !fs.existsSync(f)) continue;
+    out.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n;]*?(?:from\s*)?['"](\.[^'"]+)['"]/g)) { const q = path.resolve(path.dirname(f), m[1]); if (q.startsWith(STORY_DIR)) todo.push(q); }
+  }
+  return out;
+})(['actions/kit.js', 'actions/ch4_wreck.js', 'actions/ch3_places.js', 'actions/ch2_legend.js']);
+
 export default defineConfig({
   base: './',
   publicDir: false,
@@ -202,7 +215,10 @@ export default defineConfig({
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
-            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
+            // הבסיס של המשימות (ערכות, חפצים, ספינות) — בקובץ משלו: עם הדרך וסיפורי הצד הכול יחד עבר 1.3 מ"ב. הקבוצה סגורה
+            // (storyBase): קובץ בתוכה לא מייבא קובץ משימות שמחוץ לה, ולכן אין מעגל בין שני הקבצים (מעגל כזה כבר הפיל את הטעינה)
+            { name: 'story-base', test: (id) => STORY_BASE.has(path.normalize(String(id).split('?')[0])), priority: 7, maxSize: 2_400_000 },
+            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 3_600_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
             // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
             { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
