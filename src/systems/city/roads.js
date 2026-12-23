@@ -5,7 +5,7 @@ import { BAY_L, BAY_W, PARK_END, PARK_IN, STOP_GAP, busStops, parkSide } from '.
 import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
-import { isWater as terrainWater } from '../../shared/terrain.js';
+import { farFromWater, isWater as terrainWater } from '../../shared/terrain.js';
 import { TB } from '../../shared/bigbridges.js';
 import { drain } from '../../shared/slice.js';
 import { hypot2 } from '../../shared/hypot.js';
@@ -658,10 +658,19 @@ export function* buildRoadsSteps(net, env) {
   for (const q of E) q._wg = null; // לא מחזיקים את בוני האריחים (עשרות מ"ב) אחרי הבנייה
   // (r4-gfx-streets) משולשי המדרכה ליד עצים ומעברי חצייה נשמרים (WK) — לגומות ולהנמכות (street/marks.js)
   ctx.WK = net.WK = new FootGrid(8);
-  const want = new Set(), key = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4);
-  for (const t of env.trees || []) want.add(key(t[0], t[1]));
-  if (env.trees) for (const x of ctx.xmarks) if (x.ped) for (const s of [-1, 1]) for (const o of [0, 1.5, 3, 4.5]) for (const k of [-1.5, 0, 1.5]) want.add(key(x.ped.x - x.ped.tz * (x.ped.hw + o) * s + x.ped.tx * k, x.ped.z + x.ped.tx * (x.ped.hw + o) * s + x.ped.tz * k));
-  ctx.need = (x0, x1, z0, z1) => { if (!want.size) return false; for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) if (want.has(i * 100003 + j)) return true; return false; };
+  const want = [], add = (x, z) => want.push(Math.floor(x / 4), Math.floor(z / 4));
+  for (const t of env.trees || []) add(t[0], t[1]);
+  if (env.trees) for (const x of ctx.xmarks) if (x.ped) for (const s of [-1, 1]) for (const o of [0, 1.5, 3, 4.5]) for (const k of [-1.5, 0, 1.5]) add(x.ped.x - x.ped.tz * (x.ped.hw + o) * s + x.ped.tx * k, x.ped.z + x.ped.tx * (x.ped.hw + o) * s + x.ped.tz * k);
+  // התאים המבוקשים (4 מ') — מפת סיביות במלבן שמכיל את כולם
+  let wi0 = Infinity, wj0 = Infinity, wi1 = -Infinity, wj1 = -Infinity;
+  for (let k = 0; k < want.length; k += 2) { wi0 = Math.min(wi0, want[k]); wi1 = Math.max(wi1, want[k]); wj0 = Math.min(wj0, want[k + 1]); wj1 = Math.max(wj1, want[k + 1]); }
+  const wW = wj1 - wj0 + 1, bits = new Uint8Array(want.length ? (wi1 - wi0 + 1) * wW : 0);
+  for (let k = 0; k < want.length; k += 2) bits[(want[k] - wi0) * wW + want[k + 1] - wj0] = 1;
+  ctx.need = (x0, x1, z0, z1) => {
+    const i1 = Math.min(wi1, Math.floor(x1 / 4)), j0 = Math.max(wj0, Math.floor(z0 / 4)), j1 = Math.min(wj1, Math.floor(z1 / 4));
+    for (let i = Math.max(wi0, Math.floor(x0 / 4)); i <= i1; i++) for (let j = j0; j <= j1; j++) if (bits[(i - wi0) * wW + j - wj0]) return true;
+    return false;
+  };
   // מדרכה שמרחפת מעל גדה או מדרון (גם בפינות הצמתים): סיפון בגובה המצויר — אחרת הולכים בתוכה ושוקעים
   if (env.addDeck) for (const w of ctx.walks) {
     const { I0, I1, O0, O1 } = w;
@@ -741,6 +750,7 @@ function bankRails(q, g, env, ctx, poiPts) {
   const steel = col('#A9B0B5'), postC = col('#8E9499'), par = [K.PLAIN, 0, 3, 0];
   for (const sd of [-1, 1]) {
     const pts = S.map((p) => {
+      if (farFromWater(p.x, p.z, e0 + BANK_MAX + 1)) return null; // רוב העיר: אין מים בטווח — בלי לבדוק מטר אחר מטר
       const rx = -p.tz * sd, rz = p.tx * sd; // החוצה מהכביש, בצד sd
       let hit = -1;
       for (let d = e0 + 0.5; d <= e0 + BANK_MAX; d += 1) if (terrainWater(p.x + rx * d, p.z + rz * d)) { hit = d; break; }
@@ -783,11 +793,19 @@ const FT = 13; // לכל משולש: ax az bx bz cx cz · ay by cy · minX maxX 
 class FootGrid {
   constructor(cell) {
     this.c = cell; this.n = 0;
-    this.m = new Map();                    // תא → הראש של רשימת המשולשים שלו (ב-next/item)
+    // תא → הראש של רשימת המשולשים שלו (ב-next/item), ועוד 1 (0 — תא ריק). מערך צפוף על כל העולם (‎-1000..5000 מ'); מחוץ לו — במפה
+    this.org = Math.floor(-1000 / cell); this.w = Math.ceil(6000 / cell); this.head = new Int32Array(this.w * this.w); this.m = new Map();
     this.d = new Float64Array(FT * 256);
     this.own = []; this.ring = new Uint8Array(256);
-    // רשימות התאים: item[e] — משולש, next[e] — הבא באותו תא (‎-1 — סוף); הזנב נשמר עד seal
-    this.item = new Int32Array(1024); this.next = new Int32Array(1024); this.ne = 0; this.tail = new Map();
+    // רשימות התאים: item[e] — משולש, next[e] — הבא באותו תא (‎-1 — סוף), last[ראש] — סוף הרשימה (להוספה)
+    this.item = new Int32Array(1024); this.next = new Int32Array(1024); this.last = new Int32Array(1024); this.ne = 0;
+  }
+  // הראש של תא (i, j), או ‎-1
+  first(i, j) {
+    const a = i - this.org, b = j - this.org, w = this.w;
+    if (a >= 0 && b >= 0 && a < w && b < w) return this.head[a * w + b] - 1;
+    const h = this.m.get(i * 100003 + j);
+    return h === undefined ? -1 : h;
   }
   add(a, b, c, own, ring = false) {
     // a,b,c = [x,y,z]; שומרים נגד כיוון השעון במישור x-z (שטח חיובי)
@@ -809,21 +827,23 @@ class FootGrid {
     const c0 = this.c;
     for (let i = Math.floor(minX / c0); i <= Math.floor(maxX / c0); i++)
       for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
-        const k = i * 100003 + j, e = this.ne++;
-        if (e >= this.item.length) {
-          const a1 = new Int32Array(e * 2); a1.set(this.item); this.item = a1;
-          const a2 = new Int32Array(e * 2); a2.set(this.next); this.next = a2;
+        const e = this.ne++;
+        if (e >= this.item.length || e >= this.last.length) {
+          const big = (a) => { const b = new Int32Array(e * 2); b.set(a); return b; };
+          this.item = big(this.item); this.next = big(this.next); this.last = big(this.last);
         }
         this.item[e] = t; this.next[e] = -1;
-        const last = this.tail.get(k);
-        if (last === undefined) this.m.set(k, e); else this.next[last] = e;
-        this.tail.set(k, e);
+        const h = this.first(i, j);
+        if (h >= 0) { this.next[this.last[h]] = e; this.last[h] = e; continue; }
+        const a = i - this.org, b = j - this.org, w = this.w;
+        if (a >= 0 && b >= 0 && a < w && b < w) this.head[a * w + b] = e + 1; else this.m.set(i * 100003 + j, e);
+        this.last[e] = e;
       }
   }
-  // סוף הבנייה: חותכים את המערכים לגודל. אפשר להוסיף גם אחר כך (הזנבות נשמרים — מפה של מספרים שלמים)
+  // סוף הבנייה: חותכים את המערכים לגודל. אפשר להוסיף גם אחר כך (סופי הרשימות נשמרים)
   seal() {
     this.d = this.d.slice(0, Math.max(1, this.n) * FT); this.ring = this.ring.slice(0, Math.max(1, this.n));
-    this.item = this.item.slice(0, Math.max(1, this.ne)); this.next = this.next.slice(0, Math.max(1, this.ne)); this.qs = null;
+    this.item = this.item.slice(0, Math.max(1, this.ne)); this.next = this.next.slice(0, Math.max(1, this.ne)); this.last = this.last.slice(0, Math.max(1, this.ne)); this.qs = null;
     return this;
   }
   view(t) {
@@ -831,27 +851,36 @@ class FootGrid {
     return { p: [[d[o], d[o + 1]], [d[o + 2], d[o + 3]], [d[o + 4], d[o + 5]]], y: [d[o + 6], d[o + 7], d[o + 8]],
       ym: (d[o + 6] + d[o + 7] + d[o + 8]) / 3, own: this.own[t], ring: this.ring[t] === 1, minX: d[o + 9], maxX: d[o + 10], minZ: d[o + 11], maxZ: d[o + 12] };
   }
-  query(minX, maxX, minZ, maxZ) {
+  apart(o, minX, maxX, minZ, maxZ) {
+    const d = this.d;
+    for (let s = 0; s < 6; s += 2) {
+      const n = s === 4 ? 0 : s + 2, ax = d[o + s], az = d[o + s + 1], ex = d[o + n] - ax, ez = d[o + n + 1] - az;
+      if (ex * ((ex > 0 ? maxZ : minZ) - az) - ez * ((ez > 0 ? minX : maxX) - ax) < 0) return true; // הפינה הכי "פנימית" של המלבן בחוץ
+    }
+    return false;
+  }
+  query(minX, maxX, minZ, maxZ, yb = null) {
     // (r4-load) חותמת במקום Set: כל משולש פעם אחת, אותו סדר — פי כמה מהר בבנייה
     const c0 = this.c, out = [], d = this.d;
     if (!this.qs || this.qs.length < this.ring.length) { this.qs = new Int32Array(this.ring.length); this.qn = 0; }
     const qs = this.qs, qn = ++this.qn;
     for (let i = Math.floor(minX / c0); i <= Math.floor(maxX / c0); i++)
       for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
-        const h = this.m.get(i * 100003 + j);
-        if (h === undefined) continue;
-        for (let e = h; e >= 0; e = this.next[e]) {
+        for (let e = this.first(i, j); e >= 0; e = this.next[e]) {
           const t = this.item[e], o = t * FT;
           if (!(d[o + 10] >= minX && d[o + 9] <= maxX && d[o + 12] >= minZ && d[o + 11] <= maxZ) || qs[t] === qn) continue;
-          qs[t] = qn; out.push(this.view(t));
+          qs[t] = qn;
+          // yb — רק משולשים בגובה הזה (עד 1.5 מ') שבאמת יכולים לגעת במלבן: כולו מעבר לאחת הצלעות — אין חפיפה
+          if (yb !== null && (Math.abs((d[o + 6] + d[o + 7] + d[o + 8]) / 3 - yb) > 1.5 || this.apart(o, minX, maxX, minZ, maxZ))) continue;
+          out.push(this.view(t));
         }
       }
     return out;
   }
   // הגובה של משטח הכביש בנקודה (null — לא על כביש)
   yAt(x, z, yNear, eps = 0) {
-    const h = this.m.get(Math.floor(x / this.c) * 100003 + Math.floor(z / this.c));
-    if (h === undefined) return null;
+    const h = this.first(Math.floor(x / this.c), Math.floor(z / this.c));
+    if (h < 0) return null;
     const d = this.d, item = this.item, next = this.next, any = yNear == null, yn = any ? 0 : +yNear;
     let best = 0, found = false;
     for (let e = h; e >= 0; e = next[e]) {
@@ -969,8 +998,7 @@ function emitWalk(w, ctx) {
   const convex = (c0 > 1e-6 && c1 > 1e-6 && c2 > 1e-6 && c3 > 1e-6) || (c0 < -1e-6 && c1 < -1e-6 && c2 < -1e-6 && c3 < -1e-6);
   let pieces = convex ? [quad] : [[w.I0, w.I1, w.O1], [w.I0, w.O1, w.O0]].filter((t) => polyArea(t) > 1e-4);
   const cut = [];
-  for (const t of ctx.FP.query(minX, maxX, minZ, maxZ)) {
-    if (Math.abs(t.ym - yb) > 1.5) continue;            // מעבר בגובה אחר (גשר)
+  for (const t of ctx.FP.query(minX, maxX, minZ, maxZ, yb)) { // yb — בלי מעבר בגובה אחר (גשר)
     if (t.ring && t.own === w.ring) continue;            // הטבעת של אותה כיכר (האספלט שלה נכנס מעט מתחת לפינות)
     if (pieces.some((p) => interArea(p, t.p) > 0.02)) cut.push(t);
   }

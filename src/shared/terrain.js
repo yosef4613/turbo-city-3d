@@ -368,6 +368,8 @@ export function inRiver(x, z) {
 }
 // מים: ים או נהר
 export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
+// בטוח שאין מים (isWater) ברדיוס r (עד 250 מ') סביב הנקודה: לא בים, וקו החוף והנהר רחוקים יותר. false — אולי יש
+export function farFromWater(x, z, r) { return !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
 export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
 
