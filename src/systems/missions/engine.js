@@ -11,7 +11,7 @@ import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
-import { sayHow } from './travel.js';
+import { createSayAt, sayHow } from './travel.js';
 import { createSide } from './side.js';
 import { createCrew } from './crew_chatter.js';
 import { missionBrief } from './brief.js';
@@ -68,7 +68,8 @@ export function createEngine(ctx, story, acts) {
   let markerIds = new Set();
 
   // hold — שיחה פנים אל פנים פעילה: השורה הבאה בתור מחכה לסוף השיחה, ולא נכנסת בין השורות שלה (r3-voice)
-  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv, dur: (id) => (acts.voiceDur || {})[id], vid: () => (pos || readPos()).vid });
+  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv, dur: (id) => (acts.voiceDur || {})[id], vid: () => (pos || readPos()).vid,
+    recorded: acts.voiceIndex ? (id) => !!acts.voiceIndex[id] : null }); // שורת סיפור בלי הקלטה — כתובית, בלי קול ממוחשב
 
   // ---------- סביבה: מקומות, רשת כבישים ----------
   function env() {
@@ -355,20 +356,30 @@ export function createEngine(ctx, story, acts) {
   function say(m, g, onDone) {
     const group = asGroup(g);
     if (!group) { if (onDone) onDone(); return; }
-    const how = m && M === m ? sayHow(m.step, g) : null; // 'travel' — שורות נסיעה, 'event' — onMid / onDamage… (travel.js)
-    if (how === 'travel') comms.playTravel(group, { ...travelOf(m), owner: m.id, onDone, resume: g.resume });
-    else comms.play(group, { owner: m ? m.id : '', onDone, urgent: how === 'event' });
+    const how = m && M === m ? sayHow(m.step || m.def.steps[0], g, m.def.intro) : null; // 'travel' — שורות נסיעה, 'event' — onMid / onDamage… (travel.js)
+    const noRing = !!(m && m.answered && g === m.def.intro); // ענו לצלצול של flow.js — לא מצלצלים שוב
+    if (how === 'travel') comms.playTravel(group, { ...travelOf(m), owner: m.id, onDone, resume: g.resume, noRing });
+    else comms.play(group, { owner: m ? m.id : '', onDone, urgent: how === 'event', noRing });
   }
   // כמה נשאר עד היעד של השלב (קו אווירי × 1.3) ובאיזו מהירות נוסעים — לפיזור שורות הנסיעה
   function travelOf(m) {
-    const s = m.step, H = HANDLERS[s.type] || HANDLERS.drive_to;
+    const s = m.step || m.def.steps[0], H = HANDLERS[s.type] || HANDLERS.drive_to; // בלי שלב — הפתיח, בדרך לשלב הראשון
     return {
+      leg: s.id + (m.st && m.st.phase === 'drop' ? ':drop' : ''), // אחרי האיסוף — קטע דרך חדש
       foot: !!s.onFoot, cruise: s.onFoot ? 3.5 : 14, speed: () => (pos ? pos.speed : 0),
       remaining: () => {
         const tg = M === m && m.step === s && pos && H.target ? H.target(m, s, m.st, E) : null;
         return tg ? Math.max(0, Math.hypot(tg.x - pos.x, tg.z - pos.z) - (tg.radius || 0)) * 1.3 : null;
       },
     };
+  }
+  // sayAt בכל שלב נסיעה (ל-follow יש משלו ב-steps.js): שורות לפי מקום או לפי ההתקדמות בדרך
+  function sayAtTick(s) {
+    const st = M.st;
+    if (s.type === 'deliver' && st.phase === 'pickup') return;
+    if (!st._sayAt) { st._sayAt = createSayAt(s.sayAt, (x) => place(x, s.type === 'boat_to' ? 'water' : 'road')); st._rem = travelOf(M).remaining; }
+    const g = st._sayAt.tick(pos, s.type === 'chase' && st.mode !== 'escape' ? null : st._rem());
+    if (g) comms.play(asGroup(g), { owner: M.id, urgent: true });
   }
   function runActions(list, owner) {
     for (const a of list || []) {
@@ -416,6 +427,8 @@ export function createEngine(ctx, story, acts) {
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
     emit: (type, e) => ctx.emit(type, e),
     busy: (m) => comms.busy(m.id),
+    react: (m, line, o) => comms.react(line, { owner: m ? m.id : '', ...o }), // תגובה קצרה בין שורות הנסיעה (מכה, צופר)
+    travelSay: (m, g) => say(m, g), // שורות נסיעה מקוד של פרק: מתפזרות לפי המרחק כמו say של השלב
     input: ctx.input,
     hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
     speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
@@ -742,7 +755,7 @@ export function createEngine(ctx, story, acts) {
     const from = opts.from ?? resume[def.id] ?? 0;
     delete resume[def.id];
     retry = null;
-    M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false };
+    M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
     if (def.start.weather) weather(def.start.weather);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
@@ -1392,6 +1405,7 @@ export function createEngine(ctx, story, acts) {
       return;
     }
     if (M.st._pendSay) { M.st._pendSay = false; say(M, s.say); }
+    if (s.sayAt && s.type !== 'follow') sayAtTick(s);
     if (s.timeLimit && s.type !== 'deliver') {
       if (!M.st._half && M.stepT >= s.timeLimit / 2) { M.st._half = true; if (s.onHalfTime) say(M, s.onHalfTime); }
       if (M.stepT > s.timeLimit) return finish(false, 'time');

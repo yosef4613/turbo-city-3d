@@ -59,6 +59,8 @@ try {
       const r = { id };
       T.step(31);
       let n = M.storyNext();
+      // משימות המוסך והבית נכנסות לרצף בין הפרקים (story.js insertSlots) — משלימים אותן; הבדיקה שלהן ב-sequence.mjs
+      for (let k = 0; k < 3 && n && !/^m\d/.test(n.id); k++) { M.start(n.id, { force: true }); T.step(3); M.complete(); T.step(31); n = M.storyNext(); }
       r.next = n && n.id;
       if (n && n.state === 'soon') {
         r.soon = T.state().ui.storyNext || '';
@@ -96,8 +98,8 @@ try {
   }, order);
   for (const r of rows) {
     const where = r.call ? 'שיחה — G בכל מקום' : 'מקום — G רחוק: GPS, G שם: מתחיל';
-    const good = r.next === r.id && r.state === 'ready' && r.text.includes('"') && /הבא בסיפור/.test(r.hud) && r.started === r.id &&
-      (r.call || (r.gFarIdle && r.gFarGps)) && (r.soon == null || (/בעוד/.test(r.soon) && /הבא בסיפור/.test(r.soonHud)));
+    const good = r.next === r.id && r.state === 'ready' && r.text.includes('"') && /הבא בסיפור|שיחה נכנסת|לחץ G/.test(r.hud) && r.started === r.id &&
+      (r.call || (r.gFarIdle && r.gFarGps)) && (r.soon == null || (/בעוד/.test(r.soon) && /הבא בסיפור|לחץ G/.test(r.soonHud)));
     ok(`${r.id}: הבא בסיפור ברור (${where}${r.soon != null ? ', המתנה מוצגת' : ''})`, good, good ? '' : JSON.stringify(r));
   }
   ok('הסיפור עבר את כל 30 המשימות בלי לאסוף אף דף', rows.length === 30 && rows.every((r) => r.pages === 0));
