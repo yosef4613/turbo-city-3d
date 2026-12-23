@@ -504,7 +504,7 @@ const LISTEN = COVERS[2];
 const dock_listen = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
-    yoniAway(E, true);
+    yoniAway(E, true); try { E.api('npc').despawn('yoni'); } catch { /* */ } // בחיתוך של תחילת הסצנה: מי שעוד הולך משם לא קופא מאחורי יוסף
     const S = st.S = ensure17(E, M), N = REAL.npcOf(E), y = S.y; st.phase = 'talk'; S.jump = 0; S.cat.visible = true; S.cat.position.set(...CAT0); S.cat.rotation.set(0, 1.2, 0); S.can.position.set(...CAN0); S.can.rotation.set(0, 0, 0);
     lockPlayer(E, true); E.api('player').teleport(LISTEN.x, LISTEN.z, headingOf(G1.x - LISTEN.x, G1.z - LISTEN.z)); REAL.setPose(E, 'inspect');
     const g = () => (N && N.get('gideon')) || { x: G1.x, z: G1.z - 4, heading: 0 };

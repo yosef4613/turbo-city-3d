@@ -32,7 +32,9 @@ const TO = (p) => ({ t: (p.x - P0.x) * U.x + (p.z - P0.z) * U.z, o: (p.x - P0.x)
 // השערים רחוקים מהעמודים של הקניון עצמו: עמוד ב-t 19–21 (o 8.5–11), ומגדל המעלית ב-t 135–140 (o 2.5–7.5). קודם העמוד עמד
 // ממש בפתח המערבי והמגדל צמוד למזרחי, ומי שנסע אל הסמן נתקע בהם ונתפס
 const T0 = 27, T1 = 123, WIDTH = 11.5, MID = 6.4;
-const GATE = (k) => (k < 0 ? AT(T0 - 3, 4.6) : AT(T1 + 3, 9)); // הנקודה שלפני כל שער, בצד הפנוי
+// הקיר שבצד הכביש מתחיל 14 מ' אחרי כל שער: מי שבא מהכביש שמדרום (לשם מוביל ה-GPS) נכנס באלכסון, ולא צריך פנייה של 90 מעלות מול הקניון
+const OPEN = 14, walled = (t) => t > T0 + OPEN && t < T1 - OPEN;
+const GATE = (k) => (k < 0 ? AT(T0 + 8, 7) : AT(T1 - 8, 7)); // כבר בתוך החניון, מול הפתח
 const FAR = (k) => (k < 0 ? AT(T1 + 5, MID) : AT(T0 - 5, 4.6)); // היציאה שממול
 const ROT = Math.atan2(-U.z, U.x); // סיבוב קופסה שהאורך שלה ב-X
 
@@ -47,9 +49,11 @@ function buildParking(E) {
     along(t, MID, w + 0.05, 0.05, WIDTH - 1.2, '#4a4d52', 0.02, 0); // אספלט
     along(t, MID, w / 2, 0.02, 0.14, '#e8e2c8', 0.075, 0); // קו אמצע מקווקו
     // הקיר שבצד הכביש — זה מה שמנתק את קשר העין
-    along(t, WIDTH + 0.3, w + 0.02, 3.1, 0.34, '#c9bca2', 0);
-    along(t, WIDTH + 0.3, w + 0.04, 0.5, 0.4, '#1d5c8a', 1.15, 0);
-    along(t, WIDTH + 0.3, w + 0.04, 0.18, 0.46, '#8d8576', 3.1, 0);
+    if (walled(t)) {
+      along(t, WIDTH + 0.3, w + 0.02, 3.1, 0.34, '#c9bca2', 0);
+      along(t, WIDTH + 0.3, w + 0.04, 0.5, 0.4, '#1d5c8a', 1.15, 0);
+      along(t, WIDTH + 0.3, w + 0.04, 0.18, 0.46, '#8d8576', 3.1, 0);
+    }
     // הגג: לוחות עם חריצי אור
     for (const dt of [-1.6, 1.4]) along(t + dt, MID - 0.2, 2.2, 0.16, WIDTH + 1.4, '#e7e1d4', 4.15, 0);
     along(t - w / 2, MID - 0.2, 0.28, 0.3, WIDTH + 1.4, '#7c6a52', 3.9, 0);
@@ -88,6 +92,7 @@ function buildParking(E) {
   st.root.add(sm);
   // התנגשות: הקיר שבצד הכביש, והעמודים
   for (let t = T0; t < T1; t += 3) {
+    if (!walled(t) || !walled(t + 3)) continue;
     const a = AT(t, WIDTH + 0.3), b = AT(Math.min(T1, t + 3), WIDTH + 0.3), y = gy(a);
     st.solid({ minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minZ: Math.min(a.z, b.z) - 0.2, maxZ: Math.max(a.z, b.z) + 0.2, y0: y, y1: y + 3.3 });
   }
@@ -185,7 +190,7 @@ const mall_escape = {
     else if (st.from) {
       st.lastIn = (st.lastIn || 0) + dt;
       // יצאו בצד השני — זהו
-      if ((st.from < 0 && q.t >= T1) || (st.from > 0 && q.t <= T0)) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
+      if ((st.from < 0 && q.t >= T1 - OPEN) || (st.from > 0 && q.t <= T0 + OPEN)) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
       if (st.lastIn > 1.5) st.from = 0;
     }
     // ליד שער (6 מ' לפניו): מראים את היציאה שממול; התרחקו ממנו — שוב השער הקרוב

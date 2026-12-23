@@ -740,6 +740,8 @@ async function playStep(id) {
     return true;
   }
 
+  // בתוך החניון של הקניון: ישר לאורכו אל היציאה שממול (הכבישים לא עוברים בו)
+  if (tg && s.vid && a.type === 'mall_escape' && /סע פנימה/.test(obj)) { await driveTo(tg, { pts: [[s.p.x, s.p.z], [(s.p.x + tg.x) / 2, (s.p.z + tg.z) / 2], [tg.x, tg.z]], speed: 17, race: true, max: 120 }); return true; }
   if (a.type === 'chase' && !tg) {
     // בריחה בלי יעד: נוסעים רחוק ומהר
     if (!s.vid) { const car = await ev((p) => window.__TC3D.api('vehicles').nearest(p.x, p.z, 80, (o) => o.driver !== 'ai'), s.p); if (car) await enterVehicle(car); else await step(120); return true; }
