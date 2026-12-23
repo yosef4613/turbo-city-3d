@@ -4,7 +4,7 @@
 import { createPortSim } from '../../src/systems/port/sim.js';
 let fails = 0;
 const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fails++; };
-for (const seed0 of [5, 77, 4242]) {
+for (const seed0 of [5, 77, 4242, 31337, 9]) {
   let seed = seed0;
   const rng = { next: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } };
   const sim = createPortSim({ rng, groundAt: () => 2.7, rail: { x: 1310, z: 3070, y: 3.27 }, crossClear: () => Math.floor(sim ? sim.S.t / 9 : 0) % 3 !== 0 });
