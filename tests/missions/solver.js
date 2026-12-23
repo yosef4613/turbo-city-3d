@@ -182,6 +182,10 @@ window.__solveMission = function solveMission(id, opts) {
         if (/^[EF] — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
         break;
+      case 'scene':
+        // במה: הולכים/נוסעים למטרה; "F — החזק" — בלי מקש פיזי ההחזקה מתקדמת לבד; צילומים ושיחות — רק ממתינים (לא "תקיעה")
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(20); } else if (tg) { tp(tg); T.step(8); } else { M.trigger('interact'); T.step(20); same = Math.max(0, same - 0.6); }
+        break;
       default:
         if (tg) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
