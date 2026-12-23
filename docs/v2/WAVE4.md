@@ -86,3 +86,17 @@
 | 59 | session_01LQv4znSqSpTta4njffU42D |
 | 60 | session_01LQv4zpmnXXujeZ9AQ5dXw2 |
 | 61 | session_01LQv4zrfJ9cB11h3WbSeyDj |
+| 62 | session_01LQv4zrbetA3gndMJxACL5i |
+| 63 | session_01LQv4zrpDgVGybaYyfA4ezA |
+| 64 | session_01LQv4zqN1KA19R42aeUytno |
+| 65 | session_01LQv4zpX7UbBAr5ArT3VxTq |
+| 66 | session_01LQv4zoHGkxVfJG9ZCsdKAb |
+| 67 | session_01LQv4zoWdRWAUBRLUW6EReB |
+| 68 | session_01LQv4zoiiT3rpDbQhEcbh3b |
+| 69 | session_01LQv4zofPXEhjmaYwmzigH9 |
+| 70 | session_01LQv4zoE5m7V5MBsGo78p2Z |
+| 71 | session_01LQv4zqpSns9FPyUuGEndZf |
+| 72 | session_01LQv4znBg88HTRnYE7FgGgo |
+| 73 | session_01LQv4zqCZnuAN6xiHzjGa4B |
+
+70–73 ממתינות לתור: יש תקרה למספר הצ'אטים שרצים יחד. המתאם מפעיל אותן כשמתפנה מקום.
