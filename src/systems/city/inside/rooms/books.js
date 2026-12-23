@@ -3,6 +3,7 @@
 import { strip } from './food_parts.js';
 import { lamp } from './shapes_r5.js';
 import { stack, globe, spinner, fill, plaque, brand } from './shapes_food.js';
+import { notebook } from './shapes_stock.js';
 
 export default {
   id: 'books', W: 9.5, D: 9.5, H: 3.7,
@@ -27,7 +28,7 @@ export default {
       const x = o.city ? 0.95 : 0.3; for (const s of [-1, 1]) { geo.rod([x + s * 0.24, 0.05, -1.02], [x + s * 0.21, 2.5, -0.46], 0.03, '#a8683a', S.wood, { seg: 4 }); geo.ball(x + s * 0.24, 0.05, -1.02, 0.05, brass, S.metal, { seg: 5, rings: 3 }); } for (let k = 1; k < 8; k++) geo.box(x - 0.22, k * 0.31 - 0.016, -1.02 + k * 0.0708 - 0.035, x + 0.22, k * 0.31 + 0.016, -1.02 + k * 0.0708 + 0.035, '#c08248', S.wood); K.solid(x - 0.26, -1.06, x + 0.26, -0.4, 0.6);
     });
     // ---- הדלפק: ערימות ספרים ומנורת קריאה ירוקה
-    K.at(w - 2.5, D - 1.95, 0, () => { K.counter(2.5, { c: wood, top: '#3a2416', topK: S.wood, accent: brass, till: 0.55, wx: 0 }); for (const s of [-0.6, 0.6]) geo.box(s - 0.5, 0.36, -0.362, s + 0.5, 0.92, -0.35, '#7f5230', S.wood, { skip: 'k' }); lamp(K, -0.92, 1.07, 0.02, 1.15, '#2a5a44', '#ffe6ae'); K.light(-0.92, -0.2, 0.9, 0.4, [1, 0.8, 0.5]); stack(K, -0.45, 1.07, -0.05, 4, { k: 2 }); stack(K, 1.05, 1.07, 0.0, 3); });
+    K.at(w - 2.5, D - 1.95, 0, () => { K.counter(2.5, { c: wood, top: '#3a2416', topK: S.wood, accent: brass, till: 0.55, wx: 0 }); for (const s of [-0.6, 0.6]) geo.box(s - 0.5, 0.36, -0.362, s + 0.5, 0.92, -0.35, '#7f5230', S.wood, { skip: 'k' }); lamp(K, -0.92, 1.07, 0.02, 1.15, '#2a5a44', '#ffe6ae'); K.light(-0.92, -0.2, 0.9, 0.4, [1, 0.8, 0.5]); stack(K, -0.45, 1.07, -0.05, 4, { k: 2 }); stack(K, 1.05, 1.07, 0.0, 3); ['#6b3a1c', '#1f2a44', '#7c1f2b'].forEach((c, i) => notebook(K, -0.22 + i * 0.17, 1.07, -0.14, c)); /* מחברות עור */ });
     // ---- שטיח, ושולחנות: "חדשים" ראשון
     K.rug(-W * 0.26, 1.75, W * 0.18, D - 2.7, '#6b1f24', '#7f2c2c'); if (o.city) plaque(K, 'bk_new', 330, 92, '#a8281e', '#fff1c8', 'חדשים!', { rim: '#f2d58a' });
     const tx = -1.55; for (const [i, z] of [4.35, 6.45, 8.6].entries()) if (z < D - 2.6) K.at(tx, z, 0, () => {
@@ -43,7 +44,7 @@ export default {
     K.at(w - 0.62, rz - 0.78, 0, () => { geo.cyl(0, 0.52, 0, 0.27, 0.035, wood, S.wood, { seg: 11 }); geo.cyl(0, 0, 0, 0.03, 0.52, dark, S.wood, { seg: 5, caps: '' }); geo.cyl(0, 0, 0, 0.18, 0.03, dark, S.wood, { seg: 9 }); const y = stack(K, -0.06, 0.555, 0.02, 3, { k: 1 }); geo.box(-0.15, y, -0.09, 0.05, y + 0.02, 0.13, '#f7f0dc', S.plain); geo.cyl(0.15, 0.555, -0.1, 0.035, 0.08, '#f4efe2', S.gloss, { seg: 7, top: '#4a2c1a' }); K.solid(-0.25, -0.25, 0.25, 0.25, 0.6); });
     K.right(rz + 0.05, () => { K.picture('pic2', 2.1, 1.45, 1.0); }); globe(K, w - 2.65, rz + 0.95, 0.34);
     // ---- המתקן המסתובב ליד הכניסה (מימין במסך)
-    spinner(K, -w + 2.0, 2.75, ['press', 'books1', 'press', 'books0'], '#24483a', 0.3);
+    spinner(K, -w + 2.0, 2.75, ['press', '@map', '@comics', 'books0'], '#24483a', 0.3);
     if (o.city) K.at(w - 0.55, 0.85, 0, () => K.plant({ kind: 'palm', s: 1.0 }));
     for (const x of [-1.7, 1.2]) for (const z of [2.7, 5.4, 8.1, 10.8]) if (z < D - 0.8) K.pendant(x, z, H - 1.1, { style: 'dome', color: '#1f3a30', r: 0.3, lr: 2.0, i: 0.75 });
     for (const s of [-1, 1]) strip(K, s * (w - 0.75), D * 0.55, 1.2, 0.42, [1, 0.82, 0.56], 0, D - 3);

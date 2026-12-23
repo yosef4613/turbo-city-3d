@@ -68,6 +68,8 @@ export default {
     K.back(-w + 1.5, () => K.sign(o.menu, 0, 1.2, -0.08, 1.75, 1.75 / K.labels.ratio(o.menu), 0.55));
     K.back(-w + 1.5, () => { geo.box(-0.9, 0, -0.55, 0.9, 0.5, 0, '#8a5a32', S.wood); K.row('bread', -0.85, 0.85, 0.5, -0.48, { sc: 1.1 }); K.solid(-0.9, -0.55, 0.9, 0, 0.8); });
     K.back(w - 1.6, () => { const F = [0.32, 0.62, 0.92]; F.forEach((y, i) => { geo.box(-1.05, 0, -0.95 + i * 0.32, 1.05, y, -0.63 + i * 0.32, '#7a4c28', S.wood); K.row('flowers', -1.0, 1.0, y, -0.86 + i * 0.32, { sc: 1.25 }); }); K.solid(-1.05, -0.95, 1.05, 0, 1.2); });
+    // מאחורי המוכר: לחם שכונתי, ערכות ניקיון ומארזים לבית הספר (התפריט)
+    K.back(0, () => K.shelf(2.9, ['jars', '@cleankit', 'bread', '@school|cleankit'], { h: 2.03, n: 4, d: 0.4, c: '#a5703f', backC: '#e9d9b4', price: CREAM, led: '#ffd9a0' }));
     // ---- מחרוזות הנורות, ומנורות מעל הדוכנים
     for (const [z, s] of [[2.9, 1], [5.4, -1], [7.9, 1]]) bulbs(K, [-w + 0.3, 3.85, z - 0.6 * s], [w - 0.3, 3.85, z + 0.6 * s], 0.42, 11);
     for (const x of [-1.3, 1.3]) K.pendant(x, D - 2.5, 3.0, { style: 'cone', color: '#c8281e', r: 0.26, top: 3.9, lr: 1.8, i: 0.7 });

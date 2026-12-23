@@ -1,9 +1,11 @@
 // לובי מלון: שיש, עמודים עם כותרות זהב, נברשת טבעות, קבלה ארוכה עם תאי מפתחות, מעליות מוזהבות, שטיח גדול ועגלת מזוודות.
 import { S, shade } from '../kit.js';
-import { text } from '../labels.js';
+import { text, menuBoard } from '../labels.js';
 import { disc } from './garage.js';
 import { Q } from './shapes_r1.js';
 import { hand } from './taxi.js';   // וגם רושם את שורת 'keys' באטלס
+import { tray, glass } from './shapes_stock.js';
+import { plate } from './shapes_sit.js';
 
 // הצבעים לפי המותג (o.brand): אותו לובי, אבל כל מלון נראה אחר. sea — צדפים, ציור ים ואקווריום (rooms/seahotel.js)
 const THEMES = {
@@ -78,7 +80,12 @@ export default {
       geo.cyl(-1.1, 1.13, -0.18, 0.10, 0.02, GOLD, S.metal, { seg: 10 }); geo.ball(-1.1, 1.15, -0.18, 0.085, GOLD, S.metal, { seg: 8, half: 1, rings: 3 }); geo.box(-0.25, 1.13, -0.28, 0.35, 1.16, 0.12, '#f7f2e4', S.plain); // פעמון וספר אורחים
       for (const x of [-2.35, 2.35]) { geo.cyl(x, 1.13, 0, 0.07, 0.34, GOLD, S.metal, { r2: 0.03, seg: 8 }); geo.cyl(x, 1.45, 0, 0.20, 0.24, '#ffe2a8', S.glow, { r2: 0.12, seg: 10, caps: '', e: 110 }); K.light(x, -0.2, 0.9, 0.5, [1, 0.8, 0.5]); }
       K.at(1.0, 0, 0, () => K.leafCard('leaf', 0, 1.2, 0, 0.55, 0.5, 0.2)); geo.cyl(1.0, 1.13, 0, 0.07, 0.18, '#f7f2e4', S.gloss, { r2: 0.10, seg: 8 });
+      // ארוחת בוקר על מגש, ועיתוני הבוקר
+      tray(K, -1.72, 1.13, -0.1, 0.52, 0.32, '#dfe4e8'); plate(K, -1.83, 1.15, -0.1, '#e0a94e', 0.12); geo.ball(-1.83, 1.18, -0.1, 0.055, '#b8682a', S.gloss, { seg: 5, rings: 2, half: true, sx: 1.4 }); glass(K, -1.62, 1.15, -0.02, '#f0962a'); geo.cyl(-1.57, 1.15, -0.16, 0.034, 0.06, '#ffffff', S.gloss, { seg: 7, r2: 0.045, top: '#3b2015' }); for (const [x, u] of [[-0.68, 0], [-0.62, 5], [1.92, 0], [1.98, 5]]) K.card('press', x, 1.13, u ? -0.12 : -0.18, 0.25, 0.33, { u0: (2 + u * 56.8) / 512, u1: (55 + u * 56.8) / 512, ao: 1 });
     });
+    // מחירון ליד הקבלה: לילה בחדר (index.js · ACTS.night), ארוחת בוקר ועיתון
+    K.label('hotel_rates', 320, 236, (g, w, h) => menuBoard(g, w, h, [['חדר ללילה', 120], ...o.items], { title: 'מחירון', bg: '#1d2430', frame: '#c9a24e', ac: '#f2d58a' }));
+    K.left(9.1, () => { geo.box(-0.82, 1.42, -0.06, 0.82, 2.66, 0, GOLD, S.metal, { skip: 'k' }); K.sign('hotel_rates', 0, 1.47, -0.07, 1.54, 1.136, 0.55); K.light(0, -0.8, 1.2, 0.6, [1, 0.86, 0.62]); });
     // ---- שתי מעליות (מאחור משמאל) ----
     K.label('hotel_lift', 254, 120, (g, w, h) => { g.fillStyle = '#17120c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffc04a'; g.beginPath(); g.moveTo(54, 26); g.lineTo(88, 90); g.lineTo(20, 90); g.fill(); text(g, '3', w - 74, h / 2 + 4, 100, 110, '#ffc04a', 'center', 900); });
     K.back(4.75, () => {

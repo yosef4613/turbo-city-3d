@@ -48,7 +48,7 @@ export default {
     K.at(0.3, cz, 0, () => {
       K.counter(3.7, { d: 0.75, c: WHITE, top: WOOD, topK: S.wood, till: 1.0, wx: 0.1, led: 0, r: 2.8 }); for (const y of [0.32, 0.56, 0.8]) geo.box(-1.86, y, -0.384, 1.86, y + 0.022, -0.374, '#9fb0b4', S.plain, { skip: 'k' }); geo.box(-1.87, 0.1, -0.39, 1.87, 0.24, -0.37, NAVY, S.gloss, { skip: 'k' }); tube(K, [[-1.9, 0.94, -0.44], [-0.95, 0.88, -0.45], [0, 0.94, -0.44], [0.95, 0.88, -0.45], [1.9, 0.94, -0.44]], 0.042, ROPE, S.fabric, 5);
       for (const x of [-1.5, 1.5]) { geo.cyl(x, 0.2, -0.52, 0.1, 0.46, ORANGE, S.gloss, { seg: 9 }); geo.ball(x, 0.66, -0.52, 0.1, ORANGE, S.gloss, { seg: 8, rings: 3, half: true }); geo.rod([x, 0.74, -0.52], [x, 0.93, -0.45], 0.012, ROPE, S.fabric, { seg: 3 }); }
-      ring(K, 0, 0.55, -0.44, 0.24, 0.062, WHITE, S.gloss, { seg: 12, tube: 5, c2: ORANGE, every: 2 }); K.row('lures', -1.75, -0.95, 1.07, -0.2, { sc: 0.7, deep: 0 });
+      ring(K, 0, 0.55, -0.44, 0.24, 0.062, WHITE, S.gloss, { seg: 12, tube: 5, c2: ORANGE, every: 2 }); K.row('lures', -1.75, -0.95, 1.07, -0.2, { sc: 0.7, deep: 0 }); K.row('@rope', -0.52, -0.2, 1.07, -0.18, { sc: 0.85 }); K.row('@sunscreen|sunscreen|map', 0.06, 0.62, 1.07, -0.18, { sc: 0.72 }); // חבל עגינה, קרם הגנה ומפה
       geo.box(-1.5, 1.07, 0.1, -1.44, 1.35, 0.16, WOOD, S.wood); geo.box(-0.76, 1.07, 0.1, -0.7, 1.35, 0.16, WOOD, S.wood); geo.box(-1.62, 1.33, 0.08, -0.58, 2.15, 0.13, WOOD, S.wood); K.sign('boats_hours', -1.1, 1.37, 0.07, 0.94, 0.74, 0.6);
     });
     // ---- שמאל המסך: קיר אפודי ההצלה
@@ -65,7 +65,7 @@ export default {
     flags(K, 2.9, H - 0.3, 0.42); flags(K, 6.6, H - 0.28, 0.4);
     const bollard = (x, z) => { geo.cyl(x, 0, z, 0.2, 0.1, '#2a2d31', S.metal, { seg: 10 }); geo.cyl(x, 0.1, z, 0.13, 0.36, '#2a2d31', S.metal, { seg: 9, caps: '' }); geo.cyl(x, 0.44, z, 0.21, 0.12, '#3a3f44', S.metal, { seg: 10, r2: 0.18 }); geo.torus(x, 0.2, z, 0.17, 0.04, ROPE, S.fabric, { seg: 9, tube: 4 }); geo.torus(x, 0.28, z, 0.17, 0.04, ROPE, S.fabric, { seg: 9, tube: 4 }); K.solid(x - 0.18, z - 0.18, x + 0.18, z + 0.18, 0.5); }; bollard(-w + 0.6, 1.3); bollard(w - 0.6, 1.2);
     for (let i = 0; i < 4; i++) geo.torus(3.7, 0.05 + i * 0.085, D - 1.0, 0.36 - (i % 2) * 0.03, 0.05, ROPE, S.fabric, { seg: 11, tube: 4 }); K.solid(3.35, D - 1.35, 4.05, D - 0.65, 0.4); for (const [x, z, r, c] of [[4.55, D - 0.75, 0.26, ORANGE], [4.5, D - 1.35, 0.2, WHITE], [4.75, D - 1.1, 0.16, RED]]) geo.ball(x, r, z, r, c, S.gloss, { seg: 8, rings: 5 }); K.solid(4.25, D - 1.55, w, D - 0.4, 0.5);
-    K.at(-3.6, D - 0.55, 0, () => { K.shelf(2.5, ['fishing'], { h: 0.95, n: 1, d: 0.42, c: WOOD, price: 0 }); });
+    K.at(-3.6, D - 0.55, 0, () => { K.shelf(2.5, ['fishing'], { h: 0.95, n: 1, d: 0.42, c: WOOD, price: 0 }); K.row('@rope|sunscreen|map', -1.15, 1.15, 0.98, -0.25, { sc: 0.85 }); });
     // ספסל עם תיקים אטומים למים (לפני הקיאקים)
     K.at(-2.75, 6.3, 0.12, () => { K.bench(1.9, { c: WOOD, back: 0, n: 0 }); for (const [x, r, h, c] of [[-0.62, 0.17, 0.44, ORANGE], [-0.18, 0.15, 0.36, '#2f9fb5'], [0.6, 0.18, 0.4, '#f2c62e']]) { geo.cyl(x, 0.47, 0, r, h, c, S.gloss, { seg: 9, caps: '', aoB: 0.8 }); geo.cyl(x, 0.47 + h, 0, r, 0.07, c, S.gloss, { seg: 9, r2: r * 0.45 }); geo.box(x - r * 0.62, 0.53 + h, -0.03, x + r * 0.62, 0.58 + h, 0.03, '#17191c', S.gloss); } });
     // ---- אור: פנסי חבל ומילוי

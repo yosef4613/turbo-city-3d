@@ -3,6 +3,7 @@
 import { disc, ring } from './shapes_r1.js';
 import { bottle3, candle, strip } from './food_parts.js';
 import { molding, plate, wineGlass } from './shapes_sit.js';
+import { soup, schnitzel, salad } from './shapes_stock.js';
 
 const GOLD = '#c99f4e', NIGHT = '#39445c', PLUM = '#6e2440', EM = '#1f5a4c';
 
@@ -63,6 +64,7 @@ export default {
     K.at(0, cz, 0, () => { K.counter(4.6, { d: 0.78, h: 1.06, c: '#2b2e38', k: S.marble, top: '#eae4d8', till: 1.7, wx: 0.75, led: '#ffcf8a', r: 3 }); for (let i = 0; i <= 16; i++) { const x = -2.24 + i * 0.28; geo.box(x - 0.014, 0.1, -0.405, x + 0.014, 1.0, -0.388, GOLD, S.metal, { skip: 'ktb' }); }
       for (const x of [-1.95, 1.1]) { geo.cyl(x, 1.11, 0, 0.09, 0.025, GOLD, S.metal, { seg: 9 }); geo.cyl(x, 1.13, 0, 0.018, 0.24, GOLD, S.metal, { seg: 5, caps: '' }); geo.cyl(x, 1.35, 0, 0.15, 0.17, '#ffe2ae', S.lamp, { seg: 11, r2: 0.09, caps: '' }); K.light(x, -0.4, 1.0, 0.5, WL); }
       for (let i = 0; i < 3; i++) { geo.cyl(-1.35 + i * 0.36, 1.11, -0.05, 0.13, 0.015, '#fbf8f1', S.gloss, { seg: 10 }); geo.ball(-1.35 + i * 0.36, 1.125, -0.05, 0.1, ['#5d2f17', '#b3262e', '#f0d9a0'][i], S.gloss, { seg: 8, rings: 3, half: true, sy: 0.8 }); } });
+    K.at(0, cz, 0, () => { soup(K, -0.2, 1.11, -0.08, '#d9782a', 0.13); schnitzel(K, 0.2, 1.11, -0.08, 0.18); salad(K, 0.64, 1.11, -0.05, 0.18); }); // מהתפריט: מרק, שניצל, סלט גדול (הקינוחים משמאלם)
     // ---- דלת המטבח: מתנדנדת, אשנב עגול מואר
     K.back(-4.28, () => { geo.box(-0.58, 0, -0.08, 0.58, 2.4, 0, GOLD, S.metal, { skip: 'k' }); for (const s of [-1, 1]) { geo.box(s * 0.255 - 0.245, 0.03, -0.11, s * 0.255 + 0.245, 2.32, -0.08, '#7a2f22', S.wood, { skip: 'k' }); disc(K, s * 0.255, 1.62, -0.118, 0.15, '#ffdf9e', S.glow, { seg: 12, e: 110 }); ring(K, s * 0.255, 1.62, -0.12, 0.16, 0.022, GOLD, S.metal, { seg: 12, tube: 4 }); geo.box(s * 0.255 - 0.2, 0.1, -0.118, s * 0.255 + 0.2, 0.42, -0.108, GOLD, S.metal, { skip: 'k' }); } K.light(0, -0.6, 1.1, 0.6, WL); });
     // ---- ארון יין מואר (משמאל המסך)

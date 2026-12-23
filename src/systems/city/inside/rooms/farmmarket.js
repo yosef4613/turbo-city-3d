@@ -1,7 +1,8 @@
 // חנות התוצרת של החווה — אסם עץ: גג משופע על קורות, דלת אסם אדומה עם איקס לבן, חבילות קש, ארגזי תפוחים מוטים, עגלת עץ עמוסה דלעות,
 // מדפי ריבה עם מכסי בד, כדי חלב, כלי גינה על הקיר, מתקן שקיות זרעים ותרנגולת על הקש.
 import { face, strip } from './food_parts.js';
-import { tilted, heap, tag, hay, milkCan, jam, wheel, pumpkin, hen, gardenTool, basket, sack, straw, fill, plaque, brand } from './shapes_food.js';
+import { tilted, heap, tag, hay, milkCan, jam, wheel, pumpkin, hen, gardenTool, sack, straw, fill, plaque, brand } from './shapes_food.js';
+import { pickBasket } from './shapes_stock.js';
 
 const WOOD = '#a8733f', DARK = '#6b4322', RED = '#a5301f', CREAM = '#f7f0dd';
 export default {
@@ -36,7 +37,7 @@ export default {
     K.at(0, D - 2.15, 0, () => {
       K.counter(2.9, { d: 0.75, c: WOOD, k: S.wood, top: '#c8955a', topK: S.wood, till: 0.95, wx: 0.1, led: 0 });
       for (let i = 0; i < 6; i++) geo.box(-1.42 + i * 0.48, 0.1, -0.395, -0.98 + i * 0.48, 0.98, -0.37, i % 2 ? '#b98349' : '#96632f', S.wood, { skip: 'k' }); face(geo, [-1.4, 0.12, -0.402], [-1.24, 0.12, -0.402], [1.4, 0.96, -0.402], [1.24, 0.96, -0.402], [0, 0, -1], CREAM, S.wood); face(geo, [1.4, 0.12, -0.406], [1.24, 0.12, -0.406], [-1.4, 0.96, -0.406], [-1.24, 0.96, -0.406], [0, 0, -1], CREAM, S.wood);
-      basket(K, -1.05, 1.07, 0.0, 0.26, 0.2); for (const [x, z, r] of [[-1.15, -0.08, 0.07], [-0.98, -0.1, 0.075], [-1.05, 0.06, 0.08], [-0.92, 0.05, 0.07], [-1.18, 0.08, 0.07]]) geo.ball(x, 1.28, z, r, z > 0 ? '#c8281e' : '#d8482a', S.gloss, { seg: 6, rings: 3 });
+      pickBasket(K, -1.05, 1.07, 0.0, 0.25, 0.19); for (const [x, z, r] of [[-1.15, -0.08, 0.07], [-0.98, -0.1, 0.075], [-1.05, 0.06, 0.08], [-0.92, 0.05, 0.07], [-1.18, 0.08, 0.07]]) geo.ball(x, 1.28, z, r, z > 0 ? '#c8281e' : '#d8482a', S.gloss, { seg: 6, rings: 3 });
       K.row('eggs', -0.62, -0.1, 1.07, -0.12, { sc: 0.95, u: 0 }); for (const [i, c] of [[0, '#8a1f2b'], [1, '#d9861e'], [2, '#5a2050']]) jam(K, 0.18 + i * 0.17, 1.07, -0.18, c, i % 2 ? '#2f6fa5' : '#c8281e');
       K.light(0, -0.9, 1.7, 0.6, [1, 0.84, 0.58]);
     });
@@ -54,11 +55,11 @@ export default {
     // ---- קיר הריבות (מימין במסך): מדף עץ עבה, צנצנות תלת־ממדיות למעלה, ודבש
     plaque(K, 'fm_jam', 420, 92, '#8a1f2b', '#fff1d0', 'ריבות של סבא', { rim: '#ffd9a0' });
     K.left(5.55, () => {
-      const L = 3.5; K.shelf(L, ['parcels', 'jars', 'jars', 'oil'], { h: 1.95, n: 4, d: 0.46, c: WOOD, backC: '#5a3a1e', led: '#ffcf8a', price: '#fff1d0' });
+      const L = 3.5; K.shelf(L, ['parcels', 'jars', 'jars', '@seeds|seeds|gloves'], { h: 1.95, n: 4, d: 0.46, c: WOOD, backC: '#5a3a1e', led: '#ffcf8a', price: '#fff1d0' });
       const C = ['#8a1f2b', '#d9861e', '#5a2050', '#c8392b', '#e8b02a', '#3a5a1e'], Lc = ['#c8281e', '#2f6fa5', '#f2d06a', '#2f8a4c']; for (let i = 0; i < 13; i++) jam(K, -L / 2 + 0.2 + i * 0.26, 1.98, -0.28, C[i % 6], Lc[i % 4], 1.45);
       geo.box(-1.2, 2.32, -0.28, 1.2, 2.86, -0.22, DARK, S.wood, { skip: '' }); K.sign('fm_jam', 0, 2.34, -0.29, 2.3, 0.5, 0.5);
     });
-    K.left(8.35, () => { K.shelf(1.5, ['eggs', 'cheese', 'bread', 'eggs'], { h: 1.95, n: 4, d: 0.42, c: WOOD, backC: '#5a3a1e', led: '#ffcf8a', price: '#fff1d0' }); });
+    K.left(8.35, () => { K.shelf(1.5, ['eggs', 'cheese', 'bread', '@gloves'], { h: 1.95, n: 4, d: 0.42, c: WOOD, backC: '#5a3a1e', led: '#ffcf8a', price: '#fff1d0' }); for (let i = 0; i < 3; i++) pickBasket(K, -0.48 + i * 0.48, 1.98, -0.22, 0.2, 0.17, ['#a5763c', '#c89a58', '#8f6230'][i]); }); // סלי קטיף
     // ---- ערימת הקש ליד הדלת, עם דלעות ותרנגולת
     K.left(2.55, () => { for (const [x, y, z, r] of [[-0.55, 0, -0.42, 0], [0.5, 0, -0.42, 0], [-0.1, 0, -1.02, 0.12], [-0.05, 0.42, -0.42, 0.06]]) hay(K, x, y, z, 1.0, 0.42, 0.56, r); pumpkin(K, 0.66, 0.42, -0.45, 0.2); pumpkin(K, 0.32, 0, -1.55, 0.17, '#f08a2a'); hen(K, -0.2, 0.84, -0.42, 0.5); hen(K, 0.95, 0, -1.2, 2.2, '#f1e8d8'); K.solid(-1.05, -1.3, 1.02, 0, 0.9); });
     for (const [x, z, r, n] of [[-3.2, 2.6, 0.95, 16], [1.9, 7.9, 0.7, 12], [-1.95, 5.0, 1.1, 18], [2.9, 2.0, 0.7, 14], [0.9, 4.4, 0.42, 12], [-1.95, 8.0, 0.7, 10]]) straw(K, x, z, r, n);

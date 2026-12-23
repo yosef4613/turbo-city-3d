@@ -7,6 +7,7 @@ import { text } from '../labels.js';
 import { shade } from '../geom.js';
 import { awning, carton3, strip } from './food_parts.js';
 import { part, dress, levelOf } from './kiosk.js';
+import { giftBasket } from './shapes_stock.js';
 
 const G1 = '#12572a', G2 = '#1f7a3c', YEL = '#f2b705', CREAM = '#f7f3e4', RED = '#d2352b', WH = '#eeebe1';
 // תא אחד באטלס השלטים עם כל שלטי המחלקות: [טקסט, רקע, צבע] → מיקום
@@ -99,6 +100,7 @@ export default {
     });
     for (const [z, a, b] of [[7.0, 'fruit', 'veg'], [10.6, 'veg', 'fruit']]) K.at(5.0, z, Math.PI / 2, () => {
       geo.box(-1.1, 0, -0.55, 1.1, 0.5, 0.55, '#8a5f35', S.wood); geo.box(-1.1, 0.5, -0.28, 1.1, 0.72, 0.28, '#7a5230', S.wood); for (const r of [0, Math.PI]) K.at(0, 0, r, () => { K.row(a, -1.07, 1.07, 0.4, -0.57, { sc: 1.05, deep: 0, jit: 0 }); K.row(b, -1.07, 1.07, 0.62, -0.3, { sc: 1.05, deep: 0, jit: 0 }); }); K.solid(-1.1, -0.57, 1.1, 0.57, 0.9);
+      geo.box(-0.24, 0.72, -0.2, 0.24, 0.92, 0.2, '#8a5f35', S.wood); giftBasket(K, 0, 0.92, 0, 1.45, null); // סל פירות
       K.pendant(0, 0, 2.6, { style: 'dome', color: lv > 1 ? COL.brass : G2, r: 0.34, lr: 1.9, i: 0.95 });
     });
     K.at(5.0, 8.8, Math.PI / 2, () => { geo.cyl(0, 0, 0, 0.17, 0.95, COL.steel, S.metal, { seg: 8, r2: 0.06 }); geo.box(-0.2, 0.95, -0.17, 0.2, 1.02, 0.17, '#e9ecee', S.gloss); geo.box(-0.05, 1.02, 0.1, 0.05, 1.4, 0.15, '#e9ecee', S.gloss); geo.box(-0.18, 1.3, 0.04, 0.18, 1.52, 0.1, '#23262b', S.gloss); geo.box(-0.14, 1.36, 0.03, 0.14, 1.47, 0.04, '#6fe08a', S.glow, { e: 160 }); for (const [x, c] of [[-0.08, '#d8332a'], [0.06, '#f0b81e'], [0.0, '#3f8f3a']]) geo.ball(x, 1.08, x, 0.055, c, S.gloss, { seg: 6, rings: 4 }); K.solid(-0.2, -0.2, 0.2, 0.2, 1); });
@@ -119,7 +121,7 @@ export default {
     // שטיח "ברוכים הבאים" על הרצפה, ודוכן פרחים ליד השדרה
     { const uv = K.labels.uv('welcome'); if (uv) geo.quad([1.35, 0.012, 3.25], [-1.35, 0.012, 3.25], [-1.35, 0.012, 3.83], [1.35, 0.012, 3.83], [0, 1, 0], '#ffffff', S.sign, 1, { uv, e: 60 }); }
     K.at(2.3, 4.75, 0, () => { for (const [y, z, n] of [[0.32, -0.42, 'blooms'], [0.62, -0.08, 'flowers'], [0.92, 0.26, 'blooms']]) { geo.box(-0.95, 0, z, 0.95, y, z + 0.34, '#4f7a44', S.wood); K.row(n, -0.92, 0.92, y, z + 0.08, { sc: 1.15, jit: 0 }); } K.at(0, 0.6, Math.PI, () => { geo.box(-0.95, 0, -0.02, 0.95, 1.2, 0, '#3f6a38', S.wood); K.row('flowers', -0.92, 0.92, 0.95, -0.14, { sc: 1.1, jit: 0 }); }); K.solid(-0.97, -0.44, 0.97, 0.62, 1.2); K.light(0, -0.5, 1.4, 0.6); });
-    K.right(2.2, () => { K.shelf(3.2, ['parts', 'motoroil', 'tools', 'parts'], { ...sh, h: 1.95, n: 4, d: 0.42 }); dep(7, 0, 2.12, -0.1, 2.2, glowE); geo.box(-1.14, 2.08, -0.09, 1.14, 2.56, 0, '#33414d', S.gloss); }); // ערכות תיקון ושמנים
+    K.right(2.2, () => { K.shelf(3.2, ['motoroil', 'parts', '@repairkit', 'tools'], { ...sh, h: 1.95, n: 4, d: 0.42 }); dep(7, 0, 2.12, -0.1, 2.2, glowE); geo.box(-1.14, 2.08, -0.09, 1.14, 2.56, 0, '#33414d', S.gloss); }); // ערכות תיקון ושמנים
     for (let i = 0; i < 3; i++) { const z = 4.15; const x = 5.9 + i * 0.52; geo.box(x - 0.2, 0, z - 0.13, x + 0.2, 0.5, z + 0.13, '#d2352b', S.gloss); geo.box(x - 0.12, 0.5, z - 0.03, x + 0.08, 0.56, z + 0.03, '#8c1f18', S.gloss); geo.cyl(x + 0.13, 0.5, z, 0.035, 0.09, '#23262b', S.gloss, { seg: 6 }); } K.solid(5.65, 4.0, 7.2, 4.3, 0.6); // מיכלי דלק 10 ליטר
     K.at(-0.5, 5.35, 0, () => { K.table(1.7, 0.95, null, { c: '#8a5f35', h: 0.5 }); for (const r of [0, Math.PI]) K.at(0, 0, r, () => { singles(K, 'rice', -0.8, 0.02, 0.5, -0.36, 1.4); K.row('eggs', 0.08, 0.82, 0.5, -0.36, { sc: 1 }); }); geo.box(-0.8, 0.5, -0.12, 0.8, 0.78, 0.12, '#7a5230', S.wood); for (const r of [0, Math.PI]) K.at(0, 0, r, () => K.row(['pasta', 'cereal'], -0.78, 0.78, 0.78, -0.08, { sc: 0.9, deep: 0 })); });
     { const q = K.labels.ratio(o.logo); K.back(0, () => { const lw = 3.0; void lw; }); K.at(0, 5.35, 0, () => { const lw = 3.4, h = lw / q; geo.box(-lw / 2 - 0.08, 3.22, -0.05, lw / 2 + 0.08, 3.38 + h, 0.05, G1, S.gloss); K.sign(o.logo, 0, 3.3, -0.06, lw, h, [0.6, 0.9, 1][lv]); K.at(0, 0.06, Math.PI, () => K.sign(o.logo, 0, 3.3, 0, lw, h, [0.6, 0.9, 1][lv])); for (const s of [-1.3, 1.3]) geo.rod([s, 3.36 + h, 0], [s, H, 0], 0.014, '#5b646b', S.plain, { seg: 3 }); if (lv) for (const y of [3.2, 3.4 + h]) geo.rod([-lw / 2 - 0.1, y, -0.06], [lw / 2 + 0.1, y, -0.06], 0.02, YEL, S.glow, { seg: 4, e: 230 }); }); }

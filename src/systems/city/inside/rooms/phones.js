@@ -1,6 +1,7 @@
 // חנות הטלפונים "אנטנה": קירות כחול־לילה, תקרה כהה עם משושי אור, שולחנות לבנים צפים עם מכשירים דולקים, קיר מסך ענק וקיר כיסויים.
 import { text, rr } from '../labels.js';
 import { Q, tube, wash } from './shapes_r1.js';
+import { headphones } from './shapes_stock.js';
 
 const SCR = [['#25c3f5', '#1747c9'], ['#ffb02e', '#e0372f'], ['#2fe39a', '#0d6f8f'], ['#8d5bff', '#1c2b8f']];
 export default {
@@ -35,7 +36,7 @@ export default {
       wash(K, 0, -0.9, sw, 1.1, 0.5, [0.45, 0.8, 1]);
     });
     // ---- הדלפק: לבן, קו אור תכלת ----
-    K.at(0, D - 2.15, 0, () => { K.counter(3.0, { c: white, k: S.gloss, top: '#ffffff', topK: S.gloss, led: cy, logo: o.logo }); phone(-1.1, 1.07, -0.15, 0, 0.9); phone(-0.75, 1.07, -0.15, 2, 0.9); });
+    K.at(0, D - 2.15, 0, () => { K.counter(3.0, { c: white, k: S.gloss, top: '#ffffff', topK: S.gloss, led: cy, logo: o.logo }); phone(-1.1, 1.07, -0.15, 0, 0.9); phone(-0.75, 1.07, -0.15, 2, 0.9); K.row('@cable', -0.52, 0.0, 1.07, -0.12, { sc: 0.85 }); headphones(K, 0.24, 1.07, -0.08); headphones(K, 1.24, 1.07, -0.05, '#eef2f6', '#f0a63a'); /* מטען מהיר, אוזניות */ });
     for (const x of [-1.05, 0, 1.05]) K.pendant(x, D - 2.15, H - 1.05, { style: 'cone', color: '#f0a63a', r: 0.17, lr: 1.2, i: 0.75, c: [1, 0.76, 0.45] });
     // ---- שולחנות התצוגה (שני טורים, מעבר פנוי באמצע) ----
     const tw = Math.min(2.4, W / 2 - 2.35), tx = 1.05 + tw / 2; let n = 0;

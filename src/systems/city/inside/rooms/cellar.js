@@ -2,6 +2,8 @@
 // נבנה גם בקניון (גדול יותר, עם במת חלון ראווה ב-1.4 המטרים הראשונים) — הכול לפי K.W / K.D / K.H.
 import { row } from '../goods.js';
 import { face, barrelH, barrelV, candle, bottle3, strip } from './food_parts.js';
+import { giftBasket } from './shapes_stock.js';
+import { wineGlass } from './shapes_sit.js';
 row('winerack', (g, w, h, r) => { // בקבוקים שוכבים: פקקים ותחתיות בתוך סריג אלכסוני
   g.fillStyle = '#2a170c'; g.fillRect(0, 0, w, h); const st = 24;
   for (let j = 0; j < 5; j++) for (let i = 0; i < 23; i++) {
@@ -49,7 +51,7 @@ export default {
     K.back(0, () => { K.shelf(cw, ['wine0', 'wine1', 'wine0', 'wine1', 'gifts'], { h: 2.3, n: 5, d: 0.36, c: WD, backC: '#7a4a22', led: '#ffb45a', price: 0 }); const q = K.labels.ratio(o.logo), lw = Math.min(cw * 1.15, 3.2, (H - 2.75) * q); geo.box(-lw / 2 - 0.07, 2.42, -0.14, lw / 2 + 0.07, 2.56 + lw / q, -0.02, DK, S.wood); K.sign(o.logo, 0, 2.49, -0.15, lw, lw / q, 0.85); strip(K, 0, -0.9, 1.7, 0.7, am, 1, 0); });
     K.at(0, D - 2.25, 0, () => {
       K.counter(2.7, { d: 0.7, c: WD, top: '#7a4e2c', topK: S.wood, till: -0.85, wx: 0.2, led: '#ffb45a' }); for (const x of [-0.9, 0, 0.9]) geo.box(x - 0.38, 0.22, -0.37, x + 0.38, 0.82, -0.35, '#6e4526', S.wood, { skip: 'k' });
-      for (const [x, c] of [[1.15, '#24161a'], [1.0, '#c9a03a'], [0.84, '#24161a']]) bottle3(K, x, 1.07, 0.02, c, '#f1e4c4', 1.1); candle(K, 0.5, 1.07, -0.12, 0.2, 0.9); K.at(-0.15, 0.05, 0, () => K.row('gifts', -0.3, 0.3, 1.07, 0, { sc: 0.8 }));
+      for (const [x, c] of [[1.15, '#24161a'], [1.0, '#c9a03a'], [0.84, '#24161a']]) bottle3(K, x, 1.07, 0.02, c, '#f1e4c4', 1.1); candle(K, 0.5, 1.07, -0.12, 0.2, 0.9); giftBasket(K, -0.24, 1.07, 0, 1.15); K.row('@opener', 0.08, 0.32, 1.07, -0.12, { sc: 0.8 }); for (const x of [0.64, 0.73]) wineGlass(K, x, 1.07, -0.16, '#8a1f33'); /* סל מתנה, פותחן, זוג כוסות */
     });
     // ---- שולחן הטעימות: לוח עץ על שתי חביות, נרות, כוסות, בקבוקים וגבינה
     const tx = Math.min(w - 2.35, 2.1), tz = Math.min(4.6, zA + bl * 1.05);
