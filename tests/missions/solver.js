@@ -46,8 +46,8 @@ window.__solveMission = function solveMission(id, opts) {
     if (T.state().tick - step0 > (opts.maxTicks || 60 * 600)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
     if (a.id !== id) { out.why = 'אחרת פעילה: ' + a.id; return out; }
     // untilPhase (בדיקות): עוצרים כשהשלב הפנימי מגיע לשלב מסוים (למשל 'drop' — הכול הועמס ויוצאים לדרך)
-    if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; return out; }
-    if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; return out; }
+    if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
+    if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
     if (key !== last) {
       out.steps.push(key);
@@ -201,6 +201,7 @@ window.__solveMission = function solveMission(id, opts) {
   pull();
   out.ticks = T.state().tick - step0;
   out.events = seen.length;
+  out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload }));
   const ev = seen.map((e) => e.type + ':' + ((e.payload || {}).id || ''));
   out.stepEvents = seen.filter((e) => e.type === 'mission:step' && e.payload.id === id).length;
   out.premature = premature;
