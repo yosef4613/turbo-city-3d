@@ -1,5 +1,6 @@
 // קלט מקלדת ועכבר → פעולות. לפי e.code (המקש הפיזי), כך שזה עובד גם כשהמקלדת בעברית.
 // down(a) — לחוץ עכשיו · pressed(a) — נלחץ מאז הצעד הקודם (מתאפס בסוף כל צעד סימולציה) · axis(name) — ‎-1..1
+// hush(a) — הפעולה לא נחשבת לחוצה עד שהמקש שלה משוחרר ונלחץ שוב (יציאה מדלת אחורה עם S: core/walkdoor.js)
 // mouse() — תזוזת העכבר שהצטברה מאז הקריאה הקודמת (למצלמה, ב-frame). במצב בדיקה: setVirtual(action, on).
 
 export const ACTIONS = {
@@ -32,6 +33,7 @@ export function createInput(target = window) {
   // r2-unstuck: שחרור בצעד הזה (רדיו מחליף תחנה בשחרור קצר, R ארוך = "תקוע?") · swallowed — לחיצה שנבלעה (consume) לא נספרת בשחרור
   const releasedSet = new Set();
   const swallowed = new Set();
+  const hushed = new Set();
   const mouse = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
   const mOut = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
   let enabled = true;
@@ -42,6 +44,7 @@ export function createInput(target = window) {
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const acts = codeToActions.get(e.code);
     if (!acts) return;
+    if (!down || !e.repeat) for (const a of acts) hushed.delete(a); // חזרה אוטומטית של מקש מוחזק היא לא לחיצה חדשה
     if (down) {
       if (!keys.has(e.code)) for (const a of acts) pressedSet.add(a);
       keys.add(e.code);
@@ -53,7 +56,7 @@ export function createInput(target = window) {
   };
   const kd = (e) => onKey(e, true);
   const ku = (e) => onKey(e, false);
-  const blur = () => { keys.clear(); swallowed.clear(); };
+  const blur = () => { keys.clear(); swallowed.clear(); hushed.clear(); };
   const vis = () => { if (document.hidden) { keys.clear(); swallowed.clear(); } }; // מעבר לכרטיסייה אחרת — keyup לא יגיע
   const mm = (e) => {
     mouse.dx += e.movementX || 0;
@@ -79,6 +82,7 @@ export function createInput(target = window) {
     else releasedSet.add(a);
   }
   const isDown = (a) => {
+    if (hushed.has(a)) return false;
     if (virtual.has(a)) return true;
     const codes = ACTIONS[a];
     if (!codes) return false;
@@ -106,13 +110,15 @@ export function createInput(target = window) {
     endStep() { pressedSet.clear(); releasedSet.clear(); },
     // הלחיצה נבלעה (r9-wasted: R בהנחיה "להחזיר את הרכב לכביש" — לא מחליף גם תחנה)
     consume(a) { pressedSet.delete(a); releasedSet.delete(a); if (isDown(a)) swallowed.add(a); },
+    hush(a) { if (isDown(a)) hushed.add(a); },
     setVirtual(a, on) {
+      if (!on || !virtual.has(a)) hushed.delete(a);
       if (on) {
         if (!virtual.has(a)) pressedSet.add(a);
         virtual.add(a);
       } else if (virtual.has(a)) { virtual.delete(a); if (!isDown(a)) release(a); }
     },
-    clearVirtual() { virtual.clear(); },
+    clearVirtual() { virtual.clear(); hushed.clear(); },
     // שחרור כל המקשים האמיתיים (מעבר תפריט ↔ משחק / סרט): מקש שנשאר "לחוץ" לא ימשיך לנהוג לבד. מקש שעדיין מוחזק חוזר בחזרה האוטומטית
     clearKeys() { keys.clear(); swallowed.clear(); },
     // מקלדת אמיתית מושבתת (למשל במצב בדיקה, או כשהטלפון פתוח ושדה טקסט פעיל)
