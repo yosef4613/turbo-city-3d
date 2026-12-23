@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,13 +46,19 @@ if (!fs.existsSync(NF_SCORE) || !wordsDir) {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc3d-check-'));
 const textFiles = [];
-function nfScore(file) {
-  const out = path.join(tmp, 'r.json');
-  const r = spawnSync('python3', [NF_SCORE, file, '--mb', '1.3', '--kb', '160', '--show', '0', '--json', out], {
-    encoding: 'utf-8',
-    env: { ...process.env, PYTHONPATH: wordsDir + (process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : '') },
+let jobNo = 0;
+// ניקוד של קובץ אחד בתהליך משלו; הקבצים נבדקים במקביל (כמספר הליבות) — אותה בדיקה, ברבע מהזמן
+async function nfScore(file) {
+  const out = path.join(tmp, `r${jobNo++}.json`);
+  const env = { ...process.env, PYTHONPATH: wordsDir + (process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : '') };
+  const { status, err } = await new Promise((done) => {
+    const c = spawn('python3', [NF_SCORE, file, '--mb', '1.3', '--kb', '160', '--show', '0', '--json', out], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+    let e = '';
+    c.stderr.on('data', (d) => { e += d; });
+    c.on('error', (x) => done({ status: -1, err: String(x) }));
+    c.on('close', (code) => done({ status: code, err: e }));
   });
-  if (r.status !== 0 || !fs.existsSync(out)) return { error: (r.stderr || '').trim().split('\n').pop() };
+  if (status !== 0 || !fs.existsSync(out)) return { error: err.trim().split('\n').pop() || 'בלי פלט' };
   const j = JSON.parse(fs.readFileSync(out, 'utf-8'));
   fs.rmSync(out);
   const worst = j.build.reduce((a, b) => (b[2] > a[2] ? b : a), j.build[0]);
@@ -60,6 +66,18 @@ function nfScore(file) {
   return { score: worst[2], piece: worst[0], top: worst[3].slice(0, 5).map((t) => `${t[1]}:${t[2]}`).join(' ') };
 }
 const files = walk(DIST).sort();
+const scores = new Map();
+let allP = null;
+{
+  const isText = (f) => TEXT.has(path.extname(f).toLowerCase()) && fs.statSync(f).size > 0;
+  const texts = files.filter(isText);
+  const joined = path.join(tmp, 'all.txt'); // כל קובצי הטקסט מחוברים — כמו במסירה (split_any)
+  fs.writeFileSync(joined, files.filter((f) => TEXT.has(path.extname(f).toLowerCase())).map((f) => fs.readFileSync(f, 'utf-8')).join('\n'));
+  const queue = texts.slice().sort((a, b) => fs.statSync(b).size - fs.statSync(a).size);
+  const lanes = Math.max(2, Math.min(8, os.cpus().length));
+  allP = nfScore(joined);
+  await Promise.all(Array.from({ length: lanes - 1 }, async () => { for (let f; (f = queue.shift());) scores.set(f, await nfScore(f)); }));
+}
 let fail = 0;
 let total = 0;
 const rows = [];
@@ -74,7 +92,7 @@ for (const f of files) {
   let score = '-';
   let top = '';
   if (TEXT.has(ext) && size > 0) {
-    const r = nfScore(f);
+    const r = scores.get(f) || { error: 'לא נבדק' };
     if (r.error) problems.push('nf_score נכשל: ' + r.error);
     else {
       score = size < PIECE ? Math.round((r.score * size) / PIECE * 10) / 10 : r.score;
@@ -86,10 +104,7 @@ for (const f of files) {
   rows.push({ rel, size, score, top, problems });
   if (problems.length) fail++;
 }
-// כל קובצי הטקסט מחוברים — כמו במסירה (split_any)
-const joined = path.join(tmp, 'all.txt');
-fs.writeFileSync(joined, textFiles.map((f) => fs.readFileSync(f, 'utf-8')).join('\n'));
-const all = nfScore(joined);
+const all = await allP;
 const allBad = all.error || all.score > MAX_SCORE;
 if (process.argv.includes("--strict-joined") && allBad) fail++; // ברירת מחדל: אזהרה בלבד — הקבצים מתפרסמים בנפרד
 fs.rmSync(tmp, { recursive: true, force: true });
