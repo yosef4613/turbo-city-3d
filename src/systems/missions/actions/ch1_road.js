@@ -10,10 +10,11 @@ import { SHOWS } from './ch1_road_shows.js';
 import { runLengths, pointAlong, progressOn } from '../roadnet.js';
 import { lineSec, isHardHit } from '../travel.js';
 
-const DATA = { steps: {} };
-export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; }
+const DATA = { steps: {}, jam: [] };
+export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; DATA.jam = (d && d.jam) || []; }
 
 const LULL = 26, CALM = 7, EARLY = 0.12; // שניות שקט עד שמקדימים · רווח לפני קטע שהגיע זמנו · התחלת נסיעה
+const JAM = 20, STILL = 34; // שניות בפקק עד שהתנועה מידלדלת · שקט בעמידה עד שמישהו מדבר
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clock = (E) => E.tod();
 
@@ -107,6 +108,17 @@ function tailTick(dt) {
 let stepped = false; // בזמן משימה — בכל צעד (HOOKS); בין משימות — כל חצי שנייה
 export const WORLD = { init() {}, tick(dt) { if (TAIL.size && !stepped) tailTick(dt); stepped = false; }, dispose() { for (const x of TAIL) { try { x.S.dispose(); } catch { /* */ } } TAIL.clear(); } };
 
+// פקק: אחרי 20 שנ' של זחילה יש פחות תנועה (עד סוף השלב), ואחרי 34 שנ' של שקט מישהו מתקשר. כל שיחה כזאת — פעם אחת במשחק
+const JAMMED = new Set();
+const aboard = (E, c) => { try { return !!(E.api('npc').riding(c) || {}).phase; } catch { return false; } };
+function jamTick(R, M, E, p, step, talking) {
+  R.jam = p.kmh < 12 ? (R.jam || 0) + step : Math.max(0, (R.jam || 0) - step * 0.7);
+  if (R.jam > JAM && !R.eased) { R.eased = true; try { E.api('traffic').ease(0.45); } catch { /* */ } }
+  if (talking || R.live || R.joked || R.jam < JAM || R.quiet < STILL || R.left < 60) return;
+  const b = DATA.jam.find((x) => !JAMMED.has(x.lines[0].id) && fits(x, E, M) && !x.lines.some((l) => l.char !== 'yosef' && aboard(E, l.char)) && !(x.skip || []).includes(M.id)); if (!b) return;
+  JAMMED.add(b.lines[0].id); R.joked = true; R.quiet = 0; say(M, E, b, b.lines);
+}
+
 function react(R, M, E, k) {
   const x = R.beats.find((q) => !q.done && q.b.on === k && fits(q.b, E, M)); if (!x) return;
   if (E.react(M, x.b.lines[0], { kind: x.b.kind || 'scene' })) x.done = true;
@@ -138,12 +150,15 @@ export const HOOKS = {
       follow(R, E, p, step);
       forkTick(R, M, E, p);
       const busy = R.live && (R.live.saw || (R.live.near ?? 0) < 130);
-      if (talking || busy || p.kmh < 12 || (E.api('police').wanted() || 0) > 0) return null;
+      const still = p.kmh < 12;
+      if ((E.api('police').wanted() || 0) > 0) return null;
+      if (talking || busy || (still && R.quiet < STILL)) { jamTick(R, M, E, p, step, true); return null; }
       const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = R.spec.gap || LULL;
       for (const x of R.beats) {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
+        if (still && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים
         if (!fits(b, E, M)) continue;
         const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
         if (!due) break; // לפי הסדר
@@ -152,6 +167,7 @@ export const HOOKS = {
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
         x.done = true; R.quiet = 0; say(M, E, b, b.lines); break;
       }
+      jamTick(R, M, E, p, step, R.quiet < 1);
       return null;
     },
     event(M, s, st, E, type, e) {
@@ -161,6 +177,6 @@ export const HOOKS = {
       if (!k) return;
       react(R, M, E, k);
     },
-    exit(M, s, st, E) { const R = st.road; if (R && R.live) { TAIL.add({ S: R.live.S, E, t: 0 }); R.live = null; } if (R && R.fork && R.fork.show) R.fork.show.leave = true; },
+    exit(M, s, st, E) { const R = st.road; if (R && R.eased) { try { E.api('traffic').ease(1); } catch { /* */ } } if (R && R.live) { TAIL.add({ S: R.live.S, E, t: 0 }); R.live = null; } if (R && R.fork && R.fork.show) R.fork.show.leave = true; },
   },
 };

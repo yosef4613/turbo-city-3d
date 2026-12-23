@@ -48,7 +48,7 @@ export default function create() {
   let heads = null;
   let fire = null;
   let farCars = null;
-  let simT = 0, stepNo = 0, density = 1;
+  let simT = 0, stepNo = 0, density = 1, easeK = 1;
   let testMode = false;
   let fleetFn = null; // r4-gfx-inside2: הצי של טורבו — fn(target) מחזירה {type, color} כשחסר כלי צי, אחרת null
   const root = new THREE.Group();
@@ -127,7 +127,7 @@ export default function create() {
     // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
     const R = ctx.api('render');
     const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * hourMul() * dm * qm)));
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * hourMul() * dm * qm)));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -1021,6 +1021,8 @@ export default function create() {
   const api = {
     count: () => agents.length,
     density: () => density,
+    /** הקלה זמנית בפקק (ch1_road.js): פחות תנועה סביב השחקן. לא נשמר בשמירה. 1 = רגיל */
+    ease(k = 1) { easeK = Math.max(0.2, Math.min(1, k)); },
     setDensity(d) { if (Number.isFinite(d)) density = Math.max(0, Math.min(2, d)); },
     signal(nodeId, heading) {
       if (!net) return 'green';
@@ -1251,6 +1253,7 @@ export default function create() {
     },
     save: () => ({ density, t: r3(simT) }),
     load(s) {
+      easeK = 1;
       if (!s) return;
       if (Number.isFinite(s.density)) density = Math.max(0, Math.min(2, s.density));
       if (Number.isFinite(s.t)) simT = s.t;

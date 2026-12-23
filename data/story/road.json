@@ -1,6 +1,13 @@
 {
  "version": 1,
  "_doc": "מה קורה בדרך, לפי שלב (src/systems/missions/actions/ch1_road.js; השדות: docs/v2/r5-story-drives.md). שורות crew.* ו-comp.* מוקלטות.",
+ "jam": [
+  {"kind": "call", "lines": [{"id": "m00.j1", "char": "rivi", "text": "הנקודה שלך במפה לא זזה. הכול בסדר?"}, {"id": "m00.j2", "char": "yosef", "text": "פקק."}, {"id": "m00.j3", "char": "rivi", "text": "רשמתי: פקק. הוספתי גם סימן קריאה."}]},
+  {"kind": "call", "lines": [{"id": "m00.j4", "char": "zeev", "text": "אתה עומד? יופי. תקשיב רגע למנוע. בנסיעה אף פעם אין זמן להקשיב לו."}]},
+  {"kind": "radio", "lines": [{"id": "m00.j5", "char": "mordechai", "text": "ולמי שעומד עכשיו בפקק: אני איתכם. תפתחו חלון, שגם הרכב ליד ישמע."}]},
+  {"kind": "call", "lines": [{"id": "m00.j6", "char": "shabtai", "text": "אני רואה את התור שלך במצלמה. הרמזור בסדר. הנהג הראשון פשוט חולם."}, {"id": "m00.j7", "char": "yosef", "text": "על מה?"}, {"id": "m00.j8", "char": "shabtai", "text": "אין לי מצלמה לזה."}]},
+  {"kind": "call", "lines": [{"id": "m00.j9", "char": "shmuel", "text": "אתה בפקק? תסתכל על הנהג שלידך ותחייך. באמבולנס זה עובד לי בכל פעם."}]}
+ ],
  "steps": {
   "m01.s3": {"beats": [
    {"at": 0.3, "show": "greet", "kind": "scene", "lines": [{"id": "m01.r1", "char": "zeev", "text": "רואה? צפר לי. זה אבנר מהמוניות. כל העיר מכירה את הטנדר הזה."}], "after": [{"id": "m01.r2", "char": "yosef", "text": "כולם צופרים לך?"}, {"id": "m01.r3", "char": "zeev", "text": "שלושה צופרים זה בוקר טוב. ארבעה — משהו נפל לי מהארגז."}], "type": "taxi"},

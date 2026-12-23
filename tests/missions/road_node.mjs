@@ -37,6 +37,7 @@ for (const [sid, d] of Object.entries(road)) {
     if (b.fork) { const [a, c] = [F.a, F.b], near = (q) => net.nearest(q.x, q.z, { maxDist: 30 }); if (!near(a) || !near(c)) bad.push(`${sid}: נקודת פיצול לא על כביש`); if (Math.hypot(a.x - c.x, a.z - c.z) < (a.r || 45) + (c.r || 45)) bad.push(`${sid}: נקודות הפיצול קרובות מדי`); }
   }
 }
+for (const b of J("story/road.json").jam || []) for (const l of b.lines) if (!chars.has(l.char) || used.has(l.id) || text.has(l.id)) bad.push(`פקק: ${l.id}`);
 for (const [k, n] of Object.entries(showN)) if (n > 3 && k !== 'greet') bad.push(`האירוע ${k} חוזר ${n} פעמים`);
 console.log(`${bad.length ? '✗' : '✓'} ${Object.keys(road).length} שלבים, ${nB} קטעים, ${nL} שורות · אירועים ${JSON.stringify(showN)}`);
 for (const x of bad) console.log('  ' + x);
