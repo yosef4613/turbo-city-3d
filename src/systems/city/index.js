@@ -22,6 +22,7 @@ import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
 import { takePrebuilt } from '../../core/prebuild.js';
+import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
@@ -1393,6 +1394,7 @@ export default function create() {
       mark();
       await breathe();
       env.kinds = await takePrebuilt('city.kinds'); // הדגמים של התפאורה — נבנו ב-Worker מתחילת הטעינה (street/kinds_job.js); null — נבנים כאן
+      if (env.kinds) for (const t of Object.keys(env.kinds.yard)) CAR_RAW.set(t, env.kinds.yard[t]);
       props = buildProps(world, net, signalHeads, env, mats);
       env.kinds = null;
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
