@@ -96,30 +96,33 @@ await browser.close(); await server.close();
 // ---- מה רץ בתוך הפריימים הארוכים ----
 const by = new Map(profile.nodes.map((n) => [n.id, n])), par = new Map();
 for (const n of profile.nodes) for (const c of n.children || []) par.set(c, n.id);
-const self = new Map(), incl = new Map(), perFrame = R.long.map(() => new Map());
+// לכל דגימה: "בעל הבית" — הפונקציה של המשחק (src/) הקרובה ביותר לעלה, חוץ מהלולאה עצמה
+const SKIP = /core\/(loop|main|systems|idle)\.js|three|node_modules/;
+const owner = (id) => {
+  const leaf = by.get(id).callFrame;
+  if (leaf.functionName === '(garbage collector)') return 'איסוף זבל (GC)';
+  if (leaf.functionName === '(program)') return 'מחוץ ל-JS (program: דפדפן / GL / המתנה)';
+  for (let i = id; i != null; i = par.get(i)) { const c = by.get(i).callFrame; if (!c.url) continue; const f = srcOf(c); if (!SKIP.test(f) && !/\.js$/.test(f) === false && !/^(game|three|micro)-/.test(f)) return `${f} · ${c.functionName || '(anon)'}${leaf.url ? '' : ' → ' + leaf.functionName}`; }
+  return `${srcOf(leaf)} · ${leaf.functionName || '(anon)'}`;
+};
+const per = R.long.map(() => new Map());
 let t = profile.startTime;
 for (let i = 0; i < profile.samples.length; i++) {
   const d = profile.timeDeltas[i] || 0; t += d;
   const ms = (t - nav) / 1000, k = R.long.findIndex(([s, len]) => ms >= s && ms <= s + len);
-  if (k < 0) continue;
-  const n = by.get(profile.samples[i]), fn = n.callFrame.functionName;
-  if (fn === '(idle)') continue;
-  const me = fn === '(garbage collector)' || fn === '(program)' ? fn : `${srcOf(n.callFrame)} · ${fn || '(anon)'}`;
-  self.set(me, (self.get(me) || 0) + d / 1000);
-  const files = new Set();
-  for (let id = profile.samples[i]; id != null; id = par.get(id)) { const q = by.get(id); if (q.callFrame.url) files.add(srcOf(q.callFrame)); }
-  for (const f of files) { incl.set(f, (incl.get(f) || 0) + d / 1000); perFrame[k].set(f, (perFrame[k].get(f) || 0) + d / 1000); }
+  if (k < 0 || by.get(profile.samples[i]).callFrame.functionName === '(idle)') continue;
+  const o = owner(profile.samples[i]); per[k].set(o, (per[k].get(o) || 0) + d / 1000);
 }
-const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, Math.round(v)]);
-const out = {
-  dist: DIST, sec: SEC, long100: R.long.length, longMs: Math.round(R.long.reduce((a, l) => a + l[1], 0)),
-  programs: R.progs, links: R.link.length, linkVia: R.link.reduce((a, l) => (a[l.via || 'אחר'] = (a[l.via || 'אחר'] || 0) + 1, a), {}),
-  linkTimes: [...new Set(R.link.map((l) => Math.round((l.t - t0) / 1000)))],
-  self: top(self, 25), incl: top(incl, 30),
-  frames: R.long.map(([s, len], i) => ({ t: Math.round((s - t0) / 1000), ms: Math.round(len), links: R.link.filter((l) => l.t >= s && l.t <= s + len).length, top: top(perFrame[i], 6) })).sort((a, b) => b.ms - a.ms),
-  stalls: R.stalls.filter((s) => s.ms > 100).map((s) => ({ ms: s.ms, cause: s.cause, what: s.what, sys: s.sys, idle: s.idle, idleKey: s.idleKey, gap: s.gap, dProg: s.dProg })),
+const frames = R.long.map(([s, len], i) => ({ t: Math.round((s - t0) / 1000), ms: Math.round(len), links: R.link.filter((l) => l.t >= s && l.t <= s + len).length, top: [...per[i]].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => [k, Math.round(v)]) }));
+const out = { dist: DIST, sec: SEC, frames, programs: R.progs };
+const sum = (list, title) => {
+  const by2 = new Map();
+  for (const f of list) { const k = f.top[0] ? f.top[0][0] : '?'; const b = by2.get(k) || { n: 0, ms: 0, max: 0, t: [] }; b.n++; b.ms += f.ms; b.max = Math.max(b.max, f.ms); b.t.push(f.t); by2.set(k, b); }
+  console.log(`${title}: ${list.length} פריימים >100 (${list.reduce((a, f) => a + f.ms, 0)} מ"ש), לפי מה שרץ הכי הרבה בפריים:`);
+  for (const [k, b] of [...by2].sort((a, b2) => b2[1].n - a[1].n).slice(0, 10)) console.log(`   ${b.n}× · מרבי ${b.max} · ${k} · t=${b.t.slice(0, 5).join(',')}`);
 };
+sum(frames.filter((f) => f.t < 60), '60 השניות הראשונות');
+sum(frames.filter((f) => f.t >= 60), 'אחר כך');
+console.log(`תוכניות שיידר חדשות בנסיעה: ${R.progs.length}`);
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
-console.log(`פריימים >100: ${out.long100} (${out.longMs} מ"ש) · תוכניות חדשות ${out.programs.length} · link ${out.links} ${JSON.stringify(out.linkVia)} בשניות ${out.linkTimes.join(',')}`);
-console.log('קבצים בתוך הפריימים הארוכים (כולל, מ"ש):', out.incl.map((x) => x.join(' ')).join(' | '));
 process.exit(0);
