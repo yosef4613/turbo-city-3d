@@ -39,7 +39,7 @@ export function addAccessories(K) {
 
   // ===== מגבעת שחורה: כתר עם קפל, סרט, ושוליים מעוגלים =====
   if (acc.has('hat')) {
-    const SG = S(20, 12), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
+    const SG = S(14, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
     const tiltB = 0.06;
     const base = []; // קו הישיבה על הראש
     for (let k = 0; k <= SG; k++) { const p = surf((k / SG) * TAU, 0.62 + 0.02 * Math.cos((k / SG) * TAU), 0.0055); base.push(p); }
@@ -48,7 +48,7 @@ export function addAccessories(K) {
     const rad = (k) => [base[k][0] - cx, base[k][2] - cz];
     const Y = (y, z) => cy + y + (z - cz) * -tiltB;
     const prof = [[0.0, 1.0], [0.004, 1.012], [0.03, 1.0], [0.0302, 0.99], [0.075, 0.955], [0.098, 0.9], [0.106, 0.8], [0.1, 0.5], [0.094, 0]];
-    const pr = hi ? prof : prof.filter((_, n) => n !== 1 && n !== 3 && n !== 7);
+    const pr = prof.filter((_, n) => n !== 1 && (hi || (n !== 3 && n !== 7)));
     const g = grid(pr.length - 1, SG, (j, k) => {
       const [y, s] = pr[j], [dx, dz] = rad(k);
       const front = Math.max(0, -dz / 0.1), x = dx * s, z = cz + dz * s;
@@ -136,7 +136,7 @@ export function addAccessories(K) {
 
   // ===== משקפיים =====
   if (L.glasses) {
-    const gc = lin(L.glasses.color || '#1d2024'), round = L.glasses.style === 'round', RS = S(12, 8);
+    const gc = lin(L.glasses.color || '#1d2024'), round = L.glasses.style === 'round', RS = S(10, 8);
     const eL = head.point(-0.0318, 0, -0.0772);
     const ey = eL[1] - 0.0015, nose = head.point(0, 0.002, -0.0915);
     const zf = nose[2] - 0.0035, rx = round ? 0.0205 : 0.0245, ry = round ? 0.0195 : 0.0155, pw = round ? 2 : 3.6;
@@ -147,7 +147,7 @@ export function addAccessories(K) {
       const fr = tube(path, 3, [0, 0, 1], { capEnd: false, n: 2 });
       bld.add({ ...fr, mat: MAT_GLOSS, rough: 0.3, w: HW, color: gc });
       const ear = head.point(sx * 0.074, 0.004, 0.012), o = P(sx > 0 ? 0.25 : Math.PI - 0.25);
-      const tr = []; for (let k = 0; k <= 5; k++) { const t = k / 5; tr.push({ c: [o[0] + (ear[0] + sx * 0.004 - o[0]) * Math.pow(t, 0.5), o[1] + (ear[1] + 0.004 - o[1]) * t - 0.012 * smooth(0.85, 1, t), o[2] + (ear[2] + 0.006 - o[2]) * t], rs: 0.0011, ru: 0.0017 }); }
+      const tr = []; for (let k = 0; k <= 4; k++) { const t = k / 4; tr.push({ c: [o[0] + (ear[0] + sx * 0.004 - o[0]) * Math.pow(t, 0.5), o[1] + (ear[1] + 0.004 - o[1]) * t - 0.012 * smooth(0.85, 1, t), o[2] + (ear[2] + 0.006 - o[2]) * t], rs: 0.0011, ru: 0.0017 }); }
       const tp = tube(tr, 4, [1, 0, 0], { n: 2.5 });
       bld.add({ ...tp, mat: MAT_GLOSS, rough: 0.3, w: HW, color: gc });
     }
@@ -164,7 +164,7 @@ export function addAccessories(K) {
 
   // ===== צעיף: שתי כריכות ושני קצוות =====
   if (acc.has('scarf')) {
-    const sc = C.trim, dk = mulc(C.trim, 0.72), SG = S(13, 8);
+    const sc = C.trim, dk = mulc(C.trim, 0.72), SG = S(11, 8);
     for (const [y0, r0, w0] of [[1.507, 0.083, 0.02], [1.535, 0.076, 0.0175]]) {
       const ring = []; for (let k = 0; k <= SG; k++) { const a = (k / SG) * TAU; ring.push({ c: [Math.sin(a) * r0 * 1.04, y0 + 0.012 * Math.cos(a) * -1 + 0.012 * Math.cos(a) * 0 - 0.01 * Math.max(0, Math.cos(a)), 0.016 - Math.cos(a) * r0], rs: w0, ru: 0.0125 }); }
       const t = tube(ring, 5, [0, 1, 0], { capEnd: false, n: 2.2 });
@@ -172,7 +172,7 @@ export function addAccessories(K) {
       bld.add({ ...t, mat: MAT_CLOTH, rough: 0.96, w: [[B.neck, 0.55], [B.chest, 0.45]], color: () => { const k = (vi++ / 5 | 0); return k % 3 === 0 ? dk : sc; } });
     }
     for (const sx of [-1, 1]) {
-      const y1 = sx < 0 ? 1.1 : 1.16, NY = S(7, 4);
+      const y1 = sx < 0 ? 1.1 : 1.16, NY = S(5, 4);
       const g = grid(NY, 3, (j, k) => { const t = j / NY, y = 1.5 + (y1 - 1.5) * t, x = sx * (0.034 + 0.014 * t) + (k - 1.5) * 0.017; return [x, y, torsoFront(x * 0.9, Math.min(y, 1.46)) - 0.011 - 0.006 * Math.sin((k / 3) * Math.PI) - 0.004 * Math.sin(t * 9 + k)]; });
       fixFacing(g.p, g.i, [0, 0, -1]);
       const col = (x, y) => (y < y1 + 0.02 ? mixc(sc, [1, 1, 1], 0.25) : Math.sin(y * 150) > 0.72 ? dk : sc);

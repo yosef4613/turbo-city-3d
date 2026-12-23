@@ -307,7 +307,11 @@ function* buildGeometry(L, F, q) {
     // כשיש בגד מעל — מציירים רק את מה שנראה (החזית)
     if (shell) { // מתחת לבגד עליון רואים רק את החזית: בלי הגב
       const keep = []; const cut = Math.round(seg * 0.2);
-      for (let k = 0; k < g.i.length; k += 3) { const m = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]) % (seg + 1), j = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]) / (seg + 1) | 0; if ((m < cut || m >= seg - cut) && (!wearsJacket || rows[j][0] < 1.44 || rows[j][0] > 1.47) || rows[j][0] > (wearsJacket ? 1.475 : 1.42) || (P0 && rows[j][0] > 1.33)) keep.push(g.i[k], g.i[k + 1], g.i[k + 2]); }
+      for (let k = 0; k < g.i.length; k += 3) {
+        const a = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]), m = a % (seg + 1), y = rows[a / (seg + 1) | 0][0];
+        const c = y > 1.42 && wearsJacket && y < 1.47 ? cut >> 1 : cut; // בגובה הכתפיים — רק הפתח עצמו
+        if (m < c || m >= seg - c || y > (wearsJacket ? 1.475 : 1.42) || (P0 && y > 1.33)) keep.push(g.i[k], g.i[k + 1], g.i[k + 2]);
+      }
       g.n = computeNormals(g.p, g.i); g.i = keep;
     }
     bld.add({ ...g, mat: MAT_CLOTH, w: bodyW, color: (x, y, z) => mulc(top === 'sport_jacket' && y > 1.47 ? C.main : topC, aoBody(x, y, z)) });
@@ -316,7 +320,8 @@ function* buildGeometry(L, F, q) {
   // ===== אגן =====
   {
     const seg = D ? q.torso - 4 : q.torso;
-    const g = grid(PV.length - 1, seg, (j, k) => { const r = PV[j], p = ringAt(r, (k / seg) * TAU); return [p[0], r[0], p[1]]; }, (j, k) => [0.75 + 0.02 * Math.cos((k / seg) * TAU), 0.9 + 0.02 * j / PV.length], (x, y) => [0, y, 0.01]);
+    const PR = wearsJacket && top !== 'sport_jacket' ? PV.slice(2) : PV; // מתחת לז'קט המותן מוסתרת
+    const g = grid(PR.length - 1, seg, (j, k) => { const r = PR[j], p = ringAt(r, (k / seg) * TAU); return [p[0], r[0], p[1]]; }, (j, k) => [0.75 + 0.02 * Math.cos((k / seg) * TAU), 0.9 + 0.02 * j / PV.length], (x, y) => [0, y, 0.01]);
     const pc = C.trousers;
     bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.9, color: (x, y, z) => mulc(pc, (1 - 0.3 * smooth(0.9, 0.84, y)) * (1 - 0.12 * gauss(x, 0.01) * smooth(1.0, 0.9, y))),
       w: (x, y) => { const lw = 0.55 * smooth(0.95, 0.86, y); const r = smooth(-0.05, 0.05, x); return [[B.hips, 1 - lw], [B.thighL, lw * (1 - r)], [B.thighR, lw * r]]; } });
@@ -366,7 +371,7 @@ function* buildGeometry(L, F, q) {
   }
   if (D) {
     if (top === 'shirt' || top === 'colorful_shirt' || uniform) for (const y of [1.418, 1.335, 1.252, 1.169, 1.086]) button(0, y, uniform ? lin('#c9ced6') : top === 'colorful_shirt' ? lin('#f1f1ee') : mulc(C.shirt, 0.86));
-    if (vest || sweater || wearsJacket) for (const y of [1.44, 1.36, 1.28]) { const z = frontZ(0, y, 0) - 0.0016; const b = blob({ c: [0, y, z], r: [0.0048, 0.0048, 0.0014], seg: [6, 2] }); if (!acc.has('tie')) bld.add({ ...b, mat: MAT_GLOSS, rough: 0.35, color: mulc(C.shirt, 0.84), w: () => tw(y) }); }
+    if (vest || sweater || wearsJacket) for (const y of F.beard === 'full' || acc.has('scarf') ? [1.28] : [1.44, 1.36, 1.28]) { const z = frontZ(0, y, 0) - 0.0016; const b = blob({ c: [0, y, z], r: [0.0048, 0.0048, 0.0014], seg: [6, 2] }); if (!acc.has('tie')) bld.add({ ...b, mat: MAT_GLOSS, rough: 0.35, color: mulc(C.shirt, 0.84), w: () => tw(y) }); }
   }
 
   mark('חגורה ופרטים'); yield;
