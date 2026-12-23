@@ -155,6 +155,8 @@ function act(M, s, E, action, p) {
   if (HIST.length > 300) HIST.shift();
   E.emit('mission:action', e);
 }
+// אותו רישום לבמות של פרקים 5–6 (ch5_*, ch6_*): פעולה שהבמה ביצעה בעצמה
+export const stageAct = (M, s, E, action, kind) => act(M, s, E, action, kind ? { kind } : null);
 // מצב לבדיקות (missions.realState())
 export function realState(E) {
   const c = CUR;
