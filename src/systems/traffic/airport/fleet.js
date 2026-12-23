@@ -37,8 +37,8 @@ const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
 const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
 const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, HYST = 15, D_LOAD = 900;
-// (שער הביצועים) low: טווח צל המטוסים — צל נראה רק עד ~180 מ' מהמצלמה (שכבה אחת עד 110 מ' עומק, בפינות התמונה), ועוד חצי מטוס
-const SH_PLANE = 240, SH_PLANE_LEN = 400;
+// (שער הביצועים) low: מפת הצל מגיעה עד 110 מ' עומק (render/shadows.js) — SH_FAR עם מרווח; בלילה (ירח) — לפי מרחק
+const SH_FAR = 115, SH_NIGHT = 240, SH_PLANE_LEN = 400;
 
 export function createFleet({ ctx, root, layout }) {
   const group = new THREE.Group();
@@ -183,17 +183,29 @@ export function createFleet({ ctx, root, layout }) {
     group.add(m);
     return m;
   }
-  // הצל של המטוס (כדור שנמתח לאורך קרן השמש) עובר ליד המצלמה?
+  // הצל של המטוס (כדור שנמתח לאורך קרן השמש) נוגע בחלק של התמונה שיש בו צל (עד SH_FAR מ')?
+  const shFr = new THREE.Frustum(), shM = new THREE.Matrix4(), shC = new THREE.Vector3(), shFwd = new THREE.Vector3();
+  function shadowFrustum(cam) {
+    cam.updateMatrixWorld();
+    shM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    shFr.setFromProjectionMatrix(shM, cam.coordinateSystem, cam.reversedDepth);
+    cam.getWorldDirection(shFwd);
+  }
   function shadowNear(p, i, cam, sun, groundY) {
     const x = p.sph[i * 4], y = p.sph[i * 4 + 1], z = p.sph[i * 4 + 2], r = p.sph[i * 4 + 3];
-    const h = Math.max(0, y - groundY) + 18; // 18 — הזנב הגבוה ביותר
-    let ox = 0, oz = 0, R = SH_PLANE + r;
-    if (sun && sun.y > 0.05) { // יום: לאורך הצל
-      const hl = Math.hypot(sun.x, sun.z) || 1, L = Math.min(SH_PLANE_LEN, h * hl / sun.y);
-      ox = -sun.x / hl * L; oz = -sun.z / hl * L;
-    } else R += Math.min(SH_PLANE_LEN, h * 3); // לילה (ירח): בלי כיוון — מרווח לפי הגובה
-    const t = ox || oz ? Math.max(0, Math.min(1, ((cam.x - x) * ox + (cam.z - z) * oz) / (ox * ox + oz * oz))) : 0;
-    return Math.hypot(x + ox * t - cam.x, z + oz * t - cam.z) < R;
+    const c = cam.position;
+    const h = Math.max(0, y - groundY) + 10; // עד ראש הזנב (מרכז הכדור בערך בחצי הגובה)
+    if (!sun || !(sun.y > 0.05)) return Math.hypot(x - c.x, z - c.z) < SH_NIGHT + r + Math.min(SH_PLANE_LEN, h * 3); // לילה: בלי כיוון
+    const L = Math.min(SH_PLANE_LEN, h / sun.y); // אורך הקרן עד הקרקע
+    const dx = -sun.x * L, dy = -sun.y * L, dz = -sun.z * L;
+    shC.set(x, y, z);
+    // שתי הקצוות של הקטע מחוץ לאותו מישור — הצל לא נכנס
+    for (let k = 0; k < 6; k++) {
+      const P = shFr.planes[k], n = P.normal, da = n.dot(shC) + P.constant;
+      if (da < -r && da + n.x * dx + n.y * dy + n.z * dz < -r) return false;
+    }
+    const fa = (x - c.x) * shFwd.x + (y - c.y) * shFwd.y + (z - c.z) * shFwd.z;
+    return Math.min(fa, fa + dx * shFwd.x + dy * shFwd.y + dz * shFwd.z) < SH_FAR + r;
   }
   const put = (p, mesh, j, i) => { const a = mesh.instanceMatrix.array, s = p.src; for (let k = 0; k < 16; k++) a[j * 16 + k] = s[i * 16 + k]; };
   // הגיזום למעבר הראשי — ב-scene.onBeforeRender (אחרי עדכון המצלמה, לפני ההעלאה לכרטיס): בלי איחור של פריים
@@ -212,6 +224,21 @@ export function createFleet({ ctx, root, layout }) {
       }
       p.mesh.count = j; p.mesh.visible = j > 0;
       if (j) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); }
+    }
+    // גלגלים, רגליים ומדחפים (חלקים קטנים — כדור של 6 מ' סביב כל אחד)
+    for (const I of [tyres, struts, propsI]) {
+      if (!I.n) continue;
+      const a = I.mesh.instanceMatrix.array, src = I.src;
+      let j = 0;
+      for (let i = 0; i < I.n; i++) {
+        const o = i * 16;
+        sph.center.set(src[o + 12], src[o + 13], src[o + 14]); sph.radius = 6;
+        if (!fr.intersectsSphere(sph)) continue;
+        for (let k = 0; k < 16; k++) a[j * 16 + k] = src[o + k];
+        j++;
+      }
+      I.mesh.count = j; I.mesh.visible = j > 0;
+      if (j) { I.mesh.instanceMatrix.needsUpdate = true; I.mesh.computeBoundingSphere(); }
     }
   }
   let hookedScene = null, gone = false;
@@ -236,7 +263,7 @@ export function createFleet({ ctx, root, layout }) {
     mesh.userData.tcShadowSet = true; mesh.receiveShadow = true; mesh.castShadow = false;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
-    return { mesh, cap, n: 0, geo, m };
+    return { mesh, cap, n: 0, geo, m, src: new Float32Array(cap * 16) }; // src — כל המופעים (לפני הגיזום)
   }
   const tyres = inst(U.tyre, gearMat, 128), struts = inst(U.strut, strutMat, 96), propsI = inst(U.prop, propMat, 16);
   const tyreTris = U.tyre.index ? U.tyre.index.count / 3 : U.tyre.attributes.position.count / 3;
@@ -245,9 +272,10 @@ export function createFleet({ ctx, root, layout }) {
   function growInst(I) {
     group.remove(I.mesh); I.mesh.dispose();
     const ni = inst(I.geo, I.m, I.cap * 2);
+    ni.src.set(I.src); ni.n = I.n;
     Object.assign(I, ni);
   }
-  const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); I.mesh.setMatrixAt(I.n++, m4); };
+  const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); m4.toArray(I.src, I.n++ * 16); };
 
   // ---------- האורות ----------
   const MAXL = 512;
@@ -352,14 +380,14 @@ void main() {
     // ציור שורות האטלס (שדה הצבע — חישוב לכל פיקסל): שורה אחת כל 6 פריימים, כדי לא לתקוע פריים;
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
-    let dLod = D_LOD, low = false, sun = null;
+    let dLod = D_LOD, low = false, sun = null, shCam = null;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {
       const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
       // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
       // משולשים בשביל כמה פיקסלים בערפל). מטוס בנחיתה עם אורות — נשאר
       if (R && R.quality && R.quality() === 'low') { dLod = D_LOD_LOW; low = installHook(R); }
-      if (low && R.sunDirection) sun = R.sunDirection();
+      if (low) { if (R.sunDirection) sun = R.sunDirection(); shCam = R.camera(); if (shCam) shadowFrustum(shCam); }
     } catch { /* מתעלמים */ }
     for (const k of kinds.values()) for (const p of k.lv) p.n = 0;
     tyres.n = 0; struts.n = 0; propsI.n = 0;
@@ -389,9 +417,11 @@ void main() {
       if (pl.n >= pl.cap) growPool(pl);
       it.M.toArray(pl.src, pl.n * 16);
       pl.row[pl.n] = it.row;
-      { // כדור חוסם בנדיבות: האורך / המוטה המלאים סביב הגלגלים הראשיים
-        const I = PLANE_INFO[k.type] || PLANE_INFO['AC-NB-01'], o = pl.n * 4;
-        pl.sph[o] = p.x; pl.sph[o + 1] = p.y + I.H / 2; pl.sph[o + 2] = p.z; pl.sph[o + 3] = Math.max(I.L, I.span) + 6;
+      { // הכדור החוסם של הדגם עצמו, במקום ובכיוון של המטוס (+1 מ' מרווח)
+        if (!pl.geo.boundingSphere) pl.geo.computeBoundingSphere();
+        const bs = pl.geo.boundingSphere, o = pl.n * 4;
+        tmpV.copy(bs.center).applyMatrix4(it.M);
+        pl.sph[o] = tmpV.x; pl.sph[o + 1] = tmpV.y; pl.sph[o + 2] = tmpV.z; pl.sph[o + 3] = bs.radius + 1;
       }
       pl.n++;
       // הגלגלים
@@ -471,15 +501,16 @@ void main() {
       if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); calls++; tris += p.n * p.tris; }
       p.mesh.castShadow = !low; // ב-low הצל מהרשת הנפרדת (אחרת — כמו קודם: render מדליק צל לרשת)
       let j = 0;
-      if (low && p.n) {
+      if (low && p.n && shCam) {
         const sm = p.sh;
-        for (let i = 0; i < p.n; i++) if (shadowNear(p, i, cam || { x: cx, z: cz }, sun, groundY)) put(p, sm, j++, i);
+        for (let i = 0; i < p.n; i++) if (shadowNear(p, i, shCam, sun, groundY)) put(p, sm, j++, i);
         if (j) { sm.instanceMatrix.needsUpdate = true; sm.count = j; sm.computeBoundingSphere(); }
       }
       p.sh.count = j; p.sh.visible = j > 0;
     }
     split = low;
     for (const [I, tt] of [[tyres, tyreTris], [struts, strutTris], [propsI, propTris]]) {
+      { const a = I.mesh.instanceMatrix.array; for (let i = 0, e = I.n * 16; i < e; i++) a[i] = I.src[i]; }
       I.mesh.count = I.n; I.mesh.visible = I.n > 0;
       if (I.n) { I.mesh.instanceMatrix.needsUpdate = true; I.mesh.computeBoundingSphere(); calls++; tris += I.n * tt; }
     }
