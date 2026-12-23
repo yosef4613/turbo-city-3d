@@ -230,7 +230,8 @@ async function play(id) {
     if (rm && rm.lh && a.target && !/^F — /.test(s.obj || a.objective)) {
       await ev((t) => { const T = window.__TC3D, RM = T.api('city').rooms(), pl = RM.places().find((q) => q.id === 'lighthouse'), I = T.input, X = t.x - pl.x, Z = t.z - pl.z; let on = {};
         const key = (k, v) => { if (!!on[k] !== v) { on[k] = v; if (v) I.hold(k); else I.release(k); } };
-        for (let i = 0; i < 420 && RM.state() === 'in'; i++) { const p = RM.pos(), dx = X - p.x, dz = Z - p.z, d = Math.hypot(dx, dz), e = Math.atan2(Math.sin(Math.atan2(dx, -dz) - p.yaw), Math.cos(Math.atan2(dx, -dz) - p.yaw)); if (d < 0.35 && Z < 0) break; key('left', e < -0.08); key('right', e > 0.08); key('up', Math.abs(e) < 0.5); T.stepOnly(1); }
+        const goal = Z > -0.4 ? [0, -0.9] : [X, Z], pts = (RM.path(goal[0], goal[1]) || []).map((q) => (Array.isArray(q) ? q : [q.x, q.z])); pts.push([X, Z]); let w = 0;
+        for (let i = 0; i < 600 && RM.state() === 'in'; i++) { const p = RM.pos(); while (w < pts.length - 1 && Math.hypot(pts[w][0] - p.x, pts[w][1] - p.z) < 0.35) w++; const dx = pts[w][0] - p.x, dz = pts[w][1] - p.z, d = Math.hypot(dx, dz), e = Math.atan2(Math.sin(Math.atan2(dx, -dz) - p.yaw), Math.cos(Math.atan2(dx, -dz) - p.yaw)); if (d < 0.35 && Z < 0 && w === pts.length - 1) break; key('left', e < -0.08); key('right', e > 0.08); key('up', Math.abs(e) < 0.5); T.stepOnly(1); }
         for (const k of ['left', 'right', 'up']) key(k, false); }, a.target);
       await page.waitForTimeout(200); await run(6); continue;
     }

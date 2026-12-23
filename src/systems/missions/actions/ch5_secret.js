@@ -270,7 +270,7 @@ const road = (k) => {
       const jeep = k.M.vehicles.island_jeep, v = jeep && k.vehicle(jeep), p = k.pos();
       if (v && !stood && dist(p, v) < 80) fisherman(v);
       if (stood && !waved && p.vid === jeep) { waved = true; if (k.N) { k.N.wave('client', true); k.after(3, () => k.N.wave('client', false)); } }
-      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(false); room.lamp(true); room.prints(true); room.cell(0); }
+      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(false); room.lamp(false); room.prints(true); room.cell(0); }
       return undefined;
     },
     objective: (base) => (k.pos().vid ? base + ' · לך לפי האור' : undefined),
@@ -315,7 +315,7 @@ const tower = (k) => {
   }
   return {
     enter() {
-      night(k); L = lighthouseRoom(k); L.gear(false); L.lamp(true); L.prints(true); L.cell(0); // הגלגל הראשי חסר עד m28
+      night(k); L = lighthouseRoom(k); L.gear(false); L.lamp(false); L.prints(true); L.cell(0); // הגלגל הראשי חסר עד m28
       phase(k, 'walk', footNear(k, L.A.outside));
       const r = k.E.routePath([GCAR, 'island_bridge']), h = r && r.length > 1 ? headingOf(r[1][0] - r[0][0], r[1][1] - r[0][1]) : 2.5;
       gid = k.car('gideon_gt', { x: r ? r[0][0] : GCAR.x, z: r ? r[0][1] : GCAR.z, h });
