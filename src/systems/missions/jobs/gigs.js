@@ -32,7 +32,7 @@ export function createGigs(E, data, h) {
     try { return buildRaw(g); } finally { E.rng = saved; }
   }
   function buildRaw(g) {
-    const force = { gig: g.id, title: g.title, giver: g.giver, kind: g.kind || 'call', intro: g.intro, done: g.done, summary: g.summary || '' };
+    const force = { gig: g.id, title: g.title, giver: g.giver, kind: g.kind || 'call', intro: g.intro, done: g.done, bad: g.bad || null, summary: g.summary || '' };
     if (g.job === 'delivery') {
       const dlv = h.dlv();
       if (!dlv) return null;

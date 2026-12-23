@@ -385,7 +385,7 @@ if (needBrowser) {
         return out;
       }, { st: acts[1], pg: pages[0] });
       ok('קפיצה: activity:stunt + פרס', r2.stunt === 1 && r2.stuntEv.length === 1 && r2.stuntPay === acts[1].reward, `${r2.stunt} ₪${r2.stuntPay} ${JSON.stringify(r2.dbg)}`);
-      ok('דף יומן נאסף: activity:collected {count:1, total:40}', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 40, JSON.stringify(r2.pageEv));
+      ok('דף יומן נאסף: activity:collected {count:1, total:36} (4 דפים נפתחים רק אחרי m25)', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 36, JSON.stringify(r2.pageEv));
       const se = await sysErrors(page);
       ok('צד: אין שגיאות', !se.length && !errors.length, se.concat(errors).slice(0, 3).join(' | '));
       await page.close();
