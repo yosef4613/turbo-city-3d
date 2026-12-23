@@ -7,14 +7,16 @@
      עד סוף הביקור — ישר hls.js, ונזכרים בדפדפן רק אם hls.js אכן עלה).
    - הצלחה = currentTime מתקדם. לא עלה תוך 8 שנ׳ (חסום בסינון, אין רשת, אין CORS) או שגיאה קבועה → o.onFail(url, why):
      המערכת עוברת בשקט למלחין, והכתובת לא נוסה שוב באותו ביקור (audio/index.js). באמצע השידור: אין התקדמות 20 שנ׳ — כמו כישלון.
-   - העוצמה: "עוצמה כללית" × "מוזיקה ורדיו" (o.volume — אותה עקומה כמו יוטיוב), × 0.3 בזמן דיבור, × 0.06 במבזק / פרסומת
-     (duck — זרם חי אי אפשר לעצור ולהמשיך מאותה נקודה). השינוי — מעבר רך של ~0.2 שנ׳.
-   - נשמע רק כשצריך (setAudible: ברכב במצב משחק, הלשונית גלויה). אחרת — ההורדה נעצרת לגמרי (hls.destroy, src ריק),
-     ובחזרה — מתחברים מחדש לשידור החי. close() — יציאה מהתחנה / כיבוי הרדיו: אותו דבר, ושוכחים את הכתובת.
+   - העוצמה: "עוצמה כללית" × "מוזיקה ורדיו" (o.volume — אותה עקומה כמו יוטיוב), × 0.28 בזמן דיבור / מבזק / פרסומת — יורדת ברכות
+     (0.35 שנ׳) וחוזרת לאט (0.9 שנ׳): המוזיקה נשמעת מתחת לדיבור ולא נעלמת (סבב 4 — "השמע כל הזמן נקטע").
+   - נשמע רק כשצריך (setAudible: ברכב במצב משחק, הלשונית גלויה). אחרת — דועך לשקט, אבל נשאר מחובר עוד LINGER_MS (60 שנ׳):
+     יציאה קצרה מהרכב, מפה, תפריט, לשונית אחרת — השידור חוזר מיד, בלי שניות של חיבור מחדש. אחרי דקה — ההורדה נעצרת לגמרי
+     (hls.destroy, src ריק), ובחזרה מתחברים מחדש. close() — יציאה מהתחנה / כיבוי הרדיו: דעיכה קצרה וניתוק, ושוכחים את הכתובת.
+     כישלון בזמן שלא שומעים (לשונית מוסתרת, רשת שנרדמה) — רק מנתקים בשקט; הכתובת לא נחשבת חסומה.
    - בבדיקות (?test, בלי ‎&stream=1‎) — בלי רשת: "זרם מדומה" (o.fake: 'ok' — מתקדם מיד; 'fail' — לא מתקדם אף פעם). ‎&hls=js‎ — תמיד hls.js. ===== */
 
-const LOAD_MS = 8000, NATIVE_MS = 4000, STALL_MS = 20000, POLL_MS = 250, RAMP_MS = 220, RAMP_STEP = 30;
-const DUCK_TALK = 0.05, DUCK_FLASH = 0.06;   // דיבור של משימה / שיחה: השידור החי (יכול להיות קריין) כמעט שקט — אף פעם לא שני דוברים (r3-voice)
+const LOAD_MS = 8000, NATIVE_MS = 4000, STALL_MS = 20000, POLL_MS = 250, DOWN_MS = 350, UP_MS = 900, RAMP_STEP = 30, LINGER_MS = 60000;
+export const DUCK = 0.28;                    // דיבור / מבזק: המוזיקה נשמעת ברקע (תחנות מוזיקה — לא קריין)
 const HLS_MIME = 'application/vnd.apple.mpegurl';
 const now = () => performance.now();
 
@@ -40,14 +42,15 @@ function fakeAudio(kind) {
 
 /**
  * createStream(o) — o: { volume() → 0..1, onFail(url, why), onPlaying(url), warn(e), fake: null | 'ok' | 'fail', forceJs: bool, parent() → HTMLElement,
- *   store: {get(key), set(key, v)} (ctx.storage) }
+ *   store: {get(key), set(key, v)} (ctx.storage), linger: מ"ש להישאר מחובר כשלא שומעים }
  */
 export function createStream(o) {
   const S = { url: null, want: false, audible: false, gen: 0, el: null, hls: null, how: '', t0: 0, ok: false, base: NaN, mv: { t: NaN, at: 0 },
-    pollT: null, rampT: null, duck: 1, vol: 0, failed: '', log: [], plays: 0, gesture: null };
+    pollT: null, rampT: null, lingerT: null, fade: 1, duck: 1, vol: 0, failed: '', log: [], plays: 0, gesture: null };
   const warn = (e) => { try { o.warn && o.warn(e); } catch (x) { /* */ } };
   const note = (k, x) => { S.log.push({ k, x: x || '', t: Math.round(now() / 100) / 10 }); if (S.log.length > 12) S.log.shift(); };
-  const target = () => Math.max(0, Math.min(1, (+o.volume() || 0) * S.duck));
+  const stall = (phase, ms, why) => { note('stall-' + phase, Math.round(ms) + ' מ"ש'); try { if (S.audible && o.onStall) o.onStall(phase, ms, why); } catch (e) { warn(e); } };
+  const target = () => Math.max(0, Math.min(1, (+o.volume() || 0) * S.duck * S.fade));
   const ua = () => (typeof navigator !== 'undefined' && navigator.userAgent) || '?';
   const nativeBad = () => { try { return !!o.store && o.store.get('stream.nativeBad') === ua(); } catch (e) { return false; } };
   const markNativeBad = () => { try { if (o.store) o.store.set('stream.nativeBad', ua()); } catch (e) { /* אחסון חסום — רק לביקור הזה */ } S.noNative = true; };
@@ -58,11 +61,11 @@ export function createStream(o) {
     const el = S.el; if (!el) return;
     clearInterval(S.rampT); S.rampT = null;
     if (instant || el.fake) { el.volume = S.vol; return; }
-    const from = el.volume, to = S.vol, t0 = now();
+    const from = el.volume, to = S.vol, t0 = now(), ms = to < from ? DOWN_MS : UP_MS;
     if (Math.abs(to - from) < 0.005) { el.volume = to; return; }
     S.rampT = setInterval(() => {
       if (S.el !== el) { clearInterval(S.rampT); S.rampT = null; return; }
-      const k = Math.min(1, (now() - t0) / RAMP_MS);
+      const k = Math.min(1, (now() - t0) / ms);
       try { el.volume = Math.max(0, Math.min(1, from + (to - from) * k)); } catch (e) { /* */ }
       if (k >= 1) { clearInterval(S.rampT); S.rampT = null; }
     }, RAMP_STEP);
@@ -70,9 +73,15 @@ export function createStream(o) {
 
   /* ---------- הנגינה ---------- */
   function begin() {
-    if (S.el || !S.url || S.failed) return;
+    clearTimeout(S.lingerT); S.lingerT = null; S.fade = 1;
+    if (S.el) {                                                   // הזמן שבו לא שמענו לא נספר כתקיעה
+      S.mv.at = now(); S.stalled = false; if (!S.ok) S.t0 = now();
+      try { S.el.muted = false; } catch (e) { /* */ }
+      applyVolume(false); return;
+    }                    // עדיין מחובר — חוזר מיד
+    if (!S.url || S.failed) return;
     const g = ++S.gen;
-    S.t0 = now(); S.ok = false; S.base = NaN; S.mv = { t: NaN, at: now() };
+    S.t0 = now(); S.ok = false; S.stalled = false; S.base = NaN; S.mv = { t: NaN, at: now() };
     let el;
     if (o.fake) { el = fakeAudio(o.fake); S.how = 'fake'; }
     else {
@@ -160,17 +169,33 @@ export function createStream(o) {
       return;
     }
     if (el.paused) { S.mv = { t, at: now() }; return; }
-    if (Math.abs(t - S.mv.t) > 0.05) S.mv = { t, at: now() };
+    if (Math.abs(t - S.mv.t) > 0.05) { if (S.stalled) { S.stalled = false; stall('end', now() - S.mv.at); } S.mv = { t, at: now() }; }
+    else if (!S.stalled && now() - S.mv.at > 1200) { S.stalled = true; stall('start', now() - S.mv.at); }
     else if (now() - S.mv.at > STALL_MS) fail('נתקע');
   }
-  /* עוצרים את ההורדה לגמרי */
-  function end() {
+  /* לא שומעים עכשיו: דועך לשקט ונשאר מחובר; אחרי דקה — מתנתקים */
+  function linger() {
+    if (!S.el) return;
+    S.fade = 0; applyVolume(false);
+    clearTimeout(S.lingerT);
+    const el = S.el; setTimeout(() => { if (S.el === el && !S.audible) try { el.muted = true; } catch (e) { /* */ } }, DOWN_MS + 50);   // iOS מתעלם מ-volume
+    S.lingerT = setTimeout(() => { S.lingerT = null; if (!S.audible) { note('linger-end'); end(); } }, o.linger || LINGER_MS);
+  }
+  /* עוצרים את ההורדה לגמרי; soft — דעיכה של 0.3 שנ׳ לפני הניתוק (מעבר תחנה) */
+  function end(soft) {
     S.gen++;
+    clearTimeout(S.lingerT); S.lingerT = null;
     clearInterval(S.pollT); S.pollT = null;
     clearInterval(S.rampT); S.rampT = null;
     if (S.gesture) S.gesture();
     const h = S.hls, el = S.el;
-    S.hls = null; S.el = null; S.ok = false;
+    S.hls = null; S.el = null; S.ok = false; S.fade = 1;
+    if (soft && el && !el.fake && !el.paused && el.volume > 0.01) {
+      const v0 = el.volume, t0 = now();
+      const t = setInterval(() => { const k = Math.min(1, (now() - t0) / 300); try { el.volume = v0 * (1 - k); } catch (e) { /* */ } if (k >= 1) { clearInterval(t); drop(h, el); } }, RAMP_STEP);
+    } else drop(h, el);
+  }
+  function drop(h, el) {
     if (h) { try { h.destroy(); } catch (e) { warn(e); } }
     if (el) {
       try { el.pause(); } catch (e) { /* */ }
@@ -180,6 +205,7 @@ export function createStream(o) {
   }
   function fail(why) {
     if (!S.el) return;
+    if (!S.audible) { note('quiet-end', why); end(); return; }     // לא שומעים — לא מכריזים על כישלון; מתחברים מחדש כשחוזרים
     const url = S.url;
     note('fail', why);
     S.failed = why;
@@ -192,34 +218,34 @@ export function createStream(o) {
     open(url) {
       if (!url) { this.close(); return; }
       if (url === S.url && S.want) return;
-      end();
+      end(true);
       S.url = url; S.want = true; S.failed = ''; S.how = '';
       if (S.audible) begin();
     },
     /** יציאה מהתחנה / כיבוי: ההורדה נעצרת */
-    close() { end(); S.want = false; S.url = null; S.failed = ''; S.how = ''; },
-    /** ברכב במצב משחק והלשונית גלויה — מנגנים; אחרת — מנתקים (ובחזרה — מתחברים מחדש לשידור החי) */
+    close() { end(true); S.want = false; S.url = null; S.failed = ''; S.how = ''; },
+    /** ברכב במצב משחק והלשונית גלויה — מנגנים; אחרת — דועכים, ומתנתקים רק אחרי דקה */
     setAudible(on) {
       on = !!on; if (on === S.audible) return;
       S.audible = on;
       if (!S.want) return;
-      if (on) begin(); else end();
+      if (on) begin(); else linger();
     },
     /** talk — דיבור (שיחה, משימה, השדרן); flash — מבזק / פרסומת */
     setDuck(talk, flash) {
-      const d = flash ? DUCK_FLASH : talk ? DUCK_TALK : 1;
+      const d = flash || talk ? DUCK : 1;
       if (d === S.duck) return;
       S.duck = d; applyVolume(false);
     },
     applyVolume: () => applyVolume(false),
     /** השידור מתנגן עכשיו (התקדם, לא בהשהיה) */
-    playing: () => !!(S.el && S.ok && !S.el.paused),
+    playing: () => !!(S.el && S.ok && S.audible && !S.el.paused),
     get url() { return S.url; },
     state() {
       const el = S.el;
       const phase = !S.want ? 'off' : S.failed ? 'fail' : !el ? 'idle' : S.ok ? 'play' : 'load';
       return { phase, url: S.url, how: S.how, ok: S.ok, time: el ? Math.round((+el.currentTime || 0) * 10) / 10 : 0, paused: el ? !!el.paused : true,
-        vol: Math.round(S.vol * 1000) / 1000, duck: S.duck, failed: S.failed, plays: S.plays, hls: !!S.hls, log: S.log.slice(-8) };
+        vol: Math.round(S.vol * 1000) / 1000, duck: S.duck, fade: S.fade, audible: S.audible, failed: S.failed, plays: S.plays, hls: !!S.hls, log: S.log.slice(-8) };
     },
   };
 }
