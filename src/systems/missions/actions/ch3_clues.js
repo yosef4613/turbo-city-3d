@@ -447,7 +447,7 @@ const posts = {
     }
     if (st.phase === 'walk') { if (p.x < 931 && Math.abs(p.z - 1185) < 4) { st.phase = 'mini_posts'; M.dirty = true; } return null; }
     if (st.phase === 'mini_posts') {
-      const near = posts.near(st, E);
+      const near = posts.near(st, E) * 100 + posts.near(st, E, true);
       if (near !== st.nearI) { st.nearI = near; M.dirty = true; }
       // שני עמודים לא נכונים או 40 שנ' — סמן על עמוד הברזל, ונחום מצביע עליו
       st.ct = (st.ct || 0) + dt;
@@ -478,7 +478,8 @@ const posts = {
     return null;
   },
   showIron(st, E, on) { const c = REAL.rt(E); if (on) REAL.setMark(c, postX(PIER.ironIndex), PIER.postZ, 1.2, true, PIER.deck); else REAL.setMark(c, null); },
-  near(st, E) { const p = E.pos(); let b = -1, bd = 1.7; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd && !st.tried[i]) { bd = d; b = i; } }); return b; }, // עמוד שכבר נבדק לא מוצע שוב
+  // עמוד שכבר נבדק לא מבקש "F" שוב (all — כולל כאלה)
+  near(st, E, all) { const p = E.pos(); let b = -1, bd = 1.7; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd && (all || !st.tried[i])) { bd = d; b = i; } }); return b; },
   leave(M, st, E) { st.phase = 'mini_posts'; st.cam.end(); REAL.showBar(null); pose(E, null); lockPlayer(E, false); M.dirty = true; },
   interact(M, s, st, E) {
     if (st.phase !== 'mini_posts') return st.phase === 'mini_scrub';
@@ -526,6 +527,8 @@ const posts = {
   // הסמן מתקדם לנקודה הבאה כבר כשנכנסים לעיגול שלו — לא עומדים על סמן שלא זז
   target(M, s, st, E) {
     const p = E.pos();
+    // אחרי הרמז (שני עמודים או 40 שניות) — סמן גם במפה, על עמוד הברזל
+    if (st.phase === 'mini_posts' && st.lvl && p.x <= 940 && Math.abs(p.z - 1185) <= 8) return posts.near(st, E) === PIER.ironIndex ? null : { x: postX(PIER.ironIndex), z: PIER.postZ + 1, radius: 1, label: 'עמוד הברזל' };
     if (!(st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)))) return null;
     const way = [[941, 1188], [935, 1186], [927, 1185]];
     let i = p.x > 942 ? 0 : p.x > 936 ? 1 : 2;
@@ -534,7 +537,7 @@ const posts = {
   },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
-    if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : (Object.keys(st.tried).length ? 'זה עץ. ' : '') + s.objective;
+    if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : posts.near(st, E, true) >= 0 ? 'זה עץ — נסה עמוד אחר' : s.objective;
     return st.phase === 'mini_scrub' ? F() + 'החזק ושפשף את החלודה' : 'שבע, שלוש, אחת־עשרה';
   },
   exit(M, s, st, E) {
