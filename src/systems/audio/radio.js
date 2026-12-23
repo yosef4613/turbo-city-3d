@@ -119,7 +119,7 @@ export function createRadio(o) {
     if (!it.g) { it.g = ac.createGain(); it.g.connect(S.g); if (a > 0.5) { it.g.gain.setValueAtTime(0, now); it.g.gain.linearRampToValueAtTime(it.gain, now + 0.35); } else it.g.gain.value = it.gain; }
     // קטע שאיחר (המחשב היה תקוע): לא חותכים את המוזיקה — השיר כולו זז, וממשיך בדיוק מהתו הבא אחרי הפסקה קצרה (r4-audio-cuts)
     let at = it.T0 + a - LEAD; const src = ac.createBufferSource(); src.buffer = buf; src.connect(it.g);
-    if (at < now + 0.01) { const d = now + 0.02 - at; if (a > (it.firstA || 0)) { st.stats.late++; st.stats.lateMs += Math.round(d * 1000); } else { st.stats.gaps++; st.stats.gapMs += Math.round(d * 1000); } it.T0 += d; at += d; }
+    if (at < now + 0.01) { const d = now + 0.02 - at; if (a > (it.firstA || 0)) { st.stats.late++; st.stats.lateMs += Math.round(d * 1000); o.emit('audio:late', { what: 'radio', ms: Math.round(d * 1000), title: it.title }); } else { st.stats.gaps++; st.stats.gapMs += Math.round(d * 1000); } it.T0 += d; at += d; }
     src.start(at);
     const c = { it, a, src, end: at + buf.duration };
     src.onended = () => { try { src[DC](); } catch (e) { /* */ } const i = st.chunks.indexOf(c); if (i >= 0) st.chunks.splice(i, 1); };
