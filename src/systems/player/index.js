@@ -103,10 +103,10 @@ export default function createPlayer() {
     if (y != null) {
       let h = w.heightAt(x, z);
       const top = w.raycastGround(x, z);
-      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return top;
+      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return volumeFloor(x, z, yIn, top); // (r5-farm) גם ברגל: רצפות ומדרגות של מקום עם מפלסים
       const dk = w.deckAt ? w.deckAt(x, z) : null;
       if (dk != null && dk > h && dk <= y + 1.2) h = dk;
-      return Number.isFinite(h) ? h : 0;
+      return volumeFloor(x, z, yIn, Number.isFinite(h) ? h : 0);
     }
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
