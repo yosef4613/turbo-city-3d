@@ -7,7 +7,7 @@ import {
 } from './plan.js';
 
 export const TRAILER_Y = 1.25;   // ראש הנגרר
-const TRAILER_MID = 6.4;         // ממרכז הגרירה למרכז המכולה, לאחור
+const TRAILER_MID = 5.55;        // מפין הגרירה למרכז המכולה, לאחור (mesh.js TRAILER_DECK.z)
 const NTRACT = 8;
 
 // ציר אחד של מנוף: תאוצה מוגבלת ועצירה מדויקת

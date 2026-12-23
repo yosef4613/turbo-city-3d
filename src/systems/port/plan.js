@@ -82,7 +82,7 @@ export function railRoute(term) {
   return makeRoute([[mx, Z0], [LANE_PASS, Z0], [LANE_PASS, ZO], [1396, ZO], [1396, zl], [1253, zl], [1253, zr], [1401, zr], [1401, ZB], [LANE_BACK, ZB], [LANE_BACK, Z1 + 2], [LANE_IN, Z1 - 8], [LANE_IN, Z0], [mx, Z0]], 6);
 }
 // משאיות הכביש בתוך הנמל: מרחוב הרציף, מערבה, צפונה בנתיב היציאה של הערימה, ומזרחה בחזרה לרחוב
-export const GATE_IN = { x: 1300, z: 2784.5 }, GATE_OUT = { x: 1300, z: 2597.5 };
+export const GATE_IN = { x: 1300, z: 2767.5 }, GATE_OUT = { x: 1300, z: 2597.5 };
 export function truckRoute(inPose, outPose) {
   return makeRoute([[inPose.x, inPose.z + 9], [inPose.x, GATE_IN.z, 8], [LANE_OUT, GATE_IN.z, 9], [LANE_OUT, GATE_OUT.z, 9], [outPose.x, GATE_OUT.z, 8], [outPose.x, GATE_OUT.z + 14]], 8);
 }

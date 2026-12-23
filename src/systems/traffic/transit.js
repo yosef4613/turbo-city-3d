@@ -13,6 +13,7 @@ import { createTrains } from './train.js';
 import { buildShipQ, createShipAtlas, CARGO_BRANDS, buildMarinaQ, marinaMat } from './ships_q.js';
 import { createWakes } from './wakes.js';
 import { PORT } from '../../shared/portstate.js';
+import { createPort } from '../port/index.js';
 import { isWater, heightAt } from '../../shared/terrain.js';
 import { HARBOR, TB, harborShipPaths, unberthTurn } from '../../shared/bigbridges.js';
 
@@ -722,134 +723,6 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     group.add(marina, marinaGlass, marinaFar);
     marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
   }
-  // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
-  // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
-  const trkRng = ctx.rng('port-trucks'); // סימולציה — זרם עם זרע, לא Math.random (שתי ריצות זהות)
-  const NTRUCK = 7, BOXC = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'];
-  let trk = null, trkTry = 0;
-  // r4-stall-drive: בנייה במנות — מנה לכל צעד (מסלול ועצירות, רשתות, צורות לשכבה הרחוקה): קודם 16–20 מ"ש בצעד אחד
-  let trkGen = null;
-  function buildTrucksLazy() {
-    if (!trkGen) trkGen = buildTrucksGen();
-    if (trkGen.next().done) trkGen = null;
-  }
-  function* buildTrucksGen() {
-    const cr = PORT.cranes.filter(Boolean);
-    if (trk || cr.length < 1) return;
-    let lx = 0; for (const c of cr) lx += c.x; lx /= cr.length;
-    const gate = (world.poi || []).find((p) => p.id === 'port_gate');
-    const gx = gate ? gate.x - 2 : 1398, gz = gate ? gate.z : 2801;
-    const zs = world.bigbridges ? 3030 : 3048; // (r4-bridges) הפנייה הדרומית — לפני שדרת המגדלים, לא עליה
-    const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, zs], [1296, zs], [1296, gz + 4], [gx, gz + 4]], 2));
-    // נקודת העצירה של כל עגורן על המסלול
-    // (r4-stall-drive: המרחק משתנה לכל היותר מטר לכל מטר נסיעה — מדלגים על מה שבטוח רחוק יותר; אותה תוצאה בדיוק, ‎1/20 מהדגימות)
-    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } ss += Math.max(1, Math.floor(d - bd)); } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
-    yield;
-    const g = createGB();
-    // משאית סמי־טריילר (16.5 מ'): קבינה מקדימה (‎-Z), שלדה, גלגלים, עמודי הנעילה של המכולה
-    g.box(0, 1.9, -6.9, 2.5, 2.6, 2.3, '#e8e8e2'); g.box(0, 2.2, -8.06, 2.3, 1.0, 0.05, '#24394c'); g.box(0, 3.35, -6.6, 2.4, 0.3, 1.6, '#d8d8d2');
-    g.box(0, 0.9, 0, 2.4, 0.35, 15.5, '#3a3f44');
-    for (const z of [-7, -4.6, -3.4, 4.6, 5.8, 7.0]) for (const sd of [1, -1]) g.box(sd * 1.05, 0.5, z, 0.5, 1.0, 1.0, '#1d1f22');
-    g.box(0, 0.95, -8.0, 2.4, 0.5, 0.3, '#2a2f35');
-    const gb = createGB();
-    gb.box(0, 0, 0, 2.44, 2.59, 12.2, '#ffffff', { noBottom: true });
-    const tm = new THREE.InstancedMesh(g.build(), stdMat({ roughness: 0.6 }), NTRUCK);
-    const bm = new THREE.InstancedMesh(gb.build(), stdMat({ roughness: 0.6 }), NTRUCK);
-    tm.name = 'port-trucks'; bm.name = 'port-boxes';
-    tm.castShadow = true; bm.castShadow = true;
-    const cc = new THREE.Color();
-    for (let i = 0; i < NTRUCK; i++) bm.setColorAt(i, cc.set(BOXC[i % 4]));
-    yield;
-    // בשכבה המשותפת של התנועה (farcars — BatchedMesh אחד, בלי קריאות ציור משלהן): משאית ריקה + משאית עם מכולה בכל צבע.
-    // אם אין שכבה / אין מקום — ה-InstancedMesh למעלה (גיבוי)
-    let fs = null;
-    try {
-      const F = E.far;
-      if (F) {
-        const truckG = g.build();
-        const empty = F.shape([{ g: truckG }]);
-        const full = [];
-        for (const c of BOXC) { yield; const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); full.push(F.shape([{ g: truckG }, { g: b.build() }])); }
-        if (empty >= 0 && full.every((x) => x >= 0)) fs = { empty, full };
-      }
-    } catch { fs = null; }
-    const T = [];
-    for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
-    for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + trkRng.next() * 20; }
-    yield;
-    // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
-    const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
-    for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
-    group.add(tm, bm); // רק עכשיו — לפני שיש מיקומים המשאיות היו מופיעות בראשית
-    trk = { path, stops, T, tm, bm, picked: 0, fs, ys };
-    PORT.trucks = true;
-  }
-  function updateTrucks(dt) {
-    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1 || trkGen) buildTrucksLazy(); return; }
-    const { path, stops, T } = trk;
-    for (let i = 0; i < T.length; i++) {
-      const t = T[i];
-      if (t.st === 'gone') { t.t -= dt; if (t.t <= 0 && !T.some((o) => o !== t && o.st !== 'gone' && o.s < 25)) { t.st = 'drive'; t.s = 0; t.box = -1; t.v = 0; } continue; }
-      // המשאית שלפניה
-      let gap = 1e9;
-      for (const o of T) if (o !== t && o.st !== 'gone' && o.s > t.s) gap = Math.min(gap, o.s - t.s);
-      let vmax = 8.5;
-      if (gap < 22) vmax = Math.max(0, (gap - 19) * 1.5);
-      // עגורן שמכין מכולה — עוצרים מתחתיו (רק משאית ריקה, אחת לכל עגורן)
-      if (t.box < 0 && !t.stop) for (const st of stops) {
-        const c = PORT.cranes[st.k];
-        const ahead = st.s - t.s;
-        if (ahead > 0 && ahead < 45 && !st.truck && c && (c.pending || (c.work && c.u > 0.45))) { st.truck = t; t.stop = st; break; }
-      }
-      if (t.stop) {
-        const ahead = t.stop.s - t.s, c = PORT.cranes[t.stop.k];
-        vmax = Math.min(vmax, Math.max(0, ahead * 0.6));
-        if (ahead < 0.6) {
-          if (c && c.pending) { c.pending = false; t.box = c.ci; PORT.picked++; trk.picked++; t.stop.truck = null; t.stop = null; }
-          else if (!c || (!c.work && !c.pending)) { t.stop.truck = null; t.stop = null; }
-        }
-      }
-      t.v += Math.max(-4 * dt, Math.min(1.5 * dt, vmax - t.v));
-      t.s += Math.max(0, t.v) * dt;
-      if (t.s >= path.L) { t.st = 'gone'; t.t = 8 + trkRng.next() * 18; if (t.stop) { t.stop.truck = null; t.stop = null; } }
-    }
-  }
-  const _tm4 = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tup = new THREE.Vector3(0, 1, 0), _tz = new THREE.Vector3(0, 0, 0);
-  function placeTrucks(cp) {
-    if (!trk) return;
-    const { path, T, tm, bm, fs } = trk;
-    // רחוק מהנמל (מעל 1.4 ק"מ) — לא מציירים את המשאיות
-    const vis = !cp || Math.abs(cp.x - path.pts[3][0]) + Math.abs(cp.z - 2800) < 1400;
-    tm.visible = false; bm.visible = false;
-    if (!vis) return;
-    if (fs) {
-      let okAll = true;
-      for (let i = 0; i < T.length && okAll; i++) {
-        const t = T[i];
-        if (t.st === 'gone') continue;
-        samplePath(path, t.s, _q);
-        _tq.setFromAxisAngle(_tup, -_q.h);
-        _tm4.compose(_tv.set(_q.x, trk.ys[Math.min(trk.ys.length - 1, Math.round(t.s / 2))], _q.z), _tq, _ts.set(1, 1, 1));
-        okAll = E.far.put(t.box >= 0 ? fs.full[t.box] : fs.empty, _tm4);
-      }
-      if (okAll) return;
-    }
-    tm.visible = true; bm.visible = true;
-    for (let i = 0; i < T.length; i++) {
-      const t = T[i];
-      if (t.st === 'gone') { _tm4.makeScale(0, 0, 0); tm.setMatrixAt(i, _tm4); bm.setMatrixAt(i, _tm4); continue; }
-      samplePath(path, t.s, _q);
-      const y = trk.ys[Math.min(trk.ys.length - 1, Math.round(t.s / 2))];
-      _tq.setFromAxisAngle(_tup, -_q.h);
-      _tm4.compose(_tv.set(_q.x, y, _q.z), _tq, _ts.set(1, 1, 1)); tm.setMatrixAt(i, _tm4);
-      if (t.box >= 0) { _tm4.compose(_tv.set(_q.x, y + 1.08 + 1.3, _q.z), _tq, _ts.set(1, 1, 1)); bm.setColorAt(i, _cc.set(BOXC[t.box])); }
-      else _tm4.compose(_tz, _tq, _ts.set(0, 0, 0));
-      bm.setMatrixAt(i, _tm4);
-    }
-    tm.instanceMatrix.needsUpdate = true; bm.instanceMatrix.needsUpdate = true; if (bm.instanceColor) bm.instanceColor.needsUpdate = true;
-    tm.computeBoundingSphere(); bm.computeBoundingSphere();
-  }
-  const _cc = new THREE.Color();
   // ---------- השובל ----------
   let wakes = null, lastNow = 0;
   function feedWakes() {
@@ -1019,13 +892,18 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
+  // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
+  let port = null;
+  const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
+  yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
+
   return {
     update(dt, focus) {
       updateBuses(dt, focus);
       updateTrain(dt, focus);
       updatePlanes(dt);
       updateShips(dt);
-      updateTrucks(dt);
+      if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {
       frameN++;
@@ -1035,13 +913,14 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       placePlanes(real, a);
       placeShips(a);
       uTime.value = E.now();
-      try { let cp0 = null; try { const c = ctx.api('render').camera(); cp0 = c ? c.position : null; } catch { /* */ } placeTrucks(cp0); } catch (e) { ctx.warn('משאיות הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); trk = null; }
+      placeFar();
+      if (port) { try { let c = null; try { c = ctx.api('render').camera(); } catch { /* */ } port.frame(c, a, real, night); } catch (e) { portFail(e); } }
       if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
       if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
-      placeFar();
     },
-    busAcc,
-    onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
+    busAcc: (a, v, v0, p) => (a.haul ? (port ? port.haulAcc(a, v, v0, p) : 1e9) : busAcc(a, v, v0, p)),
+    get port() { return port; },
+    onDrop(a) { if (a.haul && port) port.onDrop(a); const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
@@ -1055,11 +934,12 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         fleet: ships.map((s) => ({ kind: s.kind, name: s.name, ph: s.phases[s.ph].kind, x: Math.round(s.x), z: Math.round(s.z), busy: !!s.busy })),
         marina: marinaInfo,
         wakes: wakes ? wakes.count() : 0,
-        trucks: trk ? { n: trk.T.filter((t) => t.st !== 'gone').length, loaded: trk.T.filter((t) => t.box >= 0).length, picked: trk.picked, stops: trk.stops.length } : null,
+        harbor: port ? port.snapshot() : null, // systems/port
         port: { docked: PORT.docked, dockT: Math.round(PORT.dockT), lifts: PORT.lifts, craneMoves: PORT.craneMoves, logos: logosState, logosN },
       };
     },
     dispose() {
+      if (port) port.dispose();
       if (wakes) wakes.dispose();
       if (trains2) trains2.dispose();
       root.remove(group);

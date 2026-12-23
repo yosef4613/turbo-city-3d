@@ -1,0 +1,118 @@
+// הנמל — הפעלה מלאה (מכונה 82, r5-port). נקרא מ-traffic/transit.js. מחבר את פנקס המכולות (sim.js) לאוניות (PORT.fleet,
+// PORT.ship), לעגורני הרציף (city/landmarks.js מצייר, לפי PORT.cranes[k].st), לרכבת המשא (traffic/train.js), ולמשאיות הכביש (road.js).
+// רחוק מהשחקן — חישוב בלבד, בצעדים של 4, בלי ציור. המסמך: docs/v2/r5-port.md
+import { PORT } from '../../shared/portstate.js';
+import { heightAt } from '../../shared/terrain.js';
+import { createPortSim } from './sim.js';
+import { createRoad } from './road.js';
+import { createView } from './view.js';
+import { CENTER, CROSS, RAIL_H, BOX_H } from './plan.js';
+
+export function createPort(E, group, freight) {
+  const { ctx } = E;
+  const rng = ctx.rng('port');
+  const groundAt = (x, z) => heightAt(x, z);
+  const T0 = freight ? freight.terms[0] : null, T1 = freight ? freight.terms[1] : null;
+  const rail = freight ? { x: T0.x, z: T0.z, y: T0.y, h: RAIL_H, air: { x: T1.x, y: T1.y, z: T1.z }, airCrane: null, groundAt, wagonMatrix: freight.wagonMatrix } : { h: RAIL_H, y: 0, air: { x: 1e9, y: 0, z: 1e9 }, groundAt, wagonMatrix: () => false };
+  const pl = { x: 0, z: 0, half: 0 };
+  let plOk = false, focus = { x: 0, z: 0 };
+  const crossClear = () => {
+    if (plOk && Math.abs(pl.x - 1300) < 9 && Math.abs(pl.z - CROSS.z) < 34) return false;
+    const A = E.agents;
+    for (let i = 0; i < A.length; i++) { const a = A[i]; if (Math.abs(a.x - 1300) < 9) { const dz = a.z - CROSS.z, to = -Math.cos(a.h) * a.v * dz < 0; if (Math.abs(dz) < 9 || (to && Math.abs(dz) < 14 + a.v * 4)) return false; } }
+    return true;
+  };
+  const events = [];
+  const sim = createPortSim({ rng, groundAt, rail: freight ? rail : null, crossClear, playerAt: () => (plOk ? pl : null) });
+  const road = createRoad(E, sim, { groundAt, playerAt: () => (plOk ? pl : null), log: (t, what) => { events.push([Math.round(sim.S.t), t.id, what]); if (events.length > 40) events.shift(); if (what === 'delivered') PORT.delivered = (PORT.delivered || 0) + 1; } });
+  const view = createView({ ctx, group, sim, road, far: E.far, rail });
+  PORT.trucks = true;
+
+  // ---------- הרכבת: הקרונות הם מחזיקים בפנקס; בשדה התעופה עגורן שני פורק ----------
+  const W = sim.S.wagons;
+  let air = null;
+  const pileAir = [];
+  if (freight) {
+    const st = { at: false, y: 0, want: 0, ready: (i) => freight.aligned(i) };
+    sim.setTrain(st);
+    air = rail.airCrane = { x: T1.x, y: T1.y + 9.2, z: T1.z, vx: 0, vy: 0, lat: 9.7, w: 0, ph: 0, i: -1, cargo: null };
+    freight.setControl({
+      // בכל צעד בתחנה: מחזיר את הקרון שצריך להיות מתחת לעגורן, או -1 כשאפשר לצאת
+      station(isPort, dwell) {
+        st.at = isPort; st.y = T0.y + 1.33;
+        if (isPort) {
+          const next = W.findIndex((u) => !u);
+          if (next < 0 && !sim.rail.job) return -1;
+          if (dwell > 240 && W.some(Boolean) && !sim.wagonPending.size) return -1; // לא מחכים לנצח
+          return sim.wagonPending.size ? st.want : Math.max(0, next);
+        }
+        for (let i = 0; i < W.length; i++) if (W[i] && !W[i].fixed) return i;
+        return air.cargo || air.ph ? Math.max(0, air.i) : -1;
+      },
+    });
+    for (let i = 0; i < W.length; i++) { const u = sim.makeUnit('40'); W[i] = u; u.busy = true; sim.stage(u, 'train'); }
+    W[2] = kill(W[2]); W[3] = kill(W[3]); // מתחילה בנמל, חצי טעונה — העגורן ממשיך
+  }
+  function kill(u) { sim.kill(u); return null; }
+  function airStep(dt) {
+    const c = air, go = (k, to, v) => { const d = to - c[k], s = v * dt; if (Math.abs(d) <= s) { c[k] = to; return true; } c[k] += Math.sign(d) * s; return false; };
+    const top = T1.y + 9.2, deck = T1.y + 1.33 + BOX_H;
+    const at = freight.at() === T1.id;
+    const tier = pileAir.length, gy = groundAt(T1.x, T1.z + c.side * 9.7) + 0.05;
+    if (c.ph === 0) { go('y', top, 2.2); if (at) { const i = W.findIndex(Boolean); if (i >= 0) { c.i = i; c.ph = 1; } } } else if (c.ph === 1) { if (go('lat', 0, 2) && freight.aligned(c.i)) c.ph = 2; } else if (c.ph === 2) { if (go('y', deck, 2.4)) { c.w += dt; if (c.w > 1) { c.w = 0; c.cargo = W[c.i]; W[c.i] = null; if (c.cargo) { c.cargo.wagon = 0; sim.stage(c.cargo, 'rail'); } c.ph = 3; } } } else if (c.ph === 3) { if (go('y', top, 2.4)) c.ph = 4; } else if (c.ph === 4) { if (go('lat', tier % 2 ? 12.6 : 9.7, 2)) c.ph = 5; } else if (c.ph === 5) {
+      const y = gy + Math.floor(tier / 2) * 2.62;
+      if (go('y', y + BOX_H, 2.4)) { c.w += dt; if (c.w > 1) { c.w = 0; const u = c.cargo; c.cargo = null; if (u) { u.x = T1.x; u.z = T1.z + c.side * c.lat; u.y = y; u.h = Math.PI / 2; sim.stage(u, 'airport'); pileAir.push(u); } c.ph = 0; } }
+    }
+    c.x = T1.x; c.z = T1.z + c.side * c.lat;
+    if (c.cargo) { const u = c.cargo; u.x = c.x; u.z = c.z; u.y = c.y - BOX_H; u.h = Math.PI / 2; }
+    // המכולות שנפרקו נכנסות למחסן המטען כשאיש לא מסתכל
+    if (pileAir.length && c.ph === 0 && (pileAir.length > 5 || !at) && ((focus.x - T1.x) ** 2 + (focus.z - T1.z) ** 2 > 260 * 260 || !E.visible(T1.x, T1.z))) while (pileAir.length > (at ? 0 : 1)) sim.kill(pileAir.shift());
+  }
+  if (air) air.side = T1.side;
+
+  // ---------- עגורני הרציף ----------
+  let stsN = 0;
+  function bindSts() { // landmarks.js רושם את המיקומים בבניית העיר
+    const P = PORT.cranes;
+    while (stsN < P.length && P[stsN]) { P[stsN].st = sim.addSts({ k: stsN, z: P[stsN].z, y0: P[stsN].y0 }); stsN++; }
+  }
+  let acc = 0, near = true;
+  const pp = {};
+  function update(dt, f) {
+    focus = f;
+    plOk = false;
+    const d = Math.hypot(f.x - CENTER.x, f.z - CENTER.z);
+    if (d < 700) { const Pl = ctx.api('player'); const p = Pl && Pl.positionInto ? Pl.positionInto(pp) : Pl && Pl.position ? Pl.position() : null; if (p && Number.isFinite(p.x)) { pl.x = p.x; pl.z = p.z; pl.half = f.mode === 'drive' ? 2.2 : 0; plOk = true; } } else if (f.ok) { pl.x = f.x; pl.z = f.z; pl.half = 0; plOk = true; }
+    if (stsN < 4) bindSts();
+    PORT.docked = !!(PORT.ship ? PORT.ship.docked : PORT.docked);
+    road.step(dt, f);
+    near = d < 1500;
+    acc += dt;
+    if (!near && acc < dt * 3.5) return;
+    const h = acc; acc = 0;
+    if (PORT.fleet) sim.shipLoads(PORT.fleet);
+    sim.setShip(PORT.ship || null);
+    sim.step(h);
+    if (air) { for (let i = 0; i < W.length; i++) if (W[i]) W[i].wagon = i + 1; airStep(h); }
+    PORT.lifts = sim.S.stats.sts;
+    let mv = 0; for (const c of sim.sts) mv += c.job ? 1 : 0;
+    PORT.craneMoves += mv;
+    PORT.picked = sim.S.stats.sts;
+  }
+  const CAM = { t: 0 };
+  function frame(cam, alpha, real, night) { CAM.t += 1; view.frame(cam, alpha, real || 1 / 60); if (CAM.t % 30 === 1) view.night(night); }
+  return {
+    sim, road, update, frame, view, rail, events,
+    haulAcc: road.acc, onDrop: road.onDrop,
+    // הגוררים שחוצים את רחוב הרציף — מכשול לתנועה
+    obstacles(add) { for (const t of sim.S.tractors) if (t.z > 3020 && t.x > 1284 && t.x < 1324) { const m = 6; add(t, t.x - Math.sin(t.th) * m, t.z + Math.cos(t.th) * m, t.th, t.v, 16, 2.6); } },
+    // קיר לשחקן ברגל (כמו קרונות הרכבת)
+    near(x, z, r, out) {
+      if ((x - CENTER.x) ** 2 + (z - CENTER.z) ** 2 > 420 * 420) return;
+      for (const t of sim.S.tractors) { const mx = t.x - Math.sin(t.th) * 5, mz = t.z + Math.cos(t.th) * 5; if ((mx - x) ** 2 + (mz - z) ** 2 < (r + 9) ** 2) out.push({ x: mx, y: t.gy, z: mz, heading: t.th, len: 15.5, w: 2.6, h: 3.4, side: t.v > 0.5, v: t.v }); }
+    },
+    find: sim.find,
+    snapshot: () => ({ t: Math.round(sim.S.t), stats: { ...sim.S.stats }, stack: sim.count(), buf: sim.S.buf.length, wagons: W.map((u) => (u ? u.boxes[0].num : null)), tractors: sim.S.tractors.map((t) => [Math.round(t.x), Math.round(t.z), t.cargo ? 1 : 0, Math.round(t.wait)]), sts: sim.sts.map((c) => (c.job ? c.ph : -1)), road: road.ready() ? road.snapshot() : null, dests: road.dests.map((d) => d.D.id), view: view.stats(), events: events.slice(-6) }),
+    dispose() { road.dispose(); view.dispose(); },
+  };
+}
