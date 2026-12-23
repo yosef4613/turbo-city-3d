@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { normalize, buildStorey } from './kit.js';
 import { atlas, buildingUniforms, createRoomMaterial, createGlassMaterial, m } from './kit_mat.js';
 import { RoomGeo } from './kit_geo.js';
+import { viewUniforms } from './kit_view.js';
 import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople, warmLooks } from './kit_people.js';
@@ -32,7 +33,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     const b = await buildStorey(B, S, signs, pause);
     const g = new THREE.Group(); g.name = 'storey-' + S.id;
     const inner = new THREE.Group(); inner.position.y = S.y; g.add(inner);
-    const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon } };
+    const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon }, ...viewUniforms() };
     const mat = createRoomMaterial(U, US), main = new THREE.Mesh(b.main.geo, mat); main.name = 'rooms-main-' + S.id; main.frustumCulled = false; inner.add(main);
     ST.push({ S, b, g, inner, mat, main, US, leaves: [], props: [] }); root.add(g); await pause();
   }
@@ -287,6 +288,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     R, step, frame, close, plan, nearest, act, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
     actions: () => actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, storey: a.si, room: a.roomId, text: val(a.text) })), exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, out: e.out, storey: e.si, w: e.w })), run: (id) => { const a = actions.find((q) => q.id === id); return a ? act(a) : false; },
     view, S, menu: () => (S.menu ? { title: S.menu.title, options: S.menu.options.map((o) => o.label) } : null), root,
+    /** לבדיקות: בוחר בתפריט הפתוח את השורה שמתאימה; null — אין כזאת */
+    choose: (re) => { const i = S.menu ? S.menu.options.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = S.menu.options[i].label; ctx.emit('ui:choice', { id: S.menu.id, choice: i }); return l; },
   };
 }
 // כנף דלת: ציר ב-x=0, הכנף לכיוון ‎+x, מידה 1×1 (ננעצת לפי רוחב וגובה), עם ידית וחלון קטן
