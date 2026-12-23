@@ -1170,7 +1170,9 @@ const wheelRope = () => new THREE.CylinderGeometry(0.03, 0.03, 1, 6);
 
 // בחזרה למוסך (drive_to רגיל): הכול נראה ברכב, ושיחה בדרך
 function m27Home(k) {
-  return { enter() { dayOnly(k.E); cargoHas(k.E, 4); }, tick() { return k.st.tg && dist(k.pos(), k.st.tg) < 24 && k.pos().vid && k.pos().kmh > 9 ? 'hold' : undefined; } };
+  // עוצרים לפני חצר הבנייה, לא בתוכה: הטנדר עמד על השלדה וחסם את הדרך סביבה
+  const park = () => { const y = findYard(k.E); for (const [r, f] of [[0, 14], [9, 9], [-9, 9], [0, 18]]) { const q = rel(y, r, f); if (!k.E.isWater(q.x, q.z) && !(k.E.api('city').collidersNear(q.x, q.z, 2.5) || []).length) return q; } return null; };
+  return { enter() { dayOnly(k.E); cargoHas(k.E, 4); const q = park(); if (q && k.st.tg) k.st.tg = { ...k.st.tg, x: q.x, z: q.z, radius: 8, poi: undefined }; }, tick() { return k.st.tg && dist(k.pos(), k.st.tg) < 24 && k.pos().vid && k.pos().kmh > 9 ? 'hold' : undefined; } };
 }
 
 // ---------- הבנייה ----------

@@ -110,6 +110,9 @@ window.__p = (() => {
       const q = P.position();
       if (last && Math.hypot(q.x - last.x, q.z - last.z) < 0.02) still += 4; else still = Math.max(0, still - 2);
       last = q;
+      // רועד מול מכשול בלי להתקדם (m27, חצר הבנייה): לא התקרבנו חצי מטר ב-3 שנ' — גם זו תקיעה
+      if (walk.pk !== tk) { walk.pk = tk; walk.pd = 1e9; walk.pt = 0; }
+      if (d < walk.pd - 0.5) { walk.pd = d; walk.pt = 0; } else if ((walk.pt += 4) > 180) { walk.pt = 0; walk.pd = 1e9; still = 61; }
       // תקוע מול מכשול: עוקפים בקשת (90° לצד אחד, ובפעם הבאה לצד השני, כל פעם רחוק יותר) — כמו שחקן; רק אחרי 4 ניסיונות מקפיצים
       if (still > 60) {
         still = 0; walk.det = ++det;
