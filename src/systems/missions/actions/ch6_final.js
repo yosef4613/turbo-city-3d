@@ -22,6 +22,18 @@ function keepNight(E, room = 0) {
   if (room && h < 12 && h > 5 - room) E.api('core').setTime(21.5);
 }
 
+// מכוניות נמוכות (ספורט, טריז): vehicles.seat() מושיב את כולם 10 ס"מ מעל תחתית הרכב, והראש יוצא דרך הגג. עד שזה יתוקן שם —
+// בזמן המירוץ המושב יורד לפי גובה הרכב (העטיפה מוחזרת בסוף השלב; נקודת העיניים לא משתנה). גובה דמות יושבת: 1.40 מ'
+function lowSeats(k) {
+  const V = k.V, oSeat = V.seat, oSeats = V.seats;
+  if (typeof oSeat !== 'function') return;
+  const fit = (id, q) => { const v = q && V.get(id), sp = v && V.spec(v.type), h = sp && sp.kind === 'car' && !sp.form ? sp.h : 9; return h < 1.6 && Number.isFinite(q.y) ? { ...q, y: Math.min(q.y, h - 1.4) } : q; };
+  const nSeat = function (id, which) { return fit(id, oSeat.call(V, id, which)); };
+  const nSeats = function (id) { const l = oSeats.call(V, id); return Array.isArray(l) ? l.map((q) => fit(id, q)) : l; };
+  V.seat = nSeat; if (typeof oSeats === 'function') V.seats = nSeats;
+  k.onDispose(() => { if (V.seat === nSeat) V.seat = oSeat; if (V.seats === nSeats) V.seats = oSeats; });
+}
+
 // ---------- המירוץ ----------
 function raceStage(k) {
   const { E, st, s, M, V, P, N } = k;
@@ -253,7 +265,7 @@ function raceStage(k) {
 
   return {
     enter() {
-      keepNight(E);
+      keepNight(E); lowSeats(k);
       if (!st.course || !setCourse()) return; // אין מסלול — המירוץ הרגיל של ה-handler
       S.jobs = [() => { crowd = k.crowd(130); }, () => { const br = line.bridges(E); S.bridge0 = br[0] ? br[0][0] : 380; }, layout];
       S.ok = true;
