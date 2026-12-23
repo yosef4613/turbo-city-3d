@@ -843,9 +843,9 @@ function decals(S, info, B, sf, coarse) {
   if (lv === 'ambulance' && info.kind === 'car') {
     const e = coarse ? 0.012 : 0.005;
     if (info.id !== 'turbo_ambulance') for (const sx of [-1, 1]) {
-      magenDavid(B.shell, (x, y) => sf.S(L * 0.745 + x, b + 0.5 + y, sx), 0.42, e, [sx, 0, 0]);
+      magenDavid(B.shell, (x, y) => sf.S(L * 0.768 + x, b + 0.5 + y, sx), 0.42, e, [sx, 0, 0]);
     }
-    put('ambulance', L * (info.id === 'turbo_ambulance' ? 0.62 : 0.567), info.id === 'turbo_ambulance' ? b - 0.3 : b + 0.36, info.id === 'turbo_ambulance' ? 0.84 : 1.12, info.id === 'turbo_ambulance' ? 0.2 : 0.28);
+    put('ambulance', L * (info.id === 'turbo_ambulance' ? 0.62 : 0.6), info.id === 'turbo_ambulance' ? b - 0.3 : b + 0.36, info.id === 'turbo_ambulance' ? 0.84 : 1.12, info.id === 'turbo_ambulance' ? 0.2 : 0.28);
   }
   if (lv === 'taxi') put('taxi', mid + 0.1, b - 0.45, 0.56, 0.15);
   if (lv === 'deliv') put('deliv', L * 0.62, b - 0.4, 0.9, 0.2);
