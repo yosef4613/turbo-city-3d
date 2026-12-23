@@ -15,8 +15,10 @@ import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut } from './keepout.js';
+import { planCableBridge } from '../../shared/cablebridge.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
+import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
@@ -249,6 +251,8 @@ export default function create() {
       world = await ctx.data.parts('world/world');
       validateWorld(world);
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
+      // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
+      try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];
       try {
@@ -267,8 +271,10 @@ export default function create() {
         masks = buildMasks(world);
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
+        for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
+        { const cb = planCableBridge(world); if (cb) for (const poly of cb.keep) masks.addKeepOut(poly); } // (r4-bridges) גשר המיתרים: המעבר והרחבה שלרגלי העמוד
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try {
