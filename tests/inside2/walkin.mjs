@@ -28,7 +28,7 @@ await page.evaluate(() => {
     skytower: { door: () => { const d = sk().door(); return { x: d.x, z: d.z, heading: sk().info().heading }; }, inside: () => !!sk().in(), turn: () => { const c = sk().in(), p = c.pos(); c.walkTo(p.x, p.z, c.yawOut ? c.yawOut() : p.yaw + Math.PI); }, exit: () => sk().exit() },
   };
   const until = async (f, n2) => { for (let i = 0; i < n2; i++) { if (f()) return true; T.step(4); await nap(16); } return f(); };
-  W.run = async (id, times) => {
+  W.run = async (id, times, quick) => {
     const pl = W.places[id], r = { in: 0, out: 0, bounced: 0, fIn: false, log: [] };
     if (pl.setup) await pl.setup();
     const d = pl.door(), fx = Math.sin(d.heading), fz = -Math.cos(d.heading);
@@ -40,9 +40,10 @@ await page.evaluate(() => {
       if (k > 0) { const back = 2.2; P.teleport(p0.x - fx * back, p0.z - fz * back, d.heading); T.step(20); }
       T.input.hold('up'); const a = await until(pl.inside, 260); T.input.release('up'); T.step(4);
       if (!a) { const q = P.position(); r.log.push(`כניסה ${k + 1} נכשלה, מעבר לדלת: ${((q.x - d.x) * fx + (q.z - d.z) * fz).toFixed(2)}`); break; }
-      r.in++; await until(() => false, 30); await nap(2100); T.step(4);
+      r.in++; await until(() => false, 30); await nap(quick ? 1000 : 2100); T.step(4);
       if (!pl.inside()) { r.bounced++; r.log.push(`נזרק החוצה ${k + 1}`); continue; }
-      T.input.hold('up'); T.step(30); T.input.release('up'); T.step(2); pl.turn(); T.step(4);
+      if (!quick) { T.input.hold('up'); T.step(30); T.input.release('up'); T.step(2); }
+      pl.turn(); T.step(4);
       T.input.hold('up'); const b = await until(() => !pl.inside(), 320); T.input.release('up'); T.step(4);
       if (!b) { r.log.push(`יציאה ${k + 1} נכשלה`); pl.exit(); break; }
       r.out++; await until(() => false, 30);
@@ -59,6 +60,8 @@ for (const id of await page.evaluate(() => Object.keys(window.__W.places))) {
     const r = await page.evaluate(([i, t]) => window.__W.run(i, t), [id, TIMES]);
     ok(`${id}: נכנסים ויוצאים בהליכה ${TIMES} פעמים`, r.in === TIMES && r.out === TIMES && !r.bounced, `${r.in}/${r.out}, חזרות ${r.bounced} ${r.log.join(' · ')} (${((Date.now() - t0) / 1000).toFixed(0)} שנ')`);
     ok(`${id}: F ליד הדלת לא מכניס, ואחרי היציאה הגב למבנה`, !r.fIn && r.away > 0.7, `F ${r.fIn}, כיוון ${r.away}`);
+    const q = await page.evaluate((i) => window.__W.run(i, 1, true), id);
+    ok(`${id}: נכנסים, מסתובבים מיד במקום — ויוצאים`, q.in === 1 && q.out === 1 && !q.bounced, `${q.in}/${q.out} ${q.log.join(' · ')}`);
     if (arg('shots', '')) await page.screenshot({ path: path.join(arg('shots', ''), 'out_' + id + '.jpg'), type: 'jpeg', quality: 80 });
   } catch (e) { ok(id, false, e.message.slice(0, 200)); }
 }

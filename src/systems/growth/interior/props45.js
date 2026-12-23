@@ -457,7 +457,7 @@ export function windowWall(K, a, b, z, { sill = 0, h = 3.6, every = 2.6, frame: 
   const u = unit(K, 0, z, 0), n = Math.max(1, Math.round((b - a) / every)), i1 = inward;
   if (sill > 0) { u.box((a + b) / 2, 0, i1 * 0.06, b - a, 0.16, sill - 0.05, wood || '#dfe3e6', wood ? 'wood' : 'plaster'); u.box((a + b) / 2, sill - 0.05, i1 * 0.14, b - a, 0.36, 0.05, wood || '#eef0f1', wood ? 'wood' : 'marble'); }
   for (let i = 0; i <= n; i++) u.box(a + (b - a) * i / n, sill, 0, 0.08, 0.14, h - sill, fc, 'metal');
-  u.box((a + b) / 2, h - 0.09, 0, b - a, 0.14, 0.09, fc, 'metal'); u.box((a + b) / 2, sill, 0, b - a, 0.14, 0.07, fc, 'metal'); if (h - sill > 2.6) u.box((a + b) / 2, sill + (h - sill) * 0.74, 0, b - a, 0.09, 0.05, fc, 'metal');
+  u.box((a + b) / 2, h - 0.09, 0, b - a, 0.14, 0.09, fc, 'metal'); u.box((a + b) / 2, sill, 0, b - a, 0.14, 0.07, fc, 'metal');
   K.glassPane((a + b) / 2, sill, z, b - a, h - sill, 0); K.col.seg(a, z, b, z, 0.14); K.day(a, z, b, z, 0, inward, { depth, sun, len: Math.max(1.2, (h - sill) * 0.75), sill: sill * 0.7, I: 0.7 });
   if (!sill) { for (const yy of [0.5, 1.0]) u.tube([[a, yy, i1 * 0.14], [b, yy, i1 * 0.14]], 0.02, '#c9ced2', 'chrome', 5, { caps: false }); }
 }
