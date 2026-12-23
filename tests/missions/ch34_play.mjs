@@ -13,7 +13,7 @@
 //   --probe=save@<שלב>[/phase],exit@…,abort@…  בדיקות עמידות (ברירת מחדל: DEF_PROBES), נרשמות ב-report.probes; --noprobe מבטל
 //   --nog          לא לוחצים G כשמוצע "דלג לשם" (נוסעים את כל הדרך)
 //   --hold         גם לחיצות F רגילות מוחזקות שנייה (פעולות "החזק" מוחזקות תמיד עד הסוף)
-// משימה שנכשלה פעמיים — נכפית.
+// משימה שנכשלה ארבע פעמים — נכפית.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -900,8 +900,8 @@ async function playMission(id) {
         console.log(`    ✗ ${id} נכשלה (${fails})`);
         await step(90);
         await shot('failed');
-        if (fails < 2) { await tap('mission'); await step(120); if ((await st()).a) continue; }
-        await note('נכשלה פעמיים / לא חזרה מ"נסה שוב" — נכפתה');
+        if (fails < 4) { await tap('mission'); await step(120); if ((await st()).a) continue; }
+        await note('נכשלה ארבע פעמים / לא חזרה מ"נסה שוב" — נכפתה');
         await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); M.complete(); window.__rec.step(30); }, id);
         forced++;
       }
