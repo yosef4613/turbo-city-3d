@@ -402,7 +402,7 @@ export function* buildLandmarksSteps(world, env) {
     env.addCollider({ minX: cx - r0 - 1, maxX: cx + r0 + 1, minZ: cz - r0 - 1, maxZ: cz + r0 + 1, h: H, id: b.id, y0, y1: y0 + H }, ring);
     // האלומה המסתובבת (שני חרוטים שקופים)
     const coneGeo = new THREE.CylinderGeometry(9, 0.4, 260, 20, 1, true).translate(0, 130, 0).rotateZ(-Math.PI / 2);
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, map: beamTexture() });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, map: beamTexture() });
     const pivot = new THREE.Group();
     pivot.position.set(cx, yt + 1.7, cz);
     // שני החרוטים (גב אל גב) — גאומטריה אחת (קריאת ציור אחת)

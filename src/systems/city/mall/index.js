@@ -5,6 +5,7 @@
 // בפנים מציירים רק את שכבת הקניון (render.setInterior), בלי מעבר הצל. הבנייה — בצעדים (core/interior_loader.js): מתחילה ברקע
 // כשמתקרבים, הגאומטריה והדמויות ב-Worker, וביציאה הקניון נשאר בזיכרון לכניסה הבאה.
 // החיבור: שורה אחת ב-city/index.js (withMall), ו-city.api.mall() לבדיקות.
+import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM } from './plan.js';
 import { buildMall } from './build.js';
@@ -338,7 +339,9 @@ export function withMall(lm, { world, env, ctx }) {
     return { x: at.x, z: at.z, out, door: walkDoor(ctx, { id: i ? 'mall-' + i : 'mall', name: 'קניון טורבו', at: [at.x, at.z], out, halfW: 2, side: 'enter', open: canGo, go: () => { gate = i; enter(); } }) };
   });
   const dOut = walkDoor(ctx, { id: 'mall-exit', at: [0, 0.75], out: [0, -1], halfW: 2, side: 'exit', go: () => exit({ smooth: true }) });
+  const Z = farSleep();
   function stepOut(dt) {
+    if (Z.skip()) return;
     const Pl = api('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
@@ -354,6 +357,7 @@ export function withMall(lm, { world, env, ctx }) {
     if (ent && near < 260 && ++entTick % 60 === 1) ent.light(nightFactor(tod()));
     LOAD.approach(near);
     if (hintKey) hint(null);
+    if (state === 'out' && dIn.amount === 0) Z.seen(d);
   }
   const who = [];
   function stepIn(dt) {
