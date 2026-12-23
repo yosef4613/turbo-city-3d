@@ -75,7 +75,7 @@ export default function create(K) {
     out.push(sec('כל השלבים'));
     for (const s of stages()) {
       const st = s.owned ? 'פתוח ✓' : s.building ? 'בבנייה' : s.can ? 'אפשר להשקיע' : 'נעול';
-      out.push(K.item('gr-' + s.id, iconEl(s.owned ? 'check' : s.building ? 'clock' : 'lock', 22, s.owned ? tok['tc-gold'] : tok['tc-mut']), `${s.id}. ${s.name}`, `${s.totalBays} תאים · ${num(String(s.area))} מ"ר · ${s.height} מ׳ · ${st}`, null, () => {}));
+      out.push(K.item('gr-' + s.id, iconEl(s.owned ? 'check' : s.building ? 'clock' : 'lock', 22, s.owned ? tok['tc-gold'] : tok['tc-mut']), `${s.id}. ${s.name}`, `${s.totalBays} תאים · ${s.area} מ"ר · ${s.height} מ׳ · ${st}`, null, () => {}));
     }
     return out;
   }

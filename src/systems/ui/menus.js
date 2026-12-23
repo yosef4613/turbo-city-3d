@@ -149,7 +149,7 @@ export function createMenus(U) {
     choiceEl.replaceChildren(
       h('div', { class: 'q', text: question || '' }),
       h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
-      h('div', { class: 'hint', text: 'לחץ מספר · חצים ו-Enter כשעומדים' }));
+      h('div', { class: 'hint', text: 'לחץ מספר, או חצים ו-Enter כשעומדים' }));
     choiceEl.classList.add('on');
     CH.nav.setScope(choiceEl, true);
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }

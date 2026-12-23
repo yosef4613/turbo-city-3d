@@ -209,7 +209,7 @@ export function createSteps(U, tutorial) {
   }
   function placeAim() {
     const step = STEPS[S.i];
-    if (!S.on || !step || !S.visible) { hideAim(); return; }
+    if (!S.on || !step || !S.visible || openNow() === 'phone') { hideAim(); return; } // החץ לא מצויר מעל הטלפון
     let t = null;
     try { t = step.aim ? step.aim(S.cx) : null; } catch { t = null; }
     if (!t) { hideAim(); return; }
@@ -266,6 +266,7 @@ export function createSteps(U, tutorial) {
     if (api('core', 'mode') !== 'play') return false;
     const o = openNow();
     if (o === 'menu' || o === 'help') return false;
+    if (U.help && U.help.cardVisible) return false; // כרטיס המשימה (J) באותו מקום — אחד בכל פעם
     const hud = U.rootEl && U.rootEl.dataset ? U.rootEl.dataset.hud : '';
     return !(hud === 'off' || hud === 'cine');
   }
@@ -367,6 +368,7 @@ export function createSteps(U, tutorial) {
     },
     stop() { close(); },
     steps: () => STEPS.map((s) => ({ id: s.id, title: s.title, keys: s.k.slice() })),
+    get on() { return S.on; },
     snapshot: () => ({ on: S.on, i: S.i, id: S.on && STEPS[S.i] ? STEPS[S.i].id : null, n: STEPS.length, visible: !!S.visible, saved: store.get(), card: !!(S.card && S.card.classList.contains('on')), ptr: !!(S.ptr && S.ptr.classList.contains('on')), ring: !!(S.ring && S.ring.classList.contains('on')), text: S.txt ? S.txt.textContent : '' }),
     dispose() { close(); for (const [t, f] of offs.splice(0)) { try { ctx.off(t, f); } catch { /* */ } } },
   };

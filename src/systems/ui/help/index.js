@@ -165,6 +165,8 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      // משחק חדש: ההדרכה בצעדים (opening/steps.js) כבר אומרת מה עושים במשימה 1 — כרטיס שני עם אותו דבר רק מכסה. J עדיין מראה אותו
+      else if (S.pending.id === 'm01' && U.opening && U.opening.steps && U.opening.steps.on) S.pending = null;
       else if (cardAllowed(e)) showCard(S.pending.id);
     }
     const c = S.card;
@@ -285,6 +287,7 @@ export function createHelp(U, env) {
     showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
+    get cardVisible() { return !!(S.card && S.card.visible); },
     snapshot: () => ({
       bar: S.barId, barKeys: S.barKeys.slice(), screen: S.screen,
       card: S.card ? { id: S.card.id, visible: S.card.visible, manual: S.card.manual, age: Math.round(S.card.age * 10) / 10 } : null,

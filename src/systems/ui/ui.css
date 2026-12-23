@@ -243,7 +243,7 @@
 .tcui .sub .who { color: var(--tc-gold); font-weight: 700; margin-left: 8px; }
 .tcui .sub .who::after { content: ':'; }
 .tcui .sub .src { display: inline-block; font-size: var(--tc-fs-xs); color: var(--tc-mut); border: 1px solid var(--ui-edge); padding: 1px 7px; border-radius: 6px; margin-left: 8px; vertical-align: 3px; }
-.tcui[data-hud='cine'] .subs { bottom: 13vh; }
+.tcui[data-hud='cine'] .subs { bottom: calc(10vh / var(--ui-k) + 18px); } /* מעל הפס השחור (10vh) — בכל קנה מידה */
 
 /* ===== בחירה ===== */
 .tcui .choice { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 16px); width: 560px; padding: 18px 20px 14px; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease); zoom: var(--ui-k); }
@@ -333,13 +333,13 @@
 .tcui .ph-hero .wx { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: center; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
 .tcui .ph-hero .m { grid-column: 1 / span 2; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ui-edge); display: flex; justify-content: space-between; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
 .tcui .ph-hero .m b { color: var(--tc-ok); font: 700 var(--tc-fs-md) var(--tc-font-num); }
-.tcui .ph-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 6px; }
+.tcui .ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 2px; } /* 4 בשורה: כל האפליקציות נראות בלי גלילה */
 .tcui .ph-app { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; border: 0; background: transparent; cursor: pointer; border-radius: 16px; outline: none; transition: transform 180ms var(--tc-ease), background 180ms var(--tc-ease); }
 .tcui .ph-app:hover, .tcui .ph-app.focus { background: rgba(255, 255, 255, 0.08); }
 .tcui .ph-app.focus { box-shadow: inset 0 0 0 2px rgba(255, 224, 138, 0.7); }
 .tcui .ph-app:active { transform: scale(0.95); }
 .tcui .ph-app span { font-size: 12.5px; font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
-.tcui .ph-app .badge { position: absolute; top: 2px; left: 16px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--tc-red); font: 700 11px/20px var(--tc-font-num); color: var(--tc-ink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+.tcui .ph-app .badge { position: absolute; top: 2px; left: 8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--tc-red); font: 700 11px/20px var(--tc-font-num); color: var(--tc-ink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
 .tcui .ph-dock { margin-top: 18px; padding: 10px; border-radius: 26px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--ui-edge); display: flex; justify-content: space-around; }
 .tcui .ph-hint { margin-top: 14px; text-align: center; font-size: 11px; color: var(--ui-ink-dim); }
 /* רשימות בטלפון */

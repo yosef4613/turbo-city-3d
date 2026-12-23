@@ -30,7 +30,8 @@ const TYPE_NAME = { sedan: 'משפחתית', hatch: 'עירונית', van: 'הט
 const PART_NAME = { engine: 'מנוע', brakes: 'בלמים', grip: 'אחיזה', nitro: 'ניטרו' };
 const PART_ICON = { engine: 'gear', brakes: 'target', grip: 'wheel', nitro: 'bolt' };
 const PAINTS = [['#C8312B', 'אדום'], ['#2F7FD1', 'כחול'], ['#F1F1EE', 'לבן פנינה'], ['#15181C', 'שחור'], ['#AEB4BA', 'כסף'], ['#F5B700', 'צהוב טורבו'], ['#1F8A70', 'ירוק ים'], ['#E06A1A', 'כתום'], ['#6E1F2B', 'בורדו'], ['#2AA6B8', 'טורקיז'], ['#4A4F55', 'אפור כהה'], ['#E9DFC8', 'שמנת']];
-const KEEPS = [['auto', 'שמירה אוטומטית'], ['save1', 'משבצת 1'], ['save2', 'משבצת 2'], ['save3', 'משבצת 3']];
+// המשבצות — אותן שלוש של מסך הפתיחה (src/ui/opening/slots.js): מה שנשמר כאן מופיע ב"טען משחק". save1..3 — משבצות הטלפון הישנות: רק לטעינה, אם יש
+const KEEPS = [['auto', 'שמירה אוטומטית'], ['slot1', 'משבצת 1'], ['slot2', 'משבצת 2'], ['slot3', 'משבצת 3'], ['save1', 'שמירה ישנה 1', true], ['save2', 'שמירה ישנה 2', true], ['save3', 'שמירה ישנה 3', true]];
 
 export function createPhone(U) {
   const { tok } = U;
@@ -259,7 +260,6 @@ export function createPhone(U) {
         const d = Math.hypot(p.x - pose.x, p.z - pose.z);
         return item('d_' + id, iconEl(icon, 26, tok['tc-gold']), label, p.name + ' · ' + (d >= 1000 ? nf1.format(d / 1000) + ' ק"מ' : Math.round(d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: p.x, z: p.z }, { user: true, label: p.name }); U.toast('GPS: ' + p.name, { kind: 'info', icon: 'nav' }); refresh(); });
       };
-      const gas = U.nearestPoi(pose.x, pose.z, /^gas_station/);
       // (r3-rail) תחנות הרכבת — היעד: הכניסה לתחנה מהמדרכה
       const stations = ((U.map && U.map.railStations) || []).map((st) => ({ ...st, d: Math.hypot(st.gx - pose.x, st.gz - pose.z) })).sort((a, b) => a.d - b.d);
       const stItem = (st, label) => item('rail_' + st.id + (label ? '_n' : ''), iconEl('train', 26, tok['tc-gold']), label || st.name, (label ? st.name + ' · ' : '') + (st.d >= 1000 ? nf1.format(st.d / 1000) + ' ק"מ' : Math.round(st.d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: st.gx, z: st.gz }, { user: true, label: st.name }); U.toast('GPS: ' + st.name, { kind: 'info', icon: 'nav' }); refresh(); });
@@ -271,7 +271,6 @@ export function createPhone(U) {
         sec('יעדים מהירים'),
         dest('player_home', 'הבית שלי', 'home'),
         dest('garage_turbo', 'המוסך של טורבו', 'wrench'),
-        gas ? dest(gas.id, 'תחנת הדלק הקרובה', 'fuel') : null,
         dest('hospital', 'בית החולים', 'cross'),
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),
@@ -373,16 +372,28 @@ export function createPhone(U) {
 
     save() {
       const meta = U.saveMeta();
-      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות. אפשר גם לשמור ידנית לאחת משלוש המשבצות.')];
-      for (const [sv, label] of KEEPS) {
+      const O = U.opening && U.opening.slots ? U.opening.slots : null; // המשבצות של מסך הפתיחה: תיאור, המשבצת של המשחק הזה
+      const mine = O ? O.active() : null;
+      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות, גם למשבצת של המשחק הזה. אפשר גם לשמור ביד לכל משבצת — ולטעון אותה כאן או ממסך הפתיחה.')];
+      for (const [sv, label, old] of KEEPS) {
         const has = U.api('core', 'hasSave', sv);
+        if (old && !has) continue;
         const m = meta[sv];
-        const sub = has ? (m ? m.label : 'נשמר') : 'ריק';
+        const isMine = sv === mine;
+        const sub = has ? (O && /^slot/.test(sv) ? O.label(sv) : m ? m.label : 'נשמר') : 'ריק';
         const row = h('div', { class: 'ph-card', data: { id: 'sv_' + sv } },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub }))),
-          h('div', { style: { display: 'flex', gap: '8px' } },
-            sv !== 'auto' ? btn('שמור כאן', () => { if (U.doSave(sv)) { U.toast('נשמר: ' + label, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' }); }, 'primary', 'save') : null,
-            has ? btn('טען', () => { if (U.api('core', 'load', sv)) { U.toast('נטען: ' + label, { kind: 'ok' }); close(); } }, '', 'play') : null));
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub })), isMine ? h('span', { class: 'pill gold', text: 'המשחק הזה' }) : null));
+        const acts = h('div', { style: { display: 'flex', gap: '8px' } });
+        if (sv !== 'auto' && !old) {
+          const b = btn('שמור כאן', () => {
+            // משבצת עם משחק אחר: לחיצה ראשונה שואלת, שנייה דורסת
+            if (has && !isMine && !b._arm) { b._arm = true; b.querySelector('span').textContent = 'לדרוס? לחץ שוב'; b.classList.add('danger'); return; }
+            if (U.doSave(sv)) { U.toast('נשמר: ' + label, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' });
+          }, 'primary', 'save');
+          acts.append(b);
+        }
+        if (has) acts.append(btn('טען', () => { if (O && /^slot/.test(sv) ? O.load(sv) : U.api('core', 'load', sv)) { U.toast('נטען: ' + label, { kind: 'ok' }); close(); } else U.toast('הטעינה נכשלה', { kind: 'warn' }); }, '', 'play'));
+        row.append(acts);
         out.push(row);
       }
       return out;
@@ -518,7 +529,12 @@ export function createPhone(U) {
   function tick() {
     hookAll('onTick', P.open);
     if (!P.open) return;
-    timeEl.textContent = U.time().label;
+    const now = U.time().label;
+    if (timeEl.textContent !== now) {
+      timeEl.textContent = now;
+      const big = P.app === 'home' ? body.querySelector('.ph-hero .t') : null; // גם השעון הגדול במסך הבית (עמד על השעה שבה נפתח הטלפון)
+      if (big) big.textContent = now;
+    }
     if (P.call && P.call.live) {
       const s = (performance.now() - P.call.t0) / 1000;
       P.call.tm.textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
