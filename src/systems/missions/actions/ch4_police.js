@@ -4,9 +4,10 @@
 // הוגנות: נזק לרכב מוקטן בזמן הבריחה, אזהרה לפני שנתפסים, ובניסיון חוזר — כוכב אחד.
 // כשחדרי מטה המשטרה יגיעו — מחליפים רק את spot() (נקודות העמידה); הכניסה אליהם בהליכה דרך הדלת.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
 import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
-import { bx, cy, part, merged, createRail, smoothPath, paperMesh, linger, straight } from './ch3_chase.js';
+import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 function canvasTex(w, h, draw) {
@@ -69,15 +70,18 @@ function buildParking(E) {
     words(g, 'חניון קניון טורבו', w / 2, 82, 110, '#ffffff', 900);
     words(g, 'כניסה ויציאה משני הצדדים', w / 2, 178, 66, '#ffd34a', 800);
   });
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#d8d8d8' });
+  const mat = litMat(tex, 0.45);
+  const signs = [];
   for (const [t, dir] of [[T0 - 1, -1], [T1 + 1, 1]]) {
     const p = AT(t + dir * 0.23, MID - 0.2), g = new THREE.PlaneGeometry(6.6, 1.65);
     g.rotateY(dir < 0 ? ROT - Math.PI / 2 : ROT + Math.PI / 2);
     g.translate(p.x, gy(p) + 4.55, p.z);
-    const m = new THREE.Mesh(g, mat);
-    m.userData.own = [tex, mat];
-    st.root.add(m);
+    signs.push(g);
   }
+  const sm = new THREE.Mesh(mergeGeometries(signs), mat);
+  for (const g of signs) g.dispose();
+  sm.userData.own = [tex, mat];
+  st.root.add(sm);
   // התנגשות: הקיר שבצד הכביש, והעמודים
   for (let t = T0; t < T1; t += 3) {
     const a = AT(t, WIDTH + 0.3), b = AT(Math.min(T1, t + 3), WIDTH + 0.3), y = gy(a);
@@ -280,13 +284,14 @@ function buildDesk(E) {
     g.strokeStyle = '#ffd34a'; g.lineWidth = 10; g.strokeRect(10, 10, w - 20, h - 20);
     words(g, 'מטה המשטרה · קבלת קהל', w / 2, h / 2 + 4, 82, '#ffffff', 900);
   });
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#d8d8d8' });
+  const mat = litMat(tex, 0.45);
   const sg = new THREE.PlaneGeometry(3.9, 0.72);
   sg.rotateY(rot);
   sg.translate(c.x + FN.x * 1.53, y + 2.6, c.z + FN.z * 1.53);
   const sm = new THREE.Mesh(sg, mat);
   sm.userData.own = [tex, mat];
   st.root.add(sm);
+  st.sign = sm;
   st.solid({ minX: c.x - 0.45, maxX: c.x + 0.45, minZ: c.z - 0.75, maxZ: c.z + 0.75, y0: y, y1: y + DESK_H });
   st.y = y;
   DESK = st;
@@ -377,21 +382,15 @@ function passingCop(M, st, E) {
 }
 
 // ================= m18.s5 — אלון משתכנע =================
+// תיק פתוח: תחתית עם דפים + מכסה על ציר (שתי רשתות, צבעי קודקוד)
 function caseMesh() {
   const g = new THREE.Group();
-  const leather = new THREE.MeshStandardMaterial({ color: '#5b3a22', roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: '#efe8d4', roughness: 0.9 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.3), leather);
-  base.position.y = 0.035;
-  const lid = new THREE.Group();
+  const base = merged([part(new THREE.BoxGeometry(0.44, 0.07, 0.3), '#5b3a22', 0, 0.035, 0), part(new THREE.BoxGeometry(0.36, 0.012, 0.24), '#efe8d4', 0, 0.072, 0, 0, 0)]);
+  const lid = merged([part(new THREE.BoxGeometry(0.44, 0.05, 0.3), '#5b3a22', 0, 0.025, 0.15)]);
   lid.position.set(0, 0.07, -0.15);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.3), leather);
-  top.position.set(0, 0.025, 0.15);
-  lid.add(top);
-  const paper = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.012, 0.24), white);
-  paper.position.y = 0.072;
-  g.add(base, lid, paper);
+  g.add(base, lid);
   g.userData.lid = lid;
-  g.userData.own = [leather, white, base.geometry, top.geometry, paper.geometry];
+  g.userData.own = [base.geometry, lid.geometry];
   return g;
 }
 const receiptTex = () => canvasTex(384, 512, (g, w, h) => {
@@ -526,7 +525,8 @@ function beats(E, M, s, st, G) {
     },
     {
       name: 'receipt', min: 2.6,
-      start: () => { st.i = 1; if (lid) lid.rotation.x = -1.9; inHands(receipt, 1.02); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'receipt' }); },
+      // בתקריבים השלט לא בתמונה — פחות קריאת ציור
+      start: () => { if (DESK && DESK.sign) DESK.sign.visible = false; st.i = 1; if (lid) lid.rotation.x = -1.9; inHands(receipt, 1.02); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'receipt' }); },
       cam: (c) => c.go(shot(fx(-0.76, 0.22, 1.54), fx(-0.3, 0, 1.0), 46), shot(fx(-0.68, 0.14, 1.42), fx(-0.3, 0, 1.02), 42), 2.4),
       end: () => { receipt.visible = false; },
     },
@@ -549,7 +549,7 @@ function beats(E, M, s, st, G) {
     },
     {
       name: 'stand', kind: 'scene', min: 3.2, lines: linesOf(s, 'm18.11'),
-      start: () => { st.i = 5; G.stand(); G.look(fx(1.53, 1.5, 1.65)); G.talk(true); },
+      start: () => { if (DESK && DESK.sign) DESK.sign.visible = true; st.i = 5; G.stand(); G.look(fx(1.53, 1.5, 1.65)); G.talk(true); },
       cam: (c) => c.go(shot(fx(1.6, 3.1, 1.7), fx(0.2, 0.6, 1.15), 50), shot(fx(1.3, 3.3, 1.55), fx(0.9, 1.3, 1.2), 46), 3),
       end: () => G.talk(false),
     },
