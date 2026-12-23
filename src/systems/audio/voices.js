@@ -8,7 +8,7 @@
        'sentence' — סוף המשפט, עד 3 שנ׳ (שיחה נכנסת, מבזק); 'word' — בין מילים, עד 0.6 שנ׳ (יציאה מהרכב, דילוג, תחנה אחרת).
      בינתיים הקול "נסגר" (closing), ומי שבא אחריו מחכה — כך אף פעם אין שני דוברים.
    - שיחה עוצרת את הרדיו ולא מבטלת אותו: הקול "מוחזק" (held) וממשיך מתחילת המשפט הבא, 1.4 שנ׳ אחרי שהשיחה נגמרה (engaged) —
-     לא ברווח שבין שורה לשורה (opts.hold — שניות צפויות עד השורה הבאה, עד 8: הרדיו מחכה והמוזיקה נשארת נמוכה). המזהה נשאר, ואין voice-end באמצע — רק audio:voice-hold {id, on}. ב-voice-end: why ('end' — נגמר לבד), left (שנ׳ שנשארו), ובקול שנעצר — cut ('sentence' / 'word') ו-at (המקום בהקלטה).
+     לא ברווח שבין שורה לשורה (opts.hold — שניות צפויות עד השורה הבאה, עד 8: הרדיו מחכה והמוזיקה נשארת נמוכה). המזהה נשאר, ואין voice-end באמצע — רק audio:voice-hold {id, on}. ב-voice-end: why ('end' — נגמר לבד), left (שנ׳ שנשארו), ובקול שנעצר — cut ('sentence' / 'word' — עצירה חלקה; 'hard' — נחתך באמת) ו-at (המקום בהקלטה).
    - טעינה מראש: כל חבילות המשימה בתחילתה, ושלוש השורות הבאות אחרי כל שורה.
    - תמיד: audio:voice-start {id, who, text, lineId, duration, recorded} ו-audio:voice-end {id, who} — גם בלי קול (אז לפי זמן הקריאה).
    - לא משתמשים בקול הדפדפן (speechSynthesis). ===== */
@@ -203,7 +203,10 @@ export function createVoices(o) {
     if (v.state !== 'playing') { finish(v); return null; }
     const ac = o.ac();
     if (v.silent) { v.from = position(v); v.cut = 'sentence'; const p = v.from; if (then === 'held') held(v); else finish(v); return p; }
-    if (!v.node || !v.node.src || !ac || ac.state !== 'running' || how === 'now') { v.from = v.node && v.node.src ? (how === 'now' ? position(v) : pausePoint(v.buf, position(v), WORD_MAX, 'word').resume) : 0; v.cut = 'word'; const p = v.from; finish(v); return p; }
+    if (!v.node || !v.node.src || !ac || ac.state !== 'running' || how === 'now') { v.from = v.node && v.node.src ? (how === 'now' ? position(v) : pausePoint(v.buf, position(v), WORD_MAX, 'word').resume) : 0;
+      if (v.node && v.node.gv) v.left = Math.max(0, v.end - ac.currentTime);
+      v.cut = v.node && !(v.node.src && ac && ac.state !== 'running') ? 'hard' : 'word';   // 'hard' — נחתך באמת (קול משחק / סגירה); שמע מושהה — לא נשמע דבר
+      const p = v.from; finish(v); return p; }
     const pos = Math.max(0, position(v));
     let p = pausePoint(v.buf, pos + 0.03, how === 'sentence' ? SENTENCE_MAX : WORD_MAX, how);
     if (p.kind === 'soft') p = pausePoint(v.buf, pos + 0.03, SENTENCE_MAX, how);   // מילה ארוכה — ההפסקה הראשונה אחריה
@@ -226,10 +229,10 @@ export function createVoices(o) {
         if (N.gv && ac && t < N.gv.end) N.gv.stop();
       } catch (e) { /* כבר נעצר */ }
     }
-    if (v.ch === 'dialog' && (was === 'playing' || was === 'closing')) { const ac = o.ac(); lastDlg.ac = ac ? ac.currentTime : -1e9; lastDlg.sim = simT; lastDlg.hold = Math.max(HOLD, Math.min(8, (+v.opts.hold || 0) + 0.4)); }
+    if (v.ch === 'dialog' && (was === 'playing' || was === 'closing')) { const ac = o.ac(); lastDlg.ac = ac ? ac.currentTime : -1e9; lastDlg.sim = simT; lastDlg.call = v.opts.kind === 'call'; lastDlg.hold = Math.max(HOLD, Math.min(8, (+v.opts.hold || 0) + 0.4)); }
     if (v === cur) cur = null; if (v === host) host = null;
     const qi = queue.indexOf(v); if (qi >= 0) queue.splice(qi, 1);
-    o.emit('audio:voice-end', { id: v.id, who: v.who, cut: v.cut || null, at: v.cut ? v.from : null, why: v.cut ? v.why || 'stop' : 'end', left: v.cut && v.buf ? Math.max(0, Math.round((v.buf.duration - v.from) * 10) / 10) : 0 });
+    o.emit('audio:voice-end', { id: v.id, who: v.who, cut: v.cut || null, at: v.cut && (v.buf || v.silent) ? v.from : null, why: v.cut ? v.why || 'stop' : 'end', left: v.cut ? Math.max(0, Math.round((v.buf ? v.buf.duration - v.from : v.left || 0) * 10) / 10) : 0 });
     speakNow();
     pump();
   }
@@ -324,6 +327,8 @@ export function createVoices(o) {
     line: (key) => lines.get(key) || null,
     whenLines: () => linesReady || Promise.resolve(),
     speaking: talking, engaged,
+    /** אותה שיחת טלפון עוד נמשכת (השורה האחרונה הייתה 'call', וההפסקה קצרה) */
+    inCall: () => engaged() && !!lastDlg.call,
     /** הקול עוד חי (מחכה, מתנגן, מוחזק בזמן שיחה, או מסיים משפט) — ומה המקום שלו בהקלטה */
     alive: (id) => !!byId(id),
     at: (id) => { const v = byId(id); return v && (v.state === 'playing' || v.state === 'held' || v.state === 'closing') ? position(v) : null; },
