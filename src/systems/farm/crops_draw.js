@@ -8,9 +8,9 @@ import { FARM, PLOTS, farmW, farmL } from '../../shared/farm.js';
 import { CROP_ROWS, cropGeo } from './crops_geo.js';
 import { CELL } from './rules.js';
 
-const PC = 78, PF = 12, ROWS = 360, TW = PC * 3;
+const PC = 78, PF = 12, ROWS = 420, TW = PC * 3;
 // טווחים (מ') לפי איכות: עד a — צורה מלאה, עד b — צורה פשוטה, עד far — רכסים (4 משולשים ל-8 מ')
-const Q = { low: { a: 13, b: 62, far: 420, sh: false }, medium: { a: 24, b: 105, far: 620, sh: true }, high: { a: 36, b: 160, far: 900, sh: true } };
+const Q = { low: { a: 18, b: 64, far: 420, sh: false }, medium: { a: 27, b: 105, far: 620, sh: true }, high: { a: 36, b: 160, far: 900, sh: true } };
 const SOIL_UP = 0.045;
 const hash = (a, b, s = 0) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(s | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -202,14 +202,14 @@ export function createCropsDraw(R) {
       const sowing = op && op.kind === 'sow', crop = s.crop; // בזמן זריעה s.crop כבר נקבע
       if (!crop || (!stage && !sowing)) continue;
       if (e.crop !== crop) layout(s, e, crop);
-      const sh = shape(crop, sowing ? 1 : stage), k = p.w / s.nu / 2, small = sowing || s.phase === 'sown', gs = small ? 0.55 : 0.86 + 0.14 * Math.min(1, R.progress(s) * 1.2), P = e.P;
+      const sh = shape(crop, sowing ? 1 : stage), k = p.w / s.nu / 2, fl = crop === 'sunflower' ? 2 : 0.5, small = sowing || s.phase === 'sown', gs = small ? 0.55 : 0.86 + 0.14 * Math.min(1, R.progress(s) * 1.2), P = e.P;
       for (let i = 0; i < e.n; i++) {
         const o = i * 6, cell = P[o + 3];
         if (op) { const c = op.cells[cell]; if (sowing ? !c : op.kind === 'harvest' && c) continue; }
         const dx = P[o] - cam.x, dz = P[o + 2] - cam.z, d2 = dx * dx + dz * dz, h = P[o + 4];
         patches++;
-        if (d2 < a2) { add(L[0], sh.r[0], P[o], P[o + 1], P[o + 2], h > 0.5, k, gs * (0.93 + h * 0.14), 0.92 + h * 0.16, 0.97 + ((h * 7) % 1) * 0.06); tris += sh.tris[0]; }
-        else if (d2 < b2 || op) { add(L[1], sh.r[1], P[o], P[o + 1], P[o + 2], h > 0.5, k, gs * (0.93 + h * 0.14), 0.92 + h * 0.16, 0.97 + ((h * 7) % 1) * 0.06); tris += sh.tris[1]; }
+        if (d2 < a2) { add(L[0], sh.r[0], P[o], P[o + 1], P[o + 2], h > fl, k, gs * (0.93 + h * 0.14), 0.92 + h * 0.16, 0.97 + ((h * 7) % 1) * 0.06); tris += sh.tris[0]; }
+        else if (d2 < b2 || op) { add(L[1], sh.r[1], P[o], P[o + 1], P[o + 2], h > fl, k, gs * (0.93 + h * 0.14), 0.92 + h * 0.16, 0.97 + ((h * 7) % 1) * 0.06); tris += sh.tris[1]; }
         else if (P[o + 5] % 4 === 1) { // רכס אחד לכל 4 טלאים, מרכזו חצי טלאי מזרחה
           add(L[2], sh.r[2], P[o] + cr * k, P[o + 1], P[o + 2] - sr * k, false, k, gs, 0.94 + h * 0.1, 1); tris += 4;
         }
