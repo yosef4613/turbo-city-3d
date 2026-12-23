@@ -332,7 +332,7 @@ ${DET_COLOR}`)
     if (!scene || scene === hookedScene) return !!scene;
     const prev = scene.onBeforeRender;
     scene.onBeforeRender = function (ren, sc, cam, rt) {
-      if (!gone && split && cam === R.camera()) cullMain(cam);
+      if (!gone && split && group.visible && cam === R.camera()) cullMain(cam);
       if (prev) prev.call(this, ren, sc, cam, rt);
     };
     hookedScene = scene;
@@ -450,7 +450,7 @@ void main() {
   const LCOL = { red: [1, 0.08, 0.04], green: [0.1, 1, 0.25], white: [1, 0.97, 0.9], land: [1, 0.95, 0.85] };
   const fwd = new THREE.Vector3(), toCam = new THREE.Vector3();
 
-  function frame(cam, night, t) {
+  function frame(cam, night, t, seen = true) { // seen=false — הצי מחוץ לתמונה: רק הטעינה והציור של האטלס ממשיכים
     night = Math.max(0, Math.min(1, Number(night) || 0));
     uNight.value = night;
     const dt = lastT == null ? 0 : Math.max(0, Math.min(0.5, t - lastT));
@@ -466,6 +466,7 @@ void main() {
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (patcher.pending()) patcher.pump(); // r4-stall-drive: רצועה לפריים, ורק אחריה שורה חדשה
     else if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
+    if (!seen) { for (const it of items.values()) it.last = null; return; }
     let dLod = D_LOD, low = false;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {

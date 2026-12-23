@@ -1224,7 +1224,10 @@ export default function create() {
       if (vis.wheels && d < 260 && (d < 150 || (frameNo + numOf(v)) % 3 === 0) && (!cam || d < 15 || inView(vis.grp.position, v.info))) {
         const form = v.info.form, hw = v.info.w / 2 - v.info.tw / 2;
         let j = 0;
-        for (let i = 0; i < v.wheels.length; i++) {
+        // רכב שעומד: אותם גלגלים בדיוק — לא מחשבים ולא מעלים לכרטיס שוב
+        let sig = v.steer * 97 + v.ph.susp - v.ph.comp0;
+        for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; sig += (w.spin * 13 - w.sLen) * (i + 1); }
+        if (sig !== vis.wheelSig) for (let i = 0; i < v.wheels.length; i++) {
           const w = v.wheels[i];
           if (form === 'bike' && w.left) continue;
           const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
@@ -1236,7 +1239,7 @@ export default function create() {
           _m.setPosition(form === 'bike' ? 0 : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
           vis.wheels.setMatrixAt(j++, _m);
         }
-        vis.wheels.instanceMatrix.needsUpdate = true;
+        if (sig !== vis.wheelSig) { vis.wheelSig = sig; vis.wheels.instanceMatrix.needsUpdate = true; }
       }
       // אורות
       const L = vis.lightM.userData.U.uL.value;

@@ -52,7 +52,7 @@ export function withAirport(transit, { ctx, world, root, pre = null }) {
   for (const o of oldPlanes) o.userData.noFar = true;
   const hideOld = () => { for (const o of oldPlanes) { o.visible = false; o.matrixWorldAutoUpdate = false; } };
   const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
-  let simT = 0;
+  let simT = 0, fgRef = null;
   const F = layout.field;
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 45);
   const _box = new THREE.Box3(new THREE.Vector3(F.x0 - 320, layout.ground - 5, F.z0 - 60), new THREE.Vector3(F.x1 + 60, layout.ground + 80, F.z1 + 40));
@@ -71,19 +71,19 @@ export function withAirport(transit, { ctx, world, root, pre = null }) {
       const tod = ctx.clock.tod;
       const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
       ops.frame(alpha);
-      fleet.frame(camPos() || { x: 2000, y: 50, z: 3500 }, night, simT);
-      if (jobVid) { const a = groundJob.active(); if (a && a.phase !== 'done') setVehVisible(jobVid, false); else { setVehVisible(jobVid, true); if (!a) jobVid = null; } }
-      if (ground) { try { ground.frame(camPos(), night, simT); } catch (e) { ctx.warn('שירותי הקרקע (frame): ' + e.message); ground.group.visible = false; ground = null; } }
-      // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים)
-      const fg = root.getObjectByName('airport-fleet');
-      const cam = R.camera();
+      // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים), והמטריצות שלו לא מחושבות (r5-cpu: קודם חושב הכול ואז הוסתר)
+      const fg = fgRef || (fgRef = root.getObjectByName('airport-fleet')), cam = R.camera();
+      let vis = true;
       if (fg && cam && cam.isCamera) {
-        // (r6-cpu: עם מערכת הקואורדינטות ועומק הפוך — בלי זה מישורי הקרוב/הרחוק יוצאים מתירניים והצי מעבר ל-camera.far לא הוסתר)
+        // (r6-cpu: עם מערכת הקואורדינטות ועומק הפוך — בלי זה מישורי הקרוב/הרחוק יוצאים מתירניים והצי מעבר ל-camera.far לא מוסתר)
         cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm, cam.coordinateSystem, cam.reversedDepth);
-        let vis = _fr.intersectsBox(_box);
+        vis = _fr.intersectsBox(_box);
         if (!vis) for (const p of ops.planes()) { if (p.y > layout.ground + 25) { _sph.center.set(p.x, p.y, p.z); if (_fr.intersectsSphere(_sph)) { vis = true; break; } } }
         fg.visible = vis;
       }
+      fleet.frame(camPos() || { x: 2000, y: 50, z: 3500 }, night, simT, vis);
+      if (jobVid) { const a = groundJob.active(); if (a && a.phase !== 'done') setVehVisible(jobVid, false); else { setVehVisible(jobVid, true); if (!a) jobVid = null; } }
+      if (ground) { try { ground.frame(camPos(), night, simT); } catch (e) { ctx.warn('שירותי הקרקע (frame): ' + e.message); ground.group.visible = false; ground = null; } }
     } catch (e) { ctx.warn('שדה התעופה (frame): ' + e.message); }
   };
   // עבודת "שירותי קרקע" (missions/jobs/ground.js): השחקן נוהג באחד הכלים — הרכב שלו מוסתר ובמקומו מצויר הכלי
