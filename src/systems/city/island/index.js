@@ -21,7 +21,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
   // טבעת נאספת כאן, ונרשמת גם אצל הרכבים כמצולע מדויק בצעד הראשון (vehicles עולה אחרי city)
   const solids = [];
   const env = Object.create(cityEnv);
-  env.addCollider = (box, ring) => { cityEnv.addCollider(box, ring); if (ring && ring.length > 2 && !box.rail) solids.push([ring, box.h, box.id, box.y0 || 0]); };
+  env.addCollider = (box, ring) => { if (ring && ring.length > 2 && !box.rail) solids.push([ring, box.h, box.id, box.y0 || 0]); return cityEnv.addCollider(box, ring); };
   const done = lm.done || new Set(); lm.done = done;
   const warn = (m) => { try { ctx.warn('אי הדקל: ' + m); } catch (e) { /* */ } };
   const D = deckLine(env.net);

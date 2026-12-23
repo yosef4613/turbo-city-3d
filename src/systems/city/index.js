@@ -3,6 +3,7 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
@@ -88,7 +89,7 @@ export default function create() {
   const tiles = new Map();
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
-  const boxes = [];
+  let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
   const buildingIds = new Set();
   const boxGrid = new Map();
   const segGrid = new Map();
@@ -261,11 +262,14 @@ export default function create() {
     }
     return out.length ? out : [];
   }
+  // מחזיר את הקופסה שברשת (בלי ring): היא עותק חסכוני (colBox) — מי שמשנה קופסה בזמן המשחק (גשר נפתח, מגדלור) משנה אותה, לא את המקור
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
-    if (!ring) return;
+    nBoxes += list.length;
+    let last = null;
+    for (const b0 of list) { const b = last = colBox(b0); b[SEEN] = 0; if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
+    if (!ring) return last;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
     const P = colTris.pos, I = colTris.ids;
@@ -1211,6 +1215,7 @@ export default function create() {
         brandForBillboard: brands.brandForBillboard,
         makeBillboardAtlas: brands.makeBillboardAtlas,
         makeSignAtlas: brands.makeSignAtlas,
+        renderer: () => ctx.api('render').renderer(), quality: ctx.api('render').quality(),
         textTexture: brands.textTexture,
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
@@ -1312,14 +1317,17 @@ export default function create() {
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
       ctx.on('render:context-lost', () => { if (occl) occl.lost(); });
+      ctx.on('render:context-lost', () => { if (props && props.signBoard) props.signBoard.restore(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
+      // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
+      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
-      buildP = tilesP.then(() => ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`));
+      buildP = tilesP.then(() => ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`));
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: כשהלוגואים והפוסטרים מוכנים (Worker) — השלטים מצוירים, תא אחרי תא, ועולים לכרטיס ברצועות (prewarm מחכה)
       brandsP = logosP.catch((e) => ctx.warn('המותגים לא נטענו', e && e.message))
@@ -1330,6 +1338,7 @@ export default function create() {
           const gl = ctx.api('render').renderer();
           for (const tex of [props.signTex(), ...env.primes]) if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
           brands.releaseLogos();
+          if (props.signBoard) props.signBoard.release(gl); // r4-stall-gc: כל התאים סופיים והגיליון בכרטיס — הקנבס משתחרר
         }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },

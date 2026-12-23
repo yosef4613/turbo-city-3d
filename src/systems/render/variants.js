@@ -242,7 +242,10 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     const pr = renderer.properties.has(mat) ? renderer.properties.get(mat) : null;
     const prog = pr && pr.currentProgram;
     let w = waiting.get(mat);
-    if (prog && (!prog.isReady || prog.isReady())) {
+    // כל התוכניות של החומר: שקוף דו-צדדי מגיש שתיים (גב ופנים), ו-currentProgram היא רק האחרונה
+    let ready = !!prog;
+    if (ready) for (const p of pr.programs.values()) if (p.isReady && !p.isReady()) { ready = false; break; }
+    if (ready) {
       known.add(mat);
       if (w) waiting.delete(mat);
       return true;

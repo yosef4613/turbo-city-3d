@@ -171,7 +171,7 @@ export default function create() {
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
-    a.zebRef = null; a.pushT2 = 0; a.oncT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
+    a.zebRef = null; a.pushT2 = 0; a.oncT = 0; a.sqzT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -674,6 +674,12 @@ export default function create() {
   }
 
   // ---------- קיפאון ----------
+  // אין רכב לידי בנתיב שמימין (לפני שנצמדים אליו)
+  function besideFree(a) {
+    const cars = net.lanes[a.lane.right].cars;
+    if (cars) for (let i = 0; i < cars.length; i++) if (Math.abs(cars[i].s - a.s) < (cars[i].len + a.len) / 2 + 4) return false;
+    return true;
+  }
   function chainLegit(a) {
     let x = a;
     for (let k = 0; k < 14 && x; k++) {
@@ -837,7 +843,11 @@ export default function create() {
         }
       }
       drv.control(a, Vv);
-      if ((a.yieldT > 0 || a.oncT > 0) && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
+      // הרכב של השחקן עומד באלכסון בפינה, מולי, ואנחנו מחכים זה לזה: אחרי 5 שנ' נצמד ימינה ועובר לידו אם יש מקום (drive: sqzT).
+      // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
+      if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
+      else if (a.sqzT > 0) a.sqzT -= dt;
+      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
       if (cadence(a, a.yieldT > 0 ? 5 : 20)) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
@@ -1179,7 +1189,7 @@ export default function create() {
           },
           agent(vid) {
             const a = byVid.get(vid);
-            return a ? { lane: a.lane.id, kind: a.lane.kind, s: r1(a.s), d: r1(a.d), lat: r1(a.lat), v: r1(a.v), reason: a.reason, yieldT: r1(a.yieldT), overtake: !!a.overtake, routeI: a.routeI, routeN: a.routePts ? a.routePts.length : a.routeI } : null;
+            return a ? { lane: a.lane.id, kind: a.lane.kind, s: r1(a.s), d: r1(a.d), lat: r1(a.lat), right: a.lane.right, sqz: r1(a.sqzT || 0), v: r1(a.v), reason: a.reason, yieldT: r1(a.yieldT), overtake: !!a.overtake, routeI: a.routeI, routeN: a.routePts ? a.routePts.length : a.routeI } : null;
           },
           rail: () => (transit && transit.rail ? transit.rail() : null),
           // השרשרת של מי שחוסם: [vid, סיבה, נתיב, s, מהירות, מחזיק…] — לחקירת פקקים

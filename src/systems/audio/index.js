@@ -171,14 +171,21 @@ export default function create() {
     if (!A) return;
     for (const [k, ch] of Object.entries(VOL_KEYS)) { const v = ctx.settings.get(k); if (Number.isFinite(+v)) A.bus.set(ch, +v); }
   }
+  /* המנוע (player) ורעשי העיר (env) לפי המצב; בדיבור במשחק הם יורדים ברכות כ-5–6 dB, שהקול ייצא מעל המנוע (ביקורת שמע, סבב 4) */
+  const SPEECH_DUCK = { player: 0.55, env: 0.5 };
+  function subLevels() {
+    if (!A) return;
+    const paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene', talk = speakOn && mode === 'play';
+    A.S.subLevel('player', paused ? 0 : cut ? 0.4 : talk ? SPEECH_DUCK.player : 1, talk ? 0.15 : 0.4);
+    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : talk ? SPEECH_DUCK.env : 1) * quietK, talk ? 0.15 : 0.4);
+  }
   function applyMode() {
     if (!A) return;
     const t = A.ac.currentTime, paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene';
-    A.S.subLevel('player', paused ? 0 : cut ? 0.4 : 1, 0.15);
-    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : 1) * quietK, 0.25);
+    subLevels();
     A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
   }
-  /* דיבור → המוזיקה והעיר יורדות; במבזק (flashOn) — לכל אורך המבזק */
+  /* דיבור → המוזיקה, העיר והמנוע יורדים; במבזק (flashOn) — לכל אורך המבזק */
   function duck(on) {
     speakOn = !!on;
     for (const c of ytAll()) c.setDuck(on || flashOn);              // שיחה / משימה / השדרן — גם שיר היוטיוב יורד
@@ -188,7 +195,7 @@ export default function create() {
     // קטע דיבור מוקלט במלחין (תוכנית / פרסומת) בזמן דיבור של משימה — כמעט שקט, כמו במבזק: אף פעם לא שני דוברים (r3-voice)
     const talkItem = on && radio && (((radio.nowPlaying() || {}).kind) === 'show' || ((radio.nowPlaying() || {}).kind) === 'ad');
     A.duckG.gain.setTargetAtTime(talkItem ? 0.02 : flashOn || on ? 0.28 : 1, t, on || flashOn ? 0.15 : 0.6);   // המוזיקה נשמעת מתחת לדיבור ולא נעלמת (סבב 4)
-    A.S.subLevel('env', on && mode === 'play' ? 0.7 * quietK : mode === 'play' ? quietK : A.S.sub.env.gain.value, 0.3);
+    subLevels();
   }
 
   /* ---------- טיימר: הרדיו והקולות (בלי api של מערכות אחרות) ---------- */
@@ -563,7 +570,7 @@ export default function create() {
     },
     stop(handle) { loops.delete(handle); },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
-    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') A.S.subLevel('env', quietK * (speakOn ? 0.7 : 1), 0.8); return quietK; },
+    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') A.S.subLevel('env', quietK * (speakOn ? SPEECH_DUCK.env : 1), 0.8); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
      *  מתנגנת בערוץ המוזיקה, בקטעים מוכנים; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {
