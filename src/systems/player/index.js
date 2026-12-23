@@ -84,10 +84,13 @@ export default function createPlayer() {
   };
   const env = {
     ground,
-    water: (x, z) => {
+    water: (x, z, y) => {
       const w = W();
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
+      // על גשר או סיפון שמעל המים — הולכים. רק כשהוא בגובה הרגליים: מתחת לגשר גבוה לא "קופצים" אליו מהחוף
+      const d = w.raycastGround(x, z);
+      if (d > 0.05 && d - y < 0.9) return false;
       const h = w.heightAt(x, z);
       return !Number.isFinite(h) || h < -0.45;
     },
