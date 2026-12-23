@@ -229,7 +229,7 @@ try {
     const v = V.get(vid);
     return { prCar, intoCar, prDrive, fCar, footOut, inside, out, mode: P.mode(), carStays: !!v && v.driver !== 'player' && Math.hypot(v.x - i.parking.x, v.z - i.parking.z) < 3 };
   }, drv.vid);
-  ok('רכב צמוד: ההנחיה אומרת "E — לרכב"', !!s6.prCar && s6.prCar.includes('E — לרכב'), s6.prCar);
+  ok('רכב צמוד לדלת: אין כפתור כניסה לבית', !/להיכנס|לבית/.test(s6.prCar || ''), String(s6.prCar)); // "E — כניסה לרכב" מופיע ברשימת המקשים
   ok('רכב צמוד: E נכנס לרכב, לא פנימה', s6.intoCar);
   ok('ברכב שעצר ליד בית השכן: "E — לצאת מהרכב", ו-F לא מכניס', !!s6.prDrive && s6.prDrive.includes('לצאת מהרכב') && s6.prDrive.includes('E') && s6.fCar, s6.prDrive);
   ok('E — יוצאים מהרכב, ונכנסים בהליכה דרך הדלת', s6.footOut && s6.inside);
