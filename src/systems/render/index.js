@@ -22,6 +22,7 @@ import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
 import { precompile, waitPrograms, drawables } from './precompile.js';
+import { buildName } from '../../core/blackbox.js';
 import { createPipeGuard } from './pipeguard.js';
 import { createSeen } from './seen.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
@@ -546,9 +547,22 @@ export default function createRender() {
   // הצינור החדש לא עובד בכרטיס הזה (שיידר שלא נקשר, מאגר לא שלם, חריגה, תמונה שחורה — pipeguard.js): לצינור הישן, עד סוף
   // הריצה. מאגר הסצנה בשניהם ליניארי ובלי טון, כך ששיידרי העולם לא מתקמפלים מחדש.
   let pipeOff = '', guard = null;
+  // נכשל פעם אחת בכרטיס הזה ובגרסה הזו — בטעינה הבאה ישר לישן (בלי עשרה פריימים שחורים בכל פעם). גרסה חדשה מנסה שוב;
+  // ‏?pipe=new — מנסים שוב עכשיו
+  const PIPE_KEY = 'tc3d.pipe.bad';
+  const pipeId = () => buildName() + '|' + gpuName;
+  function pipeRecall() {
+    if (ctx.test && !ctx.params.has('pipemem')) return;
+    try {
+      if (ctx.params.get('pipe') === 'new') { localStorage.removeItem(PIPE_KEY); return; }
+      const v = JSON.parse(localStorage.getItem(PIPE_KEY) || 'null');
+      if (v && v.id === pipeId()) pipeOff = 'מהפעם הקודמת: ' + v.why;
+    } catch { /* בלי אחסון — מנסים כרגיל */ }
+  }
   function pipeFault(reason) {
     pipeOff = String(reason).slice(0, 120);
     ctx.warn('צינור הציור החדש לא עובד כאן — עוברים לישן: ' + pipeOff);
+    if (!ctx.test || ctx.params.has('pipemem')) { try { localStorage.setItem(PIPE_KEY, JSON.stringify({ id: pipeId(), why: pipeOff })); } catch { /* */ } }
     if (auto && auto.lock) { auto = null; resScale = 1; }
     renderer.setRenderTarget(null);
     renderer.shadowMap.autoUpdate = shAuto;
@@ -901,6 +915,7 @@ export default function createRender() {
         // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
         soft = /swiftshader|llvmpipe|softpipe|software/i.test(name) && ctx.params.get('rsoft') !== '0';
         gpuName = name;
+        pipeRecall();
         weak = (!soft && WEAK_GPU.test(name)) || ctx.params.get('rweak') === '1';
         if (weak) ctx.log('כרטיס מסך משולב (' + name + ') — האוטומטית מתחילה בנמוכה, רזולוציה 80%');
         const rq = ctx.params.get('rq');
