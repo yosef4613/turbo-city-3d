@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { decodeLogo, queue } from './logo_decode.js';
-import { drawBrand, FONT } from '../brands.js';
+import { drawBrand, hasPart, brandBitmap, drawBrandBitmap, FONT } from '../brands.js';
 import { CARGO_AIRLINES } from './layout.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast } from './logo_decode.js';
@@ -69,6 +69,8 @@ function fit(g, text, maxW, size, weight = 700) {
 function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
   g.save(); g.direction = 'rtl'; g.textAlign = align; g.textBaseline = 'middle'; fit(g, str, maxW, size, weight); g.fillStyle = color; g.fillText(str, x, y); g.restore();
 }
+const SMALL = new Map(); // לוגו מוקטן: "id/w×h" → { src, q }
+const LATE = { on: false }; // במשחק (לא בבדיקה) — לוגו השדה מצויר ב-Worker
 // לוגו מקורי על לוח לבן (רקע הלוגואים לבן); בלי לוגו (עוד לא נטען) — השם בטקסט
 function logoBox(g, id, x, y, w, h, pad = 8, bg = '#ffffff') {
   g.save(); rr(g, x, y, w, h, Math.min(14, h * 0.12)); g.fillStyle = bg; g.fill(); g.clip();
@@ -76,12 +78,23 @@ function logoBox(g, id, x, y, w, h, pad = 8, bg = '#ffffff') {
   if (c) {
     const s = Math.min((w - 2 * pad) / c.width, (h - 2 * pad) / c.height);
     const dw = c.width * s, dh = c.height * s;
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(c, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    // r4-stall-drive: הלוגו המוקטן נשמר — הקטנה איכותית של 7 לוגואים בכל ציור של הלוח עלתה יותר מכל הטקסט שלו
+    const k = id + '/' + Math.round(dw) + 'x' + Math.round(dh);
+    let m = SMALL.get(k);
+    if (!m || m.src !== c) {
+      const q = document.createElement('canvas'); q.width = Math.max(1, Math.round(dw)); q.height = Math.max(1, Math.round(dh));
+      const qg = q.getContext('2d', { willReadFrequently: true });
+      qg.imageSmoothingEnabled = true; qg.imageSmoothingQuality = 'high';
+      qg.drawImage(c, 0, 0, q.width, q.height);
+      m = { src: c, q }; SMALL.set(k, m);
+    }
+    g.drawImage(m.q, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   } else text(g, name(id), x + w / 2, y + h / 2, w - 2 * pad, h * 0.4, colors(id).deep || '#1f3b4d', 'center');
   g.restore();
 }
 
+// הלוגו של השדה בתא הראשי: [x, y, w, h]
+const MAIN_LOGO = () => { const [x, y, w, h] = CELL.main, ls = h - 50; return [x + w - 40 - ls * 1.27 + 6, y + 24, ls * 1.27 - 12, ls - 12]; };
 function paintMain(g) {
   const [x, y, w, h] = CELL.main;
   const grd = g.createLinearGradient(0, y, 0, y + h); grd.addColorStop(0, '#0d2f37'); grd.addColorStop(1, '#03262d');
@@ -91,7 +104,7 @@ function paintMain(g) {
   // הלוגו של השדה מימין (RTL), השם משמאלו
   const ls = h - 50;
   g.save(); rr(g, x + w - 40 - ls * 1.27, y + 18, ls * 1.27, ls, 16); g.fillStyle = '#e9dab9'; g.fill(); g.clip();
-  const ok = drawBrand(g, 'airport', 'logo', x + w - 40 - ls * 1.27 + 6, y + 24, ls * 1.27 - 12, ls - 12, 'contain');
+  const ok = drawBrandBitmap(g, 'airport', 'logo', ...MAIN_LOGO()) || (!LATE.on && drawBrand(g, 'airport', 'logo', ...MAIN_LOGO(), 'contain'));
   if (!ok) text(g, '✈', x + w - 40 - ls * 0.63, y + 18 + ls / 2, ls, ls * 0.7, '#03262d', 'center');
   g.restore();
   const tr = x + w - 80 - ls * 1.27;
@@ -195,9 +208,12 @@ export function buildSigns(L, env, ctx, world) {
   const tb = ((world && world.buildings) || []).find((b) => b.poi === 'airport_terminal');
   const hangars = ((world && world.buildings) || []).filter((b) => b.style === 'hangar').map((b) => { const q = bb(b.poly); return { x: (q.x0 + q.x1) / 2, w: q.x1 - q.x0, zS: q.z1 }; });
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  // r4-stall-drive: הקנבס בזיכרון הרגיל (willReadFrequently): כל תא שהשתנה נקרא ממנו ועולה לכרטיס באמצע נסיעה — מקנבס
+  // מואץ זו קריאה חזרה שמחכה לכל תור הציור (‎0.4–1 שנ' ליד השדה במדידה בתוכנה)
+  const g = cv.getContext('2d', { willReadFrequently: true });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  LATE.on = !!ctx && !(ctx.sync ?? ctx.test);
   const patcher = createPatcher(tex, () => { const R = ctx && ctx.api && ctx.api('render'); return R && R.renderer ? R.renderer() : null; });
   const gates = L.stands.filter((s) => s.gate && s.airline).map((s) => ({ gate: s.gate, airline: s.airline, s }));
   let tod = (ctx && ctx.clock && ctx.clock.tod) || 12;
@@ -227,8 +243,10 @@ export function buildSigns(L, env, ctx, world) {
   function paintDirty(budgetMs = Infinity) {
     const t0 = performance.now();
     for (const k of dirty) {
-      const c = cells.get(k); c.draw(); patcher.patch(...c.rect);
-      dirty.delete(k);
+      const c = cells.get(k); c.draw(); dirty.delete(k);
+      // r4-stall-drive: במשחק — התא עולה ברצועות, רצועה לפריים (flush); בבדיקה / לפני הפריים הראשון — מיד
+      if (Number.isFinite(budgetMs)) { patcher.queue(...c.rect); break; }
+      patcher.patch(...c.rect);
       if (performance.now() - t0 > budgetMs) break;
     }
     return dirty.size > 0;
@@ -321,18 +339,25 @@ export function buildSigns(L, env, ctx, world) {
     return loadP;
   }
   const MK = ctx && ctx.engine ? ctx.engine.marks : null; // ?test&budget — מקטעי זמן
-  let probe = null;
-  const probeG = () => { if (!probe) { const c = document.createElement('canvas'); c.width = c.height = 4; probe = c.getContext('2d'); } probe.clearRect(0, 0, 4, 4); return probe; };
+  // r4-stall-drive: לוגו השדה הגיע? — רק שאלה (היה ציור של כל המסלולים לקנבס 4×4 כל שנייה), והלוגו עצמו מצויר ב-Worker
+  function wantMain() {
+    if (airportLogo || !hasPart('airport', 'logo')) return;
+    airportLogo = true;
+    const mark = () => { dirty.add('main'); pending = true; };
+    if (LATE.on) { const r = MAIN_LOGO(); brandBitmap('airport', 'logo', r[2], r[3]).then(mark); } else mark();
+  }
   function flush() {
     const t0 = MK ? performance.now() : 0;
-    if (pending) {
+    // קודם מסיימים להעלות את התא הקודם; ציור של תא חדש — בפריים אחר
+    if (patcher.pending()) patcher.pump();
+    else if (pending) {
       pending = false;
       for (const id of fresh.splice(0)) dirtyFor(id);
       if (paintDirty(started ? 1.5 : Infinity)) pending = true;
     }
     const t1 = MK ? performance.now() : 0;
     // המיפמפים: פעם אחת כשאין לוגואים בדרך (בסוף הטעינה; ואחר כך — אחרי עדכון של הלוח, פעם ב-¼ שעת משחק)
-    if (patcher.stale() && (!loading || loaded) && !dirty.size) patcher.mips(); // r3-perf3: אחרי שכל התאים צוירו
+    if (patcher.stale() && !patcher.pending() && (!loading || loaded) && !dirty.size) patcher.mips(); // r3-perf3: אחרי שכל התאים צוירו
     if (MK) { const t2 = performance.now(); MK.add('city.airport.signs.paint', t1 - t0); MK.add('city.airport.signs.mips', t2 - t1); }
   }
   // השחקן מתחיל ליד הטרמינל (נקרא בזמן מסך הטעינה — index.js): הלוגואים נטענים מיד, בלי ההפסקות שבין לוגו ללוגו;
@@ -361,15 +386,14 @@ export function buildSigns(L, env, ctx, world) {
     load,
     preload,
     count: () => ({ logos: LOGO.size, of: Object.keys(HQ).length }),
-    onBrands() { dirty.add('main'); pending = true; },
+    onBrands: wantMain,
     // near — המצלמה ליד הטרמינל (index.js: D_LOAD); camD — המרחק מהשדה (בבדיקות ‎?test — הטעינה כמו קודם, עד 2.5 ק"מ)
     frame(night, near, camD) {
       mat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
       if (!started) { started = true; setFast(false); if (near && !loading) load(); }   // מתחילים ליד הטרמינל — מיד (בלי לחכות 5 שנ׳)
       if (!loading && ((ctx.sync ?? ctx.test) ? camD < 2500 : near && performance.now() - born > 5000)) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
       if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; dirty.add('board'); pending = true; }
-      // r3-perf3: קנבס בדיקה אחד (היה קנבס חדש כל 60 פריימים עד שהלוגו נטען)
-      if (!airportLogo && (fn++ % 60) === 0) { const t0 = probeG(); if (drawBrand(t0, 'airport', 'logo', 0, 0, 4, 4)) { airportLogo = true; dirty.add('main'); pending = true; } }
+      if (!airportLogo && (fn++ % 60) === 0) wantMain();
       // r3-perf3: השלטים מוסתרים (רחוק מהשדה — index.js) — לא מציירים: אירועי airport:flights מגיעים כל הזמן, וכל
       // ציור של הלוח הוא 6–10 מ"ש. התאים נשארים מסומנים ומצוירים כשחוזרים לטווח (תא לפריים)
       if (started && !mesh.visible) return;
