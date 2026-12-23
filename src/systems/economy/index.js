@@ -8,6 +8,8 @@ import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
 const HIST_MAX = 40;
+// עסק שהוחלף בין גרסאות (אותו מקום, מחיר והכנסה) — מי שקנה אותו לפני v2.0.4 מקבל את החדש ולא מאבד את הכסף
+const BIZ_RENAMED = { cinema: 'books' };
 const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
 // כשאין ב-vehicles את הדגם המבוקש (גרסת הגיבוי) — הסוג הקרוב
 const TYPE_FALLBACK = { hatch: 'hatch', sedan: 'sedan', pickup: 'van', minivan: 'van', jeep: 'van', ev: 'sedan', suv: 'van', sport: 'sport', luxury: 'sedan', wedge: 'sport', comet: 'sport', oldpickup: 'van', tow: 'tow', racecar: 'sport' };
@@ -601,7 +603,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
-      if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
+      if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id] || s.biz[Object.keys(BIZ_RENAMED).find((k) => BIZ_RENAMED[k] === b.id)]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }

@@ -39,7 +39,7 @@
     flipped() { const v = toCar('sedan', poi('city_hall')); V()._testPose(v, { roll: 180 }); steps(40); return true; },
     wreck() { const v = toCar('sedan', poi('city_hall')); V()._testPose(v, { damage: 1.2 }); steps(20); return V().get(v).damage; },
     hole() { toFoot(); P().teleport(2300, 2300, 0); P()._testHole(8); steps(40); return true; },
-    async home() { toFoot(); A('home').enter(); return until(() => A('home').inside()); },
+    async home() { toFoot(); if (!A('home').enter()) return false; return until(() => A('home').inside()); },
     async garage() { toFoot(); const g = A('growth').interior(); const pl = g.places()[0]; g.enter(pl.id); return until(() => g.inside()); },
     async mall() { toFoot(); const m = A('city').mall(); m.enter(); return until(() => m.inside()); },
     async terminal() { toFoot(); const t = A('city').terminal(); t.enter(); return until(() => t.inside()); },

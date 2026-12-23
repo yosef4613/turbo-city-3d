@@ -46,7 +46,7 @@ const acts = [
   ['tow', async () => { await __S.scenes.tow(); __S.auto(60); __S.A('missions').complete(); }],
   ['story', async () => { const M = __S.A('missions'), id = 'm' + String(1 + __S.n % 30).padStart(2, '0'); if (M.start(id, { force: true })) { for (let k = 0; k < 6 && M.active(); k++) { __S.auto(15); M.advance(); } M.active() && M.complete(); } __S.auto(20); }],
   ['ambulance', async () => { await __S.scenes.ambulance(); __S.auto(60); __S.A('missions').fail('time'); __S.steps(200); }],
-  ['home', async () => { await __S.scenes.home(); __S.auto(20); __S.A('home').exit(); }],
+  ['home', async () => { if (!(await __S.scenes.home())) { const w = __S.where(); console.error('הבית לא נפתח ' + JSON.stringify([w, __TC3D.state().home])); return; } __S.auto(20); __S.A('home').exit(); }],
   ['boat', () => { __S.scenes.boat(); __S.auto(60); }],
   ['saveload', () => { __TC3D.save('auto'); __S.auto(5); __TC3D.load('auto'); __S.steps(60); }],
 ];

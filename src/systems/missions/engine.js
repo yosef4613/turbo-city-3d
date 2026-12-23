@@ -579,7 +579,9 @@ export function createEngine(ctx, story, acts) {
     autoRepair(def);
     tutorialPolice(def);
     promptNear = null; // ההנחיה "לחץ G" מתחלפת במטרת המשימה
-    const from = opts.from ?? resume[def.id] ?? 0;
+    // שלב שלא קיים (שמירה פגומה, או משימה שהשתנתה בין גרסאות) — מההתחלה
+    const want = opts.from ?? resume[def.id] ?? 0;
+    const from = def.steps[want] ? want : 0;
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false };

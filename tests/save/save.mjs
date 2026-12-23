@@ -22,6 +22,7 @@ const results = [], t0 = Date.now();
 const ok = (name, cond, info = '') => { results.push(!!cond); console.log(`${cond ? '✓' : '✗'} ${name}${info && !cond ? ' — ' + info : ''} [${Math.round((Date.now() - t0) / 1000)}]`); };
 const J = JSON.stringify;
 const diff = (a, b) => Object.keys(a).filter((k) => J(a[k]) !== J(b[k])).map((k) => `${k}: ${J(a[k])} → ${J(b[k])}`).join(' ; ');
+// השאר מחוץ לברירת המחדל כדי להישאר בכשתי דקות: כל עליית דף ~15 שנ' (4 עליות)
 const g = await start({ query: 'persist&nosave&tod=12', view: [320, 180] });
 const inject = () => g.page.addScriptTag({ content: src });
 await inject();
@@ -51,8 +52,8 @@ const grounded = (w) => Math.abs(w.dy) < 1.2 && (!w.water || w.type === 'motorbo
 
 try {
   // ---------- 1. מצבים ----------
-  const LIST = only.length ? only : ['drive', 'boat', 'hole', 'wreck', 'home', 'cable', 'bust', 'missionMid', 'retry', 'delivery', 'preview', 'call'];
-  // השאר (foot, air, carWater, footWater, flipped, garage, mall, terminal, sky, chase, talk, mission, taxi, tow, ambulance, previewCar, fade, paused) — עם ‎--scenes=
+  const LIST = only.length ? only : ['drive', 'hole', 'home', 'bust', 'missionMid', 'retry', 'delivery'];
+  // השאר (foot, air, boat, wreck, cable, preview, call, carWater, footWater, flipped, garage, mall, terminal, sky, chase, talk, mission, taxi, tow, ambulance, previewCar, fade, paused) — עם ‎--scenes=
   await g.ev(() => __TC3D.load('base'));
   const base = await g.ev(() => __S.profile());
   for (const n of LIST) {
@@ -92,6 +93,7 @@ try {
       // רק מה שהגרסה הישנה הכירה (מערכות ודגלים שנוספו אחריה — אין מה להשוות)
       const E = x.expect, old = Object.fromEntries(Object.entries(E.profile).filter(([, v]) => v != null && !(Array.isArray(v) && v.every((q) => q == null))));
       if (old.flags) for (const k of Object.keys(o.p.flags)) if (!(k in old.flags)) delete o.p.flags[k];
+      if (old.biz) old.biz = old.biz.map((b) => (b === 'cinema' ? 'books' : b)).sort(); // הוחלף ב-v2.0.4 (economy: BIZ_RENAMED)
       const d = diff(old, o.p);
       ok(`${f}: נטענת — התקדמות, רכב, צבע, מקום`, o.r && !d && o.w.mode === E.where.mode && o.w.type === E.where.type && (!E.color || o.c === E.color) && Math.hypot(o.w.x - E.where.x, o.w.z - E.where.z) < 12, d + ' ' + J([E.where.mode, E.where.type, E.color, E.where.x, E.where.z]) + ' / ' + J([o.w.mode, o.w.type, o.c, o.w.x, o.w.z]));
       ok(`${f}: משחקים`, grounded(o.w) && await drives(), J(o.w));
@@ -139,6 +141,8 @@ try {
       return [a, b];
     });
     ok('סגירת הדף ויציאה לתפריט הראשי שומרות', J(leave) === J([54326, 54331]), J(leave));
+    const ms = await g.ev(() => { const a = []; for (let i = 0; i < 20; i++) { const t = performance.now(); __TC3D.save('auto'); a.push(performance.now() - t); } a.sort((x, y) => x - y); return { p50: Math.round(a[10] * 100) / 100, max: Math.round(a[19] * 100) / 100, kb: Math.round(localStorage['tc3d.save.auto'].length / 102.4) / 10 }; });
+    ok(`שמירה אחת לא מקפיאה את המשחק (חציון ${ms.p50} מ"ש, ${ms.kb} ק"ב)`, ms.p50 < 8, J(ms));
     const slot = await g.ev(async () => {
       const act = () => JSON.parse(localStorage['tc3d.opening.slots'] || '{}').active;
       await __S.until(() => { __TC3D.emit('opening:query', {}); return document.querySelector('.tcui').dataset.opening; }, 15000);
