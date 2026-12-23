@@ -15,7 +15,7 @@ export const headingOf = (dx, dz) => Math.atan2(dx, -dz);
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const KEY = (a = 'action') => ((ACTIONS[a] && ACTIONS[a][0]) || 'KeyF').replace(/^Key/, '');
 // מקשים בזמן מיני־משחק (קריאה בלבד): 'up' | 'down' | 'left' | 'right' | 'handbrake' | 'boost' | 'action'
-export const keyDown = (E, a) => { const I = E.input && E.input(); return !!(I && I.down && I.down(a)); };
+export const keyDown = (E, a) => { const I = typeof E.input === 'function' ? E.input() : E.input; return !!(I && I.down && I.down(a)); };
 const player = (E) => E.api('player');
 
 // ---------- שליטה ----------
