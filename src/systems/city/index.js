@@ -567,7 +567,7 @@ export default function create() {
         for (const b of api.collidersNear(x, z, 0.6)) if (typeof b.id === 'number' && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
         return false;
       };
-      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], H, buildingAt };
+      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt };
     },
     // (r3-pedestrians) הולכי הרגל — קיצור אל ה-api של המערכת peds (count, near, list, snapshot)
     pedestrians() { try { return ctx.api('peds') || null; } catch { return null; } },
@@ -1153,6 +1153,8 @@ export default function create() {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
         addCollider, addColliderTris,
+        // יש כאן מבנה שאינו בניין (קופסת התנגשות; לבניינים — המצולע שלהם) בגובה הקרקע ברדיוס r — להצבת ריהוט הרחוב (street/furniture.js)
+        solidAt: (x, z, r = 0) => { const l = boxGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)); if (!l) return false; for (const b of l) if (typeof b.id !== 'number' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) { const g = H(x, z); if ((b.y0 == null || b.y0 < g + 2.6) && (b.y1 == null || b.y1 > g + 0.2)) return true; } return false; },
         addDeck: addDeckSeg, // סיפון שאפשר ללכת/לנהוג עליו (r3-cablecar: רציפי התחנות והחניה) — כמו קטע גשר
         addSign: (s) => { s.brand = brands.brandForBuilding({ ...s, id: s.bid, brand: s.brand }); signs.push(s); },
         emit: (type, p) => ctx.emit(type, p),

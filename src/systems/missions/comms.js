@@ -185,16 +185,15 @@ export function createComms(env) {
 
   // הטיימר של השורה הנוכחית
   function tickCur(dt) {
-    const c = cur;
+    const c = cur, A = env.api('audio');
     if (!env.fast && c.voiceId) {
-      if (c.startT == null && lastStart) { // עוד לא התחיל: מחכה מאחורי דובר אחר, מצלצל או נטען
+      if (c.startT == null && (lastStart || typeof A.voiceAlive === 'function')) { // עוד לא התחיל: מחכה מאחורי דובר אחר, מצלצל או נטען
         if (t - c.t0 < WAIT_MAX) return;
-        c.left = 0;
+        c.left = 0; c.extra = ALIVE_MAX;
       } else if (c.startT != null && c.line.clip > 0 && t - c.startT >= c.sec) { end(); stopVoice(c.voiceId, 'word', 'mission'); return; }
     }
     c.left -= dt;
     if (c.left > 0) return;
-    const A = env.api('audio');
     if (!env.fast && c.voiceId && c.extra < ALIVE_MAX && typeof A.voiceAlive === 'function' && A.voiceAlive(c.voiceId) === true) { c.extra += dt; return; }
     end();
     if (c.voiceId) stopVoice(c.voiceId, 'word', 'mission');
@@ -315,7 +314,7 @@ export function createComms(env) {
       if (vid) stopVoice(vid, 'word', 'skip');
       return true;
     },
-    onVoiceStart,
+    onVoiceStart: (e, dur) => onVoiceStart(e && typeof e === 'object' ? e : { id: e, duration: dur }),
     onVoiceEnd,
     /** אירועי המשחק שנוגעים לדיבור (המנוע מעביר הכול): הקול, מכה ברכב של השחקן, משטרה */
     event(type, e) {

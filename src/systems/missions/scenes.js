@@ -864,7 +864,7 @@ export function createScenes(host) {
     const d = e && Number(e.duration);
     if (Number.isFinite(d) && d > S.dur) S.dur = d;
     const U = api('ui');
-    if (U && U.subtitle) U.subtitle(S.line.char || S.lead, S.line.text, Math.round(S.dur * 1000) + 300, remoteLine(S.line) ? S.line.note : undefined);
+    if (U && U.subtitle) U.subtitle(S.line.name || S.line.char || S.lead, S.line.text, Math.round(S.dur * 1000) + 300, remoteLine(S.line) ? S.line.note : undefined);
     talk(true);
     gesture(S.line);
   }
