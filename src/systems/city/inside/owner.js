@@ -61,16 +61,23 @@ export function findPlaces(K, def, blocked) {
   const c = K.counters[0] || null, s0 = K.services[0]; if (!s0) return null;
   const C = c || { x: s0.x, z: s0.z + 1.1, rot: 0, w: 2.4, d: 0.7 }, m = local(C.x, C.z, C.rot), taken = [];
   const free = (x, z, r) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (blocked(x + a, z + b)) return false; if (Math.abs(x - (def.doorX || 0)) < 1.15 && z < 3) return false; for (const p of K.spots) if (Math.hypot(p.x - x, p.z - z) < r + 0.42) return false; for (const t of taken) if (Math.hypot(t.x - x, t.z - z) < t.r + r) return false; return true; };
-  // לאן באמת מגיעים ברגל מהכניסה: הצפה בצעדים של 25 ס"מ. מקום שנקודת ה-F שלו מאחורי הדלפק — פסול גם אם הוא פנוי
-  const ST = 0.25, X0 = -def.W / 2, NX = Math.ceil(def.W / ST) + 1, NZ = Math.ceil(def.D / ST) + 1, seen = new Uint8Array(NX * NZ), q0 = [];
-  const visit = (i, j) => { const k = j * NX + i; if (i < 0 || j < 0 || i >= NX || j >= NZ || seen[k]) return; if (blocked(X0 + i * ST, j * ST)) return; seen[k] = 1; q0.push(i, j); };
-  { const i = Math.round(((def.doorX || 0) - X0) / ST), j = Math.round(1.75 / ST); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) visit(i + a, j + b); }
-  for (let h = 0; h < q0.length; h += 2) { const i = q0[h], j = q0[h + 1]; visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
-  const reach = (x, z) => { const i = Math.round((x - X0) / ST), j = Math.round(z / ST); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (i + a >= 0 && i + a < NX && j + b >= 0 && j + b < NZ && seen[(j + b) * NX + i + a] && Math.hypot(a, b) * ST <= 0.55) return true; return false; };
-  const pick = (L, r) => { for (const [a, b] of L) { const q = m(a, 0, b); if (free(q[0], q[2], r) && reach(q[0] - Math.sin(C.rot) * 0.6, q[2] - Math.cos(C.rot) * 0.6)) { taken.push({ x: q[0], z: q[2], r }); return { x: q[0], z: q[2], rot: C.rot }; } } return null; };
+  // לאן באמת מגיעים ברגל מהכניסה: הצפה בצעדים של 25 ס"מ, כשהמקום הנבדק (וכל מה שכבר נבחר) נחשב מכשול. נקודת F שמגיעים אליה רק מאחורי הדלפק — פסולה
+  const ST = 0.25, X0 = -def.W / 2, NX = Math.ceil(def.W / ST) + 1, NZ = Math.ceil(def.D / ST) + 1, base = new Uint8Array(NX * NZ); // 0 לא נבדק · 1 פנוי · 2 חסום
+  const cell = (i, j) => { const k = j * NX + i; return base[k] || (base[k] = blocked(X0 + i * ST, j * ST) ? 2 : 1); };
+  function reaches(x, z, obs) { // obs: [{x, z, r}]
+    const seen = new Uint8Array(NX * NZ), q = [];
+    const visit = (i, j) => { const k = j * NX + i; if (i < 0 || j < 0 || i >= NX || j >= NZ || seen[k] || cell(i, j) === 2) return; for (const o of obs) if (Math.abs(X0 + i * ST - o.x) < o.r + 0.26 && Math.abs(j * ST - o.z) < o.r + 0.26) return; seen[k] = 1; q.push(i, j); };
+    const i0 = Math.round(((def.doorX || 0) - X0) / ST), j0 = Math.round(1.75 / ST); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) visit(i0 + a, j0 + b);
+    for (let h = 0; h < q.length; h += 2) { const i = q[h], j = q[h + 1]; if (Math.hypot(X0 + i * ST - x, j * ST - z) < 0.45) return true; visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
+    return false;
+  }
+  taken.push({ x: 1e6, z: 1e6, r: 0, fx: s0.x, fz: s0.z }); // נקודת הקנייה הרגילה חייבת להישאר נגישה
+  const pick = (L, r) => { for (const [a, b] of L) { const q = m(a, 0, b); if (free(q[0], q[2], r) && reaches(q[0] - Math.sin(C.rot) * 0.6, q[2] - Math.cos(C.rot) * 0.6, taken.concat({ x: q[0], z: q[2], r })) && taken.every((t) => t.fx == null || reaches(t.fx, t.fz, taken.concat({ x: q[0], z: q[2], r })))) { taken.push({ x: q[0], z: q[2], r, fx: q[0] - Math.sin(C.rot) * 0.6, fz: q[2] - Math.cos(C.rot) * 0.6 }); return { x: q[0], z: q[2], rot: C.rot }; } } return null; };
   const w = C.w / 2, f = -C.d / 2, near = [], far = []; for (const sd of [-1, 1]) for (const [a, b] of [[0.55, 0.05], [0.75, -0.2], [1.0, -0.1], [0.5, -0.5], [0.2, -0.75], [1.2, -0.5], [-0.1, -0.9], [1.5, -0.3]]) near.push([sd * (w + a), f + b]);
   for (const sd of [1, -1]) for (let a = 0.6; a < 3; a += 0.3) for (const b of [0.1, -0.5, -1.1, -1.7, -2.3, -2.9]) far.push([sd * (w + a), f + b]);
-  const stand = pick(near, 0.3) || pick(far, 0.3); if (!stand) return null;
+  // אין מקום ליד הדלפק (בית קפה עם תאי ישיבה): הנקודה הפנויה הקרובה אליו בכל החדר, לא באמצע השביל מהדלת
+  const any = () => { const L = []; for (let z = 2.6; z < def.D - 1; z += 0.3) for (let x = -def.W / 2 + 0.6; x < def.W / 2 - 0.5; x += 0.3) if (Math.abs(x - (def.doorX || 0)) > 1.0) { const c0 = Math.cos(C.rot), s1 = Math.sin(C.rot), dx = x - C.x, dz = z - C.z; L.push([dx * c0 - dz * s1, dx * s1 + dz * c0, Math.hypot(dx, dz)]); } return L.sort((a, b) => a[2] - b[2]); };
+  const stand = pick(near, 0.3) || pick(far, 0.3) || pick(any(), 0.3); if (!stand) return null;
   const crates = pick(near.slice().reverse(), 0.42) || pick(far, 0.42);
   let staff = null; const W = def.W / 2, D = def.D;
   for (let z = D - 2.8; z > 2 && !staff; z -= 0.35) for (const sd of [-1, 1]) { let x = null; for (let q = W - 0.5; q > W - 2.6; q -= 0.12) if (!blocked(sd * q, z)) { x = sd * (q - 0.1); break; } if (x != null && Math.abs(x) > 0.9 && !blocked(x, z) && !K.spots.some((p) => Math.hypot(p.x - x, p.z - z) < 0.75) && !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.3)) { staff = { x, z, yaw: sd < 0 ? -Math.PI / 2 : Math.PI / 2 }; break; } }
