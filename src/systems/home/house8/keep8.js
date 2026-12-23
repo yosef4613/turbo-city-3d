@@ -1,0 +1,96 @@
+// כלי הבית שיוסף קנה (shared/belongings.js · HOME) — במקום שלהם בבית: סירים וקומקום על הכיריים, צלחות וכוסות על שולחן האוכל,
+// אגרטל על השולחן הקטן, מנורה על השידה, ארגז לחם על השיש, שעון על קיר פנוי. הם מחליפים את החפץ הרגיל שעמד שם (לא עומדים
+// בתוכו), חלק מאותה רשת ומאותו חומר של הפנים (interior8.js, ב-Worker) — בלי קריאת ציור נוספת ובלי לחסום הליכה.
+// planKeep — לפני הבנייה: איזה פריט על איזה רהיט, לכל רמות הבית. draw* — נקראות מ-furniture8.js, במערכת המקומית של הרהיט.
+import { K } from '../geom.js';
+import { S, mul, mix } from '../inside.js';
+import * as Pr from '../props.js';
+import { HOME } from '../../../shared/belongings.js';
+
+// הצבעים לפי סוג — מחושב בשימוש הראשון ולא בטעינת המודול (הנתונים יושבים בקובץ בנייה אחר, שנטען אולי אחרי זה)
+let TAB = null;
+const col = (kind) => { if (!TAB) { const h = (s) => parseInt(s.slice(1), 16); TAB = Object.fromEntries(HOME.map((x) => [x.kind, { c: h(x.color), t: h(x.trim) }])); } return TAB[kind]; };
+const kindOf = (id) => { const x = HOME.find((q) => q.id === id); return x ? x.kind : null; };
+const SB = { bottom: true };
+const b0 = (B, w, h, d, x, y0, z, c, k, skip = null, ry = 0) => B.box(w, h, d, x, y0 + h / 2, z, c, k, ry, skip);
+
+// הרהיטים שעליהם כל פריט יכול לעמוד, לפי הסדר
+const TABLE = /^table\d/, big = (it) => TABLE.test(it.k) && it.x1 - it.x0 > 1.2;
+const WANT = {
+  pots: [(it) => it.k === 'stove'], kettle: [(it) => it.k === 'stove'],
+  plates: [(it) => TABLE.test(it.k)], glasses: [big, (it) => it.k === 'cabinet'],
+  vase: [(it) => it.k === 'coffee' && it.f === 0, big, (it) => it.k === 'cabinet', (it) => it.k === 'coffee'],
+  lamp: [(it) => it.k === 'night', (it) => it.k === 'vanity', (it) => it.k === 'desk', (it) => it.k === 'cabinet'],
+  bread: [(it) => it.k === 'counter', (it) => it.k === 'island'], // בלי שניהם — ארון המילוי במטבח, ואם הוא צר — מעל המקרר (interior8 · kitchen)
+};
+/** gens — gen() של כל הקומות, own — מזהים מ-HOME, gone(it, f) — פריט שלא יצויר. מחזיר { on: Map(רהיט → {סוג: true}), clock, bread, spots } */
+export function planKeep(gens, own, gone) {
+  const kinds = new Set((own || []).map(kindOf).filter(Boolean)), on = new Map(), all = [];
+  gens.forEach((g, f) => { for (const it of g.items) if (!gone(it, f)) all.push(Object.assign(it, { f })); });
+  const P = { on, clock: kinds.has('clock'), bread: false, fridge: null, spots: [] }; // spots — איפה כל פריט עומד (לבדיקות ולצילום)
+  for (const kind of kinds) {
+    if (!WANT[kind]) continue;
+    let it = null; for (const w of WANT[kind]) if ((it = all.find((q) => w(q) && !(kind === 'glasses' && q.k === 'cabinet' && (on.get(q) || {}).vase)))) break;
+    if (!it) { if (kind === 'bread') { P.bread = true; const fr = all.find((q) => q.k === 'fridge'); if (fr) { P.fridge = fr; on.set(fr, { top: true }); } } continue; }
+    if (!on.has(it)) on.set(it, {}); on.get(it)[kind] = true;
+  }
+  return P;
+}
+
+// ---- הציור (המקור — מרכז הרהיט, h — פני הרהיט, החזית ל-‎+Z) ----
+export function pots(B, w, h, small = true) { // שלושה סירי אמייל ירוקים עם מכסים וידיות
+  const { c, t } = col('pots'), set = (x, z, r, hh) => {
+    B.lathe(x, h, z, [[r * 0.9, 0], [r, 0.015], [r, hh - 0.012]], 14, c, S.carpaint); B.lathe(x, h + hh - 0.012, z, [[r * 1.03, 0], [r * 1.03, 0.012]], 14, Pr.SILVER, K.metal);
+    B.lathe(x, h + hh, z, [[r * 0.98, 0], [r * 0.8, 0.018], [0.02, 0.03]], 14, mul(c, 1.12), S.carpaint); B.lathe(x, h + hh + 0.028, z, [[0.009, 0], [0.02, 0.012], [0.018, 0.024], [0, 0.028]], 8, t, S.rubber);
+    for (const s of [-1, 1]) b0(B, 0.036, 0.013, 0.055, x + s * (r + 0.014), h + hh * 0.74, z, t, S.rubber);
+  };
+  set(-w / 4, -0.13, 0.1, 0.12); set(w / 4, -0.13, 0.115, 0.175); if (small) set(w / 4, 0.11, 0.078, 0.085);
+}
+export function kettle(B, x, y, z) { // קומקום אמייל אדום: גוף עגול, זרבובית, ידית קשת
+  const { c, t } = col('kettle');
+  B.lathe(x, y, z, [[0.082, 0], [0.094, 0.018], [0.09, 0.075], [0.066, 0.118], [0.045, 0.13]], 16, c, S.carpaint); B.lathe(x, y + 0.128, z, [[0.048, 0], [0.034, 0.014], [0.012, 0.02]], 12, mul(c, 1.12), S.carpaint); B.lathe(x, y + 0.146, z, [[0.007, 0], [0.015, 0.01], [0, 0.022]], 8, t, S.rubber);
+  B.rod([x + 0.07, y + 0.06, z], [x + 0.125, y + 0.105, z], 0.016, c, S.carpaint, 8); B.rod([x + 0.122, y + 0.102, z], [x + 0.143, y + 0.132, z], 0.012, c, S.carpaint, 8);
+  const P = [[-0.074, 0.1], [-0.068, 0.175], [-0.03, 0.215], [0.03, 0.215], [0.066, 0.175], [0.07, 0.108]]; for (let i = 0; i + 1 < P.length; i++) B.rod([x + P[i][0], y + P[i][1], z], [x + P[i + 1][0], y + P[i + 1][1], z], i === 2 ? 0.012 : 0.006, t, S.rubber, 6);
+}
+const dish = (B, x, y, z, r) => { const { c, t } = col('plates'); B.lathe(x, y, z, [[r * 0.58, 0], [r * 0.97, 0.014]], 16, c, S.carpaint); B.lathe(x, y + 0.014, z, [[r * 0.97, 0], [r, 0.003], [r * 0.82, -0.001]], 16, t, S.carpaint); B.lathe(x, y + 0.013, z, [[r * 0.82, 0], [r * 0.6, -0.006], [0, -0.006]], 16, c, S.carpaint); };
+export function plates(B, w, d, h) { // צלחת עם פס כחול מול כל כיסא; בשולחן קטן — ערימה וקערה
+  if (w >= 1) { const n = Math.max(1, Math.round(w / 0.75)); for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const px = -w / 2 + (w * (i + 0.5)) / n, z = s * (d / 2 - 0.16); dish(B, px, h, z, 0.125); dish(B, px, h + 0.012, z, 0.088); } return; }
+  const x = -w / 2 + 0.165, z = d / 2 - 0.17; for (let i = 0; i < 6; i++) dish(B, x, h + i * 0.012, z, 0.13);
+}
+export function glasses(B, x, h, z, across = false) { // מגש עץ: קנקן וארבע כוסות
+  const { c, t } = col('glasses'), G = S.chrome, P = (a, b) => (across ? [x + b, z + a] : [x + a, z + b]);
+  { const [px, pz] = P(0, 0); b0(B, across ? 0.23 : 0.33, 0.012, across ? 0.33 : 0.23, px, h, pz, t, K.wood, SB); }
+  const y = h + 0.012, [jx, jz] = P(-0.09, 0), pale = mix(c, 0xffffff, 0.35);
+  B.lathe(jx, y, jz, [[0.045, 0], [0.056, 0.02], [0.056, 0.11], [0.036, 0.165], [0.046, 0.205], [0.041, 0.205], [0.03, 0.165]], 14, c, G);
+  const H = [[0.05, 0.05], [0.088, 0.075], [0.09, 0.13], [0.04, 0.17]]; for (let i = 0; i < 3; i++) B.rod([jx - (across ? 0 : H[i][0]), y + H[i][1], jz - (across ? H[i][0] : 0)], [jx - (across ? 0 : H[i + 1][0]), y + H[i + 1][1], jz - (across ? H[i + 1][0] : 0)], 0.006, c, G, 5);
+  for (const [a, b] of [[0.03, -0.055], [0.03, 0.055], [0.115, -0.055], [0.115, 0.055]]) { const [px, pz] = P(a, b); B.lathe(px, y, pz, [[0.026, 0], [0.034, 0.095], [0.03, 0.095], [0.023, 0.012], [0, 0.012]], 10, pale, G); }
+}
+export function vase(B, x, y, z, s = 1) { // אגרטל כחול עם פס זהוב, זר של פרחים צהובים, לבנים ואדומים
+  const { c, t } = col('vase');
+  B.lathe(x, y, z, [[0.042 * s, 0], [0.066 * s, 0.05 * s], [0.07 * s, 0.09 * s], [0.045 * s, 0.155 * s], [0.032 * s, 0.185 * s], [0.045 * s, 0.215 * s], [0.03 * s, 0.2 * s]], 14, c, S.carpaint); B.lathe(x, y + 0.095 * s, z, [[0.0705 * s, 0], [0.067 * s, 0.014 * s]], 14, Pr.GOLD, K.metal);
+  const F = [t, 0xfaf6ea, 0xd2463a, t, 0xfaf6ea, 0xe88a3a, t, 0xd2463a, 0xfaf6ea];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, q = (i ? 0.045 + 0.055 * Math.sqrt(i / 9) : 0) * s, yy = y + (0.4 - 0.1 * (q / (0.1 * s))) * s, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q;
+    B.rod([x + Math.cos(a) * q * 0.25, y + 0.19 * s, z + Math.sin(a) * q * 0.25], [px, yy, pz], 0.0035 * s, 0x4d7a38, K.leaf, 4);
+    B.lathe(px, yy - 0.006 * s, pz, [[0.008 * s, 0], [0.034 * s, 0.014 * s], [0.03 * s, 0.022 * s], [0.012 * s, 0.018 * s]], 8, F[i], K.fabric); B.ball(0.012 * s, px, yy + 0.014 * s, pz, F[i] === t ? 0x8a5420 : 0xe9b52e, K.fabric, 6, 3);
+  }
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 0.075 * s, yy = y + 0.25 * s, e = [x + Math.cos(a) * r, yy + 0.03 * s, z + Math.sin(a) * r], m = 0.02 * s, sx = -Math.sin(a) * m, sz = Math.cos(a) * m, o = [x + Math.cos(a) * 0.02 * s, y + 0.2 * s, z + Math.sin(a) * 0.02 * s], h2 = [(o[0] + e[0]) / 2, (o[1] + e[1]) / 2 + 0.014 * s, (o[2] + e[2]) / 2]; for (const q of [1, -1]) { const p = [h2[0] + sx * q, h2[1], h2[2] + sz * q]; B.tri(...(q > 0 ? [o, p, e] : [o, e, p]), [0, 1, 0], 0x5c8a40, K.leaf); } }
+}
+export function lamp(B, x, y, z, s = 1) { // מנורה: בסיס פליז, גוף קרמיקה טורקיז, אהיל רחב עם פסים
+  const { c, t } = col('lamp');
+  B.lathe(x, y, z, [[0.07 * s, 0], [0.07 * s, 0.012 * s], [0.03 * s, 0.022 * s]], 14, t, K.metal); B.lathe(x, y + 0.02 * s, z, [[0.03 * s, 0], [0.066 * s, 0.05 * s], [0.058 * s, 0.1 * s], [0.02 * s, 0.15 * s], [0.011 * s, 0.2 * s]], 14, c, S.carpaint);
+  B.lathe(x, y + 0.205 * s, z, [[0.145 * s, 0], [0.095 * s, 0.19 * s]], 18, 0xffe9c0, K.lamp); for (const [r, q] of [[0.147, 0], [0.097, 0.182]]) B.lathe(x, y + (0.2 + q) * s, z, [[r * s, 0], [r * s * 0.985, 0.012 * s]], 18, c, K.fabric);
+}
+export function bread(B, x, y, z) { // ארגז עץ עם מכסה מעוגל, ידית וכיכר שמציצה
+  const { c, t } = col('bread'), w = 0.38, d = 0.24, X = w / 2, Z = d / 2, n = 6, z0 = z - Z, P = [];
+  b0(B, w, 0.02, d + 0.02, x, y, z, t, K.wood, SB); b0(B, w, 0.17, 0.014, x, y + 0.02, z0 + 0.007, c, K.wood, SB);
+  for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI / 2; P.push([z0 + 0.02 + (d - 0.02) * Math.cos(a), y + 0.02 + 0.055 + 0.125 * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+  B.edge = 0; b0(B, w - 0.02, 0.055, 0.012, x, y + 0.02, z + Z - 0.004, c, K.wood, SB);
+  for (let i = 0; i < n; i++) { const [za, ya, na, ma] = P[i], [zb, yb, nb, mb] = P[i + 1]; B.quad([x - X + 0.012, ya, za], [x + X - 0.012, ya, za], [x + X - 0.012, yb, zb], [x - X + 0.012, yb, zb], [0, (ma + mb) / 2, (na + nb) / 2], i % 2 ? mul(c, 0.93) : c, K.wood); }
+  for (const s of [-1, 1]) { const px = x + s * X; for (let i = 0; i < n; i++) B.tri(...(s > 0 ? [[px, y + 0.02, z0], [px, P[i + 1][1] + 0.004, P[i + 1][0]], [px, P[i][1], P[i][0] + 0.004]] : [[px, y + 0.02, z0], [px, P[i][1], P[i][0] + 0.004], [px, P[i + 1][1] + 0.004, P[i + 1][0]]]), [s, 0, 0], t, K.wood); B.tri(...(s > 0 ? [[px, y + 0.02, z0], [px, P[0][1], P[0][0] + 0.004], [px, y + 0.02, z + Z]] : [[px, y + 0.02, z0], [px, y + 0.02, z + Z], [px, P[0][1], P[0][0] + 0.004]]), [s, 0, 0], t, K.wood); }
+  B.edge = 1; B.rod([x - 0.05, y + 0.1, z + Z + 0.012], [x + 0.05, y + 0.1, z + Z + 0.012], 0.007, Pr.GOLD, K.metal, 6); for (const s of [-1, 1]) B.rod([x + s * 0.045, y + 0.1, z + Z - 0.006], [x + s * 0.045, y + 0.1, z + Z + 0.012], 0.005, Pr.GOLD, K.metal, 5);
+}
+export function clock(B) { // שעון קיר גדול: טבעת עץ, פס פליז (המקור — המרכז, על הקיר)
+  const { c, t } = col('clock'); Pr.wallClock(B, 0.21, c, K.wood); const n = 24, r = 0.19; B.edge = 0;
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319, P = (q, g) => [Math.cos(g) * q, Math.sin(g) * q, 0.0405]; B.quad(P(r - 0.012, a), P(r, a), P(r, b), P(r - 0.012, b), [0, 0, 1], t, K.metal); } B.edge = 1;
+}

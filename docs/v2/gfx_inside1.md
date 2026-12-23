@@ -40,8 +40,9 @@
 ## החדרים
 | חדר | מותגים בעיר |
 |---|---|
-| המאפייה, מכולת, דגים, מרתף המשקאות | bakery · corner, market, shibolet, farmmarket, stationk · fishmarket · cellar |
-| בית קפה, מסעדה, גלידרייה | cafe, coastcafe, driverscafe, lakec · bistro, table · icecream |
+| המאפייה, מכולת, דגים, מרתף המשקאות | bakery · corner · fishmarket · cellar |
+| בית קפה, מסעדה, גלידרייה | cafe · table · icecream |
+| **סבב 5, חדר משלו לכל אחד** (docs/v2/r5-shops.md) | market · farmmarket · shibolet · stationk ו-lakek · coastcafe · lakec · driverscafe · bistro · boatrental ו-marina · hostel · seahotel · hats · bags · homeware |
 | ספרים, טלפונים, אופטיקה, נעליים, בגדי גברים | books · antenna · eyes · sole · dept |
 | פרחים, דיג וציוד ים, כלי עבודה, בית מרקחת | flowers · fishing, coastfishing, boatrental, marina · tools · vine |
 | צעצועים, יודאיקה | toys · judaica |

@@ -10,14 +10,16 @@ import { gen, WT, label, EXT_IN } from './plan8.js';
 import { placeItem, kitchenStyle } from './furniture8.js';
 import { sidesOf, spans, cover, trim, onWall } from './rooms8.js';
 import * as Pr from '../props.js';
+import { planKeep, clock as keepClock, bread as keepBread } from './keep8.js';
 import { WALL_T } from './layout.js';
 
 const TILE_ROOMS = new Set(['wet', 'kitchen', 'storage', 'entry']);
 const SB = { bottom: true }, SN = { nz: true }, FR = { nz: true, px: true, nx: true, bottom: true }, VT = { nz: true, top: true, bottom: true };
+const TABLE = /^table/;
 const rect = (r) => r.t === 'balcony' || r.t === 'terrace';
 
-// site — בניין מ-layout, hb — גובה הרצפה (מקומי), t — רמת הפנים
-export function buildInterior8(site, hb, t) {
+// site — בניין מ-layout, hb — גובה הרצפה (מקומי), t — רמת הפנים, own — כלי הבית שיוסף קנה (מזהים, keep8.js)
+export function buildInterior8(site, hb, t, own = []) {
   const fh = site.fh, nf = site.nf;
   const toL = (x, y) => [site.x0 + x, site.z0 + y];
   const floors = [], actions = [], seats = [], open = [], meshes = []; // רשת לכל קומה — מציירים רק את הקומה שבה נמצאים (ומה שרואים מבעד למדרגות)
@@ -29,14 +31,17 @@ export function buildInterior8(site, hb, t) {
     flights.push({ f, x0: sx + off, x1: sx + off + sw, y0: sy, y1: sy + sl, up: f % 2 === 0 ? 'N' : 'S' });
   }
   const Bk = createBake({ x0: site.x0 - 0.5, z0: site.z0 - 0.5, x1: site.x1 + 0.5, z1: site.z1 + 1.8, floors: bakeFloors(floorsY(hb, fh, nf)), cell: 0.15 });
+  // פריטים שחוסמים מהלך מדרגות (בבית של 3 קומות) — לא נבנים
+  const blocked = (it, f) => flights.some((q) => (q.f === f || q.f === f - 1) && it.x0 < q.x1 && it.x1 > q.x0 && it.y0 < q.y1 + 0.6 && it.y1 > q.y0 - 0.6) && it.k !== 'rug' && it.k !== 'mat';
+  const gens = Array.from({ length: nf }, (_, f) => gen(site, t, f)), KP = planKeep(gens, own, blocked);
   for (let f = 0; f < nf; f++) {
-    const B = createInside(90000, true), g = gen(site, t, f), P = g.P;
+    const B = createInside(90000, true), g = gens[f], P = g.P;
     const y0 = hb + f * fh, yc = y0 + fh - 0.16, ih = yc - y0; // רצפה, תקרה
     const wallC = hex(P.wall), woodC = hex(P.wood), fabC = hex(P.fab), accC = hex(P.acc), metalC = hex(P.metal);
     const trimC = t >= 4 ? 0xf6f3ea : woodC, trimK = t >= 4 ? S.paint : K.wood, rich = t >= 6;
     const hole = flights.find((q) => q.f === f - 1), up = flights.find((q) => q.f === f);
     const roomFloors = [], segs = [], boxes = [], lamps = [];
-    const X = { site, g, f, toL, y0, ih, B };
+    const X = { site, g, f, toL, y0, ih, B, KP };
     const inR = (q, r) => q && q.x0 >= r.x0 - 0.01 && q.x1 <= r.x1 + 0.01 && q.y0 >= r.y0 - 0.01 && q.y1 <= r.y1 + 0.01;
     const holePoly = (q) => { const [a, b] = toL(q.x0, q.y0), [c, d] = toL(q.x1, q.y1); return [[a, b], [a, d], [c, d], [c, b]]; };
     const kidsRoom = (r) => r === g.kidsRoom;
@@ -99,13 +104,13 @@ export function buildInterior8(site, hb, t) {
     // ---- הריהוט ----
     for (const it of g.items) {
       if (it.k === 'stairs' || it.k === 'chand') continue;
-      // פריטים שחוסמים מהלך מדרגות (בבית של 3 קומות)
-      if (flights.some((q) => (q.f === f || q.f === f - 1) && it.x0 < q.x1 && it.x1 > q.x0 && it.y0 < q.y1 + 0.6 && it.y1 > q.y0 - 0.6) && it.k !== 'rug' && it.k !== 'mat') { it.gone = true; continue; }
+      if (blocked(it, f)) { it.gone = true; continue; }
       const r = g.rooms[it.room], [cx, cz] = toL((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2), hw = (it.x1 - it.x0) / 2, hd = (it.y1 - it.y0) / 2;
       // מדף שעומד על גבול פתוח (בלי קיר מאחוריו) — נמוך ופתוח משני הצדדים
       const back = { N: 'S', S: 'N', E: 'W', W: 'E' }[it.face], sd = r.sides && r.sides.find((q) => q.id === back), u = sd ? (back === 'N' || back === 'S' ? (it.x0 + it.x1) / 2 : (it.y0 + it.y1) / 2) : 0;
       const low = it.k === 'shelf' && sd && sd.holes.some((q) => q.open && u > q.a && u < q.b);
-      placeItem(B, it, P, y0 + 0.012, toL, t, { lamps, kids: kidsRoom(r), low, closet: r.t === 'closet' });
+      placeItem(B, it, P, y0 + 0.012, toL, t, { lamps, kids: kidsRoom(r), low, closet: r.t === 'closet', keep: KP.on.get(it) });
+      if (KP.on.has(it) && !KP.on.get(it).top) for (const kind of Object.keys(KP.on.get(it))) KP.spots.push({ kind, k: it.k, f, x: cx, z: cz, y: y0 + (TABLE.test(it.k) ? 0.75 : it.h), face: it.face });
       const flatK = it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || it.k === 'mirror', chair = it.k === 'chair' || it.k === 'dchair';
       if (!flatK) Bk.box(cx, cz, hw * 0.94, hd * 0.94, { f, k: chair ? 0.42 : /^table|coffee|chess|chairs2|minis|pingpong/.test(it.k) ? 0.5 : it.k === 'plant' || it.k === 'lamp' || it.k === 'coat' ? 0.4 : 0.8, soft: chair ? 0.2 : 0.34 });
       if (!(it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || chair || it.k === 'turntable')) boxes.push({ x: cx, z: cz, hw, hd, c: 1, s: 0 });
@@ -113,7 +118,7 @@ export function buildInterior8(site, hb, t) {
       if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     for (const r of g.rooms) if (r.t === 'kitchen') kitchen(X, r, t, P, { boxes, Bk, lamps });
-    for (const r of g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);
+    for (const r of KP.clock ? g.rooms.slice().sort((a, b) => clockAt(a) - clockAt(b)) : g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);
     for (const L of lamps) Bk.lamp(L[0], L[2], { w: 0.18, d: 0.18, h: 1.3, I: L[3], r: L[4], f, shape: false });
     // השטח הפנוי באמצע הסלון (לעמידת אורחים)
     const liv = g.rooms.find((r) => r.t === 'living'); if (liv) { const rg = g.items.find((q) => q.k === 'rug' && q.room === liv.i); if (rg) { const [x, z] = toL((rg.x0 + rg.x1) / 2, (rg.y0 + rg.y1) / 2); open.push({ f, x, z, y: y0, room: 'living' }); } }
@@ -127,7 +132,7 @@ export function buildInterior8(site, hb, t) {
   // הכניסה: נקודת העמידה מבפנים מול הדלת
   const [ix, iz] = toL(site.doorX, site.D - 0.75);
   const fl = flights.map((q) => { const [ax, az] = toL(q.x0, q.y0), [bx, bz] = toL(q.x1, q.y1); return { f: q.f, x0: ax, z0: az, x1: bx, z1: bz, up: q.up, y0: hb + q.f * fh, rise: fh }; });
-  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb };
+  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, keep: KP.spots, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb };
 }
 const floorsY = (hb, fh, nf) => Array.from({ length: nf }, (_, f) => hb + f * fh);
 
@@ -228,17 +233,19 @@ function outerSegs(site, f, toL, segs) {
 
 // ---------- המטבח: מילוי בין הארונות, חיפוי, ארונות עליונים וקולט אדים ----------
 function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
-  const { B, g, y0, ih, toL, f } = X, KS = kitchenStyle(P, t), s = r.sides.find((q) => q.id === 'N'), RUN = new Set(['fridge', 'stove', 'sink', 'counter', 'pantry']);
+  const { B, g, y0, ih, toL, f, KP } = X, KS = kitchenStyle(P, t), s = r.sides.find((q) => q.id === 'N'), RUN = new Set(['fridge', 'stove', 'sink', 'counter', 'pantry']);
   const run = g.items.filter((it) => it.room === r.i && RUN.has(it.k) && it.face === 'S').sort((a, b) => a.x0 - b.x0);
   if (!run.length) return;
   const low = (it) => it.k !== 'fridge' && it.k !== 'pantry', add = (a, b) => { // ארון מילוי
     if (b - a < 0.04) return; const it = { k: 'filler', x0: a, x1: b, y0: run[0].y0, y1: run[0].y0 + 0.65, face: 'S', h: 0.92 };
     if (g.items.some((q) => q.room === r.i && q.k !== 'rug' && q.x0 < b - 0.01 && q.x1 > a + 0.01 && q.y0 < it.y1 && q.y1 > it.y0)) return;
     if (g.clear.some((c) => c.x0 < b && c.x1 > a && c.y0 < it.y1 && c.y1 > it.y0)) return;
-    placeItem(B, it, P, y0 + 0.012, toL, t, {}); const [cx, cz] = toL((a + b) / 2, (it.y0 + it.y1) / 2); boxes.push({ x: cx, z: cz, hw: (b - a) / 2, hd: 0.325, c: 1, s: 0 }); Bk.box(cx, cz, (b - a) / 2, 0.32, { f, k: 0.8 }); run.push(it);
+    const brd = KP.bread && b - a >= 0.46; const [cx, cz] = toL((a + b) / 2, (it.y0 + it.y1) / 2);
+    placeItem(B, it, P, y0 + 0.012, toL, t, brd ? { keep: { bread: true } } : {}); if (brd) { KP.bread = false; KP.spots.push({ kind: 'bread', k: 'filler', f, x: cx, z: cz, y: y0 + 0.92, face: 'S' }); } boxes.push({ x: cx, z: cz, hw: (b - a) / 2, hd: 0.325, c: 1, s: 0 }); Bk.box(cx, cz, (b - a) / 2, 0.32, { f, k: 0.8 }); run.push(it);
   };
   const base = run.slice(); for (let i = 0; i + 1 < base.length; i++) { const d = base[i + 1].x0 - base[i].x1; if (d > 0.03 && d < 1.4) add(base[i].x1, base[i + 1].x0); }
   if (base[0].x0 - s.lo < 0.7) add(s.lo + 0.005, base[0].x0); if (s.hi - base[base.length - 1].x1 < 0.7) add(base[base.length - 1].x1, s.hi - 0.005);
+  if (KP.bread && KP.fridge && KP.fridge.f === f) { const q = KP.fridge, [cx, cz] = toL((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2); KP.bread = false; B.at(cx, y0 + 0.012, cz, 0); keepBread(B, 0, q.h, 0.08); B.pop(); KP.spots.push({ kind: 'bread', k: 'fridge', f, x: cx, z: cz, y: y0 + q.h, face: 'S' }); }
   run.sort((a, b) => a.x0 - b.x0);
   const cnt = run.filter(low), x0 = Math.min(...cnt.map((q) => q.x0)), x1 = Math.max(...cnt.map((q) => q.x1));
   // חיפוי קרמיקה/שיש מעל המשטח
@@ -263,6 +270,8 @@ function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
 }
 const at3 = (p, y) => [p[0], y, p[1]];
 
+// שעון הקיר של יוסף: קודם בסלון, ואם אין שם קיר פנוי — בחדר הבא
+const clockAt = (r) => { const i = ['living', 'dining', 'entry', 'hall', 'lounge', 'kitchen', 'master'].indexOf(r.t); return i < 0 ? 9 : i; };
 // ---------- מה שעל הקירות ובפינות: תמונות, שעון, ציורי ילדים, ווים, מנורות קיר ----------
 const ART = new Set(['living', 'master', 'dining', 'office', 'entry', 'lounge', 'hall', 'library', 'game', 'hobby', 'gym', 'trophy']);
 function decorate(X, r, t, P, kids, lamps) {
@@ -279,6 +288,7 @@ function decorate(X, r, t, P, kids, lamps) {
     const n = r.sides.find((q) => q.id === 'N'); for (const [u, y, k] of [[0.18, 2.12, 1], [0.8, 2.2, 0.8], [0.5, 2.3, 0.6]]) { const uu = n.lo + (n.hi - n.lo) * u; if (!n.holes.some((h) => uu > h.a - 0.45 && uu < h.b + 0.45) && y < ih - 0.15) onWall(X, n, uu, y, () => { for (const [dx, dy, q] of [[-0.15, 0, 0.09], [0, 0.03, 0.13], [0.15, 0, 0.09]]) for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832, b = ((i + 1) / 12) * 6.2832; B.tri([dx * k, dy * k, 0.008], [(dx + Math.cos(a) * q) * k, (dy + Math.sin(a) * q) * k, 0.008], [(dx + Math.cos(b) * q) * k, (dy + Math.sin(b) * q) * k, 0.008], [0, 0, 1], 0xf8fbfc); } }); }
     return;
   }
+  if (X.KP.clock && clockAt(r) < 9) { let at = null, n = null; if (take(0.42, () => { keepClock(B); at = B.origin(0, 0, 0.05); n = B.origin(0, 0, 1.05); }, 1.78)) { X.KP.clock = false; X.KP.spots.push({ kind: 'clock', k: 'wall', f, x: at[0], z: at[2], y: at[1], room: r.t, face: Math.abs(n[0] - at[0]) > 0.5 ? (n[0] > at[0] ? 'E' : 'W') : n[2] > at[2] ? 'S' : 'N' }); } }
   if (r.t === 'kitchen' || (r.t === 'dining' && t <= 3)) take(0.36, () => Pr.wallClock(B, 0.16, rich ? Pr.GOLD : hex(P.acc), rich ? K.metal : S.carpaint), 1.95);
   if (r.t === 'entry') { take(0.6, () => { B.box(0.6, 0.09, 0.02, 0, 0.1, 0.01, hex(P.wood), K.wood, 0, SN); for (let i = 0; i < 4; i++) { const x = -0.22 + i * 0.147; B.rod([x, 0.09, 0.02], [x, 0.09, 0.07], 0.007, fc, K.metal, 5); B.rod([x, 0.09, 0.07], [x, 0.125, 0.075], 0.007, fc, K.metal, 5); } Pr.hat(B, -0.22, 0.09, 0.14, 0.92); B.lathe(0.074, -0.0, 0.05, [[0.02, 0], [0.02, 0.005]], 8, 0xc9a24a, K.metal); B.rod([0.074, 0.08, 0.05], [0.074, 0, 0.05], 0.004, 0xc9a24a, K.metal, 4); if (t >= 2) Pr.coat(B, 0.22, 0.06, 0.09, 0x2c3a52, 0.72, 0.3); }, 1.62); }
   if (r.t === 'wet' ) { take(0.55, () => { B.rod([-0.26, 0, 0.06], [0.26, 0, 0.06], 0.01, rich ? Pr.GOLD : 0xd5d9dc, K.metal, 6, true); Pr.towel(B, 0.3, 0.5, -0.06, -0.49, 0.075, 0xf6f4ee, hex(P.acc)); }, 1.4); return; }

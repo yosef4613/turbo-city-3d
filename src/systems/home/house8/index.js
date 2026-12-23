@@ -20,6 +20,7 @@ import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, warmSteps } from '../../../core/interior_loader.js';
 import { offload } from '../../../core/interior_offload.js';
+import { belongings } from '../../../shared/belongings.js'; // כלי הבית שיוסף קנה (keep8.js)
 
 // שם המקש של פעולה (מהמיפוי של core/input — אחרי החלפת המקשים E/F הטקסטים מתעדכנים מעצמם)
 const keyOf = (a) => { const k = (ACTIONS[a] || [])[0] || ''; return k.startsWith('Key') ? k.slice(3) : k; };
@@ -291,10 +292,11 @@ export function createHouse8(env) {
   // ---------- כניסה ויציאה ----------
   // איזה פנים לבנות: הרמה שנקנתה, או (בהצצה) הרמה שמציצים בה
   let peekInt = 0;
+  const ownHome = () => belongings.list('home').map((x) => x.id); // קנו עוד משהו — הפנים נבנה מחדש בביקור הבא
   function* buildIn(S) {
     if (extJob) yield extJob; // קנו רמת חוץ והיא עוד נבנית — הפנים לפי הבניין החדש
-    const s = layout.main, hb = built.bases[s.b], t = peekInt || int;
-    const job = S.job('house8.int', { cfg, n: layout.n, hb, t }, () => buildInterior8(s, hb, t));
+    const s = layout.main, hb = built.bases[s.b], t = peekInt || int, own = ownHome();
+    const job = S.job('house8.int', { cfg, n: layout.n, hb, t, own }, () => buildInterior8(s, hb, t, own));
     if (job.catch) job.catch(() => {});
     yield S.CLOSE;
     S.label('גאומטריה (Worker)');
@@ -315,7 +317,7 @@ export function createHouse8(env) {
     if (!S.sync) yield* S.warm(g);
     return { g, data, rooms, rings };
   }
-  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) });
+  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) + ':' + ownHome().join() });
   function mountInterior(V) {
     I = V.data;
     innerG = V.g; inner = V.rooms; marks = V.rings;
@@ -622,7 +624,7 @@ export function createHouse8(env) {
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (view ? view.debug() : null),
     viewTestHide: (on) => { if (view) view.testHide(on); return !!view; },
-    interior: () => (I ? { tris: I.tris, floors: I.nf, flights: I.flights.length, actions: I.actions.map((a) => ({ f: a.f, k: a.k, act: a.act, label: a.label, x: round(cfg.origin[0] + a.x), z: round(cfg.origin[1] + a.z) })), walker: walker ? { f: walker.st.f, x: round(cfg.origin[0] + walker.st.x), z: round(cfg.origin[1] + walker.st.z), h: round(Y0 + walker.st.h), climbing: !!walker.st.climb } : null } : null),
+    interior: () => (I ? { tris: I.tris, floors: I.nf, flights: I.flights.length, keep: (I.keep || []).map((a) => ({ ...a, x: round(cfg.origin[0] + a.x), z: round(cfg.origin[1] + a.z), y: round(Y0 + a.y) })), actions: I.actions.map((a) => ({ f: a.f, k: a.k, act: a.act, label: a.label, x: round(cfg.origin[0] + a.x), z: round(cfg.origin[1] + a.z) })), walker: walker ? { f: walker.st.f, x: round(cfg.origin[0] + walker.st.x), z: round(cfg.origin[1] + walker.st.z), h: round(Y0 + walker.st.h), climbing: !!walker.st.climb } : null } : null),
     // לבדיקות: הזזת ההולך בפנים (קואורדינטות עולם, קומה f)
     walkTo(X, Z, yaw, f) {
       if (!inside || !walker) return false;

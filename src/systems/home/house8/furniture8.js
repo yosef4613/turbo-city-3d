@@ -7,6 +7,7 @@ import { K } from '../geom.js';
 import { addFurniture } from '../furniture.js';
 import { S, SURF, hex, mul, mix, rnd } from '../inside.js';
 import * as Pr from '../props.js';
+import * as Kp from './keep8.js'; // מה שיוסף קנה בחנות כלי הבית
 
 const SB = { bottom: true }, SBN = { bottom: true, nz: true }, SN = { nz: true };
 const b0 = (B, w, h, d, x, y0, z, c, k, skip = null, ry = 0) => B.box(w, h, d, x, y0 + h / 2, z, c, k, ry, skip);
@@ -32,7 +33,7 @@ function openCloset(B, w, d, h, wood, metal) { // ארון פתוח: חולצו�
   for (let i = 0; i < n; i++) { const px = -w / 2 + 0.1 + i * 0.085, sh = i < n * 0.55, l = sh ? 0.72 : 0.98, c = sh ? (i % 4 === 3 ? 0xcfe0ee : 0xf6f5f1) : i % 3 ? 0x22252b : 0x2c3348; b0(B, 0.05, l, d - 0.16, px, h - 0.52 - l, 0, c, K.fabric, SBN); }
   Pr.hat(B, -w / 4, h - 0.39, 0.02, 0.95); Pr.hat(B, w / 4, h - 0.39, 0.02, 0.95); b0(B, w - 0.12, 0.012, 0.02, 0, h - 0.045, d / 2 - 0.05, 0xffe2b0, K.lamp);
 }
-function stove(B, w, d, h, t, seed) { // תנור נירוסטה עם שתי כיריים נפרדות (חלב — כחול, בשר — אדום), כפתורים, מגבת על הידית וסירים
+function stove(B, w, d, h, t, seed, kp) { // תנור נירוסטה עם שתי כיריים נפרדות (חלב — כחול, בשר — אדום), כפתורים, מגבת על הידית וסירים
   const z = d / 2, sw = w / 2 - 0.05;
   b0(B, w - 0.02, 0.7, 0.024, 0, 0.12, z, 0xc3c9cc, K.metal, SN); b0(B, w - 0.16, 0.36, 0.008, 0, 0.24, z + 0.014, 0x14181b, K.glass, SN); b0(B, w - 0.22, 0.09, 0.004, 0, 0.27, z + 0.019, 0x7a3a12, S.glow, SN); b0(B, w - 0.24, 0.012, 0.004, 0, 0.4, z + 0.019, 0x8a9094, K.metal, SN);
   B.rod([-w / 2 + 0.09, 0.67, z + 0.05], [w / 2 - 0.09, 0.67, z + 0.05], 0.012, 0xe4e8ea, K.metal, 6); for (const s of [-1, 1]) b0(B, 0.02, 0.02, 0.05, s * (w / 2 - 0.12), 0.66, z + 0.025, 0xe4e8ea, K.metal, SN);
@@ -42,11 +43,15 @@ function stove(B, w, d, h, t, seed) { // תנור נירוסטה עם שתי כ�
     const px = s * (w / 4); b0(B, sw, 0.012, 0.5, px, h, 0, 0x181b1d, K.glass, SB); b0(B, sw, 0.004, 0.02, px, h + 0.012, 0.235, s < 0 ? 0x3f6fb0 : 0xb5342a, S.carpaint, SB);
     for (const q of [-0.13, 0.11]) B.lathe(px, h + 0.012, q, [[0.075, 0], [0.075, 0.012], [0.05, 0.014], [0.05, 0.004], [0, 0.004]], 10, 0x3a3f42, K.metal);
   }
+  if (kp.pots) Kp.pots(B, w, h + 0.026); else {
   Pr.pot(B, -w / 4, h + 0.026, -0.13, 0.1, 0.13, t >= 7 ? 0xc77f3a : CHROME); Pr.pot(B, w / 4, h + 0.026, -0.13, 0.115, 0.17, t <= 3 ? 0xb5342a : CHROME, true, t <= 3 ? S.carpaint : K.metal);
-  if (seed % 2) Pr.pan(B, w / 4, h + 0.026, 0.11, 0.095, -0.4); else Pr.kettle(B, -w / 4, h + 0.026, 0.11, t >= 7 ? 0xc77f3a : 0xc9ced2);
+  }
+  if (seed % 2 && !kp.pots) Pr.pan(B, w / 4, h + 0.026, 0.11, 0.095, -0.4);
+  if (kp.kettle) Kp.kettle(B, -w / 4, h + 0.026, 0.11); else if (!(seed % 2)) Pr.kettle(B, -w / 4, h + 0.026, 0.11, t >= 7 ? 0xc77f3a : 0xc9ced2);
 }
 // מה שמונח על המשטח: צנצנות, קרש חיתוך, סכינים, תבלינים, קומקום, מצנם…
-function counterTop(B, w, d, h, t, i, KS, wood, acc) {
+function counterTop(B, w, d, h, t, i, KS, wood, acc, kp = {}) {
+  if (kp.bread) { Kp.bread(B, w > 0.7 ? -w / 2 + 0.24 : 0, h, -0.06); if (w > 0.85) Pr.cutting(B, w / 2 - 0.22, h, 0.05); return; } // ארגז הלחם של יוסף, ולידו קרש החיתוך
   if (w < 0.3) return;
   if (w <= 0.7) { if (i % 2) Pr.jars(B, -0.06, h, -0.1, 2, KS.splash, wood); else Pr.knifeBlock(B, 0, h, -0.15); return; }
   if (i === 0) { Pr.jars(B, -w / 2 + 0.1, h, -0.12, 4, KS.splash, wood); Pr.cutting(B, w / 2 - 0.26, h, 0.05); }
@@ -168,7 +173,8 @@ function gym(B, k, w, d, h) {
 const mirrorPlate = (B, w, h, y, z, fc, fk) => { B.at(0, y, z, 0); Pr.frame(B, w, h, fc, fk, 0.045); B.plate(-w / 2 + 0.045, w / 2 - 0.045, -h / 2 + 0.045, h / 2 - 0.045, 0.012, 0xc4d2d8, S.mirror); B.pop(); };
 
 // it: פריט מהמחולל (x0..x1, y0..y1 במרחב הבניין, face), P: הפלטה, y: גובה הרצפה. toL(x, y) → [x, z] מקומי.
-// X: { lamps — לרישום מנורות לאפייה, kids — חדר ילדים, low — מדף נמוך (מחיצה פתוחה), closet — חדר הלבשה }
+// X: { keep — מה שיוסף קנה ועומד על הרהיט הזה (keep8.js), lamps — לרישום מנורות לאפייה, kids — חדר ילדים, low — מדף נמוך (מחיצה פתוחה), closet — חדר הלבשה }
+const NONE = {};
 export function placeItem(B, it, P, y, toL, t, X = {}) {
   const face = it.face || 'S', side = face === 'E' || face === 'W';
   const ry = face === 'S' ? 0 : face === 'N' ? Math.PI : face === 'E' ? Math.PI / 2 : -Math.PI / 2;
@@ -176,6 +182,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
   const [cx, cz] = toL((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2);
   const wood = hex(P.wood), fab = hex(P.fab), acc = hex(P.acc), metal = hex(P.metal), rugC = hex(P.rug), KS = kitchenStyle(P, t);
   const h = it.h || 1, seed = Math.round(it.x0 * 13 + it.y0 * 7 + 3), dark = mul(wood, 0.7), rich = t >= 6, TAP = rich ? Pr.GOLD : CHROME;
+  const kp = X.keep || NONE;
   const lamp = (x, yy, z, I, r) => { if (X.lamps) { const o = B.origin(x, yy, z); X.lamps.push([o[0], o[1], o[2], I, r]); } };
   B.at(cx, y, cz, ry);
   const F = (kind, opt = {}, ww = w, dd = d, hh = h) => addFurniture(B, kind, ww, dd, hh, opt);
@@ -188,7 +195,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
       if (X.kids && w > 1.3) for (const s of [-1, 1]) { B.at(s * (w / 2 - 0.37), 0, 0); F('bed', { accent: s < 0 ? 0x3f7fb8 : 0xe0963a, wood: 0xc79a62, head: s < 0 ? 0x7fb0d4 : 0xf0c070, duvet: s < 0 ? 0xeaf3f8 : 0xfbf1dc }, 0.74, d, 0.95); B.pop(); } // שתי מיטות צרות זו ליד זו
       else F('bed', { accent: X.kids ? 0x3f8f7a : fab, wood, head: rich ? fab : mix(fab, 0xe8dcc4, 0.45), accent2: acc }, w, d, 1.05);
       break;
-    case 'night': woodCab({ top: rich ? 0xece4d6 : mul(wood, 0.9) }); Pr.tableLamp(B, 0.08, h, -0.04, rich ? Pr.GOLD : acc, 1); lamp(0.08, h + 0.3, 0.1, 0.3, 2.4); b0(B, 0.12, 0.03, 0.17, -0.12, h, 0.04, 0x6d3a2a, S.leather, SB, 0.2); break;
+    case 'night': woodCab({ top: rich ? 0xece4d6 : mul(wood, 0.9) }); if (kp.lamp) Kp.lamp(B, 0.06, h, -0.03); else Pr.tableLamp(B, 0.08, h, -0.04, rich ? Pr.GOLD : acc, 1); lamp(0.08, h + 0.3, 0.1, kp.lamp ? 0.38 : 0.3, 2.4); b0(B, 0.12, 0.03, 0.17, -0.12, h, 0.04, 0x6d3a2a, S.leather, SB, 0.2); break;
     case 'wardrobe': case 'pantry':
       if (it.k === 'wardrobe' && X.closet && t >= 3 && face === 'S') { openCloset(B, w, d, h, wood, metal); break; }
       if (it.k === 'pantry') FL(KS.frontK, 'wardrobe', { color: KS.front, handle: KS.handle }); else FL(rich ? SURF.carpaint : SURF.wood, 'wardrobe', { color: t >= 8 ? 0xf0e8d6 : rich ? mul(wood, 1.3) : mul(wood, 1.08), handle: metal });
@@ -205,22 +212,22 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
       FL(SURF.carpaint, 'fridge', { color: t >= 5 ? 0xb9c0c5 : 0xf4f2ec }); const z = d / 2 + 0.003;
       if (t <= 4) { for (let i = 0; i < Math.min(4, t + 1); i++) Pr.kidDrawing(B, 0.02 + (i % 2 ? 0.17 : -0.12), h - 0.32 - Math.floor(i / 2) * 0.27, z, 0.85, i + t, (i % 2 ? -1 : 1) * 0.06); for (let i = 0; i < 4; i++) b0(B, 0.025, 0.025, 0.012, -0.2 + i * 0.13, h - 0.86, z + 0.004, TOYC[i], S.carpaint); } // ציורי הילדים על המקרר
       else b0(B, 0.2, 0.3, 0.006, 0.12, h * 0.6, z, 0x15191c, K.glass, SN);
-      b0(B, 0.3, 0.16, 0.3, 0.08, h, 0, 0xa8794a, S.card, SB); break;
+      if (!kp.top) b0(B, 0.3, 0.16, 0.3, 0.08, h, 0, 0xa8794a, S.card, SB); break;
     }
-    case 'stove': cab(); stove(B, w, d, h, t, seed); break;
+    case 'stove': cab(); stove(B, w, d, h, t, seed, kp); break;
     case 'sink': // שני כיורים נפרדים (חלב ובשר): כל אחד עם ברז, סבון, ספוג ומגבת בצבע שלו
       for (const s of [-1, 1]) { B.at((s * w) / 4, 0, 0); cab({ sink: 0, tap: TAP }, w / 2 + 0.001); b0(B, 0.09, 0.03, 0.06, -0.17, h, -d / 2 + 0.08, s < 0 ? 0x5f9fd0 : 0xd0604a, K.fabric, SB); B.lathe(0.17, h, -d / 2 + 0.08, [[0.028, 0], [0.03, 0.1], [0.01, 0.12], [0.01, 0.15], [0, 0.15]], 8, s < 0 ? 0x8fc4e4 : 0xe89a80, S.carpaint); Pr.towel(B, 0.16, 0.3, 0, 0.42, d / 2 + 0.022, s < 0 ? 0xdfeaf2 : 0xf4e6df, s < 0 ? 0x3f6fb0 : 0xb5342a); B.pop(); }
       break;
-    case 'counter': case 'filler': cab(); counterTop(B, w, d, h, t, seed % 4, KS, wood, acc); break;
+    case 'counter': case 'filler': cab(); counterTop(B, w, d, h, t, seed % 4, KS, wood, acc, kp); break;
     case 'island': {
       FL(KS.frontK, 'cabinet', { color: t >= 7 ? KS.front : mix(KS.front, acc, t <= 4 ? 0.35 : 0.12), top: KS.top, topK: KS.topK, handle: KS.handle });
       b0(B, w + 0.16, 0.045, d + 0.22, 0, h, 0.06, KS.top, KS.topK); for (const s of [-1, 1]) b0(B, 0.02, h - 0.12, d - 0.06, s * (w / 2 + 0.008), 0.1, 0, mul(KS.front, 0.92), t <= 3 ? K.wood : S.carpaint);
       b0(B, w, h - 0.12, 0.02, 0, 0.1, -d / 2, mul(KS.front, 0.96), t <= 3 ? K.wood : S.carpaint); // גב האי
-      const yy = h + 0.045; if (w > 1.3) { Pr.fruitBowl(B, -w * 0.28, yy, 0, 1.15, rich ? 0xf2ede4 : 0x9a6a3c); Pr.cutting(B, w * 0.12, yy, 0.02); Pr.flowers(B, w * 0.38, yy, -0.05, 1.3, acc, seed); } else Pr.fruitBowl(B, 0, yy, 0, 1);
+      const yy = h + 0.045; if (w > 1.3) { Pr.fruitBowl(B, -w * 0.28, yy, 0, 1.15, rich ? 0xf2ede4 : 0x9a6a3c); if (kp.bread) Kp.bread(B, w * 0.1, yy, 0.02); else Pr.cutting(B, w * 0.12, yy, 0.02); Pr.flowers(B, w * 0.38, yy, -0.05, 1.3, acc, seed); } else Pr.fruitBowl(B, 0, yy, 0, 1);
       break;
     }
     case 'snack': woodCab(); b0(B, w + 0.1, 0.05, d + 0.2, 0, h, 0.07, KS.top, KS.topK); Pr.kettle(B, -w * 0.32, h + 0.05, 0, TAP); for (let i = 0; i < 4; i++) Pr.mug(B, -w * 0.12 + (i % 2) * 0.1, h + 0.05, -0.08 + (i >> 1) * 0.12, i % 2 ? acc : 0xf4f1ea); Pr.fruitBowl(B, w * 0.18, h + 0.05, 0, 1); Pr.jars(B, w * 0.34, h + 0.05, -0.12, 2, KS.splash, wood); break;
-    case 'table2': case 'table4': case 'table6': case 'table8': case 'table10': F('table', { wood }, w, d, 0.75); Pr.shabbat(B, w, d, 0.75, t); if (t >= 7) for (const s of [-1, 1]) Pr.flowers(B, s * w * 0.4, 0.765, 0, 1.3, 0xf4e6d0, seed + s); break;
+    case 'table2': case 'table4': case 'table6': case 'table8': case 'table10': F('table', { wood }, w, d, 0.75); Pr.shabbat(B, w, d, 0.75, t, { plates: !kp.plates }); if (kp.plates) Kp.plates(B, w, d, 0.761); if (kp.glasses) Kp.glasses(B, -w * (t >= 7 && w > 1.8 ? 0.3 : 0.5) + (t >= 7 && w > 1.8 ? 0 : 0.15), 0.761, 0, true); if (kp.vase) Kp.vase(B, w / 2 - 0.12, 0.761, 0); if (t >= 7) for (const s of [-1, 1]) if (w > 1.8 || !(s < 0 ? kp.glasses : kp.vase)) Pr.flowers(B, s * w * 0.4, 0.765, 0, 1.3, 0xf4e6d0, seed + s); break;
     case 'chair':
       if (it.stool) { B.soft(0.36, 0.07, 0.36, 0, 0.7, 0, fab, S.leather, 0.03, 0.01); B.lathe(0, 0, 0, [[0.19, 0], [0.19, 0.012], [0.03, 0.03], [0.022, 0.7]], 12, rich ? Pr.GOLD : metal, K.metal); B.lathe(0, 0.28, 0, [[0.14, 0], [0.152, 0.008], [0.14, 0.016]], 12, metal, K.metal); break; }
       F('chair', { wood, color: t >= 2 ? fab : mix(fab, 0xf1e6d0, 0.35) }, w, d, t >= 7 ? 1.05 : h);
@@ -229,21 +236,22 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
     case 'dchair': F('officechair', { color: t >= 5 ? 0x2b2f36 : fab }); break;
     case 'sofa': case 'sofa3': F('sofa', { color: fab, wood, accent: acc, accent2: mix(rugC, 0xf0e4cc, 0.35), leather: t === 3 || t === 7 }); if (rich) b0(B, w - 0.1, 0.02, 0.012, 0, 0.09, d / 2 - 0.02, Pr.GOLD, K.metal); break;
     case 'arm': F('armchair', { color: rich ? mix(acc, fab, 0.35) : t >= 3 ? acc : mix(fab, 0xf1e6d0, 0.3), wood, accent: rich ? 0xf0e4cc : fab, leather: t === 3 || t === 7 }); break;
-    case 'coffee': F('table', { wood, ...(rich ? { top: 0xece4d6 } : null) }); b0(B, 0.26, 0.03, 0.19, -w * 0.25, h, 0.02, 0x6d3a2a, S.leather, SB, 0.15); b0(B, 0.23, 0.028, 0.17, -w * 0.25, h + 0.03, 0.02, 0x2c3f63, S.leather, SB, -0.1); Pr.flowers(B, w * 0.22, h, -0.04, 1.15, acc, seed); Pr.mug(B, 0.02, h, 0.12, 0xf4f1ea); break;
+    case 'coffee': F('table', { wood, ...(rich ? { top: 0xece4d6 } : null) }); b0(B, 0.26, 0.03, 0.19, -w * 0.25, h, 0.02, 0x6d3a2a, S.leather, SB, 0.15); b0(B, 0.23, 0.028, 0.17, -w * 0.25, h + 0.03, 0.02, 0x2c3f63, S.leather, SB, -0.1); if (kp.vase) Kp.vase(B, w * 0.2, h, -0.05, 1.1); else Pr.flowers(B, w * 0.22, h, -0.04, 1.15, acc, seed); Pr.mug(B, 0.02, h, 0.12, 0xf4f1ea); break;
     case 'cabinet': { // מזנון: אגרטל, נופים קטנים במסגרת, פמוטים ודגמי מכוניות — מתרבים עם הרמה
-      woodCab({ top: rich ? 0xece4d6 : mul(wood, 0.88) }); Pr.vase(B, -w / 2 + 0.2, h, 0, 0.3, rich ? 0x23306a : acc, { gold: rich, branch: 5, seed });
-      [0xc8312b, 0x2f6fb0, 0xf2c62e].forEach((c, i) => { if (t >= 1 + i * 2) Pr.toyCar(B, w / 2 - 0.2 - i * 0.26, h, 0.07, 0.35, c, 0.95); });
+      woodCab({ top: rich ? 0xece4d6 : mul(wood, 0.88) }); if (kp.vase) Kp.vase(B, -w / 2 + 0.2, h, 0, 1.2); else if (kp.lamp) { Kp.lamp(B, -w / 2 + 0.2, h, 0); lamp(-w / 2 + 0.2, h + 0.3, 0.1, 0.35, 2.4); } else Pr.vase(B, -w / 2 + 0.2, h, 0, 0.3, rich ? 0x23306a : acc, { gold: rich, branch: 5, seed });
+      if (kp.glasses) Kp.glasses(B, 0.3, h, 0.02);
+      [0xc8312b, 0x2f6fb0, 0xf2c62e].forEach((c, i) => { if (t >= 1 + i * 2 && !(kp.glasses && i)) Pr.toyCar(B, w / 2 - 0.2 - i * 0.26, h, 0.07, 0.35, c, 0.95); });
       for (let i = 0; i < Math.min(3, 1 + (t >> 1)); i++) { B.tilt(-w / 2 + 0.5 + i * 0.24, h + 0.1, -0.1, -0.18); Pr.landscape(B, 0.2, 0.17, rich ? Pr.GOLD : wood, seed + i * 3, rich ? K.metal : K.wood); B.pop(); }
-      if (t >= 2) Pr.candlestick(B, 0.06, h, 0.02, 0.2, t >= 8 ? Pr.GOLD : Pr.SILVER); if (t >= 4) Pr.candlestick(B, 0.2, h, 0.02, 0.26, t >= 8 ? Pr.GOLD : Pr.SILVER); break;
+      if (t >= 2 && !kp.glasses) Pr.candlestick(B, 0.06, h, 0.02, 0.2, t >= 8 ? Pr.GOLD : Pr.SILVER); if (t >= 4 && !kp.glasses) Pr.candlestick(B, 0.2, h, 0.02, 0.26, t >= 8 ? Pr.GOLD : Pr.SILVER); break;
     }
     case 'seforim': case 'books': Pr.seforim(B, w, d, h, { wood: t >= 8 ? mul(wood, 1.7) : rich ? mul(wood, 1.35) : wood, metal: rich ? Pr.GOLD : metal, t, seed }); if (it.k === 'seforim' && t >= 2) Pr.vase(B, -w / 2 + 0.2, h, 0, 0.22, acc, { gold: rich }); lamp(0, 1.5, d / 2 + 0.25, 0.28, 2.2); break;
     case 'toys': toyShelf(B, w, d, h, seed); break;
-    case 'vanity': FL(SURF.wood, 'desk', { wood, color: mul(wood, 1.1), handle: metal }); mirrorPlate(B, 0.7, 0.86, h + 0.5, -d / 2, rich ? Pr.GOLD : metal, K.metal); Pr.tableLamp(B, w / 2 - 0.16, h, -0.08, rich ? Pr.GOLD : acc, 0.9); lamp(w / 2 - 0.16, h + 0.3, 0, 0.25, 2); b0(B, 0.2, 0.09, 0.13, -w / 2 + 0.2, h, 0, dark, S.leather, SB); B.lathe(-0.05, h, 0.02, [[0.03, 0], [0.035, 0.05], [0.012, 0.075], [0.014, 0.1], [0, 0.1]], 8, 0x9fc4d4, S.chrome); break;
+    case 'vanity': FL(SURF.wood, 'desk', { wood, color: mul(wood, 1.1), handle: metal }); mirrorPlate(B, 0.7, 0.86, h + 0.5, -d / 2, rich ? Pr.GOLD : metal, K.metal); if (kp.lamp) Kp.lamp(B, w / 2 - 0.17, h, -0.06, 0.9); else Pr.tableLamp(B, w / 2 - 0.16, h, -0.08, rich ? Pr.GOLD : acc, 0.9); lamp(w / 2 - 0.16, h + 0.3, 0, 0.25, 2); b0(B, 0.2, 0.09, 0.13, -w / 2 + 0.2, h, 0, dark, S.leather, SB); B.lathe(-0.05, h, 0.02, [[0.03, 0], [0.035, 0.05], [0.012, 0.075], [0.014, 0.1], [0, 0.1]], 8, 0x9fc4d4, S.chrome); break;
     case 'fire': fireplace(B, w, d, h, t, rich, dark, acc, seed); lamp(0, 0.5, d / 2 + 0.35, 0.55, 3.2); break;
     case 'desk': {
       const y1 = 0.76, zs = -d / 2; FL(SURF.wood, 'desk', { wood, color: mul(wood, 1.1), handle: metal }, w, d, y1);
       b0(B, 0.56, 0.35, 0.02, 0, y1 + 0.1, zs + 0.16, 0x1c1f22, S.carpaint); B.plate(-0.26, 0.26, y1 + 0.12, y1 + 0.43, zs + 0.1715, 0x2f6a94, S.glow); for (let i = 0; i < 4; i++) B.plate(-0.22, -0.02 + (i % 2) * 0.1, y1 + 0.36 - i * 0.055, y1 + 0.385 - i * 0.055, zs + 0.174, 0xbfe0f0, S.glow); b0(B, 0.05, 0.1, 0.03, 0, y1, zs + 0.15, 0x2a2d2f, K.metal); b0(B, 0.2, 0.01, 0.14, 0, y1, zs + 0.17, 0x2a2d2f, K.metal);
-      b0(B, 0.4, 0.016, 0.13, 0, y1, 0.08, 0x2a2d2f, S.rubber, SB); Pr.tableLamp(B, w / 2 - 0.16, y1, -0.14, rich ? Pr.GOLD : acc, 0.95); lamp(w / 2 - 0.16, y1 + 0.3, 0, 0.3, 2.4); b0(B, 0.21, 0.004, 0.29, -w / 2 + 0.2, y1, 0.04, 0xfbfaf6, K.plain, SB, 0.15); b0(B, 0.2, 0.05, 0.15, -w / 2 + 0.17, y1, -0.2, 0x6d3a2a, S.leather, SB); Pr.mug(B, 0.3, y1, 0.1, 0xf4f1ea); break;
+      b0(B, 0.4, 0.016, 0.13, 0, y1, 0.08, 0x2a2d2f, S.rubber, SB); if (kp.lamp) Kp.lamp(B, w / 2 - 0.17, y1, -0.14, 0.95); else Pr.tableLamp(B, w / 2 - 0.16, y1, -0.14, rich ? Pr.GOLD : acc, 0.95); lamp(w / 2 - 0.16, y1 + 0.3, 0, 0.3, 2.4); b0(B, 0.21, 0.004, 0.29, -w / 2 + 0.2, y1, 0.04, 0xfbfaf6, K.plain, SB, 0.15); b0(B, 0.2, 0.05, 0.15, -w / 2 + 0.17, y1, -0.2, 0x6d3a2a, S.leather, SB); Pr.mug(B, 0.3, y1, 0.1, 0xf4f1ea); break;
     }
     case 'trophy': case 'vitrine': case 'shelf': cases(B, it, w, d, X.low ? 0.95 : h, t, !!X.low, wood, dark, fab, acc, seed); if (it.k !== 'shelf') lamp(0, 1.4, d / 2 + 0.2, 0.25, 2); break;
     case 'tools': toolBench(B, w, d, h); break;
