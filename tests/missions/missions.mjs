@@ -152,9 +152,11 @@ if (needBrowser) {
       const t0 = Date.now();
       for (const id of ids) {
         const r = await page.evaluate(async (id) => {
-          const G0 = window.__TC3D.state().missions.guard.total;
+          // המערכת עברה לגיבוי באמצע (אין guard) — אומרים למה, במקום "Cannot read properties of undefined"
+          const guard = () => { const T = window.__TC3D, g = (T.state().missions || {}).guard; if (!g) throw new Error('missions ' + T.statuses().missions + ' לפני/אחרי ' + id + ': ' + JSON.stringify(T.errors().missions || []).slice(0, 900)); return g; };
+          const G0 = guard().total;
           const res = await window.__solveMission(id, {});
-          const g = window.__TC3D.state().missions.guard;
+          const g = guard();
           res.repairs = (g.total > G0 ? g.repairs.slice(-Math.min(50, g.total - G0)) : []).map((x) => `${x.stepId} ${x.kind}:${x.action}`); // תיקונים של guard.js
           res.maxMs = window.__TC3D.state().missions.maxMs;
           return res;
@@ -366,7 +368,7 @@ if (needBrowser) {
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);
       ok('דריפט בנמל', r.drift.ok, r.drift.why + ' ' + r.drift.forced);
       ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'mall_escape' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
-      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18);
+      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18, JSON.stringify([r.m18escaped, r.m18]));
       // קפיצה ודף יומן
       const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/stunts.json'), 'utf8')).stunts.filter((s) => s.kind === 'side');
       const pages = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages;

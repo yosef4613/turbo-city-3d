@@ -11,7 +11,6 @@ import { toWorld, heading, YAW, FLOOR } from './place.js';
 import { N as TN, COUNT } from './tex.js';
 import { createUniforms, createHallMaterial, createRays, createGlows, applyLight } from './material.js';
 import { createCrowd } from './crowd.js';
-import { createKippah } from './kippah.js';
 import { createWalker } from '../../airport/terminal/walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
 import { createInteriorLoader, cubeSteps, settled } from '../../../../core/interior_loader.js';
@@ -63,8 +62,7 @@ export function createInterior({ ctx, call, warn }) {
     }
     V.rays = createRays(U, low ? 1 : 3); V.glows = createGlows(U, E.glows);
     const hemi = V.hemi = new THREE.HemisphereLight(0xfff0d8, 0x7a5c3e, 1), key = V.key = new THREE.DirectionalLight(0xffe2b8, 1); key.position.set(4, 16, 20); key.target.position.set(0, 0, 38);
-    V.kippah = createKippah(call);
-    group.add(V.kippah.mesh, V.rays.mesh, V.glows.mesh, hemi, key, key.target); yield 0.5;
+    group.add(V.rays.mesh, V.glows.mesh, hemi, key, key.target); yield 0.5;
     V.walker = createWalker({ segs: E.segs, boxes: E.boxes }, [], null, { x0: -HALL.x, x1: HALL.x, z0: 0, z1: HALL.z1 }); yield;
     V.camWalker = createWalker({ segs: E.segs.filter((s) => s[4] >= 0.05), boxes: [] }, [], null, { x0: -HALL.x, x1: HALL.x, z0: 0, z1: HALL.z1 }); // המצלמה: קירות בלבד, בלי מעקים דקים
     V.exitDoor = walkDoor(ctx, { id: 'synagogue-out', name: 'בית הכנסת הגדול', at: [0, SILL], out: [0, -1], halfW: 1.8, side: 'exit', go: () => { exit({ smooth: true }); } });
@@ -104,7 +102,7 @@ export function createInterior({ ctx, call, warn }) {
   }
   function dropAll(V) {
     if (V.people) { try { V.people.dispose(); } catch { /* */ } } if (V.exitDoor) V.exitDoor.dispose(); if (V.group) call('render', 'remove', V.group);
-    for (const m of V.meshes) m.geometry.dispose(); for (const k of ['kippah', 'rays', 'glows', 'hemi', 'key', 'cubeRT', 'tex']) if (V[k]) V[k].dispose();
+    for (const m of V.meshes) m.geometry.dispose(); for (const k of ['rays', 'glows', 'hemi', 'key', 'cubeRT', 'tex']) if (V[k]) V[k].dispose();
     const U = V.U; if (U && U.uTex.value === V.tex) { U.uEnv.value = U.black; U.uEnvK.value = 0; U.uTex.value = null; }
   }
   const LOAD = createInteriorLoader(ctx, { id: 'synagogue', build, drop: dropAll, variant: () => (isLow() ? 'low' : 'high') });
