@@ -2,7 +2,7 @@
 import fallback from './fallback.js';
 export default function create() {
   const EMPTY = fallback().api, api = {}; let inst = null, pending, has = false;
-  for (const k of [...Object.keys(EMPTY), 'pullOut', 'pushIn', 'license', 'examBlock', 'quizOk', 'paid', 'lessonDone', 'best', 'modelPanel', 'toast', 'grant']) api[k] = (...a) => (inst ? inst.api[k](...a) : EMPTY[k] ? EMPTY[k](...a) : null);
+  for (const k of [...Object.keys(EMPTY), 'pullOut', 'pushIn', 'license', 'examBlock', 'quizOk', 'paid', 'lessonDone', 'best', 'modelPanel', 'toast', 'grant', 'prepare']) api[k] = (...a) => (inst ? inst.api[k](...a) : EMPTY[k] ? EMPTY[k](...a) : null);
   return {
     id: 'air', needs: ['player', 'economy'],
     async init(ctx) { const m = await import('./index.js'), i = m.default(); await i.init(ctx); inst = i; if (has) { i.load(pending); has = false; } },

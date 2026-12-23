@@ -18,7 +18,7 @@ export default function create() {
   const live = new Map();       // id של כלי שלך → vid
   const moving = [];            // הגורר: {id, vid, from, to, t, sec, done}
   let ses = null;               // שיעור / מבחן / טיסת ניסיון
-  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, invite = 0;
+  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, invite = 0, warmed = false;
   const api_ = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api_(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('air: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
   const toast = (t, icon = 'info', ms = 4200) => call('ui', 'toast', t, { icon, ms });
@@ -40,12 +40,18 @@ export default function create() {
   // ---------- הכלים שלך בעולם ----------
   function hideCraft(id) { const v = live.get(id); if (v) { live.delete(id); C.despawn(v); } }
   function showCraft(o) { const m = M.model(o.m), vid = C.spawn(m, placeOf(o), o); if (vid) live.set(o.id, vid); return vid; }
+  /** השחקן נשמר בתוך הכלי שלו (או לידו): המערכת של השחקן כבר החזירה אותו — מאמצים, ולא מציבים עוד אחד */
+  function adopt(o, a) {
+    if (typeof o.at !== 'object') return false; const t = C.typeOf(M.model(o.m)), used = new Set(live.values());
+    for (const v of call('vehicles', 'list') || []) { const id = v.id || v.vid || v, q = C.get(id); if (!q || q.type !== t || used.has(id) || Math.hypot(q.x - a.x, q.z - a.z) > 9) continue; live.set(o.id, id); C.look(id, o); return true; }
+    return false;
+  }
   function sync(p) {
     const mine = call('player', 'vehicle');
     for (const o of M.list()) {
       const vid = live.get(o.id), v = vid && C.get(vid); if (vid && !v) { live.delete(o.id); continue; }
       if (vid && vid === mine) continue; const a = v || placeOf(o), d = Math.hypot(a.x - p.x, a.z - p.z);
-      if (!vid && d < SHOW) showCraft(o); else if (vid && d > HIDE) hideCraft(o.id);
+      if (!vid && d < SHOW) { if (!C.built(M.model(o.m))) { C.prepare([M.model(o.m)]); continue; } if (!adopt(o, a)) showCraft(o); } else if (vid && d > HIDE) hideCraft(o.id);
     }
     // המנחת בבית: המסוק שלך במקום מסוק הקישוט
     home = call('home', 'padInfo') || null; const h = !!(home && M.atHome()); if (h !== padHidden) { padHidden = h; call('home', 'padClear', h); }
@@ -100,7 +106,7 @@ export default function create() {
     if (mode === 'exam') { const w = M.examBlock(lid); if (w) return { ok: false, reason: w }; if (!M.paid(lid)) { if (money() < L.fee) return { ok: false, reason: `אגרת המבחן ${ils(L.fee)}. אין מספיק כסף` }; pay(L.fee, 'exam:' + lid); M.setPaid(lid); } }
     const course = mode === 'trial' ? null : buildCourse(cfg, mode === 'exam' ? 'courses' : 'lessons', kind, { runway: runway(), ground: G }), at = course ? course.start : kind === 'heli' ? { x: AIR.pads[1].x, z: AIR.pads[1].z, h: 0 } : buildCourse(cfg, 'lessons', 'plane', { runway: runway() }).start;
     ses = { mode, kind, model: m.id, lid, course, run: course ? createRun(course, kind) : null, vid: null, t: 0, phase: 'enter', pt: 0, look: { color: lk.color || m.color, accent: lk.accent || m.accent, logo: lk.logo || (mode === 'trial' ? 'turbo' : 'air') }, at, dmg0: 0, air: false };
-    call('ui', 'fade', true, 250); ctx.emit('air:session', { mode, kind, state: 'start' }); return { ok: true };
+    C.prepare([m]); call('ui', 'fade', true, 250); ctx.emit('air:session', { mode, kind, state: 'start' }); return { ok: true };
   }
   function board_(s) { // אחרי ההחשכה: יוצאים מהאולם, הכלי מוכן, ויוסף בפנים
     const R = call('city', 'rooms'); if (R && R.inside && R.inside()) R.exit('south');
@@ -128,7 +134,7 @@ export default function create() {
   }
   function sesStep(dt) {
     const s = ses; s.t += dt; s.pt += dt;
-    if (s.phase === 'enter') { if (s.pt > 0.32) board_(s); return; }
+    if (s.phase === 'enter') { if (s.pt > 0.32 && (C.built(M.model(s.model)) || s.pt > 12)) board_(s); return; }
     if (s.phase === 'end') { if (!s.faded && s.pt > (s.ok ? 1.6 : 1.1)) { s.faded = true; s.ft = 0; call('ui', 'fade', true, 350); } if (s.faded && (s.ft += dt) > 0.45) finish(s); return; }
     const p = C.pose(s.vid); if (!p) { stop('הכלי נפגע'); return; }
     if (!Number.isFinite(p.vy)) p.vy = s.py != null ? (p.y - s.py) / Math.max(dt, 1e-3) : 0; s.py = p.y; if (!p.ground) s.air = true;
@@ -199,7 +205,7 @@ export default function create() {
     buy, sell, look, bring, pullOut: (id) => { const o = M.byId(id); return o ? pullOut(o) : false; }, pushIn: (id) => { const o = M.byId(id); return o ? pushIn(o) : false; },
     licenses: () => (M ? M.licenses() : {}), license: (id) => (M ? M.licInfo(id) : null), examBlock: (l) => M.examBlock(l), quizPassed(l) { M.setQuiz(l); ctx.emit('air:quiz', { id: l }); return true; }, quizOk: (l) => M.quizOk(l), paid: (l) => M.paid(l), lessonDone: (k) => M.lessonDone(k), best: (k) => M.best(k),
     /** מותר להמריא? vid או type. true, או הסיבה בטקסט קצר (מכונה 74 שואלת לפני המראה) */
-    canFly(q) { if (!M || !q) return true; const a = C.air(), s = a && a.state(q); return gateOf({ vid: q, type: s ? s.type : q }); },
+    prepare: () => (C ? C.prepare(cfg.models) : Promise.resolve()), canFly(q) { if (!M || !q) return true; const a = C.air(), s = a && a.state(q); return gateOf({ vid: q, type: s ? s.type : q }); },
     session: () => (ses ? { mode: ses.mode, kind: ses.kind, model: ses.model, phase: ses.phase, vid: ses.vid, i: ses.run ? ses.run.i : 0, steps: ses.course ? ses.course.steps.map((s) => ({ ...s })) : [], t: ses.run ? ses.run.t : ses.pt } : null),
     start, stop: (why = 'הטיסה הופסקה') => { stop(why); return true; }, modelPanel, openPanel: (o) => openPanel(o), toast,
     info: () => ({ app: !!M && (M.count() > 0 || M.has('LIC-14') || M.has('LIC-16') || !!(call('city', 'rooms') && (call('city', 'rooms').mem('airhall') || {}).visits)), owned: M ? M.count() : 0, live: live.size, moving: moving.length, menu: menu ? menu.opts.map((o) => o.label) : null, panel: board ? board.state() : null, prompt: hintKey, home, level: homeLevel(), rings: rings ? rings.count() : 0 }),
@@ -226,6 +232,7 @@ export default function create() {
       const p = call('player', 'position'); if (!p) return;
       if (ses) { sesStep(dt); } else if (retry && (retry.t -= dt) <= 0) { const r = retry; retry = null; ask('לנסות שוב את המבחן? האגרה כבר שולמה', [{ label: 'כן, מההתחלה', run: () => { const q = start(r.mode, r.kind); if (!q.ok) toast(q.reason); } }]); }
       if (invite > 0 && !ses && (invite -= dt) <= 0) { if (M.told() || M.count() || M.has('LIC-14')) invite = 0; else if (call('missions', 'active')) invite = 8; else { M.setTold(); call('ui', 'phoneMessage', 'אורי, טורבו אוויר', 'שלום יוסף יהודה! השיעור הראשון בבית הספר לטיסה בחינם. אנחנו בשדה התעופה, אחרי החניון של הטרמינל. בוא לראות את המסוקים.'); } }
+      if (!warmed && inBox(p, { x0: AIR.hall.x0, x1: AIR.apron.x1, z0: AIR.forecourt.z0, z1: AIR.apron.z1 }, 130)) { warmed = true; C.prepare(cfg.models); } // מתקרבים לאולם: הדגמים נבנים ב-Worker
       if ((slow -= dt) <= 0) { slow = 0.5; if (M.count() || homeLevel() >= 7) sync(p); }
       const near = inBox(p, { x0: AIR.hall.x0, x1: AIR.apron.x1, z0: AIR.hall.z0, z1: AIR.apron.z1 }, 40) || M.count() || home; if (near) outside(p); else if (hintKey) prompt(null);
     },

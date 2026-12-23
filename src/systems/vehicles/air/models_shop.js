@@ -112,5 +112,12 @@ export function buildShop(info, look = {}) {
   api.setLook({ color: look.color ?? (info.colors && info.colors[0]) ?? '#f3f3ee', accent: look.accent ?? '#F5B700', logo: look.logo ?? 'none' }); lit({ on: false, t: 0 });
   return api;
 }
-/** הכנה מראש של הגאומטריה (כ־0.1–0.3 שנייה לסוג) — לקרוא בזמן טעינה או פתיחת האולם, כדי שלא תהיה קפיצה כשהכלי מופיע */
-export function warmShop(id) { if (MAKE[id]) data(id); }
+/** הנתונים של דגם (מערכים בלבד) — ל-Worker של core/interior_jobs.js, עבודה 'air.shop' */
+export const shopData = (id) => data(id);
+/** כל הדגמים האלה מוכנים? (סוג שלא שלנו — תמיד) */
+export const shopReady = (ids) => [].concat(ids).every((id) => !MAKE[id] || cache[id]);
+const pending = {};
+/** הכנה ב-Worker, בלי לעצור את המשחק: Promise. בלי ההכנה הדגם נבנה במקום בפעם הראשונה (0.2–0.6 שנ') */
+export function prepareShop(ids) {
+  return Promise.all([].concat(ids).filter((id) => MAKE[id] && !cache[id]).map((id) => pending[id] || (pending[id] = import('../../../core/interior_offload.js').then((m) => m.offload('air.shop', { id })).then((D) => { if (!cache[id]) cache[id] = D; delete pending[id]; }, () => { delete pending[id]; }))));
+}

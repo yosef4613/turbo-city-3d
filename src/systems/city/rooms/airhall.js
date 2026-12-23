@@ -40,7 +40,7 @@ const licBoard = (g, w, h, t, R) => {
 // ---------- הריהוט ----------
 function podium(K, s, c) {
   K.put([s.x, s.z, 0], 0, 0, 0, (g) => { g.cyl(0, 0, 0, s.r, s.r, 0.1, M.deck, 48, { top: M.deck }); for (let i = 0; i < 48; i++) { const a = (i / 48) * PI * 2, b = ((i + 1) / 48) * PI * 2; g.rod([Math.cos(a) * (s.r + 0.03), 0.06, Math.sin(a) * (s.r + 0.03)], [Math.cos(b) * (s.r + 0.03), 0.06, Math.sin(b) * (s.r + 0.03)], 0.045, M.led, 4); g.rod([Math.cos(a) * (s.r - 0.6), 0.1, Math.sin(a) * (s.r - 0.6)], [Math.cos(b) * (s.r - 0.6), 0.1, Math.sin(b) * (s.r - 0.6)], 0.018, M.rim, 4); } });
-  if (!c) return; const L = c.kind === 'heli' ? c.L * 0.52 : c.L * 0.88, w = c.kind === 'heli' ? 2.2 : 1.7, off = c.kind === 'heli' ? 0.4 : 0; // ההתנגשות: הגוף, לא הכנפיים
+  if (!c) return; const L = c.L * (c.kind === 'heli' ? 0.74 : 0.88), w = c.kind === 'heli' ? 2.2 : 1.7, off = 0; // ההתנגשות: הגוף, לא הכנפיים
   K.solid(s.x - Math.sin(s.yaw) * off, s.z + Math.cos(s.yaw) * off, w, L, s.yaw, 1.4, { a: 0.6 }); K.shadow(s.x, s.z, c.kind === 'heli' ? 2.6 : c.span * 0.8, c.L * 0.7, s.yaw, 0.35);
   // עמדת המפרט: על שפת הבמה, לכיוון המעבר
   const ax = s.x < 0 ? (s.x < -18 ? 0.2 : 0.75) : -0.75, az = s.z > -22 ? -1 : 1, l = Math.hypot(ax, az), px = s.x + (ax / l) * (s.r + 0.6), pz = s.z + (az / l) * (s.r + 0.6), yaw = Math.atan2(ax, -az); s.post = { x: px + (ax / l) * 0.8, z: pz + (az / l) * 0.8 };
@@ -132,7 +132,7 @@ export default (pl) => {
     async start(R) {
       const main = R.people && R.st, A = air(R); void main; const parent = new THREE.Group(); parent.name = 'air-hall-crafts'; R.add(parent, { x: 0, y: 0, z: 0, storey: 0 }); R.crafts = [];
       let mat = null; const root = parent.parent; root.traverse((o) => { if (!mat && o.isMesh && /^rooms-main/.test(o.name)) mat = o.material; });
-      for (const s of SLOTS) { const c = A.model(s.id), q = craftMesh(c, { color: c.color, accent: c.accent, logo: 'turbo' }, mat, parent, R.U); q.group.position.set(s.x, 0.1, s.z); q.group.rotation.y = -s.yaw; R.crafts.push(q); await new Promise((r) => setTimeout(r, 0)); }
+      await A.prepare(); for (const s of SLOTS) { const c = A.model(s.id), q = craftMesh(c, { color: c.color, accent: c.accent, logo: 'turbo' }, mat, parent, R.U); const f = c.kind === 'heli' ? c.L * 0.14 : 0; q.group.position.set(s.x + Math.sin(s.yaw) * f, 0.1, s.z - Math.cos(s.yaw) * f); /* הראשית של מסוק מתחת לרוטור: ממרכזים את הגוף על הבמה */ q.group.rotation.y = -s.yaw; R.crafts.push(q); await new Promise((r) => setTimeout(r, 0)); }
       R.ins = null; R.locked = false; const own = A.owned().length; if (own && R.mem.visits > 1) R.after(1.2, () => R.toast(`בהאנגר שלך ${own === 1 ? 'כלי אחד' : own + ' כלים'}`, 'info'));
     },
     step(R, dt) { if (R.crafts) for (const c of R.crafts) c.spin(dt); if (R.ins) { R.ins.t += dt; R.ins.P.step(R.ctx.input); } },
