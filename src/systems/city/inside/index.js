@@ -51,7 +51,7 @@ export function createInside({ env, ctx, shops }) {
     return DOORS;
   }
   { const R = api('render'); if (R && R.add) SD = createStreetDoor((g) => R.add(g)); } // כבר בטעינה: השיידר של הדלת מתקמפל ב-prewarm, ולא באמצע המשחק
-  const _p = {};
+  const _p = {}, _c = new THREE.Vector3();
   const doorY = (d) => (env.H ? env.H(d.x - d.nx * 1.1, d.z - d.nz * 1.1) : 0);
   // בניין שיש לו פנים בערכה של המבנים הגדולים (city/rooms, מכונות 62–64) — הדלת שלו קודמת, לא פותחים שם חנות
   let TAKEN = null;
@@ -303,7 +303,7 @@ export function createInside({ env, ctx, shops }) {
     T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
     const m = ctx.input.mouse ? ctx.input.mouse() : null, W = T.walker, st = W.st; if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated;
-    T.view.frame(wst, dt || 1 / 60); T.set.frame(dt || 0, tod(), st.x, st.z); T.crowd.frame(st.seated);
+    T.view.frame(wst, dt || 1 / 60); const cam = call('render', 'camera'); if (cam) { T.group.worldToLocal(_c.copy(cam.position)); T.set.frame(dt || 0, tod(), _c.x, _c.z, st.x, st.z); } T.crowd.frame(st.seated);
   }
   return {
     step(dt) { try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) stepIn(dt); } catch (e) { ctx.warn('העסק: ' + (e && e.message)); } },

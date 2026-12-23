@@ -61,10 +61,23 @@ export function findPlaces(K, def, blocked) {
   const c = K.counters[0] || null, s0 = K.services[0]; if (!s0) return null;
   const C = c || { x: s0.x, z: s0.z + 1.1, rot: 0, w: 2.4, d: 0.7 }, m = local(C.x, C.z, C.rot), taken = [];
   const free = (x, z, r) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (blocked(x + a, z + b)) return false; if (Math.abs(x - (def.doorX || 0)) < 1.15 && z < 3) return false; for (const p of K.spots) if (Math.hypot(p.x - x, p.z - z) < r + 0.42) return false; for (const t of taken) if (Math.hypot(t.x - x, t.z - z) < t.r + r) return false; return true; };
-  const pick = (L, r) => { for (const [a, b] of L) { const q = m(a, 0, b); if (free(q[0], q[2], r)) { taken.push({ x: q[0], z: q[2], r }); return { x: q[0], z: q[2], rot: C.rot }; } } return null; };
+  // לאן באמת מגיעים ברגל מהכניסה: הצפה בצעדים של 25 ס"מ, כשהמקום הנבדק (וכל מה שכבר נבחר) נחשב מכשול. נקודת F שמגיעים אליה רק מאחורי הדלפק — פסולה
+  const ST = 0.25, X0 = -def.W / 2, NX = Math.ceil(def.W / ST) + 1, NZ = Math.ceil(def.D / ST) + 1, base = new Uint8Array(NX * NZ); // 0 לא נבדק · 1 פנוי · 2 חסום
+  const cell = (i, j) => { const k = j * NX + i; return base[k] || (base[k] = blocked(X0 + i * ST, j * ST) ? 2 : 1); };
+  function reaches(x, z, obs) { // obs: [{x, z, r}]
+    const seen = new Uint8Array(NX * NZ), q = [];
+    const visit = (i, j) => { const k = j * NX + i; if (i < 0 || j < 0 || i >= NX || j >= NZ || seen[k] || cell(i, j) === 2) return; for (const o of obs) if (Math.abs(X0 + i * ST - o.x) < o.r + 0.26 && Math.abs(j * ST - o.z) < o.r + 0.26) return; seen[k] = 1; q.push(i, j); };
+    const i0 = Math.round(((def.doorX || 0) - X0) / ST), j0 = Math.round(1.75 / ST); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) visit(i0 + a, j0 + b);
+    for (let h = 0; h < q.length; h += 2) { const i = q[h], j = q[h + 1]; if (Math.hypot(X0 + i * ST - x, j * ST - z) < 0.45) return true; visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
+    return false;
+  }
+  taken.push({ x: 1e6, z: 1e6, r: 0, fx: s0.x, fz: s0.z }); // נקודת הקנייה הרגילה חייבת להישאר נגישה
+  const pick = (L, r) => { for (const [a, b] of L) { const q = m(a, 0, b); if (free(q[0], q[2], r) && reaches(q[0] - Math.sin(C.rot) * 0.6, q[2] - Math.cos(C.rot) * 0.6, taken.concat({ x: q[0], z: q[2], r })) && taken.every((t) => t.fx == null || reaches(t.fx, t.fz, taken.concat({ x: q[0], z: q[2], r })))) { taken.push({ x: q[0], z: q[2], r, fx: q[0] - Math.sin(C.rot) * 0.6, fz: q[2] - Math.cos(C.rot) * 0.6 }); return { x: q[0], z: q[2], rot: C.rot }; } } return null; };
   const w = C.w / 2, f = -C.d / 2, near = [], far = []; for (const sd of [-1, 1]) for (const [a, b] of [[0.55, 0.05], [0.75, -0.2], [1.0, -0.1], [0.5, -0.5], [0.2, -0.75], [1.2, -0.5], [-0.1, -0.9], [1.5, -0.3]]) near.push([sd * (w + a), f + b]);
   for (const sd of [1, -1]) for (let a = 0.6; a < 3; a += 0.3) for (const b of [0.1, -0.5, -1.1, -1.7, -2.3, -2.9]) far.push([sd * (w + a), f + b]);
-  const stand = pick(near, 0.3) || pick(far, 0.3); if (!stand) return null;
+  // אין מקום ליד הדלפק (בית קפה עם תאי ישיבה): הנקודה הפנויה הקרובה אליו בכל החדר, לא באמצע השביל מהדלת
+  const any = () => { const L = []; for (let z = 2.6; z < def.D - 1; z += 0.3) for (let x = -def.W / 2 + 0.6; x < def.W / 2 - 0.5; x += 0.3) if (Math.abs(x - (def.doorX || 0)) > 1.0) { const c0 = Math.cos(C.rot), s1 = Math.sin(C.rot), dx = x - C.x, dz = z - C.z; L.push([dx * c0 - dz * s1, dx * s1 + dz * c0, Math.hypot(dx, dz)]); } return L.sort((a, b) => a[2] - b[2]); };
+  const stand = pick(near, 0.3) || pick(far, 0.3) || pick(any(), 0.3); if (!stand) return null;
   const crates = pick(near.slice().reverse(), 0.42) || pick(far, 0.42);
   let staff = null; const W = def.W / 2, D = def.D;
   for (let z = D - 2.8; z > 2 && !staff; z -= 0.35) for (const sd of [-1, 1]) { let x = null; for (let q = W - 0.5; q > W - 2.6; q -= 0.12) if (!blocked(sd * q, z)) { x = sd * (q - 0.1); break; } if (x != null && Math.abs(x) > 0.9 && !blocked(x, z) && !K.spots.some((p) => Math.hypot(p.x - x, p.z - z) < 0.75) && !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.3)) { staff = { x, z, yaw: sd < 0 ? -Math.PI / 2 : Math.PI / 2 }; break; } }
@@ -87,7 +100,8 @@ export function createOwnerSet({ brand, name, places, steams = [], layer }) {
     stand = add(B.geo()); boxes.push({ x: s.x, z: s.z, hw: 0.24, hd: 0.2, on: () => shown });
     if (places.crates) { const q = places.crates, n = local(q.x, q.z, q.rot), C = [R.front, R.side, R.top], G = builder(); for (const [x, y, z, w, h, d, r] of [[-0.2, 0, 0.12, 0.42, 0.34, 0.4, 0.05], [0.24, 0, 0.1, 0.38, 0.3, 0.38, -0.08], [0.02, 0, -0.27, 0.4, 0.28, 0.32, 0.12], [-0.16, 0.34, 0.12, 0.36, 0.28, 0.34, -0.12], [0.22, 0.3, 0.1, 0.32, 0.26, 0.3, 0.16], [-0.1, 0.62, 0.12, 0.3, 0.24, 0.28, 0.3]]) { const L = local(x, z, r); G.box((a, yy, b) => { const p = L(a, yy, b); return n(p[0], yy, p[2]); }, -w / 2, y, -d / 2, w / 2, y + h, d / 2, C); } crates = add(G.geo()); crates.userData.per = 30; crates.visible = false; boxes.push({ x: q.x, z: q.z, hw: 0.42, hd: 0.42, on: () => shown && crates.visible }); }
   }
-  const PUFF = 5; if (steams.length) { const S = builder(); for (let i = 0; i < steams.length * PUFF; i++) S.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], R.steam); steam = add(S.geo(), 6); steam.frustumCulled = false; }
+  const PUFF = 5, HEAD = steams.some((q) => q.big) ? { x: 0, y: 1.74, z: 0, s: 0.13, big: true, head: true } : null; if (HEAD) steams = steams.concat(HEAD); // HEAD — האדים סביב המגבעת של יוסף, רק בזמן העיצוב
+  if (steams.length) { const S = builder(); for (let i = 0; i < steams.length * PUFF; i++) S.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], R.steam); steam = add(S.geo(), 6); steam.frustumCulled = false; steam.material = mat.clone(); steam.material.depthWrite = false; } // בלי כתיבת עומק: ריבועים שקופים לא חותכים זה את זה
   const set = {
     group, mat, boxes: boxes.map((b) => ({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, lv: 0, top: 1, src: b })), places,
     /** v — null (לא למכירה) או { owned, price, income, back, reason, till, level, crates, staff } */
@@ -97,11 +111,12 @@ export function createOwnerSet({ brand, name, places, steams = [], layer }) {
       if (!v) return; const k = JSON.stringify(v); if (k === key) return; key = k; board(g, brand, name, { ...v, level: Math.max(0.05, v.level || 0) }); tex.needsUpdate = true;
     },
     puff(sec) { puff = sec; },
-    frame(dt, tod, cx, cz) {
-      mat.color.setScalar(0.86 - 0.16 * nightFactor(tod)); if (!steam) return; puff = Math.max(0, puff - dt); set.t = (set.t || 0) + dt; const p = steam.geometry.attributes.position; let n = 0;
-      for (const s of steams) { const k = puff > 0 && s.big ? 2.3 : 1, a = Math.atan2(cx - s.x, cz - s.z), ux = Math.cos(a), uz = -Math.sin(a); for (let i = 0; i < PUFF; i++) { const f = (set.t * (0.28 + 0.12 * (k - 1)) + i / PUFF) % 1, r = (s.s || 0.1) * (0.35 + f * 1.25) * k * Math.min(1, (1 - f) * 4), x = s.x + Math.sin(set.t * 0.9 + i * 2.1) * 0.03 * f * k, y = s.y + f * 0.46 * k; p.setXYZ(n++, x - ux * r, y - r, s.z - uz * r); p.setXYZ(n++, x + ux * r, y - r, s.z + uz * r); p.setXYZ(n++, x + ux * r, y + r, s.z + uz * r); p.setXYZ(n++, x - ux * r, y + r, s.z - uz * r); } } p.needsUpdate = true;
+    /** cx, cz — המצלמה (הריבועים פונים אליה); px, pz — יוסף. הכול במערכת של החדר */
+    frame(dt, tod, cx, cz, px = 0, pz = 0) {
+      mat.color.setScalar(0.86 - 0.16 * nightFactor(tod)); if (!steam) return; steam.material.color.copy(mat.color); puff = Math.max(0, puff - dt); set.t = (set.t || 0) + dt; const p = steam.geometry.attributes.position; let n = 0;
+      for (const s of steams) { if (s.head) { const l = Math.hypot(cx - px, cz - pz) || 1; s.x = px + (cx - px) / l * 0.2; s.z = pz + (cz - pz) / l * 0.2; } const k = s.head ? (puff > 0 ? 1.6 : 0) : puff > 0 && s.big ? 1.9 : 1, a = Math.atan2(cx - s.x, cz - s.z), ux = Math.cos(a), uz = -Math.sin(a); for (let i = 0; i < PUFF; i++) { const f = (set.t * (0.28 + 0.12 * (k - 1)) + i / PUFF) % 1, r = (s.s || 0.1) * (0.35 + f * 1.25) * k * Math.min(1, (1 - f) * 4), x = s.x + Math.sin(set.t * 0.9 + i * 2.1) * 0.03 * f * k, y = s.y + f * 0.46 * k; p.setXYZ(n++, x - ux * r, y - r, s.z - uz * r); p.setXYZ(n++, x + ux * r, y - r, s.z + uz * r); p.setXYZ(n++, x + ux * r, y + r, s.z + uz * r); p.setXYZ(n++, x - ux * r, y + r, s.z - uz * r); } } p.needsUpdate = true;
     },
-    dispose() { for (const q of group.children) q.geometry.dispose(); tex.dispose(); if (mat !== MAT0) mat.dispose(); },
+    dispose() { for (const q of group.children) q.geometry.dispose(); tex.dispose(); if (steam) steam.material.dispose(); if (mat !== MAT0) mat.dispose(); },
   };
   set.show(null); return set;
 }
