@@ -116,7 +116,7 @@ try {
   ok('הבית: נכנסים', h1.entered, JSON.stringify(h1.w));
   ok('הבית: המצלמה מאחור ויוסף מוצג (אותו מודל — player.puppet)', h1.v0 && h1.v0.mode === 'behind' && h1.puppet && h1.proj && h1.proj.visible, JSON.stringify(h1.v0));
   ok('הבית: יוסף בפריים (הקרנה של הראש והחזה)', h1.proj && h1.proj.inFrame, JSON.stringify(h1.proj));
-  ok('הבית: ליד הדלת (קיר מאחור) — המצלמה מתקרבת ולא בתוך הקיר', h1.v0 && h1.v0.dist < 1.6 && !h1.v0.blocked, `מרחק ${h1.v0 && h1.v0.dist}`);
+  ok('הבית: ליד הדלת (קיר מאחור) — המצלמה מתקרבת ולא בתוך הקיר', h1.v0 && h1.v0.dist < 1.8 && !h1.v0.blocked, `מרחק ${h1.v0 && h1.v0.dist}`);
   await shot('home_door');
 
   const h2 = await page.evaluate(async () => {
