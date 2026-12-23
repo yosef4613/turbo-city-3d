@@ -141,7 +141,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     T.people.place(T.walker.st.x, T.walker.st.z, door.lv);
     secPassed = false; bcPassed = false; cusPassed = null; lastZ = T.walker.st.z; lastX = T.walker.st.x;
     state = 'in';
-    frameIn(0);
+    try { frameIn(0); } catch (e) { ctx.warn('הטרמינל: הפריים הראשון — ' + (e && e.message)); } // תקלה כאן לא משאירה את מסך המעבר
     ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait);
