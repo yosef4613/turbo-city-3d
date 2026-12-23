@@ -37,9 +37,11 @@ export function createCrowd(E, max = 200) {
     m4.compose(p, q, s);
     mesh.setMatrixAt(i, m4);
     const A = mesh.geometry.attributes;
-    A.iShirt.setXYZW(i, d.sh[0], d.sh[1], d.sh[2], 0); A.iPants.setXYZW(i, d.pt[0], d.pt[1], d.pt[2], 0);
+    A.iShirt.setXYZW(i, d.sh[0], d.sh[1], d.sh[2], 0); A.iPants.setXYZW(i, d.pt[0], d.pt[1], d.pt[2], d.leg);
     A.iSkin.setXYZW(i, d.sk[0], d.sk[1], d.sk[2], d.hair); A.iAcc.setXYZW(i, d.ac[0], d.ac[1], d.ac[2], d.fl);
     A.iAnim.setXYZW(i, a.ph, a.amp, a.pose, a.yaw || 0);
+    // הגוף החדש של הולכי הרגל (peds/mesh.js): בלי הערכים האלה אין ראש ואין רוחב
+    if (A.iBody) { A.iBody.setXYZW(i, d.bd[0], d.bd[1], d.bd[2], d.bd[3]); A.iCoat.setXYZW(i, d.ct[0], d.ct[1], d.ct[2], d.style); }
   };
   const C = {
     list, root,
@@ -54,6 +56,10 @@ export function createCrowd(E, max = 200) {
       if (kind === 'choir') { d.sh = sq([0.96, 0.96, 0.94]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.1, 0.16, 0.42]); d.fl = F.KIPPAH; }
       if (o.umbrella) d.fl |= F.UMB;
       if (o.shirt) d.sh = sq(o.shirt);
+      // בגד עליון בצבע המכנסיים (חליפה), ומידות הגוף: רוחב, כרס, גודל ראש, כפיפות, אורך רגליים
+      d.ct = kind === 'choir' ? d.sh : d.pt; d.style = (d.fl & F.JACKET) && r() < 0.4 ? 1 : 0;
+      d.bd = kind === 'kid' || kind === 'choir' ? [0.98, 0, 1.28, 0] : kind === 'bochur' ? [0.86 + r() * 0.1, 0, 1.03, 0] : [0.9 + r() * 0.18, r() < 0.35 ? 0.03 + r() * 0.04 : 0, 1, kind === 'elder' ? 0.06 + r() * 0.14 : 0];
+      d.leg = kind === 'kid' || kind === 'choir' ? 0.87 : 1;
       const k0 = kind === 'kid' ? 0.64 + r() * 0.16 : kind === 'choir' ? 0.72 + r() * 0.12 : 0.97 + r() * 0.08;
       const a = { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : groundY(E, o.x, o.z), fy: Number.isFinite(o.y), h: o.h || 0, k: o.scale || k0, kind, d, ph: r() * 6.28, amp: 0, pose: o.pose || 0, base: o.pose || 0, yaw: 0, off: r() * 6.28, path: o.path || null, pi: 0, speed: o.speed || 1.3, loop: !!o.loop, onEnd: o.onEnd || null, cheerK: 0.35 + r() * 0.65, sty: r(), gone: false };
       list.push(a); dirty = true;
@@ -102,7 +108,7 @@ export function createCrowd(E, max = 200) {
         mesh.count = c; mesh.visible = c > 0;
         if (!c) continue;
         mesh.instanceMatrix.needsUpdate = true;
-        for (const k of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim']) mesh.geometry.attributes[k].needsUpdate = true;
+        for (const k of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim', 'iBody', 'iCoat']) if (mesh.geometry.attributes[k]) mesh.geometry.attributes[k].needsUpdate = true;
       }
       const tod = E.tod ? E.tod() : 12;
       if (C.autoGlow !== false) M.material.userData.glow.value = tod < 6 || tod > 19 ? 0.32 : tod > 17.5 ? 0.14 : 0;

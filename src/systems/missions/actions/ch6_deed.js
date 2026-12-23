@@ -1088,6 +1088,7 @@ function m27Wheels(k) {
 const PAD = { x: 1282, z: 2797 };
 function m27Chassis(k) {
   const { E, s, st, M } = k, say = s.talk || {}, S = { x: 1286.6, z: 2795.2 }, MAST = { x: 1275.4, z: 2800.4 }, TOP = 12.6;
+  let shots = null;
   let ch = null, rope = null, hold = null, low = 0, t = 0, cam = false, y0 = 0, spoke = false;
   const go = (p) => { st.phase = p; k.dirty(); };
   const car = () => { const v = k.vehicle(myCar(k)); return v && dist(v, PAD) < 5 ? v : null; };
@@ -1126,7 +1127,12 @@ function m27Chassis(k) {
       const v = ch && car();
       if (st.phase === 'go' && v && (v.kmh || 0) < 4) {
         go('sign'); st.req = { foot: true };
-        if (!hold) hold = k.holdF({ at: S, r: 2.2, sec: 5.5, label: 'סמן למנופאי להוריד', pose: 'look', onProgress(q) { low = q; if (!cam) { cam = true; hum(k, 'crane', 5.5); k.cam({ x: PAD.x + 6.4, y: y0 + 2.2, z: PAD.z - 7.2, lx: PAD.x - 0.4, ly: y0 + 3.6, lz: PAD.z, fov: 58, hold: true }); } }, onDone() { go('down'); } });
+        // יעקב והעמדה — בצד של דלת הנהג: יוצאים, מסמנים וחוזרים בלי להקיף את הרכב
+        for (const [rr, ff] of [[-3.3, 0.4], [-3.3, 3.2], [-3.3, -2.4], [3.3, 0.4]]) { const q = rel({ x: v.x, z: v.z, h: v.heading }, rr, ff); if (dist(q, MAST) < 3.2) continue; S.x = q.x; S.z = q.z; const y = rel({ x: v.x, z: v.z, h: v.heading }, rr * 1.35, ff + 1.9); k.N.walkTo('yaakov', y.x, y.z);
+          // המצלמות — מאותו צד, ורחוק מתורן המנוף
+          const eye = (a, b) => { const e1 = rel({ x: v.x, z: v.z, h: v.heading }, Math.sign(rr) * a, b), e2 = rel({ x: v.x, z: v.z, h: v.heading }, Math.sign(rr) * a, -b); return dist(e1, MAST) > dist(e2, MAST) - 1 ? e1 : e2; };
+          const l = rel({ x: v.x, z: v.z, h: v.heading }, Math.sign(rr) * 1.6, 0.8); shots = { hold: eye(6.6, 7), wide: eye(7, 5.2), l }; break; }
+        if (!hold) hold = k.holdF({ at: S, r: 2.2, sec: 5.5, label: 'סמן למנופאי להוריד', pose: 'look', onProgress(q) { low = q; if (!cam) { cam = true; hum(k, 'crane', 5.5); k.cam({ x: shots.hold.x, y: y0 + 2.2, z: shots.hold.z, lx: PAD.x - 0.4, ly: y0 + 3.6, lz: PAD.z, fov: 58, hold: true }); } }, onDone() { go('down'); } });
       }
       if (st.phase === 'sign' && !v) { go('go'); st.req = { vehicle: true }; }
       if (cam && hold && !hold.on && !hold.done) { cam = false; k.cam(null); }
@@ -1143,7 +1149,7 @@ function m27Chassis(k) {
       if (st.phase === 'down' && !spoke) {
         spoke = true; k.sound('clank'); acted(k, 'load', 'chassis');
         ch.visible = false; cargoHas(E, 4, myCar(k));
-        k.dialogue((say.got || {}).lines || [], { kind: 'scene', wide: { x: PAD.x + 7.4, y: y0 + 1.9, z: PAD.z - 5.4, lx: PAD.x + 1.4, ly: y0 + 1.4, lz: PAD.z - 1, fov: 50 }, then: () => { st.phase = 'end'; k.N.walkTo('yaakov', S.x + 4.6, S.z - 3.2); } });
+        k.dialogue((say.got || {}).lines || [], { kind: 'scene', wide: { x: shots.wide.x, y: y0 + 1.9, z: shots.wide.z, lx: shots.l.x, ly: y0 + 1.4, lz: shots.l.z, fov: 50 }, then: () => { st.phase = 'end'; } });
       }
       return 'hold';
     },
@@ -1154,7 +1160,7 @@ function m27Chassis(k) {
     objective() {
       if (st.phase === 'go') return dist(k.pos(), PAD) < 60 ? 'עצור על המשטח הצהוב, מתחת למנוף' : 'סע לאזור המכולות — השלדה תלויה על המנוף';
       if (st.phase !== 'sign') return 'השלדה על הגג';
-      return (hold && hold.objective()) || 'עמוד ליד יעקב וסמן למנופאי';
+      return (hold && hold.objective()) || 'עמוד ליד הרכב וסמן למנופאי להוריד';
     },
   };
 }
@@ -1334,8 +1340,8 @@ function m27Build(k) {
     const net = E.env().net, g = k.poi('garage_turbo'), q = net.nearest(g.x, g.z, { maxDist: 90 }), to = pointAlong(net.route(q || g, { x: 1146, z: 2254 }) || [[g.x, g.z], [g.x - 1, g.z]], 2), id = k.V.nearest(g.x, g.z, 45, (o) => o.id !== vid && o.driver !== 'ai');
     try { E.api('traffic').clearArea(g.x, g.z, 60); } catch { /* */ }
     const v = id && k.vehicle(id); if (!v || !q) return;
-    const s = { ...rel({ x: q.x, z: q.z, h: to.heading }, 3.6, -20), h: to.heading };
-    if (dist(v, s) > 3) k.V.teleport(id, { x: s.x, z: s.z, heading: s.h });
+    const far = rel({ x: q.x, z: q.z, h: to.heading }, 0, -48), n = net.nearest(far.x, far.z, { maxDist: 40 }) || far, s = { ...rel({ x: n.x, z: n.z, h: to.heading }, 3.4, 0), h: to.heading };
+    if (dist(v, q) < 60) k.V.teleport(id, { x: s.x, z: s.z, heading: s.h });
     k.V.setControls(id, { brake: 1, handbrake: 1 });
   }
   function reveal() { const o = obj(); if (!o) return; for (const c of o.children) { if (c.isInstancedMesh) c.count = 4; else if (c.position.y) { c.position.y = 0; c.updateMatrix(); } c.visible = c.visible || c.isInstancedMesh; } }
