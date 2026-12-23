@@ -32,6 +32,8 @@ export const POINTS = {
 export const CONDS = {
   sunrise: [6.35, 'clear'], morning: [8.5, 'clear'], noon: [12.5, 'clear'], golden: [17.7, 'clear'],
   sunset: [18.75, 'clear'], dusk: [19.6, 'clear'], night: [22, 'clear'], nightrain: [22, 'rain'], rain: [14, 'rain'], cloudy: [10, 'cloudy'], fog: [7.5, 'fog'],
+  // סבב 4 (rain): סערה עם ברק (stormday / storm — לילה), ורגע אחרי הגשם — קשת מול השמש
+  storm: [22, 'storm'], stormday: [14, 'storm'], rainbow: [8, 'clear', 'rainbow'], rainbowpm: [17.2, 'clear', 'rainbow'],
 };
 const EIGHT = ['sunrise', 'morning', 'noon', 'golden', 'sunset', 'dusk', 'night', 'nightrain'];
 const conds = list('conds', EIGHT), only = list('only', Object.keys(POINTS)), qs = list('q', ['low', 'high']);
@@ -49,9 +51,9 @@ for (const q of qs) {
   const stats = {};
   for (const id of only) {
     for (const c of conds) {
-      const [tod, kind] = CONDS[c];
+      const [tod, kind, after] = CONDS[c];
       const n0 = errs.length, t0 = Date.now();
-      const res = await page.evaluate(({ s, tod, kind, first }) => {
+      const res = await page.evaluate(({ s, tod, kind, after, bolt, first }) => {
         const T = window.__TC3D, w = T.api('world'), R = T.api('render');
         const P = (a) => { const p = w.poi(a.poi); return p && { x: p.x + (a.dx || 0), y: a.y != null ? a.y : (w.heightAt(p.x, p.z) || 0) + (a.dy || 0), z: p.z + (a.dz || 0) }; };
         T.setTime(tod); R.setWeather(kind, 0);
@@ -64,10 +66,13 @@ for (const q of qs) {
           R.setCameraOverride({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: s.fov });
         }
         // הרטיבות מתמלאת בכ-20 שנ' של גשם — רצים צעדים בלי ציור (תקציב: עד שהכביש רטוב/יבש)
-        if (kind === 'rain') for (let i = 0; i < 40 && R.wetness() < 0.98; i++) T.stepOnly(60);
+        if (after === 'rainbow') { // גשם עד שהכביש רטוב, ואז מתבהר: הקשת עולה בצעדי הסימולציה
+          R.setWeather('rain', 0); T.stepOnly(1300); R.setWeather(kind, 0); T.stepOnly(900);
+        } else if (kind === 'rain' || kind === 'storm') for (let i = 0; i < 40 && R.wetness() < 0.98; i++) T.stepOnly(60);
         else if (R.wetness() > 0.02) for (let i = 0; i < 90 && R.wetness() > 0.02; i++) T.stepOnly(60);
         T.setTime(tod);
         T.step(1); T.step(1);
+        if (kind === 'storm' && bolt && R.strike) { R.strike(); T.step(1); }
         const p0 = R.renderer().info.programs.length;
         T.render();
         const cv = R.canvas(), url = cv.toDataURL('image/jpeg', 0.9);
@@ -82,7 +87,7 @@ for (const q of qs) {
         }
         const r = R.stats();
         return { url, calls: r.calls, tris: r.triangles, programs: R.renderer().info.programs.length, newProg: R.renderer().info.programs.length - p0, lum: Math.round(lum / n), sat: Math.round((sat / n) * 100), clip: Math.round((clip / n) * 1000) / 10, black: Math.round((black / n) * 1000) / 10 };
-      }, { s: POINTS[id], tod, kind, first: c === conds[0] });
+      }, { s: POINTS[id], tod, kind, after, bolt: arg('bolt', '1') !== '0', first: c === conds[0] });
       const e = errs.slice(n0);
       if (res.err || e.length) { bad++; console.log('✗', q, id, c, res.err || e[0]); }
       if (res.url) { fs.writeFileSync(path.join(OUT, `${q}_${id}_${c}.jpg`), Buffer.from(res.url.split(',')[1], 'base64')); delete res.url; }

@@ -43,6 +43,33 @@ float tcHash( vec3 p ) {
 	p *= 17.0;
 	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
 }
+// הברק: ערוץ שבור מהעננים עד האופק בכיוון uBolt.xy (אזימוט), ושני ענפים שנחלשים; uBolt.z — הזרע. הקו: רעש לינארי
+// למקוטעין (פינות חדות, לא גלים) בשלושה קני מידה
+float tcJag1( float x, float s ) {
+	float i = floor( x );
+	return mix( fract( sin( i * 12.9898 + s ) * 43758.5453 ), fract( sin( ( i + 1.0 ) * 12.9898 + s ) * 43758.5453 ), x - i ) - 0.5;
+}
+float tcJag( float y, float s ) { return tcJag1( y * 7.0, s ) * 0.10 + tcJag1( y * 25.0, s + 1.7 ) * 0.034 + tcJag1( y * 90.0, s + 4.1 ) * 0.010; }
+vec3 tcBolt( vec3 dir ) {
+	float front = dot( dir.xz, uBolt.xy );
+	if ( front < 0.5 || dir.y < -0.03 ) return vec3( 0.0 );
+	float side = dot( dir.xz, vec2( - uBolt.y, uBolt.x ) ) / front, y = dir.y / front;
+	float top = 0.40 + 0.10 * fract( uBolt.z * 7.31 ), sg = fract( uBolt.z * 3.7 ) > 0.5 ? 1.0 : -1.0;
+	float fall = max( 0.0, 1.0 - abs( side ) / 0.5 );
+	// העננים סביב ראש הברק מוארים מבפנים
+	vec2 g = vec2( side, ( y - top ) * 1.5 );
+	vec3 c = vec3( 0.55, 0.62, 1.0 ) * 0.9 * exp( - dot( g, g ) * 14.0 ) * fall;
+	float x0 = tcJag( y, uBolt.z ), d = abs( side - x0 );
+	float vis = 1.0 - smoothstep( top - 0.06, top + 0.03, y );
+	float core = 1.0 - smoothstep( 0.0009, 0.0030, d );
+	float glow = 0.0032 / ( d + 0.0035 ) * fall * fall;
+	// ענפים: יוצאים מהערוץ ביורד, מתרחקים ונחלשים
+	float y1 = top * 0.74, y2 = top * 0.45, u1 = y1 - y, u2 = y2 - y;
+	if ( u1 > 0.0 ) { float b = abs( side - x0 - sg * ( u1 * 0.85 + tcJag( u1, uBolt.z + 9.0 ) * min( u1 * 8.0, 1.0 ) - tcJag( 0.0, uBolt.z + 9.0 ) * min( u1 * 8.0, 1.0 ) ) ), k = max( 0.0, 1.0 - u1 / 0.17 ); core += k * 0.55 * ( 1.0 - smoothstep( 0.0004, 0.0024, b ) ); glow += k * 0.0010 / ( b + 0.004 ); }
+	if ( u2 > 0.0 ) { float b = abs( side - x0 + sg * ( u2 * 0.7 + tcJag( u2, uBolt.z + 5.0 ) * min( u2 * 8.0, 1.0 ) - tcJag( 0.0, uBolt.z + 5.0 ) * min( u2 * 8.0, 1.0 ) ) ), k = max( 0.0, 1.0 - u2 / 0.12 ); core += k * 0.45 * ( 1.0 - smoothstep( 0.0004, 0.0022, b ) ); glow += k * 0.0008 / ( b + 0.004 ); }
+	c += ( vec3( 0.92, 0.94, 1.0 ) * core * 16.0 + vec3( 0.55, 0.62, 1.0 ) * glow * 1.6 ) * vis;
+	return c * uFlash;
+}
 // מה שחייב להיות חד (לא באפייה): דיסקת השמש, הירח, הכוכבים, הברק. vis — כמה רואים מבעד לעננים/לאובך
 vec3 tcSharp( vec3 dir, float vis ) {
 	vec3 col = vec3( 0.0 );
@@ -73,20 +100,7 @@ vec3 tcSharp( vec3 dir, float vis ) {
 	}
 	if ( uFlash > 0.001 ) {
 		col += uFlash * vec3( 0.62, 0.7, 1.0 ) * ( 0.25 + 0.5 * clamp( dir.y, 0.0, 1.0 ) );
-		// הברק עצמו: קו שבור מהעננים לאופק בכיוון uBolt.xy (אזימוט), עם זוהר סביבו; uBolt.w — כבוי/דולק
-		if ( uBolt.w > 0.5 ) {
-			float front = dot( dir.xz, uBolt.xy );
-			if ( front > 0.6 && dir.y < 0.62 ) {
-				float side = dot( dir.xz, vec2( -uBolt.y, uBolt.x ) ) / front;
-				float y = dir.y / front;
-				float s1 = sin( y * 31.0 + uBolt.z ) * 0.012 + sin( y * 83.0 + uBolt.z * 2.3 ) * 0.006 + sin( y * 211.0 + uBolt.z * 5.1 ) * 0.0024 + sin( y * 9.0 + uBolt.z * 0.7 ) * 0.03;
-				float d = abs( side - s1 );
-				float br = abs( side - s1 - ( 0.42 - y ) * 0.35 * sign( sin( uBolt.z ) ) ) + step( 0.42, y ) + step( y, 0.2 );
-				float w = 0.0011 + 0.0012 * y;
-				float top = smoothstep( 0.62, 0.45, y ) * step( 0.0, y );
-				col += vec3( 0.85, 0.9, 1.0 ) * uFlash * top * ( smoothstep( w, w * 0.3, d ) * 14.0 + 0.0045 / ( d + 0.004 ) + smoothstep( w * 0.8, w * 0.2, br ) * 7.0 );
-			}
-		}
+		if ( uBolt.w > 0.5 ) col += tcBolt( dir );
 	}
 	return col;
 }
@@ -144,10 +158,16 @@ vec4 tcSkyFull( vec3 dir ) {
 	// קשת אחרי הגשם: 42° מהנקודה שמול השמש; אדום בחוץ, סגול בפנים
 	if ( uRainbow > 0.002 ) {
 		float ang = acos( clamp( - dot( dir, atmoSunDir ), -1.0, 1.0 ) ) * 57.2958;
-		float t = ( ang - 39.6 ) / 3.6;
-		vec3 rb = clamp( vec3( 1.0 - abs( t - 0.86 ) * 3.2, 1.0 - abs( t - 0.52 ) * 3.4, 1.0 - abs( t - 0.2 ) * 3.4 ), 0.0, 1.0 );
-		rb += vec3( 0.05 ) * smoothstep( 40.0, 30.0, ang );
-		c += rb * uRainbow * smoothstep( 0.0, 0.1, up ) * ( 0.35 + 0.35 * max( max( c.r, c.g ), c.b ) );
+		// הספקטרום: אדום (42.4°) → כתום → צהוב → ירוק → כחול → סגול (40°); מחליש מעט את השמיים מתחת — צבע ולא פסטל
+		float t = ( ang - 39.4 ) / 3.9;
+		vec3 rb = clamp( vec3( 1.25 - abs( t - 0.84 ) * 3.4, 1.1 - abs( t - 0.52 ) * 3.9, 1.1 - abs( t - 0.22 ) * 3.9 ), 0.0, 1.0 );
+		rb.r = max( rb.r, 0.45 * clamp( 1.0 - abs( t - 0.1 ) * 7.0, 0.0, 1.0 ) );
+		// הקשת המשנית (51°, בסדר הפוך, חלשה) והשמיים הבהירים בתוך הקשת
+		float t2 = ( 53.6 - ang ) / 5.0;
+		vec3 rb2 = clamp( vec3( 1.0 - abs( t2 - 0.84 ) * 3.4, 1.0 - abs( t2 - 0.52 ) * 3.6, 1.0 - abs( t2 - 0.2 ) * 3.6 ), 0.0, 1.0 );
+		float lum = max( max( c.r, c.g ), c.b ), rk = uRainbow * smoothstep( 0.0, 0.07, up );
+		c *= 1.0 - 0.34 * rk * max( rb.r, max( rb.g, rb.b ) );
+		c += ( rb * 0.72 + rb2 * 0.10 + 0.05 * smoothstep( 40.5, 28.0, ang ) ) * rk * ( 0.12 + 0.62 * lum );
 	}
 	float ca = 0.0;
 	if ( up > 0.012 && uCloud.x > 0.01 ) {
