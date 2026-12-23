@@ -323,6 +323,8 @@ try {
     T.step(30); const p0 = at(); T.step(240); const p1 = at();
     const car = V.get(vid);
     out.after = p0 && p1 ? { ride: p1.ride, state: p1.state, moved: Math.round(R.d(p0, p1) * 10) / 10, from: Math.round(R.d(p0, car) * 10) / 10, to: Math.round(R.d(p1, car) * 10) / 10, obj: M.active() && M.active().objective } : null;
+    // המטרה בתוך הרכב היא "צא מהרכב"; אחרי שיוצאים — המזוודה שבתא המטען
+    if (out.after) { out.after.inCar = out.after.obj; for (let i = 0; i < 40 && P.mode() !== 'foot'; i++) { P.exit(); T.step(10); } T.step(20); out.after.obj = M.active() && M.active().objective; }
     return out;
   }, [s1.vid, s1.rider, RIDE]);
   ok('בנסיעה הנוסע ברכב; ביעד יוצא, והצעד נגמר', s2.stillIn && s2.phases.includes('exit') && s2.next !== RIDE, s2.phases.join('→') + ' → ' + s2.next);

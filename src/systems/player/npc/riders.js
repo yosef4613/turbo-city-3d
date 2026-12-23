@@ -10,6 +10,7 @@
 //   המדרכה · leave — הולכים לדרכם (ונעלמים רחוק מהשחקן אם despawn).
 // הכול דטרמיניסטי (בלי Math.random), ובלי הקצאות בצעד הרגיל של מי שיושב.
 import { clamp, lerp, wrapAngle, headingOf } from '../../../core/util.js';
+import { driveRig } from '../seat.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -37,6 +38,7 @@ export function createRiders(sys) {
     const V = sys.V();
     const v = V.get(vid);
     if (!v) return [];
+    if (typeof V.seats !== 'function' && typeof V.seat !== 'function') return []; // הרכבים בגיבוי: אין מושבים (ולא נופלים)
     const key = v.type;
     if (seatCache.has(key)) return seatCache.get(key);
     let out = [];
@@ -69,6 +71,7 @@ export function createRiders(sys) {
         }
       }
     }
+    for (const s of out) s.low = lowRig(sp, v.type, s);
     out = Object.freeze(out);
     seatCache.set(key, out);
     return out;
@@ -114,7 +117,15 @@ export function createRiders(sys) {
   }
   const carY = (v) => (Number.isFinite(v.y) ? v.y : sys.ground(v.x, v.z));
   // גובה השורש בישיבה (מקומי לרכב): העין של הנוסע בגובה העין של המושב; ילד — על כרית
-  function seatLy(seat, k, kid) { return Math.max(0.02, seat.eyeY - 0.04 - EYE_SIT * k - (kid ? 0.22 : 0)); }
+  // מכונית נמוכה (ספורט, סדאן): מי שיושב זקוף עובר עם הראש את הגג. שם יושבים כמו יוסף על ההגה — ירך נמוכה ומשענת מוטה לפי הדגם
+  // (drive_rigs.js), והשורש על רצפת התא. seat.low — null כשיש מקום לשבת זקוף (ג'יפ, ואן, משאית, סירה, אופנוע)
+  function seatLy(seat, k, kid) { return seat.low ? seat.y - seat.low.dy - Math.max(0, k - 1) * 0.9 : Math.max(0.02, seat.eyeY - 0.04 - EYE_SIT * k - (kid ? 0.22 : 0)); }
+  function lowRig(sp, type, s) {
+    if (sp.kind !== 'car' || sp.form || s.saddle || !(sp.h < 2.2)) return null;
+    if (Math.max(0.02, s.eyeY - 0.04 - EYE_SIT) + EYE_SIT + 0.28 < sp.h - 0.03) return null; // 0.28 — מהעין עד קצה הכובע
+    const g = driveRig(type);
+    return g && !g.bar ? { hipY: g.hipY, hipZ: g.hipZ, rec: g.rec, dy: s.id.startsWith('rear') ? 0.13 : 0.06 } : null; // dy — מקום לכובע; מאחור הגג משתפל
+  }
   // נקודת העמידה ליד הדלת (מקומי): בצד הדלת, מול המושב
   function doorLocal(vid, seat, out) {
     const V = sys.V();
@@ -186,7 +197,7 @@ export function createRiders(sys) {
   }
 
   function seatedPose(r, q) {
-    q.vid = r.vid; q.lx = r.seat.x; q.lz = r.seat.z; q.ly = seatLy(r.seat, r.k, r.kid); q.lh = 0; q.state = 'sit'; q.belt = !r.seat.saddle;
+    q.vid = r.vid; q.lx = r.seat.x; q.lz = r.seat.z; q.ly = seatLy(r.seat, r.k, r.kid); q.lh = 0; q.state = 'sit'; q.belt = !r.seat.saddle; q.low = r.seat.low || null;
     return q;
   }
 

@@ -74,9 +74,9 @@ for(const at of [1,10,30,80,200,500]){const w=world();let d=0;w.S.play(null,null
     for(const s of m.steps)if(s.lines&&(s.kind||'scene')==='scene'){if(s.type==='talk')groups.push([s.id,s]);else own++;}
     for(const [id,g] of groups){
       const why=[],cast=(g.scene&&g.scene.cast)||[];
-      if(g.npc===false&&!cast.length)why.push('npc:false בלי cast — קול בלבד');
+      const mute=g.npc===false&&!cast.length,nobody=!cast.length&&g.lines.every(l=>l.char==='yosef'||(l.note&&REMOTE.test(l.note)));
       const w=world({looks:real});let on=new Set(),off=new Set(),none=false;
-      const h=g.npc===false&&!cast.length?null:w.S.play(null,g.scene||null,g.lines,{});
+      const h=mute||nobody?null:w.S.play(null,g.scene||null,g.lines,{});
       for(let n=0;h&&n<9000&&w.S.active();n++){w.step();const s=w.S.state();if(s&&s.phase!=='settle')for(const a of s.cast){if(a.exists)on.add(a.id);if(a.gone)off.add(a.id)}if(s&&s.nocam)none=true}
       if(h===false)why.push('אין אף דמות להעמיד');
       for(const x of cast)if(!on.has(x.char))why.push(x.char+' ב-cast ולא עומד'+(real[x.char]?'':' (אין מראה)'));
@@ -84,7 +84,7 @@ for(const at of [1,10,30,80,200,500]){const w=world();let d=0;w.S.play(null,null
       if(off.size)why.push('ירד מהבמה: '+[...off]);
       if(none)why.push('בלי שוט');
       for(const l of g.lines){const q=l.act&&l.act.shot;if(q&&(typeof q==='string'?!SHOTS.has(q):!(q.at&&q.look)))why.push(l.id+': shot לא מוכר')}
-      ok('נתונים '+id,!why.length,why.join(' · ')||[...on].join(', '));
+      ok('נתונים '+id,!why.length,why.join(' · ')||(mute?'npc:false בלי cast — לא דרך scenes.js':nobody?'רק יוסף מדבר — קול בלבד':[...on].join(', ')));
     }
   }
   console.log(`  (${own} שלבים עם שורות פנים אל פנים רצים בקוד משלהם ולא דרך scenes.js)`);

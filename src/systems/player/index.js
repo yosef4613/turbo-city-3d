@@ -35,6 +35,7 @@ export default function createPlayer() {
   let controlEnabled = true;
   let hiddenBy = false; // r3-cablecar: הדמות מוסתרת בזמן נסיעה ברכבל (היא בתוך הקרון, והמצלמה שם)
   let geo = null; // גאומטריית המושב של הרכב הנוכחי
+  let hatted = false; // כובע עם כתר על הראש: ברכב נמוך יושבים 6 ס"מ נמוך יותר (ראו placeCharacter)
   let seqT = 0, prevSeqT = 0; // זמן ברצף הכניסה/היציאה
   let approach = null; // נקודות דרך אל הדלת
   let pendingExit = false;
@@ -103,10 +104,10 @@ export default function createPlayer() {
     if (y != null) {
       let h = w.heightAt(x, z);
       const top = w.raycastGround(x, z);
-      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return top;
+      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return volumeFloor(x, z, yIn, top); // גם כאן שואלים את המפלסים: בלי זה אי אפשר לעלות במגדל השעון ובמבצר
       const dk = w.deckAt ? w.deckAt(x, z) : null;
       if (dk != null && dk > h && dk <= y + 1.2) h = dk;
-      return Number.isFinite(h) ? h : 0;
+      return volumeFloor(x, z, yIn, Number.isFinite(h) ? h : 0);
     }
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
@@ -183,6 +184,7 @@ export default function createPlayer() {
     const C = ctx.api('city');
     _wo.x = x; _wo.y = y; _wo.z = z; _wd.x = dx; _wd.z = dz;
     const h = C.raycast(_wo, _wd, far);
+    if (h && typeof h.id === 'string' && h.id.startsWith('vol:')) return null; // מגדל השעון, המבצר: הקירות עצמם ב-volumes, והפתח פתוח
     return h && h.point && !C.raycast(_wo, UPV, 400) ? h : null;
   };
 
@@ -819,7 +821,9 @@ export default function createPlayer() {
       if (!o || !geo) return false;
       o.updateMatrixWorld();
       if (geo.rig === undefined) { const v = carNow(vid); geo.rig = v ? driveRig(v.type) : null; }
-      S.rig = geo.rig;
+      // רק הירך יורדת; ההגה והידיים במקומם. מתחת ל-1.6 מ' הראש כמעט נוגע בתקרה, והמגבעת עברה את הגג
+      if (hatted && geo.rigHat === undefined) geo.rigHat = geo.rig && !geo.rig.bar && geo.h < 1.6 ? { ...geo.rig, hipY: geo.rig.hipY - 0.06 } : geo.rig;
+      S.rig = hatted ? geo.rigHat : geo.rig;
       let rx = geo.seat.x, ry = geo.seat.y, rz = geo.seat.z, head = 0, gk = 0;
       if (key === 'sit') {
         S.steer = lerp(prevSteerS, steerS, alpha); S.wheel = wheelS * S.steer; S.acc = accS; S.lat = latS;
@@ -893,6 +897,7 @@ export default function createPlayer() {
     const it = characterSteps(look, geos); let r, t = performance.now();
     do { r = it.next(); if (!ctx.sync && !r.done && performance.now() - t > 4) { await breathe(); t = performance.now(); } } while (!r.done);
     if (seq !== lookSeq || !char) { r.value.dispose(); return false; }
+    hatted = ((look && look.accessories) || []).some((a) => /hat|cap$/.test(a));
     swapChar(r.value); return true;
   }
   function swapChar(nc) {

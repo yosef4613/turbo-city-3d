@@ -188,7 +188,7 @@ export function createPedSim(ctx) {
   const _pp = { x: 0, y: 0, z: 0 };
   const _ci = { x: 0.5, y: 0.5, z: 0.5, dx: 0.5, dz: 0.5, dy: 0.5, fov: 60.5, asp: 1.6, h: 0.5, lim: 0.5 };
   const _tn = { want: 0.5, k: 0.5 }; // הסיבוב המבוקש (turn)
-  const _ls = { x: 0.5, y: 0.5, z: 0.5, tx: 0.5, tz: 0.5, nx: 0.5, nz: 0.5, i: 0 };
+  const _ls = { x: 0.5, y: 0.5, z: 0.5, tx: 0.5, tz: 0.5, nx: 0.5, nz: 0.5, k: 0.5, i: 0 };
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
 
   function init() {
@@ -347,7 +347,7 @@ export function createPedSim(ctx) {
     a.lane = l; a.s = s; a.dir = dir; a.st = ST.WALK;
     a.off = dir * Math.min(a.look.k, l.w * 0.5 - 0.35);
     const p = sampleLane(l, s, _ls);
-    a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y;
+    a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y + p.k * a.off;
     a.yaw = Math.atan2(p.tx * dir, p.tz * dir);
   }
   function spawnOne(px, pz, R, ci, initial) {
@@ -632,7 +632,7 @@ export function createPedSim(ctx) {
     if (a.offT === a.offT) sideStep(a, dt);
     if (a.s >= l.len || a.s <= 0) { a.s = Math.max(0, Math.min(l.len, a.s)); chooseAtEnd(a); }
     const p = sampleLane(l, a.s, _ls);
-    a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y;
+    a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y + p.k * a.off;
     if (slide && inSlide(a.x, a.z) && ((slide.x - a.x) * p.tx + (slide.z - a.z) * p.tz) * a.dir > 0) { a.dir = -a.dir; a.off = a.dir * Math.abs(a.off); stat.uturns++; }
     turn(a, Math.atan2(p.tx * a.dir, p.tz * a.dir), dt * 6);
     a.amp = Math.min(1, v / 1.25);
@@ -1143,7 +1143,7 @@ export function createPedSim(ctx) {
     // on=false: בלי סינון לפי חרוט הראייה; at={x,z} — נקודת הייחוס לרמות הפירוט (המצלמה המוחלפת של הבדיקה)
     setCull(on, at) { noCull = !on; viewAt = at && Number.isFinite(at.x) ? { x: at.x, z: at.z } : null; return !noCull; },
     // גובה פני המדרכה בנקודה (null — לא על מדרכה): לציור של יוסף ודמויות הסיפור (player/surface.js)
-    walkY(x, z) { const h = graph && graph.nearestLane(x, z, 4); return h && h.d <= h.l.w * 0.5 + 0.1 ? sampleLane(h.l, h.s).y : null; },
+    walkY(x, z) { const h = graph && graph.nearestLane(x, z, 4); if (!h || h.d > h.l.w * 0.5 + 0.1) return null; const p = sampleLane(h.l, h.s); return p.y + p.k * ((x - p.x) * p.nx + (z - p.z) * p.nz); },
     // מעברי חצייה פעילים עכשיו (מערך פנימי — לקריאה בלבד): מי על הכביש ומי מחכה על השפה. ריק כשהמערכת כבויה
     zebras: () => (enabled ? zact : NONE),
     graphStats: () => (graph ? { ...graph.stats } : null),

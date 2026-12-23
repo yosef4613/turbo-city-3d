@@ -204,7 +204,7 @@ export function* buildMasksSteps(world) {
   yield;
   const texB = new Uint8Array(B2 * 4);
   for (let i = 0; i < B2; i++) {
-    texB[i * 4] = bd[i]; texB[i * 4 + 1] = bf[i]; texB[i * 4 + 2] = bu[i]; texB[i * 4 + 3] = Math.min(255, verge[i] * 1.6);
+    texB[i * 4] = bd[i]; texB[i * 4 + 1] = bf[i]; texB[i * 4 + 2] = bu[i]; texB[i * 4 + 3] = Math.min(255, verge[i] * 1.25);
   }
   // טקסטורה C — מהשטח המשותף
   const C2 = NC * NC, csC = MAP / NC;
@@ -250,7 +250,8 @@ export function* buildMasksSteps(world) {
       const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
       if (ny * ny < 0.4 * (nx * nx + ny * ny + nz * nz)) continue; // לא אופקי
       const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3;
-      if (known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
+      // (הקיצור רק למשולש קטן: בגוש גדול ארבע הנקודות יושבות בכביש ובבניין, והרצועה שביניהם נשארה לא מסומנת — עשב על הריצוף ליד הטיילת)
+      if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) < 6 && Math.max(az, bz, cz) - Math.min(az, bz, cz) < 6 && known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
       if (low || Q[i * 4] === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
         const dy = (ay + by + cy) / 3 - H(mx, mz);
         if (dy > (low ? 0.8 : 2) || dy < -1.5) continue;
@@ -343,6 +344,13 @@ export function* buildMasksSteps(world) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
       if (i < 0 || j < 0 || i >= NB || j >= NB) return RURAL[0];
       return texB[(j * NB + i) * 4] / 255;
+    },
+    // החצץ שהשיידר מצייר ליד כביש ובניין (ground_material.js · שולי הכביש והבלאי), בלי הרעש: 0 אדמה/דשא .. 1 חצץ
+    gravel(x, z) {
+      const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
+      if (i < 0 || j < 0 || i >= NB || j >= NB) return 0;
+      const k = (j * NB + i) * 4;
+      return Math.min(1, Math.max(0, ((texB[k + 3] / 255) * (0.95 - (0.5 * texB[k + 2]) / 255) - 0.35) / 0.3));
     },
     // קרבה לחוף ביבשה: 1 על קו החוף (ובים), 0 מעבר ל-95 מ'
     coast(x, z) {
