@@ -3,6 +3,7 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { takePrebuilt } from '../../core/prebuild.js';
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';
@@ -1399,7 +1400,9 @@ export default function create() {
       lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
       mark();
       await breathe();
+      env.parkedParts = await takePrebuilt('city.parked');
       props = buildProps(world, net, signalHeads, env, mats);
+      env.parkedParts = null;
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();

@@ -13,7 +13,8 @@ import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
-import { createWater } from './water.js';
+import { createWater, setNormalPixels } from './water.js';
+import { takePrebuilt } from '../../core/prebuild.js';
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createContact } from './contact.js';
@@ -970,6 +971,7 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
+      setNormalPixels(await takePrebuilt('render.waves'));
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });

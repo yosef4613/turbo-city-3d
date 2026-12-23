@@ -12,7 +12,7 @@ import { CAR_TYPES, carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
-const MIX = [['sedan', 10], ['hatch', 10], ['polo', 9], ['crossover', 9], ['suv', 8], ['minivan', 8], ['pickup', 5], ['ev', 7], ['luxury', 5], ['jeep', 6], ['micro', 6], ['workpickup', 4], ['oldpickup', 3], ['sport', 3], ['turbo_taxi', 3], ['turbo_van', 2], ['turbo_pickup', 2]];
+export const MIX = [['sedan', 10], ['hatch', 10], ['polo', 9], ['crossover', 9], ['suv', 8], ['minivan', 8], ['pickup', 5], ['ev', 7], ['luxury', 5], ['jeep', 6], ['micro', 6], ['workpickup', 4], ['oldpickup', 3], ['sport', 3], ['turbo_taxi', 3], ['turbo_van', 2], ['turbo_pickup', 2]];
 // כמה מהמקומות תפוסים: [בוקר-צהריים, ערב, לילה]
 const FILL = { downtown: [0.85, 0.65, 0.45], marina: [0.7, 0.85, 0.5], suburbs: [0.6, 0.8, 0.9], sports: [0.5, 0.3, 0.06], default: [0.65, 0.75, 0.65] };
 const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -43,7 +43,22 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       }
     }
   }
-  const near2 = (L, x, z, r) => L.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r);
+  // נקודה מהרשימה במרחק קטן מ-r (עד 16 מ') — לפי תאים של 16 מ', נבנים פעם אחת לכל רשימה (r5-cpu: היה מעבר על הכול לכל מקום חניה)
+  const G2 = new Map(), key2 = (i, j) => i * 100003 + j;
+  const near2 = (L, x, z, r) => {
+    let g = G2.get(L);
+    if (!g) { G2.set(L, (g = new Map())); for (const p of L) { const k = key2(Math.floor(p.x / 16), Math.floor(p.z / 16)), l = g.get(k); if (l) l.push(p); else g.set(k, [p]); } }
+    const i0 = Math.floor(x / 16), j0 = Math.floor(z / 16);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const l = g.get(key2(i, j)); if (l) for (const p of l) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; }
+    return false;
+  };
+  const near8 = new Map(); // המקומות שכבר נתפסו, לפי תאים של 8 מ'
+  const tight = (x, z, h) => {
+    const i0 = Math.floor(x / 8), j0 = Math.floor(z / 8);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const l = near8.get(key2(i, j)); if (l) for (const o of l) if (Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && Math.hypot(o.x - x, o.z - z) < 2.55 + (Math.abs(Math.sin(o.h - h)) < 0.3 && Math.abs((o.x - x) * Math.sin(h) - (o.z - z) * Math.cos(h)) > 2 ? 2.9 : 0)) return true; }
+    return false;
+  };
+  const pre = env.parkedParts || null; // הדגמים שנבנו ב-Worker (parked_job.js); סוג שאין שם — נבנה כאן
   const tot = MIX.reduce((s, m) => s + m[1], 0);
   const taken = [];
   list.forEach((p, id) => {
@@ -83,12 +98,13 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       M = basis(x, env.H(x, z) + (d === 'sports' ? 0.09 : 0.1), z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
     }
     if (near2(world.poi || [], x, z, p.bay ? 9 : 11)) return no('מקום במפה');
-    if (!p.bay && taken.some((o) => Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && Math.hypot(o.x - x, o.z - z) < 2.55 + (Math.abs(Math.sin(o.h - h)) < 0.3 && Math.abs((o.x - x) * Math.sin(h) - (o.z - z) * Math.cos(h)) > 2 ? 2.9 : 0))) return no('צפוף');
+    if (!p.bay && tight(x, z, h)) return no('צפוף');
     const hex = c.col[Math.floor(hash1(id * 17 + 3) * c.col.length)];
-    const k = kindOf('parked:' + t, () => carPart(t, true, P));
-    if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), 42);
+    const k = kindOf('parked:' + t, () => (pre && pre[t] ? [pre[t].near] : carPart(t, true, P)));
+    if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => (pre && pre[t] ? [pre[t].far] : carPart(t, false, P))), 42);
     const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
     slots.push(s); taken.push(s);
+    { const k8 = key2(Math.floor(x / 8), Math.floor(z / 8)), l = near8.get(k8); if (l) l.push(s); else near8.set(k8, [s]); }
     if (p.bay) st.street++; else st.lot++;
   });
   st.slots = slots.length;

@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// לאן הולך זמן הטעינה (מכונה 91): פרופיל של החוט הראשי מהכתובת ועד "מוכן לנהיגה", ‏init ו-prewarm לכל מערכת.
+//   node tests/review/load_prof.mjs <בנייה בלי מזעור> [--rate 5.2] [--json קובץ] [--n 40] [--menu — עד מסך הפתיחה]
+// ציור מבוטל, מטמון ריק, בלי האטת רשת. ההשוואה בין בניות: שני קבצי ‎--json ל-load_cmp.mjs. "כולל" — כל פונקציה פעם אחת בכל מחסנית.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+const argv = process.argv.slice(2), DIST = path.resolve(argv[0]), arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
+const RATE = Number(arg('--rate', 5.2)), N = Number(arg('--n', 40)), out = arg('--json', null);
+const marks = new Map();
+for (const f of fs.readdirSync(path.join(DIST, 'assets')).filter((x) => x.endsWith('.js') && !x.startsWith('pack_'))) { const m = []; fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').split('\n').forEach((l, i) => { const r = /^\s*\/\/(?:#region)? (?:\S*?\/)??((?:src|node_modules)\/\S+)/.exec(l); if (r) m.push([i, r[1]]); }); marks.set(f, m); }
+const src = (cf) => { const f = (cf.url || '').split('/').pop().split('?')[0]; let s = f || 'native'; for (const [i, p] of marks.get(f) || []) { if (i <= cf.lineNumber) s = p; else break; } return s.replace(/^src\/(systems\/)?/, '').replace(/^node_modules\/(three)\/.*/, '$1').replace(/^three-.*\.js$/, 'three').replace(/-[\w-]{8}\.js$/, '.js'); };
+const server = await serve(DIST, 0);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {}; });
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');
+await page.goto(server.url + (argv.includes('--menu') ? '' : '?nosave&nomenu&rq=low'), { waitUntil: 'commit' });
+if (argv.includes('--menu')) await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /משחק חדש/.test(b.textContent) && b.offsetParent !== null), null, { timeout: 300000, polling: 100 });
+else await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000, polling: 100 });
+const wall = await page.evaluate(() => performance.now());
+const { profile: P } = await cdp.send('Profiler.stop');
+await browser.close(); await server.close();
+const by = new Map(P.nodes.map((n) => [n.id, n])), self = new Map(); P.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + P.timeDeltas[i] / 1000));
+for (const n of P.nodes) { n.k = (n.callFrame.functionName || '(בלי שם)').replace(/\$\d+$/, '') + ' @ ' + src(n.callFrame); for (const c of n.children || []) by.get(c).p = n; }
+const inc = {}, slf = {}; let idle = 0;
+for (const [id, ms] of self) { const n = by.get(id); if (/^\((idle|root)\)/.test(n.k)) { idle += ms; continue; } slf[n.k] = (slf[n.k] || 0) + ms; const seen = new Set(); for (let q = n; q; q = q.p) if (!seen.has(q.k)) { seen.add(q.k); inc[q.k] = (inc[q.k] || 0) + ms; } }
+const busy = Object.values(slf).reduce((a, b) => a + b, 0), files = {}; for (const k in slf) { const f = k.split(' @ ')[1]; files[f] = (files[f] || 0) + slf[k]; }
+console.log(`${(wall / 1000).toFixed(1)} שנ' עד מוכן · החוט הראשי עסוק ${(busy / 1000).toFixed(1)} · פנוי ${(idle / 1000).toFixed(1)}`);
+const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v).toString().padStart(6)} ${k}`).join('\n');
+if (N > 0) console.log('כולל:\n' + top(inc, N) + '\nעצמי:\n' + top(slf, N));
+if (out) fs.writeFileSync(out, JSON.stringify({ wall, busy, idle, inc, slf, files }));

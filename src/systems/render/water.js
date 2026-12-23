@@ -221,7 +221,8 @@ export function waterDist(wdist, x, z) {
 // RG — הנורמל האופקי (סטיית תקן קבועה), B — גובה, A — תחרת קצף (הקירות של תאי Worley, בשני גדלים). הגלים — רכסים חדים
 // ועמקים רחבים (exp(sin)), רובם בערך לאותו כיוון; השיידר דוגם בסיבובים ובגדלים שונים, כך שהחזרה לא נראית.
 let normalData = null; // הנתונים נשמרים — המים נבנים פעמיים בעלייה
-function normalPixels(n) {
+export function setNormalPixels(d) { if (d) normalData = d; } // חושבו ב-Worker מתחילת הטעינה (core/prebuild.js, ‏'render.waves')
+export function normalPixels(n) {
   if (normalData && normalData.length === n * n * 4) return normalData;
   let seed = 9173;
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };

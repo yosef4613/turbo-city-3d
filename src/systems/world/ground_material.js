@@ -178,7 +178,8 @@ function leafField() {
   }
   return norm(f, 0.2);
 }
-function buildTextures() {
+// הפיקסלים בלבד — חישוב טהור: רץ ב-Worker מתחילת הטעינה (core/prebuild.js, ‏'world.ground')
+export function groundPixels() {
   const n = NT * NT, d = new Uint8Array(n * 4), e = new Uint8Array(n * 4), b = new Uint8Array(n * 4);
   const blobs = fbmField(907, 16, 0.6);
   cells(919, 30, (k, a) => { blobs[k] = blobs[k] * 0.55 + Math.max(0, 0.75 - a); });
@@ -197,6 +198,9 @@ function buildTextures() {
     }
   };
   der(gr, 0); der(st, 2);
+  return { d, e, b };
+}
+function buildTextures({ d, e, b }) {
   const mk = (data) => {
     const t = new THREE.DataTexture(data, NT, NT, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter;
@@ -213,11 +217,12 @@ uniform sampler2D tNoise; uniform sampler2D tDetail; uniform sampler2D tBumpN;
 float tcHB(float w, float k) { return smoothstep(0.34, 0.66, w + (k - 0.5) * 0.68); }
 `;
 
-export function createGroundMaterial(masks) {
+// px — groundPixels() שכבר חושב, או null: מחושב כאן
+export function createGroundMaterial(masks, px = null) {
   const texA = masks ? dataTex(masks.texA, NA) : null;
   const texB = masks ? dataTex(masks.texB, NB) : null;
   const texC = masks ? dataTex(masks.texC, NC) : null;
-  const nt = buildTextures();
+  const nt = buildTextures(px || groundPixels());
   let rw = new THREE.Vector4(-1, -1, -1, -1);
   if (masks && masks.runway) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
