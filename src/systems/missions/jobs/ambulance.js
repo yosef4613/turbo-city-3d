@@ -123,6 +123,11 @@ function placePatientOnGround(E, st) {
 
 function erSign(E, st, pt) {
   if (!st.drop || !st.vis || st.vis.sign) return;
+  // r4-inside-kit: דלת המיון האמיתית של בית החולים (city/rooms, 'er') — האלונקה נכנסת דרכה פנימה, והמטופל מחכה במיון
+  try {
+    const RM = E.api('city').rooms && E.api('city').rooms(), d = RM && RM.door('hospital', 'er'), A = pt ? pt.A : st.drop;
+    if (d && Math.hypot(d.x - A.x, d.z - A.z) < 45) { st.door = { x: d.wx + d.nx * 0.3, z: d.wz + d.nz * 0.3 }; st.mid = { x: d.x + d.nx * 1.5, z: d.z + d.nz * 1.5 }; st.er = RM; RM.hold('hospital', 'er', 22); return; }
+  } catch { /* בלי הפנים — העמוד והשלט הישנים */ }
   // דלת המיון: 9 מ' מהגב של האמבולנס — לצד (או לאחור) שהכי רחוק מהכביש, כך שהאלונקה לא עוברת דרך הרכב
   const hp = E.api('world').poi('hospital');
   const net = E.env().net;
@@ -336,12 +341,16 @@ export const ambulance = {
       st.lastPt = pt;
       if (!st.door) erSign(E, st, pt);
       const door = st.door || pt.A;
-      const dD = D(pt.A, door);
-      const t1 = 1.0, t2 = clamp(dD / 1.3, 1, 10), t3 = 0.8;
+      // הדרך של האלונקה: ישר אל הדלת, או דרך הנקודה שמול הדלת (מפרץ האמבולנסים)
+      const mid = st.mid, d1 = mid ? D(pt.A, mid) : 0, dD = mid ? d1 + D(mid, door) : D(pt.A, door);
+      const t1 = 1.0, t2 = clamp(dD / (mid ? 2.1 : 1.3), 1, mid ? 16 : 10), t3 = 0.8;
       const hD = headingOf(door.x - pt.A.x, door.z - pt.A.z);
       let t = st.ut;
       if (t < t1) st.scene = { ...lerp2(pt.IN, pt.A, ease(t / t1)), h: pt.h, walking: false, patient: 'stretcher', medics: t > t1 * 0.4 };
-      else if ((t -= t1) < t2) st.scene = { ...lerp2(pt.A, door, ease(t / t2)), h: hD, moveH: hD, walking: true, patient: 'stretcher' };
+      else if ((t -= t1) < t2) {
+        const w = ease(t / t2) * dD, second = mid && w > d1, a = second ? mid : pt.A, b = mid && !second ? mid : door, L = D(a, b) || 1, h = headingOf(b.x - a.x, b.z - a.z);
+        st.scene = { ...lerp2(a, b, clamp((second ? w - d1 : w) / L, 0, 1)), h, moveH: h, walking: true, patient: 'stretcher' };
+      }
       else if ((t -= t2) < t3) st.scene = { ...door, h: hD, walking: false, patient: 'stretcher' };
       else {
         st.scene = { ...door, h: hD, show: false, patient: 'hidden', medics: false };

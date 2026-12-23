@@ -86,7 +86,9 @@ try {
     const ru = await page.evaluate((s) => window.__jobs.ambUnload({ shot: s }), shots);
     if (ru.paused) { await shot('hospital', 'amb_hospital'); await page.evaluate(() => window.__jobs.ambContinue()); }
     const ru2 = await page.evaluate(() => { const T = window.__TC3D; const ev = T.events(300).filter((e) => e.type === 'job:patient-delivered'); return { delivered: ev.length ? ev[ev.length - 1].payload : null, next: T.api('missions').active() ? T.api('missions').active().stepId : null }; });
-    ok('עוצרים בכניסת המיון — שלט "מיון", האלונקה בדרך לדלת', ru.phase0 === 'unload' && ru.sign && ru.seen.towardDoor, JSON.stringify({ p: ru.phase0, sign: ru.sign, door: ru.seen.towardDoor }));
+    // r4-inside-kit: דלת המיון היא הדלת האמיתית של בית החולים (city/rooms); העמוד הזמני נשאר רק כשאין פנים
+    const erDoor = await page.evaluate(() => { const RM = window.__TC3D.api('city').rooms && window.__TC3D.api('city').rooms(); return !!(RM && RM.door('hospital', 'er')); });
+    ok('עוצרים בכניסת המיון, האלונקה בדרך לדלת', ru.phase0 === 'unload' && (ru.sign || erDoor) && ru.seen.towardDoor, JSON.stringify({ p: ru.phase0, sign: ru.sign, door: ru.seen.towardDoor }));
     ok('הפצוע נמסר, ועוברים לקריאה הבאה', ru2.delivered && ru2.delivered.call === 1 && ru2.next === 'job.ambulance.s2', JSON.stringify(ru2));
 
     // שאר המשמרת — שחקן הבדיקה ממשיך מהמקום
