@@ -99,7 +99,7 @@ export function createCameraRig() {
       const allow = clearance(info.env, pivot, dPos);
       ft.coll = allow < ft.coll ? allow : damp(ft.coll, allow, 4, dt);
       if (ft.coll < ft.dist) dPos.copy(pivot).addScaledVector(fwd, -Math.max(0.6, ft.coll - 0.25));
-      const gy = info.env.ground(dPos.x, dPos.z) + 0.3;
+      const gy = info.env.ground(dPos.x, dPos.z, f.y) + 0.3; // (r4-bridges) f.y — מתחת לגשר המצלמה לא קופצת אל הסיפון
       if (dPos.y < gy) dPos.y = gy;
       tmpV.copy(pivot).addScaledVector(fwd, 6);
       lookQuat(dQuat, dPos, tmpV);
@@ -168,7 +168,7 @@ export function createCameraRig() {
         ch.coll = allow < ch.coll ? allow : damp(ch.coll, allow, 2.5, dt);
         const full = pivot.distanceTo(dPos);
         if (ch.coll < full) { tmpV.subVectors(dPos, pivot).normalize(); dPos.copy(pivot).addScaledVector(tmpV, Math.max(1.2, ch.coll - 0.35)); }
-        const gy = info.env.ground(dPos.x, dPos.z) + 0.4;
+        const gy = info.env.ground(dPos.x, dPos.z, anchor.y) + 0.4; // (r4-bridges) כנ"ל לרכב שעובר מתחת לסיפון
         if (dPos.y < gy) dPos.y = gy;
         // נקודת מבט: מעט קדימה לפי המהירות
         const ahead = (md.up ? 4 + clamp(sp * 0.3, -1, 8) : 1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);

@@ -28,7 +28,7 @@ export function savePrev(f) {
   f.prev.x = f.x; f.prev.y = f.y; f.prev.z = f.z; f.prev.heading = f.heading; f.prev.phase = f.phase;
 }
 
-// env: { ground(x,z), boxes(x,z,r), vehicle(x,z) → [{x,z,heading,len,w}], water(x,z) → bool, skipVid }
+// env: { ground(x,z,yRef?), boxes(x,z,r), vehicle(x,z) → [{x,z,heading,len,w}], water(x,z,y?) → bool, skipVid }
 export function stepFoot(f, dt, ctl, env, camYaw) {
   savePrev(f);
   const { fwd = 0, side = 0, run = false, jump = false } = ctl || {};
@@ -68,14 +68,14 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
     if (f.slide.t <= 0) f.slide = null;
   }
   // לא נכנסים למים עמוקים — מחליקים לאורך החוף
-  if (env.water(nx, nz)) {
-    if (!env.water(nx, f.z)) nz = f.z;
-    else if (!env.water(f.x, nz)) nx = f.x;
+  if (env.water(nx, nz, f.y)) { // (r4-bridges) f.y — על סיפון של גשר מותר גם מעל מים
+    if (!env.water(nx, f.z, f.y)) nz = f.z;
+    else if (!env.water(f.x, nz, f.y)) nx = f.x;
     else { nx = f.x; nz = f.z; }
   }
   const r = FOOT.radius;
   for (const b of env.boxes(nx, nz, r + 1.5)) {
-    if (f.y > b.top - 0.1) continue; // מעל הגג
+    if (f.y > b.top - 0.1 || f.y + 1.75 < b.bottom) continue; // מעל הגג, או (r4-bridges) מתחת למעקה של גשר
     const cx = clamp(nx, b.minX, b.maxX), cz = clamp(nz, b.minZ, b.maxZ);
     const ddx = nx - cx, ddz = nz - cz;
     const d = Math.hypot(ddx, ddz);
@@ -107,7 +107,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
   f.z = clamp(nz, 1, 3999);
 
   // קרקע, קפיצה, נפילה
-  const g = env.ground(f.x, f.z);
+  const g = env.ground(f.x, f.z, f.y); // (r4-bridges) סיפון שמעל הראש הוא לא הקרקע
   let jumped = false, landed = 0;
   if (f.grounded) {
     if (jump && f.landT <= 0.05) {
