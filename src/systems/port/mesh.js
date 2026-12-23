@@ -14,7 +14,7 @@ export const SPREADER_TOP = 0.92;
 /** נגרר הרציף: ראש המשטח, ומרכז המכולה לאורך (40 רגל, ושני מקומות של 20) ביחס לפין */
 export const TRAILER_DECK = { y: 1.25, z: 5.55, z20: [2.48, 8.62] };
 /** משאית המכולות לכביש (conttruck ב-vehicles): ראש המשטח ומרכז המכולה ביחס למרכז הרכב (חזית ‎-Z) */
-export const CONT_DECK = { y: 1.16, z: 0.98 };
+export const CONT_DECK = { y: 1.16, z: 1.02 };
 /** ציר הזרוע של מלגזת המכולות (stackerBoom) ביחס לגוף */
 export const STACKER_PIVOT = { x: 0, y: 3.0, z: 2.6 };
 

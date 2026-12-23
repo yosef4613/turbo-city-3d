@@ -276,7 +276,8 @@ function buildLevel(info, level) {
   const r = dm.wd / 2;
   const wx = dm.W / 2 - info.tw / 2 - 0.02 + (ds.pt || 0.3) * 0.02;
   const wheels = [];
-  for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
+  const hb = (info.tandem || 0) / 2; // סרן אחורי כפול (משאית מכולות)
+  for (const [z, front] of hb ? [[info.zF, true], [info.zR - hb, false], [info.zR + hb, false]] : [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy');
   return {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),

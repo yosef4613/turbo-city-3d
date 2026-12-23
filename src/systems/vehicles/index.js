@@ -232,12 +232,12 @@ export default function create() {
     grp.add(shell, glass, detail, lights, glow);
     let wheels = null;
     if (G.wheelGeo) {
-      wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
+      wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), info.tandem ? 6 : 4); // סרן אחורי כפול: 6 גלגלים, הפיזיקה — 4
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // צבע מופע לבן מראש: render/variants.js מוסיף אותו גם ככה, אבל כשזה קורה באמצע הציור הראשון three כבר דילג על העלאת
       // המאגר, שומר VAO בלעדיו — והגלגלים נשארים שחורים לתמיד (כל רכב שנולד באמצע המשחק)
-      wheels.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(12).fill(1), 3);
+      wheels.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(info.tandem ? 18 : 12).fill(1), 3);
       // r6-cpu: גלגלים עם חיתוך לפי חרוט הראייה (גם במעבר הצל) — כדור קבוע סביב הרכב (במערכת המקומית של הקבוצה),
       // כי מטריצות המופעים זזות כל פריים ו-computeBoundingSphere מחושב רק פעם אחת
       wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, info.r, 0), Math.hypot(info.len / 2, info.w / 2) + info.r + 0.3);
@@ -1258,6 +1258,9 @@ export default function create() {
           _m2.makeRotationX(w.left ? w.spin : -w.spin);
           _m.multiply(_m2);
           _m.setPosition(form === 'bike' ? 0 : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
+          if (v.info.tandem && !w.front) { // שני הסרנים האחוריים: הגלגל הפיזיקלי באמצע ביניהם
+            _m.elements[14] -= v.info.tandem / 2; vis.wheels.setMatrixAt(j++, _m); _m.elements[14] += v.info.tandem;
+          }
           vis.wheels.setMatrixAt(j++, _m);
         }
         vis.wheels.instanceMatrix.needsUpdate = true;
