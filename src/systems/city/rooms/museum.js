@@ -79,7 +79,7 @@ function out(R, list) {
   const P = R.panel, found = list.some((e) => e.type === 'stamp'), rest = [];
   for (const e of list) {
     if (e.type === 'sound') { const s = SFX[e.id]; if (s) R.sfx(s[0], { volume: s[1] }); }
-    else if (e.type === 'stamp') { R.sfx('level', { volume: 0.7 }); cardPop((g, w, h) => Art.researcherCard(g, w, h, { stamps: R.museum.stamps })); burst(R, e.id); R.redraw('card'); R.redraw('cert'); if (P) P.msg('גילית! ' + EXHIBITS[e.id].found, false, 14); }
+    else if (e.type === 'stamp') { R.sfx('level', { volume: 0.7 }); R.after(1.7, () => cardPop((g, w, h) => Art.researcherCard(g, w, h, { stamps: R.museum.stamps }))); burst(R, e.id); R.redraw('card'); R.redraw('cert'); if (P) P.msg('גילית! ' + EXHIBITS[e.id].found, false, 14); }
     else if (e.type === 'view') R.after(1.6, () => sheet(R, { title: CARD.certificate, w: 960, h: 720, draw: (g, w, h) => Art.certificate(g, w, h, { prize: true }) }));
     else if (e.type === 'say' && P) { if (!found) P.msg(e.text, true, 6); else if (e.text === CARD.ready) rest.push(e); }
     else rest.push(e);

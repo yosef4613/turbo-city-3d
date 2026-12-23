@@ -37,7 +37,7 @@ export function hall(K) {
   K.put([0, 0, 0], 0, 0, 0, (g) => { walls(g); dome(g); floor(g); porch(g); rings(g); });
   // התנגשות: 48 קטעים לאורך התוף (חוץ מהדלת), וצדי המבואה
   const n = 48, w = (TAU * (R0 + 0.3)) / n / 2 + 0.05;
-  for (let i = 0; i < n; i++) { const deg = ((i + 0.5) * 360) / n, a = rad(deg); if (deg < 8 || deg > 352) continue; const p = P2(deg, R0 + 0.32); K.solid(p.x, p.z, w * 2, 0.6, -a, 7, { noShadow: true }); }
+  for (let i = 0; i < n; i++) { const deg = ((i + 0.5) * 360) / n, a = rad(deg); if (deg < 8 || deg > 352) continue; const p = P2(deg, R0 + 0.2); K.solid(p.x, p.z, w * 2, 0.6, -a, 7, { noShadow: true }); }
   for (const s of [-1, 1]) { K.solid(s * (DOOR_X + 1.25), -1.05, 2.4, 1.7, 0, 7, { noShadow: true }); K.solid(s * (DOOR_X + 0.32), -0.6, 0.6, 1.3, 0, 7, { noShadow: true }); }
   for (let i = 0; i < 120; i++) { const deg = i * 3; if (isDoor(deg)) continue; const p = P2(deg, R0 - 0.15); K.shadow(p.x, p.z, 1.6, 0.5, -rad(deg), 0.3); }
   titles(K); podiums(K); bollards(K);
