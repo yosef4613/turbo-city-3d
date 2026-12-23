@@ -32,6 +32,6 @@ export const PLACES = [
     // מתחת לחופה הקיימת (skytower/expo.js), במרכז הרחבה
     id: 'stadium', room: 'expo', poi: 'stadium', name: 'היכל התערוכות', at: [3239.6, 3385], out: [1, 0], w: 6.4, h: 4.2, depth: 1.8, jamb: 0.7, head: 1.6,
     style: { side: 7.5, colors: { inside: '#E6EEF3', glow: '#F3F8FF', step: '#BFB6A6', jamb: '#0B1E2D', trim: '#31424F', canopy: '#0B1E2D', accent: '#F5B700', glass: '#BFD3E0', leaf: '#22333F', leaf2: '#22333F', handle: '#F5B700' } },
-    sign: { text: 'הכניסה לתערוכה', sub: 'רכבים · מנועים · דוכנים', w: 7.4, h: 1.4, y: 4.28, out: 1.82, bg: '#0B1E2D', fg: '#FFE6A6', fg2: '#CFE3EE', line: '#62C8F4' },
+    sign: { text: 'היכל התערוכות', sub: 'הכניסה · רכבים, מנועים ודוכנים', w: 10.4, h: 1.97, y: 4.28, out: 1.86, bg: '#0B1E2D', fg: '#FFE6A6', fg2: '#CFE3EE', line: '#62C8F4' },
   },
 ];

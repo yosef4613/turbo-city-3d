@@ -199,7 +199,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     }
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX, maxX, minZ, maxZ, h: top + 1 - gMin, id: b.id, y0: yb, y1: top + 1 }, ring);
+    env.addCollider({ minX, maxX, minZ, maxZ, h: top + 1 - gMin, id: b.id, y0: yb, y1: top + 1, exact: true }, ring); // exact — קיר מדויק להולך הרגל: יש כאן חנויות
   }
   safe('souk', () => { for (const b of blds.values()) if (b.style === 'souk') soukBuilding(b); });
 

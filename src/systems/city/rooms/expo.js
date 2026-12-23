@@ -17,8 +17,8 @@ import { mkInfo } from '../../vehicles/specs.js';
 import { toStoreys, furnisher, placeOf, pt, at, M, art, flatArt, sheet, sheetStep, effects } from './civic_build.js';
 
 const C = D.PAL;
-const WALL = m('plaster', '#6f8499'), LOW = m('plaster', '#3f556e'), TRIM = m('metal', '#c79a3e', { gloss: 0.7 }), BASE = m('flat', '#22303f');
-const FLOOR = m('epoxy', '#4a5563', { gloss: 0.62, scale: 5 }), CEIL = m('plaster', '#5a6d80');
+const WALL = m('plaster', '#c3ced8'), LOW = m('plaster', '#5f7f9f'), TRIM = m('metal', '#c79a3e', { gloss: 0.7 }), BASE = m('flat', '#33475c');
+const FLOOR = m('epoxy', '#8d98a3', { gloss: 0.62, scale: 5 }), CEIL = m('plaster', '#b4c0cb');
 const TRUSS = m('metal', '#e3e7ea', { gloss: 0.5 }), TRUSSY = m('flat', '#f2b92c', { gloss: 0.3 }), NAVY = m('plaster', '#1d3148'), NAVY2 = m('plaster', '#2a4361');
 const WHITE = m('flat', '#d4d3cc', { gloss: 0.45 }), PADTOP = m('flat', '#c3c7ca', { gloss: 0.7 }), STEELD = m('metal', '#59636d', { gloss: 0.5 }), STEEL = M.steel, CHROME = M.chrome, DARK = M.dark;
 const GLOW_SKY = m('flat', '#7fd4ff', { glow: 1 }), GLOW_WARM = m('flat', '#ffe7b8', { glow: 1 }), GLOW_GOLD = m('flat', '#ffc94d', { glow: 0.9 }), GLOW_RED = m('flat', '#ff5a48', { glow: 0.9 });
@@ -252,7 +252,7 @@ const LAMPS = [
   ...[15, 24.6, 33.4, 41].map((z) => lamp(32.4, z, { power: 0.95, range: 4.6 })),
   lamp(-12, 51, { power: 0.8, range: 5 }), lamp(0, 53, { power: 1, range: 6 }), lamp(12, 51, { power: 0.8, range: 5 }), lamp(20, 53, { power: 0.8, range: 4 }),
 ];
-const STYLE = { hall: { style: 'lobby', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 3.2, rail: TRIM, base: BASE, ceil: CEIL, light: 1.05, lamps: LAMPS, windows: [{ side: 'w', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'w', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'w', a: 43, b: 53, y0: 7, y1: 10.2 }, { side: 'e', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'e', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'e', a: 43, b: 53, y0: 7, y1: 10.2 }] } };
+const STYLE = { hall: { style: 'lobby', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 3.2, rail: TRIM, base: BASE, ceil: CEIL, light: 1.4, lamps: LAMPS, windows: [{ side: 'w', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'w', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'w', a: 43, b: 53, y0: 7, y1: 10.2 }, { side: 'e', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'e', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'e', a: 43, b: 53, y0: 7, y1: 10.2 }] } };
 
 /* ===================== חלקים נעים: ארבע רשתות מופעים בחומר של החדר ===================== */
 function unit(draw) { const g = new RoomGeo(600); g.room('*'); g.at(0, 0, 0, 0); draw(g); return g.build().geo; }

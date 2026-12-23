@@ -145,3 +145,6 @@ export function fuelKeepOut(world) {
     return b.poly.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1, k = (d + 5.5) / d; return [cx + (x - cx) * k, cz + (z - cz) * k]; });
   });
 }
+
+// (r4-gfx-inside1) הריצוף שלפני חנות הצעצועים בעיר העתיקה: גבעולי דשא צמחו מתוך האבן
+export const shopKeepOut = () => [rect(1581, 1449, 1599, 1467)];
