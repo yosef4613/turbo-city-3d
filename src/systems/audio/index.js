@@ -24,7 +24,7 @@ import { createSfx } from './lib/mixer.js';
 import { ONE, LOOP, warmNoise } from './lib/sfxlib.js';
 import { registerMore } from './sfx_more.js';
 import { createRadio } from './radio.js';
-import { createComposer } from './lib/composer.js';
+import { createRenderer } from './lib/render.js';
 import { createVoices, readTime } from './voices.js';
 import { createCars } from './cars.js';
 import { createAmbience } from './ambience.js';
@@ -37,6 +37,7 @@ import { createFlash } from './flash.js';
 import { createStream } from './stream.js';
 import { createKolTurbo } from './kolturbo.js';
 import { createYtTalks } from './talks.js';
+import { createHealth } from './health.js';
 
 const ALIAS = { klasi: 'classic' };
 const VOL_KEYS = { volumeMaster: 'master', volumeMusic: 'music', volumeSfx: 'sfx', volumeVoice: 'voice' };
@@ -48,6 +49,7 @@ const FB_COMPOSERS = [{ id: 'kol_turbo', name: 'קול טורבו' }, { id: 'cla
 
 export default function create() {
   let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null, flash = null;
+  let health = null, renderer = null;                               // בריאות השמע (health.js) והרינדור מראש (lib/render.js)
   let radioHold = 0, prevStation = 'kol_turbo', choirAcc = 0, booted = false, speakOn = false, flashOn = false, flashData = null, editions = [];
   const yts = new Map();                                            // תחנות יוטיוב: id → מודול (choir.js); רק אחד on בכל רגע
   let ytMemo = null;                                                // שירים חסומים / שהתנגנו במחשב הזה (משותף לכל תחנות היוטיוב)
@@ -113,13 +115,14 @@ export default function create() {
 
   /* ---------- הקשר השמע ---------- */
   function unlock() {
-    if (A) { if (A.ac.state === 'suspended' && !document.hidden) A.ac.resume().catch(() => {}); return; }
+    if (A) { if (health) health.wake(); return; }
     if (unlockTried) return;
     unlockTried = true;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     let ac;
-    try { ac = new AC({ latencyHint: 'interactive' }); } catch (e) { warn(e); return; }
+    health = createHealth({ store: ctx.storage, warn, emit: (t, p) => ctx.emit(t, p), apply: applyLoad });
+    try { ac = new AC({ latencyHint: health.hint() }); } catch (e) { warn(e); return; }
     const lim = ac.createDynamicsCompressor();
     lim.threshold.value = -4; lim.knee.value = 6; lim.ratio.value = 10; lim.attack.value = 0.003; lim.release.value = 0.18;
     const ana = ac.createAnalyser(); ana.fftSize = 2048; lim.connect(ana); ana.connect(ac.destination);
@@ -129,6 +132,8 @@ export default function create() {
     const duckG = ac.createGain(), radioOut = ac.createGain(), pauseG = ac.createGain();
     radioOut.connect(duckG); duckG.connect(pauseG); pauseG.connect(bus.bus.music);
     A = { ac, bus, S, ana, taps: { music: tap(bus.bus.music), voice: tap(bus.bus.voice), sfx: tap(bus.bus.sfx), radio: tap(pauseG) }, duckG, pauseG, radioOut, buf: new Float32Array(2048) };
+    health.attach(ac);
+    renderer = createRenderer({ onError: warn });
     applyVolumes();
     cars = createCars(S);
     amb = createAmbience(S);
@@ -136,7 +141,7 @@ export default function create() {
     S.hook(() => { const env = envBox.env; if (env) { cars.tick(env); amb.tick(env); planes.tick(env); } });
     S.hook(() => { for (const [h, L] of loops) S.loop('api:' + h, L.name, L.p, L.o); });
     radio = createRadio({
-      ac, out: radioOut, emit: (t, p) => ctx.emit(t, p && p.station ? { ...p, station: visOf(p.station) } : p), onError: warn,
+      ac, renderer, wantWarm: () => station !== 'off' && !(station === 'kol_turbo' && kt && kt.owns()) && !demoMode, out: radioOut, emit: (t, p) => ctx.emit(t, p && p.station ? { ...p, station: visOf(p.station) } : p), onError: warn,
       store: { get: () => ctx.storage.get('audioRadio'), set: (v) => ctx.storage.set('audioRadio', v) },
       stations: composerList, night: () => { const t = ctx.clock.tod; return t < 5.5 || t > 21; },
       onSongStart,
@@ -156,6 +161,9 @@ export default function create() {
     // רצף הבדיקה מתחיל אחרי החימום — כמו במשחק, שבו הלחיצה הראשונה (והחימום) קורים בתפריט / בסרט, הרבה לפני הנסיעה
     if (demoMode) warmed.then(() => { if (A) demo.start(); });
   }
+  /* הירידה החיננית (health.js): רמה 0 — הכול; 1 — פחות קולות ומנועים; 2 — רק הקרובים; 3 — המנוע שלי, הדיבור, המוזיקה והממשק */
+  const LOAD = [[20, 6], [14, 4], [10, 2], [7, 1]];
+  function applyLoad(level) { if (!A) return; const [v, e] = LOAD[level]; A.S.setMax(v); if (cars) cars.setMax(e); }
   function applyVolumes() {
     for (const c of ytAll()) c.applyVolume();
     if (stream) stream.applyVolume();
@@ -186,6 +194,7 @@ export default function create() {
   let pumpN = 0;
   function pump() {
     if (!A) return;
+    health.tick();
     voices.tick();
     if (pumpN++ % 2 === 0) { radio.tick(); shows.tick(); }
     if (!progressRead && pumpN > 30) {   // המשחק נטען משמירה: הפרקים שכבר נגמרו — בלי מהדורה
@@ -547,14 +556,12 @@ export default function create() {
     },
     stop(handle) { loops.delete(handle); },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
-     *  מתנגנת חיה בערוץ המוזיקה; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
+     *  מתנגנת בערוץ המוזיקה, בקטעים מוכנים; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {
       if (!A || A.ac.state !== 'running' || !o.spec) return null;
       api.stopMusic(key);
       const g = A.ac.createGain(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
-      const comp = createComposer(A.ac, { dest: g, vol: 0.85 });
-      if (!comp.ensure()) { try { g.disconnect(); } catch (e) { /* */ } return null; }
-      const player = comp.playNow(o.spec, { len: o.spec.len });
+      const player = renderer.playSpec(A.ac, g, o.spec, o.spec.len || 60);   // קטעים מוכנים מראש — לא סינתזה חיה על תהליכון השמע (r4)
       placed.set(key, { g, player });
       return key;
     },
@@ -755,7 +762,7 @@ export default function create() {
       if (!ctx.test || ctx.params.has('kt')) initKt(showsD, ktSongs, recorded);
       const u = () => unlock();
       for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
-      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); };
+      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else health.wake(); };
       document.addEventListener('visibilitychange', vis, true); domL.push([document, 'visibilitychange', vis]);
       if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, get shows() { return shows; }, get planes() { return planes; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
       perf.t0 = performance.now();
@@ -809,7 +816,8 @@ export default function create() {
       const mx = A.S.state();
       out.mixer = { voices: mx.voices, loops: mx.loops, peak: mx.peak, dropped: mx.dropped, errs: mx.errs };
       out.level = levels();
-      out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
+      out.health = health.state();
+      out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, lateMs: s.lateMs, gaps: s.gaps, gapMs: s.gapMs, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
       out.engines = cars.stats();
       out.amb = amb.state();
       out.planes = planes.stats();
