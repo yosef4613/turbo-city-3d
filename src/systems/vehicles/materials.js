@@ -91,13 +91,15 @@ vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
 		float dn = abs( R.x ) + abs( R.z ) + 1e-3;
 		float u = ( R.x / dn + ( R.z < 0.0 ? 2.0 : 0.0 ) + 1.0 ) * ( R.z < 0.0 ? - 7.0 : 7.0 );
 		float id = floor( u ), fu = u - id;
-		float hA = tcH12( vec2( id, 3.71 ) ), hB = tcH12( vec2( id, 9.13 ) );
-		float top = 0.05 + 0.34 * hA * hA + 0.05 * step( 0.5, fract( fu * 2.0 + hB ) );
-		float wl = w + 0.012;
+		// הגבהים עוברים ברכות מגוש לגוש (בלי מדרגות — על מכסה המנוע והגג ההחזרה נמתחת ורואים כל פינה)
+		float tt = smoothstep( 0.2, 0.8, fu );
+		float hA = mix( tcH12( vec2( id, 3.71 ) ), tcH12( vec2( id + 1.0, 3.71 ) ), tt ), hB = mix( tcH12( vec2( id, 9.13 ) ), tcH12( vec2( id + 1.0, 9.13 ) ), tt );
+		float top = 0.04 + 0.3 * hA * hA;
+		float wl = w + 0.035;
 		float m = smoothstep( - wl, wl, y + 0.02 ) * ( 1.0 - smoothstep( top - wl, top + wl, y ) );
 		vec3 fc = mix( vec3( 0.34, 0.31, 0.27 ), vec3( 0.62, 0.59, 0.54 ), hB ) * ( sky * 0.5 + gnd * 0.7 );
 		fc = mix( fc, fc * 0.35 + vec3( 1.0, 0.72, 0.42 ) * ( 0.1 + 0.16 * hB ), nf );
-		col = mix( col, fc, m * 0.85 );
+		col = mix( col, fc, m * 0.6 );
 	}
 	#endif
 	#if TC_VQ >= 1
@@ -652,7 +654,7 @@ const DETAIL_ENV = /* glsl */`
 		iblIrradiance += vec3( 0.1, 0.12, 0.18 ) * nf;
 		// תא הנוסעים: סגור — מעט אור סביבה ובלי מראה
 		radiance *= 1.0 - 0.88 * tcInt;
-		iblIrradiance *= 1.0 - 0.62 * tcInt;
+		iblIrradiance *= 1.0 - 0.45 * tcInt;
 	}
 	#endif
 `;
