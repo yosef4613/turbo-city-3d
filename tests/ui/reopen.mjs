@@ -291,7 +291,7 @@ try {
   });
   ok('B14: אין "null" בכרזה ("נתפסת" בלי קנס, "משימה חדשה") ובכרטיס התחנה', !/null/.test(b14.a + b14.b + b14.c), JSON.stringify(b14));
 
-  // ===== המוסך: כשעוצרים לידו שום דבר לא נפתח לבד (13.12) — F פותח, F שוב סוגר; סגירה ופתיחה ב-P — שוב המוסך; Backspace → הבית =====
+  // ===== המוסך: כשעוצרים לידו שום דבר לא נפתח לבד (13.12) — F פותח, F שוב סוגר; P — תמיד הטלפון; Backspace → הבית =====
   const g = await ev(() => {
     const T = window.__TC3D;
     const gp = T.api('world').poi('garage_turbo');
@@ -318,10 +318,16 @@ try {
   ok('מסך המוסך → תצוגת שדרוג', s.dmode === 'preview' && !!s.pv, brief(s));
   await key('KeyP');
   s = await S();
-  ok('P בתצוגה — נסגר, התצוגה בוטלה, הטלפון בצורתו', s.open === null && !s.pv && s.dmode === '', brief(s));
+  ok('P בתצוגה — עוברים למסך הבית של הטלפון, התצוגה בוטלה, הטלפון בצורתו', s.app === 'home' && !s.pv && s.dmode === '', brief(s));
+  await key('KeyP');
+  ok('P שוב — נסגר', (await S()).open === null);
   await key('KeyP');
   s = await S();
-  ok('P ליד המוסך — המוסך (רשימה, לא התצוגה הישנה), עם מיקוד', s.app === 'garage' && s.dmode === 'garage' && !s.pv && !!s.focus, brief(s));
+  ok('P ליד המוסך — הטלפון (מסך הבית), לא המוסך (הבעלים, 23.12)', s.app === 'home' && s.dmode === '' && s.home, brief(s));
+  await key('KeyP');
+  await key('KeyF', 2);
+  s = await S();
+  ok('F ליד המוסך — המוסך (רשימה, לא התצוגה הישנה), עם מיקוד', s.app === 'garage' && s.dmode === 'garage' && !s.pv && !!s.focus, brief(s));
   await shot('04_garage_reopen');
   await key('Backspace', 1);
   s = await S();
