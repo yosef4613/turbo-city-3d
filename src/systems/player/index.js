@@ -257,6 +257,7 @@ export default function createPlayer() {
     return DRIVE_MODES[camIdx];
   }
 
+  const isAir = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'air'; }; // r5-fly (vehicles/air)
   const isBoat = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'boat'; };
   // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
   const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel() || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
@@ -321,6 +322,8 @@ export default function createPlayer() {
     const v = id && V().get(id);
     if (!v) return false;
     if (state === 'drive' && vid === id) return true;
+    const air = isAir(v);
+    if (air && !instant) { const r = V().air.canEnter(id); if (!r.ok) { if (r.why) ctx.api('ui').toast(r.why, { kind: 'warn', ms: 3200 }); return false; } }
     foot.pace = 1;
     if (state === 'drive' || state === 'enter') return false;
     const fromExit = state === 'exit';
@@ -333,7 +336,7 @@ export default function createPlayer() {
     pendingExit = false;
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
     // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || !doorFree(v, geo)) {
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || air || isBoat(v) || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -355,6 +358,30 @@ export default function createPlayer() {
       approachT = 0; approachStall = 0;
     }
     ctx.emit('player:enter-vehicle', { vid: id, type: v.type });
+    if (air) ctx.emit('air:enter', { vid: id, type: v.type });
+    return true;
+  }
+  // r5-fly: יורדים מכלי טיס — רק על הקרקע. במנחת גבוה (גג בית החולים, מגדל הרקיע, המלון) יוצאים אל המרפסת שלו (city/rooms/highdeck.js)
+  let airToastT = -9;
+  function exitAir(v) {
+    const Va = V(), old = vid, r = Va.air.canExit(old);
+    if (!r.ok) {
+      pendingExit = false;
+      if (simT - airToastT > 1.5) { airToastT = simT; ctx.api('ui').toast(r.why, { kind: 'warn', ms: 2600 }); }
+      ctx.emit('player:exit-blocked', { vid: old, reason: 'air' });
+      return false;
+    }
+    const s = Va.air.exitSpot(old), C = ctx.api('city');
+    if (!geo) geo = seatGeometry(Va, old);
+    const w = s.deck ? s : standable(v, s.x, s.z) ? s : standable(v, s.other.x, s.other.z) ? s.other : altExit(v, geo) || s;
+    Va.setDriver(old, 'none');
+    state = 'foot'; vid = null; geo = null; approach = null; pendingExit = false;
+    foot.x = w.x; foot.z = w.z; foot.heading = headingOf(w.x - v.x, w.z - v.z); foot.y = s.deck ? s.y : ground(w.x, w.z, v.y);
+    foot.speed = 0; foot.vy = 0; foot.grounded = true; savePrev(foot);
+    cam.yaw = v.heading; cam.pitch = -0.2;
+    ctx.emit('player:exit-vehicle', { vid: old });
+    ctx.emit('air:exit', { vid: old, type: v.type, pad: s.pad });
+    if (s.deck) { const D = C.decks && C.decks(); if (D) D.open(s.deck, { at: { x: w.x, z: w.z, heading: foot.heading } }); }
     return true;
   }
 
@@ -362,6 +389,7 @@ export default function createPlayer() {
     if (!vid || (state !== 'drive' && state !== 'enter')) return false;
     const v = V().get(vid);
     const old = vid;
+    if (v && isAir(v)) return exitAir(v);
     // סירה: יורדים רק ליבשה (חוף/מזח) קרובה — לא בלב ים
     let land = null;
     if (v && isBoat(v)) {
@@ -976,7 +1004,7 @@ export default function createPlayer() {
           V().setControls(vid, k);
           steerS = damp(steerS, steer, 7, dt);
           if (use) {
-            if (Math.abs(v.speed) < 2.5) exit();
+            if (Math.abs(v.speed) < 2.5 || isAir(v)) exit();
             else pendingExit = true; // בולמים ואז יוצאים
           }
         } else if (pendingExit) {
@@ -1079,7 +1107,7 @@ export default function createPlayer() {
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
         }
         if (controlEnabled && use && st0 === 'foot') {
-          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => v.driver === 'none' || v.driver === 'ai');
+          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => (v.driver === 'none' || v.driver === 'ai') && Math.abs(v.y - foot.y) < 3.5); // לא רכב שעל הגג מעל הראש
           if (id) enter(id);
         }
       }
@@ -1120,6 +1148,7 @@ export default function createPlayer() {
         const c = _car;
         c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
         c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
+        c.air = spec && spec.kind === 'air' ? Va.air.state(vid) : null; // r5-fly: מצלמת הטיסה
         info.car = c;
       } else info.car = null;
       const fo = info.foot;

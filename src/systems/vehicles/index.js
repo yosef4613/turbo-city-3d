@@ -35,6 +35,7 @@ import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 import { createCockpit, cabinEye } from './cockpit.js';
+import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל — kind 'air' (החוזה: api.air)
 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
 // שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
@@ -212,6 +213,7 @@ export default function create() {
 
   function makeVisual(v) {
     const info = v.info;
+    if (info.kind === 'air') { air.makeVisual(v); return; }
     const near0 = info.kind === 'boat' || nearNow(v);
     const G = geomsFor(v.type, !near0);
     const grp = new THREE.Group();
@@ -273,6 +275,7 @@ export default function create() {
 
   function disposeVisual(v) {
     if (!v.vis) return;
+    if (v.info.kind === 'air') { air.disposeVisual(v); return; }
     if (v.driver === 'player') cockpit.off();
     root.remove(v.vis.grp);
     v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose(); v.vis.glassM.dispose();
@@ -307,6 +310,16 @@ export default function create() {
     damage: (v, a) => { if (!warming) damage(v, a); },
   };
   let warming = false, warmMs = 0;
+  // r5-fly: כלי הטיס — המארח נותן להם את הרשימה, הנזק והאירועים של הרכבים
+  const air = createAir({
+    get ctx() { return ctx; }, list, VL, root, spawn: (t, p, o) => spawn(t, p, o), despawn: (id) => despawn(id), wake: (v) => wake(v), damage: (v, a) => damage(v, a), repair: (id) => api.repair(id),
+    lift: (v, x, z) => roadLift(v, x, z),
+    emitHit(v, dv, x, z) {
+      if (dv < 3 || simT - (v.lastHitT || -9) < 0.25) return;
+      ctx.emit('vehicle:collision', { vid: v.id, other: 'building', impulse: Math.round(dv * 10) / 10, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 });
+      v.lastHitT = simT; v.lastHitDv = dv;
+    },
+  });
 
   function damage(v, amt) {
     if (amt <= 0 || v.destroyed) return;
@@ -342,7 +355,7 @@ export default function create() {
     syncDents(v);
   }
   function syncDents(v) {
-    if (!v.vis) return;
+    if (!v.vis || v.vis.air) return;
     const U = v.vis.paint.userData.U;
     for (let i = 0; i < MAX_DENTS; i++) {
       const d = v.dents[i];
@@ -403,12 +416,12 @@ export default function create() {
     const id = 'v' + nextId++;
     const color = colorHex(opts.color) || (info.colors.length === 1 ? info.colors[0] : colorRng.pick(info.colors));
     const v = record(id, id0, info, normDriver(opts.driver || 'none'), color, opts.livery || null, opts.plate || null, Number(pose.heading) || 0);
-    v.ph = derive(info, v.upg);
+    const isAir = info.kind === 'air';
+    v.ph = isAir ? air.derive(info) : derive(info, v.upg);
     let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
     if (tg && v.driver === 'player' && !tg.inside(ps.x, ps.z)) ps = { ...tg.spots.player };
     if (v.driver === 'none') { v.controls.handbrake = 1; v.controls.brake = 1; }
-    groundFor(ps.x, ps.z);
-    initDyn(v, ps, ground);
+    if (isAir) { v.A = null; air.init(v, { ...ps, y: pose.y, alt: pose.alt }); } else { groundFor(ps.x, ps.z); initDyn(v, ps, ground); }
     v.heading = ps.heading;
     makeVisual(v);
     list.set(id, v);
@@ -514,6 +527,7 @@ export default function create() {
       if (!v || !pose) return;
       const ps = { x: Number(pose.x), z: Number(pose.z), heading: pose.heading != null ? Number(pose.heading) : v.heading };
       if (!Number.isFinite(ps.x) || !Number.isFinite(ps.z)) return;
+      if (v.info.kind === 'air') { air.place(v, { ...ps, y: pose.y, alt: pose.alt }); wake(v); if (v.vis) applyFrame(v, 1); return; }
       groundFor(ps.x, ps.z);
       place(v, ps, ground);
       v.heading = ps.heading; v.speed = 0; v.air = false; v.airGap = 0; v.flipT = 0;
@@ -586,6 +600,7 @@ export default function create() {
     respawnNear(id, at) {
       const v = list.get(id);
       if (!v) return null;
+      if (v.info.kind === 'air') return air.api.recover(id);
       const o = at && Number.isFinite(Number(at.x)) ? { x: Number(at.x), z: Number(at.z) } : originOf(v, new THREE.Vector3());
       const C = ctx.api('city');
       let pose = v.ph.boat ? waterSpot(v, o.x, o.z) : null; // סירה — למים, לא לכביש
@@ -612,7 +627,7 @@ export default function create() {
     },
     setUpgrades(id, u = {}) {
       const v = list.get(id);
-      if (!v) return;
+      if (!v || v.info.kind === 'air') return;
       for (const k of ['engine', 'brakes', 'grip', 'nitro']) if (u[k] != null) v.upg[k] = Math.max(0, Math.min(3, Math.round(u[k])));
       const old = v.ph;
       v.ph = derive(v.info, v.upg);
@@ -673,6 +688,7 @@ export default function create() {
       if (!v) return null;
       const info = v.info, L = info.len;
       const sx = which === 'passenger' ? 1 : -1;
+      if (info.kind === 'air') { const S = air.seat(v.type), k = which === 'passenger' ? -1 : 1; return { x: S.seat.x * k, y: S.seat.y, z: S.seat.z, eye: { x: S.eye.x * k, y: S.eye.y, z: S.eye.z } }; }
       if (info.form) {
         // דו־גלגלי / טרקטורון: על האוכף (השורש של יוסף בישיבה — 0.42 מ' מתחת לירכיים), בלי צד
         const lk = lookOf(v.type), s = lk ? lk.seat : [0, info.d.gc + 0.7, 0];
@@ -692,6 +708,7 @@ export default function create() {
     cabinEye(id) {
       const v = list.get(id);
       if (!v) return null;
+      if (v.info.kind === 'air') return { ...air.seat(v.type).eye };
       if (!v._cabEye || v._cabEyeT !== v.type) { v._cabEye = cabinEye(v.info, api.seat(id, 'driver').eye, v.info.kind === 'boat' || v.info.form ? null : geomsFor(v.type, false).detail); v._cabEyeT = v.type; }
       return v._cabEye;
     },
@@ -709,7 +726,7 @@ export default function create() {
         if (info.form === 'bike' && info.seats >= 2) out.push({ id: 'pillion', x: 0, y: d.y + 0.06, z: d.z + 0.42, door: null });
         return out;
       }
-      if (info.kind === 'boat') { const p = api.seat(id, 'passenger'); return [S0('driver', d, null), S0('front', p, null)]; }
+      if (info.kind === 'boat' || info.kind === 'air') { const p = api.seat(id, 'passenger'); return [S0('driver', d, null), S0('front', p, null)]; }
       const out = [S0('driver', d, 'left')];
       if (info.seats >= 2) out.push(S0('front', api.seat(id, 'passenger'), 'right'));
       if (info.kind === 'car' && info.seats >= 4 && !info.ds.feat.includes('vanBox') && info.h < 2.2) {
@@ -722,6 +739,8 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
+    airState: () => { const id = air.api.current(); return id ? air.api.state(id) : null; },
+    air: air.api, // כלי הטיס (air/index.js — החוזה המלא בראש הקובץ)
     perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).
     // sea — כמה הים בולם סירות: 0 רגיל · 0.6 ים גבוה (~30 קמ"ש) · 2.5 גל שנשבר על הסירה. משימה שמשנה — מחזירה ל-0
@@ -935,6 +954,7 @@ export default function create() {
     { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;
       waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.swell = waveR || waveX ? swellFn : null; }
     chooseTiers();
+    air.update(dt);
     // 1) צעד לכל רכב פעיל
     const halfR2 = LOW.halfR * LOW.halfR;
     // r6-cpu (בקשת המתאם, clock.catchUp של r6-flow): בצעד "השלמה" (עוד צעד באותו פריים — מחשב איטי) רכב פשוט רחוק
@@ -947,6 +967,7 @@ export default function create() {
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
       v._coast = false; v._rest = false;
       if (v.sleep || v.tier === 'towed') continue;
+      if (v.info.kind === 'air') { air.stepOne(v, dt); if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.p.z - v.p.z === 0)) { v.p.copy(v.prevP); v.vel.set(0, 0, 0); } continue; }
       if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
         v._skipDt += dt;
         v._coast = true;
@@ -972,7 +993,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed' || v._coast || v._rest) continue;
+      if (v.sleep || v.tier === 'towed' || v._coast || v._rest || v.info.kind === 'air') continue;
       collideStatic(v, statics, E, staticExtra(v));
       if (v.driver === 'player') hitTrains(v);
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
@@ -987,7 +1008,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.tier === 'towed') continue;
+      if (v.tier === 'towed' || (v.info.kind === 'air' && (v.driver !== 'none' || !v.A.ground))) continue; // כלי טיס בטיסה — לא פוגע ברכבים; חונה — מכשול רגיל
       const idx = vArr.length;
       vArr.push(v);
       const c = gCell(gI(v.p.x), gI(v.p.z));
@@ -1001,7 +1022,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.tier === 'towed' || v.info.kind === 'air') continue;
       const ci = gI(v.p.x), cj = gI(v.p.z);
       const seen = v._seen;
       const i0 = ci > 0 ? ci - 1 : 0, i1 = ci < G_N - 1 ? ci + 1 : G_N - 1, j0 = cj > 0 ? cj - 1 : 0, j1 = cj < G_N - 1 ? cj + 1 : G_N - 1;
@@ -1133,7 +1154,7 @@ export default function create() {
   const ROAD_LIFT = 0.1;
   let liftK = 0.1;
   function roadLift(v, x, z) {
-    if (v.info.kind === 'boat' || testMode) return 0;
+    if (v.info.kind === 'boat' || testMode || (v.info.kind === 'air' && v.A.floorKind !== 'ground' && v.A.floorKind !== 'deck')) return 0;
     const dx = x - v._upX, dz = z - v._upZ, m = v._d2 > 6400 ? 36 : 2.25;
     if (v._upT < 0 || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
       const first = v._upT < 0;
@@ -1179,12 +1200,14 @@ export default function create() {
     const eI = 0.12 + 0.95 * day;
     sharedEnvIntensity(eI);
     if (tg) tg.setNight(night);
+    air.frame(dtR);
     let spotV = null, spotD = Infinity, inCab = null;
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
       const vis = v.vis;
       if (!vis) continue;
+      if (v.info.kind === 'air') { if (cam) air.frameOne(v, v.sleep ? 1 : alpha, dtR, cam, night); if (vis.grp.visible && (v.damage > 0.6 || v.destroyed)) emitFx(v, dtR); continue; }
       applyFrame(v, v.sleep ? 1 : alpha);
       const d = vis.grp.position.distanceTo(_cam);
       vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';

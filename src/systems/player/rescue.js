@@ -434,6 +434,7 @@ export function createRescue({ exitNow }) {
       const v = V.getInto ? V.getInto(vid, _v) : V.get(vid);
       const tm = V.telemetryInto ? V.telemetryInto(vid, _t) : V.telemetry(vid);
       if (!v || !tm) return;
+      if (tm.kind === 'air') { setHint(null); stuckT = 0; buildT = 0; wetT = 0; return; } // כלי טיס: vehicles/air דואג לעצמו (התרסקות, מים, בניין)
       boat = tm.kind === 'boat';
       // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),
       // ולפי המקום: מים עמוקים (‎>0.9 מ') מתחת לרכב ולא על גשר (y נמוך) — או שהרכב שקע (inWater, y<-0.3)

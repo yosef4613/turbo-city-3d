@@ -670,6 +670,8 @@ export function createHouse8(env) {
     walker.place(a.x, a.z, a.f, walker.st.yaw);
       return { f: a.f, label: a.label };
     },
+    // r5-fly: מקום המנחת בלי לגעת במסוק החונה — {x, z, y, r} או null
+    padInfo() { const P = layout && layout.pad; if (!P || !built) return null; const w = toW(P.x, P.z); return { x: w.x, z: w.z, r: P.r, y: Y0 + (built.padTop || 0) }; },
     // המנחת (רמות 7–8): לפנות / להחזיר את המסוק החונה — למשימה שמנחיתה עליו מסוק. מחזיר {x, y, z, r} בעולם, או null אם אין מנחת
     padClear(on = true) {
       padFree = !!on; if (heliMesh) heliMesh.visible = !padFree;
