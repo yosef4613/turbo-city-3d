@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // בדיקת הבית של יוסף (home): בונה, מגיש את dist, פותח ?test ובודק דרך __TC3D:
 // הבית עולה (סטטוס ok, POI ‏player_home, חוזה), רמות פירוט (רחוק ≤ 5 אלף משולשים ורשת אחת; קרוב עד ~150 מ'),
-// כניסה ב-E ליד הדלת → הפנים נבנה, מצלמה פנימית, שליטת השחקן כבויה; הליכה: קיר חוסם, מדרגות לקומת הקרקע;
-// שינה במיטה → 07:00 ושמירה; יציאה → הפנים משוחרר והשחקן בדלת; גיבוי (?fallback=home, ?failrun=home); אין שגיאות.
+// כניסה בהליכה דרך הדלת (F ו-E לא עושים כלום) → הפנים נבנה, מצלמה פנימית, שליטת השחקן כבויה; הליכה: קיר חוסם, מדרגות לקומת הקרקע;
+// שינה במיטה → 07:00 ושמירה; יציאה בהליכה → הפנים משוחרר והשחקן בדלת; גיבוי (?fallback=home, ?failrun=home); אין שגיאות.
 // --shots: צילומים לתיקייה מחוץ למאגר (TC3D_SHOTS או <tmp>/tc3d_shots/home) — מבחוץ ביום, בשעת זהב ובלילה, ומבפנים.
 // שימוש: node tests/home/home.mjs [--no-build] [--shots]
 import fs from 'node:fs';
@@ -71,16 +71,35 @@ try {
   ok('מעבר רמות פירוט (קרוב/רחוק)', lodNear === 'near' && lodFar === 'far', `${lodNear}/${lodFar}`);
   await page.evaluate(() => window.__TC3D.api('render').setCameraOverride(null));
 
-  // כניסה: השחקן ליד הדלת, F (תפריט המקום — כמו במשחק הקודם)
-  const enter = await page.evaluate(() => {
-    const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
-    T.api('player').teleport(d.x, d.z, d.heading); T.step(15);
-    const near = H.neighbor.nearDoor();
-    T.input.tap('action'); T.step(5);
-    return { near, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.neighbor.stats(), ev: T.events(30).map((e) => e.type) };
+  // כניסה: השחקן ליד הדלת — F ו-E לא עושים כלום; נכנסים בהליכה דרך הדלת (core/walkdoor.js)
+  await page.evaluate(() => {
+    const T = window.__TC3D, nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    const W = (window.__W = { nap });
+    W.walkUntil = async (done) => {
+      T.input.hold('up');
+      for (let i = 0; i < 80 && !done(); i++) { T.step(4); await nap(16); }
+      T.input.release('up'); T.step(4);
+      return done();
+    };
+    W.keys = async () => {
+      const H = T.api('home'), was = H.inside(), out = {};
+      for (const k of ['action', 'use']) { T.input.tap(k); T.step(12); await nap(120); out[k] = H.inside() === was; try { T.api('ui').closePhone(); } catch { /* */ } }
+      return out;
+    };
   });
-  ok('ליד הדלת → הנחיה', enter.near);
-  ok('F נכנס הביתה', enter.inside && enter.ev.includes('home:entered'));
+  const enter = await page.evaluate(async () => {
+    const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
+    const h = d.heading + Math.PI; // פנימה; עומדים 0.8 מ' לפני נקודת הדלת, כדי שתהיה חצייה
+    T.api('player').teleport(d.x - Math.sin(h) * 0.8, d.z + Math.cos(h) * 0.8, h); T.step(15);
+    const near = H.neighbor.nearDoor();
+    const pr = JSON.stringify(T.state().ui.prompt || '');
+    const keys = await window.__W.keys();
+    const stillOut = !H.inside() && T.api('player').mode() === 'foot';
+    await window.__W.walkUntil(() => H.inside());
+    return { near, pr, keys, stillOut, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.neighbor.stats(), ev: T.events(30).map((e) => e.type) };
+  });
+  ok('ליד הדלת: בלי כפתור כניסה, F ו-E לא עושים כלום', enter.near && !/לבקר|להיכנס/.test(enter.pr) && enter.keys.action && enter.keys.use && enter.stillOut, JSON.stringify({ pr: enter.pr, ...enter.keys }));
+  ok('הולכים דרך הדלת — נכנסים', enter.inside && enter.ev.includes('home:entered'));
   ok('הפנים נבנה (≤ 80 אלף משולשים)', enter.stats.interior > 5000 && enter.stats.interior <= 80000, `interior=${enter.stats.interior}`);
   ok('שליטת השחקן כבויה בפנים', enter.ctrl === false);
 
@@ -141,14 +160,19 @@ try {
     }
   }
 
-  // יציאה
-  const ex = await page.evaluate(() => {
+  // יציאה: ליד הדלת מבפנים F ו-E לא מוציאים; יוצאים בהליכה
+  const ex = await page.evaluate(async () => {
     const T = window.__TC3D, H = T.api('home');
-    const r = H.exit(); T.step(3);
+    H.walkTo(-5.6, 0.89, -Math.PI / 2, 'basement'); T.step(4); // מעל 1.5 מ' מהסף — הדלת דרוכה (walkdoor REARM_R)
+    const pr = JSON.stringify(T.state().ui.prompt || '');
+    const keys = await window.__W.keys();
+    const stillIn = H.inside();
+    const r = await window.__W.walkUntil(() => !H.inside()); T.step(3);
     const p = T.api('player').position(), d = H.neighbor.info().door;
-    return { r, inside: H.inside(), stats: H.neighbor.stats(), ctrl: T.api('player').controlEnabled(), dist: Math.hypot(p.x - d.x, p.z - d.z) };
+    return { pr, keys, stillIn, r, inside: H.inside(), stats: H.neighbor.stats(), ctrl: T.api('player').controlEnabled(), dist: Math.hypot(p.x - d.x, p.z - d.z) };
   });
-  ok('יציאה: הפנים משוחרר, השחקן בדלת עם שליטה', ex.r && !ex.inside && ex.stats.interior === 0 && ex.ctrl && ex.dist < 1.5, JSON.stringify(ex));
+  ok('ליד הדלת מבפנים: בלי כפתור יציאה, F ו-E לא מוציאים', !/לצאת/.test(ex.pr) && ex.keys.action && ex.keys.use && ex.stillIn, JSON.stringify({ pr: ex.pr, ...ex.keys }));
+  ok('יציאה בהליכה: הפנים משוחרר, השחקן בדלת עם שליטה', ex.r && !ex.inside && ex.stats.interior === 0 && ex.ctrl && ex.dist < 1.5, JSON.stringify(ex));
 
   if (argv.includes('--shots')) {
     for (const [name, tod, e, l] of [['ext_day', 11, [-28, 4, 4], [-8, 1.5, 0]], ['ext_gold', 18.3, [-22, 8, -22], [-4, 2, 0]], ['ext_night', 22, [-22, 8, -22], [-4, 2, 0]], ['ext_south', 15, [-8, 7, 30], [-4, 2, 0]]]) {

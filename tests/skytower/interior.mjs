@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // מגדל הרקיע מבפנים (r3-skytower-in). צריך dist בנוי (או TC3D_DIST).
 //   node tests/skytower/interior.mjs [--shots <dir>] [--budget]
-// בודק: F ליד הדלת (תפריט המקום) → הלובי; דלפק → כרטיס; המעלית למעלה (מונה, דילוג ב-F) → קומת התצפית; טלסקופ (מבט
-// מוגדל ויציאה); המעלית למטה; יציאה לכיכר; יוסף נראה (מצלמת הפנים מאחור); בלי שגיאות; העיר מצוירת מבעד לזכוכית בתצפית;
+// בודק: ליד הדלת אין כפתור ו-F/E לא עושים כלום; הולכים דרך הדלת → הלובי; דלפק → כרטיס; המעלית למעלה (מונה, דילוג ב-F) → קומת התצפית; טלסקופ (מבט
+// מוגדל ויציאה); המעלית למטה; יציאה לכיכר בהליכה (F/E לא מוציאים); יוסף נראה (מצלמת הפנים מאחור); בלי שגיאות; העיר מצוירת מבעד לזכוכית בתצפית;
 // מחיר הציור בתצפית מול העיר בחוץ. --shots: צילומים של הלובי והתצפית (יום/לילה) — לדוח ב-docs בלבד.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,26 +31,46 @@ async function open(q, w = 960, h = 540) {
 const wait = (page, fn, arg2, ms = 30000) => page.waitForFunction(fn, arg2, { timeout: ms, polling: 200 });
 try {
   const { page, errs } = await open('keys&nosave&nomenu&quality=low&tod=12');
-  // מחוץ לדלת: תפריט המקום
+  // הולכים קדימה (בכיוון שמסתכלים אליו) עד ש-done
+  const walkUntil = async (doneSrc) => page.evaluate(async (src) => {
+    const T = window.__TC3D, done = new Function('T', 'return (' + src + ')(T)').bind(null, T); // eslint-disable-line no-new-func
+    T.input.hold('up');
+    for (let i = 0; i < 90 && !done(); i++) { T.step(4); await new Promise((r) => setTimeout(r, 16)); }
+    T.input.release('up'); T.step(4);
+    return done();
+  }, doneSrc);
+  // F ו-E (מקשים אמיתיים) ליד דלת: לא נכנסים ולא יוצאים
+  const doorKeys = async () => {
+    const res = {};
+    const was = await page.evaluate(() => window.__TC3D.api('city').skytower().inside());
+    for (const k of ['KeyF', 'KeyE']) {
+      await page.keyboard.press(k); await page.evaluate(() => window.__TC3D.step(12)); await page.waitForTimeout(150);
+      res[k] = await page.evaluate((w) => window.__TC3D.api('city').skytower().inside() === w, was);
+    }
+    return res;
+  };
+  // מחוץ לדלת
   const out = await page.evaluate(() => {
-    const T = window.__TC3D, SK = T.api('city').skytower(), d = SK.door();
+    const T = window.__TC3D, SK = T.api('city').skytower(), d = SK.door(), h = SK.info().heading;
     T.api('traffic').setDensity(0); const PO = T.api('police'); if (PO && PO.setEnabled) PO.setEnabled(false);
     if (T.api('missions').active()) T.api('missions').abort();
     if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(30); }
-    T.api('player').teleport(d.x, d.z + 1.5, 0); T.step(30);
-    const s = T.state().ui, pe = document.querySelector('.tcui .actprompt.on');
-    const near = (s && s.place) || null, prompt = pe ? pe.textContent : '';
-    const owned = false;
+    T.api('player').teleport(d.x - Math.sin(h) * 1.5, d.z + Math.cos(h) * 1.5, h); T.step(30);
+    const pe = document.querySelector('.tcui .actprompt.on');
+    const prompt = pe ? pe.textContent : '';
     // מחוץ: מחיר הציור ליד הכיכר (להשוואה)
     T.render(); const st = T.api('render').stats();
-    return { near: near + ' · ' + prompt, owned, door: d, outside: st };
+    return { prompt, door: d, outside: st };
   });
-  ok('ליד הדלת: תפריט המקום "מגדל הרקיע" (F)', /מגדל הרקיע|skytower_door/.test(String(out.near)) || out.owned, out.owned ? 'F שייך עכשיו למשימה הפעילה — בודקים דרך enter' : String(out.near));
-  // F → נכנסים (כמו שחקן)
-  await page.keyboard.press('KeyF'); await page.evaluate(() => window.__TC3D.step(3));
-  await wait(page, () => { const T = window.__TC3D; T.step(1); const SK = T.api('city').skytower(); return SK.inside(); }, null, 60000).catch(() => {});
-  const inL = await page.evaluate(() => { const T = window.__TC3D, SK = T.api('city').skytower(); if (!SK.inside()) { SK.enter('lobby'); } return true; });
-  void inL;
+  const kOut = await doorKeys();
+  const stillOut = await page.evaluate(() => !window.__TC3D.api('city').skytower().inside() && window.__TC3D.api('player').mode() === 'foot');
+  ok('ליד הדלת: בלי כפתור כניסה, F ו-E לא עושים כלום', !/להיכנס|מגדל הרקיע/.test(out.prompt) && kOut.KeyF && kOut.KeyE && stillOut, JSON.stringify({ prompt: out.prompt, ...kOut }));
+  // הולכים דרך הדלת (כמו שחקן)
+  const walkedIn = await walkUntil("(T) => T.api('city').skytower().inside()");
+  await wait(page, () => { const T = window.__TC3D; T.step(1); return T.api('city').skytower().inside(); }, null, 60000).catch(() => {});
+  const inL = await page.evaluate(() => window.__TC3D.api('city').skytower().inside());
+  ok('הולכים דרך הדלת — נכנסים', inL, String(walkedIn));
+  if (!inL) await page.evaluate(() => window.__TC3D.api('city').skytower().enter('lobby'));
   await wait(page, () => { const T = window.__TC3D; T.step(1); return T.api('city').skytower().inside(); }, null, 60000);
   const L = await page.evaluate(() => {
     const T = window.__TC3D, C = T.api('city').skytower().in();
@@ -110,9 +130,21 @@ try {
   await page.evaluate(() => { const T = window.__TC3D, C = T.api('city').skytower().in(); C.goAction('lift'); T.step(2); C.act('lift'); });
   await wait(page, () => { const T = window.__TC3D; T.step(30); const C = T.api('city').skytower().in(); return C && C.floor() === 'lobby' && C.mode() === 'walk'; }, null, 90000);
   ok('המעלית למטה — חזרה ללובי', true);
-  // יציאה
-  const ex = await page.evaluate(() => { const T = window.__TC3D, SK = T.api('city').skytower(), C = SK.in(); C.goAction('exit'); T.step(2); C.act('exit'); T.step(20); const p = T.api('player').position(); return { inside: SK.inside(), p, d: SK.door() }; });
-  ok('יציאה לכיכר', !ex.inside && Math.hypot(ex.p.x - ex.d.x, ex.p.z - ex.d.z) < 8, JSON.stringify(ex.p));
+  // יציאה: ליד הדלת מבפנים F ו-E לא מוציאים; יוצאים בהליכה
+  await page.evaluate(() => {
+    const T = window.__TC3D, C = T.api('city').skytower().in(), a = C.actions().find((q) => q.id === 'exit');
+    const l = Math.hypot(a.x, a.z), dx = a.x / l, dz = a.z / l; // החוצה
+    C.walkTo(a.x - dx * 1.5, a.z - dz * 1.5, Math.atan2(dx, -dz)); T.step(4);
+  });
+  await page.waitForTimeout(2100); // אחרי מעבר בדלת, מי שקרוב אליה "דרוך" רק כעבור 2 שנ'
+  await page.evaluate(() => window.__TC3D.step(4));
+  const prIn = await page.evaluate(() => { const e = document.querySelector('.tcui .actprompt.on'); return e ? e.textContent : ''; });
+  const kIn = await doorKeys();
+  const stillIn = await page.evaluate(() => !!window.__TC3D.api('city').skytower().inside());
+  ok('ליד הדלת מבפנים: בלי כפתור יציאה, F ו-E לא מוציאים', !/לצאת/.test(prIn) && kIn.KeyF && kIn.KeyE && stillIn, JSON.stringify({ prompt: prIn, ...kIn }));
+  await walkUntil("(T) => !T.api('city').skytower().inside()");
+  const ex = await page.evaluate(() => { const T = window.__TC3D, SK = T.api('city').skytower(); T.step(20); const p = T.api('player').position(); return { inside: SK.inside(), p, d: SK.door() }; });
+  ok('יציאה בהליכה לכיכר', !ex.inside && Math.hypot(ex.p.x - ex.d.x, ex.p.z - ex.d.z) < 8, JSON.stringify(ex.p));
   ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 
