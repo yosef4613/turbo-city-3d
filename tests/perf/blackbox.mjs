@@ -105,8 +105,8 @@ const run = page.evaluate(async (SEC) => {
     if (!await until(() => m.inside(), 40)) O.notes.push('הכניסה לקניון לא הסתיימה'); I.hold('up'); while (go()) await wait(0.5); I.clear(); m.exit(); await until(() => !m.inside(), 20);
   });
   await phase('בית', 0.06, async (go) => {
-    const H = A('home'), d = H.info().door; P.teleport(d.x, d.z, 0); await wait(1); I.tap('action');
-    if (!await until(() => H.inside(), 30)) O.notes.push('הכניסה הביתה לא הסתיימה'); while (go()) await wait(0.5); H.exit(); await until(() => !H.inside(), 20);
+    const H = A('home'), d = H.info().door; P.teleport(d.x, d.z + 0.6, 0); await wait(1); I.hold('up'); // נכנסים בהליכה דרך הדלת (core/walkdoor.js)
+    const came = await until(() => H.inside(), 30); I.clear(); if (!came) O.notes.push('הכניסה הביתה לא הסתיימה'); while (go()) await wait(0.5); H.exit(); await until(() => !H.inside(), 20);
   });
   await phase('מרדף', 0.07, async (go) => { await intoCar(); A('police').setWanted(3, 'mission'); await drive(go); calm(); });
   await phase('שמירה ונסיעה', 0.08, async (go) => { const d = drive(go); while (go()) { await wait(8); T.engine.save.save('auto'); } await d; });
