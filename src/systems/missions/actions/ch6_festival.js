@@ -172,7 +172,7 @@ function m29Show(k) {
   const face = (at, a, r, y, fov = 40) => { const b = at.y - SQ.y; return eye(at.x + fx(at.h) * a + Math.cos(at.h) * r, b + y, at.z + fz(at.h) * a + Math.sin(at.h) * r, at.x, b + 1.5, at.z, fov); };
   const over = () => k.dead || end;
   k.onDispose(stopSong);
-  k.every(4, () => { if (phase === 'choir' || phase === 'fire') k.alive(); }); // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
+  k.every(2, () => { if (phase === 'choir' || phase === 'fire') { k.alive(); try { A().stopMusic('skytower-show'); } catch { /* */ } } }); // ובלי המנגינה של מזרקות מגדל הרקיע מתחת לשיר // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
 
   function speech(f) {
     phase = 'speech'; k.cinema(true);
