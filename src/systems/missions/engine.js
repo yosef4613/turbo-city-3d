@@ -276,6 +276,18 @@ export function createEngine(ctx, story, acts) {
     const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char] && !REMOTE_NOTE.test(String(x.note || '')));
     return l ? l.char : null;
   }
+  // r4-stall-warp: הדמויות שידברו פנים אל פנים במשימה — נבנות מראש, אחת בכל פריים (קודם: בפריים של השיחה)
+  function prefetchCast(def) {
+    const N = npcApi();
+    if (!N || !N.prefetch) return;
+    const ids = new Set();
+    const see = (g) => { const q = g && asGroup(g); if (q && (q.kind || 'scene') === 'scene') { const ch = npcSpeaker(q.lines); if (ch) ids.add(ch); } };
+    try {
+      see(def.intro);
+      for (const st of def.steps || []) { see(st.lines ? { kind: st.kind || 'scene', lines: st.lines } : null); see(st.scene); see(st.done); if (st.companion) ids.add(st.companion); }
+      N.prefetch([...ids].slice(0, 5));
+    } catch { /* ייבנו כשיופיעו */ }
+  }
   // המקום של הדמות: הקרוב לשחקן מבין הבית שלה וה-alt (זאב — בטרמינל ב-m01); רחוק מכולם — מול יוסף
   function npcPoi(ch) {
     const sc = (npcLooks[ch] && npcLooks[ch].scene) || {};
@@ -778,6 +790,7 @@ export function createEngine(ctx, story, acts) {
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
     ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, retry: !!opts.pose });
+    prefetchCast(def);
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
     // (ולא במקום שבו נכשלו), והרכב של השלב מוצב לידו

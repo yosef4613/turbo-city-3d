@@ -9,7 +9,7 @@
 //   המנועים (הנאסל): ריבוע הצבע eng (בטורבו־פרופ — b); ה-winglets — ריבוע הצבע t.
 import * as THREE from 'three';
 import { planeMesh, TYPES, fusShape, fusN } from '../planes_q.js';
-import { ROW_V0, ROW_V1 } from './livery_q.js';
+import { ROW_V0, ROW_V1 } from './livery_field.js';
 
 /** פריסת שורה באטלס (פיקסלים, רוחב 2048) */
 export const ROW = { W: 2048, FUS: 1472, SW: 64, TAIL: 256 };

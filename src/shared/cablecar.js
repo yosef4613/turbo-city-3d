@@ -8,6 +8,7 @@
 // במשחק הקודם (074zz9_isl6_cable.js ISL6CAB / 019h4_ISL17_gondola.js): לולאה אחת של 10 תאים, כרטיס 20 לתחנה, סגור 00:00–06:00.
 // כאן: אותו כרטיס (₪20) ואותן שעות; 8 קרונות במקום 10 (הקו הישן היה 183 מ', הקו החדש 1.2 ק"מ — 8 קרונות עם מרווח ~57 שנ').
 import { heightAt } from './terrain.js';
+import { hypot2 } from './hypot.js';
 
 export const CABLE = {
   id: 'cablecar',
@@ -35,7 +36,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1e-9;
   const t = clamp(((px - ax) * dx + (pz - az) * dz) / l, 0, 1);
-  return Math.hypot(px - ax - dx * t, pz - az - dz * t);
+  return hypot2(px - ax - dx * t, pz - az - dz * t);
 }
 function inPoly(x, z, poly) {
   let inside = false;
@@ -183,16 +184,19 @@ export function planCablecar(world, opts = {}) {
   const span = (i) => nodes[i + 1].S - nodes[i].S;
   const yAt = (i, t) => ys[i] + (ys[i + 1] - ys[i]) * t - sagOf(span(i)) * 4 * t * (1 - t);
   let unsolved = 0;
+  const needs = []; // need() לכל נקודת בדיקה — לא תלוי בגבהים, מחושב רק בסיבוב הראשון (r4-load)
   for (let it = 0; it < 500; it++) {
     let worst = 0;
     unsolved = 0;
+    let ni = 0;
     for (let i = 0; i + 1 < nodes.length; i++) {
       const A = nodes[i], B = nodes[i + 1], sp = span(i);
       const n = Math.max(2, Math.ceil(sp / 4));
       for (let k = 0; k <= n; k++) {
         const t = k / n, x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t;
         for (const off of [-C.gauge / 2, 0, C.gauge / 2]) {
-          const d = need(x + nrm[0] * off, z + nrm[1] * off, A.S + sp * t) - yAt(i, t);
+          if (ni === needs.length) needs.push(need(x + nrm[0] * off, z + nrm[1] * off, A.S + sp * t));
+          const d = needs[ni++] - yAt(i, t);
           if (d <= 0.01) continue;
           const wa = A.hall ? 0 : 1 - t, wb = B.hall ? 0 : t, q = wa * wa + wb * wb;
           if (q < 1e-6) { unsolved++; continue; }

@@ -232,7 +232,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const bbs = (world.props && world.props.billboards) || [];
   // שלטי החוצות ושלטי החנויות — באטלס השלטים הסטטיים של העיר (signs.js; יחד עם שלטי בנייני הציון — רשת אחת)
   const board = env.signBoard || (env.signBoard = new SignBoard());
-  const atlasCell = (a) => board.cell(a.canvas.width, a.canvas.height, (g, w, h) => g.drawImage(a.canvas, 0, 0, w, h), 2048);
+  // (r4-load) התאים שלהם נשארים ריקים בבנייה; paintSigns מצייר אותם פעם אחת, אחרי שהלוגואים מוכנים (index.js)
+  const paints = []; // [תא, ציור]
+  const atlasCell = (a) => { const c = board.cell(a.width, a.height, null, 2048); for (const fn of a.paints()) paints.push([c, fn]); return c; };
   const bbBrands = bbs.map((bb, i) => env.brandForBillboard(bb, i));
   let bbAtlas = null;
   if (bbs.length) {
@@ -281,9 +283,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     // ודא כיוון הפנים (CCW מול הנורמל)
     fixWinding(geo);
-    const cell = atlasCell(bbAtlas), a0 = bbAtlas;
-    board.add(cell, geo, 0, 0, 0, 0, [0.04, 0.85]);
-    bbAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (i) => a0.uv(i), refresh() { a0.refresh(); board.redraw(cell); } };
+    board.add(atlasCell(bbAtlas), geo, 0, 0, 0, 0, [0.04, 0.85]);
   }
 
   // ---------- שלטי החנויות ----------
@@ -329,14 +329,16 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    const cell = atlasCell(signAtlas), a0 = signAtlas;
-    board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
-    signAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (id) => a0.uv(id), refresh() { a0.refresh(); board.redraw(cell); } };
+    board.add(atlasCell(signAtlas), geo, 0, 0, 0, 0, [0, 0.95]);
   }
 
   // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
   const boardMesh = board.finish('city-signs');
   if (boardMesh) group.add(boardMesh);
+  function* paintSigns() {
+    for (const [cell, fn] of paints.splice(0)) { board.paint(cell, fn); yield; }
+    if (board.tex) board.tex.needsUpdate = true;
+  }
 
   // ---------- שבירה ----------
   const falling = [];
@@ -469,7 +471,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, frame, near, parked,
-    breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
+    breakables, signalHeads, bbAtlas, signAtlas, material: propMat, paintSigns, signTex: () => board.tex,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),

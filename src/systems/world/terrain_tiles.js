@@ -579,6 +579,16 @@ export function createTerrainTiles({ material, masks, test, log }) {
     stats,
     prepare,
     update,
+    // אריחים שהנקודה בתוכם או עד 60 מ' מהם, ועוד לא מוצגים ברמה הקרובה
+    nearPending(x, z) {
+      const s0 = lowMode ? 3 : 0;
+      let n = 0;
+      for (const t of tiles) {
+        const dx = Math.max(t.x0 - x, 0, x - (t.x0 + TILE)), dz = Math.max(t.z0 - z, 0, z - (t.z0 + TILE));
+        if (dx * dx + dz * dz < 60 * 60 && t.cur !== s0) n++;
+      }
+      return n;
+    },
     dispose() {
       for (const w of workers) w.terminate();
       workers.length = 0; ready.length = 0;
