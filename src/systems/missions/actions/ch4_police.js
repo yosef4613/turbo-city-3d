@@ -670,7 +670,8 @@ function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
-let PORT_DEAD = false;
+// כבוי יחד עם המטה: בבדיקה הדף קרס אחרי המשרד — השיחה בשער. להפעלה: false
+let PORT_DEAD = true;
 function portBroken(RM, st, dt) {
   const state = RM.state ? RM.state() : 'out';
   st.load = state === 'entering' || (inPort(RM) && !(RM.R() && RM.R().people.get('yaakov'))) ? (st.load || 0) + dt : 0;
