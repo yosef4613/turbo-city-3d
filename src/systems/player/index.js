@@ -6,7 +6,7 @@
 // E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
-import { buildCharacter, DIM } from './character.js';
+import { buildCharacter, DIM, OUTFITS } from './character.js';
 import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
 import { actionPose, HOLD } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
@@ -60,6 +60,7 @@ export default function createPlayer() {
   let canvasEl = null;
   let envTex = null, envCheck = 0;
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
+  let outfitId = OUTFITS[0].id;
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
   const poseC = newPose();
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
@@ -76,16 +77,23 @@ export default function createPlayer() {
   const V = () => ctx.api('vehicles');
   const W = () => ctx.api('world');
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
-  // yRef — הגובה של מי ששואל (הדמות, הרכב של המצלמה): סיפון שגבוה ממנו ב-1.5 מ' ומעלה הוא גשר *מעליו*, לא הקרקע שלו.
-  // קודם מי שהלך על הגדה מתחת לגשר "קפץ" אל הסיפון, והמצלמה של רכב שעבר שם נזרקה אל מעל הגשר
-  const ground = (x, z, yRef) => {
+  // y (לא חובה) — הגובה שבו עומדים: סיפון / גשר שגבוה ממנו ביותר מ-1.2 מ' הוא "תקרה" ולא קרקע (הולכים מתחתיו)
+  const ground = (x, z, y) => {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
     const w = W();
+    if (y != null) {
+      let h = w.heightAt(x, z);
+      const top = w.raycastGround(x, z);
+      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return top;
+      const dk = w.deckAt ? w.deckAt(x, z) : null;
+      if (dk != null && dk > h && dk <= y + 1.2) h = dk;
+      return Number.isFinite(h) ? h : 0;
+    }
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
-    else if (yRef !== undefined && g > yRef + 1.5) { const h = w.heightAt(x, z); if (Number.isFinite(h) && h < g) g = h; }
     return Number.isFinite(g) ? g : 0;
   };
+  const vlist = [], vnear = [];
   const env = {
     ground,
     water: (x, z) => {
@@ -93,24 +101,37 @@ export default function createPlayer() {
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
-      return !Number.isFinite(h) || h < -0.45;
+      if (Number.isFinite(h) && h >= -0.45) return false;
+      // (r4-island) על סיפון של גשר / מזח (env.addDeck) מעל המים — הולכים; קודם כל גשר מעל ים עמוק עצר את ההליכה
+      return !(w.raycastGround(x, z) > 0.3);
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
       const out = [];
       for (const b of list) {
+        // קופסה עם גבהים מוחלטים (מעקה של גשר, מפולת): רק מי שבגובה שלה נתקע בה — מתחת לגשר עוברים
+        if (b.y0 != null && b.y1 != null) { out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: b.y0, top: b.y1 }); continue; }
         const base = ground((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
         out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8) });
       }
       return out;
     },
     vehicles: (x, z) => {
-      const id = V().nearest(x, z, 7, (v) => v.id !== vid || state === 'foot');
-      if (!id) return [];
-      const v = V().get(id);
-      const s = v && V().spec(v.type);
-      if (!v || !s) return [];
-      return [{ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h }];
+      // כל כלי הרכב שנוגעים בנו (קודם — רק הקרוב ביותר לפי המרכז, עד 7 מ': דרך הקצה של משאית או בין שני רכבים צמודים עברו)
+      const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list();
+      vnear.length = 0;
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i];
+        if (v.id === vid && state !== 'foot') continue;
+        const d2 = (v.x - x) ** 2 + (v.z - z) ** 2;
+        if (d2 > 400) continue;
+        const s = specOf(v.type);
+        if (!s || !(s.len < 40) || d2 > (s.len / 2 + 2) ** 2) continue;
+        vnear.push({ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h });
+      }
+      const Tr = ctx.api('traffic');
+      if (Tr && Tr.trainsNear) Tr.trainsNear(x, z, 14, vnear); // קרונות הרכבת
+      return vnear;
     },
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
@@ -459,6 +480,15 @@ export default function createPlayer() {
       return true;
     },
     action: () => (act.want ? act.kind : null),
+    // הבגדים של יוסף (הארון בבית): outfits() → [{id,name}] · outfit() → id · setOutfit(id) → bool. נשמר אצל home
+    outfits: () => OUTFITS.map((o) => ({ id: o.id, name: o.name })),
+    outfit: () => outfitId,
+    setOutfit(id) {
+      const o = OUTFITS.find((q) => q.id === id);
+      if (!o || !char) return false;
+      if (id !== outfitId) { char.setOutfit(o); outfitId = id; }
+      return true;
+    },
     cameraMode,
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
@@ -606,6 +636,7 @@ export default function createPlayer() {
       poseC.hdy = 0;
       blendInto(pose, pose, poseC, ease(q.seatK));
     }
+    if (act.k > 0.001) actionPose(pose, act.kind, act.k, t); // פעולה בפנים (הארון, המטבח, המשקולות)
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(0, -q.heading, 0);
     solver.solve(pose);
@@ -663,7 +694,7 @@ export default function createPlayer() {
       const inp = ctx.input;
       simT += dt;
       // תנוחת הפעולה נכנסת ויוצאת בעדינות (ברכב — לא)
-      act.k = clamp(act.k + (act.want && state === 'foot' ? 1 : -1) * dt * 4, 0, 1);
+      act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? 1 : -1) * dt * 4, 0, 1);
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot';
       rescue.update(dt);
