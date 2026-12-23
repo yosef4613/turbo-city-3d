@@ -130,7 +130,10 @@ const run = page.evaluate(async ({ SEC, ONLY }) => {
 R = await run.catch((e) => ({ error: e.message }));
 // הזיכרון של ה-JS בסוף, אחרי ניקוי מלא — מה שהמשחק באמת מחזיק
 if (!R.error) { await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); R.heapMB = await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576)); }
-if (!R.error && REF) slow1 = (await speed().catch(() => 0)) / REF;
+if (!R.error && REF) { // הטוב מ-4, כשהמשחק עצור — דגימה אחת בזמן שהוא רץ פסלה ריצות תקינות
+  await page.evaluate(() => window.__TC3D.engine.loop.stop()); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  slow1 = Infinity; for (let k = 0; k < 4; k++) { slow1 = Math.min(slow1, (await speed().catch(() => Infinity)) / REF); await blank.waitForTimeout(700); }
+}
 await browser.close(); await server.close();
 if (R.error) { console.error('✗ הריצה נפלה: ' + R.error); process.exit(2); }
 }
