@@ -215,6 +215,7 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
     case 'island': {
       FL(KS.frontK, 'cabinet', { color: t >= 7 ? KS.front : mix(KS.front, acc, t <= 4 ? 0.35 : 0.12), top: KS.top, topK: KS.topK, handle: KS.handle });
       b0(B, w + 0.16, 0.045, d + 0.22, 0, h, 0.06, KS.top, KS.topK); for (const s of [-1, 1]) b0(B, 0.02, h - 0.12, d - 0.06, s * (w / 2 + 0.008), 0.1, 0, mul(KS.front, 0.92), t <= 3 ? K.wood : S.carpaint);
+      b0(B, w, h - 0.12, 0.02, 0, 0.1, -d / 2, mul(KS.front, 0.96), t <= 3 ? K.wood : S.carpaint); // גב האי
       const yy = h + 0.045; if (w > 1.3) { Pr.fruitBowl(B, -w * 0.28, yy, 0, 1.15, rich ? 0xf2ede4 : 0x9a6a3c); Pr.cutting(B, w * 0.12, yy, 0.02); Pr.flowers(B, w * 0.38, yy, -0.05, 1.3, acc, seed); } else Pr.fruitBowl(B, 0, yy, 0, 1);
       break;
     }

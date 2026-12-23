@@ -146,7 +146,7 @@ function wallStyle(r, t, P, kids) {
   if (r.t === 'dining') { o.accent = 'N'; o.accentC = mix(acc, 0xf2e8d6, t >= 7 ? 0.72 : 0.62); if (t >= 4) dado(t >= 5 ? white : mul(wood, 1.15), t >= 5 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 5 ? white : wood, gold ? K.metal : t >= 5 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 5 ? 0xe6dfd0 : wood); return o; }
   if (r.t === 'library' || r.t === 'office') { if (t >= 3) dado(mul(wood, t >= 7 ? 1.5 : 1.15), K.wood, gold ? Pr.GOLD : wood, gold ? K.metal : K.wood, gold ? Pr.GOLD : mul(wood, 0.8), 1.0); o.c = mix(wall, 0x5a6a4a, 0.18); return o; }
   if (r.t === 'entry' || r.t === 'hall') { if (t >= 2) dado(t >= 7 ? 0xf0e6d2 : t >= 4 ? white : mul(wood, 1.2), t >= 7 ? K.marble : t >= 4 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 4 ? white : wood, gold ? K.metal : t >= 4 ? S.paint : K.wood, gold ? Pr.GOLD : t >= 4 ? 0xe6dfd0 : wood, 0.95); if (t >= 7) o.frames = true; return o; }
-  if (r.t === 'game' || r.t === 'gym' || r.t === 'hobby') { o.accent = 'N'; o.accentC = r.t === 'gym' ? 0x5f8f9a : r.t === 'hobby' ? 0xc98f4a : t >= 6 ? mix(fab, 0x8fb0c0, 0.45) : mix(acc, 0x2f5a6a, 0.6); return o; }
+  if (r.t === 'game' || r.t === 'gym' || r.t === 'hobby') { o.accent = 'N'; o.accentC = r.t === 'gym' ? 0x5f8f9a : r.t === 'hobby' ? 0xc98f4a : t >= 6 ? mix(fab, 0x8fb0c0, 0.45) : 0x5a8a90; return o; }
   if (r.t === 'trophy' || r.t === 'display') { o.c = mix(fab, 0xf0e6d4, 0.72); if (t >= 5) dado(white, S.paint, gold ? Pr.GOLD : white, gold ? K.metal : S.paint, gold ? Pr.GOLD : 0xe6dfd0, 0.8); return o; }
   return o;
 }
