@@ -358,7 +358,7 @@ export function buildGlow(glows, info) {
   if (info && info.kind !== 'boat') {
     const L = info.len, W = info.w;
     // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
-    for (const [cx, cy] of quad) { P.push(0, 0.022, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
+    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
     col.set('#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {

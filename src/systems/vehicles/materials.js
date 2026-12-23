@@ -918,7 +918,7 @@ void main() {
   if (aFlat > 2.5) {
     // צל מגע: מלבן רך מתחת לרכב (aDir.xy — חצי רוחב וחצי אורך)
     vI = 1.0;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(aCorner.x * aDir.x, 0.0, aCorner.y * aDir.y), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(aCorner.x * aDir.x, 0.0, - aCorner.y * aDir.y), 1.0);
     #include <logdepthbuf_vertex>
     return;
   }
