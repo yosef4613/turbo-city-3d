@@ -7,7 +7,7 @@ import { Geo, col } from '../../city/geo.js';
 import { K as KK } from '../../city/materials.js';
 import { SignBoard } from '../../city/signs.js';
 import { liftGeo, mechanic } from '../../city/growth/props3d.js';
-import { SURF, createSurfMaterial, createSurfUniforms, createBake, applyBake, markBox, markKind, buildSorted } from '../../../shared/interior_surf.js';
+import { SURF, createSurfMaterial, createSurfUniforms, createBake, applyBake, markBox, markKind, buildSortedSteps } from '../../../shared/interior_surf.js';
 import { addCar, carMeshGeo, carType, carInfo } from './cars.js';
 
 export { SURF };
@@ -67,8 +67,8 @@ function flatSigns(mesh) {
   old.dispose();
 }
 // אפיית האור של רמה: תחום לפי החדרים (או הגאומטריה), מנורות, קירות, צללי מגע ואור יום
-function bakeLevel(L) {
-  const t0 = performance.now();
+function* bakeLevel(L) { // בצעדים; מחזירה את זמן העבודה (מ"ש)
+  let t0 = performance.now(), ms = 0; const rest = function* () { if (performance.now() - t0 > 5) { ms += performance.now() - t0; yield; t0 = performance.now(); } };
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, hMax = 0;
   for (const r of L.rooms) { x0 = Math.min(x0, r[0]); z0 = Math.min(z0, r[1]); x1 = Math.max(x1, r[2]); z1 = Math.max(z1, r[3]); hMax = Math.max(hMax, r[4]); }
   for (const w of L.walls) { x0 = Math.min(x0, w[0], w[2]); z0 = Math.min(z0, w[1], w[3]); x1 = Math.max(x1, w[0], w[2]); z1 = Math.max(z1, w[1], w[3]); }
@@ -76,13 +76,13 @@ function bakeLevel(L) {
   if (!(x1 > x0) || !(z1 > z0)) return 0;
   const y0 = L.y0 || 0, B = createBake({ x0, z0, x1, z1, floors: [y0], cell: 0.13, max: 420 });
   const roomOf = (x, z) => { let b = null, s = 1e9; for (const r of L.rooms) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) { const a = (r[2] - r[0]) * (r[3] - r[1]); if (a < s) { s = a; b = r; } } return b; };
-  for (const l of L.lamps) B.lamp(l.x, l.z, { w: l.w, d: l.d, h: l.y - y0, I: l.I, r: Math.min(l.r, 9), room: roomOf(l.x, l.z), shape: l.shape !== false });
-  for (const w of L.walls) B.wall(w[0], w[1], w[2], w[3], { k: w[4] });
-  for (const b of L.boxes) B.box(b[0], b[1], b[2], b[3], { yaw: b[4], k: b[5], soft: b[6] || 0.3 });
-  for (const d of L.days) B.day(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+  for (const l of L.lamps) { B.lamp(l.x, l.z, { w: l.w, d: l.d, h: l.y - y0, I: l.I, r: Math.min(l.r, 9), room: roomOf(l.x, l.z), shape: l.shape !== false }); yield* rest(); }
+  for (const w of L.walls) { B.wall(w[0], w[1], w[2], w[3], { k: w[4] }); yield* rest(); }
+  for (const b of L.boxes) { B.box(b[0], b[1], b[2], b[3], { yaw: b[4], k: b[5], soft: b[6] || 0.3 }); yield* rest(); }
+  for (const d of L.days) { B.day(d[0], d[1], d[2], d[3], d[4], d[5], d[6]); yield* rest(); }
   L.bake = B.build(); L.ext = [x0, z0, x1, z1];
   L.ceil = hMax || 3; applyBake(levelMat(L.i).u, L.bake, { ceil: L.ceil });
-  return performance.now() - t0;
+  return ms + performance.now() - t0;
 }
 
 export function createKit({ layer, stage, place }) {
@@ -373,10 +373,10 @@ export function createKit({ layer, stage, place }) {
       let sm = null;
       for (const [n, L] of LV) {
         L.n0 = L.geo.count;
-        bakeMs += bakeLevel(L); yield;
+        bakeMs += yield* bakeLevel(L); yield;
         const mat = levelMat(L.i).mat;
         surfaceize(L.group, mat);
-        if (L.geo.count) { const m = new THREE.Mesh(buildSorted(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
+        if (L.geo.count) { const m = new THREE.Mesh(yield* buildSortedSteps(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
         yield;
         const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), true) : null;
         if (sg) { flatSigns(sg); L.group.add(sg); if (n === 0) sm = sg; }

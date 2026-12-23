@@ -371,17 +371,21 @@ export function markKind(G, start, kind) { for (let i = start; i < G.count; i++)
 // סדר ציור בתוך הרשת: חפצים קודם, משטחים גדולים (רצפה, קירות, תקרה) בסוף — פחות פיקסלים שמחושבים פעמיים. מחזיר BufferGeometry
 // ריבוע הצלע הארוכה של משולש (כמו ב-city/geo.js; כאן בלי ייבוא — הקובץ הזה בקובץ בנייה משלו, בלי תלות בעיר)
 function triMaxEdge2(src, i) {
-  const P = src.p, a = i * 3; let m = 0;
-  for (const [u, v] of [[0, 3], [3, 6], [6, 0]]) { const x = P[a + u] - P[a + v], y = P[a + u + 1] - P[a + v + 1], z = P[a + u + 2] - P[a + v + 2]; m = Math.max(m, x * x + y * y + z * z); }
-  return m;
+  const P = src.p, a = i * 3, x0 = P[a], y0 = P[a + 1], z0 = P[a + 2], x1 = P[a + 3], y1 = P[a + 4], z1 = P[a + 5], x2 = P[a + 6], y2 = P[a + 7], z2 = P[a + 8];
+  const A = (x1 - x0) ** 2 + (y1 - y0) ** 2 + (z1 - z0) ** 2, B = (x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2, C = (x0 - x2) ** 2 + (y0 - y2) ** 2 + (z0 - z2) ** 2;
+  return A > B ? (A > C ? A : C) : B > C ? B : C;
 }
-export function buildSorted(G, big = 2.6) {
+export function buildSorted(G, big = 2.6) { const it = buildSortedSteps(G, big); let r; do r = it.next(); while (!r.done); return r.value; }
+// אותו דבר בצעדים (core/interior_loader.js): כל מאפיין — צעד
+export function* buildSortedSteps(G, big = 2.6) {
   const n = G.count, b2 = big * big, tag = new Uint8Array(n / 3); let nb = 0;
   for (let i = 0, t = 0; i < n; i += 3, t++) if (triMaxEdge2(G, i) > b2) { tag[t] = 1; nb++; }
+  yield;
   const b = n - nb * 3;
-  const pick = (src, k) => { const o = new Float32Array(n * k); let x = 0, y = b; for (let t = 0; t < n / 3; t++) { const d = tag[t] ? y : x; o.set(src.subarray(t * 3 * k, t * 3 * k + 3 * k), d * k); if (tag[t]) y += 3; else x += 3; } return o; };
-  G.p = pick(G.p, 3); G.n = pick(G.n, 3); G.c = pick(G.c, 3); G.f = pick(G.f, 2); G.q = pick(G.q, 4); G.cap = n;
-  return G.build();
+  const pick = (src, k) => { const o = new Float32Array(n * k), w = k * 3; let x = 0, y = b * k; for (let t = 0, i = 0; t < n / 3; t++) { if (tag[t]) for (let e = 0; e < w; e++) o[y++] = src[i++]; else for (let e = 0; e < w; e++) o[x++] = src[i++]; } return o; };
+  for (const [a, k] of [['p', 3], ['n', 3], ['c', 3], ['f', 2], ['q', 4]]) { G[a] = pick(G[a], k); yield; }
+  G.cap = n;
+  return yield* G.buildSteps();
 }
 
 // ---------- סימון עדין לפעולות (F): טבעת זהב דקה על הרצפה, שנושמת לאט ומתבהרת כשקרובים ----------

@@ -298,7 +298,7 @@ export function createInteriors(ctx, places) {
     return outDoors;
   }
   // ברכב: נוסעים לאט (עד 14 קמ"ש) אל תוך שער גדול — נכנסים, והרכב מחכה בחוץ. לא באמצע משימה
-  let slowT = 0;
+  let slowT = 0, lastFree = null;
   function driveIn(p, dt) {
     const kmh = p.kmh || 0; let hit = null;
     if (kmh > 1.5 && kmh < 14 && !call('missions', 'active') && wantedMsg() === true) for (const q of doorsOf(places())) {
@@ -306,7 +306,7 @@ export function createInteriors(ctx, places) {
       for (const { g } of q.doors) {
         if (g.halfW < 2.2) continue; // דלת של הולכי רגל
         const fx = -g.out[0], fz = -g.out[1], dx = p.x - g.sill.x, dz = p.z - g.sill.z, t = dx * fx + dz * fz, s = Math.abs(-dx * fz + dz * fx);
-        if (t > -3 && t < 3.5 && s < g.halfW && Math.sin(p.heading || 0) * fx - Math.cos(p.heading || 0) * fz > 0.85) { hit = { pl: q.pl, g }; break; }
+        if (t > -3 && t < 3.5 && s < Math.min(g.halfW, 2.8) && Math.sin(p.heading || 0) * fx - Math.cos(p.heading || 0) * fz > 0.85) { hit = { pl: q.pl, g }; break; }
       }
       if (hit) break;
     }
@@ -318,6 +318,8 @@ export function createInteriors(ctx, places) {
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     pose.x = p.x; pose.z = p.z; pose.foot = call('player', 'mode') === 'foot';
+    // הקירות של המתחם והסניף רשומים רק להתנגשות של רכבים: מי שברגל ונכנס לתוך קיר — חוזר לנקודה האחרונה שבחוץ
+    if (pose.foot) { if (call('growth', 'solidAt', p.x, p.z, 0.25)) { if (lastFree && Math.hypot(p.x - lastFree.x, p.z - lastFree.z) < 3) { call('player', 'teleport', lastFree.x, lastFree.z, p.heading); pose.x = lastFree.x; pose.z = lastFree.z; } } else (lastFree || (lastFree = { x: 0, z: 0 })), lastFree.x = p.x, lastFree.z = p.z; }
     let best = null, bd = 1e9;
     for (const q of doorsOf(places())) {
       let d = Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z);
