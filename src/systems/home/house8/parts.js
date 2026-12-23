@@ -79,10 +79,11 @@ export function opening(B, G, ax, az, ux, uz, nx, nz, a, b, y0, lo, hi, t, o) {
     B.box(0.06, h, 0.12, fx + ux * (w / 2 - 0.03), yb + h / 2, fz + uz * (w / 2 - 0.03), fc, K.lacquer, ry);
     const lw = w - 0.12, lh = h - 0.42;
     const lx = fx - nx * 0.02, lz = fz - nz * 0.02;
-    B.box(lw, lh, 0.06, lx, yb + lh / 2, lz, o.door, K.lacquer, ry);
+    // הכנף של הדלת הראשית — רשת נפרדת שנפתחת (home/doorleaf.js)
+    if (!o.noLeaf) B.box(lw, lh, 0.06, lx, yb + lh / 2, lz, o.door, K.lacquer, ry);
     // לוחות דקורטיביים
-    for (const yy of [0.35, 0.95, 1.5]) B.box(lw - 0.2, 0.36, 0.02, lx + nx * 0.035, yb + yy, lz + nz * 0.035, o.door, K.wood, ry);
-    B.box(0.04, 0.14, 0.05, lx + nx * 0.06 + ux * (lw / 2 - 0.12), yb + 1.0, lz + nz * 0.06 + uz * (lw / 2 - 0.12), C.gold, K.metal, ry);
+    if (!o.noLeaf) for (const yy of [0.35, 0.95, 1.5]) B.box(lw - 0.2, 0.36, 0.02, lx + nx * 0.035, yb + yy, lz + nz * 0.035, o.door, K.wood, ry);
+    if (!o.noLeaf) B.box(0.04, 0.14, 0.05, lx + nx * 0.06 + ux * (lw / 2 - 0.12), yb + 1.0, lz + nz * 0.06 + uz * (lw / 2 - 0.12), C.gold, K.metal, ry);
     G.box(lw, 0.32, 0.03, lx, yb + lh + 0.2, lz, C.glass, K.glass, ry, null, o.lit ? 1 : 0);
     // סף אבן
     B.box(w + 0.2, 0.05, t * 0.5 + 0.15, cx + nx * 0.1, yb - 0.02, cz + nz * 0.1, C.stoneLight, K.marble, ry);

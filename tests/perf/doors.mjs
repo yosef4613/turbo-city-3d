@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // כלי המעברים (r4-stall-doors, מכונה 46): כל רגע של מעבר במשחק — עליית המשחק, כניסה/יציאה מכל פנים, קפיצת F4,
 // תחילת משימה, שינוי איכות — מפורק לזמנים, עם האטת מעבד (ברירת מחדל 4x) ובלי הציור עצמו.
-// node tests/perf/doors.mjs [--q low] [--cpu 4] [--seg load,mall,terminal,garage,home,house8,skytower,warp,mission,quality]
+// node tests/perf/doors.mjs [--q low] [--cpu 4] [--seg load,mall,terminal,garage,home,house8,houseup,skytower,warp,mission,quality]
 //                           [--approach 8] [--draw] [--prof] [--json out.json] [--dist dir]
+//                           [--stage 1..5] [--place compound|old|showroom|fast|branch] [--home 1..8] [--homeint 1..8]
+// · --stage — שלב המוסך (growth.setStage), --place — איזה מקום במוסך; --home — רמות בית השחקן (home.setLevels, חוץ ופנים)
 // · הלולאה האמיתית רצה (‏?test&run&realidle), לא צעדים ידניים — כך שהחסימות הן מה שהשחקן מרגיש.
 // · בלי --draw: קריאות הציור (draw*/clear/blit) לא מבוצעות — SwiftShader לא מצייר; כל השאר (JS, העלאות, קומפילציה) אמיתי.
 // · זמני GL נמדדים בנפרד: comp — קומפילציה והמתנה לתוכנית, up — העלאת מאגרים וטקסטורות, read — קריאה חזרה.
@@ -22,6 +24,8 @@ const SEGS = arg('--seg', 'load,mall,terminal,garage,home,house8,skytower,warp,m
 const DIST = path.resolve(arg('--dist', process.env.TC3D_DIST || path.join(ROOT, 'dist')));
 const OUT = arg('--json', null);
 const EXTRA = arg('--params', '');
+const STAGE = Number(arg('--stage', 0)), HOME = Number(arg('--home', 0)), HOMEINT = Number(arg('--homeint', HOME));
+const GPLACE = arg('--place', STAGE >= 4 ? 'compound' : '');
 
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
@@ -119,13 +123,14 @@ const tReady = await page.evaluate(() => performance.now());
     showProf(p);
   }
 }
-await page.waitForTimeout(3000);
+await page.evaluate(([st, h, hi, gp]) => { const T = window.__TC3D; window.__GP = gp || undefined; if (st) T.api('growth').setStage(st); if (h) T.api('home').setLevels(h, hi || h); }, [STAGE, HOME, HOMEINT, GPLACE]);
+await page.waitForTimeout(STAGE || HOME ? 8000 : 3000);
 
 // ================= כניסות =================
 const DOORS = {
   mall: { door: () => { const d = window.__TC3D.api('city').mall().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').mall().enter(); }, inside: () => !!window.__TC3D.api('city').mall().inside(), exit: () => { window.__TC3D.api('city').mall().exit(); } },
   terminal: { door: () => { const d = window.__TC3D.api('city').terminal().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').terminal().enter(); }, inside: () => !!window.__TC3D.api('city').terminal().inside(), exit: () => { window.__TC3D.api('city').terminal().exit(); } },
-  garage: { door: () => { const d = window.__TC3D.api('growth').interior().places()[0].door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('growth').interior().enter(); }, inside: () => !!window.__TC3D.api('growth').interior().inside(), exit: () => { window.__TC3D.api('growth').interior().exit(); } },
+  garage: { door: () => { const L = window.__TC3D.api('growth').interior().places(), d = (L.find((p) => p.id === window.__GP) || L[0]).door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('growth').interior().enter(window.__GP); }, inside: () => !!window.__TC3D.api('growth').interior().inside(), exit: () => { window.__TC3D.api('growth').interior().exit(); } },
   home: { door: () => { const d = window.__TC3D.api('home').neighbor.poi().door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('home').neighbor.enter(); }, inside: () => !!window.__TC3D.api('home').inside(), exit: () => { window.__TC3D.api('home').exit(); } },
   house8: { door: () => { const d = window.__TC3D.api('home').info().door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('home').enter(); }, inside: () => !!window.__TC3D.api('home').inside(), exit: () => { window.__TC3D.api('home').exit(); } },
   synagogue: { door: () => { const d = window.__TC3D.api('city').synagogue().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').synagogue().enter(); }, inside: () => window.__TC3D.api('city').synagogue().state() === 'in', exit: () => { window.__TC3D.api('city').synagogue().exit(); } },
@@ -151,7 +156,7 @@ async function visit(name, label) {
   const p = await profStop();
   const s = await windowStats(t0 - 5, t3);
   row(`${name} ${label}`, t2 - t0, s, `${ok ? '' : 'לא נכנס! '}בפנים אחרי ${Math.round(t1 - t0)}`);
-  if (argv.includes('--log')) { const I = await page.evaluate(() => (window.__TC3D.interiors ? window.__TC3D.interiors() : null)); if (I) { const q = I.places[name] || {}; console.log(`    [טעינה] צעדים ${q.steps}, חוט ראשי ${Math.round(q.ms)}, הצעד הארוך ${q.worst} (${q.worstAt}), קדמת המסך ${q.fgMs}; Worker ${JSON.stringify(I.offload)}`); for (const l of q.log || []) console.log('      ' + l); } }
+  if (argv.includes('--log')) { const I = await page.evaluate(() => (window.__TC3D.interiors ? window.__TC3D.interiors() : null)); if (I) { const q = I.places[name] || I.places[name + ':' + (GPLACE || 'old')] || {}; console.log(`    [טעינה] צעדים ${q.steps}, חוט ראשי ${Math.round(q.ms)}, הצעד הארוך ${q.worst} (${q.worstAt}), קדמת המסך ${q.fgMs}; Worker ${JSON.stringify(I.offload)}`); for (const l of q.log || []) console.log('      ' + l); } }
   showProf(p);
   const e0 = await page.evaluate(() => performance.now());
   await page.evaluate(D.exit);
@@ -172,6 +177,29 @@ for (const name of SEGS) {
   await tp(d[0], d[1]); await page.waitForTimeout(APPROACH > 0 ? 800 : 100);
   await visit(name, '1');
   await visit(name, '2');
+}
+// בית השחקן: הצצה וקנייה מרמה 7 לרמה 8 (הבנייה הגדולה ביותר) — כשהשחקן עומד ליד הבית
+if (SEGS.includes('houseup')) {
+  const d = await page.evaluate(DOORS.house8.door);
+  await tp(d[0], d[1]); await page.evaluate(() => { const T = window.__TC3D; T.api('home').setLevels(7, 7); T.api('economy').add && T.api('economy').add(500000, 'perf'); });
+  await page.waitForTimeout(6000);
+  for (const [label, run, done] of [
+    ['הצצה חוץ 8', () => window.__TC3D.api('home').peek('ext', 8), () => !!window.__TC3D.api('home').peeking()],
+    ['הצצה פנים 8', () => window.__TC3D.api('home').peek('int', 8), () => !!window.__TC3D.api('home').peeking()],
+    ['קנייה חוץ 8', () => window.__TC3D.api('home').buyLevel('ext'), () => window.__TC3D.api('home').info().garage === 12],
+    ['קנייה פנים 8', () => window.__TC3D.api('home').buyLevel('int'), () => window.__TC3D.api('home').levels().int === 8],
+  ]) {
+    await profStart();
+    const a0 = await page.evaluate(() => performance.now());
+    const r = await page.evaluate(run);
+    const ok = await until(done, 60000);
+    const a1 = await page.evaluate(() => performance.now());
+    await page.waitForTimeout(2500);
+    const p = await profStop();
+    row(label, a1 - a0, await windowStats(a0 - 5, a1 + 2500), `${r && ok ? '' : 'לא הצליח! '}`);
+    showProf(p);
+    await page.evaluate(() => window.__TC3D.api('home').endPeek()); await page.waitForTimeout(1500);
+  }
 }
 if (SEGS.includes('warp')) {
   for (const [id, label] of [['port', 'נמל'], ['airport', 'שדה'], ['city_square', 'כיכר']]) {

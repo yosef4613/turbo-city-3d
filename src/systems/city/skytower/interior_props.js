@@ -36,7 +36,7 @@ export function makeFloor(kind, G0) {
   const liftDoor = [sx * ap, sz * ap], liftOut = [sx * (ap + 1.6), sz * (ap + 1.6)], cab = [sx * (ap - 1.4), sz * (ap - 1.4)];
   const yawSouth = Math.atan2(sx, -sz), yawNorth = yawSouth + Math.PI;
   return { kind, cx, cz, y, H, L, P, outline, glass, walk, wing, wingYaw, core, ap, liftDoor, liftOut, cab, sx, sz, yawSouth, yawNorth,
-    entry: P(0, 6.4), exitDoor: P(0, 7.3) };
+    entry: P(0, 6.4), exitDoor: P(0, 7.3), exitSill: P(0, 7.5) };
 }
 
 const S = SURF, TAU = Math.PI * 2;

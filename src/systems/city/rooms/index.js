@@ -1,6 +1,6 @@
 // ערכת החדרים — הפנים של כל המבנים בעיר (r4-inside-kit). קובץ קטן שנטען עם העיר: רשימת המבנים, הכניסות מבחוץ, הליכה דרך הדלת (בלי כפתור), מעבר קצר, יציאה ושמירה.
 // כל השאר (הערכה, והקובץ של כל מבנה) נטען רק בכניסה הראשונה. להוספת מבנה: docs/v2/rooms_kit.md — קובץ ‎<שם>.place.js וקובץ ‎<שם>.js.
-import { showOverlay } from '../airport/terminal/overlay.js';
+import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 

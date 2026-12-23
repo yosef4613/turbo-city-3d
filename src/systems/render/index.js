@@ -828,6 +828,8 @@ export default function createRender() {
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
     setCameraOverride(pose) { override = pose || null; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
+    // המאגר שהסצנה מצוירת אליו (קלט ה-postfx), או null — ישר למסך (low). לחימום תוכניות: core/interior_loader.js
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {
       if (!mat || opts.wet === false || wetMats.has(mat)) return;

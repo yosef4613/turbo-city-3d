@@ -23,13 +23,13 @@ export function ext(K) {
   let E = EX.get(K); if (E) return E;
   const id = K.stage + K.place + ':'; // רמה שכבר נבנתה בכניסה קודמת: הצורות העדינות נלקחות מהמטמון (הבנייה דטרמיניסטית)
   const lv = new Map(), get = (n) => { let L = lv.get(n); if (!L) { const c = SAVED.get(id + n); lv.set(n, L = { n, cache: c || null, G: c ? NONE : FREE.pop() || new Geo(24000) }); L.G.count = 0; } return L; };
-  const level = K.level, finish = K.finish, stats = K.stats;
+  const level = K.level, finish = K.finishSteps, stats = K.stats;
   let tris = 0;
   E = { cur: get(0), dy: 0, fold: false };
   EX.set(K, E); manN = 0;
   K.level = (n) => { level(n); E.cur = get(n); return K; };
   K.stats = () => { const s = stats(); s.tris += Math.round(tris); return s; };
-  K.finish = () => {
+  K.finishSteps = function* (tod) {
     for (const L of lv.values()) {
       level(L.n);
       const probe = K.moving(new THREE.Object3D(), NOP), g = probe.parent; g.remove(probe);
@@ -38,11 +38,13 @@ export function ext(K) {
       if (!L.cache && L.G.count) { L.cache = L.G.build(true); bounds(L.cache); SAVED.set(id + L.n, L.cache); }
       if (L.G !== NONE) { L.G.count = 0; if (FREE.length < 2) FREE.push(L.G); }
       if (L.cache) { const q = new THREE.BufferGeometry(); for (const k in L.cache.attributes) { const t = L.cache.attributes[k]; q.setAttribute(k, new THREE.BufferAttribute(t.array, t.itemSize, t.normalized)); } q.boundingSphere = L.cache.boundingSphere.clone(); q.boundingBox = L.cache.boundingBox.clone(); tris += q.attributes.position.count / 3; const m = new THREE.Mesh(q, STUB); m.name = 'garage-ext-' + L.n; g.add(m); }
+      yield;
     }
     level(0);
-    const root = finish();
+    const root = yield* finish(tod);
     // רמה רחבה (האולם — 76 מ'): מחלקים את הרשתות לפרוסות לאורך x, כדי שמה שמחוץ למבט לא יצויר
     for (const L of lv.values()) if (L.slice) root.traverse((g) => { if (g.name === 'level-' + L.n) for (const m of [...g.children]) if (m.isMesh && /^garage-(surf|ext)-/.test(m.name)) slice(g, m); });
+    yield;
     return root;
   };
   return E;

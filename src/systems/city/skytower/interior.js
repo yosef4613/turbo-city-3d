@@ -10,16 +10,18 @@
 //   מבעד לזכוכית, צליל, והדלתות נפתחות למעלה.
 //   קומת התצפית: זכוכית מהרצפה עד התקרה מסביב, 3 טלסקופים (F — מבט מוגדל), שלטי כיוון עם מרחקים למקומות אמיתיים,
 //   מפת העיר, קפה קטן וספסלים.
+// הבנייה (buildTower) — בצעדים ופעם אחת (core/interior_loader.js, הטוען ב-index.js; הגאומטריה והאפייה ב-Worker): מתחילה כשמתקרבים
+// לדלת, וביציאה הפנים נשאר בזיכרון. מה שמתאפס בכל כניסה — ב-enterTower.
 // הכלים: ההולך והאנשים של הטרמינל (city/airport/terminal), מסך המעבר, ומצלמת הפנים המשותפת (רואים את יוסף מאחור).
 import * as THREE from 'three';
 import { offsetRing } from '../buildings.js';
 import { makeFloor } from './interior_props.js';
-import { makeAtlas, materials, buildFloor, attach, doorSurf, signsGeometry, createCab } from './interior_link.js';
+import { makeAtlas, materials, buildFloor, attach, doorSurf, signsGeometry, createCab, floorArgs, setLight } from './interior_link.js';
 import { createWalker } from '../airport/terminal/walker.js';
-import { createPeople } from '../airport/terminal/people.js';
-import { showOverlay } from '../airport/terminal/overlay.js';
+import { peopleSteps } from '../airport/terminal/people.js';
+import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
-import { walkDoor } from '../../../core/walkdoor.js';
+import { walkDoor, arrive } from '../../../core/walkdoor.js';
 
 export const TICKET = 45;            // מחיר הכרטיס לתצפית (₪)
 const LIFT_S = 12;                    // משך הנסיעה במעלית
@@ -34,26 +36,23 @@ function inPoly(x, z, poly) {
   return inside;
 }
 
-// ---------- הבקר: כניסה, הליכה, מעלית, טלסקופ, יציאה ----------
-export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
-  const api = (id) => { try { return ctx.api(id); } catch { return null; } };
-  const call = (id, fn, ...a) => { const s = api(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
-  const toast = (text, icon = 'info', ms = 3600) => call('ui', 'toast', text, { icon, ms });
-  const ov = showOverlay('מגדל הרקיע', start === 'deck' ? 'קומת התצפית · עולים…' : 'הלובי · נכנסים…', 0.1, { row: ['לובי', 'מעלית מהירה', 'תצפית 148'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
-  const t0 = performance.now();
-  await new Promise((r) => setTimeout(r, 30));
-  const q = call('render', 'quality') === 'low' ? 'low' : 'high';
-  const M = materials();
-  const atlas = makeAtlas(world); // interior_surf
-  const floors = {};
+// הבנייה בצעדים (yield — נשימה, yield 0..1 — גם התקדמות): שתי הקומות, תא המעלית, האטלס, דלתות המעלית והדמויות → V
+export function* buildTower(S, { ctx, world, G0 }) {
+  const R = ctx.api('render'), q = R.quality() === 'low' ? 'low' : 'high';
+  const M = materials(), root = new THREE.Group(), floors = {}; root.name = 'skytower-in';
+  const atlas = makeAtlas(world);
+  yield;
+  S.label('גאומטריה (Worker)');
+  const data = yield S.job('skytower.geo', floorArgs(world, q, TICKET)); // interior_surf — נתונים טהורים (interior_props.js)
+  S.label('קומות');
   for (const kind of ['lobby', 'deck']) {
     const F = makeFloor(kind, G0);
-    const B = buildFloor(F, world, atlas, q, TICKET); // interior_surf
+    const B = buildFloor(data[kind], atlas); // interior_surf
     const group = new THREE.Group(); group.name = 'skytower-in-' + kind;
     group.position.set(F.cx, F.y, F.cz);
     const main = new THREE.Mesh(B.mainGeo, M[kind].mat), glass = new THREE.Mesh(B.glassGeo, M.glass); // interior_surf
     glass.renderOrder = 4;
-    group.add(main, glass); // interior_surf
+    group.add(main, glass); root.add(group); // interior_surf
     F.signList = B.signs; F.group = group; F.B = B;
     attach(M, F, group); // interior_surf
     // ההולך: בתוך הזכוכית, מחוץ לליבה (חוץ מהתא, כשנוסעים)
@@ -61,20 +60,19 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     const bounds = { x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, z0: Math.min(...zs) - 1, z1: Math.max(...zs) + 1 };
     F.walker = createWalker(B.colliders, [], (x, z) => !inPoly(x, z, F.walk) || inPoly(x, z, F.coreBlock || (F.coreBlock = offsetRing(F.core, 0.35))), bounds);
     floors[kind] = F;
-    ov.progress(kind === 'lobby' ? 0.35 : 0.6);
+    yield kind === 'lobby' ? 0.25 : 0.35;
   }
-  const cab = createCab(M, atlas, floors), cabRing = offsetRing(floors.lobby.core, -0.36); call('render', 'add', cab.group); // interior_surf
+  const cab = createCab(data.cab, M, atlas, floors); root.add(cab.group); // interior_surf
+  yield;
+  S.label('שלטים');
+  yield* atlas.paintSteps();
   M.sign.map = atlas.tex; M.sign.needsUpdate = true;
-  for (const F of Object.values(floors)) {
-    const sm = new THREE.Mesh(signsGeometry(F.signList), M.sign); sm.renderOrder = 3; F.group.add(sm);
-    F.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.tcShadowSet = true; o.userData.shadow = false; o.frustumCulled = false; } });
-    call('render', 'add', F.group);
-  }
-  // דלתות המעלית (שתי כנפיים בכל קומה)
-  // שתי הכנפיים — רשת אחת לכל קומה (קריאת ציור אחת); בכל שינוי — רק המיקומים של הקודקודים
+  yield 0.45;
+  // דלתות המעלית: שתי הכנפיים — רשת אחת לכל קומה (קריאת ציור אחת); בכל שינוי — רק המיקומים של הקודקודים (setDoors)
   const doorBox = new THREE.BoxGeometry(0.78, 2.6, 0.05).toNonIndexed(); // interior_surf
   const pv = doorBox.attributes.position.array, pn = doorBox.attributes.normal.array, nvp = pv.length / 3;
   for (const F of Object.values(floors)) {
+    const sm = new THREE.Mesh(signsGeometry(F.signList), M.sign); sm.renderOrder = 3; F.group.add(sm);
     const g2 = new THREE.BufferGeometry();
     g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pv.length * 2), 3));
     const nn = new Float32Array(pn.length * 2), c = Math.cos(-F.yawSouth), sn = Math.sin(-F.yawSouth);
@@ -82,10 +80,39 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     g2.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
     g2.boundingSphere = new THREE.Sphere(new THREE.Vector3(F.liftDoor[0], 1.35, F.liftDoor[1]), 4);
     doorSurf(g2, pv, pn, nvp, 0.78, 2.6); // interior_surf
-    const d = new THREE.Mesh(g2, M[F.kind].mat); d.castShadow = false; d.receiveShadow = false; d.userData.tcShadowSet = true;
-    F.group.add(d); F.doorMesh = d;
-    F.open = 0; setDoors(F, 0);
+    F.doorMesh = new THREE.Mesh(g2, M[F.kind].mat); F.group.add(F.doorMesh);
+    F.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.tcShadowSet = true; o.userData.shadow = false; o.frustumCulled = o === F.doorMesh; } });
+    yield;
   }
+  // הדמויות: אותן דמויות בשתי הקומות (עוברות עם השחקן — peopleFor); התצפית משתמשת במה שהלובי כבר הזמין
+  S.label('דמויות');
+  const opts = { quality: q, layer: 0, pool: POOL, workerRole: 'staff' };
+  floors.lobby.people = yield* peopleSteps(S, floors.lobby.group, floors.lobby.B.spots, opts);
+  floors.deck.people = yield* peopleSteps(S, floors.deck.group, floors.deck.B.spots.slice(0, 6), { ...opts, eager: 0 });
+  yield 0.8;
+  setLight(M, 0);
+  root.updateMatrixWorld(true);
+  S.label('כרטיס');
+  yield* S.warm(root, { layer: 0 });
+  return { root, floors, atlas, M, cab, pv, enter: enterTower };
+}
+// שחרור מהזיכרון
+export function dropTower(V) {
+  for (const F of Object.values(V.floors)) try { F.people.detach(); } catch { /* */ }
+  V.cab.dispose(); // interior_surf
+  for (const F of Object.values(V.floors)) F.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  V.atlas.tex.dispose();
+}
+
+// ---------- הבקר: כניסה, הליכה, מעלית, טלסקופ, יציאה. V — מה ש-buildTower בנתה; t0 — מתי נכנסו; onExit — אחרי היציאה ----------
+function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
+  const api = (id) => { try { return ctx.api(id); } catch { return null; } };
+  const call = (id, fn, ...a) => { const s = api(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
+  const toast = (text, icon = 'info', ms = 3600) => call('ui', 'toast', text, { icon, ms });
+  const { root, floors, cab, pv } = V, nvp = pv.length / 3, cabRing = offsetRing(floors.lobby.core, -0.36);
+  for (const F of Object.values(floors)) setDoors(F, 0);
+  cab.at(floors.lobby.y);
+  call('render', 'add', root);
   function setDoors(F, k) {
     F.open = k;
     const rx = Math.cos(F.yawSouth), rz = Math.sin(F.yawSouth), c = Math.cos(-F.yawSouth), sn = Math.sin(-F.yawSouth);
@@ -96,13 +123,10 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     });
     P.needsUpdate = true;
   }
-  ov.progress(0.75);
   let floor = floors[start === 'deck' ? 'deck' : 'lobby'];
   let people = null;
-  async function peopleFor(F) {
-    try { if (people) people.detach(); } catch { /* */ }
-    people = null;
-    try { people = await createPeople(F.group, F.kind === 'deck' ? F.B.spots.slice(0, 6) : F.B.spots, { quality: q, layer: 0, pool: POOL, workerRole: 'staff' }); people.place(F.walker.st.x, F.walker.st.z); } catch (e) { ctx.warn('מגדל הרקיע: האנשים — ' + (e && e.message)); people = null; }
+  function peopleFor(F) {
+    try { if (people) people.detach(); people = F.people; people.attach(); people.place(F.walker.st.x, F.walker.st.z); } catch (e) { ctx.warn('מגדל הרקיע: האנשים — ' + (e && e.message)); people = null; }
   }
   const cam = call('render', 'camera');
   const savedNear = cam ? cam.near : null;
@@ -118,14 +142,12 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   function placeAt(F, where) {
     if (where === 'cab') F.walker.place(F.cab[0], F.cab[1], F.yawSouth);
     else if (where === 'liftOut') F.walker.place(F.liftOut[0], F.liftOut[1], F.yawSouth);
-    else F.walker.place(F.entry[0], F.entry[1], F.yawNorth);
+    else { const a = arrive(F.exitSill, [F.sx, F.sz], 'enter'); F.walker.place(a.x, a.z, F.yawNorth); }
   }
   placeAt(floor, start === 'deck' ? 'liftOut' : 'entry');
   if (start === 'deck') S.ticket = true;
-  await peopleFor(floor);
-  ov.progress(1);
+  peopleFor(floor);
   const buildMs = Math.round(performance.now() - t0);
-  ov.close(Math.max(0, 900 - buildMs));
   setTimeout(() => toast(start === 'deck' ? 'קומת התצפית · F ליד טלסקופ — מבט מוגדל' : 'ברוכים הבאים למגדל הרקיע · F ליד הדלפק — כרטיס לתצפית, ליד המעלית — לעלות', 'info', 5200), 900);
   ctx.emit('skytower:entered', { floor: floor.kind, ms: buildMs });
 
@@ -171,7 +193,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     return true;
   }
   function act(a) {
-    if (a.id === 'exit') { exit(); return; }
+    if (a.id === 'exit') return; // יוצאים בהליכה, דרך הדלת
     if (a.id === 'desk') { openMenu('desk', 'מגדל הרקיע — כרטיסים ומודיעין', [{ label: S.ticket ? 'כבר יש לך כרטיס לתצפית' : `כרטיס לתצפית, קומה 148 · ₪${TICKET}`, run: () => buyTicket() }, { label: 'מתי מופע המזרקות?', run: () => toast('כל כמה דקות, באגם שמול הכניסה — מהתצפית רואים אותו מלמעלה', 'info', 5000) }]); return; }
     if (a.id === 'shop') { openMenu('shop', 'חנות המזכרות', [['דגם קטן של המגדל', 39], ['גלויה מהתצפית', 5], ['כובע מגדל הרקיע', 29]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:shop') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else { S.bought++; toast(`קנית ${n} · ₪${p}`, 'shop'); } } }))); return; }
     if (a.id === 'cafe') { openMenu('cafe', 'קפה הרקיע', [['קפה', 12], ['מאפה', 14], ['מיץ תפוזים', 11]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:cafe') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else toast(`${n} — בתיאבון, עם נוף של כל העיר`, 'shop'); } }))); return; }
@@ -242,6 +264,8 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     call('render', 'setCameraOverride', { x, y, z, lx: x + Math.sin(sc.yaw) * cp * 10, ly: y + Math.sin(sc.pitch) * 10, lz: z - Math.cos(sc.yaw) * cp * 10, fov: 16 });
     call('player', 'puppet', { x: floor.cx + sc.x, y: floor.y, z: floor.cz + sc.z, heading: sc.yaw, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: false });
   }
+  // ---------- הדלת: יוצאים בהליכה (core/walkdoor.js), בפינה שבין שתי הכנפיים הדרומיות ----------
+  const L0 = floors.lobby, door = walkDoor(ctx, { id: 'skytower-exit', at: L0.exitSill, out: [L0.sx, L0.sz], halfW: 1.6, side: 'exit', go: () => { exit({ smooth: true }); } });
   // ---------- צעד ופריים ----------
   function step(dt) {
     if (S.closed) return;
@@ -252,9 +276,9 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     const W = floor.walker;
     const fwd = (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0), turn = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0);
     W.step(fwd, 0, I.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
+    door.step(dt, floor === L0 ? W.st : null);
+    if (S.closed) return;
     if (people) people.update(dt, W.st.x, W.st.z, Math.sin(W.st.yaw), -Math.cos(W.st.yaw));
-    // יוצאים מהלובי בהליכה, דרך הדלת
-    if (floor.kind === 'lobby') { if (!S.wd) { const e = floor.exitDoor; S.wd = walkDoor(ctx, { id: 'skytower-exit', name: 'הכיכר', at: [e[0] + floor.sx * 0.2, e[1] + floor.sz * 0.2], out: [floor.sx, floor.sz], halfW: 2, side: 'exit', go: () => exit() }); } S.wd.step(dt, W.st); if (S.closed) return; }
     if (S.menu) { hint(null); return; }
     const a = nearest();
     if (a) {
@@ -274,28 +298,36 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     view.frame({ x: st.x, z: st.z, y: 0, eyeY: st.eyeY, yaw: st.yaw, pitch: st.pitch, speed: st.speed, run: ctx.input.down('boost') && st.speed > 0.1 ? 1 : 0, seated: st.seated }, dt);
     if (people) people.frame();
   }
-  function exit() {
+  // smooth — הדלת: קודם המסך נסגר ורק אז מחליפים מקום; בלי — מיד (קפיצה במפה, משימה)
+  let leaving = null;
+  function exit({ smooth = false } = {}) {
+    if (leaving && !smooth) { swapOut(leaving); return true; }
     if (S.closed) return false;
     S.closed = true;
     hint(null); hidePanel();
     if (S.menu) { call('ui', 'closeChoice', S.menu.id); S.menu = null; }
-    const ov2 = showOverlay('מגדל הרקיע', 'יוצאים לכיכר…', 0, { row: ['להתראות'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
+    const ov2 = showOverlay('מגדל הרקיע', 'יוצאים לכיכר…', 0, { quick: !ctx.sync, engine: ctx.engine, row: ['להתראות'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
+    if (smooth && !ctx.sync) { leaving = ov2; ov2.shown.then(() => { if (leaving === ov2) swapOut(ov2); }); return true; }
+    swapOut(ov2);
+    return true;
+  }
+  function swapOut(ov2) {
+    leaving = null;
     try { view.release(); } catch { /* */ }
     call('render', 'setCameraOverride', null);
     if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); }
     try { if (people) people.detach(); } catch { /* */ }
-    call('render', 'remove', cab.group); cab.dispose(); // interior_surf
-    for (const F of Object.values(floors)) { call('render', 'remove', F.group); F.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
-    atlas.tex.dispose();
+    call('render', 'remove', root); // הפנים נשאר בזיכרון לכניסה הבאה (dropTower משחרר)
     try { offChoice && offChoice(); } catch { /* */ }
     ov2.close(450);
     ctx.emit('skytower:exited', {});
     if (onExit) onExit();
-    return true;
   }
   return {
     step, frame, exit,
     floor: () => floor.kind,
+    doorAmount: () => door.amount,
+    exitSill: () => ({ at: L0.exitSill.slice(), out: [L0.sx, L0.sz] }),
     mode: () => S.mode,
     ticket: () => S.ticket,
     pos: () => ({ x: floor.walker.st.x, z: floor.walker.st.z, yaw: floor.walker.st.yaw, floor: floor.kind, y: floor.y }),
