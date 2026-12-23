@@ -214,6 +214,13 @@ async function play(id) {
       if (!r.a) { await tap('mission'); await run(30); }
       continue;
     }
+    // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
+    if (rm) {
+      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0), rm.q); await run(20); } else await run(30);
+      await page.waitForTimeout(30);
+      continue;
+    }
     if (a.intro || (a.type === 'talk' && !/^F — /.test(a.objective)) || (!s.ctl && a.phase !== 'count' && !/^F — /.test(a.objective))) { await run(30); continue; }
     if (/^F — /.test(s.obj || a.objective) || /^F — /.test(a.objective)) {
       if (/החזק/.test(a.objective)) { await ev(() => window.__p.hold('action')); await run(60); await shot(`${id}_${a.stepId}_hold`); for (let i = 0; i < 40; i++) { await run(30); const b = await st(); if (!b.a || b.a.stepId !== a.stepId || (b.a.phase || '') !== (a.phase || '')) break; } await ev(() => window.__p.release('action')); await run(5); } else { await tap('action'); await run(25); }
@@ -230,7 +237,12 @@ async function play(id) {
       if (d > 130) { const car = await ev((p) => window.__TC3D.api('vehicles').nearest(p.x, p.z, 80, (o) => o.driver !== 'ai'), s.p); if (car) { await enterCar(car); continue; } }
       const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: tg.x, z: tg.z }, { r: Math.max(0.8, Math.min((tg.radius || 1) * 0.6, 8)), max: slice }]);
       tele += r.jumps || 0;
-      if (r.why === 'end') await run(20);
+      if (r.why === 'end') {
+        // דלת של חדר אמיתי: עוברים את הסף בהליכה, ומחכים שהחדר ייטען
+        const dr = await ev((t) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R) return null; for (const p of R.places()) for (const q of p.doors) if (!q.hidden && Math.hypot(q.x - t.x, q.z - t.z) < 2.5) return { x: q.sill[0] - q.out[0], z: q.sill[1] - q.out[1] }; return null; }, tg);
+        if (dr) { await ev((t) => window.__p.walk(t, { r: 0.6, max: 160 }), dr); for (let i = 0; i < 60 && (await ev(() => window.__TC3D.api('city').rooms().state())) === 'entering'; i++) { await page.waitForTimeout(250); await run(2); } }
+        await run(20);
+      }
       continue;
     }
     const race = (a.type === 'race' && a.phase === 'run') || (a.type === 'scene' && a.phase === 'gates'), chase = a.type === 'chase' || a.type === 'follow';
