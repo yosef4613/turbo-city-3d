@@ -186,6 +186,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
           await toFallback(e, 'init', err);
         }
       }
+      for (const x of entries.values()) if (x.impl && typeof x.impl.prewarmPart === 'function') x.impl.prewarmPart(d.id); // render: שיידרים של מה שכבר נבנה
       e.initMs = now() - tInit; // זמן הטעינה של המערכת (לדוח האבחון)
       e.initHeapMB = heap0 >= 0 ? Math.round((heapNow() - heap0) / 1048576) : null;
       done += W(d.id);
