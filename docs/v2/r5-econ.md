@@ -108,5 +108,10 @@
 - `tests/missions/hints.mjs` נתקעת בטעינה גם בבנייה שלפני השינויים (e30fa47e).
 - לא נבדק על מחשב אמיתי.
 
+## בדיקות על הבנייה הסופית
+assets · companies · economy 53/53 · smoke 24 · missions 146/146 · save 51/51 · apps 54 · ui 42 · hud 18 · check_build. ‏signs, reopen ו-exploits עברו לפני חיבור החברות.
+מיזוג ניסיון: ‏r5-econ עם r5-shops, ובנפרד עם r5-biz-inside, נקי, ו-assets עוברת. בין r5-shops ל-r5-biz-inside עצמם יש התנגשות ב-`inside/rooms/kiosk.js`, ‏`supermarket.js` ו-`tests/inside/inside.mjs`.
+ביצועים ב-low ליד 4 עסקים: הכול בבעלות עם עובדים — ‎+2 עד ‎+5 קריאות ציור (מתוך 25–31) ועד ‎+11 אלף משולשים; אירוע פעיל — עד עוד 5 קריאות. אפס תוכניות שיידר חדשות. בלי נכסים — אותו דבר כמו קודם.
+
 ## צילומים
 `docs/v2/r5-econ/`: ‏01 שלט הבעלות · 02 הטלפון · 03 האירועים · ‏companies_* החברות.
