@@ -583,8 +583,13 @@ async function driveTo(t, o = {}) {
   const s = await st();
   const key = (o.id || '') + ':' + Math.round(t.x) + ',' + Math.round(t.z);
   let d = o.id && driveStates[key];
+  // המרדף בסמטאות (m13): נוסעים אחרי האפור בדרך שלו, כמו שחקן שרואה אותו — ולא בעיקוף על הכבישים הגדולים
+  if (o.chase && !s.boat) {
+    const al = await ev(([p, t]) => { const P = window.__TC3D.m13path; if (!P) return null; const near = (q) => { let b = 0, d = 1e9; P.forEach((c, i) => { const e = Math.hypot(c[0] - q.x, c[1] - q.z); if (e < d) { d = e; b = i; } }); return [b, d]; }; const [i, di] = near(p), [j, dj] = near(t); return di < 35 && dj < 25 && j > i ? [[p.x, p.z], ...P.slice(i + 1, j + 1).map((c) => [c[0], c[1]]), [t.x, t.z]] : null; }, [{ x: s.p.x, z: s.p.z }, { x: t.x, z: t.z }]);
+    if (al) o = { ...o, pts: al, speed: Math.min(o.speed || 30, 17) };
+  }
   // מרדף: היעד זז, אבל מוני התקיעה (רוורס) נשמרים בין מנה למנה
-  if (!d && o.chase && driveStates.chase) d = { pts: roadPath({ x: s.p.x, z: s.p.z }, t), st: { ...driveStates.chase, s: 0, i: 1 } };
+  if (!d && o.chase && driveStates.chase) d = { pts: o.pts || roadPath({ x: s.p.x, z: s.p.z }, t), st: { ...driveStates.chase, s: 0, i: 1 } };
   if (!d) {
     const pts = o.pts || (s.boat ? await ev(([a, b]) => window.__bot.waterPath(a, b), [s.p, t]) : roadPath({ x: s.p.x, z: s.p.z }, t));
     d = { pts, st: null };

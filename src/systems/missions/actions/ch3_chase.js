@@ -424,6 +424,7 @@ function beginSpy(E, M, s, st) {
   return true;
 }
 function beginFlee(E, M, s, st) {
+  if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.m13path = buildScene(E).P.pts; // לבודק במקשים: הדרך של האפור בסמטאות (לא על רשת הכבישים)
   const sc = buildScene(E);
   const V = E.api('vehicles'), g = V.get(M.greyVid);
   const P = sc.P;
