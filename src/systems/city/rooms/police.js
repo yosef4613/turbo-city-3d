@@ -314,7 +314,7 @@ export default (pl) => {
         { at: [-8, -13.5], w: 2.4, h: 2.5, kind: 'open', frame: true, frameM: JAMB }, { at: [-10.4, -7], w: 1.1, color: '#6d4527' }, { at: [1, -12], w: 1.5, h: 2.25, kind: 'double', color: '#a9774a' }, { at: [7, -12], w: 1.6, h: 2.3, kind: 'open', frame: true, frameM: JAMB }, { at: [1.5, -15], w: 1.9, h: 2.3, kind: 'slide' },
       ] },
     ],
-    furnish, people, actions, evidence,
+    keep: true, furnish, people, actions, evidence,
     start(R) {
       const st = S; for (const id of ['receipt', 'can', 'paper', 'folder', 'gift', 'sirenL', 'sirenR', 'pin0', 'pin1', 'pin2']) show(R, id, false); show(R, 'cones14', !!cs(R).solved); show(R, 'folder', !!done18(R)); if (cs(R).a) R.props.clueCone.position.set(32.05, 0, -1.75);
       const g = R.props.mug.position; st.mugHome = { x: g.x, y: g.y, z: g.z, yaw: -H2 }; st.pose = {}; for (const id of ['toy1', 'toy2']) R.props[id].userData.home = null;
