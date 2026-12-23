@@ -55,7 +55,7 @@ async function leave() {
   if ((await st()).rm) { await note('לא יצא בהליכה'); await ev(() => window.__TC3D.api('city').rooms().exit()); await step(60); }
 }
 // ---- התחלה: 25 מ' מהדמות, והולכים אליה ----
-await ev(({ sid, after }) => { window.__SID = sid; const G = window.__TC3D, M = G.api('missions'); G.step(20); if (M.active()) M.abort(); if (G.api('player').vehicle()) G.api('player').exit(); M._doneForTest(after); G.step(60); const q = M._sideSpot(sid); G.api('player').teleport(q.x + Math.sin(q.h) * 22, q.z - Math.cos(q.h) * 22, q.h + Math.PI); G.step(200); }, { sid: 'ss_' + ID, after: story.start.after || [] });
+await ev(({ sid, after, dir, far }) => { window.__SID = sid; const G = window.__TC3D, M = G.api('missions'); G.step(20); if (M.active()) M.abort(); if (G.api('player').vehicle()) G.api('player').exit(); M._doneForTest(after); G.step(60); const q = M._sideSpot(sid); const a = q.h + dir * Math.PI / 180; G.api('player').teleport(q.x + Math.sin(a) * far, q.z - Math.cos(a) * far, a + Math.PI); G.step(200); }, { sid: 'ss_' + ID, after: story.start.after || [], dir: +arg('dir', '0'), far: +arg('far', '22') }); await shot('approach');
 const q0 = await ev(() => window.__TC3D.api('missions')._sideSpot(window.__SID)); tick0 = await ev(() => window.__TC3D.state().tick); await shot('hook');
 for (let i = 0; i < 6 && !(await st()).a; i++) await walkTo(q0, 1.6, 600);
 if (!(await st()).a) { await note('הסיפור לא התחיל בהליכה'); await ev(() => window.__TC3D.api('missions').start(window.__SID, { force: true })); }
@@ -68,6 +68,7 @@ while (guard++ < 1600) {
   if (same > 45) { await note('תקוע: ' + s.a.objective + ' ' + JSON.stringify(q || {}).slice(0, 200)); await ev(() => { const M = window.__TC3D.api('missions'); M.trigger('skip'); M.trigger('interact'); }); await step(60); if (same > 60) break; }
   const want = PATH[ci];
   if ((s.a.type === 'choice' || (q && q.ask)) && !s.a.intro && want) { await step(40); await shot('choice'); if (await ev((w) => window.__TC3D.api('missions').trigger('choose', w), want)) { ci++; console.log('     » ' + want); await step(30); continue; } }
+  if (await ev(() => /שוב!/.test(document.body.innerText))) { await step(20); await tap('action'); if (t - lastShot >= 4) { lastShot = t; await shot('tap'); } continue; } // לחיצות חוזרות על F
   if (s.a.intro || s.a.scene || s.a.locked || s.sp || (q && (q.speaking || q.busy))) { await step(45); if (t - lastShot >= 4) { lastShot = t; await shot(s.a.stepId.split('.')[1]); } continue; }
   if (q && q.goto) {
     const g = q.goto, up = g.y > FY + 6, isUp = s.p.y > FY + 6; if (up !== isUp && ID === 'clock') { await climb(up); continue; }
