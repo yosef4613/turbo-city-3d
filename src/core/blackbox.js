@@ -149,6 +149,7 @@ export function createBlackbox({ bus, persist = true }) {
     else if (gc && gap < 0.6 * raw) cause = 'gc';
     else if (sm > big) { cause = 'system'; what = sys; }
     else if (P.sim > big) { cause = 'system'; what = sys || 'סימולציה'; }
+    else if (gap < 0.5 * raw) cause = 'mixed'; // הזמן בתוך הפריים, ומפוזר בין כמה מערכות (הפירוט בדוח)
     // נשאר 'outside': רוב הזמן מחוץ ללולאה — הדפדפן (LoAF) ישלים; ניקוי זיכרון, אם היה, נרשם לצד הסיבה
     return { cause, what, gc, sys, sm, mk };
   }

@@ -49,6 +49,8 @@ await page.waitForTimeout(1500);
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 console.log(`קופסה שחורה — ${MIN} דקות, איכות ${Q}, האטה פי ${RATE.toFixed(1)} (כיול ${calib.toFixed(0)} מ"ש, ייחוס ${REF})`);
+const BUSY = REF && calib > 1.8 * REF;
+if (BUSY) console.log('⚠ המכונה עמוסה או איטית מהייחוס: המספרים מנופחים. להריץ שוב כשאין שום דבר אחר ברקע.');
 
 // התסריט רץ בתוך העמוד; כל קטע מקבל חלק מהזמן
 const run = page.evaluate(async (SEC) => {
@@ -144,6 +146,6 @@ const cuts = (k) => R.audio.filter((a) => a[1] === k && !['skip', 'station', 'ex
 const val = { stallsPerMin: r1(total.n / mins), stallSecPerMin: r1(total.ms / 1000 / mins), worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: errs.length };
 const fails = Object.entries(LIMIT.limit || {}).filter(([k, l]) => val[k] > l).map(([k, l]) => `${k}: ${val[k]} > ${l}`);
 console.log('\n' + Object.entries(val).map(([k, v]) => `${k} ${v}${LIMIT.limit && LIMIT.limit[k] != null ? ' / ' + LIMIT.limit[k] : ''}`).join(' · '));
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ min: MIN, q: Q, rate: RATE, calib, val, fails, ...R }, null, 1));
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ min: MIN, q: Q, rate: RATE, calib, busy: !!BUSY, val, fails, ...R }, null, 1));
 console.log(fails.length ? '\n✗ מעל התקרה:\n  ' + fails.join('\n  ') : '\n✓ בתוך התקרה');
 process.exit(fails.length && !argv.includes('--no-fail') ? 1 : 0);
