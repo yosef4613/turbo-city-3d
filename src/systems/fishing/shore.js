@@ -455,6 +455,6 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     hud, ready, scene: group, start, stop, update, frame, active: () => on,
     state: () => ({ phase: S ? S.phase : 'idle', spot: S ? S.spot.id : null, rod: S ? S.rod : null, bait: S ? S.bait : null, dist: S ? Math.max(0, S.far - S.edge) : 0, fishIn: S && S.phase === 'wait' && S.c ? 1 - (S.wait - S.w) / 2.4 : 0, fight: S && S.fight ? { T: S.fight.T, dist: S.fight.dist, from: S.dist0, side: S.fight.side, stam: S.fight.stam, big: S.fight.big, jump: S.jumpT } : null }),
     snapsalert: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text() }),
-    dispose() { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.material.dispose(); group.removeFromParent(); F3.teardown(); },
+    dispose(keep = false) { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.material.dispose(); group.removeFromParent(); if (!keep) F3.teardown(); },
   };
 }

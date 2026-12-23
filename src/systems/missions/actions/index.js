@@ -8,7 +8,7 @@
 let mods = {};
 try {
   // vite מחליף את הקריאה הזאת בזמן הבנייה. ב-Node (בדיקות) אין import.meta.glob — נופלים ל-catch
-  mods = import.meta.glob(['./ch[1-4]*.js', './ch[7-8]*.js'], { eager: true });
+  mods = import.meta.glob(['./ch[1-4]*.js', './ch[7-8]*.js', '../../fishing/life/missions_step.js'], { eager: true });
 } catch { mods = {}; }
 
 const warn = (t, e) => console.warn('missions/actions: ' + t + (e ? ' ' + (e.message || e) : ''));

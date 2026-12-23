@@ -74,10 +74,10 @@ const SHORE = [
   { id: 'jetty_4', x: 850, z: J.z + J.hw - 0.75, y: J.y, dir: S, depth: 2.4, name: 'מזח הדיג · עמדה 4' },
   // אלה כבר ב-data/fishing/spots.json (מכונה 84): אותם id ומקום — כאן רק בשביל הציוד שעומד שם. known: לא להוסיף שוב ב-addSpot
   { id: 'marina_1', x: 842, z: 1050, y: 1.7, dir: W, depth: 5.8, name: 'מזח הדיג הצפוני', known: true },
-  // מזחים 2–4: בקצה קשורות סירות הדיג (sea.json), ולכן העמדה 12 מ' פנימה, על צד המזח שאין בו סירה קשורה
-  { id: 'marina_2', x: 853, z: 1095.5, y: 1.7, dir: S, depth: 9, name: 'המזח השני', known: true },
-  { id: 'marina_3', x: 853, z: 1139.5, y: 1.7, dir: 0, depth: 11, zone: 'rock', name: 'מזח המים העמוקים', known: true },
-  { id: 'marina_4', x: 853, z: 1184.5, y: 1.7, dir: 0, depth: 8.1, name: 'מזח המרינה', known: true },
+  // בצד המזח, ברווח בין הסירות הקשורות: בקצות מזחים 2–4 קשורות סירות הדיג להשכרה וסירת המבחן (sea.json · berth)
+  { id: 'marina_2', x: 854, z: 1093.9, y: 1.7, dir: N, depth: 9.8, name: 'המזח השני', known: true },
+  { id: 'marina_3', x: 862, z: 1138.9, y: 1.7, dir: N, depth: 8.8, zone: 'rock', name: 'מזח המים העמוקים', known: true },
+  { id: 'marina_4', x: 876, z: 1183.9, y: 1.7, dir: N, depth: 6, name: 'מזח המרינה', known: true },
   { id: 'breakwater', x: 799, z: 1120, y: 1.3, dir: W, depth: 14, zone: 'rock', name: 'שובר הגלים', boat: true, known: true }, // מגיעים בסירה
   { id: 'island_pier', x: 563.6, z: 1784.4, y: 1.7, dir: Math.PI / 4, depth: 3.5, zone: 'rock', name: 'נמל הדייגים באי', known: true },
   { id: 'promenade', x: 878, z: 1650, y: 1.8, dir: W, depth: 3, zone: 'sand', name: 'חוף הטיילת', known: true },
