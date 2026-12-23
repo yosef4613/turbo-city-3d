@@ -70,6 +70,18 @@ try {
   ok('הנוסע הולך מהדלתות אל תחנת המוניות', r.walking && r.walking.state === 'walk', JSON.stringify(r.walking));
   ok('הנוסע מחכה בתחנה', r.atStand && r.atStand.d < 1.5, JSON.stringify(r.atStand));
   ok('עוצרים ליד התחנה — הנוסע עולה והנסיעה מתחילה', r.drop, `${r.phase}`);
+  // הדלת לתחנת המוניות באולם הנחיתות (מכונה 55: קו הסף היה מאחורי הקיר): הולכים אליה מבפנים — ויוצאים
+  const w = await page.evaluate(async () => {
+    const T = window.__TC3D, tm = T.api('city').terminal(), P = T.api('player'); T.input.clear();
+    if (P.mode() === 'drive') { P.exit(); T.step(90); }
+    const s = tm.sills().find((q) => q.id === 'terminal-taxi'), st = tm.taxiStand();
+    const d = tm.door(); P.teleport(d.x, d.z, Math.PI); T.step(5); await tm.enter(); T.step(20); const inside = tm.state();
+    tm.walkTo(s.inside.at[0], 9, 0, 0, 1); T.step(3); T.input.hold('up'); let n = 0;
+    for (; n < 420 && tm.state() !== 'out'; n += 3) { T.step(3); if (n % 30 === 0) await new Promise((r) => setTimeout(r, 0)); }
+    T.input.clear(); T.step(10); const p = P.position();
+    return { inside, state: tm.state(), n, d: +Math.hypot(p.x - st.door.x, p.z - st.door.z).toFixed(1), ctl: P.controlEnabled() };
+  });
+  ok('מאולם הנחיתות הולכים אל דלת המוניות — ויוצאים, ליד התחנה', w.inside === 'in' && w.state === 'out' && w.d < 6 && w.ctl, JSON.stringify(w));
   const errs = errors.filter((e) => !/GL Driver|GPU stall|ReadPixels/.test(e));
   const sys = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k]) => k));
   ok('אין שגיאות', !errs.length && !sys.length, errs.slice(0, 3).join(' | ') + ' ' + sys.join(','));
