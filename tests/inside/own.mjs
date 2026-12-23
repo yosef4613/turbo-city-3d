@@ -11,6 +11,12 @@ import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
 if (!process.argv.includes('--no-build')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn', '--outDir', DIST, '--emptyOutDir'], { cwd: ROOT, stdio: 'inherit' }); if (b.status !== 0) process.exit(1); }
 const res = [], ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + (typeof i === 'string' ? i : JSON.stringify(i)) : ''}`); };
+{ // המלאי לפי השעה (owner.js · stockOf) — חישוב טהור, בלי דפדפן. שעה מוחלטת = יום × 24 + שעה
+  const { stockOf } = await import('../../src/systems/city/inside/owner.js'), at = (d, h) => d * 24 + h, st = { shelved: at(1, 12) };
+  const first = stockOf({}, at(1, 12)), same = stockOf(st, at(1, 20)), night = stockOf(st, at(2, 6.9)), morning = stockOf(st, at(2, 7.5)), late = stockOf(st, at(2, 9.5)), mine = stockOf({ shelved: at(2, 7.6) }, at(2, 8));
+  ok('מלאי: משלוח ראשון מחכה לבעלים, ואחרי הסידור אין ארגזים והמלאי יורד', first.crates === 6 && same.crates === 0 && night.crates === 0 && night.level < same.level && same.level < 1, [first, same, night]);
+  ok('מלאי: ב-7 בבוקר מגיעים ארגזים; ב-9 העובד כבר סידר; וגם יוסף יכול לסדר לפניו', morning.crates === 6 && late.crates === 0 && late.level > 0.9 && mine.crates === 0 && mine.level > 0.9, [morning, late, mine]);
+}
 const server = await serve(DIST, 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
   const page = await browser.newPage({ viewport: { width: 480, height: 270 } }); page.setDefaultTimeout(180000);
@@ -49,8 +55,6 @@ try {
   ok('F ליד הארגזים: הסחורה עוברת למדפים', s2.near === 'crates' && s2.crates === 0, s2);
   const s3 = await ev(() => { const H = window.__H; H.go('owner'); return H.f(); });
   ok('אחרי הקנייה: תפריט ניהול (קופה, שדרוג, עובד, מכירה)', s3 && ['קופה', 'לשדרג', 'עובד', 'למכור'].every((q) => s3.options.some((o) => o.includes(q))), s3 && s3.options);
-  const s4 = await ev(() => { const T = window.__TC3D, H = window.__H, I = H.I(), d0 = T.state().day; T.setTime(7.3); if (T.state().day === d0) T.setTime(31.3); T.step(200); return { tod: T.state().tod, day: [d0, T.state().day], crates: I.own().crates }; });
-  ok('בבוקר מגיעה סחורה חדשה (או שהיום לא התחלף בבדיקה)', s4.crates === 6 || s4.day[0] === s4.day[1], s4); await ev(() => window.__TC3D.setTime(12));
   const sv = await ev(() => { const s = window.__H.I().save(); window.__H.I().load(JSON.parse(JSON.stringify(s))); const old = { bag: [] }; const t = JSON.parse(JSON.stringify(s)); window.__H.I().load(old); window.__H.I().load(t); return t; });
   ok('שמירה: זוכרת מתי סידרו, ושמירה ישנה נטענת', sv.own && sv.own.hats && Number.isFinite(sv.own.hats.shelved), sv.own); await leave();
 
