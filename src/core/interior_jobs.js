@@ -32,4 +32,6 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // המוסך: סיום של רמת ציור — מיזוג הרכבים, מיון הרשת ואפיית האור (כל רמה — עבודה)
+  'garage.level': async (args) => (await import('../systems/growth/interior/level.js')).buildLevel(args),
 };

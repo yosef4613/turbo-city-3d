@@ -17,6 +17,7 @@ import { createInteriorView } from '../../../shared/interior_cam.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createActionMarks } from '../../../shared/interior_surf.js';
 
 export const GARAGE_LAYER = 8;
 const IN_GAP = 0.7; // קו הסף מבפנים: מ' מהקיר (ההולך נעצר ב-0.27)
@@ -103,6 +104,9 @@ function createWalker(col, bounds, groundAt) {
 }
 
 // places() → [{id, stage, door:{x,z,heading} (בעולם, מבחוץ), origin:{x,z,rotY,y} (נקודת 0 המקומית: מרכז הכניסה, ברצפה), name}]
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const dayOf = (tod) => Math.min(ss(5.2, 6.8, tod), 1 - ss(18.3, 19.8, tod));
+
 export function createInteriors(ctx, places) {
   const A = (id) => { try { return ctx.api(id); } catch (e) { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
@@ -120,12 +124,13 @@ export function createInteriors(ctx, places) {
   }
 
   // ---------- הבנייה בצעדים: טוען לכל מקום (old / branch / compound / showroom / fast) ----------
+  const lowQ = () => call('render', 'quality') === 'low';
   const LOADS = new Map(); // id → { pl, load }
   function loadOf(pl) {
     let q = LOADS.get(pl.id);
     if (!q) {
       q = { pl, load: null };
-      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') });
+      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { if (V.marks) V.marks.dispose(); try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') + (lowQ() ? ':low' : '') });
       LOADS.set(pl.id, q);
     }
     q.pl = pl;
@@ -138,33 +143,32 @@ export function createInteriors(ctx, places) {
     if (!mod || typeof mod.build !== 'function') throw new Error('אין עדיין פנים לשלב ' + pl.stage);
     yield S.CLOSE; // מכאן — עבודה בחוט הראשי
     S.label('חלקים');
-    const K = createKit({ layer: GARAGE_LAYER, stage: pl.stage, place: pl.id, ctx });
+    const K = createKit({ layer: GARAGE_LAYER, stage: pl.stage, place: pl.id, low: lowQ() });
     let whole = false;
     try {
       const r = mod.build(K, { stage: pl.stage, place: pl.id, museum: !!pl.museum });
       const B = (r && typeof r.next === 'function' ? yield* r : yield r) || {};
       yield 0.4;
       S.label('רשתות ושלטים');
-      const group = yield* K.finishSteps(ctx.clock ? ctx.clock.tod : 12);
+      const group = yield* K.finishSteps(S, ctx.clock ? ctx.clock.tod : 12);
       group.position.set(pl.origin.x, pl.origin.y, pl.origin.z);
       group.rotation.y = pl.origin.rotY;
+      const marks = createActionMarks(B.actions || []); if (marks) group.add(marks.mesh);
       group.traverse((o) => { o.layers.set(GARAGE_LAYER); if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
       group.updateMatrixWorld(true);
       yield 0.7;
       const walker = createWalker(B.colliders || K.colliders(), B.bounds || null, typeof B.groundAt === 'function' ? B.groundAt : null);
-      const V = { group, K, B, walker, actions: B.actions || [],
+      const V = { group, K, B, walker, marks, inv: new THREE.Matrix4().copy(group.matrixWorld).invert(), near: null, actions: B.actions || [],
         // הפתחים מבפנים: חוצים את הסף — יוצאים מאותו פתח
         doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-exit-' + i, at: [g.x, g.z + IN_GAP], out: [0, -1], halfW: g.halfW, y: 0, side: 'exit', go: () => { gate = g; exit({ smooth: true }); } }) })), t: 0, view: null };
       place(V);
       yield;
-      // מצב הפריים הראשון (שמיים, מסכים, אילו קומות מצוירות) — כדי שהתוכניות יתקמפלו מול האורות שבאמת יידלקו
+      // מצב הפריים הראשון (שמיים, מסכים, אילו קומות מצוירות) — כדי שהכול יעלה לכרטיס כמו שייראה
       K.update(0, 0, ctx.clock ? ctx.clock.tod : 12);
       if (typeof K.onWalk === 'function') K.onWalk(walker.st);
       yield;
       S.label('כרטיס');
       yield* S.warm(group, { layer: GARAGE_LAYER });
-      // רב־קומתי: גם שאר צירופי האורות (לכל רמת ציור נורות משלה) — אחרי הכניסה, ברקע, כדי שמעבר קומה לא ייתקע
-      if (!S.sync) for (const lights of K.lightSets()) S.after(() => S.warm(group, { layer: GARAGE_LAYER, lights, programsOnly: true }));
       whole = true;
       return V;
     } finally { if (!whole) K.dispose(); } // נכשל או בוטל באמצע
@@ -194,6 +198,7 @@ export function createInteriors(ctx, places) {
       I = await LOAD.ensure({ onProgress: ov.progress });
       if (!ctx.sync) await ov.shown;
       const { group, K, B, walker } = I;
+      K.use();
       const R0 = A('render');
       R0.add(group);
       group.updateMatrixWorld(true);
@@ -318,7 +323,7 @@ export function createInteriors(ctx, places) {
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
     for (const { d } of I.doors) { d.step(dt, W.st); if (state !== 'in') return; }
-    const a = nearestAction(W.st.x, W.st.z);
+    const a = I.near = nearestAction(W.st.x, W.st.z);
     if (a) {
       hint({ keys: ['F'], text: a.text });
       if (input.pressed('action')) {
@@ -330,8 +335,10 @@ export function createInteriors(ctx, places) {
   function frameIn(dt) {
     if (!I) return;
     I.t += dt;
-    I.K.update(I.t, dt, ctx.clock ? ctx.clock.tod : 12);
-    const W = I.walker;
+    const tod = ctx.clock ? ctx.clock.tod : 12, W = I.walker;
+    I.K.update(I.t, dt, tod);
+    I.K.ambient(dayOf(tod), I.inv); I.K.lightAt(W.st.x, W.st.z, W.st.y);
+    if (I.marks) I.marks.update(I.t, I.near);
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
