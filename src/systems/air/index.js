@@ -39,7 +39,9 @@ export default function create() {
 
   // ---------- הכלים שלך בעולם ----------
   function hideCraft(id) { const v = live.get(id); if (v) { live.delete(id); C.despawn(v); } }
-  function showCraft(o) { const m = M.model(o.m), vid = C.spawn(m, placeOf(o), o); if (vid) live.set(o.id, vid); return vid; }
+  function showCraft(o) { const m = M.model(o.m), vid = C.spawn(m, placeOf(o), o); if (vid) { live.set(o.id, vid); glow(o); } return vid; }
+  /** בתוך ההאנגר אין שמש: צבע הגוף מקבל מעט אור משלו (בלי אור חי), ובחוץ חוזר לרגיל */
+  function glow(o) { const g = call('vehicles', 'object3d', live.get(o.id)), on = o.at === 'bay' ? 0.34 : 0; if (!g || !g.traverse) return; const seen = new Set(); g.traverse((q) => { const m = q.material; if (!m || seen.has(m) || !m.emissive || m.transparent || m.map || /lamps/.test(q.name)) return; seen.add(m); if (m.vertexColors) m.emissive.setScalar(on * 0.16); else m.emissive.copy(m.color).multiplyScalar(on); }); }
   /** השחקן נשמר בתוך הכלי שלו (או לידו): המערכת של השחקן כבר החזירה אותו — מאמצים, ולא מציבים עוד אחד */
   function adopt(o, a) {
     const t = C.typeOf(M.model(o.m)), used = new Set(live.values()), mine = call('player', 'vehicle');
@@ -75,8 +77,8 @@ export default function create() {
     }
   }
   const isMoving = (o) => moving.some((q) => q.id === o.id);
-  function pullOut(o) { if (isMoving(o)) return false; const t = pullAt(o.bay); return tow(o, t, () => { o.at = { x: t.x, y: G, z: t.z, h: t.h }; }); }
-  function pushIn(o, quiet) { if (isMoving(o)) return false; if (quiet) { hideCraft(o.id); o.at = 'bay'; showCraft(o); return true; } return tow(o, bayAt(o.bay), () => { o.at = 'bay'; }); }
+  function pullOut(o) { if (isMoving(o)) return false; const t = pullAt(o.bay); return tow(o, t, () => { o.at = { x: t.x, y: G, z: t.z, h: t.h }; glow(o); }); }
+  function pushIn(o, quiet) { if (isMoving(o)) return false; if (quiet) { hideCraft(o.id); o.at = 'bay'; showCraft(o); return true; } return tow(o, bayAt(o.bay), () => { o.at = 'bay'; glow(o); }); }
   /** להביא כלי להאנגר או למנחת בבית, מכל מקום */
   function bring(id, where = 'bay') {
     const o = M.byId(id); if (!o || isMoving(o) || (ses && ses.vid === live.get(id)) || call('player', 'vehicle') === live.get(id)) return { ok: false, reason: 'הכלי בשימוש' };
@@ -94,7 +96,7 @@ export default function create() {
     const o = M.add(mid, look); ctx.emit('air:bought', { id: o.id, model: mid, price }); call('audio', 'play', 'coin', { volume: 0.7 }); return { ok: true, id: o.id, bay: o.bay + 1, price };
   }
   function sell(id) { const o = M.byId(id); if (!o || isMoving(o) || call('player', 'vehicle') === live.get(id)) return { ok: false, reason: 'הכלי בשימוש' }; const p = M.sellPrice(id); hideCraft(id); M.remove(id); call('economy', 'add', p, 'air:sell:' + o.m); ctx.emit('air:sold', { id, model: o.m, price: p }); return { ok: true, price: p }; }
-  function look(id, n) { const o = M.byId(id); if (!o) return { ok: false, reason: 'אין כלי כזה' }; const p = M.lookPrice(o, n); if (p <= 0) return { ok: false, reason: 'זה כבר המראה שלו' }; if (money() < p) return { ok: false, reason: 'אין מספיק כסף' }; pay(p, 'paint'); M.look(id, n); const v = live.get(id); if (v) C.look(v, o); ctx.emit('air:painted', { id, price: p }); return { ok: true, price: p }; }
+  function look(id, n) { const o = M.byId(id); if (!o) return { ok: false, reason: 'אין כלי כזה' }; const p = M.lookPrice(o, n); if (p <= 0) return { ok: false, reason: 'זה כבר המראה שלו' }; if (money() < p) return { ok: false, reason: 'אין מספיק כסף' }; pay(p, 'paint'); M.look(id, n); const v = live.get(id); if (v) { C.look(v, o); glow(o); } ctx.emit('air:painted', { id, price: p }); return { ok: true, price: p }; }
 
   // ---------- שיעור, מבחן, טיסת ניסיון ----------
   const busyWhy = () => { if (ses) return 'כבר באמצע טיסה'; if ((call('police', 'wanted') || 0) > 0) return 'לא עכשיו, המשטרה מחפשת אותך'; if (call('missions', 'active')) return 'קודם מסיימים את המשימה'; const w = call('render', 'weather'); void w; return null; };
