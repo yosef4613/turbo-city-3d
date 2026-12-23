@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
-import { palmXZ, PALM_DISCS } from '../../src/shared/palm.js';
+import { palmXZ, PALM_DISCS, PALM_RAMP } from '../../src/shared/palm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.resolve(process.argv[2] || '/tmp/island_shots');
@@ -18,6 +18,8 @@ const TODS = (arg('--tods', '12') || '12').split(',').map(Number);
 const P = (s, l) => palmXZ(s, l), LT = PALM_DISCS[0];
 // [x, y, z, lx, ly, lz] — y בעולם (מעל הים)
 const at = (a, y, b, ly) => [a[0], y, a[1], b[0], ly, b[1]];
+// הרחבה המערבית: u קדימה מתחילת הרמפה, l ימינה — [u, y, l, ...]
+const WL = (u, l, y, u2, l2, y2) => { const f = [Math.sin(PALM_RAMP.heading), -Math.cos(PALM_RAMP.heading)], q = (a, b) => [PALM_RAMP.x + f[0] * a - f[1] * b, PALM_RAMP.z + f[1] * a + f[0] * b]; return at(q(u, l), y, q(u2, l2), y2); };
 export const CAMS = {
   air: { cam: at(P(-560, 330), 260, P(-60, 0), 0), fov: 58 },
   top: { cam: at(P(-30, 10), 620, P(0, 0), 0), fov: 62 },
@@ -51,6 +53,9 @@ export const CAMS = {
   gate: { cam: at(P(-296, 5), 5, P(-250, 0), 9), fov: 66 },
   kiosk: { cam: at(P(-240, 33), 6, P(-218, 20), 5), fov: 64 },
   docks: { cam: at(P(-215, 100), 6, P(-243, 50), 3), fov: 62 },
+  ramp: { cam: at(P(-214, -160), 10, P(-245, -153), 3), fov: 58 },
+  west: { cam: WL(2, 7, 26, 60, 0, 1), fov: 62 },
+  westview: { cam: WL(62, 6, 6, 92, -6, 3), fov: 66 },
   ring: { cam: at(P(-30, 291), 5.2, P(-150, 252), 9), fov: 66 },
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -71,10 +76,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       T.api('render').setCameraOverride({ x, y, z, lx, ly, lz, fov: c.fov });
       T.step(1);
       // הגרסה הקרובה נטענת בייבוא דינמי ונבנית בסוף צעד (במצב בדיקה — כל התור בבת אחת): מעט ציורים, הרבה המתנה
-      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 120)); T.step(16); const I = T.api('city').island(); if (i >= 1 && (I.dist(x, z) > 900 || I.ready())) break; }
+      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 120)); T.step(16); const I = T.api('city').island(); if (i >= 1 && (!I || I.dist(x, z) > 900 || I.ready())) break; }
       T.step(1);
       const s = T.api('render').stats();
-      return { near: T.api('city').island().info().near, calls: s.calls, tris: s.triangles };
+      return { near: (T.api('city').island() || { info: () => ({ near: null }) }).info().near, calls: s.calls, tris: s.triangles };
     }, c);
     for (const t of TODS) {
       await page.evaluate(async (t) => { const T = window.__TC3D; T.setTime(t); T.step(20); T.step(20); T.step(2); }, t);

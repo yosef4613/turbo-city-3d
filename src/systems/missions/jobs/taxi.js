@@ -14,6 +14,8 @@
 // הנוסעים: גברים, בחורים, ילד עם אבא — אף פעם לא אישה או בת מעל גיל 6. מצוירים במערכת הדמויות (player/npc, ‏pose.look).
 import { headingOf } from '../../../core/util.js';
 import { readTime } from '../comms.js';
+import { hash01, onIsland, roadDist, villaStops } from '../island.js';
+import { PALM } from '../../../shared/palm.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -102,6 +104,15 @@ export const RIDES = [
     board: L('maariv.board', 'לכיכר העיר, לבית הכנסת הגדול. מעריב בעוד רבע שעה.'),
     ride: [L('maariv.ride1', 'הבן שלי לומד שם בערבים. אני תמיד בא לראות אותו לפני התפילה.')],
     thanks: L('maariv.thanks', 'בדיוק בזמן. יישר כוח!'), late: L('maariv.late', 'פספסתי את ברכו… טוב, העיקר שהגעתי.') },
+  // r4-fortress: מגדל השעון (בכיכר) ומבצר הצוק (נוסעים עד התצפית, ומשם ברגל)
+  { id: 'clock', type: 'rush', dest: 'city_square', looks: ['father', 'tourist'],
+    board: L('clock.board', 'למגדל השעון בכיכר, בבקשה. קבענו להיפגש שם בשעה עגולה, בדיוק כשהוא מצלצל.'),
+    ride: [L('clock.ride1', 'עולים שם מאה ושלושים מדרגות, ורואים את כל גלגלי השיניים עובדים.')],
+    thanks: L('clock.thanks', 'הגענו לפני הצלצול! תודה רבה.'), late: L('clock.late', 'כבר צלצל… טוב, נחכה לשעה הבאה.') },
+  { id: 'fortress', type: 'family', dest: 'hills_lookout', looks: ['father', 'tourist'],
+    board: L('fortress.board', 'לתצפית בגבעות. אנחנו עולים היום למבצר הצוק, בשביל הנחש!'),
+    ride: [L('fortress.kid1', 'אבא, באמת יש שם בור ענק בתוך ההר?'), L('fortress.ride1', 'באמת. תשעים מדרגות למטה. והבאנו מים.')],
+    thanks: L('fortress.thanks', 'תודה רבה! מפה ממשיכים ברגל.'), kidThanks: L('fortress.kidthanks', 'תודה, נהג! תעלה גם אתה פעם!') },
   { id: 'chazan', type: 'prayer', dest: 'old_town_market', looks: ['bochur'],
     board: L('chazan.board', 'לשוק, לבית הכנסת הישן. יש שם מניין של בחורים — ואני החזן היום!'),
     ride: [L('chazan.ride1', 'אני חוזר על הניגון בראש כל הדרך. אל תדאג, לא אשיר בקול.')],
@@ -142,6 +153,41 @@ export const RIDES = [
   { id: 'fan', type: 'fan', dest: 'racetrack', looks: ['fan'], from: 'side.taxi.09',
     ride: [L('fan.ride1', 'תלחץ על הגז! כמו שוקי בסיבוב האחרון!'), L('fan.ride2', 'ההגה כבד? שוקי אומר שהגה טוב מרגישים בידיים.')] },
 ];
+// ---------- נסיעות אל אי הדקל וממנו (r4-island) ----------
+// from: 'city' (איסוף בעיר כרגיל) | POI באי | 'villa' · dest: POI | 'villa'. נפרד מ-RIDES כדי שזרם ההגרלות לא ישתנה:
+// אחרי ההגרלות הרגילות, לפי הזרע של הנוסע, חלק מהנסיעות מוחלפות בנסיעה מהרשימה הזו (makeTaxiJob).
+export const ISLE_CHANCE = 0.22;
+export const ISLE_RIDES = [
+  { id: 'isle.hotel', type: 'regular', from: 'city', dest: 'palm_hotel', looks: ['suit', 'tourist'],
+    board: L('isle.hotel.board', 'למלון הדקל, בבקשה. באתי לשבע ברכות של אחיין, ואמרו לי שמהחדר רואים מים מכל הצדדים.'),
+    ride: [L('isle.hotel.ride1', 'זה הגשר האדום? בתמונות הוא נראה קטן. מקרוב — אני לא רואה איפה הוא נגמר.'), L('isle.hotel.ride2', 'אי בצורת דקל… מי שתכנן את זה בטח אהב תמרים.')],
+    thanks: L('isle.hotel.thanks', 'הגענו! איזה מקום. תודה, ושיהיה לך רק שמחות.') },
+  { id: 'isle.marina', type: 'family', from: 'city', dest: 'palm_marina', looks: ['father'],
+    board: L('isle.marina.board', 'למרינה של אי הדקל. מוישי בטוח שמשם תופסים את הדגים הכי גדולים.'),
+    ride: [L('isle.marina.kid1', 'אבא, אם נתפוס דג — הוא יבוא איתנו בשבת?'), L('isle.marina.ride1', 'קודם שיסכים להיתפס, מוישי.')],
+    thanks: L('isle.marina.thanks', 'תודה רבה! אם יהיה דג — נשמור לך ראש, לראש השנה.'), kidThanks: L('isle.marina.kidthanks', 'תודה, נהג!') },
+  { id: 'isle.light', type: 'quiet', from: 'city', dest: 'bay_light', looks: ['elder'],
+    board: L('isle.light.board', 'לפנס המפרץ, לאט ובנחת. יש שם ספסל, ואני רוצה לגמור פרק תהילים מול המים.'),
+    ride: [L('isle.light.ride1', 'אבא שלי היה אומר: מי שרואה אור מרחוק, כבר חצי הגיע.')],
+    thanks: L('isle.light.thanks', 'כאן. תודה, נסעת כמו שצריך.'), wild: L('isle.light.wild', 'אמרתי בנחת… הלב שלי כבר לא צעיר.') },
+  { id: 'isle.brit', type: 'rush', from: 'city', dest: 'villa', looks: ['avrech', 'bochur'],
+    board: L('isle.brit.board', 'לאי הדקל, מהר! ברית אצל חבר, אני הסנדק, וכולם כבר מחכים.'),
+    ride: [L('isle.brit.ride1', 'הוא גר בסמטה הזאת, או בזאת שלידה… כולן נראות כמו ענף. רגע, מצאתי.')],
+    thanks: L('isle.brit.thanks', 'בדיוק לפני המוהל. מזל טוב לכולנו!'), late: L('isle.brit.late', 'התחילו עם סנדק אחר… נו, העיקר שיש ברית.') },
+  { id: 'isle.flight', type: 'flight', from: 'palm_hotel', dest: 'airport_terminal', looks: ['suit', 'tourist'],
+    board: L('isle.flight.board', 'ממלון הדקל לשדה התעופה. ישנתי מצוין — קצת יותר מדי מצוין. הטיסה לא מחכה.'),
+    ride: [L('isle.flight.ride1', 'כל הלילה הפנס הסתובב מול החלון. ספרתי סיבובים במקום כבשים.')],
+    thanks: L('isle.flight.thanks', 'הספקתי! בפעם הבאה אזמין אותך לפני שאני נרדם.'), late: L('isle.flight.late', 'הדלפק נסגר… אחזור למלון. לפחות המיטה טובה.') },
+  { id: 'isle.shop', type: 'rush', from: 'villa', dest: 'old_town_market', looks: ['father', 'avrech'],
+    board: L('isle.shop.board', 'לשוק, בבקשה! יום שישי, אשתי שלחה אותי לחלות, ובאי יש הכול חוץ ממאפייה.'),
+    ride: [L('isle.shop.ride1', 'וילה על הים זה נחמד, עד שחסר לך פטרוזיליה.')],
+    thanks: L('isle.shop.thanks', 'תודה! עוד נשארו חלות, ניצלתי.'), late: L('isle.shop.late', 'נגמרו החלות עם השומשום. הביתה אחזור עם הסבר ארוך.') },
+  { id: 'isle.sunset', type: 'regular', from: 'palm_marina', dest: 'promenade', looks: ['chef', 'bochur'],
+    board: L('isle.sunset.board', 'מהמרינה לטיילת. הדגים כבר בצידנית, ואני לא מריח כלום. אתה תגיד.'),
+    ride: [L('isle.sunset.ride1', 'מהגשר רואים את כל העיר. בים היא נראית שקטה הרבה יותר.')],
+    thanks: L('isle.sunset.thanks', 'תודה רבה. ותפתח חלון, זה יעזור.') },
+];
+
 // שורות כלליות לאירועים (לפי סוג האירוע), ולסוף הנסיעה לפי הנוחות
 const GEN = {
   hit: [L('gen.hit1', 'אוי! זה היה קרוב מדי.'), L('gen.hit2', 'וואו! הכול בסדר?'), L('gen.hit3', 'בעדינות, בבקשה!')],
@@ -194,28 +240,60 @@ export function makeTaxiJob(E, j, h, force) {
     late: ride.late || (type.rush ? first(v && v.fail) : null), wild: ride.wild || (!type.rush ? first(v && v.fail) : null),
     ride: (ride.ride || []).slice(0, 2), kidThanks: ride.kidThanks || null,
   };
-  const lk = ride.looks[Math.floor(r() * ride.looks.length)];
+  let lk = ride.looks[Math.floor(r() * ride.looks.length)];
   const seed = Math.floor(r() * 1e6);
+  let trip = { ride, type, lines, dist, pickup: pick, dropoff: ride.dest, pickName: h.poiName(pick), destName: h.poiName(ride.dest), startAt: pick };
+  if (force ? force.isle : hash01(seed) < ISLE_CHANCE) trip = islandTrip(E, h, pp, seed, pick, force && force.isle) || trip;
+  if (trip.look) lk = trip.look;
   // זמן יעד לממהרים: מהירות ממוצעת ~11 מ"ש בעיר, ועוד מרווח
-  const deadline = type.rush ? Math.round((dist / 11 + 25) / 5) * 5 : null;
-  const destName = h.poiName(ride.dest), pickName = h.poiName(pick);
-  const est = fareFor(dist, 0, night);
+  const deadline = trip.type.rush ? Math.round((trip.dist / 11 + 25) / 5) * 5 : null;
+  const destName = trip.destName, pickName = trip.pickName;
+  const est = fareFor(trip.dist, 0, night);
   // הבקשה של הנוסע והכלל של הטיפ — שורה בכרטיס ההוראות
-  const request = ride.request || type.request || '';
-  const note = (request ? 'הנוסע מבקש: ' + request + '. ' : '') + 'הטיפ — לפי איך שנהגת: מהירות, מכות, בלימות' + (type.quiet ? ', צפירות ורדיו.' : '.');
-  const dispatch = [{ id: 'taxi.dispatch', char: (j && j.giver) || 'rivi', text: `נסיעה חדשה: ${type.name === 'נוסע' ? 'נוסע' : 'נוסע ' + type.name} מחכה ליד ${pickName}. עצור לידו — הוא יעלה לבד.` }];
+  const request = trip.ride.request || trip.type.request || '';
+  const note = (request ? 'הנוסע מבקש: ' + request + '. ' : '') + 'הטיפ — לפי איך שנהגת: מהירות, מכות, בלימות' + (trip.type.quiet ? ', צפירות ורדיו.' : '.');
+  const dispatch = [{ id: 'taxi.dispatch', char: (j && j.giver) || 'rivi', text: `נסיעה חדשה: ${trip.type.name === 'נוסע' ? 'נוסע' : 'נוסע ' + trip.type.name} מחכה ליד ${pickName}. עצור לידו — הוא יעלה לבד.` }];
   return {
-    ...h.base, start: { at: pick },
+    ...h.base, start: { at: trip.startAt },
     ...(force && force.gig ? { id: 'gig:' + force.gig, gig: force.gig, title: force.title || h.base.title, giver: force.giver || h.base.giver } : {}),
     summary: (force && force.summary) || '', note,
     intro: { kind: (force && force.kind) || 'msg', lines: force && force.intro ? force.intro : dispatch },
     steps: [{
-      id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger', taxi: { ride: ride.id, type: ride.type, look: lk, seed, kid: !!type.kid, deadline, lines, est, drop: h.heb('ל', destName), request, name: ride.name || null },
-      pickup: pick, dropoff: ride.dest, radius: 15,
+      id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger', taxi: { ride: trip.ride.id, type: trip.ride.type, look: lk, seed, kid: !!trip.type.kid, deadline, lines: trip.lines, est, drop: h.heb('ל', destName), request, name: trip.ride.name || null },
+      pickup: trip.pickup, dropoff: trip.dropoff, radius: 15,
       objective: `איסוף נוסע: ${pickName} · הורדת נוסע ${h.heb('ב', destName)}`,
     }],
     reward: { money: est }, // מתעדכן בסוף הנסיעה: המונה + הטיפ
-    done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
+    done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: (trip.ride === ride && ride.from) || trip.ride.id, taxiRide: trip.ride.id,
+  };
+}
+
+// נסיעה אל האי או ממנו. מהאי — רק כשהשחקן קרוב אליו; אחרת איסוף בעיר (מהמקום שכבר הוגרל) אל האי
+function islandTrip(E, h, pp, seed, pick, only = null) {
+  const W = E.api('world'), net = E.env().net;
+  if (!W.poi('palm_hotel')) return null;
+  const nearIsle = Math.hypot(h.here.x - PALM.C[0], h.here.z - PALM.C[1]) < 460; // על האי או בפתחו (הטיילת כ־590 מ' — לא)
+  const list = ISLE_RIDES.filter((x) => (x.from === 'city') !== nearIsle);
+  const ride = (only && ISLE_RIDES.find((x) => x.id === only)) || list[Math.floor(hash01(seed + 3) * list.length) % list.length];
+  const villas = villaStops(net);
+  const spot = (id, k) => {
+    if (id === 'villa') { const v = villas[Math.floor(hash01(seed + k) * villas.length) % villas.length]; return v && { at: { x: v.x, z: v.z, heading: v.heading }, name: v.label }; }
+    const p = W.poi(id);
+    if (!p) return null;
+    if (!onIsland(p)) return { at: id, name: h.poiName(id), p };
+    const q = net.nearest(p.x, p.z, { maxDist: 60, filter: (e) => !e.bridge });
+    return q && { at: { x: q.x, z: q.z, heading: q.heading }, name: h.poiName(id) };
+  };
+  const from = ride.from === 'city' ? { at: pick, name: h.poiName(pick) } : spot(ride.from, 4);
+  const to = spot(ride.dest, 5);
+  if (!from || !to) return null;
+  const type = TYPES[ride.type] || TYPES.regular;
+  const A = ride.from === 'city' ? pp : from.at, B = to.p || to.at;
+  if (!A || !Number.isFinite(A.x)) return null;
+  const lines = { board: ride.board, thanks: ride.thanks, late: ride.late || null, wild: ride.wild || null, ride: (ride.ride || []).slice(0, 2), kidThanks: ride.kidThanks || null };
+  return {
+    ride, type, lines, dist: Math.max(400, roadDist(net, A, B)), look: ride.looks[Math.floor(hash01(seed + 6) * ride.looks.length) % ride.looks.length],
+    pickup: from.at, dropoff: to.at, pickName: from.name, destName: to.name, startAt: from.at,
   };
 }
 

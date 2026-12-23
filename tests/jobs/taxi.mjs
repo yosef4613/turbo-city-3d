@@ -296,6 +296,8 @@ try {
     const say = () => (document.querySelector('.tc-taxi .say') || {}).textContent || '';
     const honk = () => { T.input.hold('horn'); T.step(3); T.input.release('horn'); T.step(150); };
     const out = {};
+    // (r4-island) נסיעות מלאות אל אי הדקל וממנו: איסוף, נסיעה, הורדה ותשלום
+    out.isle = ['isle.hotel', 'isle.brit', 'isle.sunset'].map((id) => { const q = ride(id); return { id, err: q.err, drop: q.drop, fare: q.fare && q.fare.total != null ? q.fare.total : q.fare && (q.fare.pay || q.fare.fare), dest: q.brief && q.brief.note, x: Math.round(P.position().x), z: Math.round(P.position().z) }; });
     // שקט ונקי: הרדיו כבוי, בלי צפירות
     A.setStation('off');
     out.calm = ride('headache', () => { T.step(400); });
@@ -328,6 +330,7 @@ try {
     });
     return out;
   });
+  ok('אי הדקל: אל המלון, אל וילה, ומהמרינה לטיילת — נוסע נאסף, הגיע ושילם', (ch.isle || []).length === 3 && ch.isle.every((q) => !q.err && q.drop && q.fare > 0) && ch.isle.slice(0, 2).every((q) => Math.hypot(q.x - 335, q.z - 1270) < 380) && ch.isle[2].x > 800, JSON.stringify(ch.isle));
   const c = ch.calm || {}, l = ch.loud || {}, f = ch.flight || {};
   ok('הבקשה של הנוסע — בכרטיס ההוראות ובמונה', c.brief && /בלי צפירות/.test(c.brief.note) && /בקשה: .*בלי צפירות/.test(c.req), (c.brief && c.brief.note) + ' · ' + c.req);
   ok('נסיעה שקטה ונקייה: טיפ, ובלי פירוט של הורדות', c.fare && c.fare.tip > 0 && c.fare.breakdown && !c.fare.breakdown.length, JSON.stringify(c.fare));

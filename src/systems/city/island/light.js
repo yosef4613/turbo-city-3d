@@ -451,7 +451,7 @@ export function createLight({ ctx, sw, mats }) {
     frame(night, t, cp) {
       S.on = night > 0.02; S.angle = (t * SPIN) % (Math.PI * 2);
       const dx = cp.x - cx, dy = cp.y - R.lamp, dz = cp.z - cz, d = Math.hypot(dx, dy, dz) || 1;
-      mesh.visible = S.on && d < 4200;
+      mesh.visible = S.on && d < 4200 && !(cp.x > 1010 && cp.y < 30 && d > 700); // בתוך העיר בגובה הרחוב הבניינים מסתירים (כמו הצללית ב-index.js)
       if (mesh.visible) {
         mesh.rotation.y = -S.angle; // ציר האלומה בעולם: (cos angle, 0, sin angle)
         const al = Math.abs(dx * Math.cos(S.angle) + dz * Math.sin(S.angle)) / d; // כשהאלומה פונה אלינו — הבזק

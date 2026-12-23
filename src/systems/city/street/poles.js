@@ -37,6 +37,21 @@ export const lampClassic = wrap((b) => {
   b.cyl(0, 5.19, 0, 0.09, 0.02, 0.2, 4, l, false);
 });
 
+// הגרסאות הרחוקות: צללית, ראש זוהר ועדשות בלבד (מודרני 24, קלאסי 24, רמזור ~30 משולשים)
+export const lampModernFar = wrap((b) => {
+  const c = col('#5B6166');
+  b.cyl(0, -0.3, 0, 0.15, 0.07, 8.6, 3, c, false);
+  b.rod([0, 8.2, 0], [1.5, 8.62, 0], 0.07, c, 3);
+  b.box(1.75, 8.44, 0, 0.95, 0.2, 0.34, [1, 1, 1], 'fblru', { par: LAMP_P });
+});
+export const lampClassicFar = wrap((b) => {
+  const c = col('#2B2F2C');
+  b.cyl(0, -0.3, 0, 0.13, 0.06, 4.6, 3, c, false);
+  b.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 4, [1, 1, 1], false);
+  for (let i = b.g.count - 24; i < b.g.count; i++) b.g.q[i * 4] = K.LAMP;
+  b.cyl(0, 4.95, 0, 0.33, 0.04, 0.4, 4, c, false);
+});
+
 const LENS_Y = [0.36, 0, -0.36]; // אדום, צהוב, ירוק (יחסית למרכז הראש)
 const LENS_C = [col('#ff2a1a'), col('#ffb000'), col('#19e07a')];
 // רמזור: עמוד עם ראש קטן (3 מ'), זרוע באורך arm לכיוון +x, ראש עליון עם לוח רקע בשפה צהובה, כובע מעל כל עדשה, וראש
@@ -75,4 +90,16 @@ export const signalPole = (arm) => wrap((b, g) => {
   // ראש להולכי רגל
   b.box(0.21, 2.42, 0.02, 0.2, 0.62, 0.3, dk, 'fbrtu');
   for (const [y, k, slot] of [[2.76, LENS_C[0], 2], [2.46, LENS_C[2], 0]]) b.q([0.315, y, 0.12], [0.315, y, -0.08], [0.315, y + 0.21, -0.08], [0.315, y + 0.21, 0.12], [1, 0, 0], k, null, [K_LENS, slot, 3, 0]);
+});
+export const signalFar = (arm) => wrap((b, g) => {
+  const c = col('#3E4347'), dk = col('#15181C');
+  b.cyl(0, -0.3, 0, 0.16, 0.1, 6.4, 3, c, false);
+  b.rod([0, 6.0, 0], [arm, 6.0, 0], 0.08, c, 3);
+  b.box(arm, 6.0 - 1.15, -0.2, 0.5, 1.2, 0.26, dk, 'fblr');
+  b._w();
+  for (let i = 0; i < 3; i++) {
+    const y = 6.0 - 0.575 + LENS_Y[i], r = 0.13, P = [[arm + r, y - r, -0.38], [arm - r, y - r, -0.38], [arm - r, y + r, -0.38], [arm + r, y + r, -0.38]];
+    for (const [p, q, t] of [[0, 1, 2], [0, 2, 3]]) g.tri(P[p], P[q], P[t], [0, 0, -1], LENS_C[i], [0, 0], [0, 0], [0, 0], [K_LENS, i, 3, 0]);
+  }
+  b._w();
 });

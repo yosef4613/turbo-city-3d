@@ -2,7 +2,7 @@
 // הכול בחומרים של הערכה (kit_mat) ובמסכים שלה — בלי חומר או שיידר חדש.
 import { m as km } from './kit_mat.js';
 
-// הצבע נשמר בבית אחד, וקצוות משופעים מוארים ב-6% — לבן מלא "מתגלגל" לשחור. לכן כל צבע (חוץ מזוהר) נחתך ל-0xee
+// לובי מואר מאוד: צבע שלא זוהר נחתך ל-0xee, כדי שהלבן לא יישרף והקצוות יישארו נראים
 const cut = (c) => '#' + [1, 3, 5].map((i) => Math.min(238, parseInt(c.slice(i, i + 2), 16)).toString(16).padStart(2, '0')).join('');
 export const m = (t, c = '#ffffff', o = null) => km(t, o && o.glow >= 0.8 ? c : cut(c), o);
 export const C = {
