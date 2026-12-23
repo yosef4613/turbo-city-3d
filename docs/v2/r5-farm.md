@@ -19,3 +19,10 @@
 
 ## בדיקות
 `tests/farm/rules_node.mjs` (בלי דפדפן) · `tests/farm/farm.mjs` (המחזור ברגל, מקשים אמיתיים, 30/30).
+
+## חיבור לכלכלה של 77 (r5-econ) — למתאם
+אצלי חנות החווה היא שורה ב-`data/economy/econ.json` (‏`farmshop`, עם `at`). אצל 77 הרשימה עברה ל-`src/systems/economy/assets.js`, ובמיזוג צריך להוסיף שם שורה אחת (המזהה נשאר, אז שמירות נטענות):
+```js
+{ id: 'farmshop', src: 'A6-MARKET', group: 'biz', brand: 'farmmarket', name: 'חנות התוצרת של החווה', kind: 'בינוני', type: 'חנות תוצרת', chapter: 1, income: 15, bid: null, door: [1904.05, 121.25, 0.07, 1], post: 1.6, colors: { deep: '#263e17', accent: '#c0a422', light: '#eddfcc' }, slogan: 'ישר מהשדה', note: 'ליד השער של חוות טורבו. הבעלים מוכר תוצרת ב-10% יותר' },
+```
+החווה שואלת רק `economy.businesses()` ומחפשת `id === 'farmshop' && owned`. בלי השורה הכול עובד, רק אי אפשר לקנות את החנות.
