@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "המראה, התנועה והמקום של דמויות הסיפור פנים אל פנים (src/systems/player/npc). כולם על השלד של יוסף. צבעים — sRGB. scene.offset — במטרים במערכת ה-POI: [ימינה, קדימה] לפי ה-heading של ה-POI. face: 'poi' (פונה אל ה-POI), 'out' (גב ל-POI), או מספר (heading). prop — תפאורה קטנה שהמודול מציב.",
+ "note": "המראה, התנועה והמקום של דמויות הסיפור פנים אל פנים (src/systems/player/npc). כולם על השלד של יוסף. צבעים — sRGB. scene.offset — במטרים במערכת ה-POI: [ימינה, קדימה] לפי ה-heading של ה-POI. face: 'poi' (פונה אל ה-POI), 'out' (גב ל-POI), או מספר (heading). prop — תפאורה קטנה שהמודול מציב. accessories נוספים: hat (מגבעת), cap, peyot, tzitzit; outfit.long — מעיל ארוך; beard.length — אורך הזקן (1 = רגיל).",
  "characters": {
   "zeev": {
    "name": "זאב", "height": 1.72, "age": 68,
@@ -22,17 +22,17 @@
    "skin": "#cf9f80",
    "hair": { "style": "side", "color": "#4a3a2e" },
    "brows": { "thick": 0.6, "color": "#3a2c22" },
-   "beard": { "style": "full", "color": "#4a3a2e" },
+   "beard": { "style": "full", "color": "#4a3a2e", "length": 1.0 },
    "glasses": null,
    "face": { "jaw": 1.0, "nose": "round", "cheeks": 0.7, "wrinkles": 0.35 },
    "outfit": { "top": "vest", "shirt": "#f1efe8", "main": "#5b4636", "trousers": "#2f3540", "trim": "#d8a24a", "shoes": "#1c1512" },
-   "accessories": ["headphones", "kippah"],
+   "accessories": ["headphones", "kippah", "peyot"],
    "anim": { "posture": 0.05, "energy": 0.85, "gesture": "lively" },
    "scene": { "poi": "radio_station", "offset": [0, 9], "face": "poi", "pose": "sit", "prop": "studio" }
   },
   "shuki": {
    "name": "שוקי", "height": 1.79, "age": 23,
-   "build": { "width": 0.94, "belly": 0.0, "shoulders": 1.05 },
+   "build": { "width": 0.94, "belly": 0.0, "shoulders": 1.08 },
    "skin": "#c08d6b",
    "hair": { "style": "curly", "color": "#1d1611" },
    "brows": { "thick": 0.55, "color": "#17110d" },
@@ -66,7 +66,7 @@
    "brows": { "thick": 0.5, "color": "#24201c" },
    "beard": { "style": "goatee", "color": "#3a332c" },
    "glasses": { "style": "rect", "color": "#1d2024" },
-   "face": { "jaw": 0.95, "nose": "straight", "cheeks": 0.2, "wrinkles": 0.3 },
+   "face": { "jaw": 0.95, "nose": "straight", "cheeks": 0.2, "wrinkles": 0.3, "long": 1.06 },
    "outfit": { "top": "shirt_sweater", "shirt": "#dfe8ef", "main": "#2bb3a3", "trousers": "#4a4f55", "trim": "#1f7f74", "shoes": "#2b2119" },
    "accessories": ["blueprint_tube", "pen", "kippah"],
    "anim": { "posture": 0.1, "energy": 0.3, "gesture": "precise" },
@@ -80,7 +80,7 @@
    "brows": { "thick": 0.45, "color": "#121010" },
    "beard": { "style": "none", "color": "#151313" },
    "glasses": null,
-   "face": { "jaw": 1.08, "nose": "straight", "cheeks": 0.1, "wrinkles": 0.3 },
+   "face": { "jaw": 1.08, "nose": "hook", "cheeks": 0.1, "wrinkles": 0.3 },
    "outfit": { "top": "suit", "shirt": "#f4f4f2", "main": "#23272e", "trousers": "#23272e", "trim": "#6e1f2b", "shoes": "#0f0d0c" },
    "accessories": ["tie", "pocket_square", "watch"],
    "anim": { "posture": 0.0, "energy": 0.45, "gesture": "smooth" },
@@ -92,10 +92,10 @@
    "skin": "#b98262",
    "hair": { "style": "short", "color": "#e9e7e2" },
    "brows": { "thick": 0.85, "color": "#e2e0da" },
-   "beard": { "style": "full", "color": "#f2f1ec" },
+   "beard": { "style": "full", "color": "#f2f1ec", "length": 1.25 },
    "glasses": null,
    "face": { "jaw": 1.05, "nose": "big", "cheeks": 0.7, "wrinkles": 0.8 },
-   "outfit": { "top": "captain_jacket", "shirt": "#f3f2ee", "main": "#1d2b45", "trousers": "#1d2b45", "trim": "#d6b25a", "shoes": "#14110f" },
+   "outfit": { "top": "captain_jacket", "shirt": "#f3f2ee", "main": "#1b2a48", "trousers": "#1d2b45", "trim": "#d6b25a", "shoes": "#14110f" },
    "accessories": ["captain_hat"],
    "anim": { "posture": 0.2, "energy": 0.4, "gesture": "storyteller" },
    "scene": { "poi": "marina", "offset": [3, 6], "face": "poi", "pose": "stand", "prop": null }
@@ -108,7 +108,7 @@
    "brows": { "thick": 0.7, "color": "#211c18" },
    "beard": { "style": "mustache", "color": "#2a2420" },
    "glasses": null,
-   "face": { "jaw": 1.12, "nose": "straight", "cheeks": 0.2, "wrinkles": 0.3 },
+   "face": { "jaw": 1.12, "nose": "straight", "cheeks": 0.2, "wrinkles": 0.3, "chin": 0.8 },
    "outfit": { "top": "police_uniform", "shirt": "#3c5a86", "main": "#3c5a86", "trousers": "#1f2c44", "trim": "#e3c45a", "shoes": "#0f0d0c" },
    "accessories": ["police_cap", "badge", "radio"],
    "anim": { "posture": 0.0, "energy": 0.5, "gesture": "firm" },
@@ -138,11 +138,37 @@
    "glasses": null,
    "face": { "jaw": 0.92, "nose": "straight", "cheeks": 0.4, "wrinkles": 0.0 },
    "outfit": { "top": "overalls", "shirt": "#e9e4d8", "main": "#5d6b45", "trousers": "#5d6b45", "trim": "#434e31", "shoes": "#3a2a1e" },
-   "accessories": ["wrench", "kippah"],
+   "accessories": ["wrench", "kippah", "peyot"],
    "anim": { "posture": 0.0, "energy": 0.8, "gesture": "eager" },
    "scene": { "poi": "garage_turbo", "offset": [6, 4], "face": "poi", "pose": "stand", "prop": null }
   },
-  "menashe": {"name": "מנשה", "height": 1.68, "age": 91, "build": {"width": 0.98, "belly": 0.35, "shoulders": 0.94}, "skin": "#c99673", "hair": {"style": "receding", "color": "#dcd9d3"}, "brows": {"thick": 0.9, "color": "#e2e0da"}, "beard": {"style": "full", "color": "#eceae5"}, "glasses": {"style": "round", "color": "#3a3226"}, "face": {"jaw": 0.98, "nose": "big", "cheeks": 0.5, "wrinkles": 0.95}, "outfit": {"top": "suit", "shirt": "#f6f4ee", "main": "#2a2b30", "trousers": "#2a2b30", "trim": "#2a2b30", "shoes": "#141012"}, "accessories": ["kippah", "scarf"], "anim": {"posture": 0.6, "energy": 0.25, "gesture": "storyteller"}, "scene": {"poi": "hospital", "alt": "old_town_market", "offset": [-3, 6], "face": "poi", "pose": "stand", "prop": null}},
-  "yaakov": {"name": "יעקב", "height": 1.79, "age": 52, "build": {"width": 1.12, "belly": 0.45, "shoulders": 1.08}, "skin": "#b9845e", "hair": {"style": "short", "color": "#4a4038"}, "brows": {"thick": 0.8, "color": "#3a322c"}, "beard": {"style": "short", "color": "#5b5048"}, "glasses": null, "face": {"jaw": 1.1, "nose": "big", "cheeks": 0.5, "wrinkles": 0.5}, "outfit": {"top": "vest", "shirt": "#d8d2c4", "main": "#f2b705", "trousers": "#2f3a4a", "trim": "#e8e8e0", "shoes": "#2a1e16"}, "accessories": ["kippah", "radio", "pen"], "anim": {"posture": 0.1, "energy": 0.6, "gesture": "firm"}, "scene": {"poi": "port_gate", "offset": [4, 6], "face": "poi", "pose": "stand", "prop": null}}
+  "menashe": {
+   "name": "מנשה", "height": 1.68, "age": 91,
+   "build": { "width": 0.98, "belly": 0.35, "shoulders": 0.94 },
+   "skin": "#c99673",
+   "hair": { "style": "receding", "color": "#dcd9d3" },
+   "brows": { "thick": 0.9, "color": "#e2e0da" },
+   "beard": { "style": "full", "color": "#eceae5", "length": 1.7 },
+   "glasses": { "style": "round", "color": "#3a3226" },
+   "face": { "jaw": 0.98, "nose": "big", "cheeks": 0.5, "wrinkles": 0.95 },
+   "outfit": { "top": "suit", "shirt": "#f6f4ee", "main": "#17181c", "trousers": "#1b1c20", "trim": "#2a2b30", "shoes": "#141012", "long": true },
+   "accessories": ["hat", "peyot"],
+   "anim": { "posture": 0.6, "energy": 0.25, "gesture": "storyteller" },
+   "scene": { "poi": "hospital", "alt": "old_town_market", "offset": [-3, 6], "face": "poi", "pose": "stand", "prop": null }
+  },
+  "yaakov": {
+   "name": "יעקב", "height": 1.79, "age": 52,
+   "build": { "width": 1.12, "belly": 0.45, "shoulders": 1.08 },
+   "skin": "#b9845e",
+   "hair": { "style": "short", "color": "#4a4038" },
+   "brows": { "thick": 0.8, "color": "#3a322c" },
+   "beard": { "style": "short", "color": "#5b5048" },
+   "glasses": null,
+   "face": { "jaw": 1.1, "nose": "big", "cheeks": 0.5, "wrinkles": 0.5 },
+   "outfit": { "top": "vest", "shirt": "#d8d2c4", "main": "#f2b705", "trousers": "#2f3a4a", "trim": "#e8e8e0", "shoes": "#2a1e16" },
+   "accessories": ["kippah", "radio", "pen"],
+   "anim": { "posture": 0.1, "energy": 0.6, "gesture": "firm" },
+   "scene": { "poi": "port_gate", "offset": [4, 6], "face": "poi", "pose": "stand", "prop": null }
+  }
  }
 }
