@@ -134,7 +134,7 @@ try {
   await page.evaluate(() => {
     const T = window.__TC3D, C = T.api('city').skytower().in(), a = C.actions().find((q) => q.id === 'exit');
     const l = Math.hypot(a.x, a.z), dx = a.x / l, dz = a.z / l; // החוצה
-    C.walkTo(a.x - dx * 1.5, a.z - dz * 1.5, Math.atan2(dx, -dz)); T.step(4);
+    C.walkTo(a.x - dx * 0.3, a.z - dz * 0.3, Math.atan2(dx, -dz)); T.step(4); // מחוץ לטווח של פעולת המעלית (2.2 מ')
   });
   await page.waitForTimeout(2100); // אחרי מעבר בדלת, מי שקרוב אליה "דרוך" רק כעבור 2 שנ'
   await page.evaluate(() => window.__TC3D.step(4));
