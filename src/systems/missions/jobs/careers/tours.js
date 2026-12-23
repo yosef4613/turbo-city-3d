@@ -61,9 +61,10 @@ function funWatch(R) {
   };
 }
 
+function treesNear(E, p, r) { try { return ((E.api('world').data().props || {}).trees || []).filter((t) => Math.abs(t[0] - p.x) < r && Math.abs(t[1] - p.z) < r); } catch { return []; } }
 // ---------- אתר: מאיפה רואים אותו, איפה הקבוצה עומדת ואיפה חונים ----------
 function siteOf(R, s) {
-  const E = R.E, sb = subjectOf(E, { subject: s.poi, h: s.h, r: 12, dist: s.d, tall: s.tall });
+  const E = R.E, sb = subjectOf(E, { subject: s.poi, at: s.at, h: s.h, r: s.r || 12, dist: s.d, tall: s.tall });
   if (!sb) return null;
   sb.d = s.d;
   let v = null;
@@ -72,7 +73,17 @@ function siteOf(R, s) {
   if (!near) return null;
   // המדרכה בצד של האתר — מי שמצלם עומד בצד הכביש; בלי מקום שם, הצד השני
   const f = hd(near, sb), side = Math.cos(near.heading || 0) * Math.sin(f) - Math.sin(near.heading || 0) * Math.cos(f) >= 0 ? 1 : -1;
-  let g = null;
+  // מבין כמה מקומות לאורך הכביש — זה שאין בו עץ בין המצלמה, הקבוצה והאתר
+  const trees = treesNear(E, near, 60);
+  let g = null, gs = 1e9;
+  for (const k of [0, 6, -6, 12, -12, 18, -18, 25, -25, 33, -33]) for (const sd of [side, -side]) {
+    const q = ahead(near, near.heading || 0, k), c = sideSpot(E, q.x, q.z, { side: sd, extra: 1.7, end: 5, maxDist: 25 });
+    if (!c) continue;
+    const a = hd(c, sb); let bad = 0;
+    for (const t of trees) { const dx = t[0] - c.x, dz = t[1] - c.z, along = dx * Math.sin(a) - dz * Math.cos(a), lat = Math.abs(dx * Math.cos(a) + dz * Math.sin(a)); if (along > -9 && along < 34 && lat < (along < 8 ? 2.3 : 1.6 + along * 0.05)) bad++; }
+    const sc = bad * 40 + Math.abs(k) + (sd === side ? 0 : 6);
+    if (sc < gs) { gs = sc; g = c; }
+  }
   for (const k of [0, 8, -8, 16, -16, 24, -24]) for (const sd of [side, -side]) { if (g) break; const q = ahead(near, near.heading || 0, k); g = sideSpot(E, q.x, q.z, { side: sd, extra: 1.7, end: 5, maxDist: 25 }); }
   const spot = g || { x: near.x, z: near.z, h: 0, road: { ...near, cls: near.cls || 'street' }, side: 1 };
   const rd = spot.road, sh = E.shoulder({ ...rd }, -0.2) || rd;
@@ -182,7 +193,7 @@ function sights(R, list) {
   const n = R.stops.length;
   R.stops.forEach((st, i) => {
     R.add(drive(R, st, i, n), alightTask(R, st), {
-      id: 'talk', at: () => ahead(st.spot, st.face, 0.6, 2.6), r: 3, label: st.name, req: { foot: true }, go: 'צא וגש לקבוצה', f: `הסבר על ${st.name}`, wait: true,
+      id: 'talk', now: `מסביר על ${st.name}…`, at: () => ahead(st.spot, st.face, 0.6, 2.6), r: 3, label: st.name, req: { foot: true }, go: 'צא וגש לקבוצה', f: `הסבר על ${st.name}`, wait: true,
       enter(t) { t.k = -1; t.line = 0; },
       act() { const t = R.cur; if (t.k >= 0) return false; t.k = 0; R.lock(true); showSite(R, st, 11); return true; },
       tick(dt) {
@@ -227,7 +238,7 @@ function photo(R, list) {
     };
     const TX = { close: 'קרוב מדי — צעד אחורה', far: 'גש קרוב יותר', right: `זוז ימינה, עד ש${st.name} מאחוריהם`, left: `זוז שמאלה, עד ש${st.name} מאחוריהם`, turn: `סובב את המבט אל ${st.name}` };
     R.add(drive(R, st, i, n, van ? `סע ל${st.name.replace(/^ה/, '')} — הפעם רוצים את הרכב בתמונה: חנה בכיוון החץ` : null), alightTask(R, st, true), {
-      id: 'shoot', at: () => stand(), r: 14, label: 'מכאן מצלמים', req: { foot: true }, go: 'לך אל הסימון, מול הקבוצה', wait: true,
+      id: 'shoot', now: 'מצלמים!', at: () => stand(), r: 14, label: 'מכאן מצלמים', req: { foot: true }, go: 'לך אל הסימון, מול הקבוצה', wait: true,
       f: () => (R.waving ? 'צלם עכשיו!' : 'צלם (או חכה שינופפו — תמונה טובה יותר)'), can: () => (R.cur.s === 'ok' ? true : TX[R.cur.s] || 'רגע…'),
       enter(t) { t.k = -1; t.w = 0; t.s = ''; if (van && R.N) R.group.forEach((id, j) => { const v = G(), q = ahead(v, hd(st.sb, v), 1.9, (j - 1.5) * 0.95); if (R.N.get(id)) R.move(id, { x: q.x, z: q.z, h: hd(st.sb, v) }); }); R.note = van ? 'ביקשו: הרכב, הקבוצה והאתר בתמונה אחת' : `ביקשו: ${st.name} בדיוק מאחוריהם`; },
       act() {
@@ -316,7 +327,7 @@ function kidsTour(R, list) {
   R.stops.forEach((st, i) => {
     const o = shuffle(R.r, names.filter((x) => x !== st.name)).slice(0, 2);
     R.add({ ...quiz('riddle', 'חידה', st.riddle, st.name, o, () => { R.known = i + 1; st.hide = false; }, 'רמז: זה ' + (st.h > 60 ? 'משהו גבוה מאוד, רואים אותו מרחוק.' : 'מקום שעברתם לידו לא פעם. תחשבו…')), label: 'חידה' },
-      drive(R, st, i, n), alightTask(R, st), { ...quiz('look', 'מי מסתכל טוב?', st.q, st.o[0], st.o.slice(1), () => { R.idx = i + 1; }, 'תסתכלו טוב־טוב, התשובה ממש לפניכם.', st) });
+      drive(R, st, i, n), alightTask(R, st), { ...quiz('look', 'שאלה', st.q, st.o[0], st.o.slice(1), () => { R.idx = i + 1; }, 'תסתכלו טוב־טוב, התשובה ממש לפניכם.', st) });
     if (i < n - 1) R.add(recall(R), boardTask(R));
   });
   R.add(last(R));

@@ -118,7 +118,7 @@ function conePts(R, pts, list, signLast) {
       act() { const t = R.cur; R.hand(null, null); t.o.position.set(0, 0, 0); t.o.rotation.set(0, 0, 0); R.put(t.o, p.x, p.z, p.h || 0); list.push(t.o); R.E.play('click'); } };
   });
 }
-const collect = (R, at, list, more) => ({ id: 'collect', at, r: 2.4, label: 'קונוסים', req: { foot: true }, go: 'אסוף את הקונוסים', f: 'אסוף את הקונוסים והשלט', wait: true, enter(t) { t.k = -1; },
+const collect = (R, at, list, more) => ({ id: 'collect', now: 'אוספים את הקונוסים…', at, r: 2.4, label: 'קונוסים', req: { foot: true }, go: 'אסוף את הקונוסים', f: 'אסוף את הקונוסים והשלט', wait: true, enter(t) { t.k = -1; },
   act() { const t = R.cur; if (t.k >= 0) return false; t.k = 0; const v = R.E.vehicle(R.vid(TRUCK)); R.P.gesture && R.P.gesture('lift', 1.2); list.forEach((o, i) => R.after(i * 0.18, () => { const to = v ? ahead(v, v.heading, -1.7) : R.E.pos(); glide(R, o, o.position, { x: to.x, y: (v ? v.y || 0 : o.position.y) + 1.2, z: to.z }, 0.6, () => R.drop(o)); })); return true; },
   tick(dt) { const t = R.cur; if (t.k >= 0) t.k += dt; return t.k > 0.9 + list.length * 0.18; }, done() { list.length = 0; if (more) more(); } });
 
@@ -182,7 +182,7 @@ function lamp(R) {
       { id: 'basket', at: () => { const v = E.vehicle(R.vid(TRUCK)); return v && ahead(v, v.heading, -4.1); }, r: 2.2, label: 'סל ההרמה', req: { foot: true }, go: 'גש לסל ההרמה שמאחורי הטנדר', f: 'היכנס לסל',
         act() { const v = pose(); R.lock(true); R.up = true; R.upH = v ? hd(B, { x: l.hx, z: l.hz }) : 0; if (!Number.isFinite(R.upH) || D(B, { x: l.hx, z: l.hz }) < 0.4) R.upH = v ? v.heading : 0; const c = cam(); R.cam(c, { x: B.x, y: B.y + 1.3, z: B.z }, { sec: 600, fov: 52, blend: 0.6 }); E.flash('W — להרים את הסל', 2200); } },
       lift('rise', 1, 'החזק W — הרם את הסל עד הפנס'),
-      { id: 'swap', at: null, r: 9, go: 'החלף את הנורה', f: 'החלף את הנורה', wait: true, enter(t) { t.k = -1; },
+      { id: 'swap', now: 'מחליפים נורה…', at: null, r: 9, go: 'החלף את הנורה', f: 'החלף את הנורה', wait: true, enter(t) { t.k = -1; },
         act() { const t = R.cur; if (t.k >= 0) return false; t.k = 0; R.P.setAction('reach'); t.old = bulbM(false); t.nw = bulbM(true); R.root.add(t.old, t.nw); t.nw.visible = false; E.play('click');
           const head = { x: l.hx, y: l.hy - 0.06, z: l.hz }, bs = { x: B.x + 0.25, y: B.y + 0.75, z: B.z + 0.1 };
           t.old.position.set(head.x, head.y, head.z);
@@ -222,7 +222,7 @@ function bins(R) {
         enter(t) { t.c = 'green'; t.ok = false; },
         tick() { const t = R.cur, p = E.pos(), c = sp.oAt && D(p, sp.oAt) < D(p, sp.gAt) ? 'orange' : 'green'; if (c !== t.c) { t.c = c; E.stepChanged(R.M); } return t.ok; },
         act() { const t = R.cur; if (t.c === 'orange') { wrong++; R.slip('פח כתום הוא לאריזות — לא לזבל!', 8, wrong > 1); return false; } t.ok = true; held = sp.green; sp.green.userData.lid.rotation.x = 0; R.P.setAction('carryHeavy', { prop: null }); return true; } },
-      { id: 'hook', at: () => rear(5.8), r: 1.8, label: 'המתקן של המשאית', req: { foot: true }, go: 'דחוף את הפח אל המתקן שמאחורי המשאית', f: 'חבר את הפח והרם', wait: true, enter(t) { t.k = -1; },
+      { id: 'hook', now: 'הפח מתרוקן…', at: () => rear(5.8), r: 1.8, label: 'המתקן של המשאית', req: { foot: true }, go: 'דחוף את הפח אל המתקן שמאחורי המשאית', f: 'חבר את הפח והרם', wait: true, enter(t) { t.k = -1; },
         act() {
           const t = R.cur, v = truck(); if (t.k >= 0 || !v) return false;
           t.k = 0; held = null; R.P.setAction(null, { prop: null }); t.v = { x: v.x, z: v.z, h: v.heading, y: v.y || groundY(E, v.x, v.z) };

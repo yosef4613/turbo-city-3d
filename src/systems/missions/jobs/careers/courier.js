@@ -128,7 +128,7 @@ function envelopes(R) {
   });
   // השם על המעטפה מול השם על התיבה
   const post = (q, i, b) => ({
-    id: 'post', at: () => front(q.sp, 0.95), label: 'תיבות דואר', r: 1.9, req: null, wait: true,
+    id: 'post', now: 'המעטפה בפנים…', at: () => front(q.sp, 0.95), label: 'תיבות דואר', r: 1.9, req: null, wait: true,
     go: () => `רכב לתיבות הדואר ${i + 1} מתוך ${list.length} — מעטפה למשפחת ${q.names[q.to[b]]}`,
     f: () => `הכנס לתיבה של ${bank ? q.names[bank.pick] : ''} (המעטפה: משפחת ${q.names[q.to[b]]})`,
     can: () => (E.pos().mode === 'foot' ? true : 'צא מהאופניים (E)'),
@@ -261,7 +261,7 @@ function signatures(R) {
       tick: () => R.cur.done1,
     });
     R.add({
-      id: 'sign', at: () => front(o.sp), label: o.role, r: 2, req: { foot: true }, go: `גש לדלפק של ${o.role}`, f: `תן ל${o.role.replace(/^ה/, '')} לחתום`, wait: true,
+      id: 'sign', now: `${o.role} חותם…`, at: () => front(o.sp), label: o.role, r: 2, req: { foot: true }, go: `גש לדלפק של ${o.role}`, f: `תן ל${o.role.replace(/^ה/, '')} לחתום`, wait: true,
       enter(Q) { setup(); Q.k = -1; },
       act() {
         const t = R.cur; if (t.k >= 0) return false;
@@ -361,7 +361,7 @@ function rush(R) {
     id: 'unload', at: tail, label: 'הארגז', r: 1.8, req: { foot: true }, go: 'גש לארגז האחורי', f: `הוצא: ${J.item}`,
     act() { state = 'hand'; if (item) { item.visible = true; R.hand(Math.max(...J.spec.size) < 0.25 ? 'carrySmall' : 'carry', item); } E.play('click'); },
   }, {
-    id: 'give', at: () => (man && R.N && R.N.get(man)) || dest, label: 'הלקוח', r: 2.1, req: { foot: true }, go: 'תן ללקוח', f: `מסור: ${J.item}`, wait: true, enter(Q) { Q.k = -1; },
+    id: 'give', now: 'מוסר ללקוח…', at: () => (man && R.N && R.N.get(man)) || dest, label: 'הלקוח', r: 2.1, req: { foot: true }, go: 'תן ללקוח', f: `מסור: ${J.item}`, wait: true, enter(Q) { Q.k = -1; },
     act() {
       const t = R.cur; if (t.k >= 0) return false;
       t.k = 0; R.tEnd = R.M.t; if (R.N && man) R.N.wave(man, false);

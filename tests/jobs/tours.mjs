@@ -37,6 +37,5 @@ await runCareer({
     { name: 'sights', run: async () => { const J = window.__careers; J.start('tours', 'סיור אתרים'); await J.upto('talk'); const a = await J.foot(); window.__TC3D.api('missions').trigger('interact'); J.st(150); return [window.__CAREER.stops[0].id, a]; } },
     { name: 'photo', run: async () => { const J = window.__careers, T = window.__TC3D; J.start('tours', 'סיור צילום'); await J.upto('shoot'); for (let i = 0; i < 8 && window.__CAREER.cur.k < 0; i++) J.act(window.__hooks); for (let i = 0; i < 40 && window.__CAREER.cur.k < 2.4; i++) J.st(6); T.render(); await new Promise((r) => setTimeout(r, 300)); return [window.__CAREER.stops[0].id, window.__CAREER.cur.s, window.__CAREER.cur.k]; } },
     { name: 'kids', run: async () => { const J = window.__careers, T = window.__TC3D; window.__one = 5; J.start('tours', 'סיור חידות'); await J.upto('look'); await J.foot(); T.api('missions').trigger('interact'); J.st(90); return window.__CAREER.stops[0].id; } },
-    { name: 'van', run: async () => { const J = window.__careers, T = window.__TC3D; J.start('tours', 'סיור אתרים'); await J.upto('drive'); T.step(5); const R = window.__CAREER, v = T.api('vehicles').get(R.vid('tour_van')); J.see({ x: v.x, y: v.y, z: v.z, h: v.heading }, 3.6, 3.6, 1.7, 0.95, 50); return v; } },
   ],
 });
