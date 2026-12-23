@@ -2,6 +2,9 @@
 // aFac = (u, v): u — מספר "מפרצים" (חלונות) לאורך הקיר, v — גובה במטרים מבסיס הבניין (או אורך לאורך שיפוע הגג).
 // aPar = (kind, seed, floorH, extra): kind — סוג המשטח בשיידר (ראו materials.js, K).
 import * as THREE from 'three';
+import { hypot3 } from '../../shared/hypot.js';
+
+const Z2 = [0, 0]; // קואורדינטת חזית ריקה (קריאה בלבד)
 
 // ריבוע הצלע הארוכה של משולש (i — הקודקוד הראשון)
 export function triMaxEdge2(src, i) {
@@ -70,19 +73,33 @@ export class Geo {
     this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
   }
   // משולש עם נורמל מחושב (כיוון לפי סדר הנקודות)
-  triAuto(a, b, c, col, par, fa = [0, 0], fb = [0, 0], fc = [0, 0]) {
+  // (r4-load: כאן ובמרובע — בלי הקצאות ובלי Math.hypot; אותם מספרים בדיוק)
+  triAuto(a, b, c, col, par, fa = Z2, fb = Z2, fc = Z2) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
     let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-    const L = Math.hypot(nx, ny, nz) || 1;
-    this.tri(a, b, c, [nx / L, ny / L, nz / L], col, fa, fb, fc, par);
+    const L = hypot3(nx, ny, nz) || 1;
+    nx /= L; ny /= L; nz /= L;
+    while (this.count + 3 > this.cap) this.grow();
+    const r = col[0], g = col[1], bl = col[2], k = par[0], s = par[1], fh = par[2], ex = par[3];
+    this._pv(a, fa, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(b, fb, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
   }
-  quadAuto(a, b, c, d, col, par, fa = [0, 0], fb = [0, 0], fc = [0, 0], fd = [0, 0]) {
+  quadAuto(a, b, c, d, col, par, fa = Z2, fb = Z2, fc = Z2, fd = Z2) {
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
     const wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
     let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-    const L = Math.hypot(nx, ny, nz) || 1;
-    this.quad(a, b, c, d, [nx / L, ny / L, nz / L], col, fa, fb, fc, fd, par);
+    const L = hypot3(nx, ny, nz) || 1;
+    nx /= L; ny /= L; nz /= L;
+    while (this.count + 6 > this.cap) this.grow();
+    const r = col[0], g = col[1], bl = col[2], k = par[0], s = par[1], fh = par[2], ex = par[3];
+    this._pv(a, fa, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(b, fb, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(a, fa, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(d, fd, nx, ny, nz, r, g, bl, k, s, fh, ex);
   }
   // תיבה מסובבת סביב Y: מרכז (x,y0 בבסיס,z), מידות (w לאורך הכיוון ang, d לרוחב), גובה h
   box(x, y0, z, w, d, h, ang, col, par, opts = {}) {
@@ -166,7 +183,8 @@ export class Geo {
   // הוספת המשולשים של Geo אחר (סבב 4 — איחוד שכבות לרשת אחת לאריח). kind — דורס את aPar.x (סוג המשטח בשיידר)
   append(src, sel = 0, kind = null) {
     if (!src || !src.count) return;
-    const need = this.count + Geo.countSel(src, sel);
+    // (r4-load) יש מקום לכל המקור — בלי מעבר ספירה (הבחירה עצמה נבדקת פעם אחת לכל משולש)
+    const need = this.count + src.count <= this.cap ? 0 : this.count + Geo.countSel(src, sel);
     while (this.cap < need) this.grow();
     const o = this.count;
     if (!sel) {
@@ -175,12 +193,15 @@ export class Geo {
       this.f.set(src.f.subarray(0, n * 2), o * 2); this.q.set(src.q.subarray(0, n * 4), o * 4);
       this.count += n;
     } else {
-      for (let i = 0; i < src.count; i += 3) {
-        if (!Geo.pick(src, sel, i)) continue;
-        const d = this.count;
-        this.p.set(src.p.subarray(i * 3, i * 3 + 9), d * 3); this.n.set(src.n.subarray(i * 3, i * 3 + 9), d * 3); this.c.set(src.c.subarray(i * 3, i * 3 + 9), d * 3);
-        this.f.set(src.f.subarray(i * 2, i * 2 + 6), d * 2); this.q.set(src.q.subarray(i * 4, i * 4 + 12), d * 4);
-        this.count += 3;
+      // (r4-load) רצף של משולשים שנבחרו מועתק בבת אחת (קודם — עשר תצוגות זמניות לכל משולש)
+      const n = src.count;
+      for (let i = 0; i < n;) {
+        if (!Geo.pick(src, sel, i)) { i += 3; continue; }
+        let e = i + 3;
+        while (e < n && Geo.pick(src, sel, e)) e += 3;
+        copyVerts(src, i, e, this, this.count);
+        this.count += e - i;
+        i = e + 3; // המשולש e כבר נבדק ולא נבחר
       }
     }
     if (kind != null) for (let i = o; i < this.count; i++) this.q[i * 4] = kind;
@@ -202,21 +223,35 @@ export class Geo {
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
-  build(noBounds = false) {
+  // own — (r4-load) הבונה לא ישמש שוב לכתיבה: כשהוא מלא בדיוק, המאפיינים לוקחים את המערכים שלו בלי העתקה
+  build(noBounds = false, own = false) {
     const g = new THREE.BufferGeometry();
     const n = this.count;
-    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
+    const take = (a, k) => (own && a.length === n * k ? a : a.slice(0, n * k));
+    g.setAttribute('position', new THREE.BufferAttribute(take(this.p, 3), 3));
     // זיכרון GPU (סבב 3): נורמל ב-Int8 מנורמל (3 בתים במקום 12), צבע ב-Uint16 מנורמל (6 במקום 12) כשהוא בטווח 0..1.
     // השיידר מקבל אותם כ-float כרגיל (normalized) — אותה תמונה; כל העיר — כ-25% פחות זיכרון גיאומטריה.
     g.setAttribute('normal', packNormals(this.n, n));
     g.setAttribute('color', packColors(this.c, n));
-    g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2));
-    g.setAttribute('aPar', new THREE.BufferAttribute(this.q.slice(0, n * 4), 4));
+    g.setAttribute('aFac', new THREE.BufferAttribute(take(this.f, 2), 2));
+    g.setAttribute('aPar', new THREE.BufferAttribute(take(this.q, 4), 4));
     if (!noBounds) { g.computeBoundingSphere(); g.computeBoundingBox(); }
     return g;
   }
 }
 
+// הקודקודים [i, e) של src אל d ב-dst; רצף קצר — לולאה (זול מתצוגות), ארוך — העתקת בלוק
+function copyVerts(src, i, e, dst, d) {
+  const sp = src.p, sn = src.n, sc = src.c, sf = src.f, sq = src.q, dp = dst.p, dn = dst.n, dc = dst.c, df = dst.f, dq = dst.q;
+  if (e - i > 24) {
+    dp.set(sp.subarray(i * 3, e * 3), d * 3); dn.set(sn.subarray(i * 3, e * 3), d * 3); dc.set(sc.subarray(i * 3, e * 3), d * 3);
+    df.set(sf.subarray(i * 2, e * 2), d * 2); dq.set(sq.subarray(i * 4, e * 4), d * 4);
+    return;
+  }
+  for (let a = i * 3, b = d * 3; a < e * 3; a++, b++) { dp[b] = sp[a]; dn[b] = sn[a]; dc[b] = sc[a]; }
+  for (let a = i * 2, b = d * 2; a < e * 2; a++, b++) df[b] = sf[a];
+  for (let a = i * 4, b = d * 4; a < e * 4; a++, b++) dq[b] = sq[a];
+}
 function packNormals(src, n) {
   const out = new Int8Array(n * 3);
   for (let i = 0; i < n * 3; i++) { const v = src[i]; out[i] = Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 127); }
