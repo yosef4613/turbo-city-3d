@@ -25,7 +25,7 @@ const EVENTS = {
   'skytower:entered': () => 'נכנס למגדל הרקיע', 'skytower:exited': () => 'יצא ממגדל הרקיע', 'home:entered': () => 'נכנס הביתה', 'home:exited': () => 'יצא מהבית',
   'growth:interior': (p) => 'מוסך מבפנים ' + (p.on === false ? '(יצא)' : ''), 'garage:open': () => 'נפתח המוסך',
   'player:district': (p) => 'עבר לרובע ' + (p.name || ''), 'weather:changed': (p) => 'מזג אוויר ' + (p.to || p.weather || ''),
-  'render:quality': (p) => 'איכות ' + (p.level || ''), 'render:context-lost': () => 'כרטיס המסך אותחל', 'core:system-fallback': (p) => `מערכת ${p.id} עברה לגיבוי`,
+  'render:pipe': (p) => `הציור עבר לצינור הישן: ${p.reason || ''}`, 'render:quality': (p) => 'איכות ' + (p.level || ''), 'render:context-lost': () => 'כרטיס המסך אותחל', 'core:system-fallback': (p) => `מערכת ${p.id} עברה לגיבוי`,
   'police:wanted': (p) => 'משטרה ' + (p.level ?? ''), 'core:mode': (p) => 'מצב ' + (p.mode || ''), 'ui:phone': (p) => (p.open ? 'נפתח הטלפון' : 'נסגר הטלפון'), 'ui:map': (p) => (p.open ? 'נפתחה המפה' : 'נסגרה המפה'),
   'debug:warp': () => 'קפיצה למקום (F4)',
 };
@@ -250,9 +250,10 @@ export function createBlackbox({ bus, persist = true }) {
   function env() {
     const n = navigator, ua = n.userAgent, b = (/(Edg|OPR|Firefox)\/([\d.]+)/.exec(ua) || /(Chrome)\/([\d.]+)/.exec(ua) || /(Version)\/([\d.]+)/.exec(ua) || ['', '?', '']);
     const cv = ren && ren.domElement;
+    let pipe = null; try { pipe = G.systems.api('render').pipe(); } catch { /* */ }
     return {
       gpu: String((G && G.settings.get('gpuName')) || '?').replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 80), cores: n.hardwareConcurrency || 0, mem: n.deviceMemory || 0, browser: `${b[1]} ${String(b[2]).split('.')[0]}`,
-      screen: `${window.innerWidth}×${window.innerHeight}`, canvas: cv ? `${cv.width}×${cv.height}` : '', quality: (G && G.settings.get('quality')) || '', dpr: r1(window.devicePixelRatio || 1),
+      screen: `${window.innerWidth}×${window.innerHeight}`, canvas: cv ? `${cv.width}×${cv.height}` : '', quality: (G && G.settings.get('quality')) || '', dpr: r1(window.devicePixelRatio || 1), pipe,
     };
   }
   function report() {

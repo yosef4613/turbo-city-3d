@@ -226,14 +226,15 @@ export function createInteriors(ctx, places) {
   function syncDoors() {
     if (DW.t-- > 0) return DW.list;
     DW.t = 30; DW.list = places();
+    // קו הקיר של כל שער (הנקודה door — 0.9 מ' לפניו). בכל רענון: places() מחזיר אובייקטים חדשים
+    for (const pl of DW.list) { const fx = Math.sin(pl.door.heading), fz = -Math.cos(pl.door.heading); pl.gate = { x: pl.door.x + fx * 0.9, z: pl.door.z + fz * 0.9, fx, fz, halfW: pl.id === 'showroom' ? 1.9 : 2.5 }; }
     const sig = DW.list.map((p) => p.id + p.stage + ':' + p.door.x.toFixed(1) + ',' + p.door.z.toFixed(1)).join('|');
     if (sig === DW.sig) return DW.list;
     DW.sig = sig;
     for (const d of DW.doors.values()) d.dispose();
     DW.doors.clear();
     for (const pl of DW.list) {
-      const fx = Math.sin(pl.door.heading), fz = -Math.cos(pl.door.heading); // פנימה
-      pl.gate = { x: pl.door.x + fx * 0.9, z: pl.door.z + fz * 0.9, fx, fz, halfW: pl.id === 'showroom' ? 1.9 : 2.5 }; // קו הקיר: הנקודה door — 0.9 מ' לפניו
+      const { fx, fz } = pl.gate;
       DW.doors.set(pl.id, walkDoor(ctx, { id: 'garage:' + pl.id, name: pl.name, at: [pl.gate.x, pl.gate.z], out: [-fx, -fz], halfW: pl.gate.halfW, side: 'enter', open: wanted, go: () => enter(DW.list.find((q) => q.id === pl.id) || pl) }));
     }
     return DW.list;
