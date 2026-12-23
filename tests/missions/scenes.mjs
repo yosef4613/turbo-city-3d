@@ -43,8 +43,8 @@ const PAGE = () => {
   const T = window.__TC3D;
   const S = () => T.api('missions')._scenes, N = () => T.api('npc'), P = () => T.api('player');
   const cam = () => T.api('render').camera();
-  const seen = (x, y, z) => {
-    const c = cam();
+  let prevCam = null; // המצלמה של הצעד הקודם: קפיצה נחשבת רק אם ראו את המקום לפני החיתוך
+  const seen = (x, y, z, c = cam()) => {
     c.updateMatrixWorld();
     const v = c.position.clone().set(x, y, z).project(c);
     if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return false;
@@ -73,11 +73,13 @@ const PAGE = () => {
         if (g) {
           const jump = was ? Math.hypot(g.x - was.x, g.z - was.z) : 99;
           // הופעה או קפיצה — מותרת רק מחוץ לתמונה
-          if (jump > 0.5 && (seen(g.x, g.y + 1.4, g.z) || (was && seen(was.x, g.y + 1.4, was.z))) && !(was === undefined && R.had && R.had.includes(a.id))) R.pops.push([a.id, st.phase, +jump.toFixed(2), st.index]);
+          const pc = prevCam || cam();
+          if (jump > 0.5 && ((seen(g.x, g.y + 1.4, g.z) && seen(g.x, g.y + 1.4, g.z, pc)) || (was && seen(was.x, g.y + 1.4, was.z, pc))) && !(was === undefined && R.had && R.had.includes(a.id))) R.pops.push([a.id, st.phase, +jump.toFixed(2), st.index]);
           if (g.talking && !(st.started && st.who === a.id)) R.mouth.push([a.id, st.index]);
           R.prev[a.id] = { x: g.x, z: g.z };
         }
       }
+      prevCam = cam().clone();
       const c = cam().position, gy = T.api('world').raycastGround(c.x, c.z);
       if (Number.isFinite(gy) && c.y < gy + 0.25 && gy - c.y < 2.5) R.bad.push([+c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), +gy.toFixed(1)]);
       // משטח מעל המצלמה: רושמים גם את השטח עצמו ואת סיפון הכביש, כדי לדעת אם זה גשר

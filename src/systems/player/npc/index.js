@@ -584,7 +584,7 @@ export function createNpc(ctx) {
         const want = headingOf(dx, dz), rel = wrapAngle(want - n.h);
         const rot = clamp(rel, -TURN_RATE * dt, TURN_RATE * dt);
         n.h = wrapAngle(n.h + rot);
-        const sp = WALK_SPEED * clamp(Math.cos(rel) * 1.2, 0, 1) * clamp(d / 0.6 + 0.3, 0, 1);
+        const sp = (n.walk.speed || WALK_SPEED) * clamp(Math.cos(rel) * 1.2, 0, 1) * clamp(d / 0.6 + 0.3, 0, 1);
         const nx = n.x + Math.sin(n.h) * sp * dt, nz = n.z - Math.cos(n.h) * sp * dt;
         if (spotFree(env, nx, nz, n.h, [0, 0.3], 0.15)) { n.x = nx; n.z = nz; n.y = ground(nx, nz); }
         else { n.walk = null; n.anim.set('stand'); }
@@ -800,15 +800,16 @@ export function createNpc(ctx) {
     companion: (cmd) => comp.api(cmd),
     // המראה של דמות סיפור (npc_looks.json) — לנוסע שהוא דמות מוכרת (שמואל בצעד deliver)
     lookOf: (id) => looks[id] || null,
-    walkTo(id, x, z) {
+    walkTo(id, x, z, speed) {
       const n = npcs.get(id);
       if (!n || n.state === 'sit' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
       if (Math.hypot(x - n.x, z - n.z) > 60) return false;
-      n.walk = { x, z };
+      const v = Number.isFinite(speed) ? clamp(speed, 0.6, 2.4) : WALK_SPEED;
+      n.walk = { x, z, speed: v };
       n.leave = null;
       n.turnTo = null;
       n.anim.set('walk');
-      n.anim.setWalk(WALK_SPEED);
+      n.anim.setWalk(v);
       return true;
     },
     // lines: [{id, char, text, ms?}] · opts: {poi?, side?, place?} → {id, done}. converse(null) — ביטול

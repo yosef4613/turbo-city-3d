@@ -424,7 +424,13 @@ export function createScenes(host) {
     S.st.into(a.id, a); a.eyeH = a.y - a.gy;
     a.look = null;
   }
-  function go(a, r) { a.path = r; a.pi = 0; a.blockT = 0; a.arrived = false; api('npc').walkTo(a.id, r[0].x, r[0].z); }
+  function go(a, r) {
+    let L = 0, x = a.x, z = a.z;
+    for (const p of r) { L += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }
+    a.speed = clamp(L / 3.4, 1.2, 2); // דרך ארוכה — הליכה נמרצת, שלא מחכים לו
+    a.path = r; a.pi = 0; a.blockT = 0; a.arrived = false;
+    api('npc').walkTo(a.id, r[0].x, r[0].z, a.speed);
+  }
 
   function stepActors(dt) {
     for (let i = 0; i < S.cast.length; i++) {
@@ -445,12 +451,12 @@ export function createScenes(host) {
       if (!a.exists || a.arrived || !a.path) continue;
       const w = a.path[a.pi], last = a.pi === a.path.length - 1;
       const d = Math.hypot(a.x - w.x, a.z - w.z);
-      if (!last && d < 0.5) { a.pi++; api('npc').walkTo(a.id, a.path[a.pi].x, a.path[a.pi].z); continue; }
+      if (!last && d < 0.5) { a.pi++; api('npc').walkTo(a.id, a.path[a.pi].x, a.path[a.pi].z, a.speed); continue; }
       if (last && d < 0.32 && !a.walk) { a.arrived = true; a.path = null; a.blockT = 0; if (S.phase === 'lines' && S.who === a.id) S.want = true; continue; }
       if (a.walk && !carAt(a.x + Math.sin(a.h) * 0.45, a.z - Math.cos(a.h) * 0.45, -1e9, 0.1)) { a.blockT = Math.max(0, a.blockT - dt); continue; }
       // נעצרה בדרך — מנסים שוב; אחרי 3 שניות מציבים אותה (כשהמצלמה לא עליה)
       a.blockT += dt; a.retryT -= dt;
-      if (a.retryT <= 0) { a.retryT = 0.8; api('npc').walkTo(a.id, w.x, w.z); }
+      if (a.retryT <= 0) { a.retryT = 0.8; api('npc').walkTo(a.id, w.x, w.z, a.speed); }
       if (a.blockT > BLOCK_MAX) { a.path = null; a.pending = { x: a.mx, z: a.mz, r: null }; }
     }
   }
@@ -685,6 +691,8 @@ export function createScenes(host) {
       // שניהם יושבים ברכב: מלפנים דרך השמשה — שניהם יחד, או עדשה ארוכה על מי שמדבר
       const v = S.cars.find((q) => q.vid === S.inCar), one = kind === 'close', h = v ? Math.atan2(v.s, v.c) : S.oh, L = (v ? v.hl : 2.3) + 1.5;
       const mx = one ? ax : (ax + bx) / 2, mz = one ? az : (az + bz) / 2;
+      // צפוף מלפנים — מבעד לחלון שבצד
+      if (v) for (const m of [-1, 1]) for (const o of [1.25, 1.55]) { setCam(CT, mx, ay - 0.08, mz, h + m * o, v.hw + 1.7, ay + 0.12, one ? 30 : 44); keep(rate(CT, spk, 'cabin') - 2.5); }
       for (const o of [0.3, -0.3, 0.55, -0.55, 0.1]) { setCam(CT, mx, ay - 0.1, mz, h + o * (one ? 1 : 0.8), L, ay + 0.42, one ? 17 : 27); keep(rate(CT, spk, 'cabin') - Math.abs(o) * 0.5); }
     } else if (kind === 'two') {
       const f = 34, mx = (ax + bx) / 2, mz = (az + bz) / 2, my = Math.min(ay, by) * 0.5 + Math.max(ay, by) * 0.5;
@@ -755,7 +763,14 @@ export function createScenes(host) {
     S.tries = {};
     let spare = null, ss = -9; // אין שוט טוב — הפחות גרוע, כל עוד הוא לא בקיר
     for (const kind of [...order, 'spare']) {
-      if (kind === 'spare') { if (!spare || S.hide || (S.sh.on && S.sh.spk === spk)) break; Object.assign(C0, spare.c); }
+      if (kind === 'spare') {
+        if (S.hide || (S.sh.on && S.sh.spk === spk)) break;
+        const cm = camera(), u = subject(spk, sA);
+        // המקום צפוף מכל הצדדים: מאיפה שמצלמת המשחק עומדת ממילא, מביטים אל הדובר
+        if (!spare && !S.sh.on && cm && u && camDist(u.x, u.y, u.z) < 14 && camDist(u.x, u.y, u.z) > 1.2) spare = { k: 'stay', c: { x: cm.position.x, y: cm.position.y, z: cm.position.z, tx: (u.x + S.Y.x) / 2, ty: u.y - 0.25, tz: (u.z + S.Y.z) / 2, fov: 42 } };
+        if (!spare) break;
+        Object.assign(C0, spare.c);
+      }
       if (S.sh.on && S.sh.kind === kind && S.sh.spk === spk && !S.hide && (kind !== 'pan' || S.sh.line === S.i)) return true;
       const sc = kind === 'spare' ? 9 : propose(kind, spk, lis, C0);
       S.tries[kind] = Math.round(sc * 10) / 10;
@@ -769,6 +784,7 @@ export function createScenes(host) {
         }
       }
       const s = S.sh;
+      const first = !s.on;
       s.on = true; s.kind = kind === 'spare' ? spare.k : kind; s.spk = spk; s.src = null;
       s.x = C0.x; s.y = C0.y; s.z = C0.z; s.tx = s.cx = C0.tx; s.ty = s.cy = C0.ty; s.tz = s.cz = C0.tz; s.fov = C0.fov;
       const dx = C0.tx - C0.x, dy = C0.ty - C0.y, dz = C0.tz - C0.z, L = Math.hypot(dx, dy, dz) || 1;
@@ -780,7 +796,7 @@ export function createScenes(host) {
       if (s.kind === 'pan') { const b = lis && subject(lis, sB); s.pan = 0; s.p0x = b ? b.x : C0.tx; s.p0y = b ? b.y - 0.15 : C0.ty; s.p0z = b ? b.z : C0.tz; if (u) { s.p1x = u.x; s.p1y = u.y - 0.15; s.p1z = u.z; } s.tx = s.p0x; s.ty = s.p0y; s.tz = s.p0z; }
       if (s.kind === 'follow') { s.rx = C0.x - C0.tx; s.ry = C0.y - C0.ty; s.rz = C0.z - C0.tz; }
       S.shT = 0; S.cuts++;
-      P.cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold' });
+      P.cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold', blend: first ? blendTo(s.x, s.y, s.z) : 0.9 });
       if (S.st.cam) S.st.cam(s.x, s.z);
       emit('scene:shot', { id: S.lead, kind: s.kind, on: spk, index: S.i });
       return true;
@@ -793,17 +809,22 @@ export function createScenes(host) {
   function cutCustom(o, spk) {
     if (!isCustom(o)) return false;
     if (S.sh.on && S.t < BLEND_IN) { S.want = true; return true; }
+    const first = !S.sh.on;
     const s = S.sh;
     if (s.on && s.src === o) return true;
     s.on = true; s.kind = 'custom'; s.spk = spk; s.src = o; s.p = 0;
     s.x = o.at.x; s.y = o.at.y; s.z = o.at.z; s.tx = o.look.x; s.ty = o.look.y; s.tz = o.look.z; s.fov = clamp(+o.fov || 40, 12, 90);
     S.shT = 0; S.cuts++;
-    api('player').cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold' });
+    api('player').cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold', blend: first ? blendTo(s.x, s.y, s.z) : 0.9 });
     S.st.cam(s.x, s.z);
     emit('scene:shot', { id: S.lead, kind: 'custom', on: spk, index: S.i });
     return true;
   }
   const easeIO = (k) => k * k * (3 - 2 * k);
+  // כניסה מהמשחק: קרוב — מעבר חלק; רחוק (המגדלור מעבר למים) — חיתוך ישר, לא טיסה של מאות מטרים דרך ההר
+  const FAR = 22;
+  const camDist = (x, y, z) => { const c = camera(); return c ? Math.hypot(c.position.x - x, c.position.y - y, c.position.z - z) : 0; };
+  const blendTo = (x, y, z) => (camDist(x, y, z) > FAR ? 0.001 : 0.9);
   // תנועה עדינה בתוך השוט
   function moveCam(dt) {
     const s = S.sh;
@@ -1115,7 +1136,7 @@ export function createScenes(host) {
         const yaw = headingOf(s.tx - s.x, s.tz - s.z);
         P.view(hy + clamp(wrapAngle(yaw - hy), -1.3, 1.3), -0.17);
       }
-      if (s.on) P.cameraCut(null);
+      if (s.on) { const p = P.position(); P.cameraCut(null, Math.hypot(s.x - p.x, s.z - p.z) > FAR ? { jump: true } : undefined); }
       P.setControlEnabled(how === 'stop' ? true : c.prevCtl !== false);
     }
     if (ok) {
@@ -1177,7 +1198,7 @@ export function createScenes(host) {
     if (o.control !== true) P.setControlEnabled(false);
     armed = false; holdT = 0; wasDown = false;
     const p = list[0];
-    P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: p.lx, ly: p.ly, lz: p.lz, fov: p.fov, duration: 999, then: 'hold' });
+    P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: p.lx, ly: p.ly, lz: p.lz, fov: p.fov, duration: 999, then: 'hold', blend: blendTo(p.x, p.y, p.z) });
     cine(true);
     return CP.handle;
   }
@@ -1210,7 +1231,7 @@ export function createScenes(host) {
     CP = null;
     cine(false);
     const P = api('player');
-    if (how === 'stop' || c.o.then !== 'hold') P.cameraCut(null);
+    if (how === 'stop' || c.o.then !== 'hold') { const p = P.position(), m = camera(); P.cameraCut(null, m && Math.hypot(m.position.x - p.x, m.position.z - p.z) > FAR ? { jump: true } : undefined); }
     if (c.o.control !== true) P.setControlEnabled(how === 'stop' ? true : c.prevCtl !== false);
     if (c.st) c.st.release();
     c.handle.done = true; c.handle.cancelled = how === 'stop'; c.handle.skipped = how === 'skip';
