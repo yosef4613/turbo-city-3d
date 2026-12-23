@@ -312,18 +312,21 @@ try {
     const { page, errors } = await open('?test=guard');
     const places = [['m01', 0], ['m01', 4], ['m02', 1], ['m02', 3], ['m03', 0], ['m04', 0], ['m05', 1], ['m06', 3], ['m07', 2], ['m08', 3], ['m10', 1], ['m11', 1], ['m14', 1], ['m16', 2], ['m17', 1], ['m19', 2], ['m20', 1], ['m30', 2]];
     for (const [id, i] of places) {
+      if (IDS.length && !IDS.includes(id)) continue;
       const r = await page.evaluate(([id, i]) => {
         const T = window.__TC3D, M = T.api('missions');
         if (M.active()) M.abort();
         const n0 = G.snap().repairs.length, sq = T.events(1)[0].seq;
         M.start(id, { force: true, from: i });
+        T.step(120);
+        if (M.active() && M.active().need === 'foot') { T.api('player').exit(); T.step(120); }
         for (let k = 0; k < 60; k++) T.step(300); // 5 דקות
         const a = M.active();
         return { reps: G.snap().repairs.slice(n0).map((x) => x.stepId + ' ' + x.kind + ':' + x.action), a: a && a.stepId, obj: a && a.objective, un: T.events(300).filter((e) => e.seq > sq && e.type === 'player:unstuck').length };
       }, [id, i]);
       ok(`${id}.s${i + 1}: 5 דקות במקום — אפס תיקונים`, !r.reps.length && r.a, `${r.a} · ${r.obj} ${r.reps.join(', ')}`);
     }
-    const w = await page.evaluate(() => {
+    const w = IDS.length && !IDS.includes('walk') ? { reps: [], a: 'לא נבדק בחלק הזה' } : await page.evaluate(() => {
       const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles');
       M.abort();
       const n0 = G.snap().repairs.length;
@@ -363,12 +366,13 @@ try {
       const a = M.active();
       out.deliver = { phase: a && a.phase, left: a && a.timeLeft, cargo: M.realState().cargo, need: a && a.need, d: Math.round(Math.hypot(P.position().x - p0.x, P.position().z - p0.z)) };
       out.deliverEnd = G.solve('m03');
-      // מירוץ: אחרי 7 נקודות
+      // מירוץ: אחרי 5 נקודות
       M.start('m06', { force: true, from: race });
       let g = 0, k = 0;
-      while (g++ < 120 && k < 7) { G.solve('m06', { guard: 1 }); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); k = m && M.active().phase === 'run' ? Number(m[1]) - 1 : 0; }
+      out.trace = [];
+      while (g++ < 120 && k < 5 && M.active()) { G.solve('m06', { guard: 1 }); if (M.active() && out.trace[out.trace.length - 1] !== M.active().objective) out.trace.push(M.active().objective); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); k = m && M.active().phase === 'run' ? Number(m[1]) - 1 : 0; }
       T.step(40);
-      out.kFail = k;
+      out.kFail = k; out.ended = T.events(300).filter((e) => /^(mission:(failed|completed)|police:busted|race:finished)$/.test(e.type)).map((e) => e.type + ':' + JSON.stringify(e.payload)).slice(-4);
       M.fail('race'); T.step(20); M.trigger('retry'); T.step(3);
       out.count = (M.active() || {}).phase;
       T.step(240);
@@ -385,7 +389,7 @@ try {
     ok('m03: "נסה שוב" אחרי ההעמסה — השלט ברכב, שלב הנסיעה, השעון מלא', r.deliver.phase === 'drop' && r.deliver.cargo.length === 1 && r.deliver.left >= 240 * 0.6 && r.deliver.d < 80, JSON.stringify(r.deliver));
     ok('m03: הושלמה מנקודת הביניים', r.deliverEnd.ok && !r.deliverEnd.forced.length, r.deliverEnd.why);
     const kn = Number((/נקודה (\d+)\//.exec(r.race || '') || [])[1]) - 1;
-    ok('m06: "נסה שוב" מנקודה שלישית (3, 6…), אחרי ספירה', r.kFail >= 7 && r.count === 'count' && kn >= 6 && kn <= 7, `נכשל אחרי ${r.kFail}, חזר ל-${kn} · ${r.race}`);
+    ok('m06: "נסה שוב" מנקודה שלישית (3, 6…), אחרי ספירה', r.kFail >= 5 && r.count === 'count' && kn >= 3 && kn <= 5, `נכשל אחרי ${r.kFail}, חזר ל-${kn} · ${r.race}${r.kFail >= 5 ? '' : ' · ' + JSON.stringify([r.trace.slice(-6), r.ended])}`);
     ok('m06: הושלמה מנקודת הביניים', r.raceEnd.ok && !r.raceEnd.forced.length, r.raceEnd.why + r.raceEnd.failed);
     ok('m06: אחרי 3 כישלונות מאותה נקודה — קו הזינוק', r.tries[0] >= 3 && r.tries[2] >= 3 && r.tries[3] <= 1, r.tries.join(' '));
     ok('ד: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));

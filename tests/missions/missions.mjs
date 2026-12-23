@@ -139,20 +139,26 @@ if (needBrowser) {
       ok('list() — 30 משימות סיפור', ids.length === 30, ids.length + '');
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;
-      let forcedAll = [];
+      let forcedAll = [], repairsAll = [];
       const spikes = [];
       const t0 = Date.now();
       for (const id of ids) {
         const r = await page.evaluate((id) => {
+          const G0 = window.__TC3D.state().missions.guard.total;
           const res = window.__solveMission(id, {});
+          const g = window.__TC3D.state().missions.guard;
+          res.repairs = (g.total > G0 ? g.repairs.slice(-Math.min(50, g.total - G0)) : []).map((x) => `${x.stepId} ${x.kind}:${x.action}`); // תיקונים של guard.js
           res.maxMs = window.__TC3D.state().missions.maxMs;
           return res;
         }, id);
         spikes.push(id + ':' + r.maxMs);
+        repairsAll = repairsAll.concat(r.repairs);
+        if (r.repairs.length) console.log(`  תיקונים ב-${id}: ${r.repairs.join(', ')}`);
         forcedAll = forcedAll.concat(r.forced.map((f) => id + ':' + f));
         ok(`${id}: הושלמה (${Math.round(r.ticks / 60)} שנ׳ משחק, ${r.steps.length} מצבים${r.forced.length ? ', כפייה: ' + r.forced.join(',') : ''})`, r.ok && !r.failed.length, r.ok ? '' : r.why + ' ' + r.failed.join(','));
       }
       console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} שנ׳) · השיא לצעד (מ"ש) לכל משימה: ${spikes.join(' ')}`);
+      ok('guard.js: אפס תיקונים במשחק תקין', !repairsAll.length, repairsAll.length + ': ' + repairsAll.join(', '));
       ok('אף שלב לא נפתר בכפייה (trigger force)', !forcedAll.length, forcedAll.join(' '));
       const st = await page.evaluate(() => window.__TC3D.state().missions);
       ok('כל 30 מסומנות done', st.done === ids.length, st.done + '');

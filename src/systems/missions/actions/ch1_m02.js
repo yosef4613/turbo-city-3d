@@ -247,6 +247,15 @@ const refuel = {
     return !st.near ? "סחוב את הג'ריקן אל פתח הדלק" : st.on ? `ממלא דלק… ${Math.round((st.pour / (s.seconds || 4)) * 100)}%` : 'F — החזק: מלא דלק';
   },
   exit(M, s, st, E) { player(E).setAction(null, { prop: null }); st.can.dispose(); st.g.userData.dispose(); },
+  // נקודת ביניים (guard.js): הג'ריקן ביד, וכמה דלק כבר נמזג
+  save: (st) => ({ phase: st.phase, pour: Math.round(st.pour * 10) / 10, full: st.full ? 1 : 0 }),
+  restore(M, s, st, E, q) {
+    if (!q || q.phase !== 'carry') return true;
+    st.phase = 'carry'; st.near = false; st.pour = q.pour || 0;
+    if (q.full) st.full = 0.001;
+    player(E).setAction('carrySmall', { prop: st.can.group });
+    return true;
+  },
 };
 
 // ---------- יוני על הסולם, מנקה את השלט ----------

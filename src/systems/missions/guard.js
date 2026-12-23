@@ -44,6 +44,7 @@ const FLAG = /^(said|half$|_half$|mid$|hit$|up$|down$)/;
 export function createGuard(host) {
   const { HANDLERS, E, comms, api, warn } = host;
   const log = []; // התיקונים
+  let total = 0; // כמה תיקונים מאז שהמשחק עלה (log שומר רק 50)
   const restores = []; // השחזורים: {id, stepId, from, how, why}
   const T = Object.create(null); // מונים לפי סוג (שניות ברצף)
   const count = Object.create(null); // כמה פעמים כל סוג תוקן בשלב הזה
@@ -642,6 +643,7 @@ export function createGuard(host) {
   // ================= 2. שלב תקוע =================
   function record(kind, action) {
     const M = host.M, e = { id: M ? M.id : null, stepId: M && M.step ? M.step.id : null, kind, action };
+    total++;
     log.push(e);
     if (log.length > LOG_MAX) log.shift();
     host.emit('mission:repair', e);
@@ -1042,7 +1044,7 @@ export function createGuard(host) {
     if (e && e.cancelled && c && c.handle && c.handle.id === e.id && c.m && c.m === host.M) lost = { conv: c, id: e.id, lineId: l ? l.lineId : null };
   });
   // פעולה של kit.js שתיקנה את עצמה — נרשמת באותה רשימה
-  host.on('mission:repair', (e) => { if (e && e.why && !e.kind) { log.push({ id: e.id, stepId: e.step || null, kind: 'kit-' + e.why, action: 'handler' }); if (log.length > LOG_MAX) log.shift(); } });
+  host.on('mission:repair', (e) => { if (e && e.why && !e.kind) { total++; log.push({ id: e.id, stepId: e.step || null, kind: 'kit-' + e.why, action: 'handler' }); if (log.length > LOG_MAX) log.shift(); } });
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
@@ -1050,6 +1052,6 @@ export function createGuard(host) {
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),
-    snapshot: () => ({ repairs: log.slice(), restores: restores.slice(), cp: cp ? { stepId: cp.stepId, phase: cp.phase, sub: lastSub, tries: cp.tries } : null, want: want ? want.stepId : null, waiting: !!wait }),
+    snapshot: () => ({ total, repairs: log.slice(), restores: restores.slice(), cp: cp ? { stepId: cp.stepId, phase: cp.phase, sub: lastSub, tries: cp.tries } : null, want: want ? want.stepId : null, waiting: !!wait }),
   };
 }
