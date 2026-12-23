@@ -539,7 +539,14 @@ export default function create() {
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
       hud.showBanner({ k: 'צוות טורבו', t: 'המשימה הושלמה', s: money ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + new Intl.NumberFormat('he-IL').format(money) })) : null, kind: 'gold', ms: 4200 });
     });
-    on('mission:failed', (e) => { endMission(); hud.showBanner({ k: 'צוות טורבו', t: 'המשימה נכשלה', s: (e && e.reason) || 'אפשר לנסות שוב', kind: 'fail', ms: 3800 }); });
+    on('mission:failed', (e) => {
+      endMission();
+      const job = /^(job|race|photo|gig):/.test(String((e && e.id) || ''));
+      // ביטול ביד (G פעמיים) — לא כישלון. ההסבר ("אפשר לחזור…") בהודעה של missions
+      if (e && (e.code === 'abort' || e.reason === 'abort')) { hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה בוטלה' : 'המשימה הופסקה', kind: 'calm', ms: 2600 }); return; }
+      const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת
+      hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה נכשלה' : 'המשימה נכשלה', s: why, kind: 'fail', ms: 3800 });
+    });
     on('mission:available', () => phone.refresh());
     on('story:chapter', (e) => hud.showBanner({ k: 'פרק ' + (e.chapter || ''), t: e.title || '', kind: 'gold', ms: 5200 }));
     // האירוע מביא מזהה ('taxi', 'races') — לשחקן מראים את השם בעברית
