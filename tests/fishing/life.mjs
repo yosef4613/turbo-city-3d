@@ -123,7 +123,7 @@ try {
     const opts = await choiceText();
     ok('תפריט מכירה', opts.some((t) => t.includes('למכור את הדגים')), opts.join(' | '));
     const n = await ev(() => window.__TC3D.api('fishing').creel().length);
-    const value = await ev(() => window.__TC3D.api('fishing').creel().reduce((a, q) => a + Math.max(1, Math.floor(q.value * 0.95)), 0));
+    const value = await ev(() => window.__TC3D.api('fishing').quote(0.95));
     const m0 = await money();
     await key('Digit1', 4);
     { const e = await ev(() => JSON.stringify([window.__TC3D.statuses().fishing, window.__TC3D.errors()])); if (!e.startsWith('["ok"')) console.log('ERR', e.slice(0, 900)); }
@@ -153,7 +153,7 @@ try {
       await key('KeyF', 6); await settle(200);
       const menu = await M('menu');
       ok('בתפריט: למכור את הדגים, ולקנות ציוד', !!menu && menu.options[0].includes('למכור את הדגים') && menu.options.some((t) => t.includes('ציוד')), menu && menu.options.join(' | '));
-      const value = await ev(() => window.__TC3D.api('fishing').creel().reduce((a, q) => a + q.value, 0)), m0 = await money();
+      const value = await ev(() => window.__TC3D.api('fishing').quote(1)), m0 = await money();
       await key('Digit1', 30);
       ok('מחיר מלא בחנות', (await money()) - m0 === value, `${(await money()) - m0} / ${value}`);
       await step(40); await settle(400, 4); await shot('20-mall-sale');

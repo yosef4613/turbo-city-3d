@@ -73,7 +73,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   const warm = () => { ensureScene(); return F3.setup(ctx).then(() => (R3.prepare ? R3.prepare(glow) : 0)); };
 
   // ---------- התחלה וסיום ----------
-  function start(spot, { gift = false, easy = false } = {}) {
+  function start(spot, { gift = false, sure = false, assist = 0 } = {}) {
     const p = call('player', 'position');
     if (on || !p) return false;
     root = R3.scene() && R3.scene().getObjectByName('yosef-root');
@@ -81,7 +81,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     on = true; busy('shore');
     const G = gearState();
     S = { spot, phase: 'aim', t: 0, T: 0, base: spot.dir || 0, aim: 0, aimS: 0, charge: 0, dirUp: 1, charging: false, held: true, far: 0, rod: G.rod, bait: null, info: engine.rod(G.rod), level: Number.isFinite(spot.waterY) ? spot.waterY : SEA_Y,
-      x: p.x, y: p.y, z: p.z, hx: 0, hy: 0, hz: 0, edge: 1, biteAt: 0, dip: 0, msg: '', msgT: 0, fight: null, c: null, row: null, k: 0, crank: 0, first: G.total === 0 || easy, uiOpen: false, off: 0, reeling: false, jumpT: 0, cam: null, sndT: 0 };
+      x: p.x, y: p.y, z: p.z, hx: 0, hy: 0, hz: 0, edge: 1, biteAt: 0, dip: 0, msg: '', msgT: 0, fight: null, c: null, row: null, k: 0, crank: 0, first: G.total === 0 || sure, assist, fails: 0, auto: false, told: false, uiOpen: false, off: 0, reeling: false, jumpT: 0, cam: null, sndT: 0 };
     ensureScene(); group.visible = true;
     setRod(G.rod); pickBait();
     call('player', 'setControlEnabled', false);
@@ -124,10 +124,12 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     if (S.bait) api.gear.equip(S.bait);
     setTackle(kindOf());
   }
+  // ההמתנה לנשיכה, ומתארכת כשדגו כאן הרבה (api.slow)
+  const waitFor = (o) => { const k = S.first || S.auto ? 1 : api.slow(S.spot); if (k > 1.6 && !S.told) { S.told = true; say('הדגים כאן כבר נזהרים. במקום אחר ינשכו מהר יותר', 5); } return engine.waitSec(o, rnd) * k; };
   const canSwap = () => S.phase === 'wait' && !S.c && !S.reeling && !!api.gear.own('vest') && api.gear.baitsFor(S.rod, S.spot.water).length > 1;
   function swapBait() {
     pickBait(true); S.w = 0; S.dip = 0.8; fx.ripple(S.hx, S.hy, S.hz, 0.7); sfx('click', S.x, S.z, 0.6);
-    S.wait = engine.waitSec({ far: S.dist0 / reach(), tod: todOf(ctx.clock.tod), easy: S.first }, rnd); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55];
+    S.wait = waitFor({ far: S.dist0 / reach(), tod: todOf(ctx.clock.tod), easy: S.first }); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55];
     S.msg = `${engine.bait(S.bait).name} על הקרס`; S.msgT = 2.5;
   }
   function nextRod() {
@@ -161,7 +163,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function water() {
     S.far = S.to; S.dist0 = S.to - S.edge; go('wait');
     fx.splash(S.hx, S.hy, S.hz, tackleKind === 'float' ? 0.55 : 0.8); sfx('plop', S.hx, S.hz, 1);
-    S.wait = engine.waitSec({ far: S.dist0 / reach(), tod: todOf(ctx.clock.tod), wave: Math.abs(call('render', 'waveAt', S.hx, S.hz) || 0) * 2, easy: S.first }, rnd);
+    S.wait = waitFor({ far: S.dist0 / reach(), tod: todOf(ctx.clock.tod), wave: Math.abs(call('render', 'waveAt', S.hx, S.hz) || 0) * 2, easy: S.first });
     S.w = 0; S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; S.reelT = 0;
     ctx.emit('fishing:cast', { spot: S.spot.id, dist: Math.round(S.dist0 * 10) / 10, power: Math.round(S.power * 100) / 100, rod: S.rod, bait: S.bait });
   }
@@ -182,10 +184,11 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     go('fight'); S.off = 0; S.jumpT = 0; S.lastRun = 0; fx.splash(S.hx, S.hy, S.hz, 0.9); sfx('splash', S.hx, S.hz, 0.8);
   }
   function lose(why, back) {
-    api.lost(why, { id: S.c && S.c.id });
+    S.fails++; if (S.assist && S.fails >= S.assist) { S.first = true; S.auto = true; } // הסיפור: אחרי כמה כישלונות הבאה מצליחה לבד
+    api.lost(why, { id: S.c && S.c.id, fails: S.fails });
     say(LOST_TEXT[why] || LOST_TEXT.hook, 3.2); sfx('fishLost', S.x, S.z, 1); reelSound(false);
     if (fish) fx.splash(fish.group.position.x, S.hy, fish.group.position.z, 1);
-    if (back) { if (!engine.bait(S.bait).reuse && rnd() < (api.gear.own('box') ? 0.2 : 0.5)) useBait(S.bait); dropFish(); if (!api.gear.own(S.bait)) { toAim(); return; } go('wait'); S.w = 0; S.wait = engine.waitSec({ tod: todOf(ctx.clock.tod), easy: S.first }, rnd); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; } else toAim();
+    if (back) { if (!engine.bait(S.bait).reuse && rnd() < (api.gear.own('box') ? 0.2 : 0.5)) useBait(S.bait); dropFish(); if (!api.gear.own(S.bait)) { toAim(); return; } go('wait'); S.w = 0; S.wait = waitFor({ tod: todOf(ctx.clock.tod), easy: S.first }); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; } else toAim();
   }
   function landed() {
     go('land'); reelSound(false); S.landX = null;
@@ -193,8 +196,8 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   }
   function show() {
     S.row = api.land(S.c, { spot: S.spot.id, water: S.spot.water, rod: S.rod, bait: S.bait });
-    S.first = false; S.freed = false; S.piled = false; S.leave = 0; S.held = true;
-    go('show'); sfx('fishLanded', S.x, S.z, 1);
+    S.first = false; S.auto = false; S.fails = 0; S.freed = false; S.piled = false; S.leave = 0; S.held = true;
+    go('show'); sfx('fishLanded', S.x, S.z, 1); if (S.row.value >= 600 || S.row.size === 3) sfx('cash', S.x, S.z, 0.8);
     hud.card({ ...S.row, sizeName: engine.SIZES[S.row.size] });
   }
   function release() { S.freed = true; if (S.row && !S.row.keep && fish) sfx('splashSmall', S.x, S.z, 1); }
@@ -248,7 +251,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     S.reeling = S.reelT > 0.28 && (lure || !S.c);
     reelSound(S.reeling);
     if (S.reeling) { S.far -= reelV() * dt; if (S.far <= S.edge + 0.9) { reelSound(false); toAim(); return; } }
-    S.w += dt * (lure ? (S.reeling ? 1.7 : 0.35) : S.reeling ? 0 : 1);
+    S.w += dt * (lure ? (S.reeling ? 1.05 : 0.25) : S.reeling ? 0 : 1);
     // אפוד דייג: הפיתיונות בכיסים — מחליפים בלי לגלגל חזרה ובלי להטיל שוב
     if (canSwap() && inp.pressed('camera')) { inp.consume('camera'); swapBait(); }
     place(dt);
@@ -257,12 +260,13 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     if (S.w >= S.wait) { if (lure && F) { bite(); strike(); } else bite(); }
   }
   function stepBite(dt, F, tap) {
-    place(dt);
+    place(dt); if (S.auto && S.t > 0.8) { strike(); return; }
     if ((S.pt = (S.pt || 0) + dt) > 0.35) { S.pt = 0; fx.ripple(S.hx, S.hy, S.hz, 0.9); }
     if (tap || (F && S.t > 0.15)) { strike(); return; }
     if (S.t > S.window) lose('time', true);
   }
   function stepFight(dt, F, tap, side) {
+    if (S.auto) { F = S.fight.T < 0.7; side = S.fight.big && Math.abs(S.fight.side) > 0.4 ? -Math.sign(S.fight.side) : 0; }
     const f = S.fight.step(dt, { reel: F, side });
     S.far = S.edge + f.dist - 1.6;
     S.off = damp(S.off, f.side * Math.min(3.2, 0.8 + f.dist * 0.16), 2.2, dt); place(dt);
@@ -277,7 +281,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function slip(f) {
     fx.splash(S.hx, S.hy, S.hz, 1.6); sfx('splash', S.hx, S.hz, 1);
     if (rnd() < 1 / 3) { lose('net'); return; }
-    f.slip(); S.msg = 'גדול מדי לרשת הקטנה! הוא נשמט — מושכים שוב'; S.msgT = 3; S.slips = (S.slips || 0) + 1;
+    f.slip(); S.msg = 'דג כבד, והוא נשמט מהרשת הקטנה. עם רשת הרמה זה לא יקרה'; S.msgT = 3; S.slips = (S.slips || 0) + 1;
   }
   function stepLand() { if (S.t >= LAND_SEC) show(); }
   function stepShow(dt, F, tap) {

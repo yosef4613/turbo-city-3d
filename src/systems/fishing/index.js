@@ -2,6 +2,7 @@
 // הקובץ הזה נטען עם המשחק ולכן הוא קל: עמדות, ציוד, צידנית, שיאים, רישיונות, שמירה, וה-api. ההטלה, הציור והמסך — shore.js
 // (קובץ נפרד, נטען כשמתקרבים לעמדה). כשלא דגים: רק בדיקת מרחק לעמדות, פעם בשנייה.
 // קניות: 'mall:bought' / 'inside:bought' — שם המוצר → הציוד (gear.json · shop).
+import { createMarket, createRest, priceOf as payOf } from './market.js';
 import { createFishEngine, kgText, kgExact, kgAbout } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
 import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 85) — נטען ליד המרינה
@@ -20,6 +21,9 @@ export default function create() {
   let ctx = null, eng = null, gear = null, G = fresh();
   const spots = new Map(), items = new Map();
   let sea = null;
+  let market = null, rest = null; // הרווח: השוק שמתמלא והמקום שמתרוקן
+  // בריכה — מקום אחד עם ארבעה מזחים; הטלה חופשית — לפי האזור
+  const restKey = (s) => (s.water === 'pond' ? 'pond' : s.free || s.id === 'free' ? `free:${Math.round((s.x || 0) / 60)}:${Math.round((s.z || 0) / 60)}` : s.id);
   let places = null, shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
   let life = null; // מכונה 87: יומן, מכירה, משמרות, קיר שיאים, סיפורים (life/*)
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
@@ -149,7 +153,7 @@ export default function create() {
     if (!it) return null;
     if (ownedItem(name)) return { block: 'owned', note: 'בבעלותך' };
     if (baitFull(id)) return { block: 'full', note: own('vest') ? 'התיק מלא' : 'התיק מלא. עם אפוד דייג נכנס יותר' };
-    return { block: null, note: it.kind === 'rod' ? `הטלה עד ${it.throw} מ׳, לדגים כבדים פי ${+(it.power / 2).toFixed(1)}` : it.desc || '' };
+    return { block: null, note: it.kind === 'rod' ? `הטלה עד ${it.throw} מ׳, לדגים כבדים פי ${+(it.power / 2).toFixed(1)}` : `${it.pack > 1 ? it.pack + ' יחידות · ' : ''}${it.desc || ''}` };
   }
 
   // ---------- תפיסות, שיאים, מכירה ----------
@@ -163,8 +167,10 @@ export default function create() {
     if (!G.best || c.value > G.best.value) G.best = { ...row };
     const keep = c.keep !== false;
     if (keep) { G.creel.push(row); if (G.creel.length > CREEL_MAX * (own('cooler') ? 2 : 1)) { const min = G.creel.reduce((m, r) => (r.value < m.value ? r : m)); G.creel.splice(G.creel.indexOf(min), 1); toast(`הצידנית מלאה — ${eng.species(min.id).name} (₪${min.value}) חזר למים. כדאי למכור`, 'warn'); } } // מוותרים על הזול ביותר, ואומרים
-    else { G.freed++; G.granted += c.value; call('economy', 'add', c.value, 'fishing:מענק ממכון חקר הים'); }
-    ctx.emit('fishing:landed', { id: c.id, len: c.len, kg: c.kg, size: row.size, value: c.value, keep, spot: row.spot, record, water });
+    else { G.freed++; const k = market.apply([{ id: c.id, value: c.value }], hours(), true)[0]; row.value = c.value = Math.max(1, Math.round(c.value * k)); G.granted += c.value; // גם המכון משלם פחות על עוד ועוד מאותו מין
+      call('economy', 'add', c.value, 'fishing:מענק ממכון חקר הים'); }
+    if (o.spot) { const p = pos() || {}; rest.take(restKey(spots.get(o.spot) || { id: o.spot, water, x: p.x, z: p.z }), ctx.clock.t); }
+    ctx.emit('fishing:landed', { id: c.id, len: c.len, kg: c.kg, size: row.size, value: c.value, keep, spot: row.spot, record, water, xp: gear.pay.xp[water === 'sea' ? 'sea' : 'land'] });
     if (!keep) ctx.emit('fishing:released', { id: c.id, len: c.len, kg: c.kg, grant: c.value });
     checkLicences();
     return { ...row, name: c.name, keep, record, first: G.n[c.id] === 1 };
@@ -172,10 +178,18 @@ export default function create() {
   function lost(why, extra = {}) { G.lost++; ctx.emit('fishing:lost', { why, ...extra }); }
   // מחיר של דג אחד בדלפק; עם משקל דגים — 5% יותר (המוכר לא מעגל למטה)
   const priceOf = (r, rate) => Math.max(1, Math.floor(r.value * rate * (own('scale') ? items.get('scale').sale : 1) + 1e-6));
-  const quote = (rate = 1) => G.creel.reduce((n, r) => n + priceOf(r, rate), 0);
+  // השוק: מי שמוכר הרבה מאותו מין מקבל פחות על הבאים (market.js). hours — שעות משחק מתחילת המשחק
+  const hours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
+  const priced = (rate, commit = false) => { const k = market.apply(G.creel, hours(), commit && rate > 0); return G.creel.map((r, i) => priceOf({ value: r.value * k[i] }, rate)); };
+  const quote = (rate = 1) => priced(rate).reduce((n, v) => n + v, 0);
+  // המין שהשוק מלא בו (ויש כאלה בצידנית): מה לומר לשחקן ליד המחיר, או ''
+  function marketNote() {
+    const k = market.apply(G.creel, hours()); let lo = 1, id = null; k.forEach((f, i) => { if (f < lo) { lo = f; id = G.creel[i].id; } });
+    return id && lo < 0.75 ? `השוק מלא ב${eng.species(id).name}, ומחר המחיר יעלה` : '';
+  }
   const weightText = (kg) => (own('scale') ? kgExact(kg) : kgAbout(kg));
   function sell(rate = 1, where = 'fishing') {
-    const fish = G.creel.map((r) => ({ ...r, name: eng.species(r.id).name, price: priceOf(r, rate) }));
+    const P = priced(rate, true), fish = G.creel.map((r, i) => ({ ...r, name: eng.species(r.id).name, price: P[i] }));
     const sum = rate > 0 ? fish.reduce((n, r) => n + r.price, 0) : 0; // rate 0 — תרומה (המטבח בשוק)
     if (!fish.length) return { sum: 0, count: 0, fish };
     G.creel = [];
@@ -229,16 +243,17 @@ export default function create() {
     // עמדות
     spots: () => [...spots.values()].map((s) => ({ ...s })), freeAt: freeSpot, addSpot, removeSpot: (id) => spots.delete(id),
     nearest(x, z) { const c = closest(x, z); return c ? { ...c.spot, dist: c.dist } : null; },
-    // o.story — דיג של הסיפור הראשי (m12): בלי לבקש רישיון, ונוח כמו הדג הראשון גם למי שכבר דג
-    start(id, o = {}) {
+    // start(id, {sure, assist}) — לסיפור: sure — הדג הראשון עכשיו בטוח (בינוני, נשמר, החוט לא נקרע) גם למי שכבר דג; assist: 3 — אחרי
+    // כל כך הרבה כישלונות ברצף התפיסה הבאה אוטומטית. התפיסה מגיעה ב-fishing:landed {id, …}, ‏fishing:lost {why, fails}
+    start(id, opts = {}) {
       if (busy || !eng) return false;
       const p = pos(), s = (id && id !== 'free' && spots.get(id)) || (p && here(p));
       if (!s || call('player', 'mode') !== 'foot') return false;
-      if (!o.story && trialLeft() <= 0) { askLicence(s.id); return false; }
+      if (trialLeft() <= 0 && !opts.sure) { askLicence(s.id); return false; }
       const gift = firstGift();
       if (!G.rod) give(gear.gift.rod);
       busy = 'load';
-      load().then((m) => { if (busy !== 'load') return; busy = null; if (m) m.start(s, { gift: gift && !o.story, easy: !!o.story }); });
+      load().then((m) => { if (busy !== 'load') return; busy = null; if (m) m.start(s, { ...opts, gift }); });
       return true;
     },
     stop() { if (shore && shore.active()) { shore.stop(); return true; } busy = null; return false; },
@@ -249,7 +264,9 @@ export default function create() {
     // ציוד
     gear: gearApi, ownedItem, shopItem,
     // צידנית, יומן, מכירה
-    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote,
+    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote, marketNote, price: (v) => payOf(gear.pay, v),
+    // slow(spot) — פי כמה ההמתנה ארוכה כי דגו כאן הרבה (1 — רגיל); seaWait — קצב הנשיכות בים
+    slow: (s) => (rest && s ? rest.slow(restKey(s), ctx.clock.t) : 1), seaWait: () => gear.pay.seaWait,
     log: () => ({ species: Object.fromEntries(Object.entries(G.n).map(([id, n]) => [id, { n, best: G.rec[id] ? { ...G.rec[id] } : null }])), total: G.total, lost: G.lost, released: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, water: { ...G.water }, best: G.best ? { ...G.best } : null }),
     land, lost,
     // רישיונות
@@ -276,7 +293,7 @@ export default function create() {
       ctx = c;
       const [sp, ge, st] = await Promise.all(['species', 'gear', 'spots'].map((n) => ctx.data.json(`fishing/${n}.json`)));
       if (!sp || !ge || !st) throw new Error('חסרים נתוני דיג (data/fishing)');
-      gear = ge; eng = createFishEngine({ species: sp, gear: ge });
+      gear = ge; market = createMarket(ge.pay); rest = createRest(ge.pay.rest); eng = createFishEngine({ species: sp, gear: ge });
       for (const [k, L] of [['rod', ge.rods], ['searod', ge.seaRods], ['bait', ge.baits], ['weight', ge.weights], ['tool', ge.tools]]) for (const i of L) items.set(i.id, { ...i, kind: k });
       for (const l of ge.licences) items.set(l.id, { ...l, kind: 'licence', licence: true });
       for (const s of st.spots) addSpot(s);
@@ -303,11 +320,12 @@ export default function create() {
       scan();
     },
     frame(alpha, real) { if (sea) sea.frame(alpha, real); if (life) life.frame(); if (shore && shore.active()) shore.frame(alpha, real); },
-    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift, sea: sea ? sea.save() : null, life: life ? life.save() : undefined }),
+    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift, market: market.save(), sea: sea ? sea.save() : null, life: life ? life.save() : undefined }),
     load(s) {
       if (shore && shore.active()) shore.stop(true);
       busy = null; asking = null; told.clear();
       const N = fresh();
+      market.load(isObj(s) ? s.market : null); rest.clear();
       if (isObj(s)) {
         if (isObj(s.own)) for (const [k, v] of Object.entries(s.own)) if (items.has(k) && int(v)) N.own[k] = int(v);
         N.rod = N.own[s.rod] && eng.rod(s.rod) ? s.rod : null; N.bait = N.own[s.bait] && eng.bait(s.bait) ? s.bait : null;

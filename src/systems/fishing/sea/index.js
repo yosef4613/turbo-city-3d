@@ -244,12 +244,12 @@ export async function createSea(ctx, core) {
       if (q.done === 'landed') { const L = model.landing(b.def, f.fish, rnd, !!core.gear.own('net')); f.tool = L.tool; f.phase = 'land'; f.t = 0; f.ok = L.ok; if (!f.troll) deck.skipperAt(b, 'help', -f.side); ui.fight(null); ui.keys(null); ui.status(L.tool === 'net' ? 'הרשת מתחת לדג' : 'הגאף תופס אותו'); gear.land(L.tool); }
     } else if (f.phase === 'land') {
       if (f.t > 0.8 && !f.ok) { lose('hook', f.fish.kg > 15 ? 'הדג גדול מדי לרשת ונפל למים. לדגים גדולים צריך גאף, או רשת הרמה משלך' : 'הדג נפל ליד הסירה'); return; }
-      if (f.t > 1.5) { f.phase = 'show'; f.t = 0; ui.status(null); const r = core.land(f.fish, { spot: f.spot ? f.spot.id : 'SEA', water: 'sea', rod: f.cfg.rod, bait: f.cfg.bait }); G.caught++; f.row = r; sfx('cash', 0.5); gear.show(f.fish); ui.catch({ ...f.fish, kg: core.weightText(f.fish.kg), record: r && r.record, note: (r && r.record ? 'שיא אישי! ' : '') + (f.fish.keep ? 'נכנס לצידנית' : 'תפוס ושחרר: מדדנו, וחוזר לים'), sec: 4.6 }); }
+      if (f.t > 1.5) { f.phase = 'show'; f.t = 0; ui.status(null); const r = core.land(f.fish, { spot: f.spot ? f.spot.id : 'SEA', water: 'sea', rod: f.cfg.rod, bait: f.cfg.bait }); G.caught++; f.row = r; sfx('cash', 0.5); gear.show(f.fish); ui.catch({ ...f.fish, value: r ? r.value : f.fish.value, kg: core.weightText(f.fish.kg), record: r && r.record, note: (r && r.record ? 'שיא אישי! ' : '') + (f.fish.keep ? 'נכנס לצידנית' : 'תפוס ושחרר: מדדנו, וחוזר לים'), sec: 4.6 }); }
     } else if (f.phase === 'show') {
       ui.keys([['F', 'להמשיך']]); if (f.t > 4.6 || (f.t > 1 && F)) { if (F) inp.consume('action'); ui.catch(null); if (!f.fish.keep) { gear.release(); sfx('splash', 0.8); } endFish(); S.wait = 0.9; }
     } else if (f.phase === 'lost') { ui.keys(null); if (f.t > 2) endFish(); }
   }
-  function roll() { const f = S.f, s = model.bite(f.cfg, cond(), rnd); f.none = s == null; f.bite = s == null ? 6 : s; }
+  function roll() { const f = S.f, s = model.bite(f.cfg, cond(), rnd); f.none = s == null; f.bite = s == null ? 6 : s * core.seaWait() * core.slow({ id: f.spot ? f.spot.id : 'SEA', water: 'sea' }); }
   function reelUp() { if (!S.f) return; sfx('reel', 0.5); endFish(); }
   function hook() {
     const f = S.f, W = sea(), e = core.engine().rod(f.cfg.rod); f.phase = 'fight'; f.t = 0; f.elec = f.cfg.rod === 'SR-DEEP'; S.elec = f.elec; f.first = false; f.seen = false;
