@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { SKY } from './layout.js';
 import { SURF, createSurfMaterial, createSurfUniforms, applyBake, createActionMarks } from '../../../shared/interior_surf.js';
-import { buildFloorData, buildCabData, CAB_H, RING } from './interior_props.js';
+import { CAB_H, RING } from './interior_props.js';
 import { DRAW } from './interior_signs.js';
 
 // ---------- נתונים → three ----------
@@ -23,20 +23,26 @@ export function makeAtlas(world) {
   const N = 2048, c = document.createElement('canvas'); c.width = N; c.height = N;
   const g = c.getContext('2d');
   let x = 0, y = 0, rowH = 0;
+  const todo = [];
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return {
     tex,
-    // cells: [רוחב, גובה, שם הציור, …ערכים] → המלבנים, לפי הסדר (אורזים מהגבוה לנמוך)
+    // cells: [רוחב, גובה, שם הציור, …ערכים] → המלבנים, לפי הסדר (אורזים מהגבוה לנמוך). הציור עצמו — paintSteps
     add(cells) {
       const rects = [];
       for (const i of cells.map((_, k) => k).sort((a, b) => cells[b][1] - cells[a][1])) {
         const [w, h, name, ...args] = cells[i];
         if (x + w > N) { x = 0; y += rowH + 4; rowH = 0; }
-        g.save(); g.translate(x, y); DRAW[name](g, w, h, ...args, world); g.restore();
+        todo.push([x, y, w, h, name, args]);
         rects[i] = { u0: (x + 0.5) / N, v0: 1 - (y + h - 0.5) / N, u1: (x + w - 0.5) / N, v1: 1 - (y + 0.5) / N };
         x += w + 4; rowH = Math.max(rowH, h);
       }
       return rects;
+    },
+    // ציור השלטים — שלט בכל צעד
+    *paintSteps() {
+      for (const [X, Y, w, h, name, args] of todo) { g.save(); g.translate(X, Y); DRAW[name](g, w, h, ...args, world); g.restore(); yield; }
+      todo.length = 0; tex.needsUpdate = true;
     },
   };
 }
@@ -60,9 +66,8 @@ export function signsGeometry(list) {
 const resolve = (signs, rects) => signs.map((s) => ({ ...s, r: rects[s.r] }));
 
 // ---------- קומה ----------
-export function buildFloor(F, world, atlas, quality, ticket) {
-  const pois = (world.poi || []).map((p) => ({ id: p.id, x: p.x, z: p.z }));
-  const D = buildFloorData(F.kind, { pois, ticket, quality });
+// D — הנתונים של buildFloorData (מה-Worker: core/interior_jobs.js · 'skytower.floor')
+export function buildFloor(D, atlas) {
   return { mainGeo: geoOf(D.main), glassGeo: geoOf(D.glass), bake: bakeOf(D.bake), tris: D.tris, signs: resolve(D.signs, atlas.add(D.cells)), colliders: D.colliders, spots: D.spots, actions: D.actions };
 }
 
@@ -114,8 +119,9 @@ export function doorSurf(g, pv, pn, nvp, w, h) {
 }
 
 // ---------- תא המעלית: קבוצה משלו, עולה ויורדת בתוך המגדל; סביבו — טבעות הקומות שחולפות ----------
-export function createCab(M, atlas, floors) {
-  const D = buildCabData(), { lobby, deck } = floors, group = new THREE.Group(), bake = bakeOf(D.bake);
+// D — הנתונים של buildCabData ('skytower.cab')
+export function createCab(M, atlas, floors, D) {
+  const { lobby, deck } = floors, group = new THREE.Group(), bake = bakeOf(D.bake);
   applyBake(M.cab.u, bake, { ceil: CAB_H });
   group.name = 'skytower-in-cab'; group.visible = false;
   const main = new THREE.Mesh(geoOf(D.main), M.cab.mat), glass = new THREE.Mesh(geoOf(D.glass), M.glass), sg = new THREE.Mesh(signsGeometry(resolve(D.signs, atlas.add(D.cells))), M.sign), shaft = new THREE.Mesh(geoOf(D.shaft), M.cab.mat);

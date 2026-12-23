@@ -31,9 +31,9 @@ export const MALL_LAYER = 8;
 // השלטים שרואים מהאטריום בכניסה; הגלריה, הכלבו, הסופר ופנים החנויות — מצוירים שנייה אחרי הכניסה
 const EARLY = /^(welcome|banner|p-|exit|upstairs|directory|foodcourt|food-|shop-|juice|pretzel|dept$|super$)/;
 const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/, '');
-const KF = keyOf('action');
+const KF = keyOf('action'), KE = keyOf('use');
 const WARM = new THREE.Color(1, 0.9, 0.78);
-const MIN_SHOW = 450;
+const CAR_R = 22, MIN_SHOW = 450;
 const POOL = { high: { seller: 12, guard: 1, pax: 18, kid: 6 }, low: { seller: 8, guard: 1, pax: 12, kid: 4 } };
 const PAGE = 7; // פריטים בעמוד תפריט (מקשים 1–9: 7 + "עוד" + "לסגור")
 
@@ -186,8 +186,6 @@ export function withMall(lm, { world, env, ctx }) {
     LOAD.release();
   }
 
-  // ================= יציאה =================
-  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
   let exitX = 0; // יוצאים מול אותו צד של הדלת
   function exit({ smooth = false } = {}) {
     if (state !== 'in') return false;
@@ -332,15 +330,21 @@ export function withMall(lm, { world, env, ctx }) {
   const inAt = P.toWorld(0, -0.75), outN = [-P.v[0], -P.v[1]];
   const dIn = walkDoor(ctx, { id: 'mall', name: 'קניון טורבו', at: [inAt.x, inAt.z], out: outN, halfW: 2, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter() });
   const dOut = walkDoor(ctx, { id: 'mall-exit', at: [0, 0.75], out: [0, -1], halfW: 2, side: 'exit', go: () => exit({ smooth: true }) });
+  const pose = { x: 0, z: 0, foot: true };
   function stepOut(dt) {
     const Pl = api('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     const d = Math.hypot(p.x - P.doorOut.x, p.z - P.doorOut.z);
-    if (ent) ent.update(d, dt);
     LOAD.approach(d);
-    dIn.step(dt, { x: p.x, z: p.z, foot: call('player', 'mode') === 'foot' }); // נכנסים בהליכה, בלי כפתור
-    if (hintKey) hint(null);
+    const mode = call('player', 'mode');
+    pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
+    dIn.step(dt, d < 60 ? pose : null); // נכנסים בהליכה, בלי כפתור
+    if (ent) ent.update(d, dIn.amount);
+    if (state !== 'out') return;
+    // ברכב שעצר ליד הכניסה: יוצאים מהרכב ונכנסים ברגל
+    if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) hint({ keys: [KE], text: 'לצאת מהרכב', sub: 'הכניסה לקניון — ברגל, בדלת' });
+    else if (hintKey) hint(null);
   }
   const who = [];
   function stepIn(dt) {
@@ -433,6 +437,7 @@ export function withMall(lm, { world, env, ctx }) {
     menu: () => (menu ? { id: menu.action, title: menu.title, options: menu.opts.map((o) => o.label) } : null),
     doors: () => (T ? T.doors.state() : []),
     entranceOpen: () => (ent ? ent.open() : null),
+    sill: () => ({ x: inAt.x, z: inAt.z, out: outN.slice(), inside: { at: [0, 0.75], out: [0, -1] } }),
     bag: () => bag.slice(),
     stats() {
       if (!T) return { inside: false, state };

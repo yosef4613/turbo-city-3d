@@ -7,8 +7,8 @@ import { Geo, col } from '../../city/geo.js';
 import { K as KK } from '../../city/materials.js';
 import { SignBoard } from '../../city/signs.js';
 import { liftGeo, mechanic } from '../../city/growth/props3d.js';
-import { SURF, createSurfMaterial, createSurfUniforms, createBake, applyBake, markBox, markKind, buildSorted } from '../../../shared/interior_surf.js';
-import { addCar, carMeshGeo, carType, carInfo } from './cars.js';
+import { SURF, createSurfMaterial, createSurfUniforms, applyBake, bakeFromRaw, markBox, markKind } from '../../../shared/interior_surf.js';
+import { carMeshGeo, carType, carInfo } from './cars.js';
 
 export { SURF };
 export const FACE = { door: Math.PI, back: 0, left: -Math.PI / 2, right: Math.PI / 2 };
@@ -66,32 +66,14 @@ function flatSigns(mesh) {
   mesh.material = new THREE.MeshBasicMaterial({ map: old.map, vertexColors: true, alphaTest: 0.5 }); mesh.material.fog = false;
   old.dispose();
 }
-// אפיית האור של רמה: תחום לפי החדרים (או הגאומטריה), מנורות, קירות, צללי מגע ואור יום
-function bakeLevel(L) {
-  const t0 = performance.now();
-  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, hMax = 0;
-  for (const r of L.rooms) { x0 = Math.min(x0, r[0]); z0 = Math.min(z0, r[1]); x1 = Math.max(x1, r[2]); z1 = Math.max(z1, r[3]); hMax = Math.max(hMax, r[4]); }
-  for (const w of L.walls) { x0 = Math.min(x0, w[0], w[2]); z0 = Math.min(z0, w[1], w[3]); x1 = Math.max(x1, w[0], w[2]); z1 = Math.max(z1, w[1], w[3]); }
-  for (const l of L.lamps) { x0 = Math.min(x0, l.x); z0 = Math.min(z0, l.z); x1 = Math.max(x1, l.x); z1 = Math.max(z1, l.z); }
-  if (!(x1 > x0) || !(z1 > z0)) return 0;
-  const y0 = L.y0 || 0, B = createBake({ x0, z0, x1, z1, floors: [y0], cell: 0.13, max: 420 });
-  const roomOf = (x, z) => { let b = null, s = 1e9; for (const r of L.rooms) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) { const a = (r[2] - r[0]) * (r[3] - r[1]); if (a < s) { s = a; b = r; } } return b; };
-  for (const l of L.lamps) B.lamp(l.x, l.z, { w: l.w, d: l.d, h: l.y - y0, I: l.I, r: Math.min(l.r, 9), room: roomOf(l.x, l.z), shape: l.shape !== false });
-  for (const w of L.walls) B.wall(w[0], w[1], w[2], w[3], { k: w[4] });
-  for (const b of L.boxes) B.box(b[0], b[1], b[2], b[3], { yaw: b[4], k: b[5], soft: b[6] || 0.3 });
-  for (const d of L.days) B.day(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
-  L.bake = B.build(); L.ext = [x0, z0, x1, z1];
-  applyBake(levelMat(L.i).u, L.bake, { ceil: hMax || 3 });
-  return performance.now() - t0;
-}
-
-export function createKit({ layer, stage, place }) {
+// low — איכות נמוכה: אטלס השלטים קטן יותר
+export function createKit({ layer, stage, place, low = false }) {
   const M = { main: null, glow: null, metal: null, glass: glassMat() }; // main/glow/metal — החומר של הרמה הנוכחית (סוג החומר בקודקודים)
   // רמות ציור (אופציונלי, שלב 5 — מגדל): K.level(n) מעביר את כל הציור הבא (רשתות, שלטים, אור, חלקים נעים) לקבוצה נפרדת של רמה n; K.showLevels(n => bool) מציג רק רמות נבחרות
   // (כך בקומה אחת מצוירת רק הקומה הנוכחית). בלי K.level — רמה אחת כמו תמיד. אם השלב מגדיר K.onWalk(st) — הליבה קוראת לו בכל פריים עם מצב ההולך.
   let geo = new Geo(16384), board = new SignBoard();
   const group = new THREE.Group();
-  const mkLevel = (n, g0) => ({ n, i: 0, geo: g0 || new Geo(8192), board: new SignBoard(), group: new THREE.Group(), lamps: [], boxes: [], walls: [], days: [], rooms: [] });
+  const mkLevel = (n, g0) => ({ n, i: 0, geo: g0 || new Geo(8192), board: new SignBoard(), group: new THREE.Group(), lamps: [], boxes: [], walls: [], days: [], rooms: [], cars: [], n0: 0, bake: null, ext: null, ceil: 3 });
   const L0 = mkLevel(0, geo); L0.board = board; L0.group.name = 'level-0'; group.add(L0.group);
   let cur = L0;
   const LV = new Map([[0, L0]]);
@@ -99,7 +81,12 @@ export function createKit({ layer, stage, place }) {
   group.name = 'garage-interior-' + place + '-' + stage;
   const segs = [], boxes = [], anims = [], parts = new Set();
   const rooms = []; // r3-interior-cam: [x0,z0,x1,z1,h] — גובה התקרה למצלמת הפנים (ceilingAt)
-  let lightN = 0, bakeMs = 0;
+  let lightN = 0;
+  const todo = []; // עבודה שנדחתה ל-finishSteps (הציור הראשון של המסכים)
+  // חפץ כבד (מדף, קיר כלים, שולחן עבודה): הגאומטריה נבנית ב-finishSteps, כל אחד בצעד משלו — באותה רמה ועם אותן פונקציות
+  // ציור כמו ברגע הקריאה (stage5 מחליף אותן לכל קומה). התנגשויות ו-part — מיד, לא כאן
+  const heavy = [], DRAW = ['box', 'cyl', 'beam', 'lathe', 'flat', 'wall'];
+  const defer = (fn) => { const f = {}, n = cur.n; for (const k of DRAW) f[k] = K[k]; heavy.push(() => { const o = {}; for (const k of DRAW) o[k] = K[k]; Object.assign(K, f); K.level(n); try { fn(); } finally { Object.assign(K, o); } }); };
   const C = (c) => (typeof c === 'string' || typeof c === 'number' ? col(c) : c);
   const useMat = () => { M.main = M.glow = M.metal = levelMat(cur.i).mat; };
   useMat();
@@ -208,7 +195,8 @@ export function createKit({ layer, stage, place }) {
     // ---- חפצים מוכנים ----
     // רכב אמיתי של המשחק, ממוזג לרשת החדר. o: type (שם דגם) או kind/sport/old/siren, hood, y, lod
     car(x, z, yaw, color, o = {}) {
-      const type = carType(color, o), r = addCar(geo, type, color, { x, y: (o.y || 0) + lvY(), z, yaw, s: o.s || 1, lod: o.lod || 1, hood: o.hood }), I = r.info, side = Math.abs(Math.sin(yaw)) > 0.7;
+      const type = carType(color, o), I = carInfo(type), side = Math.abs(Math.sin(yaw)) > 0.7;
+      cur.cars.push([type, color, { x, y: (o.y || 0) + lvY(), z, yaw, s: o.s || 1, lod: o.lod || 1, hood: !!o.hood }]); // הגאומטריה — ב-Worker (level.js)
       cur.boxes.push([x, z, I.w * 0.42, I.len * 0.46, yaw, 0.88 / (1 + (o.y || 0) * 1.5), 0.45]);
       if (o.solid !== false) K.col.box(x, z, (side ? I.len : I.w) / 2 + 0.05, (side ? I.w : I.len) / 2);
       parts.add('car');
@@ -240,6 +228,7 @@ export function createKit({ layer, stage, place }) {
       const cs = Math.cos(yaw), sn = Math.sin(yaw), al = Math.abs(cs) > 0.5;
       const P = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
       const b = (lx, y, lz, bw, bd, bh, c, mat) => { const [px, pz] = P(lx, lz); K.box(px, y, pz, al ? bw : bd, al ? bd : bw, bh, c, { mat }); };
+      defer(() => {
       const m = Math.max(1, Math.round(w / 2.2));
       for (let q = 0; q <= m; q++) for (const sz of [-1, 1]) b(-w / 2 + (q * w) / m, 0, (sz * d) / 2, 0.06, 0.05, h, '#35587a', 'paint');
       for (let q = 0; q < m; q++) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) b(-w / 2 + ((q + 0.5) * w) / m, 0.08 + (i * (h - 0.3)) / (n - 1), (sz * d) / 2, w / m, 0.03, 0.09, '#d9861a', 'paint');
@@ -259,6 +248,7 @@ export function createKit({ layer, stage, place }) {
           t += 0.05; run++;
         }
       }
+      });
       K.col.box(x, z, (al ? w : d) / 2, (al ? d : w) / 2);
       parts.add('shelf');
     },
@@ -266,6 +256,7 @@ export function createKit({ layer, stage, place }) {
     // כל כלי בצורה שלו: מפתח ברגים, פטיש, מברג, צבת, מסור, מפתח שוודי — תלויים על וו, ומתחתיהם מדף עם פחיות וקופסאות ברגים
     toolWall(x, y, z, w, h, face = FACE.door) {
       const fx = Math.sin(face), fz = Math.cos(face), rx = Math.cos(face), rz = -Math.sin(face), al = Math.abs(rx) > 0.5;
+      defer(() => {
       K.box(x, y, z, al ? w : 0.05, al ? 0.05 : w, h, '#b79b6c', { mat: 'peg' });
       for (const e of [-1, 1]) K.box(x + rx * e * w / 2, y - 0.03, z + rz * e * w / 2, 0.07, 0.07, h + 0.06, '#5a4028', { mat: 'wood' });
       for (const e of [0, 1]) K.box(x, y + e * h - 0.03, z, al ? w : 0.07, al ? 0.07 : w, 0.06, '#5a4028', { mat: 'wood' });
@@ -282,6 +273,7 @@ export function createKit({ layer, stage, place }) {
       ];
       const rows = Math.max(1, Math.floor((h - 0.25) / 0.44)), N = Math.floor((w - 0.3) / 0.19);
       for (let r = 0; r < rows; r++) for (let i = 0; i < N; i++) { if ((i * 5 + r * 3) % 11 === 0) continue; const run = Math.floor(i / 5) + r * 2; TOOLS[run % 6](-w / 2 + 0.24 + i * 0.19, y ? h - 0.16 - r * 0.44 : h - 0.16, 1 - (i % 5) * 0.12, i); }
+      });
       parts.add('toolwall');
     },
     // שולחן עבודה: משטח עץ עבה ושחוק, רגלי פלדה, מדף תחתון, ארון מגירות אדום, מלחציים, ועליו כלים ופחיות
@@ -289,6 +281,7 @@ export function createKit({ layer, stage, place }) {
       const cs = Math.cos(yaw), sn = Math.sin(yaw);
       const P = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
       const b = (lx, y, lz, bw, bd, bh, c, m) => { const [px, pz] = P(lx, lz); K.box(px, y, pz, bw, bd, bh, c, { yaw, mat: m }); };
+      defer(() => {
       b(0, 0.84, 0, w, 0.82, 0.08, '#8a6238', 'wood'); b(0, 0.8, -0.39, w, 0.03, 0.12, '#5a4028', 'wood');
       for (const s of [-1, 1]) for (const d of [-0.32, 0.32]) b(s * (w / 2 - 0.08), 0, d, 0.08, 0.08, 0.84, '#3b4248', 'metal');
       b(-0.45, 0.2, 0, w - 1.1, 0.66, 0.04, '#5a4028', 'wood');
@@ -298,6 +291,7 @@ export function createKit({ layer, stage, place }) {
       for (let i = 0; i < 5; i++) { const t = -w / 2 + 0.75 + i * Math.min(0.34, (w - 1.4) / 5), [px, pz] = P(t, 0.18 - (i % 2) * 0.12); if (i % 3 === 2) b(t, 0.92, 0.1, 0.24, 0.16, 0.1, '#c49a5a', 'card'); else K.cyl(px, 0.92, pz, 0.05, 0.05, 0.12 + (i % 2) * 0.05, 10, ['#c8312b', '#e0a020', '#2f6fb0', '#3f8f5a'][i % 4], { mat: 'carpaint' }); }
       b(0.05, 0.922, -0.18, 0.3, 0.03, 0.02, '#c9ced2', 'chrome'); b(0.2, 0.922, -0.08, 0.2, 0.025, 0.02, '#c9ced2', 'chrome');
       for (let i = 0; i < 3; i++) b(-w / 2 + 0.5 + i * 0.5, 0.24, 0.05, 0.36, 0.4, 0.2 + (i % 2) * 0.1, ['#c49a5a', '#4a5a66', '#c9a24a'][i], i === 1 ? 'paint' : 'card');
+      });
       K.col.box(x, z, (Math.abs(cs) > 0.5 ? w : 0.8) / 2, (Math.abs(cs) > 0.5 ? 0.8 : w) / 2);
       parts.add('bench');
     },
@@ -341,7 +335,7 @@ export function createKit({ layer, stage, place }) {
       m.position.set(x, y + h / 2, z); m.rotation.y = face; gcur.add(m);
       let next = 0;
       const paint = (t, tod) => { try { draw(g, cv.width, cv.height, t, tod); tex.needsUpdate = true; } catch (e) { /* */ } };
-      paint(0, 12);
+      todo.push((tod) => { paint(0, tod); next = 0.05 + (todo.length % 8) * 0.06; }); // הציור הראשון — ב-finishSteps, בצעד משלו; ואחר כך המסכים לא מצטיירים כולם באותו פריים
       anims.push((t, dt, tod) => { if (t >= next) { next = t + 1 / Math.max(0.1, fps); paint(t, tod); } });
       parts.add('screen');
       return m;
@@ -359,26 +353,41 @@ export function createKit({ layer, stage, place }) {
     // (stage5 מזיז כל קומה ב-dy, ו-K.room נרשם בגובה של הקומה עצמה)
     ceilingAt(x, z, def = 6) { let c = null; for (const r of rooms) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3] && (c == null || r[4] < c)) c = r[4]; return c == null ? def : c; },
     parts: () => [...parts],
-    stats: () => ({ tris: Math.round([...LV.values()].reduce((a, L) => a + L.n0, 0) / 3), signs: [...LV.values()].reduce((a, L) => a + L.board.items.length, 0), lights: 0, baked: lightN, bakeMs: Math.round(bakeMs), moving: anims.length, colliders: segs.length + boxes.length }),
+    stats: () => ({ tris: Math.round([...LV.values()].reduce((a, L) => a + L.n0, 0) / 3), signs: [...LV.values()].reduce((a, L) => a + L.board.items.length, 0), lights: 0, baked: lightN, moving: anims.length, colliders: segs.length + boxes.length }),
     // ---- בסוף ----
-    finish() {
+    // בצעדים (core/interior_loader.js): הרכבים, המיון והאפייה של כל רמה — ב-Worker (level.js); כאן — השלטים (צעד לכל שלט), המסכים וההרכבה
+    *finishSteps(S, tod = 12) {
       // אור לדמות של יוסף בלבד (המבנה עצמו — אור אפוי); העוצמה לפי המקום — ב-lightAt
       const hemi = new THREE.HemisphereLight(0xf4f1ea, 0x8f8578, 1.5);
       const sun = new THREE.DirectionalLight(0xfff1dc, 0.9); sun.position.set(-20, 40, -30); sun.target.position.set(0, 0, 10);
       group.add(hemi, sun, sun.target); K._hemi = hemi; K._sun = sun;
+      while (heavy.length) { heavy.pop()(); yield; }
+      const jobs = [];
+      for (const L of LV.values()) {
+        const g = L.geo, n = g.count, cut = (a, k) => a.slice(0, n * k);
+        const j = S.job('garage.level', { geo: n ? { p: cut(g.p, 3), n: cut(g.n, 3), c: cut(g.c, 3), f: cut(g.f, 2), q: cut(g.q, 4), count: n } : { count: 0 }, cars: L.cars, bake: { rooms: L.rooms, walls: L.walls, lamps: L.lamps, boxes: L.boxes, days: L.days, y0: L.y0 || 0 } });
+        j.catch(() => {}); jobs.push([L, j]); L.geo = { count: 0 };
+        yield;
+      }
+      while (todo.length) { todo.pop()(tod); yield; }
       let sm = null;
       for (const [n, L] of LV) {
-        L.n0 = L.geo.count;
-        bakeMs += bakeLevel(L);
-        const mat = levelMat(L.i).mat;
-        surfaceize(L.group, mat);
-        if (L.geo.count) { const m = new THREE.Mesh(buildSorted(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
-        const sg = L.board.items.length ? L.board.finish('garage-interior-signs' + (n ? '-' + n : '')) : null;
-        if (sg) { flatSigns(sg); L.group.add(sg); if (n === 0) sm = sg; }
+        surfaceize(L.group, levelMat(L.i).mat); yield;
+        const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), { cpu: true, maxH: low ? 4096 : 8192 }) : null;
+        if (sg) { flatSigns(sg); L.group.add(sg); if (n === 0) sm = sg; yield; }
       }
       K._signs = sm;
+      for (const [L, j] of jobs) {
+        const r = yield j;
+        if (r.geo) { const m = new THREE.Mesh(r.geo, levelMat(L.i).mat); m.renderOrder = 1; m.name = 'garage-surf-' + L.n; L.group.add(m); L.n0 = r.geo.attributes.position.count; }
+        if (r.bake) { L.bake = bakeFromRaw(r.bake.raw); L.ext = r.bake.ext; L.ceil = r.bake.ceil; }
+        yield;
+      }
+      K.use();
       return group;
     },
+    // החומרים (POOL) משותפים לכל המקומות במוסך, וכמה מקומות נשארים בזיכרון: בכל כניסה — שוב המפות של המקום הזה
+    use() { for (const L of LV.values()) if (L.bake) applyBake(levelMat(L.i).u, L.bake, { ceil: L.ceil }); },
     // לילה/יום לכל הרמות, ואור על יוסף לפי המפה (מנורה מעליו — בהיר, פינה — כהה)
     ambient(day, toLocal) { for (const L of LV.values()) { const u = levelMat(L.i).u; u.uDay.value = day; if (toLocal) u.uInv.value.copy(toLocal); } },
     lightAt(x, z, y) {

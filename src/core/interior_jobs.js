@@ -9,6 +9,16 @@ export const JOBS = {
     const g = buildAll(hi); let r = g.next(); while (!r.done) r = g.next();
     return r.value;
   },
+  // הטרמינל: שני המפלסים והמדרגות + המפה האפויה (הפריסה L — נתונים בלבד)
+  'terminal.geo': async ({ L }) => {
+    const [{ makePlan }, { makeArrivals }, { buildTerminalAll }] = await Promise.all([import('../systems/city/airport/terminal/plan.js'),
+      import('../systems/city/airport/terminal/arrivals/plan.js'), import('../systems/city/airport/terminal/build.js')]);
+    const P = makePlan(L);
+    return buildTerminalAll(P, L, makeArrivals(P));
+  },
+  // מגדל הרקיע: קומה (lobby/deck — רשתות, מפה אפויה, שלטים, חסימות, אנשים ופעולות), ותא המעלית
+  'skytower.floor': async ({ kind, ...o }) => (await import('../systems/city/skytower/interior_props.js')).buildFloorData(kind, o),
+  'skytower.cab': async () => (await import('../systems/city/skytower/interior_props.js')).buildCabData(),
   // מפת האור והצל של הקניון ושל חנות (city/inside/roommap_calc.js)
   'inside.map': async (d) => (await import('../systems/city/inside/roommap_calc.js')).roomMapNow(d),
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
@@ -16,4 +26,23 @@ export const JOBS = {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
     return buildNpcGeometry(look, lods);
   },
+  // בית השכן: הפנים (קירות, רהיטים, אור אפוי) + נתוני ההליכה
+  'home.int': async ({ model }) => {
+    const [{ buildPlan }, { buildInterior }] = await Promise.all([import('../systems/home/plan.js'), import('../systems/home/interior.js')]);
+    return buildInterior(buildPlan(model));
+  },
+  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה)
+  'house8.int': async ({ cfg, n, hb, t }) => {
+    const [{ computeLayout }, { buildInterior8 }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/interior8.js')]);
+    return buildInterior8(computeLayout(cfg, n).main, hb, t);
+  },
+  // בית השחקן מבחוץ (קנייה, הצצה): הרשת הקרובה, ו-far — גם הרחוקה. הגובה — השטח המשותף (shared/terrain.js), כמו world.heightAt
+  'house8.ext': async ({ cfg, n, Y0, far }) => {
+    const [{ computeLayout }, { buildHouse8, buildHouse8Far }, { heightAt }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/shell.js'), import('../shared/terrain.js')]);
+    const ground = (x, z) => heightAt(cfg.origin[0] + x, cfg.origin[1] + z) - Y0;
+    const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
+    return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
+  },
+  // המוסך: סיום של רמת ציור — מיזוג הרכבים, מיון הרשת ואפיית האור (כל רמה — עבודה)
+  'garage.level': async (args) => (await import('../systems/growth/interior/level.js')).buildLevel(args),
 };

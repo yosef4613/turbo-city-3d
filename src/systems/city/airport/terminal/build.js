@@ -127,8 +127,7 @@ function buildTerminal(P, L, holes = []) {
   for (const d of doors) {
     box(d - 2.3, 3.0, -0.35, d + 2.3, 3.42, 0.5, C.dark, S.metal, { bot: true });
     for (const e of [-1, 1]) box(d + e * 2.2 - 0.1, 0, -0.35, d + e * 2.2 + 0.1, 3.0, 0.5, C.dark, S.metal, { ao: 0.7 });
-    for (const [a, b] of [[d - 2.05, d - 0.5], [d + 0.5, d + 2.05]]) { gx(a, b, 0.08, 2.95, 0.07); box(a, 0.02, 0.03, b, 0.1, 0.11, C.steel, S.chrome, { ao: 0 }); }
-    box(d - 0.56, 0.1, 0.04, d - 0.5, 2.95, 0.1, C.steel, S.chrome, { ao: 0 }); box(d + 0.5, 0.1, 0.04, d + 0.56, 2.95, 0.1, C.steel, S.chrome, { ao: 0 });
+    // הכנפיים עצמן נעות (index.js · doorsUp — נפתחות עם הדלת)
     box(d - 1.9, 2.97, 0.1, d + 1.9, 3.0, 0.42, '#fff0d4', S.glow, { bot: true, skip: 't' }); lamp(d, 0.7, 0.5, 4, { w: 3.6, h: 3 });
     sign('exit', d, 3.75, 0.55, 1.6, 0.5, 's'); box(d - 0.86, 3.44, 0.4, d + 0.86, 4.04, 0.54, C.black, S.paint, { bot: true });
     days.push([d - 2, 0.1, d + 2, 0.1, 0, 1, { depth: 3, I: 0.25, sun: 0 }]);

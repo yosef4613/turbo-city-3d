@@ -395,6 +395,7 @@ export function buildLandmarks(world, env) {
     const i0 = info.streetWall, a = ring[i0], c = ring[(i0 + 1) % ring.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     for (let s = 6; s < L - 4; s += 12) {
+      if (Math.abs(s - L / 2) < 4) continue; // מול הדלת הראשית — פנוי (אחרת העמוד מסתיר את השחקן כשהוא נכנס)
       const x = a[0] + ux * s + uz * 3.6, z = a[1] + uz * s - ux * 3.6;
       info.g.cyl(x, info.y0, z, 0.45, 0.45, yR - info.y0, 10, col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);
     }

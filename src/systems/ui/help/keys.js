@@ -95,7 +95,7 @@ export function barFor(s) {
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
       break;
     case 'home':
-      add('W A S D', 'הליכה'); add('F', 'פעולה ליד דלת או מיטה', true); add('E', 'לצאת מהבית (ליד הדלת)');
+      add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;
     case 'room':
       add('W A S D', 'הליכה'); add('Shift', 'ריצה'); add('F', 'פעולה ליד מה שמסומן', true); add('הדלת', 'יוצאים בהליכה');

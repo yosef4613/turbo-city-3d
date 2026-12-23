@@ -20,7 +20,7 @@ const photo = (car, year, bg) => (g, w, h) => {
   g.fillStyle = '#3a2a1e'; g.font = `700 ${h * 0.13}px Arial`; g.textAlign = 'center'; g.fillText(year, w / 2, h * 0.86);
 };
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) {
   const X0 = -10.8, X1 = 10.8, Z0 = 0.25, Z1 = 17.6, H = 6.2;
   const plaster = '#d6ccb6', floor = '#76736b';
   K.outside(0, -10);
@@ -55,6 +55,7 @@ export async function build(K, opt = {}) {
   K.floorText(PX + 1.6, 3.6, 1.6, 0.5, K.text('בור עבודה — זהירות', { bg: '#e0b020', fg: '#151516', size: 34 }), Math.PI);
   toolCart(K, PX + 2.0, 6.0, Math.PI / 2, '#1f4f7a'); creeper(K, PX - 1.75, 9.2, 0.25);
   K.part('pit');
+  yield;
   // ---- תא 2: רכב בתיקון — מכסה מנוע פתוח, גלגל קדמי מפורק על מגבה, ג'ק, צמיגים, מנוע על סטנד, ויוני ----
   K.car(4.8, 7.6, 0, '#b8312b', { hood: true, type: 'hatch' });
   trolleyJack(K, 4.4, 4.5, 0.35);
@@ -65,6 +66,7 @@ export async function build(K, opt = {}) {
   drumFan(K, 1.4, 11.2, Math.PI + 0.5);
   for (const [dx, dz] of [[-0.62, -1.5], [0.62, -1.5]]) K.lathe(4.8 + dx, 0, 7.6 + dz, [[0.16, 0], [0.05, 0.2], [0.04, 0.24], [0.07, 0.26]], 8, '#d9a91c', { mat: 'carpaint' });
 
+  yield;
   // ---- הקיר האחורי: קיר כלים, שולחן עבודה, תיבת כלים, מדחס ----
   K.toolWall(-3.2, 1.05, Z1 - 0.06, 7, 1.7, FACE.door);
   K.bench(-3.2, Z1 - 0.5, 4.2, 0);
@@ -84,6 +86,7 @@ export async function build(K, opt = {}) {
   // צלחות גלגלים וצמיגים תלויים על הקיר האחורי, מעל שולחן העבודה הקטן
   for (let i = 0; i < 3; i++) K.tire(0.7 + i * 0.85, 2.15, Z1 - 0.13, 0.33, 0.2, 'z', i !== 1);
   extinguisher(K, 4.4, 0.9, Z1, 0, -1); broomBucket(K, 4.0, Z1 - 0.4);
+  yield;
   // ---- הקיר השמאלי: מדפי חלקים, צמיגים, חביות שמן, לוח חשמל, משאבת דלק ישנה ----
   K.shelf(X0 + 0.45, 9.5, 4, 0.6, 2.4, 5, Math.PI / 2);
   K.shelf(X0 + 0.45, 14.2 - 0.6, 2.6, 0.6, 2.4, 5, Math.PI / 2);
@@ -91,14 +94,17 @@ export async function build(K, opt = {}) {
   drum(K, X0 + 0.6, 5.0, '#1f4f7a', true); drum(K, X0 + 1.3, 5.2, '#c8312b'); drum(K, X0 + 0.6, 5.8, '#2f6b3a'); K.stain(X0 + 1.2, 5.6, 1.1, 0.5);
   electricPanel(K, X1, 1.35, 5.8, -1, 0, H - 0.6); extinguisher(K, X1, 0.9, 6.9, -1, 0);
   fuelPump(K, X1 - 0.5, 1.4, Math.PI / 2);
+  yield;
   // פינת הלקוחות ליד הקיר הימני: ספת עור ישנה, שולחן מצמיגים, ארגזי עץ
   oldSofa(K, X1 - 0.6, 3.4, Math.PI / 2, 1.9); tireTable(K, X1 - 1.75, 3.5);
   crate(K, X1 - 0.4, 0, 10.9, 0.56); crate(K, X1 - 0.95, 0, 11.3, 0.5, 0.3); crate(K, X1 - 0.42, 0.56, 10.95, 0.46, 0.15); K.col.box(X1 - 0.6, 11.1, 0.6, 0.55);
+  yield;
   // עגלת ריתוך עם שני בלוני גז, צינורות ומסכה
   K.box(1.2, 0.12, 13.3, 0.7, 0.5, 0.05, '#2f5d4a', { solid: true, mat: 'carpaint' }); K.box(1.2, 0.17, 13.05, 0.62, 0.28, 0.5, '#2f5d4a', { mat: 'carpaint' }); for (let i = 0; i < 3; i++) K.box(1.02 + i * 0.18, 0.5, 12.905, 0.07, 0.02, 0.07, ['#c8312b', '#e0a020', '#f4f1ea'][i], { mat: 'paint' });
   for (const [x, c] of [[1.02, '#7a2a20'], [1.38, '#3a5a7a']]) { K.lathe(x, 0.17, 13.42, [[0.1, 0], [0.11, 0.03], [0.11, 0.95], [0.06, 1.08], [0.03, 1.1], [0.03, 1.2]], 12, c, { mat: 'carpaint' }); K.beam(x, 1.33, 13.42, 1.2, 0.9, 13.0, 0.022, c, { mat: 'rubber' }); }
   for (const s of [-1, 1]) K.tire(1.2 + s * 0.4, 0.13, 13.5, 0.13, 0.06, 'x');
 
+  yield;
   // ---- המשרד של זאב (פינה ימנית אחורית): קירות עם חלון אל הסדנה ----
   const OX0 = 5.2, OZ0 = 12.4, OH = 2.8;
   K.room(OX0, OZ0, X1, Z1, OH, { wall: '#efe4cc', outer: '#cfc3a8', both: true, floorMat: 'planks', floorY: 0.004, floor: '#9c7347', ceil: false, doors: [{ side: 'left', a: 13.0, b: 14.0, h: 2.15 }, { side: 'front', a: 6.2, b: 9.6, h: 0.01 }] });
@@ -115,6 +121,7 @@ export async function build(K, opt = {}) {
   for (const [x, w] of [[6.2, 0.08], [9.6, 0.08], [7.9, 0.04]]) K.box(x, 1.0, OZ0, w, 0.16, 1.45, '#6b4a2e', { mat: 'wood' }); for (const y of [0.96, 2.43]) K.box(7.9, y, OZ0, 3.5, 0.2, 0.06, '#6b4a2e', { mat: 'wood' });
   for (const z of [13.0, 14.0]) K.box(OX0, 0, z, 0.16, 0.08, 2.2, '#6b4a2e', { mat: 'wood' }); K.box(OX0, 2.15, 13.5, 0.16, 1.08, 0.08, '#6b4a2e', { mat: 'wood' });
   K.lathe(6.6, 1.02, OZ0 + 0.02, [[0.06, 0], [0.09, 0.14], [0.1, 0.14], [0.08, 0.12]], 10, '#a8593a', { mat: 'concrete' }); for (let i = 0; i < 7; i++) K.beam(6.6, 1.14, OZ0 + 0.02, 6.6 + Math.cos(i * 0.9) * 0.16, 1.32 + (i % 3) * 0.05, OZ0 + 0.02 + Math.sin(i * 0.9) * 0.1, 0.035, '#4a7a3b', { mat: 'leaf' });
+  yield;
   // שטיח, שולחן עץ עם מגירות, טלפון חוגה, רדיו, מנורת שולחן, ניירות וכוס; כיסא עור מסתובב; כיסא אורח
   K.box(8.5, 0.006, 15.1, 3.2, 2.2, 0.012, '#7a2f26', { mat: 'carpet', noAO: true }); K.box(8.5, 0.02, 15.1, 2.8, 1.8, 0.004, '#c9a66a', { mat: 'carpet', noAO: true }); K.box(8.5, 0.026, 15.1, 2.6, 1.6, 0.004, '#8a3a2e', { mat: 'carpet', noAO: true });
   K.box(8.6, 0.74, 15.4, 2.0, 0.9, 0.05, '#6b4a2e', { solid: true });
@@ -130,6 +137,7 @@ export async function build(K, opt = {}) {
   K.box(10.4, 1.32, 13.3, 0.3, 0.3, 0.28, '#c49a5a', { mat: 'card' });
   K.box(10.65, 1.55, 14.6, 0.28, 1.3, 0.04, '#6b4a2e', { mat: 'wood' }); K.box(10.64, 1.59, 14.6, 0.22, 1.2, 0.3, '#5a7f9a', { mat: 'books' }); K.box(10.65, 1.98, 14.6, 0.28, 1.3, 0.04, '#6b4a2e', { mat: 'wood' }); K.box(10.64, 2.02, 14.45, 0.22, 0.8, 0.28, '#9a4a3a', { mat: 'books' });
   K.box(5.24, 1.35, 15.4, 0.03, 1.0, 0.7, '#6b4a2e', { mat: 'wood' }); for (let i = 0; i < 12; i++) { const z = 15.02 + (i % 6) * 0.15, y = 1.82 - Math.floor(i / 6) * 0.3; K.box(5.27, y, z, 0.03, 0.02, 0.02, '#b8892e', { mat: 'gold' }); if (i % 5 !== 3) { K.box(5.275, y - 0.1, z, 0.012, 0.03, 0.1, '#c9ced2', { mat: 'chrome' }); K.box(5.275, y - 0.16, z, 0.015, 0.05, 0.06, ['#c8312b', '#1f5fd1', '#e0a020', '#3f8f5a'][i % 4]); } }
+  yield;
   // ארונית עם קומקום חשמלי, כוסות, סוכר ונענע; מקרר קטן
   K.box(6.0, 0.06, 16.95, 1.2, 0.5, 0.84, '#8a6a48', { solid: true, mat: 'wood' }); K.box(6.0, 0.9, 16.93, 1.26, 0.56, 0.04, '#d8d2c2', { mat: 'marble' }); for (const e of [-1, 1]) { K.box(6.0 + e * 0.295, 0.12, 16.69, 0.55, 0.02, 0.7, '#9c7347', { mat: 'wood' }); K.box(6.0 + e * 0.06, 0.5, 16.67, 0.02, 0.02, 0.12, '#b8892e', { mat: 'gold' }); }
   K.lathe(5.75, 0.94, 16.9, [[0.1, 0], [0.105, 0.02], [0.085, 0.2], [0.05, 0.24], [0.015, 0.25], [0.015, 0.28]], 12, '#c9ced2', { mat: 'chrome' }); K.beam(5.65, 1.1, 16.9, 5.6, 1.14, 16.9, 0.03, '#c9ced2', { mat: 'chrome' }); K.beam(5.86, 0.98, 16.9, 5.88, 1.16, 16.9, 0.025, '#22262a', { mat: 'rubber' });

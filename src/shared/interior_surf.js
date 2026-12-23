@@ -123,23 +123,29 @@ export function createBake(o) {
     },
     // הכתם עצמו (אור נוסף / שמן / סימון): ל-L בלבד
     size: { W, H, nf, cell },
-    build() {
+    // raw — החישוב בלבד (מערכים ומספרים: עובר מ-Worker); build — גם הטקסטורה (bakeFromRaw, בחוט הראשי)
+    raw() {
       const out = new Uint8Array(S * nf * 4);
       for (let i = 0; i < S * nf; i++) { out[i * 4] = Math.min(255, L[i] * 127); out[i * 4 + 1] = Math.round((1 - A[i]) * 255); out[i * 4 + 2] = Math.min(255, Dy[i] * 127); out[i * 4 + 3] = Math.min(255, E[i] * 255); }
-      const tex = new THREE.DataTexture(out, W, H * nf, THREE.RGBAFormat);
-      tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-      return {
-        tex, x0, z0, SX, SZ, nf, floors,
-        // קריאה במעבד (האור על יוסף): {lamp, day, ao}
-        sample(x, z, f = 0) {
-          const i = Math.max(0, Math.min(W - 1, Math.floor((x - x0) / cx))), j = Math.max(0, Math.min(H - 1, Math.floor((z - z0) / cz))), q = (fi(f) * S + j * W + i) * 4;
-          return { lamp: out[q] / 127, ao: out[q + 1] / 255, day: out[q + 2] / 127 };
-        },
-        dispose() { tex.dispose(); },
-      };
+      return { out, W, H, nf, floors, x0, z0, SX, SZ };
     },
+    build: () => bakeFromRaw(B.raw()),
   };
   return B;
+}
+export function bakeFromRaw({ out, W, H, nf, floors, x0, z0, SX, SZ }) {
+  const cx = SX / W, cz = SZ / H, S = W * H;
+  const tex = new THREE.DataTexture(out, W, H * nf, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  return {
+    tex, x0, z0, SX, SZ, nf, floors,
+    // קריאה במעבד (האור על יוסף): {lamp, day, ao}
+    sample(x, z, f = 0) {
+      const i = Math.max(0, Math.min(W - 1, Math.floor((x - x0) / cx))), j = Math.max(0, Math.min(H - 1, Math.floor((z - z0) / cz))), q = (Math.max(0, Math.min(nf - 1, f | 0)) * S + j * W + i) * 4;
+      return { lamp: out[q] / 127, ao: out[q + 1] / 255, day: out[q + 2] / 127 };
+    },
+    dispose() { tex.dispose(); },
+  };
 }
 
 // ---------- החומר ----------
