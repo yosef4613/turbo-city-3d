@@ -100,7 +100,7 @@ function doorsOf(E, vid, want) {
 }
 function busAt(M, E, pose) {
   if (E.roleVehicle(M, BUS)) return M.vehicles[BUS];
-  const vid = E.spawnNpc(M, BUS, { x: pose.x, z: pose.z, heading: pose.heading || 0 }, { driver: 'none' });
+  const vid = E.spawnNpc(M, BUS, { x: pose.x, z: pose.z, heading: pose.heading || 0 }, { driver: 'ai' }); // 'none' ישן ולא זז עם setControls
   if (vid) M.vehicles[BUS] = vid;
   return vid;
 }
@@ -150,7 +150,7 @@ const ss_bus = {
     const want = Math.min(d > 170 ? 4 : d > 110 ? 8 : 11.5, q ? Math.max(3, left * 0.35) : 99);
     const o = st.drv.control(v, dt, want);
     V(E).setControls(st.vid, o.controls);
-    if (o.teleport && d > 25) V(E).teleport(st.vid, o.teleport);
+    if (o.teleport && (d > 25 || (st.jam = (st.jam || 0) + 1) > 1)) { st.jam = 0; V(E).teleport(st.vid, o.teleport); }
     sayAlong(M, s, st, E, S / st.total);
     if (st.drv.state.done) { doorsOf(E, st.vid, 1); return d < 60 ? 'done' : null; }
     return null;
