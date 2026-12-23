@@ -52,14 +52,12 @@ export function createCrowd(E, max = 200) {
       if (kind === 'choir') { d.sh = sq([0.96, 0.96, 0.94]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.1, 0.16, 0.42]); d.fl = F.KIPPAH; }
       if (o.umbrella) d.fl |= F.UMB;
       if (o.shirt) d.sh = sq(o.shirt);
-      // בגד עליון בצבע המכנסיים (חליפה), ומידות הגוף: רוחב, כרס, גודל ראש, כפיפות, אורך רגליים
+      // בגד עליון בצבע המכנסיים (חליפה)
       d.ct = kind === 'choir' ? d.sh : d.pt; d.style = (d.fl & F.JACKET) && r() < 0.4 ? 1 : 0;
-      d.bd = kind === 'kid' || kind === 'choir' ? [0.98, 0, 1.28, 0] : kind === 'bochur' ? [0.86 + r() * 0.1, 0, 1.03, 0] : [0.9 + r() * 0.18, r() < 0.35 ? 0.03 + r() * 0.04 : 0, 1, kind === 'elder' ? 0.06 + r() * 0.14 : 0];
-      d.leg = kind === 'kid' || kind === 'choir' ? 0.87 : 1;
       const k0 = kind === 'kid' ? 0.64 + r() * 0.16 : kind === 'choir' ? 0.72 + r() * 0.12 : 0.97 + r() * 0.08;
       const a = { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : groundY(E, o.x, o.z), fy: Number.isFinite(o.y), h: o.h || 0, k: o.scale || k0, kind, d, ph: r() * 6.28, amp: 0, pose: o.pose || 0, base: o.pose || 0, yaw: 0, off: r() * 6.28, path: o.path || null, pi: 0, speed: o.speed || 1.3, loop: !!o.loop, onEnd: o.onEnd || null, cheerK: 0.35 + r() * 0.65, sty: r(), gone: false };
       // הגוף (רוחב, ראש, רגליים) — חובה בשיידר של הולכי הרגל: בלעדיו הדמות מצוירת מתוחה ובלי ראש
-      a.L = pedBody({ kind: kind === 'elder' ? 'old' : kind === 'choir' ? 'kid' : kind, h: a.k * 1.765, shirt: d.sh, pants: d.pt, skin: d.sk, hair: d.hair, acc: d.ac, flags: d.fl });
+      a.L = pedBody({ kind: kind === 'elder' ? 'old' : kind === 'choir' ? 'kid' : kind, h: a.k * 1.765, shirt: d.sh, pants: d.pt, skin: d.sk, hair: d.hair, acc: d.ac, flags: d.fl, coat: d.ct, style: d.style });
       list.push(a); dirty = true;
       return a;
     },

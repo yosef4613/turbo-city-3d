@@ -1,6 +1,7 @@
 // גשרים: פרופיל הסיפון, הקורה, קירות התמך והעמודים, המעקה, הגשר התלוי (מגדלים, כבלים ראשיים, כבלי תלייה, אורות בלילה),
 // גשר האי הארוך, והמסילה המוגבהת עם התחנות.
 import { col, mixCol } from './geo.js';
+import { drain } from '../../shared/slice.js';
 import { K } from './materials.js';
 import { isWater as terrainWater, inRiver, RIVER_LEVEL, SEA_LEVEL } from '../../shared/terrain.js';
 import { CURB_H, ROAD_LIFT } from './roads.js';
@@ -364,11 +365,13 @@ const rot = (x, z) => [-z, x];
 const PAR = [K.PLAIN, 0, 3, 0];
 
 /** המבנה של כל הגשרים (בשכבת walls). מחזיר רשימת אורות (לבדיקות). */
-export function buildBridges(net, env) {
+export function buildBridges(net, env) { return drain(buildBridgesSteps(net, env)); }
+export function* buildBridgesSteps(net, env) { // (r4-load) yield אחרי כל קשת
   const info = [];
   for (const q of net.E) {
     const S = q.draw || q.samples;
     if (!q.struct || !S || S.length < 2) continue;
+    yield;
     const mid = q.e.bridgeType === 'bascule' ? { x: 1010, z: TB.zc - 30 } : S[S.length >> 1]; // (r4-bridges) באריח הנמל השכן
     const g = env.geo(mid.x, mid.z, 'walls');
     const type = q.e.bridgeType || 'beam';
@@ -480,6 +483,7 @@ function railing(q, g, env, type) {
     const elev = up(a) || up(b);
     if (a.gap || a.tower) continue; // (r4-bridges) הפתח: המעקה על הכנפיים; בתוך המגדל — קירות השער
     if (!elev && !hwy && type !== 'quay') continue;
+    const railAt = (j, sd) => j >= 0 && j + 1 < S.length && (type === 'quay' ? up(S[j], sd) || up(S[j + 1], sd) : up(S[j]) || up(S[j + 1]));
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     for (const sd of [-1, 1]) {
       const el = type === 'quay' ? up(a, sd) || up(b, sd) : elev;
@@ -508,6 +512,8 @@ function railing(q, g, env, type) {
         env.addCollider({
           minX: Math.min(x0, x1) - RAIL_T, maxX: Math.max(x0, x1) + RAIL_T, minZ: Math.min(z0, z1) - RAIL_T, maxZ: Math.max(z0, z1) + RAIL_T,
           h: y1 - gm, id: `rail:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(d0, d1) - 0.45, y1, rail: true,
+          // קו המעקה עצמו (לרכבים — vehicles/railPoly): קצוות, חצי עובי, והאם הקצה פתוח (1) או ממשיך לקטע הבא (0)
+          seg: [x0, z0, x1, z1, RAIL_T, k > 0 || railAt(i - 1, sd) ? 0 : 1, k + 1 < n || railAt(i + 1, sd) ? 0 : 1],
         }, null);
       }
     }

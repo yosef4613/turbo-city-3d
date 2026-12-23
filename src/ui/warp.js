@@ -1,6 +1,17 @@
 // F4 — "קפיצה למקום" לבדיקה: רשימת כל המקומות בעיר (world.pois), חיפוש, ולחיצה מעבירה את השחקן (ואת הרכב, אם הוא נוהג)
 // לכביש הקרוב למקום. בלי לייבא קוד של העיר (רק דרך U.api) — כדי לא ליצור מעגל מודולים.
+// r4-stall-warp: קפיצה רחוקה — מאחורי מסך מעבר קצר עד שהסביבה הקרובה נבנתה (city.nearPending / world.nearPending), ופנים —
+// הכניסה מתחילה מיד (enter של המקום מעביר את השחקן לדלת ופותח את המסך שלו); מפנים לפנים — מסך אחד רצוף, בלי לראות את העיר.
 // פנים: "הקניון מבפנים" / "הבית מבפנים" / "הטרמינל מבפנים" — קופצים לדלת ונכנסים.
+
+import { showOverlay } from '../core/interior_overlay.js';
+
+const FAR = 220;        // מ' — מכאן זו קפיצה למקום שעוד לא נבנה סביבו (פרטי הבניינים ב-low נבנים עד 100 מ')
+const READY_MS = 2600;  // גג לבנייה מאחורי המסך (מה שנשאר ממשיך ברקע, כמו בנסיעה)
+const COVER_MS = 45;    // אחרי ov.shown: engine.covered נדלק (interior_overlay.js — 280 מ"ש מהפתיחה)
+const ENTER_MS = 340;   // עד שהמסך של המקום אטום ו-covered שלו נדלק
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const frame = () => new Promise((r) => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 150); });
 
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
@@ -30,6 +41,8 @@ const PIN = [
   ['mega_motors', 'מגה־מוטורס'],
   ['city_square', 'כיכר העיר'],
 ];
+
+const NAMES = { home: 'הבית שלי', mall: 'קניון טורבו', terminal: 'נמל התעופה טורבו סיטי', sky: 'מגדל הרקיע', garage: 'מוסך טורבו', synagogue: 'בית הכנסת הגדול' };
 
 export function attachWarp(U) {
   let root = null, list = null, input = null, open = false;
@@ -62,8 +75,8 @@ export function attachWarp(U) {
     // מגדל הרקיע מבפנים (r3-skytower-in): הלובי, וקומת התצפית (148)
     const SK = U.api('city', 'skytower');
     if (SK && SK.enter) {
-      top.push({ id: '@skytower_lobby', name: 'מגדל הרקיע — הלובי', sub: 'קופצים לדלת ונכנסים', go: () => { leaveInteriors(); setTimeout(() => { try { SK.enter('lobby'); } catch { /* */ } }, 300); } });
-      top.push({ id: '@skytower_deck', name: 'מגדל הרקיע — קומת התצפית', sub: '272 מטר · עם כרטיס', go: () => { leaveInteriors(); setTimeout(() => { try { SK.enter('deck'); } catch { /* */ } }, 300); } });
+      top.push({ id: '@skytower_lobby', name: 'מגדל הרקיע — הלובי', sub: 'קופצים לדלת ונכנסים', go: () => goInside('sky:lobby') });
+      top.push({ id: '@skytower_deck', name: 'מגדל הרקיע — קומת התצפית', sub: '272 מטר · עם כרטיס', go: () => goInside('sky:deck') });
     }
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
@@ -75,7 +88,7 @@ export function attachWarp(U) {
       const S = CC.stations();
       for (const [k, label] of [['top', 'הרכבל — התחנה העליונה (התצפית)'], ['bottom', 'הרכבל — התחנה התחתונה (פארק העיר)']]) {
         const st = S[k]; if (!st) continue;
-        top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה ברגל', go: () => goStation(st.door) });
+        top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה ברגל', go: () => goStation(st.door, label) });
       }
     }
     // מגדל השעון (r4-fortress): הכניסה, וחדר המנגנון שלמעלה
@@ -106,54 +119,108 @@ export function attachWarp(U) {
     try { const RM = U.api('city', 'rooms'); if (RM && RM.inside && RM.inside()) RM.exit(); } catch { /* */ } // פנים המבנים (city/rooms)
   }
 
-  function jump(x, z, heading) {
-    leaveInteriors();
+  // בתוך מקום כלשהו עכשיו
+  function inInterior() {
+    const on = (f) => { try { return !!f(); } catch { return false; } };
+    return on(() => U.api('home', 'inside')) || on(() => U.api('city', 'terminal').inside()) || on(() => U.api('city', 'mall').inside())
+      || on(() => U.api('city', 'skytower').inside()) || on(() => U.api('growth', 'interior').inside())
+      || on(() => U.api('city', 'synagogue').inside()) || on(() => U.api('city', 'rooms').inside());
+  }
+  const eng = () => (U.ctx && U.ctx.engine) || {};
+  const sync = () => !!(U.ctx && U.ctx.sync); // בדיקות דטרמיניסטיות: בלי מסך ובלי המתנה
+  let seq = 0;
+
+  // קפיצה החוצה: move() מעביר את השחקן. קרוב — מיד. רחוק (או יציאה ממקום) — מסך קצר: העולם שסביב היעד נבנה מאחוריו,
+  // מוצג פעם אחת לכרטיס, ורק אז נפתח
+  async function travel(x, z, name, move) {
+    const p = U.api('player', 'position') || { x, z };
+    const far = Math.hypot(p.x - x, p.z - z) > FAR;
+    const me = ++seq;
+    eng().prep = false; // קפיצה קודמת שעוד באמצע — מתבטלת
+    if (sync() || (!far && !inInterior())) { leaveInteriors(); move(); return; }
+    const ov = showOverlay(name || 'קפיצה', 'בדרך לשם…', 0.15, { icon: '🚐', row: ['טורבו סיטי'] });
+    try {
+      await ov.shown; // קודם מסך אטום, ורק אז המעבר
+      if (me !== seq) return;
+      leaveInteriors();
+      move();
+      ov.progress(0.35);
+      // המסך מכסה: הבנייה הדחויה של העיר מקבלת את הזמן של הפריים (city.updateDetail)
+      eng().prep = true;
+      await frame(); await frame(); // המצלמה במקום החדש, והבקשות יצאו
+      const t0 = performance.now(); let n0 = 0;
+      while (performance.now() - t0 < READY_MS && me === seq) {
+        const n = (U.api('city', 'nearPending', x, z) || 0) + (U.api('world', 'nearPending', x, z) || 0);
+        if (!n) break;
+        n0 = Math.max(n0, n);
+        ov.progress(0.35 + 0.5 * (1 - n / n0));
+        await frame();
+      }
+      if (me !== seq) return;
+      eng().prep = false;
+      await frame(); await frame(); await frame(); // הפריימים הראשונים (העלאה לכרטיס) — עוד מאחורי המסך
+    } finally {
+      if (me === seq) eng().prep = false;
+      ov.close(0);
+    }
+  }
+
+  function jump(x, z, heading, name) {
     const r = U.api('city', 'nearestRoad', x, z, 300);
     const tx = r && Number.isFinite(r.x) ? r.x : x, tz = r && Number.isFinite(r.z) ? r.z : z;
     const h = r && Number.isFinite(r.heading) ? r.heading : heading || 0;
-    U.api('player', 'teleport', tx, tz, h);
-    U.emit('debug:warp', { x: tx, z: tz });
+    return travel(tx, tz, name, () => {
+      U.api('player', 'teleport', tx, tz, h);
+      U.emit('debug:warp', { x: tx, z: tz });
+    });
   }
 
-  function goStation(d) {
-    leaveInteriors();
-    if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
-    U.api('player', 'teleport', d.x, d.z, Number.isFinite(d.heading) ? d.heading : 0, d.y);
-    U.emit('debug:warp', { x: d.x, z: d.z });
+  function goStation(d, name) {
+    return travel(d.x, d.z, name, () => {
+      if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
+      U.api('player', 'teleport', d.x, d.z, Number.isFinite(d.heading) ? d.heading : 0, d.y);
+      U.emit('debug:warp', { x: d.x, z: d.z });
+    });
   }
 
-  function goInside(kind) {
-    leaveInteriors();
-    if (kind === 'home') {
-      const inf = U.api('home', 'info');
-      if (!inf) return;
-      if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
-      U.api('player', 'teleport', inf.door.x, inf.door.z, inf.door.heading || 0);
-      setTimeout(() => { try { U.api('home', 'enter'); } catch { /* */ } }, 400);
-    } else if (kind.startsWith('garage:')) {
-      const GI = U.api('growth', 'interior');
-      if (GI && GI.enter) setTimeout(() => { try { GI.enter(kind.slice(7)); } catch { /* */ } }, 300);
-    } else if (kind === 'synagogue') {
-      const SY = U.api('city', 'synagogue');
-      if (!SY || !SY.door) return;
-      if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
-      const d = SY.door();
-      U.api('player', 'teleport', d.x, d.z, d.heading);
-      setTimeout(() => { try { SY.enter(); } catch { /* */ } }, 500);
-    } else if (kind === 'mall') {
-      const M = U.api('city', 'mall');
-      if (!M || !M.door) return;
-      if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
-      const d = M.door();
-      U.api('player', 'teleport', d.x, d.z, 0);
-      setTimeout(() => { try { M.enter(); } catch { /* */ } }, 600);
-    } else {
-      const T = U.api('city', 'terminal');
-      if (!T || !T.door) return;
-      const d = T.door();
-      U.api('player', 'teleport', d.x, d.z + 3, 0);
-      setTimeout(() => { try { T.enter(); } catch { /* */ } }, 600);
-    }
+  // הכניסה עצמה: enter של המקום יורד מהרכב, מעביר לדלת, ופותח את מסך המעבר שלו
+  const ENTER = {
+    home: () => U.api('home', 'enter'),
+    mall: () => U.api('city', 'mall').enter(),
+    terminal: () => U.api('city', 'terminal').enter(),
+    sky: (a) => U.api('city', 'skytower').enter(a),
+    garage: (a) => U.api('growth', 'interior').enter(a),
+    synagogue: () => { const SY = U.api('city', 'synagogue'), d = SY.door(); if (U.api('player', 'mode') === 'drive') U.api('player', 'exit'); U.api('player', 'teleport', d.x, d.z, d.heading); return SY.enter(); },
+  };
+  function farFrom(id, arg) {
+    try {
+      const d = id === 'home' ? U.api('home', 'info').door : id === 'garage' ? U.api('growth', 'interior').places().find((p) => p.id === arg).door
+        : U.api('city', { mall: 'mall', terminal: 'terminal', sky: 'skytower', synagogue: 'synagogue' }[id]).door();
+      const p = U.api('player', 'position');
+      return Math.hypot(p.x - d.x, p.z - d.z) > FAR;
+    } catch { return true; }
+  }
+  async function goInside(kind) {
+    const i = kind.indexOf(':'), id = i < 0 ? kind : kind.slice(0, i), arg = i < 0 ? undefined : kind.slice(i + 1);
+    const me = ++seq;
+    eng().prep = false;
+    const enter = () => { try { return ENTER[id](arg); } catch { return false; } };
+    // ליד הדלת — כמו כניסה רגילה. ממקום למקום, או מרחוק: קודם המסך נסגר, אחריו היציאה והכניסה, והמסך של המקום החדש נפתח
+    // מעליו — רואים מסך אחד רצוף, ואת הרחוב שליד הדלת (שעוד לא היה מצויר) לא מציירים סתם
+    if (sync() || (!inInterior() && !farFrom(id, arg))) { leaveInteriors(); return enter(); }
+    // engine: כשהמסך אטום הציור נעצר, וממשיך רק אחרי שגם המסך של המקום אטום
+    const ov = showOverlay(NAMES[id] || 'רגע…', 'נכנסים…', 0.1, { icon: '🚐', row: ['טורבו סיטי'], engine: eng() });
+    try {
+      await ov.shown; await wait(COVER_MS);
+      if (me !== seq) return false;
+      leaveInteriors();
+      const p = enter(), t0 = performance.now(); let done = false;
+      Promise.resolve(p).then(() => { done = true; }, () => { done = true; });
+      // מקום שטוען קודם את הקוד שלו (מגדל הרקיע) פותח את המסך באיחור — עד אז המסך שלנו נשאר, והרחוב לא מצויר מאחוריו
+      while (!done && document.querySelectorAll('.tc-term-ov.on').length < 2 && performance.now() - t0 < 8000) await frame();
+      if (!done) await wait(ENTER_MS); // המסך של המקום כבר אטום מעלינו
+      return p;
+    } finally { ov.uncover(); await frame(); await frame(); ov.close(0); } // הפריימים הראשונים בפנים — עוד מאחורי המסך
   }
 
   function row(e) {
@@ -164,7 +231,7 @@ export function attachWarp(U) {
     b.append(name, sub);
     b.onmouseenter = () => { b.style.background = 'rgba(255,210,122,.18)'; };
     b.onmouseleave = () => { b.style.background = 'rgba(255,255,255,.06)'; };
-    b.onclick = () => { close(); if (e.go) e.go(); else jump(e.x, e.z, e.heading); U.toast && U.toast('קפיצה: ' + e.name, { kind: 'info', icon: 'nav' }); };
+    b.onclick = () => { close(); if (e.go) e.go(); else jump(e.x, e.z, e.heading, e.name); U.toast && U.toast('קפיצה: ' + e.name, { kind: 'info', icon: 'nav' }); };
     return b;
   }
 
@@ -202,6 +269,7 @@ export function attachWarp(U) {
 
   function show() {
     if (!root) build();
+    try { U.ctx.input.clearKeys(); } catch { /* */ } // מקש גז שהיה לחוץ: השחרור שלו יגיע לשדה החיפוש ולא למשחק — והרכב היה ממשיך לבד
     open = true; root.style.display = 'flex';
     input.value = ''; render();
     setTimeout(() => input.focus(), 0);
@@ -213,6 +281,13 @@ export function attachWarp(U) {
   }
 
   window.addEventListener('keydown', (e) => {
+    // הרשימה פתוחה: שום מקש לא מגיע למשחק. לחצו בתוך החלון (לא בשדה) — ההקלדה חוזרת לשדה החיפוש
+    if (open && e.code !== 'F4') {
+      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+      if (/^F\d+$/.test(e.code) || e.code === 'Tab') e.preventDefault();
+      if (e.target !== input) { e.stopImmediatePropagation(); input.focus(); }
+      return;
+    }
     if (e.code !== 'F4') return;
     const mode = U.api('core', 'mode');
     if (!open && mode && mode !== 'play') return; // לא בתפריט הפתיחה / בסרט

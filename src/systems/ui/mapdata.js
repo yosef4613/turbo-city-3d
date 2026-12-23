@@ -38,7 +38,7 @@ export const POI_STYLE = {
   port_containers: { icon: 'crane', tone: 'steel' },
   airport_terminal: { icon: 'plane', tone: 'blue' },
   airport_runway: { icon: 'plane', tone: 'steel' },
-  stadium: { icon: 'ball', tone: 'green' },
+  stadium: { icon: 'expo', tone: 'green' }, // היכל התערוכות (המזהה ישן)
   racetrack: { icon: 'flag', tone: 'red' },
   hills_lookout: { icon: 'eye', tone: 'green' },
   island_harbor: { icon: 'anchor', tone: 'teal' },

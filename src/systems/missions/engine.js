@@ -283,6 +283,18 @@ export function createEngine(ctx, story, acts) {
     const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char] && !REMOTE_NOTE.test(String(x.note || '')));
     return l ? l.char : null;
   }
+  // r4-stall-warp: הדמויות שידברו פנים אל פנים במשימה — נבנות מראש, אחת בכל פריים (קודם: בפריים של השיחה)
+  function prefetchCast(def) {
+    const N = npcApi();
+    if (!N || !N.prefetch) return;
+    const ids = new Set();
+    const see = (g) => { const q = g && asGroup(g); if (q && (q.kind || 'scene') === 'scene') { const ch = npcSpeaker(q.lines); if (ch) ids.add(ch); } };
+    try {
+      see(def.intro);
+      for (const st of def.steps || []) { see(st.lines ? { kind: st.kind || 'scene', lines: st.lines } : null); see(st.scene); see(st.done); if (st.companion) ids.add(st.companion); }
+      N.prefetch([...ids].slice(0, 5));
+    } catch { /* ייבנו כשיופיעו */ }
+  }
   // המקום של הדמות: הקרוב לשחקן מבין הבית שלה וה-alt (זאב — בטרמינל ב-m01); רחוק מכולם — מול יוסף
   function npcPoi(ch) {
     const sc = (npcLooks[ch] && npcLooks[ch].scene) || {};
@@ -794,7 +806,10 @@ export function createEngine(ctx, story, acts) {
     autoRepair(def);
     tutorialPolice(def);
     promptNear = null; // ההנחיה "לחץ G" מתחלפת במטרת המשימה
-    const from = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0); // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
+    // שלב שלא קיים (שמירה פגומה, או משימה שהשתנתה בין גרסאות) — מההתחלה
+    // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
+    const want = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0);
+    const from = def.steps[want] ? want : 0;
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
@@ -806,6 +821,7 @@ export function createEngine(ctx, story, acts) {
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
     ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, retry: !!opts.pose });
+    prefetchCast(def);
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
     // (ולא במקום שבו נכשלו), והרכב של השלב מוצב לידו
@@ -1199,8 +1215,9 @@ export function createEngine(ctx, story, acts) {
 
   function abort(silent) {
     if (!M) return;
+    const story = M.def.kind === 'story' || M.def.kind === 'custom';
     finish(false, 'abort');
-    if (!silent) comms.notify('המשימה הופסקה — אפשר לחזור אליה מהסמן במפה');
+    if (!silent) comms.notify(story ? 'המשימה הופסקה — אפשר לחזור אליה מהסמן במפה' : 'העבודה בוטלה — אפשר להתחיל שוב מהטלפון, ב"צוות טורבו"');
   }
 
   // ההצעה "לנסות שוב?" לא נשארת לנצח (R5-03): נסגרת כשמשימה אחרת מתחילה, אחרי 20 שנ', או כשמתרחקים 400 מ' ממקום הכישלון
@@ -1575,11 +1592,11 @@ export function createEngine(ctx, story, acts) {
       if (!M.step) {
         // הפתיח עוד מתנגן (השלב הראשון — שיחה — מחכה לו)
         const s0 = M.def.steps[Math.max(0, M.index)] || M.def.steps[0];
-        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true, scene: !!npcConv || director(), locked: npcConv || director() ? sceneN : 0, ...(M.def.card === false ? { card: false } : null) };
+        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, title: M.def.title, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true, scene: !!npcConv || director(), locked: npcConv || director() ? sceneN : 0, ...(M.def.card === false ? { card: false } : null) };
       }
       const H = HANDLERS[M.step.type] || {};
       const tl = H.timeLeft ? H.timeLeft(M, M.step, M.st, E) : M.step.timeLimit ? Math.max(0, M.step.timeLimit - M.stepT) : null;
-      const out = { id: M.id, index: M.index, stepId: M.step.id, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
+      const out = { id: M.id, index: M.index, stepId: M.step.id, title: M.def.title, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
       if (ctx.test && M.step.type === 'race' && out.target) out.line = raceLine(out.target); // לשחקן האוטומטי: הקו שרואים במפה
       if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
       const g = M.introWait ? null : gate();
@@ -1669,21 +1686,23 @@ export function createEngine(ctx, story, acts) {
     policeBack(null);
     policeSync = true;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
-    if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
-    comms.clear();
+    // abort — כמו הפסקה רגילה: גם המאזינים האחרים יודעים שהמשימה נגמרה (משטרה "רכה", הדרכה, כרטיס ההוראות, המשלוח שביד)
+    if (M) abort(true);
+    dropRetry(); // חלון "לנסות שוב?" שנשאר מלפני הטעינה
+    comms.reset();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();
-    for (const id of s.done || []) done.add(id);
+    for (const id of Array.isArray(s.done) ? s.done : []) done.add(id);
     for (const k of Object.keys(flags)) delete flags[k];
     Object.assign(flags, s.flags || {});
-    chapter = s.chapter || 0;
+    chapter = Number(s.chapter) || 0;
     for (const k of Object.keys(readyAt)) delete readyAt[k];
-    for (const [k, v] of Object.entries(s.readyIn || {})) readyAt[k] = t - v;
+    for (const [k, v] of Object.entries(s.readyIn || {})) if (Number.isFinite(v)) readyAt[k] = t - v;
     for (const k of Object.keys(resume)) delete resume[k];
     Object.assign(resume, s.resume || {});
     announced.clear();
-    for (const a of s.announced || []) announced.add(a);
+    for (const a of Array.isArray(s.announced) ? s.announced : []) announced.add(a);
     side.load(s.side);
     crewSafe(() => crew.load(s.crew));
     retry = null;

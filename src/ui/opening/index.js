@@ -56,15 +56,16 @@ export function attachOpening(U) {
     // משחק כבר נטען בזיכרון — מתחילים נקי: טעינה מחדש של הדף, בלי השמירה האוטומטית, ומשם ישר לסרט
     try {
       ctx.storage.set(BOOT_KEY, { newgame: slot, at: Date.now() });
-      ctx.storage.remove('save.auto');
-      ctx.storage.remove('save.' + slot);
+      ctx.engine.save.suspend(); // הדף נסגר עוד רגע — בלי שמירה ביציאה שתחזיר את המשחק הישן
+      ctx.engine.save.remove('auto');
+      ctx.engine.save.remove(slot);
     } catch { /* */ }
     U.api('ui', 'fade', true, 300);
     setTimeout(() => location.reload(), 320);
   }
   function startNewGame(slot) {
     title.stop({ restore: false, film: true });
-    try { ctx.storage.remove('save.' + slot); } catch { /* */ }
+    ctx.engine.save.remove(slot);
     slots.setActive(slot, { reset: true });
     S.filmSlot = slot;
     S.live = true;
@@ -186,6 +187,7 @@ export function attachOpening(U) {
     }
   });
   on('core:saved', (e) => slots.onCoreSaved(e));
+  on('core:loaded', (e) => slots.onCoreLoaded(e));
   on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
   on('mission:started', (e) => { if (e.id === 'm01') film.handOver(); }); // זאב והטנדר עוברים למשימה, באותו מקום

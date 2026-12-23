@@ -270,8 +270,20 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     shared.shadowFar.value = Math.min(camera.far, csm.maxFar);
   }
 
+  // r4-stall-drive: חומר ששוחרר (רכב שיצא מהתנועה) יוצא מהרשימות. קודם setup ו-csm.shaders החזיקו כל חומר שאי פעם צויר —
+  // ‎4 חומרים לכל רכב, ~11 מ"ב לכל 20 קפיצות — והחלפת איכות עברה על כולם. ההגדרה המקורית נשמרת ב-WeakMap: חומר שמצויר
+  // שוב אחרי dispose מוגדר ממנה, ולא עוטפים את onBeforeCompile פעמיים
+  const gone = new WeakMap(), watched = new WeakSet();
+  const onMatDispose = (ev) => {
+    const m = ev.target, e = setup.get(m);
+    if (!e) return;
+    setup.delete(m); gone.set(m, e);
+    if (csm) csm.shaders.delete(m);
+  };
   function setupMaterial(mat, original) {
     if (setup.has(mat)) return;
+    if (!original && gone.has(mat)) { original = gone.get(mat); gone.delete(mat); }
+    if (!watched.has(mat)) { watched.add(mat); mat.addEventListener('dispose', onMatDispose); }
     const prev = original ? original.obc : mat.onBeforeCompile;
     const entry = original || { obc: prev, had: mat.defines ? { ...mat.defines } : null };
     mat.defines = mat.defines || {};

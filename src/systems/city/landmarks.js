@@ -8,6 +8,7 @@
 // הבניין היא עד 1.5 מ' מהקיר או מעל 3 מ' מהקרקע, והגגונים מתקצרים לבד לפני הכביש (reach).
 import * as THREE from 'three';
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
+import { drain } from '../../shared/slice.js';
 import { SignBoard } from './signs.js';
 import { PullSet, partOf } from './pull.js';
 import { K } from './materials.js';
@@ -25,7 +26,9 @@ function centroid(r) { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[
 
 // עמודי העירייה: 3.4 מ' לכל צד של אמצע החזית (שם הדלת), ואז כל 4 מ'
 const hallCols = (L) => { const out = []; for (let d = 3.4; d < L / 2 - 2; d += 4) out.push(L / 2 - d, L / 2 + d); return out; };
-export function buildLandmarks(world, env) {
+export function buildLandmarks(world, env) { return drain(buildLandmarksSteps(world, env)); }
+// (r4-load) כמחולל — yield לפני כל בניין ציון (shared/slice.js)
+export function* buildLandmarksSteps(world, env) {
   const MK = env.marks || null; // ?test&budget — מקטעי זמן
   const group = new THREE.Group();
   group.name = 'city-landmarks';
@@ -178,6 +181,7 @@ export function buildLandmarks(world, env) {
   const safe = (name, fn) => { try { fn(); } catch (e) { done.add('!' + name); } };
 
   // ---------- המוסך של טורבו ----------
+  yield;
   safe('garage', () => {
     const b = byPoi.get('garage_turbo'); if (!b) return;
     const info = block(b, { color: WHITE, kind: K.PLAIN, h: 7.5, cornice: { out: 0.3, h: 1.2, color: '#3A4148' },
@@ -225,6 +229,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- מגה־מוטורס ----------
+  yield;
   safe('mega', () => {
     const b = byPoi.get('mega_motors'); if (!b) return;
     const info = block(b, { color: '#C9D3DA', kind: K.CURTAIN, flH: 5.55, bay: 3.4, ex: 21, h: 12, cornice: { out: 0.3, h: 1.5, color: '#F1F1EE' },
@@ -261,6 +266,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
+  yield;
   safe('radio', () => {
     const b = byPoi.get('radio_station'); if (!b) return;
     const info = block(b, { color: '#EFE6D2', kind: K.RIBBON, flH: 3.9, bay: 3, ex: 3, h: 22, cornice: { out: 0.45, h: 1.4, color: '#1B2C3A' }, lobby: { h: 4.2, bay: 2.4, kind: K.CURTAIN, ex: 20, color: '#6F93A8' } });
@@ -320,6 +326,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- המגדלור ----------
+  yield;
   safe('lighthouse', () => {
     const b = byPoi.get('lighthouse'); if (!b) return;
     const ring = normRing(b.poly);
@@ -377,6 +384,7 @@ export function buildLandmarks(world, env) {
   // ---------- מסלול המירוצים: אבני שפה אדום־לבן, יציע, שער הזינוק ----------
 
   // ---------- הטרמינל ומגדל הפיקוח ----------
+  yield;
   safe('terminal', () => {
     const b = byPoi.get('airport_terminal'); if (!b) return;
     const info = block(b, { color: '#7FA3BC', kind: K.CURTAIN, flH: 4.5, bay: 3.2, ex: 1, h: 16, parapet: 0 });
@@ -395,6 +403,7 @@ export function buildLandmarks(world, env) {
     const i0 = info.streetWall, a = ring[i0], c = ring[(i0 + 1) % ring.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     for (let s = 6; s < L - 4; s += 12) {
+      if (Math.abs(s - L / 2) < 4) continue; // מול הדלת הראשית — פנוי (אחרת העמוד מסתיר את השחקן כשהוא נכנס)
       const x = a[0] + ux * s + uz * 3.6, z = a[1] + uz * s - ux * 3.6;
       info.g.cyl(x, info.y0, z, 0.45, 0.45, yR - info.y0, 10, col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);
     }
@@ -402,6 +411,7 @@ export function buildLandmarks(world, env) {
     wallSign(info, i0, Math.min(L * 0.5, 120), 6.5, info.top - 7.5, tex, 0.3);
     done.add('terminal');
   });
+  yield;
   safe('tower', () => {
     const b = (world.buildings || []).find((x) => x.style === 'control_tower'); if (!b) return;
     const ring = normRing(b.poly);
@@ -421,6 +431,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- הנמל: מכולות ועגורנים ----------
+  yield;
   safe('port', () => port());
   function port() {
     const C = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#AEB4BA', '#F5B700', '#6E1F2B', '#2AA6B8', '#4A4F55', '#E9DFC8', '#3E6E8E'];
@@ -557,6 +568,7 @@ export function buildLandmarks(world, env) {
   }
 
   // ---------- בית החולים ----------
+  yield;
   safe('hospital', () => {
     const b = byPoi.get('hospital'); if (!b) return;
     const info = block(b, { color: WHITE, kind: K.RIBBON, flH: 3.6, bay: 3.2, ex: 2, h: b.h, cornice: { out: 0.6, h: 1.5, color: '#2C7F92' }, lobby: { h: 4.6, bay: 2.6, kind: K.CURTAIN, ex: 20, color: '#8FB4C8' } });
@@ -598,6 +610,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- העירייה, המשטרה, הארכיון, הכיבוי, הקניון, המרינה ----------
+  yield;
   safe('civic', () => {
     for (const b of world.buildings || []) {
       if (b.style === 'civic') civic(b);
@@ -837,6 +850,7 @@ export function buildLandmarks(world, env) {
   }
 
   // ---------- מזרקת כיכר העיר ----------
+  yield;
   safe('fountain', () => {
     const p = pois.get('city_square'); if (!p) return;
     const g = env.geo(p.x, p.z, 'walls');

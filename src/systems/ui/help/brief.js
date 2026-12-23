@@ -88,7 +88,7 @@ export function formatBrief(b) {
       ['time', 'כמה זמן', timeText(b)],
       ['vehicle', 'עם איזה רכב', vehicleText(b)],
       ['reward', 'מה מקבלים', rewardText(b)],
-      ...(b.note ? [['note', 'שימו לב', b.note]] : []), // הכלל של סוג המטען / בקשת הנוסע (jobs/delivery.js, jobs/taxi.js)
+      ...(b.note ? [['note', 'שים לב', b.note]] : []), // הכלל של סוג המטען / בקשת הנוסע (jobs/delivery.js, jobs/taxi.js)
     ],
     keys: briefKeys(b),
   };

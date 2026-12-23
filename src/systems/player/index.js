@@ -39,7 +39,7 @@ export default function createPlayer() {
   let approach = null; // נקודות דרך אל הדלת
   let pendingExit = false;
   let closingDoor = null; // הדלת נסגרת לבד אחרי יציאה שנקטעה בהליכה
-  let approachT = 0, seqStartYaw = 0;
+  let approachT = 0, approachStall = 0, seqStartYaw = 0;
   let yOff = 0;
   let camIdx = 0; // מצב המצלמה ברכב (DRIVE_MODES)
   let lastCamEv = null;
@@ -78,6 +78,7 @@ export default function createPlayer() {
   const matOf = () => char.material;
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
   const onCollision = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.impulse / 40, 0.05, 0.8)); };
+  const onProp = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.dv * 0.18, 0.05, 0.4)); };
   const onLanded = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp((e.airtime || 0) * 0.35, 0.05, 0.5)); };
   const onMouseDown = () => {
     if (ctx.test) return;
@@ -99,12 +100,21 @@ export default function createPlayer() {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
     if (platform && state === 'foot') { const y = platform.ground(x, z); if (y != null) platY = y; if (platY != null) return platY; } // נדחפים אל מעבר לשפה — נשארים בגובה המרפסת, לא נופלים
     const w = W();
+    if (y != null) {
+      let h = w.heightAt(x, z);
+      const top = w.raycastGround(x, z);
+      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return top;
+      const dk = w.deckAt ? w.deckAt(x, z) : null;
+      if (dk != null && dk > h && dk <= y + 1.2) h = dk;
+      return Number.isFinite(h) ? h : 0;
+    }
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
     if (y !== undefined && g > y + UNDER) { const h = w.heightAt(x, z), d = w.deckAt ? w.deckAt(x, z) : null; g = d != null && d > h && d <= y + UNDER ? d : h; }
     return volumeFloor(x, z, yIn, Number.isFinite(g) ? g : 0);
   };
   const NO_BOXES = [];
+  const vlist = [], vnear = [];
   const env = {
     ground,
     move: volumeMove,
@@ -115,12 +125,12 @@ export default function createPlayer() {
       // (r4-bridges) על סיפון של גשר (הרגליים בגובה שלו) — הולכים גם מעל מים עמוקים; מתחתיו — לא
       if (y !== undefined) { const b = ctx.api('city').heightOnRoad(x, z); if (b != null && b > (w.waterLevel() || 0) + 0.6 && y > b - 1.2) return false; }
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
+      // מים עמוקים שאין מעליהם משהו לעמוד עליו. y — הגובה הנוכחי: סיפון שגבוה ממנו ביותר מ-1.2 מ' הוא "תקרה" (כמו ב-ground)
       const h = w.heightAt(x, z);
       if (Number.isFinite(h) && h >= -0.45) return false;
-      // על סיפון מעל המים (גשר, אי בנוי, מזח — env.addDeck) הולכים; קודם גשר מעל ים עמוק עצר את ההליכה (r4-island, r4-inside-towers)
-      if (w.raycastGround(x, z) > 0.3) return false;
-      const c = ctx.api('city'), dk = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
-      return !(Number.isFinite(dk) && dk > 0.2);
+      // גשר, אי בנוי, מזח, שובר גלים — raycastGround כולל אותם (city.heightOnRoad ו-deckAt)
+      const d = w.raycastGround(x, z);
+      return !(d > 0.2 && (y == null || d <= y + 1.2));
     },
     boxes: (x, z, r, y) => { // y — גובה הרגליים (מתחת לגשר "כאן" הוא הקרקע ולא הסיפון)
       if (platform) return platform.boxes || NO_BOXES;
@@ -137,12 +147,21 @@ export default function createPlayer() {
       return out;
     },
     vehicles: (x, z) => {
-      const id = V().nearest(x, z, 7, (v) => v.id !== vid || state === 'foot');
-      if (!id) return [];
-      const v = V().get(id);
-      const s = v && V().spec(v.type);
-      if (!v || !s) return [];
-      return [{ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h }];
+      // כל כלי הרכב שנוגעים בנו (קודם — רק הקרוב ביותר לפי המרכז, עד 7 מ': דרך הקצה של משאית או בין שני רכבים צמודים עברו)
+      const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list();
+      vnear.length = 0;
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i];
+        if (v.id === vid && state !== 'foot') continue;
+        const d2 = (v.x - x) ** 2 + (v.z - z) ** 2;
+        if (d2 > 400) continue;
+        const s = specOf(v.type);
+        if (!s || !(s.len < 40) || d2 > (s.len / 2 + 2) ** 2) continue;
+        vnear.push({ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h });
+      }
+      const Tr = ctx.api('traffic');
+      if (Tr && Tr.trainsNear) Tr.trainsNear(x, z, 14, vnear); // קרונות הרכבת
+      return vnear;
     },
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
@@ -155,6 +174,15 @@ export default function createPlayer() {
       if (t < Infinity && !(hit && hit.distance <= t)) return { point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t }, distance: t };
       return hit;
     },
+  };
+
+  // קיר מדויק בכיוון ההליכה (foot.js), או null. בתוך הבניין (גג מעל הראש) — null, כדי לא לחסום יציאה
+  const _wo = { x: 0, y: 0, z: 0 }, _wd = { x: 0, y: 0, z: 0 }, UPV = { x: 0, y: 1, z: 0 };
+  env.wall = (x, y, z, dx, dz, far) => {
+    const C = ctx.api('city');
+    _wo.x = x; _wo.y = y; _wo.z = z; _wd.x = dx; _wd.z = dz;
+    const h = C.raycast(_wo, _wd, far);
+    return h && h.point && !C.raycast(_wo, UPV, 400) ? h : null;
   };
 
   // ---------- עזרים ----------
@@ -250,6 +278,39 @@ export default function createPlayer() {
     return null;
   }
   let noExitT = -99;
+  let lastVid = null; // הרכב האחרון שנהגו בו — נשמר גם כשיוסף ברגל לידו
+
+  // ---------- r4 (ביקורת הנהיגה): איפה עומדים כשיוצאים ----------
+  // קודם — תמיד הצד השמאלי, גם כשיש שם קיר, מעקה, רכב או מים: יוסף הופיע בתוך הבניין (ונדחף לצד אחר שלו), ובכניסה חזרה
+  // הלך 6 שניות אל דלת שחסומה בקיר
+  function standable(v, x, z) {
+    if (env.water(x, z) || Math.abs(ground(x, z) - v.y) > 1.3) return false;
+    // קיר בין הרכב לנקודה (הקירות המדויקים; קופסאות ההתנגשות של בניין מסובב קטנות ממנו בעד 3 מ')
+    const rx = x - v.x, rz = z - v.z, rl = Math.hypot(rx, rz) || 1;
+    if (env.raycast({ x: v.x, y: v.y + 1, z: v.z }, { x: rx / rl, y: 0, z: rz / rl }, rl + 0.35)) return false;
+    for (const b of env.boxes(x, z, 1)) if (v.y < b.top - 0.1 && v.y + 1.9 > b.bottom && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return false;
+    for (const o of V().list()) {
+      if (o.id === v.id || Math.abs(o.x - x) > 12 || Math.abs(o.z - z) > 12 || Math.abs(o.y - v.y) > 2.5) continue;
+      const sp = V().spec(o.type);
+      const c = Math.cos(o.heading), s = Math.sin(o.heading), dx = x - o.x, dz = z - o.z;
+      if (sp && Math.abs(dx * c + dz * s) < sp.w / 2 + 0.3 && Math.abs(-dx * s + dz * c) < sp.len / 2 + 0.3) return false;
+    }
+    return true;
+  }
+  const doorFree = (v, g) => { const w = carToWorld(v, g.door.x, g.door.z); return standable(v, w.x, w.z); };
+  // הנקודה הפנויה הקרובה סביב הרכב כשהדלת חסומה: הצד השני, אחורה, קדימה, ואז בטבעות. null — הכול חסום
+  function altExit(v, g) {
+    const hx = g.halfW + 0.55, hz = g.len / 2 + 0.7;
+    for (const [lx, lz] of [[hx, g.door.z], [-hx, g.len * 0.3], [hx, g.len * 0.3], [0, hz], [0, -hz]]) {
+      const w = carToWorld(v, lx, lz);
+      if (standable(v, w.x, w.z)) return w;
+    }
+    for (let r = hz + 1; r < hz + 8; r += 1.2) for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, x = v.x + Math.sin(a) * r, z = v.z - Math.cos(a) * r;
+      if (standable(v, x, z)) return { x, z };
+    }
+    return null;
+  }
 
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
   function enter(id, instant = false) {
@@ -261,12 +322,14 @@ export default function createPlayer() {
     const fromExit = state === 'exit';
     const d = Math.hypot(v.x - foot.x, v.z - foot.z);
     vid = id;
+    lastVid = id;
     geo = seatGeometry(V(), id);
     V().setDriver(id, 'player');
     V().setControls(id, park(v));
     pendingExit = false;
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v)) {
+    // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -285,7 +348,7 @@ export default function createPlayer() {
       }
       pts.push([geo.door.x, geo.door.z]);
       approach = pts;
-      approachT = 0;
+      approachT = 0; approachStall = 0;
     }
     ctx.emit('player:enter-vehicle', { vid: id, type: v.type });
     return true;
@@ -306,8 +369,16 @@ export default function createPlayer() {
         return false;
       }
     }
+    if (v && !land && !geo) geo = seatGeometry(V(), vid);
+    // (הרכב עצמו במים עמוקים — יוצאים לידו כרגיל, ו-rescue.js מחזיר ליבשה)
+    const alt = v && !land && geo && !env.water(v.x, v.z) && !doorFree(v, geo) ? altExit(v, geo) : null;
     V().setDriver(vid, 'none');
-    if (land) {
+    if (alt) {
+      state = 'foot';
+      foot.x = alt.x; foot.z = alt.z; foot.heading = headingOf(alt.x - v.x, alt.z - v.z);
+      foot.y = ground(foot.x, foot.z);
+      setDoor(V(), old, 0);
+    } else if (land) {
       state = 'foot';
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
       foot.y = ground(foot.x, foot.z, v.y);
@@ -387,6 +458,45 @@ export default function createPlayer() {
     stg.yaw = damp(stg.yaw, y, 6, dt); stg.pitch = damp(stg.pitch, p, 6, dt);
   }
 
+  // ---------- טעינת שמירה ----------
+  // עוזבים את הרכב מיד, בכל מצב (גם סירה בלב ים, גם באמצע כניסה/יציאה) — exit() מסרב לסירה רחוק מהחוף
+  function dropVehicle(remove) {
+    const id = vid;
+    if (id) {
+      setDoor(V(), id, 0);
+      V().setDriver(id, 'none');
+      ctx.emit('player:exit-vehicle', { vid: id });
+      if (remove) V().despawn(id);
+    }
+    state = 'foot'; vid = null; geo = null; approach = null; pendingExit = false; closingDoor = null;
+    foot.speed = 0; foot.vy = 0; foot.grounded = true; foot.slide = null;
+  }
+  // מקום שאפשר לעמוד בו: בתוך העולם, לא במים ולא בתוך בניין. אחרת — הכביש הקרוב (שמירה תוך כדי נפילה, טביעה, מתחת לקרקע…)
+  function safePose(x, z, heading, onFoot) {
+    const h = Number.isFinite(heading) ? heading : 0;
+    if (Number.isFinite(x) && Number.isFinite(z) && !rescue.badSpot(x, z)) return { x, z, heading: h };
+    const s = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : W().spawn() || { x: 2000, z: 2000 };
+    return rescue.roadSpot(s.x, s.z, onFoot);
+  }
+  // המקום פנוי: רכב תנועה / חונה שעומד בדיוק שם מתפנה. בלי זה הרכב שנטען נוצר בתוך רכב אחר, ושניהם לא זזים
+  function clearSpot(pose, len) {
+    for (const u of V().list() || []) {
+      if (u.id === vid || u.id === lastVid || u.driver === 'player') continue;
+      const sp = specOf(u.type), r = ((sp ? sp.len : 4.6) + len) / 2 + 0.4;
+      if ((u.x - pose.x) ** 2 + (u.z - pose.z) ** 2 < r * r) V().despawn(u.id);
+    }
+  }
+  function spawnSaved(car, pose) {
+    const sp = specOf(car.type || 'van');
+    clearSpot(pose, sp ? sp.len : 4.6);
+    const dmg = Number(car.damage) || 0;
+    const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined });
+    // רכב הרוס — נטען פגוע קשה אבל נוסע (אחרת הטעינה מתחילה ברכב שלא זז)
+    if (id && dmg > 0 && V().setDamage) V().setDamage(id, Math.min(0.85, dmg));
+    if (id) lastVid = id;
+    return id;
+  }
+
   function checkPois() {
     const p = position();
     const pois = W().pois() || [];
@@ -420,6 +530,7 @@ export default function createPlayer() {
     position,
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
+    lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),
     enter: (id) => enter(id),
     /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
     setPlatform(p) { platform = p || null; platY = null; return !!platform; },
@@ -457,6 +568,12 @@ export default function createPlayer() {
       return true;
     },
     puppetOn: () => !!pup,
+    // הרשת של יוסף עם החומר שלו בתוך מבנה — לחימום התוכנית לפני הכניסה (core/interior_loader.js · warmSteps)
+    puppetMesh() {
+      if (!char) return null;
+      try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } } catch (e) { return null; }
+      const m = Object.create(char.mesh); m.material = onePass; return m;
+    },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     // blend: זמן המעבר אל הקטע (שניות; 0 — חיתוך ישר). cameraCut(null, {jump:true}) — חזרה בלי מעבר (כשהמצלמה רחוקה מאוד)
     cameraCut(c, back) {
@@ -783,6 +900,7 @@ export default function createPlayer() {
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('audio:voice-end', onVoiceEnd);
       ctx.on('ui:choice', onCloset);
+      ctx.on('vehicle:prop-hit', onProp);
       rescue.init(ctx);
       if (ctx.test) {
         api._camSettle = () => rig.settle();
@@ -883,9 +1001,10 @@ export default function createPlayer() {
               // מיישרים את הדמות אל הדלת (המיזוג בפריים מחליק את זה)
             }
           }
-          // לא מגיעים תוך 6 שניות — מתחילים את הכניסה מהמקום
+          // הדרך חסומה (קיר, מעקה) — לא נשארים ללכת במקום: אחרי 0.6 שנ' בלי תזוזה, או 6 שנ' בסך הכול, מתחילים את הכניסה
           approachT += dt;
-          if (approach && approachT > 6) { approach = null; seqT = prevSeqT = 0; }
+          approachStall = Math.hypot(foot.x - foot.prev.x, foot.z - foot.prev.z) < 0.25 * dt ? approachStall + dt : 0;
+          if (approach && (approachT > 6 || approachStall > 0.6)) { approach = null; seqT = prevSeqT = 0; }
           if (!approach) seqStartYaw = wrapAngle(foot.heading - v.heading);
         } else {
           seqT += dt;
@@ -1017,25 +1136,46 @@ export default function createPlayer() {
     save() {
       const p = position();
       const v = vid && V().get(vid);
-      return { mode: api.mode(), x: p.x, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, wear: wardrobe.save() };
+      // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
+      const near = v || (lastVid && V().get(lastVid));
+      const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
+      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save() };
     },
     load(s) {
-      if (s) wardrobe.load(s.wear); // שמירה ישנה בלי wear — הבגדים הרגילים
-      if (!s || !Number.isFinite(s.x)) return;
+      if (!s) return;
+      wardrobe.load(s.wear); // שמירה ישנה בלי wear — הבגדים הרגילים
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
-      // טעינה באותו משחק ("טען" בטלפון): חוזרים לרכב מהסוג שנשמר, ומפנים את המקום — הרכב הקודם עוד עמד שם וחסם
-      const now = vid && V().get(vid);
-      if (s.mode === 'drive' && now && s.vtype && now.type !== s.vtype) exit(true);
-      for (const v of (V().list() || []).slice()) if (v.id !== vid && Math.hypot(v.x - s.x, v.z - s.z) < 5.5) V().despawn(v.id);
-      const m = api.mode();
-      if (s.mode === 'foot' && m === 'drive') exit(true);
-      else if (s.mode === 'drive' && m === 'foot') {
-        const id = V().spawn(s.vtype || 'van', { x: s.x, z: s.z, heading: s.heading || 0 }, { driver: 'none' });
+      cut = null; hiddenBy = false; fly = null;
+      api.puppet(null); api.setAction(null);
+      // הרכב שלפני הטעינה (המיניוואן של ההתחלה, או מה שנהגו בו עכשיו) — לא חלק מהשמירה: מפנים אותו.
+      // קודם הוא נשאר אצל השחקן: אחרי רענון כל רכב — גם ספורט, גם סירה בים — הפך למיניוואן
+      if (state !== 'foot' || vid) dropVehicle(true);
+      else if (lastVid && V().get(lastVid) && V().get(lastVid).driver === 'none') V().despawn(lastVid);
+      lastVid = null;
+      const car = s.car && typeof s.car === 'object' && typeof s.car.type === 'string' ? s.car : null;
+      if (s.mode === 'drive') {
+        const type = (car && car.type) || s.vtype || 'van';
+        const boat = isBoat({ type });
+        const x = s.x, z = s.z;
+        const pose = boat && Number.isFinite(x) && Number.isFinite(z) && rescue.deep(x, z) ? { x, z, heading: s.heading || 0 } : safePose(x, z, s.heading, boat);
+        // סירה שנשמרה על היבשה (או בלי מקום תקין) — יוסף ברגל על הכביש; רכב — ממשיך לנסוע
+        const id = boat && !rescue.deep(pose.x, pose.z) ? null : spawnSaved(car || { type }, pose);
         if (id) enter(id, true);
+        teleport(pose.x, pose.z, pose.heading || 0);
+      } else {
+        const pose = safePose(s.x, s.z, s.heading, true);
+        clearSpot(pose, 0.5); // יוסף לא עומד בתוך רכב
+        teleport(pose.x, pose.z, pose.heading || 0);
+        if (Number.isFinite(s.y) && pose.x === s.x && pose.z === s.z) { foot.y = ground(s.x, s.z, s.y); savePrev(foot); } // מתחת לגשר — נשארים מתחתיו
+        // הרכב שחנה ליד — מחכה שם
+        if (car && Number.isFinite(car.x) && Number.isFinite(car.z)) {
+          const boat = isBoat(car);
+          if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
+          else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
+        }
       }
-      teleport(s.x, s.z, s.heading || 0);
     },
     snapshot() {
       const p = position();

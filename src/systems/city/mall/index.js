@@ -337,7 +337,7 @@ export function withMall(lm, { world, env, ctx }) {
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     const d = Math.hypot(p.x - P.doorOut.x, p.z - P.doorOut.z);
-    if (ent) ent.update(d, dt);
+    if (ent) ent.update(d, dIn.amount); // הדלת נפתחת לפי walkdoor
     LOAD.approach(d);
     dIn.step(dt, { x: p.x, z: p.z, foot: call('player', 'mode') === 'foot' }); // נכנסים בהליכה, בלי כפתור
     if (hintKey) hint(null);

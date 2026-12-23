@@ -110,7 +110,7 @@ export function buildInterior8(site, hb, t) {
       if (!flatK) Bk.box(cx, cz, hw * 0.94, hd * 0.94, { f, k: chair ? 0.42 : /^table|coffee|chess|chairs2|minis|pingpong/.test(it.k) ? 0.5 : it.k === 'plant' || it.k === 'lamp' || it.k === 'coat' ? 0.4 : 0.8, soft: chair ? 0.2 : 0.34 });
       if (!(it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || chair || it.k === 'turntable')) boxes.push({ x: cx, z: cz, hw, hd, c: 1, s: 0 });
       if (it.k === 'chair' && it.seat) seats.push({ f, x: cx, z: cz, y: y0, yaw: { N: 0, S: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 }[it.face], table: it.seat.k });
-      if (it.act && it.ap) { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, label: label(it, f) }); }
+      if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     for (const r of g.rooms) if (r.t === 'kitchen') kitchen(X, r, t, P, { boxes, Bk, lamps });
     for (const r of g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);
@@ -186,12 +186,7 @@ function windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids }) {
       B.quad([-w / 2, lo, Zb], [-w / 2, lo, 0], [-w / 2, hi, 0], [-w / 2, hi, Zb], [1, 0, 0], 0xf6f3ea, S.paint); B.quad([w / 2, lo, 0], [w / 2, lo, Zb], [w / 2, hi, Zb], [w / 2, hi, 0], [-1, 0, 0], 0xf6f3ea, S.paint); B.quad([-w / 2, hi, 0], [w / 2, hi, 0], [w / 2, hi, Zb], [-w / 2, hi, Zb], [0, -1, 0], 0xf6f3ea, S.paint); B.quad([-w / 2, lo + 0.002, 0], [w / 2, lo + 0.002, 0], [w / 2, lo + 0.002, Zb], [-w / 2, lo + 0.002, Zb], [0, 1, 0], tall ? 0xcfc6b4 : 0xf2ede4, K.marble); B.edge = 1;
       for (const q of [-1, 1]) B.box(0.07, H + (tall ? 0.07 : 0.1), 0.024, q * (w / 2 + 0.03), lo + (H + (tall ? 0.07 : 0.04)) / 2, 0.012, c, k, 0, VT); B.box(w + 0.13, 0.08, 0.028, 0, hi + 0.035, 0.014, c, k, 0, SN);
       if (!tall) { B.box(w + 0.24, 0.045, 0.16, 0, lo - 0.02, 0.06, rich ? 0xf2ede4 : c, rich ? K.marble : k, 0, SN); B.box(w + 0.12, 0.06, 0.02, 0, lo - 0.07, 0.01, c, k, 0, SN); }
-      if (door) { // הדלת הראשית מבפנים: לוחות, ידית, שרשרת ועינית
-        const dc = hex(X.site.T.door || '#6b4a2e'), dk = t <= 4 || rich ? K.wood : S.carpaint; B.box(w - 0.06, hi - 0.04, 0.05, 0, (hi - 0.04) / 2, Zb + 0.02, dc, dk, 0, { nz: true, bottom: true });
-        for (const [yy, hh] of [[0.18, 0.5], [0.8, 0.42], [1.34, 0.66]]) for (const q of [-1, 1]) { B.box(w * 0.36, hh, 0.014, q * w * 0.215, yy + hh / 2, Zb + 0.05, mul(dc, 1.14), dk, 0, SN); }
-        const m = rich ? Pr.GOLD : 0xc9a24a; B.box(0.05, 0.2, 0.012, w / 2 - 0.13, 1.03, Zb + 0.06, m, K.metal, 0, SN); B.rod([w / 2 - 0.13, 1.06, Zb + 0.09], [w / 2 - 0.25, 1.06, Zb + 0.09], 0.011, m, K.metal, 6, true); B.lathe(0, 1.55, Zb + 0.06, [[0.014, -0.014], [0.014, 0.014]], 8, m, K.metal); B.box(0.1, 0.02, 0.02, w / 2 - 0.12, 1.28, Zb + 0.06, m, K.metal);
-        return;
-      }
+      if (door) return; // הכנף של הדלת הראשית — רשת נפרדת שנפתחת (home/doorleaf.js)
       // כנפיים: מסגרת ואמצע לפני המסגרת של החוץ, ידית וזכוכית
       const fz = Zb + 0.02, fw = 0.05; for (const q of [-1, 1]) B.box(fw, H, 0.045, q * (w / 2 - fw / 2), lo + H / 2, fz, c, k, 0, { nz: true, top: true, bottom: true, px: q > 0, nx: q < 0 }); B.box(w - fw * 2, fw, 0.045, 0, lo + fw / 2, fz, c, k, 0, FR); B.box(w - fw * 2, fw, 0.045, 0, hi - fw / 2, fz, c, k, 0, { ...FR, top: true, bottom: false });
       if (w > 0.8) { B.box(0.055, H - fw * 2, 0.05, 0, lo + H / 2, fz, c, k, 0, VT); B.box(0.016, 0.1, 0.03, 0.012, lo + H * 0.42, fz + 0.035, metalC, K.metal, 0, SN); }
