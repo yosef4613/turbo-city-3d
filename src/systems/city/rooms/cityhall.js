@@ -197,7 +197,7 @@ const BEFORE = {
     const g = K.G; wingTrim(K, -29, -12.2, -16, 0, 4.2, 4);
     g.flat(-28.4, -11.9, -13.6, -2.6, 0.006, BLUE, true); for (const z of [-11.9, -2.66]) g.flat(-28.4, z, -13.6, z + 0.06, 0.008, GOLD, true);
     // שורת הדלפקים: קיר עץ מאחור ושמשות ביניהם
-    for (const x of [-27.6, -24.2, -20.8, -17.4, -14]) { g.box(x, 0, -15.84, 0.36, 3.6, 0.16, WOODD, { bev: 0.02 }); g.box(x, 3.6, -15.82, 0.5, 0.12, 0.22, GOLD, { bottom: true }); }
+    for (const x of [-27.6, -24.2, -17.4, -14]) { g.box(x, 0, -15.84, 0.36, 3.6, 0.16, WOODD, { bev: 0.02 }); g.box(x, 3.6, -15.82, 0.5, 0.12, 0.22, GOLD, { bottom: true }); }
     K.prop('marker', { x: -17.4, z: -12.8, yaw: 0 }, (q) => { const c = m('flat', '#3dff86', { glow: 1 }); q.cyl(0, 0, 0, 0.001, 0.14, 0.2, c, 4, { bottom: false }); }, { y: 2.1 });
     for (const x of [-22.5, -19.1, -25.9, -15.7]) { K.shelf({ x, z: -15.66, yaw: PI }, { w: 2.6, h: 1.9, d: 0.34, kind: x % 2 ? 'files' : 'books', color: '#7d5030' }); }
     g.at(0, 0, 0, 0); for (const x of [-27.6, -24.2, -20.8, -17.4, -14]) g.box(x, 1.15, -12.6, 0.06, 0.95, 0.5, m('flat', '#cfe6ee', { gloss: 1, glow: 0.15 }), { bev: 0.01 });
@@ -242,6 +242,7 @@ const BEFORE = {
     g.at(0, -31.6, 0, 4); chandelierG(g, 0.35, 0.62, true); g.at(0, 0, 0, 0);
     g.at(-21.4, -30, 0, 4); chandelierG(g, 0.3, 0.55, true); g.at(0, 0, 0, 0);
     K.picture({ x: -14.34, z: -26, yaw: -PI / 2 }, { w: 2.0, h: 1.2, y: 1.6, kind: 'hills' }); K.picture({ x: -14.34, z: -36, yaw: -PI / 2 }, { w: 2.0, h: 1.2, y: 1.6, kind: 'sea' });
+    painting(K, { x: -18.6, z: -22.44, yaw: 0 }, 1.45, 2.8, 1.5, (c, w, h) => bayPicture(c, w, h, true), 'bay1'); painting(K, { x: -23.4, z: -22.44, yaw: 0 }, 1.45, 2.2, 1.5, (c, w, h) => bayPicture(c, w, h, false), 'bay0');
     K.plant([-15, -38.2, 0], { s: 1.4 }); K.plant([-28.2, -23.3, 0], { s: 1.4 });
   },
   secretariat(K) {
@@ -451,11 +452,11 @@ function aim(R, snap) { const c = R.city; if (!c.model) return; const p = c.mode
 
 /* ================= האנשים ================= */
 const LOOKS_BY = { info: ['clerk', 1], guard: ['guard', 0], cleaner: ['worker', 2], clerk_a: ['clerk', 0], clerk_b: ['clerk', 3], waiter_a: ['elder', 1], waiter_b: ['visitor', 4], visitor: ['boy', 0], member_talk_a: ['elder', 2], member_talk_b: ['visitor', 1], secretary: ['visitor', 2], nehemia: ['elder', 0], zelig: ['visitor', 5], efraim: ['visitor', 1], tuvia: ['clerk', 2], hillel: ['visitor', 4], pinchas: ['elder', 3], meir: ['visitor', 3] };
-const DO = { stamp: 'type', type: 'type', sit: 'sit', point: 'point', argue: 'talk', greet: 'stand', mop: 'stand', stand: 'stand', listen: 'stand', speech: 'stand' };
+const DO = { stamp: 'talk', type: 'type', sit: 'sit', point: 'point', argue: 'talk', greet: 'stand', mop: 'stand', stand: 'stand', listen: 'stand', speech: 'stand' };
 function seatedAt(p, x, z, ry, seat) { const q = pt(x, z, ry); return seat ? { x: q.x, z: q.z, yaw: q.yaw, sit: true, seatH: 0.47 } : [q.x, q.z, q.yaw]; }
 const PEOPLE = D.PEOPLE.map((p) => {
   const [role, v] = LOOKS_BY[p.id] || ['visitor', 0], s = p.spots ? p.spots[0] : p, seat = p.spots ? s.seat : p.seat;
-  const d = { id: p.id, name: p.name, room: p.room, at: seatedAt(p, s.x, s.z, s.ry, seat), do: seat && p.pose === 'type' ? 'type' : DO[p.pose] };
+  const d = { id: p.id, name: p.name, room: p.room, at: seatedAt(p, s.x, s.z, s.ry, seat), do: p.pose === 'type' && !seat ? 'stand' : DO[p.pose] };
   if (p.id === 'mayor') return { ...d, char: 'mayor' }; // המראה המלא מ-npc_looks.json
   const lines = T.PEOPLE_LINES[p.id] || (p.member ? ['אני ' + p.name + ', ' + T.MEMBERS.find((x) => x.id === p.id).role + '. מציעים מהבימה, ואנחנו מצביעים.'] : null);
   return { ...d, role, v, lines };
