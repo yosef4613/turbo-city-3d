@@ -774,6 +774,8 @@ export function* buildLandmarksSteps(world, env) {
     let near = 0, nd = Infinity;
     info.ring.forEach((p, k) => { const q = info.ring[(k + 1) % info.ring.length], d = poi ? Math.hypot((p[0] + q[0]) / 2 - poi.x, (p[1] + q[1]) / 2 - poi.z) : 0; if (d < nd) { nd = d; near = k; } });
     const CB = ['#2FA39A', '#E8A648', '#DB6B55', '#7DB8CF', '#F0C65A'];
+    // הדלתות הנוספות (mall/exterior.js): אמצע כל קיר חוץ מהחזית — הנקודה, הכיוון החוצה, וכמה הזכוכית בולטת שם
+    b.gates = info.ring.map((_, k) => { const F = frameOf(info, k), o = F.P(0, 0), n = F.P(0, 1); return { x: o[0], z: o[1], nx: n[0] - o[0], nz: n[1] - o[1], front: k === info.streetWall ? 1.45 : 0, len: F.L, near: k === near }; }).filter((q) => !q.near && q.len > 40);
     info.ring.forEach((_, k) => {
       const F = frameOf(info, k), w = F.L / 2, main = k === info.streetWall || k === near;
       if (main) {

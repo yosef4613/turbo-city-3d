@@ -1,9 +1,11 @@
 // הקניון מבחוץ — הכניסה בחזית (landmarks.js · mall()): קיר הזכוכית בולט 1.45 מ' מקו הבניין (FRONT), ולפניו: פתח כניסה עם משקוף זהב,
 // הצצה חמה פנימה, שתי כנפי זכוכית עם ידיות שנפתחות כשמתקרבים, לוח "כניסה" מעל הדלת, חופה עם עמודים ושטיח.
 // הפתח, הלוח והכנפיים — קנבס אחד וחומר אחד (אותה תוכנית שיידר של דלתות החנויות). נראה עד 260 מ'.
+// אותה כניסה בכל צד של הבניין (P.gates): גאומטריה וחומרים משותפים; כניסת צד נראית רק ממי שעומד בצד שלה, עד 150 מ'.
 import * as THREE from 'three';
-/** כמה קיר הזכוכית בולט מקו הבניין. SILL — קו הסף בחוץ (השחקן נעצר בזכוכית ב-1.77) */
-export const FRONT = 1.45, SILL = 1.95;
+import { FRONT } from './plan.js';
+/** קו הסף בחוץ (השחקן נעצר בזכוכית ב-1.77) */
+export const SILL = 1.95;
 const CW = 1024, CH = 640, IW = 640; // האטלס: 0..IW — הפנים (0..500) והלוח (500..640); IW..CW — הכנף
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 
@@ -11,8 +13,6 @@ const RUG_Y = 0.06;
 export function createEntrance(P) {
   const group = new THREE.Group();
   group.name = 'mall-entrance';
-  group.position.set(P.OX, P.G, P.OZ);
-  group.rotation.y = P.yaw;
   const parts = [];
   const add = (geo, x, y, z) => { geo.translate(x, y, z); parts.push(geo); };
   // חופה (z שלילי — בחוץ)
@@ -23,8 +23,7 @@ export function createEntrance(P) {
   add(new THREE.BoxGeometry(6.4, 0.95, 0.95), 0, 3.85, -FRONT - 0.4);
   const frameGeo = mergeBoxes(parts);
   const fmat = new THREE.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.45, metalness: 0.4 });
-  const frame = new THREE.Mesh(frameGeo, fmat); frame.name = 'mall-entrance-frame';
-  // שטיח ושלט "כניסה" (טקסטורת קנבס קטנה)
+    // שטיח ושלט "כניסה" (טקסטורת קנבס קטנה)
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const g = cv.getContext('2d');
   g.fillStyle = '#25083f'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#f2c230'; g.fillRect(0, 112, 512, 8);
@@ -32,36 +31,39 @@ export function createEntrance(P) {
   g.fillText('קניון טורבו', 256, 60);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const smat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.6, roughness: 0.5 });
-  const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), smat);
-  signMesh.position.set(0, 4.65, -4.62); signMesh.rotation.y = Math.PI;
+  const signGeo = new THREE.PlaneGeometry(6.4, 1.6).rotateY(Math.PI).translate(0, 5.1, -4.63);
   const mat2 = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.95 });
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.2).rotateX(-Math.PI / 2), mat2);
-  rug.position.set(0, RUG_Y, -FRONT - 2.6);
+  const rugGeo = new THREE.PlaneGeometry(4.6, 3.2).rotateX(-Math.PI / 2).translate(0, RUG_Y, -FRONT - 2.6);
   // הצצה פנימה + לוח + פסי זהב (רשת אחת), ושתי כנפיים
   const atlas = paint(), gmat = new THREE.MeshBasicMaterial({ map: atlas, transparent: true, side: THREE.DoubleSide });
   const zF = -FRONT - 0.89, gold = [IW + 4, CH - 30, IW + 20, CH - 20], Q = [];
   Q.push(quad(-2.72, 0.02, 2.72, 3.4, -FRONT - 0.06, [0, 0, IW, 500]), quad(-3.0, 3.44, 3.0, 4.26, zF, [0, 504, IW, 636]));
   for (const x of [-2.95, 2.95]) Q.push(quad(x - 0.07, 0.1, x + 0.07, 3.4, zF, gold));
   Q.push(quad(-3.2, 3.36, 3.2, 3.43, zF, gold), quad(-3.2, 4.27, 3.2, 4.33, zF, gold));
-  const portalGeo = mergeQuads(Q), portal = new THREE.Mesh(portalGeo, gmat); portal.name = 'mall-entrance-door'; portal.renderOrder = 2;
+  const portalGeo = mergeQuads(Q);
   const leafGeo = [quad(-1.34, 0.04, 1.34, 3.36, 0, [IW + 24, 0, CW, CH]), quad(-1.34, 0.04, 1.34, 3.36, 0, [CW, 0, IW + 24, CH])].map((q) => mergeQuads([q]));
-  const leaves = [-1, 1].map((s, i) => { const m = new THREE.Mesh(leafGeo[i], gmat); m.position.set(s * 1.36, 0, -FRONT - 0.3); m.renderOrder = 3; return m; });
-  group.add(frame, signMesh, rug, portal, ...leaves);
-  group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  let open = 0;
+  const gates = P.gates.map((f, i) => {
+    const g1 = new THREE.Group(), mesh = (geo, m, name, order = 0) => { const o = new THREE.Mesh(geo, m); o.name = name; o.renderOrder = order; o.castShadow = o.receiveShadow = false; g1.add(o); return o; };
+    g1.name = 'mall-gate-' + i; g1.position.set(f.OX, f.G, f.OZ); g1.rotation.y = f.yaw; g1.visible = i === 0;
+    mesh(frameGeo, fmat, 'mall-entrance-frame'); mesh(signGeo, smat, 'mall-entrance-sign'); mesh(rugGeo, mat2, 'mall-entrance-rug'); mesh(portalGeo, gmat, 'mall-entrance-door', 2);
+    const leaves = [-1, 1].map((s, k) => { const m = mesh(leafGeo[k], gmat, 'mall-entrance-leaf', 3); m.position.set(s * 1.36, 0, -FRONT - 0.3); return m; });
+    group.add(g1);
+    return { g: g1, leaves, open: 0 };
+  });
   return {
     group,
-    open: () => open,
+    open: (i = 0) => gates[i].open,
     /** בלילה החשיפה בחוץ גבוהה יותר — הפתח המואר מתעמעם מעט. nf ‏0..1 */
     light(nf) { gmat.color.setScalar(1.15 - 0.45 * nf); },
-    // d — מרחק השחקן מהדלת; amount — כמה הדלת פתוחה (core/walkdoor.js)
-    update(d, amount) {
-      group.visible = d < 260;
-      if (!group.visible) return;
+    // i — הכניסה; d — מרחק השחקן ממנה; front — כמה הוא לפניה (מ', שלילי = מאחורי הקיר); amount — כמה הדלת פתוחה (core/walkdoor.js)
+    update(i, d, front, amount) {
+      const q = gates[i]; if (!q) return;
+      q.g.visible = i === 0 ? d < 260 : d < 150 && front > 0;
+      if (!q.g.visible) return;
       const o = amount || 0;
-      if (o !== open) { open = o; leaves[0].position.x = -1.36 - open * 1.5; leaves[1].position.x = 1.36 + open * 1.5; }
+      if (o !== q.open) { q.open = o; q.leaves[0].position.x = -1.36 - o * 1.5; q.leaves[1].position.x = 1.36 + o * 1.5; }
     },
-    dispose() { frameGeo.dispose(); fmat.dispose(); tex.dispose(); smat.dispose(); mat2.dispose(); gmat.dispose(); atlas.dispose(); portalGeo.dispose(); for (const q of leafGeo) q.dispose(); rug.geometry.dispose(); signMesh.geometry.dispose(); },
+    dispose() { for (const o of [frameGeo, fmat, tex, smat, mat2, gmat, atlas, portalGeo, rugGeo, signGeo, ...leafGeo]) o.dispose(); },
   };
 }
 
