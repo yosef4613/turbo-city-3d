@@ -11,13 +11,14 @@ import { expMat } from './kit_signs.js';
 import * as D from './expo_data.js';
 import * as L from './expo_logic.js';
 import * as Art from './expo_art.js';
+import { FONT } from './archive_font.js';
 import { expoCar } from './expo_cars.js';
 import { mkInfo } from '../../vehicles/specs.js';
-import { toStoreys, furnisher, placeOf, pt, at, M, art, sheet, sheetStep, effects } from './civic_build.js';
+import { toStoreys, furnisher, placeOf, pt, at, M, art, flatArt, sheet, sheetStep, effects } from './civic_build.js';
 
 const C = D.PAL;
 const WALL = m('plaster', '#6f8499'), LOW = m('plaster', '#3f556e'), TRIM = m('metal', '#c79a3e', { gloss: 0.7 }), BASE = m('flat', '#22303f');
-const FLOOR = m('terrazzo', '#a6afb9', { gloss: 0.5, scale: 2.2 }), CEIL = m('plaster', '#5a6d80');
+const FLOOR = m('epoxy', '#4a5563', { gloss: 0.62, scale: 5 }), CEIL = m('plaster', '#5a6d80');
 const TRUSS = m('metal', '#e3e7ea', { gloss: 0.5 }), TRUSSY = m('flat', '#f2b92c', { gloss: 0.3 }), NAVY = m('plaster', '#1d3148'), NAVY2 = m('plaster', '#2a4361');
 const WHITE = m('flat', '#d4d3cc', { gloss: 0.45 }), PADTOP = m('flat', '#c3c7ca', { gloss: 0.7 }), STEELD = m('metal', '#59636d', { gloss: 0.5 }), STEEL = M.steel, CHROME = M.chrome, DARK = M.dark;
 const GLOW_SKY = m('flat', '#7fd4ff', { glow: 1 }), GLOW_WARM = m('flat', '#ffe7b8', { glow: 1 }), GLOW_GOLD = m('flat', '#ffc94d', { glow: 0.9 }), GLOW_RED = m('flat', '#ff5a48', { glow: 0.9 });
@@ -212,7 +213,19 @@ function after(K) {
   strip(-2.6, 2.6, 9.2, 26.4, CARPET, 0.012); for (const s of [-1, 1]) { strip(s * 2.6, s * 2.75, 9.2, 26.4, GOLD, 0.014); strip(s * 3.1, s * 3.18, 9.2, 26.4, GLOW_WARM, 0.013); }
   for (let z = 10.5; z < 26; z += 2.6) for (const s of [-1, 1]) strip(s * 2.2, s * 2.45, z, z + 0.9, GOLD, 0.015);
   // אזור הטכנולוגיה והקפה — משטחים בצבע משלהם
-  strip(26.5, 41.8, 10, 45.5, m('concrete', '#9fb0bc', { gloss: 0.3 }), 0.008); strip(26.3, 26.5, 10, 45.5, GLOW_SKY, 0.012);
+  // המבואה: שיש בהיר במסגרת זהב. איי התצוגה: שטיח כחול עמוק משני צדי השדרה, ומספר גדול לכל משטח
+  strip(-14, 14, 0.6, 9, m('marble', '#c9c0ae', { gloss: 0.6 }), 0.008); for (const [a, b, c, e] of [[-14, 14, 8.86, 9], [-14, -13.86, 0.6, 9], [13.86, 14, 0.6, 9]]) strip(a, b, c, e, GOLD, 0.011);
+  K.G.at(0, -5, 0, 0); K.G.cyl(0, 0, 0, 2.5, 2.5, 0.011, GOLD, 40); K.G.cyl(0, 0, 0, 2.36, 2.36, 0.013, NAVY, 40); K.G.at(0, 0, 0, 0);
+  flatArt(K, 0, -5, 0.018, 3.2, 3.2, 0, (g, w, h) => { g.clearRect(0, 0, w, h); g.save(); g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, 7); g.clip(); Art.logo(g, w, h, { i: 0 }); g.restore(); }, { px: 256, key: 'floor_logo' });
+  const ISLE = m('carpet', '#274a6e'), LANE = m('flat', '#d9dde0', { gloss: 0.3 });
+  for (const s of [-1, 1]) { const q = (a, b) => (s < 0 ? [-b, -a] : [a, b]); strip(...q(10.2, 23.4), 9.4, 47, ISLE, 0.007); strip(...q(10.06, 10.2), 9.4, 47, GOLD, 0.01); strip(...q(23.4, 23.54), 9.4, 47, GOLD, 0.01);
+    for (let z = 10; z < 46; z += 3.2) strip(...q(6.4, 6.56), z, z + 1.7, LANE, 0.01); }
+  D.SLOTS.forEach((sl, i) => flatArt(K, -sl.side * 11.5, -(sl.z - 3.4), 0.016, 1.5, 1.5, sl.side > 0 ? -Math.PI / 2 : Math.PI / 2, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffe6a6'; g.font = `800 ${h * 0.86}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), w / 2, h * 0.54); }, { px: 128, key: 'num' + i }));
+  // לכל דוכן שטיח בצבע היצרן, ונתיב הליכה מסומן לאורכם
+  D.BOOTHS.forEach((b, i) => { const z = D.BOOTH_Z[i]; strip(-41.8, -35.4, z - 2.85, z + 2.85, m('carpet', b.bg), 0.008); strip(-35.4, -35.26, z - 2.85, z + 2.85, GOLD, 0.011); });
+  strip(-34.2, -34.04, 9.4, 47.6, LANE, 0.01);
+  for (const z of D.ISLANDS) { K.G.at(29.4, -z, 0, 0); K.G.cyl(0, 0, 0, 3.5, 3.5, 0.009, GOLD, 36); K.G.cyl(0, 0, 0, 3.36, 3.36, 0.011, ISLE, 36); K.G.at(0, 0, 0, 0); }
+  strip(26.5, 41.8, 10, 45.5, m('checker', '#7f8f9e', { gloss: 0.45, scale: 4 }), 0.008); strip(26.3, 26.5, 10, 45.5, GLOW_SKY, 0.012);
   strip(-20, 22, 47, 57.8, m('wood', '#99683c', { gloss: 0.3, scale: 1.6 }), 0.008); strip(-15, 15, 48.6, 54.6, m('carpet', '#2f5570'), 0.012);
   // קירות: עמודונים, פסי אור ושני פסים אופקיים
   K.G.at(0, 0, 0, 0);

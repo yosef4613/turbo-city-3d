@@ -48,6 +48,8 @@ const F = (id, kind, x, z, w, d, h, ry = 0, o = {}) => ({ id, kind, room: 'hall'
 const deco = (id, kind, x, y, z, w, d, h, ry = 0, o = {}) => F(id, kind, x, z, w, d, h, ry, { y, solid: false, ...o });
 
 export const BOOTH_Z = [12.6, 19, 25.4, 31.8, 38.2, 44.6];
+/** איי ישיבה בין הרכבים לדוכנים: עציץ גדול וארבעה ספסלים סביבו */
+export const ISLANDS = [15.8, 28.6, 41.4];
 const CAFE_TABLES = [[-12, 50.4], [-7, 52.6], [7, 52.6], [12, 50.4], [-17, 53.4], [-2.6, 49]];
 
 export const FURNITURE = [
@@ -85,6 +87,7 @@ export const FURNITURE = [
     deco('leaflets_' + n, 'leaflet_stack', -37.6, 1.05, z - 0.3, 0.34, 0.4, 0.1, H, { booth: i, on: 'booth_counter_' + n }),
     deco('booth_lamp_' + n, 'lamp', -38.4, 3.5, z, 1.6, 0.3, 0.2, H, { booth: i }),
   ]; }),
+  ...ISLANDS.flatMap((z, i) => [F('isle_plant_' + i, 'plant', -29.4, z, 0.9, 0.9, 2.2, 0), ...[[0, -1.7, 0], [0, 1.7, P], [-1.7, 0, H], [1.7, 0, -H]].map(([dx, dz, ry], k) => F('isle_bench_' + i + k, 'bench', -29.4 + dx, z + dz, 2.2, 0.6, 0.48, ry))]),
   // ---------- קפה טורבו ופינת הילדים ----------
   F('cafe_counter', 'cafe_counter', 0, 55.6, 8, 1, 1.1, P),
   F('cafe_fridge', 'fridge', 5.2, 57.3, 1.4, 0.7, 2.1, P), F('cafe_machine', 'coffee_shelf', -2.4, 57.4, 2.6, 0.6, 1.1, P),
