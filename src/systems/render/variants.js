@@ -185,9 +185,20 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     return 0;
   }
 
-  function scan(root) {
+  // live — תוך כדי משחק: סריקת הצללים (shadows.scan) רצה 10 פריימים אחרי זו. רשת חדשה מסומנת כאן כ"מוכנה", ולכן גם הגדרות הצל
+  // שלה נעשות כאן, באותו סדר כמו drawPrep. בלי זה ניידת שנולדה בין שתי הסריקות התקמפלה בלי CSM (שלוש תוכניות מיותרות, פריים של ~100 מ"ש)
+  function scan(root, live = false) {
     let n = 0;
-    root.traverse((o) => { n += visit(o); });
+    if (!live || !shadows) { root.traverse((o) => { n += visit(o); }); return n; }
+    root.traverse((o) => {
+      const m = o.material;
+      if (!m || !(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) { n += visit(o); return; }
+      if (Array.isArray(m)) { for (const q of m) if (q && !seenMat.has(q)) shadows.adopt(q); n += visit(o); return; }
+      if (o.userData.tcVariant === m) return;
+      shadows.adopt(m);
+      n += visit(o);
+      if (o.material !== m) shadows.adopt(o.material);
+    });
     return n;
   }
 

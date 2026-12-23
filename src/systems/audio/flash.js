@@ -153,18 +153,18 @@ export function createFlash(o) {
     c.dur = s.buf ? s.buf.duration : readTime(s.text);
     c.until = o.now() + 2.5 + c.dur * 1.4 + 1.5;                // הקלטה נטענת עד 2.5 שנ׳; voiceStart מעדכן לפי האורך האמיתי
   }
-  function end(why) {
+  function end(why, moved) {   // moved — התחנה התחלפה: הקול יורד תוך 0.6 שנ׳, כדי שהתחנה החדשה תישמע
     const c = S.cur; if (!c) return;
     S.cur = null; S.lastT = o.now(); note(why, c.cats);
     if (c.kind === 'ad') S.lastAd = S.lastT; else S.lastNews = S.lastT;
-    if (c.voice) { const v = c.voice; c.voice = null; try { o.stopVoice(v); } catch (e) { /* */ } }
+    if (c.voice) { const v = c.voice; c.voice = null; try { o.stopVoice(v, moved ? 'switch' : undefined); } catch (e) { /* */ } }
     o.hold(false, c.kind);
     o.emit('radio:flash', { on: false, kind: c.kind, station: c.sid, cat: c.cats, why });
   }
   /* בזמן המבזק: התחנה התחלפה / יצא מהרכב / הפסקה — מפסיקים (בלי לחזור על המבזק); דיבור שלא התחיל בגלל שיחה — מחכים עד דקה */
   function run(t) {
     const c = S.cur;
-    if (o.station() !== c.sid || !o.listening()) { end('abort'); return; }
+    if (o.station() !== c.sid || !o.listening()) { end('abort', o.station() !== c.sid); return; }
     if (c.voice && t > c.until) {
       if (o.alive ? o.alive(c.voice) : !c.started && o.busy() && t - c.wait0 < CALL_WAIT) { c.until = t + 1; return; }
       const v = c.voice; c.voice = null; try { o.stopVoice(v); } catch (e) { /* */ }
@@ -184,7 +184,7 @@ export function createFlash(o) {
       step();
     },
     /** מעבר תחנה — המבזק הנוכחי נגמר (התחנה החדשה לא "ממשיכה" אותו; התור נשאר — אם התחנה החדשה מתאימה) */
-    abort() { if (S.cur) end('abort'); },
+    abort() { if (S.cur) end('abort', true); },
     get active() { return !!S.cur; },
     state: () => ({ active: !!S.cur, kind: S.cur ? S.cur.kind : null, station: S.cur ? S.cur.sid : null, step: S.cur ? S.cur.steps[S.cur.i] && S.cur.steps[S.cur.i].id : null,
       queue: S.q.map((p) => ({ cat: p.cat, urgent: p.urgent, ed: !!p.ed })), pending: S.q.length ? { cat: S.q[S.q.length - 1].cat, urgent: S.q[S.q.length - 1].urgent, ed: !!S.q[S.q.length - 1].ed } : null,
