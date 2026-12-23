@@ -183,6 +183,7 @@ window.__solveMission = function solveMission(id, opts) {
           const v = vid && V.get(vid);
           const h = v ? v.heading : 0;
           P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
+          { const mv = P.vehicle(), c = mv && V.get(mv); if (c && (c.damage || 0) > 0.5) V.repair(mv); } // הטלפורט מטיח את הרכב בסיפון הגשר (m24) — נזק של הבדיקה
           T.step(10);
           // המטרה מתקדמת (m24: היא נעצרת רק במחסום) — זו לא "תקיעה"
           if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1) same = 0;
