@@ -347,6 +347,10 @@ export function buildPlane(id, opt) {
     const zP = zF - .35;   // חרוט המדחף; הלהבים — מופע נפרד מסתובב (fleet.js)
     rev(X, y0, [{ z: zP - .55, r: .015 }, { z: zP - .46, r: .13 }, { z: zP - .25, r: .24 }, { z: zP + .05, r: .315 }, { z: zF + .02, r: .33 }], lod ? 8 : 14, { m: b2 });
     props.push({ x: X, y: y0, z: zP - .05, r: 1.96 });
+    if (winGeo) for (let k = 0; k < 6; k++) {   // בלי הצי — הלהבים חלק מהרשת (החומר דו־צדדי)
+      const a = k / 6 * TAU + .3, C = Math.cos(a), D = Math.sin(a), B = [[.25, .1], [.95, .17], [1.8, .14], [1.96, .04]];
+      grid(4, 2, (i, j) => { const [q, w] = B[i], e = (j - .5) * 2 * w; return { p: [X + C * q - D * e * .75, y0 + D * q + C * e * .75, zP - .05 + e * .6], n: [0, 0, -1], m: map.none(), c: hex(0x2a2e33) }; });
+    }
   }
 
   // ---- הסנפיר (המיפוי לאטלס — כמו שהיה: s לאורך, h מלמעלה) והמייצבים ----

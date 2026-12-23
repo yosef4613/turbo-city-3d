@@ -322,7 +322,7 @@ export function createTransit(E) {
       fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.t : d < line ? P.m : d < belly ? P.b : P.u)]; },
       fin: () => [0, 0, ...P.t], sw: (k) => [0, 0, ...sw[k]], none: () => [0, 0, 1, 1, 1],
     };
-    try { m = buildPlane(id, { map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+    try { m = buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
     const geo = planeGeometry(m, false);
     const mat = stdMat({ roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
     const body = new THREE.Mesh(geo, mat);

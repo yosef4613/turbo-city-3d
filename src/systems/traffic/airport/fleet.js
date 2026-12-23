@@ -37,7 +37,7 @@ const TABLE = [
 const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
 const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, HYST = 15, D_LOAD = 900;
+const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900;
 
 // ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
 // קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
@@ -108,7 +108,7 @@ const DET_LIGHT = `
       vec3 tcR = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
       vec3 sky = mix( vec3( 0.10, 0.12, 0.13 ), mix( vec3( 0.52, 0.66, 0.80 ), vec3( 0.12, 0.27, 0.52 ), clamp( tcR.y * 1.3, 0.0, 1.0 ) ), smoothstep( -0.06, 0.05, tcR.y ) );
       float fr = 0.3 + 0.6 * pow( 1.0 - max( 0.0, dot( normalize( vViewPosition ), normal ) ), 3.0 );
-      totalEmissiveRadiance += sky * fr * day + vec3( 0.16, 0.12, 0.07 ) * uNight;
+      totalEmissiveRadiance += sky * fr * day + vec3( 0.075, 0.06, 0.042 ) * uNight;
     }
   }
 `;
@@ -403,14 +403,14 @@ void main() {
       // הגלגלים
       const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
       if (gr > 0.02 && d < D_GEAR) {
-        const fold = (1 - gr) * Math.PI * 0.5;
+        const fold = (1 - gr) * Math.PI * 0.5, gl = d < D_GEAR_FULL ? 0 : 1;   // מעבר ל-140 מ׳ — כן נסע פשוט (gearParts)
         k.gear.legs.forEach((leg, li) => {
           // ציר הקיפול: הראשיים — פנימה (סביב z), האף — קדימה (סביב x)
           if (leg.nose) ax.set(1, 0, 0), qa.setFromAxisAngle(ax, fold);
           else ax.set(0, 0, 1), qa.setFromAxisAngle(ax, leg.x < 0 ? fold : -fold);
           tmpM2.compose(tmpV.set(leg.x, leg.top, leg.z), qa, one).premultiply(it.M);
           for (const part of k.gear.parts) {
-            if (part.leg !== li || part.lv !== lvl) continue;
+            if (part.leg !== li || part.lv !== gl) continue;
             if (part.kind === 'tyre') {
               tmpQ.setFromAxisAngle(ax.set(1, 0, 0), -it.spin);
               tmpM3.compose(tmpV.set(part.pos[0], part.pos[1], part.pos[2]), tmpQ, ax.set(part.sc[0], part.sc[1], part.sc[2]));
