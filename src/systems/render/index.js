@@ -253,7 +253,7 @@ export default function createRender() {
     // החשיפה וה-bloom
     // בפנים (שכבת פנים — קניון, טרמינל, מגדל, מוסך, בית): תאורה אפויה שלא תלויה בשעה — חשיפה קבועה
     renderer.toneMappingExposure = interior ? INTERIOR_EXPOSURE : L.exposure;
-    if (post) post.setBloom(L.bloom * (0.9 + oc * 0.2));
+    if (post) post.setBloom(L.bloom * (0.9 + oc * 0.2) * (interior > 0 ? 0.22 : 1)); // בפנים (r4-inside-kit): כמעט בלי הילה — רצפה וקירות בהירים נשטפים בה
 
     // המים
     const WU = water.uniforms;
@@ -840,6 +840,8 @@ export default function createRender() {
     },
     frame(alpha, real) {
       if (!renderer || lost) return;
+      // r4-stall-doors: מסך מעבר אטום מכסה הכול — לא מציירים את העולם מאחוריו (וגם האיכות האוטומטית לא לומדת מהרגע הזה)
+      if (ctx.engine && ctx.engine.covered && !ctx.sync) { lastWall = 0; return; }
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;

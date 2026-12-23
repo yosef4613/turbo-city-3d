@@ -282,7 +282,7 @@ export function createPedSim(ctx) {
     return inside;
   }
   const plazaY = (x, z) => pn.H(x, z) + 0.13; // גובה המשטח של הרחבה (areas.js: plaza lift 0.13)
-  function plazaFree(x, z) { return !onRoadAt(x, z, pn.H(x, z) + 0.1) && !(pn.buildingAt && pn.buildingAt(x, z)) && !nearAvoid(x, z, 3); }
+  function plazaFree(x, z) { return !onRoadAt(x, z, pn.H(x, z) + 0.1) && !(pn.buildingAt && pn.buildingAt(x, z)) && !(pn.furnitureAt && pn.furnitureAt(x, z)) && !nearAvoid(x, z, 3); }
   function plazaPoint(P) {
     for (let k = 0; k < 12; k++) {
       const x = P.minX + Math.random() * (P.maxX - P.minX), z = P.minZ + Math.random() * (P.maxZ - P.minZ);
@@ -552,7 +552,8 @@ export function createPedSim(ctx) {
     a.bench = b;
     const l = a.lane;
     const p = sampleLane(l, b.s, _ls);
-    const fx = -p.nx * l.side, fz = -p.nz * l.side; // אל הכביש
+    // לאן הספסל פונה (‎−z המקומי): אל הכביש, ובטיילת — אל הים
+    const fx = -Math.sin(b.ang), fz = -Math.cos(b.ang);
     const seat = b.busy === 1 ? -0.45 : 0.45;
     const sx = b.x + p.tx * seat + fx * 0.12, sz = b.z + p.tz * seat + fz * 0.12;
     a.seat = [sx, sz, b.y, Math.atan2(fx, fz)];
