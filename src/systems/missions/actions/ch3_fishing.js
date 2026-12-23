@@ -1,12 +1,12 @@
 // m12.s5b — הדג הראשון עם קפטן נחום (הבעלים: הדיג משתלב בסיפור). הדיג החובה היחיד בסיפור, וגם ההדרכה של הדיג.
-// נחום הולך עם יוסף לשפת הרציף, F — לוקחים חכה, ומערכת הדיג (systems/fishing) מנהלת את ההטלה, הנשיכה והמשיכה.
+// נחום הולך עם יוסף לשפת המים, F — לוקחים חכה, ומערכת הדיג (systems/fishing) מנהלת את ההטלה, הנשיכה והמשיכה.
 // הרמז של m12 (המזח הישן, m12.09) מגיע כשהדג עולה. אי אפשר להיתקע: אחרי שלושה דגים שברחו, או אחרי 75 שניות דיג,
 // הדג נתפס לבד; מי שיצא באמצע יכול להמשיך עם F או לוותר עם G; ואם מערכת הדיג לא נטענה — עוברים ישר לרמז.
 import { D, KEY, linesOf, npcPath, sfx, REAL } from './ch34_kit.js';
 
 const LOST_MAX = 3, FISH_SEC = 75, LOAD_SEC = 8;
-const SPOT = { id: 'story_m12', name: 'שפת הרציף', x: 932.4, z: 1200, dir: -Math.PI / 2, water: 'shore', zone: 'pier', depth: 3, story: true };
-const WAY = [[960, 1193], [940, 1197], [934, 1202.2]].map(([x, z]) => ({ x, z }));
+const SPOT = { id: 'story_m12', name: 'החוף של המרינה', x: 934, z: 1200, dir: -Math.PI / 2, water: 'shore', zone: 'pier', depth: 3, story: true };
+const WAY = [[960, 1193], [940, 1196], [932.9, 1197.3]].map(([x, z]) => ({ x, z }));
 const api = (E) => { try { const F = E.api('fishing'); return F && typeof F.start === 'function' && F.engine && F.engine() ? F : null; } catch { return null; } };
 const say = (E, M, s, id) => { const l = linesOf(s, id); if (l.length) E.say(M, { kind: 'dialog', lines: l }); };
 
@@ -97,9 +97,9 @@ const fishing = {
   // G — מי שיצא מהדיג באמצע ולא רוצה להמשיך: נחום תופס במקומו
   travel(M, s, st, E) { if (st.phase !== 'ready' || !st.quits) return false; fishing.hint(M, s, st, E); return true; },
   manual(M, s, st, E, name) { if (name !== 'solve') return false; const F = api(E); if (F) F.stop(); fishing.hint(M, s, st, E); return true; },
-  target: (M, s, st) => (st.phase === 'walk' ? { x: SPOT.x, z: SPOT.z, radius: 2.5, label: 'שפת הרציף' } : null),
+  target: (M, s, st) => (st.phase === 'walk' ? { x: SPOT.x, z: SPOT.z, radius: 2.5, label: 'שפת המים' } : null),
   objective(M, s, st) {
-    if (st.phase === 'walk') return 'לך עם נחום לשפת הרציף';
+    if (st.phase === 'walk') return 'לך עם נחום אל שפת המים';
     if (st.phase === 'ready') return `${KEY()} — קח את החכה` + (st.quits ? ' · G — נחום ידוג במקומך' : '');
     if (st.phase === 'fish' || st.phase === 'load') return 'תפוס דג אחד';
     return st.phase === 'caught' ? 'יש דג!' : 'הקשב לנחום';
