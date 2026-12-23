@@ -1,25 +1,12 @@
-// משימה 10 — האגדה: ספסל בגינת בית החולים, מעבר משקיעה ללילה, והתצפית: מביטים במשקפת אל המגדלור הכבוי.
+// משימה 10 — האגדה: מעבר משקיעה ללילה, והתצפית: מביטים במשקפת אל המגדלור הכבוי. (הפגישה עם מנשה בחדר 102 — ch2_hospital.js)
 //   { type: 'lapse', from, to, sec, cam:{poi, …}, then:{x,z,heading} } — השעות עוברות מול העיניים; אחר כך כבר בדרך.
 //   { type: 'binoculars', at, look, lines } — ניגשים למעקה, F — עיגול המשקפת והמגדלור החשוך.
 import * as THREE from 'three';
 import { box, cyl, mat, groundY, sceneGroup } from '../jobs/fx.js';
 import { registerProps, makeProp } from './props.js';
-import { npcOf, player, D, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
-import { addPerson, dropPerson } from './ch1_people.js';
+import { player, D, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 
 registerProps({
-  bench: () => {
-    const g = new THREE.Group(), w = mat('#7a5233', { r: 0.8 }), m = mat('#2b2f33', { m: 0.5, r: 0.5 });
-    for (const z of [-0.14, 0, 0.14]) { const b = box(1.7, 0.04, 0.11, w); b.position.set(0, 0.46, z); g.add(b); }
-    for (const y of [0.66, 0.82]) { const b = box(1.7, 0.1, 0.03, w); b.position.set(0, y, 0.22); g.add(b); }
-    for (const x of [-0.7, 0.7]) { const l = box(0.05, 0.46, 0.4, m); l.position.set(x, 0.23, 0); g.add(l); const p = box(0.05, 0.5, 0.04, m); p.position.set(x, 0.68, 0.23); g.add(p); }
-    return { group: g, size: [1.7, 0.9, 0.5], height: 0.9, dispose() {} };
-  },
-  jelly: () => {
-    const g = new THREE.Group(), c = cyl(0.04, 0.06, mat('#e8e6df', { r: 0.4 })); c.position.y = 0.03; g.add(c);
-    const j = cyl(0.036, 0.035, mat('#d9304a', { r: 0.15 })); j.position.y = 0.075; g.add(j);
-    return { group: g, size: [0.08, 0.1, 0.08], height: 0.1, dispose() {} };
-  },
   viewer: () => { // משקפת תצפית על עמוד
     const g = new THREE.Group(), m = mat('#3c5a4a', { m: 0.5, r: 0.45 }), b = mat('#b98a35', { m: 0.8, r: 0.35 }), k = mat('#15181c', { r: 0.4 });
     const p = cyl(0.06, 1.2, m); p.position.y = 0.6; g.add(p); const f = cyl(0.2, 0.05, m); f.position.y = 0.025; g.add(f);
@@ -28,19 +15,6 @@ registerProps({
     return { group: g, size: [0.4, 1.46, 0.5], height: 1.46, focus: { y: 1.35, z: 0 }, dispose() {} };
   },
 });
-
-let BENCH = null;
-const SPOT = { x: 2676, z: 1270.5, h: 0 };
-export function hospitalBench(M, E) {
-  const N = npcOf(E);
-  if (!N) return;
-  if (!BENCH) { const p = makeProp('bench', {}), G = sceneGroup(E, 'story-bench'); G.add(p.group); G.position.set(SPOT.x, groundY(E, SPOT.x, SPOT.z), SPOT.z); G.rotation.y = -SPOT.h; const j = makeProp('jelly', {}); j.group.position.set(0.55, 0.48, 0); G.add(j.group); BENCH = { p, G, j }; }
-  const y = groundY(E, SPOT.x, SPOT.z);
-  if (!N.get('menashe')) N.spawn('menashe', { x: SPOT.x, z: SPOT.z, heading: SPOT.h });
-  N.follow('menashe', () => ({ x: SPOT.x + 0.1, y: y - 0.02, z: SPOT.z, heading: SPOT.h, state: 'sit' }));
-  if (!N.get('shmuel')) addPerson(E, { id: 'shmuel', look: 'shmuel', char: 'shmuel', wave: true }, { x: SPOT.x + 1.6, z: SPOT.z - 0.5, heading: -0.7 });
-}
-export function benchOff(E) { if (BENCH) { BENCH.p.dispose(); BENCH.j.dispose(); BENCH.G.userData.dispose(); BENCH = null; } dropPerson(E, 'menashe'); dropPerson(E, 'shmuel'); }
 
 const lapse = {
   enter(M, s, st, E) {
@@ -119,9 +93,3 @@ const binoculars = {
 };
 
 export const HANDLERS = { lapse, binoculars };
-export const HOOKS = {
-  'm10.s1': { enter(M, s, st, E) { hospitalBench(M, E); } },
-  'm10.s2': { enter(M, s, st, E) { hospitalBench(M, E); } },
-  'm10.s3': { enter(M, s, st, E) { hospitalBench(M, E); } },
-  'm10.s4': { enter(M, s, st, E) { benchOff(E); } },
-};

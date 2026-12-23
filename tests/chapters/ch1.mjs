@@ -59,40 +59,51 @@ const DEF = new Map(STORY.missions.map((m) => [m.id, m]));
 const SPEC = {
   m01: { money: 100, unlock: [], flags: {}, startAt: 'airport_terminal', time: 'morning' },
   m02: { money: 150, unlock: ['phone_app', 'garage_save'], flags: { team_named: true }, startAt: 'garage_turbo' },
-  m03: { money: 200, unlock: [], flags: {}, delay: 20 },
-  m04: { money: 250, unlock: ['jobs:tow', 'vehicle:tow_truck'], flags: {}, delay: 30 },
-  m05: { money: 600, unlock: ['jobs:delivery', 'jobs:taxi'], flags: { chapter_done: 1 }, delay: 60, time: 'morning' },
+  m03: { money: 200, unlock: [], flags: {}, delay: 4 },
+  m04: { money: 250, unlock: ['jobs:tow', 'vehicle:tow_truck'], flags: {}, delay: 10 },
+  m05: { money: 600, unlock: ['jobs:delivery', 'jobs:taxi'], flags: { chapter_done: 1 }, delay: 6, time: 'morning' },
 };
 // היעד הנכון לכל שלב/שלב-משנה (stepId/phase) — POI או נקודה, וסובלנות (המקום מוצמד לכביש)
 const EXPECT = {
-  'm01.s1/': { at: [1891, 3352], tol: 12, name: 'זאב והטנדר, מול הכניסה לטרמינל (איפה שהסרט נגמר)' },
-  'm01.s3/': { poi: 'garage_turbo' },
-  'm02.s1/': { poi: 'gas_station_1' },
-  'm02.s2/': { poi: 'garage_turbo' },
-  'm03.s1/pickup': { poi: 'old_town_market' }, 'm03.s1/drop': { poi: 'mall' },
-  'm04.s1/': { poi: 'garage_turbo', tol: 120, name: 'הגרר ליד המוסך' },
+  'm01.s1/': { at: [1889.5, 3356.4], tol: 12, name: 'זאב ליד הטנדר הכחול (מול הטרמינל)' },
+  'm01.s3/': { at: [1300, 2528], tol: 60, name: 'הדרך העירה' },
+  'm01.s9/': { poi: 'garage_turbo' },
+  'm02.s2/': { poi: 'garage_turbo', tol: 40 },
+  'm02.s6/': { poi: 'old_town_market' },
+  'm04.s1/': { at: [2300, 1150], tol: 120, name: 'הגרר הישן ליד הקניון' },
   'm04.s2/': { poi: 'ring_road_north' },
-  'm04.s3/pickup': { poi: 'ring_road_north', tol: 120, name: 'הניידת בכביש הטבעתי' }, 'm04.s3/drop': { poi: 'garage_turbo' },
-  'm05.s2/pickup': { poi: 'old_town_market' }, 'm05.s2/drop': { poi: 'hospital' },
-  'm05.s3/pickup': { poi: 'mall' }, 'm05.s3/drop': { poi: 'police_hq' },
-  'm05.s4/pickup': { poi: 'city_square' }, 'm05.s4/drop': { poi: 'airport_terminal' },
+  'm04.s3/park': { poi: 'ring_road_north', tol: 120, name: 'הניידת בכביש הטבעתי' }, 'm04.s3/drive': { poi: 'ring_road_north', tol: 120, name: 'הניידת בכביש הטבעתי' }, 'm04.s3/tow': { poi: 'garage_turbo' }, 'm04.s3/drop': { poi: 'garage_turbo' },
+  'm05.s1/': { poi: 'radio_station' },
+  'm05.s2/': { at: [1745, 1340], tol: 30, name: 'עמדת השידור של מרדכי' },
 };
+// משלוחים (m03.s1, m05.s5–s7): עד ההעמסה היעד באיסוף, ומהנסיעה והלאה — ביעד
+for (const [sid, from, to] of [['m03.s1', 'old_town_market', 'mall'], ['m05.s5', 'city_square', 'hospital'], ['m05.s6', 'mall', 'police_hq'], ['m05.s7', 'city_square', 'airport_terminal']]) {
+  for (const ph of ['', 'go', 'pick', 'load', 'pickup']) EXPECT[`${sid}/${ph}`] = { poi: from };
+  for (const ph of ['drop', 'unload', 'place', 'install']) EXPECT[`${sid}/${ph}`] = { poi: to };
+}
 // סדר השורות הצפוי במשימה (opt — רק אם קרה: חצי זמן, פגיעה, באמצע)
 function expectedLines(m) {
   const seq = [];
   const add = (g, kind, opt = false) => { if (g && g.lines) for (const l of g.lines) seq.push({ id: l.id, char: l.char, kind: g.kind || kind, opt }); };
   add(m.intro, 'scene');
+  // m01: מי שמגיע אל זאב לפני סוף שיחת הטלפון — הטלפון נסגר (ch1_m01.js, ‏hush): שאר שורות הפתיח לא חובה
+  if (m.id === 'm01') for (const e of seq) if (e.id !== 'm01.01') e.opt = true;
   for (const s of m.steps) {
-    if (s.type === 'talk') add({ kind: s.kind, lines: s.lines }, 'scene');
+    if (s.lines) add({ kind: s.kind, lines: s.lines }, 'scene'); // talk, radio_start, vignette
+    add(s.onHook, 'scene');
+    add(s.stuckSay, 'scene', true);
+    add(s.strap && s.strap.say, 'scene', true);
     add(s.say, 'scene');
+    for (const q of s.sayAt || []) add(q.say, 'scene', true); // לפי מקום בדרך
     add(s.onPickup, 'scene');
     add(s.onHalfTime, 'scene', true);
     add(s.onMid, 'scene', true);
     add(s.onDamage, 'scene', true);
     for (const a of s.onDone || []) if (a.lines) add({ kind: a.do, lines: a.lines }, a.do);
   }
+  add(m.outro, 'scene'); // שיחת הסיום — עכשיו שלב (<id>.out)
   for (const a of m.done || []) if (a.lines) add({ kind: a.do, lines: a.lines }, a.do);
-  return seq;
+  return seq.filter((e) => e.id.startsWith(m.id + '.')); // שורות של בן הלוויה (comp.*) אינן שורות המשימה
 }
 
 // ---------- הדפדפן ----------
@@ -174,6 +185,8 @@ async function checkStepTarget(s) {
   const straight = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);
   const ratio = g && straight > 60 ? g.len / straight : 1;
   const gpsOk = !!g && g.onRoads && dT < 30 && ratio < 3;
+  // פעולה ברגל ליד הרכב (תריס, ג'ריקן, וו, מכסה, כיסא): אין יעד קבוע ואין נסיעה — בודקים רק שהמטרה קרובה לשחקן
+  if (!EXPECT[k] && !s.vid && straight < 60) { list.push({ k: gk, ok: true }); ok(`${a.id} ${gk}: מטרה קרובה לפעולה ברגל`, true, `${Math.round(straight)} מ'`); return; }
   let where = '';
   let placeOk = true;
   if (!a.need) {
@@ -269,7 +282,9 @@ async function playMission(id) {
     // מתחילה בשיחה/הודעה: "לחץ G כדי לענות" בטלפון
     const rec = await G.rec();
     const ann = rec.msgs.find((m) => m.mission === id);
-    ok(`${id}: הודעה "לחץ G כדי לענות"`, !!ann && /G/.test(ann.text), ann ? `${ann.from}: ${ann.text}` : 'אין הודעה');
+    // משימה בשרשור (bridge chain) מתחילה לבד במשחק, ולכן אין לה הודעה בטלפון; במצב בדיקה (בלי &chain) מתחילים ב-G
+    if (((DEF.get(id).start || {}).bridge || {}).kind === 'chain') ok(`${id}: בשרשור — בלי הודעת "לחץ G" מיותרת`, !ann, ann ? ann.text : '');
+    else ok(`${id}: הודעה "לחץ G כדי לענות"`, !!ann && /G/.test(ann.text), ann ? `${ann.from}: ${ann.text}` : 'אין הודעה');
   }
   await press('KeyG', 5);
   s = await st();
@@ -318,11 +333,16 @@ async function playMission(id) {
         continue;
       }
     }
+    // "עצור בצד": התקלה על הגשר (m01.s4), והשלט שמחליק (m03.s1)
+    if (s.vid && (a.type === 'breakdown' || /עצור בצד/.test(a.objective || ''))) { await stopCar(); await waitChange(60 * 4); continue; }
+    // כמו שחקן: "F — …" / "R — …" / "H — …" / "E — …"; "החזק" — מחזיקים עד שההנחיה מתחלפת
+    const km = /^([EFRH]) — /.exec(a.objective || '');
+    if (km) { await act(km[1], /החזק|^H — /.test(a.objective)); continue; }
     if (a.need === 'foot') { await exitCar(); continue; }
     if (!a.target) { await waitChange(60 * 30); continue; }
     const tg = a.target;
     // היעד הוא רכב (רדיוס קטן — "קח את הגרר"): נוסעים לידו, יוצאים, הולכים ונכנסים ב-F
-    if ((tg.radius || 10) <= 5) {
+    if (tg.radius === 4) {
       const tv = await nearestVid(tg.x, tg.z, 5);
       if (tv) {
         if (s.vid && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 25) await driveTo({ x: tg.x, z: tg.z }, { stopShort: 14, slowEnd: true });
@@ -345,8 +365,8 @@ async function playMission(id) {
       if (!(await failAndRetry(id))) return false;
       continue;
     }
-    const tow = id === 'm04' && a.stepId === 'm04.s3' && a.phase === 'drop';
-    const fragile = id === 'm05' && a.stepId === 'm05.s2' && a.phase === 'drop';
+    const tow = id === 'm04' && a.stepId === 'm04.s3' && a.phase === 'tow';
+    const fragile = id === 'm05' && a.stepId === 'm05.s5' && a.phase === 'drop';
     const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: a.type === 'deliver' || a.type === 'drive_to', speed: tow ? 13 : fragile ? 15 : 18 });
     log(`   נהיגה: ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${Math.round(r.ticks / 60)} שנ' משחק, שיא ${r.maxK} קמ"ש (${r.why}${r.ms ? ', ' + Math.round(r.ms / 1000) + ' שנ\' אמת' : ''}${r.unstuck ? ', חילוץ ×' + r.unstuck : ''}${r.wait ? ', המתנה לשליטה ' + Math.round(r.wait / 60) + ' שנ\'' : ''})`);
     if (r.unstuck) notes.push(`${id}/${a.stepId}: הבוט נתקע וחולץ ${r.unstuck} פעמים — ${JSON.stringify(r.trail.slice(-3))}`);
@@ -390,6 +410,20 @@ async function playMission(id) {
   const sm = rec2.subMiss.filter((x) => (x.line || '').startsWith(id + '.'));
   ok(`${id}: לכל שורה מדוברת — כתובית או כרטיס שיחה`, !sm.length, sm.map((x) => x.line).join(','));
   return true;
+}
+
+// לחיצה / החזקה של מקש הפעולה, כמו שחקן
+async function act(letter, hold) {
+  const code = 'Key' + letter;
+  if (!hold) { await press(code, 30); return; }
+  await page.keyboard.down(code);
+  for (let k = 0; k < 40; k++) {
+    await step(15);
+    const a = await ev(() => window.__TC3D.api('missions').active());
+    if (!a || !(a.objective || '').startsWith(letter + ' — ') && !/%/.test(a.objective || '')) break;
+  }
+  await page.keyboard.up(code);
+  await step(15);
 }
 
 // כישלון מכוון: עוצרים עם המטען, הזמן נגמר → "לנסות שוב?" → ‏1 במקלדת → ממשיכים מנקודת הביקורת

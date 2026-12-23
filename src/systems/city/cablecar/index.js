@@ -175,7 +175,7 @@ export function withCablecar(lm, { world, env, ctx }) {
       prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים ברציף · כרטיס ל' + nameOf(S.ticket.to) });
       return;
     }
-    if (missionWantsF(p)) { if (S.ptxt) prompt(null); return; } // F עכשיו של המשימה (שיחה, "F — צלם") — לא קונים כרטיס באותה לחיצה
+    { const m = call('missions', 'active'); if (missionWantsF(p) || (m && m.quiet)) { if (S.ptxt) prompt(null); return; } } // F עכשיו של המשימה (שיחה, "F — צלם", המשקפת ב-m10) — לא קונים כרטיס באותה לחיצה
     prompt({ keys: [keyLabel('action')], text: `כרטיס לרכבל · ₪${FARE}`, sub: 'אל ' + nameOf(other(k)) + ' · כ-3 דקות · ' + keyLabel('action') + ' בנסיעה — לדלג' });
     if (ctx.input.pressed('action')) buy(k);
   }

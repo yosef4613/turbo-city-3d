@@ -13,6 +13,7 @@
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { registerHooks } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
@@ -20,10 +21,13 @@ import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
 import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
-// סוגי השלבים של הפרקים: actions/ch<N>*.js (export const HANDLERS = { … }) — ב-Node אין import.meta.glob, לכן קוראים את השמות מהקוד
-const ACT_DIR = path.join(ROOT, 'src/systems/missions/actions');
-const STORY_TYPES = [...BASE_TYPES, ...fs.readdirSync(ACT_DIR).filter((f) => /^ch\d.*\.js$/.test(f))
-  .flatMap((f) => ((fs.readFileSync(path.join(ACT_DIR, f), 'utf8').match(/export const HANDLERS = \{([^}]*)\}/) || [])[1] || '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean))];
+// סוגי השלבים של קובצי הפרקים (actions/ch<N>*.js): ב-Node אין import.meta.glob, אז טוענים אותם כאן
+const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
+// קובץ פרק שמייבא JSON (ch8_kit.js): Vite עושה את זה לבד, ול-Node צריך להגיד
+registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
+const STORY_TYPES = [...BASE_TYPES];
+for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
+const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -65,14 +69,17 @@ if (run('a')) {
           if (!q) { badPlace.push(s.id + ' לא נפתרה'); continue; }
           const wet = env.isWater(q.x, q.z);
           if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
-          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
+          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
           if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }
       for (const a of m.done || []) if (!ACTIONS.has(a.do)) badAct.push(m.id + ':' + a.do);
+      // הודעת טקסט (קבוצה עם kind: 'msg') לא נשמעת בקול — לא חייבת להיות בתור ההקלטות
+      const texts = new Set();
+      (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) texts.add(l.id); Object.values(o).forEach(walk); } })(m);
       for (const l of defLines(m)) {
         if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
-        if (!queue.has(l.id)) badLine.push(l.id);
+        if (!queue.has(l.id) && !texts.has(l.id)) badLine.push(l.id);
       }
       if (m.giver && !chars.has(m.giver)) badChar.push(m.id + ' giver ' + m.giver);
     }
@@ -120,6 +127,7 @@ if (needBrowser) {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    page.on('console', (m) => { if (/עוברת לגיבוי/.test(m.text())) console.log('  ✗ נפילה:', m.text().slice(0, 1500)); }); // מערכת שנפלה באמצע — לראות למה
     page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
     await page.goto(server.url + query);
     await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
@@ -139,20 +147,28 @@ if (needBrowser) {
       ok('list() — 30 משימות סיפור', ids.length === 30, ids.length + '');
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;
-      let forcedAll = [];
+      let forcedAll = [], repairsAll = [];
       const spikes = [];
       const t0 = Date.now();
       for (const id of ids) {
-        const r = await page.evaluate((id) => {
-          const res = window.__solveMission(id, {});
+        const r = await page.evaluate(async (id) => {
+          // המערכת עברה לגיבוי באמצע (אין guard) — אומרים למה, במקום "Cannot read properties of undefined"
+          const guard = () => { const T = window.__TC3D, g = (T.state().missions || {}).guard; if (!g) throw new Error('missions ' + T.statuses().missions + ' לפני/אחרי ' + id + ': ' + JSON.stringify(T.errors().missions || []).slice(0, 900)); return g; };
+          const G0 = guard().total;
+          const res = await window.__solveMission(id, {});
+          const g = guard();
+          res.repairs = (g.total > G0 ? g.repairs.slice(-Math.min(50, g.total - G0)) : []).map((x) => `${x.stepId} ${x.kind}:${x.action}`); // תיקונים של guard.js
           res.maxMs = window.__TC3D.state().missions.maxMs;
           return res;
         }, id);
         spikes.push(id + ':' + r.maxMs);
+        repairsAll = repairsAll.concat(r.repairs);
+        if (r.repairs.length) console.log(`  תיקונים ב-${id}: ${r.repairs.join(', ')}`);
         forcedAll = forcedAll.concat(r.forced.map((f) => id + ':' + f));
         ok(`${id}: הושלמה (${Math.round(r.ticks / 60)} שנ׳ משחק, ${r.steps.length} מצבים${r.forced.length ? ', כפייה: ' + r.forced.join(',') : ''})`, r.ok && !r.failed.length, r.ok ? '' : r.why + ' ' + r.failed.join(','));
       }
       console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} שנ׳) · השיא לצעד (מ"ש) לכל משימה: ${spikes.join(' ')}`);
+      ok('guard.js: אפס תיקונים במשחק תקין', !repairsAll.length, repairsAll.length + ': ' + repairsAll.join(', '));
       ok('אף שלב לא נפתר בכפייה (trigger force)', !forcedAll.length, forcedAll.join(' '));
       const st = await page.evaluate(() => window.__TC3D.state().missions);
       ok('כל 30 מסומנות done', st.done === ids.length, st.done + '');
@@ -296,7 +312,7 @@ if (needBrowser) {
     if (run('d')) {
       console.log('— ד) משימות צד ופעילויות');
       const { page, errors } = await open('?test=missions');
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate(async () => {
         const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), EC = T.api('economy');
         const out = {};
         T.step(30);
@@ -341,9 +357,9 @@ if (needBrowser) {
         T.step(70);
         T.api('police').setWanted(0, 'test');
         T.emit('police:escaped', { prev: 3 });
-        T.step(3);
+        T.step(900); // אחרי הבריחה — ההודעה של ריבי, ואז השלב הבא
         out.m18escaped = M.active() && M.active().index === 1;
-        out.m18 = window.__solveMission('m18', { noStart: true }).ok;
+        out.m18 = (await window.__solveMission('m18', { noStart: true })).ok;
         return out;
       });
       ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור', r.offers.length <= 5 && r.offers.length >= 3, r.offers.join(','));
@@ -351,8 +367,8 @@ if (needBrowser) {
       ok('race:finished נפלט (מקום 1)', r.raceEv.some((e) => e.place === 1), JSON.stringify(r.raceEv));
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);
       ok('דריפט בנמל', r.drift.ok, r.drift.why + ' ' + r.drift.forced);
-      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'chase' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
-      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18);
+      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'mall_escape' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
+      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18, JSON.stringify([r.m18escaped, r.m18]));
       // קפיצה ודף יומן
       const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/stunts.json'), 'utf8')).stunts.filter((s) => s.kind === 'side');
       const pages = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages;
@@ -471,7 +487,10 @@ if (needBrowser) {
         out.tutorialAlive = !!M.active() && M.active().id === 'm01';
         out.tutorialRepaired = !!pk && (V.get(pk).damage || 0) < 0.1;
         out.m01 = window.__solveMission('m01', { noStart: true }).ok;
-        // הדרכה: הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05). ב-m01 — ב-m02 החדשה אין נהיגה
+        // הדרכה: הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05).
+        // (ב-m02 החדשה אין יותר נסיעה — הבדיקה על שלב הנסיעה של משימת ההדרכה m01.s3)
+        if (M.active()) M.abort();
+        T.step(5);
         M.start('m01', { force: true, from: 2 });
         T.step(30);
         a = M.active(); g = 0;
@@ -514,8 +533,8 @@ if (needBrowser) {
       const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
       const cases = [
         { id: 'm01', from: 1, char: 'zeev', at: null },
-        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo' },
-        { id: 'm06', from: 2, char: 'shuki', at: { x: 903, z: 1421 } },
+        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', dz: -6 }, // מהרחוב — 6 מ' פנימה זה כבר בתוך הקיר
+        { id: 'm06', from: 2, char: 'shuki', at: { x: 960, z: 2227 } }, // השיחה עם שוקי — m06.s3
         { id: 'm07', from: 1, char: 'menashe', at: 'old_town_market' }, // מנשה (יש לו מראה) פותח את השיחה
       ];
       const res = await page.evaluate((cases) => {
@@ -525,7 +544,7 @@ if (needBrowser) {
         for (const c of cases) {
           const r = { id: c.id };
           const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
-          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
+          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + (c.dz || 6), 0); T.step(30); }
           const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
           M.start(c.id, { force: true, from: c.from });
           let seen = false, talking = false, faces = null, steps = 0, inList = 0, dist = 0;
@@ -601,14 +620,14 @@ if (needBrowser) {
         const ramps = (T.state().missions || {}).ramps;
         T.input.hold('up');
         let gauge = '';
-        for (let k = 0; k < 120; k++) { T.step(5); const o = (T.state().ui || {}).objective || ''; if (/▰|▱/.test(o)) gauge = o; const p = P.position(); if (Math.hypot(p.x - tg.x, p.z - tg.z) > 20 && k > 20) break; }
+        for (let k = 0; k < 120; k++) { T.step(5); const o = (T.state().ui || {}).objective || ''; const g = (document.querySelector('.tc-ch3g b') || {}).textContent || ''; if (/מתוך \d+/.test(g)) gauge = g; else if (/▰|▱/.test(o)) gauge = o; const p = P.position(); if (Math.hypot(p.x - tg.x, p.z - tg.z) > 20 && k > 20) break; }
         T.input.release('up');
         U.toast = orig;
-        const need = (/(\d+) קמ"ש/.exec(gauge.split('/').pop() || '') || [])[1];
+        const need = (/(\d+) קמ"ש/.exec(gauge.split('/').pop() || '') || [])[1]; // המד הגרפי: "82 מתוך 85 קמ"ש"; הישן: ▰▱ 82/85
         return { ramps, gauge, need: Number(need), slowMsg: toasts.find((t) => t.includes('מהר יותר')) || null, still: !!M.active() };
       });
       ok('ט: הרמפה של m14 מסומנת בזמן המשימה (לפני פתיחת הקפיצות)', r.ramps >= 1, String(r.ramps));
-      ok('ט: מד מהירות-יעד ליד הרמפה', /[▰▱]+ \d+\/\d+ קמ"ש/.test(r.gauge), r.gauge);
+      ok('ט: מד מהירות-יעד ליד הרמפה', /([▰▱]+ \d+\/|\d+ מתוך )\d+ קמ"ש/.test(r.gauge), r.gauge);
       ok('ט: הדרישה לפי הרכב (מיניוואן — פחות מ-120)', r.need > 0 && r.need < 120, String(r.need));
       ok('ט: מעבר איטי ברמפה → "מהר יותר! צריך X קמ"ש", והשלב ממשיך', !!r.slowMsg && r.still, String(r.slowMsg));
       ok('ט: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
@@ -624,7 +643,8 @@ if (needBrowser) {
         T.step(20);
         C.save('ctltest');
         const out = [];
-        const getCar = () => { let a = M.active(); for (let g = 0; g < 5 && a && a.need; g++) { const p = P.position(); const vid = a.needVid || V.spawn('sport', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); } return a; };
+        // קודם יוצאים מהרכב הנוכחי ורק אז בוחרים רכב: רכב משימה רחוק (הקופה של m06 בטיילת) נבנה מחדש אחרי היציאה
+        const getCar = () => { let a = M.active(); for (let g = 0; g < 5 && a && a.need; g++) { if (P.vehicle()) { P.exit(); T.step(40); a = M.active(); if (!a || !a.need) break; } const p = P.position(); const vid = a.needVid || V.spawn('sport', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); } return a; };
         const trial = (name, start, until) => {
           if (M.active()) M.abort();
           start();
@@ -634,18 +654,18 @@ if (needBrowser) {
           out.push({ name, locked, ctl: P.controlEnabled(), active: M.active() ? M.active().id : null, conv: N.conversing() });
         };
         trial('ספירה במירוץ (m06)', () => {
-          M.start('m06', { force: true, from: 2 }); T.step(30); getCar();
+          M.start('m06', { force: true, from: 3 }); T.step(30); getCar();
           const a = M.active(); if (a && a.target) { V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: a.target.heading || 0 }); }
         }, () => (M.active() || {}).phase === 'count');
-        trial('התקנה במוסך (m08.s3)', () => {
+        trial('התקנה במוסך (m08.s4)', () => {
           const g = W.poi('garage_turbo'); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(g.x + 3, g.z + 3, 0); T.step(10);
-          M.start('m08', { force: true, from: 2 }); T.step(30); const a = getCar(); if (a && a.target && P.vehicle()) V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: 0 });
-          // ההתקנה אמיתית (MISSIONS_REAL): עוצרים במוסך, יוצאים, ניגשים למכסה המנוע ומחזיקים את מקש הפעולה — השליטה ננעלת בזמן העבודה
+          M.start('m08', { force: true, from: 3 }); T.step(30); const a = getCar(); if (a && a.target && P.vehicle()) V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: 0 });
+          // ההרכבה ביד (garage_build): עוצרים במוסך, יוסף יוצא, שבתאי ויוני פותחים מכסה, ומחזיקים את מקש הפעולה להנמכת המנוע — השליטה ננעלת בזמן ההחזקה
           for (let k = 0; k < 60; k++) {
             T.step(10);
             const b = M.active(); if (!b) break;
             if (b.need === 'foot') { P.exit(); T.step(40); continue; }
-            if (b.phase === 'work') { M.trigger('interact'); break; }
+            if (b.phase === 'work') { T.step(130); M.trigger('interact'); break; } // אחרי פתיחת המכסה (1.5 שנ׳) — כדי לבדוק את הנעילה של ההחזקה עצמה
             if (b.target) { if (P.vehicle()) V.teleport(P.vehicle(), { x: b.target.x, z: b.target.z, heading: 0 }); else P.teleport(b.target.x, b.target.z, 0); T.step(5); }
           }
         }, () => (M.active() || {}).phase === 'work');

@@ -328,9 +328,11 @@ export function createRescue({ exitNow }) {
     return true;
   }
   let lockMark = 0;
+  const KIT_TYPES = new Set(['take', 'put', 'give', 'cable', 'fit', 'open', 'search', 'peek', 'hide']); // actions/kit.js: נעולים בזמן התנועה (עד התקרה LOCK_MAX)
   // שליטה נעולה בלי סיבה → משחררים. סיבות לגיטימיות: שיחה פנים אל פנים, בתוך הבית, סרט/מסך הפתיחה, הפינוי,
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
+    try { if (A('player').puppetOn && A('player').puppetOn()) return 'puppet'; } catch { /* */ } // יוסף מוצג כבובה (פנים מבנה, צלילה, עבודה על סיפון)
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
     // בתוך עסק, הקניון, הטרמינל, מגדל הרקיע או המוסך: השליטה של ההולך בפנים, השחקן שבחוץ נעול בכוונה (קודם הוא שוחרר אחרי 6 ש' והלך ברחוב)
@@ -347,7 +349,7 @@ export function createRescue({ exitNow }) {
       // בדיקה / התקנה (actions/real.js) ובמה של משימה (actions/ch56_kit.js) נועלות בכוונה. locked — מונה שעולה בכל שורה
       // ונעילה: כל עוד הוא מתקדם, התקרה של LOCK_MAX נספרת מההתקדמות האחרונה; נתקע — משחררים כרגיל
       if (m && m.locked) { if (m.locked !== lockMark) { lockMark = m.locked; lockAll = 0; } return 'stage'; }
-      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette' || m.type === 'called_back' || m.type === 'binoculars' || m.type === 'forgot' || m.type === 'arrive')) return 'mission';
+      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette' || m.type === 'called_back' || m.type === 'binoculars' || m.type === 'forgot' || m.type === 'arrive' || KIT_TYPES.has(m.type))) return 'mission';
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
@@ -358,7 +360,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
-    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'rooms' && lockAll >= LOCK_MAX) {
+    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && why !== 'rooms' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
       return releaseLock('max');

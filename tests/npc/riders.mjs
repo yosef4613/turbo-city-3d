@@ -318,9 +318,15 @@ try {
       if (!M.active() || M.active().stepId !== RIDE) break;
     }
     out.next = M.active() ? M.active().stepId : 'done';
+    // m05.s8 "forgot": הוא כבר לא ברכב, ורץ אל הטרמינל (מתרחק מהרכב) בלי לשים לב למזוודה
+    const at = () => { const g = N.get(rid); return g ? { x: g.x, z: g.z, ride: g.ride || null, state: g.state } : null; };
+    T.step(30); const p0 = at(); T.step(240); const p1 = at();
+    const car = V.get(vid);
+    out.after = p0 && p1 ? { ride: p1.ride, state: p1.state, moved: Math.round(R.d(p0, p1) * 10) / 10, from: Math.round(R.d(p0, car) * 10) / 10, to: Math.round(R.d(p1, car) * 10) / 10, obj: M.active() && M.active().objective } : null;
     return out;
   }, [s1.vid, s1.rider, RIDE]);
   ok('בנסיעה הנוסע ברכב; ביעד יוצא, והצעד נגמר', s2.stillIn && s2.phases.includes('exit') && s2.next !== RIDE, s2.phases.join('→') + ' → ' + s2.next);
+  ok('m05.s8: הנוסע לא ברכב, רץ אל הטרמינל, והמטרה — המזוודה', !!s2.after && !s2.after.ride && s2.after.moved > 3 && s2.after.to > s2.after.from && /המזוודה/.test(s2.after.obj || ''), JSON.stringify(s2.after));
 
   // ---------- ה) אמבולנס ----------
   console.log('— ה) אמבולנס: הפצוע בתוך האמבולנס');

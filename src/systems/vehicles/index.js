@@ -274,6 +274,8 @@ export default function create() {
   const E = {
     get ground() { return ground; },
     get t() { return simT; },
+    sea: 0, // בלימה נוספת של הים הגבוה (setWave) — בלי תלות בגל המצויר
+    swell: null, // (x, z) → גובה גל־העל (render.waveAt), או null כשאין גל — נקבע פעם אחת בצעד (update)
     emit: (type, p) => ctx.emit(type, p),
     hit(v, kind, otherVid, dv, x, z, dir) {
       if (v.sleep) wake(v);
@@ -497,6 +499,13 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // r4-ch34 (m20): push(vid, dvx, dvz) — תוספת מהירות קטנה (זרם בים, רוח). עד 1 מ"ש בקריאה
+    push(id, dvx, dvz) {
+      const v = list.get(id), c = (q) => Math.max(-1, Math.min(1, Number(q) || 0));
+      if (!v || v.sleep) return false;
+      v.vel.x += c(dvx); v.vel.z += c(dvz);
+      return true;
+    },
     // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
     _testPose(id, o = {}) {
       if (!ctx.test) return false;
@@ -692,6 +701,9 @@ export default function create() {
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
     perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).
+    // sea — כמה הים בולם סירות: 0 רגיל · 0.6 ים גבוה (~30 קמ"ש) · 2.5 גל שנשבר על הסירה. משימה שמשנה — מחזירה ל-0
+    setWave(fn, sea) { waveX = typeof fn === 'function' ? fn : null; E.sea = Number(sea) > 0 ? Number(sea) : 0; },
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
     // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
@@ -821,12 +833,16 @@ export default function create() {
   const _gHead = new Int32Array(G_N * G_N), _gTail = new Int32Array(G_N * G_N), _gStamp = new Int32Array(G_N * G_N).fill(-1);
   let _gNext = new Int32Array(256);
   const _gV = [];
+  // גל־העל של הסערה לסירות: מה ש-render מצייר (waveAt לפי clock.t), ועוד גל של משימה (setWave — "גל ענק" של m23)
+  let waveR = null, waveT = 0, waveX = null;
+  const swellFn = (x, z) => (waveR ? Number(waveR.waveAt(x, z, waveT)) || 0 : 0) + (waveX ? Number(waveX(x, z, waveT)) || 0 : 0);
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
     stepNo++;
-    { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode; }
+    { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;
+      waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.swell = waveR || waveX ? swellFn : null; }
     chooseTiers();
     // 1) צעד לכל רכב פעיל
     const halfR2 = LOW.halfR * LOW.halfR;

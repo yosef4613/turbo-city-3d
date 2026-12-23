@@ -47,7 +47,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
     const step = clamp(dh, -rate * dt, rate * dt);
     f.heading = wrapAngle(f.heading + step);
     f.turn = step / dt;
-    targetSpeed = mag * (run ? FOOT.run : FOOT.walk);
+    targetSpeed = mag * (run ? FOOT.run : FOOT.walk) * (f.pace > 0 ? f.pace : 1); // pace — הליכה איטית במים, בבוץ (player.setPace)
     // פנייה חדה: מאטים כדי לא לעשות קשת רחבה
     targetSpeed *= Math.abs(dh) > 2.3 ? 0.2 : 1 - 0.45 * (Math.abs(dh) / Math.PI);
   } else f.turn = 0;

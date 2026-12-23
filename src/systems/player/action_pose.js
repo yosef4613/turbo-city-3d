@@ -12,7 +12,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take',
   // ערכת הפעולות (missions/actions/kit.js). 'talk' — body.js (ידיים מדברות)
-  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'talk'];
+  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.94, z: -0.34 },
@@ -136,6 +136,17 @@ export function actionPose(p, kind, k, t, box) {
       aimHand(p, KL, e, 0.45, -0.42, -0.8, 0.85, 0.1, 0.2); fingers(p, KL, e, 0.3, 0.1, 0);
       p.sy -= 0.12 * e; p.hdy -= 0.12 * e; p.hdp += 0.18 * e; p.gzp -= 0.08 * e; p.hp += 0.05 * e;
       break;
+    // ---- r4-ch34 (m20): שחייה מתחת למים — הגוף אופקי, חזה ורגליים בפעימה; k — משקל, t — זמן
+    case 'swim': {
+      const c = t * 3.1, g = (Math.sin(c) + 1) / 2, sweep = Math.max(0, Math.sin(c + 0.9)), kick = Math.sin(t * 7.5) * 0.13;
+      p.hx = lerp(p.hx, 0, k); p.hy = lerp(p.hy, 0.95, k); p.hz = lerp(p.hz, 0, k); p.hr = lerp(p.hr, 0.05 * Math.sin(c), k); p.hyaw = lerp(p.hyaw, 0, k);
+      p.hp = lerp(p.hp, 1.32 + 0.05 * Math.sin(c), k); p.sp = lerp(p.sp, 0.04, k); p.cp = lerp(p.cp, -0.06, k); p.np = lerp(p.np, -0.3, k); p.hdp = lerp(p.hdp, -0.62, k); p.hdy = lerp(p.hdy, 0, k); p.sy = lerp(p.sy, 0, k); p.cy = lerp(p.cy, 0, k);
+      p.lx = lerp(p.lx, -0.1, k); p.rx = lerp(p.rx, 0.1, k); p.lz = lerp(p.lz, 0.8, k); p.rz = lerp(p.rz, 0.8, k); p.ly = lerp(p.ly, 0.78 + kick, k); p.ry = lerp(p.ry, 0.78 - kick, k);
+      p.lp = lerp(p.lp, -1.25 - kick, k); p.rp = lerp(p.rp, -1.25 + kick, k); p.kneeL = lerp(p.kneeL, 0, k); p.kneeR = lerp(p.kneeR, 0, k); p.lyaw = lerp(p.lyaw, 0, k); p.ryaw = lerp(p.ryaw, 0, k);
+      const x = 0.13 + 0.42 * sweep, y = 0.98 - 0.22 * sweep, z = -1.08 + 0.5 * (1 - g);
+      hand(p, KL, 1, -x, y, z, k); hand(p, KR, 1, x, y, z, k); p.elbL = lerp(p.elbL, -0.5, k); p.elbR = lerp(p.elbR, 0.5, k);
+      break;
+    }
     case 'phone': phonePose(p, e, t); break;
     case 'connect': gesturePose(p, 'connect', e, t); break;
     case 'take': gesturePose(p, 'take', e, 0.4); break; // מושיט שתי ידיים לקבל — כל עוד הפעולה נמשכת

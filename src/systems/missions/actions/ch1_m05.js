@@ -7,6 +7,7 @@ import { addFx, removeFx, sceneGroup, box, cyl, mat, groundY } from '../jobs/fx.
 import { registerProps, makeProp } from './props.js';
 import { npcOf, player, carPoint, specOf, D, clamp, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
+import { roomsOf, inside } from './ch1_rooms.js';
 
 registerProps({
   suitcase: () => {
@@ -73,13 +74,18 @@ const forgot = {
   toHim(st, E) {
     st.held = sceneGroup(E, 'story-suitcase'); st.p.group.removeFromParent(); st.held.add(st.p.group);
     st.p.group.position.set(0, 0, 0);
-    st.hfx = addFx({ frame() { const N = npcOf(E), g = N && N.get(st.who); if (!g) return; const h = g.heading; st.held.position.set(g.x + Math.cos(h) * 0.32, g.y + 0.32, g.z + Math.sin(h) * 0.32); st.held.rotation.y = -h; } });
+    st.hfx = addFx({ frame() { const N = npcOf(E), g = N && N.get(st.who); if (!g) return; const h = g.heading; st.held.position.set(g.x + Math.cos(h) * 0.32, groundY(E, g.x, g.z) + 0.32, g.z + Math.sin(h) * 0.32); st.held.rotation.y = -h; } });
   },
   spot(st, E) { if (st.ph === 'trunk') return st.vid ? carPoint(E, st.vid, 0, -(specOf(E, st.vid).len || 4.8) / 2 - 0.8) : null; return st.ph === 'run' ? st.g : null; },
   interact(M, s, st, E) {
     if (!st.near) return false;
     if (st.ph === 'trunk') { st.p.group.removeFromParent(); st.p.group.rotation.set(0, 0, 0); player(E).setAction('carrySmall', { prop: st.p.group, dy: -0.62, ry: Math.PI / 2 }); E.play('pickup'); st.ph = st.phase = 'run'; st.near = false; M.dirty = true; return true; }
-    if (st.ph === 'run') { const p = E.pos(); player(E).teleport(p.x, p.z, headingOf(st.g.x - p.x, st.g.z - p.z)); player(E).setAction('give', { prop: st.p.group, dy: -0.4 }); st.ph = st.phase = 'give'; st.t = 0; M.dirty = true; return true; }
+    if (st.ph === 'run') {
+      // עומדים זה מול זה, במרחק הושטת יד (גם אם רצנו ממש לתוכו)
+      const p = E.pos(), d = D(p, st.g), a = d > 0.25 ? headingOf(p.x - st.g.x, p.z - st.g.z) : headingOf(st.g.x - st.end.x, st.g.z - st.end.z);
+      const q = d < 1.05 ? { x: st.g.x + fwdX(a) * 1.15, z: st.g.z + fwdZ(a) * 1.15 } : p, P = player(E), h = headingOf(st.g.x - q.x, st.g.z - q.z);
+      if (!(P.guide && P.guide({ x: q.x, z: q.z, heading: h }))) P.teleport(q.x, q.z, h);
+      player(E).setAction('give', { prop: st.p.group, dy: -0.4 }); st.ph = st.phase = 'give'; st.t = 0; M.dirty = true; return true; }
     return false;
   },
   target(M, s, st, E) { const p = forgot.spot(st, E); return p && !st.near ? { x: p.x, z: p.z, radius: 1.5, label: st.ph === 'trunk' ? 'המזוודה' : 'הנוסע' } : null; },
@@ -100,13 +106,20 @@ const vignette = {
     const P = player(E), V = E.api('vehicles'), a = s.at;
     st.t = 0; st.i = -1;
     P.setControlEnabled(false); cine(true);
-    E.api('ui').fade(true, 260);
+    E.api('ui').fade(true, 0); // חיתוך: כולם זזים מאחורי השחור
     const vid = E.pos().vid;
     if (vid) { P.exit(true); if (s.car) V.teleport(vid, s.car); }
     if (s.time) E.setTimeOfDay(s.time);
     P.teleport(a.x, a.z, a.heading || 0);
     const at = (r, f) => ({ x: a.x + Math.cos(a.heading) * r + fwdX(a.heading) * f, z: a.z + Math.sin(a.heading) * r + fwdZ(a.heading) * f });
     st.at = at;
+    // הגרר ממשימה 4 (וכל רכב חונה אחר) לא מסתיר את המוסך: זז אחורה, מעבר לרכב של יוסף
+    const eye = (s.cams || []).slice(0, 1).flatMap((c) => [at(c.from[0], c.from[1]), at(c.to[0], c.to[1])]).concat([a]);
+    let n = 0;
+    for (const v of V.list ? V.list() || [] : []) {
+      if (!v || v.id === vid || v.driver === 'ai' || !eye.some((q) => D(v, q) < 8)) continue;
+      n++; V.teleport(v.id, s.car ? { x: s.car.x - fwdX(s.car.heading) * 12 * n, z: s.car.z - fwdZ(s.car.heading) * 12 * n, heading: s.car.heading } : { x: a.x - fwdX(a.heading) * 20 * n, z: a.z - fwdZ(a.heading) * 20 * n, heading: v.heading });
+    }
     for (const c of s.cast || []) {
       const p = at(c.right, c.fwd), l = c.look ? at(c.look[0], c.look[1]) : { x: a.x, z: a.z }, N = npcOf(E);
       if (N && N.get(c.char)) N.despawn(c.char);
@@ -145,7 +158,7 @@ function studio(E) {
   return N.get('mordechai');
 }
 // הניידת חזרה לתחנה: מאחורי הגב של המצלמה הטנדר של זאב מחליף אותה ליד המדרכה (יוני הביא אותו)
-function bringPickup(M, E) {
+export function bringPickup(M, E) {
   const V = E.api('vehicles'), van = M.vehicles.radio_van, v = van && V.get(van);
   if (M.vehicles.pickup_old && V.get(M.vehicles.pickup_old)) { M.vehicles._wait = M.vehicles.pickup_old; return; }
   const pose = v ? { x: v.x, z: v.z, heading: v.heading } : null;
@@ -155,15 +168,20 @@ function bringPickup(M, E) {
   if (vid) { M.vehicles._wait = vid; M.touched.add(vid); }
 }
 
+// האולפן האמיתי פתוח (ch1_studio.js) — בלי העמדה שבחוץ
+const indoors = (M, E) => !M.noRooms && !!roomsOf(E, 'radio');
+
 export const HANDLERS = { forgot, vignette };
 export const HOOKS = {
-  // מרדכי משדר מהעמדה שלו מול הרחוב, ונורת "בשידור" דולקת. (הפנים של התחנה — מכונה 63, כשיהיה מוכן)
-  'm05.s1': { enter(M, s, st, E) { studio(E); } },
+  // מרדכי משדר מהעמדה שלו מול הרחוב, ונורת "בשידור" דולקת. (רק כשאין פנים לתחנה; אחרת — ch1_studio.js)
+  'm05.s1': { enter(M, s, st, E) { if (!indoors(M, E)) studio(E); } },
+  'm05.s4': { enter(M, s, st, E) { st.mk = E.place('mall', 'road'); }, target: (M, s, st) => (st.mk ? { x: st.mk.x, z: st.mk.z, radius: 15, label: 'הקניון' } : null) }, // מדברים בדרך, לא בעמידה
   'm05.s2': {
-    enter(M, s, st, E) { const g = studio(E); if (g) { st.tg = { x: g.x + fwdX(g.heading) * 2.7, z: g.z + fwdZ(g.heading) * 2.7 }; } },
+    enter(M, s, st, E) { if (indoors(M, E)) return; const g = studio(E); if (g) { st.tg = { x: g.x + fwdX(g.heading) * 2.7, z: g.z + fwdZ(g.heading) * 2.7 }; } },
   },
   'm05.s3': {
     enter(M, s, st, E) {
+      if (indoors(M, E)) return;
       const N = npcOf(E), g = studio(E), p = E.pos();
       if (!g) return;
       N.lookAt('mordechai', p.x, null, p.z); st.g = g;
@@ -183,7 +201,7 @@ export const HOOKS = {
       const on = !!(cur && cur.char === 'mordechai'); if (on !== st.on && N) { st.on = on; N.talk('mordechai', on); }
       return null;
     },
-    exit(M, s, st, E) { if (!st.swap) bringPickup(M, E); const N = npcOf(E); if (N && N.get('mordechai')) N.talk('mordechai', false); player(E).cameraCut(null); player(E).setControlEnabled(true); },
+    exit(M, s, st, E) { if (!st.swap) bringPickup(M, E); const N = npcOf(E); if (N && N.get('mordechai')) N.talk('mordechai', false); if (inside(E, 'radio')) return; player(E).cameraCut(null); player(E).setControlEnabled(true); },
   },
   // הנוסע לכיכר: המזוודה עולה איתו לארגז (רואים אותה כל הדרך)
   '*': { tick(M, s, st, E) { const v = E.pos().vid; if (v) M.lastCar = v; return null; } },

@@ -354,9 +354,11 @@ export default function create() {
   function gridCells(minX, maxX, minZ, maxZ, fn) {
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) fn(i * 1000 + j);
   }
+  let solidN = 0;
+  const gPut = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
+  const gDrop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
   function rockslideEnv(env) {
-    const put = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
-    const drop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
+    const put = gPut, drop = gDrop;
     const segBox = (g) => [Math.min(g.ax, g.bx) - g.w - 2, Math.max(g.ax, g.bx) + g.w + 2, Math.min(g.az, g.bz) - g.w - 2, Math.max(g.az, g.bz) + g.w + 2];
     return {
       root,
@@ -520,6 +522,19 @@ export default function create() {
       let L = 0;
       for (let i = 1; i < (path || []).length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return L;
+    },
+    // קופסת התנגשות זמנית של משימה (ארגזים בסמטה, מכולה שהמנוף הוריד): לרכבים ולהולך רגל. addSolid({minX,maxX,minZ,maxZ,y0,y1}) → הקופסה; removeSolid(box)
+    addSolid(b) {
+      if (fb || !b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite)) return null;
+      const box = { kind: 'mission', rail: true, ...b };
+      if (box.id == null) box.id = 'solid-' + ++solidN; // הפיזיקה של הרכבים שומרת קופסאות לפי id — לכל קופסה מזהה משלה
+      if (box.h == null) box.h = (box.y1 ?? 2) - (box.y0 ?? 0);
+      gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gPut(boxGrid, k, box); gPut(railGrid, k, box); });
+      return box;
+    },
+    removeSolid(box) {
+      if (fb || !box) return;
+      gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gDrop(boxGrid, k, box); gDrop(railGrid, k, box); });
     },
     // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה).
     // המערך שחוזר משותף ותקף עד הקריאה הבאה (כל הצרכנים עוברים עליו מיד) — בלי הקצאה לכל רכב בכל צעד

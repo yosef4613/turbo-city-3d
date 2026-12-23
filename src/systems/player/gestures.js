@@ -5,7 +5,7 @@ import { fidgetPose } from './motion.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const GESTURES = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'take', 'lift', 'work', 'connect'];
+export const GESTURES = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'take', 'hold', 'lift', 'work', 'connect'];
 export const isGesture = (k) => GESTURES.indexOf(k) >= 0;
 // מחוות שזזות עם כל הגוף — הראש והידיים תפוסים (המבט חלש יותר)
 export const LOOKS_DOWN = { watch: 1, lift: 1, work: 1, connect: 1, count: 1 };
@@ -79,6 +79,9 @@ export function gesturePose(p, kind, e, u, belly = 0) {
       p.sp += 0.1 * (1 - g) * e; p.hdp += 0.1 * e; p.gzp -= 0.08 * e;
       break;
     }
+    case 'hold': // מחזיק ארגז מול הבטן, כפות למעלה (missions/actions/real.js שם אותו שם)
+      for (let i = 0; i < 2; i++) { const K = i ? KR : KL, s = K.sx; putHand(p, K, e, s * 0.13, hy + 0.0, -0.34 + bz, s * 0.12); aimHand(p, K, e, -s * 0.12, 0.05, -1, -s * 0.1, 0.99, 0.05); fingers(p, K, e, 0.3, 0.35, 0); }
+      break;
     case 'lift': { // מתכופף, אוחז בשתי ידיים, ומרים אל הבטן
       const dn = smooth(0, 0.55, u) * (1 - smooth(0.85, 1.75, u)) * st, y = hy + 0.05 - 0.02 * dn;
       p.hy -= 0.3 * dn * e; p.hp += 0.62 * dn * e; p.sp += 0.24 * dn * e; p.cp += (0.08 * dn - 0.05 * (1 - dn)) * e; p.hz += 0.12 * dn * e; p.hdp -= 0.18 * dn * e;

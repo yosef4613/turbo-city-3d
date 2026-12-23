@@ -448,8 +448,8 @@ export function createLight({ ctx, sw, mats }) {
       p.foot = call('player', 'mode') !== 'drive';
       if (S.up) D.up.step(dt, p); else D.down.step(dt, p);
     },
-    frame(night, t, cp) {
-      S.on = night > 0.02; S.angle = (t * SPIN) % (Math.PI * 2);
+    frame(night, t, cp, lit = true) { // lit — רק אחרי שהמגדלור הישן נדלק בסוף הסיפור
+      S.on = lit && night > 0.02; S.angle = (t * SPIN) % (Math.PI * 2);
       const dx = cp.x - cx, dy = cp.y - R.lamp, dz = cp.z - cz, d = Math.hypot(dx, dy, dz) || 1;
       mesh.visible = S.on && d < 4200 && !(cp.x > 1010 && cp.y < 30 && d > 700); // בתוך העיר בגובה הרחוב הבניינים מסתירים (כמו הצללית ב-index.js)
       if (mesh.visible) {

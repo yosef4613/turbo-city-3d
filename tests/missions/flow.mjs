@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // המעברים בין המשימות והרמזים (flow.js, goals.js) — ?test&flow, בדפדפן אמיתי, בצעדי סימולציה.
-//  א) m02 משורשרת ל-m01 · g2: שבתאי עומד ומחכה במוסך, עוצרים — והמשימה מתחילה לבד, בלי G ובלי מסך שחור
-//  ב) m11 (שיחה): מצלצל כשפנוי, לא עונים → "לא נענתה" בלי עונש, מצלצל שוב, G עונה · לא מצלצל עם כוכבי משטרה
+//  א) m02 משורשרת ל-m01 · m13 מחכה במרינה: עוצרים שם — והיא מתחילה לבד, בלי G ובלי מסך שחור
+//  ב) m14 (שיחה): מצלצל כשפנוי, לא עונים → "לא נענתה" בלי עונש, מצלצל שוב, G עונה · לא מצלצל עם כוכבי משטרה
 //  ג) השעה מתחלפת בהדרגה ולא במסך שחור · ד) outro לפני הסיום · ה) רמז אחרי דקה בלי התקדמות, ולא כשמתקדמים
 //  ו) "צא מהרכב" — הסמן נשאר
 // שימוש: node tests/missions/flow.mjs [--no-build] [--part=1|2]  (1: א+ב, 2: ג–ו; אפשר במקביל)
@@ -50,25 +50,23 @@ const a0 = await ev(() => {
   return { t, quiet: !!(done && done.p.quiet) };
 });
 ok('א0. משימה משורשרת מתחילה לבד ובלי שלט באמצע', a0.t >= 0 && a0.quiet, JSON.stringify(a0));
-// א: g2 — שבתאי מחכה במוסך (start.at בלי bridge)
+// א: m13 — המשימה מחכה במרינה (start.at בלי bridge): מגיעים, עוצרים, והיא מתחילה לבד
 const a = await ev(() => {
-  const T = window.__TC3D, f = window.__f, W = T.api('world');
+  const T = window.__TC3D, f = window.__f;
   if (f.M.active()) f.M.abort();
-  for (let i = 1; i <= 10; i++) f.finish('m' + String(i).padStart(2, '0'));
-  f.M._comms.reset(); // דילגנו על עשר משימות — בלי 30 השורות שנשארו בתור הדיבור
-  const g = W.poi('garage_turbo');
+  for (const id of ['m01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'g2', 'h1', 'm11', 'm12']) f.finish(id);
+  f.M._comms.reset(); // דילגנו על משימות — בלי עשרות השורות שנשארו בתור הדיבור
   if (f.P.vehicle()) { f.P.exit(true); T.step(30); }
-  f.P.teleport(g.x + 75, g.z + 75, 0);
-  let av = null; const ready = f.until(() => !!(av = f.M.available().find((x) => x.id === 'g2')), 40); T.step(60);
-  if (!av) return { st: f.flow(), wait: -1, ready, next: f.M.storyNext() };
-  const st = f.flow(), seen0 = T.api('npc').get('shabtai');
+  let av = null; const ready = f.until(() => !!(av = f.M.available().find((x) => x.id === 'm13')), 40); T.step(60);
+  if (!av) return { st: f.flow(), wait: -1, ready, next: f.M.storyNext(), act: f.M.active() && f.M.active().id };
+  const st = f.flow(), line = f.line(), far = f.until(() => (f.M.active() || {}).id === 'm13', 12);
   f.P.teleport(av.x + 3, av.z, 0);
   const n0 = f.fades.length;
-  const wait = f.until(() => (f.M.active() || {}).id === 'g2', 40);
-  return { st, zeev: !!seen0, wait, fades: f.fades.length - n0, line: f.line() };
+  const wait = f.until(() => (f.M.active() || {}).id === 'm13', 40);
+  return { st, far, wait, fades: f.fades.length - n0, line };
 });
-ok('א. שבתאי כבר עומד ומחכה כשמתקרבים', a.zeev, JSON.stringify(a));
-ok('א. g2 מתחילה לבד כשעומדים אצלו', a.wait >= 0, a.wait + ' שנ׳');
+ok('א. מחכה במקום, ולא מתחילה מרחוק', a.st && a.st.kind === 'wait' && a.far < 0 && /מרינה/.test(a.line), JSON.stringify(a));
+ok('א. m13 מתחילה לבד כשעומדים במקום', a.wait >= 0, a.wait + ' שנ׳');
 ok('א. בלי מסך שחור', a.fades === 0, a.fades + ' השחרות');
 
 // ב
@@ -79,13 +77,13 @@ const b = await ev(() => {
   POL.setEnabled(true); // במשימות ההדרכה (m01–m03) המשטרה כבויה — מדליקים לבדיקה
   POL.setWanted(1, 'test');
   // הכוכבים יורדים לבד כשמתחמקים — מחזיקים אותם, אחרת הצלצול שאחרי הרוגע נספר כטעות
-  out.noRingPolice = f.until(() => { if (!POL.wanted()) POL.setWanted(1, 'test'); return f.count('story:ring', (p) => p.on && p.id === 'm11'); }, 30) < 0;
+  out.noRingPolice = f.until(() => { if (!POL.wanted()) POL.setWanted(1, 'test'); return f.count('story:ring', (p) => p.on && p.id === 'm14'); }, 30) < 0;
   POL.clear('test');
-  out.ring = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm11') > 0, 120);
+  out.ring = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm14') > 0, 120);
   T.step(5); out.line = f.line();
   out.missed = f.until(() => f.flow() && f.flow().phase === 'missed', 40);
   T.step(5); out.lineMissed = f.line(); out.active = f.M.active();
-  out.again = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm11') > 1, 200);
+  out.again = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm14') > 1, 200);
   T.input.tap('mission'); T.step(3);
   out.answered = (f.M.active() || {}).id;
   return out;
@@ -94,7 +92,7 @@ ok('ב. לא מצלצל כשהמשטרה רודפת', b.noRingPolice);
 ok('ב. מצלצל כשהשחקן פנוי', b.ring >= 0, `${b.ring} שנ׳ · "${b.line}"`);
 ok('ב. לא ענו — "לא נענתה", ושום משימה לא התחילה', b.missed >= 0 && !b.active, `"${b.lineMissed}"`);
 ok('ב. מצלצל שוב', b.again >= 0, b.again + ' שנ׳');
-ok('ב. G עונה', b.answered === 'm11', String(b.answered));
+ok('ב. G עונה', b.answered === 'm14', String(b.answered));
 
 }
 if (PART !== '1') {
@@ -119,6 +117,22 @@ const h2 = await ev(() => {
 });
 ok('ה. אין רמז כשמתקדמים', h2.hints === 0 && h2.n >= 5, JSON.stringify(h2));
 
+// ח: שגיאה בקוד של שלב לא מפילה את המשימות — מתחיל מחדש, ובפעם השנייה ממשיכים לשלב הבא
+const nErr = errors.length;
+const br = await ev(() => {
+  const T = window.__TC3D, f = window.__f, out = {};
+  if (f.M.active()) f.M.abort();
+  f.M.start('m07', { force: true, from: 0, cut: true }); f.until(() => f.M.active() && !f.M.active().intro, 60);
+  out.i0 = f.M.active().index;
+  f.M._break(3); T.step(6); out.st1 = T.statuses().missions; out.i1 = (f.M.active() || {}).index; out.ctl = f.P.controlEnabled();
+  f.M._break(3); T.step(6); out.st2 = T.statuses().missions; out.i2 = (f.M.active() || {}).index;
+  out.log = T.state().missions.guard.repairs.slice(-2).map((r) => r.kind);
+  return out;
+});
+errors.splice(nErr); // השגיאות כאן בכוונה
+ok('ח. שגיאה בשלב: המשימות חיות, והשלב התחיל מחדש', br.st1 === 'ok' && br.i1 === br.i0 && br.ctl, JSON.stringify(br));
+ok('ח. שגיאה שחוזרת: ממשיכים לשלב הבא, ונרשם', br.st2 === 'ok' && br.i2 === br.i0 + 1 && br.log.join() === 'kit-error-restart,kit-error-skip', JSON.stringify(br.log));
+
 // ג
 const c = await ev(() => {
   const T = window.__TC3D, f = window.__f;
@@ -129,7 +143,7 @@ const c = await ev(() => {
   let jump = 0; for (let i = 1; i < tods.length; i++) jump = Math.max(jump, tods[i] - tods[i - 1]);
   return { end: tods[tods.length - 1], jump, fades: f.fades.length - n0 };
 });
-ok('ג. השעה מתחלפת בהדרגה לערב, בלי השחרה', c.end > 18 && c.end < 19 && c.jump < 1.5 && c.fades === 0, JSON.stringify(c));
+ok('ג. השעה מתחלפת בהדרגה ללילה (m16), בלי השחרה', c.end > 21 && c.end < 22 && c.jump < 1.5 && c.fades === 0, JSON.stringify(c));
 
 // ד
 const d = await ev(() => {

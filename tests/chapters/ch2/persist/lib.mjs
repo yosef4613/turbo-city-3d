@@ -259,6 +259,18 @@ export function makeHelpers(page, errors) {
   return G;
 }
 
+const BOLT_STEPS = [172, 141, 117]; // צעדים עד 40 נ״מ בכל בורג (ch2_m08.js ‏BOLTS)
+async function pressAction(G, obj) {
+  const { page, step } = G;
+  const hold = /החזק/.test(obj), bolt = /שחרר על/.test(obj);
+  await page.keyboard.down('KeyF');
+  if (bolt) { await step(BOLT_STEPS[Math.min(G.bolts || 0, 2)]); G.bolts = (G.bolts || 0) + 1; }
+  else if (hold) for (let k = 0; k < 40; k++) { await step(15); const a = (await G.st()).a; if (!a || !(a.objective || '').startsWith('F — ') && !/%/.test(a.objective || '')) break; }
+  else await step(2);
+  await page.keyboard.up('KeyF');
+  await step(bolt ? 60 : 30);
+}
+
 // ---------- משימה אחת כמו שחקן (מ-chapters.mjs, עם hooks לנקודות שמירה) ----------
 // o.hook(s, G) — נקרא בכל שינוי מצב (שלב/שלב-משנה); מחזיר 'abort' כדי לעצור. o.retry — מספר "נסה שוב" מותרים.
 export async function playMission(G, id, o = {}) {
@@ -326,6 +338,8 @@ export async function runActive(G, id, o = {}) {
     if (same > (['chase', 'follow', 'race'].includes(s.a.type) ? 400 : 40)) { G.notes.push(`${id}: תקוע ב-${k}`); break; }
     const a = s.a;
     if (a.intro || a.type === 'talk') { await G.waitChange(60 * 90); continue; }
+    // כמו שחקן: "F — …" (לחיצה / החזקה עד שההנחיה מתחלפת; מפתח המומנט — משחררים על 40)
+    if (/^F — /.test(a.objective || '')) { await pressAction(G, a.objective); continue; }
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
       const vid = a.needVid || (a.target && (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)));
       if (vid) { await G.enterVehicle(vid); continue; }
@@ -343,7 +357,7 @@ export async function runActive(G, id, o = {}) {
     if (/^G — /.test(a.objective || '')) { await tap('mission'); await step(60); continue; }
     if (a.target) {
       const tg = a.target;
-      if ((tg.radius || 10) <= 5) {
+      if (tg.radius === 4) { // "קח את הרכב" (מטרות ברגל קטנות אחרות — תריס, וו, כיסא — אינן רכב)
         const tv = await ev((t) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.nearest(t.x, t.z, 5); return id && id !== P.vehicle() ? id : null; }, tg);
         if (tv) { await G.enterVehicle(tv); continue; }
       }
@@ -357,7 +371,7 @@ export async function runActive(G, id, o = {}) {
       }
       const slow = a.type === 'deliver' || a.type === 'drive_to';
       const race = a.type === 'race' && a.phase === 'run';
-      const speed = a.type === 'race' ? (o.raceSpeed || 30) : a.type === 'deliver' && /נוחות/.test(a.objective || '') ? (o.deliverSpeed || 14) : 19;
+      const speed = a.type === 'race' ? (o.raceSpeed || 30) : a.type === 'rescue' ? (o.deliverSpeed || 14) : 19;
       const r = await G.driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed, race, boost: race && o.boost, N: o.N, adaptive: o.adaptive });
       if (o.verbose) log(`   נהיגה: ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${Math.round(r.ticks / 60)} שנ׳, שיא ${r.maxK} קמ"ש (${r.why}${r.unstuck ? ', חילוץ ×' + r.unstuck : ''})`);
       if (r.unstuck) G.notes.push(`${id}/${a.stepId}: הבוט נחלץ ${r.unstuck} פעמים`);

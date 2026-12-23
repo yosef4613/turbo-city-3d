@@ -1,10 +1,11 @@
-// משימה 9 — גדעון: ההצעה, ואז, כשיוסף כבר הולך לרכב, "אה, ועוד דבר קטן" — ודגם של המגדלור בארון הזכוכית שלו.
+// משימה 9 מבחוץ (בפנים — ch2_mega.js) — גדעון: ההצעה, ואז, כשיוסף כבר הולך לרכב, "אה, ועוד דבר קטן" — ודגם של המגדלור בארון הזכוכית שלו.
 //   { type: 'called_back', who, dist, lines } — הולכים אל הרכב; כשמתרחקים — הדמות קוראת אחריך, מתקרבת ומדברת.
 //   HOOK של הנסיעה חזרה: רכב אפור יוצא אחריך ממגה־מוטורס, ונעלם אחרי חצי דרך (רמז למשימה 13).
 import * as THREE from 'three';
 import { box, cyl, mat, groundY, sceneGroup } from '../jobs/fx.js';
-import { registerProps, makeProp } from './props.js';
+import { registerProps, makeProp, canvasTex, plane, text } from './props.js';
 import { npcOf, player, D, headingOf, fwdX, fwdZ } from './ch1_kit.js';
+import { roomsOf } from './ch1_rooms.js';
 import { createDriver } from '../driver.js';
 import { runLengths, progressOn } from '../roadnet.js';
 
@@ -15,7 +16,7 @@ registerProps({
     const st = box(0.62, 0.86, 0.62, wd); st.position.y = 0.43; g.add(st);
     const s = box(0.56, 0.03, 0.56, sea); s.position.y = 0.875; g.add(s);
     const r = cyl(0.2, 0.07, rk); r.position.y = 0.92; g.add(r); const r2 = cyl(0.13, 0.05, rk); r2.position.set(0.05, 0.97, 0.03); g.add(r2);
-    for (let i = 0; i < 5; i++) { const c = cyl(0.075 - i * 0.007, 0.085, i % 2 ? rd : wh); c.position.y = 1.03 + i * 0.085; g.add(c); }
+    for (let i = 0; i < 5; i++) { const c = cyl(0.075 - i * 0.007, 0.085, i === 4 ? rd : wh); c.position.y = 1.03 + i * 0.085; g.add(c); }
     const bal = cyl(0.07, 0.014, br); bal.position.y = 1.455; g.add(bal);
     const lamp = cyl(0.036, 0.07, dk); lamp.position.y = 1.5; g.add(lamp); const cap = cyl(0.045, 0.03, br); cap.position.y = 1.55; g.add(cap);
     for (const x of [-0.29, 0.29]) for (const z of [-0.29, 0.29]) { const p = box(0.014, 0.82, 0.014, br); p.position.set(x, 1.29, z); g.add(p); }
@@ -24,19 +25,87 @@ registerProps({
   },
 });
 
+// ---------- חלון הראווה: האולם של גדעון, מאחורי הגב שלו ----------
+// "תסתכל סביבך. שלושים מכונאים, מכוניות חדשות, שיש על הרצפה" — אולם שיש מואר, שורה של מכוניות ומכונאים בלבן.
+const SW = 13, SH = 4.6;
+function car(g, x, y, k, color, dir = 1) { // רכב ספורט מהצד, עם ברק ועם השתקפות בשיש
+  const body = (a) => {
+    g.globalAlpha = a; g.fillStyle = color; g.beginPath();
+    g.moveTo(-150, -22); g.quadraticCurveTo(-152, -52, -118, -58); g.lineTo(-74, -64); g.quadraticCurveTo(-34, -104, 22, -104); g.quadraticCurveTo(66, -102, 92, -66); g.quadraticCurveTo(140, -60, 150, -40); g.lineTo(152, -20); g.closePath(); g.fill();
+    g.fillStyle = '#10161c'; g.beginPath(); g.moveTo(-60, -66); g.quadraticCurveTo(-28, -96, 20, -96); g.quadraticCurveTo(54, -94, 76, -66); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-116, -54, 210, 4); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(-40, -70); g.lineTo(-10, -92); g.lineTo(4, -92); g.lineTo(-24, -70); g.fill();
+    g.fillStyle = '#fff3c8'; g.fillRect(136, -46, 13, 8); g.fillStyle = '#ff5a48'; g.fillRect(-150, -48, 9, 8);
+    for (const w of [-92, 92]) { g.fillStyle = '#0c0e10'; g.beginPath(); g.arc(w, -20, 25, 0, 7); g.fill(); g.fillStyle = '#c9ced3'; g.beginPath(); g.arc(w, -20, 15, 0, 7); g.fill(); g.fillStyle = '#5b6166'; g.beginPath(); g.arc(w, -20, 5, 0, 7); g.fill(); }
+  };
+  g.save(); g.translate(x, y); g.scale(k * dir, k); body(1); g.restore();
+  g.save(); g.translate(x, y + 8 * k); g.scale(k * dir, -k * 0.55); body(0.2); g.restore(); g.globalAlpha = 1;
+}
+function man(g, x, y, k) { // מכונאי בסרבל לבן
+  g.save(); g.translate(x, y); g.scale(k, k);
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(0, 2, 20, 4, 0, 0, 7); g.fill();
+  g.fillStyle = '#eef1f3'; g.fillRect(-11, -84, 22, 46); g.fillRect(-10, -40, 9, 40); g.fillRect(1, -40, 9, 40); g.fillRect(-18, -82, 7, 36); g.fillRect(11, -82, 7, 36);
+  g.fillStyle = '#C8312B'; g.fillRect(-11, -62, 22, 4); g.fillStyle = '#c79672'; g.beginPath(); g.arc(0, -95, 10, 0, 7); g.fill(); g.fillStyle = '#1d1a18'; g.beginPath(); g.arc(0, -98, 10, Math.PI, 0); g.fill();
+  g.restore();
+}
+function hallTex() {
+  return canvasTex(1024, 362, (g, w, h) => {
+    const Y = 176; // קו הקיר האחורי והרצפה
+    let q = g.createLinearGradient(0, 0, 0, Y); q.addColorStop(0, '#cfd6dc'); q.addColorStop(1, '#f7f8f8'); g.fillStyle = q; g.fillRect(0, 0, w, Y);
+    g.fillStyle = '#C8312B'; g.fillRect(0, 62, w, 46); g.fillStyle = '#fff'; g.fillRect(0, 112, w, 3); text(g, 'מגה־מוטורס', w / 2, 86, 34, '#ffffff', 900);
+    for (let i = 0; i < 9; i++) { g.fillStyle = '#ffffff'; g.beginPath(); const x = 60 + i * 113, t = (x - w / 2) * 0.34; g.moveTo(x - 32 - t * 0.2, 6); g.lineTo(x + 32 - t * 0.2, 6); g.lineTo(x + 20 - t, 34); g.lineTo(x - 20 - t, 34); g.fill(); }
+    q = g.createLinearGradient(0, Y, 0, h); q.addColorStop(0, '#e9e6df'); q.addColorStop(1, '#bfb9ad'); g.fillStyle = q; g.fillRect(0, Y, w, h - Y);
+    g.strokeStyle = 'rgba(120,112,100,.35)'; g.lineWidth = 1.5; // אריחי שיש
+    for (let i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(w / 2 + i * 46, Y); g.lineTo(w / 2 + i * 150, h); g.stroke(); }
+    for (const y of [Y + 14, Y + 36, Y + 70, Y + 122]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.strokeStyle = 'rgba(150,140,124,.4)'; for (let i = 0; i < 16; i++) { g.beginPath(); const x = (i * 197) % w, y = Y + 20 + ((i * 53) % 160); g.moveTo(x, y); g.bezierCurveTo(x + 40, y + 12, x + 70, y - 14, x + 130, y + 9); g.stroke(); }
+    for (let i = 0; i < 15; i++) man(g, 34 + i * 69, Y + 18, 0.62 + (i % 3) * 0.02);
+    for (const [x, c, d] of [[120, '#e2b53a', 1], [330, '#2b6fb8', -1], [700, '#b9c0c6', 1], [905, '#2f8f5b', -1]]) car(g, x, Y + 56, 0.56, c, d);
+    for (const [x, c, d] of [[210, '#c3241d', 1], [512, '#15171a', 1], [816, '#f2f3f4', -1]]) { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x, h - 34, 168, 15, 0, 0, 7); g.fill(); car(g, x, h - 38, 0.98, c, d); }
+    for (const x of [20, 372, 664, 1000]) man(g, x, h - 36, 1.16);
+    q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, 'rgba(255,255,255,.0)'); q.addColorStop(0.46, 'rgba(255,255,255,.0)'); q.addColorStop(0.5, 'rgba(255,255,255,.16)'); q.addColorStop(0.58, 'rgba(255,255,255,.03)'); g.fillStyle = q; g.fillRect(0, 0, w, h); // ברק הזגוגית
+  });
+}
+let HALL = null; // { root, x, z }
+function hall(E, g) {
+  if (HALL) return HALL;
+  const near = (E.api('world').data().buildings || []).filter((b) => b.poi === 'mega_motors');
+  let best = null;
+  for (const b of near) for (let i = 0; i < b.poly.length; i++) {
+    const a = b.poly[i], c = b.poly[(i + 1) % b.poly.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (L < SW + 1) continue;
+    const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, t = Math.max(SW / 2 + 0.4, Math.min(L - SW / 2 - 0.4, (g.x - a[0]) * ux + (g.z - a[1]) * uz)), x = a[0] + ux * t, z = a[1] + uz * t, d = Math.hypot(g.x - x, g.z - z);
+    if (!best || d < best.d) best = { x, z, d, nx: (g.x - x) / (d || 1), nz: (g.z - z) / (d || 1) };
+  }
+  if (!best || best.d > 14) return null;
+  const root = sceneGroup(E, 'story-mega-hall'), h = headingOf(best.nx, best.nz);
+  root.position.set(best.x, groundY(E, best.x + best.nx * 1.2, best.z + best.nz * 1.2), best.z); root.rotation.y = -h + Math.PI; // ‎+Z פונה אל הרחוב
+  const add = (o, x, y, z) => { o.position.set(x, y, z); root.add(o); return o; };
+  const fr = mat('#22262b', { m: 0.6, r: 0.35 }), red = mat('#C8312B', { r: 0.5 }), marble = mat('#ddd8cc', { r: 0.18, m: 0.05 });
+  add(plane(SW, SH, hallTex(), { e: 0.62, r: 0.35 }), 0, SH / 2 + 0.12, 0.42);
+  for (let i = 0; i <= 5; i++) add(box(0.09, SH, 0.16, fr), -SW / 2 + (i * SW) / 5, SH / 2 + 0.12, 0.5);
+  add(box(SW + 0.3, 0.42, 0.9, red), 0, SH + 0.33, 0.45); add(box(SW + 0.3, 0.12, 0.6, fr), 0, 0.06, 0.35);
+  add(box(SW, 0.03, 1.9, marble), 0, 0.02, 1.5);
+  HALL = { root, x: best.x, z: best.z };
+  return HALL;
+}
+function hallOff() { if (HALL) { HALL.root.userData.dispose(); HALL = null; } }
+
 let SET = null; // { g, p, at }
-function office(M, E) {
+// הפנים של מגה־מוטורס זמינים (ch2_mega.js) — שום דבר מזה לא מוצב בחוץ
+export function office(M, E) {
+  if (!M.noRooms && roomsOf(E, 'mega')) { clear(); return; }
   const N = npcOf(E), poi = E.api('world').poi('mega_motors');
   if (!N || !poi) return;
   if (!N.get('gideon')) N.scene('gideon', { poi: 'mega_motors' });
   const g = N.get('gideon');
+  if (g) hall(E, g);
   if (!g || SET) return;
   const h = g.heading, G = sceneGroup(E, 'story-gideon'), p = makeProp('lh_model', {});
   const x = g.x + Math.cos(h) * -1.5 - fwdX(h) * 0.5, z = g.z + Math.sin(h) * -1.5 - fwdZ(h) * 0.5;
   G.add(p.group); G.position.set(x, groundY(E, x, z), z); G.rotation.y = -h;
   SET = { G, p, at: { x, z, h } };
 }
-function clear() { if (SET) { SET.p.dispose(); SET.G.userData.dispose(); SET = null; } }
+function clear() { hallOff(); if (SET) { SET.p.dispose(); SET.G.userData.dispose(); SET = null; } }
 
 const called_back = {
   enter(M, s, st) { st.req = { foot: true }; st.t = 0; st.ph = st.phase = 'go'; },

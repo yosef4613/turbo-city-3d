@@ -581,6 +581,16 @@ export default function create() {
       placed.set(key, { g, player });
       return key;
     },
+    /** חוצץ מוכן (AudioBuffer) בערוץ המוזיקה — המקהלה של ערב הפתיחה (m29, ch56_choir_sound.js). at — בעוד כמה שניות מתחילים;
+     *  offset — מאיזו שנייה בחוצץ. musicVolume / stopMusic עובדים גם כאן. מחזיר ידית או null. */
+    placeBuffer(key, buffer, o = {}) {
+      if (!A || A.ac.state !== 'running' || !buffer) return null;
+      api.stopMusic(key);
+      const g = A.ac.createGain(), s = A.ac.createBufferSource(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
+      s.buffer = buffer; s.connect(g); s.start(A.ac.currentTime + Math.max(0, +o.at || 0), Math.max(0, +o.offset || 0));
+      placed.set(key, { g, player: { stop: () => s.stop() } });
+      return key;
+    },
     musicVolume(key, v) { const p = placed.get(key); if (p && A) p.g.gain.setTargetAtTime(Math.max(0, Math.min(1, +v || 0)), A.ac.currentTime, 0.25); },
     stopMusic(key) {
       const p = placed.get(key); if (!p) return;

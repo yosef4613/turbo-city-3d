@@ -8,6 +8,8 @@ window.__solveMission = function solveMission(id, opts) {
   const seen = [];
   let seq = opts.sinceSeq != null ? opts.sinceSeq : (T.events(1)[0] || { seq: 0 }).seq;
   const pull = () => { for (const e of T.events(300)) if (e.seq > seq) { seq = e.seq; seen.push(e); } };
+  // משימה קודמת השאירה אותנו בתוך מבנה (טלפורט לא יוצא ממנו) — יוצאים לפני שמתחילים
+  { const C = T.api('city'); const RM = C && C.rooms ? C.rooms() : null; if (!opts.noStart && RM && RM.inside && RM.inside()) { RM.exit('main'); T.step(30); } }
   if (!opts.noStart) {
     const ok = opts.viaG ? (T.input.tap('mission'), !!M.active()) : M.start(id, { force: true });
     if (!ok) { out.why = 'start'; return out; }
@@ -46,8 +48,9 @@ window.__solveMission = function solveMission(id, opts) {
     if (T.state().tick - step0 > (opts.maxTicks || 60 * 600)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
     if (a.id !== id) { out.why = 'אחרת פעילה: ' + a.id; return out; }
     // untilPhase (בדיקות): עוצרים כשהשלב הפנימי מגיע לשלב מסוים (למשל 'drop' — הכול הועמס ויוצאים לדרך)
-    if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; return out; }
-    if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; return out; }
+    if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
+    if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
+    if (opts.onlyStep && a.stepId !== opts.onlyStep) { out.why = 'השלב נגמר'; return out; } // guard.mjs: לא ממשיכים לשלב הבא
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
     if (key !== last) {
       out.steps.push(key);
@@ -70,6 +73,7 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     if (a.intro) { T.step(20); continue; }
+    if (a.stepId === 'g5.s5' && a.phase === 'fin') { T.step(60); continue; } // הכתוביות (עד 4 דקות) — רק מחכים
     if (a.need === 'foot') { P.exit(); T.step(2); continue; }
     if (a.need === 'role' || a.need === 'vehicle') {
       let vid = a.needVid;
@@ -83,9 +87,66 @@ window.__solveMission = function solveMission(id, opts) {
       T.step(2);
       continue;
     }
+    // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
+    if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
     // הפעולות של הפרקים (רדיו, צופר, החזקה): כמו שחקן
     if (/^R — /.test(a.objective)) { T.step(10); T.input.tap('radio'); T.step(10); continue; }
     if (/^H — /.test(a.objective)) { T.input.hold('horn'); T.step(4); T.input.release('horn'); T.step(4); continue; }
+    // מבנה עם פנים (city.rooms): שחקן אמיתי נכנס בהליכה בדלת; כאן — RM.enter. טעינת הפנים אסינכרונית, לכן
+    // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
+    { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
+      if (RM && RM.door && RM.where) {
+        const want = id !== 'm18' ? null : /היכנס למחסן|למשרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
+        if (want && !RM.inside()) {
+          if (P.vehicle()) { P.exit(); T.step(20); }
+          return (async () => {
+            RM.enter(want);
+            for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
+            const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, noRoom: !RM.inside() });
+            r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+            return r;
+          })();
+        }
+        if (want === 'police' && a.phase === 'place') { RM.walkTo(-11.9, -4.2, Math.PI, 1); T.step(20); RM.run('evidence'); T.step(420); continue; }
+        if (want === 'port' && RM.room() !== 'office') { RM.walkTo(-1.5, -1.6, -Math.PI / 2, 0); T.step(30); continue; }
+        if (want) { T.step(10); continue; }
+        // כל מבנה אחר עם פנים: המטרה היא הדלת שלו ולא קרה כלום — נכנסים (פעם אחת לכל שלב פנימי), ובפנים עושים את הפעולה של
+        // המשימה (המזהה שלה מתחיל ב-"mNN_"). בלי פעולה כזאת — המטרה עצמה בתוך המבנה (המגדלור), או שיוצאים אליה בטלפורט
+        if (!/^m(2[1-9]|30)$/.test(id)) { /* פרקים 1–4 והעבודות: הפותר נשאר סינכרוני */ } else if (RM.inside()) {
+          // RM.run לא בודק when — לכן קודם עומדים שם, ומפעילים רק אם זו הפעולה שהשחקן רואה (RM.near)
+          let did = false;
+          for (const q of RM.actions()) {
+            if (!String(q.id).startsWith(id + '_')) continue;
+            if (RM.near() !== q.id) { const w = RM.pos(); RM.walkTo(q.x, q.z, undefined, q.storey); T.step(3); /* החדר שעומדים בו מתעדכן רק בצעד */ if (RM.near() !== q.id) { RM.walkTo(w.x, w.z, w.yaw, w.storey); T.step(1); continue; } }
+            T.step(5); RM.run(q.id); T.step(60); did = true; break;
+          }
+          if (did) continue;
+          // הפעולה קיימת אבל עוד לא זמינה: האנשים בחדר נטענים ב-Promise — נותנים לדפדפן זמן אמת וממשיכים
+          if (same > 6 && (opts.waited || 0) < 40 && RM.actions().some((q) => String(q.id).startsWith(id + '_'))) {
+            return (async () => {
+              await new Promise((r) => setTimeout(r, 250)); T.step(5);
+              const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, waited: (opts.waited || 0) + 1 });
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              return r;
+            })();
+          }
+          if (!a.target && /^[^·]*(^|[ !])צא מ/.test(a.objective) && same > 2) { RM.exit(); T.step(90); continue; }
+          if (a.type !== 'alon_desk' && !a.target && a.type !== 'scene' && a.type !== 'talk' && same > 20) { RM.exit(); T.step(60); continue; }
+        } else if (a.target && same > 4 && !(opts.entered || '').includes(key + ';')) {
+          const pl = RM.places().find((b) => b.doors.some((d) => !d.hidden && Math.hypot(d.x - a.target.x, d.z - a.target.z) < 2.5));
+          if (pl) {
+            if (P.vehicle()) { P.exit(); T.step(20); }
+            return (async () => {
+              RM.enter(pl.id);
+              for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
+              const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, entered: (opts.entered || '') + key + ';' });
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              return r;
+            })();
+          }
+        }
+      }
+    }
     const tg = a.target;
     switch (a.type) {
       case 'talk':
@@ -123,9 +184,15 @@ window.__solveMission = function solveMission(id, opts) {
           const h = v ? v.heading : 0;
           P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
           T.step(10);
+          // המטרה מתקדמת (m24: היא נעצרת רק במחסום) — זו לא "תקיעה"
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1) same = 0;
+          lastTg = { x: tg.x, z: tg.z };
         } else { tp(tg); T.step(4); }
         break;
       }
+      case 'tail':
+        if (a.phase === 'park') { if (tg) tp(tg); T.step(30); break; } // המשאית הגיעה: חונים
+        // falls through
       case 'follow': {
         if (!tg) { T.step(10); break; }
         const vid = V.nearest(tg.x, tg.z, 6);
@@ -156,6 +223,32 @@ window.__solveMission = function solveMission(id, opts) {
         break;
       case 'stunt': {
         // נוסעים אל הרמפה מ-160 מ', עם ניטרו
+        // כמו שחקן: G לנקודת התנופה שעל הכביש, ואז גז וניטרו ישר לאמצע הרמפה (עד 3 ניסיונות; אחר כך — מ-250 מ' בקו ישר, לקפיצות בלי נקודת תנופה)
+        if (tg && tg.heading != null && !opts.noG && (out.gTry = (out.gTry || 0) + 1) <= 3) {
+          const cv = V.get(P.vehicle() || '');
+          if (!opts.noSport && !(cv && cv.type === 'sport')) { const pp = P.position(); if (cv) { P.exit(); T.step(40); } const sv = V.spawn('sport', { x: pp.x, z: pp.z, heading: pp.heading }); if (sv) { if (cv) V.despawn(cv.id); P.teleport(pp.x + 2, pp.z, pp.heading); T.step(2); P.enter(sv); T.step(40); } }
+          const q0 = P.position(); T.input.tap('mission'); T.step(40);
+          const q1 = P.position();
+          if (Math.hypot(q1.x - q0.x, q1.z - q0.z) > 5 || Math.hypot(q1.x - tg.x, q1.z - tg.z) < 160) {
+            { const cv2 = P.vehicle(); if (cv2 && V.get(cv2).damage > 0.2) V.repair(cv2); }
+            const h0 = q1.heading, ax = Math.sin(tg.heading), az = -Math.cos(tg.heading);
+            T.input.hold('up'); T.input.hold('boost');
+            for (let k = 0; k < 400; k++) {
+              T.step(2);
+              const a2 = M.active(); if (!a2 || a2.stepId !== a.stepId) break;
+              const q = P.position(), al = (q.x - tg.x) * ax + (q.z - tg.z) * az;
+              if (al > 90) break;
+              // מכוונים לנקודה על ציר הרמפה, 18 מ' קדימה (לפני הרמפה — אל תחילתה)
+              const t2 = al < -20 ? { x: tg.x - ax * 6, z: tg.z - az * 6 } : { x: tg.x + ax * (al + 18), z: tg.z + az * (al + 18) };
+              const want = Math.atan2(t2.x - q.x, -(t2.z - q.z)), er = Math.atan2(Math.sin(want - q.heading), Math.cos(want - q.heading));
+              if (er < -0.03) { T.input.hold('left'); T.input.release('right'); } else if (er > 0.03) { T.input.hold('right'); T.input.release('left'); } else { T.input.release('left'); T.input.release('right'); }
+              if (k > 200 && Math.abs(q.kmh || 0) < 3) break;
+            }
+            for (const kk of ['up', 'boost', 'left', 'right']) T.input.release(kk);
+            T.input.hold('down'); T.step(60); T.input.release('down'); T.step(90);
+            break;
+          }
+        }
         if (tg) {
           const h = tg.heading != null ? tg.heading : P.position().heading;
           // קפיצה אמיתית צריכה מהירות מלאה: מכונית ספורט, תנופה של 250 מ'
@@ -199,12 +292,17 @@ window.__solveMission = function solveMission(id, opts) {
         if (/^[EF] — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
         break;
+      case 'scene':
+        // במה: הולכים/נוסעים למטרה; "F — החזק" — בלי מקש פיזי ההחזקה מתקדמת לבד; צילומים ושיחות — רק ממתינים (לא "תקיעה")
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(20); } else if (tg) { tp(tg); T.step(8); } else { M.trigger('interact'); T.step(20); same = Math.max(0, same - 0.6); }
+        break;
       default:
         if (/^F — /.test(a.objective) && same > 1) { M.trigger('interact'); T.step(12); break; }
         if (tg) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
           if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }
           else tp(tg);
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1.5) { same = 0; lastTg = { x: tg.x, z: tg.z }; } else if (!lastTg) lastTg = { x: tg.x, z: tg.z }; // היעד הולך (דמות שמובילה) — זו לא תקיעה
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
           if (/^[EF] — /.test(a.objective)) M.trigger('interact');
@@ -215,6 +313,7 @@ window.__solveMission = function solveMission(id, opts) {
   pull();
   out.ticks = T.state().tick - step0;
   out.events = seen.length;
+  out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload }));
   const ev = seen.map((e) => e.type + ':' + ((e.payload || {}).id || ''));
   out.stepEvents = seen.filter((e) => e.type === 'mission:step' && e.payload.id === id).length;
   out.premature = premature;

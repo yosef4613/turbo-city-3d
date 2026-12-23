@@ -670,6 +670,7 @@ const BUOY = [[-0.42, -0.3], [-0.42, 0.3], [0, -0.38], [0, 0.38], [0.34, -0.25],
 export function waves(x, z, t) {
   return 0.12 * Math.sin(x * 0.045 + t * 0.9) + 0.08 * Math.sin(z * 0.06 - t * 1.13 + 1.3) + 0.04 * Math.sin((x + z) * 0.11 + t * 1.7);
 }
+const SEA_DRAG = 0.5;
 function stepBoat(v, dt, E, ctl) {
   const s = v.ph, info = v.info, b = info.b;
   const sub = 2, h = dt / sub;
@@ -689,7 +690,8 @@ function stepBoat(v, dt, E, ctl) {
       _d.copy(P).sub(v.p);
       _vc.crossVectors(v.w, _d).add(v.vel);
       if (wy != null) {
-        const surfY = wy + waves(P.x, P.z, E.t);
+        // פרק 5 (m23): גל־העל של הסערה — אותו גל שמצויר (render.waveAt). ברגוע 0: בדיוק כמו קודם
+        const surfY = E.swell ? wy + E.swell(P.x, P.z) + waves(P.x, P.z, E.t) : wy + waves(P.x, P.z, E.t);
         const depth = surfY - P.y;
         if (depth > 0) {
           wet++;
@@ -742,6 +744,19 @@ function stepBoat(v, dt, E, ctl) {
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
       // נטייה פנימה בפנייה והרמת חרטום במהירות
       _T.addScaledVector(fwd, steer * s.I[2] * 0.012 * Math.abs(vf) * inW);
+      // בגל־על: מדרון הגל דוחף את הסירה (במורד מאיצים, במעלה מאטים), והים הגבוה בולם אותה (~34 קמ"ש בגל של 2 מ').
+      // v._sea — גובה הגל בזמן האחרון; בים רגוע 0, ואז שום דבר כאן לא רץ
+      if (E.swell || E.sea) {
+        const y0 = E.swell ? Math.abs(E.swell(v.p.x, v.p.z)) : 0;
+        v._sea = Math.max(y0, (v._sea || 0) * (1 - h / 8));
+        if (v._sea > 0.05 && E.swell) {
+          const gx = (E.swell(v.p.x + 2, v.p.z) - E.swell(v.p.x - 2, v.p.z)) / 4, gz = (E.swell(v.p.x, v.p.z + 2) - E.swell(v.p.x, v.p.z - 2)) / 4;
+          _F.x -= s.m * G * clamp(gx, -0.3, 0.3) * inW; _F.z -= s.m * G * clamp(gz, -0.3, 0.3) * inW;
+        }
+        // E.sea (משימה) קובע את הבלימה במדויק; בלעדיו — לפי גובה הגל
+        const drag = E.sea || (v._sea > 0.05 ? SEA_DRAG * Math.min(1.2, v._sea) : 0);
+        if (drag) _F.addScaledVector(fwd, -s.m * drag * vf * inW);
+      } else if (v._sea) v._sea = 0;
       const plane = clamp(Math.abs(vf) / s.vmax, 0, 1);
       _T.addScaledVector(right, s.I[0] * 0.25 * plane * (1 - plane * 0.6) * inW);
       v.load = ctl.thr;

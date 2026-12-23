@@ -43,8 +43,8 @@ const PAGE = () => {
   const T = window.__TC3D;
   const S = () => T.api('missions')._scenes, N = () => T.api('npc'), P = () => T.api('player');
   const cam = () => T.api('render').camera();
-  const seen = (x, y, z) => {
-    const c = cam();
+  let prevCam = null; // המצלמה של הצעד הקודם: קפיצה נחשבת רק אם ראו את המקום לפני החיתוך
+  const seen = (x, y, z, c = cam()) => {
     c.updateMatrixWorld();
     const v = c.position.clone().set(x, y, z).project(c);
     if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return false;
@@ -54,7 +54,7 @@ const PAGE = () => {
     return !h || h.distance > L * 0.97;
   };
   const R = window.__scn = { pops: [], ypop: 0, mouth: [], bad: [], maxMs: 0, done: 0, prev: {}, lastSeq: 0, seen };
-  R.reset = () => { R.pops = []; R.ypop = 0; R.mouth = []; R.bad = []; R.maxMs = 0; R.done = 0; R.prev = {}; };
+  R.reset = () => { R.pops = []; R.ypop = 0; R.mouth = []; R.bad = []; R.over = null; R.maxMs = 0; R.done = 0; R.prev = {}; };
   // n צעדים; ציור בסוף
   R.adv = (n) => {
     for (let k = 0; k < n; k += 3) {
@@ -73,13 +73,17 @@ const PAGE = () => {
         if (g) {
           const jump = was ? Math.hypot(g.x - was.x, g.z - was.z) : 99;
           // הופעה או קפיצה — מותרת רק מחוץ לתמונה
-          if (jump > 0.5 && (seen(g.x, g.y + 1.4, g.z) || (was && seen(was.x, g.y + 1.4, was.z))) && !(was === undefined && R.had && R.had.includes(a.id))) R.pops.push([a.id, st.phase, +jump.toFixed(2), st.index]);
+          const pc = prevCam || cam();
+          if (jump > 0.5 && ((seen(g.x, g.y + 1.4, g.z) && seen(g.x, g.y + 1.4, g.z, pc)) || (was && seen(was.x, g.y + 1.4, was.z, pc))) && !(was === undefined && R.had && R.had.includes(a.id))) R.pops.push([a.id, st.phase, +jump.toFixed(2), st.index]);
           if (g.talking && !(st.started && st.who === a.id)) R.mouth.push([a.id, st.index]);
           R.prev[a.id] = { x: g.x, z: g.z };
         }
       }
+      prevCam = cam().clone();
       const c = cam().position, gy = T.api('world').raycastGround(c.x, c.z);
-      if (Number.isFinite(gy) && c.y < gy + 0.25 && gy - c.y < 2.5) R.bad.push('מתחת לקרקע');
+      if (Number.isFinite(gy) && c.y < gy + 0.25 && gy - c.y < 2.5) R.bad.push([+c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), +gy.toFixed(1)]);
+      // משטח מעל המצלמה: רושמים גם את השטח עצמו ואת סיפון הכביש, כדי לדעת אם זה גשר
+      if (Number.isFinite(gy) && gy - c.y >= 2.5) R.over = { cam: +c.y.toFixed(1), top: +gy.toFixed(1), terrain: +T.api('world').heightAt(c.x, c.z).toFixed(1), deck: T.api('city').heightOnRoad(c.x, c.z), x: +c.x.toFixed(0), z: +c.z.toFixed(0) };
     }
     return S().state();
   };
@@ -112,19 +116,19 @@ const PAGE = () => {
         if (s.phase === 'lines' && s.shotT > 0.9 && s.cast.every((a) => a.arrived || a.gone)) rec.face = R.facing();
         if (s.shot && s.cuts !== last && s.shotT > (last < 0 ? 1.2 : 0.7)) {
           last = s.cuts; rec.kinds.push(s.shot + ':' + s.on + '@' + s.index);
-          if (shots) { T.render(); rec.img.push(T.api('render').canvas().toDataURL('image/jpeg', 0.8)); }
+          if (shots) { P()._camSettle(); T.render(); rec.img.push(T.api('render').canvas().toDataURL('image/jpeg', 0.8)); }
         }
       }
       let max = 0, p = cam().position.clone();
       for (let i = 0; i < 70 && !S().active(); i++) { T.stepOnly(1); const q = cam().position; max = Math.max(max, q.distanceTo(p)); p = q.clone(); }
-      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, max: +max.toFixed(2), ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
+      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
       R.scenes.push(rec);
       inside = false;
       return out;
     };
   };
   // אל מי כל אחד פונה בפועל
-  R.facing = () => { const st = S().state(); const y = P().position(); return st.cast.filter((a) => a.exists).map((a) => { const t = a.look === 'yosef' ? y : st.cast.find((b) => b.id === a.look) || T.api('world').poi(a.look); const g = N().get(a.id); const w = Math.atan2(t.x - g.x, -(t.z - g.z)); return { id: a.id, look: a.look, err: g.ride ? 0 : +Math.abs(Math.atan2(Math.sin(w - g.heading), Math.cos(w - g.heading))).toFixed(2), off: g.ride ? 0 : +Math.hypot(g.x - a.mx, g.z - a.mz).toFixed(2), ride: g.ride || undefined, arrived: a.arrived }; }); };
+  R.facing = () => { const st = S().state(); const y = P().position(); return st.cast.filter((a) => a.exists).map((a) => { const t = a.look === 'yosef' ? y : st.cast.find((b) => b.id === a.look) || T.api('world').poi(a.look); const g = N().get(a.id); const w = Math.atan2(t.x - g.x, -(t.z - g.z)); return { id: a.id, look: a.look, err: g.ride || g.state === 'sit' ? 0 : +Math.abs(Math.atan2(Math.sin(w - g.heading), Math.cos(w - g.heading))).toFixed(2), off: g.ride ? 0 : +Math.hypot(g.x - a.mx, g.z - a.mz).toFixed(2), ride: g.ride || undefined, arrived: a.arrived }; }); };
 };
 
 async function open() {
@@ -166,7 +170,7 @@ async function runScene(page, tag, { minCast = 1, minShots = 2 } = {}) {
     if (st.arrived && st.phase === 'lines' && st.started && st.shotT > 1) face = await page.evaluate(() => window.__scn.facing());
     if (st.cuts !== last && st.shot && st.shotT > (n ? 0.45 : 1.15)) {
       last = st.cuts; kinds.push(`${st.shot}:${st.on}`);
-      if (shots) { await page.evaluate(() => window.__TC3D.render()); await page.screenshot({ path: path.join(SHOTS, `${tag}_${String(n).padStart(2, '0')}_${st.shot}_${st.on}_l${st.i}.png`) }).catch(() => {}); }
+      if (shots) { await page.evaluate(() => { window.__TC3D.api('player')._camSettle(); window.__TC3D.render(); }); await page.screenshot({ path: path.join(SHOTS, `${tag}_${String(n).padStart(2, '0')}_${st.shot}_${st.on}_l${st.i}.png`) }).catch(() => {}); }
       n++;
     }
   }
@@ -211,7 +215,7 @@ try {
       if (s.mouth.length) f.push('פה בלי קול');
       if (s.gone.length) f.push('לא על הבמה: ' + s.gone.join());
       if (!s.face) f.push('לא הגיעו למקום'); else if (!s.face.every((x) => x.off < 0.6 && x.err < 0.7)) f.push('מבט/מקום ' + JSON.stringify(s.face));
-      if (s.bad) f.push('מתחת לקרקע'); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
+      if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });

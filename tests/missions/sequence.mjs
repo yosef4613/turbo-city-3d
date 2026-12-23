@@ -57,10 +57,10 @@ const o = await page2.evaluate(() => {
   T.step(60 * 14); T.step(31);
   const n = M.storyNext();
   T.api('growth').setStage(2); T.step(62);
-  return { next: n && n.id, stage: T.api('growth').stage(), g2: M.available().some((a) => a.id === 'g2'), next2: (M.storyNext() || {}).id };
+  return { next: n && n.id, stage: T.api('growth').stage(), g2: M.available().some((a) => a.id === 'g2'), av: M.available().map((a) => a.id), act: (M.active() || {}).id, next2: (M.storyNext() || {}).id };
 });
 ok('שמירה ישנה אחרי m12: ממשיכים ל-m13, לא נחסמים על g2', o.next === 'm13' && o.next2 === 'm13', JSON.stringify(o));
-ok('שמירה ישנה: g2 מוצעת בצד כשהמוסך בשלב 2', o.g2);
+ok('שמירה ישנה: g2 מוצעת בצד כשהמוסך בשלב 2', o.g2, JSON.stringify([o.av, o.act]));
 await browser.close(); await server.close?.();
 const bad = res.filter((x) => !x).length;
 console.log(bad ? `\n${bad} נכשלו` : '\nהכול עבר');

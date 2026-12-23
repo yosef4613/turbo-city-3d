@@ -70,7 +70,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
   lm.frame = (night, t, cp, ...rest) => {
     if (f0) f0.call(lm, night, t, cp, ...rest); // כל הפרמטרים (המגדלור של הסיפור — כבוי עד שמתקנים אותו)
     if (!cp) return;
-    if (light) light.frame(night, t, cp);
+    if (light) light.frame(night, t, cp, rest[0] === true); // rest[0] — המגדלור של הסיפור דולק: עד אז כל המפרץ חשוך (m30)
     if (leaves) leaves.frame(cp, !!near);
     if (tick++ % 15 === 0) {
       try { quality = ctx.api('render').quality(); } catch { /* */ }

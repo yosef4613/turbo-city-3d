@@ -8,8 +8,12 @@ export default function createCoreFallback() {
   let sinceSave = 0; // שניות משחק מאז השמירה / הטעינה האחרונה (0 — אין מה לשמור)
   let shown = 0, noticeT = 0;
 
+  // הילוך איטי של המשחק עצמו (לא של השעון — זה setTimeScale). חוזר לבד ל-1 אחרי sec שניות אמיתיות
+  const setSimRate = (k = 1, sec = 4) => { const L = ctx && ctx.engine.loop; return L && L.setRate ? L.setRate(k, sec) : 1; };
+
   const setMode = (m) => {
     if (m === mode) return;
+    setSimRate(1);
     const prev = mode;
     // יוצאים לתפריט הראשי — שומרים: משם סוגרים את הדף, מתחילים משחק חדש או טוענים משבצת אחרת
     if (m === 'menu') leaveSave();
@@ -38,6 +42,8 @@ export default function createCoreFallback() {
     time: () => ({ tod: ctx.clock.tod, day: ctx.clock.day, phase: ctx.clock.phase, label: ctx.clock.label() }),
     setTime: (h, day) => ctx.clock.set(h, Number.isFinite(day) ? day : ctx.clock.day), // day — אופציונלי (למשל "למחרת")
     setTimeScale: (s) => { ctx.clock.scale = s; },
+    setSimRate, // (k: 0.2–1, sec: עד 6) → הקצב בפועל. השהיה, טעינה, כישלון והפסקת משימה — מיד 1
+    simRate: () => (ctx && ctx.engine.loop && ctx.engine.loop.rate) || 1,
     newGame: () => false, // הגיבוי: אין משחק חדש (המלא: מוחק שמירה וטוען מחדש)
   };
 
@@ -47,6 +53,7 @@ export default function createCoreFallback() {
     alwaysUpdate: true,
     async init(c) {
       ctx = c;
+      for (const t of ['mission:failed', 'core:loaded', 'opening:newgame']) ctx.on(t, () => setSimRate(1)); // abort פולט mission:failed
       window.addEventListener('pagehide', leaveSave);
       document.addEventListener('visibilitychange', onHide);
       ctx.on('core:ready', () => {

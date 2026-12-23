@@ -359,6 +359,7 @@ export function createComms(env) {
       queue.length = 0; cur = null; lastStart = null; toasts.length = 0; gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null;
       if (vid) stopVoice(vid, 'word', 'load');
     },
+    clear() { this.reset(); },
     charName,
   };
 }
