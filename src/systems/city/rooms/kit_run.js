@@ -144,7 +144,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     for (const L of Q.leaves) {
       let dirty = force;
       for (const p of L.parts) {
-        const l = p.l; if (p.s === 1) { let near = Math.hypot(st.x - l.x, st.z - l.z) < 1.9 || l.D.held; if (!near) for (const q of people.list) if (q.si === st.si && q.path && Math.abs(q.x - l.x) < 1.6 && Math.abs(q.z - l.z) < 1.6) { near = true; break; } const w = near ? 1 : 0; if (l.open !== w) { l.open += Math.sign(w - l.open) * Math.min(Math.abs(w - l.open), dt * 2.6); l.moved = true; } }
+        const l = p.l; if (p.s === 1) { let near = Math.hypot(st.x - l.x, st.z - l.z) < 1.9 || l.D.held || (p.slide && Math.hypot(camL.x - l.x, camL.z - l.z) < 1.3); /* המצלמה עוד מאחורי הזכוכית — לא סוגרים עליה */ if (!near) for (const q of people.list) if (q.si === st.si && q.path && Math.abs(q.x - l.x) < 1.6 && Math.abs(q.z - l.z) < 1.6) { near = true; break; } const w = near ? 1 : 0; if (l.open !== w) { l.open += Math.sign(w - l.open) * Math.min(Math.abs(w - l.open), dt * 2.6); l.moved = true; } }
         if (l.moved) dirty = true;
       }
       if (!dirty) continue;
