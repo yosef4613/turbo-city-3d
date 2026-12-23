@@ -341,15 +341,25 @@ export const ambulance = {
       st.lastPt = pt;
       if (!st.door) erSign(E, st, pt);
       const door = st.door || pt.A;
-      // הדרך של האלונקה: ישר אל הדלת, או דרך הנקודה שמול הדלת (מפרץ האמבולנסים)
-      const mid = st.mid, d1 = mid ? D(pt.A, mid) : 0, dD = mid ? d1 + D(mid, door) : D(pt.A, door);
-      const t1 = 1.0, t2 = clamp(dD / (mid ? 2.1 : 1.3), 1, mid ? 16 : 10), t3 = 0.8;
-      const hD = headingOf(door.x - pt.A.x, door.z - pt.A.z);
+      // הדרך של האלונקה: ישר אל הדלת, או אל מפרץ האמבולנסים (st.mid) — ואם הוא בצד החזית של הרכב, מקיפים את הרכב ולא עוברים דרכו
+      if (!st.way) {
+        st.way = [pt.A];
+        if (st.mid) {
+          const f = fwd(pt.h), rx = -f.z, rz = f.x, mx = st.mid.x - pt.A.x, mz = st.mid.z - pt.A.z, along = mx * f.x + mz * f.z, side = (mx * rx + mz * rz) >= 0 ? 2.1 : -2.1;
+          if (along > 1) { const L = Math.min(along, D(pt.A, pt.IN) * 2 + 4.6); st.way.push({ x: pt.A.x + rx * side, z: pt.A.z + rz * side }, { x: pt.A.x + rx * side + f.x * L, z: pt.A.z + rz * side + f.z * L }); }
+          st.way.push(st.mid);
+        }
+        st.way.push(door);
+      }
+      const way = st.way; let dD = 0; for (let i = 1; i < way.length; i++) dD += D(way[i - 1], way[i]);
+      const t1 = 1.0, t2 = clamp(dD / (st.mid ? 2.1 : 1.3), 1, st.mid ? 16 : 10), t3 = 0.8;
+      const hD = way.length > 2 ? headingOf(door.x - way[way.length - 2].x, door.z - way[way.length - 2].z) : headingOf(door.x - pt.A.x, door.z - pt.A.z);
       let t = st.ut;
       if (t < t1) st.scene = { ...lerp2(pt.IN, pt.A, ease(t / t1)), h: pt.h, walking: false, patient: 'stretcher', medics: t > t1 * 0.4 };
       else if ((t -= t1) < t2) {
-        const w = ease(t / t2) * dD, second = mid && w > d1, a = second ? mid : pt.A, b = mid && !second ? mid : door, L = D(a, b) || 1, h = headingOf(b.x - a.x, b.z - a.z);
-        st.scene = { ...lerp2(a, b, clamp((second ? w - d1 : w) / L, 0, 1)), h, moveH: h, walking: true, patient: 'stretcher' };
+        let w = ease(t / t2) * dD, i = 1; while (i < way.length - 1 && w > D(way[i - 1], way[i])) { w -= D(way[i - 1], way[i]); i++; }
+        const a = way[i - 1], b = way[i], h = headingOf(b.x - a.x, b.z - a.z);
+        st.scene = { ...lerp2(a, b, clamp(w / (D(a, b) || 1), 0, 1)), h, moveH: h, walking: true, patient: 'stretcher' };
       }
       else if ((t -= t2) < t3) st.scene = { ...door, h: hD, walking: false, patient: 'stretcher' };
       else {

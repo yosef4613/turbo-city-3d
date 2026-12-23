@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const PPM = 8, MAXPX = 1536;
-export function bakeStorey(S) {
+export async function bakeStorey(S, pause = async () => {}) {
   const pad = 1;
   const x0 = S.x0 - pad, z0 = S.z0 - pad, w = S.x1 - S.x0 + pad * 2, d = S.z1 - S.z0 + pad * 2;
   const k = Math.min(PPM, MAXPX / Math.max(w, d));
@@ -49,6 +49,7 @@ export function bakeStorey(S) {
   for (const p of S.doors) { const R = (p.w * 0.75) * k; const gr = g.createRadialGradient(X(p.x), Z(p.z), 0, X(p.x), Z(p.z), R); gr.addColorStop(0, 'rgba(140,140,140,.7)'); gr.addColorStop(1, 'rgba(140,140,140,0)'); g.fillStyle = gr; g.fillRect(X(p.x) - R, Z(p.z) - R, 2 * R, 2 * R); }
   const A = grab();
 
+  await pause();
   // 2) אור יום מהחלונות
   reset('#000');
   for (const r of S.rooms) {
@@ -71,6 +72,7 @@ export function bakeStorey(S) {
   }
   const B = grab();
 
+  await pause();
   // 3) צל מגע: טביעת הרגל של כל רהיט, מטושטשת
   reset('#fff');
   for (const f of S.shadows) {
@@ -79,7 +81,7 @@ export function bakeStorey(S) {
     g.fillRect(-(f.w / 2 + e) * k, -(f.d / 2 + e) * k, (f.w + e * 2) * k, (f.d + e * 2) * k); g.restore();
   }
   const C = new Uint8ClampedArray(W * H); { const t = grab(); for (let i = 0; i < W * H; i++) C[i] = t[i * 4]; }
-  blur(C, W, H, 2); blur(C, W, H, 1);
+  await pause(); blur(C, W, H, 2); await pause(); blur(C, W, H, 1); await pause();
 
   // 4) המנורות (להשתקפות)
   reset('#000');
@@ -89,6 +91,7 @@ export function bakeStorey(S) {
     g.restore();
   }
   const D = grab();
+  await pause();
   const out = new Uint8Array(W * H * 4);
   for (let i = 0, j = 0; i < W * H; i++, j += 4) { out[j] = A[j]; out[j + 1] = B[j]; out[j + 2] = C[i]; out[j + 3] = D[j]; }
   const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);

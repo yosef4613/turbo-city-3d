@@ -6,7 +6,8 @@ import { compose, insideMats } from './compose.js';
 import { setBrands, loadLogos, deep, accent, brandMeta, shopSign, menuBoard, text } from './labels.js';
 import { shell } from './shell.js';
 import { ROOMS } from './rooms/index.js';
-import { CATALOG, entryOf } from './catalog.js';
+import { CATALOG, entryOf, restItems } from './catalog.js';
+import { wearShopMenu } from '../../player/wardrobe_menu.js';
 import { createWalker } from './walker.js';
 import { crowdSteps } from './crowd.js';
 import { createDoors } from './doors.js';
@@ -34,12 +35,16 @@ export function createInside({ env, ctx, shops }) {
 
   // ---------- הדלתות בעיר ----------
   const ELSEWHERE = new Set(['fuel']); // תחנות הדלק: הפנים שלהן במכונה 64 (city/rooms) — כאן לא פותחים דלת
-  let DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
+  let cleared = 0, DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
   function doors() {
     if (DOORS) return DOORS;
     const list = shops() || []; if (!list.length) return [];
     DOORS = [];
     for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; DOORS.push({ bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }); }
+    // המכוניות החונות (street/parked.js) מפנות את המעבר: עד 3.2 מ' מהחזית, גם בדלתות של המבנים הגדולים (city/rooms)
+    const pts = []; for (const d of DOORS) for (const k of [0.4, 1.3, 2.1]) pts.push({ x: d.x + d.nx * k, z: d.z + d.nz * k });
+    try { const R = call('city', 'rooms'); for (const p of (R && R.places ? R.places() : [])) for (const q of p.doors || []) if (Number.isFinite(q.x)) pts.push({ x: q.x, z: q.z }); } catch { /* */ }
+    cleared = call('city', 'parkedClear', pts, 1.1) || 0;
     return DOORS;
   }
   { const R = api('render'); if (R && R.add) SD = createStreetDoor((g) => R.add(g)); } // כבר בטעינה: השיידר של הדלת מתקמפל ב-prewarm, ולא באמצע המשחק
@@ -105,7 +110,7 @@ export function createInside({ env, ctx, shops }) {
     call('render', 'setInterior', INSIDE_LAYER);
     const cam = call('render', 'camera'); if (cam) { T.near = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(def.doorX || 0, 1.75, Math.PI); // יותר מ-1.5 מ' מהסף: הדלת דרוכה מיד, גם מי שמסתובב ויוצא
-    T.view = createInteriorView(ctx, {
+    T.view = createInteriorView(ctx, { noShade: true,
       toWorld: (x, y, z, out) => { const w = T.toWorld(x, z); return out.set(w.x, T.O.y + y, w.z); },
       heading: (yaw) => { const lx = Math.sin(yaw), lz = -Math.cos(yaw); return Math.atan2(lx * T.u[0] + lz * T.v[0], -(lx * T.u[1] + lz * T.v[1])); },
       block: (x, z, y) => T.walker.camBlocked(x, z, 0.2, y), ceiling: () => def.H - 0.05, layer: INSIDE_LAYER,
@@ -181,7 +186,17 @@ export function createInside({ env, ctx, shops }) {
     for (const s of K.services) A.push({ id: s.id, x: s.x, z: s.z, r: s.r, text: E.service ? `${name} — לבחור` : `לקנות — ${name}`, menu: (page = 0) => shopMenu(E, name, d, page) });
     return A;
   }
+  // חנות לבוש: קונים, יוסף לובש מיד, והמצלמה מראה אותו מלפנים. מספרה: יושבים בכיסא, עוברות כמה דקות, וקמים עם המראה החדש
+  function wearMenu(E, name, d) {
+    const W = api('player').wardrobe, rest = restItems(E);
+    const H = { W, open, toast, buy: (n, p) => buy(d.brand, n, p), after: (x, done) => {
+      if (E.service) { sit('service'); skip(E.service, `${x.name} — נראה מצוין! (עברו ${E.service} דקות)`); }
+      Promise.resolve(done).then(() => { if (T && T.view) T.view.mirror(E.service ? 4.5 : 3.6, !!E.service || x.slot === 'glasses' || x.slot === 'kippah' || x.slot === 'hat'); });
+    } };
+    return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => open(shopMenu({ ...E, wear: null, items: rest }, name, d)) }] : []);
+  }
   function shopMenu(E, name, d, page = 0) {
+    if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
     const n = Math.ceil(E.items.length / PAGE), opts = [];
     for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
     if (n > 1) opts.push({ label: 'עוד…', run: () => open(shopMenu(E, name, d, (page + 1) % n)) });
@@ -223,7 +238,7 @@ export function createInside({ env, ctx, shops }) {
     api: {
       inside: () => state === 'in', state: () => state, enter, exit,
       kinds: () => { const seen = new Set(), out = []; for (const [b, e] of Object.entries(CATALOG)) if (ROOMS[e.room] && !seen.has(e.room)) { seen.add(e.room); out.push(b); } return out; },
-      doors: () => doors().slice(), near: () => near,
+      doors: () => doors().slice(), parkedCleared: () => cleared, near: () => near,
       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
       walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
       blocked: (x, z) => (T ? T.walker.blocked(x, z) : null),
@@ -232,6 +247,7 @@ export function createInside({ env, ctx, shops }) {
       menu: () => (menu ? { title: menu.title, options: menu.opts.map((o) => o.label) } : null),
       views: () => { if (!T) return []; const W = T.def.W, D = T.def.D; return T.def.views || [{ name: '', x: T.def.doorX || 0, z: 2.6, yaw: Math.PI, pitch: -0.02 }, { name: 'b', x: W * 0.12, z: D * 0.62, yaw: Math.PI * 0.72, pitch: -0.02 }]; },
       view: () => (T && T.view ? T.view.debug() : null),
+      openShop: () => { if (!T || !T.actions.length) return false; open(T.actions[0].menu()); return true; }, choose: (re) => { const i = menu ? menu.opts.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = menu.opts[i].label; ctx.emit('ui:choice', { id: menu.id, choice: i }); return l; }, // לבדיקות
       bag: () => bag.slice(),
       stats: () => (T ? { brand: T.d.brand, ms: T.ms, tris: T.C.tris, labels: [T.C.labels.used, T.C.labels.H], people: T.crowd.count() } : { inside: false, state }),
       save: () => ({ bag: bag.slice(-200) }), load(s) { if (s && Array.isArray(s.bag)) bag = s.bag.filter((b) => b && b.item); },
