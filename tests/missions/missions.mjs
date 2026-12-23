@@ -124,6 +124,7 @@ if (needBrowser) {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    page.on('console', (m) => { if (/עוברת לגיבוי/.test(m.text())) console.log('  ✗ נפילה:', m.text().slice(0, 1500)); }); // מערכת שנפלה באמצע — לראות למה
     page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
     await page.goto(server.url + query);
     await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });

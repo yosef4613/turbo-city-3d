@@ -221,6 +221,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (/עוברת לגיבוי/.test(m.text())) console.log('  ✗ נפילה:', m.text().slice(0, 1500)); });
   await page.goto(server.url + '?test=missions');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
   await page.addScriptTag({ content: solverSrc });
