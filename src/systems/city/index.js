@@ -412,6 +412,8 @@ export default function create() {
     bigbridges: () => (lm && lm.bigbridges) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
+    // הפארקים (parks/): info() — רחבות, אגמים, גני שעשועים וכמה ילדים בתמונה (r4-gfx-nature)
+    parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
     /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
@@ -1246,6 +1248,7 @@ export default function create() {
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
+      lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
       mark();
       props = buildProps(world, net, signalHeads, env, mats);
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
