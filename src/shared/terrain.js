@@ -390,7 +390,12 @@ export function heightAt(x, z) {
 // הגובה בלי אי הדקל — לאריחי השטח בלבד (world/terrain_gen.js): הקרקע של האי מצוירת ברשת מדויקת משלה (city/island/ground.js),
 // והאריחים (עד 50 מ' לתא במרחק) ממשיכים לצייר מתחתיה את קרקעית הים. בלי מטמון (נקרא בבניית אריחים, כל נקודה פעם אחת)
 const _gv = HC; // תא נפרד בסוף טבלת הערכים
-export function seabedAt(x, z) { _q[0] = x; _q[1] = z; heightCalc(_gv); return _hv[_gv]; }
+// רציף המכולות (r5-port): הקיר אנכי (city/portquay.js), והרשת של השטח דלילה (4–25 מ' לתא) — בלי זה מדרון חול יוצא מהקיר אל המים.
+// לכן מתחת לבטון ובקרקעית שלידו השטח המצויר יורד עמוק; הפיזיקה (heightAt) לא משתנה: עומדים על הבטון ב-2.6
+export function seabedAt(x, z) {
+  if (x > 1181 && x < 1219 && z > 2579 && z < 2997) return -9;
+  _q[0] = x; _q[1] = z; heightCalc(_gv); return _hv[_gv];
+}
 // הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
 function heightCalc(k) {
   const x = _q[0], z = _q[1];

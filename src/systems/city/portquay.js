@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { FONT } from './brands.js';
+import { ROAD_LIFT, CURB_H } from './roads.js';
 
 export const QUAY = { x0: 1193.6, x1: 1212, z0: 2566, z1: 3040, wallZ0: 2575, wallZ1: 3000 };
 /** הערימה החיה: גושי המכולות הקבועים שמרכזם כאן לא מצוירים (landmarks.js), והסימון הישן של החצר מדלג על האזור (areas.js) */
@@ -146,15 +147,29 @@ export function buildPortQuay(world, env, board, cranes) {
   for (let z = 2615; z < 2760; z += 40) arrow(1241.5, z, -1);
 
   // ---------- כניסה ויציאה של משאיות, ומעבר הגוררים ברחוב הרציף ----------
-  const near = (x, z, y) => { const fp = net.FP && net.FP.yAt ? net.FP.yAt(x, z, y) : null; return fp != null ? fp : null; };
-  const walkY = (x, z, y) => (net.WK && net.WK.yAt ? net.WK.yAt(x, z, y, 1e-3) : null);
+  // הכבישים שליד הנמל, לפי הקו והרוחב שלהם (הרשתות של net עוד לא מלאות בשלב הזה): מרחק מהציר → אספלט או מדרכה
+  const segs = [];
+  for (const q of net.E || []) for (let i = 0; i + 1 < (q.pts || []).length; i++) { const a = q.pts[i], b = q.pts[i + 1]; if (Math.max(a[0], b[0]) > 1190 && Math.min(a[0], b[0]) < 1420 && Math.max(a[1], b[1]) > 2540 && Math.min(a[1], b[1]) < 3110) segs.push([a[0], a[1], b[0], b[1], q.hw, q.sw || 0]); }
+  const kindAt = (x, z) => { // 0 אין · 1 מדרכה · 2 אספלט
+    let k = 0;
+    for (const s of segs) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(s[0] + dx * t - x, s[1] + dz * t - z); if (d <= s[4]) return 2; if (d <= s[4] + s[5]) k = 1; }
+    return k;
+  };
+  const near = (x, z) => (kindAt(x, z) === 2 ? H(x, z) + ROAD_LIFT : null);
+  const walkY = (x, z) => (kindAt(x, z) === 1 ? H(x, z) + ROAD_LIFT + CURB_H : null);
   // הגובה המצויר: כביש, מדרכה או קרקע
-  const top = (x, z) => { const h = H(x, z), w = walkY(x, z, h + 0.25), r = near(x, z, h + 0.1); return Math.max(h + LIFT, w != null ? w + 0.02 : 0, r != null ? r + 0.02 : 0); };
+  const top = (x, z) => { const h = H(x, z), w = walkY(x, z), r = near(x, z); return Math.max(h + LIFT, w != null ? w + 0.02 : 0, r != null ? r + 0.02 : 0); };
   // ירידה מונמכת: מ-xa (החצר) אל xb (שפת הכביש); מרצפים רק עד האספלט, עם שיפוע קצר במקום אבן השפה
   const drive = (xa, xb, a, b, c = asph) => {
     const d = Math.sign(xb - xa), xsn = [xa];
-    let edge = xb;
-    for (let x = xa + d * 0.25; d * (xb - x) > 0; x += d * 0.25) if (near(x, (a + b) / 2, H(x, (a + b) / 2) + 0.1) != null) { edge = x; break; }
+    // שפת הכביש: סוף המדרכה (הרחוק ביותר מבין שלושה חתכים), ובלי מדרכה — האספלט הראשון
+    let edge = null, first = xb;
+    for (const z of [a, (a + b) / 2, b]) for (let x = xa + d * 0.25; d * (xb - x) > 0; x += d * 0.25) {
+      const h = H(x, z);
+      if (walkY(x, z) != null && (edge == null || d * (x - edge) > 0)) edge = x;
+      if (near(x, z) != null && d * (first - x) > 0) first = x;
+    }
+    edge = edge == null ? first : edge + d * 0.2;
     for (let x = xa + d * 1; d * (edge - 0.2 * d - x) > 0; x += d * 1) xsn.push(x);
     xsn.push(edge - d * 0.12, edge + d * 0.75);
     const zs = []; for (let z = a; z < b - 0.01; z += Math.min(3, b - a)) zs.push(z); zs.push(b);
@@ -181,8 +196,8 @@ export function buildPortQuay(world, env, board, cranes) {
   const cz0 = 3028.5, cz1 = 3038, cm = (cz0 + cz1) / 2;
   drive(1288, 1300, cz0, cz1); drive(1312, 1300, cz0, cz1);
   {
-    const g = env.geo(1300, cm, 'marks'), ry = (x, z) => { const h = H(x, z), r = near(x, z, h + 0.1); return (r != null ? r : h + 0.1) + 0.016; };
-    let xa = 1300, xb = 1300; while (xa > 1290 && near(xa - 0.25, cm, 2.7) != null) xa -= 0.25; while (xb < 1310 && near(xb + 0.25, cm, 2.7) != null) xb += 0.25;
+    const g = env.geo(1300, cm, 'marks'), ry = (x, z) => { const h = H(x, z), r = near(x, z); return (r != null ? r : h + 0.1) + 0.016; };
+    let xa = 1300, xb = 1300; while (xa > 1290 && near(xa - 0.25, cm) != null) xa -= 0.25; while (xb < 1310 && near(xb + 0.25, cm) != null) xb += 0.25;
     xa += 0.8; xb -= 0.8;
     for (let x = xa; x < xb - 0.5; x += 1.5) for (const [a, b] of [[cz0, cz0 + 1.3], [cz1 - 1.3, cz1]]) { const e = Math.min(xb, x + 0.75), k = 0.5; flat(g, [[x, a], [e, a], [Math.min(xb, e + k), b], [Math.min(xb, x + k), b]], ry, yellow); }
     for (let z = cz0 + 1.9; z < cz1 - 1.6; z += 1.9) flat(g, [[xa, z], [xb, z], [xb, z + 0.22], [xa, z + 0.22]], ry, yellow);
@@ -191,11 +206,11 @@ export function buildPortQuay(world, env, board, cranes) {
       c.fillStyle = '#1D1F21'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
       c.font = `900 84px ${FONT}`; c.fillText('זהירות', w / 2, 78, w - 50); c.font = `800 50px ${FONT}`; c.fillText('גוררי נמל', w / 2, 148, w - 50); c.fillText('חוצים', w / 2, 202, w - 50);
     });
-    for (const [x, z, f] of [[xb + 1.5, cz1 + 3, Math.PI], [xa - 1.5, cz0 - 3, 0]]) { // f — הפנים אל מי שמגיע
+    for (const [x, z, f] of [[xb + 1.5, cz1 + 3, 0], [xa - 1.5, cz0 - 3, Math.PI]]) { // f — הפנים אל מי שמגיע
       const y = top(x, z), gg = env.geo(x, z, 'walls');
       gg.cyl(x, y - 0.2, z, 0.06, 0.06, 3.3, 6, steel, PM);
       gg.box(x, y + 2.05, z, 1.42, 0.05, 0.98, 0, steel, PM);
-      board.add(sign, new THREE.PlaneGeometry(1.36, 0.92), x, y + 2.54, z + (f ? -0.035 : 0.035), f, [0.06, 0.55]);
+      board.add(sign, new THREE.PlaneGeometry(1.36, 0.92), x, y + 2.54, z + (f ? -0.07 : 0.07), f, [0.06, 0.55]);
       gg.box(x, y + 3.1, z, 0.34, 0.2, 0.3, 0, col('#FF9D14'), [K.GLOW, 0, 3, 0]);
       env.addCollider({ minX: x - 0.12, maxX: x + 0.12, minZ: z - 0.12, maxZ: z + 0.12, h: 3, id: 'port-sign', y0: y, y1: y + 3 }, null);
     }
@@ -213,6 +228,14 @@ export function buildPortQuay(world, env, board, cranes) {
     }
     QUAY_LIFTS.push({ poly: [[xa, a], [xb, a], [xb, b], [xa, b]], lift });
   };
+  // רחבת מלגזת המכולות מצפון למסילה: בטון, רק איפה שאין כביש ומדרכה
+  const free = (x, z) => { const h = H(x, z); return near(x, z) == null && walkY(x, z) == null; };
+  for (let x = 1254; x < 1385; x += 3) for (let z = 3040; z < 3066.5; z += 3) {
+    const xb = Math.min(1385, x + 3), zb = Math.min(3066.6, z + 3);
+    if (x < 1312 && z < 3052) continue;
+    let ok = true; for (const u of [x, (x + xb) / 2, xb]) for (const v of [z, (z + zb) / 2, zb]) if (!free(u, v)) ok = false;
+    if (ok) { rect(env.geo(x, z, 'ground'), x, xb, z, zb, (p, q) => H(p, q) + LIFT, mixCol(conc, concD, (((x * 7 + z * 3) % 11) / 11) * 0.12), CONC); QUAY_LIFTS.push({ poly: [[x, z], [xb, z], [xb, zb], [x, zb]], lift: LIFT }); }
+  }
   road(1385, 1405, 3026, 3094); road(1370, 1385, 3073, 3094); road(1246, 1256, 3073, 3094);
   const line = (xa, xb, a, b, c = white) => { // קו לפי הקרקע
     const L = Math.max(xb - xa, b - a), n = Math.ceil(L / 2.5), alongX = xb - xa > b - a;
