@@ -1,5 +1,6 @@
 // כלבו השדרה (סניף): חנות בגדי גברים קלאסית — קיר חליפות וחולצות על מתלים בצד ימין, כובעים ועניבות מאחור, תאי מדידה עם וילון ומראה גבוהה.
 // בלי בובות ראווה: רק קולבים, מתלים ומעמדי ז'קט מעץ.
+import { singles } from '../goods.js';
 export default {
   id: 'clothes', W: 10, D: 9.6, H: 3.6,
   floor: ['#c79f6c', 10], wall: '#e9e1d0', back: '#5a7db4', ceil: '#f3eee2', trim: '#4a2f1c', frame: '#22304c',
@@ -33,7 +34,7 @@ export default {
       const sw = Math.min(3.8, W * 0.36), sh = sw / K.labels.ratio(o.logo), y = Math.min(H - sh - 0.2, 2.72); geo.box(-sw / 2 - 0.07, y - 0.07, -0.08, sw / 2 + 0.07, y + sh + 0.07, 0, COL.brass, S.gloss); K.sign(o.logo, 0, y, -0.09, sw, sh, 0.85);
       const L = Math.min(5.4, W * 0.5); K.shelf(L, ['folded', 'folded', 'hats', 'hats'], { h: 2.5, n: 4, y0: 0.78, d: 0.42, c: oak, led: '#ffd9a0', backC: '#e6d3ab' });
     });
-    K.at(cx, D - 1.95, 0, () => { K.counter(2.7, { c: oak, top: dark, topK: S.wood, accent: COL.brass, logo: o.logo, till: 0.95 }); geo.box(-1.15, 1.07, -0.2, -0.25, 1.12, 0.2, dark, S.wood); K.row('ties', -1.12, -0.28, 1.12, -0.08, { sc: 0.85 }); });
+    K.at(cx, D - 1.95, 0, () => { K.counter(2.7, { c: oak, top: dark, topK: S.wood, accent: COL.brass, logo: o.logo, till: 0.95 }); geo.box(-1.15, 1.07, -0.2, -0.25, 1.12, 0.2, dark, S.wood); K.row('ties', -1.12, -0.28, 1.12, -0.08, { sc: 0.85 }); singles(K, ['torch', 'powerbank', 'rope', 'umbrella'], -0.2, 0.74, 1.07, -0.12, 0.9); });
     K.back(cx + Math.min(5.4, W * 0.5) / 2 + 0.75, () => { geo.box(-0.62, 0.95, -0.03, 0.62, 2.42, 0, '#f0e6cc', S.wood); geo.box(-0.55, 2.3, -0.1, 0.55, 2.36, 0, COL.brass, S.gloss); K.row('ties', -0.5, 0.5, 1.72, -0.07, { sc: 1.5, deep: 0 }); geo.box(-0.55, 1.6, -0.1, 0.55, 1.66, 0, COL.brass, S.gloss); K.row('ties', -0.5, 0.5, 1.02, -0.07, { sc: 1.5, deep: 0 }); });
     // שטיח ומרכז: שולחן חולצות מקופלות ומתלה עגול
     K.rug(-W * 0.3, 1.9, W * 0.2, D - 2.9, '#1c2a46', '#2b3f66');

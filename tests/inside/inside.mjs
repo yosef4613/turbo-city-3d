@@ -15,7 +15,7 @@ import { serve } from '../../tools/serve.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
-const MAX_TRIS = 8000, MAX_CALLS = 45, LAYER = 1 << 8;
+const TRIS = { shibolet: 22000 }, MAX_TRIS = 8000, MAX_CALLS = 45, LAYER = 1 << 8;
 const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '';
 if (PART && PART !== 'a' && PART !== 'b') { console.error('--part a|b'); process.exit(1); }
 if (!process.argv.includes('--no-build')) {
@@ -381,7 +381,7 @@ try {
       const viewCalls = await page.evaluate((views) => { const T = window.__TC3D, H = window.__H, I = H.I(), p = I.pos(); const out = views.map((v) => { I.walkTo(v.x, v.z, v.yaw, v.pitch || 0); T.step(20); return H.calls(); }); I.walkTo(p.x, p.z, p.yaw); T.step(5); return out; }, a.views);
       ok(`${tag} בפנים: המצלמה רואה רק את שכבת הפנים`, a.layers === LAYER, 'mask ' + a.layers);
       ok(`${tag} השחקן בחוץ בלי שליטה`, a.ctl === false, String(a.ctl));
-      ok(`${tag} עד ${MAX_TRIS} משולשים`, a.st.tris > 0 && a.st.tris <= MAX_TRIS, String(a.st.tris));
+      { const cap = TRIS[a.st.brand] || MAX_TRIS; ok(`${tag} עד ${cap} משולשים`, a.st.tris > 0 && a.st.tris <= cap, String(a.st.tris)); } // סופרמרקט של 17×20 מ' — תקציב משלו
       ok(`${tag} יש מוכר`, a.st.people && a.st.people.workers >= 1, JSON.stringify(a.st.people));
 
       const services = a.actions.filter((x) => x.id !== 'exit');
