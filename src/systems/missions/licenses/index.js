@@ -46,11 +46,13 @@ export function createLicenses(ctx) {
     list: () => LICENSES.map((l) => ({ ...l, state: status(l.id), tries: S.tries[l.id] || 0, best: S.best[l.id] || 0, missing: l.need.filter((n) => !owned(n)).map(nameOf) })),
     forJob: (job) => LICENSES.find((l) => l.job === job) || null,
     tried(id, score) { S.tries[id] = (S.tries[id] || 0) + 1; if (score > (S.best[id] || 0)) S.best[id] = score; },
-    save: () => JSON.parse(JSON.stringify(S)),
+    center: null, // center.js (מרכז הרישוי): start(id) · canStart(id) · fee(id) — נטען עם הקריירות
+    save() { const o = JSON.parse(JSON.stringify(S)), x = this.center && this.center.save(); if (x) o.exam = x; return o; },
     load(s) {
       S = { own: { 'LIC-01': 1 }, tries: {}, best: {} };
       if (s && s.own) S = { own: { 'LIC-01': 1, ...s.own }, tries: { ...(s.tries || {}) }, best: { ...(s.best || {}) } };
       else fromHistory(); // שמירה מלפני הרישיונות
+      if (this.center) this.center.load(s && s.exam); // נשמר באמצע מבחן
     },
   };
 }

@@ -8,6 +8,7 @@ import journal from './journal.js';
 import flights from './flights.js';
 import growth from './growth.js';
 import house from './house.js';
-import mycar from './mycar.js';
+import mycar from './mycar.js'; // דלק, מצב וגרירה (r5-careers)
+import licenses from './licenses.js'; // הרישיונות ומרכז הרישוי
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, mycar };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, mycar, licenses };

@@ -70,6 +70,7 @@ export default function create() {
       if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
+      lic.center = (await import('./licenses/center.js')).createCenter(ctx, () => eng, lic); // מרכז הרישוי (r5c-d)
       desk = createDesk(ctx, () => eng, lic, acts.careers.list);
       eng.api.license = lic; // missions.license.owned('LIC-05') · list() · grant(id)
       eng.api.desk = desk; // missions.desk.special(job) · arm(job) · reason(job)
@@ -105,6 +106,7 @@ export default function create() {
       eng.update(dt, g);
       if (hint) hint.update(dt);
       if (desk) desk.update(dt);
+      if (lic && lic.center) lic.center.update(dt);
       worldTick(dt);
     },
     frame(alpha, real) {
@@ -127,6 +129,7 @@ export default function create() {
     snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
       worldDispose();
+      if (lic && lic.center) lic.center.dispose();
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
       if (marks) {
         if (addedTo) addedTo.remove(marks.root);
