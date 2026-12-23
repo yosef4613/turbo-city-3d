@@ -328,10 +328,12 @@ export function* buildHead(bld, F, q) {
     for (let k = 0; k <= NA; k++) { const o = (slitJ * row + k) * 3; if (b.P[o + 2] < 0 && Math.abs(b.P[o]) < 0.034) ks.push(k); }
     const vAt = (r, k) => { const o = ((slitJ + r) * row + k) * 3; return [p[o], p[o + 1], p[o + 2]]; };
     const pp = [], ii = [], ww = [], cc = [], nk = ks.length;
+    const zb = Math.max(...ks.map((k) => Math.max(vAt(0, k)[2], vAt(1, k)[2]))) + 0.01; // קיר אחורי ישר — נראה מכל צד
     for (let r = 0; r < 4; r++) for (const k of ks) {
       const u = vAt(1, k), l = vAt(0, k), t = r / 3, in1 = r === 0 || r === 3 ? 0 : 1;
       const q0 = r < 2 ? u : l;
-      pp.push(q0[0] * (1 - 0.08 * in1), q0[1] + (r === 1 ? 0.0045 : r === 2 ? -0.0045 : 0), q0[2] + 0.0165 * in1);
+      const e = k === ks[0] || k === ks[nk - 1] ? 0 : 1; // בקצוות החלל נסגר אל זווית הפה
+      pp.push(q0[0], q0[1] + e * (r === 1 ? 0.0045 : r === 2 ? -0.0045 : 0), in1 ? zb : q0[2]);
       const o = (slitJ * row + k) * 3, jw = jawAt(b.P[o], b.P[o + 1], b.P[o + 2], slitJ * row + k);
       ww.push(r < 2 ? HB : [[B.head, 1 - jw], [B.jaw, jw]]);
       cc.push(...(in1 ? [0.03, 0.006, 0.005] : [0.1, 0.028, 0.022])); void t;
