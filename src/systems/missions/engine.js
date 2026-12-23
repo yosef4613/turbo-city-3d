@@ -478,7 +478,7 @@ export function createEngine(ctx, story, acts) {
 
   // ---------- עזרים לשלבים ----------
   const E = {
-    api, env, place, pos: () => pos || readPos(), vehicle, ensureRole, inRole, spawnNpc, shoulder,
+    api, env, place, pos: () => pos || readPos(), lastCar: () => lastCar, vehicle, ensureRole, inRole, spawnNpc, shoulder,
     roleVehicle: (m, role) => vehicle(m.vehicles[role]),
     say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),

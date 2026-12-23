@@ -432,6 +432,9 @@ function cargoVid(E, st) {
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
   const near = V.nearest ? V.nearest(p.x, p.z, 45, (v) => !isBoat(E, v.id) && !(E.isTrafficAi && E.isTrafficAi(v.id))) : null;
   if (near) { st.vid = near; return near; }
+  // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
+  const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
+  if (lv && D(lv, p) < 400) { st.vid = l; return l; }
   return null;
 }
 
