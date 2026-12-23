@@ -103,12 +103,16 @@ try {
     T.step(2);
     return { started, h: T.state().ui.help, open: T.state().ui.open, inCar: !!pl.vehicle() };
   });
-  ok('m01 מתחילה — הכרטיס בתור', m1.started && (m1.h.pending === 'm01' || (m1.h.card && m1.h.card.id === 'm01')), JSON.stringify({ s: m1.started, pending: m1.h.pending, card: m1.h.card }));
+  // בפרקים 1–2 הכרטיס לא קופץ לבד (card: false בנתונים, f263a185: הסתיר את המסך) — J פותח אותו. הקפיצה לבד נבדקת ב-m14
+  ok('m01 מתחילה — הכרטיס לא קופץ על המסך', m1.started && !m1.h.pending && !m1.h.card, JSON.stringify({ s: m1.started, pending: m1.h.pending, card: m1.h.card }));
   const mw = await ev(() => { const T = window.__TC3D; for (let i = 0; i < 60 && T.state().ui.open !== 'phone'; i++) T.step(10); return { open: T.state().ui.open, card: T.state().ui.help.card }; });
   ok('כשהשיחה בטלפון פתוחה — הכרטיס מחכה (לא קוטע את השיחה)', mw.open !== 'phone' || !(mw.card && mw.card.visible), JSON.stringify(mw));
+  const w1 = await waitCard('m01');
+  ok('m01: גם אחרי השיחה הכרטיס לא קופץ, והשורה מציעה "J — הוראות המשימה"', !w1.h.card && w1.act === 'm01' && (w1.h.barKeys || []).includes('J — הוראות המשימה'), JSON.stringify({ card: w1.h.card, act: w1.act, keys: w1.h.barKeys }));
+  await page.keyboard.press('KeyJ');
   const c1 = await waitCard('m01');
   const t1 = await cardText();
-  ok('הכרטיס של m01 מופיע', !!(c1.h.card && c1.h.card.visible && c1.h.card.id === 'm01'), JSON.stringify(c1));
+  ok('J — הכרטיס של m01 מופיע', !!(c1.h.card && c1.h.card.visible && c1.h.card.id === 'm01'), JSON.stringify(c1));
   ok('"מה עושים" מנתוני המשימה (summary), ושש השורות', /זאב מחכה בטרמינל/.test(t1) && /לאן/.test(t1) && /כמה זמן/.test(t1) && /עם איזה רכב/.test(t1) && /מה מקבלים/.test(t1) && /₪100/.test(t1), t1.replace(/\s+/g, ' ').slice(0, 220));
   await shot('help_card_m01');
   // לא חוסם שליטה: W אמיתי במקלדת — הרכב נוסע כשהכרטיס פתוח
