@@ -389,11 +389,11 @@ function coolerStage(k) {
     const fin = () => {
       if (done) return; done = true;
       fade(true, 220);
-      k.after(0.3, () => { if (dl) dl.stop(); k.gone('alon'); k.P.cameraCut(null); });
+      k.after(0.3, () => { k.cinema(false); if (dl) dl.stop(); k.gone('alon'); k.P.cameraCut(null); });
       k.after(1.3, () => { fade(false, 400); k.lock(false); then(); });
     };
     fade(true, 220);
-    k.after(0.3, () => { dl = k.dolly({ x: BRIDGE.x + 17, y: h + 2.1, z: BRIDGE.z - 5.5, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 0.5, fov: 40 }, { x: BRIDGE.x + 12, y: h + 1.8, z: BRIDGE.z - 4.6, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 1.2, fov: 40 }, 6); });
+    k.after(0.3, () => { k.cinema(true); dl = k.dolly({ x: BRIDGE.x + 17, y: h + 2.1, z: BRIDGE.z - 5.5, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 0.5, fov: 40 }, { x: BRIDGE.x + 12, y: h + 1.8, z: BRIDGE.z - 4.6, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 1.2, fov: 40 }, 6); });
     k.after(1.35, () => { fade(false, 350); k.say(T.bridge || [], 'radio', () => k.after(0.5, fin)); });
     k.after(10, fin);
   }
@@ -425,7 +425,7 @@ function coolerStage(k) {
       if (st.phase === 'drop' && !cine) {
         cine = true;
         st.t0 = M.t + 6;
-        const road = () => k.driveTalk([{ at: 0, lines: T.plan || [] }, { at: 0.3, lines: T.count || [] }, { at: 0.55, lines: T.nahum || [], kind: 'radio' }], () => st.drop);
+        const road = () => k.driveTalk([{ at: 0, lines: T.plan || [] }, { at: 0.42, lines: T.count || [] }], () => st.drop);
         if (p.vid && p.kmh > 6) { k.say(T.bridge || [], 'radio'); road(); } else bridgeShot(road);
       }
       // המרינה: הסירה קשורה, נחום בגשם מחזיק את החבל
@@ -449,7 +449,7 @@ function coolerStage(k) {
       const pr = prop(), vid = boatVid(), o = vid && V.object3d(vid);
       if (!pr || !o || !k.get('nahum')) { beat.done = true; return true; }
       const a = pr.group.position.clone(), b = new THREE.Vector3(), y = DECK.y;
-      k.lock(true);
+      k.lock(true); k.cinema(true);
       k.look('nahum', { x: DECK.x, z: DECK.z });
       k.cam({ x: 884.6, y: y + 2.2, z: 1232.8, lx: 878.4, ly: y + 0.35, lz: 1228.4, fov: 50, sec: 9, hold: true });
       let bc = null;
@@ -461,9 +461,9 @@ function coolerStage(k) {
           o.updateMatrixWorld(); b.set(0, BENCH.y, BENCH.z).applyMatrix4(o.matrixWorld);
           pr.group.position.lerpVectors(a, b, u); pr.group.position.y += Math.sin(u * Math.PI) * 0.75;
           if (beat.t > 0.5 && !beat.g) { beat.g = true; k.N.gesture('nahum', 'brace', 2); }
-          if (u >= 1) { pr.group.visible = false; bc = boatCooler(k, vid); k.sound('place'); k.note('נחום קשר את הצידנית לספסל. "שלא תזוז לך בגלים."', { ms: 3500 }); k.look('nahum', E.pos()); }
+          if (u >= 1) { pr.group.visible = false; bc = boatCooler(k, vid); k.sound('place'); k.look('nahum', E.pos()); }
         }
-        if (beat.t > 4.4) { beat.done = true; k.P.cameraCut(null); k.lock(false); }
+        if (beat.t > 4.4) { beat.done = true; k.P.cameraCut(null); k.cinema(false); k.lock(false); k.note('נחום קשר את הצידנית לספסל. "שלא תזוז לך בגלים."', { ms: 3500 }); }
       });
       return false;
     },
@@ -477,7 +477,7 @@ function seaStage(k) {
   const { M, s, st, E, V, P } = k;
   const W = waveFn(E);
   st.phase = 'basin'; st.med = 100;
-  let vid = null, cooler = null, crest = null, period = 7, scanAt = 0, good = 0, run = 0, d0 = 0, engine = null, rogue = null, rogueSaid = false, counted = false, slow = 0, flash = '', flashT = 0, gasT = 0, placed = false;
+  let vid = null, cooler = null, crest = null, period = 7, scanAt = 0, good = 0, run = 0, d0 = 0, engine = null, rogue = null, rogueSaid = false, counted = false, slow = 0, flash = '', flashT = 0, gasT = 0, placed = false, cast = false;
   const hud = seaHud(k);
   const tele = {};
   const now = () => E.clock();
@@ -573,6 +573,7 @@ function seaStage(k) {
       if (cooler) { const hit = cooler.step(dt, ((tele.roll || 0) * Math.PI) / 180); if (hit > 1.6 && st.phase !== 'basin') lose(Math.min(3, hit), 'הצידנית נחבטה — החזק ישר', 'clank'); }
       const dD = dist(p, DOCK);
       if (st.phase === 'basin') {
+        if (!cast && p.kmh > 4) { cast = true; k.say(s.castOff || [], 'radio'); if (k.N && k.N.wave) k.N.wave('nahum', true); }
         if (dist(p, EXIT) < 24 || p.x < EXIT.x - 6 || dD < 480) { st.phase = 'sea'; d0 = dD; if (p.kmh > 3) k.note('יצאת מהמרינה. הגלים מגיעים ממערב — עלה עליהם באלכסון', { ms: 4500 }); k.dirty(); }
         return undefined;
       }
@@ -619,7 +620,7 @@ function seaStage(k) {
       }
       if (rogue && !rogue.done) {
         const c = rogue.center();
-        if (!rogue.passed && c > p.x + 14) { rogue.passed = true; st.phase = 'dock'; if (!rogueSaid) { rogueSaid = true; k.note('הדייג מכוון אותך בפנס. היכנס לאט אל המזח', { ms: 4500 }); } k.dirty(); }
+        if (!rogue.passed && c > p.x + 14) { rogue.passed = true; st.phase = 'dock'; if (!rogueSaid) { rogueSaid = true; k.note('הדייג מכוון אותך בפנס. היכנס לאט אל המזח', { ms: 4500 }); if (!st.hit) { st.hit = true; if (s.onDamage) k.after(1.2, () => E.say(M, s.onDamage)); } } k.dirty(); }
         if (c > p.x + 75) rogue.end();
       }
       // הלוח
@@ -659,7 +660,7 @@ function clinicStage(k) {
   function meet() {
     st.phase = 'door';
     k.dirty();
-    k.lock(true);
+    k.lock(true); k.cinema(true);
     cl.doorTo = 1; k.sound('doorOpen');
     // יוסף מול הדלת, הרופא יוצא אליו
     const me = cl.at(-2.55, -5.0), inn = cl.at(-2.6, -1.2), out = cl.at(-2.6, -3.35), h = CLINIC.h;
@@ -691,14 +692,14 @@ function clinicStage(k) {
   // ריבי: המגדלור. הרופא חוזר פנימה אל הילד, והמצלמה עולה ומראה לאן
   function rivi() {
     st.phase = 'rivi';
-    k.dirty();
+    k.dirty(); k.cinema(true);
     const inn = cl.at(-2.6, -1.0);
     k.walk('island_doctor', [inn], { then: () => { k.gone('island_doctor'); inHand.group.visible = false; cl.doorTo = 0; } });
     const L = k.poi('lighthouse') || { x: 208, z: 2050 }, b = E.pos(), y = groundY(E, b.x, b.z);
     const d = dist(b, L), ux = (L.x - b.x) / d, uz = (L.z - b.z) / d;
     const dl = k.dolly({ x: b.x - ux * 16, y: y + 9, z: b.z - uz * 16, lx: b.x + ux * 20, ly: y + 6, lz: b.z + uz * 20, fov: 50 }, { x: b.x - ux * 6, y: y + 34, z: b.z - uz * 6, lx: L.x, ly: 24, lz: L.z, fov: 24 }, 5.5);
     let fin = false;
-    const end = () => { if (fin) return; fin = true; dl.stop(); P.cameraCut(null); k.lock(false); st.phase = 'over'; };
+    const end = () => { if (fin) return; fin = true; dl.stop(); P.cameraCut(null); k.cinema(false); k.lock(false); st.phase = 'over'; };
     k.say(s.rivi || [], 'call', () => k.after(0.4, end));
     k.after(22, end);
   }
