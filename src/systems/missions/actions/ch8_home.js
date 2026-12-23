@@ -988,7 +988,7 @@ SCENES['h2.s6'] = {
   },
   tick(X, dt) { const b = X.S.data.blue; if (b) { if (X.line && X.line.id !== 'h2.10') b.k = Math.max(0.25, b.k - dt * 0.4); b.tick(dt); } },
   line: { 'h2.12': (X) => { const a = X.S.actors.get('alon'); if (a) { X.give = 0.01; } } },
-  shots: { open: { from: [0.95, 1.5, -1.35], at: [-0.12, 1.3, 1.1], fov: 52, to: { from: [0.75, 1.5, -1.1], at: [-0.1, 1.32, 1.1] }, sec: 4 } },
+  shots: { close: null, open: { from: [0.95, 1.5, -1.35], at: [-0.12, 1.3, 1.1], fov: 52, to: { from: [0.75, 1.5, -1.1], at: [-0.1, 1.32, 1.1] }, sec: 4 } },
   end(X) { X.S.unprop('cake'); },
 };
 SCENES['h2.s8'] = {
