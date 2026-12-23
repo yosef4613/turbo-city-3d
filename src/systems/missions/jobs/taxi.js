@@ -23,9 +23,9 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---------- התעריף (המונה) ----------
 export const TARIFF = {
-  open: 24, // פתיחה (12 במשחק הקודם)
-  perM: 0.24, // לכל מטר נסיעה (0.12)
-  min: 36, // מינימום (18)
+  open: 60, // פתיחה (12 במשחק הקודם). סבב 4: 24→60 ו-0.24→0.3 — המונית שילמה ₪76–140 לדקה, ושאר העבודות 160–220
+  perM: 0.3, // לכל מטר נסיעה (0.12)
+  min: 60, // מינימום (18)
   perSlowSec: 0.4, // זמן המתנה — כשהמונית כמעט עומדת (פקק, רמזור), כמו מונה אמיתי
   slowKmh: 12,
   night: 1.25, // "תעריף 2" — לילה
@@ -218,7 +218,7 @@ export function makeTaxiJob(E, j, h, force) {
       objective: `איסוף נוסע: ${pickName} · הורדת נוסע ${h.heb('ב', destName)}`,
     }],
     reward: { money: Math.round(est / 10) * 10 }, // מתעדכן בסוף הנסיעה: המונה + הטיפ
-    done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
+    bad: (force && force.bad) || null, badKind: (force && force.kind) || 'call', done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
   };
 }
 
@@ -422,6 +422,8 @@ const TX = {
       }
     }
     st.meter = null;
+    // הסבלנות לפי המרחק: מי שרחוק (משימת צד, התחלה מהטלפון) לא נכשל לפני שהיה יכול להגיע
+    st.patience = Math.max(PATIENCE, 70 + (D(E.pos(), st.spot || st.pick || E.pos()) * 1.35) / 9);
   },
   tick(M, s, st, E, dt) {
     const T = s.taxi;
@@ -436,7 +438,7 @@ const TX = {
         st.exitW.t += dt;
         if (st.exitW.t >= st.exitW.dur && st.N) { st.exitW = null; st.N.follow(PAX, null); st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading }); }
       }
-      if (st.wait > PATIENCE && D(p, st.pick) > 40) { sayLine(M, st, E, GEN.gone); return { fail: 'time' }; }
+      if (st.wait > st.patience && D(p, st.pick) > 40) { sayLine(M, st, E, GEN.gone); return { fail: 'time' }; }
       const near = D(p, st.spot || st.pick) < WAVE_R;
       if (st.N && near !== st.waving) { st.waving = near; st.N.wave(PAX, near); if (st.hasKid) st.N.wave(KID, near); }
       if (st.N && near) st.N.lookAt(PAX, p.x, null, p.z);
@@ -556,7 +558,8 @@ const TX = {
     if (E && st.vid && E.pos().vid !== st.vid) return 'הנוסע מחכה לך ברכב — חזור אליו (E)';
     return 'סע ' + T.drop + ' · מונה ₪' + Math.floor(st.fare || 0);
   },
-  timeLeft(M, s, st) { return st.phase === 'drop' ? timeLeftOf(M, s, st) : null; },
+  // באיסוף: השעון מופיע כשנשארה דקה ורבע (קודם העבודה נכשלה ב"נגמר הזמן" בלי שום שעון)
+  timeLeft(M, s, st) { if (st.phase === 'pickup') { const l = (st.patience || PATIENCE) - st.wait; return l < 75 ? Math.max(0, l) : null; } return st.phase === 'drop' ? timeLeftOf(M, s, st) : null; },
   exit(M, s, st, E) {
     if (st.meter) { st.meter.remove(); st.meter = null; }
     const N = st.N;
@@ -590,8 +593,12 @@ export function mulberry(seed) {
 }
 function pickOf(st, arr) { return arr[Math.floor(st.r() * arr.length) % arr.length]; }
 
+const s0Char = (M, who) => { const b = who === PAX && M.step && M.step.taxi && M.step.taxi.lines.board; return b && b.char !== 'client' ? b.char : null; };
 function sayLine(M, st, E, line, who = PAX) {
   if (!line) return;
+  // נוסע עם שם (מנשה) — גם השורות הכלליות בקול ובשם שלו
+  const own = s0Char(M, who);
+  if (own && line.char === 'client') line = { ...line, char: own };
   E.say(M, { kind: 'scene', lines: [line] });
   st.say = line.text; st.sayT = readTime(line.text) + 0.6;
   if (st.N) { st.N.talk(who, true); st.talkWho = who; st.talkT = readTime(line.text); }
@@ -656,6 +663,7 @@ function startAlight(M, s, st, E) {
   st.pay = meter + st.tip;
   st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline, breakdown: tipBreakdown(T.type, st.inc) };
   M.def.reward = { ...(M.def.reward || {}), money: st.pay };
+  if (M.def.bad && (late || st.comfort < 40)) M.def.done = [{ do: M.def.badKind, lines: M.def.bad }]; // איחר / נסיעה פרועה — לא "נהגת כמו שעון"
   E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc }, gestures: [...new Set(st.gestLog || [])] });
   // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה (riders.js)
   const v = E.api('vehicles').get(st.vid);
@@ -730,6 +738,7 @@ function watchDriving(M, s, st, E, p, tel, kmh, dt) {
   B.push(kmh); if (B.length > 60) B.shift();
   if (B.length > 20 && B[0] > (((TYPES[s.taxi.type] || {}).quiet) ? 46 : 58) && B[0] - kmh > 34) { B.length = 0; incident(M, s, st, E, 'brake', PENALTY.brake); }
 }
+const RUSH_NOT = new Set(['taxi.gen.red2', 'taxi.gen.wild1', 'taxi.gen.wild3']);
 function incident(M, s, st, E, kind, amount) {
   if (st.cool[kind] > 0) return;
   st.cool[kind] = COOL[kind] || 3;
@@ -756,6 +765,8 @@ function incident(M, s, st, E, kind, amount) {
   else if (type.kid) pool = GEN.family;
   else if (type.quiet) pool = T.lines.wild ? [T.lines.wild, ...GEN.quiet] : GEN.quiet;
   else pool = kind === 'hit' ? GEN.hit : kind === 'red' ? GEN.red : GEN.wild;
+  if (type.rush) pool = pool.filter((l) => !RUSH_NOT.has(l.id)); // ממהר לא אומר "לאט" ו"אני לא ממהר"
+  if (!pool.length) return;
   const said = st.said || (st.said = new Set());
   let fresh = pool.filter((l) => !said.has(l.id));
   if (!fresh.length) { for (const l of pool) said.delete(l.id); fresh = pool; }

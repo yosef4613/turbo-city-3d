@@ -821,7 +821,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       id: force && force.gig ? 'gig:' + force.gig : 'job:delivery', kind: 'job', job: 'delivery', title, giver: (force && force.giver) || (jobDef && jobDef.giver) || 'rivi', chapter: 0,
       gig: (force && force.gig) || null, summary: (force && force.summary) || '', note,
       start: { at: shop.poi }, intro: { kind: g, lines: introLines }, steps,
-      reward: { money: est }, est, done: doneLines.length ? [{ do: g, lines: doneLines.slice(0, 2) }] : [],
+      reward: { money: est }, est, bad: (force && force.bad) || null, badKind: g, done: doneLines.length ? [{ do: g, lines: doneLines.slice(0, 2) }] : [],
       fail: { kind: g, lines: failLines(parcels[0].type) }, variant: first.variant || null,
       dlv: { shop: { id: shop.id, brand: shop.brand, name: shopName, poi: shop.poi, road }, parcels, stops, special, rank: r, n },
     };
@@ -1168,7 +1168,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     let ex = Math.max(0, lat - 7) + Math.max(0, Math.abs(along) - 6.5) * clamp01((Math.abs(sp) * 3.6 - 30) / 50);
     const tel = V.telemetry ? V.telemetry(p.vid) : null;
     if (tel && tel.slip > 0.35 && Math.abs(sp) > 6) ex += (tel.slip - 0.35) * 8;
-    if (ex > 0) damage(run, ex * 2.2 * dt, 'rough');
+    if (ex > 0) damage(run, ex * 1.1 * dt, 'rough');
   }
 
   // ---------- צעד של כל המשחק (side.tick): חזותי, הסחיבה, האנימציות, הנזק, המד ----------
@@ -1535,6 +1535,8 @@ export function createDelivery(E, cfg, jobDef, state) {
         E.notify(fmt(T.specialWin, { r: sp, pay: E.nf(total) }), { kind: 'ok', urgent: true, ms: 4000 });
       } else E.notify(T.specialKept, { kind: 'warn', ms: 4000 });
     }
+    // משימת צד שהגיעה שבורה / באיחור / קרה — לא "הגיעו שלמות ובזמן!" אלא מה שקרה באמת (gigs.json: bad)
+    if (M.def.bad && (run.late || run.pays.some((x) => x.cond < 55 || x.holy === 'hit' || (x.fresh != null && x.fresh < 35)))) M.def.done = [{ do: M.def.badKind || 'call', lines: M.def.bad }];
     M.def.reward = { money: total };
     const S = SS();
     S.count = (S.count || 0) + n;
