@@ -1,0 +1,86 @@
+// החפצים של יוסף: תיקים ומזוודות (brand ‏bags) וכלי בית (brand ‏homeware) שקנה בחנויות — מה יש לו ואיפה זה עכשיו.
+// נתונים בלבד (בלי three): הציור של התיק — player/bag.js; כלי הבית בבית — home/house8/keep8.js. שמירה וטעינה — אצל player.
+//
+// תיק אחד ביד (או על הגב) בכל רגע: held(). כשיוסף ברכב התיק בתא המטען: at() = { at: 'hand' | 'trunk', vid }.
+// carry — איך מחזיקים: 'hand' (תלוי מהידית ליד הירך), 'roll' (נגררת על גלגלים), 'back' (על הגב).
+// size — [אורך, גובה, עובי] במטרים. color / trim — הגוף והידיות.
+
+export const BAGS = [
+  { id: 'bag-leather', name: 'תיק יד מעור חום', price: 240, kind: 'satchel', carry: 'hand', size: [0.37, 0.27, 0.11], color: '#7a4a26', trim: '#4e2c14' },
+  { id: 'bag-brief', name: 'תיק מסמכים שחור', price: 290, kind: 'case', carry: 'hand', size: [0.43, 0.31, 0.1], color: '#1b1c20', trim: '#c9a85a' },
+  { id: 'bag-pack', name: 'תרמיל כחול', price: 160, kind: 'pack', carry: 'back', size: [0.3, 0.42, 0.15], color: '#2a5596', trim: '#1b2c48' },
+  { id: 'bag-hike', name: 'תרמיל טיולים ירוק', price: 320, kind: 'hike', carry: 'back', size: [0.33, 0.58, 0.2], color: '#4c6a35', trim: '#2b3320' },
+  { id: 'bag-cabin', name: 'מזוודת עלייה למטוס כחולה', price: 280, kind: 'suitcase', carry: 'hand', size: [0.52, 0.36, 0.19], color: '#2467a8', trim: '#20242b' },
+  { id: 'bag-large', name: 'מזוודה גדולה בורדו', price: 420, kind: 'trolley', carry: 'roll', size: [0.45, 0.64, 0.26], color: '#7c2036', trim: '#23252a' },
+  { id: 'bag-duffel', name: 'תיק נסיעות', price: 180, kind: 'duffel', carry: 'hand', size: [0.54, 0.28, 0.24], color: '#3f4853', trim: '#a87443' },
+];
+
+export const HOME = [
+  { id: 'home-pots', name: 'סט סירים', price: 320, kind: 'pots', color: '#2f7a5c', trim: '#23282b' },
+  { id: 'home-kettle', name: 'קומקום', price: 120, kind: 'kettle', color: '#c23a2c', trim: '#26292b' },
+  { id: 'home-plates', name: 'סט צלחות', price: 190, kind: 'plates', color: '#fbfaf6', trim: '#1f5fae' },
+  { id: 'home-lamp', name: 'מנורת שולחן', price: 160, kind: 'lamp', color: '#2f7f86', trim: '#b48f42' },
+  { id: 'home-clock', name: 'שעון קיר', price: 130, kind: 'clock', color: '#8a5a30', trim: '#b48f42' },
+  { id: 'home-vase', name: 'אגרטל עם פרחים', price: 95, kind: 'vase', color: '#3a6fb5', trim: '#e8b93a' },
+  { id: 'home-glasses', name: 'סט כוסות וקנקן', price: 85, kind: 'glasses', color: '#8ec5dc', trim: '#9a6a3c' },
+  { id: 'home-bread', name: 'ארגז לחם', price: 110, kind: 'bread', color: '#c08a4e', trim: '#8a5a30' },
+];
+
+const KIND = new Map([...BAGS.map((x) => [x.id, 'bags']), ...HOME.map((x) => [x.id, 'home'])]);
+const ITEM = new Map([...BAGS, ...HOME].map((x) => [x.id, x]));
+/** הפריט לפי מזהה, או לפי השם שכתוב בתפריט של החנות */
+export const itemOf = (id) => ITEM.get(id) || null;
+export const byName = (name) => [...ITEM.values()].find((x) => x.name === name) || null;
+export const isBag = (id) => KIND.get(id) === 'bags';
+
+export function createBelongings() {
+  let mine = [], held = null, at = 'hand', vid = null; // mine — לפי סדר הקנייה
+  const subs = new Set();
+  const emit = (what) => { for (const f of [...subs]) { try { f(what); } catch { /* מאזין תקול לא עוצר את הקנייה */ } } };
+  const api = {
+    /** קנו. תיק חדש — מיד ביד (הקודם נשאר בבית, בארון). false — מזהה לא מוכר */
+    own(id) {
+      if (!KIND.has(id)) return false;
+      const isNew = !mine.includes(id);
+      if (isNew) mine.push(id);
+      if (isBag(id) && (isNew || !held)) { held = id; at = 'hand'; vid = null; }
+      emit(isNew ? 'own' : 'hold');
+      return true;
+    },
+    has: (id) => mine.includes(id),
+    /** kind: 'bags' | 'home' | בלי — הכול. מחזיר את הפריטים עצמם (מ-BAGS / HOME) */
+    list: (kind) => mine.filter((id) => !kind || KIND.get(id) === kind).map((id) => ITEM.get(id)),
+    /** התיק שיוסף לקח איתו (מזהה), גם כשהוא בתא המטען; null — בלי תיק */
+    held: () => held,
+    /** לקחת תיק שיש לו (ליד), או null — להשאיר בבית */
+    hold(id) {
+      if (id == null) { if (!held) return true; held = null; at = 'hand'; vid = null; emit('hold'); return true; }
+      if (!isBag(id) || !mine.includes(id)) return false;
+      if (held === id && at === 'hand') return true;
+      held = id; at = 'hand'; vid = null; emit('hold');
+      return true;
+    },
+    /** איפה התיק: { at: 'hand' | 'trunk', vid } | null */
+    at: () => (held ? { at, vid } : null),
+    /** לשים בתא המטען של רכב / לקחת ממנו ליד */
+    stow(carId) { if (!held || carId == null || (at === 'trunk' && vid === carId)) return false; at = 'trunk'; vid = carId; emit('move'); return true; },
+    take() { if (!held || at === 'hand') return false; at = 'hand'; vid = null; emit('move'); return true; },
+    /** מזהי הרכבים מתחלפים בטעינה: carId — הרכב שנשמר עם השחקן. תיק בתא של רכב אחר חוזר ליד */
+    save: (carId) => ({ own: mine.slice(), held, at: held && at === 'trunk' && (carId === undefined || vid === carId) ? 'trunk' : 'hand' }),
+    /** שמירה ישנה או משחק חדש (בלי s) — ריק. newCar — הרכב שנטען */
+    load(s, newCar = null) {
+      mine = []; held = null; at = 'hand'; vid = null;
+      if (s && typeof s === 'object') {
+        for (const id of Array.isArray(s.own) ? s.own : []) if (KIND.has(id) && !mine.includes(id)) mine.push(id);
+        if (isBag(s.held) && mine.includes(s.held)) { held = s.held; if (s.at === 'trunk' && newCar != null) { at = 'trunk'; vid = newCar; } }
+      }
+      emit('load');
+    },
+    /** fn('own' | 'hold' | 'move' | 'load') בכל שינוי. מחזיר פונקציה שמבטלת */
+    onChange(fn) { subs.add(fn); return () => subs.delete(fn); },
+  };
+  return api;
+}
+
+/** המופע האחד של המשחק */
+export const belongings = createBelongings();
