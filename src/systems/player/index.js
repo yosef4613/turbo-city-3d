@@ -22,6 +22,7 @@ import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
 import { createRescue } from './rescue.js';
 import { createOnePass } from './onepass.js'; // r3-interior-cam: יוסף בקריאת ציור אחת בתוך מבנים // r9-wasted: פינוי לבית החולים, R לרכב תקוע
+import { meshProxy } from '../../shared/mesh_proxy.js';
 
 const POI_RADIUS = 30;
 const ENTER_RADIUS = 5;
@@ -133,14 +134,17 @@ export default function createPlayer() {
       const d = w.raycastGround(x, z);
       return !(d > 0.2 && (y == null || d <= y + 1.2));
     },
-    boxes: (x, z, r, y) => { // y — גובה הרגליים (מתחת לגשר "כאן" הוא הקרקע ולא הסיפון)
+    boxes: (x, z, r, y, seg) => { // seg — רק קופסאות שנוגעות במלבן הזה (קרן המצלמה) · y — גובה הרגליים (מתחת לגשר "כאן" הוא הקרקע ולא הסיפון)
       if (platform) return platform.boxes || NO_BOXES;
       const list = ctx.api('city').collidersNear(x, z, r) || [];
-      const out = [], here = ground(x, z, y);
+      if (!list.length) return NO_BOXES;
+      const out = []; let here = NaN;
       for (const b of list) {
+        if (seg && (b.minX > seg.x1 || b.maxX < seg.x0 || b.minZ > seg.z1 || b.maxZ < seg.z0)) continue;
         if (typeof b.id === 'string' && b.id.startsWith('vol:')) continue; // הולך הרגל נכנס — הקירות עצמם ב-volumes
         // (r4-bridges) מעקות ועמודים של גשרים (rail) — עם גובה מוחלט: לא חוסמים את מי שהולך מתחת לסיפון או מעל לעמוד
         if (b.rail && Number.isFinite(b.y0) && Number.isFinite(b.y1)) { out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: b.y0, top: b.y1 }); continue; }
+        if (here !== here) here = ground(x, z, y);
         if (b.y1 < here - 1) continue; // כולה מתחת למשטח שהולכים עליו (עמוד של גשר מתחת לסיפון)
         const base = ground((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
         out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8), exact: !!b.exact });
@@ -578,7 +582,7 @@ export default function createPlayer() {
     puppetMesh() {
       if (!char) return null;
       let mat; try { mat = insideMat(); } catch (e) { return null; }
-      const m = Object.create(char.mesh); m.material = mat; m.children = []; m.parent = null; m.visible = true; return m;
+      const m = meshProxy(char.mesh); m.material = mat; m.children = []; m.parent = null; m.visible = true; return m;
     },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     // blend: זמן המעבר אל הקטע (שניות; 0 — חיתוך ישר). cameraCut(null, {jump:true}) — חזרה בלי מעבר (כשהמצלמה רחוקה מאוד)

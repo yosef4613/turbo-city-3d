@@ -171,7 +171,7 @@ export function createMarkers3d(heightAt) {
     return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
   })();
   function chev() {
-    const m = new THREE.Mesh(chevGeo, new THREE.MeshBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }));
+    const m = new THREE.Mesh(chevGeo, new THREE.MeshBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4 }));
     m.renderOrder = 2;
     root.add(m);
     return m;

@@ -220,15 +220,20 @@ try {
     const tr = T.api('traffic');
     let red = null;
     for (const n of g.nodes.filter((x) => x.signal).slice(0, 12)) {
-      const e = g.edges.find((x) => (x.a === n.id || x.b === n.id) && x.pts.length > 4 && x.cls !== 'highway');
-      if (!e) continue;
-      const pts = e.a === n.id ? e.pts : e.pts.slice().reverse();
-      let acc = 0, k = 1;
-      for (; k < pts.length && acc < 45; k++) acc += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-      const s = { x: pts[k - 1][0], z: pts[k - 1][1] };
-      const h = Math.atan2(n.x - s.x, -(n.z - s.z));
-      red = { n, s, h };
-      break;
+      for (const e of g.edges.filter((x) => (x.a === n.id || x.b === n.id) && x.pts.length > 4 && x.cls !== 'highway')) {
+        const pts = e.a === n.id ? e.pts : e.pts.slice().reverse();
+        let acc = 0, k = 1;
+        for (; k < pts.length && acc < 45; k++) acc += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+        if (acc < 45) continue;
+        const s = { x: pts[k - 1][0], z: pts[k - 1][1] };
+        const h = Math.atan2(n.x - s.x, -(n.z - s.z));
+        // הנהג כאן מחזיק רק גז, בלי הגה: צריך זרוע ישרה. בזרוע מתעקלת הוא עולה על המדרכה ונתקע בעמוד הרמזור לפני הצומת
+        const off = Math.max(...pts.slice(0, k).map((q) => Math.abs((q[0] - s.x) * Math.cos(h) + (q[1] - s.z) * Math.sin(h))));
+        if (off > 1) continue;
+        red = { n, s, h };
+        break;
+      }
+      if (red) break;
     }
     out.redNode = red && red.n.id;
     if (red) {
@@ -240,10 +245,13 @@ try {
       T.api('traffic').clearArea && T.api('traffic').clearArea(red.n.x, red.n.z, 70);
       T.input.hold('up');
       let maxK = 0;
+      out.near = 1e9;
       for (let i = 0; i < 60; i++) {
         T.step(5);
         const pp = P.position();
         maxK = Math.max(maxK, pp.kmh || 0);
+        const dn = Math.hypot(pp.x - red.n.x, pp.z - red.n.z);
+        if (dn < out.near) { out.near = dn; out.nearKmh = Math.round(pp.kmh || 0); out.light = tr.signal(red.n.id, pp.heading + Math.PI); }
         if (Math.hypot(pp.x - red.s.x, pp.z - red.s.z) > 60) break;
       }
       T.input.release('up');
@@ -262,6 +270,7 @@ try {
     return out;
   });
   ok('בנסיעה האמיתית המונה רץ (מעל המינימום)', w.fare && w.fare.meters > 10 && w.fare.fare > TARIFF.min, w.fare && `${w.fare.meters} מ' · ₪${w.fare.fare} · עד ${w.maxKmh} קמ"ש`);
+  ok('הרכב באמת נכנס לצומת, באדום ובמהירות', w.redSwitch === 1 && w.near < 9 && w.nearKmh > 25 && w.light === 'red', `צומת ${w.redNode} · ${w.near && w.near.toFixed(1)} מ' מהמרכז · ${w.nearKmh} קמ"ש · ${w.light}`);
   ok('אור אדום נתפס', w.inc.includes('red'), `צומת ${w.redNode} · ${w.inc.join(',')}`);
   ok('מכות נספרות', w.inc.filter((k) => k === 'hit').length >= 2, w.inc.join(','));
   ok('בנסיעה פרועה הנוחות והטיפ יורדים', w.fare && w.fare.comfort < clean.comfort && w.fare.tip < clean.tip && w.fare.pay === w.fare.fare + w.fare.tip, `נקייה: נוחות ${clean.comfort} טיפ ₪${clean.tip} · פרועה: נוחות ${w.fare && w.fare.comfort} טיפ ₪${w.fare && w.fare.tip}`);

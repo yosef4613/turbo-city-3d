@@ -971,7 +971,8 @@
      "after": 6,
      "cut": {
       "at": "garage_turbo",
-      "time": "morning"
+      "time": "morning",
+      "car": true
      }
     },
     "clock": 0.5
