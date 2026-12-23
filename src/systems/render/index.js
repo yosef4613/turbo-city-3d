@@ -6,6 +6,7 @@
 // איכות אוטומטית (ההגדרה quality='auto', ברירת המחדל): מתחילה בבינונית, עולה/יורדת לפי הקצב, עם רזולוציה דינמית (autoq.js).
 // יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
 // preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
@@ -54,7 +55,7 @@ const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד הא�
 // למה 1000 מ' ברחוב: בלי occlusion culling, מגובה הרחוב רוב האריחים שבין 1 ל-3 ק"מ מוסתרים בבניינים הקרובים אבל
 // מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
 // הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
-export const VIEW = { near: 1000, far: 3200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
+export const VIEW = { near: 1000, far: 3200, fly: 2200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
 
 // סדר הציור של האטומים (r6-gpu, ‏HD 620 — fill-rate): three ממיין לפי renderOrder ואז לפי מזהה החומר, כך שהשמיים
 // (renderOrder ‎-1000) והמים (‎-10) צוירו ראשונים על כל המסך, והקרקע (חומר ותיק — מזהה נמוך) לפני הבניינים: כל פיקסל
@@ -326,7 +327,9 @@ export default function createRender() {
     const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
     const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
     // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
-    return viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k));
+    // r5-fly: מכלי טיס — עד VIEW.fly (העיר שמעבר נמזגת לאובך; כל ק"מ נוסף הוא עוד ~20 אריחים)
+    const F = FV.on ? VIEW.far + (VIEW.fly - VIEW.far) * FV.k : VIEW.far;
+    return viewNear + Math.max(0, F - viewNear) * (1 - (1 - k) * (1 - k));
   }
   function updateView(dt) {
     const V = ATMO.view.value;
@@ -1125,7 +1128,7 @@ export default function createRender() {
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
       if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
-      const skipSh = interior > 0 || probeNoShPass || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
+      const skipSh = interior > 0 || probeNoShPass || (shOwn && quality === 'low' && FV.on && Math.min(FV.agl, FV.alt) > 100 && !override) || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;

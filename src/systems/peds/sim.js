@@ -7,6 +7,7 @@
 //  · בתחנת אוטובוס: ספסל של 4, השאר עומדים מול הכביש.
 // חדש ב-3D: מתחמקים מרכב (קפיצה הצידה), מסתכלים כשצופרים, ואם בכל זאת נפגעים — נופלים וקמים (בלי פגיעה גרפית).
 import * as THREE from 'three';
+import { flightView as FV } from '../../shared/flight_view.js';
 import { buildPedGraph, sampleLane, hyp, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F, STYLE } from './mesh.js';
 // r3-perf3: עזרים ברמת המודול — בלי סגירות חדשות בכל פריים / מופע
@@ -991,8 +992,16 @@ export function createPedSim(ctx) {
     const jump = lastPX == null || hyp(px - lastPX, pz - lastPZ) > 120;
     lastPX = px; lastPZ = pz;
     if (jump) { while (agents.length) removeAgent(agents.length - 1); for (const s of stops) s.n = 0; candT = -10; }
+    // r5-fly: גבוה מעל הרחוב — בלי הולכי רגל: יוצאים אחד־אחד (לא כולם יחד), ולא נוצרים חדשים. חוזרים בירידה, מתחת ל-60 מ'
+    if (FV.on && !FV.street) {
+      if (tick % 3 === 0 && agents.length) removeAgent(agents.length - 1);
+      candT = -10; zact.length = 0; vnear.length = 0;
+      for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
+      return;
+    }
     if (simT - avoidT > 2) { avoidT = simT; refreshAvoid(); const R = api('render'); const w = R && R.wetness ? R.wetness() : 0; rainHurry = Number.isFinite(w) && w > 0.35; }
-    if (simT - candT > 1 || jump) { candT = simT; refreshCandidates(px, pz, q.R); }
+    const air = FV.on && FV.alt > 40; // r5-fly: מגובה כזה מי שמופיע הוא נקודה — מותר גם בתוך התמונה, והרחוב מתמלא לפני הנחיתה
+    if ((simT - candT > 1 && !FV.fast) || jump) { candT = simT; refreshCandidates(px, pz, q.R); }
     if (tick % 15 === 0 || jump) pollCrossings(px, pz, q.R);
     // הופעה / היעלמות
     if (tick % 20 === 0 || jump) {
@@ -1000,10 +1009,10 @@ export function createPedSim(ctx) {
       const want = targetCount();
       let walkers = 0;
       for (const a of agents) if (!a.stop && !a.plaza) walkers++;
-      const n = jump ? want : Math.min(3, want - walkers);
-      for (let i = 0; i < n; i++) spawnOne(px, pz, q.R, ci, jump);
-      for (let i = 0; i < (jump ? 12 : 1); i++) spawnStopWaiters(px, pz, q.R, ci, jump);
-      for (let i = 0; i < (jump ? 30 : 1); i++) spawnPlaza(px, pz, q.R, ci, jump);
+      const n = FV.fast ? 0 : jump ? want : Math.min(3, want - walkers); // r5-fly: חולפים מהר בגובה — לא מולידים כאן
+      for (let i = 0; i < n; i++) spawnOne(px, pz, q.R, ci, jump || air);
+      for (let i = 0; i < (FV.fast ? 0 : jump ? 12 : 1); i++) spawnStopWaiters(px, pz, q.R, ci, jump || air);
+      for (let i = 0; i < (FV.fast ? 0 : jump ? 30 : 1); i++) spawnPlaza(px, pz, q.R, ci, jump || air);
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
         const d = hyp(a.x - px, a.z - pz);
@@ -1015,7 +1024,7 @@ export function createPedSim(ctx) {
       const V = api('vehicles');
       const list = V && V.listInto ? V.listInto(vlist) : V && V.list ? V.list() : [];
       vnear.length = 0; // r3-perf-cpu: אותו מערך (בלי הקצאה כל שני צעדים)
-      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
+      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (v.driver === 'player' && FV.alt > 4) continue; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
       reactCars(dt * 2);
     }
     if (tick % 4 === 0) { separate(); avoidStanding(); scanZebras(dt * 4); }

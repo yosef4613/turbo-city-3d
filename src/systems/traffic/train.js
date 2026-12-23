@@ -4,6 +4,7 @@
 // · דלתות הזזה בצד הרציף נפתחות אחרי העצירה ונסגרות לפני היציאה.
 // · נוסעים (רק גברים, בחורים וילדים — מערכת הדמויות הקיימת, player/npc) יורדים מהרכבת והולכים ליציאה, ואחרים שחיכו
 //   על הרציף עולים — רק כשהשחקן קרוב (≤ 170 מ'), מתוך מאגר קטן של דמויות.
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { createGB } from './geo.js';
 import { RAIL, railPath } from '../../shared/rail.js';
@@ -163,6 +164,7 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   const platPt = (T, st, s, lat) => { P.at(s, _q); const sg = Math.sign(T.off); return [_q.x - _q.tz * lat * sg, st.y + PLAT_UP, _q.z + _q.tx * lat * sg]; };
   function spawnStop(T, st, kind) {
     if (!npc) { loadNpc(); return; }
+    if (FV.on && (FV.fast || FV.alt > 60)) return; // r5-fly: מלמעלה לא רואים את הנוסעים, ובניית 2–4 דמויות בצעד אחד עלתה ~50 מ"ש
     if ((st.x - focusRef.x) ** 2 + (st.z - focusRef.z) ** 2 > NEAR * NEAR) return;
     const doorS = [];
     for (let k = 0; k < nCars; k++) {

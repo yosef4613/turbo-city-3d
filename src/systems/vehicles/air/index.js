@@ -22,9 +22,11 @@ import * as THREE from 'three';
 import { AIR } from './types.js';
 import { mkInfo } from '../specs.js';
 import { createPads } from './pads.js';
+import { feelOf } from './feel.js';
 import { createFlight, newState } from './fly.js';
 import { buildAircraft, SEATS } from './models.js';
 import { createParked } from './parked.js';
+import { flightView, setFlightView } from '../../../shared/flight_view.js';
 import { prepareShop, shopReady } from './models_shop.js'; // r5-air-shop
 import { createAirHud } from './hud.js';
 import { createShadow } from './shadow.js';
@@ -97,7 +99,7 @@ export function createAir(host) {
   // הפרמטרים שהחלקים המשותפים של vehicles קוראים (טלמטריה, זוגות, גרירה)
   function derive(info) {
     const m = info.mass;
-    return { m, P: info.power * 1000, vmax: info.vmax, comY: 0, comZ: 0, comp0: 0, susp: 0, nitroCap: 1, redline: 2700, idle: 800, boat: false, air: true, big: false, I: [m * 4, m * 4, m * 2], invI: [1 / (m * 4), 1 / (m * 4), 1 / (m * 2)], mu: 1, wbG: 1, ratios: [1], N: 1 };
+    return { feel: feelOf(info), m, P: info.power * 1000, vmax: info.vmax, comY: 0, comZ: 0, comp0: 0, susp: 0, nitroCap: 1, redline: 2700, idle: 800, boat: false, air: true, big: false, I: [m * 4, m * 4, m * 2], invI: [1 / (m * 4), 1 / (m * 4), 1 / (m * 2)], mu: 1, wbG: 1, ratios: [1], N: 1 };
   }
   function init(v, pose) {
     v.p = new THREE.Vector3(); v.q = new THREE.Quaternion(); v.vel = new THREE.Vector3(); v.w = new THREE.Vector3(); v.prevP = new THREE.Vector3(); v.prevQ = new THREE.Quaternion();
@@ -131,6 +133,9 @@ export function createAir(host) {
   let errs = 0;
   const _pp = {};
   function update(dt) {
+    // מצב הגובה לשאר המערכות (shared/flight_view.js)
+    const fv = recOf(current());
+    if (fv) { const h = W().heightAt(fv.p.x, fv.p.z); setFlightView(fv, W().isWater(fv.p.x, fv.p.z) ? Math.max(h, W().waterLevel() || 0) : h); } else if (flightView.on) setFlightView(null);
     // F על הקרקע — מצב קל / אמיתי
     const inp = host.ctx.input, me = inp && inp.pressed('action') ? recOf(current()) : null;
     if (me && me.A.ground && api0('player').controlEnabled()) {
@@ -203,7 +208,7 @@ export function createAir(host) {
     const v = recOf(vid); if (!v) return null;
     const A = v.A;
     return {
-      vid, type: v.type, air: v.info.air, x: r2(v.p.x), y: r2(v.p.y), z: r2(v.p.z), heading: A.yaw, alt: r2(v.p.y), agl: r2(A.agl), kmh: Math.round(Math.abs(A.vf) * KMH), vs: r2(A.vs),
+      vid, type: v.type, air: v.info.air, len: v.info.len, vR: v.ph.feel.vR || 0, x: r2(v.p.x), y: r2(v.p.y), z: r2(v.p.z), heading: A.yaw, alt: r2(v.p.y), agl: r2(A.agl), kmh: Math.round(Math.abs(A.vf) * KMH), vs: r2(A.vs),
       spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
     };
   }

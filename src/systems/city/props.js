@@ -2,6 +2,7 @@
 // (אטלס קנבס, מאירים בלילה), ספסלים, פחים, ברזי כיבוי ותמרורי עצור — וכולם נשברים (city:prop-broken).
 // סבב 4 (מהירות 45): כל התפאורה הקרובה (פנסים, רמזורים, ספסלים, פחים, ברזים, תמרורים) — רשת "שליפה" אחת (pull.js):
 // קריאת ציור אחת + אחת במעבר הצל (רק הפנסים והרמזורים הקרובים), במקום 13 + 5.
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { Geo, col, hash1 } from './geo.js';
 import { K, U } from './materials.js';
@@ -454,6 +455,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
         for (let k = 0; k < l.length; k++) {
           const b = l[k];
           if (b.broken || b.solid) continue;
+          if (FV.on && b.kind && FV.alt > (b.kind === 'lamp' ? 9 : 2.5) && v.driver === 'player') continue; // r5-fly: טסים מעל — לא שוברים פנסים ופחים
           const dx = b.x - v.x, dz = b.z - v.z;
           if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
         }
@@ -463,7 +465,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
 
   // ---------- עדכון בכל פריים ----------
   // ראשי הפנסים נדלקים לבד (סוג LAMP בחומר הבניינים — uNight); כאן רק השלטים, שלוליות האור והרמזורים
-  let sigTick = 0;
+  let sigTick = 0, flyH = 0;
   function frame(night, cam, signalOf) {
     halos.frame(night, cam);
     if (Math.abs(night - lastNight) > 0.02) {
@@ -491,7 +493,14 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const lo = nearK <= 0.5;
       R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
       R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
-      const sr = lo ? 80 : 120;
+      // r5-fly: מכלי טיס הטווח נמדד באלכסון (עם הגובה) — מגובה 200 מ' אין תפאורת רחוב. במדרגות של 10 מ', כדי לא לבנות את הרשימה בכל פריים
+      if (FV.on || flyH) {
+        const h = Math.floor(FV.alt / 10) * 10;
+        if (h !== flyH) { flyH = h; set.dirty = true; }
+        for (let q = 0; q < 8; q++) if (q < 2 || q > 4) R[q] = h < R[q] ? Math.sqrt(R[q] * R[q] - h * h) : 0;
+        R[2] = R[3] = R[2] * (1 - 0.35 * FV.k);
+      }
+      const sr = (lo ? 80 : 120) * (FV.on && FV.alt > 60 ? 0 : 1);
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
       if (!viewMode) set.refresh(cam.x, cam.z);
     }

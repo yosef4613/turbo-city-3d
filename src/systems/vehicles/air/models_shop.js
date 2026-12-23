@@ -6,11 +6,12 @@ import { Part, SIDE, bake, geom, ball } from './models_shop_kit.js';
 import { heliTour, heliExec } from './models_shop_heli.js';
 import { planeTwin, planeJet } from './models_shop_plane.js';
 
+// eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 export const SEATS_SHOP = {
-  heli_tour: { seat: { x: 0.46, y: 1.08, z: -1.62 }, eye: { x: 0.46, y: 1.84, z: -1.72 }, door: { x: 1.95, z: -1.8 } },
-  heli_exec: { seat: { x: 0.52, y: 1.34, z: -2.78 }, eye: { x: 0.52, y: 2.08, z: -2.92 }, door: { x: 2.0, z: -2.8 } },
-  plane_twin: { seat: { x: -0.27, y: 1.08, z: -0.72 }, eye: { x: -0.27, y: 1.74, z: -0.84 }, door: { x: -1.25, z: 1.15 } },
-  plane_jet: { seat: { x: -0.35, y: 1.26, z: -3.0 }, eye: { x: -0.35, y: 2.0, z: -3.12 }, door: { x: -1.7, z: -2.5 } },
+  heli_tour: { seat: { x: 0.46, y: 1.08, z: -1.62 }, eye: { x: 0.46, y: 1.8, z: -1.3 }, door: { x: 1.95, z: -1.8 } },
+  heli_exec: { seat: { x: 0.52, y: 1.34, z: -2.78 }, eye: { x: 0.52, y: 2.02, z: -2.44 }, door: { x: 2.0, z: -2.8 } },
+  plane_twin: { seat: { x: -0.27, y: 1.08, z: -0.72 }, eye: { x: -0.27, y: 1.74, z: -0.56 }, door: { x: -1.25, z: 1.15 } },
+  plane_jet: { seat: { x: -0.35, y: 1.26, z: -3.0 }, eye: { x: -0.35, y: 1.96, z: -2.68 }, door: { x: -1.7, z: -2.5 } },
 };
 
 const MAKE = { heli_tour: heliTour, heli_exec: heliExec, plane_twin: planeTwin, plane_jet: planeJet };

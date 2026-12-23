@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בדיקות הטיסה — הכול במקשים אמיתיים (page.keyboard), והזמן מתקדם ב-stepOnly (דטרמיניסטי).
-// node tests/air/air.mjs [heli] [plane] [pads] [crash] [save] [club] [--no-build] — בלי שמות: הכול. TC3D_DIST=<בנייה קיימת>
+// node tests/air/air.mjs [heli] [plane] [pads] [crash] [save] [six] [mission] [--no-build] — בלי שמות: הכול. TC3D_DIST=<בנייה קיימת>
 import { start, ok, finish, SHOTS, argv } from './lib.mjs';
 
 const want = argv.filter((a) => !a.startsWith('-')), on = (n) => !want.length || want.includes(n);
@@ -9,7 +9,7 @@ const KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', climb: 'Shi
 
 async function game() {
   const { page, errors } = await S.open('?test&keys&nosave&nomenu&seed=7&quality=low&tod=12');
-  await page.evaluate(() => { window.T = __TC3D; window.V = T.api('vehicles'); window.A = V.air; window.P = T.api('player'); P.exit(); T.stepOnly(90); });
+  await page.evaluate(() => { window.T = __TC3D; window.V = T.api('vehicles'); window.A = V.air; window.P = T.api('player'); P.exit(); T.stepOnly(90); const R = T.api('air'); if (R && R.grant) { R.grant('LIC-14'); R.grant('LIC-16'); } T.api('economy').add(20000, 'test'); T.stepOnly(2); }); // הרישיון והשכירות של "טורבו אוויר"
   const held = new Set();
   const g = {
     page, errors,
@@ -143,5 +143,38 @@ if (on('save')) {
   await g.set([]); s = await g.ev(() => { T.load('air'); T.stepOnly(30); T.load('air'); T.stepOnly(30); return V.list(true).filter((v) => v.type === 'heli_light').length; }); ok('טעינה חוזרת לא מכפילה כלי טיס', s === 1, String(s));
   const gate = await g.ev(() => { T.api('player').exit(); T.stepOnly(20); A.setGate(() => 'צריך רישיון מסוק'); const id = V.nearest(P.position().x, P.position().z, 30, (v) => A.is(v.type)); const r = A.enter(id); A.setGate(null); return [r, P.mode()]; }); ok('setGate: בלי רישיון לא נכנסים, והסיבה חוזרת', gate[0] === 'צריך רישיון מסוק' && gate[1] === 'foot', gate.join(' '));
   ok('בלי שגיאות (שמירה)', g.errors.length === 0, g.errors.slice(0, 2).join(' | ')); await g.page.close();
+}
+if (on('six')) {
+  // כל ששת הכלים: ממריאים, טסים ונוחתים בלי נזק, וכל אחד מרגיש אחרת
+  const g = await game();
+  const r = await g.ev(async () => {
+    const L = T.engine.loop, out = {}; if (A.prepare) await A.prepare(A.types()); A.setGate(null);
+    for (const t of A.types()) {
+      const heli = t.startsWith('heli'), id = A.spawn(t, { x: heli ? 2000 : 1000, z: 3600, heading: Math.PI / 2 });
+      if (A.current()) { V.teleport(A.current(), { x: 2500, z: 3700, heading: 0 }); L.step(10, false); P.exit(); L.step(5, false); }
+      P.enter(id); const X = (k, n) => { for (const q of k) T.input.hold(q); L.step(n, false); for (const q of k) T.input.release(q); L.step(1, false); return A.state(id); };
+      if (A.current() !== id) { out[t] = null; continue; }
+      let s = X([], 180); const o = {};
+      if (heli) { X(['boost'], 600); X(['up'], 180); o.acc = A.state(id).kmh; s = X(['up'], 720); o.max = s.kmh; X([], 300); const h = A.state(id).heading; s = X(['right'], 60); o.turn = s.heading - h; s = X(['handbrake'], 3000); } else {
+        const x0 = s.x; T.input.hold('up'); for (let i = 0; i < 300 && A.state(id).ground; i++) L.step(6, false); o.acc = Math.round(A.state(id).x - x0); L.step(900, false); T.input.clear(); s = A.state(id); o.max = s.kmh;
+        const h = s.heading; s = X(['right'], 120); o.turn = s.heading - h; V.teleport(id, { x: 850, z: 3600, heading: Math.PI / 2, alt: 45 }); X(['down'], 100); T.input.hold('handbrake'); for (let i = 0; i < 400 && !A.state(id).ground; i++) L.step(6, false); L.step(700, false); T.input.clear(); s = A.state(id); }
+      o.ok = s.ground && s.damage === 0; out[t] = o;
+    }
+    return out;
+  });
+  for (const [t, o] of Object.entries(r)) ok(`${t}: ממריא, טס ונוחת`, o && o.ok, JSON.stringify(o));
+  for (const k of ['heli', 'plane']) { const q = Object.entries(r).filter(([t, o]) => o && t.startsWith(k)).map(([, o]) => o); ok(`${k}: כל כלי מרגיש אחרת`, q.length === 3 && new Set(q.map((o) => o.max)).size === 3 && new Set(q.map((o) => o.turn.toFixed(2))).size === 3); }
+  ok('בלי שגיאות (ששת הכלים)', g.errors.length === 0, g.errors.slice(0, 2).join(' | ')); await g.page.close();
+}
+if (on('mission')) {
+  // טסים עם משימה פעילה: היעד מסומן גם באוויר, והמשימה ומערכות המשחק לא נשברות
+  const g = await game();
+  const m = await g.ev(() => { const M = T.api('missions'), a = (M.available() || [])[0], id = a && (a.id || a); const r = M.start(id); T.stepOnly(200); const act = M.active(); return [id, !!r, act && act.id]; });
+  await g.ev(() => { window.h = A.spawn('heli_light', { x: 1700, z: 2300, heading: 0, alt: 60 }); if (P.mode() === 'drive') { P.exit(); T.stepOnly(90); } P.enter(h); T.stepOnly(5); });
+  const tg = await g.ev(() => (T.api('ui').markers() || []).find((q) => q.id === 'mission:target') || null);
+  let s = await g.step(1); ok('משימה פעילה ונכנסים למסוק', !!m[2] && !!s.vid, JSON.stringify([m, tg && [tg.x, tg.z]]));
+  if (tg) { s = await g.steer({ x: tg.x, z: tg.z, near: 60, alt: 70, max: 90, keys: ['up'] }); ok('טסים אל היעד של המשימה', !s.timeout && s.damage === 0, `${s.t} שנ'`); await g.hold([], 5); s = await g.hold(['sink'], 20); ok('נוחתים ליד היעד', s.ground && s.damage === 0, s.floor); } else ok('יש יעד למשימה', false, 'אין סמן');
+  const bad = await g.ev(() => Object.entries(T.statuses()).filter(([, v]) => v === 'fallback' || v === 'failed').map(([k]) => k)); ok('כל המערכות תקינות', bad.length === 0, bad.join());
+  ok('בלי שגיאות (משימה)', g.errors.length === 0, g.errors.slice(0, 2).join(' | ')); await g.page.close();
 }
 await S.close(); finish();

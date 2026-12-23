@@ -3,6 +3,7 @@
 // שרכב של השחקן או ניידת פוגעים בה, או כשיוסף עומד צמוד אליה ברגל — אז היא מוחלפת ברכב אמיתי של vehicles (נדחפת, נפגעת,
 // ואפשר להיכנס אליה). לא נגעו בה והתרחקו — חוזרת להיות תפאורה. ברחוב חונים רק במקומות המסומנים, כולם על הכביש
 // (roads.js: parkBays). התנועה לא רואה את התפאורה: ליד שורת חניה הנתיב שלה זז לאמצע (shared/parking.js). מתמלאות ומתרוקנות לפי השעה והרובע — רק הרחק מהשחקן (בלי "קפיצות" לעין).
+import { flightView as FV } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { col, hash1 } from '../geo.js';
 import { ROAD_LIFT } from '../roads.js';
@@ -144,7 +145,7 @@ function runtime(slots, set) {
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       const mine = v.driver === 'player', pol = v.type === 'police' && v.driver === 'ai';
-      if (!mine && !pol) continue;
+      if ((!mine && !pol) || (mine && FV.alt > 4)) continue; // r5-fly: טסים מעל — החונות שבדרך לא הופכות לרכבים אמיתיים
       if (Math.abs(v.speed) < 0.6 || (v.x - pos.x) ** 2 + (v.z - pos.z) ** 2 > 14400) continue;
       // ארבע נקודות לאורך הדרך של ~0.4 שניות הקרובות, עם חצי רוחב הרכב ומרווח להחלקה
       const S = Math.sin(v.heading) * Math.sign(v.speed), Co = -Math.cos(v.heading) * Math.sign(v.speed), far = 2.4 + Math.abs(v.speed) * 0.4;
@@ -162,7 +163,7 @@ function runtime(slots, set) {
       // רכב אחר (של משימה, של השחקן) עומד על המקום — התפאורה מפנה לו אותו
       for (let n = 0; n < vlist.length; n++) {
         const v = vlist[n];
-        if ((v.x - pos.x) ** 2 + (v.z - pos.z) ** 2 > 40000 || Math.abs(v.speed) > 1) continue;
+        if ((v.x - pos.x) ** 2 + (v.z - pos.z) ** 2 > 40000 || Math.abs(v.speed) > 1 || (v.driver === 'player' && FV.alt > 4)) continue;
         around(v.x, v.z, 6, (s) => { if (s.on && !s.vid && rectD(s, v.x, v.z) < 0.7) { show(s, false); s.gone = true; } });
       }
       for (let i = live.length - 1; i >= 0; i--) {

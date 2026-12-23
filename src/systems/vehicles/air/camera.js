@@ -19,8 +19,8 @@ export function createAirCam() {
     S.back = damp(S.back, info.lookBack ? Math.PI : 0, 9, dt);
     // בנחיתה (נמוך ואיטי) — מתקרבים ומסתכלים מלמעלה: רואים את המנחת והצל
     const land = a.ground ? 0 : (1 - sm(6, 30, a.agl)) * (1 - sm(4, 16, v)) * (heli ? 1 : 0);
-    S.dist = damp(S.dist, ((heli ? 14 : 16) + 5.5 * sp + 5 * hi - 2 * land) * m[0], 1.8, dt);
-    S.h = damp(S.h, ((heli ? 5.4 : 5) + 3.2 * hi + 3.4 * land - (heli ? 0 : 1) * sp) * m[1], 1.8, dt);
+    S.dist = damp(S.dist, ((heli ? 14 : 16) + 5.5 * sp + 5 * hi - 2 * land) * m[0] * clamp(a.len / 9.1, 1, 1.5), 1.8, dt);
+    S.h = damp(S.h, ((heli ? 5.4 : 5) + 3.2 * hi + 3.4 * land - (heli ? 0 : 1) * sp) * m[1] * clamp(a.len / 9.1, 1, 1.35), 1.8, dt);
     S.dip = damp(S.dip, 0.02 + 0.1 * hi + 0.1 * land, 1.8, dt);
     S.y = damp(S.y, p.y, 6, dt);
     const yaw = S.yaw + S.oy + S.back, el = S.op, ce = Math.cos(el);
