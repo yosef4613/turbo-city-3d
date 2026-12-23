@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { setQuality } from './quality.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2), shots = argv.includes('--shots'), Q = (argv.find((a) => a.startsWith('--q=')) || '--q=low').slice(4);
@@ -25,8 +26,9 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   if (shots) fs.mkdirSync(SHOTS, { recursive: true });
   await page.exposeFunction('__shot', async (n) => { if (shots) await page.screenshot({ path: path.join(SHOTS, `${n}_${Q}.jpg`), type: 'jpeg', quality: 80 }); });
-  await page.goto(server.url + `?test&seed=3&tod=9&quality=${Q}`);
+  await page.goto(server.url + `?test&seed=3&tod=9`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 400000 });
+  await setQuality(page, Q);
   await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/helpers.js'), 'utf8') });
   await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/logistics_play.js'), 'utf8') });
   const run = (fn, ...a) => page.evaluate(([f, x]) => window.__lg[f](...x), [fn, a]);

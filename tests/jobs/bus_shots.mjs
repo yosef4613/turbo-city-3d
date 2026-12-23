@@ -9,7 +9,7 @@ const argv = process.argv.slice(2), Q = argv[0] === 'high' ? 'high' : 'low';
 const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : path.join(ROOT, 'docs/v2/r5-careers');
 fs.mkdirSync(OUT, { recursive: true });
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : ['line', 'school', 'airport'];
-const G = await openGame(`?test&seed=3&tod=9.5&nomenu&quality=${Q}&rq=${Q}`, { width: 1280, height: 720 });
+const G = await openGame(`?test&seed=3&tod=9.5&nomenu&rq=${Q}`, { width: 1280, height: 720 });
 const { page, errors } = G;
 await page.evaluate(() => { const T = window.__TC3D; window.__jobs.prepare(); T.api('economy').unlock('jobs:bus'); T.api('missions').license.grant('LIC-05'); if (T.setTime) T.setTime(10); });
 const snap = async (name) => {

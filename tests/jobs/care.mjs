@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // הטיפול ברכב (r5-careers): דלק ותדלוק (economy/fuel.js), שירות הגרירה (towservice.js), חישוקים וגג (style.js), ושמירה.
-// שימוש: node tests/jobs/care.mjs [--no-build] [--shots <תיקייה>] [--q low]
+// שימוש: node tests/jobs/care.mjs [--no-build] [--shots <תיקייה>] [--q low|high] (האיכות נקבעת ב-quality.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { setQuality } from './quality.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 if (!argv.includes('--no-build')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
@@ -24,8 +25,9 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.exposeFunction('__shot', async (name) => { if (OUT) await page.screenshot({ path: path.join(OUT, `${name}_${Q}.jpg`), type: 'jpeg', quality: 80 }); });
-  await page.goto(`${server.url}?test&persist&nosave&seed=3&tod=11&q=${Q}&quality=${Q}`);
+  await page.goto(`${server.url}?test&persist&nosave&seed=3&tod=11`);
   await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 200000 });
+  await setQuality(page, Q);
   await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/helpers.js'), 'utf8') });
   await page.evaluate(() => {
     const T = window.__TC3D, A = (i) => T.api(i);

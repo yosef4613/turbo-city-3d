@@ -9,7 +9,7 @@ const argv = process.argv.slice(2), Q = argv[0] === 'high' ? 'high' : 'low';
 const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : path.join(ROOT, 'docs/v2/r5-careers');
 fs.mkdirSync(OUT, { recursive: true });
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : ['gate', 'landing', 'taxi', 'special'];
-const G = await openGame(`?test&seed=3&tod=10&nomenu&quality=${Q}&rq=${Q}`, { width: 1280, height: 720 });
+const G = await openGame(`?test&seed=3&tod=10&nomenu&rq=${Q}`, { width: 1280, height: 720 });
 const { page, errors } = G;
 page.on('console', (m) => { if (/^y /.test(m.text())) console.log(m.text()); });
 await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/tower_bot.js'), 'utf8') });
