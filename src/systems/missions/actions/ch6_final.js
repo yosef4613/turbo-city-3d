@@ -317,6 +317,7 @@ function raceStage(k) {
       if (S.fin > 3.6 && !S.dark) { S.dark = true; E.api('ui').fade(true, 500); }
       return S.fin > 4.3;
     },
+    target: () => (S.mode === 'open' || S.mode === 'count' || S.mode === 'fin' ? null : undefined), // בלי טבעת מול המצלמה
     objective(base) {
       if (!S.ok) return undefined;
       if (S.mode === 'open' || S.mode === 'count') return 'המירוץ הגדול — מהכיכר עד המגדלור';
