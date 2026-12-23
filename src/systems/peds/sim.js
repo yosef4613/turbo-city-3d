@@ -137,13 +137,17 @@ export function createPedSim(ctx) {
 
   // ---------- עזר ----------
   let missionPts = [];
+  let slide = null; // מפולת הסלעים (פרק 3): הולכי רגל לא נולדים בה ולא חוצים אותה — מסתובבים לפניה
+  const inSlide = (x, z, m = 0) => !!slide && (slide.x - x) ** 2 + (slide.z - z) ** 2 < (slide.r + m) ** 2;
   function refreshAvoid() {
     const out = [];
     try { const ui = api('ui'); const ms = ui && ui.markers ? ui.markers() : null; if (Array.isArray(ms)) for (const m of ms) if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) out.push([m.x, m.z]); } catch { /* מתעלמים */ }
     try { const n = api('npc'); const l = n && n.list ? n.list() : null; if (Array.isArray(l)) for (const m of l) { const p = m && (m.pos || m); if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push([p.x, p.z]); } } catch { /* מתעלמים */ }
     missionPts = out;
+    try { const c = api('city'), k = c && c.rockslide ? c.rockslide() : null; slide = k && k.on && k.at ? k.at : null; } catch { slide = null; }
   }
   function nearAvoid(x, z, r = 8) {
+    if (inSlide(x, z, 2)) return true;
     const r2 = r * r;
     for (const p of missionPts) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < r2) return true;
     for (const p of poiPts) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < r2) return true;
@@ -433,6 +437,7 @@ export function createPedSim(ctx) {
         if (a.s >= l.len || a.s <= 0) { a.s = Math.max(0, Math.min(l.len, a.s)); chooseAtEnd(a); }
         const p = sampleLane(l, a.s, _ls);
         a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y;
+        if (slide && inSlide(a.x, a.z) && ((slide.x - a.x) * p.tx + (slide.z - a.z) * p.tz) * a.dir > 0) { a.dir = -a.dir; a.off = a.dir * Math.abs(a.off); stat.uturns++; }
         a.yaw = turnTo(a.yaw, Math.atan2(p.tx * a.dir, p.tz * a.dir), dt * 6);
         a.amp = Math.min(1, v / 1.25);
         break;
@@ -743,7 +748,7 @@ export function createPedSim(ctx) {
         const a = agents[i];
         const d = Math.hypot(a.x - px, a.z - pz);
         const seen = ci && inView(ci, a.x, a.z, 0.1) && Math.hypot(a.x - ci.x, a.z - ci.z) < 90;
-        if (a.gone || d > q.R + 60 || (d > q.R + 15 && !seen) || (walkers > want + 4 && d > q.R * 0.7 && !seen && !a.stop && !a.plaza)) { if (!a.stop || d > q.R) { const w = !a.stop && !a.plaza; removeAgent(i); if (w) walkers--; } }
+        if (a.gone || inSlide(a.x, a.z, -3) || d > q.R + 60 || (d > q.R + 15 && !seen) || (walkers > want + 4 && d > q.R * 0.7 && !seen && !a.stop && !a.plaza)) { if (!a.stop || d > q.R) { const w = !a.stop && !a.plaza; removeAgent(i); if (w) walkers--; } }
       }
     }
     if (tick % 2 === 0) {
