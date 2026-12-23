@@ -171,7 +171,7 @@ async function enterCar(vid) {
   const near = (s.p.x - v.x) * Math.cos(v.h) + (s.p.z - v.z) * Math.sin(v.h) > 0 ? 1 : -1;
   for (let k = 0; k < 3; k++) {
     const side = near * (k % 2 ? -2.2 : 2.2);
-    for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
+    for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; const q = (await st()).p; if (Math.hypot(v.x - q.x, v.z - q.z) < 4.7) break; /* סירה: אי אפשר להקיף אותה — לוחצים מהרציף */ }
     await tap('use'); await run(110);
     if ((await st()).vid === vid) return true;
   }
@@ -200,7 +200,7 @@ async function play(id) {
   if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
-  let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
+  let watch = 0, last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
   const rows = [];
   while (guard++ < 2500) {
     s = await st();
@@ -219,6 +219,7 @@ async function play(id) {
       continue;
     }
     if (s.tick - sinceShot > EVERY * 60) { sinceShot = s.tick; await shot(`${id}_${a.stepId}_${a.phase || a.type}_t`); }
+    if (s.tick - stepT > 60 * 90 && s.tick - (watch || 0) > 60 * 60) { watch = s.tick; log('   … ' + JSON.stringify(await ev(() => { const T = window.__TC3D, P = T.api('player').position(), C = T.api('city'), R = C.rooms && C.rooms(), a = T.api('missions').active() || {}; return { p: [Math.round(P.x), Math.round(P.z), +(P.y || 0).toFixed(1)], pl: T.state().player.state, room: R && R.state(), rb: R && R.building && R.building(), intro: a.intro, needVid: a.needVid, busy: (T.state().player.rescue || {}).busy }; })) + ' שליטה ' + s.ctl); }
     if (++same > 900 || s.tick - stepT > 60 * 60 * 12) { log('⚠ תקוע ב-' + k); await shot(`${id}_STUCK`); break; }
     const slice = EVERY * 30;
     if (has('resume') && resumed !== a.stepId && ['deliver', 'drive_to', 'boat_to', 'collect'].includes(a.type) && s.tick - stepT > 600 && s.vid && a.target) {

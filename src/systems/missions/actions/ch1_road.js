@@ -15,6 +15,13 @@ export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; DATA.jam = (
 
 const LULL = 26, CALM = 7, EARLY = 0.12; // שניות שקט עד שמקדימים · רווח לפני קטע שהגיע זמנו · התחלת נסיעה
 const JAM = 20, STILL = 34; // שניות בפקק עד שהתנועה מידלדלת · שקט בעמידה עד שמישהו מדבר
+const lullOf = (R) => R.spec.gap || LULL;
+// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–37 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
+function spread(R, a, sec) {
+  if (R.spec.gap) return R.spec.gap;
+  let n = 0; for (const x of R.beats) if (!x.done && !x.b.on && x.b.sec == null && (!x.b.phase || x.b.phase === a.phase)) n++;
+  return Math.max(LULL, Math.min(37, sec / (n + 1) - 6));
+}
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clock = (E) => E.tod();
 
@@ -98,7 +105,7 @@ function showTick(R, M, E, p, dt) {
   if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
   L.min = Math.min(L.min ?? 1e9, near);
   L.near = near;
-  if (L.saw) R.quiet = 0; // אירוע שעוד רחוק לא נחשב למשהו שקורה
+  if (L.saw && (L.seen = (L.seen || 0) + dt) < 20) R.quiet = 0; // אירוע שעוד רחוק, או שכבר נמשך 20 שנ', לא נחשב למשהו שקורה
   if (end || L.passed || L.t > (L.b.max || 70)) { TAIL.add({ S: L.S, E, t: 0 }); R.live = null; }
 }
 // אחרי דקה מוותרים — אבל לא כשהשחקן עומד ליד: עץ או שלט לא נעלמים מול העיניים
@@ -148,13 +155,14 @@ export const HOOKS = {
       if (!a || !a.target || a.intro || !p.vid || a.need) return null;
       if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
       follow(R, E, p, step);
+      R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
       forkTick(R, M, E, p);
-      const busy = R.live && (R.live.saw || (R.live.near ?? 0) < 130);
+      const busy = R.live && R.quiet < lullOf(R) && (R.live.saw || (R.live.near ?? 0) < 130); // אירוע שנתקע מאחור (כבאית בפקק) לא משתיק את מה שאחריו
       const still = p.kmh < 12;
       const cops = E.api('police').wanted() || 0; // כוכב אחד (שריטה בניידת) לא משתיק את הנסיעה; מרדף אמיתי כן
       if (cops > 1) return null;
       if (talking || busy || (still && R.quiet < STILL)) { jamTick(R, M, E, p, step, true); return null; }
-      const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = R.spec.gap || LULL;
+      const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = spread(R, a, R.left / Math.max(5, R.avg || 12));
       for (const x of R.beats) {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
