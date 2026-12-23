@@ -22,9 +22,9 @@ if (view === 'fish') {
   const ids = (q.get('id') || 'FS-SE-02').split(','); ids.forEach((id, i) => { const f = F.fishMesh(id, 1, { lod }), g = side(f); g.position.y = (ids.length / 2 - 0.5 - i) * +(q.get('gap') || 0.42); scene.add(g); tick.push((t) => act(f, t + i)); });
   const d = +(q.get('d') || 2.1); cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || 0.1), d); cam.lookAt(+(q.get('cx') || 0), 0, 0);
 } else if (view === 'rods') {
-  F.ROD_IDS.forEach((id, i) => { const f = F.rodMesh(id), g = new THREE.Group(); g.rotation.y = Math.PI / 2; g.position.set(1.6, 1.75 - i * 0.5, 0); g.add(f.group); scene.add(g); const k = +(q.get('bend') || 0); f.bend(k); f.reel(1.1); label(1.7, g.position.y - 0.2, 0, f.name + ' · ' + f.tris); const l = F.line(); scene.add(l.group); g.updateWorldMatrix(true, true); const e = new THREE.Vector3(); f.tip.getWorldPosition(e); l.path(f, e.clone().add(new THREE.Vector3(-0.5, -0.35, 0)), 0.05); }); cam.position.set(0, 0, 7.6);
+  F.ROD_IDS.forEach((id, i) => { const f = F.rodMesh(id), g = new THREE.Group(); g.rotation.set(0, 0, Math.PI / 2); g.children.length; f.group.rotation.y = Math.PI / 2; g.position.set(1.6, 1.75 - i * 0.5, 0); g.add(f.group); scene.add(g); const k = +(q.get('bend') || 0); f.bend(k); f.reel(1.1); label(1.7, g.position.y - 0.2, 0, f.name + ' · ' + f.tris); const l = F.line(); scene.add(l.group); g.updateWorldMatrix(true, true); const e = new THREE.Vector3(); f.tip.getWorldPosition(e); l.path(f, e.clone().add(new THREE.Vector3(-0.5, -0.35, 0)), 0.05); }); cam.position.set(0, 0, 7.6);
 } else if (view === 'reel') {
-  const id = q.get('id') || 'rod-l3', f = F.rodMesh(id), g = new THREE.Group(); g.rotation.y = Math.PI / 2 + yaw; g.add(f.group); scene.add(g); f.bend(0); f.reel(+(q.get('a') || 0.8)); cam.position.set(-0.12, 0.05, 1.0); cam.lookAt(-0.12, -0.02, 0);
+  const id = q.get('id') || 'rod-l3', f = F.rodMesh(id), g = new THREE.Group(); g.rotation.set(0, yaw, Math.PI / 2, 'YXZ'); f.group.rotation.y = Math.PI / 2; g.add(f.group); scene.add(g); f.bend(0); f.reel(+(q.get('a') || 0.8)); cam.position.set(-0.12, 0.05, 1.0); cam.lookAt(-0.12, -0.02, 0);
 } else if (view === 'rigs') {
   F.RIG_KINDS.forEach((k, i) => { const f = F.rig(k), g = new THREE.Group(), c = i % 7, w = Math.floor(i / 7); g.position.set((c - 3) * 0.17, (1.5 - w) * 0.19 + 0.03, 0); g.rotation.y = 1.2 + yaw; g.add(f.group); scene.add(g); f.spin(1); label(g.position.x, g.position.y - 0.105, 0, k + ' · ' + f.tris); }); cam.position.set(0, 0, 1.55);
 } else if (view === 'gear') {
@@ -39,9 +39,13 @@ if (view === 'fish') {
   const near = [0.15, 0.4, 0.7, 1]; ['FS-LK-01', 'FS-SE-02', 'FS-SE-06', 'FS-LK-05'].forEach((id, i) => { const s = F.shadow(id, 0.8); tick.push((t) => s.set(-1.8 + i * 1.2, 1.2, 0.5, near[i], t)); });
   const f = F.rig('float'); f.group.position.set(1.4, F.SEA_Y, -0.6); scene.add(f.group); tick.push((t) => f.bob(t)); cam.position.set(0, 2.2, 5.5); cam.lookAt(0, 0.3, 0);
 }
+if (view === 'scene') { // כל מה שיש על המסך בזמן דיג — לספירת קריאות ומשולשים
+  const rod = F.rodMesh('rod-l4'), l = F.line(), fl = F.rig('float'), f = F.fishMesh('FS-LK-03', 0.7), c = F.cooler(), n = F.landingNet(), b = F.birds(0, -4, { n: 6 }), s = F.shadow('FS-LK-01', 0.7); c.open(1); c.setFish(['FS-LK-01', 'FS-LK-02', 'FS-LK-04', 'FS-LK-05', 'FS-LK-07', 'FS-LK-08', 'FS-LK-01', 'FS-LK-02'].map((id) => ({ id, len: 45 })));
+  for (const o of [rod, l, fl, f, c, n, b]) scene.add(o.group); rod.bend(0.6); l.path(rod, new THREE.Vector3(0, 0.2, -4), 0.05); s.set(0, -4, 0, 1, 1); F.splash(0, -4, 1); F.frame(0.1, 1); cam.position.set(2, 2, 4); cam.lookAt(0, 0.8, -1); tick.push((t) => { f.flop(t); b.frame(t); });
+}
 let t = T0, done = false; const st = +(q.get('at') || 0.3);
 if (view === 'water') { F.splash(-1.2, -1.2, 1); F.splash(0.8, -1.6, 0.4); F.ring(1.4, -0.6, 0.5); F.wake(2.6, 0.2, 0.4, 0.8); for (let i = 0; i < st * 60; i++) F.frame(1 / 60, t); }
 const el = labels.map(([, s]) => { const d = document.createElement('div'); d.className = 'l'; d.textContent = s; document.body.append(d); return d; });
 function draw() { for (const f of tick) { f(t - 0.05); f(t); } F.frame(0, t); r.render(scene, cam); const v = new THREE.Vector3(); labels.forEach(([p], i) => { v.copy(p).project(cam); el[i].style.left = (v.x * 0.5 + 0.5) * W + 'px'; el[i].style.top = (0.5 - v.y * 0.5) * H + 'px'; }); window.__calls = r.info.render.calls; window.__tris = r.info.render.triangles; window.__programs = r.info.programs.length; }
-draw(); draw(); window.__ready = true; window.__F = F; window.__step = (dt) => { t += dt; draw(); };
+draw(); draw(); window.__ready = true; window.__F = F; window.__T = THREE; window.__scene = scene; window.__r = r; window.__cam = cam; window.__step = (dt) => { t += dt; draw(); };
 if (q.get('live')) (function loop() { t += 1 / 60; F.frame(1 / 60, t); draw(); requestAnimationFrame(loop); })();

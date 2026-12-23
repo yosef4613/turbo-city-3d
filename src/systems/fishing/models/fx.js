@@ -49,18 +49,24 @@ void main() {
   } else if ( k < 2.5 ) { // טיפה: כדור קטן עם נצנוץ
     float d = length( vU * vec2( 1.0, 0.8 ) ) * 2.0; a = smoothstep( 1.0, 0.6, d ) * 0.9; float g = smoothstep( 0.45, 0.0, length( vU - vec2( -0.12, 0.16 ) ) ); c = mix( uSky * 0.75, uLight * 1.25, g );
   } else if ( k < 3.5 ) { // כתר ההתזה: סילונים שעולים ונופלים
-    float x = vU.x + 0.5, y = vU.y + 0.5, up = sin( 3.1416 * min( 1.0, t * 1.02 ) ), j = 0.0;
-    for ( int i = 0; i < 3; i ++ ) { float f = float( i ), n = 5.0 + f * 4.0, q = x * n + vK.w * 3.0 + f * 1.7, id = floor( q ), hh = up * ( 0.45 + 0.55 * h1( id + f * 11.0 + floor( vK.w * 9.0 ) ) ) * ( 1.0 - 1.5 * abs( x - 0.5 ) * abs( x - 0.5 ) * 2.0 ), xx = abs( fract( q ) - 0.5 ) * 2.0; j = max( j, smoothstep( 1.0, 0.35, xx + 0.55 * y / max( hh, 0.02 ) ) * step( y, hh ) ); }
-    float br = vn( vec2( x * 24.0, y * 16.0 - t * 14.0 ) ); a = j * ( 0.55 + 0.5 * br ) * ( 1.0 - t * t ) * smoothstep( 0.5, 0.36, abs( vU.x ) ); c = mix( uSky, uLight, 0.45 + 0.5 * br );
+    // הסילונים נפתחים החוצה ככל שהם עולים, דקים בראש ומתפרקים לטיפות
+    float y = vU.y + 0.5, up = sin( 3.1416 * min( 1.0, 0.08 + t * 0.95 ) ), j = 0.0, x = vU.x * ( 1.75 - 0.95 * smoothstep( 0.0, 0.9, y ) );
+    for ( int i = 0; i < 3; i ++ ) {
+      float f = float( i ), n = 6.0 + f * 5.0, q = x * n + vK.w * 5.0 + f * 1.7, id = floor( q ), rn = h1( id + f * 11.0 + floor( vK.w * 9.0 ) );
+      float hh = up * ( 0.22 + 0.74 * rn * rn ) * ( 1.0 - 1.7 * x * x ) * ( 1.0 - 0.18 * f ), v = y / max( hh, 0.02 );
+      float xx = abs( fract( q + 0.25 * sin( y * 9.0 + id ) ) - 0.5 ) * 2.0, th = 0.62 * ( 1.0 - v ) + 0.10;
+      j = max( j, smoothstep( th, th * 0.35, xx ) * smoothstep( 1.05, 0.9, v ) * ( v > 0.72 ? step( 0.45, vn( vec2( id * 3.1 + f, y * 26.0 - t * 9.0 ) ) ) : 1.0 ) );
+    }
+    float br = vn( vec2( x * 30.0, y * 22.0 - t * 14.0 ) ); a = j * ( 0.35 + 0.6 * br ) * ( 1.0 - t * t ) * smoothstep( 0.5, 0.4, abs( vU.x ) ); c = mix( uSky, uLight, 0.4 + 0.6 * br );
   } else if ( k < 4.5 ) { // צללית של דג: מבט מלמעלה, מתפתל. t — פאזה, w — רוחב הגוף + 10×(סוג הזנב), iC.a — כמה קרוב לפני המים
     float near = vC.a, fork = floor( vK.w * 0.1 ), wd = vK.w - fork * 10.0, z = vU.y * 1.12 + 0.5, soft = mix( 0.085, 0.012, near );
     float b = vU.x * 0.62 + 0.055 * ( 0.15 + z * z ) * sin( t - z * 5.2 );
     float hw = z < 0.0 || z > 1.0 ? -0.05 : wd * pow( max( sin( 3.1416 * pow( clamp( z / 0.92, 0.0, 1.0 ), 0.72 ) ), 0.0 ), 0.75 );
-    float tl = smoothstep( 0.80, 0.86, z ); float span = ( z - 0.80 ) * 0.42; hw = mix( hw, max( 0.018, span ) , tl ); // הזנב מתנופף — מלמעלה רואים אותו דק ומתרחב בתנועה
-    float d = abs( b ) - hw; if ( z < 0.0 ) d = max( d, - z ); if ( z > 1.0 ) d = max( d, z - 1.0 );
-    float pz = ( z - 0.30 ), pf = abs( b ) - ( wd + 0.085 ) + abs( pz - 0.5 * ( abs( b ) - wd ) ) * 3.0; if ( abs( b ) > wd * 0.8 ) d = min( d, max( pf, abs( b ) - wd - 0.09 ) );
+    float tl = smoothstep( 0.80, 0.86, z ); float span = ( z - 0.80 ) * 0.42; hw = mix( hw, max( 0.012, span ), tl ); float ntch = z - 1.0 + ( 0.11 - abs( b ) ) * 0.7; // הזנב מתנופף — מלמעלה רואים אותו דק ומתרחב בתנועה
+    float d = abs( b ) - hw; if ( z < 0.0 ) d = max( d, - z ); if ( z > 0.88 ) d = max( d, ntch );
+    vec2 pq = vec2( abs( b ) - wd * 0.9 - 0.03, z - 0.36 ); pq = vec2( pq.x * 0.66 + pq.y * 0.75, pq.y * 0.66 - pq.x * 0.75 ); d = min( d, ( length( pq / vec2( 0.075, 0.021 ) ) - 1.0 ) * 0.021 );
     a = smoothstep( soft, - soft, d ) * mix( 0.28, 0.92, near ) * smoothstep( 0.0, 0.06, near ) * smoothstep( 0.56, 0.47, abs( vU.y ) ) * smoothstep( 0.5, 0.4, abs( vU.x ) );
-    float ridge = smoothstep( wd * 0.8, 0.0, abs( b ) ); vec3 body = vC.rgb * ( 0.35 + 0.75 * ridge ) * uLight; float cau = vn( vec2( b * 16.0 + uT * 0.8, z * 11.0 - uT * 0.5 ) );
+    float ridge = smoothstep( wd * 0.8, 0.0, abs( b ) ); vec3 body = ( vC.rgb * ( 0.9 + 1.6 * ridge ) + vec3( 0.006, 0.022, 0.022 ) ) * uLight; float cau = vn( vec2( b * 16.0 + uT * 0.8, z * 11.0 - uT * 0.5 ) );
     body *= 0.75 + 0.7 * cau * near; c = mix( uSky * vec3( 0.03, 0.09, 0.10 ), body, near * near * 0.95 );
   } else if ( k < 5.5 ) { // שובל: שתי זרועות V וקצף ליד הראש
     float y = 0.5 - vU.y, w = 0.08 + 0.42 * y, d = ( abs( vU.x ) - w * 0.8 ) / ( 0.02 + 0.05 * y ); float s = exp( - d * d ); a = s * y * ( 1.0 - y ) * 2.6 * ( 1.0 - t ) * ( 0.6 + 0.5 * vn( vU * vec2( 18.0, 30.0 ) + uT ) ); c = uLight * 0.85;

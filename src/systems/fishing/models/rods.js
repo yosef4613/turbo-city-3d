@@ -1,5 +1,6 @@
 // דיג — החכות והסלילים, לפי הטבלאות של המשחק הקודם (RODS ב-028, ‏RODS3 ב-074a): אורך, עובי, ידית, צבע, טבעות וסוג הסליל.
-// מרחב החכה: הראשית במקום שהיד הימנית אוחזת, ‎-z אל הקצה, ‎+y למעלה. bend(k) ‏0–1 — החכה מתכופפת כלפי מטה לפי המתח.
+// מרחב החכה (group): הראשית במקום שהיד הימנית אוחזת, החכה לאורך ‎+Y, והצד של הטבעות והכיפוף — ‎-Z (כשהחכה מוטה קדימה — למטה).
+// בפנים (inner) הגאומטריה בנויה לאורך ‎-z עם ‎+y למעלה. bend(k) ‏0–1 — החכה מתכופפת לפי המתח.
 import * as THREE from 'three';
 import { MB, SF, lin } from './mb.js';
 import { fishInst, setAnim } from './mat.js';
@@ -26,7 +27,7 @@ function bendAt(s, k, act, L, z0, out) {
 }
 
 export function rodGeometry(id) {
-  const R = RODS[id], m = new MB(), hl = R.handle[0], seat = Math.min(0.24, hl * 0.42), butt = hl - seat, zF = -seat - 0.02, L = R.len - butt + zF; // החלק הגמיש מתחיל מיד אחרי הידית
+  const R = RODS[id], m = new MB(), hl = R.handle[0], seat = Math.min(0.24, hl * 0.42), butt = hl - seat, zF = -seat + 0.012, L = R.len - butt + zF; // החלק הגמיש מתחיל מיד אחרי הידית
   const r0 = (R.dia[0] / 2000) * THICK, r1 = (R.dia[1] / 2000) * THICK, rad = (s) => r0 * 0.8 + (r1 - r0 * 0.8) * Math.pow(s, 0.85);
   const flex = (s) => [s, R.act, L, 3];
   const blank = lin(R.blank), tip = lin(R.tip), wrap = lin(R.wrap), dark = lin('#15171a');
@@ -129,18 +130,18 @@ export function crankGeometry(kind) {
 const _o = { y: 0, z: 0, a: 0 };
 export function rodMesh(id) {
   if (!RODS[id]) id = 'rod-l1';
-  const R = RODS[id], geo = rodGeometry(id), U = geo.userData, group = new THREE.Group(), rod = fishInst(geo), tip = new THREE.Object3D();
-  group.name = 'rod-' + id; group.add(rod); group.add(tip);
+  const R = RODS[id], geo = rodGeometry(id), U = geo.userData, group = new THREE.Group(), inner = new THREE.Group(), rod = fishInst(geo), tip = new THREE.Object3D(), O = (x, y, z) => new THREE.Vector3(x, -z, y);
+  group.name = 'rod-' + id; group.add(inner); inner.rotation.x = Math.PI / 2; inner.add(rod); inner.add(tip);
   let crank = null, cg = null, K = 0, S = 0, gone = false, ang = 0;
-  if (R.reel) { cg = crankGeometry(R.reel); crank = fishInst(cg); crank.position.set(0, REEL[R.reel].y, 0); group.add(crank); }
+  if (R.reel) { cg = crankGeometry(R.reel); crank = fishInst(cg); crank.position.set(0, REEL[R.reel].y, 0); inner.add(crank); }
   const at = (s, off, v) => { bendAt(s, K, U.act, U.L, U.zF, _o); const c = Math.cos(_o.a), q = Math.sin(_o.a); v.set(0 - S * _o.y, (_o.y + off * c) * (1 - 0.3 * Math.abs(S)), _o.z - off * q); return v; };
   const M = {
-    id, name: R.name, len: R.len, group, tip, tris: U.tris + (cg ? cg.userData.tris : 0),
+    id, name: R.name, len: R.len, handle: U.butt, group, inner, tip, tris: U.tris + (cg ? cg.userData.tris : 0),
     // אחיזה (במרחב ה-group): יד ימין בראשית, יד שמאל על קצה הידית או על ידית הסליל, והקצה האחורי
-    grip: { right: new THREE.Vector3(0, 0, 0), left: new THREE.Vector3(0, 0, Math.max(0.1, U.butt * 0.75)), butt: new THREE.Vector3(0, 0, U.butt + 0.03), reel: R.reel ? new THREE.Vector3(0, REEL[R.reel].y, 0) : null },
+    grip: { right: O(0, 0, 0), left: O(0, 0, Math.max(0.1, U.butt * 0.75)), butt: O(0, 0, U.butt + 0.03), reel: R.reel ? O(0, REEL[R.reel].y, 0) : null },
     // k: ‏0 ישרה … 1 מתח מלא (מותר מעט יותר); side ‏‎-1..1 — הטיית הכיפוף לצד
     bend(k = 0, side = 0) { K = Math.max(0, Math.min(1.25, k)) * U.soft + 0.02; S = side * 0.5; setAnim(rod, 0, 0, S, K); at(1, U.side * (U.tipR + 0.006), tip.position); tip.rotation.x = -_o.a; return tip; },
-    // הטבעות (במרחב ה-group) — מהסליל אל הקצה, בשביל החוט: points(out[]) → מספר הנקודות
+    // הטבעות (במרחב ה-inner) — מהסליל אל הקצה, בשביל החוט: points(out[]) → מספר הנקודות
     points(out) { let n = 0; const p = (v) => { if (!out[n]) out[n] = new THREE.Vector3(); out[n++].copy(v); }; if (R.reel) p(_v.set(0, REEL[R.reel].y + (U.side > 0 ? 0.03 : 0.012), -0.05)); for (const [s, off] of U.guides) p(at(s, off, _v)); if (!U.guides.length) p(tip.position); return n; },
     reel(angle) { ang = angle; if (crank) setAnim(crank, 0, angle, 0, 0); },
     get reelAngle() { return ang; },

@@ -25,14 +25,14 @@ const WHITE = [1, 1, 1];
 // lod 0 — ביד ומקרוב; 1 — בצידנית, בשולחן, ובמים
 export function fishGeometry(id, lod = 0) {
   const S = SPECIES[id], k = S.k, m = new MB(), top = curve(S.top), bot = curve(S.bot), wid = curve(S.wid), uT = S.uT;
-  const zOf = (u) => -0.5 + u * uT, K = S.swim[0], A = S.swim[1], md = S.flat ? 2 : 1, cw = S.tuna || S.bill ? 0.5 : 1;
+  const zOf = (u) => -0.5 + u * uT, K = S.und[0], A = S.und[1], md = S.flat ? 2 : 1, cw = S.tuna || S.bill ? 0.5 : 1;
   const env = (s) => A * (S.eel ? 0.3 + 0.7 * s : 0.1 + 0.9 * Math.pow(clamp(s, 0, 1), 1.9));
   const mv = (z, flap = 0) => [env(z + 0.5), K * (z + 0.5), cw, md + clamp(flap, 0, 0.9)];
   const skin = S.skin || (S.scale ? 0.42 : 0.35);
   const bodySf = [skin, 0, S.scale || 0.6, 0], finSf = [0.5, 0, 0, 1];
 
   // ---------- הגוף ----------
-  const R = lod ? (S.eel ? 15 : 10) : (S.eel ? 25 : 19), H = lod ? 4 : 7, N = H * 2, ex = S.flat ? 0.75 : 0.88;
+  const R = lod ? (S.eel ? 15 : 10) : (S.eel ? 22 : S.scutes ? 17 : S.barbels && S.barbels.length > 2 ? 18 : 19), H = lod ? 4 : 7, N = H * 2, ex = S.flat ? 0.75 : 0.88;
   const pt = (u, v, sd) => { // נקודה על העור: v מהבטן (0) לגב (1), sd — הצד
     const g = (v - 0.5) * Math.PI, y = Math.sin(g), w = wid(u) * Math.pow(Math.max(0, Math.cos(g)), ex);
     return [sd * w, y > 0 ? top(u) * y : bot(u) * y, zOf(u)];
@@ -51,7 +51,7 @@ export function fishGeometry(id, lod = 0) {
 
   // ---------- סנפירי גב ובטן ----------
   for (const f of S.fins) {
-    const sp = f.spiny || 0, long = f.b - f.a > 0.3, n = lod ? (long ? 8 : 4) : (long ? (S.eel ? 24 : 20) : 9), h = curve(f.h.map((y, i) => [i / (f.h.length - 1), y]));
+    const sp = f.spiny || 0, long = f.b - f.a > 0.3, n = lod ? (long ? 8 : 4) : (long ? (S.eel ? 24 : S.barbels ? 13 : 20) : 9), h = curve(f.h.map((y, i) => [i / (f.h.length - 1), y]));
     let p0 = null;
     for (let i = 0; i <= n; i++) {
       const t = i / n, u = f.a + (f.b - f.a) * t, sg = f.top ? 1 : -1, by = (f.top ? top(u) : -bot(u)) * 0.93;
@@ -121,7 +121,7 @@ export function fishGeometry(id, lod = 0) {
 
   // ---------- עיניים ----------
   {
-    const [u, yk, r0, iris] = S.eye, r = r0, n = lod ? 6 : 10, ic = new THREE.Color(iris).toArray();
+    const [u, yk, r0, iris] = S.eye, r = r0, n = lod ? 6 : 10, ic = new THREE.Color(iris).toArray().map((q) => q * 0.62);
     for (const sd of [1, -1]) {
       const w = wid(u), g = Math.asin(clamp(yk * 0.62 + 0.0, -0.95, 0.95)), y0 = top(u) * Math.sin(g), x0 = sd * w * Math.pow(Math.cos(g), ex), z0 = zOf(u);
       let o = [x0, y0, z0], N0 = [sd * Math.cos(g) , Math.sin(g) * 0.8, -0.12];
@@ -129,8 +129,8 @@ export function fishGeometry(id, lod = 0) {
       const l = Math.hypot(...N0); N0 = N0.map((q) => q / l);
       const a = [0, 0, 1], b0 = [N0[1] * a[2] - N0[2] * a[1], N0[2] * a[0] - N0[0] * a[2], N0[0] * a[1] - N0[1] * a[0]], bl = Math.hypot(...b0), B = b0.map((q) => q / bl), C = [B[1] * N0[2] - B[2] * N0[1], B[2] * N0[0] - B[0] * N0[2], B[0] * N0[1] - B[1] * N0[0]];
       const ring = (q, h, col) => { const out = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2, c = Math.cos(t) * r * q, s = Math.sin(t) * r * q; out.push(m.v(o[0] + B[0] * c + C[0] * s + N0[0] * h, o[1] + B[1] * c + C[1] * s + N0[1] * h, o[2] + B[2] * c + C[2] * s + N0[2] * h, WHITE_UV, col, SF.eye, mv(o[2]))); } return out; };
-      const h = S.flat ? r * 0.9 : r * 0.34, dk = [0.012, 0.012, 0.016], rim = ic.map((q) => q * 0.22);
-      const r1 = ring(1.06, -h * 0.5, rim), r2 = ring(0.9, h * 0.62, ic), r3 = ring(0.52, h * 0.95, ic), r4 = ring(0.5, h * 0.96, dk), c = m.v(o[0] + N0[0] * h * 1.1, o[1] + N0[1] * h * 1.1, o[2] + N0[2] * h * 1.1, WHITE_UV, dk, SF.eye, mv(o[2]));
+      const h = S.flat ? r * 0.9 : r * 0.3, dk = [0.012, 0.012, 0.016], rim = ic.map((q) => q * 0.22);
+      const r1 = ring(1.06, -h * 0.5, rim), r2 = ring(0.9, h * 0.62, ic), r3 = ring(0.68, h * 0.92, ic), r4 = ring(0.64, h * 0.93, dk), c = m.v(o[0] + N0[0] * h * 1.1, o[1] + N0[1] * h * 1.1, o[2] + N0[2] * h * 1.1, WHITE_UV, dk, SF.eye, mv(o[2]));
       const J = (P, Q) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.q(P[i], P[j], Q[j], Q[i]); } };
       J(r1, r2); if (!lod) J(r2, r3); const F = lod ? r2 : r4; for (let i = 0; i < n; i++) m.t(F[i], F[(i + 1) % n], c);
       if (lod) { for (const q of r2) for (let e = 0; e < 3; e++) m.c[q * 3 + e] = dk[e] * 0.6 + ic[e] * 0.25; }
@@ -138,10 +138,10 @@ export function fishGeometry(id, lod = 0) {
   }
   // ---------- שפמים, עוקצי צד, לוחיות עצם, קוצים ----------
   if (S.barbels) {
-    const c = new THREE.Color(S.pal[S.id === 'FS-SE-09' ? 0 : 3]).toArray();
+    const c = new THREE.Color().setRGB(...S.pal[S.id === 'FS-SE-09' ? 0 : S.id === 'FS-LK-03' ? 2 : 3], THREE.SRGBColorSpace).toArray();
     m.set(c, SF.skin); m.move = (x, y, z) => mv(z);
     for (const [u, yk, L, out = 0.35] of S.barbels) for (const sd of [1, -1]) {
-      const g = Math.asin(clamp(yk, -0.97, 0.97)), w = wid(u) * Math.pow(Math.cos(g), ex) * 0.95, y = (yk > 0 ? top(u) : bot(u)) * Math.sin(g), z = zOf(u), th = S.scale ? 0.0035 : 0.0042, P = [], n = lod ? 2 : 4;
+      const g = Math.asin(clamp(yk, -0.97, 0.97)), w = wid(u) * Math.pow(Math.cos(g), ex) * 0.95, y = (yk > 0 ? top(u) : bot(u)) * Math.sin(g), z = zOf(u), th = S.scale ? 0.0035 : 0.0042, P = [], n = lod ? 2 : 3;
       for (let i = 0; i <= n; i++) { const t = i / n; P.push([sd * (w + L * out * Math.sin(t * 1.4) * 0.8), y - L * (0.25 + 0.35 * (1 - out)) * t * (1.2 - 0.5 * t) - (yk < -0.6 ? L * 0.2 * t : 0), z + L * 0.85 * t * t + L * 0.1 * t]); }
       m.tube(P, P.map((_, i) => th * (1 - 0.8 * (i / n))), 3);
     }
@@ -154,12 +154,12 @@ export function fishGeometry(id, lod = 0) {
   if (S.scutes) { // חדקן: לוחיות העצם על הגב והצדדים — בליטות מחודדות
     m.set('#C9C2AC', [0.6, 0, 0, 0]);
     const put = (u, v, s, h) => { for (const sd of v > 0.97 ? [1] : [1, -1]) { const p = pt(u, v, sd), g = (v - 0.5) * Math.PI, nx = sd * Math.cos(g), ny = Math.sin(g), z = p[2], tx = -ny, ty = nx, a = m.v(p[0] * 0.98, p[1] * 0.98, z - s, WHITE_UV, m.col, m.surf, mv(z)), b = m.v(p[0] + tx * s * 0.55, p[1] + ty * s * 0.55, z, WHITE_UV, m.col, m.surf, mv(z)), c = m.v(p[0] - tx * s * 0.55, p[1] - ty * s * 0.55, z, WHITE_UV, m.col, m.surf, mv(z)), d = m.v(p[0] + nx * h, p[1] + ny * h, z + s * 0.5, WHITE_UV, m.col.map((q) => q * 0.8), m.surf, mv(z)); m.t(a, b, d); m.t(a, d, c); m.t(b, c, d); } };
-    for (let i = 0; i < (lod ? 5 : 11); i++) put(S.head + 0.02 + (i / 11) * 0.52, 1, 0.016, 0.0095);
-    if (!lod) for (let i = 0; i < 13; i++) put(S.head + 0.03 + (i / 13) * 0.66, 0.52, 0.011, 0.0045);
+    for (let i = 0; i < (lod ? 5 : 10); i++) put(S.head + 0.02 + (i / 10) * 0.52, 1, 0.016, 0.0095);
+    if (!lod) for (let i = 0; i < 8; i++) put(S.head + 0.03 + (i / 8) * 0.64, 0.52, 0.013, 0.005);
   }
   if (S.spines && !lod) { // דג נפוח: קוצים קטנים שבולטים כשהוא מתנפח
     m.set('#EFE9D2', [0.6, 0, 0, 0]);
-    for (let i = 0; i < S.spines; i++) for (const sd of [1, -1]) { const u = 0.27 + 0.36 * ((i * 0.618) % 1), v = 0.05 + 0.36 * ((i * 0.381) % 1), p = pt(u, v, sd), g = (v - 0.5) * Math.PI, z = p[2], q = mv(z), e = 0.0032; m.t(m.v(p[0], p[1], z - e, WHITE_UV, m.col, m.surf, q), m.v(p[0], p[1] + e, z + e, WHITE_UV, m.col, m.surf, q), m.v(p[0] + sd * Math.cos(g) * 0.016, p[1] + Math.sin(g) * 0.016, z + 0.004, WHITE_UV, m.col, m.surf, q)); }
+    for (let i = 0; i < S.spines; i++) for (const sd of [1, -1]) { const u = 0.27 + 0.36 * ((i * 0.618) % 1), v = 0.05 + 0.36 * ((i * 0.381) % 1), p = pt(u, v, sd), g = (v - 0.5) * Math.PI, z = p[2], q = mv(z), e = 0.0032; m.t(m.v(p[0], p[1], z - e, WHITE_UV, m.col, m.surf, q), m.v(p[0], p[1] + e, z + e, WHITE_UV, m.col, m.surf, q), m.v(p[0] + sd * Math.cos(g) * 0.011, p[1] + Math.sin(g) * 0.011, z + 0.004, WHITE_UV, m.col, m.surf, q)); }
   }
   const g = m.build('fish-' + id + '-' + lod);
   g.userData = { tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };

@@ -45,13 +45,16 @@ const RIGS = {
   hook: (m) => hook(m, 0, -0.02, 0, 0.018),
   bread(m) { hook(m, 0, -0.018, 0, 0.016); m.set('#ead9ae', SF.foam).lathe([0, -0.036, 0.004], [0, -0.012, 0.004], [[0, 0], [0.2, 0.0085], [0.55, 0.0115], [0.85, 0.0075], [1, 0]], 6); },
   dough(m) { hook(m, 0, -0.018, 0, 0.018); m.set('#d9a04e', SF.foam).lathe([0, -0.038, 0.004], [0, -0.012, 0.004], [[0, 0], [0.2, 0.0095], [0.6, 0.0115], [0.9, 0.006], [1, 0]], 7); },
-  worm(m) { hook(m, 0, -0.018, 0, 0.018); m.move = (x, y, z) => [0.25, y * 60, 0.3, 1]; m.set('#b5585a', SF.skin); const P = []; for (let i = 0; i <= 12; i++) { const t = i / 12; P.push([0.012 * Math.sin(t * 9), -0.01 - 0.055 * t, 0.004 + 0.009 * Math.cos(t * 7)]); } m.tube(P, P.map((_, i) => (i === 0 || i === 12 ? 0.0012 : i > 3 && i < 6 ? 0.0036 : 0.0028)), 5); m.move = null; },
+  worm(m) { hook(m, 0, -0.018, 0, 0.018); m.move = (x, y, z) => [0.005 * Math.max(0, (-y - 0.012) / 0.05), -y * 60, 0, 1]; m.set('#b5585a', SF.skin); const P = []; for (let i = 0; i <= 12; i++) { const t = i / 12; P.push([0.012 * Math.sin(t * 9), -0.01 - 0.055 * t, 0.004 + 0.009 * Math.cos(t * 7)]); } m.tube(P, P.map((_, i) => (i === 0 || i === 12 ? 0.0012 : i > 3 && i < 6 ? 0.0036 : 0.0028)), 5); m.move = null; },
   corn(m) { hook(m, 0, -0.018, 0, 0.016); m.set('#f4c22e', SF.paint); for (let i = 0; i < 3; i++) m.lathe([0.002 * (i - 1), -0.03 + i * 0.0085, 0.005 - i * 0.003], [0.002 * (i - 1), -0.021 + i * 0.0085, 0.005 - i * 0.003], [[0, 0.002, '#f7e9b0'], [0.4, 0.0052], [1, 0.0032]], 6); },
   insect(m) { hook(m, 0, -0.018, 0, 0.016); m.set('#6f8f35', SF.skin).lathe([0, -0.026, 0.0], [0, -0.024, 0.03], [[0, 0.001], [0.15, 0.0042], [0.6, 0.0046], [1, 0.0012]], 6); m.set('#a9b96a', SF.net); for (const s of [1, -1]) { m.tube([[s * 0.004, -0.025, 0.014], [s * 0.01, -0.012, 0.022], [s * 0.009, -0.032, 0.034]], [0.0013, 0.0011, 0.0004], 3); m.tube([[s * 0.002, -0.022, 0.002], [s * 0.004, -0.014, -0.012]], [0.0005, 0.0002], 3); } },
   minnow: (m) => minnow(m, 0.075, '#dfe5e4', '#4b6a5e'), livebait: (m) => minnow(m, 0.13, '#d7dfe0', '#35606a'), sardine: (m) => minnow(m, 0.15, '#dbe1e2', '#2c5a6b'),
-  silicone(m) { hook(m, 0, -0.018, 0, 0.022); m.move = (x, y, z) => [z * 6, z * 40, 0.4, 1]; m.set('#e77aa0', SF.gloss); const P = []; for (let i = 0; i <= 10; i++) { const t = i / 10; P.push([0, -0.022 - 0.01 * Math.sin(t * 3), t * 0.085]); } m.tube(P, P.map((_, i) => 0.0055 * (1 - Math.pow(i / 10, 1.3) * 0.75)), 6); m.v(0, 0, 0); m.move = null; eye(m, 0.004, -0.02, 0.004, 0.0022); eye(m, -0.004, -0.02, 0.004, 0.0022); },
+  silicone(m) { hook(m, 0, -0.018, 0, 0.022); m.move = (x, y, z) => [0.013 * Math.pow(Math.max(0, z) / 0.085, 1.5), Math.max(0, z) * 48, 0, 1]; m.set('#e77aa0', SF.gloss); const P = []; for (let i = 0; i <= 10; i++) { const t = i / 10; P.push([0, -0.022 - 0.01 * Math.sin(t * 3), t * 0.085]); } m.tube(P, P.map((_, i) => 0.0055 * (1 - Math.pow(i / 10, 1.3) * 0.75)), 6); m.move = null; eye(m, 0.004, -0.02, 0.004, 0.0022); eye(m, -0.004, -0.02, 0.004, 0.0022); },
   strips(m) { hook(m, 0, -0.018, 0, 0.024); for (const s of [1, -1, 0.2]) { const a = []; for (let i = 0; i <= 5; i++) { const t = i / 5; m.set(i % 2 ? '#e9d2c4' : '#2f7f86', [0.25, 0.3, 0, 0]); a.push([m.v(s * 0.006 - 0.0055, -0.02 - t * 0.05, 0.006 + s * 0.012 * t + 0.004 * Math.sin(t * 7)), m.v(s * 0.006 + 0.0055 * (1 - 0.6 * t), -0.02 - t * 0.05, 0.004 + s * 0.012 * t + 0.004 * Math.sin(t * 7))]); } for (let i = 0; i < 5; i++) m.q(a[i][0], a[i][1], a[i + 1][1], a[i + 1][0]); } },
-  chunk(m) { hook(m, 0, -0.022, 0, 0.03); m.set('#a8404a', SF.skin).box(0, -0.045, 0.008, 0.016, 0.013, 0.02); m.set('#24405c', [0.2, 0.4, 0, 0]).box(0, -0.031, 0.008, 0.0165, 0.002, 0.0205); },
+  chunk(m) { hook(m, 0, -0.022, 0, 0.03); // נתח: פרוסה משולשת מעוגלת, עור כחול בצד הרחב ופסים בהירים בבשר
+    const N = 9, S = [-0.013, -0.0125, -0.004, 0.004, 0.0125, 0.013], P = []; for (let k = 0; k < 6; k++) { const o = [], e = k === 0 || k === 5 ? 0.86 : 1; for (let j = 0; j < N; j++) { const a = (j / N) * T, c = Math.cos(a), q = Math.sin(a), r = 0.0165 * (1 + 0.32 * c) * (1 - 0.16 * Math.cos(3 * a)) * e, skin = c > 0.62; m.set(skin ? '#24405c' : k === 0 || k === 5 ? (j % 2 ? '#c4606a' : '#a23a46') : k % 2 ? '#b34a56' : '#97323e', skin ? [0.2, 0.4, 0, 0] : SF.skin); o.push(m.v(S[k], -0.043 + c * r * 1.05, 0.008 + q * r * 1.15)); } P.push(o); }
+    for (let k = 0; k < 5; k++) for (let j = 0; j < N; j++) { const q = (j + 1) % N; m.q(P[k][j], P[k][q], P[k + 1][q], P[k + 1][j]); }
+    m.set('#b04b57', SF.skin); for (const [k, x] of [[0, -0.0135], [5, 0.0135]]) { const c = m.v(x, -0.043, 0.008); for (let j = 0; j < N; j++) m.t(c, P[k][j], P[k][(j + 1) % N]); } },
 };
 function bomb(m, h, r) { wire(m, [0, 0, 0], [0, -0.014, 0], 0.0018); m.set('#858b91', SF.alu).lathe([0, -0.012, 0], [0, -0.012 - h, 0], [[0, r * 0.25], [0.12, r * 0.55], [0.6, r], [0.88, r * 0.92], [1, r * 0.35]], 9); }
 function eye(m, x, y, z, r) { const s = Math.sign(x) || 1; m.set('#f3d23a', SF.eye).lathe([x, y, z], [x + s * r * 0.35, y, z], [[0, r], [1, r * 0.72]], 7, { caps: true }); m.set('#08090a', SF.eye).lathe([x + s * r * 0.35, y, z], [x + s * r * 0.45, y, z], [[0, r * 0.5], [1, r * 0.35]], 6); }
@@ -65,8 +68,8 @@ function plug(m, k) { // דמוי דגיג: גוף, עיניים, שפת צלי�
   wire(m, [0, 0, -0.002], [0, 0, 0.006], 0.0012); const t = new MB(); hook(t, 0, -0.012 * k, L * 0.42, 0.013 * k, 3); m.add(t, new THREE.Matrix4().makeTranslation(0, -0.008 * k, 0)); trebleBack(m, L + 0.004, 0.013 * k);
 }
 function minnow(m, L, side, back) { // דגיג על קרס — מתנועע
-  hook(m, 0, -0.012, 0.0, L * 0.24); const n = 9, N = 6, R = [], y0 = -0.02 - L * 0.08; m.move = (x, y, z) => [Math.max(0, z / L) * 0.09 * L / 1, z * (5 / L), 0.2, 1];
-  const mv = (z) => [Math.max(0, z / L) * 0.07 * L, 5.5 * (z / L), 0.3, 1];
+  hook(m, 0, -0.012, 0.0, L * 0.24); const n = 9, N = 6, R = [], y0 = -0.02 - L * 0.08; 
+  const mv = (z) => [Math.max(0, z / L) * 0.07 * L, 5.5 * (z / L), 0, 1];
   for (let i = 0; i <= n; i++) { const t = i / n, h = L * 0.105 * Math.pow(Math.sin(Math.PI * Math.min(0.95, 0.06 + t * 0.86)), 0.8), r = []; for (let j = 0; j < N; j++) { const g = (j / N) * T + 0.5, y = Math.sin(g), z = t * L * 0.84; m.set(y > 0.4 ? back : side, [0.22, y > 0.4 ? 0.2 : 0.75, 0, 0]); r.push(m.v(Math.cos(g) * h * 0.5, y0 + y * h, z, undefined, m.col, m.surf, mv(z))); } R.push(r); }
   for (let i = 0; i < n; i++) for (let j = 0; j < N; j++) { const q = (j + 1) % N; m.q(R[i][j], R[i + 1][j], R[i + 1][q], R[i][q]); }
   { const c = m.v(0, y0, -L * 0.03, undefined, m.col, m.surf, mv(0)); for (let j = 0; j < N; j++) m.t(c, R[0][j], R[0][(j + 1) % N]); }
@@ -78,7 +81,7 @@ export const RIG_KINDS = Object.keys(RIGS);
 const ALIAS = {
   'bait-bread': 'bread', 'bait-worm': 'worm', 'bait-corn': 'corn', 'bait-insect': 'insect', 'bait-minnow': 'minnow', 'lure-spinner': 'spinner', 'lure-spoon': 'spoon',
   'bait-sea-worm': 'worm', 'bait-shrimp': 'silicone', 'bait-silicone': 'silicone', 'bait-shellfish': 'dough', 'bait-dough': 'dough', 'bait-squid': 'strips', 'bait-strips': 'strips', 'bait-sea-chunk': 'strips', 'lure-coast-plug': 'plug',
-  'sea-jig': 'jig', 'sea-plug': 'rapala', 'sea-squid': 'silicone', 'sea-silicone': 'silicone', 'sea-sardine': 'sardine', 'sea-live': 'livebait', 'sea-chunk': 'chunk',
+  'bait-paste': 'dough', 'bait-mackerel': 'strips', 'sea-mackerel': 'strips', 'sea-jig': 'jig', 'sea-plug': 'rapala', 'sea-squid': 'silicone', 'sea-silicone': 'silicone', 'sea-sardine': 'sardine', 'sea-live': 'livebait', 'sea-chunk': 'chunk',
 };
 export function rigGeometry(kind) { const k = RIGS[kind] ? kind : ALIAS[kind] || 'hook', m = new MB(); RIGS[k](m); const g = m.build('rig-' + k); g.userData = { tris: m.tris, kind: k }; return g; }
 
@@ -105,8 +108,8 @@ export function cooler(makePile) {
   const B = (x, y, z, a, b, c, s) => m.box(x, y - hy, z - hz, a, b, c, s);
   m.set('#1f6fb2', SF.paint); B(0, h / 2, d - 0.012, w, h / 2, 0.012); B(0, h / 2, -d + 0.012, w, h / 2, 0.012); B(w - 0.012, h / 2, 0, 0.012, h / 2, d); B(-w + 0.012, h / 2, 0, 0.012, h / 2, d); B(0, 0.012, 0, w, 0.012, d);
   m.set('#e9eef0', SF.paint); B(0, h - 0.012, d + 0.002, w + 0.004, 0.012, 0.004); B(0, 0.05, d + 0.002, w * 0.96, 0.012, 0.003); for (const s of [1, -1]) { B(s * (w + 0.012), h * 0.72, 0, 0.012, 0.014, 0.07); }
-  m.set('#f4f6f6', SF.paint); B(w - 0.026, h * 0.52, 0, 0.003, h * 0.46, d - 0.024); B(-w + 0.026, h * 0.52, 0, 0.003, h * 0.46, d - 0.024); B(0, h * 0.52, d - 0.026, w - 0.024, h * 0.46, 0.003); B(0, h * 0.52, -d + 0.026, w - 0.024, h * 0.46, 0.003);
-  ice(m, 0, h * 0.62 - hy, -hz, w - 0.03, d - 0.03, 40, 0.024);
+  m.set('#aebcc4', SF.paint); B(w - 0.026, h * 0.52, 0, 0.003, h * 0.46, d - 0.024); B(-w + 0.026, h * 0.52, 0, 0.003, h * 0.46, d - 0.024); B(0, h * 0.52, d - 0.026, w - 0.024, h * 0.46, 0.003); B(0, h * 0.52, -d + 0.026, w - 0.024, h * 0.46, 0.003);
+  ice(m, 0, h * 0.62 - hy, -hz, w - 0.03, d - 0.03, 46, 0.034);
   // המכסה — סביב הציר (הראשית): מצב 5
   m.move = () => [-1, 0, 0, 5]; m.set('#f1f4f5', SF.paint).box(0, 0.03, d, w + 0.008, 0.026, d + 0.008); m.set('#dfe5e8', SF.paint).box(0, 0.058, d, w * 0.86, 0.006, d * 0.8); m.set('#1f6fb2', SF.paint).box(0, 0.02, d * 2 + 0.012, 0.05, 0.02, 0.006); m.move = null;
   const g = m.build('cooler'); g.userData = { tris: m.tris };
@@ -119,8 +122,8 @@ export function cooler(makePile) {
 }
 // קוביות קרח בערימה שטוחה: מישור לבן־כחלחל וגבישים מעליו
 export function ice(m, x, y, z, hw, hd, n, s) {
-  m.set('#dcebf2', SF.ice).box(x, y - 0.01, z, hw, 0.01, hd); const f = (i, k) => { const q = Math.sin(i * 91.7 + k * 37.3) * 4375.5; return q - Math.floor(q); };
-  for (let i = 0; i < n; i++) { const X = x + (f(i, 1) * 2 - 1) * (hw - s * 0.6), Z = z + (f(i, 2) * 2 - 1) * (hd - s * 0.6), a = f(i, 3) * T, r = s * (0.6 + 0.6 * f(i, 4)), b = f(i, 5) > 0.5 ? '#f2f9fc' : '#c6dfea'; m.set(b, SF.ice); const P = [0, 1, 2, 3].map((k) => m.v(X + Math.cos(a + k * 1.57) * r * 0.62, y - 0.002, Z + Math.sin(a + k * 1.57) * r * 0.62)), Q = [0, 1, 2, 3].map((k) => m.v(X + Math.cos(a + 0.3 + k * 1.57) * r * 0.45, y + r * (0.5 + 0.25 * f(i, 6 + k)), Z + Math.sin(a + 0.3 + k * 1.57) * r * 0.45)); for (let k = 0; k < 4; k++) m.q(P[k], Q[k], Q[(k + 1) % 4], P[(k + 1) % 4]); m.q(Q[0], Q[3], Q[2], Q[1]); }
+  m.set('#9fc3d4', SF.ice).box(x, y - 0.01, z, hw, 0.01, hd); const f = (i, k) => { const q = Math.sin(i * 91.7 + k * 37.3) * 4375.5; return q - Math.floor(q); };
+  for (let i = 0; i < n; i++) { const X = x + (f(i, 1) * 2 - 1) * (hw - s * 0.6), Z = z + (f(i, 2) * 2 - 1) * (hd - s * 0.6), a = f(i, 3) * T, r = s * (0.6 + 0.6 * f(i, 4)), b = f(i, 5) > 0.5 ? '#eef7fb' : '#a9cddd'; m.set(b, SF.ice); const P = [0, 1, 2, 3].map((k) => m.v(X + Math.cos(a + k * 1.57) * r * 0.62, y - 0.002, Z + Math.sin(a + k * 1.57) * r * 0.62)), Q = [0, 1, 2, 3].map((k) => m.v(X + Math.cos(a + 0.3 + k * 1.57) * r * 0.45, y + r * (0.5 + 0.25 * f(i, 6 + k)), Z + Math.sin(a + 0.3 + k * 1.57) * r * 0.45)); for (let k = 0; k < 4; k++) m.q(P[k], Q[k], Q[(k + 1) % 4], P[(k + 1) % 4]); m.q(Q[0], Q[3], Q[2], Q[1]); }
 }
 // רשת הרמה: מוט, חישוק וכיס רשת. הראשית — האחיזה; ‎-z אל החישוק. sag ‏0–1: כמה הכיס מתוח (דג בפנים)
 export function landingNet(big = false) {

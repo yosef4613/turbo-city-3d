@@ -6,16 +6,16 @@
 .fishhud .fh-do small { display: block; font-weight: 500; font-size: 14px; color: var(--tc-mut); }
 .fishhud kbd { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 9px; font: 800 18px/1 var(--tc-font-num); color: #2a1d00; background: linear-gradient(180deg, #fff3c4, var(--tc-gold)); border-bottom: 3px solid #c9952c; direction: ltr; }
 .fishhud kbd.down { transform: translateY(2px); border-bottom-width: 1px; filter: brightness(1.12); }
-.fishhud.hot .fh-do { border-color: var(--tc-gold); animation: fh-hot 420ms ease-in-out infinite alternate; }
+.fishhud.alert .fh-do { border-color: var(--tc-gold); animation: fh-pulse 420ms ease-in-out infinite alternate; }
 .fishhud.red .fh-do { border-color: var(--tc-red); }
-@keyframes fh-hot { to { box-shadow: 0 0 0 5px rgba(255, 224, 138, 0.28), var(--tc-shadow); } }
-.fishhud .fh-bar { position: relative; width: 100%; height: 20px; border-radius: 11px; background: var(--tc-glass-strong); border: 1px solid var(--tc-line); overflow: hidden; direction: ltr; box-shadow: var(--tc-shadow); }
-.fishhud .fh-bar i { position: absolute; inset: 3px auto 3px 3px; width: calc(100% - 6px); transform-origin: 0 50%; transform: scaleX(0); border-radius: 8px; background: var(--tc-ok); }
-.fishhud .fh-bar.pow i { background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); }
-.fishhud .fh-bar.t1 i { background: var(--tc-warn); }
-.fishhud .fh-bar.t2 i { background: var(--tc-red); }
-.fishhud .fh-bar b { position: absolute; top: 0; bottom: 0; left: 78%; right: 0; background: repeating-linear-gradient(115deg, rgba(255, 109, 109, 0.34) 0 7px, rgba(255, 109, 109, 0.12) 7px 14px); border-left: 2px solid var(--tc-red); }
-.fishhud .fh-bar.pow b { display: none; }
+@keyframes fh-pulse { to { box-shadow: 0 0 0 5px rgba(255, 224, 138, 0.28), var(--tc-shadow); } }
+.fishhud .fh-gauge { position: relative; width: 100%; height: 20px; border-radius: 11px; background: var(--tc-glass-strong); border: 1px solid var(--tc-line); overflow: hidden; direction: ltr; box-shadow: var(--tc-shadow); }
+.fishhud .fh-gauge i { position: absolute; inset: 3px auto 3px 3px; width: calc(100% - 6px); transform-origin: 0 50%; transform: scaleX(0); border-radius: 8px; background: var(--tc-ok); }
+.fishhud .fh-gauge.pow i { background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); }
+.fishhud .fh-gauge.t1 i { background: var(--tc-warn); }
+.fishhud .fh-gauge.t2 i { background: var(--tc-red); }
+.fishhud .fh-gauge b { position: absolute; top: 0; bottom: 0; left: 78%; right: 0; background: repeating-linear-gradient(115deg, rgba(255, 109, 109, 0.34) 0 7px, rgba(255, 109, 109, 0.12) 7px 14px); border-left: 2px solid var(--tc-red); }
+.fishhud .fh-gauge.pow b { display: none; }
 .fishhud .fh-row { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000; }
 .fishhud .fh-side { font-size: 16px; color: var(--tc-gold); font-weight: 700; }
 .fishhud .fh-gear { display: flex; gap: 8px; }
