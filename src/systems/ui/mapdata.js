@@ -5,6 +5,7 @@
 import { heightAt } from '../../shared/terrain.js';
 import { railKind } from '../../shared/rail.js';
 import { palmDist } from '../../shared/palm.js';
+import { CRUISE_QUAY as CQ } from '../port/routes.js';
 
 export const CELL = 250;
 const SIZE = 4000;
@@ -144,6 +145,8 @@ export function buildMap(world) {
     if (!M.areas[k]) M.areas[k] = new Path2D();
     polyPath(M.areas[k], a.poly);
   }
+
+  if ((world.poi || []).some((p) => p.id === 'cruise_terminal')) polyPath(M.areas.pier || (M.areas.pier = new Path2D()), [[CQ.face, CQ.z0], [CQ.x1, CQ.z0], [CQ.x1, CQ.plaza.z0], [CQ.plaza.x1, CQ.plaza.z0], [CQ.plaza.x1, CQ.plaza.z1], [CQ.x1, CQ.plaza.z1], [CQ.x1, CQ.z1], [CQ.face, CQ.z1]]); // רציף הנוסעים
 
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;

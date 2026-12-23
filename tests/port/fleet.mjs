@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // בדיקת לוח התנועה של הצי (r5-port), בלי דפדפן: מריצה את src/systems/port/fleet.js שעתיים של משחק (ברירת מחדל) עם מודל של
 // גשר המגדלים, וכל חצי שנייה בודקת: אף אונייה לא נוגעת באחרת, ביבשה, ברציפים, בשובר הגלים או במגדלי הגשר; הגדולות עוברות
-// בפתח רק כשהכנפיים למעלה; רציף העגורנים ריק עד ~3 דקות; שתי אוניות המכולות מתחלפות; שלוש הדרומיות עוגנות בתור; אף אחת לא נתקעת.
+// בפתח רק כשהכנפיים למעלה; רציף העגורנים ריק עד ~3 דקות; שתי אוניות המכולות מתחלפות; שלוש הדרומיות עוגנות בתור; אוניית הנוסעים נצמדת לרציף שלה
+// (city/cruisequay.js), עוגנת ~5 דקות ויוצאת, ולא נוגעת בפגושים; אף אחת לא נתקעת.
 // שימוש: node tests/port/fleet.mjs [--hours 2] [--v]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import { addPalm } from '../../src/shared/palm.js';
 import { PORT } from '../../src/shared/portstate.js';
 import { isWater } from '../../src/shared/terrain.js';
 import { createFleet, hullGap } from '../../src/systems/port/fleet.js';
+import { CRUISE_QUAY as CQ } from '../../src/systems/port/routes.js';
 import { shipSize } from '../../src/systems/port/sizes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -40,6 +42,8 @@ const polyPts = areas.map((p) => { const o = []; p.forEach((a, i) => { const b =
 // מגדלי הגשר והבסיסים: [x0, x1, z0, z1]
 const towers = []; for (const [z, s] of [[TB.towerN, -1], [TB.towerS, 1]]) towers.push([TB.x - 29.8, TB.x + 29.8, z + (s > 0 ? -8.75 : -12.2), z + (s > 0 ? 12.2 : 8.75)]);
 const box = (s, [x0, x1, z0, z1]) => hullGap(s.x, s.z, s.h, s.L, s.B, (x0 + x1) / 2, (z0 + z1) / 2, 0, z1 - z0, x1 - x0) < 0;
+// רציף הנוסעים, כולל הפגושים; וגם מה שקורה בו
+const cruiseQuay = [CQ.face - CQ.fend, CQ.x1, CQ.z0, CQ.z1], CR = { in: 0, out: 0, gap: [1e9, -1e9], head: 0, off: -1e9, stay: [1e9, 0], t: 0, was: '', far: 0 };
 const hits = new Map(), note = (k, i) => { const h = hits.get(k) || { n: 0, t: T, i, t1: T }; h.n++; h.t1 = T; hits.set(k, h); };
 const st = new Map(F.ships.map((s) => [s, { docks: 0, still: 0, maxStill: 0, ph: s.ph, stillAt: null }]));
 const arrivals = [];
@@ -58,6 +62,14 @@ while (T < hours * 3600) {
     for (let a = -1; a <= 1; a += 0.25) for (const r of [-1, 1]) { const u = a * (s.L / 2 - 1), w = r * (s.B / 2 - 0.6) * (Math.abs(a) > 0.8 ? 0.45 : 1), x = s.x + f * u + c * w, z = s.z - c * u + f * w; if (!isWater(x, z)) note(s.name + '|' + s.kind + ' × יבשה', [x.toFixed(0), z.toFixed(0), k, 's' + s.s.toFixed(0)]); }
     if (s.x < 1000 && s.x > 500) for (const [x, z] of polyPts) if (Math.abs(x - s.x) < 60 && Math.abs(z - s.z) < 60 && inHull(s, x, z, 0.3)) note(s.name + '|' + s.kind + ' × רציף', [x.toFixed(0), z.toFixed(0), k, 's' + s.s.toFixed(0)]);
     for (const b of towers) if (box(s, b)) note(s.name + '|' + s.kind + ' × מגדל הגשר', [s.x.toFixed(0), s.z.toFixed(0), k]);
+    if (box(s, cruiseQuay)) note(s.name + '|' + s.kind + ' × רציף הנוסעים', [s.x.toFixed(1), s.z.toFixed(0), k, 's' + s.s.toFixed(0)]);
+    if (s.kind === 'cruise') {
+      if (k === 'dock') { // צמודה: המרווח בין הדופן לקיר, הכיוון, והאורך כולו מול הרציף
+        const g = CQ.face - (s.x + s.B / 2); CR.gap = [Math.min(CR.gap[0], g), Math.max(CR.gap[1], g)]; CR.head = Math.max(CR.head, Math.abs(Math.atan2(Math.sin(s.h), Math.cos(s.h)))); CR.off = Math.max(CR.off, CQ.z0 - (s.z - s.L / 2), s.z + s.L / 2 - CQ.z1); CR.t += 0.5;
+      }
+      if (k !== CR.was) { if (k === 'dock' && CR.was) CR.in++; if (CR.was === 'dock') { CR.out++; if (CR.in) CR.stay = [Math.min(CR.stay[0], CR.t), Math.max(CR.stay[1], CR.t)]; CR.t = 0; } CR.was = k; }
+      CR.far = Math.max(CR.far, Math.hypot(s.x - CQ.face, s.z - 2178));
+    }
     if (s.L > 40 && Math.abs(s.x - TB.x) < s.L / 2 + 13 && s.z > TB.z0 && s.z < TB.z1) low = Math.min(low, B.ang);
   }
   for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const a = vis[i], b = vis[j]; if (Math.hypot(a.x - b.x, a.z - b.z) > (a.L + b.L) / 2 + 12) continue; const g = hullGap(a.x, a.z, a.h, a.L, a.B, b.x, b.z, b.h, b.L, b.B); if (g < 0) note(a.name + '|' + a.kind + ' × ' + b.name + '|' + b.kind, [a.phases[a.ph].kind, b.phases[b.ph].kind, a.x.toFixed(0), a.z.toFixed(0), b.x.toFixed(0), b.z.toFixed(0), g.toFixed(1)]); if (a.role && b.role) minBig = Math.min(minBig, g); }
@@ -77,6 +89,9 @@ ok(cr.length >= hours * 6 && cr.every((x, i) => !i || x !== cr[i - 1]), 'שתי 
 ok(F.ships.filter((s) => s.role === 'south').every((s) => st.get(s).docks >= (hours >= 2 ? 1 : 0)), 'המכלית, הצובר וספינת הרכבים עוגנות ברציף הדרומי בתור', nm.filter((x) => !/נשר|כנף/.test(x)).join(', ') + ` · תפוס ${((southT / N) * 100).toFixed(0)}%`);
 ok(anchored / N > 0.6, 'רואים אונייה עוגנת בחוץ רוב הזמן', ((anchored / N) * 100).toFixed(0) + '%');
 ok(B.longest < 240, 'פתיחה של הגשר — פחות מ-4 דקות', B.longest.toFixed(0) + ' שנ\'');
+ok(CR.in >= Math.floor(hours * 2) && CR.out >= CR.in && CR.far > 1500, 'אוניית הנוסעים מגיעה לרציף שלה ויוצאת לים', `${CR.in} הגעות, ${CR.out} יציאות, עד ${CR.far.toFixed(0)} מ'`);
+ok(CR.gap[0] > CQ.fend && CR.gap[1] < CQ.fend + 0.8 && CR.head < 0.01 && CR.off < 0, 'ברציף היא צמודה לפגושים ומקבילה לקיר, לכל אורכו', `מרווח מהקיר ${CR.gap.map((v) => v.toFixed(2)).join('–')} מ'`);
+ok(CR.stay[0] >= 298 && CR.stay[1] <= 570, 'עוגנת כ-5 דקות (ולכל היותר ממתינה שהסיור יפנה את המים)', CR.stay.join('–') + ' שנ\'');
 const stuck = F.ships.filter((s) => st.get(s).maxStill > 260);
 ok(!stuck.length, 'אף אחת לא נתקעת בדרך', F.ships.filter((s) => st.get(s).maxStill > 60).map((s) => `${s.name || s.kind} ${st.get(s).maxStill} שנ' ${st.get(s).stillAt}`).join(' · '));
 console.log(fails ? `✗ ${fails} כישלונות` : '✓ לוח התנועה תקין');

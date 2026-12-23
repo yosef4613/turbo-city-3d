@@ -16,6 +16,7 @@
 //   ב-low (ובלי מים קרובים) — בלי מעבר ציור: קו רקיע משוער לכיוון היבשה (דגימה של המסכה בכיוון ההשתקפות) עם חלונות
 //   דולקים ופסי פנסים בלילה.
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
+import { CRUISE_QUAY } from '../port/routes.js';
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
 import { PALM_POLYS } from '../../shared/palm.js';
@@ -60,7 +61,7 @@ function bakeShore(R, G, N, k, lakes) {
     let be = 0;
     if (kind) {
       const s = w1 ? -6 : 6; // לצד היבשה
-      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 ? 1 : 0; // המרינה והנמל גבוהים יותר; המזח של האי
+      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 && !(Math.abs(mx - CRUISE_QUAY.face - 5) < 9 && mz > CRUISE_QUAY.z0 - 3 && mz < CRUISE_QUAY.z1 + 3) ? 1 : 0; // המרינה והנמל גבוהים יותר; המזח של האי; רציף הנוסעים
     }
     const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - BAND - MASK.x0) * k)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + BAND - MASK.x0) * k));
     const j0 = Math.max(0, Math.floor((Math.min(az, bz) - BAND - MASK.z0) * k)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + BAND - MASK.z0) * k));
