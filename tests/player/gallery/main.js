@@ -1,0 +1,163 @@
+// גלריית הדמויות (כלי בדיקה בלבד, לא נכנס למשחק): מציירת את יוסף, דמויות הסיפור והולכי הרגל לבד, באור שדומה למשחק
+// (ACES, שמש + כיפת שמיים + סביבה), בלי לטעון את העיר. הקוד של הדמויות מגיע מ-@src (אפשר להפנות לעץ אחר — "לפני").
+// __G.sheet({cols, w, h, light, cells:[{who, view, pose, lod, t}]}) → מצייר גיליון; מוחזר מידע על משולשים.
+import * as THREE from 'three';
+import { buildCharacter } from '@src/systems/player/character.js';
+import * as AN from '@src/systems/player/animator.js';
+import { actionPose } from '@src/systems/player/action_pose.js';
+import { buildNpc, setNpcFill } from '@src/systems/player/npc/build.js';
+import { createNpcAnim } from '@src/systems/player/npc/anim.js';
+import * as PED from '@src/systems/peds/mesh.js';
+import * as SIM from '@src/systems/peds/sim.js';
+import LOOKS from '@src/../data/story/npc_looks.json';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const LIGHTS = {
+  day: { sun: 0xfff0d8, sunI: 3.6, dir: [0.55, 0.75, -0.55], sky: 0xbcd6f0, gnd: 0x8a7a62, hemi: 0.75, env: 0.55, bg: 0x9fb8cc, exp: 0.82, fill: 0.04 },
+  back: { sun: 0xfff0d8, sunI: 3.6, dir: [-0.4, 0.7, 0.75], sky: 0xbcd6f0, gnd: 0x8a7a62, hemi: 0.75, env: 0.55, bg: 0x9fb8cc, exp: 0.82, fill: 0.04 },
+  eve: { sun: 0xffb070, sunI: 2.2, dir: [0.8, 0.25, -0.45], sky: 0x8a90b8, gnd: 0x5a4a42, hemi: 0.6, env: 0.4, bg: 0x6d6a86, exp: 0.95, fill: 0.12 },
+  night: { sun: 0x9fb4e0, sunI: 0.5, dir: [-0.5, 0.7, -0.5], sky: 0x3a4668, gnd: 0x2a2622, hemi: 0.9, env: 0.25, bg: 0x1a2030, exp: 1.1, fill: 0.3 },
+};
+function envTex() {
+  const s = new THREE.Scene();
+  const g = new THREE.SphereGeometry(10, 24, 12);
+  const col = [];
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; const c = y > 0 ? [0.55 - 0.3 * y, 0.72 - 0.25 * y, 0.95] : [0.32, 0.29, 0.25]; col.push(...c); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pm = new THREE.PMREMGenerator(renderer);
+  return pm.fromScene(s, 0.02).texture;
+}
+const ENV = envTex();
+
+// המבטים: [יעד y, מרחק, גובה מצלמה, זווית (0 = חזית, π = גב), fov]
+const VIEWS = {
+  face: [1.66, 0.62, 1.67, 0, 30], face34: [1.66, 0.62, 1.68, 0.62, 30], profile: [1.66, 0.62, 1.66, 1.5, 30], backhead: [1.62, 0.95, 1.7, Math.PI - 0.5, 30],
+  half: [1.32, 1.7, 1.4, 0.35, 30], halfback: [1.32, 1.7, 1.5, Math.PI - 0.4, 30],
+  full: [0.92, 4.1, 1.25, 0.45, 28], side: [0.92, 4.1, 1.2, 1.5, 28], fullback: [0.92, 4.1, 1.4, Math.PI - 0.35, 28],
+  game: [1.35, 4.2, 2.1, Math.PI - 0.12, 60], hand: [0.86, 0.75, 0.95, 0.9, 30], handR: [0.86, 0.75, 0.95, -0.9, 30], far: [1.1, 9, 2.0, 0.6, 50],
+  wheel: [1.0, 1.5, 1.5, 0.8, 34], drive: [0.8, 2.6, 1.3, 1.0, 34], driveback: [0.9, 2.4, 1.5, Math.PI - 0.5, 34], lap: [0.85, 1.0, 1.35, 0.5, 34],
+};
+
+function makeYosef(c) {
+  const ch = buildCharacter(c.opts || {});
+  for (const m of ch.materials) { m.envMap = ENV; }
+  const s = AN.createSolver(ch);
+  const A = AN.newPose(), Bp = AN.newPose(), P = AN.newPose();
+  const t = c.t || 1.3;
+  AN.idlePose(A, t);
+  const k = c.pose || 'idle';
+  if (k === 'walk') { AN.gaitPose(Bp, c.phase ?? 0.12, 1.6, 0, 0, t); AN.copyPose(P, Bp); }
+  else if (k === 'run') { AN.gaitPose(Bp, c.phase ?? 0.12, 5, 1, 0, t); AN.copyPose(P, Bp); }
+  else if (k === 'drive') AN.sitPose(P, c.steer || 0, t);
+  else { AN.copyPose(P, A); if (k !== 'idle') actionPose(P, k, 1, t); }
+  if (ch.setHands) ch.setHands(k === 'drive' ? 'grip' : k.startsWith('carry') ? 'hold' : 'rest', 1);
+  s.solve(P);
+  const g = new THREE.Group(); g.add(ch.mesh);
+  if (k === 'drive') {
+    const w = new THREE.Mesh(new THREE.TorusGeometry(AN.SEAT.wheelR, 0.014, 10, 40), new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.6 }));
+    w.position.set(0, AN.SEAT.wheelY, AN.SEAT.wheelZ); w.rotation.x = 0.42 ; w.rotation.z = -(c.steer || 0) * 1.15; g.add(w);
+  }
+  return { g, tris: ch.triangles, dispose: () => ch.dispose() };
+}
+function makeNpc(c) {
+  const look = c.look || { ...LOOKS.characters[c.who], id: c.who };
+  const n = buildNpc(look, { lods: [c.lod || 0] });
+  const a = createNpcAnim(n, { seed: 7, ...(look.anim || {}) });
+  const k = c.pose || 'idle';
+  if (k === 'walk') { a.set('walk'); a.setWalk(1.4); }
+  if (k === 'sit' || k === 'car') { a.setSeat(k === 'car' ? 'car' : 'chair'); a.set('sit'); }
+  if (k === 'talk') a.talk(true);
+  const steps = Math.round((c.t || 1.6) * 60);
+  for (let i = 0; i < steps; i++) a.update(1 / 60);
+  a.apply();
+  if (n.setBlink) n.setBlink(c.blink || 0);
+  if (c.mouth != null) n.setMouth(c.mouth);
+  n.lods[0].visible = true;
+  const g = new THREE.Group(); g.add(n.root);
+  return { g, tris: n.triangles[0], dispose: () => n.dispose() };
+}
+// שורת הולכי רגל: n דמויות מ-makeLook של הסימולציה (אם מיוצא), אחרת מגרילה דומה
+function makePeds(c) {
+  const M = PED.makePedMeshes(64, 64);
+  const mesh = c.lod ? M.far : M.near;
+  const n = c.n || 8, g = new THREE.Group();
+  const at = mesh.geometry.attributes;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    const L = SIM.makeLook((c.seed || 1) + i, !!c.shop);
+    const k = L.h / 1.75;
+    p.set((i - (n - 1) / 2) * (c.gap || 0.75), 0, 0); q.setFromAxisAngle(up, Math.PI + (c.turn || 0)); s.set(L.w ? k * L.w : k, k, L.w ? k * L.w : k);
+    m.compose(p, q, s); mesh.setMatrixAt(i, m);
+    const w = (name, a) => at[name] && at[name].array.set(a, i * 4);
+    if (SIM.pedAttrs) SIM.pedAttrs(L, w); else { w('iShirt', [...L.shirt, 0]); w('iPants', [...L.pants, 0]); w('iSkin', [...L.skin, L.hair]); w('iAcc', [...L.acc, L.flags | (c.rain && L.umb ? PED.F.UMB : 0)]); }
+    w('iAnim', [i * 1.7, c.stand ? 0 : 0.8, c.sit ? 1 : 0, 0]);
+  }
+  mesh.count = n;
+  g.add(mesh);
+  return { g, tris: mesh.geometry.index.count / 3, dispose: () => { mesh.geometry.dispose(); M.material.dispose(); } };
+}
+
+window.__G = {
+  chars: Object.keys(LOOKS.characters),
+  views: Object.keys(VIEWS),
+  sheet({ cols = 4, w = 360, h = 360, cells, light = 'day' }) {
+    const rows = Math.ceil(cells.length / cols);
+    renderer.setPixelRatio(1); renderer.setSize(cols * w, rows * h);
+    renderer.setScissorTest(true);
+    const info = [];
+    cells.forEach((c, i) => {
+      const L = LIGHTS[c.light || light];
+      const sc = new THREE.Scene();
+      sc.background = new THREE.Color(L.bg); sc.environment = ENV; sc.environmentIntensity = L.env;
+      renderer.toneMappingExposure = L.exp;
+      setNpcFill(L.fill);
+      sc.add(new THREE.HemisphereLight(L.sky, L.gnd, L.hemi));
+      const o = c.who === 'yosef' ? makeYosef(c) : c.who === 'peds' ? makePeds(c) : makeNpc(c);
+      sc.add(o.g);
+      const gr = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x8f8d88, roughness: 0.95 }));
+      gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; sc.add(gr);
+      const V = Array.isArray(c.view) ? c.view : VIEWS[c.view || 'full'];
+      const k = c.scale || 1;
+      const cam = new THREE.PerspectiveCamera(V[4], w / h, 0.05, 100);
+      const ty = V[0] * k;
+      // החזית של הדמות ב-‎-Z
+      const an = V[3];
+      cam.position.set(Math.sin(an) * V[1], V[2] * k, -Math.cos(an) * V[1]);
+      cam.lookAt(0, ty, c.lz || 0);
+      const d = new THREE.DirectionalLight(L.sun, L.sunI);
+      // האור ביחס למצלמה (שהפנים יהיו מוארות תמיד באותה צורה): c.fixedSun מבטל
+      const a0 = c.fixedSun ? 0 : an;
+      const dx = L.dir[0], dz = L.dir[2];
+      d.position.set((dx * Math.cos(a0) - dz * Math.sin(a0)) * 6, L.dir[1] * 6, (dx * Math.sin(a0) + dz * Math.cos(a0)) * 6);
+      if (c.shadow !== false) { d.castShadow = true; d.shadow.mapSize.set(1024, 1024); const S = d.shadow.camera; S.left = S.bottom = -2.4; S.right = S.top = 2.4; S.near = 0.5; S.far = 14; d.shadow.normalBias = 0.02; d.shadow.bias = -0.0005; }
+      d.target.position.set(0, 0.9, 0);
+      sc.add(d, d.target);
+      const cx = (i % cols) * w, cy = (rows - 1 - Math.floor(i / cols)) * h;
+      renderer.setViewport(cx, cy, w, h); renderer.setScissor(cx, cy, w, h);
+      renderer.render(sc, cam);
+      info.push([c.who, c.lod || 0, o.tris]);
+      o.dispose();
+    });
+    return info;
+  },
+  // זמן בנייה (ms) לדמות — חציון של n
+  buildTime(who, n = 5) {
+    const ts = [];
+    for (let i = 0; i < n; i++) {
+      const t0 = performance.now();
+      const o = who === 'yosef' ? buildCharacter() : buildNpc({ ...LOOKS.characters[who], id: who });
+      ts.push(performance.now() - t0);
+      o.dispose();
+    }
+    ts.sort((a, b) => a - b);
+    return { first: ts, med: ts[n >> 1] };
+  },
+};
+window.__READY = true;

@@ -42,7 +42,7 @@ const ACC = ['#1f4e79', '#b03a2e', '#2e7d4f', '#3b3b46', '#c9a227', '#6c3483', '
 const KIPPAH = ['#14161a', '#14161a', '#1f2a44', '#f4f4f0', '#3b3b46'];
 
 // מראה: גבר / בחור / ילד / מבוגר — גובה, מהירות, צבעים, אביזרים
-function makeLook(seed, commercial) {
+export function makeLook(seed, commercial) {
   const r = rng(seed * 2654435761);
   const u = r();
   const kind = u < 0.58 ? 'man' : u < 0.75 ? 'teen' : u < 0.91 ? 'kid' : 'old';
