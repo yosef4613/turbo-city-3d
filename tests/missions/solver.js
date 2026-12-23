@@ -70,6 +70,8 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     if (a.intro) { T.step(20); continue; }
+    // מיני־משחק (שלבי הפרקים): phase שמתחיל ב-mini — השלב פותר את עצמו לבדיקה
+    if (/^mini/.test(a.phase || '') && !a.need) { M.trigger('solve'); T.step(15); continue; }
     if (a.need === 'foot') { P.exit(); T.step(2); continue; }
     if (a.need === 'role' || a.need === 'vehicle') {
       let vid = a.needVid;

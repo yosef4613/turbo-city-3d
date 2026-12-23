@@ -486,6 +486,13 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // r4-ch34 (m20): push(vid, dvx, dvz) — תוספת מהירות קטנה (זרם בים, רוח). עד 1 מ"ש בקריאה
+    push(id, dvx, dvz) {
+      const v = list.get(id), c = (q) => Math.max(-1, Math.min(1, Number(q) || 0));
+      if (!v || v.sleep) return false;
+      v.vel.x += c(dvx); v.vel.z += c(dvz);
+      return true;
+    },
     // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
     _testPose(id, o = {}) {
       if (!ctx.test) return false;
