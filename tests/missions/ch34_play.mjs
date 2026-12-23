@@ -477,7 +477,7 @@ async function playSpecial(a, obj, s) {
   mm = obj.match(/^([ADSW]) — /);
   if (mm) { await shot('lever-' + mm[1]); await holdWhile({ A: 'left', D: 'right', W: 'up', S: 'down' }[mm[1]], obj); await step(6); return true; }
   // ---- עמודי המזח: קודם עמוד לא נכון (לראות את המשוב), ואז הברזל (ch3_places.js: PIER) ----
-  if (/מצא את עמוד הברזל/.test(obj) && a.phase === 'mini_posts') {
+  if (/מצא את עמוד הברזל|נסה עמוד אחר/.test(obj) && a.phase === 'mini_posts' && !a.target) {
     mini.post = (mini.post || 0) + 1;
     const x = mini.post < 2 ? 926 : 899;
     await ev((t) => window.__bot.walk(t, { stop: 0.6, max: 600, walkOnly: true }), { x, z: 1184.3 });
