@@ -54,7 +54,8 @@ try {
     // מקום ובנק
     E.add(3000, 'test');
     door('cafe'); o.far = [E.canBuyHere('corner'), E.buy('corner').ok, E.whyNot('corner')];
-    door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner'), E.own('corner'), E.buy('corner').ok];
+    door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner') - 100, E.own('corner'), E.buy('corner').ok];
+    o.rank = E.standing(); E.sellBusiness('corner'); const mm = E.money(); E.buyBusiness('corner'); o.again = mm - E.money() === E.price('corner'); T.step(200);
     o.locked = [E.buy('mall').ok, E.whyNot('mall')];
     const bk = E.nearestBank(); go(bk.x, bk.z); o.bank = [E.atBank(), E.buy('bakery').ok, E.own('bakery')];
     T.step(30); o.signs = T.state().economy.signs;
@@ -83,6 +84,7 @@ try {
   ok('הדלתות ברשימה הן הדלתות שבעיר', r.doors.length === 0, r.doors.join());
   ok('רחוק מהנכס — לא קונים, עם סיבה', !r.far[0] && !r.far[1] && /בנק המפרץ/.test(r.far[2]), r.far[2]);
   ok('ליד הדלת — קונים פעם אחת, במחיר הנכון', r.here.join() === 'true,true,true,true,false', r.here.join());
+  ok('אבן דרך: תואר ומענק פעם אחת', r.rank.title === 'בעל עסק' && r.rank.next.n === 5 && r.again, JSON.stringify(r.rank));
   ok('נכס של פרק מאוחר נעול', !r.locked[0] && /פרק/.test(r.locked[1]), r.locked[1]);
   ok('בבנק המפרץ קונים נכס אחר', r.bank.every(Boolean), r.bank.join());
   ok('השלט "בבעלות טורבו" בעולם', r.signs && r.signs.on && r.signs.tris > 0, JSON.stringify(r.signs));

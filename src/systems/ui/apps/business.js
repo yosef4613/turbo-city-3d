@@ -130,8 +130,12 @@ export default function create(K) {
     const all10 = h('bdi', { dir: 'ltr', class: 'num', text: own.length + '/' + all.length });
     const b2 = btn(waiting > 0 ? 'אסוף הכול מרחוק' : 'הקופות ריקות', () => collectAll(), 'primary bz-collect-all' + (waiting > 0 ? '' : ' dis'), 'coin');
     if (waiting <= 0) b2.disabled = true;
+    const st = U.api('economy', 'standing'), nx = st && st.next;
+    const rank = st && (st.title || nx) ? h('div', { class: 'bz-rank' },
+      h('div', { class: 'bz-rank-t' }, h('b', { text: st.title || 'הנכס הראשון' }), nx ? h('small', {}, 'עוד ', num(nx.n - st.owned), ' ל״' + nx.title + '״ · ', mny(nx.bonus)) : h('small', { text: 'הכול שלך' })),
+      h('div', { class: 'meter' }, h('i', { style: { width: Math.round(nx ? Math.max(0, Math.min(1, (st.owned - st.from) / (nx.n - st.from))) * 100 : 100) + '%' } }))) : null;
     return h('div', { class: 'bz-sum' },
-      h('div', { class: 'bz-stats' }, stat('נכסים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
+      rank, h('div', { class: 'bz-stats' }, stat('נכסים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
       own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה שאתה ער (בשינה העסקים סגורים)')) :
         h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים ליד הדלת או בבנק המפרץ. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }

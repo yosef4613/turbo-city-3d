@@ -146,7 +146,7 @@ async function run(vp, tag) {
   await ev(page, () => { const T = window.__TC3D, h = window.__home; T.api('player').teleport(h.x, h.z, 0); T.step(2); });
   const bA1 = await biz(page, A);
   const m1 = await money(page);
-  ok(tag + ': קנה → owned, הכסף ירד במחיר', bA1.owned && m0 - m1 === bA.price, `${m0} → ${m1} (מחיר ${bA.price})`);
+  ok(tag + ': קנה → owned, הכסף ירד במחיר (פחות מענק הנכס הראשון, ₪100)', bA1.owned && m0 - m1 === bA.price - 100, `${m0} → ${m1} (מחיר ${bA.price})`);
   // עסק נעול — עם סיבה
   const locked = await ev(page, () => window.__TC3D.api('economy').businesses().find((b) => !b.available && !b.owned));
   if (locked) {
