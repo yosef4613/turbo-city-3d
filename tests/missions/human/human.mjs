@@ -276,8 +276,13 @@ export async function openGame(o = {}) {
       const t = a.target, was = !!s.in;
       if (t.label === 'הדלת') {
         if (s.vid) { if (Math.hypot(t.x - s.p.x, t.z - s.p.z) > 45) await h.driveTo(t, { stopShort: 18 }); await h.exitCar(); }
-        if (was) await h.indoor(t, { near: 0.6 }); else await h.walkTo(t, { near: 0.9 });
-        for (let k = 0; k < 3; k++) { const q = await h.status(); if (!!q.in !== was || !q.a || q.a.stepId !== a.stepId) break; await h.tap('action'); await h.step(50); }
+        // נכנסים ויוצאים בהליכה (core/walkdoor.js): מגיעים לדלת וממשיכים ישר דרך הסף, בלי כפתור
+        for (let k = 0; k < 3; k++) {
+          if (was) await h.indoor({ ...t, z: t.z + 0.45 }, { near: 0.2, max: 900 });
+          else { await h.walkTo(t, { near: 0.5, max: 1200, slow: true }); await ev(([x, z]) => window.__H.look(x, z), [t.x, t.z - 3]); await h.hold('up', 70); }
+          await h.step(40);
+          const q = await h.status(); if (!!q.in !== was || !q.a || q.a.stepId !== a.stepId) break;
+        }
         return;
       }
       if (was) { await h.indoor(t, { near: t.label === 'המדרגות' ? 0.7 : 0.6 }); await h.step(10); return; }
