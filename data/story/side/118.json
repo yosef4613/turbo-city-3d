@@ -410,7 +410,7 @@
     "h": 4.712,
     "label": "קצה המזח"
    },
-   "radius": 2.6
+   "radius": 1.8
   },
   {
    "id": "pier",
@@ -594,7 +594,7 @@
     "h": 2.79,
     "label": "השולחן של דוד"
    },
-   "radius": 2.6,
+   "radius": 1.8,
    "if": "choice=now"
   },
   {
@@ -721,7 +721,7 @@
     "h": 4.712,
     "label": "מכולה 118"
    },
-   "radius": 2.6,
+   "radius": 1.8,
    "if": "choice=morning"
   },
   {
