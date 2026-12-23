@@ -1,11 +1,12 @@
-// המגדלור מבפנים — חדר המכונה בקומת הקרקע, במקום האמיתי (מרכז 196,2050, רדיוס 5.6). זמני: עד שהפנים של מכונה 64 מוכן, ואז מחליפים
-// את lighthouseRoom בשלהם (אותם שמות: door, mech, cell, lever, lamp, standYosef, standShabtai · gear, spin, cell, lever, lamp).
+// המגדלור מבפנים — חדר המכונה בקומת הקרקע, במקום האמיתי (מרכז 196,2050, רדיוס 5.6). lighthouseRoom בוחר לבד: אם city.rooms() מכיר
+// 'lighthouse' (מכונה 64) — אותו ממשק מעל החדר האמיתי (buildReal, בסוף הקובץ); אחרת החדר שנבנה כאן (build).
 // שימוש בבמה:   const L = lighthouseRoom(k);           // k — הערכה (ch56_kit.js). נכנסים ויוצאים בהליכה דרך הדלת, בלי מקש
 //   L.A.<עוגן>      {x, y, z, h} — h הכיוון שאליו פונים בעמידה שם (mech / cell / lever / window / lamp — החפץ עצמו, h אל תוך החדר)
 //   L.inside(p?)    השחקן (או נקודה) בפנים · L.way() — המטרה הבאה בדרך פנימה: הדלת מבחוץ, ואז null כשבפנים · L.wayOut() — אותו דבר החוצה
 //   L.gear(on)      הגלגל הראשי במקום / חסר · L.spin(speed) — רדיאן לשנייה (0 — עוצר) · L.angle(a) — זווית ישירה (סיבוב ביד)
 //   L.cell(k)       דלתית התא הסודי 0..1 · L.lever(k) — הידית האדומה 0..1 · L.lamp(on) — הפנס דולק / כבוי
 //   L.headlights(k) אור פנסי מכונית שנכנס מהחלון 0..1 · L.prints(on) — עקבות רטובות מהדלת למנגנון
+//   L.rel(r, f)     נקודה על הרצפה יחסית לגלגל הראשי (r ימינה, f אל תוך החדר) · L.show(o) — חפץ שלא בקבוצת הבמה, שייראה גם בחדר האמיתי
 //   L.shot(name)    צילומים מוכנים ל-k.cam: 'wide' | 'mech' | 'cell' | 'lever' | 'window' | 'door' (בתוך החדר, מתחת לתקרה)
 // החדר נשאר עומד בין שלבים (הבמה הבאה קוראת שוב ל-lighthouseRoom), ונמחק כשאין במה שמשתמשת בו והשחקן בחוץ.
 // דמויות בפנים: רק מעמידים (k.npc עם A.standShabtai) — הדמויות לא הולכות בתוך בניין (npc/index.js: covered).
@@ -13,7 +14,7 @@
 // החדר ופתח הדלת, ורצפה ישרה. מוחזר לקדמותו במחיקה. קבצים של city לא השתנו.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { addFx, removeFx, sceneGroup, groundY } from '../jobs/fx.js';
+import { addFx, removeFx, sceneGroup, groundY, headingOf } from '../jobs/fx.js';
 
 export const TOWER = { x: 196, z: 2050, r: 5.6, out: 7.25, poi: 'lighthouse' };
 const TAU = Math.PI * 2;
@@ -304,6 +305,7 @@ function build(k) {
     outside: W(9.4, 0, 0, west), door: W(4.6, 0, 0, west), mech: W(-4.36, 1.25, 0, east), cell: W(-4.76, 1.66, -0.98, east), lever: W(-3.95, 1.6, 2.35, east),
     lamp: W(-2.7, 2.35, 1.5, east), window: W(Math.cos(WIN.a) * (R - 0.3), 1.6, Math.sin(WIN.a) * (R - 0.3), Math.atan2(-Math.cos(WIN.a), Math.sin(WIN.a))),
     standYosef: W(-3.3, 0, -0.55, west), standShabtai: W(-2.75, 0, 1.0, west), standLever: W(-3.15, 0, 2.2, west), standWindow: W(Math.cos(WIN.a) * 3.5, 0, Math.sin(WIN.a) * 3.5, Math.atan2(Math.cos(WIN.a), -Math.sin(WIN.a))),
+    standCell: W(-3.3, 0, -0.55, -1.25), waitLever: W(-1.5, 0, 3.1, headingOf(-1.65, -0.9)),
   };
   const sh = (a, b, fov) => ({ x: TOWER.x + a[0], y: F + a[1], z: TOWER.z + a[2], lx: TOWER.x + b[0], ly: F + b[1], lz: TOWER.z + b[2], fov });
   const SHOTS = {
@@ -328,7 +330,7 @@ function build(k) {
   let speed = 0, ang = 0, t = 0, lampOn = true, wind = 1;
   const setAng = (a) => { ang = a; main.rotation.z = a; g2.rotation.z = -a * 2.6; g3.rotation.z = -a * 3.58; };
   const L = {
-    A, F, root,
+    A, F, root, real: false, show() {}, rel: relOf(A), // real — החדר של city.rooms
     // "בפנים" כולל את הסף (פתח הדלת)
     inside(p) { const q = p || E.pos(), x = q.x - TOWER.x, z = q.z - TOWER.z; return Math.hypot(x, z) < 6.0 || (x > 0 && x < 7.7 && Math.abs(z) < 1); },
     way(label = 'הדלת') { return L.inside() ? null : near1(E.pos()) ? { ...A.door, radius: 0.9, label } : { ...A.outside, radius: 1.4, label }; },
@@ -369,6 +371,125 @@ function build(k) {
   L.lever(0); L.cell(0); L.lamp(true); setAng(0);
   return L;
 }
+// נקודה יחסית לציר של הגלגל הראשי, על הרצפה: r ימינה כשעומדים מולו, f מהמנגנון אל תוך החדר. עובד בשני החדרים
+function relOf(A) {
+  return (r, f) => { const h = A.mech.h, x = A.mech.x - Math.cos(h) * r + Math.sin(h) * f, z = A.mech.z - Math.sin(h) * r - Math.cos(h) * f; return { x, y: A.door.y, z, h: headingOf(A.mech.x - x, A.mech.z - z) }; };
+}
+
+// ---------- אותו ממשק מעל החדר האמיתי (city/rooms/lighthouse.js), כשהוא קיים ----------
+// בחדר אמיתי הגוף של יוסף נשאר ליד הדלת, ומה שזז הוא "הבובה". לכן, רק בזמן שהוא בפנים: E.pos מחזיר את המקום שבחדר, player.teleport
+// מזיז בתוך החדר, נעילת השליטה נועלת את ההליכה שם, ומצלמה שמביטה מבחוץ מחזירה לרגע את ציור העיר. הכול מוחזר כשהעצם נמחק.
+// דמויות וחפצים של הבמה שעומדים בתחום החדר עוברים לשכבת הפנים (8) — מבחוץ לא רואים אותם. x,z של החדר הם קואורדינטות עולם רגילות.
+const INNER = 8, ROOM_ID = 'lighthouse';
+const roomsApi = (E) => { try { const C = E.api('city'), RM = C && typeof C.rooms === 'function' ? C.rooms() : null; return RM && RM.door && RM.door(ROOM_ID) ? RM : null; } catch { return null; } };
+function buildReal(k, RM) {
+  const E = k.E, P = E.api('player'), RD = E.api('render'), pl = RM.places().find((q) => q.id === ROOM_ID), door = RM.door(ROOM_ID);
+  const X = pl.x, Z = pl.z, root = new THREE.Group(), ids = new Set(), shown = new Set(), own = [];
+  const want = { gear: null, cell: 0, lever: 0, spin: 0, ang: null, hl: 0, prints: false };
+  let F = groundY(E, door.wx + 1.7, door.wz), R = null, beam = null, prints = null, ext = false, locked = false, wasIn = false, relock = false, back = 0, doorT = 0, asked = false;
+  const W = (x, y, z, h) => ({ x: X + x, y: F + y, z: Z + z, h });
+  const A = {
+    outside: { x: door.x, y: F, z: door.z, h: door.heading }, door: W(0, 0, -1.5, 0), mech: W(1.15, 1.5, -8.28, Math.PI), cell: W(-1.02, 1.72, -8.7, Math.PI), lever: W(2.55, 1.6, -7, Math.PI),
+    lamp: W(-0.2, 2.2, -7.9, Math.PI), window: W(4.35, 2.3, -4.5, -Math.PI / 2),
+    standYosef: W(0.45, 0, -7.1, 0.45), standShabtai: W(1.75, 0, -7.2, -0.6), standLever: W(2.45, 0, -6.25, 0), standWindow: W(2.75, 0, -4.5, Math.PI / 2), standCell: W(-0.4, 0, -7.4, -0.5), waitLever: W(0.5, 0, -5.9, headingOf(2, -1.1)),
+  };
+  const sh = (a, b, fov) => ({ x: X + a[0], y: F + a[1], z: Z + a[2], lx: X + b[0], ly: F + b[1], lz: Z + b[2], fov });
+  const SHOTS = {
+    wide: [[2.9, 2.1, -1.7], [-0.1, 1.25, -8.2], 62], mech: [[-0.7, 1.8, -5.0], [0.75, 1.45, -8.3], 54], cell: [[0.75, 1.95, -7.0], [-0.95, 1.62, -8.65], 48],
+    lever: [[0.9, 1.75, -4.9], [2.5, 1.2, -7.0], 48], window: [[0.6, 1.8, -5.6], [4.3, 1.7, -4.2], 54], door: [[1.2, 1.85, -6.4], [0, 1.0, 0], 58],
+  };
+  const inBox = (x, z) => x > X - 4.6 && x < X + 4.6 && z > Z - 9.1 && z < Z + 0.1;
+  const inside = () => RM.building() === ROOM_ID;
+  const apply = () => {
+    if (!R || !R.mech) return;
+    const M = R.mech; if (want.gear != null) M.gear(want.gear); M.cell(want.cell); M.lever(want.lever);
+    if (want.ang != null) { M.spin(0); R.lh.v = 0; R.lh.A = want.ang; } else M.spin(want.spin);
+    if (beam) { beam.visible = want.hl > 0.01; beam.material.opacity = 0.16 * want.hl; } if (prints) prints.visible = want.prints;
+  };
+  // אלומת פנסים מהחלון המזרחי, ועקבות רטובות מהדלת אל המנגנון
+  function extras(r) {
+    const bm = new THREE.MeshBasicMaterial({ color: 0xfff0cc, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); own.push(bm);
+    const a = [[4.4, 1.7, -4.8], [4.4, 1.7, -4.2], [4.4, 3.0, -4.2], [4.4, 3.0, -4.8]], b = [[-3.6, 0.3, -7.6], [-3.6, 0.3, -5.0], [-3.6, 2.9, -5.0], [-3.6, 2.9, -7.6]];
+    const qs = [0, 1, 2, 3].map((i) => quad(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i])); const g = mergeGeometries(qs); for (const q of qs) q.dispose(); own.push(g);
+    beam = r.add(new THREE.Mesh(g, bm), { x: 0, y: 0, z: 0, storey: 0 }); beam.renderOrder = 7;
+    const pm = new THREE.MeshBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(pm);
+    const pg = [], c = new THREE.CircleGeometry(0.5, 12);
+    for (let i = 0; i < 12; i++) { const z = -0.5 - i * 0.58, x = (i % 2 ? 0.13 : -0.13) - Math.max(0, i - 6) * 0.09; pg.push(c.clone().applyMatrix4(M4(x, 0.012, z, -Math.PI / 2, 0, 0, 0.11, 0.21, 1)), c.clone().applyMatrix4(M4(x, 0.012, z + 0.17, -Math.PI / 2, 0, 0, 0.09, 0.1, 1))); }
+    const h = mergeGeometries(pg); for (const q of pg) q.dispose(); c.dispose(); own.push(h);
+    prints = r.add(new THREE.Mesh(h, pm), { x: 0, y: 0, z: 0, storey: 0 });
+  }
+  function entered(r) {
+    R = r; ext = false; relock = false; locked = false; beam = prints = null;
+    const y = r.world3(0, 0, 0).y, d = y - F; F = L.F = y; for (const n in A) if (n !== 'outside') A[n].y += d;
+    if (L.owner) settle(r); // בלי משימה — החדר כמו שהוא, עם השומר והפעולות
+  }
+  function settle(r) {
+    // F שייך עכשיו למשימה, והשומר והילד לא עומדים באמצע הסצנה
+    for (const a of ['crank', 'cell', 'lever', 'log', 'tea', 'engine', 'up']) r.removeAction(a);
+    if (r.mech) r.mech.people(false);
+    extras(r); apply(); L.owner.dirty();
+  }
+  // ---- עטיפות: רק בזמן שהוא בפנים ----
+  const pos0 = E.pos, q0 = {};
+  E.pos = () => { const w = inside() && RM.where(); return w ? Object.assign(q0, pos0(), { x: w.x, y: w.y, z: w.z, heading: w.heading, vid: null, kmh: 0 }) : pos0(); };
+  const wrap = {}, keep = {};
+  for (const n of ['teleport', 'setControlEnabled', 'cameraCut']) { void P[n]; keep[n] = P[n]; }
+  wrap.teleport = (x, z, h, ...o) => {
+    if (inside() && inBox(x, z)) { R.move({ x: x - X, z: z - Z, yaw: h ?? R.st.yaw }, 0); return true; }
+    if (inside() && locked) relock = true; // החדר נסגר לבד ומחזיר שליטה; הבמה עוד נועלת
+    return keep.teleport(x, z, h, ...o);
+  };
+  wrap.setControlEnabled = (on, ...o) => { if (R && inside()) { locked = !on; R.locked = locked; return true; } return keep.setControlEnabled(on, ...o); };
+  const view = (out) => { if (ext === out) return; ext = out; if (inside()) RD.setInterior(out ? 0 : INNER); };
+  wrap.cameraCut = (c, ...o) => {
+    if (!inside()) { ext = false; return keep.cameraCut(c, ...o); }
+    // חוזרים מצילום חוץ: קודם צילום בתוך החדר, ורק אז המצלמה הרגילה — אחרת היא עפה דרך הקיר
+    if (!c) { if (ext) { view(false); keep.cameraCut({ ...L.shot('wide'), duration: 9, then: 'hold' }); back = 0.05; return true; } return keep.cameraCut(c, ...o); }
+    back = 0; view(Math.hypot(c.x - X, c.z - (Z - 4.5)) > 9 || c.y > F + 5);
+    return keep.cameraCut(c, ...o);
+  };
+  for (const n in wrap) P[n] = wrap[n];
+  const layer = (o, on) => { if (!o || o.userData.lhIn === on) return; o.userData.lhIn = on; o.traverse((q) => { if (on) q.layers.set(INNER); else q.layers.set(0); }); };
+  const wp = new THREE.Vector3();
+  function sweep() {
+    const N = k.N, own2 = L.owner;
+    if (N) for (const id of ids) { const n = N.get(id); if (!n || !n.group) continue; const on = inBox(n.x, n.z); if (on || n.group.userData.lhIn) layer(n.group, on); if (on && Math.abs(n.y - F) > 0.02) n.y = n.py = F; }
+    const g = own2 && !own2.dead ? own2.group().children : [];
+    for (const l of [g, shown]) for (const o of l) { o.getWorldPosition(wp); const on = inBox(wp.x, wp.z); if (on || o.userData.lhIn) layer(o, on); }
+  }
+  const L = {
+    A, F, root, real: true, rel: relOf(A), show(o) { if (o) shown.add(o); },
+    inside, gear(on) { want.gear = on !== false; apply(); }, spin(s) { want.spin = s || 0; want.ang = null; apply(); }, angle(a) { want.ang = a; apply(); }, angleNow: () => (R && R.lh ? R.lh.A : want.ang || 0),
+    cell(q) { want.cell = q; apply(); }, lever(q) { want.lever = q; apply(); }, lamp() {}, // הפנס של המגדל נדלק לבד לפי הדגל lighthouse_lit; פנסי היד תמיד דולקים
+    headlights(q) { if (Math.abs(q - want.hl) > 0.004) { want.hl = q; apply(); } }, prints(on) { want.prints = on !== false; apply(); }, wind() {},
+    shot: (n) => sh(...SHOTS[n]),
+    way(label = 'הדלת') { return inside() || RM.state() !== 'out' ? null : { ...A.outside, radius: 1.3, label }; },
+    wayOut(label = 'החוצה') { return inside() ? { ...W(0, 0, 0.1, Math.PI), radius: 0.9, label } : null; },
+    at: { x: X, z: Z }, far: 14, later: [],
+    bind(kk) { k = kk; asked = false; const f = kk.npc; if (!kk._lh) { kk._lh = true; kk.npc = (id, ...a) => { ids.add(id); const g = f(id, ...a); sweep(); return g; }; kk.onTick(step); } if (R && inside() && !beam) settle(R); return L; },
+    release() { want.spin = 0; }, tick() { sweep(); },
+    destroy() {
+      off(); E.pos = pos0; for (const n in wrap) if (P[n] === wrap[n]) P[n] = keep[n];
+      if (inside()) { view(false); R.locked = false; if (R.mech) R.mech.people(true); }
+      const N = k.N; if (N) for (const id of ids) { const n = N.get(id); if (n && n.group && n.group.userData.lhIn) N.despawn(id); }
+      for (const o of [beam, prints]) if (o) o.removeFromParent(); for (const o of own) o.dispose();
+    },
+  };
+  function step(dt) {
+    const inn = inside();
+    if (wasIn && !inn) { R = beam = prints = null; ext = false; if (relock) { keep.setControlEnabled(false); relock = false; } locked = false; if (L.owner) L.owner.dirty(); }
+    wasIn = inn;
+    if (back > 0 && (back -= dt) <= 0 && !ext) keep.cameraCut(null);
+    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים
+    const p = pos0(), q = L.wantIn;
+    if (!inn && q && !p.vid && RM.state() === 'out' && Math.hypot(p.x - A.outside.x, p.z - A.outside.z) < 2.2) { if ((doorT += dt) > 10 && !asked) { asked = true; RM.enter(ROOM_ID, { force: true }); } } else doorT = 0;
+    L.wantIn = false;
+  }
+  const way0 = L.way; L.way = (...a) => { const w = way0(...a); if (w) L.wantIn = true; return w; };
+  const off = RM.onEnter(ROOM_ID, entered); // אם כבר בפנים — רץ מיד
+  return L;
+}
 export function lighthouseRoom(k) {
-  return persist('lighthouse', k, build);
+  const RM = roomsApi(k.E);
+  return RM ? persist(ROOM_ID, k, (kk) => buildReal(kk, RM)).bind(k) : persist(ROOM_ID, k, build);
 }

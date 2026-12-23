@@ -421,7 +421,7 @@ function lightStage(k) {
     if (E.flag('lighthouse_lit')) E.setFlag('lighthouse_lit', false); // נטען באמצע הסיום: מושכים את הידית שוב, והאור שוב נדלק
     L.gear(true); L.lever(0); L.spin(0); L.lamp(true); L.prints(false); L.wind(0.15);
     // שבתאי מחכה בפנים, ליד הידית — לא בדרך אליה. כל השאר נבנה דבר אחד בצעד
-    k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) });
+    k.npc('shabtai', { ...L.A.waitLever, y: L.F });
     jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
     for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
     jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
