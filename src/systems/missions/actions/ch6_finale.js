@@ -14,7 +14,7 @@ export function menasheOff() {}
 
 export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
   const { E, P, N } = k, R = E.api('render'), A = E.api('audio'), U = E.api('ui');
-  const poi = (id) => E.api('world').poi(id), y = (x, z) => k.ground(x, z);
+  const poi = (id) => E.api('world').poi(id), y = (x, z) => { const g = E.api('world').raycastGround(x, z); return Number.isFinite(g) ? g : k.ground(x, z); }; // כולל מזח ורציף
   const TOP = L.F + 29.3; // גובה הפנס
   const lineOf = (id) => lines.find((l) => l.id === id);
   let i = -1, t = 0, said = false, spoke = false, over = false, ended = false, cutT = -1, dolly = null, show = null, onGallery = false, music = null;
@@ -36,7 +36,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
 
   // ---- האלומה בשמיים: קורה ארוכה שעוברת מעל המקום (האלומה של העיר קצרה — 260 מ') ----
   const ray = (() => {
-    const g = new THREE.CylinderGeometry(26, 3, 760, 18, 1, true).translate(0, 380, 0).rotateZ(-Math.PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3);
+    const g = new THREE.CylinderGeometry(17, 2, 760, 18, 1, true).translate(0, 380, 0).rotateZ(-Math.PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let j = 0; j < p.count; j++) { const q = 1 - clamp(p.getX(j) / 760, 0, 1); c[j * 3] = q; c[j * 3 + 1] = q * 0.93; c[j * 3 + 2] = q * 0.72; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
@@ -113,7 +113,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
         P.teleport(cliff.x, cliff.z, Math.PI / 2); P.setHidden(false); onGallery = true;
         // מתוך חדר הפנס, מאחורי הגב שלו: הכתפיים, המעקה, והעיר (מבחוץ ההילה של הפנס שורפת את התמונה)
         const Y = L.F + 27.9;
-        move({ x: TOWER.x + 0.5, y: Y + 1.95, z: 2051.5, lx: TOWER.x + 9, ly: Y + 0.75, lz: 2049.2, fov: 58 }, { x: TOWER.x + 1.9, y: Y + 1.8, z: 2050.9, lx: TOWER.x + 9, ly: Y + 0.95, lz: 2049.4, fov: 52 }, 7);
+        move({ x: TOWER.x + 1.75, y: Y + 2.0, z: 2051.7, lx: TOWER.x + 9, ly: Y + 0.75, lz: 2049.2, fov: 58 }, { x: TOWER.x + 2.3, y: Y + 1.8, z: 2050.9, lx: TOWER.x + 9, ly: Y + 0.95, lz: 2049.4, fov: 52 }, 7);
       },
     },
     { // העיר כולה, מאחורי המגדלור, ורק עכשיו הזיקוקים. נמשך גם מאחורי הכתוביות
