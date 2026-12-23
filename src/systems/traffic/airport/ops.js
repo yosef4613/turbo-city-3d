@@ -111,6 +111,16 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
         if (p.phase === 'parked' || p.phase === 'gone') continue;
         if (p.stand && p.phase !== 'pushback' && p.phase !== 'undock') { const s = p.stand, was = p.phase; parkAt(p, s); p.lights = { nav: false, beacon: false, strobe: false, landing: false, taxi: false }; if (s.bridge && was !== 'docking') emitB({ stand: s.id, dock: true, instant: true, door: doorOf(p) }); } else { if (p.stand) { standBusy.delete(p.stand.id); p.stand = null; } p.phase = 'gone'; }
       }
+      // מקום לנוחתים: לפחות 4 עמדות רגילות ואחת רחבה פנויות
+      for (const [cls, n] of [['C', 4], ['E', 1]]) {
+        const all = L.stands.filter((q) => q.cls === cls && !q.cargo);
+        for (const q of all) {
+          if (all.filter((x) => !standBusy.has(x.id)).length >= n) break;
+          const p = standBusy.get(q.id); if (!p) continue;
+          standBusy.delete(q.id); p.stand = null; p.phase = 'gone';
+          if (q.bridge) emitB({ stand: q.id, dock: false, instant: true, door: doorOf(p) });
+        }
+      }
     },
     stop() { for (const p of planes) { p.atc = false; p.slow = false; if (p.phase === 'gatewait') { p.phase = 'taxi_in'; } } atc = null; nextSlot = Math.max(nextSlot, simT + LEAD[nextKind] + 25); },
     live: () => planes, layout: L, tdz: RW.tdz,
@@ -346,6 +356,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
         const runwayBusy = needs(p, 'takeoff') || runwayBlocked(p);
         // (גם מי שכבר על קו ההמתנה — עומד; קודם המגבלה נגמרה בדיוק על הקו, והמטוס זחל ממנו אל מסלול תפוס)
         if (runwayBusy && p.s < sHold + 3) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (sHold - p.s))));
+        // משמרת: תור לקו ההמתנה — עומדים על הציר עד שמי שלפנינו עלה (אורך מטוס שלם בין השניים)
+        if (p.atc && p.nx > T.x0 + 60) for (const q of planes) if (q !== p && (q.phase === 'hold' || q.phase === 'lineup' || q.phase === 'taxi_out') && q.nz > T.z + 3) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (p.nx - T.x0 - 74))));
         p.v = towards(p.v, target, dt, TAXI_ACC, TAXI_DEC);
         p.s += p.v * dt;
         trail(p);
@@ -410,7 +422,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
         if ((near ? p.x > 4300 : Math.hypot(p.x - 1900, p.z - 3600) > 11000) || p.y > 2200) {
           if (p.around) { // סיבוב נוסף: חוזרים לתחילת הגישה (11 ק"מ מכאן — לא נראה)
             p.around = false; p.phase = 'approach'; p.t = 0; p.roll = 0; p.x = RW.tdz - 9000; p.z = RW.z; p.heading = Math.PI / 2;
-            if (near) { p.x = RW.tdz - 5600; for (const q of planes) if (q !== p && q.phase === 'approach' && q.x < p.x + 3400) p.x = Math.min(p.x, q.x - 3400); } // לא על מטוס אחר שבגישה
+            if (near) { p.x = RW.tdz - 5600; for (let k = 0; k < 6; k++) for (const q of planes) if (q !== p && q.phase === 'approach' && Math.abs(q.x - p.x) < 2600) p.x = q.x - 2600; } // לא על מטוס אחר שבגישה
             p.v = I.vapp + (near ? 4 : 16); p.y = rY + (RW.tdz - p.x) * GLIDE; p.vy = -p.v * GLIDE; p.pitch = 2.5 * D2R; p.gear = 0; p.lights.landing = true;
           } else { p.phase = 'gone'; p.t = 0; stats.takeoffs++; }
         }
@@ -485,7 +497,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   // המסלול פנוי לנחיתה של p (משמרת במגדל): אף מטוס או רכב עליו
   function runwayFreeFor(p) {
     if (atc && atc.block) return false;
-    for (const q of planes) if (q !== p && (q.phase === 'rollout' || q.phase === 'lineup' || q.phase === 'roll' || q.phase === 'rotate' || (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2))) return false;
+    for (const q of planes) if (q !== p && (q.phase === 'rollout' || q.phase === 'lineup' || q.phase === 'roll' || q.phase === 'rotate' || (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 && q.nx < T.x1 - 60))) return false;
     return true;
   }
   function holdS(path) { for (const q of path) if (q.z >= holdZ) return q.s; return path[path.length - 1].s; }

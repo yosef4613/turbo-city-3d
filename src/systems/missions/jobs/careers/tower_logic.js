@@ -23,7 +23,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   // ---------- מצב השדה ----------
   /** כמה שניות עד שהמסלול פנוי ממטוס q (0 — לא עליו) */
   function occupies(q) {
-    if (q.phase === 'rollout') return Math.max(3, (T.x1 - q.nx) / 34 + 9);
+    if (q.phase === 'rollout') return Math.max(3, (T.x1 - q.nx) / 34 + 12);
     if (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 - 4) return 6;
     if (q.phase === 'gatewait') return 16; // היציאה מהמסלול תפוסה
     if (q.phase === 'lineup') return 40;
@@ -182,7 +182,9 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
         if (!atc.freeStands(type).length) continue;
         const p = atc.arrive(type, 1000); if (!p) continue;
         // המרחק לפי הזמן עד הנגיעה שבתסריט
-        const d = q.arg * (p.info.vapp + 3); p.x = atc.tdz - d; p.y += (d - 1000) * Math.tan(Math.PI / 60); p.px = p.x; p.nx = p.x + p.info.mainZ;
+        let d = q.arg * (p.info.vapp + 3); // לא על מטוס שכבר בגישה
+        for (let k = 0; k < 5; k++) for (const o of atc.live()) if (o !== p && o.phase === 'approach' && Math.abs(atc.tdz - o.x - d) < 1200) d = atc.tdz - o.x + 1250;
+        p.x = atc.tdz - d; p.y += (d - 1000) * Math.tan(Math.PI / 60); p.px = p.x; p.nx = p.x + p.info.mainZ;
         add(p, { kind: 'arr', tag: q.tag, born: S.t });
         return true;
       }
@@ -195,7 +197,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   }
   function step(dt) {
     S.t += dt;
-    for (const q of script) if (!q.on && S.t >= q.at) { q.on = true; if (!spawn(q)) q.fail = true; }
+    for (const q of script) if (!q.on && S.t >= q.at) if (spawn(q) || S.t > q.at + 40) q.on = true; // אין עמדה / מטוס פנוי עכשיו — מנסים שוב
     let open = 0;
     for (const it of S.items) {
       if (it.done) continue;
