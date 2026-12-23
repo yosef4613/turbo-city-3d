@@ -27,7 +27,7 @@ const shotDir = path.join(ROOT, 'docs', 'v2', 'shots');
 if (SHOTS) fs.mkdirSync(shotDir, { recursive: true });
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: SHOTS ? { width: 1280, height: 720 } : { width: 640, height: 360 }, deviceScaleFactor: 1 }); // בלי צילומים — חלון קטן: הציור בתוכנה חונק את הבדיקה
   page.setDefaultTimeout(240000);
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

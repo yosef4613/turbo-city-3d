@@ -20,7 +20,7 @@ export function text(g, str, x, y, maxW, size, color, align = 'right', weight = 
 }
 /** שלט המותג של חנות (לוגו + שם) — אותו ציור של שלטי העיר */
 export function shopSign(g, id, w, h, name) {
-  if (BR && BR.drawShopSign && brandMeta(id)) { BR.drawShopSign(g, id, 0, 0, w, h); return; }
+  if (BR && BR.drawShopSign && brandMeta(id)) { const k = h / 74; g.save(); g.scale(k, k); BR.drawShopSign(g, id, 0, 0, w / k, h / k); g.restore(); return; } // הציור של העיר מוגבל לגופן 44 — בקנה מידה, כדי שהשם ימלא את השלט
   g.fillStyle = '#1f3b4d'; g.fillRect(0, 0, w, h); text(g, name || id, w / 2, h / 2 + 2, w - 20, h * 0.55, '#fff', 'center', 800);
 }
 /** שלט מחלקה: רקע, טקסט, שורה משנית */

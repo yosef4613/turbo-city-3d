@@ -18,7 +18,7 @@ export async function run(gen, budget = 7, onStep = null) {
   for (;;) {
     const t0 = performance.now();
     const end = () => { const d = performance.now() - t0; stat.cpu += d; stat.max = Math.max(stat.max, d); stat.slices++; };
-    do { r = gen.next(); if (r.done) { end(); return r.value; } } while (performance.now() - t0 < budget);
+    do { r = gen.next(); if (r.done) { end(); return r.value; } } while (performance.now() - t0 < (typeof budget === 'function' ? budget() : budget));
     end();
     if (onStep) onStep(r.value);
     await new Promise((ok) => { if (typeof document !== 'undefined' && document.hidden) setTimeout(ok, 0); else requestAnimationFrame(() => ok()); });
