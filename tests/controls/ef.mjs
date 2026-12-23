@@ -148,26 +148,29 @@ try {
     P.teleport(i.door.x, i.door.z, i.door.heading); T.step(6);
     return { prompt: H.prompt(), mode: P.mode() };
   }, s10.vid);
-  ok('ליד דלת הבית: הנחיה "F — להיכנס הביתה"', /^F/.test(h1.prompt || '') && /להיכנס הביתה/.test(h1.prompt || ''), h1.prompt);
+  ok('ליד דלת הבית: אין "F — להיכנס" (נכנסים בהליכה)', !/להיכנס/.test(h1.prompt || ''), String(h1.prompt));
   await press('KeyE', 6);
   const h2 = await ev(() => ({ inside: window.__TC3D.api('home').inside(), mode: window.__TC3D.api('player').mode() }));
   ok('E ליד הדלת (בלי רכב) — לא נכנסים הביתה (E רק לרכב)', !h2.inside && h2.mode === 'foot', JSON.stringify(h2));
   await press('KeyF', 6);
   const h3 = await ev(() => window.__TC3D.api('home').inside());
-  ok('F ליד הדלת — נכנסים הביתה', h3);
-  await ev(() => { const T = window.__TC3D; T.api('home').walkTo(-7.15, 0.89, Math.PI / 2, 'basement'); T.step(3); });
+  ok('F ליד הדלת — לא נכנסים', !h3);
+  const h3b = await ev(() => { const T = window.__TC3D, Hm = T.api('home'), P = T.api('player'), p = P.position(); T.api('ui').closePhone(); T.step(3); P.teleport(p.x, p.z, 0); T.input.hold('up'); for (let n = 0; n < 400 && !Hm.inside(); n++) T.step(1); T.input.release('up'); T.step(3); return Hm.inside(); });
+  ok('צועדים דרך הדלת — בפנים', h3b);
   await press('KeyE', 6);
   const h4 = await ev(() => ({ inside: window.__TC3D.api('home').inside(), mode: window.__TC3D.api('player').mode() }));
-  ok('E ליד דלת היציאה מבפנים — יוצאים', !h4.inside && h4.mode === 'foot', JSON.stringify(h4));
+  ok('E ליד הדלת מבפנים — לא יוצאים', h4.inside && h4.mode === 'foot', JSON.stringify(h4));
+  await ev(() => { const T = window.__TC3D, Hm = T.api('home'), w = Hm.walker(); Hm.walkTo(w.x, w.z, Math.PI, 0); T.input.hold('up'); for (let n = 0; n < 400 && Hm.inside(); n++) T.step(1); T.input.release('up'); T.step(3); });
+  ok('צועדים החוצה דרך הדלת', await ev(() => !window.__TC3D.api('home').inside()));
   await ev((vid) => { const T = window.__TC3D, A = (id) => T.api(id), i = A('home').info(); A('vehicles').teleport(vid, { x: i.parking.x, z: i.parking.z, heading: i.parking.heading }); T.step(20); A('player').teleport(i.door.x, i.door.z, i.door.heading); T.step(6); }, s10.vid);
   const h5p = await ev(() => window.__H.prompt());
   await press('KeyE', 150);
   const h5 = await ev(() => ({ inside: window.__TC3D.api('home').inside(), mode: window.__TC3D.api('player').mode() }));
-  ok('רכב צמוד לדלת: ההנחיה "E — לרכב", ו-E נכנס לרכב (לא הביתה)', /E — לרכב/.test(h5p || '') && h5.mode === 'drive' && !h5.inside, JSON.stringify({ prompt: h5p, ...h5 }));
+  ok('רכב צמוד לדלת: E נכנס לרכב (לא הביתה)', !/להיכנס הביתה/.test(h5p || '') && h5.mode === 'drive' && !h5.inside, JSON.stringify({ prompt: h5p, ...h5 }));
   await step(5);
   await press('KeyF', 6);
   const h6 = await ev((vid) => { const T = window.__TC3D, A = (id) => T.api(id); const inside = A('home').inside(); A('home').exit(); T.step(5); const v = A('vehicles').get(vid); return { inside, mode: A('player').mode(), carWaits: !!v && v.driver !== 'player' }; }, s10.vid);
-  ok('ברכב שעצר ליד הבית: F — הביתה, הרכב מחכה', h6.inside && h6.carWaits, JSON.stringify(h6));
+  ok('ברכב שעצר ליד הבית: F לא מכניס הביתה', !h6.inside && h6.mode === 'drive', JSON.stringify(h6));
 
   // ===== 4) במשימה =====
   // פעולה במשימה ליד המוסך: המטרה "F — צלם" — F מצלם (המשימה קודמת לתפריט המקום), והמוסך לא נפתח
