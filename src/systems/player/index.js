@@ -54,6 +54,10 @@ export default function createPlayer() {
   root.add(charGroup);
   // פעולה במשימה (action_pose.js): kind — התנוחה, k — המשקל (נכנס ויוצא בעדינות), prop — חפץ בידיים (ילד של הקבוצה של יוסף)
   const act = { kind: null, want: null, k: 0, prop: null };
+  // האוזניות (מכונה 92): on — דלוקות (audio, radio:listening) · shown — על הראש עכשיו · g — תנועת היד (0..1, שניות מהתחלתה; ‎-1 — אין)
+  const phones = { on: false, shown: false, g: -1 };
+  const PH_T = 0.85, PH_AT = 0.36; // משך התנועה, והרגע שבו האוזניות עולות / יורדות
+  const onListen = (e) => { phones.on = !!(e && e.headphones); };
   const rig = createCameraRig();
   const rescue = createRescue({ exitNow: () => exit(true) });
   const pose = newPose(), poseA = newPose(), poseB = newPose(), poseFrom = newPose(), lastPose = newPose();
@@ -559,6 +563,22 @@ export default function createPlayer() {
     return 'foot';
   }
 
+  // האוזניות על הראש רק מחוץ לרכב. ברגל — תנועת יד קצרה (לא באמצע פעולה או באוויר); אחרת — מיד
+  function stepPhones(dt) {
+    const want = phones.on && (state === 'foot' || !!pup);
+    if (phones.g < 0) {
+      if (want === phones.shown) return;
+      if (state !== 'foot' || act.k > 0.001 || !(pup || foot.grounded)) { phones.shown = want; char.setPhones(want); return; }
+      phones.g = 0;
+    }
+    phones.g += dt;
+    if (want !== phones.shown && (phones.g >= PH_AT || state !== 'foot')) { phones.shown = want; char.setPhones(want); }
+    if (phones.g >= PH_T || state !== 'foot') phones.g = -1;
+  }
+  function phonesPose(out, t) {
+    if (phones.g >= 0) actionPose(out, 'phones', smooth(0, 0.26, phones.g) * (1 - smooth(PH_T - 0.34, PH_T, phones.g)), t);
+  }
+
   function footPose(out, t, alpha) {
     const ph = lerp(foot.prev.phase, foot.phase, alpha);
     idlePose(poseA, t);
@@ -570,6 +590,7 @@ export default function createPlayer() {
     }
     applyLanding(out, foot.landK);
     if (act.k > 0.001) actionPose(out, act.kind, act.k, t);
+    phonesPose(out, t);
     // נטייה לתוך הפנייה ובתאוצה
     out.hr -= clamp(foot.turn * foot.speed * 0.022, -0.22, 0.22);
     out.sr -= clamp(foot.turn * foot.speed * 0.01, -0.1, 0.1);
@@ -701,6 +722,7 @@ export default function createPlayer() {
       blendInto(pose, pose, poseC, ease(q.seatK));
     }
     if (act.k > 0.001) actionPose(pose, act.kind, act.k, t); // פעולה בפנים (הארון, המטבח, המשקולות)
+    phonesPose(pose, t);
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(0, -q.heading, 0);
     solver.solve(pose);
@@ -727,6 +749,7 @@ export default function createPlayer() {
       charGroup.add(char.mesh);
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
+      ctx.on('radio:listening', onListen);
       ctx.on('vehicle:collision', onCollision);
       ctx.on('vehicle:landed', onLanded);
       ctx.on('vehicle:prop-hit', onProp);
@@ -761,6 +784,7 @@ export default function createPlayer() {
       act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? 1 : -1) * dt * 4, 0, 1);
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot';
+      if (phones.g >= 0 || phones.on !== phones.shown || phones.shown) stepPhones(dt);
       rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;
@@ -986,7 +1010,7 @@ export default function createPlayer() {
       return {
         mode: api.mode(), vehicle: api.vehicle(), x: +p.x.toFixed(3), z: +p.z.toFixed(3), y: +p.y.toFixed(3), heading: +p.heading.toFixed(4), speed: +p.speed.toFixed(3),
         near: [...near], state: state === 'foot' ? (!foot.grounded ? 'air' : foot.speed > 3.2 ? 'run' : foot.speed > 0.2 ? 'walk' : 'idle') : state,
-        cam: cameraMode(), grounded: foot.grounded, seq: +seqT.toFixed(3), district: district ? district.id : null, rescue: rescue.snapshot(),
+        cam: cameraMode(), phones: phones.shown, grounded: foot.grounded, seq: +seqT.toFixed(3), district: district ? district.id : null, rescue: rescue.snapshot(),
       };
     },
     dispose() {

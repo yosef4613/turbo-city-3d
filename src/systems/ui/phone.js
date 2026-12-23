@@ -342,11 +342,11 @@ export function createPhone(U) {
           h('div', { class: 'fq', dir: 'ltr', text: s.freq || '' }),
           h('div', { style: { flex: 1 } }, h('b', { text: s.name }), h('small', { text: cur === s.id && np && np.title ? '♪ ' + np.title : s.tagline || '' })),
           cur === s.id ? iconEl('music', 22, s.color || tok['tc-gold']) : iconEl('play', 18, tok['tc-mut']));
-        b.addEventListener('click', () => { U.api('audio', 'setStation', s.id); refresh(); });
+        b.addEventListener('click', () => { U.api('audio', 'pick', s.id); refresh(); });
         return b;
       });
       const off = h('button', { class: 'stn tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] } }, iconEl('power', 26, tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: 'כבוי' }), h('small', { text: 'שקט בדרכים' })));
-      off.addEventListener('click', () => { U.api('audio', 'setStation', 'off'); refresh(); });
+      off.addEventListener('click', () => { U.api('audio', 'pick', 'off'); refresh(); });
       return [...out, off, h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' })];
     },
 

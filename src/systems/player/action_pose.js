@@ -71,6 +71,10 @@ export function actionPose(p, kind, k, t) {
       p.hp += 0.12 * ph * k; p.hy -= 0.06 * ph * k; p.hdp -= 0.12 * (1 - ph) * k;
       break;
     }
+    case 'phones': // שמים / מורידים אוזניות: שתי הידיים אל האוזניים (מכונה 92)
+      ik(p, 'L', 1, -0.185, 1.6, -0.05, k); ik(p, 'R', 1, 0.185, 1.6, -0.05, k);
+      p.elbL = lerp(p.elbL, 0, k); p.elbR = lerp(p.elbR, 0, k); p.hdp += 0.08 * k;
+      break;
     case 'fuel': // הפיה של משאבת הדלק ביד ימין, אל פתח המיכל
       ik(p, 'R', 1, 0.3, 0.98, -0.42, k);
       ik(p, 'L', 1, -0.05, 1.02, -0.2, k * 0.6);

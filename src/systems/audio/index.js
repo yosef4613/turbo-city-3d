@@ -17,6 +17,8 @@
 // המבזק בתחנות הרציפות (הקלטה ארוכה, שידור חי, המלחין) — כמו במלחין: לא דחוף כל 4 דק׳ לכל היותר, פרסומת כל ~10 דק׳ האזנה;
 //   ביוטיוב — עצירה והמשך מאותה נקודה, בשידור החי — duck בעוצמה של ה-<audio>.
 // r8 — "קול טורבו" כתחנת פודקאסטים (kolturbo.js: פודקאסטים מוקלטים בסבב, מדי פעם שיר מיוטיוב, מרדכי מגשר; מופע flash.js משלה — flashKT),
+// אוזניות (מכונה 92): listening() = ברכב, בחדר עם רמקול, או באוזניות — כל מה שקשור לרדיו שואל אותה (לא inCar). api.headphones(on) / pick(id);
+//   רכב↔רגל באוזניות — הרדיו לא נעצר ולא נטען מחדש. אירוע radio:listening {on, by, headphones} — רק כשמשתנה (הלוחית, יוסף, הטלפון).
 // ושיחות / פינות בתחנות היוטיוב (talks.js: "רדיו לולי" — שמואל, "פרחי שמיים" — "מאחורי השירים"). בבדיקות (?test) — רק עם ‎&kt‎.
 import { STATIONS as FB_STATIONS } from './fallback.js';
 import { createAudioBus } from './lib/bus.js';
@@ -66,6 +68,7 @@ export default function create() {
   let lastCall = -1e9, planeSrc = null, planeLook = -1e9, progressRead = false;
   let station = 'kol_turbo', stationList = FB_STATIONS.map((s) => ({ ...s, titles: [] })), hostEvery = [1, 3];
   let composerList = FB_COMPOSERS.map((s) => ({ ...s, titles: [] }));   // התחנות של המלחין (radio.js): קול טורבו, והגיבויים klasi→classic, simcha
+  let head = false, lisKey = '', lastOn = 'kol_turbo';                                       // האוזניות של יוסף (נשמר); lisKey — המצב האחרון ששלחנו ב-radio:listening
   let mode = 'play', driving = false, room = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0, over8: 0, top: [] };
@@ -131,7 +134,8 @@ export default function create() {
     const S = createSfx(ac, { dest: bus.bus.sfx, maxVoices: 20 });
     const duckG = ac.createGain(), radioOut = ac.createGain(), pauseG = ac.createGain();
     radioOut.connect(duckG); duckG.connect(pauseG); pauseG.connect(bus.bus.music);
-    A = { ac, bus, S, ana, taps: { music: tap(bus.bus.music), voice: tap(bus.bus.voice), sfx: tap(bus.bus.sfx), radio: tap(pauseG) }, duckG, pauseG, radioOut, buf: new Float32Array(2048) };
+    const placeG = ac.createGain(); placeG.connect(bus.bus.music);   // מוזיקה של מקומות (placeMusic) — נחלשת באוזניות
+    A = { ac, bus, S, ana, taps: { music: tap(bus.bus.music), voice: tap(bus.bus.voice), sfx: tap(bus.bus.sfx), radio: tap(pauseG) }, duckG, pauseG, placeG, radioOut, buf: new Float32Array(2048) };
     health.attach(ac);
     renderer = createRenderer({ onError: warn });
     applyVolumes();
@@ -171,18 +175,21 @@ export default function create() {
     for (const [k, ch] of Object.entries(VOL_KEYS)) { const v = ctx.settings.get(k); if (Number.isFinite(+v)) A.bus.set(ch, +v); }
   }
   /* המנוע (player) ורעשי העיר (env) לפי המצב; בדיבור במשחק הם יורדים ברכות כ-5–6 dB, שהקול ייצא מעל המנוע (ביקורת שמע, סבב 4) */
+  const HEAD_CITY = 0.6;                                             // ~4.5- dB
   const SPEECH_DUCK = { player: 0.55, env: 0.5 };
   function subLevels() {
     if (!A) return;
+    const muff = muffled();                                          // באוזניות: העיר מעט חלשה יותר, הרדיו מלא
+    A.placeG.gain.setTargetAtTime(muff ? 0.45 : 1, A.ac.currentTime, 0.3);
     const paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene', talk = speakOn && mode === 'play';
     A.S.subLevel('player', paused ? 0 : cut ? 0.4 : talk ? SPEECH_DUCK.player : 1, talk ? 0.15 : 0.4);
-    A.S.subLevel('env', paused ? 0 : cut ? 0.6 : talk ? SPEECH_DUCK.env : 1, talk ? 0.15 : 0.4);
+    A.S.subLevel('env', paused ? 0 : cut ? 0.6 : (talk ? SPEECH_DUCK.env : 1) * (muff ? HEAD_CITY : 1), talk ? 0.15 : 0.4);
   }
   function applyMode() {
     if (!A) return;
     const t = A.ac.currentTime, paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene';
     subLevels();
-    A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
+    A.pauseG.gain.setTargetAtTime(mode === 'pause' && muffled() ? 0 : paused ? 0.35 : 1, t, 0.2);   // באוזניות — הפסקה עוצרת
   }
   /* דיבור → המוזיקה, העיר והמנוע יורדים; במבזק (flashOn) — לכל אורך המבזק */
   function duck(on) {
@@ -332,10 +339,30 @@ export default function create() {
   }
   function setDriving(on) {
     driving = !!on;
-    if (!driving) stopHost('exit-car');
+    listenChanged('exit-car');
+  }
+  /* רכב / אוזניות / חדר השתנו: מה שנשמע ממשיך מאותה נקודה, ומה שלא — נעצר. setActive / setEnv / setAudible לא עושים כלום כשהתשובה לא השתנתה */
+  function listenChanged(why) {
+    if (!listening()) stopHost(why);
     if (radio) radio.setActive(radioLive());
+    subLevels();
     choirEnv();
     ktNow();
+    tellListening();
+  }
+  /* מי משמיע את הרדיו עכשיו: 'car' | 'room' | 'headphones' | null (ברגל בלי אוזניות). גם כשהתחנה כבויה */
+  const listenBy = () => (room ? 'room' : inCar() ? 'car' : head ? 'headphones' : null);
+  const muffled = () => head && station !== 'off' && !room && !inCar();
+  function tellListening() {
+    const by = listenBy(), k = by + '|' + head;
+    if (k === lisKey) return;
+    lisKey = k;
+    ctx.emit('radio:listening', { on: !!by, by, headphones: head });
+  }
+  function setHead(on) {
+    on = !!on; if (on === head) return;
+    head = on;
+    listenChanged('headphones-off');
   }
   /* "קול טורבו" והשיחות: יציאה מהרכב / הפסקה — עוצרים מיד (לא מחכים לצעד הבא) */
   function ktNow() { try { if (kt) kt.tick(0); if (talks) talks.tick(); } catch (e) { warn(e); } }
@@ -345,10 +372,12 @@ export default function create() {
     try { const m = P().mode ? P().mode() : null; if (m) return m === 'drive'; } catch (e) { /* player בגיבוי */ }
     return driving;
   }
+  /* הרדיו נשמע לשחקן: ברכב (או בחדר עם רמקול), או באוזניות — בכל מקום */
+  const listening = () => head || inCar();
   /* תחנת יוטיוב: נשמעת ברכב במצב משחק (כמו כל תחנה). נבדק גם בלי הקשר שמע — יוטיוב לא צריך אותו. השידור החי — אותו דבר (וגם בקטע מצולם, כמו המלחין) */
   function choirEnv() {
-    const c = ytOn(); if (c) c.setEnv(inCar(), mode);
-    if (stream) stream.setAudible(!document.hidden && ((mode === 'play' && inCar()) || mode === 'cutscene'));
+    const c = ytOn(); if (c) c.setEnv(listening(), mode);
+    if (stream) stream.setAudible(!document.hidden && ((mode === 'play' && listening()) || mode === 'cutscene'));
   }
   /* התחנה נבחרה (גם משמירה) / המקור התחלף (גיבוי) / מצב המשחק השתנה: יוטיוב מתחיל רק אחרי שהמשחק עלה ובמצב משחק (לא מאחורי מסך הפתיחה);
      השידור החי — כשהמשחק עלה; המלחין — מה שמתנגן בתחנה עכשיו (radioId). מעבר תחנה — מפרקים הכול (קודם את הישנה) */
@@ -375,9 +404,9 @@ export default function create() {
     const k = src(station);
     if (!k || station === 'kol_turbo') return false;
     if (k === 'yt') { const c = yts.get(station); return !!(c && c.on && c.canHold()); }
-    if (k === 'stream') return !!(stream && stream.playing()) && inCar();
+    if (k === 'stream') return !!(stream && stream.playing()) && listening();
     const cid = composerFor(station);
-    return !!cid && !!(A && radio && radio.active && radio.station === cid && A.ac.state === 'running') && inCar();
+    return !!cid && !!(A && radio && radio.active && radio.station === cid && A.ac.state === 'running') && listening();
   }
   /* המבזק / הפרסומת: יוטיוב — pause / ממשיכים; המלחין — duck עמוק */
   function flashHold(on, why) {
@@ -466,7 +495,7 @@ export default function create() {
           onBreak: hooks.onBreak,
           warn,
         });
-        c.setEnv(inCar(), mode); c.setDuck(speakOn);
+        c.setEnv(listening(), mode); c.setDuck(speakOn);
         return c;
       },
     });
@@ -505,13 +534,13 @@ export default function create() {
     chapNow = doneCh();
   }
 
-  /* הרדיו נשמע: ברכב, ברצף הבדיקה, ובקטע מצולם (סרט הפתיחה — המוזיקה של הסרט) */
-  const radioOn = () => driving || room || demoMode || mode === 'cutscene';
+  /* הרדיו נשמע: ברכב, באוזניות, ברצף הבדיקה, ובקטע מצולם (סרט הפתיחה — המוזיקה של הסרט) */
+  const radioOn = () => driving || room || head || demoMode || mode === 'cutscene';
   /* המלחין נשמע: כמו radioOn, חוץ מ"קול טורבו" במצב פודקאסטים (שם — kolturbo.js) */
   const radioLive = () => radioOn() && !(kt && kt.mutes());
-  /* "קול טורבו" נשמעת: ברכב, במצב משחק, התחנה הנוכחית */
-  const ktListening = () => !demoMode && station === 'kol_turbo' && mode === 'play' && inCar();
-  const ytListening = (sid) => !demoMode && station === sid && mode === 'play' && inCar();
+  /* "קול טורבו" נשמעת: ברכב או באוזניות, במצב משחק, התחנה הנוכחית */
+  const ktListening = () => !demoMode && station === 'kol_turbo' && mode === 'play' && listening();
+  const ytListening = (sid) => !demoMode && station === sid && mode === 'play' && listening();
   /* הפרקים שנגמרו (לפתיחת הפודקאסטים — afterChapter) */
   function doneCh() {
     let n = shows ? shows.state().done : 0;
@@ -573,7 +602,7 @@ export default function create() {
     placeMusic(key, o = {}) {
       if (!A || A.ac.state !== 'running' || !o.spec) return null;
       api.stopMusic(key);
-      const g = A.ac.createGain(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
+      const g = A.ac.createGain(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.placeG);
       const player = renderer.playSpec(A.ac, g, o.spec, o.spec.len || 60);   // קטעים מוכנים מראש — לא סינתזה חיה על תהליכון השמע (r4)
       placed.set(key, { g, player });
       return key;
@@ -594,8 +623,22 @@ export default function create() {
     roomRadio(on) {
       on = !!on; if (on === room) return;
       room = on;
-      if (radio) radio.setActive(radioLive());
-      choirEnv(); ktNow();
+      listenChanged('room');
+    },
+    /** האוזניות של יוסף: headphones() → דלוקות? · headphones(true / false) — הרדיו נשמע בכל מקום, עד שמכבים. הדלקה כשהרדיו כבוי — התחנה האחרונה */
+    headphones(on) {
+      if (on === undefined) return head;
+      if (on && station === 'off') setStation(valid(lastOn) ? lastOn : 'kol_turbo');
+      setHead(on);
+      return head;
+    },
+    /** מי משמיע את הרדיו עכשיו: 'car' | 'room' | 'headphones' | null */
+    listening: () => listenBy(),
+    /** בחירת תחנה בטלפון: ברגל — האוזניות נדלקות לבד (אחרת לא שומעים כלום), ו"כבוי" מוריד אותן */
+    pick(id) {
+      const ok = setStation(id);
+      if (ok && !inCar()) setHead(station !== 'off');
+      return ok;
     },
     /** האם "קול טורבו" באמת נשמעת עכשיו (נורת "בשידור") */
     onAir() {
@@ -664,11 +707,12 @@ export default function create() {
     if (flashKT) flashKT.abort();
     if (talks) talks.abort();
     if (flash) flash.abort();                                    // מבזק באמצע — נגמר עם התחנה
-    station = id;
+    station = id; if (id !== 'off') lastOn = id;
     ctx.settings.set('radioStation', id);
     ctx.emit('radio:station', { id, name: stName(id) });
     if (radio && !demoMode) { const live = radioLive(); if (!live) radio.setActive(false); radio.set(radioId(id), true); if (live) radio.setActive(true); }
     syncSources();
+    subLevels();
     return true;
   }
 
@@ -707,7 +751,7 @@ export default function create() {
         growth: () => growthStage() });
       shows.setData(showsD);
       const s = ALIAS[ctx.settings.get('radioStation')] || ctx.settings.get('radioStation');
-      if (s && valid(s)) station = s;
+      if (s && valid(s)) { station = s; if (s !== 'off') lastOn = s; }
       try { const w = ctx.api('render').weather(); if (w) weather = w; } catch (e) { /* render בגיבוי */ }
       bindEvents();
       // רק שורות מוקלטות (‎?test&rec=all‎ — בבדיקות בלבד: כל שורה נחשבת מוקלטת, כדי לבדוק את הרצף לפני שההקלטות מגיעות)
@@ -775,7 +819,7 @@ export default function create() {
         station: () => station,
         kind: stKind,
         ready: flashReady,
-        listening: () => mode === 'play' && inCar() && stKind(station) !== null,
+        listening: () => mode === 'play' && listening() && stKind(station) !== null,
         busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
         lines: () => { const c = yts.get(station); const bi = c && c.on ? c.lines('breakin') : []; return bi.length ? { breakin: bi, back: c.lines('back') } : flashData; },
         recorded,
@@ -804,11 +848,11 @@ export default function create() {
         if (ctx.input.down('radio')) radioHold += dt;
         else {
           const rel = ctx.input.released ? ctx.input.released('radio') : ctx.input.pressed('radio');
-          if (rel && radioHold < 0.6) { const p = P(); if (p.mode && p.mode() === 'drive') api.nextStation(); }
+          if (rel && radioHold < 0.6) { const p = P(); if ((p.mode && p.mode() === 'drive') || head) api.nextStation(); }   // ברגל — רק באוזניות
           radioHold = 0;
         }
         if ((choirAcc += dt) >= 0.25) {
-          const d = choirAcc; choirAcc = 0; choirEnv(); if (flash) flash.tick();
+          const d = choirAcc; choirAcc = 0; choirEnv(); tellListening(); if (flash) flash.tick();
           if (kt) { chapNow = doneCh(); flashKT.tick(); kt.tick(d); talks.tick(); }
         }
         hornDown = ctx.input.down('horn');
@@ -832,10 +876,10 @@ export default function create() {
         if (activeAcc >= 0.25) { activeAcc = 0; if (!demoMode) { const m = P().mode ? P().mode() : null; if ((m === 'drive') !== driving) setDriving(m === 'drive'); } }
       });
     },
-    save: () => ({ station, shows: shows ? shows.save() : null, kt: kt ? kt.save() : null }),
-    load(slice) { if (slice && slice.shows && shows) shows.load(slice.shows); if (slice && slice.kt && kt) kt.load(slice.kt); if (slice && slice.station && valid(ALIAS[slice.station] || slice.station)) setStation(ALIAS[slice.station] || slice.station); },
+    save: () => ({ station, head, shows: shows ? shows.save() : null, kt: kt ? kt.save() : null }),
+    load(slice) { setHead(!!(slice && slice.head)); if (slice && slice.shows && shows) shows.load(slice.shows); if (slice && slice.kt && kt) kt.load(slice.kt); if (slice && slice.station && valid(ALIAS[slice.station] || slice.station)) setStation(ALIAS[slice.station] || slice.station); },
     snapshot() {
-      const out = { unlocked: !!A, ctx: A ? A.ac.state : 'none', station, title: (api.nowPlaying() || {}).title || '', speaking: api.speaking(), driving };
+      const out = { unlocked: !!A, ctx: A ? A.ac.state : 'none', station, title: (api.nowPlaying() || {}).title || '', speaking: api.speaking(), driving, headphones: head, listening: listenBy() };
       out.source = { kind: src(station), composer: composerFor(station), dead: [...streamDead], ytGone: [...ytGone], ytApiDead };   // ?diag: מה מתנגן בתחנה, ומה נכשל בביקור הזה
       if (stream) out.stream = stream.state();
       const yc = ytOn(); if (yc) out.choir = yc.info(false);
