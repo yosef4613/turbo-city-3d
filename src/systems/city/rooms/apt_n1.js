@@ -137,7 +137,7 @@ const A = {
       const c = K.wall('s', 4.05, 0.3), k = lv ? COPPER : IRON; K.put(c, 0.95, 0.5, 0.5, (g) => { const w = m('veneer', '#8a5a33'); g.box(0, 0.02, 0, 0.95, 0.4, 0.5, w, { noTop: true }); g.flat(-0.45, -0.22, 0.45, 0.22, 0.3, m('fabric', '#a8382f'), true); for (const [x, z] of [[-0.25, 0.02], [0.05, -0.05], [0.28, 0.06]]) g.ball(x, 0.32, z, 0.1, 0.08, 0.09, x > 0 ? COPPER : BRASS, 9, 6); for (const x of [-0.36, 0, 0.36]) g.box(x, 0.02, -0.255, 0.05, 0.4, 0.012, k); });
       const l = K.pt(c, 0, 0.25); K.prop('n1a_lid', [l.x, l.z, c.yaw], (g) => { const w = m('veneer', '#99673b'); g.box(0, 0, -0.26, 0.98, 0.09, 0.54, w, { bottom: true, bev: 0.03 }); for (const x of [-0.36, 0, 0.36]) g.box(x, 0.0, -0.26, 0.05, 0.1, 0.56, k, { bev: 0.03 }); g.box(0, -0.06, -0.54, 0.12, 0.1, 0.02, BRASS, { bottom: true }); }, { y: 0.42 });
       const e = by(lv, ['#d8cdb4', '#f1dcae', '#ead3a0']); for (const [a, q] of [[-3.45, -3.0], [-1.0, -0.55]]) drape(K, a, q, 6.62, { axis: 'z', h: 2.75, color: e }); here(K, [0, 0, 0], (g) => g.rod([6.62, 2.78, -3.55], [6.62, 2.78, -0.45], 0.018, k, 6));
-      K.picture(K.wall('w', 2.9, 0.03), { w: 0.75, h: 0.55, kind: 'hills' }); pendant(K, 4.3, -1.8, 2.3, lv ? { kind: 'lantern', r: 0.26, m: COPPER } : { kind: 'bulb' });
+      K.picture(K.wall('w', 2.9, 0.03), { w: 0.75, h: 0.55, kind: 'hills' }); K.picture(K.wall('s', 4.05, 0.03), { w: 0.95, h: 0.6, y: 1.5, draw: oldTown, frame: lv > 1 ? '#c79a45' : '#6e4a2f' }); pendant(K, 4.3, -1.8, 2.3, lv ? { kind: 'lantern', r: 0.26, m: COPPER } : { kind: 'bulb' });
       if (lv > 1) armchair(K, [6.05, -1.9, -PI / 2], { color: '#d6b67a', tex: 'fabric' }); else potPlant(K, [6.35, -2.0, 0], { kind: 'tall', s: 0.9, pot: '#c8764a' });
     },
   },
@@ -149,7 +149,7 @@ const A = {
     { id: 'candles', room: 'living', at: [4.05, -6.0], r: 1.0, text: () => (A.lit ? 'לכבות את הנרות בנישות' : 'להדליק נרות בנישות'), run: (R) => { A.lit = !A.lit; const on = A.lit; for (let i = 0; i < 4; i++) R.after(i * 0.25, () => show(R, 'n1a_f' + i, on)); return on ? 'הנחושת מבריקה כמו זהב' : null; } },
     { id: 'river', room: 'living', at: [1.95, -9.35], r: 1.0, text: 'לשבת בחלון, מול הנהר', run: (R) => { R.sit({ x: 1.95, z: -9.95, yaw: PI, seatH: 0.52 }); } },
     { id: 'sofa', room: 'living', at: [2.9, -6.45], r: 0.8, text: 'לשבת על הספה', run: (R) => { R.sit({ x: 2.6, z: -5.6, yaw: 0 }); } },
-    { id: 'chest', room: 'bed', at: [2.95, -1.05], r: 0.95, text: () => (A.open ? 'לסגור את התיבה' : 'לפתוח את התיבה הישנה'), run: (R) => { A.open = !A.open; A.anim.to(R.props.n1a_lid, { rx: A.open ? 1.75 : 0 }, 0.9); return A.open ? 'כלי נחושת ישנים, עטופים בבד אדום' : null; } },
+    { id: 'chest', room: 'bed', at: [2.95, -1.05], r: 0.95, text: () => (A.open ? 'לסגור את התיבה' : 'לפתוח את התיבה הישנה'), run: (R) => { A.open = !A.open; A.anim.to(R.props.n1a_lid, { rx: A.open ? 1.42 : 0 }, 0.9); return A.open ? 'כלי נחושת ישנים, עטופים בבד אדום' : null; } },
   ],
   start(R) { A.anim.clear(); A.baked = A.lit = A.open = false; const b = R.props.n1a_bread; A.oven = { x: b.position.x, y: b.position.y, z: b.position.z }; show(R, 'n1a_fire', false); for (let i = 0; i < 4; i++) show(R, 'n1a_f' + i, false); },
   step(R, dt) { A.anim.step(dt); },
@@ -172,7 +172,7 @@ function library(K, side, u0, n, w, lv) {
 const openBook = (g, x, y, z, s = 1) => { g.box(x, y, z, 0.4 * s, 0.02, 0.28 * s, flat('#5a2f24'), { bottom: true }); for (const e of [-1, 1]) { g.box(x + e * 0.096 * s, y + 0.018, z, 0.18 * s, 0.022, 0.25 * s, flat('#f6edd6')); for (let i = 0; i < 5; i++) g.flat(x + e * 0.096 * s - 0.07 * s, z - 0.09 * s + i * 0.042 * s, x + e * 0.096 * s + 0.07 * s, z - 0.075 * s + i * 0.042 * s, y + 0.0415, flat('#8d8474'), true); } };
 /** נקודה יחסית לרהיט (בלי K) */
 const seatOf = ([x, z, yaw], lx, lz) => { const c = Math.cos(yaw), s = Math.sin(yaw); return { x: x + lx * c - lz * s, z: z + lx * s + lz * c, yaw }; };
-const DESK = [0.55, -7.75, PI + 0.5], RUGB = (lv) => [by(lv, ['', '#7a2f2a', '#23483a']), by(lv, ['', '#9c4236', '#356450']), '#ecd9ac'];
+const DESK = [0.5, -8.1, PI + 0.45], RUGB = (lv) => [by(lv, ['', '#7a2f2a', '#23483a']), by(lv, ['', '#9c4236', '#356450']), '#ecd9ac'];
 const B = {
   h: 3.3, hall: 'hall', at: [-1.9, -1.4, 0], deal: [-0.35, -1.7], fill: 0.3,
   rooms: ({ level: lv }) => {
@@ -184,7 +184,7 @@ const B = {
       { id: 'kitchen', name: 'המטבח', r: [3.4, -5, 7.8, -0.6], ...c, dado: null, floor: by(lv, [m('tile', '#b9b3a0'), m('checker', '#f3e6cc'), m('checker', '#fbeccf', { gloss: 0.9 })]), windows: [{ side: 'e', a: 0.9, b: 2.9, y0: 0.95, y1: 2.5 }], lamps: [{ x: 5.6, z: -2.8, ...H, power: 1.5, range: 3.4 }] },
     ];
   },
-  doors: ({ level: lv }) => { const o = { w: 0.95, color: by(lv, ['#a58d6c', '#a06a3c', '#7d4a2b']), frameColor: '#7b5436' }; return [{ at: [-1.9, -3], w: 2.1, kind: 'open' }, { at: [3.4, -7.75], ...o }, { at: [3.4, -3.95], ...o }]; },
+  doors: ({ level: lv }) => { const o = { w: 0.95, color: by(lv, ['#a58d6c', '#a06a3c', '#7d4a2b']), frameColor: '#7b5436' }; return [{ at: [-1.9, -3], w: 2.1, kind: 'open' }, { at: [3.4, -7.85], ...o }, { at: [3.4, -3.95], ...o }]; },
   furnish: {
     hall(K, R, { level: lv }) {
       liftDoor(K, 's', 2.3, 'רחוב הגדה 4'); opening(K, -1.9, -3, 'x', 2.1, 3.3, { top: 2.75, trim: DW(lv) }); library(K, 'w', 0.2, 2, 1.28, lv);
@@ -222,15 +222,15 @@ const B = {
       // סולם על הספרייה
       K.prop('n1b_ladder', [-3.62, -4.3, PI / 2], (g) => { const w = m('veneer', by(lv, ['#c9a070', '#b5834f', '#a8693a'])), t = by(lv, [2.0, 2.45, 2.55]); for (const s of [-0.22, 0.22]) { for (let i = 0; i < 6; i++) g.box(s, (t * i) / 6, -0.42 + 0.07 * (i + 0.5), 0.045, t / 6 + 0.02, 0.09, w, { noTop: true }); if (lv > 1) g.cyl(s, 0, -0.42, 0.045, 0.045, 0.05, BRASS, 8); } for (let i = 1; i < 8; i++) g.box(0, (t * i) / 8, -0.42 + (0.42 * i) / 8, 0.44, 0.03, 0.1, w, { bottom: true }); });
       // כורסת הלימוד, מנורת עמידה ושולחן צד
-      armchair(K, [-2.35, -5.2, 0.75 + PI / 2], { wing: true, color: by(lv, ['#8f8468', '#8a4a2e', '#2f6650']), cushion: by(lv, [undefined, '#e0b45a', '#d2a650']) }); floorLamp(K, [-2.75, -4.35, 0], { m: lv ? BRASS : IRON, shade: by(lv, ['#e4d3a8', '#ffdca0', '#ffd796']) });
+      armchair(K, [-2.35, -5.2, 0.75 + PI / 2], { wing: true, color: by(lv, ['#8f8468', '#8a4a2e', '#2f6650']), cushion: by(lv, [undefined, '#ecd29a', '#ead9b0']) }); floorLamp(K, [-2.75, -4.35, 0], { m: lv ? BRASS : IRON, shade: by(lv, ['#e4d3a8', '#ffdca0', '#ffd796']) });
       K.put([-1.75, -4.3, 0], 0.5, 0.5, 0.55, (g) => { g.cyl(0, 0.52, 0, 0.27, 0.28, 0.035, D, 16, { bottom: true }); g.cyl(0, 0.03, 0, 0.03, 0.03, 0.5, D, 7); g.cyl(0, 0, 0, 0.17, 0.12, 0.03, D, 12); books(g, -0.06, 0.555, 0, 3, { s: 1 }); g.cyl(0.17, 0.555, 0.08, 0.035, 0.042, 0.1, flat('#d9c9a0', { gloss: 0.6 }), 8); });
       if (lv) carpet(K, -0.55, -5.7, 3.0, 2.1, ...RUGB(lv)); else K.rug(-0.6, -5.7, 2.2, 1.6, { tex: 'fabric', color: '#8f8468' });
       if (lv > 1) K.put([-1.5, -5.95, 0.75], 0.5, 0.4, 0.4, (g) => { g.box(0, 0.12, 0, 0.55, 0.28, 0.42, m('leather', '#2f6650'), { bev: 0.06 }); for (const x of [-0.2, 0.2]) for (const z of [-0.14, 0.14]) g.box(x, 0, z, 0.05, 0.12, 0.05, D, { noTop: true }); });
       // שולחן החברותא: ספרים פתוחים
-      const t = [1.35, -4.9, 0]; K.table(t, { w: 1.5, d: 0.85, color: by(lv, ['#ab9474', '#99622f', '#7d4a2b']), legs: by(lv, ['#8f7a5c', '#7d5130', '#5f3420']), chairs: 0 }); for (const s of [-1, 1]) K.chair(K.pt(t, 0.1, s * 0.72, s < 0 ? PI : 0), { kind: 'wood', wood: CW, color: CC });
-      here(K, t, (g) => { openBook(g, 0.08, 0.755, 0.2, 1.05); openBook(g, 0.12, 0.755, -0.2, 1.05); books(g, -0.52, 0.755, 0, lv ? 6 : 3); if (lv) lampOn(g, 0.6, 0.755, 0, { base: BRASS, s: 1.15 }); });
+      const t = [1.0, -4.7, 0]; K.table(t, { w: 1.4, d: 0.85, color: by(lv, ['#ab9474', '#99622f', '#7d4a2b']), legs: by(lv, ['#8f7a5c', '#7d5130', '#5f3420']), chairs: 0 }); for (const s of [-0.3, 0.32]) K.chair(K.pt(t, s, -0.72, PI), { kind: 'wood', wood: CW, color: CC });
+      here(K, t, (g) => { openBook(g, -0.24, 0.755, -0.2, 1.05); openBook(g, 0.28, 0.755, -0.2, 1.05); books(g, -0.45, 0.755, 0.2, lv ? 6 : 3); if (lv) lampOn(g, 0.05, 0.755, 0.22, { base: BRASS, s: 1.15 }); });
       // תאורת הספרייה (נדלקת ב-F)
-      K.prop('n1b_glow', [0, 0, 0], (g) => { const y = by(lv, [2.0, 2.68, 3.08]), G1 = lit('#ffd894'); for (let i = 0; i < 5; i++) { if (!lv && i % 2) continue; const z = -3.8 - i * 1.3; g.box(-3.66, y - 0.02 + (lv ? 0 : 0.3), z, 0.09, 0.05, lv ? 0.8 : 0.3, G1, { bottom: true, bev: 0.01 }); } for (let i = 0; i < (lv ? 2 : 0); i++) g.box(2.86, y - 0.02, -6.56 + i * 1.18, 0.09, 0.05, 0.75, G1, { bottom: true }); });
+      K.prop('n1b_glow', [0, 0, 0], (g) => { const y = by(lv, [2.0, 2.68, 3.08]), G1 = lit('#ffd894'); for (let i = 0; i < 5; i++) { if (!lv && i % 2) continue; const z = -3.8 - i * 1.3; g.box(lv ? -3.66 : -3.85, lv ? y - 0.02 : 1.95, z, 0.09, lv ? 0.05 : 0.1, lv ? 0.8 : 0.4, G1, { bottom: true, bev: 0.01 }); } for (let i = 0; i < (lv ? 2 : 0); i++) g.box(2.86, y - 0.02, -6.56 + i * 1.18, 0.09, 0.05, 0.75, G1, { bottom: true }); });
       if (lv > 1) { // תקרת קסטות
         here(K, [0, 0, 0], (g) => { for (let i = 1; i < 4; i++) { g.box(-0.4, 3.16, -9.8 + i * 1.7, 7.44, 0.14, 0.14, D, { bottom: true, noTop: true, ao: 1 }); g.box(-4.2 + i * 1.9, 3.16, -6.4, 0.14, 0.14, 6.64, D, { bottom: true, noTop: true, ao: 1 }); } }); chandelier(K, -0.4, -6.4, 2.5, { n: 10, r: 0.7 });
       } else pendant(K, -0.5, -6.0, 2.3, lv ? { kind: 'drum', r: 0.36, color: '#f4dca8', m: BRASS } : { kind: 'bulb' });
@@ -238,7 +238,7 @@ const B = {
     },
     bed(K, R, { level: lv }) {
       const D = by(lv, ['#a58d6c', '#8a5730', '#6b3a22']), D2 = by(lv, ['#b39a78', '#a06a3c', '#7d4a2b']);
-      homeBed(K, K.wall('e', 2.35, 1.1), { w: 1.4, head: lv > 1 ? 'soft' : 'panel', headC: '#2f6650', wood: D, wood2: D2, blanket: by(lv, ['#a89f85', '#9c4236', '#2f6650']), throw: by(lv, [undefined, '#e0b45a', '#d2a650']), cushion: by(lv, [undefined, '#e0b45a', '#ecd9ac']) });
+      homeBed(K, K.wall('e', 2.35, 1.1), { w: 1.4, head: lv > 1 ? 'soft' : 'panel', headC: '#2f6650', wood: D, wood2: D2, blanket: by(lv, ['#a89f85', '#9c4236', '#2f6650']), throw: by(lv, [undefined, '#ecd29a', '#ead9b0']), cushion: by(lv, [undefined, '#ecd29a', '#ecd9ac']) });
       for (const u of [1.35, 3.35]) { const p = K.wall('e', u, 0.24); chest(K, p, { w: 0.46, h: 0.52, d: 0.4, rows: 2, cols: 1, color: D, color2: D2 }); here(K, p, (g) => { if (u < 2 || lv) lampOn(g, 0, 0.52, 0, { base: lv ? BRASS : IRON }); else books(g, 0, 0.52, 0, 4); }); }
       wardrobe(K, K.wall('s', 1.2, 0.32), { w: 1.9, h: 2.35, color: D, color2: D2, crown: true }); const s = K.wall('s', 3.1, 0.2); K.shelf(s, { w: 1.2, h: 1.4, kind: 'books', color: D }); here(K, s, (g) => { g.ball(-0.25, 1.62, 0, 0.17, 0.17, 0.17, flat('#5f93a8', { gloss: 0.5 }), 14, 9); g.cyl(-0.25, 1.4, 0, 0.1, 0.03, 0.07, BRASS, 10); books(g, 0.28, 1.4, 0, 4, { s: 3 }); });
       if (lv) carpet(K, 5.1, -7.35, 2.0, 2.6, ...RUGB(lv), { n: 3 }); else K.rug(5.0, -7.3, 1.2, 1.9, { tex: 'fabric', color: '#8f8468' });

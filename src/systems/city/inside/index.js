@@ -155,7 +155,7 @@ export function createInside({ env, ctx, shops }) {
     if (places && places.staff) C.K.spots.push({ kind: 'worker', act: 'stock', tag: 'owned', owned: true, ...places.staff, lv: 0, y: 0 });
     for (const b of set.boxes) walker.addBox(b);
     yield; S.label('דמויות');
-    const crowd = yield* crowdSteps(S, group, C.K.spots, { spotActive: (s) => !s.owned || flag.on, quality: call('render', 'quality') === 'low' ? 'low' : 'high', layer: INSIDE_LAYER, pool: POOL, workerRole: 'seller', eager: 4 });
+    const crowd = yield* crowdSteps(S, group, C.K.spots, { spotActive: (s) => !s.owned || flag.on, quality: call('render', 'quality') === 'low' ? 'low' : 'high', layer: INSIDE_LAYER, pool: def.pool || POOL, workerRole: 'seller', eager: 4 });
     yield 0.8;
     group.traverse((q) => { q.layers.set(INSIDE_LAYER); if (q.isMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; q.userData.tcShadowSet = true; } });
     group.updateMatrixWorld(true); yield; S.label('כרטיס');

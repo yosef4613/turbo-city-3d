@@ -24,7 +24,7 @@ export function createViews(ctx, frameHook) {
     const k = key(), old = cache.get(pl.id); if (old && old.key === k) return old;
     const w = TW[call('quality') === 'low' ? 'low' : 'high'], asp = Math.max(1.2, Math.min(2.2, gl.width / Math.max(1, gl.height))), h = Math.round(w / asp / 4) * 4;
     const hf = Math.atan(Math.tan(FOV * Math.PI / 360) * (gl.width / Math.max(1, gl.height))), cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * V.length;
-    const g = cv.getContext('2d'), out = { key: k, V: [], tex: null }, fov0 = cam.fov, near0 = cam.near;
+    const g = cv.getContext('2d'), out = { key: k, V: [], tex: null, lim: hf * 1.84 }, fov0 = cam.fov, near0 = cam.near;
     try {
       for (let i = 0; i < V.length; i++) {
         const v = V[i], mats = [];
@@ -47,7 +47,7 @@ export function createViews(ctx, frameHook) {
   }
   /** מחבר את הנוף לקומות של מבנה שנבנה (W — prepareBuilding) */
   function apply(W, shot) {
-    for (const Q of W.ST) { const v = shot && shot.V.find((q) => q.storey === Q.S.i), U = Q.US; if (!U.uViewN) continue; U.uViewN.value = v ? 1 : 0; if (!v) continue; U.uView.value = shot.tex; U.uVM.value[0].copy(v.mats[0]); U.uVM.value[1].copy(v.mats[1]); U.uVRect.value.copy(v.rect); }
+    for (const Q of W.ST) { const v = shot && shot.V.find((q) => q.storey === Q.S.i), U = Q.US; if (!U.uViewN) continue; U.uViewN.value = v ? shot.lim : 0; if (!v) continue; U.uView.value = shot.tex; U.uVM.value[0].copy(v.mats[0]); U.uVM.value[1].copy(v.mats[1]); U.uVRect.value.copy(v.rect); }
   }
   return { shoot, apply, shots: () => [...cache.entries()].map(([id, q]) => ({ id, key: q.key, w: q.cv.width, h: q.cv.height })), canvas: (id) => (cache.get(id) || {}).cv || null };
 }
@@ -63,7 +63,9 @@ vec3 viewUntone(vec3 c) {
   vec3 a = 2.51 - 2.43 * c, b = 0.075 - 0.72 * c; return (-b + sqrt(b * b + 0.56 * a * c)) / (2.0 * a) * 1.58;
 }
 bool cityView(vec3 d, out vec3 c) {
-  c = vec3(0.0); if (uViewN < 0.5) return false;
+  c = vec3(0.0); if (uViewN < 0.1) return false;
+  // חלון צד מביט אל מעבר למה שצולם (uViewN — חצי הזווית): במקום למרוח את הפיקסל האחרון, הנוף מתקפל בחזרה
+  float az = atan(d.x, -d.z), hr = length(d.xz); if (abs(az) > uViewN) { az = sign(az) * max(2.0 * uViewN - abs(az), 0.0); d = vec3(sin(az) * hr, d.y, -cos(az) * hr); }
   vec4 p = uVM[0] * vec4(d, 0.0), q = uVM[1] * vec4(d, 0.0); vec2 a = p.xy / max(p.w, 1e-3), b = q.xy / max(q.w, 1e-3);
   float s = (p.w > 0.0 && abs(a.x) <= 1.0) ? 0.0 : 1.0; if (s > 0.5) { if (q.w <= 0.0) { if (p.w <= 0.0) return false; s = 0.0; } else a = b; }
   a = clamp(a, vec2(-0.998), vec2(0.998)) * 0.5 + 0.5;

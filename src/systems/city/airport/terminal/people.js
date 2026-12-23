@@ -29,7 +29,7 @@ function lookFor(role, i) {
     return {
       id: 'tk' + i, height: 1.28 + r() * 0.24, age: 9 + Math.floor(r() * 4), skin,
       build: { width: 0.92, belly: 0, shoulders: 0.9 },
-      hair: { style: pick(r, ['short', 'curly', 'side']), color: hairC },
+      hair: { style: pick(r, ['short', 'curly', 'side']), color: hairC === '#b9b6b0' ? '#4a3a2e' : hairC }, // ילד בלי שיער אפור
       beard: { style: 'none' }, face: { jaw: 0.9, nose: 'straight', cheeks: 0.6, wrinkles: 0 },
       outfit: { top: pick(r, ['shirt', 'colorful_shirt', 'shirt_sweater']), shirt: pick(r, ['#f1f0eb', '#9fc3dd', '#f4d58d']), main: pick(r, ['#2f3540', '#3f5a78', '#5b4636']), trousers: pick(r, ['#2f3540', '#3a404b', '#4b5866']), trim: pick(r, ['#e74c3c', '#2e86c1', '#f1c40f']), shoes: '#1c1512' },
       accessories: r() < 0.7 ? ['kippah'] : [],

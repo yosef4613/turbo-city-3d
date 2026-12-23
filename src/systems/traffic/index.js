@@ -9,6 +9,7 @@ import { HARBOR, TB } from '../../shared/bigbridges.js';
 import { buildNetSteps, pointAt, project } from './lanes.js';
 import { createDriver, sigState, idm } from './drive.js';
 import { createTransitSteps } from './transit.js';
+import { createCompanies } from './turbo_co.js';
 import { createHeads } from './heads.js';
 import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
@@ -65,6 +66,7 @@ export default function create() {
   const exclusions = []; // {x,z,r,until}
   const focus = { x: 2000, z: 2000, h: 0, v: 0, vid: null, mode: 'drive', ok: false, district: null };
   const stats = { spawned: 0, despawned: 0, vanished: 0, breaks: 0, maxJam: 0, jams20: 0, jams30: 0, overlaps: 0, overlapNow: 0, hits: 0, upd: 0, updMax: 0, updN: 0, updSum: 0, maxStop: 0 };
+  let co_ = null; // החברות של טורבו (turbo_co.js)
   let wanted = 0;
   const policeCars = [];
   const pseudos = []; // מכשולים שאינם של התנועה (השחקן, רכבים חונים) — רשומות בתוך רשימות הנתיבים
@@ -97,7 +99,7 @@ export default function create() {
     const mix = (cfg.mix[district] || cfg.mix.default || DEF_MIX);
     const av = availTypes();
     onRoad.clear();
-    for (let i = 0; i < agents.length; i++) { const t = agents[i].type; onRoad.set(t, (onRoad.get(t) || 0) + 1); }
+    for (let i = 0; i < agents.length; i++) { const t = agents[i].co ? agents[i].co : agents[i].type; onRoad.set(t, (onRoad.get(t) || 0) + 1); }
     // דגם שכבר נוסע כאן — סיכוי קטן יותר (חלקי 1 + 1.5 לכל אחד כזה): אותו תמהיל, הרבה פחות חזרות. הגרלה אחת, כמו קודם
     const w = (e) => { const n = onRoad.get(e[0]); return n ? e[1] / (1 + 1.5 * n) : e[1]; };
     let tot = 0, first = null;
@@ -176,6 +178,7 @@ export default function create() {
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
+    a.co = null; // r5-econ: מונית של חברת המוניות — הדגם המקורי
     a.zebRef = null; a.pushT2 = 0; a.oncT = 0; a.sqzT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
@@ -235,20 +238,40 @@ export default function create() {
   let markN = 0; // חותמת "כבר נבדק" לנתיבים (ln.mark) — במקום Set בכל חיפוש
 
   function spawnAt(lane, s, opts = {}) {
-    const type = opts.type || pickType(lane.district);
+    let type = opts.type || pickType(lane.district);
+    // חברת המוניות של טורבו (co_taxi): מונית שנולדת בתנועה היא מונית טורבו. co — הדגם שהוגרל (לתמהיל ולהחזרה אחרי מכירה)
+    const co = !opts.type && isTaxi(type) && co_.has.co_taxi ? type : null;
+    if (co) type = 'turbo_taxi';
     const sp = specOf(type) || FALLBACK_DIMS;
     const p = pointAt(lane, s, tmpP);
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
-    const color = opts.own ? null : opts.color ?? pickColor(); // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
+    let color = opts.own ? null : opts.color ?? pickColor();
+    if (co) color = null; // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
     if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
     stats.spawned++;
     const a = newAgent(vid, type, sp, lane, s, opts);
     a.color = color ?? (V().get(vid) ? V().get(vid).color : null); // r4-gfx-inside2: הצי של טורבו
+    a.co = co;
     a.x = p.x; a.z = p.z; a.h = heading;
     return a;
+  }
+  // החלפת המוניות שכבר ברחוב אחרי שהחברה נקנתה (או נמכרה): אחת בכל פעם, במקום שבו היא נוסעת, ורק מי שלא רואים אותה
+  const isTaxi = (t) => t === 'taxi' || t === 'taximpv';
+  function swapTaxi(all) {
+    const on = co_.has.co_taxi;
+    for (let i = agents.length - 1; i >= 0; i--) {
+      const a = agents[i];
+      if (a.owner !== 'traffic' || (on ? !isTaxi(a.type) : !a.co) || a.lane.kind !== 'road') continue;
+      if (!all && (visible(a.x, a.z) || (a.x - focus.x) ** 2 + (a.z - focus.z) ** 2 < 8100)) continue;
+      const back = on ? { co: a.type } : { type: a.co };
+      const lane = a.lane, s = a.s;
+      dropAgent(a, true);
+      if (on) { const b = spawnAt(lane, s, { type: 'turbo_taxi', own: true }); if (b) b.co = back.co; } else spawnAt(lane, s, back);
+      if (!all) return;
+    }
   }
   // מקום פנוי בנתיב סביב s (כולל הנתיבים השכנים — כדי לא להופיע חופף)
   function clearAt(lane, s, len) {
@@ -955,6 +978,7 @@ export default function create() {
       }
     }
     // 8) תחבורה
+    if (co_.update(dt) && !testMode) swapTaxi(co_.fresh());
     if (transit) transit.update(dt, focus, simT);
     if (fire) fire.update(dt, focus, !testMode && density > 0);
     // 9) מדידות לבדיקה
@@ -1126,6 +1150,7 @@ export default function create() {
       testMode = tp === 'traffic';
       const data = await ctx.data.json('traffic/config.json');
       cfg = mergeCfg(DEF_CFG, data || {});
+      co_ = createCompanies(ctx);
       rngSpawn = ctx.rng('spawn'); rngTurn = ctx.rng('turns'); rngDrv = ctx.rng('drivers');
       const W = ctx.api('world');
       const world = W.data();
@@ -1146,9 +1171,9 @@ export default function create() {
       const airport = await import('./airport/index.js');
       const preFleet = await takePrebuilt('airport.fleet');
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
-      transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars, field: airport.hasField(world) }));
+      transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars, co: co_, field: airport.hasField(world) }));
       await breathe();
-      transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet }); // שדה התעופה החי (סבב 3)
+      transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet, co: co_ }); // שדה התעופה החי (סבב 3)
       await breathe();
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,

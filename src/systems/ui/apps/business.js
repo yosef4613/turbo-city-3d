@@ -130,12 +130,24 @@ export default function create(K) {
     const all10 = h('bdi', { dir: 'ltr', class: 'num', text: own.length + '/' + all.length });
     const b2 = btn(waiting > 0 ? 'אסוף הכול מרחוק' : 'הקופות ריקות', () => collectAll(), 'primary bz-collect-all' + (waiting > 0 ? '' : ' dis'), 'coin');
     if (waiting <= 0) b2.disabled = true;
+    const st = U.api('economy', 'standing'), nx = st && st.next;
+    const rank = st && (st.title || nx) ? h('div', { class: 'bz-rank' },
+      h('div', { class: 'bz-rank-t' }, h('b', { text: st.title || 'הנכס הראשון' }), nx ? h('small', {}, 'עוד ', num(nx.n - st.owned), ' ל״' + nx.title + '״ · ', mny(nx.bonus)) : h('small', { text: 'הכול שלך' })),
+      h('div', { class: 'meter' }, h('i', { style: { width: Math.round(nx ? Math.max(0, Math.min(1, (st.owned - st.from) / (nx.n - st.from))) * 100 : 100) + '%' } }))) : null;
     return h('div', { class: 'bz-sum' },
-      h('div', { class: 'bz-stats' }, stat('נכסים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
+      rank, h('div', { class: 'bz-stats' }, stat('נכסים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
       own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה שאתה ער (בשינה העסקים סגורים)')) :
         h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים ליד הדלת או בבנק המפרץ. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }
 
+  // מה שקורה עכשיו באחד העסקים (economy/live.js): משלוח, תקלה או לקוח גדול — מטפלים במקום עצמו; בתקלה אפשר גם טכנאי
+  function eventCard(id) {
+    const e = U.api('economy', 'businessEvent');
+    if (!e || (id && e.id !== id)) return [];
+    const acts = h('div', { class: 'bz-ev-acts' }, btn('נווט לשם', () => { U.setGps({ x: e.x, z: e.z }, { user: true, label: e.name }); U.toast('ה-GPS מכוון אל ' + e.name, { kind: 'info', icon: 'nav' }); }, 'primary', 'nav'));
+    if (e.technician) acts.append(abtn(['טכנאי ב-', mny(e.technician)], () => { if (U.api('economy', 'callTechnician')) K.refresh(); else U.toast('אין מספיק כסף לטכנאי', { kind: 'warn', icon: 'coin' }); }, 'bz-tech', 'wrench'));
+    return [h('div', { class: 'ph-card bz-ev', data: { event: e.kind } }, h('div', { class: 'bz-ev-h' }, iconEl(e.kind === 'fault' ? 'wrench' : e.kind === 'customer' ? 'person' : 'shop', 20, tok['tc-gold']), h('b', { text: e.name })), h('small', { text: e.text }), acts)];
+  }
   // השדרוג הבא: שלוש רמות, כל אחת מוסיפה רבע מההכנסה
   function grow(b) {
     const u = U.api('economy', 'nextUpgrade', b.id), max = 3;
@@ -171,7 +183,7 @@ export default function create(K) {
     const own = all.filter((b) => b.owned);
     const n = (g) => all.filter((b) => b.group === g).length;
     if (!tab) tab = own.length ? 'own' : 'biz';
-    const out = [summary(all), h('div', { class: 'bz-tabs' }, ...TABS.map(([id, name]) => {
+    const out = [...eventCard(), summary(all), h('div', { class: 'bz-tabs' }, ...TABS.map(([id, name]) => {
       const cnt = id === 'own' ? own.length : n(id);
       return h('button', { class: 'bz-tab tc-interactive' + (tab === id ? ' on' : ''), data: { nav: '1', id: 'tab_' + id, tab: id }, on: { click: () => { tab = id; keepScroll = 0; K.rerender(); } } }, h('span', { text: name }), h('small', {}, num(cnt)));
     }))];
@@ -202,6 +214,7 @@ export default function create(K) {
         h('div', { class: 'bz-hero-n' }, h('b', { text: short(b) }), b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : null),
         h('small', { text: [addr(b), b.type, b.group === 'biz' ? 'עסק ' + b.kind : ''].filter(Boolean).join(' · ') }),
         b.slogan ? h('div', { class: 'bz-slogan', text: '״' + b.slogan + '״' }) : null)));
+    if (b.owned) out.push(...eventCard(b.id));
     if (b.owned) out.push(h('div', { class: 'ph-card bz-till-card' }, till(b, true)));
     const acts = h('div', { class: 'bz-acts' });
     if (!b.owned) {

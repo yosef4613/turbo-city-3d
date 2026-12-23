@@ -17,7 +17,7 @@ export function earlyLogos() { return loadLogos(TABLE.map((e) => e.id), true); }
 export function hasField(world) { try { return !!airportLayout(world); } catch { return false; } }
 
 // pre — הכנה מוקדמת של הצי ב-Worker (core/prebuild.js), או null
-export function withAirport(transit, { ctx, world, root, pre = null }) {
+export function withAirport(transit, { ctx, world, root, pre = null, co = null }) {
   if (!transit) return transit;
   let fleet = null, ops = null, layout = null, ground = null;
   try {
@@ -52,6 +52,19 @@ export function withAirport(transit, { ctx, world, root, pre = null }) {
   for (const o of oldPlanes) o.userData.noFar = true;
   const hideOld = () => { for (const o of oldPlanes) { o.visible = false; o.matrixWorldAutoUpdate = false; } };
   const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
+  // r5-econ: אחרי הקנייה של "טורבו אוויר" (co_air) — המטוסים של קונפטי (שער 5 והחניות המרוחקות) הם המטוסים של טורבו.
+  // מחליפים את הציור רק כשאף אחד מהם לא נראה במצלמה (או מיד אחרי טעינה)
+  const HOME = 'confetti:0';
+  let branded = false, brandT = 0;
+  function brandCheck(dt) {
+    if (!co || co.has.co_air === branded || (brandT += dt) < 0.5) return;
+    brandT = 0;
+    let cam = null;
+    try { cam = ctx.api('render').camera(); } catch { cam = null; }
+    if (!co.fresh() && fleet.seen(HOME, cam)) return;
+    if (fleet.brand(HOME, co.has.co_air)) ops.setHome(HOME.split(':')[0], co.has.co_air);
+    branded = co.has.co_air;
+  }
   let simT = 0;
   const F = layout.field;
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 45);
@@ -60,6 +73,7 @@ export function withAirport(transit, { ctx, world, root, pre = null }) {
   out.update = function (dt, focus, t) {
     transit.update(dt, focus, t);
     simT += dt;
+    brandCheck(dt);
     try { ops.update(dt); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
   };
   out.frame = function (alpha, real, focus) {

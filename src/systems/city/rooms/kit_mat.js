@@ -234,7 +234,7 @@ export function createRoomMaterial(U, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '');
     patchOccluder(sh);
   };
-  mat.customProgramCacheKey = () => 'rooms-8' + OCC_KEY;
+  mat.customProgramCacheKey = () => 'rooms-9' + OCC_KEY;
   return mat;
 }
 void OCC_UNIFORMS;

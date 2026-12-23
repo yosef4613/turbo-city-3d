@@ -61,13 +61,13 @@ try {
         const { I, till } = window.__H, out = [];
         for (const L of [0, 1, 2]) {
           I().level(L); const en = await I().enter(id); if (!en) { out.push({ L, en }); continue; } await till(() => I().inside());
-          const s = 0.2, seen = new Set(), q = [[0, 1.6]], K = (x, z) => Math.round(x / s) + ',' + Math.round(z / s), acts = I().actions(), hit = new Set(); { const v = I().views()[0]; q[0][0] = v ? v.x : 0; }
+          const p0 = I().pos(), spawn = !I().blocked(p0.x, p0.z), s = 0.2, seen = new Set(), q = [[p0.x, p0.z]], K = (x, z) => Math.round(x / s) + ',' + Math.round(z / s), acts = I().actions(), hit = new Set();
           while (q.length) { const [x, z] = q.pop(); for (const a of acts) if (Math.hypot(a.x - x, a.z - z) < a.r) hit.add(a.id + a.x.toFixed(1)); for (const [dx, dz] of [[s, 0], [-s, 0], [0, s], [0, -s]]) { const X = x + dx, Z = z + dz, k = K(X, Z); if (seen.has(k) || Math.abs(X) > 14 || Z < 0.3 || Z > 30) continue; seen.add(k); if (!I().blocked(X, Z)) q.push([X, Z]); } }
-          out.push({ L, en, tris: I().stats().tris, area: seen.size, acts: acts.length, hit: hit.size }); I().exit(); await till(() => I().state() === 'out', 6000);
+          out.push({ L, en, tris: I().stats().tris, area: seen.size, acts: acts.length, hit: hit.size, spawn }); I().exit(); await till(() => I().state() === 'out', 6000);
         }
         I().level(null); return out;
       }, id);
-      ok(`${id} · 3 רמות, ומגיעים לכל נקודת F`, r.every((q) => q.en && q.acts > 0 && q.hit === q.acts) && r[1].tris > r[0].tris && r[2].tris > r[1].tris, r.map((q) => `${q.tris}△ ${q.hit}/${q.acts}`).join(' · '));
+      ok(`${id} · 3 רמות, ומגיעים לכל נקודת F`, r.every((q) => q.en && q.spawn && q.acts > 0 && q.hit === q.acts) && r[1].tris > r[0].tris && r[2].tris > r[1].tris, r.map((q) => `${q.tris}△ ${q.hit}/${q.acts}${q.spawn ? '' : ' · עומדים בתוך רהיט'}`).join(' · '));
     }
   }
   ok('בלי שגיאות', errs.length === 0, errs.slice(0, 4).join(' | '));

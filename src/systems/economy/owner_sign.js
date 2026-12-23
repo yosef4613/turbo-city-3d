@@ -3,27 +3,16 @@
 // נבנה מחדש רק בקנייה, במכירה ובטעינה. אין נכסים — אין רשת.
 import * as THREE from 'three';
 import { signMaterial, signGeometry } from '../city/signs.js';
+import { turboMark } from '../../shared/turbo_mark.js';
 
 const CW = 512, CH = 256;        // תא: השלט הבולט (למעלה) והלוח (למטה); ופס זהב לדפנות
 const EM = [0.1, 0.85];          // זוהר [יום, תוספת בלילה]
 const BLADE = { w: 1.5, h: 0.75, y: 2.42, out: 0.22, t: 0.08 }; // מתחת לסוכך של החנות
-const PLAQUE = { w: 1.24, h: 0.62, y: 1.78, t: 0.05 };
+const PLAQUE = { w: 1.24, h: 0.62, y: 1.78, t: 0.05, side: 2.85 };
 const SIDE = 1.75;               // מ' מאמצע הדלת אל הצד: השלט הבולט בצד אחד, הלוח בצד השני (בצד הראשון תלוי הלוגו של החנות)
 const POST = { w: 2.1, h: 1.05, y: 2.75, side: 3.2 }; // מקום בלי קיר ליד הדלת (קניון, תחנת דלק, שדה התעופה, הנמל): שלט על עמוד
 const WALL = 1.1;                // מ' מהנקודה שלפני הדלת אל הקיר (city/inside doors)
 
-// הסמל של צוות טורבו: ברק בתוך מד סיבובים (כמו על הרכבים — vehicles/plates.js)
-export function turboMark(g, cx, cy, r) {
-  g.lineCap = 'butt';
-  g.strokeStyle = '#ffc21a'; g.lineWidth = r * 0.2;
-  g.beginPath(); g.arc(cx, cy, r, Math.PI * 0.8, Math.PI * 1.86); g.stroke();
-  g.strokeStyle = '#e8402a';
-  g.beginPath(); g.arc(cx, cy, r, Math.PI * 1.9, Math.PI * 2.2); g.stroke();
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  for (const [x, y] of [[0.2, -0.78], [-0.42, 0.12], [-0.06, 0.12], [-0.2, 0.8], [0.44, -0.16], [0.08, -0.16]]) g.lineTo(cx + x * r, cy + y * r);
-  g.closePath(); g.fill();
-}
 const FONT = '"Arial Black", Heebo, Rubik, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
 function big(g, t, x, y, px, maxW, c) {
   g.font = `900 ${px}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = c;
@@ -45,6 +34,12 @@ function paint(cv) {
   g.fillStyle = '#c99400'; g.fillRect(0, CH * 2, CW, 16);
 }
 
+/** סדר הקודקודים של מרובע כך שהחזית פונה לכיוון n (החומר חד־צדדי, כמו שלטי העיר — אותה תוכנית שיידר) */
+export function order(a, b, c, n) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  return (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+}
+
 /** heightAt(x, z) — גובה המדרכה. rebuild(list) — [{id, door: [x, z, nx, nz]}] של הנכסים בבעלות */
 export function createOwnerSigns({ add, remove, heightAt }) {
   let mesh = null, tex = null, mat = null;
@@ -52,7 +47,7 @@ export function createOwnerSigns({ add, remove, heightAt }) {
     // תיבה: c — מרכז, ax = [ציר הרוחב, ציר העובי] (אופקיים), half = [חצי רוחב, חצי גובה, חצי עובי]; cell 0/1 — התא בקנבס
     const [u, w] = ax, H = CH * 2 + 16, v0 = 1 - (CH * (cell + 1)) / H, v1 = 1 - (CH * cell) / H, ve = 8 / H;
     const at = (a, b, d) => [c[0] + u[0] * a * half[0] + w[0] * d * half[2], c[1] + b * half[1], c[2] + u[1] * a * half[0] + w[1] * d * half[2]];
-    const quad = (p, n, uv) => { for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...p[k]); N.push(...n); UV.push(...uv[k]); E.push(...EM); } };
+    const quad = (p, n, uv) => { for (const k of order(p[0], p[1], p[2], n)) { P.push(...p[k]); N.push(...n); UV.push(...uv[k]); E.push(...EM); } };
     const pole = [[0.1, ve], [0.2, ve], [0.2, ve], [0.1, ve]], face = plain ? pole : [[0, v0], [1, v0], [1, v1], [0, v1]], edge = [[0.1, ve], [0.2, ve], [0.2, ve], [0.1, ve]];
     for (const d of [1, -1]) {
       // הימין של מי שמביט אל הפאה הזאת
@@ -72,7 +67,7 @@ export function createOwnerSigns({ add, remove, heightAt }) {
       if (!tex) {
         const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH * 2 + 16; paint(cv);
         tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-        mat = signMaterial(tex); mat.side = THREE.DoubleSide;
+        mat = signMaterial(tex);
       }
       const P = [], N = [], UV = [], E = [], seen = new Set();
       for (const a of list) {
@@ -90,7 +85,7 @@ export function createOwnerSigns({ add, remove, heightAt }) {
         const o = BLADE.out + BLADE.w / 2;
         box(P, N, UV, E, [wx + nx * o, y + BLADE.y, wz + nz * o], [[nx, nz], [tx, tz]], [BLADE.w / 2, BLADE.h / 2, BLADE.t / 2], 0);
         box(P, N, UV, E, [wx + nx * (BLADE.out / 2), y + BLADE.y + BLADE.h / 2 - 0.08, wz + nz * (BLADE.out / 2)], [[nx, nz], [tx, tz]], [BLADE.out / 2, 0.03, 0.03], 1);
-        const px = x - nx * (WALL - 0.03) - tx * SIDE, pz = z - nz * (WALL - 0.03) - tz * SIDE;
+        const px = x - nx * (WALL - 0.03) - tx * PLAQUE.side, pz = z - nz * (WALL - 0.03) - tz * PLAQUE.side;
         box(P, N, UV, E, [px, y + PLAQUE.y, pz], [[tx, tz], [nx, nz]], [PLAQUE.w / 2, PLAQUE.h / 2, PLAQUE.t / 2], 1);
       }
       mesh = new THREE.Mesh(signGeometry(P, N, UV, E), mat);

@@ -81,6 +81,18 @@
 .tcui .bz-tab.on small { opacity: 1; }
 .tcui .bz-tab.focus:not(.on), .tcui .bz-tab:hover:not(.on) { border-color: var(--tc-gold); color: var(--tc-ink); }
 .tcui .bz-tab.focus.on { box-shadow: 0 0 0 2px var(--tc-ink); }
+.tcui .bz-rank { margin-bottom: 9px; }
+.tcui .bz-rank-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.tcui .bz-rank-t b { font-size: var(--tc-fs-md); font-weight: 700; color: var(--tc-gold); }
+.tcui .bz-rank-t small { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .bz-rank .meter { height: 5px; }
+/* אירוע בעסק */
+.tcui .bz-ev { margin: 2px 0 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; border-color: color-mix(in srgb, var(--tc-gold) 60%, transparent); }
+.tcui .bz-ev-h { display: flex; align-items: center; gap: 8px; }
+.tcui .bz-ev-h b { font-size: var(--tc-fs-md); font-weight: 700; }
+.tcui .bz-ev small { font-size: var(--tc-fs-sm); line-height: 1.45; color: var(--tc-ink); }
+.tcui .bz-ev-acts { display: flex; gap: 6px; }
+.tcui .bz-ev-acts .btn { flex: 1; justify-content: center; }
 /* שדרוג ועובד */
 .tcui .bz-grow, .tcui .bz-staff { margin-top: 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
 .tcui .bz-box-h { display: flex; align-items: center; justify-content: space-between; }

@@ -7,6 +7,8 @@ export const flat = (c, o) => m('flat', c, o);
 /** זוהר של מנורה (כבה בהפסקת חשמל) */
 export const lit = (c = '#ffe6bd', p = 1) => m('flat', c, { glow: p, kind: 4 });
 export const flame = m('flat', '#ff9a34', { glow: 1, kind: 3 }), ember = m('flat', '#e8501c', { glow: 0.9, kind: 3 });
+/** עץ; גוון בהיר מאוד — צבע חלק (הפורניר נראה עליו כמו פסים אפורים) */
+export const wood = (c, gloss = 0.2) => (parseInt(c.slice(1, 3), 16) > 0xec ? flat(c, { gloss }) : m('veneer', c));
 export const BRASS = m('metal', '#cfae6a', { gloss: 0.85 }), COPPER = m('metal', '#d07a45', { gloss: 0.9 }), IRON = m('metal', '#3a3d40', { gloss: 0.25 }), WHITE = flat('#f6f3ea'), DARK = flat('#2c2723'), SILVER = m('metal', '#e4e8ea', { gloss: 0.95 });
 export const here = (K, p, draw, y = 0) => K.put(p, 0, 0, 0, draw, { y });
 
@@ -123,7 +125,7 @@ export function homeBed(K, p, o = {}) {
 }
 /** מיטת קומתיים עם סולם ומעקה */
 export function bunk(K, p, o = {}) {
-  const w = 0.98, l = 2.0, wd = m('veneer', o.wood || '#c79a63'), sh = m('fabric', '#f7f4ea');
+  const w = 0.98, l = 2.0, wd = wood(o.wood || '#c79a63'), sh = m('fabric', '#f7f4ea');
   return K.put(p, w + 0.1, l + 0.1, 1.75, (g) => {
     for (const x of [-1, 1]) for (const z of [-1, 1]) g.box(x * w / 2, 0, z * l / 2, 0.08, 1.78, 0.08, wd, { bev: 0.015 });
     [0.28, 1.18].forEach((y, i) => { g.box(0, y, 0, w, 0.14, l, wd, { bottom: true }); g.box(0, y + 0.12, 0, w - 0.1, 0.13, l - 0.1, sh, { bev: 0.04 }); const c = m('fabric', (o.blankets || ['#3f8fc4', '#e08a3a'])[i]); g.box(0, y + 0.2, -0.28, w - 0.06, 0.1, 1.34, c, { bev: 0.04 }); g.box(0, y + 0.23, l / 2 - 0.26, 0.56, 0.11, 0.34, sh, { bev: 0.05 }); });
@@ -133,13 +135,22 @@ export function bunk(K, p, o = {}) {
 }
 /** ארון עם דלתות: panel — מסגרת פנימית לכל דלת, crown — כרכוב */
 export function wardrobe(K, p, o = {}) {
-  const w = o.w || 1.8, h = o.h || 2.2, d = o.d || 0.58, n = o.n || Math.round(w / 0.5), c = m(o.tex || 'veneer', o.color || '#8a5a33'), c2 = m(o.tex || 'veneer', o.color2 || o.color || '#a06c40'), k = o.knob || BRASS;
+  const w = o.w || 1.8, h = o.h || 2.2, d = o.d || 0.58, n = o.n || Math.round(w / 0.5), c = wood(o.color || '#8a5a33'), c2 = wood(o.color2 || o.color || '#a06c40'), k = o.knob || BRASS;
   return K.put(p, w, d, h, (g) => { g.box(0, 0.08, 0.01, w, h - 0.08, d - 0.02, c); g.box(0, 0, 0.03, w - 0.06, 0.08, d - 0.08, DARK, { noTop: true }); if (o.crown) { g.box(0, h, 0, w + 0.1, 0.07, d + 0.06, c, { bottom: true, bev: 0.03 }); } for (let i = 0; i < n; i++) { const x = -w / 2 + (w * (i + 0.5)) / n, q = w / n; g.box(x, 0.11, -d / 2 - 0.005, q - 0.02, h - 0.16, 0.03, c, { bev: 0.006 }); if (o.panel !== false) for (const [y, hh] of [[0.2, h * 0.36], [h * 0.36 + 0.3, h * 0.64 - 0.45]]) g.box(x, y, -d / 2 - 0.024, q - 0.14, hh, 0.012, c2, { bottom: true, bev: 0.004 }); g.box(x + (i % 2 ? -1 : 1) * (q / 2 - 0.05), h * 0.46, -d / 2 - 0.035, 0.022, 0.12, 0.03, k, { bottom: true }); } });
 }
 /** שידה נמוכה עם מגירות; top — חומר המשטח */
 export function chest(K, p, o = {}) {
-  const w = o.w || 1.2, h = o.h || 0.8, d = o.d || 0.45, c = m('veneer', o.color || '#8a5a33'), c2 = m('veneer', o.color2 || o.color || '#9c6a40'), cols = o.cols || Math.max(1, Math.round(w / 0.6)), rows = o.rows || Math.max(1, Math.round((h - 0.1) / 0.24));
+  const w = o.w || 1.2, h = o.h || 0.8, d = o.d || 0.45, c = wood(o.color || '#8a5a33'), c2 = wood(o.color2 || o.color || '#9c6a40'), cols = o.cols || Math.max(1, Math.round(w / 0.6)), rows = o.rows || Math.max(1, Math.round((h - 0.1) / 0.24));
   return K.put(p, w, d, h, (g) => { for (const x of [-1, 1]) for (const z of [-1, 1]) g.box(x * (w / 2 - 0.05), 0, z * (d / 2 - 0.05), 0.05, 0.12, 0.05, c, { noTop: true }); g.box(0, 0.1, 0, w, h - 0.14, d, c, { bottom: true }); g.box(0, h - 0.04, 0, w + 0.05, 0.045, d + 0.04, o.top || c2, { bottom: true, bev: 0.012 }); for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const q = w / cols, hh = (h - 0.17) / rows, x = -w / 2 + q * (i + 0.5), y = 0.12 + j * hh; g.box(x, y, -d / 2 - 0.008, q - 0.03, hh - 0.025, 0.02, c2, { bev: 0.005 }); g.box(x, y + hh * 0.45, -d / 2 - 0.028, 0.1, 0.018, 0.02, o.knob || BRASS, { bottom: true }); } });
+}
+/** מדפים פתוחים עם חפצים וספרים: w, h, n, color, fill [צבעים], back; glass — דלת זכוכית */
+export function display(K, p, o = {}) {
+  const w = o.w || 1.2, h = o.h || 2, d = o.d || 0.34, n = o.n || 5, c = wood(o.color || '#c99d68'), C = o.fill || ['#c8714a', '#e9e2d2', '#5f8f86', '#d9a23c'], sh = (h - 0.08) / n;
+  const r = K.put(p, w, d, h, (g) => {
+    for (const s of [-1, 1]) g.box(s * (w / 2 - 0.02), 0, 0, 0.04, h, d, c); g.box(0, 0, d / 2 - 0.01, w, h, 0.02, o.back ? wood(o.back) : c); for (let i = 0; i <= n; i++) g.box(0, 0.05 + i * sh - (i === n ? 0.01 : 0), 0, w - 0.05, 0.03, d - 0.01, c, { bottom: true });
+    for (let i = 0; i < n; i++) { const y = 0.08 + i * sh, k = Math.floor((w - 0.16) / 0.2), H = sh - 0.07; for (let j = 0; j < k; j++) { const q = i * 5 + j * 3, x = -w / 2 + 0.08 + ((w - 0.16) * (j + 0.5)) / k, f = flat(C[q % C.length], { gloss: 0.45 }); if (q % 7 === 6) continue; if (q % 4 === 0) { for (let b = 0; b < 4; b++) g.box(x - 0.066 + b * 0.044, y, 0, 0.038, H * (0.72 + ((b * 3 + q) % 4) * 0.08), 0.2, flat(C[(q + b) % C.length], { gloss: 0.15 })); } else if (q % 4 === 1) { g.cyl(x, y, 0, 0.05, 0.08, H * 0.34, f, 10, { noTop: true }); g.cyl(x, y + H * 0.34, 0, 0.08, 0.035, H * 0.36, f, 10); } else if (q % 4 === 2) g.box(x, y, 0, 0.17, H * 0.6, 0.18, f, { bev: 0.012 }); else g.cyl(x, y, 0, 0.055, 0.085, H * 0.4, f, 11); } }
+  });
+  if (o.glass) { const f = K.pt(r, 0, -d / 2); K.glass(f.x, 0.08, f.z, w - 0.06, h - 0.14, r.yaw); } return r;
 }
 /** כורסה: כנפיים (wing) — כורסת לימוד */
 export function armchair(K, p, o = {}) {

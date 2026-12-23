@@ -861,7 +861,39 @@
      "add": 0.15
     }
    ]
-  }
+  },
+  "milestones": [
+   {
+    "n": 1,
+    "title": "בעל עסק",
+    "bonus": 100
+   },
+   {
+    "n": 5,
+    "title": "איש עסקים",
+    "bonus": 500
+   },
+   {
+    "n": 10,
+    "title": "בעל הרחוב",
+    "bonus": 1200
+   },
+   {
+    "n": 20,
+    "title": "בעל השכונה",
+    "bonus": 3000
+   },
+   {
+    "n": 33,
+    "title": "יזם העיר",
+    "bonus": 6000
+   },
+   {
+    "n": 49,
+    "title": "טורבו סיטי שלך",
+    "bonus": 15000
+   }
+  ]
  },
  "jobs": {
   "note": "השכר = rate (₪ לדקה, ECON_PRO) × 0.7 × הזמן המרבי (בדקות; time.base + time.perMeter × מרחק — מ-data/story/side.json) × מקום × סביבה × דרגה, ועוד בונוס. מעוגל ל-10. XP = השכר × 0.1.",
@@ -1106,20 +1138,21 @@
    "firstSupercarMin": 108,
    "firstSupercarChapter": 3,
    "firstSupercarOk": true,
-   "allUpgradesMin": 216,
+   "allUpgradesMin": 220,
    "allUpgradesOk": true
   },
   "totals": {
    "earnedMissions": 23300,
-   "earnedJobs": 19683,
-   "earnedSide": 14302,
-   "earnedBusiness": 27112,
-   "spent": 71970,
-   "moneyAtEnd": 12336,
-   "jobRankAtStoryEnd": 3
+   "earnedJobs": 20706,
+   "earnedSide": 15017,
+   "earnedBusiness": 40577,
+   "spent": 99090,
+   "moneyAtEnd": 388,
+   "jobRankAtStoryEnd": 4
   },
   "path": [
    "engine1",
+   "biz:corner",
    "brakes1",
    "grip1",
    "biz:icecream",
@@ -1134,14 +1167,19 @@
    "biz:table",
    "biz:market",
    "biz:books",
+   "biz:apt_w12b",
+   "biz:vine",
    "engine3",
    "biz:fuel",
+   "biz:off_hq5",
    "nitro2",
    "grip3",
    "brakes3",
    "biz:hotel",
    "nitro3",
+   "biz:co_taxi",
    "car:comet",
+   "biz:co_bus",
    "biz:mall"
   ],
   "table": [
@@ -1164,29 +1202,11 @@
     "path": false
    },
    {
-    "key": "brakes1",
-    "kind": "upgrade",
-    "name": "בלמים 1 — רפידות חדשות",
-    "price": 400,
-    "min": 22,
-    "chapter": 1,
-    "path": true
-   },
-   {
-    "key": "biz:corner",
-    "kind": "business",
-    "name": "מכולת הפינה",
-    "price": 540,
-    "min": 24,
-    "chapter": 1,
-    "path": false
-   },
-   {
     "key": "biz:flowers",
     "kind": "business",
     "name": "פרחי השדה",
     "price": 480,
-    "min": 24,
+    "min": 22,
     "chapter": 1,
     "path": false
    },
@@ -1195,24 +1215,33 @@
     "kind": "business",
     "name": "קיוסק התחנה",
     "price": 540,
-    "min": 24,
+    "min": 22,
     "chapter": 1,
     "path": false
+   },
+   {
+    "key": "biz:corner",
+    "kind": "business",
+    "name": "מכולת הפינה",
+    "price": 540,
+    "min": 23,
+    "chapter": 1,
+    "path": true
+   },
+   {
+    "key": "brakes1",
+    "kind": "upgrade",
+    "name": "בלמים 1 — רפידות חדשות",
+    "price": 400,
+    "min": 28,
+    "chapter": 2,
+    "path": true
    },
    {
     "key": "grip1",
     "kind": "upgrade",
     "name": "אחיזה 1 — צמיגי כביש",
     "price": 500,
-    "min": 28,
-    "chapter": 2,
-    "path": true
-   },
-   {
-    "key": "biz:icecream",
-    "kind": "business",
-    "name": "גלידת הכפר",
-    "price": 480,
     "min": 28,
     "chapter": 2,
     "path": true
@@ -1272,11 +1301,20 @@
     "path": false
    },
    {
+    "key": "biz:icecream",
+    "kind": "business",
+    "name": "גלידת הכפר",
+    "price": 480,
+    "min": 34,
+    "chapter": 2,
+    "path": true
+   },
+   {
     "key": "biz:sole",
     "kind": "business",
     "name": "סוליה",
     "price": 600,
-    "min": 30,
+    "min": 34,
     "chapter": 2,
     "path": false
    },
@@ -1285,7 +1323,7 @@
     "kind": "business",
     "name": "משקפי המגדלים",
     "price": 600,
-    "min": 30,
+    "min": 34,
     "chapter": 2,
     "path": false
    },
@@ -1294,7 +1332,7 @@
     "kind": "business",
     "name": "בית קפה החוף",
     "price": 600,
-    "min": 30,
+    "min": 34,
     "chapter": 2,
     "path": false
    },
@@ -1303,7 +1341,7 @@
     "kind": "business",
     "name": "כובעי הדר",
     "price": 600,
-    "min": 30,
+    "min": 34,
     "chapter": 2,
     "path": false
    },
@@ -1312,7 +1350,7 @@
     "kind": "business",
     "name": "ארוז ומוכן",
     "price": 600,
-    "min": 30,
+    "min": 34,
     "chapter": 2,
     "path": false
    },
@@ -1321,18 +1359,18 @@
     "kind": "business",
     "name": "דירת 4 חדרים — רחוב בית הספר 4",
     "price": 600,
-    "min": 30,
+    "min": 34,
     "chapter": 2,
     "path": false
    },
    {
-    "key": "biz:cafe",
+    "key": "biz:bakery",
     "kind": "business",
-    "name": "קפה טורבו",
-    "price": 660,
-    "min": 34,
+    "name": "המאפייה",
+    "price": 720,
+    "min": 35,
     "chapter": 2,
-    "path": true
+    "path": false
    },
    {
     "key": "biz:homeware",
@@ -1344,38 +1382,38 @@
     "path": false
    },
    {
-    "key": "biz:antenna",
+    "key": "biz:cafe",
     "kind": "business",
-    "name": "אנטנה",
-    "price": 720,
+    "name": "קפה טורבו",
+    "price": 660,
     "min": 36,
     "chapter": 2,
     "path": true
-   },
-   {
-    "key": "biz:bakery",
-    "kind": "business",
-    "name": "המאפייה",
-    "price": 720,
-    "min": 41,
-    "chapter": 2,
-    "path": false
-   },
-   {
-    "key": "biz:fishmarket",
-    "kind": "business",
-    "name": "שוק הדגים",
-    "price": 1125,
-    "min": 42,
-    "chapter": 2,
-    "path": false
    },
    {
     "key": "car:scooter",
     "kind": "vehicle",
     "name": "קטנוע עירוני",
     "price": 900,
-    "min": 42,
+    "min": 39,
+    "chapter": 2,
+    "path": false
+   },
+   {
+    "key": "biz:antenna",
+    "kind": "business",
+    "name": "אנטנה",
+    "price": 720,
+    "min": 40,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "biz:fishmarket",
+    "kind": "business",
+    "name": "שוק הדגים",
+    "price": 1125,
+    "min": 44,
     "chapter": 2,
     "path": false
    },
@@ -1384,7 +1422,7 @@
     "kind": "vehicle",
     "name": "מיקרו",
     "price": 1300,
-    "min": 43,
+    "min": 44,
     "chapter": 2,
     "path": false
    },
@@ -1393,7 +1431,7 @@
     "kind": "vehicle",
     "name": "עירונית 5 דלתות",
     "price": 1600,
-    "min": 44,
+    "min": 45,
     "chapter": 2,
     "path": false
    },
@@ -1402,43 +1440,7 @@
     "kind": "vehicle",
     "name": "עירונית",
     "price": 1800,
-    "min": 44,
-    "chapter": 2,
-    "path": false
-   },
-   {
-    "key": "car:compact",
-    "kind": "vehicle",
-    "name": "סדאן קומפקטית",
-    "price": 2200,
-    "min": 45,
-    "chapter": 2,
-    "path": false
-   },
-   {
-    "key": "car:motorbike",
-    "kind": "vehicle",
-    "name": "אופנוע",
-    "price": 2200,
-    "min": 45,
-    "chapter": 2,
-    "path": false
-   },
-   {
-    "key": "car:atv",
-    "kind": "vehicle",
-    "name": "טרקטורון",
-    "price": 2400,
-    "min": 52,
-    "chapter": 2,
-    "path": false
-   },
-   {
-    "key": "car:jogger",
-    "kind": "vehicle",
-    "name": "סטיישן 7 מקומות",
-    "price": 2400,
-    "min": 52,
+    "min": 47,
     "chapter": 2,
     "path": false
    },
@@ -1485,7 +1487,7 @@
     "kind": "upgrade",
     "name": "אחיזה 2 — צמיגי ספורט ומתלים",
     "price": 1300,
-    "min": 55,
+    "min": 56,
     "chapter": 2,
     "path": true
    },
@@ -1544,24 +1546,6 @@
     "path": false
    },
    {
-    "key": "biz:vine",
-    "kind": "business",
-    "name": "בית מרקחת הגפן",
-    "price": 1500,
-    "min": 68,
-    "chapter": 3,
-    "path": false
-   },
-   {
-    "key": "biz:apt_w12b",
-    "kind": "business",
-    "name": "דירת גג — שדרת המערב 12",
-    "price": 780,
-    "min": 68,
-    "chapter": 3,
-    "path": false
-   },
-   {
     "key": "biz:apt_s4b",
     "kind": "business",
     "name": "דירת גן — רחוב בית הספר 4",
@@ -1580,11 +1564,47 @@
     "path": false
    },
    {
+    "key": "car:compact",
+    "kind": "vehicle",
+    "name": "סדאן קומפקטית",
+    "price": 2200,
+    "min": 68,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:motorbike",
+    "kind": "vehicle",
+    "name": "אופנוע",
+    "price": 2200,
+    "min": 68,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:atv",
+    "kind": "vehicle",
+    "name": "טרקטורון",
+    "price": 2400,
+    "min": 69,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:jogger",
+    "kind": "vehicle",
+    "name": "סטיישן 7 מקומות",
+    "price": 2400,
+    "min": 69,
+    "chapter": 3,
+    "path": false
+   },
+   {
     "key": "car:sedan3",
     "kind": "vehicle",
     "name": "סדאן קומפקטית ספורטיבית",
     "price": 2500,
-    "min": 68,
+    "min": 69,
     "chapter": 3,
     "path": false
    },
@@ -1593,7 +1613,7 @@
     "kind": "vehicle",
     "name": "משפחתית",
     "price": 2600,
-    "min": 68,
+    "min": 69,
     "chapter": 3,
     "path": false
    },
@@ -1602,7 +1622,7 @@
     "kind": "vehicle",
     "name": "טנדר עבודה",
     "price": 2600,
-    "min": 68,
+    "min": 69,
     "chapter": 3,
     "path": false
    },
@@ -1620,7 +1640,7 @@
     "kind": "vehicle",
     "name": "סטיישן",
     "price": 2800,
-    "min": 69,
+    "min": 70,
     "chapter": 3,
     "path": false
    },
@@ -1629,7 +1649,7 @@
     "kind": "vehicle",
     "name": "ואן חלוקה קטן",
     "price": 2900,
-    "min": 69,
+    "min": 70,
     "chapter": 3,
     "path": false
    },
@@ -1638,7 +1658,7 @@
     "kind": "vehicle",
     "name": "האצ׳בק חשמלית",
     "price": 2900,
-    "min": 69,
+    "min": 70,
     "chapter": 3,
     "path": false
    },
@@ -1647,7 +1667,7 @@
     "kind": "vehicle",
     "name": "קרוסאובר קטן",
     "price": 2900,
-    "min": 69,
+    "min": 70,
     "chapter": 3,
     "path": false
    },
@@ -1656,7 +1676,7 @@
     "kind": "vehicle",
     "name": "האצ׳בק ספורטיבית",
     "price": 3000,
-    "min": 69,
+    "min": 70,
     "chapter": 3,
     "path": false
    },
@@ -1665,7 +1685,7 @@
     "kind": "vehicle",
     "name": "טנדר קומפקטי",
     "price": 3000,
-    "min": 69,
+    "min": 70,
     "chapter": 3,
     "path": false
    },
@@ -1674,7 +1694,7 @@
     "kind": "vehicle",
     "name": "טנדר",
     "price": 3200,
-    "min": 70,
+    "min": 73,
     "chapter": 3,
     "path": false
    },
@@ -1683,7 +1703,7 @@
     "kind": "vehicle",
     "name": "קרוסאובר",
     "price": 3400,
-    "min": 70,
+    "min": 75,
     "chapter": 3,
     "path": false
    },
@@ -1710,7 +1730,7 @@
     "kind": "vehicle",
     "name": "רכב שטח בינוני",
     "price": 3800,
-    "min": 75,
+    "min": 76,
     "chapter": 3,
     "path": false
    },
@@ -1728,7 +1748,7 @@
     "kind": "vehicle",
     "name": "ג׳יפ פתוח",
     "price": 4000,
-    "min": 76,
+    "min": 77,
     "chapter": 3,
     "path": false
    },
@@ -1737,7 +1757,7 @@
     "kind": "vehicle",
     "name": "ואן מטען ארוך",
     "price": 4200,
-    "min": 76,
+    "min": 77,
     "chapter": 3,
     "path": false
    },
@@ -1746,7 +1766,7 @@
     "kind": "vehicle",
     "name": "מיניוואן גדולה",
     "price": 4400,
-    "min": 77,
+    "min": 78,
     "chapter": 3,
     "path": false
    },
@@ -1755,7 +1775,7 @@
     "kind": "vehicle",
     "name": "ג׳יפ",
     "price": 4800,
-    "min": 78,
+    "min": 81,
     "chapter": 3,
     "path": false
    },
@@ -1764,7 +1784,7 @@
     "kind": "vehicle",
     "name": "מיניוואן משפחתית גדולה",
     "price": 4900,
-    "min": 78,
+    "min": 83,
     "chapter": 3,
     "path": false
    },
@@ -1773,7 +1793,7 @@
     "kind": "vehicle",
     "name": "משאית קלה",
     "price": 5000,
-    "min": 80,
+    "min": 86,
     "chapter": 3,
     "path": false
    },
@@ -1782,7 +1802,7 @@
     "kind": "vehicle",
     "name": "חשמלית",
     "price": 5200,
-    "min": 85,
+    "min": 86,
     "chapter": 3,
     "path": false
    },
@@ -1791,7 +1811,7 @@
     "kind": "vehicle",
     "name": "רודסטר",
     "price": 5400,
-    "min": 86,
+    "min": 87,
     "chapter": 3,
     "path": false
    },
@@ -1800,7 +1820,7 @@
     "kind": "vehicle",
     "name": "רכב שטח קלאסי",
     "price": 5500,
-    "min": 86,
+    "min": 87,
     "chapter": 3,
     "path": false
    },
@@ -1818,7 +1838,7 @@
     "kind": "vehicle",
     "name": "רכב שטח",
     "price": 5800,
-    "min": 87,
+    "min": 88,
     "chapter": 3,
     "path": false
    },
@@ -1827,7 +1847,7 @@
     "kind": "vehicle",
     "name": "טנדר שטח",
     "price": 6200,
-    "min": 88,
+    "min": 89,
     "chapter": 3,
     "path": false
    },
@@ -1836,7 +1856,7 @@
     "kind": "vehicle",
     "name": "קרוסאובר קופה",
     "price": 6500,
-    "min": 89,
+    "min": 90,
     "chapter": 3,
     "path": false
    },
@@ -1854,7 +1874,7 @@
     "kind": "vehicle",
     "name": "סדאן פרימיום",
     "price": 7000,
-    "min": 90,
+    "min": 91,
     "chapter": 3,
     "path": false
    },
@@ -1872,7 +1892,7 @@
     "kind": "vehicle",
     "name": "ספורט",
     "price": 7500,
-    "min": 95,
+    "min": 97,
     "chapter": 3,
     "path": false
    },
@@ -1899,7 +1919,7 @@
     "kind": "vehicle",
     "name": "גרנד טורר",
     "price": 9500,
-    "min": 103,
+    "min": 105,
     "chapter": 3,
     "path": false
    },
@@ -1917,7 +1937,7 @@
     "kind": "business",
     "name": "שולחן העיר",
     "price": 1425,
-    "min": 112,
+    "min": 113,
     "chapter": 3,
     "path": true
    },
@@ -1958,20 +1978,29 @@
     "path": true
    },
    {
-    "key": "biz:off_hq5",
+    "key": "biz:apt_w12b",
     "kind": "business",
-    "name": "קומת משרדים 5 — מגדל המטה",
-    "price": 2700,
-    "min": 139,
+    "name": "דירת גג — שדרת המערב 12",
+    "price": 780,
+    "min": 130,
     "chapter": 4,
-    "path": false
+    "path": true
+   },
+   {
+    "key": "biz:vine",
+    "kind": "business",
+    "name": "בית מרקחת הגפן",
+    "price": 1500,
+    "min": 138,
+    "chapter": 4,
+    "path": true
    },
    {
     "key": "biz:off_sq6",
     "kind": "business",
     "name": "קומת משרדים 6 — מגדל הכיכר",
     "price": 2700,
-    "min": 139,
+    "min": 147,
     "chapter": 4,
     "path": false
    },
@@ -1980,7 +2009,7 @@
     "kind": "upgrade",
     "name": "מנוע 3 — מנוע מירוץ",
     "price": 3400,
-    "min": 141,
+    "min": 150,
     "chapter": 4,
     "path": true
    },
@@ -1989,7 +2018,7 @@
     "kind": "business",
     "name": "שיבולת",
     "price": 3780,
-    "min": 154,
+    "min": 166,
     "chapter": 4,
     "path": false
    },
@@ -1998,8 +2027,17 @@
     "kind": "business",
     "name": "דלק טורבו",
     "price": 4320,
-    "min": 162,
-    "chapter": 4,
+    "min": 170,
+    "chapter": 5,
+    "path": true
+   },
+   {
+    "key": "biz:off_hq5",
+    "kind": "business",
+    "name": "קומת משרדים 5 — מגדל המטה",
+    "price": 2700,
+    "min": 174,
+    "chapter": 5,
     "path": true
    },
    {
@@ -2007,7 +2045,7 @@
     "kind": "upgrade",
     "name": "ניטרו 2 — שני בלונים",
     "price": 2000,
-    "min": 170,
+    "min": 181,
     "chapter": 5,
     "path": true
    },
@@ -2016,7 +2054,7 @@
     "kind": "upgrade",
     "name": "אחיזה 3 — צמיגי מסלול",
     "price": 2800,
-    "min": 178,
+    "min": 187,
     "chapter": 5,
     "path": true
    },
@@ -2025,7 +2063,7 @@
     "kind": "upgrade",
     "name": "בלמים 3 — בלמי מירוץ",
     "price": 2400,
-    "min": 184,
+    "min": 194,
     "chapter": 5,
     "path": true
    },
@@ -2034,7 +2072,7 @@
     "kind": "business",
     "name": "קומת משרדים 8 — מגדל המטה",
     "price": 3060,
-    "min": 194,
+    "min": 203,
     "chapter": 5,
     "path": false
    },
@@ -2043,7 +2081,7 @@
     "kind": "business",
     "name": "קומת משרדים 10 — מגדל הכיכר",
     "price": 3240,
-    "min": 195,
+    "min": 204,
     "chapter": 5,
     "path": false
    },
@@ -2052,7 +2090,7 @@
     "kind": "business",
     "name": "המלון הגדול",
     "price": 5940,
-    "min": 207,
+    "min": 210,
     "chapter": 5,
     "path": true
    },
@@ -2061,7 +2099,7 @@
     "kind": "upgrade",
     "name": "ניטרו 3 — הניטרו של שוקי",
     "price": 4000,
-    "min": 216,
+    "min": 220,
     "chapter": 5,
     "path": true
    },
@@ -2072,23 +2110,14 @@
     "price": 9900,
     "min": 240,
     "chapter": 6,
-    "path": false
+    "path": true
    },
    {
     "key": "car:cabrio",
     "kind": "vehicle",
     "name": "קבריולט יוקרה",
     "price": 9800,
-    "min": 240,
-    "chapter": 6,
-    "path": false
-   },
-   {
-    "key": "biz:co_bus",
-    "kind": "business",
-    "name": "אוטובוסי טורבו",
-    "price": 11700,
-    "min": 242,
+    "min": 257,
     "chapter": 6,
     "path": false
    },
@@ -2097,7 +2126,7 @@
     "kind": "vehicle",
     "name": "לימוזינה",
     "price": 12000,
-    "min": 242,
+    "min": 263,
     "chapter": 6,
     "path": false
    },
@@ -2106,7 +2135,7 @@
     "kind": "vehicle",
     "name": "מכונית־על",
     "price": 13500,
-    "min": 247,
+    "min": 264,
     "chapter": 6,
     "path": false
    },
@@ -2115,7 +2144,7 @@
     "kind": "business",
     "name": "מסוף הנמל",
     "price": 15300,
-    "min": 251,
+    "min": 267,
     "chapter": 6,
     "path": false
    },
@@ -2124,7 +2153,16 @@
     "kind": "vehicle",
     "name": "מכונית־על \"שביט\"",
     "price": 17000,
-    "min": 254,
+    "min": 272,
+    "chapter": 6,
+    "path": true
+   },
+   {
+    "key": "biz:co_bus",
+    "kind": "business",
+    "name": "אוטובוסי טורבו",
+    "price": 11700,
+    "min": 287,
     "chapter": 6,
     "path": true
    },
@@ -2133,7 +2171,7 @@
     "kind": "business",
     "name": "קניון טורבו",
     "price": 7650,
-    "min": 274,
+    "min": 297,
     "chapter": 6,
     "path": true
    },

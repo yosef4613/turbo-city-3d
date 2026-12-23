@@ -5,7 +5,9 @@
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
 import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars, damage01 } from './model.js';
 import { createHoldings } from './holdings.js';
+import { createLive } from './live.js';
 import { createOwnerSigns } from './owner_sign.js';
+import { createPortMark } from './port_mark.js';
 import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
@@ -29,6 +31,8 @@ export default function create() {
   const up = { engine: 0, brakes: 0, grip: 0, nitro: 0 };
   const ownedCars = new Set(); // מזהי דגמים (econ.vehicles.list) + 'story:<key>'
   let hold = null; // הנכסים — holdings.js
+  let portMark = null; // הסמל של טורבו במסוף הנמל — port_mark.js
+  let live = null; // אירועים ועובדים ליד העסקים — live.js
   let signs = null, signsDirty = true; // "בבעלות טורבו" ליד הדלתות — owner_sign.js
   const jobs = {}; // id → {xp, count, earned}
   const done = new Set(); // משימות שהסתיימו (למתנות ולפרק)
@@ -406,6 +410,19 @@ export default function create() {
     chapter: () => cur(),
   };
 
+  // קנית במקום עצמו: הטלפון נסגר, והמצלמה מראה לרגע את החזית עם השלט החדש "בבעלות טורבו"
+  function reveal(id) {
+    const inside = ['inside', 'mall', 'rooms'].some((k) => { const m = call('city', k); return !!(m && m.inside && m.inside()); });
+    const a = api.asset(id), v = playerVid() ? call('vehicles', 'get', playerVid()) : null;
+    if (inside || !a || (v && Math.abs(v.kmh || 0) > 6)) return;
+    signs.rebuild(hold.list.filter((x) => hold.biz[x.id].owned)); signsDirty = false;
+    call('ui', 'closePhone');
+    // שלט על עמוד פונה אל הכביש — מבט מלפנים; שלט בולט מהקיר פונה לאורך הרחוב — מבט מהצד
+    const [x, z, nx, nz] = a.door, side = a.post ? a.post * 1.6 : 1.2, out = a.post ? 6.2 : 4.4, along = a.post ? side + 1.6 : 6.2;
+    const y = call('world', 'heightAt', x, z) || 0, px = x + nx * out - nz * along, pz = z + nz * out + nx * along;
+    call('player', 'cameraCut', { x: px, y: y + 2.3, z: pz, lx: x - nx - nz * side, ly: y + 2.2, lz: z - nz + nx * side, fov: 48, duration: 2.6, then: 'back', blend: 0.7 });
+  }
+
   // ---------- אירועים ----------
   function onMissionCompleted(e) {
     if (!e || !e.id) return;
@@ -454,6 +471,7 @@ export default function create() {
     const h = Math.max(0, Math.min(1, a - lastAbsHour));
     lastAbsHour = a;
     hold.accrue(h);
+    live.hour();
   }
 
   // ---------- המערכת ----------
@@ -475,8 +493,15 @@ export default function create() {
       hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
+      portMark = createPortMark(ctx, () => api.own('co_port'));
+      live = createLive({ ctx, cfg, call, money: () => money, change, hold });
+      Object.assign(api, live.api);
+      await live.init();
       signs = createOwnerSigns({ add: (m) => call('render', 'add', m), remove: (m) => call('render', 'remove', m), heightAt: (x, z) => (call('world', 'heightAt', x, z) || 0) + (call('city', 'standLift', x, z) || 0) });
       for (const t of ['business:bought', 'business:sold', 'city:ready']) ctx.on(t, () => { signsDirty = true; });
+      for (const t of ['business:sold', 'business:hired', 'business:fired']) ctx.on(t, () => live.changed());
+      ctx.on('business:milestone', (e) => call('ui', 'toast', `${e.title}! מענק של ₪${e.bonus.toLocaleString('he-IL')}`, { kind: 'ok', icon: 'trophy', ms: 6000 }));
+      ctx.on('business:bought', (e) => { if (e && e.at === 'place') reveal(e.id); });
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
@@ -505,11 +530,15 @@ export default function create() {
       });
       if (ctx.test && ctx.params.get('test') === 'economy') demo = createDemo(ctx, api, { cfg, quote, state: () => ({ up, money, biz: hold.biz, jobs }) });
     },
-    update() {
+    frame() { live.frame(); },
+    update(dt) {
       tick++;
+      live.update(dt);
       if (demo) demo.update(tick);
       showroom.update(tick);
+      if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
+      live.slowStep();
       if (signsDirty && fn('render', 'add')) { signsDirty = false; signs.rebuild(hold.list.filter((a) => hold.biz[a.id].owned)); }
       // השדרוגים — על כל רכב שהשחקן נוהג בו
       const vid = playerVid();
@@ -525,7 +554,7 @@ export default function create() {
     save() {
       return {
         v: 1, money, unlocked: [...unlockedSet], up: { ...up }, cars: [...ownedCars],
-        biz: hold.save(),
+        biz: hold.save(), ms: hold.reached(), live: live.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
@@ -537,7 +566,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
-      if (s.biz) { hold.load(s.biz); signsDirty = true; }
+      if (s.biz) { hold.load(s.biz, s.ms); live.load(s.live); signsDirty = true; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }
@@ -564,7 +593,7 @@ export default function create() {
         money, chapter: cur(), freeRoam, up: { ...up },
         unlocked: [...unlockedSet].sort(),
         biz: { owned: owned.map(([k]) => k), till: owned.reduce((a, [, s]) => a + Math.floor(s.till), 0) },
-        signs: signs ? signs.info() : null,
+        signs: signs ? signs.info() : null, live: live ? live.info() : null,
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), rank: rankInfo(s.xp, cfg.jobs.ranks).rank, count: s.count }])),
         cars: [...ownedCars], parked: myCars.size,
         preview: showroom ? showroom.info() : null,
@@ -577,6 +606,8 @@ export default function create() {
     dispose() {
       if (showroom) showroom.dispose();
       if (signs) signs.dispose();
+      if (live) live.dispose();
+      if (portMark) portMark.dispose();
       for (const vid of myCars.keys()) call('vehicles', 'despawn', vid);
       myCars.clear();
     },
