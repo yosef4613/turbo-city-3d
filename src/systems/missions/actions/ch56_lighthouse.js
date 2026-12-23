@@ -72,7 +72,7 @@ export function quad(a, b, c, d) {
 
 // ---------- "חציבה": חדר בתוך בניין אטום, או רהיט שאי אפשר לעבור דרכו ----------
 // c: { x, z, r (רדיוס ההשפעה), skip(box) → להתעלם מקופסה של city, boxes: [{minX,maxX,minZ,maxZ,h}], floor(x,z) → גובה או null }. מחזיר ביטול.
-// העטיפה — על החזית של ctx.api('city') (collidersNear, heightOnRoad), פעם אחת לכל החציבות; כשאין אף אחת — מוחזר המקור.
+// העטיפה — על החזית של ctx.api('city') (collidersNear, heightOnRoad, standLift), פעם אחת לכל החציבות; כשאין אף אחת — מוחזר המקור.
 const CARVES = [];
 let HOOK = null;
 const near2 = [];
@@ -81,7 +81,9 @@ export function carve(E, c) {
   if (!HOOK) {
     const C = E.api('city');
     void C.collidersNear(c.x, c.z, 1); void C.heightOnRoad(c.x, c.z);
-    const oNear = C.collidersNear, oH = C.heightOnRoad;
+    if (C.standLift) void C.standLift(c.x, c.z);
+    const oNear = C.collidersNear, oH = C.heightOnRoad, oLift = C.standLift;
+    const floorAt = (x, z) => { for (const q of CARVES) if (q.floor && Math.abs(x - q.x) < q.r && Math.abs(z - q.z) < q.r) { const y = q.floor(x, z); if (y != null) return y; } return null; };
     const nNear = function (x, z, r = 10, only) {
       const l = oNear.call(C, x, z, r, only);
       if (only === 'rail') return l;
@@ -94,11 +96,12 @@ export function carve(E, c) {
       return near2;
     };
     const nH = function (x, z) {
-      for (const q of CARVES) if (q.floor && Math.abs(x - q.x) < q.r && Math.abs(z - q.z) < q.r) { const y = q.floor(x, z); if (y != null) return y; }
-      return oH.call(C, x, z);
+      const y = floorAt(x, z);
+      return y != null ? y : oH.call(C, x, z);
     };
-    C.collidersNear = nNear; C.heightOnRoad = nH;
-    HOOK = () => { if (C.collidersNear === nNear) C.collidersNear = oNear; if (C.heightOnRoad === nH) C.heightOnRoad = oH; HOOK = null; };
+    const nLift = function (x, z) { return floorAt(x, z) != null ? 0 : (oLift && oLift.call(C, x, z)) || 0; }; // הרצפה של החדר היא כבר הגובה שרואים
+    C.collidersNear = nNear; C.heightOnRoad = nH; C.standLift = nLift;
+    HOOK = () => { if (C.collidersNear === nNear) C.collidersNear = oNear; if (C.heightOnRoad === nH) C.heightOnRoad = oH; if (C.standLift === nLift) C.standLift = oLift; HOOK = null; };
   }
   return () => { const i = CARVES.indexOf(c); if (i >= 0) CARVES.splice(i, 1); if (!CARVES.length && HOOK) HOOK(); };
 }
@@ -326,17 +329,18 @@ function build(k) {
   const setAng = (a) => { ang = a; main.rotation.z = a; g2.rotation.z = -a * 2.6; g3.rotation.z = -a * 3.58; };
   const L = {
     A, F, root,
-    inside(p) { const q = p || E.pos(); return Math.hypot(q.x - TOWER.x, q.z - TOWER.z) < 6.0; },
-    way(label = 'הדלת') { return L.inside() ? null : near1(E.pos()) ? { ...A.door, radius: 1.2, label } : { ...A.outside, radius: 1.4, label }; },
-    wayOut(label = 'החוצה') { const p = E.pos(); if (!L.inside() && (p.x > TOWER.x + 8.3 || Math.hypot(p.x - TOWER.x, p.z - TOWER.z) > 9.5)) return null; return p.x < A.door.x - 0.4 || Math.abs(p.z - TOWER.z) > 0.6 ? (Math.hypot(p.x - A.door.x, p.z - A.door.z) > 0.9 ? { ...A.door, radius: 1, label } : { ...A.outside, radius: 1.4, label }) : { ...A.outside, radius: 1.4, label }; },
+    // "בפנים" כולל את הסף (פתח הדלת)
+    inside(p) { const q = p || E.pos(), x = q.x - TOWER.x, z = q.z - TOWER.z; return Math.hypot(x, z) < 6.0 || (x > 0 && x < 7.7 && Math.abs(z) < 1); },
+    way(label = 'הדלת') { return L.inside() ? null : near1(E.pos()) ? { ...A.door, radius: 0.9, label } : { ...A.outside, radius: 1.4, label }; },
+    wayOut(label = 'החוצה') { const p = E.pos(); if (p.x > TOWER.x + 8.3 || Math.hypot(p.x - TOWER.x, p.z - TOWER.z) > 9.5) return null; return p.x < A.door.x + 0.5 && (p.x < A.door.x - 0.4 || Math.abs(p.z - TOWER.z) > 0.6) ? (Math.hypot(p.x - A.door.x, p.z - A.door.z) > 0.9 ? { ...A.door, radius: 1, label } : { ...A.outside, radius: 1.4, label }) : { ...A.outside, radius: 1.4, label }; },
     gear(on) { main.visible = on !== false; }, spin(s) { speed = s || 0; }, angle(a) { speed = 0; setAng(a); }, angleNow: () => ang,
     cell(q) { lid.rotation.y = q * 1.95; }, lever(q) { levA.rotation.x = -0.6 + 1.2 * q; },
     lamp(on) { lampOn = on !== false; flames.visible = lampOn; matl.color.setScalar(lampOn ? 1 : 0.42); },
     headlights(q) { beam.visible = q > 0.01; beamM.opacity = 0.13 * q; }, prints(on) { prints.visible = on !== false; },
     wind(q) { wind = q; }, shot: (n) => ({ ...SHOTS[n] }),
   };
-  // נקודה בקו הדלת, קרוב אליה — אפשר ללכת ישר פנימה
-  const near1 = (p) => p.x < TOWER.x + 10.6 && p.x > TOWER.x && Math.abs(p.z - TOWER.z) < 0.7;
+  // ליד הדלת (עד 1.9 מ' מנקודת הכניסה, או כבר בינה לבין הסף) — אפשר ללכת ישר פנימה
+  const near1 = (p) => Math.hypot(p.x - A.outside.x, p.z - A.outside.z) < 1.9 || (p.x < A.outside.x && p.x > TOWER.x + 7 && Math.abs(p.z - TOWER.z) < 1.3);
   const rmin = E.api('render');
   let dry = null;
   Object.assign(L, {

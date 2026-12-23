@@ -10,6 +10,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, ready, built, doorSet } from './ch56_lighthouse.js';
 import { rel, dist, wrap, ease, clamp, groundY, headingOf, LOOKS, rand } from './ch56_kit.js';
 import { sceneGroup } from '../jobs/fx.js';
+import { createDriver } from '../driver.js';
+import { progressOn, runLengths, pointAlong } from '../roadnet.js';
 import { drawEagleStamp, drawRose } from './props.js';
 import { logAction } from './real.js';
 
@@ -130,7 +132,7 @@ function glowTex() {
 const glowMat = (color, opacity) => new THREE.MeshBasicMaterial({ map: glowTex(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
 
 // ---------- התזה: בוץ ומים כשהרכב עובר בשלולית ----------
-function splashes(k, spots, color) {
+function splashes(k, spots, color, other) {
   const N = 40;
   const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.09, 0), new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.25, transparent: true, opacity: 0.8 }), N);
   mesh.userData.free = true; mesh.frustumCulled = false; mesh.count = 0;
@@ -139,20 +141,25 @@ function splashes(k, spots, color) {
   const m4 = new THREE.Matrix4(); let head = 0, cool = 0;
   k.onTick((dt) => {
     cool -= dt;
-    const p = k.pos();
-    if (cool > 0 || !p.vid || Math.abs(p.kmh) < 18) return;
+    if (cool > 0) return;
+    const p = k.pos(), q = other && other();
+    if (p.vid && Math.abs(p.kmh) >= 18 && burst(p, Math.abs(p.kmh))) return;
+    if (q && Math.abs(q.speed) > 5) burst(q, Math.abs(q.speed) * 3.6);
+  });
+  function burst(p, kmh) {
     for (const s of spots) if (Math.abs(p.x - s.x) < s.r + 1 && Math.abs(p.z - s.z) < s.r + 1) {
       cool = 0.35;
-      const h = p.heading, sp = Math.min(20, Math.abs(p.kmh) / 3.6), rx = Math.cos(h), rz = Math.sin(h);
+      const h = p.heading, sp = Math.min(20, kmh / 3.6), rx = Math.cos(h), rz = Math.sin(h);
       for (let i = 0; i < 14; i++) {
         const o = P[head++ % N], side = i % 2 ? 1 : -1, a = (i * 0.37) % 1, out = side * (1.6 + a * 2.2);
         o.on = true; o.t = 0; o.y = s.y + 0.1; o.vy = 1.8 + a * 2.4;
         o.x = p.x + rx * side * 0.95 + rz * (a * 2 - 0.6); o.z = p.z + rz * side * 0.95 - rx * (a * 2 - 0.6);
         o.vx = rx * out + rz * sp * 0.45; o.vz = rz * out - rx * sp * 0.45;
       }
-      return;
+      return true;
     }
-  });
+    return false;
+  }
   k.onFrame((dt) => {
     let n = 0;
     for (const o of P) {
@@ -201,7 +208,7 @@ function roadDebris(k, path, o) {
   add(pud, new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.12, metalness: 0.1, transparent: true, opacity: o.opacity || 0.85, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false }));
   add(br, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
   cy.dispose(); lf.dispose();
-  splashes(k, spots, o.splash || o.color);
+  splashes(k, spots, o.splash || o.color, o.other);
 }
 // תנועה קינמטית קצרה של רכב בלי נהג (ניידת שזזה הצידה)
 function slideCar(k, vid, to, sec) {
@@ -219,14 +226,26 @@ function headGlow(E, vid) {
   const V = E.api('vehicles'), v = V.get(vid), obj = V.object3d && V.object3d(vid), g = new THREE.Group();
   const sp = (v && V.spec && V.spec(v.type)) || { len: 4.5, w: 1.9 }, sm = new THREE.SpriteMaterial({ map: glowTex(), color: 0xfff1d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), pm = glowMat(0xffe9bd, 0);
   for (const x of [-1, 1]) { const o = new THREE.Sprite(sm); o.scale.setScalar(1.15); o.position.set(x * sp.w * 0.34, 0.6, -sp.len / 2 - 0.06); g.add(o); }
+  // אחוריים אדומים: מתחזקים בבלימה — רואים מרחוק לאן פנה
+  const tm = new THREE.SpriteMaterial({ map: glowTex(), color: 0xff2a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const x of [-1, 1]) { const o = new THREE.Sprite(tm); o.scale.setScalar(1.3); o.position.set(x * sp.w * 0.36, 0.72, sp.len / 2 + 0.08); g.add(o); }
   const pg = new THREE.CircleGeometry(1, 24), pool = new THREE.Mesh(pg, pm); pool.rotation.x = -Math.PI / 2; pool.scale.set(1.9, 4.6, 1); pool.position.set(0, 0.07, -sp.len / 2 - 4.2); g.add(pool);
   if (obj) obj.add(g);
   V.setLights(vid, true);
-  return { set(q) { sm.opacity = 0.95 * q; pm.opacity = 0.5 * q; }, dispose() { g.removeFromParent(); sm.dispose(); pm.dispose(); pg.dispose(); } };
+  return { set(q, brake = 0) { sm.opacity = 0.95 * q; pm.opacity = 0.5 * q; tm.opacity = q * (0.55 + 0.45 * brake); }, dispose() { g.removeFromParent(); sm.dispose(); tm.dispose(); pm.dispose(); pg.dispose(); } };
 }
 const siren = (k, vid) => { try { k.V.setSiren(vid, true); k.V.setLights(vid, true); } catch { /* */ } };
 
 // ---------- m24.s1: הדרך למגדלור ----------
+// פנס נפט ליד היד של דמות, וכתם אור על הקרקע
+function lantern(k, at) {
+  const y = k.ground(at.x, at.z), l = rel(at, 0.42, 0.2);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc766 }));
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.09, 8), new THREE.MeshStandardMaterial({ color: '#7a5a22', metalness: 0.6, roughness: 0.4 }));
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(2.4, 28), glowMat(0xffb964, 0.6));
+  glow.position.set(l.x, y + 0.72, l.z); cap.position.set(l.x, y + 0.84, l.z); pool.rotation.x = -Math.PI / 2; pool.position.set(l.x, y + 0.06, l.z);
+  for (const o of [glow, cap, pool]) { o.userData.free = true; k.add(o); }
+}
 const FISHER = { ...LOOKS.elder, age: 66, beard: { style: 'full', color: '#cfcac0' }, outfit: { top: 'vest', shirt: '#e8e2d2', main: '#d8a11e', trousers: '#34404a', trim: '#f0c64a' } };
 const road = (k) => {
   let room = null, waved = false, stood = false;
@@ -235,12 +254,7 @@ const road = (k) => {
     stood = true;
     const p = k.pos(), at = rel({ x: v.x, z: v.z, h: v.heading }, -2.3, 1.0); at.h = headingOf(p.x - at.x, p.z - at.z);
     k.npc('client', at, { look: FISHER });
-    const y = k.ground(at.x, at.z), l = rel(at, 0.42, 0.2);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc766 }));
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.09, 8), new THREE.MeshStandardMaterial({ color: '#7a5a22', metalness: 0.6, roughness: 0.4 }));
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.4, 28), glowMat(0xffb964, 0.6));
-    glow.position.set(l.x, y + 0.72, l.z); cap.position.set(l.x, y + 0.84, l.z); pool.rotation.x = -Math.PI / 2; pool.position.set(l.x, y + 0.06, l.z);
-    for (const o of [glow, cap, pool]) { o.userData.free = true; k.add(o); }
+    lantern(k, at);
     if (!k.N) return;
     k.N.talk('client', true); k.after(1.2, () => k.N.point('client', true)); k.after(5, () => { k.N.point('client', false); k.N.talk('client', false); });
   }
@@ -387,21 +401,92 @@ function blockade(k) {
 
 // ---------- m24.s3: המרדף ----------
 const GATE = { x: 612, z: 2040 }; // העלייה לגשר מצד האי
+const S_BRIDGE = 480, S_CITY = 880; // מטרים על המסלול: תחילת הגשר, וסוף הגשר בצד העיר. עד S_CITY לא נכשלים
+const GUIDES = [{ x: 262, z: 2049, to: { x: 263, z: 2085 } }, { x: 540, z: 2037, to: { x: 594, z: 2040 } }]; // בצומת: מישהו עם פנס מראה לאן פנה
 const chaseStage = (k) => {
   const todo = []; // בנייה בפריסה: דבר אחד בכל צעד
-  let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [];
+  let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [], stall = null, far = 0, lamp = null, brake = 0, ckT = 0, trail = null, best = 0, idle = 0, lostT = 0, last = null;
   const st = k.st;
   const prog = () => st.drv.progress() / Math.max(1, st.drv.total);
   function setup() {
     set = true;
-    todo.push(() => roadDebris(k, st.path, { seed: 31, start: 60, step: 46, spread: 8, color: '#17222c', opacity: 0.8, splash: '#8fa6b8', branchStart: 110, branchStep: 82, edge: 5.4 }));
+    todo.push(() => roadDebris(k, st.path, { seed: 31, start: 60, step: 46, spread: 8, color: '#17222c', opacity: 0.8, splash: '#8fa6b8', branchStart: 110, branchStep: 82, edge: 5.4, other: () => (st.vid ? k.vehicle(st.vid) : null) }));
+    todo.push(() => { if (st.vid) { lamp = headGlow(k.E, st.vid); lamp.set(1); k.onDispose(() => { if (!O || O.glow !== lamp) lamp.dispose(); }); } });
+    GUIDES.forEach((g, i) => todo.push(() => guide(g, i)));
     // שתי ניידות סוגרות את העלייה לגשר, ויפתחו נתיב
     const n = k.E.env().net.nearest(GATE.x, GATE.z, { maxDist: 40 }) || GATE, c = { x: n.x, z: n.z, h: Math.PI / 2 };
     for (const sd of [-1, 1]) todo.push(() => { const a = rel(c, sd * 2.9, sd * 0.6), vid = k.car('police_block', { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); cars.push({ vid, to: { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 } }); });
   }
+  // תושב עם פנס בפינה, מצביע לכיוון שאליו גדעון פנה
+  function guide(g, i) {
+    const h = headingOf(g.to.x - g.x, g.to.z - g.z), n = k.E.env().net.nearest(g.x, g.z, { maxDist: 20 }) || g, at = { ...rel({ x: n.x, z: n.z, h }, i ? -8.6 : 7.2, 3), h }, id = 'guide' + i;
+    k.npc(id, at, { look: i ? LOOKS.worker : FISHER });
+    if (k.N && k.N.point) k.N.point(id, true);
+    lantern(k, at);
+  }
+  // ---- גדעון נוהג: מתאים את עצמו לשחקן. קרוב — מאיץ, רחוק — מאט, רחוק מאוד — מחליק בסיבוב ומסתבך עד שמתקרבים ("בפניות הוא נוהג כמו מקרר")
+  function flee(v, p, dt) {
+    const d = dist(p, v), s = st.drv.progress(), isle = s < S_CITY, V = k.V;
+    if (!stall && d > (isle ? 180 : 260)) stall = { t: 0, n: 0, side: Math.floor(s) % 2 ? 1 : -1, moving: Math.abs(v.speed) > 4 };
+    if (stall && d < (isle ? 115 : 170)) { stall = null; k.dirty(); }
+    if (stall) {
+      stall.t += dt; brake = 1;
+      // קודם הזנב בורח, ואז הגלגלים מסתובבים במקום
+      const spin = stall.t > 1.4 && Math.floor(stall.t / 1.1) % 2 === 0;
+      V.setControls(st.vid, stall.t < 1.4 && stall.moving ? { handbrake: 1, steer: 0.9 * stall.side } : { brake: 1, handbrake: 1, steer: 0.5 * stall.side });
+      const n = Math.floor(stall.t * 7);
+      if (n !== stall.n && (spin || stall.t < 1.4)) { stall.n = n; const w = rel({ x: v.x, z: v.z, h: v.heading }, n % 2 ? 0.8 : -0.8, -1.6); puff(w.x, w.z); }
+    } else {
+      const want = d < 40 ? 20 : isle ? (d < 80 ? 14.5 : d < 120 ? 11 : 6.5) : d < 90 ? 18 : d < 130 ? 14 : 9;
+      const out = st.drv.control(v, dt, want);
+      brake += ((out.controls.brake > 0.1 || want < Math.abs(v.speed) - 1 ? 1 : 0) - brake) * Math.min(1, dt * 8);
+      V.setControls(st.vid, out.controls);
+      if (out.teleport && d > 30) V.teleport(st.vid, out.teleport);
+    }
+    if (lamp) lamp.set(1, brake);
+    // "רחוק מדי" — רק אחרי הגשר, ורק אחרי 15 שניות רצופות
+    far = !isle && d > (k.s.maxDistance || 400) ? far + dt : 0;
+    return far > 15 ? { fail: 'lost' } : null;
+  }
+  // מי שנתקע בקיר, הסתובב או חזר לכביש בסמטה — חוזר למסלול של המרדף, במקום הכי רחוק שהגיע אליו. זה לא עולה כלום: גדעון מחכה
+  function rescue(p, dt) {
+    if (!trail) {
+      const a = k.E.routePath([{ x: TOWER.x + 18, z: TOWER.z }, { x: st.path[0][0], z: st.path[0][1] }]) || [], pts = a.concat(st.path);
+      trail = { pts, L: runLengths(pts) };
+    }
+    if (!p.vid) { idle = lostT = 0; last = null; return; }
+    const q = progressOn(trail.pts, trail.L, p.x, p.z, 1, trail.pts.length), at = pointAlong(trail.pts, q.s), off = dist(p, at);
+    if (off < 9) best = Math.max(best, q.s);
+    const jump = last && dist(p, last) > 12; // הוחזר לכביש (R או לבד) — אולי לסמטה הלא נכונה
+    last = { x: p.x, z: p.z };
+    const wrong = Math.cos(at.heading - p.heading) < 0.3;
+    idle = Math.abs(p.kmh) < 7 ? idle + dt : Math.max(0, idle - dt * 2);
+    lostT = off > 30 ? lostT + dt : 0;
+    if (!(jump && (off > 8 || wrong)) && idle < (off > 6 || wrong ? 4 : 9) && lostT < 10) return;
+    idle = lostT = 0;
+    const b = pointAlong(trail.pts, best + 6), pose = { x: b.x + Math.cos(b.heading) * 2.4, z: b.z + Math.sin(b.heading) * 2.4, heading: b.heading };
+    k.E.travelTo(pose); last = { x: pose.x, z: pose.z };
+    k.note('חזרת לכביש — הוא עדיין קרוב', { kind: 'info' });
+  }
+  // נקודת הביקורת זזה עם השחקן לאורך המסלול: "נסה שוב" מתחיל קרוב למקום שבו נכשלו
+  function mark(p) {
+    const c = k.M.ckpt; if (!c || !p.vid) return;
+    const L = st.drv.lens, q = progressOn(st.path, L, p.x, p.z, 1, st.path.length), at = pointAlong(st.path, q.s);
+    if (q.s > 25 && dist(p, at) < 22) c.pose = { x: at.x, z: at.z, heading: at.heading };
+  }
+  // התחלה באמצע המסלול (אחרי "נסה שוב"): גדעון 70 מ' לפני השחקן, לא במגדלור
+  function rejoin() {
+    const p = k.pos(), L = runLengths(st.path), q = progressOn(st.path, L, p.x, p.z, 1, st.path.length);
+    if (q.s < 60 || dist(p, pointAlong(st.path, q.s)) > 30) return;
+    const s0 = Math.min(L[L.length - 1] - 260, q.s + 70), a = pointAlong(st.path, s0);
+    st.drv = createDriver(st.path, { speed: 19, startS: s0 });
+    if (st.vid) k.V.teleport(st.vid, { x: a.x, z: a.z, heading: a.heading });
+    if (s0 > S_BRIDGE - 60) opened = noted = true;
+    if (s0 > S_CITY) saidMid = true;
+  }
   function skid(v) {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
-    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); O.light(st.vid);
+    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); if (!O.glow) O.glow = lamp; O.light(st.vid);
     const c = rel(O.B, 4.4, -0.6);
     // המצלמה מלווה את המכונית במבט, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב
     const eye = { x: c.x, y: O.y + 1.5, z: c.z };
@@ -416,11 +501,11 @@ const chaseStage = (k) => {
       k.onFrame((dt) => {
         if (!puffs.length && !smoke.count) return;
         let n = 0; puffs = puffs.filter((q) => (q.t += dt) < 1.6);
-        for (const q of puffs) { const s = (0.7 + q.t * 1.9) * (1 - Math.max(0, q.t - 1.1) * 1.6); m.makeScale(s, s * 0.7, s); m.setPosition(q.x, O.y + 0.28 + q.t * 0.7, q.z); smoke.setMatrixAt(n++, m); }
+        for (const q of puffs) { const s = (0.7 + q.t * 1.9) * (1 - Math.max(0, q.t - 1.1) * 1.6); m.makeScale(s, s * 0.7, s); m.setPosition(q.x, q.y + 0.28 + q.t * 0.7, q.z); smoke.setMatrixAt(n++, m); }
         smoke.count = n; smoke.instanceMatrix.needsUpdate = true;
       });
     }
-    puffs.push({ x, z, t: 0 }); if (puffs.length > 30) puffs.shift();
+    puffs.push({ x, z, y: k.ground(x, z), t: 0 }); if (puffs.length > 30) puffs.shift();
   }
   // ההחלקה: בלימה, הזנב בורח, ונעצר לרוחב
   function skidTick(dt) {
@@ -433,7 +518,11 @@ const chaseStage = (k) => {
     if (sk.u >= 1) { O.park(st.vid); k.after(1.1, () => { k.cam(null); k.cinema(false); k.lock(false); phase(k, 'arrive'); }); }
   }
   return {
-    enter() { night(k); },
+    enter() {
+      night(k);
+      if (k.M.retryPose) st.noSay = true; // "נסה שוב" — בלי לשמוע שוב את שוקי
+      if (st.path && st.drv) rejoin();
+    },
     tick(dt) {
       const p = k.pos();
       if (!set && st.path) setup(); else if (todo.length) todo.shift()();
@@ -441,19 +530,20 @@ const chaseStage = (k) => {
       if (sk) { skidTick(dt); return st.phase === 'arrive' && dist(p, O.B) < 46 ? 'done' : 'hold'; }
       const v = k.vehicle(st.vid);
       if (!v || !st.go) return undefined;
-      // הוא לא נעצר לפני המחסום: מגע בדרך רק מתסכל אותו
-      st.close = Math.min(st.close || 0, 1);
+      // הנהיגה של גדעון כולה כאן (ה-handler הרגיל עוצר אחרי מגע ונכשל על מרחק גם באי)
+      if ((ckT -= dt) <= 0) { ckT = 1.5; mark(p); }
+      rescue(p, dt);
       if (st.hits) { st.hits = 0; if (k.t - hitT > 12) { hitT = k.t; k.note('נגעת בו, והוא ממשיך. תישאר צמוד!', { kind: 'info' }); } }
       const pr = prog();
       if (!opened && dist(v, GATE) < 105) { opened = true; for (const c of cars) if (c.vid) slideCar(k, c.vid, c.to, 2.2); if (k.s.lane) k.say(k.s.lane.lines, 'radio'); }
       if (!noted && opened && dist(p, GATE) < 90) { noted = true; k.note('הניידות פתחו נתיב — ישר ביניהן!', { kind: 'info' }); }
       if (!saidMid && pr > 0.52 && k.s.onFar && !k.busy()) { saidMid = true; st.saidFar = true; k.say(k.s.onFar.lines, 'call'); }
       if (!O && pr > 0.6) { O = blockade(k); O.later.push(() => O.people()); }
-      if (O && dist(v, O.stop) < 40 && v.z > O.stop.z) skid(v);
-      return undefined;
+      if (O && dist(v, O.stop) < 40 && v.z > O.stop.z) { stall = null; skid(v); return 'hold'; }
+      return flee(v, p, dt) || 'hold';
     },
     target() { return st.phase === 'skid' ? null : st.phase === 'arrive' ? { x: O.yosefAt.x, z: O.yosefAt.z + 8, radius: 28, label: 'המחסום' } : undefined; },
-    objective(base) { return st.phase === 'skid' ? 'המחסום של אלון!' : st.phase === 'arrive' ? 'עצור ליד המחסום' : O ? base.replace(/^[^·]*/, 'אלון חוסם את כביש המפרץ — אל תאבד אותו ') : undefined; },
+    objective(base) { return st.phase === 'skid' ? 'המחסום של אלון!' : st.phase === 'arrive' ? 'עצור ליד המחסום' : stall ? base.replace(/^[^·]*/, 'גדעון החליק והסתבך — סגור עליו! ') : O ? base.replace(/^[^·]*/, 'אלון חוסם את כביש המפרץ — אל תאבד אותו ') : undefined; },
   };
 };
 
@@ -465,7 +555,7 @@ const block = (k) => {
   const hand = (who, out) => {
     const g = who === 'yosef' ? k.pos() : N && N.get(who); if (!g) return null;
     // דמות מחזיקה בשתי ידיים לפני החזה ('brace'); יוסף — ביד ימין ('carrySmall')
-    const h = g.heading, Y = who === 'yosef', f = Y ? 0.36 : 0.44, r = Y ? 0.2 : 0, y = Number.isFinite(g.y) ? g.y : O.y;
+    const h = g.heading, Y = who === 'yosef', f = Y ? 0.36 : 0.44, r = Y ? 0.2 : 0, y = k.ground(g.x, g.z);
     out.set(g.x + Math.sin(h) * f + Math.cos(h) * r, y + (Y ? 1.08 : 1.25), g.z - Math.cos(h) * f + Math.sin(h) * r); out.h = h;
     return out;
   };
@@ -642,7 +732,7 @@ const home = (k) => {
   };
 };
 const joinStage = (k) => {
-  let S, C, j = -1, inT = -1, revT = -1, hop = false;
+  let S, C, j = -1, inT = -1, inR = -1, revT = -1, hop = false;
   const by = (...ids) => pick(k.s, ...ids);
   const near = () => dist(k.pos(), S.yosefAt) <= 1.5;
   // החצי הראשון, ואז החצי השני — שתי תנועות
@@ -650,10 +740,12 @@ const joinStage = (k) => {
     phase(k, second ? 'join' : 'first'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
     if (!second) {
       S.sheet.left.visible = true; inT = 0;
-      k.after(1.5, () => { k.pose(null); k.lock(false); k.cam(null); k.cinema(false); phase(k, 'second', FOOT); });
+      // המצלמה נשארת מעל השולחן: רואים את החצי הראשון ואת המקום של השני
+      k.after(1.1, () => { S.sheet.right.visible = true; inR = 0; });
+      k.after(2.0, () => { k.pose(null); k.cinema(false); phase(k, 'second', FOOT); });
       return;
     }
-    act(k, 'inspect', 'map_join'); S.sheet.right.visible = true; j = 0;
+    act(k, 'inspect', 'map_join'); j = 0;
     k.after(2.3, () => { k.pose('look'); read(); });
   }
   function read() {
@@ -666,7 +758,7 @@ const joinStage = (k) => {
         if (id === 'm25.05') yoni(true);
         if (id === 'm25.06') yoni(false);
       },
-      then: () => { S.speak(true); S.sheet.reveal(6); k.pose(null); k.lock(false); k.cam(null); k.cinema(false); phase(k, 'phone', FOOT); },
+      then: () => { S.speak(true); S.sheet.reveal(6); k.pose(null); k.lock(true); k.cam({ ...C.phone, ...HOLD }); k.cinema(false); phase(k, 'phone', FOOT); },
     });
   }
   // יוני: העיניים יורדות אל השולחן (אין זהב), ואז הוא מבין, מביט בשבתאי ושם יד על הלב
@@ -705,7 +797,8 @@ const joinStage = (k) => {
     exit() { k.st.req = null; if (hop) k.N.follow('shuki', null); if (S) S.speak(false); },
     tick(dt) {
       if (inT >= 0 && inT < 1) { inT = Math.min(1, inT + dt / 0.8); S.sheet.join(0); S.sheet.left.position.z += (1 - ease(inT)) * 0.28; }
-      if (j >= 0 && j < 1) { j = Math.min(1, j + dt / 1.5); S.sheet.join(j); S.sheet.right.position.z += (1 - ease(Math.min(1, j * 1.6))) * 0.26; if (j >= 1) k.sound('pickup'); }
+      if (inR >= 0 && inR < 1) { inR = Math.min(1, inR + dt / 0.7); S.sheet.join(0); S.sheet.right.position.z += (1 - ease(inR)) * 0.28; }
+      if (j >= 0 && j < 1) { j = Math.min(1, j + dt / 1.5); S.sheet.join(j); if (j >= 1) k.sound('pickup'); }
       if (revT >= 0) { revT += dt; S.sheet.reveal(revT / 1.75); }
       return k.st.fin ? 'done' : 'hold';
     },
@@ -747,7 +840,7 @@ function archiveRoom(k) {
     const E = kk.E, W = E.api('world'), poi = W.poi('archive'), bd = W.data().buildings.find((b) => b.poi === 'archive');
     // נקודת הדלת: הקרובה ביותר בחזית אל נקודת הארכיון; h — החוצה
     const best = nearestOnPoly(bd.poly, poi);
-    const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.09; // מעל הריצוף של הרחוב, שנמשך מתחת לבניין
+    const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.02;
     const root = sceneGroup(E, 'm25-archive'); root.position.set(D.x, F, D.z); root.rotation.y = -D.h; // מקומי: ‎-Z החוצה, ‎+Z פנימה
     const X = 4.5, Z0 = 0.25, Z1 = 6.8, H = 3.3, own = [], later = [() => { paperBase(); }], TZ = 3.6, top = 0.84, WX = -2.55, WW = 1.7, W0 = 1.0, W1 = 2.55;
     const b = baker([{ x: 0.1, y: 1.75, z: 3.6, k: 1.35 }, { x: -3.2, y: 2.2, z: 5.6, k: 0.6 }, { x: 3.3, y: 2.3, z: 5.4, k: 0.5 }], 0.12), box = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 14), ball = new THREE.SphereGeometry(1, 10, 8), rn = rand(63);
@@ -837,7 +930,7 @@ function archiveRoom(k) {
     run(-17.5, 0.6, -X - 0.6, 0.6, 0.6); run(X + 0.6, 0.6, 17.5, 0.6, 0.6);
     const loc = (x, z) => { const dx = x - D.x, dz = z - D.z; return { x: dx * Math.cos(D.h) + dz * Math.sin(D.h), z: dz * Math.cos(D.h) - dx * Math.sin(D.h) }; };
     const uncarve = carve(E, { x: D.x, z: D.z, r: 19, boxes, skip: (q) => q.id === bd.id, floor: (x, z) => { const q = loc(x, z); return q.z > -0.7 && q.z < Z1 + 0.6 && Math.abs(q.x) < X + 0.6 ? F : null; } });
-    const inside = () => { const p = E.pos(), q = loc(p.x, p.z); return q.z > 0.5 && q.z < Z1 && Math.abs(q.x) < X; };
+    const inside = () => { const p = E.pos(), q = loc(p.x, p.z); return q.z < Z1 && Math.abs(q.x) < X && (q.z > 0.5 || (q.z > -0.35 && Math.abs(q.x) < 1)); }; // כולל הסף
     return {
       D, F, later, at: D, far: 14, look: (x, z, onBook) => look(x, z, onBook), stampA, stampB, top, TZ, inside,
       P: (x, y, z) => { const a = wd(x, z); return { x: a.x, y: F + y, z: a.z }; },
@@ -886,7 +979,7 @@ const archive = (k) => {
       if (k.st.phase !== 'walk') return null;
       if (A.inside()) return near() ? null : { ...A.stand, radius: 1.2, label: 'שולחן העיון' };
       const p = k.pos();
-      return dist(p, A.outside) > 1.1 && dist(p, A.door) > 2.4 ? { ...A.outside, radius: 1.1, label: 'דלת הארכיון' } : { ...A.door, radius: 0.9, label: 'פנימה' };
+      return dist(p, A.outside) > 1.6 ? { ...A.outside, radius: 1.3, label: 'דלת הארכיון' } : { ...A.door, radius: 0.8, label: 'פנימה' };
     },
     objective() { return k.st.phase !== 'walk' ? 'אותו סדק בכנף' : !A.inside() ? 'היכנס לארכיון — הדלת פתוחה' : near() ? 'F — השווה את החותמות' : 'גש אל שולחן העיון'; },
   };
