@@ -53,7 +53,7 @@ await page.evaluate(({ TH }) => {
   const mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
   let acc = 0;
   const S = window.__CD = {
-    frames: [], heavy: [], TH, gpuMs: 0,
+    frames: [], heavy: [], sys: {}, TH, gpuMs: 0,
     last: { pg: info.programs.length, g: info.memory.geometries, tx: info.memory.textures, h: mem() },
     // פריים אחד: 1 או 2 צעדים (45 fps), ומדידה
     frame(label, k) {
@@ -67,6 +67,8 @@ await page.evaluate(({ TH }) => {
       const tm = T.takeTiming();
       let u = 0, fr = 0, rf = 0;
       for (const s in tm) { u += tm[s].u; if (s === 'render') rf = tm[s].f; else fr += tm[s].f; }
+      // מ"ש לכל מערכת (update+frame), מצטבר
+      for (const s in tm) S.sys[s] = (S.sys[s] || 0) + tm[s].u + tm[s].f;
       const L = S.last;
       const pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
       const gc = h < L.h - 256 * 1024 ? Math.round((L.h - h) / 1048576 * 10) / 10 : 0;
@@ -290,7 +292,7 @@ const cdpH = await page.context().newCDPSession(page);
 await cdpH.send('HeapProfiler.collectGarbage'); await cdpH.send('HeapProfiler.collectGarbage');
 const heapMB = Math.round((await cdpH.send('Runtime.getHeapUsage')).usedSize / 1048576);
 console.log(`זיכרון JS בסוף ${heapMB} מ"ב${GCT ? ` · איסופים גדולים ${gcMajor} (${gcMajorMs} מ"ש, מרבי ${gcMax})` : ''}`);
-const out = await page.evaluate(() => { const S = window.__CD; return { frames: S.frames, heavy: S.heavy, idle: S.T.idle(), programs: S.A('render').renderer().info.programs.length }; });
+const out = await page.evaluate(() => { const S = window.__CD; return { sys: S.sys, frames: S.frames, heavy: S.heavy, idle: S.T.idle(), programs: S.A('render').renderer().info.programs.length }; });
 await browser.close(); await server.close();
 
 const r1 = (x) => Math.round(x * 100) / 100;
@@ -314,4 +316,4 @@ for (const t of [...out.heavy].sort((a, b) => b.cpu - a.cpu).slice(0, 30)) {
 }
 if (errs.length) console.log('שגיאות בעמוד:', errs.slice(0, 5).join(' | '));
 if (table['סה"כ']) console.log(`סיכום: ממוצע ${table['סה"כ'].mean} · p50 ${table['סה"כ'].p50} · p99 ${table['סה"כ'].p99} · מעל 50: ${table['סה"כ'].o50} · מרבי ${table['סה"כ'].max}`);
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ Q, loadSec, segRes, table, heavy: out.heavy, idle }, null, 1));
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ Q, sys: Object.fromEntries(Object.entries(out.sys).map(([k, v]) => [k, +(v / Math.max(1, out.frames.length)).toFixed(4)])), loadSec, segRes, table, heavy: out.heavy, idle }, null, 1));
