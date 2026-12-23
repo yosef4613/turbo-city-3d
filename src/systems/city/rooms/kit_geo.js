@@ -23,7 +23,7 @@ export class RoomGeo {
     this.no[i * 4] = Math.round((nx * c - nz * s) * 127); this.no[i * 4 + 1] = Math.round(ny * 127); this.no[i * 4 + 2] = Math.round((nx * s + nz * c) * 127);
     this.uv[i * 2] = u / m.tile; this.uv[i * 2 + 1] = w / m.tile;
     this.mt[i * 4] = m.layer; this.mt[i * 4 + 1] = m.gloss; this.mt[i * 4 + 2] = m.glow; this.mt[i * 4 + 3] = m.kind;
-    this.ti[i * 4] = m.r * tint; this.ti[i * 4 + 1] = m.g * tint; this.ti[i * 4 + 2] = m.b * tint; this.ti[i * 4 + 3] = Math.round(ao * 255);
+    this.ti[i * 4] = Math.min(255, m.r * tint); this.ti[i * 4 + 1] = Math.min(255, m.g * tint); this.ti[i * 4 + 2] = Math.min(255, m.b * tint); this.ti[i * 4 + 3] = Math.round(ao * 255);
     return i;
   }
   tri(a, b, c) { this.cur.push(a, b, c); }
