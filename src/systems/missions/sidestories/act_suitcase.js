@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { registerProps, canvasTex, text, plane } from '../actions/props.js';
 import { mat, box, cyl, sphere } from '../jobs/fx.js';
 import { giveHand } from '../actions/kit.js';
+import { REAL as K } from '../actions/real.js';
 import { ONE } from '../../audio/lib/sfxlib.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => t * t * (3 - 2 * t);
@@ -33,8 +34,8 @@ const play = (from, to, step) => (c, o, t, p) => {
   for (const [L, a] of [[TUNE, 1], [BASS, 0.55]]) for (const [b, n] of L) if (b >= from && b < to) comb(c, o, t + (b - from) * step * (1 + 0.012 * Math.sin(b * 7)), n, v * a);
   return t + (to - from) * step + 3;
 };
-ONE.ss_tune = play(0, 32, 0.27); // כל המנגינה
-ONE.ss_tune_bit = play(0, 8, 0.31); // כמה תווים: מה שהמזוודה מנגנת כשמזיזים אותה
+// ss_tune — כל המנגינה · ss_tune_bit — כמה תווים: מה שהמזוודה מנגנת כשמזיזים אותה. נרשם ב-init (בטעינה עצמה ONE עוד לא מוכן: קובצי הבנייה מייבאים זה את זה)
+const registerTune = () => { ONE.ss_tune = play(0, 32, 0.27); ONE.ss_tune_bit = play(0, 8, 0.31); };
 
 // ---------- חלקים ----------
 const GREEN = '#2f7a4d', LEATHER = '#6b4226', BRASS = () => mat('#d0a94e', { m: 0.55, r: 0.35 }), DARK = () => mat('#2a2d31', { r: 0.6, m: 0.3 }), WOOD = () => mat('#a9784a', { r: 0.75, m: 0 });
@@ -236,9 +237,13 @@ export const HOOKS = {
     enter(M, s, st, E) { E.setFlag('ss_suitcase.opened', true); if (st.prop) st.prop.group.traverse((x) => { x.userData.tcShadowSet = true; }); },
     exit(M, s, st, E) { if (st.took) { E.play('ss_tune_bit'); giveHand(E, CASE); } },
   },
-  // פוגל עמד כאן כסימן של הסיפור; כשהסימן נגמר והנסיעה מתחילה — הוא נשאר על המדרכה עד שעולה לרכב
-  'ss_suitcase.d7': {
-    tick(M, s, st) { const R = st.rd; if (!R || R.phase !== 'wait') return undefined; for (const q of R.ids) if (!R.N.get(q.id)) R.N.spawn(q.id, { x: s.pickup.x, z: s.pickup.z, heading: 0, look: R.N.lookOf(q.ch) }); return undefined; },
+  // השיחה עם פוגל מהאולם: הטלפון ליד האוזן כל זמן השורות שלה
+  'ss_suitcase.s4': {
+    tick(M, s, st, E) {
+      const a = st.busy != null ? s.acts[st.busy] : null, on = !!(st.speaking && a && a.phone);
+      if (on !== !!st.phoning) { st.phoning = on; K.setPose(E, on ? 'phone' : null, { prop: null }); }
+      return undefined;
+    },
   },
 };
 
@@ -246,7 +251,7 @@ export const HOOKS = {
 let ctx = null, sub = null, tuneT = 0;
 const DESK = { x: 4.0, z: -2.65, hw: 0.36, hd: 0.9, top: 0.8 }, BENCH = { x: -6.55, z: -18.75, hw: 0.36, hd: 1.18, top: 0.8 }, SHELF = { x: -4.1, z: -15.85, hw: 0.88, hd: 0.22, top: 1.1 };
 export const WORLD = {
-  init(c) { ctx = c; },
+  init(c) { ctx = c; registerTune(); },
   tick(dt) {
     if (!ctx) return;
     const C = ctx.api('city'), RM = C && C.rooms ? C.rooms() : null, M = ctx.api('missions');
