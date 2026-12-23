@@ -117,8 +117,8 @@ const SCN = {
   home: { tod: 12, run: () => {
     const T = window.__TC3D, H = T.api('home'), ph = (n) => { window.__cmp.phase = n; };
     T.step(5);
-    ph('door'); const d = H.info().door; T.api('player').teleport(d.x, d.z, d.heading); T.step(30);
-    ph('enter'); T.input.tap('action'); T.step(30);
+    ph('door'); const d = H.info().door; T.api('player').teleport(d.x, d.z + 0.6, d.heading); T.step(30);
+    ph('enter'); T.input.hold('up'); for (let i = 0; i < 180 && !H.inside(); i++) T.step(1); T.input.release('up'); T.step(30); // בהליכה דרך הדלת
     ph('walk'); T.input.hold('up'); T.step(90); T.input.release('up');
     ph('basement'); H.walkTo(-7.3, 0.89, -Math.PI / 2, 'basement'); T.step(30);
     ph('night'); T.setTime(22); T.step(30);

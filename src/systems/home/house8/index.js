@@ -311,6 +311,8 @@ export function createHouse8(env) {
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
+    // הארון, קיר הנעליים והשידה: מחליפים בגדים באמת (player/wardrobe.js) — כולל מה שנקנה בחנויות; אחרי ההחלפה רואים את יוסף מלפנים
+    if (a.act === 'wear' && call('player', 'openWardrobe', (x, done) => Promise.resolve(done).then(() => { if (view && view.mirror) view.mirror(3.6); }))) { ctx.emit('home:action', { act: a.act, k: a.k }); return; }
     const mins = { cook: 30, eat: 20, gym: 30 }[a.act];
     if (mins) { const t = call('core', 'time') || ctx.clock; if (t && Number.isFinite(t.tod)) { let to = t.tod + mins / 60, d = t.day; if (to >= 24) { to -= 24; if (Number.isFinite(d)) d += 1; } if (Number.isFinite(d)) call('core', 'setTime', to, d); else call('core', 'setTime', to); } }
     say(ACT_SAY[a.act] || a.label, 'home', 2400);

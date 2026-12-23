@@ -124,9 +124,7 @@ function buildOutside(g, Y) {
   m.cyl(0, tp - 0.3, 0, 0.34, 0.34, 0.25, 8, C.gold, { kind: K.FINE, pat: 1, light: 0.5, cap: true });
   m.cyl(0, tp, 0, 0.06, 0.04, 2.6, 6, C.gold, { kind: K.FINE, pat: 1, light: 0.4 });
   for (const [h0, r0, h1, r1] of [[0.2, 0.05, 0.45, 0.3], [0.45, 0.3, 0.7, 0.3], [0.7, 0.3, 0.95, 0.05]]) m.cyl(0, tp + h0, 0, r0, r1, h1 - h0, 8, C.gold, { kind: K.FINE, pat: 1, light: 0.5 });
-  m.box(-0.9, tp + 1.9, -0.03, 0.9, tp + 2.0, 0.03, C.gold, { kind: K.FINE, pat: 1, light: 0.4, skip: '+y' });
-  m.quad([0.9, tp + 1.7, 0], [1.4, tp + 1.95, 0], [1.4, tp + 1.95, 0], [0.9, tp + 2.2, 0], C.gold, { kind: K.FINE, pat: 1, light: 0.4, out: [0, 0, 1] });
-  m.quad([0.9, tp + 1.7, 0], [1.4, tp + 1.95, 0], [1.4, tp + 1.95, 0], [0.9, tp + 2.2, 0], C.gold, { kind: K.FINE, pat: 1, light: 0.4, out: [0, 0, -1] });
+  m.cyl(0, tp + 2.5, 0, 0.13, 0.13, 0.26, 8, C.gold, { kind: K.FINE, pat: 1, light: 0.5, cap: true }); // קצה עגול (בלי מוט רוחבי)
   // שני פנסי קיר ליד הדלת
   for (const b of [-1.75, 1.75]) { m.box(B0 - 0.1, y(2.3), b - 0.06, B0 + 0.28, y(2.38), b + 0.06, C.iron, { kind: K.FINE }); m.box(B0 + 0.1, y(1.95), b - 0.12, B0 + 0.34, y(2.3), b + 0.12, C.glow, { kind: K.LAMP }); }
 }

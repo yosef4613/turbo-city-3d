@@ -44,13 +44,16 @@ function lookOf(role, v) {
     outfit: d.outfit, accessories: [...d.accessories, ...(d.accessories.includes('police_cap') ? [] : ['kippah'])], anim: { posture: age > 60 ? 0.35 : 0.05, energy: kid ? 0.9 : 0.3 + r() * 0.4, gesture: kid ? 'lively' : pick(r, ['calm', 'calm', 'storyteller']) },
   };
 }
-async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
+async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, faceRig: b.faceRig, makeHumanMaterial: b.makeHumanMaterial }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
 const keyOf = (d) => (d.look ? 'look:' + (d.look.id || d.id) : d.char ? 'look:' + d.char : (d.role || 'visitor') + ':' + (d.v ?? 0));
+// חומר הדמויות (player/human_mat.js) לכל מראה: מפת הפנים שלו, אור מילוי קבוע של פנים, וההסתרה מול המצלמה
+const FILL_IN = { value: 0.1 };
+function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_IN); if (face) m.map = face; m.fog = false; return occludable(m, true); }
 // הדמות המקורית של מראה (נבנית פעם אחת)
 async function source(ctx, d) {
   if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
   const L = await lib(), key = keyOf(d); let src = CACHE.get(key);
-  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; if (!src.single) for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
+  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; const mat = src.single ? humanMat(L, src.material.map) : MAT; for (const m of src.lods) { m.geometry.clearGroups(); m.material = mat; m.frustumCulled = false; } CACHE.set(key, src); }
   return src;
 }
 /** בונה מראש את המראות של הדמויות (ברקע, כשמתקרבים למבנה) */
@@ -59,10 +62,11 @@ export async function warmLooks(ctx, defs, pause) { for (const d of defs) { awai
 function instance(src) {
   const root = SkelUtils.clone(src.root), bones = {}, lods = []; let skeleton = null;
   root.traverse((o) => { if (o.isBone) bones[o.name] = o; else if (o.isSkinnedMesh) { lods.push(o); o.castShadow = o.receiveShadow = false; o.userData.shadow = false; } });
-  if (bones.shade) bones.shade.scale.setScalar(0.0001); // הצל כאן — blobs, ולא הנקודות שבגוף הדמות
   skeleton = lods[0].skeleton; for (const l of lods) l.skeleton = skeleton;
+  const base = { root, bones, skeleton, lods, height: src.height, scale: src.scale, build: src.build, points: src.points, props: {}, setLod(i) { i = Math.min(i, lods.length - 1); lods.forEach((l, n) => { l.visible = n === i; }); } };
+  if (src.single) { const rig = LIB.faceRig(bones); rig.setShade(0); return Object.assign(base, rig, { setShade() {} }); } // הצל מתחת לרגליים: blobs של הערכה
   const X = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), rest = bones.jaw.quaternion.clone(), cl = (v) => Math.max(0, Math.min(1, v));
-  return { root, bones, skeleton, lods, height: src.height, scale: src.scale, build: src.build, points: src.points, props: {}, setLod(i) { i = Math.min(i, lods.length - 1); lods.forEach((l, n) => { l.visible = n === i; }); }, setMouth(v) { bones.jaw.quaternion.copy(rest).multiply(q.setFromAxisAngle(X, 0.13 * cl(v))); }, setBlink(v) { const a = -1.05 * cl(v); bones.lidL.rotation.set(a, 0, 0); bones.lidR.rotation.set(a, 0, 0); } };
+  return Object.assign(base, { setMouth(v) { bones.jaw.quaternion.copy(rest).multiply(q.setFromAxisAngle(X, 0.13 * cl(v))); }, setBlink(v) { const a = -1.05 * cl(v); bones.lidL.rotation.set(a, 0, 0); bones.lidR.rotation.set(a, 0, 0); } });
 }
 const wrap = (a) => { a %= 6.28318530718; return a > Math.PI ? a - 6.28318530718 : a < -Math.PI ? a + 6.28318530718 : a; };
 
