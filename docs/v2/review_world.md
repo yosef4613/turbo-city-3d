@@ -45,6 +45,7 @@
 **נתקע / אובד**
 - הרכב אחרי רענון היה תמיד מיניוואן, וסירה הפכה למיניוואן במים.
 - טעינה מתוך הבית, מרדף, מעצר או תצוגת שדרוג השאירה את המצב הישן. שמירה פגומה נעלמה בלי הודעה; עכשיו יש גיבוי והודעה.
+- רכב תנועה שהשחקן עמד מולו באלכסון בפינה צפר ועמד לנצח (נוצר בשינוי שלי בתנועה, **וקיים ב-9ee4c356**); עכשיו נצמד ימינה ועובר.
 - כיכרות נסתמו לנצח. סירה נתקעה על החוף. שפשוף במעקה גשר עצר את הרכב.
 - שלב "הוצא מהמוסך" לא עשה כלום כשישבו ברכב אחר.
 
@@ -70,7 +71,7 @@
 | c419fe8b | player 25 · unstuck 35 · traffic 17 · vehicles 64 · walkable 18 · missions 145 |
 | 52ed852d | smoke 24 · missions 145 · police 30 · fair 29 · vehicles 64 · train_side 4 · check_build |
 | 9ee4c356 | smoke 24 |
-| הקומיט האחרון למיזוג | poles 6 · collide 40 · ram 5 · smoke, missions, citydrive, traffic — רצים (מתעדכן) |
+| 5dfc13a3 (למיזוג) | smoke 24 · traffic 17 · behave 11 · faceoff 9 · citydrive 7 · poles 6 · collide 40 · ram 5. ‏missions 145 — על הקומיט שלפני תיקון הפינה |
 
 לא הורצו שוב אחרי המיזוגים האחרונים: ui/help, hud, reopen, warp, opening, garage/growth, home/door, home/enter, home/home, bikes, slopes, rail, pedestrians, cablecar. כולם עברו בענפי הסוכנים או על קומיט קודם.
 
