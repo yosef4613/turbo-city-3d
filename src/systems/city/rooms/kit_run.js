@@ -51,7 +51,9 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     // חפצים ניידים
     for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); await pause(); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
   }
-  return { B, plan, U, signs, root, ST, glassMat, leafGeo, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
+  // התנגשויות, ניווט וראות — גם הם מראש
+  await pause(); const walker = createWalker(plan, ST.map((q) => q.b.col)), nav = createNav(plan, walker), sight = createSight(plan); await pause(); await nav.prepare(pause); mark('nav');
+  return { B, plan, U, signs, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
 
 /** ctx, W — מה ש-prepareBuilding החזיר, pl — רשומת המקום (index.js), origin {x,y,z}, to — {room|at, yaw, storey}, mem — זיכרון המבנה (נשמר), onExit(doorId) */
@@ -65,7 +67,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   // המבנה נשמר בין כניסות: מחזירים דלתות וחפצים למצב ההתחלה
   for (const Q of ST) { for (const l of [...Q.S.leaves, ...Q.S.glassLeaves]) { l.open = 0; l.t = 0; l.D.held = false; } for (const q of Q.props) { const { me, p } = q; Q.inner.add(me); me.position.set(p.x, p.y, p.z); me.rotation.set(0, -p.yaw, 0); me.scale.set(1, 1, 1); me.visible = true; me.hidden = false; me.always = false; q.hidden = false; q.always = false; } }
   U.uAlarm.value = 0; U.uPow.value = 1;
-  const walker = createWalker(plan, ST.map((q) => q.b.col)), st = walker.st, nav = createNav(plan, walker), sight = createSight(plan);
+  const { walker, nav, sight } = W, st = walker.st; walker.fresh(); nav.fresh();
   // האורות של הדמויות (אותו הרכב כמו בטרמינל ובקניון — אותן תוכניות שיידר לשחקן)
   const hemi = new THREE.HemisphereLight(0xfff6e8, 0x8d8678, 1.5), sun = new THREE.DirectionalLight(0xfff1dc, 1.0); sun.position.set(-20, 60, 30); sun.target.position.set(0, 0, 0); root.add(hemi, sun, sun.target);
   const people = createPeople({ ctx, plan, groups: ST.map((q) => q.inner), layer: ROOMS_LAYER, nav, walker, quality, extraMeshes });
@@ -275,7 +277,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   if (cam) { cam.near = 0.06; cam.updateProjectionMatrix(); } call('render', 'setInterior', ROOMS_LAYER);
   mark('ready'); void readyAt; progress(1);
   for (const a of [].concat(B.ambience === undefined ? { id: 'crowd', volume: 0.05 } : B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }
-  const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !ctx.test ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
+  const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !(ctx.sync ?? ctx.test) ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
 
   return {
     R, step, frame, close, plan, nearest, act, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),

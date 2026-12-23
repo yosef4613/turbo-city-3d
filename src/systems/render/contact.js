@@ -16,7 +16,7 @@ const SKIRT = 0.55;        // כמה הצל יוצא מגבולות הרכב (מ
 const REFRESH = 10;
 const PULL = 0.014;
 // הכביש המצויר גבוה ב-ROAD_LIFT (0.1 מ') מהגובה של הפיזיקה (city/roads.js; נמדד 0.10–0.12 בשש נקודות) — הצל על המצויר.
-// יוסף וה-npc עומדים על הגובה של הפיזיקה (LIFT); הולכי הרגל (peds) כבר על המצויר (LIFT_PED)
+// האנשים (יוסף, npc, peds) כבר עומדים על הגובה המצויר (LIFT_PED; player/surface.js). userData.contact = {k, y} — עוצמה וגובה הקרקע
 const LIFT = 0.13, LIFT_PED = 0.03;
 const PERSON = 0.6;        // רדיוס הכתם של אדם (מ')
 
@@ -199,12 +199,16 @@ export function createContact({ ctx, scene }) {
     }
     return false;
   }
-  function putPerson(x, y, z, sc, cp, lift) {
+  function putPerson(x, y, z, sc, cp, lift, kk = 1) {
     if (n >= MAX) return;
     const k = fade(Math.hypot(x - cp.x, y - cp.y, z - cp.z));
     if (k <= 0) return;
     O.set(x, y, z); X.set(1, 0, 0); Z.set(0, 0, 1);
-    put(PERSON * sc, PERSON * sc, k, 1, lift);
+    put(PERSON * sc, PERSON * sc, k * kk, 1, lift);
+  }
+  function putRoot(g, cp) {
+    const c = g.userData.contact, p = g.position;
+    if (c ? c.k > 0.02 : !inCar(p.x, p.y, p.z)) putPerson(p.x, c ? c.y : p.y, p.z, 1, cp, c ? LIFT_PED : LIFT, c ? c.k : 1);
   }
   function putPeds(m, cp) {
     if (!m || !m.visible || !m.count) return;
@@ -225,9 +229,9 @@ export function createContact({ ctx, scene }) {
       n = 0;
       const V = api('vehicles');
       if (V) for (let i = 0; i < nCars; i++) putCar(V, cars[i], cp, dt);
-      if (yosef && yosef.visible && yosef.parent && yosef.parent.visible && !inCar(yosef.position.x, yosef.position.y, yosef.position.z)) putPerson(yosef.position.x, yosef.position.y, yosef.position.z, 1, cp, LIFT);
+      if (yosef && yosef.visible && yosef.parent && yosef.parent.visible) putRoot(yosef, cp);
       if (npcRoot && npcRoot.visible) for (const g of npcRoot.children) {
-        if (g.visible && g.isGroup && n < MAX && g.position.distanceToSquared(cp) < FAR * FAR && !inCar(g.position.x, g.position.y, g.position.z)) putPerson(g.position.x, g.position.y, g.position.z, 1, cp, LIFT);
+        if (g.visible && g.isGroup && n < MAX && g.position.distanceToSquared(cp) < FAR * FAR) putRoot(g, cp);
       }
       putPeds(pedNear, cp); putPeds(pedFar, cp);
       uniforms.uK.value = k; uniforms.uFog.value = fog;

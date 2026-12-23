@@ -542,8 +542,7 @@ if (needBrowser) {
               if (g.talking) talking = true;
               if (g.talking) { const pn = P.position(); dist = Math.max(dist, Math.hypot(pn.x - g.x, pn.z - g.z)); } // מיוסף עכשיו — הוא ניגש אליה
               // פונה למי שמדברים איתו: יוסף, או דמות אחרת בסצנה (m07: מנשה ושמואל)
-              // מי שיושב (מנשה בכיסא הגלגלים) מפנה רק את הראש — הגוף נשאר עם הכיסא
-              if (g.talking && g.state !== 'sit') faces = [P.position(), ...N.list().filter((id) => id !== c.char).map((id) => N.get(id)).filter((q) => q && Math.hypot(q.x - g.x, q.z - g.z) < 6)].some((p) => { const d = Math.atan2(p.x - g.x, -(p.z - g.z)) - g.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.8; });
+              if (g.talking) faces = g.state === 'sit' /* יושב בכיסא: רק הראש פונה */ || [P.position(), ...N.list().filter((id) => id !== c.char).map((id) => N.get(id)).filter((q) => q && Math.hypot(q.x - g.x, q.z - g.z) < 6)].some((p) => { const d = Math.atan2(p.x - g.x, -(p.z - g.z)) - g.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.8; });
             }
             const a = M.active();
             if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); T.step(3); } // ניגשים אל הדמות
