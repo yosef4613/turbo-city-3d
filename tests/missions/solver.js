@@ -48,6 +48,7 @@ window.__solveMission = function solveMission(id, opts) {
     // untilPhase (בדיקות): עוצרים כשהשלב הפנימי מגיע לשלב מסוים (למשל 'drop' — הכול הועמס ויוצאים לדרך)
     if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; return out; }
     if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; return out; }
+    if (opts.onlyStep && a.stepId !== opts.onlyStep) { out.why = 'השלב נגמר'; return out; } // guard.mjs: לא ממשיכים לשלב הבא
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
     if (key !== last) {
       out.steps.push(key);
@@ -83,6 +84,8 @@ window.__solveMission = function solveMission(id, opts) {
       T.step(2);
       continue;
     }
+    // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
+    if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
     // הפעולות של הפרקים (רדיו, צופר, החזקה): כמו שחקן
     if (/^R — /.test(a.objective)) { T.step(10); T.input.tap('radio'); T.step(10); continue; }
     if (/^H — /.test(a.objective)) { T.input.hold('horn'); T.step(4); T.input.release('horn'); T.step(4); continue; }
@@ -110,9 +113,15 @@ window.__solveMission = function solveMission(id, opts) {
           const h = v ? v.heading : 0;
           P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
           T.step(10);
+          // המטרה מתקדמת (m24: היא נעצרת רק במחסום) — זו לא "תקיעה"
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1) same = 0;
+          lastTg = { x: tg.x, z: tg.z };
         } else { tp(tg); T.step(4); }
         break;
       }
+      case 'tail':
+        if (a.phase === 'park') { if (tg) tp(tg); T.step(30); break; } // המשאית הגיעה: חונים
+        // falls through
       case 'follow': {
         if (!tg) { T.step(10); break; }
         const vid = V.nearest(tg.x, tg.z, 6);
@@ -186,12 +195,17 @@ window.__solveMission = function solveMission(id, opts) {
         if (/^[EF] — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
         break;
+      case 'scene':
+        // במה: הולכים/נוסעים למטרה; "F — החזק" — בלי מקש פיזי ההחזקה מתקדמת לבד; צילומים ושיחות — רק ממתינים (לא "תקיעה")
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(20); } else if (tg) { tp(tg); T.step(8); } else { M.trigger('interact'); T.step(20); same = Math.max(0, same - 0.6); }
+        break;
       default:
         if (/^F — /.test(a.objective) && same > 1) { M.trigger('interact'); T.step(12); break; }
         if (tg) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
           if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }
           else tp(tg);
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1.5) { same = 0; lastTg = { x: tg.x, z: tg.z }; } else if (!lastTg) lastTg = { x: tg.x, z: tg.z }; // היעד הולך (דמות שמובילה) — זו לא תקיעה
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
           if (/^[EF] — /.test(a.objective)) M.trigger('interact');

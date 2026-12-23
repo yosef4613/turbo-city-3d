@@ -294,6 +294,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
+          if (S[i].gap) continue; // (r4-bridges) הכנפיים הנפתחות — סיפון נע (bigbridges/tower)
           const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
@@ -345,9 +346,11 @@ export default function create() {
   function gridCells(minX, maxX, minZ, maxZ, fn) {
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) fn(i * 1000 + j);
   }
+  let solidN = 0;
+  const gPut = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
+  const gDrop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
   function rockslideEnv(env) {
-    const put = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
-    const drop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
+    const put = gPut, drop = gDrop;
     const segBox = (g) => [Math.min(g.ax, g.bx) - g.w - 2, Math.max(g.ax, g.bx) + g.w + 2, Math.min(g.az, g.bz) - g.w - 2, Math.max(g.az, g.bz) + g.w + 2];
     return {
       root,
@@ -407,6 +410,8 @@ export default function create() {
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
+    // הגשרים הגדולים (r4-bridges): { cable, tower } — או null
+    bigbridges: () => (lm && lm.bigbridges) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
@@ -491,6 +496,19 @@ export default function create() {
       let L = 0;
       for (let i = 1; i < (path || []).length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return L;
+    },
+    // קופסת התנגשות זמנית של משימה (ארגזים בסמטה, מכולה שהמנוף הוריד): לרכבים ולהולך רגל. addSolid({minX,maxX,minZ,maxZ,y0,y1}) → הקופסה; removeSolid(box)
+    addSolid(b) {
+      if (fb || !b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite)) return null;
+      const box = { kind: 'mission', rail: true, ...b };
+      if (box.id == null) box.id = 'solid-' + ++solidN; // הפיזיקה של הרכבים שומרת קופסאות לפי id — לכל קופסה מזהה משלה
+      if (box.h == null) box.h = (box.y1 ?? 2) - (box.y0 ?? 0);
+      gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gPut(boxGrid, k, box); gPut(railGrid, k, box); });
+      return box;
+    },
+    removeSolid(box) {
+      if (fb || !box) return;
+      gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gDrop(boxGrid, k, box); gDrop(railGrid, k, box); });
     },
     // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה).
     // המערך שחוזר משותף ותקף עד הקריאה הבאה (כל הצרכנים עוברים עליו מיד) — בלי הקצאה לכל רכב בכל צעד
@@ -1235,6 +1253,7 @@ export default function create() {
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      try { lm = (await import('./bigbridges/index.js')).withBigBridges(lm, { world, env, ctx }); } catch (e) { ctx.warn('הגשרים הגדולים לא נבנו: ' + (e && e.message)); } // גשר המיתרים וגשר המגדלים (r4-bridges)
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
       try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic

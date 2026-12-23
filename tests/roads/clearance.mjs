@@ -8,6 +8,7 @@
 //     מול המרווח בתעלה — טבלה; חובה: סירת המנוע ("הדולפין") וסירת הדייגים עוברות מתחת לגשר התלוי, לגשר האי ולגשר
 //     הטבעת הצפוני (הגשרים עם מרווח שיט); גשר נמוך (תלוי בצמתים שבגדות) — מדווח.
 // שימוש: node tests/roads/clearance.mjs   (קוד יציאה 1 אם יש כשל)
+import { TB } from '../../src/shared/bigbridges.js';
 import { buildNet, loadWorldSync } from './lib.mjs';
 import { BRIDGE_REPORT } from '../../src/systems/city/bridges.js';
 import { ROAD_LIFT } from '../../src/systems/city/roads.js';
@@ -72,6 +73,8 @@ for (const P of [...(world.paths.ships || []), ...(world.paths.ferry || [])]) {
     // תחתית הקורה בנקודה: מהגשר שהקו שלו עובר כאן (או הסיפון של הרציף)
     let c = null;
     for (const b of bridges) for (const p of b.pts) if (p && Math.hypot(p[0] - X[0], p[1] - X[1]) < 2) c = c == null ? p[2] : Math.min(c, p[2]);
+    // (r4-bridges) גשר המגדלים נפתח לאוניות: הגובה הפנוי הוא עד גשרוני הראש, והנתיב בפועל (harborShipPaths) עובר בפתח
+    if (d.q.e.bridgeType === 'bascule') { ok(`${P.id} (${P.kind}, ${H} מ') — e${d.q.e.id} נפתח לפניה`, TB.walkY > H + 8, `עד גשרוני הראש ${TB.walkY} מ'`); continue; }
     ok(`${P.id} (${P.kind}, ${H} מ') עובר מתחת ל-e${d.q.e.id}`, c != null && c > H + 1, `מרווח ${c == null ? '—' : c.toFixed(1)} מ' ב-(${X[0].toFixed(0)}, ${X[1].toFixed(0)})`);
   }
 }
