@@ -1,0 +1,216 @@
+// חפצים של סיפורי הצד של מכונה 80 (הספר, המכולה והאופניים, קו 5, התחנה, הגמ"ח).
+// כל חפץ = רשת אחת עם צבעי קודקוד (AO לפי גובה), ועוד לוח מצויר אחד אם יש כיתוב. כך הסימנים שנשארים בעולם עולים 1–2 קריאות ציור.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { registerProp, canvasTex, plane, text } from '../actions/props.js';
+
+const TAU = Math.PI * 2, _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
+let MAT = null;
+const mat = () => (MAT = MAT || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08, side: THREE.DoubleSide }));
+
+/** בונה רשת אחת מהרבה צורות: box / cyl / torus / bar (מוט בין שתי נקודות) */
+export function forge() {
+  const L = [];
+  const put = (g0, x, y, z, color, o = {}) => {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    if (g !== g0) g0.dispose();
+    g.deleteAttribute('uv');
+    g.computeBoundingBox();
+    const y0 = g.boundingBox.min.y, h = g.boundingBox.max.y - y0 || 1, P = g.attributes.position, N = g.attributes.normal, col = new Float32Array(P.count * 3);
+    _c.set(color);
+    for (let i = 0; i < P.count; i++) { const k = (0.72 + 0.28 * ((P.getY(i) - y0) / h)) * (N.getY(i) > 0.7 ? 1.08 : N.getY(i) < -0.7 ? 0.6 : 1); col[i * 3] = _c.r * k; col[i * 3 + 1] = _c.g * k; col[i * 3 + 2] = _c.b * k; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0)), _s));
+    L.push(g);
+    return F;
+  };
+  const F = {
+    box: (w, h, d, x, y, z, c, o) => put(new THREE.BoxGeometry(w, h, d), x, y, z, c, o),
+    cyl: (r, h, x, y, z, c, o = {}) => put(new THREE.CylinderGeometry(o.r2 ?? r, r, h, o.seg || 10), x, y, z, c, o),
+    torus: (r, t, x, y, z, c, o = {}) => put(new THREE.TorusGeometry(r, t, o.t2 || 5, o.seg || 18, o.arc || TAU), x, y, z, c, o),
+    bar(a, b, t, c) {
+      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length(), g = new THREE.CylinderGeometry(t, t, len, 6);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+      return put(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, c);
+    },
+    mesh() { const g = mergeGeometries(L, false); for (const x of L) x.dispose(); const me = new THREE.Mesh(g, mat()); me.userData.geo = g; return me; },
+  };
+  return F;
+}
+const wrap = (mesh, size, extra = {}) => {
+  const group = new THREE.Group(), own = [];
+  if (mesh) group.add(mesh);
+  return { group, size, height: size[1], ...extra, own, dispose() { group.traverse((m) => { if (m.userData.geo) m.userData.geo.dispose(); for (const x of m.userData.own || []) x.dispose && x.dispose(); }); } };
+};
+const board = (w, h, px, draw, o) => plane(w, h, canvasTex(px, Math.round((px * h) / w), draw), { ds: true, r: 0.8, ...(o || {}) });
+
+// ---------- הספר שחזר ----------
+// כריכת עור עם פינות פליז. open: true — פתוח בעמוד השמות; write(n) — כמה שורות כתובות (0–8)
+const NAMES = ['יהודה', 'שמעון', 'אליהו', 'ברוך', 'יעקב', 'משה', 'אהרן', 'נתנאל'];
+registerProp('old_book', (o = {}) => {
+  if (!o.open) {
+    const m = forge().box(0.3, 0.012, 0.22, 0, 0.006, 0, '#5c2f1c').box(0.285, 0.05, 0.205, 0.004, 0.036, 0, '#e2d2a6').box(0.3, 0.012, 0.22, 0, 0.066, 0, '#6a3820').box(0.016, 0.066, 0.22, -0.15, 0.036, 0, '#4a2415')
+      .box(0.04, 0.016, 0.04, 0.132, 0.067, 0.092, '#c8a24a').box(0.04, 0.016, 0.04, 0.132, 0.067, -0.092, '#c8a24a').mesh();
+    const p = wrap(m, [0.3, 0.075, 0.22]);
+    const t = board(0.2, 0.09, 256, (g, w, h) => { g.fillStyle = '#6a3820'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c8a24a'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12); text(g, 'משפחת הדס', w / 2, h / 2, 40, '#e0bd62', 900); });
+    t.rotation.x = -Math.PI / 2; t.position.set(0, 0.0735, 0); p.group.add(t);
+    return p;
+  }
+  const m = forge().box(0.62, 0.012, 0.23, 0, 0.006, 0, '#5c2f1c').box(0.29, 0.03, 0.21, -0.15, 0.027, 0, '#e2d2a6').box(0.29, 0.03, 0.21, 0.15, 0.027, 0, '#eadcb4').mesh();
+  const p = wrap(m, [0.62, 0.045, 0.23]);
+  let n = o.write ?? 7;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 384;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = () => {
+    const g = cv.getContext('2d'); g.fillStyle = '#efe2bd'; g.fillRect(0, 0, 512, 384);
+    for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(90,60,25,.35)'; g.fillRect(40, 62 + i * 41, 432, 2); if (i < n) text(g, NAMES[i], 380 - (i % 3) * 14, 44 + i * 41, 27 + (i % 3) * 3, i === 7 ? '#16305e' : ['#3b2410', '#4a2f1a', '#2f2417'][i % 3], i % 2 ? 700 : 500); if (i === 7 && n < 8) text(g, 'הערב', 110, 44 + i * 41, 20, '#7a4a24', 500); }
+    tex.needsUpdate = true;
+  };
+  draw();
+  const pg = plane(0.27, 0.2, tex, { ds: true, r: 0.9 }); pg.rotation.x = -Math.PI / 2; pg.position.set(0.15, 0.0435, 0); p.group.add(pg);
+  p.write = (k) => { if (k !== n) { n = k; draw(); } };
+  p.open = (k) => p.write(k > 0.85 ? 8 : 7);
+  return p;
+});
+// המדף "ספרים שמחפשים בית" ליד הדוכן
+registerProp('book_shelf', (o = {}) => {
+  const f = forge(), W = 1.5, C = '#7a5535', cs = ['#7a2f2a', '#2f4f6b', '#3f6b45', '#8a6a2f', '#4a2f5a', '#b08a4a', '#5a3a22'];
+  for (const x of [-W / 2, W / 2]) f.box(0.05, 1.5, 0.32, x, 0.75, 0, C);
+  for (const y of [0.12, 0.55, 0.98, 1.38]) f.box(W, 0.04, 0.32, 0, y, 0, C);
+  f.box(W, 1.3, 0.02, 0, 0.77, -0.15, '#5e4027');
+  let s = 7; const r = () => (s = (s * 73 + 41) % 101) / 101;
+  for (const y of [0.14, 0.57, 1.0]) { let x = -W / 2 + 0.06; while (x < W / 2 - 0.12) { const w = 0.035 + r() * 0.035, h = 0.22 + r() * 0.12; if (r() > 0.14) f.box(w, h, 0.2, x + w / 2, y + h / 2, 0.02, cs[Math.floor(r() * 7)], { rz: r() > 0.86 ? 0.14 : 0 }); x += w + 0.006; } }
+  const p = wrap(f.mesh(), [W, 1.75, 0.34]);
+  const t = board(W, 0.32, 768, (g, w, h) => { g.fillStyle = '#f3e7c6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a5535'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); text(g, o.text || 'ספרים שמחפשים בית', w / 2, h / 2, 76, '#4a2f1a', 900); });
+  t.position.set(0, 1.58, 0.02); p.group.add(t);
+  return p;
+});
+
+// ---------- מכולה 118 ----------
+// אופני ילדים אדומים: גלגלים, שלדה, כידון, סרט ופתק. אורך 1 מ'
+export function bikeInto(f, x = 0, y = 0, z = 0, ry = 0, color = '#c9281f') {
+  const c = Math.cos(ry), s = Math.sin(ry), P = (a, b, d = 0) => [x + a * c + d * s, y + b, z - a * s + d * c], R = 0.19;
+  for (const a of [-0.31, 0.31]) { const q = P(a, R); f.torus(R - 0.02, 0.022, q[0], q[1], q[2], '#1b1c1e', { ry }); f.torus(R - 0.05, 0.008, q[0], q[1], q[2], '#d6d9dc', { ry, t2: 4 }); f.cyl(0.018, 0.09, q[0], q[1], q[2], '#c9ccd1', { rx: Math.PI / 2, ry: 0, seg: 6 }); for (let k = 0; k < 3; k++) { const t = (k * Math.PI) / 3; f.bar(P(a - Math.cos(t) * (R - 0.05), R - Math.sin(t) * (R - 0.05)), P(a + Math.cos(t) * (R - 0.05), R + Math.sin(t) * (R - 0.05)), 0.003, '#c9ccd1'); } }
+  f.bar(P(-0.31, R), P(-0.05, R - 0.01), 0.013, color); f.bar(P(-0.05, R - 0.01), P(0.22, 0.47), 0.018, color); f.bar(P(-0.12, 0.46), P(0.22, 0.47), 0.016, color); f.bar(P(-0.05, R - 0.01), P(-0.14, 0.54), 0.016, color); f.bar(P(-0.31, R), P(-0.12, 0.45), 0.012, color);
+  f.bar(P(0.31, R), P(0.21, 0.6), 0.016, color); f.bar(P(0.19, 0.61, -0.19), P(0.19, 0.61, 0.19), 0.013, '#d6d9dc'); for (const d of [-0.17, 0.17]) f.bar(P(0.18, 0.61, d - 0.035), P(0.18, 0.61, d + 0.035), 0.02, '#1b1c1e');
+  f.bar(P(-0.24, 0.56), P(-0.05, 0.555), 0.042, '#23262b'); f.bar(P(-0.05, R - 0.01, -0.1), P(-0.05, R - 0.01, 0.1), 0.014, '#8d949b');
+  const tag = P(0.1, 0.4, 0.03); f.box(0.09, 0.06, 0.006, tag[0], tag[1], tag[2], '#fff4dc', { ry });
+}
+registerProp('kid_bike', (o = {}) => { const f = forge(); bikeInto(f, 0, 0, 0, 0, o.color); return wrap(f.mesh(), [1.0, 0.68, 0.4], { heavy: true }); });
+registerProp('bikes_row', () => { const f = forge(); for (let i = 0; i < 6; i++) bikeInto(f, (i % 2) * 0.12 - 0.06, 0, -0.9 + i * 0.36, 0.08 * (i % 3 - 1)); return wrap(f.mesh(), [1.1, 0.7, 2.2], { heavy: true }); });
+registerProp('bikes_rack', (o = {}) => {
+  const f = forge(), n = o.count || 6, W = n * 0.55;
+  f.bar([-W / 2, 0.5, -0.25], [W / 2, 0.5, -0.25], 0.022, '#9aa1a6'); f.bar([-W / 2, 0.06, -0.25], [W / 2, 0.06, -0.25], 0.022, '#9aa1a6');
+  for (const x of [-W / 2, 0, W / 2]) f.bar([x, 0, -0.25], [x, 0.5, -0.25], 0.022, '#9aa1a6');
+  for (let i = 0; i < n; i++) if (i !== (o.missing ?? 3)) bikeInto(f, -W / 2 + 0.28 + i * 0.55, 0, 0.12, Math.PI / 2);
+  return wrap(f.mesh(), [W, 0.7, 1.1]);
+});
+registerProp('bolt_cutter', () => wrap(forge().bar([-0.05, 0.03, 0.3], [0.012, 0.03, -0.08], 0.013, '#c0392b').bar([0.05, 0.03, 0.3], [-0.012, 0.03, -0.08], 0.013, '#c0392b').box(0.022, 0.022, 0.12, 0.012, 0.03, -0.14, '#8d949b', { ry: 0.12 }).box(0.022, 0.022, 0.12, -0.012, 0.03, -0.14, '#8d949b', { ry: -0.12 }).cyl(0.022, 0.03, 0, 0.03, -0.08, '#55595e').mesh(), [0.14, 0.05, 0.5]));
+
+// המכולה: 6.1×2.6×2.44, הדלתות ב-+Z המקומי (מול מי שעומד). open(k) — קודם המנעול נופל, אחר כך שתי הדלתות
+registerProp('container_big', (o = {}) => {
+  const W = 2.44, H = 2.6, L = 6.1, col = o.color || '#b23b2e', dk = '#7a241b', f = forge();
+  f.box(W, 0.16, L, 0, 0.08, 0, '#2b2f33').box(0.07, H - 0.2, L, -W / 2 + 0.035, H / 2 + 0.05, 0, col).box(0.07, H - 0.2, L, W / 2 - 0.035, H / 2 + 0.05, 0, col).box(W, 0.07, L, 0, H - 0.035, 0, col).box(W, H - 0.2, 0.07, 0, H / 2 + 0.05, -L / 2 + 0.035, col).box(W - 0.14, 0.03, L - 0.1, 0, 0.18, 0, '#8a6a45');
+  for (let z = -L / 2 + 0.25; z < L / 2 - 0.1; z += 0.3) for (const x of [-W / 2 - 0.015, W / 2 + 0.015]) f.box(0.04, H - 0.4, 0.14, x, H / 2 + 0.02, z, dk);
+  for (const x of [-W / 2 + 0.07, W / 2 - 0.07]) for (const z of [-L / 2 + 0.07, L / 2 - 0.07]) f.box(0.16, H, 0.16, x, H / 2, z, '#3a1c17');
+  for (let i = 0; i < 20; i++) bikeInto(f, (i % 2 ? 0.52 : -0.52), 0.2 + Math.floor(i / 10) * 0.86, L / 2 - 1.1 - (i % 10 >> 1) * 0.72, Math.PI / 2 + (i % 3 - 1) * 0.05);
+  f.box(2.1, 0.04, 4.2, 0, 1.03, 0.2, '#a9865a');
+  const p = wrap(f.mesh(), [W, H, L], { heavy: true, hand: 1.25, reach: L / 2 + 0.5, inside: { x: 0, y: 1.1, z: L / 2 - 1 }, focus: { x: 0, y: 1.3, z: L / 2 } });
+  const num = board(1.0, 0.42, 384, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); text(g, o.number || '118', w / 2, h / 2, 130, '#fff4dc', 900, 'ltr'); });
+  const doors = [-1, 1].map((sd) => {
+    const d = new THREE.Group(), q = forge().box(W / 2 - 0.03, H - 0.28, 0.07, (-sd * W) / 4, 0, 0, col);
+    for (const x of [0.32, 0.88]) q.bar([-sd * x, -H / 2 + 0.2, 0.06], [-sd * x, H / 2 - 0.2, 0.06], 0.02, '#c3c9ce');
+    q.box(0.3, 0.05, 0.05, -sd * 0.9, -0.15, 0.09, '#c3c9ce');
+    d.add(q.mesh()); d.position.set((sd * W) / 2, H / 2 + 0.05, L / 2 + 0.02); p.group.add(d); return d;
+  });
+  num.position.set(-W / 4 - 0.0, 0.62, 0.045); doors[1].add(num);
+  const lock = forge().box(0.12, 0.13, 0.05, 0, 0, 0, '#9a5a2a').torus(0.045, 0.012, 0, 0.09, 0, '#7d868c').mesh(); lock.position.set(0, 1.2, L / 2 + 0.15); p.group.add(lock);
+  p.open = (k) => {
+    const a = Math.min(1, k / 0.3), b = Math.max(0, (k - 0.35) / 0.65);
+    lock.position.y = 1.2 - 1.12 * a * a; lock.rotation.z = a * 1.3;
+    doors[0].rotation.y = -b * 1.9; doors[1].rotation.y = b * 1.9;
+  };
+  p.open(o.opened ? 1 : 0);
+  return p;
+});
+
+// ---------- קו 5 ----------
+registerProp('bench_line', (o = {}) => {
+  const f = forge().box(1.9, 0.07, 0.46, 0, 0.46, 0, '#8a6440').box(1.9, 0.34, 0.06, 0, 0.78, -0.22, '#8a6440');
+  for (const x of [-0.8, 0.8]) f.box(0.07, 0.95, 0.07, x, 0.47, -0.22, '#23405f').box(0.07, 0.44, 0.07, x, 0.22, 0.18, '#23405f');
+  if (o.cap) f.cyl(0.13, 0.08, 0.62, 0.53, 0, '#23405f', { r2: 0.145 }).box(0.18, 0.015, 0.12, 0.62, 0.5, 0.14, '#15233a');
+  const p = wrap(f.mesh(), [1.9, 0.95, 0.5]);
+  const t = board(0.62, 0.12, 384, (g, w, h) => { g.fillStyle = '#c8a24a'; g.fillRect(0, 0, w, h); text(g, o.text || 'שמור לנוסעי קו 5', w / 2, h / 2, 40, '#2a2118', 900); });
+  t.position.set(0, 0.8, -0.186); p.group.add(t);
+  return p;
+});
+// תמרור תחנה על עמוד: עיגול עם 5 ולוח
+registerProp('stop_sign', (o = {}) => {
+  const f = forge().cyl(0.04, 2.7, 0, 1.35, 0, '#6c757c').cyl(0.16, 0.06, 0, 0.03, 0, '#3b3f44');
+  const p = wrap(f.mesh(), [1.2, 2.75, 0.12]);
+  const t = board(1.16, 0.9, 768, (g, w, h) => {
+    g.fillStyle = '#23405f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 12; g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(w * 0.84, h * 0.27, h * 0.16, 0, TAU); g.fill(); text(g, '5', w * 0.84, h * 0.28, h * 0.25, '#23405f', 900, 'ltr');
+    text(g, o.text || 'התחנה האחרונה', w * 0.385, h * 0.28, h * 0.105, '#ffffff', 900);
+    const words = String(o.sub || '').split(' '); let a = '', b = ''; for (const x of words) if ((a + x).length < 20 && !b) a += x + ' '; else b += x + ' ';
+    text(g, a.trim(), w / 2, h * 0.62, h * 0.12, '#ffe9a8', 700); text(g, b.trim(), w / 2, h * 0.79, h * 0.12, '#ffe9a8', 700);
+  }, { e: 0.12 });
+  t.position.set(0, 2.2, 0.05); p.group.add(t);
+  return p;
+});
+
+// ---------- התחנה האחרונה ----------
+const chalk = (g, w, h, mode) => {
+  g.strokeStyle = '#f7f3e6'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round';
+  const line = (...p) => { g.beginPath(); g.moveTo(p[0] * w, p[1] * h); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * w, p[i + 1] * h); g.stroke(); };
+  const man = (x, y, s) => { g.beginPath(); g.arc(x * w, (y - 0.2 * s) * h, 0.05 * s * h, 0, TAU); g.stroke(); line(x, y - 0.15 * s, x, y); line(x, y, x - 0.03 * s, y + 0.12 * s); line(x, y, x + 0.03 * s, y + 0.12 * s); line(x - 0.05 * s, y - 0.06 * s, x + 0.05 * s, y - 0.1 * s); };
+  if (mode === 'house') { line(0.12, 0.8, 0.12, 0.45, 0.3, 0.25, 0.48, 0.45, 0.48, 0.8, 0.12, 0.8); line(0.26, 0.8, 0.26, 0.6, 0.35, 0.6, 0.35, 0.8); g.strokeStyle = '#ffd76a'; line(0.18, 0.5, 0.24, 0.5); } else { line(0.06, 0.72, 0.06, 0.4, 0.44, 0.4, 0.52, 0.56, 0.52, 0.72, 0.06, 0.72); line(0.02, 0.86, 0.58, 0.86); for (const x of [0.15, 0.3, 0.44]) { g.beginPath(); g.arc(x * w, 0.78 * h, 0.05 * h, 0, TAU); g.stroke(); } g.strokeStyle = '#ffd76a'; line(0.12, 0.48, 0.2, 0.48); line(0.27, 0.48, 0.35, 0.48); }
+  g.strokeStyle = '#a8d8ff'; man(0.7, 0.68, 1.25); g.strokeStyle = '#ffc2a0'; man(0.83, 0.74, 0.8);
+  text(g, '18:25', w * 0.74, h * 0.16, h * 0.15, '#f7f3e6', 700, 'ltr');
+};
+registerProp('chalk_drawing', (o = {}) => {
+  const f = forge().box(1.3, 1.6, 0.1, 0, 0.8, 0, '#4a4f55').box(1.4, 0.08, 0.2, 0, 0.04, 0, '#33373c'), p = wrap(f.mesh(), [1.4, 1.6, 0.2], { focus: { x: 0, y: 1.0, z: 0.1 } });
+  const t = board(1.2, 0.9, 512, (g, w, h) => { g.fillStyle = '#4a4f55'; g.fillRect(0, 0, w, h); chalk(g, w, h, o.drawing); if (o.text) text(g, o.text, w * 0.3, h * 0.14, h * 0.1, '#ffd76a', 700); }, { e: 0.18 });
+  t.position.set(0, 1.0, 0.056); p.group.add(t);
+  return p;
+});
+registerProp('kids_bench', (o = {}) => {
+  const f = forge().box(1.3, 0.06, 0.36, 0, 0.32, 0, '#e2b53a').box(1.3, 0.26, 0.05, 0, 0.56, -0.17, '#2f7fae');
+  for (const x of [-0.55, 0.55]) f.box(0.07, 0.68, 0.06, x, 0.34, -0.17, '#c4452a').box(0.07, 0.3, 0.06, x, 0.15, 0.13, '#c4452a');
+  const p = wrap(f.mesh(), [1.3, 0.7, 0.42]);
+  const t = board(0.9, 0.2, 512, (g, w, h) => { g.fillStyle = '#2f7fae'; g.fillRect(0, 0, w, h); text(g, o.text || 'הספסל של דודי', w / 2, h / 2, 68, '#fff4dc', 900); });
+  t.position.set(0, 0.57, -0.142); p.group.add(t);
+  return p;
+});
+registerProp('kid_bag', () => wrap(forge().box(0.3, 0.36, 0.15, 0, 0.18, 0, '#2f6fb0').box(0.24, 0.15, 0.05, 0, 0.12, 0.09, '#f3d36a').box(0.05, 0.05, 0.02, -0.06, 0.13, 0.125, '#c4452a').box(0.05, 0.05, 0.02, 0.03, 0.13, 0.125, '#c4452a').torus(0.045, 0.01, 0, 0.38, 0, '#1f4a7a').mesh(), [0.3, 0.42, 0.2]));
+
+// ---------- גמ"ח הרכבים ----------
+registerProp('battery', () => wrap(forge().box(0.3, 0.2, 0.18, 0, 0.1, 0, '#23272c').box(0.3, 0.03, 0.18, 0, 0.215, 0, '#c4452a').cyl(0.018, 0.04, -0.1, 0.25, 0.04, '#c9ccd1').cyl(0.018, 0.04, 0.1, 0.25, 0.04, '#c9ccd1').box(0.2, 0.02, 0.02, 0, 0.27, 0, '#1b1c1e').mesh(), [0.3, 0.28, 0.18], { heavy: true }));
+// לוח עם תיבת מפתחות
+registerProp('key_board', (o = {}) => {
+  const f = forge().box(0.08, 2.1, 0.08, -0.85, 1.05, 0, '#6b4a2a').box(0.08, 2.1, 0.08, 0.85, 1.05, 0, '#6b4a2a').box(1.9, 0.08, 0.3, 0, 2.12, 0, '#6b4a2a').box(0.5, 0.3, 0.14, 0, 0.82, 0.04, '#2f5f93').box(1.62, 0.05, 0.05, 0, 0.6, 0, '#6b4a2a');
+  for (const x of [-0.14, 0, 0.14]) f.torus(0.022, 0.005, x, 0.84, 0.13, '#c8a24a').box(0.01, 0.06, 0.006, x, 0.79, 0.13, '#c8a24a');
+  const p = wrap(f.mesh(), [1.9, 2.2, 0.3]);
+  const t = board(1.6, 0.95, 768, (g, w, h) => { g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2f5f93'; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20); text(g, o.text || 'גמ"ח אברהם', w / 2, h * 0.38, h * 0.26, '#1d2b45', 900); text(g, o.sub || 'קח. תחזיר מלא.', w / 2, h * 0.74, h * 0.15, '#2f5f93', 700); }, { e: 0.1 });
+  t.position.set(0, 1.55, 0.05); p.group.add(t);
+  return p;
+});
+// אותיות על דופן הרכב: open(k) — הצבע יורד והאותיות נגלות
+registerProp('old_letters', (o = {}) => {
+  const p = wrap(null, [1.7, 0.6, 0.02], { flat: true, focus: { x: 0, y: 0.3, z: 0 } });
+  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 256;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  let last = -1;
+  p.open = (k) => {
+    const q = Math.round(k * 24); if (q === last) return; last = q;
+    const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 768, 256); g.fillStyle = '#e9e4d4'; g.fillRect(0, 0, 768, 256);
+    text(g, 'גמ"ח אברהם', 384, 104, 112, '#1f3a63', 900); text(g, 'קח. תחזיר מלא.', 384, 204, 54, '#7a2f2a', 700);
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = '#000'; g.beginPath();
+    for (let i = 0; i < q * 3; i++) { const x = (i * 197) % 768, y = (i * 83) % 256; g.moveTo(x + 90, y); g.ellipse(x, y, 90, 46, (i % 5) * 0.3, 0, TAU); }
+    g.fill(); tex.needsUpdate = true;
+  };
+  p.open(o.opened ? 1 : 0);
+  const m = plane(1.7, 0.57, tex, { ds: true, transparent: true, r: 0.8 }); m.position.y = 0.3; p.group.add(m);
+  return p;
+});
+export const PROPS_B = true;
