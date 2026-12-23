@@ -139,6 +139,18 @@ try {
             const d = M.active();
             if (d && d.stepId === sid && !point('mid')) return out;
           }
+          // שלב של פרק: נקודה בכל שלב פנימי חדש (עד 4)
+          if (!inner.length && a.type !== 'chase' && a.type !== 'follow' && a.type !== 'drive_to') {
+            const seen = new Set([a.phase || '']);
+            for (let k = 0; k < 60 && seen.size < 5 && M.active() && M.active().stepId === sid; k++) {
+              const q = await G.solve(id, { guard: 1, onlyStep: sid });
+              if (q.failed && q.failed.length) { out.bad.push(sid + ' נכשל בדרך: ' + q.failed); return out; }
+              const c = M.active();
+              if (!c || c.stepId !== sid || c.scene || c.need || seen.has(c.phase || '')) continue;
+              seen.add(c.phase || '');
+              if (!point('~' + c.phase)) return out;
+            }
+          }
           // עד סוף השלב
           for (let k = 0; k < 600 && M.active() && M.active().stepId === sid; k++) {
             const r = await G.solve(id, { guard: 10, onlyStep: sid });
