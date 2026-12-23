@@ -7,7 +7,7 @@ import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plo
 import { createVolume, addVolume, removeVolume } from '../../shared/volumes.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
-import { createSite } from './site.js';
+import { createSite, glassMat } from './site.js';
 import { createImplement, IMPL } from './implements.js';
 import * as THREE from 'three';
 
@@ -148,9 +148,8 @@ export default function create() {
     if (tool.on !== o || tool.name !== kind) {
       dropTool();
       let g = implGeo.get(kind); if (!g) implGeo.set(kind, (g = createImplement(TOOL[kind])));
-      if (!implMat) { implMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); implMat.name = 'farm-implement'; }
       const body = g.body || g, m = new THREE.Mesh(body, implMat);
-      m.name = 'farm-implement'; m.castShadow = true; m.userData.shadowMaxDist = 60;
+      m.name = 'farm-implement'; m.castShadow = true; m.receiveShadow = true; m.userData.shadowMaxDist = 60;
       if (g.spin) { const q = new THREE.Mesh(g.spin, implMat); q.name = 'farm-implement-spin'; q.position.set(...g.pivot); q.castShadow = false; q.userData.shadow = false; m.add(q); tool.spin = q; tool.r = g.r || 0.4; } else tool.spin = null;
       m.position.set(0, tool.y, 0); o.add(m);
       tool.mesh = m; tool.on = o; tool.name = kind; tool.vid = vid;
@@ -308,6 +307,12 @@ export default function create() {
           draw.frame(pend, cp, quality(), w === 'storm' ? 0.2 : w === 'rain' ? 0.12 : 0.07); pend = 0; }
         base(force);
       };
+      { // החומר של הכלים מתקמפל גם הוא במסך הטעינה — ולא כשעולים על הטרקטור
+        implMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); implMat.name = 'farm-implement';
+        const g = createImplement('plow').body; implGeo.set('warm', { body: g });
+        const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
+        const gl = new THREE.Mesh(g, glassMat()); gl.name = 'farm-glass-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl);
+      }
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
       ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());

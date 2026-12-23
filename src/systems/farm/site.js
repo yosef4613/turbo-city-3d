@@ -20,7 +20,7 @@ import { buildCows, buildOrchard, cardGeometry, orchardTrees } from './site_life
 const BUILD_MS = 4, FAR = 900, NEAR = 220, INNER = 110;
 let MATS = null, GLASS = null;
 // אותו חומר בדיוק כמו הזכוכית של המוסך (growth/world3d.js) — אותה תוכנית שיידר
-const glassMat = () => GLASS || (GLASS = Object.assign(new THREE.MeshStandardMaterial({ color: 0xd6eef2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false }), { name: 'farm-glass' }));
+export const glassMat = () => GLASS || (GLASS = Object.assign(new THREE.MeshStandardMaterial({ color: 0xd6eef2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false }), { name: 'farm-glass' }));
 
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
