@@ -278,13 +278,19 @@ function clearSpot(E, vid, pose) {
     else { const q = W2(a, -1.2, 9 + k * 6); V.teleport(id, { x: q.x, z: q.z, heading: pose.heading }); }
   }
 }
+// הרכב נעלם (או שבאו באופנוע / משאית) — רכב של המוסך
+function pickCar(M, s, st, E, at) {
+  const V = E.api('vehicles');
+  let vid = st.vid && usable(E, V.get(st.vid)) ? st.vid : findCar(M, E, at, 45);
+  if (!vid) { const q = parkPose(E, null, s); clearSpot(E, null, q); vid = V.spawn('sedan', q, { driver: 'none' }); }
+  st.vid = vid && V.get(vid) ? vid : null;
+  return st.vid;
+}
 function stage(M, s, st, E) {
   stageOff(true);
   const V = E.api('vehicles'), G = shutterOpen(E), at = G ? G.f : E.pos();
-  let vid = st.vid && usable(E, V.get(st.vid)) ? st.vid : findCar(M, E, at, 45);
-  if (!vid) { const q = parkPose(E, null, s); vid = V.spawn('sedan', q, { driver: 'none' }); } // הרכב נעלם (או אופנוע/משאית) — רכב של המוסך
-  if (!vid || !V.get(vid)) return false;
-  st.vid = vid;
+  const vid = pickCar(M, s, st, E, at);
+  if (!vid) return false;
   const pose = parkPose(E, vid, s);
   clearSpot(E, vid, pose);
   V.teleport(vid, pose);
@@ -626,6 +632,8 @@ const garage_build = {
       st.t += dt;
       if (st.t < 0.32) return null;
       if (p.vid) player(E).exit(true);
+      const vid = pickCar(M, s, st, E, st.door); // רכב חדש — מחכים (במסך השחור) שהמודל שלו ייבנה
+      if (vid && st.t < 2 && !shellOf(E.api('vehicles').object3d(vid))) return null;
       const ok = stage(M, s, st, E);
       st.dark = false; E.api('ui').fade(false, 420);
       if (!ok) { garage_build.come(M, st, E); return null; }
@@ -668,7 +676,7 @@ const garage_build = {
     if (!S || E.pos().vid) return false;
     if (!st.on) { if (distTo(st, E) > 2.2) return false; engage(M, st, E); }
     if (st.sub === 'start') { st.sub = 'go'; st.t = 0; snd(E, 'gearShift', 0.8); M.dirty = true; return true; }
-    if ((st.sub === 'brakes' && st.brk >= 1) || (st.bt && st.bt.wait > 0)) return true;
+    if (st.hold || (st.sub === 'brakes' && st.brk >= 1) || (st.bt && st.bt.wait > 0)) return true;
     st.hold = true; st.auto = !E.actionDown(); // לחיצה של בדיקה, בלי מקש לחוץ — ממשיך לבד
     if (st.sub === 'bolts' && st.bt) st.bt.v = 0;
     M.dirty = true;
