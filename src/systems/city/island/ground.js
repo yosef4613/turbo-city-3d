@@ -39,13 +39,15 @@ export function buildGround(g, { dy = 0, sink = 0.3 } = {}) {
   };
   const colAt = (p, start) => (p.lawn && start ? C.lawn : p[2]);
   // רצועה לאורך קו [s,l] עם כיוונים; side ±1
-  const strip = (pts, nrm, cs, side) => {
+  // cs2 — חתך אחר (אותו מספר נקודות) מהנקודה i2 והלאה
+  const strip = (pts, nrm, cs, side, cs2 = null, i2 = 1e9) => {
     for (let i = 0; i + 1 < pts.length; i++) {
+      const S = i >= i2 ? cs2 : cs, E = i + 1 >= i2 ? cs2 : cs;
       const a = pts[i], b = pts[i + 1], na = nrm[i], nb = nrm[i + 1];
       for (let k = 0; k + 1 < cs.length; k++) {
-        const p = cs[k], q = cs[k + 1];
+        const p = S[k], q = S[k + 1], p2 = E[k], q2 = E[k + 1];
         const P = (c, n, m) => V(c[0] + n[0] * m[0] * side, c[1] + n[1] * m[0] * side, m[1]);
-        quad(P(a, na, p), P(b, nb, p), P(b, nb, q), P(a, na, q), colAt(p, 1), colAt(p, 1), q[2], q[2], p[3]);
+        quad(P(a, na, p), P(b, nb, p2), P(b, nb, q2), P(a, na, q), colAt(p, 1), colAt(p, 1), q[2], q[2], p[3]);
       }
     }
   };
@@ -64,8 +66,11 @@ export function buildGround(g, { dy = 0, sink = 0.3 } = {}) {
   // הענפים — מתחילים מחוץ לכביש הגזע
   for (const fr of FRONDS) {
     const full = palmResample(fr.pts, 3), i0 = full.findIndex((p) => Math.abs(p[1]) > 13.5);
-    const pts = palmResample(full.slice(Math.max(0, i0)), 20), nr = normals(pts), cs = cross(PALM.FW, 5.4);
-    strip(pts, nr, cs, 1); strip(pts, nr, cs, -1);
+    // הכביש נגמר 10 מ' לפני הקצה: משם הרצועה השקועה חוזרת לגובה הרמה (החצר של וילת הקצה)
+    const seg = full.slice(Math.max(0, i0)), pts = palmResample(seg, 20, 8.6), i2 = pts.length, e0 = seg[seg.length - 1], l0 = pts[i2 - 1], cs = cross(PALM.FW, 5.4);
+    pts.push([l0[0] + (e0[0] - l0[0]) * 0.18, l0[1] + (e0[1] - l0[1]) * 0.18], e0);
+    const nr = normals(pts), lift = cs.map((c, i) => (sink > 0 && i > PROF.length - 1 ? [c[0], PALM.Y, c[2], c[3]] : c));
+    strip(pts, nr, cs, 1, lift, i2); strip(pts, nr, cs, -1, lift, i2);
     const e = pts[pts.length - 1], m = nr[nr.length - 1], a = Math.atan2(m[1], m[0]);
     fan(e, a - Math.PI, a, 12, flat(PALM.FW));
   }

@@ -212,12 +212,12 @@ const MODELS = [
   function cantilever(p, L) {
     const w = L.wall, s = L.acc;
     p.box(-4.4, 3.4, -2.5, 2.5, -0.2, 3, s, { f: 'rsl', em: 0.5 });
-    p.box(3.4, 6.1, -2.9, 2.7, -0.2, 2.95, s, { f: 'rset', top: L.roof, par: RIB, k: 2.4, lo: 0.9 });
+    p.box(3.05, 6.1, -2.9, 2.7, -0.2, 2.95, s, { f: 'rslet', top: L.roof, par: RIB, k: 2.4, lo: 0.9 });
     p.panel('r', -2.9, 3.9, 5.7, 0, 2.3, C.white, RIB, -2.2, 0.05);
     // הקופסה העליונה
     p.box(-6.2, 3.1, -3.6, 3.95, 3, 6.4, w, { f: 'rle', lo: 0.94 });
     p.flat(-6.2, 3.1, -3.6, 3.95, 3, mul(w, 0.62), P0, 0, -1);
-    p.box(-5.95, 2.85, -3.35, 3.7, 6.35, 6.42, L.roof, { f: 't', top: L.roof });
+    p.flat(-6.2, 3.1, -3.6, 3.95, 6.4, L.roof);
     for (const [a, b, c, d] of [[-6.2, 3.1, 6.05, 6.4], [-6.2, 3.1, 3, 3.3], [-6.2, -5.85, 3.3, 6.05], [2.75, 3.1, 3.3, 6.05]]) p.panel('s', 3.95, a, b, c, d, w, P0, 0, 0);
     p.wall(-5.85, 3.05, -5.85, 3.95, 3.3, 6.05, [1, 0, 0], mul(w, 0.9)); p.wall(2.75, 3.05, 2.75, 3.95, 3.3, 6.05, [-1, 0, 0], mul(w, 0.9));
     p.flat(-5.85, 2.75, 3.05, 3.95, 3.3, C.deck); p.flat(-5.85, 2.75, 3.05, 3.95, 6.05, C.wood, P0, 0, -1);
@@ -311,15 +311,19 @@ const MODELS = [
   function thinroof(p, L) {
     const w = L.wall, s = L.acc;
     p.box(-5.4, 5.3, -2.8, 2.6, -0.2, 3, w, { f: 'rslet', em: EM, top: C.trav });
-    p.box(-5, 3.4, -2.7, 2.4, 3, 6.3, w, { f: 'rsle', lo: 0.92 });
     // הגג: עולה אל הים
-    const A = [-6.25, 6.25, -3.8, 4], y0 = 5.95, y1 = 6.95, T = 0.2, q = (u, v, d) => [u, (v < 0 ? y0 : y1) + d, v];
-    const top = [q(A[0], A[2], 0), q(A[1], A[2], 0), q(A[1], A[3], 0), q(A[0], A[3], 0)], bot = top.map((k) => [k[0], k[1] - T, k[2]]);
+    const A = [-6.25, 6.25, -3.8, 4], y0 = 5.95, y1 = 6.95, T = 0.2, q = (u, v) => [u, v < 0 ? y0 : y1, v];
+    const top = [q(A[0], A[2]), q(A[1], A[2]), q(A[1], A[3]), q(A[0], A[3])], bot = top.map((k) => [k[0], k[1] - T, k[2]]);
     p.poly(top, [0, 1, 0], L.roof); p.poly(bot, [0, -1, 0], [C.woodD, C.woodD, C.wood, C.wood]);
     const NN = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; p.poly([bot[i], bot[j], top[j], top[i]], NN[i], C.white); }
-    // קיר אבן/עץ שחוצה את שתי הקומות
-    p.box(3.4, 4.1, -3.1, 3, -0.2, 6.2, s, { f: 'rslet', lo: 0.85, em: 0.45 });
+    // הקומה העליונה, וקיר עץ/אבן שחוצה את שתי הקומות: ראש הקירות עולה עם הגג
+    const slant = (a, b, c, d, lo, colr, e) => {
+      const Y = (v) => y0 + ((v - A[2]) / (A[3] - A[2])) * (y1 - y0) - T * 0.6, k = mul(colr, 0.86), em = [e, e, e * 0.15, e * 0.15];
+      for (const [v, n] of [[c, -1], [d, 1]]) p.poly([[a, lo, v], [b, lo, v], [b, Y(v), v], [a, Y(v), v]], [0, 0, n], [k, k, colr, colr], P0, null, em);
+      for (const [u, n] of [[a, -1], [b, 1]]) p.poly([[u, lo, c], [u, lo, d], [u, Y(d), d], [u, Y(c), c]], [n, 0, 0], [k, k, colr, colr], P0, null, em);
+    };
+    slant(-5, 3.4, -2.7, 2.4, 3, w, 0.12); slant(3.4, 4.1, -3.1, 3, -0.2, s, 0.45);
     p.box(-6.1, 5.9, 2.4, 4, 2.9, 3.1, C.white, { f: 'sletb', top: C.deck, bot: C.wood });
     p.wall(-6.1, 3.94, 5.9, 3.94, 3.1, 4, [0, 0, 1], C.rail, { lo: 0.75 }); p.wall(-6.1, 3.94, 5.9, 3.94, 3.1, 4, [0, 0, -1], mul(C.rail, 0.8));
     for (const u of [-5.9, 0, 5.7]) p.box(u - 0.08, u + 0.08, 3.72, 3.88, 0, 6.7, C.white, { f: 'rsle' });
@@ -401,7 +405,7 @@ function yard(p, v, L, hasDock, tip) {
   if (hasDock && !tip) { const n = DOCK.steps, h = (y - DOCK.y) / n; for (let i = 0; i < n; i++) { const q = y - h * (i + 0.5), a = T.v1 + LIP + i * DOCK.run; p.box(-1.08, 1.08, a - 0.02, a + DOCK.run, q - h, q, C.trav, { f: 'st', lo: 0.8 }); }
     const e = T.v1 + LIP + n * DOCK.run; for (const k of [-1.1, 1.1]) p.poly([[k, y - 1.1, T.v1], [k, DOCK.y - 0.24, e], [k, DOCK.y + 0.08, e], [k, y - 0.02, T.v1 + LIP]], [k, 0, 0], C.trav); }
   // החזית: שביל, חניה, שער נמוך וגדר חיה
-  const F = tip ? -7.2 : -6.32, H0 = tip ? -6.9 : -5.35, E = tip ? 8 : 6.6, gw = tip ? 1.6 : 0.95, hf = tip ? -4 : -3;
+  const F = tip ? -13.8 : -6.32, H0 = tip ? -6.9 : -5.35, E = tip ? 8 : 6.6, gw = tip ? 1.6 : 0.95, hf = tip ? -4 : -3;
   p.flat(eu - gw + 0.1, eu + gw - 0.1, F, hf, 0.1, C.path); 
   const gaps = [[eu - gw - 0.3, eu + gw + 0.3]];
   if (L.car) { const c = L.car.u * L.flip; p.flat(c - 2.7, Math.min(c + 2.7, 9.4), F, -3.05, 0.06, C.pave); gaps.push([c - 2.8, 20]); } else if (!tip && GAR[L.type]) { const [a, b] = GAR[L.type]; p.flat(a - 0.1, b + 0.1, F, -2.6, 0.06, C.pave); gaps.push([a - 0.25, b + 0.25]); }
