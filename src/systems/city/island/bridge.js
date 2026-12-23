@@ -34,7 +34,9 @@ export function cableY(D, u) {
   return lin - (mid - low) * 4 * t * (1 - t);
 }
 
-export function buildBridge(g, D, { far = false, water = () => true, H = () => 0, range = [0, 1] } = {}) {
+export function buildBridge(g, D, opt) { const it = bridgeSteps(g, D, opt); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+/** אותה בנייה בפרוסות — לבנייה תוך כדי נסיעה */
+export function* bridgeSteps(g, D, { far = false, water = () => true, H = () => 0, range = [0, 1] } = {}) {
   if (!D) return null;
   const { L, at } = D, off = BRIDGE.off;
   const u0 = L * range[0], u1 = L * range[1], IN = (u) => u >= u0 && u < u1 + (range[1] >= 1 ? 1 : 0); // רק החלק הזה של הגשר (גוש ציור)
@@ -76,6 +78,7 @@ export function buildBridge(g, D, { far = false, water = () => true, H = () => 0
       if (!far && y > dk) for (const sd of [-1, 1]) { const q0 = P(c, (off - 2) * sd, y - 3.4), q1 = P(c, (off - 5.4) * sd, y + 0.3); g.beam(q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 1.2, RED, lit(a)); }
     }
     towers.push({ x: c.x, z: c.z, y: top, u: L * f });
+    yield;
   }
   // הכבלים הראשיים והמיתרים
   const step = far ? 20 : 7.5, n = Math.round(L / step), cab = far ? 0.75 : 0.95;
@@ -86,20 +89,24 @@ export function buildBridge(g, D, { far = false, water = () => true, H = () => 0
     for (let i = 0; i <= n; i++) us.push(a0 + ((a1 - a0) * i) / n);
     for (const t of [BRIDGE.t0, BRIDGE.t1]) us.push(L * t);
     us.sort((x, y) => x - y);
-    us.forEach((u, i) => {
+    for (let i = 0; i < us.length; i++) {
+      const u = us[i];
+      if (i % 16 === 15) yield;
       const c = at(u), y = cableY(D, u), q = P(c, off * sd, y);
       if (prev && u - prev.u > 0.05 && IN(prev.u)) g.beam(prev.q[0], prev.q[1], prev.q[2], q[0], q[1], q[2], cab, STEEL, lit(0.35));
       prev = { u, q };
-      if (far || !IN(u)) return;
+      if (far || !IN(u)) continue;
       const near = Math.min(Math.abs(u - L * BRIDGE.t0), Math.abs(u - L * BRIDGE.t1));
       if (near > 4 && y - c.y > 2.4) g.beam(q[0], c.y + 0.1, q[2], q[0], y, q[2], 0.16, STEEL, lit(0.2));
       // נורות לאורך הכבל — שרשרת אור בלילה
       if (i % 2 === 0) g.box(q[0], y + 0.5, q[2], 0.42, 0.42, 0.42, 0, AMB, [K.LAMP, 0, 3, 0]);
-    });
+    }
+    yield;
     if (far) continue;
     // המסבך לאורך הסיפון: מיתר תחתון, אלכסונים לסירוגין, ועמודונים
     const m = Math.round((a1 - a0) / 7.5);
     for (let i = 0; i < m; i++) {
+      if (i % 10 === 9) yield;
       if (!IN(a0 + ((a1 - a0) * i) / m)) continue;
       const c0 = at(a0 + ((a1 - a0) * i) / m), c1 = at(a0 + ((a1 - a0) * (i + 1)) / m);
       const lo = 3.7, hi = 0.15, l = (off - 1.6) * sd;
