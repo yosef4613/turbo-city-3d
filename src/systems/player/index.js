@@ -96,9 +96,8 @@ export default function createPlayer() {
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
       if (Number.isFinite(h) && h >= -0.45) return false;
-      // r4-inside-towers: על סיפון מעל המים (גשר, אי בנוי) — הולכים. קודם רק רציפים, ויוסף נעצר ב"מים" שמתחת לגשר
-      const c = ctx.api('city'), dk = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
-      return !(Number.isFinite(dk) && dk > 0.2);
+      // (r4-island) על סיפון של גשר / מזח (env.addDeck) מעל המים — הולכים; קודם כל גשר מעל ים עמוק עצר את ההליכה
+      return !(w.raycastGround(x, z) > 0.3);
     },
     boxes: (x, z, r) => {
       if (platform) return platform.boxes || NO_BOXES;
