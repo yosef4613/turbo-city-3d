@@ -125,7 +125,7 @@ export function* buildMasksSteps(world) {
   const sand = new Uint8Array(A2), lawn = new Uint8Array(A2), paved = new Uint8Array(A2), asphalt = new Uint8Array(A2);
   // blk — ביט 1: בניין; ביט 2: שטח בלי צמחייה שנוסף מבחוץ (keepout.js: שדה התעופה של city, מגרש הבית) — addKeepOut
   const road = new Uint8Array(A2), blk = new Uint8Array(A2);
-  let runway = null;
+  let runway = null, field = null;
   for (const a of world.areas || []) {
     if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
     switch (a.kind) {
@@ -134,6 +134,14 @@ export function* buildMasksSteps(world) {
       case 'yard': rasterPolygon(paved, NA, a.poly, 255); rasterPolygon(asphalt, NA, a.poly, 105); break;
       case 'apron': rasterPolygon(paved, NA, a.poly, 255); rasterPolygon(asphalt, NA, a.poly, 150); break;
       case 'sand': rasterPolygon(sand, NA, a.poly, 255); break;
+      // (r4-gfx-inside2) שדה התעופה: מדשאה מכוסחת בתוך הגדר, ורצועה ירוקה סביב הטרמינל — במקום שיחים וכתמי חול
+      case 'airfield': {
+        const xs = a.poly.map((p) => p[0]), zs = a.poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = 10;
+        field = [x0, z0, x1, z1];
+        rasterPolygon(lawn, NA, [[x0 + m, z0], [x1 - m, z0], [x1 - m, z1 - m], [x0 + m, z1 - m]], 255);
+        rasterPolygon(lawn, NA, [[1650, z0 - 112], [2150, z0 - 112], [2150, z0 + 1], [1650, z0 + 1]], 255);
+        break;
+      }
       case 'runway': rasterPolygon(asphalt, NA, a.poly, 255); runway = a.poly; break;
       case 'taxiway': rasterPolygon(asphalt, NA, a.poly, 240); break;
       case 'parking': rasterPolygon(asphalt, NA, a.poly, 225); break;
@@ -296,7 +304,7 @@ export function* buildMasksSteps(world) {
   };
 
   return {
-    sand: chSand, lawn: chLawn, paved: chPaved, asphalt: chAsphalt, road, dIdx, dists, texA, texB, texC, runway,
+    sand: chSand, lawn: chLawn, paved: chPaved, asphalt: chAsphalt, road, dIdx, dists, texA, texB, texC, runway, field,
     // דגימה (הקרוב) בערכי 0..1 — מערך, או סמן ערוץ של texA (sand/lawn/paved/asphalt)
     at(arr, x, z, N = NA) {
       const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);

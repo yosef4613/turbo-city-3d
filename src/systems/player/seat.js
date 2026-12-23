@@ -24,6 +24,9 @@ export function seatGeometry(V, vid) {
   if (ext && Number.isFinite(ext.x)) { seat.x = ext.x; seat.y = ext.y; seat.z = ext.z; }
   const eye = { x: seat.x, y: Math.min(seat.y + 0.4 + 0.72, spec.h - 0.1), z: seat.z + 0.1 };
   if (ext && ext.eye) Object.assign(eye, ext.eye);
+  // העין של מצלמת הנהג (מעט אחורה — ההגה והשעונים בתמונה)
+  const ce = typeof V.cabinEye === 'function' ? V.cabinEye(vid) : null;
+  if (ce) Object.assign(eye, ce);
   const halfW = spec.w / 2;
   return {
     spec, big,

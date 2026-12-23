@@ -173,7 +173,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     const sum = ws + ww + wt || 1;
     ws /= sum; ww /= sum; wt /= sum;
     const v = walkSpeed / scale;
-    if (ws > 0) { standPose(pStand); applyPosture(pStand, posture); pStand.hy -= 0.025 * posture; }
+    if (ws > 0) { standPose(pStand); applyPosture(pStand, posture); pStand.hy -= 0.004 * posture; }
     if (ww > 0) {
       gaitPose(pWalk, phase, v, runOf(v), 0, t, old); applyPosture(pWalk, posture * 0.8); pWalk.hy -= 0.012 * posture;
       const a = clamp(acc, -5, 4) * 0.012, l = clamp((turnV * v) / 9.8, -0.4, 0.4) * 0.5;
@@ -221,7 +221,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     gaze.apply(pose, gShow && LOOKS_DOWN[gShow] ? 1 - 0.75 * gw : 1);
     // כפות הרגליים נעולות בעולם (לא בישיבה)
     if (x !== undefined && wt < 0.05) feet.apply(pose, x / scale, z / scale, h, dt, ws > 0.999 ? 0 : ww, CONTACT.L, CONTACT.R, CONTACT.fzL, CONTACT.fzR, v);
-    else { feet.reset(); if (wt < 0.05) fitHips(pose); }
+    else { feet.reset(); if (wt < 0.05) fitHips(pose, ww); }
     solver.solve(pose);
   }
 
