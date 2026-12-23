@@ -604,7 +604,7 @@ export function createGuard(host) {
   // המשימה נכשלה או הופסקה: "נסה שוב" ימשיך מנקודת הביניים (המנוע לוקח ממנה את המקום)
   function failed(m, reason) {
     wait = null; after = null;
-    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; }
+    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || m.def.kind === 'license' || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; } // license: מבחן רישוי מתחיל תמיד נקי (r5c-d)
     if (reason !== 'abort') cp.tries = (cp.tries || 0) + 1;
     // מירוץ: אף פעם לא חזרה למקום שבו התקבלה המשימה (m08.s4: המוסך, 2.3 ק"מ מהזינוק) — לכל הפחות קו הזינוק
     if (cp.type === 'race' && reason !== 'abort' && m.st && m.st.start && m.st.phase !== 'gather') { if (!(cp.data && cp.data.k > 0)) cp.pose = atStart(m.st); if (m.ckpt) m.ckpt.pose = atStart(m.st); }
