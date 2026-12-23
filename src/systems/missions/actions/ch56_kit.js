@@ -118,7 +118,7 @@ export function createKit(M, s, st, E) {
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
-  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, fxo = null;
+  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, yl = null, fxo = null;
   const k = {
     M, s, st, E, N, P, V, THREE,
     get t() { return t; },
@@ -200,6 +200,17 @@ export function createKit(M, s, st, E) {
     warn: (text) => E.notify(text, { kind: 'warn', urgent: true }),
     dirty: () => E.stepChanged(M),
     pose(kind, o) { if (P.setAction) P.setAction(kind, o || {}); st._kitPose = !!kind; },
+    // תאורת מילוי עדינה ליוסף בצילומי לילה (לדמויות יש מילוי משלהן, לו אין): פליטה קבועה בחומרים שלו, מוחזרת בסוף השלב
+    lightYosef(on = true) {
+      if (!yl && on) {
+        const sc = k.group().parent, root = sc && sc.getObjectByName('yosef-root'), mats = new Set();
+        if (root) root.traverse((o) => { if (o.isSkinnedMesh || o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.emissive && m.vertexColors) mats.add(m); });
+        yl = [...mats].map((m) => ({ m, c: m.emissive.clone(), i: m.emissiveIntensity }));
+        offs.push(() => k.lightYosef(false));
+      }
+      for (const q of yl || []) { if (on) { q.m.emissive.setRGB(0.042, 0.034, 0.027); q.m.emissiveIntensity = 1; } else { q.m.emissive.copy(q.c); q.m.emissiveIntensity = q.i; } }
+      if (!on) yl = null;
+    },
     sound(id) { try { E.play(id); } catch { /* */ } },
 
     // ---- דיבור ----

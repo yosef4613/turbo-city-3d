@@ -258,7 +258,7 @@ const tower = (k) => {
   const near = () => dist(k.pos(), L.A.standYosef) <= 1.7;
   function look() {
     phase(k, 'look'); act(k, 'inspect', 'lighthouse_mech');
-    k.lock(true); face(k, L.A.standYosef, -1.25); k.pose('work');
+    k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standYosef, -1.25); k.pose('work');
     k.cam({ ...L.shot('cell'), ...HOLD });
     L.spin(0.7);
     k.after(0.9, () => { open = true; });
@@ -275,15 +275,15 @@ const tower = (k) => {
     k.after(2.6, () => {
       const v = gid && k.vehicle(gid); if (!v || k.st.phase !== 'look') return;
       k.V.setLights(gid, true);
-      const a = Math.atan2(v.z - TOWER.z, v.x - TOWER.x) + 0.16, d = 7.5, x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
-      k.cam({ x, y: k.ground(x, z) + 1.5, z, lx: v.x, ly: k.ground(v.x, v.z) + 1.3, lz: v.z, fov: 54, ...HOLD });
+      const a = rel({ x: v.x, z: v.z, h: v.heading }, 2.1, 7.8);
+      k.cam({ x: a.x, y: k.ground(a.x, a.z) + 1.05, z: a.z, lx: v.x, ly: k.ground(v.x, v.z) + 0.75, lz: v.z, fov: 42, ...HOLD });
     });
   }
   // הצילום של הפנסים תמיד נראה עד הסוף, גם כשהדיבור קצר
   function run() {
     if (!hlT) lights();
     if (k.t < hold) { k.after(hold - k.t + 0.05, run); return; }
-    k.cam(null); k.lock(false); hlT = 0; phase(k, 'run'); k.warn('גדעון בורח — רוץ לג׳יפ!');
+    k.cam(null); k.cinema(false); k.lock(false); hlT = 0; phase(k, 'run'); k.warn('גדעון בורח — רוץ לג׳יפ!');
   }
   return {
     enter() {
@@ -355,7 +355,7 @@ function blockade(k) {
       },
       // המכונית של גדעון לרוחב הכביש: אחרי ההחלקה (vid), או כשמתחילים ישר מהשיחה
       park(vid) { O.gid = vid ? adopt(vid) : own('gideon_gt', -0.4, -5.4, Math.PI / 2 + 0.16); if (O.gid) E.api('vehicles').setLights(O.gid, true); },
-      tick(dt) { t += dt; const f = Math.floor(t * 3.2) % 2; pools[0].opacity = f ? 0.5 : 0.08; pools[1].opacity = f ? 0.08 : 0.42; pools[2].opacity = 0.32; },
+      tick(dt) { t += dt; const f = Math.floor(t * 3.2) % 2; pools[0].opacity = f ? 0.5 : 0.08; pools[1].opacity = f ? 0.08 : 0.42; pools[2].opacity = 0.55; },
       destroy() {
         const V = E.api('vehicles'), N = E.api('npc'), pv = E.pos().vid;
         for (const v of vids) if (v !== pv) V.despawn(v);
@@ -382,7 +382,7 @@ const chaseStage = (k) => {
   }
   function skid(v) {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
-    phase(k, 'skid'); k.lock(true); k.sound('skid');
+    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid');
     const c = rel(O.B, 5.6, 1.2);
     k.cam({ x: c.x, y: O.y + 1.5, z: c.z, lx: (O.stop.x + v.x) / 2, ly: O.y + 0.8, lz: (O.stop.z + v.z) / 2, fov: 54, ...HOLD });
   }
@@ -409,7 +409,7 @@ const chaseStage = (k) => {
     k.V.teleport(st.vid, { x, z, heading: h }); k.V.setControls(st.vid, { brake: 1, handbrake: 1 });
     const n = Math.floor(sk.u * 26);
     if (sk.u < 0.85 && n !== sk.n) { sk.n = n; const w = rel({ x, z, h }, n % 2 ? 0.8 : -0.8, -1.4); puff(w.x, w.z); }
-    if (sk.u >= 1) { O.park(st.vid); k.after(1.1, () => { k.cam(null); k.lock(false); phase(k, 'arrive'); }); }
+    if (sk.u >= 1) { O.park(st.vid); k.after(1.1, () => { k.cam(null); k.cinema(false); k.lock(false); phase(k, 'arrive'); }); }
   }
   return {
     enter() { night(k); },
@@ -443,8 +443,9 @@ const block = (k) => {
   // היד של מי שמחזיק בנייר: מול החזה
   const hand = (who, out) => {
     const g = who === 'yosef' ? k.pos() : N && N.get(who); if (!g) return null;
-    const h = g.heading, f = who === 'yosef' ? 0.42 : 0.36, y = Number.isFinite(g.y) ? g.y : O.y;
-    out.set(g.x + Math.sin(h) * f + Math.cos(h) * 0.1, y + 1.12, g.z - Math.cos(h) * f + Math.sin(h) * 0.1); out.h = h;
+    // דמות מחזיקה בשתי ידיים לפני החזה ('brace'); יוסף — ביד ימין ('carrySmall')
+    const h = g.heading, Y = who === 'yosef', f = Y ? 0.36 : 0.44, r = Y ? 0.2 : 0, y = Number.isFinite(g.y) ? g.y : O.y;
+    out.set(g.x + Math.sin(h) * f + Math.cos(h) * r, y + (Y ? 1.08 : 1.25), g.z - Math.cos(h) * f + Math.sin(h) * r); out.h = h;
     return out;
   };
   function place() {
@@ -454,9 +455,10 @@ const block = (k) => {
     // הנייר זקוף ונטוי מעט, הציור אל מי שמולו
     sheet.group.position.copy(pos); sheet.group.rotation.set(0, Math.PI - h, 0);
   }
-  const pass = (from, to, then) => { mv = { from, to, u: 0, then }; act(k, to === 'yosef' ? 'receive' : 'give', 'paper'); };
+  const hold = (who, on) => { if (N && who !== 'yosef') N.gesture(who, on ? 'brace' : null, 90); };
+  const pass = (from, to, then) => { hold(to, true); mv = { from, to, u: 0, then: () => { hold(from, false); then(); } }; act(k, to === 'yosef' ? 'receive' : 'give', 'paper'); };
   function talk() {
-    phase(k, 'talk'); face(k, O.yosefAt); k.lock(true);
+    phase(k, 'talk'); face(k, O.yosefAt); k.lock(true); k.cinema(true); k.lightYosef();
     const w = rel(O.B, 4.3, -13.4), l = rel(O.B, -0.5, -6.6), hx = rel(O.B, 0.2, -9.7), g = O.gideonAt;
     wide = { x: w.x, y: O.y + 2.0, z: w.z, lx: l.x, ly: O.y + 1.05, lz: l.z, fov: 46 };
     k.dialogue(pick(k.s, 'm24.12', 'm24.13', 'm24.14', 'm24.15', 'm24.16'), {
@@ -467,10 +469,10 @@ const block = (k) => {
   // הרגע שבו אלון בוחר צד: לוקח מגדעון, הולך אל יוסף, ושם בידו
   function give() {
     phase(k, 'pass');
-    const g = O.gideonAt, a1 = rel(O.B, 0.25, -8.15), a2 = rel(O.B, 0.0, -9.3), c1 = rel(O.B, -1.1, -10.6), c2 = rel(O.B, 2.5, -9.2);
+    const g = O.gideonAt, a1 = rel(O.B, 0.25, -8.15), a2 = rel(O.B, 0.0, -9.3), c1 = rel(O.B, 0.95, -10.5), c2 = rel(O.B, -2.35, -9.75);
     k.cam({ x: c1.x, y: O.y + 1.65, z: c1.z, lx: (g.x + a1.x) / 2, ly: O.y + 1.2, lz: (g.z + a1.z) / 2, fov: 42, ...HOLD });
     const toYosef = () => {
-      k.cam({ x: c2.x, y: O.y + 1.6, z: c2.z, lx: O.yosefAt.x, ly: O.y + 1.22, lz: (O.yosefAt.z + a2.z) / 2, fov: 40, ...HOLD });
+      k.cam({ x: c2.x, y: O.y + 1.6, z: c2.z, lx: (O.yosefAt.x + a2.x) / 2, ly: O.y + 1.24, lz: (O.yosefAt.z + a2.z) / 2, fov: 44, ...HOLD });
       k.walk('alon', [a2], { h: wrap(O.B.h + Math.PI), then: () => { k.pose('give'); pass('alon', 'yosef', () => { by = 'yosef'; k.sound('pickup'); k.pose('carrySmall'); k.note('החצי השני אצלך', { kind: 'ok' }); k.after(1.3, last); }); } });
     };
     k.walk('alon', [a1], { h: headingOf(g.x - a1.x, g.z - a1.z), then: () => pass('gideon', 'alon', () => { by = 'alon'; k.after(0.7, toYosef); }) });
@@ -501,7 +503,7 @@ const block = (k) => {
           phase(k, 'walk', FOOT);
           // גדעון יוצא מהמכונית שלו, והנייר ביד
           k.npc('gideon', { ...rel(O.B, 1.9, -7.1), h: wrap(O.B.h + Math.PI) }, { keep: true }); k.npc('alon', O.alonAt, { force: false, keep: true });
-          k.walk('gideon', [O.gideonAt], { h: O.gideonAt.h }); k.walk('alon', [O.alonAt], { h: O.alonAt.h });
+          k.walk('gideon', [O.gideonAt], { h: O.gideonAt.h, then: () => { if (by === 'gideon' && !mv) hold('gideon', true); } }); k.walk('alon', [O.alonAt], { h: O.alonAt.h });
           sheet.group.visible = true;
         }
       }
@@ -607,10 +609,10 @@ const joinStage = (k) => {
   const near = () => dist(k.pos(), S.yosefAt) <= 1.5;
   // החצי הראשון, ואז החצי השני — שתי תנועות
   function put(second) {
-    phase(k, second ? 'join' : 'first'); k.lock(true); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
+    phase(k, second ? 'join' : 'first'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, S.yosefAt); k.pose('work'); k.cam({ ...C.sheet, ...HOLD });
     if (!second) {
       S.sheet.left.visible = true; inT = 0;
-      k.after(1.5, () => { k.pose(null); k.lock(false); k.cam(null); phase(k, 'second', FOOT); });
+      k.after(1.5, () => { k.pose(null); k.lock(false); k.cam(null); k.cinema(false); phase(k, 'second', FOOT); });
       return;
     }
     act(k, 'inspect', 'map_join'); S.sheet.right.visible = true; j = 0;
@@ -626,7 +628,7 @@ const joinStage = (k) => {
         if (id === 'm25.05') yoni(true);
         if (id === 'm25.06') yoni(false);
       },
-      then: () => { S.speak(true); S.sheet.reveal(6); k.pose(null); k.cam(null); phase(k, 'phone', FOOT); },
+      then: () => { S.speak(true); S.sheet.reveal(6); k.pose(null); k.lock(false); k.cam(null); k.cinema(false); phase(k, 'phone', FOOT); },
     });
   }
   // יוני: העיניים יורדות אל השולחן (אין זהב), ואז הוא מבין, מביט בשבתאי ושם יד על הלב
@@ -636,7 +638,7 @@ const joinStage = (k) => {
     else k.after(2.4, () => { const g = N.get('shabtai'); if (g) N.lookAt('yoni', g.x, g.y + 1.6, g.z); N.gesture('yoni', 'thanks', 2.2); });
   }
   function plan() {
-    phase(k, 'plan'); k.lock(true); face(k, S.yosefAt);
+    phase(k, 'plan'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, S.yosefAt);
     k.dialogue(by('m25.07', 'm25.08', 'm25.09', 'm25.10', 'm25.11'), {
       wide: C.wide, holdCam: true, shots: { 'm25.07': C.phone, 'm25.09': 'wide', 'm25.10': C.shuki, 'm25.11': C.phone },
       onLine: (id) => { S.speak(/07|09|11/.test(id)); if (id === 'm25.10') jump(); },
@@ -722,7 +724,7 @@ function archiveRoom(k) {
     };
     seg(-X, Z0, X, Z0, (x, y) => (Math.abs(x) < 0.72 && y < 2.4) || (Math.abs(x - WX) < WW / 2 && y > W0 && y < W1)); seg(X, Z0, X, Z1); seg(X, Z1, -X, Z1); seg(-X, Z1, -X, Z0);
     B(pan, 0, 2.52, Z0 + 0.02, 1.7, 0.2, 0.12); for (const s of [-1, 1]) B(pan, s * 0.78, 1.25, Z0 - 0.02, 0.16, 2.5, 0.34);
-    { const y = (W0 + W1) / 2, h = W1 - W0 + 0.16; for (const s of [-1, 1]) B(pan, WX + s * (WW / 2 + 0.1), y, Z0 + 0.03, 0.24, h + 0.1, 0.12); B(pan, WX, W1 + 0.1, Z0 + 0.03, WW + 0.4, 0.26, 0.12); B(pan, WX, W0 - 0.02, Z0 + 0.1, WW + 0.5, 0.2, 0.3); B(pan, WX, y, Z0, 0.05, h, 0.05); B(pan, WX, y + 0.2, Z0, WW, 0.05, 0.05); }
+    { const y = (W0 + W1) / 2, h = W1 - W0 + 0.16; for (const s of [-1, 1]) B(pan, WX + s * (WW / 2 + 0.1), y, Z0 + 0.03, 0.24, h + 0.1, 0.12); B(pan, WX, W1 + 0.1, Z0 + 0.03, WW + 0.4, 0.26, 0.12); B(pan, WX, W0 - 0.02, Z0 + 0.1, WW + 0.5, 0.2, 0.3); for (const s of [-1, 1]) B(pan, WX + (s * WW) / 6, y, Z0, 0.05, h, 0.05); }
     // ארונות ספרים לאורך הקיר האחורי והצדדים
     const cols = ['#6b2a20', '#2c4a3a', '#2a3a5c', '#7a5a2a', '#4a2c44', '#8a7a58', '#3a3a3e', '#7c3a1e'];
     const shelf = (cx, cz, w, ry) => {
@@ -808,7 +810,7 @@ const archive = (k) => {
   const near = () => dist(k.pos(), A.stand) <= 1.5;
   const setTime = (tod) => { try { k.E.api('core').setTime(tod, day); } catch { /* */ } };
   function compare() {
-    phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.lock(true); face(k, A.stand); k.pose('inspect'); u = 0;
+    phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, A.stand); k.pose('inspect'); u = 0;
     k.cam({ ...camAt(A.P(0.02, A.top + 0.78, A.TZ - 0.62), A.P((A.stampA.x + A.stampB.x) / 2, A.top, A.TZ - 0.12), 46), ...HOLD });
     k.after(1.2, () => k.say(pick(k.s, 'm25.15'), k.s.kind, sunrise));
   }

@@ -194,7 +194,7 @@ function build(k) {
   {
     const w = 2 * R * Math.sin(WIN.half) + 0.12, hh = WIN.y1 - WIN.y0, y = (WIN.y0 + WIN.y1) / 2, cx = Math.cos(WIN.a) * (R - 0.06), cz = Math.sin(WIN.a) * (R - 0.06), ry = Math.PI / 2 - WIN.a;
     const at = (lx, ly, sx, sy, sz, c = wood) => B.add(box, c, M4(cx, y + ly, cz, 0, ry, 0).multiply(M4(lx, 0, 0, 0, 0, 0, sx, sy, sz)));
-    at(-w / 2, 0, 0.12, hh + 0.24, 0.18); at(w / 2, 0, 0.12, hh + 0.24, 0.18); at(0, hh / 2 + 0.06, w + 0.1, 0.12, 0.18); at(0, -hh / 2 - 0.06, w + 0.3, 0.1, 0.34); at(0, 0, 0.05, hh, 0.05); at(0, 0, w, 0.05, 0.05);
+    at(-w / 2, 0, 0.12, hh + 0.24, 0.18); at(w / 2, 0, 0.12, hh + 0.24, 0.18); at(0, hh / 2 + 0.06, w + 0.1, 0.12, 0.18); at(0, -hh / 2 - 0.06, w + 0.3, 0.1, 0.34); at(-w / 6, 0, 0.05, hh, 0.05); at(w / 6, 0, 0.05, hh, 0.05); // סורגים לאורך בלבד
   }
   // מדרגות אבן לאורך הקיר הצפוני, עולות אל פתח בתקרה, ומעקה ברזל
   for (let i = 0; i < 12; i++) {
@@ -302,9 +302,10 @@ function build(k) {
   bx(6.4, -1.05, 0.95, 0.35); bx(6.4, 1.05, 0.95, 0.35);
   bx(-4.75, 0, 0.62, 1.6); bx(-3.95, 2.35, 0.25, 0.25); bx(0.6, 4.4, 0.8, 0.45); bx(-1.95, 4.5, 0.75, 0.4);
   for (let i = 0; i < 9; i++) { const a = -0.62 - i * 0.2; bx(Math.cos(a) * 4.85, Math.sin(a) * 4.85, 0.5, 0.5); }
+  const bid = (E.api('world').poi('lighthouse') || {}).building ?? 13;
   const uncarve = carve(E, {
     x: TOWER.x, z: TOWER.z, r: 9, boxes: walls,
-    skip: (b) => b.minX < TOWER.x && b.maxX > TOWER.x && b.minZ < TOWER.z && b.maxZ > TOWER.z,
+    skip: (b) => b.id === bid, // קיר המגדל מפורק לכמה קופסאות — לפי המזהה של הבניין
     floor: (x, z) => { const dx = x - TOWER.x, dz = z - TOWER.z; return dx * dx + dz * dz < 7.5 * 7.5 ? F : null; },
   });
 
