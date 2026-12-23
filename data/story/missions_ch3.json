@@ -9,7 +9,7 @@
    "name": "הארכיון",
    "giver": "rivi",
    "summary": "ריבי מצאה בארכיון העירייה עקבות של \"הנשר\". מגיעים לפני הסגירה, ומחפשים בין המדפים את יומן הספינה.",
-   "start": {"after": ["m10"], "delay": 30, "time": "evening"},
+   "start": {"after": ["m10"], "delay": 30, "time": "evening", "clock": 0.35},
    "intro": {
     "kind": "call",
     "lines": [
@@ -87,7 +87,8 @@
      "m11"
     ],
     "delay": 10,
-    "time": "morning"
+    "time": "morning",
+    "clock": 0.35
    },
    "intro": {
     "kind": "msg",
@@ -284,7 +285,7 @@
    "name": "מישהו עוקב",
    "giver": "rivi",
    "summary": "רכב אפור נוסע אחרי יוסף כבר עשר דקות, ועוצר כשהוא עוצר. הגיע הזמן לברר מי זה.",
-   "start": {"after": ["m12"], "delay": 15, "time": "noon", "at": "marina"},
+   "start": {"after": ["m12"], "delay": 15, "time": "noon", "at": "marina", "clock": 0.35},
    "intro": {
     "kind": "call",
     "lines": [
@@ -390,7 +391,9 @@
      "m13"
     ],
     "delay": 30,
-    "time": "noon"
+    "time": "noon",
+    "nextDay": true,
+    "clock": 0.35
    },
    "intro": {
     "kind": "call",
@@ -564,7 +567,7 @@
    "name": "שבתאי מפענח",
    "giver": "shabtai",
    "summary": "שלושה רמזים, שולחן ריק, ושבתאי. מביאים לו את הכול, ורואים מה יוצא ביחד.",
-   "start": {"after": ["m14"], "delay": 0},
+   "start": {"after": ["m14"], "delay": 0, "clock": 0.35},
    "intro": {
     "kind": "call",
     "lines": [

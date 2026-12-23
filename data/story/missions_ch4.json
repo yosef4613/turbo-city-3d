@@ -9,7 +9,7 @@
    "name": "המכולה",
    "giver": "yaakov",
    "summary": "יעקב, מנהל משמרת בנמל, רוצה להראות ליוסף משהו. בלילה, בשקט, ורחוק מהמצלמה.",
-   "start": {"after": ["m15"], "delay": 30, "time": "night"},
+   "start": {"after": ["m15"], "delay": 30, "time": "night", "clock": 0.3},
    "intro": {
     "kind": "call",
     "lines": [
@@ -76,7 +76,7 @@
    "name": "מעקב",
    "giver": "yaakov",
    "summary": "משאית של מגה־מוטורס יוצאת מהנמל. עוקבים אחריה בלי שהנהג ישים לב, ומגלים לאן היא נוסעת.",
-   "start": {"after": ["m16"], "delay": 20, "time": "morning"},
+   "start": {"after": ["m16"], "delay": 20, "time": "morning", "clock": 0.35},
    "intro": {
     "kind": "call",
     "lines": [
@@ -160,7 +160,7 @@
    "name": "מרדף משטרה",
    "giver": "alon",
    "summary": "מישהו התלונן על יוסף, ורס\"ר אלון מחפש אותו בכל העיר. קודם מתחמקים, ואז מוכיחים.",
-   "start": {"after": ["m17"], "delay": 15},
+   "start": {"after": ["m17"], "delay": 15, "clock": 0.35},
    "intro": {
     "kind": "radio",
     "lines": [
@@ -294,7 +294,7 @@
    "start": {
     "after": ["m18"],
     "delay": 20,
-    "time": "noon", "requireMoney": 1000,
+    "time": "noon", "clock": 0.35, "requireMoney": 1000,
     "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90}
    },
    "intro": {
@@ -380,6 +380,7 @@
     "after": ["m19"],
     "delay": 0,
     "time": "dawn",
+    "clock": 0.15,
     "bridge": {"kind": "call", "char": "yaakov", "after": 8, "remind": 60}
    },
    "intro": {
