@@ -11,7 +11,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }); page.setDefaultTimeout(300000);
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /חדרים|\[rooms\]|shader|Shader/.test(t)) console.log('  [' + m.type() + ']', t.slice(0, 700)); }); page.on('pageerror', (e) => console.log('  [pageerror]', e.stack.slice(0, 600)));
-  await page.goto(server.url + `?test&nosave&nomenu&rstill&quality=${q}&rq=${q}&tod=${tod}${has('first') ? '' : ''}`);
+  await page.goto(server.url + `?test&nosave&nomenu&rstill&quality=low&rq=low&tod=${tod}${has('first') ? '' : ''}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 240000 });
   if (!has('hud')) await page.addStyleTag({ content: '.tcui{display:none!important}' });
   if (has('first')) await page.evaluate(() => window.__TC3D.settings.set('interiorCam', 'first'));
@@ -19,6 +19,8 @@ try {
   console.log('כניסה:', ok, Date.now() - t0, 'ms', JSON.stringify(await page.evaluate(() => window.__TC3D.api('city').rooms().stats())));
   if (!ok) { console.log(await page.evaluate(() => window.__TC3D.api('city').rooms().err())); process.exitCode = 1; }
   const snap = async (name) => { await page.evaluate(() => { const T = window.__TC3D; T.stepOnly(2); for (let i = 0; i < 6; i++) T.stepOnly(12); T.render(); }); const f = path.join(out, `${id}_${name}_${q}${+tod > 19 || +tod < 6 ? '_night' : ''}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 80 }); const s = await page.evaluate(() => { const r = window.__TC3D.api('render').renderer().info.render, s = window.__TC3D.api('city').rooms().stats(); return { calls: r.calls, tris: r.triangles, vis: s.vis.length, people: s.people }; }); console.log('📷', f, JSON.stringify(s)); };
+  // נטענים ב-low (העיר בחוץ כבדה לעיבוד בתוכנה) ועוברים לאיכות המבוקשת כשכבר בפנים
+  if (q !== 'low') { await page.evaluate((q) => window.__TC3D.settings.set('quality', q), q); await page.waitForTimeout(500); }
   await page.waitForTimeout(300);
   if (opt('eval')) console.log('eval:', JSON.stringify(await page.evaluate(opt('eval'))));
   if (!views.length && !has('all')) await snap('enter');

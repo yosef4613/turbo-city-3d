@@ -17,6 +17,7 @@ def score(s):
         k = sum(n for t, n in toks.items() if w in t and not (BENIGN.search(t) and t != w))
         if k: c[w] = k
     for w in HE:
+        if w not in s: continue   # בלי המילה עצמה אין מה לחפש עם הקידומות (הביטוי יקר על מאות מ"ב של קול מקודד)
         k = len(HEP[w].findall(s)) if w in HEP else s.count(w)
         if k: c[w] = k
     sc = sum(EN.get(w, HE.get(w, 0)) * k for w, k in c.items()) / n
