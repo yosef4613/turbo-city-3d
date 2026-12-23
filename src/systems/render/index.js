@@ -12,7 +12,7 @@ import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
 import { createWater } from './water.js';
-import { createWeatherState, createRain, KINDS } from './weather.js';
+import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
@@ -29,7 +29,8 @@ const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
 // כרטיס מסך משולב חלש (Intel HD/UHD 6xx וכדומה — אצל הבעלים HD 620: ‏6–11 fps ב-high): האוטומטית מתחילה ב-low
 // וברזולוציה 80%, ויכולה לרדת עד 60%. ‏Iris Xe / Radeon משולב — מתחילים בבינונית (כמו כולם).
 export const WEAK_GPU = /Intel.*\b(U?HD) Graphics|Intel\(R\) (U?HD)\b|Intel.*\bGMA\b|Mali|Adreno|PowerVR|Mesa Intel.*\b(U?HD|HSW|BDW|SKL|KBL|CFL)\b/i;
-const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
+const RAIN_COUNT = { high: 6500, medium: 4500, low: 3400 };
+const SPLASH_COUNT = { high: 520, medium: 420, low: 340 };
 const OVERCAST = new THREE.Color(0x94a3b2);
 const WET_DARK = 0.6;
 const INTERIOR_EXPOSURE = 0.38;
@@ -116,7 +117,8 @@ export default function createRender() {
   let lastEnvFrame = -999;
   let time = 0;
   let frames = 0;
-  let flash = 0, nextFlash = 3;
+  let flash = 0, rainbow = 0;
+  const bolts = createLightning();
   let lastWet = -1;
   let envTod = -99, envOvercast = -1, envDirty = true;
   let camKey = '';
@@ -175,6 +177,7 @@ export default function createRender() {
     return a.id - b.id;
   }
 
+  const viewFov = () => 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect); // רוחב שדה הראייה, רדיאנים
   const absHours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 
@@ -218,18 +221,20 @@ export default function createRender() {
 
     // הערפל / האופק
     setLin(fogC, L.fog);
-    const ocBright = (0.075 + 0.925 * Math.pow(day, 0.8)) * (1 - 0.25 * Math.min(1, W.rain));
+    const ocBright = (0.075 + 0.925 * Math.pow(day, 0.8)) * (1 - 0.25 * Math.min(1, W.rain)) * (1 - 0.3 * clamp01((oc - 0.8) / 0.12)); // סערה — כהה מגשם רגיל
     tmpC.copy(OVERCAST).multiplyScalar(ocBright);
     if (W.fog > 0.002) tmpC.lerp(tmpC2.set(0xc9cfd3).multiplyScalar(ocBright), 0.6);
     fogC.lerp(tmpC, Math.min(1, oc * 1.05));
     scene.fog.color.copy(fogC);
+    // הבזק ברק: גם הערפל הרחוק מואר — אותו צבע שהשמיים מוסיפים באופק (sky.js); fogC עצמו לא משתנה (הוא נאפה לקובייה)
+    if (flash > 0) { const k = flash * 0.125, F = scene.fog.color; F.r += 0.62 * k; F.g += 0.7 * k; F.b += k; }
     scene.fog.density = W.fog;
 
     // אור הסביבה
     setLin(hemi.color, L.hemiSky);
     setLin(hemi.groundColor, L.hemiGround);
     hemi.color.lerp(tmpC, oc * 0.7);
-    hemi.intensity = L.hemiInt * (1 + oc * 0.7) + flash * 2.2;
+    hemi.intensity = L.hemiInt * (1 + oc * 0.7) + flash * 1.6;
     scene.environmentIntensity = L.envInt * (1 - oc * 0.25);
 
     // הערפל לכיוון השמש (aerial perspective)
@@ -244,7 +249,8 @@ export default function createRender() {
 
     // השמיים (sky.js — אותן עקומות)
     const U = sky.uniforms;
-    skyOpt.time = time; skyOpt.flash = flash * 0.5; skyOpt.rainbow = 0;
+    skyOpt.time = time; skyOpt.flash = flash * 0.5; skyOpt.rainbow = rainbow;
+    U.uBolt.value.copy(bolts.L.bolt);
     applySky(sky, L, W, skyOpt);
     // ההחזר מהקרקע במפת הסביבה: קרקע מוארת בשמש (אלבדו ~0.25) — אור חם על קירות בצל
     U.uGroundColor.value.set(0x9a8670).convertSRGBToLinear()
@@ -348,6 +354,39 @@ export default function createRender() {
     scene.environment = dbg.has('noenvmap') ? null : envTarget.texture; // noenvmap — למדידה בלבד (tests/perf/gpu)
   }
 
+  // ---------- גשם ----------
+  // הגובה לנתזים: כביש / גשר / רציף / קרקע (world.raycastGround); במים — אין נתזים (המים מציירים טבעות בעצמם)
+  let lampsLinked = false, wApi = null;
+  const ppos = { x: 0, y: 0, z: 0, heading: 0 };
+  function splashY(x, z) {
+    const y = wApi.raycastGround ? wApi.raycastGround(x, z) : wApi.heightAt(x, z);
+    return !Number.isFinite(y) || (y < 0.6 && wApi.isWater(x, z)) ? null : y;
+  }
+  function updateRain(dt) {
+    const W = wx.S.cur, RU = rain.uniforms;
+    rain.mesh.visible = W.rain > 0.02;
+    if (!rain.mesh.visible) return;
+    // המדים של פנסי הרחוב — של city (אותם אובייקטים: כל שינוי שם מגיע לכאן)
+    if (!lampsLinked) {
+      const C = ctx.api('city'), LU = C && C.lampUniforms ? C.lampUniforms() : null;
+      if (LU) for (const k of ['uLampTex', 'uLampGrid', 'uLampCol', 'uLampSlots']) RU[k].value = LU[k].value;
+      if (LU && LU.uLampTex.value) lampsLinked = LU;
+    } else RU.uLampSlots.value = lampsLinked.uLampSlots.value;
+    // פנסי הרכב של השחקן (בחושך)
+    const P = ctx.api('player');
+    RU.uHead.value.w = 0;
+    if (L.night > 0.05 && P && P.vehicle && P.vehicle() != null && P.positionInto) {
+      const p = P.positionInto(ppos), h = p.heading || 0;
+      RU.uHeadDir.value.set(Math.sin(h), -Math.cos(h));
+      RU.uHead.value.set(p.x + Math.sin(h) * 1.9, p.y + 0.7, p.z - Math.cos(h) * 1.9, L.night * 0.9);
+    }
+    RU.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
+    RU.uColor.value.copy(fogC).multiplyScalar(1.25).add(tmpC2.copy(hemi.color).multiplyScalar(hemi.intensity * lerp(0.12, 0.3, L.night)));
+    wApi = ctx.api('world');
+    const cp = camera.position, on = interior === 0 && wApi && wApi.heightAt;
+    rain.update(dt, camera, Math.min(1.35, W.rain), W.wind, on ? splashY : null, on ? wApi.heightAt(cp.x, cp.z) : 0);
+  }
+
   // ---------- כביש רטוב ----------
   function applyWet() {
     const w = wx.S.wet;
@@ -376,7 +415,8 @@ export default function createRender() {
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
     if (sky.setCache) sky.setCache(renderer, level === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull, restored);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
-    rain = createRain(RAIN_COUNT[level]);
+    rain = createRain(RAIN_COUNT[level], SPLASH_COUNT[level]);
+    lampsLinked = false;
     scene.add(rain.mesh);
     camKey = '';
     if (emit) ctx.emit('render:quality', { level });
@@ -626,9 +666,13 @@ export default function createRender() {
       const prev = wx.S.kind;
       if (!KINDS.includes(kind)) return;
       wx.S.manualUntil = absHours() + 3;
+      if (transitionSec <= 0) envDirty = true; // החלפה מיידית — גם השמיים האפויים מיד (בלי תפר בין פאות)
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
+    // הבזק ברק עכשיו, מול המצלמה (צילומים, משימות); visible=false — רק הבזק בעננים
+    strike(visible = true) { camera.getWorldDirection(waterFwd); bolts.strike(Math.atan2(waterFwd.x, waterFwd.z), viewFov(), visible, true); },
+    rainbow: () => Math.round(rainbow * 100) / 100,
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     // צבעי השמיים של הרגע (שעה + מזג אוויר) לתוך צבעים קיימים — להשתקפות המזויפת בחלונות ובשלוליות (city), בלי טבלה נפרדת
@@ -829,6 +873,7 @@ export default function createRender() {
     },
     update(dt) {
       wx.step(dt);
+      { const t = rainbowTarget(wx.S, lightAt(ctx.clock.tod).sun.elevDeg); rainbow += (t - rainbow) * Math.min(1, dt / 3); if (rainbow < 0.003 && t < 0.003) rainbow = 0; } // תצוגה בלבד
       if (autoWeather) {
         const H = absHours();
         if (H >= wx.S.manualUntil) {
@@ -858,12 +903,9 @@ export default function createRender() {
       if (key !== camKey) { camKey = key; camera.updateProjectionMatrix(); shadows.updateFrustums(); }
 
       // ברקים (קישוט — מותר Math.random ב-frame)
-      if (wx.S.kind === 'storm' && wx.S.cur.rain > 0.8) {
-        nextFlash -= dt;
-        if (nextFlash <= 0) { flash = 1; nextFlash = 2.5 + Math.random() * 9; if (Math.random() < 0.4) nextFlash = 0.18; }
-      }
-      flash *= Math.exp(-dt * 7);
-      if (flash < 0.01) flash = 0;
+      camera.getWorldDirection(waterFwd);
+      bolts.update(dt, wx.S.kind === 'storm' && wx.S.t > BOLT_T && wx.S.cur.rain > 0.8 && interior === 0, Math.atan2(waterFwd.x, waterFwd.z), viewFov(), wx.S.cur.rain < 0.3);
+      flash = bolts.L.flash;
 
       applyLighting();
       if (dbg.size) applyDebug();
@@ -876,20 +918,14 @@ export default function createRender() {
       if (frames % 15 === 1 || override) checkWater();
       water.uniforms.uTime.value = time;
 
-      const W = wx.S.cur;
-      rain.mesh.visible = W.rain > 0.02;
-      if (rain.mesh.visible) {
-        const RU = rain.uniforms;
-        RU.uTime.value = time;
-        RU.uCam.value.copy(camera.position);
-        RU.uOpacity.value = Math.min(1, W.rain) * 0.32;
-        RU.uColor.value.copy(hemi.color).multiplyScalar(0.25 + hemi.intensity * 0.35 + flash);
-        RU.uWind.value.set(2.2, 1.0).multiplyScalar(W.wind * 1.6);
-      }
+      updateRain(dt);
 
       if (probe) probe.open();
       updateEnv(false);
-      if (sky.updateCache) sky.updateCache(renderer);
+      if (sky.updateCache) {
+        // במעבר מזג אוויר קצר — פאה בכל פריים (אחרת רואים מדרגת בהירות בין פאות הקובייה)
+        for (let i = wx.S.t < 1 && wx.S.dur <= 30 ? 3 : 1; i > 0; i--) sky.updateCache(renderer);
+      }
       sky.mesh.position.copy(camera.position);
       // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
       sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));
