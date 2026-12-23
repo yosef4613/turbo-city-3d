@@ -83,6 +83,8 @@ window.__solveMission = function solveMission(id, opts) {
       T.step(2);
       continue;
     }
+    // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
+    if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
     // הפעולות של הפרקים (רדיו, צופר, החזקה): כמו שחקן
     if (/^R — /.test(a.objective)) { T.step(10); T.input.tap('radio'); T.step(10); continue; }
     if (/^H — /.test(a.objective)) { T.input.hold('horn'); T.step(4); T.input.release('horn'); T.step(4); continue; }
@@ -113,6 +115,9 @@ window.__solveMission = function solveMission(id, opts) {
         } else { tp(tg); T.step(4); }
         break;
       }
+      case 'tail':
+        if (a.phase === 'park') { if (tg) tp(tg); T.step(30); break; } // המשאית הגיעה: חונים
+        // falls through
       case 'follow': {
         if (!tg) { T.step(10); break; }
         const vid = V.nearest(tg.x, tg.z, 6);
@@ -192,6 +197,7 @@ window.__solveMission = function solveMission(id, opts) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
           if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }
           else tp(tg);
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1.5) { same = 0; lastTg = { x: tg.x, z: tg.z }; } else if (!lastTg) lastTg = { x: tg.x, z: tg.z }; // היעד הולך (דמות שמובילה) — זו לא תקיעה
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
           if (/^[EF] — /.test(a.objective)) M.trigger('interact');

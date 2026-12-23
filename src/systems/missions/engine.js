@@ -482,6 +482,9 @@ export function createEngine(ctx, story, acts) {
     isDone: (id) => done.has(id),
     rng: () => rng(),
     isWater: (x, z) => env().isWater(x, z),
+    time: () => t, // זמן משחק, לקובצי הפרקים
+    // נעילת שליטה בכוונה (סצנה, מיני־משחק) מתוך עזר שאין לו גישה ל-st: כל קריאה מקדמת את מונה ההתקדמות (active().locked), false — שחרור
+    lockMark: (on = true) => { if (M && M.st) M.st.stgLock = on ? (M.st.stgLock || 0) + 1 : 0; },
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     nf: (n) => nfmt.format(n),
     kit: KIT, // עזרי הפעולות לקובצי הפרקים (actions/ch*.js)
@@ -1496,6 +1499,7 @@ export function createEngine(ctx, story, acts) {
       else if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // שלב של פרק שנועל בכוונה: מספר שעולה כל עוד הוא מתקדם
       if (M.def.card === false) out.card = false;
       if (M.st && M.st.phase) out.phase = M.st.phase;
+      if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // במה שנועלת שליטה בכוונה (player/rescue.js)
       return out;
     },
     start: (id, opts = {}) => start(id, opts),

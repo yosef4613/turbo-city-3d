@@ -48,7 +48,7 @@ async function reset(x, z, heading = 0) {
 // ---------- א) m19: הרציף והדולפין ----------
 {
   await reset(950, 1185, -Math.PI / 2);
-  await ev(() => { const M = window.__TC3D.api('missions'); M.start('m19', { force: true, from: 2 }); window.__TC3D.step(30); });
+  await ev(() => { const M = window.__TC3D.api('missions'); M.start('m19', { force: true, from: 3 }); window.__TC3D.step(30); });
   const boat = await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), a = T.api('missions').active(); const t = a && a.target; const id = t && V.nearest(t.x, t.z, 6); const v = id && V.get(id); return v ? { id, x: v.x, z: v.z, type: v.type, water: T.api('world').isWater(v.x, v.z), deckNear: T.api('world').deckAt(v.x, v.z + 2.8) ?? T.api('world').deckAt(v.x, v.z - 2.8) } : null; });
   ok('m19.s3: הדולפין צמוד לרציף, במים', boat && boat.water && boat.deckNear != null, JSON.stringify(boat));
   // הליכה אמיתית במקשים: מערבה מהחוף אל הדק (x<936), לאורך הרציף

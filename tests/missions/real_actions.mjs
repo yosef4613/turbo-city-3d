@@ -68,26 +68,52 @@ const CASES = [
     stops: [{ step: 'm09.s2', wait: 120, shot: 'm09_gideon_offer', check: (r) => (has(r.held, 'parcel') ? '' : 'המעטפה לא ביד של גדעון') }],
   },
   // ---------- פרק 3 ----------
-  { id: 'm11', title: 'היומן בארכיון', actions: [['inspect', 'paper']], stops: [{ phase: 'look', wait: 110, shot: 'm11_logbook', check: (r) => (r.pose ? '' : 'אין תנוחת בדיקה') }] },
   {
-    id: 'm12', title: 'החריטה במגדל השעון והלוחית במזח',
-    actions: [['inspect', 'stone_rose'], ['inspect', 'iron_plate']],
+    id: 'm11', title: 'החיפוש בארכיון: מגירות, היומן, חידת המפה וספר המבקרים',
+    actions: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
     stops: [
-      { step: 'm12.s2', phase: 'look', wait: 110, shot: 'm12_stone_rose', check: (r) => (r.pose === 'inspect' ? '' : 'לא מתכופף: ' + r.pose) },
-      { step: 'm12.s6', phase: 'look', wait: 110, shot: 'm12_iron_plate', check: () => '' },
+      { step: 'm11.s2', phase: 'open', wait: 100, shot: 'm11_drawer', check: () => '' },
+      { step: 'm11.s2', phase: 'carry', wait: 30, shot: 'm11_carry_logbook', check: (r) => (/^carry/.test(r.pose || '') ? '' : 'היומן לא ביד: ' + r.pose) },
+      { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
     ],
   },
-  { id: 'm13', title: 'הרכב הנטוש: כרטיס ופתק על המושב', actions: [['inspect', 'card_note']], stops: [{ phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
-  { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'look', wait: 110, shot: 'm14_survey_post', check: () => '' }] },
-  { id: 'm15', title: 'הרמזים על שולחן העבודה', actions: [['inspect', 'clues']], stops: [{ phase: 'look', wait: 110, shot: 'm15_clues_table', check: () => '' }] },
+  {
+    id: 'm12', title: 'טבעת האבן מול השבשבת, הסלע, נחום, והחלודה במזח',
+    actions: [['inspect', 'stone_rose'], ['inspect', 'iron_plate']],
+    stops: [
+      { step: 'm12.s2', phase: 'mini_look', wait: 20, shot: 'm12_ring', check: (r) => (r.pose === 'work' ? '' : 'הידיים לא על הטבעת: ' + r.pose) },
+      { step: 'm12.s3', phase: 'fall', wait: 80, shot: 'm12_boulder', check: () => '' },
+      { step: 'm12.s5', phase: 'talk', wait: 260, shot: 'm12_nahum', check: () => '' },
+      { step: 'm12.s6', phase: 'mini_posts', wait: 20, shot: 'm12_old_pier', check: () => '' },
+    ],
+  },
+  { id: 'm13', title: 'המרדף, ואז הכרטיס והפתק ביד', actions: [['inspect', 'card_note']], stops: [{ step: 'm13.s2', phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
+  { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'mini_scope', wait: 20, shot: 'm14_scope', check: (r) => (r.pose === 'look' ? '' : 'לא מסתכל בקנה: ' + r.pose) }] },
+  {
+    id: 'm15', title: 'שלושה רמזים, השרטוט, ומפת הנמל',
+    actions: [['place', 'rose'], ['place', 'note'], ['place', 'plate'], ['inspect', 'blueprint'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
+    stops: [
+      { step: 'm15.s2', phase: 'seq', wait: 150, shot: 'm15_decode', check: () => '' },
+      { step: 'm15.s2', phase: 'mini_map', wait: 90, shot: 'm15_port_map', check: () => '' },
+    ],
+  },
   // ---------- פרק 4 ----------
   {
-    id: 'm16', title: 'הולכים עם יעקב, החותמת על המכולה והציוד בחריץ',
-    actions: [['inspect', 'container']],
+    id: 'm16', title: 'קסדה, השומר עם הפנס, המנוף, החותמת, החריץ והשומר שחזר',
+    actions: [['wear', 'helmet'], ['hide', 'guard'], ['lower', 'container'], ['scrape', 'container'], ['peek', 'container'], ['hide', 'guard']],
+    phases: ['m16.s3|hide', 'm16.s3b|mini', 'm16.s4|hide'],
     stops: [
-      { step: 'm16.s3', wait: 60, shot: 'm16_walk_with_yaakov', check: () => '' },
-      { step: 'm16.s4', phase: 'look', wait: 150, shot: 'm16_container_stamp', check: (r) => (r.props.some((p) => p.kind === 'container') ? '' : 'אין מכולה') },
+      { step: 'm16.s2', phase: 'talk', wait: 90, shot: 'm16_helmet', check: () => '' },
+      { step: 'm16.s3', phase: 'hide', wait: 120, shot: 'm16_guard_light', check: () => '' },
+      { step: 'm16.s3b', phase: 'mini:show', wait: 60, shot: 'm16_crane', check: (r) => (r.pose === 'work' ? '' : 'לא מפעיל את המנוף: ' + r.pose) },
+      { step: 'm16.s4', phase: 'mini:scrape', wait: 40, shot: 'm16_scrape', check: (r) => (r.pose === 'look' ? '' : 'לא מגרד: ' + r.pose) },
     ],
+  },
+  {
+    id: 'm17', title: 'המשאית, העצירה בצד, והחתול במרינה',
+    actions: [['cat', 'can']],
+    phases: ['m17.s2|tail', 'm17.s2|stop', 'm17.s2b|sneak', 'm17.s3|mini'],
+    stops: [{ step: 'm17.s3', wait: 60, shot: 'm17_listen', check: (r) => (r.pose === 'inspect' ? '' : 'לא מתכופף מאחורי הארגזים: ' + r.pose) }],
   },
   {
     id: 'm18', title: 'ההוכחות מיעקב, לרכב, ולידיים של אלון',
@@ -97,8 +123,8 @@ const CASES = [
       { step: 'm18.s4', phase: 'place', wait: 90, shot: 'm18_evidence_to_alon', check: (r) => (r.hand === 'briefcase' ? '' : 'התיק לא ביד') },
     ],
   },
-  { id: 'm19', title: 'נחום מוסר את המפתח של הדולפין', actions: [['receive', 'keys']], stops: [{ step: 'm19.s2', wait: 120, shot: 'm19_boat_key', check: (r) => (has(r.held, 'keys') ? '' : 'המפתח לא ביד של נחום') }] },
-  { id: 'm20', title: 'הכננת מושכת את התיבה, ופותחים אותה', actions: [['winch', 'chest'], ['inspect', 'chest']], stops: [{ step: 'm20.s4', phase: 'look', wait: 150, shot: 'm20_open_chest', check: () => '' }] },
+  { id: 'm19', title: 'נחום מוסר את המפתח של הדולפין', actions: [['receive', 'keys'], ['pull', null], ['pull', null]], stops: [{ step: 'm19.s2', wait: 120, shot: 'm19_boat_key', check: (r) => (has(r.held, 'keys') ? '' : 'המפתח לא ביד של נחום') }] },
+  { id: 'm20', title: 'צוללים אל האונייה, הכננת מעלה את התיבה, הרודפים נרתעים, ופותחים אותה על המזח', actions: [['jump', null], ['hook', 'chest'], ['winch', 'chest'], ['rocks', null], ['unload', 'chest'], ['place', 'chest'], ['inspect', 'chest'], ['take', 'paper']], stops: [{ step: 'm20.s4', phase: 'look', wait: 150, shot: 'm20_open_chest', check: () => '' }] },
   // ---------- פרק 5 ----------
   {
     id: 'm21', title: 'שקי חול לשוק, וגנרטור שמחברים בבית החולים',
