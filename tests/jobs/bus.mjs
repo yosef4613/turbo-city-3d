@@ -3,7 +3,7 @@
 //   line — עוצרים בכל תחנה, F פותח, עולים ויורדים, F סוגר · school — ילד שרץ לתחנה, כולם נספרים והמלמד מאשר ·
 //   airport — F מעמיס ומוריד מזוודות · express — מדלגים על תחנות ריקות ועוצרים כשצלצלו.
 //   ביטול באמצע ומהר מדי: הכול מתנקה. דילוג על נוסעים שלוש פעמים — העבודה נכשלת.
-// "נהיגה" בבדיקה: האוטובוס מוצב בתחנה (vehicles.teleport) — נבדקת הלוגיקה של התחנה, לא הנהיגה. --drive: גם נסיעה אמיתית במקשים.
+// "נהיגה" בבדיקה: האוטובוס מוצב בתחנה (vehicles.teleport) — נבדקת הלוגיקה של התחנה, ותחנה אחת (line, השנייה) במקשים: גז, בלם ועצירה.
 // שימוש: node tests/jobs/bus.mjs [--no-build] [--shots] [--only line,school]
 import { openGame, results, ok, finish, build } from './career_helpers.mjs';
 
@@ -53,7 +53,16 @@ try {
               for (let q = 0; q < 200 && dbg() && dbg().i === lastI; q++) { T.step(10); if (q % 20 === 0) await sleep(0); }
               T.input.release('up'); out.skipped++; continue;
             }
-            far(0); T.step(20);
+            if (mode === 'line' && d.i === 1) {
+              // נהיגה אמיתית: 60 מ' לפני התחנה, גז ואז בלם
+              const I = T.input; let q = 0;
+              I.hold('up'); for (; q < 400 && dbg().rel.along > 20; q++) T.step(2); I.release('up');
+              for (; q < 900; q++) { const v = V.get(vid), a = dbg().rel.along; if (Math.abs(v.speed) < 0.4 && a < 4) break; const stopIn = (v.speed * v.speed) / 9; if (stopIn > a - 0.5) { I.release('up'); I.hold('down'); } else { I.release('down'); if (v.speed < 2.2) I.hold('up'); else I.release('up'); } T.step(2); }
+              I.release('up'); I.release('down'); T.step(10);
+              out.drove = { docked: dbg().docked, along: +dbg().rel.along.toFixed(1), gap: +dbg().rel.gap.toFixed(1), comfort: dbg().comfort };
+              if (!dbg().docked) far(0);
+            } else far(0);
+            T.step(20);
           }
           if (dbg().docked) { M.trigger('interact'); out.doors++; out.stops++; T.step(10); } else T.step(6);
         } else if (d.phase === 'board') {
@@ -77,6 +86,7 @@ try {
     if (argv.includes('-v')) console.log(r.objs.join('\n   '));
     ok(`${mode}: הושלם ושולם`, r.done && r.paid > 0, r.done ? `₪${r.paid}` : JSON.stringify({ why: r.why, stuck: r.stuck, last: r.last }).slice(0, 600));
     ok(`${mode}: נוסעים אמיתיים עלו (דמויות), ושום דבר לא נשאר אחרי`, r.crowd && r.maxAboard > 1 && !r.left.length, `עד ${r.maxAboard} באוטובוס · ${r.left.join()}`);
+    if (mode === 'line') ok('line: עצירה אמיתית במקשים — בתחנה, צמוד למדרכה', r.drove && r.drove.docked, JSON.stringify(r.drove));
     if (mode === 'school') ok('school: ילד רץ לתחנה, ואף אחד לא נשאר', r.runner && r.ev && r.ev.missed === 0, JSON.stringify(r.ev));
     if (mode === 'airport') ok('airport: המזוודות הועמסו לתא המטען', r.bagsHold >= 3, 'בתא: ' + r.bagsHold);
     if (mode === 'express') ok('express: תחנות ריקות — בלי לעצור ובלי קנס', r.skipped >= 2 && r.ev && r.ev.missed === 0, `דילוגים ${r.skipped} · עצירות ${r.stops}`);
