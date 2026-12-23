@@ -7,7 +7,7 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { normRing, wall } from './buildings.js';
 import { FONT } from './brands.js';
-import { subtractTri, clipHalf } from './roads.js';
+import { subtractTri, clipTri } from './roads.js';
 import { drain } from '../../shared/slice.js';
 
 const GRID = 24;
@@ -68,17 +68,16 @@ function roadCutter(env) {
         const next = [];
         for (const p of pieces) {
           // החלק המשותף: אם אין, או שהכביש במפלס אחר בנקודה הזו (גשר מעל / כביש בתעלה) — לא חותכים
-          let r = p;
-          for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, t.p[i], t.p[(i + 1) % 3], true);
-          if (r.length < 3) { next.push(p); continue; }
+          const rn = clipTri(p, t.p), r = clipTri.out;
+          if (rn < 3) { next.push(p); continue; }
           let ar = 0, mx = 0, mz = 0;
-          for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length]; ar += A[0] * B[1] - B[0] * A[1]; mx += A[0]; mz += A[1]; }
-          mx /= r.length; mz /= r.length;
+          for (let i = 0; i < rn; i++) { const a = i * 2, b = i + 1 === rn ? 0 : a + 2; ar += r[a] * r[b + 1] - r[b] * r[a + 1]; mx += r[a]; mz += r[a + 1]; }
+          mx /= rn; mz /= rn;
           if (Math.abs(ar) / 2 < 1e-4) { next.push(p); continue; }
           // d = המשטח פחות הכביש: מוסתר מתחת לאספלט (≥ 4 ס"מ בכל נקודה; הבדיקה סופרת מ-3 ס"מ — מרווח) — לא חותכים (בלי
           // שברים מיותרים = בלי משולשים נוספים); הכביש רחוק מתחת (תעלה) או מעל (גשר) — מפלס אחר, לא חותכים
           let dmax = yOf(mx, mz) - planeY(t, mx, mz), dabs = Math.abs(dmax);
-          for (const v of r) { const d = yOf(v[0], v[1]) - planeY(t, v[0], v[1]); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
+          for (let i = 0; i < rn; i++) { const vx = r[i * 2], vz = r[i * 2 + 1], d = yOf(vx, vz) - planeY(t, vx, vz); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
           if (dmax < -0.04 || dabs > 1.5) { next.push(p); continue; }
           for (const o of subtractTri(p, t.p)) next.push(o);
         }

@@ -826,10 +826,36 @@ export function subtractTri(poly, T) {
   }
   return out;
 }
+// (r4-load) מצולע קמור ∩ משולש — אותו חיתוך כמו שלוש קריאות ל-clipHalf(…, true), בשני מאגרים קבועים (עשרות אלפי
+// בדיקות חפיפה בעליית המשחק, רובן "אין"). מחזיר את מספר הקודקודים; הנקודות — ב-clipTri.out: ‏[x0, z0, x1, z1, …]
+let CA = new Float64Array(256), CB = new Float64Array(256);
+export function clipTri(poly, T) {
+  let n = poly.length;
+  if (n * 2 + 16 > CA.length) { CA = new Float64Array(n * 4 + 32); CB = new Float64Array(n * 4 + 32); }
+  let src = CA, dst = CB;
+  for (let i = 0; i < n; i++) { src[i * 2] = poly[i][0]; src[i * 2 + 1] = poly[i][1]; }
+  for (let e = 0; e < 3 && n >= 3; e++) {
+    const a = T[e], b = T[e === 2 ? 0 : e + 1], ax = a[0], az = a[1], ex = b[0] - ax, ez = b[1] - az;
+    const d0 = ex * (src[1] - az) - ez * (src[0] - ax);
+    let dq = d0, m = 0;
+    for (let i = 0; i < n; i++) {
+      const last = i + 1 === n, k = last ? 0 : i * 2 + 2, px = src[i * 2], pz = src[i * 2 + 1], qx = src[k], qz = src[k + 1], dp = dq;
+      dq = last ? d0 : ex * (qz - az) - ez * (qx - ax);
+      if (dp >= 0) { dst[m++] = px; dst[m++] = pz; }
+      if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); dst[m++] = px + (qx - px) * t; dst[m++] = pz + (qz - pz) * t; }
+    }
+    n = m >> 1;
+    const w = src; src = dst; dst = w;
+  }
+  clipTri.out = src;
+  return n;
+}
 export function interArea(poly, T) {
-  let r = poly;
-  for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, T[i], T[(i + 1) % 3], true);
-  return r.length >= 3 ? polyArea(r) : 0;
+  const n = clipTri(poly, T), r = clipTri.out;
+  if (n < 3) return 0;
+  let s = 0;
+  for (let i = 0; i < n; i++) { const a = i * 2, b = i + 1 === n ? 0 : a + 2; s += r[a] * r[b + 1] - r[b] * r[a + 1]; }
+  return Math.abs(s) / 2;
 }
 const distSeg = (p, a, b) => {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
@@ -849,8 +875,8 @@ function emitWalk(w, ctx) {
   const yb = (w.bI0 + w.bI1 + w.bO0 + w.bO1) / 4;
   const ix = (w.I0[0] + w.I1[0] + w.O0[0] + w.O1[0]) / 4, iz = (w.I0[1] + w.I1[1] + w.O0[1] + w.O1[1]) / 4;
   // מרובע לא קמור / מתהפך (פינה בין זרועות חופפות) → שני משולשים
-  const cr = [0, 1, 2, 3].map((i) => cross2(quad[i], quad[(i + 1) % 4], quad[(i + 2) % 4]));
-  const convex = cr.every((c) => c > 1e-6) || cr.every((c) => c < -1e-6);
+  const c0 = cross2(quad[0], quad[1], quad[2]), c1 = cross2(quad[1], quad[2], quad[3]), c2 = cross2(quad[2], quad[3], quad[0]), c3 = cross2(quad[3], quad[0], quad[1]);
+  const convex = (c0 > 1e-6 && c1 > 1e-6 && c2 > 1e-6 && c3 > 1e-6) || (c0 < -1e-6 && c1 < -1e-6 && c2 < -1e-6 && c3 < -1e-6);
   let pieces = convex ? [quad] : [[w.I0, w.I1, w.O1], [w.I0, w.O1, w.O0]].filter((t) => polyArea(t) > 1e-4);
   const cut = [];
   for (const t of ctx.FP.query(minX, maxX, minZ, maxZ)) {
@@ -1092,7 +1118,7 @@ function line(q, g, env, off, w, dash, gap, colr) {
   // (סבב 5) כל קטע של הרצועה הוא שני משולשים על האלכסון L(a)→R(b) (במרחב t לאורך / f לרוחב: t = f). כל קודקוד של
   // הקו — מהמפה של המשולש שהוא עליו (מיקום וגובה), לא אינטרפולציה בין השפות: בקטע "מפותל" (שיפוע רוחבי שמשתנה)
   // על מדרון הקו ריחף עד 0.2 מ' מעל האספלט או שקע עד 0.4 מ' מתחתיו, ובעיקול "ברח" עד 15 ס"מ אל מחוץ לשפה
-  const corner = (smp, side) => { const [rx, rz] = rot(smp.tx, smp.tz); return [smp.x + rx * q.hw * side, side < 0 ? smp.yl : smp.yr, smp.z + rz * q.hw * side]; };
+  const corner = (smp, side) => { const rx = -smp.tz, rz = smp.tx; return [smp.x + rx * q.hw * side, side < 0 ? smp.yl : smp.yr, smp.z + rz * q.hw * side]; };
   // (סבב 5) בקטע עם crown (חתך "גגון") הרצועה היא שני מרובעים עם קודקוד אמצע — כל חצי עם האלכסון שלו
   const crowned = (a, b) => !!(a.crn || b.crn);
   const midP = (smp) => [smp.x, (smp.yl + smp.yr) / 2 + (smp.crn || 0), smp.z];
@@ -1102,7 +1128,8 @@ function line(q, g, env, off, w, dash, gap, colr) {
       if (f <= 0.5) { La = corner(a, -1); Lb = corner(b, -1); Rb = midP(b); Ra = midP(a); ff = f * 2; }
       else { La = midP(a); Lb = midP(b); Rb = corner(b, 1); Ra = corner(a, 1); ff = f * 2 - 1; }
     } else { La = corner(a, -1); Lb = corner(b, -1); Rb = corner(b, 1); Ra = corner(a, 1); }
-    return [0, 1, 2].map((k) => (t >= ff ? La[k] + (Lb[k] - La[k]) * t + (Rb[k] - Lb[k]) * ff : La[k] + (Ra[k] - La[k]) * ff + (Rb[k] - Ra[k]) * t) + (k === 1 ? 0.015 : 0));
+    const at3 = (k) => (t >= ff ? La[k] + (Lb[k] - La[k]) * t + (Rb[k] - Lb[k]) * ff : La[k] + (Ra[k] - La[k]) * ff + (Rb[k] - Ra[k]) * t);
+    return [at3(0), at3(1) + 0.015, at3(2)];
   };
   const piece = (a, b, t0, t1) => {
     const f0 = fOf(off - w / 2), f1 = fOf(off + w / 2);
