@@ -202,7 +202,7 @@ export default function create() {
     canFly(q) { if (!M || !q) return true; const a = C.air(), s = a && a.state(q); return gateOf({ vid: q, type: s ? s.type : q }); },
     session: () => (ses ? { mode: ses.mode, kind: ses.kind, model: ses.model, phase: ses.phase, vid: ses.vid, i: ses.run ? ses.run.i : 0, steps: ses.course ? ses.course.steps.map((s) => ({ ...s })) : [], t: ses.run ? ses.run.t : ses.pt } : null),
     start, stop: (why = 'הטיסה הופסקה') => { stop(why); return true; }, modelPanel, openPanel: (o) => openPanel(o), toast,
-    info: () => ({ owned: M ? M.count() : 0, live: live.size, moving: moving.length, menu: menu ? menu.opts.map((o) => o.label) : null, panel: board ? board.state() : null, prompt: hintKey, home, level: homeLevel(), rings: rings ? rings.count() : 0 }),
+    info: () => ({ app: !!M && (M.count() > 0 || M.has('LIC-14') || M.has('LIC-16') || !!(call('city', 'rooms') && (call('city', 'rooms').mem('airhall') || {}).visits)), owned: M ? M.count() : 0, live: live.size, moving: moving.length, menu: menu ? menu.opts.map((o) => o.label) : null, panel: board ? board.state() : null, prompt: hintKey, home, level: homeLevel(), rings: rings ? rings.count() : 0 }),
     grant: (l) => { const r = M.grant(l, { stars: 3 }); if (r) ctx.emit('license:granted', { id: l, name: cfg.licenses[l].name }); return r; },
   };
 

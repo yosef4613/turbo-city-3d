@@ -132,7 +132,7 @@ export default (pl) => {
     async start(R) {
       const main = R.people && R.st, A = air(R); void main; const parent = new THREE.Group(); parent.name = 'air-hall-crafts'; R.add(parent, { x: 0, y: 0, z: 0, storey: 0 }); R.crafts = [];
       let mat = null; const root = parent.parent; root.traverse((o) => { if (!mat && o.isMesh && /^rooms-main/.test(o.name)) mat = o.material; });
-      for (const s of SLOTS) { const c = A.model(s.id), q = craftMesh(c, { color: c.color, accent: c.accent, logo: 'turbo' }, mat, parent); q.group.position.set(s.x, 0.1, s.z); q.group.rotation.y = -s.yaw; R.crafts.push(q); await new Promise((r) => setTimeout(r, 0)); }
+      for (const s of SLOTS) { const c = A.model(s.id), q = craftMesh(c, { color: c.color, accent: c.accent, logo: 'turbo' }, mat, parent, R.U); q.group.position.set(s.x, 0.1, s.z); q.group.rotation.y = -s.yaw; R.crafts.push(q); await new Promise((r) => setTimeout(r, 0)); }
       R.ins = null; R.locked = false; const own = A.owned().length; if (own && R.mem.visits > 1) R.after(1.2, () => R.toast(`בהאנגר שלך ${own === 1 ? 'כלי אחד' : own + ' כלים'}`, 'info'));
     },
     step(R, dt) { if (R.crafts) for (const c of R.crafts) c.spin(dt); if (R.ins) { R.ins.t += dt; R.ins.P.step(R.ctx.input); } },
