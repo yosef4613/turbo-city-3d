@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addFx, removeFx } from '../jobs/fx.js';
+import { drawEagleStamp as eagle } from './props.js';
 import { REAL, D, clamp, lerp, smooth, headingOf, fwdX, fwdZ, wrap, KEY, keyDown, lockPlayer, faceTo, createCam, createSeq, linesOf, npcPath, showMeter, sfx } from './ch34_kit.js';
 
 // ---------- בניית רשתות: קופסאות וגלילים עם צבע ו-AO לפי גובה, הכול לרשת אחת ----------
@@ -88,7 +89,7 @@ export function fillPeople(E, k) {
   }
   if (Math.abs(FILL.k - k) < 0.01 && k) return;
   FILL.k = k;
-  for (const q of FILL.mats) { if (!k) { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.i; } else { if (q.m.roughness > 0.8 && !q.m.roughnessMap) q.m.emissive.setRGB(0.018, 0.019, 0.026); else q.m.emissive.setRGB(0.075, 0.057, 0.045); q.m.emissiveIntensity = k; } }
+  for (const q of FILL.mats) { if (!k) { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.i; } else { if (q.m.roughness > 0.8 && !q.m.roughnessMap) q.m.emissive.setRGB(0.028, 0.029, 0.038); else q.m.emissive.setRGB(0.13, 0.098, 0.076); q.m.emissiveIntensity = k; } }
   if (!k) FILL = null;
 }
 const mulHex = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
@@ -125,26 +126,6 @@ export function megaLogo(g, cx, cy, r, fg, bg) {
   g.lineWidth = r * 0.2; g.lineJoin = 'miter'; g.beginPath();
   g.moveTo(cx - r * 0.58, cy + r * 0.42); g.lineTo(cx - r * 0.3, cy - r * 0.42); g.lineTo(cx, cy + r * 0.2); g.lineTo(cx + r * 0.3, cy - r * 0.42); g.lineTo(cx + r * 0.58, cy + r * 0.42);
   g.stroke(); g.restore();
-}
-function eagle(g, cx, cy, r, color) {
-  g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round';
-  g.lineWidth = r * 0.07; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
-  g.lineWidth = r * 0.03; g.beginPath(); g.arc(cx, cy, r * 0.86, 0, 7); g.stroke();
-  // עוגן
-  g.lineWidth = r * 0.09; g.beginPath(); g.moveTo(cx, cy - r * 0.12); g.lineTo(cx, cy + r * 0.66); g.stroke();
-  g.beginPath(); g.arc(cx, cy + r * 0.24, r * 0.42, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
-  g.beginPath(); g.moveTo(cx - r * 0.24, cy + r * 0.08); g.lineTo(cx + r * 0.24, cy + r * 0.08); g.stroke();
-  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * r * 0.52, cy + r * 0.3); g.lineTo(cx + s * r * 0.4, cy + r * 0.5); g.lineTo(cx + s * r * 0.3, cy + r * 0.3); g.closePath(); g.fill(); }
-  // נשר: שתי כנפיים עם נוצות, גוף, ראש וזנב
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.moveTo(cx, cy - r * 0.32); g.quadraticCurveTo(cx + s * r * 0.3, cy - r * 0.74, cx + s * r * 0.76, cy - r * 0.5);
-    for (let i = 0; i < 4; i++) { const x = 0.7 - i * 0.16; g.lineTo(cx + s * r * (x - 0.02), cy - r * (0.24 - i * 0.035)); g.lineTo(cx + s * r * (x - 0.1), cy - r * (0.36 - i * 0.04)); }
-    g.lineTo(cx, cy - r * 0.06); g.closePath(); g.fill();
-  }
-  g.beginPath(); g.ellipse(cx, cy - r * 0.26, r * 0.11, r * 0.24, 0, 0, 7); g.fill();
-  g.beginPath(); g.arc(cx, cy - r * 0.55, r * 0.1, 0, 7); g.fill();
-  g.beginPath(); g.moveTo(cx + r * 0.07, cy - r * 0.6); g.lineTo(cx + r * 0.24, cy - r * 0.52); g.lineTo(cx + r * 0.07, cy - r * 0.5); g.fill();
-  g.restore();
 }
 // משטחים של מדבקות: כולם על אטלס אחד → רשת אחת. rect בפיקסלים
 export class Decals {
@@ -713,7 +694,7 @@ const port_crane = {
       if (D(E.pos(), STAND) > 2.2) return false;
       E.api('player').teleport(STAND.x, STAND.z, 0); lockPlayer(E, true); REAL.setPose(E, 'work');
       const N = REAL.npcOf(E); if (N) { N.point('yaakov', false); N.lookAt('yaakov', null); }
-      st.phase = 'mini:show'; st.cam = createCam(E); sfx(E, 'airBrake', 0.5);
+      st.phase = 'mini:show'; st.cam = createCam(E, { hud: true }); sfx(E, 'airBrake', 0.5);
       const y = S.y, look = { x: CX + STACK_X, y: y + 6.6, z: CZ + 1 };
       // המטרה: קודם המכולה שלמעלה, אחר כך הסימון והאבן, ואז אחורה אל העמדה
       st.seq = createSeq(E, M, [

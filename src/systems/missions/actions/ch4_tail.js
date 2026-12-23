@@ -83,6 +83,19 @@ function nearSignal(E, v) {
   const x = v.x + fwdX(v.heading) * 16, z = v.z + fwdZ(v.heading) * 16;
   return SIG.some((n) => (n.x - x) ** 2 + (n.z - z) ** 2 < 144);
 }
+// סמן קטן מעל המשאית, במקום עמוד האור הגדול של היעד (הוא הסתיר אותה). העמוד חוזר ביציאה מהשלב
+function truckMark(E, st, on) {
+  const sc = E.api('render').scene && E.api('render').scene(), root = sc && sc.getObjectByName('missions-markers');
+  const g = root && root.children.find((o) => o.userData && o.userData.beam);
+  if (g) for (const k of ['beam', 'core', 'ring', 'pool']) g.userData[k].visible = !on;
+  if (g) g.userData.icon.scale.setScalar(on ? 0.001 : 1);
+  if (!on) { if (st.mk) { st.mk.removeFromParent(); st.mk.geometry.dispose(); st.mk.material.dispose(); st.mk = null; } return; }
+  if (!st.mk) { const q = new THREE.ConeGeometry(0.42, 0.75, 4); q.rotateX(Math.PI); st.mk = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false })); }
+  const o = E.api('vehicles').object3d(st.vid); if (o && st.mk.parent !== o) o.add(st.mk);
+  const p = E.pos(), v = E.vehicle(st.vid), d = v ? D(p, v) : 0;
+  st.mk.position.set(0, 4.5 + Math.sin(E.time() * 3) * 0.12 + d * 0.008, 0); st.mk.rotation.y = E.time() * 1.5; st.mk.scale.setScalar(clamp(d / 45, 1, 2.6));
+  st.mk.visible = st.phase !== 'wait' || d > 30;
+}
 const tail = {
   enter(M, s, st, E) {
     st.req = { vehicle: true };
@@ -92,6 +105,7 @@ const tail = {
     // חוזרים באמצע (טעינה, "נסה שוב" רחוק מהשער): המשאית מחכה על המסלול, קצת לפני השחקן
     const p = E.pos(), pr = progressOn(st.path, runLengths(st.path), p.x, p.z, 1, st.path.length), q = pointAlong(st.path, pr.s);
     tail.setup(M, st, E, D(p, q) < 60 && pr.s > 260 ? pr.s + 60 : 0);
+    st.fx = addFx({ frame: () => truckMark(E, st, true) });
     st.away = pr.s > 260; st.k = 0; st.chk = 0; st.far = 0; st.mirrorT = 0; st.why = ''; st.rate = 0;
   },
   // המשאית עומדת בנקודה s0 על המסלול ומחכה שהשחקן יתקרב
@@ -214,6 +228,7 @@ const tail = {
     return `${s.objective} · ${d} מ'`;
   },
   exit(M, s, st, E) {
+    if (st.fx) { removeFx(st.fx); st.fx = null; } truckMark(E, st, false);
     showMeter('m17', null); const N = REAL.npcOf(E); if (N) N.despawn('m17_driver');
     const b = st.brand; st.brand = null; if (!b) return;
     b.removeFromParent();
@@ -232,6 +247,7 @@ const COVERS = [
   { x: 948.2, z: 1187.0, box: [945.9, 950.2, 1183.4, 1185.6], label: 'ערמת הארגזים' },
   { x: 950.0, z: 1180.7, box: [947.4, 952.4, 1177.6, 1179.4], label: 'הארגזים הגדולים' },
 ];
+const SHED = [952.8, 959.6, 1167.4, 1176.6];
 const TANKS = { x: 944.6, z: 1163.4 }, BOAT = { x: 932.6, z: 1165, heading: 0 }, EDGE = { x: 936.9, z: 1165 };
 let SET = null;
 function crate(b, w, h, l, x, y, z, c, ry = 0) {
@@ -273,6 +289,31 @@ function setGeo() {
   crate(b, 1.2, 0.7, 0.8, 940.2, y, 1161, '#59646e');
   for (const z of [1159.5, 1170.5]) { b.cyl(0.16, 0.5, 936.7, 0.25, z, '#2b3036', { r2: 0.2 }); b.cyl(0.24, 0.1, 936.7, 0.52, z, '#2b3036'); }
   for (const [x, z, c] of [[945.2, 1186.4, '#e4572e'], [946, 1186.9, '#f2c21a']]) b.ball(0.32, x, 0.32, z, c, { lo: 0.6 });
+  // מחסן הסירות: שלושה קירות קרשים, גג פח משופע, החזית פתוחה אל המים. בפנים: סירה, מדפים, גלגלי הצלה
+  const [x0, x1, z0, z1] = SHED, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, plank = ['#5f8f98', '#6a9aa2', '#578590', '#719fa6'];
+  for (const [z, s] of [[z0, 1], [z1, -1]]) { const n = 14; for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * (i + 0.5)) / n; b.box((x1 - x0) / n - 0.03, 3.2 + ((x - x0) / (x1 - x0)) * 0.9, 0.09, x, (3.2 + ((x - x0) / (x1 - x0)) * 0.9) / 2, z, plank[(i * 7) % 4], { lo: 0.55 }); } b.box(x1 - x0, 0.14, 0.08, cx, 1.5, z + s * 0.08, '#3f5f66'); }
+  for (let i = 0; i < 18; i++) b.box(0.09, 4.1, (z1 - z0) / 18 - 0.03, x1, 2.05, z0 + ((z1 - z0) * (i + 0.5)) / 18, plank[(i * 5) % 4], { lo: 0.5 });
+  for (const z of [z0 + 0.05, cz, z1 - 0.05]) b.box(0.2, 3.25, 0.2, x0, 1.62, z, '#e8e4d8', { lo: 0.65 });
+  b.box(0.24, 0.34, z1 - z0 + 0.3, x0, 3.3, cz, '#e8e4d8', { lo: 0.8 });
+  for (let i = 0; i < 24; i++) b.box(x1 - x0 + 1.3, 0.05, (z1 - z0 + 0.9) / 24 - 0.05, cx - 0.25, 3.82 + (i % 2) * 0.04, z0 - 0.45 + ((z1 - z0 + 0.9) * (i + 0.5)) / 24, i % 5 === 3 ? '#a5583a' : i % 2 ? '#b9674a' : '#c57654', { rz: 0.13, lo: 0.95 });
+  b.box(1.9, 0.62, 0.07, x0 - 0.16, 3.05, cz, '#17455c', { ry: Math.PI / 2, lo: 0.95 });
+  boatHull(b, 956.3, 0.5, 1170.2, 4.6, 1.7, '#d8d2c0', '#b5462f'); for (const dx of [-1.3, 1.2]) b.box(0.2, 0.55, 1.5, 956.3 + dx, 0.27, 1170.2, '#6b4d30');
+  for (const y1 of [0.9, 1.8]) b.box(0.6, 0.06, 4, x1 - 0.45, y1, 1174.2, '#8a6640'); for (let i = 0; i < 6; i++) b.box(0.4, 0.34, 0.45, x1 - 0.45, (i % 2 ? 0.9 : 1.8) + 0.2, 1172.7 + i * 0.6, ['#c9a45c', '#4f6d7a', '#a14a35'][i % 3], { lo: 0.7 });
+  for (const z of [1174.3, 1175.4]) { b.torus(0.32, 0.09, x0 + 1.4, 1.9, z1 - 0.18, '#f2f0e8', { lo: 0.9 }); b.torus(0.3, 0.085, x0 + 2.4, 1.9, z1 - 0.18, '#e2572e', { lo: 0.9 }); void z; }
+  b.box(0.05, 0.05, 3.4, x0 + 0.7, 0.9, 1172.6, '#c9b98a', { rx: 1.1 }); b.box(0.05, 0.05, 3.2, x0 + 1.0, 0.9, 1172.9, '#c9b98a', { rx: 1.05 });
+  return b;
+}
+// רציף הבטון שמתחת לציוד: אריחים עם תפרים וכתמים, קורת עץ בשפת המים וקו צהוב
+function quayGeo() {
+  const b = new MB(), x0 = 936.4, x1 = 959.9, z0 = 1156, z1 = 1197, nx = 10, nz = 17, tone = ['#a8a397', '#b0ab9f', '#a19c91', '#aca698', '#98948a'];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const xa = lerp(x0, x1, i / nx) + 0.03, xb = lerp(x0, x1, (i + 1) / nx) - 0.03, za = lerp(z0, z1, j / nz) + 0.03, zb = lerp(z0, z1, (j + 1) / nz) - 0.03, c = tone[(i * 7 + j * 11) % 5], c2 = tone[(i * 3 + j * 5 + 1) % 5];
+    b.quad([[xa, 0.045, zb], [xb, 0.045, zb], [xb, 0.045, za], [xa, 0.045, za]], [c, c2, c, c2]);
+  }
+  b.quad([[x0, 0.03, z1], [x1, 0.03, z1], [x1, 0.03, z0], [x0, 0.03, z0]], ['#6f6b62']);
+  b.box(x1 - x0, 0.05, 0.12, (x0 + x1) / 2, 0.02, z1, '#7d786d'); b.box(x1 - x0, 0.05, 0.12, (x0 + x1) / 2, 0.02, z0, '#7d786d');
+  for (let i = 0; i < 14; i++) b.box(0.42, 0.24, (z1 - z0) / 14 - 0.06, x0 - 0.05, 0.1, z0 + ((z1 - z0) * (i + 0.5)) / 14, i % 3 ? '#7a5b3c' : '#6b4f33', { lo: 0.8 });
+  for (let i = 0; i < 10; i++) b.quad([[x0 + 0.9, 0.055, z0 + i * 4 + 3], [x0 + 1.05, 0.055, z0 + i * 4 + 3], [x0 + 1.05, 0.055, z0 + i * 4 + 0.6], [x0 + 0.9, 0.055, z0 + i * 4 + 0.6]], ['#d9b23a']);
   return b;
 }
 function catGeo() {
@@ -296,10 +337,12 @@ function build17(S) {
   if (S.stage === 0) { S.stage = 1; S.y = REAL.groundY(E, 950, 1180); S.root.position.y = S.y; S.mat = solidMat({ r: 0.8 }); S.mb = setGeo(); return; }
   S.stage = 2;
   const m = S.crates = new THREE.Mesh(S.mb.geo(), S.mat); m.castShadow = m.receiveShadow = true; S.root.add(m); S.mb = null;
+  { const q = S.quay = new THREE.Mesh(quayGeo().geo(), solidMat({ r: 0.92 })); q.material.polygonOffset = true; q.material.polygonOffsetFactor = -1; q.material.polygonOffsetUnits = -2; q.receiveShadow = true; S.root.add(q); }
+  { const d = new Decals(512, 128, (g) => { g.fillStyle = '#17455c'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#e8e4d8'; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112); txt(g, 'מחסן סירות', 256, 68, 74, '#f3efe2', 900); }); d.plane(2.6, 0.65, [0, 0, 512, 128], SHED[0] - 0.21, 3.05, (SHED[2] + SHED[3]) / 2, { ry: -Math.PI / 2 }); S.sign = d.mesh(0); S.root.add(S.sign); }
   S.cat = new THREE.Mesh(catGeo(), S.mat); S.cat.position.set(...CAT0); S.cat.rotation.y = 1.2; S.cat.castShadow = true; S.root.add(S.cat);
   { const b = new MB(); b.cyl(0.06, 0.17, 0, 0, 0, '#c0392b', { seg: 10, lo: 0.8 }); b.cyl(0.061, 0.02, 0, 0.08, 0, '#e3e6e8'); b.cyl(0.061, 0.02, 0, -0.08, 0, '#e3e6e8'); S.can = new THREE.Mesh(b.geo(), S.mat); S.can.position.set(...CAN0); S.root.add(S.can); }
   { const b = new MB(); b.cyl(0.13, 0.72, 0, 0, 0, '#f2c21a', { lo: 0.75, hi: 1.1 }); b.ball(0.13, 0, 0.36, 0, '#f2c21a'); b.cyl(0.04, 0.14, 0, 0.53, 0, '#d5dadd'); const g = b.geo(); S.carry = [0, 1].map(() => { const o = new THREE.Mesh(g, S.mat); o.visible = false; S.root.add(o); return o; }); }
-  const C = E.api('city'); if (C && C.addSolid) for (const c of [...COVERS.map((q) => q.box), [943.6, 945.6, 1162.6, 1164.2]]) { const q = C.addSolid({ minX: c[0], maxX: c[1], minZ: c[2], maxZ: c[3], y0: S.y, y1: S.y + 1.4 }); if (q) S.cols.push(q); }
+  const C = E.api('city'); if (C && C.addSolid) for (const c of [...COVERS.map((q) => q.box), [943.6, 945.6, 1162.6, 1164.2], [SHED[0], SHED[1], SHED[2] - 0.1, SHED[2] + 0.1], [SHED[0], SHED[1], SHED[3] - 0.1, SHED[3] + 0.1], [SHED[1] - 0.1, SHED[1] + 0.1, SHED[2], SHED[3]]]) { const q = C.addSolid({ minX: c[0], maxX: c[1], minZ: c[2], maxZ: c[3], y0: S.y, y1: S.y + 1.4 }); if (q) S.cols.push(q); }
 }
 // הדמויות: גדעון הולך הלוך ושוב; שניים מעבירים בלונים אל הסירה
 function cast17(S, M) {
@@ -352,13 +395,13 @@ function dispose17() {
   const S = SET; if (!S) return; SET = null; removeFx(S.fx);
   const N = REAL.npcOf(S.E), C = S.E.api('city'); if (N) for (const id of ['gideon', 'm17_man0', 'm17_man1']) N.despawn(id);
   for (const q of S.cols) if (C && C.removeSolid) C.removeSolid(q);
-  S.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); if (S.mat) S.mat.dispose();
+  S.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const q of o.userData.own || []) q.dispose(); }); if (S.mat) S.mat.dispose(); if (S.quay) S.quay.material.dispose();
   if (S.brand) { S.brand.removeFromParent(); S.brand.geometry.dispose(); for (const q of S.brand.userData.own) q.dispose(); }
   const R = S.E.api('render'); if (R && R.remove) R.remove(S.root); S.root.removeFromParent();
 }
 function ensure17(E, M) { const S = setOf17(E); while (S.stage < 2) build17(S); cast17(S, M); return S; }
 
-const hiddenAt = (p, g) => COVERS.some((c) => segBox(g, p, ...c.box)) || (p.x > 959.6 && p.z > 1168);
+const hiddenAt = (p, g) => COVERS.some((c) => segBox(g, p, ...c.box)) || segBox(g, p, SHED[0], SHED[1], SHED[3] - 0.1, SHED[3] + 0.1) || (p.x > 959.6 && p.z > 1168);
 const dock_sneak = {
   enter(M, s, st, E) { st.S = ensure17(E, M); st.S.freeze = null; st.i = -1; st.k = 0; st.phase = 'go'; st.tr = 0; yoniAway(E, true); },
   save: (st) => ({ i: st.i }),
@@ -402,7 +445,7 @@ const dock_listen = {
     st.duck = 0;
     st.seq = createSeq(E, M, [
       { min: 2.4, cam: (c) => c.go(over(0), over(1), 6) },
-      { min: 2, lines: linesOf(s, 'm17.10'), start: () => N && N.talk('gideon', true), end: () => N && N.talk('gideon', false), cam: (c) => c.track(() => { const q = g(); return { x: 948.2, y: y + 1.75, z: 1176.6, lx: q.x, ly: y + 1.35, lz: q.z, fov: 30 }; }) },
+      { min: 2, lines: linesOf(s, 'm17.10'), start: () => N && N.talk('gideon', true), end: () => N && N.talk('gideon', false), cam: (c) => c.track((k, t) => { const q = g(), a = Math.min(1, t / 6), lx = lerp(LISTEN.x, q.x, 0.8), lz = lerp(LISTEN.z, q.z, 0.8), dx = lx - LISTEN.x, dz = lz - LISTEN.z, l = Math.hypot(dx, dz) || 1, b = 2.5 - a * 0.5, sd = 0.85; return { x: LISTEN.x - (dx / l) * b - (dz / l) * sd, y: y + 1.82, z: LISTEN.z - (dz / l) * b + (dx / l) * sd, lx: lx, ly: y + 1.12, lz: lz, fov: 40 - a * 5 }; }) },
       { min: 1.6, cam: (c) => c.go({ x: 946.6, y: y + 2.1, z: 1172.6, lx: 937.5, ly: y + 0.8, lz: 1164.8, fov: 46 }, { x: 944.8, y: y + 1.9, z: 1171.2, lx: 936.4, ly: y + 0.7, lz: 1164.8, fov: 42 }, 3) },
       { min: 2, lines: linesOf(s, 'm17.11'), start: () => { if (S.gd) S.gd.pause = 0; if (N) N.talk('gideon', true); }, end: () => N && N.talk('gideon', false), cam: (c) => c.track(front(2.4, 0.9)) },
       // החתול: קופץ, הפחית נופלת
