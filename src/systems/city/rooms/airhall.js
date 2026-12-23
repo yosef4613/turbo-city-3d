@@ -55,7 +55,7 @@ const furnish = {
     K.counter([5.4, -4.2, 0.0 + PI], { w: 3.6, color: '#1d3f58', top: '#f3f1ea', body: '#d9dfe3' }); K.pc([6, -4.1, PI], 0.8);
     K.sofa([-29.5, -3, PI], { color: '#1d3f58' }); K.sofa([-25.5, -3, PI], { color: '#1d3f58' }); K.plant([-32.6, -2.2, 0], { s: 1.7 }); K.plant([-22.6, -2, 0], { s: 1.7 }); K.plant([-3.3, -1.4, 0], { s: 1.5 }); K.plant([3.3, -1.4, 0], { s: 1.5 }); K.plant([-3.3, -42.6, 0], { s: 1.5 }); K.plant([3.3, -42.6, 0], { s: 1.5 }); K.cooler([-31.2, -2.2, PI]); K.vending(K.wall('w', -4, 0.45), { color: '#2B5F86' });
     // קורות הגג ופרופורציות: עמודים לבנים לאורך הקירות
-    for (const z of [-11, -22, -33]) { K.put([-33.6, z, 0], 0.7, 0.7, 8.6, (g) => { g.box(0, 0, 0, 0.6, 8.8, 0.6, M.white); g.box(0, 0, 0, 0.66, 1.1, 0.66, M.navy); }); }
+    for (const z of [-7, -37]) { K.put([-33.6, z, 0], 0.7, 0.7, 8.6, (g) => { g.box(0, 0, 0, 0.6, 8.8, 0.6, M.white); g.box(0, 0, 0, 0.66, 1.1, 0.66, M.navy); }); }
     K.put([0, 0, 0], 0, 0, 0, (g) => { for (let z = -5; z > -43; z -= 7.6) { g.box(-7, 8.35, z, 53.6, 0.3, 0.3, M.steel, { bottom: true }); for (let i = 0; i < 13; i++) g.rod([-33 + i * 4.3, 8.4, z], [-31 + i * 4.3, 8.95, z], 0.04, M.steel, 4); } });
     // שלטי ענק על הקירות
     const big = (side, u, w, h, y, draw, px = 768) => { const p = K.wall(side, u, 0.06); K.put([p.x, p.z, p.yaw], 0, 0, 0, (g) => g.box(0, y - 0.1, 0.02, w + 0.2, h + 0.2, 0.06, M.navy, { bottom: true })); K.sign({ x: p.x + Math.sin(p.yaw) * 0.03, z: p.z - Math.cos(p.yaw) * 0.03, y, w, h, yaw: p.yaw, px, draw }); };
@@ -85,7 +85,7 @@ const air = (R) => R.api('air');
 function inspect(R, slot) {
   const s = SLOTS[slot], A = air(R), c = A.model(s.id); if (!c || R.ins) return; R.locked = true; R.call('player', 'setHidden', true);
   const base = { color: c.color, accent: c.accent, logo: 'turbo' };
-  R.ins = { slot, a: Math.atan2(R.st.x - s.x, -(R.st.z - s.z)), t: 0, d: Math.max(c.L, c.span) * 0.62 + 3.4 };
+  R.ins = { slot, a: Math.atan2(R.st.x - s.x, -(R.st.z - s.z)) + 0.75, t: 0, d: Math.max(c.L, c.span) * 0.62 + 3.4 };
   R.ins.P = A.modelPanel(s.id, { look: { ...base }, onLook: (v) => { R.crafts[slot].set(v); }, onClose: () => { const i = R.ins; R.ins = null; if (!i) return; R.crafts[slot].set(base); R.locked = false; R.call('player', 'setHidden', false); R.call('render', 'setCameraOverride', null); } });
 }
 const PICKS = [['heli', 'מסוק'], ['plane', 'מטוס']];
