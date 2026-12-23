@@ -254,6 +254,11 @@ const ss_busride = {
 };
 
 // ---------- השחקן מפנה את הדרך, והאוטובוס אחריו ----------
+// נקודה על המסלול, במרחק s מההתחלה
+function onPath(path, s) {
+  for (let i = 1; i < path.length; i++) { const [x0, z0] = path[i - 1], [x1, z1] = path[i], L = Math.hypot(x1 - x0, z1 - z0); if (s <= L || i === path.length - 1) { const k = L ? Math.min(1, s / L) : 0; return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k }; } s -= L; }
+  return { x: path[0][0], z: path[0][1] };
+}
 const ss_escort = {
   enter(M, s, st, E) {
     st.req = { vehicle: true }; st.said = {}; st.to = E.place(s.at, 'road');
@@ -262,7 +267,15 @@ const ss_escort = {
     seatIn(E, st.vid, s.riders || [], s.driver); doorsOf(E, st.vid, 0);
     // האוטובוס נוסע בדרך של הכבישים אל היעד; המהירות שלו לפי המרחק מהשחקן
     st.path = E.routePath([{ x: v.x, z: v.z }, st.to]) || [[v.x, v.z], [st.to.x, st.to.z]];
-    st.drv = createDriver(st.path, { speed: 12 });
+    st.drv = createDriver(st.path, { speed: 12 }); st.jam = 0;
+    if (v && E.pos().vid && D(E.pos(), v) < 45) ss_escort.line(st, E);
+  },
+  // מסדרים את השיירה על הכביש: האוטובוס בתחילת הדרך, והרכב של יוסף לפניו (לא זה לרוחב זה)
+  line(st, E) {
+    const p = E.pos(), v = E.vehicle(st.vid); if (!v || !p.vid || p.vid === st.vid) return;
+    const s0 = clamp(progressOn(st.path, st.drv.lens, v.x, v.z, 1, st.path.length).s, 6, 1e9);
+    const put = (id, at) => { const a = onPath(st.path, at), b = onPath(st.path, at + 5); V(E).teleport(id, { x: a.x, z: a.z, heading: Math.atan2(b.x - a.x, -(b.z - a.z)) }); };
+    put(st.vid, s0); put(p.vid, s0 + 17); st.drv = createDriver(st.path, { speed: 12 }); st.jam = 0;
   },
   tick(M, s, st, E, dt) {
     const p = E.pos(), v = E.vehicle(st.vid);
@@ -270,6 +283,7 @@ const ss_escort = {
     const d = D(p, v), dp = D(p, st.to), dv = D(v, st.to);
     // השחקן על אותו מסלול ומאחור — האוטובוס מאט ומחכה; לפניו (או בדרך אחרת) — נוסע אחריו לפי המרחק, ואף פעם לא נתקע
     const pr = progressOn(st.path, st.drv.lens, p.x, p.z, 1, st.path.length), on = pr.dist < 22, behind = on && pr.s < st.drv.progress() - 4;
+    st.jam = p.vid && d < 16 && dv > 60 && Math.abs(p.kmh) > 0.6 && Math.abs(p.kmh) < 9 ? st.jam + dt : Math.max(0, st.jam - dt * 0.3); if (st.jam > 7) { ss_escort.line(st, E); return null; }
     st.lag = d > (s.maxGap || 90) ? (st.lag || 0) + dt : 0;
     if (st.lag > 6 && !st.warned) { st.warned = true; E.notify('חכה לאוטובוס — הוא מאחוריך'); }
     if (d < 70) st.warned = false;
@@ -338,7 +352,7 @@ const ss_paint = {
     if (near !== st.near) { st.near = near; M.dirty = true; }
     if (s.crew && !st.crew && D(p, w) < 30) { st.crew = true; const N = npcs(E), h = w.v.heading; s.crew.forEach((id, i) => { if (N && !N.get(id)) { const a = 2.9 + i * 0.5, b = -1.4 + i * 3.4; N.spawn(id, { x: w.v.x + Math.cos(h) * a - Math.sin(h) * b, z: w.v.z + Math.sin(h) * a + Math.cos(h) * b, heading: h - Math.PI / 2 }); st.mine = (st.mine || []).concat(id); } }); }
     const on = near && isKeyed(E);
-    if (on && !st.on) { REAL.faceTo && REAL.faceTo(E, w.v.x, w.v.z); lockPlayer(E, true); REAL.setPose(E, 'work'); st.cam = createCam(E, { hud: true }); st.cam.hold(sideShot({ x: w.v.x, y: (w.v.y || 0) + 0.9, z: w.v.z }, { x: w.x, z: w.z }, { dist: 3.4, up: 0.9, fov: 46 })); }
+    if (on && !st.on) { REAL.faceTo(E, w.v); lockPlayer(E, true); REAL.setPose(E, 'work'); st.cam = createCam(E, { hud: true }); st.cam.hold(sideShot({ x: w.v.x, y: (w.v.y || 0) + 0.9, z: w.v.z }, { x: w.x, z: w.z }, { dist: 3.4, up: 0.9, fov: 46 })); }
     if (!on && st.on) ss_paint.off(st, E);
     st.on = on;
     if (!on) return null;
@@ -366,7 +380,7 @@ const ss_hold = {
     const p = E.pos(), near = !p.vid && D(p, st.pt) < 2.4;
     if (near !== st.near) { st.near = near; M.dirty = true; }
     const on = near && isKeyed(E);
-    if (on && !st.on) { REAL.faceTo(E, s.at.x, s.at.z); lockPlayer(E, true); REAL.setPose(E, 'work'); const y = REAL.groundY(E, st.pt.x, st.pt.z); st.cam = createCam(E, { hud: true }); const h = s.at.h; st.cam.hold({ x: st.pt.x + fwdX(h) * 3.4 + Math.cos(h) * 1.9, y: y + 2.1, z: st.pt.z + fwdZ(h) * 3.4 + Math.sin(h) * 1.9, lx: s.at.x + fwdX(h) * 2, ly: y + 1.25, lz: s.at.z + fwdZ(h) * 2, fov: 54 }); }
+    if (on && !st.on) { REAL.faceTo(E, s.at); lockPlayer(E, true); REAL.setPose(E, 'work'); const y = REAL.groundY(E, st.pt.x, st.pt.z); st.cam = createCam(E, { hud: true }); const h = s.at.h; st.cam.hold({ x: st.pt.x + fwdX(h) * 3.4 + Math.cos(h) * 1.9, y: y + 2.1, z: st.pt.z + fwdZ(h) * 3.4 + Math.sin(h) * 1.9, lx: s.at.x + fwdX(h) * 2, ly: y + 1.25, lz: s.at.z + fwdZ(h) * 2, fov: 54 }); }
     if (!on && st.on) ss_hold.off(st, E);
     st.on = on;
     if (!on) return null;
