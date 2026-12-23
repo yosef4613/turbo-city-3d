@@ -33,7 +33,7 @@ const mix = (a, b, k) => a + (b - a) * k, wall = m('panel', '#c3c9c6');
 export default (place) => {
   const G = { on: false, n: N, lanes: [AREAS[0], AREAS[1], AREAS[2]], sel: 1, items: [], count: [0, 0, 0], ok: 0, bad: 0, streak: 0, top: 0, pay: 0, flash: 0, flashOk: true, best: 0, doneToday: false };
   const sim = { s: 0, speed: 1, step: 0, trays: 46, list: [], sorted: [0, 0, 0, 0, 0, 0], chuteX: CHX, next: 0, stop: 0, dock: 0 }; sim.step = LOOP.L / sim.trays;
-  let ims = null, labels = null, gate = 0, beamT = 0, loaded = 0, promptKey = '', leverA = 0;
+  let ims = null, labels = null, gate = 0, beamT = 0, loaded = 0, promptKey = '';
   const day = (R) => (R.ctx.clock ? R.ctx.clock.day : 0), logoDraw = (bg) => (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); if (!(place.logo && place.logo(g, w * 0.04, h * 0.04, w * 0.92, h * 0.92))) { txt(g, 'מרכז', w / 2, h * 0.34, h * 0.24, D.DEEP); txt(g, 'ההפצה', w / 2, h * 0.64, h * 0.24, D.ORG); } };
 
   // ================= משמרת המיון =================
@@ -161,7 +161,7 @@ export default (place) => {
       K.tv([S3.x, -16.45, PI], { w: 4.7, h: 1.9, y: 2.75, id: 'big', px: 640, fps: 5, draw: D.bigBoard(G, S3) });
       // עמדת הניתוב
       K.put([13.35, -11.2, PI / 2], 0.9, 0.55, 1.1, (q) => { q.box(0, 0, 0.06, 0.86, 0.92, 0.42, WINE, { bev: 0.03 }); q.box(0, 0.92, 0, 0.94, 0.08, 0.56, STEEL, { bev: 0.02 }); for (const [x, c] of [[-0.28, REDL], [0.28, GREEN]]) q.cyl(x, 1.0, -0.08, 0.055, 0.05, 0.03, c, 12); q.box(0, 0.3, -0.16, 0.5, 0.3, 0.02, HAZ); });
-      K.prop('lever', [13.35, -11.2, PI / 2], (q) => { q.cyl(0, 0, 0, 0.05, 0.05, 0.05, IRON, 10); q.rod([0, 0.03, 0], [0, 0.34, 0], 0.018, STEEL, 6); q.ball(0, 0.37, 0, 0.05, 0.05, 0.05, m('flat', '#c8372d', { gloss: 0.6 }), 10, 7); }, { y: 1.0 });
+      K.put([13.35, -11.2, PI / 2], 0, 0, 0, (q) => { q.cyl(0, 1.0, 0, 0.05, 0.05, 0.05, IRON, 10); q.rod([0, 1.03, 0], [0.08, 1.32, 0], 0.018, STEEL, 6); q.ball(0.085, 1.35, 0, 0.05, 0.05, 0.05, m('flat', '#c8372d', { gloss: 0.6 }), 10, 7); });
       K.prop('gate', [S3.x, S3.junc, 0], (q) => { q.cyl(0, 0, 0, 0.72, 0.72, 0.045, m('metal', '#2b3036', { gloss: 0.4 }), 24); const Y = m('flat', '#ffd21f', { glow: 0.9 }); q.box(0, 0.045, -0.1, 0.16, 0.012, 0.6, Y); for (let i = 0; i < 8; i++) q.box(0, 0.045, 0.18 + i * 0.045, 0.52 - i * 0.065, 0.012, 0.046, Y); for (const s of [-1, 1]) q.box(s * 0.52, 0.04, 0, 0.05, 0.16, 0.86, OR); }, { y: 0.965 });
       K.prop('beam', [S3.x, S3.scan, 0], (q) => { q.box(0, 0, 0, 1.44, 1.15, 0.012, m('flat', '#ff3a2a', { glow: 1 }), { ao: 1 }); }, { y: 1.0 });
       // מדפים, משטחים וסימוני רצפה
@@ -254,7 +254,7 @@ export default (place) => {
       { id: 'driver', role: 'visitor', v: 4, room: 'dock', at: [27.6, -13.6, 0], name: 'שמריה הנהג', lines: ['שש שכונות, שלוש עצירות, תרמוס אחד.', 'אם שומעים צפירה, זה לא אני. טוב, זה אני.'] },
       { id: 'zevulun', role: 'elder', v: 1, room: 'lost', at: { x: -19.6, z: -14.15, yaw: 0, sit: true }, name: 'זבולון, חבילות אבודות', lines: ['אין חבילה אבודה. יש חבילה שעוד לא מצאו אותה.', 'המטרייה הזאת כאן משנת תשמ״ב. עוד יבואו.'] },
       { id: 'elchanan', role: 'tech', v: 1, room: 'control', at: { x: -18.75, z: -22, yaw: PI / 2, sit: true }, do: 'type', name: 'אלחנן מהבקרה', lines: ['כל ריבוע על המסך הוא חבילה אמיתית שם למטה. תסתכל ותראה.', 'מהר יותר? אפשר. אבל אז פינחס מתלונן.'] },
-      { id: 'rest1', role: 'worker', v: 1, room: 'break', at: { x: -21.6, z: -3.44, yaw: 0, sit: true }, do: 'talk', extra: true }, { id: 'rest2', role: 'worker', v: 2, room: 'break', at: { x: -23.2, z: -4.96, yaw: PI, sit: true }, name: 'דב, בהפסקה', lines: ['שבע דקות הפסקה. השמינית היא על חשבון גדליה.'] },
+      { id: 'rest2', role: 'worker', v: 2, room: 'break', at: { x: -23.2, z: -4.96, yaw: PI, sit: true }, name: 'דב, בהפסקה', lines: ['שבע דקות הפסקה. השמינית היא על חשבון גדליה.'] },
     ],
     actions: [
       { id: 'shift', room: 'hall', at: [14.5, -11.2], r: 1.7, text: () => (G.doneToday ? 'קו 3 — המשמרת הבאה מחר' : 'להתחיל משמרת מיון'), sub: () => (G.doneToday ? `השיא שלך: ${G.best}/${N}` : `${N} חבילות · ₪${RATE} לכל אחת · נקייה: ועוד ₪${CLEAN}`), when: () => !G.on, run: (R) => startShift(R) },
@@ -270,12 +270,12 @@ export default (place) => {
       } },
       { id: 'scale', room: 'lost', at: [-22.4, -13.5], r: 1.1, text: 'לעלות על המשקל', run: (R) => { R.dkg = R.carrying() ? 81.6 : 74.2; R.redraw('kg'); R.sfx('click'); return R.dkg > 80 ? '81.6. הארגז אשם.' : '74.2 ק"ג. דמי משלוח: עשרים ושלושה שקלים, אם מישהו שואל.'; } },
       { id: 'speed', room: 'control', at: [-19.0, -20.3], r: 1.4, text: 'לשנות את מהירות הלולאה', sub: () => `עכשיו ${sim.speed.toFixed(1)} מ' לשנייה`, run: (R) => { R.menu('כמה מהר?', [[0.6, 'לאט. יום שישי'], [1, 'רגיל'], [1.7, 'מהר. ערב חג']].map(([v, l]) => ({ label: l, run: () => { sim.speed = v; R.mem.speed = v; R.sfx('click'); R.redraw('loop'); R.say('elchanan', v > 1.5 ? 'תראה איך הן רצות בספירלה!' : v < 1 ? 'שקט פתאום. אפשר לשמוע את הקומקום.' : 'קצב מצוין.'); } }))); } },
-      { id: 'lookdown', room: 'control', at: [-18.6, -17.6], r: 1.2, text: 'להביט על האולם מלמעלה', run: (R) => { R.shot({ x: -17.6, y: 5.6, z: -19.0, fov: 62 }, { x: -4, y: 1.2, z: -13.5 }, 5); } },
+      { id: 'lookdown', room: 'control', at: [-18.6, -17.6], r: 1.2, text: 'להביט על האולם מלמעלה', run: (R) => { R.shot({ x: -16.7, y: 5.7, z: -19.2, fov: 62 }, { x: -4, y: 1.2, z: -13.5 }, 5); } },
       { id: 'mic', room: 'control', at: [-21.2, -22.7], r: 1.3, text: 'לכרוז ברמקול', run: (R) => { R.sfx('ding'); const L = ['"פינחס, המשקפיים של נחום אצלך על הראש."', '"תזכורת: אין לרדת בספירלה. גם לא בצהריים."', '"מי שהזמין אלף ברווזים, הם כאן, והם רועשים."']; R.toast(L[(R.mic = ((R.mic ?? -1) + 1)) % L.length], 'talk', 4600); } },
       { id: 'tea', room: 'break', at: [-25.5, -3.2], r: 1.4, text: 'להכין תה', run: (R) => R.work(2.2, 'המים רותחים…', () => R.toast('תה חם עם שתי סוכריות. גדליה שותה עם שלוש.', 'shop')) },
       { id: 'snack', room: 'break', at: [-25.4, -6.8], r: 1.1, text: 'מכונת החטיפים', sub: '₪8', run: (R) => { if (!R.pay(8, 'snack')) return; R.sfx('clank', { volume: 0.4 }); return 'ופלים. נפלו שניים! אל תספר לאף אחד.'; } },
       { id: 'sofa', room: 'break', at: [-22.2, -1.4], r: 1.0, text: 'להתרווח בספה', run: (R) => R.sit({ x: -22.2, z: -0.62, yaw: 0, outX: -22.2, outZ: -1.5 }) },
-      { id: 'best', room: 'break', at: [-19.6, -10.8], r: 1.4, text: 'לוח אלופי המיון', run: (R) => { R.shot({ x: -19.6, y: 1.75, z: -9.4, fov: 46 }, { x: -19.6, y: 1.8, z: -11.9 }, 3); return R.mem.best ? `השיא שלך: ${R.mem.best} מתוך ${N}, ב-${R.mem.n} משמרות` : 'השם שלך עוד לא על הלוח. קו 3 מחכה.'; } },
+      { id: 'best', room: 'break', at: [-21.7, -10.6], r: 1.3, text: 'לוח אלופי המיון', run: (R) => { R.shot({ x: -19.6, y: 1.75, z: -9.4, fov: 46 }, { x: -19.6, y: 1.8, z: -11.9 }, 3); return R.mem.best ? `השיא שלך: ${R.mem.best} מתוך ${N}, ב-${R.mem.n} משמרות` : 'השם שלך עוד לא על הלוח. קו 3 מחכה.'; } },
     ],
     start(R) {
       const M = R.mem; Object.assign(G, { on: false, items: [], count: [0, 0, 0], best: M.best || 0, doneToday: M.day === day(R), sel: 1 }); R.locked = false; loaded = 0; sim.speed = M.speed || 1; sim.stop = 0; sim.list = []; sim.sorted.fill(0); sim.next = 0; sim.s = 0; R.dkg = 0; promptKey = ''; if (R.props.mbox) R.props.mbox.hidden = M.lost === day(R);
@@ -287,7 +287,7 @@ export default (place) => {
     },
     step(R, dt) {
       sheetStep(R, false); stepLoop(dt); beamT += dt; if (G.on) stepShift(R, dt); else { G.flash = 0; const dn = R.mem.day === day(R); if (dn !== G.doneToday) { G.doneToday = dn; redrawAll(R); } }
-      gate += ((G.sel - 1) * 0.62 - gate) * Math.min(1, dt * 14); leverA += ((G.sel - 1) * 0.5 - leverA) * Math.min(1, dt * 14); if (R.props.lever) R.props.lever.rotation.x = -leverA;
+      gate += ((G.sel - 1) * 0.62 - gate) * Math.min(1, dt * 14);
       draw(R);
     },
     stop(R) { G.on = false; R.call('ui', 'prompt', null); if (R._sheet) R._sheet.close(true); if (ims) for (const k in ims) { ims[k].geometry.dispose(); ims[k].dispose(); } if (labels) for (const l of labels) { l.geometry.dispose(); l.material.map.dispose(); l.material.dispose(); } ims = labels = null; },

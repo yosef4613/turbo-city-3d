@@ -44,7 +44,7 @@ export function advise(R, L = jobList(R)) {
   const money = call(R, 'economy', 'money') || 0, ch = (call(R, 'missions', 'progress') || {}).chapter || 0, A = L.filter((j) => j.avail && j.hi);
   if (!A.length) { const s = call(R, 'missions', 'storyNext'), lock = L.find((j) => !j.avail && /אחרי/.test(j.reason)); return { story: s || null, money, ch, text: lock ? `${lock.name}: ${lock.reason}. קודם הסיפור, אחר כך המשכורת.` : 'כרגע אין עבודה פתוחה. קודם הסיפור.' }; }
   if (money < 1500) { const j = A.slice().sort((a, b) => b.lo - a.lo)[0]; return { job: j, money, ch, text: `יש לך ₪${nf(money)}. בקופה דקה לוקחים מה שמשלם בטוח: ${j.name}, לפחות ₪${nf(j.lo)} לעבודה.` }; }
-  if (ch >= 4 || money > 20000) { const j = A.slice().sort((a, b) => a.rank - b.rank || b.hi - a.hi)[0]; return { job: j, money, ch, text: `₪${nf(money)} ופרק ${ch}. אתה לא צריך עוד שטר, אתה צריך דרגה: ב${j.name} אתה עוד "${j.rankName}". כל דרגה מוסיפה 5% לשכר.` }; }
+  if ((ch >= 4 && money > 4000) || money > 20000) { const j = A.slice().sort((a, b) => a.rank - b.rank || b.hi - a.hi)[0]; return { job: j, money, ch, text: `₪${nf(money)} ופרק ${ch}. אתה לא צריך עוד שטר, אתה צריך דרגה: ב${j.name} אתה עוד "${j.rankName}". כל דרגה מוסיפה 5% לשכר.` }; }
   const j = A.slice().sort((a, b) => b.hi - a.hi)[0]; return { job: j, money, ch, text: `₪${nf(money)} זה בסיס יפה. עכשיו הולכים על הסכום הגדול: ${j.name}, עד ₪${nf(j.hi)} למי שעובד נקי.` };
 }
 /** מענקי ותק של ההנהלה: לפי מספר העבודות האמיתיות שהושלמו, כל אחד פעם אחת */

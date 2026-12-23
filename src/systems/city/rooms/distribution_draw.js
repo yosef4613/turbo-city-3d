@@ -112,9 +112,9 @@ export const recordBoard = (mem) => (g, w, h, t, R) => {
   L.slice(0, 5).forEach((q, i) => { const y = h * (0.3 + i * 0.135); if (q.me) { g.fillStyle = 'rgba(222,103,21,.5)'; g.fillRect(w * 0.05, y - h * 0.06, w * 0.9, h * 0.12); } txt(g, `${i + 1}. ${q.n}`, w * 0.92, y, h * 0.1, '#f4f1ea', { a: 'right' }); txt(g, `${q.v}/24`, w * 0.08, y, h * 0.1, '#ffd35a', { a: 'left' }); });
 };
 export function slip(D) { return (g, w, h) => {
-  g.fillStyle = '#fbf7ec'; g.fillRect(0, 0, w, h); g.fillStyle = DEEP; g.fillRect(0, 0, w, h * 0.17); g.fillStyle = ORG; g.fillRect(0, h * 0.17, w, h * 0.015); txt(g, 'מרכז ההפצה D4 · תלוש משמרת', w / 2, h * 0.088, h * 0.066, SAND, { w: 900 });
-  const R = [['חבילות שמוינו נכון', `${D.ok} מתוך ${D.n}`], ['רצף ארוך ביותר', String(D.streak)], [`שכר: ${D.ok} × ₪${D.rate}`, `₪${D.ok * D.rate}`], D.bad ? [`ניכוי טעויות: ${D.bad} × ₪${D.fine}`, `−₪${D.bad * D.fine}`] : ['משמרת נקייה, בלי אף טעות', `+₪${D.bonus}`]];
-  R.forEach((r, i) => { const y = h * (0.29 + i * 0.115); txt(g, r[0], w * 0.94, y, h * 0.052, '#2a2a2a', { a: 'right', w: 600 }); txt(g, r[1], w * 0.06, y, h * 0.056, i === 3 ? (D.bad ? '#b8322a' : '#1f7a45') : '#2a2a2a', { a: 'left' }); g.fillStyle = '#d9cfb8'; g.fillRect(w * 0.06, y + h * 0.05, w * 0.88, 2); });
+  g.fillStyle = '#fbf7ec'; g.fillRect(0, 0, w, h); g.fillStyle = DEEP; g.fillRect(0, 0, w, h * 0.17); g.fillStyle = ORG; g.fillRect(0, h * 0.17, w, h * 0.015); txt(g, 'מרכז ההפצה · תלוש משמרת', w / 2, h * 0.088, h * 0.066, SAND, { w: 900, max: w * 0.92 });
+  const R = [['חבילות שמוינו נכון', `${D.ok} מתוך ${D.n}`], ['רצף ארוך ביותר', String(D.streak)], [`שכר: ${D.ok} × ₪${D.rate}`, `₪${D.ok * D.rate}`], D.bad ? [`ניכוי טעויות: ${D.bad} × ₪${D.fine}`, `−₪${D.bad * D.fine}`] : ['בונוס משמרת נקייה', `+₪${D.bonus}`]];
+  R.forEach((r, i) => { const y = h * (0.29 + i * 0.115); txt(g, r[0], w * 0.94, y, h * 0.052, '#2a2a2a', { a: 'right', w: 600, max: w * 0.62 }); txt(g, r[1], w * 0.06, y, h * 0.056, i === 3 ? (D.bad ? '#b8322a' : '#1f7a45') : '#2a2a2a', { a: 'left' }); g.fillStyle = '#d9cfb8'; g.fillRect(w * 0.06, y + h * 0.05, w * 0.88, 2); });
   g.fillStyle = '#efe4cb'; g.fillRect(w * 0.05, h * 0.73, w * 0.9, h * 0.13); txt(g, 'לתשלום', w * 0.92, h * 0.795, h * 0.07, '#1b1d20', { a: 'right' }); txt(g, `₪${D.pay}`, w * 0.08, h * 0.795, h * 0.09, '#1f7a45', { a: 'left', w: 900 });
   txt(g, D.record ? 'שיא אישי חדש! פינחס כבר מודאג' : `השיא שלך: ${D.best} מתוך ${D.n}`, w / 2, h * 0.93, h * 0.05, D.record ? '#de6715' : '#6a6a6a');
 }; }
