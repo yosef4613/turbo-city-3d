@@ -126,7 +126,7 @@ export function buildLampField(entries, U, C = LAMP_CELL, S = LAMP_SLOTS) {
 export function setLampColors(U, k = 1) {
   const c = new THREE.Color();
   const put = (i, hex, s) => { c.set(hex); U.uLampCol.value[i].set(c.r * s * k, c.g * s * k, c.b * s * k); };
-  put(0, 0x000000, 0);
+  put(0, 0xffc27a, 1.5); // (r4-gfx-streets) חלונות ראווה — אור חם ורך על המדרכה
   put(LAMP_SODIUM, 0xffb35c, 3.5);
   put(LAMP_LED, 0xe8f0ff, 3.1);
   put(LAMP_MAST, 0xe8f0ff, 0.85);

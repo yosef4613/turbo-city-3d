@@ -49,7 +49,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await page.goto(`${server.url}?test&tod=${tod}&rq=${q}${wx ? '&weather=' + wx : ''}`);
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
     await page.evaluate((b) => { window.__TC3D_BUS = b; }, BUS);
-    await page.addStyleTag({ content: 'body > *:not(canvas):not(:has(canvas)){visibility:hidden!important}' });
+    await page.addStyleTag({ content: '#ui, #hud, #app > *:not(canvas):not(#game), .hud { visibility: hidden !important; }' });
     for (const s of SHOTS.filter((x) => !only.length || only.some((o) => x.id.includes(o)))) {
       const res = await page.evaluate(async (s) => {
         const T = window.__TC3D, C = T.api('city'), Wd = T.api('world');
@@ -80,7 +80,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const dl = Math.hypot(c.lx - c.x, c.lz - c.z) || 1, ux = (c.lx - c.x) / dl, uz = (c.lz - c.z) / dl;
         T.api('player').teleport(c.x - ux * 14, c.z - uz * 14, Math.atan2(ux, -uz));
         T.api('render').setCameraOverride({ x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: s.fov || 62 });
-        for (let i = 0; i < 24; i++) { T.step(3); await new Promise((r) => setTimeout(r, 15)); }
+        for (let i = 0; i < 10; i++) { T.step(4); await new Promise((r) => setTimeout(r, 10)); }
         T.render();
         const st = T.api('render').stats();
         return { calls: st.calls, tris: st.triangles, x: Math.round(c.x), z: Math.round(c.z), brand: c.brand };

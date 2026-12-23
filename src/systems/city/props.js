@@ -138,6 +138,12 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const hM = hh || r / 1.7;
     lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6 });
   }
+  // (r4-gfx-streets) אור שנשפך מחלונות הראווה אל המדרכה (סוג 0 — רך וחם)
+  for (const s of env.signs || []) {
+    const dx = s.c[0] - s.a[0], dz = s.c[1] - s.a[1], l = Math.hypot(dx, dz) || 1;
+    const x = (s.a[0] + s.c[0]) / 2 + (dz / l) * 1.3, z = (s.a[1] + s.c[1]) / 2 - (dx / l) * 1.3, h = 2.9;
+    lampEntries.push({ x, z, y: (s.y0 != null ? s.y0 : env.H(x, z)) + h, h, sel: 0, r: Math.min(11, 6 + l * 0.2), w: 0.45 });
+  }
   const lampField = buildLampField(lampEntries, U);
   setLampTint(U);
   U.uLampSlots.value = LAMP_SLOTS;
@@ -396,7 +402,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
       }
       // ארגז השלט (עובי)
       const g = env.geo(mx, mz, 'walls');
-      g.box(mx - nx * 0.08, s.y - 0.06, mz - nz * 0.08, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);
+      // (r4-gfx-streets: הארגז היה 2 ס"מ לפני פני השלט — כל שלטי החנויות נראו קופסה שחורה)
+      g.box(mx - nx * 0.13, s.y - 0.06, mz - nz * 0.13, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
