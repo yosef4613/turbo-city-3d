@@ -95,11 +95,11 @@ export const ITEMS = [
 
   // ---------- דלפקי השירות ----------
   ...SERVICES.map((s, i) => F('services', 'counter_' + s.counter, 'counter', COUNTER_X[i], 12.8, 3.4, 0.8, 1.15, P, { color: PAL.wood, service: s.id, art: ['counterSign', { id: s.id }] })),
-  ...SERVICES.map((s, i) => F('services', 'counter_sign_' + s.counter, 'sign', COUNTER_X[i], 12.8, 2.2, 0.08, 0.7, P, { hang: true, y: 2.5, art: ['counterSign', { id: s.id }], live: 'counter' })),
+  ...SERVICES.map((s, i) => F('services', 'counter_sign_' + s.counter, 'sign', COUNTER_X[i], 12.8, 1.8, 0.08, 0.56, P, { hang: true, y: 2.1, art: ['counterSign', { id: s.id }], live: 'counter' })),
   F('services', 'partition', 'partition', 13.2, 12.8, 1.6, 0.8, 1.5),
   F('services', 'end_cabinet', 'filing', 28.3, 12.8, 1.4, 0.8, 1.6, P),
   F('services', 'ticket_machine', 'ticket_machine', 13.3, 3.4, 0.6, 0.5, 1.45, H, { art: ['sign', { id: 'ticket' }], live: 'ticket' }),
-  W('services', 'queue_board', 'screen', 20.8, 15.97, 4.6, 1.3, 2.55, P, { art: ['queueBoard', {}], live: 'queue' }),
+  W('services', 'queue_board', 'screen', 20.8, 15.97, 4.6, 1.3, 2.75, P, { art: ['queueBoard', {}], live: 'queue' }),
   F('services', 'row_a', 'chair_row', 21, 5.2, 6.4, 0.6, 0.9, 0),
   F('services', 'row_b', 'chair_row', 21, 8, 6.4, 0.6, 0.9, 0),
   F('services', 'forms_stand', 'forms_stand', 28.3, 5.4, 1.6, 0.9, 1.1, -H, { art: ['sign', { id: 'forms' }] }),
