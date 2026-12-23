@@ -361,7 +361,7 @@ function shell(K, F) {
   if (deck) { K.band(o1(glass, -1.7), o1(glass, -2.6), H - 0.12, '#4A3222', S.planks, false); K.band(o1(glass, -1.66), o1(glass, -1.7), H - 0.1, '#FFC98A', S.glow, false); K.band(o1(glass, -2.6), o1(glass, -2.66), H - 0.1, '#FFC98A', S.glow, false); }
   else { K.band(o1(glass, -0.9), o1(glass, -1.8), H - 0.25, C.walnut, S.planks, false); K.band(o1(glass, -1.8), o1(glass, -1.98), H - 0.22, '#FFF0D2', S.glow, false); K.band(o1(glass, -3.4), o1(glass, -3.48), H - 0.04, C.gold, S.gold, false); }
   // הזכוכית: שמשות, עמודונים, קורות רוחב ואדן
-  const g = K.gl, mul = deck ? '#3B4147' : '#8F949A', L0 = o1(glass, -0.12), L1 = o1(glass, -0.34);
+  const g = K.gl, mul = deck ? '#3B4147' : '#8F949A';
   for (let i = 0; i < glass.length; i++) {
     const a = glass[i], b = glass[(i + 1) % glass.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
     K.face(g, [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], [-Math.sin(ang), 0, Math.cos(ang)], K.cc('#BFD8E8'), 0);
@@ -373,9 +373,8 @@ function shell(K, F) {
     f.box(len / 2, 0, sg * 0.13, len + 0.05, 0.24, 0.34, deck ? '#4A4F55' : C.dark, S.marble, { noAO: true }); f.box(len / 2, 0.34, sg * 0.13, len + 0.05, 0.28, 0.025, C.gold, S.gold, { noAO: true });
     if (len > 3) { const inw = [Math.cos(ang + Math.PI / 2) * sg, Math.sin(ang + Math.PI / 2) * sg]; K.days.push([a, b, inw, deck ? { depth: 3.4, I: 0.34, sun: 0 } : { depth: 3.6, I: 0.34, sun: 0 }]);
       // כתמי שמש בין העמודונים — רק בצד שמול השמש
-      if (inw[1] < -0.2 || deck && inw[1] < 0.1) for (let k = 0; k + 1 < n; k += 2) { const p = f.pt(((k + 0.06) / n) * len, sg * 0.3), q = f.pt(((k + 1.94) / n) * len, sg * 0.3), fw = Math.cos(ang) * Math.cos(ang) > 0; void fw; K.days.push([p, q, inw, { depth: 1.7, I: 0.001, sun: 0.26, len: deck ? 2.2 : 3.4, sill: 0.1, skew: 0.3 }]); } }
+      if (inw[1] < -0.2 || deck && inw[1] < 0.1) for (let k = 0; k + 1 < n; k += 2) { const p = f.pt(((k + 0.06) / n) * len, sg * 0.3), q = f.pt(((k + 1.94) / n) * len, sg * 0.3); K.days.push([p, q, inw, { depth: deck ? 1.7 : 2.6, I: 0.001, sun: 0.3, len: deck ? 2.6 : 5.2, sill: 0.1, skew: 0.3 }]); } }
   }
-  void L0; void L1;
   // אור היום מהאף המעוגל של כל כנף
   for (let i = 0; i < 3; i++) { const a = F.wing(i, F.L[i] - 1.2, -6), b = F.wing(i, F.L[i] - 1.2, 6), t = F.wing(i, 0), u = F.wing(i, -1); K.days.push([a, b, [u[0] - t[0], u[1] - t[1]], { depth: 3.6, I: 0.5, sun: 0 }]); }
 }
@@ -589,7 +588,7 @@ function buildDeck(F, K, pois) {
   const rr = offsetRing(F.glass, -0.45);
   for (let i = 0; i < rr.length; i++) { const a = rr[i], b = rr[(i + 1) % rr.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = K.frame(a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0])); f.tube(0, 1.03, 0, L, 1.03, 0, 0.035, 0.035, 6, C.gold, S.gold, false); f.tube(0, 0.6, 0, L, 0.6, 0, 0.014, 0.014, 5, C.brass, S.gold, false); const n = Math.max(1, Math.round(L / 1.6)); for (let k = 0; k < n; k++) { f.tube((k / n) * L, 0.02, 0, (k / n) * L, 1.0, 0, 0.018, 0.018, 4, C.brass, S.gold, false); } }
   // מצפן פליז ברצפה סביב הליבה
-  W.forEach((f, i) => { const L = F.L[i]; for (const v of [-0.06, 0.06]) f.flat(5.6, 0.012, v * 12, 1.9, 0.035, C.gold, S.gold, v * 6); f.flat(4.9, 0.012, 0, 0.5, 0.5, C.gold, S.gold, Math.PI / 4); f.flat(4.9, 0.016, 0, 0.38, 0.38, '#3B4046', S.marble, Math.PI / 4); f.arc(0, 0.001, 0, 6.5, 6.55, -0.5, 0.5, 0.011, 10, C.gold, S.gold, { noAO: true, edge: false, noInner: true }); void L; });
+  W.forEach((f) => { for (const v of [-0.06, 0.06]) f.flat(5.6, 0.012, v * 12, 1.9, 0.035, C.gold, S.gold, v * 6); f.flat(4.9, 0.012, 0, 0.5, 0.5, C.gold, S.gold, Math.PI / 4); f.flat(4.9, 0.016, 0, 0.38, 0.38, '#3B4046', S.marble, Math.PI / 4); f.arc(0, 0.001, 0, 6.5, 6.55, -0.5, 0.5, 0.011, 10, C.gold, S.gold, { noAO: true, edge: false, noInner: true }); });
   // תאורה נמוכה: נקודות אור בתקרה
   W.forEach((f, i) => { for (const u of [6.2, 9.4, 12]) for (const v of u > 11 ? [-1.6, 1.6] : [-4.2, 0, 4.2]) { if (u > F.L[i] - 1.6) continue; f.disc(u, H - 0.02, v, 0.09, 10, '#FFDDA6', S.glow, false); f.lamp(u, v, { w: 0.14, d: 0.14, h: 2.8, I: 0.34, r: 3.6 }); } });
   const CX = F.cx, CZ = F.cz, poi = (id) => pois.find((p) => p.id === id);

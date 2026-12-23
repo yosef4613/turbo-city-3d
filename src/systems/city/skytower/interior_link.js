@@ -76,8 +76,13 @@ export function materials() {
   const sign = new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide });
   glass.fog = false; sign.fog = false;
   MATS = { lobby: surf(), deck: surf(), cab: surf(), glass, sign };
+  MATS.lobby.k = MATS.deck.k = MATS.cab.k = 1;
   return MATS;
 }
+// האור האפוי לא תלוי בשעה, אבל המגדל מצויר בשכבה של העיר — והחשיפה שלה משתנה (יום 0.46, לילה 0.69). מחזירים אותו לחשיפה
+// הקבועה של כל שאר הפנים (render/index.js, INTERIOR_EXPOSURE)
+const EXPOSURE = 0.38;
+const steady = (mesh, m) => { mesh.onBeforeRender = (r) => { m.u.uGain.value = (m.k * EXPOSURE) / (r.toneMappingExposure || EXPOSURE); }; };
 // עולם → צירי המפה האפויה (מקבילים לגוש)
 const _t = new THREE.Matrix4();
 function setInv(u, x, y, z) { u.uInv.value.makeRotationY(-SKY.ang).multiply(_t.makeTranslation(-x, -y, -z)); }
@@ -85,8 +90,8 @@ function setInv(u, x, y, z) { u.uInv.value.makeRotationY(-SKY.ang).multiply(_t.m
 export function setLight(M, n) {
   const mix = (a, b) => a + (b - a) * n, set = (c, d, e) => c.value.setRGB(mix(d[0], e[0]), mix(d[1], e[1]), mix(d[2], e[2]));
   const L = M.lobby.u, D = M.deck.u, C = M.cab.u;
-  set(L.uAmb, [0.6, 0.6, 0.6], [0.46, 0.42, 0.38]); set(L.uAmbG, [0.42, 0.39, 0.35], [0.34, 0.3, 0.25]); L.uGain.value = mix(1.12, 1.0);
-  set(D.uAmb, [0.56, 0.57, 0.6], [0.2, 0.19, 0.2]); set(D.uAmbG, [0.36, 0.34, 0.32], [0.14, 0.12, 0.11]); D.uGain.value = mix(1.1, 0.92);
+  set(L.uAmb, [0.6, 0.6, 0.6], [0.46, 0.42, 0.38]); set(L.uAmbG, [0.42, 0.39, 0.35], [0.34, 0.3, 0.25]); M.lobby.k = mix(0.96, 0.98);
+  set(D.uAmb, [0.56, 0.57, 0.6], [0.25, 0.235, 0.24]); set(D.uAmbG, [0.36, 0.34, 0.32], [0.14, 0.12, 0.11]); M.deck.k = mix(1.08, 1.05);
   set(C.uAmb, [0.55, 0.55, 0.56], [0.3, 0.28, 0.27]); set(C.uAmbG, [0.36, 0.34, 0.31], [0.22, 0.2, 0.18]);
   L.uDay.value = D.uDay.value = C.uDay.value = 1 - n;
   M.glass.opacity = mix(0.1, 0.05);
@@ -94,6 +99,7 @@ export function setLight(M, n) {
 // חיבור המפה האפויה לחומר של הקומה, וסימוני הפעולות (F)
 export function attach(M, F, group) {
   applyBake(M[F.kind].u, F.B.bake, { ceil: F.H }); setInv(M[F.kind].u, F.cx, F.y, F.cz);
+  for (const o of group.children) if (o.material === M[F.kind].mat) steady(o, M[F.kind]);
   F.marks = createActionMarks(F.B.actions, { y: 0.045 }); if (F.marks) group.add(F.marks.mesh);
 }
 // כנפי הדלת: פליז מוברש (שתי תיבות w×h ברשת אחת, nvp קודקודים לכנף)
@@ -115,6 +121,7 @@ export function createCab(M, atlas, floors) {
   const main = new THREE.Mesh(geoOf(D.main), M.cab.mat), glass = new THREE.Mesh(geoOf(D.glass), M.glass), sg = new THREE.Mesh(signsGeometry(resolve(D.signs, atlas.add(D.cells))), M.sign), shaft = new THREE.Mesh(geoOf(D.shaft), M.cab.mat);
   glass.renderOrder = 4; sg.renderOrder = 3; shaft.visible = false;
   group.add(main, glass, sg, shaft);
+  steady(main, M.cab); steady(shaft, M.cab);
   for (const o of group.children) { o.castShadow = false; o.receiveShadow = false; o.userData.tcShadowSet = true; o.userData.shadow = false; o.frustumCulled = false; }
   const cab = {
     group, y: lobby.y,
