@@ -15,9 +15,20 @@ export const ROW = { UNDER: 2, ROCK: 4, SHOULDER: 10, LEDGE: 11, BAND0: 11, BAND
 // תת־קבוצות לרמות הפירוט (חייבות לכלול 0, 4, 11, 15, 18, 25 — גבולות הסוגים)
 export const SUB = {
   0: null,
-  1: [0, 2, 4, 6, 8, 10, 11, 13, 15, 17, 18, 20, 22, 25],
-  2: [0, 4, 8, 11, 15, 18, 22, 25],
+  1: [0, 2, 4, 6, 9, 10, 11, 13, 15, 17, 18, 20, 22, 25],
+  2: [0, 4, 9, 11, 15, 18, 22, 25],
 };
+
+// r4-gfx: קווי האופי בצד. שורה 6 — קו הדלת התחתון, שורה 9 — קו הכתף; בשתיהן הנורמל נשבר (קצה חד שתופס אור), וביניהן
+// משטח קעור קלות. lo/hi: הגובה היחסי [ליד הגלגל הקדמי, ליד האחורי], a — עומק השקע (מ'), haunch — הכתף "עולה" מעל הגלגל האחורי
+export const CREASE = [6, 9];
+const SIDE = {
+  wedge: { lo: [0.2, 0.36], hi: [0.72, 0.86], a: 0.017, haunch: 0 },
+  straight: { lo: [0.27, 0.29], hi: [0.79, 0.81], a: 0.013, haunch: 0 },
+  muscle: { lo: [0.24, 0.32], hi: [0.76, 0.78], a: 0.016, haunch: 0.09 },
+  flat: { lo: [0.24, 0.24], hi: [0.82, 0.82], a: 0.007, haunch: 0 },
+};
+const sideStyle = (ds, flat, big) => SIDE[ds.side] || (big || flat > 0.5 ? SIDE.flat : (ds.pf || 3) < 2.7 ? SIDE.wedge : (ds.fl || 0.7) > 0.8 ? SIDE.muscle : SIDE.straight);
 
 export function makeShape(dm, ds, kind) {
   const L = dm.L, W = dm.W, H = dm.H, r = dm.wd / 2;
@@ -165,11 +176,16 @@ export function makeShape(dm, ds, kind) {
     return deckC(d) + (isCar && !flatR ? 0.012 * smooth(L - 0.45, L - 0.08, d) : 0);
   }
   // ---- התחתית וקשתות הגלגלים ----
-  function yb(d) {
+  // ybase — התחתית בלי הקשתות (הצד מוגדר ביחס אליה, והקשת רק "חותכת" אותו — הקווים לא מתעקמים מעל הגלגל)
+  function ybase(d) {
     let y = gc + 0.015;
     const fo = dA - ra * 0.6, ro = L - dB - ra * 0.6;
     if (d < fo) y += Math.min(0.14, (nose - gc) * 0.22) * Math.pow(1 - d / Math.max(0.05, fo), 2);
     if (d > L - ro) y += Math.min(0.2, (tail - gc) * 0.2) * Math.pow(1 - (L - d) / Math.max(0.05, ro), 2);
+    return y;
+  }
+  function yb(d) {
+    let y = ybase(d);
     for (const da of [dA, dB]) {
       const q = Math.abs(d - da);
       if (q < ra) y = Math.max(y, r + Math.sqrt(ra * ra - q * q));
@@ -177,7 +193,19 @@ export function makeShape(dm, ds, kind) {
     return y;
   }
   // רוחב: מקסימום בצד, סף פנימי, כתף
-  const hwM = (d) => W / 2 + archFac(d) * (ds.fl || 0.7) * 0.008;
+  // "מותן": הדלתות נסוגות מעט בין הגלגלים, כך שהכנפיים בולטות (המידה החיצונית לא משתנה)
+  const waist = isCar && !big ? 0.013 * (1 - flat * 0.6) : 0;
+  const hwM = (d) => W / 2 + archFac(d) * (ds.fl || 0.7) * 0.008 - waist * (1 - archFac(d)) * smooth(dA - ra, dA + ra, d) * (1 - smooth(dB - ra, dB + ra, d));
+  const SY = sideStyle(ds, flat, big);
+  const TT = (d) => clamp01((d - dA) / Math.max(0.5, dB - dA));
+  // גובה יחסי של שורות הצד 5..10 בתחנה d
+  const _ss = [0, 0, 0, 0, 0, 1];
+  function rowS(d) {
+    const t = TT(d), lo = lerp(SY.lo[0], SY.lo[1], t), hb = d - (dB - ra * 1.1);
+    const hi = lerp(SY.hi[0], SY.hi[1], t) + SY.haunch * smooth(0, ra * 1.6, hb) * (1 - smooth(ra * 2.2, ra * 4, hb));
+    _ss[0] = lo * 0.45; _ss[1] = lo; _ss[2] = lerp(lo, hi, 0.4); _ss[3] = lerp(lo, hi, 0.74); _ss[4] = hi;
+    return _ss;
+  }
 
   // ---- החתך ----
   // pts: 26 נקודות [x, y]; g — גובה רצועת החלונות (0 — אין תא נוסעים בתחנה הזו)
@@ -198,21 +226,28 @@ export function makeShape(dm, ds, kind) {
     pts[2] = [hwB - rr, yB];
     pts[3] = [hwB - rr * 0.29, yB + rr * 0.29];
     pts[4] = [hwB, yB + rr];
-    // הצד התחתון: בליטה עד הרוחב המרבי (~45% מהגובה), ואז "גלגול" הכתף פנימה; קו אופי קרוב לכתף
+    // הצד: פרופיל X(s) ביחס לתחתית בלי הקשתות — סף שנכנס פנימה, קו דלת תחתון, משטח קעור קלות, קו כתף, ומעליו גלגול פנימה.
+    // הקשת חותכת: שורות שמתחת לשפת הקשת מתכנסות אליה (פאות מנוונות — מדלגים עליהן)
+    const yR = ybase(d) + rr, span = Math.max(0.05, yS - yR), SS = rowS(d);
     const fl = archFac(d) * (ds.fl || 0.7) * 0.008;
-    // קו אופי (crease) ב-s≈0.78: מעליו הצד נכנס בשיפוע חד יותר — קו אור חד לאורך הרכב
-    const SS = [0.14, 0.34, 0.56, 0.75, 0.81, 1];
-    const sc = 0.78;
-    for (let k = 0; k < 6; k++) {
-      const s = SS[k];
-      const y = yB + rr + (yS - yB - rr) * s;
+    const lo = SS[1], hi = SS[4];
+    const X = (s) => {
       let x;
-      if (s <= 0.46) x = hwB + (hw - hwB) * Math.sin((s / 0.46) * Math.PI * 0.5);
-      else if (s <= sc) x = hw - (hw - hwS) * 0.22 * Math.pow((s - 0.46) / (sc - 0.46), 2);
-      else x = hw - (hw - hwS) * (0.22 + 0.78 * Math.pow((s - sc) / (1 - sc), 1.15));
-      x += fl * Math.sin(Math.PI * Math.min(1, s * 1.6));
-      pts[5 + k] = [x, y];
+      if (s <= lo) { const q = clamp01(s / lo); x = hwB + (hw - 0.002 - hwB) * (0.25 * q + 0.75 * (1 - (1 - q) * (1 - q))); }
+      else if (s <= hi) { const q = (s - lo) / (hi - lo); x = hw - 0.002 * (1 - q) - SY.a * Math.sin(Math.PI * Math.pow(q, 0.8)); }
+      else { const q = clamp01((s - hi) / (1 - hi)); x = hw - (hw - hwS) * (0.8 * q + 0.2 * q * q); }
+      return x + fl * Math.sin(Math.PI * Math.min(1, Math.max(0, s) * 1.6));
+    };
+    const y4 = Math.min(yB + rr, yS - 0.012);
+    pts[4] = [X((y4 - yR) / span), y4];
+    // השפה התחתונה (עיגול הסף / שפת הקשת) צמודה לצד שמעליה
+    const xe = pts[4][0];
+    pts[1][0] = xe * 0.55; pts[2][0] = xe - rr; pts[3][0] = xe - rr * 0.29;
+    for (let k = 0; k < 6; k++) {
+      const s = SS[k], y = Math.max(y4, yR + span * s);
+      pts[5 + k] = [y <= y4 ? xe : X(s), y];
     }
+    pts[10] = [Math.min(pts[10][0], hwS + fl), Math.max(y4, yS)];
     // מדף קו החלונות (אטם) ורצועת החלונות — נוטה פנימה (tumblehome), קמורה מעט
     const x0 = hwS - ledge, y0 = yS + 0.004 * g;
     const xE = x0 - bh * tanA;
@@ -256,7 +291,16 @@ export function makeShape(dm, ds, kind) {
   // טבלה צפופה של חתכים (כל ~1.5 ס"מ) — לשאילתות מהירות של הפרטים (sideX, topY, חזית/אחור)
   const TN = Math.max(120, Math.round(L / 0.015));
   const table = new Array(TN + 1);
+  // setStations(st) — אחרי הלופט: השאילתות מחזירות את הרשת שמצוירת בפועל (אינטרפולציה בין התחנות שלה), ולא את הצורה
+  // התאורטית — כך פנסים, מדבקות וידיות יושבים בדיוק על הפח ולא נחתכים בו
+  let stL = null, stS = null;
+  const setStations = (st) => { stL = st; stS = st.map((d) => section(d)); };
   const tableAt = (d) => {
+    if (stL) {
+      let a = 0, b = stL.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (stL[m] <= d) a = m; else b = m; }
+      return [stS[a], stS[b], clamp01((d - stL[a]) / Math.max(1e-6, stL[b] - stL[a]))];
+    }
     const f = Math.max(0, Math.min(TN, (d / L) * TN));
     const i = Math.min(TN - 1, Math.floor(f)), t = f - i;
     if (!table[i]) table[i] = section((i / TN) * L);
@@ -266,7 +310,7 @@ export function makeShape(dm, ds, kind) {
 
   return {
     L, W, H, r, dA, dB, k0, k1, k2, k3, Hr, deck: tail, boxy, ra, rC, tanA, gc, belt, nose, tail, big, isCar,
-    section, ytop: yC, ySh, yb, taper, taperY, archFac, recF, recR, tableAt, recTopF, recTopR, zfL, zrL,
+    section, ytop: yC, ySh, yb, taper, taperY, archFac, recF, recR, tableAt, setStations, rowS, recTopF, recTopR, zfL, zrL,
     topR, yBumpF, yBumpR, flatR,
   };
 }
@@ -274,7 +318,7 @@ export function makeShape(dm, ds, kind) {
 // תחנות הלופט: צפוף בעיגול החרטום/הזנב, בקשתות ובקווי תא הנוסעים
 export function stations(S, lod, extra = []) {
   const L = S.L, list = [];
-  const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(16 + L * 3.6);
+  const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(14 + L * 2.4);
   for (let i = 0; i <= n; i++) list.push((i / n) * L);
   const fr = lod === 2 ? [0.03, 0.12, 0.35] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.006, 0.025, 0.06, 0.12, 0.22, 0.38, 0.6];
   fr.forEach((u, k) => {
@@ -283,13 +327,24 @@ export function stations(S, lod, extra = []) {
   });
   const ks = [S.k0, S.k1, S.k2, S.k3];
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) list.push(k - 0.035, k + 0.035); }
-  const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.02, -0.9, -0.66, -0.36, 0, 0.36, 0.66, 0.9, 1.02];
+  const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
   for (const e of extra) list.push(e);
-  list.sort((a, b) => a - b);
   const out = [];
   const minGap = lod === 2 ? 0.06 : lod === 1 ? 0.045 : 0.014;
-  for (const d of list) if (d >= 0 && d <= L && (!out.length || d - out[out.length - 1] > minGap)) out.push(d);
+  // תחנות הקשת קודמות לתחנות האחידות (L0): שפת הקשת עגולה ונקייה
+  const inArch = (d) => !lod && [S.dA, S.dB].some((da) => Math.abs(Math.abs(d - da) - S.ra) < S.ra * 0.35 || Math.abs(d - da) < S.ra);
+  const keep = new Set(lod ? [] : [S.dA, S.dB].flatMap((da) => au.map((u) => da + u * S.ra)));
+  if (!lod) for (const e of extra) keep.add(e);
+  // גב זקוף (ואן, רכב שטח): תחנה לכל כ-20 ס"מ גובה של הדופן האחורית — אחרת היא נבנית ממשולשים ארוכים עם כתמי הצללה
+  const backs = new Set();
+  if (S.boxy && lod < 2) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
+  list.sort((a, b) => a - b);
+  for (const d of list) {
+    if (d < 0 || d > L) continue;
+    if (!lod && !keep.has(d) && inArch(d) && [S.dA, S.dB].some((da) => Math.abs(d - da) < S.ra * 1.05)) continue;
+    if (!out.length || d - out[out.length - 1] > (backs.has(d) ? 0.002 : keep.has(d) ? 0.007 : minGap)) out.push(d);
+  }
   if (out[0] > 0) out.unshift(0);
   if (out[out.length - 1] < L) out.push(L);
   return out;
@@ -313,6 +368,8 @@ export function loft(S, st, lod, emit) {
   // נורמלים (חצי ימני; השמאלי — שיקוף): שתי קבוצות — תחתית (פאות 0..UNDER) ועור (השאר)
   const grpOf = (j) => (idx[j] < ROW.UNDER ? 0 : 1);
   const NN = [new Float32Array(nSt * M * 3), new Float32Array(nSt * M * 3)];
+  // חצאי הנורמל של שורות הקו (CREASE): מהפאות שמתחת בלבד ומהפאות שמעל בלבד
+  const LOW = new Float32Array(nSt * M * 3), UPP = new Float32Array(nSt * M * 3);
   const add = (gN, s, j, nx, ny, nz) => { const o = (s * M + j) * 3; gN[o] += nx; gN[o + 1] += ny; gN[o + 2] += nz; };
   for (let s = 0; s < nSt - 1; s++) for (let j = 0; j < M - 1; j++) {
     const ax = P[(s * M + j) * 2], ay = P[(s * M + j) * 2 + 1], az = z(s);
@@ -325,10 +382,33 @@ export function loft(S, st, lod, emit) {
     const nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux;
     const gN = NN[grpOf(j)];
     add(gN, s, j, nx, ny, nz); add(gN, s, j + 1, nx, ny, nz); add(gN, s + 1, j, nx, ny, nz); add(gN, s + 1, j + 1, nx, ny, nz);
+    add(UPP, s, j, nx, ny, nz); add(LOW, s, j + 1, nx, ny, nz); add(UPP, s + 1, j, nx, ny, nz); add(LOW, s + 1, j + 1, nx, ny, nz);
   }
-  for (const gN of NN) for (let k = 0; k < nSt * M; k++) {
-    const o = k * 3, l = Math.hypot(gN[o], gN[o + 1], gN[o + 2]);
-    if (l > 1e-12) { gN[o] /= l; gN[o + 1] /= l; gN[o + 2] /= l; }
+  // שורות שהתכנסו לשפת הקשת (אותה נקודה): נורמל משותף — אחרת כתמי הצללה סביב הגלגל
+  const same = (s, j, k) => Math.abs(P[(s * M + j) * 2 + 1] - P[(s * M + k) * 2 + 1]) < 1e-5 && Math.abs(P[(s * M + j) * 2] - P[(s * M + k) * 2]) < 1e-5;
+  for (let s = 0; s < nSt; s++) for (let j = 0; j < M - 1; j++) {
+    if (idx[j] < 4 || idx[j] > 10) continue;
+    let k = j; while (k + 1 < M && same(s, j, k + 1)) k++;
+    if (k === j) continue;
+    const gN = NN[1]; let x = 0, y = 0, w = 0;
+    for (let m = j; m <= k; m++) { const o = (s * M + m) * 3; x += gN[o]; y += gN[o + 1]; w += gN[o + 2]; }
+    for (let m = j; m <= k; m++) { const o = (s * M + m) * 3; for (const g2 of [gN, LOW, UPP]) { g2[o] = x; g2[o + 1] = y; g2[o + 2] = w; } }
+    j = k;
+  }
+  const nrm = (gN) => { for (let k = 0; k < nSt * M; k++) { const o = k * 3, l = Math.hypot(gN[o], gN[o + 1], gN[o + 2]); if (l > 1e-12) { gN[o] /= l; gN[o + 1] /= l; gN[o + 2] /= l; } } };
+  for (const gN of NN) nrm(gN);
+  nrm(LOW); nrm(UPP);
+  // עוצמת הקו: מלאה לאורך הצד, דועכת אל החרטום והזנב
+  const crease = new Map();
+  if (S.isCar) for (const r of CREASE) { const j = idx.indexOf(r); if (j > 0) crease.set(j, true); }
+  const cK = (s) => smooth(S.zfL * 0.1, S.zfL * 0.6, st[s]) * smooth(S.zrL * 0.1, S.zrL * 0.6, S.L - st[s]);
+  for (const j of crease.keys()) for (let s = 0; s < nSt; s++) {
+    const k = cK(s), o = (s * M + j) * 3, gN = NN[1];
+    for (const H of [LOW, UPP]) {
+      const ok = H[o] || H[o + 1] || H[o + 2];
+      const x = lerp(gN[o], ok ? H[o] : gN[o], k), y = lerp(gN[o + 1], ok ? H[o + 1] : gN[o + 1], k), w = lerp(gN[o + 2], ok ? H[o + 2] : gN[o + 2], k);
+      const l = Math.hypot(x, y, w) || 1; H[o] = x / l; H[o + 1] = y / l; H[o + 2] = w / l;
+    }
   }
   // בקו האמצע — בלי רכיב x
   for (let s = 0; s < nSt; s++) for (const j of [0, M - 1]) for (const gN of NN) {
@@ -350,11 +430,44 @@ export function loft(S, st, lod, emit) {
     if ((e1 < 1e-5 && e2 < 1e-5) || e3 < 1e-6) continue;
     const gN = NN[grpOf(j)];
     for (let side = 1; side >= -1; side -= 2) {
-      put(0, s, j, gN, side); put(1, s, j + 1, gN, side); put(2, s + 1, j, gN, side); put(3, s + 1, j + 1, gN, side);
+      const nA = crease.has(j) ? UPP : gN, nB = crease.has(j + 1) ? LOW : gN;
+      put(0, s, j, nA, side); put(1, s, j + 1, nB, side); put(2, s + 1, j, nA, side); put(3, s + 1, j + 1, nB, side);
       emit(s, idx[j], idx[j + 1], side, q, st, secs);
     }
   }
   return { secs };
+}
+
+// ---------- שדה גובה: הרשת שמצוירת בפועל ----------
+// tris — [x,y,z]×3 לכל משולש. field(iu, iv, iw, sign) → f(u, v): הנקודה החיצונית ביותר על הרשת בכיוון sign·w (או null).
+// כל הפרטים (פנסים, לוחיות, מדבקות, ידיות) יושבים על המשולשים עצמם — בלי להיחתך בפח.
+export function meshField(pos, n, iu, iv, iw, sign, cell = 0.08, keep = null) {
+  const grid = new Map(), key = (a, b) => a * 4096 + b, O = 100;
+  for (let t = 0; t + 2 < n; t += 3) {
+    const a = t * 3, b = a + 3, c = a + 6;
+    const au = pos[a + iu], av = pos[a + iv], bu = pos[b + iu], bv = pos[b + iv], cu = pos[c + iu], cv = pos[c + iv];
+    const den = (bv - cv) * (au - cu) + (cu - bu) * (av - cv);
+    if (Math.abs(den) < 1e-9 || (keep && !keep(pos, a))) continue;
+    const u0 = Math.floor((Math.min(au, bu, cu) + O) / cell), u1 = Math.floor((Math.max(au, bu, cu) + O) / cell);
+    const v0 = Math.floor((Math.min(av, bv, cv) + O) / cell), v1 = Math.floor((Math.max(av, bv, cv) + O) / cell);
+    for (let i = u0; i <= u1; i++) for (let j = v0; j <= v1; j++) { const k = key(i, j); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(a, den); }
+  }
+  return (u, v) => {
+    const l = grid.get(key(Math.floor((u + O) / cell), Math.floor((v + O) / cell)));
+    if (!l) return null;
+    let best = null;
+    for (let i = 0; i < l.length; i += 2) {
+      const a = l[i], den = l[i + 1], b = a + 3, c = a + 6;
+      const cu = pos[c + iu], cv = pos[c + iv];
+      const w0 = ((pos[b + iv] - cv) * (u - cu) + (cu - pos[b + iu]) * (v - cv)) / den;
+      const w1 = ((cv - pos[a + iv]) * (u - cu) + (pos[a + iu] - cu) * (v - cv)) / den;
+      const w2 = 1 - w0 - w1;
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+      const w = w0 * pos[a + iw] + w1 * pos[b + iw] + w2 * pos[c + iw];
+      if (best == null || w * sign > best * sign) best = w;
+    }
+    return best;
+  };
 }
 
 // ---------- שאילתות על פני הגוף (לפרטים: פנסים, גריל, מראות, ידיות) — מהטבלה הצפופה ----------
@@ -410,9 +523,10 @@ export function surf(S) {
     return ty1(s0.pts, x) * (1 - t) + ty1(s1.pts, x) * t;
   }
   const z = (d) => d - L / 2;
-  const F = (x, y) => { const d = frontD(Math.abs(x), y); return d == null ? null : [x, y, z(d)]; };
-  const R = (x, y) => { const d = rearD(Math.abs(x), y); return d == null ? null : [x, y, z(d)]; };
-  const Sd = (d, y, side = 1) => [side * sideX(d, y), y, z(d)];
-  const T = (d, x) => [x, topY(d, Math.abs(x)), z(d)];
+  const G = S.field; // הרשת בפועל (mesh_car.js, אחרי הלופט) — ואם אין פגיעה, הצורה התאורטית
+  const F = (x, y) => { const q = G && G.front(Math.abs(x), y); if (q != null) return [x, y, q]; const d = frontD(Math.abs(x), y); return d == null ? null : [x, y, z(d)]; };
+  const R = (x, y) => { const q = G && G.rear(Math.abs(x), y); if (q != null) return [x, y, q]; const d = rearD(Math.abs(x), y); return d == null ? null : [x, y, z(d)]; };
+  const Sd = (d, y, side = 1) => { const q = G && G.side(z(d), y); return [side * (q != null ? q : sideX(d, y)), y, z(d)]; };
+  const T = (d, x) => { const q = G && G.top(z(d), Math.abs(x)); return [x, q != null ? q : topY(d, Math.abs(x)), z(d)]; };
   return { sideX, frontD, rearD, topY, F, R, S: Sd, T, z };
 }

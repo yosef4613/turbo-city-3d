@@ -4,7 +4,18 @@
 // כל רכב מקבל תא אחר דרך uniform בחומר הפנסים שלו (הלוחית היא חלק מרשת הפנסים — בלי קריאת ציור נוספת).
 import * as THREE from 'three';
 
-export const PLATE_COLS = 4, PLATE_ROWS = 16, PLATE_N = PLATE_COLS * PLATE_ROWS;
+export const PLATE_COLS = 4, PLATE_ROWS = 16, PLATE_N = PLATE_COLS * PLATE_ROWS - 8;
+// שמונת התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
+export const DECALS = {
+  police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#f1f1ee', '#c0151b'],
+  deliv: ['משלוחים', '#E06A1A', '#ffffff'], svc: ['שירות דרך', '#f5c400', '#16181b'], maint: ['תחזוקה', '#f4f6f8', '#c65a10'], sign: ['מונית', '#ffcf2a', '#141414'],
+};
+const DECAL_KEYS = Object.keys(DECALS);
+// UV בתוך האטלס של כיתוב: u משמאל לימין (כמו שקוראים), v מלמטה למעלה
+export function decalUV(name, u, v) {
+  const i = PLATE_N + DECAL_KEYS.indexOf(name), col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS), e = 0.03;
+  return [(col + e * 0.4 + u * (1 - e * 0.8)) / PLATE_COLS, 1 - (row + 1 - (e + v * (1 - 2 * e))) / PLATE_ROWS];
+}
 const CW = 256, CH = 64; // תא אחד בפיקסלים (יחס ~4:1; הלוחית האמיתית 52×11 ס"מ — מתוח מעט לגובה כדי שיהיה קריא)
 
 let atlas = null;
@@ -109,6 +120,19 @@ function drawPlate(g, ox, oy, text) {
   g.restore();
 }
 
+function drawDecal(g, ox, oy, [text, bg, ink]) {
+  g.fillStyle = bg;
+  g.fillRect(ox, oy, CW, CH);
+  g.fillStyle = ink;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.direction = 'rtl';
+  g.font = '900 54px "Arial Black", Heebo, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
+  const k = Math.min(1.25, (CW - 20) / g.measureText(text).width);
+  g.save(); g.translate(ox + CW / 2, oy + CH / 2 + 3); g.scale(k, 1); g.fillText(text, 0, 0); g.restore();
+  g.direction = 'ltr';
+}
+
 export function plateAtlas() {
   if (atlas) return atlas;
   const cv = document.createElement('canvas');
@@ -116,6 +140,7 @@ export function plateAtlas() {
   cv.height = CH * PLATE_ROWS;
   const g = cv.getContext('2d');
   for (let i = 0; i < PLATE_N; i++) drawPlate(g, (i % PLATE_COLS) * CW, Math.floor(i / PLATE_COLS) * CH, plateText(i));
+  DECAL_KEYS.forEach((k, j) => { const i = PLATE_N + j; drawDecal(g, (i % PLATE_COLS) * CW, Math.floor(i / PLATE_COLS) * CH, DECALS[k]); });
   atlas = new THREE.CanvasTexture(cv);
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 4;

@@ -38,7 +38,7 @@ for (const m of MODELS) {
   for (const lod of LODS) for (const t of TODS) {
     const row = [];
     for (const v of VIEWS) {
-      await page.evaluate((o) => window.__showroom.set(o), { m, t, v, lod, c: COLOR || undefined, frames: 4 });
+      await page.evaluate((o) => window.__showroom.set(o), { m, t, v, lod, c: COLOR || undefined, frames: 2 });
       const f = path.join(OUT, `${m}_l${lod}_t${String(t).replace('.', '_')}_v${v}.png`);
       await page.screenshot({ path: f });
       row.push(f);
