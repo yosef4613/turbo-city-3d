@@ -40,6 +40,8 @@ export default function create() {
   let evade = 0, bust = 0;
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
+  let lastBustWarn = -99;
+  let groundT = 0, heliBackT = -99; // מתי ניידת ראתה את השחקן לאחרונה · עד מתי המסוק מתדלק
   let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
   let informedUntil = -99; // עד מתי המשטרה יודעת איפה השחקן גם בלי לראות (דיווחים של אזרחים / משימה)
   let spawnSeq = 0;
@@ -135,6 +137,7 @@ export default function create() {
         if (p) { lastSeen = { x: p.x, z: p.z, t, heading: p.heading, speed: p.speed }; search = { x: p.x, z: p.z, r: lv('search') }; }
         evade = 0;
         bust = 0;
+        heliBackT = -99;
       }
     } else {
       heat = Math.min(heat, C.levels.heat[level] + (level ? 4 : 0));
@@ -323,7 +326,10 @@ export default function create() {
       const nInt = lv('interceptors');
       const ints = active.filter((u) => u.role === 'intercept').length;
       const role = level === 0 ? 'patrol' : ints < nInt && active.length >= 1 ? 'intercept' : 'chase';
-      const s = findSpawn(P, { ahead: role === 'intercept', min: level === 0 ? C.patrol.near : C.spawn.min, max: level === 0 ? C.patrol.far : C.spawn.max });
+      // הניידת הראשונה (במשחק חופשי): הקרובה ביותר לאירוע — מעבר לפינה, עדיין בלי שרואים אותה מופיעה. אחרת מי שממשיך לנסוע
+      // לא פוגש אף ניידת והכוכב נעלם לבד. במשימה — כמו קודם (רחוק), כדי לא להכשיל משימות במעצר
+      const first = level > 0 && !active.length && !missionId;
+      const s = findSpawn(P, { ahead: role === 'intercept', min: level === 0 ? C.patrol.near : first ? C.spawn.firstMin : C.spawn.min, max: level === 0 ? C.patrol.far : first ? C.spawn.firstMax : C.spawn.max }) || (first ? findSpawn(P) : null);
       if (s) {
         const u = spawnAt(s.x, s.z, s.heading, role);
         if (u && ctx.test) spawnLog.push({ t: r1(t), vid: u.vid, role, d: Math.round(s.d), seen: playerSees(P, s.x, s.z) });
@@ -566,6 +572,9 @@ export default function create() {
       return;
     }
     const g = goalFor(u, P);
+    // היעד במים (סירה): לא נוסעים אליו ישר — רק בכבישים, ועוצרים בנקודה הקרובה בחוף
+    const wet = A('world').isWater(g.x, g.z) && !A('city').onRoad(g.x, g.z);
+    if (wet) g.direct = false;
     const d = dist(u, P);
     const vCap = u.spec.vmax * C.drive.vmaxFactor;
     // מהירות הכביש (מתעדכנת פעמיים בשנייה)
@@ -603,13 +612,13 @@ export default function create() {
         const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z);
         u.pilot.pathT = t;
         u.pilot.goalKey = gk;
-        if (p) { u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
+        if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
       }
       const look = clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
       const f = followPath(u.pilot, v, look, C.drive.corner, C.drive.decel);
       if (f) {
         tx = f.x; tz = f.z; cap = f.cap;
-        if (f.last && f.endDist < 12 && !chasing) vT = Math.min(vT, f.endDist);
+        if (f.last && f.endDist < (wet ? 40 : 12) && (wet || !chasing)) vT = Math.min(vT, f.endDist);
       }
     }
     let av = avoidFor(u, v);
@@ -654,7 +663,7 @@ export default function create() {
 
   // ---- המסוק
   function heliUpdate(P, dt) {
-    const want = enabled && lv('heli') && level > 0;
+    const want = enabled && lv('heli') && level > 0 && t >= heliBackT;
     if (want && !heli) {
       const b = P.heading + Math.PI + (rngSpawn.next() - 0.5) * 1.2;
       const x = P.x + Math.sin(b) * C.heli.spawnDist, z = P.z - Math.cos(b) * C.heli.spawnDist;
@@ -758,7 +767,7 @@ export default function create() {
     counts.busted++;
     const prevLevel = level;
     emit('police:busted', { fine: pay, level: prevLevel });
-    A('ui').toast(`נתפסת! רס"ר אלון רושם לך קנס של ₪${fmt(pay)}. הפעם — רק אזהרה.`, { ms: 4500, kind: 'warn' });
+    // ההודעה לשחקן: הכרזה של ui (police_msg.js bustedText) — לא גם הודעה קטנה עם אותו תוכן
     peak = 0;
     setLevel(0, 'busted', P);
     heat = 0;
@@ -767,7 +776,12 @@ export default function create() {
     const hq = A('world').poi('police_hq');
     if (hq && net) {
       const r = net.nearestRoad(hq.x, hq.z, 150);
-      if (r) pose = { x: r.x, z: r.z, heading: r.heading };
+      if (r) {
+        // לא באמצע הכביש: רכב — בנתיב הימני; ברגל (וגם מי שנעצר בסירה) — על המדרכה
+        const W = r.edge.width || 10;
+        const side = P.mode === 'drive' && !inBoat(P) ? Math.min(W * 0.25, 2.8) : W / 2 + 1.4;
+        pose = { x: r.x + Math.cos(r.heading) * side, z: r.z + Math.sin(r.heading) * side, heading: r.heading };
+      }
     }
     if (!pose && hq) pose = { x: hq.x, z: hq.z, heading: hq.heading || 0 };
     if (C.bust.teleport && pose) {
@@ -778,9 +792,29 @@ export default function create() {
     if (heli) heli = null;
   }
 
+  const inBoat = (P) => { const v = P.vid && V().get(P.vid); const sp = v && V().spec(v.type); return !!(sp && sp.kind === 'boat'); };
+
+  // מבטלים שחרור שממתין (מסך כהה) בלי להעביר את השחקן
+  function cancelRelease() {
+    if (!release) return;
+    release = null;
+    if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
+    A('ui').fade(false, 400);
+  }
+
   function finishRelease() {
     const r = release;
     release = null;
+    const P = player();
+    A('traffic').clearArea(r.x, r.z, 14); // לא "לנחות" על רכב שעומד שם
+    if (P && inBoat(P)) {
+      // סירה לא עוברת לכביש: השחקן יורד ליד התחנה, והסירה חוזרת למקום שבו נעצר.
+      // (player.exit מרשה לרדת מסירה רק ליד יבשה — לכן היא עוברת לרגע, כשהמסך כהה)
+      const b = V().get(P.vid), at = { x: b.x, z: b.z, heading: b.heading }, id = P.vid;
+      V().teleport(id, { x: r.x, z: r.z, heading: r.heading });
+      A('player').exit();
+      V().teleport(id, at);
+    }
     A('player').teleport(r.x, r.z, r.heading);
     if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
     A('ui').fade(false, 600);
@@ -893,7 +927,8 @@ export default function create() {
 
   // ---- ה-api
   const api = {
-    wanted: () => level,
+    // בזמן המסך הכהה של מעצר — עדיין "בידי המשטרה": בלי זה אפשר היה להיכנס לבית/לקניון ברגע הזה, ואז השחקן הועבר לתחנה כשהוא "בפנים"
+    wanted: () => (release ? Math.max(1, level) : level),
     setWanted(n, reason = 'mission') {
       if (!enabled) return;
       n = clamp(Math.round(Number(n) || 0), 0, 5);
@@ -941,6 +976,16 @@ export default function create() {
       }
       enabled = on;
     },
+    // הניידות והמחסומים למפה הקטנה: ממלא את out ברשומות קבועות {x,z} (בלי הקצאות), מחזיר כמה
+    blips(out) {
+      let n = 0;
+      if (level > 0) for (const u of units.values()) {
+        if (u.role === 'leave') continue;
+        const b = out[n] || (out[n] = { x: 0, z: 0, sees: false });
+        b.x = u.cur.x; b.z = u.cur.z; b.sees = u.sees; n++;
+      }
+      return n;
+    },
     searchArea: () => (level > 0 && search && !seen ? { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) } : null),
     // r3-police-fair: מצב ההוגנות (לממשק ולבדיקות)
     fair: () => ({ soft: softNow(), cap: capLevel(), mission: missionId, grace: Math.max(0, r1(graceUntil - t)), calm: Math.max(0, r1(calmUntil - t)), heat: r1(heat) }),
@@ -973,10 +1018,7 @@ export default function create() {
       ctx.on('vehicle:despawned', (e) => { if (e && units.has(e.vid)) units.delete(e.vid); });
       // "נסה שוב" מיד אחרי "נתפסת" (r2-unstuck): המשימה כבר הזיזה את השחקן לתחילת השלב — לא מעבירים אותו אחר כך לתחנה
       ctx.on('mission:started', (e) => {
-        if (!release || !e || !e.retry) return;
-        release = null;
-        if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
-        A('ui').fade(false, 400);
+        if (release && e && e.retry) cancelRelease();
       });
       // משטרה רכה / חסד: לפי המשימה הפעילה
       ctx.on('mission:started', (e) => {
@@ -1032,6 +1074,14 @@ export default function create() {
         i++;
       }
       if (heli && tick % CHECK === 0) heli.sees = enabled && level > 0 && !heli.leaving && Math.hypot(P.x - heli.sx, P.z - heli.sz) < heli.sr && heliClear(P);
+      // מסוק לבד (הניידות לא מגיעות — בים, בשטח): אחרי heli.alone שנ' הוא חוזר לתדלק. בלי זה אין לא בריחה ולא מעצר — לנצח
+      if (level === 0 || !heli || heli.leaving) groundT = t;
+      else for (const u of units.values()) if (u.sees && u.role !== 'leave') { groundT = t; break; }
+      if (heli && !heli.leaving && heli.sees && t - groundT > C.heli.alone) {
+        heli.leaving = true; heli.sees = false;
+        heliBackT = t + C.heli.refuel;
+        A('ui').toast('המסוק חוזר לתדלק — זה הזמן להיעלם', { ms: 4000, kind: 'info', icon: 'badge' });
+      }
       if (tick % CHECK === 0 || seen) {
         seen = enabled && witnessed();
       }
@@ -1067,7 +1117,6 @@ export default function create() {
               setLevel(0, 'lost', P);
               counts.escaped++;
               emit('police:escaped', { prev: pk });
-              A('ui').toast('ברחת מהמשטרה!', { ms: 2500, kind: 'ok' });
               peak = 0;
             } else {
               setLevel(level - 1, 'lost', P);
@@ -1112,7 +1161,15 @@ export default function create() {
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
         }
-        bust = near ? bust + dt : Math.max(0, bust - dt * 2);
+        // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-5 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח
+        let trail = false;
+        if (!near && P.mode === 'foot' && seen) for (const u of units.values()) if (u.role !== 'leave' && u.sees && dist(u, P) < C.bust.radius) { trail = true; break; }
+        bust = near ? bust + dt : trail ? bust + dt * C.bust.trail : Math.max(0, bust - dt * 2);
+        // אומרים לפני המעצר, לא רק אחריו: יש עוד רגע לזוז
+        if ((near || trail) && bust > 0.4 && t - lastBustWarn > 12) {
+          lastBustWarn = t;
+          A('ui').toast(P.mode === 'foot' ? 'עוצרים אותך — ברח!' : 'עוצרים אותך — סע מכאן!', { ms: 2200, kind: 'warn', icon: 'badge' });
+        }
         if (bust >= (P.mode === 'foot' ? C.bust.footTime : C.bust.time)) { bust = 0; if (softNow()) doWarn(P); else doBust(P); }
       }
       if (scenario) {
@@ -1145,7 +1202,16 @@ export default function create() {
       fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay });
     },
     save: () => ({ enabled }),
-    load(s) { if (s && typeof s.enabled === 'boolean') enabled = s.enabled; },
+    // טעינה באמצע מרדף (או באמצע המסך הכהה של מעצר): המרדף הישן לא עובר לשמירה שנטענה
+    load(s) {
+      cancelRelease();
+      heat = 0; peak = 0; bust = 0;
+      calmUntil = graceUntil = informedUntil = lastSpottedT = heliBackT = -99;
+      if (level > 0) setLevel(0, 'load');
+      heli = null;
+      for (const u of [...units.values()]) despawn(u);
+      if (s && typeof s.enabled === 'boolean') enabled = s.enabled;
+    },
     snapshot() {
       const s = snapshotCore();
       if (scenario) {
