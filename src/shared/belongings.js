@@ -26,6 +26,9 @@ export const HOME = [
   { id: 'home-bread', name: 'ארגז לחם', price: 110, kind: 'bread', color: '#c08a4e', trim: '#8a5a30' },
 ];
 
+// שקית הקנייה של חנות כלי הבית: ביד מהקנייה ועד שעולים לרכב, לוקחים תיק או מגיעים הביתה. לא קונים אותה, והיא לא נשמרת
+export const PARCEL = { id: 'parcel', name: 'שקית מבית יפה', kind: 'shopbag', carry: 'hand', size: [0.32, 0.36, 0.17], color: '#f1e6cf', trim: '#1f5a66' };
+
 const KIND = new Map([...BAGS.map((x) => [x.id, 'bags']), ...HOME.map((x) => [x.id, 'home'])]);
 const ITEM = new Map([...BAGS, ...HOME].map((x) => [x.id, x]));
 /** הפריט לפי מזהה, או לפי השם שכתוב בתפריט של החנות */
@@ -34,7 +37,7 @@ export const byName = (name) => [...ITEM.values()].find((x) => x.name === name) 
 export const isBag = (id) => KIND.get(id) === 'bags';
 
 export function createBelongings() {
-  let mine = [], held = null, at = 'hand', vid = null; // mine — לפי סדר הקנייה
+  let mine = [], held = null, at = 'hand', vid = null, parcel = false; // mine — לפי סדר הקנייה
   const subs = new Set();
   const emit = (what) => { for (const f of [...subs]) { try { f(what); } catch { /* מאזין תקול לא עוצר את הקנייה */ } } };
   const api = {
@@ -43,7 +46,8 @@ export function createBelongings() {
       if (!KIND.has(id)) return false;
       const isNew = !mine.includes(id);
       if (isNew) mine.push(id);
-      if (isBag(id) && (isNew || !held)) { held = id; at = 'hand'; vid = null; }
+      if (isBag(id) && (isNew || !held)) { held = id; at = 'hand'; vid = null; parcel = false; }
+      if (isNew && !isBag(id) && (!held || at === 'trunk')) parcel = true; // כלי בית: בשקית, אם היד פנויה
       emit(isNew ? 'own' : 'hold');
       return true;
     },
@@ -57,19 +61,22 @@ export function createBelongings() {
       if (id == null) { if (!held) return true; held = null; at = 'hand'; vid = null; emit('hold'); return true; }
       if (!isBag(id) || !mine.includes(id)) return false;
       if (held === id && at === 'hand') return true;
-      held = id; at = 'hand'; vid = null; emit('hold');
+      held = id; at = 'hand'; vid = null; parcel = false; emit('hold');
       return true;
     },
+    /** שקית הקנייה שביד (PARCEL) או null. dropParcel — עלו לרכב או הגיעו הביתה */
+    parcel: () => (parcel ? PARCEL : null),
+    dropParcel() { if (!parcel) return false; parcel = false; emit('move'); return true; },
     /** איפה התיק: { at: 'hand' | 'trunk', vid } | null */
     at: () => (held ? { at, vid } : null),
     /** לשים בתא המטען של רכב / לקחת ממנו ליד */
     stow(carId) { if (!held || carId == null || (at === 'trunk' && vid === carId)) return false; at = 'trunk'; vid = carId; emit('move'); return true; },
-    take() { if (!held || at === 'hand') return false; at = 'hand'; vid = null; emit('move'); return true; },
+    take() { if (!held || at === 'hand') return false; at = 'hand'; vid = null; parcel = false; emit('move'); return true; },
     /** מזהי הרכבים מתחלפים בטעינה: carId — הרכב שנשמר עם השחקן. תיק בתא של רכב אחר חוזר ליד */
     save: (carId) => ({ own: mine.slice(), held, at: held && at === 'trunk' && (carId === undefined || vid === carId) ? 'trunk' : 'hand' }),
     /** שמירה ישנה או משחק חדש (בלי s) — ריק. newCar — הרכב שנטען */
     load(s, newCar = null) {
-      mine = []; held = null; at = 'hand'; vid = null;
+      mine = []; held = null; at = 'hand'; vid = null; parcel = false;
       if (s && typeof s === 'object') {
         for (const id of Array.isArray(s.own) ? s.own : []) if (KIND.has(id) && !mine.includes(id)) mine.push(id);
         if (isBag(s.held) && mine.includes(s.held)) { held = s.held; if (s.at === 'trunk' && newCar != null) { at = 'trunk'; vid = newCar; } }
