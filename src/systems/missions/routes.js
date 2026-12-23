@@ -113,4 +113,19 @@ export function buildCourse(route, env, opts = {}) {
   };
 }
 
+// הקו שהיריבים נוסעים בו: בין נקודות הביקורת לאורך הכביש ולא בקו ישר (בטבעת הקו הישר חצה מים).
+// קטע שהדרך בו ארוכה בהרבה מהקו הישר — נקודה מחוץ לרשת או צד שני של כביש — נשאר ישר
+export function alongRoads(pts, net) {
+  if (!net || !net.count) return pts;
+  const out = [pts[0]];
+  const on = (p) => !!net.nearest(p[0], p[1], { maxDist: 15 }); // במסלול ההמראה אין כבישים — נשארים בקו שלו
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const seg = d > 30 && on(a) && on(b) ? net.route({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }) : null;
+    if (seg && seg.length > 1 && runLengths(seg).at(-1) <= d * 1.6 + 30) for (const q of seg.slice(1, -1)) { const l = out[out.length - 1]; if (Math.hypot(l[0] - q[0], l[1] - q[1]) > 1) out.push([q[0], q[1]]); }
+    out.push([b[0], b[1]]);
+  }
+  return out;
+}
+
 export { runLengths };

@@ -69,6 +69,10 @@ const gapAt = (t) => { const x = t % 2.3; return x >= 1.99 && x <= 2.31; };
 { const W = world(); const r = W.rad(30); W.run(3); W.ac.state = 'suspended'; const a = W.dlg(3), b = W.dlg(3); W.ac.state = 'running'; W.run(12);
   const st = W.ev.filter((e) => e.type === 'start').map((e) => e.id), en = W.ev.filter((e) => e.type === 'end').map((e) => e.id);
   ok('לשונית מוסתרת: שיחה שמגיעה כשהשמע מושהה — כל שורה פעם אחת, אף פעם לא שתיים יחד', st.join() === [r, a, b].join() && en.includes(a) && en.includes(b) && W.full === 1, st.join() + ' · ' + W.full); }
+{ const W = world(); const call = () => W.v.say({ char: 'rivi', text: 'ב' }, null, { buf: speech(10), kind: 'call' });
+  const d = W.dlg(3); while (W.v.alive(d)) W.run(0.1); const other = !W.v.speaking() && !W.v.inCall();
+  const c = call(); while (W.v.alive(c)) W.run(0.1); W.run(0.4); const same = W.v.inCall(); W.run(3);
+  ok('צלצול: שיחה חדשה אחרי דיבור אחר — מצלצלת; שורה נוספת באותה שיחה — לא; אחרי הפסקה — שוב מצלצלת', other && same && !W.v.inCall(), [other, same, W.v.inCall()].join()); }
 { let fails = 0; const s = createStream({ volume: () => 0.8, fake: 'ok', linger: 700, onFail: () => fails++, store: null });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   s.open('x'); s.setAudible(true); await wait(800); const v1 = s.state(); s.setDuck(true, false); const v2 = s.state(); s.setDuck(false, false);
