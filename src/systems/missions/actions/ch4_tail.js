@@ -504,7 +504,6 @@ const LISTEN = COVERS[2];
 const dock_listen = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
-    yoniAway(E, true); try { E.api('npc').despawn('yoni'); } catch { /* */ } // בחיתוך של תחילת הסצנה: מי שעוד הולך משם לא קופא מאחורי יוסף
     const S = st.S = ensure17(E, M), N = REAL.npcOf(E), y = S.y; st.phase = 'talk'; S.jump = 0; S.cat.visible = true; S.cat.position.set(...CAT0); S.cat.rotation.set(0, 1.2, 0); S.can.position.set(...CAN0); S.can.rotation.set(0, 0, 0);
     lockPlayer(E, true); E.api('player').teleport(LISTEN.x, LISTEN.z, headingOf(G1.x - LISTEN.x, G1.z - LISTEN.z)); REAL.setPose(E, 'inspect');
     const g = () => (N && N.get('gideon')) || { x: G1.x, z: G1.z - 4, heading: 0 };
@@ -524,7 +523,11 @@ const dock_listen = {
       { min: 1.4, lines: linesOf(s, 'm17.12'), cam: (c) => c.go({ x: 948.9, y: y + 1.55, z: 1182.6, lx: LISTEN.x, ly: y + 1.05, lz: LISTEN.z, fov: 42 }, { x: 949.1, y: y + 1.4, z: 1182.2, lx: LISTEN.x, ly: y + 1.05, lz: LISTEN.z, fov: 38 }, 3.5) },
     ]);
   },
-  tick(M, s, st, E, dt) { cast17(st.S, M); return st.seq.tick(dt) ? 'done' : null; },
+  tick(M, s, st, E, dt) {
+    // בצעד הראשון ולא ב-enter: ה-hook '*' של ch2_m08 (heal) מחזיר את יוני אחרי כל enter. והוא נעלם בחיתוך, כדי שלא יקפא מאחורי יוסף
+    if (!st.yt) { st.yt = 1; yoniAway(E, true); try { E.api('npc').despawn('yoni'); } catch { /* */ } }
+    cast17(st.S, M); return st.seq.tick(dt) ? 'done' : null;
+  },
   interact(M, s, st, E) { if (st.phase !== 'mini:duck') return false; st.duck = 1; sfx(E, 'step', 0.6); return true; },
   manual(M, s, st, E, name) { if (name !== 'solve') return false; st.duck = 1; return true; },
   target: () => null,
