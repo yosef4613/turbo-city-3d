@@ -14,6 +14,7 @@ import { installTone, uninstallTone, toneConst } from './tone.js';
 import { createWater } from './water.js';
 import { createWeatherState, createRain, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
+import { createContact } from './contact.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
@@ -95,7 +96,7 @@ export function estimateGpu({ px, msaa = 0, sorted = true, postPasses = 1, bloom
 export default function createRender() {
   let ctx = null;
   let renderer = null, scene = null, camera = null;
-  let hemi = null, sky = null, envScene = null, water = null, rain = null, shadows = null, post = null, variants = null;
+  let hemi = null, sky = null, envScene = null, water = null, rain = null, shadows = null, post = null, variants = null, contact = null;
   let pmrem = null, cubeRT = null, cubeCam = null, envTarget = null;
   let wx = null;
   let quality = 'high';
@@ -734,6 +735,7 @@ export default function createRender() {
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
+      if (ctx.params.get('contact') !== '0') contact = createContact({ ctx, scene }); // צל מגע מתחת לרכבים ולאנשים
 
       applyQuality(quality, false);
 
@@ -867,6 +869,9 @@ export default function createRender() {
         RU.uWind.value.set(2.2, 1.0).multiplyScalar(W.wind * 1.6);
       }
 
+      // צל המגע: צל סביבה — נשאר גם בצל, בעננים ובלילה (רק מעט חלש יותר)
+      if (contact) contact.update(camera, dt, lerp(0.9, 0.78, L.night), W.fog);
+
       if (probe) probe.open();
       updateEnv(false);
       if (sky.updateCache) sky.updateCache(renderer);
@@ -954,6 +959,7 @@ export default function createRender() {
       wetMats.clear();
       try { probe && probe.dispose(); } catch { /* */ }
       try { shadows && shadows.dispose(); } catch { /* */ }
+      try { contact && contact.dispose(); } catch { /* */ }
       try { post && post.dispose(); } catch { /* */ }
       try { water && water.dispose(); } catch { /* */ }
       try { rain && rain.dispose(); } catch { /* */ }
