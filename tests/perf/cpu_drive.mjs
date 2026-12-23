@@ -243,6 +243,8 @@ const SEG = {
   },
 };
 
+const GCT = process.argv.includes('--gctrace');
+if (GCT) await browser.startTracing(page, { categories: ['devtools.timeline', 'v8', 'disabled-by-default-v8.gc'] });
 const segRes = {};
 for (const seg of SEGS) {
   if (!SEG[seg]) continue;
@@ -277,6 +279,15 @@ for (const seg of SEGS) {
   }
   console.log(`  · ${seg}: ${JSON.stringify(segRes[seg])}`);
 }
+let gcMajor = null, gcMajorMs = null, gcMax = null;
+if (GCT) {
+  const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents.filter((e) => e.name === 'MajorGC' && e.dur);
+  gcMajor = ev.length; gcMajorMs = Math.round(ev.reduce((a, e) => a + e.dur, 0) / 1000); gcMax = Math.round(Math.max(0, ...ev.map((e) => e.dur)) / 1000);
+}
+const cdpH = await page.context().newCDPSession(page);
+await cdpH.send('HeapProfiler.collectGarbage'); await cdpH.send('HeapProfiler.collectGarbage');
+const heapMB = Math.round((await cdpH.send('Runtime.getHeapUsage')).usedSize / 1048576);
+console.log(`זיכרון JS בסוף ${heapMB} מ"ב${GCT ? ` · איסופים גדולים ${gcMajor} (${gcMajorMs} מ"ש, מרבי ${gcMax})` : ''}`);
 const out = await page.evaluate(() => { const S = window.__CD; return { frames: S.frames, heavy: S.heavy, idle: S.T.idle(), programs: S.A('render').renderer().info.programs.length }; });
 await browser.close(); await server.close();
 
