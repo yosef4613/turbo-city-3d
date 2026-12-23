@@ -401,7 +401,7 @@
    },
    "cam": {
     "dist": 0.72,
-    "up": 0.0,
+    "up": 0.01,
     "fov": 34
    },
    "min": 4,
@@ -420,6 +420,13 @@
      "id": "ss_z_lamp.24",
      "char": "ss_zyehezkel",
      "text": "מאתיים שקל עלה לי בנורות, לגלות שיש שמיים. זה לא יקר."
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "seen",
+     "value": true
     }
    ]
   }

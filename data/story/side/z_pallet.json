@@ -404,6 +404,47 @@
    "prop": {
     "kind": "cat_crate",
     "label": "הארגז הארבעים"
+   }
+  },
+  {
+   "id": "office",
+   "if": "choice=move",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם גרשון ליד המשרד",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 1397,
+     "z": 2811.9,
+     "h": 3.14
+    },
+    "cast": [
+     {
+      "char": "ss_zgershon",
+      "to": [
+       1.4,
+       1.8
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_zyehiel",
+      "to": [
+       -1.5,
+       1.7
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 1.6
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
    },
    "lines": [
     {
@@ -476,7 +517,7 @@
    },
    "steps": [
     "putB",
-    "putB"
+    "office"
    ]
   },
   {
@@ -489,7 +530,23 @@
    },
    "steps": [
     "putB",
-    "putB"
+    "office"
+   ]
+  },
+  {
+   "id": "crateP",
+   "prop": {
+    "kind": "cat_crate"
+   },
+   "at": {
+    "x": 1397,
+    "z": 2814.9,
+    "h": 0
+   },
+   "up": 0.12,
+   "steps": [
+    "office",
+    "office"
    ]
   },
   {

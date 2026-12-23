@@ -352,7 +352,10 @@
    "target": {
     "car": "works_truck",
     "route": [
-     "cafe_drivers",
+     {
+      "x": 2224,
+      "z": 3230
+     },
      "port_gate"
     ]
    },
@@ -503,7 +506,7 @@
  "world": [
   {
    "id": "truck",
-   "car": "works_truck",
+   "car": "truck",
    "color": 3104659,
    "at": {
     "x": 2215,

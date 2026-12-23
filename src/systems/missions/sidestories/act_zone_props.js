@@ -45,7 +45,7 @@ registerMark('z_lamp', {
   tick(E, w, h) {
     const fixed = E.flag('ss_z_lamp.fixed'), k = fixed ? E.flag('ss_z_lamp.choice') : null;
     if (k !== h.k) { h.k = k; if (k === 'hood') { const o = h.p, n = makeProp('alley_lamp', { hood: true }); n.group.position.copy(o.group.position); n.group.rotation.copy(o.group.rotation); E.api('render').remove(o.group); o.dispose(); E.api('render').add(n.group); h.p = n; } }
-    const t = E.tod(), dark = t >= 18 || t < 6, on = dark && (fixed ? !(k === 'timer' && t >= 21 && t < 22) : !!E.flag('ss_z_lamp.lit'));
+    const t = E.tod(), seen = E.flag('ss_z_lamp.seen'), dark = t >= 18 || t < 6, on = dark && (fixed ? (k === 'hood' || (seen && !(t >= 21 && t < 22))) : !!E.flag('ss_z_lamp.lit'));
     if (on !== h.on) { h.on = on; h.p.light(on); }
   },
   off(E, w, h) { if (h.p) { E.api('render').remove(h.p.group); h.p.dispose(); } },
@@ -90,7 +90,7 @@ const oranges = (f, y, s = 5) => { for (let i = 0; i < 6; i++) for (let j = 0; j
 registerProp('orange_crate', () => wrap(oranges(crateInto(forge()), 0.36).mesh(), [0.82, 0.44, 0.6], { heavy: true }));
 // ארגז עם חתולה וארבעה גורים על שמיכה
 registerProp('cat_crate', (o = {}) => {
-  const f = crateInto(forge()), cat = (x, y, z, s, c, d = 0) => { f.cyl(0.11 * s, 0.34 * s, x, y + 0.11 * s, z, c, { rz: Math.PI / 2, ry: d, r2: 0.09 * s, seg: 10 }); const a = Math.cos(d), b = -Math.sin(d), hx = x + a * 0.2 * s, hz = z + b * 0.2 * s, hy = y + 0.2 * s; f.cyl(0.075 * s, 0.12 * s, hx, hy, hz, c, { seg: 9, r2: 0.06 * s }); for (const k of [-1, 1]) f.cyl(0.026 * s, 0.05 * s, hx - b * 0.04 * s * k, hy + 0.08 * s, hz + a * 0.04 * s * k, c, { r2: 0.002, seg: 4 }); f.bar([x - a * 0.18 * s, y + 0.1 * s, z - b * 0.18 * s], [x - a * 0.12 * s + b * 0.16 * s, y + 0.05 * s, z - b * 0.12 * s - a * 0.16 * s], 0.022 * s, c); };
+  const f = crateInto(forge()), ball = (x, y, z, r, c) => f.torus(0.001, r, x, y, z, c, { seg: 10, t2: 8 }), cat = (x, y, z, s, c, d = 0) => { const a = Math.cos(d), b = -Math.sin(d), at = (k, q = 0) => [x + (a * k - b * q) * s, z + (b * k + a * q) * s]; for (const [k, r, up] of [[-0.14, 0.115, 0.1], [-0.03, 0.12, 0.105], [0.09, 0.1, 0.1]]) { const [u, v] = at(k); ball(u, y + up * s, v, r * s, c); } const [hx, hz] = at(0.2), hy = y + 0.17 * s; ball(hx, hy, hz, 0.08 * s, c); const [nx, nz] = at(0.275); ball(nx, hy - 0.015 * s, nz, 0.028 * s, '#f3e6d6'); for (const k of [-1, 1]) { const [u, v] = at(0.19, 0.045 * k); f.cyl(0.026 * s, 0.055 * s, u, hy + 0.085 * s, v, c, { r2: 0.002, seg: 4 }); const [ex, ez] = at(0.268, 0.032 * k); ball(ex, hy + 0.022 * s, ez, 0.011 * s, '#1b1c1e'); } const [t0, t1] = at(-0.24), [t2, t3] = at(-0.1, 0.16); f.bar([t0, y + 0.07 * s, t1], [t2, y + 0.04 * s, t3], 0.024 * s, c); };
   f.box(0.74, 0.3, 0.52, 0, 0.15, 0, '#5f7f9a').box(0.5, 0.05, 0.08, 0.05, 0.31, 0.22, '#7b9ab4');
   cat(-0.05, 0.3, -0.08, 1, '#c98a4a', 0.15); cat(-0.24, 0.3, 0.15, 0.5, '#3a3632', 0.6); cat(-0.08, 0.3, 0.17, 0.5, '#c98a4a', -0.4); cat(0.09, 0.3, 0.15, 0.5, '#efe8dc', 0.9); cat(0.25, 0.3, 0.13, 0.5, '#8d857a', 2.6);
   return wrap(f.mesh(), [0.82, 0.55, 0.6], { heavy: true, focus: { x: 0, y: 0.32, z: 0.1 } });
