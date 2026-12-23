@@ -5,6 +5,7 @@
 export const TRAVEL = {
   gapMin: 0.35, // ההפסקה הקצרה ביותר בין שורות
   gapMax: 6, // הארוכה ביותר (אותו דובר ממשיך לנושא הבא)
+  gapTopic: 22, // דרך ארוכה, וכל ההפסקות כבר 6 שנ': עוד הפסקה לפני נושא חדש (אותו דובר ממשיך, או pause על השורה) — במקום דקות של שקט בסוף
   gapAnswer: 0.6, // אחרי שאלה — התשובה צמודה
   gapSwitch: 1.2, // הדובר מתחלף
   gapCall: 1.3, // בתוך שיחת טלפון: הכרטיס בממשק נסגר 1.6 שנ' אחרי סוף הקול, ואז השורה הבאה הייתה פותחת שיחה חדשה
@@ -71,7 +72,15 @@ export function planTravel({ lines, prev = null, kind = 'scene', eta = null }) {
   const cap = rs.reduce((s, r) => s + r.max - r.min, 0);
   const f = cap > 0 ? Math.max(0, Math.min(1, spare / cap)) : 0;
   const r = rs[0] || { min: 0, max: 0 };
-  return { gap: r.min + f * (r.max - r.min), skip: skip.sort((a, b) => a - b), spare };
+  // נשאר הרבה זמן גם אחרי ההפסקות הרגילות: מחלקים אותו בין מעברי הנושא. לא בטלפון, ולא בין שאלה לתשובה
+  const topic = (k) => { const before = k ? lines[on[k - 1]].line : prev, l = on[k] == null ? null : lines[on[k]].line; return !!(before && l && kind !== 'call' && !isQuestion(before) && (l.pause || before.char === l.char)); };
+  let extra = 0;
+  if (f >= 1 && topic(0)) {
+    let n = 0;
+    for (let k = 0; k < on.length; k++) if (topic(k)) n++;
+    extra = Math.min(TRAVEL.gapTopic - TRAVEL.gapMax, Math.max(0, spare - cap) / (n + 1)); // +1: גם אחרי השורה האחרונה נשאר מעט
+  }
+  return { gap: r.min + f * (r.max - r.min) + extra, skip: skip.sort((a, b) => a - b), spare };
 }
 
 /** הזמן שנשאר עד ההגעה, לפי מהירות ממוצעת מתגלגלת (עצירה ברמזור לא הופכת את הדרך לאינסופית) */

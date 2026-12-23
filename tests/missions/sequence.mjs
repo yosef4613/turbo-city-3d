@@ -28,6 +28,8 @@ const r = await page.evaluate(() => {
     if (!n || n.state !== 'ready') { out.stuck = n; break; }
     if (M.available().filter((a) => a.id === n.id).length !== 1) out.dup++;
     const g = G.stage();
+    // המוסך עבר (שלב 4): המשימה מובילה למקום החדש, לא לזה שנשמר בתחילת הריצה
+    if (n.id === 'g5' || n.id === 'g4') { const q = T.api('world').poi('garage_turbo'); (out.garage ||= []).push([n.id, Math.round(n.x), Math.round(n.z), Math.round(Math.hypot(n.x - q.x, n.z - q.z))]); }
     if (!M.start(n.id)) { out.stuck = { ...n, start: false }; break; }
     T.step(3); M.complete(); T.step(3);
     if (!M.isDone(n.id)) { out.stuck = { ...n, done: false }; break; }
@@ -42,6 +44,7 @@ ok('כל הרצף הושלם בלי הזרקת כסף', !r.stuck && ids.filter((
 const after = (a, b) => ids.indexOf(b) > ids.indexOf(a) && ids.indexOf(a) >= 0;
 ok('g2 בין m10 ל-m11 · g3 בין m15 ל-m16 · g4 בין m20 ל-m21 · g5 אחרי m30', after('m10', 'g2') && after('g2', 'm11') && after('m15', 'g3') && after('g3', 'm16') && after('m20', 'g4') && after('g4', 'm21') && after('m30', 'g5'));
 ok('שלב המוסך כבר פתוח כשהמשימה שלו מתחילה', r.seq.filter(([i]) => /^g\d/.test(i)).every(([i, g]) => g >= +i[1]), JSON.stringify(r.seq.filter(([i]) => /^g/.test(i))));
+ok('אחרי המעבר למתחם המשימות מובילות למוסך החדש', (r.garage || []).length === 2 && r.garage.every((x) => x[3] < 60) && r.garage[1][2] > 2800, JSON.stringify(r.garage));
 ok('הדגל "סוף הסיפור" ב-m30, לא רק אחרי המטה', r.flag === true);
 ok('כל משימה מוצעת פעם אחת', r.dup === 0, r.dup + ' כפולות');
 const page2 = await browser.newPage({ viewport: { width: 192, height: 108 } });

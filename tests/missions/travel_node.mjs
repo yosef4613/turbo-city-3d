@@ -72,6 +72,7 @@ function drive(W, m, v, o = {}) {
   return { at, free, done, end: W.log.length ? W.log.at(-1).b : 0 };
 }
 
+TRAVEL.gapTopic = TRAVEL.gapMax; // ההפסקות הארוכות בין נושאים נבדקות לבד בסוף (ח); כל השאר — בלי תוספת
 // ---------- א) התוכנית ----------
 {
   const P = (lines, eta, prev = null, kind) => planTravel({ lines: lines.map((line) => ({ line, sec: REC[line.id] })), prev, eta, kind });
@@ -350,6 +351,22 @@ for (const bare of [false, true]) {
     ok(`ה: ${s.id}.${k} — 1.5 ק״מ: ${total < 90 ? 'הכול נשמע לפני ההגעה' : 'לא תוקע אחרי ההגעה'}`, r.free <= 6.1 && (total >= 90 || (W.log.length === lines.length && r.end < r.at)), `${W.ids()} · ${total.toFixed(0)} שנ׳`);
   }
   ok('ה: נמצאו שורות נסיעה בסיפור', groups > 10, groups);
+}
+
+// ---------- ח) דרך ארוכה: הפסקות ארוכות בין נושאים במקום דקות של שקט בסוף ----------
+{
+  TRAVEL.gapTopic = 22;
+  const lines = [L('a1', 'zeev', 'משפט ראשון.'), L('a2', 'zeev', 'נושא שני.'), L('a3', 'zeev', 'מה אתה אומר?'), L('a4', 'yosef', 'אני אומר שכן.'), L('a5', 'yosef', 'ועוד משהו.'), L('a6', 'yosef', 'זהו.')];
+  const run = (m, o = {}) => { const W = world({ recs: REC }); const r = drive(W, m, 14, { lines, ...o }); const g = W.log.slice(1).map((x, i) => x.a - W.log[i].b); return { W, r, g, tail: r.at - r.end }; };
+  const far = run(3000), near2 = run(300);
+  TRAVEL.gapTopic = TRAVEL.gapMax; const was = run(3000); TRAVEL.gapTopic = 22;
+  // שש שורות קצרות לא ממלאות 3.5 דקות נסיעה — שם צריך עוד תוכן; כאן בודקים שהשקט בסוף התקצר
+  ok('ח: 3 ק״מ — הכול נשמע, והשקט בסוף קצר לפחות בדקה', far.W.log.length === 6 && far.tail < was.tail - 60 && far.tail > 3, `שקט בסוף ${was.tail.toFixed(0)} → ${far.tail.toFixed(0)} · ${far.g.map((x) => x.toFixed(0))}`);
+  ok('ח: לא יותר מ-22.5 שנ׳ בין שורות', Math.max(...far.g) <= 22.5, Math.max(...far.g));
+  ok('ח: שאלה ותשובה נשארות צמודות', far.g[2] <= 1, far.g[2]);
+  ok('ח: דרך קצרה — בלי הפסקות ארוכות', Math.max(...near2.g, 0) <= 6.5, near2.g.map((x) => x.toFixed(1)).join());
+  const call = planTravel({ lines: lines.map((line) => ({ line, sec: 4 })), prev: L('p', 'zeev', 'שלום.'), kind: 'call', eta: 400 });
+  ok('ח: בטלפון — אף פעם לא הפסקה ארוכה', call.gap <= TRAVEL.gapCall, call.gap);
 }
 
 console.log('\n' + table.join('\n'));

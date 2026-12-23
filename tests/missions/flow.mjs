@@ -133,6 +133,30 @@ const d = await ev(() => {
 });
 ok('ד. השיחה של הסוף נשמעת לפני הסיום, והמשימה מסתיימת פעם אחת', d.spoke >= 0 && d.still && d.end >= 0 && d.done === 1, JSON.stringify(d));
 
+// ז. מעבר פרק: החשכה, מקום ושעה חדשים, ברכב, וה-outro לפניו; פעולה עם after; שעון איטי
+const z = await ev(() => {
+  const T = window.__TC3D, f = window.__f, W = T.api('world');
+  if (f.M.active()) f.M.abort();
+  T.setTime(15); T.step(5);
+  const L = (id, text) => ({ id, char: 'zeev', text });
+  f.M.register({ id: 'zz_cut', title: 'ניסיון', start: { time: 'morning', clock: 0.5, bridge: { kind: 'chain', cut: { at: 'garage_turbo', time: 'morning', car: true } } }, steps: [{ id: 'c1', type: 'timer', seconds: 3 }], done: [{ do: 'call', after: 5, lines: [L('zz.2', 'עוד דבר אחד.')] }] });
+  const p0 = f.P.position(), g = W.poi('garage_turbo'), day0 = T.api('core').time().day, n0 = f.fades.length;
+  f.M.start('zz_cut', { force: true });
+  const during = !!f.M.active();
+  const on = f.until(() => (f.M.active() || {}).id === 'zz_cut', 5, 2);
+  const p = f.P.position(), tm = T.api('core').time();
+  const out = { during, on, moved: Math.round(Math.hypot(p.x - g.x, p.z - g.z)), from: Math.round(Math.hypot(p0.x - g.x, p0.z - g.z)), car: !!f.P.vehicle(), tod: tm.tod, days: tm.day - day0, fades: f.fades.slice(n0).map((x) => x[1]), scale: T.state().scale };
+  const t0 = T.api('core').time().tod; T.step(60); out.rate = T.api('core').time().tod - t0;
+  f.until(() => !f.M.active(), 10, 2);
+  const t1 = T.api('core').time().tod; T.step(60); out.rate2 = T.api('core').time().tod - t1;
+  out.early = f.count('audio:voice-start', (q) => q.lineId === 'zz.2');
+  out.later = f.until(() => f.count('audio:voice-start', (q) => q.lineId === 'zz.2') > 0, 60);
+  return out;
+});
+ok('ז. מעבר פרק: החשכה, המוסך, בוקר למחרת, ברכב', !z.during && z.on >= 0 && z.moved < 60 && z.car && z.tod > 8 && z.tod < 9 && z.days === 1 && z.fades[0] === true && z.fades.at(-1) === false, JSON.stringify(z));
+ok('ז. השעון איטי במשימה וחוזר לרגיל אחריה', z.rate > 0 && Math.abs(z.rate2 / z.rate - 2) < 0.2, `${z.rate} / ${z.rate2}`);
+ok('ז. פעולה עם after נאמרת אחר כך, כשהשחקן פנוי', z.early === 0 && z.later >= 3, z.later + ' שנ׳');
+
 const g = await ev(() => {
   const T = window.__TC3D, f = window.__f;
   f.M.start('m12', { force: true, from: 1 }); T.step(5);
