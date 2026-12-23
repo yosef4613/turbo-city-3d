@@ -22,7 +22,8 @@ const EXIT = { x: 788, z: 1229 }; // היציאה מהמרינה: אחרי שו�
 const DOCK = { x: 562, z: 1790 }; // לצד המזח של האי
 const FISHER = { x: 560.6, z: 1787.4, h: 0.9 };
 const CLINIC = { x: 492, z: 1816, h: Math.PI / 2 };
-const C = 10.4; // מהירות הגל הענק (מ'/ש')
+const C = 10.3; // מהירות הגל (מ'/ש') — כמו גל־העל של הסערה (render/water.js SWELL: 72 מ' ב-7 שנ')
+const WD = { x: 0.98, z: 0.199 };
 const SEA_Y = 0.25; // קו המים המצויר (render/water.js)
 const DOCTOR = { ...LOOKS.man, height: 1.79, age: 56, hair: { style: 'receding', color: '#b9b5ad' }, beard: { style: 'short', color: '#c4c0b8' }, glasses: { style: 'round', color: '#2a2a2a' }, outfit: { top: 'suit', shirt: '#9fc3dd', main: '#eef1f2', trousers: '#39424e', trim: '#dfe4e6' }, accessories: ['kippah'] };
 const PHARM = { ...LOOKS.man, height: 1.74, age: 34, beard: { style: 'short', color: '#33261c' }, outfit: { top: 'suit', shirt: '#dfe9ee', main: '#f1f4f4', trousers: '#2f3742', trim: '#e2e6e8' }, accessories: ['kippah'] };
@@ -163,7 +164,7 @@ function seaHud(k) {
     },
   };
 }
-const GOOD = [18, 62]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
+const GOOD = [18, 68]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
 
 function foamTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -501,15 +502,15 @@ function coolerStage(k) {
         const road = () => {
           const path = st.drop && E.routePath ? E.routePath([E.pos(), st.drop]) : null, on = (u) => path && path[Math.floor(path.length * u)];
           windLeaves(k);
-          const t1 = on(0.42);
+          const t1 = on(0.45);
           if (t1) k.after(0.5, () => fallenTree(k, t1));
           alongRoad(k, [
-            { at: 0, say: T.plan || [] },
-            { at: 0.14, msg: ['nahum', 'אני על הרציף, מחזיק את "הדולפין" בחבל. הרוח כבר לקחה לי כובע אחד.'] },
-            { at: 0.3, msg: ['rivi', 'עץ נפל בדרך למרינה. הכבאים שם. תאט, ותעבור לידם.'] },
-            { at: 0.48, say: T.count || [] },
-            { at: 0.64, msg: ['shmuel', 'אני על הקו עם האבא. הילד שואל אם באמת מישהו בא מהים. אמרתי לו: יוסף.'] },
-            { at: 0.8, msg: ['shabtai', 'בדקתי שוב. שבע שניות, בדיוק. הגלים לא מאחרים.'] },
+            { at: 0.03, msg: ['nahum', 'אני על הרציף, מחזיק את "הדולפין" בחבל. הרוח כבר לקחה לי כובע אחד.'] },
+            { at: 0.2, say: T.plan || [] },
+            { at: 0.36, msg: ['rivi', 'עץ נפל בדרך למרינה. הכבאים שם. תאט, ותעבור לידם.'] },
+            { at: 0.54, say: T.count || [] },
+            { at: 0.7, msg: ['shmuel', 'אני על הקו עם האבא. הילד שואל אם באמת מישהו בא מהים. אמרתי לו: יוסף.'] },
+            { at: 0.85, msg: ['shabtai', 'בדקתי שוב. שבע שניות, בדיוק. הגלים לא מאחרים.'] },
           ], () => st.drop);
         };
         if (p.vid && p.kmh > 6) { k.say(T.bridge || [], 'radio'); road(); } else bridgeShot(road);
@@ -567,9 +568,9 @@ function engineCord(k, { pulls = 2, onPull, onDone }) {
   };
   return o;
 }
-// הסלעים: על הקו הישר מהמרינה לאי. המצופים המוארים מקיפים אותם ממערב
-const GATES = [{ x: 566, z: 1436 }, { x: 528, z: 1636 }];
-const ROCKS = [[704, 1436, 7], [690, 1462, 4.5], [668, 1500, 8], [650, 1530, 5], [640, 1562, 7], [618, 1590, 4.5], [622, 1618, 6]];
+// הסלעים: על הקו הישר מהמרינה לאי. המצופים המוארים מקיפים אותם ממערב (מצד אי הדקל)
+const GATES = [{ x: 688, z: 1440 }, { x: 610, z: 1622 }];
+const ROCKS = [[744, 1400, 5], [752, 1432, 7.5], [734, 1466, 4.5], [712, 1504, 7], [698, 1540, 5], [680, 1582, 8], [662, 1622, 5.5]];
 function rocks(k) {
   const r = rand(909), parts = [], V = k.V;
   for (const [x, z, R0] of ROCKS) for (let i = 0; i < 4; i++) {
@@ -606,9 +607,10 @@ function seaStage(k) {
   const tele = {};
   const now = () => E.clock();
   const hAt = (x, z, t) => (W ? W(x, z, t) : 0) + (rogue && !rogue.done ? rogue.extra(x, z, t) : 0);
-  // זווית הסירה מול הגל (הגלים ממערב): 0 — החרטום אל הגל, 90 — הגל בצד
-  const angOf = (v) => { const d = -Math.sin(v.heading); return { ang: (Math.acos(clamp(d, -1, 1)) * 180) / Math.PI, side: Math.cos(v.heading) > 0 ? 1 : -1 }; }; // side: 1 — הגל משמאל
+  // זווית הסירה מול הגל (כיוון ההתקדמות שלו: WD — ממערב, קצת מצפון): 0 — החרטום אל הגל, 90 — הגל בצד. side: 1 — הגל משמאל
+  const angOf = (v) => { const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), d = -(fx * WD.x + fz * WD.z); return { ang: (Math.acos(clamp(d, -1, 1)) * 180) / Math.PI, side: fx * WD.z - fz * WD.x > 0 ? 1 : -1 }; };
   // הים בולם את הסירה: רגיל — ~30 קמ"ש; גל שנשבר עליה — כמעט עוצר; עלתה נכון עם גז — גולשת קדימה
+  const bolt = () => { const R = E.api('render'); if (R.strike) R.strike(); };
   const setSea = (v, sec) => { sea = v; seaT = sec; };
   function lose(n, why, sound = 'clank') {
     if (n <= 0) return;
@@ -641,8 +643,8 @@ function seaStage(k) {
     const gas = gasT > 0.15;
     if (ang > GOOD[1] + 40) { lose(BAD.back * m * soft, 'גל מאחור — הסתובב אליו'); setSea(1.4, 1); }
     else if (ang > GOOD[1]) {
-      const sev = clamp((ang - GOOD[1]) / 22, 0.22, 1);
-      if (cooler) cooler.v += (Math.cos(v.heading) > 0 ? 1 : -1) * (1 + 1.5 * sev) * H;
+      const sev = clamp((ang - GOOD[1]) / 24, 0.2, 1);
+      if (cooler) cooler.v += angOf(v).side * (1 + 1.5 * sev) * H;
       lose(BAD.side * sev * m * soft, 'גל בצד — הצידנית החליקה!', 'splashBig'); setSea(1 + 1.8 * sev, 1.3);
     } else if (ang < GOOD[0]) { lose(BAD.slam * m * soft, 'ישר מול הגל — מכה בחרטום', 'splashBig'); setSea(2.6, 1.2); }
     else if (!gas) { lose(BAD.nogas * m * soft, 'בשבע — גז!', 'splash'); setSea(1.6, 1); }
@@ -743,14 +745,14 @@ function seaStage(k) {
           onDone: () => { engine.on = false; st.phase = 'rocks'; k.lock(false); k.note('המנוע עובד. סלעים משמאל — עקוף לפי המצוף המואר', { ms: 4000 }); k.dirty(); },
         }) };
         st.phase = 'engine';
-        k.lock(true); k.sound('clank'); k.warn('המנוע כבה!'); k.dirty();
+        k.lock(true); k.sound('clank'); bolt(); k.warn('המנוע כבה!'); k.dirty();
       }
       if (engine && engine.on) engine.cord.tick(dt);
       // הגל הענק — בכניסה לנמל
       if (!rogue && (gate >= GATES.length || dD < 170) && dD < 215 && dD > 60 && (!engine || !engine.on)) {
         rogue = rogueWave(k, p, 78);
         crest = null; scanAt = 0;
-        st.phase = 'rogue'; k.warn('גל ענק ממערב! סובב אליו את החרטום'); k.sound('thunder'); k.dirty();
+        st.phase = 'rogue'; k.warn('גל ענק ממערב! סובב אליו את החרטום'); k.sound('thunder'); bolt(); k.dirty();
       }
       if (rogue && !rogue.done) {
         const c = rogue.center();
