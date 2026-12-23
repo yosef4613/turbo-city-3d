@@ -115,7 +115,7 @@ float tcDens( vec2 p ) {
 	float a = texture2D( uNoise, p ).r;
 	float b = texture2D( uNoise, vec2( p.y, -p.x ) * 2.6 + 0.31 ).g;
 	float d = texture2D( uNoise, p * 7.3 + 0.7 ).g;
-	return a * 0.76 + b * 0.17 + d * 0.07;
+	return a * 0.70 + b * 0.19 + d * 0.11;
 }
 vec4 tcSkyFull( vec3 dir ) {
 	float up = max( dir.y, 0.0 );
@@ -246,7 +246,7 @@ export function makeNoise(n = 256) {
     }
   };
   const R = new Float32Array(n * n), G = new Float32Array(n * n);
-  add(R, 6, 0.50, false); add(R, 12, 0.25, false); add(R, 25, 0.13, true); add(R, 51, 0.07, true); add(R, 101, 0.03, false);
+  add(R, 6, 0.50, false); add(R, 12, 0.25, false); add(R, 25, 0.15, true); add(R, 51, 0.09, true); add(R, 101, 0.03, false);
   add(G, 9, 0.4, true); add(G, 19, 0.3, true); add(G, 40, 0.18, false); add(G, 80, 0.12, false);
   const norm = (a) => { let lo = 1e9, hi = -1e9; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; } const k = 255 / (hi - lo); return (v) => Math.round((v - lo) * k); };
   const nr = norm(R), ng = norm(G), d = new Uint8Array(n * n * 4);
@@ -272,7 +272,7 @@ export function applySky(sky, L, W, { time = 0, fog, overcast, flash = 0, rainbo
   U.uGlow.value = L.glow * (1 - oc * 0.85);
   U.uHalo.value = (L.sunInt > 0 || el > -8 ? smooth(-8, 1, el) : 0) * (1 - Math.min(1, oc * 1.15));
   // כיסוי, רכות השוליים, קנה מידה, נוצות
-  U.uCloud.value.set(lerp(W.cloud, 1, oc * 0.6), lerp(0.11, 0.2, oc), 0.16, 0.32 * (1 - oc));
+  U.uCloud.value.set(lerp(W.cloud, 1, oc * 0.6), lerp(0.085, 0.2, oc), 0.16, 0.32 * (1 - oc));
   U.uCloudOff.value.set((time * (0.0007 + W.wind * 0.0014)) % 1, (time * (0.0002 + W.wind * 0.0004)) % 1);
   setLin(U.uCloudLit.value, L.cloudLit); setLin(U.uCloudDark.value, L.cloudDark);
   if (overcast) { U.uOvercastColor.value.copy(overcast); U.uCloudLit.value.lerp(A.copy(overcast).multiplyScalar(1.3), oc * 0.8); U.uCloudDark.value.lerp(B.copy(overcast).multiplyScalar(0.8), oc * 0.8); }
@@ -327,7 +327,7 @@ export function createSky() {
   bakeMesh.frustumCulled = false;
   const bakeScene = new THREE.Scene();
   bakeScene.add(bakeMesh);
-  const CACHE = { size: 384, every: 3 };
+  const CACHE = { size: 512, every: 5 }; // היה 384 כל 3 פריימים — אותה עלות ממוצעת, עננים חדים יותר
   let cache = null; // { rt, cam, face, tick }
   function bakeFace(renderer, face) {
     const cam = cache.cam;
@@ -360,7 +360,7 @@ export function createSky() {
         mesh.material = cheapMat;
       }
     },
-    // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 18 פריימים; העננים והשעה זזים לאט)
+    // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 30 פריימים; העננים והשעה זזים לאט)
     updateCache(renderer) {
       if (!cache || ++cache.tick % CACHE.every) return;
       bakeFace(renderer, cache.face);
