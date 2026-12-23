@@ -478,7 +478,8 @@ else if (fKind == 7.0) {
 else if (fKind == 16.0) {
   // אולם / מחסן (r4): u במטרים, ex — גובה הקיר. שלושה חיפויים: פח גלי אנכי, לוחות סנדוויץ' אופקיים, לוחות בטון.
   // בכל 9 מ' מודול: שער גלילה / סרט חלונות עליון / דלת, מרזב ביניהם, יסוד בטון ורצועת צבע בראש הקיר
-  float tp = floor(h21(vec2(floor(seed / 13.0), 3.0)) * 2.99);
+  float bId = h31(floor(base * 255.0) + vec3(1.7, 3.1, 5.3));   // לבניין — אותו חיפוי בכל הקירות
+  float tp = floor(bId * 2.99);
   vec3 wallC = base;
   float metre = aa.y * flH;
   if (tp < 0.5) wallC *= mix(0.92, 0.80 + 0.22 * smoothstep(0.15, 0.6, abs(fract(f.x * 3.0) - 0.5) * 2.0), 1.0 - smoothstep(0.25, 0.7, aa.x * 3.0));
@@ -489,7 +490,7 @@ else if (fKind == 16.0) {
   float stk = h21(vec2(floor(f.x * 1.7), seed)); wallC *= 1.0 - 0.16 * step(0.72, stk) * smoothstep(ex * (0.25 + 0.5 * stk), ex, f.y) * (1.0 - smoothstep(0.4, 1.0, aa.x * 1.7));
   float dT = ex - f.y;
   // רצועת צבע בראש הקיר וצל המרזב
-  float acH = h21(vec2(floor(seed / 13.0), 8.0));
+  float acH = fract(bId * 17.3);
   vec3 acc = acH < 0.3 ? vec3(0.62, 0.13, 0.07) : acH < 0.55 ? vec3(0.72, 0.38, 0.05) : acH < 0.8 ? vec3(0.06, 0.20, 0.42) : vec3(0.10, 0.12, 0.13);
   wallC = mix(wallC, acc, 1.0 - smoothstep(0.85, 0.85 + metre, dT));
   wallC *= 1.0 - 0.35 * (1.0 - smoothstep(0.15, 0.4 + metre, dT));

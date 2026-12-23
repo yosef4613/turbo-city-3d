@@ -601,7 +601,8 @@ function buildOne(b, env) {
   for (let i = 0; i < n; i++) {
     const a = ring[i], c = ring[(i + 1) % n];
     const L = edgeLen(a, c);
-    const bays = Math.max(1, Math.round(L / st.bay));
+    // אולמות ומחסנים: מספר שלם של מודולים (9 יחידות) לקיר — ששער או חלון לא ייחתך בפינה
+    const bays = kind === K.INDUS && L > 5 ? Math.max(1, Math.round(L / 9)) * 9 : Math.max(1, Math.round(L / st.bay));
     const wk = L < 1.6 ? K.PLAIN : kind;
     const storeEdge = store && (i === streetWall || (shop && bestD < 12 && L > 8 && i !== streetWall && hash1(b.id * 31 + i) < 0.3));
     if (storeEdge) {
