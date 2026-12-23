@@ -96,7 +96,7 @@ export function derive(info, upg = {}) {
   const ratios = [];
   for (let i = 0; i < N; i++) ratios.push(N === 1 ? Rtop : R1 * Math.pow(Rtop / R1, i / (N - 1)));
   const wf = info.drive === 'fwd' ? 0.6 : sporty && info.drive !== 'fwd' ? 0.46 : big ? 0.42 : 0.53; // חלק המשקל על הסרן הקדמי
-  const susp = boat ? 0 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
+  const susp = boat ? 0 : info.form === 'tractor' ? 0.2 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
   const comp0 = susp * 0.36;
   const H = info.h, L = info.len, W = info.w;
   // דו־גלגלי / טרקטורון (r3-car-types): H כולל את הרוכב — מרכז הכובד נמוך (המנוע והשלדה), כדי שהמודל של 4 הגלגלים לא יתהפך
@@ -110,7 +110,7 @@ export function derive(info, upg = {}) {
     comY, comZ, I, invI: I.map((x) => 1 / x),
     mu: info.mu * (1 + 0.055 * grp),
     brake: m * G * 1.2 * (1 + 0.07 * brk),
-    nitroP: P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
+    nitroP: info.form === 'tractor' ? 0 : P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
     // סבב 4 — תחושת הנהיגה (ראו tests/vehicles/handling.mjs):
     // engBrake — האטה בלי גז (בלימת מנוע, מ"ש²; חשמלית — השבה) · brkAssist/hbAssist — בלימת ארקייד מעבר לצמיגים (חלק מ-g)
     // hbFront — בלם היד בולם גם מלפנים (ABS, חלק מהאחיזה), hbMu — חיכוך ההחלקה של גלגל נעול
@@ -360,7 +360,7 @@ export function stepFull(v, dt, E) {
     if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 3.2) * clamp((s.revMax - Math.max(0, -fwdV)) / 2, 0, 1);
   }
   // ניטרו
-  const nitroOn = ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
+  const nitroOn = ctl.boost && s.nitroP > 0 && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
   // ניטרו: דחיפה ישירה בגוף (לא דרך הצמיגים — בלי סחרור וענן עשן)
   let Fnitro = 0;
   if (nitroOn) { Fnitro = s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }

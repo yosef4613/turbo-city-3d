@@ -386,6 +386,12 @@ const W2 = {
     d: { L: 2.05, W: 1.18, H: 1.65, wb: 1.27, of: 0.4, wd: 0.6, gc: 0.25, nose: 0.85, belt: 0.88, tail: 0.85, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.24, pTrack: 1.2,
     ds: { rim: 'offroad', bk: 'atv', feat: [] },
   },
+  // הטרקטור של חוות טורבו (r5-farm): mesh_tractor.js. wd — הגלגל האחורי (הקדמי קטן יותר, FRONT_K). לא נכנס לתנועה, לחניות ולקבוצות
+  tractor: {
+    q: 'TB-FT-01', name: 'טרקטור טורבו', cat: 'work', kind: 'car', form: 'tractor', seats: 1, mass: 3300, power: 78, vmax: 9, drive: 'awd', mu: 1.0, gears: 4, colors: ['#1c5a2b', '#a82018', '#1b4d92', '#d9680f'],
+    d: { L: 3.9, W: 2.0, H: 2.75, wb: 2.2, of: 0.75, wd: 1.5, gc: 0.42, nose: 1.3, belt: 1.35, tail: 1.0, hood: 1.5, ws: 0.13, roof: 1.7, rw: 0, trunk: 0.3 }, tyre: 0.46,
+    ds: { rim: 'tractor', bk: 'tractor', feat: [] },
+  },
   // ג׳יפ פתוח (W17 ‏"ג׳יפ פתוח", 14,500 ₪): בסיס הדיפנדר הקצר — בלי גג ובלי חלונות צד, קשת גלגול, שמשה קדמית
   jeepopen: {
     q: 'W17-OJ', name: 'ג׳יפ פתוח', cat: 'suv', kind: 'car', seats: 4, mass: 1650, power: 110, vmax: 41.7, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c9b27a', P.seagreen, P.orange, P.graphite, P.red],
@@ -501,9 +507,9 @@ export const PRIVATE_BASE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge
 export const SERVICE_BASE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
 // r3-car-types: הקבוצות כוללות את כל הדגמים (19 הוותיקים + 32 של r7-cars2). שירות = דגם עם עיצוב שירות (livery) או צופר
 const isSvc = (k) => SERVICE_BASE.includes(k) || ['service', 'work', 'heavy'].includes(T[k].cat) && !!(T[k].livery || T[k].siren);
-export const BIKES = Object.keys(T).filter((k) => T[k].form);
+export const BIKES = Object.keys(T).filter((k) => T[k].form && T[k].form !== 'tractor');
 export const SERVICE = [...SERVICE_BASE, ...Object.keys(T).filter((k) => !SERVICE_BASE.includes(k) && T[k].kind !== 'boat' && isSvc(k))];
-export const PRIVATE = [...PRIVATE_BASE, ...Object.keys(T).filter((k) => !PRIVATE_BASE.includes(k) && T[k].kind !== 'boat' && !SERVICE.includes(k))];
+export const PRIVATE = [...PRIVATE_BASE, ...Object.keys(T).filter((k) => !PRIVATE_BASE.includes(k) && T[k].kind !== 'boat' && T[k].form !== 'tractor' && !SERVICE.includes(k))];
 // הקבוצות של אולם התצוגה (cat): לכל דגם — הקבוצה שלו (הוותיקים לפי הסוג)
 const CAT0 = { hatch: 'city', sedan: 'family', jeep: 'suv', pickup: 'pickup', sport: 'sport', wedge: 'sport', comet: 'sport', suv: 'suv', minivan: 'mpv', luxury: 'lux', ev: 'family', oldpickup: 'pickup' };
 export const CAT_NAMES = { city: 'עירוניות', family: 'משפחתיות', suv: 'ג׳יפים ושטח', mpv: 'מיניוואנים', pickup: 'טנדרים', sport: 'ספורט', lux: 'יוקרה', work: 'מסחריות ומשאיות', moto: 'דו־גלגליים וטרקטורון', service: 'שירות וחירום' };

@@ -24,6 +24,7 @@
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
+import { tractorWheel, EXHAUST } from './mesh_tractor.js';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
@@ -1227,6 +1228,7 @@ export default function create() {
           const w = v.wheels[i];
           if (form === 'bike' && w.left) continue;
           const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
+          if (form === 'tractor') { vis.wheels.setMatrixAt(j++, tractorWheel(_m, w, y, v)); continue; } // קדמי קטן, אחורי גדול
           const steer = w.front ? -v.steer : 0;
           _e.set(0, steer + (w.left ? Math.PI : 0), 0);
           _m.makeRotationFromEuler(_e);
@@ -1319,6 +1321,7 @@ export default function create() {
     if (v.info.kind === 'boat') return Math.abs(v.speed) > 2;
     if (v.nitroOn) return true;
     if (v.sleep || v.tier !== 'full') return false;
+    if (v.info.form === 'tractor' && v.driver !== 'none') return true; // עשן קל מהארובה
     const W = v.wheels;
     if (W) for (let i = 0; i < W.length; i++) { const w = W[i]; if (w.skid > 0.22 && w.contact) return true; }
     return false;
@@ -1349,6 +1352,12 @@ export default function create() {
           } else if (!last) w.skidLast = [_p.x, _p.y, _p.z, Math.min(1, sk)];
         } else w.skidLast = null;
       } else w.skidLast = null;
+    }
+    // טרקטור: עשן דק מארובת הפליטה, סמיך יותר בגז
+    if (info.form === 'tractor' && v.driver !== 'none' && !v.destroyed) {
+      const load = v.load || 0, n = poissonish((3 + 13 * load) * dt, v.vis.shell);
+      if (n) _p.set(EXHAUST[0], EXHAUST[1], EXHAUST[2]).applyMatrix4(M);
+      for (let k = 0; k < n; k++) { const c = 0.5 - 0.28 * load; fx.smoke.spawn({ x: _p.x, y: _p.y, z: _p.z, vx: v.vel.x * 0.35 + (Math.random() - 0.5) * 0.25, vy: 0.9 + load + Math.random() * 0.5, vz: v.vel.z * 0.35 + (Math.random() - 0.5) * 0.25, life: 0, max: 0.8 + Math.random() * 0.7, s0: 0.09, s1: 0.5 + 0.35 * load, a0: 0.16 + 0.2 * load, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: c, g: c, b: c * 1.03, seed: Math.random(), drag: 0.9, lift: 0.4 }); }
     }
     // עשן נזק ואש: עשן בהיר מ-0.6, עשן כהה מ-0.85, אש — רק כשהרכב הושבת
     if (v.damage > 0.6 || v.destroyed || v.steam > 0) {
