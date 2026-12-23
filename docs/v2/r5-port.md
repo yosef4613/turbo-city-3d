@@ -23,7 +23,7 @@
 | `ttrailer()` | שלדת נגרר 12.5 מ', ראש המשטח y=1.25 | פין הגרירה, הנגרר לכיוון +Z |
 | `stackerBody()` | מלגזת מכולות (reach stacker), 4 גלגלים גדולים | מרכז; ציר הזרוע ב-(0, 3.0, 2.6) |
 | `stackerBoom()` | זרוע באורך 1 מ' לכיוון ‎-Z (נמתחת ב-scale.z) | הציר |
-| `forklift()`, `forkliftMast()`, `forks()` | מלגזה רגילה 3 טון למשמרת השחקן | מרכז; forks: y=0 = תחתית השיניים |
+| המלגזה למשמרת השחקן — `missions/jobs/careers/forklift.js` (createForklift) | 3 טון | מודל משלה |
 | `createNumbers(max)` | לוחיות מספר ומותג על הצדדים והגג: ‏InstancedMesh אחד עם אטלס קנבס | `{ mesh, setSlot(i, text, brandIdx, hex), begin(), put(matrix, len, slot), end(), night(n), dispose() }` |
 
 ## חוזה: אוניות (`transit.js` + `ships_q.js`)

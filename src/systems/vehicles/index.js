@@ -630,14 +630,14 @@ export default function create() {
       }
       const c = Math.cos(pose.heading), sn = Math.sin(pose.heading);
       // מרכז המסה: מוסט לאורך הרכב (comZ) מהמרכז
-      v.p.set(pose.x - sn * v.ph.comZ, gy + v.kin.dy + (pose.lift || 0), pose.z + c * v.ph.comZ); // lift — הרכב נושא נהג של כלי גבוה יותר (מלגזה)
+      v.p.set(pose.x - sn * v.ph.comZ, gy + v.kin.dy, pose.z + c * v.ph.comZ);
       v.q.setFromAxisAngle(_v.set(0, 1, 0), -pose.heading);
       v.heading = pose.heading; v.speed = pose.speed || 0;
       v.vel.set(sn * v.speed, 0, -c * v.speed); v.w.set(0, 0, 0);
       for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; w.spinV = v.speed / v.ph.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2); }
       return true;
     },
-    // כלי עבודה של משמרת (מלגזה בנמל): לא נשמר בקובץ השמירה — אחרי טעינה יוסף עומד ברגל לידו (player.save)
+    // כלי עבודה של משמרת (מלגזה): לא נשמר בקובץ השמירה — אחרי טעינה יוסף עומד ברגל לידו (player.save)
     setTool(id, on) { const v = list.get(id); if (v) v.tool = !!on; return !!v; },
     isTool: (id) => { const v = list.get(id); return !!(v && v.tool); },
     // r5-boats: moor(vid, {x, z, heading, lift?, v?, lock?}) — קושר סירה: עומדת במקום ומתנודדת על הגל, בלי פיזיקה. moor(vid, null) — משחרר.

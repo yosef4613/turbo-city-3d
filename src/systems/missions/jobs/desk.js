@@ -6,6 +6,8 @@
 import { PRO_BONUS } from '../licenses/index.js';
 
 const ECON = { races: 'racing' };
+// יעקב, מנהל המשמרת, על המדרכה של שער הנמל (jobs/port.js)
+const PORT_DESK = { id: 'port', name: 'משמרת בנמל', depot: { x: 1400, z: 2792.1, r: 8, name: 'משמרת בנמל', sub: 'יעקב: הובלה, ספירה, מלגזה או מנוף' } };
 export function createDesk(ctx, eng, lic, careers) {
   let S = { arm: {}, sp: {} }; // arm: job → דרגה שהמשימה המיוחדת שלה פתוחה · sp: job → {דרגה: 1}
   let hits = 0, t = 0;
@@ -54,8 +56,8 @@ export function createDesk(ctx, eng, lic, careers) {
   const placed = new Set();
   function places() {
     if (!ui().addPlace) return;
-    for (const c of careers) {
-      const on = eng().api.jobs().some((j) => j.id === c.id && j.open);
+    for (const c of [...careers, PORT_DESK]) {
+      const on = eng().api.jobs().some((j) => j.id === c.id && (j.career ? j.open : j.available));
       if (!on || placed.has(c.id)) continue;
       const d = typeof c.depot === 'function' ? c.depot(ctx) : c.depot;
       if (!d || !Number.isFinite(d.x)) continue;

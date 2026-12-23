@@ -7,6 +7,7 @@
 //       slots:  [{ id, x, y, z, h (כיוון המלגזה מול התא), label, kind: 'rack'|'deck', pal: null }] — מקום להניח (y — גובה הרצפה שלו בעולם)
 //       solids: [{ x, z, h, hw, hl, y0, y1 }] — מה שהשיניים והמטען לא עוברים דרכו (קורות, עמודים, משטח המשאית). גבהים בעולם
 //     bounds — { x0, x1, z0, z1 }: המלגזה לא יוצאת מהחצר · onEvent(type, e): 'lift' {pal} · 'place' {pal, slot|null} · 'bump' {v} · 'refuse' {why}
+//     lift — כמה המשטח המצויר גבוה מקרקע הפיזיקה (רציף הנמל: 0.07); site.ground כולל אותו
 //   fk.vid — הרכב (נכנסים ויוצאים ב-E כמו בכל רכב; השחקן באמת יושב עליה) · fk.load — המשטח שעל השיניים, או null · fk.forkY — גובה השיניים מהקרקע
 //   fk.step(dt)   — בכל צעד משימה. fk.hint() → { text, ok } — מה F יעשה עכשיו (להציג על המסך) · fk.press() — F
 //   fk.dispose()  — מוריד את הנהג, מוחק את הרכב ואת המודל (המשטחים שייכים ל-site)
@@ -135,7 +136,7 @@ const yHit = (a0, a1, b0, b1) => a0 < b1 - 0.015 && b0 < a1 - 0.015;
 
 export function createForklift(E, opt) {
   const { K, site } = opt, V = E.api('vehicles'), ev = opt.onEvent || (() => {}), B = opt.bounds || null;
-  const G = site.ground;
+  const G = site.ground, LIFT = opt.lift || 0;
   const vid = V.spawn(HIDDEN, { x: opt.x, z: opt.z, heading: opt.heading || 0 }, { driver: 'none', color: '#f3a51c' });
   const S = { y: LOW, want: LOW, load: null, steer: 0, spin: 0, speed: 0, x: opt.x, z: opt.z, h: opt.heading || 0, placing: null, low: false, bumpT: 0, t: 0, dead: false, odo: 0, bumps: 0 };
   // ---------- הציור ----------
@@ -204,7 +205,7 @@ export function createForklift(E, opt) {
       S.x = x; S.z = z; S.h = nh;
       const fxx = Math.sin(nh), fzz = -Math.cos(nh);
       if (!v.gnd || (S.gn = (S.gn || 0) + 1) > 8) { S.gn = 0; v.gnd = X.ground.info(x, z, v.p.y - comY, v._gi || (v._gi = {})); } else X.ground.setCurrent(v.gnd);
-      v.p.set(x - fxx * comZ, X.ground.height(x, z) + comY, z - fzz * comZ);
+      v.p.set(x - fxx * comZ, X.ground.height(x, z) + comY + LIFT, z - fzz * comZ);
       v.q.set(0, Math.sin(-nh / 2), 0, Math.cos(-nh / 2)); v.heading = nh; v.speed = sp;
       v.vel.set(fxx * sp, 0, fzz * sp); v.w.set(0, -yaw, 0);
       v.dir = sp < -0.05 ? -1 : 1; v.gear = v.dir; v.slip = 0; v.beta = 0; v.onGround = true; v.air = false; v.load = Math.abs(drive); v._pitch = 0;
@@ -212,6 +213,7 @@ export function createForklift(E, opt) {
     },
   };
   if (V.setRig) V.setRig(vid, rig);
+  if (V.setTool) V.setTool(vid, true); // לא נשמרת: אחרי טעינה באמצע משמרת יוסף ברגל, ולא ברכב המוסתר
 
   // ---------- השיניים ----------
   const floors = () => { // הגבהים של המדפים / המשאית שמולנו (עד 3.4 מ' לפני השיניים), מלמטה למעלה

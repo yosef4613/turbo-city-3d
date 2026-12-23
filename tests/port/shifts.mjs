@@ -79,7 +79,7 @@ await ev(() => {
     },
     // כל הנעילות משתחררות כשהתורים מתרוקנים (המנופים ממשיכים לעבוד)
     locks() { const sim = window.__TC3D_PORT(); let n = 0; for (const r of sim.S.cells) for (const c of r) if (c.lock) n++; return n; },
-    tools: () => A('vehicles').list().filter((v) => v.type === 'atv' || (v.type === 'conttruck' && v.driver !== 'ai')).map((v) => v.type + '/' + v.driver),
+    tools: () => A('vehicles').list().filter((v) => v.type === 'micro' && v.driver !== 'ai' && !v.parked || (v.type === 'conttruck' && v.driver !== 'ai')).map((v) => v.type + '/' + v.driver),
     laneFree: (z) => !H.port().road.some((t) => t.mode === 'port' && Math.abs(t.x - 1241.5) < 6 && t.z > z - 14 && t.z < z + 60),
     wrap,
   };
@@ -160,7 +160,7 @@ if (ONLY.includes('haul')) {
       const H = window.__S, V = H.A('vehicles'), P = H.A('player'), sim = window.__TC3D_PORT(), out = { b: H.begin('haul') };
       H.until(() => H.s().num, 20);
       const s = H.s(), v = V.get(s.vid);
-      P.teleport(v.x + Math.cos(v.heading) * -2.2, v.z - Math.sin(v.heading) * 2.2, 0); H.st(5); H.tap('use'); H.until(() => H.s().sub === 'lane', 15); H.st(150);
+      P.teleport(v.x + Math.cos(v.heading) * -2.2, v.z - Math.sin(v.heading) * 2.2, 0); H.st(5); H.tap('use'); H.until(() => H.s().sub === 'lane', 15); H.until(() => H.T.state().player.state === 'drive', 12, 30);
       if (at !== 'order') {
         H.until(() => H.laneFree(s.stop.z), 120, 20); V.teleport(s.vid, { x: s.stop.x, z: s.stop.z, heading: 0 }); H.keys({ handbrake: 1 });
         out.reached = H.until(() => (at === 'air' ? sim.rtg.some((c) => c.cargo && c.cargo.boxes[0].num === s.num && c.ph === 5) : H.s().cargo), 120, 4); H.keys({});
@@ -234,15 +234,22 @@ if (ONLY.includes('fork')) {
   await ev(() => {
     const H = window.__S;
     H.f = () => H.s();
-    H.go = (x, z, o = {}) => H.until(() => { // נסיעה קדימה אל נקודה
-      const f = H.f(), dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz), e = H.wrap(Math.atan2(dx, -dz) - f.h);
-      if (d < (o.r || 0.5)) return true;
-      H.keys({ up: Math.abs(e) < 0.9 || d > 3, right: e > 0.05, left: e < -0.05 }); return false;
-    }, o.sec || 40, 2);
-    H.face = (h) => { H.until(() => { const e = H.wrap(h - H.f().h); H.keys({ up: 1, right: e > 0.03, left: e < -0.03, ...(Math.abs(e) < 0.05 ? { up: 0 } : {}) }); return Math.abs(e) < 0.05; }, 10, 1); H.keys({ handbrake: 1 }); H.st(20); H.keys({}); };
-    // לאורך קו (x0,z0,h): קדימה עד המרחק d מהנקודה
-    H.line = (x, z, h, stop, sec = 30) => { const fx = Math.sin(h), fz = -Math.cos(h); const r = H.until(() => { const f = H.f(), al = (x - f.x) * fx + (z - f.z) * fz, la = (f.x - x) * -fz + (f.z - z) * fx, e = H.wrap(h - f.h) - Math.max(-0.5, Math.min(0.5, la * 0.6)); if (al <= stop || (stop < 1.99 && H.f().hint === 'lift')) return true; H.keys({ up: 1, right: e > 0.04, left: e < -0.04 }); return false; }, sec, 1); H.keys({ handbrake: 1 }); H.st(25); H.keys({}); return r; };
-    H.back = (m) => { const f0 = H.f(); H.until(() => { const f = H.f(); H.keys({ down: 1 }); return Math.hypot(f.x - f0.x, f.z - f0.z) > m; }, 12, 2); H.keys({ handbrake: 1 }); H.st(20); H.keys({}); };
+    const stop = () => { H.keys({ handbrake: 1 }); H.until(() => Math.abs(H.f().speed) < 0.05, 4, 2); H.keys({}); };
+    // קדימה אל נקודה (רק כדי להגיע לקו); ואז לאורך קו ישר (x, z, h) עד המרחק stop מהנקודה
+    H.go = (x, z, r = 0.8, sec = 40) => { const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = H.wrap(Math.atan2(dx, -dz) - f.h); if (Math.hypot(dx, dz) < r) return true; H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
+    // לאורך הקו; לא מיושרים כשכבר קרובים — חוזרים אחורה תוך כדי יישור ומנסים שוב, כמו נהג
+    H.line = (x, z, h, stop_, sec = 90) => {
+      const fx = Math.sin(h), fz = -Math.cos(h); let rev = false;
+      const ok = H.until(() => {
+        const f = H.f(), al = (x - f.x) * fx + (z - f.z) * fz, la = (f.x - x) * -fz + (f.z - z) * fx, dh = H.wrap(h - f.h);
+        if (al <= stop_ && !rev) return true;
+        if (!rev && al < 4.4 && (Math.abs(la) > 0.2 || Math.abs(dh) > 0.2)) rev = true;
+        if (rev && al > 9) rev = false;
+        const e = rev ? -(dh + Math.max(-0.4, Math.min(0.4, la * 0.4))) : dh - Math.max(-0.6, Math.min(0.6, la * 0.7)), v = al - stop_ > 3 ? 1.9 : 0.75;
+        H.keys(rev ? { down: 1, right: e > 0.03, left: e < -0.03 } : { up: f.speed < v, right: e > 0.03, left: e < -0.03 }); return false;
+      }, sec, 1); stop(); return ok;
+    };
+    H.back = (m) => { const f0 = H.f(); H.until(() => { const f = H.f(); H.keys({ down: 1 }); return Math.hypot(f.x - f0.x, f.z - f0.z) > m; }, 14, 2); stop(); };
   });
   for (const round of [1, 2]) {
     const m0 = await ev(() => window.__S.money());
@@ -251,23 +258,22 @@ if (ONLY.includes('fork')) {
     if (round === 1) await shot('fork_1_seat');
     for (let i = 0; i < 3; i++) {
       const r = await ev(() => {
-        const H = window.__S, q = H.s().next, out = {}, fx = Math.sin(q.h), fz = -Math.cos(q.h);
-        out.a = H.go(q.x - fx * 9, q.z - fz * 9, { r: 0.8 }); H.face(q.h);
-        out.b = H.line(q.x, q.z, q.h, 1.9);
-        out.hint = H.s().hint; return out;
+        const H = window.__S, q = H.s().next, fx = Math.sin(q.h), fz = -Math.cos(q.h);
+        const a = H.go(q.x - fx * 10, q.z - fz * 10), b = H.line(q.x, q.z, q.h, 1.86); H.st(6);
+        return { a, b, hint: H.s().hint };
       });
       if (round === 1 && i === 0) await shot('fork_2_in');
-      const g = await ev(() => { const H = window.__S; H.tap('action'); H.st(70); return H.s().load; });
-      if (g == null) { ok(false, 'השיניים הרימו את המשטח', JSON.stringify({ r, s: await ev(() => window.__S.s()) })); break; }
+      const g = await ev(() => { const H = window.__S; H.tap('action'); H.until(() => !H.s().busy, 5); return H.s().load; });
+      if (!g) { ok(false, 'השיניים הרימו את המשטח', JSON.stringify({ r, s: await ev(() => window.__S.s()) })); break; }
       if (round === 1 && i === 0) await shot('fork_3_up');
       const d = await ev(() => {
-        const H = window.__S, out = {}; H.back(3.4);
+        const H = window.__S; H.back(3);
         const q = H.s().drop, h = q.h, fx = Math.sin(h), fz = -Math.cos(h);
-        out.a = H.go(q.x - fx * 7, q.z - fz * 7, { r: 1 }); H.face(h);
-        out.b = H.line(q.x, q.z, h, 2.02); out.hint = H.s().hint; H.st(5); return out;
+        const a = H.go(q.x - fx * 11, q.z - fz * 11, 1.2), b = H.line(q.x, q.z, h, 1.86); H.st(6);
+        return { a, b, hint: H.s().hint };
       });
       if (round === 1 && i === 0) await shot('fork_4_drop');
-      const n = await ev(() => { const H = window.__S; H.tap('action'); H.st(75); const n = H.s().done; if (n < 3) H.back(2.6); return n; });
+      const n = await ev(() => { const H = window.__S; H.tap('action'); H.until(() => !H.s().busy, 5); H.st(10); const n = H.s().done; if (n < 3) H.back(2.6); return n; });
       if (n !== i + 1) { ok(false, `משטח ${i + 1} הונח על הסימון`, JSON.stringify({ d, s: await ev(() => window.__S.s()) })); break; }
       if (round === 1 && i === 1) await shot('fork_5_two');
     }

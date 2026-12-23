@@ -7,7 +7,7 @@
 // מפתיח ועד סוף: כל יציאה (סיום, כישלון, ביטול, טעינה) עוברת ב-exit, שמחזיר את המנוף לאוטומט ואת המכולות לפנקס.
 import { PORT } from '../../../shared/portstate.js';
 import { COLORS, GATE_IN, GATE_OUT } from '../../port/plan.js';
-import { addFx, removeFx, clamp } from './fx.js';
+import { addFx, removeFx, clamp, sceneGroup } from './fx.js';
 import { expectedPay } from './common.js';
 import { listPanel, cranePanel, hidePanel } from './port_hud.js';
 
@@ -19,7 +19,7 @@ const OPT = { haul: 'הובלה — משאית מכולות אל העיר', coun
 const WHAT = {
   haul: 'עולים על משאית המכולות, עוצרים בנתיב ההעמסה, ומנוף החצר מעמיס את המכולה שבהזמנה. מביאים אותה ליעד, פורקים, ומחזירים את המשאית לשער.',
   count: 'מקבלים רשימת מספרים ומחפשים כל מכולה בערימה לפי המספר שמצויר עליה. F מול המכולה — לספור. טעות — קנס, שלוש טעויות — סוף המשמרת.',
-  fork: 'נוהגים במלגזה: השיניים למטה נכנסות למשטח, F מרים, ו-F מניח על הסימון הצהוב. כל המשטחים — והמשמרת הסתיימה.',
+  fork: 'נוהגים במלגזה: השיניים נכנסות לפתחים של המשטח, F מרים, ו-F מניח על הסימון הצהוב. כל המשטחים — והמשמרת הסתיימה.',
   crane: 'עולים בסולם לתא של המנוף: חיצים מזיזים, Shift מעלה, רווח מוריד, ו-F נועל או משחרר כשהתופסן יושב על המכולה. שלוש הרמות.',
 };
 const RANK = { haul: 1, count: 1, fork: 2, crane: 3 };
@@ -28,10 +28,12 @@ const FINE = 30, STRIKES = 3, LIFTS = 3;
 const TIME = { count: 330, fork: 330, crane: 480 };
 // המשטחים: ליד הגדר שלאורך רחוב הרציף ← הפתח שבין גושי המכולות, ליד הערימה
 const FORK = {
-  start: { x: 1276, z: 2712, h: Math.PI / 2 },
+  start: { x: 1274, z: 2712, h: Math.PI / 2 }, bounds: { x0: 1248, x1: 1286.5, z0: 2684, z1: 2766 },
   items: [2690, 2695.5, 2701, 2706.5].map((z) => ({ x: 1284, z, h: Math.PI / 2 })),
   drops: [2718.6, 2722.6, 2726.6, 2730.6].map((z) => ({ x: 1258, z, h: -Math.PI / 2 })),
+  goods: [{ label: 'חלקי חילוף', kind: 'carton', color: '#2f7fd1' }, { label: 'חבלים', kind: 'wrap', color: '#e06a1a' }, { label: 'שמן מנוע', kind: 'drums', color: '#1f8a70' }, { label: 'רשתות דיג', kind: 'wrap', color: '#3e5e8e' }],
 };
+let tools = null; // careers/index.js TOOLS — המלגזה והמשטחים
 const inYard = (p) => p.x > 1200 && p.x < 1291 && p.z > 2560 && p.z < 3040;
 
 export const portRank = (E) => { try { const j = (E.api('economy').jobs() || []).find((x) => x.id === 'port'); return (j && j.rank) || 1; } catch { return 1; } };
@@ -41,6 +43,7 @@ const shiftCount = (E) => { try { const j = (E.api('economy').jobs() || []).find
 /** def של העבודה (side.js · makeJob) */
 export function portJob(J) {
   const { v, base, t } = J, T = (J.acts && J.acts.port) || {};
+  tools = (J.acts && J.acts.careers && J.acts.careers.tools) || tools;
   return {
     ...base, start: { at: 'port_gate' },
     intro: { kind: 'call', lines: T.intro || [] },
@@ -224,61 +227,66 @@ function camDir(E, p) {
 }
 
 // ---------- מלגזה ----------
+// המלגזה עצמה — careers/forklift.js (אותה אחת של המחסן): כאן רק המקומות בנמל, המשטחים והסימונים
+const LIFT = 0.07; // הבטון המצויר מעל קרקע הפיזיקה (city/portquay.js)
 const fork = {
   start(M, s, st, E) {
-    const n = portRank(E) >= 4 ? 4 : 3;
-    st.F = PORT.shift.fork({ start: FORK.start, items: FORK.items.slice(0, n), drops: FORK.drops.slice(0, n) });
-    const q = FORK.start;
-    st.vid = E.spawnNpc(M, 'port_fork', { x: q.x, z: q.z, heading: q.h }, { driver: 'none' });
-    if (st.vid) { M.vehicles.port_fork = st.vid; const V = E.api('vehicles'); if (V.setTool) V.setTool(st.vid, true); V.carry(st.vid, st.F.pose()); }
-    st.F.bind(st.vid);
-    st.T = TIME.fork + (n - 3) * 60; st.dist = 600; st.sub = 'walk';
-    // הרכב שמתחת מוסתר — רואים את המלגזה ואת יוסף עליה (אחרי ה-frame של vehicles)
-    st.fx = addFx({ frame: () => { const o = E.api('vehicles').object3d(st.vid); if (o && o.visible) o.visible = false; } });
+    const n = portRank(E) >= 4 ? 4 : 3, G = (E.api('world').heightAt(FORK.start.x, FORK.start.z) || 2.6) + LIFT, T = tools;
+    st.K = T.depotKit(FORK.goods.map((g) => g.label));
+    const root = st.root = sceneGroup(E, 'port-fork'), site = { root, ground: G, pallets: [], slots: [], solids: [] };
+    for (let i = 0; i < n; i++) {
+      const q = FORK.items[i], g = FORK.goods[i], d = FORK.drops[i];
+      const p = T.pallet(st.K, { ...g, h: 0.95, x: q.x, y: G, z: q.z, h0: q.h });
+      root.add(p.mesh); site.pallets.push(p);
+      site.slots.push({ id: 'd' + i, x: d.x, y: G, z: d.z, h: d.h, label: `סימון ${i + 1}`, kind: 'deck', pal: null });
+    }
+    st.site = site; st.n = n; st.bumps = 0;
+    st.fk = T.createForklift(E, { K: st.K, x: FORK.start.x, z: FORK.start.z, heading: FORK.start.h, site, bounds: FORK.bounds, lift: LIFT, onEvent: (t, e) => { if (t === 'bump') st.bumps++; else if (t === 'refuse') E.notify(e.why, { kind: 'warn' }); else if (t === 'place' && e.slot) E.notify(`משטח ${fork.count(st)} מתוך ${n} במקום`, { kind: 'ok' }); E.stepChanged(M); } });
+    st.unmark = PORT.shift.marks('padPallet', () => {
+      const L = st.fk.load, out = [], u = L && st.fk.slot();
+      for (const q of site.slots) if (!q.pal) out.push({ x: q.x, z: q.z, h: q.h, ok: q === u });
+      const p = !L && fork.next(st);
+      if (p) out.push({ x: p.x, z: p.z, h: p.h, ok: !!(st.hint && st.hint.pal === p), s: 1.12 });
+      return out;
+    });
+    st.T = TIME.fork + (n - 3) * 60; st.sub = 'walk';
   },
+  count: (st) => st.site.slots.reduce((a, q) => a + (q.pal ? 1 : 0), 0),
+  next(st) { const f = st.fk.pose(); let b = null; for (const p of st.site.pallets) if (!p.slot && p !== st.fk.load && (!b || D(p, f) < D(b, f))) b = p; return b; },
+  drop(st) { const f = st.fk.pose(); let b = null; for (const q of st.site.slots) if (!q.pal && (!b || D(q, f) < D(b, f))) b = q; return b; },
   tick(M, s, st, E, dt) {
-    const p = E.pos(), F = st.F, I = E.input;
-    if (!E.vehicle(st.vid)) return { fail: 'vehicle' };
-    const inside = p.vid === st.vid && E.api('player').mode() === 'drive' && !E.vehicle(st.vid).entering;
+    const fk = st.fk;
+    if (!E.vehicle(fk.vid)) return { fail: 'vehicle' };
+    fk.step(dt);
+    const inside = fk.mounted();
     if (inside !== st.inside) { st.inside = inside; if (inside) st.sub = 'work'; E.stepChanged(M); }
-    const go = inside && E.api('player').controlEnabled();
-    F.step(go ? { f: I.axis('y'), r: I.axis('x'), brake: I.down('handbrake') } : { f: 0, r: 0, brake: true }, dt);
-    E.api('vehicles').carry(st.vid, F.pose(), dt);
-    const n = F.count(), key = `${n}|${F.f.load ? 1 : 0}|${fork.hint(st)}`;
-    if (key !== st.key) { if (n > (st.n || 0)) E.notify(`משטח ${n} מתוך ${F.items.length} במקום`, { kind: 'ok' }); st.n = n; st.key = key; E.stepChanged(M); }
-    if (n >= F.items.length && !F.f.load) { st.w = (st.w || 0) + dt; if (st.w > 1.2) return 'done'; } else st.w = 0;
+    st.hint = inside ? fk.hint() : null;
+    const k = (st.hint ? st.hint.text : '') + !!fk.load;
+    if (k !== st.key) { st.key = k; E.stepChanged(M); }
+    if (fork.count(st) >= st.n && !fk.load && !fk.busy) { st.w = (st.w || 0) + dt; if (st.w > 1.2) return 'done'; } else st.w = 0;
     return null;
   },
-  hint(st) {
-    const F = st.F, q = F.f.load || F.next();
-    if (!q) return 'end';
-    if (F.f.load) { const d = F.drop(); return d && Math.hypot(d.x - q.x, d.z - q.z) < 0.7 ? 'down' : 'carry'; }
-    const g = F.aim(q);
-    if (g.in && g.seat) return F.f.up ? 'lower' : 'lift';
-    if (g.a < 4.5 && g.a > 0 && Math.abs(g.r) < 1.6) return F.f.up ? 'lower' : Math.abs(g.da) > 0.22 ? 'turn' : Math.abs(g.r) > 0.23 ? 'side' : 'in';
-    return 'go';
-  },
-  interact(M, s, st, E) { if (!st.inside) return false; st.F.toggle(); E.stepChanged(M); return true; },
+  interact(M, s, st) { return st.inside ? st.fk.press() : false; },
   target(M, s, st) {
-    const F = st.F;
-    if (!st.inside) return { x: F.f.x, z: F.f.z, radius: 3, label: 'המלגזה' };
-    const q = F.f.load ? F.drop() : F.next();
-    return q ? { x: q.x, z: q.z, radius: 2, label: F.f.load ? 'להניח כאן' : 'משטח' } : null;
+    const f = st.fk.pose();
+    if (!st.inside) return { x: f.x, z: f.z, radius: 3, label: 'המלגזה' };
+    const q = st.fk.load ? fork.drop(st) : fork.next(st);
+    return q ? { x: q.x, z: q.z, radius: 2, label: st.fk.load ? 'להניח כאן' : 'משטח' } : null;
   },
   objective(M, s, st) {
-    const F = st.F, n = ` · ${F.count()}/${F.items.length}`;
     if (!st.inside) return st.sub === 'walk' ? 'לך אל המלגזה שבחצר ועלה עליה (E)' : 'חזור למלגזה (E)';
-    return ({ end: 'כל המשטחים במקום', go: 'סע אל המשטח המסומן', lower: 'F — הורד את השיניים לפני המשטח', turn: 'התיישר מול המשטח', side: 'השיניים לא מול הפתחים — זוז מעט הצידה', in: 'היכנס עם השיניים לתוך המשטח, לאט', lift: 'F — הרם את המשטח', carry: 'הבא את המשטח אל הסימון הצהוב', down: 'F — הנח את המשטח' }[fork.hint(st)] || '') + n;
+    const h = st.hint, c = fork.count(st), L = st.fk.load, n = ` · ${c}/${st.n}`;
+    if (c >= st.n) return 'כל המשטחים במקום' + n;
+    if (h && (h.ok || h.pal) && !h.floor) return h.text + n;
+    return (L ? 'הבא את המשטח אל הסימון הצהוב, ישר מולו' : 'סע אל המשטח המסומן והכנס את השיניים לפתחים, ישר ולאט') + n;
   },
-  keys: (M, s, st) => (st.inside ? [['F', st.F.f.up ? 'הורדת השיניים' : 'הרמת השיניים', true], ['W S', 'קדימה / אחורה'], ['A D', 'היגוי (הגלגלים האחוריים)'], ['רווח', 'בלם'], ['E', 'ירידה מהמלגזה']] : [['E', 'עלייה למלגזה', true], ['Shift', 'ריצה']]),
-  result: (M, s, st) => ({ dmg: Math.min(30, st.F.f.bumps * 5) }),
+  keys: (M, s, st) => (st.inside ? [['F', st.hint && st.hint.ok ? st.hint.text.replace(/^F — /, '') : st.fk.load ? 'להניח' : 'להרים', !!(st.hint && st.hint.ok)], ['W S', 'קדימה / אחורה'], ['A D', 'היגוי (הגלגלים האחוריים)'], ['רווח', 'בלם'], ['E', 'ירידה מהמלגזה']] : [['E', 'עלייה למלגזה', true], ['Shift', 'ריצה']]),
+  result: (M, s, st) => ({ dmg: Math.min(30, st.bumps * 5) }),
   exit(M, s, st, E) {
-    st.F.end();
-    if (st.fx) { removeFx(st.fx); st.fx = null; }
-    const P = E.api('player');
-    if (P.vehicle() === st.vid) fadeOut(E, () => { const f = st.F.f; P.exit(true); P.teleport(f.x - Math.cos(f.h) * 1.7, f.z - Math.sin(f.h) * 1.7, f.h); E.api('vehicles').despawn(st.vid); });
+    const done = () => { if (st.unmark) st.unmark(); if (st.fk) st.fk.dispose(); if (st.root) st.root.userData.dispose(); if (st.site) for (const p of st.site.pallets) p.mesh.geometry.dispose(); if (st.K) st.K.dispose(); };
+    if (st.fk && st.fk.mounted()) { const f = st.fk.pose(); fadeOut(E, () => { done(); E.api('player').teleport(f.x - Math.cos(f.h) * 1.7, f.z - Math.sin(f.h) * 1.7, f.h); }); } else done();
   },
-  debug: (st) => ({ ...st.F.snapshot(), sub: st.sub, vid: st.vid, inside: st.inside, hint: fork.hint(st), next: st.F.next(), drop: st.F.drop() }),
+  debug: (st) => { const n = fork.next(st), d = fork.drop(st), at = (q) => q && { x: q.x, z: q.z, h: q.h }; return { ...st.fk.pose(), y: st.fk.forkY, load: st.fk.load ? st.fk.load.id : null, busy: st.fk.busy, speed: st.fk.speed, done: fork.count(st), bumps: st.bumps, sub: st.sub, vid: st.fk.vid, inside: st.inside, hint: st.hint, next: at(n), drop: at(d) }; },
 };
 
 // ---------- מנוף ----------
@@ -409,7 +417,7 @@ export const port = {
   ask(M, s, st, E) {
     st.asked = true; st.askT = 0;
     const r = portRank(E);
-    st.opts = PORT_KINDS.filter((k) => RANK[k] <= r);
+    st.opts = PORT_KINDS.filter((k) => RANK[k] <= r && (k !== 'fork' || tools));
     const lock = PORT_KINDS.filter((k) => RANK[k] > r).map((k) => `${NAME[k]} — מדרגה ${RANK[k]}`);
     E.api('ui').choice('port:shift', 'יעקב: איזו משמרת היום?' + (lock.length ? ` (${lock.join(' · ')})` : ''), st.opts.map((k) => OPT[k]));
   },

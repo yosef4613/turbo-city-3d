@@ -21,6 +21,11 @@ import tower from './tower.js';
 import { HANDLERS } from '../../steps.js';
 import { ROLES } from '../../story.js';
 
+import { createForklift } from './forklift.js';
+import { depotKit, pallet } from './depot_kit.js';
+
+/** הכלים המשותפים — למשמרות הנמל (jobs/port.js), שיושב בקובץ של missions */
+export const TOOLS = { createForklift, depotKit, pallet };
 export const CAREERS = [courier, tours, cityworks, warehouse, logistics, bus, tower].filter((c) => c && c.makeJob);
 export const careerById = (id) => CAREERS.find((c) => c.id === id) || null;
 

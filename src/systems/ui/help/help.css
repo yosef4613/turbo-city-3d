@@ -135,4 +135,4 @@
 @media (max-height: 820px) { .tcui .hs-tbl td { padding: 3px 4px; } .tcui .hs-ph { padding: 12px 22px 10px; } .tcui .hs-pb { padding: 12px 22px 16px; } .tcui .hs-low { margin-top: 12px; } }
 
 /* r5-careers: המדים של העבודות יושבים באותה פינה כמו כרטיס ההוראות — מוסתרים כל עוד הכרטיס / מסך F1 פתוח */
-body.tc-brief :is(.tc-bus, .tc-wh, .tc-crr, .tc-lic, .tc-dlv, .tc-taxi), body.tc-cover :is(.tc-bus, .tc-wh, .tc-crr, .tc-lic, .tc-dlv, .tc-taxi, .tc-tw) { opacity: 0 !important; }
+body.tc-brief :is(.tc-bus, .tc-wh, .tc-crr, .tc-lic, .tc-dlv, .tc-taxi), body.tc-cover :is(.tc-bus, .tc-wh, .tc-crr, .tc-lic, .tc-dlv, .tc-taxi, .tc-tw, .tc-port) { opacity: 0 !important; }

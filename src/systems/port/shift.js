@@ -1,8 +1,8 @@
 // הנמל — משמרות השחקן: החיבור בין העבודה (missions/jobs/port.js) לפנקס המכולות (sim.js), לציור (view.js) וליעדים (road.js).
 // כל דבר קורה בעולם: המנוף שהשחקן מפעיל הוא אחד ממנופי הנמל, ומבצע את אותן עבודות שהתור שלו היה עושה לבד; המכולה שעל
-// המשאית היא רשומה מהפנקס; המשטחים נשארים איפה שהונחו. ביטול בכל רגע: המנוף חוזר לאוטומט באמצע אותה עבודה (c.job / c.ph),
+// המשאית היא רשומה מהפנקס. ביטול בכל רגע: המנוף חוזר לאוטומט באמצע אותה עבודה (c.job / c.ph),
 // ומכולה שעוד לא הגיעה לשחקן חוזרת לערימה. בלי מצב שנשמר בקובץ השמירה — המשמרת עצמה לא נשמרת.
-//   PORT.shift = { haul(), crane(kind, k), fork(spec), scan(n), aim(o, d), pads, busyShip(), view hooks }
+//   PORT.shift = { haul(), crane(kind, k), marks(shape, list), scan(n), bestSts(n) }
 import * as THREE from 'three';
 import * as M from './mesh.js';
 import { ROWS, BAYS, BAY_Z, BAY_D, TIERS, RTG, RTG_ZONE, LANE_OUT, BOX_H, bayZ } from './plan.js';
@@ -34,15 +34,11 @@ function boxesGeo(list) {
 }
 const rim = (w, l, t = 0.16, h = 0.04) => [[t, h, l, -w / 2, 0, 0, '#fff'], [t, h, l, w / 2, 0, 0, '#fff'], [w + t, h, t, 0, 0, -l / 2, '#fff'], [w + t, h, t, 0, 0, l / 2, '#fff']];
 const arrow = (z, s = 1) => [[0.22 * s, 0.04, 2 * s, 0, 0, z + 0.4 * s, '#fff'], [0.22 * s, 0.04, 1.2 * s, -0.36 * s, 0, z - 0.62 * s, '#fff', -0.72], [0.22 * s, 0.04, 1.2 * s, 0.36 * s, 0, z - 0.62 * s, '#fff', 0.72]];
-const PALLET = { w: 1.04, l: 1.2, h: 0.15 };
 const SHAPES = {
-  padTruck: { lit: 1, g: () => boxesGeo([...rim(3.3, 9.4), ...arrow(0, 1.2)]) },
-  padPallet: { lit: 1, g: () => boxesGeo([...rim(1.5, 1.7, 0.12), ...arrow(-0.05, 0.42)]) },
-  frame12: { lit: 1, g: () => boxesGeo(rim(2.52, 12.27, 0.14, 0.1)) },
-  frame6: { lit: 1, g: () => boxesGeo(rim(2.52, 6.14, 0.14, 0.1)) },
-  pallet: { g: () => { const L = []; for (const x of [-0.46, 0, 0.46]) L.push([0.09, 0.11, 1.2, x, 0.055, 0, '#8d6a42']); for (let i = 0; i < 7; i++) L.push([1.04, 0.03, 0.13, 0, 0.128, -0.53 + i * 0.177, i % 2 ? '#b18a58' : '#a37d4e']); return boxesGeo(L); } },
-  goods0: { tint: 0, g: () => { const L = []; for (let y = 0; y < 3; y++) for (const x of [-0.245, 0.245]) for (const z of [-0.375, 0, 0.375]) L.push([0.475, 0.31, 0.36, x + ((y * 3 + z * 8) % 2) * 0.006, 0.15 + 0.16 + y * 0.325, z, (y + (z > 0 ? 1 : 0)) % 2 ? '#c59a63' : '#b98c55']); for (const z of [-0.2, 0.22]) L.push([1.0, 0.99, 0.03, 0, 0.645, z, '#e9ecec']); return boxesGeo(L); } },
-  goods1: { tint: 0, g: () => { const L = []; for (let y = 0; y < 4; y++) for (const s of [-1, 1]) L.push(y % 2 ? [0.46, 0.2, 1.06, s * 0.245, 0.255 + y * 0.205, 0, '#dcd6c6', s * 0.02] : [0.98, 0.2, 0.52, 0, 0.255 + y * 0.205, s * 0.275, '#cfc7b3', s * 0.02]); L.push([0.4, 0.012, 0.5, 0, 0.98, 0, '#2f7fd1']); return boxesGeo(L); } },
+  padTruck: { g: () => boxesGeo([...rim(3.3, 9.4), ...arrow(0, 1.2)]) },
+  padPallet: { g: () => boxesGeo([...rim(1.5, 1.7, 0.12), ...arrow(-0.05, 0.42)]) },
+  frame12: { g: () => boxesGeo(rim(2.52, 12.27, 0.14, 0.1)) },
+  frame6: { g: () => boxesGeo(rim(2.52, 6.14, 0.14, 0.1)) },
 };
 
 export function createShift({ ctx, sim, road, groundAt }) {
@@ -50,13 +46,13 @@ export function createShift({ ctx, sim, road, groundAt }) {
   const S = sim.S;
   const ids = {};
   let built = false;               // לכל היותר צורה חדשה אחת בפריים
-  const draws = new Set();         // מי שמצייר עכשיו (haul / crane / fork / unload) — רק בזמן משמרת
+  const draws = new Set();         // מי שמצייר עכשיו (haul / crane / marks / unload) — רק בזמן משמרת
   const shape = (K, name) => {
     if (ids[name] !== undefined) return ids[name];
     if (built) return -1;
     built = true;
-    const d = SHAPES[name] || null, g = d ? d.g() : name === 'fork' ? M.forklift() : name === 'mast' ? M.forkliftMast() : M.forks();
-    ids[name] = K.F.shape([{ g, tint: d && d.lit ? 1 : 0, glow: d && d.lit ? 4 : 0 }, g.userData && g.userData.lamps ? { g: g.userData.lamps, glow: 1 } : null]);
+    const d = SHAPES[name], g = d.g();
+    ids[name] = K.F.shape([{ g, tint: 1, glow: 4 }]); // הצבע מהמופע, מואר תמיד
     g.dispose();
     return ids[name];
   };
@@ -397,85 +393,13 @@ export function createShift({ ctx, sim, road, groundAt }) {
     return best;
   }
 
-  // ---------- מלגזה ----------
-  // נקודת הייחוס — הסרן הקדמי (‎z=-0.78 מהמרכז); ההיגוי בגלגלים האחוריים, ולכן היא מסתובבת כמעט במקום
-  const FA = 0.78, WB = 1.64, HEEL = 1.36, FORK_UP = 0.32;
-  function fork({ start, items, drops }) {
-    const f = { x: start.x, z: start.z, h: start.h, v: 0, st: 0, y: 0.06, up: false, load: null, vid: null, bumps: 0 };
-    const P = items.map((q, i) => ({ i, x: q.x, z: q.z, h: q.h, y: 0, kind: i % 2, done: false, from: { ...q } }));
-    const D = drops.map((q) => ({ ...q, by: null }));
-    let bt = 0, near = [], nx = 1e9, nz = 1e9, stuck = 0;
-    // מקומי (ימינה, קדימה) של נקודה ביחס למלגזה
-    const loc = (x, z) => { const dx = x - f.x, dz = z - f.z, s = Math.sin(f.h), c = Math.cos(f.h); return [dx * c + dz * s, dx * s - dz * c]; };
-    const tine = 1.42 + PALLET.l / 2 - 0.02; // מרכז המשטח כשהוא צמוד למרכב
-    function aim(q) { const [r, a] = loc(q.x, q.z); let da = wrap(q.h - f.h); da = Math.abs(da) > Math.PI / 2 ? wrap(da + Math.PI) : da; return { r, a, da, in: Math.abs(r) < 0.23 && Math.abs(da) < 0.22, seat: a < tine + 0.32 && a > tine - 0.2 }; }
-    const solids = () => { if (Math.hypot(f.x - nx, f.z - nz) > 2) { nx = f.x; nz = f.z; near = (ctx.api('city').collidersNear(f.x, f.z, 7) || []).map((b) => [b.minX, b.maxX, b.minZ, b.maxZ]); } return near; };
-    function hits(x, z, h) { // גוף המלגזה (שלוש נקודות לאורך) ומשטחים אחרים
-      const s = Math.sin(h), c = Math.cos(h);
-      for (const [al, r] of [[0.7, 0.55], [-0.3, 0.58], [-0.95, 0.58], [f.load ? 2.1 : 1.6, 0.42]]) {
-        const px = x + s * al, pz = z - c * al;
-        for (const b of solids()) { const dx = Math.max(b[0] - px, 0, px - b[1]), dz = Math.max(b[2] - pz, 0, pz - b[3]); if (dx * dx + dz * dz < r * r) return true; }
-      }
-      for (const q of P) {
-        if (q === f.load) continue;
-        const dx = q.x - x, dz = q.z - z, r = dx * c + dz * s, a = dx * s - dz * c;
-        if (a < -2.2 || a > 3.6 || Math.abs(r) > 1.3) continue;
-        const g = aim(q), low = f.y < 0.1 && !f.load;
-        if (a > 0 && low && g.in) { if (a < tine - 0.05) return true; continue; } // השיניים נכנסות למשטח, עד המרכב
-        const front = f.load ? 2.65 : 2.5;
-        if (Math.abs(r) < 1.02 && a > -1.9 && a < front + 0.55) return true;
-      }
-      return false;
-    }
-    const api = {
-      f, items: P, drops: D, tine,
-      bind(v) { f.vid = v; },
-      pose: () => ({ x: f.x, z: f.z, heading: f.h, speed: f.v, lift: 0.36 }),
-      step(inp, dt) {
-        bt -= dt;
-        const g0 = !f.load && api.next(), g1 = g0 && aim(g0), slow = (g1 && g1.a > 0 && g1.a < 4 && Math.abs(g1.r) < 1.2) || (f.load && api.drop() && Math.hypot(api.drop().x - f.load.x, api.drop().z - f.load.z) < 2.6); // ליד המשטח והסימון — לאט
-        const vm = slow ? 1.5 : f.load ? 3.6 : 4.6;
-        const want = inp.f > 0 ? vm : inp.f < 0 ? -3.2 : 0, brake = inp.brake || (want && Math.sign(want) !== Math.sign(f.v) && Math.abs(f.v) > 0.1);
-        f.v += clamp((inp.brake ? 0 : want) - f.v, -(brake ? 7 : 2.6) * dt, (brake ? 7 : 2.6) * dt);
-        const sm = 0.95 / (1 + Math.abs(f.v) * 0.5), sr = inp.r ? 1.5 : 3;
-        f.st += clamp(inp.r * sm - f.st, -sr * dt, sr * dt);
-        const w = (f.v * Math.tan(f.st)) / WB;
-        if (f.v || w) {
-          // הסרן הקדמי נע ישר קדימה; המרכז אחריו
-          const ax = f.x + Math.sin(f.h) * FA + Math.sin(f.h) * f.v * dt, az = f.z - Math.cos(f.h) * FA - Math.cos(f.h) * f.v * dt;
-          const h = wrap(f.h + w * dt), x = ax - Math.sin(h) * FA, z = az + Math.cos(h) * FA;
-          if (!hits(x, z, h) || hits(f.x, f.z, f.h)) { f.x = x; f.z = z; f.h = h; stuck = 0; } else { if (Math.abs(f.v) > 1.3 && bt <= 0) { f.bumps++; bt = 1; sfx('bump', f.x, 1, f.z, 0.7); } f.v = 0; stuck += dt; }
-        }
-        // השיניים
-        const ty = f.up ? FORK_UP : 0.06, dy = clamp(ty - f.y, -0.42 * dt, 0.42 * dt);
-        if (dy) {
-          f.y += dy;
-          if (dy > 0 && !f.load && f.y > 0.1) for (const q of P) { const g = aim(q); if (g.in && g.seat) { f.load = q; f.off = { r: g.r, a: g.a, h: wrap(q.h - f.h) }; for (const d of D) if (d.by === q) d.by = null; q.done = false; sfx('pickup', q.x, 1, q.z); break; } }
-          if (dy < 0 && f.load && f.y < 0.08) { const q = f.load; f.load = null; q.y = 0; sfx('place', q.x, 0.5, q.z); for (const d of D) if (!d.by && Math.hypot(d.x - q.x, d.z - q.z) < 0.7) { d.by = q; q.done = true; } }
-        }
-        const q = f.load;
-        if (q) { const k = Math.exp(-3 * dt); f.off.r *= k; f.off.h = Math.abs(f.off.h) > 1.6 ? Math.sign(f.off.h) * (Math.PI - (Math.PI - Math.abs(f.off.h)) * k) : f.off.h * k; const s = Math.sin(f.h), c = Math.cos(f.h); q.x = f.x + c * f.off.r + s * f.off.a; q.z = f.z + s * f.off.r - c * f.off.a; q.h = wrap(f.h + f.off.h); q.y = Math.max(0, f.y - 0.08); }
-      },
-      toggle() { f.up = !f.up; sfx('motor', f.x, 1, f.z, 0.5); return f.up; },
-      /** המשטח הבא (הקרוב מבין אלה שעוד לא במקום), והמקום הפנוי הקרוב אליו */
-      next() { let b = null, bd = 1e9; for (const q of P) if (!q.done && q !== f.load) { const d = Math.hypot(q.x - f.x, q.z - f.z); if (d < bd) { bd = d; b = q; } } return b; },
-      drop() { let b = null, bd = 1e9; for (const d of D) if (!d.by) { const q = Math.hypot(d.x - f.x, d.z - f.z); if (q < bd) { bd = q; b = d; } } return b; },
-      aim, count: () => P.reduce((n, q) => n + (q.done ? 1 : 0), 0),
-      end() { draws.delete(draw); },
-      snapshot: () => ({ x: +f.x.toFixed(2), z: +f.z.toFixed(2), h: +f.h.toFixed(3), y: +f.y.toFixed(2), up: f.up, load: f.load ? f.load.i : null, done: api.count(), bumps: f.bumps }),
-    };
-    function draw(K) {
-      const g = groundAt(f.x, f.z) + 0.07;
-      K.put(shape(K, 'fork'), f.x, g, f.z, f.h); K.put(shape(K, 'mast'), f.x, g, f.z, f.h); K.put(shape(K, 'forks'), f.x, g + f.y - 0.03, f.z, f.h);
-      const w = shape(K, 'pallet'), a = shape(K, 'goods0'), b = shape(K, 'goods1');
-      for (const q of P) { const y = groundAt(q.x, q.z) + 0.07 + q.y; K.put(w, q.x, y, q.z, q.h); K.put(q.kind ? b : a, q.x, y, q.z, q.h); }
-      const pd = shape(K, 'padPallet'), nx2 = !f.load && api.next(), dr = f.load && api.drop();
-      if (nx2) K.put(pd, nx2.x, groundAt(nx2.x, nx2.z) + 0.1, nx2.z, nx2.h, aim(nx2).in && aim(nx2).seat ? PAD_COL.ok : PAD_COL.go, 1.12, 1, 1.12);
-      for (const d of D) if (!d.by) K.put(pd, d.x, groundAt(d.x, d.z) + 0.1, d.z, d.h, dr === d && Math.hypot(d.x - f.load.x, d.z - f.load.z) < 0.7 ? PAD_COL.ok : PAD_COL.go);
-    }
-    draw.at = () => f;
+  // ---------- סימונים על הקרקע (המלגזה — missions/jobs/careers/forklift.js) ----------
+  /** list() → [{ x, z, h, ok, s? }] — נקרא בכל פריים; מחזיר פונקציה שמסירה */
+  function marks(shapeName, list) {
+    function draw(K) { for (const q of list()) K.put(shape(K, shapeName), q.x, groundAt(q.x, q.z) + 0.1, q.z, q.h, q.ok ? PAD_COL.ok : PAD_COL.go, q.s || 1, 1, q.s || 1); }
+    draw.at = () => list()[0];
     draws.add(draw);
-    return api;
+    return () => draws.delete(draw);
   }
 
   // ---------- ספירה ----------
@@ -522,7 +446,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
   }
 
   return {
-    sim, haul, crane, fork, scan, countable, bestSts,
+    sim, haul, crane, marks, scan, countable, bestSts,
     nearRtg: (z) => sim.rtg.reduce((b, c, i) => (Math.abs(c.a - z) < Math.abs(sim.rtg[b].a - z) ? i : b), 0), // מנוף החצר הקרוב
     ready: () => road.ready(),
     step(dt) { unloadStep(dt); },
