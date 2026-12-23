@@ -59,6 +59,7 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], name = 'npc-' + (
     if (par) { const pj = JOINT[par]; bones[n].position.set(j[0] - pj[0], j[1] - pj[1], j[2] - pj[2]); bones[par].add(bones[n]); }
     else bones[n].position.set(j[0], j[1], j[2]);
   }
+  bones.root.add(bones.shade);
   const pv = geos[0].pivots, hj = JOINT.head;
   for (const n of FACE_BONES) { const p = pv[n] || HEAD_O; bones[n].position.set(p[0] - hj[0], p[1] - hj[1], p[2] - hj[2]); bones.head.add(bones[n]); }
   for (const sd of ['L', 'R']) {
@@ -115,6 +116,8 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], name = 'npc-' + (
 function faceRig(b) {
   const rest = b.brow.position.y;
   const api = {
+    // צל המגע מתחת לנעליים: 1 עומד על הקרקע … 0 באוויר / יושב ברכב
+    setShade(k) { b.shade.scale.setScalar(k > 0.02 ? k : 0.0001); },
     // פה: 0 סגור … 1 פתוח
     setMouth(v) { b.jaw.rotation.x = -0.13 * clamp01(v); }, // הסנטר יורד (הציר מאחור)
     // מצמוץ: 0 פתוח … 1 סגור
@@ -668,6 +671,15 @@ function* buildGeometry(L, F, q) {
   }
 
   mark('נעליים'); yield;
+  // ===== צל מגע: עיגול כהה שדועך החוצה (בשיידר — נקודות, בלי שקיפות) =====
+  {
+    const n = q.hand === 2 ? 14 : 8, p = [0, 0.012, -0.02], i = [], al = [0.8];
+    for (const [r, a] of [[0.18, 0.62], [0.38, 0]]) for (let k = 0; k < n; k++) { const t = (k / n) * TAU; p.push(Math.sin(t) * r, 0.012, -0.03 + Math.cos(t) * r * 0.86); al.push(a); }
+    for (let k = 0; k < n; k++) { const a = 1 + k, b2 = 1 + ((k + 1) % n); i.push(0, a, b2, a, a + n, b2, b2, a + n, b2 + n); }
+    fixFacing(p, i, [0, 1, 0]);
+    const base = bld.add({ p, i, mat: MAT_CLOTH, sel: SEL.SHADE, color: [0.07, 0.068, 0.07], w: [[B.shade, 1]] });
+    for (let k = 0; k < al.length; k++) bld.k[(base + k) * 2] = al[k];
+  }
   // ===== אביזרים =====
   addAccessories({ bld, B, C, L, F, q, acc, head, torsoFront, torsoBack, frontZ, ringAt, bodyAt, tw, strip, patch, age, shell });
 

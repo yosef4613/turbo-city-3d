@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // סוג המשטח לכל קודקוד: מה השיידר (human_mat.js) עושה איתו
 export const MAT_CLOTH = 0, MAT_SKIN = 1, MAT_GLOSS = 2;
-export const SEL = { PLAIN: 0, CLOTH: 1, FACE: 2, SKIN: 3 };
+export const SEL = { PLAIN: 0, CLOTH: 1, FACE: 2, SKIN: 3, SHADE: 4 };
 const DEF_ROUGH = [0.88, 0.56, 0.28];
 
 export const smooth = (a, b, x) => { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };

@@ -35,5 +35,6 @@ export const JOINT = {
 // העצמות העדינות
 export const FACE_BONES = ['jaw', 'lidL', 'lidR', 'eyeL', 'eyeR', 'brow'];
 export const HAND_BONES = ['idx1', 'idx2', 'fin1', 'fin2', 'thumb'];
-export const ALL_BONES = [...BONES, ...FACE_BONES, ...HAND_BONES.map((n) => n + 'L'), ...HAND_BONES.map((n) => n + 'R')];
+// 'shade' — צל המגע הרך מתחת לנעליים (ילד של root)
+export const ALL_BONES = [...BONES, 'shade', ...FACE_BONES, ...HAND_BONES.map((n) => n + 'L'), ...HAND_BONES.map((n) => n + 'R')];
 export const B = Object.fromEntries(ALL_BONES.map((n, i) => [n, i]));

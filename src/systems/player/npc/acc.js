@@ -39,7 +39,7 @@ export function addAccessories(K) {
 
   // ===== מגבעת שחורה: כתר עם קפל, סרט, ושוליים מעוגלים =====
   if (acc.has('hat')) {
-    const SG = S(14, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
+    const SG = S(13, 10), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
     const tiltB = 0.06;
     const base = []; // קו הישיבה על הראש
     for (let k = 0; k <= SG; k++) { const p = surf((k / SG) * TAU, 0.62 + 0.02 * Math.cos((k / SG) * TAU), 0.0055); base.push(p); }

@@ -625,6 +625,8 @@ export function createNpc(ctx) {
       g.position.set(lerp(n.px, n.x, alpha), lerp(n.py, n.y, alpha) + liftOf(n), lerp(n.pz, n.z, alpha));
       g.rotation.set(0, -angleLerp(n.ph, n.h, alpha), 0);
     }
+    const sh = o ? 0 : 1;
+    if (n.shade !== sh && n.b.setShade) { n.shade = sh; n.b.setShade(sh); }
     const belt = !!(o && rd.belt);
     if (belt && !n.belt) n.belt = makeBelt(n);
     if (n.belt && n.belt.visible !== belt) n.belt.visible = belt;

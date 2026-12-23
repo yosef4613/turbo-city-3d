@@ -516,6 +516,7 @@ export default function createPlayer() {
   }
 
   // ההרמה מעל המשטח: נמדדת 10 פעמים בשנייה, ומוחלקת (עולים למדרכה — לא קופצים)
+  let liftShade = 0; // כניסה/יציאה מרכב: הצל נעלם כשהוא מתיישב
   let surface = null, liftK = 0, liftT = 0, liftWait = 0;
   function liftAt(x, z, h, dt, snap) {
     liftWait -= dt;
@@ -555,7 +556,7 @@ export default function createPlayer() {
         const fr = key === 'enter' ? enterFrame(geo, st) : exitFrame(geo, st);
         // בתחילת הכניסה: מסתובבים בעדינות מכיוון ההליכה אל הדלת
         if (key === 'enter' && st < 0.3) fr.head = angleLerp(seqStartYaw, fr.head, smooth(0, 0.3, st));
-        S.fr = fr; rx = fr.rootX; ry = fr.rootY; rz = fr.rootZ; head = fr.head; gk = fr.ground;
+        S.fr = fr; rx = fr.rootX; ry = fr.rootY; rz = fr.rootZ; head = fr.head; gk = fr.ground; liftShade = gk;
       }
       // מיקום: מקומי לרכב → עולם
       _wp.set(rx, ry, rz).applyMatrix4(o.matrixWorld);
@@ -565,6 +566,7 @@ export default function createPlayer() {
       charGroup.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -head));
       if (key === 'sit') { const v = carNow(vid); fillLook(S, _wp.x, _wp.y - 0.5, _wp.z, v ? v.heading : 0); } else S.lookOn = false;
     }
+    char.setShade(key === 'foot' ? 1 - smooth(0.05, 0.9, foot.y - (foot.grounded ? foot.y : ground(foot.x, foot.z))) : key === 'sit' ? 0 : liftShade);
     const p = body.run(dt);
     if (act.prop) { placeProp(); const b = p.hy - 0.94; if (state === 'foot' && act.k >= 1) { act.prop.position.y += b; act.prop.position.x += p.hx; } }
     const ph2 = body.phoneK() > 0.35;

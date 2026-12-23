@@ -32,7 +32,7 @@ export function buildCharacter(opts = {}) {
   return {
     mesh, bones: h.bones, skeleton: h.skeleton, material: h.material, materials: h.materials,
     triangles: h.triangles[0], points: h.points,
-    setMouth: h.setMouth, setBlink: h.setBlink, setGaze: h.setGaze, setBrow: h.setBrow, setHand: h.setHand,
+    setMouth: h.setMouth, setBlink: h.setBlink, setGaze: h.setGaze, setBrow: h.setBrow, setHand: h.setHand, setShade: h.setShade,
     dispose: h.dispose,
   };
 }

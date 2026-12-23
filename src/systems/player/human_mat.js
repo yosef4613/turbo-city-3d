@@ -6,7 +6,7 @@ import { clothTexture } from './cloth_tex.js';
 
 const DIFFUSE_LINE = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
 const SKIN_WRAP = `
-  if ( vHk.y > 1.5 ) {
+  if ( vHk.y > 1.5 && vHk.y < 3.5 ) {
     float tcNL = dot( geometryNormal, directLight.direction );
     float tcWrap = saturate( ( tcNL + 0.42 ) / 1.42 );
     vec3 tcSss = vec3( 0.55, 0.22, 0.13 ) * max( tcWrap - saturate( tcNL ), 0.0 );
@@ -32,6 +32,11 @@ export function makeHumanMaterial(name = 'human', fill = FILL) {
     sh.vertexShader = 'attribute vec2 aK;\nvarying vec2 vHk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHk = aK * vec2( 1.0 / 255.0, 1.0 );');
     let f = 'varying vec2 vHk;\nuniform float uNpcFill;\n' + sh.fragmentShader;
     f = f.replace('#include <map_fragment>', `
+  if ( vHk.y > 3.5 ) { // צל המגע: דעיכה בנקודות (4x4)
+    ivec2 hkP = ivec2( gl_FragCoord.xy ) & 3;
+    int hkB = ( ( hkP.x ^ hkP.y ) & 1 ) * 8 + ( hkP.y & 1 ) * 4 + ( ( ( hkP.x ^ hkP.y ) >> 1 ) & 1 ) * 2 + ( ( hkP.y >> 1 ) & 1 );
+    if ( vHk.x < ( float( hkB ) + 0.5 ) / 16.0 ) discard;
+  }
   vec4 hkCloth = texture2D( normalMap, vNormalMapUv );
   float hkIsCloth = step( 0.5, vHk.y ) * step( vHk.y, 1.5 );
   float hkIsFace = step( 1.5, vHk.y ) * step( vHk.y, 2.5 );
@@ -47,12 +52,12 @@ export function makeHumanMaterial(name = 'human', fill = FILL) {
     normal = normalize( tbn * hkN );
   }
 `);
-    f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill * ( vHk.y > 1.5 ? vec3( 2.7, 2.3, 2.1 ) : vec3( 1.0 ) );');
+    f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill * ( vHk.y > 1.5 && vHk.y < 3.5 ? vec3( 2.7, 2.3, 2.1 ) : vec3( 1.0 ) );');
     const chunk = THREE.ShaderChunk.lights_physical_pars_fragment;
     if (chunk && chunk.includes(DIFFUSE_LINE)) f = f.replace('#include <lights_physical_pars_fragment>', chunk.replace(DIFFUSE_LINE, SKIN_WRAP));
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'tc-human-1';
+  m.customProgramCacheKey = () => 'tc-human-2';
   return m;
 }
 
