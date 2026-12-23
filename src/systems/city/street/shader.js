@@ -46,6 +46,7 @@ if (isRoad) {
     base *= 1.0 - (0.20 * trk + 0.13 * mid * (0.5 + g1.a)) * vis;
     gloss = trk * 0.35;
     oil = max(oil, mid * smoothstep(0.80, 0.95, g0.a) * 0.4);
+    if (fw < 0.11) {                                      // מקרוב בלבד (~25 מ') — רחוק יותר הם קטנים מפיקסל
     // סימני בלימה: שני פסים כהים, בתא של 46 מ' לאורך הנתיב
     vec2 cid = vec2(floor(vFac.x / 46.0), floor(vFac.y / lw) + vPar.y * 7.0);
     float hs = h21(cid + 3.7), sl = fract(vFac.x / 46.0) * 46.0 - 6.0 - hs * 22.0, sL = 5.0 + 11.0 * fract(hs * 7.3);
@@ -65,6 +66,7 @@ if (isRoad) {
       base = mix(base, iron, disc);
       base *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.02 + maa, abs(md - 0.365)));
       gloss = max(gloss, disc * 0.6);
+    }
     }
     float ed = min(vFac.y, roadW - vFac.y);              // מרחק מהשפה
     if (ex > 0.0) {
