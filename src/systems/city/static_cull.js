@@ -17,7 +17,7 @@ const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
 
 export function createStaticCull({ root, occ, defer = null }) {
   const list = [], spread = [], movers = [], seen = new WeakSet(), queue = [];
-  let tick = 0, on = false, scanning = false;
+  let tick = 1, on = false, scanning = false;
 
   function scan() {
     root.traverse((o) => {
@@ -107,6 +107,8 @@ export function createStaticCull({ root, occ, defer = null }) {
   const moved = (e) => { const a = e.o.matrixWorld.elements, b = e.m; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) return true; return false; };
 
   return {
+    // מאחורי מסך הטעינה (city.prewarm): מה שכבר בנוי — מיד, ולא בפריימים הראשונים של המשחק. מה שנטען אחר כך — ב-update
+    prime() { scan(); while (build()); },
     // enabled — רמת low; active — האופק חושב לפריים הזה (occ.begin)
     update(camera, enabled, active) {
       if (!enabled) {

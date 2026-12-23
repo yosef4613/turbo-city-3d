@@ -1254,6 +1254,7 @@ export default function create() {
     async prewarm() {
       if (fb) return null;
       const t0 = performance.now();
+      if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
