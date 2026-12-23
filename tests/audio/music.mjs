@@ -241,7 +241,7 @@ try {
     await ev(page, () => { const T = window.__TC3D; T.api('audio').say('rivi', 'בדיקה של שיחה בזמן השידור החי, כדי לראות שהמוזיקה יורדת.', { kind: 'call' }); T.step(2); });
     const vT = (await A(page)).stream.vol;
     await stepUntil(page, '!T.api("audio").speaking()', 1800, 30, 5);
-    await stepUntil(page, 'false', 30, 30, 400);
+    await stepUntil(page, 'sm.duck === 1', 240, 10, 100);         // המוזיקה עולה כשהשיחה כולה נגמרה (~2 שנ׳), לא בין שורות
     const vB = (await A(page)).stream.vol;
     ok('שידור חי: בדיבור (שיחה) העוצמה יורדת ל-0.28, ואחריו חוזרת', v0 > 0.05 && near(vT, v0 * 0.28, 0.01) && near(vB, v0, 0.01), `${v0} → ${vT} → ${vB}`);
     await stepUntil(page, SETTLE, 6 * 60 * 60, 30, 2);
@@ -250,6 +250,7 @@ try {
     const fo = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 120, 6, 30);
     const vF = (await A(page)).stream.vol;
     const fd = await stepUntil(page, 'fl && !fl.active && fl.count >= 1', 3000, 30, 5);
+    await stepUntil(page, 'sm.duck === 1', 240, 10, 100);
     const vA = (await A(page)).stream.vol;
     const F1 = flashOf(await since(page, s1), 'news', 'race_win');
     ok('שידור חי: מבזק דחוף מיד — duck (0.28) בעוצמה של ה-<audio>, ואחריו חוזר', fo && fd && near(vF, v0 * 0.28, 0.005) && near(vA, v0, 0.01), `${v0} → ${vF} → ${vA}`);
@@ -457,7 +458,7 @@ try {
       await page.waitForTimeout(500);
       const vF = await ev(page, () => (document.querySelector('audio.tc-stream') || {}).volume);
       await stepUntil(page, 'fl && !fl.active', 3000, 30, 5);
-      await page.waitForTimeout(500);
+      await stepUntil(page, 'sm.duck === 1', 240, 10, 100); await page.waitForTimeout(1100);   // עולה לאט (0.9 שנ׳)
       const vA = await ev(page, () => (document.querySelector('audio.tc-stream') || {}).volume);
       ok('hls.js: duck במבזק — העוצמה של ה-<audio> יורדת ל-0.28, ואחריו חוזרת', fo && v0 > 0.05 && near(vF, v0 * 0.28, 0.02) && near(vA, v0, 0.01), `${v0 && v0.toFixed(3)} → ${vF && vF.toFixed(3)} → ${vA && vA.toFixed(3)}`);
       await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); T.step(4); });

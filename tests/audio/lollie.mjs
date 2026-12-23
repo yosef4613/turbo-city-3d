@@ -136,7 +136,7 @@ function flashSeq(E) {
   const choirs = E.filter((e) => e.type === 'radio:choir');
   const heldBefore = choirs.find((e) => e.p.held && e.seq <= (mid.find((x) => x.type === 'audio:voice-start') || { seq: 1e9 }).seq);
   const pausedMid = mid.some((e) => e.type === 'radio:choir' && e.p.held && !e.p.playing);
-  const after = off ? choirs.find((e) => e.seq > off.seq && e.p.playing) : null;
+  const after = off ? choirs.find((e) => e.seq > on.seq + 1 && !e.p.held && e.p.playing) : null;   // hold(false) מודיע רגע לפני radio:flash off
   return { on: on.p, off: off ? off.p : null, steps: on.p.steps, lines, heldFirst: !!heldBefore, pausedMid, resumed: after ? after.p : null };
 }
 
