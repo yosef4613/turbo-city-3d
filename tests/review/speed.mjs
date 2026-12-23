@@ -126,6 +126,11 @@ async function oneRun(rep) {
       police: async (sec) => { await intoCar(); A('police').setWanted(3, 'mission'); const w = await drive(sec, CENTER); calm(); return w; },
       terminal: (sec) => drive(sec, ['airport', 'airport_terminal', 'airport']),
       mem: (sec) => drive(sec, CITY),
+      // "שחקן במחשב חלש": 20 דקות נסיעה, משימה, סערה, כניסות — עם רשימת כל התקיעות מעל 100 מ"ש
+      p_drive: () => drive(1200, CITY),
+      p_mission: async () => { A('missions').start('m01'); const w = await drive(180, CITY); try { A('missions').abort(); } catch (e) { /* */ } return w; },
+      p_storm: async () => { A('render').setWeather('storm', 5); const w = await drive(240, CENTER); A('render').setWeather('clear', 0); return w; },
+      p_interiors: () => ST.interiors(),
       rainnight: async (sec) => { A('render').setWeather('rain', 0); T.setTime(22); const w = await drive(sec, CENTER); T.setTime(12); A('render').setWeather('clear', 0); return w; },
       interiors: async () => {
         const out = {};
@@ -166,7 +171,7 @@ async function oneRun(rep) {
       let po = null; try { po = new PerformanceObserver((l) => { for (const e of l.getEntries()) long.push([e.startTime, e.duration]); }); po.observe({ type: 'longtask' }); } catch (e) { /* */ }
       const bb = T.blackbox; const since = bb ? (bb.data().stalls.slice(-1)[0] || { t: -1 }).t : -1;
       const stalls = []; let seen = since;
-      const grab = () => { if (bb) for (const s of bb.data().stalls) if (s.t > seen) { stalls.push({ ms: s.ms, cause: s.cause, what: s.what || '' }); seen = s.t; } };
+      const grab = () => { if (bb) for (const s of bb.data().stalls) if (s.t > seen) { stalls.push({ ms: s.ms, cause: s.cause, what: s.what || '', sys: s.sys, idleKey: s.idleKey || '', idle: s.idle, gap: s.gap, sim: s.sim, frame: s.frame, dProg: s.dProg, gc: !!s.gc, top: s.loaf && s.loaf.top || '', topMs: s.loaf && s.loaf.topMs, at: s.w && (s.w.inside || s.w.place), x: s.w && s.w.x, z: s.w && s.w.z }); seen = s.t; } };
       const timer = setInterval(grab, 1500);
       const prog0 = ren.info.programs.length;
       rec = { dt: [], at: [], calls: [], tris: [], alloc: 0, gc: 0, h: heap() };
@@ -186,6 +191,7 @@ async function oneRun(rep) {
         calls: med(r.calls), tris: med(r.tris), newPrograms: ren.info.programs.length - prog0, programs: ren.info.programs.length,
         allocKBf: Math.round(r.alloc / 1024 / Math.max(1, r.dt.length)), gc: r.gc, heapMB: Math.round(heap() / 1048576),
         geo: ren.info.memory.geometries, tex: ren.info.memory.textures, extra,
+        list: name.startsWith('p_') ? stalls.filter((x) => x.ms > 100) : undefined,
       };
     };
   });
@@ -199,7 +205,14 @@ async function oneRun(rep) {
       res = { list };
     } else res = await page.evaluate(([n, s]) => window.__SPD(n, s), [name, name === 'soak' ? SOAK : SEC]).catch((e) => ({ error: e.message.split('\n')[0] }));
     run.stations[name] = res;
-    const { extra, ...m } = res;
+    const { extra, list, ...m } = res;
+    if (list) {
+      // מיקום בקובץ (loaf) → קובץ מקור, בבנייה בלי מזעור
+      const src = (t) => String(t || '').replace(/\(([\w.-]+\.js):(\d+)\)/, (all, f, pos) => { try { const lines = fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').slice(0, Number(pos)).split('\n'); for (let i = lines.length - 1; i >= 0; i--) { const r = /^\/\/ (src\/\S+|node_modules\/\S+)/.exec(lines[i]); if (r) return `(${r[1]})`; } } catch { /* */ } return all; });
+      const by = new Map();
+      for (const x of list) { x.top = src(x.top); const k = [x.cause, x.what, x.top, x.sys && x.sys[0] ? x.sys[0][0] : '', x.idleKey, x.dProg > 0 ? 'שיידר' : '', x.gc ? 'GC' : ''].join(' | '); const b = by.get(k) || { n: 0, ms: 0, max: 0, at: new Set() }; b.n++; b.ms += x.ms; b.max = Math.max(b.max, x.ms); b.at.add(x.at); by.set(k, b); }
+      console.log(`[${LABEL} #${rep}] ${name} תקיעות >100 לפי סיבה (${list.length}):\n` + [...by].sort((a, b) => b[1].ms - a[1].ms).slice(0, 14).map(([k, b]) => `   ${b.n}× · ${b.ms} מ"ש · מרבי ${b.max} · ${k} · ${[...b.at].slice(0, 3).join(',')}`).join('\n'));
+    }
     console.log(`[${LABEL} #${rep}] ${name}: ${JSON.stringify(m)}${extra ? ' · ' + JSON.stringify(extra).slice(0, 1500) : ''}`);
   }
   if (errs.length) console.log('שגיאות:', errs.slice(0, 3).join(' | '));
