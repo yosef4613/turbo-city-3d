@@ -23,7 +23,8 @@ export function withRooms(lm, { world, env, ctx }) {
   const loadKit = () => import('./kit_run.js');
   // המבנה נבנה ברקע כשמתקרבים (25 מ'), בצעדים של ~4 מ"ש בין פריימים, ונשאר בזיכרון ליציאה וכניסה הבאה (המבנה האחרון בלבד)
   let made = null;
-  const breathe = () => new Promise((r) => { const f = typeof requestAnimationFrame === 'function' && !ctx.test ? requestAnimationFrame : (g) => setTimeout(g, 0); f(() => setTimeout(r, 0)); });
+  const SYNC = ctx.sync ?? ctx.test; // בבדיקות דטרמיניסטיות: רק לפי הדלת, בלי בנייה מוקדמת
+  const breathe = () => new Promise((r) => { const f = typeof requestAnimationFrame === 'function' && !SYNC ? requestAnimationFrame : (g) => setTimeout(g, 0); f(() => setTimeout(r, 0)); });
   function prepare(pl) {
     const quality = call('render', 'quality') === 'low' ? 'low' : 'high';
     if (made && made.id === pl.id && made.quality === quality) return made;
@@ -31,7 +32,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const m = (made = { id: pl.id, quality, fast: false, W: null, dead: false, p: null });
     m.p = (async () => {
       const [run, mod] = await Promise.all([loadKit(), MODS[pl.file]()]), quick = run.slicer(16); let t = performance.now();
-      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 4) { await breathe(); t = performance.now(); } };
+      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 6) { await breathe(); t = performance.now(); } };
       const B = { ...(typeof mod.default === 'function' ? mod.default(pl) : mod.default) }; B.id = pl.id;
       m.W = await run.prepareBuilding({ ctx, B, quality, pause });
       // עוד ברקע: המראות של הדמויות (הרשימה כמו בכניסה; R חלקי — מה שתלוי בו פשוט ייבנה בכניסה)
@@ -89,9 +90,13 @@ export function withRooms(lm, { world, env, ctx }) {
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
+  let nearT = 0, lastX = 1e9, lastZ = 0;
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
-    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && Math.abs(pl.x - p.x) < 120 && Math.abs(pl.z - p.z) < 120 && !ctx.test) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    if (!SYNC && (nearT -= dt) <= 0) { // ברגל או בנסיעה איטית, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
+      const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = Math.hypot(d.lx - p.x, d.lz - p.z); if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
+    }
     for (const h of held) h.t -= dt; while (held.length && held[0].t <= 0) held.shift();
     if (leaves) leaves.update(p.x, p.z, held);
   }
