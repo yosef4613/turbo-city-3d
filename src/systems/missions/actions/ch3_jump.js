@@ -142,7 +142,8 @@ const jumpHook = {
     st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
     // G לנקודת התנופה (קפיצה במקום) — המסלול פנוי; ואחר כך פעם בשנייה
     J.ct = (J.ct || 0) + dt;
-    if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) { clearRun(E, true); if (J.stage) jumpHook.close(M, st, E); } // G באמצע הקפיצה — סוגרים את הקטע לפי המקום שהגיע אליו else if (J.ct > 1 && !J.stage) { J.ct = 0; clearRun(E, false); }
+    if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) { clearRun(E, true); if (J.stage) jumpHook.close(M, st, E); } // G באמצע הקפיצה — סוגרים את הקטע לפי המקום שהגיע אליו
+    else if (J.ct > 1 && !J.stage) { J.ct = 0; clearRun(E, false); }
     J.lx = p.x; J.lz = p.z;
     if (J.intro) {
       if (J.seq.tick(dt) || (fHit && M.stepT > 0.5)) { J.seq.stop(); J.intro = false; lockPlayer(E, false); }

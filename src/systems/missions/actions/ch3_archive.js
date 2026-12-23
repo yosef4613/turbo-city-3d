@@ -76,7 +76,7 @@ export function quadSet(n, canvas) {
   const pos = new Float32Array(n * 18), uv = new Float32Array(n * 12);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const material = new THREE.MeshBasicMaterial({ map: canvas ? canvas.tex : null, color: 0xe6e2da, side: THREE.DoubleSide });
+  const material = new THREE.MeshBasicMaterial({ map: canvas ? canvas.tex : null, color: 0xe6e2da });
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
   mesh.userData.own = canvas ? [material, canvas.tex] : [material];
@@ -415,9 +415,10 @@ function buildSet(E) {
   openCover.commit();
   // דף מתהפך — ציר בכריכה
   const flip = new THREE.Group();
-  const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.57), new THREE.MeshBasicMaterial({ color: 0xe6d8b4, side: THREE.DoubleSide }));
-  leaf.userData.own = [leaf.material];
-  leaf.rotation.x = -Math.PI / 2;
+  const leafBox = boxSet(1);
+  leafBox.add(0, 0, 0, 0.4, 0.006, 0.57, '#efe2c0');
+  leafBox.commit();
+  const leaf = leafBox.mesh;
   leaf.position.x = -0.2;
   flip.add(leaf);
   flip.position.y = 0.04;
@@ -531,8 +532,8 @@ function goOutside(M, s, st, E) {
 }
 function goInside(M, s, st, E) {
   if (st.inside) return;
-  st.inside = true;
   cleanCine(st, E);
+  st.inside = true;
   dropSet();
   st.phase = ROOM();
   st.req = null;
@@ -541,7 +542,7 @@ function goInside(M, s, st, E) {
 function cleanCine(st, E) {
   if (st.seq) { st.seq.stop(); st.seq = null; }
   if (st.cam) st.cam.end();
-  hideYosef(E, false);
+  if (!st.inside) hideYosef(E, false); // בתוך מבנה הערכה מציגה את יוסף בעצמה
   if (st.locked) { lockPlayer(E, false); st.locked = false; }
   if (st.posed) { pose(E, null, { prop: null }); st.posed = false; }
   closeOverlay(st, E);
@@ -814,7 +815,12 @@ function roomEnter(st, R) {
 // יציאה מהשלב: בתוך החדר — m11_end; מבחוץ — מכבים את החיפוש בזיכרון של החדר
 function roomLeave(st, E) {
   if (st.offEnter) { try { st.offEnter(); } catch { /* */ } st.offEnter = null; }
-  if (insideRoom(E)) { roomCmd(E, 'logbook_line', null); roomCmd(E, 'm11_end'); return; }
+  const R = insideRoom(E);
+  if (R) {
+    // דף פתוח (ספר המבקרים, כרטיס) לא נשאר על המסך אחרי השלב
+    try { if (R._sheet) R._sheet.close(true); } catch { /* */ }
+    roomCmd(E, 'logbook_line', null); roomCmd(E, 'm11_end'); return;
+  }
   try { const K = roomsKit(E), mem = K && K.mem && K.mem('archive'); if (mem && mem.state && mem.state.find) mem.state.find.active = false; } catch { /* */ }
 }
 const roomLock = (E, on) => { const R = insideRoom(E); if (R) R.locked = on; };
