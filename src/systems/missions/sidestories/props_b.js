@@ -79,6 +79,7 @@ registerProp('old_book', (o = {}) => {
   return p;
 });
 // הספר הפתוח על שולחן קטן: אצל קלמן, ובכתיבה אצל סבא אהרן
+const UP = new THREE.Vector3(0, 1, 0), LEAN = new THREE.Vector3(-0.4, 0.78, 0.48).normalize(); // העט נוטה שמאלה — לא מסתיר את מה שכבר נכתב
 registerProp('book_table', (o = {}) => {
   const f = forge().box(0.86, 0.035, 0.52, 0, 0.76, 0, '#8a5f38').box(0.8, 0.07, 0.03, 0, 0.71, 0.2, '#6d4826').box(0.8, 0.07, 0.03, 0, 0.71, -0.2, '#6d4826');
   for (const x of [-0.37, 0.37]) for (const z of [-0.2, 0.2]) f.box(0.045, 0.74, 0.045, x, 0.37, z, '#6d4826');
@@ -88,7 +89,7 @@ registerProp('book_table', (o = {}) => {
   if (o.ink) { // העט: שוכב ליד הספר, ובזמן הכתיבה הולך עם השורה השמינית
     const pen = new THREE.Group(), m = forge().box(0.011, 0.15, 0.011, 0, 0.1, 0, '#20242c').box(0.012, 0.03, 0.012, 0, 0.17, 0, '#c8a24a').cyl(0.0055, 0.028, 0, 0.014, 0, '#c8a24a', { r2: 0.0055, seg: 6 }).mesh();
     pen.add(m); p.group.add(pen); const lay = () => { pen.position.set(0.37, 0.787, 0.1); pen.rotation.set(-Math.PI / 2, 0, 0); }; lay();
-    p.open = (k) => { b.open(k); const q = (k - 0.12) / 0.8; if (q <= 0 || q >= 1) { lay(); return; } pen.position.set(0.15 + (0.86 - 0.36 * q - 0.5) * 0.27, 0.823 + 0.004 * Math.abs(Math.sin(k * 60)), 0.076); pen.rotation.set(0.5, 0, -0.55); };
+    p.open = (k) => { b.open(k); const q = (k - 0.12) / 0.8; if (q <= 0 || q >= 1) { lay(); return; } pen.position.set(0.15 + (0.86 - 0.36 * q - 0.5) * 0.27, 0.823 + 0.004 * Math.abs(Math.sin(k * 60)), 0.076); pen.quaternion.setFromUnitVectors(UP, LEAN); };
   } p.focus = { x: 0.15, y: 0.82, z: 0 };
   const d0 = p.dispose; p.dispose = () => { b.dispose(); d0(); };
   return p;
