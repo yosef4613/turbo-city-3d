@@ -40,6 +40,9 @@ export const POI_STYLE = {
   racetrack: { icon: 'flag', tone: 'red' },
   hills_lookout: { icon: 'eye', tone: 'green' },
   island_harbor: { icon: 'anchor', tone: 'teal' },
+  // אי הדקל (r4-island)
+  palm_island: { icon: 'palm', tone: 'green', big: true }, palm_marina: { icon: 'anchor', tone: 'teal' }, palm_hotel: { icon: 'home', tone: 'sand' },
+  bay_light: { icon: 'lighthouse', tone: 'orange' }, red_bridge: { icon: null, tone: 'orange', label: true },
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
@@ -104,6 +107,7 @@ export function buildMap(world) {
   polyPath(M.sea, w.sea);
   polyPath(M.river, w.river);
   polyPath(M.island, w.island);
+  if (Array.isArray(w.palm)) { M.palm = new Path2D(); for (const p of w.palm) ringPath(M.palm, p); } // אי הדקל (r4-island) — איחוד, nonzero
 
   // הרובעים: נתיב, וגם נקודה לתווית (ממוצע הדגימות ששייכות לרובע, ואז הדגימה הקרובה לממוצע)
   const ds = world.districts || [];
@@ -284,6 +288,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   g.fill(M.island);
   const isl = M.districts.find((d) => d.style === 'island');
   if (isl && pal.d_island) { g.fillStyle = pal.d_island; g.fill(M.island); }
+  if (M.palm) { g.fillStyle = pal.shallow; g.strokeStyle = pal.shallow; g.lineWidth = Math.max(14, 3 * px); g.stroke(M.palm); g.fillStyle = pal.d_island || pal.island; g.fill(M.palm); }
   g.fillStyle = pal.river;
   g.fill(M.river);
   yield;

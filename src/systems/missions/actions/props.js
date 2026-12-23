@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { parcelMesh } from '../jobs/delivery.js';
 import { mat, box, cyl, sphere } from '../jobs/fx.js';
+import { KIT_PROPS } from './kit_props.js'; // חפצי ערכת הפעולות (דלת, מגירות, קופסת חשמל…)
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
@@ -489,12 +490,13 @@ B.ribbon = () => {
 
 // ---------- הכניסה ----------
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
+Object.assign(B, KIT_PROPS);
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
   p.kind = kind;
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו
   const glowMats = [];
   p.glow = (k) => {

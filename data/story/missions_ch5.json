@@ -4,6 +4,7 @@
  "missions": [
   {
    "id": "m21",
+   "police": false,
    "chapter": 5,
    "order": 1,
    "name": "אזהרת סערה",
@@ -91,6 +92,7 @@
   },
   {
    "id": "m22",
+   "police": false,
    "chapter": 5,
    "order": 2,
    "name": "הצלה בגשם",
@@ -193,6 +195,7 @@
   },
   {
    "id": "m23",
+   "police": false,
    "chapter": 5,
    "order": 3,
    "name": "האי מנותק",
@@ -272,6 +275,7 @@
   },
   {
    "id": "m24",
+   "police": false,
    "chapter": 5,
    "order": 4,
    "name": "החצי השני",
