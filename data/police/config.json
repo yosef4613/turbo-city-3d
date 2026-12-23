@@ -48,7 +48,7 @@
   "sightNight": 0.85,
   "fov": 150,
   "nearSense": 26,
-  "bust": { "speed": 2.2, "radius": 9, "time": 2.6, "footTime": 1.6, "release": 1.4, "teleport": true, "maxShare": 0.3, "reach": 30, "reachTime": 3, "trail": 0.32, "minAfter": 8 },
+  "bust": { "speed": 2.2, "radius": 9, "time": 2.6, "footTime": 1.6, "release": 1.4, "teleport": true, "maxShare": 0.3, "reach": 30, "reachTime": 3, "trail": 0.2, "minAfter": 8 },
   "drive": {
     "vmaxFactor": 0.92,
     "catchUp": 120,

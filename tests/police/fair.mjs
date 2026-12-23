@@ -315,7 +315,7 @@ try {
     const r = await page.evaluate(() => {
       const T = window.__TC3D, Pl = T.api('player'), C = T.api('city'), V = T.api('vehicles');
       Pl.teleport(1465, 1833.5, 1.83);
-      const still = new Map(); let worst = 0, at = null, off = 0, n = 0;
+      const still = new Map(); let worst = 0, at = null, off = 0, n = 0; const where = [];
       for (let i = 0; i < 1500; i++) {
         T.stepOnly(6);
         // הניידות יוצאות לסיור במרחק 260 מ' — מקרבים אותן פעם אחת לרחוב הסמוך, ומשם הן נוסעות לבד
@@ -324,13 +324,13 @@ try {
           if (!still.has(u.vid)) { still.set(u.vid, 0); V.teleport(u.vid, { x: 1400 + 8 * still.size, z: 1814 + 2 * still.size, heading: 1.87 }); continue; }
           n++;
           const road = C.onRoad(u.x, u.z);
-          if (!road) off++;
+          if (!road) { off++; const q = C.nearestRoad(u.x, u.z, 200); if (n % 60 === 0) where.push([u.role[0], Math.round(u.x), Math.round(u.z), q ? Math.round(q.dist) : -1, Math.round(u.sp)].join(' ')); }
           const t = !road && Math.abs(u.sp) < 1 ? still.get(u.vid) + 0.1 : 0;
           still.set(u.vid, t);
           if (t > worst) { worst = t; at = [u.x, u.z]; }
         }
       }
-      return { worst: +worst.toFixed(1), at, off: n ? +((100 * off) / n).toFixed(1) : 0, n };
+      return { worst: +worst.toFixed(1), at, off: n ? +((100 * off) / n).toFixed(1) : 0, n, where: where.slice(0, 24) };
     });
     ok('סיור בשוק: ניידת לא עומדת מחוץ לכביש יותר מ-6 שנ\'', r.n > 0 && r.worst <= 6, JSON.stringify(r));
     await page.close();

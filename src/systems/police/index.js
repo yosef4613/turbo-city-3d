@@ -41,6 +41,7 @@ export default function create() {
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
   let lastBustWarn = -99;
+  let needFirst = false;
   let chaseT = -99; // מתי עלה הכוכב הראשון — אין מעצר לפני bust.minAfter שנ' (יש זמן להבין ולהגיב)
   let groundT = 0, heliBackT = -99; // מתי ניידת ראתה את השחקן לאחרונה · עד מתי המסוק מתדלק
   let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
@@ -140,6 +141,7 @@ export default function create() {
         bust = 0;
         heliBackT = -99;
         chaseT = t;
+        needFirst = true;
       }
     } else {
       heat = Math.min(heat, C.levels.heat[level] + (level ? 4 : 0));
@@ -248,7 +250,7 @@ export default function create() {
   }
 
   // מקום לניידת חדשה: צומת 190–380 מ' מהשחקן, שהשחקן לא רואה, לא צמוד לניידת אחרת, ועדיף מאחוריו
-  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max } = {}) {
+  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false } = {}) {
     if (!net) return null;
     const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
     const cand = [];
@@ -260,6 +262,7 @@ export default function create() {
       for (const u of units.values()) if (Math.hypot(u.cur.x - n.x, u.cur.z - n.z) < C.spawn.gap) { close = true; break; }
       if (close) continue;
       const dot = (dx * fx + dz * fz) / d;
+      if (noFront && dot > 0.3) continue; // קרוב ולפנים: המצלמה (גבוהה ומאחור) עלולה לראות גם מה שקו הראייה של הרכב לא רואה
       const score = (ahead ? -dot : dot) * 100 + Math.abs(d - (min + max) / 2) * 0.3;
       cand.push({ n, d, score });
     }
@@ -283,6 +286,15 @@ export default function create() {
       return { x, z, heading: best, d: c.d };
     }
     return null;
+  }
+
+  // העברה של ניידת קיימת למקום אחר (רק כשהשחקן לא רואה לא את המקום הישן ולא את החדש)
+  function relocate(u, s) {
+    V().teleport(u.vid, { x: s.x, z: s.z, heading: s.heading });
+    u.pilot = newPilot();
+    u.best = Infinity; u.progT = t;
+    u.cur.x = u.prev.x = s.x; u.cur.z = u.prev.z = s.z; u.cur.h = u.prev.h = s.heading;
+    counts.relocated++;
   }
 
   function leave(u) {
@@ -328,13 +340,20 @@ export default function create() {
       const nInt = lv('interceptors');
       const ints = active.filter((u) => u.role === 'intercept').length;
       const role = level === 0 ? 'patrol' : ints < nInt && active.length >= 1 ? 'intercept' : 'chase';
-      // הניידת הראשונה (במשחק חופשי): הקרובה ביותר לאירוע — מעבר לפינה, עדיין בלי שרואים אותה מופיעה. אחרת מי שממשיך לנסוע
-      // לא פוגש אף ניידת והכוכב נעלם לבד. במשימה — כמו קודם (רחוק), כדי לא להכשיל משימות במעצר
-      const first = level > 0 && !active.length && !missionId;
-      const s = findSpawn(P, { ahead: role === 'intercept', min: level === 0 ? C.patrol.near : first ? C.spawn.firstMin : C.spawn.min, max: level === 0 ? C.patrol.far : first ? C.spawn.firstMax : C.spawn.max }) || (first ? findSpawn(P) : null);
+      const s = findSpawn(P, { ahead: role === 'intercept', min: level === 0 ? C.patrol.near : C.spawn.min, max: level === 0 ? C.patrol.far : C.spawn.max });
       if (s) {
         const u = spawnAt(s.x, s.z, s.heading, role);
         if (u && ctx.test) spawnLog.push({ t: r1(t), vid: u.vid, role, d: Math.round(s.d), seen: playerSees(P, s.x, s.z) });
+      }
+    }
+    // הניידת הראשונה (במשחק חופשי): אחת מגיעה מהר — מעבר לפינה, עדיין בלי שרואים אותה מופיעה. אחרת הסיור רחוק 260–480 מ',
+    // ומי שממשיך לנסוע לא פוגש אף ניידת והכוכב נעלם לבד. במשימה — כמו קודם (רחוק), כדי לא להכשיל משימות במעצר
+    if (needFirst && level > 0 && t >= graceUntil && active.length) {
+      needFirst = false;
+      if (!missionId && !active.some((u) => u.role !== 'leave' && dist(u, P) < C.spawn.firstMax)) {
+        const u = active.find((q) => q.role !== 'leave' && !playerSees(P, q.cur.x, q.cur.z));
+        const s = u && findSpawn(P, { min: C.spawn.firstMin, max: C.spawn.firstMax, noFront: true });
+        if (s) relocate(u, s);
       }
     }
     // מחסומים ב-4+
@@ -657,10 +676,7 @@ export default function create() {
       if (u.role === 'leave') { despawn(u); return; }
       const s = findSpawn(P, { ahead: u.role === 'intercept' });
       if (s && !playerSees(P, s.x, s.z)) {
-        V().teleport(u.vid, { x: s.x, z: s.z, heading: s.heading });
-        u.pilot = newPilot();
-        u.cur.x = u.prev.x = s.x; u.cur.z = u.prev.z = s.z; u.cur.h = u.prev.h = s.heading;
-        counts.relocated++;
+        relocate(u, s);
       }
     }
   }
@@ -1201,7 +1217,7 @@ export default function create() {
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
         }
-        // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-5 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח
+        // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-8 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח
         let trail = false;
         if (!near && P.mode === 'foot' && seen) for (const u of units.values()) if (u.role !== 'leave' && u.sees && dist(u, P) < C.bust.radius) { trail = true; break; }
         bust = near ? bust + dt : trail ? bust + dt * C.bust.trail : Math.max(0, bust - dt * 2);

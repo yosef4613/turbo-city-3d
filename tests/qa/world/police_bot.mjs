@@ -99,10 +99,10 @@ export function installBot() {
     key, up, begin, drive, meter, onScreen, cops,
     // n צעדים; כל 6 צעדים — החלטה; עוצרים כשהרמה 0 / מעצר
     run(sec, mode, vmax) {
-      const T0 = M.t;
+      const T0 = M.t; if (mode === 'boatheli' && M.t < 1) M.boost = 1;
       while (M.t - T0 < sec) {
         if (mode === 'drive') drive(vmax); else if (mode === 'foot') window.__BOT.foot(); else if (mode === 'boat') window.__BOT.boat(); else up();
-        T.stepOnly(6); meter(0.1);
+        T.stepOnly(6); meter(0.1); if (M.boost && M.boost < 4 && M.t > M.boost * 8) { M.boost++; PO.setWanted(3, 'test'); } // עבירות חוזרות עד שהמסוק מגיע
         const s = T.state().police;
         if (s.wanted === 0) { up(); return { end: s.releasing ? 'busted' : 'clear', t: +(M.t).toFixed(1) }; }
       }
