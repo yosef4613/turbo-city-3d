@@ -969,9 +969,9 @@ export function truckSigns(info, B, level) {
   const z0 = dm.hood + dm.ws + dm.roof + 0.1 - L / 2 + 0.08, z1 = L / 2 - 0.02;
   const side = (name, zc, y0, w, h, x) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * x, y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, at, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
   if (feat.has('cargoBox')) {
-    const top = dm.box || 3.2, bot = dm.gc + 0.62, h = Math.min((top - bot) * 0.8, (z1 - z0) * 0.46), w = h * 2, yc = (top + bot) / 2 - h / 2;
+    const { top, fb: bot } = truckPlan(info), h = Math.min((top - bot) * 0.8, (z1 - z0) * 0.46), w = h * 2, yc = (top + bot) / 2 - h / 2;
     side('turbo', (z0 + z1) / 2, yc, w, h, dm.W / 2 + 0.03);
-    patch(B.lights, (u, v) => [(u - 0.5) * dm.W * 0.84, yc + h * 0.1 + v * dm.W * 0.42, z1 + 0.05], 1, 1, 0.001, at, [0, 0, 1], (u, v) => decalUV('turboRear', u, v));
+    patch(B.lights, (u, v) => [(u - 0.5) * dm.W * 0.8, top - 0.16 - dm.W * 0.4 + v * dm.W * 0.4, z1 + 0.06], 1, 1, 0.001, at, [0, 0, 1], (u, v) => decalUV('turboRear', u, v));
   } else {
     // גרר: שלט על מגן הראש שמאחורי הקבינה, משני הצדדים של המשטח
     side('turbo', (z0 + z1) / 2, dm.gc + 0.45, 1.0, 0.5, dm.W / 2 + 0.012);
@@ -1147,6 +1147,7 @@ function cargoBody(p, info, B, glows, tailLight) {
     for (const z of [z0 + e / 2 - 0.007, z1 - e / 2 + 0.007]) D.cbox(sx * (W / 2 - e / 2 + 0.008), yc, z, e, h, e, 0.012, TK.alu);
     // תפרי הפנלים — עדינים, ושורת מסמרות בהירה
     for (let k = 1; k < 7; k++) { const z = lerp(z0, z1, k / 7); sideQuad(P, sx * (W / 2 + 0.002), z - 0.007, z + 0.007, fb + 0.1, top - e, TK.seam); }
+    if (info.livery === 'turbo') continue; // צי טורבו — שלט הלוגו (truckSigns) במקום הגרפיקה
     // גרפיקה: לוחיות אלכסוניות — גרפיט, צבע המשאית וכתום
     const x = sx * (W / 2 + 0.0035), zg = z0 + len * 0.16, yb = fb + 0.32, yt = fb + h * 0.7, sk = (yt - yb) * 0.55;
     sideQuad(P, x, zg + len * 0.12, zg + len * 0.5, yb, yt, TK.gfx, sk);
