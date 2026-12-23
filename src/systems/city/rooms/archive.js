@@ -195,7 +195,8 @@ const show = {
   topBox: (R, e) => sheet(R, { title: e.title, w: 720, h: 450, draw: (g, w, h) => Art.topBoxCard(g, w, h, { i: D.LADDER.boxes.findIndex((b) => b.id === e.id) }), keepLock: true }),
   coin: (R) => sheet(R, { title: 'המטבע', w: 420, h: 420, live: true, draw: (g, w, h, t) => { const k = Math.cos(t * 1.6); g.save(); g.translate(w / 2, 0); g.scale(Math.max(0.06, Math.abs(k)), 1); g.translate(-w / 2, 0); Art.coin(g, w, h, k < 0 ? { side: 'back' } : {}); g.restore(); } }),
   certificate: (R) => sheet(R, { title: 'תעודת המייסד', w: 1000, h: 720, draw: (g, w, h) => Art.certificate(g, w, h) }),
-  poster: (R, e) => sheet(R, { title: 'חם מהמכבש', w: 420, h: 600, draw: (g, w, h) => Art.poster(g, w, h, { i: e.index }) }),
+  // רק למי שנשאר ליד המכבש; מי שהלך — המודעה פשוט נתלית לייבוש
+  poster: (R, e) => { const a = pt(D.ANCHORS.press.x, D.ANCHORS.press.z); if (R.st.si !== 0 || Math.hypot(R.st.x - a.x, R.st.z - a.z) > 3) return null; return sheet(R, { title: 'חם מהמכבש', w: 420, h: 600, draw: (g, w, h) => Art.poster(g, w, h, { i: e.index }) }); },
   gesture: (R, e) => { if (e.who === 'clerk') { R.arch.gest = R.t(); (e.text || []).forEach((t, i) => R.after(0.8 + i * 2, () => R.toast(t, 'info', 2400))); const p = R.people.get('clerk'); if (p) R.after(1.8, () => { p.anim.point(true); R.after(3, () => p.anim.point(false)); }); } },
   sounds: { book_pull: 'uiClick', book_open: 'uiClick', book_place: 'uiClick', page: 'uiClick', drawer: 'uiClick', drawer_close: 'uiClick', drawer_locked: 'uiDeny', box_open: 'uiClick', dial_tick: 'uiClick', safe_hit: 'ding', safe_near: 'uiClick', safe_far: 'uiDeny', safe_door: 'ding', slide: 'uiClick', press: 'uiClick', light_on: 'uiClick', light_off: 'uiClick', ladder_grab: 'uiClick', ladder_bump: 'uiDeny' },
 };
