@@ -40,6 +40,7 @@ pg.on('pageerror', (e) => console.error('שגיאה:', e.message));
 pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error(m.text().slice(0, 400)); });
 await pg.goto(url);
 await pg.waitForFunction('window.__READY', null, { timeout: 60000 });
+if (process.argv.includes('--time')) console.log('הכנה', await pg.evaluate(() => window.__prep || null), 'בחלקים', JSON.stringify(await pg.evaluate(async () => [await __G.steps('yoni'), await __G.steps('zeev'), await __G.steps('mayor')])));
 if (process.argv.includes('--time')) for (const w of ['yosef', 'yoni', 'zeev', 'nahum']) console.log('בנייה', w, JSON.stringify(await pg.evaluate((x) => __G.buildTime(x), w)));
 if (arg('parts')) for (const w of arg('parts').split(',')) console.log(w, JSON.stringify(await pg.evaluate((x) => __G.parts(x), w)));
 const jobs = spec ? Object.entries(JSON.parse(fs.readFileSync(spec, 'utf8'))) : want.filter((k) => SHEETS[k]).map((k) => [k, SHEETS[k]]);

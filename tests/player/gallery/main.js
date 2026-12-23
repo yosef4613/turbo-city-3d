@@ -2,7 +2,7 @@
 // (ACES, שמש + כיפת שמיים + סביבה), בלי לטעון את העיר. הקוד של הדמויות מגיע מ-@src (אפשר להפנות לעץ אחר — "לפני").
 // __G.sheet({cols, w, h, light, cells:[{who, view, pose, lod, t}]}) → מצייר גיליון; מוחזר מידע על משולשים.
 import * as THREE from 'three';
-import { buildCharacter } from '@src/systems/player/character.js';
+import * as CH from '@src/systems/player/character.js';
 import * as AN from '@src/systems/player/animator.js';
 import { actionPose } from '@src/systems/player/action_pose.js';
 import { buildNpc, setNpcFill } from '@src/systems/player/npc/build.js';
@@ -11,6 +11,8 @@ import * as PED from '@src/systems/peds/mesh.js';
 import * as SIM from '@src/systems/peds/sim.js';
 import LOOKS from '@src/../data/story/npc_looks.json';
 
+const { buildCharacter } = CH;
+if (CH.prepHumans) { const t0 = performance.now(); await CH.prepHumans(); window.__prep = [performance.now() - t0]; await CH.clothReady(); window.__prep.push(performance.now() - t0); }
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -106,7 +108,10 @@ function makePeds(c) {
   return { g, tris: mesh.geometry.index.count / 3, dispose: () => { mesh.geometry.dispose(); M.material.dispose(); } };
 }
 
+// הצעד הארוך ביותר בבנייה בחלקים (מ"ש)
+async function steps(who) { const B = await import('@src/systems/player/npc/build.js'); if (!B.buildNpcSteps) return null; const g = B.buildNpcSteps({ ...LOOKS.characters[who], id: 's' + who, skin: '#c0906' + (who.length % 10) }); const ts = []; let r; do { const t = performance.now(); r = g.next(); ts.push(performance.now() - t); } while (!r.done); r.value.dispose(); return { n: ts.length, sum: Math.round(ts.reduce((a, b) => a + b, 0)), max: Math.round(Math.max(...ts) * 10) / 10 }; }
 window.__G = {
+  steps,
   chars: Object.keys(LOOKS.characters),
   views: Object.keys(VIEWS),
   sheet({ cols = 4, w = 360, h = 360, cells, light = 'day' }) {

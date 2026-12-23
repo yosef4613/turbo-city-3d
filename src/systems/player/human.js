@@ -8,17 +8,18 @@ import {
   MAT_CLOTH, MAT_SKIN, MAT_GLOSS, SEL, Builder, loft, blob, grid, tube, mirror, chainW, flip, smooth, gauss, clamp01, lin, mix, mixc, mulc,
   fixWindingFn, fixFacing, fixWindingRadial, computeNormals,
 } from './npc/mesh.js';
-import { clothUv } from './cloth_tex.js';
-import { buildHead, headTexture, releaseHeadTexture, HEAD_O } from './head.js';
+import { clothUv } from './cloth_data.js';
+import { HEAD_GRIDS, FACE_S } from './human_prep.js';
+import { buildHead, headTextureSteps, releaseHeadTexture, HEAD_O } from './head.js';
 import { takeMaterial, giveMaterial } from './human_mat.js';
 import { addAccessories } from './npc/acc.js';
 
 const TAU = Math.PI * 2;
 // רמות הפירוט: 0 — קרוב (עד ~14 מ'), 1 — רחוק, 'y' — יוסף (הראש צפוף יותר)
 export const QUALITY = {
-  y: { torso: 26, arm: 12, leg: 12, head: [46, 36], eye: true, hand: 2, detail: true, S: 256, shoe: 8, neck: 12 },
-  0: { torso: 20, arm: 10, leg: 10, head: [36, 28], eye: true, hand: 1, detail: true, S: 256, shoe: 6, neck: 10 },
-  1: { torso: 14, arm: 7, leg: 7, head: [20, 15], eye: false, hand: 0, detail: false, S: 256, shoe: 6, neck: 8 },
+  y: { torso: 26, arm: 12, leg: 12, head: HEAD_GRIDS.y, eye: true, hand: 2, detail: true, S: FACE_S, shoe: 8, neck: 12 },
+  0: { torso: 20, arm: 10, leg: 10, head: HEAD_GRIDS[0], eye: true, hand: 1, detail: true, S: FACE_S, shoe: 6, neck: 10 },
+  1: { torso: 14, arm: 7, leg: 7, head: HEAD_GRIDS[1], eye: false, hand: 0, detail: false, S: FACE_S, shoe: 6, neck: 8 },
 };
 const JACKETS = new Set(['suit', 'captain_jacket', 'sport_jacket']);
 
@@ -40,10 +41,17 @@ export function normLook(look = {}) {
 }
 
 // ---------- הדמות: שלד + רשתות ----------
-export function buildHuman(lookIn = {}, { lods = [0, 1], name = 'npc-' + (lookIn.id || 'char') } = {}) {
+export function buildHuman(look, opts) {
+  const g = buildHumanSteps(look, opts);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+// אותה בנייה בחלקים קטנים (yield כל ~1–4 מ"ש): לקהל שנבנה ברקע. הערך המוחזר — הדמות.
+// for (const g = buildHumanSteps(look); !(r = g.next()).done;) … ; דמות שננטשה באמצע לא משאירה כלום על הכרטיס
+export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], name = 'npc-' + (lookIn.id || 'char') } = {}) {
   const L = normLook(lookIn);
   const F = faceOf(L);
-  const geos = lods.map((lod) => buildGeometry(L, F, QUALITY[lod]));
+  const geos = [];
+  for (const lod of lods) { geos.push(yield* buildGeometry(L, F, QUALITY[lod])); yield; }
   const bones = {};
   for (const n of ALL_BONES) { const b = new THREE.Bone(); b.name = n; bones[n] = b; }
   for (const n of BONES) {
@@ -65,7 +73,7 @@ export function buildHuman(lookIn = {}, { lods = [0, 1], name = 'npc-' + (lookIn
   bones.root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(ALL_BONES.map((n) => bones[n]));
   const S = QUALITY[lods[0]].S;
-  const face = headTexture(F, S);
+  const face = yield* headTextureSteps(F, S);
   const material = takeMaterial(face);
   const root = new THREE.Group();
   root.name = name;
@@ -232,7 +240,7 @@ const PELVIS = [
   [0.885, 0.160, 0.080, 0.106, 0.006, 2.4, 2.4], [0.855, 0.120, 0.062, 0.082, 0.006, 2.3, 2.3], [0.832, 0.085, 0.05, 0.062, 0.006, 2, 2],
 ];
 
-function buildGeometry(L, F, q) {
+function* buildGeometry(L, F, q) {
   const O = L.outfit, top = O.top, acc = L.accessories;
   const { width, belly, shoulders } = L.build;
   const age = F.age, kid = L.child;
@@ -304,7 +312,7 @@ function buildGeometry(L, F, q) {
     }
     bld.add({ ...g, mat: MAT_CLOTH, w: bodyW, color: (x, y, z) => mulc(top === 'sport_jacket' && y > 1.47 ? C.main : topC, aoBody(x, y, z)) });
   }
-  mark('גו');
+  mark('גו'); yield;
   // ===== אגן =====
   {
     const seg = D ? q.torso - 4 : q.torso;
@@ -313,7 +321,7 @@ function buildGeometry(L, F, q) {
     bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.9, color: (x, y, z) => mulc(pc, (1 - 0.3 * smooth(0.9, 0.84, y)) * (1 - 0.12 * gauss(x, 0.01) * smooth(1.0, 0.9, y))),
       w: (x, y) => { const lw = 0.55 * smooth(0.95, 0.86, y); const r = smooth(-0.05, 0.05, x); return [[B.hips, 1 - lw], [B.thighL, lw * (1 - r)], [B.thighR, lw * r]]; } });
   }
-  mark('אגן');
+  mark('אגן'); yield;
   // ===== חגורה =====
   if (!coverall && !vest && !sweater && top !== 'sport_jacket') {
     const seg = D ? q.torso : 10, H = [1.012, 1.013, 1.045, 1.046], off = [0.001, 0.0048, 0.0048, 0.001];
@@ -361,7 +369,7 @@ function buildGeometry(L, F, q) {
     if (vest || sweater || wearsJacket) for (const y of [1.44, 1.36, 1.28]) { const z = frontZ(0, y, 0) - 0.0016; const b = blob({ c: [0, y, z], r: [0.0048, 0.0048, 0.0014], seg: [6, 2] }); if (!acc.has('tie')) bld.add({ ...b, mat: MAT_GLOSS, rough: 0.35, color: mulc(C.shirt, 0.84), w: () => tw(y) }); }
   }
 
-  mark('חגורה ופרטים');
+  mark('חגורה ופרטים'); yield;
   // ===== בגד עליון: ז'קט / אפודה / סוודר — מעטפת אמיתית עם פתח, עובי ודש =====
   if (shell) {
     const P = {
@@ -455,7 +463,7 @@ function buildGeometry(L, F, q) {
       }
     }
   }
-  mark('מעטפת');
+  mark('מעטפת'); yield;
   if (coverall && D) {
     const pth = []; for (let y = 0.95; y <= 1.47; y += 0.04) pth.push([0, y]);
     strip(pth, 0.004, { lift: 0.0022, color: lin('#8d9196'), mat: MAT_GLOSS });
@@ -479,7 +487,7 @@ function buildGeometry(L, F, q) {
     bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.5, w: (x, y) => tw(y), color: (x, y) => mulc(C.trim, 0.9 + 0.18 * (Math.sin((x + y) * 420) > 0.4 ? 1 : 0)) });
   }
 
-  mark('פרטים2');
+  mark('פרטים2'); yield;
   // ===== צווארון: פס עומד + עלה מתקפל עם חודים =====
   {
     const seg = D ? (q.hand === 2 ? 20 : 16) : 10, col = coverall || uniform || top === 'sport_jacket' ? C.main : top === 'colorful_shirt' ? C.trim : C.shirt;
@@ -511,7 +519,7 @@ function buildGeometry(L, F, q) {
     }
   }
 
-  mark('צווארון');
+  mark('צווארון'); yield;
   // ===== צוואר =====
   {
     const nk = (1 + (width - 1) * 0.55 + belly * 0.04) * (1 - 0.16 * kid);
@@ -522,11 +530,11 @@ function buildGeometry(L, F, q) {
     bld.add({ ...part, mat: MAT_SKIN, w: (x, y) => nw(y), color: (x, y, z) => { const a = (0.62 + 0.38 * smooth(1.6, 1.54, y)) * (0.7 + 0.3 * smooth(1.5, 1.535, y)); const f = z < 0.01 ? a : 0.55 + 0.45 * a; return [nc[0] * f, nc[1] * f * (0.9 + 0.1 * f), nc[2] * f * (0.88 + 0.12 * f)]; } });
   }
 
-  mark('צוואר');
+  mark('צוואר'); yield;
   // ===== ראש =====
-  const head = buildHead(bld, F, q);
+  const head = yield* buildHead(bld, F, q);
 
-  mark('ראש');
+  mark('ראש'); yield;
   // ===== שרוולים: יוצאים מתוך הכתף ומתכופפים מטה =====
   const sleeveC = wearsJacket ? C.main : coverall || uniform ? C.main : top === 'colorful_shirt' ? C.main : C.shirt;
   const rolled = coverall || O.sleeves === 'rolled';
@@ -584,10 +592,10 @@ function buildGeometry(L, F, q) {
       bld.add({ ...ag, mat: MAT_SKIN, color: (x, y) => mulc(C.skin, rolled ? 0.72 + 0.26 * smooth(1.1, 1.06, y) : 0.78), w: (x, y) => { const t = smooth(0.93, 0.89, y); return [[fa, 1 - t], [hd, t]]; } }); }
     }
   }
-  mark('שרוולים');
+  mark('שרוולים'); yield;
   buildHands(bld, C, L, q);
 
-  mark('ידיים');
+  mark('ידיים'); yield;
   // ===== מכנסיים =====
   {
     const lk = 1 + (width - 1) * 0.6, sg = q.leg, X = DIM.legX;
@@ -618,7 +626,7 @@ function buildGeometry(L, F, q) {
     }
   }
 
-  mark('מכנסיים');
+  mark('מכנסיים'); yield;
   // ===== נעליים: סוליה עם שפה, גפה, שרוכים =====
   {
     const sneaker = C.shoe[0] > 0.45 || O.sneakers;
@@ -654,11 +662,11 @@ function buildGeometry(L, F, q) {
     }
   }
 
-  mark('נעליים');
+  mark('נעליים'); yield;
   // ===== אביזרים =====
   addAccessories({ bld, B, C, L, F, q, acc, head, torsoFront, torsoBack, frontZ, ringAt, bodyAt, tw, strip, patch, age, shell });
 
-  mark('אביזרים');
+  mark('אביזרים'); yield;
   if (kid) scaleHead(bld, head, 1 + 0.24 * kid);
   const pivots = head.pivots;
   const geometry = bld.build();

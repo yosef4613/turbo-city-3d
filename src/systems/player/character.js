@@ -2,6 +2,10 @@
 // הפנים: head.js · הבד: cloth_tex.js · החומר: human_mat.js. התנועה — animator.js.
 // חולצה לבנה מכופתרת, מכנסיים כהים, כיפה, ציצית, זקן קצר ופאות; רשת אחת וחומר אחד = קריאת ציור אחת.
 import { buildHuman } from './human.js';
+import { prepHumans } from './human_prep.js';
+
+prepHumans(); // מתחיל מיד בטעינת המודול (Worker)
+export { prepHumans, clothReady } from './human_prep.js';
 
 export { DIM, LEN, BONES, PARENT, JOINT } from './rig.js';
 
