@@ -217,7 +217,17 @@ async function waitChange(maxTicks = 60 * 120) {
   return n;
 }
 
+// משימות הבית והמוסך שברצף (h1 אחרי m05…) — לא שלנו: נסגרות כאן, כדי שהמשימה הבאה של הפרק תיפתח. נרשם בהערות
+async function skipHome(id) {
+  for (let k = 0; k < 40; k++) {
+    const r = await ev((id) => { const T = window.__TC3D, M = T.api('missions'), a = M.active(); if (a && a.id === id) return 'here'; if (M.available().some((q) => q.id === id)) return 'open'; const h = (a && /^[hg]\d/.test(a.id) && a.id) || (!a && (M.available().find((q) => /^[hg]\d$/.test(q.id)) || {}).id); if (!h) return null; if (!a) M.start(h, { force: true }); T.step(20); if (M.active() && M.active().id === h) M.complete(); T.step(60); return h; }, id);
+    if (r === 'here' || r === 'open') return;
+    if (r) notes.push(`${id}: ${r} נסגרה בלי לשחק`); else await step(60);
+  }
+}
+
 async function playMission(id) {
+  if (FLOW) await skipHome(id);
   let s = await st();
   const running = s.a && s.a.id === id; // כבר התחילה לבד (משחק חדש / שרשור)
   // מחכים שתהיה זמינה (delay)
