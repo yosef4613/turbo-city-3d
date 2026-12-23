@@ -165,14 +165,14 @@ export function withClocktower(lm, { env, ctx }) {
   const board = env.signBoard, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const wdir = ([a, b]) => [T.ax * a - T.az * b, T.az * a + T.ax * b];
   try {
-    const cell = board.cell(512, 512, (x, w) => drawDial(x, w), 512);
+    const cell = board.cell(512, 512, (x, w) => drawDial(x, w), 400);
     for (const d of dirs) { const [nx, nz] = wdir(d), p = towerW(d[0] * (T.H + 0.1), d[1] * (T.H + 0.1)); board.add(cell, new THREE.CircleGeometry(T.dialR, 40), p[0], Y + T.dial, p[1], Math.atan2(nx, nz), [0.06, 0.95]); }
     const pl = board.cell(512, 300, (x, w, h) => {
       x.fillStyle = '#23364a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9a93a'; x.lineWidth = 8; x.strokeRect(10, 10, w - 20, h - 20);
       x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#ffe6a6'; x.font = `900 62px ${FONT}`; x.fillText(T.name, w / 2, 78);
       x.fillStyle = '#eef3f6'; x.font = `600 34px ${FONT}`; x.fillText('מנגנון גלגלי שיניים, עובד בלי הפסקה', w / 2, 156); x.fillText('130 מדרגות אל חדר המנגנון והמרפסת', w / 2, 214);
-    }, 384);
+    }, 320);
     const [nx, nz] = wdir([1, 0]), p = towerW(T.H + 0.46, -2.9);
     board.add(pl, new THREE.PlaneGeometry(1.7, 1.0), p[0], Y + 1.75, p[1], Math.atan2(nx, nz), [0.05, 0.7]);
   } catch (e) { warn('השלטים — ' + (e && e.message)); }
@@ -226,7 +226,10 @@ export function withClocktower(lm, { env, ctx }) {
   // ---------------- צלצול ----------------
   const S = { chimeT: -99, chimes: 0, lastHour: Math.floor(ctx.clock.tod), pos: {} };
   const playAt = (id, vol) => { try { return ctx.api('audio').play(id, { x: T.x, z: T.z, y: Y + 34, volume: vol }); } catch { return null; } };
+  const QUIET = ['m29', 'm30']; // הטקס בכיכר והמרוץ של הסיום: בלי צלצול באמצע הדיבור והמקהלה (תיאום עם מכונה 67)
   function chime() {
+    let a = null; try { a = ctx.api('missions').active(); } catch { /* */ }
+    if (a && QUIET.includes(a.id)) return;
     S.chimeT = ctx.clock.t;
     const p = playerPos(); if (!p || Math.hypot(p.x - T.x, p.z - T.z) > HEAR) return;
     S.chimes++; playAt('towerChime', 0.5);

@@ -33,6 +33,7 @@ export default async function run({ ok, ONLY, SHOTS, ROOT, arg }) {
         o.hands = [3, 9.5, 13.25, 23.75].map((h) => { T.setTime(h); T.step(1); const g = ct.angles(), tod = T.state().tod; return { m: Math.abs(g.m - (tod % 1) * Math.PI * 2), h: Math.abs(g.h - ((tod % 12) / 12) * Math.PI * 2) }; });
         // הצלצול בשעה עגולה
         T.setTime(11.99); const c0 = ct.info().chimes; T.step(90); o.chime = ct.info().chimes - c0;
+        { const M = T.api('missions'), was = M.active; M.active = () => ({ id: 'm29', index: 0 }); const c1 = ct.info().chimes; T.setTime(19.99); T.step(90); o.quiet = ct.info().chimes - c1; M.active = was; }
         // הליכה אמיתית פנימה, עם המקש
         const go = (h, n) => { const p = P.position(); P.teleport(p.x, p.z, h, p.y); T.input.hold('up'); T.step(n); T.input.clear(); T.step(5); return P.position(); };
         o.inside = go(i0.door.heading, 130); o.floor = i0.floor;
@@ -47,7 +48,7 @@ export default async function run({ ok, ONLY, SHOTS, ROOT, arg }) {
       ok('דפדפן · מגדל: נבנה בלי שגיאה, החוזה שלם', a.has && a.lm.includes('clocktower') && !a.lm.includes('!clocktower') && !Object.keys(a.contract).length);
       ok('דפדפן · מגדל: הפנים לא נטענים מרחוק, נטענים ליד הדלת, ומשתחררים כשמתרחקים', a.far === 'none' && a.near === 'ready' && a.left === 'none', `${a.far} → ${a.near} (${a.tris} משולשים) → ${a.left}`);
       ok('דפדפן · מגדל: המחוגים מראים את שעת המשחק', a.hands && a.hands.every((h) => h.m < 0.02 && h.h < 0.02), JSON.stringify(a.hands));
-      ok('דפדפן · מגדל: צלצול אחד בשעה עגולה', a.chime === 1, String(a.chime));
+      ok('דפדפן · מגדל: צלצול אחד בשעה עגולה, ושקט בזמן הטקס (m29)', a.chime === 1 && a.quiet === 0, `${a.chime} / ${a.quiet}`);
       ok('דפדפן · מגדל: נכנסים בהליכה', a.inside && Math.abs(a.inside.y - a.floor) < 0.1, JSON.stringify(a.inside));
       ok('דפדפן · מגדל: הגלגלים מסתובבים ביחס הנכון, זה נגד זה', a.gear && Math.abs(a.gear.y) < 0.1 && a.gear.d2 > 0.05 && Math.abs(a.gear.d1 + a.gear.d2 * (0.25 / 0.95)) < 1e-6 && Math.abs(a.gear.d3 + a.gear.d2 * 2) < 1e-6 && a.gear.esc > 0, JSON.stringify(a.gear));
       ok('דפדפן · מגדל: המצלמה נשארת בתוך החדר', a.cam < 3.4, a.cam && a.cam.toFixed(2));
