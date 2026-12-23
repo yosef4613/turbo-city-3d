@@ -32,7 +32,7 @@ try {
     ok('45 נכסים (בלי החברות)', r.filter((q) => q.group !== 'company').length === 45, String(r.filter((q) => q.group !== 'company').length));
   }
   if (PART === 'deal') {
-    await page.evaluate(() => { window.__H.E().add(500000, 'test'); try { window.__H.E().unlock('all'); } catch { /* */ } });
+    await page.evaluate(() => { window.__H.E().add(500000, 'test'); window.__TC3D.emit('story:chapter', { chapter: 6 }); });
     for (const id of ['apt_w12a', 'off_sq6'].filter((q) => !ONLY || ONLY.test(q))) {
       const r = await page.evaluate(async (id) => {
         const T = window.__TC3D, { R, E, till, nap } = window.__H, p = R().bizProps().find((q) => q.econ === id), o = {};
