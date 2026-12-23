@@ -14,9 +14,10 @@ export const DRIVE_MODES = ['chase', 'far', 'near', 'hood'];
 // סבב 4 (משוב הבעלים: "המצלמה נמוכה מדי. אני לא רואה אם יש בכלל רכב לפניי"): chase גבוהה יותר — ‎1.9 + 0.85·H מעל
 // הקרקע (≈ 3.1 מ' ברכב רגיל, ≈ 4.5 מ' באוטובוס), ומסתכלת מעל הגג (H + 0.4), ‏4 מ' קדימה ועד 12 מ' במהירות: הרכב בשליש
 // התחתון, ורואים מעליו את הכביש ואת הרכב שלפנינו. far — גבוה ורחוק יותר; near — נשארת נמוכה (up: 0 — המבט הישן)
+// 23.12 (הבעלים: "קצת להגביה ואולי גם קצת להרחיק… שיהיה יותר ראייה מרחבית"): chase ‏3.1 → 3.8 מ' גובה, ‏7.1 → 8.4 מ' מאחור; far באותו יחס
 const MODE = {
-  chase: { dist: 1.0, height: 1.0, fov: 62, look: 1.0, up: 1 },
-  far: { dist: 1.38, height: 1.3, fov: 60, look: 1.0, up: 1 },
+  chase: { dist: 1.18, height: 1.22, fov: 62, look: 1.0, up: 1 },
+  far: { dist: 1.62, height: 1.56, fov: 60, look: 1.0, up: 1 },
   near: { dist: 0.72, height: 0.82, fov: 66, look: 0.95, up: 0 },
 };
 
@@ -29,7 +30,7 @@ export function createCameraRig() {
   const blend = { on: false, t: 0, dur: 0.6, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60, anchor: new THREE.Vector3() };
   // מצב הרדיפה
   const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0, cpitch: 0 };
-  const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5 };
+  const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5, open: 1, roof: false, roofT: 0, sh: 0.32, wall: false };
   const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
   let shake = 0, shakeT = 0;
   const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -89,13 +90,23 @@ export function createCameraRig() {
       anchor.set(f.x, f.y, f.z);
       ft.yaw = ft.yaw === null ? f.camYaw : angDamp(ft.yaw, f.camYaw, 14, dt);
       ft.pitch = damp(ft.pitch, f.camPitch, 14, dt);
-      const wantDist = 3.35 + 0.75 * f.run;
+      // בחוץ המצלמה גבוהה ורחוקה יותר (‎2.6 מ' מעל הקרקע, ‎4.4 מ' מאחור); מתחת לגג — קרובה, כדי שתישאר בתוך החדר
+      if ((ft.roofT -= dt) <= 0) {
+        ft.roofT = 0.2;
+        const hit = info.env.raycast ? info.env.raycast(pivotV.set(f.x, f.y + 1.5, f.z), up, 9) : null;
+        ft.roof = !!(hit && hit.point);
+        // הולכים צמוד לקיר מימין — עוברים לכתף השמאלית, כדי שחלון הראווה לא יכסה חצי מסך
+        const side = info.env.raycast ? info.env.raycast(pivotV.set(f.x, f.y + 1.5, f.z), tmpV.set(Math.cos(f.camYaw), 0, Math.sin(f.camYaw)), 1.5) : null;
+        ft.wall = !!(side && side.point);
+      }
+      ft.open = damp(ft.open, ft.roof ? 0 : 1, 3, dt);
+      const wantDist = 3.35 + 0.75 * f.run + (1.05 + 0.1 * f.run) * ft.open;
       ft.dist = damp(ft.dist, wantDist, 3, dt);
-      const cp = Math.cos(ft.pitch), sp = Math.sin(ft.pitch);
+      const tilt = ft.pitch - 0.03 * ft.open, cp = Math.cos(tilt), sp = Math.sin(tilt);
       fwd.set(Math.sin(ft.yaw) * cp, sp, -Math.cos(ft.yaw) * cp);
       // כתף: מעט ימינה מהמרכז
-      const sh = 0.32;
-      const pivot = pivotV.set(f.x + Math.cos(ft.yaw) * sh, f.y + 1.5 - 0.06 * f.run, f.z + Math.sin(ft.yaw) * sh);
+      const sh = ft.sh = damp(ft.sh, ft.wall ? -0.4 : 0.32, 3, dt);
+      const pivot = pivotV.set(f.x + Math.cos(ft.yaw) * sh, f.y + 1.5 + 0.22 * ft.open - 0.06 * f.run, f.z + Math.sin(ft.yaw) * sh);
       dPos.copy(pivot).addScaledVector(fwd, -ft.dist);
       const allow = clearance(info.env, pivot, dPos);
       ft.coll = allow < ft.coll ? allow : damp(ft.coll, allow, 4, dt);
@@ -227,7 +238,7 @@ export function createCameraRig() {
   return {
     update,
     kick(amount) { shake = Math.min(1.2, shake + amount); },
-    reset() { inited = false; ch.lastYaw = null; blend.on = false; ft.yaw = null; ch.coll = 99; ft.coll = 99; },
+    reset() { inited = false; ch.lastYaw = null; blend.on = false; ft.yaw = null; ch.coll = 99; ft.coll = 99; ft.roofT = 0; },
     mode: () => mode,
     settle() { blend.t = blend.dur; }, // לצילומי בדיקה: המעבר נגמר מיד
     // לבדיקות: הזווית הנוכחית של מצלמת הרדיפה ביחס לרכב

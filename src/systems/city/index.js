@@ -5,7 +5,7 @@
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
-import { PADS, padLift } from '../../shared/pads.js';
+import { PADS, padLift, slabLift } from '../../shared/pads.js';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -22,10 +22,11 @@ import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
-import { createOccluder } from './occl.js';
 import { createRockslide } from './rockslide.js';
 import { sliced, breathe } from '../../shared/slice.js';
 import { textureSteps } from '../../core/interior_loader.js';
+import { createOcclusion, cellSet } from './occlusion.js';
+import { createStaticCull } from './static_cull.js';
 
 const TILE = 500;
 const LAYERS = ['walls', 'bld', 'bldFar', 'ground', 'marks', 'base']; // שכבות הגאומטריה של אריח בזמן הבנייה
@@ -146,6 +147,8 @@ export default function create() {
   // תמיד עובר על אותו משטח (three הופך את הסימן בעומק הפוך). ‎?cityprez=0 / api.setPrepass(false) — בלי (להשוואה)
   // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
   const prez = []; // [רשת הקירות, רשת העומק, האריח]
+  // r4-low (occlusion.js): אריחים שמוסתרים לגמרי מאחורי הבניינים הקרובים — לא מצוירים (כל הרמות). ‏?occl=0 — כבוי
+  let occ = null, occOn = true, statics = null;
   // ‏?gpuprobe אמיתי (Intel UHD, ‏low): ברחוב המעבר עולה 0.5–1.3 מ"ש ולא חוסך (השיידר של החזית זול שם); חוסך 2–3 מ"ש
   // רק במבט מגובה על הרבה בניינים (התצפית בגבעות). לכן ב-low — 'auto': רק כשהמצלמה גבוהה מהקרקע (>18 מ', יורד ב-<12);
   // ב-medium/high — תמיד (שם החזית יקרה יותר). setPrepass(true|false|'auto') — בכוח / כבוי / לפי הגובה
@@ -218,8 +221,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
-      if (occl && c.oc) { occl.remove(c.oc); c.oc = null; }
-      c.detail = null; c.pg = null; c.pj = 0; c.pb = null;
+      c.detail = null; c.dc = null; c.pg = null; c.pj = 0; c.pb = null;
     }
     dsize = sz;
   }
@@ -485,7 +487,7 @@ export default function create() {
       const h = ctx.api('world').heightAt(x, z) || 0;
       if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
       if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
-      const up = (areaLift ||= surfaceLift(world))(x, z);
+      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
     onRoad(x, z) {
@@ -656,7 +658,7 @@ export default function create() {
     },
     cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
     // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
-    setOccl(on) { if (occl) occl.enable(on); }, // ‏?gpuprobe
+    setOccl(on) { occOn = !!on; }, // ‏?gpuprobe
     setPrepass(on) { prezMode = on === 'auto' ? 'auto' : on ? 'on' : 'off'; prezOn = prezMode !== 'off'; syncPrez(); return prezMode; },
     prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
     // מפולת הסלעים בדרך לראש הגבעה (פרק 3): { on, rocks, tris, ramp: {x, z, endX, endZ, rise} } או null
@@ -717,6 +719,9 @@ export default function create() {
     } catch { packer = null; }
   }
   async function packTiles() {
+    if (ctx.params && ctx.params.get && ctx.params.get('occl') === '0') occOn = false;
+    occ = createOcclusion({ H }); // עד finish — לא פעיל (הכול נראה)
+    Object.defineProperty(root.userData, 'occl', { value: { get stats() { return { ...occ.stats(), ...(statics ? statics.stats() : {}) }; }, get active() { return occOn && occ.active; }, seen: occ.seen, tiles: tileList, set(on) { occOn = !!on; } }, enumerable: false }); // לבדיקות (low_check, audit)
     const layerTris = (layer, g) => { if (g && g.count) stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3); };
     const cnt = (...l) => l.reduce((n, g) => n + (g ? g.count : 0), 0);
     const byPair = new Map();
@@ -752,7 +757,7 @@ export default function create() {
     const outs = new Array(jobs.length);
     const shCells = new Map();
     let tris = 0;
-    const place = async (k, out) => { tris += placePair(jobs[k][0], out, shCells); jobs[k][1] = null; await breathe(); };
+    const place = async (k, out) => { tris += placePair(jobs[k][0], out, shCells); jobs[k][1] = null; await breathe(); for (const w of out.occ) { occ.addWalls(w); await breathe(); } };
     if (packer && packReady) {
       const waits = jobs.map((_, k) => new Promise((r) => { outs[k] = r; }));
       packer.onmessage = (e) => {
@@ -769,6 +774,7 @@ export default function create() {
       for (let k = 0; k < jobs.length; k++) await place(k, await waits[k]);
     } else for (let k = 0; k < jobs.length; k++) await place(k, packPair(jobs[k][1]));
     if (packer) { packer.terminate(); packer = null; }
+    occ.finish();
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
       // תא שנחצה בין שני אריחים — החלקים מאוחדים למערך אחד
@@ -789,11 +795,12 @@ export default function create() {
     const attrs = (a) => (a ? {
       position: new THREE.BufferAttribute(a.p, 3), normal: new THREE.BufferAttribute(a.nor, 3, true),
       color: new THREE.BufferAttribute(a.col, 3, a.col instanceof Uint16Array), aFac: new THREE.BufferAttribute(a.f, 2), aPar: new THREE.BufferAttribute(a.q, 4),
+      index: new THREE.BufferAttribute(a.i, 1), // משותף לכל הרשתות של הזוג, כמו שאר המאפיינים
     } : null);
     const wAttr = attrs(out.w), gAttr = attrs(out.g);
     const share = (src, start, count, box) => {
       const g = new THREE.BufferGeometry();
-      for (const k in src) g.setAttribute(k, src[k]);
+      for (const k in src) if (k === 'index') g.setIndex(src.index); else g.setAttribute(k, src[k]);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
       g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
       g.setDrawRange(start, count);
@@ -823,7 +830,7 @@ export default function create() {
       if (s.wBox) {
         tris += s.wr[1] / 3;
         const m = mesh('walls', t.key, share(wAttr, s.wr[0], s.wr[1], s.wBox));
-        t.wBox = m.geometry.boundingBox;
+        t.wBox = m.geometry.boundingBox; t.wc = cellSet(s.wc);
         m.userData.lodRange = t.wr;
         t.meshes.push(m);
         t.wm = m;
@@ -833,7 +840,7 @@ export default function create() {
       if (s.gBox) {
         tris += s.gr[1] / 3;
         const m = mesh('ground', t.key, share(gAttr, s.gr[0], s.gr[1], s.gBox));
-        t.gBox = m.geometry.boundingBox;
+        t.gBox = m.geometry.boundingBox; t.gc = cellSet(s.gc);
         m.userData.lodRange = t.gr;
         t.meshes.push(m);
         t.gm = m;
@@ -955,7 +962,6 @@ export default function create() {
     updateLod(cam.position, cam);
     const t1 = M ? performance.now() : 0;
     updateShadowProxy(cam.position, sunDir);
-    if (occl) occl.update(cam, occlOn && !(ctx.api('render').waterSeen && ctx.api('render').waterSeen()));
     if (M) { const t2 = performance.now(); M.add('city.lod', t1 - t0); M.add('city.shadow', t2 - t1); }
   }
   function installHook() {
@@ -972,21 +978,6 @@ export default function create() {
     };
     scene.userData.tcCityLod = true;
     hooked = true;
-  }
-  // r4-fast2x: אריחים שמוסתרים לגמרי בבניינים לא מצוירים (occl.js) — medium/high. ‏?occl=0 — כבוי
-  let occl = null, occlOn = false;
-  function makeOccluder() {
-    const R = ctx.api('render'), r = R && R.renderer ? R.renderer() : null;
-    if (!r || !r.capabilities || !r.capabilities.isWebGL2 || (ctx.params && ctx.params.get && ctx.params.get('occl') === '0')) return;
-    occl = createOccluder({ renderer: r, parent: root });
-    const box = new THREE.Box3();
-    const put = (objs) => {
-      box.makeEmpty();
-      for (const o of objs) if (o && o !== objs[2]) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); }
-      if (!box.isEmpty()) occl.add(objs, box);
-    };
-    for (const t of tileList) put([t.wm, t.gm, t.pm]);
-    for (const p of pairs) put([p.wm, p.gm]);
   }
   // low: הצל של העיר מהרשת הקרובה בלבד · אחרת: כל אריח מטיל צל (כמו קודם)
   function setShadowMode(proxy) {
@@ -1048,28 +1039,58 @@ export default function create() {
     // זוג ששני האריחים שלו רחוקים ושניהם בחרוט הראייה — קריאה אחת במקום שתיים. אחד מהם מחוץ לחרוט — כל אחד לבד
     // (three מוריד את מי שבחוץ; הכדור של הזוג גדול מדי לבדיקה הזו). בכל מקרה התמונה זהה — רק מספר הקריאות משתנה.
     const fr = camObj ? camFrustum(camObj) : null;
+    // כשרואים מים עם השתקפות (medium/high) — מצלמת ההשתקפות רואה אריחים אחרים: הכול מוצג
+    const oc = !!camObj && occOn && !!occ && !waterSeen() && occ.begin(camObj);
+    for (let ti = 0; ti < tileList.length; ti++) {
+      const t = tileList[ti];
+      t.ow = oc && !t.cull && occ.hidden(t.wc); t.og = oc && !t.cull && occ.hidden(t.gc);
+    }
+    for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) show0(t.detail, !(oc && t.detail.visible && occ.hidden(detCells(t)))); }
+    if (camObj && props && props.view) props.view(camObj, occOn && shadow.on);
+    if (camObj && statics) statics.update(camObj, occOn && shadow.on, oc);
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
       let on = p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
       if (on && fr) on = inView(fr, p.A, cam) && inView(fr, p.B, cam);
+      const onW = on && !(p.A.ow || p.B.ow), onG = on && !(p.A.og || p.B.og); // אחד מהם מוסתר — רק השני, לבד
       const lv = p.A.lod === 3 && p.B.lod === 3 ? 3 : 2;
       if (lv !== p.lv) {
         if (p.wm) { const r = lv === 3 ? p.r3 : p.r2; p.wm.geometry.setDrawRange(r[0], r[1]); }
         if (p.gm) { const r = lv === 3 ? p.g3 : p.g2; p.gm.geometry.setDrawRange(r[0], r[1]); }
       }
       p.lv = lv;
-      if (on === p.on) continue;
-      p.on = on;
-      if (p.wm) p.wm.visible = on;
-      if (p.gm) p.gm.visible = on;
+      if (onW === p.onW && onG === p.onG) continue;
+      p.onW = onW; p.onG = onG; p.on = onW || onG;
+      if (p.wm) p.wm.visible = onW;
+      if (p.gm) p.gm.visible = onG;
     }
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti], p = t.pair && t.pair.on ? t.pair : null;
-      const vw = !t.cull && !(p && p.wm), vg = !t.cull && !(p && p.gm);
+      const vw = !t.cull && !(p && p.onW && p.wm), vg = !t.cull && !(p && p.onG && p.gm);
+      show0(t.wm, !t.ow); show0(t.pm, !t.ow); show0(t.gm, !t.og);
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
       if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
     }
     syncPrez();
+  }
+  // הסתרה (occlusion): דרך שכבה 0 (layers) ולא visible — האריח ממשיך להטיל צל (הביטים של שכבות הצל לא משתנים)
+  function show0(m, on) { if (m && !!(m.layers.mask & 1) !== on) { if (on) m.layers.enable(0); else m.layers.disable(0); } }
+  const waterSeen = () => { if (shadow.on) return false; const R = ctx.api('render'); return !!(R.waterSeen && R.waterSeen()); };
+  // שכבת הפרטים (occlusion): התאים של קירות האריחים שמתחתיה, מורחבים (מרפסות וכרכובים בולטים עד ~2 מ' מהקיר)
+  const detOn = [];
+  function detCells(t) {
+    if (t.dc) return t.dc;
+    const B = t.detail.geometry.boundingBox, out = [];
+    if (!B) return null;
+    for (const w of tileList) {
+      if (!w.wc) continue;
+      const c = w.wc.c;
+      for (let i = 0; i < c.length; i += 5) {
+        const x0 = Math.max(c[i] - 3, B.min.x), x1 = Math.min(c[i + 1] + 3, B.max.x), z0 = Math.max(c[i + 2] - 3, B.min.z), z1 = Math.min(c[i + 3] + 3, B.max.z);
+        if (x0 < x1 && z0 < z1) out.push(x0, x1, z0, z1, Math.min(B.max.y, c[i + 4] + 3));
+      }
+    }
+    return (t.dc = cellSet(Float32Array.from(out)));
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
   function camFrustum(camObj) {
@@ -1138,18 +1159,18 @@ export default function create() {
           m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
           root.add(m);
           t.detail = m;
-          if (occl) { if (!built.boundingBox) built.computeBoundingBox(); t.oc = occl.add([m], built.boundingBox); }
         } else t.detail = { visible: false, dummy: true };
       }
       if (t.detail && !t.detail.dummy) {
         t.detail.visible = d < detailDist * 1.15;
+        if (detOn.indexOf(t) < 0) detOn.push(t);
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
         if (dn > detailDist * 1.6 + t.size) {
           root.remove(t.detail);
-          if (occl && t.oc) { occl.remove(t.oc); t.oc = null; }
           t.detail.geometry.dispose();
-          t.detail = null;
+          t.detail = null; t.dc = null;
+          detOn.splice(detOn.indexOf(t), 1);
           stats.detailFreed = (stats.detailFreed || 0) + 1;
         }
       }
@@ -1164,7 +1185,6 @@ export default function create() {
   function setQuality(q) {
     // r4-fast2x: ב-high המרחקים לפי הרזולוציה שהסצנה מצוירת בה (render.lodK)
     let k = 1; try { const R = ctx.api('render'); if (R.lodK && R.quality() === q) k = R.lodK(); } catch { k = 1; }
-    occlOn = q !== 'low';
     detailDist = (DETAIL[q] || DETAIL.high) * k;
     setDetailSize(DCELL[q] || DCELL.high);
     farDist = (FAR[q] || FAR.high) * k;
@@ -1353,15 +1373,17 @@ export default function create() {
       for (const m of env.extra) root.add(m);
       if (lm && lm.group) root.add(lm.group);
       ctx.api('render').add(root);
+      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 2000 }) : null });
       const R = ctx.api('render');
       try { installHook(); } catch (e) { hooked = false; }
-      try { makeOccluder(); } catch (e) { occl = null; ctx.warn('הסתרת אריחים לא פעילה: ' + (e && e.message)); }
       R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
       R.registerMaterial(mats.facade, { kind: 'building' });
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
-      ctx.on('render:context-lost', () => { if (occl) occl.lost(); });
-      ctx.on('render:context-lost', () => { if (props && props.signBoard) props.signBoard.restore(); });
+      // הכרטיס אותחל, או ש-render עבר לגיבוי (renderer חדש): הגיליון עולה מחדש, והקנבס שלו כבר שוחרר
+      const signsBack = () => { if (props && props.signBoard) props.signBoard.restore(); };
+      ctx.on('render:context-lost', signsBack);
+      ctx.on('core:system-fallback', (e) => { if (!e || !e.id || e.id === 'render') signsBack(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
@@ -1391,6 +1413,7 @@ export default function create() {
     async prewarm() {
       if (fb) return null;
       const t0 = performance.now();
+      if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
       if (buildP) await buildP; // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (brandsP) jobs.push(brandsP.catch(() => null));
@@ -1469,7 +1492,7 @@ export default function create() {
       for (const t of dsets[dsize].values()) if (t.detail && !t.detail.dummy) det++;
       let far = 0;
       for (const t of tiles.values()) if (t.lod >= 2) far++;
-      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, occl: occl ? occl.stats() : null, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
+      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, occl: occ ? { ...occ.stats(), hidden: tileList.reduce((n, t) => n + (t.ow ? 1 : 0) + (t.og ? 1 : 0), 0) } : null, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
     },
     dispose() {
       if (fb) { fb.dispose(); return; }

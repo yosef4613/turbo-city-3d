@@ -35,7 +35,7 @@ const r = await page.evaluate(() => {
     for (let i = 0; i < 60; i++) {
       T.step(30);
       for (const v of V.list()) {
-        if (v.driver !== 'ai' || Math.abs(v.speed) < 2) continue;
+        if (v.driver !== 'ai' || v.type === 'police' || Math.abs(v.speed) < 2) continue; // ניידת במרדף: ליד השחקן החונה הופכת לרכב אמיתי, רחוק ממנו — לא נבדק
         for (const s of all) {
           if (!s.on || Math.abs(s.x - v.x) > 6 || Math.abs(s.z - v.z) > 6) continue;
           const dx = v.x - s.x, dz = v.z - s.z, al = Math.abs(dx * Math.sin(s.h) - dz * Math.cos(s.h)), la = Math.abs(dx * Math.cos(s.h) + dz * Math.sin(s.h));

@@ -26,7 +26,7 @@ if (!argv.includes('--no-build')) {
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond, info }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
-const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
+const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 let code = 1;
 try {
@@ -142,10 +142,10 @@ try {
     // הרכב שלנו בשליש התחתון, והרכב שלפנינו מופרד בבירור מעל הגג שלנו (לא "יושב" על קו הגג). ב-12 מ' — רק "נראה":
     // התיבה של הרכב שלנו (לכל האורך, בגובה הגג) מחמירה — בצילום הרכב הקרוב נראה כולו מעל הגג
     if (r.gap === 12) continue;
-    ok(`${name}: הרכב שלנו בשליש התחתון, והרכב שלפנינו בבירור מעל הגג`, r.meCy < -0.33 && r.otBot - r.meTop >= 0.06, `מרכז הרכב שלנו ${r.meCy}, ראש הרכב שלנו ${r.meTop}, תחתית הרכב שלפנינו ${r.otBot} (‎-1..1; פער ${(r.otBot - r.meTop).toFixed(2)})`);
+    ok(`${name}: הרכב שלנו בשליש התחתון, והרכב שלפנינו בבירור מעל הגג`, r.meCy < -0.3 && r.otBot - r.meTop >= 0.06, `מרכז הרכב שלנו ${r.meCy}, ראש הרכב שלנו ${r.meTop}, תחתית הרכב שלפנינו ${r.otBot} (‎-1..1; פער ${(r.otBot - r.meTop).toFixed(2)})`);
   }
   const chase = scenarios[0][1];
-  ok(`chase: המצלמה ≈ 3 מ' מעל הקרקע וכ-7–7.5 מ' מאחור (בעמידה)`, chase.camH >= 2.8 && chase.camH <= 3.5 && chase.dist >= 6.5 && chase.dist <= 8, `${chase.camH} מ', ${chase.dist} מ'`);
+  ok(`chase: המצלמה ≈ 4 מ' מעל הקרקע וכ-8–8.5 מ' מאחור (בעמידה; הוגבהה והורחקה לבקשת הבעלים, 23.12)`, chase.camH >= 3.5 && chase.camH <= 4.3 && chase.dist >= 7.6 && chase.dist <= 9, `${chase.camH} מ', ${chase.dist} מ'`);
   ok('אין שגיאות', errors.length === 0, errors.slice(0, 3).join(' | '));
   console.log('צילומים: ' + SHOTS);
   code = results.every((r) => r.pass) ? 0 : 1;

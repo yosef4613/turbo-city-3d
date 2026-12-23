@@ -2,6 +2,13 @@
 // city.standLift קורא מכאן, כדי שהנעליים והצל של כל הדמויות יהיו על הריצוף ולא בתוכו.
 // pad: { fr: {cx, cz, r, f}, u0, v0, u1, v1, nu, nv, lift } — אותה רשת אריחים כמו בציור
 export const PADS = new Set();
+// לוחות ריצוף ואספלט שמצוירים גבוה מהקרקע (רחבת הטרמינל, מפרצי ההורדה, חניון P1, השכרת רכב, המלון — airport/landside): {x0,z0,x1,z1,y}
+export const SLABS = [];
+export function slabLift(x, z, h) {
+  let best = 0;
+  for (const s of SLABS) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) { const d = s.y - h; if (d > best && d < 0.62) best = d; }
+  return best;
+}
 export function padLift(x, z, H) {
   let best = 0;
   for (const p of PADS) {
