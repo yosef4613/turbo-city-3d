@@ -30,6 +30,9 @@ const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 const tLoad = Date.now();
+// ‏--nodraw — קריאות הציור מבוטלות (כמו ב-blackbox.mjs): כל ה-JS כולל הגשת הציור נמדד (עמודת הזמן הכולל), בלי זמן ה-GPU בתוכנה
+const NODRAW = process.argv.includes('--nodraw');
+if (NODRAW) await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {}; const ge = P.getExtension; P.getExtension = function (n) { const e = ge.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__off) { e.__off = 1; for (const k of ['multiDrawArraysWEBGL', 'multiDrawElementsWEBGL', 'multiDrawArraysInstancedWEBGL', 'multiDrawElementsInstancedWEBGL']) e[k] = function () {}; } return e; }; });
 await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=3`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
 const loadSec = (Date.now() - tLoad) / 1000;
@@ -50,7 +53,7 @@ await page.evaluate(({ TH }) => {
   const mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
   let acc = 0;
   const S = window.__CD = {
-    frames: [], heavy: [], TH, gpuMs: 0,
+    frames: [], heavy: [], sys: {}, TH, gpuMs: 0,
     last: { pg: info.programs.length, g: info.memory.geometries, tx: info.memory.textures, h: mem() },
     // פריים אחד: 1 או 2 צעדים (45 fps), ומדידה
     frame(label, k) {
@@ -64,6 +67,8 @@ await page.evaluate(({ TH }) => {
       const tm = T.takeTiming();
       let u = 0, fr = 0, rf = 0;
       for (const s in tm) { u += tm[s].u; if (s === 'render') rf = tm[s].f; else fr += tm[s].f; }
+      // מ"ש לכל מערכת (update+frame), מצטבר
+      for (const s in tm) S.sys[s] = (S.sys[s] || 0) + tm[s].u + tm[s].f;
       const L = S.last;
       const pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
       const gc = h < L.h - 256 * 1024 ? Math.round((L.h - h) / 1048576 * 10) / 10 : 0;
@@ -112,6 +117,8 @@ const SEG = {
     }
     if (P.mode() !== 'drive') { const vid = V.nearest(P.position().x, P.position().z, 60); if (vid) { P.enter(vid); T.step(30); } }
     const vid = P.vehicle();
+    // הקפיצות מאפסות את מהירות הרכב; בלי זה המשחק חושב שהשחקן עומד (טוען פנים בנסיעה)
+    if (!P.__spd) { const posOf = P.position.bind(P); P.__spd = 1; P.position = (...x) => { const o = posOf(...x); if (o && P.mode() === 'drive') { o.speed = 25; o.kmh = 90; } return o; }; }
     // הצעד לאורך הפוליליין
     let i = 0, f = 0; const SPD = 25 / 60;
     const n0 = C.nearestRoad(pts[0][0], pts[0][1], 200) || { x: pts[0][0], z: pts[0][1] };
@@ -155,8 +162,8 @@ const SEG = {
     const S = window.__CD, T = S.T, A = S.A, P = A('player'), Hm = A('home'); S.calm();
     const d = Hm.info().door;
     if (P.mode() === 'drive') { P.exit(); S.run('home:exitcar', 40); }
-    P.teleport(d.x, d.z + 0.6, 0); S.run('home:walk', 60);
-    T.input.hold('up'); const ok = await S.untilA('home:enter', 300, () => Hm.inside()); T.input.clear(); // בהליכה דרך הדלת
+    P.teleport(d.x, d.z, 0); S.run('home:walk', 60);
+    T.input.tap('action'); const ok = await S.untilA('home:enter', 300, () => Hm.inside());
     S.run('home:inside', 150);
     Hm.exit(); await S.untilA('home:exit', 300, () => !Hm.inside() && P.controlEnabled()); S.run('home:out', 90);
     return { ok };
@@ -238,6 +245,8 @@ const SEG = {
   },
 };
 
+const GCT = process.argv.includes('--gctrace');
+if (GCT) await browser.startTracing(page, { categories: ['devtools.timeline', 'v8', 'disabled-by-default-v8.gc'] });
 const segRes = {};
 for (const seg of SEGS) {
   if (!SEG[seg]) continue;
@@ -272,12 +281,23 @@ for (const seg of SEGS) {
   }
   console.log(`  · ${seg}: ${JSON.stringify(segRes[seg])}`);
 }
-const out = await page.evaluate(() => { const S = window.__CD; return { frames: S.frames, heavy: S.heavy, idle: S.T.idle(), programs: S.A('render').renderer().info.programs.length }; });
+let gcMajor = null, gcMajorMs = null, gcMax = null;
+if (GCT) {
+  // MajorGC מגיע כזוג אירועים (B/E) או כאירוע אחד עם dur
+  const all = JSON.parse((await browser.stopTracing()).toString()).traceEvents.filter((e) => e.name === 'MajorGC').sort((a, b) => a.ts - b.ts), open = new Map(), ev = [];
+  for (const e of all) { const k = e.pid + ':' + e.tid; if (e.ph === 'X') ev.push({ dur: e.dur || 0 }); else if (e.ph === 'B') open.set(k, e.ts); else if (e.ph === 'E' && open.has(k)) { ev.push({ dur: e.ts - open.get(k) }); open.delete(k); } }
+  gcMajor = ev.length; gcMajorMs = Math.round(ev.reduce((a, e) => a + e.dur, 0) / 1000); gcMax = Math.round(Math.max(0, ...ev.map((e) => e.dur)) / 1000);
+}
+const cdpH = await page.context().newCDPSession(page);
+await cdpH.send('HeapProfiler.collectGarbage'); await cdpH.send('HeapProfiler.collectGarbage');
+const heapMB = Math.round((await cdpH.send('Runtime.getHeapUsage')).usedSize / 1048576);
+console.log(`זיכרון JS בסוף ${heapMB} מ"ב${GCT ? ` · איסופים גדולים ${gcMajor} (${gcMajorMs} מ"ש, מרבי ${gcMax})` : ''}`);
+const out = await page.evaluate(() => { const S = window.__CD; return { sys: S.sys, frames: S.frames, heavy: S.heavy, idle: S.T.idle(), programs: S.A('render').renderer().info.programs.length }; });
 await browser.close(); await server.close();
 
 const r1 = (x) => Math.round(x * 100) / 100;
 const pct = (arr, p) => { const a = [...arr].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length))] : 0; };
-const stat = (fr) => { const c = fr.map((f) => f[1]); return { n: fr.length, p50: r1(pct(c, 0.5)), p95: r1(pct(c, 0.95)), p99: r1(pct(c, 0.99)), max: r1(Math.max(0, ...c)), o12: c.filter((x) => x > 12).length, o25: c.filter((x) => x > 25).length, gc: fr.filter((f) => f[7]).length, gcMB: r1(fr.reduce((a, f) => a + f[7], 0)), progs: fr.reduce((a, f) => a + Math.max(0, f[4]), 0), tex: fr.reduce((a, f) => a + Math.max(0, f[6]), 0), rfP99: r1(pct(fr.map((f) => f[2]), 0.99)) }; };
+const stat = (fr) => { const c = fr.map((f) => f[NODRAW ? 3 : 1]); return { n: fr.length, mean: r1(c.reduce((a, b) => a + b, 0) / Math.max(1, c.length)), o50: c.filter((x) => x > 50).length, p50: r1(pct(c, 0.5)), p95: r1(pct(c, 0.95)), p99: r1(pct(c, 0.99)), max: r1(Math.max(0, ...c)), o12: c.filter((x) => x > 12).length, o25: c.filter((x) => x > 25).length, gc: fr.filter((f) => f[7]).length, gcMB: r1(fr.reduce((a, f) => a + f[7], 0)), progs: fr.reduce((a, f) => a + Math.max(0, f[4]), 0), tex: fr.reduce((a, f) => a + Math.max(0, f[6]), 0), rfP99: r1(pct(fr.map((f) => f[2]), 0.99)) }; };
 console.log(`\nגמגומי CPU — ${Q}, ‏?realidle · טעינה ${loadSec.toFixed(1)} שנ' · תוכניות בסוף ${out.programs}`);
 const groups = new Map();
 for (const f of out.frames) { const g = f[0].split(':')[0]; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(f); }
@@ -295,4 +315,5 @@ for (const t of [...out.heavy].sort((a, b) => b.cpu - a.cpu).slice(0, 30)) {
   if (t.prof) for (const p of t.prof) console.log(`      ${p}`);
 }
 if (errs.length) console.log('שגיאות בעמוד:', errs.slice(0, 5).join(' | '));
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ Q, loadSec, segRes, table, heavy: out.heavy, idle }, null, 1));
+if (table['סה"כ']) console.log(`סיכום: ממוצע ${table['סה"כ'].mean} · p50 ${table['סה"כ'].p50} · p99 ${table['סה"כ'].p99} · מעל 50: ${table['סה"כ'].o50} · מרבי ${table['סה"כ'].max}`);
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ Q, sys: Object.fromEntries(Object.entries(out.sys).map(([k, v]) => [k, +(v / Math.max(1, out.frames.length)).toFixed(4)])), loadSec, segRes, table, heavy: out.heavy, idle }, null, 1));
