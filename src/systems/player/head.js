@@ -531,9 +531,12 @@ export function buildHead(bld, F, q) {
   const i = [];
   const row = NA + 1;
   const slitJ = slit ? b.T.indexOf(T_LO) : -1;
+  // רוחב הפתח: עד העמודה האחרונה שליד זוויות הפה
+  let xe = 0;
+  if (slit) for (let k = 0; k <= NA; k++) { const o = (slitJ * row + k) * 3, x = Math.abs(b.P[o]); if (b.P[o + 2] < 0 && x < 0.0272 && x > xe) xe = x; }
   for (let j = 0; j < NE; j++) for (let k = 0; k < NA; k++) {
     const a = j * row + k;
-    if (j === slitJ) { const xm = Math.max(Math.abs(b.P[a * 3]), Math.abs(b.P[(a + 1) * 3])); if (xm < 0.0225 && b.P[a * 3 + 2] < 0) continue; } // פתח הפה
+    if (j === slitJ) { const xm = Math.max(Math.abs(b.P[a * 3]), Math.abs(b.P[(a + 1) * 3])); if (xm <= xe + 1e-6 && b.P[a * 3 + 2] < 0) continue; } // פתח הפה
     i.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
   }
   fixWindingRadial(p, i, [O[0] + C0[0], O[1] + C0[1], O[2] + C0[2]]);
@@ -548,11 +551,13 @@ export function buildHead(bld, F, q) {
   const loRow = slit ? slitJ : -1;
   const jawAt = (x, y, z, v) => {
     const ax = Math.abs(x);
-    let w;
     const jr = v >= 0 && slit ? (v / row | 0) : -1;
-    const side = smooth(0.018, 0.03, ax);
     const c = jr >= 0 ? (jr <= loRow ? 1 : 0) : (y < mouthY(x) ? 1 : 0);
-    w = c * (1 - side) + side * smooth(-0.045, -0.092, y);
+    const down = smooth(-0.045, -0.092, y);
+    // השפה התחתונה: הכי הרבה במרכז, אפס בזוויות הפה (פתח מעוגל); למטה מהשפה — כל הסנטר
+    const u = slit ? ax / xe : ax / 0.0232, par = u < 1 ? Math.pow(1 - u * u, 0.65) : 0;
+    const base = mix(1, down, smooth(0.018, 0.032, ax));
+    const w = mix(c * mix(par, base, smooth(0, 0.02, mouthY(x) - y)), down, smooth(0.028, 0.046, ax));
     return w * smooth(0.025, -0.025, z);
   };
   bld.add({ p, i, n, uv: b.uv, cols, sel: SEL.FACE, mat: MAT_SKIN, rough: 0.55,
@@ -634,7 +639,10 @@ export function buildHead(bld, F, q) {
       cc.push(...(in1 ? [0.03, 0.006, 0.005] : [0.1, 0.028, 0.022])); void t;
     }
     for (let r = 0; r < 3; r++) for (let k = 0; k < nk - 1; k++) { const a = r * nk + k; ii.push(a, a + 1, a + nk, a + 1, a + nk + 1, a + nk); }
-    fixWindingRadial(pp, ii, [O[0], O[1] + MOUTH_Y, O[2] + 0.2]);
+    { // הקיר האחורי פונה החוצה (‎-Z), אל מי שמסתכל לתוך הפה
+      const m = (nk + (nk >> 1)) * 3, a = [pp[m + 3] - pp[m], pp[m + 4] - pp[m + 1]], d = [pp[m + nk * 3] - pp[m], pp[m + nk * 3 + 1] - pp[m + 1]];
+      if (a[0] * d[1] - a[1] * d[0] > 0) { const f = flip(ii); for (let k = 0; k < ii.length; k++) ii[k] = f[k]; }
+    }
     bld.add({ p: pp, i: ii, cols: cc, mat: MAT_CLOTH, rough: 0.9, w: (x, y, z, v) => ww[v] });
     const c = D3(0, MOUTH_Y, -0.0905);
     const teeth = grid(1, 6, (j, k) => { const a = -1 + k / 3; return [c[0] + a * 0.0165, c[1] + (j ? 0.005 : -0.0002), c[2] + 0.0068 + 0.0085 * a * a]; });
