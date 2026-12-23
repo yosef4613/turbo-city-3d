@@ -71,14 +71,13 @@ const WATER_D = [15, 40, 90, 180, 350], WATER_CS = [-0.5, 0, 0.5].flatMap((a) =>
 export function drawClassOf(o, m, sky, water) {
   if (o === sky) return DRAW.sky;
   if (o === water) return DRAW.water;
-  if (m && m.depthWrite === false && m.name !== 'city-occl') return DRAW.late;
+  if (m && m.depthWrite === false) return DRAW.late;
   let top = o;
   while (top.parent && !top.parent.isScene) top = top.parent;
   const tn = top.name || '';
   const n = (o.name || '') + ' ' + ((m && m.name) || '');
-  // r4-fast2x: העומק המקדים של הקירות ותיבות ההסתרה (city/occl.js) — ראשונים: התיבות נבדקות רק מול בניינים, ולא מול משאית
-  // שעוברת לפני המצלמה (אחרת אריח רחוק היה "נעלם" לרגע כשהיא זזה)
-  if (/^city/i.test(tn) && /city-(prez|occl)/.test(n)) return DRAW.pre;
+  // r4-fast2x: העומק המקדים של הקירות — ראשון
+  if (/^city/i.test(tn) && /city-prez/.test(n)) return DRAW.pre;
   if (NEAR_OWNERS.test(tn)) return DRAW.near;
   // השטח — אחרון במשטחים: הקרקע שמתחת לכבישים, לבסיסים ולמדרכות (city) נדחית בבדיקת העומק (הכבישים מעליה)
   if (/^world/i.test(tn)) return VEG_RE.test(n) ? DRAW.veg : /terrain|world-ground/i.test(n) ? DRAW.flat + 1 : FLAT_RE.test(n) ? DRAW.flat : DRAW.solid;
@@ -183,8 +182,13 @@ export default function createRender() {
   function opaqueSort(a, b) {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
     let ca = drawClass(a), cb = drawClass(b);
-    if (ca === DRAW.water && waterFirst) ca = DRAW.veg + 1;
-    if (cb === DRAW.water && waterFirst) cb = DRAW.veg + 1;
+    if (waterFirst) {
+      // r4-low: המים אחרי הכבישים והבסיסים (ולא לפניהם) ולפני השטח — המישור של המים עובר מתחת לכל העיר, וכל פרגמנט
+      // שלו מתחת לכביש, למדרכה ולרציף הריץ את תחילת השיידר ונזרק (discard); עכשיו בדיקת העומק פוסלת אותו. אותה תמונה.
+      const wc = water.mesh.userData.first ? DRAW.veg + 1 : DRAW.flat + 0.5;
+      if (ca === DRAW.water) ca = wc;
+      if (cb === DRAW.water) cb = wc;
+    }
     if (ca !== cb) return ca - cb;
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
     if (a.material.id !== b.material.id) return a.material.id - b.material.id;
@@ -839,7 +843,7 @@ export default function createRender() {
     // ‏city, ‏world מכפילים בו את הספים שלהם; medium/low — 1 (הטבלאות שלהם). ‏?lodk=1 — כמו קודם
     lodK: () => (quality === 'high' ? HIGH_LOD_K(ctx, weak) : 1),
     stats: () => ({ ...statsCache }),
-    // רואים מים ומצוירת להם השתקפות (city/occl.js לא מסתיר אז אריחים: מצלמת ההשתקפות רואה אחרת)
+    // רואים מים ומצוירת להם השתקפות (city/occlusion.js לא מסתיר אז אריחים: מצלמת ההשתקפות רואה אחרת)
     waterSeen: () => { const s = water && water.reflStats ? water.reflStats() : null; return !!(s && s.gate && (!seen || seen.last().visible)); },
     pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
@@ -860,7 +864,7 @@ export default function createRender() {
 
   function bakeWater(lakes) {
     scene.remove(water.mesh); water.dispose();
-    water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
+    water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl'), sectors: ctx.params.get('wsec') !== '0' });
     scene.add(water.mesh);
     if (seen) seen.attach(water.mesh, camera);
   }
@@ -953,7 +957,7 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
-      water = createWater({ quality, weak, refl: wrefl, lakes: 'later' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
+      water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });

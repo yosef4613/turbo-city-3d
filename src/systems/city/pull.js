@@ -273,9 +273,12 @@ export class PullSet {
     return k;
   }
   // radii[cls] — מרחק התצוגה לכל מחלקה; בונה מחדש כשזזנו 30 מ' או כשהשתנה משהו (dirty)
-  refresh(cx, cz) {
+  // slack, camera (r4-low, רק ב-low; view_wedge.js) — ומה שלא מטיל צל ומחוץ לטריז הראייה לא נכנס: הרשת מקיפה את המצלמה,
+  // ושני שלישים ממנה היו מאחוריה. הטריז עם מרווח, ובונים מחדש לפני שהמצלמה עוברת אותו — אותה תמונה
+  refresh(cx, cz, slack = null, camera = null) {
     if (!this.mesh) return;
-    if (!this.dirty && Math.abs(cx - this.cx) + Math.abs(cz - this.cz) < 30) return;
+    if (!this.dirty && (slack ? !slack.stale(camera) : Math.abs(cx - this.cx) + Math.abs(cz - this.cz) < 30)) return;
+    if (slack) slack.take(camera);
     this.dirty = false; this.cx = cx; this.cz = cz;
     if (this.gridN !== this.n) this._index();
     const S2 = this.shadowR * this.shadowR, P = this.placed, L = this.cand;
@@ -304,7 +307,9 @@ export class PullSet {
       if (this.slot[i] >= 0) continue;
       const R = this.radii[this.cls[i]], dx = this.x[i] - cx, dz = this.z[i] - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 <= R * R) { k = this._put(i, k, d2); P.push(i); }
+      if (d2 > R * R) continue;
+      if (slack && slack.out(this.x[i], this.z[i], this.cls[i] >= 2 ? 60 : 12)) continue; // cls 2+ — חלקי עגורנים ושרוולים (ארוכים)
+      k = this._put(i, k, d2); P.push(i);
     }
     this.count = k;
     this.mesh.count = k;

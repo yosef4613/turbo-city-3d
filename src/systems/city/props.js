@@ -14,6 +14,7 @@ import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, sig
 import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
 import { buildHalos } from './halos.js';
+import { createViewSlack } from '../../shared/view_wedge.js';
 
 const rot = (x, z) => [-z, x];
 const CELL = 40;
@@ -492,8 +493,15 @@ export function buildProps(world, net, signalHeads, env, mats) {
       R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
       const sr = lo ? 80 : 120;
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
-      set.refresh(cam.x, cam.z);
+      if (!viewMode) set.refresh(cam.x, cam.z);
     }
+  }
+  // r4-low: ב-low הרשימה לפי טריז הראייה — נקרא מ-city לפני הציור, כשהמצלמה כבר במקומה (view), ולא מכאן
+  const slack = createViewSlack({ move: 14 });
+  let viewMode = false;
+  function view(camera, on) {
+    if (on !== viewMode) { viewMode = on; set.dirty = true; if (!on) set.refresh(camera.position.x, camera.position.z); }
+    if (on) set.refresh(camera.position.x, camera.position.z, slack, camera);
   }
 
   let armMode = false;
@@ -504,7 +512,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
-    group, breakProp, step, hits, solidsNear, frame, near, parked,
+    group, breakProp, step, hits, solidsNear, frame, near, view, parked,
     breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
