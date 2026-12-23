@@ -910,7 +910,6 @@ export default function createRender() {
       scene = new THREE.Scene();
       if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
-      if (ctx.params.get('mwalk') !== '0') installMatrixWalk(scene);
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
       camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
       camera.position.set(2000, 30, 2050);
