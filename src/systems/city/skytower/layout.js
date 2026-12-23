@@ -198,3 +198,16 @@ export const EXTRA_POI = [
   { id: 'beach_wheel', name: 'גלגל הטיילת', at: [897, 1452], face: [880, 1452] },
   { id: 'sail_hotel', name: 'מלון המפרש', at: [918, 1704], face: [778, 1700] },
 ];
+
+// ---------- מנחת המסוקים (r5-fly) ----------
+// מנחת מגדל הרקיע: דיסק שבולט מהכנף הצפונית של המגדל (skytower/layout.js), בגובה נסיגה 13 (~150 מ'). בלי three — גם המנחתים וגם הציור קוראים מכאן.
+
+const WING = 0, TIER = 13;
+const [dv, ds] = wingDir(WING), L = wingLengths()[TIER][WING];
+export const SKYPAD_R = 11;
+const U = L + SKYPAD_R + 6;
+const [X, Z] = toWorld(SKY.T[0] + dv * U, SKY.T[1] + ds * U);
+const [WX, WZ] = toWorld(SKY.T[0] + dv * L, SKY.T[1] + ds * L); // קצה הכנף — משם המעבר אל המנחת
+export const SKYPAD = { x: X, z: Z, r: SKYPAD_R, rise: tierY(TIER), wall: { x: WX, z: WZ }, heading: headingOf(dv, ds), dir: { x: (X - WX) / Math.hypot(X - WX, Z - WZ), z: (Z - WZ) / Math.hypot(X - WX, Z - WZ) } };
+// הגובה בעולם: הקרקע במרכז המגרש (כמו G0 ב-skytower/index.js) ועוד הנסיגה
+export const skypadY = (H) => (H(SKY.C[0], SKY.C[1]) || 0) + 0.05 + SKYPAD.rise;

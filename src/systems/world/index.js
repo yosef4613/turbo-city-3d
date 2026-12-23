@@ -279,6 +279,8 @@ export default function create() {
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
       if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+      // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)
+      if (world && Array.isArray(world.poi) && (world.areas || []).some((a) => a.id === 'pier_0') && !world.poi.some((p) => p.id === 'boat_shop')) world.poi.push({ id: 'boat_shop', kind: 'place', name: 'חנות הסירות', x: 940, z: 1050, heading: -1.571, radius: 14, building: null });
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {

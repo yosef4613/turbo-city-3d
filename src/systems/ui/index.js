@@ -3,6 +3,7 @@
 // המפה נבנית מ-world.data() (mapdata.js) וה-GPS — ngraph.path על world.roads (gps.js).
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
+import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
@@ -157,6 +158,12 @@ export default function create() {
   // r9-home: הבית של השחקן (home, ‏player_home) — במפה המלאה, במיני־מפה ובמפה בטלפון ("הבית שלי"). world.json לא כולל אותו
   function addHomePoi() {
     if (!U || !U.map || !U.map.pois) return false;
+    if (!U.map.pois.some((q) => q.id === 'air_center')) U.map.pois.push({ id: 'air_center', name: 'טורבו אוויר — מסוקים, מטוסים ובית ספר לטיסה', x: AIR.doorN.x, z: AIR.doorN.z - 8, ...(POI_STYLE.air_center || POI_STYLE.player_home) }); // r5-air-shop
+    // r5-fly: מועדון הטיסה — שם מחכים המסוק והמטוס (בקצה המזרחי של שדה התעופה)
+    try {
+      const q = ctx.api('vehicles').air.pad('airport_heli');
+      if (q && !U.map.pois.some((r) => r.id === 'air_club')) U.map.pois.push({ id: 'air_club', name: 'מועדון הטיסה — מסוק ומטוס קל', x: q.x + 18, z: q.z, icon: 'plane', tone: 'gold', big: true, short: 'טיסה' });
+    } catch { /* vehicles בגיבוי */ }
     const p = safe('home', 'poi');
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
     // r3-home8: "הבית שלי" (בית השחקן) + בית השכן (סמל אחר)
@@ -591,8 +598,8 @@ export default function create() {
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
-    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
+    for (const t of ['air:bought', 'air:sold', 'air:moved', 'license:granted', 'garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'boats:bought', 'boats:sold', 'boats:moored', 'boats:work', 'boats:upgraded', 'boats:work-done', 'boats:tick']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -759,6 +766,7 @@ export default function create() {
         state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt }),
       });
       U.placeNear = () => placeNear();
+      U.airNow = () => { const a = safe('vehicles', 'airState'); return a || null; }; // r5-fly: מצב כלי הטיס של השחקן (שורת המקשים)
       subWho = h('span', { class: 'who' });
       subSrc = h('span', { class: 'src' });
       subTxt = h('span', { class: 'txt' });

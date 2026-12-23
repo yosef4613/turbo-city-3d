@@ -183,6 +183,7 @@ export function createRules({ ctx, api, call, warn }) {
     if (!P) return;
     st.t += dt;
     if (P.positionInto) { if (!P.positionInto(pos)) return; } else { const p = P.position && P.position(); if (!p) return; pos.x = p.x; pos.z = p.z; pos.heading = p.heading; }
+    { const V = api('vehicles'), a = V && V.airState ? V.airState() : null; if (a && a.agl > 3) return; } // r5-fly: טסים מעל — לא נכנסו לרחבה
     const dx = pos.x - SYN.C[0], dz = pos.z - SYN.C[1];
     if (!inside && dx * dx + dz * dz > NEAR * NEAR) {
       if (st.near) { st.near = false; last.on = false; if (st.zone !== 'out') leaveZone(); }

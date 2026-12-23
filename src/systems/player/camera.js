@@ -5,6 +5,7 @@
 // מעבר בין מצבים — מיזוג רך יחסית למטרה (כך שהמצלמה לא "נשארת מאחור" כשהרכב נוסע).
 import * as THREE from 'three';
 import { clamp, damp, wrapAngle, angleLerp } from '../../core/util.js';
+import { createAirCam } from '../vehicles/air/camera.js'; // r5-fly
 
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -32,6 +33,7 @@ export function createCameraRig() {
   const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0, cpitch: 0 };
   const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5, open: 1, roof: false, roofT: 0, sh: 0.32, wall: false };
   const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
+  const airCam = createAirCam();
   let shake = 0, shakeT = 0;
   const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const lastCut = new THREE.Vector3(); // w68-scene: המקום של הקטע המצולם בפריים הקודם
@@ -138,8 +140,20 @@ export function createCameraRig() {
         ch.orbitY = clamp(ch.orbitY, -2.2, 2.2); ch.orbitP = clamp(ch.orbitP, -0.6, 0.5);
         const lb = info.lookBack ? Math.PI : 0;
         ch.lookBack = damp(ch.lookBack, lb, 14, dt);
-        dQuat.copy(hood.q).multiply(tmpQ.setFromEuler(eul.set(-0.05 + ch.orbitP, hood.yaw + ch.orbitY + ch.lookBack, 0, 'YXZ')));
+        dQuat.copy(hood.q).multiply(tmpQ.setFromEuler(eul.set((c.air ? -0.13 : -0.05) + ch.orbitP, hood.yaw + ch.orbitY + ch.lookBack, 0, 'YXZ')));
         dFov = 72 + 6 * sf;
+      } else if (c.air) {
+        // r5-fly: מסוק / מטוס — מצלמה משלהם (vehicles/air/camera.js); קירות וקרקע — כמו ברכב
+        hood.init = false; ch.lastYaw = null;
+        const w = airCam.update(c.air, anchor, m, info, dt), pivot = pivotV.set(w.px, w.py, w.pz);
+        dPos.set(w.x, w.y, w.z);
+        const allow = clearance(info.env, pivot, dPos), full = pivot.distanceTo(dPos);
+        ch.coll = allow < ch.coll ? allow : damp(ch.coll, allow, 2.5, dt);
+        if (ch.coll < full) { tmpV.subVectors(dPos, pivot).normalize(); dPos.copy(pivot).addScaledVector(tmpV, Math.max(4, ch.coll - 0.5)); }
+        const gy = info.env.ground(dPos.x, dPos.z, anchor.y, dPos.y) + 1; if (dPos.y < gy) dPos.y = gy;
+        ch.look.set(w.lx, w.ly, w.lz);
+        lookQuat(dQuat, dPos, ch.look, w.roll);
+        dFov = w.fov;
       } else {
         hood.init = false;
         const md = MODE[m] || MODE.chase;
@@ -212,6 +226,7 @@ export function createCameraRig() {
       startBlend(anchor);
       mode = m;
       if (m !== 'foot') ft.yaw = null;
+      if (m === 'foot') airCam.reset();
     }
     // w68-scene: חיתוך לשוט אחר באמצע הכניסה — חותכים ישר, לא ממשיכים "לטוס" אל המקום החדש
     if (m === 'cut') { if (blend.on && blend.t > 0 && lastCut.distanceTo(dPos) > 2.5) blend.on = false; lastCut.copy(dPos); }
@@ -237,8 +252,9 @@ export function createCameraRig() {
 
   return {
     update,
+    airView: () => airCam.state, // לבדיקות
     kick(amount) { shake = Math.min(1.2, shake + amount); },
-    reset() { inited = false; ch.lastYaw = null; blend.on = false; ft.yaw = null; ch.coll = 99; ft.coll = 99; ft.roofT = 0; },
+    reset() { inited = false; ch.lastYaw = null; blend.on = false; ft.yaw = null; ch.coll = 99; ft.coll = 99; ft.roofT = 0; airCam.reset(); },
     mode: () => mode,
     settle() { blend.t = blend.dur; }, // לצילומי בדיקה: המעבר נגמר מיד
     // לבדיקות: הזווית הנוכחית של מצלמת הרדיפה ביחס לרכב

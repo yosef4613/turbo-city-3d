@@ -898,7 +898,9 @@ export default function create() {
     return P.kmh > R.minKmh && A('traffic').signal(n.raw, junction.h + Math.PI) === 'red' ? n : null;
   }
 
+  const inAir = (P) => { const Va = V(); return !!(P.vid && Va.air && Va.air.is(P.vid)); }; // r5-fly: בטיסה אין רמזורים ואין הגבלת מהירות
   function continuousOffenses(P) {
+    if (P.vid && inAir(P)) { junction = null; return; }
     if (P.mode !== 'drive' || !net) { junction = null; return; }
     const red = ranRed(P);
     if (!witnessed()) return;
@@ -970,6 +972,7 @@ export default function create() {
   }
 
   function offenseHit(kind, P, amount, kmh, force) {
+    if (P.vid && inAir(P)) return; // r5-fly: פגיעה בבניין בטיסה — נזק לכלי הטיס, לא כוכב
     if (!amount) return;
     starNote = { t, kmh: Math.round(kmh) };
     offense(kind, P, { amount, force });

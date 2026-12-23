@@ -4,6 +4,7 @@
 //     סצנה בשכבה משלה (כמו חדרי הפנים), כך שבצלילה מציירים רק אותה
 //   · עזרים לסירות: מצופים מתנדנדים, צוללנים בסירה, מנוף קטן, דולפין, רסס
 // הכול דטרמיניסטי: בלי Math.random. צבעי קודקוד עם הצללה אפויה; חומרים רגילים בלבד.
+import { flightView as FV } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { boatOutline } from '../../vehicles/mesh_boat.js';
 import { addFx, removeFx } from '../jobs/fx.js';
@@ -208,8 +209,8 @@ export function seaTick(api, dt = 0.5) {
   if (!p || !Number.isFinite(p.x)) return;
   const later = (key, fn) => { if (SEA.defer) SEA.defer(() => { fn(); return false; }, { key, maxWaitMs: 1500 }); else fn(); };
   const dm = Math.hypot(p.x - WRECK.x, p.z - WRECK.z), dr = Math.hypot(p.x - ROCKS.gate.x, p.z - ROCKS.gate.z);
-  if (dm < 900 && !SEA.mast) later('ch4-mast', buildMast); else if (dm > 1050 && SEA.mast) dropMesh('mast');
-  if (dr < 400 && !SEA.rocks) later('ch4-rocks', buildRocks); else if (dr > 520 && SEA.rocks) dropRocks();
+  if (dm < 900 && !SEA.mast && !FV.fast) later('ch4-mast', buildMast); else if (dm > 1050 && SEA.mast) dropMesh('mast'); // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
+  if (dr < 400 && !SEA.rocks && !FV.fast) later('ch4-rocks', buildRocks); else if (dr > 520 && SEA.rocks) dropRocks();
 }
 // חימום מראש: קבוצה נסתרת (לא מצוירת אף פעם) עם רשת זעירה לכל צירוף חומר + סוג רשת של m19/m20. הקומפילציה של מסך הטעינה
 // (render/precompile) עוברת גם על נסתרים — כך אין תוכנית שיידר חדשה באמצע משחק, והקבוצה מחזיקה את התוכניות בחיים

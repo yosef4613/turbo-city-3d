@@ -66,7 +66,9 @@ const FULL = process.argv.includes('--full');
 const growth = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/garage/growth.json'), 'utf8')).stages;
 const growthItems = !FULL ? [] : growth.filter((g) => g.id > 1).map((g) => ({ key: 'growth:' + g.id, kind: 'growth', g, price: g.price, chapter: 1, unlock: 'garage', name: `מוסך שלב ${g.id} — ${g.name}` }));
 const homeItems = !FULL ? [] : ['ext', 'int'].flatMap((k) => HOME.map((price, i) => ({ key: `home:${k}${i + 1}`, kind: 'home', price, chapter: 1, unlock: 'garage', name: `בית ${k === 'ext' ? 'חוץ' : 'פנים'} ${i + 1}` })).slice(1));
-const byKey = new Map([...upgradeItems, ...bizItems, ...carItems, ...growthItems, ...homeItems].map((x) => [x.key, x]));
+// כלי הטיס של "טורבו אוויר" (data/air/air.json) — רק ב---full
+const airItems = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/air/air.json'), 'utf8')).models.map((m) => ({ key: 'air:' + m.id, kind: 'vehicle', id: m.id, price: m.price, chapter: m.chapter, unlock: 'garage', name: m.title }));
+const byKey = new Map([...airItems, ...upgradeItems, ...bizItems, ...carItems, ...growthItems, ...homeItems].map((x) => [x.key, x]));
 
 // המסלול הטיפוסי — סדר הקניות של שחקן שמשקיע (שדרוגים ראשונים, עסקים קטנים, מכונית־על, השאר)
 const PATH = [
@@ -80,6 +82,7 @@ if (FULL) PATH.splice(0, PATH.length,
   'engine1', 'car:scooter', 'brakes1', 'biz:icecream', 'biz:cafe', 'grip1', 'biz:antenna', 'engine2', 'nitro1', 'biz:fishing', 'growth:2', 'grip2', 'brakes2',
   'home:ext2', 'car:sport', 'biz:table', 'biz:market', 'biz:books', 'growth:3', 'engine3', 'biz:fuel', 'home:int2', 'nitro2', 'biz:hotel', 'growth:4',
   'grip3', 'brakes3', 'car:wedge', 'biz:mall', 'nitro3', 'home:ext3', 'growth:5', 'home:int3', 'car:comet', 'home:ext4', 'home:int4', 'home:ext5', 'home:int5', 'home:ext6', 'home:int6', 'home:ext7', 'home:int7', 'home:ext8', 'home:int8');
+if (FULL) for (const [k, before] of [['shachaf', 'home:ext4'], ['ruach', 'home:ext5'], ['dror', 'home:ext6'], ['ayit', 'home:ext7'], ['keter', 'home:ext8'], ['barak', null]]) { const i = before ? PATH.indexOf(before) : PATH.length; PATH.splice(i, 0, 'air:' + k); }
 
 // --- הסימולציה ---
 const S = { t: 0, money: cfg.startMoney, chapter: 1, unlocked: new Set(), up: { engine: 0, brakes: 0, grip: 0, nitro: 0 }, owned: new Set(), income: 0, xp: 0, stage: 1, jobsDone: 0, earned: { missions: 0, jobs: 0, side: 0, business: 0, garage: 0 }, spent: 0 };

@@ -33,6 +33,7 @@ const OV = { icon: '🏠', bg: 'radial-gradient(ellipse at 50% 40%,#2f5a40 0%,#1
 const PEEK_S = 14;       // משך ההצצה (שניות) — או E / F לחזרה
 
 export function createHouse8(env) {
+  const isAirCar = (vid) => { const V = api('vehicles'); return !!(V && V.air && V.air.is && V.air.is(vid)); };
   const { ctx, api, call, hint, say } = env;
   let cfg = null, mat = null, glassMat = null;
   let group = null, near = null, nearGlass = null, far = null, sign = null;
@@ -670,6 +671,8 @@ export function createHouse8(env) {
     walker.place(a.x, a.z, a.f, walker.st.yaw);
       return { f: a.f, label: a.label };
     },
+    // r5-fly: מקום המנחת בלי לגעת במסוק החונה — {x, z, y, r} או null
+    padInfo() { const P = layout && layout.pad; if (!P || !built) return null; const w = toW(P.x, P.z); return { x: w.x, z: w.z, r: P.r, y: Y0 + (built.padTop || 0) }; },
     // המנחת (רמות 7–8): לפנות / להחזיר את המסוק החונה — למשימה שמנחיתה עליו מסוק. מחזיר {x, y, z, r} בעולם, או null אם אין מנחת
     padClear(on = true) {
       padFree = !!on; if (heliMesh) heliMesh.visible = !padFree;
@@ -752,7 +755,8 @@ export function createHouse8(env) {
         else lastValid = { x: p.x, z: p.z };
       } else if (mode === 'drive') {
         const vid = call('player', 'vehicle');
-        if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
+        if (vid != null && isAirCar(vid)) lastVeh = null; // מסוק ומטוס: טסים מעל הבית, והקירות נבדקים בטיסה עצמה (vehicles/air)
+        else if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
         else lastVeh = { x: p.x, z: p.z };
       }
       // הדלת: נכנסים בהליכה, בלי כפתור (core/walkdoor.js). ברכב שעצר ליד הבית — רק "E, לצאת מהרכב"

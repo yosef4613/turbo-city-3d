@@ -195,7 +195,7 @@ export function buildFence(L, env) {
   };
   for (let i = 0; i + 1 < F.length; i++) {
     const [ax, az] = F[i], [bx, bz] = F[i + 1];
-    const len = Math.hypot(bx - ax, bz - az); if (len < 0.5) continue;
+    const len = Math.hypot(bx - ax, bz - az); if (len < 0.5 || F[i].gap) continue; // gap — כאן עומד מבנה (טורבו אוויר)
     const tx = (bx - ax) / len, tz = (bz - az) / len;
     // החוצה (הרחק מהשדה)
     let ox = -tz, oz = tx;

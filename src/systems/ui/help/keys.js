@@ -15,6 +15,15 @@ export const KEY_GROUPS = [
     ['צופר', ['H']],
     ['מבט לאחור', ['Q']],
   ]],
+  ['טיסה — מסוק ומטוס קל', 'plane', [
+    ['קדימה / אחורה (במטוס: יותר גז / פחות גז)', ['W', 'S'], ['↑', '↓']],
+    ['פנייה', ['A', 'D'], ['←', '→']],
+    ['לעלות', ['Shift']],
+    ['לרדת', ['רווח']],
+    ['כניסה, ויציאה אחרי נחיתה', ['E'], ['Enter']],
+    ['מצב קל / מצב אמיתי (על הקרקע)', ['F']],
+    ['מצלמה: מאחור, רחוק, קרוב, תא הטייס', ['C']],
+  ]],
   ['ברגל', 'person', [
     ['הליכה', ['W', 'A', 'S', 'D'], ['חצים']],
     ['ריצה', ['Shift']],
@@ -106,6 +115,15 @@ export function barFor(s) {
       break;
     default: {
       const m = s.mission;
+      if (s.air) { // r5-fly: המקשים של הטיסה תמיד על המסך
+        const a = s.air, heli = a.air === 'heli';
+        id = 'air-' + a.air + (a.ground ? '-ground' : '');
+        if (s.sub) add('F', 'המשפט הבא'); else if (m && m.interact && !a.ground) add('F', 'פעולה במשימה', true);
+        add('Shift', heli ? 'לעלות' : a.ground ? 'להמריא (אחרי שצוברים מהירות)' : 'לעלות', heli && a.ground);
+        add('רווח', 'לרדת'); add('W S', heli ? 'קדימה ואחורה' : a.ground ? 'גז ובלם' : 'יותר ופחות גז', !heli && a.ground); add('A D', 'פנייה');
+        if (a.ground) { add('E', 'יציאה'); add('F', a.mode === 'real' ? 'מצב אמיתי ← קל' : 'מצב קל ← אמיתי'); } else { add('C', 'מצלמה'); }
+        break;
+      }
       if (s.sub) add('F', 'המשפט הבא');
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';

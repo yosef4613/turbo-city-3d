@@ -68,7 +68,8 @@ export function createHelp(U, env) {
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     const inCar = !!api('player', 'vehicle');
-    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
+    const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
+    const s = { ctx: 'free', inCar, air, kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices };
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';

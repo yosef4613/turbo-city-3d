@@ -8,6 +8,7 @@
 //     בזווית שלהן ומשמשות רמפה; נשאר עליהן יותר מ-HOLD_MAX — הן יורדות חזרה לאט. לכן אי אפשר להילכד או ליפול דרכן.
 //   · הפתח עצמו ריק באמת: מי שלא הגיע לצד השני נופל למים, והחילוץ הרגיל (player/rescue.js) מחזיר אותו לכביש.
 // פיזיקה: כל כנף היא "סיפון" נע (env.addDeck — heightOnRoad): אותו קטע משתנה במקום, בלי הקצאות.
+import { flightView as FV } from '../../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { TB, HARBOR } from '../../../../shared/bigbridges.js';
 import { leafGeo, armGeo, postGeo, POST, floodLamps, addPlaques, colliderBoxes } from './shape.js';
@@ -274,7 +275,7 @@ export function createTower({ world, env, ctx }) {
     // המרחק לקו הגשר כולו (466 מ'), לא רק לאמצע
     const dl = Math.hypot(cp.x - TB.x, cp.y - Y0, cp.z - clamp(cp.z, TB.z0, TB.z1));
     S.near = dl < (S.near ? lim + 8 : lim);
-    if (!near && dl < lim + 260) loadNear();
+    if (!near && dl < lim + 260 && !FV.fast) loadNear(); // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
     if (near) { near.visible = S.near; near.castShadow = dl < SHADOW; }
     const moving = S.ang > 0;
     far.tower = S.near && near ? 0 : dl > TINY ? 1 : moving ? 3 : 2; far.shadow = dl < SHADOW && far.tower > 1;

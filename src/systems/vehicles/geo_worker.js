@@ -26,20 +26,21 @@ function ser(g, tr, copy = false) {
 }
 
 self.onmessage = (e) => {
-  const { type, lod, style } = e.data || {};
+  const { type, lod, style, custom, key } = e.data || {};
   try {
     const info = mkInfo(type);
     if (!info) { self.postMessage({ type, lod, ok: false }); return; }
     // סירות (r2-perf1): בלי גלגלים ובלי רמה רחוקה (index.js משתמש באותה גאומטריה) — buildBoat ‏11–20 מ"ש בחוט הראשי
     if (info.kind === 'boat') {
-      const G = buildBoat(info);
+      const G = buildBoat(info, custom || null);
       const tr = new Set();
       const out = {
         shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
         flame: null, glowGeo: ser(buildGlow(G.glows, info), tr), wheelGeo: null,
         glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
+        sail: G.sail ? { geo: ser(G.sail.geo, tr), pivot: G.sail.pivot } : null,
       };
-      self.postMessage({ type, lod, ok: true, G: out }, [...tr]);
+      self.postMessage({ type, lod, key, ok: true, G: out }, [...tr]);
       return;
     }
     const G = buildCar(info, lod);
@@ -57,6 +58,6 @@ self.onmessage = (e) => {
     };
     self.postMessage({ type, lod, ok: true, G: out }, [...tr]);
   } catch (err) {
-    self.postMessage({ type, lod, ok: false, error: String(err && err.message) });
+    self.postMessage({ type, lod, key, ok: false, error: String(err && err.message) });
   }
 };

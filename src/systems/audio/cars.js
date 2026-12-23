@@ -36,7 +36,7 @@ export function createCars(S) {
   function tick(env) {
     const { now, V } = env, dt = Math.max(0.02, Math.min(0.25, now - (lastT || now - 0.05))); lastT = now;
     // r6-cpu: הרשימה לתוך מערך קבוע (vehicles.listInto), והבחירה של הקרובים בלי מערך זוגות ומיון של הכול
-    const list = (V && (V.listInto ? V.listInto(_list) : V.list && V.list())) || [];
+    const list = (V && (V.listInto ? V.listInto(_list, true) : V.list && V.list())) || [];
     const L = env.lis;
     let n = 0;
     let pv = null;
@@ -95,7 +95,10 @@ export function createCars(S) {
     }
     let nOn = false;
     if (kind === 'boat') {
-      S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: 1 }, o);
+      S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: v.type === 'boat_s720' ? 0.18 : 1 }, o); // מפרשית — כמעט בלי מנוע
+    } else if (kind === 'air') { // r5-fly: מסוק — הלהבים; מטוס — מנוע בוכנה נמוך
+      if (T.rpm < 60) { /* כבוי */ } else if (v.type.startsWith('heli')) S.loop('eng:' + key, 'heli', { s: cl(T.rpm / 2500), v: (mine ? 0.9 : 1) * cl(T.rpm / 1800) }, o);
+      else S.loop('eng:' + key, 'motor', { rpm: Math.round(T.rpm * 1.25 * dop), load: 0.35 + 0.6 * cl(T.load), cyl: 4, kind: 'truck', v: mine ? 0.95 : 1, ev: 0, lite: mine ? 0 : 1 }, o);
     } else {
       let load = T.load;
       if (T.gear > p.gear && p.gear > 0 && T.kmh > 8) { p.shiftT = now + 0.14; if (mine) S.play('gearShift', { v: 0.8 }, { sub: 'player', prio: 3 }); }

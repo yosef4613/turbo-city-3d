@@ -7,6 +7,7 @@
 //   · (r3-rail) המסילה בקטעים שעל הקרקע ועל הסוללה (חצץ, אדנים ומדרון) ומגדלי היציאה של התחנות — world.rail (גרסה 2).
 // פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
 import { RAIL, railPath } from '../../shared/rail.js';
+import { AIR } from '../../shared/air_plan.js';
 
 const bbox = (poly) => {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -34,6 +35,8 @@ export function airportKeepOut(world) {
     rect(xE - hw, taxi.z - hw, xE + hw, runway.z - runway.w / 2 + 2),
     rect(xW - 30, taxi.z - hw, xE + 30, taxi.z + hw),
     rect(apron.x0, apron.z0, apron.x1, apron.z1 + 0.5),
+    // "טורבו אוויר" (city/airport/aircenter.js): הדרך והחניה, האולם וההאנגר, הרחבה
+    rect(AIR.road.x0 + 6, AIR.road.z - AIR.road.hw - 2, AIR.forecourt.x1 + 1, AIR.hall.z0), rect(AIR.hall.x0 - 3, AIR.hall.z0, AIR.hangar.x1 + 3, AIR.hall.z1), rect(AIR.apron.x0 - 3, AIR.apron.z0, AIR.apron.x1 + 3, AIR.apron.z1 + 1),
   ];
 }
 

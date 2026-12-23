@@ -5,6 +5,7 @@
 //  · שלטים שפזורים על כל העיר ברשת אחת (indexed): אינדקס לפי תאים של 100 מ' — רק התאים שבטריז הראייה ועד camera.far.
 //  · עצמים נעים כבדים (dynamic): מטוסים, אוניות, רכבי שדה — לפי הכדור החוסם שלהם (לכל מופע), באותה בדיקה.
 // אף אחד מהבעלים של הרשתות לא צריך לדעת על זה: הן נאספות מהקבוצה של העיר, לפי הגאומטריה.
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { cellsOf, cellSet } from './occlusion.js';
 import { createViewSlack } from '../../shared/view_wedge.js';
@@ -12,6 +13,8 @@ import { createViewSlack } from '../../shared/view_wedge.js';
 const MIN_TRI = 40, SCAN = 90; // רק רשתות ששוות את הבדיקה; כל כמה פריימים מחפשים חדשות (שנבנו מאוחר)
 const SKIP = /^city-(walls|ground|prez|detail|shadow)/;
 const SPREAD = /^(brands-signs|city-signs)$/;
+// r5-fly: מכלי טיס — דברים קטנים (חניות, גדרות, שלטים) רק עד המרחק הזה: מעבר לו הם 2–4 פיקסלים. מתקצר בהדרגה עם הגובה
+const SMALL = /^(landside-(cars|signs|people|barriers)|airport-(fence|signs)|marina)/, SMALL_D = 550, SPREAD_D = [1100, 550];
 const PAD = 1.5; // מ' סביב הרשת
 const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
 
@@ -66,7 +69,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
     const cells = cellsOf({ p }, 0, n - (n % 3));
     for (let i = 0; i < cells.length; i += 5) { cells[i] -= PAD; cells[i + 1] += PAD; cells[i + 2] -= PAD; cells[i + 3] += PAD; cells[i + 4] += PAD; }
-    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false });
+    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false, small: SMALL.test(o.name) });
     return queue.length > 0;
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
@@ -96,13 +99,20 @@ export function createStaticCull({ root, occ, defer = null }) {
     if (!camera) { if (s.all) return; for (; n < s.n; n++) a[n] = n; s.all = true; s.slack.s.x = 1e9; } else {
       if (!s.slack.stale(camera)) return;
       s.slack.take(camera);
-      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue; a.set(c.i, n); n += c.i.length; }
+      const e = camera.matrixWorld.elements, D = FV.on ? SPREAD_D[0] + (SPREAD_D[1] - SPREAD_D[0]) * FV.k : Infinity;
+      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue;
+        if (FV.on && (c.x - e[12]) ** 2 + (c.z - e[14]) ** 2 + FV.alt * FV.alt > (D + c.r) ** 2) continue; a.set(c.i, n); n += c.i.length; }
       s.all = false;
     }
     s.o.geometry.setDrawRange(0, n);
     s.attr.clearUpdateRanges();
     if (n) { s.attr.addUpdateRange(0, n); s.attr.needsUpdate = true; }
     if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
+  }
+  function farOff(e, camera) {
+    const b = e.cells.b, m = camera.matrixWorld.elements;
+    const dx = Math.max(b[0] - m[12], m[12] - b[1], 0), dz = Math.max(b[2] - m[14], m[14] - b[3], 0);
+    return dx * dx + dz * dz + FV.alt * FV.alt > SMALL_D * SMALL_D;
   }
   const moved = (e) => { const a = e.o.matrixWorld.elements, b = e.m; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) return true; return false; };
 
@@ -132,7 +142,7 @@ export function createStaticCull({ root, occ, defer = null }) {
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
         if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || moved(e)) { o.layers.enable(0); list.splice(i, 1); continue; }
         if (!o.visible) continue;
-        const off = active && occ.hidden(e.cells);
+        const off = (active && occ.hidden(e.cells)) || (e.small && FV.k > 0.5 && farOff(e, camera));
         if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
       }
       for (let i = movers.length - 1; i >= 0; i--) {

@@ -84,7 +84,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   let listenOn = false, ls = 0; // הקשבה
   let waveOn = false, wv = 0; // נפנוף ביד ימין (נוסע שמחכה למונית — jobs/taxi.js): מטרה, ומשקל מוחלק
   let pointOn = false, pw = 0, pointSide = 1; // הצבעה קדימה (החבר ברכב מראה משהו בדרך): מטרה, משקל, יד (1 = ימין)
-  let car = false, lowSeat = null, carK = 0; // ישיבה ברכב במקום ליד שולחן
+  let car = false, lowSeat = null, carK = 0, legUp = 0; // ישיבה ברכב במקום ליד שולחן
   // מחוות בשם (gestures.js): gKind — המבוקשת, gShow — המוצגת (החלפה: הישנה יוצאת ואז החדשה נכנסת), gT0 — תחילת המוצגת
   let gKind = null, gUntil = 0, gw = 0, gShow = null, gT0 = 0;
   let holding = false, hk = 0; // חפץ ביד ימין (npc.hold): האצבעות אוחזות
@@ -185,7 +185,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       const a = clamp(acc, -5, 4) * 0.012, l = clamp((turnV * v) / 9.8, -0.4, 0.4) * 0.5;
       pWalk.hp += a; pWalk.hdp -= a; pWalk.hr -= l * 0.75; pWalk.hx += l * 0.5; pWalk.hdr += l * 0.6; pWalk.ny -= clamp(turnV * 0.05, -0.15, 0.15); pWalk.hdy -= clamp(turnV * 0.07, -0.2, 0.2);
     }
-    if (wt > 0) { chairPose(pSit, t + ofs, ease(carK), lowSeat); applyPosture(pSit, posture * (lowSeat ? 0.3 : 0.6)); }
+    if (wt > 0) { chairPose(pSit, t + ofs, ease(carK), lowSeat); if (legUp && carK > 0.5) { pSit.ly += legUp; pSit.ry += legUp; pSit.lz -= legUp; pSit.rz -= legUp; } applyPosture(pSit, posture * (lowSeat ? 0.3 : 0.6)); }
     // מיזוג: גוף — סכום משוקלל; מטרות IK — משוקללות גם במשקל ה-IK של כל תנוחה (בלי "זבל" של תנוחה בלי IK)
     mixPose(pose, pStand, ws, pWalk, ww, pSit, wt);
     const aL = pStand.ikLw * ws, bL = pWalk.ikLw * ww, cL = pSit.ikLw * wt, sL = aL + bL + cL, aR = pStand.ikRw * ws, bR = pWalk.ikRw * ww, cR = pSit.ikRw * wt, sR = aR + bR + cR;
@@ -255,6 +255,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     pointing: () => pointOn,
     // 'car' — ישיבה ברכב (ידיים על הירכיים, גב למשענת) · 'chair' — ליד שולחן (ברירת המחדל)
     setSeat(mode, low = null) { car = mode === 'car'; lowSeat = car ? low : null; },
+    setLegs(v) { legUp = v || 0; }, // כלי טיס: הרצפה גבוהה — הרגליים קדימה ולמעלה (מ'), שלא ייצאו מתחת לגוף
     update,
     apply,
     pose, talker, fidget,

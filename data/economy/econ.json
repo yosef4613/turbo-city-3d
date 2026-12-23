@@ -1153,6 +1153,20 @@
      "label": "בלי שריטה ליד המטוס"
     },
     "storm": 0.25
+   },
+   "air": {
+    "name": "עבודות אוויר",
+    "rate": 260,
+    "unlock": "jobs:air",
+    "time": {
+     "base": 90,
+     "perMeter": 0.03
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.25,
+     "label": "טיסה חלקה"
+    }
    }
   },
   "alias": {

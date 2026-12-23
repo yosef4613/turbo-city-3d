@@ -1,6 +1,7 @@
 // גשר המיתרים על המסילה מעל שפך הנהר (r4-bridges, מכונה 58) — בסגנון גשר הכניסה לירושלים.
 // התכנון (נקודות, מיתרים, מעבר) — src/shared/cablebridge.js. כאן: הגרסה הפשוטה התמידית (base.js, 2 קריאות ציור), הריצוף,
 // סיפוני ההליכה וההתנגשות, והפירוט הקרוב (detail.js): נטען ב-import דינמי ב-260–600 מ' (לפי האיכות), נבנה בתקציב (ctx.defer) ומשתחרר רחוק.
+import { flightView as FV } from '../../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { planCableBridge } from '../../../../shared/cablebridge.js';
 import { heightAt, isWater } from '../../../../shared/terrain.js';
@@ -68,7 +69,7 @@ export function createCable({ world, env, ctx }) {
       far.lite = d > (MID[q] || MID.low);
       mBody.visible = !far.lite; mLines.visible = d < (LINES[q] || LINES.low);
       mBody.castShadow = d < SHADOW;
-      if (d < nr) load();
+      if (d < nr) { if (!FV.fast) load(); } // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
       else if (d > nr + 500 && (D.state === 'on' || D.state === 'building')) free();
       if (D.group) D.group.visible = d < nr + 60;
     },

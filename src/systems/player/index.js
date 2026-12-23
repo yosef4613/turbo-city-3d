@@ -259,7 +259,19 @@ export default function createPlayer() {
     return DRIVE_MODES[camIdx];
   }
 
+  const isAir = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'air'; }; // r5-fly (vehicles/air)
   const isBoat = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'boat'; };
+  // r5-boats: סירה גדולה — המרכז שלה רחוק מהמזח (יאכטה 18 מ' — 9 מ' ויותר): הקרובה שהדופן שלה עד 2.4 מ' מיוסף
+  function boatBeside() {
+    let best = null, bd = 2.4;
+    for (const o of V().list()) {
+      if (o.driver !== 'none' || (o.x - foot.x) ** 2 + (o.z - foot.z) ** 2 > 225 || !isBoat(o)) continue;
+      const sp = V().spec(o.type), c = Math.cos(o.heading), s = Math.sin(o.heading), dx = foot.x - o.x, dz = foot.z - o.z;
+      const d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - sp.w / 2), Math.max(0, Math.abs(-dx * s + dz * c) - sp.len / 2));
+      if (d < bd) { bd = d; best = o.id; }
+    }
+    return best;
+  }
   // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
   const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel() || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
   // נקודת יבשה ליד הסירה (עד 9 מ' מהדופן) — לשם יורדים. אין — null
@@ -323,6 +335,8 @@ export default function createPlayer() {
     const v = id && V().get(id);
     if (!v) return false;
     if (state === 'drive' && vid === id) return true;
+    const air = isAir(v);
+    if (air && !instant) { const r = V().air.canEnter(id); if (!r.ok) { if (r.why) ctx.api('ui').toast(r.why, { kind: 'warn', ms: 3200 }); return false; } }
     foot.pace = 1;
     if (state === 'drive' || state === 'enter') return false;
     const fromExit = state === 'exit';
@@ -335,7 +349,7 @@ export default function createPlayer() {
     pendingExit = false;
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
     // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v) || !doorFree(v, geo)) {
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || air || isBoat(v) || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -357,6 +371,30 @@ export default function createPlayer() {
       approachT = 0; approachStall = 0;
     }
     ctx.emit('player:enter-vehicle', { vid: id, type: v.type });
+    if (air) ctx.emit('air:enter', { vid: id, type: v.type });
+    return true;
+  }
+  // r5-fly: יורדים מכלי טיס — רק על הקרקע. במנחת גבוה (גג בית החולים, מגדל הרקיע, המלון) יוצאים אל המרפסת שלו (city/rooms/highdeck.js)
+  let airToastT = -9;
+  function exitAir(v) {
+    const Va = V(), old = vid, r = Va.air.canExit(old);
+    if (!r.ok) {
+      pendingExit = false;
+      if (simT - airToastT > 1.5) { airToastT = simT; ctx.api('ui').toast(r.why, { kind: 'warn', ms: 2600 }); }
+      ctx.emit('player:exit-blocked', { vid: old, reason: 'air' });
+      return false;
+    }
+    const s = Va.air.exitSpot(old), C = ctx.api('city');
+    if (!geo) geo = seatGeometry(Va, old);
+    const w = s.deck ? s : standable(v, s.x, s.z) ? s : standable(v, s.other.x, s.other.z) ? s.other : altExit(v, geo) || s;
+    Va.setDriver(old, 'none');
+    state = 'foot'; vid = null; geo = null; approach = null; pendingExit = false;
+    foot.x = w.x; foot.z = w.z; foot.heading = headingOf(w.x - v.x, w.z - v.z); foot.y = s.deck ? s.y : ground(w.x, w.z, v.y);
+    foot.speed = 0; foot.vy = 0; foot.grounded = true; savePrev(foot);
+    cam.yaw = v.heading; cam.pitch = -0.2;
+    ctx.emit('player:exit-vehicle', { vid: old });
+    ctx.emit('air:exit', { vid: old, type: v.type, pad: s.pad });
+    if (s.deck) { const D = C.decks && C.decks(); if (D) D.open(s.deck, { at: { x: w.x, z: w.z, heading: foot.heading } }); }
     return true;
   }
 
@@ -364,14 +402,16 @@ export default function createPlayer() {
     if (!vid || (state !== 'drive' && state !== 'enter')) return false;
     const v = V().get(vid);
     const old = vid;
+    if (v && isAir(v)) return exitAir(v);
     // סירה: יורדים רק ליבשה (חוף/מזח) קרובה — לא בלב ים
     let land = null;
     if (v && isBoat(v)) {
       land = landNear(v);
       if (!land) {
         pendingExit = false;
-        if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
-        ctx.emit('player:exit-blocked', { vid: old, reason: 'water' });
+        const ev = { vid: old, reason: 'water', handled: false }; // handled — מערכת אחרת טיפלה (boats: איש המעגן קושר את הסירה במקום שלה)
+        ctx.emit('player:exit-blocked', ev);
+        if (!ev.handled && simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
         return false;
       }
     }
@@ -491,6 +531,11 @@ export default function createPlayer() {
       const sp = specOf(u.type), r = ((sp ? sp.len : 4.6) + len) / 2 + 0.4;
       if ((u.x - pose.x) ** 2 + (u.z - pose.z) ** 2 < r * r) V().despawn(u.id);
     }
+  }
+  // r5-fly: כלי טיס נטען על מנחת (הקרוב לשמירה) — לא באוויר, לא על גג ולא על כביש
+  function airPose(type, x, z) {
+    const A = V().air, s = A.spec(type), p = A.nearestPad(x, z, s.air) || null;
+    return p ? { x: p.x, z: p.z, y: p.y, heading: p.heading } : { x, z, heading: 0 };
   }
   function spawnSaved(car, pose) {
     const sp = specOf(car.type || 'van');
@@ -981,7 +1026,7 @@ export default function createPlayer() {
           V().setControls(vid, k);
           steerS = damp(steerS, steer, 7, dt);
           if (use) {
-            if (Math.abs(v.speed) < 2.5) exit();
+            if (Math.abs(v.speed) < 2.5 || isAir(v)) exit();
             else pendingExit = true; // בולמים ואז יוצאים
           }
         } else if (pendingExit) {
@@ -1084,8 +1129,10 @@ export default function createPlayer() {
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
         }
         if (controlEnabled && use && st0 === 'foot') {
-          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => v.driver === 'none' || v.driver === 'ai');
-          if (id) enter(id);
+          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => (v.driver === 'none' || v.driver === 'ai') && Math.abs(v.y - foot.y) < 3.5) || boatBeside();
+          const lk = id && V().moored ? V().moored(id) : null;
+          if (lk && lk.lock) ctx.api('ui').toast(lk.lock, { kind: 'info', icon: 'anchor', ms: 2600 }); // r5-boats: סירה למכירה / בעבודה
+          else if (id) enter(id);
         }
       }
       // קטע מצולם
@@ -1105,7 +1152,7 @@ export default function createPlayer() {
       if ((envCheck += real || 0) > 1) { envCheck = 0; applyEnvMap(); }
       const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
       const cm = cameraMode();
-      char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
+      char.mesh.visible = pup ? pup.visible && !hiddenBy : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);
@@ -1125,6 +1172,7 @@ export default function createPlayer() {
         const c = _car;
         c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
         c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
+        c.air = spec && spec.kind === 'air' ? Va.air.state(vid) : null; // r5-fly: מצלמת הטיסה
         info.car = c;
       } else info.car = null;
       const fo = info.foot;
@@ -1165,7 +1213,12 @@ export default function createPlayer() {
       else if (lastVid && V().get(lastVid) && V().get(lastVid).driver === 'none') V().despawn(lastVid);
       lastVid = null;
       const car = s.car && typeof s.car === 'object' && typeof s.car.type === 'string' ? s.car : null;
-      if (s.mode === 'drive') {
+      if (s.mode === 'drive' && isAir({ type: (car && car.type) || s.vtype })) {
+        const type = (car && car.type) || s.vtype, pose = airPose(type, Number(s.x) || 2560, Number(s.z) || 3462);
+        const id = spawnSaved(car || { type }, pose);
+        if (id) enter(id, true); else teleport(pose.x, pose.z, pose.heading);
+        rig.reset();
+      } else if (s.mode === 'drive') {
         const type = (car && car.type) || s.vtype || 'van';
         const boat = isBoat({ type });
         const x = s.x, z = s.z;
@@ -1182,7 +1235,7 @@ export default function createPlayer() {
         // הרכב שחנה ליד — מחכה שם
         if (car && Number.isFinite(car.x) && Number.isFinite(car.z)) {
           const boat = isBoat(car);
-          if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
+          if (isAir(car)) spawnSaved(car, airPose(car.type, car.x, car.z)); else if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }

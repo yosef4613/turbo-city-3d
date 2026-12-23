@@ -32,14 +32,16 @@ export function withHighDecks(lm, { world, env, ctx }) {
   };
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu; menu = null; const o = q.options[e.choice]; if (o && o.run) { try { const r = o.run(D); if (typeof r === 'string') D.toast(r); } catch (err) { ctx.warn('מרפסת: ' + (err && err.message)); } } });
 
+  ctx.on('player:enter-vehicle', () => { if (cur) close(); }); // r5-fly: עולים למסוק שעל המנחת
   function open(id, o = {}) {
     const d = defs.get(id); if (!d || cur) return false;
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     cur = d; fresh = 2; D.t = 0;
+    const vr = d.variant ? d.variant() : 0; if (d._geo && d._vr !== vr) { d._geo.dispose(); d._geo = null; } d._vr = vr; // variant() — מה שמשתנה בין ביקורים (המסוק של המלון)
     if (d.build && !d._geo) { const g = new Geo(4096); d.build(g, { col, K, IN: [K.INDOOR, 0, 3, 0], PL: [K.PLAIN, 0, 3, 0], LAMP: [K.LAMP, 0, 3, 0] }); d._geo = g.build(); d._geo.computeBoundingSphere(); }
     if (d._geo) { mesh = new THREE.Mesh(d._geo, env.mats.facade); mesh.name = 'deck-' + id; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true; mesh.userData.shadow = false; call('render', 'add', mesh); }
     call('player', 'setPlatform', { ground: d.ground, boxes: d.boxes || null });
-    const s = (d.spots && (d.spots[o.spot] || d.spots.main)) || { x: 0, z: 0, heading: 0 };
+    const s = o.at || (d.spots && (d.spots[o.spot] || d.spots.main)) || { x: 0, z: 0, heading: 0 };
     call('player', 'setControlEnabled', true); call('player', 'teleport', s.x, s.z, s.heading || 0);
     if (d.open) d.open(D);
     ctx.emit('decks:open', { id }); return true;

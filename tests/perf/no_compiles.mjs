@@ -122,6 +122,17 @@ const SCN = {
     }
   } },
   // נזק: שקעים, עשן, אש ורכב הרוס
+  // r5-boats: המזח, התצוגה, ניסיון, קנייה, עבודה עם המבדוק הצף, ושיט — ביום ובלילה
+  boats: { tod: 12, run: async () => {
+    const S = window.__NC, T = S.T, B = S.A('boats'), P = S.A('player'); S.foot(); S.A('economy').add(2e5, 't');
+    for (const tod of [12, 22]) {
+      T.setTime(tod); S.ph('pier' + tod); P.teleport(904, 1050, -1.57); S.f(40);
+      S.ph('preview' + tod); P.teleport(893.9, 1051.7, 3.14); S.f(20); B.openShop('M-650'); S.f(30); S.A('ui').closePhone(); S.f(10);
+      S.ph('try' + tod); B.tryBoat('Y-60'); S.f(60); B.endTry(); S.f(20);
+      S.ph('buy' + tod); const r = B.buy('J-110', 1); S.f(40); B.hurry(120); S.f(20);
+      S.ph('work' + tod); P.teleport(910, 1048.3, 0); S.f(20); B.order(r.id, 'engine', 1); S.f(120); B.hurry(60); S.f(20);
+    }
+  } },
   damage: { tod: 12, run: async () => {
     const S = window.__NC, V = S.A('vehicles'), P = S.A('player'), id = S.car('sport'); V.setDamageMul(id, 5); S.f(2);
     const r = S.A('world').poi('airport_runway'), h = Math.PI / 2; let g = null;

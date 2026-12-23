@@ -8,5 +8,7 @@ import journal from './journal.js';
 import flights from './flights.js';
 import growth from './growth.js';
 import house from './house.js';
+import air from './air.js';
+import boats from './boats.js'; // r5-boats
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, air, boats };

@@ -37,6 +37,7 @@ const MIN_SHOW = 450;                 // מ"ש: מסך המעבר לא מהבה�
 const OV_BG = 'radial-gradient(ellipse at 50% 40%,#5a4128 0%,#2c1e12 55%,#150d07 100%)';
 
 export default function create() {
+  const isAirCar = (vid) => { const V = api('vehicles'); return !!(V && V.air && V.air.is && V.air.is(vid)); };
   let ctx = null, R = null;
   let cfg = null, plan = null, model = null;
   let group = null, far = null, near = null, nearGlass = null, innerG = null; // innerG — הפנים, רק כשהשחקן בפנים
@@ -493,7 +494,8 @@ export default function create() {
           else lastValid = { x: p.x, z: p.z };
         } else if (mode === 'drive') {
           const vid = call('player', 'vehicle');
-          if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
+          if (vid != null && isAirCar(vid)) lastVeh = null; // מסוק ומטוס: טסים מעל הבית, והקירות נבדקים בטיסה עצמה (vehicles/air)
+          else if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
           else lastVeh = { x: p.x, z: p.z };
         }
         // הדלת: נכנסים בהליכה, בלי כפתור (core/walkdoor.js). ברכב שעצר ליד הבית — רק "E, לצאת מהרכב"
@@ -631,6 +633,7 @@ export default function create() {
       syncCars: () => (house8 ? house8.syncCars() : false),
       // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
       camHit,
+      padInfo: () => (house8 ? house8.padInfo() : null), // r5-fly: המנחת של הבית (רמות 7–8), או null
       padClear: (on) => (house8 ? house8.padClear(on) : null), // המנחת: לפנות את המסוק החונה (משימות)
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),

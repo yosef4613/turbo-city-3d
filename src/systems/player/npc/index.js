@@ -519,7 +519,7 @@ export function createNpc(ctx) {
     n.h = wrapAngle(v.heading + rd.lh);
     n.walk = null; n.turnTo = null;
     if (n.state !== 'sit') n.state = 'sit';
-    n.anim.set('sit');
+    n.anim.set('sit'); if (n.anim.setLegs) n.anim.setLegs(q.legs);
     n.fstate = 'sit';
     return true;
   }
@@ -574,7 +574,7 @@ export function createNpc(ctx) {
     if (n.follow && !n.rider) {
       let q = null;
       try { q = n.follow(); } catch { q = null; }
-      if (q && q.vid) applyLocal(n, q);
+      if (q && q.vid) { applyLocal(n, q); if (q.legs && n.anim.setSeat) { n.carSeat = true; n.anim.setSeat('car'); } } // r5-air-shop: נוסע בכלי טיס
       else if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
         n.walk = null; n.turnTo = null;
         n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);
