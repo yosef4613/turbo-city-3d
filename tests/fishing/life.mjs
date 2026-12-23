@@ -93,7 +93,7 @@ try {
     ok('טאב רישיונות: שלושה', (await page.locator('.tcui .fj-lic').count()) === 3);
     await shot('03-journal-licences');
     await page.locator('.tcui .fj-chip[data-id="t-ach"]').click(); await settle(300, 6);
-    ok('טאב הישגים: חמישה', (await page.locator('.tcui .fj-ach').count()) === 5);
+    ok('טאב הישגים: 17', (await page.locator('.tcui .fj-ach').count()) === 17);
     await shot('04-journal-achievements');
     await page.locator('.tcui .fj-chip[data-id="t-species"]').click(); await settle(200, 4);
     await key('KeyP', 20); await settle(400, 10);

@@ -183,6 +183,16 @@ export default function create() {
     return { sum, count: fish.length, fish };
   }
 
+  // הזמנה: דג אחד מהמין הזה (היקר ביותר) יוצא מהצידנית ומשולם פי mult · מחזיר את הדג עם paid, או null
+  function take(id, where = 'order', mult = 2) {
+    let i = -1;
+    for (let k = 0; k < G.creel.length; k++) if (G.creel[k].id === id && (i < 0 || G.creel[k].value > G.creel[i].value)) i = k;
+    if (i < 0) return null;
+    const [r] = G.creel.splice(i, 1), paid = Math.round(priceOf(r, 1) * mult);
+    G.sold += 1; G.earned += paid; call('economy', 'add', paid, 'fishing:הזמנה'); ctx.emit('fishing:sold', { sum: paid, count: 1, where });
+    return { ...r, paid };
+  }
+
   // ---------- רישיונות ----------
   function licence(id) {
     if (G.lic[id]) return 'owned';
@@ -248,7 +258,7 @@ export default function create() {
     // ציוד
     gear: gearApi, ownedItem, shopItem,
     // צידנית, יומן, מכירה
-    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote,
+    creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote, take,
     log: () => ({ species: Object.fromEntries(Object.entries(G.n).map(([id, n]) => [id, { n, best: G.rec[id] ? { ...G.rec[id] } : null }])), total: G.total, lost: G.lost, released: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, water: { ...G.water }, best: G.best ? { ...G.best } : null }),
     land, lost,
     // רישיונות

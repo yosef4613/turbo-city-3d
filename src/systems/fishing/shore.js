@@ -167,6 +167,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   }
   function hookFish() {
     S.c = engine.catchFish({ rod: S.rod, bait: S.bait, water: S.spot.water, zone: S.spot.zone, easy: S.first }, rnd);
+    if (api.special) S.c = api.special(S.c, S.spot.id); // דג היום (life/rewards.js)
     setFish(S.c);
     S.comeFrom = (rnd() - 0.5) * 2.4;
   }

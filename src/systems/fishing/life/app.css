@@ -32,7 +32,9 @@
 .tcui .fj-lic.on { border-color: rgba(99,217,154,.45); }
 .tcui .fj-lichead { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .tcui .fj-lichead .tx, .tcui .fj-ach .tx, .tcui .fj-trophy .tx { flex: 1; min-width: 0; }
-.tcui .fj-lic .tx small, .tcui .fj-ach .tx small, .tcui .fj-trophy .tx small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .fj-lic .tx small, .tcui .fj-ach .tx small, .tcui .fj-trophy .tx small, .tcui .fj-album .tx small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .fj-album .tx b { display: block; }
+.tcui .fj-album .pill { flex: none; }
 .tcui .fj-prog { display: flex; align-items: center; gap: 8px; font-size: var(--tc-fs-xs); margin: 4px 0; }
 .tcui .fj-prog span { width: 46px; color: var(--tc-mut); }
 .tcui .fj-ach, .tcui .fj-trophy { display: flex; align-items: center; gap: 10px; }
@@ -43,3 +45,5 @@
 .tcui .fj-page p { margin: 0; padding: 6px 0; border-bottom: 1px solid #9db7c6; font-size: var(--tc-fs-xs); line-height: 1.5; }
 .tcui .fj-title { display: block; font-size: var(--tc-fs-md); text-align: center; margin: 4px 0 6px; }
 .tcui .fj-page .fj-sign { font-style: italic; text-align: center; border: 0; }
+.tcui .fj-sticker { position: absolute; bottom: 4px; left: 5px; width: 17px; height: 17px; line-height: 17px; text-align: center; border-radius: 50%; background: #f2c14e; color: #5a3c08; font-size: 11px; transform: rotate(-12deg); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.tcui .fj-album.on { border-color: #e0b23c; }

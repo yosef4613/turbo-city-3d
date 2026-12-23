@@ -57,10 +57,12 @@ export async function createSea(ctx, core) {
       toast('לים העמוק צריך רישיון דיג עמוק. חסרות עוד ' + [a ? a + ' תפיסות בבריכה' : '', c ? c + ' מהחוף' : ''].filter(Boolean).join(' ו-'), 'warn', 5200); return;
     }
     const W = sea(); if (W.storm) { deck.line(b, 'storm_no'); return; }
-    ask(`"${b.def.name}" — ${b.def.kind}, ${b.def.knots} קשר, עם סקיפר. לכמה זמן?`, [...D.rental.hours.map((h) => [`${HE_H(h)} · ₪${model.price(b.def, h)}`, () => rent(b, h)]), ['לא עכשיו', () => {}]]);
+    ask(`"${b.def.name}" — ${b.def.kind}, ${b.def.knots} קשר, עם סקיפר. לכמה זמן?`, [...D.rental.hours.map((h) => [`${HE_H(h)} · ₪${rentPrice(b, h)}`, () => rent(b, h)]), ['לא עכשיו', () => {}]]);
   }
+  // אלבום הים (מסביב לדיג) נותן הנחה קבועה
+  const rentPrice = (b, h) => Math.round(model.price(b.def, h) * (core.rentFactor ? core.rentFactor() : 1));
   function rent(b, hours) {
-    const price = model.price(b.def, hours); if (!idle(b)) return;
+    const price = rentPrice(b, hours); if (!idle(b)) return;
     if (!call('economy', 'spend', price, 'fishing:השכרת סירה')) { toast(`אין מספיק כסף — צריך ₪${price}`, 'warn'); return; }
     gear.warm(); G.rental = { boat: b.id, from: now(), hours, paid: price, baits: { ...b.def.baits }, warned: false, out: false };
     deck.line(b, 'ready'); ctx.emit('fishing:rent', { boat: b.id, hours, price });
@@ -227,7 +229,7 @@ export async function createSea(ctx, core) {
       if (f.bite <= 0) {
         if (f.none) { roll(); return; }
         const fish = model.catchFish(f.cfg, cond(), rnd); if (!fish) { f.none = true; f.bite = 6; return; }
-        f.fish = fish; f.phase = 'bite'; f.t = 0; sfx('ratchet', 0.9); gear.bite(); ctx.emit('fishing:bite', { water: 'sea', spot: f.spot ? f.spot.id : 'SEA' });
+        f.fish = core.special ? core.special(fish, f.spot ? f.spot.id : 'SEA') : fish; f.phase = 'bite'; f.t = 0; sfx('ratchet', 0.9); gear.bite(); ctx.emit('fishing:bite', { water: 'sea', spot: f.spot ? f.spot.id : 'SEA' });
       }
     } else if (f.phase === 'bite') {
       ui.status('נשיכה!', 'F — להכות', true); ui.keys(null);
