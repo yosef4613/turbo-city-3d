@@ -7,6 +7,7 @@
 //              sec?, doing?: 'מחפשים…', pose?, sfx?,                               — עבודה: כמה זמן, מה כתוב, איזו תנוחה
 //              take?: id, put?: id, putAt?: [x,z,yaw], y?, show?: [id], hide?: [id], — חפצים (take: מהחדר ליד; put: מהיד לחדר; empty: true — היד מתרוקנת)
 //              flag?: 'x' | { x: v }, go?: [{ char, at }], gesture?: { char, kind },
+//              wear?: { char, id } (חפץ על הראש),
 //              shot?: { from: [x,y,z], look: [x,y,z], fov? }, lines?: […],
 //              choice?: { flag, q, options: [{ id, label, lines, if }] } }] }
 //   auto: true — קורה לבד, בלי F (מישהו פונה ליוסף כשנכנסים) · group: 'a' — פעולות סמוכות עם אותו שם נעשות בכל סדר ·
@@ -50,7 +51,7 @@ function sync(E, s, R, vis = {}) { // vis — מה שהוצג / הוסתר בפ�
   }
   for (const [c, P] of LIVE.people) if (!want.has(c)) { release(c, P); LIVE.people.delete(c); }
   const wp = new Set();
-  for (const q of s.props || []) { if (!condOk(q.if)) continue; wp.add(q.id); if (!LIVE.props.has(q.id)) { const v = vis[q.id], on = v === undefined ? !q.hidden : !!v, o = { q, p: null }; LIVE.props.set(q.id, o); if (on) { o.p = roomLook(R, q.prop, { ...q, ...(v && typeof v === 'object' ? v : null) }); if (vis['open:' + q.id]) { if (o.p.open) o.p.open(1); if (o.p.reveal) o.p.reveal(1); } } } }
+  for (const q of s.props || []) { if (!condOk(q.if)) continue; wp.add(q.id); { const o = LIVE.props.get(q.id); if (o && o.q !== q && JSON.stringify([o.q.at, o.q.y, o.q.room, o.q.prop]) !== JSON.stringify([q.at, q.y, q.room, q.prop])) { if (o.p) { R.remove(o.p.group); o.p.dispose(); } LIVE.props.delete(q.id); } } /* אותו שם, מקום אחר בשלב הבא */ if (!LIVE.props.has(q.id)) { const v = vis[q.id], on = v === undefined ? !q.hidden : !!v, o = { q, p: null }; LIVE.props.set(q.id, o); if (on) { o.p = roomLook(R, q.prop, { ...q, ...(v && typeof v === 'object' ? v : null) }); if (vis['open:' + q.id]) { if (o.p.open) o.p.open(1); if (o.p.reveal) o.p.reveal(1); } } } }
   for (const [id, o] of LIVE.props) if (!wp.has(id) && !o.keep) { if (o.p) { R.remove(o.p.group); o.p.dispose(); } LIVE.props.delete(id); }
 }
 const propOf = (id) => LIVE.props.get(id);
@@ -121,10 +122,19 @@ function effects(M, s, st, E, a) {
   if (R) { for (const x of list(a.hide)) hideProp(R, x); for (const x of list(a.show)) showProp(R, x); }
   for (const x of list(a.open)) { const o = propOf(x); if (o && o.p) { if (o.p.open) o.p.open(1); if (o.p.reveal) o.p.reveal(1); } }
   if (a.pick) { const [k, v] = a.pick.split('='); flag(M, E, k, v ?? true); E.emit('side:choice', { id: M.id, step: s.id, choice: v }); }
+  if (a.wear && R) { const P = LIVE.people.get(a.wear.char), sp = (s.props || []).find((x) => x.id === a.wear.id); if (P && sp) { hideProp(R, a.wear.id); vis[a.wear.id] = 0; wearOn(P, sp.prop); } }
   if (typeof a.flag === 'string') flag(M, E, a.flag, true); else for (const [k, v] of Object.entries(a.flag || {})) flag(M, E, k, v);
   for (const g of list(a.go)) { const P = LIVE.people.get(g.char); if (P && P.go) P.go(g.at, g.speed || 1.1); }
   for (const g of list(a.gesture)) { const P = LIVE.people.get(g.char); if (P && P.gesture) P.gesture(g.kind, g.sec || 2.5); }
   if (a.money) { const X = E.api('economy'); if (a.money > 0) X.add(a.money, 'mission:' + M.id); else X.spend(-a.money, 'mission:' + M.id); }
+}
+// כובע / קסדה על הראש של דמות בחדר (עצם הראש של השלד)
+export function wearOn(P, spec) {
+  const head = P.b && P.b.bones && P.b.bones.head; if (!head || P.worn) return;
+  const p = makeProp(spec.kind, { ...spec }), k = spec.fit || 1;
+  p.group.scale.setScalar(k); p.group.position.set(0, spec.lift ?? 0.09, 0.01); p.group.rotation.set(0, Math.PI, 0); // הפנים של הדמות ‎-Z
+  const layer = head.layers.mask; p.group.traverse((x) => { x.layers.mask = layer; x.layers.enable(8); x.castShadow = x.receiveShadow = false; });
+  head.add(p.group); P.worn = p;
 }
 const flag = (M, E, k, v) => E.setFlag(k.startsWith('ss_') ? k : M.id + '.' + k, v);
 
@@ -134,7 +144,7 @@ function speak(M, s, st, E, a, lines, then) {
   if (!L.length) { if (st.R) { letGo(E, st.R); handBack(E); } then(); return; }
   const R = st.R;
   if (R) { hold(E, R); st.talk = { a, who: null }; handBack(E); if (a.shot) cut(E, R, a.shot.from, a.shot.look, a.shot.fov || 46); }
-  st.speaking = true;
+  st.speaking = true; if (st.talk) st.talk.lines = L;
   E.say(M, { kind: 'scene', lines: L }, () => { if (st.gone) return; st.speaking = false; if (st.R) { hush(); letGo(E, st.R); } st.talk = null; then(); });
 }
 const hush = () => { for (const P of LIVE.people.values()) if (P && P.talk) { P.talk(false); P.look(null); } };
@@ -142,10 +152,12 @@ function talkTick(E, st) {
   const T = st.talk, R = st.R;
   if (!T || !R) return;
   const c = E.speaking(), who = c ? c.char : null;
+  // צילום לשורה אחת: { …שורה, shot: { from, look, fov } } — ואחריה המצלמה חוזרת לדובר
+  if (c && c.id !== T.id) { T.id = c.id; const l = (T.lines || []).find((x) => x.id === c.id); if (l && l.shot) { cut(E, R, l.shot.from, l.shot.look, l.shot.fov || 46); T.one = true; } else if (T.one) { T.one = false; T.who = null; if (T.a.shot) cut(E, R, T.a.shot.from, T.a.shot.look, T.a.shot.fov || 46); } }
   if (who === T.who || !who || (LIVE.people.has(who) && !LIVE.people.get(who))) return; // עוד נבנה
   T.who = who;
   for (const [ch, P] of LIVE.people) if (P && P.talk) { P.talk(ch === who); P.look({ x: R.st.x, z: R.st.z }); }
-  if (T.a.shot) return;
+  if (T.a.shot || T.one) return;
   // מי מולנו: הדובר, ואם יוסף מדבר — מי שדיבר לפניו או הקרוב
   let P = LIVE.people.get(who);
   if (P) T.other = P; else P = T.other || [...LIVE.people.values()].filter((q) => q && Number.isFinite(q.x)).sort((x, y) => Math.hypot(x.x - R.st.x, x.z - R.st.z) - Math.hypot(y.x - R.st.x, y.z - R.st.z))[0];
@@ -160,12 +172,14 @@ function talkTick(E, st) {
 function ask(M, s, st, E, c) {
   const o = c.options.filter((x) => condOk(x.if));
   st.ask = { c, o };
+  if (c.shot && st.R) { hold(E, st.R); cut(E, st.R, c.shot.from, c.shot.look, c.shot.fov || 46); } // מה שמחליטים עליו — בתמונה
   E.api('ui').choice('side:' + s.id, c.q, o.map((x) => ({ id: x.id, label: x.label })), { keep: true });
 }
 function answer(M, s, st, E, id) {
   const q = st.ask; if (!q) return false;
   const o = q.o.find((x) => x.id === id); if (!o) return false;
   st.ask = null;
+  if (q.c.shot && st.R) letGo(E, st.R);
   { const U = E.api('ui'); if (U.closeChoice) U.closeChoice('side:' + s.id); }
   flag(M, E, q.c.flag || 'choice', o.id);
   E.emit('side:choice', { id: M.id, step: s.id, choice: o.id });

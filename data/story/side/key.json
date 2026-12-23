@@ -1,108 +1,1072 @@
 {
-  "id": "key", "name": "המפתח שנשכח", "giver": "ss_yotam",
-  "summary": "ליותם יש מפתח ישן של סבא, ואף דלת שמתאימה לו.",
-  "cast": {
-    "ss_yotam": { "name": "יותם", "role": "ילד בן עשר מהעיר העתיקה", "color": "#6fa8dc", "voice": "Leda", "style": "a curious, very serious ten year old boy, quick and earnest, unintentionally funny", "gameVoice": { "pitch": 270, "range": 6, "rate": 6.2, "wave": "triangle", "vibrato": 0.1, "pattern": "up" },
-      "look": { "height": 1.34, "age": 10, "build": { "width": 0.88 }, "skin": "#e0b08e", "hair": { "style": "short", "color": "#5a3f28" }, "outfit": { "top": "shirt", "shirt": "#e9edf2", "main": "#33507a", "trousers": "#2c3446", "shoes": "#3a2a1e" }, "accessories": ["kippah", "tzitzit", "peyot"], "anim": { "posture": 0, "energy": 0.9, "gesture": "lively" } } },
-    "ss_zalman": { "name": "ר׳ זלמן", "role": "השען של השוק", "color": "#c9a24a", "voice": "Algieba", "style": "an old watchmaker in his seventies, dry and patient, speaks slowly like a ticking clock, warm underneath", "gameVoice": { "pitch": 118, "range": 3, "rate": 3.9, "wave": "sine", "vibrato": 0.2, "pattern": "down" },
-      "look": { "height": 1.68, "age": 74, "build": { "width": 0.95, "belly": 0.2 }, "skin": "#cda07e", "hair": { "style": "receding", "color": "#d8d5cf" }, "beard": { "style": "full", "color": "#dedbd5", "length": 1.1 }, "glasses": "round", "face": { "wrinkles": 0.9 }, "outfit": { "top": "vest", "shirt": "#efece2", "main": "#2d3138", "trousers": "#2a2d33", "shoes": "#1c1512" }, "accessories": ["kippah"], "anim": { "posture": 0.4, "energy": 0.3, "gesture": "calm" } } },
-    "ss_shaul": { "name": "שאול", "role": "אחראי הציוד בתחנת הכיבוי", "color": "#7f94a6", "voice": "Achird", "style": "a friendly fire station equipment man in his forties, practical, relaxed", "gameVoice": { "pitch": 140, "range": 4, "rate": 4.8, "wave": "triangle", "vibrato": 0.1, "pattern": "flat" },
-      "look": { "height": 1.78, "age": 44, "build": { "width": 1.06, "belly": 0.2 }, "skin": "#c8956f", "hair": { "style": "short", "color": "#2b221b" }, "outfit": { "top": "overalls", "shirt": "#dfe3e6", "main": "#39536b", "trousers": "#39536b" }, "accessories": ["kippah"] } },
-    "ss_elhanan": { "name": "אלחנן", "role": "מפקד תחנת הכיבוי", "color": "#c8412f", "voice": "Gacrux", "style": "a fire chief in his forties, steady and deep, used to giving orders, suddenly moved and quiet", "gameVoice": { "pitch": 108, "range": 3, "rate": 4.2, "wave": "sine", "vibrato": 0.15, "pattern": "down" },
-      "look": { "height": 1.82, "age": 46, "build": { "width": 1.1, "shoulders": 1.1 }, "skin": "#c99673", "hair": { "style": "short", "color": "#4a4038" }, "beard": { "style": "short", "color": "#5a4f46" }, "outfit": { "top": "shirt", "shirt": "#22324a", "main": "#22324a", "trousers": "#1f2733" }, "accessories": ["kippah"] } }
+ "id": "key",
+ "name": "המפתח שנשכח",
+ "giver": "ss_yotam",
+ "summary": "ליותם יש מפתח ישן של סבא, ואף דלת שמתאימה לו.",
+ "cast": {
+  "ss_yotam": {
+   "name": "יותם",
+   "role": "ילד בן עשר מהעיר העתיקה",
+   "color": "#6fa8dc",
+   "voice": "Leda",
+   "style": "a curious, very serious ten year old boy, quick and earnest, unintentionally funny",
+   "gameVoice": {
+    "pitch": 270,
+    "range": 6,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.34,
+    "age": 10,
+    "build": {
+     "width": 0.88
+    },
+    "skin": "#e0b08e",
+    "hair": {
+     "style": "short",
+     "color": "#5a3f28"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#e9edf2",
+     "main": "#33507a",
+     "trousers": "#2c3446",
+     "shoes": "#3a2a1e"
+    },
+    "accessories": [
+     "kippah",
+     "tzitzit",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0,
+     "energy": 0.9,
+     "gesture": "lively"
+    }
+   }
   },
-  "start": { "after": ["m05"], "at": "old_town_market", "hours": [7, 20], "hook": { "char": "ss_yotam", "shout": { "id": "ss_key.00", "char": "ss_yotam", "text": "סליחה! יש לך במקרה דלת בלי מפתח?" } } },
-  "intro": { "kind": "scene", "lines": [
-    { "id": "ss_key.01", "char": "ss_yotam", "text": "המפתח הזה היה תפור בתוך הבטנה של המעיל של סבא. ניסיתי שלושים ואחת דלתות.", "act": { "gesture": "count" } },
-    { "id": "ss_key.02", "char": "yosef", "text": "ואף אחד לא כעס?" },
-    { "id": "ss_key.03", "char": "ss_yotam", "text": "רק שבעה. האחרון שאל אם אני גנב. אמרתי לו שגנב לא דופק לפני.", "act": { "gesture": "shrug" } },
-    { "id": "ss_key.04", "char": "yosef", "text": "ומה סבא אמר על המפתח?" },
-    { "id": "ss_key.05", "char": "ss_yotam", "text": "כלום. סבא מכר כפתורים. מי תופר מפתח בתוך מעיל בשביל כפתורים?", "act": { "gesture": "think" } } ] },
-  "steps": [
-    { "id": "s1", "type": "give", "from": "ss_yotam", "to": "yosef", "at": "old_town_market", "prop": { "kind": "keys", "label": "המפתח" }, "keep": false, "hint": "קח מיותם את המפתח", "lines": [
-      { "id": "ss_key.06", "char": "yosef", "text": "יש כאן תג. חלוד לגמרי. רואים רק תשע." },
-      { "id": "ss_key.07", "char": "ss_yotam", "text": "ר׳ זלמן השען קורא דברים קטנים. אבל אותי הוא לא מכניס, כי פעם מתחתי לו קפיץ." } ] },
-    { "id": "s2", "type": "room", "room": "market", "name": "השוק", "hint": "היכנס לשוק, אל ר׳ זלמן השען", "inside": "מצא את הדוכן של ר׳ זלמן השען",
-      "people": [{ "char": "ss_zalman", "use": "s_watch" }],
-      "acts": [
-        { "at": [-24.5, -14.0], "room": "crafts", "r": 1.7, "text": "להראות לר׳ זלמן את התג", "hint": "הראה לר׳ זלמן את התג", "lines": [
-          { "id": "ss_key.08", "char": "yosef", "text": "ר׳ זלמן, מה כתוב כאן?" },
-          { "id": "ss_key.09", "char": "ss_zalman", "text": "כתוב שמישהו שמר מפתח בגשם. תן. ואל תנשום." } ] },
-        { "at": [-24.5, -14.0], "room": "crafts", "r": 1.7, "auto": true, "sec": 3, "doing": "ר׳ זלמן מנקה את התג", "sfx": "click", "pose": null, "hint": "ר׳ זלמן מנקה את התג", "lines": [
-          { "id": "ss_key.10", "char": "ss_zalman", "text": "ת״כ, תשע. תחנת כיבוי. זה מפתח של ארונית, של כבאי." },
-          { "id": "ss_key.11", "char": "yosef", "text": "הסבא של הילד מכר כפתורים." },
-          { "id": "ss_key.12", "char": "ss_zalman", "text": "נפתלי? נפתלי הכפתורים? לפני שהדליק גפרור היה שם לידו דלי מים. שנים צחקנו עליו." },
-          { "id": "ss_key.13", "char": "ss_zalman", "text": "אולי לא היינו צריכים לצחוק." } ] } ] },
-    { "id": "s3", "type": "deliver", "cargo": "passenger", "board": ["ss_yotam"], "pickup": "old_town_market", "dropoff": "fire_station", "hint": "קח את יותם אל תחנת הכיבוי", "say": { "kind": "scene", "lines": [
-      { "id": "ss_key.14", "char": "ss_yotam", "text": "סבא? כבאי? הוא פחד מטוסטר." },
-      { "id": "ss_key.15", "char": "yosef", "text": "אולי הוא ידע ממה לפחד." },
-      { "id": "ss_key.16", "char": "ss_yotam", "text": "אתה חושב שהדלת שלושים ושתיים תיפתח?", "optional": true },
-      { "id": "ss_key.17", "char": "yosef", "text": "אני חושב שנדפוק לפני.", "optional": true } ] } },
-    { "id": "s4", "type": "room", "room": "fire", "name": "תחנת הכיבוי", "hint": "היכנס עם יותם לתחנת הכיבוי", "inside": "מצא את ארונית תשע",
-      "people": [{ "char": "ss_yotam", "room": "gear", "at": [-13.4, -4.9, -1.4] }, { "char": "ss_shaul", "use": "tech", "at": [-13.2, -3.4, 0.4] }],
-      "props": [
-        { "id": "locker", "prop": { "kind": "locker", "num": "9", "label": "נ׳ כ׳" }, "at": [-16.5, -5.9, 1.5708], "room": "gear" },
-        { "id": "helmet", "prop": { "kind": "helmet", "num": "9", "label": "הקסדה" }, "at": [-16.75, -5.9, 1.5708], "y": 1.2, "room": "gear", "hidden": true },
-        { "id": "letter", "prop": { "kind": "envelope", "label": "המכתב", "lines": ["לתינוק מרחוב הגפן", "לא דחוף"] }, "at": [-16.7, -5.72, 1.5708], "y": 0.05, "room": "gear", "hidden": true } ],
-      "acts": [
-        { "at": [-12.4, -4.2], "room": "gear", "text": "לשאול את שאול על ארונית תשע", "hint": "שאל את שאול בחדר הציוד", "lines": [
-          { "id": "ss_key.18", "char": "ss_shaul", "text": "תשע? אף אחד לא פותח את תשע. כשעברנו בניין סחבנו אותה סגורה, ארבעה אנשים." },
-          { "id": "ss_key.19", "char": "ss_yotam", "text": "למה לא שברתם את המנעול?" },
-          { "id": "ss_key.20", "char": "ss_shaul", "text": "ארונית של כבאי פותח הכבאי. או מי שהוא נתן לו מפתח." } ] },
-        { "at": [-15.55, -6.3], "room": "gear", "r": 1.3, "face": [-16.5, -5.9], "text": "לסובב את המפתח", "hint": "נסה את המפתח בארונית תשע", "sec": 2.6, "doing": "המנעול חורק", "pose": "turn", "sfx": "clank", "open": "locker", "show": ["helmet", "letter"], "shot": { "from": [-14.7, 1.6, -4.7], "look": [-16.4, 1.2, -5.85], "fov": 50 }, "lines": [
-          { "id": "ss_key.21", "char": "ss_yotam", "text": "שלושים ושתיים!" },
-          { "id": "ss_key.22", "char": "ss_shaul", "text": "הקסדה של נפתלי. הוא היה הראשון שנכנס, תמיד. ואז לילה אחד, ברחוב הגפן, הוא יצא ולא חזר לעבודה." },
-          { "id": "ss_key.23", "char": "ss_yotam", "text": "סבא שלי היה הראשון שנכנס?" } ] },
-        { "at": [-15.55, -6.3], "room": "gear", "r": 1.3, "text": "להרים את המעטפה", "hint": "הרם את המעטפה שבארונית", "sec": 1.2, "doing": "מרימים", "pose": "take", "take": "letter", "lines": [
-          { "id": "ss_key.24", "char": "yosef", "text": "״לתינוק מרחוב הגפן ארבע עשרה. לא דחוף.״" },
-          { "id": "ss_key.25", "char": "ss_yotam", "text": "היא סגורה. מישהו חיכה ארבעים ושש שנה למכתב, ולא ידע." } ],
-          "choice": { "flag": "letter", "q": "המעטפה סגורה, והיא לא שלכם.", "options": [
-            { "id": "open", "label": "לפתוח ולקרוא", "lines": [
-              { "id": "ss_key.26", "char": "yosef", "text": "״הורדתי אותך שלוש קומות, ולא בכית. מאז אני לא מצליח להיכנס לאש. אם אתה קורא את זה, יצאת בסדר. נ׳.״" },
-              { "id": "ss_key.27", "char": "ss_yotam", "text": "הוא לא סיפר לנו. הוא רק הזהיר אותנו מטוסטרים." } ] },
-            { "id": "sealed", "label": "להשאיר אותה סגורה", "lines": [
-              { "id": "ss_key.28", "char": "yosef", "text": "כתוב עליה למי היא שייכת. וזה לא אנחנו." },
-              { "id": "ss_key.29", "char": "ss_shaul", "text": "רחוב הגפן ארבע עשרה. תעלו למפקד. עכשיו. הוא בקומה השנייה." } ] } ] } } ] },
-    { "id": "s5", "type": "room", "room": "fire", "name": "תחנת הכיבוי", "hand": { "kind": "envelope", "label": "המכתב", "lines": ["לתינוק מרחוב הגפן", "לא דחוף"] }, "hint": "עלה אל המפקד, בקומה השנייה",
-      "people": [{ "char": "ss_elhanan", "use": "chief" }, { "char": "ss_yotam", "room": "office", "at": [-1.3, -3.1, 1.3] }],
-      "props": [
-        { "id": "letter", "prop": { "kind": "envelope", "label": "המכתב", "lines": ["לתינוק מרחוב הגפן", "לא דחוף"] }, "at": [0.6, -2.35, 0], "y": 0.78, "room": "office", "hidden": true },
-        { "id": "helmet", "prop": { "kind": "helmet", "num": "9", "label": "הקסדה" }, "at": [1.3, -2.35, 0], "y": 0.78, "room": "office" } ],
-      "acts": [
-        { "at": [0.5, -3.35], "room": "office", "r": 1.6, "text": "להניח את המכתב לפני המפקד", "hint": "הנח את המכתב על שולחן המפקד", "put": "letter", "lines": [
-          { "id": "ss_key.30", "char": "yosef", "text": "אלחנן, אתה מכיר מישהו מרחוב הגפן ארבע עשרה?" },
-          { "id": "ss_key.31", "char": "ss_elhanan", "text": "מאיפה המעטפה הזאת?" },
-          { "id": "ss_key.32", "char": "ss_yotam", "text": "מהארונית של סבא. תשע." },
-          { "id": "ss_key.33", "char": "ss_elhanan", "text": "הייתי בן שמונה חודשים. קומה שלישית. כל חיי אני שואל מי הוריד אותי במדרגות, ואף אחד לא ענה.", "if": "letter=sealed" },
-          { "id": "ss_key.34", "char": "ss_elhanan", "text": "״הורדתי אותך שלוש קומות, ולא בכית. אם אתה קורא את זה, יצאת בסדר. נ׳.״", "if": "letter=sealed" },
-          { "id": "ss_key.35", "char": "ss_elhanan", "text": "היא פתוחה. טוב. גם אני הייתי פותח. קראתם מי התינוק?", "if": "letter=open" },
-          { "id": "ss_key.36", "char": "ss_elhanan", "text": "אני התינוק. ארבעים ושש שנה אני שואל מי הוריד אותי במדרגות, והוא מכר לי כפתורים. כל חורף.", "if": "letter=open" },
-          { "id": "ss_key.37", "char": "ss_yotam", "text": "אז בגלל סבא שלי יש לתחנה מפקד?" },
-          { "id": "ss_key.38", "char": "ss_elhanan", "text": "ובגללו נהייתי כבאי. עכשיו הקסדה. היא של המשפחה, והיא של התחנה. תחליטו אתם." } ] },
-        { "pick": "helmet=boy", "at": [-1.1, -3.5], "room": "office", "r": 1.2, "text": "לשים את הקסדה על יותם", "hint": "לשים על יותם, או לתלות במסדרון התמונות", "hide": "helmet", "lines": [
-          { "id": "ss_key.39", "char": "ss_yotam", "text": "היא גדולה עליי." },
-          { "id": "ss_key.40", "char": "ss_elhanan", "text": "גם עליו היא הייתה גדולה. הוא פשוט נכנס איתה." },
-          { "id": "ss_key.41", "char": "ss_elhanan", "text": "הארונית נשארת כאן, עם השם שלו. ואתה מגיע פעם בשבוע לבדוק שהיא במקום." } ] },
-        { "pick": "helmet=station", "at": [2.6, -14.95], "room": "landing", "r": 1.6, "text": "לתלות את הקסדה ליד התמונות", "sec": 1.8, "doing": "תולים", "pose": "work", "sfx": "place", "hide": "helmet", "lines": [
-          { "id": "ss_key.42", "char": "ss_elhanan", "text": "מול המדרגות. מעכשיו, כל מי שיוצא לקריאה עובר לידו." },
-          { "id": "ss_key.43", "char": "ss_yotam", "text": "ואפשר לבוא לבקר אותה?" },
-          { "id": "ss_key.44", "char": "ss_elhanan", "text": "יש לך מפתח, לא?" } ] } ] }
+  "ss_zalman": {
+   "name": "ר׳ זלמן",
+   "role": "השען של השוק",
+   "color": "#c9a24a",
+   "voice": "Algieba",
+   "style": "an old watchmaker in his seventies, dry and patient, speaks slowly like a ticking clock, warm underneath",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 3,
+    "rate": 3.9,
+    "wave": "sine",
+    "vibrato": 0.2,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.68,
+    "age": 74,
+    "build": {
+     "width": 0.95,
+     "belly": 0.2
+    },
+    "skin": "#cda07e",
+    "hair": {
+     "style": "receding",
+     "color": "#d8d5cf"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#dedbd5",
+     "length": 1.1
+    },
+    "glasses": "round",
+    "face": {
+     "wrinkles": 0.9
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#efece2",
+     "main": "#2d3138",
+     "trousers": "#2a2d33",
+     "shoes": "#1c1512"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.4,
+     "energy": 0.3,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_shaul": {
+   "name": "שאול",
+   "role": "אחראי הציוד בתחנת הכיבוי",
+   "color": "#7f94a6",
+   "voice": "Achird",
+   "style": "a friendly fire station equipment man in his forties, practical, relaxed",
+   "gameVoice": {
+    "pitch": 140,
+    "range": 4,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.78,
+    "age": 44,
+    "build": {
+     "width": 1.06,
+     "belly": 0.2
+    },
+    "skin": "#c8956f",
+    "hair": {
+     "style": "short",
+     "color": "#2b221b"
+    },
+    "outfit": {
+     "top": "overalls",
+     "shirt": "#dfe3e6",
+     "main": "#39536b",
+     "trousers": "#39536b"
+    },
+    "accessories": [
+     "kippah"
+    ]
+   }
+  },
+  "ss_elhanan": {
+   "name": "אלחנן",
+   "role": "מפקד תחנת הכיבוי",
+   "color": "#c8412f",
+   "voice": "Gacrux",
+   "style": "a fire chief in his forties, steady and deep, used to giving orders, suddenly moved and quiet",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 3,
+    "rate": 4.2,
+    "wave": "sine",
+    "vibrato": 0.15,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.82,
+    "age": 46,
+    "build": {
+     "width": 1.1,
+     "shoulders": 1.1
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#4a4038"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#5a4f46"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#22324a",
+     "main": "#22324a",
+     "trousers": "#1f2733"
+    },
+    "accessories": [
+     "kippah"
+    ]
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m05"
   ],
-  "outro": { "kind": "scene", "lines": [
-    { "id": "ss_key.45", "char": "ss_yotam", "text": "יוסף? אני שומר את המפתח. גם אם כבר יודעים מה הוא פותח." },
-    { "id": "ss_key.46", "char": "yosef", "text": "ומה עם שאר הדלתות?" },
-    { "id": "ss_key.47", "char": "ss_yotam", "text": "שיחכו. אני צריך להתנצל בפני שבעה אנשים." } ] },
-  "reward": { "money": 350 },
-  "world": [
-    { "id": "loc", "prop": { "kind": "locker", "num": "9", "label": "נפתלי" }, "room": "fire", "in": "gear", "at": [-16.5, -5.9, 1.5708], "if": "done" },
-    { "id": "hang", "prop": { "kind": "helmet", "num": "9" }, "room": "fire", "in": "landing", "at": [2.6, -14.2, 0], "y": 1.45, "if": ["done", "helmet=station"] },
-    { "id": "sign", "prop": { "kind": "plaque", "brass": true, "w": 0.62, "h": 0.34, "lines": ["נפתלי הכפתורים", "הראשון שנכנס"] }, "room": "fire", "in": "landing", "at": [2.6, -14.1, 0], "y": 1.02, "if": ["done", "helmet=station"] },
-    { "id": "visit", "npc": "ss_yotam", "room": "fire", "in": "gear", "at": [-15.3, -5.2, -0.9], "if": ["done", "helmet=station"], "say": [
-      { "id": "ss_key.48", "char": "ss_yotam", "text": "אני בא כל יום שלישי. שאול נותן לי לספור מסכות." },
-      { "id": "ss_key.49", "char": "ss_yotam", "text": "אתמול הייתה קריאה, וכולם נגעו בקסדה של סבא לפני שיצאו." } ] },
-    { "id": "guard", "npc": "ss_yotam", "at": "old_town_market", "if": ["done", "helmet=boy"], "hold": { "kind": "helmet", "num": "9" }, "say": [
-      { "id": "ss_key.50", "char": "ss_yotam", "text": "הכול בסדר בשוק. בדקתי את כל הטוסטרים." },
-      { "id": "ss_key.51", "char": "ss_yotam", "text": "המפקד אמר שהקסדה תתאים לי בגיל שבע עשרה. סימנתי בלוח." } ] },
-    { "id": "pail", "prop": { "kind": "bucket" }, "at": { "poi": "old_town_market", "off": [0.75, 0.3] }, "if": ["done", "helmet=boy"] }
+  "at": "old_town_market",
+  "hours": [
+   7,
+   20
+  ],
+  "hook": {
+   "char": "ss_yotam",
+   "shout": {
+    "id": "ss_key.00",
+    "char": "ss_yotam",
+    "text": "סליחה! יש לך במקרה דלת בלי מפתח?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_key.01",
+    "char": "ss_yotam",
+    "text": "המפתח הזה היה תפור בתוך הבטנה של המעיל של סבא. ניסיתי שלושים ואחת דלתות.",
+    "act": {
+     "gesture": "count"
+    }
+   },
+   {
+    "id": "ss_key.02",
+    "char": "yosef",
+    "text": "ואף אחד לא כעס?"
+   },
+   {
+    "id": "ss_key.03",
+    "char": "ss_yotam",
+    "text": "רק שבעה. האחרון שאל אם אני גנב. אמרתי לו שגנב לא דופק לפני.",
+    "act": {
+     "gesture": "shrug"
+    }
+   },
+   {
+    "id": "ss_key.04",
+    "char": "yosef",
+    "text": "ומה סבא אמר על המפתח?"
+   },
+   {
+    "id": "ss_key.05",
+    "char": "ss_yotam",
+    "text": "כלום. סבא מכר כפתורים. מי תופר מפתח בתוך מעיל בשביל כפתורים?",
+    "act": {
+     "gesture": "think"
+    }
+   }
   ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "give",
+   "from": "ss_yotam",
+   "to": "yosef",
+   "at": "old_town_market",
+   "prop": {
+    "kind": "keys",
+    "label": "המפתח"
+   },
+   "keep": false,
+   "hint": "קח מיותם את המפתח",
+   "lines": [
+    {
+     "id": "ss_key.06",
+     "char": "yosef",
+     "text": "יש כאן תג. חלוד לגמרי. רואים רק תשע."
+    },
+    {
+     "id": "ss_key.07",
+     "char": "ss_yotam",
+     "text": "ר׳ זלמן השען קורא דברים קטנים. אבל אותי הוא לא מכניס, כי פעם מתחתי לו קפיץ."
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "room",
+   "room": "market",
+   "name": "השוק",
+   "hint": "היכנס לשוק, אל ר׳ זלמן השען",
+   "inside": "מצא את הדוכן של ר׳ זלמן השען",
+   "people": [
+    {
+     "char": "ss_zalman",
+     "use": "s_watch"
+    }
+   ],
+   "acts": [
+    {
+     "at": [
+      -24.5,
+      -14.0
+     ],
+     "room": "crafts",
+     "r": 1.7,
+     "text": "להראות לר׳ זלמן את התג",
+     "hint": "הראה לר׳ זלמן את התג",
+     "lines": [
+      {
+       "id": "ss_key.08",
+       "char": "yosef",
+       "text": "ר׳ זלמן, מה כתוב כאן?"
+      },
+      {
+       "id": "ss_key.09",
+       "char": "ss_zalman",
+       "text": "כתוב שמישהו שמר מפתח בגשם. תן. ואל תנשום."
+      }
+     ]
+    },
+    {
+     "at": [
+      -24.5,
+      -14.0
+     ],
+     "room": "crafts",
+     "r": 1.7,
+     "auto": true,
+     "sec": 3,
+     "doing": "ר׳ זלמן מנקה את התג",
+     "sfx": "click",
+     "pose": null,
+     "hint": "ר׳ זלמן מנקה את התג",
+     "lines": [
+      {
+       "id": "ss_key.10",
+       "char": "ss_zalman",
+       "text": "ת״כ, תשע. תחנת כיבוי. זה מפתח של ארונית, של כבאי."
+      },
+      {
+       "id": "ss_key.11",
+       "char": "yosef",
+       "text": "הסבא של הילד מכר כפתורים."
+      },
+      {
+       "id": "ss_key.12",
+       "char": "ss_zalman",
+       "text": "נפתלי? נפתלי הכפתורים? לפני שהדליק גפרור היה שם לידו דלי מים. שנים צחקנו עליו."
+      },
+      {
+       "id": "ss_key.13",
+       "char": "ss_zalman",
+       "text": "אולי לא היינו צריכים לצחוק."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "deliver",
+   "cargo": "passenger",
+   "board": [
+    "ss_yotam"
+   ],
+   "pickup": "old_town_market",
+   "dropoff": "fire_station",
+   "hint": "קח את יותם אל תחנת הכיבוי",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_key.14",
+      "char": "ss_yotam",
+      "text": "סבא? כבאי? הוא פחד מטוסטר."
+     },
+     {
+      "id": "ss_key.15",
+      "char": "yosef",
+      "text": "אולי הוא ידע ממה לפחד."
+     },
+     {
+      "id": "ss_key.16",
+      "char": "ss_yotam",
+      "text": "אתה חושב שהדלת שלושים ושתיים תיפתח?",
+      "optional": true
+     },
+     {
+      "id": "ss_key.17",
+      "char": "yosef",
+      "text": "אני חושב שנדפוק לפני.",
+      "optional": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "s4",
+   "type": "room",
+   "room": "fire",
+   "name": "תחנת הכיבוי",
+   "hint": "היכנס עם יותם לתחנת הכיבוי",
+   "inside": "מצא את ארונית תשע",
+   "people": [
+    {
+     "char": "ss_yotam",
+     "room": "gear",
+     "at": [
+      -13.4,
+      -4.9,
+      -1.4
+     ]
+    },
+    {
+     "char": "ss_shaul",
+     "use": "tech",
+     "at": [
+      -13.2,
+      -3.4,
+      0.4
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "locker",
+     "prop": {
+      "kind": "locker",
+      "num": "9",
+      "label": "נ׳ כ׳"
+     },
+     "at": [
+      -16.5,
+      -5.9,
+      1.5708
+     ],
+     "room": "gear"
+    },
+    {
+     "id": "helmet",
+     "prop": {
+      "kind": "helmet",
+      "num": "9",
+      "label": "הקסדה"
+     },
+     "at": [
+      -16.75,
+      -5.9,
+      1.5708
+     ],
+     "y": 1.2,
+     "room": "gear",
+     "hidden": true
+    },
+    {
+     "id": "letter",
+     "prop": {
+      "kind": "envelope",
+      "label": "המכתב",
+      "lines": [
+       "לתינוק מרחוב הגפן 14",
+       "לא דחוף"
+      ],
+      "stand": true
+     },
+     "at": [
+      -16.56,
+      -5.76,
+      1.5708
+     ],
+     "y": 1.2,
+     "room": "gear",
+     "hidden": true
+    }
+   ],
+   "acts": [
+    {
+     "at": [
+      -12.4,
+      -4.2
+     ],
+     "room": "gear",
+     "text": "לשאול את שאול על ארונית תשע",
+     "hint": "שאל את שאול בחדר הציוד",
+     "lines": [
+      {
+       "id": "ss_key.18",
+       "char": "ss_shaul",
+       "text": "תשע? אף אחד לא פותח את תשע. כשעברנו בניין סחבנו אותה סגורה, ארבעה אנשים."
+      },
+      {
+       "id": "ss_key.19",
+       "char": "ss_yotam",
+       "text": "למה לא שברתם את המנעול?"
+      },
+      {
+       "id": "ss_key.20",
+       "char": "ss_shaul",
+       "text": "ארונית של כבאי פותח הכבאי. או מי שהוא נתן לו מפתח."
+      }
+     ]
+    },
+    {
+     "at": [
+      -15.55,
+      -6.3
+     ],
+     "room": "gear",
+     "r": 1.3,
+     "face": [
+      -16.5,
+      -5.9
+     ],
+     "text": "לסובב את המפתח",
+     "hint": "נסה את המפתח בארונית תשע",
+     "sec": 2.6,
+     "doing": "המנעול חורק",
+     "pose": "turn",
+     "sfx": "clank",
+     "open": "locker",
+     "show": [
+      "helmet",
+      "letter"
+     ],
+     "shot": {
+      "from": [
+       -14.7,
+       1.6,
+       -4.7
+      ],
+      "look": [
+       -16.4,
+       1.2,
+       -5.85
+      ],
+      "fov": 50
+     },
+     "lines": [
+      {
+       "id": "ss_key.21",
+       "char": "ss_yotam",
+       "text": "שלושים ושתיים!"
+      },
+      {
+       "id": "ss_key.22",
+       "char": "ss_shaul",
+       "text": "הקסדה של נפתלי. הוא היה הראשון שנכנס, תמיד. ואז לילה אחד, ברחוב הגפן, הוא יצא ולא חזר לעבודה."
+      },
+      {
+       "id": "ss_key.23",
+       "char": "ss_yotam",
+       "text": "סבא שלי היה הראשון שנכנס?"
+      }
+     ]
+    },
+    {
+     "at": [
+      -15.55,
+      -6.3
+     ],
+     "room": "gear",
+     "r": 1.3,
+     "text": "להסתכל על המעטפה",
+     "hint": "הסתכל על המעטפה שבארונית",
+     "lines": [
+      {
+       "id": "ss_key.24",
+       "char": "yosef",
+       "text": "״לתינוק מרחוב הגפן ארבע עשרה. לא דחוף.״",
+       "shot": {
+        "from": [
+         -15.8,
+         1.52,
+         -5.5
+        ],
+        "look": [
+         -16.56,
+         1.28,
+         -5.78
+        ],
+        "fov": 36
+       }
+      },
+      {
+       "id": "ss_key.25",
+       "char": "ss_yotam",
+       "text": "היא סגורה. מישהו חיכה ארבעים ושש שנה למכתב, ולא ידע."
+      }
+     ],
+     "choice": {
+      "flag": "letter",
+      "q": "המעטפה סגורה, והיא לא שלכם.",
+      "options": [
+       {
+        "id": "open",
+        "label": "לפתוח ולקרוא",
+        "lines": [
+         {
+          "id": "ss_key.26",
+          "char": "yosef",
+          "text": "״הורדתי אותך שלוש קומות, ולא בכית. מאז אני לא מצליח להיכנס לאש. אם אתה קורא את זה, יצאת בסדר. נ׳.״"
+         },
+         {
+          "id": "ss_key.27",
+          "char": "ss_yotam",
+          "text": "הוא לא סיפר לנו. הוא רק הזהיר אותנו מטוסטרים."
+         }
+        ]
+       },
+       {
+        "id": "sealed",
+        "label": "להשאיר אותה סגורה",
+        "lines": [
+         {
+          "id": "ss_key.28",
+          "char": "yosef",
+          "text": "כתוב עליה למי היא שייכת. וזה לא אנחנו."
+         },
+         {
+          "id": "ss_key.29",
+          "char": "ss_shaul",
+          "text": "רחוב הגפן ארבע עשרה. תעלו למפקד. עכשיו. הוא בקומה השנייה."
+         }
+        ]
+       }
+      ],
+      "shot": {
+       "from": [
+        -15.8,
+        1.52,
+        -5.5
+       ],
+       "look": [
+        -16.56,
+        1.28,
+        -5.78
+       ],
+       "fov": 36
+      }
+     },
+     "face": [
+      -16.5,
+      -5.9
+     ]
+    },
+    {
+     "at": [
+      -15.55,
+      -6.3
+     ],
+     "room": "gear",
+     "r": 3,
+     "auto": true,
+     "wait": 0.2,
+     "face": [
+      -16.5,
+      -5.9
+     ],
+     "sec": 1.1,
+     "doing": "לוקחים את המעטפה",
+     "pose": "take",
+     "take": "letter",
+     "hint": "קח את המעטפה אל המפקד"
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "room",
+   "room": "fire",
+   "name": "תחנת הכיבוי",
+   "hand": {
+    "kind": "envelope",
+    "label": "המכתב",
+    "lines": [
+     "לתינוק מרחוב הגפן",
+     "לא דחוף"
+    ]
+   },
+   "hint": "עלה אל המפקד, בקומה השנייה",
+   "people": [
+    {
+     "char": "ss_elhanan",
+     "use": "chief"
+    },
+    {
+     "char": "ss_yotam",
+     "room": "office",
+     "at": [
+      -1.3,
+      -3.1,
+      1.3
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "locker",
+     "prop": {
+      "kind": "locker",
+      "num": "9",
+      "label": "נ׳ כ׳"
+     },
+     "at": [
+      -16.5,
+      -5.9,
+      1.5708
+     ],
+     "room": "gear",
+     "open": 1
+    },
+    {
+     "id": "letter",
+     "prop": {
+      "kind": "envelope",
+      "label": "המכתב",
+      "lines": [
+       "לתינוק מרחוב הגפן",
+       "לא דחוף"
+      ]
+     },
+     "at": [
+      0.6,
+      -2.35,
+      0
+     ],
+     "y": 0.78,
+     "room": "office",
+     "hidden": true
+    },
+    {
+     "id": "helmet",
+     "prop": {
+      "kind": "helmet",
+      "num": "9",
+      "label": "הקסדה",
+      "lift": 0.045
+     },
+     "at": [
+      1.3,
+      -2.35,
+      0
+     ],
+     "y": 0.78,
+     "room": "office"
+    },
+    {
+     "id": "hung",
+     "prop": {
+      "kind": "helmet",
+      "num": "9"
+     },
+     "at": [
+      2.6,
+      -14.2,
+      0
+     ],
+     "y": 0.8,
+     "room": "landing",
+     "hidden": true
+    }
+   ],
+   "acts": [
+    {
+     "at": [
+      0.5,
+      -3.35
+     ],
+     "room": "office",
+     "r": 1.6,
+     "text": "להניח את המכתב לפני המפקד",
+     "hint": "הנח את המכתב על שולחן המפקד",
+     "put": "letter",
+     "lines": [
+      {
+       "id": "ss_key.30",
+       "char": "yosef",
+       "text": "אלחנן, אתה מכיר מישהו מרחוב הגפן ארבע עשרה?"
+      },
+      {
+       "id": "ss_key.31",
+       "char": "ss_elhanan",
+       "text": "מאיפה המעטפה הזאת?"
+      },
+      {
+       "id": "ss_key.32",
+       "char": "ss_yotam",
+       "text": "מהארונית של סבא. תשע."
+      },
+      {
+       "id": "ss_key.33",
+       "char": "ss_elhanan",
+       "text": "הייתי בן שמונה חודשים. קומה שלישית. כל חיי אני שואל מי הוריד אותי במדרגות, ואף אחד לא ענה.",
+       "if": "letter=sealed"
+      },
+      {
+       "id": "ss_key.34",
+       "char": "ss_elhanan",
+       "text": "״הורדתי אותך שלוש קומות, ולא בכית. אם אתה קורא את זה, יצאת בסדר. נ׳.״",
+       "if": "letter=sealed"
+      },
+      {
+       "id": "ss_key.35",
+       "char": "ss_elhanan",
+       "text": "היא פתוחה. טוב. גם אני הייתי פותח. קראתם מי התינוק?",
+       "if": "letter=open"
+      },
+      {
+       "id": "ss_key.36",
+       "char": "ss_elhanan",
+       "text": "אני התינוק. ארבעים ושש שנה אני שואל מי הוריד אותי במדרגות, והוא מכר לי כפתורים. כל חורף.",
+       "if": "letter=open"
+      },
+      {
+       "id": "ss_key.37",
+       "char": "ss_yotam",
+       "text": "אז בגלל סבא שלי יש לתחנה מפקד?"
+      },
+      {
+       "id": "ss_key.38",
+       "char": "ss_elhanan",
+       "text": "ובגללו נהייתי כבאי. עכשיו הקסדה. היא של המשפחה, והיא של התחנה. תחליטו אתם."
+      }
+     ],
+     "shot": {
+      "from": [
+       2.35,
+       1.5,
+       -3.0
+      ],
+      "look": [
+       0.45,
+       1.15,
+       -1.75
+      ],
+      "fov": 44
+     }
+    },
+    {
+     "pick": "helmet=boy",
+     "at": [
+      -1.1,
+      -3.5
+     ],
+     "room": "office",
+     "r": 1.2,
+     "text": "לשים את הקסדה על יותם",
+     "hint": "לשים על יותם, או לתלות במסדרון התמונות",
+     "lines": [
+      {
+       "id": "ss_key.39",
+       "char": "ss_yotam",
+       "text": "היא גדולה עליי."
+      },
+      {
+       "id": "ss_key.40",
+       "char": "ss_elhanan",
+       "text": "גם עליו היא הייתה גדולה. הוא פשוט נכנס איתה."
+      },
+      {
+       "id": "ss_key.41",
+       "char": "ss_elhanan",
+       "text": "הארונית נשארת כאן, עם השם שלו. ואתה מגיע פעם בשבוע לבדוק שהיא במקום."
+      }
+     ],
+     "wear": {
+      "char": "ss_yotam",
+      "id": "helmet"
+     },
+     "shot": {
+      "from": [
+       -0.1,
+       1.4,
+       -4.1
+      ],
+      "look": [
+       -1.3,
+       1.22,
+       -3.1
+      ],
+      "fov": 42
+     }
+    },
+    {
+     "pick": "helmet=station",
+     "at": [
+      2.6,
+      -14.95
+     ],
+     "room": "landing",
+     "r": 1.6,
+     "text": "לתלות את הקסדה ליד התמונות",
+     "sec": 1.8,
+     "doing": "תולים",
+     "pose": "work",
+     "sfx": "place",
+     "hide": "helmet",
+     "lines": [
+      {
+       "id": "ss_key.42",
+       "char": "ss_elhanan",
+       "text": "מול המדרגות. מעכשיו, כל מי שיוצא לקריאה עובר לידו."
+      },
+      {
+       "id": "ss_key.43",
+       "char": "ss_yotam",
+       "text": "ואפשר לבוא לבקר אותה?"
+      },
+      {
+       "id": "ss_key.44",
+       "char": "ss_elhanan",
+       "text": "יש לך מפתח, לא?"
+      }
+     ],
+     "show": "hung",
+     "shot": {
+      "from": [
+       1.7,
+       1.55,
+       -16.0
+      ],
+      "look": [
+       2.65,
+       1.2,
+       -14.2
+      ],
+      "fov": 46
+     },
+     "face": [
+      2.6,
+      -14.1
+     ]
+    }
+   ]
+  }
+ ],
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_key.45",
+    "char": "ss_yotam",
+    "text": "יוסף? אני שומר את המפתח. גם אם כבר יודעים מה הוא פותח."
+   },
+   {
+    "id": "ss_key.46",
+    "char": "yosef",
+    "text": "ומה עם שאר הדלתות?"
+   },
+   {
+    "id": "ss_key.47",
+    "char": "ss_yotam",
+    "text": "שיחכו. אני צריך להתנצל בפני שבעה אנשים."
+   }
+  ]
+ },
+ "reward": {
+  "money": 350
+ },
+ "world": [
+  {
+   "id": "loc",
+   "prop": {
+    "kind": "locker",
+    "num": "9",
+    "label": "נפתלי"
+   },
+   "room": "fire",
+   "in": "gear",
+   "at": [
+    -16.5,
+    -5.9,
+    1.5708
+   ],
+   "if": "done"
+  },
+  {
+   "id": "hang",
+   "prop": {
+    "kind": "helmet",
+    "num": "9"
+   },
+   "room": "fire",
+   "in": "landing",
+   "at": [
+    2.6,
+    -14.2,
+    0
+   ],
+   "y": 0.8,
+   "if": [
+    "done",
+    "helmet=station"
+   ]
+  },
+  {
+   "id": "sign",
+   "prop": {
+    "kind": "plaque",
+    "brass": true,
+    "w": 0.62,
+    "h": 0.34,
+    "lines": [
+     "נפתלי הכפתורים",
+     "הראשון שנכנס"
+    ]
+   },
+   "room": "fire",
+   "in": "landing",
+   "at": [
+    2.6,
+    -14.1,
+    0
+   ],
+   "y": 0.42,
+   "if": [
+    "done",
+    "helmet=station"
+   ]
+  },
+  {
+   "id": "visit",
+   "npc": "ss_yotam",
+   "room": "fire",
+   "in": "gear",
+   "at": [
+    -15.3,
+    -5.2,
+    -0.9
+   ],
+   "if": [
+    "done",
+    "helmet=station"
+   ],
+   "say": [
+    {
+     "id": "ss_key.48",
+     "char": "ss_yotam",
+     "text": "אני בא כל יום שלישי. שאול נותן לי לספור מסכות."
+    },
+    {
+     "id": "ss_key.49",
+     "char": "ss_yotam",
+     "text": "אתמול הייתה קריאה, וכולם נגעו בקסדה של סבא לפני שיצאו."
+    }
+   ]
+  },
+  {
+   "id": "guard",
+   "npc": "ss_yotam",
+   "at": "old_town_market",
+   "if": [
+    "done",
+    "helmet=boy"
+   ],
+   "say": [
+    {
+     "id": "ss_key.50",
+     "char": "ss_yotam",
+     "text": "הכול בסדר בשוק. בדקתי את כל הטוסטרים."
+    },
+    {
+     "id": "ss_key.51",
+     "char": "ss_yotam",
+     "text": "המפקד אמר שהקסדה תתאים לי בגיל שבע עשרה. סימנתי בלוח."
+    }
+   ],
+   "wear": {
+    "kind": "helmet",
+    "num": "9",
+    "lift": 0.065
+   }
+  },
+  {
+   "id": "pail",
+   "prop": {
+    "kind": "bucket"
+   },
+   "at": {
+    "poi": "old_town_market",
+    "off": [
+     0.75,
+     0.3
+    ]
+   },
+   "if": [
+    "done",
+    "helmet=boy"
+   ]
+  }
+ ]
 }

@@ -74,12 +74,13 @@ try {
     }, { id, q: hook.q }));
     const log = []; let guard = 0, sn = 50, lastObj = '', lastTalk = '', last = '', stuck = 0, over = false, ci = 0;
     while (guard++ < 1500) {
-      const r = await page.evaluate(async ({ id, want }) => {
+      const r = await page.evaluate(async ({ id, want, shots }) => {
         const G = window.__TC3D, M = G.api('missions'), P = G.api('player'), V = G.api('vehicles');
         const a = M.active();
         if (!a || a.id !== id) return { over: true };
         await new Promise((r) => setTimeout(r, 4));
         const RM = G.api('city').rooms && G.api('city').rooms(), q = M._room();
+        if (shots && q && q.ask && window.__askSeen !== a.stepId) { window.__askSeen = a.stepId; G.step(30); return { a, ask: true }; } // רגע ההחלטה — מצלמים לפני שבוחרים
         if ((a.type === 'choice' || (q && q.ask)) && !a.intro && want != null) { if (M.trigger('choose', want)) { G.step(30); return { a, chose: want }; } }
         if (q) a.q = q;
         if (a.intro || a.scene || a.locked) { M.trigger('skip'); G.step(20); return { a }; }
@@ -108,8 +109,9 @@ try {
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
         return { a };
-      }, { id, want: choice[ci] });
+      }, { id, want: choice[ci], shots });
       if (r.over) { over = true; break; }
+      if (r.ask) { await snap(String(++sn).padStart(2, '0') + 'q_' + r.a.stepId.split('.')[1]); continue; }
       if (r.chose) { ci++; log.push('» ' + r.chose); }
       const k = r.a.stepId + '|' + r.a.objective;
       if (r.a.stepId !== last) { last = r.a.stepId; log.push(`${r.a.stepId.split('.')[1]} ${r.a.objective}`); await snap(String(log.length).padStart(2, '0') + '_' + last.split('.')[1]); }
