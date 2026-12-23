@@ -221,6 +221,23 @@ export function addPalm(world) {
 const rnd = (n) => { let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 const distSL = (s, l) => { const p = palmXZ(s, l); return palmDist(p[0], p[1]); };
 function polyDistSL(s, l, pts) { let d = Infinity; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], x = b[0] - a[0], y = b[1] - a[1], L = x * x + y * y || 1e-9; let t = ((s - a[0]) * x + (l - a[1]) * y) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; d = Math.min(d, Math.hypot(s - a[0] - x * t, l - a[1] - y * t)); } return d; }
+// הדקלים, הפנסים והרכבים החונים של המקומות: פנס המפרץ, המלון והמרינה (city/island/light.js, resort.js)
+function palmPlaces(trees, lamps, parked) {
+  // פנס המפרץ: u — מהמגדל אל הכביש, v — החוצה (כמו LF ב-light.js)
+  const a = PALM.RA * DEG, t = [-Math.sin(a), Math.cos(a)], r = [Math.cos(a), Math.sin(a)], o = [DISC[0][0] + 5 * t[0], DISC[0][1] + 5 * t[1]];
+  const L = (u, v) => [o[0] - t[0] * u + r[0] * v, o[1] - t[1] * u + r[1] * v], dir = (u, v) => [-t[0] * u + r[0] * v, -t[1] * u + r[1] * v];
+  for (const [u, v] of [[13.5, 12.5], [21, 8.5], [-5, 19.5], [9, 21.5], [-3, -19], [21.5, -11.5]]) trees.push(L(u, v));
+  for (const [u, v] of [[12.5, 9.5], [12.5, -9], [-11, 11], [-11, -11]]) { const n = Math.hypot(u, v), d = dir(-u / n, -v / n); lamps.push([...L(u, v), ...d]); }
+  for (const u of [11.7, 17.7]) { const q = L(u, -16.4), d = dir(0, 1); parked.push({ s: q[0], l: q[1], h: palmHeading(d[0], d[1]) }); }
+  // המלון: שדרת דקלים בצדי הרחבה, ליד הבריכה ובטיילת שמאחור
+  const hs = DISC[2][0];
+  for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [0.6, 28], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [4, 29.5], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
+  for (const [u, v] of [[-26, 43], [-34, -20], [-30, -27]]) trees.push([hs + u, v]);
+  for (const k of [0, 1, 2]) trees.push([PALM.base + 1.6 * Math.cos(k * 2.09 + 0.5), 1.6 * Math.sin(k * 2.09 + 0.5)]); // הכיכר שלפני השער
+  // המרינה: דקלים ופנסים לאורך הרציף
+  for (const u of [-44, -21, -7, 13.5, 29.5, 46]) trees.push([-237 + u, 26.2]);
+  for (const u of [-41, -16, 5, 20, 41]) lamps.push([-237 + u, 24.8, 0, 1]);
+}
 let PLAN = null;
 /** הכול במקומי [s, l]; dir — וקטור יחידה מקומי. מגרש: { id, fr, s, l, dir (מהכביש לים), w, d, type, tip } */
 export function palmPlan() {
@@ -277,6 +294,7 @@ export function palmPlan() {
     const c = Math.cos(a * DEG), q = Math.sin(a * DEG);
     if (k % 3 === 2) { const sd = (k / 3) % 2 < 1 ? 1 : -1, r = PALM.R + 6.9 * sd; lamps.push([r * c, r * q, -c * sd, -q * sd]); } else for (const o of [k % 2 ? 11 : 9.6, k % 2 ? -11 : -9.6]) trees.push([(PALM.R + o) * c, (PALM.R + o) * q]);
   }
+  palmPlaces(trees, lamps, parked);
   // ליד הצומת של המלון ובקצות הטבעת — בלי קטעים חשוכים
   for (const a of [5.5, PALM.RA - 7]) for (const sg of [1, -1]) { const c = Math.cos(a * DEG), q = Math.sin(a * DEG) * sg, r = PALM.R - 6.9; if (!lamps.some((t) => Math.hypot(t[0] - r * c, t[1] - r * q) < 16)) lamps.push([r * c, r * q, c, q]); }
   PLAN = { lots, docks, lamps, trees, parked, roads };

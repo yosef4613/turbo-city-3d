@@ -7,6 +7,8 @@ import { PALM, PALM_R, palmPlan, palmXZ, palmDist } from '../../../shared/palm.j
 import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
 import { dockDecks } from './decks.js';
+import { createLight, lightColliders, lightFar, lightSign } from './light.js';
+import { resortColliders, hotelFar, marinaFar, resortSigns, HOTEL_DOOR } from './resort.js';
 
 // מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
 const LOAD = { high: 900, medium: 700, low: 520 }, FREE = 500;
@@ -34,8 +36,12 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
       env.addCollider({ minX: a, maxX: c, minZ: b, maxZ: d, h: 6.5, y0: PALM.Y, y1: PALM.Y + 6.5, id: 'palm:v' + v.id }, ring);
     }
   } catch (e) { warn('התנגשויות — ' + (e && e.message)); }
+  // פנס המפרץ (האלומה וההילה — כבר עכשיו, שהשיידר יתקמפל במסך הטעינה), המלון והמרינה
+  let light = null;
+  try { light = createLight({ ctx, sw: lightColliders(env), mats: env.mats }); env.extra.push(light.mesh, ...light.doors); lightSign(env); ctx.on('core:loaded', () => light.reset()); } catch (e) { warn('פנס המפרץ — ' + (e && e.message)); }
+  try { resortColliders(env); resortSigns(env); } catch (e) { warn('המלון והמרינה — ' + (e && e.message)); }
   let far = null;
-  try { far = buildFar(D); env.extra.push(far); done.add('redbridge'); done.add('palm_island'); } catch (e) { done.add('!palm_island'); warn('הצללית — ' + (e && e.message)); }
+  try { far = buildFar(D, [lightFar, hotelFar, marinaFar]); env.extra.push(far); done.add('redbridge'); done.add('palm_island'); } catch (e) { done.add('!palm_island'); warn('הצללית — ' + (e && e.message)); }
 
   const root = new THREE.Group(); root.name = 'city-island'; root.matrixAutoUpdate = false;
   env.extra.push(root);
@@ -50,7 +56,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
   const api = {
     info: () => ({ near: near ? near.stats() : null, lots: pl.lots.length, docks: pl.docks.length, deck: D ? Math.round(D.at(D.L / 2).y * 10) / 10 : null, bridge: D ? Math.round(D.L) : 0 }),
     dist: distTo, plan: pl, deck: D, onIsland: (x, z) => palmDist(x, z) > 0,
-    light: () => (near && near.light ? near.light() : null),
+    light: () => (light ? light.api : null), hotelDoor: HOTEL_DOOR, // light: { on, angle, x, y, z, climb(), descend(), up }
     ready: () => !!(near && near.ready()),
   };
   const f0 = lm.frame, s0 = lm.step;
@@ -58,6 +64,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
   lm.frame = (night, t, cp, ...rest) => {
     if (f0) f0.call(lm, night, t, cp, ...rest); // כל הפרמטרים (המגדלור של הסיפור — כבוי עד שמתקנים אותו)
     if (!cp) return;
+    if (light) light.frame(night, t, cp);
     if (tick++ % 15 === 0) {
       try { quality = ctx.api('render').quality(); } catch { /* */ }
       const d = distTo(cp.x, cp.z);
@@ -79,7 +86,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
     return true;
   };
   let solidDone = false;
-  lm.step = (dt) => { if (s0) s0.call(lm, dt); if (!solidDone) solidDone = addSolids(); if (near && near.step) near.step(dt); };
+  lm.step = (dt) => { if (s0) s0.call(lm, dt); if (!solidDone) solidDone = addSolids(); if (light) light.step(dt); if (near && near.step) near.step(dt); };
   lm.island = api;
   return lm;
 }
