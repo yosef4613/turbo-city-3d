@@ -247,16 +247,18 @@ export function createInteriors(ctx, places) {
     slowT = ok ? slowT + dt : 0;
     if (slowT > 0.35) { slowT = 0; enter(pl); }
   }
-  // יציאה בהליכה: עומדים 1.2 מ' מחוץ לסף, עם הגב למוסך (exit עצמו מחזיר לנקודת הדלת)
-  function walkOut() {
-    const pl = curPlace;
-    if (!exit() || !pl) return;
-    const h = pl.door.heading, fx = Math.sin(h), fz = -Math.cos(h);
-    call('player', 'teleport', pl.door.x - fx * 0.5, pl.door.z - fz * 0.5, (h + Math.PI) % (Math.PI * 2));
+  // יציאה בהליכה: עומדים 1.4 מ' מחוץ לסף, עם הגב למוסך (exit עצמו מחזיר לנקודת הדלת). x — הדלת שיצאו ממנה (מקומי)
+  function walkOut(x, z) {
+    const pl = curPlace, w = I && I.group.localToWorld(new THREE.Vector3(x, 0, z - 2.2));
+    if (!exit() || !pl || !w) return;
+    call('player', 'teleport', w.x, w.z, (pl.door.heading + Math.PI) % (Math.PI * 2));
   }
-  function exitDoor() {
-    if (!I.doorOut) { const sp = I.B.spawn || { x: 0 }; I.doorOut = walkDoor(ctx, { id: 'garage-exit', name: 'היציאה', at: [sp.x, 0.85], out: [0, -1], halfW: curPlace && curPlace.id === 'showroom' ? 1.9 : 2.5, y: 0, side: 'exit', go: walkOut }); }
-    return I.doorOut;
+  function stepExits(dt, st) {
+    if (!I.doorsOut) {
+      const sp = I.B.spawn || { x: 0 }, L = [{ x: sp.x, z: 0.85, halfW: curPlace && curPlace.id === 'showroom' ? 1.9 : 2.5 }].concat(I.K.exits || []);
+      I.doorsOut = L.map((e, k) => walkDoor(ctx, { id: 'garage-exit' + k, name: 'היציאה', at: [e.x, e.z], out: [0, -1], halfW: e.halfW, y: 0, side: 'exit', go: () => walkOut(e.x, e.z) }));
+    }
+    for (const D of I.doorsOut) { D.step(dt, st); if (state !== 'in') return; }
   }
 
   // ההקשר של פעולה: toast, call, ctx, ו-moveTo(x, z, y, yaw) — מעלית / מעבר קומה (בלי בדיקת קירות), pos() — איפה ההולך
@@ -286,7 +288,7 @@ export function createInteriors(ctx, places) {
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
-    exitDoor().step(dt, W.st);
+    stepExits(dt, W.st);
     if (state !== 'in') return;
     const a = I.near = nearestAction(W.st.x, W.st.z);
     if (a) {

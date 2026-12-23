@@ -177,7 +177,7 @@ function lobby(K, acts) {
   for (const x of [68, 75, 82]) downlight(K, x, FL, 24.6, 0.5);
   acts.push({ id: 'reception5', y: 0, x: 72, z: 18.6, r: 2.4, text: 'דלפק הקבלה — אפליקציית המוסך', run: ({ call }) => { call('ui', 'openPhone', 'garage'); return null; } });
   acts.push({ id: 'map5', y: 0, x: 83.6, z: 16, r: 3.4, text: 'מפת העיר הענקית', run: () => 'מפת העיר: הצי של טורבו מסומן בנקודות צהובות — המוסך, תחנת החילוץ והמטה.' });
-  acts.push({ id: 'exit5', y: 0, x: 66, z: 6.6, r: 2.4, text: 'לצאת מהמטה', run: ({ call }) => { const I = call('growth', 'interior'); if (I && I.exit) I.exit(); return null; } });
+  K.exits = [{ x: 66, z: 4.7, halfW: 2.4 }]; // מהלובי החוצה, בהליכה
   K.part('lobby');
 }
 

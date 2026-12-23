@@ -229,7 +229,7 @@ export function waterCooler(K, x, z, yaw = 0) { const u = unit(K, x, z, yaw); u.
 
 export async function build(K, opt = {}) {
   const HX1 = 38, HZ1 = 28, W = 1;
-  foldAll(K); K.outside(25, -14, 160);
+  foldAll(K); K.outside(25, -14, 160); K.exits = [{ x: 59.75, z: 6.75, halfW: 1.5 }]; // הדלת השנייה: מהקבלה החוצה, בהליכה
   buildHall(K, false);
   // קירות רחוקים שנראים מהאולם מבעד למעבר (אגף הקבלה מצויר רק כשמתקרבים אליו)
   K.wall(45.5, 28, 45.5, 6, 0, 5.8, '#e6e2d8', { solid: false });
@@ -334,7 +334,6 @@ export async function build(K, opt = {}) {
       { id: 'coffee', x: 70.9, z: 9.0, r: 1.6, text: 'מכונת קפה', run: () => 'קפה שחור חם. הלקוחות ממתינים בספות מול לוח העבודות.' },
       { id: 'foreman', x: 41.0, z: 21.0, r: 2.0, text: 'מנהל העבודה', run: () => 'מנהל העבודה: "כל תא עם עבודה פתוחה. אם חסר חלק — המחסן מאחור."' },
       { id: 'canteen', x: 82, z: 15.4, r: 2.2, text: 'חדר אוכל לצוות', run: () => 'חדר האוכל: ארוחת צוות בצהריים, תה חם וקפה בכל שעה.' },
-      { id: 'exit2', x: 59.75, z: 7.4, r: 2.2, text: 'לצאת מהמתחם', run: ({ call }) => { const I = call('growth', 'interior'); if (I && I.exit) I.exit(); return null; } },
     ],
   };
 }
