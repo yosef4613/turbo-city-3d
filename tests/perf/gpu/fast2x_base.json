@@ -149,5 +149,31 @@
    "tris": 425
   }
  },
- "limit": {}
+ "limit": {
+  "center_day": 0.7,
+  "skytower_day": 0.73,
+  "port_day": 0.76,
+  "airport_day": 0.71,
+  "bay_day": 0.56,
+  "hills_day": 0.82,
+  "mall_in_day": 0.91,
+  "terminal_in_day": 0.91,
+  "center_night": 0.7,
+  "skytower_night": 0.76,
+  "port_night": 0.77,
+  "airport_night": 0.83,
+  "bay_night": 0.63,
+  "hills_night": 0.79,
+  "mall_in_night": 0.88,
+  "terminal_in_night": 0.83,
+  "center_rain": 0.69,
+  "skytower_rain": 0.72,
+  "port_rain": 0.7,
+  "airport_rain": 0.66,
+  "bay_rain": 0.61,
+  "hills_rain": 0.79,
+  "mall_in_rain": 0.88,
+  "terminal_in_rain": 0.95
+ },
+ "note": "limit — התקרה של כל מצב: מה שהושג ב-r4-fast2x ועוד 12% (הרעש בין ריצות). מורידים כשמשפרים, לא מעלים. היעד: 0.5"
 }
