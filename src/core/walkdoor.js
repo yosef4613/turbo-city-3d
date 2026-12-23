@@ -79,8 +79,9 @@ export function walkDoor(ctx, o) {
     if (!armed) since += dt;
     // הסתובב מיד וחזר (פחות מ-1.5 מ'): דוחף את הדלת בלחיצה חדשה (ולא מתרחק ממנה), לפחות שנייה אחרי המעבר
     pushT = !armed && d <= 0 && inW && key === 'fresh' && !away ? pushT + dt : 0;
-    // חצו את הסף באותו מקש שהיה לחוץ במעבר הקודם (המקום הונח רחוק מהסף, או שהמצלמה התהפכה): לא נכנסים; לחיצה חדשה תפתח
-    if (crossed && armed && key === 'old') { armed = false; since = DOOR.REARM_SEC; }
+    // חצו את הסף עם אותו S שהיה לחוץ במעבר הקודם (המצלמה התהפכה והוא גורר חזרה): לא נכנסים; לחיצה חדשה תפתח.
+    // W לחוץ ברצף לא גורר חזרה — מי שחזר איתו הסתובב בעצמו, והדלת נפתחת לו
+    if (crossed && armed && key === 'old' && held.down) { armed = false; since = DOOR.REARM_SEC; }
     const again = pushT >= DOOR.PUSH_SEC && since >= DOOR.REARM_SEC;
     if (locked || !(again || (crossed && armed))) return;
     armed = false; px = NaN; pushT = 0; lastGo = nowMs();
