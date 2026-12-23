@@ -8,6 +8,16 @@ import { progressOn } from '../roadnet.js';
 const typeOf = (E, role) => { const V = E.api('vehicles'), l = V.types() || [], r = ROLES[role]; return ((r && r.types) || [role]).find((t) => l.includes(t)) || 'sedan'; };
 const ahead = (p, q) => (q.x - p.x) * Math.sin(p.heading) - (q.z - p.z) * Math.cos(p.heading); // כמה q לפני השחקן
 
+// סירנה שנעה עם הרכב: לולאה של היללה (4.16 שנ' — מחזור שלם) במקום שבו הרכב יהיה באמצע שלה
+function siren3d(E) {
+  let H = null, t = 0;
+  const S = {
+    tick(dt, v) { if ((t -= dt) > 0) return; t = 4.16; try { const A = E.api('audio'), n = A.play('siren', { loop: true, volume: 1, x: v.x + Math.sin(v.heading) * v.speed * 2, z: v.z - Math.cos(v.heading) * v.speed * 2 }); if (H) A.stop(H); H = n; } catch { /* */ } },
+    stop() { if (H) { try { E.api('audio').stop(H); } catch { /* */ } H = null; } },
+  };
+  return S;
+}
+
 // ---------- ממול: רכב אחד או שיירה, בנתיב הנגדי ----------
 function oncoming(ctx, b, list) {
   const { E, R } = ctx, V = E.api('vehicles'), Tr = E.api('traffic'), from = Math.max(125, b.ahead || 150);
@@ -28,12 +38,14 @@ function oncoming(ctx, b, list) {
     const p = poses[i], vid = Tr.spawnAi(list[i].type, { x: p.x, z: p.z, heading: p.h + Math.PI }, { color: list[i].color, livery: list[i].livery, behavior: 'cruise', route: back.length ? back : undefined });
     if (!vid) continue;
     if (V.push) for (let k = 0; k < 11; k++) V.push(vid, -Math.sin(p.h), Math.cos(p.h));
+    if (list[i].siren) V.setSiren(vid, true);
     L.push(vid);
   }
   if (!L.length) return null;
   const F = L.map((vid) => (b.quiet ? null : flashers(E, vid)));
+  const W3 = list[0].siren ? siren3d(E) : null;
   let t = -1, honk = 0, gone = 0, logoT = 0, pass = false, at = poses[0];
-  const drop = () => { F.forEach((f) => f && f.dispose()); for (const vid of L) { try { Tr.release(vid); } catch { /* */ } const v = V.get(vid); if (v && v.driver !== 'player' && E.pos().vid !== vid) V.despawn(vid); } L.length = 0; };
+  const drop = () => { if (W3) W3.stop(); F.forEach((f) => f && f.dispose()); for (const vid of L) { try { Tr.release(vid); } catch { /* */ } const v = V.get(vid); if (v && v.driver !== 'player' && E.pos().vid !== vid) V.despawn(vid); } L.length = 0; };
   return makeShow(E, {
     at: () => at,
     passed: () => pass,
@@ -42,6 +54,7 @@ function oncoming(ctx, b, list) {
       const p = E.pos(); let first = null, last = null; gone = 0;
       for (const vid of L) { const v = V.get(vid); if (!v) { gone++; continue; } if (!first) first = v; last = v; }
       if (!first) return true;
+      if (W3) W3.tick(dt, first);
       if (list[0].mega && (logoT -= dt) < 0) { logoT = 0.5; for (const vid of L) putLogo(E, vid, true); }
       const d = D(p, first), f = ahead(p, first), fl = ahead(p, last);
       if (pass) { at = last; return true; }
@@ -51,7 +64,7 @@ function oncoming(ctx, b, list) {
         t += dt;
         // שלושה הבהובים, שתי צפירות קצרות
         for (let i = 0; i < F.length; i++) if (F[i]) F[i].set(t < 2.6 && (t * 3.4 + i * 0.3) % 1 < 0.55 ? 1 : 0);
-        if (honk < (list[0].mega ? 1 : 2) && t > 0.5 + honk * 0.62) { honk++; sound(E, 'horn', first, 1); }
+        if (!W3 && honk < (list[0].mega ? 1 : 2) && t > 0.5 + honk * 0.62) { honk++; sound(E, 'horn', first, 1); }
         if (fl < -7) pass = true;
       }
       return pass;
@@ -73,12 +86,11 @@ function overtaker(ctx, b, o) {
   const c = roadCar(E, o.type, R.path, s0, W.lane, { color: o.color, speed: Math.round(Math.min(26, p0.speed + 5)) }); if (!c) return null;
   const F = o.siren ? null : flashers(E, c.vid);
   if (o.siren) V.setSiren(c.vid, true);
-  let ph = 'chase', t = 0, wait = 0, honk = 0, i = me.i, ps = me.s, pv = 10, H = null, ht = 0, S = null;
+  let ph = 'chase', t = 0, wait = 0, honk = 0, i = me.i, ps = me.s, pv = 10;
   // הנתיב שבו עוקפים פנוי: אף אחד לא בא ממול ולא נוסע שם לאט
   const clear = (off) => { for (const v of cars(E)) { if (v.id === c.vid || v.id === E.pos().vid) continue; const dx = v.x - c.v.x, dz = v.z - c.v.z, fx = Math.sin(c.v.heading), fz = -Math.cos(c.v.heading), f = dx * fx + dz * fz, r = -dx * fz + dz * fx; if (f < -4 || Math.abs(r - (off - c.off)) > 2) continue; const same = Math.cos(v.heading - c.v.heading) > 0; if (f < (same ? 34 : 95)) return false; } return true; };
-  const wail = (dt) => { if ((ht -= dt) > 0) return; ht = 4.16; const A = E.api('audio'), v = c.v, k = 2; try { const n = A.play('siren', { loop: true, volume: 1, x: v.x + Math.sin(v.heading) * v.speed * k, z: v.z - Math.cos(v.heading) * v.speed * k }); if (H) A.stop(H); H = n; } catch { /* */ } };
-  const hush = () => { if (H) { try { E.api('audio').stop(H); } catch { /* */ } H = null; } };
-  return S = makeShow(E, {
+  const W3 = o.siren ? siren3d(E) : null;
+  return makeShow(E, {
     // עד שהוא כמעט לידנו הוא "עוד רחוק": השורה נאמרת כשרואים אותו, לא כשהוא עוד במראה
     at() { const v = c.v; return ph === 'chase' && !o.siren ? { x: v.x - Math.sin(v.heading) * 62, z: v.z + Math.cos(v.heading) * 62 } : v; },
     passed: () => c.s - ps > 34,
@@ -87,7 +99,7 @@ function overtaker(ctx, b, o) {
       t += dt;
       const p = E.pos(), pr = progressOn(c.pts, c.L, p.x, p.z, i, 24); i = pr.i; ps = pr.s; pv = Math.max(0, p.speed);
       const at = along(c.pts, c.L, ps), lat = (p.x - at.x) * Math.cos(at.heading) + (p.z - at.z) * Math.sin(at.heading), gap = ps - c.s, w = roadAt(E, c.v.x, c.v.z) || W;
-      if (o.siren && t < 90) wail(dt); else hush();
+      if (W3) { if (t < 90) W3.tick(dt, c.v); else W3.stop(); }
       if (c.end) { c.drive(dt, 0); return true; }
       if (pr.dist > 60 && ph !== 'away') ph = 'away'; // השחקן פנה למקום אחר
       const pass = clamp(lat - 3.7, -w.hw + 1.3, w.hw - 1.3);
@@ -103,12 +115,16 @@ function overtaker(ctx, b, o) {
       } else c.drive(dt, clamp(pv + 9, 20, o.vmax || 40), w.lane);
       return ph === 'away' && c.s - ps > 60;
     },
-    dispose() { hush(); if (F) F.dispose(); c.dispose(); },
+    dispose() { if (W3) W3.stop(); if (F) F.dispose(); c.dispose(); },
   });
 }
 export const overtake = (ctx, b) => overtaker(ctx, b, { type: typeOf(ctx.E, 'shuki_coupe'), color: ROLES.shuki_coupe.color });
 const RESCUE = { fire: 'firetruck', ambulance: 'ambulance', police: 'police' };
-export const siren = (ctx, b) => overtaker(ctx, b, { type: typeOf(ctx.E, RESCUE[b.type] || 'ambulance'), color: b.type === 'fire' ? 0xc41e1e : undefined, siren: true, back: 88, vmax: 31 });
+// front: true — בא ממול (m23); אחרת מאחור, ועוקף
+export function siren(ctx, b) {
+  const type = typeOf(ctx.E, RESCUE[b.type] || 'ambulance'), color = b.type === 'fire' ? 0xc41e1e : undefined;
+  return b.front ? oncoming(ctx, { ...b, quiet: true }, [{ type, color, siren: true }]) : overtaker(ctx, b, { type, color, siren: true, back: 88, vmax: 31 });
+}
 
 // ---------- מוביל: מחכה בצד, יוצא לפני השחקן, 300 מ' לפניו, ואז נעצר בצד ----------
 export function lead(ctx, b) {
@@ -124,10 +140,10 @@ export function lead(ctx, b) {
       t += dt; F.set((t * 1.7) % 1 < 0.55 ? 1 : 0);
       const p = E.pos(), pr = progressOn(c.pts, c.L, p.x, p.z, i, 24); i = pr.i;
       const gap = c.s - pr.s, w = roadAt(E, c.v.x, c.v.z) || W, pv = Math.max(0, p.speed);
-      if (ph === 'wait') { c.drive(dt, 0, w.hw - 1.35); if (gap < 58) { ph = 'go'; c.horn(1); } else if (gap < 0) ph = 'park'; return false; }
+      if (ph === 'wait') { c.drive(dt, 0, w.hw - 1.35); if (gap < 34) { ph = 'go'; c.horn(1); } else if (gap < 0) ph = 'park'; return false; }
       if (ph === 'go') {
         if (!honk && t > 1.5 && gap < 40) { honk = 1; c.horn(0.9); }
-        c.drive(dt, gap < 14 ? pv + 6 : clamp(pv + (26 - gap) * 0.35, gap > 70 ? 0 : 6, 33), w.lane, 1.8);
+        c.drive(dt, gap < 12 ? pv + 5 : clamp(pv + (17 - gap) * 0.45, gap > 45 ? 0 : 4, 33), w.lane, 1.8);
         if (c.s - s0 > 300 || c.end || gap < -8) { ph = 'park'; c.horn(1); }
         return false;
       }

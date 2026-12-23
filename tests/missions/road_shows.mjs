@@ -14,20 +14,25 @@ const CASES = [
   { id: 'greet_taxi', beat: { show: 'greet', type: 'taxi' }, way: RING, shot: 32 },
   { id: 'greet_police', beat: { show: 'greet', type: 'police' }, way: CITY, shot: 28 },
   { id: 'overtake', beat: { show: 'overtake', who: 'shuki' }, way: RING, at: 0.2, shot: -14, moving: true },
-  { id: 'lead', beat: { show: 'lead', who: 'shuki' }, way: RING, shot: -24, moving: true },
-  { id: 'convoy', beat: { show: 'convoy' }, way: CITY, shot: 34 },
+  { id: 'lead', beat: { show: 'lead', who: 'shuki' }, way: RING, shot: 24, lead: true },
+  { id: 'convoy', beat: { show: 'convoy' }, way: CITY, shot: 26 },
+  { id: 'convoy_night', beat: { show: 'convoy' }, way: CITY, shot: 26, hour: 21.5 },
   { id: 'fans', beat: { show: 'fans', sign: 'צוות טורבו!' }, way: CITY, shot: 24 },
-  { id: 'fans_long', beat: { show: 'fans', sign: 'המגדלור — בשנה הבאה', count: 4 }, way: CITY, shot: 40 },
+  { id: 'fans_long', beat: { show: 'fans', sign: 'המגדלור — בשנה הבאה', count: 4 }, way: CITY, shot: 32 },
   { id: 'fork', beat: { fork: { a: { x: 1896, z: 1417, r: 45, sign: 'רחוב הספר' }, b: { x: 1997, z: 1584, r: 45, sign: 'קיצור?' } } }, way: { from: 'old_town_market', to: 'mall' }, shot: 26, fork: true },
   { id: 'melons', beat: { show: 'melons', ahead: 130 }, way: CITY, shot: 24 },
   { id: 'ducks', beat: { show: 'ducks' }, way: CITY, shot: 22, slow: true },
   { id: 'sheep', beat: { show: 'sheep' }, way: HILL, at: 0.25, shot: 24, slow: true },
   { id: 'sheep_night', beat: { show: 'sheep' }, way: HILL, at: 0.25, shot: 22, hour: 21.5, slow: true },
   { id: 'balloons', beat: { show: 'balloons' }, way: CITY, shot: 34 },
-  { id: 'workers', beat: { show: 'workers' }, way: CITY, shot: 30 },
-  { id: 'tree', beat: { show: 'tree' }, way: CITY, shot: 26, slow: true },
-  { id: 'hat', beat: { show: 'hat' }, way: CITY, shot: 26 },
+  { id: 'balloons_eve', beat: { show: 'balloons' }, way: CITY, shot: 24, hour: 19.5 },
+  { id: 'workers', beat: { show: 'workers' }, way: CITY, shot: 26 },
+  { id: 'workers_road', beat: { show: 'workers', what: 'road' }, way: CITY, shot: 20 },
+  { id: 'tree', beat: { show: 'tree' }, way: CITY, shot: 24, slow: true, weather: 'storm' },
+  { id: 'hat', beat: { show: 'hat' }, way: CITY, shot: 24 },
+  { id: 'hat_storm', beat: { show: 'hat' }, way: CITY, shot: 24, hour: 21.5, weather: 'storm' },
   { id: 'siren_fire', beat: { show: 'siren', type: 'fire' }, way: RING, at: 0.2, shot: -16, moving: true },
+  { id: 'siren_front', beat: { show: 'siren', type: 'ambulance', front: true }, way: CITY, shot: 24, hour: 21.5, weather: 'storm' },
   { id: 'siren_ambulance', beat: { show: 'siren', type: 'ambulance' }, way: CITY, at: 0.25, shot: -14, moving: true },
 ].filter((c) => !only.length || only.some((o) => c.id === o || c.beat.show === o || (o === 'fork' && c.fork)));
 
@@ -46,22 +51,22 @@ await h.ev((q) => {
   X.start = (c) => {
     T.input.clear(); X.draw(false); T.roadShow = null; X.log = null;
     const a = poi(c.way.from), b = poi(c.way.to), C = T.api('city'), n = C.nearestRoad(a.x, a.z, 300);
-    X.path = null; T.setTime(c.hour || 11); R.setWeather('clear', 0);
+    X.path = null; T.setTime(c.hour || 11); R.setWeather(c.weather || 'clear', 0);
     const vid = V.spawn('sedan', { x: n.x + Math.cos(n.heading) * 2.5, z: n.z + Math.sin(n.heading) * 2.5, heading: n.heading }, { color: 0xf2f2ee });
     if (P.vehicle()) P.exit(true);
     P.teleport(n.x, n.z, n.heading); T.stepOnly(2); P.enter(vid, true); T.stepOnly(30); X.vid = vid;
     M.register({ id: 'rs_' + c.id, title: 'בדיקה', kind: 'custom', steps: [{ id: 'rs.' + c.id, type: 'drive_to', at: { x: b.x, z: b.z }, radius: 12, objective: 'סע' }, { id: 'rs.end', type: 'drive_to', at: { x: a.x, z: a.z }, radius: 5, objective: 'סוף' }] });
     M.start('rs_' + c.id, { force: true }); T.stepOnly(5);
-    X.path = window.__net.route({ x: n.x, z: n.z }, { x: b.x, z: b.z }); X.i = 1; X.t = 0; X.stuck = 0; X.maxStuck = 0;
+    X.path = window.__net.route({ x: n.x, z: n.z }, { x: b.x, z: b.z }); X.i = 1; X.lens = null; X.t = 0; X.stuck = 0; X.maxStuck = 0;
     X.progs = G.info.programs.length;
     return { on: !!M.active(), L: X.path.length };
   };
   // נהג פשוט במקשים: הנתיב הימני, עוצר מאחורי רכב
   X.drive = (vmax) => {
     const v = V.get(X.vid), pts = X.path; if (!v) return;
-    let best = 1e9; for (let j = Math.max(1, X.i - 2); j < Math.min(pts.length, X.i + 8); j++) { const d = Math.hypot(pts[j][0] - v.x, pts[j][1] - v.z); if (d < best) { best = d; X.i = j; } }
-    let l = 8 + v.speed * 0.5, j = X.i, x = pts[j][0], z = pts[j][1]; while (j + 1 < pts.length && Math.hypot(pts[j][0] - v.x, pts[j][1] - v.z) < l) j++;
-    x = pts[j][0]; z = pts[j][1]; const k = Math.min(j, pts.length - 1), h0 = Math.atan2(pts[k][0] - pts[k - 1][0], -(pts[k][1] - pts[k - 1][1])), off = X.off ?? 2.3; x += Math.cos(h0) * off; z += Math.sin(h0) * off;
+    // לפי ההתקדמות על הקו (הנקודות במסלול רחוקות זו מזו עד 40 מ')
+    X.lens = X.lens || window.__run(pts); const pr = window.__prog(pts, X.lens, v.x, v.z, X.i, 6); X.i = pr.i; X.s = pr.s;
+    const q = window.__along(pts, pr.s + 7 + v.speed * 0.5), off = X.off ?? 2.3, x = q.x + Math.cos(q.heading) * off, z = q.z + Math.sin(q.heading) * off;
     const err = wrap(Math.atan2(x - v.x, -(z - v.z)) - v.heading); let want = vmax * (Math.abs(err) > 0.5 ? 0.35 : Math.abs(err) > 0.2 ? 0.65 : 1);
     for (const o of V.list()) { if (o.id === X.vid) continue; const dx = o.x - v.x, dz = o.z - v.z, f = dx * Math.sin(v.heading) - dz * Math.cos(v.heading), r = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); if (f > 1 && f < 8 + v.speed * 1.4 && Math.abs(r) < 1.9) want = Math.min(want, Math.max(0, o.speed * Math.cos(o.heading - v.heading) + (f - 8) * 0.5)); }
     const s = (k2, on) => (on ? T.input.hold(k2) : T.input.release(k2)); s('up', v.speed < want); s('down', v.speed > want + 1.5 || (want < 0.2 && v.speed > 0.3)); s('left', err < -0.04); s('right', err > 0.04);
@@ -77,7 +82,7 @@ await h.ev((q) => {
     return 'time';
   };
 }, Q);
-await h.page.addScriptTag({ content: '(() => {' + fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../src/systems/missions/roadnet.js'), 'utf8').replace(/^export /gm, '') + '\nwindow.__net = createRoadNet(window.__TC3D.api("world").data().roads); })();' });
+await h.page.addScriptTag({ content: '(() => {' + fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../src/systems/missions/roadnet.js'), 'utf8').replace(/^export /gm, '') + '\nwindow.__run = runLengths; window.__prog = progressOn; window.__along = pointAlong; window.__net = createRoadNet(window.__TC3D.api("world").data().roads); })();' });
 
 const shot = async (name) => { if (!OUT) return; await h.ev(() => { const X = window.__RS; X.draw(true); window.__TC3D.stepOnly(1); window.__TC3D.render(); }); await h.page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 82 }); await h.ev(() => { const X = window.__RS; X.info = { calls: X.G.info.render.calls, progs: X.G.info.programs.length }; X.draw(false); }); };
 let bad = 0;
@@ -88,7 +93,7 @@ for (const c of CASES) {
   if (r !== 'born') { console.log(`✗ ${c.id}: לא הופיע ${JSON.stringify(await h.ev(() => [(({ x, z, kmh }) => [x, z, kmh])(window.__TC3D.api('player').position()), window.__RS.i, window.__RS.path.length, window.__RS.maxStuck]))}`); bad++; continue; }
   // עד מרחק הצילום (שלילי — כשהוא כבר לפנינו, אחרי שעקף)
   const D0 = Number(arg('shot', c.shot));
-  await h.ev(([d, mv]) => { window.__RS.stop = mv ? (L) => L.min < 30 && L.f > -d : (L) => L.f > L.d * 0.9 && L.d < d; }, [D0, c.moving && D0 < 0]);
+  await h.ev(([d, mv, ld]) => { window.__RS.stop = mv ? (L) => L.min < 30 && L.f > -d && L.f < -d + 12 : (L) => (L.k = L.f > L.d * 0.9 && L.d < d ? (L.k || 0) + 1 : 0) > (ld ? 80 : 0); }, [D0, c.moving && D0 < 0, c.lead]);
   r = 'time'; for (let k = 0; k < 20 && r === 'time'; k++) r = await h.ev((v) => window.__RS.run(240, v), V0);
   if (r === 'stop') { await shot(c.id); if (arg('more', '')) for (const n of arg('more', '').split(',').map(Number)) { await h.ev((n2) => { window.__RS.stop = null; window.__RS.run(n2, 4); }, n); await shot(`${c.id}_${n}`); } } else why.push('לא הגענו למרחק הצילום: ' + r);
   await h.ev(() => { window.__RS.stop = null; });

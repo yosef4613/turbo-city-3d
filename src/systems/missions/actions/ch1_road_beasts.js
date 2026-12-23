@@ -22,14 +22,14 @@ function duckParts(kid) {
 const wingPart = (kid) => part().add(G.ball(0.15, 8, 5), kid ? 0xf7c012 : 0xe4e0d2, [0.05, -0.07, 0.03], [0, 0, 0], [0.32, 0.8, 1.5]);
 const footPart = () => part().add(G.box(0.035, 0.13, 0.035), 0xff7d12, [0, -0.06, 0]).add(G.box(0.12, 0.025, 0.15), 0xff7d12, [0, -0.125, -0.04]);
 export function ducks(ctx, b) {
-  const { E } = ctx, q = spot(ctx, { from: Math.max(130, b.ahead || 150), to: 480, side: 3.4, both: true, along: [-1.5, 1.5], junction: 26 }); if (!q) return null;
+  const { E } = ctx, q = spot(ctx, { from: Math.max(130, b.ahead || 150), to: 215, side: 3.4, both: true, along: [-1.5, 1.5], junction: 26 }); if (!q) return null;
   const s = q.side, N = 10, at = rel(q, 0, 0), r = rand(77 + Math.round(at.x)), T = [];
   for (let i = 0; i < N; i++) { const k = i > 0, w = wingPart(k), f = footPart(); T.push(duckParts(k), w, w, f, f); }
   const fl = flock(E, 'road-ducks', at, T, N), K = people(E, 1);
-  const R0 = s * (q.hw + 1), step = 0.78, hx = Math.cos(q.h), hz = Math.sin(q.h); // הולכים לרוחב הכביש, מהצד s אל הצד השני
+  const R0 = s * (q.hw + 1), step = 1, hx = Math.cos(q.h), hz = Math.sin(q.h); // הולכים לרוחב הכביש, מהצד s אל הצד השני
   const H = headingOf(-hx * s, -hz * s), L = [];
   // מתחילים כשהראשון כבר על שפת הכביש — הטור מאחוריו על המדרכה
-  for (let i = 0; i < N; i++) { const p = rel(q, R0 + s * i * step, (r() - 0.5) * 0.3); L.push({ x: p.x, z: p.z, h: H, r: i ? 0.25 : 0.32, k: i ? 0.86 + r() * 0.14 : 1.5, o: r() * 6.3, y: 0, vy: 0, w: 0, fl: 0, i, lean: i % 2 ? 1 : -1, wob: r() * 6.3 }); }
+  for (let i = 0; i < N; i++) { const p = rel(q, R0 + s * i * step, (r() - 0.5) * 0.3); L.push({ x: p.x, z: p.z, h: H, r: i ? 0.34 : 0.5, k: i ? 1.38 + r() * 0.2 : 2.35, o: r() * 6.3, y: 0, vy: 0, w: 0, fl: 0, i, lean: i % 2 ? 1 : -1, wob: r() * 6.3 }); }
   const man = K.C.add({ ...rel(q, s * (q.hw + 0.55), -2.6), h: q.h + PI, kind: 'man', pose: 4 }); man.cheerK = 0; man.L.flags |= F.HAT; const look = {}; man.face = look;
   const trail = []; let go = false, d = 0, near = 999, t = 0, hits = 0, qt = 0; const total = 2 * q.hw + 3.2 + N * step;
   const S = makeShow(E, {
@@ -80,7 +80,7 @@ function sheepPart(o) {
 }
 const headPart = (o) => { const wool = o.black ? 0x3b3532 : o.tone, skin = o.black ? 0x1d1a19 : 0x4a3d36, T = part(); T.add(G.ball(0.15, 8, 6), skin, [0, 0, -0.16], [0.35, 0, 0], [0.8, 0.95, 1.45], 0.25).add(G.lump(0.17, 1.6, 0.4, o.seed), wool, [0, 0.1, 0.02], [0, 0, 0], [1, 0.85, 1]); for (const s of [-1, 1]) { T.add(G.ball(0.08, 6, 4), skin, [s * 0.2, 0.03, -0.02], [0, 0, s * -0.45], [1.5, 0.45, 0.8]); T.add(G.ball(0.028, 5, 4), 0xf4f0e4, [s * 0.095, 0.06, -0.27]); T.add(G.ball(0.016, 5, 4), 0x0a0a0a, [s * 0.108, 0.06, -0.29]); } return T; };
 export function sheep(ctx, b) {
-  const { E } = ctx, q = spot(ctx, { from: Math.max(130, b.ahead || 150), to: 480, side: 3.2, both: true, along: [-3, 0, 3], junction: 26, bend: 0.3, highway: false }); if (!q) return null;
+  const { E } = ctx, q = spot(ctx, { from: Math.max(130, b.ahead || 150), to: 215, side: 3.2, both: true, along: [-3, 0, 3], junction: 26, bend: 0.3, highway: false }); if (!q) return null;
   const s = q.side, N = 14, at = rel(q, 0, 0), r = rand(41 + Math.round(at.x)), T = [], L = [], tones = [0xf2ece0, 0xe9e1d0, 0xf7f3ea, 0xddd3bf];
   const leg = (o) => part().add(G.cyl(0.05, 0.042, 0.44, 6), o.black ? 0x1d1a19 : 0x4a3d36, [0, -0.21, 0]);
   for (let i = 0; i < N; i++) { const o = { black: i === 4 || i === 11, tone: tones[i % 4], seed: i + 1 }, l = leg(o); T.push(sheepPart(o), headPart(o), l, l, l, l); }
@@ -152,7 +152,7 @@ export function melons(ctx, b) {
   let q = null, W = null; for (let m = from; m < from + 90 && !q; m += 10) { const x = ctx.ahead(m, 0), w = x && roadAt(E, x.x, x.z); if (x && w && !w.bridge) { const c = rel(x, w.lane, 0); if (!V.nearest(c.x, c.z, 9)) { q = x; W = w; } } }
   if (!q || R.lens[R.lens.length - 1] - q.s < 150) return null;
   const c = roadCar(E, 'workpickup', R.path, q.s, W.lane, { color: 0x3f7f4a, speed: 6 }); if (!c) return null;
-  const N = 9, LOAD = 13, r = rand(19 + Math.round(q.x)), mp = melonPart(), T = []; for (let i = 0; i < N; i++) T.push(mp); for (let i = 0; i < N; i++) T.push(splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(mp); T.push(crate());
+  const N = 12, LOAD = 13, r = rand(19 + Math.round(q.x)), mp = melonPart(), T = []; for (let i = 0; i < N; i++) T.push(mp); for (let i = 0; i < N; i++) T.push(splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(mp); T.push(crate());
   let at = { x: q.x, z: q.z }, fl = flock(E, 'road-melons', at, T, N), t = 0, ph = 'drive', drop = 0, dt0 = 0, near = 999, center = null, away = 0; const L = [], sp = V.spec('workpickup'), OUT = V.object3d(c.vid);
   function crate() { const K = part(), w = 0.82, l = 1.12, col = 0xb98a4e; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) K.add(G.box(0.05, 0.13, l * 2), col, [s * w, 0.1 + k * 0.17, 0]).add(G.box(w * 2, 0.13, 0.05), col, [0, 0.1 + k * 0.17, s * l]); return K; }
   for (let i = 0; i < N; i++) { fl.hide(i); fl.hide(N + i); }
@@ -168,8 +168,8 @@ export function melons(ctx, b) {
       if (ph === 'fall') {
         c.drive(dt, 8.5, w.lane + Math.sin(t * 3) * 0.35, 1.4); // מתנדנדת
         if ((dt0 -= dt) < 0 && drop < N) {
-          dt0 = 0.27; const o = w3((r() - 0.5) * 1.1, bed.y + 0.75, sp.len / 2 + 0.1), h = c.v.heading, sv = c.v.speed, side = (r() - 0.5) * 2.6, f = sv * (0.35 + r() * 0.4);
-          L.push({ x: o.x, y: o.y, z: o.z, vx: Math.sin(h) * f + Math.cos(h) * side, vz: -Math.cos(h) * f + Math.sin(h) * side, vy: 1.6 + r() * 1.4, r: 0.25 + r() * 0.05, q: [r() * 6, r() * 6], ax: r() * 6, alive: true, i: drop }); if (load[LOAD - 1 - drop]) load[LOAD - 1 - drop].on = false; if (++drop === N) ph = 'roll';
+          dt0 = 0.21; const o = w3((r() - 0.5) * 1.1, bed.y + 0.75, sp.len / 2 + 0.1), h = c.v.heading, sv = c.v.speed, side = ((drop % 5) - 2) * 0.8 + (r() - 0.5) * 0.5, f = sv * (0.35 + r() * 0.4);
+          L.push({ x: o.x, y: o.y, z: o.z, vx: Math.sin(h) * f + Math.cos(h) * side, vz: -Math.cos(h) * f + Math.sin(h) * side, vy: 1.6 + r() * 1.4, r: 0.36 + r() * 0.07, q: [r() * 6, r() * 6], ax: r() * 6, alive: true, i: drop }); if (load[LOAD - 1 - drop]) load[LOAD - 1 - drop].on = false; if (++drop === N) ph = 'roll';
           sound(E, 'plop', o, 1);
         }
       } else if (c.get()) { c.drive(dt, 21, w.lane); if (D(p, c.v) > 185) c.dispose(); }
@@ -187,7 +187,7 @@ export function melons(ctx, b) {
     draw() {
       fl.root.visible = near < 250; const o3 = OUT, y0 = fl.y0;
       const v = c.get(); if (v && o3) { const px = o3.position.x - at.x, py = o3.position.y - y0, pz = o3.position.z - at.z, h = v.heading, C = Math.cos(h), Sn = Math.sin(h), P = (lx, lz) => [px + C * lx - Sn * lz, pz + Sn * lx + C * lz]; for (let i = 0; i < LOAD; i++) { const k = load[i], j = 2 * N + i; if (!k.on) { fl.hide(j); continue; } const a = P(k.x, k.z); fl.set(j, a[0], py + k.y, a[1], k.a, -h, PI / 2, k.r, k.r * 1.22, k.r); } const a = P(0, bed.z); fl.set(2 * N + LOAD, a[0], py + bed.y, a[1], 0, -h, 0); } else if (!o3 || !v) for (let i = 0; i <= LOAD; i++) fl.hide(2 * N + i);
-      for (const o of L) { const x = o.x - at.x, z = o.z - at.z; if (o.alive) { fl.set(o.i, x, o.y - y0, z, o.q[0], -o.ax, PI / 2, o.r, o.r * 1.22, o.r); fl.blob(o.i, x, o.y - y0 - o.r, z, 0.55); } else { fl.hide(o.i); fl.set(N + o.i, x, o.sy - y0 + 0.01, z, 0, o.ax, 0, 1.15); fl.blob(o.i, x, -50, z, 0.01); } }
+      for (const o of L) { const x = o.x - at.x, z = o.z - at.z; if (o.alive) { fl.set(o.i, x, o.y - y0, z, o.q[0], -o.ax, PI / 2, o.r, o.r * 1.22, o.r); fl.blob(o.i, x, o.y - y0 - o.r, z, 0.8); } else { fl.hide(o.i); fl.set(N + o.i, x, o.sy - y0 + 0.01, z, 0, o.ax, 0, 1.7); fl.blob(o.i, x, -50, z, 0.01); } }
       fl.commit();
     },
     dispose() { fl.dispose(); c.dispose(); },
@@ -196,7 +196,7 @@ export function melons(ctx, b) {
 
 // ---------- עץ שנופל בסערה ----------
 export function tree(ctx, b) {
-  const { E } = ctx, q = spot(ctx, { from: Math.max(118, b.ahead || 125), to: 480, side: 3, along: [-1.5, 0, 1.5], junction: 34, highway: false, minW: 10 }); if (!q) return null;
+  const { E } = ctx, q = spot(ctx, { from: Math.max(118, b.ahead || 125), to: 215, side: 3, along: [-1.5, 0, 1.5], junction: 34, highway: false, minW: 10 }); if (!q) return null;
   const s = q.sides.includes(1) ? 1 : -1, base = rel(q, s * (q.hw + 1.7), 0), len = q.hw + 1.7 - 0.35, r = rand(5 + Math.round(base.x)), T = part(), LEAF = [0x3c7a35, 0x4a8c3c, 0x2f6a2e, 0x5a9a45];
   // עומד על y=0; נופל סביב הבסיס אל הכביש. הצמרת מגיעה עד קו האמצע ולא מעבר לו
   T.add(G.cyl(0.17, 0.32, len * 0.78, 9), 0x6b4a30, [0, len * 0.39, 0], [0, 0, 0], [1, 1, 1], 0.1);

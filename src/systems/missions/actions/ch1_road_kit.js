@@ -167,9 +167,10 @@ export const G = {
   cyl: (a, b, h, n = 7) => new THREE.CylinderGeometry(a, b, h, n),
   cone: (r, h, n = 6) => new THREE.ConeGeometry(r, h, n),
   box: (w, h, d) => new THREE.BoxGeometry(w, h, d),
+  tri: (r) => new THREE.CylinderGeometry(r, r, 0.05, 3).rotateX(Math.PI / 2).rotateZ(Math.PI), // משולש אזהרה, פונה אל +z
 };
 /** list: תבניות, אחת לכל חלק. set(i, x,y,z, rx,ry,rz, sx,sy?,sz?) במטרים יחסית ל-at · commit() — פעם בפריים. blobs — כמה כתמי צל על הקרקע */
-export function flock(E, name, at, list, blobs = 0) {
+export function flock(E, name, at, list, blobs = 0, lit = 0) {
   const root = sceneGroup(E, name), y0 = groundY(E, at.x, at.z); root.position.set(at.x, y0, at.z);
   let nv = 0, ni = 0; const off = list.map((T) => { const o = nv; nv += T.p.length / 3; ni += T.i.length; return o; });
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
@@ -177,7 +178,7 @@ export function flock(E, name, at, list, blobs = 0) {
   const g = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage), aN = new THREE.BufferAttribute(N, 3).setUsage(THREE.DynamicDrawUsage), aC = new THREE.BufferAttribute(C, 3);
   g.setAttribute('position', aP); g.setAttribute('normal', aN); g.setAttribute('color', aC); g.setIndex(new THREE.BufferAttribute(I, 1));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 45);
-  const mesh = new THREE.Mesh(g, vcMat()); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh);
+  const mat = lit ? new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(lit) }) : null, mesh = new THREE.Mesh(g, mat || vcMat()); mesh.name = name; // lit — מאיר מעצמו (בלוני לד בערב) mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh);
   // צל מגע רך (render/contact.js): רשת שלא מצוירת, רק המקומות שלה
   let shade = null; if (blobs) { shade = new THREE.InstancedMesh(g, vcMat(), blobs); shade.count = 0; new THREE.Group().add(shade); PED_CROWDS.add(shade); }
   return {
@@ -195,7 +196,7 @@ export function flock(E, name, at, list, blobs = 0) {
     hide(j) { P.fill(0, off[j] * 3, off[j] * 3 + list[j].p.length); },
     blob(j, x, y, z, k) { if (shade && j < blobs) { shade.setMatrixAt(j, _m.compose(_p.set(at.x + x, y0 + y, at.z + z), _q.identity(), _s.setScalar(k))); if (shade.count <= j) shade.count = j + 1; } },
     commit() { aP.needsUpdate = true; aN.needsUpdate = true; },
-    dispose() { if (shade) { PED_CROWDS.delete(shade); shade.dispose(); } root.userData.dispose(); g.dispose(); },
+    dispose() { if (shade) { PED_CROWDS.delete(shade); shade.dispose(); } root.userData.dispose(); g.dispose(); if (mat) mat.dispose(); },
   };
 }
 /** רשת קבועה מתבנית אחת (שלט, עמודים): קריאת ציור אחת */
