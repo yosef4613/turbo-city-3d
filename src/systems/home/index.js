@@ -19,6 +19,8 @@ import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
 import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
 import { createHouse8 } from './house8/index.js';
+import { createActionMarks } from '../../shared/interior_surf.js';
+import { INSIDE, mountInside, insideFrame } from './inside.js';
 
 // בית השכן — ה-POI (במקום player_home של פעם; home.json נשאר כמו שהוא)
 const NEIGHBOR_POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
@@ -147,10 +149,12 @@ export default function create() {
       ctx.warn('בניית הפנים נכשלה', e && e.message);
       return false;
     }
-    inner = new THREE.Mesh(interiorData.main, mat);
+    // r4-gfx-inside2: חומר הפנים המשותף (interior_surf) והאור האפוי
+    mountInside(interiorData.bake, group, WALL_H);
+    inner = new THREE.Mesh(interiorData.main, INSIDE().mat);
     inner.name = 'home-interior';
-    inner.castShadow = false; inner.receiveShadow = true;
-    innerGlass = new THREE.Mesh(interiorData.glass, glassMat);
+    inner.castShadow = false; inner.receiveShadow = false; inner.userData.shadow = false;
+    innerGlass = new THREE.Mesh(interiorData.glass, INSIDE().glass);
     innerGlass.name = 'home-interior-glass';
     innerGlass.renderOrder = 2;
     innerGlass.userData.shadow = false;
@@ -188,6 +192,7 @@ export default function create() {
     sitT = 0; sitAt = null;
     if (inner) { group.remove(inner); inner.geometry.dispose(); inner = null; }
     if (innerGlass) { group.remove(innerGlass); innerGlass.geometry.dispose(); innerGlass = null; }
+    if (interiorData) interiorData.bake.dispose();
     interiorData = null; walker = null; stats.interior = 0;
     nearGlass.visible = true;
     HOME_UNIFORMS.uInterior.value = 0;
@@ -346,16 +351,22 @@ export default function create() {
     const r = call('render', 'renderer'), sc = call('render', 'scene'), cam = call('render', 'camera');
     if (!r || !sc || !cam) return;
     // קומפילציה מראש של כל התוכניות (כולל הזכוכית של הפנים) — אין "גמגום" בכניסה
-    const probe = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMat);
+    // (r4-gfx-inside2: חומר הפנים, הזכוכית שלו וסימוני הפעולות — עם אותם מאפיינים כמו הרשתות האמיתיות)
+    const probe = new THREE.Group(), pg = new THREE.PlaneGeometry(0.01, 0.01), gg = new THREE.PlaneGeometry(0.01, 0.01), IN = INSIDE();
+    pg.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(12), 3, true)); pg.setAttribute('aPar', new THREE.BufferAttribute(new Float32Array(16), 4)); pg.setAttribute('aFac', new THREE.BufferAttribute(new Float32Array(8), 2));
+    gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(16), 4));
+    const mk = createActionMarks([{ x: 0, y: 0, z: 0 }]);
+    probe.add(new THREE.Mesh(pg, IN.mat), new THREE.Mesh(gg, IN.glass), mk.mesh);
+    const unprobe = () => { group.remove(probe); pg.dispose(); gg.dispose(); mk.dispose(); };
     probe.position.set(0, -50, 0);
     group.add(probe);
     const vis = [far.visible, near.visible, nearGlass.visible];
     far.visible = near.visible = nearGlass.visible = true;
     try {
       if (typeof r.compileAsync === 'function') {
-        r.compileAsync(group, cam, sc).catch(() => {}).finally(() => { group.remove(probe); probe.geometry.dispose(); });
-      } else { r.compile(sc, cam); group.remove(probe); probe.geometry.dispose(); }
-    } catch (e) { group.remove(probe); }
+        r.compileAsync(group, cam, sc).catch(() => {}).finally(unprobe);
+      } else { r.compile(sc, cam); unprobe(); }
+    } catch (e) { unprobe(); }
     [far.visible, near.visible, nearGlass.visible] = vis;
   }
 
@@ -451,6 +462,7 @@ export default function create() {
       const pk8 = house8 ? house8.peeking() : null;
       const in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
       HOME_UNIFORMS.uInterior.value = inside || in8 ? 0.95 + 0.45 * nf : 0;
+      if (inside || in8) insideFrame(nf, real || 1 / 60);
       if (house8 && !inside) house8.frame(real);
       const cam = call('render', 'camera');
       if (!inside && cam) {

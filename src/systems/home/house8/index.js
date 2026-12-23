@@ -12,6 +12,8 @@ import { createWalker8 } from './walker8.js';
 import { EYE as EYE8 } from '../walker.js';
 import { ACTIONS } from '../../../core/input.js';
 import { createInteriorView, segBoxBlock } from '../../../shared/interior_cam.js';
+import { createActionMarks } from '../../../shared/interior_surf.js';
+import { INSIDE, mountInside } from '../inside.js';
 
 // שם המקש של פעולה (מהמיפוי של core/input — אחרי החלפת המקשים E/F הטקסטים מתעדכנים מעצמם)
 const keyOf = (a) => { const k = (ACTIONS[a] || [])[0] || ''; return k.startsWith('Key') ? k.slice(3) : k; };
@@ -38,7 +40,7 @@ export function createHouse8(env) {
   let peekS = null;          // { kind, n, t, group, prev }
   let stats = { far: 0, near: 0 };
   // הפנים (נבנה רק כשנכנסים — כמו בבית השכן)
-  let inside = false, I = null, walker = null, inner = null, innerGlass = null, savedNear = null, actKey = '', actNow = null;
+  let inside = false, I = null, walker = null, inner = null, marks = null, savedNear = null, actKey = '', actNow = null;
   // r3-interior-cam: המצלמה מאחור (רואים את יוסף) / גוף ראשון — src/shared/interior_cam.js
   let view = null;
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
@@ -217,15 +219,36 @@ export function createHouse8(env) {
     const s = layout.main;
     const t0 = performance.now();
     I = buildInterior8(s, built.bases[s.b], t);
-    inner = new THREE.Mesh(I.main, mat); inner.name = 'house8-interior'; inner.receiveShadow = true;
-    innerGlass = new THREE.Mesh(I.glass, glassMat); innerGlass.name = 'house8-interior-glass'; innerGlass.renderOrder = 2; innerGlass.userData.shadow = false;
-    group.add(inner, innerGlass);
+    // r4-gfx-inside2: חומר הפנים המשותף (interior_surf) והאור האפוי של הבנייה הזו; טבעת עדינה לכל פעולה — בקומה של ההולך
+    const IN = INSIDE();
+    mountInside(I.bake, group, I.ceil);
+    inner = new THREE.Group(); inner.name = 'house8-interior';
+    for (const q of I.meshes) { // רשת וזכוכית לכל קומה
+      const a = new THREE.Mesh(q.main, IN.mat), b = new THREE.Mesh(q.glass, IN.glass), L = new THREE.Group();
+      a.name = 'house8-interior-f' + q.f; b.name = 'house8-interior-glass-f' + q.f; b.renderOrder = 2;
+      for (const m of [a, b]) { m.receiveShadow = false; m.castShadow = false; m.userData.shadow = false; L.add(m); }
+      inner.add(L);
+    }
+    marks = I.floors.map((L) => createActionMarks(I.actions.filter((a) => a.f === L.f && a.act !== 'exit')));
+    for (const q of marks) if (q) { q.mesh.visible = false; group.add(q.mesh); }
+    group.add(inner);
     walker = createWalker8(I);
     return Math.round(performance.now() - t0);
   }
+  // מציירים את הקומה של ההולך, ועוד קומה רק כשהמדרגות אליה קרובות (רואים אותה מבעד לפתח)
+  function showFloors(st) {
+    const f0 = camFloor();
+    inner.children.forEach((L, f) => {
+      let v = f === f0 || f === st.f;
+      if (!v) for (const q of I.flights) if ((q.f === f0 && f === q.f + 1) || (q.f + 1 === f0 && f === q.f)) { const dx = Math.max(q.x0 - st.x, st.x - q.x1, 0), dz = Math.max(Math.min(q.z0, q.z1) - st.z, st.z - Math.max(q.z0, q.z1), 0); if (st.climb || dx * dx + dz * dz < 20) v = true; }
+      L.visible = v;
+    });
+  }
   function unmountInterior() {
-    for (const m of [inner, innerGlass]) if (m) { group.remove(m); m.geometry.dispose(); }
-    inner = innerGlass = null; I = null; walker = null;
+    if (inner) { group.remove(inner); inner.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    for (const q of marks || []) if (q) { group.remove(q.mesh); q.dispose(); }
+    marks = null; if (I) I.bake.dispose();
+    inner = null; I = null; walker = null;
   }
   function enter() {
     if (!group || inside || peekS) return false;
@@ -525,6 +548,8 @@ export function createHouse8(env) {
         wst.x = st.x; wst.z = st.z; wst.y = st.climb ? st.h : st.eyeY - EYE8; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
         wst.speed = st.climb ? 1.3 : st.speed; wst.run = st.speed > 2.5 ? 1 : 0;
         if (view) view.frame(wst, real || 1 / 60);
+        showFloors(st);
+        if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
         return;
       }
       if (peekS) {
