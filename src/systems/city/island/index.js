@@ -10,15 +10,20 @@ import { buildFar } from './far.js';
 // מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
 const LOAD = { high: 900, medium: 700, low: 520 }, FREE = 500;
 
-export function withIsland(lm, { world, env, ctx }) {
+export function withIsland(lm, { world, env: cityEnv, ctx }) {
   if (!lm || !world.palm) return lm;
+  // הולכי רגל נעצרים בקופסאות של city (addCollider); רכבים — רק במצולעים של vehicles (addStatic) או בקופסאות rail. לכן כל קופסה עם
+  // טבעת נאספת כאן, ונרשמת גם אצל הרכבים כמצולע מדויק בצעד הראשון (vehicles עולה אחרי city)
+  const solids = [];
+  const env = Object.create(cityEnv);
+  env.addCollider = (box, ring) => { cityEnv.addCollider(box, ring); if (ring && ring.length > 2 && !box.rail) solids.push([ring, box.h, box.id, box.y0 || 0]); };
   const done = lm.done || new Set(); lm.done = done;
   const warn = (m) => { try { ctx.warn('אי הדקל: ' + m); } catch (e) { /* */ } };
   const D = deckLine(env.net);
   const pl = palmPlan();
   try {
     bridgeColliders(D, env.addCollider);
-    env.lampLights = (env.lampLights || []).concat(bridgeLights(D));
+    cityEnv.lampLights = (cityEnv.lampLights || []).concat(bridgeLights(D));
     for (const v of pl.lots) {
       const m = [-v.dir[1], v.dir[0]];
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
@@ -64,7 +69,15 @@ export function withIsland(lm, { world, env, ctx }) {
     }
     if (near) near.frame(night, t, cp, quality);
   };
-  lm.step = (dt) => { if (s0) s0.call(lm, dt); if (near && near.step) near.step(dt); };
+  let solidT = 0;
+  const addSolids = () => {
+    const V = ctx.api('vehicles');
+    if (!V || typeof V.addStatic !== 'function') return ++solidT > 600;
+    for (const q of solids) V.addStatic(q[0], q[1], q[2], q[3]);
+    return true;
+  };
+  let solidDone = false;
+  lm.step = (dt) => { if (s0) s0.call(lm, dt); if (!solidDone) solidDone = addSolids(); if (near && near.step) near.step(dt); };
   lm.island = api;
   return lm;
 }
