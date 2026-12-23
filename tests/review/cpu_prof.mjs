@@ -78,7 +78,7 @@ await page.evaluate(() => {
 });
 await page.evaluate(() => window.__GO);
 await cdp.send('Performance.enable');
-await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: Number(arg('--us', 1000)) });
 const t0 = await page.evaluate(() => performance.now());
 // --trace: כמה מהזמן הוא דפדפן (סגנון, פריסה, ציור הדף, העברה לקומפוזיטור) ולא קוד שלנו — לכל פריים, בלי הפרופיילר
 if (argv.includes('--trace')) {
