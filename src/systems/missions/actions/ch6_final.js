@@ -227,7 +227,9 @@ function raceStage(k) {
     const want = u < 90 ? 8 : u < 640 ? 16 : u < 1350 ? -8 : u < 2060 ? 4 : u < 2560 ? 14 : u < finS - 420 ? 6 : u < finS - 220 ? 2 : -8;
     st.rivals.forEach((r, i) => {
       const d = r.drv, c = d.cfg, g = d.progress() - u, e = g - (i === 0 ? want : -28 - i * 22);
-      c.top = clamp(33 - e * 0.6, (i === 0 ? 21.5 : 19) * soft, end ? 34 : 52);
+      c.top = clamp(33 - e * 0.6, S.wait ? 8 : (i === 0 ? 21.5 : 19) * soft, (end ? 34 : 52) * (losses > 1 ? soft : 1));
+      // ניסיון חוזר מתחיל מעמידה: גדעון לא נוסע מהר בהרבה מהשחקן, כדי שמי שנוהג עד הסוף ינצח (מי שעומד — עדיין מפסיד)
+      if (losses) c.top = Math.min(c.top, Math.max(9, Math.abs(E.pos().speed || 0) + 3 - Math.min(3, losses)));
       c.grip = clamp(1 - e / 260, 0.88, end ? 1 : 1.12);
       if (i === 0) c.off = end && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
       c.early = i === 0 && d.progress() < 130 ? 1 : 0;
@@ -251,11 +253,16 @@ function raceStage(k) {
     });
   }
   // הרכב של השחקן במים — חזרה לקו אחרי שנייה, במקום כישלון
+  // מי שהחליק מהכביש ונעצר: אחרי שתי שניות חוזר לקו, ובינתיים היריבים מאטים (עד 14 שנ' לניסיון, ועוד 6 לכל הפסד) — לא מפסידים את הסיום בגלל קיר אחד
   function rescue(dt) {
     const p = E.pos(), tm = p.vid && V.telemetry(p.vid);
     S.wet = tm && tm.inWater ? S.wet + dt : 0;
-    if (S.wet < 0.9) return;
-    S.wet = 0;
+    const off = Math.abs(S.lat) > line.half(S.ps) + 3.5, slow = Math.abs(p.speed || 0) < 3.5;
+    S.wait = S.ps > 60 && (off || slow) && (S.waited || 0) < 14 + 6 * losses;
+    if (S.wait) S.waited = (S.waited || 0) + dt;
+    S.out = off && slow && S.ps > 60 ? (S.out || 0) + dt : 0;
+    if (S.wet < 0.9 && S.out < 2) return;
+    S.wet = S.out = 0;
     const q = line.at(clamp(S.ps - 6, startS, finS - 40), 1.5);
     E.api('ui').fade(true, 160);
     V.repair(p.vid); P.teleport(q.x, q.z, q.h);
