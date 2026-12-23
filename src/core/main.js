@@ -175,6 +175,7 @@ async function boot() {
     performance.now() - tPre > 6000 ? 'מכין את הציור… בפעם הראשונה זה לוקח קצת יותר' : undefined));
   const prewarmMs = performance.now() - tPre;
 
+  const ctxSync = SYNC && !REALIDLE; // כמו ctx.sync: ב-‎?realidle (כלי המדידה) מסך המעבר מקפיא את העולם בדיוק כמו במשחק
   const loop = createLoop({
     manual: TEST && !params.has('run'),
     budgeted: TEST && !SYNC,
@@ -182,7 +183,7 @@ async function boot() {
       clock.catchUp = loop.stats.stepLeft > 0;
       // r4-stall-doors: מסך מעבר אטום (core/interior_overlay.js) — צעד אחד לפריים, בלי "להשלים" זמן: הזמן הולך לבנייה
       // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
-      const cov = engine.covered && !SYNC;
+      const cov = engine.covered && !ctxSync;
       if (cov && clock.catchUp) return;
       if (!engine.paused && !cov) clock.advance(dt);
       systems.update(dt, engine.paused, cov);
@@ -191,7 +192,7 @@ async function boot() {
     frame(alpha, real) {
       if (bb) bb.begin(loop.stats.simMs);
       if (diag) diag.beginFrame();
-      systems.frame(alpha, real, engine.covered && !SYNC);
+      systems.frame(alpha, real, engine.covered && !ctxSync);
       if (diag) diag.frame(real);
     },
     // בסוף הפריים: עבודה דחויה בזמן שנשאר (frameStart — תחילת הפריים, לפני הסימולציה). בבדיקה — הכול, דטרמיניסטי

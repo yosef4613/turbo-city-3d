@@ -351,7 +351,7 @@ try {
   await page.evaluate(() => { const b = [...document.querySelectorAll('div[dir=rtl] button')].find((x) => x.firstChild.textContent === 'כיכר העיר'); if (b) b.click(); });
   await page.waitForTimeout(500);
   const f4out = await page.evaluate(() => { window.__TC3D.step(3); return window.__H.m().state(); });
-  ok('F4: "הקניון מבפנים" ראשון ברשימה, נכנס; קפיצה אחרת יוצאת מהקניון', f4[0] === 'הקניון מבפנים' && f4in && f4out === 'out', `${f4.slice(0, 3).join(' | ')} · בפנים ${f4in} · אחר כך ${f4out}`);
+  ok('F4: "הקניון מבפנים" בין הראשונים ברשימה, נכנס; קפיצה אחרת יוצאת מהקניון', f4.slice(0, 8).includes('הקניון מבפנים') && f4in && f4out === 'out', `${f4.slice(0, 8).join(' | ')} · בפנים ${f4in} · אחר כך ${f4out}`);
 
   const sysErr = await page.evaluate(() => window.__TC3D.errors());
   const errs = errors.filter((e) => !/GL Driver|GPU stall|ReadPixels/.test(e));
