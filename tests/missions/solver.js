@@ -108,6 +108,8 @@ window.__solveMission = function solveMission(id, opts) {
         break;
       }
       case 'tail':
+        if (a.phase === 'park') { if (tg) tp(tg); T.step(30); break; } // המשאית הגיעה: חונים
+        // falls through
       case 'follow': {
         if (!tg) { T.step(10); break; }
         const vid = V.nearest(tg.x, tg.z, 6);

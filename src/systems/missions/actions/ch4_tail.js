@@ -88,14 +88,15 @@ function nearSignal(E, v) {
 function truckMark(E, st, on) {
   const sc = E.api('render').scene && E.api('render').scene(), root = sc && sc.getObjectByName('missions-markers');
   const g = root && root.children.find((o) => o.userData && o.userData.beam);
+  if (st.phase === 'park') on = false;
   if (g) for (const k of ['beam', 'core', 'ring', 'pool']) g.userData[k].visible = !on;
   if (g) g.userData.icon.scale.setScalar(on ? 0.001 : 1);
   if (!on) { if (st.mk) { st.mk.removeFromParent(); st.mk.geometry.dispose(); st.mk.material.dispose(); st.mk = null; } return; }
-  if (!st.mk) { const q = new THREE.ConeGeometry(0.42, 0.75, 4); q.rotateX(Math.PI); st.mk = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false })); }
+  if (!st.mk) { const q = new THREE.ConeGeometry(0.42, 0.75, 4); q.rotateX(Math.PI); st.mk = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, depthTest: false, transparent: true })); st.mk.renderOrder = 8; }
   const o = E.api('vehicles').object3d(st.vid); if (o && st.mk.parent !== o) o.add(st.mk);
   const p = E.pos(), v = E.vehicle(st.vid), d = v ? D(p, v) : 0;
-  st.mk.position.set(0, 4.5 + Math.sin(E.time() * 3) * 0.12 + d * 0.008, 0); st.mk.rotation.y = E.time() * 1.5; st.mk.scale.setScalar(clamp(d / 45, 1, 2.6));
-  st.mk.visible = st.phase !== 'wait' || d > 30;
+  st.mk.position.set(0, 4.6 + Math.sin(E.time() * 3) * 0.12 + d * 0.022, 0); st.mk.rotation.y = E.time() * 1.5; st.mk.scale.setScalar(clamp(d / 26, 1, 6));
+  st.mk.visible = st.phase !== 'park';
 }
 const tail = {
   enter(M, s, st, E) {
@@ -130,6 +131,7 @@ const tail = {
       if (d < 85) { st.phase = 'tail'; st.goT = 0; sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
       return null;
     }
+    if (st.phase === 'park') { V.setControls(st.vid, { brake: 1, handbrake: 1 }); return D(p, PARK) < 34 && (!p.vid || p.kmh < 7) ? 'done' : null; }
     st.goT += dt; tail.sayLater(M, st, E, dt, p);
     // ----- הנהיגה
     if (st.phase === 'stop') tail.stopTick(M, s, st, E, dt, v);
@@ -176,7 +178,8 @@ const tail = {
     if (d <= RULES.far || !st.seen || D(p, st.seen) < 45) st.seen = { x: v.x, z: v.z };
     // נקודת ביניים על המסלול: כישלון מחזיר לכאן, לא לשער
     if (st.phase === 'tail' && st.k < 45 && d < 130 && st.drv.progress() > (st.ck || 200) + 220) { st.ck = st.drv.progress(); const q = pointAlong(st.path, st.ck - 55); if (M.ckpt) M.ckpt.pose = { x: q.x, z: q.z, heading: q.heading }; }
-    if (st.drv.state.done && st.phase === 'tail') { V.setControls(st.vid, { brake: 1, handbrake: 1 }); if (d < 150) { SPOTTED = 0; return 'done'; } }
+    // הגיעה: חונה ליד המרינה. השחקן חונה מאחור, ומשם ברגל
+    if (st.drv.state.done && st.phase === 'tail') { st.phase = 'park'; st.req = null; SPOTTED = 0; showMeter('m17', null); sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
     return null;
   },
   // הודעה בזמן נהיגה: רק כשהכביש ישר או בעצירה (לא בזמן סיבוב), ולא מאוחר מ-max שניות
@@ -224,11 +227,12 @@ const tail = {
     const me = E.pos().vid, v = E.vehicle(st.vid); if (!me || !v || (e.vid !== me && e.otherVid !== me)) return;
     if (e.vid === st.vid || e.otherVid === st.vid) { if ((e.impulse || 4) > 2) st.bump = st.away ? 60 : 12; } else if ((e.impulse || 0) > 5 && e.other !== 'terrain' && D(E.pos(), v) < 60 && !(st.bT > M.t)) { st.bump = 16; st.bT = M.t + 1.5; }
   },
-  target(M, s, st, E) { const v = E.vehicle(st.vid); if (v && st.phase !== 'wait' && st.seen && D(E.pos(), v) > RULES.far) return { ...st.seen, radius: 20, label: 'כאן נראתה לאחרונה' }; return v ? { x: v.x, z: v.z, radius: st.phase === 'wait' ? 25 : 10, label: name17() } : null; },
+  target(M, s, st, E) { if (st.phase === 'park') return { ...PARK, radius: 14, label: 'חניה מאחורי המשאית' }; const v = E.vehicle(st.vid); if (v && st.phase !== 'wait' && st.seen && D(E.pos(), v) > RULES.far) return { ...st.seen, radius: 20, label: 'כאן נראתה לאחרונה' }; return v ? { x: v.x, z: v.z, radius: st.phase === 'wait' ? 25 : 10, label: name17() } : null; },
   objective(M, s, st, E) {
     const v = E.vehicle(st.vid), d = v ? Math.round(D(E.pos(), v)) : 0;
     if (st.phase === 'wait') return 'סע אל המשאית הכחולה, ליד השער';
     if (st.phase === 'stop') return st.covered ? 'חכה כאן עד שהוא ממשיך' : 'הוא עוצר. עבור אותו או הסתתר';
+    if (st.phase === 'park') return 'המשאית חנתה. עצור מאחוריה';
     if (!st.away) return st.mine ? 'זוז הצידה, אתה חוסם את המשאית' : 'תן למשאית לעבור, וסע אחריה';
     if (st.trickOn) return 'הוא מאט פתאום. תאט גם אתה';
     if (d > RULES.lost) return `חזור לטווח: ${Math.max(0, Math.ceil(RULES.back - st.far))} שנ'`;
@@ -249,6 +253,7 @@ const pointAt = (v, f, r) => ({ x: v.x + fwdX(v.heading) * f + Math.cos(v.headin
 
 // ---------- המרינה: ארגזים, סירות על עגלות, בלוני צלילה, הסירה השחורה, גדעון ושני הגברים ----------
 const G0 = { x: 941.4, z: 1168.4 }, G1 = { x: 942.4, z: 1174.8 };
+const PARK = { x: 981, z: 1216 };
 const ENTRY = { x: 973, z: 1194 };
 const COVERS = [
   { x: 954.2, z: 1192.2, box: [948.9, 955.9, 1188.3, 1190.7], label: 'הסירה על העגלה' },
