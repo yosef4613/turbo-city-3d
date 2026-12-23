@@ -155,8 +155,8 @@ const SEG = {
     const S = window.__CD, T = S.T, A = S.A, P = A('player'), Hm = A('home'); S.calm();
     const d = Hm.info().door;
     if (P.mode() === 'drive') { P.exit(); S.run('home:exitcar', 40); }
-    P.teleport(d.x, d.z, 0); S.run('home:walk', 60);
-    T.input.tap('action'); const ok = await S.untilA('home:enter', 300, () => Hm.inside());
+    P.teleport(d.x, d.z + 0.6, 0); S.run('home:walk', 60);
+    T.input.hold('up'); const ok = await S.untilA('home:enter', 300, () => Hm.inside()); T.input.clear(); // בהליכה דרך הדלת
     S.run('home:inside', 150);
     Hm.exit(); await S.untilA('home:exit', 300, () => !Hm.inside() && P.controlEnabled()); S.run('home:out', 90);
     return { ok };

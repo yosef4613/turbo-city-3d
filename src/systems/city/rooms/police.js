@@ -213,7 +213,7 @@ export default (pl) => {
   }
   function evidence(R, done) { // משימה 18: יוסף מניח את התיק על השולחן, אלון ניגש, פותח, והלוח מתעדכן
     R.locked = true; show(R, 'folder', true); R.carry('folder'); R.people.go('alon', [-12.0, -2.05, 0]);
-    R.after(0.7, () => { const f = R.carry(null); f.position.set(-11.9, 1.0, -3.7); R.slide('folder', { x: -11.95, y: 0.768, z: -3.05, yaw: 0.15 }, 0.9, () => R.sfx('place')); R.shot({ x: -9.6, y: UP + 1.9, z: -5.2, fov: 48, to: { x: -10.3, y: UP + 1.6, z: -4.6 } }, { x: -12.0, y: UP + 1.05, z: -2.6 }, 4.4, () => { R.mem.m18 = true; S.k = 1; R.redraw('case'); R.locked = false; R.emit('police:evidence', { mission: 'm18' }); if (done) done(R); }); R.after(1.7, () => R.say('alon', 'יומן. חתימות. ותמונה. סוף סוף מישהו מביא לי ניירות ולא סיפורים', 3.6)); }); return null;
+    R.after(0.7, () => { const f = R.carry(null); f.position.set(-11.9, 1.0, -3.7); R.slide('folder', { x: -11.95, y: 0.768, z: -3.05, yaw: 0.15 }, 0.9, () => R.sfx('place')); R.shot({ x: -9.6, y: UP + 1.9, z: -5.2, fov: 48, to: { x: -10.3, y: UP + 1.6, z: -4.6 } }, { x: -12.0, y: UP + 1.05, z: -2.6 }, 4.4, () => { R.mem.m18 = true; S.k = 1; R.redraw('case'); R.locked = false; R.emit('police:evidence', { mission: 'm18' }); if (done) done(R); }); }); return null;
   }
   const clue = (R, k, text) => { const c = cs(R); if (c[k]) return; c[k] = true; R.redraw('case'); R.sfx('level'); const n = ['a', 'b', 'c'].filter((q) => c[q]).length; R.after(0.4, () => R.toast(`${text} · רמז ${n} מתוך 3 בתיק הקונוסים`, 'badge', 5200)); };
   const lights = (R) => { S.light.t = 0; S.light.s = 'yellow'; R.redraw('light'); };
