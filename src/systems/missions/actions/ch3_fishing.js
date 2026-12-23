@@ -1,7 +1,7 @@
 // m12.s5b — הדג הראשון עם קפטן נחום (הבעלים: הדיג משתלב בסיפור). הדיג החובה היחיד בסיפור, וגם ההדרכה של הדיג.
 // נחום הולך עם יוסף לשפת המים, F — לוקחים חכה, ומערכת הדיג (systems/fishing) מנהלת את ההטלה, הנשיכה והמשיכה.
-// הרמז של m12 (המזח הישן, m12.09) מגיע כשהדג עולה. אי אפשר להיתקע: אחרי שלושה דגים שברחו, או אחרי 75 שניות דיג,
-// הדג נתפס לבד; מי שיצא באמצע יכול להמשיך עם F או לוותר עם G; ואם מערכת הדיג לא נטענה — עוברים ישר לרמז.
+// הרמז של m12 (המזח הישן, m12.09) מגיע כשהדג עולה. אי אפשר להיתקע: אחרי שלושה דגים שברחו הבא נתפס לבד (start: sure, assist),
+// וגם אחרי 75 שניות בלי דג; מי שיצא באמצע יכול להמשיך עם F או לוותר עם G; ואם מערכת הדיג לא נטענה — עוברים ישר לרמז.
 import { D, KEY, linesOf, npcPath, sfx, REAL } from './ch34_kit.js';
 
 const LOST_MAX = 3, FISH_SEC = 75, LOAD_SEC = 8;
@@ -42,8 +42,8 @@ const fishing = {
       const ph = F ? F.state().phase : 'idle';
       if (N && N.get('nahum') && !st.look) { st.look = true; N.lookAt('nahum', SPOT.x - 6, 0.5, SPOT.z); }
       if (st.casts === 1 && !st.said2 && st.ft - st.castT > 5.5 && ph === 'wait' && !E.busy(M)) { st.said2 = true; say(E, M, s, 'm12.28'); }
-      // עזרה: רק כשאין דג על החוט, שלא ייעלם מהידיים
-      if ((st.lost >= LOST_MAX || st.ft > FISH_SEC) && ph !== 'fight' && ph !== 'land' && ph !== 'show') fishing.gift(M, s, st, E, F);
+      // מי שלא מטיל או לא מגיב בכלל: הדג נתפס לבד. רק כשאין דג על החוט, שלא ייעלם מהידיים
+      if (st.ft > FISH_SEC && ph !== 'fight' && ph !== 'land' && ph !== 'show') fishing.gift(M, s, st, E, F);
       return null;
     }
     if (st.phase === 'caught') {
@@ -69,7 +69,7 @@ const fishing = {
     if (type === 'fishing:landed') {
       if (st.phase !== 'fish' && !st.auto) return;
       st.phase = 'caught'; st.ct = 0; E.stepChanged(M);
-      say(E, M, s, st.auto ? 'm12.31' : st.old ? 'm12.29' : 'm12.26');
+      say(E, M, s, st.auto || st.lost >= LOST_MAX ? 'm12.31' : st.old ? 'm12.29' : 'm12.26');
       const N = REAL.npcOf(E); if (N && N.get('nahum')) { const p = E.pos(); N.lookAt('nahum', p.x, 3.7, p.z); N.gesture('nahum', 'thanks', 2); }
       return;
     }
@@ -90,7 +90,7 @@ const fishing = {
     if (st.path) { st.path.stop(); st.path = null; }
     if (D(p, SPOT) > 1.2) { try { E.api('player').teleport(SPOT.x, SPOT.z, SPOT.dir); } catch { /* נשארים במקום */ } }
     st.phase = 'load'; st.lt = 0;
-    if (!F.start(SPOT.id, { story: true })) fishing.hint(M, s, st, E);
+    if (!F.start(SPOT.id, { sure: true, assist: LOST_MAX })) fishing.hint(M, s, st, E);
     E.stepChanged(M);
     return true;
   },
