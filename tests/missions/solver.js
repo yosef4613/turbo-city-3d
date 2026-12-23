@@ -48,8 +48,9 @@ window.__solveMission = function solveMission(id, opts) {
     if (T.state().tick - step0 > (opts.maxTicks || 60 * 600)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
     if (a.id !== id) { out.why = 'אחרת פעילה: ' + a.id; return out; }
     // untilPhase (בדיקות): עוצרים כשהשלב הפנימי מגיע לשלב מסוים (למשל 'drop' — הכול הועמס ויוצאים לדרך)
-    if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; return out; }
-    if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; return out; }
+    if (opts.untilPhase && a.phase === opts.untilPhase && !a.need && (!opts.untilStep || a.stepId === opts.untilStep)) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
+    if (opts.untilStep && !opts.untilPhase && a.stepId === opts.untilStep && !a.need && !a.intro) { out.ok = true; out.at = a; pull(); out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })); return out; }
+    if (opts.onlyStep && a.stepId !== opts.onlyStep) { out.why = 'השלב נגמר'; return out; } // guard.mjs: לא ממשיכים לשלב הבא
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
     if (key !== last) {
       out.steps.push(key);
@@ -122,6 +123,19 @@ window.__solveMission = function solveMission(id, opts) {
         if (tg) { tp(tg); T.step(20); }
         if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(300); } else T.step(30);
         break;
+      case 'photo_shoot': {
+        // צילום (jobs/photo.js): מגיעים, מסתובבים אל הנושא ומצלמים
+        if (a.phase === 'go' && tg) { tp(tg); T.step(4); break; }
+        if (a.phase === 'aim') {
+          const sb = window.__TC3D_PHOTO && window.__TC3D_PHOTO();
+          // מסתירים — כמה צעדים הצידה, כמו שחקן
+          if (sb && Number.isFinite(sb.x)) { const p = P.position(), k = same % 12, ang = (k * Math.PI) / 3, r = sb.state === 'hidden' ? 4 + k : 0, x = p.x + Math.cos(ang) * r, z = p.z + Math.sin(ang) * r; P.teleport(x, z, Math.atan2(sb.x - x, -(sb.z - z))); }
+          T.step(30);
+        }
+        if (/^F — /.test((M.active() || {}).objective || '')) M.trigger('interact');
+        T.step(15);
+        break;
+      }
       case 'wait_time':
         if (tg) { tp(tg); T.step(3); } else if (/G — /.test(a.objective)) { T.input.tap('mission'); T.step(3); } else T.step(30);
         break;
@@ -135,6 +149,9 @@ window.__solveMission = function solveMission(id, opts) {
           const h = v ? v.heading : 0;
           P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
           T.step(10);
+          // המטרה מתקדמת (m24: היא נעצרת רק במחסום) — זו לא "תקיעה"
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1) same = 0;
+          lastTg = { x: tg.x, z: tg.z };
         } else { tp(tg); T.step(4); }
         break;
       }
@@ -240,6 +257,10 @@ window.__solveMission = function solveMission(id, opts) {
         if (/^[EF] — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
         break;
+      case 'scene':
+        // במה: הולכים/נוסעים למטרה; "F — החזק" — בלי מקש פיזי ההחזקה מתקדמת לבד; צילומים ושיחות — רק ממתינים (לא "תקיעה")
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(20); } else if (tg) { tp(tg); T.step(8); } else { M.trigger('interact'); T.step(20); same = Math.max(0, same - 0.6); }
+        break;
       default:
         if (/^F — /.test(a.objective) && same > 1) { M.trigger('interact'); T.step(12); break; }
         if (tg) {
@@ -257,6 +278,7 @@ window.__solveMission = function solveMission(id, opts) {
   pull();
   out.ticks = T.state().tick - step0;
   out.events = seen.length;
+  out.acts = seen.filter((e) => e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload }));
   const ev = seen.map((e) => e.type + ':' + ((e.payload || {}).id || ''));
   out.stepEvents = seen.filter((e) => e.type === 'mission:step' && e.payload.id === id).length;
   out.premature = premature;

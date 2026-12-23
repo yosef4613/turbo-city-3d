@@ -129,7 +129,7 @@ const c = await ev(() => {
   let jump = 0; for (let i = 1; i < tods.length; i++) jump = Math.max(jump, tods[i] - tods[i - 1]);
   return { end: tods[tods.length - 1], jump, fades: f.fades.length - n0 };
 });
-ok('ג. השעה מתחלפת בהדרגה לערב, בלי השחרה', c.end > 18 && c.end < 19 && c.jump < 1.5 && c.fades === 0, JSON.stringify(c));
+ok('ג. השעה מתחלפת בהדרגה ללילה (m16), בלי השחרה', c.end > 21 && c.end < 22 && c.jump < 1.5 && c.fades === 0, JSON.stringify(c));
 
 // ד
 const d = await ev(() => {

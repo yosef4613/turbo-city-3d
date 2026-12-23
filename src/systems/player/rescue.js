@@ -320,6 +320,7 @@ export function createRescue({ exitNow }) {
     return true;
   }
   let lockMark = 0;
+  const KIT_TYPES = new Set(['take', 'put', 'give', 'cable', 'fit', 'open', 'search', 'peek', 'hide']); // actions/kit.js: נעולים בזמן התנועה (עד התקרה LOCK_MAX)
   // שליטה נעולה בלי סיבה → משחררים. סיבות לגיטימיות: שיחה פנים אל פנים, בתוך הבית, סרט/מסך הפתיחה, הפינוי,
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
@@ -339,9 +340,10 @@ export function createRescue({ exitNow }) {
       // בדיקה / התקנה (actions/real.js) ובמה של משימה (actions/ch56_kit.js) נועלות בכוונה. locked — מונה שעולה בכל שורה
       // ונעילה: כל עוד הוא מתקדם, התקרה של LOCK_MAX נספרת מההתקדמות האחרונה; נתקע — משחררים כרגיל
       if (m && m.locked) { if (m.locked !== lockMark) { lockMark = m.locked; lockAll = 0; } return 'stage'; }
-      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette' || m.type === 'called_back' || m.type === 'binoculars' || m.type === 'forgot' || m.type === 'arrive')) return 'mission';
+      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette' || m.type === 'called_back' || m.type === 'binoculars' || m.type === 'forgot' || m.type === 'arrive' || KIT_TYPES.has(m.type))) return 'mission';
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
+    try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
     return null;
   }
   function lockCheck(step) {
@@ -349,7 +351,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
-    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && lockAll >= LOCK_MAX) {
+    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && why !== 'rooms' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
       return releaseLock('max');
@@ -483,6 +485,11 @@ export function createRescue({ exitNow }) {
     for (const R of [250, 600]) {
       const q = W.nearestRoad ? W.nearestRoad(v.x, v.z, R) : null;
       if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < 0.05)) { r = q; break; }
+    }
+    // (r4-bridges) הכביש הקרוב ביותר הוא הפתח של גשר המגדלים כשהכנפיים למעלה (אין שם כביש) — מחפשים סביב, קודם הקרוב
+    for (let d = 60; !r && d <= 480; d += 60) for (let k = 0; !r && k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, q = W.nearestRoad ? W.nearestRoad(v.x + Math.sin(a) * d, v.z + Math.cos(a) * d, 40) : null;
+      if (q && !q.bridge && !W.isWater(q.x, q.z)) r = q;
     }
     if (!r) { if (!inMission) startHospital('car-water'); return; }
     pend = { t: 0.45, vid, at: { x: r.x, z: r.z }, inMission };

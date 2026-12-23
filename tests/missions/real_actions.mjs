@@ -15,22 +15,23 @@ const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3
 const argv = process.argv.slice(2);
 const only = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
-// המקרים: הפעולות הצפויות (בסדר), ונקודות עצירה: {step?, phase?, wait (צעדים), hold (לחיצה על F), check(state) → '' או הסבר}
+// המקרים: הפעולות הצפויות (בסדר), ונקודות עצירה: {step?, phase?, wait (צעדים), go (ללכת אל המטרה וללחוץ F), hold (לחיצה על F), check(state) → '' או הסבר}
 const has = (arr, kind) => arr.some((x) => (Array.isArray(x) ? x[0] : x.kind || x) === kind);
 const CASES = [
   {
     id: 'm01', title: 'זאב נותן את המפתחות',
-    actions: [['receive', 'keys']],
+    actions: [['receive', 'keys'], ['install', null], ['receive', 'wrench'], ['install', 'wrench']],
     stops: [
       { step: 'm01.s2', wait: 90, shot: 'm01_keys_in_zeev_hand', check: (r) => (has(r.held, 'keys') ? '' : 'המפתחות לא בידיים של זאב: ' + JSON.stringify(r.held)) },
     ],
   },
   {
-    id: 'm02', title: 'התריס של המוסך והג\'ריקן', // הפעולות עצמן ב-ch1_m02.js (לא ברישום של real.js)
-    actions: [],
+    // m02 החדשה: מפתחות המוסך מזאב, תריס הברזל, ותדלוק מהג'ריקן (במקום משאבת תחנת הדלק שירדה מהמשימה)
+    id: 'm02', title: 'המפתחות, תריס המוסך ומילוי דלק מהג׳ריקן',
+    actions: [['receive', 'keys']],
     stops: [
-      { step: 'm02.s2', phase: 'stuck', wait: 5, shot: 'm02_shutter', check: (r) => (r.pose !== 'pull' ? 'התנוחה לא "משיכה": ' + r.pose : '') },
-      { step: 'm02.s4', phase: 'carry', wait: 20, shot: 'm02_jerrycan', check: (r) => (r.pose !== 'carrySmall' ? 'הג\'ריקן לא ביד: ' + r.pose : '') },
+      { step: 'm02.s2', phase: 'lift', hold: 70, shot: 'm02_shutter', check: (r) => (r.pose !== 'pull' ? 'לא מרים את התריס: ' + r.pose : !/הרם את התריס/.test(r.objective) ? 'המטרה: ' + r.objective : '') },
+      { step: 'm02.s4', phase: 'carry', go: true, hold: 100, shot: 'm02_fueling', check: (r) => (r.pose !== 'fuel' ? 'התנוחה לא "דלק": ' + r.pose : !/\d+%/.test(r.objective) ? 'אין התקדמות במטרה: ' + r.objective : '') },
     ],
   },
   {
@@ -46,26 +47,40 @@ const CASES = [
     after: (r) => (r.left && r.left.some((p) => p.kind === 'sign' && p.y > 1.5) ? '' : 'השלט לא תלוי על הקיר אחרי המשימה: ' + JSON.stringify(r.left)),
   },
   {
-    id: 'm05', title: 'עוגה, ומשקפיים לידיים של אלון',
-    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']],
+    id: 'm05', title: 'החבילה מהתחנה, העוגה, והמשקפיים לידיים של אלון',
+    // m05.s4b לוקחים (take) · העוגה נמסרת ליד · המשקפיים מהכיס (m05.s6, give)
+    actions: [['take', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['give', 'parcel']],
     stops: [
       { step: 'm05.s5', phase: 'load', wait: 90, shot: 'm05_cake_in_hands', check: (r) => (r.hand !== 'parcel' ? 'העוגה לא ביד' : '') },
-      { step: 'm05.s6', phase: 'place', wait: 90, shot: 'm05_glasses_to_alon', check: (r) => (r.hand !== 'parcel' ? 'המשקפיים לא ביד' : '') },
     ],
   },
   // ---------- פרק 2 ----------
   {
-    id: 'm08', title: 'ערכת המנוע והבלמים, וההתקנה עם שבתאי ויוני',
-    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel']],
+    id: 'm07', title: 'מנשה בכיסא הגלגלים אל הרכב',
+    actions: [],
+    stops: [
+      { step: 'm07.s3', phase: 'push', wait: 40, shot: 'm07_wheelchair', check: (r) => (r.pose !== 'carryHeavy' ? 'לא דוחף את הכיסא: ' + r.pose : !/הכיסא/.test(r.objective) ? 'המטרה: ' + r.objective : '') },
+    ],
+  },
+  {
+    // m08 החדשה: ערכת המנוע (כמו קודם), הבלמים מיד של שוקי, וההרכבה ביד (garage_build) במקום "החזק F" אחד
+    id: 'm08', title: 'ערכת המנוע והבלמים, וההרכבה ביד עם שבתאי ויוני',
+    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['receive', 'parcel']],
+    build: ['engine', 'bolt', 'bolt', 'bolt', 'brakes', 'install'],
     stops: [
       { step: 'm08.s1', phase: 'load', wait: 90, shot: 'm08_engine_kit_heavy', check: (r) => (r.pose !== 'carryHeavy' ? 'לא סחיבה כבדה: ' + r.pose : '') },
-      { step: 'm08.s4', phase: 'work', wait: 130, shot: 'm08_install_with_shabtai', check: (r) => (!/^(pull|work|inspect|give)$/.test(r.pose || '') ? 'התנוחה לא עבודה: ' + r.pose : '') },
+      { step: 'm08.s4', phase: 'work', wait: 130, hold: 100, shot: 'm08_install_with_shabtai', check: (r) => (r.pose !== 'pull' ? 'התנוחה לא עבודה: ' + r.pose : !/מנמיך את המנוע… \d+%/.test(r.objective) ? 'אין התקדמות: ' + r.objective : '') },
     ],
   },
   {
     id: 'm09', title: 'גדעון מנופף במעטפה עם ההצעה',
     actions: [['show', 'parcel']],
     stops: [{ step: 'm09.s2', wait: 120, shot: 'm09_gideon_offer', check: (r) => (has(r.held, 'parcel') ? '' : 'המעטפה לא ביד של גדעון') }],
+  },
+  {
+    id: 'm10', title: 'המשקפת בתצפית: המגדלור החשוך',
+    actions: [],
+    stops: [{ step: 'm10.s6', phase: 'look', wait: 60, shot: 'm10_binoculars', check: (r) => (r.pose !== 'look' ? 'לא מביט במשקפת: ' + r.pose : !/כבוי/.test(r.objective) ? 'המטרה: ' + r.objective : '') }],
   },
   // ---------- פרק 3 ----------
   {
@@ -144,22 +159,28 @@ const CASES = [
       { step: 'm21.s3', phase: 'install', hold: 120, shot: 'm21_generator_install', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) },
     ],
   },
-  { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['give', 'parcel']], stops: [] },
-  { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
-  { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
+  { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']], stops: [] },
+  { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper'], ['receive', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
+  { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'read', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
   // ---------- פרק 6 ----------
-  { id: 'm26', title: 'השטר לידיים של ראש העיר', actions: [['pick', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']], stops: [] },
   {
-    id: 'm27', title: 'ארבעה חלקים בעיר, והמכונית נבנית במוסך',
-    actions: [['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['install', 'race_build']],
-    stops: [{ step: 'm27.s2', phase: 'work', hold: 300, shot: 'm27_building_race_car', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) }],
+    id: 'm26', title: 'השטר מהארכיון, תיק המכולה מאלון, ושניהם ברחבת העירייה',
+    actions: [['receive', 'briefcase'], ['receive', 'folder'], ['give', 'briefcase'], ['give', 'folder']],
+    stops: [{ step: 'm26.s3', phase: 'talk', wait: 90, shot: 'm26_case_on_table', check: () => '' }],
   },
   {
-    id: 'm28', title: 'גלגל השיניים לדלת המגדלור, ומתקינים אותו עם שבתאי',
-    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear'], ['install', 'lighthouse_mech']],
+    id: 'm27', title: 'ארבעה חלקים בארבעה מקומות, והמכונית נבנית בחצר המוסך',
+    actions: [['pick', 'jerrycan'], ['load', 'jerrycan'], ['pick', 'turbo'], ['load', 'turbo'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['load', 'wheels'], ['load', 'chassis'], ['install', 'race_build']],
+    stops: [
+      { step: 'm27.s4', phase: 'down', wait: 40, shot: 'm27_chassis_on_roof', check: () => '' },
+      { step: 'm27.s6', phase: 'turbo', wait: 30, shot: 'm27_building_race_car', check: () => '' },
+    ],
+  },
+  {
+    id: 'm28', title: 'גלגל השיניים מהסדנה אל המנגנון שבתוך המגדלור (ההתקנה — במה: m28_fit)',
+    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear']],
     stops: [
       { step: 'm28.s1', phase: 'load', wait: 90, shot: 'm28_carry_gear', check: (r) => (r.pose === 'carryHeavy' ? '' : 'לא סחיבה כבדה: ' + r.pose) },
-      { step: 'm28.s2', phase: 'work', hold: 220, shot: 'm28_install_gear', check: () => '' },
     ],
   },
   { id: 'm29', title: 'שני רמקולים לכיכר, ומחברים אותם', actions: [['pick', 'speaker'], ['load', 'speaker'], ['pick', 'speaker'], ['load', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['install', 'speaker']], stops: [] },
@@ -187,7 +208,8 @@ const ok = (name, cond, info = '') => { if (cond) pass++; else fail++; console.l
   const qk = new Map(Q.map((x) => [x.key, x]));
   const miss = [];
   for (const f of ['missions_ch1', 'missions_ch2', 'missions_ch3', 'missions_ch4', 'missions_ch5', 'missions_ch6', 'missions_growth']) {
-    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
+    // הודעת טקסט (kind: 'msg') לא חייבת הקלטה
+    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) l.sms = true; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q && o.sms) return; if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
     walk(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', f + '.json'), 'utf8')));
   }
   ok('כל שורה (גם גרסאות השלבים ומשימות הצמיחה) — בתור ההקלטות, עם אותו טקסט', !miss.length, miss.slice(0, 8).join(', '));
@@ -203,9 +225,9 @@ const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), '
 const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
+const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
-  const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test=missions');
@@ -226,18 +248,24 @@ try {
     }, [C.id, C.stage || 0, C.from || 0]);
     const keys = [];
     const forcedStops = [];
+    const acts = [];
     await page.setViewportSize({ width: 960, height: 540 });
     for (const S of C.stops) {
       const r = await page.evaluate(async ({ id, S }) => {
         const T = window.__TC3D, M = T.api('missions');
         const res = await window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
         const at = M.active();
-        if (S.hold) { M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
+        const last = (T.events(1)[0] || { seq: 0 }).seq; // אירועים בזמן ההמתנה/הלחיצה — הפותר לא רואה אותם
+        if (S.go && at && at.target) { T.api('player').teleport(at.target.x, at.target.z, T.api('player').position().heading); T.step(10); }
+        if (S.hold) { if (S.wait) T.step(S.wait); M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
         const st = M.realState();
         st.phase = at && at.phase;
-        return { solved: res.ok, steps: res.steps, forced: res.forced || [], at: at && at.stepId + '|' + (at.phase || ''), state: st, log: st.log || [] };
-      }, { id: C.id, S: { phase: S.phase, step: S.step, hold: S.hold, wait: S.wait } });
+        st.objective = (M.active() || {}).objective || '';
+        const acts = (res.acts || []).concat(T.events(300).filter((e) => e.seq > last && e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })));
+        return { solved: res.ok, steps: res.steps, forced: res.forced || [], at: at && at.stepId + '|' + (at.phase || ''), state: st, log: st.log || [], acts };
+      }, { id: C.id, S: { phase: S.phase, step: S.step, hold: S.hold, wait: S.wait, go: S.go } });
       keys.push(...(r.steps || []));
+      acts.push(...r.acts);
       forcedStops.push(...r.forced);
       try { await page.screenshot({ path: path.join(SHOTS, S.shot + '.png'), timeout: 60000 }); } catch (e) { console.log('  (צילום נכשל: ' + e.message.split('\n')[0] + ')'); }
       let why; try { why = r.solved ? S.check(r.state) : 'לא הגיע לנקודה: ' + (S.step || '') + ' ' + (S.phase || ''); } catch (e) { why = 'מצב: ' + JSON.stringify(r.state).slice(0, 200); }
@@ -254,13 +282,19 @@ try {
       const R = T.api('render');
       const left = [];
       try { const sc = R.scene ? R.scene() : null; const g = sc && sc.getObjectByName('real-actions-left'); if (g) for (const c of g.children) { left.push({ kind: c.name.replace('real-prop-', ''), y: Math.round(c.position.y * 100) / 100 }); } } catch { /* */ }
-      return { ok: r.ok, why: r.why, forced: r.forced, steps: r.steps, ev, done: M.isDone(id), left };
+      return { ok: r.ok, why: r.why, forced: r.forced, steps: r.steps, ev, done: M.isDone(id), left, acts: r.acts || [] };
     }, { id: C.id, seq0 });
     keys.push(...(fin.steps || []));
     ok(`${C.id}: הושלמה בלי כפייה`, fin.ok && !fin.forced.length && !forcedStops.length, fin.why + ' ' + fin.forced.concat(forcedStops).join(','));
     const want = C.actions.map((a) => a.join(':')).join(' ');
     const got = fin.ev.map((a, i) => (C.actions[i] && C.actions[i].length === 1 ? a[0] : a.join(':'))).join(' ');
-    ok(`${C.id}: הפעולות קרו בסדר`, got.startsWith(want) || got === want, `צפוי: ${want} · היה: ${got}`);
+    const alt = C.alt && C.alt.map((a) => a.join(':')).join(' ');
+    ok(`${C.id}: הפעולות קרו בסדר${alt && got.startsWith(alt) ? ' (הגיבוי שבחוץ)' : ''}`, got.startsWith(want) || got === want || !!(alt && got.startsWith(alt)), `צפוי: ${want} · היה: ${got}`);
+    if (C.build) { // פעולות ההרכבה (garage_build) נשלחות כאירוע mission:action ולא נרשמות ב-realState().hist
+      acts.push(...fin.acts);
+      const got2 = [...new Map(acts.map((a) => [a.seq, a])).values()].sort((a, b) => a.seq - b.seq).filter((a) => a.step === 'm08.s4').map((a) => a.action);
+      ok(`${C.id}: שלבי ההרכבה ביד קרו בסדר`, got2.join(' ') === C.build.join(' '), `צפוי: ${C.build.join(' ')} · היה: ${got2.join(' ')}`);
+    }
     if (C.phases) for (const ph of C.phases) ok(`${C.id}: עבר בשלב ${ph}`, keys.some((k) => k.startsWith(ph)), keys.filter((k) => k.startsWith(ph.split('|')[0])).join(' '));
     if (C.post) await page.evaluate(C.post);
     if (C.after) { const w = C.after(fin); ok(`${C.id}: אחרי המשימה`, !w, w); }
@@ -268,6 +302,9 @@ try {
   const se = await page.evaluate(() => { const e = window.__TC3D.errors(); return Object.entries(e).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; ')); });
   ok('אין שגיאות מערכת', !se.length, se.join(' | '));
   ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
+} catch (e) {
+  console.log('✗ הבדיקה נפלה:', e.message.split('\n')[0], '· שגיאות בדף:', errors.slice(-5).join(' | ')); // למשל: המערכת עברה לגיבוי
+  throw e;
 } finally {
   await browser.close();
   server.close && server.close();

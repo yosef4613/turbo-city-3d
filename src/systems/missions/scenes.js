@@ -182,13 +182,19 @@ export function createScenes(host) {
       if (a) { const m = !a.exists; out.x = m ? a.mx : a.x; out.y = m ? ground(a.mx, a.mz) + EYE : a.y; out.z = m ? a.mz : a.z; return out; }
       const p = api('world') && api('world').poi(ref);
       if (!p) return null;
-      out.x = p.x; out.z = p.z; out.y = ground(p.x, p.z) + 2;
+      out.x = p.x; out.z = p.z; out.y = ground(p.x, p.z) + 2.8; // החזית / השלט שמעל הדלת
       return out;
     }
     const v = vec2(ref);
     if (v) { world(v, S.rot, out); out.y = ground(out.x, out.z) + 1; return out; }
     if (Number.isFinite(ref.x) && Number.isFinite(ref.z)) { out.x = ref.x; out.z = ref.z; out.y = Number.isFinite(ref.y) ? ref.y : ground(ref.x, ref.z) + 1; return out; }
     return null;
+  }
+  function nearPlace() {
+    const W = api('world'), list = (W && W.pois && W.pois()) || [];
+    let best = null, bd = 45;
+    for (const p of list) { const d = Math.hypot(p.x - S.ox, p.z - S.oz); if (d < bd) { bd = d; best = p.id; } }
+    return best;
   }
   // [ימינה, קדימה] במערכת של הסצנה → עולם
   function world(v, rot, out) {
@@ -234,7 +240,7 @@ export function createScenes(host) {
     if (sitter && !S.inCar && !S.yWalk) {
       const d = Math.hypot(sitter.x - S.ym.x, sitter.z - S.ym.z);
       const x = sitter.x + Math.sin(sitter.h) * 1.9, z = sitter.z - Math.cos(sitter.h) * 1.9;
-      if (d > 2.6 && d < 9 && P.walkTo && pathOk(p.x, p.z, x, z, 'yosef')) walkYosef(x, z);
+      if (d > 2.6 && d < 11 && P.walkTo && pathOk(p.x, p.z, x, z, 'yosef')) walkYosef(x, z);
     }
     writtenMarks();
     autoMarks();
@@ -328,18 +334,45 @@ export function createScenes(host) {
     for (const a of S.cast) if (a.exists) { const d = Math.hypot(a.x - S.ym.x, a.z - S.ym.z); if (d > 0.4 && d < bd) { bd = d; d0 = headingOf(a.x - S.ym.x, a.z - S.ym.z); } }
     const others = S.cast.filter((a) => a.placed);
     const arc = ARC[list.length], R = S.inCar ? 2.6 : [0, STAND, 1.75, 1.75, 1.9, 2.05][list.length];
-    for (const road of [false, true]) for (const da of [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 2.8]) {
+    // מי שכבר כאן — רק מקום שהוא באמת יכול להגיע אליו ברגל (walk); אין כזה והוא קרוב — מדברים מאיפה שהוא עומד
+    for (const mode of [0, 1, 2, 3]) {
+    if (mode === 2) {
+      const stay = list.length === 1 && list[0].exists && S.st.free(list[0].x, list[0].z, 0) ? list[0] : null;
+      const d = stay ? Math.hypot(stay.x - S.ym.x, stay.z - S.ym.z) : 99;
+      if (stay && d > 0.95 && d < 5.5 && rayClear(S.Y.x, S.Y.y, S.Y.z, stay.x, stay.y, stay.z) > 0.97) { setMark(stay, stay.x, stay.z); stay.arrived = true; return; }
+    }
+    const road = mode % 2 === 1;
+    for (const da of [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 2.8]) {
       let ok = true;
       for (let i = 0; i < list.length && ok; i++) {
         const h = d0 + da + arc[i], x = S.ym.x + Math.sin(h) * R, z = S.ym.z - Math.cos(h) * R;
         ok = spotOk(x, z) && (road || !S.st.road(x, z)) && !others.some((o) => Math.hypot(o.mx - x, o.mz - z) < 0.95);
+        const a = list[i];
+        if (ok && mode < 2 && a.exists && Math.hypot(a.x - x, a.z - z) < 13) ok = !!route(a.x, a.z, x, z, a.id);
       }
       if (!ok) continue;
       list.forEach((a, i) => { const h = d0 + da + arc[i]; setMark(a, S.ym.x + Math.sin(h) * R, S.ym.z - Math.cos(h) * R); });
       return;
     }
-    // אין מקום — הדמות לא עולה לבמה (קול בלבד)
-    for (const a of list) { a.gone = true; a.arrived = true; }
+    }
+    // יוסף עומד במקום צפוף: מי שכבר כאן — מתקרב לאורך הקו אל יוסף כמה שאפשר, ואם אי אפשר — מדבר מאיפה שהוא עומד
+    for (const a of list) {
+      const d = a.exists ? Math.hypot(a.x - S.ym.x, a.z - S.ym.z) : 99;
+      if (d < 16) {
+        for (let k = 1.4; k < d - 0.6 && !a.placed; k += 0.5) {
+          const x = S.ym.x + ((a.x - S.ym.x) * k) / d, z = S.ym.z + ((a.z - S.ym.z) * k) / d;
+          if (S.st.free(x, z, 0) && !carAt(x, z, -1e9, 0.1) && route(a.x, a.z, x, z, a.id)) setMark(a, x, z);
+        }
+        if (!a.placed) { setMark(a, a.x, a.z); a.arrived = true; }
+        continue;
+      }
+      // חדשה: גם קצת יותר רחוק
+      for (const R2 of [2.3, 3, 4]) for (let k = 0; k < 16 && !a.placed; k++) {
+        const h = d0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.4, x = S.ym.x + Math.sin(h) * R2, z = S.ym.z - Math.cos(h) * R2;
+        if (S.st.free(x, z, 0) && !carAt(x, z, -1e9, 0.3) && !S.cast.some((o) => o !== a && o.placed && Math.hypot(o.mx - x, o.mz - z) < 0.9)) setMark(a, x, z);
+      }
+      if (!a.placed) { a.gone = true; a.arrived = true; } // אין מקום בכלל — קול בלבד
+    }
   }
   const near = (c, x, z, m) => { const dx = x - c.x, dz = z - c.z; return Math.abs(dx * c.c + dz * c.s) < c.hw + m && Math.abs(-dx * c.s + dz * c.c) < c.hl + m; };
 
@@ -391,7 +424,13 @@ export function createScenes(host) {
     S.st.into(a.id, a); a.eyeH = a.y - a.gy;
     a.look = null;
   }
-  function go(a, r) { a.path = r; a.pi = 0; a.blockT = 0; a.arrived = false; api('npc').walkTo(a.id, r[0].x, r[0].z); }
+  function go(a, r) {
+    let L = 0, x = a.x, z = a.z;
+    for (const p of r) { L += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }
+    a.speed = clamp(L / 3.4, 1.2, 2); // דרך ארוכה — הליכה נמרצת, שלא מחכים לו
+    a.path = r; a.pi = 0; a.blockT = 0; a.arrived = false;
+    api('npc').walkTo(a.id, r[0].x, r[0].z, a.speed);
+  }
 
   function stepActors(dt) {
     for (let i = 0; i < S.cast.length; i++) {
@@ -412,12 +451,12 @@ export function createScenes(host) {
       if (!a.exists || a.arrived || !a.path) continue;
       const w = a.path[a.pi], last = a.pi === a.path.length - 1;
       const d = Math.hypot(a.x - w.x, a.z - w.z);
-      if (!last && d < 0.5) { a.pi++; api('npc').walkTo(a.id, a.path[a.pi].x, a.path[a.pi].z); continue; }
+      if (!last && d < 0.5) { a.pi++; api('npc').walkTo(a.id, a.path[a.pi].x, a.path[a.pi].z, a.speed); continue; }
       if (last && d < 0.32 && !a.walk) { a.arrived = true; a.path = null; a.blockT = 0; if (S.phase === 'lines' && S.who === a.id) S.want = true; continue; }
       if (a.walk && !carAt(a.x + Math.sin(a.h) * 0.45, a.z - Math.cos(a.h) * 0.45, -1e9, 0.1)) { a.blockT = Math.max(0, a.blockT - dt); continue; }
       // נעצרה בדרך — מנסים שוב; אחרי 3 שניות מציבים אותה (כשהמצלמה לא עליה)
       a.blockT += dt; a.retryT -= dt;
-      if (a.retryT <= 0) { a.retryT = 0.8; api('npc').walkTo(a.id, w.x, w.z); }
+      if (a.retryT <= 0) { a.retryT = 0.8; api('npc').walkTo(a.id, w.x, w.z, a.speed); }
       if (a.blockT > BLOCK_MAX) { a.path = null; a.pending = { x: a.mx, z: a.mz, r: null }; }
     }
   }
@@ -446,7 +485,7 @@ export function createScenes(host) {
       // מישהו עוד בדרך — יוסף עוקב אחריו; עוד לא הופיע — לא מסתובב אל אוויר
       const a = visibleActor(ref);
       if (a && !a.exists) return;
-      if (point(ref, P1)) P.gaze(P1.x, P1.y, P1.z);
+      if (point(ref, P1)) P.gaze(P1.x, P1.y - (S.st.lift ? S.st.lift(S.Y.x, S.Y.z) : 0), P1.z);
     }
   }
   function endGesture(a) {
@@ -539,14 +578,26 @@ export function createScenes(host) {
     if (carAt(c.x, c.z, c.y - 0.12, 0.2)) return -40;
     // קיר בין נקודת המבט למצלמה — מתקרבים עד שהקיר מאחורי המצלמה
     const t = rayClear(c.tx, c.ty, c.tz, c.x, c.y, c.z);
-    if (t < 0.985) {
+    if (t < 0.985 && kind !== 'prop') {
       const L = Math.hypot(c.x - c.tx, c.z - c.tz), k = (t * L - 0.4) / L;
       if (k < 0.62) return -30;
       c.x = c.tx + (c.x - c.tx) * k; c.z = c.tz + (c.z - c.tz) * k; c.y = c.ty + (c.y - c.ty) * k;
       c.fov = clamp(c.fov / k, c.fov, 62);
       s -= 3;
     }
-    if (kind !== 'prop' && kind !== 'pan' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
+    if (kind !== 'prop' && kind !== 'pan' && kind !== 'cabin' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
+    if (kind === 'prop') {
+      // מה שמדברים עליו: רק שלא יהיה רכב או ראש בינו לבין המצלמה
+      const px = c.tx - c.x, pz = c.tz - c.z, PL = Math.hypot(px, pz) || 1;
+      for (let k = 1; k < 9; k++) { const f = Math.min(0.92, (k * 0.9) / PL); if (carAt(c.x + px * f, c.z + pz * f, c.y + (c.ty - c.y) * f, 0.05)) { s -= 7; break; } }
+      for (let i = 0; i <= S.cast.length; i++) {
+        const u = subject(i ? S.cast[i - 1].id : 'yosef', sC);
+        if (!u) continue;
+        const dx = u.x - c.x, dz = u.z - c.z, along = (dx * px + dz * pz) / PL;
+        if (Math.hypot(dx, dz) < 0.6) s -= 9; else if (along > 0 && along < 3 && Math.abs(dx * pz - dz * px) / PL < 0.3) s -= 4;
+      }
+      return s;
+    }
     // מי שלא בסצנה ועוד לא זז — לא חוסם את הפנים
     for (const e of S.extras) {
       const m = !e.gone && subject(main, sB);
@@ -557,12 +608,13 @@ export function createScenes(host) {
     }
     // מי שעוד הולך למקומו לא עובר צמוד לעדשה
     for (const a of S.cast) {
-      if (a.gone || a.arrived || (kind === 'follow' && a.id === main)) continue;
+      if (a.gone || a.arrived || a.pending || (kind === 'follow' && a.id === main)) continue;
       const x = a.exists ? a.x : a.ex, z = a.exists ? a.z : a.ez, dx = a.mx - x, dz = a.mz - z, L2 = dx * dx + dz * dz || 1;
       const k = clamp(((c.x - x) * dx + (c.z - z) * dz) / L2, 0, 1), d = Math.hypot(x + dx * k - c.x, z + dz * k - c.z);
       if (d < 1.7) s -= 9 * (1 - d / 2.4);
     }
     const count = S.cast.length + 1;
+    if (kind === 'wide' || kind === 'two' || kind === 'pan') s -= overlap(c, kind);
     for (let i = 0; i < count; i++) {
       const id = i ? S.cast[i - 1].id : 'yosef';
       const u = subject(id, sC);
@@ -577,6 +629,11 @@ export function createScenes(host) {
           const f = k / 7.5, v = carAt(c.x + dx * f, c.z + dz * f, c.y + (u.y - c.y) * f, 0);
           // הרכב של יוסף: מותר לראות דרכו את יוסף; מי שעומד ליד — לא מאחורי הגג
           if (v && (v.vid !== S.inCar || (id !== 'yosef' && c.y + (u.y - c.y) * f < v.top - 0.3))) { s -= id === main ? 12 : 5; break; }
+        }
+        // רכב שמסתיר את הגוף (שוט רחב מעל גג של מכונית) — עדיף זווית אחרת
+        if ((kind === 'wide' || kind === 'two') && !u.car) for (let k = 1; k < 7; k++) {
+          const f = k / 7.5;
+          if (carAt(c.x + dx * f, c.z + dz * f, c.y + (u.gy + 0.75 - c.y) * f, 0)) { s -= kind === 'wide' ? 3 : 1.5; break; }
         }
         // פנים, לא גב
         const fd = headDiff(u.h, headingOf(-dx, -dz));
@@ -604,8 +661,27 @@ export function createScenes(host) {
     }
     return s;
   }
+  // אף אחד לא מוסתר מאחורי אחר: המרחק בזווית בין כל שניים בתמונה (מי שעוד הולך — גם במקום שהוא נמצא בו עכשיו)
+  const angA = new Float64Array(12), angL = new Float64Array(12), angO = new Int8Array(12);
+  function overlap(c, kind) {
+    let n = 0, bad = 0;
+    const put1 = (x, z, who) => { const L = Math.hypot(x - c.x, z - c.z); angA[n] = headingOf(x - c.x, z - c.z); angL[n] = L; angO[n++] = who; };
+    for (let i = 0; i <= S.cast.length; i++) {
+      const id = i ? S.cast[i - 1].id : 'yosef', u = subject(id, sC);
+      if (!u) continue;
+      put1(u.x, u.z, i);
+      const a = i ? S.cast[i - 1] : null;
+      if (a && a.exists && !a.arrived) put1(a.x, a.z, i);
+    }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (angO[i] === angO[j]) continue;
+      const need = 0.5 / Math.max(0.8, Math.min(angL[i], angL[j])), d = headDiff(angA[i], angA[j]);
+      if (d < need) bad += (kind === 'wide' ? 7 : 4) * (1 - d / need);
+    }
+    return bad;
+  }
   // הווריאציה הטובה ביותר של סוג שוט (מועתקת ל-out). מחזיר ציון
-  const V_TWO = [0.3, 0.12, 0.5, -0.12, 0.75], V_CLOSE = [0.6, 0.42, 0.85, 1.1, 1.35], V_WIDE = [0.2, -0.15, 0.55, -0.5, 0.9, -0.85];
+  const V_TWO = [0.3, 0.12, 0.5, -0.12, 0.75], V_CLOSE = [0.6, 0.42, 0.85, 1.1, 1.35], V_WIDE = [0.2, -0.15, 0.55, -0.5, 0.9, -0.85, 1.2];
   function propose(kind, spk, lis, out) {
     const A = subject(spk, sA) || subject('yosef', sA);
     let best = -99;
@@ -623,7 +699,14 @@ export function createScenes(host) {
     const nx = -S.uz * sd, nz = S.ux * sd; // נורמל הצד של הסצנה
     const turn = Math.sin(phi + Math.PI / 2) * nx - Math.cos(phi + Math.PI / 2) * nz >= 0 ? 1 : -1;
     const hv = (f) => Math.tan((f * Math.PI) / 360) * asp;
-    if (kind === 'two') {
+    if (S.inCar && A.car && (!L0 || L0.car) && kind !== 'prop' && kind !== 'pan' && kind !== 'follow') {
+      // שניהם יושבים ברכב: מלפנים דרך השמשה — שניהם יחד, או עדשה ארוכה על מי שמדבר
+      const v = S.cars.find((q) => q.vid === S.inCar), one = kind === 'close', h = v ? Math.atan2(v.s, v.c) : S.oh, L = (v ? v.hl : 2.3) + 1.5;
+      const mx = one ? ax : (ax + bx) / 2, mz = one ? az : (az + bz) / 2;
+      // צפוף מלפנים — מבעד לחלון שבצד
+      if (v) for (const m of [-1, 1]) for (const o of [1.25, 1.55]) { setCam(CT, mx, ay - 0.08, mz, h + m * o, v.hw + 1.7, ay + 0.12, one ? 30 : 44); keep(rate(CT, spk, 'cabin') - 2.5); }
+      for (const o of [0.3, -0.3, 0.55, -0.55, 0.1]) { setCam(CT, mx, ay - 0.1, mz, h + o * (one ? 1 : 0.8), L, ay + 0.42, one ? 17 : 27); keep(rate(CT, spk, 'cabin') - Math.abs(o) * 0.5); }
+    } else if (kind === 'two') {
       const f = 34, mx = (ax + bx) / 2, mz = (az + bz) / 2, my = Math.min(ay, by) * 0.5 + Math.max(ay, by) * 0.5;
       const L = clamp((D / 2 + 0.72) / hv(f), 2.4, 7);
       for (let i = 0; i < V_TWO.length; i++) for (let k = 0; k < 2; k++) {
@@ -660,10 +743,11 @@ export function createScenes(host) {
         keep(rate(CT, spk, kind) - i * 0.3 - k * 0.5);
       }
     } else if (kind === 'prop') {
+      if (!S.propRef) S.propRef = nearPlace(); // לא כתבו על מה מדברים — המקום שעומדים לידו
       if (!point(S.propRef, P1)) return -99;
       const tx = P1.x, ty = P1.y, tz = P1.z, d = Math.hypot(tx - ax, tz - az), back = headingOf(ax - tx, az - tz);
       for (let i = 0; i < 4; i++) for (const m of [1, -1]) {
-        if (d < 7) setCam(CT, tx, ty, tz, back + m * [0.75, 1.05, 0.5, 1.4][i], clamp(d * 0.75, 1.7, 2.6), ty + 0.55, 40);
+        if (d < 7 && typeof S.propRef !== 'string') setCam(CT, tx, ty, tz, back + m * [0.75, 1.05, 0.5, 1.4][i], clamp(d * 0.75, 1.7, 2.6), ty + 0.55, 40);
         else { const sh = [0.6, 0.85, 1.2, 1.6][i]; CT.x = ax + Math.sin(back) * 1.5 + Math.cos(back) * sh * m; CT.z = az - Math.cos(back) * 1.5 + Math.sin(back) * sh * m; CT.y = ay + 0.16; CT.tx = tx; CT.ty = ty; CT.tz = tz; CT.fov = 38; }
         keep(rate(CT, spk, 'prop') - i * 0.3);
       }
@@ -691,11 +775,19 @@ export function createScenes(host) {
     S.tries = {};
     let spare = null, ss = -9; // אין שוט טוב — הפחות גרוע, כל עוד הוא לא בקיר
     for (const kind of [...order, 'spare']) {
-      if (kind === 'spare') { if (!spare || S.hide || (S.sh.on && S.sh.spk === spk)) break; Object.assign(C0, spare.c); }
+      if (kind === 'spare') {
+        if (S.hide || (S.sh.on && S.sh.spk === spk)) break;
+        const cm = camera(), u = subject(spk, sA);
+        // המקום צפוף מכל הצדדים: מאיפה שמצלמת המשחק עומדת ממילא, מביטים אל הדובר
+        if (!spare && !S.sh.on && cm && u && camDist(u.x, u.y, u.z) < 14 && camDist(u.x, u.y, u.z) > 1.2) spare = { k: 'stay', c: { x: cm.position.x, y: cm.position.y, z: cm.position.z, tx: (u.x + S.Y.x) / 2, ty: u.y - 0.25, tz: (u.z + S.Y.z) / 2, fov: 42 } };
+        if (!spare) break;
+        Object.assign(C0, spare.c);
+      }
       if (S.sh.on && S.sh.kind === kind && S.sh.spk === spk && !S.hide && (kind !== 'pan' || S.sh.line === S.i)) return true;
       const sc = kind === 'spare' ? 9 : propose(kind, spk, lis, C0);
       S.tries[kind] = Math.round(sc * 10) / 10;
-      if (sc < 2.5) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
+      // מה שנכתב במפורש (act.shot) — מתקבל גם כשהוא לא מושלם
+      if (sc < (S.hide ? -8 : kind === order[0] && S.asked ? -4 : 2.5)) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
       if (S.hide) {
         // השוט חייב להשאיר בחוץ את מי שעומדים להציב
         const a = byId(S.hide), q = a && a.pending;
@@ -705,6 +797,7 @@ export function createScenes(host) {
         }
       }
       const s = S.sh;
+      const first = !s.on;
       s.on = true; s.kind = kind === 'spare' ? spare.k : kind; s.spk = spk; s.src = null;
       s.x = C0.x; s.y = C0.y; s.z = C0.z; s.tx = s.cx = C0.tx; s.ty = s.cy = C0.ty; s.tz = s.cz = C0.tz; s.fov = C0.fov;
       const dx = C0.tx - C0.x, dy = C0.ty - C0.y, dz = C0.tz - C0.z, L = Math.hypot(dx, dy, dz) || 1;
@@ -716,7 +809,7 @@ export function createScenes(host) {
       if (s.kind === 'pan') { const b = lis && subject(lis, sB); s.pan = 0; s.p0x = b ? b.x : C0.tx; s.p0y = b ? b.y - 0.15 : C0.ty; s.p0z = b ? b.z : C0.tz; if (u) { s.p1x = u.x; s.p1y = u.y - 0.15; s.p1z = u.z; } s.tx = s.p0x; s.ty = s.p0y; s.tz = s.p0z; }
       if (s.kind === 'follow') { s.rx = C0.x - C0.tx; s.ry = C0.y - C0.ty; s.rz = C0.z - C0.tz; }
       S.shT = 0; S.cuts++;
-      P.cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold' });
+      P.cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold', blend: first ? blendTo(s.x, s.y, s.z) : 0.9 });
       if (S.st.cam) S.st.cam(s.x, s.z);
       emit('scene:shot', { id: S.lead, kind: s.kind, on: spk, index: S.i });
       return true;
@@ -729,17 +822,22 @@ export function createScenes(host) {
   function cutCustom(o, spk) {
     if (!isCustom(o)) return false;
     if (S.sh.on && S.t < BLEND_IN) { S.want = true; return true; }
+    const first = !S.sh.on;
     const s = S.sh;
     if (s.on && s.src === o) return true;
     s.on = true; s.kind = 'custom'; s.spk = spk; s.src = o; s.p = 0;
     s.x = o.at.x; s.y = o.at.y; s.z = o.at.z; s.tx = o.look.x; s.ty = o.look.y; s.tz = o.look.z; s.fov = clamp(+o.fov || 40, 12, 90);
     S.shT = 0; S.cuts++;
-    api('player').cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold' });
+    api('player').cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold', blend: first ? blendTo(s.x, s.y, s.z) : 0.9 });
     S.st.cam(s.x, s.z);
     emit('scene:shot', { id: S.lead, kind: 'custom', on: spk, index: S.i });
     return true;
   }
   const easeIO = (k) => k * k * (3 - 2 * k);
+  // כניסה מהמשחק: קרוב — מעבר חלק; רחוק (המגדלור מעבר למים) — חיתוך ישר, לא טיסה של מאות מטרים דרך ההר
+  const FAR = 22;
+  const camDist = (x, y, z) => { const c = camera(); return c ? Math.hypot(c.position.x - x, c.position.y - y, c.position.z - z) : 0; };
+  const blendTo = (x, y, z) => (camDist(x, y, z) > FAR ? 0.001 : 0.9);
   // תנועה עדינה בתוך השוט
   function moveCam(dt) {
     const s = S.sh;
@@ -780,7 +878,8 @@ export function createScenes(host) {
     if (lis === spk) lis = spk === 'yosef' ? S.lead : 'yosef';
     if (S.hide) { const other = spk !== S.hide ? spk : 'yosef'; cut(['close', 'over', 'two'], other, other === 'yosef' ? S.lead : 'yosef'); return; }
     if (cutCustom(act.shot, spk)) return;
-    let k = typeof act.shot === 'string' ? act.shot : S.give ? 'two' : null;
+    S.asked = typeof act.shot === 'string';
+    let k = S.asked ? act.shot : S.give ? 'two' : null;
     S.propRef = act.at || act.prop || (act.look && typeof act.look !== 'string' ? act.look : null) || (S.spec && S.spec.prop) || (typeof act.look === 'string' && act.look !== 'yosef' && !byId(act.look) ? act.look : null);
     if (!k) {
       const a = visibleActor(spk);
@@ -790,8 +889,10 @@ export function createScenes(host) {
       else if (S.cast.length > 1 && S.i % 5 === 4) k = 'wide';
       else k = S.run === 0 ? (S.turns % 3 === 2 ? 'close' : 'over') : ['two', 'close', 'over'][(S.run - 1) % 3];
     }
+    if (k === 'over' && point(spk, P1) && point(lis, P2) && Math.hypot(P1.x - P2.x, P1.z - P2.z) > 3.4) k = 'close'; // רחוקים זה מזה — אין כתף להציץ מעליה
     if (S.inCar && (k === 'over' || (k === 'close' && spk === 'yosef'))) k = spk === 'yosef' ? 'two' : 'close';
     if (!cut([k, ...FALL.filter((x) => x !== k)], spk, lis) && !S.sh.on) S.nocam = true;
+    S.asked = false;
   }
 
   // ---------- השורות והקול ----------
@@ -807,7 +908,7 @@ export function createScenes(host) {
       const P = api('player');
       if (typeof P.speak === 'function') { try { P.speak(on && S.line ? S.line.text : null, on ? S.dur : 0); } catch { /* */ } } else yosefAct(on ? 'talk' : null);
     }
-    else { const a = visibleActor(w); if (a && a.exists) api('npc').talk(w, on); }
+    else { const a = visibleActor(w); if (a && a.exists) api('npc').talk(w, on, on && S.line ? S.line.text : null, S.dur); }
   }
   function next() {
     talk(false);
@@ -973,7 +1074,9 @@ export function createScenes(host) {
     if (o && cutCustom(o.shot, first)) return;
     const pend = S.cast.find((a) => a.pending);
     if (pend) { S.hide = pend.id; if (cut(['close', 'over', 'two'], 'yosef', first)) return; S.hide = null; }
+    S.asked = !!(o && o.shot);
     if (!cut([k, 'wide', 'two', 'close'], first, 'yosef')) S.nocam = true;
+    S.asked = false;
   }
   function enterTick() {
     const f = S.lines[0], w = f && f.char, a = w && w !== 'yosef' && !remoteLine(f) ? visibleActor(w) : null;
@@ -982,8 +1085,12 @@ export function createScenes(host) {
       if (S.hide) shotFor(); else cut(['wide', 'two', 'over'], a ? a.id : S.lead, 'yosef');
     }
     const ready = !a || a.arrived || (a.exists && !a.pending && Math.hypot(a.x - a.mx, a.z - a.mz) < 1.7);
-    if ((S.t >= S.openSec && ready) || S.t > ENTER_MAX) { S.phase = 'lines'; next(); }
+    // גם מי שלא מדבר ראשון — מחכים לו קצת, שלא יחתכו לשוט בלעדיו
+    let all = true;
+    for (let i = 0; i < S.cast.length; i++) { const q = S.cast[i]; if (!q.gone && !q.arrived && (q.pending || Math.hypot(q.x - q.mx, q.z - q.mz) > 2.4)) all = false; }
+    if ((S.t >= S.openSec && ready && (all || S.t > 4.5)) || S.t > ENTER_MAX) { S.phase = 'lines'; next(); }
   }
+  const late = (a) => !a.gone && !a.arrived;
   function closing() {
     S.phase = 'close'; S.ct = 0;
     const c = S.spec && S.spec.close;
@@ -1047,7 +1154,7 @@ export function createScenes(host) {
         const yaw = headingOf(s.tx - s.x, s.tz - s.z);
         P.view(hy + clamp(wrapAngle(yaw - hy), -1.3, 1.3), -0.17);
       }
-      if (s.on) P.cameraCut(null);
+      if (s.on) { const p = P.position(); P.cameraCut(null, Math.hypot(s.x - p.x, s.z - p.z) > FAR ? { jump: true } : undefined); }
       P.setControlEnabled(how === 'stop' ? true : c.prevCtl !== false);
     }
     if (ok) {
@@ -1109,7 +1216,7 @@ export function createScenes(host) {
     if (o.control !== true) P.setControlEnabled(false);
     armed = false; holdT = 0; wasDown = false;
     const p = list[0];
-    P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: p.lx, ly: p.ly, lz: p.lz, fov: p.fov, duration: 999, then: 'hold' });
+    P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: p.lx, ly: p.ly, lz: p.lz, fov: p.fov, duration: 999, then: 'hold', blend: blendTo(p.x, p.y, p.z) });
     cine(true);
     return CP.handle;
   }
@@ -1142,7 +1249,7 @@ export function createScenes(host) {
     CP = null;
     cine(false);
     const P = api('player');
-    if (how === 'stop' || c.o.then !== 'hold') P.cameraCut(null);
+    if (how === 'stop' || c.o.then !== 'hold') { const p = P.position(), m = camera(); P.cameraCut(null, m && Math.hypot(m.position.x - p.x, m.position.z - p.z) > FAR ? { jump: true } : undefined); }
     if (c.o.control !== true) P.setControlEnabled(how === 'stop' ? true : c.prevCtl !== false);
     if (c.st) c.st.release();
     c.handle.done = true; c.handle.cancelled = how === 'stop'; c.handle.skipped = how === 'skip';
@@ -1200,7 +1307,7 @@ export function createScenes(host) {
     stepExtras();
     if (S.phase === 'enter') enterTick();
     else if (S.phase === 'lines') lineTick(dt);
-    else if (S.phase === 'close') { S.ct += dt; if (S.ct >= S.closeSec) { finish('done'); return; } }
+    else if (S.phase === 'close') { S.ct += dt; if (S.ct >= S.closeSec && (S.ct > 3.5 || !S.cast.some(late))) { finish('done'); return; } } // מי שעוד בדרך — מגיע לפני שהסצנה נגמרת
     if (!S) return;
     if (S.want && S.hide && S.t >= BLEND_IN && S.shT > 0.9 && S.phase === 'lines') { S.want = false; shotFor(); }
     if (S.nocam && S.phase !== 'enter') S.want = false;
@@ -1230,7 +1337,7 @@ export function createScenes(host) {
         m, spec: spec || null, lines: list, cast, st, handle, onDone: opts.onDone || null, owner: opts.owner || (m && m.id) || '', seq: ++seq,
         lead: sp1 ? sp1.char : cast[0].id, phase: 'settle', t: 0, prevCtl: P.controlEnabled ? P.controlEnabled() : true,
         Y: { x: 0, y: 0, z: 0, gy: 0, h: 0, walk: false, sit: false, ride: null }, ym: { x: 0, z: 0 }, yWalk: false, yAct: null, inCar: null,
-        ox: 0, oz: 0, oh: 0, rot: 0, ax: 0, az: 0, ux: 0, uz: -1, side: 1, cars: [], extras: [], made: new Set(), hide: null, want: false, give: null, nocam: false, pairB: null, propRef: null,
+        ox: 0, oz: 0, oh: 0, rot: 0, ax: 0, az: 0, ux: 0, uz: -1, side: 1, cars: [], extras: [], made: new Set(), hide: null, want: false, asked: false, give: null, nocam: false, pairB: null, propRef: null,
         sh: { on: false, kind: '', spk: null, src: null, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 40, p: 0, pmax: 0, dx: 0, dy: 0, dz: 0, ox: 0, oy: 0, oz: 0, pan: 0, p0x: 0, p0y: 0, p0z: 0, p1x: 0, p1y: 0, p1z: 0, rx: 0, ry: 0, rz: 0 }, shT: 0, cuts: 0,
         i: -1, line: null, who: null, to: 'yosef', last: null, run: 0, turns: -1, dur: 0, lt: 0, gap: -1, voice: null, vEnd: false, started: false, wait: 0, mid: false, openSec: 1, closeSec: 0, ct: 0,
       };
@@ -1261,7 +1368,8 @@ export function createScenes(host) {
     state: () => (S ? {
       id: S.lead, phase: S.phase, index: S.i, who: S.who, to: S.to, shot: S.sh.on ? S.sh.kind : null, on: S.sh.spk, shotT: Math.round(S.shT * 100) / 100, cuts: S.cuts, side: S.side, voice: S.voice, started: S.started, inCar: !!S.inCar, nocam: S.nocam, hide: S.hide, tries: S.tries, give: S.give ? S.give.phase : null, owner: S.owner,
       cam: S.sh.on ? { x: S.sh.x, y: S.sh.y, z: S.sh.z, tx: S.sh.tx, ty: S.sh.ty, tz: S.sh.tz, fov: S.sh.fov } : null,
-      cast: S.cast.map((a) => ({ id: a.id, x: a.x, z: a.z, h: a.h, mx: a.mx, mz: a.mz, arrived: a.arrived, exists: a.exists, gone: a.gone, pending: !!a.pending, look: a.look, stay: a.stay })),
+      cast: S.cast.map((a) => ({ id: a.id, x: a.x, z: a.z, h: a.h, mx: a.mx, mz: a.mz, arrived: a.arrived, exists: a.exists, gone: a.gone, pending: !!a.pending, pend: a.pending, path: a.path, blockT: a.blockT, look: a.look, stay: a.stay })),
+      cars: S.cars, ym: S.ym,
       extras: S.extras.map((e) => ({ id: e.id, x: e.x, z: e.z })),
     } : null),
   };

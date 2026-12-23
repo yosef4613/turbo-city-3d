@@ -236,7 +236,7 @@ export default function create() {
       // הפתיחה: השיחה הראשונה של זאב בדיבורית, יוסף כבר הולך. והמשך של אותה שיחה (שורה שהגיעה אחרי הפסקה) — באותו מצב כמו קודם
       const same = recentRec && (!c || c.id === 'yosef' || c.id === recentRec.c.id);
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
-      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
+      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.cine || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
     } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
@@ -260,6 +260,7 @@ export default function create() {
   function setHudMode(m) {
     st.hudMode = m;
     root.dataset.hud = m === 'on' ? '' : m;
+    if (m === 'on' && hud) hud.pumpToasts();
   }
   function onMode(e) {
     // מעבר בין תפריט / סרט / משחק: מקש שנלחץ בתפריט (או שה-keyup שלו הלך לאיבוד) לא נשאר "לחוץ" במשחק (R5-01)
@@ -281,7 +282,7 @@ export default function create() {
       menus.close();
       if (fullmap.isOpen) closeMap(true);
       st.mapPause = false;
-      setHudMode('on');
+      setHudMode(st.cine ? 'cine' : 'on');
     }
   }
   function openMap(fromPause) {
@@ -306,7 +307,7 @@ export default function create() {
     const was = st.mapPause;
     st.mapPause = false;
     if (was && safe('core', 'mode') === 'pause') safe('core', 'resume');
-    else setHudMode('on');
+    else setHudMode(st.cine ? 'cine' : 'on');
     return true;
   }
   // הנחיה אחת על המסך: של מערכת אחרת (ui.prompt — דלת הבית, הטרמינל) ואם אין — של תפריט המקום ("F — המוסך של טורבו")
@@ -496,7 +497,7 @@ export default function create() {
     const lineNames = st.lineNames;
     // w68-scene: סצנה מבוימת — פסים שחורים וכתוביות, בלי שעונים ומפה; בסוף חוזר
     const sceneHud = (on) => { if (on ? st.hudMode === 'on' : st.hudMode === 'cine' && safe('core', 'mode') === 'play') setHudMode(on ? 'cine' : 'on'); };
-    on('scene:cine', (e) => sceneHud(!!(e && e.on)));
+    on('scene:cine', (e) => { sceneHud(!!(e && e.on)); if (e && e.on) callToHands(); });
     on('core:system-fallback', (e) => { if (e && e.id === 'missions') sceneHud(false); }); // המשימות נפלו באמצע סצנה
     on('audio:voice-start', (e) => {
       const kind = (e.lineId && st.lineKinds.get(e.lineId)) || e.kind || null;
@@ -657,6 +658,8 @@ export default function create() {
     },
     // r2-unstuck: המסך שחור עכשיו (fade פתוח) — לשומר הכללי של השחקן (player/rescue.js)
     faded: () => !!(fadeEl && fadeEl.classList.contains('on')),
+    // סצנה של משימה (missions/actions/ch56_kit.js): הממשק במצב קולנוע בלי לעצור את המשחק. תפריט/מפה שנפתחו — קודמים
+    cine(on) { st.cine = !!on; if (on) { if (st.call && !st.call.hands) callToHands(); if (phone.isOpen) phone.close(); } if (safe('core', 'mode') === 'play' && !fullmap.isOpen) setHudMode(on ? 'cine' : 'on'); return true; },
     // סרט הפתיחה או מסך הפתיחה פעילים — השליטה נעולה בכוונה
     cinematic() {
       try { const o = U.opening; return !!(o && ((o.film && o.film.playing) || (o.title && o.title.on))); } catch { return false; }
@@ -677,7 +680,7 @@ export default function create() {
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
         ctx, tok, pal, rootEl: root, objective: () => st.objective, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
-        busy: () => busy(), api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
+        busy: () => busy(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
         poi: (id) => safe('world', 'poi', id), nearestPoi(x, z, re) {
@@ -877,7 +880,7 @@ export default function create() {
       messages: st.messages.length,
       unread: st.messages.filter((m) => !m.read && !m.me).length,
       call: st.call ? (st.call.hands ? 'handsfree' : 'phone') : null,
-      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home'), sky: U.map.pois.some((q) => q.id === 'sky_tower'), cable: !!U.map.cable, cablePois: U.map.pois.filter((q) => /^cablecar_/.test(q.id)).length } : null,
+      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home'), sky: U.map.pois.some((q) => q.id === 'sky_tower'), shul: U.map.pois.some((q) => q.id === 'great_synagogue'), cable: !!U.map.cable, cablePois: U.map.pois.filter((q) => /^cablecar_/.test(q.id)).length } : null,
       help: help ? help.snapshot() : null,
       ...(hud ? hud.snapshot() : {}),
     }),

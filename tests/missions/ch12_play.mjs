@@ -255,6 +255,15 @@ async function playMission(id) {
     if (k !== last) { log(`${((s.tick - t0) / 60).toFixed(0).padStart(4)} שנ׳ · ${s.a.stepId} ${s.a.type}${s.a.phase ? '/' + s.a.phase : ''}${s.a.need ? ' need=' + s.a.need : ''}${s.a.intro ? ' (פתיח)' : ''} — "${s.a.objective}"${s.a.target ? ` → ${Math.round(s.a.target.x)},${Math.round(s.a.target.z)} r${s.a.target.radius}` : ''}${s.ui.gps ? '' : ' [בלי GPS]'}`); last = k; same = 0; await shot(id + '_' + String(guard).padStart(3, '0') + '_' + s.a.stepId.replace(/.*\./, '') + '_' + (s.a.phase || '') + (s.a.need ? '_need-' + s.a.need : '') + (s.a.intro ? '_intro' : '')); } else same++;
     if (same > (['chase', 'follow', 'race'].includes(s.a.type) ? 400 : 25)) { notes.push(`${id}: תקוע ב-${k}`); break; }
     const a = s.a;
+    // בתוך מבנה (city/rooms): הולכים אל R.goal של השלב (זמן הליכה אמיתי), לוחצים F אם צריך; אין יעד — מחכים, או יוצאים
+    const room = await ev(() => { const C = window.__TC3D.api('city'), RM = C.rooms && C.rooms(); if (!RM || RM.state() === 'out') return null; const r = RM.R(), p = RM.pos(); return r ? { locked: !!r.locked, goal: r.goal || null, p } : { locked: true }; });
+    if (room) {
+      if (room.goal && !room.locked) { const d = Math.hypot(room.goal.x - room.p.x, room.goal.z - room.p.z); await step(Math.round((d / 2.2) * 60) + 10); await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0); }, room.goal); await step(20); if (room.goal.act) await ev(() => window.__TC3D.input.tap('action')); }
+      await page.waitForTimeout(60); await step(60);
+      if (!room.goal && !room.locked && !a.intro && (a.need || a.target)) await ev(() => window.__TC3D.api('city').rooms().exit());
+      same = 0; continue;
+    }
+    if (a.target && /הכניסה לבית החולים|^המיון$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((er) => window.__TC3D.api('city').rooms().enter('hospital', { door: er ? 'er' : 'main' }), a.target.label === 'המיון'); await step(10); continue; }
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
     if (s.vid) lastVid = s.vid;
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {

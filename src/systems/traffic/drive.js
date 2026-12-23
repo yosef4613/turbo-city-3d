@@ -5,6 +5,8 @@
 // המצב של כל רכב הוא "תכנון" על גרף הנתיבים (lane, s, path). הרכב עצמו נוהג דרך vehicles.setControls ("רכב אחד, שני נהגים");
 // בכל צעד קוראים את המיקום האמיתי (vehicles.get), מטילים על הנתיב ומחשבים תאוצה, הגה, גז ובלם.
 import { pointAt, project } from './lanes.js';
+import { HARBOR } from '../../shared/bigbridges.js';
+const GATE = { pseudo: true, v: 0, len: 0, s: 0, holds: [], path: [] }; // המחסום של גשר המגדלים (כמו מכשול עומד)
 
 export const STOP_GAP = 0.7;
 const TAU = Math.PI * 2;
@@ -526,6 +528,11 @@ export function createDriver(env) {
         const rel = base + ln.L + t.s;
         if (rel > 0.01) considerLead(rel - t.len / 2 - front, t.v, t, 'tail');
       }
+      // (r4-bridges) מחסום הגשר הנפתח: קו עצירה על הנתיב — כמו רמזור אדום. מי שכבר עבר את הקו ממשיך ויוצא
+      if (ln.gateS !== undefined && HARBOR.closed) {
+        const rg = base + ln.gateS - front;
+        if (rg > -1.2) considerLead(rg, 0, GATE, 'gate');
+      }
       const gs = ln.ghosts;
       if (gs) for (let i = 0; i < gs.length; i++) {
         const g = gs[i];
@@ -682,7 +689,7 @@ export function createDriver(env) {
     scanAhead(a);
     if (a.ovCreep) v0 = Math.min(v0, 2.6);
     let acc = idm(v, v0, lead.gap, v - lead.v, p);
-    if (lead.who) { a.reason = lead.kind === 'pseudo' ? 'player' : 'leader'; a.blockAgent = lead.kind === 'pseudo' ? null : lead.who; }
+    if (lead.who) { a.reason = lead.kind === 'gate' ? 'signal' : lead.kind === 'pseudo' ? 'player' : 'leader'; a.blockAgent = lead.kind === 'pseudo' || lead.kind === 'gate' ? null : lead.who; }
     // צומת: עצירה לפני קו העצירה עד שמקבלים הזמנה
     {
       let base = -a.s, lnn = ln;

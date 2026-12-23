@@ -153,6 +153,8 @@ export function createComms(env) {
       // והשורה של יוסף פותחת שיחה חדשה עם "לקוח" (R5-12). ה-ui סוגר בעצמו ~1.6 שנ' אחרי סוף הקול
       const guard = Math.max(readTime(line.text) * 2 + 4, sec + 5);
       if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms: Math.round(guard * 1000), name });
+      // יוסף ברגל — הטלפון ליד האוזן כל עוד השיחה נמשכת (תנוחה בלבד, player/index.js)
+      if (kind === 'call') { const P = env.api('player'); if (P && P.phoneCall) P.phoneCall(guard + 2); }
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
       // רשת ביטחון, עד שהקול מתחיל. מרגע שהתחיל — לפי האורך שלו (onVoiceStart)
       left = voiceId ? guard : readTime(line.text);
@@ -351,6 +353,8 @@ export function createComms(env) {
       }
       if (recent.size > 40) for (const [k, v] of recent) if (t - v > TOAST_DEDUPE * 2) recent.delete(k);
     },
+/** משחק אחר נטען: שום שורה מהמשחק הקודם לא ממשיכה, גם לא זו שבאמצע */
+    clear() { const vid = cur && cur.voiceId; this.reset(); if (vid) stopVoice(vid, 'word', 'load'); },
     reset() { queue.length = 0; cur = null; toasts.length = 0; gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null; },
     charName,
   };
