@@ -161,9 +161,13 @@ async function enterCar(vid) {
   return true;
 }
 
+// משימות שביניהן ברצף (צמיחת המוסך, הבית) — לא שלנו: מסמנים שהושלמו, כדי להגיע למשימת הסיפור
+async function between() {
+  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => !['story', 'side', 'race', 'photo'].includes(a.kind) && !a.id.includes(':')); if (!n || M.active()) return null; M.start(n.id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
+}
 async function play(id) {
   let s = await st(), w = 0;
-  while (!s.avail.some((a) => a.id === id) && w < 9000) { await run(60); w += 60; s = await st(); }
+  while (!s.avail.some((a) => a.id === id) && w < 9000) { await run(60); w += 60; s = await st(); if (!s.avail.some((a) => a.id === id) && w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); } }
   const av = s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false); return false; }
   if (av.x != null && Math.hypot(av.x - s.p.x, av.z - s.p.z) > 24) {
