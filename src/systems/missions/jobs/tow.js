@@ -353,7 +353,9 @@ export const tow = {
 
   // "מרגישים" את הנגרר: זווית חדה במהירות, מכות של הרכב הנגרר בתנועה
   feel(M, E, st, tv, dt) {
-    st.warnT -= dt; st.jackT -= dt; st.hitT -= dt;
+    st.warnT -= dt; st.jackT -= dt; st.hitT -= dt; st.sayT = (st.sayT || 0) - dt;
+    // בסיפור (m04) מרדכי משדר — הודעת אזהרה אחת ב-25 שניות, ולא אחת על השנייה
+    const flash = (t, ms) => { if (st.s2) { if (st.sayT > 0) return; st.sayT = 25; } E.flash(t, ms, 'warn'); };
     const sp = Math.abs(tv.speed || 0);
     const a = Math.abs(angDiff(st.hu, tv.heading));
     // תאוצה צידית של הגרר (מהירות × קצב הסיבוב): הנגרר "מושך" החוצה ומתנדנד
@@ -363,12 +365,12 @@ export const tow = {
     if (lat > 3.2 && lat < 40) { st.w -= yaw * Math.min(2.5, lat - 3.2) * 4 * dt; }
     if ((a > WARN_A && sp > 5) || lat > 4.5) {
       st.cond -= ((a > WARN_A ? (a - WARN_A) * sp * 0.6 : 0) + (lat > 4.5 && lat < 40 ? (lat - 4.5) * 0.9 : 0)) * dt;
-      if (st.warnT <= 0) { st.warnT = 4; E.flash('זהירות — הרכב הנגרר מתנדנד!', 1300, 'warn'); }
+      if (st.warnT <= 0) { st.warnT = 4; flash('זהירות — הרכב הנגרר מתנדנד!', 1300); }
       M.dirty = true;
     }
     if (a > JACK_A && sp > 4 && st.jackT <= 0) {
       st.jackT = 3; st.cond -= 10;
-      E.flash('הרכב הנגרר נתקע בזווית — שריטה!', 1600, 'warn');
+      flash('הרכב הנגרר נתקע בזווית — שריטה!', 1600);
       E.emit('job:tow-jolt', { angle: Math.round(a * 57), cond: Math.round(st.cond) });
     }
     // התנגשות של הרכב הנגרר ברכב אחר (הנגרר "רוח" אצל vehicles — בודקים כאן)
@@ -379,7 +381,7 @@ export const tow = {
       if (hit) {
         st.hitT = 1.2;
         st.cond -= 4 + sp * 0.6;
-        E.flash('הרכב הנגרר נפגע!', 1200, 'warn');
+        flash('הרכב הנגרר נפגע!', 1200);
         M.dirty = true;
       }
     }

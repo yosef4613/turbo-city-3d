@@ -12,8 +12,8 @@ import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
 import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
 import { withRealDeliver, withHandoff, withCompanion, withRealCollect, inspect, install } from './actions/real.js'; // הפעולות האמיתיות (docs/v2/MISSIONS_REAL.md)
-
-import { CH_HANDLERS, withHooks } from './actions/load.js'; // הקוד של הפרקים
+import { KIT_HANDLERS, KIT_TYPES } from './actions/kit.js'; // give · take · put · cable · fit · open · search · peek · hide (docs/v2/story_tools.md §5)
+import { CHAPTER_HANDLERS, withChapters } from './actions/index.js'; // קובצי הפרקים (actions/ch*.js)
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -26,6 +26,7 @@ export { fmtTime };
 // st.req (רשות) — דרישה שמשתנה לפי השלב הפנימי (הפעולות האמיתיות: ברגל להרים, ברכב לנסוע); null — בלי דרישה
 export function requirement(s, st) {
   if (st && st.req !== undefined) return st.req;
+  if (s.type === 'talk' && s.foot !== false && (s.interact || s.foot)) return { foot: true }; // פעולה ביד (הידית של המגדלור) — לא מתוך הרכב
   if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
   if (s.type === 'drive_to' && s.enterVehicle) return null;
@@ -51,7 +52,14 @@ const drive_to = {
     if (s.enterVehicle) return E.inRole(M, s.enterVehicle) ? 'done' : null;
     if (!st.tg) return 'done';
     const r = s.radius || 20;
-    return D(E.pos(), st.tg) <= r ? 'done' : null;
+    const p = E.pos();
+    const d = D(p, st.tg);
+    // מי שמדברים איתו בשלב הבא כבר עומד שם כשמתקרבים (120 מ'), ולא מופיע פתאום
+    if (!st.staged && d < 120) { st.staged = true; const n = M.def.steps[M.index + 1]; if (n && n.type === 'talk') E.stage(M, n, st.tg); }
+    if (d > r) { st.near = false; return null; }
+    // אחרי הנסיעה מדברים עם מישהו או עושים משהו ברגל — עוצרים קודם (השיחה נפתחה בנסיעה של 40 קמ"ש)
+    st.near = p.vid && p.kmh > 9 && stopsHere(M, s);
+    return st.near ? null : 'done';
   },
   target(M, s, st, E) {
     if (s.enterVehicle) {
@@ -60,14 +68,37 @@ const drive_to = {
     }
     return st.tg ? { ...st.tg, radius: s.radius || 20 } : null;
   },
-  objective(M, s) { return s.stealth ? s.objective + ' · בשקט' : s.objective; },
+  objective(M, s, st) { return (s.stealth ? s.objective + ' · בשקט' : s.objective) + (st && st.near ? ' · עצור כאן' : ''); },
 };
+function stopsHere(M, s) {
+  if (s.stop !== undefined) return !!s.stop;
+  const n = M.def.steps[M.index + 1];
+  if (!n) return !!(M.def.outro && M.def.outro.kind !== 'call' && M.def.outro.kind !== 'radio');
+  if (n.type === 'talk') return (n.kind || 'scene') === 'scene' && n.npc !== false;
+  const q = requirement(n);
+  return !!(q && q.foot) || n.type === 'inspect' || n.type === 'install';
+}
 
 // ---------- דיאלוג ----------
+// שיחה עם דמות שרואים: הדמות כבר עומדת במקום (E.stage, גם מראש — drive_to), יוסף יוצא מהרכב וניגש אליה, ורק אז מדברים.
+// קודם השיחה נפתחה מתוך הרכב, ושמעו מישהו בלי לראות אף אחד. npc:false / שורות מרחוק / טלפון ורדיו — בלי זה.
+const TALK_R = 6.5; // talkR על השלב — מרחק אחר (יוני קורא מהסולם, m02.s5)
 const talk = {
   enter(M, s, st, E) {
     st.waitInteract = !!s.interact;
+    st.who = st.waitInteract ? null : E.stage(M, s);
+    if (st.who) { st.phase = 'walk'; st.req = { foot: true }; st.autoExit = true; st.wt = 0; return; }
     if (!st.waitInteract) talk.begin(M, s, st, E);
+  },
+  walkTick(M, s, st, E, dt) {
+    const p = E.pos(), g = E.npc(st.who);
+    st.wt += dt;
+    const d = g ? D(p, g) : 0;
+    // הדמות נעלמה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
+    if (g && d > (s.talkR || TALK_R) && !(d < 16 && st.wt > 40)) return;
+    st.phase = 'talk'; st.req = undefined;
+    talk.begin(M, s, st, E);
+    E.stepChanged(M);
   },
   begin(M, s, st, E) {
     // שורות של המשימה עוד מתנגנות — השיחה מתחילה רק אחריהן (ב-tick), כדי שהקולות לא ייערמו
@@ -77,7 +108,7 @@ const talk = {
     // קטע מצולם (הדלקת המגדלור, m30.s3): קודם רואים אותו — השיחה מתחילה רק אחריו (דוח ch4-6: converse החליף את המצלמה מיד)
     if (s.cinematic && !st.cineDone) { E.cinematic(s.cinematic); st.cineT = 6.2; return; }
     // npc: false — השיחה בלי דמות מול יוסף (קול וכתוביות בלבד)
-    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc };
+    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc, scene: s.scene };
     // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
     if (E.converse(M, g, () => { st.finished = true; })) return;
     E.say(M, g, () => { st.finished = true; });
@@ -89,12 +120,20 @@ const talk = {
     return true;
   },
   tick(M, s, st, E, dt) {
+    if (st.phase === 'walk') { talk.walkTick(M, s, st, E, dt || 1 / 60); return null; }
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
     if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
     return st.finished ? 'done' : null;
   },
-  objective(M, s, st) { return st.waitInteract ? 'F — ' + s.objective : s.objective; },
-  target: () => null,
+  objective(M, s, st, E) {
+    if (st.phase === 'walk') return `דבר עם ${E ? E.charName(st.who) : ''}`;
+    return st.waitInteract ? 'F — ' + s.objective : s.objective;
+  },
+  target(M, s, st, E) {
+    if (st.phase !== 'walk') return null;
+    const g = E.npc(st.who);
+    return g ? { x: g.x, z: g.z, radius: 2, label: E.charName(st.who) } : null;
+  },
 };
 
 // ---------- משלוח / נוסע / חולה / גרירה ----------
@@ -251,7 +290,7 @@ const race = {
     // הקו המלא (כל ההקפות), להתקדמות היריבים ולמיקום
     const full = [[st.start.x, st.start.z]];
     for (const cp of st.cps) full.push([cp.x, cp.z]);
-    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(full);
+    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(boat ? full : E.alongRoads(full));
     st.lens = runLengths(st.full);
     st.cpS = [];
     let hint = 1;
@@ -324,6 +363,11 @@ const race = {
       const q = E.env().net.nearest(p.x, p.z, { maxDist: 14 });
       if (q && q.bridge) { st.saidBridge = true; E.say(M, s.onBridge); }
     }
+    // חייבים לנצח ומישהו כבר חצה את הקו — נגמר עכשיו ("נסה שוב"), לא אחרי שמסיימים מסלול אבוד
+    if (s.mustWin && st.k < st.cps.length && st.rivals.some((r) => r.finished != null)) {
+      st.lostT = (st.lostT || 0) + dt;
+      if (st.lostT > 1.5) { st.result = { place: 2, time: tt }; E.emit('race:finished', { id: s.raceId || M.id, place: 2, time: Math.round(tt * 100) / 100 }); return { fail: 'race' }; }
+    }
     if (st.k >= st.cps.length) {
       const finishedBefore = st.rivals.filter((r) => r.finished != null).length;
       st.result = { place: finishedBefore + 1, time: tt };
@@ -347,7 +391,9 @@ const race = {
       const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
       const pose = { x: st.start.x + rx * 2.6 * col - fx * 9 * row, z: st.start.z + rz * 2.6 * col - fz * 9 * row, heading: h };
       const role = rv.car || rv.boat || 'rival';
-      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: rv.char ? undefined : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+      // הצבע של הרכב המוכר (הקופה האדומה של שוקי) — רק יריב כללי מקבל צבע מהרשימה
+      const own = (rv.char || role !== 'rival') && ROLES[role] ? ROLES[role].color : null;
+      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: own != null ? own : rv.char ? undefined : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
       if (!vid) return;
       const skill = rv.skill ?? 0.6;
       const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
@@ -444,9 +490,14 @@ const chase = {
       path = E.fleePath(from, t.flee === 'alleys');
     }
     st.path = path;
-    const sp = { x: path[0][0], z: path[0][1], heading: pointAlong(path, 1).heading };
+    // הנמלט מתחיל לפחות 60 מ' לפני השחקן ("נסה שוב" הניח את השחקן 3 מ' ממנו)
+    const p0 = E.pos(), lim = polyLength(path) / 3;
+    let s0 = 0;
+    while (s0 < lim && D(p0, pointAlong(path, s0)) < 60) s0 += 8;
+    const q0 = pointAlong(path, s0);
+    const sp = { x: q0.x, z: q0.z, heading: pointAlong(path, s0 + 1).heading };
     st.vid = E.spawnNpc(M, role, sp, { driver: 'ai', ai: { behavior: 'flee', route: path } });
-    st.drv = createDriver(path, { speed: 19 });
+    st.drv = createDriver(path, { speed: 19, startS: s0 });
     st.close = 0;
     st.far = 0;
     // המטרה מחכה במקום עד שהשחקן מתקרב (startDist, ברירת מחדל 150 מ') — כמו st.go במעקב; "רחוק מדי" נספר רק אחרי היציאה
@@ -464,7 +515,8 @@ const chase = {
     const v = E.vehicle(st.vid);
     if (!v) { st.vid = E.spawnNpc(M, (s.target || {}).car || 'grey_sedan', st.drv.poseAt(st.drv.progress() + 10), { driver: 'ai' }); return null; }
     const d = D(p, v);
-    if (!st.go && d < (s.startDist || 150)) { st.go = true; E.stepChanged(M); }
+    // מחכה גם לסוף השיחה של הפתיח, אלא אם השחקן כבר דוהר (קודם מי שהקשיב — איבד אותו)
+    if (!st.go && d < (s.startDist || 150) && (!E.busy(M) || p.kmh > 25)) { st.go = true; E.stepChanged(M); }
     if (st.go) st.goT += dt;
     if (!st.go) E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
     else if (!st.stopped) {
@@ -734,6 +786,7 @@ const stunt = {
   },
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
+    if (st.obj) return st.obj; // תוספת של פרק קובעת טקסט קצר (מכונה 66)
     const p = E.pos();
     const g = st.run && D(p, st.run) >= 25 ? ' · G — לנקודת התנופה מול הרמפה' : ' · גז מלא ישר לאמצע הרמפה';
     return (st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, stunt.need(E, s, st))}` : s.objective) + g;
@@ -868,6 +921,5 @@ const enter = {
   target: () => null,
 };
 
-const BASE = { drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground };
-export const HANDLERS = Object.fromEntries(Object.entries({ ...BASE, ...CH_HANDLERS }).map(([k, h]) => [k, withHooks(h)]));
-export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install'];
+export const HANDLERS = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, ...KIT_HANDLERS });
+export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', ...KIT_TYPES, ...Object.keys(CHAPTER_HANDLERS)];

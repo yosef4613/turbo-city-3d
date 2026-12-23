@@ -60,6 +60,7 @@ export function createHelp(U, env) {
   };
 
   // ===== השורה הקבועה =====
+  const inRoom = () => { const R = api('city', 'rooms'); return !!(R && R.inside && R.inside()); };
   function barState() {
     const e = env();
     if (S.screen) return null;
@@ -74,6 +75,7 @@ export function createHelp(U, env) {
     else if (e.open === 'phone') s.ctx = 'phone';
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (inRoom()) s.ctx = 'room'; // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');
       // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"
@@ -158,6 +160,7 @@ export function createHelp(U, env) {
     if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
     const act = api('missions', 'active');
     if (act && act.intro && act.type === 'talk') return false;
+    if (act && act.scene) return false; // סצנה פנים אל פנים — הכרטיס מחכה לסופה (מכונה 68)
     return true;
   }
   function tickCard(dt, e) {
@@ -165,7 +168,7 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
-      else if ((briefOf(S.pending.id) || {}).card === false) S.pending = null; // פתיחה מצולמת בלי כרטיס (J פותח)
+      else if (act.card === false) S.pending = null; // המשימה ביקשה בלי כרטיס
       else if (cardAllowed(e)) showCard(S.pending.id);
     }
     const c = S.card;

@@ -97,6 +97,9 @@ export function barFor(s) {
     case 'home':
       add('W A S D', 'הליכה'); add('F', 'פעולה ליד דלת או מיטה', true); add('E', 'לצאת מהבית (ליד הדלת)');
       break;
+    case 'room':
+      add('W A S D', 'הליכה'); add('Shift', 'ריצה'); add('F', 'פעולה ליד מה שמסומן', true); add('הדלת', 'יוצאים בהליכה');
+      break;
     case 'card':
       add('Enter', 'הבנתי — סגירת הכרטיס', true); add('W A S D', 'אפשר כבר לנסוע');
       break;
