@@ -45,7 +45,7 @@ export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, c
   /** ליד הדלת, בצד הקרוב לדמות */
   function door(s, P) { const sp = call('vehicles', 'spec', s.type) || { w: 1.9 }, q = call('vehicles', 'seat', s.vid, 'passenger') || { z: 0 }, dx = P.x - s.x, dz = P.z - s.z, side = dx * Math.cos(s.heading) + dz * Math.sin(s.heading) < 0 ? -1 : 1; return local(s, side * ((sp.w || 1.9) / 2 + 0.75), q.z); }
   function seat(P, s) { const q = call('vehicles', 'seat', s.vid, 'passenger'); if (!q) return; P.path = null; P.ride = { vid: s.vid, x: q.x, z: q.z, y: Math.max(0.02, (q.eye ? q.eye.y : q.y + 1.05) - 0.04 - 1.231 * P.k) }; }
-  function stow(s, on) { if (!on) { if (J.box) J.box.removeFromParent(); return; } const g = call('vehicles', 'object3d', s.vid), q = call('vehicles', 'seat', s.vid, 'passenger'); if (!g || !q) return; J.box = crate(J.job.crate); J.box.position.set(q.x, q.y + 0.05, q.z); g.add(J.box); }
+  function stow(s, on) { if (!on) { if (J.box) J.box.removeFromParent(); return; } const g = call('vehicles', 'object3d', s.vid), q = call('vehicles', 'seat', s.vid, 'passenger'); if (!g || !q) return; J.box = crate(J.job.crate); J.box.position.set(q.x, (q.eye ? q.eye.y - 0.72 : q.y + 0.5), q.z) /* על הכרית */; g.add(J.box); }
   const carry = (P) => { const n = N(); if (!n || !P.seen) return; const b = crate(J.job.crate); b.rotation.x = Math.PI; b.position.set(-0.2, 0.02, 0.05); b.scale.setScalar(0.8); n.hold(P.id, b); };
   const free = (P) => { const n = N(); if (n && P.seen) n.hold(P.id, null); };
 
