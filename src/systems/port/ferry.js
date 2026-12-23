@@ -248,13 +248,18 @@ export function createFerry(E) {
   };
   const left = () => (came === dock.id ? F.dwell + 25 : F.dwell) - doneT;
   const rnd = (s) => Math.max(5, Math.round(s / 5) * 5);
+  let hudN = 0;
   function hud() {
+    // הטקסט — שש פעמים בשנייה; הלחיצה על F (דילוג) — בכל צעד
+    const sail = aboard && !dock && !skip, hit = sail && ctx.input.pressed('action') && !missionF() && (sh.phases[sh.ph].path.L - sh.s) / F.v + 8 > 14;
+    if (hit) skip = 1;
+    if (++hudN < 10) return;
+    hudN = 0;
     waits.A = waits.B = false;
     if (!pl.ok || !near || missionF()) { prompt(null); return; }
     if (aboard && !dock) {
       const ph = sh.phases[sh.ph], rem = (ph.path.L - sh.s) / F.v + 8;
       if (rem > 14 && !skip) prompt({ keys: [key('action')], text: 'לדלג על ההפלגה', sub: (ph.astern ? 'אל העיר' : 'אל האי') + ` · עוד ${rnd(rem)} שנ׳` + (pl.vid ? ` · ${key('use')} — לצאת אל הסיפון` : '') }); else prompt(null);
-      if (rem > 14 && !skip && ctx.input.pressed('action')) skip = 1;
       return;
     }
     const v = !pl.foot, fare = v ? `₪${F.fareCar} עם הרכב` : `₪${F.fareFoot}`;

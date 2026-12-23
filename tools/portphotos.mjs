@@ -39,7 +39,7 @@ await p.evaluate((q) => {
 for (const n of only.split(',')) {
   const c = await p.evaluate(([n, tod]) => { const c = window.__find[n](); if (c) { const T = window.__TC3D; T.setTime(tod); const g = T.api('world').heightAt(c.x, c.z); if (n === 'street') { c.y += g; const l = Math.hypot(c.lx - c.x, c.lz - c.z), ux = (c.lx - c.x) / l, uz = (c.lz - c.z) / l; T.api('player').teleport(c.x - ux * 9, c.z - uz * 9, Math.atan2(ux, -uz)); } /* התנועה מחליטה קרוב או רחוק לפי מצלמת השחקן: הרכב שלו מאחורי המצלמה, לא בפריים */ T.step(1); T.api('render').setCameraOverride(c); T.render(); } return c; }, [n, +tod]);
   if (!c) { console.log(n + ': הרגע לא נמצא'); continue; }
-  for (let i = 0; i < 6; i++) { await p.waitForTimeout(400); await p.evaluate(() => window.__TC3D.render()); }
+  for (let i = 0; i < 16; i++) { await p.waitForTimeout(300); await p.evaluate(() => window.__TC3D.render()); }
   const f = path.join(out, `${n}_${q}_${+tod > 18 || +tod < 6 ? 'night' : 'day'}.jpg`);
   for (const quality of [74, 60, 46]) { await p.screenshot({ path: f, type: 'jpeg', quality }); if (fs.statSync(f).size < 250000) break; }
   console.log(f, Math.round(fs.statSync(f).size / 1024) + 'KB');
