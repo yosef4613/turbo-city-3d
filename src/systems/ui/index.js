@@ -157,6 +157,11 @@ export default function create() {
   // r9-home: הבית של השחקן (home, ‏player_home) — במפה המלאה, במיני־מפה ובמפה בטלפון ("הבית שלי"). world.json לא כולל אותו
   function addHomePoi() {
     if (!U || !U.map || !U.map.pois) return false;
+    // r5-fly: מועדון הטיסה — שם מחכים המסוק והמטוס (בקצה המזרחי של שדה התעופה)
+    try {
+      const q = ctx.api('vehicles').air.pad('airport_heli');
+      if (q && !U.map.pois.some((r) => r.id === 'air_club')) U.map.pois.push({ id: 'air_club', name: 'מועדון הטיסה — מסוק ומטוס קל', x: q.x + 18, z: q.z, icon: 'plane', tone: 'gold', big: true, short: 'טיסה' });
+    } catch { /* vehicles בגיבוי */ }
     const p = safe('home', 'poi');
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
     // r3-home8: "הבית שלי" (בית השחקן) + בית השכן (סמל אחר)
@@ -747,7 +752,7 @@ export default function create() {
       menus = createMenus(U);
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
-        nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
+        placeOpen: places ? places.openId() : null, nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, hud: st.hudMode,
       }));
@@ -805,7 +810,7 @@ export default function create() {
       if (!hud) return;
       const inp = ctx.input;
       const mode = st.lastMode;
-      if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (phone.isOpen) phone.close(); else phone.open(); }
+      if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)
       if (places) places.update(inp);

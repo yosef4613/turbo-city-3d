@@ -972,6 +972,7 @@ export default function create() {
   }
 
   function offenseHit(kind, P, amount, kmh, force) {
+    if (P.vid && inAir(P)) return; // r5-fly: פגיעה בבניין בטיסה — נזק לכלי הטיס, לא כוכב
     if (!amount) return;
     starNote = { t, kmh: Math.round(kmh) };
     offense(kind, P, { amount, force });

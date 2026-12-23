@@ -14,6 +14,7 @@ export function setFlightView(v, ground = 0) {
     if (F.on) { F.on = false; F.alt = F.agl = F.speed = F.vs = F.k = 0; F.street = true; F.fast = false; }
     return;
   }
+  if (!Number.isFinite(ground)) ground = 0;
   F.on = true;
   F.alt = Math.max(0, v.p.y - ground); F.agl = v.A.agl; F.vs = v.vel.y;
   F.speed = Math.sqrt(v.vel.x * v.vel.x + v.vel.z * v.vel.z);

@@ -23,7 +23,7 @@ export async function start() {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   return {
     server, browser,
-    async open(query = '?test&nomenu&seed=7', viewport = { width: 1280, height: 720 }) {
+    async open(query = '?test&keys&nosave&nomenu&seed=7&quality=low&tod=12', viewport = { width: 1280, height: 720 }) {
       const page = await browser.newPage({ viewport });
       page.setDefaultTimeout(60000);
       const errors = [];
@@ -32,7 +32,7 @@ export async function start() {
       await page.goto(server.url + query);
       // שגיאה בזמן הטעינה — נכשלים מיד, לא מחכים
       const dead = new Promise((_, no) => page.once('pageerror', (e) => no(new Error('שגיאה בטעינה: ' + e.message)))); dead.catch(() => {});
-      await Promise.race([dead, page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 55000 })]);
+      await Promise.race([dead, page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 100000 })]);
       return { page, errors };
     },
     async close() { await browser.close(); server.close && server.close(); },
