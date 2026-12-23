@@ -232,10 +232,10 @@ export function createPedSim(ctx) {
     // הממוטב של stepAgent כ-18 פעמים בדקה), והשדות המספריים מתחילים כעשרוניים (0.5) ורק אז מקבלים את הערך
     const a = { id: nextId++, look, x: 0.5, y: 0.5, z: 0.5, yaw: 0.5, st: ST.WALK, lane: null, s: 0.5, dir: 1, off: 0.5, v: 0.5, vCur: 0.5, ph: 0.5, amp: 0.5,
       pose: 0, pitch: 0.5, headYaw: 0.5, path: null, pathL: null, pi: 0, pt: 0.5, link: null, t: 0.5, tEnd: 0.5, bench: null, lookAt: null, wait: 0.5, hop: 0.5, cooldown: 0.5,
-      lookYaw: NaN, offT: NaN, _d: 0.5, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null,
+      lookYaw: NaN, offT: NaN, _d: 0.5, _sy: 0.5, _st: 0.5, _sT: NaN, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null,
       d0: null, d1: null, fv: null, threat: null };
     a.x = x; a.y = y; a.z = z; a.yaw = 0; a.s = 0; a.off = 0; a.v = look.v; a.vCur = look.v; a.ph = rnd() * TAU; a.amp = 0;
-    a.pitch = 0; a.headYaw = 0; a.pt = 0; a.t = 0; a.tEnd = 0; a.wait = 0; a.hop = 0; a.cooldown = 0; a._d = 0;
+    a.pitch = 0; a.headYaw = 0; a.pt = 0; a.t = 0; a.tEnd = 0; a.wait = 0; a.hop = 0; a.cooldown = 0; a._d = 0; a._sy = 0; a._st = 0;
     agents.push(a);
     stat.spawned++;
     return a;
@@ -569,10 +569,19 @@ export function createPedSim(ctx) {
       if (a.pi >= a.path.length - 1) break;
       seg = a.pathL[a.pi + 1] - a.pathL[a.pi];
     }
-    if (a.pi >= a.path.length - 1) { finishLink(a); return; }
+    if (a.pi >= a.path.length - 1) { a._sy = 0; a._st = 0; finishLink(a); return; }
     const A = a.path[a.pi], B = a.path[a.pi + 1];
     const t = seg > 1e-6 ? Math.min(1, a.pt / seg) : 1;
     a.x = A[0] + (B[0] - A[0]) * t; a.z = A[1] + (B[1] - A[1]) * t; a.y = A[2] + (B[2] - A[2]) * t;
+    // פינה שחוצים דרך הרחבה או הדשא (נמוכים מהמדרכה): הנעליים על המשטח שרואים, לא באוויר. כל ~0.3 שנ׳, ומעבר רך
+    if (crossing) a._sy = 0;
+    else if (pn.lift) {
+      a._st -= dt;
+      const g = pn.H(a.x, a.z);
+      if (a._st <= 0) { a._st = 0.3; a._sT = Math.abs(a.y - g) < 0.6 ? pn.lift(a.x, a.z) : NaN; }
+      if (a._sT === a._sT) { const d = g + a._sT - a.y - a._sy, k = 0.9 * dt; a._sy += Math.abs(d) <= k ? d : Math.sign(d) * k; }
+      a.y += a._sy;
+    }
     if (seg > 0.05) turn(a, Math.atan2(B[0] - A[0], B[1] - A[1]), dt * 7);
     a.amp = Math.min(1, v / 1.25);
     a.crossing = !!crossing;
