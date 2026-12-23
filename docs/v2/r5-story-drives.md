@@ -39,3 +39,15 @@
 1. למזג את האירועים שרואים בדרך (`ch1_road_shows.js`), את פרקים 3–4 ואת פרקים 5–6 מהסוכנים.
 2. לשחק m01–m30 ו-g2–g4 מההתחלה עד הסוף על הגרסה הממוזגת, ולהריץ `story_legs.py`: אפס רצפים מעל 40 שנ'.
 3. smoke, save, missions, chapters, check_build.
+
+## האירועים שרואים (`ch1_road_shows.js`)
+| `show` | שדות |
+|---|---|
+| `greet` | `type`: taxi / police / sedan |
+| `overtake`, `lead`, `convoy`, `melons`, `ducks`, `sheep`, `tree`, `hat` | — |
+| `fans` | `sign`, `count` 4–7 |
+| `siren` | `type`: fire / ambulance / police · `front: true` — בא ממול (אחרת מאחור, ועוקף) |
+| `workers` | `what`: lights (ברירת מחדל) / road |
+| `balloons` | `kids: true` — ילדים עם בלונים; בערב (מ-17:30) לבד |
+
+בדיקה: `TC3D_SLOTS=3 node tests/missions/human/with_slot.mjs tests/missions/road_shows.mjs <dist> [--only=…] [--shots=…] [--q=low]`. צילומים: `docs/v2/r5-story-drives/`.
