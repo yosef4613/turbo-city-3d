@@ -604,6 +604,7 @@ function stageSacks(k) {
   return {
     // הרכב עוצר בפתח הסמטה, ליד הקיר
     enter() {
+      k.needCar(E.place(s.pickup, 'road'), 'הכבאי: "קח את הטנדר של התחנה. לא סוחבים שקים ברגל."', () => (st.phase === 'pick' || st.phase === 'load'));
       k.makeWay('הנהג ראה את השקים, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), LANE) > 45);
       st.drop = { ...(st.drop || {}), x: 1327.5, z: 1872.5, poi: undefined };
       // תחנת כיבוי אמיתית (מכונה 62): השקים ליד הדלת שלה
@@ -835,6 +836,7 @@ function stagePower(k) {
   }
   return {
     enter() {
+      k.needCar(E.place(s.pickup, 'road'), 'יעקב: "קח את הטנדר של הנמל. לא סוחבים גנרטור ברגל."', () => (st.phase === 'pick' || st.phase === 'load'));
       k.makeWay('הנהג ראה את הגנרטור, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), HOSP) > 40);
       const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
