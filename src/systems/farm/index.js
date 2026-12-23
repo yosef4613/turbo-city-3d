@@ -145,7 +145,7 @@ export default function create() {
     // טרקטור שהשחקן כבר יושב בו (שמירה) — הוא של החווה
     if (P.vid) { const v = V.get(P.vid); if (v && v.type === 'tractor') { T = { vid: P.vid }; return; } }
     const [x, z] = farmW(TRACTOR.u, TRACTOR.v);
-    const vid = V.spawn('tractor', { x, z, heading: farmH(TRACTOR.h) }, { driver: 'none' });
+    const vid = V.spawn('tractor', { x, z, heading: farmH(TRACTOR.h) }, { driver: 'none', color: ((V.spec && V.spec('tractor')) || {}).colors ? V.spec('tractor').colors[0] : undefined }); // ירוק וצהוב, הצבעים של החווה
     if (vid) T = { vid };
   }
   const implGeo = new Map(); let implMat = null;
@@ -289,6 +289,7 @@ export default function create() {
     setPref(crop) { R.S.pref = R.byId[crop] ? crop : null; ctx.emit('farm:pref', { crop: R.S.pref }); return R.S.pref; },
     tractor: () => (T ? { vid: T.vid, down: tool.down, kind: tool.kind } : null),
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
+    site: () => (site && !site.dead ? site : null),
     grow(sec = 600) { R.tick(sec); return R.S.clock; },
     // לצילומים ולבדיקות: כל החלקות בשלב k (1–4), כל חלקה עם הגידול שלה
     debugStage(k) { const g = [0, 0.1, 0.4, 0.8, 1.01][k] || 0; for (const s of R.plots.values()) { const c = R.byId[s.crop || s.p.def]; s.op = null; s.crop = c.id; s.phase = 'growing'; s.planted = R.S.clock - c.grow * g; s.ready = s.planted + c.grow; s.rev++; } R.bump(); return k; },
