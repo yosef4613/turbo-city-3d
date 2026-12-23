@@ -1,6 +1,6 @@
 // מוזיאון המדע — תשע התצוגות: מה קבוע (fixed), מה זז (parts), והצבה לפי pose() של הלוגיקה (pose).
 // הכול במרחב הצופה: X ימינה, Y למעלה, Z אל מי שעומד מול התצוגה; 0 במרכז התיבה שבתוכנית, על הרצפה.
-import { m } from './kit_mat.js';
+import { m } from './civic_mat.js';
 import * as D from './museum_data.js';
 import * as L from './museum_logic.js';
 import { PLANETS, SIGNS } from './museum_text.js';

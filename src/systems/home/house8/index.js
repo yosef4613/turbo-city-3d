@@ -45,7 +45,7 @@ export function createHouse8(env) {
   let lastValid = null, lastVeh = null, hintKey = '';
   let doorIn = null, doorOut = null, leaf = null, sill = null; // הדלת בהליכה: מבחוץ, מבפנים, הכנף, קו הסף (עולם)
   const pose = { x: 0, z: 0, foot: true }, poseIn = { x: 0, z: 0, y: 0 };
-  const wantedMsg = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  const wantedMsg = () => hold || ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   let carsT = 0, wasNear = false;
   const parked = new Map(); // מזהה דגם → vid (רכבים שהועברו לחניות)
   let peekS = null;          // { kind, n, t, group, prev }
@@ -275,6 +275,17 @@ export function createHouse8(env) {
     ctx.emit('home:upgraded', { kind, level: c.next, price: c.price, ext, int });
     say(kind === 'ext' ? 'הבית שלך שודרג: ' + levelOf(ext).name : 'עיצוב הפנים שודרג: ' + levelOf(int).inside, 'home', 3600);
     call('core', 'save', 'auto');
+    return true;
+  }
+  // העלאת רמה בלי תשלום — מתנה של הסיפור (h1–h3, missions/actions/ch8_home.js). רק כלפי מעלה; true אם משהו השתנה
+  let hold = '', holdT = 0; // הסיבה שהדלת סגורה לרגע (משימה שפורקים בה ליד הדלת — שלא ייכנסו בטעות)
+  function grant(kind, level) {
+    if (kind !== 'int' && kind !== 'ext') return false;
+    const to = Math.min(MAX_LEVEL, level | 0);
+    if (to <= (kind === 'int' ? int : ext)) return false;
+    if (peekS) endPeek();
+    if (kind === 'ext') { ext = to; build(ext); syncCars(true); } else int = to;
+    ctx.emit('home:upgraded', { kind, level: to, price: 0, ext, int, grant: true });
     return true;
   }
   // ---------- כניסה ויציאה ----------
@@ -606,7 +617,7 @@ export function createHouse8(env) {
     levels: () => ({ ext, int, max: MAX_LEVEL }),
     level: (n) => levelOf(n),
     levelsList: () => LEVELS.map((L) => ({ n: L.n, name: L.name, he: L.he, price: L.price, garage: L.garage, inside: L.inside, insideHe: L.insideHe })),
-    canBuy, buy, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
+    canBuy, buy, grant, holdDoor(why) { hold = why || ''; holdT = 0.5; }, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
     enter, exit, isInside: () => inside, busy: () => busy,
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (view ? view.debug() : null),
@@ -746,6 +757,7 @@ export function createHouse8(env) {
       }
       // הדלת: נכנסים בהליכה, בלי כפתור (core/walkdoor.js). ברכב שעצר ליד הבית — רק "E, לצאת מהרכב"
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
+      if (hold && (holdT -= dt) <= 0) hold = ''; // holdDoor בלי קריאה חוזרת — נפתחת לבד
       pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
       doorIn.step(dt, pose);
       if (busy || inside) return;

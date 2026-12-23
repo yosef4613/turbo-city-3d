@@ -293,7 +293,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     d.exit = walkDoor(ctx, { id: d.id + '-exit', at: d.in, out: N, halfW: d.w, y: d.lv ? LOWER_Y : 0, side: 'exit', go: () => { exit(d.to, { smooth: true, door: d }); } });
   }
   // הדלתות מבחוץ: משקוף, כנפי זכוכית שנפתחות ואור מבפנים (החזית עצמה — קיר מסך אטום)
-  const front = createSlideDoors({ xs: DOORS.map((d) => d.x), w: 4, h: 3 });
+  const front = createSlideDoors({ xs: DOORS.map((d) => d.x), w: 4, h: 3, signs: ['כניסה · טרמינל 1', 'כניסה', 'כניסה', 'מוניות · נחיתות'] });
   front.group.name = 'terminal-front-doors';
   front.group.position.set(P.OX, P.G, P.OZ - 0.2);
   front.group.visible = false;

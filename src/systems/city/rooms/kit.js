@@ -202,8 +202,8 @@ function windowPane(G, R, sd, ox, oz, c, h) {
   for (const s of [-1, 1]) G.box(s * (w / 2 - 0.035), y, -0.02, 0.07, H, 0.16, f, { noTop: true, ao: 1 });
   G.box(0, y + H - 0.07, -0.02, w, 0.07, 0.16, f, { bottom: true, ao: 1 });
   G.box(0, y - 0.03, -0.1, w + 0.16, 0.05, 0.26, SILL, { bottom: true, ao: 1 });
-  const n = Math.max(0, Math.round(w / 1.3) - 1); for (let i = 1; i <= n; i++) G.box(-w / 2 + (w * i) / (n + 1), y, 0.02, 0.05, H, 0.06, f, { noTop: true, ao: 1 });
-  if (H > 1.9) G.box(0, y + H * 0.36, 0.02, w, 0.05, 0.06, f, { ao: 1 });
+  // כנפיים אנכיות בלבד, אף פעם לא פס אנכי יחיד ובלי פס רוחב: יחד הם נראים כמו צלב (בקשת הבעלים)
+  let n = Math.max(0, Math.round(w / 1.3) - 1); if (n === 1) n = 2; for (let i = 1; i <= n; i++) G.box(-w / 2 + (w * i) / (n + 1), y, 0.02, 0.05, H, 0.06, f, { noTop: true, ao: 1 });
   if (c.blinds) { const bl = m('slats', '#e3ddd0'); G.box(0, y + H - 0.55, -0.02, w - 0.14, 0.5, 0.03, bl, { bottom: true, ao: 1 }); }
   G.at(0, 0, 0, 0); void h;
 }

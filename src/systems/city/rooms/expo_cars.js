@@ -2,7 +2,7 @@
 //
 // expoCar(id, color, {lod}) → {id, lod, parts: {body, doorL, doorR}, hinge, tris, emit(G, flat, part?, at?)}
 //   lod 'far'  — רמת הביניים של המשחק (L1, בערך 3,000 משולשים): לכל רכבי התערוכה.
-//   lod 'near' — הרמה המלאה (L0, בערך 13,000 משולשים): לרכב שבוחנים. בלי זגוגיות (רואים את תא הנוסעים) והדלתות בחלקים נפרדים.
+//   lod 'near' — הרמה המלאה (L0, בערך 13,000 משולשים): לרכב שקרוב. הדלתות והזגוגיות (glass*) בחלקים נפרדים.
 //   lod 'real' — קבוצה עם החומרים האמיתיים של הרכב: {group, car, dispose()}. צריך opts.createCar (מ-src/showroom/car.js)
 //                ו-opts.env (מפת הסביבה של render — createCar קורא ל-setEnv, ולכן חייבים את המפה של המשחק).
 // 'far' ו-'near' נכתבים ישירות לבונה של ערכת החדרים (RoomGeo): אותו חומר של החדר, צבע לקודקוד —
@@ -38,6 +38,7 @@ function convert(info, color, lod) {
   const G = buildCar(info, level); // מטמון משותף של mesh_car — קוראים בלבד, לא משנים ולא משחררים
   const paint = linear(color);
   const parts = { body: part(), doorL: part(), doorR: part() };
+  if (near) Object.assign(parts, { glass: part(), glassL: part(), glassR: part() }); // זגוגיות החלונות — בנפרד, בחומר הזכוכית של הערכה
   const at = (door) => (near && door === 1 ? parts.doorL : near && door === 2 ? parts.doorR : parts.body);
   { // הגוף: aPaint.a = 1 → צבע הרכב, 0 → צבע הקודקוד. aDoor = 3 — הנהג: בתצוגה הרכב ריק
     const g = G.shell, A = g.attributes, P = A.aPaint, D = A.aDoor, AO = A.aAO;
@@ -50,8 +51,8 @@ function convert(info, color, lod) {
   { // זגוגיות: aTint 0 כיסוי פנס (לא צריך), 1 חלון, 2 אטום
     const g = G.glass, A = g.attributes;
     eachTri(g, (a, b, c) => {
-      const t = Math.round(A.aTint.getX(a)); if (t === 0 || (near && t === 1)) return;
-      const o = at(Math.round(A.aDoor.getX(a)));
+      const t = Math.round(A.aTint.getX(a)); if (t === 0) return;
+      const d = Math.round(A.aDoor.getX(a)), o = near && t === 1 ? (d === 1 ? parts.glassL : d === 2 ? parts.glassR : parts.glass) : at(d);
       for (const i of [a, b, c]) push(o, A.position, A.normal, i, t === 1 ? WINDOW : SOLID, 255, 1);
     });
   }

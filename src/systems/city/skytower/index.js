@@ -411,7 +411,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   const outP = arrive(sill, outN, 'exit');
   const IN = { ctl: null, loading: false };
   // הדלת מבחוץ: משקוף, שתי כנפי זכוכית שנפתחות ואור מהלובי — בפינה שבין שתי הכנפיים הדרומיות
-  const front = createSlideDoors({ w: 3.0, h: 3 });
+  const front = createSlideDoors({ w: 3.0, h: 3, signs: ['כניסה · מגדל הרקיע'], color: '#3a2f22', accent: '#d9b163' });
   { const [fx, fz] = toWorld(0, SKY.T[1] + 9.0); front.group.name = 'skytower-door'; front.group.position.set(fx, G0 + 0.05, fz); front.group.rotation.y = Math.atan2(-outN[0], -outN[1]); front.group.visible = false; group.add(front.group); }
   const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, side: 'enter',
     open: () => ((icall('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });

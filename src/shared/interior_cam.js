@@ -128,7 +128,7 @@ export function createInteriorView(ctx, o) {
   const wA = new THREE.Vector3(), wB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const out = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: C.fov };
   const cutPos = new THREE.Vector3(), cutLook = new THREE.Vector3();
-  let cutK = 0, cutFov = 55;
+  let cutK = 0, cutFov = 55, cutHard = false;
   const toW = (x, y, z, dst) => { const r = o.toWorld(x, y, z, dst); if (r && r !== dst) dst.set(r.x, r.y, r.z); return dst; };
 
   // הזווית של "מבט במראה": מלפנים, ואם יש שם רהיט או קיר — הזווית הקרובה ביותר לחזית שבה רואים את יוסף ממרחק סביר
@@ -254,8 +254,9 @@ export function createInteriorView(ctx, o) {
       // קטע מצולם של משימה בתוך חדר (player.cameraCut): מעבר רך אליו ובחזרה
       {
         const ct = call('player', 'cutNow') || null;
-        if (ct) { cutPos.set(ct.x, ct.y, ct.z); cutLook.set(ct.lx, ct.ly, ct.lz); cutFov = ct.fov || 55; }
-        cutK = clamp(cutK + (ct ? 1 : -1) * dt / 0.5, 0, 1);
+        // hard — חיתוך ישר (סצנות הבית: השוט הראשון עומד במקום מהפריים הראשון, בלי מעוף דרך הקיר)
+        if (ct) { cutHard = !!ct.hard; cutPos.set(ct.x, ct.y, ct.z); cutLook.set(ct.lx, ct.ly, ct.lz); cutFov = ct.fov || 55; }
+        cutK = cutHard ? (ct ? 1 : 0) : clamp(cutK + (ct ? 1 : -1) * dt / 0.5, 0, 1);
         if (cutK > 0) { const e = easeIO(cutK); wA.lerp(cutPos, e); wB.lerp(cutLook, e); fov += (cutFov - fov) * e; }
       }
       out.x = wA.x; out.y = wA.y; out.z = wA.z; out.lx = wB.x; out.ly = wB.y; out.lz = wB.z; out.fov = fov;

@@ -1,12 +1,12 @@
 // בית הכנסת הגדול — המתפללים בחוץ: נכנסים לפני התפילה ויוצאים אחריה (לפי השעה), עומדים בקבוצות קטנות ברחבה, ויושבים על הספסלים.
 // גברים, בחורים וילדים בלבד. אותה דמות של הולכי הרגל (peds/mesh.js — אותה תוכנית שיידר): שתי קריאות ציור לכל היותר.
 import * as THREE from 'three';
-import { makePedMeshes, F as FL } from '../../peds/mesh.js';
+import { makePedMeshes, pedBody, putPed, PED_ATTRS as ATTR, F as FL } from '../../peds/mesh.js';
+import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 import { SYN, F, G0, DOORS, toWorld, toLocal, isShabbat } from './layout.js';
 
 const TAU = Math.PI * 2, { stairs, plaza } = SYN;
 const Q = { low: { n: 42, near: 16, nd: 26 }, medium: { n: 54, near: 20, nd: 34 }, high: { n: 72, near: 30, nd: 44 } };
-const ATTR = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
 // לפי השעה: [עד שעה, נכנסים, יוצאים, עומדים] — חלק מהקהל המלא
 const HOURS = [[5.5, 0, 0, 0], [6.3, 0.6, 0, 0.15], [7.6, 0.9, 0.25, 0.3], [9.5, 0.45, 0.7, 0.5], [12, 0.25, 0.25, 0.45], [15.5, 0.25, 0.2, 0.45], [17.8, 0.8, 0.15, 0.5],
   [18.9, 0.5, 0.3, 0.75], [20.2, 0.9, 0.2, 0.5], [21.6, 0.15, 0.85, 0.6], [23, 0.05, 0.3, 0.25], [24, 0, 0.08, 0]];
@@ -21,14 +21,18 @@ const WHITE = hex('#f1f0eb'), PANT = ['#1b1d22', '#24272e', '#28324a'].map(hex),
 export function makeLook(kind = null) {
   const u = Math.random(), k = kind || (u < 0.56 ? 'man' : u < 0.74 ? 'bochur' : u < 0.88 ? 'old' : 'kid');
   const L = { kind: k, flags: 0, skin: pick(SKIN), hair: Math.random() * 0.1, shirt: WHITE, pants: pick(PANT), acc: pick(COAT), h: 1.7 + Math.random() * 0.14, v: 1.25 + Math.random() * 0.25 };
-  if (k === 'kid') { L.h = 1.12 + Math.random() * 0.28; L.shirt = pick(KIDS); L.acc = pick(KIP); L.flags = FL.KIPPAH; return L; }
+  if (k === 'kid') { L.h = 1.12 + Math.random() * 0.28; L.shirt = pick(KIDS); L.acc = pick(KIP); L.flags = FL.KIPPAH | FL.TUCK | (Math.random() < 0.6 ? FL.PEOT : 0) | (Math.random() < 0.4 ? FL.TZITZIT : 0); return pedBody(L); }
   if (k === 'old') { L.h -= 0.05; L.v = 0.85 + Math.random() * 0.2; L.hair = 0.7 + Math.random() * 0.25; }
-  if (Math.random() < 0.76) L.flags |= FL.JACKET; else L.acc = pick(KIP);
-  if ((L.flags & FL.JACKET) && Math.random() < 0.12) L.acc = pick(GREY);
+  if (Math.random() < 0.76) L.flags |= k !== 'bochur' && Math.random() < 0.4 ? FL.COAT : FL.JACKET; else { L.acc = pick(KIP); L.flags |= FL.TUCK; }
+  if ((L.flags & (FL.JACKET | FL.COAT)) && Math.random() < 0.12) L.acc = pick(GREY);
   L.flags |= Math.random() < (k === 'bochur' ? 0.6 : 0.82) ? FL.HAT : FL.KIPPAH;
   if (k !== 'bochur' && Math.random() < 0.86) L.flags |= FL.BEARD;
+  if ((L.flags & FL.BEARD) && Math.random() < 0.55) L.flags |= FL.LONG;
+  if (Math.random() < 0.35) L.flags |= FL.PEOT;
+  if (Math.random() < 0.35) L.flags |= FL.GLASSES;
   if (Math.random() < 0.14) L.flags |= FL.BAG;
-  return L;
+  L.coat = L.acc; if (L.flags & FL.KIPPAH) L.acc = pick(KIP);
+  return pedBody(L);
 }
 // גובה הרצפה (מקומי): רחבה, מדרגות, פודיום
 function yAt(H, v, s) {
@@ -46,7 +50,8 @@ function yAt(H, v, s) {
 }
 
 export function createCrowd({ ctx, call, env }) {
-  const M = makePedMeshes(Q.high.near, Q.high.n + 8);
+  const M = makePedMeshes(Q.high.near, Q.high.n + 8, 'synagogue-out');
+  PED_CROWDS.add(M.near); PED_CROWDS.add(M.far);
   const group = new THREE.Group(); group.name = 'synagogue-crowd'; group.add(M.near, M.far);
   call('render', 'add', group); // דרך render — אחרת החומר לא מקבל את האורות והצללים
   const list = [], H = env.H, stat = { in: 0, out: 0 };
@@ -119,7 +124,6 @@ export function createCrowd({ ctx, call, env }) {
     } else if (a.t > a.end * 3) return false;
     return true;
   }
-  const w4 = (at, i, a, b, c, d) => { const r = at.array, o = i * 4; r[o] = a; r[o + 1] = b; r[o + 2] = c; r[o + 3] = d; };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _f = new THREE.Frustum(), _fm = new THREE.Matrix4(), _sp = new THREE.Sphere(new THREE.Vector3(), 1.2);
   const pos = {};
   return {
@@ -147,12 +151,9 @@ export function createCrowd({ ctx, call, env }) {
         if (d < k.nd && nn < k.near) { G = M.near; i = nn++; } else { G = M.far; i = nf++; }
         const sc = a.look.h / 1.75;
         _e.set(0, a.yaw + SYN.ang, 0); _q.setFromEuler(_e);
-        _p.set(w[0], a.st === 'sit' ? a.y + 0.48 - 0.9 * sc : a.y, w[1]); _s.set(sc, sc, sc);
+        _p.set(w[0], a.st === 'sit' ? a.y + 0.48 - a.look.hip * sc : a.y, w[1]); _s.set(sc, sc, sc);
         _m.compose(_p, _q, _s).toArray(G.instanceMatrix.array, i * 16);
-        const g = G.geometry.attributes, l = a.look;
-        w4(g.iShirt, i, l.shirt[0], l.shirt[1], l.shirt[2], 0); w4(g.iPants, i, l.pants[0], l.pants[1], l.pants[2], 0);
-        w4(g.iSkin, i, l.skin[0], l.skin[1], l.skin[2], l.hair); w4(g.iAcc, i, l.acc[0], l.acc[1], l.acc[2], l.flags);
-        w4(g.iAnim, i, a.ph % (TAU * 64), a.path ? a.amp : 0, a.pose, a.head);
+        putPed(G.geometry.attributes, i, a.look, a.ph % (TAU * 64), a.path ? a.amp : 0, a.pose, a.head);
       }
       for (const [G, n] of [[M.near, nn], [M.far, nf]]) {
         G.count = n; G.visible = n > 0;
@@ -163,6 +164,6 @@ export function createCrowd({ ctx, call, env }) {
     },
     nearDoor(i) { for (const a of list) if (a.path && Math.abs(a.v - DOORS[i]) < 2.4 && a.s < 40.6) return true; return false; },
     stats: () => ({ people: list.length, near: M.near.count, far: M.far.count, ...list.reduce((o, a) => { o[a.st] = (o[a.st] || 0) + 1; return o; }, {}), done: { ...stat } }),
-    dispose() { call('render', 'remove', group); M.near.geometry.dispose(); M.far.geometry.dispose(); M.near.dispose(); M.far.dispose(); },
+    dispose() { PED_CROWDS.delete(M.near); PED_CROWDS.delete(M.far); call('render', 'remove', group); M.near.geometry.dispose(); M.far.geometry.dispose(); M.near.dispose(); M.far.dispose(); },
   };
 }

@@ -97,6 +97,8 @@ export function growthKeepOut(cfg, margin = 2) {
   if (L) rect(L.x, L.z, L.w, L.d, L.heading || 0);
   const b = cfg.branch;
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
+  const a = cfg.annex && cfg.annex.box; // האולם של שלב 2, ליד המוסך הישן: העשב הגבוה צמח מתוך הרצפה שלו
+  if (a) out.push([[a[0] - 0.5, a[1] - 0.5], [a[2] + 0.5, a[1] - 0.5], [a[2] + 0.5, a[3] + 0.5], [a[0] - 0.5, a[3] + 0.5]]);
   return out;
 }
 // r3-home8: מגרש בית השחקן (data/home/house8.json) — המגרש, השביל מהרחוב, הטרסה הדרומית והמנחת; המקומי = עולם פחות origin (בלי סיבוב)
@@ -118,4 +120,12 @@ export function museumKeepOut(world) {
   if (!b || !poi) return [];
   const c = bbox(b.poly), cx = (c.x0 + c.x1) / 2, zDoor = c.z0 - 5, hw = 5.5;
   return [[[poi.x - hw, poi.z + 4], [poi.x + hw, poi.z + 4], [cx + hw + 2.5, zDoor], [cx + hw + 2.5, c.z0], [cx - hw - 2.5, c.z0], [cx - hw - 2.5, zDoor]]];
+}
+
+// (r4-inside-towers) הרחבה הסלולה של תחנות הדלק: המגרש ועוד כ-4 מ' עד המדרכה (rooms/fuel_exterior.js)
+export function fuelKeepOut(world) {
+  return ((world && world.buildings) || []).filter((b) => b.style === 'gas' && Array.isArray(b.poly)).map((b) => {
+    const n = b.poly.length, cx = b.poly.reduce((a, q) => a + q[0], 0) / n, cz = b.poly.reduce((a, q) => a + q[1], 0) / n;
+    return b.poly.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1, k = (d + 5.5) / d; return [cx + (x - cx) * k, cz + (z - cz) * k]; });
+  });
 }
