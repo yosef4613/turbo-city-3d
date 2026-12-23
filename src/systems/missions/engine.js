@@ -416,6 +416,9 @@ export function createEngine(ctx, story, acts) {
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
     emit: (type, e) => ctx.emit(type, e),
     busy: (m) => comms.busy(m.id),
+    input: ctx.input,
+    hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
+    speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
     setTimeOfDay, isPhase, weather, cinematic,
     isTrafficAi: (vid) => trafficAi.has(vid),
@@ -798,7 +801,18 @@ export function createEngine(ctx, story, acts) {
     const T = TOD[c.to.time];
     if (T) { const now = ctx.clock.tod; api('core').setTime(T, ctx.clock.day + (c.day || T <= now ? 1 : 0)); }
     const q = c.to.at ? place(c.to.at, c.to.foot ? 'foot' : 'road') : null;
-    if (q) { const P = api('player'); if (readPos().vid && c.to.foot !== false) P.exit(true); P.teleport(q.x, q.z, q.heading || 0); readPos(); }
+    if (q) {
+      const P = api('player');
+      if (c.to.car) {
+        // מתחילים כבר ברכב: זה שנהג בו אחרון (לא סירה), ואם אין — רכב שמחכה שם
+        const pose = safePose({ x: q.x, z: q.z, heading: q.heading || 0 });
+        let v = vehicle(readPos().vid) || vehicle(lastCar);
+        if (!usableCar(v)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none' }));
+        if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { if (pos.vid) P.exit(true); P.enter(v.id, true); } }
+        else P.teleport(q.x, q.z, q.heading || 0);
+      } else { if (readPos().vid && c.to.foot !== false) P.exit(true); P.teleport(q.x, q.z, q.heading || 0); }
+      readPos();
+    }
     start(c.id, c.opts);
     api('ui').fade(false, 700);
   }

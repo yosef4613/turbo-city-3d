@@ -8,12 +8,13 @@
 ```js
 export const HANDLERS = { my_step: { enter, tick, target, objective, interact, event, exit } }; // סוגי שלבים חדשים של הפרק
 export const HOOKS = { 'm07.s2': { enter(M, s, st, E) {}, tick(M, s, st, E, dt) {}, exit(M, s, st, E) {},
-  before(M, s, st, E, dt) { return false; } } }; // תוספת לשלב קיים. before → true: השלב מחכה. מפתח '*' — כל שלב
+  objective(M, s, st, E) {}, target(M, s, st, E) {}, interact(M, s, st, E) {} } }; // תוספת לשלב קיים. מפתח '*' — כל שלב
+// tick שמחזיר 'wait' עוצר את השלב לצעד הזה; 'done' או {fail} מסיימים. objective / target / interact שמחזירים ערך — גוברים
 export const WORLD = { init(ctx) {}, tick(dt) {}, dispose() {} }; // תפאורה קבועה, גם בלי משימה (tick כל חצי שנייה)
 ```
 נטענים `ch1`–`ch4` ו-`ch7`–`ch8` (המוסך, הבית). פרקים 5–6 כבדים, ונטענים בעצלות דרך `actions/stage.js`.
 ב-`HOOKS` המפתח `'*'` רץ על כל שלב, לפני המפתח של השלב. אפשר גם `export const WORLD = { init(ctx), tick(dt), dispose() }` — תפאורה קבועה, גם בלי משימה (`tick` כל חצי שנייה).
-`E` — עזרי המנוע (engine.js, `const E`). תוספות: `E.scene(spec, lines, {onDone})`, `E.actor(id)`, `E.kit` (הפעולות), `E.travelSay(M, group, target)`.
+`E` — עזרי המנוע (engine.js, `const E`). תוספות: `E.scene(spec, lines, {onDone})`, `E.actor(id)`, `E.kit` (הפעולות), `E.speaking()`, `E.hush(M)`, `E.input`, `E.travelSay(M, group, target)`.
 
 ## 1. סצנה מבוימת — `scene`
 על `intro`, על שלב `talk`, על `lines` של `install`/`inspect`, ועל `outro` של משימה. בלי `scene` — הבמאי בוחר זוויות לבד. **F** מדלג על שורה, **החזקת F** מדלגת על כל הסצנה.
@@ -40,8 +41,9 @@ export const WORLD = { init(ctx) {}, tick(dt) {}, dispose() {} }; // תפאור�
 ```
 - `call` — הטלפון מצלצל כשהשחקן פנוי (לא במרדף, לא באמצע תפריט). G עונה. לא ענו — מצלצל שוב אחרי `remind` שניות, בלי עונש.
 - `wait` — הדמות **עומדת ומחכה** ב-`at`. מגיעים אליה ועוצרים — המשימה מתחילה לבד.
-- `chain` — המשימה הבאה מתחילה מיד, בלי מסך ובלי הודעה.
+- `chain` — המשימה הבאה מתחילה מיד, בלי מסך ובלי הודעה. עם `"cut": {"at": "garage_turbo", "time": "morning", "car": true}` — החשכה קצרה, מקום ושעה חדשים (`car` — מתחילים ברכב).
 - `event` — משהו קורה בדרך (`near`: מקום, `r`: רדיוס) ומתחיל אותה.
+- `start.nextDay: true` — למחרת, גם אם השעה הזאת עוד לפנינו היום. פעולה ב-`done` עם `"after": 60` — נאמרת דקה אחר כך, כשהשחקן פנוי. `"card": false` על המשימה — בלי כרטיס ההוראות.
 - בלי `bridge`: יש `at` → `wait`; אין `at` → `call`.
 - `outro` (על המשימה, כמו `intro`): השיחה של הסוף, לפני הודעת הסיום.
 

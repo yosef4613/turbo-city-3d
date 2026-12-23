@@ -56,17 +56,15 @@ export const hooksFor = makeHooksFor(CHAPTER_HOOKS);
 
 // שגיאה בתוספת לא עוצרת את המשימה: נרשמת פעם אחת, והשלב ממשיך
 const bad = new Set();
-export function runHooks(list, name, M, s, st, E, dt) {
-  let r;
-  for (let i = 0; i < list.length; i++) {
-    const h = list[i];
-    if (typeof h[name] !== 'function') continue;
-    try { const x = h[name](M, s, st, E, dt); if (x === 'done') r = 'done'; else if (x === true && name === 'before') r = true; } catch (e) { const k = s.id + ':' + name + ':' + i; if (!bad.has(k)) { bad.add(k); warn(`התוספת ${s.id}.${name} נכשלה:`, e); } }
-  }
-  return r;
+function call(h, name, s, i, a, b, c, d, e, f) {
+  if (typeof h[name] !== 'function') return undefined;
+  try { return h[name](a, b, c, d, e, f); } catch (err) { const k = s.id + ':' + name + ':' + i; if (!bad.has(k)) { bad.add(k); warn(`התוספת ${s.id}.${name} נכשלה:`, err); } return undefined; }
 }
-// מוסיף את סוגי הפרקים לסוגי המנוע (שם תפוס — הסוג של המנוע נשאר), ועוטף הכול בתוספות.
-// enter — אחרי ה-enter של השלב · tick — אחרי ה-tick (‏'done' מסיים את השלב) · exit — לפני ה-exit. בלי תוספות — אין עטיפה ואין עלות.
+export function runHooks(list, name, M, s, st, E, x, y) { for (let i = 0; i < list.length; i++) call(list[i], name, s, i, M, s, st, E, x, y); }
+// מוסיף את סוגי הפרקים לסוגי המנוע (שם תפוס — הסוג של המנוע נשאר), ועוטף הכול בתוספות (החוזה המשותף עם מכונה 65):
+// enter — אחרי ה-enter של השלב · exit — לפני ה-exit · event — לפני ה-event
+// tick — לפני ה-tick: 'wait' עוצר את השלב לצעד הזה, 'done' או {fail} מסיימים אותו. before → true — כמו 'wait'
+// objective / target / interact — ערך שהוחזר גובר על של השלב (target: false — בלי סמן). בלי תוספות — אין עטיפה ואין עלות.
 export function withChapters(base, ch = got, find = hooksFor) {
   const all = { ...base };
   for (const [k, h] of Object.entries(ch.handlers)) { if (all[k]) warn(`הסוג "${k}" כבר קיים במנוע — נשאר של המנוע`); else all[k] = h; }
@@ -76,9 +74,38 @@ export function withChapters(base, ch = got, find = hooksFor) {
     out[type] = {
       ...H,
       enter(M, s, st, E) { if (H.enter) H.enter(M, s, st, E); runHooks(find(s.id), 'enter', M, s, st, E); },
-      // before → true: השלב מחכה (החבר עוד לא ישב ברכב — ride של פרק 1); המטרה נשארת, הזמן של השלב לא נגמר בגלל זה
-      tick(M, s, st, E, dt) { if (runHooks(find(s.id), 'before', M, s, st, E, dt)) return null; const r = H.tick ? H.tick(M, s, st, E, dt) : null; return r || runHooks(find(s.id), 'tick', M, s, st, E, dt) || r; },
+      tick(M, s, st, E, dt) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) {
+          if (call(l[i], 'before', s, i, M, s, st, E, dt) === true) return null;
+          const r = call(l[i], 'tick', s, i, M, s, st, E, dt);
+          if (r === 'wait') return null;
+          if (r === 'done' || (r && r.fail)) return r;
+        }
+        return H.tick ? H.tick(M, s, st, E, dt) : null;
+      },
       exit(M, s, st, E) { runHooks(find(s.id), 'exit', M, s, st, E); if (H.exit) H.exit(M, s, st, E); },
+      event(M, s, st, E, type2, e) { runHooks(find(s.id), 'event', M, s, st, E, type2, e); if (H.event) H.event(M, s, st, E, type2, e); },
+      objective(M, s, st, E) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) { const o = call(l[i], 'objective', s, i, M, s, st, E); if (o) return o; }
+        return H.objective ? H.objective(M, s, st, E) : s.objective;
+      },
+      target(M, s, st, E) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) { const o = call(l[i], 'target', s, i, M, s, st, E); if (o === false) return null; if (o != null) return o; }
+        return H.target ? H.target(M, s, st, E) : null;
+      },
+      interact(M, s, st, E) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) if (call(l[i], 'interact', s, i, M, s, st, E)) return true;
+        return H.interact ? H.interact(M, s, st, E) : false;
+      },
+      wantsInteract(M, s, st, E) {
+        const l = find(s.id);
+        for (let i = 0; i < l.length; i++) if (typeof l[i].interact === 'function') return true;
+        return H.wantsInteract ? H.wantsInteract(M, s, st, E) : !!s.interact;
+      },
     };
   }
   return out;

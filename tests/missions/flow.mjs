@@ -65,6 +65,7 @@ const b = await ev(() => {
   const T = window.__TC3D, f = window.__f, POL = T.api('police');
   f.M.complete(); T.step(5);
   const out = {};
+  POL.setEnabled(true); // במשימות ההדרכה (m01–m03) המשטרה כבויה — מדליקים לבדיקה
   POL.setWanted(1, 'test');
   // הכוכבים יורדים לבד כשמתחמקים — מחזיקים אותם, אחרת הצלצול שאחרי הרוגע נספר כטעות
   out.noRingPolice = f.until(() => { if (!POL.wanted()) POL.setWanted(1, 'test'); return f.count('story:ring', (p) => p.on && p.id === 'm03'); }, 30) < 0;
