@@ -47,7 +47,7 @@ function data(id) {
   return (cache[id] = D);
 }
 
-function drawLogo(cv, kind, aspect) {
+export function drawLogo(cv, kind, aspect) {
   const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
   // הקנבס 256×128 נמתח על טלאי ביחס אחר — מתקנים כאן כדי שהציור לא יתעוות
   g.save(); g.translate(W / 2, H / 2); g.scale(W / H / aspect, 1);
