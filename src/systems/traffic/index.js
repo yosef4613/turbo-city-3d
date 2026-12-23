@@ -47,6 +47,7 @@ export default function create() {
   let farCars = null;
   let simT = 0, stepNo = 0, density = 1;
   let testMode = false;
+  let fleetFn = null; // r4-gfx-inside2: הצי של טורבו — fn(target) מחזירה {type, color} כשחסר כלי צי, אחרת null
   const root = new THREE.Group();
   root.name = 'traffic';
   const agents = [];
@@ -167,6 +168,7 @@ export default function create() {
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
+    a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -230,13 +232,13 @@ export default function create() {
     const p = pointAt(lane, s, tmpP);
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
-    const color = opts.color ?? pickColor();
+    const color = opts.own ? null : opts.color ?? pickColor(); // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
     if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
     stats.spawned++;
     const a = newAgent(vid, type, sp, lane, s, opts);
-    a.color = color;
+    a.color = color ?? (V().get(vid) ? V().get(vid).color : null); // r4-gfx-inside2: הצי של טורבו
     a.x = p.x; a.z = p.z; a.h = heading;
     return a;
   }
@@ -280,7 +282,11 @@ export default function create() {
     if (maxW > 0 && r.next() > w / maxW) return false;
     if (!clearAt(lane, slot.s, 12)) return false;
     // לא ליד השחקן (גם כשהשחקן לא על כביש)
-    return !!spawnAt(lane, slot.s);
+    // r4-gfx-inside2: הצי של טורבו — כלי צי נולד במקום רכב רגיל (לא בנוסף), בלי לגעת ב-rngSpawn
+    const f = fleetFn && !testMode ? fleetFn(target()) : null;
+    const a = spawnAt(lane, slot.s, f || undefined);
+    if (a && f) a.fleet = true;
+    return !!a;
   }
 
   // ---------- מכשולים חיצוניים (השחקן ורכבים שאינם של התנועה) ----------
@@ -922,6 +928,26 @@ export default function create() {
       return n;
     },
     isAi: (vid) => byVid.has(vid),
+    // r4-gfx-inside2: הצי של טורבו — רישום, ספירה, ורענון אחרי עליית שלב
+    setFleet(fn) { fleetFn = typeof fn === 'function' ? fn : null; if (!fleetFn) for (let i = 0; i < agents.length; i++) agents[i].fleet = false; },
+    fleetCount() { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].fleet) n++; return n; },
+    fleetStats() {
+      let mine = 0;
+      const list = [];
+      for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.owner === 'traffic') mine++; if (a.fleet) list.push({ vid: a.vid, type: a.type }); }
+      return { count: list.length, traffic: mine, target: net ? target() : 0, list };
+    },
+    // מעלים עד n רכבים רגילים שלא רואים — ובמקומם ייוולדו כלי צי (ההופעה הרגילה של התנועה)
+    refreshFleet(n) {
+      if (!fleetFn || testMode) return 0;
+      let k = 0;
+      for (let i = agents.length - 1; i >= 0 && k < n; i--) {
+        const a = agents[i];
+        if (a.owner !== 'traffic' || a.fleet || visible(a.x, a.z)) continue;
+        dropAgent(a, true); k++;
+      }
+      return k;
+    },
     spawnAi(type, pose = {}, opts = {}) {
       if (!net || !pose || !Number.isFinite(pose.x)) return null;
       const h = Number.isFinite(pose.heading) ? pose.heading : 0;

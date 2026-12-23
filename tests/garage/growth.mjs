@@ -288,15 +288,37 @@ try {
   await page.screenshot({ path: path.join(SHOTS, 'phone_growth_app.jpg'), type: 'jpeg', quality: 85 });
   await ev(() => { const T = window.__TC3D; T.api('ui').closePhone(); T.step(3); });
 
-  // 8) הצי ברחובות
-  const fl = await ev(async () => {
-    const T = window.__TC3D, Gr = T.api('growth');
+  // 8) הצי ברחובות (r4-gfx-inside2): כלי הצי מחליפים רכבים רגילים — 4/7/11/15 לפי השלב, עד מחצית התנועה, גם בזמן משימה
+  const fleetRun = (stage, mission) => ev(async ([stage, mission]) => {
+    const T = window.__TC3D, Gr = T.api('growth'), M = T.api('missions');
+    if (M.active()) M.abort();
     T.api('render').setCameraOverride(null);
+    Gr.setStage(stage);
     T.api('player').teleport(2000, 1715, 0);
-    for (let i = 0; i < 10; i++) { T.step(120); await new Promise((r) => setTimeout(r, 30)); }
-    return Gr.fleet();
+    for (let i = 0; i < 6; i++) { T.step(120); await new Promise((r) => setTimeout(r, 30)); }
+    if (mission) { M.start(mission, { force: true }); T.step(2); T.api('player').teleport(1000, 2000, 0); for (let i = 0; i < 6; i++) { T.step(120); await new Promise((r) => setTimeout(r, 30)); } }
+    const f = Gr.fleet(), active = !!M.active();
+    if (mission && M.active()) M.abort();
+    return { ...f, active };
+  }, [stage, mission]);
+  const brief = (f) => `want ${f.want}, cap ${f.cap}, count ${f.count}, תנועה ${f.traffic}/${f.target}, ${f.types.join(',')}`;
+  const full = (f) => f.cap > 0 && f.cap <= f.target / 2 && f.count >= Math.ceil(f.cap * 0.6) && f.traffic <= f.target + 3;
+  const f2 = await fleetRun(2);
+  ok('הצי של טורבו ברחובות כבר בשלב 2 (4 טנדרים וואנים, בתוך התנועה ולא בנוסף)', f2.want === 4 && full(f2), brief(f2));
+  const f5 = await fleetRun(5);
+  ok('שלב 5: צי גדול עם משאיות, עד מחצית התנועה', f5.want === 15 && full(f5) && f5.count > f2.count && f5.types.some((t) => /truck/.test(t)), brief(f5));
+  const fm = await fleetRun(5, 'm04');
+  ok('הצי ברחובות גם בזמן משימה פעילה', fm.active && full(fm), brief(fm));
+  // יציאה מהשער לעבודות: ליד המתחם — כלי צי נוסע מהחניה אל הכביש ומתחלף ברכב AI; ויש נתיב יציאה פנוי (exitPath)
+  const dep = await ev(async () => {
+    const T = window.__TC3D, Gr = T.api('growth'), L = Gr.lot();
+    T.api('player').teleport(L.x - 45, L.z - 10, 0);
+    const seen = [];
+    for (let i = 0; i < 160 && !seen.includes('gone'); i++) { T.step(30); await new Promise((r) => setTimeout(r, 40)); const d = (Gr.site().departs || []).find((e) => e.site === 'compound'); if (d && !seen.includes(d.state)) seen.push(d.state); }
+    const s = Gr.site();
+    return { seen, exitPath: (s.exitPath || []).length, parked: s.fleetParked, tris: s.fleetTris };
   });
-  ok('הצי של טורבו נוסע ברחובות (שלב 5: עד 5 רכבים; באיכות נמוכה עד 3)', fl && fl.want === 5 && fl.count >= 2, JSON.stringify(fl));
+  ok('כלי צי יוצא מהשער לעבודות, ויש exitPath', dep.seen.includes('driving') && dep.seen.includes('gone') && dep.exitPath >= 5, JSON.stringify(dep));
 
   const errs = await ev(() => window.__TC3D.errors());
   ok('אין שגיאות מערכת', !errs.growth && !errs.world && !errs.ui, JSON.stringify(errs).slice(0, 300));

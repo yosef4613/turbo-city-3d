@@ -1,6 +1,7 @@
 // מוסך מבפנים — רכבים אמיתיים (r4-gfx-inside2): אותם דגמים שנוסעים בעיר (vehicles/mesh_car.js, רמת הפירוט הבינונית), ממוזגים
 // לרשת של החדר עם סוגי החומר של הפנים (SURF): צבע רכב מבריק, זכוכית, גומי, חישוקים, פנסים. בלי קריאת ציור לכל רכב.
-// addCar(G, type, color, {x, y, z, yaw, s, lod, hood}) — מוסיף לבונה G (Geo של העיר). הכיוון: חזית הרכב ל-‎-z כש-yaw=0 (כמו carGeo).
+// map — המרת סוג החומר (SURF) לחומר אחר (החזיתות של העיר: K); לא חל על openHood.
+// addCar(G, type, color, {x, y, z, yaw, s, lod, hood, map}) — מוסיף לבונה G (Geo של העיר). הכיוון: חזית הרכב ל-‎-z כש-yaw=0 (כמו carGeo).
 import { col, Geo } from '../../city/geo.js';
 import { mkInfo } from '../../vehicles/specs.js';
 import { buildCar, buildWheel } from '../../vehicles/mesh_car.js';
@@ -22,12 +23,12 @@ export function carType(color, o = {}) {
 }
 export function carInfo(type) { return mkInfo(type) || mkInfo('sedan'); }
 
-export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lod = 1, hood = false } = {}) {
+export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lod = 1, hood = false, map = null } = {}) {
   const info = carInfo(type), M = buildCar(info, lod), body = col(color), c = Math.cos(yaw) * s, sn = Math.sin(yaw) * s, c1 = Math.cos(yaw), s1 = Math.sin(yaw);
   const g0 = G.count;
   const put = (P, N, i, r, g, b, kind, ox = 0, oy = 0, oz = 0, flip = 1) => {
     const px = P[i * 3] * flip + ox, py = P[i * 3 + 1] + oy, pz = P[i * 3 + 2] * flip + oz, nx = N[i * 3] * flip, ny = N[i * 3 + 1], nz = N[i * 3 + 2] * flip;
-    G.v(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c, nx * c1 + nz * s1, ny, -nx * s1 + nz * c1, r, g, b, 0, 0, kind, 0, 0, 0);
+    G.v(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c, nx * c1 + nz * s1, ny, -nx * s1 + nz * c1, r, g, b, 0, 0, map ? map(kind) : kind, 0, 0, 0);
   };
   { // הגוף
     const A = M.shell.attributes, P = A.position.array, N = A.normal.array, C = A.aPaint.array, O = A.aAO && A.aAO.array, n = A.position.count;
@@ -73,7 +74,7 @@ function openHood(G, info, M, color, { x, y, z, yaw, s }) {
 // רשת עצמאית (רכב שזז: מתקן הרמה, במה מסתובבת): הגאומטריה בלבד — החומר מהערכה
 const CACHE = new Map();
 export function carMeshGeo(type, color, o = {}) {
-  const key = type + color + (o.hood ? 'h' : '') + (o.lod || 1);
+  const key = type + color + (o.hood ? 'h' : '') + (o.lod || 1) + (o.map ? 'm' : '');
   let g = CACHE.get(key);
   if (!g) { const G = new Geo(9000); addCar(G, type, color, o); g = G.build(); CACHE.set(key, g); if (CACHE.size > 12) { const k = CACHE.keys().next().value; CACHE.get(k).dispose(); CACHE.delete(k); } }
   return g.clone();
