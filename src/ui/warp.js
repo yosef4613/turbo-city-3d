@@ -4,6 +4,12 @@
 
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
+  // אי הדקל והגשר האדום (r4-island) — ראשונים ברשימה
+  ['palm_island', 'אי הדקל'],
+  ['palm_marina', 'מרינת הדקל'],
+  ['palm_hotel', 'מלון הדקל'],
+  ['bay_light', 'פנס המפרץ'],
+  ['red_bridge', 'הגשר האדום'],
   ['sky_tower', 'מגדל הרקיע ואגם המזרקות'],
   ['twin_towers', 'מגדלי התאומים'],
   ['science_museum', 'מוזיאון המדע'],
@@ -67,6 +73,9 @@ export function attachWarp(U) {
       }
     }
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
+    // אי הדקל לפני הכול — גם לפני "מבפנים" והרכבל
+    const palm = top.filter((e) => /^(palm_|bay_light$|red_bridge$)/.test(e.id));
+    if (palm.length) top.splice(0, top.length, ...palm, ...top.filter((e) => !palm.includes(e)));
     const rest = P.filter((p) => !PIN.some(([id]) => id === p.id) && !/^cablecar_/.test(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
     return { top, rest };
   }

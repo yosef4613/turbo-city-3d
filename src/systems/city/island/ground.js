@@ -7,7 +7,7 @@ import { PALM, FRONDS, PALM_DISCS, PALM_PROFILE, palmProfile, palmXZ, ringPts, p
 
 const DEG = Math.PI / 180;
 const C = {
-  deep: col('#7FA79A'), under: col('#B9B58C'), wet: col('#C2A878'), sand: col('#EBD9B0'), sand2: col('#F2E4C2'), lawn: col('#7DAA4F'), lawn2: col('#6C9A45'), pave: col('#D9CDB8'),
+  deep: col('#7FA79A'), under: col('#B9B58C'), wet: col('#C2A878'), sand: col('#EBD9B0'), sand2: col('#F2E4C2'), lawn: col('#7DAA4F'), lawn2: col('#7DAA4F'), pave: col('#D9CDB8'),
 };
 const SAND = [K.DIRT, 0, 3, 0], LAWN = [K.GRASS, 0, 3, 0];
 // החתך מהים פנימה: [מרחק מהחוף, צבע בנקודה]
