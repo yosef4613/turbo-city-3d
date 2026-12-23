@@ -101,6 +101,35 @@ export function createEngine(ctx, story, acts) {
     if (key && r && env().net.count) placeCache.set(key, r);
     return r;
   }
+  // רכבים חונים (city/street/parked.js) לא עומדים על נקודות המשימה: בתחילת משימה — כל המקומות שלה (השחקן עוד רחוק),
+  // וכשמתחלפת מטרה — גם המקום שלה, אם הוא לא מול העיניים. קודם השחקן ירד מהרכב ונלכד בין שני רכבים (m27)
+  const parkSeen = new Set();
+  let parkKey = '', parkT = 0;
+  function clearParking(list, r) {
+    const C = api('city'), pts = [];
+    if (!C || typeof C.parkedClear !== 'function') return;
+    for (const q of list) {
+      if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.z)) continue;
+      const k = Math.round(q.x / 2) + ',' + Math.round(q.z / 2);
+      if (!parkSeen.has(k)) { parkSeen.add(k); pts.push({ x: q.x, z: q.z }); }
+    }
+    if (pts.length) C.parkedClear(pts, r);
+  }
+  function clearMissionParking(def) {
+    const specs = [def.start && def.start.at], out = [];
+    for (const s of def.steps || []) for (const k of ['at', 'poi', 'pickup', 'dropoff', 'to']) if (typeof s[k] === 'string' || (s[k] && Number.isFinite(s[k].x))) specs.push(s[k]);
+    for (const q of specs) if (q) for (const mode of ['road', 'foot']) { try { out.push(place(q, mode)); } catch { /* מקום של קובץ פרק — יטופל כשיהיה מטרה */ } }
+    clearParking(out, 6);
+  }
+  function parkingTick(dt) {
+    if ((parkT -= dt) > 0) return;
+    parkT = 1;
+    const q = currentTarget(), k = q ? Math.round(q.x) + ',' + Math.round(q.z) : '';
+    if (!k || k === parkKey) return;
+    parkKey = k;
+    const p = pos || readPos();
+    if (Math.hypot(q.x - p.x, q.z - p.z) > 45) clearParking([q], 5);
+  }
   const placeName = (spec) => {
     if (typeof spec === 'string') { const p = api('world').poi(spec); return p ? p.name : spec; }
     return (spec && spec.label) || '';
@@ -814,6 +843,7 @@ export function createEngine(ctx, story, acts) {
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
+    clearMissionParking(def);
     if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
     if (def.start.weather) weather(def.start.weather, def.start.weatherSec);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
@@ -1355,6 +1385,7 @@ export function createEngine(ctx, story, acts) {
       guard.tick(dt);
       if (M) {
         M.t += dt;
+        parkingTick(dt);
         M.stepT += dt;
         if (M.afterQueue && (!comms.busy() || M.t > 12)) { const f = M.afterQueue; M.afterQueue = null; f(); }
         if (p.vid) M.touched.add(p.vid);
