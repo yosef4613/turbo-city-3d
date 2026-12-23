@@ -1,5 +1,5 @@
 // החווה — הציורים של אטלס השלטים: שלטי המבנים, שלטי החלקות, לוח המחירים, וכרטיסי העלים של העצים. הכול בקנבס, בלי קובצי תמונה.
-import { drawLogo, FONT } from '../city/brands.js';
+import { brandBitmap, drawBrandBitmap, drawLogo, FONT } from '../city/brands.js';
 import { hash1 } from '../city/geo.js';
 
 const DEEP = '#263e17', CREAM = '#f3e7cd', GOLD = '#f2c53d', RED = '#a3281f';
@@ -10,6 +10,10 @@ function txt(g, s, x, y, size, max, color, { w = 900, stroke = null, sw = 0.14, 
   if (stroke) { g.lineJoin = 'round'; g.strokeStyle = stroke; g.lineWidth = size * sw; g.strokeText(s, x, y); }
   g.fillStyle = color; g.fillText(s, x, y);
 }
+// הלוגו (וקטורי, מאות מסלולים) מצויר פעם אחת ב-Worker ומודבק מוקטן; אם עוד לא מוכן — ציור ישיר
+const LW = 300, LH = 251;
+export const loadLogo = () => brandBitmap('farmmarket', 'logo', LW, LH) || Promise.resolve(false);
+function logo(g, x, y, w, h) { const s = Math.min(w / LW, h / LH); g.save(); g.translate(x + (w - LW * s) / 2, y + (h - LH * s) / 2); g.scale(s, s); if (!drawBrandBitmap(g, 'farmmarket', 'logo', 0, 0, LW, LH)) drawLogo(g, 'farmmarket', 0, 0, LW, LH); g.restore(); }
 // לוחות עץ אופקיים עם סיבים
 function planks(g, w, h, base, n = 4) {
   g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -36,11 +40,11 @@ function sprig(g, x, y, r, s) {
 // חנות התוצרת: הלוגו מימין, השם והסיסמה
 export const shop = (sub = 'ישר מהשדה · תוצרת טרייה כל יום') => (g, w, h) => {
   g.fillStyle = CREAM; g.fillRect(0, 0, w, h); g.fillStyle = DEEP; g.fillRect(0, h * 0.86, w, h * 0.14); frame(g, w, h, DEEP, 0.045);
-  const s = h * 0.74; drawLogo(g, 'farmmarket', w - s * 1.32, h * 0.08, s * 1.2, s);
+  const s = h * 0.74; logo(g, w - s * 1.32, h * 0.08, s * 1.2, s);
   const x = (w - s * 1.3) / 2 + w * 0.012, mw = w - s * 1.5;
   txt(g, 'חנות התוצרת של החווה', x, h * 0.34, h * 0.34, mw, DEEP); txt(g, sub, x, h * 0.66, h * 0.17, mw * 0.94, '#8c6a12', { w: 700 });
 };
-export const logoOnly = (g, w, h) => { g.fillStyle = CREAM; g.fillRect(0, 0, w, h); frame(g, w, h, DEEP, 0.03); drawLogo(g, 'farmmarket', w * 0.08, h * 0.08, w * 0.84, h * 0.84); };
+export const logoOnly = (g, w, h) => { g.fillStyle = CREAM; g.fillRect(0, 0, w, h); frame(g, w, h, DEEP, 0.03); logo(g, w * 0.08, h * 0.08, w * 0.84, h * 0.84); };
 export const wood = (title, sub = '', o = {}) => (g, w, h) => {
   planks(g, w, h, o.bg || '#7a5230', o.n || 3); frame(g, w, h, o.frame || '#f3e7cd', 0.05);
   txt(g, title, w / 2, sub ? h * 0.38 : h * 0.53, h * (sub ? 0.42 : 0.56), w * 0.88, o.fg || '#fff3d2', { stroke: 'rgba(30,14,4,.75)' });
@@ -67,7 +71,7 @@ export const prices = (get) => (g, w, h) => {
   const list = get() || [], half = Math.ceil(list.length / 2);
   list.forEach((c, i) => {
     const cl = i < half ? 1 : 0, x1 = w * (cl ? 0.95 : 0.47), x0 = w * (cl ? 0.54 : 0.06), y = h * (0.27 + (i % half) * (0.66 / half));
-    txt(g, c.name, x1, y, h * 0.085, w * 0.28, '#f4efe2', { w: 700, align: 'right' }); g.direction = 'rtl'; txt(g, `${c.price} ₪`, x0, y, h * 0.085, w * 0.14, '#ffd977', { w: 700, align: 'left' });
+    txt(g, c.name, x1, y, h * 0.085, w * 0.25, '#f4efe2', { w: 700, align: 'right' }); g.direction = 'rtl'; txt(g, `${c.price} ₪`, x0, y, h * 0.085, w * 0.14, '#ffd977', { w: 700, align: 'left' });
   });
 };
 export const seeds = (list) => (g, w, h) => {
@@ -76,13 +80,15 @@ export const seeds = (list) => (g, w, h) => {
 };
 // כרטיס עלים (רקע שקוף, alphaTest): tone 0 — צל (תחתית הצמרת) · 1 — אמצע · 2 — שמש
 export const leaves = (tone, seed = 1) => (g, w, h) => {
-  const T = [['#2c4a1d', '#365a22', '#24401a'], ['#46742b', '#548433', '#3a6526'], ['#6b9a3c', '#7fae48', '#598832']][tone];
+  const T = [['#2d4822', '#375627', '#243c1b'], ['#466b30', '#547b3a', '#3a5c29'], ['#5f8540', '#739a4c', '#507537']][tone];
   g.clearRect(0, 0, w, h);
   const R = w * 0.47;
-  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 46; i++) {
-    const s = seed * 991 + pass * 131 + i, a = hash1(s) * 6.283, q = Math.sqrt(hash1(s + 7000)) * R * (pass === 0 ? 0.9 : pass === 1 ? 0.74 : 0.55), L = w * (0.1 + hash1(s + 9000) * 0.06), x = w / 2 + Math.cos(a) * q, y = h / 2 + Math.sin(a) * q, t = a + (hash1(s + 3) - 0.5) * 1.6;
+  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 120; i++) {
+    const s = seed * 991 + pass * 131 + i, a = hash1(s) * 6.283, q = Math.sqrt(hash1(s + 7000)) * R * (pass === 0 ? 0.9 : pass === 1 ? 0.74 : 0.55), L = w * (0.062 + hash1(s + 9000) * 0.036), x = w / 2 + Math.cos(a) * q, y = h / 2 + Math.sin(a) * q, t = a + (hash1(s + 3) - 0.5) * 1.6;
     g.save(); g.translate(x, y); g.rotate(t); g.fillStyle = pass === 0 ? T[2] : pass === 1 ? T[0] : T[hash1(s + 5) > 0.5 ? 1 : 0];
     g.beginPath(); g.moveTo(-L * 0.5, 0); g.quadraticCurveTo(0, -L * 0.42, L * 0.62, 0); g.quadraticCurveTo(0, L * 0.42, -L * 0.5, 0); g.fill();
     g.strokeStyle = 'rgba(230,255,190,.22)'; g.lineWidth = w * 0.004; g.beginPath(); g.moveTo(-L * 0.4, 0); g.lineTo(L * 0.5, 0); g.stroke(); g.restore();
   }
 };
+// ציצת עשב: גבעולים מהקרקע
+export const grass = (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const x = w * (0.2 + hash1(i * 3) * 0.6), t = (x / w - 0.5) * 1.1 + (hash1(i * 5) - 0.5) * 0.5, L = h * (0.5 + hash1(i * 7) * 0.45), b = w * 0.028; g.fillStyle = ['#4f6a2c', '#65803a', '#7f9148', '#3f5a26'][i % 4]; g.beginPath(); g.moveTo(x - b, h); g.quadraticCurveTo(x + t * w * 0.1, h - L * 0.6, x + t * w * 0.36, h - L); g.quadraticCurveTo(x + t * w * 0.14 + b, h - L * 0.5, x + b, h); g.fill(); } };

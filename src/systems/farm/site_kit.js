@@ -16,7 +16,7 @@ export const SHINGLE = (s = 3) => [K.TILES, s, 3, 0];
 export const AWN = [K.AWNING, 0, 3, 0], AWN_IN = [K.AWNING, 0, 3, 1];
 export const NIGHT = (k) => [K.PLAIN, 0, 3, k]; // חלק, מואר בלילה בצבע שלו
 export const C = {
-  red: '#a3281f', redD: '#7d1d17', white: '#f3efe4', cream: '#eadfc8', wood: '#9a7650', woodD: '#6b4e33', woodL: '#c0996a', fence: '#a98c66',
+  red: '#93322a', redD: '#7d1d17', white: '#f3efe4', cream: '#eadfc8', wood: '#9a7650', woodD: '#6b4e33', woodL: '#c0996a', fence: '#a98c66',
   straw: '#dcb75f', strawD: '#b48f3e', steel: '#a9b2b6', dark: '#2c3034', green: '#2f5d34', deep: '#263e17', gold: '#e0ae2a', roof: '#6d6a68', stone: '#a79c88',
   dirt: '#a98a62', gravel: '#c9b48c', concrete: '#aaa59a',
 };
@@ -26,11 +26,13 @@ export function createKit(H) {
   const HL = (u, v) => { const p = farmW(u, v); return H(p[0], p[1]); };
   const k = {
     HL, statics: [], g: null,
+    walk: [], // להולך הרגל ולמצלמה (shared/volumes.js): ['floor' | 'ramp' | 'wall' | 'ceil', ...] במסגרת המקומית
     walls: new Geo(16384),   // רחוק: מעטפת המבנים, גגות, סילו, שלדת החממות
     ground: new Geo(16384),  // חצר ודרכים (חומר הקרקע)
     detail: new Geo(65536),  // קרוב: גדרות, חצר, פרטים
     inner: new Geo(65536),   // פנים המתבן, החנות ובית האריזה — האור אפוי
     glass: [],
+    use(name) { k.g = k[name]; }, // לבנייה בחתיכות: הרשת הפעילה עד ההחלפה הבאה
     on(name, fn) { const o = k.g; k.g = k[name]; fn(); k.g = o; },
     box(u, v, y, w, d, h, c, par = P0, o, ang = 0) { k.g.box(u, y, v, w, d, h, ang, c3(c), par, o); },
     cyl(u, v, y, r0, r1, h, seg, c, par = P0, o) { k.g.cyl(u, y, v, r0, r1, h, seg, c3(c), par, o); },
@@ -93,6 +95,8 @@ export function createKit(H) {
       for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) { const y = HL(u, v); lo = Math.min(lo, y); hi = Math.max(hi, y); }
       k.statics.push({ id: 'farm:' + id, pts: [farmW(u0, v1), farmW(u1, v1), farmW(u1, v0), farmW(u0, v0)], h: base == null ? h + hi - lo : h, base: base == null ? lo : base });
     },
+    // תקרה למצלמה: מלבן שהגובה שלו משתנה לאורך v (מ-y0 ב-v0 אל y1 ב-v1)
+    roof(u0, v0, u1, v1, y0, y1) { const s = (y1 - y0) / (v1 - v0); k.walk.push(['ceil', [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [y0 - s * v0, 0, s]]); },
     // כדור פשוט (פרי, ירק): חצי עליון + שפה, 3·seg משולשים
     ball(u, v, y, r, c, seg = 6, sq = 1, full = false) {
       const cc = c3(c), lo = [cc[0] * 0.55, cc[1] * 0.55, cc[2] * 0.55], hi = [Math.min(1, cc[0] * 1.15), Math.min(1, cc[1] * 1.15), Math.min(1, cc[2] * 1.15)];
@@ -128,8 +132,9 @@ export function createKit(H) {
     },
   };
   // אור אפוי לטווח קודקודים ברשת הפנים: light(u, y, v, nx, ny, nz) → [r, g, b] (1 ≈ מואר היטב). סוג FINE במצב 9 — בלי שמש ובלי לילה
-  k.bake = (from, light, g = k.inner) => {
+  k.bake = function* (from, light, g = k.inner) {
     for (let i = from; i < g.count; i++) {
+      if (i % 2400 === 0) yield;
       const a = i * 3, b = i * 4;
       const glow = g.q[b] === K.GLOW, L = glow ? [1.9, 1.75, 1.4] : light(g.p[a], g.p[a + 1], g.p[a + 2], g.n[a], g.n[a + 1], g.n[a + 2]);
       const m = Math.max(L[0], L[1], L[2], 0.001);
@@ -148,7 +153,7 @@ export function roomLight({ amb = 0.4, lamps = [], days = [], floor = () => 0, r
     for (const [lu, ly, lv, nu, nv, s, r = 6] of days) { const x = lu - u, h = ly - y, z = lv - v, L = Math.hypot(x, h, z) || 0.01, f = Math.max(0, (nx * x + ny * (h + 0.6 * L) + nz * z) / L) * 0.8 + 0.2, side = Math.max(0.1, -(x * nu + z * nv) < 0 ? 1 : 0.1); d += (s * f * side) / (1 + (L / r) ** 2); }
     const e = Math.max(0, y - floor(u, v)), ao = 0.72 + 0.28 * Math.min(1, e / 0.7);
     const q = ny > 0.7 ? 1 : ao;
-    return [(w * 1.06 + d) * q, (w * 0.95 + d * 0.98) * q, (w * 0.76 + d * 0.96) * q];
+    return [(w * 1.02 + d) * q, (w * 0.96 + d) * q, (w * 0.88 + d * 1.0) * q];
   };
 }
 
