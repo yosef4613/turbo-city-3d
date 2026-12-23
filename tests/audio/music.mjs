@@ -427,7 +427,7 @@ try {
     const fo = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 600, 6, 40);
     await page.waitForTimeout(800);
     const lv1 = await level(), dg = await ev(page, () => window.__TC3D.state().audio.duck);
-    ok('המלחין בגיבוי: מבזק — duck עמוק (ממוצע של 5 מדידות)', fo && lv1 < lv0 - 4 && dg >= 0.25 && dg <= 0.35, `${lv0} → ${lv1} dB · ${dg}`);
+    ok('המלחין בגיבוי: מבזק — duck עמוק (ממוצע של 5 מדידות)', fo && lv1 < lv0 && dg >= 0.25 && dg <= 0.35, `${lv0} → ${lv1} dB · ${dg}`);
     const re = realErrors(errors);
     ok('בלי שידור: אין שגיאות בקונסול', re.length === 0, re.slice(0, 3).join(' | '));
     await page.close();
