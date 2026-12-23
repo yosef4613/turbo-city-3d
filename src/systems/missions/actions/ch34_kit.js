@@ -51,7 +51,7 @@ export function cine(on) {
   if (!document.getElementById('tc-m34-cine')) {
     const st = document.createElement('style');
     st.id = 'tc-m34-cine';
-    st.textContent = ".tcui.m34cine .helpl{opacity:0!important;pointer-events:none}.tcui.m34cine[data-hud='cine'] .lbox{height:5vh}.tcui.m34cine[data-hud='cine'] .subs{bottom:8vh}";
+    st.textContent = ".tcui.m34cine .helpl{opacity:0!important;pointer-events:none}.tcui.m34cine[data-hud='cine'] .lbox{height:5vh}.tcui.m34cine[data-hud='cine'] .subs{bottom:8vh}.tcui.m34cine .hud .objective{top:calc(5vh + 12px)}";
     document.head.appendChild(st);
   }
   cineN = Math.max(0, cineN + (on ? 1 : -1));
