@@ -402,7 +402,7 @@
      "laps": 1,
      "mustWin": true,
      "boat": "boat_motor",
-     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.3}],
+     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.5}],
      "onBehind": {
       "kind": "radio",
       "lines": [

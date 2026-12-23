@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, showMeter, keyDown, linesOf, npcPath, sfx } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
-import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate } from './ch4_wreck.js';
+import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate, heat } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles'), NPC = (E) => REAL.npcOf(E);
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
@@ -287,7 +287,7 @@ const boat_lesson = {
   wantsInteract: (M, s, st) => { const q = partOf(s, st); return !!(q && q.interact); },
   enter(M, s, st, E) {
     st.i = 0; st.on = false; st.phase = 'boat'; st.req = BOAT; st.cam = createCam(E); st.bt = 0;
-    noYoni(E, M); pierSolid(E, M); nahum(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road'));
+    noYoni(E, M); pierSolid(E, M); nahum(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road')); heat(E);
     const p = E.pos(); if (p.vid && E.inRole(M, 'boat_motor') && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, marinaDock(E));
   },
   // שמירה באמצע: החלק של השיעור. אחרי טעינה הסירה ונחום מחכים, וממשיכים מאותו חלק

@@ -211,10 +211,42 @@ export function seaTick(api, dt = 0.5) {
   if (dm < 900 && !SEA.mast) later('ch4-mast', buildMast); else if (dm > 1050 && SEA.mast) dropMesh('mast');
   if (dr < 400 && !SEA.rocks) later('ch4-rocks', buildRocks); else if (dr > 520 && SEA.rocks) dropRocks();
 }
+// חימום מראש: קבוצה נסתרת (לא מצוירת אף פעם) עם רשת זעירה לכל צירוף חומר + סוג רשת של m19/m20. הקומפילציה של מסך הטעינה
+// (render/precompile) עוברת גם על נסתרים — כך אין תוכנית שיידר חדשה באמצע משחק, והקבוצה מחזיקה את התוכניות בחיים
+function buildWarm() {
+  if (SEA.warm || typeof document === 'undefined') return;
+  const root = new THREE.Group(); root.name = 'ch4-warm'; root.visible = false; root.position.set(WRECK.x, -60, WRECK.z);
+  const c = document.createElement('canvas'); c.width = c.height = 4; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const G = new Geo(); G.box(0.1, 0.1, 0.1, {}, [1, 1, 1]); const g = G.build(), gu = G.build(true), pl = new THREE.PlaneGeometry(0.1, 0.1), B = (o) => new THREE.MeshBasicMaterial(o), D2 = THREE.DoubleSide;
+  const put = (geo, m, n = 0, sh = false) => { const o = n ? new THREE.InstancedMesh(geo, m, n) : new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = sh; o.frustumCulled = false; root.add(o); return o; };
+  SEA.warmSea = put(g, seaMaterial(), 0, true); put(g, seaMaterial(), 1, true); put(g, foamMaterial());
+  const plate = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: D2, forceSinglePass: true });
+  put(pl, plate); put(pl, B({ color: 0xffffff }), 1); put(pl, B({ transparent: true, depthWrite: false }), 1); // לוח השם, רסס, עשן ובועות
+  put(pl, B({ map: t, transparent: true, depthWrite: false, side: D2, forceSinglePass: true })); put(pl, B({ map: t, alphaTest: 0.5, side: D2 })); // הזרם, חצי המפה
+  const wood = B({ map: t, vertexColors: true, side: D2 }); put(gu, wood); put(gu, wood, 1); // האונייה והקרקעית, עשב ודגים
+  put(g, B({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); put(gu, B({ map: t, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: D2, fog: false, forceSinglePass: true })); // הכיפה והקרניים
+  put(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 })); // החוט והחבל
+  const R = SEA.api('render'); if (R && R.add) R.add(root);
+  SEA.warm = root;
+}
+// חימום לפני הסצנה שבה יוסף הוא "בובה" (החוט, הקפיצה, הכננת), ולפני הצלילה (אורות אחרים = תוכניות אחרות). בהתקרבות, לא ברגע עצמו
+export function heat(E, D = null) {
+  const R = E.api('render'), PL = E.api('player'), r = R && R.renderer && R.renderer(), sc = r && R.scene(), cam = r && R.camera(); if (!r || !r.compile || !cam) return false;
+  const y = sc.getObjectByName('yosef'), had = PL.puppetOn && PL.puppetOn(), p = PL.position();
+  if (!had) PL.puppet({ x: p.x, y: p.y, z: p.z, heading: p.heading || 0, visible: false });
+  try {
+    if (y) r.compile(y, cam, sc);
+    if (D) {
+      const L = cam.layers.mask, v = D.root.visible; cam.layers.set(DIVE_LAYER); if (!D.root.parent && R.add) R.add(D.root); D.root.visible = true;
+      try { r.compile(D.root, cam, sc); if (y) r.compile(y, cam, sc); if (SEA.warmSea) r.compile(SEA.warmSea, cam, sc); if (r.initTexture) D.root.traverse((o) => { if (o.material && o.material.map) r.initTexture(o.material.map); }); } finally { cam.layers.mask = L; D.root.visible = v; }
+    }
+  } catch (e) { console.warn('ch4: חימום נכשל', e && e.message); } finally { if (!had) PL.puppet(null); }
+  return true;
+}
 export const WORLD = {
-  init(ctx) { SEA.api = (id) => ctx.api(id); SEA.defer = typeof ctx.defer === 'function' ? (f, o) => ctx.defer(f, o) : null; },
+  init(ctx) { SEA.api = (id) => ctx.api(id); SEA.defer = typeof ctx.defer === 'function' ? (f, o) => ctx.defer(f, o) : null; buildWarm(); },
   tick(dt) { seaTick(null, dt); },
-  dispose() { if (!SEA.api) return; dropMesh('mast'); dropRocks(); if (SEA.root) { const R = SEA.api('render'); if (R && R.remove) R.remove(SEA.root); SEA.root.removeFromParent(); SEA.root = null; } },
+  dispose() { if (!SEA.api) return; dropMesh('mast'); dropRocks(); if (SEA.warm) { SEA.warm.removeFromParent(); SEA.warm = SEA.warmSea = null; } if (SEA.root) { const R = SEA.api('render'); if (R && R.remove) R.remove(SEA.root); SEA.root.removeFromParent(); SEA.root = null; } },
 };
 
 // ================= מצופים מתנדנדים (InstancedMesh אחד) =================
@@ -343,7 +375,7 @@ export function createStream(E, pts, w = 15) {
   const p = [], uv = [], ix = []; let s = 0;
   pts.forEach((a, i) => { const b = pts[Math.min(pts.length - 1, i + 1)], z = pts[Math.max(0, i - 1)], dx = b[0] - z[0], dz = b[1] - z[1], L = Math.hypot(dx, dz) || 1; if (i) s += Math.hypot(a[0] - pts[i - 1][0], a[1] - pts[i - 1][1]); for (const e of [-1, 1]) { p.push(a[0] - (dz / L) * e * w / 2, 0.34, a[1] + (dx / L) * e * w / 2); uv.push(e < 0 ? 0 : 1, -s / 34); } if (i) { const k = i * 2; ix.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); m.name = 'ch4-current'; m.renderOrder = 2;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); m.name = 'ch4-current'; m.renderOrder = 2;
   const R = E.api('render'); if (R && R.add) R.add(m);
   return {
     // האם הנקודה בתוך הזרם, והכיוון שלו
@@ -574,7 +606,7 @@ export function createDive(E) {
       const ray = (x, z, y1, w0, w1, a, k) => { const dx = Math.cos(a), dz = Math.sin(a), ox = 3.2, oz = -2.2, cc = mul(w, k); G.quad([x + ox - dx * w0, 0, z + oz - dz * w0], [x + ox + dx * w0, 0, z + oz + dz * w0], [x + dx * w1, y1, z + dz * w1], [x - dx * w1, y1, z - dz * w1], cc, [[0, 1], [1, 1], [1, 0], [0, 0]]); };
       for (const a of [0.2, 1.7]) ray(h.x, h.z, h.y - 3.4, 1.0, 1.35, a, 1.0);
       ray(9, -13, -16.5, 0.8, 1.8, 0.5, 0.55); ray(-9, -6, -16.5, 0.7, 1.7, 2.2, 0.5); ray(-6, 9, -16.5, 0.9, 2.0, 1.1, 0.45); ray(13, 3, -16.5, 0.7, 1.6, 0.9, 0.5); ray(4, -20, -16.5, 0.6, 1.5, 2.6, 0.5);
-      D.rays = mesh(G.build(true), own(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })), 'light-shafts', 6);
+      D.rays = mesh(G.build(true), own(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, forceSinglePass: true })), 'light-shafts', 6);
       D.hatchL = new THREE.Vector3(0, deckY(zu(-1.1)), -1.1);
     },
     () => {
@@ -754,7 +786,7 @@ export function createNamePlate() {
   const p = [], u = [], n = [], z0 = -0.3, z1 = 2.2, y0 = 0.1, y1 = 0.7;
   for (const s of [-1, 1]) { const x0 = s * 1.222, x1 = s * 1.256, L = s > 0 ? [z1, z0] : [z0, z1]; /* הטקסט נקרא ישר משני הצדדים */ const A = [x0, y0, L[0]], B = [x0, y0, L[1]], C1 = [x1, y1, L[1]], D1 = [x1, y1, L[0]]; for (const [v, uv] of [[A, [0, 0]], [B, [1, 0]], [C1, [1, 1]], [A, [0, 0]], [C1, [1, 1]], [D1, [0, 1]]]) { p.push(...v); u.push(...uv); n.push(s, 0, 0); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'ch4-name';
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'ch4-name';
   return { mesh: m, ensure(E, vid) { const V = E.api('vehicles'), o = vid && V.object3d ? V.object3d(vid) : null; if (!o) { m.removeFromParent(); return; } if (m.parent !== o) o.add(m); }, dispose() { m.removeFromParent(); g.dispose(); t.dispose(); m.material.dispose(); } };
 }
 export const namePlate = (E, M) => { const v = M.vehicles && M.vehicles.boat_motor; if (v) scoped(E, M, 'name', () => createNamePlate()).ensure(E, v); };
@@ -773,7 +805,7 @@ export function halfMapMat() {
   q.lineWidth = 6; q.beginPath(); q.moveTo(248, 322); q.quadraticCurveTo(300, 362, 352, 322); q.closePath(); q.stroke(); q.beginPath(); q.moveTo(300, 322); q.lineTo(318, 262); q.moveTo(288, 286); q.lineTo(330, 282); q.stroke(); // הספינה
   q.strokeStyle = '#a3271c'; q.lineWidth = 7; q.setLineDash([20, 14]); q.beginPath(); q.moveTo(360, 300); q.bezierCurveTo(420, 210, 560, 200, W, 170); q.stroke(); q.setLineDash([]); // הנתיב שנקטע
   q.save(); q.translate(110, 270); q.strokeStyle = q.fillStyle = ink; q.lineWidth = 3; q.beginPath(); q.arc(0, 0, 46, 0, 7); q.stroke(); for (let i = 0; i < 4; i++) { q.rotate(Math.PI / 2); q.beginPath(); q.moveTo(0, -62); q.lineTo(10, 0); q.lineTo(-10, 0); q.closePath(); q.fill(); } q.restore(); // שושנת הרוחות
-  q.font = `800 40px ${F}`; q.fillStyle = '#7a1c12'; q.fillText('המחצית השנייה — אצל האור', 300, 474);
+  q.font = `800 36px ${F}`; q.fillStyle = '#7a1c12'; q.fillText('המחצית השנייה — אצל האור', 278, 474);
   q.strokeStyle = 'rgba(110,70,30,.35)'; q.lineWidth = 4; for (const x of [250, 500]) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x + 6, H); q.stroke(); }
   q.restore(); edge(); q.strokeStyle = 'rgba(120,75,30,.8)'; q.lineWidth = 9; q.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
