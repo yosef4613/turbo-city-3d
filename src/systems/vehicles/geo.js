@@ -95,6 +95,97 @@ export class GeoBuilder {
   rbox(cx, cy, cz, sx, sy, sz, r, a, seg = 2, ry = 0) {
     this.addGeom(roundedBox(sx, sy, sz, r, seg), new THREE.Matrix4().makeRotationY(ry).setPosition(cx, cy, cz), a);
   }
+  // קופסה עם פינות משופעות רכות — 44 משולשים: פאות שטוחות באמת (נורמל אחיד), והקימור רק בפס השפה ברוחב r (לא "כרית" כמו
+  // rbox על קופסה גדולה). o: { ry, rx, rz, bot — חומר לקודקודים התחתונים (הצללה אפויה כלפי מטה), top — [sx, sz] הצרה של החלק העליון }
+  cbox(cx, cy, cz, sx, sy, sz, r, a, o = {}) {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    r = Math.min(r, hx * 0.98, hy * 0.98, hz * 0.98);
+    let m = null;
+    if (o.ry || o.rx || o.rz) m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'));
+    const tx = o.top ? o.top[0] : 1, tz = o.top ? o.top[1] : 1, bot = o.bot || a;
+    // הקודקוד של פינה (sgn) על הפאה שהציר שלה ax
+    const P = (g, ax) => {
+      const p = [g[0] * (ax === 0 ? hx : hx - r), g[1] * (ax === 1 ? hy : hy - r), g[2] * (ax === 2 ? hz : hz - r)];
+      if (o.top) { const k = (p[1] + hy) / sy; p[0] *= 1 + (tx - 1) * k; p[2] *= 1 + (tz - 1) * k; }
+      return p;
+    };
+    const put = (g, ax) => {
+      const p = P(g, ax);
+      _v.set(p[0], p[1], p[2]); _n.set(ax === 0 ? g[0] : 0, ax === 1 ? g[1] : 0, ax === 2 ? g[2] : 0);
+      if (o.top && ax !== 1) { _n.y = ax === 0 ? (hx * (1 - tx)) / sy : (hz * (1 - tz)) / sy; _n.normalize(); }
+      if (m) { _v.applyMatrix4(m); _n.applyMatrix4(m); }
+      this.vert(_v.x + cx, _v.y + cy, _v.z + cz, _n.x, _n.y, _n.z, g[1] < 0 ? bot : a);
+    };
+    const tri = (q, flip) => { put(...q[0]); if (flip) { put(...q[2]); put(...q[1]); } else { put(...q[1]); put(...q[2]); } };
+    for (let ax = 0; ax < 3; ax++) {
+      const b = (ax + 1) % 3, c = (ax + 2) % 3;
+      for (const s of [-1, 1]) {
+        const g = (u, v) => { const k = [0, 0, 0]; k[ax] = s; k[b] = u; k[c] = v; return k; };
+        const q = [[g(-1, -1), ax], [g(1, -1), ax], [g(1, 1), ax], [g(-1, 1), ax]];
+        tri([q[0], q[1], q[2]], s < 0); tri([q[0], q[2], q[3]], s < 0);
+      }
+      // ארבע השפות שמקבילות לציר ax (בין הפאות b ו-c)
+      for (const sb of [-1, 1]) for (const sc of [-1, 1]) {
+        const g = (w) => { const k = [0, 0, 0]; k[ax] = w; k[b] = sb; k[c] = sc; return k; };
+        const q = [[g(-1), b], [g(1), b], [g(1), c], [g(-1), c]], f = sb * sc > 0;
+        tri([q[0], q[1], q[2]], f); tri([q[0], q[2], q[3]], f);
+      }
+    }
+    for (const sx2 of [-1, 1]) for (const sy2 of [-1, 1]) for (const sz2 of [-1, 1]) {
+      const g = [sx2, sy2, sz2];
+      tri([[g, 0], [g, 1], [g, 2]], sx2 * sy2 * sz2 < 0);
+    }
+  }
+  // גוף מעוגל לאורך מסלול (צינור פליטה, גפיים, מיכל דלק, מושב): pts — נקודות; rad — לכל נקודה רדיוס, או [rx, ry, e] (e —
+  // סופר־אליפסה: 2 עגול, 3–4 "מרובע"); a — חומר או מערך לפי נקודה; o: { seg, cap0, cap1 — קצה מעוגל (true) או שטוח ('flat'),
+  // ref — כיוון הציר rx (ברירת מחדל x) }. הנורמלים רציפים לאורך ולרוחב.
+  sweep(pts, rad, a, o = {}) {
+    const seg = o.seg || 8, ref = o.ref || [1, 0, 0];
+    let P = pts.map((p) => p.slice()), R = rad.map ? rad.map((q) => (Array.isArray(q) ? [q[0], q[1], q[2] || 2] : [q, q, 2])) : pts.map(() => [rad, rad, 2]);
+    let A = Array.isArray(a) ? a.slice() : pts.map(() => a);
+    const dir = (p, q) => { const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / l, d[1] / l, d[2] / l]; };
+    const flat0 = o.cap0 === 'flat', flat1 = o.cap1 === 'flat';
+    const cap = (i, j) => { // קצה מעוגל: שתי טבעות
+      const d = dir(P[j], P[i]), r = R[i], h = Math.min(r[0], r[1]) * (o.capK || 1);
+      return [[0.7, 0.71], [1, 0.02]].map(([s, k]) => ({ p: [0, 1, 2].map((q) => P[i][q] + d[q] * h * s), r: [r[0] * k, r[1] * k, r[2]] }));
+    };
+    if (o.cap1 && !flat1) { const n = P.length - 1, c = cap(n, n - 1); for (const q of c) { P.push(q.p); R.push(q.r); A.push(A[n]); } }
+    if (o.cap0 && !flat0) { const c = cap(0, 1); P = [c[1].p, c[0].p, ...P]; R = [c[1].r, c[0].r, ...R]; A = [A[0], A[0], ...A]; }
+    const n = P.length, rings = [];
+    let sPrev = 0; const S = P.map((p, i) => { if (i) sPrev += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1], p[2] - P[i - 1][2]); return sPrev; });
+    const sn = [];
+    for (let i = 0; i < n - 1; i++) { const ds = S[i + 1] - S[i], dr = (R[i + 1][0] + R[i + 1][1] - R[i][0] - R[i][1]) / 2, l = Math.hypot(ds, dr) || 1; sn.push([ds / l, -dr / l]); }
+    for (let i = 0; i < n; i++) {
+      const T = dir(P[Math.max(0, i - 1)], P[Math.min(n - 1, i + 1)]);
+      const k = ref[0] * T[0] + ref[1] * T[1] + ref[2] * T[2];
+      let u = [ref[0] - T[0] * k, ref[1] - T[1] * k, ref[2] - T[2] * k];
+      const l = Math.hypot(u[0], u[1], u[2]) || 1; u = [u[0] / l, u[1] / l, u[2] / l];
+      const v = [T[1] * u[2] - T[2] * u[1], T[2] * u[0] - T[0] * u[2], T[0] * u[1] - T[1] * u[0]];
+      const a0 = sn[Math.max(0, i - 1)], a1 = sn[Math.min(n - 2, i)], kr = a0[0] + a1[0], ks = a0[1] + a1[1];
+      const [rx, ry, e] = R[i], row = [];
+      for (let j = 0; j <= seg; j++) {
+        const t = (j / seg) * Math.PI * 2 + (o.rot || 0), c = Math.cos(t), s = Math.sin(t);
+        const pc = Math.sign(c) * Math.abs(c) ** (2 / e), ps = Math.sign(s) * Math.abs(s) ** (2 / e);
+        const nx = (Math.sign(c) * Math.abs(c) ** (2 - 2 / e)) / Math.max(rx, 1e-4), ny = (Math.sign(s) * Math.abs(s) ** (2 - 2 / e)) / Math.max(ry, 1e-4), nl = Math.hypot(nx, ny) || 1;
+        const q = [0, 1, 2].map((w) => P[i][w] + u[w] * pc * rx + v[w] * ps * ry);
+        const m = [0, 1, 2].map((w) => ((u[w] * nx + v[w] * ny) / nl) * kr + T[w] * ks), ml = Math.hypot(m[0], m[1], m[2]) || 1;
+        row.push([q[0], q[1], q[2], m[0] / ml, m[1] / ml, m[2] / ml]);
+      }
+      rings.push(row);
+    }
+    const put = (q, i) => this.vert(q[0], q[1], q[2], q[3], q[4], q[5], A[i]);
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) {
+      const p = rings[i][j], q = rings[i][j + 1], r = rings[i + 1][j + 1], t = rings[i + 1][j];
+      put(p, i); put(q, i); put(r, i + 1); put(p, i); put(r, i + 1); put(t, i + 1);
+    }
+    for (const [f, i, s] of [[flat0, 0, -1], [flat1, n - 1, 1]]) if (f) {
+      const T = dir(P[Math.max(0, i - 1)], P[Math.min(n - 1, i + 1)]).map((q) => q * s), row = rings[i];
+      for (let j = 0; j < seg; j++) {
+        const q = s > 0 ? [P[i], row[j], row[j + 1]] : [P[i], row[j + 1], row[j]];
+        for (const w of q) this.vert(w[0], w[1], w[2], T[0], T[1], T[2], A[i]);
+      }
+    }
+  }
   // גליל לאורך ציר: axis 'x'|'y'|'z'
   cyl(cx, cy, cz, r0, r1, len, axis, a, seg = 12, open = false) {
     const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, open);
