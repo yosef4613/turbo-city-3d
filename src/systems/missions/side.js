@@ -58,9 +58,13 @@ export function createSide(E, side, acts) {
   // משימות צד על המשלוחים והמונית (jobs/gigs.js, data/jobs/gigs.json) — נפתחות לפי הדרגה
   let gigs = null;
 
+  // הקריירות החדשות (jobs/careers — נטענות ב-missions/index.js): {list, make(J, career, used)}
+  const CR = acts.careers || { list: [], make: () => null };
+  const careerOf = (id) => CR.list.find((c) => c.id === id) || null;
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
     const j = jobs[id];
+    { const c = careerOf(id); if (c) return unlocked('jobs:' + id, c.after); }
     if (id === 'races') return unlocked('jobs:races', JOB_AFTER.races);
     if (!j) return false;
     return unlocked(j.unlock || 'jobs:' + id, j.unlockAfter || JOB_AFTER[id]);
@@ -102,6 +106,8 @@ export function createSide(E, side, acts) {
 
   // ---------- עבודה → הגדרת משימה ----------
   function makeJob(job, from) {
+    const c = careerOf(job);
+    if (c) return CR.make({ E, here: from || E.pos(), dist, randomRoad, choosePoi, poiName, heb }, c, S.used[job] || (S.used[job] = []));
     const j = jobs[job];
     if (!j) return null;
     if (job === 'delivery' && dlv) {
@@ -268,6 +274,8 @@ export function createSide(E, side, acts) {
     allPhotoDefs: () => photos.map(photoDef),
     jobs() {
       const out = JOB_ORDER.map((id) => ({ id, name: jobs[id] ? jobs[id].name : id, available: jobUnlocked(id) }));
+      // open — הסיפור כבר פתח את הקריירה; available — גם הרישיון קיים (lic — מה חסר)
+      for (const c of CR.list) { const open = jobUnlocked(c.id), ok = !c.lic || CR.owned(c.lic); out.push({ id: c.id, name: c.name, available: open && ok, open, lic: open && !ok ? c.lic : null, career: true, after: c.after }); }
       out.push({ id: 'photo', name: jobs.photo ? jobs.photo.name : 'צילומים', available: jobUnlocked('photo') && photos.some((p) => !S.photos.includes(p.id)) });
       out.push({ id: 'races', name: 'מירוצים', available: jobUnlocked('races') && races.some((r) => !r.unlockAfter || E.isDone(r.unlockAfter)) });
       return out;
@@ -281,6 +289,7 @@ export function createSide(E, side, acts) {
         return k >= 0 ? raceDef(races[k], k) : null;
       }
       if (!jobUnlocked(id)) return null;
+      { const c = careerOf(id); if (c && c.lic && !CR.owned(c.lic)) return null; }
       inst.delete(id);
       return instFor(id);
     },

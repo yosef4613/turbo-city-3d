@@ -12,6 +12,8 @@ import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמב
 import { createBuyHint } from './buy_hint.js';
 import { loadStages } from './actions/stage.js';
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
+import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
+import { createDesk } from './jobs/desk.js'; // לוח העבודות: מקומות, משימה מיוחדת, תוספת רישיון
 import { worldInit, worldTick, worldDispose } from './actions/index.js'; // תפאורה קבועה של הפרקים (WORLD)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
@@ -29,6 +31,7 @@ export default function create() {
   let pendingLoad = null;
   let markMax = 0; // הפריים הכבד ביותר של הסימונים (מ"ש) — לבדיקות ביצועים
   let visRamps = 0; // כמה רמפות מסומנות בפריים האחרון (לבדיקות)
+  let lic = null, desk = null; // רישיונות ולוח העבודות (r5-careers)
   let hint = null; // "רמזים בכל מקום" — רמז לקנייה אחרי איסוף/משימה (buy_hint.js)
 
   const onKey = (e) => {
@@ -63,9 +66,16 @@ export default function create() {
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
         voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
+      lic = createLicenses(ctx);
+      { const CM = await import('./jobs/careers/index.js'), list = await CM.loadCareers(ctx); acts.careers = { list, make: CM.careerJob, owned: lic.owned }; }
       if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
+      lic.center = (await import('./licenses/center.js')).createCenter(ctx, () => eng, lic); // מרכז הרישוי (r5c-d)
+      desk = createDesk(ctx, () => eng, lic, acts.careers.list);
+      eng.api.license = lic; // missions.license.owned('LIC-05') · list() · grant(id)
+      eng.api.desk = desk; // missions.desk.special(job) · arm(job) · reason(job)
+      eng.api.careers = () => acts.careers.list;
       sys.api = eng.api;
       for (const k of Object.keys(api)) delete api[k];
       Object.assign(api, eng.api);
@@ -87,7 +97,7 @@ export default function create() {
       // ומאגר היעד האמיתיים. חימום משלנו — רק כשהמערכת עולה אחרי החימום של הליבה (החלפה/גיבוי), ומול הסצנה עצמה
       // (בלי היעד — עם 0 אורות ובלי ערפל: 6 תוכניות כפולות שאף פעם לא מצוירות)
       if (ctx.engine && ctx.engine.ready) { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera(), r.scene && r.scene()); } catch { /* בלי חימום */ } }
-      if (pendingLoad) { eng.load(pendingLoad); pendingLoad = null; }
+      if (pendingLoad) { eng.load(pendingLoad); lic.load(pendingLoad.lic); desk.load(pendingLoad.desk); pendingLoad = null; }
       worldInit(ctx);
     },
     update(dt) {
@@ -96,6 +106,8 @@ export default function create() {
       gKey = false;
       eng.update(dt, g);
       if (hint) hint.update(dt);
+      if (desk) desk.update(dt);
+      if (lic && lic.center) lic.center.update(dt);
       worldTick(dt);
     },
     frame(alpha, real) {
@@ -109,15 +121,16 @@ export default function create() {
       if (ms > markMax) markMax = ms;
       frameJobs(real);
     },
-    save: () => (eng ? eng.save() : pendingLoad || {}),
+    save: () => (eng ? { ...eng.save(), lic: lic.save(), desk: desk.save() } : pendingLoad || {}),
     load(s) {
       if (!s) return;
-      if (eng) eng.load(s);
+      if (eng) { eng.load(s); lic.load(s.lic); desk.load(s.desk); }
       else pendingLoad = s;
     },
     snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
       worldDispose();
+      if (lic && lic.center) lic.center.dispose();
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
       if (marks) {
         if (addedTo) addedTo.remove(marks.root);

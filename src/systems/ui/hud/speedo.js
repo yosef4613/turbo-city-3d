@@ -17,7 +17,23 @@ export function createSpeedo(U) {
   const unitEl = h('div', { class: 'unit', text: 'קמ"ש' });
   const gearEl = h('div', { class: 'gear n', text: 'N' });
   const nlab = h('div', { class: 'nlab' }, iconEl('bolt', 12, tok['tc-blue']), h('span', { text: 'ניטרו' }));
-  const el = h('div', { class: 'speedo hide-cine' }, sp.c, h('div', { class: 'read' }, speedEl, unitEl), gearEl, nlab);
+  // מד הדלק (r5-careers): עמודה קטנה לצד החוגה — ‏8 תאים ואייקון; מוסתר ברכב בלי מיכל. הנתון — economy.fuel()
+  const fcells = Array.from({ length: 8 }, () => h('i'));
+  const fuelEl = h('div', { class: 'fuelg off' }, h('div', { class: 'cells' }, ...fcells), iconEl('fuel', 15, tok['tc-ink']), h('small', { text: '' }));
+  const fuelTx = fuelEl.lastChild;
+  let fuelKey = '';
+  function fuel(f) {
+    const n = f ? (f.pct > 0 ? Math.max(1, Math.round((f.pct / 100) * 8)) : 0) : -1;
+    const key = f ? n + ':' + (f.pct < 1 ? 0 : Math.round(f.pct / 2)) + (f.low ? 'l' : '') + (f.filling ? 'f' : '') + f.kind : '';
+    if (key === fuelKey) return;
+    fuelKey = key;
+    fuelEl.className = 'fuelg' + (!f ? ' off' : f.filling ? ' fill' : f.low ? ' low' : '');
+    if (!f) return;
+    fcells.forEach((c, i) => c.classList.toggle('on', 8 - i <= n));
+    fuelTx.textContent = Math.round(f.pct) + '%';
+    fuelEl.title = f.kind === 'electric' ? 'סוללה' : 'דלק';
+  }
+  const el = h('div', { class: 'speedo hide-cine' }, fuelEl, sp.c, h('div', { class: 'read' }, speedEl, unitEl), gearEl, nlab);
 
   let stat = null, statKey = '', last = '', grad = null;
   const turq = tok['ui-turq'] || tok['tc-blue'];
@@ -172,5 +188,5 @@ export function createSpeedo(U) {
     if (nc !== nitroCls) { nitroCls = nc; nlab.className = 'nlab ' + nc; }
   }
 
-  return { el, draw, dom, speedEl, invalidate() { stat = null; last = ''; } };
+  return { el, draw, dom, fuel, speedEl, invalidate() { stat = null; last = ''; } };
 }

@@ -1169,6 +1169,105 @@
      "label": "בלי טעויות ובלי מכות"
     },
     "storm": 0.25
+   },
+   "courier": {
+    "name": "שליחויות",
+    "rate": 110,
+    "unlock": "jobs:courier",
+    "time": {
+     "base": 60,
+     "perMeter": 0.12
+    },
+    "bonus": {
+     "kind": "time",
+     "max": 0.4,
+     "label": "בונוס זמן"
+    }
+   },
+   "tours": {
+    "name": "סיורים ורב-תחנות",
+    "rate": 115,
+    "unlock": "jobs:tours",
+    "time": {
+     "base": 90,
+     "perMeter": 0.12
+    },
+    "bonus": {
+     "kind": "smooth",
+     "max": 0.4,
+     "label": "טיפ על נסיעה נעימה"
+    }
+   },
+   "cityworks": {
+    "name": "שירותי העירייה",
+    "rate": 120,
+    "unlock": "jobs:cityworks",
+    "time": {
+     "base": 120,
+     "perMeter": 0.12
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "עבודה נקייה"
+    },
+    "storm": 0.25
+   },
+   "warehouse": {
+    "name": "מחסן ומלגזה",
+    "rate": 210,
+    "unlock": "jobs:warehouse",
+    "time": {
+     "base": 120,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "משמרת בלי טעות"
+    }
+   },
+   "logistics": {
+    "name": "לוגיסטיקה",
+    "rate": 230,
+    "unlock": "jobs:logistics",
+    "time": {
+     "base": 90,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "מטען שלם"
+    }
+   },
+   "bus": {
+    "name": "נהג אוטובוס",
+    "rate": 235,
+    "unlock": "jobs:bus",
+    "time": {
+     "base": 60,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "smooth",
+     "max": 0.3,
+     "label": "נוסעים מרוצים"
+    }
+   },
+   "tower": {
+    "name": "מגדל הפיקוח",
+    "rate": 280,
+    "unlock": "jobs:tower",
+    "time": {
+     "base": 120,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "בלי תקלה"
+    }
    }
   },
   "alias": {

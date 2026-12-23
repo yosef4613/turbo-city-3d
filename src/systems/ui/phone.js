@@ -14,6 +14,7 @@ export const APPS = [
   { id: 'contacts', name: 'אנשי קשר', icon: 'card', c: '#19a7c7' },
   { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
   { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },
+  { id: 'mycar', name: 'הרכב שלי', icon: 'fuel', c: '#d9772e' }, // r5-careers: דלק, מצב, שירות גרירה (apps/mycar.js)
   { id: 'garage', name: 'מוסך', icon: 'garage', c: '#e0a43a' },
   // מוסך טורבו גדל (apps/growth.js): השלבים, ההשקעה, ומדד טורבו מול מגה — אחרי שהמוסך נפתח (m02)
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
@@ -22,6 +23,7 @@ export const APPS = [
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'boats', name: 'המעגן שלי', icon: 'anchor', c: '#1e8fa6' }, // r5-boats: חנות הסירות והסירות שלך (apps/boats.js)
+  { id: 'licenses', name: 'רישיונות', icon: 'wheel', c: '#2a74c4' }, // r5c-d: apps/licenses.js
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)

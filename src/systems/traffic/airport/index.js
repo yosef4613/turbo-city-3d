@@ -105,7 +105,7 @@ export function withAirport(transit, { ctx, world, root, pre = null }) {
       const e = o.matrixWorld.elements;
       planes.push({ id: 'circuit', x: e[12], y: e[13], z: e[14], vx: 0, vy: 0, vz: 0, phase: 'circuit' });
     }
-    return { ...c, planes, ground: groundJob };
+    return { ...c, planes, ground: groundJob, atc: ops.atc }; // atc — המשמרת במגדל הפיקוח (r5-careers)
   };
   out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats(), groundDraw: ground ? ground.stats() : null }; };
   out.dispose = function () { try { ops.dispose(); fleet.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };

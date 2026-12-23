@@ -508,6 +508,7 @@ export default function createPlayer() {
     const dmg = Number(car.damage) || 0;
     const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined });
     // רכב הרוס — נטען פגוע קשה אבל נוסע (אחרת הטעינה מתחילה ברכב שלא זז)
+    if (id && (car.rim || car.roof) && V().setStyle) V().setStyle(id, { rim: car.rim, roof: car.roof }); // חישוקים וגג מהמוסך (r5-careers)
     if (id && dmg > 0 && V().setDamage) V().setDamage(id, Math.min(0.85, dmg));
     if (id) lastVid = id;
     return id;

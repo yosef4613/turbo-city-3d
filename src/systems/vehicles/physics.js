@@ -206,6 +206,7 @@ function controlsFor(v, dt) {
   const s = v.ph, c = v.controls;
   let thr = clamp(c.throttle || 0, 0, 1), brk = clamp(c.brake || 0, 0, 1);
   if (v.destroyed || v.waterKill) { thr = 0; }
+  if (v.limp > 0) thr *= clamp((v.limp - Math.abs(v.speed)) * 0.6, 0, 0.6); // מיכל ריק: זוחלים (vehicles.setLimp)
   // רוורס: השחקן במקלדת (driver 'player' + controls.keys) — מחזיק בלם (S) עד כמעט עצירה, ואז רוורס מיד (בלי "השהיה"
   // מבלבלת), וברוורס הדוושות מתחלפות; עם בלם יד (רווח) — אף פעם לא רוורס.
   // כל נהג אחר — גם תסריט שנוהג ברכב של השחקן (בדיקת המשטרה, משימות) — controls.reverse, ובלם הוא תמיד בלם.

@@ -67,7 +67,7 @@
 .tcui .phone .gr-nocar .ico { flex: none; }
 
 /* הלשוניות */
-.tcui .phone .gr-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--ui-glass-3); border: 1px solid var(--ui-edge); position: sticky; top: 0; z-index: 2; }
+.tcui .phone .gr-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--ui-glass-3); border: 1px solid var(--ui-edge); position: sticky; top: 0; z-index: 2; }
 .tcui .phone .gr-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--tc-mut); font: 600 var(--tc-fs-xs) var(--tc-font); cursor: pointer; outline: none; transition: background 180ms var(--tc-ease), color 180ms var(--tc-ease); }
 .tcui .phone .gr-tab:hover { background: var(--ui-hi); }
 .tcui .phone .gr-tab.on { background: linear-gradient(180deg, color-mix(in srgb, var(--tc-gold) 22%, transparent), color-mix(in srgb, var(--tc-gold) 6%, transparent)); color: var(--tc-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-gold) 40%, transparent); }
@@ -202,10 +202,16 @@
 .tcui .phone-wrap[data-mode='garage'] .homebar { display: none; }
 .tcui .phone-wrap[data-mode='garage'] .pbody { padding: 22px 24px 18px; }
 .tcui .phone-wrap[data-mode='garage'] .gr-tabs { background: var(--tc-glass-strong); }
-.tcui .phone-wrap[data-mode='garage'] .gr-tab { flex-direction: row; justify-content: center; gap: 7px; padding: 10px 4px; font-size: var(--tc-fs-sm); }
+.tcui .phone-wrap[data-mode='garage'] .gr-tab { flex-direction: row; justify-content: center; gap: 4px; padding: 10px 2px; font-size: var(--tc-fs-sm); }
 .tcui .phone-wrap[data-mode='garage'] .gr-upg .nm small { font-size: var(--tc-fs-xs); }
 /* במסך המוסך — הכסף והכוכבים של ה-HUD זזים שמאלה, מחוץ לפאנל */
 .tcui .hud-tr { transition: right 240ms var(--tc-ease); }
 .tcui:has(.phone-wrap.on[data-mode='garage']) .hud-tr { right: 500px; }
 .tcui .phone .gr-upg .dots i { background: var(--ui-edge-hi); }
 .tcui .phone .gr-upg .dots i.on { background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); }
+
+/* r5-careers: לשונית חישוקים וגג */
+.tcui .phone .gr-swatches.rims.wide { grid-template-columns: repeat(4, 1fr); }
+.tcui .phone .gr-swatches.rims.wide .gr-rim { width: 58px; height: 58px; }
+.tcui .phone .gr-rim { width: 46px; height: 46px; display: block; }
+.tcui .phone .gr-swb.cur .gr-rim { filter: drop-shadow(0 0 5px var(--tc-gold)); }
