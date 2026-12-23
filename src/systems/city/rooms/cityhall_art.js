@@ -186,7 +186,7 @@ export function flag(g, w, h) {
 export function seal(g, cx, cy, r, c = 'rgba(150,30,30,0.88)', label = DEED.seal) {
   g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = r * 0.07; g.lineCap = 'round';
   for (const k of [1, 0.84]) { g.beginPath(); g.arc(cx, cy, r * k, 0, TAU); g.stroke(); }
-  rule(g, cx, cy - r * 0.35, cx, cy + r * 0.42, r * 0.08, c); g.beginPath(); g.arc(cx, cy + r * 0.12, r * 0.33, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); rule(g, cx - r * 0.2, cy - r * 0.15, cx + r * 0.2, cy - r * 0.15, r * 0.08, c);
+  rule(g, cx, cy - r * 0.35, cx, cy + r * 0.42, r * 0.08, c); g.beginPath(); g.arc(cx, cy + r * 0.12, r * 0.33, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); // בלי מוט רוחבי
   g.beginPath(); g.moveTo(cx, cy - r * 0.42); g.quadraticCurveTo(cx - r * 0.35, cy - r * 0.72, cx - r * 0.66, cy - r * 0.42); g.quadraticCurveTo(cx - r * 0.36, cy - r * 0.48, cx, cy - r * 0.28); g.quadraticCurveTo(cx + r * 0.36, cy - r * 0.48, cx + r * 0.66, cy - r * 0.42); g.quadraticCurveTo(cx + r * 0.35, cy - r * 0.72, cx, cy - r * 0.42); g.fill();
   disc(g, cx, cy - r * 0.49, r * 0.08, c);
   rule(g, cx + r * 0.4, cy - r * 0.6, cx + r * 0.47, cy - r * 0.48, r * 0.035, '#f3ead2'); rule(g, cx + r * 0.47, cy - r * 0.48, cx + r * 0.43, cy - r * 0.4, r * 0.035, '#f3ead2');
