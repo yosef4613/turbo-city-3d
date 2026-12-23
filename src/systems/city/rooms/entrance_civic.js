@@ -105,7 +105,7 @@ function buildOne(place, world, env, mat) {
   // --- חלונות צד מזכוכית, עם מסגרת ---
   for (const s of S.side ? [-1, 1] : []) {
     const w = S.side, a = s * (hw + J + w / 2 + 0.02);
-    box(a, 0.02, 0.1, 0.35, w, H - 0.35, C.glass, [K.STORE, 6300 + Math.round(F.ox) % 97, H, 0], { noTop: true });
+    box(a, 0.02, 0.1, 0.35, w, H - 0.35, C.glass, [K.CURTAIN, 5, H, 20], { noTop: true });
     for (const e of [-1, 0, 1]) box(a + (e * w) / 2, 0.02, 0.16, 0, 0.07, H, C.trim);
     box(a, 0.02, 0.18, 0, w, 0.35, C.jamb, S.stone ? ST : PL); box(a, 0.02, 0.18, H, w + 0.07, 0.12, C.trim);
   }
