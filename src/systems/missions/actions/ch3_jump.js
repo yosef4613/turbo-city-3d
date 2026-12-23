@@ -63,7 +63,7 @@ function calibrate(E, s, st) {
 // ---------- הקפיצה ----------
 // J.stage: '' → 'wheel' (המטרים האחרונים) → 'air' → 'land' (1.25 שנ') → ''
 function startCine(E, J, vid) {
-  J.stage = 'wheel'; J.vid = vid; J.t = 0; J.view = true; cine(true); // מצב סצנה: פסים, בלי מד, מפה וכרטיס J.fix = null; J.lt = 0;
+  J.stage = 'wheel'; J.vid = vid; J.t = 0; J.view = true; J.far = 0; cine(true); // מצב סצנה: פסים, בלי מד, מפה וכרטיס J.fix = null; J.lt = 0;
   J.dust = createDust(34);
   J.marks = E.api('render').scene().getObjectByName('missions-markers'); if (J.marks) J.marks.visible = false; // בלי עמוד האור בתמונה
   J.set = stage(E, 'jump'); J.set.root.add(J.dust.mesh);
@@ -113,10 +113,17 @@ function frameCine(E, J, real) {
   cam.updateMatrixWorld();
 }
 
+// הדרך חסומה, ומכוניות נעצרות בתור לפני הסלעים — על מסלול התנופה. מפנים אותו: הכול ברגע של מעבר (cut), ואחר כך רק רחוק מהשחקן
+function clearRun(E, all) {
+  const TR = E.api('traffic'), p = E.pos();
+  if (!TR || !TR.clearArea) return;
+  for (let u = -105; u <= 45; u += 30) { const x = S.x + A.x * u, z = S.z + A.z * u + (u < -50 ? (-u - 50) * 0.22 : 0); if (all || Math.hypot(p.x - x, p.z - z) > 45) TR.clearArea(x, z, 18); }
+}
+
 const jumpHook = {
   enter(M, s, st, E) {
     const J = st.J = { stage: '', view: false, ease: 0, min0: s.minSpeed }, p = E.pos();
-    J.f = keyDown(E, 'action'); calibrate(E, s, st);
+    J.f = keyDown(E, 'action'); calibrate(E, s, st); clearRun(E, true);
     if (D(p, S) > 160) return;
     // מבט פתיחה: הרמפה, הסלעים שאחריה, והכביש בצד השני
     const g = gy(E, L.x, L.z), at = (u, w, h) => ({ x: L.x + A.x * u + N.x * w, y: h, z: L.z + A.z * u + N.z * w });
@@ -132,6 +139,10 @@ const jumpHook = {
     const J = st.J; if (!J) return;
     const p = E.pos(), f = keyDown(E, 'action'), fHit = f && !J.f, need = calibrate(E, s, st); J.f = f;
     st.obj = J.intro || J.stage ? 'קפוץ מהרמפה מעל הסלעים' : st.run && D(p, st.run) >= 25 ? 'קפוץ מהרמפה · G — לנקודת התנופה' : 'גז מלא וניטרו, ישר לאמצע הרמפה';
+    // G לנקודת התנופה (קפיצה במקום) — המסלול פנוי; ואחר כך פעם בשנייה
+    J.ct = (J.ct || 0) + dt;
+    if (J.lx !== undefined && Math.hypot(p.x - J.lx, p.z - J.lz) > 25) clearRun(E, true); else if (J.ct > 1 && !J.stage) { J.ct = 0; clearRun(E, false); }
+    J.lx = p.x; J.lz = p.z;
     if (J.intro) {
       if (J.seq.tick(dt) || (fHit && M.stepT > 0.5)) { J.seq.stop(); J.intro = false; lockPlayer(E, false); }
       return;
@@ -149,6 +160,7 @@ const jumpHook = {
         J.brake = true;
         if (p.kmh > need * 0.6) J.ease = Math.min(20, J.ease + 5);
         if (!st.failed && s.failSay) { st.failed = true; E.say(M, s.failSay); }
+        jumpHook.fail(M, st, E);
         E.notify(`בלמת בזמן: היית ב-${Math.round(p.kmh)}, צריך ${need} קמ"ש. G — לנקודת התנופה`, { kind: 'warn', urgent: true, ms: 5000 });
       }
       if (J.brake) { if (sp < 0.6 || toward < 0.5) J.brake = false; else V.setControls(p.vid, { brake: 1 }); return; }
@@ -159,32 +171,40 @@ const jumpHook = {
     J.t += dt;
     if (fHit) { rate(E, 1); endView(E, J); }
     const T = V.telemetry(J.vid);
-    if (!T || !v || p.vid !== J.vid || J.t > 7) { jumpHook.close(st, E); return; }
+    if (!T || !v || p.vid !== J.vid || J.t > 7) { jumpHook.close(M, st, E); return; }
     if (J.stage === 'wheel') {
       if (along(p, L) > 0 && T.airborne) {
         const fl = flight(sp, v.y - gy(E, p.x + A.x * 25, p.z + A.z * 25));
         J.stage = 'air'; J.X = Math.max(16, fl.X); J.airT = 0;
         if (J.view) rate(E, 0.35, Math.min(5, (fl.T * 1.1) / 0.35 + 0.3));
         sfx(E, 'whoosh', 1); J.dust.burst(L.x, gy(E, L.x, L.z) + R.rise, L.z, { n: 9, r: 0.4, spread: 1.2, vx: A.x * 5, vz: A.z * 5 });
-      } else if (along(p, L) > 6 || J.t > 2.5) jumpHook.close(st, E); // לא המריא
+      } else if (along(p, L) > 6 || J.t > 2.5) jumpHook.close(M, st, E); // לא המריא
     } else if (J.stage === 'air') {
       J.airT += dt;
-      if (J.airT > 0.2 && !T.airborne) {
-        J.stage = 'land'; J.t2 = 0;
+      if ((J.airT > 0.2 && !T.airborne) || (J.airT > 0.8 && sp < 2)) { // גם מי שנתקע על הסלעים "נחת"
+        J.stage = 'land'; J.t2 = 0; J.far = along(p, L); // המרחק נקבע בנגיעה בקרקע
         rate(E, 1);
         const y = gy(E, p.x, p.z);
         for (const q of [-1, 1]) for (const e of [-1, 1]) J.dust.burst(p.x + N.x * q * 0.9 + A.x * e * 1.4, y, p.z + N.z * q * 0.9 + A.z * e * 1.4, { n: 8, r: 0.8, spread: 3, up: 1.3, life: 1.8, vx: A.x * 5, vz: A.z * 5 });
         sfx(E, 'land', 1); sfx(E, 'boom', 0.5);
       }
-    } else if (J.stage === 'land') { J.t2 += dt; if (J.t2 > (J.view ? 1.25 : 0.2)) jumpHook.close(st, E); }
+    } else if (J.stage === 'land') { J.t2 += dt; if (J.t2 > (J.view ? 1.25 : 0.2)) jumpHook.close(M, st, E); }
   },
   // סוף הקטע: המצלמה והקצב חוזרים, והשופט מקבל את התשובה — רק מי שנחת מעבר לסלעים
-  close(st, E) {
-    const J = st.J, held = J.held, far = along(E.pos(), L);
+  close(M, st, E) {
+    const J = st.J, held = J.held, far = Math.max(J.far || 0, along(E.pos(), L));
     endCine(E, J);
     J.held = false;
     if (held && far > ROCK_END - 5) st.ok = true;
-    else if (held) E.notify('כמעט! נחתת על הסלעים. G — לנקודת התנופה', { kind: 'warn', urgent: true, ms: 4500 });
+    else if (held) { E.notify('כמעט! נחתת על הסלעים. G — לנקודת התנופה', { kind: 'warn', urgent: true, ms: 4500 }); jumpHook.fail(M, st, E); }
+  },
+  // אחרי שני ניסיונות שלא הצליחו (משאית כבדה, רכב פגוע) — רכב קל מחכה בנקודת התנופה
+  fail(M, st, E) {
+    const J = st.J;
+    J.fails = (J.fails || 0) + 1;
+    if (J.fails !== 2 || !st.run) return;
+    const h = st.run.heading, vid = E.spawnNpc(M, 'sedan', { x: st.run.x + rightX(h) * 4.6, z: st.run.z + rightZ(h) * 4.6, heading: h }, { driver: 'none' });
+    if (vid) E.notify('שבתאי השאיר לך מכונית קלה בנקודת התנופה. G — ותחליף', { kind: 'ok', urgent: true, ms: 6000 });
   },
   exit(M, s, st, E) {
     const J = st.J; gauge(null);
@@ -267,6 +287,7 @@ function scopeUi(tod) {
 }
 const DEG = 180 / Math.PI, BEAR = ((SCOPE_H * DEG) % 360 + 360) % 360;
 const FX = fwdX(SCOPE_H), FZ = fwdZ(SCOPE_H), RX = rightX(SCOPE_H), RZ = rightZ(SCOPE_H);
+const H2 = SCOPE_H - 1.2; // אחרי שהוציא את הלוח — פונה דרומה, אל השמש, ורואים אותו ואת הלוח מלפנים
 const EYE = { x: SURVEY.x - FX * 0.92, z: SURVEY.z - FZ * 0.92 };
 const turnHead = (st) => { const o = places().survey; if (o && o.head) o.head.rotation.y = -(SCOPE_H + st.az / DEG); };
 const door = (k) => { const o = places().survey; if (o && o.door) o.door.rotation.y = -SCOPE_H + smooth(k) * 1.9; };
@@ -346,11 +367,11 @@ const scope = {
       { min: 0.7, start: () => REAL.setPose(E, 'inspect', {}) },
       { // מוציא ומרים אל העיניים
         min: 2.8, lines: linesOf(s, 'm14.08'), kind: 'scene',
-        start: () => { c.hand = t; REAL.setPose(E, 'give', { prop: t.group, dy: 0.06, dx: -0.08 }); t.group.traverse((o) => { if (o.material && o.material.emissive) o.material.emissiveIntensity = 0.08; }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
-        cam: (k) => { const p = E.pos(), a = { x: p.x - FX * 0.75 + RX * 0.7, y: y + 1.95, z: p.z - FZ * 0.75 + RZ * 0.7, lx: p.x + FX * 0.5 + RX * 0.1, ly: y + 1.3, lz: p.z + FZ * 0.5 + RZ * 0.1, fov: 52 }; k.go(a, { x: p.x + FX * 0.05 + RX * 0.36, y: y + 1.62, z: p.z + FZ * 0.05 + RZ * 0.36, lx: p.x + FX * 0.58 + RX * 0.08, ly: y + 1.22, lz: p.z + FZ * 0.58 + RZ * 0.08, fov: 40 }, 2.6); },
+        start: () => { const q = E.pos(); try { E.api('player').teleport(q.x, q.z, H2); } catch { /* */ } c.hand = t; REAL.setPose(E, 'give', { prop: t.group, dy: 0.06, dx: -0.08 }); t.group.traverse((o) => { if (o.material && o.material.emissive) o.material.emissiveIntensity = 0.12; }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
+        cam: (k) => { const p = E.pos(), f2x = fwdX(H2), f2z = fwdZ(H2), r2x = rightX(H2), r2z = rightZ(H2), at = (f, r) => ({ x: p.x + f2x * f + r2x * r, z: p.z + f2z * f + r2z * r }), A0 = at(1.9, -0.95), A1 = at(1.28, -0.5), L0 = at(0.2, 0), L1 = at(0.58, 0.05); k.go({ x: A0.x, y: y + 1.6, z: A0.z, lx: L0.x, ly: y + 1.36, lz: L0.z, fov: 46 }, { x: A1.x, y: y + 1.5, z: A1.z, lx: L1.x, ly: y + 1.2, lz: L1.z, fov: 33 }, 2.6); },
       },
       { // ומאחוריו — המפרץ והעיר
-        min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call', start: () => REAL.setPose(E, 'carrySmall', { prop: t.group }),
+        min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call', start: () => { const q = E.pos(); try { E.api('player').teleport(q.x, q.z, SCOPE_H); } catch { /* */ } REAL.setPose(E, 'carrySmall', { prop: t.group }); },
         cam: (k) => { const p = E.pos(); k.go({ x: p.x - FX * 3.2 + RX * 1.6, y: y + 1.9, z: p.z - FZ * 3.2 + RZ * 1.6, lx: p.x + FX * 6, ly: y + 0.9, lz: p.z + FZ * 6, fov: 52 }, { x: p.x - FX * 5.2 + RX * 2.4, y: y + 2.7, z: p.z - FZ * 5.2 + RZ * 2.4, lx: p.x + FX * 8, ly: y + 0.8, lz: p.z + FZ * 8, fov: 52 }, 7); },
       },
     ], { cam: st.cam });
