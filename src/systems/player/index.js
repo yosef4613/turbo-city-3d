@@ -89,7 +89,10 @@ export default function createPlayer() {
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
-      return !Number.isFinite(h) || h < -0.45;
+      if (Number.isFinite(h) && h >= -0.45) return false;
+      // r4-inside-towers: על סיפון מעל המים (גשר, אי בנוי) — הולכים. קודם רק רציפים, ויוסף נעצר ב"מים" שמתחת לגשר
+      const c = ctx.api('city'), dk = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
+      return !(Number.isFinite(dk) && dk > 0.2);
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
