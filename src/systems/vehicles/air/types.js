@@ -2,6 +2,7 @@
 // ו-067_B3_B2_p417.js (AC-PR-01 — מטוס קל, כנף 11.0, אורך 8.28, גובה 2.72). האגרות והרישיונות: 074zv_flight.js, LICS ב-028.
 // לא נכנסים ל-TYPES של vehicles (מוסך, תנועה, אולם תצוגה — רק כלי רכב); spec / spawn / get עובדים עליהם כרגיל.
 // len / w / h — הגוף (בלי הרוטור); reach — חצי הרוחב הכולל (רוטור / כנף) להתנגשויות ולמקום פנוי במנחת.
+import { AIR_SHOP } from './types_shop.js'; // ארבעת הדגמים של "טורבו אוויר" (r5-air-shop)
 export const AIR = {
   heli_light: {
     q: 'AC-HL-01', name: 'מסוק קל', kind: 'air', air: 'heli', seats: 4, mass: 1100, power: 180, vmax: 61, drive: 'rwd', mu: 1, gears: 1,
@@ -13,5 +14,6 @@ export const AIR = {
     colors: ['#f3f3ee', '#c8262b', '#1f5fa8', '#f5b700', '#1f8a70', '#15181c'],
     a: { L: 8.28, W: 2.6, H: 2.72, reach: 5.5 }, rent: 200, lic: 'LIC-14', climb: 7.5, sink: 7,
   },
+  ...AIR_SHOP,
 };
 export const AIR_ALIAS = { helicopter: 'heli_light', heli: 'heli_light', plane: 'plane_light', airplane: 'plane_light' };

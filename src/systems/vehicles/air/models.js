@@ -1,7 +1,7 @@
 // הדגמים של כלי הטיס. החוזה שהמודול הראשי (air/index.js) משתמש בו:
-// buildAircraft(info, { color }) → { group (הראשית על הקרקע מתחת למרכז, החרטום ב-‎-Z), paint (חומר הצבע: .color),
+// buildAircraft(info, { color, accent?, logo? }) → { group (הראשית על הקרקע מתחת למרכז, החרטום ב-‎-Z), paint (חומר הצבע: .color),
 //   anim({ spool 0..1, dt, t, pitch, roll, yawR, thr, ground, vs, vf, alt, yaw, far }) — רוטור/מדחף, הגאים, שעונים,
-//   lights({ on, night, landing, t }), cockpit(on) — מבט מבפנים (גם מזוהה לבד לפי מקום המצלמה), dispose() }
+//   lights({ on, night, landing, t }), setLook({ color, accent, logo }), cockpit(on) — מבט מבפנים (גם מזוהה לבד לפי מקום המצלמה), dispose() }
 // SEATS[type] → { seat: {x, y, z}, eye: {x, y, z}, door: {x, z} } במערכת המקומית
 //
 // הגאומטריה: mesh_heli.js / mesh_plane.js (פעם אחת לסוג, משותפת לכל המופעים); השעונים וההגה: cockpit_air.js.
@@ -11,11 +11,14 @@ import * as THREE from 'three';
 import { paintMaterial, detailMaterial, glassMaterial, glowMaterial } from '../materials.js';
 import { buildHeli } from './mesh_heli.js';
 import { buildPlane } from './mesh_plane.js';
+import { SEATS_SHOP, buildShop } from './models_shop.js'; // ארבעת הדגמים של "טורבו אוויר" (r5-air-shop)
+import { dressBase } from './look_base.js';
 import { cockpitKit, dialMaterial, decalTexture, decalGeometry } from './cockpit_air.js';
 
 export const SEATS = {
   heli_light: { seat: { x: 0.33, y: 0.52, z: -0.98 }, eye: { x: 0.33, y: 1.62, z: -0.84 }, door: { x: 1.75, z: -0.9 } },
   plane_light: { seat: { x: -0.27, y: 0.68, z: -0.24 }, eye: { x: -0.27, y: 1.73, z: 0.04 }, door: { x: -1.9, z: 0.5 } },
+  ...SEATS_SHOP,
 };
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -83,7 +86,8 @@ if (typeof window !== 'undefined' && window.setTimeout) {
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 
-export function buildAircraft(info, { color }) {
+export function buildAircraft(info, { color, accent, logo }) {
+  const shop = buildShop(info, { color, accent, logo }); if (shop) return shop;
   const heli = info.air === 'heli', K = kitOf(info.air), group = new THREE.Group();
   const det = detailMaterial(), paint = paintMaterial(color, det.envMap, 'motorboat'); // ג'לקוט מבריק; תוכנית השיידר של הרכבים
   paint.userData.type = null; // בלי החלפת רמת הפירוט של הסירות (look.js)
@@ -93,7 +97,7 @@ export function buildAircraft(info, { color }) {
   const lightU = { uL: { value: new Float32Array(8) } }, glowMat = glowMaterial(lightU), L = lightU.uL.value;
   const mesh = (g, m, name, shadow, parent = group) => { const o = new THREE.Mesh(g, m); o.name = 'air-' + name; o.castShadow = !!shadow; o.receiveShadow = !!shadow; parent.add(o); return o; };
 
-  mesh(K.P, paint, 'paint', true); const body = mesh(K.D, det, 'detail', true);
+  const skin = mesh(K.P, paint, 'paint', true), body = mesh(K.D, det, 'detail', true);
   const glass = mesh(K.G, glassShared(), 'glass'), decal = mesh(K.decal, decalShared(), 'decal'); decal.receiveShadow = true; decal.renderOrder = 1; glass.renderOrder = 2;
   // הרוטור: קבוצה שנוטה עם הדיסק, ובה הלהבים (מסתובבים מהר) והטשטוש (מסתובב לאט — בלי ריצוד בקצב פריימים נמוך)
   const head = new THREE.Group(); head.position.set(...K.rotorAt); group.add(head);
@@ -181,14 +185,14 @@ export function buildAircraft(info, { color }) {
     const p = T % 1.35; L[4] = p < 0.09 || (p > 0.2 && p < 0.29) ? 1.3 + 0.9 * n : 0; // סטרוב כפול
     L[5] = landing ? 0.8 + 0.6 * n : 0; glowMat.uniforms.uBeam.value = landing ? 0.8 : 0;
   }
-  return {
+  return dressBase({
     group, paint, anim, lights,
     cockpit(on) { force = on == null ? null : !!on; },
     dispose() {
       // רק מה ששייך למופע. התכונות המשותפות (צבע, uv…) יוצאות מהגאומטריה קודם — אחרת three מוחק את המאגרים שלהן גם לשאר המופעים
       const own = (g, keep) => { for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k); g.dispose(); };
-      own(dash.g, ['position']); if (ctrlG) own(ctrlG, ['position', 'normal']);
+      own(dash.g, ['position']); if (ctrlG) own(ctrlG, ctrlG.userData.own ? ['position', 'normal', 'aPaint'] : ['position', 'normal']);
       paint.dispose(); blur.dispose(); glowMat.dispose();
     },
-  };
+  }, info.air, { body: skin, ctrl }, { accent, logo });
 }

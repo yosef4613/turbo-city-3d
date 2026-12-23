@@ -45,6 +45,8 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // הדגמים של "טורבו אוויר" (vehicles/air/models_shop.js): מערכים בלבד
+  'air.shop': async ({ id }) => (await import('../systems/vehicles/air/models_shop.js')).shopData(id),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
 };

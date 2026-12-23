@@ -15,6 +15,7 @@ export const API_CONTRACT = {
   npc: ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'],
   growth: ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'],
   home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
+  air: ['catalog', 'model', 'owned', 'buy', 'sell', 'look', 'bring', 'licenses', 'canFly', 'session', 'start', 'stop', 'info'],
   ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'closeChoice', 'fade'],
 };
 

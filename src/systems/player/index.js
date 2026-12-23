@@ -1133,7 +1133,7 @@ export default function createPlayer() {
       if ((envCheck += real || 0) > 1) { envCheck = 0; applyEnvMap(); }
       const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
       const cm = cameraMode();
-      char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
+      char.mesh.visible = pup ? pup.visible && !hiddenBy : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);

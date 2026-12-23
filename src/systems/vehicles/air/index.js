@@ -12,6 +12,7 @@
 // current() → vid של כלי הטיס שהשחקן מטיס, או null
 // state(vid) → {vid, type, air, x, y, z, heading, alt (מעל הים), agl (מעל המשטח), kmh, vs, spool, thr, ground, pad, water, damage, warn, mode, from}
 // mode() → 'easy' | 'real' · setMode(m) — נשמר בהגדרות (flightMode)
+// setLook(vid, {color, accent, logo}) · look(vid) · prepare(types) → Promise (הדגמים נבנים ב-Worker) · ready(types) — r5-air-shop
 // setGate(fn) — fn({vid, type}) → true | 'סיבה': הרישיון / הבעלות של מכונה 75 (ברירת מחדל: מותר). נבדק ב-E ובכל enter
 // recover(vid, padId?) → {x, z, heading, pad}: מתוקן ומוצב במנחת (המנחת שממנו יצא, או הקרוב)
 // setClub(on) — מסוק ומטוס של מועדון הטיסה מחכים בשדה (ברירת מחדל: כן; 75 יכולה לכבות)
@@ -24,6 +25,7 @@ import { createPads } from './pads.js';
 import { createFlight, newState } from './fly.js';
 import { buildAircraft, SEATS } from './models.js';
 import { flightView, setFlightView } from '../../../shared/flight_view.js';
+import { prepareShop, shopReady } from './models_shop.js'; // r5-air-shop
 import { createAirHud } from './hud.js';
 import { createShadow } from './shadow.js';
 
@@ -55,6 +57,7 @@ export function createAir(host) {
       const p = pads.at(x, z, null, 1.2);
       if (p && p.high && p.y <= y && p.y > h - 1) { h = p.y; water = false; kind = 'pad'; }
     }
+    { const p = pads.at(x, z, null, 0); if (p && !p.high && p.y > h && p.y <= y + 0.5 && p.y - h < 4) { h = p.y; water = false; kind = 'ground'; } } // המנחת בבית מוגבה מהקרקע (r5-air-shop)
     out.y = h; out.kind = kind; out.water = water;
     return out;
   }
@@ -107,7 +110,7 @@ export function createAir(host) {
     v.A.padId = p ? p.id : null; v.A.from = p ? p.id : null;
   }
   function makeVisual(v) {
-    const m = buildAircraft(v.info, { color: v.color });
+    const m = buildAircraft(v.info, { ...v.look, color: v.color });
     m.group.name = 'vehicle-' + v.id;
     host.root.add(m.group);
     v.vis = { grp: m.group, paint: m.paint, model: m, burnt: false, air: true };
@@ -163,7 +166,14 @@ export function createAir(host) {
     if (!AIR[type]) return null;
     const pose = poseOf(where); if (!pose) return null;
     if (typeof where === 'string' && occupant(where)) return null;
-    return host.spawn(type, pose, opts);
+    const id = host.spawn(type, pose, opts);
+    if (id && (opts.accent || opts.logo)) setLook(id, { accent: opts.accent, logo: opts.logo });
+    return id;
+  }
+  /** המראה של כלי (r5-air-shop): {color, accent, logo: 'turbo' | 'air' | 'none'} */
+  function setLook(vid, look) {
+    const v = recOf(vid); if (!v) return false; const n = { ...v.look }; for (const k of ['accent', 'logo']) if (look[k] != null) n[k] = look[k]; v.look = n; if (look.color != null) v.color = look.color;
+    const m = v.vis && v.vis.model; if (m) { if (m.setLook) m.setLook({ ...n, color: v.color }); else if (m.paint) m.paint.color.set(v.color); } return true;
   }
   function current() { const P = api0('player'), id = P && P.vehicle ? P.vehicle() : null; return id && recOf(id) ? id : null; }
   function canEnter(vid) {
@@ -228,6 +238,7 @@ export function createAir(host) {
     registerPad: (p) => pads.add(p), removePad: (id) => pads.remove(id),
     occupant,
     clearPad(id) { const v = recOf(occupant(id)); if (!v || v.driver !== 'none') return false; host.despawn(v.id); return true; },
+    setLook, look: (vid) => { const v = recOf(vid); return v ? { ...v.look, color: v.color } : null; }, prepare: (types) => prepareShop(types), ready: (types) => shopReady(types),
     spawn, enter, canEnter, canExit, exitSpot, current, state, mode, setMode, recover,
     exit() { const id = current(); if (!id) return { ok: false, why: '' }; const r = canExit(id); if (!r.ok) return r; const s = exitSpot(id); return { ok: !!api0('player').exit(), pad: s && s.pad }; },
     setGate(fn) { gate = typeof fn === 'function' ? fn : null; },

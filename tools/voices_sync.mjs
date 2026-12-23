@@ -24,7 +24,11 @@ const tally = {};
 for (const q of Q.queue) if (q.status === 'done' && q.voice) { const k = q.voice + '\u0000' + (q.style || ''); const t = (tally[q.char] ||= {}); t[k] = (t[k] || 0) + 1; }
 for (const [c, t] of Object.entries(tally)) { const [v, style] = Object.entries(t).sort((a, b) => b[1] - a[1])[0][0].split('\u0000'); voice.set(c, { voice: v, style }); }
 
-const dirs = ['data/story', 'data/jobs', 'data/radio'];
+// דמות חדשה שעוד לא הוקלטה — הקול שכבר נקבע לה בתור
+for (const q of Q.queue) if (q.voice && !voice.has(q.char)) voice.set(q.char, { voice: q.voice, style: q.style || '' });
+if (!voice.has('uri')) voice.set('uri', { voice: 'Achird', style: 'a seasoned flight instructor in his fifties, calm and warm, precise and reassuring, a quiet smile in his voice' }); // אורי, טורבו אוויר
+
+const dirs = ['data/story', 'data/jobs', 'data/radio', 'data/air'];
 const files = dirs.flatMap((d) => { const p = path.join(SRC, d); return fs.existsSync(p) ? fs.readdirSync(p).filter((f) => f.endsWith('.json')).map((f) => d + '/' + f) : []; });
 const norm = (s) => String(s).replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ').trim();
 let texts = 0;
