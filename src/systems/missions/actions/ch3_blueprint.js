@@ -246,6 +246,7 @@ function buildSet(E) {
   for (const [i, c] of ['#b23b2e', '#e8a62b', '#2f7fa8'].entries()) { T(0.6 + i * 0.14, 1.45, 0.07, 0.2, c); T(0.6 + i * 0.14, 1.66, 0.025, 0.24, '#aeb4ba'); } // מברגים
   T(-1.2, 1.35, 0.5, 0.06, '#e8a62b'); T(-1.45, 1.43, 0.06, 0.2, '#e8a62b'); // זוויתן
   fixed.commit();
+  fixed.mesh.material.emissive.set('#2b2014'); // אור חם של מנורת העבודה (בלי אור חי)
   st.root.add(fixed.mesh, quads.mesh, paper.mesh);
   st.solid({ minX: TB.x - 1.05, maxX: TB.x + 1.05, minZ: TB.z - 0.6, maxZ: TB.z + 0.6, minY: gy, maxY: top });
   quads.set(3, [TB.x + 0.58, top + 0.488, TB.z + 0.36], [-0.1, 0, 0], [0, 0, 0.09], CELL.lamp);
@@ -330,7 +331,7 @@ function decodeSeq(M, s, st, E) {
     {
       name: 'draw', min: dur + 0.6, lines: l03 ? [l03] : [],
       start: () => { hideYosef(E, true); talkers(E, SHAB); st.hi = null; blueprintTo({}, null); if (N()) N().lookAt(SHAB, TB.x, SET.top, TB.z); sfx(E, 'click', 0.5); },
-      cam: (cam) => cam.go(overShot(0.82), overShot(0.72), dur),
+      cam: (cam) => cam.go(overShot(0.92), overShot(0.84), dur),
       tick: (dt, t) => {
         unroll(smooth(t / 0.7));
         const prog = { tower: (t - 0.5) / 1.6 };
@@ -369,7 +370,7 @@ function mapStart(M, s, st, E, k = 0) {
   unroll(1);
   paint((g, W, H) => drawPort(g, W, H, st.m));
   st.cam = st.cam || createCam(E);
-  st.cam.go(null, overShot(0.76), 1.0);
+  st.cam.go(null, overShot(0.82), 1.0);
   M.dirty = true;
 }
 function mapPick(M, s, st, E) {

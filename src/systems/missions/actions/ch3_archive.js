@@ -385,6 +385,7 @@ function buildSet(E) {
     for (let i = 0; i < n; i++) fixed.add(x + ((i * 7 + k) % 3 - 1) * 0.025, Y(0.05 + i * 0.075), z, 0.42, 0.07, 0.3, FOLDER[(i + k) % 5], ((i * 5 + k) % 7 - 3) * 0.06);
   });
   fixed.commit();
+  fixed.mesh.material.emissive.set('#1d160d'); // אור המנורות בדמדומים (בלי אור חי)
   st.root.add(fixed.mesh, moving.mesh, quads.mesh);
   for (const c of CABS) st.solid({ minX: c.x - CW / 2, maxX: c.x + CW / 2, minZ: BACK, maxZ: FRONT, minY: gy, maxY: gy + 2.4 });
   st.solid({ minX: DESK.x - 1, maxX: DESK.x + 1, minZ: DESK.z - 0.43, maxZ: DESK.z + 0.43, minY: gy, maxY: gy + 0.7 });
