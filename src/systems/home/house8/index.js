@@ -543,7 +543,7 @@ export function createHouse8(env) {
       const was = prevMode; prevMode = mode;
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       // נכנסים בהליכה דרך הדלת, בלי כפתור (core/walkdoor.js)
-      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.6], out: [0, 1], halfW: 0.9, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
+      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.4] /* כשיש מדרגה אחת הקיר עוצר ב-0.58 — סף רחוק יותר לא נחצה לעולם */, out: [0, 1], halfW: 0.9, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
       wdIn.d.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
       if (inside) return;
       let key = '';
