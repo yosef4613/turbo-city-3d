@@ -1160,7 +1160,7 @@ function m27Chassis(k) {
     objective() {
       if (st.phase === 'go') return dist(k.pos(), PAD) < 60 ? 'עצור על המשטח הצהוב, מתחת למנוף' : 'סע לאזור המכולות — השלדה תלויה על המנוף';
       if (st.phase !== 'sign') return 'השלדה על הגג';
-      return (hold && hold.objective()) || 'עמוד ליד יעקב וסמן למנופאי';
+      return (hold && hold.objective()) || 'עמוד ליד הרכב וסמן למנופאי להוריד';
     },
   };
 }
