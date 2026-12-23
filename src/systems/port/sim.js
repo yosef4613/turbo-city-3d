@@ -239,7 +239,7 @@ export function createPortSim(opts) {
     // מיזוג לנתיב הפנימי: מי שחוזר מהרכבת נותן קדימות למי שמסתובב בלולאה הקצרה
     // (רק אחד מהם בפינה בכל רגע: מי שכבר בתוכה ממשיך)
     if (B) {
-      if (t.R === B && t.s > mergeB - 20 && t.s < mergeB) { let busy = false; for (const o of S.tractors) if (o.R === A && o.s > quayEnd - 12 && o.s < quayEnd + 42) busy = true; if (busy) vmax = Math.min(vmax, Math.max(0, (mergeB - 0.6 - t.s) * 0.6)); }
+      if (t.R === B && t.s > mergeB - 20 && t.s < mergeB) { let busy = false; for (const o of S.tractors) if (o.R === A && o.s > quayEnd - 12 - o.v * 2.8 && o.s < quayEnd + 42) busy = true; /* o.v — מי שמתקרב מהר לא יספיק לעצור אם אצא עכשיו: שניהם היו ננעלים בפינה לתמיד */ if (busy) vmax = Math.min(vmax, Math.max(0, (mergeB - 0.6 - t.s) * 0.6)); }
       if (t.R === A && t.s > quayEnd - 14 && t.s < quayEnd + 0.5) { let busy = false; for (const o of S.tractors) if (o.R === B && o.s >= mergeB && o.s < mergeB + 44) busy = true; if (busy) vmax = Math.min(vmax, Math.max(0, (quayEnd - t.s) * 0.6)); }
     }
     let latT = 0;
