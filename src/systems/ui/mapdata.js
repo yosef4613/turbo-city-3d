@@ -35,6 +35,7 @@ export const POI_STYLE = {
   promenade: { icon: 'palm', tone: 'green' },
   beach: { icon: 'palm', tone: 'sand' },
   marina: { icon: 'anchor', tone: 'teal' },
+  boat_shop: { icon: 'anchor', tone: 'gold', short: 'סירות' }, // r5-boats
   port_gate: { icon: 'crane', tone: 'steel' },
   port_containers: { icon: 'crane', tone: 'steel' },
   airport_terminal: { icon: 'plane', tone: 'blue' },

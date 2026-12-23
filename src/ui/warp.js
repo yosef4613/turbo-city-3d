@@ -27,6 +27,7 @@ const PIN = [
   ['science_museum', 'מוזיאון המדע'],
   ['beach_wheel', 'גלגל הטיילת'],
   ['sail_hotel', 'מלון המפרש'],
+  ['boat_shop', 'חנות הסירות'], // r5-boats
   ['garage_turbo', 'מוסך טורבו'],
   ['turbo_branch', 'טורבו — תחנת החילוץ'],
   ['player_home', 'הבית שלי'],

@@ -95,7 +95,7 @@ export function createCars(S) {
     }
     let nOn = false;
     if (kind === 'boat') {
-      S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: 1 }, o);
+      S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: v.type === 'boat_s720' ? 0.18 : 1 }, o); // מפרשית — כמעט בלי מנוע
     } else if (kind === 'air') { // r5-fly: מסוק — הלהבים; מטוס — מנוע בוכנה נמוך
       if (T.rpm < 60) { /* כבוי */ } else if (v.type.startsWith('heli')) S.loop('eng:' + key, 'heli', { s: cl(T.rpm / 2500), v: (mine ? 0.9 : 1) * cl(T.rpm / 1800) }, o);
       else S.loop('eng:' + key, 'motor', { rpm: Math.round(T.rpm * 1.25 * dop), load: 0.35 + 0.6 * cl(T.load), cyl: 4, kind: 'truck', v: mine ? 0.95 : 1, ev: 0, lite: mine ? 0 : 1 }, o);

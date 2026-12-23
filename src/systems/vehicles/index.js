@@ -147,10 +147,10 @@ export default function create() {
     const pump = geoW.pump = () => {
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
-        if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
+        if (q.custom ? customCache.has(q.key) : geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
         const qi = mkInfo(q.type);
-        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
+        w.postMessage({ type: q.type, lod: q.lod, custom: q.custom || null, key: q.key || null, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
       if (geoW && !geoW.inflight && !geoW.queue.length) geoW.done = true; // נשאר פתוח לבקשות לפי דרישה
     };
@@ -158,7 +158,8 @@ export default function create() {
       if (!geoW) return;
       geoW.inflight--;
       const d = e.data || {};
-      if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
+      if (d.key) { customAsked.delete(d.key); try { if (d.ok && d.G) adoptCustom(d); else customBad.add(d.key); } catch { customBad.add(d.key); } } // r5-boats
+      else if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
       pump();
     };
     w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
@@ -193,7 +194,7 @@ export default function create() {
     if (D.glowsEx) glows.ex = D.glowsEx;
     const g = {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
-      S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
+      sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
     if (info.kind !== 'boat') {
       const wk = wheelKey(info, lod);
@@ -211,11 +212,76 @@ export default function create() {
     return env;
   }
 
+  // ---------- r5-boats: סירה קשורה, וסירה עם צבע פס ושדרוגים ----------
+  const MOOR_FAR2 = 160 * 160;
+  const customOf = (c) => {
+    if (!c) return null;
+    const u = c.up || {}, up = { engine: u.engine | 0, tank: u.tank | 0, fishing: u.fishing | 0, elec: u.elec | 0, design: u.design | 0 };
+    return { stripe: c.stripe || null, up, key: `${c.stripe || ''}:${up.engine}${up.tank}${up.fishing}${up.elec}${up.design}` };
+  };
+  // כמו מהמפעל (פס וציוד) — הגאומטריה המשותפת של הדגם, שנבנתה ב-Worker
+  const FACTORY = (info) => `${info.b.lv.stripe}:00${info.fish0 | 0}00`;
+  const customCache = new Map(); // הגאומטריה של הסירות של השחקן (עד 12 — אחר כך נזרקת הישנה שאין לה סירה)
+  function customGeo(v) {
+    const key = v.type + '|' + v.custom.key;
+    let g = customCache.get(key);
+    if (g) return g;
+    return keepCustom(key, buildBoat(v.info, v.custom), v.info);
+  }
+  function keepCustom(key, g, info) {
+    if (!g.glowGeo) g.glowGeo = buildGlow(g.glows, info);
+    if (customCache.size >= 12) for (const [k, o] of customCache) {
+      if ([...list.values()].some((q) => q.custom && q.type + '|' + q.custom.key === k)) continue;
+      for (const m of [o.shell, o.glass, o.detail, o.lights, o.glowGeo, o.sail && o.sail.geo]) if (m) m.dispose();
+      customCache.delete(k); break;
+    }
+    customCache.set(key, g);
+    return g;
+  }
+  // סירה עם שדרוגים נבנית ב-Worker (40–55 מ"ש בחוט הראשי = תקיעה): עד שהיא מגיעה רואים את מה שהיה, ואז מתחלפת
+  const customAsked = new Set(), customBad = new Set();
+  function customReady(info, c) {
+    const key = info.id + '|' + c.key;
+    if (customCache.has(key) || ctx.sync || !geoW || geoW.dead || customBad.has(key)) return true;
+    if (!customAsked.has(key)) { customAsked.add(key); geoW.queue.unshift({ type: info.id, lod: false, key, custom: { stripe: c.stripe, up: c.up } }); geoW.done = false; geoW.pump(); }
+    return false;
+  }
+  function adoptCustom(d) {
+    const D = d.G, glows = D.glows; if (D.glowsEx) glows.ex = D.glowsEx;
+    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
+    for (const v of list.values()) if (v.custom && v.vis && v.type + '|' + v.custom.key === d.key) redraw(v);
+  }
+  const redraw = (v) => { disposeVisual(v); makeVisual(v); applyFrame(v, 1); };
+  const plain = (v) => !v.custom || v.custom.key === FACTORY(v.info);
+  // סירה קשורה: בלי פיזיקה — עולה, יורדת ומתנודדת על אותו גל שמצויר (waves + render.waveAt). קטנה מתנודדת יותר
+  // bobAt — הגובה, העלרוד והגלגול של סירה שעוגנת בנקודה (גם ל-boats/fleet.js: אותה תנועה בדיוק לתמונה ולרכב)
+  function bobAt(x, z, heading, L, B, ph, out) {
+    const H = (a, b) => waves(a, b, simT) + (E.swell ? E.swell(a, b) : 0);
+    const s = Math.sin(heading), c = Math.cos(heading), l = L * 0.35, w = B * 0.4, k = Math.min(1.6, 5 / L);
+    const yb = H(x + s * l, z - c * l), ys = H(x - s * l, z + c * l), yr = H(x + c * w, z + s * w), yl = H(x - c * w, z - s * w);
+    out.y = (yb + ys + yr + yl) / 4;
+    out.pitch = Math.atan2(yb - ys, 2 * l) * 0.9 + Math.sin(simT * 0.67 + ph * 2.3) * 0.012 * k;
+    out.roll = Math.atan2(yl - yr, 2 * w) * 0.6 + Math.sin(simT * 0.83 + ph) * 0.022 * k;
+    return out;
+  }
+  const _bob = { y: 0, pitch: 0, roll: 0 };
+  function stepMoor(v) {
+    const m = v.moor, b = v.info.b;
+    if (v._d2 > MOOR_FAR2) { v.p.x = m.x; v.p.z = m.z; v.heading = m.heading; return; } // רחוק — רק המקום, בלי התנודה
+    const q = bobAt(m.x, m.z, m.heading, b.L, b.B, m.ph, _bob);
+    v.q.setFromAxisAngle(_yAx, -m.heading).multiply(_mq.setFromAxisAngle(_xAx, q.pitch)).multiply(_mq.setFromAxisAngle(_zAx, q.roll));
+    // הראשית של המודל — על קו המים (כמו originOf: ההיסט של מרכז המסה)
+    _w.set(0, v.ph.comY, v.ph.comZ).applyQuaternion(v.q);
+    v.p.set(m.x + _w.x, q.y * (m.lift ? Math.max(0, 1 - m.lift) : 1) + m.lift + _w.y, m.z + _w.z);
+    v.vel.set(0, 0, 0); v.w.set(0, 0, 0); v.speed = 0; v.heading = m.heading; v.onGround = true;
+  }
+  const _yAx = new THREE.Vector3(0, 1, 0), _xAx = new THREE.Vector3(1, 0, 0), _zAx = new THREE.Vector3(0, 0, 1), _mq = new THREE.Quaternion();
+
   function makeVisual(v) {
     const info = v.info;
     if (info.kind === 'air') { air.makeVisual(v); return; }
     const near0 = info.kind === 'boat' || nearNow(v);
-    const G = geomsFor(v.type, !near0);
+    const G = !plain(v) && customReady(info, v.custom) ? customGeo(v) : geomsFor(v.type, !near0);
     const grp = new THREE.Group();
     grp.rotation.order = 'YXZ';
     grp.name = 'vehicle-' + v.id;
@@ -232,6 +298,8 @@ export default function create() {
     shell.castShadow = glass.castShadow = detail.castShadow = true;
     shell.receiveShadow = detail.receiveShadow = true;
     grp.add(shell, glass, detail, lights, glow);
+    let sail = null; // מפרש ומנור על ציר התורן — מסתובבים לפי הרוח (r5-boats)
+    if (G.sail) { sail = new THREE.Mesh(G.sail.geo, detailMaterial(e)); sail.position.set(...G.sail.pivot); sail.castShadow = sail.receiveShadow = true; grp.add(sail); }
     let wheels = null;
     if (G.wheelGeo) {
       wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
@@ -270,6 +338,7 @@ export default function create() {
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
     for (const ch of grp.children) { ch.updateMatrix(); ch.matrixAutoUpdate = false; }
+    v.vis.sail = sail;
     root.add(grp);
   }
 
@@ -288,6 +357,7 @@ export default function create() {
     get ground() { return ground; },
     get t() { return simT; },
     sea: 0, // בלימה נוספת של הים הגבוה (setWave) — בלי תלות בגל המצויר
+    wind: null, // {x, z, k} — הרוח (render.wind), למפרשית
     swell: null, // (x, z) → גובה גל־העל (render.waveAt), או null כשאין גל — נקבע פעם אחת בצעד (update)
     emit: (type, p) => { if (!warming) ctx.emit(type, p); },
     hit(v, kind, otherVid, dv, x, z, dir) {
@@ -369,7 +439,7 @@ export default function create() {
   }
 
   function wake(v) {
-    if (!v.sleep) return;
+    if (!v.sleep || v.moor) return;
     v.sleep = false;
     v.still = 0;
   }
@@ -398,12 +468,13 @@ export default function create() {
       sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
+      moor: null, custom: null, // r5-boats: סירה קשורה (moor) · צבע פס ושדרוגים של סירה (setCustom)
       ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
-      _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _cabEye: null, _cabEyeT: null,
+      _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
@@ -417,6 +488,7 @@ export default function create() {
     const color = colorHex(opts.color) || (info.colors.length === 1 ? info.colors[0] : colorRng.pick(info.colors));
     const v = record(id, id0, info, normDriver(opts.driver || 'none'), color, opts.livery || null, opts.plate || null, Number(pose.heading) || 0);
     const isAir = info.kind === 'air';
+    if (opts.custom && info.kind === 'boat') v.custom = customOf(opts.custom);
     v.ph = isAir ? air.derive(info) : derive(info, v.upg);
     let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
     if (tg && v.driver === 'player' && !tg.inside(ps.x, ps.z)) ps = { ...tg.spots.player };
@@ -452,6 +524,7 @@ export default function create() {
     if (v.driver === driver) return;
     const prev = v.driver;
     v.driver = driver;
+    if (v.moor && driver !== 'none') { v.moor = null; v.sleep = false; v.still = 0; v.tier = 'full'; } // עלו לסירה — החבל משתחרר
     v.revHold = 0;
     if (driver === 'none') Object.assign(v.controls, ZERO, { handbrake: 1, brake: 1 });
     else Object.assign(v.controls, ZERO);
@@ -482,7 +555,7 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(info.id) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id) };
+      return { draft: info.b ? info.b.draft : undefined, len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(info.id) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id) };
     },
     spawn,
     despawn,
@@ -536,6 +609,41 @@ export default function create() {
       v.gear = 1; v.dir = 1;
       wake(v);
       if (v.vis) applyFrame(v, 1);
+    },
+    // r5-boats: moor(vid, {x, z, heading, lift?, v?, lock?}) — קושר סירה: עומדת במקום ומתנודדת על הגל, בלי פיזיקה. moor(vid, null) — משחרר.
+    // lift — מורמת מעל המים (מ') · v — זזה לבד במהירות הזאת (לשובל) · lock — טקסט: אי אפשר לעלות עליה עם E, והוא מוצג לשחקן.
+    // משתחררת לבד כשנהג עולה (setDriver / player.enter). moored(vid) → התנוחה או null
+    moor(id, pose) {
+      const v = list.get(id);
+      if (!v || !v.ph.boat) return false;
+      if (!pose) { if (v.moor) { v.moor = null; v.sleep = false; v.still = 0; } return true; }
+      const M = v.moor, fresh = !M || Math.abs(M.x - pose.x) + Math.abs(M.z - pose.z) > 5, m = M || { x: 0, z: 0, heading: 0, ph: numOf(v) * 1.7, lift: 0, v: 0, lock: null };
+      m.x = Number(pose.x); m.z = Number(pose.z); m.heading = Number(pose.heading) || 0; m.lift = Number(pose.lift) || 0; m.v = Number(pose.v) || 0; m.lock = pose.lock || null; if (Number.isFinite(pose.ph)) m.ph = pose.ph;
+      v.moor = m; v.sleep = true;
+      if (fresh) { v._d2 = 0; stepMoor(v); v.prevP.copy(v.p); v.prevQ.copy(v.q); if (v.vis) applyFrame(v, 1); }
+      return true;
+    },
+    bobAt,
+    // boatGeo(type, custom) → {shell, glass, detail} — הגאומטריה המשותפת של הסירה (לקריאה בלבד), או null כשהיא עוד נבנית ב-Worker
+    boatGeo(type, c) { const n = customOf(c), info = mkInfo(type); if (!info || info.kind !== 'boat') return null; if (n && n.key !== FACTORY(info)) return customReady(info, n) ? customGeo({ type: info.id, info, custom: n }) : null; return !ctx.sync && !nearReady(info.id) ? null : geomsFor(info.id, false); },
+    moored: (id) => { const v = list.get(id); return v && v.moor ? { x: v.moor.x, z: v.moor.z, heading: v.moor.heading, lock: v.moor.lock, v: v.moor.v } : null; },
+    // tuneBoat(vid, {v, a}) — מקדם מהירות ותאוצה של סירה (שדרוגי חנות הסירות); null — לפי המפעל
+    tuneBoat(id, t) {
+      const v = list.get(id);
+      if (!v || !v.ph.boat) return false;
+      v.upg.tune = t ? { v: Number(t.v) || 1, a: Number(t.a) || 1 } : null;
+      const old = v.ph; v.ph = derive(v.info, v.upg); v.ph.comY = old.comY; v.ph.comZ = old.comZ;
+      return true;
+    },
+    // setCustom(vid, {stripe, up}) — צבע הפס והשדרוגים שרואים על הסירה; null — כמו מהמפעל
+    setCustom(id, c) {
+      const v = list.get(id);
+      if (!v || !v.ph.boat) return false;
+      const n = customOf(c);
+      if ((n && n.key) === (v.custom && v.custom.key)) return true;
+      v.custom = n;
+      if (v.vis && (plain(v) || customReady(v.info, v.custom))) redraw(v);
+      return true;
     },
     // r4-ch34 (m20): push(vid, dvx, dvz) — תוספת מהירות קטנה (זרם בים, רוח). עד 1 מ"ש בקריאה
     push(id, dvx, dvz) {
@@ -696,6 +804,10 @@ export default function create() {
         const lk = lookOf(v.type), s = lk ? lk.seat : [0, info.d.gc + 0.7, 0];
         return { x: 0, y: s[1] - 0.42, z: s[2], eye: { x: 0, y: s[1] + 0.72, z: s[2] - 0.05 } };
       }
+      if (info.seatAt) { // r5-boats: המושב האמיתי ליד ההגה. הנוסע — בצד השני, באופנוע ים — מאחור על האוכף
+        const bx = info.seatAt[0], by = info.seatAt[1], bz = info.seatAt[2] + (info.lift || 0), back = info.jet && sx > 0 ? 0.46 : 0, x = info.jet ? 0 : -sx * by, z = -bx + back;
+        return { x, y: bz, z, eye: { x, y: bz + 1.14, z: z - 0.03 } };
+      }
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
       const G = geoCache.get(v.type) || geomsFor(v.type, true); // מיקום הדלת זהה בשתי הרמות — לא בונים את הקרובה בשביל זה
       // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
@@ -821,6 +933,7 @@ export default function create() {
       if (!v) continue;
       v._d2 = -1;
       if (v.towedBy) { v.tier = 'towed'; continue; }
+      if (v.moor) { v._d2 = fx0 == null ? 0 : (v.p.x - fx0) ** 2 + (v.p.z - fz0) ** 2; continue; } // r5-boats: קשורה — בלי פיזיקה, לא תופסת מקום
       let want;
       if (v.forced) want = v.forced;
       else if (v.driver === 'player') want = 'full';
@@ -954,7 +1067,7 @@ export default function create() {
     stepNo++;
     packVL();
     { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;
-      waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.swell = waveR || waveX ? swellFn : null; }
+      waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.wind = R && typeof R.wind === 'function' ? R.wind(E.wind || {}) : null; E.swell = waveR || waveX ? swellFn : null; }
     chooseTiers();
     air.update(dt);
     // 1) צעד לכל רכב פעיל
@@ -968,6 +1081,7 @@ export default function create() {
       if (!v) continue;
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
       v._coast = false; v._rest = false;
+      if (v.moor) { stepMoor(v); continue; }
       if (v.sleep || v.tier === 'towed') continue;
       if (v.info.kind === 'air') { air.stepOne(v, dt); if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.p.z - v.p.z === 0)) { v.p.copy(v.prevP); v.vel.set(0, 0, 0); } continue; }
       if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
@@ -1209,10 +1323,15 @@ export default function create() {
       const vis = v.vis;
       if (!vis) continue;
       if (v.info.kind === 'air') { if (cam) air.frameOne(v, v.sleep ? 1 : alpha, dtR, cam, night); if (vis.grp.visible && (v.damage > 0.6 || v.destroyed)) emitFx(v, dtR); continue; }
-      applyFrame(v, v.sleep ? 1 : alpha);
+      applyFrame(v, v.sleep && !v.moor ? 1 : alpha);
       const d = vis.grp.position.distanceTo(_cam);
       vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
       if (!vis.grp.visible) continue;
+      if (vis.sail) { // המנור נפתח אל הצד שאליו הרוח נושבת, חצי מהזווית שלה; קשורה — באמצע
+        const s = Math.sin(v.heading), c = Math.cos(v.heading), lx = E.wind ? E.wind.x * c + E.wind.z * s : 0, lz = E.wind ? -E.wind.x * s + E.wind.z * c : 1;
+        const from = Math.atan2(Math.abs(lx), lz), want = v.moor ? 0 : Math.sign(lx || 1) * Math.max(0.12, Math.min(1.25, from * 0.5)) + Math.sin(simT * 2.3) * 0.02;
+        vis.sail.rotation.y += (want - vis.sail.rotation.y) * Math.min(1, dtR * 1.6); vis.sail.scale.x = vis.sail.rotation.y < 0 ? -1 : 1; vis.sail.updateMatrix(); // הבטן של הבד — לצד שאליו הרוח נושבת
+      }
       // דו־גלגלי: נטייה בפנייה — atan(v·ω/g) לפי שינוי הכיוון, מוחלק (גם יוסף נוטה — הוא יושב במערכת של הרכב)
       if (v.info.form === 'bike') {
         // קצב הסיבוב לפי זמן הסימולציה (לא זמן הפריים — בכמה צעדים לפריים הוא היה מוטה)
