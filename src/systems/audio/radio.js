@@ -14,7 +14,7 @@ import { LEAD, TAIL } from './lib/render.js';
 import { makeSong, JINGLE } from './lib/songs.js';
 import { ONE } from './lib/sfxlib.js';
 
-const AHEAD = 40, XFADE = 0.35;
+const AHEAD = 40, REPEAT_S = 3, XFADE = 0.35;
 const CHUNK = [6, 12, 24];
 
 /* הג׳ינגלים (לפי data/radio/stations.json): קול טורבו — מהמחצבה; קלאסי — פיציקטו וקרן יער; שמחה — טריל קלרינט בפרייגיש ושתי נקישות תוף */
@@ -56,7 +56,7 @@ export function createRadio(o) {
     stations.set(s.id, { ...s, style: STYLE[s.id] || 'turbo', n: (saved.n && saved.n[s.id]) || 0, perm, sinceJingle: 0, jingleEvery: 1, resume: null, cur: null });
   }
   const st = { station: null, active: false, gen: 0, sess: null, prod: null, items: [], chunks: [], busyGen: -1, inflight: 0, fx: null, jingles: {},
-    stats: { late: 0, lateMs: 0, gaps: 0, gapMs: 0, songs: 0 } };
+    stats: { late: 0, lateMs: 0, repeats: 0, gaps: 0, gapMs: 0, songs: 0 } };
 
   const keep = () => { try { const n = {}; for (const [id, s] of stations) n[id] = s.n; o.store && o.store.set({ base, n }); } catch (e) { /* אחסון לא זמין */ } };
 
@@ -112,7 +112,15 @@ export function createRadio(o) {
     st.chunks = []; st.items = [];
     setTimeout(() => { try { S.out[DC](); } catch (e) { /* */ } }, (f + 0.3) * 1000);
   }
-  function play(it, a, buf) {
+  /* הקטע הבא עוד לא מוכן והמוזיקה עומדת להיגמר (מחשב תקוע) — חוזרים על הקטע האחרון, והשאר זז אחריו: מוזיקה ולא שקט (r4-audio-cuts).
+     מתזמנים REPEAT_S שניות מראש, כדי שגם תקיעה של 2 שנ׳ בדיוק אז לא תשאיר חור */
+  function cover() {
+    const W = st.wait, L = st.last; if (!W || !L || W.gen !== st.gen || L.gen !== st.gen || reserve() > REPEAT_S) return;
+    if (W.it === L.it ? Math.abs(W.a - L.b) > 1e-3 : !(W.it.prev === L.it && W.it.T0 == null)) return;
+    st.stats.repeats++;
+    L.it.T0 += L.b - L.a; play(L.it, L.a, L.buf, L.b);
+  }
+  function play(it, a, buf, b) {
     const S = st.sess; if (!S) return;
     const now = ac.currentTime;
     if (itemT0(it) == null) it.T0 = now + 0.06 - a;                 // הפריט הראשון בסשן — מתחיל ברגע שהקטע מוכן
@@ -121,6 +129,7 @@ export function createRadio(o) {
     let at = it.T0 + a - LEAD; const src = ac.createBufferSource(); src.buffer = buf; src.connect(it.g);
     if (at < now + 0.01) { const d = now + 0.02 - at; if (a > (it.firstA || 0)) { st.stats.late++; st.stats.lateMs += Math.round(d * 1000); o.emit('audio:late', { what: 'radio', ms: Math.round(d * 1000), title: it.title }); } else { st.stats.gaps++; st.stats.gapMs += Math.round(d * 1000); } it.T0 += d; at += d; }
     src.start(at);
+    if (it.kind === 'song' && b > a) st.last = { it, a, b, buf, gen: st.gen };
     const c = { it, a, src, end: at + buf.duration };
     src.onended = () => { try { src[DC](); } catch (e) { /* */ } const i = st.chunks.indexOf(c); if (i >= 0) st.chunks.splice(i, 1); };
     st.chunks.push(c);
@@ -154,17 +163,17 @@ export function createRadio(o) {
     const pre = it.pre && it.pre.get(a), n = chunkLen(it, a), b = pre ? pre.b : a + n;   // קטע מוכן מראש (warm)
     // מתקדמים בתוכנית מיד (הקטע הבא ייצא רק אחרי שזה יסתיים)
     if (b >= it.len - 1e-3) st.prod = { it: nextItem(s, it), a: 0 }; else st.prod = { it, a: b };
-    if (pre) { it.pre.delete(a); setGain(it, a, pre.buf); play(it, a, pre.buf); return; }
+    if (pre) { it.pre.delete(a); setGain(it, a, pre.buf); play(it, a, pre.buf, b); return; }
     if (it.kind === 'voice') { playVoice(it, a, it.buf); return; }
     if (it.kind === 'jingle' && st.jingles[it.st]) { if (a > 0) playVoice(it, a, st.jingles[it.st]); else play(it, 0, st.jingles[it.st]); return; }
-    st.busyGen = gen; st.inflight++;
+    st.busyGen = gen; st.inflight++; st.wait = { it, a, gen };
     try {
       const buf = await render(it, a, b);
       if (it.kind === 'jingle') st.jingles[it.st] = buf;
       if (gen !== st.gen) return;                                    // הוחלפה תחנה בינתיים
       setGain(it, a, buf);
-      play(it, a, buf);
-    } catch (e) { o.onError && o.onError(e); } finally { st.inflight--; if (st.busyGen === gen) st.busyGen = -1; }
+      play(it, a, buf, b);
+    } catch (e) { o.onError && o.onError(e); } finally { st.inflight--; if (st.busyGen === gen) { st.busyGen = -1; st.wait = null; } }
   }
   /* הג׳ינגלים — מרונדרים ברקע פעם אחת, כשאין רינדור אחר */
   async function warmJingles() {
@@ -219,11 +228,12 @@ export function createRadio(o) {
     if (s.cur) s.cur = null;
     return true;
   }
-  function park() {
+  function park(fade) {
     const s = st.station && stations.get(st.station);
     if (s && s.cur && s.cur.T0 != null) { const pos = ac.currentTime - s.cur.T0; if (pos > 0 && pos < s.cur.len - 8) s.resume = { it: s.cur, pos }; }
     if (s) { s.cur = null; s.cue = null; s.showCur = null; }
-    closeSession(0.12);
+    st.last = st.wait = null;
+    closeSession(fade || 0.12);
   }
 
   /* כל ~250 מ"ש: מכריזים על שירים שמתחילים, ומרנדרים קדימה */
@@ -239,6 +249,7 @@ export function createRadio(o) {
       }
     }
     st.items = st.items.filter((it) => it.T0 == null || now < it.T0 + it.len + TAIL || st.chunks.some((c) => c.it === it));
+    cover();
     const P = st.prod;
     if (P && st.busyGen !== st.gen) { const t0 = itemT0(P.it); if (t0 == null || t0 + P.a - now < AHEAD) produce(); }
     else if (!P) warmJingles();
@@ -261,7 +272,7 @@ export function createRadio(o) {
     setActive(on) {
       on = !!on; if (on === st.active) return;
       st.active = on;
-      if (!on) park(); else if (st.station && st.station !== 'off') begin();
+      if (!on) park(0.6); else if (st.station && st.station !== 'off') begin();
     },
     tick,
     /** תוכנית חיה מתחילה עכשיו (parts: [{kind:'jingle'|'voice', buf, title, show}]) — אם התחנה נשמעת, המוזיקה דועכת והתוכנית עולה */
