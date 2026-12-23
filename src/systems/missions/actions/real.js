@@ -168,7 +168,7 @@ export function realEnd() {
   const keep = c.placed.filter((p) => p.group.parent && p.group.parent.name === 'real-actions' && !c.held.has(p));
   for (const p of keep) c.props.delete(p);
   keepLeft(c.E, c, keep);
-  for (const p of c.props) p.dispose();
+  for (const p of c.props) { handOff(c.E, c, p); p.dispose(); }
   c.marker.dispose();
   const R = c.E.api('render');
   if (R && R.remove) R.remove(c.root);
@@ -191,7 +191,19 @@ function placeAt(c, p, at) {
   p.group.rotation.set(0, -(at.h || 0), 0);
   p.where = 'world';
 }
-function dropProp(c, p) { c.props.delete(p); p.dispose(); }
+// npc.hold: החפץ ביד ימין של הדמות עצמה, זז עם היד. אין npc.hold — הוא מול החזה שלה (frame)
+function handOn(E, p, who) {
+  const N = npcOf(E);
+  if (p.inHand || !N || typeof N.hold !== 'function' || !N.get(who)) return;
+  try { p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); if (N.hold(who, p.group) !== false) p.inHand = who; } catch { /* */ }
+}
+function handOff(E, c, p) {
+  if (!p.inHand) return;
+  try { npcOf(E).hold(p.inHand, null); } catch { /* */ }
+  p.inHand = null;
+  c.root.add(p.group);
+}
+function dropProp(c, p) { handOff(c.E, c, p); c.props.delete(p); p.dispose(); }
 // כל פעולה שקרתה — אירוע (לבדיקות, לצלילים, ליומן): {id, step, action, prop}
 const HIST = []; // כל הפעולות (גם של משימות שנגמרו), עד 300 אחרונות — לבדיקות
 let ACTN = 0;
@@ -210,7 +222,7 @@ export function realState(E) {
   let pose = null;
   try { const P = E && E.api('player'); pose = P && P.action ? P.action() : null; } catch { /* */ }
   if (!c) return { active: false, pose, hist: HIST.slice() };
-  const where = (p) => { const o = p.group.parent; if (!o) return 'none'; if (o.name === 'yosef-root') return 'hand'; if (o.name === 'real-actions') return c.held.has(p) ? 'npc' : 'world'; return p.state === 'car' ? 'car' : 'other'; };
+  const where = (p) => { if (p.inHand) return 'npc'; const o = p.group.parent; if (!o) return 'none'; if (o.name === 'yosef-root') return 'hand'; if (o.name === 'real-actions') return c.held.has(p) ? 'npc' : 'world'; return p.state === 'car' ? 'car' : 'other'; };
   return {
     active: true, pose, hand: c.hand ? c.hand.kind : null, cargo: c.cargo.map((p) => p.kind), placed: c.placed.map((p) => p.kind),
     held: [...c.held].map(([p, who]) => [p.kind, who]), props: [...c.props].map((p) => ({ kind: p.kind, where: where(p), y: Math.round(p.group.getWorldPosition(new THREE.Vector3()).y * 100) / 100 })),
@@ -245,7 +257,8 @@ function frame(dt) {
     if (!p.group.visible) continue; // עוד בכיס (המסירה בהמשך השיחה)
     if (lift && N.gesture && !g.rider && !p.reach) N.gesture(who, 'hold', 1.6); // היד מושטת ומחזיקה — החפץ לא מרחף ליד גוף עם ידיים שמוטות
     const h = g.heading || 0;
-    if (p.inHand) continue; // מחובר ליד עצמה (npc.hold)
+    if (p.inHand && p.group.parent) continue; // מחובר ליד עצמה (npc.hold)
+    if (p.inHand) { p.inHand = null; c.root.add(p.group); }
     const rc = p.reach || 0; // מושיט (scenes.js): החפץ יוצא קדימה עם היד
     p.group.position.set(g.x + fwdX(h) * (0.34 + 0.22 * rc) + Math.cos(h) * 0.12 * rc, (g.y || 0) + drawLift(c.E, g) + 1.0 + 0.1 * rc, g.z + fwdZ(h) * (0.34 + 0.22 * rc) + Math.sin(h) * 0.12 * rc);
     p.group.rotation.set(0, -h, 0);
@@ -1145,6 +1158,8 @@ export function withHandoff(base) {
     const r = base.tick(M, s, st, E, dt);
     const ho = s.handoff, c = rt(E);
     if (st.ho.line >= 0 && (r === 'done' || (E.npcLine && E.npcLine() >= st.ho.line))) { st.ho.line = -1; st.ho.prop.group.visible = true; }
+    // הדמות יכולה להופיע אחרי שהשלב התחיל — החפץ נכנס ליד שלה כשהיא כאן
+    if (!st.ho.moved && ho.from !== 'yosef' && !st.ho.prop.inHand && c.held.get(st.ho.prop) === ho.from) handOn(E, st.ho.prop, ho.from);
     if (st.ho.phase === 'talk' && r === 'done') { st.ho.phase = 'pass'; st.ho.t = 0; }
     if (st.ho.phase === 'pass') {
       st.ho.t += dt;
@@ -1155,6 +1170,7 @@ export function withHandoff(base) {
         if (ho.to === 'yosef' && c.hand === pr) { act(M, s, E, 'receive', pr); E.notify(`${ho.label || ho.prop.label || 'קיבלת'}`, { kind: 'ok' }); st.ho.t = 1.2; }
         else if (ho.to === ho.from) { st.ho.moved = true; st.ho.t = 9; act(M, s, E, 'show', pr); return 'done'; }
         else {
+        handOff(E, c, pr);
         c.held.delete(pr);
         act(M, s, E, ho.to === 'yosef' ? 'receive' : 'give', pr);
         if (ho.to === 'yosef') {
@@ -1166,6 +1182,7 @@ export function withHandoff(base) {
           if (c.hand === pr) c.hand = null;
           c.root.add(pr.group);
           c.held.set(pr, ho.to);
+          handOn(E, pr, ho.to);
           const N = npcOf(E);
           if (N) { N.talk(ho.to, true); setTimeout(() => { try { N.talk(ho.to, false); } catch { /* */ } }, 1200); }
         }
@@ -1191,9 +1208,7 @@ export function withHandoff(base) {
 // ---------- הידיים של הסצנות (scenes.js, act.give): אותם חפצים ואותן ידיים כמו במסירה שבסוף שיחה ----------
 export function sceneHands(getE) {
   const list = new Set(); // מה שהסצנה יצרה
-  // npc.hold (מכונה 53): החפץ ביד ימין של הדמות. אין — הוא מול החזה שלה (frame)
-  const hold = (E, p, who) => { const N = npcOf(E); try { if (N && typeof N.hold === 'function') { p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); if (N.hold(who, p.group) !== false) p.inHand = who; } } catch { /* */ } };
-  const unhold = (E, c, p) => { if (!p.inHand) return; const N = npcOf(E); try { N.hold(p.inHand, null); } catch { /* */ } p.inHand = null; c.root.add(p.group); p.group.scale.setScalar(1); };
+  const hold = handOn, unhold = handOff;
   return {
     // חפץ ביד של holder. כבר יש לו כזה (המסירה של השלב) — משתמשים בו, לא יוצרים שני
     show(P, holder) {
