@@ -331,6 +331,18 @@ export default function create() {
     }
     return false;
   }
+  // המצלמה מבחוץ: כמה רחוק אפשר ללכת מ-o בכיוון d לפני קיר של אחד הבתים (null — אין קיר). בלי הקצאות
+  function camHit(o, d, far) {
+    if (!ready || inside || (house8 && house8.isInside())) return null;
+    const n8 = !!house8, near0 = nearHome(o.x, o.z);
+    if (!near0 && !(n8 && house8.solidNear(o.x, o.z))) return null;
+    if (o.y > Hb + 9) return null;
+    for (let t = 0.3; t < far; t += 0.15) {
+      const X = o.x + d.x * t, Z = o.z + d.z * t;
+      if ((near0 && inBlocked(X, Z, 0.15)) || (n8 && house8.solidAt(X, Z))) return Math.max(0.3, t - 0.15);
+    }
+    return null;
+  }
   // r6-cpu: רדיוס סביב הבית (במערכת המקומית) — רחוק ממנו אין קירות לבדוק ואין דלת
   let farR2 = -1;
   function nearHome(X, Z) {
@@ -555,6 +567,7 @@ export default function create() {
       parkedCars: () => (house8 ? house8.parkedCars() : []),
       syncCars: () => (house8 ? house8.syncCars() : false),
       // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
+      camHit,
       padClear: (on) => (house8 ? house8.padClear(on) : null), // המנחת: לפנות את המסוק החונה (משימות)
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),

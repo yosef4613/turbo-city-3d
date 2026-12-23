@@ -118,6 +118,14 @@ export function createHouse8(env) {
     ctx.emit('home8:built', { ext: n, near: stats.near, far: stats.far });
   }
 
+  // האם הנקודה בתוך אחד הבניינים (למצלמה של השחקן מבחוץ — שלא תיכנס לקירות)
+  function solidAt(X, Z, pad = 0.15) {
+    if (!built || !built.tall) return false;
+    const lx = X - cfg.origin[0], lz = Z - cfg.origin[1];
+    if (lx * lx + lz * lz > farR2) return false;
+    for (const r of built.tall) if (lx > r[0] - pad && lx < r[2] + pad && lz > r[1] - pad && lz < r[3] + pad) return true;
+    return false;
+  }
   function inBlocked(X, Z, pad = 0) {
     const lx = X - cfg.origin[0], lz = Z - cfg.origin[1];
     if (lx * lx + lz * lz > farR2) return false;
@@ -449,6 +457,8 @@ export function createHouse8(env) {
       const P = layout && layout.pad; if (!P) return null;
       const w = toW(P.x, P.z); return { x: round(w.x), z: round(w.z), r: P.r, y: round(Y0 + (built.padTop || 0)) };
     },
+    solidAt,
+    solidNear: (X, Z) => { const lx = X - cfg.origin[0], lz = Z - cfg.origin[1]; return !!built && lx * lx + lz * lz < farR2; },
     setLevels(e, i, rebuild = true) {
       const ne = Math.max(1, Math.min(MAX_LEVEL, e | 0 || 1)), ni = Math.max(1, Math.min(MAX_LEVEL, i | 0 || 1));
       const changed = ne !== ext;

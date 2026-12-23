@@ -114,6 +114,11 @@ export default function createPlayer() {
     },
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
+      // הבתים (home) לא נמצאים ברשת של העיר — שהמצלמה לא תיכנס לקירות שלהם (r4-gfx-inside2)
+      let H = null; try { H = ctx.api('home'); } catch (e) { /* */ }
+      const lim = r && r.point ? Math.hypot(r.point.x - o.x, r.point.y - o.y, r.point.z - o.z) : far;
+      const h = H && H.camHit ? H.camHit(o, d, lim) : null;
+      if (h != null) return { point: { x: o.x + d.x * h, y: o.y + d.y * h, z: o.z + d.z * h } };
       return r && r.point ? r : null;
     },
   };
