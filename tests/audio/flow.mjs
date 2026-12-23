@@ -259,7 +259,8 @@ function why(c) {
 const group = (L, f) => { const o = {}; for (const x of L) { const k = f(x); o[k] = (o[k] || 0) + 1; } return Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1])); };
 for (const c of cuts) c.why = why(c);
 const starts = R.rows.filter((r) => r.k === 'start'), silAll = R.rows.filter((r) => r.k === 'silence' && r.sec > 1),
-  sil = silAll.filter((r) => !r.dlg || r.sec > 3);              // הפסקה טבעית בין שורות של שיחה (עד 3 שנ׳, כולל צלצול) — נספרת בנפרד
+  ring = (r) => R.rows.some((x) => x.k === 'ui:phone' && x.x === 'true' && x.t > r.t && x.t < r.t + r.sec),   // צלצול של שיחה נכנסת — לא שקט
+  sil = silAll.filter((r) => !r.dlg || (r.sec > 3 && !ring(r)));              // הפסקה טבעית בין שורות של שיחה (עד 3 שנ׳, כולל צלצול) — נספרת בנפרד
 const ends = new Map(R.rows.filter((r) => r.k === 'end').map((r) => [r.id, r]));
 const S = {
   minutes: Math.round(R.sec / 6) / 10, voices: starts.length,

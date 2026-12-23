@@ -43,7 +43,20 @@ Object.assign(CELLS, {
 const bname = (id) => (BRANDS[id] && BRANDS[id].name) || id;
 const bcol = (id) => (BRANDS[id] && BRANDS[id].colors) || {};
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function fit(g, str, maxW, size, weight) { let s = size; do { g.font = `${weight} ${s}px ${FONT}`; if (g.measureText(str).width <= maxW) break; s -= 2; } while (s > 8); return s; }
+// הגודל הגדול ביותר בסדרה size, size-2, … שבו הטקסט נכנס ל-maxW (או תחתית הסדרה). (r4-load) רוחב טקסט כמעט ליניארי בגודל:
+// מדידה אחת נותנת ניחוש, ומשם בודקים כלפי מעלה/מטה — אותה תוצאה כמו לרדת צעד־צעד מ-size, ב-2–3 מדידות במקום עד 30
+function fit(g, str, maxW, size, weight = 700) {
+  const ok = (s) => { g.font = `${weight} ${s}px ${FONT}`; return g.measureText(str).width; };
+  const w0 = ok(size);
+  const n = Math.ceil((size - 8) / 2) - 1; // הצעד האחרון בסדרה (מעל 8) — נשאר גם אם הטקסט לא נכנס
+  if (w0 <= maxW || n < 1) return size;
+  let k = Math.max(1, Math.min(n, Math.ceil((size - (size * maxW) / w0) / 2))), good = k === n || ok(size - 2 * k) <= maxW;
+  if (good) while (k > 1 && ok(size - 2 * (k - 1)) <= maxW) k--;
+  else do { k++; } while (k < n && ok(size - 2 * k) > maxW);
+  const s = size - 2 * k;
+  g.font = `${weight} ${s}px ${FONT}`;
+  return s;
+}
 function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
   g.save(); g.direction = 'rtl'; g.textAlign = align; g.textBaseline = 'middle'; fit(g, str, maxW, size, weight); g.fillStyle = color; g.fillText(str, x, y); g.restore();
 }
@@ -72,7 +85,7 @@ function wayfind(g, rect, main, sub, icon, arrow = '↑', bg = '#14324a') {
 }
 
 /** createLandsideSigns(ctx) → { tex, uvOf(name), cellRect(name), paint(name, tod, extra), refresh(tod, extra), patcher } */
-export function createLandsideSigns(ctx, S) {
+export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל: yield אחרי כל תא (shared/slice.js)
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', { willReadFrequently: true }); // r4-stall-drive: ראו ../signs.js
   const tex = new THREE.CanvasTexture(cv);
@@ -236,24 +249,27 @@ export function createLandsideSigns(ctx, S) {
     text(g, '↓', x + 52, y + h / 2 + 2, 80, 76, accent, 'center', 800);
   }
 
+  const WITH_LOGO = { 'taxi-big': ['airport-taxi'], 'taxi-pole': ['airport-taxi'], 'hotel-name': ['apt-hotel'], 'hotel-pylon': ['apt-hotel'], 'bus-ad1': ['aurelia'], 'bus-ad2': ['apt-dutyfree'] };
+  const seen = {}; // כמה לוגואים היו בציור האחרון של התא
   function paint(name) {
     const r = CELLS[name], fn = P[name];
     if (!r || !fn) return;
+    if (WITH_LOGO[name]) seen[name] = WITH_LOGO[name].filter((id) => logoOf(id)).length;
     g.save(); g.beginPath(); g.rect(...r); g.clip(); fn(r); g.restore();
   }
-  function paintAll() {
+  function* paintAll() {
     g.fillStyle = '#26292c'; g.fillRect(0, 0, W, H);
-    for (const k of Object.keys(P)) paint(k);
+    for (const k of Object.keys(P)) { paint(k); yield; }
     g.fillStyle = '#121416'; g.fillRect(...CELLS.dark);
     g.fillStyle = '#8c949b'; g.fillRect(...CELLS.metal);
     g.fillStyle = '#f2f2ee'; g.fillRect(...CELLS.white);
   }
-  paintAll();
-  patcher.prime();
+  yield* paintAll();
+  // (r4-load) primes — ההעלאה ברצועות, אחרי הבנייה (city/index.js); בלי הרשימה — עכשיו
+  if (primes) primes.push(tex); else patcher.prime();
   // תאים שתלויים בלוגואים (נצבעים מחדש כשנטענו)
-  const WITH_LOGO = { 'taxi-big': ['airport-taxi'], 'taxi-pole': ['airport-taxi'], 'hotel-name': ['apt-hotel'], 'hotel-pylon': ['apt-hotel'], 'bus-ad1': ['aurelia'], 'bus-ad2': ['apt-dutyfree'] };
   const WITH_BRAND = { airport: 'welcome', rental: 'rent-main' };
-  const seen = {}, brandSeen = new Set(); let fn = 0;
+  const brandSeen = new Set(); let fn = 0;
   const dirty = new Set();
 
   return {
@@ -265,7 +281,7 @@ export function createLandsideSigns(ctx, S) {
     frame() {
       fn++;
       if (fn % 45 === 0) {
-        for (const [cell, ids] of Object.entries(WITH_LOGO)) { const n = ids.filter((id) => logoOf(id)).length; if (n !== (seen[cell] || 0)) { seen[cell] = n; dirty.add(cell); } }
+        for (const [cell, ids] of Object.entries(WITH_LOGO)) { const n = ids.filter((id) => logoOf(id)).length; if (n !== (seen[cell] || 0)) dirty.add(cell); }
         for (const id in WITH_BRAND) {
           if (brandSeen.has(id) || !hasPart(id, 'logo')) continue;
           brandSeen.add(id);

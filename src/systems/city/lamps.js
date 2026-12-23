@@ -99,6 +99,8 @@ export function buildLampField(entries, U, C = LAMP_CELL, S = LAMP_SLOTS) {
       where[a[s][1]].push(o + 3);
     }
   }
+  const cells = cand.size;
+  cand.clear(); // r4-stall-gc: set() למטה חולק הקשר עם הבנייה והחזיק את כל המועמדים (~220 אלף צמתים בערימה) לכל המשחק
   const tex = new THREE.DataTexture(data, NX * S, NZ, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -110,7 +112,7 @@ export function buildLampField(entries, U, C = LAMP_CELL, S = LAMP_SLOTS) {
   }
   const on = entries.map(() => true);
   return {
-    tex, overflow, cells: cand.size, NX, NZ, x0, z0,
+    tex, overflow, cells, NX, NZ, x0, z0,
     // מדליק/מכבה פנס בטקסטורה; מחזיר true אם השתנה (ההעלאה — פעם אחת, אחרי כל השינויים)
     set(idx, v) {
       if (!where[idx] || on[idx] === v) return false;

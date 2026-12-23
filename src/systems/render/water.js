@@ -102,7 +102,14 @@ function bakeShore(R, G, N, k, lakes) {
   return out;
 }
 
+// lakes === 'later' — המים נבנים לפני שהעולם נטען (render.init) ומוחלפים ב-world:loaded: טקסטורות של פיקסל אחד, בלי האפייה
+function bareMask() {
+  const px = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; return t; };
+  const n = WGRID.n * WGRID.n;
+  return { mask: px(0, 0, 0, 0), flow: px(128, 128, 0, 255), grid: new Uint8Array(n), wdist: new Float32Array(n).fill(1e9) };
+}
 export function bakeMask(lakes) {
+  if (lakes === 'later') return bareMask();
   const N = MASK.res, k = N / MASK.size;
   const sea = makeCanvas(N), g = sea.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
@@ -212,7 +219,9 @@ export function waterDist(wdist, x, z) {
 // ---------- טקסטורת הגלים (מתאחה) ----------
 // RG — הנורמל האופקי (סטיית תקן קבועה), B — גובה, A — תחרת קצף (הקירות של תאי Worley, בשני גדלים). הגלים — רכסים חדים
 // ועמקים רחבים (exp(sin)), רובם בערך לאותו כיוון; השיידר דוגם בסיבובים ובגדלים שונים, כך שהחזרה לא נראית.
-export function makeNormalTexture(n = 256) {
+let normalData = null; // הנתונים נשמרים — המים נבנים פעמיים בעלייה
+function normalPixels(n) {
+  if (normalData && normalData.length === n * n * 4) return normalData;
   let seed = 9173;
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const TAU = Math.PI * 2, NN = n * n, H = new Float32Array(NN), DX = new Float32Array(NN), DY = new Float32Array(NN);
@@ -251,7 +260,11 @@ export function makeNormalTexture(n = 256) {
     data[q] = b8(0.5 - DX[j] * ks); data[q + 1] = b8(0.5 - DY[j] * ks);
     data[q + 2] = b8((H[j] - lo) / (hi - lo)); data[q + 3] = b8(lace[j]);
   }
-  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  normalData = data;
+  return data;
+}
+export function makeNormalTexture(n = 256) {
+  const t = new THREE.DataTexture(normalPixels(n), n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1070,6 +1083,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
 
   const out = {
     mesh,
+    bare: lakes === 'later', // מסכה ריקה — חייבים להחליף לפני הציור הראשון
     uniforms,
     renderReflection,
     // r4-fast2x: מים מוסתרים לגמרי — רשת דלילה (6 אלף משולשים ולא 180 אלף): מספיקה לשאילתת ההסתרה של הפריים הבא

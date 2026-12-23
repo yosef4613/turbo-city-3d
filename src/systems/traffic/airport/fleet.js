@@ -20,25 +20,19 @@
 // מספר כשהעטיפה לא מתאימה לסוג (מטען / נוסעים) — נבחרת עטיפה מהקבוצה הנכונה לפי אותו מספר.
 import * as THREE from 'three';
 import { PLANE_INFO } from './layout.js';
-import { buildType, gearParts, unitGeos, ROW } from './fleet_mesh.js';
+import { gearParts, unitGeos, ROW } from './fleet_mesh.js';
+import { TABLE, RH, TYPES, kindData } from './fleet_job.js';
 import { paintRow, loadLogos, logosLoaded } from './livery_q.js';
 import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast } from './logo_decode.js';
 
-/** טבלת העטיפות (שורה באטלס לכל אחת) */
-const TABLE = [
-  { id: 'aurelia:0', cargo: false }, { id: 'sunbeak:0', cargo: false }, { id: 'zebrano:0', cargo: false }, { id: 'coral:0', cargo: false },
-  { id: 'tidewind:1', cargo: false }, { id: 'skyline:0', cargo: false }, { id: 'crateway:0', cargo: true }, { id: 'boxline:0', cargo: true },
-  { id: 'mirage:0', cargo: false }, { id: 'confetti:0', cargo: false }, { id: 'swiftpak:0', cargo: true }, { id: 'pelicarga:0', cargo: true },
-];
-// 12 שורות של 192 פיקסלים = 2048×2304 (כל 12 החברות; השורה נמוכה מעט מ-256 — מספיק לגוף בגודל אמיתי)
-const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
-const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
+const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
 const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, HYST = 15, D_LOAD = 900;
 
-export function createFleet({ ctx, root, layout }) {
+// pre — הנתונים מה-Worker (fleet_job.buildFleetData) או null: מחשבים כאן, אותה תוצאה
+export function createFleet({ ctx, root, layout, pre = null }) {
   const group = new THREE.Group();
   group.name = 'airport-fleet';
   root.add(group);
@@ -72,7 +66,7 @@ export function createFleet({ ctx, root, layout }) {
       const marksOnly = st.painted && !st.logos && has;
       g2.save();
       if (!marksOnly) g2.clearRect(0, r * RH, ROW.W, RH);
-      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly);
+      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly, pre && pre.rows[r]);
       g2.restore();
       st.painted = true; st.logos = has; n++;
       if (started && !test) patcher.queue(0, r * RH, ROW.W, RH); else patcher.patch(0, r * RH, ROW.W, RH);   // לפני ההעלאה הראשונה — כלום (היא תיקח את הקנבס כמו שהוא)
@@ -81,10 +75,10 @@ export function createFleet({ ctx, root, layout }) {
     if (patcher.stale() && !patcher.pending() && (!loadStarted || loadDone) && !dirtyRows()) patcher.mips();
     return n;
   }
-  function startLoad() {
+  function startLoad(all = false) {
     if (loadStarted) return loadP;
     loadStarted = true;
-    loadP = loadLogos(TABLE.map((e) => e.id))
+    loadP = loadLogos(TABLE.map((e) => e.id), all)
       .catch((e) => { if (ctx && ctx.warn) ctx.warn('הצי: הלוגואים לא נטענו — ' + (e && e.message)); })
       .then(() => { loadDone = true; });
     return loadP;
@@ -97,13 +91,14 @@ export function createFleet({ ctx, root, layout }) {
   function preload() {
     if (loadStarted) return loadP;
     setFast(true);
-    return startLoad().then(() => { setFast(false); if (!started) paintDirty(ROWS); });
+    return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
   }
   // בבנייה (init — מסך הטעינה מוצג): כל שורות האטלס (בלי לוגואים) מצוירות, והאטלס עולה לכרטיס פעם אחת, עם מיפמפים.
   // במשחק נשארות רק העלאות של שורות בודדות (כשהלוגואים מגיעים) ובניית מיפמפים אחת בסוף.
   const tPaint = performance.now();
   paintDirty(ROWS);
   const paintMs = Math.round(performance.now() - tPaint);
+  if (pre) pre.rows = []; // ~13 מ"ב — כבר בקנבס
   patcher.prime();
 
   // ---------- החומרים ----------
@@ -149,7 +144,8 @@ export function createFleet({ ctx, root, layout }) {
   function kindOf(type) {
     let k = kinds.get(type);
     if (k) return k;
-    const full = buildType(type, false), lod = buildType(type, true);
+    const [full, lod] = (pre && pre.kinds[type]) || kindData(type);
+    if (pre) delete pre.kinds[type];
     const gp = gearParts(full.gear);
     k = {
       type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],

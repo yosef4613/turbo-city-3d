@@ -34,7 +34,9 @@ export function signGeometry(P, N, UV, EM) {
   return g;
 }
 
-const W = 2048;
+// הרוחב: שני תאים של 1024 והמרווחים (2 פיקסלים) בשורה אחת. (r4-load: ב-2048 נכנס רק אחד — האטלס היה בגובה 10656, מעל
+// המותר בחלק מהכרטיסים, ו-three הקטין אותו — שלטים מטושטשים)
+const W = 2052;
 export class SignBoard {
   constructor() {
     this.cells = []; // { w, h, s (קנה מידה באטלס), draw, x, y, pw, ph }
@@ -42,6 +44,7 @@ export class SignBoard {
     this.mesh = null; this.canvas = null; this.tex = null;
   }
   // תא באטלס: w×h (פיקסלים של הציור), draw(g, w, h); maxW — רוחב מרבי באטלס (הקטנה)
+  // draw = null — תא שמצויר בחלקים אחרי finish (paint)
   cell(w, h, draw, maxW = 1024) {
     const s = Math.min(1, maxW / w);
     this.cells.push({ w, h, s, draw, x: 0, y: 0, pw: Math.ceil(w * s), ph: Math.ceil(h * s) });
@@ -62,19 +65,22 @@ export class SignBoard {
     if (this.mesh || !this.items.length) return this.mesh;
     // אריזה במדפים (גובה יורד), רוחב 2048
     const order = this.cells.map((c, i) => i).sort((a, b) => this.cells[b].ph - this.cells[a].ph);
-    let x, y, shelf;
+    // כל תא — במדף הראשון שיש בו מקום לרוחבו (הגבהים יורדים, אז הוא תמיד נכנס לגובה): האטלס נמוך יותר — מתחת ל-8192
+    // ועדיין גבוה מדי (maxH) — כל התאים מוקטנים ואורזים שוב
+    let y;
     for (let k = 1; ; ) {
-      x = y = shelf = 0;
+      const shelves = []; y = 0; // { x, y }
       for (const i of order) {
         const c = this.cells[i];
-        if (x + c.pw > W) { x = 0; y += shelf + 2; shelf = 0; }
-        c.x = x; c.y = y; x += c.pw + 2; shelf = Math.max(shelf, c.ph);
+        let s = shelves.find((q) => q.x + c.pw <= W);
+        if (!s) { s = { x: 0, y }; shelves.push(s); y += c.ph + 2; }
+        c.x = s.x; c.y = s.y; s.x += c.pw + 2;
       }
-      if (y + shelf <= maxH || k < 0.2) break;
-      k *= Math.min(0.96, Math.sqrt(maxH / (y + shelf)));
+      if (y - 2 <= maxH || k < 0.2) break;
+      k *= Math.min(0.96, Math.sqrt(maxH / (y - 2)));
       for (const c of this.cells) { c.pw = Math.max(4, Math.ceil(c.w * c.s * k)); c.ph = Math.max(4, Math.ceil(c.h * c.s * k)); }
     }
-    const H = Math.max(4, Math.ceil((y + shelf) / 4) * 4);
+    const H = Math.max(4, Math.ceil((y - 2) / 4) * 4);
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
     if (cpu) this.canvas.getContext('2d', { willReadFrequently: true });
@@ -119,13 +125,16 @@ export class SignBoard {
     for (const it of this.items) { if (it.hidden) this.hide(it); it.geo = null; }
     return this.mesh;
   }
-  draw(i) {
+  draw(i) { if (this.cells[i].draw) this.within(i, this.cells[i].draw); }
+  // ציור חלק מתא, מעל מה שכבר יש בו (העלאה לכרטיס — כשהקורא מסמן tex.needsUpdate)
+  paint(i, fn) { if (this.canvas) this.within(i, fn, false); }
+  within(i, fn, clear = true) {
     const c = this.cells[i], g = this.canvas.getContext('2d');
     g.save();
     g.beginPath(); g.rect(c.x, c.y, c.pw, c.ph); g.clip();
-    g.clearRect(c.x, c.y, c.pw, c.ph);
+    if (clear) g.clearRect(c.x, c.y, c.pw, c.ph);
     g.translate(c.x, c.y); g.scale(c.pw / c.w, c.ph / c.h);
-    try { c.draw(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
+    try { fn(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
     g.restore();
   }
   // ציור מחדש של תא (למשל אחרי טעינת המותגים) — העלאה של האטלס בפריים הבא

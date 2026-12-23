@@ -1,6 +1,7 @@
 // גשרים: פרופיל הסיפון, הקורה, קירות התמך והעמודים, המעקה, הגשר התלוי (מגדלים, כבלים ראשיים, כבלי תלייה, אורות בלילה),
 // גשר האי הארוך, והמסילה המוגבהת עם התחנות.
 import { col, mixCol } from './geo.js';
+import { drain } from '../../shared/slice.js';
 import { K } from './materials.js';
 import { isWater as terrainWater, inRiver, RIVER_LEVEL, SEA_LEVEL } from '../../shared/terrain.js';
 import { CURB_H, ROAD_LIFT } from './roads.js';
@@ -364,11 +365,13 @@ const rot = (x, z) => [-z, x];
 const PAR = [K.PLAIN, 0, 3, 0];
 
 /** המבנה של כל הגשרים (בשכבת walls). מחזיר רשימת אורות (לבדיקות). */
-export function buildBridges(net, env) {
+export function buildBridges(net, env) { return drain(buildBridgesSteps(net, env)); }
+export function* buildBridgesSteps(net, env) { // (r4-load) yield אחרי כל קשת
   const info = [];
   for (const q of net.E) {
     const S = q.draw || q.samples;
     if (!q.struct || !S || S.length < 2) continue;
+    yield;
     const mid = q.e.bridgeType === 'bascule' ? { x: 1010, z: TB.zc - 30 } : S[S.length >> 1]; // (r4-bridges) באריח הנמל השכן
     const g = env.geo(mid.x, mid.z, 'walls');
     const type = q.e.bridgeType || 'beam';
