@@ -32,7 +32,7 @@ export function buildPier({ env, ctx }) {
   for (const f of FINGERS) {
     const cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, l = f.z1 - f.z0, out = f.z1 <= PIER.z0 + 0.01 ? f.z0 : f.z1;
     w.box(cx, FINGER_Y - 0.2, cz, f.x1 - f.x0, l, 0.2, 0, C.woodD, PL, { topCol: C.wood, bottom: true });
-    for (const z of l > 7 ? [out + Math.sign(cz - out) * 0.35, cz] : [out + Math.sign(cz - out) * 0.3]) { w.cyl(cx, -3, z, 0.14, 0.14, 4.75, 7, C.pile, PL); w.cyl(cx, 1.73, z, 0.17, 0.04, 0.18, 7, C.white, PL); }
+    for (const z of l > 7 ? [out + Math.sign(cz - out) * 0.35, cz] : [out + Math.sign(cz - out) * 0.3]) { w.cyl(cx, -3, z, 0.14, 0.14, 4.75, 5, C.pile, PL); w.cyl(cx, 1.73, z, 0.17, 0.04, 0.18, 5, C.white, PL); }
     env.addDeck({ ei: -1, ax: cx, az: f.z0, bx: cx, bz: f.z1, ya: FINGER_Y, yb: FINGER_Y, w: (f.x1 - f.x0) / 2 + 0.12, ext: false });
   }
 

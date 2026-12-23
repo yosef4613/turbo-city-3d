@@ -878,8 +878,8 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
         const ang = Math.atan2(nx, nz);
         q.setFromAxisAngle(up, ang); m.compose(new THREE.Vector3(cx, 0.05, cz), q, one);
         const bob = [cx, cz, rng() * 6.28, Math.max(0.25, 1.4 - L * 0.06)];
-        bodyI.push({ g: geo.body, m: m.clone(), bob });
-        farI.push({ g: farGeo(t, liv), m: m.clone(), bob });
+        bodyI.push({ g: geo.body, m: m.clone(), bob, pier: piers.indexOf(p) });
+        farI.push({ g: farGeo(t, liv), m: m.clone(), bob, pier: piers.indexOf(p) });
         glassI.push({ g: geo.glass, m: m.clone(), bob, col: rng2() < 0.45 ? null : GLASS_DARK }); // רק בחלק מהסירות מישהו על הסיפון
         boats++;
         s += B + 2.2;
@@ -902,7 +902,11 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
     glassI.push({ g: w.build(), m: m.clone(), bob: [x, z, bob[2], -1.6], col: new THREE.Color(c === 'red' ? '#ff3020' : c === 'green' ? '#30ff70' : '#ffd040') }); // משרעת שלילית = מהבהב
   }
   let cx = 0, cz = 0; for (const it of bodyI) { cx += it.bob[0]; cz += it.bob[1]; } cx /= Math.max(1, bodyI.length); cz /= Math.max(1, bodyI.length);
-  return { body: mergeBob(bodyI), glass: mergeBob(glassI), far: mergeBob(farI), boats, buoys: buoys.length, cx, cz };
+  // r5-boats: המצופים ראשונים ואחריהם המזחים לפי הסדר — כדי ש-transit יצייר חלק מהמזחים מפורט וחלק פשוט, כל אחד ברצף אחד
+  const nB = buoys.length, front = (L) => [...L.slice(L.length - nB), ...L.slice(0, L.length - nB)], cnt = (it) => it.g.attributes.position.count;
+  const ranges = (L) => { const out = [0]; let s = 0; L.forEach((it, i) => { while (i >= nB && out.length < it.pier + 2) out.push(s); s += cnt(it); }); while (out.length < piers.length + 2) out.push(s); return out; }; // [0, תחילת מזח 0, מזח 1, …, הסוף]
+  const bodyO = front(bodyI), farO = front(farI);
+  return { ranges: { body: ranges(bodyO), far: ranges(farO) }, body: mergeBob(bodyO), glass: mergeBob(glassI), far: mergeBob(farO), boats, buoys: buoys.length, cx, cz };
 }
 // החומר המנדנד: stdMat עם bob בשיידר הקודקודים. glow — לחלונות ולאורות: הפליטה בצבע הקודקוד, ואורות המצופים מהבהבים
 export function marinaMat(uTime, glow) {
