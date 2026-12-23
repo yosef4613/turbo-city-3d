@@ -7,7 +7,7 @@
 //   m25.archive — חדר העיון בארכיון: הספר, הזכוכית המגדלת, הסדק בכנף, והשחר בחלון
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, doorSet } from './ch56_lighthouse.js';
+import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, ready, built, doorSet } from './ch56_lighthouse.js';
 import { rel, dist, wrap, ease, clamp, groundY, headingOf, LOOKS, rand } from './ch56_kit.js';
 import { sceneGroup } from '../jobs/fx.js';
 import { drawEagleStamp, drawRose } from './props.js';
@@ -214,6 +214,16 @@ function slideCar(k, vid, to, sec) {
     if (u >= 1) k.V.setControls(vid, { handbrake: 1 });
   });
 }
+// פנסים שרואים מולם (הילה וכתם אור על הכביש) — על המכונית של גדעון, שהיא שחורה בלילה. set(0..1)
+function headGlow(E, vid) {
+  const V = E.api('vehicles'), v = V.get(vid), obj = V.object3d && V.object3d(vid), g = new THREE.Group();
+  const sp = (v && V.spec && V.spec(v.type)) || { len: 4.5, w: 1.9 }, sm = new THREE.SpriteMaterial({ map: glowTex(), color: 0xfff1d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), pm = glowMat(0xffe9bd, 0);
+  for (const x of [-1, 1]) { const o = new THREE.Sprite(sm); o.scale.setScalar(1.15); o.position.set(x * sp.w * 0.34, 0.6, -sp.len / 2 - 0.06); g.add(o); }
+  const pg = new THREE.CircleGeometry(1, 24), pool = new THREE.Mesh(pg, pm); pool.rotation.x = -Math.PI / 2; pool.scale.set(1.9, 4.6, 1); pool.position.set(0, 0.07, -sp.len / 2 - 4.2); g.add(pool);
+  if (obj) obj.add(g);
+  V.setLights(vid, true);
+  return { set(q) { sm.opacity = 0.95 * q; pm.opacity = 0.5 * q; }, dispose() { g.removeFromParent(); sm.dispose(); pm.dispose(); pg.dispose(); } };
+}
 const siren = (k, vid) => { try { k.V.setSiren(vid, true); k.V.setLights(vid, true); } catch { /* */ } };
 
 // ---------- m24.s1: הדרך למגדלור ----------
@@ -276,7 +286,8 @@ const tower = (k) => {
     face(k, L.A.standWindow); hlT = 1; hold = k.t + 5.8; k.cam({ ...L.shot('window'), ...HOLD });
     k.after(2.6, () => {
       const v = gid && k.vehicle(gid); if (!v || k.st.phase !== 'look') return;
-      k.V.setLights(gid, true);
+      const hg = headGlow(k.E, gid); k.onDispose(() => hg.dispose());
+      let on = 0; k.onTick((dt) => { if (on < 1) { on = Math.min(1, on + dt / 0.35); hg.set(on); } });
       const a = rel({ x: v.x, z: v.z, h: v.heading }, 2.1, 7.8);
       k.cam({ x: a.x, y: k.ground(a.x, a.z) + 1.05, z: a.z, lx: v.x, ly: k.ground(v.x, v.z) + 0.75, lz: v.z, fov: 42, ...HOLD });
     });
@@ -328,11 +339,11 @@ const BLOCK = { x: 914.2, z: 1503 };
 function blockade(k) {
   return persist('m24-block', k, (kk) => {
     const E = kk.E, M = kk.M, q = E.env().net.nearest(BLOCK.x, BLOCK.z, { maxDist: 40 }) || { ...BLOCK, heading: 0 };
-    const h = Math.cos(q.heading) < 0 ? wrap(q.heading + Math.PI) : q.heading, B = { x: q.x, z: q.z, h }, y = groundY(E, B.x, B.z), vids = [];
+    const h = Math.cos(q.heading) < 0 ? wrap(q.heading + Math.PI) : q.heading, B = { x: q.x, z: q.z, h }, y = groundY(E, B.x, B.z), vids = [], later = [];
     // הרכבים כאן שייכים למחסום (לא למשימה) — נשארים עד שמתרחקים
     const adopt = (vid) => { const i = M.npcs.indexOf(vid); if (i >= 0) M.npcs.splice(i, 1); vids.push(vid); return vid; };
     const own = (role, r, f, dh) => { const a = rel(B, r, f), vid = E.spawnNpc(M, role, { x: a.x, z: a.z, heading: wrap(h + dh) }, { driver: 'none' }); return vid ? adopt(vid) : null; };
-    for (const [r, f, dh] of [[-6.4, 4.4, 1.25], [0, 5.2, Math.PI / 2], [6.4, 4.4, 1.9]]) { const v = own('police_block', r, f, dh); if (v) siren(kk, v); }
+    for (const [r, f, dh] of [[-6.4, 4.4, 1.25], [0, 5.2, Math.PI / 2], [6.4, 4.4, 1.9]]) { later.push(() => { const v = own('police_block', r, f, dh); if (v) siren(kk, v); }); }
     // קונוסים ופנסי אזהרה על הכביש — רשת אחת
     const root = sceneGroup(E, 'm24-block'), b = baker([], 1), cone = new THREE.ConeGeometry(0.2, 0.62, 10), band = new THREE.CylinderGeometry(0.115, 0.15, 0.13, 10), base = new THREE.BoxGeometry(0.46, 0.05, 0.46), lamp = new THREE.SphereGeometry(0.07, 8, 6);
     for (let i = -4; i <= 4; i++) {
@@ -340,7 +351,7 @@ function blockade(k) {
       b.add(cone, '#d9541e', M4(a.x, gy + 0.34, a.z), { glow: 0.55 }); b.add(band, '#f4f1ea', M4(a.x, gy + 0.36, a.z), { glow: 0.6 }); b.add(base, '#22252a', M4(a.x, gy + 0.03, a.z), { glow: 0.6 });
       if (i % 2 === 0) b.add(lamp, '#ffb52e', M4(a.x, gy + 0.7, a.z), { glow: 1.6 });
     }
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); root.add(b.mesh(m));
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); root.add(b.mesh(m, later));
     // כתמי האור של הניידות על האספלט — מהבהבים לסירוגין
     const pg = new THREE.CircleGeometry(5.5, 28); pg.rotateX(-Math.PI / 2);
     const pools = [[-4, 0.5, 0x3a6bff], [4, 0.5, 0xff3a2e], [0, -7, 0xbfd0ff]].map(([r, f, c]) => { const pm = glowMat(c, 0.4), a = rel(B, r, f), o = new THREE.Mesh(pg, pm); o.position.set(a.x, y + 0.07, a.z); root.add(o); return pm; });
@@ -349,7 +360,7 @@ function blockade(k) {
     clear(60);
     let t = 0, ct = 0;
     const O = {
-      B, y, vids, gid: null, at: B, far: 130, adopt,
+      B, y, vids, later, gid: null, at: B, far: 130, adopt,
       stop: { ...rel(B, -0.4, -5.4), h: wrap(h + Math.PI / 2 + 0.16) },
       gideonAt: { ...rel(B, 1.35, -7.9), h: wrap(h + Math.PI) }, alonAt: { ...rel(B, -1.25, -8.2), h: wrap(h + Math.PI) }, yosefAt: { ...rel(B, 0.1, -10.3), h },
       people() {
@@ -359,10 +370,12 @@ function blockade(k) {
         N.lookAt('alon', O.yosefAt.x, y + 1.6, O.yosefAt.z);
       },
       // המכונית של גדעון לרוחב הכביש: אחרי ההחלקה (vid), או כשמתחילים ישר מהשיחה
-      park(vid) { O.gid = vid ? adopt(vid) : own('gideon_gt', -0.4, -5.4, Math.PI / 2 + 0.16); if (O.gid) E.api('vehicles').setLights(O.gid, true); },
+      park(vid) { O.gid = vid ? adopt(vid) : own('gideon_gt', -0.4, -5.4, Math.PI / 2 + 0.16); if (O.gid) O.light(O.gid); },
+      light(vid) { if (!O.glow) { O.glow = headGlow(E, vid); O.glow.set(1); } },
       tick(dt) { t += dt; if (t > ct) { ct = t + 4; clear(34); } const f = Math.floor(t * 3.2) % 2; pools[0].opacity = f ? 0.5 : 0.08; pools[1].opacity = f ? 0.08 : 0.42; pools[2].opacity = 0.55; },
       destroy() {
         const V = E.api('vehicles'), N = E.api('npc'), pv = E.pos().vid;
+        if (O.glow) O.glow.dispose();
         for (const v of vids) if (v !== pv) V.despawn(v);
         for (const id of ['alon', 'gideon']) { const g = N && N.get && N.get(id); if (g && dist(g, B) < 60) N.despawn(id); }
         root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); m.dispose(); for (const p of pools) p.dispose(); root.userData.dispose();
@@ -375,19 +388,20 @@ function blockade(k) {
 // ---------- m24.s3: המרדף ----------
 const GATE = { x: 612, z: 2040 }; // העלייה לגשר מצד האי
 const chaseStage = (k) => {
+  const todo = []; // בנייה בפריסה: דבר אחד בכל צעד
   let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [];
   const st = k.st;
   const prog = () => st.drv.progress() / Math.max(1, st.drv.total);
   function setup() {
     set = true;
-    roadDebris(k, st.path, { seed: 31, start: 60, step: 46, spread: 8, color: '#17222c', opacity: 0.8, splash: '#8fa6b8', branchStart: 110, branchStep: 82, edge: 5.4 });
+    todo.push(() => roadDebris(k, st.path, { seed: 31, start: 60, step: 46, spread: 8, color: '#17222c', opacity: 0.8, splash: '#8fa6b8', branchStart: 110, branchStep: 82, edge: 5.4 }));
     // שתי ניידות סוגרות את העלייה לגשר, ויפתחו נתיב
     const n = k.E.env().net.nearest(GATE.x, GATE.z, { maxDist: 40 }) || GATE, c = { x: n.x, z: n.z, h: Math.PI / 2 };
-    cars = [-1, 1].map((sd) => { const a = rel(c, sd * 2.9, sd * 0.6), vid = k.car('police_block', { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); return { vid, to: { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 } }; });
+    for (const sd of [-1, 1]) todo.push(() => { const a = rel(c, sd * 2.9, sd * 0.6), vid = k.car('police_block', { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); cars.push({ vid, to: { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 } }); });
   }
   function skid(v) {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
-    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); k.V.setLights(st.vid, true);
+    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); O.light(st.vid);
     const c = rel(O.B, 4.4, -0.6);
     // המצלמה מלווה את המכונית במבט, מהרגע שהיא נכנסת לתמונה ועד שהיא עומדת לרוחב
     const eye = { x: c.x, y: O.y + 1.5, z: c.z };
@@ -397,12 +411,12 @@ const chaseStage = (k) => {
   function puff(x, z) {
     if (!smoke) {
       const m = new THREE.Matrix4();
-      smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9aa4ae, transparent: true, opacity: 0.2, depthWrite: false }), 30);
+      smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc3cad2, transparent: true, opacity: 0.3, depthWrite: false }), 30);
       smoke.userData.free = true; smoke.frustumCulled = false; smoke.count = 0; k.add(smoke);
       k.onFrame((dt) => {
         if (!puffs.length && !smoke.count) return;
         let n = 0; puffs = puffs.filter((q) => (q.t += dt) < 1.6);
-        for (const q of puffs) { const s = 0.5 + q.t * 1.7; m.makeScale(s, s * 0.7, s); m.setPosition(q.x, O.y + 0.25 + q.t * 0.7, q.z); smoke.setMatrixAt(n++, m); }
+        for (const q of puffs) { const s = (0.7 + q.t * 1.9) * (1 - Math.max(0, q.t - 1.1) * 1.6); m.makeScale(s, s * 0.7, s); m.setPosition(q.x, O.y + 0.28 + q.t * 0.7, q.z); smoke.setMatrixAt(n++, m); }
         smoke.count = n; smoke.instanceMatrix.needsUpdate = true;
       });
     }
@@ -422,7 +436,7 @@ const chaseStage = (k) => {
     enter() { night(k); },
     tick(dt) {
       const p = k.pos();
-      if (!set && st.path) setup();
+      if (!set && st.path) setup(); else if (todo.length) todo.shift()();
       if (!st.vid || !st.drv) return undefined;
       if (sk) { skidTick(dt); return st.phase === 'arrive' && dist(p, O.B) < 46 ? 'done' : 'hold'; }
       const v = k.vehicle(st.vid);
@@ -434,7 +448,7 @@ const chaseStage = (k) => {
       if (!opened && dist(v, GATE) < 105) { opened = true; for (const c of cars) if (c.vid) slideCar(k, c.vid, c.to, 2.2); if (k.s.lane) k.say(k.s.lane.lines, 'radio'); }
       if (!noted && opened && dist(p, GATE) < 90) { noted = true; k.note('הניידות פתחו נתיב — ישר ביניהן!', { kind: 'info' }); }
       if (!saidMid && pr > 0.52 && k.s.onFar && !k.busy()) { saidMid = true; st.saidFar = true; k.say(k.s.onFar.lines, 'call'); }
-      if (!O && pr > 0.66) { O = blockade(k); O.people(); }
+      if (!O && pr > 0.6) { O = blockade(k); O.later.push(() => O.people()); }
       if (O && dist(v, O.stop) < 40 && v.z > O.stop.z) skid(v);
       return undefined;
     },
@@ -496,13 +510,16 @@ const block = (k) => {
   }
   return {
     enter() {
-      night(k); O = blockade(k); if (!O.gid) O.park(null); O.people();
-      sheet = deedSheet(0.6); sheet.left.visible = false; sheet.right.position.set(-0.15, 0, 0); sheet.right.rotation.x = 1.15; sheet.group.visible = false;
-      k.add(sheet.group); k.onDispose(() => sheet.dispose());
-      phase(k, 'stop');
+      night(k); O = blockade(k); phase(k, 'stop');
+      const own = [() => { paperBase(); }, () => { if (!O.gid) O.park(null); }, () => O.people(), () => {
+        sheet = deedSheet(0.6); sheet.left.visible = false; sheet.right.position.set(-0.15, 0, 0); sheet.right.rotation.x = 1.15; sheet.group.visible = false;
+        k.add(sheet.group); k.onDispose(() => sheet.dispose());
+      }];
+      ready(k, O, () => k.onTick(() => { const f = own.shift(); if (f) f(); }));
     },
     exit() { k.st.req = null; },
     tick(dt) {
+      if (!sheet) return 'hold';
       const p = k.pos(), ph = k.st.phase;
       if (ph === 'stop') {
         if (!said11 && dist(p, O.B) < 48) { said11 = true; if (N) N.talk('alon', true); k.say(pick(k.s, 'm24.11'), 'scene', () => { if (N) N.talk('alon', false); }); }
@@ -537,6 +554,8 @@ function garageSet(k) {
   return persist('m25-table', k, (kk) => {
     const E = kk.E, W = E.api('world'), poi = W.poi('garage_turbo'), r = W.nearestRoad(poi.x, poi.z, 60);
     let ox = r ? r.x - poi.x : 0, oz = r ? r.z - poi.z : -1; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l;
+    const later = [() => { paperBase(); }];
+    let sheet = null;
     // T.h — אל הרחוב; יוסף עומד בצד הרחוב, שבתאי בצד המוסך
     // 1.85 מ' מהקיר של המוסך: שבתאי עומד בין השולחן לקיר. בלי בניין ליד (רחבת המתחם) — ליד הנקודה עצמה
     const bd = poi.building != null && (W.data().buildings || []).find((q) => q.id === poi.building), hit = bd ? nearestOnPoly(bd.poly, poi) : null, wall = !!hit && hit.d < 6, off = wall ? 1.85 - hit.d : -0.35;
@@ -570,7 +589,7 @@ function garageSet(k) {
     }
     for (let i = 0; i <= 12; i++) { const u = i / 12, x = -2.15 + 4.3 * u, yy = 2.36 - Math.abs(Math.sin(u * 3 * Math.PI)) * 0.14; b.add(ball, '#ffd98a', M4(x, yy, -1.8, 0, 0, 0, 0.045, 0.045, 0.045), { glow: 1.5 }); if (i < 12) { const y2 = 2.36 - Math.abs(Math.sin(((i + 1) / 12) * 3 * Math.PI)) * 0.14; b.add(box, '#22252a', M4(x + 0.18, (yy + y2) / 2 + 0.05, -1.8, 0, 0, Math.atan2(y2 - yy, 0.358), 0.36, 0.012, 0.012)); } }
     C('#22252a', 0, 2.52, 0, 0.008, 0.42); b.add(new THREE.CylinderGeometry(0.06, 0.24, 0.17, 16, 1, true), '#1f7a4c', M4(0, 2.26, 0), { glow: 0.6 }); b.add(ball, '#fff0c0', M4(0, 2.17, 0, 0, 0, 0, 0.075, 0.075, 0.075), { glow: 1.6 });
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); root.add(b.mesh(m));
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); root.add(b.mesh(m, later));
     const pm = glowMat(0xffa552, 0.8), pool = new THREE.Mesh(new THREE.CircleGeometry(4.4, 32), pm); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.06, -0.3); root.add(pool);
     // אור המנורה על קיר המוסך שמאחורי השולחן
     if (wall) { const wl = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.6), pm); wl.rotation.y = Math.PI; wl.position.set(0, 1.55, 1.78); root.add(wl); }
@@ -590,19 +609,19 @@ function garageSet(k) {
     ph.position.set(0.72, top + 0.105, 0.02); ph.rotation.set(-0.28, Math.PI + 0.25, 0, 'YXZ'); root.add(ph);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.184), phm); scr.position.z = 0.009; ph.add(scr, new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.014), bodyM));
     // הגיליון על השולחן, אל הקורא
-    const sheet = deedSheet(0.74); sheet.group.position.set(0, top + 0.006, -0.06); sheet.group.rotation.y = Math.PI; root.add(sheet.group); sheet.left.visible = sheet.right.visible = false;
+    later.push(() => { sheet = deedSheet(0.74); sheet.group.position.set(0, top + 0.006, -0.06); sheet.group.rotation.y = Math.PI; root.add(sheet.group); sheet.left.visible = sheet.right.visible = false; });
     const uncarve = carve(E, { x: T.x, z: T.z, r: 4, boxes: [-0.8, 0, 0.8].map((x) => { const a = rel(T, x, 0); return { minX: a.x - 0.44, maxX: a.x + 0.44, minZ: a.z - 0.44, maxZ: a.z + 0.44, h: 1, id: 'm25-table' }; }) });
     const crew = { shabtai: { ...rel(T, 0.25, -0.95), h: T.h }, yoni: { ...rel(T, -1.62, 0.05), h: wrap(T.h + Math.PI / 2) }, shuki: { ...rel(T, 1.62, 0.15), h: wrap(T.h - Math.PI / 2) } };
     const N = E.api('npc'), ids = Object.keys(crew);
-    if (N && N.spawn) for (const id of ids) { const a = crew[id]; N.spawn(id, { x: a.x, z: a.z, heading: a.h }); N.lookAt(id, T.x, y + 1.0, T.z); }
+    if (N && N.spawn) for (const id of ids) later.push(() => { const a = crew[id]; N.spawn(id, { x: a.x, z: a.z, heading: a.h }); N.lookAt(id, T.x, y + 1.0, T.z); });
     return {
-      T, y, top, sheet, crew, at: T, far: 95, yosefAt: { ...rel(T, 0, 1.02), h: wrap(T.h + Math.PI) },
+      T, y, top, crew, later, get sheet() { return sheet; }, at: T, far: 95, yosefAt: { ...rel(T, 0, 1.02), h: wrap(T.h + Math.PI) },
       P: (rr, f, yy) => { const a = rel(T, rr, f); return { x: a.x, y: y + yy, z: a.z }; },
       speak(on) { level = on ? 1 : 0; },
       cast(k2) { for (const id of ids) k2.npc(id, crew[id], { force: false, keep: true }); }, // הצוות רשום אצל הבמה (מבטים, קולות) בלי להזיז אותו
       tick(dt) { t += dt; phoneDraw(level ? 1 + (Math.floor(t * 9) % 6) : 0); },
       destroy() {
-        uncarve(); sheet.dispose();
+        uncarve(); if (sheet) sheet.dispose();
         for (const id of ids) { const g = N && N.get && N.get(id); if (g && dist(g, T) < 12) { N.follow(id, null); N.despawn(id); } }
         root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const o of [m, pm, phm, bodyM, pt]) o.dispose(); root.userData.dispose();
       },
@@ -615,8 +634,8 @@ const home = (k) => {
     enter() { night(k); setWeather(k, 'cloudy', 25); if (k.s.msg) k.after(16, () => k.say(k.s.msg.lines, 'msg')); },
     tick() {
       const p = k.pos();
-      if (!S && dist(p, k.poi('garage_turbo')) < 170) { S = garageSet(k); S.cast(k); }
-      if (S && k.N && !waved && dist(p, S.T) < 45) { waved = true; k.N.wave('yoni', true); k.after(3.5, () => k.N.wave('yoni', false)); }
+      if (!S && dist(p, k.poi('garage_turbo')) < 200) { S = garageSet(k); ready(k, S, () => S.cast(k)); }
+      if (S && built(S) && k.N && !waved && dist(p, S.T) < 45) { waved = true; k.N.wave('yoni', true); k.after(3.5, () => k.N.wave('yoni', false)); }
       return undefined;
     },
     objective: (base) => (S ? 'כולם מחכים ליד השולחן המואר — עצור ליד המוסך' : base),
@@ -674,13 +693,13 @@ const joinStage = (k) => {
   }
   return {
     enter() {
-      night(k); S = garageSet(k); S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0);
+      night(k); S = garageSet(k);
       const P = S.P;
       C = {
         sheet: camAt(P(0, 0.2, S.top + 0.86), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
         wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
       };
-      k.warmFaces();
+      ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });
       phase(k, 'walk', FOOT);
     },
     exit() { k.st.req = null; if (hop) k.N.follow('shuki', null); if (S) S.speak(false); },
@@ -691,7 +710,7 @@ const joinStage = (k) => {
       return k.st.fin ? 'done' : 'hold';
     },
     interact() {
-      const ph = k.st.phase; if (k.pos().vid || !near()) return false;
+      const ph = k.st.phase; if (k.pos().vid || !near() || !built(S)) return false;
       if (ph === 'walk') put(false); else if (ph === 'second') put(true); else if (ph === 'phone') plan(); else return false;
       return true;
     },
@@ -710,10 +729,13 @@ const drive = (k) => {
     enter() {
       night(k); setWeather(k, 'clear', 30);
       if (dist(k.pos(), k.poi('garage_turbo')) > 60) return;
-      const S = garageSet(k); S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; // השטר עם יוסף
-      if (k.N) { k.N.wave('yoni', true); k.after(6, () => k.N.wave('yoni', false)); }
+      const S = garageSet(k);
+      ready(k, S, () => {
+        S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; // השטר עם יוסף
+        if (k.N) { k.N.wave('yoni', true); k.after(6, () => k.N.wave('yoni', false)); }
+      });
     },
-    tick() { if (!room && dist(k.pos(), k.poi('archive')) < 150) room = archiveRoom(k); return undefined; },
+    tick() { if (!room && dist(k.pos(), k.poi('archive')) < 200) room = archiveRoom(k); return undefined; },
     objective: (base) => (k.pos().vid ? base + ' · ריבי על הקו' : undefined),
   };
 };
@@ -727,7 +749,7 @@ function archiveRoom(k) {
     const best = nearestOnPoly(bd.poly, poi);
     const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.09; // מעל הריצוף של הרחוב, שנמשך מתחת לבניין
     const root = sceneGroup(E, 'm25-archive'); root.position.set(D.x, F, D.z); root.rotation.y = -D.h; // מקומי: ‎-Z החוצה, ‎+Z פנימה
-    const X = 4.5, Z0 = 0.25, Z1 = 6.8, H = 3.3, own = [], TZ = 3.6, top = 0.84, WX = -2.55, WW = 1.7, W0 = 1.0, W1 = 2.55;
+    const X = 4.5, Z0 = 0.25, Z1 = 6.8, H = 3.3, own = [], later = [() => { paperBase(); }], TZ = 3.6, top = 0.84, WX = -2.55, WW = 1.7, W0 = 1.0, W1 = 2.55;
     const b = baker([{ x: 0.1, y: 1.75, z: 3.6, k: 1.35 }, { x: -3.2, y: 2.2, z: 5.6, k: 0.6 }, { x: 3.3, y: 2.3, z: 5.4, k: 0.5 }], 0.12), box = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 14), ball = new THREE.SphereGeometry(1, 10, 8), rn = rand(63);
     const B = (c, x, y, z, sx, sy, sz, ry = 0, o) => b.add(box, c, M4(x, y, z, 0, ry, 0, sx, sy, sz), o), C = (c, x, y, z, r, h, o) => b.add(cy, c, M4(x, y, z, 0, 0, 0, r, h, r), o);
     const wall = '#cbbd9d', pan = '#5b3c25';
@@ -760,44 +782,50 @@ function archiveRoom(k) {
     C('#b98d3c', 0.93, top + 0.02, TZ + 0.3, 0.09, 0.03); C('#b98d3c', 0.93, top + 0.22, TZ + 0.3, 0.012, 0.4); b.add(new THREE.CylinderGeometry(0.075, 0.13, 0.12, 16), '#1f9a5e', M4(0.86, top + 0.45, TZ + 0.24, 0, 0, 0.12, 1.5, 1, 1), { glow: 0.75 }); b.add(new THREE.CircleGeometry(0.12, 14), '#fff2c4', M4(0.86, top + 0.385, TZ + 0.24, Math.PI / 2, 0, 0, 1.4, 1, 1), { glow: 1.4 });
     B('#5b3a22', -2.9, 0.22, 2.0, 0.6, 0.44, 0.42, 0.3); B('#7b5a34', -2.95, 0.55, 2.02, 0.5, 0.22, 0.36, 0.2);
     for (const [x, z] of [[-3.2, 5.2], [3.3, 5.0]]) { C('#22252a', x, 3.0, z, 0.008, 0.6); b.add(ball, '#ffe2a6', M4(x, 2.66, z, 0, 0, 0, 0.11, 0.11, 0.11), { glow: 1.3 }); }
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); own.push(m); root.add(b.mesh(m));
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); own.push(m); root.add(b.mesh(m, later));
     // הדלת והשלט מבחוץ
     const dg = new THREE.Group(); dg.position.set(0, 0, -0.06); dg.rotation.y = Math.PI / 2; root.add(dg); const leaf = doorSet(dg, own, '#b9b2a4');
     const sc = document.createElement('canvas'); sc.width = 256; sc.height = 96;
     { const q = sc.getContext('2d'); q.fillStyle = '#20180f'; q.fillRect(0, 0, 256, 96); q.strokeStyle = '#c9a24a'; q.lineWidth = 5; q.strokeRect(6, 6, 244, 84); q.fillStyle = '#ecd08a'; q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `800 38px ${FONT}`; q.fillText('ארכיון העירייה', 128, 50); }
     const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; const sm = new THREE.MeshBasicMaterial({ map: st }); own.push(st, sm);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.49), sm); sg.userData.free = true; sg.rotation.y = Math.PI; sg.position.set(1.85, 1.75, -0.09); root.add(sg);
-    // הספר הפתוח: שני עמודים מצוירים, והחותמת מאותה שנה
-    const BW = 1100, BH = 760, bw = 0.72, bdp = 0.5, bc = document.createElement('canvas'); bc.width = BW; bc.height = BH;
-    {
-      const q = bc.getContext('2d'); q.fillStyle = '#eadfbf'; q.fillRect(0, 0, BW, BH);
-      const g = q.createLinearGradient(BW * 0.4, 0, BW * 0.6, 0); g.addColorStop(0, 'rgba(70,44,16,0)'); g.addColorStop(0.5, 'rgba(70,44,16,.55)'); g.addColorStop(1, 'rgba(70,44,16,0)'); q.fillStyle = g; q.fillRect(0, 0, BW, BH);
-      q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#3a2412'; q.font = `900 44px ${FONT}`; q.fillText('ספר החותמות', BW * 0.76, 70); q.fillText('חותם המייסד', BW * 0.25, 70); q.font = `700 32px ${FONT}`; q.fillText('השנה הראשונה לעיר', BW * 0.76, 122);
-      q.fillStyle = 'rgba(58,36,18,.5)'; for (let i = 0; i < 14; i++) q.fillRect(BW * 0.56 + (i % 3) * 20, 180 + i * 38, BW * 0.38 - (i % 3) * 20, 4); for (let i = 0; i < 4; i++) q.fillRect(BW * 0.07 + i * 22, 560 + i * 38, BW * 0.36 - i * 22, 4);
-      drawEagleStamp(q, BW * 0.25, 320, 160, 'rgba(150,26,24,.9)', true);
-    }
-    const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; const bm = new THREE.MeshBasicMaterial({ map: bt }); own.push(bt, bm);
     const AX = -0.42, BX = 0.42, PZ = TZ - 0.1; // השטר משמאל, הספר מימין; הקורא בצד הדלת, לכן הדפים מסובבים אליו
-    const bookG = new THREE.PlaneGeometry(bw, bdp, 12, 1);
-    { const p = bookG.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * Math.sin(Math.min(1, Math.abs(p.getX(i)) / 0.36) * Math.PI * 0.8)); bookG.rotateX(-Math.PI / 2); bookG.rotateY(Math.PI); }
-    const book = new THREE.Mesh(bookG, bm); book.userData.free = true; book.position.set(BX, top + 0.03, PZ); root.add(book);
-    const cb = baker([], 1); cb.add(box, '#5a2418', M4(BX, top + 0.012, PZ, 0, 0, 0, 0.78, 0.022, 0.55), { glow: 0.55 }); root.add(cb.mesh(m));
-    const sheet = deedSheet(0.66); sheet.join(1); sheet.reveal(6); sheet.group.position.set(AX, top + 0.012, PZ); sheet.group.rotation.y = Math.PI; root.add(sheet.group);
-    // הזכוכית המגדלת: בתוך הטבעת — אותו ציור, מוגדל
-    const mag = new THREE.Group(); root.add(mag);
-    const rm = new THREE.MeshBasicMaterial({ color: 0xc9a24a }), hm = new THREE.MeshBasicMaterial({ color: 0x3a2414 }); own.push(rm, hm);
-    const ringG = new THREE.TorusGeometry(0.085, 0.009, 8, 30); ringG.rotateX(Math.PI / 2);
-    const hG = new THREE.CylinderGeometry(0.011, 0.014, 0.15, 8); hG.rotateX(Math.PI / 2); hG.translate(0, 0, -0.165);
-    const lensG = new THREE.CircleGeometry(0.083, 32); lensG.rotateX(-Math.PI / 2);
-    const lens = new THREE.Mesh(lensG, sheet.mat), ring = new THREE.Mesh(ringG, rm), hd = new THREE.Mesh(hG, hm); for (const o of [lens, ring, hd]) { o.userData.free = true; mag.add(o); }
-    const stampA = { x: AX - (0.21 - 0.5) * sheet.w, z: PZ - (0.79 - 0.5) * sheet.d }, stampB = { x: BX - (0.25 - 0.5) * bw, z: PZ - (320 / BH - 0.5) * bdp };
-    const look = (x, z, onBook) => {
-      mag.position.set(x, top + 0.085, z); lens.material = onBook ? bm : sheet.mat;
-      const w = onBook ? bw : sheet.w, d = onBook ? bdp : sheet.d, cx = onBook ? BX : AX, U = lensG.attributes.uv, p = lensG.attributes.position, zoom = onBook ? 1.75 : 2.3;
-      for (let i = 0; i < p.count; i++) U.setXY(i, 0.5 - (x + p.getX(i) / zoom - cx) / w, 0.5 + (z + p.getZ(i) / zoom - PZ) / d);
-      U.needsUpdate = true;
-    };
-    look(stampA.x + 0.1, stampA.z - 0.16, false);
+    const BW = 1100, BH = 760, bw = 0.72, bdp = 0.5, SWD = 0.66, SDP = (SWD * SH) / SW;
+    const stampA = { x: AX - (0.21 - 0.5) * SWD, z: PZ - (0.79 - 0.5) * SDP }, stampB = { x: BX - (0.25 - 0.5) * bw, z: PZ - (320 / BH - 0.5) * bdp };
+    let sheet = null, look = null, bm = null;
+    // הספר הפתוח: שני עמודים מצוירים, והחותמת מאותה שנה
+    later.push(() => {
+      const bc = document.createElement('canvas'); bc.width = BW; bc.height = BH;
+      {
+        const q = bc.getContext('2d'); q.fillStyle = '#eadfbf'; q.fillRect(0, 0, BW, BH);
+        const g = q.createLinearGradient(BW * 0.4, 0, BW * 0.6, 0); g.addColorStop(0, 'rgba(70,44,16,0)'); g.addColorStop(0.5, 'rgba(70,44,16,.55)'); g.addColorStop(1, 'rgba(70,44,16,0)'); q.fillStyle = g; q.fillRect(0, 0, BW, BH);
+        q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#3a2412'; q.font = `900 44px ${FONT}`; q.fillText('ספר החותמות', BW * 0.76, 70); q.fillText('חותם המייסד', BW * 0.25, 70); q.font = `700 32px ${FONT}`; q.fillText('השנה הראשונה לעיר', BW * 0.76, 122);
+        q.fillStyle = 'rgba(58,36,18,.5)'; for (let i = 0; i < 14; i++) q.fillRect(BW * 0.56 + (i % 3) * 20, 180 + i * 38, BW * 0.38 - (i % 3) * 20, 4); for (let i = 0; i < 4; i++) q.fillRect(BW * 0.07 + i * 22, 560 + i * 38, BW * 0.36 - i * 22, 4);
+        drawEagleStamp(q, BW * 0.25, 320, 160, 'rgba(150,26,24,.9)', true);
+      }
+      const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; bm = new THREE.MeshBasicMaterial({ map: bt }); own.push(bt, bm);
+      const bookG = new THREE.PlaneGeometry(bw, bdp, 12, 1);
+      { const p = bookG.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * Math.sin(Math.min(1, Math.abs(p.getX(i)) / 0.36) * Math.PI * 0.8)); bookG.rotateX(-Math.PI / 2); bookG.rotateY(Math.PI); }
+      const book = new THREE.Mesh(bookG, bm); book.userData.free = true; book.position.set(BX, top + 0.03, PZ); root.add(book);
+      const cb = baker([], 1); cb.add(box, '#5a2418', M4(BX, top + 0.012, PZ, 0, 0, 0, 0.78, 0.022, 0.55), { glow: 0.55 }); root.add(cb.mesh(m));
+    });
+    later.push(() => {
+      sheet = deedSheet(0.66); sheet.join(1); sheet.reveal(6); sheet.group.position.set(AX, top + 0.012, PZ); sheet.group.rotation.y = Math.PI; root.add(sheet.group);
+      // הזכוכית המגדלת: בתוך הטבעת — אותו ציור, מוגדל
+      const mag = new THREE.Group(); root.add(mag);
+      const rm = new THREE.MeshBasicMaterial({ color: 0xc9a24a }), hm = new THREE.MeshBasicMaterial({ color: 0x3a2414 }); own.push(rm, hm);
+      const ringG = new THREE.TorusGeometry(0.085, 0.009, 8, 30); ringG.rotateX(Math.PI / 2);
+      const hG = new THREE.CylinderGeometry(0.011, 0.014, 0.15, 8); hG.rotateX(Math.PI / 2); hG.translate(0, 0, -0.165);
+      const lensG = new THREE.CircleGeometry(0.083, 32); lensG.rotateX(-Math.PI / 2);
+      const lens = new THREE.Mesh(lensG, sheet.mat), ring = new THREE.Mesh(ringG, rm), hd = new THREE.Mesh(hG, hm); for (const o of [lens, ring, hd]) { o.userData.free = true; mag.add(o); }
+      look = (x, z, onBook) => {
+        mag.position.set(x, top + 0.085, z); lens.material = onBook ? bm : sheet.mat;
+        const w = onBook ? bw : sheet.w, d = onBook ? bdp : sheet.d, cx = onBook ? BX : AX, U = lensG.attributes.uv, p = lensG.attributes.position, zoom = onBook ? 1.75 : 2.3;
+        for (let i = 0; i < p.count; i++) U.setXY(i, 0.5 - (x + p.getX(i) / zoom - cx) / w, 0.5 + (z + p.getZ(i) / zoom - PZ) / d);
+        U.needsUpdate = true;
+      };
+      look(stampA.x + 0.1, stampA.z - 0.16, false);
+    });
     // אור השחר מהחלון
     const dm = new THREE.MeshBasicMaterial({ color: 0xffb98a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); own.push(dm);
     const nq = [[WX - WW / 2, W0, Z0], [WX + WW / 2, W0, Z0], [WX + WW / 2, W1, Z0], [WX - WW / 2, W1, Z0]], fq = nq.map(([x, y]) => [x + 1.5, y * 0.55 - 0.45, Z0 + 4.2]), bq = [0, 1, 2, 3].map((i) => quad(nq[i], nq[(i + 1) % 4], fq[(i + 1) % 4], fq[i]));
@@ -811,12 +839,12 @@ function archiveRoom(k) {
     const uncarve = carve(E, { x: D.x, z: D.z, r: 19, boxes, skip: (q) => q.id === bd.id, floor: (x, z) => { const q = loc(x, z); return q.z > -0.7 && q.z < Z1 + 0.6 && Math.abs(q.x) < X + 0.6 ? F : null; } });
     const inside = () => { const p = E.pos(), q = loc(p.x, p.z); return q.z > 0.5 && q.z < Z1 && Math.abs(q.x) < X; };
     return {
-      D, F, at: D, far: 14, sheet, look, stampA, stampB, top, TZ, inside,
+      D, F, later, at: D, far: 14, look: (x, z, onBook) => look(x, z, onBook), stampA, stampB, top, TZ, inside,
       P: (x, y, z) => { const a = wd(x, z); return { x: a.x, y: F + y, z: a.z }; },
       outside: { ...wd(0, -1.6), h: wrap(D.h + Math.PI) }, door: { ...wd(0, 1.0), h: wrap(D.h + Math.PI) }, stand: { ...wd(0, TZ - 1.0), h: wrap(D.h + Math.PI) },
       dawn(q) { beam.visible = q > 0.01; dm.opacity = 0.16 * q; },
       tick(dt) { leaf.rotation.y += ((dist(E.pos(), D) < 5 || inside() ? 1.7 : 0.15) - leaf.rotation.y) * Math.min(1, dt * 3); },
-      destroy() { uncarve(); sheet.dispose(); root.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); }); for (const o of own) o.dispose(); root.userData.dispose(); },
+      destroy() { uncarve(); if (sheet) sheet.dispose(); root.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); }); for (const o of own) o.dispose(); root.userData.dispose(); },
     };
   });
 }
@@ -853,7 +881,7 @@ const archive = (k) => {
       if (dawnT >= 0) { const o = dawnT; dawnT += dt; const q = smooth(0, 5, dawnT); A.dawn(q); if (q < 1 && Math.floor(o * 5) !== Math.floor(dawnT * 5)) setTime(4.7 + 1.55 * q); }
       return k.st.fin ? 'done' : 'hold';
     },
-    interact() { if (k.st.phase !== 'walk' || !A.inside() || !near()) return false; compare(); return true; },
+    interact() { if (k.st.phase !== 'walk' || !A.inside() || !near() || !built(A)) return false; compare(); return true; },
     target() {
       if (k.st.phase !== 'walk') return null;
       if (A.inside()) return near() ? null : { ...A.stand, radius: 1.2, label: 'שולחן העיון' };
