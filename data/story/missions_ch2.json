@@ -579,7 +579,8 @@
      "after": 5,
      "cut": {
       "at": "garage_turbo",
-      "time": "morning"
+      "time": "morning",
+      "park": true
      }
     },
     "clock": 0.5
@@ -895,7 +896,8 @@
      "after": 6,
      "cut": {
       "at": "garage_turbo",
-      "time": "morning"
+      "time": "morning",
+      "park": true
      }
     },
     "clock": 0.5
