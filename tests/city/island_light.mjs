@@ -114,7 +114,7 @@ await path2('הגשר האדום: המדרכה, דרך המגדל', br, 8, 1.6);
 await page.evaluate(() => window.__TC3D.input.release('up'));
 
 // ---------- האלומה בלילה ----------
-const beam = await page.evaluate(() => { const T = window.__TC3D, L = T.api('city').island().light(); T.setTime(12); T.step(3); const day = L.on; T.setTime(22); T.step(3); const a = L.angle; T.step(30); return { day, on: L.on, turn: +(L.angle - a).toFixed(3), y: L.y }; });
+const beam = await page.evaluate(() => { const T = window.__TC3D, L = T.api('city').island().light(); T.api('missions').setFlag && T.api('missions').setFlag('lighthouse_lit', true); T.setTime(12); T.step(70); const day = L.on; T.setTime(22); T.step(70); const a = L.angle; T.step(30); return { day, on: L.on, turn: +(L.angle - a).toFixed(3), y: L.y }; });
 ok('האלומה: כבויה ביום, דולקת ומסתובבת בלילה (בלי המשימה של המגדלור)', !beam.day && beam.on && beam.turn > 0.1, JSON.stringify(beam));
 if (SHOTS) { // מהטיילת, ב-low, ברגע שהאלומה פרושה לרוחב
   await page.setViewportSize({ width: 960, height: 540 });

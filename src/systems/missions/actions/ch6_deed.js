@@ -204,6 +204,7 @@ function folder(color = '#8a5a2b', label = 'המכולה') {
 // ====================================================================================================
 const PLAZA = { x: 1926, z: 1703.5, h: 1.512 }; // הרחבה שמול העירייה (מערב הכיכר), רחוק מהאנדרטה שבאמצע. h — פונים לקהל (מזרחה), העירייה מאחור
 const STOP = { x: 1946, z: 1678 }; // כאן עוצרים: ברחוב שמצפון לרחבה, בנתיב הימני
+const STOP_HALL = { x: 1872, z: 1681.9 }, stopAt = (hall) => (hall ? STOP_HALL : STOP); // עם פנים לעירייה: מול הדלת שלה
 const SOUTH = Math.PI - 0.06;
 const DECK = 0.32;
 // העוגנים של הטקס, בשמות של פנים העירייה (council_* במכונה 63): כדי להעביר את הסצנה פנימה מחליפים רק את הפונקציה הזאת.
@@ -419,9 +420,10 @@ function chaser(k, def, route, lens, i, hooks) {
 }
 
 // שלב 2: הנסיעה — מטה המשטרה, הרחוב הסגור, העיקוף והג'יפים
+let lateN = 0; // אחרי שני כישלונות על הזמן — עוד 20 שנ', בשקט
 function m26Drive(k) {
-  const { E, s, st, M } = k, T = s.time || 165, say = s.talk || {};
-  const r1 = routeVia(E, [k.poi('archive'), HQ]), r2 = routeVia(E, [HQ, ...WAY, STOP]);
+  const { E, s, st, M } = k, T = (s.time || 175) + (lateN >= 2 ? 20 : 0), say = s.talk || {};
+  const hall = cityHall(E), STOP = stopAt(hall), r1 = routeVia(E, [k.poi('archive'), HQ]), r2 = routeVia(E, [HQ, ...WAY, STOP]);
   const l1 = runLengths(r1), l2 = runLengths(r2), L1 = l1[l1.length - 1], L2 = l2[l2.length - 1];
   let clock = 0, i1 = 1, i2 = 1, s2 = 0, way = 0, hand = 0, setup = 0, police = null, pdrv = null, dmg = null, warned = false, plaza = null;
   const said = new Set(), once = (id, f) => { if (!said.has(id)) { said.add(id); f(); } };
@@ -456,12 +458,12 @@ function m26Drive(k) {
       if (p.vid && dmg !== p.vid) { if (dmg) k.V.setDamageMul(dmg, 1); dmg = p.vid; k.V.setDamageMul(dmg, 0.25); }
       const v = p.vid && k.vehicle(p.vid);
       if (v && v.damage >= 0.999) return { fail: 'wrecked' };
-      if (clock > T) return { fail: 'time' };
+      if (clock > T) { lateN++; return { fail: 'time' }; }
       if (!warned && T - clock < 25) { warned = true; k.warn('ראש העיר כבר מחזיק את העט — מהר!'); }
       // הדברים הכבדים — כשמתקרבים, אחד בכל פעם
       if (setup === 0 && clock > 0.3) { setup = 1; if (st.phase === 'hq') closedStreet(k, { x: 1913.4, z: 1838, h: SOUTH }, 2); }
       if (setup === 1 && (st.phase !== 'hq' || p.x > 2150)) { setup = 2; closedStreet(k, { x: 2185.5, z: 1749.4, h: Math.PI / 2 - 0.06 }, 4); }
-      if (!plaza && st.phase !== 'hq' && dist(p, PLAZA) < 190) plaza = ceremony(E);
+      if (!plaza && !hall && st.phase !== 'hq' && dist(p, PLAZA) < 190) plaza = ceremony(E);
       if (st.phase === 'hq') {
         const pr = progressOn(r1, l1, p.x, p.z, i1, 14); i1 = pr.i;
         if (pr.s / L1 > 0.12) talk('speech');
@@ -496,17 +498,17 @@ function m26Drive(k) {
       // הניידת מאחור: שומרת על כ-35 מ'
       const q = pdrv && k.vehicle(police);
       if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
-      return home < 13 || dist(p, door) < 26 ? 'done' : 'hold';
+      return home < 13 || (!hall && dist(p, door) < 26) ? 'done' : 'hold';
     },
     target() {
       if (st.phase === 'hq') return { x: HQ.x, z: HQ.z, radius: 8, label: 'אלון' };
       const w = WAY[way];
-      return w ? { x: w.x, z: w.z, radius: w.r, label: w.label } : { x: STOP.x, z: STOP.z, radius: 13, label: 'רחבת העירייה' };
+      return w ? { x: w.x, z: w.z, radius: w.r, label: w.label } : { x: STOP.x, z: STOP.z, radius: 13, label: hall ? 'דלת העירייה' : 'רחבת העירייה' };
     },
     objective() {
       // השעון עצמו מוצג בכרטיס המשימה (timeLeft)
       if (st.phase === 'hq') return nearAlon() < 60 ? 'עצור ליד אלון וקח את תיק המכולה' : 'סע למטה המשטרה — אלון מחכה עם תיק המכולה';
-      return ['סע לעירייה לפני החתימה', 'הרחוב סגור — עקוף מצפון', 'חזור דרומה בשדרה אל העירייה', 'ימינה אל העירייה! עצור ליד השטיח האדום'][way];
+      return ['סע לעירייה לפני החתימה', 'הרחוב סגור — עקוף מצפון', 'חזור דרומה בשדרה אל העירייה', hall ? 'ימינה אל העירייה! עצור ליד הדלת' : 'ימינה אל העירייה! עצור ליד השטיח האדום'][way];
     },
     timeLeft: () => Math.max(0, T - clock),
     exit() {
@@ -517,10 +519,96 @@ function m26Drive(k) {
   };
 }
 
+// ---------- הטקס בפנים: אולם המועצה (החדרים של מכונה 63). קיים מבנה 'cityhall' ב-city.rooms() — הטקס שם; אין — הרחבה שבחוץ ----------
+function cityHall(E) { try { const C = E.api('city'), RM = C && typeof C.rooms === 'function' ? C.rooms() : null, d = RM && RM.door ? RM.door('cityhall') : null; return d && Number.isFinite(d.x) ? { RM, door: d } : null; } catch { return null; } }
+// o: { phase(), go(p), say, out() } — הבמה מחזיקה את השלב; כאן האנשים, השולחן והצילומים. קואורדינטות: של הערכה (פנימה = z שלילי)
+function insideSigning(k, hall, o) {
+  const { E, M } = k, { RM } = hall, P = {}, cast = { mayor: 'm26_mayor', gideon: 'm26_gideon', alon: 'm26_alon' }, crowd = [];
+  let R = null, talk = null, cheered = false;
+  const here = () => R && RM.building && RM.building() === 'cityhall';
+  const A = (id) => R.anchor('council_' + id), pt3 = (x, z, up) => ({ x, y: A('table').y + up, z });
+  const shot = (x, z, up, lx, lz, lu, fov, sec = 40) => { if (here()) R.shot({ ...pt3(x, z, up), fov }, pt3(lx, lz, lu), sec); };
+  const face = (id, fov = 40) => { const q = P[id]; if (!q) return; const s = Math.sin(q.yaw), c = Math.cos(q.yaw); shot(q.x + s * 1.75 + c * 0.55, q.z - c * 1.75 + s * 0.55, 1.68, q.x, q.z, 1.48, fov); };
+  const wide = () => { const t = A('table'); shot(t.x + 3.1, t.z + 3.3, 2.1, t.x - 0.2, t.z - 1.2, 1.2, 52); };
+  const deed = () => { const t = A('table'); shot(t.x + 0.35, t.z - 0.1, 1.72, t.x + 0.35, t.z - 0.95, 0.8, 44); };
+  const hallShot = () => { const m = A('mayor'); shot(m.x - 1.9, m.z - 1.6, 2.6, m.x + 0.4, m.z + 9, 0.8, 58); };
+  const lookAll = (id) => { const q = id && P[id]; for (const n of Object.keys(P)) if (P[n].state !== 'walk') P[n].faceT = n === id || !q ? { x: R.st.x, z: R.st.z } : { x: q.x, z: q.z }; };
+  // נכנסים (גם שוב, אחרי שיצאו באמצע): מעמידים הכול לפי השלב
+  const off = RM.onEnter('cityhall', (r) => {
+    if (!k.st || o.phase() === 'end' || o.phase() === 'leave' || o.phase() === 'gideon') return;
+    R = r; for (const n of Object.keys(P)) delete P[n]; crowd.length = 0;
+    const ph = o.phase();
+    if (ph === 'talk' || ph === 'talk2') o.go(ph === 'talk' ? 'run' : 'file');
+    const at = o.phase(), t = A('table');
+    R.command('mayor_hidden', true); R.command('signing', at === 'out' ? 'cancelled' : 'ready'); if (at !== 'run') R.command('deed_placed', true);
+    const man = (n, q, name) => r.addPerson({ id: cast[n], char: n, name, room: 'council', at: { x: q.x, z: q.z, yaw: q.yaw } }).then((x) => { if (R === r) P[n] = x; }).catch(() => {});
+    man('mayor', A('mayor'), 'ראש העיר'); man('gideon', A('gideon'), 'גדעון');
+    man('alon', at === 'run' ? { x: t.x + 6.5, z: t.z + 4.6, yaw: Math.PI / 2 * -1 } : A('alon'), 'רס״ר אלון');
+    // הקהל בשורות הכיסאות
+    const rnd = rand(2626), n = E.quality() === 'low' ? 10 : 18, seats = [];
+    for (const z of [-26.6, -28.4, -24.8]) for (const s of [-1, 1]) for (let i = 0; i < 8; i++) seats.push({ x: s * 5 - 2.6 + 0.65 * (i + 0.5), z, near: Math.abs(s * 5 - 2.6 + 0.65 * (i + 0.5)) });
+    const pick = seats.map((q) => ({ q, w: q.near * 0.35 + rnd() * 2.4 })).sort((a, b) => a.w - b.w).slice(0, n).map((x) => x.q);
+    const add = (i) => { if (R !== r || !here() || i >= pick.length) return; const q = pick[i], kind = i % 6 === 5 ? 'boy' : i % 4 === 3 ? 'elder' : 'visitor'; r.addPerson({ id: 'm26_c' + i, role: kind, v: i % 4, room: 'council', at: { x: q.x, z: q.z, yaw: 0, sit: true, seatH: 0.47 } }).then((x) => { if (R === r) { crowd.push({ x, q }); r.after(0.05, () => add(i + 1)); } }).catch(() => {}); };
+    add(0);
+    r.removeAction('sign_table'); r.removeAction('council');
+    r.addAction({ id: 'm26_deed', room: 'council', at: [t.x, t.z], r: 1.9, text: 'להניח את השטר על השולחן', when: () => o.phase() === 'run' && !!P.mayor && !!P.gideon, run: first });
+    r.addAction({ id: 'm26_file', room: 'council', at: [A('alon').x, A('alon').z + 0.8], r: 2.4, text: 'לתת לאלון את תיק המכולה', when: () => o.phase() === 'file' && !!P.alon, run: second });
+  });
+  // שיחה: יוסף עומד, המצלמה על מי שמדבר, F מדלג על שורה (המנוע)
+  function dialogue(lines, shots, onLine, then) {
+    R.locked = true; k.cinema(true); talk = { lines, shots, onLine };
+    E.say(M, { kind: 'scene', lines, npc: false }, () => { talk = null; for (const n of Object.keys(P)) R.people.talk(P[n], false); k.cinema(false); if (here()) { R.shot(pt3(0, 0, 0), pt3(0, 0, 0), 0); R.locked = false; } then(); });
+  }
+  function voice(e) {
+    if (!talk || !here()) return;
+    const l = talk.lines.find((x) => x.id === e.lineId); if (!l) return;
+    k.alive();
+    for (const n of Object.keys(P)) R.people.talk(P[n], n === l.char);
+    lookAll(l.char);
+    const s = talk.shots[l.id]; if (s) s(); else if (P[l.char]) face(l.char); else wide();
+    talk.onLine(l.id);
+  }
+  function first() {
+    const y = A('yosef');
+    o.go('talk'); R.command('deed_placed', true); R.command('signing', 'pen_up');
+    R.walker.place(y.x, y.z, y.yaw, y.storey); k.sound('clank'); acted(k, 'give', 'briefcase');
+    R.after(8, () => { const a = A('alon'); if (P.alon) R.people.go(P.alon, [a.x, a.z, a.yaw]); });
+    dialogue((o.say.stop || {}).lines || [], { 'm26.09': wide, 'm26.12': deed }, (id) => {
+      if (id === 'm26.12') R.after(3.2, () => { if (talk) face('mayor'); });
+      if (id === 'm26.13') R.command('signing', 'pen_down');
+    }, () => o.go('file'));
+    wide();
+  }
+  function second() {
+    o.go('talk2'); acted(k, 'give', 'folder'); k.sound('click');
+    dialogue((o.say.cancel || {}).lines || [], { 'm26.15': () => { face('alon', 46); if (P.alon) P.alon.anim.point(true); } }, (id) => {
+      if (id !== 'm26.16') return;
+      if (P.alon) P.alon.anim.point(false);
+      R.after(1.6, () => { if (here()) { R.command('signing', 'cancelled'); k.sound('click'); } });
+      R.after(3.0, () => { if (here()) { cheer(); if (talk) hallShot(); } });
+      R.after(6.4, () => { if (talk) face('mayor', 44); });
+    }, () => { cheer(); o.go('out'); });
+  }
+  function cheer() { if (cheered || !here()) return; cheered = true; k.sound('cheer'); for (const c of crowd) R.people.place(c.x, { x: c.q.x, z: c.q.z - 0.42, yaw: 0 }, 'talk'); R.after(9, () => { for (const c of crowd) if (here()) R.people.talk(c.x, false); }); }
+  k.onDispose(() => { if (typeof off === 'function') off(); if (here()) { R.locked = false; R = null; } });
+  return {
+    here, event(type, e) { if (type === 'audio:voice-start' && e) voice(e); },
+    tick() { if (o.phase() === 'out' && RM.state && RM.state() === 'out') o.out(); },
+    target: () => (here() || (RM.state && RM.state() !== 'out') ? null : { x: hall.door.x, z: hall.door.z, radius: 1.6, label: 'דלת העירייה' }),
+    objective() {
+      const ph = o.phase(), room = here() ? RM.room() : null;
+      if (ph === 'out') return 'האי נשאר של העיר! צא מהעירייה, חזרה לרכב';
+      if (!room) return ph === 'run' ? 'רוץ עם התיק אל דלת העירייה, לפני שהעט יורד!' : 'חזור לאולם המועצה';
+      if (room !== 'council') return 'עלה במדרגות אל אולם המועצה';
+      return ph === 'run' ? 'רוץ אל שולחן החתימה והנח את השטר' : ph === 'file' ? 'תן לאלון את תיק המכולה' : 'אולם המועצה';
+    },
+  };
+}
+
 // שלב 3: רצים עם התיק במעבר שבקהל, מניחים אותו לפני העט, והעיר מקבלת את האי בחזרה
 function m26Sign(k) {
-  const { E, s, st, M } = k, A = signingPlace(E), say = s.talk || {};
-  let line = '', gAt = null, quiet = 0, S = null, cas = null, op = null, file = null, phase = '', C = null, conf = false, tOpen = 0, gasp = false, ph = null;
+  const { E, s, st, M } = k, A = signingPlace(E), say = s.talk || {}, hall = cityHall(E), STOP = stopAt(hall), base = hall ? { x: hall.door.x, z: hall.door.z } : PLAZA;
+  let IN = null, line = '', gAt = null, quiet = 0, S = null, cas = null, op = null, file = null, phase = '', C = null, conf = false, tOpen = 0, gasp = false, ph = null;
   const W = (r, f, up) => { const p = rel(PLAZA, r, f); return { x: p.x, y: A.base.y + up, z: p.z }; };
   const shot = (r, f, up, lr, lf, lu, fov) => { const a = W(r, f, up), b = W(lr, lf, lu); return { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov }; };
   const wide = shot(4.4, 5.0, 2.5, -0.5, 1.0, 1.35, 50), crowdShot = shot(1.9, -1.9, 2.9, -0.4, 9, 0.9, 58);
@@ -591,9 +679,9 @@ function m26Sign(k) {
     C.cheer = 0.7; C.face = { x: A.mayor.x, z: A.mayor.z };
     k.N.wave('mayor', false); k.look('gideon', null);
     if (say.radio) E.say(M, say.radio);
-    const v = carV(), y = k.ground(STOP.x, STOP.z);
+    const v = carV(), y = k.ground(STOP.x, STOP.z), from = hall ? k.pos() : A.yosef;
     gAt = v ? { ...rel({ x: v.x, z: v.z, h: v.heading }, -2.0, -1.4) } : rel(PLAZA, -1.5, 20);
-    gAt.h = headingOf(A.yosef.x - gAt.x, A.yosef.z - gAt.z); gAt.y = E.api('city').onRoad(gAt.x, gAt.z) ? y : undefined;
+    gAt.h = headingOf(from.x - gAt.x, from.z - gAt.z); gAt.y = E.api('city').onRoad(gAt.x, gAt.z) ? y : undefined;
     S.npc('gideon', gAt);
     k.after(5, () => { C.cheer = 0.35; });
     // חלק מהקהל הולך הביתה, קבוצות קבוצות
@@ -634,17 +722,20 @@ function m26Sign(k) {
   return {
     enter() {
       keepTime(E, 11, 13.6, 12.4);
-      S = ceremony(E); if (dist(k.pos(), PLAZA) < 45) S.flush(); C = S.people(90);
+      if (hall) { S = stay(E, 'm26-hall', base, 150); S.isNew = false; C = S.people(1); }
+      else { S = ceremony(E); if (dist(k.pos(), PLAZA) < 45) S.flush(); C = S.people(90); }
       go('run'); st.req = { foot: true };
+      if (hall) IN = insideSigning(k, hall, { phase: () => phase, go, say, out: () => { if (cas) cas.off(); leave(); } });
       cas = carryCase(k);
       file = folder(); S.props.push(file);
       // הניידת של אלון ליד הרחבה
       const p0 = k.pos(), mine = p0.vid && k.vehicle(p0.vid), pose = mine ? { ...rel(mine, 0, -13), h: mine.heading } : { x: 1961, z: 1676.8, h: -Math.PI / 2 - 0.06 }, q = M._alonCar && k.vehicle(M._alonCar);
       if (!q) M._alonCar = k.car('police_block', pose); else if (dist(q, STOP) > 60 || dist(q, p0) < 8) k.V.teleport(M._alonCar, { x: pose.x, z: pose.z, heading: pose.h });
     },
+    event(type, e) { if (IN) IN.event(type, e); },
     interact() {
       const p = k.pos();
-      if (p.vid) return false;
+      if (p.vid || IN) return false;
       if (phase === 'run' && dist(p, A.yosef) < 2.6 && k.get('mayor')) { k.N.talk('mayor', false); first(); return true; }
       if (phase === 'file' && dist(p, A.alon) < 3.6) { second(); return true; }
       return false;
@@ -652,9 +743,10 @@ function m26Sign(k) {
     tick(dt) {
       const p = k.pos();
       if (phase === 'end') return 'done';
+      if (IN && phase !== 'leave' && phase !== 'gideon') { IN.tick(); return 'hold'; }
       if (phase === 'leave') {
         quiet += dt; k.look('gideon', { x: p.x, z: p.z });
-        if (!E.busy(M) && (dist(p, gAt) < 3.4 || p.vid || quiet > 75 || dist(p, PLAZA) > 90)) last();
+        if (!E.busy(M) && (dist(p, gAt) < 3.4 || p.vid || quiet > 75 || dist(p, base) > 90)) last();
       }
       if (phase === 'run') {
         const d = dist(p, A.yosef);
@@ -666,6 +758,7 @@ function m26Sign(k) {
     },
     target() {
       const p = k.pos(), d = dist(p, A.yosef);
+      if (IN && phase !== 'leave') return phase === 'gideon' || phase === 'end' ? null : IN.target();
       if (phase === 'run') { const e = rel(PLAZA, 0, 19); return d < 2.3 ? null : d > 17 && off(p) > 1.4 ? { x: e.x, z: e.z, radius: 1.6, label: 'השטיח האדום' } : { x: A.yosef.x, z: A.yosef.z, radius: 1.8, label: 'שולחן החתימה' }; }
       if (phase === 'leave') return { x: gAt.x, z: gAt.z, radius: 2.2, label: 'הרכב שלך' };
       if (phase === 'file') return dist(p, A.alon) < 3.3 ? null : { x: A.alon.x, z: A.alon.z, radius: 2.4, label: 'אלון' };
@@ -673,10 +766,11 @@ function m26Sign(k) {
     },
     objective() {
       const p = k.pos();
+      if (IN && ['run', 'talk', 'file', 'talk2', 'out'].includes(phase)) return IN.objective();
       if (phase === 'run') return dist(p, A.yosef) < 2.6 ? 'F — הנח את השטר על השולחן' : 'רוץ עם התיק אל השולחן, לפני שהעט יורד!';
       if (phase === 'file') return dist(p, A.alon) < 3.6 ? 'F — תן לאלון את תיק המכולה' : 'גש אל אלון עם תיק המכולה';
       if (phase === 'leave') return 'האי נשאר של העיר! חזור לרכב';
-      return 'רחבת העירייה';
+      return hall ? 'ליד העירייה' : 'רחבת העירייה';
     },
     exit() {
       if (!S || S.dead) return;
@@ -1081,6 +1175,7 @@ function findYard(E) {
   const C = E.api('city'), W = E.api('world'), r = E.env().net.nearest(poi.x, poi.z, { maxDist: 90 }) || poi, bl = ((W.data() || {}).buildings || []).filter((b) => b.poly && Math.hypot(b.poly[0][0] - poi.x, b.poly[0][1] - poi.z) < 110).map((b) => b.poly);
   const inside = (x, z) => bl.some((p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; });
   let best = null;
+  // המקום הזה פנוי מצמחייה: world/keepout.js (missionKeepOut) — אם הוא זז, לעדכן שם
   for (let d = 9; d < 62 && !best; d += 2.5) for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2, x = poi.x + Math.cos(a) * d, z = poi.z + Math.sin(a) * d, q = E.env().net.nearest(x, z, { maxDist: 60 }) || r;
     const h = headingOf(q.x - x, q.z - z), c = { x, z, h }, y = groundY(E, x, z);
@@ -1108,11 +1203,26 @@ function m27Build(k) {
   const go = (p) => { st.phase = p; k.dirty(); };
   const say2 = (id) => { if (say[id]) k.dialogue(say[id].lines, { cam: false, lock: false, kind: 'scene' }); };
   const crew = (a, b) => { const L2 = [['shabtai', a], ['yoni', b]]; for (const [id, q] of L2) if (q) k.walk(id, spot(q[0], q[1]), { then: () => k.look(id, { x: Y.x, z: Y.z }) }); };
+  // סדר הגלגלים: סיבוב אחד סביב המכונית — שמאל־קדימה, שמאל־אחורה, ימין־אחורה, ימין־קדימה
+  const turn = (q) => (q.x < 0 ? (q.f > 0 ? 0 : 1) : q.f > 0 ? 3 : 2);
+  const setWheels = (c, L4) => { L4.forEach((q, i) => c.setMatrixAt(i, q.m)); c.instanceMatrix.needsUpdate = true; };
+  // המכונית חוסמת את האמצע: אם הקו אל העמדה עובר דרכה — קודם הפינה שמסביב
+  const local = (q) => ({ r: (q.x - Y.x) * Math.cos(Y.h) + (q.z - Y.z) * Math.sin(Y.h), f: (q.x - Y.x) * Math.sin(Y.h) - (q.z - Y.z) * Math.cos(Y.h) });
+  const crosses = (a, b) => { for (let i = 1; i < 24; i++) { const u = i / 24, rr = a.r + (b.r - a.r) * u, ff = a.f + (b.f - a.f) * u; if (Math.abs(rr) < 1.35 && Math.abs(ff) < 2.65) return true; } return false; };
+  function around(goal) {
+    const b = local(goal), C4 = [[-1.95, -3.15], [1.95, -3.15], [1.95, 3.15], [-1.95, 3.15]].map(([r, f]) => ({ r, f })), D = (u, v) => Math.hypot(u.r - v.r, u.f - v.f);
+    let a = local(k.pos()), best = null, bd = 1e9;
+    if (!crosses(a, b)) return null;
+    const at = C4.find((c) => D(a, c) < 1.15); // כבר בפינה — ממשיכים ממנה
+    if (at) { a = at; if (!crosses(a, b)) return null; }
+    for (const c of C4) { if (c === at || crosses(a, c)) continue; const d = D(a, c) + D(c, b) + (crosses(c, b) ? 3.9 : 0); if (d < bd) { bd = d; best = c; } }
+    return best && spot(best.r, best.f);
+  }
   const wheelAt = (i) => { const w = wp[i]; return w ? spot(w.x + Math.sign(w.x) * 0.85, w.f) : spot(1.9, 0); };
   const STEPS = [
     { id: 'frame', at: () => spot(-2.15, 0.2), begin() { crew([1.9, -1.4], [1.9, 1.3]); hold = k.holdF({ at: STEPS[0].at(), r: 2.0, sec: 3.4, label: 'הורד את השלדה על המעמדים', pose: 'pull', onProgress: (q) => { slide = q; }, onDone: next }); } },
-    { id: 'wheels', at: () => wheelAt(wheels), begin() { say2('wheels'); crew([2.5, -2.9], [-2.6, 2.6]); }, press() { if (busy) return true; busy = 0.95; k.pose('work'); k.lock(true); k.sound('clank'); k.after(0.5, () => { wheels++; pop = 1; k.sound('clank'); }); k.after(0.95, () => { busy = 0; k.pose(null); k.lock(false); if (wheels >= 4) next(); k.dirty(); }); return true; }, label: () => `הברג גלגל ${Math.min(4, wheels + 1)} מתוך 4` },
-    { id: 'turbo', at: () => spot(0.2, -2.95), begin() { say2('turbo'); crew([1.5, -2.6], [-1.6, -2.3]); }, press() {
+    { id: 'wheels', at: () => wheelAt(wheels), begin() { say2('wheels'); crew([3.4, 0.3], [-3.4, 3.2]); }, press() { if (busy) return true; busy = 0.95; k.pose('work'); k.lock(true); k.sound('clank'); k.after(0.5, () => { wheels++; pop = 1; k.sound('clank'); }); k.after(0.95, () => { busy = 0; k.pose(null); k.lock(false); if (wheels >= 4) next(); k.dirty(); }); return true; }, label: () => `הברג גלגל ${Math.min(4, wheels + 1)} מתוך 4` },
+    { id: 'turbo', at: () => spot(0.2, -2.95), begin() { say2('turbo'); crew([1.9, -4.2], [-1.2, -3.9]); }, press() {
       if (busy) return true;
       const g = Math.abs(gauge() - 0.5) < 0.24;
       busy = 0.6; k.pose('work'); k.lock(true); k.sound(g ? 'clank' : 'click');
@@ -1205,7 +1315,8 @@ function m27Build(k) {
       if (cur < 0) return dist(p, Y) < 7 && !p.vid ? null : { x: p.vid ? spot(0, 9).x : spot(0, 4.6).x, z: p.vid ? spot(0, 9).z : spot(0, 4.6).z, radius: p.vid ? 16 : 3, label: 'הסדנה' };
       const q = STEPS[cur];
       if (!q || start) return null;
-      const a = q.at();
+      const a = q.at(), c = dist(p, a) < 1.6 ? null : around(a);
+      if (c) return { x: c.x, z: c.z, radius: 1, label: 'סביב המכונית' };
       return dist(p, a) < 1.6 ? null : { x: a.x, z: a.z, radius: 1.1, label: { frame: 'השלדה', wheels: 'הגלגל', turbo: 'המנוע', body: 'המתלה', fuel: 'פתח הדלק', start: 'דלת הנהג' }[q.id] };
     },
     objective() {
@@ -1226,7 +1337,7 @@ function m27Build(k) {
     const up = ease(clamp(body, 0, 1)) * LIFT;
     let n = 0;
     for (const c of o.children) {
-      if (c.isInstancedMesh) { if (wp.length < 4) { wp = []; for (let i = 0; i < 4; i++) { c.getMatrixAt(i, im); inner.setFromMatrixPosition(im); wp.push({ x: inner.x, f: -inner.z, y: inner.y }); } if (!wp.some((q) => Math.abs(q.f) > 0.5)) wp = []; } c.count = wheels; c.visible = wheels > 0; } else { c.position.y = up; c.updateMatrix(); n++; }
+      if (c.isInstancedMesh) { if (wp.length < 4) { wp = []; for (let i = 0; i < 4; i++) { c.getMatrixAt(i, im); inner.setFromMatrixPosition(im); wp.push({ x: inner.x, f: -inner.z, y: inner.y, m: im.clone() }); } if (!wp.some((q) => Math.abs(q.f) > 0.5)) wp = []; else wp.sort((a, b) => turn(a) - turn(b)); } if (wp.length === 4) setWheels(c, wp); c.count = wheels; c.visible = wheels > 0; } else { c.position.y = up; c.updateMatrix(); n++; }
     }
     void n;
     const sh = start ? Math.sin(start * 60) * 0.006 * Math.max(0, 1 - start / 4) : 0;
