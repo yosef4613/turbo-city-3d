@@ -29,35 +29,41 @@ export const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => n
 // ---------- אפייה ----------
 // lit: אור נעים מהבמה ומהנורות (רך, לפי הנורמל); glow — מאיר בעצמו
 export function baker(lights) {
-  const list = [], c = new THREE.Color(), n = new THREE.Vector3(), p = new THREE.Vector3();
+  // כותבים ישר למערכים שגדלים (בלי עצם גאומטריה לכל קופסה): מאות חלקים במ"ש בודדים
+  let pos = new Float32Array(9000), col = new Float32Array(9000), n = 0;
+  const c = new THREE.Color(), nm = new THREE.Matrix3(), src = new Map();
+  const grow = (k) => { if (n + k <= pos.length) return; const L = Math.max(n + k, pos.length * 2), a = new Float32Array(L), b = new Float32Array(L); a.set(pos); b.set(col); pos = a; col = b; };
+  const raw = (geo) => { let r = src.get(geo); if (!r) { const g = geo.index ? geo.toNonIndexed() : geo; r = { p: g.attributes.position.array, n: g.attributes.normal.array }; src.set(geo, r); if (g !== geo) g.dispose(); } return r; };
   const push = (geo, m, color, glow) => {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (m) g.applyMatrix4(m);
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-    const P = g.attributes.position, N = g.attributes.normal, C = new Float32Array(P.count * 3);
-    c.set(color);
-    for (let i = 0; i < P.count; i++) {
-      let r = glow || 0.5 + 0.16 * N.getY(i) + 0.05 * N.getX(i), wr = 0;
-      if (!glow) for (const L of lights) {
-        p.set(L.x - P.getX(i), L.y - P.getY(i), L.z - P.getZ(i)); const d = p.length() + 0.01; n.fromBufferAttribute(N, i);
-        wr += (L.k * Math.max(0.12, n.dot(p) / d)) / (1 + d * d * 0.02);
+    const R = raw(geo), P = R.p, N = R.n, K = P.length, e = m ? m.elements : null;
+    grow(K); c.set(color);
+    if (m) nm.getNormalMatrix(m);
+    const q = nm.elements;
+    for (let i = 0; i < K; i += 3) {
+      let x = P[i], y = P[i + 1], z = P[i + 2], a = N[i], b = N[i + 1], d = N[i + 2];
+      if (e) {
+        const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; z = Z;
+        const A = q[0] * a + q[3] * b + q[6] * d, B = q[1] * a + q[4] * b + q[7] * d, D = q[2] * a + q[5] * b + q[8] * d, l = Math.hypot(A, B, D) || 1; a = A / l; b = B / l; d = D / l;
+      }
+      let r = glow || 0.5 + 0.16 * b + 0.05 * a, wr = 0;
+      if (!glow) for (let j = 0; j < lights.length; j++) {
+        const L = lights[j], dx = L.x - x, dy = L.y - y, dz = L.z - z, D2 = dx * dx + dy * dy + dz * dz;
+        wr += (L.k * Math.max(0.12, (a * dx + b * dy + d * dz) / (Math.sqrt(D2) + 0.01))) / (1 + D2 * 0.02);
       }
       r += wr * 0.55;
-      C[i * 3] = c.r * r * (1 + wr * 0.12); C[i * 3 + 1] = c.g * r; C[i * 3 + 2] = c.b * r * (1 - Math.min(0.3, wr * 0.12));
+      pos[n] = x; pos[n + 1] = y; pos[n + 2] = z;
+      col[n] = c.r * r * (1 + wr * 0.12); col[n + 1] = c.g * r; col[n + 2] = c.b * r * (1 - Math.min(0.3, wr * 0.12)); n += 3;
     }
-    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    g.deleteAttribute('normal');
-    list.push(g);
   };
   const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 8), SPH = new THREE.OctahedronGeometry(0.5, 0);
   return {
-    list, push,
+    push,
     box: (x, y, z, w, h, l, color, o = {}) => push(BOX, M4(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, w, h, l), color, o.glow),
     cyl: (x, y, z, r, len, color, o = {}) => push(CYL, M4(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, r * 2, len, r * 2), color, o.glow),
     ball: (x, y, z, r, color, glow) => push(SPH, M4(x, y, z, 0, 0, 0, r * 2, r * 2, r * 2), color, glow),
     rod(a, b, r, color, glow) { const d = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), L = d.length(); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); push(BOX, new THREE.Matrix4().compose(new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), q, new THREE.Vector3(r * 2, L, r * 2)), color, glow); },
-    tri(a, b, d, color, glow) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...d], 3)); g.computeVertexNormals(); push(g, null, color, glow); g.dispose(); },
-    mesh(m, name) { const g = mergeGeometries(list, false); for (const x of list) x.dispose(); list.length = 0; for (const x of [BOX, CYL, SPH]) x.dispose(); const o = new THREE.Mesh(g, m); o.name = name; return o; },
+    tri(a, b, d, color, glow) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...d], 3)); g.computeVertexNormals(); push(g, null, color, glow); src.delete(g); g.dispose(); },
+mesh(m, name) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n), 3)); g.setAttribute('color', new THREE.BufferAttribute(col.slice(0, n), 3)); for (const x of [BOX, CYL, SPH]) x.dispose(); src.clear(); const o = new THREE.Mesh(g, m); o.name = name; return o; },
   };
 }
 
@@ -131,6 +137,8 @@ function make(E) {
     bx(0, 0, TOP + 0.55, 16.2, 0.08, 9.2, '#0f1830');
     // פנסי במה בקורה הקדמית ואלומה רכה — נורה וגוף
     for (let i = 0; i < 9; i++) { const r = -6.8 + i * 1.7, p = SQ.p(r, 4.1, TOP - 0.25); B.box(p.x, p.y, p.z, 0.32, 0.26, 0.26, '#15181d', { rz: 0.5 }); const q = SQ.p(r, 3.93, TOP - 0.34); L.ball(q.x, q.y, q.z, 0.13, i % 3 === 1 ? '#ffd9a0' : '#fff2d8', 1.5); }
+    // שני פנסי עבודה מאחורי הבמה, מעל הפריקה
+    for (const r of [-6, 6.6]) { const p = SQ.p(r, -4.55, 4.6); B.box(p.x - 0.12, p.y + 0.16, p.z, 0.34, 0.08, 0.6, '#2c3138'); L.box(p.x - 0.14, p.y + 0.08, p.z, 0.26, 0.08, 0.5, '#fff0d0', { glow: 1.6 }); }
     // המיקרופון
     for (const m of ['mic', 'host']) { const s = SPOTS[m]; B.cyl(s.x + 0.42, s.y + 0.72, s.z, 0.016, 1.44, '#20242a'); B.cyl(s.x + 0.42, s.y + 0.02, s.z, 0.16, 0.03, '#20242a'); B.ball(s.x + 0.38, s.y + 1.46, s.z, 0.055, '#5d646d'); }
     // עמדת המנצח
@@ -177,15 +185,15 @@ function make(E) {
     for (const p of [...N, ...S]) post(p.x, p.z, H);
     yield;
     // הראשונה באלכסון, מזרחית למגדל השעון
-    for (let i = 0; i < 5; i++) { string(N[i], S[Math.max(1, i)], 2.3, 0.95); if (i % 2 === 1) yield; }
+    for (let i = 0; i < 5; i++) { string(N[i], S[Math.max(1, i)], 2.3, 0.95); yield; }
     // מהמסגרת של הבמה אל העמודים
     for (const s of [-1, 1]) string(SQ.p(s * 7.7, 4.2, TOP + 0.5), s < 0 ? N[1] : S[0], 1.2, 0.95);
     yield;
     // מעל ארבעת הרחובות שסביב הכיכר (גבוה — משאיות עוברות)
     const HS = 7.2, cross = (x0, z0, x1, z1) => { post(x0, z0, HS); post(x1, z1, HS); string({ x: x0, y: Y + HS, z: z0 }, { x: x1, y: Y + HS, z: z1 }, 0.7, 0.95); };
-    for (const z of [1694, 1712, 1730, 1748]) cross(1906.2 + (z - 1683) * 0.06, z, 1920.6 + (z - 1683) * 0.06, z + 3);
-    yield;
+    for (const z of [1694, 1712, 1730, 1748]) { cross(1906.2 + (z - 1683) * 0.06, z, 1920.6 + (z - 1683) * 0.06, z + 3); yield; }
     for (const x of [1928, 1946, 1964, 1982]) cross(x, 1671.4 - (x - 1925) * 0.055, x + 3, 1684.6 - (x - 1925) * 0.055);
+    yield;
     for (const x of [1932, 1950, 1968, 1986]) cross(x, 1772.8 - (x - 1925) * 0.055, x + 3, 1759.6 - (x - 1925) * 0.055);
     yield;
     solidM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -199,7 +207,7 @@ function make(E) {
       const W = [0.36, 0.23, 0.115], W2 = [0.24, 0.16, 0.085];
       disc(1938, 1719, 14, [0.5, 0.35, 0.19]); disc(1935, 1708, 9, W2); disc(1935, 1730, 9, W2);
       for (const [x, z] of [[1943, 1697], [1960, 1697], [1976, 1697], [1991, 1697], [1953, 1743], [1965, 1743], [1977, 1743], [1991, 1743]]) disc(x, z, 13, W);
-      disc(1978, 1720, 12, W); disc(1945, 1707, 11, W); disc(1945, 1731, 11, W);
+      disc(1917, 1729, 8.5, W); disc(1917, 1710, 7, W2); disc(1978, 1720, 12, W); // ומאחורי הבמה — הפריקה disc(1945, 1707, 11, W); disc(1945, 1731, 11, W);
       for (const [x, z] of stalls) disc(x, z + (z < SQ.cz ? 2.4 : -2.4), 4.2, [0.4, 0.24, 0.1]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       poolM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false });
@@ -238,7 +246,7 @@ function make(E) {
       const front = fw < 10.2, a = C.add({ x: p.x, z: p.z, y: Y, h: headingOf(face.x - p.x, face.z - p.z) + (rnd() - 0.5) * 0.35, kind: front && rnd() < 0.8 ? 'kid' : undefined });
       if (!a) break;
       n++;
-      if (n % 24 === 0) yield;
+      if (n % 10 === 0) yield;
     }
     // סוחרים בדוכנים, ושני אנשים שקונים בכל אחד
     for (const v of f.vendors || []) { C.add({ x: v.x, z: v.z, y: Y, h: v.h, kind: 'man' }); const d = v.h ? 1 : -1; for (const dx of [-0.7, 0.8]) C.add({ x: v.x + dx, z: v.z + d * (2.1 + rnd() * 0.5), y: Y, h: v.h ? 0 : Math.PI, kind: dx < 0 ? 'kid' : 'man' }); }
@@ -274,17 +282,17 @@ function make(E) {
     sing(on) { f.singing = !!on; },
     // דמויות הסיפור בכיכר
     npc(id, at, state) { const N = E.api('npc'); if (!N || !N.spawn) return; N.spawn(id, { x: at.x, z: at.z, y: at.y, heading: at.h || 0, state }); f.npcs.add(id); },
+    // דמות אחת בכל כמה צעדים (בניית דמות — כ-20 מ"ש)
     castUp() {
-      if (f.cast) return; f.cast = true;
-      f.npc('mordechai', SPOTS.host); f.npc('mayor', { ...SQ.p(4.6, 1.8, SQ.H) });
-      f.npc('zeev', { ...SPOTS.zeev, y: Y }); f.npc('shmuel', { ...SPOTS.shmuel, y: Y }); f.npc('yoni', { ...SPOTS.yoni, y: Y });
-      f.npc('menashe', { ...SPOTS.bench, y: Y }, 'sit');
+      if (f.cast || (f.castT = (f.castT || 0) + 1) % 8) return;
+      const Q = [['mordechai', SPOTS.host], ['zeev', { ...SPOTS.zeev, y: Y }], ['shmuel', { ...SPOTS.shmuel, y: Y }], ['yoni', { ...SPOTS.yoni, y: Y }], ['mayor', SQ.p(4.6, 1.8, SQ.H)], ['menashe', { ...SPOTS.bench, y: Y }, 'sit']].find((q) => !f.npcs.has(q[0]));
+      if (Q) f.npc(...Q); else f.cast = true;
     },
-    castDown() { if (!f.cast) return; f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
+    castDown() { f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
     peopleDown() { f.castDown(); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; },
     step(dt, pos) {
       f.t += dt;
-      if (f.job) { const r = f.job.next(); if (r.done) f.job = null; }
+      if (f.job) { const t0 = performance.now(), r = f.job.next(), ms = performance.now() - t0; f.steps = (f.steps || 0) + 1; if (ms > (f.worst || [0])[0]) f.worst = [Math.round(ms * 10) / 10, f.steps, f.ready]; if (r.done) f.job = null; }
       const C = f.crowd;
       if (C) {
         if (f.cheerT > 0) f.cheerT -= dt; else f.cheerTo = Math.max(0, f.cheerTo - dt * 0.5);
