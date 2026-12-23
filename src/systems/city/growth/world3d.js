@@ -35,7 +35,7 @@ const carKind = (kind) => (kind === SURF.glow ? K.GLOW : kind === SURF.carpaint 
 function skyGlass(g, from) {
   const own = (i) => g.q[i * 4] === K.CARGLASS && g.c[i * 3 + 2] < 0.2;
   let lo = 1e9, hi = -1e9; for (let i = from; i < g.count; i++) if (own(i)) { const y = g.p[i * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-  for (let i = from; i < g.count; i++) if (own(i)) { const t = (g.p[i * 3 + 1] - lo) / (hi - lo || 1), a = i * 3; g.c[a] = 0.025 + 0.07 * t; g.c[a + 1] = 0.045 + 0.13 * t; g.c[a + 2] = 0.07 + 0.2 * t; }
+  for (let i = from; i < g.count; i++) if (own(i)) { const t = (g.p[i * 3 + 1] - lo) / (hi - lo || 1), a = i * 3; g.p[a] += g.n[a] * 0.035; g.p[a + 1] += g.n[a + 1] * 0.02; g.p[a + 2] += g.n[a + 2] * 0.035; g.c[a] = 0.025 + 0.07 * t; g.c[a + 1] = 0.045 + 0.13 * t; g.c[a + 2] = 0.07 + 0.2 * t; }
 }
 // בדגמי turbo_* הלוגו הוא כיתוב מאטלס הלוחיות של הרכבים — רשת נוספת אחת לכל חניה, בלי לשחרר את האטלס המשותף
 function decalMesh(d) {
@@ -431,6 +431,8 @@ export function createGrowthWorld(ctx) {
     for (let u = U0 + 2.5; u < U1 - 2.5; u += 4) { k.box(fr, u, V0 + 1.0, y0, 3.4, 1.0, 2.6, '#3b5e7d', [K.LOUVER, 0, 3, 0]); k.box(fr, u, V0 + 1.0, y0 + 2.6, 3.4, 1.0, 0.04, '#e0a020'); }
     for (let i = 0; i < nb; i++) k.box(fr, mid(i), (V0 + V1) / 2, y0 + HH - 0.5, 0.35, V1 - V0 - 4, 0.08, '#fff8e6', G);
     flatPoly(k.geo, [c1, c2, c3, c4], y0 + HH, col('#bdb8ae'), [K.ROOF, 53, 3, 0]);
+    k.box(fr, (U0 + U1) / 2, (V0 + V1) / 2, y0 + HH - 0.35, U1 - U0 - 0.6, V1 - V0 - 0.6, 0.05, '#7d8890', yard.IN, { bottom: true, noTop: true }); // תקרה
+    for (let q = V0 + 5; q < V1 - 2; q += 6) k.box(fr, (U0 + U1) / 2, q, y0 + HH - 0.75, U1 - U0 - 0.8, 0.25, 0.4, '#e3e7e9', yard.IN, { bottom: true, noTop: true }); // קורות
     // קו המותג: פס כהה בראש הקיר, כרכוב זהב מאיר, בסיס כהה, ועמודי הדלתות בצהוב־כהה
     yard.ring(k, fr, U0, V0, U1, V1, y0 + HH - 1.95, 1.95, 0.14, yard.Y.navy); yard.ring(k, fr, U0, V0, U1, V1, y0 + HH, 0.34, 0.3, yard.Y.gold, yard.IN);
     k.box(fr, (U0 + U1) / 2, V0 - 0.06, yb, U1 - U0, 0.12, y0 - yb + 0.9, yard.Y.navy); for (const u of [U0 - 0.06, U1 + 0.06]) k.box(fr, u, (V0 + V1) / 2, yb, 0.12, V1 - V0, y0 - yb + 0.9, yard.Y.navy);
@@ -591,7 +593,7 @@ export function createGrowthWorld(ctx) {
         for (const u of [-63, -54, -38.4, -30.5]) yard.palm(k, fr, u, 41, 7 + (Math.abs(u) % 3) * 0.4, u);
         yard.hedge(k, fr, 24, hv + 0.8, 70, hv + 0.8, 1.05, 1.0, 1); yard.hedge(k, fr, 70.8, hv, 70.8, -10, 1.0, 0.9); yard.hedge(k, fr, -70, hv + 0.8, -50.5, hv + 0.8, 1.05, 1.0, 1); yard.hedge(k, fr, -41.5, hv + 0.8, -30.5, hv + 0.8, 1.05, 1.0, 1); yard.palm(k, fr, 19, hv + 1.4, 7.4, 3); yard.palm(k, fr, -18.6, hv + 1.4, 7.4, 1);
         for (let i = 0; i < 5; i++) yard.tree(k, fr, -68.2, 26 - i * 9, 5.2 + (i % 3) * 0.6, i); for (let i = 0; i < 4; i++) yard.tree(k, fr, 68.2, 16 - i * 9, 5.4 + (i % 2) * 0.7, i + 2);
-        for (const [a, b] of [[-14.4, 11.4], [14.6, 33.5], [14.6, 4.6], [-36, 10.6], [-14.6, 43]]) yard.mast(k, fr, a, b, 9.5);
+        for (const [a, b] of [[-14.4, 11.4], [14.6, 33.5], [15.4, 7.4], [-36, 10.6], [-14.6, 43]]) yard.mast(k, fr, a, b, 9.5);
         for (const [i, u] of [-22, -25.4, -28.8].entries()) yard.flagpole(k, fr, u, hv + 1.2, i === 1 ? 1 : 0, 9.5);
         for (const [a, b] of [[33, -12.6], [48, -12.6]]) { yard.planter(k, fr, a, b, 0.9, 3, 1); } yard.planter(k, fr, 33, -5, 3, 0.9, 2); yard.planter(k, fr, 48, -5, 3, 0.9, 2);
         for (const b of [25.5, 30, 34.5]) yard.planter(k, fr, 22.5, b, 0.9, 2.6, b < 30 ? 1 : 2);

@@ -3,7 +3,7 @@
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { wall, flatPoly } from '../buildings.js';
-import { Y, ring, rooftop, solar } from './yard.js';
+import { Y, ring, rooftop, ramp } from './yard.js';
 import * as art from './art.js';
 
 const P0 = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], LV = [K.LOUVER, 0, 3, 0];
@@ -49,6 +49,7 @@ export function tower(k, fr, o) {
   // סוכך, שלט, שביל וכניסה
   k.box(fr, lm, V1 + 2.1, y0 + 3.55, 15, 4.6, 0.32, Y.navy, P0, { bottom: true, topCol: col('#d9dde0') }); ring(k, fr, lm - 7.5, V1 - 0.2, lm + 7.5, V1 + 4.4, y0 + 3.52, 0.4, 0.07, Y.gold, IN);
   for (const s of [-1, 1]) { k.box(fr, lm + s * 6.8, V1 + 3.9, y0 - 0.3, 0.26, 0.26, 3.9, '#f5f6f6'); k.solid(fr, 'canopy' + s, lm + s * 6.8 - 0.15, V1 + 3.75, lm + s * 6.8 + 0.15, V1 + 4.05, 3.8, y0); for (let i = 0; i < 2; i++) k.box(fr, lm + s * (2 + i * 2.6), V1 + 2.1, y0 + 3.5, 0.7, 0.7, 0.06, '#fff4d8', GL, { bottom: true }); }
+  ramp(k, fr, lm - 6.3, lm + 6.3, V1, 5, y0); k.sign(fr, lm, VG + 0.28, y0 + 3.14, 4.6, 0.42, art.plate('הכניסה דרך האולם הראשי'), 0, [0.5, 0.5], 384);
   k.sign(fr, lm, V1 + 4.5, y0 + 3.95, 13, 1.65, art.brand('מטה צוות טורבו'), 0, [0.5, 0.65], 768);
   // שלט הגג, משני הצדדים, על שלד
   for (let i = 0; i < 5; i++) { const u = um - 6 + i * 5; k.box(fr, u, V1 - 1.2, y0 + HH, 0.3, 0.3, 6.2, Y.steel); k.beam(fr, u, V1 - 1.4, y0 + HH + 5, u, V1 - 4, y0 + HH, 0.2, Y.steel); }
@@ -104,5 +105,6 @@ export function showroom(k, fr, o) {
   for (const s of [-1, 1]) { k.box(fr, um + s * 1.95, V1 + 0.1, y0, 0.16, 0.24, 3, Y.gold); } k.box(fr, um, V1 + 0.1, y0 + 3, 4.06, 0.24, 0.22, Y.gold); // מסגרת הדלת
   k.ground(fr, um, vm, 19, 12, art.paintLogo, 512, 0, [0.3, 0.45], 0, y0 + HH + 1.4); rooftop(k, fr, [[U0 + 3, V0 + 3], [U0 + 3, V0 + 7], [U1 - 3, V0 + 4]], y0 + HH + 1.25);
   // חסום הכול חוץ מהפתח של הדלת (u ‎±1.95 סביב האמצע), שהסף שלו בקו החזית
+  ramp(k, fr, um - 2.6, um + 2.6, V1 + 0.14, 5, y0 + 0.1);
   k.solid(fr, 'showroom', U0, V0, U1, V1 - 1.6, HH, yb); k.solid(fr, 'showroom-l', U0, V1 - 1.6, um - 1.95, V1, HH, yb); k.solid(fr, 'showroom-r', um + 1.95, V1 - 1.6, U1, V1, HH, yb);
 }

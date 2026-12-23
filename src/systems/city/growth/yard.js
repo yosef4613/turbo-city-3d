@@ -34,7 +34,7 @@ function blob(g, x, y, z, r, ry, c, seed) {
   for (let i = 0; i < 4; i++) for (let j = 0; j < S; j++) { const a = P(i, j), b = P(i, j + 1), d = P(i + 1, j), e = P(i + 1, j + 1); V(a); V(e); V(b); if (i < 3) { V(a); V(d); V(e); } }
 }
 export function tree(k, fr, u, v, h = 5.5, seed = 1) {
-  const [x, z] = fr.p(u, v), y = k.hy(fr, u, v), c = col(['#5f8f2e', '#4f8a34', '#71993a'][seed % 3]);
+  const [x, z] = fr.p(u, v), y = k.hy(fr, u, v), c = col(['#52802a', '#447a2f', '#628a34'][seed % 3]);
   k.geo.cyl(x, y - 0.2, z, 0.2, 0.13, h * 0.55, 6, col('#6b5138'), P0, { noTop: true });
   blob(k.geo, x, y + h * 0.68, z, h * 0.33, h * 0.27, c, seed); blob(k.geo, x + 0.5, y + h * 0.87, z - 0.3, h * 0.22, h * 0.18, c, seed + 3);
   k.solid(fr, 'tree' + k.statics.length, u - 0.25, v - 0.25, u + 0.25, v + 0.25, 3, y);
@@ -146,6 +146,15 @@ export function solar(k, fr, u0, v0, u1, v1, y) {
 }
 export function rooftop(k, fr, list, y) { // מזגנים ומפוחים
   for (const [u, v, w = 2.4, d = 1.6, h = 1.3] of list) { k.box(fr, u, v, y, w, d, h, '#d5dade', [K.LOUVER, 0, 3, 0], { topPar: P0, topCol: col('#c3c9cd') }); k.cyl(fr, u, v, y + h, 0.45, 0.45, 0.14, 8, '#3a4046'); }
+}
+// רמפה מהרצפה המוגבהת של בניין אל הקרקע: מ-v0 לאורך run (עם סימן), ברוחב u0..u1, ומעקות נמוכים בצדדים
+export function ramp(k, fr, u0, u1, v0, run, y0) {
+  const N = 4, at = (u, i, dy = 0) => { const v = v0 + (run * i) / N, [x, z] = fr.p(u, v), g = k.hy(fr, u, v) + 0.1; return [x, Math.max(g, y0 + (g - y0) * (i / N)) + dy, z]; };
+  for (let i = 0; i < N; i++) {
+    const A = at(u0, i), B = at(u1, i), C = at(u1, i + 1), D = at(u0, i + 1), up = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]) >= 0;
+    if (up) k.geo.quadAuto(A, B, C, D, col('#d3cbbd'), P0); else k.geo.quadAuto(A, D, C, B, col('#d3cbbd'), P0);
+    for (const u of [u0, u1]) { const p = at(u, i), q = at(u, i + 1); k.geo.beam(p[0], p[1] - 0.35, p[2], q[0], q[1] - 0.35, q[2], 0.9, col('#e8e4da'), P0); k.geo.beam(p[0], p[1] + 0.8, p[2], q[0], q[1] + 0.8, q[2], 0.07, col('#8f989f'), P0); if (i % 2 === 0) k.geo.beam(p[0], p[1], p[2], p[0], p[1] + 0.8, p[2], 0.06, col('#8f989f'), P0); }
+  }
 }
 // ---------- מסגרת צבע סביב בניין (4 קורות דקות) ----------
 export function ring(k, fr, U0, V0, U1, V1, y, h, t, c, par = P0) {
