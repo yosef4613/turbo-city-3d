@@ -10,6 +10,7 @@ import { ambulanceJob } from './jobs/ambulance.js';
 import { groundJob } from './jobs/ground.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
+import { photoStep } from './jobs/photo.js';
 import { createGigs } from './jobs/gigs.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
@@ -63,8 +64,9 @@ export function createSide(E, side, acts) {
     const list = (jobs[job] && jobs[job].variants) || [];
     if (!list.length) return null;
     const used = S.used[job] || (S.used[job] = []);
-    let free = list.filter((v) => !used.includes(v.id));
-    if (!free.length) { used.length = 0; free = list; }
+    const on = list.filter((v) => !v.off); // off — קריאה שיצאה משימוש (ההקלטה נשארת)
+    let free = on.filter((v) => !used.includes(v.id));
+    if (!free.length) { used.length = 0; free = on; }
     const v = free[Math.floor(E.rng().next() * free.length)];
     used.push(v.id);
     return v;
@@ -125,7 +127,7 @@ export function createSide(E, side, acts) {
       };
     }
     // הגרר והאמבולנס "כמו באמת" — jobs/tow.js, jobs/ambulance.js
-    const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts };
+    const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts, variants: j.variants || [], rough: j.rough || null };
     if (job === 'ambulance') return ambulanceJob(J);
     if (job === 'tow') return towJob(J);
     if (job === 'ground') return groundJob(J);   // שירותי קרקע בשדה התעופה — jobs/ground.js
@@ -136,10 +138,7 @@ export function createSide(E, side, acts) {
     return {
       id: 'photo:' + spot.id, kind: 'photo', job: 'photo', title: spot.title, giver: 'mordechai', chapter: 0, start: { at: 'radio_station' },
       intro: { kind: 'call', lines: spot.intro || [] },
-      steps: [
-        { id: `photo.${spot.id}.s1`, type: 'drive_to', poi: (spot.step && spot.step.poi) || spot.poi, radius: (spot.step && spot.step.radius) || 60, objective: 'סע לצלם: ' + spot.title },
-        { id: `photo.${spot.id}.s2`, type: 'manual', trigger: 'photo', interact: true, objective: 'F — צלם: ' + spot.title },
-      ],
+      steps: [photoStep(spot)], // jobs/photo.js — מכוונים, מצלמים ורואים את התמונה
       reward: { money: spot.reward || 300 }, done: [{ do: 'call', lines: spot.done || [] }],
     };
   }

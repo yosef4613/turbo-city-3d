@@ -3,7 +3,7 @@
 //  1) ההגעה: סירנה, פצוע (גבר / בחור / ילד / זקן — לעולם לא אישה או בת) ששוכב ליד הכביש, שני חובשים מוכנים.
 //  2) הטעינה: עוצרים — אלונקה, חובשים, הפצוע עולה עליה ונכנס לאמבולנס; זזים באמצע — מתחילים מחדש.
 //  3) הנסיעה: זמן קצוב ומצב הפצוע; נסיעה עדינה כמעט לא פוגעת, בלימת חירום מורידה.
-//  4) ביעד: כניסת המיון (שלט), האלונקה נכנסת, הפצוע נמסר; המשמרת (4 קריאות) מסתיימת ומשולמת.
+//  4) ביעד: כניסת המיון (שלט), האלונקה נכנסת, הפצוע נמסר; המשמרת (3 קריאות) מסתיימת ומשולמת.
 //  5) כישלון: הזמן נגמר בדרך; שחקן הבדיקה (tests/missions/solver.js) פותר משמרת שלמה בלי כפייה.
 // צילומים (deviceScaleFactor 2) ל-TC3D_SHOTS (ברירת מחדל: <tmp>/tc3d_shots/jobs): amb_load, amb_hospital, amb_patient.
 import os from 'node:os';
@@ -97,7 +97,7 @@ try {
       const ev = T.events(300).filter((e) => e.type === 'job:patient-delivered').map((e) => e.payload.call);
       return { ok: res.ok, forced: res.forced, why: res.why, pay: EC.money() - before, calls: ev };
     });
-    ok('המשמרת הושלמה (4 קריאות) ושולמה', rs.ok && !rs.forced.length && rs.pay > 0 && rs.calls.includes(4), `₪${rs.pay} · קריאות ${rs.calls.join(',')} ${rs.why || ''}`);
+    ok('המשמרת הושלמה (3 קריאות) ושולמה', rs.ok && !rs.forced.length && rs.pay > 0 && rs.calls.includes(3), `₪${rs.pay} · קריאות ${rs.calls.join(',')} ${rs.why || ''}`);
     ok('בלי שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();
   }

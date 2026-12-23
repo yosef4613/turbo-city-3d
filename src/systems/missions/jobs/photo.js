@@ -15,7 +15,7 @@ export function photoStep(spot) {
   const sh = spot.shot || {};
   return {
     id: `photo.${spot.id}.s1`, type: 'photo_shoot', interact: true, photo: spot.id, title: spot.title, poi: (spot.step && spot.step.poi) || spot.poi,
-    radius: (spot.step && spot.step.radius) || ARRIVE, subject: sh.subject || spot.poi, name: sh.name || spot.title, at: sh.at || null, prop: sh.prop || null, r: sh.r || 0, dist: sh.d || 0, tall: !!sh.tall, time: sh.time || null, plane: !!sh.plane,
+    radius: (spot.step && spot.step.radius) || ARRIVE, subject: sh.subject || spot.poi, name: sh.name || spot.title, at: sh.at || null, prop: sh.prop || null, stand: sh.stand || null, r: sh.r || 0, dist: sh.d || 0, tall: !!sh.tall, time: sh.time || null, plane: !!sh.plane,
     h: sh.h || 0, reward: spot.reward || 300, objective: 'סע לצלם: ' + spot.title,
   };
 }
@@ -95,7 +95,7 @@ function hidden(E, p, sb) {
   const len = d - sb.r - 6;
   if (len < 4) return false;
   // שתי קרניים: אל ראש הנושא, ואחת נמוכה יותר (גג רעפים גבוה מקופסת ההתנגשות של הבית)
-  for (const [y1, y2] of [[y, ty], [y - 1.4, sb.y0 + sb.h * 0.25]]) {
+  for (const [y1, y2] of d > 400 ? [[y, ty]] : [[y, ty], [y - 1.4, sb.y0 + sb.h * 0.25]]) {
     const L = Math.hypot(d, y2 - y1);
     try { const hit = C.raycast({ x: p.x, y: y1, z: p.z }, { x: (sb.x - p.x) / L, y: (y2 - y1) / L, z: (sb.z - p.z) / L }, len); if (hit && hit.distance < len) return true; } catch { return false; }
   }
@@ -147,7 +147,7 @@ const H = {
     st.tg = E.place(s.poi, 'road');
     st.r = s.radius;
     // מאיפה מצלמים: נקודה על הכביש במרחק שבו רואים את הנושא כולו, ושום דבר לא מסתיר (לא מתחתיו)
-    if (!s.plane) { st.sb = subjectOf(E, s); if (st.propAt && st.sb) { st.sb.x = st.propAt.x; st.sb.z = st.propAt.z; } const v = !st.sb ? null : s.poi === s.subject ? viewSpot(E, st.sb) : lookoutSpot(E, st.tg, st.sb); if (v) { st.tg = v; st.r = 14; } }
+    if (!s.plane) { st.sb = subjectOf(E, s); if (st.propAt && st.sb) { st.sb.x = st.propAt.x; st.sb.z = st.propAt.z; } const v = !st.sb ? null : s.stand ? { x: s.stand[0], z: s.stand[1] } : s.poi === s.subject ? viewSpot(E, st.sb) : lookoutSpot(E, st.tg, st.sb); if (v) { st.tg = v; st.r = 14; } }
     st.planeWait = 0;
     // מה שמרדכי ביקש לראות בתמונה (הכבאית) — עומד שם
     if (s.prop) { const q = roadSpot(E, s.subject), sh = q && E.shoulder(q, 1.5); if (sh) E.spawnNpc(M, s.prop, sh, { driver: 'none' }); if (sh) st.propAt = sh; }

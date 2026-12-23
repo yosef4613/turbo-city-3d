@@ -8,7 +8,8 @@
 // לכל קריאה שמשולם כאן. מהמשחק הקודם (074x3_events, אירוע "אדם נפל"): השלבים down/coming/load/drive/unload,
 // הכריעה ליד הפצוע 2.6 שנ', הנשיאה ב-0.8 ממהירות ההליכה, ההכנסה 1.4 שנ', והטקסטים.
 import * as THREE from 'three';
-import { addFx, removeFx, groundY, fwd, headingOf, angDiff, clamp, ease, round10, mat, box, cyl, textSign, sceneGroup, makePerson, LOOKS } from './fx.js';
+import { addFx, removeFx, groundY, fwd, headingOf, angDiff, clamp, ease, round10, mat, box, cyl, textSign, sceneGroup, makePerson, LOOKS, tiltModel } from './fx.js';
+import { cancelJob, expectedPay, roadSpot } from './common.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -27,16 +28,28 @@ const OUCH = {
 
 // ---------- ההגדרה (מ-side.js) ----------
 // J: { E, t, v, base, here, randomRoad, dist, pickVariant, acts }
+// המקום של הקריאה — מה ששמואל אומר בקשר (side.json: place {poi} / {district}); בלי place — רחוב כלשהו ליד בית החולים
+function callPlace(E, v, hosp, randomRoad) {
+  const pl = (v && v.place) || {};
+  const W = E.api('world');
+  if (pl.poi) { const q = roadSpot(E, pl.poi); if (q) return q; }
+  let p = randomRoad(hosp, 350, 1100, false);
+  if (pl.district && W.district) for (let k = 0; k < 24 && (W.district(p.x, p.z) || {}).id !== pl.district; k++) p = randomRoad(hosp, 350, 1500, false);
+  return p;
+}
+const FAR = 1400; // קריאה רחוקה (הנמל, השוק) — לכל היותר אחת במשמרת
 export function ambulanceJob(J) {
   const { E, t, v, base, randomRoad, dist, pickVariant } = J;
   const hosp = E.api('world').poi('hospital') || J.here;
   const n = t.shiftLength || 4;
   const medic = (J.acts && J.acts.npcLooks && J.acts.npcLooks.characters && J.acts.npcLooks.characters.shmuel) || null;
   const steps = [];
-  let pay = 0, distT = 0, timeT = 0;
+  let pay = 0, distT = 0, timeT = 0, far = 0;
   for (let i = 0; i < n; i++) {
-    const vv = i === 0 ? v : pickVariant('ambulance') || v;
-    const p = randomRoad(hosp, 400, 1300, false);
+    let vv = i === 0 ? v : pickVariant('ambulance') || v;
+    let p = callPlace(E, vv, hosp, randomRoad);
+    for (let k = 0; i > 0 && far && k < 6 && dist(p, hosp) > FAR; k++) { vv = pickVariant('ambulance') || v; p = callPlace(E, vv, hosp, randomRoad); }
+    if (dist(p, hosp) > FAR) far++;
     const d = dist(p, hosp) * 1.3;
     const time = Math.round((t.time.base + t.time.perMeter * d * 2) / 5) * 5;
     pay += Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
@@ -44,12 +57,12 @@ export function ambulanceJob(J) {
     timeT += time;
     const key = String(vv.id || '').slice(-2);
     steps.push({ id: `job.ambulance.s${i + 1}`, type: 'ambulance', vehicle: 'ambulance', pickup: p, dropoff: 'hospital', time, call: i + 1, calls: n, dist: Math.round(d),
-      patient: PATIENT[key] || CYCLE[i % CYCLE.length], medic,
-      objective: `קריאה ${i + 1} מתוך ${n}: סע אל הפצוע`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
+      patient: vv.patient || PATIENT[key] || CYCLE[i % CYCLE.length], prop: vv.prop || null, medic, ride: vv.ride || null, doneSay: vv.done || null, failSay2: vv.fail || null, roughSay: J.rough || null,
+      objective: `קריאה ${i + 1} מתוך ${n}: סע אל הפצוע${p.name ? ' — ' + p.name : ''}`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
   }
-  return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: pay }, payBonus: (t.reward && t.reward.gentleBonus) || 0,
+  return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: expectedPay(E, 'ambulance', { distance: distT, timeLimit: timeT }, pay) }, payBonus: (t.reward && t.reward.gentleBonus) || 0,
     quote: { distance: Math.round(distT), timeLimit: timeT, dropoff: 'hospital' },
-    done: [{ do: 'radio', lines: v.done || [] }], fail: { kind: 'radio', lines: v.fail || [] } };
+    done: [{ do: 'radio', lines: (steps[n - 1].doneSay) || [] }], fail: { kind: 'radio', lines: v.fail || [] } };
 }
 
 // ---------- הציור ----------
@@ -216,6 +229,11 @@ function inAmbulance(E, st, vis, P) {
   return true;
 }
 
+// האופניים / הקטנוע שוכבים על הצד (הציור בלבד, אחרי ה-frame של vehicles) — עד שהאמבולנס נוסע משם
+function layDown(E, st) {
+  if (st.propVid) tiltModel(E.api('vehicles').object3d(st.propVid), 1.35, 0.18);
+}
+
 // נקודות סביב האמבולנס: מאחוריו (A) ובתוכו (IN)
 function ambPoints(E, st, av) {
   const sp = E.api('vehicles').spec(av.type) || { len: 6 };
@@ -236,15 +254,19 @@ export const ambulance = {
     const sh = st.pick ? E.shoulder(st.pick, 3.4) : null;
     st.lie = sh ? { x: sh.x, z: sh.z, heading: sh.heading } : null;
     if (!M.amb || s.call === 1) M.amb = { left: 0, T: 0, conds: [], bonus: 0 };
+    // מה שכבר נמסר נשמר על ההגדרה (כך "נסה שוב" זוכר), והשכר הסופי הוא רק על הקריאות שבוצעו
+    if (s.call === 1) M.def.delivered = [];
+    if (s.failSay2) M.def.fail = { kind: 'radio', lines: s.failSay2 };
     const J = (E.api('economy').jobs() || []).find((x) => x.id === 'ambulance');
     st.rank = (J && J.rank) || 1;
     st.fast = st.rank >= 3 ? 0.75 : 1;
     st.soft = st.rank >= 5 ? 0.8 : 1;
     if (s.call === 1) E.notify(`אמבולנס · דרגה ${st.rank}: ${AMB_RANKS[st.rank - 1] || AMB_RANKS[0]}`, { ms: 2600 });
-    E.notify('אדם נפל ברחוב — אמבולנס בדרך', { kind: 'warn' });
     ambulance.siren(E, true);
     buildScene(E, s, st);
-    st.fx = addFx({ frame: (dt) => poseScene(E, st, dt) });
+    // מה ששמואל תיאר: האופניים / הקטנוע שמהם נפל — שוכבים לידו
+    if (s.prop && st.lie) { const f = fwd(st.lie.heading); st.propVid = E.spawnNpc(M, s.prop, { x: st.lie.x - f.x * 2.6, z: st.lie.z - f.z * 2.6, heading: st.lie.heading + 0.9 }, { driver: 'none' }); }
+    st.fx = addFx({ frame: (dt) => { poseScene(E, st, dt); layDown(E, st); } });
   },
   siren(E, on) { const vid = E.pos().vid; if (vid) E.api('vehicles').setSiren(vid, on); },
 
@@ -296,7 +318,9 @@ export const ambulance = {
       const left = st.T - (M.t - st.t0);
       if (left <= 0) { E.notify('איחרנו — צוות אחר לקח אותו מאיתנו בדרך', { kind: 'warn' }); return { fail: 'time' }; }
       if (av) ambulance.feel(M, s, st, E, av, dt);
-      if (st.cond <= 20) { E.notify('מצב הפצוע הידרדר — ניידת טיפול נמרץ לקחה אותו', { kind: 'warn' }); return { fail: 'fail' }; }
+      // הפצוע (או שמואל) אומר משהו בדרך — פעם אחת, אחרי 9 שנ'
+      if (s.ride && !st.rideSaid && M.t - st.t0 > 9 && !E.busy(M)) { st.rideSaid = true; E.say(M, { kind: 'scene', lines: s.ride }); }
+      if (st.cond <= 20) { E.notify('מצב הפצוע הידרדר — ניידת טיפול נמרץ לקחה אותו', { kind: 'warn' }); if (s.roughSay) M.def.fail = { kind: 'radio', lines: s.roughSay }; return { fail: 'fail' }; }
       if (av && st.drop && D(av, st.drop) <= 12 && av.kmh < 3) {
         st.phase = 'unload'; st.ut = 0; st.loadPos = { x: av.x, z: av.z }; st.leftAt = left;
         ambulance.siren(E, false); st.sirenVid = null;
@@ -323,6 +347,10 @@ export const ambulance = {
         st.scene = { ...door, h: hD, show: false, patient: 'hidden', medics: false };
         const T = st.T, left = Math.max(0, st.leftAt);
         M.amb.left += left; M.amb.T += T; M.amb.conds.push(st.cond);
+        const dl = M.def.delivered || (M.def.delivered = []);
+        if (!dl.some((x) => x.call === s.call)) dl.push({ call: s.call, d: s.dist || 800, T });
+        if (s.call === s.calls) M.def.quote = { ...(M.def.quote || {}), distance: dl.reduce((a, x) => a + x.d, 0), timeLimit: dl.reduce((a, x) => a + x.T, 0) };
+        else if (s.doneSay) E.say(M, { kind: 'radio', lines: s.doneSay });
         const avg = M.amb.conds.reduce((a, b) => a + b, 0) / M.amb.conds.length;
         st.result = { timeLeft: M.amb.left, time: M.amb.T, dmg: Math.round(100 - avg) };
         // בונוס זמן לקריאה (עד 25% מהחלק שלה בשכר)
@@ -350,10 +378,12 @@ export const ambulance = {
     pr.lat = pr.lat * 0.8 + lat * 0.2;
     pr.x = av.x; pr.z = av.z; pr.sp = sp; pr.h = av.heading;
     let loss = 0.12 * dt; // הפצוע ממתין לטיפול
-    if (pr.dec > 5.5) loss += (pr.dec - 5.5) * 1.3 * dt;
-    if (pr.lat > 5) loss += (pr.lat - 5) * 0.9 * dt;
+    // במקלדת הבלם הוא "הכול או כלום" (~10 מ'/שנ'²), ולכן קובעת המהירות שבה בולמים: עד 30 קמ"ש — עדין, מ-80 — חד
+    const kf = clamp((Math.abs(sp) * 3.6 - 30) / 50, 0, 1);
+    if (pr.dec > 5.5) loss += (pr.dec - 5.5) * 1.3 * kf * dt;
+    if (pr.lat > 6.5) loss += (pr.lat - 6.5) * 0.9 * dt;
     st.cond = Math.max(0, st.cond - loss * st.soft);
-    if ((pr.dec > 7 || pr.lat > 7) && st.ouchT <= 0) ambulance.ouch(M, s, st, E, pr.dec > 7 ? 'בלימה חדה!' : 'פנייה חדה!');
+    if (((pr.dec > 7 && kf > 0.4) || pr.lat > 8.5) && st.ouchT <= 0) ambulance.ouch(M, s, st, E, pr.dec > 7 && kf > 0.4 ? 'בלימה חדה!' : 'פנייה חדה!');
     if (loss > 0.12 * dt) M.dirty = true;
   },
   ouch(M, s, st, E, why) {
@@ -376,6 +406,7 @@ export const ambulance = {
   },
 
   interact() { return false; },
+  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
 
   target(M, s, st) {
     if (st.phase === 'drive') return st.pick && { ...st.pick, radius: 13, label: 'הפצוע' };
@@ -391,8 +422,7 @@ export const ambulance = {
     }
     if (st.phase === 'load') return 'החובשים מעלים אותו לאמבולנס…';
     if (st.phase === 'transport') {
-      const left = st.T - (M.t - st.t0);
-      let o = `קריאה ${s.call} מתוך ${s.calls}: בדרך למיון · ${fmt(left)} · מצב הפצוע ${Math.round(st.cond)}%`;
+      let o = `קריאה ${s.call} מתוך ${s.calls}: בדרך למיון · מצב הפצוע ${Math.round(st.cond)}%`;
       const av = E && E.pos().vid ? E.vehicle(E.pos().vid) : null;
       if (av && st.drop && D(av, st.drop) < 60) o += ' · עצור בכניסת המיון';
       return o;
