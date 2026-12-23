@@ -205,7 +205,7 @@ export const SPEECH = {
 export const SIGNS = {
   info: { title: 'מודיעין', sub: 'שואלים כאן' },
   services: { title: 'דלפקי שירות', sub: 'לוקחים מספר' },
-  model: { title: 'דגם העיר', sub: 'טורבו סיטי בקטן' },
+  mini: { title: 'דגם העיר', sub: 'טורבו סיטי בקטן' },
   council: { title: 'אולם המועצה', sub: 'נא להנמיך קול, או לפחות לנמק' },
   office: { title: 'לשכת ראש העיר', sub: 'דופקים, ואז מקשיבים' },
   secretariat: { title: 'המזכירות', sub: 'טפסים, תיקים וקפה' },

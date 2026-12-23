@@ -203,7 +203,7 @@ const BEFORE = {
     g.at(0, 0, 0, 0); for (const x of [-27.6, -24.2, -20.8, -17.4, -14]) g.box(x, 1.15, -12.6, 0.06, 0.95, 0.5, m('flat', '#cfe6ee', { gloss: 1, glow: 0.15 }), { bev: 0.01 });
     K.plant([-13, -15.2, 0], { s: 1.3 }); K.picture(K.wall('w', 6, 0), { w: 2.2, h: 1.2, y: 1.6, kind: 'city' }); K.picture(K.wall('w', 11, 0), { w: 2.2, h: 1.2, y: 1.6, kind: 'sea' });
   },
-  model(K) {
+  mini(K) {
     const g = K.G; wingTrim(K, 12.2, 29, -16, 0, 4.2, 4);
     // שטיח עגול מתחת לדגם ותאורה מעליו
     g.at(0, 0, 0, 0); g.cyl(21, 0, -8.3, 5.1, 5.1, 0.008, GOLD, 40); g.cyl(21, 0, -8.3, 4.95, 4.95, 0.012, m('carpet', '#264b37'), 40);
@@ -427,11 +427,11 @@ const MODEL_Y = 0.99, MODEL_K = 0.78;
 
 /* ================= דגם העיר: חישוב ברקע ובניית הרשת ================= */
 let MODEL = null;
-function buildModelGeo(model) {
-  const g = new RoomGeo(model.triangles * 3 + 8); g.room('*'); g.at(0, 0, 0, 0);
-  const P = model.positions, mats = model.palette.map((c) => m('flat', c)), K = MODEL_K;
-  for (let i = 0; i < model.triangles; i++) {
-    const o = i * 9, mt = mats[model.colors[i]];
+function buildModelGeo(mini) {
+  const g = new RoomGeo(mini.triangles * 3 + 8); g.room('*'); g.at(0, 0, 0, 0);
+  const P = mini.positions, mats = mini.palette.map((c) => m('flat', c)), K = MODEL_K;
+  for (let i = 0; i < mini.triangles; i++) {
+    const o = i * 9, mt = mats[mini.colors[i]];
     // סיבוב ב-180° (צירי הערכה)
     const v = [0, 3, 6].map((d) => [-P[o + d] * K, P[o + d + 1] * K, -P[o + d + 2] * K]);
     const ux = v[1][0] - v[0][0], uy = v[1][1] - v[0][1], uz = v[1][2] - v[0][2], wx = v[2][0] - v[0][0], wy = v[2][1] - v[0][1], wz = v[2][2] - v[0][2];
@@ -441,14 +441,14 @@ function buildModelGeo(model) {
   return g.build().geo;
 }
 function startModel(R) {
-  const done = (model) => { if (!R.city) return; R.city.model = model; const me = R.props.cityModel; if (!me) return; const geo = buildModelGeo(model); me.geometry.dispose(); me.geometry = geo; aim(R, true); };
+  const done = (mini) => { if (!R.city) return; R.city.mini = mini; const me = R.props.cityModel; if (!me) return; const geo = buildModelGeo(mini); me.geometry.dispose(); me.geometry = geo; aim(R, true); };
   if (MODEL) { R.after(0.05, () => done(MODEL)); return; }
   const it = L.cityModelSteps(R.cityWorld);
   const step = () => { if (!R.city) return; const t0 = performance.now(); let r; do r = it.next(); while (!r.done && performance.now() - t0 < 5); if (r.done) { MODEL = r.value; R.after(0.05, () => done(MODEL)); } else R.after(0.02, step); };
   R.after(0.3, step);
 }
 /** הדגם מסתובב אל המקום שנבחר (snap — בלי אנימציה) */
-function aim(R, snap) { const c = R.city; if (!c.model) return; const p = c.model.places[c.st.model.place], a = L.modelYaw(p); let d = a - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.goal = c.yaw + d; if (snap) c.yaw = c.goal; }
+function aim(R, snap) { const c = R.city; if (!c.mini) return; const p = c.mini.places[c.st.mini.place], a = L.modelYaw(p); let d = a - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.goal = c.yaw + d; if (snap) c.yaw = c.goal; }
 
 /* ================= האנשים ================= */
 const LOOKS_BY = { info: ['clerk', 1], guard: ['guard', 0], cleaner: ['worker', 2], clerk_a: ['clerk', 0], clerk_b: ['clerk', 3], waiter_a: ['elder', 1], waiter_b: ['visitor', 4], visitor: ['boy', 0], member_talk_a: ['elder', 2], member_talk_b: ['visitor', 1], secretary: ['visitor', 2], nehemia: ['elder', 0], zelig: ['visitor', 5], efraim: ['visitor', 1], tuvia: ['clerk', 2], hillel: ['visitor', 4], pinchas: ['elder', 3], meir: ['visitor', 3] };
@@ -482,15 +482,15 @@ function counter(R, n, choice = null) {
   if (r.why === 'choose') { R.menu(T.BIZ_ASK, r.options.map((name) => ({ label: name, run: () => counter(R, n, name) }))); return; }
   if (!r.ok) { R.toast(r.text, 'info', 3800); return; }
   set(R, r.st); redraw(R, 'queue'); const who = n <= 2 ? 'clerk_a' : 'clerk_b';
-  R.work(1.6, 'חותמים…', () => { R.sfx('ding', { volume: 0.5 }); R.say(who, r.text, 5); if (r.gives === 'map' && R.city.model) show(R, 'מפת טורבו סיטי', 900, 900, (g, w, h) => Art.modelTop(g, w, h, { model: R.city.model })); });
+  R.work(1.6, 'חותמים…', () => { R.sfx('ding', { volume: 0.5 }); R.say(who, r.text, 5); if (r.gives === 'map' && R.city.mini) show(R, 'מפת טורבו סיטי', 900, 900, (g, w, h) => Art.modelTop(g, w, h, { mini: R.city.mini })); });
 }
 function modelMenu(R) {
-  const c = R.city; if (!c.model) return 'הדגם עוד מתעורר. רגע אחד.';
-  const p = c.model.places[c.st.model.place], turn = (dir) => () => { set(R, L.spinModel(c.st, c.model, dir)); aim(R); R.sfx('uiClick'); const q = c.model.places[c.st.model.place]; R.toast(q.name + ' · ' + q.note, 'info', 4200); R.after(0.05, () => modelMenu(R)); };
+  const c = R.city; if (!c.mini) return 'הדגם עוד מתעורר. רגע אחד.';
+  const p = c.mini.places[c.st.mini.place], turn = (dir) => () => { set(R, L.spinModel(c.st, c.mini, dir)); aim(R); R.sfx('uiClick'); const q = c.mini.places[c.st.mini.place]; R.toast(q.name + ' · ' + q.note, 'info', 4200); R.after(0.05, () => modelMenu(R)); };
   R.menu(T.MODEL_TEXT.title + ' · ' + p.name, [
     { label: 'המקום הבא', run: turn(1) }, { label: 'המקום הקודם', run: turn(-1) },
-    { label: T.MODEL_TEXT.gps, run: () => { R.call('ui', 'setGps', L.gpsTarget(c.model, c.st)); set(R, L.markPlace(c.st, c.model)); R.sfx('ding', { volume: 0.4 }); R.toast(T.MODEL_TEXT.marked.replace('{name}', c.model.places[c.st.model.place].name), 'info', 4000); } },
-    { label: 'להסתכל מלמעלה', run: () => show(R, p.name, 900, 900, (g, w, h) => Art.modelTop(g, w, h, { model: c.model, selected: c.st.model.place })) },
+    { label: T.MODEL_TEXT.gps, run: () => { R.call('ui', 'setGps', L.gpsTarget(c.mini, c.st)); set(R, L.markPlace(c.st, c.mini)); R.sfx('ding', { volume: 0.4 }); R.toast(T.MODEL_TEXT.marked.replace('{name}', c.mini.places[c.st.mini.place].name), 'info', 4000); } },
+    { label: 'להסתכל מלמעלה', run: () => show(R, p.name, 900, 900, (g, w, h) => Art.modelTop(g, w, h, { mini: c.mini, selected: c.st.mini.place })) },
   ]);
 }
 function propose(R) {
@@ -554,7 +554,7 @@ function plan() {
     style: {
       hall: { wall: wallW, floor: m('marble', '#b9ae97', { gloss: 0.45 }), dado: hallDado, dadoH: 1.2, rail: GOLDD, base, ceil: PLAST, light: 0.84, noWall: ['n'], link: 'gallery', lamps: [...pools('hall'), spot(0, -8.2, { power: 1.3, range: 7, hide: true }), spot(-7, -13, { hide: true, range: 5 }), spot(7, -13, { hide: true, range: 5 }), spot(-6, -19.6, { hide: true, range: 4 }), spot(6, -19.6, { hide: true, range: 4 })], windows: [...win('s', [[1.7, 4.3], [6.3, 8.9], [15.5, 18.1], [20.1, 22.7]], 1.5, 8.2), ...win('w', [[1.8, 4.2], [11.2, 13.5], [14.8, 16.8]], 4.9, 8.4), ...win('e', [[18, 20.4], [8.7, 11], [5.4, 7.4]], 4.9, 8.4)] },
       services: { wall: m('plaster', '#cabb9a'), dado: m('veneer', '#8d5d36'), dadoH: 1.15, rail: WOODD, base: WOODD, ceil: PLAST, floor: m('terrazzo', '#a99d83', { gloss: 0.35 }), light: 0.84, lamps: gridL(-29, -12.2, -16, 0, 5, 4), windows: [{ side: 's', n: 5, y0: 1.1, y1: 3.2 }] },
-      model: { wall: m('plaster', '#aebaa8'), dado: m('veneer', '#7d5030'), dadoH: 1.0, rail: GOLDD, base: WOODD, ceil: PLAST, floor: m('herring', '#94673e', { gloss: 0.3 }), light: 0.83, lamps: [...gridL(12.2, 29, -16, 0, 4, 4), spot(21, -8.3, { hide: true, power: 1.2, range: 5 })], windows: [{ side: 's', n: 4, y0: 1.1, y1: 3.2 }] },
+      mini: { wall: m('plaster', '#aebaa8'), dado: m('veneer', '#7d5030'), dadoH: 1.0, rail: GOLDD, base: WOODD, ceil: PLAST, floor: m('herring', '#94673e', { gloss: 0.3 }), light: 0.83, lamps: [...gridL(12.2, 29, -16, 0, 4, 4), spot(21, -8.3, { hide: true, power: 1.2, range: 5 })], windows: [{ side: 's', n: 4, y0: 1.1, y1: 3.2 }] },
       gallery: { wall: wallW, floor: m('marble', '#b0a48c', { gloss: 0.35 }), dado: hallDado, dadoH: 1.2, rail: GOLDD, base, ceil: null, light: 0.84, noWall: ['w', 'e', 's'], link: 'hall', lamps: [spot(-7, -19.6, { hide: true, range: 4.5 }), spot(0, -19.6, { hide: true, range: 4.5 }), spot(7, -19.6, { hide: true, range: 4.5 })] },
       council: { wall: m('plaster', '#c6b797'), dado: UPC, dadoH: 1.3, rail: GOLDD, base: WOODD, ceil: PLAST, floor: m('carpet', '#5a1a26'), light: 0.86, lamps: [...gridL(-14.2, 14.2, -39, -22.2, 4, 3), spot(0, -34.6, { hide: true, power: 1.2, range: 4 })], windows: win('n', [[2.8, 5.4], [8.2, 10], [18.4, 20.2], [23, 25.6]], 1.6, 4.6) },
       office: { wall: m('plaster', '#c4ae86'), dado: m('veneer', '#5c3820'), dadoH: 1.2, rail: GOLDD, base: WOODD, ceil: PLAST, floor: m('herring', '#875c36', { gloss: 0.32 }), light: 0.82, lamps: [...gridL(-29, -14.2, -39, -22.2, 3, 3), spot(-24.4, -31.6, { hide: true, range: 3.4 })], windows: win('w', [[7.6, 12.0]], 0.9, 3.2), frameDark: false },
@@ -578,7 +578,7 @@ export default (place) => ({
   style: 'lobby', storeys: plan(), furnish: furnisher(D.ITEMS, DRAW, D.ROOMS, { before: BEFORE }), actions: ACTIONS, people: PEOPLE,
   start(R) {
     R.cityWorld = place.world;
-    R.city = { st: L.load(R.mem.state), model: null, yaw: 0, goal: 0, spot: {}, mop: null };
+    R.city = { st: L.load(R.mem.state), mini: null, yaw: 0, goal: 0, spot: {}, mop: null };
     R.toWorld = (p) => ({ x: place.x + p.x, y: place.y + (p.y || 0), z: place.z + p.z });
     R.anchor = (id) => { const a = D.ANCHORS[id]; if (!a) return null; const p = pt(a.x, a.z, a.ry), w = R.toWorld({ x: p.x, y: a.y, z: p.z }); return { ...p, y: a.y, storey: a.y > 1 ? 1 : 0, room: a.room, world: { x: w.x, y: w.y, z: w.z, heading: p.yaw } }; };
     R.command = (id, value) => { const before = R.city.st, after = L.command(before, id, value, R.t()); if (after === before) return false; R.city.st = after; for (const e of L.commandEvents(before, after)) R.emit(e, { building: R.B.id, room: R.room(), id: e }); redraw(R, 'contract', 'deed_on_table', 'deed_frame', 'torn_frame'); apply(R); return true; };
@@ -620,9 +620,9 @@ function apply(R, dt = 0) {
   for (const id of ['shadeS', 'shadeM']) if (P[id]) P[id].scale.setScalar(R.st.si === 1 ? 1 : 0.0001);
   if (P.chandelier) P.chandelier.rotation.z = L.chandelierSway(t);
   if (P.beam) P.beam.rotation.y = t * 1.3;
-  if (c.model && P.cityModel) {
+  if (c.mini && P.cityModel) {
     const d = c.goal - c.yaw; c.yaw += Math.abs(d) < 0.002 ? d : d * Math.min(1, dt * 3.2); P.cityModel.rotation.y = c.yaw;
-    const p = c.model.places[st.model.place], base = pt(item('city_table').x, item('city_table').z), x = -p.x * MODEL_K, z = -p.z * MODEL_K, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+    const p = c.mini.places[st.mini.place], base = pt(item('city_table').x, item('city_table').z), x = -p.x * MODEL_K, z = -p.z * MODEL_K, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
     if (P.pin) { P.pin.position.set(base.x + x * cs + z * sn, MODEL_Y + p.y * MODEL_K + 0.02 + Math.sin(t * 3) * 0.02, base.z - x * sn + z * cs); }
   }
   // אנשים: מסתירים לפי הפקודות, ומזיזים את מי שעובר בין נקודות

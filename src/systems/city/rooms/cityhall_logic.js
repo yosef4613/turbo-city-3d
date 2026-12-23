@@ -24,7 +24,7 @@ export function groundAt(x, z, y = 0) {
 /* ===================== מצב, פקודות מבחוץ ושמירה ===================== */
 const EXT0 = () => ({ signing: null, deed: false, mayorHidden: false, staffHidden: false });
 const SAVE0 = () => ({ nTicket: 40, served: {}, bizName: '', permit: false, map: false, lost: 0, votes: {}, asked: [], guest: false, marked: '' });
-export const stateNew = () => ({ ext: EXT0(), ticket: null, talk: null, model: { place: 0 }, save: SAVE0() });
+export const stateNew = () => ({ ext: EXT0(), ticket: null, talk: null, mini: { place: 0 }, save: SAVE0() });
 export const SIGNING = ['ready', 'pen_up', 'pen_down', 'cancelled'];
 export function command(st, id, value) {
   const set = (k, v) => ({ ...st, ext: { ...st.ext, [k]: v } });
@@ -389,11 +389,11 @@ export function* cityModelSteps(world) {
   return { cell: used, size: MODEL_SIZE, palette: MODEL_COLORS, positions: Float32Array.from(pos), colors: Uint8Array.from(col), triangles: col.length, counts, boxes: boxes.length, places };
 }
 /** בחירת מקום בדגם: dir ‎±1 — מסובבים אל הבא. yaw — הסיבוב של הדגם שמביא את המקום אל הצופה (הצופה ב-‎-z) */
-export function spinModel(st, model, dir) {
-  const n = model.places.length, place = (((st.model.place + dir) % n) + n) % n;
-  return { ...st, model: { place } };
+export function spinModel(st, mini, dir) {
+  const n = mini.places.length, place = (((st.mini.place + dir) % n) + n) % n;
+  return { ...st, mini: { place } };
 }
 export const modelYaw = (p) => Math.atan2(p.x, -p.z); // סיבוב סביב y (כמו rotation.y)
-/** היעד ל-GPS: ‏ctx.api('ui').setGps(gpsTarget(model, st)) */
-export function gpsTarget(model, st) { const p = model.places[st.model.place]; return { x: p.world[0], z: p.world[1], kind: 'user', label: p.name }; }
-export const markPlace = (st, model) => ({ ...st, save: { ...st.save, marked: model.places[st.model.place].id } });
+/** היעד ל-GPS: ‏ctx.api('ui').setGps(gpsTarget(mini, st)) */
+export function gpsTarget(mini, st) { const p = mini.places[st.mini.place]; return { x: p.world[0], z: p.world[1], kind: 'user', label: p.name }; }
+export const markPlace = (st, mini) => ({ ...st, save: { ...st.save, marked: mini.places[st.mini.place].id } });

@@ -27,7 +27,7 @@ await page.evaluate(() => {
 const ev = (f, a) => page.evaluate(f, a);
 ok('נכנסים', await ev(() => window.__H.RM.enter('cityhall', { force: true })), (await ev(() => window.__H.RM.stats().enterMs)) + ' ms');
 await ev(() => { const H = window.__H, R = H.R(); R.ctx.on('deed_placed', (e) => H.ev.push('deed_placed:' + (e && e.id))); H.s(120); });
-ok('דגם העיר נבנה ברקע', await ev(() => !!window.__H.C().model && window.__H.R().props.cityModel.geometry.attributes.position.count > 5000));
+ok('דגם העיר נבנה ברקע', await ev(() => !!window.__H.C().mini && window.__H.R().props.cityModel.geometry.attributes.position.count > 5000));
 let r = await ev(() => { const H = window.__H; const a = H.walk([[0, -8.4], [0, -13], [0, -18], [0, -23.6]]), up = H.RM.pos(); return { a, up }; });
 ok('מהדלת במדרגות אל אולם המועצה', !r.a && r.up.storey === 1 && r.up.room === 'council' && Math.abs(r.up.y - 4.2) < 0.01, r); await shot('council');
 r = await ev(() => { const H = window.__H; const a = H.walk([[0, -33.4]]); return { a, p: H.RM.pos(), near: H.RM.near() }; }); ok('אל שולחן החתימה', !r.a && r.near === 'sign_table', r); await shot('table');
@@ -40,7 +40,7 @@ for (let i = 0; i < 4; i++) {
   ok('דלפק ' + (i + 1) + ': מספר, המתנה ושירות', r.near === 'counter_' + (i + 1) && !r.left && r.served === i + 1, r);
 }
 await ev(() => { window.__H.go('counter_2'); }); await shot('services');
-r = await ev(() => { const H = window.__H; const n = H.act('city_model'), y0 = H.R().props.cityModel.rotation.y; H.pick(0); H.s(90); const y1 = H.R().props.cityModel.rotation.y; H.pick(2); const mk = H.C().st.save.marked; H.shut(); return { n, y0, y1, mk }; }); ok('הדגם מסתובב ומקום מסומן ב-GPS', r.n === 'city_model' && Math.abs(r.y1 - r.y0) > 0.05 && !!r.mk, r); await shot('model');
+r = await ev(() => { const H = window.__H; const n = H.act('city_model'), y0 = H.R().props.cityModel.rotation.y; H.pick(0); H.s(90); const y1 = H.R().props.cityModel.rotation.y; H.pick(2); const mk = H.C().st.save.marked; H.shut(); return { n, y0, y1, mk }; }); ok('הדגם מסתובב ומקום מסומן ב-GPS', r.n === 'city_model' && Math.abs(r.y1 - r.y0) > 0.05 && !!r.mk, r); await shot('mini');
 r = await ev(() => { const H = window.__H; const o = []; for (const id of ['history_ship', 'history_street', 'history_market', 'history_bridge', 'history_light', 'vote_board', 'speech', 'events']) { const n = H.act(id); o.push(n === id && !!H.R()._sheet && H.close()); } return o; }); ok('לוחות, לוח ההצבעות, הנאום והאירועים', r.every(Boolean), r);
 r = await ev(() => { const H = window.__H; const n = H.act('council'); H.pick(0); H.pick(0); H.s(520); return { n, v: Object.keys(H.C().st.save.votes).length }; }); ok('הצעה למועצה והצבעה', r.n === 'council' && r.v === 1, r);
 r = await ev(() => { const H = window.__H; const n = H.act('ask_mayor'); H.pick(0); let k = 0; while (H.RM.menu() && k++ < 8) H.pick(0); return { n, k, a: H.C().st.save.asked.length }; }); ok('שאלה לראש העיר בכמה חלקים', r.n === 'ask_mayor' && r.k >= 2 && r.a === 1, r); await shot('office');

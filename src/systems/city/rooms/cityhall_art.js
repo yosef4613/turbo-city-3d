@@ -54,7 +54,7 @@ function emblemArt(g, part, x, y, w, h) {
   if (part) { drawFine(g, part, x, y, w, h, 'contain', mk); return; }
   // חלופה: מגדלור וגלים בתוך קשת
   const s = Math.min(w, h), cx = x + w / 2, cy = y + h / 2;
-  disc(g, cx, cy, s * 0.46, P.wine); g.strokeStyle = P.gold; g.lineWidth = s * 0.025; g.beginPath(); g.arc(cx, cy, s * 0.43, 0, TAU); g.stroke();
+  disc(g, cx, cy, s * 0.46, P.bordo); g.strokeStyle = P.gold; g.lineWidth = s * 0.025; g.beginPath(); g.arc(cx, cy, s * 0.43, 0, TAU); g.stroke();
   poly(g, [[cx - s * 0.07, cy + s * 0.1], [cx - s * 0.04, cy - s * 0.2], [cx + s * 0.04, cy - s * 0.2], [cx + s * 0.07, cy + s * 0.1]], '#f4e6c2'); disc(g, cx, cy - s * 0.23, s * 0.045, P.gold);
   for (let i = 0; i < 3; i++) { g.strokeStyle = P.gold; g.lineWidth = s * 0.018; g.beginPath(); for (let k = 0; k <= 20; k++) { const px = cx - s * 0.24 + k * s * 0.024, py = cy + s * (0.14 + i * 0.05) + Math.sin(k * 0.95) * s * 0.012; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); }
   T(g, 'טורבו סיטי', cx, cy + s * 0.34, s * 0.085, { color: '#f4e6c2', weight: 900 });
@@ -80,7 +80,7 @@ export function sign(g, w, h, s) {
 }
 export function welcome(g, w, h) {
   fillR(g, P.white, 0, 0, w, h); strokeR(g, gold(g, 0, h), h * 0.06, h * 0.05, h * 0.05, w - h * 0.1, h * 0.9);
-  T(g, WELCOME.title, w / 2, h * 0.4, h * 0.42, { color: P.wine, weight: 900, maxW: w * 0.9 }); T(g, WELCOME.sub, w / 2, h * 0.76, h * 0.2, { color: '#7a5a2a', maxW: w * 0.8 });
+  T(g, WELCOME.title, w / 2, h * 0.4, h * 0.42, { color: P.bordo, weight: 900, maxW: w * 0.9 }); T(g, WELCOME.sub, w / 2, h * 0.76, h * 0.2, { color: '#7a5a2a', maxW: w * 0.8 });
 }
 function icon(g, id, x, y, s, c) { // אייקון של שירות או לוח; מרכז (x,y), גודל s
   g.save(); g.translate(x, y); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = s * 0.07; g.lineJoin = 'round'; g.lineCap = 'round';
@@ -132,7 +132,7 @@ export function events(g, w, h, s = {}) {
   const v = pick(EVENTS.versions, s.flags);
   wood(g, w, h, '#8a6a46'); const m = h * 0.045; g.save(); g.translate(m, m); const iw = w - 2 * m, ih = h - 2 * m;
   paper(g, iw, ih, { c: '#f7efd8', seed: 7, spots: 14 });
-  fillR(g, P.wine, 0, 0, iw, ih * 0.25); T(g, EVENTS.title, iw / 2, ih * 0.07, ih * 0.062, { color: '#f4dfa6', maxW: iw * 0.9 }); T(g, v.head, iw / 2, ih * 0.175, ih * 0.11, { color: '#fff6de', weight: 900, maxW: iw * 0.92 });
+  fillR(g, P.bordo, 0, 0, iw, ih * 0.25); T(g, EVENTS.title, iw / 2, ih * 0.07, ih * 0.062, { color: '#f4dfa6', maxW: iw * 0.9 }); T(g, v.head, iw / 2, ih * 0.175, ih * 0.11, { color: '#fff6de', weight: 900, maxW: iw * 0.92 });
   v.rows.forEach(([where, what], i) => {
     const y = ih * (0.34 + i * 0.165), c = ['#1f4a6e', '#2f5d3a', '#8a5a14', '#7a2a5a'][i % 4];
     fillR(g, c, iw * 0.76, y - ih * 0.055, iw * 0.2, ih * 0.11); T(g, where, iw * 0.86, y, ih * 0.058, { color: '#fff', weight: 800, maxW: iw * 0.18 });
@@ -174,9 +174,9 @@ export function guestBook(g, w, h, s = {}) {
   });
 }
 export function flag(g, w, h) {
-  fillR(g, P.wine, 0, 0, w, h); fillR(g, gold(g, 0, h), 0, h * 0.06, w, h * 0.025); fillR(g, gold(g, 0, h), 0, h * 0.8, w, h * 0.025);
+  fillR(g, P.bordo, 0, 0, w, h); fillR(g, gold(g, 0, h), 0, h * 0.06, w, h * 0.025); fillR(g, gold(g, 0, h), 0, h * 0.8, w, h * 0.025);
   // מגדלור על גלים: מה שרואים מרחוק. הסמל המלא — על הקירות
-  disc(g, w / 2, h * 0.4, w * 0.36, '#f4e6c2'); icon(g, 'lighthouse', w / 2, h * 0.4, w * 0.56, P.wine);
+  disc(g, w / 2, h * 0.4, w * 0.36, '#f4e6c2'); icon(g, 'lighthouse', w / 2, h * 0.4, w * 0.56, P.bordo);
   T(g, 'טורבו', w / 2, h * 0.63, w * 0.24, { color: '#f4e6c2', weight: 900 }); T(g, 'סיטי', w / 2, h * 0.73, w * 0.24, { color: '#f4e6c2', weight: 900 });
   g.fillStyle = P.gold; for (let i = 0; i < 9; i++) g.fillRect((i + 0.25) * (w / 9), h * 0.9, w / 18, h * 0.1);
 }
@@ -259,9 +259,9 @@ export function speech(g, w, h) {
   for (let i = 0; i < 6; i++) strokeR(g, 'rgba(40,50,70,0.5)', 1.5, w * (0.08 + i * 0.055), h * 0.955 - (i % 2) * 3, w * 0.05, h * 0.022);
 }
 
-/* ---------- הדגם מלמעלה (לבחירת מקום, ולבדיקה מול המפה) ---------- state: {model, selected} */
+/* ---------- הדגם מלמעלה (לבחירת מקום, ולבדיקה מול המפה) ---------- state: {mini, selected} */
 export function modelTop(g, w, h, s) {
-  const m = s.model, k = Math.min(w, h) / m.size, X = (mx) => w / 2 - mx * k, Y = (mz) => h / 2 - mz * k; // כמו שרואים מהעוגן: צפון למעלה, מזרח מימין
+  const m = s.mini, k = Math.min(w, h) / m.size, X = (mx) => w / 2 - mx * k, Y = (mz) => h / 2 - mz * k; // כמו שרואים מהעוגן: צפון למעלה, מזרח מימין
   fillR(g, m.palette[0], 0, 0, w, h);
   const P3 = m.positions, order = [...Array(m.triangles).keys()].map((i) => ({ i, y: (P3[i * 9 + 1] + P3[i * 9 + 4] + P3[i * 9 + 7]) / 3 })).sort((a, b) => a.y - b.y);
   for (const { i } of order) {
@@ -313,12 +313,12 @@ export function drawCell(g, id, extra = {}, rects = atlasPlan().rects) {
 }
 
 /* ---------- כל הציורים, לגיליון התצוגה ---------- */
-export const SHEET = ({ part, model } = {}) => {
+export const SHEET = ({ part, mini } = {}) => {
   const all = { island_saved: true };
   return [
     ...ATLAS_ITEMS.map(([name, w, h, draw, st]) => ({ name, w, h, draw, state: { part, ...st }, atlas: true })),
     ...[['saved', all], ['festival', { ...all, festival_open: true }], ['done', { ...all, festival_open: true, story_complete: true }]].map(([n, flags]) => ({ name: 'events ' + n, w: 640, h: 396, draw: events, state: { flags } })),
     ...[['legend', { legend_heard: true }], ['saved', all], ['done', { ...all, story_complete: true }]].map(([n, flags]) => ({ name: 'history light ' + n, w: 400, h: 280, draw: history, state: { id: 'light', flags } })),
-    ...(model ? [{ name: 'modelTop', w: 900, h: 900, draw: modelTop, state: { model } }, { name: 'modelTop pick', w: 640, h: 640, draw: modelTop, state: { model, selected: 18 } }] : []),
+    ...(mini ? [{ name: 'modelTop', w: 900, h: 900, draw: modelTop, state: { mini } }, { name: 'modelTop pick', w: 640, h: 640, draw: modelTop, state: { mini, selected: 18 } }] : []),
   ];
 };
