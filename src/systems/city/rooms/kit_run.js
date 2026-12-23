@@ -132,7 +132,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     /** דופק למוניטור (K.monitor({live: 'שם'})): פעימות בדקה, 0 — קו ישר, null — כבוי */
     pulse(id, bpm) { R.pulses[id] = bpm; }, pulses: {},
     /** סצנה: המצלמה בנקודה קבועה (קומה) sec שניות; פקדים נעולים */
-    shot(cam, look, sec, done) { S.cut = { cam, look, t: 0, sec, done, fov: cam.fov || 55 }; },
+    /** צילום בחדר. sec ≤ 0 — מסיימים את הצילום ומחזירים את המצלמה (קודם 0 חולק ב-0, והמצלמה קיבלה NaN לפריים) */
+    shot(cam, look, sec, done) { if (!(sec > 0)) { S.cut = null; if (done) done(); return; } S.cut = { cam, look, t: 0, sec, done, fov: cam.fov || 55 }; },
     exit: (door) => close(door),
   };
   let menuN = 0;

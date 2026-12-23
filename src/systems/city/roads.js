@@ -16,7 +16,7 @@ export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
 const C = {
   // (r4-gfx-streets) אספלט אמיתי מחזיר ~9–11% מהאור (היה 4% — שחור); המרקם והכתמים — street/shader.js
   asphalt: col('#5A5752'), asphaltHw: col('#5F5C57'), asphaltLane: col('#5E5A54'),
-  pavers: col('#BDB6A8'), curb: col('#D6D0C3'), back: col('#97928A'), stone: col('#CDBB98'), concrete: col('#B8B3AA'), grass: col('#6F9A4E'),
+  pavers: col('#BDB6A8'), curb: col('#D6D0C3'), back: col('#CFC9BD'), stone: col('#CDBB98'), concrete: col('#B8B3AA'), grass: col('#6F9A4E'),
   dirt: col('#A08A68'), white: col('#EDEDE6', 1.05), yellow: col('#F2C230'), red: col('#C8312B'),
 };
 
@@ -975,7 +975,7 @@ function emitWalk(w, ctx) {
     const a = [w.I0[0], w.bI0 + CURB_H, w.I0[1]], b = [w.I1[0], w.bI1 + CURB_H, w.I1[1]], c = [w.O1[0], w.bO1 + CURB_H, w.O1[1]], d = [w.O0[0], w.bO0 + CURB_H, w.O0[1]];
     up(g, a, b, c, w.sc, w.par, [w.u0, 0], [w.u1, 0], [w.u1, w.wd]); up(g, a, c, d, w.sc, w.par, [w.u0, 0], [w.u1, w.wd], [w.u0, w.wd]);
     if (ctx.need(minX, maxX, minZ, maxZ)) { const an = Math.atan2(b[2] - a[2], b[0] - a[0]); ctx.WK.add(a, b, c, an); ctx.WK.add(a, c, d, an); }
-    vface(g, [w.O0[0], w.bO0 - w.down, w.O0[1]], [w.O1[0], w.bO1 - w.down, w.O1[1]], CURB_H + w.down, ix, iz, [K.CURB, 0, 3, 0], C.back); // הדופן החיצונית: אבן כהה — הלבנה זהרה בלילה מתחת לפנסים
+    vface(g, [w.O0[0], w.bO0 - w.down, w.O0[1]], [w.O1[0], w.bO1 - w.down, w.O1[1]], CURB_H + w.down, ix, iz, [K.CURB, 0, 3, 3], C.back); // הדופן החיצונית: אבן כהה — הלבנה זהרה בלילה מתחת לפנסים
     if (sideOpen(w.I0, w.O0, ix, iz)) vface(g, [w.I0[0], w.bI0, w.I0[1]], [w.O0[0], w.bO0, w.O0[1]], CURB_H, ix, iz, w.curbPar, C.curb);
     if (sideOpen(w.I1, w.O1, ix, iz)) vface(g, [w.I1[0], w.bI1, w.I1[1]], [w.O1[0], w.bO1, w.O1[1]], CURB_H, ix, iz, w.curbPar, C.curb);
     return;
@@ -1024,7 +1024,7 @@ function emitWalk(w, ctx) {
         if (sideOpen(P, Q, cxp, czp)) vface(g, [P[0], Y[i], P[1]], [Q[0], Y[k], Q[1]], CURB_H, cxp, czp, w.curbPar, C.curb);
         continue;
       }
-      if (onLine(P, Q, w.O0, w.O1)) { vface(g, [P[0], Y[i] - w.down, P[1]], [Q[0], Y[k] - w.down, Q[1]], CURB_H + w.down, cxp, czp, [K.CURB, 0, 3, 0], C.back); continue; }
+      if (onLine(P, Q, w.O0, w.O1)) { vface(g, [P[0], Y[i] - w.down, P[1]], [Q[0], Y[k] - w.down, Q[1]], CURB_H + w.down, cxp, czp, [K.CURB, 0, 3, 3], C.back); continue; }
       // שפת הכביש (המקורית או קו החיתוך) — אבן שפה
       vface(g, [P[0], Y[i], P[1]], [Q[0], Y[k], Q[1]], CURB_H, cxp, czp, w.curbPar, C.curb, F[i][0], F[k][0]);
     }
@@ -1134,7 +1134,7 @@ function ribbon(q, g, env, ctx) {
   const S = q.draw;
   const hw = q.hw, sw = q.sw;
   // (r4-gfx-streets) נתיבים ורוחב לשיידר: פסי צמיגים במרכז כל נתיב, תעלה ליד אבן השפה (רוחב שלילי — שוליים בלי מדרכה)
-  const par = q.surf === K.ASPHALT && !q.race ? [q.surf, LANES[q.e.cls] || 2, 3, (sw > 0 ? 2 : -2) * hw] : [q.surf, 0, 3, 0];
+  const par = q.surf === K.ASPHALT && !q.race ? [q.surf, LANES[q.e.cls] || 2, 3, (sw > 0 ? 2 : -2) * hw] : [q.surf, 0, 3, q.surf === K.STONE && q.alley ? -2 * hw : 0];
   const style = paveStyle(q);
   const rows = S.map((p) => {
     const [rx, rz] = rot(p.tx, p.tz);

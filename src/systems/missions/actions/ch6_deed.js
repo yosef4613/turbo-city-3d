@@ -388,6 +388,9 @@ function chaser(k, def, route, lens, i, hooks) {
     if (c.state === 'drop') {
       // יורד מהנתיב אל שפת הכביש ונעצר שם (לא חוסם); נמחק רק כשלא רואים
       const e = rel(drv.poseAt(drv.progress() + 11), 4.3, 0), o = drv.control(v, dt, 9);
+      // עצר בדיוק לפני יוסף ותוקע אותו — ממשיך לנסוע ומפנה את הנתיב (קודם עמד שם חצי דקה, והזמן נגמר)
+      c.jam = d < 11 && vp < 2 ? c.jam + dt : Math.max(0, c.jam - dt);
+      if (c.T >= 3.2 && c.jam > 1.5) { k.V.setControls(c.vid, drv.control(v, dt, 13).controls); return; }
       k.V.setControls(c.vid, c.T < 3.2 ? { ...o.controls, steer: clamp(wrap(headingOf(e.x - v.x, e.z - v.z) - v.heading) * 2.2, -1, 1) } : { brake: 1, handbrake: 1 });
       if (d > 170) { k.V.despawn(c.vid); c.state = 'gone'; }
       return;
@@ -425,7 +428,7 @@ function m26Drive(k) {
   const { E, s, st, M } = k, T = (s.time || 175) + (lateN >= 2 ? 20 : 0), say = s.talk || {};
   const hall = cityHall(E), STOP = stopAt(hall), r1 = routeVia(E, [k.poi('archive'), HQ]), r2 = routeVia(E, [HQ, ...WAY, STOP]);
   const l1 = runLengths(r1), l2 = runLengths(r2), L1 = l1[l1.length - 1], L2 = l2[l2.length - 1];
-  let clock = 0, i1 = 1, i2 = 1, s2 = 0, way = 0, hand = 0, setup = 0, police = null, pdrv = null, dmg = null, warned = false, plaza = null;
+  let clock = 0, i1 = 1, i2 = 1, s2 = 0, way = 0, hand = 0, setup = 0, police = null, pdrv = null, dmg = null, warned = false, plaza = null, stuckT = 0;
   const said = new Set(), once = (id, f) => { if (!said.has(id)) { said.add(id); f(); } };
   const talk = (id) => once(id, () => { if (say[id]) E.say(M, say[id]); });
   const file = folder(), door = signingPlace(E).door;
@@ -495,6 +498,9 @@ function m26Drive(k) {
       const u = s2 / L2;
       if (way >= 1 && u > 0.42) talk('gideon');
       if (u > 0.88) talk('pen');
+      // פקק לפני העירייה (מכוניות שנתקעו זו בזו לרוחב הנתיב): אחרי 3.5 שניות בעמידה הן מתפנות
+      stuckT = p.vid && p.kmh < 5 && home > 24 ? stuckT + dt : Math.max(0, stuckT - dt * 2);
+      if (stuckT > 3.5) { stuckT = -5; const a = rel({ x: p.x, z: p.z, h: p.heading }, 0, 9); E.api('traffic').clearArea(a.x, a.z, 9); k.note('הסירנה של אלון מפנה לך דרך', { urgent: true }); }
       // הניידת מאחור: שומרת על כ-35 מ'
       const q = pdrv && k.vehicle(police);
       if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
