@@ -1,0 +1,63 @@
+// הלקוח של ה-Worker של הפנים: offload(job, args) → Promise לתוצאה (אחרי unpack).
+// אין Worker / נפל / לא ענה בזמן — אותה עבודה רצה בחוט הראשי (JOBS), כדי שהכניסה תמיד תצליח.
+// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 45 שנ' בלי עבודה (הזיכרון שלו משתחרר).
+import { unpack } from './interior_pack.js';
+
+const TIMEOUT_MS = 20000, IDLE_MS = 45000;
+let W = null, dead = false, seq = 0, closeT = 0;
+const waiting = new Map();
+export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, slowMs: 0 };
+
+async function onMain(job, args) {
+  offloadStats.main++;
+  const { JOBS } = await import('./interior_jobs.js');
+  return JOBS[job](args);
+}
+function fail(why) {
+  if (dead) return;
+  dead = true;
+  console.warn('[פנים] ה-Worker נפל — בונים בחוט הראשי', why || '');
+  try { W && W.terminate(); } catch { /* */ }
+  W = null;
+  for (const j of [...waiting.values()]) j.main();
+}
+function worker() {
+  if (dead || typeof Worker === 'undefined') return null;
+  if (W) return W;
+  try { W = new Worker(new URL('./interior_worker.js', import.meta.url), { type: 'module' }); } catch (e) { dead = true; return null; }
+  W.onerror = (e) => fail(e && e.message);
+  W.onmessage = (e) => {
+    const m = e.data, j = waiting.get(m.id);
+    if (!j) return;
+    if (!m.ok) { console.warn('[פנים] ' + j.job + ' ב-Worker: ' + m.error); j.main(); return; }
+    offloadStats.ms += m.ms; offloadStats.last = j.job;
+    if (m.ms > offloadStats.slowMs) { offloadStats.slowMs = m.ms; offloadStats.slow = j.job; }
+    j.done(unpack(m.v));
+  };
+  return W;
+}
+function arm() {
+  clearTimeout(closeT);
+  closeT = setTimeout(() => { if (W && !waiting.size) { W.terminate(); W = null; } }, IDLE_MS);
+}
+export function offload(job, args) {
+  offloadStats.jobs++;
+  const w = worker();
+  if (!w) return onMain(job, args);
+  clearTimeout(closeT);
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    let over = false;
+    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!waiting.size) arm(); };
+    const j = {
+      job, to: 0,
+      done: (v) => { if (over) return; end(); resolve(v); },
+      main: () => { if (over) return; end(); onMain(job, args).then(resolve, reject); },
+    };
+    waiting.set(id, j);
+    // השעון מתחיל כשהתור מתקדם: עבודה שמחכה אחרי אחרות לא "נופלת" סתם — כל תשובה מאריכה את כולן
+    const tick = (left) => { j.to = setTimeout(() => { if (over) return; if (offloadStats.ms !== j.seen && left > 0) { j.seen = offloadStats.ms; tick(left - 1); } else fail('בלי תשובה: ' + job); }, TIMEOUT_MS); };
+    j.seen = offloadStats.ms; tick(5);
+    w.postMessage({ id, job, args });
+  });
+}
