@@ -207,6 +207,8 @@ const run = (R, r, key) => { if (key) R.arch[key] = r.s; effects(R, 'archive', r
 // ---------- פעולות ----------
 const act = (id, text, fn, o = {}) => { const a = D.ACTIONS.find((q) => q.id === id), n = D.ANCHORS[a.anchor], p = pt(n.x, n.z); return { id: o.id || id, room: o.room || n.room, storey: n.room === 'basement' ? 0 : 1, at: [p.x, p.z], r: o.r || 1.25, text: text || a.label, run: fn, when: o.when, sub: o.sub }; };
 function shelfRun(topic) { return (R) => { const s = R.arch, r = L.shelfAct(s.find, s.reader, topic, flags(R), R.t()); s.find = r.find; s.reader = r.reader; effects(R, 'archive', r.out, show); }; }
+const dayOf = (R) => { const c = R.call('core', 'time'); return c && Number.isFinite(c.day) ? c.day : 0; };
+const CRATE_FINDS = ['בארגז: שלטי רחוב ישנים. באחד כתוב ״רחוב ללא שם״, וזה השם שלו.', 'בארגז: פעמון ספינה בלי ענבל. מצלצלים בו עם כפית.', 'בארגז: שלושים מפתחות. על הפתק כתוב ״מתאימים. לא זוכרים למה״.', 'בארגז: פנסי שמן מהרציף הישן, עטופים בעיתון של אתמול. האתמול של פעם.', 'בארגז: ארגז קטן יותר. בפנים יש ארגז קטן יותר. עצרנו כאן.'];
 function safeUI(R) {
   if (R.arch.safe.open) { R.menu('הכספת פתוחה', [{ label: 'המטבע', run: () => run(R, L.safeAct(R.arch.safe, { type: 'loot', id: 'coin' }, R.t()), 'safe') }, { label: 'התעודה המגולגלת', run: () => run(R, L.safeAct(R.arch.safe, { type: 'loot', id: 'cert' }, R.t()), 'safe') }]); return; }
   sheet(R, { title: 'הכספת', w: 900, h: 420, live: true, draw: (g, w, h) => { const s = R.arch.safe; Art.safePanel(g, w, h, { set: s.set, marks: s.marks, i: s.i, known: L.safeClues(R.arch.reader.read).map((c) => c.known) }); }, keys: (Q, I) => {
@@ -231,6 +233,8 @@ const ACTIONS = [
   act('map_table', null, (R) => { if (R.arch.find.active && !R.arch.find.found) { run(R, L.findAct(R.arch.find, { type: 'map_table' }, R.t()), 'find'); return; } slidesUI(R); }, { r: 1.5 }),
   act('city_map', null, (R) => sheet(R, { title: 'מפת העיר', w: 1100, h: 1100, draw: (g, w, h) => Art.cityMap(g, w, h, { world: R.world }) }), { r: 1.4 }),
   act('bay_map', null, (R) => sheet(R, { title: 'מפת המפרץ', w: 1200, h: 900, draw: (g, w, h) => Art.bayMap(g, w, h, { world: R.world }) }), { r: 1.3 }),
+  { id: 'crate_look', room: 'cellar_e', storey: 0, at: at(10.6, 22.2), r: 1.4, text: 'להציץ בארגזים', run: (R) => { const i = (R.arch.crate = ((R.arch.crate ?? -1) + 1) % CRATE_FINDS.length); R.work(1.6, 'פותחים מכסה', () => R.toast(CRATE_FINDS[i], 'info', 5600)); } },
+  { id: 'crate_sort', room: 'cellar_e', storey: 0, at: at(14.4, 20.6), r: 1.3, text: 'לעזור לסדר ארגזים', when: (R) => R.mem.crateDay !== dayOf(R), run: (R) => R.work(5, 'מסדרים ארגזים', () => { R.mem.crateDay = dayOf(R); R.earn(40, 'crates'); R.toast('הכורך: תודה! עכשיו אפשר לעבור כאן בלי לספור אצבעות. (‏40 ₪)', 'talk', 5200); }) },
   act('safe', (R) => (R.arch && R.arch.safe.open ? 'הכספת הפתוחה' : 'סובב את החוגה'), safeUI, { r: 1.3 }), act('press', null, (R) => run(R, L.pressStart(R.arch.press, R.t()), 'press'), { r: 1.4, when: (R) => R.arch.press.at === null }),
 ];
 
@@ -267,13 +271,17 @@ const save = (R) => { R.mem.state = JSON.parse(JSON.stringify(L.archiveSave(R.ar
 // ---------- הסולם ----------
 function ladder(R, dt) {
   const A = R.arch, I = R.ctx.input, sheetOn = !!R._sheet; let s = A.ladder;
+  // מישהו העביר את יוסף (משימה, קומה אחרת): עוזבים את הסולם במקום למשוך אותו חזרה
+  if (A.ladAt && (Math.hypot(R.st.x - A.ladAt.x, R.st.z - A.ladAt.z) > 0.6 || R.st.si !== 1)) { run(R, L.ladderAct(s, 'reset'), 'ladder'); A.ladAt = null; R.locked = false; hintKeys(R, null); return; }
   if (!sheetOn) {
     R.locked = true; const inp = { push: (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0), climb: (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) };
     if (I.pressed('action')) { I.consume('action'); run(R, L.ladderAct(A.ladder, 'open'), 'ladder'); } else if (I.pressed('use')) { I.consume('use'); run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); }
+    // על הרצפה: צעד אחורה, או 4 שניות בלי לגעת, עוזבים את הסולם לבד — אף אחד לא נתקע כאן
+    A.ladIdle = inp.push || inp.climb || A.ladder.h > 0 ? 0 : (A.ladIdle || 0) + dt; if (A.ladder.h === 0 && A.ladder.mode === 'hold' && (inp.climb < 0 || A.ladIdle > 4)) { A.ladIdle = 0; run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); }
     const r = L.ladderStep(A.ladder, inp, dt); A.ladder = r.s; effects(R, 'archive', r.out, show); s = A.ladder;
   }
-  const q = L.ladderPose(s), p = pt(q.x - 0.28, q.z, q.face), st = R.st; st.x = p.x; st.z = p.z; st.y = s.h; st.yaw = p.yaw; st.speed = 0;
-  if (s.mode === 'free') { R.locked = false; hintKeys(R, null); st.y = 0; const e = pt(q.x - 0.75, q.z, '+x'); st.x = e.x; st.z = e.z; } else if (!sheetOn && !A.ladHint) { A.ladHint = true; } else if (sheetOn) A.ladHint = false;
+  const q = L.ladderPose(s), p = pt(q.x - 0.28, q.z, q.face), st = R.st; st.x = p.x; st.z = p.z; st.y = s.h; st.yaw = p.yaw; st.speed = 0; A.ladAt = { x: p.x, z: p.z };
+  if (s.mode === 'free') { A.ladAt = null; R.locked = false; hintKeys(R, null); st.y = 0; const e = pt(q.x - 0.75, q.z, '+x'); st.x = e.x; st.z = e.z; } else if (!sheetOn && !A.ladHint) { A.ladHint = true; } else if (sheetOn) A.ladHint = false;
 }
 
 // ---------- מה שרואים, לפי המצב ----------
