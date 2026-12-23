@@ -324,7 +324,7 @@ if (fKind == 14.0) {
     base = mix(base, vec3(0.012), gS);
   }
   // בלילה: אור החנות נשפך על המסגרת ופס השלט
-  sEmis += (1.0 - gS) * base * uNight * (1.0 - shut) * vec3(1.0, 0.82, 0.58) * 0.20;
+  sEmis += (1.0 - gS) * base * uNight * (1.0 - shut) * vec3(1.0, 0.82, 0.58) * 0.07;
   if (f.y < 0.0) { gS = 0.0; sEmis = vec3(0.0); base = brand * 0.6; }
   rough = 0.72; lit = 0.0; glass = 0.0;
 }
