@@ -45,6 +45,8 @@ export function playCredits(E, { onDone } = {}) {
   const key = el('div', 'key'); key.append(el('kbd', '', 'F'), document.createTextNode('דילוג'));
   root.append(style, roll, key);
   document.body.append(root);
+  const cine = (on) => { try { const U = E.api('ui'); if (U.cine) U.cine(on); } catch { /* */ } }; // לוח המחוונים יורד, המשחק ממשיך לרוץ
+  cine(true);
 
   const clock = () => (E && E.clock ? E.clock() : performance.now() / 1000);
   const t0 = clock(), r0 = performance.now();
@@ -52,7 +54,7 @@ export function playCredits(E, { onDone } = {}) {
   const h = {
     done: false,
     skip() { finish(); },
-    close() { if (h.done && !root.isConnected) return; h.done = true; clean(); },
+    close() { if (!h.done) cine(false); h.done = true; clean(); },
   };
   open = h;
   function clean() {
@@ -65,7 +67,7 @@ export function playCredits(E, { onDone } = {}) {
   function finish() {
     if (h.done) return;
     h.done = true;
-    clearInterval(timer);
+    clearInterval(timer); cine(false);
     window.removeEventListener('keydown', onKey, true);
     root.classList.remove('on'); root.style.pointerEvents = 'none';
     out = setTimeout(clean, 1000);

@@ -22,13 +22,6 @@ function keepNight(E, room = 0) {
   if (room && h < 12 && h > 5 - room) E.api('core').setTime(21.5);
 }
 
-// בסצנות הממשק יורד (כתוביות בלבד): cine(true) בכל צעד של הסצנה, cine(false) ביציאה
-export function cine(on) {
-  const h = document.querySelector('.tcui');
-  if (!h) return;
-  if (on) { if (h.dataset.hud === '') h.dataset.hud = 'cine'; } else if (h.dataset.hud === 'cine') h.dataset.hud = '';
-}
-
 // ---------- המירוץ ----------
 function raceStage(k) {
   const { E, st, s, M, V, P, N } = k;
@@ -166,7 +159,7 @@ function raceStage(k) {
     E.api('traffic').clearArea(st.start.x, st.start.z, 130);
   }
   function opening() {
-    S.mode = 'open'; S.openT = 0;
+    S.mode = 'open'; S.openT = 0; k.cinema(true);
     const at = { x: st.start.x, z: st.start.z, h: st.start.heading }, R = (r, f) => rel(at, r, f), y = k.ground(at.x, at.z);
     const cam = (r, f, h, r2, f2, h2, fov) => { const a = R(r, f), b = R(r2, f2); return { x: a.x, y: y + h, z: a.z, lx: b.x, ly: y + h2, lz: b.z, fov }; };
     const c = R(2.2, 0);
@@ -189,7 +182,7 @@ function raceStage(k) {
   }
   const seated = () => { const r = N && N.riding('gideon'); return !r ? !N || !N.get('gideon') : r.phase === 'in'; };
   function closeOpening() {
-    S.mode = 'count'; cine(false);
+    S.mode = 'count'; k.cinema(false);
     if (!seated()) k.gone('gideon');
     const at = { x: st.start.x, z: st.start.z, h: st.start.heading }, a = rel(at, 0.3, 9.5), y = k.ground(at.x, at.z);
     k.cam({ x: a.x, y: y + 0.85, z: a.z, lx: at.x, ly: y + 0.95, lz: at.z, fov: 46, sec: 1.9 });
@@ -273,7 +266,7 @@ function raceStage(k) {
       }
       if (st.phase === 'count' && S.mode === 'gather') { S.mode = 'count'; grid(); if (!quick && s.opening) opening(); }
       if (S.mode === 'open') {
-        S.openT += dt; decor(dt); cine(true);
+        S.openT += dt; decor(dt);
         for (const r of st.rivals) V.setControls(r.vid, { brake: 1 });
         if (!S.openDone || (!seated() && (S.walkT = (S.walkT || 0) + dt) < 4)) return 'hold';
         closeOpening();
@@ -296,7 +289,7 @@ function raceStage(k) {
       }
       decor(dt);
       if (S.mode === 'fin') {
-        S.fin += dt; cine(true);
+        S.fin += dt;
         const v = E.vehicle(p.vid);
         if (v) V.setControls(p.vid, { brake: Math.abs(v.speed) > 1 ? 0.6 : 1 });
         for (const r of st.rivals) { const c = E.vehicle(r.vid); if (!c) continue; r.drv.cfg.top = r.drv.progress() > finS + 8 ? 3 : 24; V.setControls(r.vid, r.drv.control(c, dt).controls); }
@@ -307,7 +300,7 @@ function raceStage(k) {
     finish() {
       if (!S.ok) return true;
       if (S.mode !== 'fin') {
-        S.mode = 'fin'; losses = 0;
+        S.mode = 'fin'; losses = 0; k.cinema(true);
         P.setControlEnabled(false);
         if (ribbon) ribbon.cut();
         E.api('audio').play('cheer', { volume: 1 });
@@ -327,9 +320,9 @@ function raceStage(k) {
       const g = Math.round((lead.drv.progress() - S.ps) / 5) * 5, left = Math.max(0, Math.round((finS - S.ps) / 50) * 50);
       return `${g > 0 ? `גדעון ${g} מ' לפניך` : g < 0 ? `אתה מוביל · גדעון ${-g} מ' מאחור` : 'צמודים!'} · עוד ${left} מ' למגדלור`;
     },
-    exit() { const pv = E.pos().vid; if (pv) V.setDamageMul(pv, 1); cine(false); if (!S.dark) E.api('ui').fade(false, 200); },
+    exit() { const pv = E.pos().vid; if (pv) V.setDamageMul(pv, 1); if (!S.dark) E.api('ui').fade(false, 200); },
     debug: () => ({ mode: S.mode, ps: Math.round(S.ps), lat: Math.round(S.lat * 10) / 10, finS: Math.round(finS), startS, total: line && Math.round(line.total), fixes: S.fixes || 0, crowd: crowd && crowd.list.length, first: S.first, start: st.start, corners: line && line.corners().map((c) => [Math.round(c.s), c.dir]), lead: lead && Math.round(lead.drv.progress()) }),
-    line: () => line,
+    line: () => line, racer: (o) => createRacer(line, o), rivals: () => st.rivals, // לבדיקות: הבוט נוהג על אותו קו
   };
 }
 
@@ -382,16 +375,16 @@ function cliffStage(k) {
     });
   }
   return {
-    enter() { keepNight(E); U.fade(true, 250); S.pv = E.pos().vid; if (S.pv) V.setControls(S.pv, { brake: 1 }); },
+    enter() { keepNight(E); k.cinema(true); U.fade(true, 250); S.pv = E.pos().vid; if (S.pv) V.setControls(S.pv, { brake: 1 }); },
     tick(dt) {
-      S.t += dt; cine(true);
+      S.t += dt;
       if (S.mode === 'dark' && S.t > 0.6) { S.mode = 'set'; S.at = S.t; stand(); }
       else if (S.mode === 'set' && S.t > S.at + 0.5) { S.mode = 'talk'; U.fade(false, 700); talk(); }
       return S.mode === 'done' ? 'done' : 'hold';
     },
     objective: () => 'על צוק המגדלור',
     target: () => null,
-    exit() { cine(false); U.fade(false, 300); },
+    exit() { U.fade(false, 300); },
   };
 }
 
@@ -412,7 +405,7 @@ function lightStage(k) {
   function ignite() {
     S.mode = 'spin'; S.t = 0;
     L.lever(1); L.spin(2.4);
-    k.lock(true);
+    k.lock(true); k.cinema(true); // עד סוף השלב
     k.cam({ ...L.shot('mech'), sec: 4, hold: true });
     k.sound('clank'); k.sound('ratchet');
   }
@@ -430,7 +423,7 @@ function lightStage(k) {
         if (hold.on && !S.camOn) { S.camOn = true; k.cam({ ...L.shot('lever'), sec: 9, hold: true }); }
       } else if (S.mode === 'spin') {
         if (S.t > 1.6 && !S.lamp) { S.lamp = true; k.cam({ ...L.shot('wide'), sec: 4, hold: true }); L.spin(4.5); L.headlights(1); k.sound('swell'); }
-        if (S.t > 3.2) { S.mode = 'finale'; keepNight(E, 3); fin = finale(k, { L, crowd, cliff: CLIFF, lines: s.lines, credits: CREDITS_AT_M30, fw, cine }); }
+        if (S.t > 3.2) { S.mode = 'finale'; keepNight(E, 3); fin = finale(k, { L, crowd, cliff: CLIFF, lines: s.lines, credits: CREDITS_AT_M30, fw }); }
       } else {
         if ((S.live = (S.live || 0) + dt) > 5) { S.live = 0; k.alive(); }
         const over = fin.tick(dt);
@@ -444,7 +437,7 @@ function lightStage(k) {
     target() {
       if (S.mode !== 'walk') return null;
       if (!L) return { x: TOWER.x + 9.4, z: TOWER.z, radius: 6, label: 'המגדלור' };
-      return L.way('הדלת') || { ...L.A.standLever, radius: 1.1, label: 'הידית האדומה' };
+      return L.way('הדלת') || (hold.near() ? null : { ...L.A.standLever, radius: 1.1, label: 'הידית האדומה' });
     },
     objective() {
       if (S.mode === 'credits') return 'טורבו סיטי';
@@ -455,6 +448,7 @@ function lightStage(k) {
     skip() { if (S.mode === 'finale') { fin.skip(); return true; } if (S.mode === 'credits') { credits.skip(); return true; } return false; },
     exit() { if (credits) credits.close(); if (fin) fin.end(); st.req = undefined; void N; },
     debug: () => ({ mode: S.mode, hold: hold && hold.k, shot: fin && fin.shot() }),
+    jump: (n) => fin && fin.jump(n),
   };
 }
 

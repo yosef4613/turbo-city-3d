@@ -12,7 +12,7 @@ import { makeSong } from '../../audio/lib/songs.js';
 export function menasheSpot(E) { void E; return null; }
 export function menasheOff() {}
 
-export function finale(k, { L, crowd, cliff, lines, credits, fw, cine }) {
+export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
   const { E, P, N } = k, R = E.api('render'), A = E.api('audio'), U = E.api('ui');
   const poi = (id) => E.api('world').poi(id), y = (x, z) => k.ground(x, z);
   const TOP = L.F + 29.3; // גובה הפנס
@@ -39,14 +39,16 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw, cine }) {
     const g = new THREE.CylinderGeometry(26, 3, 760, 18, 1, true).translate(0, 380, 0).rotateZ(-Math.PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let j = 0; j < p.count; j++) { const q = 1 - clamp(p.getX(j) / 760, 0, 1); c[j * 3] = q; c[j * 3 + 1] = q * 0.93; c[j * 3 + 2] = q * 0.72; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
     m.userData.free = true; m.userData.shadow = false; m.visible = false; m.frustumCulled = false;
+    const star = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff3cf, fog: false }));
+    star.userData.free = true; star.userData.shadow = false; m.add(star);
     return k.add(m);
   })();
   let rayA = 0, rayB = 0;
   // מקור הקורה — בכיוון המגדלור, עד 420 מ' מהמקום ובגובה h; עוברת מ-side אחד לשני בזמן השורה
-  function aimRay(at, h, spread = 0.5) {
-    const dx = TOWER.x - at.x, dz = TOWER.z - at.z, d = Math.hypot(dx, dz) || 1, r = Math.min(420, d);
+  function aimRay(at, h, spread = 0.5, far = 420) {
+    const dx = TOWER.x - at.x, dz = TOWER.z - at.z, d = Math.hypot(dx, dz) || 1, r = Math.min(far, d);
     ray.position.set(at.x + (dx / d) * r, h, at.z + (dz / d) * r);
     const a = Math.atan2(dz, -dx); rayA = a - spread; rayB = a + spread * 0.55; ray.visible = d > 150;
   }
@@ -61,27 +63,27 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw, cine }) {
   const portrait = (id, o, side = 1) => {
     go(o.x - Math.sin(o.h) * 5, o.z + Math.cos(o.h) * 5);
     person(id, o, { x: o.x + Math.sin(o.h) * 30 - side * 8, y: y(o.x, o.z) + 7, z: o.z - Math.cos(o.h) * 30 });
-    move(at(o, side * 1.5, 3.9, 1.5, -side * 0.55, 0, 1.45, 42), at(o, side * 0.95, 2.6, 1.55, -side * 0.35, 0, 1.52, 38), 8);
+    move(at(o, side * 1.3, 3.1, 1.5, -side * 0.5, 0, 1.45, 42), at(o, side * 0.85, 2.15, 1.55, -side * 0.35, 0, 1.52, 38), 8);
     aimRay(o, y(o.x, o.z) + 46);
     k.after(1.6, () => { if (N && N.get(id)) N.gesture(id, 'open', 2); });
   };
   const SHOTS = [
     { // ההדלקה, מבחוץ: חושך, שנייה של שקט, ואז האור
-      sec: 6.2, go() {
+      sec: 7.4, go() {
         go(cliff.x, cliff.z, -Math.PI / 2); P.setHidden(true);
         const g = y(236, 2058);
-        move({ x: 243, y: g + 2.2, z: 2063, lx: 197, ly: L.F + 17, lz: 2050, fov: 60 }, { x: 236, y: g + 4.5, z: 2060, lx: 196, ly: L.F + 24, lz: 2050, fov: 56 }, 6);
+        move({ x: 243, y: g + 2.2, z: 2063, lx: 197, ly: L.F + 17, lz: 2050, fov: 60 }, { x: 236, y: g + 4.5, z: 2060, lx: 196, ly: L.F + 20.5, lz: 2050, fov: 58 }, 6.5);
         crowd.cheer = 0.05;
-        k.after(0.9, () => { light(); glow.style.opacity = '1'; crowd.cheer = 1; A.play('cheer', { volume: 1 }); k.sound('shipHorn'); });
+        k.after(1.7, () => { light(); glow.style.opacity = '1'; crowd.cheer = 1; A.play('cheer', { volume: 1 }); k.sound('shipHorn'); });
       },
     },
     { // מנשה: על המרפסת של יוסף, מול המגדלור — או על הצוק
       line: 'm30.15', sec: 3, go() {
         const m = menasheSpot(E);
         if (m && m.chair) { go(m.chair.x, m.chair.z); person('menashe', { ...m.chair, state: 'sit' }, null); const c = m.cam; move(c, { ...c, fov: (c.fov || 44) * 0.86 }, 8); aimRay(m.chair, m.chair.y + 40); return; }
-        const o = { x: 214.2, z: 2046.2, h: headingOf(TOWER.x - 214.2, TOWER.z - 2046.2) };
+        const o = { x: 210.6, z: 2048.7, h: -Math.PI / 2 }; // ברחבה הפנויה, הקהל מאחוריו
         go(cliff.x, cliff.z, -Math.PI / 2);
-        for (const id of ['gideon', 'mayor']) k.gone(id);
+        for (const id of ['gideon', 'mayor', 'alon', 'shuki', 'yoni', 'shabtai']) k.gone(id);
         person('menashe', o, lamp);
         move(at(o, 1.3, 2.4, 1.35, -0.3, 0, 1.5, 44), at(o, 0.8, 1.7, 1.45, -0.18, 0, 1.55, 40), 7);
       },
@@ -91,7 +93,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw, cine }) {
         const b = poi('river_bridge_suspension');
         go(b.x - 60, b.z + 75);
         move({ x: b.x + 118, y: 34, z: b.z + 62, lx: b.x - 40, ly: 12, lz: b.z - 14, fov: 54 }, { x: b.x + 86, y: 27, z: b.z + 84, lx: b.x - 60, ly: 13, lz: b.z - 10, fov: 52 }, 9);
-        aimRay({ x: b.x - 60, z: b.z }, 62, 0.4);
+        aimRay({ x: b.x - 60, z: b.z }, 44, 0.42, 780);
       },
     },
     { // הכיכר: שמואל בתוך הקהל
@@ -139,14 +141,14 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw, cine }) {
     });
   }
   try { music = A.placeMusic ? A.placeMusic('m30-finale', { spec: makeSong('classic', 30, 96), volume: 0 }) : null; if (music) A.musicVolume('m30-finale', 0.55); } catch { music = null; }
-  cine(true);
   next();
 
   const F = {
     shot: () => i,
+    jump(n) { i = n - 1; over = false; next(); }, // לבדיקות: ישר לצילום
     tick(dt) {
       if (ended) return true;
-      cine(true); sweep(dt);
+      sweep(dt);
       t += dt;
       if (ray.visible) ray.rotation.y = rayA + (rayB - rayA) * ease(clamp(t / 6.5, 0, 1));
       if (onGallery) P.puppet({ x: TOWER.x + 4.5, y: L.F + 27.9, z: 2050, heading: Math.PI / 2, speed: 0, run: 0, seat: 0, climb: 0, visible: true });
@@ -176,7 +178,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw, cine }) {
       if (i >= 0) light();
       if (dolly) dolly.stop();
       if (show) show.stop();
-      veil.remove(); glow.remove(); cine(false);
+      veil.remove(); glow.remove();
       if (music) { try { A.stopMusic('m30-finale'); } catch { /* */ } }
       menasheOff();
       P.puppet(null); P.setHidden(false);
