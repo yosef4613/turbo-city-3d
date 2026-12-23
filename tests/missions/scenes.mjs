@@ -121,7 +121,7 @@ const PAGE = () => {
       }
       let max = 0, p = cam().position.clone();
       for (let i = 0; i < 70 && !S().active(); i++) { T.stepOnly(1); const q = cam().position; max = Math.max(max, q.distanceTo(p)); p = q.clone(); }
-      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
+      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), film: (T.api('missions').active() || {}).type === 'lapse', ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
       R.scenes.push(rec);
       inside = false;
       return out;
@@ -215,7 +215,7 @@ try {
       if (s.mouth.length) f.push('פה בלי קול ' + JSON.stringify(s.mouth.slice(0, 3)) + ' ×' + s.mouth.length);
       if (s.gone.length) f.push('לא על הבמה: ' + s.gone.join());
       if (!s.face) f.push('לא הגיעו למקום'); else if (!s.face.every((x) => x.off < 0.6 && x.err < 0.7)) f.push('מבט/מקום ' + JSON.stringify(s.face));
-      if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
+      if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter && !s.film) f.push('HUD לא חזר'); /* film: ישר אחרי הסצנה מתחיל צילום (השקיעה ב-m10) */ if (s.max > 1.5 && !s.film) f.push('סוף קופץ ' + s.max);
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
