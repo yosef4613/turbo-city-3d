@@ -27,11 +27,14 @@ function stormOpen(E) {
   S.floods = [];
   S.drag = waterDrag(E, () => S.floods, S.splash, { free: true });
   S.fx = addFx({ frame: (dt) => stormFrame(dt) });
+  // "תישארו בבית" — והעיר באמת בבית: מעט רכבים בכביש כל זמן הסערה
+  try { const T = E.api('traffic'), d = T.density(); if (Number.isFinite(d) && d > 0) { S.dens = d; T.setDensity(d * 0.4); } } catch { /* */ }
 }
 function stormClose() {
   if (!S) return;
   const s = S;
   S = null;
+  if (s.dens) { try { s.E.api('traffic').setDensity(s.dens); } catch { /* */ } }
   removeFx(s.fx);
   s.splash.dispose();
   for (const f of s.floods) f.dispose();

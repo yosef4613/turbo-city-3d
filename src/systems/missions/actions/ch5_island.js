@@ -500,6 +500,7 @@ function coolerStage(k) {
     target: () => (st.phase === 'place' && dock ? pierWay() : undefined),
     enter() {
       E.weather('storm'); night(E);
+      k.makeWay('הנהג ראה את הצידנית, ופינה לך דרך', () => st.phase === 'drop' && dist(E.pos(), PARK) > 60);
       outOfWater(k, () => (dock ? { x: 883, z: 1232.2, h: -Math.PI / 2 } : null), 'נחום משך אותך בחבל. "הים רטוב. לידיעתך."');
       // עוצרים מול הרציף של נחום, לא ליד מועדון השייט
       { const r = E.api('world').nearestRoad(PARK.x, PARK.z, 40); if (r && st.drop && !r.bridge) st.drop = { ...st.drop, x: r.x, z: r.z }; }
@@ -541,6 +542,7 @@ function coolerStage(k) {
         { const id = E.ensureRole(M, 'boat_motor', { x: BOAT.x, z: BOAT.z }); if (id && id !== p.vid) V.teleport(id, BOAT); }
         k.npc('nahum', NAHUM, { keep: true });
         // פנס סערה על הרציף ליד נחום
+        k.linger('m23.quay', BOAT, 170); // הפנס, הרסס והחבל על הרציף נשארים עד שהסירה מתרחקת
         const L = halo('#ffcf86', 5.5, 0.75), bulb = sphere(0.1, mat('#ffe2a0', { e: '#ffcf6b', ei: 2.4 })), post = cyl(0.035, 1.5, mat('#2b2b2b', { r: 0.5, m: 0.6 }));
         post.position.set(873.9, DECK.y + 0.75, 1231.4); bulb.position.set(873.9, DECK.y + 1.55, 1231.4); L.position.copy(bulb.position); k.add(post); k.add(bulb); k.add(L);
         st.spots = [{ ...DECK }];

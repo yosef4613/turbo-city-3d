@@ -155,6 +155,20 @@ export function createKit(M, s, st, E) {
     unlinger(id) { const L = LEFT.get(id); if (L) L.gone(); },
     lingering,
     after(sec, f) { const o = { at: t + sec, f }; timers.push(o); return o; },
+    // נסיעה דחופה: עומדים מאחורי רכב שלא זז יותר מ-3 שנ' — מפנים לנו דרך (כמו הסירנה של אלון ב-m26). text — פעם אחת. ok() — רק כשזה נכון עכשיו
+    makeWay(text, ok) {
+      let still = 0, told = false;
+      ticks.push((dt) => {
+        const p = E.pos();
+        if (!p.vid || (ok && !ok())) { still = 0; return; }
+        still = p.kmh < 5 ? still + dt : Math.max(0, still - dt * 2);
+        if (still < 3) return;
+        still = -4;
+        const q = rel({ x: p.x, z: p.z, h: p.heading }, 0, 9); let n = 0;
+        try { n = E.api('traffic').clearArea(q.x, q.z, 9); } catch { /* */ }
+        if (n > 0 && text && !told) { told = true; E.notify(text, { kind: 'ok' }); }
+      });
+    },
     every(sec, f) { let n = t + sec; ticks.push(() => { if (t >= n) { n = t + sec; f(); } }); },
 
     // ---- דמויות ----

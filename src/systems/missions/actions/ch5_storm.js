@@ -604,6 +604,7 @@ function stageSacks(k) {
   return {
     // הרכב עוצר בפתח הסמטה, ליד הקיר
     enter() {
+      k.makeWay('הנהג ראה את השקים, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), LANE) > 45);
       st.drop = { ...(st.drop || {}), x: 1327.5, z: 1872.5, poi: undefined };
       // תחנת כיבוי אמיתית (מכונה 62): השקים ליד הדלת שלה
       const D = roomDoor(E, 'fire', 'main') || roomDoor(E, 'fire', 'bay');
@@ -834,6 +835,7 @@ function stagePower(k) {
   }
   return {
     enter() {
+      k.makeWay('הנהג ראה את הגנרטור, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), HOSP) > 40);
       const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
       st.drop = { ...(st.drop || {}), ...HOSP.stop, poi: undefined };
@@ -1067,7 +1069,7 @@ function stageCall1(k) {
     k.onFrame((dt, tt) => { nose.position.set(a.x + Math.sin(tt * 0.4) * 0.7, y + Math.sin(tt * 2.2) * 0.03, a.z + Math.cos(tt * 0.33) * 0.5); });
   }
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C1.stop) > 40); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1166,7 +1168,7 @@ function stageCall2(k) {
     });
   }
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C2.stop) > 40); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1240,7 +1242,7 @@ function stageCall3(k) {
   const pose = () => { const v = amb(k); return { x: v.x, z: v.z, h: v.heading, L: ((k.V.spec(v.type) || {}).len || 6) / 2 }; };
   const rear = (r, fw) => { const a = pose(); return rel2(a, r, -a.L - fw); };
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C3.stop) > 40); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1387,7 +1389,7 @@ function stageER(k) {
   let ph = 'drive', w = null, er = null, T = null, via = s.via || null, t = 0, left = s.time || 0, bun = null;
   const go = (p) => { ph = st.phase = p; t = 0; if (p !== 'drive') st.req = null; k.dirty(); };
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), HOSP) > 40); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
     tick(dt) {
       t += dt;
       const p = k.pos();

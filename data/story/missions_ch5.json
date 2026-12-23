@@ -67,7 +67,7 @@
      "pickup": {"x": 1301, "z": 2586, "approx": true, "near": "port_gate", "label": "הכניסה הצפונית לנמל"},
      "dropoff": "hospital",
      "cargo": "גנרטור",
-     "time": 400,
+     "time": 380,
      "maxDamage": 50,
      "stage": "m21.power",
      "talk": {
@@ -251,9 +251,7 @@
      "time": 300,
      "prop": {"kind": "parcel", "shape": "cooler", "label": "צידנית התרופות", "brand": "vine", "size": [0.5, 0.32, 0.34], "fragile": 0.3, "dropLabel": "הרציף"},
      "talk": {
-      "bridge": [{"id": "m23.02", "char": "alon", "text": "הגשר לאי סגור. אף אחד לא עובר. זה לא דיון.", "note": "בקשר"}],
-      "plan": [{"id": "m23.03", "char": "shabtai", "text": "אז לא בגשר. חישבתי מסלול: בסירה, מהמרינה, בזווית של ארבעים וחמש מעלות לגלים. לא מולם ולא בצד."}],
-      "count": [{"id": "m23.04", "char": "shabtai", "text": "הגלים מגיעים כל שבע שניות. תספור. שבע זה המספר שלך הלילה."}]
+      "bridge": [{"id": "m23.02", "char": "alon", "text": "הגשר לאי סגור. אף אחד לא עובר. זה לא דיון.", "note": "בקשר"}]
      }
     },
     {
