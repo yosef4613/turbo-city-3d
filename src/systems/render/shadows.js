@@ -85,6 +85,15 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   let csm = null;
   let q = null;
   const setup = new Map(); // material → { obc, key, definesHad }
+  // חומר ששוחרר (dispose — כל רכב תנועה שנעלם) יוצא מהמפות. בלי זה כל רכב שהיה אי פעם נשאר בזיכרון: ‏~1 מ"ב לדקת משחק,
+  // והלולאות על setup התארכו. gone — אם משתמשים בחומר שוב אחרי dispose, הוא חוזר עם המצב המקורי שלו (בלי עטיפה כפולה)
+  const gone = new WeakMap();
+  const onMatDispose = (ev) => {
+    const m = ev.target, e = setup.get(m);
+    m.removeEventListener('dispose', onMatDispose);
+    if (e) { gone.set(m, e); setup.delete(m); }
+    if (csm) csm.shaders.delete(m);
+  };
   const dir = new THREE.Vector3(0, -1, 0);
   let gen = 0; // מתחלף בכל build — הסריקה מחשבת מחדש את ביטי השכבות
   let ranges = []; // [near, far] במטרים לכל שכבה
@@ -184,6 +193,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
 
   function setupMaterial(mat, original) {
     if (setup.has(mat)) return;
+    if (!original) original = gone.get(mat);
     const prev = original ? original.obc : mat.onBeforeCompile;
     const entry = original || { obc: prev, had: mat.defines ? { ...mat.defines } : null };
     mat.defines = mat.defines || {};
@@ -200,6 +210,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     // ב-csm.shaders רק null: כך CSM לא נוגע במדים (רק מחליף CSM_FADE לפי הצורך)
     csm.shaders.set(mat, null);
     setup.set(mat, entry);
+    mat.addEventListener('dispose', onMatDispose);
     mat.needsUpdate = true;
   }
 

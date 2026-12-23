@@ -46,7 +46,7 @@ export function whiteTexture() {
 
 // renderer / scene — לוו של הציור ושל compile (בלעדיהם: רק הסריקה, כמו קודם)
 export function createVariants({ shadows, renderer = null, scene = null }) {
-  const byMat = new Map(); // מקורי → { first, clones: Map(key → clone) }
+  const byMat = new WeakMap(); // מקורי → { first, clones: Map(key → clone) } · חלש: חומרים של רכבים שנעלמו לא נשארים בזיכרון
   const pairs = []; // [orig, clone, keys, version]
   const clones = new WeakSet();
   const seenMat = new WeakSet(); // חומרים שהמנרמל כבר ראה
