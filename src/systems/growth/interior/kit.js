@@ -130,7 +130,7 @@ export function createKit({ layer, stage, place }) {
           const a0 = (k / seg) * 6.28319, a1 = ((k + 1) / seg) * 6.28319, nn = (a) => { const p = T(dh / l, -dr / l, a); return [p[0] - x, p[1] - y, p[2] - z]; };
           const A0 = T(r0, h0, a0), A1 = T(r0, h0, a1), B0 = T(r1, h1, a0), B1 = T(r1, h1, a1), N0 = nn(a0), N1 = nn(a1);
           const V = (p, n) => geo.v(p[0], p[1], p[2], n[0], n[1], n[2], cl[0], cl[1], cl[2], 0, 0, 0, 0, 0, 0);
-          if (o.axis === 'x' || o.axis === 'z' ? o.axis === 'z' : false) { V(A0, N0); V(A1, N1); V(B1, N1); V(A0, N0); V(B1, N1); V(B0, N0); } else if (o.axis === 'x') { V(A0, N0); V(B1, N1); V(A1, N1); V(A0, N0); V(B0, N0); V(B1, N1); } else { V(A0, N0); V(B1, N1); V(A1, N1); V(A0, N0); V(B0, N0); V(B1, N1); }
+          if (o.axis === 'x') { V(A0, N0); V(A1, N1); V(B1, N1); V(A0, N0); V(B1, N1); V(B0, N0); } else { V(A0, N0); V(B1, N1); V(A1, N1); V(A0, N0); V(B0, N0); V(B1, N1); }
         }
       }
       markKind(geo, n0, kindOf(c, o));
