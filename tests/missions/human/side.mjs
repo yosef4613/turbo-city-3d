@@ -58,7 +58,7 @@ const clockStep = async (s) => { const sd = def.steps.find((x) => s.step.endsWit
 // ----- מתחילים
 await ev(async (after) => { G.stepOnly(20); if (M.active()) M.abort(); if (P.vehicle()) P.exit(); M._doneForTest(after); G.stepOnly(60); }, def.start.after);
 const q = await ev((id) => M._sideSpot(id), id); log('נקודת ההתחלה', q);
-await ev((q) => { const C = G.api('city'); let d = 26; for (; d > 10; d -= 3) if (!(C.collidersNear(q.x + Math.sin(q.h) * d, q.z - Math.cos(q.h) * d, 2) || []).length) break; P.teleport(q.x + Math.sin(q.h) * d, q.z - Math.cos(q.h) * d, q.h + Math.PI); }, q); /* הרחוב צר מ-26 מ׳? מתחילים קרוב יותר, לא בתוך הבית שממול */ for (let i = 0; i < 10; i++) await step(20); await shot('far');
+await ev((q) => P.teleport(q.x + Math.sin(q.h) * 15, q.z - Math.cos(q.h) * 15, q.h + Math.PI), q); /* 15 מ׳: מעבר לזה, ברחוב צר, כבר נמצאים בתוך הבית שממול */ for (let i = 0; i < 10; i++) await step(20); await shot('far');
 const w = await ev((q) => window.__H.walk(q.x, q.z, { near: 14, until: 'none', max: 1500 }), q); log('הולך', w); await step(30); await step(60); await shot('shout');
 let w2 = await ev((q) => window.__H.walk(q.x + Math.sin(q.h), q.z - Math.cos(q.h), { near: 1.3, max: 1500 }), q); log('הולך', w2); await step(10);
 let s = await S(); if (!s.id) { log('!! לא התחיל לבד', s); await ev((id) => M.start(id, { force: true }), id); }
