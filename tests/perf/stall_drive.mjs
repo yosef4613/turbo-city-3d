@@ -208,7 +208,10 @@ function printHeavy(h) {
 const memSnaps = [await page.evaluate(() => window.__SD.snapMem())];
 let nextMem = Math.min(120, Number(arg('--memevery', 240))), driveSec = 0, only = LEGS ? Number(LEGS) : Infinity, nLeg = 0;
 const segOut = [];
+const HEAP = argv.includes('--heap'); // אחרי הקטע הראשון (חימום): דגימת הקצאות; בסוף — מה שנשאר חי, לפי מי שהקצה
+let heapOn = false;
 for (const leg of legs) {
+  if (HEAP && !heapOn && segOut.length) { heapOn = true; await page.evaluate(() => window.__SD.snapMem()); await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384 }); }
   if (leg[0] === 'drive' && (driveSec > MIN * 60 || nLeg++ >= only)) continue;
   let tp0 = 0;
   if (PROF) { await cdp.send('Profiler.start'); tp0 = await page.evaluate(() => { const f = function tcSyncMark() { const t = performance.now(); while (performance.now() - t < 12); return t; }; return f(); }); }
@@ -243,6 +246,15 @@ for (const leg of legs) {
   if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + Number(arg('--memevery', 240)); }
 }
 memSnaps.push(await page.evaluate(() => window.__SD.snapMem()));
+if (heapOn) {
+  await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
+  const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  const acc = []; let tot = 0;
+  const walk = (n, st) => { const st2 = [...st, `${n.callFrame.functionName || '(anon)'} @ ${(n.callFrame.url || '').split('/').pop()}:${n.callFrame.lineNumber + 1}`]; if (n.selfSize) { acc.push([n.selfSize, st2.slice(-6).reverse().join(' ← ')]); tot += n.selfSize; } for (const c of n.children) walk(c, st2); };
+  walk(profile.head, []);
+  console.log(`נשאר חי מאז החימום: ${(tot / 1048576).toFixed(1)} מ"ב`);
+  for (const [b, st] of acc.sort((a, b) => b[0] - a[0]).slice(0, 22)) console.log(`  ${(b / 1048576).toFixed(2)} מ"ב ${st}`);
+}
 const out = await page.evaluate(() => ({ calib: window.__SD.calib, sys: window.__SD.sys, browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
 await browser.close(); await server.close();
 const s = [...out.cpu].sort((a, b) => a - b), q = (p) => (s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1) : 0);
