@@ -15,6 +15,12 @@ export default function create(K) {
   function view() {
     const cfg = A('config'), P = A('plan'); if (!cfg || !P) return [h('div', { class: 'ph-card', text: 'לא זמין כרגע.' })]; const own = A('owned') || [], L = A('licenses') || {}, out = [];
     out.push(sec('הכלים שלי')); if (!own.length) out.push(h('div', { class: 'ph-card' }, h('div', { text: 'עוד אין לך כלי טיס. האולם של טורבו אוויר נמצא בשדה התעופה.' }))); for (const o of own) out.push(craft(o, P, cfg)); out.push(btn('לנווט לטורבו אוויר', shop, 'primary', 'nav'));
+    if (L['LIC-14'] || L['LIC-16']) { // עבודות אוויר: אותו לוח שבהאנגר
+      const now = A('jobInfo'); out.push(sec('עבודות אוויר'));
+      for (const j of now ? [] : A('jobs') || []) out.push(h('div', { class: 'ph-card' }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px' } }, h('b', { style: { fontSize: '15px' }, text: j.title }), h('b', { text: fmtMoney(j.pay) })), h('div', { style: { fontSize: '13px', color: 'var(--tc-mut)', margin: '3px 0 8px' }, text: j.sum + (j.limit ? ' דחוף!' : '') }),
+        btn('לקחת את העבודה', () => { const r = A('startJob', j.id); if (r && r.ok) { U.toast(j.title, { kind: 'ok', icon: 'plane' }); K.close(); } else act(r); }, 'primary', j.craft === 'heli' ? 'nav' : 'plane')));
+      if (now) out.push(h('div', { class: 'ph-card' }, h('div', { text: now.text }), h('div', { style: { marginTop: '8px' } }, btn('לבטל את העבודה', () => { A('cancelJob'); K.refresh(); }))));
+    }
     out.push(sec('רישיונות')); for (const [id, l] of Object.entries(cfg.licenses)) { const i = A('license', id); out.push(h('div', { class: 'ph-card', style: { display: 'flex', alignItems: 'center', gap: '10px' } }, iconEl(L[id] ? 'check' : 'lock', 24, L[id] ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: 'רישיון ' + l.name }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: L[id] ? 'בתוקף ' + '★'.repeat(i ? i.stars : 1) : A('examBlock', id) || 'מוכן למבחן המעשי' })), L[id] ? null : num(fmtMoney(l.fee)))); }
     return out;
   }
