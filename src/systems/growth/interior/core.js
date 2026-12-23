@@ -1,5 +1,5 @@
 // מוסך טורבו גדל — מנוע הפנים המשותף (בקשת הבעלים: "למוסך שזה המרכז של המשחק חייב לכל רמה עיצוב פנים מדויק מאוד").
-// כמו הטרמינל והבית: נכנסים ויוצאים בהליכה, דרך כל אחד מהפתחים (place.gates; core/walkdoor.js), בלי כפתור. F ליד המוסך פותח את תפריט
+// כמו הטרמינל והבית: נכנסים ויוצאים בהליכה, דרך כל אחד מהפתחים (place.gates; core/walkdoor.js), בלי כפתור (ברכב — נוסעים לאט אל תוך שער גדול). F ליד המוסך פותח את תפריט
 // המוסך (ui/places.js) — גם ברכב. מסך מעבר קצר, ובפנים — הליכה במבט עיניים
 // (חצים/WASD, Shift ריצה, עכבר) עם התנגשות בקירות (קטעים עם עובי) וברהיטים (מלבנים). הפנים נבנה בצעדים (core/interior_loader.js):
 // מתחיל ברקע כשמתקרבים, מסתיים מאחורי מסך המעבר, וביציאה נשאר בזיכרון לכניסה הבאה (טוען אחד לכל מקום);
@@ -297,6 +297,21 @@ export function createInteriors(ctx, places) {
     outDoors = list.map((pl) => ({ pl, on: false, doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-' + i, name: pl.name, at: [g.sill.x, g.sill.z], out: g.out, halfW: g.halfW, side: 'enter', open: wantedMsg, go: () => { enter(pl, g); } }) })) }));
     return outDoors;
   }
+  // ברכב (מכונה 55): נוסעים לאט (עד 14 קמ"ש) אל תוך אחד השערים הגדולים — נכנסים, והרכב מחכה בחוץ. עצירה מול השער — לא. לא באמצע משימה.
+  // השערים (pl.gates) באים מ-frames.js עם כל מקום, לכן הם מלאים בכל רענון של הרשימה
+  let slowT = 0;
+  const BIG = 2.2; // חצי רוחב: דלתות של הולכי רגל ואולם התצוגה — לא לרכב
+  function driveIn(p, dt) {
+    const kmh = p.kmh || 0, hx = Math.sin(p.heading || 0), hz = -Math.cos(p.heading || 0);
+    let hit = null;
+    if (kmh > 1.5 && kmh < 14) for (const q of outDoors) if (q.on) for (const { g } of q.doors) {
+      if (g.halfW < BIG) continue;
+      const dx = p.x - g.sill.x, dz = p.z - g.sill.z, t = -(dx * g.out[0] + dz * g.out[1]) - g.gap, s = Math.abs(dx * g.out[1] - dz * g.out[0]); // t — עומק מעבר לקו הקיר
+      if (t > -3.6 && t < 3 && s < g.halfW && -(hx * g.out[0] + hz * g.out[1]) > 0.85) hit = { pl: q.pl, g };
+    }
+    slowT = hit && !call('missions', 'active') && wantedMsg() === true ? slowT + dt : 0;
+    if (slowT > 0.35) { slowT = 0; enter(hit.pl, hit.g); }
+  }
   function stepOut(dt) {
     const Pl = A('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
@@ -315,6 +330,7 @@ export function createInteriors(ctx, places) {
     if (best && bd < 500) loadOf(best).approach(bd);
     if (best !== nearPl) { if (nearPl && (!best || nearPl.id !== best.id)) { const q = LOADS.get(nearPl.id); if (q) q.load.approach(1e9); } nearPl = best; }
     if (hintKey) hint(null);
+    if (pose.foot) slowT = 0; else driveIn(p, dt);
   }
   function stepIn(dt) {
     const input = ctx.input, W = I.walker;

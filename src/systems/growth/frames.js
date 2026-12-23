@@ -19,7 +19,7 @@ export function interiorPlaces(stage, cfg, H, museum) {
   const mk = (id, fr, u0, v0, doorU, name, st, y, doors, gap = 0.4) => {
     const [ox, oz] = fr.p(u0, v0), [dx, dz] = fr.p(doorU, v0 + 0.9);
     let hd = (fr.h + Math.PI) % (Math.PI * 2); if (hd < 0) hd += Math.PI * 2;
-    const gates = doors.map(([x, halfW, z = 0]) => { const [sx, sz] = fr.p(u0 + x, v0 - z + gap); return { x, z, halfW, sill: { x: sx, z: sz }, out: [fr.f[0], fr.f[1]] }; });
+    const gates = doors.map(([x, halfW, z = 0]) => { const [sx, sz] = fr.p(u0 + x, v0 - z + gap); return { x, z, halfW, gap, sill: { x: sx, z: sz }, out: [fr.f[0], fr.f[1]] }; });
     out.push({ gates, id, stage: st, name, museum: !!museum && id === 'old', origin: { x: ox, z: oz, y, rotY: fr.rotY + Math.PI }, door: { x: dx, z: dz, heading: hd } });
   };
   const of = oldFrame();
