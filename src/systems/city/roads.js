@@ -653,7 +653,7 @@ export function buildRoads(net, env) {
   // (אין מקום פנוי — באמצע אספלט בין שני צמתים צמודים: העמוד מוסר; הרמזורים האחרים של הצומת נשארים)
   const free = clearOfRoads(E, ctx.FP);
   net.clearAt = free; // (גם לתמרורי העצור ב-props.js)
-  net.FP = ctx.FP; net.SH = ctx.SH;
+  net.FP = ctx.FP.seal(); net.SH = ctx.SH.seal();
   net.crossings = ctx.cross; // (r3-pedestrians) מעברי החצייה שנבנו בפועל — להולכי הרגל (src/systems/peds)     // (r3-pedestrians) טביעת הרגל של משטחי הכביש — השטחים והבלוקים (areas.js) נחתכים לפיה
   for (let hi = signalHeads.length - 1; hi >= 0; hi--) {
     const h = signalHeads[hi];
@@ -744,53 +744,97 @@ function bankRails(q, g, env, ctx, poiPts) {
 }
 
 // ---------- טביעת הרגל של משטחי הכביש (סבב 4) ----------
+// r4-stall-gc: המשולשים במערכים שטוחים. קודם כל משולש היה אובייקט עם 4 מערכים ו-5 מספרים מקופסים — ~47 אלף משולשים = כמיליון צמתים
+// בערימה, רבע מכל מה שאיסוף הזבל הגדול עובר עליו (‏36–63 מ"ש בפריים אחד במעבד איטי). ו-yAt (הולכי הרגל, בכל צעד) יצר Set לכל
+// שאילתה — עכשיו בלי הקצאות. התוצאות זהות: אותם מספרים (Float64), אותו סדר. query (בנייה בלבד) מחזיר אובייקטים זמניים.
+const FT = 13; // לכל משולש: ax az bx bz cx cz · ay by cy · minX maxX minZ maxZ
 class FootGrid {
-  constructor(cell) { this.c = cell; this.m = new Map(); this.all = []; }
+  constructor(cell) {
+    this.c = cell; this.n = 0;
+    this.m = new Map();                    // תא → הראש של רשימת המשולשים שלו (ב-next/item)
+    this.d = new Float64Array(FT * 256);
+    this.own = []; this.ring = new Uint8Array(256);
+    // רשימות התאים: item[e] — משולש, next[e] — הבא באותו תא (‎-1 — סוף); הזנב נשמר עד seal
+    this.item = new Int32Array(1024); this.next = new Int32Array(1024); this.ne = 0; this.tail = new Map();
+  }
   add(a, b, c, own, ring = false) {
     // a,b,c = [x,y,z]; שומרים נגד כיוון השעון במישור x-z (שטח חיובי)
     let A = a, B = b, Cc = c;
     if ((B[0] - A[0]) * (Cc[2] - A[2]) - (B[2] - A[2]) * (Cc[0] - A[0]) < 0) { B = c; Cc = b; }
     const area = ((B[0] - A[0]) * (Cc[2] - A[2]) - (B[2] - A[2]) * (Cc[0] - A[0])) / 2;
     if (area < 1e-4) return;
-    const t = { p: [[A[0], A[2]], [B[0], B[2]], [Cc[0], Cc[2]]], y: [A[1], B[1], Cc[1]], ym: (A[1] + B[1] + Cc[1]) / 3, own, ring,
-      minX: Math.min(A[0], B[0], Cc[0]), maxX: Math.max(A[0], B[0], Cc[0]), minZ: Math.min(A[2], B[2], Cc[2]), maxZ: Math.max(A[2], B[2], Cc[2]) };
-    const idx = this.all.push(t) - 1;
+    const t = this.n++;
+    if (t >= this.ring.length) {
+      const d = new Float64Array(this.d.length * 2); d.set(this.d); this.d = d;
+      const r = new Uint8Array(this.ring.length * 2); r.set(this.ring); this.ring = r;
+    }
+    const d = this.d, o = t * FT;
+    d[o] = A[0]; d[o + 1] = A[2]; d[o + 2] = B[0]; d[o + 3] = B[2]; d[o + 4] = Cc[0]; d[o + 5] = Cc[2];
+    d[o + 6] = A[1]; d[o + 7] = B[1]; d[o + 8] = Cc[1];
+    const minX = d[o + 9] = Math.min(A[0], B[0], Cc[0]), maxX = d[o + 10] = Math.max(A[0], B[0], Cc[0]);
+    const minZ = d[o + 11] = Math.min(A[2], B[2], Cc[2]), maxZ = d[o + 12] = Math.max(A[2], B[2], Cc[2]);
+    this.own.push(own); this.ring[t] = ring ? 1 : 0;
     const c0 = this.c;
-    for (let i = Math.floor(t.minX / c0); i <= Math.floor(t.maxX / c0); i++)
-      for (let j = Math.floor(t.minZ / c0); j <= Math.floor(t.maxZ / c0); j++) {
-        const k = i * 100003 + j;
-        let arr = this.m.get(k); if (!arr) this.m.set(k, (arr = [])); arr.push(idx);
-      }
-  }
-  query(minX, maxX, minZ, maxZ) {
-    const c0 = this.c, out = new Set();
     for (let i = Math.floor(minX / c0); i <= Math.floor(maxX / c0); i++)
       for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
-        const arr = this.m.get(i * 100003 + j);
-        if (arr) for (const k of arr) { const t = this.all[k]; if (t.maxX >= minX && t.minX <= maxX && t.maxZ >= minZ && t.minZ <= maxZ) out.add(t); }
+        const k = i * 100003 + j, e = this.ne++;
+        if (e >= this.item.length) {
+          const a1 = new Int32Array(e * 2); a1.set(this.item); this.item = a1;
+          const a2 = new Int32Array(e * 2); a2.set(this.next); this.next = a2;
+        }
+        this.item[e] = t; this.next[e] = -1;
+        const last = this.tail.get(k);
+        if (last === undefined) this.m.set(k, e); else this.next[last] = e;
+        this.tail.set(k, e);
+      }
+  }
+  // סוף הבנייה: חותכים את המערכים לגודל. אפשר להוסיף גם אחר כך (הזנבות נשמרים — מפה של מספרים שלמים)
+  seal() {
+    this.d = this.d.slice(0, Math.max(1, this.n) * FT); this.ring = this.ring.slice(0, Math.max(1, this.n));
+    this.item = this.item.slice(0, Math.max(1, this.ne)); this.next = this.next.slice(0, Math.max(1, this.ne));
+    return this;
+  }
+  view(t) {
+    const d = this.d, o = t * FT;
+    return { p: [[d[o], d[o + 1]], [d[o + 2], d[o + 3]], [d[o + 4], d[o + 5]]], y: [d[o + 6], d[o + 7], d[o + 8]],
+      ym: (d[o + 6] + d[o + 7] + d[o + 8]) / 3, own: this.own[t], ring: this.ring[t] === 1, minX: d[o + 9], maxX: d[o + 10], minZ: d[o + 11], maxZ: d[o + 12] };
+  }
+  query(minX, maxX, minZ, maxZ) {
+    const c0 = this.c, seen = new Set(), out = [], d = this.d;
+    for (let i = Math.floor(minX / c0); i <= Math.floor(maxX / c0); i++)
+      for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
+        const h = this.m.get(i * 100003 + j);
+        if (h === undefined) continue;
+        for (let e = h; e >= 0; e = this.next[e]) {
+          const t = this.item[e], o = t * FT;
+          if (!(d[o + 10] >= minX && d[o + 9] <= maxX && d[o + 12] >= minZ && d[o + 11] <= maxZ) || seen.has(t)) continue;
+          seen.add(t); out.push(this.view(t));
+        }
       }
     return out;
   }
   // הגובה של משטח הכביש בנקודה (null — לא על כביש)
   yAt(x, z, yNear, eps = 0) {
-    let best = null;
-    for (const t of this.query(x, x, z, z)) {
-      const w = bary(t.p, x, z);
-      if (!w || w[0] < -eps || w[1] < -eps || w[2] < -eps) continue;
-      const y = w[0] * t.y[0] + w[1] * t.y[1] + w[2] * t.y[2];
-      if (yNear != null && Math.abs(y - yNear) > 1.2) continue;
-      if (best == null || (yNear != null && Math.abs(y - yNear) < Math.abs(best - yNear))) best = y;
+    const h = this.m.get(Math.floor(x / this.c) * 100003 + Math.floor(z / this.c));
+    if (h === undefined) return null;
+    const d = this.d, item = this.item, next = this.next, any = yNear == null, yn = any ? 0 : +yNear;
+    let best = 0, found = false;
+    for (let e = h; e >= 0; e = next[e]) {
+      const o = item[e] * FT;
+      if (!(d[o + 10] >= x && d[o + 9] <= x && d[o + 12] >= z && d[o + 11] <= z)) continue;
+      const ax = d[o], az = d[o + 1], bx = d[o + 2], bz = d[o + 3], cx = d[o + 4], cz = d[o + 5];
+      const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(den) < 1e-9) continue;
+      const w0 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den;
+      const w1 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den;
+      const w2 = 1 - w0 - w1;
+      if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
+      const y = w0 * d[o + 6] + w1 * d[o + 7] + w2 * d[o + 8];
+      if (!any && Math.abs(y - yn) > 1.2) continue;
+      if (!found || (!any && Math.abs(y - yn) < Math.abs(best - yn))) { best = y; found = true; }
     }
-    return best;
+    return found ? best : null;
   }
-}
-function bary(p, x, z) {
-  const [a, b, c] = p;
-  const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-  if (Math.abs(den) < 1e-9) return null;
-  const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den;
-  const w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den;
-  return [w0, w1, 1 - w0 - w1];
 }
 const cross2 = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 // חיתוך מצולע קמור בחצי מישור: keepLeft — שומרים את הצד שמשמאל ל-a→b
