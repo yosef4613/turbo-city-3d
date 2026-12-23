@@ -87,7 +87,8 @@ const TALK_R = 6.5; // talkR על השלב — מרחק אחר (יוני קור�
 const talk = {
   enter(M, s, st, E) {
     st.waitInteract = !!s.interact;
-    st.who = st.waitInteract ? null : E.stage(M, s);
+    // scene.at עם foot: הסצנה עצמה מעמידה את הדמויות במקום שנכתב — לא הולכים אל מי שחיכה במקום הקודם
+    st.who = st.waitInteract || (s.foot === true && s.scene && s.scene.at) ? null : E.stage(M, s);
     if (st.who) { st.phase = 'walk'; st.req = { foot: true }; st.autoExit = true; st.wt = 0; return; }
     // סצנה ברגל: קודם יוסף יוצא מהרכב (לבד, כשעצר), ורק אז מתחילים
     if (s.foot === true && E.pos().vid) { st.autoExit = st.pending = true; return; }
