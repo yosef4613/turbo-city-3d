@@ -1147,6 +1147,7 @@ export default function create() {
       const logosP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js'])
         .then(() => sliced(brands.wantLogos(new Set([...brands.shopMap().values()].map((r) => r.brand)), new Set(((world.props && world.props.billboards) || []).map(brands.brandForBillboard)))));
       logosP.catch(() => {});
+      if (ctx.engine && ctx.engine.fresh) import('./airport/signs.js').then((m) => m.earlyAirportLogos()).catch(() => {});
       const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       mark();
       await breathe();
@@ -1160,7 +1161,7 @@ export default function create() {
       mark();
       lm = await sliced(buildLandmarksSteps(world, env));
       await breathe();
-      lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
+      lm = await sliced((await import('./airport/index.js')).withAirportSteps(lm, { world, env, ctx })); // שדה התעופה החי (סבב 3)
       await breathe();
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
       await breathe();

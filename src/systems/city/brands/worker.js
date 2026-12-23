@@ -6,7 +6,9 @@ import { texture } from '../../../../quarry/brands/rects.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
 import { render } from './paint.js';
 
-const mk = (w, h) => new OffscreenCanvas(Math.max(1, w), Math.max(1, h));
+// בזיכרון הרגיל (willReadFrequently): קנבס מואץ ב-Worker מצויר בתהליך ה-GPU — שעסוק בעלייה בהעלאות ובקומפילציה, והלוגואים
+// חיכו לו יותר משהחוט הראשי היה מצייר אותם בעצמו (שלטי החוצות לא הספיקו להגיע וצוירו שוב בחוט הראשי)
+const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, w), Math.max(1, h)); c.getContext('2d', { willReadFrequently: true }); return c; };
 self.onmessage = (e) => {
   const job = e.data || {};
   try {

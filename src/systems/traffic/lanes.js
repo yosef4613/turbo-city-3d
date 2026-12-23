@@ -4,6 +4,8 @@
 // נוסעים בימין. כיוון לפי 12.0 סעיף 6; "ימין" לכיוון (dx,dz) הוא (‎-dz, dx).
 // החיתוך בצמתים והחלוקה לנתיבים — באותן נוסחאות כמו הסימונים של city (קו העצירה נופל על הקו הלבן).
 
+import { drain } from '../../shared/slice.js';
+
 const LANE_GEO = { highway: [0.7, 0.55], avenue: [0.2, 0.3] }; // [מרווח פנימי מקו האמצע, שוליים חיצוניים]
 const SW = (cls, d) => {
   if (cls === 'avenue') return d === 'downtown' ? 4.6 : 3.6;
@@ -167,7 +169,9 @@ function computeCaps(lane, aLat) {
  * buildNet(world, {district(x,z)→id|null}) → net
  * net: { lanes, groups (edge*2+(dir<0)) → [laneId מהימני], nodes: [{sig, ring, arms}], signals: [...], rings: [...], slots (מקומות להופעה), grid }
  */
-export function buildNet(world, opts = {}) {
+export const buildNet = (world, opts) => drain(buildNetSteps(world, opts));
+// בחתיכות (shared/slice.js): אותה בנייה, עם yield בין יחידות עבודה — מסך הטעינה ממשיך לזוז
+export function* buildNetSteps(world, opts = {}) {
   const R = (world && world.roads) || { nodes: [], edges: [], classes: {} };
   const classes = R.classes || {};
   const nodes = R.nodes || [];
@@ -284,6 +288,7 @@ export function buildNet(world, opts = {}) {
     return Array.from({ length: n }, (_, k) => g[0] + lw * (n - 1 - k + 0.5)); // 0 = הימני (החיצוני)
   };
   for (const q of E) {
+    yield;
     q.lanes = { F: [], B: [] };
     if (q.skip) continue;
     const s0 = q.trimA, s1 = q.L - q.trimB;
@@ -351,6 +356,7 @@ export function buildNet(world, opts = {}) {
   // ---- מחברים בצמתים רגילים ----
   for (const j of J) {
     if (j.type === 'none' || j.type === 'round') continue;
+    yield;
     const arms = j.list.map((it) => Object.assign({ it }, armLanes(it))).filter((a) => a.inn.length || a.out.length);
     if (!arms.length) continue;
     const ni = j.ni;
@@ -485,8 +491,8 @@ export function buildNet(world, opts = {}) {
     net.nodes[ni].conns = conns.map((c) => c.id);
   }
 
-  computeAllConflicts(net);
-  computeRoadZones(net);
+  yield* computeAllConflicts(net);
+  yield* computeRoadZones(net);
   // ---- מהירויות בעקומות ----
   for (const ln of net.lanes) {
     computeCaps(ln, ln.kind === 'road' ? aLat : aLat * 0.95);
@@ -494,7 +500,9 @@ export function buildNet(world, opts = {}) {
   }
 
   // ---- רכיב הקשירות הגדול (Tarjan, בלי רקורסיה) — מופיעים ובוחרים פניות רק בתוכו ----
+  yield;
   markMain(net);
+  yield;
 
   // ---- מקומות להופעה (כל ~28 מ' בנתיבי כביש) + רשת מרחבית ----
   const C = net.cell;
@@ -562,7 +570,7 @@ function cellGrid(X, Z, n, CELL) {
   return { items, W, key, from, to };
 }
 
-function computeAllConflicts(net) {
+function* computeAllConflicts(net) {
   const R = 2.7, R2 = R * R, CELL = R;
   const conns = net.lanes.filter((l) => l.kind === 'conn');
   const N = conns.length;
@@ -589,6 +597,7 @@ function computeAllConflicts(net) {
   const slot = new Int32Array(N).fill(-1);
   const la = [], b0 = new Float64Array(N), b1 = new Float64Array(N), a0 = new Float64Array(N), a1 = new Float64Array(N);
   for (let b = 0; b < N; b++) {
+    if (b % 200 === 0) yield;
     la.length = 0;
     for (let p = off[b]; p < off[b + 1]; p++) {
       const x = sx[p], z = sz[p], s = ss[p], c0 = G.key(x, z);
@@ -633,6 +642,7 @@ function computeAllConflicts(net) {
   const hc = [], h0 = [], h1 = [], h2 = [], h3 = []; // הפגיעות של הנתיב הנוכחי: ci, [s0, s1 על הנתיב, cs0, cs1 על המחבר]
   for (const ln of net.lanes) {
     if (ln.kind === 'conn' || ln.bridge) continue;
+    if (ln.id % 100 === 0) yield;
     hc.length = 0;
     const n = ln.xs.length, X = ln.xs, Z = ln.zs, CS = ln.cs, lid = ln.id, isRing = ln.kind === 'ring';
     let nearA = nearConn(X[0], Z[0]);
@@ -677,7 +687,7 @@ function computeAllConflicts(net) {
 
 // נתיבי כביש שמתקרבים זה לזה מתחת ל-2.6 מ' (קשתות קצרות ומעוקלות, כבישים מקבילים צמודים):
 // "אזור הדדי" — מי שמגיע ראשון עובר, השני מחכה לפני האזור (drive.js).
-function computeRoadZones(net) {
+function* computeRoadZones(net) {
   const R = 2.6, R2 = R * R, CELL = 3;
   const roads = net.lanes.filter((l) => (l.kind === 'road' || l.kind === 'ring') && !l.bridge);
   let total = 0;
@@ -702,6 +712,7 @@ function computeRoadZones(net) {
   const slot = new Int32Array(lanes.length).fill(-1);
   let cnt = 0;
   for (let p = 0; p < n;) {
+    if (PL[p] % 100 === 0) yield;
     const li = PL[p], l = lanes[li], lRing = l.kind === 'ring';
     let list = null;
     for (; p < n && PL[p] === li; p++) {

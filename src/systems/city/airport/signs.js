@@ -37,6 +37,15 @@ const HQ = {
   'apt-hotel': () => import('../../../../quarry/brands/data/hq_apt-hotel.js'),
   'airport-taxi': () => import('../../../../quarry/brands/data/hq_airport-taxi.js'),
 };
+// לוגו אחד: קובץ הנתונים, הפענוח ב-Worker (trim, עד 640), ואל LOGO
+const fetchLogo = (id) => HQ[id]().then((m) => {
+  const d = m.default || {};
+  return d.logo ? decodeLogo(d.logo, 'trim', 640).then((r) => { LOGO.set(id, r.bmp); }) : null;
+});
+// (r4-load) משחק חדש מתחיל ליד הטרמינל (city/index.js, engine.fresh): כל הלוגואים יחד מתחילת בניית העיר — כשהשלטים מצוירים
+// הם כבר כאן (ציור אחד), ו-prewarm לא מחכה לשרשרת של 21 קבצים אחד־אחד
+const EARLY = new Map(); // id → Promise
+export function earlyAirportLogos() { for (const id of Object.keys(HQ)) if (!EARLY.has(id)) EARLY.set(id, fetchLogo(id).catch(() => null)); }
 const SHOPS = ['apt-dutyfree', 'apt-bakery', 'apt-books', 'apt-electronics', 'apt-gifts', 'apt-pharmacy', 'apt-toys'];
 const LOGO = new Map(); // id → canvas של הלוגו
 /** הטרמינל מבפנים (terminal/): הלוגו המפוענח של מותג (או null עד שנטען) */
@@ -61,9 +70,18 @@ const CELL = {
 function name(id) { const b = BRANDS[id]; return (b && b.name) || id; }
 function colors(id) { const b = BRANDS[id]; return (b && b.colors) || {}; }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function fit(g, text, maxW, size, weight = 700) {
-  let s = size;
-  do { g.font = `${weight} ${s}px ${FONT}`; if (g.measureText(text).width <= maxW) break; s -= 2; } while (s > 10);
+// הגודל הגדול ביותר בסדרה size, size-2, … שבו הטקסט נכנס ל-maxW (או תחתית הסדרה). (r4-load) רוחב טקסט כמעט ליניארי בגודל:
+// מדידה אחת נותנת ניחוש, ומשם בודקים כלפי מעלה/מטה — אותה תוצאה כמו לרדת צעד־צעד מ-size, ב-2–3 מדידות במקום עד 30
+function fit(g, str, maxW, size, weight = 700) {
+  const ok = (s) => { g.font = `${weight} ${s}px ${FONT}`; return g.measureText(str).width; };
+  const w0 = ok(size);
+  const n = Math.ceil((size - 10) / 2) - 1; // הצעד האחרון בסדרה (מעל 10) — נשאר גם אם הטקסט לא נכנס
+  if (w0 <= maxW || n < 1) return size;
+  let k = Math.max(1, Math.min(n, Math.ceil((size - (size * maxW) / w0) / 2))), good = k === n || ok(size - 2 * k) <= maxW;
+  if (good) while (k > 1 && ok(size - 2 * (k - 1)) <= maxW) k--;
+  else do { k++; } while (k < n && ok(size - 2 * k) > maxW);
+  const s = size - 2 * k;
+  g.font = `${weight} ${s}px ${FONT}`;
   return s;
 }
 function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
@@ -203,7 +221,7 @@ function paintTaxi(g) {
 /** buildSigns(L, env, ctx, world) → { object, frame(night, near), load(), preload(), count() }
  *  העדכונים לכרטיס: רק התאים שצוירו מחדש (texSubImage2D, tex_patch.js), והמיפמפים — פעם אחת בסוף טעינת הלוגואים
  *  (לא העלאה מלאה של 2048×2048 עם מיפמפים אחרי כל ציור). */
-export function buildSigns(L, env, ctx, world) {
+export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אחרי כל תא (shared/slice.js)
   const bb = (poly) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { x0, x1, z0, z1 }; };
   const tb = ((world && world.buildings) || []).find((b) => b.poi === 'airport_terminal');
   const hangars = ((world && world.buildings) || []).filter((b) => b.style === 'hangar').map((b) => { const q = bb(b.poly); return { x: (q.x0 + q.x1) / 2, w: q.x1 - q.x0, zS: q.z1 }; });
@@ -229,10 +247,12 @@ export function buildSigns(L, env, ctx, world) {
   cells.set('hotel', { rect: CELL.hotel, draw: () => paintHotel(g), ids: ['apt-hotel'] });
   cells.set('taxi', { rect: CELL.taxi, draw: () => paintTaxi(g), ids: ['airport-taxi'] });
   const dirty = new Set();
-  const dirtyFor = (id) => { for (const [k, c] of cells) if (c.ids.includes(id)) dirty.add(k); };
-  function paintAll() {
+  // miss — הלוגואים שחסרו בציור האחרון של התא: לוגו שהגיע — רק התאים שצוירו בלעדיו
+  const drawCell = (c) => { c.miss = c.ids.filter((id) => !LOGO.has(id)); c.draw(); };
+  const dirtyFor = (id) => { for (const [k, c] of cells) if (c.miss && c.miss.includes(id)) dirty.add(k); };
+  function* paintAll() {
     g.fillStyle = '#26292c'; g.fillRect(0, 0, W, H);
-    for (const c of cells.values()) c.draw();
+    for (const c of cells.values()) { drawCell(c); yield; }
     g.fillStyle = '#121416'; g.fillRect(...CELL.dark);
     g.fillStyle = '#8c949b'; g.fillRect(...CELL.metal);
     dirty.clear();
@@ -243,7 +263,7 @@ export function buildSigns(L, env, ctx, world) {
   function paintDirty(budgetMs = Infinity) {
     const t0 = performance.now();
     for (const k of dirty) {
-      const c = cells.get(k); c.draw(); dirty.delete(k);
+      const c = cells.get(k); drawCell(c); dirty.delete(k);
       // r4-stall-drive: במשחק — התא עולה ברצועות, רצועה לפריים (flush); בבדיקה / לפני הפריים הראשון — מיד
       if (Number.isFinite(budgetMs)) { patcher.queue(...c.rect); break; }
       patcher.patch(...c.rect);
@@ -251,7 +271,7 @@ export function buildSigns(L, env, ctx, world) {
     }
     return dirty.size > 0;
   }
-  paintAll();
+  yield* paintAll();
 
   // ---------- הגאומטריה: מלבנים עם UV לתא, ומסגרות/עמודים בצבע כהה ----------
   const P = [], N = [], UV = [];
@@ -331,11 +351,7 @@ export function buildSigns(L, env, ctx, world) {
     // אחד בכל פעם (תור), הפענוח ב-Worker — החוט הראשי לא נתקע; ציור מחדש של התאים שלהם כל 4 לוגואים ובסוף
     let n = 0;
     const ids = Object.keys(HQ);
-    loadP = Promise.all(ids.map((id) => queue(() => HQ[id]().then((m) => {
-      const d = m.default || {};
-      if (!d.logo) return;
-      return decodeLogo(d.logo, 'trim', 640).then((r) => { LOGO.set(id, r.bmp); fresh.push(id); });
-    })).then(() => { n++; if (n % 4 === 0 || n === ids.length) pending = true; }))).then(() => { loaded = true; pending = true; });
+    loadP = Promise.all(ids.map((id) => (EARLY.get(id) || queue(() => fetchLogo(id))).then(() => { if (LOGO.has(id)) fresh.push(id); n++; if (n % 4 === 0 || n === ids.length) pending = true; }))).then(() => { loaded = true; pending = true; });
     return loadP;
   }
   const MK = ctx && ctx.engine ? ctx.engine.marks : null; // ?test&budget — מקטעי זמן

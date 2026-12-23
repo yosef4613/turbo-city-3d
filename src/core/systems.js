@@ -243,6 +243,9 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     };
     const all = list.filter((e) => e.impl && typeof e.impl.prewarm === 'function');
     const early = all.filter((e) => !e.impl.late), late = all.filter((e) => e.impl.late);
+    // (r4-load) העיר עוד ממתינה ל-Worker (אריחים, לוגואים) והחוט הראשי פנוי: המאוחרות מתחילות כבר עכשיו את מה שאפשר
+    // (render — הגשת השיידרים לקומפילציה ברקע), וב-prewarm שלהן נשאר רק מה שהתווסף מאז
+    for (const e of late) if (typeof e.impl.prewarmEarly === 'function') Promise.resolve().then(() => e.impl.prewarmEarly()).catch(() => {});
     let n = 0;
     const tick = () => { n++; if (onProgress) onProgress(n / Math.max(1, all.length)); };
     await Promise.all(early.map((e) => run(e).then(tick)));

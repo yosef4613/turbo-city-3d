@@ -11,7 +11,7 @@
 //     שימו לב: מעבר הצל מצויר עם מצב האורות של ה-setupLights הקודם — לכן העומק אחרון (מצב האורות האמיתי של הסצנה).
 // KHR_parallel_shader_compile (אם יש) — compileAsync: הקומפילציה ברקע, מוגבלת בזמן.
 import * as THREE from 'three';
-import { breathe } from '../../core/prebuild.js';
+import { breathe } from '../../shared/slice.js';
 
 const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 
@@ -114,7 +114,8 @@ export function warmDraw({ renderer, scene, camera, post }) {
     p.material = m; p.children = []; p.parent = root; p.visible = true; p.frustumCulled = false; p.castShadow = false;
     p.layers = new THREE.Layers(); p.layers.mask = camera.layers.mask;
     p.updateMatrixWorld = noop; p.onBeforeRender = noop; p.onAfterRender = noop;
-    p.modelViewMatrix = new THREE.Matrix4(); p.normalMatrix = new THREE.Matrix3();
+    // (three מגדיר אותן בלי writable — השמה רגילה על הבובה זורקת, והציור כולו נכשל)
+    Object.defineProperties(p, { modelViewMatrix: { value: new THREE.Matrix4() }, normalMatrix: { value: new THREE.Matrix3() } });
     if (o.isInstancedMesh && !o.count && o.instanceMatrix && o.instanceMatrix.count) p.count = 1;
     root.children.push(p);
   }
@@ -153,7 +154,7 @@ export function drawables(obj) {
 }
 
 // משלב אחד לשני: כמה תוכניות נוספו
-export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false }) {
+export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false }) {
   const t0 = performance.now();
   const progs = () => (renderer.info.programs ? renderer.info.programs.length : 0);
   const n0 = progs();
@@ -176,13 +177,24 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   // למאגר — מפת הצל — ליניארי, בלי טון). המאגר מוחזר מיד אחרי ההגשה (compile סינכרוני, ורק ההמתנה ארוכה): קודם הוא נשאר
   // מחובר לכל זמן ההמתנה, וכשהזמן נגמר ("prewarm — עבר הזמן", ‏pc2) המשחק התחיל לצייר לתוכו — ב-low זה מאגר של 1×1.
   const buf = post && post.composer && post.composer.inputBuffer;
-  const submit = (root, target, rt) => {
-    const prev = renderer.getRenderTarget();
-    if (rt) renderer.setRenderTarget(rt);
-    try { renderer.compile(root, camera, target); } finally { renderer.setRenderTarget(prev); }
+  // (r4-load) בחתיכות: יצירת תוכנית (המקור, הפרמטרים) היא ~10 מ"ש, וכולן ברצף — שנייה בלי תנועה במסך הטעינה. כל חתיכה מוגשת
+  // מול הסצנה כיעד (אותם אורות), באותו סדר; המאגר והערפל מוחלפים רק בתוך ההגשה. ‏root.children — בובות (tcProxy)
+  const submit = async (root, rt, fogOff = false) => {
+    const all = root.children, fog = scene.fog;
+    for (let i = 0, n = 24; i < all.length;) {
+      const t = performance.now(), prev = renderer.getRenderTarget();
+      root.children = all.slice(i, i + n);
+      if (rt) renderer.setRenderTarget(rt);
+      if (fogOff) scene.fog = null;
+      try { renderer.compile(root, camera, scene); } finally { renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
+      i += n;
+      const ms = performance.now() - t;
+      n = Math.max(4, Math.min(400, Math.round(n * Math.min(4, 30 / Math.max(1, ms))))); // ~30 מ"ש לחתיכה
+      await breathe(30);
+    }
   };
   // 2) הסצנה, ו-3) העומק (מעבר הצל: בלי ערפל, אותם אורות) — מוגשים יחד, וההמתנה אחת: הדרייבר מקמפל הכול במקביל
-  try { submit(scene, null, buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
+  try { await submit(drawables(scene), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
   const n1 = progs();
   res.scene = n1 - n0 - res.post;
   try {
@@ -193,25 +205,17 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
       // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר
       // (low, בלי postfx) הבובות קומפלו מול הקנבס (עם ACES) — 9 תוכניות שהצל האמיתי אף פעם לא השתמש בהן, והצל
       // קימפל את שלו בפריים הראשון. מאגר זמני קטן — אותו מפתח תוכנית כמו בציור הצל.
-      const fog = scene.fog;
       const tmpRT = buf ? null : new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
-      scene.fog = null;
-      try { submit(root, scene, buf || tmpRT); } finally { scene.fog = fog; if (tmpRT) tmpRT.dispose(); }
+      try { await submit(root, buf || tmpRT, true); } finally { if (tmpRT) tmpRT.dispose(); }
     }
   } catch (err) { warn('קומפילציה מראש (צל) נכשלה', err && err.message); }
   res.depth = progs() - n1;
+  if (submitOnly) { res.programs = progs(); return res; }
   res.notReady = await waitPrograms(renderer, timeoutMs, onProgress);
   if (warm && !res.notReady) {
     const tw = performance.now();
     try { res.warmed = warmDraw({ renderer, scene, camera, post }); } catch (err) { warn('ציור ראשון מראש נכשל', err && err.message); }
     res.warmMs = Math.round(performance.now() - tw);
-  }
-  // three קורא את רשימת ה-uniforms וה-attributes של כל תוכנית בציור הראשון שלה (שאילתות סינכרוניות לכרטיס) — בפריים הראשון
-  // זה הצטבר לחסימה אחת ארוכה. כאן — מראש, עם נשימה בין תוכנית לתוכנית (מסך הטעינה ממשיך לזוז)
-  let tb = performance.now();
-  for (const p of (renderer.info.programs || []).slice()) {
-    try { if (p.program && p.getUniforms) { p.getUniforms(); p.getAttributes(); } } catch { /* הציור הראשון ידווח */ }
-    if (performance.now() - tb > 25) { await breathe(); tb = performance.now(); }
   }
   res.programs = progs();
   res.ms = Math.round(performance.now() - t0);

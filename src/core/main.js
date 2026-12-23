@@ -40,7 +40,7 @@ if (diagMod) diagMod.then((m) => { diagEarly = m.earlyDiag(); }).catch(() => {})
 
 // פריימים מאחורי מסך הטעינה עד שהציור "מתייצב": אין תוכניות שיידר, גאומטריות וטקסטורות חדשות stable פריימים ברצף,
 // והתור של העבודה הדחויה ריק (loop.step(0) — ריקון התור ופריים ציור, בלי סימולציה). לכל היותר maxMs.
-async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, stable = 3, minFrames = 3 } = {}) {
+async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, stable = 2, minFrames = 3 } = {}) {
   let ren = null;
   try { const R = systems.api('render'); ren = R && R.renderer ? R.renderer() : null; } catch { ren = null; }
   const sig = () => {
@@ -175,7 +175,8 @@ async function boot() {
   await data.ready();
   // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
   data.prefetch(prof.files || BOOT_FILES);
-  const fresh = !SYNC && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
+  const fresh = !(SYNC && !REALIDLE) && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
+  engine.fresh = fresh;
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
