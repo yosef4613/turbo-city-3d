@@ -138,6 +138,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const hM = hh || r / 1.7;
     lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6 });
   }
+  if (Array.isArray(env.lampLights)) for (const l of env.lampLights) lampEntries.push(l); // פנסים שנבנו כחלק ממבנה (הגשר האדום, r4-island): {x, z, y, h, sel, r}
   const lampField = buildLampField(lampEntries, U);
   setLampTint(U);
   U.uLampSlots.value = LAMP_SLOTS;

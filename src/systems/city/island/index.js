@@ -4,7 +4,7 @@
 // הכבישים, הפנסים, הדקלים והרכבים החונים הם חלק מהעולם (shared/palm.js → addPalm) והמערכות הרגילות מטפלות בהם.
 import * as THREE from 'three';
 import { PALM, PALM_R, palmPlan, palmXZ, palmDist } from '../../../shared/palm.js';
-import { deckLine, bridgeColliders } from './bridge.js';
+import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
 
 // מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
@@ -18,6 +18,7 @@ export function withIsland(lm, { world, env, ctx }) {
   const pl = palmPlan();
   try {
     bridgeColliders(D, env.addCollider);
+    env.lampLights = (env.lampLights || []).concat(bridgeLights(D));
     for (const v of pl.lots) {
       const m = [-v.dir[1], v.dir[0]];
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));

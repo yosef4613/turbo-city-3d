@@ -382,7 +382,7 @@ function deckStructure(q, g, env, type) {
   const T = TYPE[type] || TYPE.beam;
   const walk = q.sw > 0 ? CURB_H : 0;
   const edge = q.hw + sideW(q) + 0.3;
-  const concrete = col(type === 'suspension' ? '#E4DED2' : type === 'golden' ? '#B23A26' : '#CFCBC4');
+  const concrete = col(type === 'suspension' ? '#E4DED2' : type === 'golden' ? '#C8432A' : '#CFCBC4');
   const under = mixCol(concrete, [0.2, 0.2, 0.2], 0.35);
   const wallC = mixCol(concrete, [0.62, 0.58, 0.52], 0.35);
   for (let i = 0; i + 1 < S.length; i++) {
@@ -445,7 +445,7 @@ function railing(q, g, env, type) {
   const S = q.draw || q.samples;
   const hwy = q.e.cls === 'highway';
   const o = hwy ? q.hw + 0.55 : q.hw + q.sw + 0.12;
-  const steel = col(type === 'beam' ? '#B4B8BB' : type === 'golden' ? '#C2452F' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
+  const steel = col(type === 'beam' ? '#B4B8BB' : type === 'golden' ? '#D24A2E' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
   // מוגבה = הסיפון מעל הקרקע או מעל מים; ברציף — נבדק בנקודת המעקה עצמה (רק בצד המים)
   const up = (p, sd) => {
     if (p.deck == null) return false;

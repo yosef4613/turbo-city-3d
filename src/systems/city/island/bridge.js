@@ -5,7 +5,7 @@
 import { col, mixCol } from '../geo.js';
 import { K } from '../materials.js';
 
-const RED = col('#C23B24'), RED_D = col('#8E2A1B'), CONC = col('#C9C2B4'), AMB = col('#FFC36B'), STEEL = col('#B4351F');
+const RED = col('#DA4B2C'), RED_D = col('#A83521'), CONC = col('#C9C2B4'), AMB = col('#FFC36B'), STEEL = col('#CC4428');
 export const BRIDGE = { t0: 0.225, t1: 0.775, H: 84, off: 14.6 };
 
 /** הקו של הסיפון מהדגימות של הרשת: at(u) → { x, y, z, tx, tz } (u — מ' מהחוף הצפוני), L */
@@ -145,4 +145,16 @@ export function bridgeColliders(D, add) {
     for (const sd of [-1, 1]) box(R(sd > 0 ? BRIDGE.off - 1.6 : -BRIDGE.off - 2.3, sd > 0 ? BRIDGE.off + 2.3 : -BRIDGE.off + 1.6, 3), 0, c.y + BRIDGE.H, 'redbridge:t' + (f < 0.5 ? 0 : 1) + sd);
     box(R(-BRIDGE.off - 6.5, BRIDGE.off + 6.5, 8.5), -5, 5.6, 'redbridge:p' + (f < 0.5 ? 0 : 1));
   }
+}
+
+/** שלוליות האור של פנסי הגשר (city/lamps.js) — אותם מקומות כמו הפנסים שב-buildBridge */
+export function bridgeLights(D) {
+  const out = [];
+  if (!D) return out;
+  for (let u = 24; u < D.L - 20; u += 30) {
+    if (Math.min(Math.abs(u - D.L * BRIDGE.t0), Math.abs(u - D.L * BRIDGE.t1)) < 6) continue;
+    const c = D.at(u);
+    for (const sd of [-1, 1]) out.push({ x: c.x - c.tz * 9.3 * sd, z: c.z + c.tx * 9.3 * sd, y: c.y + 8.25, h: 8, sel: 1, r: 19 });
+  }
+  return out;
 }
