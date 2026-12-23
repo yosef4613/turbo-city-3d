@@ -20,6 +20,7 @@ ok('הנחיה: לחרוש', /לחרוש/.test(await prompt()), await prompt());
 await key(page, 'KeyF'); await step(page, 120);
 const mid = await E(() => __F.pl('D1-F4').op);
 ok('החרישה מתקדמת ורואים כמה', mid && mid.kind === 'plow' && mid.done > 0.1 && mid.done < 0.9 && /%/.test(await prompt()), JSON.stringify(mid) + ' ' + await prompt());
+ok('רואים את העבודה: אבק חרישה', await E(() => { __TC3D.step(2); const m = __F.A('render').scene().getObjectByName('farm-fx'); let n = 0; for (let i = 0; i < m.count; i++) if (m.instanceMatrix.array[i * 16 + 5] > 0.01) n++; return m.visible && n > 3 && Number.isFinite(m.instanceMatrix.array[12]); }));
 await page.keyboard.down('KeyW'); await step(page, 12); await page.keyboard.up('KeyW'); await step(page, 10);
 const paused = await E(() => __F.pl('D1-F4').op);
 ok('זזים — נעצר, ולא נמחק', paused && paused.done >= mid.done && await E(() => !__TC3D.state().farm.working));

@@ -8,6 +8,7 @@ import { createVolume, addVolume, removeVolume } from '../../shared/volumes.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat } from './site.js';
+import { createFx } from './fx.js';
 import { createImplement, IMPL } from './implements.js';
 import * as THREE from 'three';
 
@@ -20,6 +21,7 @@ const POSE = { plow: 'work', sow: 'give', water: 'fuel', harvest: 'rummage', app
 
 export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, vol = false, statics = [];
+  let fx = null, fxT = 0, fxHold = 0;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
   let tick = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -90,6 +92,11 @@ export default function create() {
     }
     const s = R.get(w.id);
     R.coverTo(s, w.k0 + (1 - w.k0) * k);
+    if ((fxT += dt) > 0.05) { // ליד הידיים של יוסף, ובחזית העבודה — השורה שמתקדמת על פני החלקה
+      fxT = 0; const y = P.y, X = P.x + Math.sin(P.heading) * 0.7, Z = P.z - Math.cos(P.heading) * 0.7, n = Math.min(R.total(s) - 1, s.op ? s.op.n : 0), j = Math.floor(n / s.nu), i = j & 1 ? s.nu - 1 - (n % s.nu) : n % s.nu;
+      const [fxX, fxZ] = farmW(s.p.u0 + ((i + 0.5) * s.p.w) / s.nu, s.p.v0 + ((j + 0.5) * s.p.d) / s.nv);
+      fx.emit(w.kind, X, y + (w.kind === 'plow' ? 0.1 : 0.8), Z, 0.25, 0.25, 2, y); fx.emit(w.kind, fxX, y + 0.15, fxZ, 1, 0.8, 5, y);
+    }
     prompt({ keys: [], text: `${w.kind === 'harvest' && !R.byId[s.crop].machine ? 'קוטפים' : DOING[w.kind]}: ${s.p.name}`, sub: Math.round(R.done01(s) * 100) + '%', small: true });
     if (k >= 1) { stopHand(); finish(s); }
   }
@@ -163,13 +170,13 @@ export default function create() {
     return (R.cropsFor(s).find((c) => ok(c.id)) || {}).id || null;
   }
   function stepTractor(dt) {
-    const v = P, back = (IMPL[TOOL[tool.kind]] || { back: 2.6 }).back, fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
-    const [iu, iv] = farmL(v.x - fx * back, v.z - fz * back), [au, av0] = farmL(v.x, v.z), du = au - iu, dv = av0 - iv, L = Math.hypot(du, dv) || 1, hu = du / L, hv = dv / L;
+    const v = P, back = (IMPL[TOOL[tool.kind]] || { back: 2.6 }).back, fx0 = Math.sin(v.heading), fz = -Math.cos(v.heading);
+    const [iu, iv] = farmL(v.x - fx0 * back, v.z - fz * back), [au, av0] = farmL(v.x, v.z), du = au - iu, dv = av0 - iv, L = Math.hypot(du, dv) || 1, hu = du / L, hv = dv / L;
     // החלקה שמתחת לכלי (או הקרובה לפניו)
     const p = plotAt(iu, iv, 0.5) || plotAt(au + hu * 3, av0 + hv * 3, 1.5), s = p && R.get(p.id), need = s && R.need(s);
     if (need && need !== tool.kind && (!tool.down || plotAt(iu, iv, 0.5) === p)) { tool.kind = need; }
     setTool(P.vid, tool.kind);
-    const reach = cfg.work.reach; let msg = '', sub = '';
+    const reach = cfg.work.reach; let msg = '', sub = '', worked = null;
     if (tool.down && v.speed > 0.4) {
       for (const q of PLOTS) {
         if (iu < q.u0 - reach || iu > q.u1 + reach || iv < q.v0 - reach || iv > q.v1 + reach) continue;
@@ -185,11 +192,13 @@ export default function create() {
             if (kind === 'harvest') { if (call('economy', 'spend', cfg.machine.fee, 'farm:machine') === false) { msg = 'אין מספיק כסף לקציר בטרקטור'; break; } toast(`קציר בטרקטור · ${cfg.machine.fee} ₪ דלק`, 'info'); }
             R.begin(e, kind, 'tractor', crop); ctx.emit('farm:work', { plot: q.id, kind, by: 'tractor' });
           }
-          R.cover(e, j * e.nu + i);
+          if (R.cover(e, j * e.nu + i)) worked = kind;
         }
         if (e.op && R.done01(e) >= cfg.work.cover) finish(e);
       }
     }
+    if (worked) fxHold = 0.35; else fxHold -= dt;
+    if (fxHold > 0 && (fxT += dt) > 0.04) { fxT = 0; const y = P.y, bx = v.x - fx0 * (back + 0.4), bz = v.z - fz * (back + 0.4); fx.emit(worked || tool.kind, bx, y + (tool.kind === 'plow' ? 0.15 : 0.5), bz, 0.5 + Math.abs(fz) * 1.8, 0.5 + Math.abs(fx0) * 1.8, 8, y); }
     if (s) {
       const k = R.need(s), c = s.crop && R.byId[s.crop];
       sub = !k ? `${s.p.name} · ${c.name} · מוכן בעוד ${R.left(s)} שנ׳` : `${s.p.name} · ${OP_NAME[k]} ${Math.round(R.done01(s) * 100)}%`;
@@ -299,6 +308,7 @@ export default function create() {
       if (!cfg || !Array.isArray(cfg.crops)) throw new Error('farm.json חסר');
       R = createRules(cfg);
       draw = createCropsDraw(R);
+      fx = createFx(); draw.group.add(fx.mesh);
       // הרענון — מתוך renderer.render (כמו world): לפי המצלמה שמצוירת באמת, גם כשסצנה מזיזה אותה אחרי השחקן
       const base = draw.group.updateMatrixWorld.bind(draw.group);
       draw.group.updateMatrixWorld = (force) => {
@@ -352,6 +362,7 @@ export default function create() {
       pend += dt;
       if (dist < 700) draw.warm();
       frameTool(dt);
+      fx.frame(dt);
       if (site && site.frame) site.frame(dt, cam);
     },
     save: () => (R ? R.save() : {}),
