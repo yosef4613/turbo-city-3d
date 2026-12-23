@@ -87,6 +87,7 @@ window.__solveMission = function solveMission(id, opts) {
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
+        if (a.phase === 'walk' && tg) { P.teleport(tg.x + 1.6, tg.z, 0); T.step(3); break; } // ניגשים אל הדמות
         T.step(15);
         break;
       case 'wait_time':
@@ -102,6 +103,9 @@ window.__solveMission = function solveMission(id, opts) {
           const h = v ? v.heading : 0;
           P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
           T.step(10);
+          // המטרה מתקדמת (m24: היא נעצרת רק במחסום) — זו לא "תקיעה"
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1) same = 0;
+          lastTg = { x: tg.x, z: tg.z };
         } else { tp(tg); T.step(4); }
         break;
       }
@@ -177,6 +181,10 @@ window.__solveMission = function solveMission(id, opts) {
       case 'collect':
         if (/^[EF] — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
+        break;
+      case 'scene':
+        // במה: הולכים/נוסעים למטרה; "F — החזק" — בלי מקש פיזי ההחזקה מתקדמת לבד; צילומים ושיחות — רק ממתינים (לא "תקיעה")
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(20); } else if (tg) { tp(tg); T.step(8); } else { M.trigger('interact'); T.step(20); same = Math.max(0, same - 0.6); }
         break;
       default:
         if (tg) {

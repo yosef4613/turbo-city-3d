@@ -111,18 +111,24 @@ const CASES = [
   { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
   { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
   // ---------- פרק 6 ----------
-  { id: 'm26', title: 'השטר לידיים של ראש העיר', actions: [['pick', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']], stops: [] },
   {
-    id: 'm27', title: 'ארבעה חלקים בעיר, והמכונית נבנית במוסך',
-    actions: [['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['install', 'race_build']],
-    stops: [{ step: 'm27.s2', phase: 'work', hold: 300, shot: 'm27_building_race_car', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) }],
+    id: 'm26', title: 'השטר מהארכיון, תיק המכולה מאלון, ושניהם ברחבת העירייה',
+    actions: [['receive', 'briefcase'], ['receive', 'folder'], ['give', 'briefcase'], ['give', 'folder']],
+    stops: [{ step: 'm26.s3', phase: 'talk', wait: 90, shot: 'm26_case_on_table', check: () => '' }],
   },
   {
-    id: 'm28', title: 'גלגל השיניים לדלת המגדלור, ומתקינים אותו עם שבתאי',
-    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear'], ['install', 'lighthouse_mech']],
+    id: 'm27', title: 'ארבעה חלקים בארבעה מקומות, והמכונית נבנית בחצר המוסך',
+    actions: [['pick', 'jerrycan'], ['load', 'jerrycan'], ['pick', 'turbo'], ['load', 'turbo'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['load', 'wheels'], ['load', 'chassis'], ['install', 'race_build']],
+    stops: [
+      { step: 'm27.s4', phase: 'down', wait: 40, shot: 'm27_chassis_on_roof', check: () => '' },
+      { step: 'm27.s6', phase: 'turbo', wait: 30, shot: 'm27_building_race_car', check: () => '' },
+    ],
+  },
+  {
+    id: 'm28', title: 'גלגל השיניים מהסדנה אל המנגנון שבתוך המגדלור (ההתקנה — במה: m28_fit)',
+    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear']],
     stops: [
       { step: 'm28.s1', phase: 'load', wait: 90, shot: 'm28_carry_gear', check: (r) => (r.pose === 'carryHeavy' ? '' : 'לא סחיבה כבדה: ' + r.pose) },
-      { step: 'm28.s2', phase: 'work', hold: 220, shot: 'm28_install_gear', check: () => '' },
     ],
   },
   { id: 'm29', title: 'שני רמקולים לכיכר, ומחברים אותם', actions: [['pick', 'speaker'], ['load', 'speaker'], ['pick', 'speaker'], ['load', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['install', 'speaker']], stops: [] },
@@ -150,7 +156,8 @@ const ok = (name, cond, info = '') => { if (cond) pass++; else fail++; console.l
   const qk = new Map(Q.map((x) => [x.key, x]));
   const miss = [];
   for (const f of ['missions_ch1', 'missions_ch2', 'missions_ch3', 'missions_ch4', 'missions_ch5', 'missions_ch6', 'missions_growth']) {
-    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
+    // הודעת טקסט (kind: 'msg') לא חייבת הקלטה
+    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) l.sms = true; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q && o.sms) return; if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
     walk(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', f + '.json'), 'utf8')));
   }
   ok('כל שורה (גם גרסאות השלבים ומשימות הצמיחה) — בתור ההקלטות, עם אותו טקסט', !miss.length, miss.slice(0, 8).join(', '));
@@ -163,7 +170,7 @@ if (!argv.includes('--no-build')) {
 }
 fs.mkdirSync(SHOTS, { recursive: true });
 const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 try {

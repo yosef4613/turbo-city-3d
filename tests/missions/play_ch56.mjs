@@ -161,9 +161,13 @@ async function enterCar(vid) {
   return true;
 }
 
+// משימות שביניהן ברצף (צמיחת המוסך, הבית) — לא שלנו: מסמנים שהושלמו, כדי להגיע למשימת הסיפור
+async function between() {
+  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
+}
 async function play(id) {
   let s = await st(), w = 0;
-  while (!s.avail.some((a) => a.id === id) && w < 9000) { await run(60); w += 60; s = await st(); }
+  while (!s.avail.some((a) => a.id === id) && w < 9000) { await run(60); w += 60; s = await st(); if (!s.avail.some((a) => a.id === id) && w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); } }
   const av = s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false); return false; }
   if (av.x != null && Math.hypot(av.x - s.p.x, av.z - s.p.z) > 24) {
@@ -212,6 +216,8 @@ async function play(id) {
     }
     if (a.need === 'foot') { await tap('use'); await run(100); continue; }
     if (a.needVid || (a.need && a.target)) { const vid = a.needVid || (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)); if (vid) { await enterCar(vid); continue; } }
+    // שלב enterVehicle: המטרה היא הרכב עצמו (רדיוס 4)
+    if (a.type === 'drive_to' && a.target && a.target.radius === 4) { const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), a.target); if (vid && vid !== s.vid) { await enterCar(vid); continue; } }
     if (/G — /.test(a.objective || '')) { await tap('mission'); await run(60); continue; }
     if (!a.target) { await run(30); continue; }
     const tg = a.target, d = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);
@@ -222,7 +228,7 @@ async function play(id) {
       if (r.why === 'end') await run(20);
       continue;
     }
-    const race = a.type === 'race' && a.phase === 'run', chase = a.type === 'chase' || a.type === 'follow';
+    const race = (a.type === 'race' && a.phase === 'run') || (a.type === 'scene' && a.phase === 'gates'), chase = a.type === 'chase' || a.type === 'follow';
     const pts = s.boat || (chase && d < 45) || (d < 25) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     tele += r.unstuck || 0;
