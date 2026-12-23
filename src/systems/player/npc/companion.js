@@ -234,7 +234,7 @@ export function createCompanion(sys) {
     if (kmh > 115 && lastKmh <= 115) say('fast');
     if (fresh) { if (tel && tel.airborne) airT += dt * 6; else { if (airT > 0.6) say('air'); airT = 0; } }
     lastKmh = kmh;
-    if (rideT > 40 && kmh > 25 && simT - lastLineT > 150) say('idle');
+    if (rideT > 40 && kmh > 25 && simT - lastLineT > 150 && !/^[mgh]\d/.test(missionId || '')) say('idle'); // במשימת סיפור — השיחות של הדרך (missions/actions/ch1_road.js), לא שורות כלליות
     // מבט: הדרך קדימה (רוב הזמן), מבט ביוסף, החלון בצד; כשמדבר — ליוסף
     lookT -= dt;
     if (lookT <= 0) {

@@ -17,7 +17,7 @@ const mmss = (t) => { t = Math.round(t / 60); return Math.floor(t / 60) + ':' + 
 
 // מנעול: לכל היותר 2 דפדפנים בבת אחת במחשב הזה (סוכנים במקביל)
 const LOCKS = path.join('/tmp', 'tc3d_browser_slots');
-export async function slot(max = 2) {
+export async function slot(max = +(process.env.TC3D_SLOTS || 2)) {
   fs.mkdirSync(LOCKS, { recursive: true });
   for (;;) {
     for (let i = 0; i < max; i++) {

@@ -1,0 +1,163 @@
+// הדרך (r5-story-drives) — בכל נסיעה של משימה קורה משהו: שיחה בין אנשי הצוות, אירוע שרואים בכביש, או קיצור שבוחרים.
+// הנתונים: data/story/road.json → steps["m07.s1"] = { gap, beats: [...] }. מה כל שדה עושה: docs/v2/r5-story-drives.md.
+//   { at: 0.3, kind: 'call'|'scene'|'radio'|'msg', lines: [...] }            — שיחה, מהרגע שעברו 30% מהדרך
+//   { at: 0.4, show: 'ducks', ahead: 150, lines: [...], after: [...] }        — אירוע בכביש (ch1_road_shows.js): lines כשרואים, after אחרי שעברו
+//   { on: 'hit'|'fast'|'jump', lines: [...] }                                 — תגובה למה שהשחקן עשה, פעם אחת
+//   { sec: 24, phase: 'run', lines: [...] }                                   — לפי זמן ולא לפי דרך (הקפה במסלול, המתנה)
+//   { fork: { a: מקום, b: מקום, … } }                                        — שתי דרכים: השחקן בוחר בהגה, והצוות מגיב
+// אותו קטע בסדר הרשימה. אין דיבור 26 שנ' (gap) — הקטע הבא נאמר גם אם עוד לא הגיעו ל-at. שורות שלא נכנסות בזמן שנשאר — מוותרים.
+import { SHOWS } from './ch1_road_shows.js';
+import { runLengths, pointAlong, progressOn } from '../roadnet.js';
+import { lineSec, isHardHit } from '../travel.js';
+
+const DATA = { steps: {} };
+export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; }
+
+const LULL = 26, CALM = 7, EARLY = 0.12; // שניות שקט עד שמקדימים · רווח לפני קטע שהגיע זמנו · התחלת נסיעה
+const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const clock = (E) => E.tod();
+
+// תנאי של קטע מול העולם
+function fits(b, E, M) {
+  const c = b.if;
+  if (!c) return true;
+  if (c.hour) { const t = clock(E), [a, z] = c.hour; if (!(a <= z ? t >= a && t < z : t >= a || t < z)) return false; }
+  if (c.retry != null && !!M.retry !== c.retry) return false;
+  if (c.vtype) { const v = E.vehicle(E.pos().vid); if (!v || ![].concat(c.vtype).includes(v.type)) return false; }
+  if (c.not) { const v = E.vehicle(E.pos().vid); if (v && [].concat(c.not).includes(v.type)) return false; }
+  if (c.dist && !(M.st.road.d0 >= c.dist)) return false; // רק בדרך ארוכה
+  if (c.flag && !E.flag(c.flag)) return false;
+  if (c.yoni != null && yoniHere(E) !== c.yoni) return false;
+  return true;
+}
+const yoniHere = (E) => { try { const k = E.api('npc').companion(); return !!(k && k.mode === 'with' && k.state === 'ride') || !!(E.api('npc').riding('yoni') || {}).phase; } catch { return false; } };
+const secOf = (lines, E) => lines.reduce((s, l) => s + lineSec(l, (id) => E.voiceDur && E.voiceDur(id)) + 0.7, 0);
+const legKey = (a) => (a && a.target ? `${a.stepId}|${a.phase || ''}|${Math.round(a.target.x / 30)},${Math.round(a.target.z / 30)}` : '');
+
+function newLeg(R, M, E, a, p) {
+  R.leg = legKey(a); R.to = { x: a.target.x, z: a.target.z, r: a.target.radius || 0 }; R.pathT = 0; R.path = null;
+  route(R, E, p);
+  R.d0 = R.left;
+}
+function route(R, E, p) {
+  const n = E.env().net, r = n.count ? n.route({ x: p.x, z: p.z }, R.to) : null;
+  if (r && r.length > 1) { R.path = r.map((q) => (Array.isArray(q) ? [q[0], q[1]] : [q.x, q.z])); R.lens = runLengths(R.path); R.i = 1; R.left = R.lens[R.lens.length - 1]; } else { R.path = null; R.left = D(p, R.to) * 1.3; }
+}
+// כמה נשאר, לאורך הכביש. סטו מהמסלול — מחשבים אותו שוב (לכל היותר פעם ב-4 שנ')
+function follow(R, E, p, dt) {
+  R.pathT += dt;
+  if (!R.path) { R.left = D(p, R.to) * 1.3; return; }
+  const q = progressOn(R.path, R.lens, p.x, p.z, R.i, 24), at = pointAlong(R.path, q.s);
+  R.i = q.i; R.s = q.s; R.left = R.lens[R.lens.length - 1] - q.s;
+  if (Math.hypot(at.x - p.x, at.z - p.z) > 45 && R.pathT > 4) { R.pathT = 0; route(R, E, p); }
+}
+/** נקודה על המסלול m מטרים לפני השחקן; off — מטרים ימינה מאמצע הכביש */
+export function aheadOf(R, m, off = 0) {
+  if (!R.path) return null;
+  const s = (R.s || 0) + m; if (s > R.lens[R.lens.length - 1] - 12) return null;
+  const q = pointAlong(R.path, s), h = q.heading;
+  return { x: q.x + Math.cos(h) * off, z: q.z + Math.sin(h) * off, h, s };
+}
+
+const say = (M, E, b, lines) => E.roadSay(M, { kind: b.kind || 'call', lines, noRing: b.noRing });
+
+// ---------- קיצור שבוחרים ----------
+// fork: { a: {near|x,z, r}, b: {…}, ask: [...], onA: [...], onB: [...], bonus: שניות למשלוח, sign: {a: 'טקסט', b: 'טקסט'} } — מי שעובר ליד a או b בחר בו
+function forkTick(R, M, E, p) {
+  const f = R.fork; if (!f || f.done) return;
+  for (const k of ['a', 'b']) {
+    const q = f.pt[k]; if (!q || D(p, q) > (f.spec[k].r || 45)) continue;
+    f.done = true; const S = k === 'a' ? f.spec.onA : f.spec.onB, bonus = f.spec[k].bonus || 0;
+    if (S && S.length) say(M, E, f.spec, S);
+    if (bonus && Number.isFinite(M.st.timeLeft)) { M.st.timeLeft += bonus; E.notify(`+${bonus} שנ׳`, { ms: 2200 }); }
+    E.emit('story:fork', { id: M.id, step: M.step && M.step.id, took: k });
+    if (f.show) f.show.leave = true;
+    return;
+  }
+}
+
+function startShow(R, M, E, b) {
+  const make = SHOWS[b.show];
+  if (!make) return false;
+  let S = null;
+  try { S = make({ E, M, R, ahead: (m, off) => aheadOf(R, m, off), say: (l, kind) => say(M, E, { kind }, l) }, b); } catch (e) { if (typeof console !== 'undefined') console.warn('road show', b.show, e); }
+  if (!S) return false;
+  R.live = { S, b, t: 0, saw: false };
+  E.emit('story:road', { id: M.id, step: M.step.id, show: b.show });
+  return true;
+}
+// האירוע חי גם אחרי שהשלב נגמר (עד שמתרחקים ממנו) — בלי קפיצה מול העיניים
+const TAIL = new Set();
+function showTick(R, M, E, p, dt) {
+  const L = R.live; if (!L) return;
+  L.t += dt;
+  const near = L.S.at ? D(p, L.S.at()) : 0;
+  if (!L.saw && near < (L.b.see || 75)) { L.saw = true; if (L.b.lines && L.b.lines.length) say(M, E, L.b, L.b.lines); }
+  const end = L.S.tick(dt, { near, saw: L.saw });
+  if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
+  L.min = Math.min(L.min ?? 1e9, near);
+  R.quiet = 0;
+  if (end || L.passed || L.t > (L.b.max || 70)) { TAIL.add({ S: L.S, E, t: 0 }); R.live = null; }
+}
+function tailTick(dt) {
+  for (const x of TAIL) { x.t += dt; let end = false; try { const p = x.E.pos(), q = x.S.at && x.S.at(); end = x.S.tick(dt, { near: q ? D(p, q) : 0, tail: true }) === 'gone' || !q || D(p, q) > 170 || x.t > 60; } catch { end = true; } if (end) { TAIL.delete(x); try { x.S.dispose(); } catch { /* */ } } }
+}
+let stepped = false; // בזמן משימה — בכל צעד (HOOKS); בין משימות — כל חצי שנייה
+export const WORLD = { init() {}, tick(dt) { if (TAIL.size && !stepped) tailTick(dt); stepped = false; }, dispose() { for (const x of TAIL) { try { x.S.dispose(); } catch { /* */ } } TAIL.clear(); } };
+
+function react(R, M, E, k) {
+  const x = R.beats.find((q) => !q.done && q.b.on === k && fits(q.b, E, M)); if (!x) return;
+  if (E.react(M, x.b.lines[0], { kind: x.b.kind || 'scene' })) x.done = true;
+}
+// קטעים לפי זמן: נספר רק ב-phase שלהם
+function timed(R, M, E, a, dt, talking) {
+  for (const x of R.beats) { const b = x.b; if (x.done || b.sec == null || (b.phase && b.phase !== a.phase)) continue; x.t = (x.t || 0) + dt; if (x.t >= b.sec && !talking && fits(b, E, M)) { x.done = true; R.quiet = 0; say(M, E, b, b.lines); return; } }
+}
+
+export const HOOKS = {
+  '*': {
+    enter(M, s, st) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: false })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; },
+    tick(M, s, st, E, dt) {
+      const R = st.road;
+      if (TAIL.size) { stepped = true; tailTick(dt); }
+      if (!R) return null;
+      const p = E.pos();
+      if (R.live) showTick(R, M, E, p, dt);
+      R.t += dt;
+      const talking = !!E.speaking() || E.busy(M) || E.api('audio').speaking();
+      R.quiet = talking ? 0 : R.quiet + dt;
+      if ((R.slow += dt) < 0.25) return null;
+      const step = R.slow; R.slow = 0;
+      const a = E.api('missions').active();
+      if (a && !a.intro) timed(R, M, E, a, step, talking);
+      if ((p.kmh || 0) > 105) { R.fast = (R.fast || 0) + step; if (R.fast > 2.5) react(R, M, E, 'fast'); } else R.fast = 0;
+      if (!a || !a.target || a.intro || !p.vid || a.need) return null;
+      if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
+      follow(R, E, p, step);
+      forkTick(R, M, E, p);
+      if (talking || R.live || p.kmh < 12 || (E.api('police').wanted() || 0) > 0) return null;
+      const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = R.spec.gap || LULL;
+      for (const x of R.beats) {
+        const b = x.b;
+        if (x.done || b.on || b.sec != null) continue;
+        if (b.phase && b.phase !== a.phase) continue;
+        if (!fits(b, E, M)) continue;
+        const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
+        if (!due) break; // לפי הסדר
+        if (b.fork) { x.done = true; const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
+        if (b.show) { if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 40) continue; x.done = true; continue; }
+        if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
+        x.done = true; R.quiet = 0; say(M, E, b, b.lines); break;
+      }
+      return null;
+    },
+    event(M, s, st, E, type, e) {
+      const R = st.road; if (!R || R.t < 3) return;
+      const vid = E.pos().vid; if (!vid || !e || e.vid !== vid) return;
+      const k = type === 'vehicle:collision' && isHardHit(e) ? 'hit' : type === 'vehicle:landed' && (e.airtime || 0) > 0.7 ? 'jump' : '';
+      if (!k) return;
+      react(R, M, E, k);
+    },
+    exit(M, s, st, E) { const R = st.road; if (R && R.live) { TAIL.add({ S: R.live.S, E, t: 0 }); R.live = null; } if (R && R.fork && R.fork.show) R.fork.show.leave = true; },
+  },
+};
