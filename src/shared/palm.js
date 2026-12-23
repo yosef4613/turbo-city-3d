@@ -245,7 +245,7 @@ function palmPlaces(trees, lamps, parked) {
   for (const u of [11.7, 17.7]) { const q = L(u, -16.4), d = dir(0, 1); parked.push({ s: q[0], l: q[1], h: palmHeading(d[0], d[1]) }); }
   // המלון: שדרת דקלים בצדי הרחבה, ליד הבריכה ובטיילת שמאחור
   const hs = DISC[2][0];
-  for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [0.6, 28], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [4, 29.5], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
+  for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [-2.4, 32.2], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [1.9, 32.6], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
   for (const [u, v] of [[-26, 43], [-34, -20], [-30, -27]]) trees.push([hs + u, v]);
   for (const k of [0, 1, 2]) trees.push([PALM.base + 1.6 * Math.cos(k * 2.09 + 0.5), 1.6 * Math.sin(k * 2.09 + 0.5)]); // הכיכר שלפני השער
   // המרינה: דקלים ופנסים לאורך הרציף
@@ -278,7 +278,7 @@ export function palmPlan() {
         const e0 = [s + dir[0] * 9.5, l + dir[1] * 9.5], e1 = [s + dir[0] * 25, l + dir[1] * 25];
         if (distSL(e1[0], e1[1]) < -7 && distSL(e0[0], e0[1]) < 3.5 && rnd(id * 11 + 5) < 0.72) docks.push({ lot: id, a: e0, b: e1, dir, boat: rnd(id * 13 + 1) < 0.62 ? 1 + Math.floor(rnd(id * 17 + 2) * 3) : 0 });
         // רכב בחניה, מקביל לכביש
-        if (rnd(id * 19 + 7) < 0.5) { const q = pts[Math.max(0, i - 7)], tt = T(Math.max(0, i - 7)), c = [q[0] + dir[0] * 6.9, q[1] + dir[1] * 6.9]; parked.push({ s: c[0], l: c[1], h: palmHeading(tt[0] * -sd, tt[1] * -sd) }); }
+        if (rnd(id * 19 + 7) < 0.5) { const q = pts[Math.max(0, i - 6)], tt = T(Math.max(0, i - 6)), c = [q[0] + dir[0] * 6.1, q[1] + dir[1] * 6.1]; /* בין המדרכה (4.9) לחזית הבית (7.2), ורחוק מהדקל שבין המגרשים */ parked.push({ s: c[0], l: c[1], h: palmHeading(tt[0] * -sd, tt[1] * -sd) }); }
       }
       // דקלים בין המגרשים, ופנסים
       for (let i = n - 18; i > 26; i -= PITCH) {

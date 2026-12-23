@@ -25,7 +25,7 @@ import { CSMFrustum } from 'three/examples/jsm/csm/CSMFrustum.js';
 
 export const SHADOW_Q = {
   // stagger (r3-perf-gpu): השכבות הרחוקות מתעדכנות לסירוגין — ראו staggerCascades
-  high: { cascades: 3, size: 2048, far: 1400, splits: [0.045, 0.22, 1], radius: 2.5, stagger: true, cull: true },
+  high: { cascades: 3, size: 2048, far: 1400, splits: [0.045, 0.22, 1], radius: 2.5, stagger: true, cull: true, pcf4: typeof location !== 'undefined' && /[?&]pcfhi=4/.test(location.search) },
   medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2 },
   // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר. ‏pcf4 (r6-gpu): דגימת צל זולה — ראו PCF4 למטה
   low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5, tight: true, pcf4: true },
@@ -56,20 +56,82 @@ function patchPcf(chunk) {
 }
 // סוף טווח הצל בשכבה אחת (low): דועך לפי המרחק מהמצלמה (רדיאלי — לא זז כשמסובבים אותה) במקום קו חיתוך בעומק 110 מ'
 const FADE1 = { from: 0.8, to: 1.14 };
-const CUT1 = 'if(linearDepth >= CSM_cascades[UNROLLED_LOOP_INDEX].x && linearDepth < CSM_cascades[UNROLLED_LOOP_INDEX].y) directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow(';
-function patchFade1(chunk) {
-  const i = chunk.indexOf(CUT1), e = i < 0 ? -1 : chunk.indexOf(';', i);
-  if (e < 0) return chunk;
-  const old = chunk.slice(i, e + 1);
-  const call = old.slice(old.indexOf('getShadow('), old.lastIndexOf(':')).trim();
-  return chunk.slice(0, i) + `
+// r4-fast2x: כל השכבות הן אור אחד. ‏CSM מצליל את האור המלא (BRDF) פעם לכל שכבה שהפיקסל בתחומה, ומערבב את *התוצאות*; כאן
+// מערבבים את *הצל* של השכבות באותם משקלים, ומצלילים פעם אחת — אותה תוצאה בדיוק (ה-BRDF ליניארי בעוצמת האור), בפחות עבודה.
+// ועוד: משטח שפונה הלאה מהשמש — בלי לדגום צל; משטח בצל מלא — בלי ה-BRDF. שניהם תרמו אפס בדיוק (‏dotNL = 0 או אור = 0), ואלה
+// רוב הקירות והכביש ברחוב. שני המסלולים כך (high/medium עם מעבר בין שכבות, low עם שכבה אחת).
+const RE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+const SH = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
+const ONE = `#elif defined (USE_SHADOWMAP)
+		float csmS = 1.0;
+		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+		if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {
+
+			#pragma unroll_loop_start
+			for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+
+				#if ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
 				#if CSM_CASCADES == 1
 				float tcShD = length( vViewPosition ) / max( shadowFar, 1e-3 );
-				if ( tcShD < ${FADE1.to.toFixed(2)} && directLight.visible && receiveShadow ) directLight.color *= mix( ${call}, 1.0, smoothstep( ${FADE1.from.toFixed(2)}, ${FADE1.to.toFixed(2)}, tcShD ) );
+				if ( tcShD < ${FADE1.to.toFixed(2)} && directLight.visible && receiveShadow ) {
+					directionalLightShadow = directionalLightShadows[ i ];
+					csmS = mix( ${SH}, 1.0, smoothstep( ${FADE1.from.toFixed(2)}, ${FADE1.to.toFixed(2)}, tcShD ) );
+				}
 				#else
-				${old}
+				if ( linearDepth >= CSM_cascades[ i ].x && linearDepth < CSM_cascades[ i ].y ) {
+					directionalLightShadow = directionalLightShadows[ i ];
+					csmS = ( directLight.visible && receiveShadow ) ? ${SH} : 1.0;
+				}
 				#endif
-` + chunk.slice(e + 1);
+				#endif
+
+			}
+			#pragma unroll_loop_end
+			if ( csmS > 0.0 ) {
+				directLight.color *= csmS;
+				${RE}
+			}
+
+		}
+
+	`;
+const FADE_ONE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )
+		vec2 cascade;
+		float cascadeCenter, closestEdge, margin, csmx, csmy, csmS = 0.0;
+		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+		if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {
+
+		#pragma unroll_loop_start
+		for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+
+			#if ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
+				cascade = CSM_cascades[ i ];
+				cascadeCenter = ( cascade.x + cascade.y ) / 2.0;
+				closestEdge = linearDepth < cascadeCenter ? cascade.x : cascade.y;
+				margin = 0.25 * closestEdge * closestEdge;
+				csmx = cascade.x - margin / 2.0;
+				csmy = cascade.y + margin / 2.0;
+				if ( linearDepth >= csmx && ( linearDepth < csmy || UNROLLED_LOOP_INDEX == CSM_CASCADES - 1 ) ) {
+					float ratio = clamp( min( linearDepth - csmx, csmy - linearDepth ) / max( margin, 1e-6 ), 0.0, 1.0 );
+					directionalLightShadow = directionalLightShadows[ i ];
+					float sh = ( directLight.visible && receiveShadow ) ? ${SH} : 1.0;
+					csmS += ( UNROLLED_LOOP_INDEX == CSM_CASCADES - 1 && linearDepth >= cascadeCenter ) ? mix( 1.0, sh, ratio ) : sh * ratio;
+				}
+			#endif
+
+		}
+		#pragma unroll_loop_end
+		if ( csmS > 0.0 ) {
+			directLight.color *= csmS;
+			${RE}
+		}
+
+		}
+	`;
+function patchFade(chunk) {
+  const a = chunk.indexOf('#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )'), b = chunk.indexOf('#elif defined (USE_SHADOWMAP)', a);
+  const c = chunk.indexOf('#elif ( NUM_DIR_LIGHT_SHADOWS > 0 )', b);
+  return a < 0 || b < 0 || c < 0 ? chunk : chunk.slice(0, a) + FADE_ONE + ONE + chunk.slice(c);
 }
 const CASCADE_LAYER = 10;
 // עדכון מדורג של השכבות (r3-perf-gpu, ‏high): השכבה הקרובה (עד ~63 מ') — בכל פריים; שתי הרחוקות (63–308 מ', 308–1400 מ')
@@ -127,7 +189,8 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     stagFrame++;
     camera.getWorldDirection(_cd);
     for (let i = 0; i < L.length; i++) {
-      const due = i === 0 || ((stagFrame + i) & 1) === 0
+      // r4-fast2x: השלישית (308–1400 מ') — כל פריים רביעי; אף פריים לא מצייר את שתי הרחוקות יחד
+      const due = i === 0 || (i === 1 ? (stagFrame & 1) === 0 : (stagFrame & 3) === 1)
         || camera.position.distanceToSquared(stagPos[i]) > STAG.move * STAG.move || _cd.dot(stagDir[i]) < stagCos;
       L[i].shadow.autoUpdate = due;
       if (due) { stagPos[i].copy(camera.position); stagDir[i].copy(_cd); }
@@ -165,7 +228,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     // סבב 3 (דוח ה-GPU): ב-CSM_FADE ‏margin = 0.25·edge² — בשכבה הראשונה edge=0 → ‏dist/0 (‏Inf, ו-0/0 = NaN על הקצה).
     // NaN בפיקסל אחד נמרח ב-bloom על כל המסך ("מסך שחור"). מגנים על החלוקה.
     C.lights_fragment_begin = C.lights_fragment_begin.replace('clamp( dist / margin, 0.0, 1.0 )', 'clamp( dist / max( margin, 1e-6 ), 0.0, 1.0 )');
-    C.lights_fragment_begin = patchFade1(C.lights_fragment_begin);
+    if (dbg !== 'fade3') C.lights_fragment_begin = patchFade(C.lights_fragment_begin);
     csmParsChunk = C.lights_pars_begin;
     patchDefault(q.cascades);
     gen++;
@@ -317,6 +380,8 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     let culled = 0;
     for (let k = 0; k < casters.length; k++) {
       const o = casters[k];
+      // r4-fast2x: השטח לא מטיל צל כשהשמש גבוהה מהשיפוע שלו (~40°); הנהג — בתוך צל הרכב
+      if ((sinE > 0.66 && /^terrain/.test(o.name)) || (out.driving && o.name === 'yosef')) { culled++; o.layers.mask &= ~CASCADE_BITS; continue; }
       const allowed = o.userData.tcShadowMask | 0;
       let on = 0;
       const near = o.userData.tcShadowNear;
@@ -488,7 +553,8 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     setup.clear();
   }
 
-  return {
+  const out = {
+    driving: false,
     build, scan, update, updateFrustums, dispose,
     setPcf4,
     setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled; },
@@ -500,4 +566,5 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     entryOf: (m) => setup.get(m) || null,
     adopt(m) { if (csm && LIT(m)) setupMaterial(m); },
   };
+  return out;
 }
