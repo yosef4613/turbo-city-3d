@@ -75,32 +75,34 @@ export function createBlackbox({ bus, persist = true }) {
   });
   obs('long-animation-frame', onLoaf);
 
+  // דיווח אחד של הדפדפן יכול לכסות כמה תקיעות ברצף (ייבוא של 2.8 שנ' ומיד אחריו פריים כבד) — לכל תקיעה רק מה שרץ בחלון שלה
   function onLoaf(e) {
     if (e.duration < STALL_MS) return;
     const a = e.startTime, b = a + e.duration;
     for (let i = S.stalls.length - 1, k = 0; i >= 0 && k < 6; i--, k++) {
       const s = S.stalls[i];
-      if (s.loaf || s.p1 == null || s.p0 > b || s.p1 < a - 5) continue;
-      if (Math.min(b, s.p1) - Math.max(a, s.p0) < 0.4 * Math.min(e.duration, s.ms)) continue;
-      let top = null, scripts = 0;
-      for (const sc of e.scripts || []) { scripts += sc.duration; if (!top || sc.duration > top.duration) top = sc; }
-      const layout = e.styleAndLayoutStart > 0 ? b - e.styleAndLayoutStart : 0;
-      s.loaf = { ms: Math.round(e.duration), scripts: Math.round(scripts), layout: Math.round(layout) };
+      if (s.p1 == null) continue;
+      const cut = Math.min(b, s.p1) - Math.max(a, s.p0);
+      if (cut < 0.3 * s.ms || (s.loaf && s.loaf.ms >= cut)) continue;
+      const inside = (from, to) => Math.max(0, Math.min(to, s.p1) - Math.max(from, s.p0));
+      let top = null, topMs = 0, scripts = 0;
+      for (const sc of e.scripts || []) { const d = inside(sc.startTime, sc.startTime + sc.duration); scripts += d; if (d > topMs) { topMs = d; top = sc; } }
+      const layout = e.styleAndLayoutStart > 0 ? inside(e.styleAndLayoutStart, b) : 0;
+      s.loaf = { ms: Math.round(cut), scripts: Math.round(scripts), layout: Math.round(layout) };
       if (top) {
         const f = top.sourceURL ? String(top.sourceURL).split('/').pop().split('?')[0] : '';
         s.loaf.top = `${top.invoker || top.invokerType || '?'}${top.sourceFunctionName ? ' → ' + top.sourceFunctionName : ''}${f ? ` (${f}:${top.sourceCharPosition})` : ''}`.replace(/https?:\/\/[^\s)]+\//g, '').slice(0, 120);
-        s.loaf.topMs = Math.round(top.duration);
+        s.loaf.topMs = Math.round(topMs);
       }
       // הסיבה עוד לא ידועה (מחוץ ללולאה) — הדפדפן אומר מה רץ שם
       if (s.cause === 'outside' || s.cause === 'gpu') {
         const old = s.cause;
         if (layout > 0.4 * s.ms) { s.cause = 'layout'; s.what = ''; }
-        else if (top && top.duration > 0.35 * s.ms && !/requestAnimationFrame|FrameRequestCallback/.test(top.invoker || '')) { s.cause = 'script'; s.what = s.loaf.top; }
+        else if (topMs > 0.35 * s.ms && !/requestAnimationFrame|FrameRequestCallback/.test(top.invoker || '')) { s.cause = 'script'; s.what = s.loaf.top; }
         else if (scripts < 0.35 * s.ms) s.cause = 'gpu';
         if (s.cause !== old) { count(old, -1, -s.ms); count(s.cause, 1, s.ms); }
       }
       dirty = true;
-      return;
     }
   }
   const count = (c, n, ms) => { const b = S.by[c] || (S.by[c] = { n: 0, ms: 0, max: 0 }); b.n += n; b.ms += ms; if (n > 0 && ms > b.max) b.max = Math.round(ms); if (b.n <= 0) delete S.by[c]; };

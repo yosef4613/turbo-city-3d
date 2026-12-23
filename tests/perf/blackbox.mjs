@@ -4,7 +4,9 @@
 // נסיעה בכל העיר, החלפת תחנות, משימה עם דיבור, יציאה וכניסה לרכב, קניון, בית, טלפון ומפה, מרדף, שמירה.
 // הקופסה השחורה (src/core/blackbox.js) רושמת, והכלי מדפיס טבלה לפי סיבה ולפי קטע, ונכשל כשעוברים את data/perf/blackbox.json.
 //   node tests/perf/blackbox.mjs [--min 10] [--q low] [--rate N] [--json קובץ] [--report] [--no-fail]
-//   TC3D_DIST — בנייה אחרת (לפני / אחרי). ‏--min 2 — בדיקה מהירה (אותם קטעים, קצרים; התקרות הן לדקה, אבל המספרים רועשים יותר)
+//   ‏--only קניון,בית — רק הקטעים האלה (עם --min קצר: לבדוק תיקון בקטע אחד) · ‏--from קובץ — רק הסיכום והתקרות, מריצה שנשמרה ב---json
+//   TC3D_DIST — בנייה אחרת (לפני / אחרי). ‏--min 2 — בדיקה מהירה (אותם קטעים, קצרים). התקרות נקבעו לריצה של 10 דקות,
+// ולכן בריצה מתחת ל-8 דקות, עם ‎--only, או במכונה עמוסה, הן מודפסות למידע בלבד. יציאה: 0 עבר, 1 מעל התקרה, 2 הריצה נפלה, 3 המכונה עמוסה — לא תקף
 // ההאטה מכוילת: פי 4 ביחס למכונת הייחוס של השער (budget.json → calib.refMs), כך שהתוצאה דומה גם במכונה מהירה או איטית יותר.
 // מה זה לא בודק: כרטיס מסך (קריאות הציור מבוטלות — אחרת SwiftShader מסתיר את המעבד; קומפילציה והעלאות נשארות), רמקולים אמיתיים,
 // ורשת (שידור חי ויוטיוב — מדומים). ההאטה חלה על החוט הראשי בלבד, ולא על חוט השמע.
@@ -18,14 +20,18 @@ import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const MIN = Number(arg('--min', 10)), Q = arg('--q', 'low'), jsonOut = arg('--json', null);
+const FROM = arg('--from', null), ONLY = (arg('--only', '') || '').split(',').filter(Boolean);
+const SAVED = FROM ? JSON.parse(fs.readFileSync(FROM, 'utf8')) : null;
+const MIN = SAVED ? SAVED.min : Number(arg('--min', 10)), Q = arg('--q', 'low'), jsonOut = arg('--json', null);
 const LIMIT = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/perf/blackbox.json'), 'utf8'));
 const REF = (JSON.parse(fs.readFileSync(path.join(ROOT, 'data/perf/budget.json'), 'utf8')).calib || {}).refMs || 0;
 
+const errs = [];
+let R, calib, RATE;
+if (SAVED) { R = SAVED; calib = SAVED.calib; RATE = SAVED.rate; } else {
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 // הציור עצמו מבוטל; הקומפילציה, ההעלאות וכל ה-JS של three — אמיתיים
 await page.addInitScript(() => {
@@ -36,24 +42,23 @@ await page.addInitScript(() => {
 });
 await page.goto(server.url + `?test&run&realidle&keys&kt&nomenu&nosave&rq=${Q}&tod=12&seed=3`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
-const calib = await page.evaluate(() => {
+calib = await page.evaluate(() => {
   window.__TC3D.engine.loop.stop();
   const run = () => { const t0 = performance.now(), a = new Float64Array(4096); let s = 0; for (let k = 0; k < 400; k++) for (let i = 0; i < 4096; i++) { a[i] = Math.sin(i * 0.01 + k) * a[(i * 7) & 4095] + 1; s += a[i]; } return [performance.now() - t0, s]; };
   const r = []; for (let i = 0; i < 5; i++) r.push(run()[0]);
   window.__TC3D.engine.loop.start();
   return r.sort((x, y) => x - y)[2];
 });
-const RATE = Number(arg('--rate', 0)) || Math.min(10, Math.max(1.5, REF ? 4 * REF / calib : 4));
+RATE = Number(arg('--rate', 0)) || Math.min(10, Math.max(1.5, REF ? 4 * REF / calib : 4));
 await page.mouse.click(320, 180); // פותח את השמע, כמו שחקן
 await page.waitForTimeout(1500);
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 console.log(`קופסה שחורה — ${MIN} דקות, איכות ${Q}, האטה פי ${RATE.toFixed(1)} (כיול ${calib.toFixed(0)} מ"ש, ייחוס ${REF})`);
-const BUSY = REF && calib > 1.8 * REF;
-if (BUSY) console.log('⚠ המכונה עמוסה או איטית מהייחוס: המספרים מנופחים. להריץ שוב כשאין שום דבר אחר ברקע.');
+if (REF && calib > 1.8 * REF) console.log('⚠ המכונה עמוסה או איטית מהייחוס: המספרים מנופחים. להריץ שוב כשאין שום דבר אחר ברקע.');
 
 // התסריט רץ בתוך העמוד; כל קטע מקבל חלק מהזמן
-const run = page.evaluate(async (SEC) => {
+const run = page.evaluate(async ({ SEC, ONLY }) => {
   const T = window.__TC3D, A = (id) => T.api(id), P = A('player'), V = A('vehicles'), C = A('city'), W = A('world'), M = A('missions'), I = T.input;
   const bb = T.blackbox, sec = () => performance.now() / 1000, wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
   const O = window.__BB = { phases: [], stalls: [], audio: [], notes: [], done: false };
@@ -63,6 +68,7 @@ const run = page.evaluate(async (SEC) => {
   const timer = setInterval(grab, 1500);
   const t0 = bb.data().playSec;
   const phase = async (name, share, fn) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
     const s = sec(), end = s + SEC * share; const ph = { name, from: s }; O.phases.push(ph);
     try { await fn(() => sec() < end, end); } catch (e) { O.notes.push(name + ': ' + e.message); }
     I.clear(); while (sec() < end) await wait(0.25);
@@ -112,10 +118,12 @@ const run = page.evaluate(async (SEC) => {
   await phase('שמירה ונסיעה', 0.08, async (go) => { const d = drive(go); while (go()) { await wait(8); T.engine.save.save('auto'); } await d; });
   grab(); clearInterval(timer); O.done = true;
   return { ...O, sum: bb.summary(), report: bb.report(), playSec: bb.data().playSec - t0, flow: T.engine.loop.flow() };
-}, MIN * 60);
-const R = await run.catch((e) => ({ error: e.message }));
+}, { SEC: MIN * 60, ONLY });
+R = await run.catch((e) => ({ error: e.message }));
 await browser.close(); await server.close();
 if (R.error) { console.error('✗ הריצה נפלה: ' + R.error); process.exit(2); }
+}
+const BUSY = !!(REF && calib > 1.8 * REF);
 
 // ---------- הסיכום ----------
 const mins = R.playSec / 60, r1 = (x) => Math.round(x * 10) / 10;
@@ -130,7 +138,9 @@ for (const [c, b] of [...by].sort((a, b2) => b2[1].ms - a[1].ms)) console.log(`$
 console.log(`${num(total.n, 6)} ${num(r1(total.n / mins), 5)} ${num(r1(total.ms / 1000), 10)} ${num(total.max, 12)}  סה"כ`);
 console.log('\nלפי קטע\nפעמים  הארוכה(מ"ש)  קטע');
 const T0 = R.stalls.length ? R.stalls[0].p1 / 1000 - R.stalls[0].t : 0; // sec של הקופסה → performance.now
-for (const p of R.phases) { const l = R.stalls.filter((s) => s.t + T0 >= p.from && s.t + T0 < p.to); p.n = l.length; p.max = Math.max(0, ...l.map((s) => s.ms)); console.log(`${num(p.n, 6)} ${num(p.max, 12)}  ${p.name}`); }
+for (const p of R.phases) { const l = R.stalls.filter((s) => s.t + T0 >= p.from && s.t + T0 < p.to); p.n = l.length; p.max = Math.max(0, ...l.map((s) => s.ms)); 
+  const c = new Map(); for (const s of l) { const k = causeName(s.cause) + (s.cause === 'system' || s.cause === 'build' || s.cause === 'idle' ? ' ' + s.what : ''); c.set(k, (c.get(k) || 0) + 1); }
+  console.log(`${num(p.n, 6)} ${num(p.max, 12)}  ${p.name}${c.size ? ' — ' + [...c].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, n]) => `${k} ×${n}`).join(', ') : ''}`); }
 const aud = new Map(); for (const [, k, ms, , y] of R.audio) { const key = `${audioName(k)}${y ? ' · ' + y : ''}`; const b = aud.get(key) || { n: 0, ms: 0 }; b.n++; b.ms += ms; aud.set(key, b); }
 const au = R.sum.audio;
 console.log(`\nשמע (${au.state}, נמדד לפי ${au.src}): נקטע ברמקול ${au.underN} פעמים, ${au.underMs} מ"ש`);
@@ -143,9 +153,11 @@ if (argv.includes('--report')) console.log('\n' + R.report);
 
 // ---------- מול התקרה ----------
 const cuts = (k) => R.audio.filter((a) => a[1] === k && !['skip', 'station', 'exit-car', 'pause'].includes(a[4])).length; // מה שהשחקן עצמו עצר — לא קטיעה
-const val = { stallsPerMin: r1(total.n / mins), stallSecPerMin: r1(total.ms / 1000 / mins), worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: errs.length };
+const val = { stallsPerMin: r1(total.n / mins), stallSecPerMin: r1(total.ms / 1000 / mins), worstMs: total.max, shaderStalls: (by.get('shader') || { n: 0 }).n, audioUnderruns: au.underN, audioLate: cuts('late'), audioCuts: cuts('voice-cut') + cuts('cut'), pageErrors: SAVED ? SAVED.val.pageErrors : errs.length };
+const INFO = MIN < 8 || ONLY.length || BUSY;
 const fails = Object.entries(LIMIT.limit || {}).filter(([k, l]) => val[k] > l).map(([k, l]) => `${k}: ${val[k]} > ${l}`);
 console.log('\n' + Object.entries(val).map(([k, v]) => `${k} ${v}${LIMIT.limit && LIMIT.limit[k] != null ? ' / ' + LIMIT.limit[k] : ''}`).join(' · '));
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ min: MIN, q: Q, rate: RATE, calib, busy: !!BUSY, val, fails, ...R }, null, 1));
-console.log(fails.length ? '\n✗ מעל התקרה:\n  ' + fails.join('\n  ') : '\n✓ בתוך התקרה');
-process.exit(fails.length && !argv.includes('--no-fail') ? 1 : 0);
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ min: MIN, q: Q, rate: RATE, calib, busy: BUSY, val, fails, ...R, report: undefined }, null, 1));
+if (LIMIT.target) console.log('היעד: ' + Object.entries(LIMIT.target).map(([k, v]) => `${k} ≤${v}${val[k] <= v ? ' ✓' : ''}`).join(' · '));
+console.log(fails.length ? `\n${INFO ? '(למידע בלבד — ' + (BUSY ? 'המכונה עמוסה' : 'לא ריצה מלאה') + ') ' : '✗ '}מעל התקרה:\n  ` + fails.join('\n  ') : '\n✓ בתוך התקרה');
+process.exit(argv.includes('--no-fail') ? 0 : BUSY ? 3 : fails.length && !INFO ? 1 : 0);
