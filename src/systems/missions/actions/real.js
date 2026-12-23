@@ -423,6 +423,7 @@ export function withRealDeliver(base) {
         const inCar = list.find((q) => q.state === 'car');
         if (!inCar) {
           if (s.prop.install && !st.installed) { R.go(M, st, E, 'install'); return null; }
+          setMark(c, null); // הכול הונח — החץ לא נשאר תלוי (במה שממשיכה אחרי ה-handler)
           return 'done';
         }
         const tp = trunkPointOf(E, inCar.vid);
