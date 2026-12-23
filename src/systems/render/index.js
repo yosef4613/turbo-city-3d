@@ -933,6 +933,9 @@ export default function createRender() {
       const rz = ldb && ctx.params.get('rz') !== '0' && hasClipControl();
       renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, reversedDepthBuffer: rz, logarithmicDepthBuffer: ldb && !rz });
       if (!renderer.capabilities.isWebGL2) throw new Error('נדרש WebGL2');
+      // הרחבה שמופעלת בפעם הראשונה מחכה לכל מה שכבר נשלח לכרטיס. three שואל על זו רק ב-BatchedMesh הראשון, באמצע הקומפילציות —
+      // שם החוט הראשי עמד 1–2.5 שנ'. כאן התור עוד ריק
+      renderer.extensions.has('WEBGL_multi_draw');
       // עומק הפוך: המצלמה מסומנת מההתחלה (three עושה את זה רק בציור הראשון — CSM כבר חישב את השכבות לפני כן)
       if (renderer.capabilities.reversedDepthBuffer) { camera._reversedDepth = true; camera.updateProjectionMatrix(); }
       {
