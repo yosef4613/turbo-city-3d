@@ -5,11 +5,13 @@
 // הכול דטרמיניסטי: זמן פנימי שמתקדם ב-update(dt), ומחולל אקראי מזרע (בלי Math.random). apply() — ציור בלבד.
 // מרחב הדמות (של יוסף): Y למעלה, מבט אל ‎-Z, ימין = ‎+X, כפות הרגליים ב-y=0. השורש (מיקום וכיוון בעולם) — באחריות הקורא;
 // place(x, z, heading) מוסר אותו לכאן בכל צעד (כדי שהצעדים יתאימו למרחק, והכפות יינעלו בקרקע).
-import { POSE_KEYS, newPose, idlePose, gaitPose, oldCycle, GAIT, CONTACT, KL, KR, putHand, aimHand, fingers, createSolver } from '../animator.js';
-import { createFeet, createGaze, createFidget, fidgetPose, fitHips, rng32 } from '../motion.js';
+import { newPose, idlePose, gaitPose, oldCycle, GAIT, CONTACT, KL, KR, putHand, aimHand, fingers, createSolver } from '../animator.js';
+import { createFeet, createGaze, createFidget, fitHips, rng32 } from '../motion.js';
+import { gesturePose, isGesture, LOOKS_DOWN } from '../gestures.js';
 import { createSpeech } from '../speech.js';
 import { createTalker, STYLES } from '../talker.js';
 import { DIM } from '../character.js';
+import { mixPose } from '../pose_ops.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -24,8 +26,6 @@ export const NPC_SIT = { seatH: 0.46, deskY: 0.76, deskEdgeZ: -0.32, handZ: -0.4
 const STATES = ['stand', 'walk', 'sit'];
 // ריצה קלה מעל 2.2 מ'/שנ' (החבר שמדביק את יוסף)
 const runOf = (v) => smooth(2.2, 3.6, v);
-const IK_KEYS = ['ikLx', 'ikLy', 'ikLz', 'ikRx', 'ikRy', 'ikRz'];
-const BODY_KEYS = POSE_KEYS.filter((k) => !IK_KEYS.includes(k) && k !== 'ikLw' && k !== 'ikRw');
 
 // ברכב (r3-companion-riders): נשענים לאחור על המשענת, הידיים על הירכיים, המבט אל הדרך
 export const NPC_CAR = { lapY: 0.6, lapZ: -0.24, lapX: 0.13 };
@@ -79,8 +79,9 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   let waveOn = false, wv = 0; // נפנוף ביד ימין (נוסע שמחכה למונית — jobs/taxi.js): מטרה, ומשקל מוחלק
   let pointOn = false, pw = 0, pointSide = 1; // הצבעה קדימה (החבר ברכב מראה משהו בדרך): מטרה, משקל, יד (1 = ימין)
   let car = false, carK = 0; // ישיבה ברכב במקום ליד שולחן
-  // מחוות קצרות (jobs/taxi.js): 'brace' — נאחז בשתי ידיים · 'watch' — מסתכל בשעון שביד שמאל · 'thanks' — יד על הלב והנהון
-  let gKind = null, gUntil = 0, gw = 0, gShow = null;
+  // מחוות בשם (gestures.js): gKind — המבוקשת, gShow — המוצגת (החלפה: הישנה יוצאת ואז החדשה נכנסת), gT0 — תחילת המוצגת
+  let gKind = null, gUntil = 0, gw = 0, gShow = null, gT0 = 0;
+  let holding = false, hk = 0; // חפץ ביד ימין (npc.hold): האצבעות אוחזות
   // הליכה
   let walkSpeedT = 1.2, walkSpeed = 1.2, phase = rand(0, 1);
   // השורש בעולם (place): המהירות האמיתית קובעת את הצעדים
@@ -124,9 +125,10 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     pw = pointOn && st !== 'walk' ? Math.min(1, pw + dt / 0.35) : Math.max(0, pw - dt / 0.5);
     carK = clamp(carK + (car ? dt : -dt) / 0.5, 0, 1); if (W.sit <= 0) carK = car ? 1 : 0;
     const gOn = gKind && t < gUntil;
-    if (gOn) gShow = gKind;
-    gw = gOn ? Math.min(1, gw + dt / 0.3) : Math.max(0, gw - dt / 0.4);
+    if (gOn && gShow !== gKind && gw <= 0) { gShow = gKind; gT0 = t; }
+    gw = gOn && gShow === gKind ? Math.min(1, gw + dt / 0.3) : Math.max(0, gw - dt / (gOn ? 0.2 : 0.4));
     if (!gOn && gw <= 0) gShow = null;
+    hk = clamp(hk + (holding ? dt : -dt) / 0.3, 0, 1);
     // הליכה: המהירות האמיתית של השורש אם ידועה (הצעדים מתאימים למרחק), אחרת מה שהקורא ביקש
     const vt = has ? vReal : walkSpeedT;
     walkSpeed += (vt - walkSpeed) * Math.min(1, dt * (has ? 12 : 3));
@@ -177,20 +179,10 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     }
     if (wt > 0) { chairPose(pSit, t + ofs, ease(carK)); applyPosture(pSit, posture * 0.6); }
     // מיזוג: גוף — סכום משוקלל; מטרות IK — משוקללות גם במשקל ה-IK של כל תנוחה (בלי "זבל" של תנוחה בלי IK)
-    for (let i = 0; i < BODY_KEYS.length; i++) {
-      const k = BODY_KEYS[i];
-      pose[k] = (ws > 0 ? pStand[k] * ws : 0) + (ww > 0 ? pWalk[k] * ww : 0) + (wt > 0 ? pSit[k] * wt : 0);
-    }
-    for (let i = 0; i < 2; i++) {
-      const kw = i ? 'ikRw' : 'ikLw';
-      const a = ws > 0 ? pStand[kw] * ws : 0, b = ww > 0 ? pWalk[kw] * ww : 0, c = wt > 0 ? pSit[kw] * wt : 0;
-      const s = a + b + c;
-      pose[kw] = s;
-      for (let j = 0; j < 3; j++) {
-        const k = IK_KEYS[i * 3 + j];
-        pose[k] = s > 1e-5 ? ((a ? pStand[k] * a : 0) + (b ? pWalk[k] * b : 0) + (c ? pSit[k] * c : 0)) / s : 0;
-      }
-    }
+    mixPose(pose, pStand, ws, pWalk, ww, pSit, wt);
+    const aL = pStand.ikLw * ws, bL = pWalk.ikLw * ww, cL = pSit.ikLw * wt, sL = aL + bL + cL, aR = pStand.ikRw * ws, bR = pWalk.ikRw * ww, cR = pSit.ikRw * wt, sR = aR + bR + cR;
+    if (sL > 1e-5) { pose.ikLx = (pStand.ikLx * aL + pWalk.ikLx * bL + pSit.ikLx * cL) / sL; pose.ikLy = (pStand.ikLy * aL + pWalk.ikLy * bL + pSit.ikLy * cL) / sL; pose.ikLz = (pStand.ikLz * aL + pWalk.ikLz * bL + pSit.ikLz * cL) / sL; }
+    if (sR > 1e-5) { pose.ikRx = (pStand.ikRx * aR + pWalk.ikRx * bR + pSit.ikRx * cR) / sR; pose.ikRy = (pStand.ikRy * aR + pWalk.ikRy * bR + pSit.ikRy * cR) / sR; pose.ikRz = (pStand.ikRz * aR + pWalk.ikRz * bR + pSit.ikRz * cR) / sR; }
     // קמים / מתיישבים: הגוף רוכן קדימה באמצע הדרך
     if (wt > 0 && wt < 1) { const m = wt * (1 - wt) * 4; pose.hp += 0.42 * m; pose.sp += 0.12 * m; pose.hdp -= 0.35 * m; pose.hz += 0.02 * m; }
     // הדיבור: ידיים, ראש וגוף (talker), פה (speech)
@@ -221,25 +213,10 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       aimHand(pose, K, e, -sx * 0.1, 0.1, -1, -sx * 0.6, -0.8, 0); fingers(pose, K, e, 0.95, 0.65, 1);
       pose.cp += 0.04 * e; pose.cy += sx * 0.08 * e;
     }
-    // מחווה קצרה (מעל הכול): המטרות של היד ביחס לגובה האגן (pose.hy) — עובד בעמידה ובישיבה
-    if (gw > 0.001 && gShow) {
-      const e = ease(gw), hy = pose.hy;
-      if (gShow === 'brace') {
-        // נאחז: שתי הידיים קדימה וקצת למעלה (ידית / לוח המחוונים), גב נצמד לאחור, ראש מתכווץ
-        const j = Math.sin(t * 23) * 0.006;
-        for (let i = 0; i < 2; i++) { const K = i ? KR : KL; putHand(pose, K, e, K.sx * 0.2, hy + 0.36 + (i ? -j : j), -0.4, K.sx * 0.25); aimHand(pose, K, e, -K.sx * 0.1, 0.25, -1, 0, -1, -0.25); fingers(pose, K, e, 0.75, 0.6, 0); }
-        pose.cp -= 0.08 * e; pose.hdp += 0.06 * e; pose.brw += 0.7 * e;
-      } else if (gShow === 'watch') {
-        fidgetPose(pose, 'watch', e, 0, belly);
-      } else if (gShow === 'thanks') {
-        // תודה: יד ימין על הלב, הנהון קטן
-        const lean = pose.hp + pose.sp + pose.cp;
-        putHand(pose, KR, e, -0.055, hy + 0.335, -0.165 - 0.06 * belly - lean * 0.33, 0.4);
-        aimHand(pose, KR, e, -0.86, 0.42, 0.05, -0.1, 0.05, 1); fingers(pose, KR, e, 0.12, 0.2, 0);
-        pose.hdp += (0.1 + 0.08 * Math.max(0, Math.sin(t * 5))) * e; pose.cp += 0.06 * e;
-      }
-    }
-    gaze.apply(pose, 1);
+    // מחווה בשם (מעל הכול)
+    if (gw > 0.001 && gShow) gesturePose(pose, gShow, ease(gw), t - gT0, belly);
+    if (hk > 0) fingers(pose, KR, ease(hk), 0.74, 0.7, 0);
+    gaze.apply(pose, gShow && LOOKS_DOWN[gShow] ? 1 - 0.75 * gw : 1);
     // כפות הרגליים נעולות בעולם (לא בישיבה)
     if (x !== undefined && wt < 0.05) feet.apply(pose, x / scale, z / scale, h, dt, ws > 0.999 ? 0 : ww, CONTACT.L, CONTACT.R, CONTACT.fzL, CONTACT.fzR, v);
     else { feet.reset(); if (wt < 0.05) fitHips(pose); }
@@ -259,8 +236,9 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     listen(on) { listenOn = !!on; },
     wave(on) { waveOn = !!on; },
     waving: () => waveOn,
-    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks'); null — מפסיקים
-    gesture(kind, sec = 1.5) { if (!kind) { gUntil = 0; return; } gKind = kind; gUntil = t + Math.max(0.2, sec); },
+    // מחווה בשם ל-sec שניות (GESTURES); null — מפסיקים. שם לא מוכר — false
+    gesture(kind, sec = 1.5) { if (!kind) { gUntil = 0; return true; } if (!isGesture(kind)) return false; if (kind === gShow && t >= gUntil) gT0 = t; gKind = kind; gUntil = t + Math.max(0.2, +sec || 1.5); return true; },
+    hold(on) { holding = !!on; },
     gesturing: () => (gw > 0.05 ? gShow : null),
     setLook(yaw, pitch) { gaze.set(clamp(+yaw || 0, -1.1, 1.1), clamp(+pitch || 0, -0.5, 0.5)); },
     setWalk(speed) { walkSpeedT = clamp(+speed || 0, 0.4, 4.5); },

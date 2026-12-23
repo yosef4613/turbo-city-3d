@@ -6,6 +6,7 @@ import { createInertia, createFeet, createGaze, createFidget, fitHips } from './
 import { createSpeech } from './speech.js';
 import { createTalker } from './talker.js';
 import { actionPose, phonePose } from './action_pose.js';
+import { gesturePose, isGesture, LOOKS_DOWN } from './gestures.js';
 import { DIM } from './character.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -31,6 +32,7 @@ export function createBody(char) {
     talk: false, listen: false, phone: false, level: undefined,
   };
   let lastKey = '', acc = 0, prevSp = 0, land = 0, lean = 0, tk = 0, phk = 0, lsn = 0, brake = 0, turnS = 0, handsBusy = 0;
+  let gKind = null, gUntil = 0, gw = 0, gShow = null, gU = 0; // מחווה בשם (gesture)
 
   function foot(out, dt) {
     const sp = S.speed, dv = dt > 1e-4 ? clamp((sp - prevSp) / dt, -25, 25) : 0; if (dt > 1e-4) prevSp = sp;
@@ -43,7 +45,7 @@ export function createBody(char) {
       const w = smooth(0, 1, S.moving);
       idlePose(A, S.t);
       if (w > 0.001) { gaitPose(B, S.phase, sp, S.run, S.turn, S.t); blendInto(out, A, B, w); } else copyPose(out, A);
-      if (w < 0.6) { fidget.update(dt, w < 0.02 && !S.act && !S.talk && !S.phone && !S.prop && S.key === 'foot'); fidget.apply(out, 0); }
+      if (w < 0.6) { fidget.update(dt, w < 0.02 && !S.act && !S.talk && !S.phone && !S.prop && !gKind && S.key === 'foot'); fidget.apply(out, 0); }
       // הטיית הגוף: קדימה בהאצה, לאחור בבלימה (הברכיים סופגות), אל תוך הפנייה
       const a = clamp(acc, -12, 10) * 0.0105;
       out.hp += a; out.sp += a * 0.25; out.hdp -= a * 1.05; out.hz -= a * 0.12;
@@ -115,9 +117,16 @@ export function createBody(char) {
       out.hdr += lsn * 0.05 * Math.sin(S.t * 0.43); out.brw += lsn * 0.15; out.cp += 0.015 * lsn;
     }
     if (phk > 0) phonePose(out, ease(phk), S.t);
+    if (gKind || gw > 0) {
+      gUntil -= dt; if (gUntil <= 0 || S.act || S.key !== 'foot') gKind = null;
+      if (gKind && gShow !== gKind && gw <= 0) { gShow = gKind; gU = 0; }
+      gU += dt; gw = gKind && gShow === gKind ? Math.min(1, gw + dt / 0.3) : Math.max(0, gw - dt / (gKind ? 0.2 : 0.4));
+      if (gShow && S.key === 'foot') gesturePose(out, gShow, ease(gw), gU);
+      if (gw <= 0 && !gKind) gShow = null;
+    }
     gaze.set(S.lookOn ? S.lookY : 0, S.lookOn ? S.lookP : 0);
     gaze.update(dt, S.lookOn ? 0.2 : S.key === 'foot' && S.moving < 0.3 ? 1 : 0.45, S.talk);
-    gaze.apply(out, S.key === 'enter' || S.key === 'exit' ? 0.3 : 1);
+    gaze.apply(out, S.key === 'enter' || S.key === 'exit' ? 0.3 : gShow && LOOKS_DOWN[gShow] ? 1 - 0.75 * gw : 1);
   }
 
   function run(dt) {
@@ -158,6 +167,7 @@ export function createBody(char) {
     reset() { feet.reset(); inertia.reset(); lastKey = ''; prevSp = S.speed; acc = 0; },
     say(text, sec) { speech.say(text, sec); },
     hush() { speech.stop(); },
+    gesture(kind, sec) { if (!kind) { gKind = null; return true; } if (!isGesture(kind)) return false; if (kind === gShow && !gKind) gU = 0; gKind = kind; gUntil = Math.max(0.2, +sec || 1.5); return true; },
     phoneK: () => phk,
     talkK: () => tk,
   };

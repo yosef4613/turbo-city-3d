@@ -21,6 +21,15 @@ const deg = (r) => (r * 180) / Math.PI;
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
 const knee = (c, s) => { const h = wp(c.bones['thigh' + s]), k = wp(c.bones['shin' + s]), a = wp(c.bones['foot' + s]); return 180 - deg(h.sub(k).angleTo(a.sub(k))); };
 
+// pose_ops: כל הפעולות מכסות את כל השדות
+{
+  const O = await import('../../src/systems/player/pose_ops.js');
+  const a = O.newPose(), b = O.newPose(), c = O.newPose(), n = O.POSE_KEYS; n.forEach((k, i) => { a[k] = i + 1; b[k] = 3 * i - 2; c[k] = i * i; });
+  const all = (f, g) => { const o = O.newPose(); for (const k of n) o[k] = 7; f(o); return n.every((k) => Math.abs(o[k] - g(k)) < 1e-9); };
+  ok('pose_ops: כל שדה בכל פעולה', n.length > 60 && all((o) => O.copyPose(o, a), (k) => a[k]) && all((o) => O.lerpPose(o, a, b, 0.3), (k) => a[k] + (b[k] - a[k]) * 0.3) && all((o) => O.diffPose(o, a, b), (k) => a[k] - b[k])
+    && all((o) => O.addPose(o, a, 2), (k) => 7 + a[k] * 2) && all((o) => O.mixPose(o, a, 0.2, b, 0.3, c, 0.5), (k) => a[k] * 0.2 + b[k] * 0.3 + c[k] * 0.5), n.length + ' שדות');
+}
+
 // מחזור צעד: זוויות
 for (const [name, v, run] of [['הליכה 1.3', 1.3, 0], ['הליכה 2.2', 2.2, 0], ['ריצה קלה 3.4', 3.4, 0.7], ['ריצה 6.4', 6.4, 1]]) {
   const c = fakeChar(), S = AN.createSolver(c), p = AN.newPose();

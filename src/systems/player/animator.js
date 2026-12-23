@@ -6,6 +6,7 @@
 // מרחב הדמות: Y למעלה, מבט אל ‎-Z, ימין = ‎+X. הקרקע בגובה 0 (שורש הדמות). בלי הקצאות בכל פריים.
 import * as THREE from 'three';
 import { JOINT, LEN, DIM } from './character.js';
+import { newPose, POSE_KEYS, copyPose, lerpPose } from './pose_ops.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -17,23 +18,7 @@ const smin = (a, b, k) => { const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1); re
 // aL*/aR* — זוויות היד (FK): sp כתף קדימה · ab הרחקה · tw סיבוב הזרוע · el מרפק · ft סיבוב האמה · hp/hr שורש כף היד · hy הטיית כף (פרונציה)
 // ik* — מטרת שורש כף היד ומשקל · hL*/hR* — כיוון כף היד במרחב הדמות: w משקל, f כיוון האצבעות, n כיוון כף היד (מוכפלים במשקל — כך מיזוג לינארי נכון)
 // fL*/fR* — אצבעות: c כיפוף, t אגודל, p אצבע מורה ישרה · gzy/gzp — עיניים · brw גבות · mth פה · blk עפעפיים
-export const POSE_KEYS = [
-  'hx', 'hy', 'hz', 'hp', 'hyaw', 'hr',
-  'sp', 'sy', 'sr', 'cp', 'cy', 'cr', 'np', 'ny', 'nr', 'hdp', 'hdy', 'hdr',
-  'lx', 'ly', 'lz', 'lp', 'lyaw', 'rx', 'ry', 'rz', 'rp', 'ryaw', 'kneeL', 'kneeR',
-  'aLsp', 'aLab', 'aLtw', 'aLel', 'aLft', 'aLhp', 'aLhr', 'aLhy',
-  'aRsp', 'aRab', 'aRtw', 'aRel', 'aRft', 'aRhp', 'aRhr', 'aRhy',
-  'ikLw', 'ikLx', 'ikLy', 'ikLz', 'ikRw', 'ikRx', 'ikRy', 'ikRz', 'elbL', 'elbR',
-  'hLw', 'hLfx', 'hLfy', 'hLfz', 'hLnx', 'hLny', 'hLnz', 'hRw', 'hRfx', 'hRfy', 'hRfz', 'hRnx', 'hRny', 'hRnz',
-  'fLc', 'fLt', 'fLp', 'fRc', 'fRt', 'fRp', 'gzy', 'gzp', 'brw', 'mth', 'blk',
-];
-const NK = POSE_KEYS.length;
-export function newPose() {
-  const p = {};
-  for (let i = 0; i < NK; i++) p[POSE_KEYS[i]] = 0;
-  return p;
-}
-export function copyPose(out, a) { for (let i = 0; i < NK; i++) out[POSE_KEYS[i]] = a[POSE_KEYS[i]]; return out; }
+export { newPose, POSE_KEYS, copyPose };
 
 // שמות השדות לכל צד — מוכנים מראש (בלי חיבור מחרוזות בכל פריים)
 const sideKeys = (s) => {
@@ -56,7 +41,7 @@ export function blendInto(out, a, b, t) {
   const kL = sL > 1e-6 ? bLw / sL : t, kR = sR > 1e-6 ? bRw / sR : t;
   const lx = a.ikLx + (b.ikLx - a.ikLx) * kL, ly = a.ikLy + (b.ikLy - a.ikLy) * kL, lz = a.ikLz + (b.ikLz - a.ikLz) * kL;
   const rx = a.ikRx + (b.ikRx - a.ikRx) * kR, ry = a.ikRy + (b.ikRy - a.ikRy) * kR, rz = a.ikRz + (b.ikRz - a.ikRz) * kR;
-  for (let i = 0; i < NK; i++) { const k = POSE_KEYS[i]; out[k] = a[k] + (b[k] - a[k]) * t; }
+  lerpPose(out, a, b, t);
   out.ikLx = lx; out.ikLy = ly; out.ikLz = lz; out.ikRx = rx; out.ikRy = ry; out.ikRz = rz;
   return out;
 }
@@ -415,11 +400,20 @@ export function createSolver(char) {
   const pole = new THREE.Vector3(), tgt = new THREE.Vector3(), hip = new THREE.Vector3();
   const qYaw = new THREE.Quaternion();
 
-  function leg(p, S) {
-    const K = S.K;
+  // שדות הצד נקראים במפורש (p[K.x] עם שני שמות מקצה מספר בכל קריאה)
+  const a_ = { sp: 0, tw: 0, ab: 0, el: 0, ft: 0, w: 0, x: 0, y: 0, z: 0, elb: 0, hp: 0, hr: 0, hy: 0, ow: 0, fx: 0, fy: 0, fz: 0, nx: 0, ny: 0, nz: 0 };
+  function loadL(p) {
+    const a = a_; a.sp = p.aLsp; a.tw = p.aLtw; a.ab = p.aLab; a.el = p.aLel; a.ft = p.aLft; a.w = p.ikLw; a.x = p.ikLx; a.y = p.ikLy; a.z = p.ikLz; a.elb = p.elbL;
+    a.hp = p.aLhp; a.hr = p.aLhr; a.hy = p.aLhy; a.ow = p.hLw; a.fx = p.hLfx; a.fy = p.hLfy; a.fz = p.hLfz; a.nx = p.hLnx; a.ny = p.hLny; a.nz = p.hLnz;
+  }
+  function loadR(p) {
+    const a = a_; a.sp = p.aRsp; a.tw = p.aRtw; a.ab = p.aRab; a.el = p.aRel; a.ft = p.aRft; a.w = p.ikRw; a.x = p.ikRx; a.y = p.ikRy; a.z = p.ikRz; a.elb = p.elbR;
+    a.hp = p.aRhp; a.hr = p.aRhr; a.hy = p.aRhy; a.ow = p.hRw; a.fx = p.hRfx; a.fy = p.hRfy; a.fz = p.hRfz; a.nx = p.hRnx; a.ny = p.hRny; a.nz = p.hRnz;
+  }
+  function leg(p, S, gx, gy, gz, gp, gyaw, knee) {
     hip.copy(S.hip).applyQuaternion(qH).add(pH);
-    tgt.set(p[K.gx], p[K.gy], p[K.gz]);
-    qYaw.setFromAxisAngle(UP, p.hyaw * 0.5 + p[K.gyaw] * 0.35 + p[K.knee]);
+    tgt.set(gx, gy, gz);
+    qYaw.setFromAxisAngle(UP, p.hyaw * 0.5 + gyaw * 0.35 + knee);
     pole.set(0, 0, -1).applyQuaternion(qYaw);
     pole.y += 0.9 * smooth(-0.05, -0.3, p.hp); // בישיבה הברכיים מצביעות למעלה־קדימה
     twoBone(hip, tgt, LEN.thigh, LEN.shin, pole, -1, qT, qK);
@@ -428,36 +422,36 @@ export function createSolver(char) {
     qInv.copy(qT).invert();
     S.shin.quaternion.copy(qK).premultiply(qInv);
     // כף הרגל: סטייה ונטייה (במרחב הדמות)
-    qe(qF, p[K.gp], p[K.gyaw], 0);
+    qe(qF, gp, gyaw, 0);
     qInv.copy(qK).invert();
     S.foot.quaternion.copy(qF).premultiply(qInv);
   }
 
-  function arm(p, S) {
-    const K = S.K, sx = S.sx;
-    qe(qU, p[K.sp], p[K.tw] * -sx, p[K.ab] * sx, 'XZY');
-    qe(qL, p[K.el], p[K.ft] * -sx * 0.5, 0, 'XYZ');
+  function arm(S) {
+    const A = a_, sx = S.sx;
+    qe(qU, A.sp, A.tw * -sx, A.ab * sx, 'XZY');
+    qe(qL, A.el, A.ft * -sx * 0.5, 0, 'XYZ');
     // במרחב הדמות
     qUm.multiplyQuaternions(qCm, qU);
     qLm.multiplyQuaternions(qUm, qL);
-    const w = p[K.w];
+    const w = A.w;
     if (w > 0.001) {
       pS.copy(S.shoulder).applyQuaternion(qCm).add(pC);
-      tgt.set(p[K.x], p[K.y], p[K.z]);
+      tgt.set(A.x, A.y, A.z);
       // המרפק: למטה, אחורה ומעט החוצה (+ הטיה). יד שחוצה את מרכז הגוף — המרפק החוצה (לא דרך החזה); יד גבוהה — המרפק קדימה־מטה
-      const eb = p[K.elb] * sx, cross = smooth(0.13, -0.06, tgt.x * sx), up = smooth(0, 0.3, tgt.y - pS.y);
+      const eb = A.elb * sx, cross = smooth(0.13, -0.06, tgt.x * sx), up = smooth(0, 0.3, tgt.y - pS.y);
       pole.set(sx * (0.3 + eb + 0.9 * cross), -0.75, 0.55 - 1.1 * up).normalize();
       twoBone(pS, tgt, LEN.upperArm, LEN.foreArm, pole, 1, qU2, qL2);
       if (w >= 0.999) { qUm.copy(qU2); qLm.copy(qL2); } else { qUm.slerp(qU2, w); qLm.slerp(qL2, w); }
     }
     // כף היד: FK (כולל הטיית כף), ואם יש כיוון רצוי — מיזוג אליו
-    qe(qF, p[K.hp], 0, p[K.hr] * sx, 'XYZ');
-    qY.setFromAxisAngle(UP, p[K.hy] * sx);
+    qe(qF, A.hp, 0, A.hr * sx, 'XYZ');
+    qY.setFromAxisAngle(UP, A.hy * sx);
     qG.multiplyQuaternions(qY, qF); // יחסית לאמה
-    const ow = p[K.ow];
+    const ow = A.ow;
     if (ow > 0.001) {
-      Y.set(-p[K.fx], -p[K.fy], -p[K.fz]);
-      X.set(p[K.nx], p[K.ny], p[K.nz]).multiplyScalar(-sx);
+      Y.set(-A.fx, -A.fy, -A.fz);
+      X.set(A.nx, A.ny, A.nz).multiplyScalar(-sx);
       if (Y.lengthSq() > 1e-8) {
         Y.normalize();
         X.addScaledVector(Y, -X.dot(Y));
@@ -503,8 +497,8 @@ export function createSolver(char) {
     pS.copy(OFF.spine).applyQuaternion(qH).add(pH);
     qCm.multiplyQuaternions(qSm, qC);
     pC.copy(OFF.chest).applyQuaternion(qSm).add(pS);
-    leg(p, L_); leg(p, R_);
-    arm(p, L_); arm(p, R_);
+    leg(p, L_, p.lx, p.ly, p.lz, p.lp, p.lyaw, p.kneeL); leg(p, R_, p.rx, p.ry, p.rz, p.rp, p.ryaw, p.kneeR);
+    loadL(p); arm(L_); loadR(p); arm(R_);
     // פנים ואצבעות — רק אם המודל תומך
     if (char.setHand) { char.setHand('L', clamp(p.fLc, 0, 1), clamp(p.fLt, 0, 1), clamp(p.fLp, 0, 1)); char.setHand('R', clamp(p.fRc, 0, 1), clamp(p.fRt, 0, 1), clamp(p.fRp, 0, 1)); }
     if (char.setGaze) char.setGaze(clamp(p.gzy, -0.45, 0.45), clamp(p.gzp, -0.25, 0.25));

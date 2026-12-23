@@ -10,6 +10,7 @@ import { createNpcAnim } from '@src/systems/player/npc/anim.js';
 import * as ACT from '@src/systems/player/action_pose.js';
 import { createFoot, stepFoot } from '@src/systems/player/foot.js';
 import { createBody } from '@body';
+const GN = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'take', 'lift', 'work', 'connect'];
 import * as PED from '@src/systems/peds/mesh.js';
 import * as SIM from '@src/systems/peds/sim.js';
 import LOOKS from '@src/../data/story/npc_looks.json';
@@ -59,7 +60,7 @@ function sampleProp(k) {
 // תסריט: [[שניות, {fwd, side, run, jump, talk, phone, look:[yaw,pitch]}]…] — הסימולציה האמיתית של foot.js ו-body.js עד הזמן t
 function makeYosefSim(c) {
   const ch = buildCharacter(c.opts || {});
-  for (const m of ch.materials) m.envMap = ENV;
+  for (const m of ch.materials || [ch.material]) m.envMap = ENV;
   const g = new THREE.Group(); g.add(ch.mesh);
   if (!createBody) { const s = AN.createSolver(ch), P = AN.newPose(); AN.idlePose(P, c.t || 1); s.solve(P); return { g, tris: ch.triangles, dispose: () => ch.dispose() }; }
   const b = createBody(ch), f = createFoot(), S = b.S, dt = 1 / 60;
@@ -73,6 +74,7 @@ function makeYosefSim(c) {
     S.talk = !!ctl.talk; S.phone = !!ctl.phone; if (ctl.talk && said !== ctl.talk) { said = ctl.talk; b.say(said, 4); }
     S.lookOn = !!ctl.look; if (ctl.look) { S.lookY = ctl.look[0]; S.lookP = ctl.look[1]; }
     if (c.fid && t > 0.5 && !forced) { forced = true; b.fidget.force(c.fid); }
+    if (c.ges && t < 0.03) b.gesture(c.ges, 99);
     if (c.gest) b.talker.force && t < 0.1 && b.talker.force(c.gest);
     if (c.act) { S.act = c.act; S.actK = Math.min(1, S.actK + dt * 2.2); }
     b.run(dt);
@@ -83,7 +85,7 @@ function makeYosefSim(c) {
 function makeYosef(c) {
   if (c.pose === 'sim') return makeYosefSim(c);
   const ch = buildCharacter(c.opts || {});
-  for (const m of ch.materials) { m.envMap = ENV; }
+  for (const m of ch.materials || [ch.material]) { m.envMap = ENV; }
   const s = AN.createSolver(ch);
   const A = AN.newPose(), Bp = AN.newPose(), P = AN.newPose();
   const t = c.t || 1.3;
@@ -114,7 +116,7 @@ function makeNpc(c) {
   if (k === 'sit' || k === 'car') { a.setSeat(k === 'car' ? 'car' : 'chair'); a.set('sit'); }
   if (k === 'talk') a.talk(true);
   const steps = Math.round((c.t || 1.6) * 60);
-  if (['watch', 'thanks', 'brace'].includes(k)) a.gesture(k, 99);
+  if (GN.includes(k)) a.gesture(k, 99);
   for (let i = 0; i < steps; i++) { if (c.gest && a.talker && i === Math.max(0, steps - 80)) a.talker.force(c.gest); a.update(1 / 60); }
   a.apply();
   if (n.setBlink) n.setBlink(c.blink || 0);

@@ -3,13 +3,14 @@
 // k — משקל 0..1 (כניסה ויציאה רכות). מרחב הדמות: Y למעלה, מבט אל ‎-Z, ימין ‎+X, הקרקע ב-0 (כמו animator.js).
 // HOLD — איפה החפץ נמצא ביחס לדמות (ההורה: הקבוצה של יוסף), לכל תנוחה שמחזיקים בה משהו.
 import { KL, KR, putHand, aimHand, fingers, gripBar } from './animator.js';
+import { gesturePose } from './gestures.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const ease = (t) => t * t * (3 - 2 * t);
 
-export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone'];
+export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.94, z: -0.34 },
@@ -18,9 +19,11 @@ export const HOLD = {
   give: { x: 0.14, y: 1.08, z: -0.6 },
   fuel: { x: 0.3, y: 0.95, z: -0.46 },
   work: { x: 0.13, y: 0.98, z: -0.5 },
+  connect: { x: 0.04, y: 1.04, z: -0.5 },
+  take: { x: 0, y: 1.07, z: -0.5 },
 };
 // קצב הכניסה של התנוחה (1/שנ'): הרמת חפץ — מתכופפים ומרימים, לא "קופצים" אליו
-export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2 };
+export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8 };
 const LIFT = { carry: 0.62, carryHeavy: 0.55, carrySmall: 0.25 };
 // ברירת מחדל למידות החפץ: חצי רוחב, גובה, חצי עומק (מ')
 export const DEF_BOX = { hw: 0.2, h: 0.24, hd: 0.15 };
@@ -118,6 +121,8 @@ export function actionPose(p, kind, k, t, box) {
       p.sy -= 0.12 * e; p.hdy -= 0.12 * e; p.hdp += 0.18 * e; p.gzp -= 0.08 * e; p.hp += 0.05 * e;
       break;
     case 'phone': phonePose(p, e, t); break;
+    case 'connect': gesturePose(p, 'connect', e, t); break;
+    case 'take': gesturePose(p, 'take', e, 0.4); break; // מושיט שתי ידיים לקבל — כל עוד הפעולה נמשכת
     default:
       break;
   }

@@ -231,6 +231,7 @@ export function createNpc(ctx) {
     return true;
   }
 
+  function dropHeld(n) { if (n.held) { if (n.grip && n.held.parent === n.grip) n.grip.remove(n.held); n.held = null; } }
   function clearProps(n) {
     const pr = n.prop;
     n.prop = null; n.studio = null;
@@ -248,6 +249,7 @@ export function createNpc(ctx) {
     if (!n) return false;
     if (director.active() === id) director.cancel();
     if (n.rider) riders.drop(n);
+    dropHeld(n);
     clearProps(n);
     root.remove(n.group);
     n.b.dispose();
@@ -659,11 +661,26 @@ export function createNpc(ctx) {
       n.anim.wave(on);
       return true;
     },
-    // מחווה קצרה: 'brace' (נאחז) · 'watch' (מסתכל בשעון) · 'thanks' (יד על הלב) — jobs/taxi.js
+    // מחווה בשם ל-sec שניות (gestures.js): brace · watch · thanks · nod · shake · shrug · think · count · open · beckon · give · take ·
+    // lift · work · connect. null — מפסיקים. שם או דמות לא מוכרים — false
     gesture(id, kind, sec) {
       const n = npcs.get(id);
       if (!n || !n.anim.gesture) return false;
-      n.anim.gesture(kind, sec);
+      return n.anim.gesture(kind, sec) !== false;
+    },
+    // חפץ ביד ימין (Object3D): נתלה בנקודת האחיזה של כף היד — ציר Y לאורך האצבעות (‎-Y אל הקצות), ‎-X אל כף היד. המיקום והסיבוב
+    // של החפץ עצמו נשמרים (יחסית לנקודה). null — מורידים. הגאומטריה והחומרים נשארים של מי שהעביר (לא משחררים אותם)
+    hold(id, obj) {
+      const n = npcs.get(id);
+      if (!n || (obj && !obj.isObject3D)) return false;
+      const hand = n.b.bones && n.b.bones.handR;
+      if (!hand) return false;
+      dropHeld(n);
+      if (obj) {
+        if (!n.grip) { n.grip = new THREE.Group(); n.grip.name = 'npc-grip'; n.grip.position.set(-0.024, -0.082, 0); hand.add(n.grip); }
+        n.grip.add(obj); n.held = obj;
+      }
+      n.anim.hold(!!obj);
       return true;
     },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים

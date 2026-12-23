@@ -64,6 +64,7 @@ export default function createPlayer() {
   let envTex = null, envCheck = 0;
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
+  const matOf = () => char.material || char.materials; // המודל החדש — חומר יחיד (אז אין צורך ב-onepass); הישן — שלושה
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
   const onCollision = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.impulse / 40, 0.05, 0.8)); };
   const onLanded = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp((e.airtime || 0) * 0.35, 0.05, 0.5)); };
@@ -363,13 +364,13 @@ export default function createPlayer() {
     puppet(p) {
       if (!p) {
         if (pup && pup.layer && char) char.mesh.layers.disable(pup.layer);
-        if (pup && char) { char.mesh.material = char.materials; char.mesh.castShadow = true; }
+        if (pup && char) { char.mesh.material = matOf(); char.mesh.castShadow = true; }
         pup = null; if (body) body.reset();
         return true;
       }
       if (![p.x, p.y, p.z].every(Number.isFinite)) return false;
       if (!pup && char) {
-        try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } char.mesh.material = onePass; } catch (e) { onePass = null; }
+        if (!char.material) try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } char.mesh.material = onePass; } catch (e) { onePass = null; }
         char.mesh.castShadow = false; // בתוך מבנה הגג מצל ממילא — בלי מעבר צל לדמות (קריאת ציור פחות)
       }
       if (!pup) { if (body) body.reset(); pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
@@ -421,6 +422,13 @@ export default function createPlayer() {
     // phoneCall(sec) — שיחת טלפון: ברגל, בלי פעולה אחרת — הטלפון ליד האוזן (missions/comms.js, שורות 'call'); 0 — סוף
     phoneCall(sec) { phoneUntil = sec > 0 ? simT + sec : Math.min(phoneUntil, simT + 0.1); return true; },
     phoning: () => simT < phoneUntil,
+    // מחווה בשם (gestures.js — אותם שמות כמו npc.gesture), ל-sec שניות: רק ברגל וכשאין setAction. null — מפסיקים; שם לא מוכר — false
+    gesture(kind, sec) {
+      if (!body) return false;
+      if (!kind) return body.gesture(null);
+      if (state !== 'foot' || act.want) return false;
+      return body.gesture(kind, sec);
+    },
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
       if (!on) { fly = null; emitCam(); return true; }
@@ -583,7 +591,7 @@ export default function createPlayer() {
     const tex = ctx.api('render').envMap() || null;
     if (tex === envTex) return;
     envTex = tex;
-    for (const m of char.materials) { m.envMap = tex; m.needsUpdate = true; }
+    for (const m of char.materials || [char.material]) { m.envMap = tex; m.needsUpdate = true; }
     if (onePass) { onePass.envMap = tex; onePass.needsUpdate = true; }
   }
 
@@ -846,7 +854,7 @@ export default function createPlayer() {
       if (vid) setDoor(V(), vid, 0);
       if (phone) { phone.userData.dispose(); phone.removeFromParent(); phone = null; }
       ctx && ctx.api('render').remove(root);
-      if (char) { char.mesh.material = char.materials; char.dispose(); }
+      if (char) { char.mesh.material = matOf(); char.dispose(); }
       if (onePass) { onePass.dispose(); onePass = null; }
     },
     api,

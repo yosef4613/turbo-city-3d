@@ -4,17 +4,15 @@
 // createGaze — עיניים, ראש וגוף אל מטרת מבט: העיניים קודם (קפיצת מבט), הראש אחריהן, הגוף מעט; מצמוץ
 // createFidget — תנועות קטנות ונדירות בעמידה (מסדר שרוול, שעון, יד על המותן, ידיים שלובות)
 // הכול דטרמיניסטי (בלי Math.random) ובלי הקצאות בכל פריים.
-import { POSE_KEYS, KL, KR, putHand, aimHand, fingers, breath } from './animator.js';
+import { newPose, copyPose, KL, KR, putHand, aimHand, fingers, breath } from './animator.js';
 import { DIM } from './character.js';
+import { diffPose, addPose } from './pose_ops.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const PI2 = Math.PI * 2;
 const wrap = (a) => { a = (a + Math.PI) % PI2; if (a < 0) a += PI2; return a - Math.PI; };
-const NK = POSE_KEYS.length;
-const IKPOS = new Set(['ikLx', 'ikLy', 'ikLz', 'ikRx', 'ikRy', 'ikRz']);
-const PLAIN = POSE_KEYS.filter((k) => !IKPOS.has(k));
 
 export function rng32(seed) {
   let a = (seed * 2654435761) >>> 0 || 0x9e3779b9;
@@ -29,36 +27,28 @@ export function rng32(seed) {
 
 // ---------- אינרציה ----------
 export function createInertia() {
-  const last = {}, off = {};
-  for (let i = 0; i < NK; i++) { last[POSE_KEYS[i]] = 0; off[POSE_KEYS[i]] = 0; }
+  const last = newPose(), off = newPose();
   let dur = 0.25, t = 1, has = false, pend = false;
-  const side = (p, K, d) => {
-    // המשקל כבר הוחלק (שדה רגיל). המקום: תנוחה חדשה בלי IK — היד משתחררת מהמקום האחרון
-    const wNew = off[K.w + '_n'];
-    if (wNew <= 0.001) { p[K.x] = last[K.x]; p[K.y] = last[K.y]; p[K.z] = last[K.z]; }
-    else { p[K.x] += off[K.x] * d; p[K.y] += off[K.y] * d; p[K.z] += off[K.z] * d; }
-  };
   return {
     start(d) { if (has) { dur = Math.max(0.04, d); pend = true; } },
     reset() { has = false; t = 1; pend = false; },
     apply(p, dt) {
       if (pend) {
         pend = false; t = 0;
-        for (let i = 0; i < PLAIN.length; i++) { const k = PLAIN[i]; off[k] = last[k] - p[k]; }
-        for (let i = 0; i < 2; i++) {
-          const K = i ? KR : KL;
-          if (last[K.w] > 0.001) { off[K.x] = last[K.x] - p[K.x]; off[K.y] = last[K.y] - p[K.y]; off[K.z] = last[K.z] - p[K.z]; }
-          else off[K.x] = off[K.y] = off[K.z] = 0;
-        }
+        diffPose(off, last, p);
+        // היד הייתה בלי IK — אין מקום "אחרון" להתחיל ממנו
+        if (last.ikLw <= 0.001) off.ikLx = off.ikLy = off.ikLz = 0;
+        if (last.ikRw <= 0.001) off.ikRx = off.ikRy = off.ikRz = 0;
       }
       if (t < 1) {
         t = Math.min(1, t + dt / dur);
-        const d = 1 - t * t * t * (t * (6 * t - 15) + 10);
-        off.ikLw_n = p.ikLw; off.ikRw_n = p.ikRw;
-        for (let i = 0; i < PLAIN.length; i++) { const k = PLAIN[i]; p[k] += off[k] * d; }
-        side(p, KL, d); side(p, KR, d);
+        const d = 1 - t * t * t * (t * (6 * t - 15) + 10), wL = p.ikLw, wR = p.ikRw;
+        addPose(p, off, d);
+        // התנוחה החדשה בלי IK: היד משתחררת מהמקום האחרון שלה (ולא "נמשכת" אל הראשית)
+        if (wL <= 0.001) { p.ikLx = last.ikLx; p.ikLy = last.ikLy; p.ikLz = last.ikLz; }
+        if (wR <= 0.001) { p.ikRx = last.ikRx; p.ikRy = last.ikRy; p.ikRz = last.ikRz; }
       }
-      for (let i = 0; i < NK; i++) { const k = POSE_KEYS[i]; last[k] = p[k]; }
+      copyPose(last, p);
       has = true;
     },
     last, busy: () => t < 1,
