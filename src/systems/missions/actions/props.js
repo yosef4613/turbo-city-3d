@@ -509,3 +509,5 @@ export function makeProp(kind, opts = {}) {
   return p;
 }
 export const PROP_KINDS = Object.keys(B);
+// חפצים של פרק (ch<N>_props.js): registerProp('kind', (opts) => ({ group, size, height, dispose })) — ואז הם עובדים בכל סוגי השלבים
+export const registerProp = (kind, fn) => { B[kind] = fn; };

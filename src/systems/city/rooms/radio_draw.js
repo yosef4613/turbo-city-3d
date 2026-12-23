@@ -1,5 +1,5 @@
 // "קול טורבו" מבפנים (מכונה 63) — הריהוט: ציור לכל סוג ב-radio_data.js, תוספות לכל חדר וסגנונות. מקומי: הפנים אל ‎-z, y מהרצפה.
-import { m } from './kit_mat.js';
+import { m } from './civic_mat.js';
 import * as D from './radio_data.js';
 import * as L from './radio_logic.js';
 import * as Art from './radio_art.js';
@@ -251,13 +251,13 @@ const panel = (x, z, o = {}) => ({ x, z, w: 1.3, d: 0.22, power: 0.8, range: 3.4
 export function roomStyles() {
   const oakDado = m('slats', '#99683c'), base = m('veneer', '#5c3820'), white = m('plaster', '#ddd8ca');
   return {
-    lobby: { floor: m('terrazzo', '#aaa393', { gloss: 0.18 }), wall: m('plaster', '#d6cdb8'), dado: oakDado, dadoH: 1.1, rail: OAKL, base, ceil: white, light: 0.82, lamps: [...pools('lobby'), panel(-0.5, -1.6), panel(5.6, -1.6), panel(11.6, -1.6), panel(3.4, -6.8), panel(10, -6.8)] },
-    booth: { floor: m('carpet', '#587683'), wall: m('plaster', '#b9cace'), dado: m('slats', '#4f8791'), dadoH: 1.1, rail: OAKL, base: m('veneer', '#235f6e'), ceil: white, light: 0.82, lamps: [...pools('booth'), panel(-6, -2.6), panel(-6, -6.6), panel(-12, -6.8)] },
-    studio: { floor: m('wood', '#99683c', { gloss: 0.16 }), wall: m('plaster', '#4f828e'), dado: m('slats', '#7d5030'), dadoH: 1.15, rail: GOLD, base, ceil: m('plaster', '#a89576'), walls: { n: m('plaster', '#8a5a36') }, light: 0.86, lamps: [...pools('studio'), panel(-3.6, -11, { color: '#ffe2ae' }), panel(3.6, -11, { color: '#ffe2ae' })] },
-    tech: { floor: m('carpet', '#5b6d79'), wall: m('plaster', '#9fb4bc'), dado: m('slats', '#678590'), dadoH: 1.1, base: m('flat', '#38464e'), ceil: m('plaster', '#cbd0cf'), light: 0.86, lamps: [...pools('tech'), panel(-9, -11.4), panel(-9, -16)] },
-    meeting: { floor: m('wood', '#99683c', { gloss: 0.14 }), wall: m('plaster', '#d3c9b2'), dado: oakDado, dadoH: 1.0, rail: OAKL, base, ceil: white, light: 0.8, lamps: [...pools('meeting'), panel(10.4, -12), panel(10.4, -15.2)] },
-    library: { floor: m('wood', '#8a5c36', { gloss: 0.14 }), wall: m('plaster', '#cfbc93'), dado: m('slats', '#7d5030'), dadoH: 1.1, base, ceil: m('plaster', '#d8d0bc'), light: 0.84, lamps: [...pools('library'), panel(2, -21.8, { color: '#ffe6b8' }), panel(8, -21.8, { color: '#ffe6b8' })] },
-    store: { floor: m('concrete', '#8f8f89'), wall: m('plaster', '#bbbab0'), dado: m('plaster', '#788c8c'), dadoH: 1.1, base: m('hazard', '#ffffff'), ceil: m('plaster', '#bfbfb8'), light: 0.82, lamps: [...pools('store'), panel(-5.5, -21.6), panel(-11, -21.6)] },
+    lobby: { floor: m('terrazzo', '#aaa393', { gloss: 0.18 }), wall: m('plaster', '#d6cdb8'), dado: oakDado, dadoH: 1.1, rail: OAKL, base, ceil: white, light: 1.08, lamps: [...pools('lobby'), panel(-0.5, -1.6), panel(5.6, -1.6), panel(11.6, -1.6), panel(3.4, -6.8), panel(10, -6.8)] },
+    booth: { floor: m('carpet', '#587683'), wall: m('plaster', '#b9cace'), dado: m('slats', '#4f8791'), dadoH: 1.1, rail: OAKL, base: m('veneer', '#235f6e'), ceil: white, light: 1.08, lamps: [...pools('booth'), panel(-6, -2.6), panel(-6, -6.6), panel(-12, -6.8)] },
+    studio: { floor: m('wood', '#99683c', { gloss: 0.16 }), wall: m('plaster', '#4f828e'), dado: m('slats', '#7d5030'), dadoH: 1.15, rail: GOLD, base, ceil: m('plaster', '#a89576'), walls: { n: m('plaster', '#8a5a36') }, light: 1.14, lamps: [...pools('studio'), panel(-3.6, -11, { color: '#ffe2ae' }), panel(3.6, -11, { color: '#ffe2ae' })] },
+    tech: { floor: m('carpet', '#5b6d79'), wall: m('plaster', '#9fb4bc'), dado: m('slats', '#678590'), dadoH: 1.1, base: m('flat', '#38464e'), ceil: m('plaster', '#cbd0cf'), light: 1.14, lamps: [...pools('tech'), panel(-9, -11.4), panel(-9, -16)] },
+    meeting: { floor: m('wood', '#99683c', { gloss: 0.14 }), wall: m('plaster', '#d3c9b2'), dado: oakDado, dadoH: 1.0, rail: OAKL, base, ceil: white, light: 1.06, lamps: [...pools('meeting'), panel(10.4, -12), panel(10.4, -15.2)] },
+    library: { floor: m('wood', '#8a5c36', { gloss: 0.14 }), wall: m('plaster', '#cfbc93'), dado: m('slats', '#7d5030'), dadoH: 1.1, base, ceil: m('plaster', '#d8d0bc'), light: 1.11, lamps: [...pools('library'), panel(2, -21.8, { color: '#ffe6b8' }), panel(8, -21.8, { color: '#ffe6b8' })] },
+    store: { floor: m('concrete', '#8f8f89'), wall: m('plaster', '#bbbab0'), dado: m('plaster', '#788c8c'), dadoH: 1.1, base: m('hazard', '#ffffff'), ceil: m('plaster', '#bfbfb8'), light: 1.08, lamps: [...pools('store'), panel(-5.5, -21.6), panel(-11, -21.6)] },
   };
 }
 const sign = (s) => ({ sign: s, signBg: '#1f5563' }), woodDoor = (s) => ({ color: '#8a5a34', frameColor: '#5c3820', ...sign(s) });
