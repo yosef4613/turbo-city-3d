@@ -1,10 +1,10 @@
-// פנים — אטלס הסחורה: כל מה שמונח על מדף מצויר בקוד על קנבס אחד (2048×2560) פעם אחת ונשמר בין כניסות.
+// פנים — אטלס הסחורה: כל מה שמונח על מדף מצויר בקוד על קנבס אחד (2048×2944) פעם אחת ונשמר בין כניסות.
 // "שורה" (row) = רצועה של מדף שלם: 2 מ' × 0.375 מ' (512×96 פיקסלים), רקע שקוף, המוצרים עומדים על הקצה התחתון.
 // "תא" (cell) = ציור בודד (תמונה, מתלה בגדים, לוח כלים, מסך…). הערכה (kit.js) מציבה אותם על מדפים אמיתיים.
 // הוספת מוצר: row('שם', draw) — draw(g, w, h, rnd) מצייר ב-0..w, ‏h למטה. בלי נשים, בלי ספורט, בלי דתות אחרות.
 import * as THREE from 'three';
 
-export const GW = 2048, GH = 2560;
+export const GW = 2048, GH = 2944;
 export const ROW_W = 512, ROW_H = 96, ROW_LEN = 2.0; // מטרים
 const CELLS = [], IDX = new Map();
 export function cell(name, w, h, draw) { const c = { name, w, h, draw }; const old = IDX.get(name); if (old) { Object.assign(old, c); return; } CELLS.push(c); IDX.set(name, c); }
