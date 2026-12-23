@@ -567,7 +567,7 @@
    "name": "שבתאי מפענח",
    "giver": "shabtai",
    "summary": "שלושה רמזים, שולחן ריק, ושבתאי. מביאים לו את הכול, ורואים מה יוצא ביחד.",
-   "start": {"after": ["m14"], "delay": 0, "clock": 0.35},
+   "start": {"after": ["m14"], "delay": 0, "clock": 0.35, "bridge": {"kind": "call", "char": "shabtai", "after": 8, "remind": 60, "cut": {"at": {"x": 2011, "z": 1765, "heading": 3.08, "label": "שדרות העצמאות"}, "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
