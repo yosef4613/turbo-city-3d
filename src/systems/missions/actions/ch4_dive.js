@@ -435,6 +435,11 @@ const pier_chest = {
     st.box = chestOf(E); // בוקר: השמש נמוכה מעל הבניינים (לא קופצים בזמן)
     if (!st.box) { st.box = dressChest(REAL.spawnProp(REAL.rt(E), 'chest', {}, { ...st.spot, h: Math.PI / 2 })); st.phase = 'open'; }
   },
+  // יוסף מול התיבה, 1.12 מ' ממרכזה, פנים אליה — גם אם עמד בדיוק על המקום שלה
+  stand(st, E) {
+    const p = E.pos(), q = st.spot, L = dist(p, q), ux = L > 0.25 ? (p.x - q.x) / L : -1, uz = L > 0.25 ? (p.z - q.z) / L : 0;
+    st.me = { x: q.x + ux * 1.12, z: q.z + uz * 1.12 }; st.a = headingOf(-ux, -uz); P(E).teleport(st.me.x, st.me.z, st.a);
+  },
   boatAt(st, E) { const v = st.box && st.box.vid && V(E).get(st.box.vid); return v ? { x: v.x, z: v.z } : st.dk; },
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); st.cam.tick(dt);
@@ -460,7 +465,10 @@ const pier_chest = {
   },
   shot(st, n) {
     const q = st.spot, a = st.a, y = q.y, rx = Math.cos(a), rz = Math.sin(a), fx = fwdX(a), fz = fwdZ(a), m = st.me; // a — הכיוון מיוסף אל התיבה
-    if (n === 0) st.cam.go({ x: q.x + rx * 2.7 + fx * 1.1, y: y + 1.5, z: q.z + rz * 2.7 + fz * 1.1, lx: q.x - fx * 0.3, ly: y + 0.5, lz: q.z - fz * 0.3, fov: 44 }, { x: q.x + rx * 1.5 + fx * 0.95, y: y + 1.35, z: q.z + rz * 1.5 + fz * 0.95, lx: q.x, ly: y + 0.38, lz: q.z, fov: 42 }, 2.6);
+    if (n === 0) { // מהצד של יוסף: הוא, המנעול, והמכסה שנפתח ממנו והלאה
+      const C = (side, f, h, lf, ly, fov) => ({ x: q.x + rx * side + fx * f, y: y + h, z: q.z + rz * side + fz * f, lx: q.x + fx * lf, ly: y + ly, lz: q.z + fz * lf, fov });
+      st.cam.go(C(2.7, -0.7, 1.5, -0.45, 0.7, 46), C(1.75, -0.75, 1.55, -0.3, 0.5, 46), 2.6);
+    }
     else st.cam.go({ x: m.x - fx * 0.55 + rx * 1.0, y: y + 1.95, z: m.z - fz * 0.55 + rz * 1.0, lx: m.x + fx * 0.6 + rx * 0.1, ly: y + 1.12, lz: m.z + fz * 0.6 + rz * 0.1, fov: 46 }, { x: m.x - fx * 0.25 + rx * 0.62, y: y + 1.82, z: m.z - fz * 0.25 + rz * 0.62, lx: m.x + fx * 0.62 + rx * 0.12, ly: y + 1.14, lz: m.z + fz * 0.62 + rz * 0.12, fov: 40 }, 7);
   },
   interact(M, s, st, E) {
@@ -469,13 +477,13 @@ const pier_chest = {
       c.cargo = c.cargo.filter((q) => q !== st.box); st.box.state = 'carry'; st.box.vid = null; c.hand = st.box; P(E).setAction('carryHeavy', { prop: st.box.group }); REAL.act(M, s, E, 'unload', st.box); st.phase = 'carry'; sfx(E, 'pickup', 0.7); E.stepChanged(M); return true;
     }
     if (st.phase === 'carry' && near(p, st.spot, 2.4)) {
-      P(E).setAction(null, { prop: null }); c.hand = null; REAL.placeAt(c, st.box, { ...st.spot, h: headingOf(p.x - st.spot.x, p.z - st.spot.z) + Math.PI }); st.box.state = 'placed'; REAL.act(M, s, E, 'place', st.box); st.phase = 'open'; sfx(E, 'bump', 0.6); E.stepChanged(M); return true;
+      P(E).setAction(null, { prop: null }); c.hand = null; if (dist(p, st.spot) < 1.12) pier_chest.stand(st, E); /* לא מניחים אותה על הרגליים */ { const w = E.pos(); REAL.placeAt(c, st.box, { ...st.spot, h: headingOf(st.spot.x - w.x, st.spot.z - w.z) }); } st.box.state = 'placed'; REAL.act(M, s, E, 'place', st.box); st.phase = 'open'; sfx(E, 'bump', 0.6); E.stepChanged(M); return true;
     }
     if (st.phase === 'open' && near(p, st.spot, 2.4)) {
       st.phase = 'look'; st.t = 0; REAL.setMark(c, null); { const b = typeof document !== 'undefined' && document.querySelector('.tcui .banner'); if (b) b.classList.remove('on'); } // כותרת שנשארה (הניצחון במירוץ) לא יושבת על התמונה
       lockPlayer(E, true);
-      const L = dist(p, st.spot) || 1, ux = L > 0.05 ? (p.x - st.spot.x) / L : -1, uz = L > 0.05 ? (p.z - st.spot.z) / L : 0; st.me = { x: st.spot.x + ux * 1.12, z: st.spot.z + uz * 1.12 }; st.a = headingOf(-ux, -uz); P(E).teleport(st.me.x, st.me.z, st.a);
-      REAL.placeAt(c, st.box, { ...st.spot, h: st.a + Math.PI }); P(E).setAction('inspect'); REAL.act(M, s, E, 'inspect', st.box); pier_chest.shot(st, 0); E.stepChanged(M); return true;
+      pier_chest.stand(st, E);
+      REAL.placeAt(c, st.box, { ...st.spot, h: st.a }); P(E).setAction('inspect'); REAL.act(M, s, E, 'inspect', st.box); pier_chest.shot(st, 0); E.stepChanged(M); return true;
     }
     return false;
   },
