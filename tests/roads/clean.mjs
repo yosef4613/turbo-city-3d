@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { buildNet, hits, samplesIn, triY, ROOT } from './lib.mjs';
 import * as ROADS from '../../src/systems/city/roads.js';
 import { pointInPoly } from '../../src/shared/terrain.js';
+import { buildFurniture } from '../../src/systems/city/street/furniture.js';
 import { SPEC as ROCKSLIDE } from '../../src/systems/city/rockslide.js';
 
 const args = process.argv.slice(2);
@@ -259,27 +260,12 @@ const objCount = {};
     for (const s of [-0.5, 0, 0.5]) check('billboard', b.x + ux * W * s, b.z + uz * W * s, 0.3, `שלט חוצות ${b.id}`);
   }
   for (const s of B.signalHeads || []) check('signal', s.x, s.z, 0.15, `עמוד רמזור (n${s.node})`);
-  // תפאורת רחוב (props.js — אותו חישוב): ספסלים, פחים, ברזים ותמרורי עצור
-  const hash1 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-  const sampleAt = (S, s) => {
-    let i = 1; while (i < S.length - 1 && S[i].s < s) i++;
-    const a = S[i - 1], b = S[i], t = Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s || 1)));
-    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx + (b.tx - a.tx) * t, tz: a.tz + (b.tz - a.tz) * t };
-  };
-  for (const qd of E) {
-    if (!qd.samples || qd.samples.length < 2 || qd.sw < 2.4 || qd.e.bridge) continue;
-    if (qd.dist === 'rural' || qd.dist === 'port_airport') continue;
-    const S = qd.samples;
-    if (S[S.length - 1].s - S[0].s < 30) continue;
-    let k = 0;
-    for (let s = S[0].s + 12; s < S[S.length - 1].s - 12; s += 26, k++) {
-      const p = sampleAt(S, s), tl = Math.hypot(p.tx, p.tz) || 1, rx = -p.tz / tl, rz = p.tx / tl;
-      const side = (k + qd.e.id) % 2 ? 1 : -1;
-      const hsh = hash1(qd.e.id * 101 + k);
-      if (hsh >= 0.8) continue;
-      const off = hsh < 0.7 ? qd.hw + qd.sw - 0.7 : qd.hw + 0.45;
-      check(hsh < 0.42 ? 'bench' : hsh < 0.7 ? 'bin' : 'hydrant', p.x + rx * off * side, p.z + rz * off * side, 0.2, `${hsh < 0.42 ? 'ספסל' : hsh < 0.7 ? 'פח' : 'ברז כיבוי'} (e${qd.e.id})`);
-    }
+  // ריהוט הרחוב (street/furniture.js — אותה פונקציה של המשחק, בלי הציור ובלי מה שלפני החנויות: השלטים נבנים עם הבניינים):
+  // תחנות, ספסלים, פחים, ארונות… — המרכז ושני הקצוות של כל פריט
+  const furn = buildFurniture({ world, net, env: { H, signs: [] }, signalHeads: B.signalHeads, kindOf: () => 0, P: () => null, addB() {}, item: () => 0, pose: () => null });
+  for (const f of furn.placed) {
+    const ux = Math.cos(f.ang), uz = -Math.sin(f.ang);
+    for (const e of [-1, 0, 1]) check(f.kind, f.x + ux * f.hl * e, f.z + uz * f.hl * e, Math.min(0.2, f.hd), `${f.kind} (${f.id})`);
   }
   for (const j of J) {
     if (j.type !== 'junction' || j.n.signal || j.list.length < 3) continue;
