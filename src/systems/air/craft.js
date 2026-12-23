@@ -5,15 +5,15 @@ export function createCraft({ call, api, cfg }) {
   const C = {
     air: V, typeOf, ready: (m) => !!typeOf(m), pad: (id) => { const a = V(); return (a && a.pad && a.pad(id)) || null; },
     /** כלי עומד במקום. at: {x, y?, z, h} */
-    spawn(m, at, look = {}) { const a = V(), type = typeOf(m); if (!a || !type) return null; const vid = a.spawn(type, { x: at.x, z: at.z, y: at.y, heading: at.h || 0 }, { color: look.color, accent: look.accent, logo: look.logo, model: m.id, force: true }); if (vid) C.look(vid, look); return vid || null; },
+    spawn(m, at, look = {}) { const a = V(), type = typeOf(m); if (!a || !type) return null; const vid = a.spawn(type, { x: at.x, z: at.z, y: Number.isFinite(at.y) ? at.y : 3, heading: at.h || 0 }, { color: look.color, accent: look.accent, logo: look.logo, driver: 'none' }); if (vid) C.look(vid, look); return vid || null; },
     look(vid, l) { if (l.color) call('vehicles', 'setColor', vid, l.color); const a = V(); if (a && a.setLook) a.setLook(vid, { color: l.color, accent: l.accent, logo: l.logo }); },
-    move(vid, at) { const v = C.get(vid); if (!v) return; call('vehicles', 'teleport', vid, { x: at.x, y: at.y, z: at.z, heading: at.h || 0 }); },
+    move(vid, at) { const v = C.get(vid); if (!v) return; call('vehicles', 'teleport', vid, { x: at.x, y: Number.isFinite(at.y) ? at.y : 3, z: at.z, heading: at.h || 0 }); },
     despawn(vid) { if (vid) call('vehicles', 'despawn', vid); }, get: (vid) => (vid ? call('vehicles', 'get', vid) : null) || null,
     enter: (vid) => { const a = V(); return a && a.enter ? a.enter(vid) : call('player', 'enter', vid, true); },
     /** מצב טיסה אחיד למבחן: {x, y, z, h, agl, speed, vy, ground, dmg} */
     pose(vid) {
       const v = C.get(vid); if (!v) return null; const a = V(), s = (a && a.state && a.state(vid)) || {}, g = call('world', 'heightAt', v.x, v.z), agl = Number.isFinite(s.agl) ? s.agl : v.y - (Number.isFinite(g) ? g : 3), pick = (...q) => q.find((x) => Number.isFinite(x));
-      return { x: v.x, y: v.y, z: v.z, h: v.heading, agl, speed: Math.abs(pick(s.speed, s.v, v.speed, 0)), vy: pick(s.vs, s.vy, NaN) ?? NaN, ground: s.ground != null ? !!s.ground : s.onGround != null ? !!s.onGround : agl < 0.5, dmg: pick(s.damage, v.damage, 0) };
+      return { x: v.x, y: v.y, z: v.z, h: v.heading, agl, speed: Number.isFinite(s.kmh) ? s.kmh / 3.6 : Math.abs(pick(v.speed, 0)), vy: pick(s.vs, s.vy, NaN) ?? NaN, ground: s.ground != null ? !!s.ground : s.onGround != null ? !!s.onGround : agl < 0.5, dmg: pick(s.damage, v.damage, 0) };
     },
   };
   void cfg; return C;

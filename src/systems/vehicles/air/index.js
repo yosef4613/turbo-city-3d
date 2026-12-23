@@ -52,6 +52,7 @@ export function createAir(host) {
       const p = pads.at(x, z, null, 1.2);
       if (p && p.high && p.y <= y && p.y > h - 1) { h = p.y; water = false; kind = 'pad'; }
     }
+    { const p = pads.at(x, z, null, 0); if (p && !p.high && p.y > h && p.y <= y + 0.5 && p.y - h < 4) { h = p.y; water = false; kind = 'ground'; } } // המנחת בבית מוגבה מהקרקע (r5-air-shop)
     out.y = h; out.kind = kind; out.water = water;
     return out;
   }

@@ -33,6 +33,13 @@ function archRoof(g, b, over, seg, open) {
   for (const [x, s] of [[x0, -1], [x1, 1]]) { const q = [[x, y0, z0], [x, y0, z1], [x, y0 + T, z1], [x, y0 + T, z0]]; if (s < 0) g.quadAuto(q[0], q[1], q[2], q[3], N.navy, PL); else g.quadAuto(q[3], q[2], q[1], q[0], N.navy, PL); }
   return Y;
 }
+/** משולשי התנגשות לקרן של כלי הטיס (city.raycast): קירות וגג קשתי — נוחתים על הגג ולא עוברים דרכו */
+function shellTris(env, id, b, Y, over, seg, walls) {
+  const t = [], q = (a, c, d, e) => t.push(a, c, d, a, d, e), G = AIR.G, y = G + b.h;
+  for (let i = 0; i < seg; i++) { const x0 = b.x0 - over + ((b.x1 - b.x0 + over * 2) * i) / seg, x1 = b.x0 - over + ((b.x1 - b.x0 + over * 2) * (i + 1)) / seg; q([x0, Y(x0) + 0.45, b.z0 - over], [x1, Y(x1) + 0.45, b.z0 - over], [x1, Y(x1) + 0.45, b.z1 + over], [x0, Y(x0) + 0.45, b.z1 + over]); }
+  for (const [ax, az, bx, bz] of walls) q([ax, G, az], [bx, G, bz], [bx, y, bz], [ax, y, az]);
+  env.addColliderTris(t.flat(), id);
+}
 /** השלמת הקיר עד הקשת (משולשים), בקו z; s — לאן הפנים */
 function gable(g, Y, x0, x1, yTop, z, s, c, par, seg) {
   for (let i = 0; i < seg; i++) {
@@ -126,7 +133,7 @@ export function buildAircenter(L, env) {
     g.box(A.doorS.x + u, G + 6.7, H.z1 + 0.25, 25, 0.5, 0.35, 0, N.navy, PL);
   }
   sign(cell(768, 128, (q, w, h) => text(q, w, h, 'טורבו אוויר · הכניסה מהרחבה', '', '#12293A', '#F5B700')), 12, 2, A.doorS.x, G + 7.95, H.z1 + 0.14, 0);
-  solid(env, 'air-hall', H.x0, H.z0, H.x1, H.z1, yW + H.rise);
+  solid(env, 'air-hall', H.x0, H.z0, H.x1, H.z1, yW + 1); shellTris(env, 'air-hall', H, Y, 1.6, 8, [[H.x0, H.z0, H.x1, H.z0], [H.x1, H.z0, H.x1, H.z1], [H.x1, H.z1, H.x0, H.z1], [H.x0, H.z1, H.x0, H.z0]]);
   // הרחבה שלפני הכניסה: ספסלים, עמודוני אור, דגלים
   for (const s of [-1, 1]) {
     bench(g, A.doorN.x + s * 11, yT + 0.05, H.z0 - 5, 2.4, 0); bench(g, A.doorN.x + s * 17, yT + 0.05, H.z0 - 5, 2.4, 0);
@@ -143,7 +150,7 @@ export function buildAircenter(L, env) {
   g.box(rm, G, R.z0 + T / 2, rw, T, rh, 0, N.white, [K.METAL, 0, 3, 0]); gable(g, RY, R.x0, R.x1, G + rh, R.z0, -1, N.white, [K.METAL, 0, 3, 0], 20); gable(g, RY, R.x0, R.x1, G + rh, R.z0 + T, 1, wallB, IN, 20);
   for (const s of [-1, 1]) { const x = s < 0 ? R.x0 + T / 2 : R.x1 - T / 2; g.box(x, G, (R.z0 + R.z1) / 2, T, R.z1 - R.z0, rh, 0, N.white, [K.METAL, 0, 3, 0]); g.box(x - s * 0.2, G, (R.z0 + R.z1) / 2, 0.06, R.z1 - R.z0 - 1, rh, 0, wallIn, IN); g.box(x - s * 0.24, G, (R.z0 + R.z1) / 2, 0.06, R.z1 - R.z0 - 1, 1.2, 0, N.navyL, IN); g.box(x, G, R.z1 - 0.3, 0.8, 0.8, rh + 0.2, 0, N.navy, PL); }
   g.box(rm, G, R.z0 + T + 0.04, rw - 1, 0.06, rh, 0, wallIn, IN); g.box(rm, G, R.z0 + T + 0.08, rw - 1, 0.06, 1.2, 0, N.navyL, IN);
-  flatRect(gg(rm, 3425), R.x0 + T, R.z0 + T, R.x1 - T, R.z1, yT + 0.012, col('#A9B1B5'), IN, 12);
+  flatRect(gg(rm, 3425), R.x0 + T, R.z0 + T, R.x1 - T, R.z1, yT + 0.012, col('#8E989E'), CON, 24);
   // קורות, מנורות, מדפי כלים
   for (let z = R.z0 + 5; z < R.z1; z += 7) { for (let i = 0; i < 10; i++) { const a = R.x0 + (rw * i) / 10, b = R.x0 + (rw * (i + 1)) / 10; g.beam(a, RY(a) - 0.25, z, b, RY(b) - 0.25, z, 0.22, col('#8d979d'), IN); } for (const q of A.bays) g.box(q.x, RY(q.x) - 0.62, z + 2.6, 5.4, 0.5, 0.1, 0, N.warm, GLOW, { bottom: true }); }
   const tools = [col('#A92E27'), col('#2B5F86'), col('#F5B700')];
@@ -155,6 +162,7 @@ export function buildAircenter(L, env) {
   });
   sign(cell(768, 128, (q, w, h) => { text(q, w, h, 'ההאנגר של יוסף יהודה', '', '#12293A', '#F5B700'); }), 15, 2.5, rm, G + rh + 0.9, R.z1 + 1.06, 0, [0.35, 1]);
   g.box(rm, G + rh - 0.42, R.z1 + 0.85, 15.8, 0.3, 2.7, 0, N.navy, PL, { bottom: true });
+  shellTris(env, 'air-hg', R, RY, 1, 8, [[R.x0, R.z0, R.x1, R.z0], [R.x1, R.z0, R.x1, R.z1], [R.x0, R.z1, R.x0, R.z0]]);
   solid(env, 'air-hg-n', R.x0, R.z0, R.x1, R.z0 + 1.4, G + rh + 2); solid(env, 'air-hg-w', R.x0, R.z0, R.x0 + 0.5, R.z1, G + rh); solid(env, 'air-hg-e', R.x1 - 0.5, R.z0, R.x1, R.z1, G + rh);
 
   // ========== הרחבה: מנחתים, קו הסעה, שרוול תדלוק ==========

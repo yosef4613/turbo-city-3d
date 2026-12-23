@@ -33,7 +33,7 @@ export function openPanel(o, root = document.body) {
       if (P('action')) run(live()[sel]); else if (P('use')) this.close();
     },
     set(p) { q = { ...q, ...p }; draw(); }, row: (id) => q.rows.find((r) => r.id === id), focus(id) { const i = live().findIndex((r) => r.id === id); if (i >= 0) { sel = i; draw(); } },
-    close() { if (closed) return; closed = true; el.classList.remove('in'); setTimeout(() => el.remove(), 220); if (q.onClose) q.onClose(); }, closed: () => closed,
+    close() { if (closed) return; closed = true; el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 220); if (q.onClose) q.onClose(); }, closed: () => closed,
     state: () => ({ title: q.title, sel: live()[sel] && live()[sel].id, rows: live().map((r) => ({ id: r.id, value: r.value, off: r.off || null, label: r.label })) }),
   };
 }
