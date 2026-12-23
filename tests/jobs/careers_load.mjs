@@ -41,6 +41,8 @@ try {
       T.load('clean'); T.step(60); const k0 = L.kids(), v0 = A('vehicles').list ? A('vehicles').list().length : 0, p0 = P.position();
       o.start = M.startJob(id); if (!o.start) return o;
       window.__jobs.enterRole(); for (let i = 0; i < 24; i++) { T.step(30); T.render(); await sleep(20); }
+      // מגדל הפיקוח: נכנסים באמת למשמרת (המצלמה במגדל והמכ"ם על המסך)
+      if (id === 'tower') for (let k = 0; k < 3 && M.active() && M.active().target; k++) { const g = M.active().target; if (P.vehicle()) { P.exit(); T.step(60); } P.teleport(g.x, g.z, 0); for (let i = 0; i < 10; i++) { T.step(20); T.render(); await sleep(30); } }
       o.act = !!M.active(); o.obj = o.act ? M.active().objective : null; o.mid = L.look(); o.extra = L.kids().filter((x) => !k0.includes(x)); o.hudMid = L.hud();
       T.save('mid');
       o.load = T.load('clean'); for (let i = 0; i < 12; i++) { T.step(20); T.render(); await sleep(15); }
@@ -52,7 +54,7 @@ try {
       T.input.hold('up'); T.step(120); T.input.release('up'); const q = P.position(); o.moved = Math.round(Math.hypot(q.x - P.position().x, 0) * 10) / 10;
       return o;
     }, id);
-    ok(`${id}: התחילה`, r.start && r.act, JSON.stringify({ obj: r.obj, extra: r.extra, ...r.mid }));
+    ok(`${id}: התחילה`, r.start && r.act, JSON.stringify({ obj: r.obj, hud: r.hudMid, extra: r.extra, ...r.mid }));
     if (!r.start) continue;
     ok(`${id}: טעינת שמירה באמצע המשמרת — הכול נקי והשליטה חוזרת`, r.load && !r.after.act && r.after.ctl && !r.after.left.length && !r.after.hud.length && r.after.d < 5, JSON.stringify(r.after));
     ok(`${id}: שמירה שנעשתה באמצע המשמרת נטענת`, r.loadMid && !r.after2.act && r.after2.ctl && !r.after2.hud.length, JSON.stringify(r.after2));
