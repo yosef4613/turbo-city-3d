@@ -115,8 +115,8 @@ export const WORLD = { init(ctx) {}, tick(dt) {}, dispose() {} }; // תפאור�
 ## מצב
 | כלי | מצב |
 |---|---|
-| מעברים (`bridge`, `outro`, `nextDay`, `after`), רמז אחרי דקה | עובד, נבדק ב-`tests/missions/flow.mjs`. `cut` כתוב ועוד לא נבדק |
-| דיבור בנסיעה (`say`, `optional`, `keep`, `sayAt`, `react`, `clip`) | התזמון נבדק ב-Node ‏(`travel_node.mjs`); נסיעה חיה עם קול אמיתי עוד לא נבדקה |
+| מעברים (`bridge`, `outro`, `nextDay`, `after`), רמז אחרי דקה | עובד (גם `cut`, ‏`clock`, ‏`name`), נבדק ב-`tests/missions/flow.mjs` |
+| דיבור בנסיעה (`say`, `optional`, `keep`, `sayAt`, `react`, `clip`) | נבדק ב-Node ‏(`travel_node.mjs`) ובנסיעה בדפדפן לפי זמן; עם קול אמיתי עוד לא |
 | הרצף עם המוסך | עובד, נבדק ב-`sequence.mjs` |
 | קובצי פרק (`HANDLERS`, `HOOKS`, `WORLD`) | עובד, נבדק ב-`kit.mjs` עם קבצים מדומים |
 | תשע הפעולות | גרסה ראשונה; `hide` ו-`open` תוקנו אחרי הריצה המלאה האחרונה (82/87) |
