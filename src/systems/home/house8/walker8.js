@@ -20,9 +20,10 @@ export function createWalker8(I) {
     if (!inside) return false;
     // שוליים מקירות החדר (בלי לצאת מהמצולע ברדיוס הגוף)
     for (const [dx, dz] of [[R, 0], [-R, 0], [0, R], [0, -R]]) { let ok = false; for (const r of L.rooms) if (pointIn(x + dx, z + dz, r.poly)) { ok = true; break; } if (!ok) return false; }
-    if (L.hole && inRect(x, z, L.hole, R)) return false;
-    for (const q of I.flights) if (q.f === f && inRect(x, z, flightRect(q), R * 0.6)) return false;
+    if (L.hole && inRect(x, z, L.hole, 0.04)) return false; // המעקה סביב הפתח דק: עוברים לידו (עם שוליים רחבים הנחיתה ברמות 6–8 הייתה כיס סגור)
+    for (const q of I.flights) if (q.f === f && inRect(x, z, flightRect(q), 0.08)) return false;
     for (const s of L.segs) {
+      if (s[5] === 'rail') continue; // מעקה המהלך — בתוך השוליים של המדרגות, שכבר נבדקו
       const [ax, az, bx, bz, t] = s;
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
       let u = ((x - ax) * dx + (z - az) * dz) / L2; u = Math.max(0, Math.min(1, u));

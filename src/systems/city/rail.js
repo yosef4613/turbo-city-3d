@@ -14,6 +14,7 @@ import { K } from './materials.js';
 import { SignBoard } from './signs.js';
 import { isWater } from '../../shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../shared/rail.js';
+import { planCableBridge } from '../../shared/cablebridge.js'; // (r4-bridges) בין s0 ל-s1 — גשר המיתרים (bigbridges/cable) במקום הסיפון, העמודים והמסבך שכאן
 
 const STEP = 4;                 // אורך מקטע הציור (מ')
 const BALLAST = 0.37;           // ראש החצץ מתחת לראש המסילה
@@ -83,6 +84,9 @@ export function buildRailV2(world, env) {
   const n = Math.max(8, Math.round(P.L / STEP)), ds = P.L / n;
   const X = new Float64Array(n), Z = new Float64Array(n), Y = new Float64Array(n), G = new Float64Array(n), NX = new Float64Array(n), NZ = new Float64Array(n), TX = new Float64Array(n), TZ = new Float64Array(n);
   const KIND = new Array(n);
+  // (r4-bridges) טווח גשר המיתרים: שם bigbridges/cable מצייר סיפון, עמודים ועמודי קטנרי משלו. בלי תכנון (מסילה אחרת) — הכול כרגיל
+  const cb = planCableBridge(world);
+  const inCB = (s, m = 0) => !!cb && cb.inRange(s, m);
   const tmp = {}, ta = {}, tb = {};
   for (let k = 0; k < n; k++) {
     P.at(k * ds, tmp); P.at(k * ds - 2, ta); P.at(k * ds + 2, tb);
@@ -118,7 +122,7 @@ export function buildRailV2(world, env) {
   const railVis = (s) => VIS[((Math.floor(P.wrap(s) / ds) % n) + n) % n] === 1;
   // פישוט לאורך (שער הביצועים): בגשר גבוה, קטע ישר (סטייה ≤ 4 ס"מ מהקו — גם בגובה) מצויר כמקטע אחד עד 40 מ'
   // במקום מקטע לכל 4 מ' — הסיפון נראה מכל העיר, וכל משולש שלו מצויר גם מרחוק. סוללה, קרקע, תחנות ומעברים — כל 4 מ'.
-  const simple = (k) => segV(k) && VIS[k] === 0 && !stationAt((k + 0.5) * ds);
+  const simple = (k) => segV(k) && VIS[k] === 0 && !stationAt((k + 0.5) * ds) && !inCB((k + 0.5) * ds, 1.5 * ds); // (ליד גשר המיתרים — מקטעים קצרים, שהחיתוך יהיה בקצה)
   const nodes = [];
   {
     const TOL = 0.04, MAXJ = Math.max(1, Math.round(40 / ds));
@@ -144,6 +148,7 @@ export function buildRailV2(world, env) {
     const g = env.geo((X[k] + X[j]) / 2, (Z[k] + Z[j]) / 2, 'walls');
     const gr = env.geo((X[k] + X[j]) / 2, (Z[k] + Z[j]) / 2, 'ground');
     const st = stationAt((k + 0.5) * ds);
+    if (inCB(k * ds, 0.1) && inCB((k + 1) * ds, 0.1)) continue; // (r4-bridges) הסיפון של גשר המיתרים
     const crib = VIS[k] === 1;
     const Q = (kk, o, dy) => off(kk, o, Y[kk] + dy);
     // החצץ: כתפיים, רצועת האדנים לכל מסילה, ובאמצע (נראה גם מרחוק — האדנים והפסים עצמם רק בקרבה)
@@ -221,6 +226,7 @@ export function buildRailV2(world, env) {
     env.addCollider({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, h: y1 - y0, y0, y1, id, rail: true }, ring); // rail: true — רכבים בודקים רק את הרשת הזו (vehicles queryExtra)
   };
   (R.piers || []).forEach((p, i) => {
+    if (inCB(p.s, -2)) return; // (r4-bridges) בלי עמודים בנהר — שני עמודי הקצה נשארים
     const a = P.at(p.s, {});
     const yb = a.y - RAIL.girder; // תחתית הקורה
     const ang = Math.atan2(a.tz, a.tx);
@@ -258,6 +264,7 @@ export function buildRailV2(world, env) {
   const trusses = [];
   for (let i = 0; i < ps.length; i++) {
     const s0 = ps[i], s1 = i + 1 < ps.length ? ps[i + 1] : ps[0] + P.L;
+    if (inCB((s0 + s1) / 2)) continue; // (r4-bridges)
     if (s1 - s0 < RAIL.trussSpan || !allV(s0 + 1, s1 - 1)) continue;
     if (stationAt((s0 + s1) / 2)) continue;
     trusses.push([s0, s1]);
@@ -284,7 +291,7 @@ export function buildRailV2(world, env) {
   // ---- עמודי חשמל (כל ~48 מ', לסירוגין) ----
   const masts = [];
   for (let s = 10, m = 0; s < P.L - 5; s += 48, m++) {
-    if (stationAt(s)) continue;
+    if (stationAt(s) || inCB(s)) continue; // (r4-bridges) על גשר המיתרים — עמודי קטנרי משלו
     const k = ((Math.round(s / ds) % n) + n) % n;
     const sg = m % 2 ? 1 : -1;
     const isV = KIND[k] === 'v';
