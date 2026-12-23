@@ -3,6 +3,7 @@
 // המפה נבנית מ-world.data() (mapdata.js) וה-GPS — ngraph.path על world.roads (gps.js).
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
+import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
@@ -157,6 +158,7 @@ export default function create() {
   // r9-home: הבית של השחקן (home, ‏player_home) — במפה המלאה, במיני־מפה ובמפה בטלפון ("הבית שלי"). world.json לא כולל אותו
   function addHomePoi() {
     if (!U || !U.map || !U.map.pois) return false;
+    if (!U.map.pois.some((q) => q.id === 'air_center')) U.map.pois.push({ id: 'air_center', name: 'טורבו אוויר — מסוקים, מטוסים ובית ספר לטיסה', x: AIR.doorN.x, z: AIR.doorN.z - 8, ...(POI_STYLE.air_center || POI_STYLE.player_home) }); // r5-air-shop
     const p = safe('home', 'poi');
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
     // r3-home8: "הבית שלי" (בית השחקן) + בית השכן (סמל אחר)

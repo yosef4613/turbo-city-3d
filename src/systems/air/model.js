@@ -4,7 +4,7 @@ export const BAYS = AIR.bays.length;
 const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
 
 export function createModel(cfg) {
-  let own = [], lic = {}, quiz = {}, paid = {}, best = {}, seq = 1, lesson = {};
+  let own = [], lic = {}, quiz = {}, paid = {}, best = {}, seq = 1, lesson = {}, told = false;
   const model = (id) => cfg.models.find((m) => m.id === id) || null;
   const byId = (id) => own.find((o) => o.id === id) || null;
   const logoOk = (l) => cfg.logos.some((q) => q.id === l);
@@ -38,18 +38,18 @@ export function createModel(cfg) {
     has: (l) => !!lic[l], licenses: () => Object.fromEntries(Object.keys(cfg.licenses).map((k) => [k, !!lic[k]])), licInfo: (l) => lic[l] || null,
     grant(l, info = {}) { if (!cfg.licenses[l] || lic[l]) return false; lic[l] = { at: info.at || 1, stars: info.stars || 1 }; return true; },
     quizOk: (l) => !!quiz[l], setQuiz(l) { quiz[l] = true; }, paid: (l) => !!paid[l], setPaid(l, v = true) { if (v) paid[l] = true; else delete paid[l]; },
-    lessonDone: (k) => !!lesson[k], setLesson(k) { lesson[k] = true; },
+    told: () => told, setTold() { told = true; }, lessonDone: (k) => !!lesson[k], setLesson(k) { lesson[k] = true; },
     best: (k) => best[k] || null, setBest(k, t, stars) { const b = best[k]; if (!b || stars > b.stars || (stars === b.stars && t < b.t)) best[k] = { t: Math.round(t), stars }; },
     /** מה חסר לפני המבחן המעשי: null — אפשר */
     examBlock(l) { const L = cfg.licenses[l]; if (!L) return 'אין רישיון כזה'; if (lic[l]) return 'הרישיון כבר שלך'; for (const n of L.needs) if (!lic[n]) return `קודם צריך רישיון ${cfg.licenses[n].name}`; if (!quiz[l]) return 'קודם עוברים את המבחן העיוני, במחשב'; return null; },
     /** מותר להטיס את הכלי הזה עכשיו: true או סיבה קצרה */
     canFly(o) { const m = model(o.m); return lic[m.lic] ? true : `צריך רישיון ${cfg.licenses[m.lic].name}. בית הספר נמצא באולם של טורבו אוויר`; },
-    save: () => ({ v: 1, seq, own: own.map((o) => ({ ...o, at: typeof o.at === 'object' ? { ...o.at } : o.at })), lic: { ...lic }, quiz: { ...quiz }, paid: { ...paid }, best: { ...best }, lesson: { ...lesson } }),
-    reset() { own = []; lic = {}; quiz = {}; paid = {}; best = {}; lesson = {}; seq = 1; },
+    save: () => ({ v: 1, seq, own: own.map((o) => ({ ...o, at: typeof o.at === 'object' ? { ...o.at } : o.at })), lic: { ...lic }, quiz: { ...quiz }, paid: { ...paid }, best: { ...best }, lesson: { ...lesson }, told }),
+    reset() { own = []; lic = {}; quiz = {}; paid = {}; best = {}; lesson = {}; seq = 1; told = false; },
     /** שמירה ישנה (בלי air), חלקית או פגומה — נטענת מה שתקין, והשאר ברירת מחדל */
     load(s) {
       this.reset(); if (!s || typeof s !== 'object') return;
-      const used = new Set();
+      told = !!s.told; const used = new Set();
       for (const o of Array.isArray(s.own) ? s.own : []) {
         const m = o && model(o.m); if (!m || own.length >= BAYS) continue;
         let bay = Number.isInteger(o.bay) && o.bay >= 0 && o.bay < BAYS && !used.has(o.bay) ? o.bay : -1; if (bay < 0) for (let i = 0; i < BAYS; i++) if (!used.has(i)) { bay = i; break; }

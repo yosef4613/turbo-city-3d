@@ -18,7 +18,7 @@ export default function create() {
   const live = new Map();       // id של כלי שלך → vid
   const moving = [];            // הגורר: {id, vid, from, to, t, sec, done}
   let ses = null;               // שיעור / מבחן / טיסת ניסיון
-  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null;
+  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, invite = 0;
   const api_ = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api_(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('air: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
   const toast = (t, icon = 'info', ms = 4200) => call('ui', 'toast', t, { icon, ms });
@@ -211,6 +211,8 @@ export default function create() {
     async init(c) {
       ctx = c; cfg = await ctx.data.json('air/air.json'); if (!cfg || !cfg.models) throw new Error('air.json חסר'); M = createModel(cfg); C = createCraft({ call, api: api_, cfg }); if (loadedSlice !== undefined) { M.load(loadedSlice); loadedSlice = undefined; }
       ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu; menu = null; const o = q.opts[e.choice]; if (o && o.run) o.run(); });
+      // ההזמנה של אורי: פעם אחת, כשהסיפור מגיע לפרק 2 (או בטעינה של שמירה מתקדמת), כשלא באמצע משימה
+      ctx.on('story:chapter', (e) => { if (e && e.chapter >= 2) invite = Math.max(invite, 25); });
       { const a = C.air(); if (a && a.setGate) { a.setGate(gateOf); for (const p of AIR.pads) a.registerPad({ id: 'air_' + p.id.toLowerCase(), name: 'טורבו אוויר, מנחת ' + p.id.slice(1), kind: 'heli', x: p.x, z: p.z, y: G, r: p.r, heading: 0 }); } }
       // כלי של מועדון הטיסה: השכרה, כמו במשחק הקודם (250 למסוק, 200 למטוס)
       ctx.on('air:enter', (e) => { if (!e || (ses && e.vid === ses.vid) || call('missions', 'active') || [...live.values()].includes(e.vid) || rented === e.vid) return; const L = lidOf(e.type); if (!L || !M.has(L)) return; const fee = rentOf(e.type); if (pay(fee, 'rent')) { rented = e.vid; toast(`השכרה של מועדון הטיסה: ${ils(fee)}`, 'coin'); } });
@@ -223,6 +225,7 @@ export default function create() {
       if (!M) return; time += dt; towStep(dt); if (board) board.step(ctx.input);
       const p = call('player', 'position'); if (!p) return;
       if (ses) { sesStep(dt); } else if (retry && (retry.t -= dt) <= 0) { const r = retry; retry = null; ask('לנסות שוב את המבחן? האגרה כבר שולמה', [{ label: 'כן, מההתחלה', run: () => { const q = start(r.mode, r.kind); if (!q.ok) toast(q.reason); } }]); }
+      if (invite > 0 && !ses && (invite -= dt) <= 0) { if (M.told() || M.count() || M.has('LIC-14')) invite = 0; else if (call('missions', 'active')) invite = 8; else { M.setTold(); call('ui', 'phoneMessage', 'אורי, טורבו אוויר', 'שלום יוסף יהודה! השיעור הראשון בבית הספר לטיסה בחינם. אנחנו בשדה התעופה, אחרי החניון של הטרמינל. בוא לראות את המסוקים.'); } }
       if ((slow -= dt) <= 0) { slow = 0.5; if (M.count() || homeLevel() >= 7) sync(p); }
       const near = inBox(p, { x0: AIR.hall.x0, x1: AIR.apron.x1, z0: AIR.hall.z0, z1: AIR.apron.z1 }, 40) || M.count() || home; if (near) outside(p); else if (hintKey) prompt(null);
     },
