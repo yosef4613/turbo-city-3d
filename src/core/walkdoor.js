@@ -12,15 +12,14 @@
 // אותן קואורדינטות ב-at/out/pose: בחוץ — עולם; בפנים — המקומיות של המקום.
 // בלי קפיצה הלוך ושוב: אחרי מעבר, שום דלת לא מגיבה עד שהתרחקו 1.5 מ' מהסף. מי שהונח ליד דלת (קפיצה במפה, טעינת שמירה,
 // סרטון) לא "חוצה" אותה: קפיצה של המיקום היא לא הליכה. מי שהסתובב מיד וחזר אל הדלת לא נתקע: שנייה אחרי המעבר היא
-// נפתחת לו — אבל רק בלחיצה חדשה. מקש הליכה שהיה לחוץ ברגע המעבר ועוד לא שוחרר לא פותח שום דלת (יוצאים אחורה עם S, המצלמה
-// מתהפכת, ואותו S מוליך חזרה אל הסף: בלי זה נזרקים פנימה והחוצה עד שעוזבים את המקש).
+// נפתחת לו — אבל רק בלחיצה חדשה: מקש הליכה שהיה לחוץ ברגע המעבר ועוד לא שוחרר לא פותח אותה.
+// מי שעובר אחורה עם S: המקש מושתק (input.hush) עד שעוזבים אותו. המצלמה מתהפכת, ובלי זה אותו S מוליך חזרה פנימה.
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
-export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, FREE_R: 10 };
+export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4 };
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const WALK = ['up', 'down'];
 const held = { up: false, down: false }; // מקשי ההליכה שהיו לחוצים במעבר האחרון ועוד לא שוחררו — משותף לכל הדלתות
-let fromX = NaN, fromZ = NaN, lastX = NaN, lastZ = NaN; // מאיפה התחילו ללכת אחרי המעבר, והמיקום האחרון
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
@@ -36,13 +35,7 @@ export function walkDoor(ctx, o) {
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
   const down = (k) => { try { return !!(ctx.input && ctx.input.down(k)); } catch { return false; } };
-  const press = () => { let any = false, old = false; for (const k of WALK) { const d = down(k); if (!d) held[k] = false; else if (held[k]) old = true; else any = true; } return old ? 'old' : any ? 'fresh' : ''; };
-  // מי שהלך 10 מ' מאז המעבר בלי לעזוב את המקש כבר לא "נגרר חזרה": המקש שלו נחשב לחיצה חדשה
-  function walked(p) {
-    if (!(Math.hypot(p.x - lastX, p.z - lastZ) <= DOOR.JUMP)) { fromX = p.x; fromZ = p.z; }
-    lastX = p.x; lastZ = p.z;
-    if (Math.hypot(p.x - fromX, p.z - fromZ) > DOOR.FREE_R) for (const k of WALK) held[k] = false;
-  }
+  const freshPress = () => { let any = false, old = false; for (const k of WALK) { const d = down(k); if (!d) held[k] = false; else if (held[k]) old = true; else any = true; } return any && !old; };
   let armed = true, loaded = false, amount = 0, locked = '', signOn = false, off = false;
 
   function sign(text) {
@@ -74,19 +67,16 @@ export function walkDoor(ctx, o) {
 
     const inW = Math.abs(side) <= halfW, crossed = pd > 0 && d <= 0 && inW, away = d > pd + 1e-4;
     pd = d;
-    walked(p);
-    const key = press();
+    const fresh = freshPress();
     if (!armed) since += dt;
     // הסתובב מיד וחזר (פחות מ-1.5 מ'): דוחף את הדלת בלחיצה חדשה (ולא מתרחק ממנה), לפחות שנייה אחרי המעבר
-    pushT = !armed && d <= 0 && inW && key === 'fresh' && !away ? pushT + dt : 0;
-    // חצו את הסף עם אותו S שהיה לחוץ במעבר הקודם (המצלמה התהפכה והוא גורר חזרה): לא נכנסים; לחיצה חדשה תפתח.
-    // W לחוץ ברצף לא גורר חזרה — מי שחזר איתו הסתובב בעצמו, והדלת נפתחת לו
-    if (crossed && armed && key === 'old' && held.down) { armed = false; since = DOOR.REARM_SEC; }
+    pushT = !armed && d <= 0 && inW && fresh && !away ? pushT + dt : 0;
     const again = pushT >= DOOR.PUSH_SEC && since >= DOOR.REARM_SEC;
     if (locked || !(again || (crossed && armed))) return;
     armed = false; px = NaN; pushT = 0; lastGo = nowMs();
     for (const k of WALK) held[k] = down(k);
-    lastX = lastZ = NaN;
+    // S שהיה לחוץ במעבר מושתק עד שעוזבים אותו: המצלמה התהפכה, ובלי זה הוא מוליך חזרה אל הדלת ודרכה
+    if (ctx.input && ctx.input.hush) ctx.input.hush('down');
     try { o.go(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); }
   }
   return {

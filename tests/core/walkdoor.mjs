@@ -3,8 +3,8 @@
 import { walkDoor, arrive, DOOR } from '../../src/core/walkdoor.js';
 let fail = 0; const ok = (n, c, x = '') => { console.log((c ? '✓ ' : '✗ ') + n + (x !== '' ? ' — ' + x : '')); if (!c) fail++; };
 let clock = 1e6; performance.now = () => clock;
-const prompts = []; const keys = { up: false, down: false };
-const ctx = { api: () => ({ prompt: (p) => prompts.push(p) }), warn: console.log, input: { down: (k) => keys[k] } };
+const prompts = []; const keys = { up: false, down: false }, hushed = new Set(); // hush: כמו src/core/input.js
+const ctx = { api: () => ({ prompt: (p) => prompts.push(p) }), warn: console.log, input: { down: (k) => keys[k] && !hushed.has(k), hush: (k) => { if (keys[k]) hushed.add(k); } } };
 const DT = 1 / 60;
 // עולם קטן: דלת אחת, שני צדדים. בחוץ z<0 (out = [0,-1]); בפנים מערכת צירים משלה, הסף ב-z=0 והפנים z>0
 function world(opt = {}) {
@@ -23,8 +23,10 @@ function world(opt = {}) {
 // מקשים: hold מחזיק מקש לאורך ההליכה. הקיר עוצר 0.4 מ' אחרי הסף (כמו במשחק)
 const wall = (W) => { const t = W.tick; W.tick = () => { if (W.where === 'out') W.p.z = Math.min(W.p.z, 0.4); else W.p.z = Math.max(W.p.z, -0.4); t(); }; return W; };
 { const W = wall(world()); keys.up = true; W.walk(0, 2, 6.05); W.walk(0, -2, 0.7); keys.up = false; W.walk(0, 0, 1.2); const idle = W.outs; keys.up = true; W.walk(0, -2, 0.2); keys.up = false; ok('הסתובב מיד, עזב ולחץ שוב מול הדלת — יוצא, לא נתקע', idle === 0 && W.outs === 1 && W.where === 'out', `${idle}/${W.outs}`); W.walk(0, 0, 2); ok('…ובחוץ עומד במקום — לא נכנס לבד', W.ins === 1 && W.where === 'out'); }
-{ const W = wall(world()); W.walk(0, 2, 6.05); W.walk(0, 2, 1); keys.down = true; W.walk(0, -2, 1.7); const outs = W.outs, where = W.where; W.walk(0, 2, 6); ok('יוצא אחורה עם S וממשיך להחזיק 6 שנ׳ (המצלמה התהפכה, S מוליך חזרה) — מעבר אחד בלבד', outs === 1 && where === 'out' && W.ins === 1 && W.outs === 1, `${W.ins}/${W.outs}`); keys.down = false; W.walk(0, 0, 1); ok('…עזב את S — נשאר בחוץ', W.ins === 1); keys.up = true; W.walk(0, 2, 0.3); ok('…לחיצה חדשה אל הדלת — נכנס', W.ins === 2); keys.up = false; }
-{ const W = wall(world()); W.walk(0, 2, 6.05); W.walk(0, 2, 1); keys.down = true; for (let i = 0; i < 40 && !W.outs; i++) W.walk(0, -2, 0.05); W.p.z = -3.5; W.walk(0, 2, 6); ok('היציאה מניחה רחוק מהסף (3.5 מ׳) ו-S עדיין לחוץ — לא נכנס שוב', W.outs === 1 && W.ins === 1 && W.where === 'out', `${W.ins}/${W.outs}`); keys.down = false; W.walk(0, 0, 0.5); keys.up = true; W.walk(0, 2, 0.4); ok('…לחיצה חדשה — נכנס', W.ins === 2); keys.up = false; }
+// S: הולכים רק כשהמשחק רואה את המקש לחוץ (מושתק אחרי המעבר עד שעוזבים)
+const backS = (W, vz, sec) => { for (let i = 0; i < sec * 20; i++) W.walk(0, ctx.input.down('down') ? vz : 0, 0.05); };
+{ const W = wall(world()); W.walk(0, 2, 6.05); W.walk(0, 2, 1); keys.down = true; for (let i = 0; i < 40 && !W.outs; i++) backS(W, -2, 0.05); backS(W, 2, 8); ok('יוצא אחורה עם S וממשיך להחזיק 8 שנ׳ (המצלמה התהפכה) — מעבר אחד, ונשאר בחוץ לפני הסף', W.outs === 1 && W.ins === 1 && W.where === 'out' && W.p.z < -1, `${W.ins}/${W.outs} ${W.p.z.toFixed(2)}`); keys.down = false; hushed.clear(); W.walk(0, 0, 1); ok('…עזב את S — נשאר בחוץ', W.ins === 1); keys.up = true; W.walk(0, -2, 0.6); W.walk(0, 2, 1.5); ok('…ובלחיצה חדשה הולך אל הדלת — נכנס', W.ins === 2); keys.up = false; }
+{ const W = wall(world()); keys.down = true; for (let i = 0; i < 200 && !W.ins; i++) backS(W, 2, 0.05); backS(W, -2, 8); ok('נכנס אחורה עם S וממשיך להחזיק — נשאר בפנים', W.ins === 1 && W.outs === 0 && W.p.z > 1, `${W.ins}/${W.outs}`); keys.down = false; hushed.clear(); }
 { const W = wall(world()); keys.up = true; W.walk(0, 2, 6.05); W.walk(0, 2, 1); W.walk(0, -2, 2.3); W.walk(0, -2, 1); W.walk(0, 2, 2.6); ok('W לחוץ ברצף: יוצא, מסתובב אחרי 3 מ׳ וחוזר — נכנס', W.outs === 1 && W.ins === 2, `${W.ins}/${W.outs}`); keys.up = false; }
 { const W = wall(world()); keys.up = true; W.walk(0, 2, 6.05); W.walk(0, 2, 5); W.walk(0, -2, 6); ok('מחזיק W ברצף, מטייל בפנים וחוזר — יוצא', W.outs === 1); keys.up = false; }
 { const W = world(); let good = true; for (let k = 0; k < 10; k++) { const n = W.ins; for (let i = 0; i < 100 && W.ins === n; i++) W.walk(0, 2, 0.1); W.walk(0, 2, 0.5); if (W.where !== 'in') good = false; const m = W.outs; for (let i = 0; i < 100 && W.outs === m; i++) W.walk(0, -2, 0.1); W.walk(0, -2, 0.5); if (W.where !== 'out') good = false; } ok('10 פעמים הלוך ושוב, בלי להיזרק חזרה', good && W.ins === 10 && W.outs === 10, `${W.ins}/${W.outs}`); }

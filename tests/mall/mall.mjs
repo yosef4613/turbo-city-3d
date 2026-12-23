@@ -342,12 +342,12 @@ try {
   const back = await page.evaluate(async () => {
     const T = window.__TC3D, m = window.__H.m(), P = T.api('player');
     await m.enter(); T.step(30); { const q = m.pos(); m.walkTo(q.x, 2.6, Math.PI); } T.step(5);
-    T.input.hold('down'); let trips = 0, last = m.state() === 'in';
-    for (let n = 0; n < 480; n++) { T.step(1); if (n % 6 === 0) await new Promise((r) => setTimeout(r, 0)); const now = m.state() === 'in'; if (now !== last && (m.state() === 'in' || m.state() === 'out')) { trips++; last = now; } }
+    T.input.hold('down'); let q0 = null, trips = 0, last = m.state() === 'in';
+    for (let n = 0; n < 480; n++) { T.step(1); if (n % 6 === 0) await new Promise((r) => setTimeout(r, 0)); const now = m.state() === 'in'; if (now !== last && (m.state() === 'in' || m.state() === 'out')) { trips++; last = now; } if (!now && m.state() === 'out' && !q0) { const q = P.position(); q0 = [q.x, q.z]; } }
     T.input.release('down'); T.step(20);
-    return { trips, state: m.state(), ctl: P.controlEnabled() };
+    const q = P.position(); return { trips, state: m.state(), ctl: P.controlEnabled(), moved: q0 ? +Math.hypot(q.x - q0[0], q.z - q0[1]).toFixed(2) : -1 };
   });
-  ok('יציאה אחורה עם S לחוץ 8 שנ׳ — מעבר אחד בלבד', back.trips === 1 && back.state === 'out' && back.ctl === true, JSON.stringify(back));
+  ok('יציאה אחורה עם S לחוץ 8 שנ׳ — מעבר אחד בלבד, ועומד במקום בחוץ', back.moved >= 0 && back.moved < 1 && back.trips === 1 && back.state === 'out' && back.ctl === true, JSON.stringify(back));
 
   // ---------- 13) F4 (קפיצה למקום): "הקניון מבפנים" בראש הרשימה — קופץ לדלת ונכנס; קפיצה אחרת יוצאת מהקניון ----------
   await page.keyboard.press('F4'); await page.waitForTimeout(300);
