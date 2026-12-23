@@ -41,11 +41,15 @@ async function oneRun(rep) {
   });
   const cdp = await page.context().newCDPSession(page);
   // כיול המהירות על דף ריק, ואז האטה — כך שגם עליית המשחק נמדדת מואטת
-  const calib = await page.evaluate(() => {
+  // כיול לפני ואחרי (דף ריק, בלי האטה; מדידה ראשונה לחימום ונזרקת). זז ביותר מ-5% — הריצה פסולה
+  const calibOn = (pg) => pg.evaluate(() => {
     const run = () => { const t0 = performance.now(), a = new Float64Array(4096); let s = 0; for (let k = 0; k < 400; k++) for (let i = 0; i < 4096; i++) { a[i] = Math.sin(i * 0.01 + k) * a[(i * 7) & 4095] + 1; s += a[i]; } return [performance.now() - t0, s]; };
-    const r = []; for (let i = 0; i < 7; i++) r.push(run()[0]);
-    return r.sort((x, y) => x - y)[3];
+    for (let i = 0; i < 5; i++) run();
+    const r = []; for (let i = 0; i < 11; i++) r.push(run()[0]);
+    return r.sort((x, y) => x - y)[5];
   });
+  const blank = async () => { const pg = await browser.newPage(); const v = await calibOn(pg); await pg.close(); return v; };
+  const calib = await blank();
   const RATE = Number(arg('--rate', 0)) || 5.2; // קבוע: הכיול קפץ בין 31 ל-47 והאטה השתנתה בין ריצות (3.6 מול 5.2)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
   const t0 = Date.now();
@@ -216,6 +220,10 @@ async function oneRun(rep) {
     console.log(`[${LABEL} #${rep}] ${name}: ${JSON.stringify(m)}${extra ? ' · ' + JSON.stringify(extra).slice(0, 1500) : ''}`);
   }
   if (errs.length) console.log('שגיאות:', errs.slice(0, 3).join(' | '));
+  await page.close();
+  run.calibAfter = +(await blank()).toFixed(1);
+  run.valid = Math.abs(run.calibAfter - run.calib) / run.calib <= 0.05;
+  console.log(`[${LABEL} #${rep}] כיול לפני ${run.calib} אחרי ${run.calibAfter} ${run.valid ? 'תקפה' : 'פסולה'}`);
   await browser.close();
   return run;
 }
