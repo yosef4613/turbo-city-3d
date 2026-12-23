@@ -410,7 +410,7 @@ function balconyStack(gs, a, c, t0, t1, yb, yt, dep, colr, par, bay) {
     wall(g, i0, o0, yb, yt, 0, H, 1, colr, p2);
     wall(g, o1, i1, yb, yt, 0, H, 1, colr, p2);
     quadDir(g, [i0[0], yt, i0[1]], [o0[0], yt, o0[1]], [o1[0], yt, o1[1]], [i1[0], yt, i1[1]], true, lt, pt);
-    quadDir(g, [i0[0], yb, i0[1]], [o0[0], yb, o0[1]], [o1[0], yb, o1[1]], [i1[0], yb, i1[1]], false, dk, pt);
+    if (g === gs[0]) quadDir(g, [i0[0], yb, i0[1]], [o0[0], yb, o0[1]], [o1[0], yb, o1[1]], [i1[0], yb, i1[1]], false, dk, pt);
   }
 }
 
@@ -435,7 +435,7 @@ function roofGear(g, gf, ring, y, id, big) {
   } else if (T < 0.75) {    // חדר מכונות בצד ושורת יחידות מיזוג
     const sd = h(4) < 0.5 ? -1 : 1;
     box(both, sd * R * 0.5, 0, R * 0.55, R * 0.72, 4.0, mixCol(grey, [1, 1, 1], 0.2), PL);
-    box(both, -sd * R * 0.42, -R * 0.3, R * 0.7, R * 0.26, 1.8, grey, LV);
+    box([g], -sd * R * 0.42, -R * 0.3, R * 0.7, R * 0.26, 1.8, grey, LV);
     box([g], -sd * R * 0.42, R * 0.28, R * 0.7, R * 0.26, 1.8, dk, LV);
   } else {                  // שני מגדלי קירור עגולים ליד חדר נמוך
     box(both, 0, R * 0.3, R * 0.9, R * 0.45, 3.2, grey, LV);
@@ -1191,11 +1191,11 @@ function entrance(g, info, env) {
   const p1 = P(-w / 2, off), p2 = P(w / 2, off);
   // הדלת
   if (ind) wall(g, p1, p2, y0, y0 + dh, 0, dh, 1, col('#9AA0A4'), [K.LOUVER, 0, 3, 0]);
-  else if (tall || b.style === 'apartment' || b.style === 'white') wall(g, p1, p2, y0, y0 + dh, 0, dh, tall ? 4 : 2, col('#33434E'), [K.GLASS, seed + 5, dh, 0]);
+  else if (tall || b.style === 'apartment' || b.style === 'white') wall(g, p1, p2, y0, y0 + dh, 0, dh, tall ? 4 : 2, col('#33434E'), [K.GLASS, seed + 5, dh, 20]);   // 20 — מבואה מוארת בלילה
   else {
     // דלת עץ צבועה עם צוהר זכוכית למעלה
     wall(g, p1, p2, y0, y0 + dh * 0.68, 0, dh * 0.68, 1, col(DOORS[Math.floor(hash1(b.id * 59 + 3) * DOORS.length)]), [K.LOUVER, 0, 3, 0]);
-    wall(g, p1, p2, y0 + dh * 0.68, y0 + dh, 0, dh * 0.32, 1, col('#33434E'), [K.GLASS, seed + 5, 1, 0]);
+    wall(g, p1, p2, y0 + dh * 0.68, y0 + dh, 0, dh * 0.32, 1, col('#33434E'), [K.GLASS, seed + 5, 1, hash1(b.id * 61 + 2) < 0.55 ? 20 : 0]);
   }
   // מסגרת: משקוף ומזוזות
   const fc = ind ? col('#6E757A') : tall ? col('#2A2F33') : mixCol(info.base, [1, 1, 1], 0.35);

@@ -215,7 +215,7 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 15.0) {
   float wt = h21(vec2(bH * 47.0, 5.0));
   float wy0 = variant == 1.0 ? 0.26 : wt < 0.28 ? 0.13 : wt > 0.80 ? 0.36 : 0.27, wy1 = wt > 0.80 ? 0.78 : 0.81;
   winR = vec4(wx0, wy0, wx1, wy1);
-  float m = 0.0, m0 = 0.0;
+  float m = 0.0, m0 = 0.0, clo = 0.0;
   float roll = 0.0;
   float slatA = 1.0 - smoothstep(0.3, 0.8, aa.y * flH * 9.0);
   float slat = mix(0.9, 0.80 + 0.20 * smoothstep(0.25, 0.75, fract(f.y * 9.0)), slatA);
@@ -274,9 +274,14 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 15.0) {
     winR = vec4(0.37, 0.60, 0.63, 0.71); wuv = q;
     m = bmask(q, winR.xy, winR.zw, aa) * inB;
   } else {
+    float streak = bmask(vec2(fu, fv), vec2(wx0 + 0.02, 0.0), vec2(wx1 - 0.02, wy0 - 0.05), aa) * smoothstep(0.0, wy0, fv);
+    base *= 1.0 - 0.09 * streak * nf;
+    float side = sideB;
+    shut = side * ww;
+    // רק באזור החלון והתריסים (הקיר שביניהם לא משלם על כל המסכות)
+    if (abs(fu - 0.5) < ww + 0.05 + aa.x * 2.0 && fv > wy0 - 0.15 - aa.y * 2.0 && fv < wy1 + 0.08 + aa.y * 2.0) {
     // חלון שקוע בקיר: אדן בולט עם צל, מזוזות ומשקוף בעומק אמיתי, ובחלק מהבניינים — מסגרת אבן מסביב
     m0 = bmask(vec2(fu, fv), winR.xy, winR.zw, aa);
-    float side = sideB;
     float closed = side * step(rnd2, 0.2);
     float D = variant == 1.0 ? 0.34 : 0.20;
     vec2 q = vec2(fu, fv) + pk * D;
@@ -290,11 +295,9 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 15.0) {
     float frm = (bmask(vec2(fu, fv), vec2(wx0 - 0.035, wy0 - 0.03), vec2(wx1 + 0.035, wy1 + 0.05), aa) - m0) * surr;
     float sill = bmask(vec2(fu, fv), vec2(wx0 - 0.05, wy0 - 0.05), vec2(wx1 + 0.05, wy0 - 0.01), aa);
     float sillSh = bmask(vec2(fu, fv), vec2(wx0 - 0.045, wy0 - 0.08 - 0.035 * sunOn), vec2(wx1 + 0.045, wy0 - 0.05), aa);
-    float streak = bmask(vec2(fu, fv), vec2(wx0 + 0.02, 0.0), vec2(wx1 - 0.02, wy0 - 0.05), aa) * smoothstep(0.0, wy0, fv);
     vec3 light = min(wallC * 1.13 + 0.045, vec3(1.0));
     base = mix(base, light, clamp(frm, 0.0, 1.0) * nf);
     base = mix(base, base * 0.55, sillSh * nf);
-    base *= 1.0 - 0.09 * streak * nf;
     base = mix(base, light, sill * nf);
     // פני העומק: משקוף כהה מלמטה, אדן מואר, מזוזה מוצלת
     vec3 rev = wallC * (q.y > winR.w ? 0.36 : q.y < winR.y ? 0.98 : (vd.x * dot(sN, Tg) < 0.0 ? 0.80 : 0.52));
@@ -306,26 +309,29 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 15.0) {
     float shSh = side * (1.0 - closed) * bmask(vec2(fu, fv), vec2(wx0 - ww * 0.5 - 0.02, shY.x - 0.035), vec2(wx1 + ww * 0.5 + 0.03, shY.y), aa);
     base *= 1.0 - 0.22 * shSh * (1.0 - m0) * nf;
     base = mix(base, shc * slat, clamp(sh + closed * m0, 0.0, 1.0) * nf);
-    m *= 1.0 - closed;
-    shut = side * ww;
+    m *= 1.0 - closed; clo = closed;
     // תריס גלילה (מגורים בלי תריסים צדדיים): ארגז מעל החלון והתריס חצי סגור
     if (variant == 2.0 && side < 0.5) {
       float yT = winR.w - (rnd2 - 0.4) * 0.85;
       roll = rnd2 > 0.4 ? smoothstep(yT - aa.y, yT + aa.y, q.y) : 0.0;
       vec3 rc2 = mix(vec3(0.70, 0.69, 0.66), wallC, 0.35) * slat * wShade;
       base = mix(base, rc2, roll * m * nf);
-      shut = (rnd2 - 0.4) * 0.6 * ww * step(0.4, rnd2);
     }
+    }
+    if (variant == 2.0 && side < 0.5) shut = (rnd2 - 0.4) * 0.6 * ww * step(0.4, rnd2);
     // במרחק: התריסים בממוצע (צבע מעט לכיוון התריס)
     base = mix(base, mix(base, shc, 0.22 * side), far);
   }
   avgCov = ww * (winR.w - winR.y) * 0.85 * (1.0 - 0.5 * clamp(shut / max(ww, 0.01), 0.0, 1.0)) * (1.0 - 0.4 * isBal);
   glass = mix(m * (1.0 - roll), avgCov, far);
   // לכל בניין שיעור אחר של חלונות דולקים; במרחק — אשכולות חלונות (לא זוהר אחיד על כל הקיר)
-  float pL = clamp(uLit * ((variant == 1.0 && flH > 3.05) ? 1.0 : 0.78) * mix(0.45, 1.5, h21(vec2(bH * 23.0, 9.0))), 0.0, 0.95);
+  float pL = clamp(uLit * ((variant == 1.0 && flH > 3.05) ? 1.1 : 1.05) * mix(0.5, 1.5, h21(vec2(bH * 23.0, 9.0))), 0.0, 0.95);
   float cl = step(h31(vec3(seed + 41.0, floor(f.x * 0.5), flr)), pL);
   lit = mix(step(rnd, pL) * m * (1.0 - roll * 0.9), avgCov * mix(0.12, 0.95, cl), far);
+  float onW = step(rnd, pL);
   litCol = rnd2 < 0.74 ? vec3(1.0, 0.66, 0.34) : rnd2 < 0.92 ? vec3(1.0, 0.84, 0.62) : vec3(0.72, 0.85, 1.0);
+  // האור מהחדר נשפך על המרפסת ועל שולי החלון
+  if (uNight > 0.004) emis += wallC * litCol * onW * uNight * nf * m0 * (1.0 - m) * (1.0 - roll) * (1.0 - clo) * (isBal > 0.5 ? 0.30 * exp(-1.6 * abs(wuv.x - 0.5 * (winR.x + winR.z))) : 0.22);
 }
 else if (fKind == 2.0) {
   // סרט חלונות (משרדים): פס זכוכית שקוע לכל קומה, עמודונים, ולוחות חיפוי עם תפרים. ex: 0 חלק, 1 צלעות אנכיות,
@@ -510,6 +516,9 @@ else if (fKind == 16.0) {
     vec3 dIn = q.y < yO ? vec3(0.025, 0.027, 0.03) + vec3(0.05, 0.045, 0.03) * smoothstep(0.0, 2.4, q.y) : dc * rib;
     base = mix(base, mix(wallC * 0.42, dIn * mix(1.0, 0.62, sunOn * step(R.w, q.y + sk.y * flH * D)), inB), m0);
     lit = m0 * inB * step(q.y, yO) * 0.5; litCol = vec3(1.0, 0.86, 0.62);
+    // פנס קיר מעל השער: כתם אור חם על הפח בלילה
+    vec2 lp = vec2(mu - 4.5, f.y - R.w - 0.9);
+    emis += base * vec3(1.0, 0.80, 0.52) * uNight * 0.75 * exp(-(lp.x * lp.x * 0.16 + lp.y * lp.y * (lp.y > 0.0 ? 1.6 : 0.09)));
   } else if (mh < 0.86) {
     // חלונות אולם: מלבן רחב עם חלוקה, גבוה מהקרקע
     vec4 R = vec4(1.2, ex - 3.3, 7.8, ex - 1.6);
