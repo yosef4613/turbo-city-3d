@@ -9,7 +9,7 @@ import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LA
 import { CURB_H, placeClear } from './roads.js';
 import { partOf, PullSet } from './pull.js';
 import { ATLAS, CELL as TILE, WHITE_UV, drawAtlas } from './street/furniture_kinds.js';
-import { lampModern, lampClassic, signalPole } from './street/poles.js';
+import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
 
@@ -85,6 +85,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // הדגמים של הפנסים והרמזורים — street/poles.js
   const K_MODERN = kindOf('lamp-modern', () => [P(lampModern)]);
   const K_CLASSIC = kindOf('lamp-classic', () => [P(lampClassic)]);
+  set.setLod(K_MODERN, kindOf('lamp-modern-far', () => [P(lampModernFar)])); set.setLod(K_CLASSIC, kindOf('lamp-classic-far', () => [P(lampClassicFar)]));
   const lampTint = { sodium: new THREE.Color(0xffb35c), led: new THREE.Color(0xe8f0ff) };
   const OFF_K = 0.05; // ראש פנס שבור
   // שלוליות האור (סבב 4): במקום מישורים additive עם טקסטורה רדיאלית (טבעות, "מדבקה" בזווית שטוחה, overdraw) —
@@ -143,7 +144,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   // רמזור = סוג אחד לכל אורך זרוע (מעוגל ל-25 ס"מ): עמוד עם ראש קטן (בגובה 3 מ'), זרוע, ראש עליון ו-6 עדשות (poles.js).
   // העדשות (K_LENS) דולקות לפי צבע המופע: r — אדום, g — צהוב, b — ירוק (pull.js)
-  const signalKind = (arm) => kindOf('signal:' + arm, () => [P(signalPole(arm))]);
+  const signalKind = (arm) => { const k = kindOf('signal:' + arm, () => [P(signalPole(arm))]); if (set.lod[k] == null) set.setLod(k, kindOf('signal-far:' + arm, () => [P(signalFar(arm))])); return k; };
   const nH = signalHeads.length;
   const sigItem = new Int32Array(nH);
   signalHeads.forEach((h, k) => {

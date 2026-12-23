@@ -53,7 +53,7 @@ ok('כל דגם שונה מהאחרים (מידות + גאומטריה)', sig.si
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/traffic/config.json'), 'utf8'));
 const inMix = new Set();
 for (const m of Object.values(cfg.mix)) for (const [t] of m) inMix.add(resolveType(t));
-const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus']); // משטרה, כבאות ואוטובוסים — במערכות שלהם
+const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם
 const notInMix = road.filter((t) => !inMix.has(t) && !OWN.has(t));
 ok('כל דגם בתמהיל התנועה של אזור אחד לפחות', !notInMix.length, notInMix.join(', ') || `${inMix.size} דגמים בתמהיל`);
 const bad = Object.entries(cfg.mix).flatMap(([k, m]) => m.filter(([t]) => !resolveType(t)).map(([t]) => `${k}:${t}`));

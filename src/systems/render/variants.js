@@ -51,7 +51,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
   const clones = new WeakSet();
   const seenMat = new WeakSet(); // חומרים שהמנרמל כבר ראה
   const single = new WeakSet(); // חומרים שקיבלו כאן forceSinglePass
-  const stats = { maps: 0, instColors: 0, singlePass: 0, drawPrep: 0 };
+  const stats = { maps: 0, instColors: 0, singlePass: 0, drawPrep: 0, asyncMats: 0 };
 
   function keyOf(o) {
     const g = o.geometry;
@@ -138,6 +138,17 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
   // r2-perf1: רשת עם שלד (יוסף, הדמויות) — חומר עומק משלה לצל, משותף לכל הרשתות עם שלד. בלי זה three מצייר אותה
   // במעבר הצל עם חומר העומק הכללי של כל הרשתות, ובכל מעבר בין רשת רגילה לרשת עם שלד (skinning) הוא מחשב מחדש את
   // הפרמטרים ואת מפתח התוכנית (getProgram → getParameters) — פעמיים בכל פריים. אותה תוכנית בדיוק (אותו מפתח).
+  // r4-stall-gc: אותו דבר גם ל-InstancedMesh ול-BatchedMesh — חומר עומק אחד לכל סוג רשת. חומר העומק הכללי של three התחלף
+  // בכל מעבר צל בין מופעים לרשתות רגילות (~70 ק"ב הקצאות לצעד). חומרים עם חיתוך (alphaTest) — three כבר שומר להם עותק משלהם.
+  const typeDepth = new Map();
+  function depthFor(o, m) {
+    if (o.customDepthMaterial !== undefined || !m || Array.isArray(m)) return;
+    const k = o.isInstancedMesh ? (o.instanceColor ? 'IC' : 'I') + (o.morphTexture ? 'm' : '') : o.isBatchedMesh ? 'B' : '';
+    if (!k || m.alphaTest > 0 || m.alphaToCoverage || m.alphaMap || (m.displacementMap && m.displacementScale !== 0)) return;
+    let d = typeDepth.get(k);
+    if (!d) { d = new THREE.MeshDepthMaterial(); d.name = 'tc-depth-' + k; typeDepth.set(k, d); }
+    o.customDepthMaterial = d;
+  }
   let skinDepth = null;
   function visit(o) {
     if (!(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) return 0;
@@ -149,9 +160,10 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     const m = o.material;
     if (!m || o.userData.tcVariant === m) return 0;
     let e = byMat.get(m);
-    if (!e && clones.has(m)) { normalizeObj(o, m); o.userData.tcVariant = m; return 0; }
+    if (!e && clones.has(m)) { normalizeObj(o, m); depthFor(o, m); o.userData.tcVariant = m; return 0; }
     normalizeMat(m);
     normalizeObj(o, m);
+    depthFor(o, m);
     const key = keyOf(o);
     if (!e) byMat.set(m, (e = { first: key, clones: new Map() }));
     if (key !== e.first) {
@@ -203,10 +215,57 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     drawPrep(o, o.material);
     if (!o.customDepthMaterial && dm.alphaTest > 0) dm.map = o.material.map;
   }
+  // רשת הביטחון (r4-stall-gc): חומר שנולד באמצע המשחק, אחרי הקומפילציה המוקדמת — לא מצייר עד שהתוכנית שלו מוכנה. בלי זה three
+  // מגיש את השיידר ומיד מחכה לו: פריים של 100–170 מ"ש. כאן: הציור מדלג על הרשת, אחרי הפריים מוגשת הקומפילציה (ברקע —
+  // KHR_parallel_shader_compile), והרשת מופיעה כמה פריימים אחר כך. עד ASYNC_MAX_MS, ואז מציירים בכל מקרה.
+  // פעיל רק אחרי setAsync(true) (render: אחרי מסך הטעינה; לא במצב בדיקה — שם הכול מיד, דטרמיניסטי).
+  const ASYNC_MAX_MS = 4000;
+  let asyncOn = false;
+  let known = new WeakSet(); // חומרים שהתוכנית שלהם מוכנה
+  const waiting = new Map(); // חומר → { obj, t0, sent }
+  function readyToDraw(mat, obj) {
+    if (known.has(mat)) return true;
+    const pr = renderer.properties.has(mat) ? renderer.properties.get(mat) : null;
+    const prog = pr && pr.currentProgram;
+    let w = waiting.get(mat);
+    if (prog && (!prog.isReady || prog.isReady())) {
+      known.add(mat);
+      if (w) waiting.delete(mat);
+      return true;
+    }
+    if (!w) { waiting.set(mat, (w = { obj, t0: performance.now(), sent: false })); stats.asyncMats++; }
+    if (performance.now() - w.t0 < ASYNC_MAX_MS) return false;
+    waiting.delete(mat); known.add(mat);
+    return true;
+  }
+  // אחרי הפריים (לא מתוך ציור — compile משתמש באותו מצב אורות): מגישים את הממתינים, עד budgetMs לפריים
+  const holder = new THREE.Object3D();
+  holder.userData.tcProxy = true;
+  function flushAsync(camera, budgetMs = 4) {
+    if (!waiting.size) return 0;
+    const t0 = performance.now();
+    let n = 0;
+    for (const [mat, w] of waiting) {
+      if (w.sent) continue;
+      w.sent = true;
+      const p = Object.create(w.obj);
+      p.children = []; p.parent = null; p.material = mat; p.userData = {};
+      holder.children.length = 0;
+      holder.children.push(p);
+      try { renderer.compile(holder, camera, scene); } catch { known.add(mat); waiting.delete(mat); }
+      n++;
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    holder.children.length = 0;
+    return n;
+  }
   if (renderer && scene) {
     const rbd = renderer.renderBufferDirect;
     renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
-      if (sc === scene) { if (obj.userData.tcVariant !== mat) mat = drawPrep(obj, mat); }
+      if (sc === scene) {
+        if (obj.userData.tcVariant !== mat) mat = drawPrep(obj, mat);
+        if (asyncOn && !readyToDraw(mat, obj)) return undefined;
+      }
       else if (sc === null && mat && mat.isMeshDepthMaterial) {
         if (obj.userData.tcVariant !== obj.material) shadowPrep(obj, mat);
         // עומק בלי alphaTest: המפה לא משפיעה (רק החיתוך קורא אותה) — בלי map: תוכנית עומק אחת לחומרים עם מפה ובלי,
@@ -222,5 +281,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     };
   }
 
-  return { scan, sync, count: () => pairs.length, stats: () => ({ ...stats }) };
+  // on — רשת הביטחון פעילה; קריאה חוזרת — מתחילים מחדש (אחרי החלפת איכות כל התוכניות חדשות)
+  function setAsync(on) { asyncOn = !!on && !!renderer && renderer.extensions.has('KHR_parallel_shader_compile'); known = new WeakSet(); waiting.clear(); }
+  return { scan, sync, setAsync, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
 }

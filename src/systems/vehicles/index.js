@@ -369,6 +369,7 @@ export default function create() {
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
+      _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5,
     };
     v._lh = Number(pose.heading) || 0; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
@@ -623,7 +624,7 @@ export default function create() {
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
       const G = geomsFor(v.type, false);
       // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
-      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : info.id === 'tow' ? 1.5 : 1.0;
+      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : (info.base || info.id) === 'tow' ? 1.5 : 1.0;
       const big = info.kind !== 'car' || info.h > 2.2;
       const y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1;
       const z = d - L / 2;
@@ -906,6 +907,24 @@ export default function create() {
   }
 
   // ---------- ציור ----------
+  // הכביש מצויר 10 ס"מ מעל קרקע הפיזיקה (city/roads.js ROAD_LIFT) — בלי הפיצוי הזה כל רכב בעיר "טובע" ורואים חצי גלגל.
+  // רק הציור מורם (הפיזיקה, המיקום ב-API וההתנגשויות — כמו קודם). הבדיקה "על כביש?" רק אחרי שהרכב זז 1.5 מ' (רחוק — 6 מ').
+  const ROAD_LIFT = 0.1;
+  let liftK = 0.1;
+  function roadLift(v, x, z) {
+    if (v.info.kind === 'boat' || testMode) return 0;
+    const dx = x - v._upX, dz = z - v._upZ, m = v._d2 > 6400 ? 36 : 2.25;
+    if (v._upT < 0 || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
+      const first = v._upT < 0;
+      const C = ctx.api('city');
+      let on = false;
+      try { on = !!(C && C.onRoad && C.onRoad(x, z)) && !(tg && tg.inside(x, z)); } catch { /* העיר עוד לא מוכנה */ }
+      v._upX = x; v._upZ = z; v._upT = on ? ROAD_LIFT : 0;
+      if (first) v._up = v._upT;
+    }
+    v._up += (v._upT - v._up) * liftK;
+    return v._up;
+  }
   function applyFrame(v, alpha) {
     const vis = v.vis;
     if (!vis) return;
@@ -913,6 +932,7 @@ export default function create() {
     const q = _q.copy(v.prevQ).slerp(v.q, alpha);
     const o = originOf(v, _w, p, q);
     vis.grp.position.copy(o);
+    vis.grp.position.y += roadLift(v, o.x, o.z);
     vis.grp.quaternion.copy(q);
   }
 
@@ -921,6 +941,7 @@ export default function create() {
     const cam = R && R.camera();
     const dtR = Math.min(0.1, real || 1 / 60);
     realT += dtR;
+    liftK = Math.min(1, dtR * 7);
     frameNo++;
     flameMaterial().uniforms.uT.value = realT % 1000;
     if (cam) {
