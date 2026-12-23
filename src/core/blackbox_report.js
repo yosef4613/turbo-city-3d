@@ -60,6 +60,7 @@ export function buildReport(S, prev) {
   L.push('=== דוח תקיעות — טורבו סיטי 3D ===');
   L.push(`גרסה ${S.build} · טעינה ${secs(S.loadMs)}`);
   L.push(`מחשב: ${E.gpu} · ${E.cores} ליבות · ${E.mem || '?'} GB · ${E.browser} · חלון ${E.screen}${E.canvas ? ` · תמונה ${E.canvas}` : ''} · איכות ${QN[E.quality] || E.quality}${S.heap > 10 ? ` · זיכרון ${S.heap} MB` : ''} · ניקויים ${S.gcN || 0}`);
+  if (E.pipe) L.push(`צינור הציור: ${{ new: 'חדש', old: 'ישן', direct: 'ישיר (איכות נמוכה)' }[E.pipe.name] || E.pipe.name}${E.pipe.fault ? ` · עבר מהחדש: ${E.pipe.fault}` : ''}`);
   if (S.last && S.last.n) L.push(`הדקה האחרונה: ${S.last.fps} fps · הפריים הארוך ${S.last.max} מ"ש`);
   L.push(...session(S, true));
   if (prev && prev.frames) L.push('', `--- לפני הרענון${prev.build !== S.build ? ' (גרסה ' + prev.build + ')' : ''} ---`, ...session(prev, false));

@@ -119,7 +119,7 @@ export function buildHumanGeometry(look = {}, lods = [0, 1]) {
 }
 
 // הפעלת עצמות הפנים והאצבעות (בלי הקצאות)
-function faceRig(b) {
+export function faceRig(b) {
   const rest = b.brow.position.y;
   const api = {
     // צל המגע מתחת לנעליים: 1 עומד על הקרקע … 0 באוויר / יושב ברכב
