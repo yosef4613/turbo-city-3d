@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createStanders } from '../../peds/standers.js';
 import { F, STYLE } from '../../peds/mesh.js';
-import { box, mat, cooler, signBoard, disposeTree, bake } from './show.js';
+import { box, mat, cooler, signBoard, disposeTree, mergeStatic } from './show.js';
 
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export function clerkLook(o = {}) {
@@ -40,7 +40,7 @@ export function buildStand(S, def, o = {}) {
   if (!o.noTable) for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
   if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); }
   const cz = o.noTable ? 0.75 : 0.25, cy = o.noTable ? -0.12 : 0, cool = cooler(); cool.position.set(-1.45, cy, cz); cool.rotation.y = 0.25; g.add(cool);
-  bake(g);
+  mergeStatic(g);
   const c = toWorld(S, 0.05, -0.68);
   const men = createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
   return {
@@ -93,6 +93,6 @@ function buildRack(g, S, def) {
     m.userData.ownMat = true; m.geometry.setDrawRange(0, 0); m.position.z = 0.012; g.add(m);
     return { line: m, n: pts.length / 3 };
   });
-  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle); bake(g, [needle]);
+  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle); mergeStatic(g);
   return { group: g, parent: g, rings, patches, needle, frame() {}, dispose() { disposeTree(g); } };
 }

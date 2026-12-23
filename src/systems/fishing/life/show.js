@@ -1,10 +1,11 @@
 // מה שרואים: צידנית, דוכן, והדגים שעוברים אחד־אחד מהצידנית אל הדלפק. משמש את הדוכנים בעולם (places.js), את חנויות הדיג
 // שבתוך מבנים (קניון / חנות ברחוב — האובייקטים מתווספים לקבוצה של הפנים) ואת המסירה למטבח.
 import * as THREE from 'three';
-import { fishMesh as ownFish } from './fishgeo.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fishMesh as ownFish, fishMaterial } from './fishgeo.js';
 
 // דגמי מכונה 86 (models/index.js) — כשקיימים, משתמשים בהם; בלי הקובץ — הדגם שלנו
-const MODELS = import.meta.glob ? import.meta.glob('../models/index.js') : {};
+const MODELS = import.meta.glob('../models/index.js'); // בלי תנאי: Vite מחליף רק את הקריאה עצמה
 let M86 = null;
 for (const load of Object.values(MODELS)) load().then((m) => { M86 = m; }).catch(() => {});
 
@@ -25,11 +26,11 @@ export function makeFish(sp, lenCm) {
   return ownFish(sp, lenCm);
 }
 
-const MATS = new Map(), SHARED = new Set(); // SHARED — החומרים של mat(), שמותר לאחד
+const MATS = new Map();
 export function mat(color, extra) {
   const k = color + (extra ? JSON.stringify(extra) : '');
   let m = MATS.get(k);
-  if (!m) { m = new THREE.MeshLambertMaterial({ color, ...extra }); MATS.set(k, m); if (!extra) SHARED.add(m); }
+  if (!m) { m = new THREE.MeshLambertMaterial({ color, ...extra }); MATS.set(k, m); }
   return m;
 }
 export function box(parent, w, h, d, color, x, y, z, ry = 0) {
@@ -37,23 +38,21 @@ export function box(parent, w, h, d, color, x, y, z, ry = 0) {
   m.position.set(x, y, z); m.rotation.y = ry; m.userData.shadow = false; parent.add(m);
   return m;
 }
-// כל הקופסאות הקבועות של דוכן — לרשת אחת עם צבע לכל קודקוד: קריאת ציור אחת במקום כמעט מאה. לא נוגעים במה שיש לו חומר משלו
-// (שלט, רשת, טבעות), במה שמוסתר, ובמה שזז (keep)
-let BAKED = null;
-export function bake(root, keep = []) {
-  root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3(), list = [], P = [], Q = [], C = [], I = [];
-  (function walk(o) { for (const c of o.children) { if (!c.visible || keep.includes(c)) continue; if (c.isMesh && !c.userData.ownMat && SHARED.has(c.material)) list.push(c); walk(c); } })(root);
-  if (list.length < 3) return null;
-  for (const m of list) {
-    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, k = m.material.color; M.multiplyMatrices(inv, m.matrixWorld); N.getNormalMatrix(M);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(N).normalize(); Q.push(v.x, v.y, v.z); C.push(k.r, k.g, k.b); }
-    if (g.index) for (let i = 0; i < g.index.count; i++) I.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(base + i);
-  }
-  for (const m of list) { m.geometry.dispose(); m.removeFromParent(); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-  if (!BAKED) BAKED = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const out = new THREE.Mesh(g, BAKED); out.name = 'baked'; out.userData.shadow = false; root.add(out); return out;
+// כל התיבות הקבועות של g → רשת אחת עם צבע בקודקודים (דוכן היה 57 קריאות ציור, ועוד 34 בצידנית). מה שזז או מוסתר עכשיו — לא נוגעים
+export function mergeStatic(g) {
+  const parts = [], shared = new Set(MATS.values()), fm = fishMaterial(), c = new THREE.Color(), inv = new THREE.Matrix4(), m4 = new THREE.Matrix4();
+  g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert();
+  (function walk(o) { if (!o.visible) return; if (o.isMesh && (shared.has(o.material) || o.material === fm) && !o.userData.ownMat) parts.push(o); for (const ch of o.children) walk(ch); })(g);
+  if (parts.length < 2) return g;
+  const geos = parts.map((o) => {
+    const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = q.attributes.position.count; q.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+    if (!q.attributes.color) { c.copy(o.material.color); const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+    for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k);
+    return q;
+  });
+  const one = new THREE.Mesh(mergeGeometries(geos, false), fm); one.userData.shadow = false; one.name = 'static';
+  for (const o of parts) { o.geometry.dispose(); o.removeFromParent(); } for (const q of geos) q.dispose();
+  g.add(one); return g;
 }
 export function disposeTree(o) {
   if (!o) return;
@@ -77,8 +76,10 @@ export function signBoard(lines, w = 1.4, h = 0.5, o = {}) {
     g.fillText(t, c.width / 2, c.height * (i + 0.75) / (rows + 0.5));
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
   m.userData.ownMat = true; m.userData.shadow = false;
+  // גם מאחור קוראים מימין לשמאל (לא כתב ראי)
+  const back = new THREE.Mesh(m.geometry, m.material); back.rotation.y = Math.PI; back.userData.shadow = false; m.add(back);
   return m;
 }
 
@@ -92,7 +93,7 @@ export function cooler() {
   for (let i = 0; i < 26; i++) { const a = (i * 137.5 * Math.PI) / 180, r = ((i * 29) % 10) / 10; const c = box(g, 0.09, 0.06, 0.09, i % 3 ? '#dff2fa' : '#c4e4f2', Math.cos(a) * r * 0.34, 0.31 + (i % 3) * 0.012, Math.sin(a) * r * 0.16, a); c.rotation.z = a * 0.3; }
   const lid = new THREE.Group(); box(lid, 0.86, 0.07, 0.5, white, 0, 0.035, 0.25); box(lid, 0.8, 0.012, 0.44, '#dbe4e8', 0, -0.004, 0.25);
   lid.position.set(0, 0.4, -0.25); lid.rotation.x = -1.9; g.add(lid);
-  return g;
+  return mergeStatic(g);
 }
 
 // ההעברה: fish = [{sp, len}], from/to — נקודות בקואורדינטות של parent. מחזיר {step(dt) → false כשנגמר, dispose()}

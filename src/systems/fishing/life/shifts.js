@@ -2,11 +2,11 @@
 //   מיון: דג אחרי דג על הדלפק, ו-← / F / → מחליק אותו לארגז השמאלי / האמצעי / הימני (לא ↑ — הוא פותח את הטלפון).
 //   תיקון רשת: ששה קרעים; F בכל קרע — יוסף עומד מולו, המחט רצה והחוט נתפר.
 import * as THREE from 'three';
-import { makeFish, box, mat, signBoard, disposeTree, bake } from './show.js';
+import { makeFish, box, mat, signBoard, disposeTree, mergeStatic } from './show.js';
 import { toWorld, facing, HOLES, TRAY_Y } from './stand.js';
 
 export const inHours = (tod, def) => tod >= def.from && tod + def.min / 60 <= def.to + 1e-6;
-export const hoursText = (d) => `${String(d.from).padStart(2, '0')}:00–${String(d.to).padStart(2, '0')}:00`;
+export const hoursText = (d) => `\u2066${String(d.from).padStart(2, '0')}:00–${String(d.to).padStart(2, '0')}:00\u2069`; // בידוד: בתוך משפט בעברית הטווח לא מתהפך
 
 // E: {call, ctx, data, say, stand, onDone, onCancel, rnd}
 export function startShift(kind, E, S, stand) {
@@ -33,7 +33,7 @@ function sorting(E, S, stand) {
     box(c, 0.56, 0.03, 0.34, '#2f6fa0', 0, 0.015, 0);
     for (const s of [-1, 1]) { box(c, 0.56, 0.1, 0.025, '#2f6fa0', 0, 0.06, s * 0.17); box(c, 0.025, 0.1, 0.34, '#2f6fa0', s * 0.28, 0.06, 0); }
     for (let k = 0; k < 10; k++) box(c, 0.07, 0.04, 0.07, k % 2 ? '#e8f6fc' : '#bfe2f2', ((k % 5) - 2) * 0.1, 0.05, (k < 5 ? -1 : 1) * 0.07, k);
-    bake(c);
+    mergeStatic(c);
     const tag = signBoard([sp.name], 0.5, 0.17, { bg: '#1c4f7a' }); tag.position.set(0, 0.06, 0.2); tag.rotation.x = -0.35; c.add(tag);
     crates.push({ sp, c, n: 0 });
   });
@@ -42,7 +42,7 @@ function sorting(E, S, stand) {
   for (let i = 0; i < def.items; i++) order.push(i % bins.length);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(E.rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   // יוסף בקצה הימני של הדלפק, פונה אליו — לא מסתיר את הארגזים
-  lockPlayer(E, S, [1.3, 0.22], [0.0, 2.2, 1.45], [0.05, 0.82, -0.06], 46, Math.atan2(-Math.cos(S.h), -Math.sin(S.h)));
+  lockPlayer(E, S, [1.3, 0.22], [0.0, 2.5, 1.85], [0.1, 0.8, -0.05], 48, Math.atan2(-Math.cos(S.h), -Math.sin(S.h)));
   let cur = null, i = 0, t = 0, wrong = 0, done = false, doneT = 0, mistakes = 0;
   E.say(E.data.lines.sortShift[0]);
   const next = () => {

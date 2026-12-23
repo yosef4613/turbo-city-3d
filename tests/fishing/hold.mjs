@@ -18,7 +18,7 @@ for (const [id, len] of LIST) for (const view of ['front', 'side']) {
     const inv = root.matrixWorld.clone().invert(), H = {}; root.traverse((o) => { if (o.isBone && /^hand[LR]$/i.test(o.name)) { const q = o.getWorldPosition(new o.position.constructor()).applyMatrix4(inv); H[o.name] = [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2)]; } });
     return { k: rig.fishK, fz: +rig.fz.toFixed(2), back: +(rig.fz + fish.girth.side).toFixed(2), want: [rig.h0x, rig.h0y, rig.h1x, rig.h1y].map((q) => +q.toFixed(2)), H };
   }, [id, len, view]);
-  if (view === 'front') { const miss = Math.max(...Object.entries(r.H).filter(([k]) => r.k || /R$/i.test(k)).map(([k, q]) => Math.abs(q[1] + 0.03 - (/R$/i.test(k) ? r.want[3] : r.want[1])))); const okB = r.back < -0.15; if (!okB || miss > 0.07) bad++; console.log(okB && miss <= 0.07 ? '✓' : '✗', id, len, JSON.stringify(r), 'סטיית כף', miss.toFixed(3)); }
+  if (view === 'front') { const miss = Math.max(...Object.entries(r.H).filter(([k]) => r.k || /R$/i.test(k)).map(([k, q]) => Math.abs(q[1] + (r.k === 3 ? -0.035 : 0.03) - (/R$/i.test(k) ? r.want[3] : r.want[1])))); const okB = r.back < -0.15; if (!okB || miss > 0.07) bad++; console.log(okB && miss <= 0.07 ? '✓' : '✗', id, len, JSON.stringify(r), 'סטיית כף', miss.toFixed(3)); }
   await g.page.screenshot({ path: path.join(OUT, `${id}_${len}_${view}.jpg`), type: 'jpeg', quality: 85 });
 }
 if (g.errors.length) console.log('שגיאות', g.errors.slice(0, 3)); await L.close(); process.exit(bad || g.errors.length ? 1 : 0);

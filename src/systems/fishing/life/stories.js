@@ -2,7 +2,7 @@
 // נותן GPS, דמויות, שמירה וסיום. אחרי כל סיפור נשאר סימן: המחברת של נסים, ספסל ליד הבריכה, לוח ליד המטבח.
 import * as THREE from 'three';
 import { createStanders } from '../../peds/standers.js';
-import { box, signBoard, disposeTree, bake } from './show.js';
+import { box, signBoard, disposeTree, mergeStatic } from './show.js';
 import { clerkLook } from './stand.js';
 
 export function createStories({ ctx, call, data, state }) {
@@ -55,7 +55,7 @@ export function createStories({ ctx, call, data, state }) {
     // דלי עם מים ליד הספסל
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.3, 12, 1, true), new THREE.MeshLambertMaterial({ color: '#8d9aa4', side: THREE.DoubleSide })); b.userData.ownMat = true; b.position.set(1.1, 0.15, 0.1); g.add(b);
     box(g, 0.27, 0.02, 0.27, '#4fa8cc', 1.1, 0.24, 0.1);
-    bake(g);
+    mergeStatic(g);
     // בבוקר: זלמן ואליהו עומדים ליד הספסל
     const men = createStanders([
       { x: x - 1.35, y, z: z + 0.15, yaw: 0, L: clerkLook({ kind: 'old', h: 1.68, coat: '#24262c', shirt: '#f6f4ee', hair: 0.8, peot: true }) },

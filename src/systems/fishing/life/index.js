@@ -4,7 +4,7 @@
 import * as state from './state.js';
 import { current } from './current.js';
 import { buildStand, toWorld } from './stand.js';
-import { createTransfer, cooler, disposeTree, bake } from './show.js';
+import { createTransfer, cooler, disposeTree } from './show.js';
 import { startShift, inHours, hoursText } from './shifts.js';
 import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
@@ -112,7 +112,7 @@ export function createLife(ctx) {
     at.group.traverse((o) => { if (layers == null && o.isMesh) layers = o.layers.mask; });
     const holder = new at.group.constructor();
     holder.position.set(at.x, at.y || 0, at.z); holder.rotation.y = at.yaw || 0;
-    const c = cooler(); c.position.set(-0.95, 0, 0.45); c.rotation.y = 0.3; holder.add(c); bake(holder);
+    const c = cooler(); c.position.set(-0.95, 0, 0.45); c.rotation.y = 0.3; holder.add(c);
     if (layers != null) holder.traverse((o) => { o.layers.mask = layers; });
     at.group.add(holder);
     return { parent: holder, from: { x: -0.95, y: 0.45, z: 0.45 }, to: { x: 0.1, y: at.top || 1.12, z: -0.05 }, layers, own: { dispose: () => disposeTree(holder) } };
@@ -172,8 +172,8 @@ export function createLife(ctx) {
   }
   function build(def, P) {
     const obj = buildStand(P, def, { noTable: P.anchored });
-    call('render', 'add', obj.group);
-    if (obj.men) call('render', 'add', obj.men.group);
+    // החומרים מתקמפלים לפני שהדוכן מופיע (70 מ' משם) — בלי גמגום בדרך לבריכה
+    for (const g of [obj.group, obj.men && obj.men.group]) if (g) { const show = () => { g.visible = true; }, q = call('render', 'prepare', g); if (q && q.then) { g.visible = false; q.then(show, show); } call('render', 'add', g); }
     return obj;
   }
   function menuFor(id) {
