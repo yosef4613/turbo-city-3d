@@ -11,24 +11,12 @@ import { carInfo } from './cars.js';
 const P2 = Math.PI * 2, CH = '#c9ced2', STEEL = '#8d959b', DARK = '#23262a', RUB = '#1b1d20', RED = '#b3261e', YEL = '#F5B700', WHITE = '#eef0ee';
 
 // ---------- רשת נוספת אחת לשלב ----------
-// גופי סיבוב שוכבים (ב-K.lathe סדר הקודקודים שלהם הפוך, והפאות הקדמיות נעלמות — לכן כאן), הרכב המפורק ונייר המיסוך. flush(K) — פעם אחת בסוף הבנייה
+// הרכב המפורק ונייר המיסוך (משולשים מוכנים של דגם אמיתי, שאין להם כלי ב-K). flush(K) — פעם אחת בסוף הבנייה
 const EX = new WeakMap();
 const ex = (K) => { let g = EX.get(K); if (!g) EX.set(K, (g = new Geo(16384))); return g; };
 export function flush(K) {
   const g = EX.get(K); if (!g || !g.count) return;
   const m = new THREE.Mesh(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true })); m.name = 'garage-props'; m.renderOrder = 1; m.matrixAutoUpdate = false; K.moving(m, () => {}); EX.delete(K);
-}
-function lyingLathe(G, x, y, z, prof, seg, c, axis, mat) {
-  const n0 = G.count, base = col(c), X = axis === 'x', T = (r, h, a) => { const p = Math.cos(a) * r, q = Math.sin(a) * r; return X ? [h, p, q] : [q, p, h]; };
-  for (let i = 0; i + 1 < prof.length; i++) {
-    const [r0, h0, c0] = prof[i], [r1, h1] = prof[i + 1], cl = c0 ? col(c0) : base, dr = r1 - r0, dh = h1 - h0, l = Math.hypot(dr, dh) || 1;
-    for (let k = 0; k < seg; k++) {
-      const a0 = (k / seg) * P2, a1 = ((k + 1) / seg) * P2, V = (r, h, a) => { const p = T(r, h, a), n = T(dh / l, -dr / l, a); G.v(x + p[0], y + p[1], z + p[2], n[0], n[1], n[2], cl[0], cl[1], cl[2], 0, 0, 0, 0, 0, 0); };
-      const tri = (a, b, d) => { if (X) { V(...a); V(...b); V(...d); } else { V(...a); V(...d); V(...b); } }, A0 = [r0, h0, a0], A1 = [r0, h0, a1], B0 = [r1, h1, a0], B1 = [r1, h1, a1];
-      if (r0 > 0.002) tri(A0, A1, B1); if (r1 > 0.002) tri(A0, B1, B0);
-    }
-  }
-  markKind(G, n0, SURF[mat] ?? 0);
 }
 
 // ---------- מסגרת מקומית ----------
@@ -47,7 +35,7 @@ export function frame(K, x, z, yaw = 0, y0 = 0) {
       const [px, pz] = P(lx, lz); let ax, s = 1;
       if (axis) { const q = axis === 'x' ? (al ? ['x', cs] : ['z', -sn]) : (al ? ['z', cs] : ['x', sn]); ax = q[0]; s = q[1]; }
       const pr = s >= 0 ? prof : prof.map((p, i) => [p[0], -p[1], i ? prof[i - 1][2] : undefined]).reverse();
-      if (ax) lyingLathe(ex(K), px, y0 + y, pz, pr, seg, c, ax, mat); else K.lathe(px, y0 + y, pz, pr, seg, c, { mat, noAO: true, ...o });
+      K.lathe(px, y0 + y, pz, pr, seg, c, { axis: ax, mat, noAO: true, ...o });
     },
     sign(lx, y, lz, w, h, draw, em = [0.5, 0.6], px = 256) { const [a, b] = P(lx, lz); K.sign(a, y0 + y, b, w, h, draw, yaw + Math.PI, em, px); },
     col(w, d, lx = 0, lz = 0) { const [a, b] = P(lx, lz); K.col.box(a, b, (al ? w : d) / 2, (al ? d : w) / 2); },
@@ -397,7 +385,7 @@ export function ibeam(K, ax, az, bx, bz, y, h = 0.34, c = '#7f8a92') {
 }
 export function duct(K, ax, az, bx, bz, y, r = 0.24, c = '#b4bcc2') { // תעלת אוויר עגולה עם אוגנים ופתחים
   const X = Math.abs(bx - ax) > Math.abs(bz - az), L = X ? bx - ax : bz - az, n = Math.max(1, Math.round(L / 2.4)), pr = []; for (let i = 0; i <= n; i++) { const h = L * i / n; if (i) pr.push([r, h - 0.05]); if (i && i < n) pr.push([r * 1.08, h - 0.02], [r * 1.08, h + 0.02]); if (i < n) pr.push([r, h + (i ? 0.05 : 0)]); }
-  lyingLathe(ex(K), ax, y, az, pr, 9, c, X ? 'x' : 'z', 'metal');
+  K.lathe(ax, y, az, pr, 9, c, { axis: X ? 'x' : 'z', mat: 'metal', noAO: true });
   for (let i = 0; i < n; i++) { const h = L * (i + 0.5) / n; K.box(ax + (X ? h : 0), y - r - 0.03, az + (X ? 0 : h), X ? 0.5 : 0.26, X ? 0.26 : 0.5, 0.06, '#4a525a', { mat: 'metal', bottom: true, noAO: true }); }
 }
 export function pipe(K, pts, t = 0.06, c = '#b5793a', mat = 'metal') { for (let i = 0; i + 1 < pts.length; i++) K.beam(...pts[i], ...pts[i + 1], t, c, { mat }); }
