@@ -26,7 +26,8 @@ const act = (k, action, prop) => logAction(k.M, k.s, k.E, action, prop);
 const face = (k, at, h) => { try { k.P.teleport(at.x, at.z, h ?? at.h); } catch { /* */ } };
 const camAt = (p, l, fov) => ({ x: p.x, y: p.y, z: p.z, lx: l.x, ly: l.y, lz: l.z, fov });
 const HOLD = { sec: 60, hold: true };
-const FOOT = { foot: true };
+// ברגל — רק כשכבר ליד (30 מ'): מי שממשיך מרחוק אחרי טעינה נוסע לשם קודם
+const footNear = (k, at) => ({ get foot() { return dist(k.pos(), at) < 30; } });
 
 // ---------- השטר: גיליון קרוע לשניים, והכתב שמתגלה ----------
 const SW = 1200, SH = 820;
@@ -315,7 +316,7 @@ const tower = (k) => {
   return {
     enter() {
       night(k); L = lighthouseRoom(k); L.gear(true); L.lamp(true); L.prints(true); L.cell(0);
-      phase(k, 'walk', FOOT);
+      phase(k, 'walk', footNear(k, L.A.outside));
       const r = k.E.routePath([GCAR, 'island_bridge']), h = r && r.length > 1 ? headingOf(r[1][0] - r[0][0], r[1][1] - r[0][1]) : 2.5;
       gid = k.car('gideon_gt', { x: r ? r[0][0] : GCAR.x, z: r ? r[0][1] : GCAR.z, h });
       if (gid) { try { k.V.setLights(gid, false); } catch { /* */ } }
@@ -614,7 +615,7 @@ const block = (k) => {
       if (ph === 'stop') {
         if (!said11 && dist(p, O.B) < 48) { said11 = true; if (N) N.talk('alon', true); k.say(pick(k.s, 'm24.11'), 'scene', () => { if (N) N.talk('alon', false); }); }
         if (said11 && (!p.vid || p.kmh < 12)) {
-          phase(k, 'walk', FOOT);
+          phase(k, 'walk', footNear(k, O.yosefAt));
           // גדעון יוצא מהמכונית שלו, והנייר ביד
           k.npc('gideon', { ...rel(O.B, 1.9, -7.1), h: wrap(O.B.h + Math.PI) }, { keep: true }); k.npc('alon', O.alonAt, { force: false, keep: true });
           k.walk('gideon', [O.gideonAt], { h: O.gideonAt.h, then: () => { if (by === 'gideon' && !mv) hold('gideon', true); } }); k.walk('alon', [O.alonAt], { h: O.alonAt.h });
@@ -742,7 +743,7 @@ const joinStage = (k) => {
       S.sheet.left.visible = true; inT = 0;
       // המצלמה נשארת מעל השולחן: רואים את החצי הראשון ואת המקום של השני
       k.after(1.1, () => { S.sheet.right.visible = true; inR = 0; });
-      k.after(2.0, () => { k.pose(null); k.cinema(false); phase(k, 'second', FOOT); });
+      k.after(2.0, () => { k.pose(null); k.cinema(false); phase(k, 'second', footNear(k, S.yosefAt)); });
       return;
     }
     act(k, 'inspect', 'map_join'); j = 0;
@@ -758,7 +759,7 @@ const joinStage = (k) => {
         if (id === 'm25.05') yoni(true);
         if (id === 'm25.06') yoni(false);
       },
-      then: () => { S.speak(true); S.sheet.reveal(6); k.pose(null); k.lock(true); k.cam({ ...C.phone, ...HOLD }); k.cinema(false); phase(k, 'phone', FOOT); },
+      then: () => { S.speak(true); S.sheet.reveal(6); k.pose(null); k.lock(true); k.cam({ ...C.phone, ...HOLD }); k.cinema(false); phase(k, 'phone', footNear(k, S.yosefAt)); },
     });
   }
   // יוני: העיניים יורדות אל השולחן (אין זהב), ואז הוא מבין, מביט בשבתאי ושם יד על הלב
@@ -792,7 +793,7 @@ const joinStage = (k) => {
         wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
       };
       ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });
-      phase(k, 'walk', FOOT);
+      phase(k, 'walk', footNear(k, S.yosefAt));
     },
     exit() { k.st.req = null; if (hop) k.N.follow('shuki', null); if (S) S.speak(false); },
     tick(dt) {
@@ -962,7 +963,7 @@ const archive = (k) => {
     k.after(1.6, () => k.say(pick(k.s, 'm25.16'), k.s.kind, () => k.after(1.6, () => { k.st.fin = true; })));
   }
   return {
-    enter() { night(k); A = archiveRoom(k); phase(k, 'walk', FOOT); },
+    enter() { night(k); A = archiveRoom(k); phase(k, 'walk', footNear(k, A.outside)); },
     exit(ok) { k.st.req = null; if (ok && dawnT >= 0) setTime(6.3); },
     tick(dt) {
       if (u >= 0) {
