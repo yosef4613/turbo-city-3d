@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // "טורבו אוויר" — בדיקה עם מקשים אמיתיים: נכנסים לאולם בהליכה, בודקים כלי, מחליפים צבע, קונים, יוצאים לרחבה בהליכה, מוציאים מההאנגר, עולים, ושמירות.
-// TC3D_DIST=<בנייה> node tests/air/shop.mjs [--part buy|hangar|school|exam_heli|exam_plane|save|midair|home|jobs|trial] (בלי part — הכול)
+// TC3D_DIST=<בנייה> node tests/air/shop.mjs [--part buy|hangar|school|exam_heli|exam_plane|save|midair|home|reload|jobs|trial] (בלי part — הכול)
 import { start, ok, finish, argv, SHOTS } from './lib.mjs'; import path from 'node:path';
 const only = argv.includes('--part') ? argv[argv.indexOf('--part') + 1].split(',') : null, want = (p) => !only || only.includes(p);
 const S = await start();
-async function open() {
-  const { page, errors } = await S.open('?test&keys&budget&blur=0&nosave&nomenu&seed=7&quality=low&rq=low&tod=12', { width: 800, height: 450 }); page.errs = errors; await page.addStyleTag({ content: '.tcui .hint{}' });
+async function open(more = '') {
+  const { page, errors } = await S.open('?test&keys&budget&blur=0&nosave&nomenu&seed=7&quality=low&rq=low&tod=12' + more, { width: 800, height: 450 }); page.errs = errors; await page.addStyleTag({ content: '.tcui .hint{}' });
   await page.evaluate(() => { const T = window.__TC3D; window.__ST = (n) => T.engine.loop.step(n, false); T.api('economy').add(150000, 'test'); T.emit('story:chapter', { chapter: 6, title: 'בדיקה' }); });
   page.key = async (k, n = 2) => { await page.keyboard.down(k); await page.evaluate((n) => window.__ST(n), n); await page.keyboard.up(k); await page.evaluate(() => window.__ST(2)); };
   page.hold = async (k, sec, until) => { await page.keyboard.down(k); let r = null; for (let i = 0; i < sec * 4; i++) { await page.evaluate(() => window.__ST(15)); if (until && (r = await page.evaluate(until))) break; } await page.keyboard.up(k); await page.evaluate(() => window.__ST(2)); return r; };
@@ -16,7 +16,7 @@ async function open() {
   return page;
 }
 const PANEL = () => { const P = document.querySelector('.airp:not(.out)'); return P ? { t: P.querySelector('.airp-t').textContent, on: P.querySelector('.airp-r.on') && P.querySelector('.airp-r.on').dataset.id, off: [...P.querySelectorAll('.airp-r.off')].map((e) => e.dataset.id) } : null; };
-async function part(name, fn) { if (!want(name)) return; const p = await open(); try { await fn(p); ok(name + ': בלי שגיאות', !p.errs.length, p.errs.slice(0, 3).join(' | ')); } catch (e) { ok(name, false, e.message.slice(0, 300)); await p.shot('fail_' + name).catch(() => {}); } await p.close(); }
+async function part(name, fn) { if (!want(name)) return; const p = await open(name === 'reload' ? '&persist' : ''); try { await fn(p); ok(name + ': בלי שגיאות', !p.errs.length, p.errs.slice(0, 3).join(' | ')); } catch (e) { ok(name, false, e.message.slice(0, 300)); await p.shot('fail_' + name).catch(() => {}); } await p.close(); }
 const jobs = { async push(p) { await p; } };
 
 await jobs.push(part('buy', async (p) => {
@@ -79,6 +79,14 @@ await jobs.push(part('midair', async (p) => { // שומרים תוך כדי טי
 await jobs.push(part('home', async (p) => {
   await p.evaluate(() => window.__TC3D.api('home').setLevels(7, 7)); await p.steps(60); await p.air('grant', 'LIC-14'); await p.air('grant', 'LIC-16'); const a = await p.air('buy', 'ruach', {}); await p.air('buy', 'keter', {}); const H = await p.evaluate(() => window.__TC3D.api('home').padInfo()); ok('יש מנחת בבית ברמה 7', H && Number.isFinite(H.x), JSON.stringify(H)); const big = await p.evaluate(() => { const A = window.__TC3D.api('air'); return A.bring(A.owned()[1].id, 'home'); }); ok('מסוק גדול לא נכנס', !big.ok, big.reason);
   await p.tp(H.x - 5.8, H.z, Math.PI / 2); await p.steps(40); ok('ההנחיה במנחת', /המנחת בבית/.test((await p.air('info')).prompt), (await p.air('info')).prompt); const r = await p.air('bring', a.id, 'home'); ok('המסוק מגיע הביתה', r.ok, r.reason || ''); await p.wait(() => window.__TC3D.api('air').owned()[0].vid, 6); const v = await p.evaluate((id) => window.__TC3D.api('vehicles').get(id), (await p.air('owned'))[0].vid); ok('ועומד על המנחת', v && Math.hypot(v.x - H.x, v.z - H.z) < 1 && Math.abs(v.y - H.y) < 1.2, v && `${v.x},${v.y},${v.z}`); await p.shot('home');
+}));
+// סוגרים את המשחק ופותחים שוב (טעינת דף אמיתית): המסוק על המנחת בבית והמטוס בהאנגר, בצבע שלהם ועם הסמל של טורבו
+await jobs.push(part('reload', async (p) => {
+  await p.evaluate(() => window.__TC3D.api('home').setLevels(7, 7)); await p.steps(60); await p.air('grant', 'LIC-14'); await p.air('grant', 'LIC-16'); const a = await p.air('buy', 'ruach', { color: '#2F6B45' }); await p.air('buy', 'shachaf', {}); ok('המסוק נשלח הביתה', (await p.air('bring', a.id, 'home')).ok); await p.evaluate(() => window.__TC3D.save('again'));
+  await p.reload(); await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 100000 }); await p.evaluate(() => { const T = window.__TC3D; window.__ST = (n) => T.engine.loop.step(n, false); T.load('again'); }); await p.steps(120);
+  const see = (k) => p.evaluate((k) => { const T = window.__TC3D, V = T.api('vehicles'), o = T.api('air').owned()[k], v = o && o.vid && V.get(o.vid); if (!v) return null; T.render(); let logo = false, on = true; const g = V.object3d(o.vid); g.traverse((q) => { if (q.userData.logo && q.visible && q.material.map) logo = true; }); for (let q = g; q; q = q.parent) if (!q.visible) on = false; return { x: v.x, z: v.z, logo, on, at: o.at, look: V.air.look(o.vid) }; }, k);
+  const H = await p.wait(() => window.__TC3D.api('home').padInfo(), 30); ok('הבית נטען עם המנחת', !!H, JSON.stringify(await p.evaluate(() => window.__TC3D.api('home').levels()))); await p.tp(H.x - 6.4, H.z + 2, Math.PI / 2); await p.wait(() => window.__TC3D.api('air').owned()[0].vid, 12); await p.evaluate(() => { for (let i = 0; i < 30; i++) { window.__ST(2); window.__TC3D.render(); } }); const h = await see(0); ok('בבית: המסוק על המנחת, בצבע שלו ועם הסמל', h && h.on && h.logo && h.at === 'home' && Math.hypot(h.x - H.x, h.z - H.z) < 1 && /2f6b45/i.test(h.look.color), JSON.stringify(h)); await p.shot('again_home');
+  await p.tp(2389, 3436, -0.3); await p.wait(() => window.__TC3D.api('air').owned()[1].vid, 12); await p.evaluate(() => { for (let i = 0; i < 30; i++) { window.__ST(2); window.__TC3D.render(); } }); const g = await see(1); ok('בהאנגר: המטוס במקום שלו, עם הסמל', g && g.on && g.logo && g.at === 'bay' && g.x > 2362 && g.x < 2422 && g.z < 3442, JSON.stringify(g)); await p.shot('again_hangar');
 }));
 // עבודת אוויר מלאה במקשים: הסבל מעמיס, טסים לבית החולים, נוחתים על הגג, ומקבלים שכר. אחר כך תצפית: שלושה צילומים ב-F
 await jobs.push(part('jobs', async (p) => {

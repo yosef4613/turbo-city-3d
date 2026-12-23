@@ -8,6 +8,7 @@
 - **המנחת בבית** (רמות 7–8): רוח ועיט נכנסים. המסוק שלך מחליף את מסוק הקישוט.
 - **בית הספר לטיסה:** אורי המדריך. שיעור חינם, מבחן עיוני (4 שאלות), מבחן מעשי עם טבעות ונחיתה, תעודה וכוכבים. מבחן שנכשל — מנסים שוב בלי אגרה נוספת.
 - **כלי המועדון** (של 74): השכרה, 250 למסוק ו-200 למטוס, רק עם רישיון.
+- **עבודות אוויר** (אחרי רישיון; לוח ההאנגר או הטלפון, שלוש בכל פעם מתוך 11): הסעת נוסעים שעולים ויורדים, משלוח דחוף שהסבל מעמיס ופורק על הגג, תצפית עם שלושה צילומים (F), וטיסת נוף. שכר 520–700, וטיפ על טיסה חלקה, זמן וצילום יפה.
 - **טלפון:** אפליקציית "כלי טיס" (מופיעה אחרי ביקור באולם), סימון במפה, והזמנה מאורי בפרק 2.
 
 ## נלקח מהמשחק הקודם
@@ -16,23 +17,24 @@
 | אגרות 400 / 500, מסוק רק אחרי טייס קל, 480 ו-300 שניות | `028` LICS, `074zv_flight.js` EXAM |
 | שכירות 250 / 200 | `074zv_flight.js` DEF |
 | מידות הכלים | `014` AC-HL-01/05/06, `067` AC-PR/LT/BJ-01 |
+| "טיסות נוף" במסוק ובמטוס | `docs/old_game/03` שורות 179, 184 |
 | המסוק על המנחת בבית | `074zz6` HOMEHELI |
 
-שופר: האולם, הבדיקה והצביעה, טיסת הניסיון, השיעור, העיוני, הכוכבים וההאנגר — לא היו במשחק הקודם.
+שופר: האולם, הבדיקה והצביעה, טיסת הניסיון, השיעור, העיוני, הכוכבים וההאנגר, הסעת נוסעים, משלוח ותצפית מהאוויר — לא היו במשחק הקודם.
 
 ## הקבצים
-- `src/systems/air/`: `index.js` המערכת · `model.js` קניות ורישיונות (טהור) · `exam.js`, `course.js` המבחן (טהור) · `rings.js` · `panel.js` · `craft.js` הגשר אל 74.
-- `src/shared/air_plan.js` המיקומים · `data/air/air.json` דגמים, מחירים, שאלות ומסלולים.
+- `src/systems/air/`: `index.js` המערכת · `model.js` קניות ורישיונות (טהור) · `exam.js`, `course.js` המבחן (טהור) · `rings.js` · `panel.js` · `craft.js` הגשר אל 74 · `jobs.js`, `jobs_model.js` (טהור), `jobs_fx.js` עבודות האוויר.
+- `src/shared/air_plan.js` המיקומים · `data/air/air.json` דגמים, מחירים, שאלות ומסלולים · `jobs.json` העבודות · `lines.json` השורות של אורי והנוסעים.
 - `city/airport/aircenter.js` המבנים מבחוץ · `city/rooms/airhall*.js` הפנים · `vehicles/air/types_shop.js`, `models_shop*.js` ארבעת הדגמים הנוספים · `vehicles/air/look_base.js` פס וסמל על רוח ושחף (הדגמים של 74) · `ui/apps/air.js`.
 
 ## חוזה למכונות אחרות: `ctx.api('air')`
-`catalog() · owned() · buy(model, look) · sell(id) · look(id, look) · bring(id, 'bay'|'home') · licenses() · canFly(vid|type) · start('lesson'|'exam', 'heli'|'plane') · start('trial', model) · session() · grant('LIC-14'|'LIC-16')`
-אירועים: `air:bought`, `air:sold`, `air:painted`, `air:moved`, `air:session` {mode, kind, state}, `license:granted` {id, name}.
+`catalog() · owned() · buy(model, look) · sell(id) · look(id, look) · bring(id, 'bay'|'home') · licenses() · canFly(vid|type) · start('lesson'|'exam', 'heli'|'plane') · start('trial', model) · session() · grant('LIC-14'|'LIC-16') · jobs() · startJob(id) · cancelJob() · jobInfo()`
+אירועים: `air:bought`, `air:sold`, `air:painted`, `air:moved`, `air:session` {mode, kind, state}, `license:granted` {id, name}, `air:job` {id, state, pay?}. שכר ודרגה: `job:completed` {job: 'air'}.
 בזמן משימה פעילה השער פתוח: משימה יכולה לתת כלי טיס גם בלי רישיון.
 
 ## בדיקות
 - `node tests/air/logic_node.mjs` — לוגיקה, שמירות פגומות, וטייס אוטומטי בכל ארבעת המסלולים.
-- `TC3D_DIST=<בנייה> node tests/air/shop.mjs [--part buy|hangar|school|exam_heli|exam_plane|save|home]` — מקשים אמיתיים, כולל שני מבחנים מלאים מהמראה עד נחיתה.
+- `TC3D_DIST=<בנייה> node tests/air/shop.mjs [--part buy|hangar|school|exam_heli|exam_plane|save|midair|home|reload|jobs|trial]` — מקשים אמיתיים, כולל שני מבחנים מלאים מהמראה עד נחיתה.
 - `node tests/air/shots.mjs` — צילומי חוץ.
 - בנייה ל-economy: הבדיקה קוראת רק מ-`dist/`, לא מ-`TC3D_DIST`.
 
@@ -44,6 +46,6 @@
 
 ## פתוח
 1. **כפילות מול 74:** לפני שהגיעה ההודעה "לא לבנות דגמים" כבר נבנו כאן ארבעה סוגים נוספים (עיט, כתר, דרור, ברק). רוח ושחף הם הדגמים של 74.
-2. המשפטים של אורי הם כתוביות בלי הקלטה (מכונה 68).
+2. 53 שורות (24 של אורי, 29 של נוסעים) נמצאות ב-`QUEUE.json` כ-todo. עד ההקלטה הן כתוביות; אחריה הן נשמעות לבד.
 3. מבט על האולם ב-low במחשב אמיתי.
 4. גיל הסיפור: שיעור ומבחן פתוחים מההתחלה; הקנייה נפתחת לפי פרק (2–5).
