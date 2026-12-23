@@ -15,9 +15,10 @@ const LOT = [
   ['gate', 1650, 1.75, 2957, 1632, 4.2, 3010, 68, true], ['street', 1716, 1.75, 2962, 1662, 4, 2990, 68, true],
   ['inside', 1652, 1.75, 2988, 1690, 5, 3022, 72, true], ['south', 1604, 1.75, 2962, 1612, 4, 3010, 68, true],
 ];
+const OLD = [['street', 1452, 7, 2164, 1430, 2, 2194, 60, true], ['walk', 1440, 1.75, 2174, 1424, 3, 2192, 68, true], ['door', 1416, 1.75, 2178, 1412, 2.4, 2187, 72, true]];
 const VIEWS = {
-  2: [['street', 1452, 7, 2164, 1430, 2, 2194, 60, true], ['walk', 1440, 1.75, 2174, 1424, 3, 2192, 68, true]],
-  3: [['air', 2712, 14, 1372, 2648, 3, 1398, 58, true], ['walk', 2680, 1.75, 1409, 2648, 3.4, 1398, 68, true]],
+  1: OLD, 2: OLD,
+  3: [['air', 2712, 14, 1372, 2648, 3, 1398, 58, true], ['walk', 2680, 1.75, 1409, 2648, 3.4, 1398, 68, true], ['yard', 2668, 5, 1384, 2640, 1.5, 1402, 70, true]],
   4: LOT, 5: LOT,
 };
 const cam = arg('cam', ''); if (cam) for (const s of stages) VIEWS[s] = cam.split(';').map((t, i) => { const c = t.split(',').map(Number); return [arg('name', 'cam') + i, ...c.slice(0, 6), c[6] || 60, true]; });
@@ -34,7 +35,7 @@ for (const st of stages) {
   const r = await page.evaluate(async ([st, v]) => {
     const T = window.__TC3D, G = T.api('growth'); T.api('player').teleport(v[1], v[3], 0); T.step(10);
     for (let i = 0; i < 20 && !(G.site() && G.site().parts); i++) { G.setStage(Math.max(2, st)); T.step(2); await new Promise((q) => setTimeout(q, 200)); }
-    const t = performance.now(); G.setStage(st === 2 ? 3 : 2); const t1 = performance.now(); G.setStage(st); const t2 = performance.now();
+    const t = performance.now(); G.setStage(st < 3 ? 3 : 2); const t1 = performance.now(); G.setStage(st); const t2 = performance.now();
     return { ms: Math.round(t2 - t1), site: G.site() };
   }, [st, VIEWS[st][0]]);
   const { fleet, parkCompound, parkBranch, exitPath, ...site } = r.site || {};

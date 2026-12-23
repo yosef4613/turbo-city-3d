@@ -103,3 +103,19 @@ export const paintLogo = (g, w, h) => {
 export const roofLogo = (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = yellow(g, w, h); g.fillRect(0, 0, w, h); g.fillStyle = INK; g.beginPath(); g.arc(w - h * 0.55, h / 2, h * 0.42, 0, 7); g.fill(); mark(g, w - h * 0.55, h * 0.52, h * 0.29); txt(g, 'טורבו', (w - h) / 2, h * 0.55, h * 0.86, w - h * 1.35, INK, { sk: 0.14 }); };
 export const word = (t, c = '#ffffff') => (g, w, h) => { g.clearRect(0, 0, w, h); txt(g, t, w / 2, h * 0.55, h * 0.86, w * 0.96, c); };
 export const arrow = (c = '#ffffff') => (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = c; g.beginPath(); for (const [x, y] of [[0.5, 0.02], [0.95, 0.4], [0.62, 0.4], [0.62, 0.98], [0.38, 0.98], [0.38, 0.4], [0.05, 0.4]]) g.lineTo(x * w, y * h); g.fill(); };
+// פתח פתוח של מוסך (ציור עומק): לדלתות של המוסך הישן, שהקיר שלהן אטום — רצפה עם קווים, מתקן הרמה עם רכב, ארון כלים, אור מהתקרה
+export const doorway = (n = 0) => (g, w, h) => {
+  const L = w * 0.2, R = w * 0.8, T = h * 0.2, B = h * 0.66, poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+  poly('#6d7a83', 0, 0, w, 0, R, T, L, T); poly('#d9d3c4', 0, 0, L, T, L, B, 0, h); poly('#cfc9ba', w, 0, R, T, R, B, w, h); poly('#e9e3d4', L, T, R, T, R, B, L, B); poly('#8b949a', 0, h, L, B, R, B, w, h);
+  for (const x of [0.36, 0.64]) poly('#fff6dc', w * x - w * 0.05, h * 0.03, w * x + w * 0.05, h * 0.03, w * (0.5 + (x - 0.5) * 0.7) + w * 0.018, T * 0.9, w * (0.5 + (x - 0.5) * 0.7) - w * 0.018, T * 0.9);
+  poly('#2f4a63', 0, h * 0.62, L, h * 0.5, L, B, 0, h); poly('#2f4a63', w, h * 0.62, R, h * 0.5, R, B, w, h);
+  for (const s of [0.08, 0.92]) poly('#f2c230', w * s - w * 0.02, h, w * s + w * 0.02, h, w * (0.5 + (s - 0.5) * 0.62) + w * 0.006, B, w * (0.5 + (s - 0.5) * 0.62) - w * 0.006, B);
+  g.fillStyle = '#6b4a2c'; for (let i = 0; i < 3; i++) g.fillRect(L + w * 0.02, T + h * (0.08 + i * 0.1), w * 0.18, h * 0.014); for (let i = 0; i < 9; i++) { g.fillStyle = ['#c8312b', '#1f5fa8', '#e0a020'][i % 3]; g.fillRect(L + w * (0.03 + (i % 3) * 0.055), T + h * (0.035 + Math.floor(i / 3) * 0.1), w * 0.035, h * 0.045); }
+  g.fillStyle = '#c8312b'; g.fillRect(R - w * 0.13, B - h * 0.17, w * 0.11, h * 0.17); g.fillStyle = '#f1f1ee'; for (let i = 1; i < 4; i++) g.fillRect(R - w * 0.12, B - h * 0.17 + i * h * 0.042, w * 0.09, h * 0.006);
+  // מתקן הרמה עם רכב מהחזית
+  const c = n ? '#2f7fd1' : '#d9dde0', y = n ? h * 0.74 : h * 0.5; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(w * 0.5, h * 0.78, w * 0.17, h * 0.03, 0, 0, 7); g.fill();
+  if (!n) { g.fillStyle = '#e0a71a'; g.fillRect(w * 0.31, h * 0.3, w * 0.035, h * 0.48); g.fillRect(w * 0.655, h * 0.3, w * 0.035, h * 0.48); g.fillStyle = '#3a3f44'; g.fillRect(w * 0.34, y + h * 0.035, w * 0.32, h * 0.02); }
+  g.fillStyle = '#15171a'; g.fillRect(w * 0.385, y - h * 0.03, w * 0.05, h * 0.075); g.fillRect(w * 0.565, y - h * 0.03, w * 0.05, h * 0.075);
+  poly(c, w * 0.375, y + h * 0.015, w * 0.375, y - h * 0.075, w * 0.4, y - h * 0.1, w * 0.6, y - h * 0.1, w * 0.625, y - h * 0.075, w * 0.625, y + h * 0.015); poly('#27394a', w * 0.405, y - h * 0.1, w * 0.425, y - h * 0.17, w * 0.575, y - h * 0.17, w * 0.595, y - h * 0.1);
+  g.fillStyle = '#fff3c8'; g.fillRect(w * 0.385, y - h * 0.065, w * 0.045, h * 0.025); g.fillRect(w * 0.57, y - h * 0.065, w * 0.045, h * 0.025); g.fillStyle = '#20252a'; g.fillRect(w * 0.44, y - h * 0.06, w * 0.12, h * 0.03);
+};

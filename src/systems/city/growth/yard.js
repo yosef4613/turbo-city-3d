@@ -156,6 +156,11 @@ export function ramp(k, fr, u0, u1, v0, run, y0) {
     for (const u of [u0, u1]) { const p = at(u, i), q = at(u, i + 1); k.geo.beam(p[0], p[1] - 0.35, p[2], q[0], q[1] - 0.35, q[2], 0.9, col('#e8e4da'), P0); k.geo.beam(p[0], p[1] + 0.8, p[2], q[0], q[1] + 0.8, q[2], 0.07, col('#8f989f'), P0); if (i % 2 === 0) k.geo.beam(p[0], p[1], p[2], p[0], p[1] + 0.8, p[2], 0.06, col('#8f989f'), P0); }
   }
 }
+// פתח שנכנסים בו: שלט "כניסה" ירוק, ומשטח וחץ צבועים לפניו. (u, v) — אמצע הפתח בקו הקיר, dir — כיוון החוצה לאורך v
+export function entry(k, fr, u, v, y, h, w = 3.2, o = {}) {
+  if (o.sign !== false) k.sign(fr, u, v + 0.3, y + h, w, w * 0.25, art.plate('כניסה', { bg: '#0f7a45', fr: '#ffffff', fg: '#ffffff' }), 0, [0.5, 0.5], 256);
+  if (o.floor !== false) k.ground(fr, u, v + (o.off || 3.2), 1.5, 2.6, art.arrow('#ffffff'), 64, 0, [0.12, 0.35], o.lift || 0.17);
+}
 // ---------- מסגרת צבע סביב בניין (4 קורות דקות) ----------
 export function ring(k, fr, U0, V0, U1, V1, y, h, t, c, par = P0) {
   const um = (U0 + U1) / 2, vm = (V0 + V1) / 2, w = U1 - U0 + t * 2, d = V1 - V0;
@@ -186,7 +191,7 @@ export function gate(k, fr, v, hw, big) {
 }
 // ביתן שומר ומחסומים מורמים
 export function booth(k, fr, u, v) {
-  const y = k.hy(fr, u, v); k.box(fr, u, v, y - 0.2, 2.6, 2.6, 0.35, '#c9c7c0'); k.box(fr, u, v, y + 0.15, 2.0, 2.0, 0.95, Y.navy); k.box(fr, u, v, y + 1.1, 1.9, 1.9, 1.15, '#a9cbdc', [K.GLASS, 5, 3, 0], { bays: 1.9 });
+  const y = k.hy(fr, u, v); k.box(fr, u, v, y - 0.2, 2.6, 2.6, 0.35, '#c9c7c0'); k.box(fr, u, v, y + 0.15, 2.0, 2.0, 0.95, Y.navy); k.box(fr, u, v, y + 1.1, 1.9, 1.9, 1.15, '#4d7288', [K.CARGLASS, 0, 3, 0]);
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) k.box(fr, u + a * 0.95, v + b * 0.95, y + 1.1, 0.12, 0.12, 1.15, Y.navy); k.box(fr, u, v, y + 2.25, 2.7, 2.7, 0.26, Y.gold, P0, { bottom: true });
   k.sign(fr, u, v + 1.38, y + 2.55, 2.0, 0.6, art.plate('שומר'), 0, [0.35, 0.7], 192);
   k.solid(fr, 'booth', u - 1.1, v - 1.1, u + 1.1, v + 1.1, 2.5, y);
