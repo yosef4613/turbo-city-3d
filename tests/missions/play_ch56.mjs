@@ -167,7 +167,7 @@ async function enterCar(vid) {
 
 // משימות שביניהן ברצף (צמיחת המוסך, הבית) — לא שלנו: מסמנים שהושלמו, כדי להגיע למשימת הסיפור
 async function between() {
-  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
+  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
 }
 async function play(id) {
   // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
@@ -181,7 +181,7 @@ async function play(id) {
   }
   if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
   await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; v.t = 0; });
-  if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, from: k }), [id, STEP0]);
+  if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
   let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
@@ -248,7 +248,7 @@ async function play(id) {
   ok(`${id}: הושלמה`, done, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} · דיבור ${Math.round((v.talk / 60 / Math.max(1, secs)) * 100)}% · שתיקה ארוכה ${Math.round(v.maxGap / 60)}ש ב-${v.at} · שורות ${v.lines} · חילוצים ${tele} · כישלונות ${fails}`);
   log('פעולות: ' + v.marks.join(' '));
   log('זמנים: ' + rows.map(([k, t]) => k.replace(/\|+$/, '') + '=' + t).join(' · '));
-  if (!done) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true }); M.complete(); }, id);
+  if (!done) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true, cut: true }); M.complete(); }, id);
   await run(60);
   return done;
 }
@@ -256,7 +256,7 @@ async function play(id) {
 const order = Array.from({ length: 30 }, (_, i) => 'm' + String(i + 1).padStart(2, '0'));
 try {
   await run(30);
-  for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
+  for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
   // מתחילים ליד המוסך ברכב
