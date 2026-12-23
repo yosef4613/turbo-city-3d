@@ -6,6 +6,9 @@
 //                          (texSubImage2D דרך renderer.copyTextureToTexture). לפני ההעלאה הראשונה — כלום: ההעלאה המלאה
 //                          הראשונה (בציור או ב-prime) לוקחת את הקנבס כמו שהוא.
 //   P.mips()             — בונה את המיפמפים פעם אחת (בסוף סדרת עדכונים), אם היו עדכונים מאז הפעם הקודמת
+//   P.queue(x, y, w, h)  — כמו patch, אבל המלבן עולה ברצועות קטנות (STRIP_PX פיקסלים), רצועה בכל pump() — תא של 1024×640 הוא
+//                          2.6 מ"ב ו-7 מ"ש בקריאה אחת (r4-stall-drive). המלבן נקרא מהקנבס בזמן ההעלאה של כל רצועה
+//   P.pump()             — רצועה אחת (פעם בפריים); מחזיר true אם נשארו עוד
 //   P.prime()            — ההעלאה המלאה הראשונה עכשיו (בזמן מסך הטעינה), עם מיפמפים
 //   P.stale()            — יש עדכונים ברמה 0 שעוד לא נכנסו למיפמפים
 import * as THREE from 'three';
@@ -14,6 +17,8 @@ function makeCanvas(w, h) {
   if (typeof document !== 'undefined' && document.createElement) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   return new OffscreenCanvas(w, h);
 }
+
+const STRIP_PX = 64 * 1024; // 256 ק"ב להעלאה
 
 export function createPatcher(tex, getRenderer) {
   const scratch = new Map();   // 'w×h' → { cv, g, src }
@@ -32,7 +37,8 @@ export function createPatcher(tex, getRenderer) {
     let s = scratch.get(key);
     if (!s) {
       const cv = makeCanvas(w, h);
-      s = { cv, g: cv.getContext('2d'), src: new THREE.Texture(cv) };   // src לא נכנס לכרטיס — רק המקור של texSubImage2D
+      // r4-stall-drive: קנבס בזיכרון הרגיל — המקור כבר ב-CPU, ו-texSubImage2D לא מחכה לתור של הכרטיס
+      s = { cv, g: cv.getContext('2d', { willReadFrequently: true }), src: new THREE.Texture(cv) };   // src לא נכנס לכרטיס — רק המקור של texSubImage2D
       scratch.set(key, s);
     }
     s.g.clearRect(0, 0, w, h);
@@ -48,6 +54,25 @@ export function createPatcher(tex, getRenderer) {
     } finally { tex.mipmapsAutoUpdate = auto; }
     if (tex.generateMipmaps) dirty = true;
     return true;
+  }
+  const pend = [];   // { x, y, w, h } — מה שנשאר להעלות
+  function queue(x, y, w, h) {
+    const r = R();
+    if (!r || !live(r)) return false;
+    x = Math.floor(x); y = Math.floor(y); w = Math.ceil(w); h = Math.ceil(h);
+    // אותו תא שוב לפני שהסתיים — מתחילים אותו מחדש, בלי כפילות
+    for (let i = pend.length - 1; i >= 0; i--) if (pend[i].x === x && pend[i].w === w && pend[i].y1 === y + h) pend.splice(i, 1);
+    pend.push({ x, y, w, y1: y + h });
+    return true;
+  }
+  function pump() {
+    const q = pend[0];
+    if (!q) return false;
+    const rows = Math.min(q.y1 - q.y, Math.max(4, Math.floor(STRIP_PX / q.w)));
+    patch(q.x, q.y, q.w, rows);
+    q.y += rows;
+    if (q.y >= q.y1) pend.shift();
+    return pend.length > 0;
   }
   function mips() {
     if (!dirty) return false;
@@ -68,7 +93,8 @@ export function createPatcher(tex, getRenderer) {
     return true;
   }
   return {
-    patch, mips, prime,
+    patch, queue, pump, mips, prime,
+    pending: () => pend.length > 0,
     stale: () => dirty,
     uploaded: () => { const r = R(); return !!(r && live(r)); },
     dispose() { scratch.clear(); },
