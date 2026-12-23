@@ -142,11 +142,10 @@ export const HOOKS = {
     enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.lt = 0; },
     // "האי ההוא, עם המגדל" — רואים אותו מהמים. (כשבמאי הסצנות של 68 נכנס, act.shot שבשורה עושה את זה, והקטע הזה מיותר)
     tick(M, s, st, E, dt) {
-      const sh = s.lines[0].act && s.lines[0].act.shot;
-      if (!sh || st.lh || (st.lt += dt) < 1.9) return null; // שורה ראשונה: אחרי ש"תסתכל שמאלה" נאמר
-      const v = (E.api('npc').snapshot ? E.api('npc').snapshot() : {}).convo;
-      if (!v) { st.lt = 1.5; return null; }
-      if (v.index > 0) { st.lh = true; return null; }
+      const sh = s.lines[0].act && s.lines[0].act.shot, N = npcOf(E);
+      if (!sh || st.lh || !N || !N.conversing()) return null;
+      if (E.input && E.input.pressed('action')) { st.lh = true; return null; } // דילגו על השורה
+      if ((st.lt += dt) < 1.9) return null; // אחרי ש"תסתכל שמאלה" נאמר; השורה הבאה מחזירה את המצלמה אליהם
       st.lh = true;
       player(E).cameraCut({ x: sh.at.x, y: sh.at.y, z: sh.at.z, lx: sh.look.x, ly: sh.look.y, lz: sh.look.z, fov: sh.fov, duration: 20, then: 'hold' });
       return null;

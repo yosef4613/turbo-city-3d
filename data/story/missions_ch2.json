@@ -548,7 +548,8 @@
       }
      }
     ]
-   }
+   },
+   "card": false
   },
   {
    "id": "m08",
@@ -843,7 +844,8 @@
       "text": "לא עמדנו בזמן. זה לא אתה, זאת הפיזיקה. טוב, זה קצת אתה. שוב."
      }
     ]
-   }
+   },
+   "card": false
   },
   {
    "id": "m09",
@@ -1087,7 +1089,8 @@
      "flag": "gideon_refused",
      "value": true
     }
-   ]
+   ],
+   "card": false
   },
   {
    "id": "m10",
@@ -1317,7 +1320,8 @@
      "flag": "legend_heard",
      "value": true
     }
-   ]
+   ],
+   "card": false
   }
  ]
 }
