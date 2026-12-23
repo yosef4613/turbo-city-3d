@@ -118,7 +118,7 @@ export function createKit(M, s, st, E) {
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
-  let group = null, crowd = null, t = 0, dead = false, talk = null, locked = false, fxo = null;
+  let group = null, crowd = null, lockN = 0, t = 0, dead = false, talk = null, locked = false, fxo = null;
   const k = {
     M, s, st, E, N, P, V, THREE,
     get t() { return t; },
@@ -176,7 +176,10 @@ export function createKit(M, s, st, E) {
     vehicle: (vid) => E.vehicle(vid),
 
     // ---- שליטה, מצלמה, הודעות ----
-    lock(on) { if (locked === !!on) return; locked = !!on; P.setControlEnabled(!on); },
+    // st.stgLock — מונה התקדמות לשומר השליטה (player/rescue.js): נעילה מכוונת לא משתחררת אחרי 6 שנ'; 90 שנ' בלי שורה חדשה — כן
+    lock(on) { if (locked === !!on) return; locked = !!on; st.stgLock = on ? (lockN += 1) : 0; P.setControlEnabled(!on); },
+    // רצף ארוך בלי דיבור (הסיום, זיקוקים): לקרוא מדי פעם כדי לומר "הבמה חיה"
+    alive() { if (locked) st.stgLock = (lockN += 1); },
     // המצלמה: {x,y,z, lx,ly,lz, fov, sec, hold}
     cam(c) { if (!c) { P.cameraCut(null); return; } P.cameraCut({ x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 48, duration: c.sec || 3, then: c.hold ? 'hold' : 'back' }); },
     // תנועת מצלמה חלקה בין שני צילומים (מתעדכנת בכל צעד)
@@ -250,7 +253,7 @@ export function createKit(M, s, st, E) {
       dead = true;
       if (fxo) removeFx(fxo);
       if (talk) endTalk();
-      if (locked) { locked = false; P.setControlEnabled(true); }
+      if (locked) { locked = false; st.stgLock = 0; P.setControlEnabled(true); }
       try { P.cameraCut(null); } catch { /* */ }
       if (st._kitPose && P.setAction) P.setAction(null, {});
       for (const f of offs.splice(0)) { try { f(); } catch { /* */ } }
@@ -266,6 +269,7 @@ export function createKit(M, s, st, E) {
   }
   function onLine(l, i) {
     const c = talk, prev = c.who;
+    k.alive();
     const remote = REMOTE.test(String(l.note || ''));
     const who = !remote && (l.char === 'yosef' || (N && N.get(l.char))) ? l.char : c.o.alias && c.o.alias[l.char] ? c.o.alias[l.char] : null;
     if (prev && prev !== 'yosef' && N && N.get(prev)) N.talk(prev, false);

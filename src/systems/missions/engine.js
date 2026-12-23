@@ -1239,6 +1239,7 @@ export function createEngine(ctx, story, acts) {
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
       if (M.introWait) out.intro = true;
       if (M.st && M.st.phase) out.phase = M.st.phase;
+      if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // במה שנועלת שליטה בכוונה (player/rescue.js)
       return out;
     },
     start: (id, opts = {}) => start(id, opts),
