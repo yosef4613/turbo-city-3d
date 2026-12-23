@@ -428,7 +428,8 @@ export default function create() {
       ctx.data.json('radio/stations.json').catch(() => null),
       ctx.data.json('story/chapters.json').catch(() => null),
     ]);
-    st.chars = (chars && chars.characters) || [];
+    // card — התפקיד שהשחקן רואה; role הוא הערה לכותבים ומגלה את ההמשך (גדעון, ראש העיר)
+    st.chars = ((chars && chars.characters) || []).map((c) => (c.card ? { ...c, role: c.card } : c));
     for (const c of st.chars) { st.charIdx.set(c.id, c); st.charIdx.set(c.name, c); if (c.short) st.charIdx.set(c.short, c); }
     for (const s of (stations && stations.stations) || []) { st.stations.set(s.id, s); st.stations.set(s.name, s); }
     st.chapters = (chapters && chapters.chapters) || [];
