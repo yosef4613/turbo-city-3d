@@ -14,6 +14,8 @@ const M = createModel(D, { heightAt, engine: eng });
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 // ---------- המפה ----------
+{ const near = J('data/fishing/spots.json').spots.filter((s) => D.boats.some((b) => Math.hypot(s.x - b.berth.deck[0] - 1, s.z - b.berth.deck[1]) < 8 + 3.4)).map((s) => s.id);
+  ok('עמדות הדיג מהמזח לא נופלות על הסירות להשכרה', !near.length, near.join()); }
 const lanes = [...W.paths.ships.map((s) => [s.id, s.pts]), ...W.paths.ferry.map((s) => [s.id, s.pts]), ['palm_bay', PALM_BAY_PATH]];
 const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); };
 for (const s of D.spots) {
