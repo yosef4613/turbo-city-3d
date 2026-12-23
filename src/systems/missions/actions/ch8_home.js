@@ -509,6 +509,12 @@ const home_film = {
     const S = st.S;
     if (st.rise) st.rise.done();
     if (S) { S.cam.end(); S.off('site'); S.off('lamps'); S.off('hidden'); S.unloop('crane'); }
+    // הבית החדש גדול יותר, ועומד גם במקום שבו יוסף והחפצים חיכו: עוברים אל מול הדלת החדשה (אחרת יוסף נשאר בתוך הקיר)
+    if (st.stage >= 3 && !me(E).in) {
+      const y = spot(E, 'yard'), R0 = REAL.rt(E); let i = 0;
+      if (y && !E.pos().vid) player(E).teleport(y.x, y.z, y.h);
+      for (const p of R0.placed) if (p.state === 'placed' && p.kind !== 'fuse_box' && i < 3) { const q = spot(E, 'drop' + i++); if (q) REAL.placeAt(R0, p, { ...q, h: Math.PI }); }
+    }
     lock(E, false);
   },
 };
