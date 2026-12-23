@@ -27,7 +27,7 @@ if (!argv.includes('--no-build')) {
 }
 fs.mkdirSync(SHOTS, { recursive: true });
 const order = readJson('data/story/chapters.json').chapters.flatMap((c) => c.missions);
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 const errors = [];

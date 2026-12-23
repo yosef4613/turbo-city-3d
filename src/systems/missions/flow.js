@@ -81,7 +81,11 @@ export function createFlow(h) {
     const why = h.calm();
     if (h.talking() || (why && why !== 'ui' && why !== 'talk')) return;
     cur.settle += dt;
-    if (cur.settle >= SETTLE) h.start(a.id);
+    if (cur.settle < SETTLE) return;
+    // הדמות עומדת בחוץ: יוסף יוצא אליה מהרכב, והשיחה מתחילה ברגל (פעם אחת; לא יצא — מתחילים אחרי 4 שנ')
+    if (g && p.vid && !cur.out) { cur.out = true; cur.settle = SETTLE - 4; h.getOut(); return; }
+    if (cur.out && p.vid === null && cur.settle < SETTLE - 2.6) return;
+    h.start(a.id);
   }
 
   return {

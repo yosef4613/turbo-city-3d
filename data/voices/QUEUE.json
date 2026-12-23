@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
-  "total": 1033,
+  "total": 1034,
   "byChar": {"zeev": 29, "yosef": 67, "mordechai": 280, "yoni": 44, "rivi": 146, "client": 69, "alon": 22, "shuki": 78, "shmuel": 109, "menashe": 16, "shabtai": 66, "gideon": 30, "nahum": 24, "yaakov": 18, "mayor": 9, "chani": 10, "esti": 10, "malki": 6},
   "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -195,7 +195,8 @@
   {"key": "radio.city_news.07", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "רכבת העיר מוסיפה נסיעות בשעות הבוקר. עכשיו אין תירוץ לאחר לעבודה. כמעט אין.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},
   {"key": "radio.city_news.08", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "דייגי האי מדווחים על שלל יפה במיוחד השבוע. מי שקם מוקדם לשוק — יקבל את הדגים הכי טריים.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},
   {"key": "radio.city_news.09", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "היכל התערוכות מתמלא הערב לקראת פתיחת תערוכת הרכב. הצפי: פקקים סביב קריית התערוכות מהשעה שש. תתכננו.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},
-  {"key": "radio.city_news.10", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "מבצע ניקיון בטיילת בשבת בבוקר. מביאים כפפות עבודה, מקבלים כובע וקפה. וגם עיר נקייה.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},
+  {"key": "radio.city_news.10", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "מבצע ניקיון בטיילת בשבת בבוקר. מביאים כפפות עבודה, מקבלים כובע וקפה. וגם עיר נקייה.", "status": "skip", "prio": 2, "src": "data/radio/mordechai.json"},
+  {"key": "radio.city_news.10b", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "מבצע ניקיון בטיילת ביום ראשון בבוקר. מביאים כפפות עבודה, מקבלים כובע וקפה. וגם עיר נקייה.", "status": "todo", "prio": 2, "src": "data/radio/mordechai.json"},
   {"key": "radio.city_news.11", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "העירייה בוחנת להאריך את הטיילת עד המרינה. מרדכי בעד. מרדכי תמיד בעד טיילות.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},
   {"key": "radio.city_news.12", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "ארכיון העירייה פתוח לקהל בימים ראשון עד חמישי. יש שם היסטוריה שלמה. ואם תבקשו יפה — גם מתכונים.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},
   {"key": "radio.city_news.13", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "הגשר התלוי יקבל תאורה חדשה לקראת הפסטיבל. אלפי נורות, ועוד כמה למקרה ששוקי ייסע לידן מהר מדי.", "status": "done", "prio": 2, "src": "data/radio/mordechai.json"},

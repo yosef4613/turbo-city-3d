@@ -66,7 +66,8 @@ const b = await ev(() => {
   f.M.complete(); T.step(5);
   const out = {};
   POL.setWanted(1, 'test');
-  out.noRingPolice = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm03'), 40) < 0;
+  // הכוכבים יורדים לבד כשמתחמקים — מחזיקים אותם, אחרת הצלצול שאחרי הרוגע נספר כטעות
+  out.noRingPolice = f.until(() => { if (!POL.wanted()) POL.setWanted(1, 'test'); return f.count('story:ring', (p) => p.on && p.id === 'm03'); }, 30) < 0;
   POL.clear('test');
   out.ring = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm03') > 0, 120);
   T.step(5); out.line = f.line();
