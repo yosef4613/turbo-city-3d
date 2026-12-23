@@ -493,6 +493,9 @@ export default function create() {
       const m = /^([^:]{1,24}):\s*(.+)$/.exec(t);
       if (m) hud.setTicker(m[2], m[1]); else hud.setTicker(t, null);
     });
+    // w68-scene: סצנה מבוימת — פסים שחורים וכתוביות, בלי שעונים ומפה; בסוף חוזר
+    on('scene:start', () => { if (st.hudMode === 'on') setHudMode('cine'); });
+    on('scene:end', () => { if (st.hudMode === 'cine' && safe('core', 'mode') !== 'cutscene') setHudMode('on'); });
     on('audio:voice-start', (e) => {
       const kind = (e.lineId && st.lineKinds.get(e.lineId)) || e.kind || null;
       const ms = Math.round((e.duration || 3) * 1000);

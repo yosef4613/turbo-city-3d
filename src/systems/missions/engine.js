@@ -3,7 +3,7 @@
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { HANDLERS, requirement, fmtTime } from './steps.js';
-import { realEnd, realState } from './actions/real.js';
+import { realEnd, realState, sceneHands } from './actions/real.js';
 import { dockPose } from './dock.js';
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
@@ -11,6 +11,7 @@ import { buildPath, buildCourse } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
 import { createSide } from './side.js';
+import { createScenes } from './scenes.js';
 import { createCrew } from './crew_chatter.js';
 import { missionBrief } from './brief.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
@@ -61,7 +62,7 @@ export function createEngine(ctx, story, acts) {
   let markerIds = new Set();
 
   // hold — שיחה פנים אל פנים פעילה: השורה הבאה בתור מחכה לסוף השיחה, ולא נכנסת בין השורות שלה (r3-voice)
-  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv });
+  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv || scenes.active() });
 
   // ---------- סביבה: מקומות, רשת כבישים ----------
   function env() {
@@ -270,6 +271,7 @@ export function createEngine(ctx, story, acts) {
     const N = npcApi();
     const group = asGroup(g);
     if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false)) return false;
+    if (scenes.play(m, (g && g.scene) || null, group.lines, { onDone, owner: m ? m.id : '' })) return true;
     const ch = npcSpeaker(group.lines);
     if (!ch) return false;
     // לא יותר משתי דמויות בבת אחת
@@ -289,6 +291,7 @@ export function createEngine(ctx, story, acts) {
   }
   // יציאה מהמשימה (השלמה, כישלון, הפסקה, גם בקיצורים) באמצע שיחה פנים אל פנים — השיחה נעצרת והשליטה חוזרת
   function npcStop() {
+    scenes.stop();
     const had = !!npcConv;
     npcConv = null;
     const N = npcApi();
@@ -311,6 +314,11 @@ export function createEngine(ctx, story, acts) {
     }
   }
   let npcCheck = 0;
+
+  // סצנות מבוימות (scenes.js): הליכה למקום, מצלמה, קול ופה
+  const scenes = createScenes({ api, isWater: (x, z) => env().isWater(x, z), readPos: () => readPos(), npcLooks, emit: (t2, p) => ctx.emit(t2, p), notify: (text, o) => comms.notify(text, o), input: ctx.input,
+    hands: sceneHands(() => E),
+    recorded: (id) => !!(acts.voiceIndex && acts.voiceIndex[id]) });
 
   // ---------- דיבור ופעולות ----------
   function say(m, g, onDone) {
@@ -352,6 +360,8 @@ export function createEngine(ctx, story, acts) {
     say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
     emit: (type, e) => ctx.emit(type, e),
+    scene: (spec, lines, o = {}) => scenes.play(M, spec, lines, o),
+    camPath: (points, o) => scenes.camPath(points, o),
     busy: (m) => comms.busy(m.id),
     charName: (id) => comms.charName(id),
     setTimeOfDay, isPhase, weather, cinematic,
@@ -414,7 +424,7 @@ export function createEngine(ctx, story, acts) {
     if (M) return 'mission';
     if (retry) return 'retry';
     if (comms.busy()) return 'talk';
-    if (npcConv) return 'npc';
+    if (npcConv || scenes.active()) return 'npc';
     const mode = api('core').mode();
     if (mode && mode !== 'play') return 'mode';
     if (api('ui').isOpen()) return 'ui';
@@ -813,6 +823,7 @@ export function createEngine(ctx, story, acts) {
     const s = M.step;
     if (!s || M.exited) return;
     M.exited = true;
+    scenes.stop();
     const H = HANDLERS[s.type] || {};
     if (H.exit) H.exit(M, s, M.st, E);
     for (const [type, fn] of dynListeners.splice(0)) ctx.off(type, fn);
@@ -1028,6 +1039,7 @@ export function createEngine(ctx, story, acts) {
     const p = readPos();
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
+    scenes.tick(dt); // לפני F: הסצנה קוראת את F בעצמה
     if (gPressed) pressG();
     if (ctx.input.pressed('action') && pressE()) ctx.input.consume('action');
     if (M) {
@@ -1188,6 +1200,7 @@ export function createEngine(ctx, story, acts) {
   const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
   function onEvent(type, e) {
     if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
+    scenes.event(type, e);
     const p = pos || readPos();
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
@@ -1257,6 +1270,7 @@ export function createEngine(ctx, story, acts) {
       const H = HANDLERS[M.step.type] || {};
       if (name === 'skip') {
         if (H.skip && H.skip(M, M.step, M.st, E)) return true;
+        if (scenes.active()) return scenes.skipAll();
         if (M.step.type === 'talk') { comms.cancel(M.id); M.st.finished = true; M.st.waitInteract = false; return true; }
         return false;
       }
@@ -1357,6 +1371,7 @@ export function createEngine(ctx, story, acts) {
     return out;
   }
 
+  if (ctx.test) publicApi._scenes = scenes; // tests/missions/scenes.mjs
   return {
     api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
     // r2-unstuck: חלון שנסגר לבד כי השחקן זז (150 מ' — למשל המשטרה העבירה אותו לתחנה) או אחרי 20 שנ' — לא מבטל את ההצעה;
@@ -1370,6 +1385,6 @@ export function createEngine(ctx, story, acts) {
     // "הצוות מדבר": אירועי המשחק (index.js מעביר)
     crewEvent: (type, e) => crewSafe(() => crew.event(type, e)),
     // לבדיקות
-    _debug: { defs, side, env, place, defOf, comms, crew: () => crew },
+    _debug: { scenes, defs, side, env, place, defOf, comms, crew: () => crew },
   };
 }

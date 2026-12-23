@@ -101,6 +101,8 @@
 .tcui .hud { transition: opacity var(--ui-dur) var(--tc-ease); }
 .tcui[data-hud='off'] .hud { opacity: 0; }
 .tcui[data-hud='cine'] .hud .hide-cine { opacity: 0; }
+.tcui[data-hud='cine'] .helpl { opacity: 0; } /* w68-scene: כרטיס ההוראות לא מסתיר סצנה */
+.tcui .helpl { transition: opacity 400ms var(--tc-ease); }
 .tcui .hud .hide-cine { transition: opacity 400ms var(--tc-ease); }
 
 /* למעלה מימין — הארנק והכוכבים: hud/hud.css (r7-hud) */

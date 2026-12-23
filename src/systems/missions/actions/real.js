@@ -191,7 +191,9 @@ function frame(dt) {
     const g = N && N.get(who);
     if (!g) continue;
     const h = g.heading || 0;
-    p.group.position.set(g.x + fwdX(h) * 0.34, (g.y || 0) + 1.0, g.z + fwdZ(h) * 0.34);
+    if (p.inHand) continue; // מחובר ליד עצמה (npc.hold)
+    const rc = p.reach || 0; // מושיט (scenes.js): החפץ יוצא קדימה עם היד
+    p.group.position.set(g.x + fwdX(h) * (0.34 + 0.22 * rc) + Math.cos(h) * 0.12 * rc, (g.y || 0) + 1.0 + 0.1 * rc, g.z + fwdZ(h) * (0.34 + 0.22 * rc) + Math.sin(h) * 0.12 * rc);
     p.group.rotation.set(0, -h, 0);
   }
   for (const p of c.props) if (p.pulse) p.glow(0.5 + 0.5 * Math.sin(c.t * 5));
@@ -880,7 +882,7 @@ export const install = {
         st.phase = 'talk';
         st.req = null;
         if (s.cinematic) E.cinematic(s.cinematic); // m28: הבהוב הבדיקה של המגדלור אחרי שהגלגל נכנס
-        const g = { kind: s.kind || 'scene', lines: s.lines };
+        const g = { kind: s.kind || 'scene', lines: s.lines, scene: s.scene };
         const fin = () => { st.talked = true; };
         if (!(g.kind === 'scene' && E.converse(M, g, fin))) E.say(M, g, fin);
         return null;
@@ -1010,6 +1012,48 @@ export function withHandoff(base) {
     if (st.ho && st.ho.spawned) { const N = npcOf(E); if (N) setTimeout(() => { try { N.despawn(st.ho.spawned); } catch { /* */ } }, 4000); }
   };
   return H;
+}
+
+// ---------- הידיים של הסצנות (scenes.js, act.give): אותם חפצים ואותן ידיים כמו במסירה שבסוף שיחה ----------
+export function sceneHands(getE) {
+  const list = new Set(); // מה שהסצנה יצרה
+  // npc.hold (מכונה 53): החפץ ביד ימין של הדמות. אין — הוא מול החזה שלה (frame)
+  const hold = (E, p, who) => { const N = npcOf(E); try { if (N && typeof N.hold === 'function' && N.hold(who, p.group) !== false) p.inHand = who; } catch { /* */ } };
+  const unhold = (E, c, p) => { if (!p.inHand) return; const N = npcOf(E); try { N.hold(p.inHand, null); } catch { /* */ } p.inHand = null; c.root.add(p.group); p.group.scale.setScalar(1); };
+  return {
+    // חפץ ביד של holder. כבר יש לו כזה (המסירה של השלב) — משתמשים בו, לא יוצרים שני
+    show(P, holder) {
+      const E = getE(), c = rt(E), kind = P.kind || 'parcel';
+      for (const [q, who] of c.held) if (who === holder && q.kind === kind) return q;
+      if (holder === 'yosef' && c.hand && c.hand.kind === kind) { setPose(E, 'give', { prop: c.hand.group }); return c.hand; }
+      const p = spawnProp(c, kind, P);
+      list.add(p);
+      if (holder === 'yosef') { c.hand = p; setPose(E, 'give', { prop: p.group }); } else { c.held.set(p, holder); hold(E, p, holder); }
+      return p;
+    },
+    reach(p, k) { p.reach = k; },
+    pass(p, to) {
+      const E = getE(), c = rt(E);
+      unhold(E, c, p);
+      if (to === 'yosef') { c.held.delete(p); c.hand = p; setPose(E, carryPose({}, p), { prop: p.group }); } else {
+        if (c.hand === p) { c.hand = null; setPose(E, null, { prop: null }); }
+        c.root.add(p.group);
+        c.held.set(p, to);
+        hold(E, p, to);
+      }
+    },
+    // לכיס: נעלם. חפץ של השלב עצמו (handoff) — לא נוגעים, השלב מסיים אותו
+    drop(p) {
+      const E = getE(), c = rt(E);
+      p.reach = 0;
+      if (!list.has(p)) return;
+      list.delete(p);
+      unhold(E, c, p);
+      if (c.hand === p) { c.hand = null; setPose(E, null, { prop: null }); }
+      c.held.delete(p);
+      dropProp(c, p);
+    },
+  };
 }
 
 // ---------- הליכה עם דמות (drive_to + companion: 'yaakov') — הדמות הולכת לצד יוסף ----------
