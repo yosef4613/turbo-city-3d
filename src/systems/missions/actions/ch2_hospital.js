@@ -65,7 +65,7 @@ function wardTick(M, s, st, E, dt) {
   if (!w.lit && (w.ready || w.t > 3)) { w.lit = true; ui(E).fade(false, 260); }
   if (w.ph === 'push') {
     ring(R, GOAL[0], GOAL[1], 0, q.si === 0);
-    if (!w.staff && R.people.get('medic1')) { w.staff = true; w.lead = { P: R.people.get('medic1'), way: WAY, end: GOAL, i: -1, speed: 2.4 }; w.lead.P.d.first = false; if (w.lead.P.anim.gesture) w.lead.P.anim.gesture('welcome', 1.4); }
+    if (!w.staff && R.people.get('medic1')) { w.staff = true; w.lead = { P: R.people.get('medic1'), way: WAY, end: GOAL, i: -1, speed: 2.4 }; w.lead.P.d.first = false; if (w.lead.P.anim.gesture) w.lead.P.anim.gesture('open', 1.4); }
     if (w.lead) lead(R, w.lead, dt);
     // הרופא מחכה ליד המיטה; האח מפנה את הדרך; מי ששכב כאן (עבודת האמבולנס) — כבר לא
     if (R.room() === 'er' || R.room() === 'hall') {
@@ -175,7 +175,7 @@ function visit(M, s, st, E, dt) {
   }
   if (R.room() === 'r102' && far(R, MEN[0], MEN[1]) < 3.3 && (w.men || v.t > 12)) {
     w.stage = 'sit'; w.t = 0; ring(R, 0, 0, 0, false); hold(E, R, { x: q.x, z: q.z, yaw: Math.atan2(MEN[0] - q.x, -(MEN[1] - q.z)) });
-    if (w.men && w.men.anim.gesture) w.men.anim.gesture('welcome', 1.6);
+    if (w.men && w.men.anim.gesture) w.men.anim.gesture('open', 1.6);
     if (w.shm && (w.shm.si !== 1 || Math.hypot(w.shm.x - BY[0], w.shm.z - BY[1]) > 5)) R.people.place(w.shm, { x: BY[0], z: BY[1], yaw: BY[2], storey: 1 }, 'stand'); else go(R, w.shm, BY, 1.9);
     return false;
   }

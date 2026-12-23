@@ -31,7 +31,7 @@ function toSeat(M, st, E, dt) {
     ring(R, w.win.x, w.win.z, 0); R.goal = { x: w.win.x, z: w.win.z };
     if (R.room() === 'studio' || far(R, w.win.x, w.win.z) < 2.4) { // מול הזכוכית: הנורה האדומה, ומרדכי רואה אותו
       to('wave'); R.command('phones_blink', 0); R.command('on_air', true); E.play('click');
-      if (H) { R.people.talk(H, false); H.anim.gesture('welcome', 2.4); }
+      if (H) { R.people.talk(H, false); H.anim.gesture('open', 2.4); }
       hold(E, R, { x: R.st.x, z: R.st.z, yaw: Math.atan2(0.8 - R.st.x, 15.2 + R.st.z) });
     }
   } else if (w.ph === 'wave') {
