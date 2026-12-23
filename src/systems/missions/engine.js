@@ -1030,7 +1030,14 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s, M.st);
     if (!req) return null;
     const p = pos || readPos();
-    if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: req.target || null };
+    if (req.foot) {
+      if (p.mode === 'foot') return null;
+      // רחוק מהמקום (נסע משם, או נטען רחוק): קודם נוסעים אליו. קודם נאמר "צא מהרכב והמשך ברגל" גם 2 ק"מ משם
+      let q = req.target || null;
+      if (!q) { const H = HANDLERS[s.type] || HANDLERS.drive_to; try { q = H.target ? H.target(M, s, M.st, E) : null; } catch { q = null; } }
+      if (q && Number.isFinite(q.x) && Math.hypot(q.x - p.x, q.z - p.z) > 90) return { need: '', far: true, objective: q.label ? `סע אל ${q.label}` : 'סע אל הסימון במפה', target: { x: q.x, z: q.z, radius: q.radius || 15, label: q.label } };
+      return { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: req.target || null };
+    }
     if (req.role && !(ROLES[req.role] && ROLES[req.role].boat && !hasBoats() && p.vid)) {
       if (inRole(M, req.role)) return null;
       const v = vehicle(M.vehicles[req.role]);
@@ -1632,7 +1639,7 @@ export function createEngine(ctx, story, acts) {
       if (ctx.test && M.step.type === 'race' && out.target) out.line = raceLine(out.target); // לשחקן האוטומטי: הקו שרואים במפה
       if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
       const g = M.introWait ? null : gate();
-      if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
+      if (g && !g.far) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
       if (M.introWait) out.intro = true;
       if (npcConv || director()) { out.scene = true; out.locked = sceneN; }
       else if (M.st && M.st.cine) out.scene = true; // מצלמה על גילוי (inspect) — הכרטיס מחכה
@@ -1775,7 +1782,8 @@ export function createEngine(ctx, story, acts) {
       }
     } else if (M.step && !M.introWait) {
       const tg = currentTarget();
-      if (tg && !gate()) out.target = { ...tg, checkpoint: M.step.type === 'race' };
+      const gt = gate();
+      if (tg && (!gt || gt.far)) out.target = { ...tg, checkpoint: M.step.type === 'race' };
       else if (tg) out.target = { ...tg, vehicle: true };
       const H = HANDLERS[M.step.type] || {};
       const nx = H.next ? H.next(M, M.step, M.st, E) : null;
