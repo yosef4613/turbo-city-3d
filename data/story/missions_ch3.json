@@ -289,6 +289,7 @@
   },
   {
    "id": "m13",
+   "police": false,
    "chapter": 3,
    "order": 3,
    "name": "מישהו עוקב",
