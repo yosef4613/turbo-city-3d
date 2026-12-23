@@ -5,13 +5,15 @@
 // מוותר על הפנייה / נעלם כשלא רואים אותו; מעל 17 שנ׳ — נעלם בכל מקרה (המטרה: אף פעם לא פקק תקוע).
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
 import * as THREE from 'three';
-import { buildNet, pointAt, project } from './lanes.js';
 import { HARBOR, TB } from '../../shared/bigbridges.js';
+import { buildNetSteps, pointAt, project } from './lanes.js';
 import { createDriver, sigState, idm } from './drive.js';
-import { createTransit } from './transit.js';
+import { createTransitSteps } from './transit.js';
 import { createHeads } from './heads.js';
 import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
+import { takePrebuilt } from '../../core/prebuild.js';
+import { sliced, breathe } from '../../shared/slice.js';
 
 const DEF_CFG = {
   count: { base: 44, max: 60, min: 6 },
@@ -335,8 +337,14 @@ export default function create() {
     }
     if (cache) { cache.n = n; cache.ents.length = n; cache.x = x; cache.z = z; }
   }
+  function laneBox(ln) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < ln.xs.length; i++) { const x = ln.xs[i], z = ln.zs[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    return new Float64Array([x0, x1, z0, z1]);
+  }
   // maxCos — רק נתיבים שהזווית ביניהם ובין המכשול גדולה מספיק (2 = כולם)
   function obsAt(ref, x, z, h, v, len, w, ents, n, maxCos) {
+    const rad = 2 + len + w; // גדול מכל התנאים שאחרי project (סטייה 1.4 + (len+w)/2, ולאורך עד len מעבר לקצה)
     const gx = Math.floor(x / 40), gz = Math.floor(z / 40);
     const mk = ++markN;
     const fx = Math.sin(h), fz = -Math.cos(h);
@@ -349,6 +357,9 @@ export default function create() {
           const ln = net.lanes[arr[k]];
           if (ln.mark === mk) continue;
           ln.mark = mk;
+          // קודם תיבה פשוטה סביב הנתיב: רוב הנתיבים ב-9 התאים רחוקים מהמכשול (project יקר — רץ 3 פעמים בצעד לרכב השחקן)
+          const bb = ln.bb || (ln.bb = laneBox(ln));
+          if (x < bb[0] - rad || x > bb[1] + rad || z < bb[2] - rad || z > bb[3] + rad) continue;
           project(ln, x, z, null, po);
           if (Math.abs(po.d) > 1.4 + (len + w) / 2) continue;
           if (gi ? po.s < -0.5 || po.s > ln.L + 0.5 : po.s < -len || po.s > ln.L + len) continue;
@@ -1104,7 +1115,8 @@ export default function create() {
       const world = W.data();
       // הגרף: הכבישים מ-world (או הרשת של city כשאין world)
       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
-      net = buildNet(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } });
+      net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
+      await breathe(); // בין השלבים הכבדים — הדפדפן מצייר את מסך הטעינה
       markBlocked(net, ctx.api('city'));
       markHarborGate(net, roads.roads);
       for (let i = 0; i < net.signals.length; i++) {
@@ -1114,9 +1126,14 @@ export default function create() {
         sigByNode.set(sg.nodeId, i);
       }
       drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
+      await breathe();
+      const airport = await import('./airport/index.js');
+      const preFleet = await takePrebuilt('airport.fleet');
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
-      transit = createTransit({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars });
-      transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root }); // שדה התעופה החי (סבב 3)
+      transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars, field: airport.hasField(world) }));
+      await breathe();
+      transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet }); // שדה התעופה החי (סבב 3)
+      await breathe();
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,
         api: {

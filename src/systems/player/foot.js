@@ -28,8 +28,8 @@ export function savePrev(f) {
   f.prev.x = f.x; f.prev.y = f.y; f.prev.z = f.z; f.prev.heading = f.heading; f.prev.phase = f.phase;
 }
 
-// env: { ground(x,z,y), boxes(x,z,r), vehicles(x,z) → [{x,y,z,heading,len,w,h,side}], water(x,z) → bool }
-// ground מקבל את הגובה הנוכחי: מתחת לגשר עומדים על הקרקע שמתחתיו ולא "קופצים" אל הסיפון. מדרגה גבוהה מ-STEP — קיר.
+// env: { ground(x,z,y), boxes(x,z,r), vehicles(x,z) → [{x,y,z,heading,len,w,h,side}], water(x,z,y) → bool }
+// ground ו-water מקבלים את הגובה הנוכחי: מתחת לגשר עומדים על מה שמתחתיו ולא "קופצים" אל הסיפון. מדרגה גבוהה מ-STEP — קיר.
 const STEP = 0.6, TALL = 1.75;
 export function stepFoot(f, dt, ctl, env, camYaw) {
   savePrev(f);
@@ -76,6 +76,19 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
     else { nx = f.x; nz = f.z; }
   }
   const r = FOOT.radius;
+  // r4 (ביקורת): הקיר המדויק. קופסאות ההתנגשות של בניין מסובב (כל מרכז העיר — מסובב ב-3°) קטנות ממנו בעד 3 מ', ויוסף נכנס לתוך
+  // הקיר ונעלם. קרן אחת בכיוון ההליכה: נעצרים ברדיוס מהקיר ומחליקים לאורכו. מי שכבר בפנים (פתח, כניסה) — לא נחסם
+  if (env.wall) for (let k = 0; k < 2; k++) {
+    const mx = nx - f.x, mz = nz - f.z, L = Math.hypot(mx, mz);
+    if (L < 1e-5) break;
+    const h = env.wall(f.x, f.y + 0.9, f.z, mx / L, mz / L, L + r + 0.05);
+    if (!h || Math.abs(h.normal.y) > 0.5) break;
+    const nl = Math.hypot(h.normal.x, h.normal.z) || 1, sg = (h.normal.x * mx + h.normal.z * mz > 0 ? -1 : 1) / nl;
+    const wx = h.normal.x * sg, wz = h.normal.z * sg, s = (nx - h.point.x) * wx + (nz - h.point.z) * wz;
+    if (s >= r) break;
+    nx += wx * (r - s); nz += wz * (r - s);
+    if (f.grounded) f.speed *= 0.96;
+  }
   for (const b of env.boxes(nx, nz, r + 1.5, f.y)) {
     if (f.y > b.top - 0.1 || (b.bottom != null && f.y + TALL < b.bottom)) continue; // מעל הגג / מתחת (מעקה של גשר מעלינו)
     const cx = clamp(nx, b.minX, b.maxX), cz = clamp(nz, b.minZ, b.maxZ);

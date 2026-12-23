@@ -12,6 +12,7 @@
 // מהשדה (גרסה 2, הטרמינל — צד הנחיתה): כשטיסה נחתה לאחרונה (city.terminal().recentArrival), חלק מהנסיעות מתחילות בתחנת המוניות
 //   של הטרמינל — הנוסע יוצא מדלתות "יציאה · מוניות" של אולם הנחיתות והולך לתחנה (במשחק הקודם הנוסע הנוחת פשוט נעלם בדלת D5).
 // הנוסעים: גברים, בחורים, ילד עם אבא — אף פעם לא אישה או בת מעל גיל 6. מצוירים במערכת הדמויות (player/npc, ‏pose.look).
+import { prebuildNpc, npcReady } from '../../player/npc/pool.js';
 import { headingOf } from '../../../core/util.js';
 import { readTime } from '../comms.js';
 import { SHUL, closedNow, walkIn, walkY, sOf } from '../../city/synagogue/rides.js';
@@ -505,24 +506,32 @@ const TX = {
     st.N = N && typeof N.spawn === 'function' ? N : null;
     if (st.N && st.spot) {
       for (const id of [PAX, KID]) { st.N.follow && st.N.follow(id, null); st.N.despawn(id); leavers.splice(0, leavers.length, ...leavers.filter((l) => l.id !== id)); }
-      const lp = look(T.look, st.r) || look('bochur', st.r);
+      const lp = look(T.look, st.r) || look('bochur', st.r), lk = T.kid ? look('kid', st.r) : null;
       const door = T.stand && T.stand.door;
-      st.hasPax = st.N.spawn(PAX, { x: door ? door.x : st.spot.x, z: door ? door.z : st.spot.z, heading: st.spot.heading, look: lp });
-      if (door && st.hasPax) {
-        // הולך מהדלתות אל התחנה (עם המזוודה מהסרט)
-        const L2 = D(door, st.spot), self = st;
-        st.exitW = { from: { x: door.x, z: door.z }, t: 0, dur: Math.max(1, L2 / 1.25), h: headingOf(st.spot.x - door.x, st.spot.z - door.z) };
-        st.N.follow(PAX, () => {
-          const w = self.exitW; if (!w) return { x: self.spot.x, z: self.spot.z, heading: self.spot.heading, state: 'stand' };
-          const k = clamp(w.t / w.dur, 0, 1);
-          return { x: lerp(w.from.x, self.spot.x, k), z: lerp(w.from.z, self.spot.z, k), heading: w.h, state: 'walk', speed: 1.25 };
-        });
-      }
-      if (T.kid) {
-        const kp = kidSpot(st.spot);
-        st.hasKid = st.N.spawn(KID, { x: kp.x, z: kp.z, heading: st.spot.heading, look: look('kid', st.r) });
-        st.kidPos = kp;
-      }
+      const kp = T.kid ? kidSpot(st.spot) : null;
+      // r4-stall-warp: הדמויות נבנות מראש, אחת בכל פריים (npc/pool.js), ומוצבות על המדרכה כשהן מוכנות (בבדיקות — מיד)
+      prebuildNpc(lp); if (lk) prebuildNpc(lk);
+      st.spawnT = 0;
+      st.spawnPax = () => {
+        st.spawnPax = null; st.waving = null;
+        st.hasPax = st.N.spawn(PAX, { x: door ? door.x : st.spot.x, z: door ? door.z : st.spot.z, heading: st.spot.heading, look: lp });
+        if (door && st.hasPax) {
+          // הולך מהדלתות אל התחנה (עם המזוודה מהסרט)
+          const L2 = D(door, st.spot), self = st;
+          st.exitW = { from: { x: door.x, z: door.z }, t: 0, dur: Math.max(1, L2 / 1.25), h: headingOf(st.spot.x - door.x, st.spot.z - door.z) };
+          st.N.follow(PAX, () => {
+            const w = self.exitW; if (!w) return { x: self.spot.x, z: self.spot.z, heading: self.spot.heading, state: 'stand' };
+            const k = clamp(w.t / w.dur, 0, 1);
+            return { x: lerp(w.from.x, self.spot.x, k), z: lerp(w.from.z, self.spot.z, k), heading: w.h, state: 'walk', speed: 1.25 };
+          });
+        }
+        if (T.kid) {
+          st.hasKid = st.N.spawn(KID, { x: kp.x, z: kp.z, heading: st.spot.heading, look: lk });
+          st.kidPos = kp;
+        }
+      };
+      st.paxReady = () => npcReady(lp) && (!lk || npcReady(lk));
+      if (st.paxReady()) st.spawnPax();
     }
     st.meter = null;
     // הסבלנות לפי המרחק: מי שרחוק (משימת צד, התחלה מהטלפון) לא נכשל לפני שהיה יכול להגיע
@@ -530,6 +539,7 @@ const TX = {
   },
   tick(M, s, st, E, dt) {
     const T = s.taxi;
+    if (st.spawnPax && ((st.spawnT += dt) > 3 || st.paxReady())) st.spawnPax();
     const p = E.pos();
     const V = E.api('vehicles');
     st.sayT -= dt; if (st.sayT <= 0) st.say = '';
@@ -721,6 +731,7 @@ function timeLeftOf(M, s, st) {
 // ---- הנוסע הולך אל הרכב (riders.js)
 function startBoard(M, s, st, E) {
   const p = E.pos();
+  if (st.spawnPax) st.spawnPax(); // עצרו לידו עוד לפני שהיה מוכן
   if (st.exitW) { st.exitW = null; if (st.N) st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading }); }
   st.vid = p.vid;
   const V = E.api('vehicles');

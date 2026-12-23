@@ -20,8 +20,8 @@ const RAIL_DECK = 9;
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
-export function createTransit(E) {
-  const { ctx, cfg, net, world, root, drv } = E;
+export function* createTransitSteps(E) { // מחולל: yield בין השלבים הכבדים של ההקמה (shared/slice.js)
+  const { ctx, cfg, net, world, root, drv, field } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
   const W = () => ctx.api('world');
   const group = new THREE.Group();
   group.name = 'transit';
@@ -353,6 +353,15 @@ export function createTransit(E) {
     grp.userData.info = m.info;
     return grp;
   }
+  // המטוסים הישנים של השדה מוסתרים תמיד כששדה התעופה החי עובד (airport/index.js): בעלייה — קבוצה ריקה עם אותם סימנים,
+  // והרשת נבנית (fillPlanes) רק אם השדה החי נכשל
+  const lazy = [];
+  function lazyPlane(id, make) {
+    const grp = new THREE.Group();
+    grp.userData.strobe = new THREE.Object3D(); grp.userData.info = { id };
+    lazy.push(() => { const o = make(); if (!o) return; grp.add(...o.children); Object.assign(grp.userData, o.userData); });
+    return grp;
+  }
   function buildPlanes() {
     const P = (world && world.paths && world.paths.planes) || [];
     const get = (id) => P.find((p) => p.id === id);
@@ -371,7 +380,8 @@ export function createTransit(E) {
       ];
       const ids = ['AC-NB-01', 'AC-MW-01', 'AC-NB-01'];
       for (let k = 0; k < ids.length; k++) {
-        const obj = planeObj(ids[k], liveryFor(k * 3 + 1));
+        const make = () => planeObj(ids[k], liveryFor(k * 3 + 1));
+        const obj = field ? lazyPlane(ids[k], make) : make();
         if (!obj) continue;
         group.add(obj);
         const pl = { obj, phases, ph: 0, s: 0, t: 0, id: ids[k], sid: '' };
@@ -992,12 +1002,12 @@ export function createTransit(E) {
 
   const cOut = { buses: 0, trains: 0, planes: null, ships: 0 };
   // ---------- הקמה ----------
-  buildLines();
-  try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
-  try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
-  try { buildShips(); markGates(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
-  try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
-  try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
+  yield; buildLines();
+  yield; try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
+  yield; try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
+  yield; try { buildShips(); markGates(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
+  yield; try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
+  yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   return {
     update(dt, focus) {
@@ -1046,6 +1056,7 @@ export function createTransit(E) {
       for (const m of mats) m.dispose();
     },
     lines, vbus,
+    fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
   };
 }

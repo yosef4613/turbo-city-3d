@@ -5,7 +5,7 @@
 // (5 סוגים), + נקודות אור אחת, + לוח הטיסות (קנבס חי של הטרמינל, createBoard). קריאות ציור: ~12 (בלי אריחים).
 import * as THREE from 'three';
 import { landsideLayout, lotFree } from './layout.js';
-import { createLandsideSigns } from './signs.js';
+import { createLandsideSignsSteps } from './signs.js';
 import { createSignBatch } from './sbatch.js';
 import { buildFront } from './front.js';
 import { buildBusStops } from './transit.js';
@@ -20,13 +20,13 @@ import { createBoard, signGeometry } from '../terminal/labels.js';
 const NEAR = 700;   // מ' מהמלבן של הצד של העיר: מעבר לזה — רק ההילות (בלילה)
 const FAR = 1500;
 
-export function buildLandside(L, world, env, ctx) {
+export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield בין החלקים (shared/slice.js)
   const S = landsideLayout(world, L);
   if (!S) return null;
   const warn = (m) => { try { ctx.warn(m); } catch { /* */ } };
   const t0 = performance.now();
   let buildMs = 0;
-  const signs = createLandsideSigns(ctx, S);
+  const signs = yield* createLandsideSignsSteps(ctx, S, env.primes);
   const B = createSignBatch(signs.uvOf);
   // מעקב אחרי שכבות האריחים שנוגעים בהן (גאומטריה חדשה באריח שלא היה בו — קריאת ציור נוספת)
   const touched = new Map(), fresh = [];
@@ -40,11 +40,11 @@ export function buildLandside(L, world, env, ctx) {
   const Z = { S, env: genv, B, halos: [], colliders: [], board: null, ledPanel: null, walk: null };
   const parts = {};
   const safe = (name, fn) => { try { parts[name] = fn(Z); } catch (e) { warn('הצד של העיר: ' + name + ' — ' + (e && e.message)); if (ctx.test) console.error(e); } };
-  safe('front', buildFront);
-  safe('bus', buildBusStops);
-  safe('parking', buildParking);
-  safe('hotel', buildHotel);
-  safe('walkways', buildWalkways);
+  yield; safe('front', buildFront);
+  yield; safe('bus', buildBusStops);
+  yield; safe('parking', buildParking);
+  yield; safe('hotel', buildHotel);
+  yield; safe('walkways', buildWalkways);
   // רכבים חונים — גושי התנגשות (כל רכב, בציר ראשי: הרכבים בחניונים ובמפרצים עומדים בכיוון x או z)
   S.cars.forEach((c, i) => {
     const alongX = Math.abs(Math.sin(c.h)) > 0.7, hl = c.type === 'van' ? 2.5 : c.taxi || c.type === 'sedan' || c.type === 'suv' ? 2.3 : 1.95, hw = 0.98;
@@ -61,10 +61,12 @@ export function buildLandside(L, world, env, ctx) {
   const signMesh = new THREE.Mesh(B.build(), signMat);
   signMesh.name = 'landside-signs'; signMesh.castShadow = false; signMesh.receiveShadow = true; signMesh.userData.tcShadowSet = true;
   group.add(signMesh);
+  yield;
   // הרכבים
   const cars = buildCars(S.cars, (x, z) => (x > S.eastLot.x0 - 2 && x < S.eastLot.x1 && z > S.eastLot.z0 - 1 && z < S.eastLot.z1 + 1 ? S.eastLot.yTop : (x > S.rentLot.x0 - 2 && x < S.rentLot.x1 && z > S.rentLot.z0 - 1 && z < S.rentLot.z1 + 1 ? S.rentLot.yTop : S.G + 0.33)));
   group.add(cars.group);
   // לוח הטיסות הגדול (אותו לוח של הטרמינל מבפנים — createBoard)
+  yield;
   let board = null, boardMesh = null, boardMat = null, flights = null;
   if (Z.board) {
     try {

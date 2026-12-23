@@ -1,6 +1,6 @@
 // שדה התעופה החי — המבנים (סבב 3): הבטון והסימונים, 8 שרוולים מונפשים, האורות, מגדל הפיקוח, שרוול הרוח, הגדר ומקום התצפית.
 // החיבור — שורה אחת ב-city/index.js, אחרי buildLandmarks:
-//   lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx });
+//   lm = await sliced((await import('./airport/index.js')).withAirportSteps(lm, { world, env, ctx }));   (מחולל: yield בין החלקים)
 // מאזין ל-'airport:bridge' {stand, dock, instant, door:{x,y,z}} מ-traffic ומניע את השרוולים.
 // קריאות הציור שלנו (סבב 4 · מהירות 45): השרוולים — ברשת התפאורה המשותפת של העיר (env.pull, אפס קריאות משלהם);
 // ליד השדה: אורות 1 + גדר 1 + שלטים 1 (+ שרוול רוח ושלט התצפית רק מקרוב, + חלונות המגדל בלילה).
@@ -13,17 +13,17 @@ import { buildBridges } from './bridges.js';
 import { buildLights } from './lights.js';
 import { buildTower, buildWindsock, buildFence, buildViewpoint } from './props.js';
 import { buildEquipment } from './equipment.js';
-import { buildSigns } from './signs.js';
+import { buildSignsSteps } from './signs.js';
 import { PullSet } from '../pull.js';
 import { withTerminal } from './terminal/index.js';
-import { buildLandside } from './landside/index.js';
+import { buildLandsideSteps } from './landside/index.js';
 
 const FAR = 3000;
 const NEAR_ALL = 1100; // מ' מהמלבן של השדה: מעבר לזה — רק האורות בלילה
 // הלוגואים של השלטים נטענים רק כשמתקרבים לטרמינל (מ' ממרכז החזית); בעלייה ליד השדה — כבר בזמן מסך הטעינה
 const D_LOAD = 900;
 
-export function withAirport(lm, { world, env, ctx }) {
+export function* withAirportSteps(lm, { world, env, ctx }) {
   if (!lm) return lm;
   try {
     const L = airportLayout(world);
@@ -47,19 +47,21 @@ export function withAirport(lm, { world, env, ctx }) {
       },
     });
     const safe = (name, fn) => { try { parts[name] = fn(); } catch (e) { ctx.warn('שדה התעופה: ' + name + ' — ' + (e && e.message)); } };
-    safe('ground', () => buildGround(L, world, aenv));
-    safe('bridges', () => buildBridges(L, aenv, ctx));
-    safe('tower', () => buildTower(L, aenv));
-    safe('windsock', () => buildWindsock(L, aenv));
-    safe('fence', () => buildFence(L, aenv));
-    safe('view', () => buildViewpoint(L, aenv));
-    safe('equipment', () => buildEquipment(L, aenv));
+    yield; safe('ground', () => buildGround(L, world, aenv));
+    yield; safe('bridges', () => buildBridges(L, aenv, ctx));
+    yield; safe('tower', () => buildTower(L, aenv));
+    yield; safe('windsock', () => buildWindsock(L, aenv));
+    yield; safe('fence', () => buildFence(L, aenv));
+    yield; safe('view', () => buildViewpoint(L, aenv));
+    yield; safe('equipment', () => buildEquipment(L, aenv));
     // הצד של העיר של הטרמינל (מכונה 35, גרסה 2): חזית, תחנות, חניון, השכרה, מלון — בקובץ נפרד; מחליף את סככת המוניות ועמוד המלון הישנים של signs.js
     let landside = null;
-    try { landside = buildLandside(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
+    try { landside = yield* buildLandsideSteps(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
     if (landside) L.extraHalos = landside.halos;
-    safe('lights', () => buildLights(L, aenv, parts.tower));
-    safe('signs', () => buildSigns(L, aenv, ctx, world));
+    yield; safe('lights', () => buildLights(L, aenv, parts.tower));
+    yield;
+    try { parts.signs = yield* buildSignsSteps(L, aenv, ctx, world); } catch (e) { ctx.warn('שדה התעופה: signs — ' + (e && e.message)); }
+    yield;
     let tileTris = 0;
     for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
     for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view', 'signs']) if (parts[k]) group.add(parts[k].group || parts[k].object);

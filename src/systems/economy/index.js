@@ -8,6 +8,8 @@ import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
 const HIST_MAX = 40;
+// עסק שהוחלף בין גרסאות (אותו מקום, מחיר והכנסה) — מי שקנה אותו לפני v2.0.4 מקבל את החדש ולא מאבד את הכסף
+const BIZ_RENAMED = { cinema: 'books' };
 const TAKE_R = 60;    // מ' — רכב שלך שקרוב אליך: נכנסים אליו במקום; רחוק יותר — מביאים אותו למוסך
 const TOW_FEE = 150;  // גרירה ותיקון של רכב שלך שהושבת או טבע (כמו player/rescue.js)
 const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
@@ -40,6 +42,8 @@ export default function create() {
   let appliedKey = '';
   const myCars = new Map(); // vid → מזהה דגם (רכבים שהמערכת הוציאה מהמוסך)
   const knownColor = new Map(); // vid → hex
+  const carPaint = {}; // דגם שבבעלותך → הצבע ששילמת עליו (נשמר)
+  let curCar = null; // הדגם שבבעלותך שהשחקן נוהג/נהג בו אחרון (נשמר — אחרי טעינה הרכב שלידו הוא אותו רכב, לא עוד אחד)
   let garage = { at: false, opened: false };
   let showroom = null;
   let demo = null;
@@ -274,7 +278,7 @@ export default function create() {
     if (!m || !showroom) return null;
     const pose = showroom.parkingPose(myCars.size);
     if (!pose) return null;
-    const color = m.color || undefined;
+    const color = carPaint[id] || m.color || undefined;
     const vid = call('vehicles', 'spawn', resolveType(m), pose, { driver: 'none', color });
     if (!vid) return null;
     myCars.set(vid, id);
@@ -336,6 +340,7 @@ export default function create() {
       change(-c.price, 'garage:paint', 'paint');
       setColor(vid, c.hex);
       knownColor.set(vid, c.hex);
+      if (myCars.has(vid)) carPaint[myCars.get(vid)] = c.hex;
       ctx.emit('garage:painted', { vid, color: c.hex });
       return true;
     },
@@ -616,7 +621,7 @@ export default function create() {
       const vid = playerVid();
       const key = vid ? vid + ':' + PARTS.map((p) => up[p]).join('') : '';
       if (vid && key !== appliedKey) applyUpgrades(vid);
-      if (!vid) appliedKey = '';
+      if (!vid) appliedKey = ''; else curCar = myCars.get(vid) || null;
       // איסוף אוטומטי של הקופה כשעוברים ליד עסק שלך (פעם בשנייה)
       if (tick % 60 === 0) {
         const p = call('player', 'position');
@@ -634,6 +639,7 @@ export default function create() {
         biz: Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: !!s.owned, till: Math.floor(s.till), earned: Math.round(s.earned) }])),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
+        paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
       };
     },
     load(s) {
@@ -642,13 +648,20 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
-      if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
+      if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id] || s.biz[Object.keys(BIZ_RENAMED).find((k) => BIZ_RENAMED[k] === b.id)]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }
       if (Number.isFinite(s.chapter)) chapter = Math.max(1, Math.min(6, s.chapter));
       if (Array.isArray(s.hist)) { hist.length = 0; hist.push(...s.hist); }
       if (s.stats && s.stats.earned) { stats.earned = { ...s.stats.earned }; stats.spent = { ...(s.stats.spent || {}) }; }
+      // הרכבים שעמדו בחניה לפני הטעינה — לא של השמירה הזאת; הרכב של השחקן עצמו נוצר ב-player
+      for (const vid of [...myCars.keys()]) if (vid !== playerVid()) call('vehicles', 'despawn', vid);
+      myCars.clear(); knownColor.clear();
+      for (const k of Object.keys(carPaint)) delete carPaint[k];
+      if (s.paint && typeof s.paint === 'object') for (const [k, h] of Object.entries(s.paint)) if (/^#[0-9a-f]{6}$/i.test(h)) carPaint[k] = h;
+      curCar = typeof s.car === 'string' ? s.car : null;
+      if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
       lastAbsHour = absHour();
       appliedKey = '';
       if (Number.isFinite(s.money)) {
