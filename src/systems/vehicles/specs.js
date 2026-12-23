@@ -540,6 +540,8 @@ function shapeKeys() {
   }
   KEYS = [...k]; DKEYS = [...dk];
 }
+// המושב הקדמי במשאית: מטרים מהחרטום. האמבולנס עם התיבה — מכסה מנוע של 1 מ', ולכן המושב רחוק יותר (קודם הנהג ישב בתוך השמשה)
+export const cabSeatD = (info) => { const t = info.base || info.id; return t === 'tow' ? 1.5 : t === 'boxamb' ? 1.95 : 1.0; };
 export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;

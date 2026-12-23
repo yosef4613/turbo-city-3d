@@ -1344,6 +1344,7 @@ export function createScenes(host) {
       handle.id = S.lead;
       armed = false; holdT = 0; wasDown = false;
       P.setControlEnabled(false);
+      for (const a of cast) { try { N.talk(a.id, false); } catch { /* */ } } // הפה עוד זז מהשורה שלפני הסצנה (שיחה בנסיעה, m04)
       cine(true);
       emit('npc:converse-start', { id: S.lead, lines: list.length, seq: S.seq, scene: true });
       emit('scene:start', { id: S.lead, cast: cast.map((a) => a.id), lines: list.length, owner: S.owner, seq: S.seq });

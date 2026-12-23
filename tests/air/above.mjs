@@ -8,6 +8,7 @@ const r = await page.evaluate(() => {
   const city = () => T.state().city, parked = () => T.api('city').parkedCars().live;
   if (P.mode() === 'drive') { P.exit(); T.step(20); }
   const id = A.spawn('heli_light', { x: 1335, z: 1832, heading: 0, alt: 80 });
+  if (A.setGate) A.setGate(null); // בלי שער הרישיון של "טורבו אוויר"
   P.enter(id); T.step(2);
   const fly = (x, z, heading, alt, n, key = 'up') => { V.teleport(id, { x, z, heading, alt }); if (key) T.input.hold(key); for (let i = 0; i < n; i++) T.step(30); T.input.clear(); return A.state(id); };
   // מעל בית השכן ובית השחקן — לא נזרקים לקרקע

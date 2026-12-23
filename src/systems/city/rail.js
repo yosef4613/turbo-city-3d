@@ -70,7 +70,7 @@ export function buildRailV2(world, env) {
   const H = env.H;
   const hw = RAIL.hw;
   const C = {
-    concrete: col('#D6D1C7'), concreteD: col('#B8B2A6'), soffit: col('#9F998E'), cap: col('#C9C3B7'),
+    concrete: col('#D6D1C7'), concreteD: col('#B8B2A6'), soffit: col('#B7B6B1'), cap: col('#C9C3B7'),
     ballast: col('#8E8A84'), sleeperBand: col('#6F6A63'), shoulder: col('#9A958D'), earth: col('#7E8656'), earthD: col('#6E7148'),
     steel: col('#5E6E74'), rail: col('#7B7F84'), sleeper: col('#A8A49C'), mast: col('#8C9398'), wire: col('#4A5056'),
     platform: col('#CFC8BA'), edge: col('#E8C33A'), roof: col('#F2EFE8'), roofU: col('#F4F7FA'), glass: col('#9FC8D8'),
@@ -162,20 +162,22 @@ export function buildRailV2(world, env) {
       if (yb !== -BALLAST) for (const [o, sg] of [[o0, -1], [o1, 1]]) fq(gr, Q(k, o, -BALLAST), Q(j, o, -BALLAST), Q(j, o, yb), Q(k, o, yb), side(k, sg), c, gDirt);
     }
     if (segV(k)) {
+      // מקטעים טרומיים: גוון מתחלף בין מקטע למקטע (בדפנות מעט, בתחתית יותר) — תפרים נראים לעין בלי משולש אחד נוסף
+      const seg = ((ni * 7) % 5) / 4, wallC = mixCol(C.concrete, C.concreteD, seg * 0.28), botC = mixCol(C.soffit, [0, 0, 0], 0.08 + seg * 0.14), slopeC = mixCol(C.soffit, [0, 0, 0], seg * 0.12);
       // קורת U: דפנות חיצוניות, מעקה, תחתית עם שיפוע (מעל רציף — אין מעקה בצד הרציף)
       for (const sg of [-1, 1]) {
         const o = hw * sg, oi = (hw - 0.32) * sg, out = side(k, sg), inn = side(k, -sg);
         const top = st ? -BALLAST + 0.05 : PARAPET;
-        fq(g, Q(j, o, -RAIL.girder + 0.25), Q(k, o, -RAIL.girder + 0.25), Q(k, o, top), Q(j, o, top), out, C.concrete, par);
+        fq(g, Q(j, o, -RAIL.girder + 0.25), Q(k, o, -RAIL.girder + 0.25), Q(k, o, top), Q(j, o, top), out, wallC, par);
         if (!st) {
           // הצד הפנימי של המעקה וכיסוי עליון
           fq(g, Q(k, oi, -BALLAST), Q(j, oi, -BALLAST), Q(j, oi, PARAPET), Q(k, oi, PARAPET), inn, C.concreteD, par);
           fq(g, Q(k, oi, PARAPET), Q(j, oi, PARAPET), Q(j, o, PARAPET), Q(k, o, PARAPET), UP, C.cap, par);
         }
         // שיפוע תחתון אל התחתית הצרה
-        fq(g, Q(k, o, -RAIL.girder + 0.25), Q(j, o, -RAIL.girder + 0.25), Q(j, o * 0.72, -RAIL.girder), Q(k, o * 0.72, -RAIL.girder), [out[0], -1, out[2]], C.soffit, par);
+        fq(g, Q(k, o, -RAIL.girder + 0.25), Q(j, o, -RAIL.girder + 0.25), Q(j, o * 0.72, -RAIL.girder), Q(k, o * 0.72, -RAIL.girder), [out[0], -1, out[2]], slopeC, par);
       }
-      fq(g, Q(k, -hw * 0.72, -RAIL.girder), Q(j, -hw * 0.72, -RAIL.girder), Q(j, hw * 0.72, -RAIL.girder), Q(k, hw * 0.72, -RAIL.girder), DOWN, mixCol(C.soffit, [0, 0, 0], 0.2), par);
+      fq(g, Q(k, -hw * 0.72, -RAIL.girder), Q(j, -hw * 0.72, -RAIL.girder), Q(j, hw * 0.72, -RAIL.girder), Q(k, hw * 0.72, -RAIL.girder), DOWN, botC, par);
     } else {
       // סוללה / קרקע: כתפי חצץ ומדרון עפר עד הקרקע (גם חתך — אם הקרקע גבוהה)
       for (const sg of [-1, 1]) {
@@ -401,8 +403,9 @@ export function buildRailV2(world, env) {
         const yLow = st.elevated ? st.y - RAIL.girder : Math.min(H(q.x, q.z), H(q2.x, q2.z)) - 0.3;
         const nO = [-q.tz * sg, 0, q.tx * sg], nI = [q.tz * sg, 0, -q.tx * sg];
         fq(g, A(oi, yLow), A(oi, yLow, q2), A(oi, yp, q2), A(oi, yp), nI, C.concreteD, par);
-        fq(g, A(oo, yLow, q2), A(oo, yLow), A(oo, yp), A(oo, yp, q2), nO, C.concrete, par);
-        if (st.elevated) quad(g, oi, oo, yLow, C.soffit, par, DOWN);
+        const seg = ((Math.round((s - s0) / STEP) * 7) % 5) / 4; // מקטעים טרומיים, כמו בסיפון
+        fq(g, A(oo, yLow, q2), A(oo, yLow), A(oo, yp), A(oo, yp, q2), nO, mixCol(C.concrete, C.concreteD, seg * 0.28), par);
+        if (st.elevated) quad(g, oi, oo, yLow, mixCol(C.soffit, [0, 0, 0], seg * 0.14), par, DOWN);
         // מעקה חיצוני (זכוכית, משני הצדדים)
         const og = oo - 0.05 * sg;
         fq(g, A(og, yp, q2), A(og, yp), A(og, yp + 1.1), A(og, yp + 1.1, q2), nO, C.glass, parG);

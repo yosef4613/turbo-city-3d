@@ -65,7 +65,7 @@ const out = await page.evaluate(async ({ SCN, PLACES, PATHS, MAXS }) => {
   // מי מצייר: משולשים וקריאות לפי קבוצה בסצנה (הפריים האחרון, בלי הצל) — לפי מה שגלוי ובחרוט
   const [kind, a1, a2, a3] = SCN.split(':');
   const res = { scn: SCN };
-  const flyIn = (type, x, z, heading, alt) => { const id = A.spawn(type === 'plane' ? 'plane_light' : 'heli_light', { x, z, heading, alt }); if (!id) throw new Error('spawn'); if (P.mode() === 'drive') { P.exit(); T.step(20); } P.enter(id); T.step(2); if (P.vehicle() !== id) throw new Error('enter'); V.teleport(id, { x, z, heading, alt }); return id; };
+  const flyIn = (type, x, z, heading, alt) => { A.setGate(null); const id = A.spawn(type === 'plane' ? 'plane_light' : 'heli_light', { x, z, heading, alt }); if (!id) throw new Error('spawn'); if (P.mode() === 'drive') { P.exit(); T.step(20); } P.enter(id); T.step(2); if (P.vehicle() !== id) throw new Error('enter'); V.teleport(id, { x, z, heading, alt }); return id; };
   const two = () => { let c = 0, t = 0; for (let i = 0; i < 2; i++) { T.render(); const s = R.stats(); if (s.calls > c) c = s.calls; if (s.triangles > t) t = s.triangles; } return [c, t]; };
 
   if (kind === 'spots') {
