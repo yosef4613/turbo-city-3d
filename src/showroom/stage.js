@@ -32,7 +32,8 @@ function asphaltTex() {
   return t;
 }
 
-export function createStage(host) {
+// q — רמת האיכות של המשחק (low/medium/high): אותו postfx ואותם חומרים, כדי לראות מה שהשחקן רואה
+export function createStage(host, q = 'high') {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
@@ -88,7 +89,7 @@ export function createStage(host) {
 
   let post = null;
   try {
-    post = createPost({ renderer, scene, camera, level: 'high' });
+    post = createPost({ renderer, scene, camera, level: q, rgb11: q === 'low' });
     renderer.toneMapping = THREE.NoToneMapping;
   } catch {
     post = null;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // צילומי הרכבים באולם התצוגה (סבב 7, r7-cars): כל דגם מכמה זוויות, ביום ובלילה — לבדיקה בעין מול רכב אמיתי.
 // node tests/vehicles/look/shots.mjs [--out <dir>] [--m sedan,sport] [--t 12,22] [--v 0,1,2,3,4,5] [--lod 0] [--w 1280 --h 720]
-//   [--sheet] — גם גיליון אחד לכל דגם (כל הזוויות בתמונה אחת) · ‏TC3D_DIST — תיקיית הבנייה (ברירת מחדל dist)
+//   [--q low|medium|high] [--sheet] — גם גיליון אחד לכל דגם (כל הזוויות בתמונה אחת) · ‏TC3D_DIST — תיקיית הבנייה (ברירת מחדל dist)
 // הצילומים לא נכנסים למאגר: ברירת המחדל /tmp/tc3d-look.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +22,7 @@ const SHEET = argv.includes('--sheet');
 const { PRIVATE, SERVICE } = await import('../../../src/systems/vehicles/specs.js');
 const MODELS = arg('m', [...PRIVATE, ...SERVICE].join(',')).split(',');
 const COLOR = arg('c', null);
+const QUAL = arg('q', 'high'); // low / medium / high — כמו במשחק
 
 fs.mkdirSync(OUT, { recursive: true });
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
@@ -30,7 +31,7 @@ const page = await browser.newPage({ viewport: { width: W, height: H }, deviceSc
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(`${server.url}/showroom.html?ui=0&still=1&m=${MODELS[0]}&t=${TODS[0]}`);
+await page.goto(`${server.url}/showroom.html?ui=0&still=1&q=${QUAL}&m=${MODELS[0]}&t=${TODS[0]}`);
 await page.waitForFunction(() => window.__showroomReady === true, null, { timeout: 120000 });
 const files = [];
 for (const m of MODELS) {
