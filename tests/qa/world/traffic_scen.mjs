@@ -51,29 +51,35 @@ if (want('step')) {
   }
 }
 if (want('zebra')) {
-  // עומדים 30 שנ' בשפת מעבר חצייה בלי רמזור, עם הפנים אליו: כמה רכבים עברו, כמה עצרו
-  const r = await g.ev(() => {
-    const T = window.__TC3D, H = window.__H, A = T.api('traffic'), V = T.api('vehicles'), P = T.api('player'), Pd = T.api('peds'), C = T.api('city');
-    H.foot();
+  // מעבר חצייה בלי רמזור: רכב מגיע, השחקן עומד על השפה ופונה לכביש — עוצר? ואז חוצים במקש — ממתין עד שעברנו?
+  const spots = await g.ev(() => {
+    const T = window.__TC3D, H = window.__H, C = T.api('city'); H.foot();
     const sq = T.api('world').poi('city_square');
-    const Xs = Pd.crossings(sq.x, sq.z, 1500).filter((X) => !X.sig);
-    const out = [];
-    H.zx = [];
-    for (let k = 0; k < Xs.length && out.length < 3; k += Math.max(1, Math.floor(Xs.length / 7))) {
-      const X = Xs[k]; const dx = X.cB[0] - X.cA[0], dz = X.cB[1] - X.cA[1];
-      P.teleport(X.cA[0], X.cA[1], Math.atan2(dx, -dz)); H.step(600);
-      let pass = 0, stopped = new Set(), near = new Map();
-      for (let i = 0; i < 1800; i++) {
-        H.step(1);
-        for (const v of V.list()) { if (v.driver !== 'ai') continue; const d = Math.hypot(v.x - X.x, v.z - X.z); if (d < 3.5) near.set(v.id, 1); if (d < 14 && d > 3.5 && Math.abs(v.speed) < 0.4) stopped.add(v.id); }
-      }
-      pass = near.size; H.zx.push(X);
-      if (pass + stopped.size > 0) out.push({ x: Math.round(X.x), z: Math.round(X.z), pass, stopped: stopped.size });
-    }
-    return { nX: Xs.length, out };
+    return T.api('peds').crossings(sq.x, sq.z, 1800).filter((X) => !X.sig && [30, 42, 55].every((d) => C.onRoad(X.x + Math.sin(X.heading) * d, X.z - Math.cos(X.heading) * d))).filter((_, i) => i % 3 === 0).slice(0, 5).map((X) => ({ x: X.x, z: X.z, h: X.heading, cA: X.cA, cB: X.cB }));
   });
-  await g.shot('scen_zebra');
-  say('zebra', r);
+  let n = 0;
+  for (const X of spots) {
+    const r = await g.ev((X) => {
+      const T = window.__TC3D, H = window.__H, A = T.api('traffic'), V = T.api('vehicles'), P = T.api('player');
+      const dx = X.cB[0] - X.cA[0], dz = X.cB[1] - X.cA[1], L = Math.hypot(dx, dz);
+      P.teleport(X.cA[0] - (dx / L) * 7, X.cA[1] - (dz / L) * 7, Math.atan2(dx, -dz)); T.step(3); A.clearArea(X.x, X.z, 120); T.step(2);
+      const s = 52, hx = X.x + Math.sin(X.h) * s, hz = X.z - Math.cos(X.h) * s;
+      const vid = A.spawnAi('sedan', { x: hx, z: hz, heading: X.h + Math.PI }, {});
+      H.step(20); P.teleport(X.cA[0], X.cA[1], Math.atan2(dx, -dz));
+      let vmin = 99, dmin = 99, tPass = null;
+      for (let i = 0; i < 560; i++) { H.step(1); const c = V.get(vid); if (!c) break; const d = (c.x - X.x) * Math.sin(X.h) - (c.z - X.z) * Math.cos(X.h); if (d > 2) { vmin = Math.min(vmin, c.speed); dmin = Math.min(dmin, d); } else if (tPass == null) tPass = +(i / 60).toFixed(1); }
+      const c0 = V.get(vid);
+      return { vid, stopped: vmin < 0.5 && tPass == null, vmin: +vmin.toFixed(1), dist: +dmin.toFixed(1), tPass, why: c0 && H.D.agent(vid) && H.D.agent(vid).reason };
+    }, X);
+    if (r.stopped) {
+      if (n++ === 0) await g.shot('scen_zebra_wait');
+      await g.page.keyboard.down('KeyW'); await g.step(200); await g.page.keyboard.up('KeyW');
+      r.cross = await g.ev(({ vid, X }) => { const V = window.__TC3D.api('vehicles'), p = window.__TC3D.api('player').position(), c = V.get(vid); return { car: c && +((c.x - X.x) * Math.sin(X.h) - (c.z - X.z) * Math.cos(X.h)).toFixed(1), walked: +Math.hypot(p.x - X.cA[0], p.z - X.cA[1]).toFixed(1), of: +Math.hypot(X.cB[0] - X.cA[0], X.cB[1] - X.cA[1]).toFixed(1) }; }, { vid: r.vid, X });
+      await g.step(300);
+      r.after = await g.ev((vid) => { const c = window.__TC3D.api('vehicles').get(vid); return c && +c.speed.toFixed(1); }, r.vid);
+    } else if (n === 0) await g.shot('scen_zebra_pass');
+    say('zebra', { at: [Math.round(X.x), Math.round(X.z)], ...r });
+  }
 }
 if (want('block')) {
   // רכב השחקן עומד לרוחב נתיב יחיד 60 שנ': מה עושה התור מאחוריו
