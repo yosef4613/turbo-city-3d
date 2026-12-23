@@ -1,8 +1,13 @@
 // הבית של יוסף — הפנים (נבנה רק כשנכנסים, ומשוחרר ביציאה):
 // רצפות (פרקט/אריחים), תקרות, ליבת הקירות עם הפתחים (טיח), פנלים, משקופים ודלתות פתוחות, חלונות שקופים,
-// מדרגות U בין הקומות, שני מטבחים, רהיטים מהתוכנית, מנורות תקרה — ואור חם אפוי לכל קודקוד (חדר ← מנורה).
+// מדרגות U בין הקומות, שני מטבחים, רהיטים מהתוכנית, מנורות תקרה.
+// r4-gfx-inside2: הבונה והחומר של inside.js (interior_surf), ואור אפוי לכל קומה (createBake): המנורה של כל חדר, צל מגע לכל רהיט,
+// קירות ואור יום מהחלונות. העיצוב של הבית לא השתנה — רק החומרים, האור והחפצים הקטנים.
 // מחזיר גם את נתוני ההליכה: קטעי קיר להתנגשות, רהיטים, משטחים.
-import { createBuilder, K, pointIn } from './geom.js';
+import { K, pointIn } from './geom.js';
+import { createBake } from '../../shared/interior_surf.js';
+import { createInside, bakeFloors, bakeData, S as SK } from './inside.js';
+import * as Pr from './props.js';
 import { LEVEL, WALL_H } from './plan.js';
 import { addFurniture } from './furniture.js';
 
@@ -16,15 +21,17 @@ const BIG = new Set(['bed', 'sofa', 'table', 'desk', 'wardrobe', 'bookcase', 'ca
 const isBath = (l) => /שרות|Bathroom|רחצה|כביסה/i.test(l);
 
 export function buildInterior(plan) {
-  const B = createBuilder();     // הכול חוץ מזכוכית
-  const G = createBuilder();     // זכוכית שקופה
+  const B = createInside(60000);
+  let X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9;
+  for (const F of [plan.floors.basement, plan.floors.ground]) for (const r of F.indoor) for (const p of r.poly) { X0 = Math.min(X0, p[0]); X1 = Math.max(X1, p[0]); Z0 = Math.min(Z0, p[1]); Z1 = Math.max(Z1, p[1]); }
+  const Bk = createBake({ x0: X0, z0: Z0, x1: X1, z1: Z1, floors: bakeFloors([LEVEL.basement, LEVEL.ground]), cell: 0.13 });
   const S = plan.stair;
   const colliders = { basement: [], ground: [] }; // קטעים [ax,az,bx,bz,r]
   const boxes = { basement: [], ground: [] };     // רהיטים: {x,z,hw,hd,c,s}
-  const lamps = [];
+  let lamps = 0;
 
   for (const F of [plan.floors.basement, plan.floors.ground]) {
-    const y0 = F.y0;
+    const y0 = F.y0, fi = F.id === 'ground' ? 1 : 0;
     // --- רצפות ותקרות ---
     for (const r of F.rooms) {
       if (!r.indoor && !r.balcony) continue;
@@ -33,12 +40,14 @@ export function buildInterior(plan) {
       const kitchenUp = F.id === 'ground' && /מטבח/.test(r.label);
       const tile = isBath(r.label) || kitchenUp;
       const col = isBath(r.label) ? C.bathTile : tile ? C.tile : C.oakFloor;
-      B.flat(r.poly, y0 + 0.002, col, tile ? K.tile : K.wood, true, holeHere ? [S.hole] : [], 0, 0.6);
+      B.flat(r.poly, y0 + 0.002, col, tile ? K.tile : SK.planks, true, holeHere ? [S.hole] : []);
       const ceilHole = F.id === 'basement' && S.hole.every((p) => pointIn(p[0], p[1], r.poly));
-      B.flat(r.poly, y0 + WALL_H, C.ceiling, K.plaster, false, ceilHole ? [S.hole] : [], 0.25, 0.6);
+      B.flat(r.poly, y0 + WALL_H, C.ceiling, K.plaster, false, ceilHole ? [S.hole] : []);
       // מנורה במרכז החדר
       const [cx, cz] = r.center;
-      lamps.push({ x: cx, y: y0 + 2.42, z: cz, floor: F.id, room: r, I: 0.5 + Math.min(1.0, r.area * 0.025) });
+      const xs = r.poly.map((p) => p[0]), zs = r.poly.map((p) => p[1]), bb = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+      Bk.lamp(cx, cz, { w: 0.4, d: 0.4, h: 2.2, I: 0.5 + Math.min(0.3, r.area * 0.012), r: 6, f: fi, room: bb }); lamps++;
+      if (r.area > 40) for (const q of [-0.3, 0.3]) Bk.lamp(cx, cz + (bb[3] - bb[1]) * q, { h: 2.6, I: 0.4, r: 5, f: fi, room: bb, shape: false });
       B.at(cx, y0, cz, 0);
       addFurniture(B, 'ceilingLamp', 0.4, 0.4, WALL_H, { drop: 0.55 });
       B.pop();
@@ -59,7 +68,11 @@ export function buildInterior(plan) {
         if (b - a < 0.002 || hi - lo < 0.002) continue;
         const xm = (a + b) / 2, ym = (lo + hi) / 2;
         if (holes.some((h) => xm > h.a && xm < h.b && ym > h.lo && ym < h.hi)) continue;
-        B.box(b - a + 0.001, hi - lo + 0.001, w.t, w.ax + w.ux * xm, y0 + ym, w.az + w.uz * xm, C.plaster, K.plaster, ry, { bottom: true });
+        B.box(b - a + 0.001, hi - lo + 0.001, w.t, w.ax + w.ux * xm, y0 + ym, w.az + w.uz * xm, C.plaster, K.plaster, ry, { bottom: true, pz: true, nz: true });
+        for (const q of [-1, 1]) { // שתי הפאות: אריחים בחדרי רחצה, טיח בשאר
+          const o = (q * w.t) / 2, nx = w.nx * q, nz = w.nz * q, rm = F.roomAt(w.ax + w.ux * xm + nx * (w.t / 2 + 0.15), w.az + w.uz * xm + nz * (w.t / 2 + 0.15)), bath = rm && rm.indoor && isBath(rm.label);
+          B.wall(w.ax + w.ux * a + w.nx * o, w.az + w.uz * a + w.nz * o, w.ax + w.ux * b + w.nx * o, w.az + w.uz * b + w.nz * o, y0 + lo, y0 + hi, nx, nz, bath ? C.bathTile : C.plaster, bath ? K.tile : K.plaster, a, w.len, lo, H);
+        }
       }
       // פנלים (משני הצדדים), מופסקים בדלתות
       const cuts = [0, w.len, ...holes.filter((h) => h.lo < 0.15).flatMap((h) => [h.a, h.b])].sort((a, b) => a - b);
@@ -70,12 +83,12 @@ export function buildInterior(plan) {
         B.box(cuts[i + 1] - cuts[i], 0.07, w.t + 0.016, w.ax + w.ux * xm, y0 + 0.035, w.az + w.uz * xm, C.skirting, K.lacquer, ry, { bottom: true });
         // התנגשות: הקטע הזה של הקיר
         const ax = w.ax + w.ux * cuts[i], az = w.az + w.uz * cuts[i], bx = w.ax + w.ux * cuts[i + 1], bz = w.az + w.uz * cuts[i + 1];
-        colliders[F.id].push([ax, az, bx, bz, w.t / 2]);
+        colliders[F.id].push([ax, az, bx, bz, w.t / 2]); Bk.wall(ax, az, bx, bz, { f: fi, k: 0.4 });
       }
       // פתחים
       for (const h of holes) {
         if (h.bay.wall !== w) continue;
-        opening(B, G, w, h, y0);
+        opening(B, w, h, y0, F, Bk, fi);
         // פתח לחלון — גם הוא חוסם (לא עוברים דרך חלון); זכוכית/דלת חוץ — חוסמת
         const exteriorDoor = w.outSide !== 0 && w.outSide !== 2;
         if (h.lo >= 0.15 || exteriorDoor) {
@@ -84,9 +97,11 @@ export function buildInterior(plan) {
       }
     }
     // --- רהיטים מהתוכנית ---
+    const seen = new Set();
     for (const it of F.furniture) {
       const [kind, x, ny, zb, ang, w, d, h] = it;
-      const z = -ny;
+      const z = -ny, key = kind + x.toFixed(2) + ny.toFixed(2);
+      if (seen.has(key)) continue; seen.add(key); // פריט כפול במודל
       // המטבח העליון נבנה מחדש (כמו בגרסה 2 של המודל): מוחקים את פריטי המקור באזור
       if (F.id === 'ground' && x > -6.74 && x < -2.25 && z < -5.6 && z > -9.56) continue;
       placeItem(B, boxes[F.id], kind, x, y0 + zb, z, ang, w, d, h, kind === 'art' ? { y: h / 2 + 0.05 } : {});
@@ -118,13 +133,14 @@ export function buildInterior(plan) {
   // --- המדרגות הפנימיות ---
   stairs(B, S, colliders);
 
-  // --- אור אפוי ---
-  bake(B.arrays, lamps, plan);
-  bake(G.arrays, lamps, plan);
+  // --- החיים בבית: שולחן שבת, כלי מטבח, ספרים, צעצועים ---
+  extras(B, Bk);
+  for (const [f, L] of [[0, boxes.basement], [1, boxes.ground]]) for (const b of L) Bk.box(b.x, b.z, b.hw * 0.95, b.hd * 0.95, { yaw: Math.atan2(b.s, b.c), k: /table|desk/.test(b.kind) ? 0.5 : 0.8, soft: 0.34, f });
+  Bk.box((S.xLeft + S.xRight) / 2, (S.zN + S.zS) / 2, (S.xRight - S.xLeft) / 2, (S.zS - S.zN) / 2, { k: 0.5, soft: 0.4, f: 0 });
 
   return {
-    main: B.build(), glass: G.build(), tris: B.tris + G.tris,
-    colliders, boxes, lamps: lamps.length,
+    tris: B.tris, main: B.build(), glass: B.buildGlass(), bake: bakeData(Bk),
+    colliders, boxes, lamps,
   };
 }
 
@@ -139,7 +155,7 @@ function placeItem(B, list, kind, x, y, z, ang, w, d, h, opt) {
 }
 
 // פתח מבפנים: משקוף/מסגרת, דלת פתוחה (פנים) או זכוכית שקופה (חלון/דלת זכוכית), אדן
-function opening(B, G, w, h, y0) {
+function opening(B, w, h, y0, F, Bk, fi) {
   const width = h.b - h.a, height = h.hi - h.lo;
   if (width < 0.15 || height < 0.2) return;
   const xm = (h.a + h.b) / 2;
@@ -155,17 +171,21 @@ function opening(B, G, w, h, y0) {
     B.box(width, 0.02, w.t + 0.01, 0, height - 0.01, 0, C.plaster, K.plaster);
     if (outer) {
       const fo = w.outSide * ((w.t + 0.05) / 2 - 0.09);
-      G.at(w.ax + w.ux * xm, y0 + h.lo, w.az + w.uz * xm, ry);
-      G.box(width - 0.12, height - 0.12, 0.01, 0, height / 2, fo, 0xc6ddd2, K.glass, 0, null, 0);
-      G.pop();
+      B.pane(width - 0.12, height - 0.12, 0, height / 2, fo, 0.07, 0.13);
+      // הכנף מבפנים, וילון, ואור היום
+      const qi = -w.outSide, zi = qi * (w.t / 2 + 0.05), top = height + 0.12, ph = h.lo < 0.3 ? height + 0.06 : height + 0.26, cw = Math.min(0.34, width * 0.26);
+      for (const sx of [-1, 1]) B.box(0.05, height, 0.04, sx * (width / 2 - 0.04), height / 2, fo + qi * 0.03, C.leaf, K.lacquer); for (const yy of [0.03, height - 0.03]) B.box(width - 0.06, 0.05, 0.04, 0, yy, fo + qi * 0.03, C.leaf, K.lacquer); if (width > 0.8) B.box(0.05, height, 0.045, 0, height / 2, fo + qi * 0.03, C.leaf, K.lacquer);
+      const mid = [w.ax + w.ux * xm + w.nx * qi * (w.t / 2 + 0.2), w.az + w.uz * xm + w.nz * qi * (w.t / 2 + 0.2)], rm = F.roomAt(mid[0], mid[1]);
+      if (width > 0.7 && y0 + h.lo + top < y0 + WALL_H && !(rm && isBath(rm.label))) { for (const sx of [-1, 1]) { B.at(sx * (width / 2 - cw / 2 + 0.05), top, zi, qi > 0 ? 0 : Math.PI); Pr.curtain(B, cw, ph, 0xe9dfca, {}); B.pop(); } B.rod([-width / 2 - 0.1, top, zi], [width / 2 + 0.1, top, zi], 0.011, C.brass, K.metal, 6, true); }
+      const A = [w.ax + w.ux * h.a + w.nx * qi * w.t / 2, w.az + w.uz * h.a + w.nz * qi * w.t / 2], Z = [w.ax + w.ux * h.b + w.nx * qi * w.t / 2, w.az + w.uz * h.b + w.nz * qi * w.t / 2], len = Math.min(3, height * 1.05), sill = h.lo * 0.75;
+      Bk.day(A[0], A[1], Z[0], Z[1], w.nx * qi, w.nz * qi, { f: fi, depth: 1.9, I: Math.min(0.6, 0.22 + width * height * 0.15), sun: 0 });
+      for (const [q0, q1] of width > 0.8 ? [[0.03, 0.47], [0.53, 0.97]] : [[0.05, 0.95]]) Bk.day(A[0] + (Z[0] - A[0]) * q0, A[1] + (Z[1] - A[1]) * q0, A[0] + (Z[0] - A[0]) * q1, A[1] + (Z[1] - A[1]) * q1, w.nx * qi, w.nz * qi, { f: fi, depth: (sill + len) / 2.1, I: 0, sun: 0.5, len, sill, skew: 0.3 });
       // ידית
       B.box(0.02, 0.14, 0.03, width / 2 - 0.12, Math.min(1.1, height / 2), fo - w.outSide * 0.05, C.winFrame, K.metal);
     } else {
       // חלון פנימי (נדיר) — מסגרת + זכוכית
       for (const sx of [-1, 1]) B.box(0.04, height, 0.06, sx * (width / 2 - 0.02), height / 2, 0, C.winFrame, K.metal);
-      G.at(w.ax + w.ux * xm, y0 + h.lo, w.az + w.uz * xm, ry);
-      G.box(width - 0.08, height - 0.08, 0.01, 0, height / 2, 0, 0xc6ddd2, K.glass);
-      G.pop();
+      B.pane(width - 0.08, height - 0.08, 0, height / 2, 0, 0.07, 0.13);
     }
   } else {
     // דלת: משקוף עץ משני הצדדים, כנף פתוחה (פנים) — דלת חוץ סגורה (במעטפת)
@@ -244,33 +264,22 @@ function stairs(B, S, colliders) {
   colliders.stairDivider = [xLeft, zN + fw + 0.05, landingX - 0.02, zN + fw + 0.05, 0.03];
 }
 
-// אור אפוי לכל קודקוד: לפי החדר שהקודקוד שייך אליו (במרחק קטן לאורך הנורמל), המנורה של החדר + אור סביבה
-function bake(A, lamps, plan) {
-  const { pos, nor, bake: out } = A;
-  const n = pos.length / 3;
-  const byRoom = new Map();
-  for (const L of lamps) { if (!byRoom.has(L.room)) byRoom.set(L.room, []); byRoom.get(L.room).push(L); }
-  for (let i = 0; i < n; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    const nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2];
-    const fl = y < LEVEL.ground - 0.08 ? plan.floors.basement : plan.floors.ground;
-    const px = x + nx * 0.12, pz = z + nz * 0.12;
-    let room = fl.indoor.find((r) => pointIn(px, pz, r.poly)) || null;
-    if (!room) { // אולי בצד השני (הליבה) — נסה בכיוון ההפוך
-      room = fl.indoor.find((r) => pointIn(x - nx * 0.12, z - nz * 0.12, r.poly)) || null;
-    }
-    let v = 0.16;
-    const Ls = room ? byRoom.get(room) || [] : [];
-    for (const L of Ls) {
-      const dx = L.x - x, dy = L.y - y, dz = L.z - z;
-      const d2 = dx * dx + dy * dy + dz * dz;
-      const d = Math.sqrt(d2) || 1;
-      const lam = (dx * nx + dy * ny + dz * nz) / d;
-      v += L.I * (0.3 + 0.7 * Math.max(0, lam)) / (1 + 0.22 * d2);
-    }
-    // פינות וקרבה לרצפה — מעט כהה יותר (רמז לחסימת סביבה)
-    const hy = y - fl.y0;
-    v *= 0.82 + 0.18 * Math.min(1, hy / 0.6 + 0.3);
-    out[i] = Math.min(1.5, v);
-  }
+// חפצים קטנים על מה שכבר עומד בבית (המיקומים — לפי הרהיטים שלמעלה)
+function extras(B, Bk) {
+  const G = LEVEL.ground, at = (x, y, z, ry, fn) => { B.at(x, y, z, ry); fn(); B.pop(); }, wood = 0xa87b4c, brass = C.brass;
+  // שולחן השבת: פינת האוכל במרתף ושולחן האוכל למעלה
+  at(-2.4, 0, 8.8, 0, () => { Pr.shabbat(B, 2.2, 1.1, 0.75, 5); Pr.flowers(B, 0.85, 0.765, 0, 1.4, 0xd98a5a, 3); });
+  at(-4.4, G, -5.6, 0, () => { Pr.shabbat(B, 1.6, 0.9, 0.75, 4); });
+  at(-5.4, 0, 2.6, 0, () => { Pr.fruitBowl(B, 0, 0.75, 0, 1.3); Pr.mug(B, 0.5, 0.75, 0.2, 0x3f6fa8); Pr.mug(B, -0.55, 0.75, -0.15, 0xc8653a); });
+  // המטבח במרתף: הריצה המערבית (כיריים ב-1.2-, כיור ב-0.3) והדרומית
+  at(-7.478, 0, 5.108, Math.PI / 2, () => { Pr.pot(B, -1.33, 0.91, -0.1, 0.11, 0.16, 0xd5d9dc); Pr.pan(B, -1.06, 0.91, 0.06, 0.1, 0.4); Pr.spices(B, -0.62, 0.9, -0.22, 0.42, wood); Pr.cutting(B, 1.05, 0.9, 0.02); Pr.jars(B, 1.35, 0.9, -0.16, 3, 0xf0ebdd, wood); });
+  at(-5.378, 0, 6.658, Math.PI, () => { Pr.kettle(B, -1.04, 0.91, -0.1, 0xc9ced2); Pr.pot(B, -0.78, 0.91, 0.06, 0.1, 0.12, 0xb5342a, true, SK.carpaint); Pr.knifeBlock(B, -0.35, 0.9, -0.16); Pr.fruitBowl(B, 0.15, 0.9, -0.05, 1); Pr.mug(B, 1.2, 0.9, 0, 0x3f6fa8); Pr.mug(B, 1.32, 0.9, -0.08, 0xf4f1ea); });
+  // המטבח למעלה
+  at(-3.14, G, -9.19, 0, () => { Pr.pot(B, -0.62, 0.91, -0.1, 0.1, 0.14, 0xd5d9dc); Pr.kettle(B, -0.36, 0.91, 0.06, 0xc9ced2); Pr.jars(B, 0.15, 0.9, -0.14, 3, 0xf0ebdd, wood); });
+  at(-2.65, G, -8.12, -Math.PI / 2, () => { Pr.cutting(B, -0.4, 0.9, 0.02); Pr.spices(B, 0.45, 0.9, -0.22, 0.4, wood); });
+  // הסלונים: ספרים ופרחים על השולחן הקטן, מנורה עומדת
+  at(-5.35, G, -7.75, 0, () => { B.box(0.25, 0.03, 0.18, -0.2, 0.436, 0, 0x6d3a2a, SK.leather, 0.2); Pr.flowers(B, 0.2, 0.42, 0, 1.2, 0xe0a43a, 5); });
+  for (const [x, y, z, f] of [[-0.5, 0, 1.55, 0], [-6.3, G, -8.9, 1]]) { at(x, y, z, 0, () => Pr.floorLamp(B, 1.6, brass)); Bk.lamp(x, z, { w: 0.2, d: 0.2, h: 1.4, I: 0.45, r: 3.2, f, shape: false }); }
+  // חדר הבנים: שטיח משחק, רכבת עץ, קוביות וכדור
+  at(-5.0, G, 0.8, 0, () => { Pr.rug(B, 1.5, 1.1, 0x4f9a4a, { kids: true }); Pr.toyTrain(B, 0.3, 0.022, 0.1, 0.2, 4); Pr.toyBlocks(B, -0.45, 0.022, -0.25, 4); Pr.toyBall(B, 0.5, 0.022, 0.32, 0.12); });
 }

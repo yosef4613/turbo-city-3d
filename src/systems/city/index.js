@@ -9,13 +9,13 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo, triMaxEdge2 } from './geo.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoads, buildRoads } from './roads.js';
+import { prepareRoads, buildRoads, ROAD_LIFT, CURB_H } from './roads.js';
 import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
-import { buildAreas, buildBlocks } from './areas.js';
+import { buildAreas, buildBlocks, surfaceLift } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
@@ -76,6 +76,7 @@ let seenStamp = 0;
 export default function create() {
   let ctx = null;
   let world = null;
+  let areaLift = null; // גובה הרחבות והגושים מעל הקרקע (standLift)
   let fb = null; // בלי world.json — גרסת הגיבוי עושה את העבודה
   const root = new THREE.Group();
   root.name = 'city';
@@ -281,7 +282,7 @@ export default function create() {
     E.forEach((q, ei) => {
       const p = q.pts;
       for (let i = 0; i + 1 < p.length; i++) {
-        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw };
+        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw, sw: q.sw || 0 };
         const x0 = Math.floor(Math.min(seg.ax, seg.bx) / CELL), x1 = Math.floor(Math.max(seg.ax, seg.bx) / CELL);
         const z0 = Math.floor(Math.min(seg.az, seg.bz) / CELL), z1 = Math.floor(Math.max(seg.az, seg.bz) / CELL);
         for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -293,6 +294,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
+          if (S[i].gap) continue; // (r4-bridges) הכנפיים הנפתחות — סיפון נע (bigbridges/tower)
           const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
@@ -406,6 +408,8 @@ export default function create() {
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
+    // הגשרים הגדולים (r4-bridges): { cable, tower } — או null
+    bigbridges: () => (lm && lm.bigbridges) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
@@ -427,6 +431,24 @@ export default function create() {
       if (!b) return null;
       const e = net.E[b.seg.ei].e;
       return { edgeId: e.id, x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, dist: Math.round(b.d * 100) / 100, heading: b.heading < 0 ? b.heading + Math.PI * 2 : b.heading };
+    },
+    // כמה המשטח המצויר גבוה מהקרקע של המשחק (world.raycastGround) בנקודה: כביש 0.1, מדרכה 0.25, רחבה 0.13, גוש 0.05.
+    // לציור בלבד (דמויות, סימונים, חפצים על הקרקע) — בלי זה הנעליים שקועות במדרכה. הפיזיקה והמיקומים לא משתנים.
+    standLift(x, z) {
+      if (fb) return 0;
+      const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
+      let walk = false;
+      for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
+        const l = segGrid.get(a * 1000 + b);
+        if (!l) continue;
+        for (let k = 0; k < l.length; k++) {
+          const g = l[k], d = segDist(x, z, g.ax, g.az, g.bx, g.bz);
+          if (d <= g.hw) return ROAD_LIFT;
+          if (d <= g.hw + g.sw) walk = true;
+        }
+      }
+      if (walk) return ROAD_LIFT + CURB_H;
+      return (areaLift ||= surfaceLift(world))(x, z);
     },
     onRoad(x, z) {
       if (fb) return fb.api.onRoad(x, z);
@@ -1219,6 +1241,7 @@ export default function create() {
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
+      try { lm = (await import('./bigbridges/index.js')).withBigBridges(lm, { world, env, ctx }); } catch (e) { ctx.warn('הגשרים הגדולים לא נבנו: ' + (e && e.message)); } // גשר המיתרים וגשר המגדלים (r4-bridges)
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
       try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic

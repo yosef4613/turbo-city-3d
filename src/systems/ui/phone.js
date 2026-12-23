@@ -464,7 +464,8 @@ export function createPhone(U) {
     const c = P.call;
     P.call = null;
     if (c.el.parentNode) c.el.remove();
-    if (closePhone) { P.closeAfterCall = false; close(); }
+    // closeAfterCall: הטלפון נפתח בשביל השיחה הקודמת, ושיחה חדשה התחילה לפני שהספיק להיסגר — קודם הוא נשאר פתוח על מסך הבית
+    if (closePhone || P.closeAfterCall) { P.closeAfterCall = false; close(); }
   }
 
   // ===== פתיחה וסגירה =====

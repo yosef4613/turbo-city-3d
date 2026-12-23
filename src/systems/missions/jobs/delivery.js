@@ -594,11 +594,13 @@ export function customerMesh(kind, seed, gabbai) {
 }
 
 // ---------- מקומות: הצד של הכביש, קיר של בניין ----------
+// המשטח שרואים (מדרכה, כביש, רחבה) מעל קרקע המשחק — בלי זה חפצים וסימונים שקועים בו
+export function standLift(E, x, z) { const C = E.api('city'); return (C && C.standLift && C.standLift(x, z)) || 0; }
 export function groundY(E, x, z) {
   const W = E.api('world');
   let y = W.raycastGround ? W.raycastGround(x, z) : null;
   if (!Number.isFinite(y)) y = W.heightAt ? W.heightAt(x, z) : 0;
-  return Number.isFinite(y) ? y : 0;
+  return (Number.isFinite(y) ? y : 0) + standLift(E, x, z);
 }
 function insideBuilding(E, x, z) {
   const C = E.api('city');
