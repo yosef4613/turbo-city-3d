@@ -21,6 +21,7 @@ import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
+import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
 
@@ -31,6 +32,7 @@ const PERSIST = !TEST || params.has('persist');
 const SYNC = TEST && !params.has('budget'); // בבדיקה רגילה: בנייה ועבודה דחויה בלי תקציב (דטרמיניסטי)
 const SEED = Number(params.get('seed')) || 1;
 const loading = createLoading(document.getElementById('loading'));
+showVersion(); // מספר הגרסה בפינה — כבר ממסך הטעינה
 const DIAG = params.has('diag');
 // ?test&realidle (כלי הגמגומים, tests/perf/cpu_drive.mjs): העבודה הדחויה רצה בתקציב כמו בלולאה האמיתית (לא מתרוקנת בכל צעד),
 // וההתייצבות שאחרי הטעינה מלאה — כך שהמדידה בצעדים ידניים מראה את מה שהשחקן מרגיש
