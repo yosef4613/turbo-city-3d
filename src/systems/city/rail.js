@@ -365,7 +365,7 @@ export function buildRailV2(world, env) {
       g.font = `${i === 0 ? 800 : 600} ${size}px Arial, sans-serif`;
       while (g.measureText(t).width > w * 0.92 && size > 8) { size *= 0.92; g.font = `${i === 0 ? 800 : 600} ${size}px Arial, sans-serif`; }
       g.fillStyle = i === 0 ? fg : fg2;
-      g.fillText(t, w / 2, lines.length === 1 ? h * 0.53 : i === 0 ? h * 0.36 : h * (0.36 + 0.3 * i));
+      g.fillText(t, w / 2, lines.length === 1 ? h * 0.53 : lines.length > 2 ? h * [0.27, 0.58, 0.83][i] : i === 0 ? h * 0.36 : h * (0.36 + 0.3 * i)); // שלוש שורות: האחרונה נחתכה בתחתית
     });
   };
   const cellBus = board.cell(512, 160, drawText(['תחנת אוטובוס', 'רכבת טורבו סיטי ←'], '#1F5FA8', '#FFFFFF', '#DCE8F5'));
@@ -379,9 +379,9 @@ export function buildRailV2(world, env) {
   // נוסע בתחנה: מיקום להמתנה ולירידה (לרכבת — transit.js)
   for (const st of stations) {
     const { next, prev } = cycle(st);
-    const cellName = board.cell(1024, 180, drawText([st.name, 'רכבת טורבו סיטי'], '#123E63', '#FFFFFF', '#BFD6EA'));
+    const cellName = board.cell(1024, 180, drawText([st.name, 'רכבת טורבו סיטי'], '#123E63', '#FFFFFF', '#BFD6EA'), 1024, 5); // על הרציף — הקרקע למטה מטעה (signs.js fitCells)
     const tt = ['לוח זמנים', `לכיוון ${next.name.replace('תחנת ', '')} — כל 6 דקות`, `לכיוון ${prev.name.replace('תחנת ', '')} — כל 6 דקות`];
-    const cellTT = board.cell(768, 384, drawText(tt, '#14181D', '#FFD36A', '#E9EEF2'));
+    const cellTT = board.cell(768, 384, drawText(tt, '#14181D', '#FFD36A', '#E9EEF2'), 1024, 2.5);
     const yp = st.y + PLAT_UP; // גובה הרציף
     const s0 = st.s - half, s1 = st.s + half;
     const q = {}, q2 = {};

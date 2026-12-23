@@ -378,7 +378,7 @@ export function createKit({ layer, stage, place }) {
         surfaceize(L.group, mat);
         if (L.geo.count) { const m = new THREE.Mesh(yield* buildSortedSteps(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
         yield;
-        const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), true) : null;
+        const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), { cpu: true }) : null;
         if (sg) { flatSigns(sg); L.group.add(sg); if (n === 0) sm = sg; }
         yield;
       }
