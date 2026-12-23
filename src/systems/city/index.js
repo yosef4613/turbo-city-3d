@@ -1036,6 +1036,19 @@ export default function create() {
     if (prezHigh) { if (h < 12) prezHigh = false; } else if (h > 18) prezHigh = true;
     prezWant = prezHigh;
   }
+  const NEAR_UP = 120; // מ' — אריחים שעולים לכרטיס עוד מאחורי מסך הטעינה
+  function uploadRest(gl, list) {
+    const start = ctx.on('core:ready', () => {
+      if (start) start();
+      let k = 0, wait = 0;
+      const next = () => {
+        if (fb || k >= list.length) return false;
+        if (++wait >= (ctx.engine && ctx.engine.paused ? 1 : 12)) { wait = 0; const m = list[k++]; if (m.parent && m.geometry) uploadGeometry(gl, m.geometry); }
+        return k < list.length;
+      };
+      ctx.defer(next, { key: 'city-upload', maxWaitMs: 400 });
+    });
+  }
   function syncPrez() {
     const on = prezOn && prezWant;
     for (let k = 0; k < prez.length; k++) { const e = prez[k], v = on && e[0].visible && e[2].lod <= 1; if (e[1].visible !== v) e[1].visible = v; }
@@ -1444,7 +1457,17 @@ export default function create() {
       if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
       // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
-      const upload = async () => { const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return; for (const t of tileList) for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); } };
+      // לפני מסך הפתיחה — רק מה שליד השחקן (NEAR_UP); השאר אחריו, רשת בכל כמה פריימים: בתפריט מהר, ובמשחק לאט (uploadRest)
+      const upload = async () => {
+        const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return;
+        let p = null; try { p = ctx.api('player').position(); } catch { /* */ }
+        const far = [], d = (t) => Math.max(0, Math.abs(p.x - t.cx) - t.hx, Math.abs(p.z - t.cz) - t.hz);
+        for (const t of tileList) {
+          if (p && Number.isFinite(p.x) && d(t) > NEAR_UP) { far.push(t); continue; }
+          for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); }
+        }
+        if (far.length) uploadRest(gl, far.sort((a, b) => d(a) - d(b)).flatMap((t) => t.meshes));
+      };
       if (buildP) await buildP.then(upload); // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (lm && lm.insidePrewarm) lm.insidePrewarm();
       if (brandsP) jobs.push(brandsP.catch(() => null));
