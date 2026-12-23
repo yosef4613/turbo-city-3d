@@ -8,7 +8,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2), opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 if (opt('--shots')) process.env.TC3D_SHOTS = path.resolve(opt('--shots'));
 const { start, ROOT } = await import('../qa/world/lib.mjs');
-const ALL = ['rocks', 'trip', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
+const ALL = ['rocks', 'hold', 'trip', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
 const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/fishing/sea.json'), 'utf8'));
 let bad = 0, n = 0;
 const ok = (name, c, info = '') => { n++; if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); return !!c; };
@@ -61,6 +61,19 @@ const T = {
     // קפיצה במפה משם: הסירה חוזרת לבד וההשכרה נסגרת
     await g.step(60); await g.ev(() => window.__TC3D.api('player').teleport(846, 1140, -Math.PI / 2)); await g.step(80); await g.board(1); await g.tap('Digit' + (k + 1), 10); const trace = []; for (let i = 0; i < 60; i++) { s = await g.snap(); if (s.at === 'land') break; trace.push(`${s.boats[0].x},${s.boats[0].z}`); await g.step(60); } ok('שוב נקשרים שם', s.at === 'land' && Math.abs(s.boats[0].x - 806) < 1.5, trace.join(' ')); await g.step(60); s = await g.ashore('land'); ok('ושוב יורדים', !s.at, s.at); await g.ev(() => window.__TC3D.api('player').teleport(960, 1140, 0)); await g.step(200);
     s = await g.snap(); p = await where(); ok('עזב בלי הסירה: ההשכרה נסגרה ויוסף חופשי', !s.rental && !s.at && p.ctl, J(s.rental)); for (let i = 0; i < 60 && (await g.snap()).boats[0].mode !== 'moored'; i++) await g.step(60); ok('והסירה חזרה למעגן לבד', (await g.snap()).boats[0].mode === 'moored', J((await g.snap()).boats[0])); await g.done();
+  },
+  async hold() { // הדג המוצג על הסירה, בכל הגדלים: הכפות עליו, והפנים של יוסף מעל הגב שלו (מכונה 86)
+    const g = await boot(1140); await g.board(1); await g.sail(0);
+    for (const [id, len] of [['FS-SE-06', 190], ['FS-SE-08', 250], ['FS-SE-05', 95], ['FS-SE-03', 32]]) {
+      let s = await g.snap(); for (let i = 0; i < 3 && s.phase !== 'show'; i++) {
+        await g.until((q) => !q.phase, 600); await g.step(70); await g.ev(([id, len]) => { const E = window.__TC3D.api('fishing').engine(); E.seaCatch0 = E.seaCatch0 || E.seaCatch; E.seaCatch = (...a) => { const f = E.seaCatch0(...a); return f && { ...f, id, len, name: E.species(id).name, kg: 0.4 }; }; }, [id, len]); // המשקל קל — רק כדי שהמאבק יהיה קצר
+        await g.tap('KeyF', 6); await g.tap('KeyF', 6); s = await g.fight(false, 'hold'); if (s.phase === 'land') s = await g.until((q) => q.phase === 'show' || q.phase === 'lost', 200, 10);
+      }
+      await g.step(120); await g.pic(`hold_${id}`);
+      const r = await g.ev((id) => { const S = window.__TC3D.api('render').scene(), H = []; let F = null; S.updateMatrixWorld(true); S.traverse((o) => { if (o.name === 'fish-' + id) F = o; if (o.isBone && /^(handR|head)$/.test(o.name)) H.push(o); }); const p = (o) => { const e = o.matrixWorld.elements; return [e[12], e[13], e[14]].map((v) => +v.toFixed(2)); }; if (!F) return {}; const f = p(F), near = (n) => H.filter((o) => o.name === n).map(p).sort((a, b) => Math.hypot(a[0] - f[0], a[2] - f[2]) - Math.hypot(b[0] - f[0], b[2] - f[2]))[0]; return { fish: f, handR: near('handR'), head: near('head') }; }, id);
+      const d = (a) => (a && r.fish ? Math.hypot(a[0] - r.fish[0], a[1] - r.fish[1], a[2] - r.fish[2]) : 9); ok(`${id} ${len}: הכף על הדג, הפנים מעליו`, s.phase === 'show' && d(r.handR) < 0.62 && r.head && r.head[1] > r.fish[1] + 0.3, J(r)); await g.tap('KeyF', 60);
+    }
+    await g.done();
   },
   async trip() {
     const g = await boot(1140), m0 = await g.money(); const { a, r } = await g.board(1);

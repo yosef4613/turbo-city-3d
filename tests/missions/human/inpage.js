@@ -288,5 +288,5 @@ window.__mkH = (net) => {
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
+  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
 };

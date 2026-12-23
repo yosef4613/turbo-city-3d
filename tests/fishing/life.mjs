@@ -287,6 +287,9 @@ try {
   }
 
   if (want('cooler')) {
+    // כל הדוכנים על יבשה, ואפשר לעמוד לפניהם (ביתן הבריכה עמד פעם באמצע המים)
+    const dry = await ev(() => { const T = window.__TC3D, W = T.api('world'), F = T.api('fishing'), P = F.places(), D = []; const wet = (x, z) => W.isWater(x, z) || P.waterY(x, z) != null; for (const s of F.lifeTest.standSpots()) D.push([s.id, wet(s.x, s.z) || wet(s.fx, s.fz)]); return D; });
+    ok('הדוכנים על היבשה', dry.length >= 4 && dry.every((q) => !q[1]), JSON.stringify(dry));
     // צידנית מלאה: הזול ביותר חוזר למים ואומרים את זה; "צידנית לדגים" מהחנות — מקום ל-100
     const r = await ev(() => { const T = window.__TC3D, F = T.api('fishing'); F.sell(0);
       const L = (v) => F.land({ id: 'FS-SE-03', name: 'דניס', size: 1, len: 40, kg: 1, value: v, keep: true }, { water: 'shore' });

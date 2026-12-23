@@ -2,7 +2,7 @@
 // ונלחם ליד הסירה, הרשת והגאף של הסקיפר, והדג ביד. הדגמים — models/ (מכונה 86); נבנים כשמתחילים לדוג ומשתחררים בסוף.
 import * as THREE from 'three';
 import * as F from '../models/index.js';
-import { createRig, fishingPose } from '../pose.js'; // הגוף של יוסף כשהוא דג — משותף עם היבשה (מכונה 84)
+import { createRig, fishingPose, fishPlace } from '../pose.js'; // הגוף של יוסף כשהוא דג — משותף עם היבשה (מכונה 84)
 
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -12,6 +12,7 @@ export function createTackle(ctx) {
   const R = () => ctx.api('render'), P = () => ctx.api('player');
   const root = new THREE.Group(); root.name = 'sea-tackle';
   let on = false, rod = null, holder = null, ln = null, lure = null, sink = null, fish = null, tool = null, gulls = null, gullAt = null, bend = 0, dip = 0, spin = 0, crank = 0, gone = null, K = {}, inRoot = false;
+  const HOLD = {}, GUNWALE = 0.34; // גובה שפת הסירה מעל הסיפון (mesh_boat.js — topZ)
   const J = createRig(), pose = (p, k, t) => fishingPose(J, p, k, t), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const _v = new THREE.Vector3(), tip = new THREE.Vector3(), L = new THREE.Vector3(), G = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
   const attach = () => { if (!inRoot) { R().add(root); inRoot = true; } };
@@ -34,10 +35,11 @@ export function createTackle(ctx) {
       root.add(ln.group, lure.group); if (sink) root.add(sink.group); Object.assign(J, createRig(), { elev: 0.55, reelScale: cfg.rod === 'SR-JIG' ? 1.4 : -1.1 });
       P().setAction('custom', { prop: null, pose });
     },
+    resting: () => K.show && J.fishK === 3,
     bite() { dip = 1; }, hook() { dip = 0; },
     lose() { if (fish) { fish.dispose(); fish = null; } for (const m of [ln, lure, sink]) if (m) m.group.visible = false; },
     land(kind) { if (tool) tool.dispose(); tool = kind === 'net' ? F.landingNet(true) : F.gaff(); tool.kind = kind; root.add(tool.group); F.splash(L.x, L.z, 1.3); },
-    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; J.fishW = cl(f.len / 100 * 0.24, 0.07, 0.3); J.fishH = f.len > 75 ? 0.15 : 0.05; },
+    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; },
     // "תפוס ושחרר": הדג חוזר למים ושוחה לדרכו
     release() { if (!fish) return; if (gone) gone.m.dispose(); gone = { m: fish, t: 0, x: K.rx, z: K.rz, h: K.h || 0 }; fish = null; F.splash(gone.x, gone.z, 1.4); },
     step(dt, b, f) { if (f.jerk) { dip = -0.8; f.jerk = 0; } },
@@ -72,7 +74,8 @@ export function createTackle(ctx) {
         if (!fish) { fish = F.fishMesh(f.fish.id, f.fish.len / 100); fish.group.rotation.order = 'YXZ'; root.add(fish.group); }
         const g = fish.group, yaw = bh + h;
         if (f.phase === 'show') {
-          local(b, S.x + sx * (0.36 + fish.girth.side * 0.5), d.y + 1.13 - J.fishH + fish.girth.down * 0.9, S.z + sz * (0.36 + fish.girth.side * 0.5), _v); g.position.copy(_v); g.rotation.set(0.04 * Math.sin(spin * 7), -yaw + Math.PI / 2, 0);
+          const H = fishPlace(J, fish, HOLD, GUNWALE); // בידיים לפי הגודל; דג כבד מונח על שפת הסירה
+          local(b, S.x - sx * H.z + rx * H.x, d.y + H.y, S.z - sz * H.z + rz * H.x, _v); g.position.copy(_v); g.rotation.set(H.pitch + (J.fishK === 3 ? 0 : 0.04 * Math.sin(spin * 7)), H.yaw - yaw, H.roll);
           if (f.t < 2.6) fish.flop(spin, 0.35); else fish.hold(spin, 0.6); K.h = yaw; K.rx = _v.x + Math.sin(yaw) * 1.7; K.rz = _v.z - Math.cos(yaw) * 1.7;
         } else if (f.phase === 'land') {
           const k = cl((f.t - 0.45) / 0.95, 0, 1), e = k * k * (3 - 2 * k); local(b, S.x + sx * 0.55, d.y + 1.0, S.z + sz * 0.55, _v); g.position.set(wx + (_v.x - wx) * e, wy - 0.08 + (_v.y - wy) * e + 0.3 * Math.sin(e * Math.PI), wz + (_v.z - wz) * e); g.rotation.set(tool && tool.kind === 'gaff' ? 0.7 * (1 - e * 0.6) : 0.15, -yaw + (Math.PI / 2) * e + 1.2 * (1 - e), 0); fish.flop(spin, 0.9);

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createStanders } from '../../peds/standers.js';
 import { F, STYLE } from '../../peds/mesh.js';
-import { box, mat, cooler, signBoard, disposeTree } from './show.js';
+import { box, mat, cooler, signBoard, disposeTree, mergeStatic } from './show.js';
 
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export function clerkLook(o = {}) {
@@ -36,17 +36,18 @@ export function buildStand(S, def, o = {}) {
     for (const sx of [-1, 1]) box(g, 0.07, 2.35, 0.07, dark, sx * 1.05, 1.17, -0.85);
     for (let i = 0; i < 8; i++) { const s = box(g, 0.28, 0.035, 1.15, i % 2 ? '#f1ece0' : '#2f6fa0', -0.98 + i * 0.28, 2.34, -0.45); s.rotation.x = 0.13; }
   }
-  // ארגזים מאחורי המוכר
+  // ארגזים מאחורי המוכר ושלט — רק בדוכן שלנו; בביתן בנוי (noTable) יש כבר
   if (!o.noTable) for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
-  if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); } // על שולחן / ביתן של מכונה 86 — השלט שלה
-  const cool = cooler(); cool.position.set(-1.45, 0, 0.25); cool.rotation.y = 0.25; g.add(cool);
+  if (!o.noTable) { const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5); sign.position.set(0, 2.03, -0.82); g.add(sign); }
+  const drop = S.drop || 0, cz = drop ? 0.75 : 0.25, cool = cooler(); cool.position.set(-1.45, -drop, cz); cool.rotation.y = 0.25; g.add(cool);
+  mergeStatic(g);
   const c = toWorld(S, 0.05, -0.68);
   // במטבח אין מוכר: ר' ברוך עצמו עומד שם (world בקובץ הסיפור)
   const men = def.noClerk ? null : createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
   return {
     group: g, men, parent: g,
     lift: o.top ? o.top - TRAY_Y : 0, // שולחן של מכונה 86 בגובה אחר
-    from: { x: -1.45, y: 0.45, z: 0.25 }, to: { x: 0.2, y: o.top || TRAY_Y, z: 0 },
+    from: { x: -1.45, y: 0.45 - drop, z: cz }, to: { x: 0.2, y: o.top || TRAY_Y, z: 0 },
     frame(night, t, cam) { if (men) men.frame(night, t, cam); },
     dispose() { disposeTree(g); if (men) { men.group.removeFromParent(); men.dispose(); } },
   };
@@ -94,6 +95,6 @@ function buildRack(g, S, def) {
     m.userData.ownMat = true; m.geometry.setDrawRange(0, 0); m.position.z = 0.012; g.add(m);
     return { line: m, n: pts.length / 3 };
   });
-  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle);
+  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle); mergeStatic(g);
   return { group: g, parent: g, rings, patches, needle, frame() {}, dispose() { disposeTree(g); } };
 }

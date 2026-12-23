@@ -2,7 +2,9 @@
 // 5 קריאות ציור לכל הרכבים; צבע לכל רכב (instanceColor). הגוף: שלדה + תא מוטה (זכוכית כהה) + גלגלים + פנסים; מונית — שלט גג.
 // קדימה = ‎+x המקומי; heading בעולם: 0 = צפון (‎-Z), עם כיוון השעון — סיבוב סביב Y ב-(π/2 − h).
 import * as THREE from 'three';
-import { CAR_TYPES } from './layout.js';
+import { Geo } from '../../geo.js';
+import { K } from '../../materials.js';
+import { carPart } from '../../street/parked_kinds.js';
 
 export function builder() {
   const P = [], N = [], C = [];
@@ -59,37 +61,23 @@ export function builder() {
   return { box, cabin, wheel, quad, build, count: () => P.length / 3 };
 }
 
-const WHITE = [1, 1, 1], GLASS = [0.07, 0.1, 0.13], TYRE = [0.05, 0.05, 0.055], LIGHTF = [1, 0.95, 0.75], LIGHTR = [0.75, 0.05, 0.04];
-
-/** גיאומטריה של סוג מרכב. מרכז הרכב (0,0,0) על הקרקע; קדימה ‎+x */
+// הדגמים — הצללית הרחוקה של הרכבים החונים ברחוב (street/parked_kinds.js, מהחתכים של הרכבים האמיתיים), ועליה גלגלים עם חישורים
+const MODEL = { hatch: 'hatch', sedan: 'sedan', suv: 'suv', van: 'minivan', taxi: 'turbo_taxi' };
+/** גיאומטריה של סוג מרכב. מרכז הרכב (0,0,0) על הקרקע; קדימה ‎+x. aPaint = 1 — צבע הרכב (השאר — צבע קבוע) */
 export function carGeometry(type) {
-  const taxi = type === 'taxi';
-  const T = CAR_TYPES[taxi ? 'sedan' : type] || CAR_TYPES.sedan;
-  const b = builder();
-  const L = T.L, W = T.W, hw = W / 2, hv = 0.3;
-  // שלדה
-  b.box(-L / 2, 0.3, -hw, L / 2, 0.82, hw, WHITE);
-  // גלגלים (בולטים מעט)
-  for (const x of [-L * 0.31, L * 0.31]) for (const s of [-1, 1]) b.wheel(x, 0.32, s * (hw - 0.04), 0.32, 0.13, TYRE);
-  // תא
-  const yb = 0.82, yt = T.H - 0.04;
-  if (type === 'van') { b.cabin(-L * 0.46, L * 0.42, -L * 0.46, L * 0.2, yb, yt, hw * 0.97, GLASS, WHITE, hw * 0.94); }
-  else if (type === 'suv') { b.cabin(-L * 0.42, L * 0.24, -L * 0.40, L * 0.08, yb, yt, hw * 0.95, GLASS, WHITE, hw * 0.88); }
-  else if (type === 'hatch') { b.cabin(-L * 0.38, L * 0.2, -L * 0.34, L * 0.02, yb, yt, hw * 0.93, GLASS, WHITE, hw * 0.84); }
-  else { b.cabin(-L * 0.28, L * 0.18, -L * 0.2, L * 0.02, yb, yt, hw * 0.93, GLASS, WHITE, hw * 0.84); }
-  // פנסים קדמיים ואחוריים (ריבועים על הפנים) ופגושים (פנים בלבד)
-  for (const sd of [-1, 1]) {
-    const z0 = sd * (hw - 0.3) - 0.14, z1 = sd * (hw - 0.3) + 0.14;
-    b.quad([L / 2 + 0.01, 0.55, z0], [L / 2 + 0.01, 0.55, z1], [L / 2 + 0.01, 0.72, z1], [L / 2 + 0.01, 0.72, z0], sd > 0 ? LIGHTF : LIGHTF);
-    b.quad([-L / 2 - 0.01, 0.58, z1], [-L / 2 - 0.01, 0.58, z0], [-L / 2 - 0.01, 0.72, z0], [-L / 2 - 0.01, 0.72, z1], LIGHTR);
+  const g = new Geo(2048);
+  carPart(MODEL[type] || 'sedan', 'wheels', (f) => { f(g); });
+  const n = g.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), A = new Float32Array(n);
+  for (let i = 0; i < n; i++) { // קדימה שם = ‎-z; כאן ‎+x
+    P[i * 3] = -g.p[i * 3 + 2]; P[i * 3 + 1] = g.p[i * 3 + 1]; P[i * 3 + 2] = g.p[i * 3];
+    N[i * 3] = -g.n[i * 3 + 2]; N[i * 3 + 1] = g.n[i * 3 + 1]; N[i * 3 + 2] = g.n[i * 3];
+    const k = g.q[i * 4], gl = k === K.CARGLASS ? 4 : 1; A[i] = k === K.CARPAINT ? 1 : 0;
+    for (let j = 0; j < 3; j++) C[i * 3 + j] = g.c[i * 3 + j] * gl;
   }
-  b.quad([L / 2 + 0.012, 0.3, hw - 0.1], [L / 2 + 0.012, 0.3, -hw + 0.1], [L / 2 + 0.012, 0.45, -hw + 0.1], [L / 2 + 0.012, 0.45, hw - 0.1], TYRE);
-  b.quad([-L / 2 - 0.012, 0.3, -hw + 0.1], [-L / 2 - 0.012, 0.3, hw - 0.1], [-L / 2 - 0.012, 0.45, hw - 0.1], [-L / 2 - 0.012, 0.45, -hw + 0.1], TYRE);
-  if (taxi) {
-    // שלט גג "TAXI": תיבה בהירה
-    b.box(-0.2, yt, -0.3, 0.2, yt + 0.2, 0.3, [1, 1, 0.85]);
-  }
-  return b.build();
+  const b = new THREE.BufferGeometry();
+  b.setAttribute('position', new THREE.BufferAttribute(P, 3)); b.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  b.setAttribute('color', new THREE.BufferAttribute(C, 3)); b.setAttribute('aPaint', new THREE.BufferAttribute(A, 1));
+  return b;
 }
 
 /** יוצר את כל הרכבים כרשת אחת ממוזגת (קריאת ציור אחת, צבעים אפויים בקודקודים): cars [{x,z,h,type,color,taxi}] → { group, count, meshes }.
@@ -120,7 +108,8 @@ export function buildCars(cars, groundY) {
       const nx = na[i * 3], nz = na[i * 3 + 2];
       N[(o + i) * 3] = nx * cs + nz * sn; N[(o + i) * 3 + 1] = na[i * 3 + 1]; N[(o + i) * 3 + 2] = -nx * sn + nz * cs;
       // צבע הקודקוד × צבע הרכב (לבן בגוף = צבע הרכב; זכוכית/צמיגים כהים נשארים כהים)
-      Cc[(o + i) * 3] = ca[i * 3] * col.r; Cc[(o + i) * 3 + 1] = ca[i * 3 + 1] * col.g; Cc[(o + i) * 3 + 2] = ca[i * 3 + 2] * col.b;
+      const on = g.attributes.aPaint.array[i];
+      Cc[(o + i) * 3] = ca[i * 3] * (on ? col.r : 1); Cc[(o + i) * 3 + 1] = ca[i * 3 + 1] * (on ? col.g : 1); Cc[(o + i) * 3 + 2] = ca[i * 3 + 2] * (on ? col.b : 1);
     }
     o += n;
   }
