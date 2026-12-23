@@ -222,7 +222,7 @@ function station(K, o, lv) {
 }
 
 export default {
-  id: 'kiosk', W: 7.8, D: 8.0, H: 3.3, runner: 0,
+  id: 'kiosk', W: 7.8, D: 8.0, H: 3.3, runner: 0, chandelier: false,
   floor: ['#cdb48c', 11, 30], wall: '#f6ecd2', ceil: '#f4ecd8', trim: '#26444c', frame: '#1f3f4a',
   views: [{ name: '', x: 0, z: 2.6, yaw: Math.PI, pitch: -0.02 }, { name: 'b', x: 0.4, z: 4.0, yaw: Math.PI * 0.62, pitch: -0.04 }, { name: 'c', x: 0.2, z: 3.6, yaw: Math.PI * 1.4, pitch: -0.04 }],
   build(K, o) {
