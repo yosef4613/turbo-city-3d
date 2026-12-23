@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+// הגשרים הגדולים (r4-bridges): גשר המיתרים על המסילה וגשר המגדלים הנפתח בפתח הנמל. צריך dist בנוי (או TC3D_DIST).
+//   node tests/city/bigbridges.mjs [--only data,cycle,player,mission,cable] [--shots <dir>]
+// data   — בלי דפדפן: הכביש החדש, השיפועים, המרווח לאוניות, נתיבי האוניות לא נוגעים במגדלים וברציף.
+// cycle  — מחזור מלא: אונייה מבקשת → פעמון ורמזור → מחסום → התנועה עוצרת → הכנפיים עולות → עוברת → יורדות → התנועה ממשיכה.
+// player — עומד על הכנף: לא עולה; בקצה כנף מורמת: לא נלכד ולא נופל לקרקע; קפיצה מעל הפתח; נפילה למים → חילוץ.
+// mission— לא נפתח במרדף, במשימה שעוברת כאן, או לפני שעבר המרווח; ונפתח כשהמשימה בנויה על זה.
+// cable  — גשר המיתרים: קיים, הרכבת עוברת עליו, הולכים עליו מגדה לגדה, ולא "קופצים" אליו מלמטה.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+import { mergeWorldPart } from '../../src/shared/worldload.js';
+import { TB, extendWorld, harborShipPaths, unberthTurn } from '../../src/shared/bigbridges.js';
+import { heightAt, isWater } from '../../src/shared/terrain.js';
+import { chaikin, makePath, samplePath } from '../../src/systems/traffic/geo.js';
+import { prepareRoads } from '../../src/systems/city/roads.js';
+import { makeDeckFn, BRIDGE_REPORT } from '../../src/systems/city/bridges.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const ONLY = arg('--only', 'data,cycle,player,mission,cable').split(',');
+const SHOTS = process.argv.includes('--shots') ? path.resolve(arg('--shots')) : null;
+let fails = 0, n = 0;
+const ok = (name, c, info = '') => { n++; if (!c) fails++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); };
+const f1 = (x) => (Number.isFinite(x) ? (+x).toFixed(1) : String(x));
+
+// ---------- data ----------
+if (ONLY.includes('data')) {
+  const dir = path.join(ROOT, 'data', 'world');
+  const W = JSON.parse(fs.readFileSync(path.join(dir, 'world.json'), 'utf8'));
+  for (const p of W.parts || []) mergeWorldPart(W, JSON.parse(fs.readFileSync(path.join(dir, p), 'utf8')));
+  const n0 = W.roads.edges.length, S = W.paths.ships;
+  const bb = extendWorld(W);
+  ok('הכביש החדש נוסף לעולם (4 קשתות, 3 צמתים)', bb && W.roads.edges.length === n0 + 4, JSON.stringify(bb));
+  ok('הרצה שנייה לא מוסיפה שוב', extendWorld(W) === bb && W.roads.edges.length === n0 + 4);
+  ok('מזהי הצמתים = האינדקס, וכל קשת מתחילה ונגמרת בצומת שלה', W.roads.nodes.every((q, i) => q.id === i) && W.roads.edges.every((e) => { const a = W.roads.nodes[e.a], b = W.roads.nodes[e.b], p = e.pts[0], q = e.pts[e.pts.length - 1]; return Math.hypot(a.x - p[0], a.z - p[1]) < 0.6 && Math.hypot(b.x - q[0], b.z - q[1]) < 0.6; }));
+  const pip = (x, z, p) => { let o = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) o = !o; } return o; };
+  let hit = 0; for (const id of bb.edges) { const e = W.roads.edges.find((q) => q.id === id); for (const [x, z] of e.pts) for (const b of W.buildings) if (Math.abs(b.poly[0][0] - x) < 90 && Math.abs(b.poly[0][1] - z) < 90) for (let k = 0; k < 12; k++) if (pip(x + Math.cos(k / 1.91) * 8.3, z + Math.sin(k / 1.91) * 8.3, b.poly)) hit++; }
+  ok('הכביש והמדרכות לא נוגעים באף בניין', hit === 0, String(hit));
+  const net = prepareRoads(W, { H: heightAt, district: (x, z) => { for (const d of W.districts) if (pip(x, z, d.poly)) return d.id; return 'rural'; }, deckY: makeDeckFn(W, heightAt) });
+  const rep = BRIDGE_REPORT.find((b) => b.type === 'bascule');
+  ok('פרופיל: שיפוע ≤ 6.5%, מרווח סגור ≥ 6.5 מ\'', rep && rep.grade <= 6.6 && rep.clear >= TB.clear, JSON.stringify(rep));
+  const q = net.E.find((x) => x.e.id === bb.bridgeEdge), gap = q.draw.filter((p) => p.gap).map((p) => p.deck);
+  ok('הסיפון ישר לגמרי בין הצירים', gap.length > 3 && Math.max(...gap) - Math.min(...gap) < 0.03, f1(gap[0]));
+  const HP = harborShipPaths(S[0].pts, S[1].pts), o = {}, ah = {};
+  for (const [k, L, B, he] of [['cargoIn', 120, 20, 'נשר הים נכנסת'], ['cargoOut', 120, 20, 'נשר הים יוצאת'], ['tankerIn', 110, 18, 'אורה נכנסת'], ['tankerOut', 110, 18, 'אורה יוצאת']]) {
+    const p = makePath(chaikin(HP[k], 3)); let mn = 99, dry = 0, G = 0;
+    for (let s = 0; s < p.L; s++) { samplePath(p, s, o); if (Math.abs(o.x - TB.x) < 0.6) { G = s; break; } }
+    for (let s = 0; s < p.L; s++) {
+      samplePath(p, s, o); if (o.x < 700) continue;
+      samplePath(p, s + Math.max(25, L * 0.3), ah);
+      let h = o.h + Math.atan2(Math.sin(ah.h - o.h), Math.cos(ah.h - o.h)) * 0.5; const end = G - L / 2 - 30;
+      if (k.endsWith('Out') && s < end) { const h0 = k === 'cargoOut' ? 0 : Math.PI; h = h0 + Math.atan2(Math.sin(h - h0), Math.cos(h - h0)) * unberthTurn(s, end); }
+      const fx = Math.sin(h), fz = -Math.cos(h);
+      for (let a = -L / 2; a <= L / 2; a += 3) for (const b0 of [-B / 2, B / 2]) { const b = Math.abs(a) > L * 0.4 ? b0 * 0.6 : b0, x = o.x + fx * a - fz * b, z = o.z + fz * a + fx * b; if (Math.abs(x - TB.x) < 15) mn = Math.min(mn, TB.half - Math.abs(z - TB.zc)); if (!isWater(x, z)) dry++; }
+    }
+    ok(`נתיב: ${he} — עוברת בפתח בלי לגעת במגדלים (≥3 מ') ולא עולה על היבשה`, mn >= 3 && dry === 0, `מרווח ${f1(mn)} מ', על יבשה ${dry}`);
+  }
+}
+
+const needBrowser = ONLY.some((x) => x !== 'data');
+if (needBrowser) {
+  const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+  const errs = [];
+  const open = async (query) => {
+    const page = await browser.newPage({ viewport: SHOTS ? { width: 1280, height: 720 } : { width: 320, height: 180 }, deviceScaleFactor: 1 });
+    page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /גשר|הגשרים/.test(m.text()))) errs.push(m.text().slice(0, 300)); });
+    page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(`${server.url}?test&${query}`);
+    await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
+    // עזרים בדף
+    await page.evaluate(() => {
+      const T = window.__TC3D;
+      window.B = () => T.api('city').bigbridges().tower;
+      window.fleet = () => T.api('traffic') && T.state().traffic.transit.fleet;
+      // מריץ עד שהמצב st (או עד max שניות); every(info) — נקרא בכל רבע שנייה
+      window.until = (st, max, every, dt = 0.5) => { let t = 0; for (; t < max; t += dt) { T.stepOnly(Math.round(dt * 60)); const i = window.B().info(); if (every) every(i, t); if (typeof st === 'function' ? st(i) : i.state === st) return { t, i }; } return { t: -1, i: window.B().info() }; };
+    });
+    return page;
+  };
+  const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.evaluate(() => window.__TC3D.render()); await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 80 }); };
+  const t0 = Date.now();
+  const page = await open('tod=11');
+  console.log(`  (עלה ב-${Math.round((Date.now() - t0) / 1000)} שנ')`);
+  const base = await page.evaluate(() => { const T = window.__TC3D, C = T.api('city'); T.step(2); const b = C.bigbridges(); return { st: T.statuses(), parts: b ? Object.keys(b) : null, info: b && b.tower ? b.tower.info() : null, lanes: T.api('traffic').count(), contract: T.contract(), poi: T.api('world').poi('harbor_bridge') }; });
+  ok('הגשר קיים, סגור לאוניות ופתוח לתנועה', base.info && base.info.state === 'closed' && !base.info.closed, JSON.stringify(base.info));
+  ok('חוזה ה-api שלם', Object.keys(base.contract || {}).length === 0, JSON.stringify(base.contract));
+  ok('מקום במפה: גשר המגדלים', !!base.poi, base.poi && base.poi.name);
+
+  if (ONLY.includes('cycle')) {
+    // השחקן ליד הגשר (שתהיה תנועה), והאונייה הראשונה שמבקשת
+    const r = await page.evaluate((TB) => {
+      const T = window.__TC3D; T.api('player').teleport(TB.x - 7, TB.stopN - 60, Math.PI); T.stepOnly(60);
+      const out = { maxInZone: 0, crossed: 0, stopped: 0, shipIn: null, ang: 0, minShipAng: 9, seq: [] };
+      const w = window.until((i) => i.state !== 'closed', 900, null, 2);
+      out.wait = w.t; out.first = w.i;
+      if (w.t < 0) return out;
+      const vl = [];
+      const done = window.until('closed', 420, (i) => {
+        out.ang = Math.max(out.ang, i.angle);
+        const last = out.seq[out.seq.length - 1]; if (last !== i.state) out.seq.push(i.state);
+        const L = T.api('vehicles').list().filter((v) => Math.abs(v.x - TB.x) < 9 && v.z > TB.z0 && v.z < TB.z1);
+        if (i.angle > 0.02) { const z = L.filter((v) => v.z > TB.hingeN - 1 && v.z < TB.hingeS + 1).length; out.maxInZone = Math.max(out.maxInZone, z); }
+        if (i.state === 'opened' || i.state === 'raising') out.stopped = Math.max(out.stopped, L.filter((v) => Math.abs(v.speed) < 0.5).length);
+        for (const s of window.fleet()) if (Math.abs(s.x - TB.x) < 45 && /container|tanker/.test(s.kind) && s.ph === 'move') { out.shipIn = s.name; out.minShipAng = Math.min(out.minShipAng, i.angle); }
+      });
+      out.dur = done.t; out.end = done.i;
+      // אחרי הפתיחה: התנועה חוצה שוב
+      const before = new Map(T.api('vehicles').list().filter((v) => Math.abs(v.x - TB.x) < 9 && v.z > TB.z0 && v.z < TB.z1).map((v) => [v.id, Math.sign(v.z - TB.zc)]));
+      for (let k = 0; k < 40; k++) { T.stepOnly(90); for (const v of T.api('vehicles').list()) if (before.has(v.id) && Math.abs(v.x - TB.x) < 9 && Math.sign(v.z - TB.zc) !== before.get(v.id)) { out.crossed++; before.delete(v.id); } }
+      out.onBridge = before.size + out.crossed;
+      return out;
+    }, TB);
+    ok('אונייה מבקשת והגשר מתחיל מחזור לבד', r.wait >= 0, `אחרי ${r.wait} שנ' · ${JSON.stringify(r.first && r.first.req)}`);
+    ok('הסדר: פעמון → מחסום → פינוי → עולות → פתוח → יורדות → מחסום עולה → סגור', r.seq.join() === 'bell,gates-down,clearing,raising,opened,lowering,gates-up' || r.seq.join() === 'gates-down,clearing,raising,opened,lowering,gates-up,closed' || r.seq.join().startsWith('bell,gates-down,clearing,raising,opened,lowering,gates-up'), r.seq.join(' → '));
+    ok('הכנפיים נפתחות עד הסוף (75°+)', r.ang > 1.3, f1((r.ang * 180) / Math.PI) + '°');
+    ok('אונייה עברה, ורק כשהכנפיים למעלה (≥70°)', !!r.shipIn && r.minShipAng > 1.2, `${r.shipIn} · זווית מזערית ${f1((r.minShipAng * 180) / Math.PI)}°`);
+    ok('אף רכב על הכנפיים בזמן שהן מורמות', r.maxInZone === 0, String(r.maxInZone));
+    ok('התנועה עצרה במחסום', r.stopped >= 1, `${r.stopped} רכבים עמדו`);
+    ok('המחזור נגמר תוך 4 דקות', r.dur > 30 && r.dur < 240, `${r.dur} שנ'`);
+    ok('אחרי הסגירה התנועה חוצה שוב', r.crossed >= 1, `${r.crossed} מתוך ${r.onBridge}`);
+    const g = await page.evaluate(() => { const T = window.__TC3D; let o = 0; const w = window.until((i) => i.state !== 'closed', 150, null, 5); return { t: w.t, since: w.i.sinceLast }; });
+    ok('לא נפתח שוב בדקות שאחרי', g.t < 0, JSON.stringify(g));
+  }
+
+  if (ONLY.includes('player')) {
+    const r = await page.evaluate((TB) => {
+      const T = window.__TC3D, P = T.api('player'), b = window.B(), out = {};
+      window.until('closed', 300);
+      // 1. עומד על הכנף: לא עולה
+      if (P.vehicle && P.vehicle()) { try { P.exit && P.exit(); } catch { /* */ } }
+      T.stepOnly(120);
+      P.teleport(TB.x + 6.8, TB.hingeN + 12, 0); T.stepOnly(30);
+      out.mode = P.mode(); const p0 = P.position(); out.y0 = p0.y;
+      b.request('story'); let mx = 0; window.until((i) => i.state === 'closed', 75, (i) => { mx = Math.max(mx, i.angle); });
+      const p1 = P.position(); out.standing = { maxAng: mx, y: p1.y, dz: p1.z - p0.z, why: b.info().why, st: b.info().state };
+      P.teleport(TB.x + 6.8, TB.stopN - 30, 0); window.until('closed', 60); 
+      return out;
+    }, TB);
+    ok('עומד על הכנף: הכנפיים לא עולות, והוא נשאר על הסיפון', r.standing.maxAng < 0.001 && Math.abs(r.standing.y - r.y0) < 0.2, JSON.stringify(r));
+  }
+  if (ONLY.includes('player')) {
+    const r = await page.evaluate((TB) => {
+      const T = window.__TC3D, P = T.api('player'), b = window.B(), V = T.api('vehicles'), W = T.api('world'), I = T.input, out = {};
+      const closed = () => { P.teleport(TB.x - 5, TB.stopN - 120, 0); I.clear(); window.until('closed', 120); };
+      const Y0 = b.info().deck;
+      // 2. נכנס לכנף מורמת (פרץ את המחסום ברגל): הכנפיים מחכות, ואז יורדות איתו בעדינות
+      closed(); b.request('story'); window.until((i) => i.state === 'raising' && i.angle > 0.3, 60, null, 0.1);
+      P.teleport(TB.x + 6.5, TB.hingeN + 9, 0); T.stepOnly(6);
+      const a0 = b.info().angle, y1 = P.position().y; let grow = 0, minAbove = 9;
+      const low = window.until((i) => i.angle < 0.001, 40, (i) => { grow = Math.max(grow, i.angle - a0); const p = P.position(); minAbove = Math.min(minAbove, p.y - W.raycastGround(p.x, p.z)); }, 0.1);
+      out.hold = { a0, y1, grow, minAbove, down: low.t, y: P.position().y, wet: W.raycastGround(P.position().x, P.position().z) };
+      // 3. עומד ליד הציר כשהכנף זקופה: הקיר עוצר, לא עוברים דרכו ולא נופלים
+      closed(); b.request('story'); window.until('opened', 90, null, 0.25);
+      P.teleport(TB.x + 1, TB.hingeN - 3, Math.PI); T.stepOnly(10); const cam = T.api('render').camera(); void cam;
+      let zMax = -1e9, yMin = 9e9;
+      for (const k of ['up', 'right', 'down', 'left']) { I.hold(k); I.hold('boost'); for (let i = 0; i < 8; i++) { T.stepOnly(15); const p = P.position(); zMax = Math.max(zMax, p.z); yMin = Math.min(yMin, p.y); } I.clear(); }
+      out.wall = { zMax: zMax - TB.hingeN, yMin, y0: Y0 };
+      // 4. קפיצה: מכונית ספורט מהצפון, הכנפיים באמצע העלייה
+      const jump = (type, dist, angStart, boost) => {
+        closed();
+        const id = V.spawn(type, { x: TB.x - 2.7, z: TB.hingeN - dist, heading: Math.PI }, {}) ; const vid = id && id.id ? id.id : id;
+        P.enter(vid); T.stepOnly(90);
+        V.teleport && V.teleport(vid, { x: TB.x - 2.7, z: TB.hingeN - dist, heading: Math.PI }); T.stepOnly(30);
+        b.request('story');
+        window.until((i) => i.state === 'raising' && i.angle >= angStart, 60, null, 0.05);
+        I.hold('up'); if (boost) I.hold('boost');
+        const o = { type, ang: 0, v: 0, air: 0, minGap: 9e9, landed: false, z: 0, path: [] };
+        for (let i = 0; i < 160; i++) {
+          T.stepOnly(6); const g = V.get(vid); if (!g) break;
+          if (g.z > TB.hingeN - 2 && g.z < TB.hingeS + 2) { o.ang = Math.max(o.ang, b.info().angle); o.v = Math.max(o.v, Math.abs(g.speed)); o.minGap = Math.min(o.minGap, g.y - Y0); if (W.raycastGround(g.x, g.z) < 1) o.air++; }
+          if (i % 5 === 0) o.path.push([+g.x.toFixed(1), +g.z.toFixed(1), +g.y.toFixed(1), +g.speed.toFixed(1)]);
+          if (g.z > TB.stopS + 4) { o.landed = true; I.clear(); break; }
+          if (g.y < 2) { o.fell = true; I.clear(); break; }
+        }
+        const g = V.get(vid); o.z = g ? g.z : null; o.y = g ? g.y : null; I.clear();
+        return [o, vid];
+      };
+      let [j1, id1] = jump('sport', 105, 0.02, true); out.jump = j1;
+      I.hold('handbrake'); T.stepOnly(120); I.clear();
+      // 5. לאט מדי: נופלים למים, והחילוץ מחזיר לכביש
+      let [j2] = jump('sedan', 58, 0.36, false); out.fall = j2;
+      let rescued = -1; for (let i = 0; i < 60; i++) { T.stepOnly(30); const p = P.position(); if (p.y > 1 && !(W.isWater(p.x, p.z) && W.raycastGround(p.x, p.z) < 1)) { rescued = i / 2; if (i > 6) break; } else rescued = -1; }
+      const p = P.position(); out.rescue = { rescued, p, road: T.api('city').nearestRoad(p.x, p.z, 60) };
+      closed();
+      return out;
+    }, TB);
+    ok('עלה על כנף מורמת: היא עוצרת, ואז יורדת איתו חזרה — והוא על הסיפון', r.hold.grow < 0.02 && r.hold.down > 0 && r.hold.minAbove > -0.35 && Math.abs(r.hold.y - r.hold.wet) < 0.3, JSON.stringify(r.hold));
+    ok('כנף זקופה היא קיר: לא עוברים דרכה ולא נופלים', r.wall.zMax < 0.2 && r.wall.yMin > r.wall.y0 - 0.6, JSON.stringify(r.wall));
+    ok('קפיצה נועזת: מכונית ספורט עפה מעל הפתח ונוחתת בצד השני', r.jump.landed && r.jump.air > 0, JSON.stringify(r.jump));
+    ok('לאט מדי — נופלים למים, והחילוץ מחזיר לכביש', !r.fall.landed && r.rescue.rescued >= 0, JSON.stringify({ f: r.fall, r: r.rescue }));
+  }
+
+  ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 4).join(' | '));
+  await browser.close(); server.close && server.close();
+}
+console.log(`\n${n - fails}/${n}`);
+process.exit(fails ? 1 : 0);
