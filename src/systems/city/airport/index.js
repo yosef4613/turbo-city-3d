@@ -83,9 +83,9 @@ export function withAirport(lm, { world, env, ctx }) {
       if (parts.bridges) parts.bridges.step(dt);
     };
     const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
-    lm.frame = function (night, t, cam) {
+    lm.frame = function (night, t, cam, ...rest) {
       const tp = MK ? performance.now() : 0;
-      if (prevFrame) prevFrame.call(lm, night, t, cam);
+      if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
       if (MK) MK.add('city.lm.base', performance.now() - tp);
       const tl = MK ? performance.now() : 0;
       if (landside) landside.frame(night, t, cam);
