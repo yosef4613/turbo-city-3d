@@ -879,6 +879,7 @@ const toDoor = (first) => ({
   },
   tick(M, s, st, E, dt) {
     const S = st.S8; if (!S) return; S.tick(dt);
+    if (st.phase === 'unload' || st.phase === 'place') { const H = homeApi(E); if (H && H.holdDoor) H.holdDoor('קודם פורקים את הרכב'); } // מניחים ליד הדלת — בלי להיכנס בטעות
     if (first && first.tick) first.tick(E, S, dt, M, s, st);
     mate(E, S, st);
     // דיבור בנסיעה: שורות לפי המרחק שנשאר (at: 1 — מתחילים, 0 — הגענו)

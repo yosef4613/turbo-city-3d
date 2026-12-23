@@ -226,6 +226,7 @@ export function createHouse8(env) {
     return true;
   }
   // העלאת רמה בלי תשלום — מתנה של הסיפור (h1–h3, missions/actions/ch8_home.js). רק כלפי מעלה; true אם משהו השתנה
+  let hold = '', holdT = 0; // הסיבה שהדלת סגורה לרגע (משימה שפורקים בה ליד הדלת — שלא ייכנסו בטעות)
   function grant(kind, level) {
     if (kind !== 'int' && kind !== 'ext') return false;
     const to = Math.min(MAX_LEVEL, level | 0);
@@ -409,7 +410,7 @@ export function createHouse8(env) {
     levels: () => ({ ext, int, max: MAX_LEVEL }),
     level: (n) => levelOf(n),
     levelsList: () => LEVELS.map((L) => ({ n: L.n, name: L.name, he: L.he, price: L.price, garage: L.garage, inside: L.inside, insideHe: L.insideHe })),
-    canBuy, buy, grant, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
+    canBuy, buy, grant, holdDoor(why) { hold = why || ''; holdT = 0.5; }, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
     enter, exit, isInside: () => inside,
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (view ? view.debug() : null),
@@ -543,7 +544,8 @@ export function createHouse8(env) {
       const was = prevMode; prevMode = mode;
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       // נכנסים בהליכה דרך הדלת, בלי כפתור (core/walkdoor.js)
-      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.4] /* כשיש מדרגה אחת הקיר עוצר ב-0.58 — סף רחוק יותר לא נחצה לעולם */, out: [0, 1], halfW: 0.9, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
+      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.4] /* כשיש מדרגה אחת הקיר עוצר ב-0.58 — סף רחוק יותר לא נחצה לעולם */, out: [0, 1], halfW: 0.9, side: 'enter', open: () => (hold || (call('police', 'wanted') || 0) > 0 ? hold || 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
+      if (hold && (holdT -= dt) <= 0) hold = ''; // בלי קריאה חוזרת — נפתחת לבד
       wdIn.d.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
       if (inside) return;
       let key = '';
