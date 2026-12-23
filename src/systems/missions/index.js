@@ -10,6 +10,7 @@ import { setTaxiInput } from './jobs/taxi.js';
 import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
+import { loadStages } from './actions/stage.js';
 import { worldInit, worldTick, worldDispose } from './actions/index.js'; // תפאורה קבועה של הפרקים (WORLD)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
@@ -60,6 +61,7 @@ export default function create() {
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
         voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
+      if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
       sys.api = eng.api;

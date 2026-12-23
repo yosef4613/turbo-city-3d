@@ -23,7 +23,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 
 // המקש של "פעולה" (אחרי החלפת המקשים של מכונה 30 — F; היום — E). הטקסט על המסך נגזר ממנו
 export const KEY = () => { const c = (ACTIONS.action && ACTIONS.action[0]) || 'KeyE'; return c.replace(/^Key/, ''); };
-const PICK_R = 2.2, TRUNK_R = 2.8 /* כמו הטווח של interact: מכשול ליד המדרכה עוצר לפעמים ב-2.42 מ' */, PLACE_R = 2.0;
+const PICK_R = 2.2, TRUNK_R = 2.8, PLACE_R = 2.0; // TRUNK_R: יש חניות (הטרמינל) שבהן אי אפשר להתקרב לתא המטען יותר מ-2.42 מ'
 
 // ---------- הדרך אל המקום (install, inspect וכל ערכת הפעולות) ----------
 // רחוק מ-60 מ' — נוסעים: הדרישה היא רכב, והמטרה והסמן על המקום. ברגל — רק כשמגיעים (26 מ', או עצרו / יצאו בטווח 60).
@@ -102,6 +102,17 @@ function trunkPointOf(E, vid) {
   ACCESS.set(vid, { key, p });
   if (ACCESS.size > 24) ACCESS.delete(ACCESS.keys().next().value);
   return p;
+}
+
+// הגענו לרכב: נקודת הגישה; ואם הדרך אליה חסומה (הרכב חנה עם האף לקיר) — אחרי 8 שניות גם כל צד של הרכב שעומדים צמוד אליו
+function atCar(E, st, p, vid, tp, r) {
+  if (tp && D(p, tp) <= r) return true;
+  if (!((st.reachT || 0) > 8)) return false;
+  const V = E.api('vehicles'), v = vid && V.get(vid);
+  if (!v) return false;
+  const sp = (V.spec && V.spec(v.type)) || { len: 4.5, w: 1.8 }, dx = p.x - v.x, dz = p.z - v.z;
+  const al = Math.abs(dx * fwdX(v.heading) + dz * fwdZ(v.heading)) - sp.len / 2, sd = Math.abs(dx * Math.cos(v.heading) + dz * Math.sin(v.heading)) - sp.w / 2;
+  return Math.hypot(Math.max(0, al), Math.max(0, sd)) < 1.1;
 }
 
 // ---------- המצב הפעיל ----------
@@ -191,6 +202,8 @@ function act(M, s, E, action, p) {
   if (HIST.length > 300) HIST.shift();
   E.emit('mission:action', e);
 }
+// פעולה שבמה (stage.js) עשתה בעצמה — נרשמת כמו כל פעולה אמיתית (m23: הרופא מקבל את הצידנית)
+export function logAction(M, s, E, action, kind) { act(M, s, E, action, kind ? { kind } : null); }
 // מצב לבדיקות (missions.realState())
 export function realState(E) {
   const c = CUR;
@@ -424,6 +437,8 @@ export function withRealDeliver(base) {
       if (p.vid && !isBoat(E, p.vid)) c.vid = p.vid;
       const ph = st.phase;
       const list = st.rp.list;
+      // כמה זמן מנסים להגיע לרכב (atCar): רק ברגל, צמוד לרכב, ובהעמסה — עם החפץ ביד
+      { const cv = (ph === 'load' || ph === 'unload') && !p.vid && E.vehicle(st.vid || c.vid); if (!cv) st.reachT = 0; else if (D(p, cv) < 6.2 && (ph === 'unload' || c.hand)) st.reachT = (st.reachT || 0) + dt; }
       if (ph === 'go') {
         const first = list.find((q) => q.state === 'shop');
         if (first) setMark(c, first.group.position.x, first.group.position.z, (first.height || 0.4) + 0.2, false);
@@ -474,6 +489,7 @@ export function withRealDeliver(base) {
         const inCar = list.find((q) => q.state === 'car');
         if (!inCar) {
           if (s.prop.install && !st.installed) { R.go(M, st, E, 'install'); return null; }
+          setMark(c, null); // הכול הונח — החץ לא נשאר תלוי (במה שממשיכה אחרי ה-handler)
           return 'done';
         }
         const tp = trunkPointOf(E, inCar.vid);
@@ -577,7 +593,7 @@ export function withRealDeliver(base) {
         const h = list.find((q) => q.state === 'carry');
         const vid = cargoVid(E, st);
         const tp = vid && trunkPointOf(E, vid);
-        if (!h || !tp || D(p, tp) > TRUNK_R) return false;
+        if (!h || !tp || !atCar(E, st, p, vid, tp, TRUNK_R + 0.4)) return false;
         st.vid = vid;
         R.loadInto(st, E, h, vid);
         act(M, s, E, 'load', h);
@@ -589,7 +605,7 @@ export function withRealDeliver(base) {
       if (st.phase === 'unload') {
         const inCar = list.find((q) => q.state === 'car');
         const tp = inCar && trunkPointOf(E, inCar.vid);
-        if (!inCar || !tp || D(p, tp) > TRUNK_R) return false;
+        if (!inCar || !tp || !atCar(E, st, p, inCar.vid, tp, TRUNK_R + 0.4)) return false;
         inCar.state = 'carry';
         c.cargo = c.cargo.filter((q) => q !== inCar);
         c.hand = inCar;
@@ -635,9 +651,9 @@ export function withRealDeliver(base) {
         const at = n.group.position;
         return D(p, at) <= PICK_R ? null : { x: at.x, z: at.z, radius: 1.2, label: n.label || s.prop.label || '' };
       }
-      if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
+      if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || atCar(E, st, p, vid, tp, TRUNK_R) ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
       if (st.phase === 'drop') return base.target(M, s, st, E);
-      if (st.phase === 'unload') { const q = list.find((x) => x.state === 'car'); const tp = q && trunkPointOf(E, q.vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
+      if (st.phase === 'unload') { const q = list.find((x) => x.state === 'car'); const tp = q && trunkPointOf(E, q.vid); return !tp || atCar(E, st, p, q.vid, tp, TRUNK_R) ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
       if (st.phase === 'place' || st.phase === 'install') { const sp = R.dropSpot(M, s, st, E, st.phase === 'place' ? st.rp.placed : 0); return D(p, sp) <= PLACE_R ? null : { x: sp.x, z: sp.z, radius: 1.4, label: s.prop.dropLabel || '' }; }
       return null;
     },
