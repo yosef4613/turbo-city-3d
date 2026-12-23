@@ -346,6 +346,18 @@
    "curb": false
   },
   {
+   "id": "ready",
+   "type": "drive_to",
+   "hint": "היכנס לרכב, מאחורי המשאית",
+   "at": {
+    "x": 2196,
+    "z": 3258,
+    "label": "מאחורי המשאית"
+   },
+   "radius": 14,
+   "needVehicle": true
+  },
+  {
    "id": "go",
    "type": "follow",
    "hint": "סע אחרי זבולון עד הנמל",
@@ -353,8 +365,8 @@
     "car": "works_truck",
     "route": [
      {
-      "x": 2224,
-      "z": 3230
+      "x": 2196,
+      "z": 3258
      },
      "port_gate"
     ]
@@ -521,7 +533,7 @@
    },
    "steps": [
     "dash",
-    "board"
+    "ready"
    ]
   },
   {
