@@ -341,6 +341,8 @@ export function createFilm(U, hooks = {}) {
     const o = (S.data.intro && S.data.intro.shot) || {};
     return { x: cx, y: R.ground(cx, cz) + (o.height || 2.1), z: cz, lx: tx, ly: R.ground(tx, tz) + 1.1, lz: tz, fov: o.fov || 48, duration: o.dur || 2.6, then: 'back' };
   }
+  // הטנדר נשאר בעולם (המשימה לוקחת אותו), והדמות של הסרט מתחלפת בזאב האמיתי
+  function handOver() { if (S.props.zeev && S.props.zeev.group) S.props.zeev.group.visible = false; S.vid = null; }
   function releaseStage() {
     if (S.props.zeev && S.props.zeev.group) S.props.zeev.group.visible = false;
     if (S.vid) { U.api('vehicles', 'despawn', S.vid); S.vid = null; }
@@ -361,7 +363,7 @@ export function createFilm(U, hooks = {}) {
   }
 
   return {
-    load, preload, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, idle, dispose,
+    load, preload, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, handOver, idle, dispose,
     get gameTod() { return S.data && Number.isFinite(S.data.gameTod) ? S.data.gameTod : null; },
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },

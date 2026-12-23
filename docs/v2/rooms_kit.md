@@ -14,7 +14,7 @@ export default ({ building, poi, H, edgeDoor, world, env }) => {
   };
 };
 ```
-- `kind` של הדלת מבחוץ: `glass` · `bay` (מפרץ רחב) · `plain`. נבנית בתוך הגאומטריה של העיר — אפס קריאות ציור. `draw: false` — בלי ציור (יש כבר דלת בעולם). `pass` — רוחב המעבר (ברירת מחדל: עד 4.4 מ'). `sill` — מרחק קו הסף מהקיר (0.8). `hidden: true` — רק כניסה ישירה ממשימה.
+- `kind` של הדלת מבחוץ: `glass` · `bay` (מפרץ רחב) · `plain`. נבנית בתוך הגאומטריה של העיר — אפס קריאות ציור. `draw: false` — בלי ציור (יש כבר דלת בעולם). `pass` — רוחב המעבר (ברירת מחדל: קצת יותר מחצי `w`; השאר זכוכית קבועה). `face` — מה רואים מבעד לזכוכית: lobby (ברירת מחדל) office bank cafe restaurant pharmacy books grocery tools post phones. `sill` — מרחק קו הסף מהקיר (0.8). `hidden: true` — רק כניסה ישירה ממשימה.
 - `to: {room, at}` — ליד איזו דלת בפנים נכנסים. **חובה שתהיה בתוכנית דלת על קיר חיצוני** (כמו `{at: [0, 0], w: 2.6, kind: 'slide'}`): הערכה מתאימה כל דלת בעולם לדלת החיצונית הקרובה ל-`to.at`, שם עומדים אחרי הכניסה, ודרכה יוצאים בהליכה. קומה אחרת: `inside: {storey: 1, x, z}`. כמה דלתות שרוצים.
 - `open: (ctx) => true | 'הסיבה שסגור'` על המקום — שעות פתיחה / נעול בסיפור.
 - קובץ הפנים נקרא כמו `id`; אחרת `file: 'שם'`. מבנה שמחזיק כמה מקומות (תחנות דלק) — מחזירים מערך, כולם עם אותו `file`.
@@ -45,7 +45,7 @@ export default {                       // או (place) => ({...})
 ### חדר
 `style` (ואפשר לדרוס: `floor`, `wall`, `dado`+`dadoH`, `rail`, `base`, `ceil` — חומרים מ-`m()`; `walls: {n: m(..)}` לקיר אחד) · `h` · `light` (1 רגיל, 0.7 אפלולי) · `lamps`: ‏`'grid'` / `'strip'` / `'spot'` / `'none'` / רשימה `[{x, z, w, d, y?, power, range, round, color}]` (y נמוך מהתקרה — מנורה תלויה) · `lampStep` · `windows: [{side, n}]` או `{side, a, b, y0, y1}` (מטרים מהפינה השמאלית במבט מבפנים; רואים את העיר לפי השעה) · `glass` — מחיצה שרואים דרכה · `rugAt` · `noWall: ['n']`.
 **דלת** `{at: [x, z], w, h, kind, sign, color, flip}`: ‏`swing` (רגילה) · `double` · `slide` (זכוכית, לבד) · `open` (פתח; ברוחב כל הקיר — חלל אחד). הנקודה חייבת להיות על קו הקיר.
-**קומות**: `y` לכל קומה. מעלית — פעולה: `run: (R) => R.lift([{storey: 0, label: 'קומת כניסה', at: {x, z, yaw}}, …])`. מדרגות: `stairs: [{r: [x0,z0,x1,z1], dir: 'n', rise: 3.6, room: 'hall'}]` בקומה התחתונה, `ceilHole` לחדר למטה ו-`floorHole` לחדר למעלה (אותו מלבן), ו-`link: 'id של החדר השני'` בשניהם כדי לראות את שתי הקומות.
+**קומות**: `y` לכל קומה. `horizon: 10` על קומה — החלונות פונים לים במקום לעיר. מעלית — פעולה: `run: (R) => R.lift([{storey: 0, label: 'קומת כניסה', at: {x, z, yaw}}, …])`. מדרגות: `stairs: [{r: [x0,z0,x1,z1], dir: 'n', rise: 3.6, room: 'hall'}]` בקומה התחתונה, `ceilHole` לחדר למטה ו-`floorHole` לחדר למעלה (אותו מלבן), ו-`link: 'id של החדר השני'` בשניהם כדי לראות את שתי הקומות.
 
 ### חומרים — `m(דוגמה, צבע, {gloss, glow, scale})`
 flat plaster terrazzo tile wood veneer concrete carpet panel metal fabric vinyl epoxy stone marble leaf books roller drawers paper rug perf checker herring brick slats leather acoustic hazard grass rack bottles screen keys.

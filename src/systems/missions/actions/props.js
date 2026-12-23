@@ -9,7 +9,7 @@ import { KIT_PROPS } from './kit_props.js'; // חפצי ערכת הפעולות 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
 
-function canvasTex(w, h, draw) {
+export function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -18,11 +18,11 @@ function canvasTex(w, h, draw) {
   t.anisotropy = 4;
   return t;
 }
-function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
+export function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
   g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y); g.restore();
 }
 // לוח עם טקסטורה (שני צדדים או אחד)
-function plane(w, h, tex, o = {}) {
+export function plane(w, h, tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ map: tex, roughness: o.r ?? 0.75, metalness: o.m ?? 0, transparent: !!o.transparent, side: o.ds ? THREE.DoubleSide : THREE.FrontSide, emissive: o.e ? 0xffffff : 0x000000, emissiveMap: o.e ? tex : null, emissiveIntensity: o.e || 0 });
   const geo = new THREE.PlaneGeometry(w, h);
   const mesh = new THREE.Mesh(geo, m);
@@ -295,7 +295,7 @@ B.stone_rose = () => {
   const tex = canvasTex(256, 256, (q, W, H) => { q.clearRect(0, 0, W, H); drawRose(q, W / 2, H / 2 + 8, W * 0.32, '#4a3e2c', 6); });
   const face = plane(0.7, 0.7, tex, { transparent: true, r: 0.95 }); face.position.set(0, 0.45, 0.152); g.add(face);
   const fm = face.material; fm.emissive = new THREE.Color('#ffcf6a'); fm.emissiveMap = tex; fm.emissiveIntensity = 0; fm.opacity = 0.55;
-  return { group: g, size: [0.9, 0.9, 0.3], height: 0.9, focus: { y: 0.45, z: 0.15 }, reveal(k) { fm.emissiveIntensity = 1.4 * k; fm.opacity = 0.55 + 0.45 * k; }, dispose: () => { for (const x of face.userData.own) x.dispose(); } };
+  return { group: g, size: [0.9, 0.9, 0.3], height: 0.9, focus: { y: 0.45, z: 0.15 }, lit: [fm], reveal(k) { fm.emissiveIntensity = 1.4 * k; fm.opacity = 0.55 + 0.45 * k; }, dispose: () => { for (const x of face.userData.own) x.dispose(); } };
 };
 
 // עמוד ברזל במזח עם לוחית מספרים (m12)
@@ -311,7 +311,7 @@ B.iron_plate = () => {
   });
   const plate = plane(0.24, 0.12, tex, { m: 0.4, r: 0.7 }); plate.position.set(0, 0.8, 0.142); g.add(plate);
   const pm = plate.material; pm.emissive = new THREE.Color('#ffe2a0'); pm.emissiveMap = tex; pm.emissiveIntensity = 0;
-  return { group: g, size: [0.34, 1.16, 0.34], height: 1.16, focus: { y: 0.8, z: 0.14 }, reveal(k) { pm.emissiveIntensity = 0.9 * k; }, dispose: () => { for (const x of plate.userData.own) x.dispose(); } };
+  return { group: g, size: [0.34, 1.16, 0.34], height: 1.16, focus: { y: 0.8, z: 0.14 }, lit: [pm], reveal(k) { pm.emissiveIntensity = 0.9 * k; }, dispose: () => { for (const x of plate.userData.own) x.dispose(); } };
 };
 
 function drawSketch(q, W, H) {
@@ -342,7 +342,7 @@ B.clues = () => {
   lay(nums, 0.2, 0.13, 0.36, -0.04, -0.15);
   const plate = lay(sk, 0.32, 0.24, 0, 0.06, 0.03);
   const pm = plate.material; pm.emissive = new THREE.Color('#e8f0ff'); pm.emissiveMap = plate.material.map; pm.emissiveIntensity = 0;
-  return { group: g, size: [1.0, 0.01, 0.4], height: 0.01, flat: true, reveal(k) { pm.emissiveIntensity = 0.9 * k; }, dispose: () => { for (const x of own) x.dispose(); } };
+  return { group: g, size: [1.0, 0.01, 0.4], height: 0.01, flat: true, lit: [pm], reveal(k) { pm.emissiveIntensity = 0.9 * k; }, dispose: () => { for (const x of own) x.dispose(); } };
 };
 
 // עמוד מדידה ישן עם לוח מתכת חרוט (m14) — הלוח אפשר להרים (part)
@@ -355,7 +355,7 @@ B.survey_post = () => {
   const part = new THREE.Group(); part.add(plate);
   plate.position.y = 0.11; part.position.set(0, 0.72, 0.14); part.rotation.x = -0.5; g.add(part);
   const pm = plate.material; pm.emissive = new THREE.Color('#e8f0ff'); pm.emissiveMap = tex; pm.emissiveIntensity = 0;
-  return { group: g, size: [0.3, 0.9, 0.3], height: 0.9, focus: { y: 0.78, z: 0.16 }, part, reveal(k) { pm.emissiveIntensity = 0.8 * k; }, dispose: () => { for (const x of plate.userData.own) x.dispose(); } };
+  return { group: g, size: [0.3, 0.9, 0.3], height: 0.9, focus: { y: 0.78, z: 0.16 }, part, lit: [pm], reveal(k) { pm.emissiveIntensity = 0.8 * k; }, dispose: () => { for (const x of plate.userData.own) x.dispose(); } };
 };
 
 // מכולה (m16): אדומה, "מזח 7 · שורה 3 · 11", חותמת ישנה מתחת לצבע (reveal), חריץ ובו ציוד צלילה (open)
@@ -378,7 +378,7 @@ B.container = () => {
   const crane = box(0.08, 1.2, 0.08, mat('#f2b705', { m: 0.4, r: 0.4 })); crane.position.set(L / 2 - 1.2, 0.6, 0); gear.add(crane);
   return {
     group: g, size: [L, H, W], height: H, focus: { x: 1.4, y: 1.2, z: W / 2 }, focus2: { x: L / 2, y: 1.5, z: 0, side: true },
-    reveal(k) { sm.opacity = 0.06 + 0.9 * k; sm.emissiveIntensity = 0.6 * k; },
+    lit: [sm], reveal(k) { sm.opacity = 0.06 + 0.9 * k; sm.emissiveIntensity = 0.6 * k; },
     open(k) { gear.visible = k > 0.2; },
     dispose: () => { for (const x of [...lp.userData.own, ...sp.userData.own]) x.dispose(); rope.geometry.dispose(); },
   };
@@ -393,7 +393,7 @@ B.card_note = () => {
   const n = plane(0.1, 0.1, note, { e: 0 }); n.rotation.x = -Math.PI / 2; n.rotation.z = -0.2; n.position.set(0.06, 0.003, 0.02); g.add(n);
   const mats = [c.material, n.material];
   for (const m of mats) { m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0; }
-  return { group: g, size: [0.2, 0.01, 0.12], height: 0.01, flat: true, reveal(k) { for (const m of mats) m.emissiveIntensity = 0.5 * k; }, dispose: () => { for (const x of [...c.userData.own, ...n.userData.own]) x.dispose(); } };
+  return { group: g, size: [0.2, 0.01, 0.12], height: 0.01, flat: true, lit: mats, reveal(k) { for (const m of mats) m.emissiveIntensity = 0.5 * k; }, dispose: () => { for (const x of [...c.userData.own, ...n.userData.own]) x.dispose(); } };
 };
 
 // שולחן עבודה (המוסך / הארכיון) — מתחתיו מניחים את הרמזים, החצאים או השטר
@@ -492,16 +492,20 @@ B.ribbon = () => {
 // ---------- הכניסה ----------
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
 Object.assign(B, KIT_PROPS);
+// חפצים של פרק (actions/ch<N>*.js): registerProps({ wrench: (o) => ({group, size, height, dispose}) })
+export function registerProps(o) { Object.assign(B, o); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
   p.kind = kind;
   p.group.name = 'real-prop-' + kind;
   p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו
+  if (p.lit) for (const m of p.lit) m.userData.reveal = true;
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו
   const glowMats = [];
   p.glow = (k) => {
-    if (!glowMats.length) p.group.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.emissive && !o.material.userData.realGlow) { const m = o.material.clone(); m.userData.realGlow = true; m.userData.baseE = m.emissive.clone(); m.userData.baseI = m.emissiveIntensity; o.material = m; glowMats.push(m); } });
+    if (!glowMats.length) p.group.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.emissive && !o.material.userData.realGlow && !o.material.userData.reveal) { const m = o.material.clone(); m.userData.realGlow = true; m.userData.baseE = m.emissive.clone(); m.userData.baseI = m.emissiveIntensity; o.material = m; glowMats.push(m); } });
     for (const m of glowMats) { m.emissive.copy(m.userData.baseE).lerp(new THREE.Color('#ffcf4a'), Math.min(1, k)); m.emissiveIntensity = Math.max(m.userData.baseI, 0.35 * k); }
   };
   const d0 = p.dispose;

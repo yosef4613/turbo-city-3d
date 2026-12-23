@@ -324,7 +324,7 @@ if (fKind == 14.0) {
     base = mix(base, vec3(0.012), gS);
   }
   // בלילה: אור החנות נשפך על המסגרת ופס השלט
-  sEmis += (1.0 - gS) * base * uNight * (1.0 - shut) * vec3(1.0, 0.82, 0.58) * 0.20;
+  sEmis += (1.0 - gS) * base * uNight * (1.0 - shut) * vec3(1.0, 0.82, 0.58) * 0.07;
   if (f.y < 0.0) { gS = 0.0; sEmis = vec3(0.0); base = brand * 0.6; }
   rough = 0.72; lit = 0.0; glass = 0.0;
 }
@@ -339,6 +339,8 @@ if (fKind == 15.0) {
 }
 `;
 export const STORE_END = /* glsl */`
+if (fKind == 33.0) { glass = 0.24; rough = 0.34; }          // צבע רכב: ברק השמיים מעל הצבע
+if (fKind == 34.0) { glass = 0.42; rough = 0.10; }          // שמשה של רכב חונה
 if (fKind == 14.0) { glass = gS; rough = mix(rough, 0.08, gS); }
 emis += sEmis;
 `;
