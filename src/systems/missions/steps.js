@@ -193,12 +193,13 @@ const deliver = {
     }
     if (!st.mid && st.drop && D(p, st.drop) < st.d0 / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     const maxD = s.maxDamage ?? (s.fragile ? 75 : null);
-    if (maxD != null && st.dmg > maxD) return { fail: 'damage' };
+    if (maxD != null && st.dmg > maxD) { CARGO_LOST.set(s.id, (CARGO_LOST.get(s.id) || 0) + 1); return { fail: 'damage' }; }
     if (st.alighting || !st.drop || (D(p, st.drop) <= r && (!(st.person || st.tow) || p.kmh < 16))) {
       // הנוסעים יוצאים מהרכב לפני שהצעד נגמר
       if (st.rd && !storyRiders.dropoff(M, s, st, E, dt)) { st.alighting = true; return null; }
       if (st.tow && st.towVid) E.api('vehicles').detachTow(p.vid);
       st.timeLeft = s.time ? s.time - (M.t - st.t0) : null;
+      CARGO_LOST.delete(s.id);
       return 'done';
     }
     return null;
@@ -219,7 +220,8 @@ const deliver = {
     const mine = e.vid === E.pos().vid || (st.tow && st.towVid && e.vid === st.towVid);
     if (type === 'vehicle:collision' && st.phase === 'drop' && mine && !(st.towVid && (e.otherVid === st.towVid || e.otherVid === E.pos().vid)) && (e.impulse || 4) > (s.fragile ? 3 : 4) && !(e.other === 'terrain' && (e.impulse || 0) < 6)) {
       // מטען עדין / נוסע: מכה של ממש נספרת, רעד של הכביש (terrain) — לא (R5-21: 17 שנ' בכביש ישר הספיקו לכישלון)
-      const k = s.fragile ? 1.8 : 1.3;
+      // מי שכבר שבר את המטען: כל מכה נספרת פחות (65%, ואז 45%, ואז 30%) — לא נתקעים בסיפור בגלל פקק
+      const k = (s.fragile ? 1.8 : 1.3) * [1, 0.65, 0.45, 0.3][Math.min(3, CARGO_LOST.get(s.id) || 0)];
       st.dmg += ((e.impulse || 4) - (s.fragile ? 2 : 3)) * k;
       if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
     }
@@ -249,6 +251,7 @@ const deliver = {
 
 // ---------- מירוץ (גם דריפט) ----------
 const FAR_START = 1200; // קו זינוק רחוק מזה — G מקפיץ אליו (בלי נסיעה ארוכה ומשעממת)
+const CARGO_LOST = new Map(); // שלב → כמה פעמים המטען נשבר בו ברצף
 const RACE_LOST = new Map(); // שלב → כמה פעמים הפסידו בו ברצף (רק מירוצי חובה)
 const race = {
   travel(M, s, st, E) {
