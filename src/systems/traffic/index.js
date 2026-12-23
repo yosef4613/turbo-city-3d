@@ -1102,6 +1102,7 @@ export default function create() {
       V().setControls(vid, { brake: 1 });
       dropAgent(a, false);
     },
+    fleet: () => (transit && transit.fleet ? transit.fleet() : []), // האוניות והמעבורת עצמן ({kind, x, z, L}; לקריאה בלבד) — הסקיפר נותן להן זכות קדימה
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },

@@ -575,6 +575,9 @@ export default function createPlayer() {
       pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
       pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.noShade = !!p.noShade; if (pup.noShade) contact.k = 0; // למקום יש כתם צל משלו
       pup.visible = p.visible !== false;
+      // על סיפון של סירה (systems/fishing/sea): vid + נקודה מקומית (lx ימינה, ly למעלה, lz אחורה, lh כיוון ביחס לסירה) — המקום נקבע
+      // בזמן הציור לפי הסירה המצוירת, ויוסף נוטה איתה (x, y, z — הערכה, למי ששואל איפה הוא)
+      pup.vid = p.vid || null; pup.lx = p.lx || 0; pup.ly = p.ly || 0; pup.lz = p.lz || 0; pup.lh = p.lh || 0;
       return true;
     },
     puppetOn: () => !!pup,
@@ -843,6 +846,12 @@ export default function createPlayer() {
     fillLook(S, q.x, q.y, q.z, q.heading);
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(q.pitch || 0, -q.heading, 0, 'YXZ'); // r4-ch34: pitch — הטיית הגוף (שחייה למעלה/למטה)
+    const deck = q.vid ? V().object3d(q.vid) : null;
+    if (deck) {
+      deck.updateMatrixWorld(); deck.getWorldQuaternion(_q);
+      charGroup.position.copy(_wp.set(q.lx, q.ly + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.lz).applyMatrix4(deck.matrixWorld));
+      charGroup.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -q.lh));
+    }
     body.run(dt);
     if (phone) phone.visible = false;
     return true;

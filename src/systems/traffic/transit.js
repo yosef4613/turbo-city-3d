@@ -1069,5 +1069,6 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     lines, vbus,
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
+    fleet: () => ships,
   };
 }
