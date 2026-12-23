@@ -18,7 +18,7 @@ await p.evaluate(async () => {
   await T.save('br'); await T.load('br'); T.stepOnly(5); // מרוקן את תור הדיבור: שורות של משימות שדילגנו עליהן בשנייה
 });
 // משימות ביניים ברצף (הבית, המוסך) — לא שלנו
-const EXPECT = { m21: ['garage_turbo', 13, 18, 'car'], m22: [null, 19, 24], m23: [null, 19, 24], m24: [null, 19, 24], m25: [null, 19, 24], m26: ['archive', 11, 14, 'car'], m27: [{ x: 2979, z: 2105 }, 7, 11, 'car'], m28: ['airport_terminal', 20, 24, 'car'], m29: ['radio_station', 17, 20, 'car'], m30: ['city_square', 20, 24, 'car'] };
+const EXPECT = { m21: ['city_hall', 13, 18, 'car'], m22: [null, 19, 24], m23: [null, 19, 24], m24: [null, 19, 24], m25: ['old_town_market', 19, 24, 'car'], m26: ['archive', 11, 14, 'car'], m27: [{ x: 2979, z: 2105 }, 7, 11, 'car'], m28: ['airport_terminal', 20, 24, 'car'], m29: ['radio_station', 17, 20, 'car'], m30: ['city_square', 20, 24, 'car'] };
 let bad = 0;
 for (let i = 21; i <= 30; i++) {
   const id = 'm' + i, [at, h0, h1, car] = EXPECT[id];

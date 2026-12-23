@@ -4,10 +4,10 @@
 //   m24.chase  — המרדף: ענפים ושלוליות, הניידות פותחות נתיב בגשר, ובסוף המחסום של אלון — גדעון מחליק ונעצר לרוחב
 //   m24.block  — אלון, גדעון ויוסף בתמונה אחת. החצי: גדעון → אלון → יוסף, שתי מסירות
 //   m25.home / m25.join / m25.drive — השולחן המואר בפתח המוסך: שבתאי, יוני ושוקי, ריבי ברמקול; מחברים את החצאים והכתב מתגלה
-//   m25.archive — חדר העיון בארכיון: הספר, הזכוכית המגדלת, הסדק בכנף, והשחר בחלון
+//   m25.archive — אולם העיון בארכיון (החדר האמיתי): הספר, הזכוכית המגדלת, הסדק בכנף, והשחר בחלון
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, ready, built, doorSet } from './ch56_lighthouse.js';
+import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, ready, built } from './ch56_lighthouse.js';
 import { rel, dist, wrap, ease, clamp, groundY, headingOf, LOOKS, rand } from './ch56_kit.js';
 import { sceneGroup } from '../jobs/fx.js';
 import { createDriver } from '../driver.js';
@@ -270,7 +270,7 @@ const road = (k) => {
       const jeep = k.M.vehicles.island_jeep, v = jeep && k.vehicle(jeep), p = k.pos();
       if (v && !stood && dist(p, v) < 80) fisherman(v);
       if (stood && !waved && p.vid === jeep) { waved = true; if (k.N) { k.N.wave('client', true); k.after(3, () => k.N.wave('client', false)); } }
-      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(true); room.lamp(true); room.prints(true); room.cell(0); }
+      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(!room.real); room.lamp(true); room.prints(true); room.cell(0); }
       return undefined;
     },
     objective: (base) => (k.pos().vid ? base + ' · לך לפי האור' : undefined),
@@ -285,7 +285,7 @@ const tower = (k) => {
   const near = () => dist(k.pos(), L.A.standYosef) <= 1.7;
   function look() {
     phase(k, 'look'); act(k, 'inspect', 'lighthouse_mech');
-    k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standYosef, -1.25); k.pose('work');
+    k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standCell); k.pose('work');
     k.cam({ ...L.shot('cell'), ...HOLD });
     L.spin(0.7);
     k.after(0.9, () => { open = true; });
@@ -315,7 +315,7 @@ const tower = (k) => {
   }
   return {
     enter() {
-      night(k); L = lighthouseRoom(k); L.gear(true); L.lamp(true); L.prints(true); L.cell(0);
+      night(k); L = lighthouseRoom(k); L.gear(!L.real); L.lamp(true); L.prints(true); L.cell(0); // בחדר האמיתי הגלגל הראשי חסר עד m28
       phase(k, 'walk', footNear(k, L.A.outside));
       const r = k.E.routePath([GCAR, 'island_bridge']), h = r && r.length > 1 ? headingOf(r[1][0] - r[0][0], r[1][1] - r[0][1]) : 2.5;
       gid = k.car('gideon_gt', { x: r ? r[0][0] : GCAR.x, z: r ? r[0][1] : GCAR.z, h });
@@ -406,7 +406,7 @@ const S_BRIDGE = 480, S_CITY = 880; // מטרים על המסלול: תחילת 
 const GUIDES = [{ x: 262, z: 2049, to: { x: 263, z: 2085 } }, { x: 540, z: 2037, to: { x: 594, z: 2040 } }]; // בצומת: מישהו עם פנס מראה לאן פנה
 const chaseStage = (k) => {
   const todo = []; // בנייה בפריסה: דבר אחד בכל צעד
-  let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [], stall = null, far = 0, lamp = null, brake = 0, ckT = 0, trail = null, best = 0, idle = 0, lostT = 0, last = null;
+  let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [], stall = null, far = 0, lamp = null, brake = 0, ckT = 0, trail = null, best = 0, idle = 0, lostT = 0, last = null, offT = 0;
   const st = k.st;
   const prog = () => st.drv.progress() / Math.max(1, st.drv.total);
   function setup() {
@@ -425,8 +425,25 @@ const chaseStage = (k) => {
     if (k.N && k.N.point) k.N.point(id, true);
     lantern(k, at);
   }
+  // גדעון נדחף מהכביש (יותר מ-8 מ') ונתקע 3 שנ' — חוזר למסלול כשלא מסתכלים עליו, ואחרי 6 שנ' בכל מקרה
+  function offRoad(v, p, dt) {
+    const L = st.drv.lens, q = progressOn(st.path, L, v.x, v.z, 1, st.path.length), at = pointAlong(st.path, q.s);
+    offT = dist(v, at) > 8 && Math.abs(v.speed) < 3 ? offT + dt : Math.max(0, offT - dt);
+    if (offT < 3 || (offT < 6 && dist(p, v) < 220 && seen(v))) return false;
+    offT = 0; stall = null;
+    const s1 = Math.min(L[L.length - 1] - 60, Math.max(q.s, st.drv.progress())), b = pointAlong(st.path, s1);
+    st.drv = createDriver(st.path, { speed: 19, startS: s1 });
+    k.V.teleport(st.vid, { x: b.x, z: b.z, heading: b.heading }); k.dirty();
+    return true;
+  }
+  function seen(o) {
+    const R = k.E.api('render'), c = R && R.camera && R.camera(); if (!c) return false;
+    const e = c.matrixWorld.elements, dx = o.x - e[12], dz = o.z - e[14], l = Math.hypot(dx, dz) || 1, fl = Math.hypot(e[8], e[10]) || 1;
+    return (-e[8] * dx - e[10] * dz) / (l * fl) > 0.6;
+  }
   // ---- גדעון נוהג: מתאים את עצמו לשחקן. קרוב — מאיץ, רחוק — מאט, רחוק מאוד — מחליק בסיבוב ומסתבך עד שמתקרבים ("בפניות הוא נוהג כמו מקרר")
   function flee(v, p, dt) {
+    if (offRoad(v, p, dt)) return null;
     const d = dist(p, v), s = st.drv.progress(), isle = s < S_CITY, V = k.V;
     if (!stall && d > (isle ? 180 : 260)) stall = { t: 0, n: 0, side: Math.floor(s) % 2 ? 1 : -1, moving: Math.abs(v.speed) > 4 };
     if (stall && d < (isle ? 115 : 170)) { stall = null; k.dirty(); }
@@ -458,11 +475,11 @@ const chaseStage = (k) => {
     if (!p.vid) { idle = lostT = 0; last = null; return; }
     const q = progressOn(trail.pts, trail.L, p.x, p.z, 1, trail.pts.length), at = pointAlong(trail.pts, q.s), off = dist(p, at);
     if (off < 9) best = Math.max(best, q.s);
-    const jump = last && dist(p, last) > 12; // הוחזר לכביש (R או לבד) — אולי לסמטה הלא נכונה
+    const g = k.vehicle(st.vid), jump = last && dist(p, last) > 12 && !(g && dist(p, g) < 60); // הוחזר לכביש (R או לבד) — אולי לסמטה הלא נכונה
     last = { x: p.x, z: p.z };
     const wrong = Math.cos(at.heading - p.heading) < 0.3;
     idle = Math.abs(p.kmh) < 7 ? idle + dt : Math.max(0, idle - dt * 2);
-    lostT = off > 30 ? lostT + dt : 0;
+    lostT = off > 30 && !(g && dist(p, g) < 60) ? lostT + dt : 0;
     if (!(jump && (off > 8 || wrong)) && idle < (off > 6 || wrong ? 4 : 9) && lostT < 10) return;
     idle = lostT = 0;
     const b = pointAlong(trail.pts, best + 6), pose = { x: b.x + Math.cos(b.heading) * 2.4, z: b.z + Math.sin(b.heading) * 2.4, heading: b.heading };
@@ -497,16 +514,16 @@ const chaseStage = (k) => {
   function puff(x, z) {
     if (!smoke) {
       const m = new THREE.Matrix4();
-      smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc3cad2, transparent: true, opacity: 0.3, depthWrite: false }), 30);
+      smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc3cad2, transparent: true, opacity: 0.36, depthWrite: false }), 30);
       smoke.userData.free = true; smoke.frustumCulled = false; smoke.count = 0; k.add(smoke);
-      k.onFrame((dt) => {
+      k.onFrame(() => {
         if (!puffs.length && !smoke.count) return;
-        let n = 0; puffs = puffs.filter((q) => (q.t += dt) < 1.6);
+        let n = 0; puffs = puffs.filter((q) => (q.t = k.t - q.t0) < 1.6); // לפי זמן המשחק, לא לפי קצב התמונות
         for (const q of puffs) { const s = (0.7 + q.t * 1.9) * (1 - Math.max(0, q.t - 1.1) * 1.6); m.makeScale(s, s * 0.7, s); m.setPosition(q.x, q.y + 0.28 + q.t * 0.7, q.z); smoke.setMatrixAt(n++, m); }
         smoke.count = n; smoke.instanceMatrix.needsUpdate = true;
       });
     }
-    puffs.push({ x, z, y: k.ground(x, z), t: 0 }); if (puffs.length > 30) puffs.shift();
+    puffs.push({ x, z, y: k.ground(x, z), t: 0, t0: k.t }); if (puffs.length > 30) puffs.shift();
   }
   // ההחלקה: בלימה, הזנב בורח, ונעצר לרוחב
   function skidTick(dt) {
@@ -790,7 +807,7 @@ const joinStage = (k) => {
       const P = S.P;
       C = {
         sheet: camAt(P(0, 0.2, S.top + 0.86), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
-        wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
+        wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.6), 52),
       };
       ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });
       phase(k, 'walk', footNear(k, S.yosefAt));
@@ -818,7 +835,6 @@ const joinStage = (k) => {
 };
 // הנסיעה לארכיון: הצוות נשאר ליד השולחן ומנופף, והעננים נפתחים
 const drive = (k) => {
-  let room = null;
   return {
     enter() {
       night(k); setWeather(k, 'clear', 30);
@@ -829,160 +845,121 @@ const drive = (k) => {
         if (k.N) { k.N.wave('yoni', true); k.after(6, () => k.N.wave('yoni', false)); }
       });
     },
-    tick() { if (!room && dist(k.pos(), k.poi('archive')) < 200) room = archiveRoom(k); return undefined; },
     objective: (base) => (k.pos().vid ? base + ' · ריבי על הקו' : undefined),
   };
 };
 
-// ---------- m25.s4: חדר העיון בארכיון ----------
-// חדר 9×6.6 מאחורי החזית האמיתית של הארכיון, בקומת הרחוב. זמני — עד שהפנים של מכונה 63 מוכן. נכנסים בהליכה דרך הדלת
-function archiveRoom(k) {
-  return persist('m25-archive', k, (kk) => {
-    const E = kk.E, W = E.api('world'), poi = W.poi('archive'), bd = W.data().buildings.find((b) => b.poi === 'archive');
-    // נקודת הדלת: הקרובה ביותר בחזית אל נקודת הארכיון; h — החוצה
-    const best = nearestOnPoly(bd.poly, poi);
-    const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.02;
-    const root = sceneGroup(E, 'm25-archive'); root.position.set(D.x, F, D.z); root.rotation.y = -D.h; // מקומי: ‎-Z החוצה, ‎+Z פנימה
-    const X = 4.5, Z0 = 0.25, Z1 = 6.8, H = 3.3, own = [], later = [() => { paperBase(); }], TZ = 3.6, top = 0.84, WX = -2.55, WW = 1.7, W0 = 1.0, W1 = 2.55;
-    const b = baker([{ x: 0.1, y: 1.75, z: 3.6, k: 1.35 }, { x: -3.2, y: 2.2, z: 5.6, k: 0.6 }, { x: 3.3, y: 2.3, z: 5.4, k: 0.5 }], 0.12), box = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 14), ball = new THREE.SphereGeometry(1, 10, 8), rn = rand(63);
-    const B = (c, x, y, z, sx, sy, sz, ry = 0, o) => b.add(box, c, M4(x, y, z, 0, ry, 0, sx, sy, sz), o), C = (c, x, y, z, r, h, o) => b.add(cy, c, M4(x, y, z, 0, 0, 0, r, h, r), o);
-    const wall = '#cbbd9d', pan = '#5b3c25';
-    // רצפת פרקט, תקרה, וקירות מחולקים לפאות (האור אפוי לקודקודים) עם חיפוי עץ
-    for (let i = 0; i < 15; i++) for (let j = 0; j < 6; j++) { const x0 = -X + i * 0.6, z0 = Z0 + j * 1.092, v = 0.85 + rn() * 0.3; b.add(quad([x0 + 0.005, 0.004, z0 + 0.005], [x0 + 0.005, 0.004, z0 + 1.087], [x0 + 0.595, 0.004, z0 + 1.087], [x0 + 0.595, 0.004, z0 + 0.005]), new THREE.Color(0.3 * v, 0.17 * v, 0.085 * v)); }
-    b.add(quad([-X, 0, -0.1], [-X, 0, Z1], [X, 0, Z1], [X, 0, -0.1]), '#20140c'); b.add(quad([-X, H, Z0], [X, H, Z0], [X, H, Z1], [-X, H, Z1]), '#8d8069');
-    const seg = (ax, az, bx, bz, skip) => {
-      const n = Math.round(Math.hypot(bx - ax, bz - az) / 0.45), at = (u, y) => [ax + (bx - ax) * u, y, az + (bz - az) * u];
-      for (let i = 0; i < n; i++) for (let i2 = 0; i2 < 8; i2++) { const u0 = i / n, u1 = (i + 1) / n, y0 = i2 * 0.4125, y1 = y0 + 0.4125; if (skip && skip(ax + (bx - ax) * (u0 + u1) / 2, (y0 + y1) / 2)) continue; b.add(quad(at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)), y1 < 0.9 ? pan : wall); }
+// ---------- m25.s4: חדר העיון בארכיון (הפנים האמיתי: city/rooms/archive.js, העוגן reading_stand) ----------
+const roomsOf = (E) => { try { const C = E.api('city'); return C && typeof C.rooms === 'function' ? C.rooms() : null; } catch { return null; } };
+// השטר, ספר החותמות והזכוכית המגדלת. G — על משטח השולחן; הקורא בצד ‎-Z. steps — הבנייה, אחד בכל צעד
+function stampDesk() {
+  const G = new THREE.Group(), own = [], box = new THREE.BoxGeometry(1, 1, 1), AX = -0.42, BX = 0.42; // השטר משמאל, הספר מימין
+  const BW = 1100, BH = 760, bw = 0.72, bdp = 0.5, SWD = 0.66, SDP = (SWD * SH) / SW;
+  const stampA = { x: AX - (0.21 - 0.5) * SWD, z: -(0.79 - 0.5) * SDP }, stampB = { x: BX - (0.25 - 0.5) * bw, z: -(320 / BH - 0.5) * bdp };
+  let sheet = null, look = null, bm = null;
+  const steps = [() => { paperBase(); }, () => {
+    const cover = new THREE.MeshBasicMaterial({ vertexColors: true }); own.push(cover);
+    const bc = document.createElement('canvas'); bc.width = BW; bc.height = BH;
+    {
+      const q = bc.getContext('2d'); q.fillStyle = '#eadfbf'; q.fillRect(0, 0, BW, BH);
+      const g = q.createLinearGradient(BW * 0.4, 0, BW * 0.6, 0); g.addColorStop(0, 'rgba(70,44,16,0)'); g.addColorStop(0.5, 'rgba(70,44,16,.55)'); g.addColorStop(1, 'rgba(70,44,16,0)'); q.fillStyle = g; q.fillRect(0, 0, BW, BH);
+      q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#3a2412'; q.font = `900 44px ${FONT}`; q.fillText('ספר החותמות', BW * 0.76, 70); q.fillText('חותם המייסד', BW * 0.25, 70); q.font = `700 32px ${FONT}`; q.fillText('השנה הראשונה לעיר', BW * 0.76, 122);
+      q.fillStyle = 'rgba(58,36,18,.5)'; for (let i = 0; i < 14; i++) q.fillRect(BW * 0.56 + (i % 3) * 20, 180 + i * 38, BW * 0.38 - (i % 3) * 20, 4); for (let i = 0; i < 4; i++) q.fillRect(BW * 0.07 + i * 22, 560 + i * 38, BW * 0.36 - i * 22, 4);
+      drawEagleStamp(q, BW * 0.25, 320, 160, 'rgba(150,26,24,.9)', true);
+    }
+    const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; bm = new THREE.MeshBasicMaterial({ map: bt }); own.push(bt, bm);
+    const bookG = new THREE.PlaneGeometry(bw, bdp, 12, 1);
+    { const p = bookG.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * Math.sin(Math.min(1, Math.abs(p.getX(i)) / 0.36) * Math.PI * 0.8)); bookG.rotateX(-Math.PI / 2); bookG.rotateY(Math.PI); }
+    const book = new THREE.Mesh(bookG, bm); book.userData.free = true; book.position.set(BX, 0.03, 0); G.add(book);
+    const cb = baker([], 1); cb.add(box, '#5a2418', M4(BX, 0.012, 0, 0, 0, 0, 0.78, 0.022, 0.55), { glow: 0.55 }); G.add(cb.mesh(cover));
+  }, () => {
+    sheet = deedSheet(0.66); sheet.join(1); sheet.reveal(6); sheet.group.position.set(AX, 0.012, 0); sheet.group.rotation.y = Math.PI; G.add(sheet.group);
+    // הזכוכית המגדלת: בתוך הטבעת — אותו ציור, מוגדל
+    const mag = new THREE.Group(); G.add(mag);
+    const rm = new THREE.MeshBasicMaterial({ color: 0xc9a24a }), hm = new THREE.MeshBasicMaterial({ color: 0x3a2414 }); own.push(rm, hm);
+    const ringG = new THREE.TorusGeometry(0.085, 0.009, 8, 30); ringG.rotateX(Math.PI / 2);
+    const hG = new THREE.CylinderGeometry(0.011, 0.014, 0.15, 8); hG.rotateX(Math.PI / 2); hG.translate(0, 0, -0.165);
+    const lensG = new THREE.CircleGeometry(0.083, 32); lensG.rotateX(-Math.PI / 2);
+    const lens = new THREE.Mesh(lensG, sheet.mat), ring = new THREE.Mesh(ringG, rm), hd = new THREE.Mesh(hG, hm); for (const o of [lens, ring, hd]) { o.userData.free = true; mag.add(o); }
+    look = (x, z, onBook) => {
+      mag.position.set(x, 0.085, z); lens.material = onBook ? bm : sheet.mat;
+      const w = onBook ? bw : sheet.w, d = onBook ? bdp : sheet.d, cx = onBook ? BX : AX, U = lensG.attributes.uv, p = lensG.attributes.position, zoom = onBook ? 1.75 : 2.3;
+      for (let i = 0; i < p.count; i++) U.setXY(i, 0.5 - (x + p.getX(i) / zoom - cx) / w, 0.5 + (z + p.getZ(i) / zoom) / d);
+      U.needsUpdate = true;
     };
-    seg(-X, Z0, X, Z0, (x, y) => (Math.abs(x) < 0.72 && y < 2.4) || (Math.abs(x - WX) < WW / 2 && y > W0 && y < W1)); seg(X, Z0, X, Z1); seg(X, Z1, -X, Z1); seg(-X, Z1, -X, Z0);
-    B(pan, 0, 2.52, Z0 + 0.02, 1.7, 0.2, 0.12); for (const s of [-1, 1]) B(pan, s * 0.78, 1.25, Z0 - 0.02, 0.16, 2.5, 0.34);
-    { const y = (W0 + W1) / 2, h = W1 - W0 + 0.16; for (const s of [-1, 1]) B(pan, WX + s * (WW / 2 + 0.1), y, Z0 + 0.03, 0.24, h + 0.1, 0.12); B(pan, WX, W1 + 0.1, Z0 + 0.03, WW + 0.4, 0.26, 0.12); B(pan, WX, W0 - 0.02, Z0 + 0.1, WW + 0.5, 0.2, 0.3); for (const s of [-1, 1]) B(pan, WX + (s * WW) / 6, y, Z0, 0.05, h, 0.05); }
-    // ארונות ספרים לאורך הקיר האחורי והצדדים
-    const cols = ['#6b2a20', '#2c4a3a', '#2a3a5c', '#7a5a2a', '#4a2c44', '#8a7a58', '#3a3a3e', '#7c3a1e'];
-    const shelf = (cx, cz, w, ry) => {
-      const M = M4(cx, 0, cz, 0, ry, 0), at = (c, x, y, z, sx, sy, sz) => b.add(box, c, M.clone().multiply(M4(x, y, z, 0, 0, 0, sx, sy, sz)));
-      at('#3f2817', 0, 1.35, 0.17, w, 2.7, 0.04); for (const s of [-1, 1]) at('#4d321e', (s * w) / 2, 1.35, 0, 0.05, 2.7, 0.36);
-      for (let i = 0; i < 7; i++) {
-        const y = 0.06 + i * 0.43; at('#4d321e', 0, y, 0, w, 0.035, 0.36); if (i === 6) break;
-        for (let x = -w / 2 + 0.06; x < w / 2 - 0.1;) { const t = 0.045 + rn() * 0.05, h = 0.24 + rn() * 0.12; if (rn() > 0.1) { at(cols[Math.floor(rn() * cols.length)], x + t / 2, y + 0.02 + h / 2, -0.03, t * 0.92, h, 0.24); if (t > 0.07) at('#c9a24a', x + t / 2, y + 0.02 + h * 0.75, -0.151, t * 0.7, 0.018, 0.005); } x += t; }
-      }
-    };
-    for (const x of [-3.3, -1.1, 1.1, 3.3]) shelf(x, Z1 - 0.2, 2.15, 0);
-    shelf(X - 0.2, 2.6, 2.05, Math.PI / 2); shelf(X - 0.2, 4.75, 2.05, Math.PI / 2); shelf(-X + 0.2, 4.75, 2.05, -Math.PI / 2);
-    // סולם, שולחן אלון עם מנורה ירוקה, תיבות, מנורות תקרה
-    for (const s of [-0.2, 0.2]) b.add(box, '#8a5c36', M4(2.2 + s, 1.3, Z1 - 0.72, 0.17, 0, 0, 0.05, 2.7, 0.05)); for (let i = 0; i < 7; i++) B('#8a5c36', 2.2, 0.3 + i * 0.35, Z1 - 0.9 + i * 0.06, 0.4, 0.04, 0.05);
-    B('#6d4426', 0, top - 0.03, TZ, 2.2, 0.06, 1.05); B('#3c2415', 0, top - 0.11, TZ, 2.0, 0.1, 0.9); for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) B('#4d2e19', x, 0.38, TZ + z, 0.1, 0.76, 0.1);
-    b.add(new THREE.PlaneGeometry(1.75, 0.82), '#24503c', M4(0, top + 0.002, TZ, -Math.PI / 2));
-    C('#b98d3c', 0.93, top + 0.02, TZ + 0.3, 0.09, 0.03); C('#b98d3c', 0.93, top + 0.22, TZ + 0.3, 0.012, 0.4); b.add(new THREE.CylinderGeometry(0.075, 0.13, 0.12, 16), '#1f9a5e', M4(0.86, top + 0.45, TZ + 0.24, 0, 0, 0.12, 1.5, 1, 1), { glow: 0.75 }); b.add(new THREE.CircleGeometry(0.12, 14), '#fff2c4', M4(0.86, top + 0.385, TZ + 0.24, Math.PI / 2, 0, 0, 1.4, 1, 1), { glow: 1.4 });
-    B('#5b3a22', -2.9, 0.22, 2.0, 0.6, 0.44, 0.42, 0.3); B('#7b5a34', -2.95, 0.55, 2.02, 0.5, 0.22, 0.36, 0.2);
-    for (const [x, z] of [[-3.2, 5.2], [3.3, 5.0]]) { C('#22252a', x, 3.0, z, 0.008, 0.6); b.add(ball, '#ffe2a6', M4(x, 2.66, z, 0, 0, 0, 0.11, 0.11, 0.11), { glow: 1.3 }); }
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true }); own.push(m); root.add(b.mesh(m, later));
-    // הדלת והשלט מבחוץ
-    const dg = new THREE.Group(); dg.position.set(0, 0, -0.06); dg.rotation.y = Math.PI / 2; root.add(dg); const leaf = doorSet(dg, own, '#b9b2a4');
-    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 96;
-    { const q = sc.getContext('2d'); q.fillStyle = '#20180f'; q.fillRect(0, 0, 256, 96); q.strokeStyle = '#c9a24a'; q.lineWidth = 5; q.strokeRect(6, 6, 244, 84); q.fillStyle = '#ecd08a'; q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `800 38px ${FONT}`; q.fillText('ארכיון העירייה', 128, 50); }
-    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; const sm = new THREE.MeshBasicMaterial({ map: st }); own.push(st, sm);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.49), sm); sg.userData.free = true; sg.rotation.y = Math.PI; sg.position.set(1.85, 1.75, -0.09); root.add(sg);
-    const AX = -0.42, BX = 0.42, PZ = TZ - 0.1; // השטר משמאל, הספר מימין; הקורא בצד הדלת, לכן הדפים מסובבים אליו
-    const BW = 1100, BH = 760, bw = 0.72, bdp = 0.5, SWD = 0.66, SDP = (SWD * SH) / SW;
-    const stampA = { x: AX - (0.21 - 0.5) * SWD, z: PZ - (0.79 - 0.5) * SDP }, stampB = { x: BX - (0.25 - 0.5) * bw, z: PZ - (320 / BH - 0.5) * bdp };
-    let sheet = null, look = null, bm = null;
-    // הספר הפתוח: שני עמודים מצוירים, והחותמת מאותה שנה
-    later.push(() => {
-      const bc = document.createElement('canvas'); bc.width = BW; bc.height = BH;
-      {
-        const q = bc.getContext('2d'); q.fillStyle = '#eadfbf'; q.fillRect(0, 0, BW, BH);
-        const g = q.createLinearGradient(BW * 0.4, 0, BW * 0.6, 0); g.addColorStop(0, 'rgba(70,44,16,0)'); g.addColorStop(0.5, 'rgba(70,44,16,.55)'); g.addColorStop(1, 'rgba(70,44,16,0)'); q.fillStyle = g; q.fillRect(0, 0, BW, BH);
-        q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#3a2412'; q.font = `900 44px ${FONT}`; q.fillText('ספר החותמות', BW * 0.76, 70); q.fillText('חותם המייסד', BW * 0.25, 70); q.font = `700 32px ${FONT}`; q.fillText('השנה הראשונה לעיר', BW * 0.76, 122);
-        q.fillStyle = 'rgba(58,36,18,.5)'; for (let i = 0; i < 14; i++) q.fillRect(BW * 0.56 + (i % 3) * 20, 180 + i * 38, BW * 0.38 - (i % 3) * 20, 4); for (let i = 0; i < 4; i++) q.fillRect(BW * 0.07 + i * 22, 560 + i * 38, BW * 0.36 - i * 22, 4);
-        drawEagleStamp(q, BW * 0.25, 320, 160, 'rgba(150,26,24,.9)', true);
-      }
-      const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; bm = new THREE.MeshBasicMaterial({ map: bt }); own.push(bt, bm);
-      const bookG = new THREE.PlaneGeometry(bw, bdp, 12, 1);
-      { const p = bookG.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * Math.sin(Math.min(1, Math.abs(p.getX(i)) / 0.36) * Math.PI * 0.8)); bookG.rotateX(-Math.PI / 2); bookG.rotateY(Math.PI); }
-      const book = new THREE.Mesh(bookG, bm); book.userData.free = true; book.position.set(BX, top + 0.03, PZ); root.add(book);
-      const cb = baker([], 1); cb.add(box, '#5a2418', M4(BX, top + 0.012, PZ, 0, 0, 0, 0.78, 0.022, 0.55), { glow: 0.55 }); root.add(cb.mesh(m));
-    });
-    later.push(() => {
-      sheet = deedSheet(0.66); sheet.join(1); sheet.reveal(6); sheet.group.position.set(AX, top + 0.012, PZ); sheet.group.rotation.y = Math.PI; root.add(sheet.group);
-      // הזכוכית המגדלת: בתוך הטבעת — אותו ציור, מוגדל
-      const mag = new THREE.Group(); root.add(mag);
-      const rm = new THREE.MeshBasicMaterial({ color: 0xc9a24a }), hm = new THREE.MeshBasicMaterial({ color: 0x3a2414 }); own.push(rm, hm);
-      const ringG = new THREE.TorusGeometry(0.085, 0.009, 8, 30); ringG.rotateX(Math.PI / 2);
-      const hG = new THREE.CylinderGeometry(0.011, 0.014, 0.15, 8); hG.rotateX(Math.PI / 2); hG.translate(0, 0, -0.165);
-      const lensG = new THREE.CircleGeometry(0.083, 32); lensG.rotateX(-Math.PI / 2);
-      const lens = new THREE.Mesh(lensG, sheet.mat), ring = new THREE.Mesh(ringG, rm), hd = new THREE.Mesh(hG, hm); for (const o of [lens, ring, hd]) { o.userData.free = true; mag.add(o); }
-      look = (x, z, onBook) => {
-        mag.position.set(x, top + 0.085, z); lens.material = onBook ? bm : sheet.mat;
-        const w = onBook ? bw : sheet.w, d = onBook ? bdp : sheet.d, cx = onBook ? BX : AX, U = lensG.attributes.uv, p = lensG.attributes.position, zoom = onBook ? 1.75 : 2.3;
-        for (let i = 0; i < p.count; i++) U.setXY(i, 0.5 - (x + p.getX(i) / zoom - cx) / w, 0.5 + (z + p.getZ(i) / zoom - PZ) / d);
-        U.needsUpdate = true;
-      };
-      look(stampA.x + 0.1, stampA.z - 0.16, false);
-    });
-    // אור השחר מהחלון
-    const dm = new THREE.MeshBasicMaterial({ color: 0xffb98a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); own.push(dm);
-    const nq = [[WX - WW / 2, W0, Z0], [WX + WW / 2, W0, Z0], [WX + WW / 2, W1, Z0], [WX - WW / 2, W1, Z0]], fq = nq.map(([x, y]) => [x + 1.5, y * 0.55 - 0.45, Z0 + 4.2]), bq = [0, 1, 2, 3].map((i) => quad(nq[i], nq[(i + 1) % 4], fq[(i + 1) % 4], fq[i]));
-    const beam = new THREE.Mesh(mergeGeometries(bq), dm); for (const q of bq) q.dispose(); beam.userData.free = true; beam.visible = false; root.add(beam);
-    // קירות להתנגשות ורצפה. קופסאות הבניין לא נבדקות בזמן שהחדר קיים, לכן גם שאר החזית נסגרת כאן
-    const wd = (lx, lz) => { const a = rel(D, lx, -lz); return { x: a.x, z: a.z }; }, boxes = [];
-    const run = (ax, az, bx, bz, s) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (s * 1.2)); for (let i = 0; i <= n; i++) { const a = wd(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n); boxes.push({ minX: a.x - s, maxX: a.x + s, minZ: a.z - s, maxZ: a.z + s, h: 6, id: 'archive-room' }); } };
-    run(-X - 0.1, 0.1, -1.0, 0.1, 0.35); run(1.0, 0.1, X + 0.1, 0.1, 0.35); run(X + 0.05, 0.3, X + 0.05, Z1, 0.45); run(-X - 0.05, 0.3, -X - 0.05, Z1, 0.45); run(-X, Z1, X, Z1, 0.5); run(-0.75, TZ, 0.75, TZ, 0.42);
-    run(-17.5, 0.6, -X - 0.6, 0.6, 0.6); run(X + 0.6, 0.6, 17.5, 0.6, 0.6);
-    const loc = (x, z) => { const dx = x - D.x, dz = z - D.z; return { x: dx * Math.cos(D.h) + dz * Math.sin(D.h), z: dz * Math.cos(D.h) - dx * Math.sin(D.h) }; };
-    const uncarve = carve(E, { x: D.x, z: D.z, r: 19, boxes, skip: (q) => q.id === bd.id, floor: (x, z) => { const q = loc(x, z); return q.z > -0.7 && q.z < Z1 + 0.6 && Math.abs(q.x) < X + 0.6 ? F : null; } });
-    const inside = () => { const p = E.pos(), q = loc(p.x, p.z); return q.z < Z1 && Math.abs(q.x) < X && (q.z > 0.5 || (q.z > -0.35 && Math.abs(q.x) < 1)); }; // כולל הסף
-    return {
-      D, F, later, at: D, far: 14, look: (x, z, onBook) => look(x, z, onBook), stampA, stampB, top, TZ, inside,
-      P: (x, y, z) => { const a = wd(x, z); return { x: a.x, y: F + y, z: a.z }; },
-      outside: { ...wd(0, -1.6), h: wrap(D.h + Math.PI) }, door: { ...wd(0, 1.0), h: wrap(D.h + Math.PI) }, stand: { ...wd(0, TZ - 1.0), h: wrap(D.h + Math.PI) },
-      dawn(q) { beam.visible = q > 0.01; dm.opacity = 0.16 * q; },
-      tick(dt) { leaf.rotation.y += ((dist(E.pos(), D) < 5 || inside() ? 1.7 : 0.15) - leaf.rotation.y) * Math.min(1, dt * 3); },
-      destroy() { uncarve(); if (sheet) sheet.dispose(); root.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); }); for (const o of own) o.dispose(); root.userData.dispose(); },
-    };
-  });
+    look(stampA.x + 0.1, stampA.z - 0.16, false);
+  }];
+  return { G, steps, stampA, stampB, look: (x, z, onBook) => look(x, z, onBook), dispose() { G.removeFromParent(); if (sheet) sheet.dispose(); G.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); }); box.dispose(); for (const o of own) o.dispose(); } };
 }
 const archive = (k) => {
-  let A, u = -1, dawnT = -1, day = null;
+  const RM = roomsOf(k.E), door = RM && RM.door ? RM.door('archive') : null, at = door || k.place('archive', 'foot');
+  let R = null, D = null, T = null, off = null, u = -1, dawnT = -1, day = null, pan = null, doorT = 0;
   const smooth = (a, b, x) => ease(clamp((x - a) / (b - a), 0, 1));
-  const near = () => dist(k.pos(), A.stand) <= 1.5;
+  const shut = () => !door || doorT > 10; // אין חדרים, או שהחדר לא נפתח: משווים ליד הדלת, ולא נתקעים
+  const here = () => !!R && RM.building() === 'archive';
   const setTime = (tod) => { try { k.E.api('core').setTime(tod, day); } catch { /* */ } };
+  // נקודה על השולחן (במערכת של stampDesk) → צירי החדר
+  const P = (x, up, z) => ({ x: T.x - x, y: T.y + up, z: T.z - z });
+  const over = (x, z, h, fov) => ({ c: { ...P(x, h, z - 0.14), fov }, l: P(x, 0, z) });
+  const cut = (s) => { if (here()) R.shot(s.c, s.l, 60); };
+  function move(a, b, sec, then) { pan = { a, b, sec, t: 0, then }; cut(a); }
+  function build() {
+    const a = R.anchor('reading_stand'); T = { x: a.x - 1.2, y: 0.792, z: a.z - 0.98, yaw: a.yaw, storey: a.storey }; // שולחן העיון הראשון, ליד המנורה
+    D = stampDesk(); D.G.position.set(T.x, T.y, T.z); D.G.rotation.y = Math.PI;
+  }
+  function entered(r) {
+    if (k.st.phase !== 'walk') return;
+    if (D) D.dispose();
+    R = r; build();
+    const mine = D, sc = k.group().parent, root = sc && sc.getObjectByName('rooms-archive');
+    mine.steps.push(() => { mine.G.traverse((o) => o.layers.set(8)); if (root) root.add(mine.G); }); // 8 — שכבת הפנים (kit_run.js ROOMS_LAYER)
+    r.removeAction('archive_book'); r.removeAction('read');
+    r.addAction({ id: 'm25_stamps', room: 'hall', at: [T.x, T.z + 0.95], r: 1.7, text: 'להשוות את החותמות', when: () => k.st.phase === 'walk' && !mine.steps.length, run: compare });
+    k.dirty();
+  }
   function compare() {
-    phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, A.stand); k.pose('inspect'); u = 0;
+    phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); R.locked = true; k.cinema(true); u = 0;
+    R.walker.place(T.x, T.z + 0.98, 0, T.storey);
     // קודם שני המסמכים מלמעלה, ואז המצלמה צמודה לזכוכית: החותמת והסדק ממלאים את התמונה
-    const over = (x, z, h, fov) => camAt(A.P(x, A.top + h, z - 0.14), A.P(x, A.top, z), fov);
-    const all = over(0, A.TZ - 0.12, 1.1, 46), a = over(A.stampA.x - 0.02, A.stampA.z + 0.02, 0.78, 24), b = over(A.stampB.x - 0.03, A.stampB.z + 0.03, 0.78, 26);
-    k.dolly(all, all, 0.9, () => k.dolly(all, a, 1.4, () => k.after(2.2, () => k.dolly(a, b, 1.7))));
+    const all = over(0, -0.02, 1.1, 46), a = over(D.stampA.x - 0.02, D.stampA.z + 0.02, 0.78, 24), b = over(D.stampB.x - 0.03, D.stampB.z + 0.03, 0.78, 26);
+    move(all, all, 0.9, () => move(all, a, 1.4, () => k.after(2.2, () => move(a, b, 1.7))));
     k.after(1.2, () => k.say(pick(k.s, 'm25.15'), k.s.kind, sunrise));
   }
-  // השחר: השעון זז קדימה, האור נכנס מהחלון, ויוסף מביט החוצה
+  // השחר: השעון זז קדימה, ויוסף מביט אל החלונות של האולם
   function sunrise() {
-    const T = k.E.api('core').time(); day = T.day + (T.tod > 12 ? 1 : 0); dawnT = 0; k.pose(null);
-    face(k, A.stand, wrap(A.D.h - 0.75));
-    k.cam({ ...camAt(A.P(1.5, 1.75, 4.9), A.P(-1.75, 1.35, 0.6), 54), ...HOLD });
+    if (u >= 0 && u < 8.4) { k.after(8.4 - u, sunrise); return; } // קודם רואים גם את החותמת שבספר
+    const t = k.E.api('core').time(); day = t.day + (t.tod > 12 ? 1 : 0); dawnT = 0; pan = null;
+    if (here()) { R.walker.place(T.x - 0.9, -3.1, Math.PI, T.storey); cut({ c: { x: T.x - 3.4, y: 1.9, z: -7.2, fov: 58 }, l: { x: T.x - 0.5, y: 1.5, z: -0.5 } }); }
     k.after(1.6, () => k.say(pick(k.s, 'm25.16'), k.s.kind, () => k.after(1.6, () => { k.st.fin = true; })));
   }
+  const free = () => { if (here()) { R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); R.locked = false; } };
   return {
-    enter() { night(k); A = archiveRoom(k); phase(k, 'walk', footNear(k, A.outside)); },
+    enter() {
+      night(k); phase(k, 'walk', { get foot() { return !here() && dist(k.pos(), at) < 30; } });
+      if (RM && RM.onEnter) off = RM.onEnter('archive', entered);
+      k.onDispose(() => { if (typeof off === 'function') off(); free(); if (D) D.dispose(); });
+    },
     exit(ok) { k.st.req = null; if (ok && dawnT >= 0) setTime(6.3); },
     tick(dt) {
-      if (u >= 0) {
-        // מעל החותמת של השטר → מעבר → מעל החותמת שבספר, על הסדק שבכנף
-        u += dt; const a = A.stampA, b = A.stampB, m = smooth(4.5, 6.2, u), w = 0.006;
-        // הסדק: למעלה ומימין למרכז החותמת (בציור), ולכן ‎-x ו-‎+z בשולחן
-        A.look(a.x + (b.x - a.x) * m - 0.026 - 0.022 * m + Math.sin(u * 1.7) * w, a.z + (b.z - a.z) * m + 0.029 + 0.023 * m + Math.cos(u * 1.3) * w, m > 0.5);
+      if (door && k.st.phase === 'walk') { const p = k.pos(); if (here() || p.vid || dist(p, at) > 2.4) { if (doorT <= 10) doorT = 0; } else if (RM.state() === 'out') doorT += dt; }
+      if (R && !here() && k.st.phase === 'walk') { R = null; if (D) { D.dispose(); D = null; } }
+      if (D && D.steps.length) { D.steps.shift()(); if (!D.steps.length) k.dirty(); }
+      if (pan) {
+        const q = pan, m = (q.t = Math.min(q.sec, q.t + dt)) / q.sec, e = ease(m), mix = (a, b) => ({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, z: a.z + (b.z - a.z) * e, fov: a.fov + (b.fov - a.fov) * e });
+        cut({ c: mix(q.a.c, q.b.c), l: mix(q.a.l, q.b.l) });
+        if (m >= 1) { pan = null; if (q.then) q.then(); }
       }
-      if (dawnT >= 0) { const o = dawnT; dawnT += dt; const q = smooth(0, 5, dawnT); A.dawn(q); if (q < 1 && Math.floor(o * 5) !== Math.floor(dawnT * 5)) setTime(4.7 + 1.55 * q); }
+      if (u >= 0 && D) {
+        // מעל החותמת של השטר → מעבר → מעל החותמת שבספר. הסדק למעלה ומימין למרכז החותמת, ולכן ‎-x ו-‎+z
+        u += dt; const a = D.stampA, b = D.stampB, m = smooth(4.5, 6.2, u), w = 0.006;
+        D.look(a.x + (b.x - a.x) * m - 0.026 - 0.022 * m + Math.sin(u * 1.7) * w, a.z + (b.z - a.z) * m + 0.029 + 0.023 * m + Math.cos(u * 1.3) * w, m > 0.5);
+      }
+      if (dawnT >= 0) { const o = dawnT; dawnT += dt; const q = smooth(0, 5, dawnT); if (q < 1 && Math.floor(o * 5) !== Math.floor(dawnT * 5)) setTime(4.7 + 1.55 * q); }
       return k.st.fin ? 'done' : 'hold';
     },
-    interact() { if (k.st.phase !== 'walk' || !A.inside() || !near() || !built(A)) return false; compare(); return true; },
-    target() {
-      if (k.st.phase !== 'walk') return null;
-      if (A.inside()) return near() ? null : { ...A.stand, radius: 1.2, label: 'שולחן העיון' };
-      const p = k.pos();
-      return dist(p, A.outside) > 1.6 ? { ...A.outside, radius: 1.3, label: 'דלת הארכיון' } : { ...A.door, radius: 0.8, label: 'פנימה' };
-    },
-    objective() { return k.st.phase !== 'walk' ? 'אותו סדק בכנף' : !A.inside() ? 'היכנס לארכיון — הדלת פתוחה' : near() ? 'F — השווה את החותמות' : 'גש אל שולחן העיון'; },
+        interact() { if (!shut() || here() || k.st.phase !== 'walk' || dist(k.pos(), at) > 3) return false; phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.say(pick(k.s, 'm25.15'), k.s.kind, sunrise); return true; },
+    target() { return k.st.phase !== 'walk' || (shut() && dist(k.pos(), at) < 2.6) || (RM && RM.state && RM.state() !== 'out') ? null : { x: at.x, z: at.z, radius: 1.6, label: 'דלת הארכיון' }; },
+    objective() { return k.st.phase !== 'walk' ? 'אותו סדק בכנף' : here() ? (RM.room() === 'hall' ? 'גש אל שולחן העיון, ליד המנורה הירוקה' : 'חזור לאולם העיון') : !shut() ? 'היכנס לארכיון' : 'F — השווה את החותמות'; },
   };
 };
 

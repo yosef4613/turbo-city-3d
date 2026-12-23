@@ -1143,7 +1143,7 @@ function m27Chassis(k) {
       if (st.phase === 'down' && !spoke) {
         spoke = true; k.sound('clank'); acted(k, 'load', 'chassis');
         ch.visible = false; cargoHas(E, 4, myCar(k));
-        k.dialogue((say.got || {}).lines || [], { kind: 'scene', wide: { x: PAD.x + 7.4, y: y0 + 1.9, z: PAD.z - 5.4, lx: PAD.x + 1.4, ly: y0 + 1.4, lz: PAD.z - 1, fov: 50 }, then: () => { st.phase = 'end'; } });
+        k.dialogue((say.got || {}).lines || [], { kind: 'scene', wide: { x: PAD.x + 7.4, y: y0 + 1.9, z: PAD.z - 5.4, lx: PAD.x + 1.4, ly: y0 + 1.4, lz: PAD.z - 1, fov: 50 }, then: () => { st.phase = 'end'; k.N.walkTo('yaakov', S.x + 4.6, S.z - 3.2); } });
       }
       return 'hold';
     },
@@ -1237,7 +1237,7 @@ function m27Build(k) {
   function next() { cur++; hold = null; k.cam(null); const q = STEPS[cur]; if (q) { q.begin(); go(q.id); } }
   function ignite() {
     if (start) return;
-    start = 0.01; go('ignite');
+    start = 0.01; go('ignite'); parkOld();
     acted(k, 'install', 'race_build');
     k.cam({ ...camAt(3.9, 6.2, 1.5, 0, 0.6, 0.75, 46), hold: true });
     k.lock(true); hum(k, 'motor', 3.2, 0.7);
@@ -1329,6 +1329,15 @@ function m27Build(k) {
     },
     exit() { cargoClear(); if (yard && !yard.dead) { yard.after(0.2, () => { k.N.wave('yoni', true); k.N.wave('shabtai', true); }); yard.after(7, () => { k.N.wave('yoni', false); k.N.wave('shabtai', false); }); } if (vid) { M.vehicles.race_car = vid; M.touched.add(vid); } },
   };
+  // הרכב שהביא את החלקים נשאר באמצע הכביש שבו השיעור מתחיל: בזמן צילום ההתנעה הוא עובר לשולי הכביש, מאחור
+  function parkOld() {
+    const net = E.env().net, g = k.poi('garage_turbo'), q = net.nearest(g.x, g.z, { maxDist: 90 }), to = pointAlong(net.route(q || g, { x: 1146, z: 2254 }) || [[g.x, g.z], [g.x - 1, g.z]], 2), id = k.V.nearest(g.x, g.z, 45, (o) => o.id !== vid && o.driver !== 'ai');
+    try { E.api('traffic').clearArea(g.x, g.z, 60); } catch { /* */ }
+    const v = id && k.vehicle(id); if (!v || !q) return;
+    const s = { ...rel({ x: q.x, z: q.z, h: to.heading }, 3.6, -20), h: to.heading };
+    if (dist(v, s) > 3) k.V.teleport(id, { x: s.x, z: s.z, heading: s.h });
+    k.V.setControls(id, { brake: 1, handbrake: 1 });
+  }
   function reveal() { const o = obj(); if (!o) return; for (const c of o.children) { if (c.isInstancedMesh) c.count = 4; else if (c.position.y) { c.position.y = 0; c.updateMatrix(); } c.visible = c.visible || c.isInstancedMesh; } }
   // בכל פריים, אחרי שהרכב צויר: מה נראה ואיפה
   function draw() {
@@ -1364,6 +1373,7 @@ const pt = (x, z, raw = true) => ({ x, z, raw });
 const LOT = [pt(1190, 2397), pt(1214, 2403), pt(1286, 2431), pt(1303, 2435), pt(1313, 2467), pt(1319, 2473)];
 const PARK = [pt(1536.3, 2352, false), pt(1541, 2334), pt(1553, 2331), pt(1572, 2319), pt(1620, 2301), pt(1722, 2248), pt(1739, 2249), pt(1744, 2256)];
 const FINISH = { x: 1966, z: 1763.8 };
+export const LESSON = { LOT, PARK, FINISH }; // לכלי המשחק (tests/missions/play_ch56.mjs)
 const GATES = [
   { x: 1234, z: 2410.8, say: 'lot', label: 'קיצור: דרך החניון' }, { x: 1307.5, z: 2449.4, after: 'straight', label: 'היציאה מהחניון' }, { x: 1590, z: 2312.2, say: 'park', label: 'קיצור: טיילת הנהר' }, { x: 1690, z: 2265.3, after: 'legal', label: 'סוף הטיילת' },
   { x: 2038.5, z: 2145, say: 'bridge', road: true, label: 'הגשר התלוי' }, { x: 2012.6, z: 1792, say: 'corner', road: true, label: 'הפנייה ליד הכיכר' },
