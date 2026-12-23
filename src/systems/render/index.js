@@ -165,8 +165,13 @@ export default function createRender() {
   function opaqueSort(a, b) {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
     let ca = drawClass(a), cb = drawClass(b);
-    if (ca === DRAW.water && waterFirst) ca = DRAW.veg + 1;
-    if (cb === DRAW.water && waterFirst) cb = DRAW.veg + 1;
+    if (waterFirst) {
+      // low (r4-low): המים אחרי הכבישים והבסיסים (ולא לפניהם) ולפני השטח — המישור של המים עובר מתחת לכל העיר, וכל פרגמנט
+      // שלו מתחת לכביש, למדרכה ולרציף הריץ את תחילת השיידר ונזרק (discard); עכשיו בדיקת העומק פוסלת אותו. אותה תמונה.
+      const wc = quality === 'low' && !water.mesh.userData.first ? DRAW.flat + 0.5 : DRAW.veg + 1;
+      if (ca === DRAW.water) ca = wc;
+      if (cb === DRAW.water) cb = wc;
+    }
     if (ca !== cb) return ca - cb;
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
     if (a.material.id !== b.material.id) return a.material.id - b.material.id;
