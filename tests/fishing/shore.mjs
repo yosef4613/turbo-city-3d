@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // בדיקת הדיג מהמזח עם מקשי מקלדת אמיתיים: שחקן חדש הולך לעמדה, רואה את ההנחיה, ותופס דג ראשון תוך 90 שניות משחק;
 // P פותח טלפון באמצע; דג שמשחררים; קנייה בחנות → ציוד; מכירה; רישיון אחרי תפיסות הניסיון; שמירה וטעינה; יציאה ב-E.
-// TC3D_DIST=<בנייה> node tests/fishing/shore.mjs [--part=1|2]   (שני חלקים בלתי תלויים — אפשר להריץ במקביל)
+// TC3D_DIST=<בנייה> node tests/fishing/shore.mjs [--part=1|2|3]   (שלושה חלקים בלתי תלויים — אפשר להריץ במקביל)
 import { launch, open } from './kit.mjs';
 const part = (process.argv.find((a) => a.startsWith('--part=')) || '').slice(7), t0 = Date.now(), L = await launch();
 let fail = 0;
@@ -9,8 +9,7 @@ const ok = (n, c, i = '') => { console.log(`${c ? '✓' : '✗'} ${n}${i ? ' —
 
 async function part1() {
   const g = await open(L);
-  await g.at(853, 1140); await g.step(1.2);
-  ok('רחוק מהקצה, באמצע המזח: אין מים בהישג — אבל ליד השפה אפשר', (await g.snap()).phase === 'idle');
+  await g.at(853, 1050); await g.step(1.2);
   g.time = 0;
   await g.down('KeyW'); await g.step(5); await g.up('KeyW'); await g.step(1.2);
   let s = await g.snap();
@@ -41,7 +40,13 @@ async function part1() {
 }
 async function part2() {
   const g = await open(L); const ev = (fn, a) => g.page.evaluate(fn, a);
-  await g.at(842, 1095); await g.ready(); await g.step(0.5);
+  await g.at(854, 1093.9, 0); await g.ready(); await g.step(0.5);
+  // כל עמדה מסומנת: לא בתוך סירה ולא מולה, גם לא סירות ההשכרה
+  const sp = await ev(() => { const T = window.__TC3D, R = T.api('traffic'), V = T.api('vehicles').list(); return T.api('fishing').spots().filter((s) => s.water !== 'sea').filter((s) => { for (let d = 1; d <= 9; d++) { const x = s.x + Math.sin(s.dir) * d, z = s.z - Math.cos(s.dir) * d; if (R.boatAt(x, z, 0.3) || V.some((v) => Math.hypot(v.x - x, v.z - z) < 3)) return true; } return false; }).map((s) => s.id); });
+  ok('מול כל עמדה מסומנת המים פנויים', !sp.length, sp.join(' '));
+  // לאורך כל המזחים: בשום מקום ההנחיה לא מציעה להטיל לתוך סירה קשורה, ויש מספיק מקומות פנויים
+  const line = await ev(() => { const T = window.__TC3D, F = T.api('fishing'), R = T.api('traffic'); let free = 0, all = 0, bad = 0, boats = 0; for (const z of [1050, 1095, 1140, 1185]) for (let x = 842; x < 915; x += 1.5) for (const s of [-1.8, 1.8]) { all++; const p = F.freeAt(x, z + s, s < 0 ? 0 : Math.PI); if (R.boatAt(x, z + s * 4)) boats++; if (!p) continue; free++; for (let d = 2; d < 10; d++) if (R.boatAt(x + Math.sin(p.dir) * d, z + s - Math.cos(p.dir) * d)) { bad++; break; } } return { all, free, bad, boats }; });
+  ok('צדי המזחים: מקומות פנויים, ואף אחד לא מול סירה', line.bad === 0 && line.free > 20 && line.boats > 20, JSON.stringify(line));
   // קנייה בשתי החנויות: האירועים שהחנויות שולחות
   await ev(() => { const T = window.__TC3D; T.emit('mall:bought', { shop: 'fishing', item: 'חכת מצוף · רמה 2', price: 450 }); T.emit('inside:bought', { shop: 'coastfishing', item: 'תולעת ים', price: 18 }); T.emit('inside:bought', { shop: 'coastfishing', item: 'תולעת ים', price: 18 }); T.emit('mall:bought', { shop: 'books', item: 'רומן מתח', price: 55 }); });
   let f = await g.full(); ok('קרס וחכה וחנות דיג החוף → הציוד', f.rod === 'rod-l2' && f.own['bait-sea-worm'] === 2 && Object.keys(f.own).length === 2, JSON.stringify(f.own));
@@ -68,7 +73,28 @@ async function part2() {
   // שמירות ישנות בלי דיג — tests/save/save.mjs, עם השמירות האמיתיות של הגרסאות הקודמות
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
 }
-try { if (part !== '2') await part1(); if (part !== '1') await part2(); } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); }
+// הבריכה, מזח הדיג בטיילת, ודיג מכל מקום על סיפון עץ
+async function part3() {
+  const g = await open(L); const ev = (fn, a) => g.page.evaluate(fn, a);
+  const S = await ev(() => window.__TC3D.api('fishing').spots()); const n = (w) => S.filter((s) => s.water === w).length;
+  ok('עמדות: 4 בבריכה, ומזח הדיג, המרינה, האי והחוף', n('pond') === 4 && n('shore') === 11, `${n('pond')} + ${n('shore')}`);
+  const P = S.find((s) => s.id === 'pond_w'); await g.at(P.x - 2.5, P.z, Math.PI / 2); await g.ready(); await g.step(1.2);
+  let s = await g.snap(); ok('בבריכה: "לדוג כאן"', s.place === 'לדוג כאן'); await g.press('KeyF'); await g.step(1); s = await g.cast(0.9); ok('הטלה בבריכה — עד הטווח של החכה באגם', s.phase === 'wait' && s.state.dist > 1.5 && s.state.dist < 6, `${s.state.dist.toFixed(1)} מ׳`);
+  await g.until('bite', 20); await g.press('KeyF'); await g.fight(); s = await g.until('show', 6); let f = await g.full();
+  const LK = f.log.species, id = Object.keys(LK)[0]; ok('תופסים דג של האגם', s.phase === 'show' && /^FS-LK/.test(id || '') && f.log.water.pond === 1, id); await g.step(0.6); await g.press('KeyF'); await g.until('aim', 5); await g.press('KeyE'); await g.step(0.4);
+  // על מזח הדיג, בין העמדות: אין עמדה מסומנת, אבל דגים משם
+  await g.at(860, 1590.9, Math.PI); await g.step(1.2); s = await g.snap(); const fr = await ev(() => { const p = window.__TC3D.api('player').position(); const q = window.__TC3D.api('fishing').freeAt(p.x, p.z, p.heading); return q && { ...q, y: p.y }; });
+  ok('באמצע מזח העץ, בלי עמדה מסומנת: אפשר לדוג', s.place === 'לדוג כאן' && fr && fr.y > 1.9, JSON.stringify(fr)); await g.press('KeyF'); await g.step(1); s = await g.cast(0.8); ok('ומטילים משם', s.phase === 'wait' && s.state.spot === 'free', `${s.state.dist.toFixed(1)} מ׳`); await g.press('KeyE');
+  // ביבשה, רחוק ממים — אין הצעה
+  await g.at(1500, 1500); await g.step(1.5); ok('ברחוב: אין "לדוג כאן"', (await g.snap()).place !== 'לדוג כאן');
+  // רחוק מכל עמדה — הדגמים משתחררים; חוזרים — נטענים שוב ודגים
+  await g.at(3300, 3000); await g.step(3); const off = await ev(() => { const T = window.__TC3D; return { hud: !!T.api('fishing').hud(), scene: !!T.api('render').scene().getObjectByName('fishing-shore') }; });
+  ok('רחוק: הכול משוחרר', !off.hud && !off.scene, JSON.stringify(off));
+  await g.at(842, 1050); await g.ready(); await g.step(1.2); await g.press('KeyF'); await g.step(1); await g.cast(); await g.until('bite', 25); await g.press('KeyF'); await g.step(0.3, true); s = await g.snap();
+  ok('חוזרים: נטען שוב ודגים', s.phase === 'fight' || s.phase === 'land', s.phase);
+  ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
+}
+try { if (!part || part === '1') await part1(); if (!part || part === '2') await part2(); if (!part || part === '3') await part3(); } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); }
 await L.close();
 console.log(`${fail ? `נכשלו: ${fail}` : 'הכול עבר.'} (${((Date.now() - t0) / 1000).toFixed(0)} שנ׳)`);
 process.exit(fail ? 1 : 0);

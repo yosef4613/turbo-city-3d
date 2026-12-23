@@ -73,6 +73,7 @@ export default function createPlayer() {
   let accS = 0, latS = 0, prevV = 0, prevVh = 0, wheelS = 0;
   let canvasEl = null;
   let envTex = null, envCheck = 0;
+  let crewed = false; // false | true | 'helm' — יוסף על סיפון של סירה שמישהו אחר נוהג בה (api.setCrewed)
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
   const matOf = () => char.material;
@@ -543,6 +544,12 @@ export default function createPlayer() {
     teleport,
     setControlEnabled(v) { controlEnabled = !!v; },
     setHidden(v) { hiddenBy = !!v; },
+    // נוסע על סירה: המקשים לא נוהגים ולא יוצאים (E) — המערכת שקראה (הדיג בים) נוהגת ב-setControls ומציגה את יוסף ב-puppet
+    // 'helm' — יוסף נוהג, אבל E שייך למערכת שקראה (לקשור במעגן)
+    setCrewed(v) { crewed = v === 'helm' ? 'helm' : !!v; },
+    crewed: () => crewed,
+    // לאן המצלמה של העכבר פונה עכשיו (לאובייקט של הקורא) — למצלמה של סיפון הסירה
+    viewInto(o) { o.yaw = cam.yaw; o.pitch = cam.pitch; o.idle = cam.idle; return o; },
     hidden: () => hiddenBy,
     controlEnabled: () => controlEnabled,
     nearPois: () => [...near],
@@ -569,6 +576,9 @@ export default function createPlayer() {
       pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
       pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.noShade = !!p.noShade; if (pup.noShade) contact.k = 0; // למקום יש כתם צל משלו
       pup.visible = p.visible !== false;
+      // על סיפון של סירה (systems/fishing/sea): vid + נקודה מקומית (lx ימינה, ly למעלה, lz אחורה, lh כיוון ביחס לסירה) — המקום נקבע
+      // בזמן הציור לפי הסירה המצוירת, ויוסף נוטה איתה (x, y, z — הערכה, למי ששואל איפה הוא)
+      pup.vid = p.vid || null; pup.lx = p.lx || 0; pup.ly = p.ly || 0; pup.lz = p.lz || 0; pup.lh = p.lh || 0;
       return true;
     },
     puppetOn: () => !!pup,
@@ -838,6 +848,12 @@ export default function createPlayer() {
     fillLook(S, q.x, q.y, q.z, q.heading);
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(q.pitch || 0, -q.heading, 0, 'YXZ'); // r4-ch34: pitch — הטיית הגוף (שחייה למעלה/למטה)
+    const deck = q.vid ? V().object3d(q.vid) : null;
+    if (deck) {
+      deck.updateMatrixWorld(); deck.getWorldQuaternion(_q);
+      charGroup.position.copy(_wp.set(q.lx, q.ly + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.lz).applyMatrix4(deck.matrixWorld));
+      charGroup.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -q.lh));
+    }
     body.run(dt);
     if (phone) phone.visible = false;
     return true;
@@ -964,7 +980,8 @@ export default function createPlayer() {
         prevV = v.speed; prevVh = v.heading;
         accS = damp(accS, clamp(dv, -14, 10), 5, dt); latS = damp(latS, clamp(wr * v.speed, -12, 12), 5, dt);
         wheelS = lerp(2.05, 0.5, smooth(4, 24, Math.abs(v.speed)));
-        if (controlEnabled && !pendingExit) {
+        if (crewed === true) { pendingExit = false; steerS = damp(steerS, 0, 5, dt); } // הסקיפר נוהג (systems/fishing/sea): הפקודות לסירה באות ממנו
+        else if (controlEnabled && !pendingExit) {
           const steer = inp.axis('x');
           // r6-cpu: אותו אובייקט בכל צעד (vehicles מעתיק את השדות)
           const k = keyCtl;
@@ -976,7 +993,7 @@ export default function createPlayer() {
           k.keys = 1; // הגה ממקשים — מודל ההגה של המקלדת ב-vehicles (חד באיטי, יציב במהיר)
           V().setControls(vid, k);
           steerS = damp(steerS, steer, 7, dt);
-          if (use) {
+          if (use && !crewed) {
             if (Math.abs(v.speed) < 2.5) exit();
             else pendingExit = true; // בולמים ואז יוצאים
           }
@@ -1080,7 +1097,7 @@ export default function createPlayer() {
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
         }
         if (controlEnabled && use && st0 === 'foot') {
-          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => v.driver === 'none' || v.driver === 'ai');
+          const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => (v.driver === 'none' || v.driver === 'ai') && !(V().isLocked && V().isLocked(v.id)));
           if (id) enter(id);
         }
       }
@@ -1153,7 +1170,7 @@ export default function createPlayer() {
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
-      cut = null; hiddenBy = false; fly = null;
+      cut = null; hiddenBy = false; crewed = false; fly = null;
       api.puppet(null); api.setAction(null);
       // הרכב שלפני הטעינה (המיניוואן של ההתחלה, או מה שנהגו בו עכשיו) — לא חלק מהשמירה: מפנים אותו.
       // קודם הוא נשאר אצל השחקן: אחרי רענון כל רכב — גם ספורט, גם סירה בים — הפך למיניוואן

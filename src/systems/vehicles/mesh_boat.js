@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, lin } from './geo.js';
 import { LG, lightsGeo } from './mesh_car.js';
+import { fishingFit } from './mesh_fishing.js';
 
 const B3 = (x, y, z) => [y, z, -x];
 const lerp = (a, c, t) => a + (c - a) * t;
@@ -37,6 +38,8 @@ export function buildBoat(info) {
   const Bd = { shell: new GeoBuilder(), glass: new GeoBuilder(), detail: new GeoBuilder(), lights: new GeoBuilder() };
   const glows = [];
   const st = boatOutline(b), bl = L * b.shape.bow;
+  const sf = b.fit || null; // סירות הדיג להשכרה (מכונה 85): 'console' | 'cabin' — הציוד ב-mesh_fishing.js
+  const mb = id === 'motorboat' || !!sf; // סיפון ישר, שפה לבנה רחבה
   st.push([L / 2, 0.02, b.shape.sheer]); // החוד: בלי זה נשאר חריץ פתוח בין שני צדי החרטום
 
   // ---------- חומרים וכלי בנייה ----------
@@ -95,7 +98,7 @@ export function buildBoat(info) {
   };
 
   // ---------- הגוף ----------
-  const HP = { motorboat: { rake: 0.95, flare: 0.5, top: 0.32 }, yacht: { rake: 2.9, flare: 0.5, top: 0.5 }, fishboat: { rake: 1.0, flare: 0.5, top: 0.5 } }[id] || { rake: L * 0.12, flare: 0.45, top: 0.3 };
+  const HP = { motorboat: { rake: 0.95, flare: 0.5, top: 0.32 }, yacht: { rake: 2.9, flare: 0.5, top: 0.5 }, fishboat: { rake: 1.0, flare: 0.5, top: 0.5 }, console: { rake: 0.95, flare: 0.52, top: 0.32 }, cabin: { rake: 1.3, flare: 0.56, top: 0.34 } }[sf || id] || { rake: L * 0.12, flare: 0.45, top: 0.3 };
   // top — הדופן נמשכת מעל הסיפון (קיר סיפון): הרצפה נשארת ב-fb, ומסביבה שפה
   const topZ = (x, sh) => {
     if (id === 'yacht') return fb + sh + 0.12 + 0.34 * clamp((x - L * 0.08) / (L * 0.2), 0, 1);
@@ -122,7 +125,8 @@ export function buildBoat(info) {
     motorboat: [[(x) => keel(x) * 0.98, boot], [(x) => keel(x) * 0.35, boot], [() => bootZ, gel], [() => bootZ + 0.05, paint], [(x, T) => T * 0.52, stripe], [(x, T) => T * 0.52 + 0.17 - 0.08 * fOf(x), gel], [(x, T) => T * 0.52 + 0.2 - 0.06 * fOf(x), paint], [(x, T) => T - 0.26, top0], [(x, T) => T, null]],
     yacht: [[(x) => keel(x) * 0.98, boot], [(x) => keel(x) * 0.3, boot], [() => bootZ, gel], [() => bootZ + 0.08, paint], [(x, T) => T * 0.45, paint], [(x, T) => T - 0.72, stripe], [(x, T) => T - 0.56, paint], [(x, T) => T, null]],
     fishboat: [[(x) => keel(x) * 0.98, boot], [(x) => keel(x) * 0.3, boot], [() => bootZ, gel], [() => bootZ + 0.05, paint], [(x, T) => T * 0.55, paint], [(x, T) => T - 0.46, stripe], [(x, T) => T - 0.3, paint], [(x, T) => T, null]],
-  }[id] || [[(x) => keel(x), boot], [() => bootZ, paint], [(x, T) => T, null]];
+    sport: [[(x) => keel(x) * 0.98, boot], [(x) => keel(x) * 0.35, boot], [() => bootZ, gel], [() => bootZ + 0.05, paint], [(x, T) => T * 0.62, stripe], [(x, T) => T * 0.62 + 0.11 - 0.05 * fOf(x), paint], [(x, T) => T - 0.1, gel], [(x, T) => T, null]],
+  }[sf ? 'sport' : id] || [[(x) => keel(x), boot], [() => bootZ, paint], [(x, T) => T, null]];
   const N = st.length, K = lev.length, G = [];
   for (let i = 0; i < N; i++) { const x = st[i][0], T = topZ(x, st[i][2]); G.push(lev.map(([z]) => z(x, T))); }
   const PT = [1, -1].map((sd) => st.map((s, i) => G[i].map((z) => hp(s[0], z, sd))));
@@ -142,14 +146,14 @@ export function buildBoat(info) {
   for (let k = 0; k + 1 < K; k++) f4(Sh, [PT[1][0][k], PT[0][0][k], PT[0][0][k + 1], PT[1][0][k + 1]], [0, 0, 1], lev[k][1], { s: [0.8, 0.8, 0.95, 0.95] });
   for (let k = 0; k + 1 < K; k++) f4(Sh, [PT[1][N - 1][k], PT[0][N - 1][k], PT[0][N - 1][k + 1], PT[1][N - 1][k + 1]], [0, 0, -1], lev[k][1]);
   // שפת הדופן (גלגל עליון), הצד הפנימי של קיר הסיפון, ומגן צד
-  const rimW = id === 'motorboat' ? 0.2 : id === 'yacht' ? 0.16 : 0.18;
+  const rimW = mb ? 0.2 : id === 'yacht' ? 0.16 : 0.18;
   const tp = (i, inn = 0, dz = 0) => (sd) => { const [x, w, sh] = st[i]; return B3(x, sd * Math.max(0.01, w - inn), topZ(x, sh) + dz); };
-  const xFore = id === 'motorboat' ? 0.95 : id === 'yacht' ? 99 : L * 0.3; // מכאן קדימה — סיפון חרטום סגור (בלי דופן פנימית)
-  const rub = id === 'motorboat' ? C('#2b3238', 0.2, 0.45) : id === 'yacht' ? chrome : C('#8a5a34', 0, 0.7);
+  const xFore = sf ? b.fore : id === 'motorboat' ? 0.95 : id === 'yacht' ? 99 : L * 0.3; // מכאן קדימה — סיפון חרטום סגור (בלי דופן פנימית)
+  const rub = mb ? C('#2b3238', 0.2, 0.45) : id === 'yacht' ? chrome : C('#8a5a34', 0, 0.7);
   for (let i = 0; i + 1 < N; i++) for (const sd of [1, -1]) {
     const x0 = st[i][0], x1 = st[i + 1][0];
     f4(id === 'fishboat' ? D : Sh, [tp(i)(sd), tp(i + 1)(sd), tp(i + 1, rimW, 0.015)(sd), tp(i, rimW, 0.015)(sd)], [0, 1, 0], id === 'fishboat' ? C('#c08a55', 0, 0.65) : gel);
-    if (x1 <= xFore + 0.3) { const q = (j, z) => { const [x, w, sh] = st[j]; if (z == null) return B3(x, sd * Math.max(0.01, w - rimW), topZ(x, sh) + 0.015); const zf = z + sh * (id === 'motorboat' ? 0 : 1), p = hp(x, zf, 1); return [sd * Math.max(0.01, p[0] - rimW), zf, p[2]]; }; f4(D, [q(i, fb), q(i + 1, fb), q(i + 1), q(i)], [-sd, 0, 0], id === 'fishboat' ? C('#e9e2d2', 0, 0.6) : cream, { s: [0.5, 0.5, 0.95, 0.95] }); }
+    if (x1 <= xFore + 0.3) { const q = (j, z) => { const [x, w, sh] = st[j]; if (z == null) return B3(x, sd * Math.max(0.01, w - rimW), topZ(x, sh) + 0.015); const zf = z + sh * (mb ? 0 : 1), p = hp(x, zf, 1); return [sd * Math.max(0.01, p[0] - rimW), zf, p[2]]; }; f4(D, [q(i, fb), q(i + 1, fb), q(i + 1), q(i)], [-sd, 0, 0], id === 'fishboat' ? C('#e9e2d2', 0, 0.6) : cream, { s: [0.5, 0.5, 0.95, 0.95] }); }
     // מגן הצד: רצועה בולטת מתחת לשפה
     const r = (j, z, out) => { const [x, , sh] = st[j], p = hp(x, topZ(x, sh) - z, sd); return [p[0] + sd * out, p[1], p[2]]; };
     f4(D, [r(i, 0.13, 0.02), r(i + 1, 0.13, 0.02), r(i + 1, 0.06, 0.035), r(i, 0.06, 0.035)], [sd, 0, 0], rub); f4(D, [r(i, 0.06, 0.035), r(i + 1, 0.06, 0.035), r(i + 1, 0.02, 0), r(i, 0.02, 0)], [0, 1, 0], rub);
@@ -159,7 +163,7 @@ export function buildBoat(info) {
   // רצפה: לוחות (פסים לאורך) — טיק ביאכטה ובסירת המנוע, עץ בסירת הדיג; כהה ליד הדפנות
   const floor = (x0, x1, a, a2, n, zz = fb, wMax = 99) => {
     const xs = [x0, ...st.map((s) => s[0]).filter((x) => x > x0 + 0.05 && x < x1 - 0.05), x1];
-    for (let i = 0; i + 1 < xs.length; i++) { const s0 = at(xs[i])[1], s1 = at(xs[i + 1])[1], z = (s) => zz + (id === 'motorboat' ? 0 : s), pa = hp(xs[i], Math.min(z(s0), fb + s0), 1), pb = hp(xs[i + 1], Math.min(z(s1), fb + s1), 1), w0 = Math.min(wMax, Math.max(0.02, pa[0] - rimW)), w1 = Math.min(wMax, Math.max(0.02, pb[0] - rimW)), xa = -pa[2], xb = -pb[2]; for (let k = 0; k < n; k++) { const t0 = (k / n) * 2 - 1, t1 = ((k + 1) / n) * 2 - 1, e = (t) => (Math.abs(t) > 0.9 ? 0.6 : 1); f4(D, [B3(xa, t0 * w0, z(s0) + 0.004), B3(xa, t1 * w0, z(s0) + 0.004), B3(xb, t1 * w1, z(s1) + 0.004), B3(xb, t0 * w1, z(s1) + 0.004)], [0, 1, 0], k % 2 ? a : a2, { s: [e(t0), e(t1), e(t1), e(t0)] }); } }
+    for (let i = 0; i + 1 < xs.length; i++) { const s0 = at(xs[i])[1], s1 = at(xs[i + 1])[1], z = (s) => zz + (mb ? 0 : s), pa = hp(xs[i], Math.min(z(s0), fb + s0), 1), pb = hp(xs[i + 1], Math.min(z(s1), fb + s1), 1), w0 = Math.min(wMax, Math.max(0.02, pa[0] - rimW)), w1 = Math.min(wMax, Math.max(0.02, pb[0] - rimW)), xa = -pa[2], xb = -pb[2]; for (let k = 0; k < n; k++) { const t0 = (k / n) * 2 - 1, t1 = ((k + 1) / n) * 2 - 1, e = (t) => (Math.abs(t) > 0.9 ? 0.6 : 1); f4(D, [B3(xa, t0 * w0, z(s0) + 0.004), B3(xa, t1 * w0, z(s0) + 0.004), B3(xb, t1 * w1, z(s1) + 0.004), B3(xb, t0 * w1, z(s1) + 0.004)], [0, 1, 0], k % 2 ? a : a2, { s: [e(t0), e(t1), e(t1), e(t0)] }); } }
   };
   // סיפון חרטום מקומר מ-x0 עד החוד
   const foredeck = (x0, crown, a, tgt = Sh) => {
@@ -276,6 +280,8 @@ export function buildBoat(info) {
     flag(-9.85, fb + 0.2, 1.1);
     for (const sd of [1, -1]) { tube([4, sd * 2.12, fb + 0.1], [4, sd * 2.12, 3.82], 0.028, chrome); box(D, 3.72, 4.0, sd * 2.12 - 0.02, sd * 2.12 + 0.02, 3.8, 3.98, dark); } // עמודים לפנסי הצד
     headAt[0] = 3.2; headAt[1] = 4.2;
+  } else if (sf) {
+    fishingFit({ sf, info, b, L, fb, D, Sh, Gl, Bd, B3, C, gel, paint, chrome, white, cream, dark, black, box, pad, tube, cylB, ring, flag, floor, foredeck, rails, wheel, cleat, pane, roof, f4, at, topZ, hp, headAt, glows, THREE });
   } else {
     // סירת דייגים
     const wood = C('#c08a55', 0, 0.7), wood2 = C('#ad7a48', 0, 0.7), sup = { c: lin('#f5eedd'), m: 0 }, supD = C('#f5eedd', 0, 0.55), org = C('#ee7a1c', 0.1, 0.5), rope = C('#d9c79a', 0, 0.85);
@@ -324,7 +330,7 @@ export function buildBoat(info) {
   };
   navL(nav.side[0], nav.side[1], nav.side[2], '#20d050', [1, 0, 0]);
   navL(nav.side[0], -nav.side[1], nav.side[2], '#ff2020', [-1, 0, 0]);
-  navL(nav.mast[0], nav.mast[1], nav.mast[2] + (id === 'motorboat' ? 0.05 : 0.25), '#fff4d8', [0, 1, 0]);
+  navL(nav.mast[0], nav.mast[1], nav.mast[2] + (mb ? 0.05 : 0.25), '#fff4d8', [0, 1, 0]);
   navL(nav.stern[0], nav.stern[1], nav.stern[2], '#fff4d8', [0, 0, 1]);
   { // זרקור קדמי (head)
     const c = B3(headAt[0], 0, headAt[1]);

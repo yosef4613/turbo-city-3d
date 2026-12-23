@@ -24,7 +24,7 @@
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
-import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
+import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, FISHING_BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
@@ -385,7 +385,7 @@ export default function create() {
       sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
-      ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
+      ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null, hold: null, locked: false, work: false, cap: 0.5,
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
@@ -393,7 +393,7 @@ export default function create() {
       _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
-    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
+    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.cap = 0;
     return v;
   }
 
@@ -528,6 +528,24 @@ export default function create() {
       v.vel.x += c(dvx); v.vel.z += c(dvz);
       return true;
     },
+    // סירות הדיג (systems/fishing/sea): setHold(vid, {x, z, heading?, k?, ky?, slack?}|null) — חבל קשירה, עוגן, או הצמדה למזח: קפיץ
+    // מרוסן במישור המים (physics.js holdBoat); הגלים ממשיכים לנדנד. אותו אובייקט נשמר — מותר לשנות את x/z/heading שלו בכל צעד
+    setHold(id, H) {
+      const v = list.get(id);
+      if (!v || !v.ph.boat) return false;
+      if (!H) { v.hold = null; return true; }
+      if (!Number.isFinite(H.x) || !Number.isFinite(H.z)) return false;
+      if (!(H.k > 0)) H.k = 0.6;
+      if (!(H.slack >= 0)) H.slack = 0;
+      if (!Number.isFinite(H.heading)) H.heading = null;
+      v.hold = H; wake(v);
+      return true;
+    },
+    // סירה של מועדון השייט: לא נכנסים אליה ב-E (נכנסים בהליכה, אחרי ששוכרים)
+    setLocked(id, on) { const v = list.get(id); if (v) v.locked = !!on; return !!v; },
+    isLocked: (id) => { const v = list.get(id); return !!(v && v.locked); },
+    setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
+    setWorkLights(id, on) { const v = list.get(id); if (v) v.work = !!on; return !!v; },
     // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
     _testPose(id, o = {}) {
       if (!ctx.test) return false;
@@ -1254,7 +1272,7 @@ export default function create() {
         const ph = (realT * 2.2) % 1;
         const a = ph < 0.5 ? (ph % 0.25 < 0.12 ? 2.2 : 0) : 0, b = ph >= 0.5 ? (ph % 0.25 < 0.12 ? 2.2 : 0) : 0;
         L[LG.sirA] = a; L[LG.sirB] = b;
-      } else { L[LG.sirA] = 0; L[LG.sirB] = 0; }
+      } else { L[LG.sirA] = v.work && !v.destroyed ? 1.0 : 0; L[LG.sirB] = 0; } // בסירת דיג — פנסי העבודה (mesh_fishing.js)
       const tow = v.info.tow && (v.towing || v.driver === 'ai');
       L[LG.aux] = v.info.kind === 'boat' ? (on ? 1.2 : 0) : v.info.taxiSign ? (on ? 1.4 : 0.5) : tow ? ((realT * 1.4) % 1 < 0.5 ? 1.6 : 0.1) : on ? 0.9 : 0.25;
       vis.glowM.uniforms.uBeam.value = on && !v.destroyed ? 1 : 0;
@@ -1486,6 +1504,7 @@ export default function create() {
     }
     const lk = tg.spots.lake;
     BOATS.forEach((t, i) => spawn(t, { x: lk.x - 60 + i * 45, z: lk.z + 40, heading: 0 }, { driver: 'none' }));
+    FISHING_BOATS.forEach((t, i) => spawn(t, { x: lk.x - 60 + i * 45, z: lk.z + 160, heading: 0 }, { driver: 'none' }));
   }
 }
 

@@ -6,6 +6,7 @@ import { K } from '../materials.js';
 import { FONT } from '../brands.js';
 import { LAMP_SODIUM } from '../lamps.js';
 import { parkRng } from '../../../shared/parks.js';
+import { pondHoles } from '../../../shared/fishing_places.js';
 import { PL, LAMP, C, mul, quadC, triC, triOut, slab, blob, flower, blade } from './prims.js';
 
 const TAU = Math.PI * 2;
@@ -163,12 +164,14 @@ export function buildStatic(plan, env) {
       const e0 = out(i, wid[i]), e1 = out(j, wid[j]), r0 = V(e0, H(e0[0], e0[1]) + 0.03), r1 = V(e1, H(e1[0], e1[1]) + 0.03);
       quadC(g, p0, p1, q1, q0, wet, wet, peb, peb, GRAVEL); quadC(g, q0, q1, r1, r0, peb, peb, rim, rim, GRAVEL);
     }
-    const clear = (x, z, m) => !l.bridge || Math.abs(z - l.bridge.az) > m;
+    // בריכת הדיג: המזחים פתוחים, ושפת האבן שלה — ב-fishing/places
+    const holes = l.fish ? pondHoles(l.fish) : null;
+    const clear = (x, z, m) => (!l.bridge || Math.abs(z - l.bridge.az) > m) && !(holes && holes.some((h) => x > h[0] - 0.8 && x < h[1] + 0.8 && z > h[2] - 0.8 && z < h[3] + 0.8));
     const grey = ['#A79F90', '#8F897D', '#BDB29A', '#9C9384'].map(C);
     for (let i = 0; i < n; i++) {
       const o = 0.1 + rnd() * 0.7, [x, z] = out(i, o);
       if (!clear(x, z, 2.2)) continue;
-      if (rnd() < 0.62) { const s = 0.35 + rnd() * 0.55; blob(w, x, wy - 0.12, z, s * 1.2, s * 0.8, s, rnd, grey[(rnd() * 4) | 0]); }
+      if (rnd() < (l.fish ? 0.2 : 0.62)) { const s = 0.35 + rnd() * 0.55; blob(w, x, wy - 0.12, z, s * 1.2, s * 0.8, s, rnd, grey[(rnd() * 4) | 0]); }
       // צברי קנים וסוף במקצת המקומות
       if (Math.sin(i * 0.9 + seed) > 0.25) for (let c = 0; c < 2; c++) {
         const [cx, cz] = out(i, -0.7 - rnd() * 0.9);
@@ -178,21 +181,25 @@ export function buildStatic(plan, env) {
       }
     }
     // לא נכנסים למים: מצולע האגם חוסם (גובה הסוללה); הגשר משאיר מעבר
-    rows(R.map((_, i) => out(i, 0.5)), wy - 1.2, 1.35, l.bridge ? l.bridge.az : null);
+    rows(R.map((_, i) => out(i, 0.5)), wy - 1.2, 1.35, l.bridge ? l.bridge.az : null, holes);
     if (l.bridge) bridge(l.bridge, wy);
   }
   // מצולע קמור־בערך → פסי התנגשות של 1.2 מ'; gapZ — פתח של 2.8 מ' לגשר
-  function rows(P, y0, h, gapZ = null) {
+  // holes — מלבנים [x0,x1,z0,z1] שנשארים פתוחים (המזחים)
+  function rows(P, y0, h, gapZ = null, holes = null) {
     const put = (za, zb) => {
       const n = Math.max(1, Math.round((zb - za) / 1.2)), st = (zb - za) / n;
       for (let i = 0; i < n; i++) {
         const z0 = za + i * st, z = z0 + st / 2; let a = 1e9, b = -1e9;
         for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; if ((p[1] > z) === (q[1] > z)) continue; const x = p[0] + ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]); a = Math.min(a, x); b = Math.max(b, x); }
-        if (b > a) { env.addCollider({ minX: a, maxX: b, minZ: z0, maxZ: z0 + st, h, y0, y1: y0 + h + 0.9 }); stat.colliders++; }
+        if (!(b > a)) continue;
+        let iv = [[a, b]];
+        if (holes) for (const q of holes) if (z > q[2] && z < q[3]) iv = iv.flatMap(([u, v]) => (q[1] <= u || q[0] >= v ? [[u, v]] : [[u, q[0]], [q[1], v]].filter((s) => s[1] - s[0] > 0.05)));
+        for (const [u, v] of iv) { env.addCollider({ minX: u, maxX: v, minZ: z0, maxZ: z0 + st, h, y0, y1: y0 + h + 0.9 }); stat.colliders++; }
       }
     };
     let z0 = 1e9, z1 = -1e9; for (const p of P) { z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-    if (gapZ == null) put(z0, z1); else { put(z0, gapZ - 1.4); put(gapZ + 1.4, z1); }
+    if (holes) { const E = [z0, z1, ...holes.flatMap((q) => [q[2], q[3]])].filter((v) => v >= z0 && v <= z1).sort((a, b) => a - b); for (let i = 0; i + 1 < E.length; i++) if (E[i + 1] - E[i] > 0.02) put(E[i], E[i + 1]); } else if (gapZ == null) put(z0, z1); else { put(z0, gapZ - 1.4); put(gapZ + 1.4, z1); }
   }
   function bridge(b, wy) {
     const g = W(b.ax + 1, b.az), n = 16, L = b.bx - b.ax, hw = b.w / 2, ya = H(b.ax, b.az) + 0.1, yb = H(b.bx, b.bz) + 0.1, wood = C('#B98352'), dk = C('#8C5A34'), red = C('#C2452F');
