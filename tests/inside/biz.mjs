@@ -23,7 +23,7 @@ try {
       const { R, I, E } = window.__H, T = window.__TC3D, doors = I().doors(), places = R().places(), props = R().bizProps(), out = [];
       for (const b of E().businesses()) {
         const d = doors.find((q) => q.biz === b.id), p = props.find((q) => q.econ === b.id), pl = p && places.find((q) => q.id === p.place);
-        let how = d ? 'חנות ' + d.brand : pl ? 'מבנה ' + pl.id : b.id === 'fuel' && R().has('fuel_1') ? 'מבנה fuel_1' : b.id === 'mall' && T.api('city').mall ? 'הקניון' : b.id === 'co_port' && R().has('port') ? 'מבנה port' : b.id === 'co_air' ? 'הטרמינל' : null;
+        let how = d ? 'חנות ' + d.brand : pl ? 'מבנה ' + pl.id : b.id === 'fuel' && R().has('fuel_1') ? 'מבנה fuel_1' : b.id === 'mall' && T.api('city').mall ? 'הקניון' : b.id === 'co_port' && R().has('port') ? 'מבנה port' : b.id === 'co_bus' && R().has('busco') ? 'מבנה busco' : b.id === 'co_air' ? 'הטרמינל' : null;
         const q = d || (pl && pl.doors[0]); out.push({ id: b.id, group: b.group, name: b.name, how, off: q && b.group !== 'company' ? Math.round(Math.hypot(q.x - b.x, q.z - b.z)) : 0, bid: b.building, bid2: d ? d.bid : p ? p.bid : b.building });
       }
       return out;
