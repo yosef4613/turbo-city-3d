@@ -117,7 +117,7 @@ export function createOcclusion({ H }) {
   let S = []; // הקירות המאושרים
   let W = null, nW = 0; // [ax, az, bx, bz, nx, nz, top] לכל קיר
   let nbA = null, nbB = null; // השכן בקצה A / B (או ‎-1)
-  let near = null, nNear = 0;
+  let near = null, nNear = 0, NW = null; // NW — הקירות הקרובים ברצף: [ax, az, bx, bz, nx, nz, top] (r5-cpu: קודם גישה מפוזרת לזיכרון קר)
   const E = new Float32Array(K * NL), V = makeWedge();
   const C = new Float64Array(8); // px, py, pz, fx, fz, U, scale, פעיל
   const at = { x: 1e9, z: 0 };
@@ -183,7 +183,7 @@ export function createOcclusion({ H }) {
   function finish() {
     S = S.filter((s) => Math.hypot(s[2] - s[0], s[3] - s[1]) >= 0.8);
     nW = S.length; W = new Float32Array(nW * 7);
-    nbA = new Int32Array(nW).fill(-1); nbB = new Int32Array(nW).fill(-1); near = new Int32Array(nW);
+    nbA = new Int32Array(nW).fill(-1); nbB = new Int32Array(nW).fill(-1); near = new Int32Array(nW); NW = new Float32Array(nW * 7);
     const ends = new Map();
     S.forEach((s, i) => {
       W.set(s, i * 7);
@@ -200,7 +200,11 @@ export function createOcclusion({ H }) {
       const o = i * 7, mx = (W[o] + W[o + 2]) / 2 - px, mz = (W[o + 1] + W[o + 3]) / 2 - pz, lx = W[o + 2] - W[o], lz = W[o + 3] - W[o + 1];
       const L = Math.sqrt(lx * lx + lz * lz), d = Math.max(1, Math.sqrt(mx * mx + mz * mz) - L / 2 - MOVE);
       if (d > REACH || L < d * MINW) continue; // צר — כמעט לא חוסם
-      near[nNear++] = i;
+      // הגב פונה לכאן מכל נקודה שבתוך MOVE — לא יכול לחסום עד האיסוף הבא
+      if ((px - W[o]) * W[o + 4] + (pz - W[o + 1]) * W[o + 5] < -MOVE - 0.05) continue;
+      near[nNear] = i;
+      for (let k = 0, q = nNear * 7; k < 7; k++) NW[q + k] = W[o + k];
+      nNear++;
     }
     st.near = nNear;
   }
@@ -217,12 +221,13 @@ export function createOcclusion({ H }) {
     E.fill(-1e9);
     let nf = 0;
     for (let q = 0; q < nNear; q++) {
-      const i = near[q], o = i * 7;
-      const dax = W[o] - px, daz = W[o + 1] - pz;
-      if (-dax * W[o + 4] - daz * W[o + 5] <= 0.05) continue; // הגב — לא מצויר
-      const dbx = W[o + 2] - px, dbz = W[o + 3] - pz;
+      const o = q * 7;
+      const dax = NW[o] - px, daz = NW[o + 1] - pz;
+      if (-dax * NW[o + 4] - daz * NW[o + 5] <= 0.05) continue; // הגב — לא מצויר
+      const dbx = NW[o + 2] - px, dbz = NW[o + 3] - pz;
       let fa = dax * fx + daz * fz, fb = dbx * fx + dbz * fz;
       if (fa < NEARZ && fb < NEARZ) continue;
+      const i = near[q];
       let sa = daz * fx - dax * fz, sb = dbz * fx - dbx * fz;
       let freeA = 1, freeB = 1; // הקצה פתוח: העמודה החלקית שלו לא נחשבת
       if (fa < NEARZ) { const t = (NEARZ - fa) / (fb - fa); sa += (sb - sa) * t; fa = NEARZ; } else if (nbA[i] >= 0 && front(nbA[i], px, pz)) freeA = 0;
@@ -231,7 +236,7 @@ export function createOcclusion({ H }) {
       if (ca > cb) { let t = ca; ca = cb; cb = t; t = ia; ia = ib; ib = t; t = freeA; freeA = freeB; freeB = t; swap = true; }
       if (cb <= 0 || ca >= K || cb - ca < 1e-3) continue;
       nf++;
-      const dh = W[o + 6] - py, g = (ib - ia) / (cb - ca);
+      const dh = NW[o + 6] - py, g = (ib - ia) / (cb - ca);
       let k0 = Math.ceil(ca), k1 = Math.floor(cb); // העמודות המלאות: [k0, k1)
       if (k0 < 0) k0 = 0; if (k1 > K) k1 = K;
       let w0 = ia + (k0 - ca) * g;
