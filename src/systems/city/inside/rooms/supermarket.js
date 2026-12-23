@@ -26,7 +26,7 @@ function cart(K, full = null, solid = true) {
   if (solid) K.solid(-0.3, -0.5, 0.3, 0.55, 0.9);
 }
 export default {
-  id: 'supermarket', W: 17, D: 20, H: 4.2, grow: 0, extras: false, // הרמות — כאן בלבד (לא upgrade.js)
+  id: 'supermarket', W: 17, D: 20, H: 4.2, grow: 0, extras: false, maxTris: 13500 /* אולם של 340 מ״ר, פי 4 מחנות רגילה */, // הרמות — כאן בלבד (לא upgrade.js)
   floor: ['#ddd6c6', 11, 40], wall: '#f3eedd', ceil: '#f2efe6', trim: '#2f5a3c', frame: '#17502a',
   views: [{ name: '', x: 0, z: 2.6, yaw: Math.PI, pitch: -0.03 }, { name: 'veg', x: 3.3, z: 5.4, yaw: Math.PI * 0.74, pitch: -0.05 }, { name: 'till', x: 0.4, z: 6.6, yaw: Math.PI * 1.72, pitch: -0.05 }, { name: 'back', x: -0.5, z: 13.6, yaw: Math.PI, pitch: -0.03 }, { name: 'cold', x: -6.6, z: 6.2, yaw: Math.PI * 1.03, pitch: -0.03 }],
   build(K, o) {
