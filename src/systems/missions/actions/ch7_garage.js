@@ -211,12 +211,12 @@ const g_fix = {
   },
   tick(M, s, st, E, dt) {
     if (st.setTick) st.setTick(dt);
-    const c = REAL.rt(E), p = E.pos();
+    const c = REAL.rt(E), p = E.pos(); if (p.vid) st.car = p.vid;
     if (st.phase === 'after') { if (st.sc) { if (st.sc.tick(dt)) return 'done'; return null; } return (st.t += dt) > (s.hold || 0.6) ? 'done' : null; }
     // העוזרים עומדים ליד
     if (!st.up && D(p, st.at) < 45) { st.up = true; st.helpers.forEach((q) => { const w = rel(st.at, q.at[0], q.at[1]); st.W.npc(q.char, { ...w, h: headingOf(st.at.x - w.x, st.at.z - w.z) }); quiet(() => N(E).lookAt(q.char, st.at.x, gy(E, st.at.x, st.at.z) + 1, st.at.z)); }); }
     const near = D(p, st.stand) <= 2;
-    st.phase = near ? 'work' : 'walk';
+    st.phase = near ? 'work' : 'walk'; if (!near) rideSay(M, s, st, E, dt, st.at);
     st.req = p.vid && D(p, st.stand) < 42 ? { foot: true } : !p.vid && D(p, st.stand) > 160 ? { vehicle: true } : null;
     if (st.holding) REAL.setMark(c, null); else REAL.setMark(c, st.stand.x, st.stand.z, 1.5);
     const f = { x: st.at.x, z: st.at.z, y: st.b.group.userData.y + st.b.h };
@@ -225,6 +225,8 @@ const g_fix = {
     st.b.set(1); st.fixed = true; if (s.build === 'site_sign') st.W.mem.siteSign = st.b.group; REAL.act(M, s, E, 'install', { kind: s.build }); REAL.setMark(c, null);
     if (s.done) E.notify(s.done, { kind: 'ok', urgent: true });
     st.phase = 'after'; st.t = 0; st.req = null; if (st.onFixed) st.onFixed();
+    // הרכב שבו הגיע יוסף זז הצידה מהבמה
+    if (s.parkCar && st.car && V(E).get(st.car)) { const q = spot(E, s.parkCar); V(E).teleport(st.car, { x: q.x, z: q.z, heading: q.h }); }
     if (s.lines && s.lines.length) { st.sc = scene(M, E, st.W, { ...sceneSpec(E, s), kind: s.kind }, s.lines, { onLine: (l, k) => { if (l.act && l.act.sfx) sfx(E, l.act.sfx, 0.8); if (st.onLine) st.onLine(l, k); } }); st.sc.start(); }
     return null;
   },
@@ -504,7 +506,10 @@ export const SETS = {
   g5(M, s, st, E) {
     const W = st.W, f = site(E, 5); W.mem.rows = () => FLEETROWS && FLEETROWS(W, E); if (!W.mem.fleet) W.mem.rows();
     if (W.mem.crowd) return; const C = (W.mem.crowd = createCrowd(E, W, 60)), a = rel(f, -3, 6); C.face = a; C.cheer = 0.25;
-    for (let i = 0; i < 58; i++) { const L = i % 2 ? 1 : -1, row = (i >> 1) % 2, k = i >> 2, q = rel(f, -3 + L * (13.6 + row * 1.2 + ((i * 7) % 5) * 0.12), -9 + k * 2.55 + ((i * 13) % 7) * 0.14 + row * 0.9); C.add(q.x, q.z, headingOf(a.x - q.x, a.z - q.z)); }
+    // מאחורי הטקס (שתי שורות מול האולם), ולאורך שני הצדדים — מחוץ לדרך של הצי
+    const put = (u, v) => { const q = rel(f, u, v); C.add(q.x, q.z, headingOf(a.x - q.x, a.z - q.z)); };
+    for (let i = 0; i < 26; i++) put(-10.6 + (i >> 1) * 1.28 + (i % 2) * 0.6, -10.2 - (i % 2) * 1.25 + ((i * 7) % 5) * 0.08);
+    for (let i = 0; i < 18; i++) put(11.4 + (i % 2) * 1.2, -4 + (i >> 1) * 4.6 + ((i * 5) % 4) * 0.4); for (let i = 0; i < 14; i++) put(-17.4 - (i % 2) * 1.2, 4 + (i >> 1) * 5 + ((i * 5) % 4) * 0.4);
     // דגלי טורבו לאורך השביל, ושרשרת דגלונים
     const g = new THREE.Group(), po = new Boxes(), fl = []; g.position.set(f.x, 0, f.z); g.rotation.y = -f.h; g.userData.at = { x: f.x, z: f.z }; const cols = ['#f5b700', '#1f6fc0', '#f1f1ee'];
     for (let i = 0; i < 5; i++) for (const L of [-1, 1]) { const u = -3 + L * 12.2, v = -8 + i * 10, q = rel(f, u, v), y = gy(E, q.x, q.z); po.add(0.12, 6.2, 0.12, u, y, -v, '#c9ced2'); const m = new Boxes().add(1.7, 1.0, 0.03, 0.9, -0.5, 0, cols[(i + (L > 0 ? 1 : 0)) % 3]).add(1.7, 0.22, 0.04, 0.9, -0.1, 0, i % 2 ? '#0d2238' : '#f5b700').mesh(), h = new THREE.Group(); h.position.set(u, y + 5.9, -v); h.add(m); g.add(h); fl.push([h, i + L]); if (i < 4) for (let k = 1; k < 9; k++) { const t = k / 9; po.add(0.34, 0.4, 0.03, u, y + 5.9 - Math.sin(t * Math.PI) * 1.1 - 0.4, -v - t * 10, cols[k % 3], Math.PI / 2); } }

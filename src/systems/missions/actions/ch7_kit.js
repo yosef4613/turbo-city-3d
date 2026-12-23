@@ -137,12 +137,15 @@ const DECAL = { truck: [4.6, 2.35, 1.15], tow: [1.25, 1.38, -1.85], ambulance: [
 // mega — המשאית של מגה־מוטורס
 export function putLogo(E, vid, mega = false) {
   const v = V(E).get(vid), o = v && V(E).object3d(vid);
-  if (!o || o.userData.turboLogo) return;
+  if (!o) return;
+  // עטיפת הפרסומת שהעיר מלבישה על משאיות ומוניות (city/brands/wraps.js) — לא על רכבי הצוות
+  for (const c of o.children) if (c.name === 'brands-wrap') c.visible = false;
+  if (o.userData.turboLogo) return;
   o.userData.turboLogo = true;
   const sp = V(E).spec(v.type) || { w: 1.9, h: 1.5 }, d = DECAL[v.type] || [1.6, sp.h * 0.55, 0], L = logo(mega);
   // ארגז המשאית: לוח חלק על כל הדופן (מתחת ללוגו)
-  if (v.type === 'truck') { if (!PANEL) PANEL = new THREE.PlaneGeometry(1, 1); const M2 = mega ? new THREE.MeshStandardMaterial({ color: 0x12418f, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: TURBO, roughness: 0.55 }); for (const s of [1, -1]) { const m = new THREE.Mesh(PANEL, M2); m.scale.set(5.9, 2.5, 1); m.position.set(s * (sp.w / 2 + 0.1), 2.05, 1.05); m.rotation.y = (s * Math.PI) / 2; o.add(m); } const b = new THREE.Mesh(PANEL, M2); b.scale.set(2.36, 2.4, 1); b.position.set(0, 2.05, sp.len / 2 + 0.08); o.add(b); const c = new THREE.Mesh(L.geo, L.mat); c.scale.setScalar(0.54); c.position.set(0, 2.2, sp.len / 2 + 0.1); o.add(c); }
-  for (const s of [1, -1]) { const m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(d[0] / 4); m.position.set(s * (sp.w / 2 + (v.type === 'truck' ? 0.12 : 0.04)), d[1], d[2]); m.rotation.y = (s * Math.PI) / 2; m.name = 'turbo-logo'; o.add(m); }
+  if (v.type === 'truck') { if (!PANEL) PANEL = new THREE.PlaneGeometry(1, 1); const M2 = mega ? new THREE.MeshStandardMaterial({ color: 0x12418f, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: TURBO, roughness: 0.55 }); for (const s of [1, -1]) { const m = new THREE.Mesh(PANEL, M2); m.scale.set(5.9, 2.5, 1); m.position.set(s * (sp.w / 2 + 0.025), 2.05, 1.05); m.rotation.y = (s * Math.PI) / 2; o.add(m); } const b = new THREE.Mesh(PANEL, M2); b.scale.set(2.36, 2.4, 1); b.position.set(0, 2.05, sp.len / 2 + 0.03); o.add(b); const c = new THREE.Mesh(L.geo, L.mat); c.scale.setScalar(0.54); c.position.set(0, 2.2, sp.len / 2 + 0.05); o.add(c); }
+  for (const s of [1, -1]) { const m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(d[0] / 4); m.position.set(s * (sp.w / 2 + 0.045), d[1], d[2]); m.rotation.y = (s * Math.PI) / 2; m.name = 'turbo-logo'; o.add(m); }
 }
 
 // ---------- העולם של המשימה: מה שנשאר בין השלבים (ציוד, כלי רכב, דמויות) ----------
@@ -294,7 +297,7 @@ export function scene(M, E, W, spec, lines, o = {}) {
     }
     shot(a, here ? l.char : 'yosef', here ? other : cast[0] ? cast[0].char : 'yosef');
     if (o.onLine) o.onLine(l, k);
-    E.say(M, { kind: spec.kind || (here ? 'scene' : 'call'), lines: [l] }, () => { if (i === k) talked = true; });
+    E.say(M, { kind: a.kind || spec.kind || (here ? 'scene' : 'call'), lines: [l] }, () => { if (i === k) talked = true; });
   }
   function quietNpc() { const l = lines[i]; if (n && l && n.get(l.char)) { n.talk(l.char, false); n.point(l.char, false); n.wave(l.char, false); } }
   const S = {

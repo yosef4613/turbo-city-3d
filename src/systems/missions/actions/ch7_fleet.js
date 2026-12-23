@@ -96,7 +96,8 @@ function followers(W, E, lead, types) {
   return C;
 }
 const lowQ = (E) => quiet(() => E.api('render').quality()) === 'low';
-function thin(W, E, d) { const T = E.api('traffic'), was = quiet(() => T.density()); quiet(() => T.setDensity(d)); const back = () => { if (Number.isFinite(was)) quiet(() => T.setDensity(was)); }; W.onEnd(back); return back; }
+function thin(W, E, d) { const T = E.api('traffic'), was = quiet(() => T.density()); quiet(() => T.setDensity(d)); const Q = E.api('police'); quiet(() => { Q.setEnabled(false); if (Q.clear) Q.clear('convoy'); }); // בשיירה — בלי מרדף משטרה על נגיעה
+  let on = true; const back = () => { if (!on) return; on = false; if (Number.isFinite(was)) quiet(() => T.setDensity(was)); quiet(() => Q.setEnabled(true)); }; W.onEnd(back); return back; }
 const CONVOY = ['tow', 'ambulance', 'pickup', 'taxi'];
 const g_convoy = {
   wantsInteract: () => true,
