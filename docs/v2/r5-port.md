@@ -49,7 +49,7 @@
 - `node tests/port/sim.mjs` — בלי דפדפן, 6 שנ': 30 דקות × 5 זרעים, בלי תקיעות, חפיפות וכפילויות.
 - `node tests/port/fleet.mjs` — בלי דפדפן: 4 שעות של אוניות.
 - `TC3D_DIST=<dist> node tests/port/cycle.mjs` — עומדים על הרציף ועוקבים אחרי מכולה עד השער ועד הרכבת.
-- `node tools/portshot.mjs` / `node tools/portstate.mjs` — צילום ומצב לאורך זמן.
+- `node tools/portshot.mjs` / `node tools/portstate.mjs` — צילום ומצב לאורך זמן. `tools/portphotos.mjs` — צילומי הדוח; רכבים מצוירים לפי מבט השחקן, לכן הוא חייב לעמוד קרוב ולפנות אליהם, אחרת המשאית חסרה בצילום.
 
 ## ביצועים (low, ‏SwiftShader בענן, מול int-21; לא נבדק על מחשב אמיתי)
 | איפה השחקן | תוספת חישוב לצעד | קריאות ציור |
