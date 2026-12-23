@@ -747,9 +747,9 @@ export default function createRender() {
     lostTimer = setTimeout(() => { if (lost && !ctx.test) showOverlay('fail'); }, LOST_WAIT_MS);
   }
   // המערכים שיצאו מהזיכרון אחרי ההעלאה (keep.js) חוזרים לפני הפריים הבא; משהו חסר — הדף נטען מחדש מהשמירה
-  const keep = createKeep({ off: ctx.params.get('keep') === '0' });
+  let keep = null;
   async function onRestored() {
-    if (keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
+    if (keep && keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
     lost = false;
     restoredCount++;
     clearTimeout(lostTimer);
@@ -798,9 +798,9 @@ export default function createRender() {
     canvas: () => (renderer ? renderer.domElement : null),
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
-    keepGeometry: (g) => keep.geometry(g),
-    keepTexture: (t) => keep.texture(t),
-    keepStats: () => keep.stats(),
+    keepGeometry: (g) => (keep ? keep.geometry(g) : g),
+    keepTexture: (t) => (keep ? keep.texture(t) : t),
+    keepStats: () => (keep ? keep.stats() : null),
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);
@@ -906,6 +906,7 @@ export default function createRender() {
       const wantAuto = !QUALITIES.includes(qs); // 'auto' (ברירת המחדל) או ערך לא מוכר
       quality = wantAuto ? 'medium' : qs;
 
+      keep = createKeep({ off: ctx.params.get('keep') === '0' });
       scene = new THREE.Scene();
       if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
@@ -1241,6 +1242,7 @@ export default function createRender() {
       if (scene) scene.environment = null;
       uninstallAtmosphere();
       uninstallTone();
+      if (keep) keep.dispose();
       clearTimeout(lostTimer);
       if (overlay) { overlay.remove(); overlay = null; }
       if (vignetteEl) { vignetteEl.remove(); vignetteEl = null; }
