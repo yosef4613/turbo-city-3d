@@ -14,7 +14,7 @@ import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const has = (k) => argv.includes('--' + k);
-const FROM = opt('from', 'm21'), UPTO = opt('upto', 'm30'), STEP0 = +opt('step', 0);
+const FROM = opt('from', 'm21'), UPTO = opt('upto', 'm30'), STEP0 = opt('step', null) === null ? null : +opt('step', 0); // --step=0: להתחיל את המשימה ישר, בלי הרצף שלפניה
 const EVERY = +opt('every', 25), SHOTS_ON = has('shots');
 const DIST = path.resolve(opt('dist', path.join(ROOT, 'dist')));
 const OUT = path.resolve(opt('out', '/tmp/tc3d_shots/play56'));
@@ -186,11 +186,11 @@ async function between() {
 async function play(id) {
   // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
   let s = await st(), w = 0;
-  const step0 = STEP0 && id === FROM;
+  const step0 = STEP0 !== null && id === FROM;
   while (!(s.a && s.a.id === id) && w < 24000) {
     await run(60); w += 60; s = await st();
     if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev((old) => { const M = window.__TC3D.api('missions'); if (old) M.complete(); else M.abort(); }, s.a.id < FROM); continue; } // משימה מוקדמת שנשארה פתוחה מהדילוג — מסיימים
-    if (step0 && s.avail.some((a) => a.id === id)) break;
+    if (step0) break;
     if (w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); else if (w >= 600) await tap('mission'); }
   }
   if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
