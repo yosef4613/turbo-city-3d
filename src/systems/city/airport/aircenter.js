@@ -8,7 +8,7 @@ import { K } from '../materials.js';
 import { FONT } from '../brands.js';
 import { stripe, polyStripe, dashed, paintText, flatRect } from './util.js';
 import { filletPath } from './layout.js';
-import { PL, MET, CON, ASP, PAV, C, slab, block, bench, bollard, annulus, disc, stallLines, post } from './landside/prims.js';
+import { PL, MET, CON, ASP, PAV, C, slab, block, bench, bollard, disc, stallLines, post } from './landside/prims.js';
 
 const LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], GLOW = [K.GLOW, 0, 3, 0];
 const N = { navy: col('#12293A'), navyL: col('#1d3f58'), white: col('#F2F1EC'), whiteD: col('#D9DAD6'), gold: col('#F5B700'), sky: col('#62C8F4'), glass: col('#9CC6DA'), roof: col('#E3E7E9'), under: col('#C3CACF'), floor: col('#B9BDBF'), warm: col('#FFF1D2') };
@@ -89,9 +89,11 @@ function windowArt(x, w, h, kind, body, band) {
   x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.moveTo(w * 0.1, 0); x.lineTo(w * 0.24, 0); x.lineTo(w * 0.05, h); x.lineTo(-w * 0.09, h); x.fill();
 }
 
-export function buildAircenter(L, env) {
+export function buildAircenter(L, env0) {
+  // הכול באריח אחד משלנו (ולא של הטרמינל): אחרת הסימונים והפרטים נעלמים לפי המרחק מהטרמינל
+  const env = Object.assign(Object.create(env0), { geo: (x, z, ly) => env0.geo(AIR.doorS.x, AIR.doorS.z, ly === 'base' ? 'ground' : ly) });
   const A = AIR, G = A.G, H = A.hall, R = A.hangar, gg = (x, z) => env.geo(x, z, 'ground'), gm = (x, z) => env.geo(x, z, 'marks'), g = env.geo(H.x0, H.z0, 'walls'), board = env.signBoard;
-  const yT = G + 0.1, yM = yT + 0.03;
+  const yT = G + 0.1, yM = yT + 0.045;
   const sign = (cell, w, h, x, y, z, ry, em = [0.3, 0.9]) => board && board.add(cell, new THREE.PlaneGeometry(w, h), x, y, z, ry, em);
   const cell = (w, h, fn) => (board ? board.cell(w, h, fn, 512) : null);
 
@@ -168,8 +170,7 @@ export function buildAircenter(L, env) {
   // ========== הרחבה: מנחתים, קו הסעה, שרוול תדלוק ==========
   for (const p of A.pads) {
     const m = gm(p.x, p.z), wh = C.white;
-    disc(gg(p.x, p.z), p.x, p.z, p.r + 0.6, yT + 0.012, col('#5a6166'), CON); annulus(m, p.x, p.z, p.r - 0.35, p.r, yM + 0.012, wh, [K.MARK, 0, 3, 0]);
-    annulus(m, p.x, p.z, p.r + 0.2, p.r + 0.55, yM + 0.012, N.gold, [K.MARK, 0, 3, 0]);
+    disc(gg(p.x, p.z), p.x, p.z, p.r + 0.6, yT + 0.012, col('#5a6166'), CON); for (const [r, w, c] of [[p.r - 0.2, 0.35, wh], [p.r + 0.38, 0.3, N.gold]]) polyStripe(m, Array.from({ length: 49 }, (_, i) => [p.x + Math.cos((i / 48) * Math.PI * 2) * r, p.z + Math.sin((i / 48) * Math.PI * 2) * r]), w, yM + 0.02, c);
     for (const s of [-1, 1]) stripe(m, p.x + s * 1.7, p.z - 2.8, p.x + s * 1.7, p.z + 2.8, 0.75, yM + 0.016, wh); stripe(m, p.x - 1.7, p.z, p.x + 1.7, p.z, 0.75, yM + 0.016, wh);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.cyl(p.x + Math.cos(a) * (p.r + 0.95), yT, p.z + Math.sin(a) * (p.r + 0.95), 0.13, 0.1, 0.14, 6, i % 2 ? N.sky : N.warm, LAMP); }
   }

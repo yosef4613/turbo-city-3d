@@ -63,7 +63,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     // הצד של העיר של הטרמינל (מכונה 35, גרסה 2): חזית, תחנות, חניון, השכרה, מלון — בקובץ נפרד; מחליף את סככת המוניות ועמוד המלון הישנים של signs.js
     let landside = null;
     try { landside = yield* buildLandsideSteps(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
-    yield; safe('aircenter', () => buildAircenter(L, aenv)); // מרכז התעופה הפרטי (r5-air-shop)
+    yield; safe('aircenter', () => buildAircenter(L, env)); // מרכז התעופה הפרטי (r5-air-shop)
     if (landside) L.extraHalos = landside.halos;
     yield; safe('lights', () => buildLights(L, aenv, parts.tower));
     yield;
