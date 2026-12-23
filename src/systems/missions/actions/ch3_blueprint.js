@@ -463,7 +463,12 @@ export const HANDLERS = {
       if (!SET) { cleanup(st, E); Object.assign(st, { n: 0, phase: 'put' }); buildSet(E); }
       const N = ensureCrew(E);
       if (st.phase === 'put') {
-        if (!st.put) return null;
+        if (!st.put) {
+          // בין רמז לרמז יוסף ליד השולחן והמצלמה מולו. 12 שניות בלי F — מניח לבד
+          if (st.n > 0 && !st.locked && near(E)) { lock(st, E); st.cam = st.cam || createCam(E); st.cam.go(tableShot(), tableShot(), 0.1); }
+          if (st.n > 0 && st.locked) { st.cam.tick(dt); if ((st.wait = (st.wait || 0) + dt) > 12) putItem(M, s, st, E); }
+          return null;
+        }
         st.cam.tick(dt);
         st.put.t += dt;
         placeItem(st.put.i, st.put.t / 0.8, st.put.from);
@@ -472,7 +477,7 @@ export const HANDLERS = {
           pose(E, null); st.posed = false;
           sfx(E, 'click', 0.6);
           if (st.n >= 3) decodeSeq(M, s, st, E);
-          else { st.cam.end(); unlock(st, E); if (N) N.gesture(SHAB, 'thanks', 1.2); }
+          else { st.wait = 0; if (N) N.gesture(SHAB, 'thanks', 1.2); } // המצלמה נשארת על השולחן: מאחוריו מצלמת המשחק נכנסת ללוח הכלים
           M.dirty = true;
         }
       } else if (st.phase === 'seq') {
