@@ -347,7 +347,7 @@ function raceStage(k) {
       const g = Math.round((lead.drv.progress() - S.ps) / 5) * 5, left = Math.max(0, Math.round((finS - S.ps) / 50) * 50);
       return `${g > 0 ? `גדעון ${g} מ' לפניך` : g < 0 ? `אתה מוביל · גדעון ${-g} מ' מאחור` : 'צמודים!'} · עוד ${left} מ' למגדלור`;
     },
-    exit() { const pv = E.pos().vid; if (pv) V.setDamageMul(pv, 1); if (!S.dark) E.api('ui').fade(false, 200); },
+    exit() { if (st.result && st.result.place > 1) losses++; const pv = E.pos().vid; if (pv) V.setDamageMul(pv, 1); if (!S.dark) E.api('ui').fade(false, 200); },
     debug: () => ({ mode: S.mode, ps: Math.round(S.ps), lat: Math.round(S.lat * 10) / 10, finS: Math.round(finS), startS, total: line && Math.round(line.total), fixes: S.fixes || 0, crowd: crowd && crowd.list.length, zones: S.zones.map((z) => [Math.round(z.d), z.side, z.got]), first: S.first, start: st.start, corners: line && line.corners().map((c) => [Math.round(c.s), c.dir]), lead: lead && Math.round(lead.drv.progress()) }),
     line: () => line, racer: (o) => createRacer(line, o), rivals: () => st.rivals, // לבדיקות: הבוט נוהג על אותו קו
   };
