@@ -12,16 +12,20 @@ import * as D from './expo_data.js';
 import * as L from './expo_logic.js';
 import * as Art from './expo_art.js';
 import { expoCar } from './expo_cars.js';
+import { mkInfo } from '../../vehicles/specs.js';
 import { toStoreys, furnisher, placeOf, pt, at, M, art, sheet, sheetStep, effects } from './civic_build.js';
 
 const C = D.PAL;
 const WALL = m('plaster', '#6f8499'), LOW = m('plaster', '#3f556e'), TRIM = m('metal', '#c79a3e', { gloss: 0.7 }), BASE = m('flat', '#22303f');
-const FLOOR = m('terrazzo', '#d3d8dd', { gloss: 0.55, scale: 2.2 }), CEIL = m('plaster', '#5a6d80');
+const FLOOR = m('terrazzo', '#a6afb9', { gloss: 0.5, scale: 2.2 }), CEIL = m('plaster', '#5a6d80');
 const TRUSS = m('metal', '#e3e7ea', { gloss: 0.5 }), TRUSSY = m('flat', '#f2b92c', { gloss: 0.3 }), NAVY = m('plaster', '#1d3148'), NAVY2 = m('plaster', '#2a4361');
-const WHITE = m('flat', '#f3f4f2', { gloss: 0.45 }), PADTOP = m('flat', '#eef0ef', { gloss: 0.75 }), STEELD = m('metal', '#59636d', { gloss: 0.5 }), STEEL = M.steel, CHROME = M.chrome, DARK = M.dark;
+const WHITE = m('flat', '#d4d3cc', { gloss: 0.45 }), PADTOP = m('flat', '#c3c7ca', { gloss: 0.7 }), STEELD = m('metal', '#59636d', { gloss: 0.5 }), STEEL = M.steel, CHROME = M.chrome, DARK = M.dark;
 const GLOW_SKY = m('flat', '#7fd4ff', { glow: 1 }), GLOW_WARM = m('flat', '#ffe7b8', { glow: 1 }), GLOW_GOLD = m('flat', '#ffc94d', { glow: 0.9 }), GLOW_RED = m('flat', '#ff5a48', { glow: 0.9 });
 const CARPET = m('carpet', '#a03a42'), GOLD = m('flat', '#e0b25a', { gloss: 0.6 }), OAK = m('veneer', '#c08a50', { gloss: 0.35 }), WOODD = m('veneer', '#7a4e2e', { gloss: 0.25 });
 const FLAT = m('flat', '#ffffff');
+const DECK = 1.05; // גובה הפודיום שעל הבמה המסתובבת
+/** רכב הדגל מוגדל מעט (כמה שהבמה מרשה), כדי שיראו אותו מהדלת */
+const flagScale = (car) => Math.max(1, Math.min(1.4, 10.8 / mkInfo(car.id).len));
 const slotT = (s) => { const p = pt(s.x, s.z, s.ry); return { x: p.x, z: p.z, yaw: p.yaw }; };
 const item = (id) => D.FURNITURE.find((q) => q.id === id);
 /** מקומי (x ימינה, z אחורה, הפנים אל ‎-z) → קומה */
@@ -68,8 +72,9 @@ const DRAW = {
     for (let i = 0; i < 6; i++) K.solid(p.x, p.z, 2 * (R + 0.3) * Math.cos(Math.PI / 12), 2 * (R + 0.3) * Math.sin(Math.PI / 12), i * Math.PI / 6, 0.6, { noShadow: i !== 0 && i !== 3 });
     K.prop('turntable', [p.x, p.z, 0], (g) => {
       g.cyl(0, 0.42, 0, R - 0.1, R - 0.15, 0.16, STEELD, 40, { top: m('metal', '#dfe3e6', { gloss: 0.8 }) });
-      g.cyl(0, 0.58, 0, R * 0.62, R * 0.62, 0.008, m('flat', '#2a3b52', { gloss: 0.8 }), 36); g.cyl(0, 0.586, 0, R * 0.2, R * 0.2, 0.006, GOLD, 24);
-      ring(g, R - 0.45, 0.575, 0.12, 0.012, GOLD, 40); ring(g, R * 0.64, 0.58, 0.07, 0.012, GLOW_WARM, 36);
+      g.cyl(0, DECK, 0, R * 0.2, R * 0.2, 0.006, GOLD, 24);
+      g.cyl(0, 0.58, 0, R * 0.66, R * 0.62, DECK - 0.58, m('metal', '#59636d', { gloss: 0.6 }), 36, { top: m('flat', '#2a3b52', { gloss: 0.8 }) }); ring(g, R * 0.64, DECK - 0.09, 0.05, 0.05, GLOW_WARM, 36);
+      ring(g, R - 0.45, 0.575, 0.12, 0.012, GOLD, 40);
       for (let i = 0; i < 12; i++) { g.at(0, 0, (i / 12) * Math.PI * 2, 0); g.box(0, 0.582, -(R - 1.15), 0.09, 0.008, 0.8, i % 3 ? STEELD : GLOW_GOLD); } g.at(0, 0, 0, 0);
     });
   },
@@ -100,7 +105,7 @@ const DRAW = {
   engine_cut(K, p) {
     K.put(p, p.w, p.d, 2.3, (g) => {
       g.box(0, 0, 0.05, p.w, 0.22, p.d - 0.1, NAVY2, { bev: 0.04 }); g.box(0, 0.22, -0.05, p.w - 0.2, 0.03, p.d - 0.35, STEEL); g.box(0, 0.04, -p.d / 2 + 0.06, p.w - 0.3, 0.06, 0.04, GLOW_GOLD);
-      g.box(0, 0.22, p.d / 2 - 0.14, p.w, 2.1, 0.08, m('plaster', '#d8dee3'), { ao: 0.95 });
+      g.box(0, 0.22, p.d / 2 - 0.14, p.w, 2.1, 0.08, NAVY, { ao: 0.95 }); g.box(0, 2.3, p.d / 2 - 0.17, p.w, 0.05, 0.05, GLOW_SKY, { bottom: true });
       for (let k = 0; k < 4; k++) {
         const x = -1.875 + k * 1.25;
         g.cyl(x, 0.25, 0.18, 0.1, 0.08, 0.3, STEELD, 8); g.box(x, 0.55, 0.32, 0.45, 0.42, 0.1, STEELD, { bev: 0.04, bottom: true });
@@ -134,7 +139,7 @@ const DRAW = {
   gearbox_stand(K, p) {
     K.put(p, p.w, p.d, p.h, (g) => {
       g.box(0, 0, 0, p.w, 0.14, p.d, NAVY2, { bev: 0.04 }); g.box(0, 0.14, 0.12, 2.7, 0.28, 0.6, STEELD, { bev: 0.05 }); g.box(0, 0.04, -p.d / 2 - 0.01, p.w - 0.3, 0.05, 0.03, GLOW_GOLD);
-      g.box(0, 0.42, 0.42, 2.8, 1.38, 0.07, m('plaster', '#d8dee3'), { bottom: true });
+      g.box(0, 0.42, 0.42, 2.8, 1.38, 0.07, NAVY, { bottom: true }); g.box(0, 1.8, 0.4, 2.8, 0.05, 0.05, GLOW_SKY, { bottom: true });
       for (const x of [-1.35, 1.6 - 0.2]) { g.box(x, 0.42, 0.12, 0.1, 0.95, 0.4, STEEL, { bev: 0.02 }); }
       g.rod([-1.4, 1.25, 0.1], [-0.88, 1.25, 0.1], 0.03, CHROME, 8); g.rod([-0.78, 1.25, 0.1], [1.42, 1.25, 0.1], 0.03, CHROME, 8); g.rod([-1.3, 0.72, 0.1], [1.42, 0.72, 0.1], 0.03, CHROME, 8);
       for (const x of [-0.95, -0.5, -0.02, 0.44, 0.92, 1.25]) g.box(x, 1.72, 0.37, 0.3, 0.06, 0.02, x === -0.5 ? GOLD : STEEL);
@@ -145,7 +150,7 @@ const DRAW = {
     K.put(p, p.w, p.d, p.h, (g) => {
       g.box(0, 0, 0, p.w, 0.1, p.d, NAVY2, { bev: 0.03 });
       for (const x of [-0.8, 0.8]) { g.box(x, 0.1, 0.4, 0.12, 2.15, 0.12, STEEL, { bev: 0.02 }); g.rod([x, 0.12, -0.1], [x, 1.1, 0.4], 0.03, STEELD, 6); }
-      g.box(0, 2.18, 0.4, 1.72, 0.12, 0.14, TRUSSY, { bev: 0.02, bottom: true }); g.box(0, 0.1, 0.45, 1.6, 1.9, 0.05, m('plaster', '#d8dee3'));
+      g.box(0, 2.18, 0.4, 1.72, 0.12, 0.14, TRUSSY, { bev: 0.02, bottom: true }); g.box(0, 0.1, 0.45, 1.6, 1.9, 0.05, NAVY); g.box(0, 2.0, 0.43, 1.6, 0.05, 0.05, GLOW_SKY);
       g.box(0, 0.1, -0.05, 1.5, 0.08, 0.5, DARK); for (const x of [-0.66, 0.66]) g.cyl(x, 0.1, -0.05, 0.1, 0.1, 0.12, STEEL, 12);
     }, { a: 0.3 });
   },
@@ -208,13 +213,13 @@ function after(K) {
   for (let z = 10.5; z < 26; z += 2.6) for (const s of [-1, 1]) strip(s * 2.2, s * 2.45, z, z + 0.9, GOLD, 0.015);
   // אזור הטכנולוגיה והקפה — משטחים בצבע משלהם
   strip(26.5, 41.8, 10, 45.5, m('concrete', '#9fb0bc', { gloss: 0.3 }), 0.008); strip(26.3, 26.5, 10, 45.5, GLOW_SKY, 0.012);
-  strip(-20, 22, 47, 57.8, m('herring', '#c49564', { gloss: 0.35 }), 0.008);
+  strip(-20, 22, 47, 57.8, m('wood', '#99683c', { gloss: 0.3, scale: 1.6 }), 0.008); strip(-15, 15, 48.6, 54.6, m('carpet', '#2f5570'), 0.012);
   // קירות: עמודונים, פסי אור ושני פסים אופקיים
   K.G.at(0, 0, 0, 0);
   const G = K.G, w = R.x1 - R.x0, d = R.z1 - R.z0, cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2;
   for (const y of [3.22, 11.0]) { for (const z of [R.z0 + 0.12, R.z1 - 0.12]) G.box(cx, y, z, w - 0.3, 0.09, 0.08, y < 5 ? GLOW_SKY : GLOW_WARM, { bottom: true }); for (const x of [R.x0 + 0.12, R.x1 - 0.12]) G.box(x, y, cz, 0.08, 0.09, d - 0.3, y < 5 ? GLOW_SKY : GLOW_WARM, { bottom: true }); }
   for (const x of [R.x0 + 0.2, R.x1 - 0.2]) for (const z of [8, 18, 28, 38, 48]) { G.box(x, 0, -z, 0.3, 12.8, 0.8, NAVY2, { bev: 0.05 }); G.box(x + (x < 0 ? 0.16 : -0.16), 3.6, -z, 0.04, 7, 0.16, GLOW_SKY); }
-  for (let x = -36; x <= 36; x += 9) { G.box(x, 0, R.z0 + 0.2, 0.7, 12.8, 0.3, NAVY2, { bev: 0.05 }); G.box(x, 3.6, R.z0 + 0.37, 0.14, 7, 0.04, x % 18 ? GLOW_WARM : GLOW_SKY); }
+  for (const x of [-36, -27, -18, -11, 11, 18, 27, 36]) { G.box(x, 0, R.z0 + 0.2, 0.7, 12.8, 0.3, NAVY2, { bev: 0.05 }); G.box(x, 3.6, R.z0 + 0.37, 0.14, 7, 0.04, x % 18 ? GLOW_WARM : GLOW_SKY); }
   // גשרי תאורה וזרקורים מעל כל משטח ומעל הבמה
   const can = (px, pz, tx, tz) => { const x = -px, z = -pz, dx = -tx - x, dz = -tz - z, l = Math.hypot(dx, dz) || 1; G.rod([x, 9.45, z], [x, 11.2, z], 0.025, STEELD, 4); G.rod([x, 9.45, z], [x + (dx / l) * 0.45, 8.9, z + (dz / l) * 0.45], 0.2, DARK, 8); G.ball(x + (dx / l) * 0.47, 8.87, z + (dz / l) * 0.47, 0.17, 0.06, 0.17, GLOW_WARM, 8, 6); };
   for (const s of D.SLOTS) { can(s.x - s.side * 3.6, s.z - 2, s.x, s.z); can(s.x - s.side * 3.6, s.z + 2, s.x, s.z); }
@@ -234,7 +239,7 @@ const LAMPS = [
   ...[15, 24.6, 33.4, 41].map((z) => lamp(32.4, z, { power: 0.95, range: 4.6 })),
   lamp(-12, 51, { power: 0.8, range: 5 }), lamp(0, 53, { power: 1, range: 6 }), lamp(12, 51, { power: 0.8, range: 5 }), lamp(20, 53, { power: 0.8, range: 4 }),
 ];
-const STYLE = { hall: { style: 'lobby', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 3.2, rail: TRIM, base: BASE, ceil: CEIL, light: 0.92, lamps: LAMPS, windows: [{ side: 'w', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'w', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'w', a: 43, b: 53, y0: 7, y1: 10.2 }, { side: 'e', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'e', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'e', a: 43, b: 53, y0: 7, y1: 10.2 }] } };
+const STYLE = { hall: { style: 'lobby', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 3.2, rail: TRIM, base: BASE, ceil: CEIL, light: 0.78, lamps: LAMPS, windows: [{ side: 'w', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'w', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'w', a: 43, b: 53, y0: 7, y1: 10.2 }, { side: 'e', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'e', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'e', a: 43, b: 53, y0: 7, y1: 10.2 }] } };
 
 /* ===================== חלקים נעים: ארבע רשתות מופעים בחומר של החדר ===================== */
 function unit(draw) { const g = new RoomGeo(600); g.room('*'); g.at(0, 0, 0, 0); draw(g); return g.build().geo; }
@@ -520,7 +525,7 @@ export default (place) => ({
       if (stageCar) stageCar.dispose();
       const c = D.THEMES[theme].cars[idx]; stageCar = R.cars.full(c.id, c.color); deck.add(stageCar.grp); return stageCar;
     };
-    R.stageCar(L.themeNow(R.ex), R.ex.stage.pick).grp.position.y = D.STAGE.h;
+    { const c = R.stageCar(L.themeNow(R.ex), R.ex.stage.pick); c.grp.position.y = DECK; c.grp.scale.setScalar(flagScale(c)); }
     R.retheme = () => {
       endInspect(R); const t = L.themeNow(R.ex);
       R.cars.build(t).then(() => { if (R.boards) { R.boards.draw(t); R.redraw('stage'); } });
@@ -546,7 +551,7 @@ export default (place) => ({
     if (R.st.x < 6) R.mech.update(ex, t); // אזור הטכנולוגיה (‎+x בתוכנית = ‎-x בערכה)
     // הבמה
     const sp = L.stagePose(ex.stage, t), car = R.stageCar(L.themeNow(ex), sp.car ?? ex.stage.pick), k = Math.max(0.02, 1 - sp.drop);
-    R.props.turntable.rotation.y = sp.angle; car.grp.scale.setScalar(k); car.grp.position.y = D.STAGE.h;
+    R.props.turntable.rotation.y = sp.angle; car.grp.scale.setScalar(k * flagScale(car)); car.grp.position.y = DECK;
     sheetStep(R, false);
     const In = R.insp;
     if (In) {

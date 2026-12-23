@@ -74,7 +74,7 @@ export const FURNITURE = [
   F('chassis', 'chassis', 33, 24.6, 3, 5.6, 1.2, -H * 0.55),
   F('gearbox', 'gearbox_stand', 32, 33.4, 3, 1.6, 1.8, -H),
   F('suspension', 'susp_rig', 32, 41, 2.4, 1.4, 2.1, -H),
-  ...[['engine', 15], ['chassis', 24.6], ['gearbox', 33.4], ['suspension', 41]].map(([k, z]) => deco('tech_sign_' + k, 'sign', 41.85, 2.6, z, 4, 0.08, 1.8, -H, { art: 'techBoard', tech: k })),
+  ...[['engine', 10], ['chassis', 24.6], ['gearbox', 33.4], ['suspension', 41]].map(([k, z]) => deco('tech_sign_' + k, 'sign', 41.85, 2.6, z, 4, 0.08, 1.8, -H, { art: 'techBoard', tech: k })),
   F('tool_cart', 'tool_cart', 37.6, 27.4, 1.2, 0.6, 1, -H),
   F('rail_tech_1', 'post_rope', 28.6, 19.6, 0.2, 0.2, 1), F('rail_tech_2', 'post_rope', 28.6, 29.2, 0.2, 0.2, 1),
   // ---------- דוכני היצרנים (‎-x, לאורך הקיר) ----------
