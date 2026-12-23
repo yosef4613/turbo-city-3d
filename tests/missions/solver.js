@@ -37,6 +37,11 @@ window.__solveMission = function solveMission(id, opts) {
     }
   };
   let last = '', same = 0, guard = 0, lastTg = null;
+  // הכניסה למבנה (city.rooms) טוענת קובץ, והפותר רץ בצעד אחד בלי המתנה — לכן כאן m18 היא עם השיחה בשער.
+  // המשרד עצמו נבדק בהליכה: ch34_play.mjs
+  const C = T.api('city'), rooms0 = C.rooms;
+  if (rooms0 && id === 'm18') C.rooms = () => null;
+  try {
 
   const premature = [];
   while (guard++ < (opts.guard || 6000)) {
@@ -223,4 +228,5 @@ window.__solveMission = function solveMission(id, opts) {
   out.failed = seen.filter((e) => e.type === 'mission:failed').map((e) => e.payload.id + ':' + (e.payload.code || e.payload.reason));
   if (!out.ok && !out.why) out.why = M.active() ? 'לא הסתיימה: ' + JSON.stringify(M.active()) : 'אין mission:completed';
   return out;
+  } finally { C.rooms = rooms0; }
 };
