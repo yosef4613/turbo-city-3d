@@ -59,7 +59,7 @@ window.__p = (() => {
     for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const total = lens[lens.length - 1], k0 = key(M.active()), t0 = (M.active() || {}).target;
     const tk = (t) => (t ? Math.round(t.x) + ',' + Math.round(t.z) : '');
-    let s = 0, i = 1, ticks = 0, stuck = 0, rev = 0, revs = 0, unstuck = 0, maxK = 0;
+    let s = 0, i = 1, ticks = 0, stuck = 0, rev = 0, revs = drive.k === k0 ? drive.revs || 0 : 0, unstuck = 0, maxK = 0;
     const at = (d) => { d = Math.max(0, Math.min(total, d)); let j = 1; while (j < pts.length - 1 && lens[j] < d) j++; const t = (d - lens[j - 1]) / Math.max(1e-6, lens[j] - lens[j - 1]); return [pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * t, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * t]; };
     const N = 5;
     while (ticks < (o.max || 1500)) {
@@ -85,8 +85,8 @@ window.__p = (() => {
       }
       maxK = Math.max(maxK, Math.round(spd * 3.6));
       if (spd < 0.8 && ticks > 60 && vmax > 0) stuck += N; else stuck = Math.max(0, stuck - N);
-      if (stuck > 150 && !rev) { rev = 80; stuck = 0; revs++; }
-      if (revs >= 3) { const q = at(s + 14), q2 = at(s + 18); V.teleport(vid, { x: q[0], z: q[1], heading: Math.atan2(q2[0] - q[0], -(q2[1] - q[1])) }); revs = 0; unstuck++; }
+      if (stuck > 150 && !rev) { rev = 80; stuck = 0; revs++; drive.k = k0; drive.revs = revs; }
+      if (revs >= 3) { const q = at(s + 14), q2 = at(s + 18); V.teleport(vid, { x: q[0], z: q[1], heading: Math.atan2(q2[0] - q[0], -(q2[1] - q[1])) }); revs = drive.revs = 0; unstuck++; }
       if (rev > 0) { rev -= N; set('up', false); set('down', true); set(err > 0 ? 'left' : 'right', true); set(err > 0 ? 'right' : 'left', false); }
       else { set('down', vmax === 0 ? spd > 0.3 : spd > vmax + 2); set('up', spd < vmax); set('left', err < -0.06); set('right', err > 0.06); }
       step(N); ticks += N;
@@ -168,6 +168,8 @@ async function enterCar(vid) {
   if (!v) return false;
   const s = await st();
   if (s.vid === vid) return true;
+  // התחלה מאמצע הסיפור: הרכב בקצה השני של העיר. בסיפור האמיתי יוסף כבר לידו — לא הולכים ברגל 2 ק"מ (12 דקות משחק ריקות)
+  if (Math.hypot(v.x - s.p.x, v.z - s.p.z) > 150) { if (s.vid) { await tap('use'); await run(100); } await ev((v) => window.__TC3D.api('player').teleport(v.x + Math.cos(v.h) * 4, v.z + Math.sin(v.h) * 4, v.h), v); await run(60); return enterCar(vid); }
   if (s.vid) { await tap('use'); await run(100); }
   // כמו שחקן: אם הרכב כבר ביד — E מיד, בלי להקיף אותו (הבודק נתקע 200 שניות מול האמבולנס ב-m22)
   if (!s.vid && Math.hypot(v.x - s.p.x, v.z - s.p.z) < 5) { await tap('use'); await run(150); if ((await st()).vid === vid) return true; }
@@ -175,7 +177,7 @@ async function enterCar(vid) {
   const near = (s.p.x - v.x) * Math.cos(v.h) + (s.p.z - v.z) * Math.sin(v.h) > 0 ? 1 : -1;
   for (let k = 0; k < 3; k++) {
     const side = near * (k % 2 ? -2.2 : 2.2);
-    for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
+    for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; const q = (await st()).p; if (Math.hypot(v.x - q.x, v.z - q.z) < 4.7) break; /* סירה: אי אפשר להקיף אותה — לוחצים מהרציף */ }
     await tap('use'); await run(110);
     if ((await st()).vid === vid) return true;
   }
@@ -206,7 +208,7 @@ async function play(id) {
   if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
-  let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
+  let watch = 0, last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
   const rows = [];
   while (guard++ < 2500) {
     s = await st();
@@ -225,6 +227,7 @@ async function play(id) {
       continue;
     }
     if (s.tick - sinceShot > EVERY * 60) { sinceShot = s.tick; await shot(`${id}_${a.stepId}_${a.phase || a.type}_t`); }
+    if (s.tick - stepT > 60 * 90 && s.tick - (watch || 0) > 60 * 60) { watch = s.tick; log('   … ' + JSON.stringify(await ev(() => { const T = window.__TC3D, P = T.api('player').position(), C = T.api('city'), R = C.rooms && C.rooms(), a = T.api('missions').active() || {}; return { p: [Math.round(P.x), Math.round(P.z), +(P.y || 0).toFixed(1)], pl: T.state().player.state, room: R && R.state(), rb: R && R.building && R.building(), intro: a.intro, needVid: a.needVid, busy: (T.state().player.rescue || {}).busy }; })) + ' שליטה ' + s.ctl); }
     if (++same > 900 || s.tick - stepT > 60 * 60 * 12) { log('⚠ תקוע ב-' + k); await shot(`${id}_STUCK`); break; }
     const slice = EVERY * 30;
     if (has('resume') && resumed !== a.stepId && ['deliver', 'drive_to', 'boat_to', 'collect'].includes(a.type) && s.tick - stepT > 600 && s.vid && a.target) {
@@ -264,7 +267,7 @@ async function play(id) {
     if (a.need === 'foot') { await tap('use'); await run(100); continue; }
     if (a.needVid || (a.need && a.target)) { const vid = a.needVid || (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)); if (vid) { await enterCar(vid); continue; } }
     // שלב enterVehicle: המטרה היא הרכב עצמו (רדיוס 4)
-    if (a.type === 'drive_to' && a.target && a.target.radius === 4) { const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), a.target); if (vid && vid !== s.vid) { await enterCar(vid); continue; } }
+    if ((a.type === 'drive_to' || a.need === 'role') && a.target && a.target.radius === 4) { const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), a.target); if (vid && vid !== s.vid) { await enterCar(vid); continue; } }
     if (/G — /.test(a.objective || '')) { await tap('mission'); await run(60); continue; }
     if (!a.target) { await run(30); continue; }
     const tg = a.target, d = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);
@@ -316,8 +319,11 @@ try {
   for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
+  // משימה שנמשכת מהקודמת בלי חיתוך — מתחילים במקום שבו הקודמת נגמרה
+  const AFTER = { m22: [2672, 1240], m23: [2672, 1240], m24: [552, 1796] }[FROM];
+  if (AFTER) await ev((q) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) { P.exit(true); window.__p.run(10); } P.teleport(q[0], q[1], 0); window.__p.run(60); }, AFTER);
   // מתחילים ליד המוסך ברכב
-  await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'); if (T.api('missions').active()) return; const g = W.poi('garage_turbo'), r = W.nearestRoad(g.x, g.z, 60) || g; if (!P.vehicle()) { const v = V.spawn('oldpickup', { x: r.x, z: r.z, heading: r.heading || 0 }); P.teleport(r.x + 2, r.z, 0); P.enter(v); } window.__p.run(120); });
+  await ev((go) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'); if (T.api('missions').active() || go) return; const g = W.poi('garage_turbo'), r = W.nearestRoad(g.x, g.z, 60) || g; if (!P.vehicle()) { const v = V.spawn('oldpickup', { x: r.x, z: r.z, heading: r.heading || 0 }); P.teleport(r.x + 2, r.z, 0); P.enter(v); } window.__p.run(120); }, !!AFTER);
   for (const id of order) { if (id < FROM || id > UPTO) continue; console.log('— ' + id); await play(id); }
 } catch (e) { console.error(e); ok('בלי חריגה', false, e.message); }
 const se = await ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.slice(0, 2).map((x) => x.phase + ' ' + x.error).join('; ')));

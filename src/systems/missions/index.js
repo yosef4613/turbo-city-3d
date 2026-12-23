@@ -12,6 +12,7 @@ import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמב
 import { createBuyHint } from './buy_hint.js';
 import { loadStages } from './actions/stage.js';
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
+import { setRoadData } from './actions/ch1_road.js';
 import { worldInit, worldTick, worldDispose } from './actions/index.js'; // תפאורה קבועה של הפרקים (WORLD)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
@@ -62,6 +63,7 @@ export default function create() {
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
         voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
+      setRoadData(await ctx.data.json('story/road.json').catch(() => null)); // מה קורה בדרך (actions/ch1_road.js)
       if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)

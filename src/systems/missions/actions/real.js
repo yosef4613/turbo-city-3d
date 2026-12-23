@@ -760,7 +760,7 @@ function holdTick(M, s, st, E, dt, near, o) {
       const cam = (k, b) => ({ x: mx + sx * d * k - fwdX(h) * b, y: my + 0.9, z: mz + sz * d * k - fwdZ(h) * b });
       // בתוך חדר — מעל הכתף (משם באנו, אז אין שם קיר)
       const q = inRoom(E) ? { x: pp.x - fwdX(h) * 0.95 + sx * 0.6, y: gy + 1.85, z: pp.z - fwdZ(h) * 0.95 + sz * 0.6 } : clearCam(E, { x: mx, y: my, z: mz }, [cam(1, 1.2), cam(-1, 1.2), cam(0.55, 2.4), cam(-0.55, 2.4)]);
-      if (P.cameraCut) P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: mx, ly: my, lz: mz, duration: o.seconds + 0.8, then: 'back', fov: 50 });
+      if (P.cameraCut) P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: mx, ly: my, lz: mz, duration: o.seconds + 0.8, then: 'back', fov: 50, blend: 0 }); // חיתוך ישר: במעבר חלק המצלמה עוברת דרך העורף (m03)
     }
     if (o.onStart) o.onStart();
   }

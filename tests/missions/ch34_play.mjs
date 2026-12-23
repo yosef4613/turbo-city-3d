@@ -360,6 +360,7 @@ const browser = await chromium.launch({ headless: !argv.includes('--headed'), ar
 const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('crash', () => console.log('    !! הדף קרס'));
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto(server.url + '?test&rstill');
 await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });
@@ -438,6 +439,13 @@ async function closeSheet() {
 async function roomAct(id) {
   const q = await ev((id) => { const RM = window.__TC3D.api('city').rooms(); const a = RM.actions().find((x) => x.id === id); return a ? { ...a, cur: RM.pos().storey } : null; }, id);
   if (!q) { await note('אין פעולה בחדר: ' + id); await step(120); return; }
+  // קומה אחרת ויש מעלית: כמו שחקן — הולכים אליה, F, ובוחרים 1 בתפריט
+  const lift = q.storey !== q.cur && (await ev((s) => { const a = window.__TC3D.api('city').rooms().actions().find((x) => x.id === 'lift' + s); return a ? { id: a.id, x: a.x, z: a.z } : null; }, q.cur));
+  if (lift) {
+    await roomGo({ x: lift.x, z: lift.z }, { id: lift.id, stop: 0.55 }); await shot('at-lift'); await tap('action'); await step(20); await shot('lift-menu');
+    await page.keyboard.press('1'); await step(120); await shot('after-lift');
+    q.cur = await ev(() => window.__TC3D.api('city').rooms().pos().storey); if (q.cur !== q.storey) await note('המעלית לא העלתה');
+  }
   if (q.storey !== q.cur) { await note(`הפעולה ${id} בקומה אחרת (${q.storey}) — הונחנו שם`); await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z + 1, 0, q.storey), q); await step(10); }
   await roomGo({ x: q.x, z: q.z }, { id, stop: 0.55 });
   // פונים אל החפץ
@@ -469,20 +477,9 @@ async function playSpecial(a, obj, s) {
     else { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('office'); }
     return true;
   }
-  // מטה המשטרה (m18): בדלת, במעלית (F ובחירה 1) לקומה 2, ו-F ליד השולחן של אלון
-  if (/אלון בודק את ההוכחות/.test(obj) && R.in) { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('alon'); return true; }
-  if (/למטה עם התיק|למשרד של אלון|לאלון$/.test(obj)) {
-    if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('police'); return true; }
-    const storey = await ev(() => window.__TC3D.api('city').rooms().pos().storey);
-    if (storey !== 1) {
-      await roomAct('lift0'); await step(20); await shot('lift-menu');
-      await ev(() => { const T = window.__TC3D; dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', key: '1', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1', key: '1', bubbles: true })); T.step(120); });
-      if ((await ev(() => window.__TC3D.api('city').rooms().pos().storey)) !== 1) await note('המעלית לא העלתה לקומה 2');
-      await shot('floor-2');
-    } else if (a.phase === 'place') { await roomAct('evidence'); await step(300); }
-    else { await step(120); await shot('alon'); }
-    return true;
-  }
+  // מטה המשטרה: דלת, מעלית לקומה 2, והנחת התיק אצל אלון
+  if (/היכנס למטה/.test(obj)) { await enterDoor('police'); return true; }
+  if (R.in && R.b === 'police') { if (/במעלית|הנח את התיק/.test(obj)) { await roomAct('evidence'); await step(300); return true; } if (a.type === 'alon_desk') { await step(60); if ((await st()).tick - lastShotTick > 150) await shot('hq'); return true; } }
   if (R.in && R.b === 'archive' && !/^A\/D/.test(obj)) {
     if (/מצא במדפים/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
     if (/קרא את היומן/.test(obj)) { await roomAct('read'); await step(300); return true; }

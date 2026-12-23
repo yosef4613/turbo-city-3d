@@ -153,6 +153,8 @@ export function createEngine(ctx, story, acts) {
     if (R.boat) for (const t2 of typesCache) { const sp = V.spec(t2); if (sp && sp.kind === 'boat') return t2; }
     return typesCache.includes('sedan') ? 'sedan' : typesCache[0] || 'sedan';
   }
+  // רכב של צי טורבו (turbo_tow, turbo_ambulance…) הוא אותו כלי בצבעים אחרים: כשהמשימה מבקשת גרר — גם הגרר של טורבו נחשב
+  const sameType = (type, want) => { if (type === want) return true; const sp = api('vehicles').spec(type); return !!(sp && sp.base === want); };
   const isBoatType = (type) => { const sp = api('vehicles').spec(type); return !!(sp && sp.kind === 'boat'); };
   const hasBoats = () => { if (!typesCache) typesCache = api('vehicles').types() || []; return typesCache.some(isBoatType); };
 
@@ -209,7 +211,7 @@ export function createEngine(ctx, story, acts) {
     const p = readPos();
     if (p.vid) {
       const v = vehicle(p.vid);
-      if (v && (Number(v.damage) || 0) < 0.999 && v.type === pickType(role) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
+      if (v && (Number(v.damage) || 0) < 0.999 && sameType(v.type, pickType(role)) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
     }
     const pose = spawnPose(role, near);
     const vid = spawnVehicle(role, pose, { driver: 'none' });
@@ -222,7 +224,7 @@ export function createEngine(ctx, story, acts) {
     if (!p.vid) return false;
     if (m.vehicles[role] === p.vid) return true;
     const v = vehicle(p.vid);
-    if (v && (Number(v.damage) || 0) < 0.999 && v.type === pickType(role)) { m.vehicles[role] = p.vid; return true; }
+    if (v && (Number(v.damage) || 0) < 0.999 && sameType(v.type, pickType(role))) { m.vehicles[role] = p.vid; return true; }
     return false;
   }
 
@@ -486,6 +488,9 @@ export function createEngine(ctx, story, acts) {
     scene: (spec, lines, o = {}) => scenes.play(M, spec, lines, o),
     camPath: (points, o) => scenes.camPath(points, o),
     busy: (m) => comms.busy(m.id),
+    // שורות דרך של ch1_road.js: מתפזרות כמו say של השלב, נקטעות במכה, ונזרקות בהגעה
+    roadSay: (m, g) => { const group = asGroup(g); if (group && M === m) comms.playTravel(group, { ...travelOf(m), owner: m.id, noRing: g.noRing }); },
+    voiceDur: (id) => (acts.voiceDur || {})[id],
     react: (m, line, o) => comms.react(line, { owner: m ? m.id : '', ...o }), // תגובה קצרה בין שורות הנסיעה (מכה, צופר)
     travelSay: (m, g) => say(m, g), // שורות נסיעה מקוד של פרק: מתפזרות לפי המרחק כמו say של השלב
     input: ctx.input, // האובייקט עצמו (E.input.pressed('action'))
@@ -899,6 +904,14 @@ export function createEngine(ctx, story, acts) {
     try { const G = api('growth'); if (G.interior) out(G.interior()); } catch { /* */ }
     for (const k of ['rooms', 'mall', 'terminal', 'skytower', 'inside']) { try { const C = api('city'); if (C[k]) out(C[k]()); } catch { /* */ } }
   }
+  // park — מתחילים ברגל, והרכב מאתמול חונה ליד המדרכה (קודם הוא נשאר בקצה השני של העיר, ו-m09 התחילה בהליכה של קילומטר וחצי)
+  function parkBeside(q) {
+    const V = api('vehicles'), p = readPos(), near = V.nearest(p.x, p.z, 16, (o) => o.kind !== 'boat' && o.driver !== 'ai');
+    if (near && usableCar(vehicle(near))) return;
+    const s = shoulder(toRoad({ x: q.x, z: q.z }, null, env()), 0.3), pose = safePose({ x: s.x + Math.sin(s.heading) * 7, z: s.z - Math.cos(s.heading) * 7, heading: s.heading });
+    const v = vehicle(lastCar);
+    if (usableCar(v)) V.teleport(v.id, pose); else spawnVehicle('_wait', pose, { driver: 'none' });
+  }
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -922,7 +935,11 @@ export function createEngine(ctx, story, acts) {
         if (!usableCar(v) || (vt && v.type !== vt)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', ...(vt ? { type: vt } : null) }));
         if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { if (pos.vid) P.exit(true); P.enter(v.id, true); } }
         else P.teleport(q.x, q.z, q.heading || 0);
-      } else { if (readPos().vid && c.to.foot !== false) P.exit(true); P.teleport(q.x, q.z, q.heading || 0); }
+      } else {
+        if (readPos().vid && c.to.foot !== false) P.exit(true);
+        P.teleport(q.x, q.z, q.heading || 0);
+        if (c.to.park) parkBeside(q);
+      }
       readPos();
     }
     start(c.id, c.opts);

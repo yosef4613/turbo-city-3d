@@ -369,10 +369,16 @@ function water(k, o = {}) {
     const p = k.pos();
     for (let i = 0; i < 1; i++) { if (rnd() > 0.35) break; const x = p.x + (rnd() - 0.5) * 26, z = p.z + (rnd() - 0.5) * 26; for (const f of list) { const d = f.depthAt(x, z); if (d > 0.04) { S.ring(x, k.ground(x, z) + d, z, 0.16 + rnd() * 0.16, 0.22, 0.5); break; } } }
   });
-  k.onFrame((dt, t) => { const p = k.pos(); for (const f of list) f.tick(t, Math.hypot(f.cx - p.x, f.cz - p.z) < 110); S.dim = 1 - 0.55 * darkness(k.E); S.frame(); });
-  k.onDispose(() => { drag.dispose(); S.dispose(); for (const f of list) f.dispose(); });
+  let dry = 0;
+  const guest = new Set(); // מים של במה קודמת שעוד עומדים כאן: היא מציירת ומוחקת אותם, אנחנו רק נוסעים בהם
+  k.onFrame((dt, t) => { const p = k.pos(); for (const f of list) if (!guest.has(f)) f.tick(t, Math.hypot(f.cx - p.x, f.cz - p.z) < 110); S.dim = 1 - 0.55 * darkness(k.E); S.frame(); });
+  k.onDispose(() => drag.dispose());
+  k.onGone(() => { S.dispose(); for (const f of list) if (!guest.has(f)) f.dispose(); });
   return {
     S, list, get depth() { return drag.depth; },
+    adopt(f) { list.push(f); guest.add(f); return f; },
+    // אחרי שהבמה נגמרה: המים עומדים עוד רגע, ואז יורדים לאט אל הניקוז (0.9 ס"מ בשנייה). מי שנשאר לראות — רואה
+    drain(dt, t1) { S.tick(dt); if (t1 < 20 || (dry += dt * 0.009) < 0.005) return; for (const f of list) if (!guest.has(f) && f.level > 0) f.set(Math.max(0, f.level - dry)); dry = 0; },
     flood(q) { const f = createFlood(k.E, q); list.push(f); k.add(f.mesh); return f; },
     // המפלס עולה/יורד אל to תוך sec שניות
     rise(f, to, sec = 4) { goal.set(f, { to, v: Math.max(0.01, Math.abs(to - f.level) / sec) }); },
@@ -479,7 +485,9 @@ function buildStalls(k) {
 function stageSacks(k) {
   const { st, s, E, N } = k, P = st.rp, U = 0.52; // U — איפה הפרצה לאורך הקיר
   const LEVELS = [0.14, 0.32, 0.5, 0.68];
-  let sta = null, mk = null, building = false, placed = 0, ph = '', t = 0, hold = null, waved = false, let1 = false;
+  // הכבאי, הסוחרים ויוני מדברים בזמן שסוחבים (s.talk) — לא רק הודעות על המסך
+  const talk = s.talk || {}, once = new Set(), line = (id) => { if (once.has(id) || !talk[id]) return; if (k.busy()) return; once.add(id); k.say(talk[id], 'scene'); };
+  let sta = null, mk = null, building = false, placed = 0, ph = '', t = 0, hold = null, waved = false, let1 = false, say1 = '';
   // --- התחנה: ערימת שקים וכבאי ---
   function station() {
     const f = P.list[0].group.position, l = P.list[P.list.length - 1].group.position, S = shapes(), r = rand(4);
@@ -498,13 +506,15 @@ function stageSacks(k) {
     if (!g || dist(p, g) > 40) return;
     k.look('m21_fire', p);
     const left = P.list.some((q) => q.state === 'shop');
+    if (left && dist(p, g) < 9 && !p.vid) line('take');
+    if (left && P.list.filter((q) => q.state === 'shop').length === 1 && once.has('take')) line('last');
     if (left && !sta.pt) { sta.pt = true; N.point('m21_fire', true); k.after(2.6, () => N.point('m21_fire', false)); }
     if (!left && !sta.bye) { sta.bye = true; N.wave('m21_fire', true); k.after(4, () => N.wave('m21_fire', false)); }
   }
   // --- השוק ---
   function market() {
     const len = Math.hypot(WALL.b[0] - WALL.a[0], WALL.b[1] - WALL.a[1]), o = {};
-    building = true;
+    building = true; k.unlinger('m21.market');
     spread(k, [
       () => { o.w = water(k); },
       () => { o.wall = buildWall(k); o.wall.setRows(1.4, true); },
@@ -536,6 +546,13 @@ function stageSacks(k) {
       k.every(3.4, () => { if (!ph) for (const id of ['m21_t1', 'm21_t2']) N.gesture(id, 'brace', 1.6); });
       st.spots = [0, 1, 2].map((i) => { const q = wall.at(U + (i - 1) * 0.055, 0.62); return { x: q.x, z: q.z, h: wrap(q.h + Math.PI) }; });
       mk = o;
+      // אחרי שהקיר ניצח הכול נשאר: הקיר, הסוחרים והמים (שיורדים לאט). נעלם רק כשיוסף כבר רחוק
+      let ct = 0, calm = false;
+      k.linger('m21.market', LANE, 200, { tick: (dt, t1) => {
+        o.w.drain(dt, t1);
+        if ((ct += dt) > 1.5) { ct = 0; try { E.api('traffic').clearArea(LANE.x, LANE.z, 22); } catch { /* */ } }
+        if (t1 > 7 && !calm) { calm = true; C.cheer = 0; for (const id of ['yoni', 'm21_t1', 'm21_t2']) if (N.get(id)) N.wave(id, false); }
+      } });
     });
   }
   function breach() {
@@ -578,6 +595,7 @@ function stageSacks(k) {
     ph = st.phase = 'cheer'; t = 0; st.req = null;
     mk.w.rise(mk.spill, 0.03, 5); mk.w.rise(mk.main, 0.7, 4);
     mk.C.cheer = 1; k.sound('cheer'); k.cinema(true);
+    k.after(1.2, () => { if (talk.won) k.say(talk.won, 'scene'); });
     for (const id of ['yoni', 'm21_t1', 'm21_t2']) N.wave(id, true);
     const a = mk.wall.at(U + 0.12, -2.9), b = mk.wall.at(U - 0.1, -4.6), l = mk.wall.at(U, 1), y = k.ground(l.x, l.z);
     k.dolly({ x: a.x, y: y + 2, z: a.z, lx: l.x, ly: y + 1.05, lz: l.z, fov: 50 }, { x: b.x, y: y + 2.7, z: b.z, lx: l.x, ly: y + 1.1, lz: l.z, fov: 54 }, 4);
@@ -586,6 +604,8 @@ function stageSacks(k) {
   return {
     // הרכב עוצר בפתח הסמטה, ליד הקיר
     enter() {
+      k.needCar(E.place(s.pickup, 'road'), 'הכבאי: "קח את הטנדר של התחנה. לא סוחבים שקים ברגל."', () => (st.phase === 'pick' || st.phase === 'load'));
+      k.makeWay('הנהג ראה את השקים, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), LANE) > 45);
       st.drop = { ...(st.drop || {}), x: 1327.5, z: 1872.5, poi: undefined };
       // תחנת כיבוי אמיתית (מכונה 62): השקים ליד הדלת שלה
       const D = roomDoor(E, 'fire', 'main') || roomDoor(E, 'fire', 'bay');
@@ -599,7 +619,9 @@ function stageSacks(k) {
       if (!building && dist(p, LANE) < 170) market();
       if (!mk) return undefined;
       if (!waved && dist(p, LANE) < 45) { waved = true; N.wave('yoni', true); k.after(3, () => N.wave('yoni', false)); }
-      if (P.placed !== placed) { placed = P.placed; mk.wall.setRows(1.4 + placed * 0.87); mk.w.rise(mk.main, LEVELS[Math.min(3, placed)], 5); if (placed < 3) k.note(placed === 1 ? 'השק תופס — הסוחרים מוסיפים שורה' : 'עוד שורה! נשאר שק אחד'); }
+      if (P.placed !== placed) { placed = P.placed; mk.wall.setRows(1.4 + placed * 0.87); mk.w.rise(mk.main, LEVELS[Math.min(3, placed)], 5); if (placed < 3) { k.note(placed === 1 ? 'השק תופס — הסוחרים מוסיפים שורה' : 'עוד שורה! נשאר שק אחד'); say1 = 'sack' + placed; } }
+      if (say1 && !ph) { line(say1); if (once.has(say1)) say1 = ''; }
+      if (!say1 && !ph && !p.vid && dist(p, LANE) < 40) line('here');
       if (ph === 'breach' && hold && !hold.on && !hold.done && hold.k > 0 && !let1) { let1 = true; k.cam(null); k.cinema(false); } else if (hold && hold.on) let1 = false;
       if (ph === 'wait' && t > 1.6) breach();
       return undefined;
@@ -607,7 +629,7 @@ function stageSacks(k) {
     finish() {
       if (!mk) return !building;
       if (!ph) { ph = st.phase = 'wait'; t = 0; st.req = null; return false; }
-      if (ph === 'cheer' && t > 4.6) { k.cam(null); k.cinema(false); return true; }
+      if (ph === 'cheer' && t > 4.6 && (!k.busy() || t > 11)) { k.cam(null); k.cinema(false); return true; }
       return false;
     },
     interact: () => (ph === 'breach' && hold ? hold.press() : false),
@@ -701,7 +723,7 @@ export function fallenTree(E, at, o = {}) {
   for (let i = 0; i < 16; i++) { const q = p(L * (0.3 + r() * 1.1), (r() - 0.5) * 6); S.box(0.22, 0.02, 0.14, 0x4b7a3a, q[0], y + 0.05, q[1], 0, r() * 6); }
   return S.mesh();
 }
-// הדרך: path — מסלול ה-GPS (הקצר ביותר); items — [{ at: 0..1 לאורך המסלול, lines, kind } | { at, text, char } | { at, run(J) }]
+// הדרך: path — מסלול ה-GPS (הקצר ביותר); items — [{ at: 0..1 לאורך המסלול, lines, kind } | { at, run(J) }]. השיחות שבדרך — ב-road.json
 function journey(k, path, items) {
   const S = [0];
   for (let i = 1; i < path.length; i++) S.push(S[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
@@ -724,8 +746,7 @@ function journey(k, path, items) {
       if (q.at > J.f) break;
       if (q.lines && k.busy()) { if (J.f > q.at + 0.2) todo.splice(i--, 1); continue; }
       todo.splice(i--, 1);
-      if (q.lines) k.say(q.lines, q.kind || 'call');
-      else if (q.text) { try { k.E.api('ui').phoneMessage(q.char, q.text, { app: 'messages', name: k.E.charName(q.char) }); } catch { /* */ } } else q.run(J);
+      if (q.lines) k.say(q.lines, q.kind || 'call'); else q.run(J);
     }
   });
   return J;
@@ -759,8 +780,8 @@ function parasol(k, at) {
 function stagePower(k) {
   const { st, s, E, N } = k;
   let er = null, lit = null, tree = false, ph = '', t = 0, dark = false, room = false;
-  let go = null, way = null, port1 = null;
-  const items = (leg) => [...(s.drive || []), ...(s.texts || [])].filter((q) => q.leg === leg);
+  let way = null, port1 = null;
+  const talk = s.talk || {}, react = (id) => { if (talk[id] && !k.busy()) k.say(talk[id], 'call'); }; // תגובה למה שקרה עכשיו בכביש
   // הנמל: יעקב עומד ליד הגנרטור עם פנס, מצביע, ומדבר פנים אל פנים כשיוסף ניגש
   function port(p) {
     const q = st.rp && st.rp.list[0];
@@ -815,6 +836,8 @@ function stagePower(k) {
   }
   return {
     enter() {
+      k.needCar(E.place(s.pickup, 'road'), 'יעקב: "קח את הטנדר של הנמל. לא סוחבים גנרטור ברגל."', () => (st.phase === 'pick' || st.phase === 'load'));
+      k.makeWay('הנהג ראה את הגנרטור, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), HOSP) > 40);
       const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
       st.drop = { ...(st.drop || {}), ...HOSP.stop, poi: undefined };
@@ -822,8 +845,9 @@ function stagePower(k) {
     tick(dt) {
       t += dt;
       const p = k.pos(), dh = dist(p, HOSP);
-      if (!go && st.phase === 'go' && st.pick) go = journey(k, gpsPath(k, p, st.pick), items('go'));
-      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), ...(port1 && port1.said ? [] : [{ at: 0, kind: 'call', lines: s.meet.lines }]), { at: 0.42, run: (J) => { if (J.f > 0.54) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.51, run: (J) => { if (J.f < 0.64) parasol(k, J.at(J.f + 70 / J.L)); } }]);
+      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...(port1 && port1.said ? [] : [{ at: 0, kind: 'call', lines: s.meet.lines }]),
+        { at: 0.49, run: (J) => { if (J.f > 0.56) return; k.warn(blackout(k) ? 'הברק כיבה את כל הרחוב — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); k.after(1.6, () => react('dark')); } },
+        { at: 0.62, run: (J) => { if (J.f > 0.69) return; parasol(k, J.at(J.f + 70 / J.L)); k.after(5.2, () => react('parasol')); } }]);
       port(p);
       if (!tree && st.phase === 'drop' && dist(p, TREE) < 200) {
         tree = true;
@@ -839,7 +863,7 @@ function stagePower(k) {
           ]);
         }
       }
-      if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); }
+      if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); if (talk.tree) k.say(talk.tree, 'radio'); }
       if (!lit && dh < 280) lit = hospitalLights(k);
       else if (lit && !er && dh < 260) { er = erOn(k); k.onDispose(onRoom(E, 'hospital', inside)); }
       if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; strike(E); k.warn('בית החולים חשוך לגמרי'); CREW.on = true; person(k, 'shmuel', { ...rel2(er.D, 0.9, 2.3), h: er.D.h }, { keep: true }); N.wave('shmuel', true); }
@@ -993,14 +1017,20 @@ function escort(k, id, w, speed = 2.3) {
   });
   return o;
 }
-// הודעות טקסט בדרך (בלי הקלטה): s.texts — [{ at: 0..1, char, text }], לפי ההתקדמות אל to
-function texts(k, to) {
-  const L = (k.s.texts || []).slice(); let d0 = 0;
-  k.onTick(() => { const q0 = L.length && to(); if (!q0) return; const d = dist(k.pos(), q0); if (!d0) d0 = Math.max(60, d); if (1 - d / d0 < L[0].at || k.busy()) return; const q = L.shift(); try { k.E.api('ui').phoneMessage(q.char, q.text, { app: 'messages', name: k.E.charName(q.char) }); } catch { /* */ } });
-}
-// שורות מוקלטות לאורך הנסיעה: s.drive — [{ at, kind, lines, leg? }]
-const driveLines = (k, to, leg) => { const L = (k.s.drive || []).filter((q) => q.leg === leg); if (L.length) k.driveTalk(L, to); };
+// הדיבור וההודעות בדרך של m21–m22: data/story/road.json (מקור אחד). כאן רק מה שקורה במקום עצמו
 const stopped = (k, at, r) => { const p = k.pos(), v = amb(k); return !!v && p.vid === v.id && dist(p, at) <= r && p.kmh < 7; };
+// רחוב מוצף: אין בו תנועה, מהרגע שמתקרבים ועד שנוסעים (רכב שעצר מאחורי האמבולנס חסם את הדלתות)
+// גם בלי רכבים חונים: הם מתחלפים כשלא מסתכלים, ואחד נעמד צמוד לחזית האמבולנס — ואז E הכניס את יוסף אליו ולא לאמבולנס
+function noTraffic(k, at, r = 26) {
+  let first = true;
+  k.every(1.5, () => {
+    if (dist(k.pos(), at) > 230) return;
+    try {
+      if (first) { first = false; const L = []; for (let x = -r; x <= r; x += 4) for (let z = -r; z <= r; z += 4) if (Math.hypot(x, z) <= r + 2) L.push({ x: at.x + x, z: at.z + z }); const C = k.E.api('city'); if (C.parkedClear) C.parkedClear(L, 3); }
+      k.E.api('traffic').clearArea(at.x, at.z, r);
+    } catch { /* */ }
+  });
+}
 const F_KEY = 'F — ';
 
 // שמואל מחכה ליד האמבולנס, ועולה אחרי שיוסף נכנס
@@ -1028,8 +1058,8 @@ function stageCall1(k) {
   const T = C1.table;
   function build() {
     let q0 = null;
-    building = true;
-    spread(k, [() => { q0 = water(k); }, () => q0.flood({ path: C1.flood, w: 34, level: 0.27, ramp: 8, rampW: 5, step: 2 }), props1, elder1, () => reflections(k, q0, C1.stop, [{ ...rel2(T, -3.4, 0.6), y: k.ground(T.x, T.z) + 2.8, c: 0xfff0c8, k: 1.4 }, { ...rel2(T, 0.55, 0.25), y: k.ground(T.x, T.z) + 1, c: 0xffc46a, k: 1 }]), () => floaters(k, q0, [['chair', 2405.5, 1006], ['crate', 2410, 1001.5], ['bin', 2396, 1003.5], ['plank', 2403, 998]])], () => { w = q0; });
+    building = true; k.unlinger('m22.c1');
+    spread(k, [() => { q0 = water(k); k.linger('m22.c1', C1.stop, 200, { tick: q0.drain }); }, () => q0.flood({ path: C1.flood, w: 34, level: 0.27, ramp: 8, rampW: 5, step: 2 }), props1, elder1, () => reflections(k, q0, C1.stop, [{ ...rel2(T, -3.4, 0.6), y: k.ground(T.x, T.z) + 2.8, c: 0xfff0c8, k: 1.4 }, { ...rel2(T, 0.55, 0.25), y: k.ground(T.x, T.z) + 1, c: 0xffc46a, k: 1 }]), () => floaters(k, q0, [['chair', 2405.5, 1006], ['crate', 2410, 1001.5], ['bin', 2396, 1003.5], ['plank', 2403, 998]])], () => { w = q0; });
   }
   function props1() {
     const S = shapes(), y = k.ground(T.x, T.z), r = rand(6);
@@ -1053,14 +1083,14 @@ function stageCall1(k) {
     k.onFrame((dt, tt) => { nose.position.set(a.x + Math.sin(tt * 0.4) * 0.7, y + Math.sin(tt * 2.2) * 0.03, a.z + Math.cos(tt * 0.33) * 0.5); });
   }
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; texts(k, () => C1.stop); driveLines(k, () => (ph === 'drive' ? C1.stop : null)); },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C1.stop) > 40); noTraffic(k, C1.stop, 34); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
       const p = k.pos();
       if (!building && dist(p, C1.stop) < 180) build();
       if (!w) return 'hold';
-      if (ph === 'drive') { if (stopped(k, C1.stop, 13)) { go('wade'); N.alight('shmuel', { stay: true }); } }
+      if (ph === 'drive') { if (stopped(k, C1.stop, 21)) { go('wade'); N.alight('shmuel', { stay: true }); } }
       else if (ph === 'wade') {
         if (dist(p, C1.stop) > 90) { go('drive'); return 'hold'; } // נסע משם — חוזרים להתחלה של הקריאה
         if (!said && !p.vid && dist(p, C1.table) < 9) { said = true; N.wave('m22_elder', false); }
@@ -1081,7 +1111,7 @@ function stageCall1(k) {
       return true;
     },
     target() {
-      if (ph === 'drive') return { ...C1.stop, radius: 13, label: 'הרחוב המוצף' };
+      if (ph === 'drive') return { ...C1.stop, radius: 18, label: 'הרחוב המוצף' };
       if (ph === 'wade') return dist(k.pos(), C1.table) <= 2.4 ? null : { x: C1.table.x, z: C1.table.z, radius: 2, label: 'הזקן על השולחן' };
       if (ph === 'escort') { const v = amb(k); if (!v) return null; const q = rel2({ x: v.x, z: v.z, h: v.heading }, 1.9, -0.6); return { x: q.x, z: q.z, radius: 2.4, label: 'האמבולנס' }; }
       return null;
@@ -1115,8 +1145,8 @@ function stageCall2(k) {
     building = true;
     C = { x: C2.car.x, z: C2.car.z, h: hd };
     spread(k, [
-      () => { q0 = water(k, { onDeep: () => k.warn('עמוק מדי — המנוע בולע מים. לאחור!') }); },
-      () => underWater(q0, k),
+      () => { k.unlinger('m22.c2'); q0 = water(k, { onDeep: () => k.warn('עמוק מדי — המנוע בולע מים. לאחור!') }); },
+      () => { const f = underWater(q0, k); k.linger('m22.c2', C2.stop, 200, { tick: q0.drain, data: { flood: f } }); },
       () => { car = k.car('broken_car', { ...C }, { color: 0x9a3b2b }); if (car) { try { k.V.setLights(car, true); } catch { /* */ } } },
       () => {
         person(k, 'm22_driver', { x: C.x, z: C.z, h: wrap(hd + Math.PI) }, { look: DRIVER2, keep: true });
@@ -1152,7 +1182,7 @@ function stageCall2(k) {
     });
   }
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; driveLines(k, () => (ph === 'drive' ? C2.stop : null)); texts(k, () => C2.stop); },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C2.stop) > 40); noTraffic(k, C2.stop); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1226,7 +1256,7 @@ function stageCall3(k) {
   const pose = () => { const v = amb(k); return { x: v.x, z: v.z, h: v.heading, L: ((k.V.spec(v.type) || {}).len || 6) / 2 }; };
   const rear = (r, fw) => { const a = pose(); return rel2(a, r, -a.L - fw); };
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; texts(k, () => C3.stop); driveLines(k, () => (ph === 'drive' ? C3.stop : null)); },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), C3.stop) > 40); noTraffic(k, C3.stop); st.phase = 'drive'; },
     tick(dt) {
       t += dt;
       inside();
@@ -1235,12 +1265,12 @@ function stageCall3(k) {
         let q0 = null;
         building = true;
         spread(k, [
-          () => { q0 = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); },
+          () => { k.unlinger('m22.c3'); q0 = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); k.linger('m22.c3', C3.stop, 200, { tick: q0.drain }); },
           () => { f = q0.flood({ path: C3.a, w: 20, level: 0.2, ramp: 6, rampW: 4 }); },
           () => reflections(k, q0, C3.mid),
           () => floaters(k, q0, [['chair', 2894, 1846], ['crate', 2876, 1841.5], ['bin', 2901, 1844]]),
           () => person(k, DAD, C3.dad, { look: WHO[DAD], keep: true }),
-          () => { bundle(k); k.add(lightPool(E, C3.dad.x, C3.dad.z, 6)); N.wave(DAD, true); },
+          () => { const b = bundle(k); k.onDispose(() => b.removeFromParent()); k.add(lightPool(E, C3.dad.x, C3.dad.z, 6)); N.wave(DAD, true); },
         ], () => { w = q0; });
       }
       if (!w || !amb(k)) return 'hold';
@@ -1294,7 +1324,7 @@ function stageCall3(k) {
 const BED6 = { m22_elder: { x: 29.85, z: -27.47, y: 0.56, yaw: Math.PI, lie: true }, m22_driver: { x: 27.6, z: -25.4, yaw: 0 }, m22_father: { x: 28.8, z: -25.9, yaw: Math.PI } };
 export function enterER(k, er, ids, o = {}) {
   const { N } = k, D = er.D, doc = 'm22_doc', bed = ids.includes('m22_elder') ? 'm22_elder' : null, inward = wrap(D.h + Math.PI), doors = rearDoors(k);
-  let G = { ...rel2(D, -1.6, 5), h: D.h }, go = 0, ph = 'wait', t = 0, hat = null;
+  let G = { ...rel2(D, -1.6, 5), h: D.h }, go = 0, ph = 'wait', t = 0, hat = null, waver = null;
   // האלונקה
   const S = shapes(), g = new THREE.Group();
   S.box(0.64, 0.06, 1.95, 0xc3c7cb, 0, 0.62, 0); S.box(0.6, 0.1, 1.86, 0xe8742a, 0, 0.7, 0); S.box(0.52, 0.1, 0.36, 0xf4f4f0, 0, 0.79, 0.72);
@@ -1328,6 +1358,7 @@ export function enterER(k, er, ids, o = {}) {
         if (d > 0.15) { const h = headingOf(q.x - G.x, q.z - G.z), m = Math.min(d, 1.45 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 4); G.x += fx(h) * m; G.z += fz(h) * m; place(); }
         if (d <= 0.15 || t > 9) this.inside();
       } else if (ph === 'hat' && t > 4.2 && (!k.busy() || t > 9)) this.end();
+      else if (ph === 'wave' && t > 2.4 && (!k.busy() || t > 8)) { N.wave(waver, false); k.gone(waver); er.open(false); this.end(); }
     },
     // צילום 2: האלונקה, הרופא והדלת המוארת
     walkIn() {
@@ -1344,9 +1375,20 @@ export function enterER(k, er, ids, o = {}) {
     },
     inside() {
       CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: BED6[id], lines: ['תודה, צוות טורבו.'] }))));
-      for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); k.gone(id); }
-      g.visible = false; er.open(false);
+      // האלונקה כבר בפנים. מי שהלך על הרגליים נעצר בפתח, מסתובב ומנופף — לא נשארים עם דלת ריקה
+      const w = o.last ? null : ids.find((id) => id !== bed);
+      for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); if (id !== w) k.gone(id); }
+      g.visible = false;
       if (o.then) o.then();
+      if (w) {
+        ph = 'wave'; t = 0; waver = w;
+        const a = { ...rel2(D, 0.2, 3), h: D.h }, c = rel2(D, 1.3, 6.4), y = er.y;
+        person(k, w, a, { look: WHO[w], keep: true }); N.wave(w, true); k.look(w, c);
+        k.cam({ x: c.x, y: y + 1.6, z: c.z, lx: a.x, ly: y + 1.35, lz: a.z, fov: 40, sec: 9, hold: true });
+        if (o.lines) k.say(o.lines, 'scene');
+        return;
+      }
+      er.open(false);
       if (o.last) this.hatOff(); else this.end();
     },
     // צילום 3, רק בסוף המשמרת: שמואל מול הדלת, מוריד את הכובע אל הלב ומחייך
@@ -1373,15 +1415,16 @@ function stageER(k) {
   let ph = 'drive', w = null, er = null, T = null, via = s.via || null, t = 0, left = s.time || 0, bun = null;
   const go = (p) => { ph = st.phase = p; t = 0; if (p !== 'drive') st.req = null; k.dirty(); };
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); driveLines(k, () => (ph === 'drive' ? HOSP : null)); texts(k, () => HOSP); },
+    enter() { NIGHT(k); k.makeWay('שמואל הדליק סירנה — מפנים לכם דרך', () => ph === 'drive' && dist(k.pos(), HOSP) > 40); noTraffic(k, HOSP.stop, 14); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
     tick(dt) {
       t += dt;
       const p = k.pos();
       inside();
       if (!w && s.flood && dist(p, s.flood === 'under' ? C2.car : { x: C3.b[1][0], z: C3.b[1][1] }) < 200) {
         w = water(k, { onDeep: () => { left -= 12; k.warn('עמוק מדי — המנוע נחנק! 12 שניות אבדו. חזור לדרך היבשה'); } });
-        if (s.flood === 'under') underWater(w, k); else closedWater(w);
-        reflections(k, w, s.flood === 'under' ? C2.stop : { x: C3.b[1][0], z: C3.b[1][1] });
+        // המעבר התחתון: המים של הקריאה הקודמת עוד שם — נוסעים ליד אותם מים, לא בונים שוב
+        const was = s.flood === 'under' && k.lingering('m22.c2');
+        if (was) w.adopt(was.data.flood); else { if (s.flood === 'under') underWater(w, k); else closedWater(w); reflections(k, w, s.flood === 'under' ? C2.stop : { x: C3.b[1][0], z: C3.b[1][1] }); }
         if (s.flood !== 'under') { const S = shapes(), c = { x: C3.b[0][0], z: C3.b[0][1] }, l = { x: C3.b[1][0], z: C3.b[1][1] }; workLight(k, S, rel2({ ...c, h: headingOf(l.x - c.x, l.z - c.z) }, 7, 4), l, 10, k.ground(l.x, l.z) + 0.75); k.add(S.mesh()); floaters(k, w, [['crate', 2866, 1463], ['bin', 2856, 1455]]); }
       }
       if (ph === 'drive') {

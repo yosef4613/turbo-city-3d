@@ -228,13 +228,13 @@ export function createGrowthWorld(ctx) {
     return frame(OLD.b[0], OLD.b[1], Math.atan2(f[0], -f[1]));
   }
   // המוסך הישן (כל השלבים): שתי הדלתות שנכנסים בהן נראות פתוחות — תריס מורם, פנים מוארות, מסגרת זהב, שלט "כניסה" וחץ. בלי שום דבר שחוסם
-  function buildDoors(k) {
+  function buildDoors(k, v) {
     const fr = oldFrame(), y0 = Math.max(k.hy(fr, 0, 0), k.hy(fr, -22, 0)) + 0.05;
     [-15.8, -6.2].forEach((u, i) => {
       k.box(fr, u, 0.1, y0 - 0.25, 5.2, 0.1, 4.7, '#20262c'); k.sign(fr, u, 0.17, y0 - 0.05, 4.8, 4.0, art.doorway(i), 0, [0.62, 0.25], 384);
       k.box(fr, u, 0.3, y0 + 3.95, 5.0, 0.42, 0.55, '#aeb4ba', [K.LOUVER, 0, 3, 0]);
       for (const e of [-1, 1]) k.box(fr, u + e * 2.52, 0.24, y0 - 0.25, 0.24, 0.36, 4.75, yard.Y.gold, yard.IN); k.box(fr, u, 0.26, y0 + 4.46, 5.28, 0.4, 0.16, yard.Y.gold, yard.IN);
-      yard.entry(k, fr, u, 1.72, y0, 4.05, 3.2, { off: 0.9 });
+      yard.entry(k, fr, u, 1.72, y0, 4.05, 3.2, { off: 0.9, sign: !!(v && v.stage >= 2) }); // בשלב 1 מעל הדלת תלוי השלט הישן "טורבו" של הסיפור (m02), והשלט הירוק כיסה אותו
     });
     k.info.parts.push('doors');
   }
@@ -921,7 +921,7 @@ export function createGrowthWorld(ctx) {
     const k = kit(group);
     const bs = v.build ? v.build.stage : 0;
     // המוסך הישן + האולם הצמוד: משלב 2 (או בזמן השיפוץ — פיגום ושלט)
-    k.site('old', 1424, 2192); buildDoors(k);
+    k.site('old', 1424, 2192); buildDoors(k, v);
     if (v.stage >= 2) { buildRenovated(k, v); buildAnnex(k, v); yield; }
     else if (bs === 2) {
       const fr = oldFrame();

@@ -760,6 +760,7 @@ function bankRails(q, g, env, ctx, poiPts) {
       g.beam(a[0], a[1] - 0.1, a[2], a[0], a[1] + 0.9, a[2], 0.1, postC, par);
       if (i + 2 >= pts.length || !pts[i + 2]) g.beam(b[0], b[1] - 0.1, b[2], b[0], b[1] + 0.9, b[2], 0.1, postC, par);
       if (!env.addCollider) continue;
+      if (env.railEnds) { if (!pts[i - 1]) env.railEnds.push({ x: a[0], z: a[2], y: a[1], e: q.e.id, bank: true }); if (!pts[i + 2]) env.railEnds.push({ x: b[0], z: b[2], y: b[1], e: q.e.id, bank: true }); } // bridges.js, gores
       const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / BANK_PIECE));
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n;

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
-import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { D, clamp, smooth, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
 import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -133,12 +133,13 @@ function bridgeWay(M, s, st, E, dt, level) {
 function bridgeEnd(E, st) { if (st.jump && st.jump.cam) st.jump.cam.end(); E.api('ui').removeMarker('ch4:bridge'); }
 
 // ================= שלב 1: לברוח =================
-let TRIES = 0; // ניסיונות שלא הצליחו — מהשני כוכב אחד
+let TRIES = 0; // ניסיונות שלא הצליחו — כבר בניסיון החוזר כוכב אחד ובלי מחסום, ומהשלישי הניידות מאבדות אותך מהר יותר
 const mall_escape = {
   enter(M, s, st, E) {
     st.phase = 'mini_flee';
     st.req = { vehicle: true };
-    E.api('police').setWanted(TRIES++ >= 2 ? 1 : 2, 'mission:' + M.id);
+    st.easy = TRIES++;
+    E.api('police').setWanted(st.easy >= 1 ? 1 : 2, 'mission:' + M.id);
     say(E, M, s, 'm18.04', 'call');
     say(E, M, s, 'm18.05', 'call');
     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
@@ -170,7 +171,7 @@ const mall_escape = {
     if (!st.park && D(p, AT(75, MID)) < 420) st.park = buildParking(E);
     if (!st.marked) { st.marked = true; const m = AT(T0 - 2, MID); E.api('ui').setMarker('ch4:parking', { x: m.x, z: m.z, kind: 'item', label: 'חניון הקניון — שתי יציאות', color: '#4aa3ff' }); }
     // מחסום אחד, פעם אחת: שתי ניידות על חלק מהכביש שבדרך (נשאר צד לעבור)
-    if (!st.block && M.stepT > 5 && p.vid && p.kmh > 25) roadblockAhead(M, st, E);
+    if (!st.block && !st.easy && M.stepT > 5 && p.vid && p.kmh > 25) roadblockAhead(M, st, E);
     const seen = level > 0 && !(POL.searchArea && POL.searchArea());
     st.slow = p.kmh < 9 && seen && M.stepT > 12 ? (st.slow || 0) + dt : 0;
     st.warnT = (st.warnT || 0) - dt;
@@ -183,10 +184,14 @@ const mall_escape = {
       if ((st.from < 0 && q.t >= T1) || (st.from > 0 && q.t <= T0)) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
       if (st.lastIn > 1.5) st.from = 0;
     }
+    // ליד שער (6 מ' לפניו): מראים את היציאה שממול; התרחקו ממנו — שוב השער הקרוב
+    const g0 = !st.from && (D(p, AT(T0 - 3, MID)) < 7 ? -1 : D(p, AT(T1 + 3, MID)) < 7 ? 1 : 0);
+    if (g0 && g0 !== st.gate) { st.gate = g0; E.stepChanged(M); } else if (st.gate && !inside && D(p, AT(st.gate < 0 ? T0 - 3 : T1 + 3, MID)) > 40 && D(p, AT(st.gate < 0 ? T1 + 6 : T0 - 6, MID)) > 60) { st.gate = 0; E.stepChanged(M); }
     if (bridgeWay(M, s, st, E, dt, level)) { mall_escape.lose(M, s, st, E, 'bridge'); return null; }
     if (level === 0 && M.stepT > 1) { mall_escape.lose(M, s, st, E, 'away'); return null; }
     if (!seen && level > 0 && M.stepT > 6 && !st.saidLost && !E.busy(M)) { st.saidLost = true; say(E, M, s, 'm18.07', 'radio'); }
     st.hidden = seen ? 0 : st.hidden + dt;
+    if (st.easy >= 2 && level > 0 && st.hidden > 7) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
     let k = seen ? 1 : clamp(1 - st.hidden / 18, 0.08, 1);
     if (inside && st.from) k = Math.min(k, clamp(st.from < 0 ? (T1 - q.t) / (T1 - T0) : (q.t - T0) / (T1 - T0), 0.04, 1));
     showMeter('m18', { label: 'קשר עין', k, color: k > 0.66 ? '#e5533d' : k > 0.33 ? '#f2b33a' : '#4cd17b', hint: inside ? 'המשך עד היציאה השנייה' : seen ? '★'.repeat(level) + ' · רואים אותך' : '★'.repeat(level) + ' · מחפשים אותך' });
@@ -208,10 +213,11 @@ const mall_escape = {
     const p = E.pos(), q = TO(p);
     // בחוץ: הכניסה הקרובה; בפנים: היציאה שבצד השני
     const west = q.t < (T0 + T1) / 2;
-    const t = st.from ? (st.from < 0 ? T1 + 6 : T0 - 6) : west ? T0 - 3 : T1 + 3;
-    return { ...AT(t, MID), radius: 6, label: st.from ? 'היציאה השנייה' : 'חניון הקניון' };
+    const way = st.from || st.gate; // הגיעו לשער: היעד עובר מיד ליציאה השנייה (מי שעצר בעיגול שלפני השער נתפס שם)
+    const t = way ? (way < 0 ? T1 + 6 : T0 - 6) : west ? T0 - 3 : T1 + 3;
+    return { ...AT(t, MID), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
   },
-  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from ? 'סע עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
+  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
   exit(M, s, st, E) {
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');
@@ -315,7 +321,7 @@ const UP = 4.2; // רצפת קומה 1
 const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
 // ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
 const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
-// כבוי: המהלך בתוך המטה האמיתי עוד לא עבר בדיקה מקצה לקצה — השולחן שבחוץ. להפעלה: false (ואם המטה לא נטען — חוזר ל-true)
+// true — המטה לא נטען בפעם הזאת: חוזרים לשולחן שבחוץ. (עד r5 היה כבוי תמיד; נבדק מקצה לקצה בלי קריסה)
 let HQ_DEAD = false;
 export function roomsOf(E) { if (HQ_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
@@ -429,7 +435,7 @@ const receiptTex = () => canvasTex(384, 512, (g, w, h) => {
   for (let y = 90; y < 290; y += 44) { g.beginPath(); g.moveTo(24, y); g.lineTo(w - 24, y); g.stroke(); }
   ['ערכת בלמים', 'רפידות (4)', 'צינור בלם', 'נוזל בלמים'].forEach((a, i) => { words(g, a, w * 0.66, 112 + i * 44, 28, '#222', 700); words(g, 'שולם', w * 0.2, 112 + i * 44, 28, '#1f6b3a', 800); });
   words(g, 'מקבל: יוסף יהודה', w / 2, 330, 28, '#222', 600);
-  words(g, 'יעקב, שומר הנמל', w / 2, 420, 30, '#1f3380', 700);
+  words(g, 'יעקב, מנהל משמרת', w / 2, 420, 30, '#1f3380', 700);
   g.strokeStyle = '#1f3380'; g.lineWidth = 3; g.beginPath(); g.moveTo(110, 465); g.bezierCurveTo(150, 440, 170, 490, 220, 458); g.bezierCurveTo(250, 440, 260, 470, 290, 456); g.stroke();
 });
 // התמונה: גבר בחולצה אדומה של מגה־מוטורס מדבר בטלפון ליד חלון המשרד בנמל
@@ -493,17 +499,22 @@ function streetRig(E, st, P) {
     },
   };
 }
-// מצלמה בתוך חדר (R.shot) עם מצב סצנה — אותו ממשק של createCam, לשימוש createSeq
-function roomCam(R) {
-  let last = null, hud = false;
-  const put = (a, b, sec) => {
-    if (!hud) { hud = true; cine(true); }
-    R.shot({ x: a.x, y: a.y, z: a.z, fov: a.fov, to: b ? { x: b.x, y: b.y, z: b.z } : undefined }, { x: (b || a).lx, y: (b || a).ly, z: (b || a).lz }, b ? sec : 1e5, b ? () => put(b) : undefined);
-    last = b || a;
+// מצלמה בתוך חדר, עם מצב סצנה — אותו ממשק של createCam, לשימוש createSeq. דרך player.cameraCut ולא R.shot: בזמן R.shot
+// יוסף לא מצויר במקום החדש שלו, והחור השקוף שבין המצלמה ליוסף נשאר ומוחק את מי שעומד שם
+function roomCam(E, R) {
+  const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'], P = E.api('player');
+  let a = null, b = null, t = 0, T = 0, on = false, now = null;
+  const put = (s) => {
+    if (!on) { on = true; cine(true); }
+    now = s; const p = R.world3(s.x, s.y, s.z), l = R.world3(s.lx, s.ly, s.lz);
+    P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: l.x, ly: l.y, lz: l.z, fov: s.fov || 50, duration: 1e6, then: 'hold', hard: true });
   };
   return {
-    go: (a, b, sec) => put(a || last || b, b, sec), hold: (a) => put(a), tick() {},
-    end() { if (hud) { hud = false; cine(false); } try { if (last) R.shot({ x: last.x, y: last.y, z: last.z, fov: last.fov }, { x: last.lx, y: last.ly, z: last.lz }, 0.05); } catch { /* */ } },
+    go(from, to, sec) { a = from || now || to; b = to; t = 0; T = Math.max(0.05, sec); put(a); },
+    hold(s) { a = s; b = null; put(s); },
+    tick(dt) { if (!on || !b) return; t += dt; const k = smooth(t / T), r = {}; for (const q of K) r[q] = (a[q] ?? 50) + ((b[q] ?? 50) - (a[q] ?? 50)) * k; put(r); },
+    on: () => on,
+    end() { if (!on) return; on = false; cine(false); try { P.cameraCut(null, { jump: true }); } catch { /* */ } },
   };
 }
 function roomRig(E, st, RM) {
@@ -511,8 +522,8 @@ function roomRig(E, st, RM) {
   R.locked = true;
   R.move({ x: DK.x, z: DK.z - 1.3, yaw: Math.PI }, 1);
   const fx = (out, side, up) => ({ x: DK.x + side, y: UP + up, z: DK.z - out });
-  who.go([DK.x - 0.1, DK.z + 0.85, 0]).then(() => { if (st.phase === 'mini_scene' && st.i < 1) who.sit([DK.x - 0.1, DK.z + 0.75, 0]); });
-  const cam = roomCam(R);
+  who.sit([DK.x - 0.1, DK.z + 0.75, 0]); // בחיתוך של תחילת הסצנה: הוא כבר ליד הכיסא
+  const cam = roomCam(E, R);
   const added = [];
   return {
     fx, lid: null, cam, R,
@@ -585,7 +596,7 @@ function beats(E, M, s, st, G) {
     {
       name: 'shake', kind: 'scene', min: 2.6, lines: linesOf(s, 'm18.12'),
       start: () => { REAL.setPose(E, 'give', {}); G.point(true); sfx(E, 'step', 0.5); REAL.act(M, s, E, 'give', { kind: 'handshake' }); },
-      cam: (c) => c.go(null, shot(fx(1.05, 3.3, 1.45), fx(1.1, 1.5, 1.15), 38), 0.8),
+      cam: (c) => c.go(null, G.R ? shot(fx(1.05, 3.7, 1.6), fx(1.1, 1.5, 1.32), 42) : shot(fx(1.05, 3.3, 1.45), fx(1.1, 1.5, 1.15), 38), 0.8),
     },
     {
       name: 'word', kind: 'scene', min: 2, lines: linesOf(s, 'm18.13'),
@@ -670,7 +681,6 @@ function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
-// כבוי יחד עם המטה: בבדיקה הדף קרס אחרי המשרד — השיחה בשער. להפעלה: false
 let PORT_DEAD = false;
 function portBroken(RM, st, dt) {
   const state = RM.state ? RM.state() : 'out';
@@ -712,7 +722,7 @@ function portScene(E, M, s, st, RM) {
   R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
   st.P = { R, meshes: [book, cs], papers: [book] };
   if (R.removeAction) R.removeAction('sign'); // אין "לחתום ביומן" כשההוכחות בדרך
-  const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
+  const two = () => shot({ x: -3.3, y: 1.95, z: -0.55 }, { x: -3.85, y: 1.34, z: -3.2 }, 54);
   return createSeq(E, M, [
     {
       name: 'ledger', kind: 'scene', min: 3, lines: linesOf(s, 'm18.08'),
@@ -732,7 +742,7 @@ function portScene(E, M, s, st, RM) {
       cam: (c) => c.go(two(), shot({ x: -3.6, y: 1.7, z: -1.0 }, { x: -3.9, y: 1.05, z: -3.1 }, 46), 2),
       end: () => { who.give(null); if (st.P.hand) st.P.hand.visible = false; portReceive(E, M, s, st, R); },
     },
-  ], { cam: roomCam(R) });
+  ], { cam: roomCam(E, R) });
 }
 // התיק ביד של יוסף — ומשם (m18.s4) אל הרכב ואל אלון
 function portReceive(E, M, s, st, R) {
