@@ -1178,3 +1178,6 @@ export function withRealCollect(base) {
 }
 
 export const REAL_TYPES = ['inspect', 'install'];
+
+// העזרים הפנימיים — לסוגי השלבים של הפרקים (ch3_*.js, ch4_*.js…): אותם חפצים, אותו סמן, אותו פס ואותו יומן פעולות
+export const REAL = { rt, spawnProp, placeAt, dropProp, setMark, setPose, act, npcOf, groundY, roadNear, sidewalkNear, propSpot, carryPose, trunkPointOf, cargoVid, isBoat, focusOf, showBar, holdStart, holdTick, holdEnd, holdObjective, cur: () => CUR };
