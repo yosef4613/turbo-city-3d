@@ -321,12 +321,12 @@ function buildWorkshop(k) {
   // עגלה נמוכה שעליה מונח הגלגל
   b(0, 1.45, 0.24, 1.3, 0.1, 0.8, '#8a5c33'); for (const r of [-0.5, 0.5]) for (const f of [1.18, 1.72]) { const q = P(r, f, 0.1); B.cyl(q.x, q.y, q.z, 0.1, 0.08, '#1d1f22', { rz: Math.PI / 2 }); }
   for (const [r, f] of [[-0.4, 0.9], [2.3, 0], [-2.6, 0]]) { const q = P(r, f, 2.72); L.box(q.x, q.y, q.z, 0.9, 0.06, 0.14, '#ffeccb', { glow: 1.5 }); B.box(q.x, q.y + 0.07, q.z, 1.0, 0.06, 0.2, '#2c3138'); }
-  const g = new THREE.Group(), night = 0.78;
+  const g = new THREE.Group(), night = 0.52;
   const sm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); sm.color.setScalar(night);
   const lm = new THREE.MeshBasicMaterial({ vertexColors: true });
   g.add(B.mesh(sm, 'ws'), L.mesh(lm, 'ws-lights'));
   // כתם אור על המדרכה
-  { const pos = [], col = [], c = P(0, 1.6, 0.045), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.42, 0.32, 0.19, 0, 0, 0, 0, 0, 0); }
+  { const pos = [], col = [], c = P(0, 1.6, 0.045), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.2, 0.15, 0.085, 0, 0, 0, 0, 0, 0); }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
   g.traverse((o) => { if (o.geometry) o.userData.free = true; });
