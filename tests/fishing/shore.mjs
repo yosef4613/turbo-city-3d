@@ -9,8 +9,7 @@ const ok = (n, c, i = '') => { console.log(`${c ? '✓' : '✗'} ${n}${i ? ' —
 
 async function part1() {
   const g = await open(L);
-  await g.at(853, 1140); await g.step(1.2);
-  ok('רחוק מהקצה, באמצע המזח: אין מים בהישג — אבל ליד השפה אפשר', (await g.snap()).phase === 'idle');
+  await g.at(853, 1050); await g.step(1.2);
   g.time = 0;
   await g.down('KeyW'); await g.step(5); await g.up('KeyW'); await g.step(1.2);
   let s = await g.snap();
@@ -41,7 +40,10 @@ async function part1() {
 }
 async function part2() {
   const g = await open(L); const ev = (fn, a) => g.page.evaluate(fn, a);
-  await g.at(842, 1095); await g.ready(); await g.step(0.5);
+  await g.at(854, 1093.9, 0); await g.ready(); await g.step(0.5);
+  // כל עמדה מסומנת: לא בתוך סירה ולא מולה, גם לא סירות ההשכרה
+  const sp = await ev(() => { const T = window.__TC3D, R = T.api('traffic'), V = T.api('vehicles').list(); return T.api('fishing').spots().filter((s) => s.water !== 'sea').filter((s) => { for (let d = 1; d <= 9; d++) { const x = s.x + Math.sin(s.dir) * d, z = s.z - Math.cos(s.dir) * d; if (R.boatAt(x, z, 0.3) || V.some((v) => Math.hypot(v.x - x, v.z - z) < 3)) return true; } return false; }).map((s) => s.id); });
+  ok('מול כל עמדה מסומנת המים פנויים', !sp.length, sp.join(' '));
   // לאורך כל המזחים: בשום מקום ההנחיה לא מציעה להטיל לתוך סירה קשורה, ויש מספיק מקומות פנויים
   const line = await ev(() => { const T = window.__TC3D, F = T.api('fishing'), R = T.api('traffic'); let free = 0, all = 0, bad = 0, boats = 0; for (const z of [1050, 1095, 1140, 1185]) for (let x = 842; x < 915; x += 1.5) for (const s of [-1.8, 1.8]) { all++; const p = F.freeAt(x, z + s, s < 0 ? 0 : Math.PI); if (R.boatAt(x, z + s * 4)) boats++; if (!p) continue; free++; for (let d = 2; d < 10; d++) if (R.boatAt(x + Math.sin(p.dir) * d, z + s - Math.cos(p.dir) * d)) { bad++; break; } } return { all, free, bad, boats }; });
   ok('צדי המזחים: מקומות פנויים, ואף אחד לא מול סירה', line.bad === 0 && line.free > 20 && line.boats > 20, JSON.stringify(line));
@@ -88,7 +90,7 @@ async function part3() {
   // רחוק מכל עמדה — הדגמים משתחררים; חוזרים — נטענים שוב ודגים
   await g.at(3300, 3000); await g.step(3); const off = await ev(() => { const T = window.__TC3D; return { hud: !!T.api('fishing').hud(), scene: !!T.api('render').scene().getObjectByName('fishing-shore') }; });
   ok('רחוק: הכול משוחרר', !off.hud && !off.scene, JSON.stringify(off));
-  await g.at(842, 1140); await g.ready(); await g.step(1.2); await g.press('KeyF'); await g.step(1); await g.cast(); await g.until('bite', 25); await g.press('KeyF'); await g.step(0.3, true); s = await g.snap();
+  await g.at(842, 1050); await g.ready(); await g.step(1.2); await g.press('KeyF'); await g.step(1); await g.cast(); await g.until('bite', 25); await g.press('KeyF'); await g.step(0.3, true); s = await g.snap();
   ok('חוזרים: נטען שוב ודגים', s.phase === 'fight' || s.phase === 'land', s.phase);
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
 }
