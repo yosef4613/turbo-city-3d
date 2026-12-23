@@ -4,6 +4,7 @@
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { HANDLERS, requirement, fmtTime } from './steps.js';
 import { realEnd, realState } from './actions/real.js';
+import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
@@ -453,6 +454,7 @@ export function createEngine(ctx, story, acts) {
     isWater: (x, z) => env().isWater(x, z),
     actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     nf: (n) => nfmt.format(n),
+    kit: KIT, // עזרי הפעולות לקובצי הפרקים (actions/ch*.js)
   };
   // ---------- צמיחת המוסך (מכונה 28: data/garage/growth.json, האירוע growth:stage) ----------
   function growthStage() {
@@ -900,7 +902,7 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s, M.st);
     if (!req) return null;
     const p = pos || readPos();
-    if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: null };
+    if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: req.target || null };
     if (req.role && !(ROLES[req.role] && ROLES[req.role].boat && !hasBoats() && p.vid)) {
       if (inRole(M, req.role)) return null;
       const v = vehicle(M.vehicles[req.role]);

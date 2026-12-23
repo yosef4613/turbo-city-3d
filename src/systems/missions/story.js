@@ -158,6 +158,9 @@ export function asGroup(g, kind = 'scene') {
 export function stepPlaces(s) {
   const out = [];
   for (const k of ['poi', 'at', 'pickup', 'dropoff']) if (s[k]) out.push(s[k]);
+  // ערכת הפעולות (actions/kit.js): שני קצות הכבל, מקומות החיפוש, מה שמציצים עליו (דמות — לא מקום)
+  for (const k of ['a', 'b']) if (s[k] && s.type === 'cable') out.push(s[k]);
+  if (Array.isArray(s.spots)) for (const q of s.spots) { const p = q && typeof q === 'object' ? q.at || (Number.isFinite(q.x) ? q : null) : null; if (p) out.push(p); }
   if (s.landAt) out.push(s.landAt);
   if (s.route) out.push(...s.route);
   if (s.target && s.target.route) out.push(...s.target.route);
