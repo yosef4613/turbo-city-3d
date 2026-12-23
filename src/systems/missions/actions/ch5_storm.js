@@ -85,7 +85,7 @@ export function createFlood(E, o) {
   };
   const nx = Math.max(2, Math.round(L / step)), nz = Math.max(4, Math.round(W / step));
   const N = (nx + 1) * (nz + 1), pos = new Float32Array(N * 3), uv = new Float32Array(N * 2), nor = new Float32Array(N * 3), G = new Float32Array(N), K = new Float32Array(N), D0 = new Float32Array(N), idx = [];
-  const base = groundY(E, P[0][0], P[0][1]);
+  const base = groundY(E, P[0][0], P[0][1]), span = Math.max(4, Math.min(W, o.flush ? L * 2 : L) / 2);
   const prof = (s, lat) => smooth((o.flush ? L - s : Math.min(s, L - s)) / ramp) * smooth((W / 2 - Math.abs(lat)) / rampW);
   for (let i = 0, k = 0; i <= nx; i++) {
     const s = (L * i) / nx, q = at(s);
@@ -94,7 +94,7 @@ export function createFlood(E, o) {
       const d = Math.min(o.flush ? L - s : Math.min(s, L - s), W / 2 - Math.abs(lat));
       pos[k * 3] = x; pos[k * 3 + 2] = z; nor[k * 3 + 1] = 1;
       G[k] = groundY(E, x, z); K[k] = prof(s, lat); D0[k] = d;
-      uv[k * 2] = (s + lat * 0.8) / 9; uv[k * 2 + 1] = clamp(d / 5, 0, 1) * 0.985 + 0.005;
+      uv[k * 2] = (s + lat * 0.8) / 9; uv[k * 2 + 1] = clamp(d / span, 0, 1) * 0.985 + 0.005;
       if (i < nx && j < nz) idx.push(k, k + 1, k + nz + 1, k + 1, k + nz + 2, k + nz + 1);
     }
   }
@@ -125,7 +125,7 @@ export function createFlood(E, o) {
       if (o.flat) { const u = headingOf(P[1][0] - P[0][0], P[1][1] - P[0][1]); if (o.flush && (x - P[0][0]) * fx(u) + (z - P[0][1]) * fz(u) < 0) return 0; return Math.max(0, base + F.level - groundY(E, x, z)); }
       return F.level * prof(s, lat);
     },
-    tick(t) { const w = waterMat(), h = E.tod ? E.tod() : 12; w.map.offset.x = (t * 0.035) % 1; w.emissiveIntensity = h > 19.5 || h < 5.5 ? 0.2 : h > 17.5 ? 0.07 : 0; mesh.position.y = Math.sin(t * 1.3 + base) * 0.008; },
+    tick(t) { const w = waterMat(), h = E.tod ? E.tod() : 12; w.map.offset.x = (t * 0.035) % 1; w.emissiveIntensity = h > 19.5 || h < 5.5 ? 0.7 : h > 17.5 ? 0.25 : 0; mesh.position.y = Math.sin(t * 1.3 + base) * 0.008; },
     dispose() { mesh.removeFromParent(); geo.dispose(); },
   };
   F.set(o.level || 0);
@@ -138,7 +138,7 @@ export function lightPool(E, x, z, r = 5, y) {
   if (!POOL) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const g = cv.getContext('2d'), q = g.createRadialGradient(64, 64, 2, 64, 64, 63);
-    q.addColorStop(0, 'rgb(150,116,66)'); q.addColorStop(0.35, 'rgb(76,58,34)'); q.addColorStop(0.7, 'rgb(22,17,10)'); q.addColorStop(1, 'rgb(0,0,0)');
+    q.addColorStop(0, 'rgb(215,176,112)'); q.addColorStop(0.35, 'rgb(128,102,62)'); q.addColorStop(0.7, 'rgb(48,38,23)'); q.addColorStop(1, 'rgb(0,0,0)');
     g.fillStyle = q; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     POOL = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
@@ -148,6 +148,16 @@ export function lightPool(E, x, z, r = 5, y) {
   o.position.set(x, (Number.isFinite(y) ? y : groundY(E, x, z)) + 0.05, z); o.scale.set(r, 1, r); o.renderOrder = 5;
   o.visible = h > 17.5 || h < 6;
   return o;
+}
+
+// זרקור עבודה על חצובה, פונה אל to: עמוד, ראש זוהר, והילה על מה שהוא מאיר
+function workLight(k, S, at, to, r = 9, y) {
+  const g = k.ground(at.x, at.z), h = headingOf(to.x - at.x, to.z - at.z);
+  for (const a of [0, 2.1, 4.2]) S.cyl(0.025, 0.03, 1.5, 0xe0b020, at.x + fx(a) * 0.32, g + 0.68, at.z + fz(a) * 0.32, -fz(a) * -0.42, 0, -fx(a) * -0.42, 5);
+  S.cyl(0.03, 0.03, 1.5, 0x3a3d40, at.x, g + 1.9, at.z);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.14), mat('#fff6da', { r: 0.4, m: 0, e: 0xfff0c8, ei: 1.6 }));
+  m.userData.own = [m.geometry]; m.position.set(at.x, g + 2.75, at.z); m.rotation.set(0, -h, 0); k.add(m);
+  k.add(lightPool(k.E, to.x, to.z, r, y));
 }
 
 // טבעות ונתזים — שתי קריאות ציור לכל המים שבסביבה (חיבור: הצבע נמוג לשחור במקום שקיפות לכל מופע)
@@ -171,7 +181,7 @@ export function createSplash(parent) {
       for (const q of R) { const u = q.t / q.life; if (u >= 1) continue; const k = q.r * (0.2 + 0.8 * Math.sqrt(u)); m.makeScale(k, 1, k).setPosition(q.x, q.y, q.z); rings.setMatrixAt(n, m); rings.setColorAt(n++, c.setScalar(q.a * (1 - u))); }
       rings.count = n; rings.visible = n > 0; if (n) { rings.instanceMatrix.needsUpdate = true; rings.instanceColor.needsUpdate = true; }
       n = 0;
-      for (const q of D) { const u = q.t / q.life; if (u >= 1) continue; m.makeScale(q.k, q.k * 1.5, q.k).setPosition(q.x, q.y, q.z); drops.setMatrixAt(n, m); drops.setColorAt(n++, c.setScalar(0.2 * (1 - u * 0.7))); }
+      for (const q of D) { const u = q.t / q.life; if (u >= 1) continue; m.makeScale(q.k, q.k * 1.5, q.k).setPosition(q.x, q.y, q.z); drops.setMatrixAt(n, m); drops.setColorAt(n++, c.setScalar(0.32 * (1 - u * 0.7))); }
       drops.count = n; drops.visible = n > 0; if (n) { drops.instanceMatrix.needsUpdate = true; drops.instanceColor.needsUpdate = true; }
     },
     dispose() { rings.dispose(); drops.dispose(); rings.removeFromParent(); drops.removeFromParent(); },
@@ -385,15 +395,17 @@ function stageSacks(k) {
           W.crate(b.i, b.y, b.off, b.sp);
         } else { const e = smooth(shut * 1.15); W.crate(b.i, b.y * (1 - e) + Math.sin(e * Math.PI) * 0.35, b.off * (1 - e), b.sp * (1 - e)); }
       }
-      if (p > 0.04) for (let i = 0; i < 4; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 1.2 * p, 3.6 * p, 2 + p, hd);
+      if (p > 0.04) for (let i = 0; i < 6; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 1.2 * p, 3.6 * p, 2 + p, hd);
       if (Math.random() < 0.12 * p) S.ring(at.x + W.dry.x * (1.2 + Math.random()), y0 + 0.12, at.z + W.dry.z * (1.2 + Math.random()), 0.9, 0.3);
     });
     mk.w.rise(mk.main, 0.8, 3); mk.w.rise(mk.spill, 0.16, 7);
-    k.sound('crash');
+    k.sound('crash'); k.cinema(true); k.after(2.4, () => k.cinema(false));
     E.flash('הקיר נפרץ!', 1800, 'warn');
     N.gesture('yoni', 'brace', 2);
     mk.stand = W.at(U, 1.05);
     hold = k.holdF({ at: mk.stand, r: 2.6, sec: 4, pose: 'pull', label: 'להחזיק את הקיר', onProgress: (q) => { shut = q; }, onDone: () => { open = false; for (const b of br) W.crate(b.i); saved(); } });
+    // צילום קצר של המים הפורצים, ומיד חזרה ליוסף
+    { const c = W.at(U - 0.3, 5.2), l = W.at(U, 0.4); k.cam({ x: c.x, y: y0 + 3.5, z: c.z, lx: l.x, ly: y0 + 0.6, lz: l.z, fov: 50, sec: 2.2 }); }
     // כולם רצים אל הפרצה
     k.after(0.8, () => { k.walk('yoni', [W.at(U + 0.07, 0.75)], { h: mk.stand.h }); k.walk('m21_t1', [W.at(U - 0.07, 0.75)], { h: mk.stand.h }); });
     mk.haul.forEach((q, i) => { q.stop = true; mk.C.walk(q.a, [W.at(U + [-0.13, 0.19, 0.25][i], 1.3)], { speed: 3.4, onEnd: (a) => { a.face = at; } }); });
@@ -403,7 +415,7 @@ function stageSacks(k) {
   function saved() {
     ph = st.phase = 'cheer'; t = 0; st.req = null;
     mk.w.rise(mk.spill, 0.03, 5); mk.w.rise(mk.main, 0.7, 4);
-    mk.C.cheer = 1; k.sound('cheer');
+    mk.C.cheer = 1; k.sound('cheer'); k.cinema(true);
     for (const id of ['yoni', 'm21_t1', 'm21_t2']) N.wave(id, true);
     const a = mk.wall.at(U, 7.5), b = mk.wall.at(U - 0.12, 5.6), l = mk.wall.at(U, 0), y = k.ground(l.x, l.z);
     k.dolly({ x: a.x, y: y + 3.1, z: a.z, lx: l.x, ly: y + 0.8, lz: l.z, fov: 50 }, { x: b.x, y: y + 2.4, z: b.z, lx: l.x, ly: y + 0.7, lz: l.z, fov: 46 }, 4);
@@ -435,11 +447,12 @@ function stageSacks(k) {
     finish() {
       if (!mk) return true;
       if (!ph) { ph = st.phase = 'wait'; t = 0; st.req = null; return false; }
-      if (ph === 'cheer' && t > 4.6) { k.cam(null); return true; }
+      if (ph === 'cheer' && t > 4.6) { k.cam(null); k.cinema(false); return true; }
       return false;
     },
     interact: () => (ph === 'breach' && hold ? hold.press() : false),
-    target: () => (ph === 'breach' ? (hold.near() ? null : { x: mk.stand.x, z: mk.stand.z, radius: 1.6, label: 'הפרצה בקיר' }) : ph ? null : undefined),
+    // בנסיעה לתחנה הסמן על הכביש ולא על השקים שליד הקיר: כך לא חונים צמוד לקיר וחוסמים את הדרך אליהם
+    target: () => (st.phase === 'go' && st.pick ? { x: st.pick.x, z: st.pick.z, radius: 11, label: 'תחנת הכיבוי' } : ph === 'breach' ? (hold.near() ? null : { x: mk.stand.x, z: mk.stand.z, radius: 1.6, label: 'הפרצה בקיר' }) : ph ? null : undefined),
     objective: (b) => (ph === 'breach' ? hold.objective() || 'רוץ אל הפרצה בקיר!' : ph === 'cheer' ? 'הקיר מחזיק!' : ph === 'wait' ? 'הקיר רועד…' : b),
     timeLeft: () => (ph ? null : undefined),
   };
@@ -494,7 +507,7 @@ export function createER(E) {
     tick(dt) { if (k === want || !doors.length) return; k = clamp(k + Math.sign(want - k) * dt * 1.6, 0, 1); const e = ease(k); doors[0].position.x = -0.63 - e * 1.16; doors[1].position.x = 0.63 + e * 1.16; },
   };
 }
-function erOn(k) { const er = createER(k.E), p = rel2(er.D, 0, 3.2); k.add(er.group); k.add(lightPool(k.E, p.x, p.z, 7)); k.onTick((dt) => er.tick(dt)); return er; }
+function erOn(k) { const er = createER(k.E), p = rel2(er.D, 0, 3.2); k.add(er.group); k.add(lightPool(k.E, p.x, p.z, 8)); k.onTick((dt) => er.tick(dt)); return er; }
 
 // החלונות: רצועה לכל קומה, צבע לכל קומה — חשוך או דלוק. קריאת ציור אחת
 function hospitalLights(k) {
@@ -530,12 +543,31 @@ export function fallenTree(E, at, o = {}) {
 }
 function stagePower(k) {
   const { st, s, E, N } = k;
-  let er = null, lit = null, tree = false, ph = '', t = 0, dark = false;
+  let er = null, lit = null, tree = false, ph = '', t = 0, dark = false, room = false;
+  // מבפנים (מכונה 62, אם קיים): חשוך; נכנסים בהליכה בדלת המיון, ומחברים את הגנרטור במפרץ. בחוץ — אפשר תמיד, ליד הדלת
+  function inside(R) {
+    if (R.power) R.power(!!ph);
+    if (ph || !R.addAction) return;
+    R.addAction({
+      id: 'm21_gen', room: 'bay', at: [24.5, -10.6], r: 1.8, text: 'לחבר את הגנרטור', when: () => !ph && st.rp && st.rp.list.some((q) => q.state === 'carry'),
+      run: () => R.work(4, 'מחבר את הגנרטור…', () => {
+        if (k.dead || ph) return;
+        for (const q of st.rp.list) { q.state = 'placed'; q.group.visible = false; }
+        k.P.setAction(null, { prop: null });
+        st.installed = true; room = true;
+        if (R.power) R.power(true);
+        if (R.toast) R.toast('האור חזר. מלמעלה, ממחלקת הילדים, שומעים מחיאות כפיים');
+      }),
+    });
+  }
   return {
     enter() {
       const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
       st.drop = { ...(st.drop || {}), ...HOSP.stop, poi: undefined };
+      driveLines(k, () => (st.phase === 'go' ? st.pick : null), 'go');
+      driveLines(k, () => (st.phase === 'drop' ? HOSP.stop : null), 'drop');
+      texts(k, () => (st.phase === 'drop' ? HOSP : null));
     },
     tick(dt) {
       t += dt;
@@ -555,15 +587,16 @@ function stagePower(k) {
         }
       }
       if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); }
-      if (!er && dh < 260) { er = erOn(k); lit = hospitalLights(k); k.onDispose(onRoom(E, 'hospital', (R) => { if (R.power) R.power(ph === 'lights'); })); }
+      if (!er && dh < 260) { er = erOn(k); lit = hospitalLights(k); k.onDispose(onRoom(E, 'hospital', inside)); }
       if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; k.warn('בית החולים חשוך לגמרי'); k.npc('shmuel', { ...rel2(er.D, -2.6, 3.4), h: er.D.h }); N.wave('shmuel', true); }
       if (dark && !dark.done && dh < 26) { dark = { done: true }; N.wave('shmuel', false); }
       return undefined;
     },
     finish() {
       if (!lit) return true;
+      if (room) { ph = 'lights'; for (let f = 0; f < lit.F; f++) lit.set(f, 1); return true; } // חיברו מבפנים — בלי צילום מבחוץ
       if (!ph) {
-        ph = st.phase = 'lights'; t = 0; st.req = null; k.lock(true);
+        ph = st.phase = 'lights'; t = 0; st.req = null; k.lock(true); k.cinema(true);
         const y = er.y;
         k.dolly({ x: 2680, y: y + 2.2, z: 1252, lx: 2668, ly: y + 6, lz: 1275, fov: 58 }, { x: 2673, y: y + 10, z: 1226, lx: 2654, ly: y + 13.5, lz: 1275, fov: 60 }, 5.2);
         for (let f = 0; f < lit.F; f++) { k.after(0.7 + f * 0.42, () => { lit.set(f, 0.45); k.sound('click'); }); k.after(0.78 + f * 0.42, () => lit.set(f, 0.1)); k.after(0.88 + f * 0.42, () => lit.set(f, 1)); }
@@ -571,7 +604,7 @@ function stagePower(k) {
         k.dirty();
         return false;
       }
-      if (t > 6) { k.cam(null); k.lock(false); return true; }
+      if (t > 6) { k.cam(null); k.cinema(false); k.lock(false); return true; }
       return false;
     },
     objective: (b) => (ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : b),
@@ -614,7 +647,7 @@ function backIn(k, id, vid, instant) {
   const o = { id, vid, slot: used.has(0) ? 1 : 0, phase: instant ? 'in' : 'walk', t: 0, x: n.x, z: n.z, y: n.y, h: n.heading };
   BACK.set(id, o);
   const sp = V.spec(v0.type) || { len: 6, w: 2.1 }, L = sp.len / 2, seat = V.seat(vid, 'passenger'), fl = clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1) + 0.03;
-  const lx = o.slot ? -0.5 : 0.5, lz = L - 1.5, sitting = { vid, lx, ly: fl, lz, lh: o.slot ? Math.PI / 2 : -Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : 1.6;
+  const lx = o.slot ? -0.5 : 0.5, lz = L - 1.5, sitting = { vid, lx, ly: fl, lz, lh: o.slot ? Math.PI / 2 : -Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : id === 'm22_driver' ? 2.4 : 1.6;
   let way = null;
   k.N.follow(id, () => {
     const v = V.get(vid);
@@ -675,6 +708,13 @@ function escort(k, id, w, speed = 2.3) {
   });
   return o;
 }
+// הודעות טקסט בדרך (בלי הקלטה): s.texts — [{ at: 0..1, char, text }], לפי ההתקדמות אל to
+function texts(k, to) {
+  const L = (k.s.texts || []).slice(); let d0 = 0;
+  k.onTick(() => { const q0 = L.length && to(); if (!q0) return; const d = dist(k.pos(), q0); if (!d0) d0 = Math.max(60, d); if (1 - d / d0 < L[0].at || k.busy()) return; const q = L.shift(); try { k.E.api('ui').phoneMessage(q.char, q.text, { app: 'messages', name: k.E.charName(q.char) }); } catch { /* */ } });
+}
+// שורות מוקלטות לאורך הנסיעה: s.drive — [{ at, kind, lines, leg? }]
+const driveLines = (k, to, leg) => { const L = (k.s.drive || []).filter((q) => q.leg === leg); if (L.length) k.driveTalk(L, to); };
 const stopped = (k, at, r) => { const p = k.pos(), v = amb(k); return !!v && p.vid === v.id && dist(p, at) <= r && p.kmh < 7; };
 const F_KEY = 'F — ';
 
@@ -708,6 +748,7 @@ function stageCall1(k) {
     // חפצים שצפים: כיסא הפוך, ארגז, דלי
     const c = rel2(T, 2.4, 1.6); S.box(0.5, 0.06, 0.5, 0xd7d2c4, c.x, y + 0.36, c.z, 0.3, 0.6); for (const a of [-0.2, 0.2]) S.box(0.05, 0.4, 0.05, 0xd7d2c4, c.x + a, y + 0.5, c.z + a, 0.3, 0.6);
     for (let i = 0; i < 5; i++) { const q = rel2(T, -4 + i * 3.1, 5 + r() * 5); S.box(0.4 + r() * 0.3, 0.22, 0.34, [0x9a7347, 0x3f7fae, 0xb5482f][i % 3], q.x, k.ground(q.x, q.z) + 0.27, q.z, 0.12, r() * 6); }
+    workLight(k, S, rel2(T, -3.4, 0.6), rel2(T, 0, 2.5), 8, y + 0.3);
     // פנס רוח על השולחן — הזקן נראה גם בלילה
     S.cyl(0.07, 0.08, 0.2, 0xffd98a, rel2(T, 0.55, 0.25).x, y + 0.86, rel2(T, 0.55, 0.25).z);
     k.add(S.mesh());
@@ -723,7 +764,7 @@ function stageCall1(k) {
     k.onFrame((dt, tt) => { nose.position.set(a.x + Math.sin(tt * 0.4) * 0.7, y + Math.sin(tt * 2.2) * 0.03, a.z + Math.cos(tt * 0.33) * 0.5); });
   }
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; },
+    enter() { NIGHT(k); st.phase = 'drive'; texts(k, () => C1.stop); driveLines(k, () => (ph === 'drive' ? C1.stop : null)); },
     tick(dt) {
       t += dt;
       inside();
@@ -764,9 +805,10 @@ function stageCall1(k) {
 }
 
 // קריאה 2: המעבר התחתון מתחת למסילה (רחוב הדליה). עוצרים למעלה, קושרים כבל, ומושכים בנסיעה לאחור
-const C2 = { flood: [[2482, 1309.7], [2508, 1289.6], [2523, 1264.4]], stop: { x: 2477, z: 1313.6 }, car: { x: 2500.5, z: 1295.4 }, back: { x: 2461.5, z: 1325 } };
+const C2 = { flood: [[2482, 1309.7], [2508, 1289.6], [2523, 1264.4]], stop: { x: 2477, z: 1313.6 }, car: { x: 2499.5, z: 1296.2 }, back: { x: 2459.5, z: 1326.5 } };
 const underWater = (w, k) => w.flood({ path: C2.flood, w: 19, level: 0.86, ramp: 15, rampW: 4, step: 1.8 });
 const slow = (k, vid, lim) => { const v = k.V.get(vid), sp = v ? v.speed || 0 : 0, a = Math.abs(sp); if (a > lim) { const q = clamp((a - lim) / 3, 0.1, 0.9); k.V.setControls(vid, { throttle: sp < 0 ? q : 0, brake: sp < 0 ? 0 : q, steer: k.E.axis ? k.E.axis('x') : 0, keys: 1 }); } };
+const OUT = 0.33; // עומק שבו המכונית כבר "בחוץ"
 function stageCall2(k) {
   const { st, s, E, N } = k, L = (id) => s.lines.filter((l) => id.includes(l.id));
   const inside = aboard(k, ['m22_elder']);
@@ -786,8 +828,9 @@ function stageCall2(k) {
     const roof = ((car && k.V.spec(k.V.get(car).type)) || {}).h || 1.45;
     N.follow('m22_driver', () => { const b = rel2(C, 0, -0.35); return { x: b.x, y: k.ground(C.x, C.z) + roof - 0.02, z: b.z, heading: wrap(C.h + Math.PI), state: 'stand' }; });
     N.wave('m22_driver', true);
-    k.add(lightPool(E, C2.car.x, C2.car.z, 9, k.ground(C2.car.x, C2.car.z) + 0.86));
-    const S = shapes();
+    const S = shapes(), cw = { x: C2.car.x, z: C2.car.z, h: hd }, wy = k.ground(cw.x, cw.z) + 0.88;
+    workLight(k, S, rel2({ ...C2.stop, h: hd }, -5, 5), cw, 11, wy);
+    workLight(k, S, rel2({ ...C2.stop, h: hd }, 5.4, -1), rel2({ ...C2.stop, h: hd }, 0, 4), 8);
     // מחסום קטן לפני המים: שלט ושני חרוטים
     for (const [r, f] of [[4.6, 3], [-4.6, 3]]) { const q = rel2({ ...C2.stop, h: hd }, r, f), y = k.ground(q.x, q.z); S.cyl(0.03, 0.2, 0.62, 0xe8651d, q.x, y + 0.33, q.z, 0, 0, 0, 8); S.cyl(0.09, 0.13, 0.14, 0xf4f4f0, q.x, y + 0.4, q.z, 0, 0, 0, 8); }
     k.add(S.mesh());
@@ -796,11 +839,11 @@ function stageCall2(k) {
       if (!rope.visible || !amb(k)) return;
       const a = bumper(), b = hook();
       if (fly < 1) { const e = clamp(fly, 0.02, 1); b.x = a.x + (b.x - a.x) * e; b.z = a.z + (b.z - a.z) * e; b.y = a.y + (b.y - a.y) * e + Math.sin(e * Math.PI) * 3; }
-      beam(rope, a, b, 0.03);
+      beam(rope, a, b, 0.05);
     });
   }
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; k.driveTalk([{ at: 0.04, lines: L(['m22.06']), kind: 'scene' }, { at: 0.42, lines: L(['m22.07']), kind: 'call' }], C2.stop); },
+    enter() { NIGHT(k); st.phase = 'drive'; driveLines(k, () => (ph === 'drive' ? C2.stop : null)); texts(k, () => C2.stop); },
     tick(dt) {
       t += dt;
       inside();
@@ -827,15 +870,15 @@ function stageCall2(k) {
           k.V.teleport(car, { x: C.x, z: C.z, heading: C.h });
           if ((st.wk = (st.wk || 0) + dt) > 0.07 && dist(C, { x: x0, z: z0 }) > 0.005) { st.wk = 0; const y = k.ground(C.x, C.z) + w.depthAt(C.x, C.z); w.S.burst(C.x + ux * 1.9, y, C.z + uz * 1.9, 3, 1.8, 2, 1.6, headingOf(ux, uz)); w.S.ring(C.x, y, C.z, 2.2, 0.25, 1.2); }
         }
-        st.pct = Math.round(clamp(1 - (w.depthAt(C.x, C.z) - 0.1) / Math.max(0.1, d0 - 0.1), 0, 1) * 100);
-        if (w.depthAt(C.x, C.z) < 0.1) {
+        st.pct = Math.round(clamp(1 - (w.depthAt(C.x, C.z) - OUT) / Math.max(0.1, d0 - OUT), 0, 1) * 100);
+        if (w.depthAt(C.x, C.z) < OUT + 0.01) {
           rope.visible = false; k.sound('cheer');
           const q = rel2(C, 1.7, -0.4);
           N.follow('m22_driver', null); k.npc('m22_driver', { x: q.x, z: q.z, h: wrap(C.h + Math.PI) }, { look: DRIVER2, keep: true });
           k.say(L(['m22.08', 'm22.09']), 'scene');
           up = boarding(k, ['m22_driver']); go('board');
         }
-      } else if (ph === 'board') { const g = k.get('m22_driver'); if (g && !riding(k, 'm22_driver') && dist(g, v) > 14 && !up.w) { up.w = true; k.walk('m22_driver', [rel2({ x: v.x, z: v.z, h: v.heading }, 3, 0)]); return 'hold'; } if ((!up.w || dist(g, v) < 9 || t > 9) && up(dt)) return 'done'; }
+      } else if (ph === 'board' && up(dt)) return 'done';
       return 'hold';
     },
     interact: () => (ph === 'cable' && hold ? hold.press() : false),
@@ -871,12 +914,12 @@ function stageCall3(k) {
   let ph = 'drive', w = null, f = null, up = null, t = 0;
   const go = (p) => { ph = st.phase = p; t = 0; k.dirty(); };
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; },
+    enter() { NIGHT(k); st.phase = 'drive'; texts(k, () => C3.stop); driveLines(k, () => (ph === 'drive' ? C3.stop : null)); },
     tick(dt) {
       t += dt;
       inside();
       const p = k.pos();
-      if (!w && dist(p, C3.stop) < 180) { w = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); f = call3Water(k, w, 0.06); k.npc('m22_father', C3.dad, { look: WHO.m22_father, keep: true }); bundle(k); k.add(lightPool(E, C3.dad.x, C3.dad.z, 5.5, k.ground(C3.dad.x, C3.dad.z) + 0.05)); }
+      if (!w && dist(p, C3.stop) < 180) { w = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); f = call3Water(k, w, 0.06); k.npc('m22_father', C3.dad, { look: WHO.m22_father, keep: true }); bundle(k); k.add(lightPool(E, C3.dad.x, C3.dad.z, 6)); k.add(lightPool(E, 2110, 2018, 12, k.ground(2110, 2018) + 0.5)); }
       if (!w) return 'hold';
       if (ph === 'drive') { k.look('m22_father', p); if (stopped(k, C3.stop, 13)) { up = boarding(k, ['m22_father']); go('board'); k.say(s.lines, 'scene'); w.rise(f[1], 0.72, 14); } }
       else if (ph === 'board' && up(dt) && t > 3) { k.warn('המים סגרו את הדרך חזרה — ממשיכים ישר, מסביב'); return 'done'; }
@@ -890,6 +933,8 @@ function stageCall3(k) {
 // למיון. s.riders — מי באמבולנס, s.via — נקודה בדרך היבשה (הדרך הקצרה מוצפת), s.time — שניות
 // enterER — הנקודה היחידה שבה מטופל נכנס למיון: הולכים פנימה דרך הדלת. כשיש חדרים אמיתיים (מכונה 62), זו הדלת שלהם,
 // ומי שנכנס אחריהם בהליכה מוצא את המטופלים בפנים
+// מיטה 6 במיון (מערכת הצירים של rooms/hospital.js): הזקן שוכב, האחרים לידו
+const BED6 = { m22_elder: { x: 29.85, z: -27.47, y: 0.56, yaw: Math.PI, lie: true }, m22_driver: { x: 27.6, z: -25.4, yaw: 0 }, m22_father: { x: 28.8, z: -25.9, yaw: Math.PI } };
 export function enterER(k, er, ids, then) {
   const { N } = k, D = er.D, doc = 'm22_doc', bed = ids.includes('m22_elder') ? 'm22_elder' : null, inward = wrap(D.h + Math.PI);
   const G = { ...rel2(D, -1.6, 6.5), h: D.h, go: 0 };
@@ -928,7 +973,7 @@ export function enterER(k, er, ids, then) {
         }
       } else if (ph === 'roll') {
         const q = path[i], d = dist(G, q);
-        if (d < 0.15) { if (++i >= path.length) { ph = 'done'; CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id, j) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: [21 + j * 1.2, -20, 0], lines: ['תודה, צוות טורבו.'] })))); for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); k.gone(id); } g.visible = false; er.open(false); if (then) then(); } }
+        if (d < 0.15) { if (++i >= path.length) { ph = 'done'; CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: BED6[id], lines: ['תודה, צוות טורבו.'] })))); for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); k.gone(id); } g.visible = false; er.open(false); if (then) then(); } }
         else { const h = headingOf(q.x - G.x, q.z - G.z), v = Math.min(d, 1.35 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 5); G.x += fx(h) * v; G.z += fz(h) * v; }
         pose();
       }
@@ -942,7 +987,7 @@ function stageER(k) {
   let ph = 'drive', w = null, er = null, T = null, via = s.via || null, t = 0, left = s.time || 0, bun = null;
   const go = (p) => { ph = st.phase = p; t = 0; if (p !== 'drive') st.req = null; k.dirty(); };
   return {
-    enter() { NIGHT(k); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
+    enter() { NIGHT(k); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); driveLines(k, () => (ph === 'drive' ? HOSP : null)); texts(k, () => HOSP); },
     tick(dt) {
       t += dt;
       const p = k.pos();
