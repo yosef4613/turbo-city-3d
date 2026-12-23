@@ -47,7 +47,7 @@ const DRAW = {
 const pose = (R, id) => L.pose(R.museum, id);
 function screenState(R, name, ex) { const s = R.museum.x[ex], p = pose(R, ex); return name === 'ammeter' ? { I: p.I, mode: s.mode, fuse: s.fuse, main: s.main } : name === 'loadBoard' ? { load: s.load, broke: s.broke, off: s.off } : { stroke: p.stroke }; }
 
-const storeys = [{ id: 'g', y: 0, h: D.DRUM_H, rooms: [{ id: 'hall', name: D.ROOMS[0].name, r: [-29.2, -59.2, 29.2, 0], h: D.DRUM_H, ceil: null, dado: null, rail: null, base: null, noWall: ['n', 's', 'e', 'w'], floor: X.floor, wall: X.cream, light: 1, lamps: LAMPS }], doors: [{ at: [0, 0], w: 3.5, h: 3, kind: 'slide' }] }];
+const storeys = [{ id: 'g', y: 0, h: D.DRUM_H, rooms: [{ id: 'hall', name: D.ROOMS[0].name, r: [-29.2, -59.2, 29.2, 0], h: D.DRUM_H, ceil: null, dado: null, rail: null, base: null, noWall: ['n', 's', 'e', 'w'], floor: X.floor, wall: X.cream, light: 0.78, lamps: LAMPS }], doors: [{ at: [0, 0], w: 3.5, h: 3, kind: 'slide' }] }];
 const exhibitR = (e) => Math.hypot(e.box.x - D.CENTER.x, e.box.z - D.CENTER.z);
 const before = { hall(K) { rig = createRig(460); rig.frame('world', 0, 0, 0); hall(K); } };
 const after = { hall(K) {
