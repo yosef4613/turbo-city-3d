@@ -261,6 +261,15 @@ export default function createRender() {
     setLin(WU.uSkyZenith.value, L.zenith);
     WU.uSkyZenith.value.lerp(tmpC, oc);
     WU.uSkyHorizon.value.copy(fogC);
+    // אותם שמיים כמו sky.js: הקובייה האפויה ב-low, ובלעדיה — רצועות הצבע שלהם
+    WU.uSkyCube.value = U.uSkyCube.value; WU.uSkyOn.value = U.uSkyCube.value ? 1 : 0;
+    WU.uSkyMid.value.copy(U.uMid.value).lerp(tmpC, U.uOvercast.value);
+    WU.uSkyGlow.value.copy(U.uGlowLow.value).multiplyScalar(U.uGlow.value);
+    WU.uSkyHaze.value = U.uHaze.value;
+    WU.uIrr.value.copy(lightC).multiplyScalar(curLight.int * Math.max(0, curLight.dir.y))
+      .add(tmpC4.copy(hemi.color).multiplyScalar(hemi.intensity)).multiplyScalar(0.318)
+      .add(tmpC4.copy(WU.uSkyMid.value).lerp(WU.uSkyZenith.value, 0.38).lerp(fogC, 0.2).multiplyScalar(scene.environmentIntensity)); // + מפת הסביבה — כמו הקרקע
+    WU.uSwell.value = W.swell; WU.uSwellT.value = ctx.clock.t % 7; // SWELL.T — שעון הסימולציה, כמו waveAt
     WU.uWaveGain.value = W.wave;
     WU.uRain.value = Math.min(1, W.rain);
     WU.uSpecPow.value = curLight.isSun ? lerp(900, 300, oc) : 1400;
@@ -627,6 +636,8 @@ export default function createRender() {
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
+    // גובה פני המים המצוירים מעל המפלס הרגוע (מ') — גל־העל של הסערה (water.js); 0 ביבשה ובמזג אוויר רגוע
+    waveAt: (x, z, t = ctx.clock.t) => (water ? water.waveAt(x, z, t) : 0),
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     envMap: () => (envTarget ? envTarget.texture : null),

@@ -21,6 +21,8 @@ export const POINTS = {
   skyline: { from: { poi: 'river_bridge_suspension', dx: -70, dy: 36, dz: 40 }, to: { poi: 'city_square', dy: 45 }, fov: 55 },
   promenade: { from: { poi: 'promenade', dx: -6, dy: 3, dz: 70 }, to: { poi: 'promenade', dx: -70, dy: 2, dz: -260 }, fov: 60 },
   seaside: { from: { poi: 'promenade', dx: -30, dy: 5, dz: 40 }, to: { poi: 'promenade', dx: -400, dy: 0, dz: 90 }, fov: 60 },
+  beach: { from: { poi: 'promenade', dx: -49, y: 5, dz: -20 }, to: { poi: 'promenade', dx: -66, y: 1, dz: 10 }, fov: 60 }, // לאורך קו המים, מהחול
+  opensea: { from: { poi: 'promenade', dx: -629, y: 5, dz: 1050 }, to: { poi: 'promenade', dx: -720, y: 2.5, dz: 1075 }, fov: 60 }, // מסירה: הים הפתוח
   oldtown: { from: { poi: 'old_town_market', dx: -35, dy: 1.7, dz: 123 }, to: { poi: 'old_town_market', dx: 20, dy: 5, dz: 96 }, fov: 62 },
   hills: { from: { poi: 'hills_lookout', dx: -25, dy: 30, dz: 20 }, to: { poi: 'city_square', dy: 30 }, fov: 36 },
   lighthouse: { from: { poi: 'island_bridge', dx: 100, y: 34, dz: -60 }, to: { poi: 'lighthouse', dx: 40, dy: 12, dz: 10 }, fov: 30 },
@@ -31,7 +33,7 @@ export const POINTS = {
 };
 export const CONDS = {
   sunrise: [6.35, 'clear'], morning: [8.5, 'clear'], noon: [12.5, 'clear'], golden: [17.7, 'clear'],
-  sunset: [18.75, 'clear'], dusk: [19.6, 'clear'], night: [22, 'clear'], nightrain: [22, 'rain'], rain: [14, 'rain'], cloudy: [10, 'cloudy'], fog: [7.5, 'fog'],
+  sunset: [18.75, 'clear'], dusk: [19.6, 'clear'], night: [22, 'clear'], nightrain: [22, 'rain'], rain: [14, 'rain'], cloudy: [10, 'cloudy'], fog: [7.5, 'fog'], storm: [14, 'storm'], stormnight: [22, 'storm'],
 };
 const EIGHT = ['sunrise', 'morning', 'noon', 'golden', 'sunset', 'dusk', 'night', 'nightrain'];
 const conds = list('conds', EIGHT), only = list('only', Object.keys(POINTS)), qs = list('q', ['low', 'high']);
@@ -64,7 +66,7 @@ for (const q of qs) {
           R.setCameraOverride({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: s.fov });
         }
         // הרטיבות מתמלאת בכ-20 שנ' של גשם — רצים צעדים בלי ציור (תקציב: עד שהכביש רטוב/יבש)
-        if (kind === 'rain') for (let i = 0; i < 40 && R.wetness() < 0.98; i++) T.stepOnly(60);
+        if (kind === 'rain' || kind === 'storm') for (let i = 0; i < 40 && R.wetness() < 0.98; i++) T.stepOnly(60);
         else if (R.wetness() > 0.02) for (let i = 0; i < 90 && R.wetness() > 0.02; i++) T.stepOnly(60);
         T.setTime(tod);
         T.step(1); T.step(1);

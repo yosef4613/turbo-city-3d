@@ -1,10 +1,14 @@
 // ציור ואווירה — המים: הים, המפרץ, נמל, המרינה והנהר — רשת אחת שעוקבת אחרי המצלמה (קריאת ציור אחת).
 // - איפה יש מים: מסכה שנאפית פעם אחת בקנבס מהמצולעים של src/shared/terrain.js (מקור האמת של קו החוף),
-//   כולל אגמים מ-world.json אם יש. ערוצים: R מים, G נהר, B עומק משוער (טשטוש רחב של הים), A קרבה לחוף (לקצף).
+//   כולל אגמים מ-world.json אם יש. ערוצים: R מרחק חתום מקו המים, G נהר, B עומק, A חוף חולי / רציף (bakeShore).
 // - גלים: 4 גלי Gerstner בשיידר הקודקודים (משרעת לפי העומק ומזג האוויר, דועכים במרחק), ונורמלים עדינים
 //   מטקסטורה שנוצרת בקוד (סכום גלי סינוס שלמים — מתאחה בלי תפרים).
-// - צבע: רדוד → אמצע → עמוק (PLAN 15.1), פרנל, השתקפות השמיים (אותו צבע אופק של הערפל), ניצוצות השמש/הירח,
-//   קצף בחוף ובפסגות בסערה, טיפות גשם. הערפל של הסצנה חל גם כאן (atmo.js).
+// - צבע (מכונה 50): בליעה לפי העומק — רואים את החול ברדוד, טורקיז, כחול עמוק; השתקפות השמיים (ב-low — הקובייה
+//   האפויה של sky.js, עם העננים), שביל שמש/ירח לפי שיפועי הגלים, שורות גלים שמתקדמות לחוף ונשברות, גלישה על החול,
+//   אורות העיר כפסים אנכיים, עיגולי טיפות בגשם. הערפל של הסצנה חל גם כאן (atmo.js).
+// - סערה: גל־על ארוך (SWELL) — גם render.waveAt לפיזיקה של הסירות.
+// - דגימות טקסטורה לפיקסל ב-low: היו 9 (מסכה ×2, זרימה, גלים ×6); עכשיו 7 בים (מסכה ×3, גלים ×3, שמיים), ‏+1 זרימה
+//   רק בנהר, ‏+1 גלים עדינים רק מקרוב; הקצף מאותן דגימות של הגלים (ערוצי B ו-A), והאניזוטרופיה 4 במקום 8.
 // - השתקפות (סבב 4): ב-medium/high — מישורית, מצוירת מתוך onBeforeRender של המים (בלי צלליות, בלי מעבר post נוסף;
 //   עיוות לפי הנורמלים → "פסי אור" ארוכים בלילה). רק כשיש מים קרובים בכיוון המבט, ורק מה שיכול להשתקף במים
 //   שבתמונה (פירוט ב-createWater): high — כמעט הכול, חצי רזולוציה, כל פריים; medium ו-GPU משולב (HD 620) — זולה:
@@ -13,7 +17,7 @@
 //   דולקים ופסי פנסים בלילה.
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
 import * as THREE from 'three';
-import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
+import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
 import { atmoUniforms } from './atmo.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
@@ -31,6 +35,69 @@ function polyPath(g, poly, k) {
   g.moveTo((poly[0][0] - MASK.x0) * k, (poly[0][1] - MASK.z0) * k);
   for (let i = 1; i < poly.length; i++) g.lineTo((poly[i][0] - MASK.x0) * k, (poly[i][1] - MASK.z0) * k);
   g.closePath();
+}
+
+const SWELL_N = 256;
+// המרחק החתום מקו המים, העומק והחוף (מכונה 50; במקום שני טשטושים של הקנבס — קו החוף יצא חתוך ומדורג):
+// R — מרחק חתום מקו המים, ‎±SHORE מ' (חיובי במים), מדויק מהמצולעים ולא מהפיקסלים; G — נהר (נמוג לתוך הים בשפך);
+// B — שורש העומק (עד 22 מ', כמו heightAt); A — חוף טבעי (חול) מול רציף: בחוף הגלים מטפסים על החול, ברציף — מים עמוקים
+const SHORE = 32, DEEP = 22;
+function bakeShore(R, G, N, k, lakes) {
+  const NN = N * N, px = 1 / k, BAND = SHORE + px * 1.5;
+  const dist = new Float32Array(NN).fill(1e6), beach = new Float32Array(NN).fill(1);
+  const wet = (x, z) => {
+    const i = Math.floor((x - MASK.x0) * k), j = Math.floor((z - MASK.z0) * k);
+    return i < 0 || j < 0 || i >= N || j >= N ? null : R[(j * N + i) * 4] > 127;
+  };
+  const seg = (ax, az, bx, bz, kind) => {
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+    if (L < 1e-3) return;
+    const nx = -dz / L, nz = dx / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, o = px * 1.6;
+    const w1 = wet(mx + nx * o, mz + nz * o), w2 = wet(mx - nx * o, mz - nz * o);
+    if (w1 === null || w2 === null || (w1 && w2)) return; // מחוץ למסכה, או קו שעובר בתוך מים (שפך הנהר)
+    let be = 0;
+    if (kind) {
+      const s = w1 ? -6 : 6; // לצד היבשה
+      be = heightAt(mx + nx * s, mz + nz * s) < 2.05 && Math.hypot(mx - 547, mz - 1800) > 45 ? 1 : 0; // המרינה והנמל גבוהים יותר; המזח של האי
+    }
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - BAND - MASK.x0) * k)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + BAND - MASK.x0) * k));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - BAND - MASK.z0) * k)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + BAND - MASK.z0) * k));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = MASK.x0 + (i + 0.5) * px - ax, z = MASK.z0 + (j + 0.5) * px - az;
+      let q = (x * dx + z * dz) / (L * L); q = q < 0 ? 0 : q > 1 ? 1 : q;
+      const ex = x - q * dx, ez = z - q * dz, d = Math.sqrt(ex * ex + ez * ez), n = j * N + i;
+      if (d < dist[n]) { dist[n] = d; beach[n] = be; }
+    }
+  };
+  const poly = (P, kind) => {
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      if (Math.max(a[0], b[0]) < MASK.x0 || (a[0] < -1000 || b[0] < -1000)) continue; // הגבול המלאכותי של הים במערב
+      const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 24)), ux = (b[0] - a[0]) / m, uz = (b[1] - a[1]) / m;
+      for (let q = 0; q < m; q++) seg(a[0] + ux * q, a[1] + uz * q, a[0] + ux * (q + 1), a[1] + uz * (q + 1), kind);
+    }
+  };
+  const lk = Array.isArray(lakes) ? lakes.filter((p) => Array.isArray(p) && p.length > 2) : [];
+  poly(SEA_POLY, 1); poly(ISLAND_POLY, 1); poly(RIVER_POLY, 0);
+  for (const p of lk) poly(p, 0);
+  // מעבר לרצועה המדויקת — chamfer בשני מעברים (המרחק וסוג החוף הקרוב נמשכים אל עומק הים)
+  const S2 = px * 1.3604, S1 = px * 0.9619;
+  const pull = (n, o, c) => { const v = dist[o] + c; if (v < dist[n]) { dist[n] = v; beach[n] = beach[o]; } };
+  for (let j = 1; j < N; j++) for (let i = 1; i < N - 1; i++) { const n = j * N + i; pull(n, n - 1, S1); pull(n, n - N, S1); pull(n, n - N - 1, S2); pull(n, n - N + 1, S2); }
+  for (let j = N - 2; j >= 0; j--) for (let i = N - 2; i > 0; i--) { const n = j * N + i; pull(n, n + 1, S1); pull(n, n + N, S1); pull(n, n + N + 1, S2); pull(n, n + N - 1, S2); }
+  const out = new Uint8Array(NN * 4);
+  for (let n = 0, q = 0; n < NN; n++, q += 4) {
+    const x = MASK.x0 + ((n % N) + 0.5) * px, d = dist[n];
+    let w = R[q] > 127;
+    if (d < 4 && !lk.length) w = isWater(x, MASK.z0 + (Math.floor(n / N) + 0.5) * px); // ליד הקו — הצד המדויק, לא לפי כיסוי הפיקסל
+    const rv = G[q] > 127 || d < 4 && G[q] > 0 ? Math.min(1, Math.max(0, (x - 890) / 150)) : 0, r = rv * rv * (3 - 2 * rv);
+    const sea = Math.min(DEEP, 0.085 * d + 0.0004 * d * d + (1 - beach[n]) * 3), riv = Math.min(3.2, 0.2 + 0.11 * d);
+    out[q] = Math.round(Math.min(1, Math.max(0, 0.5 + (w ? d : -d) / (2 * SHORE))) * 255);
+    out[q + 1] = Math.round(r * 255);
+    out[q + 2] = w ? Math.round(Math.sqrt((sea + (riv - sea) * r) / DEEP) * 255) : 0;
+    out[q + 3] = Math.round(beach[n] * 255);
+  }
+  return out;
 }
 
 export function bakeMask(lakes) {
@@ -53,21 +120,15 @@ export function bakeMask(lakes) {
     for (const p of lakes) if (Array.isArray(p) && p.length > 2) { ga.beginPath(); polyPath(ga, p, k); ga.fill(); }
   }
   ga.globalCompositeOperation = 'source-over';
-  const blurred = (src, px) => {
-    const c = makeCanvas(N), gc = c.getContext('2d', { willReadFrequently: true });
-    gc.fillStyle = '#000'; gc.fillRect(0, 0, N, N);
-    gc.filter = `blur(${px}px)`;
-    gc.drawImage(src, 0, 0);
-    gc.filter = 'none';
-    return gc.getImageData(0, 0, N, N).data;
-  };
   const R = ga.getImageData(0, 0, N, N).data;
   const G = gr.getImageData(0, 0, N, N).data;
-  const B = blurred(sea, 26);
-  const A = blurred(all, 1.2);
-  const out = new Uint8Array(N * N * 4);
-  for (let i = 0, j = 0; i < N * N; i++, j += 4) {
-    out[j] = R[j]; out[j + 1] = G[j]; out[j + 2] = B[j]; out[j + 3] = A[j];
+  const out = bakeShore(R, G, N, k, lakes);
+  // עותק למעבד של עוצמת גל־העל (swellGain) — 256², ל-waveAt (הפיזיקה של הסירות)
+  const SN = SWELL_N, sp = N / SN, swell = new Float32Array(SN * SN);
+  for (let j = 0; j < SN; j++) for (let i = 0; i < SN; i++) {
+    let v = 0;
+    for (let y = j * sp; y < (j + 1) * sp; y++) for (let x = i * sp; x < (i + 1) * sp; x++) { const q = (y * N + x) * 4, d = out[q + 2] / 255; v += swellGain(d * d * DEEP, out[q + 1] / 255); }
+    swell[j * SN + i] = v / (sp * sp);
   }
   const tex = new THREE.DataTexture(out, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter;
@@ -128,7 +189,7 @@ export function bakeMask(lakes) {
     if (j < GN - 1) { v = Math.min(v, wd[k + GN] + 1); if (i < GN - 1) v = Math.min(v, wd[k + GN + 1] + S2); if (i > 0) v = Math.min(v, wd[k + GN - 1] + S2); }
     wd[k] = v;
   }
-  return { mask: tex, flow, grid, wdist: wd };
+  return { mask: tex, flow, grid, wdist: wd, swell };
 }
 
 // הרשת הגסה: 128² תאים של ~36 מ' על המסכה. מחוץ למסכה — כמו בשיידר: ים ממערב ל-x=60
@@ -145,43 +206,54 @@ export function waterDist(wdist, x, z) {
   return Math.max(0, (wdist[j * WGRID.n + i] - 1.5) * WGRID.cell);
 }
 
-// ---------- טקסטורת הנורמלים (מתאחה) ----------
+// ---------- טקסטורת הגלים (מתאחה) ----------
+// RG — הנורמל האופקי (סטיית תקן קבועה), B — גובה, A — תחרת קצף (הקירות של תאי Worley, בשני גדלים). הגלים — רכסים חדים
+// ועמקים רחבים (exp(sin)), רובם בערך לאותו כיוון; השיידר דוגם בסיבובים ובגדלים שונים, כך שהחזרה לא נראית.
 export function makeNormalTexture(n = 256) {
   let seed = 9173;
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const waves = [];
-  for (let i = 0; i < 48; i++) {
-    const f = 2 + Math.floor(rnd() * (i < 16 ? 6 : i < 32 ? 14 : 30));
-    const ang = rnd() * Math.PI * 2;
-    const kx = Math.round(Math.cos(ang) * f), ky = Math.round(Math.sin(ang) * f);
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const TAU = Math.PI * 2, NN = n * n, H = new Float32Array(NN), DX = new Float32Array(NN), DY = new Float32Array(NN);
+  // מספרי גל שלמים → הפאזה היא אינדקס שלם בטבלה (בלי sin לכל פיקסל)
+  const T0 = new Float32Array(n), T1 = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const s = Math.sin((TAU * i) / n), e = Math.exp((s - 1) * 1.1); T0[i] = e; T1[i] = e * Math.cos((TAU * i) / n) * 1.1; }
+  for (let w = 0; w < 64; w++) {
+    const f = 2 + Math.pow(rnd(), 1.7) * 34, ang = (rnd() + rnd() - 1) * 1.45;
+    const kx = Math.round(Math.cos(ang) * f), ky = Math.round(Math.sin(ang) * f), ph = Math.floor(rnd() * n);
     if (!kx && !ky) continue;
-    waves.push({ kx, ky, a: 1 / Math.pow(Math.hypot(kx, ky), 1.15), ph: rnd() * Math.PI * 2 });
-  }
-  const data = new Uint8Array(n * n * 4);
-  const TAU = Math.PI * 2;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let dx = 0, dy = 0, h = 0;
-    const u = x / n, v = y / n;
-    for (const w of waves) {
-      const ph = TAU * (w.kx * u + w.ky * v) + w.ph;
-      const c = Math.cos(ph) * w.a;
-      dx += c * w.kx; dy += c * w.ky; h += Math.sin(ph) * w.a;
+    const a = 1 / Math.pow(Math.hypot(kx, ky), 1.25);
+    for (let y = 0, j = 0; y < n; y++) for (let x = 0; x < n; x++, j++) {
+      const q = (((kx * x + ky * y + ph) % n) + n) % n, d = T1[q] * a;
+      H[j] += T0[q] * a; DX[j] += d * kx; DY[j] += d * ky;
     }
-    const s = 0.045;
-    let nx = -dx * s, ny = -dy * s, nz = 1;
-    const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-    const j = (y * n + x) * 4;
-    data[j] = Math.round((nx * 0.5 + 0.5) * 255);
-    data[j + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-    data[j + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-    data[j + 3] = Math.round(Math.min(1, Math.max(0, h * 0.18 + 0.5)) * 255); // גובה — לקצף ולשבירה
+  }
+  let lo = 1e9, hi = -1e9, ss = 0;
+  for (let j = 0; j < NN; j++) { if (H[j] < lo) lo = H[j]; if (H[j] > hi) hi = H[j]; ss += DX[j] * DX[j] + DY[j] * DY[j]; }
+  const ks = 0.16 / Math.sqrt(ss / NN);
+  const lace = new Float32Array(NN);
+  for (const [c, amp, wide] of [[7, 0.62, 0.42], [17, 0.38, 0.5]]) {
+    const gx = new Float32Array(c * c), gy = new Float32Array(c * c);
+    for (let i = 0; i < c * c; i++) { gx[i] = rnd(); gy[i] = rnd(); }
+    for (let y = 0, j = 0; y < n; y++) for (let x = 0; x < n; x++, j++) {
+      const u = (x / n) * c, v = (y / n) * c, iu = Math.floor(u), iv = Math.floor(v);
+      let f1 = 9, f2 = 9;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const q = ((iv + b + c) % c) * c + ((iu + a + c) % c), ex = iu + a + gx[q] - u, ey = iv + b + gy[q] - v, d = ex * ex + ey * ey;
+        if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+      }
+      lace[j] += amp * Math.max(0, 1 - (Math.sqrt(f2) - Math.sqrt(f1)) / wide);
+    }
+  }
+  const data = new Uint8Array(NN * 4), b8 = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+  for (let j = 0, q = 0; j < NN; j++, q += 4) {
+    data[q] = b8(0.5 - DX[j] * ks); data[q + 1] = b8(0.5 - DY[j] * ks);
+    data[q + 2] = b8((H[j] - lo) / (hi - lo)); data[q + 3] = b8(lace[j]);
   }
   const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;
+  t.anisotropy = 4; // היה 8: בזווית נמוכה דגימה עולה עד פי 8; ‏4 זול יותר, וגם פחות ריצוד מרחוק
   t.needsUpdate = true;
   t.name = 'tc-water-normal';
   return t;
@@ -189,7 +261,7 @@ export function makeNormalTexture(n = 256) {
 
 // ---------- הרשת: צפופה ליד המצלמה, דלילה עד האופק ----------
 export function makeGrid(n, inner = 360, outer = 14000) {
-  const idx = (u) => Math.sign(u) * (inner * Math.abs(u) + outer * Math.pow(Math.abs(u), 7));
+  const idx = (u) => Math.sign(u) * (inner * Math.abs(u) + outer * Math.pow(Math.abs(u), 9)); // 9 (היה 7): צפופה עד ~250 מ' — גל־העל
   const pos = new Float32Array((n + 1) * (n + 1) * 3);
   for (let j = 0, p = 0; j <= n; j++) {
     const z = idx((j / n) * 2 - 1);
@@ -208,37 +280,64 @@ export function makeGrid(n, inner = 360, outer = 14000) {
   return { geometry: g, spacing: inner * (2 / n) };
 }
 
+// ---------- גל־על (swell) — הסערה ----------
+// גל אחד ארוך ממערב למזרח, מחזור 7 שנ' ואורך 72 מ' (מים עמוקים: g·T²/2π ≈ 76), עד 1.9 מ' משפל לפסגה. הזזה אנכית בלבד,
+// כך שהגובה ב-(x, z) הוא נוסחה סגורה: אותה נוסחה כאן (swellHeight → render.waveAt, לפיזיקה של הסירות) ובשיידר
+// (SWELL_GLSL) — tests/render/swell.mjs משווה ביניהן. השעון: ctx.clock.t (uSwellT), לא הזמן של render.
+export const SWELL = { T: 7, L: 72, A: 0.95, dx: 0.98, dz: 0.199 };
+const SW = { kx: (SWELL.dx * 2 * Math.PI) / SWELL.L, kz: (SWELL.dz * 2 * Math.PI) / SWELL.L, w: (2 * Math.PI) / SWELL.T };
+const fl = (v) => v.toFixed(7);
+export const SWELL_GLSL = /* glsl */`
+float tcSwellPh( float x, float z, float t ) { return x * ${fl(SW.kx)} + z * ${fl(SW.kz)} - t * ${fl(SW.w)} + 0.9 * sin( z * 0.011 ) + 0.5 * sin( z * 0.029 + 1.0 ); }
+float tcSwellAmp( float x, float z ) { return ${fl(SWELL.A)} * ( 0.86 + 0.14 * sin( x * 0.0047 + z * 0.0131 ) ); }
+float tcSwellY( float ph ) { return cos( ph ) + 0.2 * cos( 2.0 * ph ) - 0.2; }
+`;
+export function swellHeight(x, z, t) {
+  const ph = x * SW.kx + z * SW.kz - (t % SWELL.T) * SW.w + 0.9 * Math.sin(z * 0.011) + 0.5 * Math.sin(z * 0.029 + 1);
+  return SWELL.A * (0.86 + 0.14 * Math.sin(x * 0.0047 + z * 0.0131)) * (Math.cos(ph) + 0.2 * Math.cos(2 * ph) - 0.2);
+}
+// כמה מהגל מגיע לנקודה: לפי העומק (נמוג מ-8.5 מ' ל-1.5 מ' — כ-80 מ' מהחוף), ובנהר כמעט כלום
+export function swellGain(depth, river) {
+  const q = Math.min(1, Math.max(0, (depth - 1.5) / 7));
+  return q * q * (3 - 2 * q) * (1 - 0.96 * river);
+}
+
 const VERT = /* glsl */`
 uniform sampler2D uMask;
 uniform vec4 uBounds;
 uniform vec4 uWaves[4];
 uniform float uTime;
 uniform float uWaveGain;
+uniform float uSwell;
+uniform float uSwellT;
 uniform float uSeaY;
 uniform float uRiverY;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
-varying vec4 vMask;
 #include <fog_pars_vertex>
 #include <common>
 #include <logdepthbuf_pars_vertex>
-
+${SWELL_GLSL}
 vec4 tcMask( vec2 xz ) {
 	vec2 uv = ( xz - uBounds.xy ) * uBounds.z;
-	if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return vec4( xz.x < 60.0 ? 1.0 : 0.0, 0.0, 1.0, 1.0 );
+	if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return vec4( xz.x < 60.0 ? 1.0 : 0.0, 0.0, 1.0, 0.0 );
 	return textureLod( uMask, uv, 0.0 );
 }
 
 void main() {
 	vec4 wp = modelMatrix * vec4( position, 1.0 );
 	vec4 m = tcMask( wp.xz );
-	vMask = m;
 	float river = m.g;
-	float depthN = clamp( ( m.b - 0.5 ) * 2.0, 0.0, 1.0 );
-	float level = mix( uSeaY, uRiverY, step( 0.5, river ) );
+	float shore = ( m.r - 0.5 ) * 64.0;
+	float depth = m.b * m.b * 22.0;
 	float dist = length( wp.xz - cameraPosition.xz );
-	float amp = uWaveGain * mix( 0.35, 1.0, depthN ) * ( 1.0 - 0.92 * river ) * ( 1.0 - smoothstep( 140.0, 420.0, dist ) ) * smoothstep( 0.2, 0.8, m.r );
+	float level = mix( uSeaY, uRiverY, river );
+	// חוף חולי: החול מתחיל במדרגה של ~1.8 מ' מעל הים — בעשרת המטרים האחרונים פני המים עולים עם המדרון (הגל מטפס על
+	// החול), ושם קו המים הוא הגלישה שבשיידר הפיקסלים ולא חיתוך ישר עם הקרקע. רק מקרוב, שם הרשת צפופה מספיק
+	float lift = m.a * ( 1.0 - river ) * ( 1.0 - smoothstep( 1.0, 11.0, shore ) ) * ( 1.0 - smoothstep( 80.0, 160.0, dist ) );
+	level += lift * 1.64;
+	float amp = uWaveGain * mix( 0.4, 1.0, smoothstep( 0.5, 7.0, depth ) ) * ( 1.0 - 0.92 * river ) * ( 1.0 - smoothstep( 140.0, 420.0, dist ) ) * smoothstep( -4.0, 6.0, shore ) * ( 1.0 - 0.85 * lift );
 	vec3 disp = vec3( 0.0 );
 	vec3 nrm = vec3( 0.0, 1.0, 0.0 );
 	float crest = 0.0;
@@ -259,6 +358,11 @@ void main() {
 		nrm.y -= Q * k * A * sf;
 		crest += Q * k * A * sf;
 	}
+	// גל־העל: ההזזה עד היכן שיש לפחות ~3 קודקודים לגל; משם והלאה רק הנורמל (לכל פיקסל, ב-FRAG)
+	if ( uSwell > 0.001 ) {
+		float sg = smoothstep( 1.5, 8.5, depth ) * ( 1.0 - 0.96 * river ) * uSwell;
+		disp.y += sg * tcSwellAmp( wp.x, wp.z ) * tcSwellY( tcSwellPh( wp.x, wp.z, uSwellT ) ) * ( 1.0 - smoothstep( 190.0, 340.0, dist ) );
+	}
 	wp.xyz += disp;
 	wp.y += level;
 	vWorld = wp.xyz;
@@ -278,18 +382,26 @@ uniform sampler2D uNormal;
 uniform vec4 uBounds;
 uniform float uTime;
 uniform float uWaveGain;
+uniform float uSwell;
+uniform float uSwellT;
 uniform float uRain;
 uniform float uFoamGain;
 uniform vec3 uLightDir;
 uniform vec3 uLightCol;
-uniform vec3 uAmbient;
+uniform vec3 uIrr;
 uniform vec3 uSkyZenith;
+uniform vec3 uSkyMid;
 uniform vec3 uSkyHorizon;
+uniform vec3 uSkyGlow;
+uniform float uSkyHaze;
+uniform samplerCube uSkyCube;
+uniform float uSkyOn;
 uniform vec3 uShallow;
 uniform vec3 uMid;
 uniform vec3 uDeep;
 uniform vec3 uRiver;
 uniform vec3 uFoam;
+uniform vec3 uSand;
 uniform vec2 uWind;
 uniform float uSpecPow;
 uniform sampler2D uRefl;
@@ -297,10 +409,10 @@ uniform mat4 uReflMat;
 uniform float uReflOn;
 uniform float uSeaY;
 uniform vec3 uCityLight;
+uniform float uNight;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
-varying vec4 vMask;
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 #ifndef USE_FOG
@@ -308,148 +420,242 @@ uniform vec3 atmoSunDir;
 uniform vec3 atmoSunColor;
 uniform vec4 atmoParams;
 #endif
+${SWELL_GLSL}
+float tcHash( float n ) { return fract( sin( n * 127.1 ) * 43758.5453 ); }
+float tcHash2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 
+// השמיים לכיוון r: ב-low — הקובייה האפויה (עם העננים), אחרת — אותן רצועות צבע כמו sky.js
 vec3 tcSkyRefl( vec3 r ) {
+	if ( uSkyOn > 0.5 ) return textureLod( uSkyCube, r, 0.0 ).rgb;
 	float up = clamp( r.y, 0.0, 1.0 );
 	float s = pow( max( dot( r, atmoSunDir ), 0.0 ), atmoParams.z );
-	vec3 hor = mix( uSkyHorizon, atmoSunColor, clamp( s * atmoParams.w * 1.2, 0.0, 1.0 ) );
-	return mix( hor, uSkyZenith, pow( up, 0.55 ) );
+	vec3 hor = mix( uSkyHorizon, atmoSunColor, clamp( s * atmoParams.w, 0.0, 1.0 ) );
+	vec3 c = mix( mix( uSkyMid, uSkyZenith, smoothstep( 0.04, 0.72, up ) ), hor, exp( - up * uSkyHaze ) );
+	float az = dot( normalize( r.xz + 1e-5 ), normalize( atmoSunDir.xz + 1e-5 ) ) * 0.5 + 0.5;
+	return c + uSkyGlow * az * az * az * az * exp( - up * 6.0 );
 }
 
-uniform float uNight;
-float tcNight() { return uNight; }
-float tcHash( float n ) { return fract( sin( n * 127.1 ) * 43758.5453 ); }
-
-// low: קו רקיע משוער — אם בכיוון ההשתקפות (אופקית) יש יבשה במסכה, "בניינים" עד זווית שתלויה בגובה אקראי לכל עמודה.
-// בלילה: חלונות דולקים בבניינים ושורת פנסים בקו המים; העמודות נמתחות אנכית בגלים (פסי אור).
-vec3 tcLowRefl( vec3 R, vec3 sky, vec2 xz, vec2 wob ) {
-	vec2 d = normalize( R.xz + 1e-4 );
-	vec2 uvA = ( xz + d * 220.0 - uBounds.xy ) * uBounds.z;
-	float landA = 1.0 - texture2D( uMask, clamp( uvA, 0.0, 1.0 ) ).r;
-	float land = landA;
+// low: מה שמעבר למים (היבשה שממול) בלי מעבר ציור — שתי דגימות של המסכה לאורך קו המבט.
+// ביום: רצועה כהה ורכה מתחת לקו החוף. בלילה: אורות העיר כפסים אנכיים ארוכים — העמודה לפי אזימוט המבט (יציבה, לא
+// "רוחשת"), האורך לפי שיפוע המבט (גל נטוי מחזיר אור גבוה יותר ככל שמתקרבים), והגלים שוברים את הפס לרוחבו.
+vec3 tcShoreRefl( vec3 V, vec3 R, vec3 sky, float dS, vec2 sl, float brk ) {
+	vec2 d = - V.xz / max( length( V.xz ), 1e-4 );
+	vec2 xz = vWorld.xz - uBounds.xy;
+	float l1 = 1.0 - smoothstep( 0.4, 0.6, texture2D( uMask, clamp( ( xz + d * ( 60.0 + dS * 1.6 ) ) * uBounds.z, 0.0, 1.0 ) ).r );
+	float l2 = 1.0 - smoothstep( 0.4, 0.6, texture2D( uMask, clamp( ( xz + d * 640.0 ) * uBounds.z, 0.0, 1.0 ) ).r );
+	float land = max( l1, l2 * 0.85 );
+	if ( land < 0.01 ) return sky;
 	float az = atan( d.y, d.x ) * 57.2958;
-	float col = floor( az * 1.6 );
-	float hgt = mix( 0.03, 0.36, pow( tcHash( col ), 1.7 ) ) * mix( 0.35, 1.0, landA );
-	float y = R.y + wob.y * 0.03;
-	float bld = land * ( 1.0 - smoothstep( hgt - 0.006, hgt + 0.004, y ) );
-	vec3 c = mix( sky, sky * 0.28 + uAmbient * 0.12, bld * mix( 0.75, 0.9, tcNight() ) );
-	// חלונות דולקים (רק בלילה): פסים אנכיים רכים — בהירות אחת לכל עמודה (~0.6°), שמתנדנדת קצת עם הגלים.
-	// (היה: רשת קומות×עמודות עם סף חד לפי y המעוות בגל — כל פיקסל קיבל תא אחר, והמפרץ כולו נצנץ בנקודות; דוח GPU s5)
-	float cw = ( az + wob.x * 0.25 ) * 1.6;
-	float on = smoothstep( 0.5, 0.95, tcHash( floor( cw ) * 17.3 + 3.0 ) );
-	on *= smoothstep( 0.0, 0.25, fract( cw ) ) * smoothstep( 1.0, 0.75, fract( cw ) );
-	c += uCityLight * on * bld * tcNight() * 1.1;
-	// פנסים בקו המים: פס דק מעל האופק, נקודות במרווחים, נמתחות לפי הגלים
-	float lamp = step( 0.55, tcHash( floor( ( az + wob.x * 1.0 ) * 3.0 ) + 7.0 ) ) * land;
-	float band = 1.0 - smoothstep( 0.0, 0.012 + abs( wob.y ) * 0.06, abs( y - 0.004 ) );
-	c += uCityLight * vec3( 1.25, 0.95, 0.6 ) * lamp * band * tcNight() * 2.2;
+	float hgt = 0.075 + 0.03 * sin( az * 0.31 ) + 0.02 * sin( az * 0.83 + 1.0 );
+	float bld = land * ( 1.0 - smoothstep( hgt * 0.5, hgt * 1.5, R.y + sl.y * 0.12 ) );
+	vec3 c = mix( sky, sky * 0.22 + uIrr * vec3( 0.13, 0.15, 0.13 ), bld * 0.72 );
+	if ( uNight > 0.01 ) {
+		float g = V.y, high = clamp( cameraPosition.y * 0.0045, 0.0, 0.24 ); // מגובה (גשר) רואים במים גם את החלונות הגבוהים
+		vec3 li = vec3( 0.0 );
+		// שתי שכבות: פסים רחבים ועמומים (קבוצות חלונות), ופסים צרים ובהירים (פנסים, שלטים)
+		for ( int i = 0; i < 2; i ++ ) {
+			float fi = float( i );
+			float u = ( az + sl.x * ( 1.1 - 0.4 * fi ) ) * ( 0.42 + 0.63 * fi ) + fi * 13.7;
+			float id = floor( u );
+			float h1 = tcHash( id + fi * 57.0 ), h2 = tcHash( id * 1.7 + 11.3 ), h3 = tcHash( id * 2.3 + 5.1 );
+			float x = ( u - id - 0.3 - 0.4 * h2 ) / mix( 0.17, 0.085, fi );
+			float len = 0.05 + 0.17 * h3 * h3 + 0.03 * h1 + high;
+			float up = g / len;
+			// שולט בצבע: רובם ענבר חם, חלק לבן, ומעט שלטים צבעוניים
+			vec3 tint = h2 < 0.72 ? uCityLight : ( h2 < 0.92 ? vec3( 1.0, 0.86, 0.66 ) : ( h2 < 0.955 ? vec3( 1.0, 0.22, 0.2 ) : vec3( 0.25, 0.75, 1.0 ) ) );
+			li += tint * step( 0.34, h1 ) * ( 0.35 + 0.65 * h1 ) * exp( - x * x ) * exp( - up * up ) * mix( 0.75, 1.9, fi );
+		}
+		c += li * land * uNight * ( 0.3 + 1.0 * brk );
+	}
 	return c;
+}
+
+// עיגולי טיפות: תא לכל טיפה, טבעת שמתרחבת ודועכת; מחזיר שיפוע (xy) וברק (z)
+vec3 tcDrops( vec2 p, float sc, float seed ) {
+	vec2 q = p * sc, id = floor( q );
+	float h = tcHash2( id + seed ), t = uTime * 1.25 + h * 7.0;
+	float k = floor( t ), f = t - k;
+	vec2 c = vec2( tcHash2( id + k * 3.1 + seed ), tcHash2( id - k * 1.7 + seed ) ) * 0.5 + 0.25;
+	vec2 r = q - id - c;
+	float l = length( r ), w = ( l - f * 0.24 ) * 26.0;
+	float a = exp( - w * w * 0.5 ) * ( 1.0 - f ) * step( 0.45, tcHash2( id * 1.3 + k ) );
+	return vec3( r / max( l, 1e-3 ) * a, a );
 }
 
 void main() {
 	#include <logdepthbuf_fragment>
-	vec2 uv = ( vWorld.xz - uBounds.xy ) * uBounds.z;
+	vec2 p = vWorld.xz, px = dFdx( p ), py = dFdy( p );
+	vec2 uv = ( p - uBounds.xy ) * uBounds.z;
 	bool inside = uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0;
-	vec4 m = inside ? texture2D( uMask, uv ) : vec4( vWorld.x < 60.0 ? 1.0 : 0.0, 0.0, 1.0, 1.0 );
-	// השפה מעט מחוץ למצולע (חצי פיקסל של המסכה) — מכסה את קו המגע עם הקרקע
-	float alpha = smoothstep( 0.02, 0.3, m.r );
-	if ( alpha < 0.5 ) discard;
-	float river = smoothstep( 0.3, 0.7, m.g );
-	float depthN = clamp( ( m.b - 0.5 ) * 2.0, 0.0, 1.0 );
-	float shore = 1.0 - smoothstep( 0.25, 0.8, m.a );
+	vec4 m = inside ? texture2D( uMask, uv ) : vec4( p.x < 60.0 ? 1.0 : 0.0, 0.0, 1.0, 0.0 );
+	float s = ( m.r - 0.5 ) * 64.0; // מרחק חתום מקו המים (מ')
+	if ( s < -4.5 ) discard;
+	float river = m.g, sandy = m.a * ( 1.0 - m.g );
+	float depth = m.b * m.b * 22.0;
 
 	vec3 toCam = cameraPosition - vWorld;
 	float dist = length( toCam );
 	vec3 V = toCam / max( dist, 1e-3 );
+	// כמה מטרים מכסה פיקסל לאורך המבט: פרטים קטנים ממנו נעלמים (בלי ריצוד), ונכנסים לרוחב של שביל השמש
+	float foot = dist * 0.0019 / max( V.y, 0.02 );
 
-	// נורמלים עדינים: שתי שכבות שזזות ברוח (בנהר — עם הזרימה), ושכבה רחבה לרחוק
-	vec2 flow = inside ? texture2D( uFlow, uv * 1.0 ).xy * 2.0 - 1.0 : vec2( 0.0 );
-	vec2 drift = mix( uWind, flow * 1.6, river );
-	vec2 p = vWorld.xz;
-	vec3 n1 = texture2D( uNormal, p / 31.0 + drift * uTime * 0.018 ).xyz * 2.0 - 1.0;
-	vec3 n2 = texture2D( uNormal, p / 11.3 + vec2( -drift.y, drift.x ) * uTime * 0.026 + drift * uTime * 0.02 ).xyz * 2.0 - 1.0;
-	vec3 n3 = texture2D( uNormal, p / 170.0 + drift * uTime * 0.004 ).xyz * 2.0 - 1.0;
-	vec4 n4t = texture2D( uNormal, p / 3.7 + vec2( uTime * 0.31, -uTime * 0.27 ) * ( 0.3 + 0.7 * uRain ) );
-	vec3 n4 = n4t.xyz * 2.0 - 1.0;
-	float near = 1.0 - smoothstep( 40.0, 900.0, dist );
-	vec2 det = n1.xy * 0.55 + n2.xy * 0.35 * mix( 0.3, 1.0, near ) + n3.xy * 0.5;
-	det += n4.xy * uRain * 0.9 * near;
-	float detAmp = mix( 0.55, 0.9, clamp( uWaveGain - 0.6, 0.0, 1.0 ) ) * mix( 1.0, 0.55, river );
-	vec3 N = normalize( vNormalW + vec3( det.x, 0.0, det.y ) * detAmp );
+	// הגלים: שלוש דגימות בגדלים ובסיבובים שונים (החזרה של כל אחת לא מתיישבת עם האחרות); הגדולה גם "משבי רוח" —
+	// כתמים שבהם הים מחוספס או חלק יותר. בנהר — עם הזרימה
+	vec2 drift = uWind;
+	if ( river > 0.01 && inside ) drift = mix( uWind, ( textureLod( uFlow, uv, 0.0 ).xy * 2.0 - 1.0 ) * 1.6, river );
+	vec4 a = texture2D( uNormal, p / 47.0 - drift * uTime * 0.026 );
+	vec4 b = texture2D( uNormal, vec2( p.x * 0.819 + p.y * 0.574, p.y * 0.819 - p.x * 0.574 ) / 14.3 - vec2( drift.x * 0.9 + drift.y * 0.4, drift.y * 0.9 - drift.x * 0.4 ) * uTime * 0.055 );
+	vec4 c = texture2D( uNormal, vec2( p.x * 0.53 - p.y * 0.848, p.y * 0.53 + p.x * 0.848 ) / 263.0 + uTime * 0.0011 );
+	vec2 sa = a.xy * 2.0 - 1.0, sb0 = b.xy * 2.0 - 1.0, sc0 = c.xy * 2.0 - 1.0;
+	vec2 sb = vec2( sb0.x * 0.819 - sb0.y * 0.574, sb0.x * 0.574 + sb0.y * 0.819 );
+	vec2 sc = vec2( sc0.x * 0.53 + sc0.y * 0.848, sc0.y * 0.53 - sc0.x * 0.848 );
+	float gust = smoothstep( 0.18, 0.62, c.b );
+	float chop = mix( 0.62, 1.25, gust ) * mix( 0.8, 1.5, clamp( uWaveGain - 0.6, 0.0, 1.0 ) ) * mix( 1.0, 0.6, river );
+	vec2 sl = ( sa * 0.30 + sb * mix( 0.24, 0.12, smoothstep( 0.3, 3.0, foot ) ) + sc * 0.10 ) * chop;
+	// מקרוב: אדוות עדינות (דגימה רביעית, רק שם)
+	float near = 1.0 - smoothstep( 0.05, 0.4, foot );
+	float fine = 0.5;
+	if ( near > 0.0 ) {
+		vec4 dn = textureGrad( uNormal, vec2( p.y, - p.x ) / 3.9 + vec2( uTime * 0.05, - uTime * 0.035 ), vec2( px.y, - px.x ) / 3.9, vec2( py.y, - py.x ) / 3.9 );
+		sl += vec2( 1.0 - 2.0 * dn.y, dn.x * 2.0 - 1.0 ) * 0.20 * chop * near;
+		fine = mix( 0.5, dn.a, near );
+	}
+	float dropGlow = 0.0;
+	if ( uRain > 0.02 && dist < 60.0 ) {
+		vec3 dr = tcDrops( p, 1.3, 0.0 ) + tcDrops( p + 3.7, 2.1, 5.0 );
+		float dk = min( uRain, 1.0 ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
+		sl += dr.xy * 0.42 * dk;
+		dropGlow = dr.z * dk;
+	}
 
-	float NdV = max( dot( N, V ), 0.0 );
-	float fres = 0.02 + 0.98 * pow( 1.0 - NdV, 5.0 );
-	fres = clamp( fres, 0.0, 0.88 );
+	// ---- החוף: גלישה על החול, שורות גלים, קצף ----
+	float lace = b.a * 0.55 + fine * 0.45;
+	float foam = 0.0, film = 1.0, front = 0.0;
+	if ( sandy > 0.01 ) {
+		float wob = ( a.b - 0.45 ) * 7.0 + ( c.b - 0.45 ) * 9.0;
+		// הגלישה: קצה המים עולה ויורד על החול, כל קטע חוף בזמן שלו
+		float run = sin( uTime * 0.62 + p.y * 0.021 + ( a.b - 0.5 ) * 3.0 );
+		float e = s + 1.2 + run * 1.7 + ( b.b - 0.5 ) * 2.6;
+		film = mix( 1.0, smoothstep( -0.4, 5.5, e ), sandy ); // שכבה דקה: רואים דרכה את החול הרטוב
+		float edge = sandy < 0.5 ? 0.0 : smoothstep( -0.15, 0.1, e ) * ( 1.0 - smoothstep( 0.1, 1.5 + lace, e ) );
+		// מתחת לקצה — חול רטוב שהמים נסוגו ממנו, מתייבש בהדרגה עד גוון החול היבש (film שלילי: 0 רטוב … ‎-1 יבש)
+		if ( e < 0.0 && sandy > 0.5 ) {
+			film = - max( 1.0 - smoothstep( -2.4, -0.4, e ), 1.0 - smoothstep( -3.4, -1.6, s + b.b ) ) - 0.001;
+			// סוף הרצועה — בגרגירים, כי החול האמיתי לידו יכול להיות בצל
+			if ( - film > 0.55 + 0.44 * tcHash2( floor( gl_FragCoord.xy ) ) ) discard;
+		}
+		// שורות הגלים: חזית שמתקדמת לחוף ומאחוריה קצף שמתפרק; כל גל נשבר במקום אחר לאורך החוף
+		float x = s + wob * smoothstep( 2.0, 14.0, s );
+		float ph = x / 10.5 + uTime * 0.115;
+		float id = floor( ph ), fr = ph - id;
+		float br = smoothstep( -0.25, 0.55, sin( dot( p, vec2( 0.019, 0.043 ) ) + id * 2.4 ) + ( a.b - 0.5 ) * 1.6 );
+		float env = ( 1.0 - smoothstep( 8.0, 30.0, x ) ) * smoothstep( -0.5, 2.0, e );
+		front = smoothstep( 0.0, 0.05, fr ) * ( 1.0 - fr ) * env * br;
+		float tail = front * front;
+		float lines = max( smoothstep( 0.80, 0.93, front ), smoothstep( 1.0 - tail * 1.1, 1.25 - tail * 1.1, lace ) );
+		// מרחוק (השורות צרות מפיקסל) — הממוצע שלהן, בלי ריצוד
+		lines = mix( lines, 0.22 * env * br, smoothstep( 2.0, 6.0, foot ) );
+		foam = max( lines, edge * smoothstep( 0.12, 0.5, lace + edge * 0.35 ) ) * sandy;
+	}
+	// רציפים וגדות: פס קצף צר שנושם עם הגלים
+	float wall = ( 1.0 - sandy ) * ( 1.0 - 0.75 * river ) * ( 1.0 - smoothstep( 0.0, 2.2 + a.b * 1.6, s ) );
+	foam = max( foam, wall * smoothstep( 0.35, 0.75, lace + 0.25 * sin( uTime * 1.1 + a.b * 9.0 ) ) * 0.7 );
+	// כבשים: פסגות שנשברות ברוח, במשבים; בסערה — הרבה
+	float ch = a.b * 0.62 + b.b * 0.38 + vCrest * 0.35;
+	float wth = mix( 0.80, 0.52, clamp( ( uWaveGain - 1.0 ) * 0.75, 0.0, 1.0 ) ) + ( 1.0 - gust ) * 0.12;
+	foam = max( foam, smoothstep( wth, wth + 0.13, ch ) * smoothstep( 0.15, 0.55, lace + 0.15 ) * 0.85 * smoothstep( 1.5, 5.0, depth ) * ( 1.0 - river ) );
+	// גל־העל: הנורמל לכל פיקסל, וקצף על הפסגה שנמרח לאחור (מערבה)
+	float swc = 0.0;
+	if ( uSwell > 0.001 ) {
+		float sph = tcSwellPh( p.x, p.y, uSwellT );
+		float sg = smoothstep( 1.5, 8.5, depth ) * ( 1.0 - 0.96 * river ) * uSwell * ( 1.0 - smoothstep( 14.0, 45.0, foot ) );
+		float sn = sin( sph ), cs = cos( sph );
+		sl += vec2( ${fl(SW.kx)}, ${fl(SW.kz)} ) * tcSwellAmp( p.x, p.y ) * ( sn + 0.8 * sn * cs ) * sg * 2.4; // ×2.4: תלול יותר מההזזה — שהגל ייקרא גם באור אפור
+		swc = sg * cs;
+		float lag = mod( 3.14159 - sph, 6.28318 ) - 3.14159; // 0 בפסגה, חיובי מאחוריה (מערב)
+		float cap = smoothstep( -0.28, 0.0, lag ) * ( 1.0 - smoothstep( 0.05, 1.5, lag ) );
+		float brs = smoothstep( 0.36, 0.62, c.b * 0.6 + a.b * 0.55 );
+		foam = max( foam, sg * smoothstep( 0.35, 0.8, uSwell ) * brs * smoothstep( 1.0 - cap, 1.3 - cap, lace + 0.12 ) );
+	}
+
+	vec3 N = normalize( vNormalW + vec3( sl.x, 0.0, sl.y ) );
+	float NdV = dot( N, V );
+	NdV = min( 0.5 * ( NdV + sqrt( NdV * NdV + 0.006 ) ), 1.0 ); // צלע שפונה הלאה מהעין — רך, בלי קפיצה בגבול
+	// פרנל של ים מחוספס: באופק רואים צלעות גלים ולא מראה — הים כחול ומובחן מהשמיים
+	float rough = smoothstep( 0.1, 5.0, foot );
+	float fres = 0.02 + 0.98 * pow( 1.0 - NdV, 5.0 ) * mix( 0.85, 0.6, rough );
 	vec3 R = reflect( -V, N );
-	R.y = abs( R.y );
+	R.y = abs( R.y ) + 0.05 * rough + 0.015;
 	vec3 refl = tcSkyRefl( R );
-	vec2 wob = det * detAmp;
 	// uReflOn: 0 — משוער (low, או בלי מים קרובים בתמונה), 1 — מישורית; ביניהם — מעבר רך (סבב 4)
 	vec3 pl = refl;
 	if ( uReflOn > 0.001 ) {
 		// מישורית: הנקודה על מישור המים, מוזזת לפי הנורמלים — יותר באנכי (פסי אור מתארכים), פחות למרחוק
 		vec4 rc = uReflMat * vec4( vWorld.x, uSeaY, vWorld.z, 1.0 );
 		vec2 ruv = rc.xy / max( rc.w, 1e-4 );
-		float k = 0.06 / ( 1.0 + dist * 0.006 );
-		ruv += vec2( wob.x * 0.35, wob.y * 1.0 + abs( wob.x ) * 0.4 ) * k;
+		float k = 0.11 / ( 1.0 + dist * 0.006 );
+		ruv += vec2( sl.x * 0.35, sl.y * 1.0 + abs( sl.x ) * 0.4 ) * k;
 		pl = texture2D( uRefl, clamp( ruv, 0.001, 0.999 ) ).rgb;
 	}
-	if ( uReflOn < 0.999 ) {
-		// נורמל רגוע יותר לקו הרקיע (פחות "רעש"), והגלים מותחים את האורות לאורך — פסים ולא נקודות
-		vec3 Rs = reflect( -V, normalize( vNormalW + vec3( det.x, 0.0, det.y ) * detAmp * 0.18 ) );
-		Rs.y = abs( Rs.y );
-		refl = tcLowRefl( Rs, refl, vWorld.xz, wob );
-	}
+	if ( uReflOn < 0.999 ) refl = tcShoreRefl( V, R, refl, s > 31.0 ? 32.0 + depth * 7.0 : max( s, 0.0 ), sl, smoothstep( 0.25, 0.75, b.b * 0.6 + a.b * 0.4 ) );
 	refl = mix( refl, pl, uReflOn );
 
-	// גוף המים: לפי העומק; מואר באור הסביבה ובשמש
-	vec3 body = mix( uShallow, uMid, smoothstep( 0.0, 0.45, depthN ) );
-	body = mix( body, uDeep, smoothstep( 0.45, 1.0, depthN ) );
-	body = mix( body, uRiver, river );
+	// ---- גוף המים: האור נבלע לפי העומק — החול שמתחת נראה ברדוד, ומשם טורקיז → כחול עמוק ----
+	float dp = depth * ( 1.0 + ( c.b - 0.45 ) * 0.7 * ( 1.0 - river ) ) * mix( 1.7, 1.0, V.y );
+	vec3 T = exp( - dp * mix( vec3( 0.62, 0.115, 0.095 ), vec3( 1.5, 0.8, 1.0 ), river ) );
+	vec3 scat = mix( uShallow, uMid, smoothstep( 0.8, 5.5, dp ) );
+	scat = mix( scat, uDeep, smoothstep( 4.0, 19.0, dp ) );
+	scat = mix( scat, uRiver, river );
+	// ים סוער: ירוק־אפור ולא כחול
+	scat = mix( scat, vec3( 0.045, 0.105, 0.105 ), clamp( uWaveGain - 1.1, 0.0, 1.0 ) * 0.75 );
 	float sunUp = clamp( uLightDir.y, 0.0, 1.0 );
-	vec3 lit = uAmbient + uLightCol * ( 0.25 + 0.75 * sunUp ) * 0.35;
-	// r3-buildings-gfx: ביום גוף המים בהיר יותר — טורקיז ברדוד (התכנון, סעיף 6: "ים טורקיז"), לא אפור־ירקרק
-	vec3 col = body * lit * ( 1.0 + 0.55 * sunUp * ( 1.0 - depthN * 0.6 ) * ( 1.0 - river ) );
-	// פיזור בתוך הגל (טורקיז בפסגות מול השמש)
-	float sss = pow( max( dot( V, -normalize( vec3( uLightDir.x, 0.0, uLightDir.z ) + 1e-4 ) ), 0.0 ), 3.0 ) * clamp( vCrest * 2.0 + 0.3, 0.0, 1.0 );
-	col += uShallow * uLightCol * sss * 0.12 * ( 1.0 - river );
+	// קווי אור על הקרקעית (caustics) — מתחרת הקצף, רק ברדוד ובשמש
+	float caus = 1.0 + ( fine - 0.35 ) * 0.9 * near * exp( - dp * 0.7 ) * sunUp;
+	vec3 bottom = uSand * 0.58 * caus;
+	vec3 col = mix( scat * 0.62, bottom, T * T.g ) * uIrr;
+	// צלע הגל: בהירה וירקרקה כשהאור עובר דרכה (מול השמש, בפסגות, ובחזית של גל נשבר)
+	float back = pow( max( dot( V.xz, - normalize( uLightDir.xz + 1e-4 ) ), 0.0 ), 3.0 );
+	float lit = clamp( ch - 0.35, 0.0, 1.0 ) * ( 0.25 + back ) + front * 0.35 + max( swc, 0.0 ) * 0.35;
+	col += uShallow * uIrr * lit * 0.35 * ( 1.0 - river );
+	col *= 1.0 - 0.18 * ( 0.5 - ch ) + 0.35 * swc;
 
-	col = mix( col, refl, fres );
+	col = mix( col, refl, clamp( fres, 0.0, 0.8 ) );
 
-	// השמש / הירח: הבזק חד + ניצוצות רחבים
+	// ---- השמש / הירח: לפי השיפוע שצריך כדי להחזיר את האור לעין, מול השיפוע של הגל כאן ----
+	// מקרוב — ניצוצות חדים על צלעות הגלים; מרחוק — הגלים קטנים מפיקסל, והשביל רחב ורציף. בשמש נמוכה הוא מתארך מעצמו
 	vec3 H = normalize( uLightDir + V );
-	float NdH = max( dot( N, H ), 0.0 );
-	float spec = pow( NdH, uSpecPow ) * 6.0 + pow( NdH, uSpecPow * 0.12 ) * 0.10;
-	// ניצוצות: נקודות קטנות שמהבהבות על הגלים בכיוון השמש (נורמל עדין נוסף, סף חד)
-	vec3 gN = normalize( N + vec3( n4.x, 0.0, n4.y ) * 0.35 * near );
-	float glint = pow( max( dot( gN, H ), 0.0 ), uSpecPow * 0.35 );
-	// שמש נמוכה (זריחה/שקיעה): שביל אור מנצנץ על המים לכיוון השמש — אונה רחבה שהגלים מפרקים לפסים, ויותר ניצוצות
-	float lowSun = smoothstep( 0.42, 0.06, uLightDir.y ) * smoothstep( -0.02, 0.05, uLightDir.y );
-	glint *= step( 0.78 - 0.16 * lowSun, n4t.a + n2.x * 0.3 );
-	spec += glint * 9.0 * near;
-	spec += lowSun * ( pow( NdH, 90.0 ) * 2.2 + pow( NdH, 900.0 ) * 6.0 ) * ( 0.55 + 0.45 * step( 0.5, n2.y + n1.x * 0.5 + 0.5 ) );
-	col += uLightCol * spec * smoothstep( -0.02, 0.06, uLightDir.y );
+	vec2 dh = H.xz / max( H.y, 0.04 ) - N.xz / max( N.y, 0.2 );
+	float vr = mix( 0.0016, 0.018, smoothstep( 0.02, 4.0, foot ) );
+	float D = exp( - dot( dh, dh ) / vr ) / ( 3.1416 * vr );
+	float Fh = 0.02 + 0.98 * pow( 1.0 - clamp( dot( V, H ), 0.0, 1.0 ), 5.0 );
+	float spk = mix( smoothstep( 0.25, 0.75, fine * 0.5 + b.b * 0.7 ) * 1.7, 0.35 + 1.3 * smoothstep( 0.3, 0.62, a.b * 0.5 + b.b * 0.5 ), rough );
+	float spec = min( D * Fh / ( 4.0 * max( NdV, 0.12 ) ) * spk, 9.0 );
+	col += uLightCol * spec * smoothstep( -0.02, 0.05, uLightDir.y ) * smoothstep( 350.0, 750.0, uSpecPow ); // uSpecPow יורד בעננות — שמש מפוזרת, בלי ניצוצות
 
-	// קצף: בחוף (גלים שמתנפצים, פועמים) ובפסגות בסערה
-	float nz = texture2D( uNormal, p / 7.0 + vec2( uTime * 0.02 ) ).a;
-	float nz2 = texture2D( uNormal, p / 23.0 - vec2( uTime * 0.013 ) ).a;
-	float lap = 0.5 + 0.5 * sin( uTime * 1.3 - shore * 9.0 + nz2 * 6.0 );
-	float foam = smoothstep( 0.62, 1.0, shore * ( 0.7 + 0.45 * lap ) + ( nz - 0.5 ) * 0.9 ) * ( 1.0 - river * 0.8 );
-	foam += smoothstep( 0.55, 1.0, vCrest * 2.2 + ( nz - 0.5 ) * 0.8 ) * clamp( uWaveGain - 1.2, 0.0, 1.0 );
-	foam = clamp( foam * uFoamGain, 0.0, 1.0 ) * ( 1.0 - smoothstep( 600.0, 1600.0, dist ) );
-	vec3 foamCol = uFoam * ( uAmbient * 0.75 + uLightCol * ( 0.2 + 0.8 * sunUp ) * 0.45 );
-	col = mix( col, foamCol, foam * 0.85 );
+	// ---- קצף, וקצה המים על החול ----
+	vec3 foamCol = uFoam * uIrr * ( 0.80 + 0.2 * lace ) * ( 1.0 + 0.45 * clamp( uWaveGain - 1.1, 0.0, 1.0 ) ) * ( 1.0 - 0.35 * uNight );
+	foam = clamp( foam * uFoamGain, 0.0, 1.0 ) * ( 1.0 - smoothstep( 900.0, 2200.0, dist ) );
+	if ( film < 1.0 ) {
+		// חול רטוב: כהה יותר ומבריק מעט (מחזיר את השמיים), ונמוג לחול היבש
+		float dryK = clamp( - film, 0.0, 1.0 );
+		vec3 wet = uSand * uIrr * mix( vec3( 0.66, 0.62, 0.56 ), vec3( 1.0 ), dryK );
+		wet = mix( wet, refl, ( 0.10 + 0.5 * fres ) * ( 1.0 - dryK ) );
+		col = mix( wet, col, max( film, 0.0 ) );
+	}
+	col = mix( col, foamCol, foam * 0.92 );
+	col += ( refl * 0.11 + uIrr * 0.02 ) * dropGlow * step( 0.0, film );
 
-	gl_FragColor = vec4( min( max( col, vec3( 0.0 ) ), vec3( 6.0e4 ) ), alpha ); // בלי NaN/Inf (סבב 3)
+	gl_FragColor = vec4( min( max( col, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 ); // בלי NaN/Inf (סבב 3)
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 	#include <fog_fragment>
 }
 `;
 
-// הגלים: [כיוון x, כיוון z, משרעת (מ'), אורך גל (מ')] — רגוע; uWaveGain מגדיל במזג אוויר סוער
+// הגלים: [כיוון x, כיוון z, משרעת (מ'), אורך גל (מ')] — רגוע; uWaveGain מגדיל במזג אוויר סוער.
+// הקצר — לפחות 3 קודקודים לגל גם ברשת של low (5.6 מ'); מה שקצר יותר — בטקסטורה
 const WAVES = [
-  [0.85, 0.53, 0.16, 38], [0.62, -0.3, 0.09, 21], [0.95, 0.12, 0.05, 11.5], [0.35, 0.9, 0.035, 7.3],
+  [0.85, 0.53, 0.15, 47], [0.62, -0.3, 0.09, 31], [0.95, 0.12, 0.06, 23], [0.35, 0.9, 0.04, 17.5],
 ];
 
 // weak — כרטיס מסך משולב חלש (השתקפות זולה בכל רמה) · refl — כפייה לבדיקות/השוואה: 'all' | 'full' | 'cheap' | 'off'
@@ -475,11 +681,23 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     uAmbient: { value: new THREE.Color(0.3, 0.35, 0.4) },
     uSkyZenith: { value: new THREE.Color(0x4a90d9) },
     uSkyHorizon: { value: new THREE.Color(0xbfe3f5) },
-    uShallow: col(0x36c6c4),
-    uMid: col(0x138c9c),
-    uDeep: col(0x0a5a70),
-    uRiver: col(0x2b7f8f),
-    uFoam: col(0xf2fbfa),
+    uSwell: { value: 0 }, // גל־העל: עוצמה (PRESETS.swell), והשעון — ctx.clock.t מודולו המחזור
+    uSwellT: { value: 0 },
+    // צבע המים לפי העומק: חול מתחת למים רדודים → טורקיז → ירוק־כחול → כחול עמוק (FRAG)
+    uShallow: col(0x35cdbf),
+    uMid: col(0x0f93a6),
+    uDeep: col(0x0b4a86),
+    uRiver: col(0x35887c),
+    uFoam: col(0xf4fafa),
+    uSand: col(0xe5d2a6),
+    // האור על משטח אופקי (שמיים + שמש, חלקי π — כמו חומר מט של three): חול, קצף וגוף המים באותו אור כמו הקרקע
+    uIrr: { value: new THREE.Color(0.5, 0.5, 0.5) },
+    // השמיים להשתקפות: low — הקובייה האפויה (sky.js); בלי קובייה (medium/high) — אותן רצועות צבע בחישוב
+    uSkyCube: { value: null },
+    uSkyOn: { value: 0 },
+    uSkyMid: { value: new THREE.Color(0x74b6f0) },
+    uSkyGlow: { value: new THREE.Color(0, 0, 0) },
+    uSkyHaze: { value: 9 },
     uWind: { value: new THREE.Vector2(0.8, 0.35) },
     uSpecPow: { value: 900 },
     uRefl: { value: null },
@@ -858,6 +1076,20 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     reflStats: () => ({ ...RS, scale: reflCfg ? reflCfg.scale : 0, every: reflCfg ? reflCfg.every : 0, on: Math.round(uniforms.uReflOn.value * 100) / 100 }),
     // לבדיקות: המועמדים (אריחים / ציוני דרך) ומה נכנס, מנקודת הסינון האחרונה
     reflDebug: () => cands.map((e) => ({ name: e.o.name || e.o.type, near: Math.round(Math.hypot(e.cx - F.x, e.cz - F.z) - e.r), r: Math.round(e.r), top: Math.round(e.top), pass: e.pass })),
+    // גובה גל־העל ב-(x, z) מעל המפלס הרגוע (מ') בזמן t — אותה נוסחה ואותה דעיכה לפי עומק כמו בשיידר הקודקודים.
+    // בלי הקצאות. לא כולל את הגלים הקטנים (הם לפי הזמן של render) ואת דעיכת ההזזה הרחק מהמצלמה
+    waveAt(x, z, t) {
+      const A = uniforms.uSwell.value;
+      if (!(A > 0.001)) return 0;
+      const u = ((x - MASK.x0) / MASK.size) * SWELL_N - 0.5, v = ((z - MASK.z0) / MASK.size) * SWELL_N - 0.5;
+      let g;
+      if (u < 0 || v < 0 || u >= SWELL_N - 1 || v >= SWELL_N - 1) g = x < 60 ? 1 : 0;
+      else {
+        const i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, q = j * SWELL_N + i, K = baked.swell;
+        g = (K[q] * (1 - fx) + K[q + 1] * fx) * (1 - fz) + (K[q + SWELL_N] * (1 - fx) + K[q + SWELL_N + 1] * fx) * fz;
+      }
+      return g > 0.001 ? g * A * swellHeight(x, z, t) : 0;
+    },
     refreshTextures() { baked.mask.needsUpdate = true; baked.flow.needsUpdate = true; normal.needsUpdate = true; },
     dispose() {
       grid.geometry.dispose();

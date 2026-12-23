@@ -7,13 +7,13 @@ import * as THREE from 'three';
 export const KINDS = ['clear', 'cloudy', 'rain', 'fog', 'storm'];
 
 // הערכים של כל מצב: overcast (השמיים מאפירים), cloud (כיסוי העננים בשמיים), fog (צפיפות FogExp2 — PLAN 15.2),
-// rain (טיפות), wave (גלים), wind (רוח, לכיוון הגלים והגשם), light (כמה אור שמש עובר)
+// rain (טיפות), wave (גלים), swell (גל־על ארוך — water.js), wind (רוח, לכיוון הגלים והגשם), light (כמה אור שמש עובר)
 export const PRESETS = {
-  clear: { overcast: 0, cloud: 0.22, fog: 0.00035, rain: 0, wave: 1, wind: 0.35, light: 1 },
-  cloudy: { overcast: 0.42, cloud: 0.78, fog: 0.0006, rain: 0, wave: 1.25, wind: 0.6, light: 0.55 },
-  rain: { overcast: 0.78, cloud: 0.96, fog: 0.0012, rain: 1, wave: 1.55, wind: 0.8, light: 0.25 },
-  fog: { overcast: 0.5, cloud: 0.6, fog: 0.003, rain: 0, wave: 0.6, wind: 0.15, light: 0.45 },
-  storm: { overcast: 0.92, cloud: 1, fog: 0.0014, rain: 1.35, wave: 2.4, wind: 1, light: 0.12 },
+  clear: { overcast: 0, cloud: 0.22, fog: 0.00035, rain: 0, wave: 1, swell: 0, wind: 0.35, light: 1 },
+  cloudy: { overcast: 0.42, cloud: 0.78, fog: 0.0006, rain: 0, wave: 1.25, swell: 0.1, wind: 0.6, light: 0.55 },
+  rain: { overcast: 0.78, cloud: 0.96, fog: 0.0012, rain: 1, wave: 1.55, swell: 0.35, wind: 0.8, light: 0.25 },
+  fog: { overcast: 0.5, cloud: 0.6, fog: 0.003, rain: 0, wave: 0.6, swell: 0, wind: 0.15, light: 0.45 },
+  storm: { overcast: 0.92, cloud: 1, fog: 0.0014, rain: 1.35, wave: 2.4, swell: 1, wind: 1, light: 0.12 },
 };
 const KEYS = Object.keys(PRESETS.clear);
 
