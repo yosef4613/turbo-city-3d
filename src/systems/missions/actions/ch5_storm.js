@@ -10,8 +10,16 @@ const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------- גאומטריה סטטית ממוזגת: קריאת ציור אחת לכל התפאורה של מקום ----------
+// "אור מילוי" בלי אור חי (אותו רעיון ואותו מפתח תוכנית כמו player/npc/build.js): חלק מהצבע זוהר, לפי החושך — ארגזים, תפאורה ודמויות לא נבלעים בלילה
+const FILL = { npc: { value: 0.12 }, crate: { value: 0.06 }, set: { value: 0.03 } };
+function filled(m, u) {
+  m.onBeforeCompile = (sh) => { sh.uniforms.uNpcFill = u; sh.fragmentShader = 'uniform float uNpcFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill;'); };
+  m.customProgramCacheKey = () => 'npc-fill';
+  return m;
+}
+export function fillTick(E) { const n = darkness(E); FILL.npc.value = 0.12 + 0.45 * n; FILL.crate.value = 0.06 + 0.4 * n; FILL.set.value = 0.03 + 0.12 * n; if (POOL) POOL.color.setScalar(n); }
 let VCM = null;
-const vcMat = () => VCM || (VCM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
+const vcMat = () => VCM || (VCM = filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), FILL.set));
 export function shapes() {
   const list = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
   const put = (g, color, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -84,8 +92,7 @@ function waterTick(E, t) {
   const m = waterMat(), n = darkness(E);
   m.map.offset.x = (t * 0.03) % 1; m.emissiveMap.offset.set((-t * 0.021) % 1, (t * 0.034) % 1);
   m.emissiveIntensity = 0.1 + 0.5 * n;
-  if (POOL) POOL.color.setScalar(n);
-  if (LIT) LIT.F.value = 0.12 + 0.45 * n;
+  fillTick(E);
 }
 // o: { path: [[x,z],...], w: רוחב, level: מטרים, ramp: כמה מטרים מהקצה עד העומק המלא (לאורך), rampW: כנ"ל לרוחב,
 //      flat: מפלס ישר (level מעל הגובה באמצע תחילת המסלול) במקום צמוד לקרקע, flush: הקצה הראשון חתוך (קיר), step }
@@ -251,16 +258,9 @@ function floaters(k, w, list) {
 let LIT = null;
 function litNpc(k, id) {
   if (!LIT) {
-    const F = { value: 0.5 }, mk = (name, roughness, metalness, envMapIntensity) => {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, envMapIntensity });
-      m.name = name;
-      m.onBeforeCompile = (sh) => { sh.uniforms.uNpcFill = F; sh.fragmentShader = 'uniform float uNpcFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill;'); };
-      m.customProgramCacheKey = () => 'npc-fill';
-      return m;
-    };
-    LIT = { F, 'npc-cloth': mk('npc-cloth', 0.86, 0, 0.45), 'npc-skin': mk('npc-skin', 0.62, 0, 0.4), 'npc-gloss': mk('npc-gloss', 0.32, 0.08, 0.9) };
+    const mk = (name, roughness, metalness, envMapIntensity) => { const m = filled(new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, envMapIntensity }), FILL.npc); m.name = name; return m; };
+    LIT = { 'npc-cloth': mk('npc-cloth', 0.86, 0, 0.45), 'npc-skin': mk('npc-skin', 0.62, 0, 0.4), 'npc-gloss': mk('npc-gloss', 0.32, 0.08, 0.9) };
   }
-  LIT.F.value = 0.12 + 0.45 * darkness(k.E);
   try {
     const g = k.E.api('render').scene().getObjectByName('npc-' + id);
     if (g) g.traverse((o) => { if (!o.material) return; const f = (m) => LIT[m.name] || m; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); });
@@ -403,11 +403,13 @@ function vegGeo() {
   for (let i = 0; i < 8; i++) g.push(new THREE.IcosahedronGeometry(0.085, 0).translate(((i % 4) - 1.5) * 0.13 + (r() - 0.5) * 0.03, 0.2 + r() * 0.04, i < 4 ? -0.09 : 0.09));
   return merged(g);
 }
+let CRATEM = null;
 function buildWall(k) {
+  if (!CRATEM) CRATEM = [filled(new THREE.MeshStandardMaterial({ color: '#9a7347', roughness: 0.9, metalness: 0 }), FILL.crate), filled(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0 }), FILL.crate)];
   const A = WALL.a, B = WALL.b, len = Math.hypot(B[0] - A[0], B[1] - A[1]), along = headingOf(B[0] - A[0], B[1] - A[1]);
   const cols = Math.floor(len / 0.63), rows = 4, extra = 4, max = cols * rows + extra;
   const g1 = crateGeo(), g2 = vegGeo();
-  const wood = new THREE.InstancedMesh(g1, mat('#9a7347', { r: 0.9, m: 0 }), max), veg = new THREE.InstancedMesh(g2, mat('#ffffff', { r: 0.7, m: 0 }), max);
+  const wood = new THREE.InstancedMesh(g1, CRATEM[0], max), veg = new THREE.InstancedMesh(g2, CRATEM[1], max);
   wood.userData.own = [g1, wood]; veg.userData.own = [g2, veg];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), c = new THREE.Color(), r = rand(21);
   const bump = [];
@@ -617,7 +619,7 @@ function stageSacks(k) {
 
 // ---------- בית החולים: כניסת המיון, החלונות, והמסירה ----------
 // הקיר הצפוני: z=1275, מ-x=2585 עד 2695, 8 קומות. הדלת מול סוף רחוב המנגו (שם עוצר האמבולנס)
-const HOSP = { x: 2672, z: 1275, x0: 2586, x1: 2694, floors: 8, fl: 3.6, stop: { x: 2672.5, z: 1251 } };
+const HOSP = { x: 2672, z: 1275, x0: 2586, x1: 2694, floors: 8, fl: 3.6375, stop: { x: 2672.5, z: 1251 } };
 
 // החדרים האמיתיים (מכונה 62, docs/v2/rooms_kit.md — city.rooms()): כשהמבנה יתחבר, הדלת שלו מחליפה את הכניסה שכאן. אין — הכול כמו עכשיו
 function rooms(E) { try { const C = E.api('city'), R = C && typeof C.rooms === 'function' ? C.rooms() : null; return R && typeof R.door === 'function' ? R : null; } catch { return null; } }
@@ -673,8 +675,8 @@ function hospitalLights(k) {
   g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 64);
   for (let i = 0; i < n; i++) { const x = (i * 1024) / n, w = 1024 / n; const v = 150 + r() * 105; g.fillStyle = `rgb(${v},${v * 0.9},${v * 0.7})`; g.fillRect(x + 1.5, 3, w - 3, 58); if (r() < 0.35) { g.fillStyle = 'rgba(60,52,40,.55)'; g.fillRect(x + 1.5, 3, (w - 3) * (0.3 + r() * 0.4), 58); } }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const y0 = k.ground(2640, HOSP.z - 1), F = HOSP.floors, geo = new THREE.BufferGeometry(), pos = [], uv = [], col = new Float32Array(F * 12), idx = [];
-  for (let f = 0; f < F; f++) { const a = y0 + f * HOSP.fl + 1.15, b = a + 1.75, z = HOSP.z - 0.12, o = f * 4; pos.push(HOSP.x1, a, z, HOSP.x0, a, z, HOSP.x0, b, z, HOSP.x1, b, z); const s = f * 0.137; uv.push(s, 0, s + 1, 0, s + 1, 1, s, 1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  const y0 = Math.max(...[[2585, 1275], [2695, 1275], [2695, 1345], [2585, 1345]].map((q) => k.E.api('world').heightAt(q[0], q[1]))) + 0.05, F = HOSP.floors, geo = new THREE.BufferGeometry(), pos = [], uv = [], col = new Float32Array(F * 12), idx = [];
+  for (let f = 0; f < F; f++) { const a = y0 + (f + 0.27) * HOSP.fl, b = y0 + (f + 0.91) * HOSP.fl, z = HOSP.z - 0.12, o = f * 4; pos.push(HOSP.x1, a, z, HOSP.x0, a, z, HOSP.x0, b, z, HOSP.x1, b, z); const s = f * 0.137; uv.push(s, 0, s + 1, 0, s + 1, 1, s, 1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   tex.wrapS = THREE.RepeatWrapping;
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
   const m = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }), o = new THREE.Mesh(geo, m);
@@ -697,9 +699,99 @@ export function fallenTree(E, at, o = {}) {
   for (let i = 0; i < 16; i++) { const q = p(L * (0.3 + r() * 1.1), (r() - 0.5) * 6); S.box(0.22, 0.02, 0.14, 0x4b7a3a, q[0], y + 0.05, q[1], 0, r() * 6); }
   return S.mesh();
 }
+// הדרך: path — מסלול ה-GPS (הקצר ביותר); items — [{ at: 0..1 לאורך המסלול, lines, kind } | { at, text, char } | { at, run(J) }]
+function journey(k, path, items) {
+  const S = [0];
+  for (let i = 1; i < path.length; i++) S.push(S[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  const L = S[S.length - 1] || 1, todo = items.slice().sort((a, b) => a.at - b.at);
+  const J = {
+    L, f: 0,
+    at(f) { const d = clamp(f, 0, 1) * L; let i = 1; while (i < path.length - 1 && S[i] < d) i++; const a = path[i - 1], b = path[i], l = S[i] - S[i - 1] || 1, t = (d - S[i - 1]) / l; return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, h: headingOf(b[0] - a[0], b[1] - a[1]) }; },
+  };
+  let n = 0;
+  k.onTick(() => {
+    if (++n % 8 || !todo.length) return;
+    const p = k.pos();
+    let bd = 60 * 60, bs = null;
+    for (let i = 1; i < path.length; i++) { const a = path[i - 1], dx = path[i][0] - a[0], dz = path[i][1] - a[1], t = clamp(((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = (p.x - a[0] - dx * t) ** 2 + (p.z - a[1] - dz * t) ** 2; if (d < bd) { bd = d; bs = S[i - 1] + (S[i] - S[i - 1]) * t; } }
+    // רחוק מהמסלול (בחר דרך אחרת) — ההתקדמות לפי המרחק שנשאר, כדי שהדיבור לא ייעצר
+    if (bs == null) { const e = path[path.length - 1]; bs = L * clamp(1 - (Math.hypot(e[0] - p.x, e[1] - p.z) * 1.35) / L, 0, 1); }
+    J.f = Math.max(J.f, bs / L);
+    for (let i = 0; i < todo.length; i++) {
+      const q = todo[i];
+      if (q.at > J.f) break;
+      if (q.lines && k.busy()) { if (J.f > q.at + 0.2) todo.splice(i--, 1); continue; }
+      todo.splice(i--, 1);
+      if (q.lines) k.say(q.lines, q.kind || 'call');
+      else if (q.text) { try { k.E.api('ui').phoneMessage(q.char, q.text, { app: 'messages', name: k.E.charName(q.char) }); } catch { /* */ } } else q.run(J);
+    }
+  });
+  return J;
+}
+const gpsPath = (k, a, b) => { const r = k.E.env().net.route(a, b, { cost: (e, L) => L }); return r && r.length > 1 ? r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])) : [[a.x, a.z], [b.x, b.z]]; };
+// ברק מכבה את הפנסים לכמה שניות (הצבע המשותף של שדה הפנסים, city/lamps.js), והם מהבהבים וחוזרים
+function blackout(k, sec = 7) {
+  let U = null, keep = null;
+  try { U = k.E.api('city').lampUniforms(); keep = U.uLampCol.value.map((v) => v.clone()); } catch { U = null; }
+  strike(k.E); k.sound('pop');
+  const set = (q) => { if (U) U.uLampCol.value.forEach((v, i) => v.copy(keep[i]).multiplyScalar(q)); };
+  k.onDispose(() => set(1));
+  for (const [t, q] of [[0.12, 0.3], [0.2, 1], [0.34, 0], [sec, 0.5], [sec + 0.12, 0], [sec + 0.5, 0.7], [sec + 0.62, 0.15], [sec + 0.9, 1]]) k.after(t, () => set(q));
+}
+// סוחר רודף אחרי השמשייה שלו: היא מתגלגלת ברוח לרוחב הרחוב, 70 מ' לפני השחקן, והוא אחריה
+function parasol(k, at) {
+  const S = shapes(), g = new THREE.Group();
+  S.cyl(0.04, 1.35, 0.55, 0xc8352c, 0, 0, 0, 0, 0, 0, 8); S.cyl(0.03, 0.93, 0.4, 0xf4efe0, 0, 0.1, 0, 0, 0.39, 0, 8); S.cyl(0.02, 0.5, 0.24, 0xc8352c, 0, 0.21, 0, 0, 0, 0, 8); S.cyl(0.03, 0.03, 1.9, 0xd9dcdf, 0, -0.7, 0);
+  g.add(S.mesh()); k.add(g);
+  const C = k.crowd(24), side = 9, m = C.add({ ...rel2(at, -side - 5, 1.5), kind: 'man', h: at.h + Math.PI / 2 });
+  let t = 0;
+  k.after(0.7, () => C.walk(m, [rel2(at, side - 0.6, 0.4)], { speed: 5, onEnd: () => { m.pose = m.base = 2; } }));
+  k.onFrame((dt) => {
+    t += dt;
+    const u = Math.min(1, t / 4.3), r = -side + (2 * side + 0.4) * u, q = rel2(at, r, Math.sin(t * 1.3) * 0.8), y = k.ground(q.x, q.z), hop = u < 1 ? Math.abs(Math.sin(t * 5.2)) * 0.55 : 0;
+    g.position.set(q.x, y + 0.95 + hop, q.z); g.rotation.set(0, -at.h, 0); g.rotateZ(u < 1 ? -t * 5 : -21.9); g.rotateX(1.15);
+    g.visible = t < 40;
+  });
+}
 function stagePower(k) {
   const { st, s, E, N } = k;
   let er = null, lit = null, tree = false, ph = '', t = 0, dark = false, room = false;
+  let go = null, way = null, port1 = null;
+  const items = (leg) => [...(s.drive || []), ...(s.texts || [])].filter((q) => q.leg === leg);
+  // הנמל: יעקב עומד ליד הגנרטור עם פנס, מצביע, ומדבר פנים אל פנים כשיוסף ניגש
+  function port(p) {
+    const q = st.rp && st.rp.list[0];
+    if (!q || q.state === 'car') return;
+    const g = q.group.position;
+    if (!port1) {
+      if (dist(p, g) > 170 || !st.pick) return;
+      const h = headingOf(st.pick.x - g.x, st.pick.z - g.z), c = { x: g.x, z: g.z, h }, a = rel2(c, 1.35, -0.1);
+      port1 = { c, a, said: false };
+      spread(k, [
+        () => person(k, 'yaakov', { ...a, h }),
+        () => {
+          // הפנס שביד, וארגז עם פנס רוח מאחורי הגנרטור
+          const S = shapes(), y = k.ground(a.x, a.z), f = rel2({ ...a, h }, -0.24, 0.42), b = rel2(c, -1.25, -0.35), yb = k.ground(b.x, b.z);
+          S.cyl(0.035, 0.045, 0.24, 0x2b2f33, f.x, y + 1.02, f.z, Math.PI / 2, -h, 0); S.box(0.7, 0.5, 0.5, 0x8a6338, b.x, yb + 0.25, b.z, 0, -h + 0.2); S.box(0.16, 0.05, 0.16, 0x2b2f33, b.x, yb + 0.53, b.z); S.box(0.16, 0.04, 0.16, 0x2b2f33, b.x, yb + 0.8, b.z);
+          k.add(S.mesh());
+          const lamp = mat('#fff0c4', { r: 0.4, m: 0, e: 0xffe2a0, ei: 1.7 }), o1 = sphere(0.055, lamp), o2 = cyl(0.06, 0.2, lamp), t1 = rel2({ ...a, h }, -0.24, 0.55);
+          o1.position.set(t1.x, y + 1.02, t1.z); o2.position.set(b.x, yb + 0.67, b.z); k.add(o1); k.add(o2);
+          const l = rel2(c, 0, 0.7); k.add(lightPool(E, l.x, l.z, 5)); k.add(lightPool(E, b.x, b.z, 2.6));
+        },
+      ]);
+      return;
+    }
+    const n = k.get('yaakov');
+    if (!n) return;
+    const d = dist(p, n);
+    if (d < 60 && !port1.said) k.look('yaakov', p);
+    if (d < 55 && !port1.pt) { port1.pt = true; N.wave('yaakov', true); k.after(3.5, () => { N.wave('yaakov', false); N.point('yaakov', true); }); }
+    if (!port1.said && !p.vid && d < 6.5) {
+      port1.said = true; N.point('yaakov', false);
+      const w = rel2(port1.c, -2.6, 3.6), y = k.ground(port1.c.x, port1.c.z);
+      k.dialogue(s.meet.lines, { wide: { x: w.x, y: y + 1.9, z: w.z, lx: port1.c.x + 0.4 * Math.cos(port1.c.h), ly: y + 0.95, lz: port1.c.z + 0.4 * Math.sin(port1.c.h), fov: 48 }, shots: { [s.meet.lines[0].id]: 'wide' } });
+    }
+  }
   // מבפנים (מכונה 62, אם קיים): חשוך; נכנסים בהליכה בדלת המיון, ומחברים את הגנרטור במפרץ. בחוץ — אפשר תמיד, ליד הדלת
   function inside(R) {
     if (R.power) R.power(!!ph);
@@ -721,13 +813,13 @@ function stagePower(k) {
       const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
       st.drop = { ...(st.drop || {}), ...HOSP.stop, poi: undefined };
-      driveLines(k, () => (st.phase === 'go' ? st.pick : null), 'go');
-      driveLines(k, () => (st.phase === 'drop' ? HOSP.stop : null), 'drop');
-      texts(k, () => (st.phase === 'drop' ? HOSP : null));
     },
     tick(dt) {
       t += dt;
       const p = k.pos(), dh = dist(p, HOSP);
+      if (!go && st.phase === 'go' && st.pick) go = journey(k, gpsPath(k, p, st.pick), items('go'));
+      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), { at: 0.33, run: () => { blackout(k); k.warn('הברק כיבה את כל השדרה — אורות גבוהים!'); } }, { at: 0.49, run: (J) => { parasol(k, J.at(J.f + 70 / J.L)); } }]);
+      port(p);
       if (!tree && st.phase === 'drop' && dist(p, TREE) < 200) {
         tree = true;
         const q = E.env().net.nearest(TREE.x, TREE.z, { maxDist: 40 });
@@ -745,7 +837,7 @@ function stagePower(k) {
       if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); }
       if (!lit && dh < 280) lit = hospitalLights(k);
       else if (lit && !er && dh < 260) { er = erOn(k); k.onDispose(onRoom(E, 'hospital', inside)); }
-      if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; strike(E); k.warn('בית החולים חשוך לגמרי'); person(k, 'shmuel', { ...rel2(er.D, -2.6, 3.4), h: er.D.h }); N.wave('shmuel', true); }
+      if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; strike(E); k.warn('בית החולים חשוך לגמרי'); CREW.on = true; person(k, 'shmuel', { ...rel2(er.D, 0.9, 2.3), h: er.D.h }, { keep: true }); N.wave('shmuel', true); }
       if (dark && !dark.done && dh < 26) { dark = { done: true }; N.wave('shmuel', false); }
       return undefined;
     },
@@ -762,11 +854,21 @@ function stagePower(k) {
         k.dirty();
         return false;
       }
-      if (t > 6) { k.cam(null); k.cinema(false); k.lock(false); return true; }
+      if (ph === 'lights' && t > 6) {
+        // הצילום האחרון: שמואל בפתח המואר, מנופף. יוסף כבר מול הדלת (לא מאחורי העמוד)
+        ph = st.phase = 'bye'; t = 0;
+        const D = er.D, m = rel2(D, 0.9, 2.3), c = rel2(D, -0.3, 6), y = rel2(D, 1.4, 9.5);
+        k.P.teleport(y.x, y.z, wrap(D.h + Math.PI));
+        if (!k.get('shmuel')) person(k, 'shmuel', { ...m, h: D.h }, { keep: true });
+        k.look('shmuel', { x: c.x, z: c.z }); N.wave('shmuel', true);
+        k.cam({ x: c.x, y: er.y + 1.65, z: c.z, lx: m.x, ly: er.y + 1.3, lz: m.z, fov: 40, sec: 5, hold: true });
+      }
+      if (ph === 'bye' && t > 3.2) { k.cam(null); k.cinema(false); k.lock(false); k.note('שמואל קורא לך אליו'); k.after(2, () => N.wave('shmuel', false)); return true; }
       return false;
     },
-    objective: (b) => (ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : b),
-    target: () => (ph ? null : undefined),
+    objective: (b) => (ph === 'bye' ? 'האור חזר' : ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : b),
+    // בנסיעה לנמל הסמן על הכביש, לא על הגנרטור שליד הקיר
+    target: () => (ph ? null : st.phase === 'go' && st.pick ? { x: st.pick.x, z: st.pick.z, radius: 11, label: 'יעקב והגנרטור' } : undefined),
     timeLeft: () => (ph ? null : undefined),
   };
 }
@@ -883,7 +985,7 @@ function stageMeet(k) {
     enter() { NIGHT(k); },
     tick() {
       const v = amb(k);
-      if (!here && v && k.N && dist(k.pos(), v) < 160) { here = true; CREW.on = true; const q = rel2({ x: v.x, z: v.z, h: v.heading }, 2.2, 1); person(k, 'shmuel', { ...q, h: wrap(v.heading + Math.PI / 2) }, { keep: true }); k.N.wave('shmuel', true); try { k.V.setLights(v.id, true); } catch { /* */ } }
+      if (!here && v && k.N && dist(k.pos(), v) < 160) { here = true; CREW.on = true; const q = rel2({ x: v.x, z: v.z, h: v.heading }, 2.2, 1); { const g = k.get('shmuel'); if (g && dist(g, v) < 45) { litNpc(k, 'shmuel'); k.keep('shmuel'); k.walk('shmuel', [q], { h: wrap(v.heading + Math.PI / 2) }); } else person(k, 'shmuel', { ...q, h: wrap(v.heading + Math.PI / 2) }, { keep: true }); } k.N.wave('shmuel', true); try { k.V.setLights(v.id, true); } catch { /* */ } }
       if (here && !up) k.look('shmuel', k.pos());
     },
     finish() { if (!here) return true; if (!up) { k.N.wave('shmuel', false); up = boarding(k, ['shmuel']); k.st.phase = 'board'; } return up(1 / 60); },

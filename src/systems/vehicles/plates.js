@@ -4,7 +4,22 @@
 // כל רכב מקבל תא אחר דרך uniform בחומר הפנסים שלו (הלוחית היא חלק מרשת הפנסים — בלי קריאת ציור נוספת).
 import * as THREE from 'three';
 
-export const PLATE_COLS = 4, PLATE_ROWS = 16, PLATE_N = PLATE_COLS * PLATE_ROWS;
+// 16 שורות של לוחיות וכיתובים, ומתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו
+export const PLATE_COLS = 4, PLATE_ROWS = 20, PLATE_N = PLATE_COLS * 16 - 8;
+// שמונת התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
+export const DECALS = {
+  police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#f1f1ee', '#c0151b'],
+  deliv: ['משלוחים', '#E06A1A', '#ffffff'], svc: ['שירות דרך', '#f5c400', '#16181b'], maint: ['תחזוקה', '#f4f6f8', '#c65a10'], sign: ['מונית', '#ffcf2a', '#141414'],
+};
+const BIG = ['turbo', 'turboRear']; // שלטים גדולים (שתי עמודות בתחתית האטלס)
+const DECAL_KEYS = Object.keys(DECALS);
+// UV בתוך האטלס של כיתוב: u משמאל לימין (כמו שקוראים), v מלמטה למעלה
+export function decalUV(name, u, v) {
+  const b = BIG.indexOf(name);
+  if (b >= 0) return [(b + 0.006 + u * 0.988) / 2, (0.012 + v * 0.976) * 4 / PLATE_ROWS];
+  const i = PLATE_N + DECAL_KEYS.indexOf(name), col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS), e = 0.03;
+  return [(col + e * 0.4 + u * (1 - e * 0.8)) / PLATE_COLS, 1 - (row + 1 - (e + v * (1 - 2 * e))) / PLATE_ROWS];
+}
 const CW = 256, CH = 64; // תא אחד בפיקסלים (יחס ~4:1; הלוחית האמיתית 52×11 ס"מ — מתוח מעט לגובה כדי שיהיה קריא)
 
 let atlas = null;
@@ -109,6 +124,55 @@ function drawPlate(g, ox, oy, text) {
   g.restore();
 }
 
+function drawDecal(g, ox, oy, [text, bg, ink]) {
+  g.fillStyle = bg;
+  g.fillRect(ox, oy, CW, CH);
+  g.fillStyle = ink;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.direction = 'rtl';
+  g.font = '900 54px "Arial Black", Heebo, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
+  const k = Math.min(1.25, (CW - 20) / g.measureText(text).width);
+  g.save(); g.translate(ox + CW / 2, oy + CH / 2 + 3); g.scale(k, 1); g.fillText(text, 0, 0); g.restore();
+  g.direction = 'ltr';
+}
+
+// הלוגו של צוות טורבו: ברק בתוך מד סיבובים, והשם באותיות נטויות עם פסי מהירות
+function turboMark(g, cx, cy, r) {
+  g.lineCap = 'butt';
+  g.strokeStyle = '#ffc21a'; g.lineWidth = r * 0.2;
+  g.beginPath(); g.arc(cx, cy, r, Math.PI * 0.8, Math.PI * 1.86); g.stroke();
+  g.strokeStyle = '#e8402a';
+  g.beginPath(); g.arc(cx, cy, r, Math.PI * 1.9, Math.PI * 2.2); g.stroke();
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  for (const [x, y] of [[0.2, -0.78], [-0.42, 0.12], [-0.06, 0.12], [-0.2, 0.8], [0.44, -0.16], [0.08, -0.16]]) g.lineTo(cx + x * r, cy + y * r);
+  g.closePath(); g.fill();
+}
+function drawTurbo(g, ox, oy, rear) {
+  const w = 512, h = 256;
+  g.save();
+  g.beginPath(); g.rect(ox, oy, w, h); g.clip();
+  g.fillStyle = '#14161a'; g.fillRect(ox, oy, w, h);
+  // פס אלכסוני צהוב בפינה
+  g.fillStyle = '#ffc21a';
+  g.beginPath(); g.moveTo(ox, oy + h); g.lineTo(ox + 96, oy + h); g.lineTo(ox, oy + h - 96); g.fill();
+  g.beginPath(); g.moveTo(ox + w, oy); g.lineTo(ox + w - 96, oy); g.lineTo(ox + w, oy + 96); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  const F = '"Arial Black", Heebo, Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
+  const big = (t, x, y, px, maxW, c) => { g.font = `900 ${px}px ${F}`; const k = Math.min(1, maxW / g.measureText(t).width); g.save(); g.translate(x, y); g.transform(1, 0, -0.16, 1, 0, 0); g.scale(k, 1); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
+  if (rear) {
+    turboMark(g, ox + w / 2, oy + 74, 52);
+    big('טורבו', ox + w / 2, oy + 164, 82, 400, '#ffc21a');
+    big('תיקון · גרירה · משלוחים', ox + w / 2, oy + 224, 32, 400, '#ffffff');
+  } else {
+    turboMark(g, ox + w - 88, oy + 112, 60);
+    big('טורבו', ox + 190, oy + 104, 128, 280, '#ffc21a');
+    big('צוות טורבו · שירות', ox + 214, oy + 206, 46, 330, '#ffffff');
+  }
+  g.restore();
+}
+
 export function plateAtlas() {
   if (atlas) return atlas;
   const cv = document.createElement('canvas');
@@ -116,6 +180,9 @@ export function plateAtlas() {
   cv.height = CH * PLATE_ROWS;
   const g = cv.getContext('2d');
   for (let i = 0; i < PLATE_N; i++) drawPlate(g, (i % PLATE_COLS) * CW, Math.floor(i / PLATE_COLS) * CH, plateText(i));
+  DECAL_KEYS.forEach((k, j) => { const i = PLATE_N + j; drawDecal(g, (i % PLATE_COLS) * CW, Math.floor(i / PLATE_COLS) * CH, DECALS[k]); });
+  drawTurbo(g, 0, CH * 16, false);
+  drawTurbo(g, 512, CH * 16, true);
   atlas = new THREE.CanvasTexture(cv);
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 4;

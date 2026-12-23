@@ -54,6 +54,7 @@ export function createCompanion(sys) {
   const allowed = () => want && mode !== 'off' && joined && !away;
 
   // ---------- שורות ----------
+  const heard = new Set();
   function say(kind, force) {
     const arr = cfg.lines && cfg.lines[kind];
     if (!arr || !arr.length) return false;
@@ -61,7 +62,11 @@ export function createCompanion(sys) {
     const A = sys.A();
     try { if (A.speaking && A.speaking()) return false; } catch { /* */ }
     if (sys.conversing()) return false;
-    const ln = arr[lineIx++ % arr.length];
+    // שורה שכבר נשמעה (גם מתוך משימה) לא חוזרת לפני שכל השאר נשמעו
+    let ln = null;
+    for (let k = 0; k < arr.length && !ln; k++) { const q = arr[(lineIx + k) % arr.length]; if (!heard.has(q.id)) ln = q; }
+    if (!ln) { for (const q of arr) heard.delete(q.id); ln = arr[lineIx % arr.length]; }
+    lineIx++; heard.add(ln.id);
     lastLineT = simT;
     try { A.say(ID, ln.text, { lineId: ln.id, kind: 'scene' }); } catch { return false; }
     if (ln.point) pointT = 1.6;
@@ -70,6 +75,7 @@ export function createCompanion(sys) {
   // יוני מדבר (גם שורות הסיפור שלו): פה, תנועות ידיים, ופנייה ליוסף
   function onVoiceStart(e) {
     if (!e || e.who !== ID) return;
+    if (e.lineId && /^comp\./.test(e.lineId)) heard.add(e.lineId);
     talkId = e.id;
     if (!sys.N.get(ID) || sys.conversing() === ID) return;
     sys.N.talk(ID, true);
@@ -114,6 +120,8 @@ export function createCompanion(sys) {
     const n = sys.N.get(ID);
     // בשיחת סיפור עם יוני — הבמאי מוביל; אחרי השיחה ממשיכים מהמקום
     if (conv === ID) { if (n) { sys.N.rider(ID, null); sys.N.follow(ID, null); } state = 'idle'; pvPrev = pv; return; }
+    // סצנה שהוא לא בה (missions/scenes.js): לא נכנס באמצע (ברכב — ממשיך לשבת)
+    if (conv === 'scene' && !sys.N.riding(ID)) { pvPrev = pv; return; }
 
     if (state === 'home') {
       // חוזר למוסך: הולך הלאה ונעלם רחוק מיוסף
@@ -276,10 +284,11 @@ export function createCompanion(sys) {
     const n = sys.N.get(ID);
     return { who: ID, mode, state, want, joined, away, mission: missionId, visible: !!(n && n.visible), riding: r, x: n ? Math.round(n.x * 100) / 100 : null, z: n ? Math.round(n.z * 100) / 100 : null, talking: !!(n && n.talking) };
   }
-  function save() { return { want, mode: mode === 'with' ? 'with' : 'garage' }; }
+  function save() { return { want, mode: mode === 'with' ? 'with' : 'garage', heard: [...heard] }; }
   function load(s) {
     if (!s || typeof s !== 'object') return;
     want = s.want !== false;
+    heard.clear(); for (const id of Array.isArray(s.heard) ? s.heard : []) heard.add(id);
     if (s.mode === 'with') { mode = 'with'; state = 'idle'; }
   }
 

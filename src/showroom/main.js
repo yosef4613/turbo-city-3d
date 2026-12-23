@@ -1,7 +1,7 @@
 // אולם התצוגה של טורבו סיטי 3D — כל הדגמים מקרוב, לאישור הבעלים: סיבוב בעכבר, זום, שעה (יום / שקיעה / לילה),
 // צבע, רמת פירוט (LOD), פנסים, בלמים, איתות, צפירה, דלת, ניטרו.
 // פרמטרים (גם לצילום אוטומטי — tests/vehicles/look/shots.mjs):
-//   ?m=<דגם> · ‎&t=<שעה 0–24> · ‎&c=<צבע ‎#rrggbb> · ‎&lod=0|1|2 · ‎&v=<זווית 0–6> · ‎&ui=0 (בלי ממשק) · ‎&lamp=1 (פנס רחוב בלילה)
+//   ?q=low|medium|high (איכות, ברירת מחדל high) · ‎&m=<דגם> · ‎&t=<שעה 0–24> · ‎&c=<צבע ‎#rrggbb> · ‎&lod=0|1|2 · ‎&v=<זווית 0–6> · ‎&ui=0 (בלי ממשק) · ‎&lamp=1 (פנס רחוב בלילה)
 // window.__showroom — set({m,t,c,lod,v,lights,brake,door,…}) → Promise (אחרי ציור), state(), tris().
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -10,10 +10,13 @@ import './showroom.css';
 import { mkInfo, BOATS, PALETTE, TYPES, CATS, CAT_NAMES, catOf } from '../systems/vehicles/specs.js';
 import { createStage } from './stage.js';
 import { createCar } from './car.js';
+import { setVehicleQuality } from '../systems/vehicles/materials.js';
 
 const Q = new URLSearchParams(location.search);
 const host = document.getElementById('sr-view');
-const stage = createStage(host);
+const QL = ['low', 'medium', 'high'].includes(Q.get('q')) ? Q.get('q') : 'high';
+setVehicleQuality(QL);
+const stage = createStage(host, QL);
 const { camera, scene } = stage;
 const controls = new OrbitControls(camera, stage.renderer.domElement);
 controls.enableDamping = true;
