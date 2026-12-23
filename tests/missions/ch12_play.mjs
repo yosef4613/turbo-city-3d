@@ -224,7 +224,7 @@ async function playMission(id) {
   let waited = 0;
   while (!running && !s.avail.some((a) => a.id === id) && !(s.a && s.a.id === id) && waited < 60 * 180) { await step(60); waited += 60; s = await st(); }
   // עם מעברים (?flow) המשימה מתחילה לבד — או שהטלפון מצלצל ועונים ב-G
-  if (FLOW) for (let k = 0; k < 90 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (!(s.a && s.a.id === id)) await ev(() => { if (/שיחה נכנסת/.test(document.body.innerText)) window.__TC3D.input.tap('mission'); }); }
+  if (FLOW) for (let k = 0; k < 90 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (!(s.a && s.a.id === id)) await ev(() => { if (/G לענות|G — לחזור/.test(document.body.textContent)) window.__TC3D.input.tap('mission'); }); }
   const auto = s.a && s.a.id === id;
   const av = auto ? { x: null } : s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false, 'לא נפתחה אחרי ' + Math.round(waited / 60) + ' שנ׳'); return false; }
@@ -399,6 +399,8 @@ try {
       continue;
     }
     if (FROM && id === FROM) {
+      // שורות הסיום של כל מה שדילגנו עליו נגמרות קודם (אחרת הטלפון של המשימה הזאת מחכה אחריהן)
+      if (FLOW) for (let k = 0; k < 120 && await ev(() => window.__TC3D.api('audio').speaking() || window.__TC3D.api('missions')._comms.busy()); k++) await step(60);
       // ליד הסמן, ברכב
       await step(60 * 70);
       const av = (await st()).avail.find((a) => a.id === id);

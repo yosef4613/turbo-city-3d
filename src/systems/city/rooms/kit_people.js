@@ -50,7 +50,7 @@ const keyOf = (d) => (d.look ? 'look:' + (d.look.id || d.id) : d.char ? 'look:' 
 async function source(ctx, d) {
   if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
   const L = await lib(), key = keyOf(d); let src = CACHE.get(key);
-  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
+  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; if (!src.single) for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
   return src;
 }
 /** בונה מראש את המראות של הדמויות (ברקע, כשמתקרבים למבנה) */
