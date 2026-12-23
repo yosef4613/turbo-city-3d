@@ -58,7 +58,7 @@ function builder() {
       for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, m = (a + b) / 2; quad([x + Math.cos(b) * r0, y, z + Math.sin(b) * r0], [x + Math.cos(a) * r0, y, z + Math.sin(a) * r0], [x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1], [x + Math.cos(b) * r1, y + h, z + Math.sin(b) * r1], [Math.cos(m), 0, Math.sin(m)], cell); }
       return B;
     },
-    mesh(name, shadow = true) { const m = new THREE.Mesh(signGeometry(P, N, UV, E), propMaterial()); m.name = name; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; return m; },
+    mesh(name, shadow = false) { const m = new THREE.Mesh(signGeometry(P, N, UV, E), propMaterial()); m.name = name; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; return m; },
   };
   return B;
 }
@@ -66,10 +66,10 @@ export const CRATE = { w: 0.52, h: 0.36, d: 0.4 };
 /** ארגז אחד, מרכזו בראשית (כמו חפץ של player.setAction) */
 export const crateMesh = () => builder().box(0, -CRATE.h / 2, 0, CRATE.w, CRATE.h, CRATE.d, 'side', 'top', 'front').mesh('biz-crate');
 /** ארגזים בערימות: list — [{x, y, z, h}] */
-export function cratesMesh(list) {
+export function cratesMesh(list, shadow) {
   const B = builder();
   for (const q of list) B.at(q.x, q.y, q.z, q.h).box(0, 0, 0, CRATE.w, CRATE.h, CRATE.d, 'side', 'top', 'front');
-  return B.mesh('biz-crates');
+  return B.mesh('biz-crates', shadow);
 }
 /** תקלה: 'box' — ארון חשמל על הקיר עם דלת פתוחה ונורה; 'leak' — צינור, שלולית, דלי וקונוס. h — הכיוון החוצה מהקיר (‎+z מקומי) */
 export function faultMesh(kind, x, y, z, h) {
@@ -80,5 +80,5 @@ export function faultMesh(kind, x, y, z, h) {
   return B.mesh('biz-fault');
 }
 /** הנורה / הטיפות: רשת קטנה שזזה או מהבהבת */
-export const dropMesh = () => builder().box(0, 0, 0, 0.035, 0.07, 0.035, 'water').mesh('biz-drop', false);
-export const glowMesh = () => builder().box(0, 0, 0, 0.17, 0.16, 0.17, 'lamp', 'lamp', 'lamp', 3).mesh('biz-glow', false);
+export const dropMesh = () => builder().box(0, 0, 0, 0.035, 0.07, 0.035, 'water').mesh('biz-drop');
+export const glowMesh = () => builder().box(0, 0, 0, 0.17, 0.16, 0.17, 'lamp', 'lamp', 'lamp', 3).mesh('biz-glow');

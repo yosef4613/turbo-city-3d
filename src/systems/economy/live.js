@@ -1,12 +1,12 @@
 // מה שקורה בעסקים שלך באמת, במקום עצמו: משלוח שמחכה על המדרכה וסוחבים אותו ביד, תקלה שמתקנים, ולקוח גדול שעומד ליד הדלת ומתמקח.
 // וגם העובד ששכרת: עומד ליד הדלת בשעות הפתיחה ומספר מה המצב. אירוע אחד בכל רגע, כל 8–13 שעות משחק, ורק כשאין משימה.
 // עד שמטפלים במשלוח או בתקלה — חצי מההכנסה. אפשר גם להזמין טכנאי מהטלפון. התוכן והמספרים: data/economy/events.json.
-// הפעולות — F ליד הדבר עצמו (ui.addPlace). הציור: live_props.js; האנשים: peds/standers.js (אותה דמות של הולכי הרגל).
-import { createStanders } from '../peds/standers.js';
+// הפעולות — F ליד הדבר עצמו (ui.addPlace). הציור: live_props.js; האנשים: peds.setGuests — באותן רשתות של הולכי הרגל, בלי קריאת ציור נוספת.
 import { makeLook } from '../peds/sim.js';
 import { crateMesh, cratesMesh, faultMesh, dropMesh, glowMesh, CRATE } from './live_props.js';
 
-const PLACE = 'biz-live', WALL = 1.1, SEE = 170, NEAR = 26;
+const PLACE = 'biz-live', WALL = 1.1, // האירועים רק בחנויות, שם הדלת 1.1 מ' מהקיר
+  SEE = 170, NEAR = 26;
 const WORKER_COLOR = [0.9, 0.46, 0.0]; // האפודה של העובדים: זהב טורבו (ליניארי)
 const VEST = 1024, HELD = 16 | 32 | 64 | 128 | 65536 | 131072 | 262144 | 524288, TOPS = 256 | 512 | 2048 | 4194304;
 
@@ -19,7 +19,7 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
   let V = null;               // מה שמצויר עכשיו: {meshes, spots…}
   let carry = null;           // הארגז שביד
   let work = 0, choiceId = null, placeKey = '';
-  let men = null, list = [], menKey = '', shown = false, greetAt = new Map(), clock = 0;
+  let list = [], menKey = '', shown = false, greetAt = new Map(), clock = 0;
   const fmt = new Intl.NumberFormat('he-IL');
   const nis = (n) => '₪' + fmt.format(Math.round(n));
   const absHour = () => (ctx.clock.day - 1) * 24 + Math.floor(ctx.clock.tod);
@@ -64,7 +64,7 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       crates();
     } else if (ev.kind === 'fault') {
       // הקיר: מאחורי הנקודה יש בניין
-      const wall = [-3.4, 3.6, -2.9, 4.4, -4.4].map((s) => at(a, s, -WALL)).find((q) => { const [, , nx, nz] = a.door; return inBuilding(q.x - nx * 0.5, q.z - nz * 0.5) && !inBuilding(q.x + nx * 0.5, q.z + nz * 0.5); }) || at(a, -3.4, -WALL);
+      const wall = [-4.4, 4.4, -5, 3.7, -3.9].map((s) => at(a, s, -WALL)).find((q) => { const [, , nx, nz] = a.door; return inBuilding(q.x - nx * 0.5, q.z - nz * 0.5) && !inBuilding(q.x + nx * 0.5, q.z + nz * 0.5); }) || at(a, -3.4, -WALL);
       const kind = D.shops[ev.id].fault[1];
       V.wall = wall; V.spot = { x: wall.x + a.door[2] * 1.0, z: wall.z + a.door[3] * 1.0 };
       add(faultMesh(kind, wall.x, ground(V.spot.x, V.spot.z), wall.z, wall.h));
@@ -80,7 +80,7 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
     const stack = (q, n, k0) => { for (let i = 0; i < n; i++) { const up = i === 2 ? 1 : 0, s = up ? 0 : i ? 0.31 : -0.31; L.push({ x: q.x + Math.cos(q.h) * s, y: q.y + up * CRATE.h, z: q.z + Math.sin(q.h) * s, h: q.h + ((i + k0) % 2 ? 0.14 : -0.1) }); } };
     stack(V.pile, ev.left, 0); stack(V.drop, inside, 1);
     if (!L.length) return;
-    const m = cratesMesh(L); V.meshes.push(m); call('render', 'add', m);
+    const m = cratesMesh(L, call('render', 'quality') !== 'low'); V.meshes.push(m); call('render', 'add', m);
   }
   function hide() {
     if (!V) return;
@@ -90,11 +90,11 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
 
   // ---------- העובדים והלקוח ----------
   function look(n, worker) {
-    const L = makeLook(n, true, 'man');
-    let fl = L.at.iAcc[3] & ~HELD, coat = L.at.iCoat, shirt = L.at.iShirt;
-    if (worker) { fl = (fl & ~TOPS) | VEST; coat = [...WORKER_COLOR, 0]; shirt = [0.82, 0.82, 0.8, 0]; }
-    const [broad, belly, head, stoop] = L.at.iBody;
-    return { kind: 'man', h: L.h, shirt: shirt.slice(0, 3), pat: shirt[3], pants: L.at.iPants.slice(0, 3), leg: L.at.iPants[3], skin: L.at.iSkin.slice(0, 3), hair: L.at.iSkin[3], acc: L.at.iAcc.slice(0, 3), flags: fl, coat: coat.slice(0, 3), style: coat[3], broad, belly, head, stoop };
+    const L = makeLook(n, true, 'man'), at = L.at;
+    L.flags &= ~HELD;
+    if (worker) { L.flags = (L.flags & ~TOPS) | VEST; at.iCoat = [...WORKER_COLOR, 0]; at.iShirt = [0.82, 0.82, 0.8, 0]; }
+    at.iAcc[3] = L.flags;
+    return L;
   }
   const hash = (s) => { let h = 5; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return (h % 9000) + 1; };
   function people(force) {
@@ -102,14 +102,10 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
     const key = W.map((a) => a.id + hold.biz[a.id].w).join() + (V && V.man ? '|' + ev.id + ev.t0 : '');
     if (key === menKey && !force) return;
     menKey = key;
-    if (!key && !men) return;
-    if (!men) { // מאגר קבוע (33 עובדים ולקוח אחד): הרשתות נבנות פעם אחת
-      const pool = Array.from({ length: 34 }, () => ({ x: 0, y: -900, z: 0, yaw: 0, L: { h: 1.7, shirt: [1, 1, 1], pants: [0, 0, 0], skin: [1, 1, 1], hair: 0, acc: [0, 0, 0], flags: 0 } }));
-      list = pool; men = createStanders(list, 'biz-people'); call('render', 'add', men.group);
-    }
     list.length = 0;
-    for (const a of W) { const q = pick(a, [[2.75, 0.1], [-2.75, 0.1], [2.2, 0.4]]); list.push({ ...q, id: a.id, L: look(hash(a.id + hold.biz[a.id].w), true) }); }
-    if (V && V.man) list.push({ ...V.man, L: look(hash(ev.id + ev.t0), false) });
+    for (const a of W) { const q = pick(a, [[2.75, 0.1], [-2.75, 0.1], [2.2, 0.4]]); list.push({ ...q, id: a.id, look: look(hash(a.id + hold.biz[a.id].w), true) }); }
+    if (V && V.man) list.push({ ...V.man, look: look(hash(ev.id + ev.t0), false) });
+    call('peds', 'setGuests', list);
   }
 
   // ---------- האירוע ----------
@@ -293,7 +289,6 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       if (!p) return;
       people();
       shown = list.some((m) => Math.hypot(m.x - p.x, m.z - p.z) < SEE);
-      if (men) men.group.visible = shown;
       if (carry && (!foot() || busy() || Math.hypot(V.drop.x - p.x, V.drop.z - p.z) > NEAR)) drop(true);
       if (V) hint(); else place(null);
       if (shown) greet(p);
@@ -308,15 +303,14 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       reward(id, D.fault, `${hold.by.get(id).name}: תיקנת במו ידיך`);
     },
     frame() {
-      if (!shown && !(V && V.fx)) return;
+      if (!V || !V.fx) return;
       clock = ctx.clock.t;
-      if (V && V.fx) {
+      {
         const m = V.fx, [, , nx, nz] = hold.by.get(ev.id).door, c = Math.cos(V.wall.h), s = Math.sin(V.wall.h);
         if (V.fxKind === 'box') { m.position.set(V.wall.x + nx * 0.1, V.fxY + 1.82, V.wall.z + nz * 0.1); m.visible = Math.sin(clock * 7) > 0; }
         else { const k = (clock * 1.7) % 1; m.position.set(V.wall.x + 0.42 * c - 0.12 * s, V.fxY + 1.4 - 1.1 * k * k, V.wall.z + 0.42 * s + 0.12 * c); }
         m.rotation.y = -V.wall.h;
       }
-      if (shown && men) { const cam = call('render', 'camera'); men.frame(call('render', 'isNight') ? 1 : 0, clock, cam ? cam.position : null); }
     },
     save: () => ({ ev: ev ? { ...ev, left: ev.left + (carry ? 1 : 0) } : null, gap, seed, back: back.slice(-8) }),
     load(s) {
@@ -331,6 +325,6 @@ export function createLive({ ctx, cfg, call, money, change, hold }) {
       show(); people(true);
     },
     info: () => ({ ev: ev ? ev.id + ':' + ev.kind + ':' + ev.left : null, choice: choiceId, gap, people: list.length, shown, carry: !!carry, work: work > 0, spot: V ? V.pile && !carry ? V.pile : V.drop || V.spot || V.man : null }),
-    dispose() { drop(); stopWork(); hide(); if (men) { call('render', 'remove', men.group); men.dispose(); men = null; } },
+    dispose() { drop(); stopWork(); hide(); call('peds', 'setGuests', []); },
   };
 }
