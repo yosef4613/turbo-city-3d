@@ -24,7 +24,7 @@
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
-import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
+import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, FISHING_BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
@@ -1504,6 +1504,7 @@ export default function create() {
     }
     const lk = tg.spots.lake;
     BOATS.forEach((t, i) => spawn(t, { x: lk.x - 60 + i * 45, z: lk.z + 40, heading: 0 }, { driver: 'none' }));
+    FISHING_BOATS.forEach((t, i) => spawn(t, { x: lk.x - 60 + i * 45, z: lk.z + 160, heading: 0 }, { driver: 'none' }));
   }
 }
 
