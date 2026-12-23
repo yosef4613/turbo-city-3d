@@ -66,6 +66,7 @@ if (ONLY !== 'fort') {
   go(5.3, 0); go(2.2, 0); go(2.2, -2.3); go(-1.4, -2.85); go(-2.85, -2.85);
   let dn = true; const fl = towerFlights(); for (let i = fl.length - 1; i >= 0; i--) { const m = T.IN - T.stairW / 2, c = i ? fl[i - 1].corner : [1, 1], k = go(c[0] * m, c[1] * m, { tol: 0.25 }); if (!k.ok || Math.abs(k.y - Y - fl[i].h0) > 0.6) { dn = false; break; } }
   ok('מגדל: יורדים בחזרה עד הרצפה', dn && Math.abs(w.y - Y) < 0.7, w.y.toFixed(2));
+  { let n10 = 0; go(1, 0); for (let i = 0; i < 10; i++) { const o = go(9, 0, { max: 8 }), k = o.ok && Math.abs(o.y - heightAt(w.x, w.z)) < 0.1, q = go(1, 0, { max: 8 }); if (k && q.ok && Math.abs(q.y - Y) < 0.05) n10++; } ok('מגדל: יוצאים ונכנסים בהליכה 10 פעמים ברצף', n10 === 10, String(n10)); }
   // קירות: מכל הכיוונים מבחוץ לא נכנסים (חוץ מהדלת)
   let leak = 0; const lk = []; for (let i = 0; i < 48; i++) { const t = (i / 48) * Math.PI * 2, s = towerW(Math.cos(t) * 11, Math.sin(t) * 11), q = walker(s[0], s[1], heightAt(s[0], s[1])); const e = towerW(0, 0); q.to(e[0], e[1], { max: 6, tol: 0.5 }); const [a, b] = [(q.x - T.x) * T.ax + (q.z - T.z) * T.az, -(q.x - T.x) * T.az + (q.z - T.z) * T.ax]; if (Math.max(Math.abs(a), Math.abs(b)) < T.H && Math.abs(t) > 0.45 && Math.abs(t - Math.PI * 2) > 0.45) { leak++; lk.push(i); } }
   ok('מגדל: נכנסים רק בדלת (מכל כיוון שלא מחליק אליה)', leak === 0, lk.join(' '));
@@ -90,6 +91,7 @@ if (ONLY !== 'tower') {
   const t0 = Date.now(); void t0;
   route('עולים ברגל בכל שביל הנחש', up, Y);
   route('נכנסים בשער אל הרמה', [[14, -42], [14, -36], [14, -30]], Y);
+  for (let i = 0; i < 10; i++) { const a = go(14, -42.5), b = go(14, -30); if (!a.ok || !b.ok || Math.abs(b.y - Y) > 0.1) { ok('מבצר: השער, סיבוב ' + i, false); break; } if (i === 9) ok('מבצר: יוצאים ונכנסים בשער 10 פעמים ברצף', true); }
   route('יורדים במדרגות אל בור המים', [[-46, -24], [-46.5, -13.9], [-42, -13.9], [-30, -13.9], [-13, -13.9], [-10, -16.2]], CISTERN.y);
   route('מסתובבים ליד הבריכה', [[-6, -17], [-26, -17], [-10, -16.4]], CISTERN.y);
   route('עולים מהבור', [[-12, -13.9], [-30, -13.9], [-42, -13.9], [-46.5, -13.9]], Y);
