@@ -32,21 +32,24 @@ for (const seg of SEGS) {
     if (P.mode() !== 'drive') return { err: 'לא ברכב' };
     const h = near && near.heading != null ? near.heading : near && near.tx != null ? Math.atan2(near.tx, -near.tz) : 0;
     const x = near ? near.x : d.x, z = near ? near.z : d.z;
+    const work = () => { const I = T.interiors ? T.interiors() : { places: {}, offload: {} }; return Object.values(I.places).reduce((a, q) => a + (q.steps || 0), 0) + (I.offload.jobs || 0); };
+    let w0 = work(), wMove = 0, since = 1e12; // since — מתי התחיל לזוז (הצעד שכבר רץ באותו פריים לא נספר)
     D.links = []; D.on = true; D.dist = 0; let max = 0, still = 0, frames = 0, last = performance.now();
     const t0 = performance.now(); let dir = 0, tNext = 0, px = NaN, pz = NaN;
     T.input.hold('up');
     while (performance.now() - t0 < sec * 1000) {
       const t = performance.now(), p = P.position(), v = Math.abs(p.speed || 0);
-      if (v > 1) D.moveAt = t; else still += t - last;
+      if (v > 1) { if (t - D.moveAt > 700) since = t; D.moveAt = t; } else still += t - last;
+      const w1 = work(); if (t - D.moveAt < 650 && t - since > 100) wMove += Math.max(0, w1 - w0); w0 = w1;
       last = t; frames++; if (v > max) max = v; const q = Math.hypot(p.x - px, p.z - pz); if (q < 5) D.dist += q; px = p.x; pz = p.z;
       if (t > tNext) { const hh = h + (dir ? Math.PI : 0); P.teleport(x - Math.sin(hh) * 45, z + Math.cos(hh) * 45, hh); dir ^= 1; tNext = t + 6000; }
       await new Promise((r) => requestAnimationFrame(r));
     }
     T.input.release('up'); D.on = false;
     const mv = D.links.filter((l) => l.moving);
-    return { moving: mv.length, stopped: D.links.length - mv.length, max: +max.toFixed(1), dist: Math.round(D.dist), stillSec: +(still / 1000).toFixed(1), frames, doorToRoad: Math.round(Math.hypot(x - d.x, z - d.z)), who: [...new Set(mv.map((l) => l.at))].slice(0, 3) };
+    return { moving: mv.length, steps: wMove, stopped: D.links.length - mv.length, max: +max.toFixed(1), dist: Math.round(D.dist), stillSec: +(still / 1000).toFixed(1), frames, doorToRoad: Math.round(Math.hypot(x - d.x, z - d.z)), who: [...new Set(mv.map((l) => l.at))].slice(0, 3) };
   }, [seg, each]);
-  ok(`נסיעה ליד ${seg}, ${Math.round(each)} שנ׳: 0 קומפילציות תוך כדי נסיעה`, !r.err && r.moving === 0 && r.dist > each * 2, JSON.stringify(r));
+  ok(`נסיעה ליד ${seg}, ${Math.round(each)} שנ׳: 0 קומפילציות ו-0 צעדי טעינה תוך כדי נסיעה`, !r.err && r.moving === 0 && r.steps === 0 && r.dist > each * 2, JSON.stringify(r));
 }
 const st = await page.evaluate(async () => {
   const T = window.__TC3D, P = T.api('player'), d = T.api('city').mall().door(); if (P.mode() === 'drive') P.exit(); await new Promise((r) => setTimeout(r, 2500));
