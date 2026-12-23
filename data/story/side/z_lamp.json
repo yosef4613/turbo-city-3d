@@ -108,6 +108,7 @@
    19,
    23
   ],
+  "clock": 0.4,
   "hook": {
    "char": "ss_zyehezkel",
    "shout": {
@@ -369,13 +370,6 @@
     "ss_zelisha",
     "ss_zyehezkel"
    ],
-   "lines": [
-    {
-     "id": "ss_z_lamp.21",
-     "char": "ss_zelisha",
-     "text": "עכשיו. אבא, תעצום עין אחת. לא את זאת, את השנייה."
-    }
-   ],
    "onDone": [
     {
      "do": "set_flag",
@@ -400,12 +394,17 @@
     "kind": "saturn_view"
    },
    "cam": {
-    "dist": 0.72,
+    "dist": 1.02,
     "up": 0.01,
     "fov": 34
    },
    "min": 4,
    "lines": [
+    {
+     "id": "ss_z_lamp.21",
+     "char": "ss_zelisha",
+     "text": "עכשיו. אבא, תעצום עין אחת. לא את זאת, את השנייה."
+    },
     {
      "id": "ss_z_lamp.22",
      "char": "ss_zyehezkel",
