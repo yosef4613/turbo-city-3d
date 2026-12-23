@@ -182,8 +182,9 @@ export default function create() {
   let trApi = null;
   const sigOf = (id, heading) => { const st = trApi ? trApi.signal(id, heading) : null; return st === 'red' || st === 'yellow' || st === 'green' ? st : 'green'; };
 
+  let hFn = null; // בזמן הבנייה — פונקציית הגובה של העולם עצמה, בלי העטיפה של ctx.api (מאות אלפי קריאות)
   const H = (x, z) => {
-    const h = ctx.api('world').heightAt(x, z);
+    const h = hFn ? hFn(x, z) : ctx.api('world').heightAt(x, z);
     return Number.isFinite(h) ? h : 0;
   };
   const districtAt = (x, z) => {
@@ -1282,6 +1283,7 @@ export default function create() {
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
         return { id: d.id, poly: d.poly || [], minX, maxX, minZ, maxZ };
       });
+      hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials();
       if (U.uGoodsTex.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(U.uGoodsTex.value); // 8 מ"ב — אחרי ההעלאה לא נחוץ בזיכרון
       const deckY = makeDeckFn(world, H);
@@ -1420,7 +1422,7 @@ export default function create() {
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
-      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
+      ctx.on('core:ready', () => { hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
