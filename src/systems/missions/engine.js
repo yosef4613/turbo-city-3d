@@ -1445,6 +1445,7 @@ export function createEngine(ctx, story, acts) {
     }
     const ms = performance.now() - t0;
     stats.ms = stats.ms * 0.98 + ms * 0.02;
+    stats.sum = (stats.sum || 0) + ms; stats.n = (stats.n || 0) + 1;
     if (ms > stats.max) stats.max = ms;
   }
 
@@ -1794,6 +1795,7 @@ export function createEngine(ctx, story, acts) {
       flow: flow.state(), goals: goals.state(),
       guard: guard.snapshot(),
       ms: Math.round(stats.ms * 1000) / 1000,
+      avgMs: stats.n ? Math.round((stats.sum / stats.n) * 1000) / 1000 : 0, // ממוצע אמיתי של כל הצעדים (ms — החלקה של ~50 האחרונים)
       maxMs: Math.round(stats.max * 100) / 100,
     };
   }

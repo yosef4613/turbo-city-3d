@@ -142,5 +142,14 @@ function model(b, type) {
   }
   b.q([-c.W / 2 - 0.02, 0.025, -L2 + 0.1], [c.W / 2 + 0.02, 0.025, -L2 + 0.1], [c.W / 2 + 0.02, 0.025, L2 - 0.1], [-c.W / 2 - 0.02, 0.025, L2 - 0.1], [0, 1, 0], g3(0.012)); // צל מגע
 }
+// רכב תצוגה מאחורי חלון ראווה (מגה־מוטורס): אותו דגם, אבל הצבע והאור אפויים (K.INDOOR) — מואר אותו דבר ביום ובלילה
+export const showPart = (type, hex, near, P) => { let b = null, i = 0; return [P((g) => {
+  const s0 = g.count, c = col(hex); b = new Fb(g); if (near) model(b, type); else car(b, type, false); b._w();
+  for (let v = s0; v < g.count; v++) {
+    const k = g.q[v * 4], ny = g.n[v * 3 + 1], l = 0.6 + 0.42 * Math.max(0, ny) - 0.25 * Math.max(0, -ny), sp = k === K.PLAIN ? 0 : k === K.CARGLASS ? 0.05 + 0.16 * Math.max(0, ny) : 0.22 * Math.max(0, ny) ** 6 + 0.03;
+    for (let j = 0; j < 3; j++) g.c[v * 3 + j] = g.c[v * 3 + j] * (k === K.CARPAINT ? c[j] : 1) * l + sp;
+    g.q[v * 4] = K.INDOOR;
+  }
+}, () => b.uv[i++])]; };
 export const CAR_TYPES = Object.keys(CARS);
 export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near) model(b, type); else car(b, type, false); b._w(); }, () => b.uv[i++])]; };

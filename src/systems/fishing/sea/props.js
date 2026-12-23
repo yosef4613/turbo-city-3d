@@ -86,7 +86,7 @@ export function createProps(ctx, D) {
     frame(dt, cam) {
       t += dt; let near = false, x = 0, z = 0; if (cam) { x = cam.position.x; z = cam.position.z; for (const s of S) if (Math.abs(x - s.x) + Math.abs(z - s.z) < 900) near = true; }
       const show = near || exam; root.visible = show; if (!show) return;
-      const wave = (px, pz, i) => (R().waveAt ? R().waveAt(px, pz) : 0) + 0.18 + 0.1 * Math.sin(t * 1.2 + i * 1.7);
+      const wave = (px, pz, i) => (R().surfaceAt ? R().surfaceAt(px, pz, 12) : 0) + 0.2 + 0.04 * Math.sin(t * 1.2 + i * 1.7);
       buoys.count = exam ? NB : S.length; let nb = 0;
       for (let i = 0; i < buoys.count; i++) {
         const g = i >= S.length, q = g ? gates[i - S.length] : spots[i];

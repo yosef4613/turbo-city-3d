@@ -11,7 +11,7 @@ export function createFleet(ctx, D, model) {
   const V = () => ctx.api('vehicles');
   const M = D.marina;
   const boats = D.boats.map((def) => ({
-    def, id: def.id, vid: null, mode: 'moored', path: null, i: 0, vmax: 0, seq: null, onArrive: null,
+    def, id: def.id, vid: null, land: null, mode: 'moored', path: null, i: 0, vmax: 0, seq: null, onArrive: null,
     hold: { x: def.berth.x, z: def.berth.z, heading: def.berth.heading, k: 1.4, ky: 1.6, slack: 0.04 }, pose: { x: def.berth.x, y: 0, z: def.berth.z, heading: def.berth.heading, speed: 0 }, trollA: 0, wait: 0,
   }));
   const byId = (id) => boats.find((b) => b.id === id) || null;
@@ -62,7 +62,7 @@ export function createFleet(ctx, D, model) {
     if (!at) moor(b);
     if (plates) plates.add(b);
   }
-  function moor(b) { const q = b.def.berth; b.mode = 'moored'; b.path = null; b.seq = null; b.hold.x = q.x; b.hold.z = q.z; b.hold.heading = q.heading; b.hold.k = 1.4; b.hold.ky = 1.6; b.hold.slack = 0.04; if (b.vid) V().setHold(b.vid, b.hold); }
+  function moor(b) { const q = b.def.berth; b.land = null; b.mode = 'moored'; b.path = null; b.seq = null; b.hold.x = q.x; b.hold.z = q.z; b.hold.heading = q.heading; b.hold.k = 1.4; b.hold.ky = 1.6; b.hold.slack = 0.04; if (b.vid) V().setHold(b.vid, b.hold); }
   function drop(b) { if (plates) plates.drop(b); if (b.vid && V().get(b.vid)) V().despawn(b.vid); b.vid = null; }
 
   // ---------- פקודות ----------
@@ -98,6 +98,21 @@ export function createFleet(ctx, D, model) {
     go(b, pts, vmax, () => dock(b, then), { stop: true });
   }
   function anchor(b, x, z, heading) { b.mode = 'anchor'; b.path = null; b.hold.x = x; b.hold.z = z; b.hold.heading = heading; b.hold.k = 0.35; b.hold.ky = 0.22; b.hold.slack = 0.9; V().setHold(b.vid, b.hold); V().setControls(b.vid, ZERO); }
+  // קשורים לשובר הגלים (D.landing): יוסף יורד לדוג, והסירה מחכה. tie — גם אחרי טעינה
+  function tie(b, L) { b.land = L; b.mode = 'anchor'; b.path = null; b.seq = null; b.hold.x = L.x; b.hold.z = L.z; b.hold.heading = L.heading; b.hold.k = 1.4; b.hold.ky = 1.6; b.hold.slack = 0.04; V().setHold(b.vid, b.hold); V().setControls(b.vid, ZERO); }
+  function land(b, L, vmax, then) {
+    const end = () => { const far = Math.hypot(b.pose.x - M.lane, b.pose.z - L.z); glide(b, [{ x: M.lane, z: L.z + 3, heading: 0, T: 5 + far * 0.35 }, { x: L.x + 3.4, z: L.z, heading: L.heading, T: 9 }, { x: L.x, z: L.z, heading: L.heading, T: 3.6 }], check); };
+    // כמו במעגן: "קשורים" רק כשהסירה באמת שם
+    let n = 0; const check = () => {
+      const d = Math.hypot(b.pose.x - L.x, b.pose.z - L.z), turned = Math.abs(wrap(b.pose.heading - L.heading)) < 0.3;
+      if ((d > 1.2 || !turned) && ++n < 4) { glide(b, [{ x: L.x, z: L.z, heading: L.heading, T: 1.5 + d * 0.5 }], check); return; }
+      if (d > 1.2) V().teleport(b.vid, { x: L.x, z: L.z, heading: L.heading });
+      tie(b, L); if (then) then();
+    };
+    if (model.inBasin(b.pose.x, b.pose.z)) { end(); return; }
+    go(b, [...route(b.pose.x, b.pose.z, M.mouth[0], M.mouth[1]).slice(0, -1), [M.lane, L.z + 16]], vmax, end, { stop: true });
+  }
+  function leaveLand(b, then) { const L = b.land; glide(b, [{ x: L.x + 3.4, z: L.z, heading: L.heading, T: 3 }, { x: M.lane, z: L.z, heading: Math.PI, T: 9 }], () => { b.land = null; if (then) then(); }); }
   function troll(b, spot, kn) { free(b); b.mode = 'troll'; b.spot = spot; b.vmax = kn * KNOT; b.trollA = Math.atan2(b.pose.z - spot.z, b.pose.x - spot.x); }
 
   function steerTo(b, x, z, v) {
@@ -163,7 +178,7 @@ export function createFleet(ctx, D, model) {
   function seeShips(dt) { shipT -= dt; if (shipT > 0) return; shipT = 0.5; try { const T = ctx.api('traffic'); ships = T.fleet ? T.fleet() : []; } catch { ships = []; } }
 
   return {
-    boats, byId, byVid, presence, step, drift, basinCap, seeShips, go, route, goHome, leaveBerth, dock, anchor, troll, free, moor, spawn, drop, clear, readPose,
+    boats, byId, byVid, presence, step, drift, basinCap, seeShips, go, route, goHome, land, tie, leaveLand, leaveBerth, dock, anchor, troll, free, moor, spawn, drop, clear, readPose,
     helm(b) { free(b); b.mode = 'helm'; b.path = null; b.seq = null; V().setControls(b.vid, ZERO); },
     idle(b) { free(b); b.mode = 'idle'; b.path = null; b.seq = null; },
     setPlates(p) { plates = p; },

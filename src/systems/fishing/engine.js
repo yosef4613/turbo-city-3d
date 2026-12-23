@@ -135,4 +135,7 @@ export function createFishEngine({ species, gear }) {
 }
 
 /** משקל לתצוגה: "740 ג׳" / "3.4 ק״ג" / "27 ק״ג" */
+/** בלי משקל דגים — בערך (לפי העין); עם משקל דגים — מדויק */
+export const kgAbout = (kg) => 'כ-' + (kg < 1 ? Math.max(10, Math.round(kg * 20) * 50) + ' ג׳' : (kg < 5 ? Math.round(kg * 2) / 2 : Math.round(kg)) + ' ק״ג');
+export const kgExact = (kg) => (kg < 1 ? Math.max(1, Math.round(kg * 1000)) + ' ג׳' : (kg < 10 ? kg.toFixed(2) : kg.toFixed(1)) + ' ק״ג');
 export const kgText = (kg) => (kg < 1 ? Math.max(1, Math.round(kg * 1000)) + ' ג׳' : (kg < 10 ? kg.toFixed(1) : Math.round(kg)) + ' ק״ג');

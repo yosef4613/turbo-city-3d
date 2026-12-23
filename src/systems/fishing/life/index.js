@@ -126,7 +126,7 @@ export function createLife(ctx) {
     const out = [];
     const list = keepers();
     if (!list.length) return out; // צידנית ריקה — התפריט של החנות נשאר כמו שהוא (FISH-A הוא כבר פריט בחנות)
-    out.push({ label: `למכור את הדגים (${list.length}) · ${money(creelValue())}`, run: () => sell('shop', indoorStage(at)) });
+    out.push({ label: `למכור את הדגים (${list.length}) · ${money(F('quote', 1) || creelValue())}`, run: () => sell('shop', indoorStage(at)) });
     if (licence('FISH-OFF') === 'can') for (const L of licences()) if (L.id === 'FISH-OFF') out.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     return out;
   }
@@ -190,7 +190,7 @@ export function createLife(ctx) {
     const opts = [];
     const n = keepers().length;
     if (id === 'kitchen') opts.push({ label: n ? `לתרום ${n} דגים למטבח` : 'לתרום דגים — הצידנית ריקה', run: () => donate() });
-    else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(creelValue() * def.rate)}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
+    else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(F('quote', def.rate) || 0)}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
     if (id === 'booth') for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     const kind = id === 'sorting' ? 'sorting' : id === 'nets' ? 'nets' : null;
     if (kind) {
