@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// בדיקת הנמל החי (סבב 2 של גרסה 2): האוניות נוצרות (כל הצי — שמות וסוגים), אוניית המכולות עוגנת והעגורנים פורקים ממנה
-// מכולות, היא יוצאת עם הגוררות ונכנסת שוב, המכלית נכנסת לרציף שלה, הסירות במרינה, ואין שגיאות.
+// בדיקת הנמל החי: האוניות נוצרות (כל הצי — שמות וסוגים), שתי אוניות המכולות מתחלפות ברציף והעגורנים פורקים משתיהן מכולות
+// (הפנקס — snapshot().harbor), הגוררות מלוות, המכלית נכנסת לרציף הדרומי בתורה, הסירות במרינה, ואין שגיאות.
 // לוח התנועה המלא (שעתיים, בלי דפדפן: אף אונייה לא נוגעת באחרת, ביבשה או בגשר) — tests/port/fleet.mjs.
 // צריך dist בנוי (או TC3D_DIST). צילומים: --shots <dir> (מחוץ למאגר כברירת מחדל: <tmp>/tc3d_shots/port).
 // שימוש: node tests/port/port.mjs [--shots <dir>] [--no-shots]
@@ -33,7 +33,8 @@ const tr = async (page) => { const r = await page.evaluate(() => { const s = win
 // n שניות סימולציה (בצעדים של 10 שנ' — פריים אחד לכל צעד גדול)
 const sim = (page, sec) => page.evaluate((sec) => { const T = window.__TC3D; for (let k = 0; k < Math.ceil(sec / 10); k++) T.step(600); }, sec);
 // (השחקן עובר ליד המצלמה: traffic מחליט "קרוב/רחוק" לפי מצלמת השחקן, לפני שהעקיפה של הבדיקה חלה)
-const cam = (page, c, tp = [1210, 2640]) => page.evaluate(([c, tp]) => { const T = window.__TC3D; try { T.api('player').teleport(tp[0], tp[1], 0); } catch { /* */ } T.api('render').setCameraOverride(c); T.step(2); }, [c, tp]);
+// (על שפת הרציף, לא על נתיב הגוררים x=1208: הם עוצרים לפני השחקן)
+const cam = (page, c, tp = [1198.5, 2640]) => page.evaluate(([c, tp]) => { const T = window.__TC3D; try { T.api('player').teleport(tp[0], tp[1], 0); } catch { /* */ } T.api('render').setCameraOverride(c); T.step(2); }, [c, tp]);
 async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 82 }); }
 
 // ---------- יום: הצי, העגורנים, יציאה וכניסה ----------
@@ -82,9 +83,11 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   await sim(page, 40);
   t = await tr(page);
   ok(t.port.lifts > 0, 'מכולות הורדו מהאונייה לרציף: ' + t.port.lifts);
-  ok(t.trucks && t.trucks.stops >= 1, 'משאיות בנמל, עוצרות מתחת לעגורנים: ' + JSON.stringify(t.trucks));
-  for (let k = 0; k < 8 && !(t.trucks && t.trucks.picked > 0); k++) { await sim(page, 20); t = await tr(page); }
-  ok(t.trucks && t.trucks.picked > 0, 'משאית קיבלה מכולה מהעגורן ויצאה איתה: ' + JSON.stringify(t.trucks));
+  // הפנקס החי של הנמל (systems/port — snapshot().harbor): המכולה שהעגורן הוריד ממשיכה אל הערימה, ומשאיות הכביש פעילות
+  ok(t.harbor && t.harbor.stats.sts > 0, 'הפנקס סופר את המכולות שהורדו: ' + JSON.stringify(t.harbor && t.harbor.stats));
+  for (let k = 0; k < 9 && !(t.harbor.stats.stackIn > 0); k++) { await sim(page, 20); t = await tr(page); }
+  ok(t.harbor.stats.stackIn > 0, 'מכולה מהאונייה הגיעה לערימה: ' + JSON.stringify(t.harbor.stats));
+  ok(t.harbor.tractors.length >= 2 && t.harbor.road && t.harbor.road.length >= 3, `גוררי רציף ומשאיות כביש פעילים: ${t.harbor.tractors.length}, ${t.harbor.road && t.harbor.road.length}`);
   await cam(page, { x: 1235, y: 22, z: 2610, lx: 1205, ly: 4, lz: 2690, fov: 55 });
   await sim(page, 4);
   await shot(page, 'port_trucks');
@@ -111,7 +114,8 @@ async function shot(page, name) { if (!SHOTS) return; await page.waitForTimeout(
   await sim(page, 10); t = await tr(page);
   ok(t.port.docked && t.port.ship.kind === 'feeder' && t.port.ship.slots === 8, 'PORT.ship מתחלף לקטנה: ' + JSON.stringify(t.port.ship));
   ok(t.port.emptyMax > 60 && t.port.emptyMax <= 190, 'הרציף היה ריק ' + t.port.emptyMax + ' שנ\'');
-  await cam(page, { x: 1090, y: 34, z: 2620, lx: 1186, ly: 8, lz: 2705, fov: 50 }, [1210, 2640]);
+  { const n0 = t.harbor.stats.sts; for (let k = 0; k < 12 && !(t.harbor.stats.sts > n0); k++) { await sim(page, 10); t = await tr(page); } ok(t.harbor.stats.sts > n0, `העגורנים פורקים גם את הקטנה: ${n0} ← ${t.harbor.stats.sts}`); }
+  await cam(page, { x: 1090, y: 34, z: 2620, lx: 1186, ly: 8, lz: 2705, fov: 50 }, [1198.5, 2640]);
   await shot(page, 'port_feeder');
   let back = false, tankerIn = false;
   for (let k = 0; k < 60 && !(back && tankerIn); k++) { await sim(page, 30); t = await tr(page); if (cargo().ph === 'dock') back = true; if (t.fleet.find((f) => f.kind === 'tanker').ph === 'dock') tankerIn = true; }
