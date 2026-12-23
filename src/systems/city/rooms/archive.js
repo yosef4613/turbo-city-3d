@@ -279,7 +279,9 @@ function ladder(R, dt) {
     if (I.pressed('action')) { I.consume('action'); run(R, L.ladderAct(A.ladder, 'open'), 'ladder'); } else if (I.pressed('use')) { I.consume('use'); run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); }
     // על הרצפה: צעד אחורה, או 4 שניות בלי לגעת, עוזבים את הסולם לבד — אף אחד לא נתקע כאן
     A.ladIdle = inp.push || inp.climb || A.ladder.h > 0 ? 0 : (A.ladIdle || 0) + dt; if (A.ladder.h === 0 && A.ladder.mode === 'hold' && (inp.climb < 0 || A.ladIdle > 4)) { A.ladIdle = 0; run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); }
-    const r = L.ladderStep(A.ladder, inp, dt); A.ladder = r.s; effects(R, 'archive', r.out, show); s = A.ladder;
+    const r = L.ladderStep(A.ladder, inp, dt), was = A.ladder; A.ladder = r.s;
+    // למעלה: ממשיכים ללחוץ "קדימה" בקצה הסולם שנייה וחצי, או 12 שניות בלי לגעת — יורדים לבד ומשתחררים, גם בלי למצוא את E
+    if (r.s.h > 0 && r.s.mode === 'climb') { A.ladTop = inp.climb > 0 && r.s.h === was.h ? (A.ladTop || 0) + dt : 0; A.ladRest = inp.push || inp.climb ? 0 : (A.ladRest || 0) + dt; if (A.ladTop > 1.5 || A.ladRest > 12) { A.ladTop = A.ladRest = 0; run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); } } effects(R, 'archive', r.out, show); s = A.ladder;
   }
   const q = L.ladderPose(s), p = pt(q.x - 0.28, q.z, q.face), st = R.st; st.x = p.x; st.z = p.z; st.y = s.h; st.yaw = p.yaw; st.speed = 0; A.ladAt = { x: p.x, z: p.z };
   if (s.mode === 'free') { A.ladAt = null; R.locked = false; hintKeys(R, null); st.y = 0; const e = pt(q.x - 0.75, q.z, '+x'); st.x = e.x; st.z = e.z; } else if (!sheetOn && !A.ladHint) { A.ladHint = true; } else if (sheetOn) A.ladHint = false;
