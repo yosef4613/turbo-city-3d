@@ -1584,6 +1584,7 @@ export function createEngine(ctx, story, acts) {
     policeSync = true;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    comms.clear();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();
