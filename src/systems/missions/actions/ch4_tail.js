@@ -27,9 +27,10 @@ export function suspicionRate(q) {
   if (q.covered) return { r: -13, why: 'מוסתר' };
   if (q.d < RULES.touch) return { r: 30, why: 'קרוב מדי!' };
   if (q.d < RULES.near) return { r: 13, why: 'קרוב מדי' };
+  if (q.d > RULES.far) return { r: -7, why: 'רחוק מדי, אתה מאבד אותו' };
   if (!q.moving) return { r: -10, why: 'חונה בצד. לא מעניין אותו' };
   if (q.behind && q.d < RULES.mirror) return q.mirrorT > RULES.mirrorGrace ? { r: 6, why: 'הוא רואה אותך במראה' } : { r: 0, why: 'אתה במראה שלו' };
-  return { r: -7, why: q.d > RULES.far ? 'רחוק מדי, אתה מאבד אותו' : 'מרחק טוב' };
+  return { r: -7, why: 'מרחק טוב' };
 }
 // מחסה: בניין בקו הראייה, או רכב אחר שנוסע ביניכם
 function coveredFrom(E, v, p, skip) {
@@ -77,7 +78,7 @@ function brandTruck(E, st) {
   o.add(st.brand);
 }
 
-let SIG = null;
+let SIG = null, SPOTTED = 0; // אחרי שני כישלונות של "הבחינו בך" המד סלחני יותר
 function nearSignal(E, v) {
   if (!SIG) { const w = E.api('world').data(); SIG = ((w && w.roads && w.roads.nodes) || []).filter((n) => n.signal || n.signals || n.kind === 'signal' || n.type === 'signal'); }
   const x = v.x + fwdX(v.heading) * 16, z = v.z + fwdZ(v.heading) * 16;
@@ -129,7 +130,7 @@ const tail = {
       if (d < 85) { st.phase = 'tail'; st.goT = 0; sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
       return null;
     }
-    st.goT += dt;
+    st.goT += dt; tail.sayLater(M, st, E, dt, p);
     // ----- הנהיגה
     if (st.phase === 'stop') tail.stopTick(M, s, st, E, dt, v);
     else {
@@ -164,19 +165,26 @@ const tail = {
       if (!st.away) { if (d > 34 && (behind || st.goT > 25)) st.away = true; q.r = Math.min(q.r, 0); q.why = st.mine ? 'אתה חוסם לו את הנתיב. זוז הצידה' : 'תן לו לעבור, ואז סע אחריו'; }
       st.rate = q.r; st.why = q.why; st.covered = covered;
     }
-    st.k = clamp(st.k + (st.bump || 0) + st.rate * dt, 0, 100); st.bump = 0;
+    st.k = clamp(st.k + (st.bump || 0) + st.rate * (st.rate > 0 && SPOTTED >= 2 ? 0.55 : 1) * dt, 0, 100); st.bump = 0;
     showMeter('m17', { k: st.k / 100, label: 'חשד', hint: st.why, color: st.k > 70 ? '#e5533d' : st.k > 40 ? '#f2b33a' : '#4cd17b' });
-    if (st.k > 70 && !st.warned) { st.warned = true; if (s.onTooClose) E.say(M, s.onTooClose); } else if (st.k < 35) st.warned = false;
-    if (st.k >= 100) return { fail: 'spotted' };
-    if (d > RULES.far) { if (!st.saidFar) { st.saidFar = true; if (s.onTooFar) E.say(M, s.onTooFar); } }
+    if (st.k > 70 && !st.warned) { st.warned = true; tail.later(st, s.onTooClose, 1.5); } else if (st.k < 35) st.warned = false;
+    if (st.k >= 100) { SPOTTED++; return { fail: 'spotted' }; }
+    if (d > RULES.far) { if (!st.saidFar) { st.saidFar = true; tail.later(st, s.onTooFar, 4); } }
     else if (d < 120) st.saidFar = false;
     // איבוד: רק אחרי 30 שנ' רצופות מחוץ לטווח (והיא עומדת ומחכה). הסמן מראה איפה נראתה לאחרונה
     if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return { fail: 'lost' }; } else st.far = 0;
     if (d <= RULES.far || !st.seen || D(p, st.seen) < 45) st.seen = { x: v.x, z: v.z };
     // נקודת ביניים על המסלול: כישלון מחזיר לכאן, לא לשער
     if (st.phase === 'tail' && st.k < 45 && d < 130 && st.drv.progress() > (st.ck || 200) + 220) { st.ck = st.drv.progress(); const q = pointAlong(st.path, st.ck - 55); if (M.ckpt) M.ckpt.pose = { x: q.x, z: q.z, heading: q.heading }; }
-    if (st.drv.state.done && st.phase === 'tail') { V.setControls(st.vid, { brake: 1, handbrake: 1 }); return d < 150 ? 'done' : null; }
+    if (st.drv.state.done && st.phase === 'tail') { V.setControls(st.vid, { brake: 1, handbrake: 1 }); if (d < 150) { SPOTTED = 0; return 'done'; } }
     return null;
+  },
+  // הודעה בזמן נהיגה: רק כשהכביש ישר או בעצירה (לא בזמן סיבוב), ולא מאוחר מ-max שניות
+  later(st, g, max) { if (g) (st.msgs = st.msgs || []).push({ g, max }); },
+  sayLater(M, st, E, dt, p) {
+    const dh = st.ph0 == null ? 0 : Math.abs(wrap(p.heading - st.ph0)) / Math.max(dt, 1e-3); st.ph0 = p.heading; st.turn = lerp(st.turn || 0, dh, Math.min(1, dt * 4));
+    const m = st.msgs && st.msgs[0]; if (!m) return; m.max -= dt;
+    if ((st.turn < 0.06 || Math.abs(p.kmh) < 8 || m.max <= 0)) { st.msgs.shift(); E.say(M, m.g); }
   },
   // ----- "עוצר בצד ובודק"
   stopStart(M, s, st, E, v) {
@@ -184,7 +192,7 @@ const tail = {
     const s0 = st.drv.progress(), pts = [[v.x, v.z]];
     for (const [ds, o] of [[14, 0.8], [26, 2.2], [36, 2.6], [46, 2.6]]) { const q = pointAlong(st.path, Math.min(st.total - 1, s0 + ds)); pts.push([q.x + Math.cos(q.heading) * o, q.z + Math.sin(q.heading) * o]); }
     st.side = createDriver(pts, { speed: 7 });
-    if (s.onStop) E.say(M, s.onStop);
+    tail.later(st, s.onStop, 2.5);
     E.stepChanged(M);
   },
   stopTick(M, s, st, E, dt, v) {
@@ -208,7 +216,7 @@ const tail = {
       if (st.stT > 13) { st.sp = 'back'; st.stT = 0; if (N) { N.lookAt('m17_driver', null); st.walk = npcPath(E, 'm17_driver', [pointAt(v, -5.6, -2.1), st.door], { speed: 1.8 }); } }
     } else if (st.sp === 'back' && ((st.walk && st.walk.done()) || st.stT > 9)) {
       if (N) N.despawn('m17_driver'); if (V.setDoor) V.setDoor(st.vid, 'left', 0); sfx(E, 'doorClose', 0.7);
-      st.out = null; st.stopped = 'done'; st.phase = 'tail'; st.goT = 1; st.mirrorT = 0; if (s.onGo) E.say(M, s.onGo); E.stepChanged(M);
+      st.out = null; st.stopped = 'done'; st.phase = 'tail'; st.goT = 1; st.mirrorT = 0; tail.later(st, s.onGo, 6); E.stepChanged(M);
     }
   },
   event(M, s, st, E, type, e) {
@@ -416,11 +424,13 @@ const dock_sneak = {
     const ang = Math.abs(wrap(headingOf(p.x - g.x, p.z - g.z) - g.heading)), hid = hiddenAt(p, g);
     let r, why;
     if (!hid && d < 30 && ang < 0.85) { r = d < 12 ? 60 : 34; why = 'גדעון מסתכל לכיוון שלך'; } else if (st.sp > 3.2 && d < 22) { r = 20; why = 'רצים, ושומעים אותך'; } else if (hid) { r = -30; why = 'מוסתר'; } else { r = -12; why = 'הגב שלו אליך. עכשיו'; }
+    if (r > 0 && st.tr) r *= 0.6; // כבר נתפס פעם — יותר זמן להגיב
     st.k = clamp(st.k + r * dt, 0, 100);
     showMeter('m17f', { k: st.k / 100, label: 'חשד', hint: why });
     if (st.k >= 100) {
       const U = E.api('ui'); U.fade(true, 250); const c = st.i > 0 ? COVERS[st.i - 1] : { x: 966, z: 1194 }; E.api('player').teleport(c.x, c.z, -0.6); U.fade(false, 500);
-      st.k = 0; st.last = null; st.tr++; E.notify('גדעון כמעט ראה אותך. זוז רק כשהגב שלו אליך', { ms: 3500, now: true }); return null;
+      st.k = 0; st.last = null; st.tr++; if (st.tr >= 3) { st.tr = 0; const n = COVERS[st.i]; E.api('player').teleport(n.x, n.z, -0.6); } // שלוש פעמים: עוברים למחסה הבא
+      E.notify('גדעון כמעט ראה אותך. זוז רק כשהגב שלו אליך', { ms: 3500, now: true }); return null;
     }
     if (D(p, COVERS[st.i]) < 1.7) { if (st.i === COVERS.length - 1) return 'done'; st.i++; sfx(E, 'click', 0.4); E.stepChanged(M); }
     return null;

@@ -657,6 +657,7 @@ const port_sneak = {
     const N = REAL.npcOf(E); if (N) N.spawn('yaakov', { x: COR + 0.8, z: 2764, heading: 0 });
     U.fade(false, 500); hint(E, 'האלומה תפסה אותך. שוב: היכנס למעבר שמשמאל לפני שהוא מגיע');
     st.resets = (st.resets || 0) + 1; port_sneak.hide(M, s, st, E, true);
+    if (st.resets >= 2) E.api('player').teleport(NOOK.x + 1.2, NOOK.z, Math.PI / 2); // פעמיים: יעקב מושך אותו ישר למחבוא
   },
   interact: skipOnly,
   target(M, s, st, E) {
@@ -706,9 +707,9 @@ const port_crane = {
     }
     if (st.phase === 'mini:show') { st.seq.stop(); port_crane.run(M, s, st, E); return true; }
     if (st.phase !== 'mini:crane') return false;
-    if (S.at === 'stack' && st.can === 'lock') { S.at = 'hook'; st.vs += 0; sfx(E, 'clank', 1); REAL.act(M, s, E, 'lift', { kind: 'container' }); solidsFor(S); E.stepChanged(M); return true; }
+    if (S.at === 'stack' && st.can === 'lock') { S.at = 'hook'; sfx(E, 'clank', 1); st.stage = 'up'; st.sgT = 0; st.miss = 0; REAL.act(M, s, E, 'lift', { kind: 'container' }); solidsFor(S); E.stepChanged(M); return true; }
     if (S.at === 'hook' && st.can === 'release') { port_crane.landed(M, s, st, E); return true; }
-    sfx(E, 'click', 0.5); hint(E, st.tip || 'עוד לא במקום');
+    sfx(E, 'click', 0.5);
     return true;
   },
   save: (st) => ({ at: st.S.at, x: +st.S.tx.toFixed(2), h: +st.S.h.toFixed(2) }),
@@ -721,52 +722,52 @@ const port_crane = {
     });
     E.stepChanged(M);
   },
+  // שלבים, מקש חדש אחד בכל פעם: ימינה → למטה → נעילה → למעלה → שמאלה → למטה → שחרור. בכל שלב רק הציר שלו זז.
+  // 40 שנ' בשלב או שני ניסיונות כושלים: עזרה (סובלנות כפולה והסימון מהבהב), ועוד 15 שנ': המנוף משלים לבד
+  stage(st, name, E, M) { if (st.stage === name) return; st.stage = name; st.sgT = 0; st.miss = 0; st.can = null; E.stepChanged(M); },
   drive(M, s, st, E, dt) {
-    const S = st.S, calm = st.k > 0.75 ? 0.35 : 1;
-    if (st.k > 0.75) { if (!st.warn) { st.warn = true; sfx(E, 'brake', 0.35); const N = REAL.npcOf(E); if (N) N.wave('yaakov', true); st.warnT = 2.4; } } else if (st.k < 0.3) st.warn = false;
-    if (st.warnT > 0 && (st.warnT -= dt) <= 0) { const N = REAL.npcOf(E); if (N) N.wave('yaakov', false); }
-    const ax = (keyDown(E, 'right') ? 1 : 0) - (keyDown(E, 'left') ? 1 : 0), ay = (keyDown(E, 'up') ? 1 : 0) - (keyDown(E, 'down') ? 1 : 0);
+    const S = st.S, hook = S.at === 'hook', N = REAL.npcOf(E);
+    if (!st.stage) st.stage = hook ? (S.h - H > 2 * H + 0.3 ? 'left' : 'up') : 'right';
+    const sg = st.stage; st.sgT = (st.sgT || 0) + dt;
+    st.help = st.sgT > 40 || st.miss >= 2 ? 1 : 0; const auto = st.sgT > 55 || (st.miss >= 2 && st.sgT > 25), tol = st.help ? 0.85 : 0.42;
+    // נדנוד חזק: חריקה, יעקב מסמן "לאט", והעגלה מאטה. נחשב ניסיון שלא הצליח
+    if (st.k > 0.78) { if (!st.warn) { st.warn = true; st.miss++; sfx(E, 'brake', 0.35); if (N) N.wave('yaakov', true); st.warnT = 2.4; } } else if (st.k < 0.3) st.warn = false;
+    if (st.warnT > 0 && (st.warnT -= dt) <= 0 && N) N.wave('yaakov', false);
+    const goal = hook ? DROP_X : STACK_X, dx = goal - S.tx, side = sg === 'right' || sg === 'left', vert = sg === 'down' || sg === 'up' || sg === 'down2';
+    let ax = side ? (keyDown(E, 'right') ? 1 : 0) - (keyDown(E, 'left') ? 1 : 0) : 0, ay = vert ? (keyDown(E, 'up') ? 1 : 0) - (keyDown(E, 'down') ? 1 : 0) : 0;
+    if (auto) { ax = side ? clamp(dx * 1.5, -0.6, 0.6) : 0; ay = sg === 'up' ? 1 : vert ? -0.7 : 0; }
     // העגלה: תאוצה מוגבלת; קרוב ליעד — איטית יותר, כדי שיהיה קל לדייק
-    const goal = S.at === 'stack' ? STACK_X : DROP_X, near = Math.abs(S.tx - goal) < 1 ? 0.55 : 1;
-    const want = ax * 2.3 * calm * near, dv = clamp(want - S.vt, -2.2 * dt, 2.2 * dt), acc = dv / dt;
-    let v = S.vt + dv, nx = clamp(S.tx + v * dt, -SPAN + 1.6, SPAN - 1.6);
-    // לא נכנסים בתוך מכולה: נעצרים ונשמעת נקישה
-    const bottom = S.at === 'hook' ? S.h - H : S.h, half = S.at === 'hook' ? W / 2 : 0.9;
-    const lim = under(S, nx, half - 0.06);
-    if (bottom < lim - 0.02 && !(S.at === 'stack' && Math.abs(nx - STACK_X) < 0.02)) { if (Math.abs(v) > 0.4) { st.vs += Math.sign(v) * 0.5; sfx(E, 'clank', 0.5); } nx = S.tx; v = 0; }
-    S.vt = nx === S.tx && Math.abs(nx) > SPAN - 1.7 ? 0 : v; S.tx = nx;
+    const want = ax * 2.3 * (st.warn ? 0.4 : 1) * (Math.abs(dx) < 1.2 ? 0.5 : 1), dv = clamp(want - S.vt, -2.2 * dt, 2.2 * dt), acc = dv / dt;
+    S.vt += dv; S.tx = clamp(S.tx + S.vt * dt, -SPAN + 1.6, SPAN - 1.6);
+    if (!side && Math.abs(dx) < 1) S.tx += dx * Math.min(1, dt * 3); // הזרוע מתיישרת לבד על היעד
     // הכבל
-    st.vh += clamp(ay * 1.9 * (S.at === 'hook' ? 0.85 : 1) - st.vh, -4 * dt, 4 * dt);
-    const floor = under(S, S.tx + S.sw, half - 0.12) + (S.at === 'hook' ? H : 0) + 0.02;
+    st.vh += clamp(ay * 1.9 * (hook ? 0.85 : 1) - st.vh, -4 * dt, 4 * dt);
+    const floor = under(S, sg === 'down2' ? DROP_X : S.tx, (hook ? W / 2 : 0.9) - 0.12) + (hook ? H : 0) + 0.02;
     let nh = clamp(S.h + st.vh * dt, 0.3, TOP);
     if (nh < floor) { if (st.vh < -0.5) sfx(E, 'clank', 0.6); nh = Math.max(floor, S.h > floor ? floor : S.h); st.vh = 0; }
     S.h = nh;
     // נדנוד: מטוטלת לפי אורך הכבל
-    const len = Math.max(2.2, GIRDER + 0.9 - S.h), w2 = 9.8 / len, load = S.at === 'hook' ? 1 : 0.45, rest = S.at !== 'hook' ? 1.6 : 0.62;
+    const len = Math.max(2.2, GIRDER + 0.9 - S.h), w2 = 9.8 / len, load = hook ? 1 : 0.45, rest = hook ? (st.help ? 1.6 : 0.7) : 1.6;
     st.vs += (-w2 * S.sw - rest * st.vs - acc * load) * dt; S.sw = clamp(S.sw + st.vs * dt, -1.6, 1.6);
-    if ((S.at === 'hook' ? S.h - H : S.h) <= floor - (S.at === 'hook' ? H : 0) + 0.05) { S.sw *= 1 - Math.min(1, dt * 5); st.vs *= 1 - Math.min(1, dt * 5); }
+    if (S.h <= floor + 0.05) { S.sw *= 1 - Math.min(1, dt * 5); st.vs *= 1 - Math.min(1, dt * 5); }
     const amp = Math.sqrt(S.sw * S.sw + (st.vs * st.vs) / w2); st.k += (clamp(amp / 0.95) - st.k) * Math.min(1, dt * 5);
-    // מה עושים עכשיו
-    const x = S.tx + S.sw; let can = null, tip;
-    if (S.at === 'stack') {
-      const dx = STACK_X - S.tx;
-      if (Math.abs(dx) > 0.4) tip = dx > 0 ? 'D — עוד ימינה, אל המכולה האדומה' : 'A — עוד שמאלה, אל המכולה האדומה';
-      else if (S.h > 3 * H + 0.12) tip = 'S — הורד את התופסן'; else if (st.k > 0.4) tip = 'חכה רגע, שיירגע'; else { can = 'lock'; tip = FPRESS('נעל את המכולה'); }
-    } else {
-      const dx = DROP_X - S.tx, low = S.h - H;
-      if (Math.abs(dx) > 0.45) tip = low < 2 * H + 0.15 && S.tx > STACK_X - 2.4 ? 'W — הרם מעל הערמה' : dx < 0 ? (low < H + 0.15 && S.tx < MID_X + 2.6 && S.tx > MID_X - 2.4 ? 'W — הרם מעל המכולה הכחולה' : 'A — הזז שמאלה, אל הסימון הצהוב') : 'D — עוד קצת ימינה';
-      else if (low > 0.1) tip = 'S — הורד לאט אל הסימון'; else { can = 'release'; tip = FPRESS('שחרר את המכולה'); }
-    }
-    if (Math.abs(S.h - 3 * H) < 0.2 && can === 'lock') { S.tx += (STACK_X - S.tx) * Math.min(1, dt * 4); }
-    if (can !== st.can || tip !== st.tip) { st.can = can; st.tip = tip; E.stepChanged(M); }
-    showMeter('m16', { k: st.k, label: 'נדנוד', hint: st.k > 0.75 ? 'לאט! המכולה מתנדנדת' : st.k > 0.4 ? 'עזוב רגע את הידית' : 'יציב' });
-    st.f.x += (CX + x - st.f.x) * Math.min(1, dt * 2.5); st.f.y += (S.y + S.h - 1 - st.f.y) * Math.min(1, dt * 2.5);
+    // מעבר לשלב הבא
+    const on = Math.abs(dx) < tol && Math.abs(S.vt) < (st.help ? 1.2 : 0.7), low = S.h - H;
+    if (sg === 'right' && on) { S.vt = 0; sfx(E, 'click', 0.8); port_crane.stage(st, 'down', E, M); } else if (sg === 'down' && S.h <= 3 * H + 0.1) port_crane.stage(st, 'lock', E, M);
+    else if (sg === 'up' && low > 2 * H + 0.35) { sfx(E, 'click', 0.8); port_crane.stage(st, 'left', E, M); } else if (sg === 'left' && on) { S.vt = 0; sfx(E, 'click', 0.8); port_crane.stage(st, 'down2', E, M); } else if (sg === 'down2' && low <= 0.08) port_crane.stage(st, 'release', E, M);
+    const g = st.stage, tip = g === 'right' ? (dx > -0.2 ? 'D — הזז ימינה, אל המכולה האדומה' : 'A — קצת חזרה שמאלה') : g === 'down' ? 'S — הורד את התופסן' : g === 'lock' ? FPRESS('נעל את המכולה') : g === 'up' ? 'W — הרם את המכולה' : g === 'left' ? (dx < 0.2 ? 'A — הזז שמאלה, אל הסימון הצהוב' : 'D — קצת חזרה ימינה') : g === 'down2' ? 'S — הורד לאט אל הסימון' : FPRESS('שחרר את המכולה');
+    st.can = g === 'lock' ? 'lock' : g === 'release' ? 'release' : null;
+    if (tip !== st.tip) { st.tip = tip; E.stepChanged(M); }
+    if (auto && st.can) { port_crane.interact(M, s, st, E); if (st.phase !== 'mini:crane') return; }
+    showMeter('m16', { k: st.k, label: 'נדנוד', hint: st.warn ? 'לאט! המכולה מתנדנדת' : st.help ? 'יעקב עוזר לכוון' : st.k > 0.4 ? 'עזוב רגע את הידית' : 'יציב' });
+    if (S.dec) S.dec.material.color.setScalar(st.help && hook ? 0.9 + 0.5 * Math.sin(st.sgT * 6) : 0.85);
+    st.f.x += (CX + S.tx + S.sw - st.f.x) * Math.min(1, dt * 2.5); st.f.y += (S.y + S.h - 1 - st.f.y) * Math.min(1, dt * 2.5);
     // המנוע נשמע כשזזים
     if ((Math.abs(S.vt) > 0.3 || Math.abs(st.vh) > 0.3) && (st.sT = (st.sT || 0) - dt) <= 0) { st.sT = 1.1; sfx(E, 'motor', 0.25); }
   },
   landed(M, s, st, E) {
     const S = st.S; S.at = 'ground'; S.sw = 0; st.vs = 0; S.tx = DROP_X; S.h = H + 0.05; st.phase = 'down'; st.dt = 0; showMeter('m16', null);
-    if (st.seq) st.seq.stop(); st.cam = st.cam || createCam(E);
+    if (st.seq) st.seq.stop(); st.cam = st.cam || createCam(E); tintStamp(S);
     sfx(E, 'land', 0.9); sfx(E, 'clank', 0.8); solidsFor(S); applyCrane(S, true); if (S.night) bakeBox(S); REAL.act(M, s, E, 'lower', { kind: 'container' });
     const y = S.y; st.cam.go({ x: CX - 11.5, y: y + 2.6, z: CZ + 9.5, lx: CX + DROP_X - 1, ly: y + 1.2, lz: CZ + 1.6, fov: 50 }, { x: CX - 10.4, y: y + 2, z: CZ + 8.2, lx: CX + DROP_X - 1, ly: y + 1.1, lz: CZ + 2, fov: 46 }, 2.2);
     E.stepChanged(M);
@@ -846,7 +847,7 @@ const port_stamp = {
       if (st.safe && dz < 15 && !st.cam) { st.cam = createCam(E); lockPlayer(E, true); faceTo(E, p.x - 1, p.z); const y = S.y; st.cam.go({ x: CX - 1.3, y: y + 5.4, z: CZ + 9.4, lx: CX - 5.4, ly: y + 0.8, lz: CZ + 0.4, fov: 52 }, { x: CX - 1.5, y: y + 4.9, z: CZ + 8.2, lx: CX - 5.6, ly: y + 0.8, lz: CZ - 1, fov: 48 }, 9); }
       if (st.safe !== st.was) { st.was = st.safe; E.stepChanged(M); }
       if (!st.cam && guardSees(S, p) && (G.seen += dt) > 0.5) {
-        const U = E.api('ui'); U.fade(true, 200); endGuard(S); E.api('player').teleport(PEEK.x + 1.4, PEEK.z + 0.4, 0); U.fade(false, 500); hint(E, 'כמעט ראה אותך. שוב: רוץ אל מאחורי המכולה'); startGuard(S, PATROL_B, 1.9); return null;
+        const U = E.api('ui'); U.fade(true, 200); endGuard(S); st.resets = (st.resets || 0) + 1; if (st.resets >= 2) E.api('player').teleport(COVER.x, COVER.z, -Math.PI / 2); else E.api('player').teleport(PEEK.x + 1.4, PEEK.z + 0.4, 0); U.fade(false, 500); hint(E, 'כמעט ראה אותך. שוב: רוץ אל מאחורי המכולה'); startGuard(S, PATROL_B, 1.9); return null;
       }
       if (G.z < 2707 && st.safe !== false) { REAL.act(M, s, E, 'hide', { kind: 'guard' }); port_stamp.ending(M, s, st, E); } else if (G.z < 2698) { endGuard(S); startGuard(S, PATROL_B, 1.9); }
       return null;

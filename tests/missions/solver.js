@@ -186,6 +186,7 @@ window.__solveMission = function solveMission(id, opts) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
           if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }
           else tp(tg);
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1.5) { same = 0; lastTg = { x: tg.x, z: tg.z }; } else if (!lastTg) lastTg = { x: tg.x, z: tg.z }; // היעד הולך (דמות שמובילה) — זו לא תקיעה
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
           if (/^[EF] — /.test(a.objective)) M.trigger('interact');
