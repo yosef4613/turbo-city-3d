@@ -72,7 +72,7 @@ export function createHelp(U, env) {
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
-    else if (e.open === 'phone') s.ctx = 'phone';
+    else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
     else if (inRoom()) s.ctx = 'room'; // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
