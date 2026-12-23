@@ -63,7 +63,7 @@ function waterMat() {
   }
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
-  WATER = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.16, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  WATER = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.34, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   WATER.name = 'ch5-flood';
   return WATER;
 }
@@ -134,8 +134,8 @@ export function createFlood(E, o) {
 // טבעות ונתזים — שתי קריאות ציור לכל המים שבסביבה (חיבור: הצבע נמוג לשחור במקום שקיפות לכל מופע)
 let FOAM = null, RING = null, DROP = null;
 export function createSplash(parent) {
-  if (!FOAM) { FOAM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); FOAM.name = 'ch5-splash'; RING = new THREE.RingGeometry(0.8, 1, 18).rotateX(-Math.PI / 2); DROP = new THREE.OctahedronGeometry(0.05, 0); }
-  const NR = 36, ND = 60;
+  if (!FOAM) { FOAM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); FOAM.name = 'ch5-splash'; RING = new THREE.RingGeometry(0.8, 1, 18).rotateX(-Math.PI / 2); DROP = new THREE.OctahedronGeometry(0.028, 0); }
+  const NR = 36, ND = 110;
   const rings = new THREE.InstancedMesh(RING, FOAM, NR), drops = new THREE.InstancedMesh(DROP, FOAM, ND);
   const R = Array.from({ length: NR }, () => ({ t: 9, life: 1, x: 0, y: 0, z: 0, r: 1, a: 0.3 })), D = Array.from({ length: ND }, () => ({ t: 9, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, k: 1 }));
   const m = new THREE.Matrix4(), c = new THREE.Color();
@@ -152,7 +152,7 @@ export function createSplash(parent) {
       for (const q of R) { const u = q.t / q.life; if (u >= 1) continue; const k = q.r * (0.2 + 0.8 * Math.sqrt(u)); m.makeScale(k, 1, k).setPosition(q.x, q.y, q.z); rings.setMatrixAt(n, m); rings.setColorAt(n++, c.setScalar(q.a * (1 - u))); }
       rings.count = n; rings.visible = n > 0; if (n) { rings.instanceMatrix.needsUpdate = true; rings.instanceColor.needsUpdate = true; }
       n = 0;
-      for (const q of D) { const u = q.t / q.life; if (u >= 1) continue; m.makeScale(q.k, q.k * 1.5, q.k).setPosition(q.x, q.y, q.z); drops.setMatrixAt(n, m); drops.setColorAt(n++, c.setScalar(0.42 * (1 - u * 0.7))); }
+      for (const q of D) { const u = q.t / q.life; if (u >= 1) continue; m.makeScale(q.k, q.k * 1.5, q.k).setPosition(q.x, q.y, q.z); drops.setMatrixAt(n, m); drops.setColorAt(n++, c.setScalar(0.2 * (1 - u * 0.7))); }
       drops.count = n; drops.visible = n > 0; if (n) { drops.instanceMatrix.needsUpdate = true; drops.instanceColor.needsUpdate = true; }
     },
     dispose() { rings.dispose(); drops.dispose(); rings.removeFromParent(); drops.removeFromParent(); },
@@ -160,7 +160,7 @@ export function createSplash(parent) {
   return S;
 }
 
-// השחקן במים: הרכב מאט ומתיז, הולך הרגל מאט ומשאיר טבעות. floods() → רשימה; o.onDeep(d) — נכנסו לעומק שהמנוע לא אוהב
+// השחקן במים: הרכב מאט ומתיז, הולך הרגל מאט ומשאיר טבעות. floods() → רשימה; o.free — רק נתזים, בלי האטה (שלוליות); o.onDeep(d) — נכנסו לעומק שהמנוע לא אוהב
 const DEEP = 0.45;
 export function waterDrag(E, floods, S, o = {}) {
   let acc = 0, was = 0, deepT = 0;
@@ -172,7 +172,7 @@ export function waterDrag(E, floods, S, o = {}) {
       let d = 0;
       for (const f of floods()) d = Math.max(d, f.depthAt(p.x, p.z));
       this.depth = d;
-      if (P.setPace) { const k = !p.vid && d > 0.06 ? 0.55 : 1; if (k !== was) { was = k; P.setPace(k); } } // (player: עוד לא קיים — ראו הדוח)
+      if (P.setPace && !o.free) { const k = !p.vid && d > 0.06 ? 0.55 : 1; if (k !== was) { was = k; P.setPace(k); } } // (player: עוד לא קיים — ראו הדוח)
       deepT = Math.max(0, deepT - dt);
       if (d < 0.05) return;
       const y = groundY(E, p.x, p.z) + d;
@@ -181,20 +181,20 @@ export function waterDrag(E, floods, S, o = {}) {
         const v = V.get(p.vid);
         if (!v) return;
         const sp = v.speed || 0, a = Math.abs(sp), lim = d > DEEP ? 1.7 : 15 - 8 * clamp((d - 0.08) / 0.24, 0, 1);
-        if (a > lim) { const k = clamp((a - lim) / 4, 0.12, 0.8); V.setControls(p.vid, { throttle: sp < 0 ? k : 0, brake: sp < 0 ? 0 : k, steer: E.axis ? E.axis('x') : 0, keys: 1 }); }
+        if (a > lim && !o.free) { const k = clamp((a - lim) / 4, 0.12, 0.8); V.setControls(p.vid, { throttle: sp < 0 ? k : 0, brake: sp < 0 ? 0 : k, steer: E.axis ? E.axis('x') : 0, keys: 1 }); }
         if (d > DEEP && !deepT && o.onDeep) { deepT = 6; o.onDeep(d); }
         if (a > 1.2 && acc > 0.05) {
           acc = 0;
           const sd = (V.spec(v.type) || { w: 1.9, len: 4.6 }), h = v.heading, k = clamp(a / 9, 0.3, 1);
           for (const q of [-1, 1]) {
             const x = v.x + Math.cos(h) * q * sd.w * 0.5 + fx(h) * sd.len * 0.3 * Math.sign(sp), z = v.z + Math.sin(h) * q * sd.w * 0.5 + fz(h) * sd.len * 0.3 * Math.sign(sp);
-            S.burst(x, y, z, 2, 1.2 + 2.2 * k, 1 + 2.4 * k, 0.9 + k, h + q * 1.35);
+            S.burst(x, y, z, 4, 1.2 + 2.2 * k, 1 + 2.4 * k, 0.9 + k, h + q * 1.35);
           }
           S.ring(v.x - fx(h) * sd.len * 0.45, y, v.z - fz(h) * sd.len * 0.45, 1.3 + k, 0.2 * k + 0.08, 1.1);
         }
       } else if (p.speed > 0.3 ? acc > 0.28 : acc > 0.9) { acc = 0; S.ring(p.x, y, p.z, 0.55 + p.speed * 0.12, 0.3); if (p.speed > 0.8) S.burst(p.x, y, p.z, 3, 1.1, 0.7, 0.6); }
     },
-    dispose() { if (P.setPace) P.setPace(1); },
+    dispose() { if (P.setPace && !o.free) P.setPace(1); },
   };
 }
 
@@ -366,7 +366,7 @@ function stageSacks(k) {
           W.crate(b.i, b.y, b.off, b.sp);
         } else { const e = smooth(shut * 1.15); W.crate(b.i, b.y * (1 - e) + Math.sin(e * Math.PI) * 0.35, b.off * (1 - e), b.sp * (1 - e)); }
       }
-      if (p > 0.04) for (let i = 0; i < 2; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 1.2 * p, 3.6 * p, 2 + p, hd);
+      if (p > 0.04) for (let i = 0; i < 4; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 1.2 * p, 3.6 * p, 2 + p, hd);
       if (Math.random() < 0.12 * p) S.ring(at.x + W.dry.x * (1.2 + Math.random()), y0 + 0.12, at.z + W.dry.z * (1.2 + Math.random()), 0.9, 0.3);
     });
     mk.w.rise(mk.main, 0.8, 3); mk.w.rise(mk.spill, 0.16, 7);
@@ -392,7 +392,12 @@ function stageSacks(k) {
   }
   return {
     // הרכב עוצר בפתח הסמטה, ליד הקיר
-    enter() { st.drop = { ...(st.drop || {}), x: 1327.5, z: 1872.5, poi: undefined }; },
+    enter() {
+      st.drop = { ...(st.drop || {}), x: 1327.5, z: 1872.5, poi: undefined };
+      // תחנת כיבוי אמיתית (מכונה 62): השקים ליד הדלת שלה
+      const D = roomDoor(E, 'fire', 'main') || roomDoor(E, 'fire', 'bay');
+      if (D && st.phase === 'go' && st.pick && dist(D, st.pick) < 40) P.list.forEach((q, i) => { if (q.state !== 'shop') return; const a = rel2(D, 3.2 + i * 0.75, 2.4); q.group.position.set(a.x, k.ground(a.x, a.z), a.z); });
+    },
     tick(dt) {
       t += dt;
       const p = k.pos();
@@ -425,24 +430,49 @@ function stageSacks(k) {
 // ---------- בית החולים: כניסת המיון, החלונות, והמסירה ----------
 // הקיר הצפוני: z=1275, מ-x=2585 עד 2695, 8 קומות. הדלת מול סוף רחוב המנגו (שם עוצר האמבולנס)
 const HOSP = { x: 2672, z: 1275, x0: 2586, x1: 2694, floors: 8, fl: 3.6, stop: { x: 2672.5, z: 1251 } };
+
+// החדרים האמיתיים (מכונה 62, docs/v2/rooms_kit.md — city.rooms()): כשהמבנה יתחבר, הדלת שלו מחליפה את הכניסה שכאן. אין — הכול כמו עכשיו
+function rooms(E) { try { const C = E.api('city'), R = C && typeof C.rooms === 'function' ? C.rooms() : null; return R && typeof R.door === 'function' ? R : null; } catch { return null; } }
+// הדלת: נקודה על הקיר, h — החוצה מהבניין
+function roomDoor(E, id, door) {
+  try {
+    const R = rooms(E), d = R && R.door(id, door);
+    if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.z)) return null;
+    let h = Number.isFinite(d.nx) && Number.isFinite(d.nz) ? headingOf(d.nx, d.nz) : d.heading || 0;
+    // "לפני הדלת": הבניין בצד שבו יש קיר
+    const C = E.api('city'), wall = (a) => [2, 3, 4].some((q) => (C.collidersNear(d.x + fx(a) * q, d.z + fz(a) * q, 0.3) || []).length > 0);
+    if (wall(h) && !wall(h + Math.PI)) h += Math.PI;
+    h = wrap(h);
+    return { x: d.x - fx(h) * 2, z: d.z - fz(h) * 2, h, real: true };
+  } catch { return null; }
+}
+// כשנכנסים למבנה בהליכה: fn(R). מחזיר פונקציית ביטול (תמיד)
+function onRoom(E, id, fn) {
+  try { const R = rooms(E), off = R && R.onEnter ? R.onEnter(id, (q) => { try { fn(q); } catch { /* */ } }) : null; return typeof off === 'function' ? off : () => {}; } catch { return () => {}; }
+}
+const erDoor = (E) => roomDoor(E, 'hospital', 'er') || { x: HOSP.x, z: HOSP.z, h: 0, real: false };
+
+// הכניסה למיון. במערכת מקומית: x ימינה, z שלילי = החוצה. דלת אמיתית — בלי ציור משלנו
 export function createER(E) {
-  const S = shapes(), y = groundY(E, HOSP.x, HOSP.z - 1.5), g = new THREE.Group(), z = HOSP.z, x = HOSP.x;
-  g.name = 'er-entrance';
-  S.box(8.4, 0.28, 4.4, 0xf2f1ec, x, y + 3.35, z - 2.2); S.box(8.5, 0.3, 0.1, 0xc8312b, x, y + 3.35, z - 4.42);
-  for (const q of [-3.9, 3.9]) S.cyl(0.11, 0.11, 3.3, 0xd6d8da, x + q, y + 1.65, z - 4.1);
-  S.box(4.4, 2.9, 0.12, 0x39424c, x, y + 1.45, z - 0.06); S.box(7.6, 0.06, 0.12, 0xfff3cf, x, y + 3.19, z - 1.4); S.box(7.6, 0.06, 0.12, 0xfff3cf, x, y + 3.19, z - 3);
-  S.box(4.6, 0.05, 3.6, 0x8b9094, x, y + 0.03, z - 1.9); // שטיח גומי
-  for (const q of [-2.9, 2.9]) { S.box(0.9, 0.45, 0.45, 0x6f7f6a, x + q, y + 0.22, z - 0.5); S.blob(0.36, 0x3f6b3c, x + q, y + 0.62, z - 0.5, q); }
-  g.add(S.mesh());
-  const glow = mat('#cfe6ee', { r: 0.3, m: 0, e: 0xbfe0ea, ei: 0.75 }), doors = [];
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5).rotateY(Math.PI), glow); back.position.set(x, y + 1.27, z - 0.13); back.userData.own = [back.geometry]; g.add(back);
-  for (const q of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.5, 0.05), mat('#7f98a6', { r: 0.2, m: 0.4 })); d.userData.own = [d.geometry]; d.position.set(x + q * 0.63, y + 1.27, z - 0.2); g.add(d); doors.push(d); }
-  const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 3.6, h: 1.1, cross: true }); sign.rotation.y = Math.PI; sign.position.set(x, y + 4.15, z - 4.3); g.add(sign);
+  const D = erDoor(E), f0 = rel2(D, 0, 1.5), y = groundY(E, f0.x, f0.z), g = new THREE.Group(), doors = [];
+  g.name = 'er-entrance'; g.position.set(D.x, y, D.z); g.rotation.y = -D.h;
+  if (!D.real) {
+    const S = shapes();
+    S.box(8.4, 0.28, 4.4, 0xf2f1ec, 0, 3.35, -2.2); S.box(8.5, 0.3, 0.1, 0xc8312b, 0, 3.35, -4.42);
+    for (const q of [-3.9, 3.9]) S.cyl(0.11, 0.11, 3.3, 0xd6d8da, q, 1.65, -4.1);
+    S.box(4.4, 2.9, 0.12, 0x39424c, 0, 1.45, -0.06); S.box(7.6, 0.06, 0.12, 0xfff3cf, 0, 3.19, -1.4); S.box(7.6, 0.06, 0.12, 0xfff3cf, 0, 3.19, -3);
+    S.box(4.6, 0.05, 3.6, 0x8b9094, 0, 0.03, -1.9);
+    for (const q of [-2.9, 2.9]) { S.box(0.9, 0.45, 0.45, 0x6f7f6a, q, 0.22, -0.5); S.blob(0.36, 0x3f6b3c, q, 0.62, -0.5, q); }
+    g.add(S.mesh());
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5).rotateY(Math.PI), mat('#cfe6ee', { r: 0.3, m: 0, e: 0xbfe0ea, ei: 0.75 })); back.position.set(0, 1.27, -0.13); back.userData.own = [back.geometry]; g.add(back);
+    for (const q of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.5, 0.05), mat('#7f98a6', { r: 0.2, m: 0.4 })); d.userData.own = [d.geometry]; d.position.set(q * 0.63, 1.27, -0.2); g.add(d); doors.push(d); }
+    const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 3.6, h: 1.1, cross: true }); sign.rotation.y = Math.PI; sign.position.set(0, 4.15, -4.3); g.add(sign);
+  }
   let k = 0, want = 0;
   return {
-    group: g, y, door: { x, z: z - 0.9, h: Math.PI },
+    group: g, y, D,
     open(on) { want = on ? 1 : 0; },
-    tick(dt) { if (k === want) return; k = clamp(k + Math.sign(want - k) * dt * 1.6, 0, 1); const e = ease(k); doors[0].position.x = x - 0.63 - e * 1.16; doors[1].position.x = x + 0.63 + e * 1.16; },
+    tick(dt) { if (k === want || !doors.length) return; k = clamp(k + Math.sign(want - k) * dt * 1.6, 0, 1); const e = ease(k); doors[0].position.x = -0.63 - e * 1.16; doors[1].position.x = 0.63 + e * 1.16; },
   };
 }
 function erOn(k) { const er = createER(k.E); k.add(er.group); k.onTick((dt) => er.tick(dt)); return er; }
@@ -484,7 +514,7 @@ function stagePower(k) {
   let er = null, lit = null, tree = false, ph = '', t = 0, dark = false;
   return {
     enter() {
-      const y = { x: 2677.4, z: 1271.4, h: 0 };
+      const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
       st.drop = { ...(st.drop || {}), ...HOSP.stop, poi: undefined };
     },
@@ -506,8 +536,8 @@ function stagePower(k) {
         }
       }
       if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); }
-      if (!er && dh < 260) { er = erOn(k); lit = hospitalLights(k); }
-      if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; k.warn('בית החולים חשוך לגמרי'); k.npc('shmuel', { x: HOSP.x - 2.6, z: HOSP.z - 3.4, h: 0 }); N.wave('shmuel', true); }
+      if (!er && dh < 260) { er = erOn(k); lit = hospitalLights(k); k.onDispose(onRoom(E, 'hospital', (R) => { if (R.power) R.power(ph === 'lights'); })); }
+      if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; k.warn('בית החולים חשוך לגמרי'); k.npc('shmuel', { ...rel2(er.D, -2.6, 3.4), h: er.D.h }); N.wave('shmuel', true); }
       if (dark && !dark.done && dh < 26) { dark = { done: true }; N.wave('shmuel', false); }
       return undefined;
     },
@@ -516,7 +546,7 @@ function stagePower(k) {
       if (!ph) {
         ph = st.phase = 'lights'; t = 0; st.req = null; k.lock(true);
         const y = er.y;
-        k.dolly({ x: 2655, y: y + 3, z: 1236, lx: 2655, ly: y + 9, lz: 1275, fov: 56 }, { x: 2652, y: y + 8, z: 1226, lx: 2648, ly: y + 13, lz: 1275, fov: 62 }, 5.2);
+        k.dolly({ x: 2680, y: y + 2.2, z: 1252, lx: 2668, ly: y + 6, lz: 1275, fov: 58 }, { x: 2673, y: y + 10, z: 1226, lx: 2654, ly: y + 13.5, lz: 1275, fov: 60 }, 5.2);
         for (let f = 0; f < lit.F; f++) { k.after(0.7 + f * 0.42, () => { lit.set(f, 0.45); k.sound('click'); }); k.after(0.78 + f * 0.42, () => lit.set(f, 0.1)); k.after(0.88 + f * 0.42, () => lit.set(f, 1)); }
         k.after(2, () => { er.open(true); N.wave('shmuel', true); });
         k.dirty();
@@ -536,7 +566,7 @@ function rel2(at, r, f) { return { x: at.x + Math.cos(at.h) * r + fx(at.h) * f, 
 const WHO = { m22_elder: LOOKS.elder, m22_driver: DRIVER2, m22_father: { ...LOOKS.man, age: 34 } };
 const NIGHT = (k) => { if (!k.E.isPhase('night')) k.E.setTimeOfDay('night'); };
 const amb = (k) => k.E.roleVehicle(k.M, 'ambulance');
-export const CREW = { on: false, ids: ['shmuel', 'm22_elder', 'm22_driver', 'm22_father'] };
+export const CREW = { on: false, off: [], ids: ['shmuel', 'm22_elder', 'm22_driver', 'm22_father'] };
 // הצוות והמטופלים שכבר באמבולנס (גם אחרי טעינה / "נסה שוב"): מי שלא יושב — מושב מיד. מחזיר true כשכולם בפנים
 function aboard(k, ids) {
   let ok = false;
@@ -802,23 +832,23 @@ function stageCall3(k) {
 }
 
 // למיון. s.riders — מי באמבולנס, s.via — נקודה בדרך היבשה (הדרך הקצרה מוצפת), s.time — שניות
-// enterER — הנקודה היחידה שבה מטופל נכנס למיון: כשיש פנים אמיתי למיון (מכונה 62), מחליפים כאן את הסוף (d.into) בכניסה בהליכה פנימה
+// enterER — הנקודה היחידה שבה מטופל נכנס למיון: הולכים פנימה דרך הדלת. כשיש חדרים אמיתיים (מכונה 62), זו הדלת שלהם,
+// ומי שנכנס אחריהם בהליכה מוצא את המטופלים בפנים
 export function enterER(k, er, ids, then) {
-  const { N } = k, D = er.door, doc = 'm22_doc', bed = ids.includes('m22_elder') ? 'm22_elder' : null;
-  const G = { x: HOSP.x - 1.6, z: HOSP.z - 6.5, h: 0, go: 0 };
+  const { N } = k, D = er.D, doc = 'm22_doc', bed = ids.includes('m22_elder') ? 'm22_elder' : null, inward = wrap(D.h + Math.PI);
+  const G = { ...rel2(D, -1.6, 6.5), h: D.h, go: 0 };
   // האלונקה
   const S = shapes(), g = new THREE.Group();
   S.box(0.64, 0.06, 1.95, 0xc3c7cb, 0, 0.62, 0); S.box(0.6, 0.1, 1.86, 0xe8742a, 0, 0.7, 0); S.box(0.52, 0.1, 0.36, 0xf4f4f0, 0, 0.79, 0.72);
   for (const a of [-0.27, 0.27]) for (const b of [-0.8, 0.8]) { S.box(0.04, 0.55, 0.04, 0xa9aeb3, a, 0.34, b); S.cyl(0.07, 0.07, 0.05, 0x1b1b1b, a, 0.07, b, 0, 0, Math.PI / 2, 8); }
   g.add(S.mesh()); k.add(g);
-  k.npc(doc, { x: G.x, z: G.z + 1.3, h: 0 }, { look: DOCTOR });
-  const path = [{ x: HOSP.x - 1.6, z: HOSP.z - 6.5 }, { x: HOSP.x - 0.4, z: HOSP.z - 4 }, { x: HOSP.x, z: HOSP.z - 0.6 }];
+  k.npc(doc, rel2(G, 0, -1.3), { look: DOCTOR });
+  const path = [rel2(D, -1.6, 6.5), rel2(D, -0.4, 4), rel2(D, 0, 0.6)], side = rel2(D, -0.7, 6.8);
   let ph = 'wait', t = 0, i = 0;
   const pose = () => { const y = k.ground(G.x, G.z); g.position.set(G.x, y, G.z); g.rotation.y = -G.h; return y; };
   pose();
-  // הרופא דוחף מאחור
+  // הרופא דוחף מאחור (ובהמתנה — עומד בין האלונקה לדלת)
   N.follow(doc, () => { const b = rel2(G, 0, G.go ? -1.35 : -1.3); return { x: b.x, z: b.z, heading: G.h, state: G.go ? 'walk' : 'stand', speed: 1.3 }; });
-  G.h = 0;
   const T = {
     start() {
       ph = 'out'; t = 0;
@@ -831,18 +861,18 @@ export function enterER(k, er, ids, then) {
         const okOut = ids.every((id) => { const r = N.riding(id); return !r || r.phase === 'stood'; });
         if ((t > 2 && okOut) || t > 9) {
           ph = 'load'; t = 0;
-          for (const id of ids) { N.unride(id); if (id !== bed) { const q = ids.indexOf(id); k.walk(id, [{ x: HOSP.x + 1.4 + q * 0.5, z: HOSP.z - 5.5 }, { x: HOSP.x + 0.6, z: HOSP.z - 2 }]); } }
-          if (bed) k.walk(bed, [{ x: G.x + 0.8, z: G.z - 0.3 }]);
+          for (const id of ids) { N.unride(id); if (id !== bed) { const q = ids.indexOf(id); k.walk(id, [rel2(D, 1.4 + q * 0.5, 5.5), rel2(D, 0.6, 2)]); } }
+          if (bed) k.walk(bed, [side]);
           er.open(true);
         }
       } else if (ph === 'load') {
-        if (t > (bed ? 6 : 1.5) || (bed && dist(k.get(bed) || G, { x: G.x + 0.8, z: G.z - 0.3 }) < 0.6)) {
-          ph = 'roll'; t = 0; G.go = 1; G.h = Math.PI;
+        if (t > (bed ? 6 : 1.5) || (bed && dist(k.get(bed) || G, side) < 0.6)) {
+          ph = 'roll'; t = 0; G.go = 1; G.h = inward;
           if (bed) N.follow(bed, () => ({ x: G.x, y: k.ground(G.x, G.z) + 0.34, z: G.z, heading: G.h, state: 'sit' }));
         }
       } else if (ph === 'roll') {
         const q = path[i], d = dist(G, q);
-        if (d < 0.15) { if (++i >= path.length) { ph = 'done'; for (const id of [...ids, doc]) { N.follow(id, null); k.gone(id); } g.visible = false; er.open(false); if (then) then(); } }
+        if (d < 0.15) { if (++i >= path.length) { ph = 'done'; CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id, j) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: [21 + j * 1.2, -20, 0], lines: ['תודה, צוות טורבו.'] })))); for (const id of [...ids, doc]) { N.follow(id, null); k.gone(id); } g.visible = false; er.open(false); if (then) then(); } }
         else { const h = headingOf(q.x - G.x, q.z - G.z), v = Math.min(d, 1.35 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 5); G.x += fx(h) * v; G.z += fz(h) * v; }
         pose();
       }

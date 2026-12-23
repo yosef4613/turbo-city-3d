@@ -212,6 +212,8 @@ async function play(id) {
     }
     if (a.need === 'foot') { await tap('use'); await run(100); continue; }
     if (a.needVid || (a.need && a.target)) { const vid = a.needVid || (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)); if (vid) { await enterCar(vid); continue; } }
+    // שלב enterVehicle: המטרה היא הרכב עצמו (רדיוס 4)
+    if (a.type === 'drive_to' && a.target && a.target.radius === 4) { const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), a.target); if (vid && vid !== s.vid) { await enterCar(vid); continue; } }
     if (/G — /.test(a.objective || '')) { await tap('mission'); await run(60); continue; }
     if (!a.target) { await run(30); continue; }
     const tg = a.target, d = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);
