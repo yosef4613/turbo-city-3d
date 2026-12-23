@@ -195,7 +195,7 @@ export function createInside({ env, ctx, shops }) {
 export function withInside(lm, { env, ctx, shops }) {
   const I = createInside({ env, ctx, shops }), s0 = lm.step, f0 = lm.frame;
   lm.step = function (dt) { if (s0) s0.call(lm, dt); I.step(dt); };
-  lm.frame = function (n, t, c, o) { if (f0) f0.call(lm, n, t, c, o); I.frame(); };
+  lm.frame = function (...a) { if (f0) f0.apply(lm, a); I.frame(); }; // כל הפרמטרים עוברים הלאה (המגדלור כבוי / דולק)
   lm.inside = I.api;
   return I.api;
 }
