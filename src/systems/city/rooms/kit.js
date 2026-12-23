@@ -129,9 +129,10 @@ export async function buildStorey(B, S, signs, pause) {
     if (pause) await pause();
   }
   G.at(0, 0, 0, 0);
-  const light = bakeStorey(S);
+  const light = await bakeStorey(S, pause);
   if (pause) await pause();
-  return { main: G.build(), light, glass, col, K };
+  const main = G.build(); if (pause) await pause();
+  return { main, light, glass, col, K };
 }
 
 function shell(R, S, G, glass, col) {

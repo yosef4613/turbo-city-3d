@@ -14,7 +14,7 @@ export default ({ building, poi, H, edgeDoor, world, env }) => {
   };
 };
 ```
-- `kind` של הדלת מבחוץ: `glass` · `bay` (מפרץ רחב) · `plain`. נבנית בתוך הגאומטריה של העיר — אפס קריאות ציור. `draw: false` — בלי ציור (יש כבר דלת בעולם). `pass` — רוחב המעבר (ברירת מחדל: קצת יותר מחצי `w`; השאר זכוכית קבועה). `face` — מה רואים מבעד לזכוכית: lobby (ברירת מחדל) office bank cafe restaurant pharmacy books grocery tools post phones. `sill` — מרחק קו הסף מהקיר (0.8). `hidden: true` — רק כניסה ישירה ממשימה.
+- `kind` של הדלת מבחוץ: `glass` · `bay` (מפרץ רחב) · `plain`. נבנית בתוך הגאומטריה של העיר — אפס קריאות ציור. `draw: false` — בלי ציור (יש כבר דלת בעולם). `pass` — רוחב המעבר (ברירת מחדל: קצת יותר מחצי `w`; השאר זכוכית קבועה). `view` — מה רואים מבעד לזכוכית מבחוץ: lobby (ברירת מחדל) clinic er police garage fire; ציור חדש מוסיפים ב-entrance_view.js. `sill` — מרחק קו הסף מהקיר (0.8). `hidden: true` — רק כניסה ישירה ממשימה.
 - `to: {room, at}` — ליד איזו דלת בפנים נכנסים. **חובה שתהיה בתוכנית דלת על קיר חיצוני** (כמו `{at: [0, 0], w: 2.6, kind: 'slide'}`): הערכה מתאימה כל דלת בעולם לדלת החיצונית הקרובה ל-`to.at`, שם עומדים אחרי הכניסה, ודרכה יוצאים בהליכה. קומה אחרת: `inside: {storey: 1, x, z}`. כמה דלתות שרוצים.
 - `open: (ctx) => true | 'הסיבה שסגור'` על המקום — שעות פתיחה / נעול בסיפור.
 - קובץ הפנים נקרא כמו `id`; אחרת `file: 'שם'`. מבנה שמחזיק כמה מקומות (תחנות דלק) — מחזירים מערך, כולם עם אותו `file`.
@@ -78,9 +78,20 @@ RM.door('hospital', 'er')                                   // {x, z, heading} �
 RM.enter('hospital', { room: 'er', at: [21, -20], yaw: 0 })  // כניסה ישירה (סצנה); { door: 'er' } — ליד הדלת הזאת
 RM.onEnter('hospital', (R) => { R.addPerson({…}); R.addAction({ id: 'm07', room: 'er', at: [x, z], text: '…', run }); }) // → פונקציה שמבטלת
 ```
+**דמות בסצנה** — `const P = await R.addPerson({ id, char: 'menashe', room, at })` (או `role`, או `R.people.get('id')` לדמות שכבר בחדר):
+`await P.go([x, z, yaw], מהירות)` · `P.sit(at)` · `P.stand(at)` · `P.lieOn(at)` · `P.talk(true/false)` · `P.look({x, z} | null)` · `P.gesture('thanks' | 'watch' | 'brace', שניות)` · `P.wave(on)` · `P.point(on)` · `P.give(object3d | null)` (ביד ימין) · `P.remove()`.
+**עוגנים** — `anchors: { שם: {room, x, z, yaw, y?, lie?, sit?} }` בקובץ המבנה. בפנים `R.anchor('שם')` (קואורדינטות המבנה — אפשר להעביר ישר ל-`P.go/sit/lieOn`, `R.move`, `R.sit`); מבחוץ `await RM.anchors('hospital')` → `{x, y, z, heading, local}` בעולם.
+**מיקום יוסף** — `R.pos()` (מקומי) · `RM.where()` → `{id, room, x, y, z, heading}` בעולם או null.
+**חפץ של משימה** — `R.add(object3d, {x, y, z, yaw, storey})` / `R.remove(o)`; `R.show(npc.root)` — דמות של מערכת npc נראית גם בפנים. שכבת הפנים: `RM.layer`.
+**מצלמה** — `R.shot({x, y, z, fov}, {x, y, z}, sec, done)`: קואורדינטות המבנה, `y` כולל גובה הקומה. אחרי `R.move` לחכות 0.2 שנ' (`R.after`).
+**חשמל** — `R.power(false)` הכול; `R.power(true, 'er')` חדר אחר חדר; `R.power(true)` הכול. **מוניטור** — `K.monitor(place, {live: 'שם'})` ואז `R.pulse('שם', 72)`.
+**דלתות** — `RM.doors()` → כל הדלתות הרשומות `[{x, z, building, door}]` · `RM.hold('hospital', 'er', 20)` — הדלת פתוחה מבחוץ.
+F של פעולה בחדר מופיע רק ליד נקודה; משימה שרוצה F משלה מוסיפה `R.addAction({..., first: true})` והיא קודמת לשאר.
+
 אירועים: `rooms:enter {building, door}` · `rooms:room {building, room}` · `rooms:action {building, room, action}` · `rooms:exit`.
 
 ## בדיקה וצילום
 `TC3D_DIST=<בנייה> node tests/city/rooms_shot.mjs <שם> --q low --all` (כל חדר), או `--view lobby:x,z,מעלות`. `tests/city/rooms.mjs <שם>` — כניסה, הליכה בכל חדר, פעולות, יציאה, שמירה.
+הבנייה: כשמתקרבים ל-25 מ' המבנה נבנה ברקע בצעדים קצרים, והוא נשאר בזיכרון — כניסה חוזרת מיידית. לכן `furnish` רץ **פעם אחת**: מה שצריך להתאפס בכל כניסה — ב-`start(R)`.
 נמדד: ~1 קריאת ציור לכל המבנה + 1 לשלטים + 1–2 לדלתות וזכוכית + 1 לדמות. בלי אורות חיים. מציירים רק חדרים שרואים (דרך הדלתות).
 כללים: בלי קובצי תמונה, בלי נשים ובנות, בלי סרטים/ספורט/דתות אחרות, קובץ עד 1.3MB.

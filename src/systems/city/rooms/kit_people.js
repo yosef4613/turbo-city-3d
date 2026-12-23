@@ -45,6 +45,16 @@ function lookOf(role, v) {
   };
 }
 async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
+const keyOf = (d) => (d.look ? 'look:' + (d.look.id || d.id) : d.char ? 'look:' + d.char : (d.role || 'visitor') + ':' + (d.v ?? 0));
+// הדמות המקורית של מראה (נבנית פעם אחת)
+async function source(ctx, d) {
+  if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
+  const L = await lib(), key = keyOf(d); let src = CACHE.get(key);
+  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
+  return src;
+}
+/** בונה מראש את המראות של הדמויות (ברקע, כשמתקרבים למבנה) */
+export async function warmLooks(ctx, defs, pause) { for (const d of defs) { await source(ctx, d); await pause(); } }
 // דמות חדשה על אותה גאומטריה: שלד חדש, אותן רשתות
 function instance(src) {
   const root = SkelUtils.clone(src.root), bones = {}, lods = []; let skeleton = null;
@@ -66,10 +76,7 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
   function norm(d) { const a = Array.isArray(d.at) ? { x: d.at[0], z: d.at[1], yaw: d.at[2] || 0 } : d.at || (d.roam && toP(d.roam[0])); const room = d.room || null, si = d.storey ?? (room && plan.roomOf.get(room) ? plan.roomOf.get(room).storey.i : 0); return { d, at: a, si, room }; }
   const toP = (q) => (Array.isArray(q) ? { x: q[0], z: q[1], yaw: q[2], do: q[3] } : q);
   async function make(d) {
-    if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
-    const L = await lib(), n = norm(d), v = d.v ?? 0, key = d.look ? 'look:' + (d.look.id || d.id) : (d.role || 'visitor') + ':' + v;
-    let src = CACHE.get(key);
-    if (!src) { const look = d.look || lookOf(d.role || 'visitor', v); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
+    const L = await lib(), src = await source(ctx, d), n = norm(d), v = d.v ?? 0, key = keyOf(d);
     const b = instance(src), an = src.look.anim || {}, anim = L.createNpcAnim(b, { seed: 31 + list.length * 7 + v, posture: an.posture || 0, energy: an.energy ?? 0.4, gesture: an.gesture || 'calm' });
     const holder = new THREE.Group(); holder.name = 'room-person-' + (d.id || key); holder.add(b.root); holder.rotation.order = 'YXZ';
     holder.traverse((o) => o.layers.set(layer)); b.setLod(1);
@@ -117,10 +124,10 @@ export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, e
         P.acc += dt; const every = d < 9 ? 1 : d < 18 ? 2 : 4; if (P.vis && ++P.tick % every === 0) { P.anim.update(Math.min(0.1, P.acc)); P.acc = 0; P.dirty = true; } else if (!P.vis) P.acc = 0;
       }
     },
-    frame(me) {
+    frame(me, cam) {
       let n = 0;
       for (const P of list) {
-        P.holder.visible = P.vis; if (!P.vis) continue;
+        P.holder.visible = P.vis; if (!P.vis) continue; if (cam && !P.lie && P.dist < 4 && Math.abs(cam.y - me.y - 1.2) < 1.6 && Math.hypot(cam.x - P.x, cam.z - P.z) < 0.5) { P.holder.visible = false; continue; } // צמוד לעדשה — לא ממלאים את המסך בפנים
         const lod = P.dist < (quality === 'low' ? 5 : 9) ? 0 : 1; if (lod !== P.lod) { P.lod = lod; P.b.setLod(lod); P.dirty = true; }
         const gy = P.path || P.lie ? 0 : 0; P.holder.position.set(P.x, P.y + (P.lie ? 0.1 : 0) + gy, P.z); P.holder.rotation.set(P.lie ? Math.PI / 2 : 0, -P.yaw, 0); if (P.dirty) { P.anim.apply(); P.dirty = false; }
         if (!P.lie && n < 46) { M4.makeTranslation(P.x, plan.storeys[P.si].y + 0.02, P.z); blobs.setMatrixAt(n++, M4); }

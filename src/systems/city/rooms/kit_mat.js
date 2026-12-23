@@ -63,10 +63,10 @@ const DRAW = [
   (g, r) => { base(g, 60); for (let j = 0; j < 8; j++) for (let i = 0; i < 16; i++) { g.fillStyle = r() < 0.06 ? '#d9534f' : g255(118 + r() * 24); g.fillRect(i * 16 + 1.5, j * 32 + 3, 13, 26); } }, // מקשים
 ];
 
-let ARR = null;
+let ARR = null, MAKING = null;
 // האטלס — פעם אחת לכל המשחק; pause() — הפסקה בין שכבות (בנייה מדורגת)
-export async function atlas(pause) {
-  if (ARR) return ARR;
+export function atlas(pause) { if (ARR) return Promise.resolve(ARR); return MAKING || (MAKING = makeAtlas(pause)); }
+async function makeAtlas(pause) {
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d', { willReadFrequently: true });
   const data = new Uint8Array(N * N * 4 * LAYERS);

@@ -38,8 +38,8 @@ export default ({ building, poi, H, edgeDoor, world, ctx }) => {
     // מי שמחפשים אותו — מוזמן: זו הסגרה (police.js → start). באמצע מרדף של משימה — לא קיצור דרך
     wantedOk: true, open: () => ((ctx.api('police').wanted() || 0) > 0 && busy() ? 'קודם מסיימים את המשימה שבאמצע' : true),
     doors: [
-      { id: 'main', ...main, kind: 'glass', w: 5.2, color: '#1f3f7a', accent: '#6fb4ff', label: 'משטרה · כניסת קהל', labelBg: '#1F3F8A', to: { room: 'lobby', at: [0, -1.8], yaw: 0 }, inside: { x: 0, z: -0.5 } },
-      { id: 'garage', ...bay, kind: 'bay', w: 7, color: '#28405f', accent: '#ffcf5a', label: 'חניון ניידות', labelBg: '#28405f', to: { room: 'garage', at: [25, -1.8], yaw: 0 }, inside: { x: 25, z: -0.5 } },
+      { id: 'main', ...main, kind: 'glass', view: 'police', w: 5.2, color: '#1f3f7a', accent: '#6fb4ff', label: 'משטרה · כניסת קהל', labelBg: '#1F3F8A', to: { room: 'lobby', at: [0, -1.8], yaw: 0 }, inside: { x: 0, z: -0.5 } },
+      { id: 'garage', ...bay, kind: 'bay', view: 'garage', w: 7, color: '#28405f', accent: '#ffcf5a', label: 'חניון ניידות', labelBg: '#28405f', to: { room: 'garage', at: [25, -1.8], yaw: 0 }, inside: { x: 25, z: -0.5 } },
     ],
   };
 };

@@ -6,7 +6,8 @@ import { atlas, buildingUniforms, createRoomMaterial, createGlassMaterial, m } f
 import { RoomGeo } from './kit_geo.js';
 import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
-import { createPeople } from './kit_people.js';
+import { createPeople, warmLooks } from './kit_people.js';
+export { warmLooks };
 import { walkDoor } from './walkin.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
@@ -17,7 +18,7 @@ export function slicer(ms = 10) { let t = now(); return async () => { if (now() 
 const nightOf = (t) => (t < 5.6 || t > 19.6 ? 1 : t < 7 ? (7 - t) / 1.4 : t > 18.2 ? (t - 18.2) / 1.4 : 0);
 
 /** חימום מראש כשמתקרבים לדלת: האטלס (בחתיכות) */
-export function warm() { return atlas(slicer(4)); }
+export function warm(pause) { return atlas(pause); }
 
 /** בונה את מה שלא תלוי בכניסה: רשתות, אור, שלטים, דלתות וחפצים. רץ ברקע כשמתקרבים (pause נושם בין צעדים) ונשמר לכניסה הבאה */
 export async function prepareBuilding({ ctx, B, quality, pause }) {
@@ -37,7 +38,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
   }
   mark('geo'); 
   const glassMat = createGlassMaterial(U);
-  for (const [si, me] of signs.build(quality === 'low' ? 1536 : 2048)) ST[si].inner.add(me);
+  for (const [si, me] of await signs.build(quality === 'low' ? 1536 : 2048, pause)) ST[si].inner.add(me);
   await pause(); mark('signs');
   const leafGeo = makeLeaf();
   for (const Q of ST) {
@@ -48,7 +49,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     mk(Q.S.leaves, leafGeo, Q.mat, false); mk(Q.S.glassLeaves, new THREE.BoxGeometry(1, 1, 0.04), glassMat, true);
     for (const l of [...Q.S.leaves, ...Q.S.glassLeaves]) { l.open = 0; l.t = 0; }
     // חפצים ניידים
-    for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
+    for (const p of Q.S.props || []) { const g = new RoomGeo(2000); g.room('*'); g.at(0, 0, 0, 0); await pause(); p.draw(g); const b = g.build(), me = new THREE.Mesh(b.geo, Q.mat); me.position.set(p.x, p.y, p.z); me.rotation.y = -p.yaw; me.name = 'rooms-prop-' + p.id; me.userData.room = p.room; Q.inner.add(me); Q.props.push({ id: p.id, me, p }); }
   }
   return { B, plan, U, signs, root, ST, glassMat, leafGeo, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
@@ -155,7 +156,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   // ---------- פעולות ----------
   function nearest() {
     let b = null, bd = 1e9; const rid = S.room;
-    for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || d >= bd) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
+    for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || (d >= bd && !(a.first && b && !b.first)) || (b && b.first && !a.first)) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
     const P = people.near(st.x, st.z, st.si, Math.min(1.7, bd + 0.2), (p) => p.d.lines && p.vis && (!b || p.d.first));
     if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; R.say(P, L[k]); } };
     return b;
@@ -225,18 +226,18 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     const a = nearest();
     if (a) { hint({ keys: ['F'], text: val(a.text), sub: val(a.sub) || '' }); if (I.pressed('action')) { I.consume('action'); act(a); } } else hint(st.seated ? { keys: ['W'], text: 'לקום' } : null);
   }
-  const lookV = new THREE.Vector3(), wst = {}; let post = quality !== 'low', qT = 0; // ב-medium/high הטון עובר ב-postfx ויוצא בהיר יותר
+  const lookV = new THREE.Vector3(), wst = {}; 
   function frame(dt) {
     if (S.closed) return;
     const mo = ctx.input.mouse ? ctx.input.mouse() : null; if (mo && (mo.dx || mo.dy) && !S.menu && !S.cut) walker.look(mo.dx * 0.0025, -mo.dy * 0.0022);
     if (S.cut) { const c = S.cut, k = Math.min(1, c.t / c.sec), e = k * k * (3 - 2 * k), p = c.cam, q = c.to || p; root.localToWorld(lookV.set(p.x + (q.x - p.x) * e, p.y + (q.y - p.y) * e, p.z + (q.z - p.z) * e)); const l = c.look, W = root.localToWorld(new THREE.Vector3(l.x, l.y, l.z)); call('render', 'setCameraOverride', { x: lookV.x, y: lookV.y, z: lookV.z, lx: W.x, ly: W.y, lz: W.z, fov: c.fov }); camL.set(p.x, p.y, p.z); }
     else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; const o = view.frame(wst, dt); if (o) { lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
     if (S.carry) { S.carry.position.set(st.x + Math.sin(st.yaw) * 0.42, st.y - plan.storeys[st.si].y + 0.95, st.z - Math.cos(st.yaw) * 0.42); S.carry.rotation.y = -st.yaw; }
-    if (S.t > qT) { qT = S.t + 1; post = call('render', 'quality') !== 'low'; }
     U.uTimeR.value = S.t; U.uDay.value = 1 - nightOf(R.tod()); U.uAlarm.value += (S.alarm - U.uAlarm.value) * Math.min(1, dt * 4); U.uPow.value += (S.pow - U.uPow.value) * Math.min(1, dt * 7); const pw = 0.3 + 0.7 * U.uPow.value;
     if (S.lit && !S.pow && S.litSi !== st.si) R.power(true, []);
-    const ex = renderer ? renderer.toneMappingExposure || 1 : 1, k = (post ? 0.78 : 0.8) / Math.max(0.2, ex); // מכויל לעקומת הטון של render/tone.js U.uExp.value = k * 1.02; hemi.intensity = 2.3 * k * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = 1.5 * k * pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
-    visibility(false); scrUpdate(st.si, S.t); people.frame(st);
+    // הבהירות מכוילת לעקומת הטון של render/tone.js (החשיפה בפנים קבועה שם); כאן רק אזעקה והפסקת חשמל
+    U.uExp.value = 1; hemi.intensity = 1.5 * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
+    visibility(false); scrUpdate(st.si, S.t); people.frame(st, camL);
     if (B.frame) { try { B.frame(R, dt); } catch { /* */ } }
   }
   // ---------- יציאה ----------

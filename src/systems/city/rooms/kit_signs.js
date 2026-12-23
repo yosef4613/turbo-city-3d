@@ -22,7 +22,7 @@ export function createSigns(U) {
     list,
     /** {text | draw, x, z, y (תחתית), w, h, yaw, storey, room, px, key (אותו ציור — תא אחד), glow 0..1, bg, fg, flat (על הרצפה)} */
     add(o) { list.push(o); },
-    build(maxSize = 2048) {
+    async build(maxSize = 2048, pause = async () => {}) {
       if (!list.length) return [];
       let X = 0, Y = 0, rowH = 0; const order = list.map((o) => { const px = o.px || Math.min(512, Math.max(96, Math.round(o.w * 190))); return { o, w: px, h: Math.max(16, Math.round((px * o.h) / o.w)) }; });
       const uniq = new Map(); for (const q of order) { const k = q.o.key || (q.o.text != null ? 't' + q.o.text + q.o.bg + q.o.fg + q.w + 'x' + q.h : 'u' + uniq.size); q.k = k; if (!uniq.has(k)) uniq.set(k, q); }
@@ -31,7 +31,7 @@ export function createSigns(U) {
       while (!place() && scale > 0.2) scale *= 0.88;
       let H = 64; while (H < Y + rowH) H *= 2;
       const cv = document.createElement('canvas'); cv.width = maxSize; cv.height = H; const g = cv.getContext('2d');
-      for (const q of U1) { const c = cells.get(q.k); g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); try { (q.o.draw || textDraw(q.o))(g, c.w, c.h); } catch (e) { console.warn('[rooms] שלט', e); } g.restore(); }
+      for (const q of U1) { const c = cells.get(q.k); g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); try { (q.o.draw || textDraw(q.o))(g, c.w, c.h); } catch (e) { console.warn('[rooms] שלט', e); } g.restore(); await pause(); }
       tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: false, alphaTest: 0.4 }); mat.fog = false; mat.name = 'rooms-signs';
       expMat(mat, U);
