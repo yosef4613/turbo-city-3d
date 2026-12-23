@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // מגדל הרקיע מבפנים (r3-skytower-in). צריך dist בנוי (או TC3D_DIST).
 //   node tests/skytower/interior.mjs [--shots <dir>] [--budget]
-// בודק: ליד הדלת אין כפתור ו-F/E לא עושים כלום; הולכים דרך הדלת → הלובי; דלפק → כרטיס; המעלית למעלה (מונה, דילוג ב-F) → קומת התצפית; טלסקופ (מבט
-// מוגדל ויציאה); המעלית למטה; יציאה לכיכר בהליכה (F/E לא מוציאים); יוסף נראה (מצלמת הפנים מאחור); בלי שגיאות; העיר מצוירת מבעד לזכוכית בתצפית;
+// בודק: נכנסים בהליכה דרך הדלת (בלי כפתור) → הלובי; דלפק → כרטיס; המעלית למעלה (מונה, דילוג ב-F) → קומת התצפית; טלסקופ (מבט
+// מוגדל ויציאה); המעלית למטה; יציאה לכיכר; יוסף נראה (מצלמת הפנים מאחור); בלי שגיאות; העיר מצוירת מבעד לזכוכית בתצפית;
 // מחיר הציור בתצפית מול העיר בחוץ. --shots: צילומים של הלובי והתצפית (יום/לילה) — לדוח ב-docs בלבד.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,47 +31,34 @@ async function open(q, w = 960, h = 540) {
 const wait = (page, fn, arg2, ms = 30000) => page.waitForFunction(fn, arg2, { timeout: ms, polling: 200 });
 try {
   const { page, errs } = await open('keys&nosave&nomenu&quality=low&tod=12');
-  // הולכים קדימה (בכיוון שמסתכלים אליו) עד ש-done
-  const walkUntil = async (doneSrc) => page.evaluate(async (src) => {
-    const T = window.__TC3D, done = new Function('T', 'return (' + src + ')(T)').bind(null, T); // eslint-disable-line no-new-func
-    T.input.hold('up');
-    for (let i = 0; i < 90 && !done(); i++) { T.step(4); await new Promise((r) => setTimeout(r, 16)); }
-    T.input.release('up'); T.step(4);
-    return done();
-  }, doneSrc);
-  // F ו-E (מקשים אמיתיים) ליד דלת: לא נכנסים ולא יוצאים
-  const doorKeys = async () => {
-    const res = {};
-    const was = await page.evaluate(() => window.__TC3D.api('city').skytower().inside());
-    for (const k of ['KeyF', 'KeyE']) {
-      await page.keyboard.press(k); await page.evaluate(() => window.__TC3D.step(12)); await page.waitForTimeout(150);
-      res[k] = await page.evaluate((w) => window.__TC3D.api('city').skytower().inside() === w, was);
-    }
-    return res;
-  };
-  // מחוץ לדלת
+  // מחוץ לדלת: תפריט המקום
   const out = await page.evaluate(() => {
-    const T = window.__TC3D, SK = T.api('city').skytower(), d = SK.door(), h = SK.info().heading;
+    const T = window.__TC3D, SK = T.api('city').skytower(), d = SK.door();
     T.api('traffic').setDensity(0); const PO = T.api('police'); if (PO && PO.setEnabled) PO.setEnabled(false);
     if (T.api('missions').active()) T.api('missions').abort();
     if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(30); }
-    T.api('player').teleport(d.x - Math.sin(h) * 1.5, d.z + Math.cos(h) * 1.5, h); T.step(30);
-    const pe = document.querySelector('.tcui .actprompt.on');
-    const prompt = pe ? pe.textContent : '';
+    T.api('player').teleport(d.x, d.z + 1.5, 0); T.step(30);
+    const s = T.state().ui, pe = document.querySelector('.tcui .actprompt.on');
+    const near = (s && s.place) || null, prompt = pe ? pe.textContent : '';
+    const owned = false;
     // מחוץ: מחיר הציור ליד הכיכר (להשוואה)
     T.render(); const st = T.api('render').stats();
-    return { prompt, door: d, outside: st };
+    return { near: near + ' · ' + prompt, owned, door: d, outside: st };
   });
-  const kOut = await doorKeys();
-  const stillOut = await page.evaluate(() => !window.__TC3D.api('city').skytower().inside() && window.__TC3D.api('player').mode() === 'foot');
-  ok('ליד הדלת: בלי כפתור כניסה, F ו-E לא עושים כלום', !/להיכנס|מגדל הרקיע/.test(out.prompt) && kOut.KeyF && kOut.KeyE && stillOut, JSON.stringify({ prompt: out.prompt, ...kOut }));
-  // הולכים דרך הדלת (כמו שחקן)
-  const walkedIn = await walkUntil("(T) => T.api('city').skytower().inside()");
-  await wait(page, () => { const T = window.__TC3D; T.step(1); return T.api('city').skytower().inside(); }, null, 60000).catch(() => {});
-  const inL = await page.evaluate(() => window.__TC3D.api('city').skytower().inside());
-  ok('הולכים דרך הדלת — נכנסים', inL, String(walkedIn));
-  if (!inL) await page.evaluate(() => window.__TC3D.api('city').skytower().enter('lobby'));
+  ok('ליד הדלת: אין כפתור כניסה', !/להיכנס|skytower_door/.test(String(out.near)), String(out.near));
+  // F לא מכניס; צועדים פנימה דרך הדלת
+  await page.keyboard.press('KeyF');
+  const walked = await page.evaluate(async () => {
+    const T = window.__TC3D, SK = T.api('city').skytower(), P = T.api('player'), S = SK.sill();
+    T.step(3); const viaF = SK.inside();
+    let h = Math.atan2(-S.out[0], S.out[1]); if (h < 0) h += Math.PI * 2;
+    P.teleport(S.x + S.out[0] * 2.5, S.z + S.out[1] * 2.5, h); T.step(20); const open = SK.sill().open;
+    T.input.hold('up'); let n = 0; for (; n < 600 && !SK.inside(); n++) { T.step(1); if (n % 10 === 0) await new Promise((r) => setTimeout(r, 0)); } T.input.release('up');
+    return { viaF, open, n, in: SK.inside(), p: P.position() };
+  });
+  ok('F ליד הדלת לא מכניס; הדלת נפתחת כשמתקרבים', !walked.viaF && walked.open > 0.9, JSON.stringify(walked));
   await wait(page, () => { const T = window.__TC3D; T.step(1); return T.api('city').skytower().inside(); }, null, 60000);
+  ok('חוצים את הסף בהליכה → הלובי', true);
   const L = await page.evaluate(() => {
     const T = window.__TC3D, C = T.api('city').skytower().in();
     for (let i = 0; i < 40; i++) T.step(1);
@@ -79,7 +66,7 @@ try {
     return { floor: C.floor(), people: C.people(), actions: C.actions().map((a) => a.id), view: C.view(), stats: C.stats(), ctl: T.api('player').mode && T.api('player').mode() };
   });
   ok('בלובי', L.floor === 'lobby', JSON.stringify(L.stats));
-  ok('בלובי: דלפק, חנות, דגם, מעלית, יציאה', ['desk', 'shop', 'model', 'lift', 'exit'].every((a) => L.actions.includes(a)), L.actions.join(','));
+  ok('בלובי: דלפק, חנות, דגם, מעלית (יוצאים בהליכה — בלי פעולת יציאה)', ['desk', 'shop', 'model', 'lift'].every((a) => L.actions.includes(a)), L.actions.join(','));
   ok('בלובי: אנשים (עובדים ומבקרים)', L.people && L.people.shown >= 4 && L.people.workers >= 2, JSON.stringify(L.people));
   ok('יוסף נראה (מצלמה מאחור)', L.view && L.view.mode === 'behind' && L.view.body && !L.view.blocked, JSON.stringify(L.view));
   // הליכה קדימה (מקש)
@@ -130,21 +117,29 @@ try {
   await page.evaluate(() => { const T = window.__TC3D, C = T.api('city').skytower().in(); C.goAction('lift'); T.step(2); C.act('lift'); });
   await wait(page, () => { const T = window.__TC3D; T.step(30); const C = T.api('city').skytower().in(); return C && C.floor() === 'lobby' && C.mode() === 'walk'; }, null, 90000);
   ok('המעלית למטה — חזרה ללובי', true);
-  // יציאה: ליד הדלת מבפנים F ו-E לא מוציאים; יוצאים בהליכה
-  await page.evaluate(() => {
-    const T = window.__TC3D, C = T.api('city').skytower().in(), a = C.actions().find((q) => q.id === 'exit');
-    const l = Math.hypot(a.x, a.z), dx = a.x / l, dz = a.z / l; // החוצה
-    C.walkTo(a.x - dx * 0.3, a.z - dz * 0.3, Math.atan2(dx, -dz)); T.step(4); // מחוץ לטווח של פעולת המעלית (2.2 מ')
+  // יציאה
+  const ex = await page.evaluate(() => { const T = window.__TC3D, SK = T.api('city').skytower(), C = SK.in(), E = C.exitSill(); C.walkTo(E.at[0] - E.out[0] * 1.2, E.at[1] - E.out[1] * 1.2, Math.atan2(E.out[0], -E.out[1])); T.step(3); T.input.hold('up'); for (let n = 0; n < 300 && SK.inside(); n++) T.step(1); T.input.release('up'); T.step(20); const p = T.api('player').position(); return { inside: SK.inside(), p, d: SK.door() }; });
+  ok('יציאה לכיכר — בהליכה דרך הדלת', !ex.inside && Math.hypot(ex.p.x - ex.d.x, ex.p.z - ex.d.z) < 8, JSON.stringify(ex.p));
+  // 10 כניסות ויציאות ברצף, בהליכה בלבד: בלי להיתקע ובלי להיזרק חזרה
+  const loop = await page.evaluate(async () => {
+    const T = window.__TC3D, SK = T.api('city').skytower(), P = T.api('player'), S = SK.sill(), log = [], two = 2 * Math.PI;
+    const hIn = ((Math.atan2(-S.out[0], S.out[1]) % two) + two) % two, hOut = (hIn + Math.PI) % two;
+    const walk = async (turn, cond, max = 700) => { turn(); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) { T.step(1); if (n % 10 === 0) await new Promise((r) => setTimeout(r, 0)); } T.input.release('up'); return cond(); };
+    const face = (h) => () => { const p = P.position(); P.teleport(p.x, p.z, h); }, turn = (y) => () => { const C = SK.in(), q = C.pos(); C.walkTo(q.x, q.z, y); };
+    const deep = () => { const E = SK.in().exitSill(), q = SK.in().pos(); return (E.at[0] - q.x) * E.out[0] + (E.at[1] - q.z) * E.out[1]; };
+    P.teleport(S.x + S.out[0] * 2.5, S.z + S.out[1] * 2.5, hIn); T.step(5);
+    let ins = 0, outs = 0;
+    for (let i = 0; i < 10; i++) {
+      if (!(await walk(face(hIn), () => SK.inside()))) { log.push('כניסה ' + i + ' ' + JSON.stringify(P.position())); break; } ins++;
+      if (!(await walk(turn(hIn), () => !SK.inside() || deep() > 1.9))) { log.push('פנימה ' + i + ' ' + deep()); break; }
+      if (!SK.inside()) { log.push('נזרק החוצה ' + i); break; }
+      if (!(await walk(turn(hOut), () => !SK.inside()))) { log.push('יציאה ' + i + ' ' + JSON.stringify(SK.in().pos())); break; } outs++;
+      if (!(await walk(face(hOut), () => { const p = P.position(); return (p.x - S.x) * S.out[0] + (p.z - S.z) * S.out[1] > 1.8; }))) { log.push('החוצה ' + i); break; }
+      if (SK.inside()) { log.push('נזרק פנימה ' + i); break; }
+    }
+    return { ins, outs, log };
   });
-  await page.waitForTimeout(2100); // אחרי מעבר בדלת, מי שקרוב אליה "דרוך" רק כעבור 2 שנ'
-  await page.evaluate(() => window.__TC3D.step(4));
-  const prIn = await page.evaluate(() => { const e = document.querySelector('.tcui .actprompt.on'); return e ? e.textContent : ''; });
-  const kIn = await doorKeys();
-  const stillIn = await page.evaluate(() => !!window.__TC3D.api('city').skytower().inside());
-  ok('ליד הדלת מבפנים: בלי כפתור יציאה, F ו-E לא מוציאים', !/לצאת/.test(prIn) && kIn.KeyF && kIn.KeyE && stillIn, JSON.stringify({ prompt: prIn, ...kIn }));
-  await walkUntil("(T) => !T.api('city').skytower().inside()");
-  const ex = await page.evaluate(() => { const T = window.__TC3D, SK = T.api('city').skytower(); T.step(20); const p = T.api('player').position(); return { inside: SK.inside(), p, d: SK.door() }; });
-  ok('יציאה בהליכה לכיכר', !ex.inside && Math.hypot(ex.p.x - ex.d.x, ex.p.z - ex.d.z) < 8, JSON.stringify(ex.p));
+  ok('10 כניסות ויציאות בהליכה ברצף', loop.ins === 10 && loop.outs === 10, JSON.stringify(loop));
   ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 

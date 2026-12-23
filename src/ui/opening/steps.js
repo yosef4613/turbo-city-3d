@@ -89,9 +89,9 @@ export function createSteps(U, tutorial) {
       ok: (cx) => { if (inCar()) return true; cx.dist = (cx.dist || 0) + moved(cx); return cx.dist >= 8; },
       aim: () => carTarget() || missionTarget() },
     { id: 'enter', title: VEH + ' — נכנסים לרכב', k: [VEH],
-      text: () => { const t = carTarget(), p = pose(); const near = t && p && Math.hypot(t.x - p.x, t.z - p.z) < 8; return near ? `אתה ליד הרכב — לחץ ${VEH}.` : `לך לרכב שהחץ מראה ולחץ ${VEH} — נכנסים.`; },
+      text: () => { const a = act(); if (a && a.type === 'talk') return `זאב מדבר איתך. F — המשפט הבא. אחרי השיחה — ${VEH}, נכנסים לטנדר.`; const t = carTarget(), p = pose(); const near = t && p && Math.hypot(t.x - p.x, t.z - p.z) < 8; return near ? `אתה ליד הרכב — לחץ ${VEH}.` : `לך לרכב שהחץ מראה ולחץ ${VEH} — נכנסים.`; },
       ok: () => inCar(),
-      aim: () => (inCar() ? null : carTarget()) },
+      aim: () => { const a = act(); return inCar() || (a && a.type === 'talk') ? null : carTarget(); } },
     { id: 'drive', title: 'נוסעים', k: ['W', 'A', 'S', 'D'],
       text: (cx) => (inCar() ? `גז ‏(W), בלם ואחורה ‏(S), הגה ‏(A / D) — גם החצים. סע קצת: ${Math.min(25, Math.round(cx.dist || 0))} / 25 מ׳` : `היכנס לרכב ‏(${VEH}) — ואז סע 25 מ׳.`),
       ok: (cx) => { if (inCar()) cx.dist = (cx.dist || 0) + moved(cx); else cx.p = null; return (cx.dist || 0) >= 25; },
@@ -209,7 +209,7 @@ export function createSteps(U, tutorial) {
   }
   function placeAim() {
     const step = STEPS[S.i];
-    if (!S.on || !step || !S.visible) { hideAim(); return; }
+    if (!S.on || !step || !S.visible || openNow() === 'phone') { hideAim(); return; } // החץ לא מצויר מעל הטלפון
     let t = null;
     try { t = step.aim ? step.aim(S.cx) : null; } catch { t = null; }
     if (!t) { hideAim(); return; }
@@ -276,9 +276,10 @@ export function createSteps(U, tutorial) {
     // המפה הגדולה (ובחלק מהמצבים הטלפון) עוצרת את המשחק — את הפתיחה רושמים גם כשהכרטיס מוסתר
     const o = openNow();
     if ((step.id === 'map' && o === 'map') || (step.id === 'phone' && o === 'phone')) S.cx.saw = true;
-    S.visible = visibleNow();
+    const live = visibleNow();
+    S.visible = live && !(U.help && U.help.cardVisible); // כרטיס המשימה (J, או משימה שהתחילה) באותו מקום — אחד בכל פעם; הצעדים ממשיכים להיבדק
     if (S.card) S.card.classList.toggle('on', S.visible);
-    if (!S.visible) return; // בהשהיה / בסרט / בתפריט — לא מתקדמים
+    if (!live) return; // בהשהיה / בסרט / בתפריט — לא מתקדמים
     let done = false;
     try { done = !(step.wait && step.wait(S.cx)) && !!step.ok(S.cx); } catch { done = false; }
     let text = '';
@@ -367,6 +368,7 @@ export function createSteps(U, tutorial) {
     },
     stop() { close(); },
     steps: () => STEPS.map((s) => ({ id: s.id, title: s.title, keys: s.k.slice() })),
+    get on() { return S.on; },
     snapshot: () => ({ on: S.on, i: S.i, id: S.on && STEPS[S.i] ? STEPS[S.i].id : null, n: STEPS.length, visible: !!S.visible, saved: store.get(), card: !!(S.card && S.card.classList.contains('on')), ptr: !!(S.ptr && S.ptr.classList.contains('on')), ring: !!(S.ring && S.ring.classList.contains('on')), text: S.txt ? S.txt.textContent : '' }),
     dispose() { close(); for (const [t, f] of offs.splice(0)) { try { ctx.off(t, f); } catch { /* */ } } },
   };

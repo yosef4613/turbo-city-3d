@@ -20,6 +20,7 @@
      const atlas = liveries.makeAtlas('zebrano:1', { resolution: 2048 });  // קנבס 2048×2560, atlas.uvLayout — המיקום של כל משטח
      liveries.draw(ctx, id, 'atlas', x, y, w, h);  liveries.draw(ctx, id, 'wrap', x, y, w, h)  // העטיפה של כל הפיוזלאז׳ (גליל)
    מפת ה-UV היא מפת הייחוס של המעצב (לא של מודל במשחק) — מי שבונה את המטוס בתלת־ממד מתאים אליה את ה-UV, או מצייר משטח-משטח. */
+import { AIR, col, field, rowPixels, ROW_V0, ROW_V1 } from './livery_field.js';
 import { AIRLINES, PRIVATE, FRAMES } from '../../../../quarry/liveries/catalog.js';
 import { canvas as create } from '../../../../quarry/brands/rects.js';
 import { decodeLogo, queue } from './logo_decode.js';
@@ -42,12 +43,13 @@ const LOADERS = {
 export const LOADABLE = Object.keys(LOADERS);
 const BDATA = new Map(), BLOAD = new Map();
 const brands = {
-  load(ids) {
+  // all — מאחורי מסך הטעינה: כל הלוגואים יחד (ה-Worker מפענח אחד־אחד בלי לחכות לחוט הראשי בין לוגו ללוגו), בלי התור
+  load(ids, all = false) {
     return Promise.all([].concat(ids).filter((id) => LOADERS[id]).map((id) => {
       let p = BLOAD.get(id);
       // הייבוא והפענוח — בתור (אחד בכל פעם), הפענוח עצמו ב-Worker: החוט הראשי לא נתקע (המשחק ממשיך לרוץ בזמן הטעינה)
       if (!p) {
-        p = queue(() => LOADERS[id]().then((m) => {
+        p = (all ? (f) => f().catch(() => null) : queue)(() => LOADERS[id]().then((m) => {
           const d = m.default || {};
           if (!d.logo || !d.sign) return;
           return decodeLogo(d.logo, 'ink').then((r) => { BDATA.set(id, { logo: { w: d.logo.w, h: d.logo.h }, sign: d.sign, bmp: r.bmp }); });
@@ -66,15 +68,9 @@ const NAMES = ['fuselage_left', 'fuselage_right', 'fuselage_dorsal', 'fuselage_b
   'wing_left_bottom', 'wing_right_bottom', 'stabilizer_left_top', 'stabilizer_right_top', 'stabilizer_left_bottom', 'stabilizer_right_bottom',
   'engine_left', 'engine_right', 'pylon', 'engine_intake', 'engine_exhaust'];
 const RANGES = { fuselage_left: [0.125, 0.375], fuselage_right: [0.625, 0.875], fuselage_dorsal: [-0.125, 0.125], fuselage_belly: [0.375, 0.625] };
-const mod = v => ((v % 1) + 1) % 1, frac = v => v - Math.floor(v), clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const col = n => (typeof n === 'number' ? '#' + n.toString(16).padStart(6, '0') : n);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n)), mod = v => ((v % 1) + 1) % 1, frac = v => v - Math.floor(v);
 const limit = (map, max) => { while (map.size > max) map.delete(map.keys().next().value); };
 
-/* ---- הקטלוג: הצבעים כמחרוזות ---- */
-const AIR = {};
-for (const a of AIRLINES) {
-  AIR[a.id] = Object.assign({}, a, { variants: a.variants.map(v => { const q = {}; for (const k in v) q[k] = ['b', 'u', 's', 't', 'm', 'eng', 'detail', 'coverageBase'].includes(k) ? col(v[k]) : v[k]; return q; }) });
-}
 const PRIV = {};
 for (const p of PRIVATE) { const pal = {}; for (const k in p.palette) pal[k] = col(p.palette[k]); PRIV[p.id] = Object.assign({}, p, { palette: pal }); }
 
@@ -110,10 +106,10 @@ export function meta(id) {
 export function surfaces() { return NAMES.slice(); }
 
 /** טוען את הלוגו של החברות (לסמל ולשם על המטוס) */
-export async function load(ids) {
+export async function load(ids, all = false) {
   ids = ids ? [].concat(ids) : list();
   const need = [...new Set(ids.map(parseId).filter(r => r.kind === 'air').map(r => r.id))];
-  await brands.load(need);
+  await brands.load(need, all);
 }
 export function isLoaded(id) { const r = parseId(id); return r.kind !== 'air' || (brands.isLoaded(r.id, 'logo') && brands.isLoaded(r.id, 'sign')); }
 
@@ -143,74 +139,6 @@ export function getUVLayout(resolution = 2048) {
     out.surfaces[n] = p;
   });
   return out;
-}
-
-/* ---- שדה הצבע של הפיוזלאז׳ (u: אף→זנב 0..1, v: היקף 0..1) ---- */
-function field(q, u, v) {
-  v = mod(v); u = clamp(u, 0, 1);
-  const a = TAU * v, co = Math.cos(a), e = q.edition || 0; let c = q.b, cut, band, z;
-  switch (q.style) {
-    case 'aurelia':
-      if (!e) { if (co < -0.72) c = q.u; if (co > 0.37 && co < 0.47) c = q.t; if (co > 0.51 && co < 0.54) c = q.s; }
-      else { c = q.t; if (co < -0.35) c = q.u; cut = 0.48 - 0.22 * Math.sin(PI * u); if (Math.abs(co - cut) < 0.045) c = q.s; if (co > cut + 0.09 && co < cut + 0.14) c = q.detail; if (co > 0.8 && u > 0.16 && u < 0.84) c = q.m; }
-      break;
-    case 'sunbeak':
-      c = e ? q.u : q.m; cut = 0.22 + 0.26 * Math.sin(PI * u * 1.5);
-      if (co < -0.28) c = q.s; if (co > cut && co < cut + 0.2) c = e ? q.m : q.s;
-      if (co > cut + 0.26 && co < cut + 0.32) c = q.detail; if (u < 0.035) c = q.t;
-      break;
-    case 'zebrano':
-      z = u * (e ? 9.5 : 8.0) + 0.16 * co + 0.025 * Math.sin(a * 3); band = frac(z);
-      c = band < 0.39 ? q.t : q.b; if (band > 0.39 && band < 0.445) c = q.detail;
-      if (Math.floor(z) % 3 === 1 && band > 0.445 && band < 0.463) c = q.s;
-      break;
-    case 'zebrano2':   // סבב 2 (Graphite Edition)
-      if (co < -0.25) c = q.u;
-      if (u > 0.49) { c = q.t; band = frac((u + 0.085 * co) * 8.5); if (band < 0.28) c = q.b; else if (band < 0.4) c = q.detail; }
-      if (u > 0.475 && u < 0.492) c = q.s;
-      if (co < -0.14 && co > -0.29) c = q.s;
-      break;
-    case 'coral':
-      if (!e) { cut = 0.29 + 0.045 * co; c = u < cut ? q.t : q.b; if (Math.abs(u - cut) < 0.026) c = q.m; if (co < -0.48) c = q.u; }
-      else { c = q.t; if (co < -0.3) c = q.u; if (co > 0.57) c = q.m; cut = 0.18 + 0.18 * Math.sin(TAU * u); if (Math.abs(co - cut) < 0.055) c = q.s; }
-      break;
-    case 'tidewind':
-      cut = 0.02 + 0.26 * Math.sin(u * PI * 2.5);
-      if (!e) { if (co < cut) c = q.t; if (co > cut && co < cut + 0.19) c = q.s; if (co > cut + 0.22 && co < cut + 0.25) c = q.m; if (co < -0.7) c = q.u; }
-      else { c = co > cut ? q.s : q.u; if (Math.abs(co - cut) < 0.032) c = q.m; if (co > 0.83) c = q.detail; }
-      break;
-    case 'mirage':
-      if (!e) { if (u < 0.16 + 0.04 * co) c = q.s; if (co < -0.42) c = q.u; if (co > -0.42 && co < -0.33) c = q.m; }
-      else { c = q.u; z = u + 0.14 * co; if ((z > 0.17 && z < 0.3) || (z > 0.61 && z < 0.74)) c = q.s; if ((z > 0.3 && z < 0.335) || (z > 0.74 && z < 0.77)) c = q.m; if (co < -0.6) c = q.t; }
-      break;
-    case 'confetti':
-      z = frac(u * (e ? 2.8 : 2.4) + 0.17 * co + 0.025 * Math.sin(a * 2));
-      if (!e) { c = z < 0.22 ? q.s : z < 0.43 ? q.t : z < 0.63 ? q.detail : z < 0.85 ? q.m : q.u; if (z < 0.014) c = q.b; }
-      else { c = q.u; if (z < 0.18) c = q.s; else if (z < 0.28) c = q.detail; else if (z < 0.43) c = q.m; else if (z < 0.52) c = q.t; if (z > 0.51 && z < 0.525) c = q.b; }
-      break;
-    case 'skyline':
-      if (!e) { if (co > 0.62) c = q.t; if (co > 0.55 && co < 0.58) c = q.m; if (co < -0.78) c = q.u; }
-      else { c = co > 0.02 ? q.b : q.u; const roofs = [0.08, 0.25, 0.14, 0.42, 0.18, 0.32, 0.12, 0.38, 0.16, 0.27, 0.45, 0.15], roof = roofs[Math.min(11, Math.floor(u * 12))]; if (co > -0.07 && co < roof) c = q.s; if (co > -0.15 && co < -0.09) c = q.m; }
-      break;
-    case 'crateway':
-      if (!e) { c = q.s; if (co < -0.37) c = q.u; if (co > 0.83) c = q.t; if (frac(u * 4.5 + 0.1 * co) < 0.035 && co > 0.1) c = q.detail; }
-      else { c = q.u; z = frac(u * 3.5 + 0.16 * co); if (z < 0.23) c = q.s; if (z > 0.23 && z < 0.255) c = q.detail; if (co < -0.74) c = q.t; }
-      break;
-    case 'boxline':
-      if (!e) { z = u + 0.06 * co; c = z < 0.28 ? q.s : z < 0.63 ? q.b : q.u; if (Math.abs(z - 0.28) < 0.016 || Math.abs(z - 0.63) < 0.016) c = q.m; }
-      else { c = co > 0.08 ? q.b : q.s; if (co < -0.58) c = q.u; if (co > 0.1 && co < 0.16) c = q.t; }
-      break;
-    case 'swiftpak':
-      z = u - 0.12 * Math.abs(co);
-      if (!e) { c = q.s; if (co < -0.4) c = q.u; if ((z > 0.18 && z < 0.215) || (z > 0.61 && z < 0.65)) c = q.b; }
-      else { if (u < 0.19 + 0.035 * co) c = q.s; if (z > 0.4 && z < 0.47) c = q.s; if (z > 0.49 && z < 0.515) c = q.t; if (co < -0.65) c = q.u; }
-      break;
-    case 'pelicarga':
-      if (!e) { if (co < -0.16) c = q.u; if (co > -0.13 && co < -0.045) c = q.s; if (u < 0.045) c = q.s; }
-      else { c = q.t; cut = 0.59 - 0.3 * Math.sin(PI * u); if (co > cut || co < -0.65) c = q.u; if (Math.abs(co - cut) < 0.06) c = q.m; }
-      break;
-  }
-  return c;
 }
 
 /* שדה הצבע של הפרטיים */
@@ -470,16 +398,16 @@ export function draw(ctx, id, part = 'atlas', x = 0, y = 0, w = 512, h = 512, op
 /* ---- הצי: שורה באטלס ----
    paintRow(ctx, id, x, y, W, H, fusW, tailW): הגליל של הפיוזלאז׳ (fusW × H; ‏u אף→זנב, ‏v מ-0.05- עד 1.05 — שוליים נגד התפר בשדרה),
    ארבעה ריבועי צבע (eng, t, b, u) ברוחב W − fusW − 2·tailW, וזנב שמאל / ימין (tailW × H). בלי לוגו טעון — בלי הסמלים. */
-export const ROW_V0 = -0.05, ROW_V1 = 1.05;
 //   marksOnly — השורה כבר צוירה בלי הסמלים (הלוגו הגיע עכשיו): רק הסמלים והזנבות מעליה. שדה הצבע (חישוב לכל פיקסל,
 //   ‏~280 אלף פיקסלים) לא משתנה, ובציור המלא הסמלים מצוירים אחריו בדיוק כך — אותה תוצאה בלי החישוב.
-export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false) {
+//   pixels — שדה הצבע של השורה מוכן מראש (rowPixels, מה-Worker); בלי — מחושב כאן
+export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false, pixels = null) {
   const r = parseId(id);
   if (r.kind !== 'air') throw new Error('liveries: הצי צריך עטיפה של חברה ' + id);
   const q = r.q, has = isLoaded(id), span = ROW_V1 - ROW_V0;
   if (!marksOnly) {
-    const fc = paintField(fusW, H, (px, py) => field(q, px / (fusW - 1), ROW_V0 + (py / (H - 1)) * span));
-    ctx.drawImage(fc, x, y);
+    // ישר לאטלס (הפיקסלים אטומים; x,y — בפיקסלים של הקנבס, בלי טרנספורמציה)
+    ctx.putImageData(new ImageData(pixels && pixels.length === fusW * H * 4 ? pixels : rowPixels(id, fusW, H), fusW, H), x, y);
   }
   if (has) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, fusW, H); ctx.clip();
@@ -491,5 +419,5 @@ export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false) {
   drawSurface(ctx, id, 'tail_left', x + W - 2 * tailW, y, tailW, H);
   drawSurface(ctx, id, 'tail_right', x + W - tailW, y, tailW, H);
 }
-export function loadLogos(ids) { return load(ids); }
+export function loadLogos(ids, all = false) { return load(ids, all); }
 export function logosLoaded(id) { try { return isLoaded(id); } catch { return false; } }

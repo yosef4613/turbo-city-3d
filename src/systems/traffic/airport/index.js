@@ -6,21 +6,31 @@ import * as THREE from 'three';
 import { airportLayout } from './layout.js';
 import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
+import { loadLogos } from './livery_q.js';
+import { TABLE } from './fleet_job.js';
 import { createGround } from './ground/index.js';
 
-export function withAirport(transit, { ctx, world, root }) {
+/** משחק חדש מתחיל ליד הרחבה (core/main.js): הלוגואים של הצי נטענים ומפוענחים מתחילת העלייה, ולא רק אחרי שהכול נבנה */
+export function earlyLogos() { return loadLogos(TABLE.map((e) => e.id), true); }
+
+/** האם יש בעולם שדה תעופה (ואז transit לא בונה את המטוסים הישנים שלו) */
+export function hasField(world) { try { return !!airportLayout(world); } catch { return false; } }
+
+// pre — הכנה מוקדמת של הצי ב-Worker (core/prebuild.js), או null
+export function withAirport(transit, { ctx, world, root, pre = null }) {
   if (!transit) return transit;
   let fleet = null, ops = null, layout = null, ground = null;
   try {
     layout = airportLayout(world);
     if (!layout) return transit;
-    fleet = createFleet({ ctx, root, layout });
+    fleet = createFleet({ ctx, root, layout, pre });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
     ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null });
   } catch (e) {
     ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
+    if (transit.fillPlanes) transit.fillPlanes(); // המטוסים הישנים של השדה נבנו ריקים (transit.js) — עכשיו צריך אותם
     return transit;
   }
   // השחקן מתחיל ליד הרחבה (המיקום בעלייה, או משחק שמור שנטען — core:loaded, לפני שמסך הטעינה נעלם): הלוגואים נטענים כבר עכשיו

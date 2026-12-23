@@ -1,44 +1,38 @@
 // מוסך טורבו גדל — מנוע הפנים המשותף (בקשת הבעלים: "למוסך שזה המרכז של המשחק חייב לכל רמה עיצוב פנים מדויק מאוד").
-// כמו הטרמינל והבית: נכנסים ויוצאים בהליכה דרך השער, בלי כפתור (core/walkdoor.js; ברכב — נוסעים לאט אל תוך השער, או F לתפריט המוסך — ui/places.js), מסך מעבר קצר, ובפנים — הליכה במבט עיניים
-// (חצים/WASD, Shift ריצה, עכבר) עם התנגשות בקירות (קטעים עם עובי) וברהיטים (מלבנים). הפנים נבנה רק בכניסה ומשוחרר ביציאה;
+// כמו הטרמינל והבית: נכנסים ויוצאים בהליכה, דרך כל אחד מהפתחים (place.gates; core/walkdoor.js), בלי כפתור. F ליד המוסך פותח את תפריט
+// המוסך (ui/places.js) — גם ברכב; וברכב אפשר גם לנסוע לאט אל תוך שער גדול (driveIn). מסך מעבר קצר, ובפנים — הליכה במבט עיניים
+// (חצים/WASD, Shift ריצה, עכבר) עם התנגשות בקירות (קטעים עם עובי) וברהיטים (מלבנים). הפנים נבנה בצעדים (core/interior_loader.js):
+// מתחיל ברקע כשמתקרבים, מסתיים מאחורי מסך המעבר, וביציאה נשאר בזיכרון לכניסה הבאה (טוען אחד לכל מקום);
 // בפנים מציירים רק את שכבת המוסך (render.setInterior(GARAGE_LAYER)); השחקן נשאר ליד הדלת מבחוץ בלי שליטה, והמצלמה שלנו.
 //
 // כל מקום (place): 'old' — המוסך הישן (שלב 1: הסדנה של זאב; משלב 2: האולם המורחב לפי GHALL), 'branch' — תחנת החילוץ (שלב 3+),
-// 'compound' — המתחם (שלב 4) / המטה (שלב 5). כל שלב נבנה בקובץ משלו: interior/stageN.js — export async function build(K) →
-//   { colliders: {segs:[[ax,az,bx,bz,t,y0?,y1?]…], boxes:[{x,z,hw,hd,y0?,y1?}…]}, bounds:[x0,z0,x1,z1], spawn:{x,z,yaw,y?}, actions:[{id,x,z,y?,r,text,run}],
+// 'compound' — המתחם (שלב 4) / המטה (שלב 5). כל שלב נבנה בקובץ משלו: interior/stageN.js — export function* build(K) (yield בין חלק לחלק; גם async עובד) →
+//   { colliders: {segs:[[ax,az,bx,bz,t,y0?,y1?]…], boxes:[{x,z,hw,hd,y0?,y1?}…]}, bounds:[x0,z0,x1,z1], spawn:{x,z,yaw,y?}, actions:[{id,x,z,y?,r,text,run}] (היציאה — לא פעולה: הולכים דרך הפתח),
 //   groundAt?(x,z,y) → גובה הרצפה או null (קומות, מדרגות — הפרש עד 0.45 מ' בצעד; מעלית — פעולה עם moveTo), title }
 // מערכת הצירים המקומית (לכל הבונים): x לאורך החזית — באותו כיוון כמו u של מסגרת החוץ (frames.js; כשהחזית צפונה: מזרחה). שימו לב: כשעומדים בפנים ומסתכלים פנימה, x חיובי בצד שמאל, z פנימה אל עומק הבניין, y למעלה מרצפת הכניסה.
 // ‏K (ערכת הכלים — interior/kit.js): box/cyl/beam/plane/sign/floorText/light/wall/car/lift/mechanic/person… + col.seg/col.box.
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
-import { walkDoor } from '../../../core/walkdoor.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
+import { walkDoor, arrive } from '../../../core/walkdoor.js';
+import { showOverlay } from '../../../core/interior_overlay.js';
+import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
 
 export const GARAGE_LAYER = 8;
+const IN_GAP = 0.7; // קו הסף מבפנים: מ' מהקיר (ההולך נעצר ב-0.27)
 const R = 0.27, CS = 6;
 const WARM = new THREE.Color(1, 0.9, 0.78);
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const dayOf = (tod) => Math.min(ss(5.2, 6.8, tod), 1 - ss(18.3, 19.8, tod));
 
 // הבונים: נטענים לפי הצורך (כל אחד בקובץ משלו; קובץ שעוד לא קיים — "הפנים בבנייה")
 const MODS = import.meta.glob('./stage[1-9].js');
 const BUILDERS = {};
 for (let n = 1; n <= 5; n++) { const f = MODS['./stage' + n + '.js']; if (f) BUILDERS[n] = f; }
 
-function overlay(title, sub) {
-  if (typeof document === 'undefined') return { progress() {}, close() {} };
-  const el = document.createElement('div');
-  el.dataset.garageOverlay = '1';
-  el.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#173a52 0%,#0b1d2b 60%,#060f17 100%);color:#f3f7fa;direction:rtl;font-family:"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif;opacity:1;transition:opacity .28s ease;pointer-events:none';
-  el.innerHTML = '<div style="font-size:42px;font-weight:900;color:#F5B700;text-shadow:0 2px 18px rgba(0,0,0,.4)"></div><div style="font-size:19px;color:#9fd3ea;font-weight:600"></div><div style="width:min(460px,80vw);height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:14px;position:relative"><div style="position:absolute;inset:0 0 0 auto;width:10%;border-radius:3px;background:linear-gradient(270deg,#f2c230,#ffe08a);transition:width .25s"></div></div>';
-  el.children[0].textContent = title; el.children[1].textContent = sub;
-  document.body.appendChild(el);
-  const fill = el.children[2].firstChild;
-  let closed = false;
-  return {
-    progress(v) { fill.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; },
-    close(delay = 0) { if (closed) return; closed = true; fill.style.width = '100%'; setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 320); }, Math.max(0, delay)); },
-  };
-}
+const MIN_SHOW = 450; // מ"ש: מסך המעבר לא מהבהב גם כשהפנים כבר מוכן
+const OV = { row: ['תיקונים', 'שדרוגים', 'צבע', 'חילוץ'], icon: '🔧', bg: 'radial-gradient(ellipse at 50% 40%,#173a52 0%,#0b1d2b 60%,#060f17 100%)' };
 
 // groundAt(x, z, y) → גובה הרצפה (קומות, מדרגות, רמפות) או null (אין רצפה — חסום). בלי groundAt — רצפה אחת ב-0.
 // מכשולים עם y0/y1 (seg[5], seg[6] / box.y0, box.y1) חוסמים רק כשההולך בטווח הגובה שלהם (רב־קומתיות).
@@ -112,13 +106,10 @@ function createWalker(col, bounds, groundAt) {
 }
 
 // places() → [{id, stage, door:{x,z,heading} (בעולם, מבחוץ), origin:{x,z,rotY,y} (נקודת 0 המקומית: מרכז הכניסה, ברצפה), name}]
-const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const dayOf = (tod) => Math.min(ss(5.2, 6.8, tod), 1 - ss(18.3, 19.8, tod));
-
 export function createInteriors(ctx, places) {
   const A = (id) => { try { return ctx.api(id); } catch (e) { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
-  let state = 'out', I = null, hintKey = '', prevMode = null, curPlace = null, buildMs = 0, lastErr = null;
+  let state = 'out', I = null, hintKey = '', curPlace = null, nearPl = null, buildMs = 0, lastErr = null;
   const _pos = {};
   const wst = { x: 0, z: 0, y: 0, eyeY: 1.62, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false }; // r3-interior-cam
   const toast = (t, icon = 'garage', ms = 3200) => call('ui', 'toast', t, { icon, ms });
@@ -131,44 +122,94 @@ export function createInteriors(ctx, places) {
     if (s && typeof s.prompt === 'function') { try { s.prompt(hh || null); } catch (e) { /* */ } }
   }
 
-  async function enter(pl) {
-    if (state !== 'out' || !pl) return false;
-    if ((call('police', 'wanted') || 0) > 0) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
+  // ---------- הבנייה בצעדים: טוען לכל מקום (old / branch / compound / showroom / fast) ----------
+  const LOADS = new Map(); // id → { pl, load }
+  function loadOf(pl) {
+    let q = LOADS.get(pl.id);
+    if (!q) {
+      q = { pl, load: null };
+      q.load = createInteriorLoader(ctx, { id: 'garage:' + pl.id, build: (S) => build(S, q.pl), drop: (V) => { if (V.marks) V.marks.dispose(); try { V.K.dispose(); } catch (e) { /* */ } }, variant: () => q.pl.stage + (q.pl.museum ? ':m' : '') });
+      LOADS.set(pl.id, q);
+    }
+    q.pl = pl;
+    return q.load;
+  }
+  function* build(S, pl) {
     const mk = BUILDERS[pl.stage];
-    state = 'entering'; hint(null);
-    if (call('player', 'mode') === 'drive') call('player', 'exit');
-    call('player', 'teleport', pl.door.x, pl.door.z, pl.door.heading);
-    call('player', 'setControlEnabled', false);
-    const ov = overlay(pl.name, 'נכנסים…');
-    const t0 = performance.now();
+    S.label('קוד');
+    const mod = mk ? yield mk() : null;
+    if (!mod || typeof mod.build !== 'function') throw new Error('אין עדיין פנים לשלב ' + pl.stage);
+    yield S.CLOSE; // מכאן — עבודה בחוט הראשי
+    S.label('חלקים');
+    const K = createKit({ layer: GARAGE_LAYER, stage: pl.stage, place: pl.id, ctx });
+    let whole = false;
     try {
-      await new Promise((r) => setTimeout(r, 30));
-      const mod = mk ? await mk() : null;
-      if (!mod || typeof mod.build !== 'function') throw new Error('אין עדיין פנים לשלב ' + pl.stage);
-      const K = createKit({ layer: GARAGE_LAYER, stage: pl.stage, place: pl.id, ctx });
-      ov.progress(0.3);
-      const B = (await mod.build(K, { stage: pl.stage, place: pl.id, museum: !!pl.museum })) || {};
-      ov.progress(0.75);
-      const group = K.finish();
+      const r = mod.build(K, { stage: pl.stage, place: pl.id, museum: !!pl.museum });
+      const B = (r && typeof r.next === 'function' ? yield* r : yield r) || {};
+      yield 0.4;
+      S.label('רשתות ושלטים');
+      const group = yield* K.finishSteps(ctx.clock ? ctx.clock.tod : 12);
       group.position.set(pl.origin.x, pl.origin.y, pl.origin.z);
       group.rotation.y = pl.origin.rotY;
-      const marks = createActionMarks(B.actions || []); if (marks) group.add(marks.mesh);
+      const marks = createActionMarks(B.actions || []); if (marks) group.add(marks.mesh); // interior_surf
       group.traverse((o) => { o.layers.set(GARAGE_LAYER); if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
+      group.updateMatrixWorld(true);
+      yield 0.7;
+      const walker = createWalker(B.colliders || K.colliders(), B.bounds || null, typeof B.groundAt === 'function' ? B.groundAt : null);
+      const V = { group, K, B, walker, marks, inv: new THREE.Matrix4().copy(group.matrixWorld).invert(), near: null, actions: B.actions || [],
+        // הפתחים מבפנים: חוצים את הסף — יוצאים מאותו פתח
+        doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-exit-' + i, at: [g.x, g.z + IN_GAP], out: [0, -1], halfW: g.halfW, y: 0, side: 'exit', go: () => { gate = g; exit({ smooth: true }); } }) })), t: 0, view: null };
+      place(V);
+      yield;
+      // מצב הפריים הראשון (שמיים, מסכים, אילו קומות מצוירות) — כדי שהתוכניות יתקמפלו מול האורות שבאמת יידלקו
+      K.update(0, 0, ctx.clock ? ctx.clock.tod : 12); K.ambient(dayOf(ctx.clock ? ctx.clock.tod : 12), V.inv); // interior_surf
+      if (typeof K.onWalk === 'function') K.onWalk(walker.st);
+      yield;
+      S.label('כרטיס');
+      yield* S.warm(group, { layer: GARAGE_LAYER });
+      // רב־קומתי: גם שאר צירופי האורות (לכל רמת ציור נורות משלה) — אחרי הכניסה, ברקע, כדי שמעבר קומה לא ייתקע
+      if (!S.sync) for (const lights of K.lightSets()) S.after(() => S.warm(group, { layer: GARAGE_LAYER, lights, programsOnly: true }));
+      whole = true;
+      return V;
+    } finally { if (!whole) K.dispose(); } // נכשל או בוטל באמצע
+  }
+  // ההולך בנקודת הכניסה (בכל כניסה — כמו חדש)
+  function place(V) {
+    const sp = V.B.spawn || { x: 0, z: 1.6, yaw: Math.PI };
+    V.walker.st.y = 0; V.walker.st.speed = 0;
+    V.walker.place(sp.x, sp.z, sp.yaw, sp.y);
+    // נכנסו בהליכה דרך פתח: 1.2 מ' מעבר לסף שלו (אם פנוי)
+    if (gate) { const a = arrive([gate.x, gate.z + IN_GAP], [0, -1], 'enter'); if (!V.walker.blocked(a.x, a.z)) V.walker.place(a.x, a.z, Math.PI, 0); }
+  }
+  let gate = null; // הפתח שדרכו נכנסו / יוצאים (null — קפיצה, לא בהליכה)
+
+  // g — הפתח שחצו (בהליכה); בלי — קפיצה במפה, בדיקות: נקודת הכניסה הרגילה
+  async function enter(pl, g = null) {
+    if (state !== 'out' || !pl) return false;
+    if ((call('police', 'wanted') || 0) > 0) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
+    state = 'entering'; hint(null); gate = g;
+    if (call('player', 'mode') === 'drive') call('player', 'exit');
+    if (!g) call('player', 'teleport', pl.door.x, pl.door.z, pl.door.heading);
+    call('player', 'setControlEnabled', false);
+    const LOAD = loadOf(pl), quick = LOAD.ready() && !ctx.sync; // כבר נבנה — מעבר קצר בלבד
+    const ov = showOverlay(pl.name, 'נכנסים…', 0.1, { quick, engine: ctx.engine, ...OV });
+    const t0 = performance.now();
+    try {
+      I = await LOAD.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
+      const { group, K, B, walker } = I;
+      K.activate(); // interior_surf: החומרים משותפים לכל מקומות המוסך שבזיכרון
       const R0 = A('render');
       R0.add(group);
       group.updateMatrixWorld(true);
-      const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-      const walker = createWalker(B.colliders || K.colliders(), B.bounds || null, typeof B.groundAt === 'function' ? B.groundAt : null);
-      I = { group, K, B, walker, marks, inv, actions: (B.actions || []).concat([{ id: 'exit', x: (B.spawn || { x: 0 }).x, z: 0.6, r: 2.6, text: 'לצאת', exit: true }]), t: 0 };
       if (R0 && typeof R0.setInterior === 'function') R0.setInterior(GARAGE_LAYER);
       const cam = call('render', 'camera');
       if (cam) { I.savedNear = cam.near; cam.near = 0.06; cam.updateProjectionMatrix(); }
-      const sp = B.spawn || { x: 0, z: 1.6, yaw: Math.PI };
-      walker.place(sp.x, sp.z, sp.yaw, sp.y);
+      place(I);
       // r3-interior-cam: רואים את יוסף מאחור (או גוף ראשון — הגדרה / C) — בכל שלב, אוטומטית
-      const vv = new THREE.Vector3(), grp = group;
+      const vv = new THREE.Vector3();
       I.view = createInteriorView(ctx, {
-        toWorld: (x, y, z, out) => out.copy(grp.localToWorld(vv.set(x, y, z))),
+        toWorld: (x, y, z, out) => out.copy(group.localToWorld(vv.set(x, y, z))),
         heading: (yaw) => yaw - pl.origin.rotY,
         block: (x, z) => walker.camBlocked(x, z),
         // תקרה: הקומה של ההולך + גובה החדר (של הבונה, או החדר הנמוך שמכיל את הנקודה)
@@ -180,86 +221,61 @@ export function createInteriors(ctx, places) {
       state = 'in';
       frameIn(0);
       buildMs = Math.round(performance.now() - t0);
-      ov.close(Math.max(0, 700 - buildMs));
+      ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
+      const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
+      ov.close(wait);
       ctx.emit('growth:interior', { place: pl.id, stage: pl.stage, inside: true, ms: buildMs, tris: K.stats().tris });
-      setTimeout(() => toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד שולחן או כלי', 'garage', 5200), 900);
+      setTimeout(() => { if (state === 'in') toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד שולחן או כלי', 'garage', 5200); }, wait + 300);
       return true;
     } catch (e) {
       lastErr = e && e.message;
       ctx.warn && ctx.warn('מוסך — פנים: ' + lastErr);
-      dispose(); ov.close(0); state = 'out';
+      restore(); leave(LOAD); LOAD.drop(); ov.close(0); state = 'out';
       call('player', 'setControlEnabled', true);
       toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : 'אי אפשר להיכנס כרגע', 'garage');
       return false;
     }
   }
-  function dispose() {
-    if (!I) return;
-    const R0 = A('render');
-    if (I.view) { I.view.release(); I.view = null; }
-    if (R0 && I.group) R0.remove(I.group);
-    if (I.marks) I.marks.dispose();
-    try { I.K.dispose(); } catch (e) { /* */ }
-    I = null;
-  }
-  function exit() {
-    if (state !== 'in') return false;
-    state = 'exiting'; hint(null);
-    const ov = overlay(curPlace ? curPlace.name : 'המוסך', 'יוצאים…');
+  // המצלמה והשכבה — חזרה לעולם
+  function restore() {
     const R0 = A('render');
     if (R0 && typeof R0.setInterior === 'function') R0.setInterior(0);
     call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera');
-    if (cam && I && I.savedNear != null) { cam.near = I.savedNear; cam.updateProjectionMatrix(); }
-    dispose();
-    if (curPlace) call('player', 'teleport', curPlace.door.x, curPlace.door.z, curPlace.door.heading);
-    call('player', 'setControlEnabled', true);
-    ctx.emit('growth:interior', { place: curPlace && curPlace.id, inside: false });
-    prevMode = 'foot'; state = 'out';
-    ov.close(350);
+    if (cam && I && I.savedNear != null) { cam.near = I.savedNear; cam.updateProjectionMatrix(); I.savedNear = null; }
+  }
+  // יורד מהסצנה, ונשאר בזיכרון לכניסה הבאה (LOAD.release)
+  function leave(LOAD) {
+    if (I) {
+      if (I.view) { I.view.release(); I.view = null; }
+      const R0 = A('render');
+      if (R0 && I.group) R0.remove(I.group);
+      I = null;
+    }
+    if (LOAD) LOAD.release();
+  }
+  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
+  function exit({ smooth = false } = {}) {
+    if (state !== 'in') return false;
+    state = 'exiting'; hint(null);
+    const ov = showOverlay(curPlace ? curPlace.name : 'המוסך', 'יוצאים…', 0, { quick: !ctx.sync, engine: ctx.engine, ...OV, row: ['תודה ולהתראות'] });
+    if (smooth && !ctx.sync) { ov.shown.then(() => { if (state === 'exiting') swapOut(ov); }); return true; }
+    swapOut(ov);
     return true;
   }
-
-  // ---------- הדלתות: נכנסים ויוצאים בהליכה, בלי כפתור (core/walkdoor.js) ----------
-  const DW = { doors: new Map(), sig: '', t: 0, list: [] };
-  const wanted = () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true);
-  function syncDoors() {
-    if (DW.t-- > 0) return DW.list;
-    DW.t = 30; DW.list = places();
-    // קו הקיר של כל שער (הנקודה door — 0.9 מ' לפניו). בכל רענון: places() מחזיר אובייקטים חדשים
-    for (const pl of DW.list) { const fx = Math.sin(pl.door.heading), fz = -Math.cos(pl.door.heading); pl.gate = { x: pl.door.x + fx * 0.9, z: pl.door.z + fz * 0.9, fx, fz, halfW: pl.id === 'showroom' ? 1.9 : 2.5 }; }
-    const sig = DW.list.map((p) => p.id + p.stage + ':' + p.door.x.toFixed(1) + ',' + p.door.z.toFixed(1)).join('|');
-    if (sig === DW.sig) return DW.list;
-    DW.sig = sig;
-    for (const d of DW.doors.values()) d.dispose();
-    DW.doors.clear();
-    for (const pl of DW.list) {
-      const { fx, fz } = pl.gate;
-      DW.doors.set(pl.id, walkDoor(ctx, { id: 'garage:' + pl.id, name: pl.name, at: [pl.gate.x, pl.gate.z], out: [-fx, -fz], halfW: pl.gate.halfW, side: 'enter', open: wanted, go: () => enter(DW.list.find((q) => q.id === pl.id) || pl) }));
+  function swapOut(ov) {
+    restore();
+    leave(curPlace && loadOf(curPlace));
+    if (curPlace) {
+      // 1.2 מ' מעבר לסף, בכיוון ההליכה החוצה; בלי פתח — ליד הדלת הראשית
+      const g = gate, a = g ? arrive([g.sill.x, g.sill.z], g.out, 'exit') : curPlace.door;
+      call('player', 'teleport', a.x, a.z, g ? wrap(Math.atan2(g.out[0], -g.out[1])) : curPlace.door.heading);
+      gate = null;
     }
-    return DW.list;
-  }
-  // ברכב: נוסעים לאט (עד 14 קמ"ש) אל תוך השער הגדול — נכנסים, והרכב מחכה בחוץ. לא באמצע משימה
-  let slowT = 0;
-  function driveIn(p, pl, dt) {
-    const g = pl.gate, dx = p.x - g.x, dz = p.z - g.z, t = dx * g.fx + dz * g.fz, s = Math.abs(-dx * g.fz + dz * g.fx), kmh = p.kmh || 0;
-    const facing = Math.sin(p.heading || 0) * g.fx - Math.cos(p.heading || 0) * g.fz;
-    const ok = pl.id !== 'showroom' && t > -3.6 && t < 3 && s < g.halfW && facing > 0.85 && kmh > 1.5 && kmh < 14 && !call('missions', 'active') && wanted() === true;
-    slowT = ok ? slowT + dt : 0;
-    if (slowT > 0.35) { slowT = 0; enter(pl); }
-  }
-  // יציאה בהליכה: עומדים 1.4 מ' מחוץ לסף, עם הגב למוסך (exit עצמו מחזיר לנקודת הדלת). x — הדלת שיצאו ממנה (מקומי)
-  function walkOut(x, z) {
-    const pl = curPlace, w = I && I.group.localToWorld(new THREE.Vector3(x, 0, z - 2.2));
-    if (!exit() || !pl || !w) return;
-    call('player', 'teleport', w.x, w.z, (pl.door.heading + Math.PI) % (Math.PI * 2));
-  }
-  function stepExits(dt, st) {
-    if (!I.doorsOut) {
-      const sp = I.B.spawn || { x: 0 }, L = [{ x: sp.x, z: 0.85, halfW: curPlace && curPlace.id === 'showroom' ? 1.9 : 2.5 }].concat(I.K.exits || []);
-      I.doorsOut = L.map((e, k) => walkDoor(ctx, { id: 'garage-exit' + k, name: 'היציאה', at: [e.x, e.z], out: [0, -1], halfW: e.halfW, y: 0, side: 'exit', go: () => walkOut(e.x, e.z) }));
-    }
-    for (const D of I.doorsOut) { D.step(dt, st); if (state !== 'in') return; }
+    call('player', 'setControlEnabled', true);
+    ctx.emit('growth:interior', { place: curPlace && curPlace.id, inside: false });
+    state = 'out';
+    ov.close(350);
   }
 
   // ההקשר של פעולה: toast, call, ctx, ו-moveTo(x, z, y, yaw) — מעלית / מעבר קומה (בלי בדיקת קירות), pos() — איפה ההולך
@@ -267,21 +283,57 @@ export function createInteriors(ctx, places) {
   function nearestAction(x, z) {
     let best = null, bd = 1e9;
     const y = I.walker.st.y;
-    for (const a of I.actions) { if (a.exit) continue; if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of I.actions) { if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
     return best;
+  }
+  // הדלתות מבחוץ: אחת לכל פתח; נבנות מחדש כשהשלב (רשימת המקומות) משתנה
+  let outDoors = [], outFor = null;
+  const pose = { x: 0, z: 0, foot: true };
+  const wantedMsg = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  function doorsOf(list) {
+    if (list === outFor) return outDoors;
+    for (const q of outDoors) for (const x of q.doors) x.d.dispose();
+    outFor = list;
+    outDoors = list.map((pl) => ({ pl, on: false, doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-' + i, name: pl.name, at: [g.sill.x, g.sill.z], out: g.out, halfW: g.halfW, side: 'enter', open: wantedMsg, go: () => { enter(pl, g); } }) })) }));
+    return outDoors;
+  }
+  // ברכב: נוסעים לאט (עד 14 קמ"ש) אל תוך שער גדול — נכנסים, והרכב מחכה בחוץ. לא באמצע משימה
+  let slowT = 0, lastFree = null;
+  function driveIn(p, dt) {
+    const kmh = p.kmh || 0; let hit = null;
+    if (kmh > 1.5 && kmh < 14 && !call('missions', 'active') && wantedMsg() === true) for (const q of doorsOf(places())) {
+      if (q.pl.id === 'showroom' || Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z) > 90) continue;
+      for (const { g } of q.doors) {
+        if (g.halfW < 2.2) continue; // דלת של הולכי רגל
+        const fx = -g.out[0], fz = -g.out[1], dx = p.x - g.sill.x, dz = p.z - g.sill.z, t = dx * fx + dz * fz, s = Math.abs(-dx * fz + dz * fx);
+        if (t > -3 && t < 3.5 && s < Math.min(g.halfW, 2.8) && Math.sin(p.heading || 0) * fx - Math.cos(p.heading || 0) * fz > 0.85) { hit = { pl: q.pl, g }; break; }
+      }
+      if (hit) break;
+    }
+    slowT = hit ? slowT + dt : 0;
+    if (slowT > 0.35) { slowT = 0; enter(hit.pl, hit.g); }
   }
   function stepOut(dt) {
     const Pl = A('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
-    const mode = call('player', 'mode');
-    const was = prevMode; prevMode = mode;
+    pose.x = p.x; pose.z = p.z; pose.foot = call('player', 'mode') === 'foot';
+    // הקירות של המתחם והסניף רשומים רק להתנגשות של רכבים: מי שברגל ונכנס לתוך קיר — חוזר לנקודה האחרונה שבחוץ
+    if (pose.foot) { if (call('growth', 'solidAt', p.x, p.z, 0.25)) { if (lastFree && Math.hypot(p.x - lastFree.x, p.z - lastFree.z) < 3) { call('player', 'teleport', lastFree.x, lastFree.z, p.heading); pose.x = lastFree.x; pose.z = lastFree.z; } } else (lastFree || (lastFree = { x: 0, z: 0 })), lastFree.x = p.x, lastFree.z = p.z; }
     let best = null, bd = 1e9;
-    for (const pl of syncDoors()) { const d = Math.hypot(p.x - pl.door.x, p.z - pl.door.z); if (d < bd) { bd = d; best = pl; } }
-    if (!best || bd > 60) { if (hintKey) hint(null); return; }
-    const D = DW.doors.get(best.id);
-    if (D) D.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
-    if (state === 'out' && mode === 'drive') driveIn(p, best, dt); else slowT = 0;
+    for (const q of doorsOf(places())) {
+      let d = Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z);
+      if (d < 150) {
+        for (const { g, d: D } of q.doors) { d = Math.min(d, Math.hypot(p.x - g.sill.x, p.z - g.sill.z)); D.step(dt, pose); if (state !== 'out') return; }
+        q.on = true;
+      } else if (q.on) { q.on = false; for (const x of q.doors) x.d.step(dt, null); }
+      if (d < bd) { bd = d; best = q.pl; }
+    }
+    if (!pose.foot) { driveIn(p, dt); if (state !== 'out') return; } else slowT = 0;
+    // הבנייה ברקע: רק המקום הקרוב; האחרים נעצרים עד שיהיו הקרובים
+    if (best && bd < 500) loadOf(best).approach(bd);
+    if (best !== nearPl) { if (nearPl && (!best || nearPl.id !== best.id)) { const q = LOADS.get(nearPl.id); if (q) q.load.approach(1e9); } nearPl = best; }
+    if (hintKey) hint(null);
   }
   function stepIn(dt) {
     const input = ctx.input, W = I.walker;
@@ -289,8 +341,7 @@ export function createInteriors(ctx, places) {
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
-    stepExits(dt, W.st);
-    if (state !== 'in') return;
+    for (const { d } of I.doors) { d.step(dt, W.st); if (state !== 'in') return; }
     const a = I.near = nearestAction(W.st.x, W.st.z);
     if (a) {
       hint({ keys: ['F'], text: a.text });
@@ -303,10 +354,10 @@ export function createInteriors(ctx, places) {
   function frameIn(dt) {
     if (!I) return;
     I.t += dt;
-    const tod = ctx.clock ? ctx.clock.tod : 12, W = I.walker;
-    I.K.update(I.t, dt, tod);
-    I.K.ambient(dayOf(tod), I.inv); I.K.lightAt(W.st.x, W.st.z, W.st.y);
+    const tod = ctx.clock ? ctx.clock.tod : 12;
+    I.K.update(I.t, dt, tod); I.K.ambient(dayOf(tod), I.inv); I.K.lightAt(I.walker.st.x, I.walker.st.z, I.walker.st.y); // interior_surf
     if (I.marks) I.marks.update(I.t, I.near);
+    const W = I.walker;
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
@@ -324,9 +375,9 @@ export function createInteriors(ctx, places) {
       inside: () => state === 'in',
       state: () => state,
       place: () => (curPlace && state === 'in' ? { id: curPlace.id, stage: curPlace.stage } : null),
-      places: () => places().map((p) => ({ id: p.id, stage: p.stage, name: p.name, door: { ...p.door } })),
+      places: () => places().map((p) => ({ id: p.id, stage: p.stage, name: p.name, door: { ...p.door }, gates: (p.gates || []).map((g) => ({ x: g.x, z: g.z, halfW: g.halfW, sill: { ...g.sill }, out: g.out.slice(), inside: { at: [g.x, g.z + IN_GAP], out: [0, -1] } })) })),
       enter: (id) => { const pl = places().find((p) => p.id === id) || places()[0]; return enter(pl); },
-      exit: () => exit(),
+      exit: (o) => exit(o),
       // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
       view: () => (I && I.view ? I.view.debug() : null),
       viewTestHide: (on) => { if (I && I.view) I.view.testHide(on); return !!(I && I.view); },
@@ -337,10 +388,11 @@ export function createInteriors(ctx, places) {
       // מקומי → עולם (למצלמה המשותפת ולצילומים)
       toWorld(x, y, z) { if (!I) return null; const v = new THREE.Vector3(x, y, z); I.group.localToWorld(v); return { x: v.x, y: v.y, z: v.z }; },
       actions: () => (I ? I.actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
-      run(id) { if (!I) return null; const a = I.actions.find((q) => q.id === id); if (!a) return null; if (a.exit) return exit(); return a.run ? a.run(runCtx()) : null; },
+      run(id) { if (!I) return null; if (id === 'exit') return exit(); const a = I.actions.find((q) => q.id === id); if (!a) return null; return a.run ? a.run(runCtx()) : null; },
       info: () => (I ? { ...I.K.stats(), ms: buildMs, place: curPlace && curPlace.id, stage: curPlace && curPlace.stage, title: I.B.title || '', parts: I.K.parts() } : { inside: false, err: lastErr }),
     },
-    dispose() { if (state === 'in') exit(); dispose(); },
+    dispose() { if (state === 'in') exit(); leave(null); for (const q of LOADS.values()) q.load.drop(); },
   };
 }
+const wrap = (h) => { h %= Math.PI * 2; return h < 0 ? h + Math.PI * 2 : h; };
 export { WARM };
