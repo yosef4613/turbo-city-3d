@@ -647,6 +647,8 @@ const DETAIL_ENV = /* glsl */`
 		// כרום ומתכת מלוטשת: העיר; כל השאר — מפת הסביבה
 		if ( metalnessFactor > 0.5 && material.roughness < 0.3 ) radiance = tcCity( rw, material.roughness, fw, envMapIntensity * kN, nf );
 		else radiance *= kN;
+		// חישוקים ומתכת: נורמל אופקי מחזיר בעיקר כביש כהה — מערבבים את אור הסביבה הממוצע, אחרת החישוק נראה שחור ברחוב
+		if ( metalnessFactor > 0.4 ) radiance = mix( radiance, iblIrradiance * 0.42 + vec3( 0.05 ) * envMapIntensity, 0.55 );
 		iblIrradiance += vec3( 0.1, 0.12, 0.18 ) * nf;
 		// תא הנוסעים: סגור — מעט אור סביבה ובלי מראה
 		radiance *= 1.0 - 0.88 * tcInt;
