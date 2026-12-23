@@ -613,6 +613,8 @@ export function planeMesh(id, liv, opt) {
     const g = groups[p.kind] || (groups[p.kind] = []); g.push([s0, pos.length / 3 - s0]);
     for (const r of p.tyres || []) tyres.push({ x: -r.x, y: r.r, z: -r.y, r: r.r, w: r.w });
     for (const l of p.legs || []) legs.push({ x: -l.x, z: -l.y, y0: l.z0, y1: l.z1, r: l.r }) }
+  // r4-stall-gc: wingY (פונקציה) חולקת הקשר עם הבנייה ומחזיקה את כל הפאות של הדגם לכל המשחק — אחרי ההמרה לרשת הן לא נחוצות
+  m.pieces.length = 0;
   const I = m.info;
   return { position: new Float32Array(pos), color: new Float32Array(col), groups, tyres, legs,
     info: { id, L: I.L, span: I.HS * 2, height: I.finTop, noseZ: -I.yN, tailZ: -(I.yN - I.L), wingY: I.wingZ, type: TYPES[id] } };

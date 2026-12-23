@@ -140,7 +140,7 @@ try {
   });
   ok('רכבים של השחקן חונים בחניות בבית', g.parked.length >= 1 && g.near.every((d) => d < 2.5), JSON.stringify(g));
 
-  // ---- 5) הדלת: E → נכנסים הביתה; בפנים: הולכים, מדרגות, מיטה → חלון שינה; "לנוח שעתיים"; יציאה ----
+  // ---- 5) הדלת: נכנסים בהליכה, בלי כפתור; בפנים: הולכים, מדרגות, מיטה → חלון שינה; "לנוח שעתיים"; יציאה ----
   const d = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home'), P = T.api('player');
     T.setTime(14); T.step(1);
@@ -149,6 +149,8 @@ try {
     const near = H.nearDoor();
     const pr = T.state().ui.prompt;
     T.input.tap('action'); T.step(4);
+    const viaF = H.inside(), go = (h, cond, max = 400) => { const p = P.position(); P.teleport(p.x, p.z, ((h % 6.2831853) + 6.2831853) % 6.2831853); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) T.step(1); T.input.release('up'); T.step(3); return cond(); };
+    go(0, () => H.inside());
     const inside = H.inside(), st = H.stats(), ctrl = P.controlEnabled();
     const w0 = H.interior().walker;
     const wk = H.walker(); const wkOk = !!(wk && wk.house === 'player' && Number.isFinite(wk.eyeY) && wk.climbing === null && wk.free(wk.x, wk.z) === true && wk.free(wk.x + 500, wk.z) === false);
@@ -163,9 +165,9 @@ try {
     const tod = T.state().tod, ev = T.events(30).map((e) => e.type);
     const x = H.exit(); T.step(3);
     const p = P.position();
-    return { near, pr, inside, st, ctrl, wkOk, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
+    return { near, viaF, pr, inside, st, ctrl, wkOk, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
   });
-  ok('בדלת: הנחיה "להיכנס הביתה", E — נכנסים (הפנים נבנה, שליטת השחקן כבויה)', d.near && JSON.stringify(d.pr || '').includes('להיכנס הביתה') && d.inside && d.st.interior > 1000 && d.ctrl === false, `פנים ${d.st.interior} משולשים`);
+  ok('בדלת: אין "להיכנס" בהנחיה, F לא מכניס, וחוצים את הסף בהליכה — נכנסים (הפנים נבנה, שליטת השחקן כבויה)', d.near && !JSON.stringify(d.pr || '').includes('להיכנס') && !d.viaF && d.inside && d.st.interior > 1000 && d.ctrl === false, `פנים ${d.st.interior} משולשים`);
   ok('הולכים בפנים', d.walked > 0.8, d.walked.toFixed(2));
   ok('api: home.walker() — מצב ההולך ובדיקת חסימה (למצלמה המשותפת)', d.wkOk);
   ok('ליד המיטה: "לישון", E → חלון שינה', d.toBed && JSON.stringify(d.prBed || '').includes('לישון') && d.choice, JSON.stringify(d.prBed));
