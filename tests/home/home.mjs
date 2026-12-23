@@ -74,6 +74,7 @@ try {
   // כניסה: השחקן ליד הדלת — F לא עושה כלום, וצועדים פנימה (core/walkdoor.js)
   const enter = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
+    if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(120); } // משחק חדש מתחיל ברכב, ובדלת עוברים רק ברגל
     T.api('player').teleport(d.x, d.z, d.heading); T.step(15);
     const near = H.neighbor.nearDoor();
     T.input.tap('action'); T.step(5);
