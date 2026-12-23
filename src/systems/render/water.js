@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
 import { PALM_POLYS } from '../../shared/palm.js';
 import { atmoUniforms } from './atmo.js';
+import { buildSectors, sectorRange } from './water_cull.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
 // מעל פני הים של המחולל: מונע "הבהוב" מול משטחים שטוחים בגובה 0 (קרקע הגיבוי, הים השטוח שלה ב-0.05)
@@ -677,7 +678,7 @@ const WAVES = [
 ];
 
 // weak — כרטיס מסך משולב חלש (השתקפות זולה בכל רמה) · refl — כפייה לבדיקות/השוואה: 'all' | 'full' | 'cheap' | 'off'
-export function createWater({ quality = 'high', lakes = null, weak = false, refl = null } = {}) {
+export function createWater({ quality = 'high', lakes = null, weak = false, refl = null, sectors = true } = {}) {
   const force = ['all', 'full', 'cheap', 'off'].includes(refl) ? refl : null;
   const baked = bakeMask(lakes);
   const normal = makeNormalTexture(256);
@@ -736,7 +737,14 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   });
   material.alphaToCoverage = true;
   const sizes = { high: 170, medium: 130, low: 100 };
-  let grid = makeGrid(sizes[quality] || 200), coarse = null;
+  // r4-low (water_cull.js): מצויר רק הטריז שבתמונה. ‏sectors = false (‏?wsec=0) — כל הרשת
+  function newGrid(n) {
+    const g = makeGrid(n), G = g.geometry;
+    g.sec = sectors ? buildSectors(G.attributes.position.array, G.index.array, g.spacing) : null;
+    if (g.sec) { G.setIndex(new THREE.BufferAttribute(g.sec.index, 1)); G.setDrawRange(0, g.sec.full); G.userData.full = g.sec.full; }
+    return g;
+  }
+  let grid = newGrid(sizes[quality] || 200), coarse = null;
   const mesh = new THREE.Mesh(grid.geometry, material);
   // השם הזה — world מסתיר את המים הבסיסיים שלו כשהוא קיים בסצנה
   mesh.name = 'render:water';
@@ -1081,6 +1089,8 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     lastPos.set(1e9, 0, 0);
   }
 
+  let cam0 = null;
+  const range = (g, cam) => { if (g.sec) sectorRange(g.sec, g.geometry, cam); };
   const out = {
     mesh,
     bare: lakes === 'later', // מסכה ריקה — חייבים להחליף לפני הציור הראשון
@@ -1088,16 +1098,15 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     renderReflection,
     // r4-fast2x: מים מוסתרים לגמרי — רשת דלילה (6 אלף משולשים ולא 180 אלף): מספיקה לשאילתת ההסתרה של הפריים הבא
     setSeen(on) {
-      if (!coarse) coarse = makeGrid(56);
+      if (!coarse) { coarse = newGrid(56); if (cam0) range(coarse, cam0); }
       const g = on ? grid.geometry : coarse.geometry;
       if (mesh.geometry !== g) mesh.geometry = g;
       if (!on) uniforms.uReflOn.value = 0;
     },
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
-      const n = sizes[q] || 200;
       grid.geometry.dispose();
-      grid = makeGrid(n);
+      grid = newGrid(sizes[q] || 200);
       mesh.geometry = grid.geometry;
       curQ = q; weakGpu = !!isWeak;
       applyCfg();
@@ -1106,6 +1115,9 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     follow(cam) {
       const s = grid.spacing;
       mesh.position.set(Math.round(cam.position.x / s) * s, 0, Math.round(cam.position.z / s) * s);
+      cam0 = cam;
+      cam.updateMatrixWorld();
+      range(grid, cam); if (coarse) range(coarse, cam);
     },
     reflStats: () => ({ ...RS, scale: reflCfg ? reflCfg.scale : 0, every: reflCfg ? reflCfg.every : 0, on: Math.round(uniforms.uReflOn.value * 100) / 100 }),
     // לבדיקות: המועמדים (אריחים / ציוני דרך) ומה נכנס, מנקודת הסינון האחרונה
@@ -1137,5 +1149,6 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   // לכלי המדידה (tests/perf/calls.mjs): דרך הרשת בסצנה, בלי להרחיב את ה-api של render
   mesh.userData.reflStats = out.reflStats;
   mesh.userData.reflDebug = out.reflDebug;
+  mesh.userData.first = false; // לבדיקה (low_check.mjs): סדר הציור הקודם — המים לפני הכבישים גם ב-low
   return out;
 }

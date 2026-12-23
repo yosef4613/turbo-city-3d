@@ -2,6 +2,7 @@
 // איחוד השכבות למאגר אחד לזוג (B במראה), אריזת הנורמלים והצבעים, הקופסאות החוסמות ותאי הצל הקרוב.
 // רץ ב-Worker (tiles_worker.js) במקביל לשאר עליית המשחק; בלי Worker — אותה פונקציה בחוט הראשי, בחתיכות.
 // שכבה = { p, n, c, f, q, count } (המערכים של Geo — geo.js; יכולים להיות ארוכים מ-count).
+import { cellsOf, wallPairs } from './occlusion.js';
 
 const VERT = 0, HTHIN = 1, HWIDE = 2;       // קרקע: אנכי · אופקי צר · אופקי רחב
 const SMALL = 1, MIDT = 2, HUGE = 3;        // "שאר הקירות": קטן · דק · רחב (ופנסים/נורות)
@@ -193,6 +194,9 @@ export function packPair({ A, B, opt }) {
       which, wr, gr, pz,
       wBox: wr[1] + wr[3] > 0 ? rangeBox(W.p, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3])) : null,
       gBox: gr[1] > 0 ? rangeBox(G.p, gr[0], gr[0] + gr[1]) : null,
+      // התאים להסתרה (occlusion.js)
+      wc: wr[1] + wr[3] > 0 ? cellsOf(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3])) : null,
+      gc: gr[1] > 0 ? cellsOf(G, gr[0], gr[0] + gr[1]) : null,
     });
     if (W) for (const c of shadowCells(W.p, sh[0], sh[1], opt.cell)) cells.push(c);
   };
@@ -207,7 +211,13 @@ export function packPair({ A, B, opt }) {
     if (pair.g2[1] > 0) pair.gBox = rangeBox(G.p, ga.ht, gb.ht1);
   }
   const attrs = (B0) => (B0 && B0.n ? indexed(B0) : null);
-  return { w: attrs(W), g: attrs(G), sides, pair, cells };
+  // הקירות החוסמים (occlusion.js): הבניינים, ו"שאר הקירות" (בנייני ציון, גדרות, מחסנים) — רק מה שמצויר בכל רמות הפירוט (רחב, לא פנסים)
+  const occ = [];
+  for (const t of all) {
+    const c = cw.get(t), Q = t.walls && t.walls.q;
+    for (const w of [wallPairs(t.bld, t.bldFar), t.walls ? wallPairs(t.walls, t.walls, (g, i) => c[i / 3] === HUGE && Q[i * 4] !== opt.lamp && Q[i * 4] !== opt.glow) : null]) if (w && w.length) occ.push(w);
+  }
+  return { w: attrs(W), g: attrs(G), sides, pair, cells, occ };
 }
 // המאגרים של שכבה / תוצאה — להעברה בלי העתקה (postMessage)
 export function transfers(o) {
