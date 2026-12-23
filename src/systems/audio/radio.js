@@ -208,7 +208,7 @@ export function createRadio(o) {
     if (itemT0(it) == null) it.T0 = now + 0.06 - a;                 // הפריט הראשון בסשן — מתחיל ברגע שהקטע מוכן
     if (!it.g) { it.g = ac.createGain(); it.g.channelInterpretation = 'discrete'; it.g.connect(S.g); if (a > 0.5) { it.g.gain.setValueAtTime(0, now); it.g.gain.linearRampToValueAtTime(it.gain, now + 0.35); } else it.g.gain.value = it.gain; }
     const at = it.T0 + a - LEAD, src = ac.createBufferSource(); src.buffer = buf; src.connect(it.g);
-    if (at >= now + 0.01) src.start(at); else { const off = now + 0.02 - at; if (off >= buf.duration) return; st.stats.late++; src.start(now + 0.02, off); }
+    if (at >= now + 0.01) src.start(at); else { const off = now + 0.02 - at; if (off >= buf.duration) return; st.stats.late++; if (a > 0.5) o.emit('audio:late', { what: 'radio', ms: Math.round(off * 1000), title: it.title }); src.start(now + 0.02, off); } // הקופסה השחורה
     const c = { it, a, src, end: at + buf.duration };
     src.onended = () => { try { src[DC](); } catch (e) { /* */ } const i = st.chunks.indexOf(c); if (i >= 0) st.chunks.splice(i, 1); };
     st.chunks.push(c);

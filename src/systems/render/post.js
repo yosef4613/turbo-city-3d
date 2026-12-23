@@ -1,7 +1,8 @@
 // ציור ואווירה — עיבוד אחרי הציור (postprocessing 6.39): MSAA במאגר HDR (HalfFloat), זוהר (bloom, mipmap blur),
-// מיפוי צבעים (ACES — PLAN 15.2; AgX כחלופה), ויגנט עדין (0.25). בלי SMAA (MSAA במקומו), בלי עיוות כרומטי.
+// מיפוי צבעים (tone.js; ‏ACES / AgX — ?tone=), ויגנט עדין (0.25). בלי SMAA (MSAA במקומו), בלי עיוות כרומטי.
 // אם משהו נכשל — null, והציור ממשיך ישירות (טון ACES של three).
 import * as THREE from 'three';
+import { TONE_GLSL } from './tone.js';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, Effect, BlendFunction } from 'postprocessing';
 
 // ניקוי NaN/Inf לפני ה-bloom (סבב 3, דוח ה-GPU של הבעלים: מלבן שחור על 84–92% מהמסך רק עם postfx, רק ב-GPU אמיתי).
@@ -43,6 +44,14 @@ class SharpenEffect extends Effect {
   }
 }
 
+// הטון שלנו (tone.js) — אותה פונקציה שהחומרים מחילים בעצמם ב-low. החשיפה: renderer.toneMappingExposure, בכל פריים
+class TcToneEffect extends Effect {
+  constructor() {
+    super('TcTone', 'uniform float exposure;\n' + TONE_GLSL + 'void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) { outputColor = vec4( tcTone( inputColor.rgb * exposure ), inputColor.a ); }',
+      { blendFunction: BlendFunction.SRC, uniforms: new Map([['exposure', new THREE.Uniform(1)]]) });
+  }
+}
+
 export const POST_Q = {
   high: { msaa: 4, bloom: true, levels: 7 },
   medium: { msaa: 2, bloom: true, levels: 5 },
@@ -52,7 +61,7 @@ export const POST_Q = {
 // rgb11 (r6-gpu, ‏low — ‏HD 620, זיכרון משותף): מאגרי הסצנה ב-R11F_G11F_B10F (‏4 בתים לפיקסל, עדיין HDR — בלי סימן ובלי
 // אלפא) במקום RGBA16F (‏8 בתים): כל פרגמנט שנכתב, וכל קריאה במעבר הטון — חצי רוחב פס. צריך EXT_color_buffer_float
 // (בלעדיו — HalfFloat כמו קודם). ‏?rt16=1 — כבוי (השוואה).
-export function createPost({ renderer, scene, camera, level = 'high', tone = 'aces', rgb11 = false }) {
+export function createPost({ renderer, scene, camera, level = 'high', tone = 'tc', rgb11 = false }) {
   const q = POST_Q[level] || POST_Q.high;
   const gl = renderer.getContext();
   const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
@@ -79,7 +88,8 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
   // רק כשיש bloom (ב-low אין — פיקסל NaN נשאר פיקסל אחד, וחוסכים מעבר)
   if (q.bloom) composer.addPass(new EffectPass(camera, new SanitizeEffect()));
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.92, luminanceSmoothing: 0.35, intensity: 0.4, radius: 0.72, levels: q.levels });
-  const toneMap = new ToneMappingEffect({ mode: tone === 'agx' ? ToneMappingMode.AGX : ToneMappingMode.ACES_FILMIC });
+  const own = tone !== 'aces' && tone !== 'agx';
+  const toneMap = own ? new TcToneEffect() : new ToneMappingEffect({ mode: tone === 'agx' ? ToneMappingMode.AGX : ToneMappingMode.ACES_FILMIC });
   const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.25 });
   // low — חידוד לרזולוציה דינמית (לפני הטון: עובד על הצבע הליניארי של המאגר)
   const sharpen = level === 'low' ? new SharpenEffect() : null;
@@ -120,7 +130,7 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     setBloom(intensity) { if (q.bloom) bloom.intensity = intensity; },
     // חוזק החידוד (0–1): לפי שיעור הרזולוציה — ב-100% כבוי
     setSharpen(v) { if (sharpen) sharpen.uniforms.get('strength').value = v; },
-    render(dt) { composer.render(dt); },
+    render(dt) { if (own) toneMap.uniforms.get('exposure').value = renderer.toneMappingExposure / 0.6; composer.render(dt); },
     dispose() { composer.dispose(); },
   };
 }
