@@ -87,7 +87,7 @@ async function run(vp, tag) {
     T.step(2);
     const E = T.api('economy');
     E.add(6000, 'test');
-    for (const f of ['jobs:delivery', 'jobs:taxi', 'jobs:tow']) E.unlock(f);
+    for (const f of ['garage', 'jobs:delivery', 'jobs:taxi', 'jobs:tow']) E.unlock(f);
     const pos = T.api('player').position();
     const list = E.businesses();
     const d = list.map((b) => ({ id: b.id, d: pos && b.x != null ? Math.round(Math.hypot(pos.x - b.x, pos.z - b.z)) : null, avail: b.available }));

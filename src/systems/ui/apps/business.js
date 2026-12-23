@@ -110,7 +110,7 @@ export default function create(K) {
   function card(b) {
     const side = b.owned ? h('span', { class: 'pill ok', text: 'שלך' })
       : b.available ? h('span', { class: 'pill gold' }, mny(b.price))
-        : h('span', { class: 'pill' }, iconEl('lock', 12, tok['tc-mut']), b.reason && b.reason.startsWith('נפתח בפרק') ? b.reason.replace('נפתח ', '') : mny(b.price));
+        : h('span', { class: 'pill' }, iconEl('lock', 12, tok['tc-mut']), b.locked && b.reason.startsWith('נפתח') ? 'פרק ' + b.chapter : mny(b.price));
     const head = h('div', { class: 'bz-row' },
       h('div', { class: 'bz-lg' }, logo(b, 66, 44)),
       h('div', { class: 'bz-tx' }, h('b', { text: short(b) }), h('small', { text: [addr(b) || b.type, b.owned && b.level > 1 ? 'רמה ' + b.level : b.group === 'biz' ? b.kind : ''].filter(Boolean).join(' · ') })),
@@ -191,7 +191,7 @@ export default function create(K) {
     if (!show.length) out.push(empty('shop', 'עוד אין לך נכסים. הראשון עולה פחות מ-₪500, ומחזיר את עצמו תוך שעת משחק אחת.'));
     let lock = 0;
     for (const b of show) {
-      if (!b.owned && b.reason && b.reason.startsWith('נפתח בפרק') && b.chapter !== lock) { lock = b.chapter; out.push(sec('נפתח בפרק ' + b.chapter)); }
+      if (b.locked && b.chapter !== lock) { lock = b.chapter; out.push(h('div', { class: 'bz-lock' }, iconEl('lock', 14, tok['tc-mut']), h('span', { text: b.reason }))); }
       out.push(card(b));
     }
     if (keepScroll && lastView === 'bizinfo') { const s = keepScroll; requestAnimationFrame(() => { K.body.scrollTop = s; }); }

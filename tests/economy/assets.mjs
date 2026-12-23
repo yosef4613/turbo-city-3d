@@ -53,10 +53,12 @@ try {
     o.doors = E.businesses('biz').filter((b) => !['mall', 'fuel'].includes(b.id)).filter((b) => { const d = D.get(b.building); return !d || Math.hypot(d.x - b.x, d.z - b.z) > 0.3 || d.biz !== b.id; }).map((b) => b.id);
     // מקום ובנק
     E.add(3000, 'test');
+    o.gate = [E.whyNot('corner'), E.businesses().some((b) => b.available)]; E.unlock('garage'); // סוף משימה 2
     door('cafe'); o.far = [E.canBuyHere('corner'), E.buy('corner').ok, E.whyNot('corner')];
     door('corner'); const m0 = E.money(); o.here = [E.canBuyHere('corner'), E.buy('corner').ok, m0 - E.money() === E.price('corner') - 100, E.own('corner'), E.buy('corner').ok];
     o.rank = E.standing(); E.sellBusiness('corner'); const mm = E.money(); E.buyBusiness('corner'); o.again = mm - E.money() === E.price('corner'); T.step(200);
     o.locked = [E.buy('mall').ok, E.whyNot('mall')];
+    o.xp0 = [E.whyNot('sole'), E.whyNot('co_port')]; for (let i = 0; i < 12; i++) T.emit('job:completed', { job: 'taxi', pay: 5000 }); o.xp1 = [E.career().xp, E.whyNot('sole'), E.whyNot('co_port')];
     const bk = E.nearestBank(); go(bk.x, bk.z); o.bank = [E.atBank(), E.buy('bakery').ok, E.own('bakery')];
     T.step(30); o.signs = T.state().economy.signs;
     // רמה ועובד
@@ -83,9 +85,11 @@ try {
   });
   ok('הדלתות ברשימה הן הדלתות שבעיר', r.doors.length === 0, r.doors.join());
   ok('רחוק מהנכס — לא קונים, עם סיבה', !r.far[0] && !r.far[1] && /בנק המפרץ/.test(r.far[2]), r.far[2]);
+  ok('לפני משימה 2 לא קונים, עם הסבר', /קודם תכיר את העיר/.test(r.gate[0]) && !r.gate[1], r.gate[0]);
   ok('ליד הדלת — קונים פעם אחת, במחיר הנכון', r.here.join() === 'true,true,true,true,false', r.here.join());
   ok('אבן דרך: תואר ומענק פעם אחת', r.rank.title === 'בעל עסק' && r.rank.next.n === 5 && r.again, JSON.stringify(r.rank));
   ok('נכס של פרק מאוחר נעול', !r.locked[0] && /פרק/.test(r.locked[1]), r.locked[1]);
+  ok('דרגת הנהג פותחת נכסים בלי הסיפור, חוץ מנכסי הסיפור', /5,000 XP בעבודות/.test(r.xp0[0]) && !/נפתח/.test(r.xp1[1]) && /^נפתח בפרק 5$/.test(r.xp1[2]), JSON.stringify([r.xp0, r.xp1]));
   ok('בבנק המפרץ קונים נכס אחר', r.bank.every(Boolean), r.bank.join());
   ok('השלט "בבעלות טורבו" בעולם', r.signs === 2, r.signs + ' שלטים');
   ok('רמה ועובד מעלים את ההכנסה', r.grow[1] > r.grow[0] && r.grow[2] > r.grow[1] && r.grow[3] === 2 && !!r.grow[4], r.grow.join());

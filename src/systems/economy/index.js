@@ -3,7 +3,7 @@
 // הנכסים לקנייה (holdings.js: 45 נכסים ו-4 חברות, הרשימה ב-assets.js), 5 העבודות (שכר לפי מרחק/זמן/מקום, XP ודרגות), פתיחת יכולות לפי הסיפור.
 // לא נוגעת ב-DOM: המסך של המוסך הוא של ui (אפליקציית המוסך בטלפון) — כאן הנתונים (garageView) והפעולות.
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
-import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars, damage01 } from './model.js';
+import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, assetLock, partEffect, statBars, damage01 } from './model.js';
 import { createHoldings } from './holdings.js';
 import { createLive } from './live.js';
 import { createPortMark } from './port_mark.js';
@@ -72,6 +72,9 @@ export default function create() {
     ctx.emit('money:changed', { money, delta, reason: reason || '' });
   }
 
+  const jobXp = () => { let xp = 0; for (const s of Object.values(jobs)) xp += s.xp || 0; return xp; };
+  // נעילת נכס (model.js assetLock). story — קנייה מהסיפור או מבדיקה (buyBusiness): בלי התנאי של משימה 2
+  const lockOf = (a, story) => assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
   function lockReason(unlock, ch, price) {
     if (unlock && !isUnlocked(unlock)) return UNLOCK_TEXT[unlock] || 'עוד לא נפתח';
     if (ch && cur() < ch) return `נפתח בפרק ${ch}`;
@@ -388,9 +391,7 @@ export default function create() {
     // r7-hud: הדרגה הכללית לתצוגה (קריאה בלבד) — סכום ה-XP של כל העבודות, על אותה טבלת דרגות.
     // {xp, rank, name, lo (ה-XP בתחילת הדרגה), next (לדרגה הבאה, או null), progress 0..1, max (מספר הדרגות)}
     career() {
-      let xp = 0;
-      for (const s of Object.values(jobs)) xp += s.xp || 0;
-      const r = rankInfo(xp, cfg.jobs.ranks);
+      const r = rankInfo(jobXp(), cfg.jobs.ranks);
       return { xp: r.xp, rank: r.rank, name: r.name, lo: cfg.jobs.ranks.xp[r.rank - 1] || 0, next: r.next, progress: Math.round(r.progress * 1000) / 1000, max: cfg.jobs.ranks.xp.length };
     },
 
@@ -493,7 +494,7 @@ export default function create() {
           if (ch.missions && ch.missions.length) lastOfChapter.add(ch.missions[ch.missions.length - 1]);
         }
       }
-      hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
+      hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason, lockOf });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
       portMark = createPortMark(ctx, () => api.own('co_port'));

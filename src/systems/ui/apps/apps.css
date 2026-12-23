@@ -86,6 +86,8 @@
 .tcui .bz-rank-t b { font-size: var(--tc-fs-md); font-weight: 700; color: var(--tc-gold); }
 .tcui .bz-rank-t small { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
 .tcui .bz-rank .meter { height: 5px; }
+.tcui .bz-lock { display: flex; align-items: center; gap: 7px; margin: 12px 2px 7px; font-size: var(--tc-fs-sm); font-weight: 600; color: var(--tc-mut); line-height: 1.4; }
+.tcui .bz-lock .ico { flex: none; }
 /* אירוע בעסק */
 .tcui .bz-ev { margin: 2px 0 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; border-color: color-mix(in srgb, var(--tc-gold) 60%, transparent); }
 .tcui .bz-ev-h { display: flex; align-items: center; gap: 8px; }

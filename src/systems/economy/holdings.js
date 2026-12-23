@@ -9,7 +9,7 @@ const RENAMED = { cinema: 'books' };
 const BANK_BRAND = 'bay';
 const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null });
 
-export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
+export function createHoldings({ ctx, cfg, call, money, change, lockReason, lockOf }) {
   const has = (id) => !['missing', 'failed', 'fallback'].includes(ctx.status(id));
   const C = cfg.businesses, list = ASSETS.filter((a) => !a.needs || has(a.needs)); // חנות החווה — רק כשיש חווה
   const by = new Map(list.map((a) => [a.id, a]));
@@ -55,7 +55,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
     const a = by.get(id);
     if (!a) return 'הנכס לא קיים';
     if (biz[id].owned) return 'הנכס כבר שלך';
-    return lockReason(null, a.chapter, price.get(id)) || (where(id) ? null : C.whereText);
+    return lockOf(a) || lockReason(null, 0, price.get(id)) || (where(id) ? null : C.whereText);
   }
 
   const owned = () => list.reduce((n, a) => n + (biz[a.id].owned ? 1 : 0), 0);
@@ -70,7 +70,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
   }
   function take(id, at = null) {
     const a = by.get(id);
-    if (!a || biz[id].owned || lockReason(null, a.chapter, price.get(id))) return false;
+    if (!a || biz[id].owned || lockOf(a, true) || lockReason(null, 0, price.get(id))) return false;
     change(-price.get(id), 'business:buy:' + id, 'business');
     Object.assign(biz[id], fresh(), { owned: true, earned: biz[id].earned });
     ctx.emit('business:bought', { id, group: a.group, price: price.get(id), at });
@@ -99,12 +99,12 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
       for (const a of list) {
         if (group && a.group !== group) continue;
         const s = biz[a.id], inc = income(a), pr = price.get(a.id);
-        const reason = s.owned ? null : lockReason(null, a.chapter, pr);
+        const lock = s.owned ? null : lockOf(a), reason = s.owned ? null : lock || lockReason(null, 0, pr);
         out.push({
           id: a.id, group: a.group, name: a.name, price: pr, income: inc, base: a.income, owned: s.owned, poi: null,
           brand: a.brand, type: a.type, kind: a.kind, colors: a.colors, slogan: a.slogan, note: a.note, chapter: a.chapter,
           till: Math.floor(s.till), cap: inc * C.tillHours, earned: Math.round(s.earned), sell: api.sellPrice(a.id),
-          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
+          level: s.lv, worker: s.w, available: !s.owned && !reason, reason, locked: !!lock, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
         });
       }
       return out;

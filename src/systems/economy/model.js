@@ -101,6 +101,18 @@ export function tillAfter(b, prev, hours, tillHours) {
 export const paybackOf = (cfg, a) => cfg.businesses.payback[a.kind];
 /** המחיר: ההכנסה לשעה × דקות ההחזר (שעת משחק = דקה) */
 export const priceOf = (cfg, a) => a.income * paybackOf(cfg, a);
+/**
+ * למה הנכס עוד לא נפתח (או null): הקנייה הראשונה אחרי משימה 2, ואז לפי הפרק או לפי דרגת הנהג — מה שבא קודם.
+ * st: {ready — משימה 2 הושלמה, chapter, xp — סכום ה-XP של העבודות}
+ */
+export function assetLock(cfg, a, st) {
+  const C = cfg.businesses, need = C.openXp[a.chapter];
+  if (!st.ready && st.chapter < 2) return C.firstNeed.text;
+  if (st.chapter >= a.chapter || (!a.story && need != null && st.xp >= need)) return null;
+  if (a.story || need == null) return `נפתח בפרק ${a.chapter}`;
+  const R = cfg.jobs.ranks, r = R.xp.indexOf(need);
+  return `נפתח בפרק ${a.chapter}, או ${r > 0 ? `בדרגת ${R.names[r]} בעבודות` : `עם ${need.toLocaleString('en-US')} XP בעבודות`}`;
+}
 /** תוספת קבועה: חלק מההכנסה הבסיסית, לפחות ₪1 לשעה */
 const part = (a, k) => Math.max(1, Math.round(a.income * k));
 /** השדרוג לרמה level: {level, add, price} */

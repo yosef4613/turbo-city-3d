@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ASSETS } from '../../src/systems/economy/assets.js';
-import { quoteJob, priceOf } from '../../src/systems/economy/model.js';
+import { quoteJob, priceOf, assetLock } from '../../src/systems/economy/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const json = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', p), 'utf8'));
@@ -25,10 +25,11 @@ void side;
 export function pace(mode, thrifty, assets = ASSETS.filter((a) => !a.needs), opens = 0) {
   const S = { t: 0, money: cfg.startMoney, ch: 1, xp: 0, inc: 0, open: new Set(), garage: false }, got = [], up = [];
   const wish = thrifty ? [] : cfg.upgrades.order.flatMap((p) => cfg.upgrades.parts[p].levels.map((l) => ({ price: l.price, ch: l.chapter || 1, need: l.unlock }))).sort((a, b) => a.price - b.price);
-  const left = assets.map((a) => ({ id: a.id, price: priceOf(cfg, a), inc: a.income, ch: a.chapter })).sort((a, b) => a.price - b.price);
+  const left = assets.map((a) => ({ id: a.id, price: priceOf(cfg, a), inc: a.income, a })).sort((a, b) => a.price - b.price);
+  const lock = (a) => assetLock(cfg, a, { ready: S.garage, chapter: S.ch, xp: S.xp });
   const buy = () => { for (;;) {
     // שחקן רגיל: שדרוג פתוח קודם לנכס, לסירוגין (לא מחכה לשדרוג נעול)
-    const w = wish.find((x) => x.ch <= S.ch && S.open.has(x.need)), b = S.t >= opens ? left.find((x) => x.ch <= S.ch) : null;
+    const w = wish.find((x) => x.ch <= S.ch && S.open.has(x.need)), b = S.t >= opens ? left.find((x) => !lock(x.a)) : null;
     const it = w && (!b || up.length <= got.length) ? w : b; if (!it || S.money - (thrifty ? 0 : cfg.reserve) < it.price) return;
     S.money -= it.price; if (it === w) { up.push(S.t); wish.splice(wish.indexOf(w), 1); } else { S.inc += it.inc; got.push([Math.round(S.t), it.id]); left.splice(left.indexOf(it), 1); }
   } };
@@ -43,13 +44,13 @@ export function pace(mode, thrifty, assets = ASSETS.filter((a) => !a.needs), ope
   buy();
   for (const m of missions) {
     for (let i = 0; i < m.dur; i++) minute(false);
-    S.money += m.money; m.unlock.forEach((u) => S.open.add(u)); if (m.id === 'm02') S.open.add('garage');
+    S.money += m.money; m.unlock.forEach((u) => S.open.add(u)); if (m.id === 'm02') { S.open.add('garage'); S.garage = true; }
     if (m.last) S.ch = Math.min(6, m.ch + 1); buy();
     if (mode === 'jobs' && [...S.open].some((u) => /^jobs:/.test(u))) break;
     if (mode === 'mix') for (let i = 0; i < Math.round(m.dur * A.sideRatio[m.ch]); i++) minute(true);
   }
   const storyEnd = S.t;
-  while (S.t < 1200 && left.some((x) => x.ch <= S.ch)) minute(mode !== 'story');
+  while (S.t < 1500 && left.length) minute(mode !== 'story');
   const at = (n) => (got[n - 1] ? got[n - 1][0] : null);
   return { mode, thrifty, storyEnd: Math.round(storyEnd), n: got.length, chapter: S.ch, first: at(1), third: at(3), fifth: at(5), tenth: at(10), twenty: at(20) };
 }
