@@ -160,6 +160,9 @@ const FN = {
     for (const h of [19.2, 4.6, 5.0, 5.4]) { S.seg = 'twilight ' + h; T.setTime(h); await S.run('דמדומים', h > 19 ? 45 * 12 : 45 * 24); }
     const out = {}; for (const k of ['clear', 'cloudy', 'rain', 'storm', 'fog', 'clear']) { S.seg = 'weather ' + k; try { R.setWeather(k, 0.1); } catch (e) { out[k] = e.message; } await S.run('מזג', 60); T.setTime(22); await S.run('לילה', 20); T.setTime(12); await S.run('יום', 20); }
     return { programs: [n0, R.renderer().info.programs.length], ...out }; },
+  // החלפת איכות באמצע נסיעה (הבקר האוטומטי עושה את זה לבד): כמה תוכניות מתקמפלות ובכמה זמן
+  quality: async () => { const S = window.__SD, T = S.T, R = S.A('render'); S.calm(); const n = () => R.renderer().info.programs.length, out = [n()];
+    for (const q of ['medium', 'low', 'medium', 'low']) { S.seg = 'quality ' + q; T.settings.set('quality', q); await S.run('איכות', 90); out.push(n()); } return { programs: out }; },
   // יוצאים מהשדה לפינה הצפון-מזרחית וחוזרים (השחזור של התקיעה בעבודת שירותי הקרקע, בלי ההמתנה)
   air: async () => { const S = window.__SD, W = S.A('world'), P = S.A('player'); S.calm(); S.seg = 'air'; const a = W.poi('airport_terminal'), b = W.poi('hills_lookout');
     await S.run('ליד', 60); P.teleport(b.x, b.z, 0); await S.run('רחוק', 45 * 6);
@@ -205,14 +208,16 @@ const segOut = [];
 for (const leg of legs) {
   if (leg[0] === 'drive' && (driveSec > MIN * 60 || nLeg++ >= only)) continue;
   let tp0 = 0;
-  if (PROF) { const a = await page.evaluate(() => performance.now()); await cdp.send('Profiler.start'); const b = await page.evaluate(() => performance.now()); tp0 = (a + b) / 2; }
+  if (PROF) { await cdp.send('Profiler.start'); tp0 = await page.evaluate(() => { const f = function tcSyncMark() { const t = performance.now(); while (performance.now() - t < 12); return t; }; return f(); }); }
   const s0 = await page.evaluate(() => window.__SD.simSec), h0 = await page.evaluate(() => window.__SD.heavy.length);
   await page.evaluate(() => { window.__SD.fresh = true; });
   let r; try { r = await page.evaluate(`(${FN[leg[0]].toString()})(${JSON.stringify(leg)})`); } catch (e) { r = { err: e.message.split('\n')[0] }; }
   const s1 = await page.evaluate(() => window.__SD.simSec); if (leg[0] === 'drive') driveSec += s1 - s0;
   if (PROF) {
     const { profile } = await cdp.send('Profiler.stop');
-    const ts = []; let t = 0; for (const d of profile.timeDeltas) { t += d; ts.push(tp0 + t / 1000); }
+    const ts = []; let t = 0; for (const d of profile.timeDeltas) { t += d; ts.push(t / 1000); }
+    // יישור השעונים: הדגימה הראשונה של tcSyncMark = הרגע שבו היא התחילה
+    { const id = new Set(profile.nodes.filter((n) => n.callFrame.functionName === 'tcSyncMark').map((n) => n.id)); const k = profile.samples.findIndex((x) => id.has(x)); const off = tp0 - (k >= 0 ? ts[k] : 0); for (let i = 0; i < ts.length; i++) ts[i] += off; }
     const byId = new Map(profile.nodes.map((n) => [n.id, n])); for (const n of profile.nodes) for (const c of n.children || []) byId.get(c).parent = n;
     const heavy = await page.evaluate((h0) => window.__SD.heavy.slice(h0).map((h, i) => ({ i: i + h0, t0: h.t0, t1: h.t1 })), h0);
     const res = {};

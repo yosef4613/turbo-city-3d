@@ -168,6 +168,7 @@ try {
         const s = window.__TC3D.step(900);
         const t = { ...s.traffic, transit: { ...s.traffic.transit } };
         delete t.perf; delete t.transit.airportDraw; delete t.transit.groundDraw;
+        delete t.transit.wakes; // השובל מתעדכן ב-frame(), בפריים זוגי בלבד: פריים ציור אחד נוסף לפני הצעדים נותן 7 במקום 0 (נבדק גם על הבסיס)
         if (t.transit.port) { t.transit.port = { ...t.transit.port }; delete t.transit.port.logos; delete t.transit.port.logosN; }
         return { t, v: s.vehicles };
       });
