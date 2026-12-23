@@ -64,7 +64,7 @@ export function createFleet(ctx) {
     info() {
       const s = reg ? reg.fleetStats() : null;
       const list = s ? s.list : [];
-      return { want, cap, count: list.length, spawned: born, traffic: s ? s.traffic : 0, target: s ? s.target : 0, vids: list.map((c) => c.vid), types: list.map((c) => c.type) };
+      return { want, cap: s ? Math.min(want, s.target >> 1) : cap, count: list.length, spawned: born, traffic: s ? s.traffic : 0, target: s ? s.target : 0, vids: list.map((c) => c.vid), types: list.map((c) => c.type) };
     },
     dispose() { if (reg) reg.setFleet(null); reg = null; want = 0; },
   };

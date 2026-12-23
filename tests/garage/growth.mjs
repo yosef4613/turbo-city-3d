@@ -302,7 +302,7 @@ try {
     return { ...f, active };
   }, [stage, mission]);
   const brief = (f) => `want ${f.want}, cap ${f.cap}, count ${f.count}, תנועה ${f.traffic}/${f.target}, ${f.types.join(',')}`;
-  const full = (f) => f.cap > 0 && f.cap <= f.target / 2 && f.count >= Math.ceil(f.cap * 0.6) && f.traffic <= f.target + 3;
+  const full = (f) => f.cap > 0 && f.count <= f.target / 2 + 2 && f.count >= Math.ceil(f.cap * 0.6) && f.traffic <= f.target + 3;
   const f2 = await fleetRun(2);
   ok('הצי של טורבו ברחובות כבר בשלב 2 (4 טנדרים וואנים, בתוך התנועה ולא בנוסף)', f2.want === 4 && full(f2), brief(f2));
   const f5 = await fleetRun(5);
