@@ -483,7 +483,7 @@ const pier_chest = {
     else st.cam.go({ x: m.x - fx * 0.55 + rx * 1.0, y: y + 1.95, z: m.z - fz * 0.55 + rz * 1.0, lx: m.x + fx * 0.6 + rx * 0.1, ly: y + 1.12, lz: m.z + fz * 0.6 + rz * 0.1, fov: 46 }, { x: m.x - fx * 0.25 + rx * 0.62, y: y + 1.82, z: m.z - fz * 0.25 + rz * 0.62, lx: m.x + fx * 0.62 + rx * 0.12, ly: y + 1.14, lz: m.z + fz * 0.62 + rz * 0.12, fov: 40 }, 7);
   },
   interact(M, s, st, E) {
-    const p = E.pos(), c = REAL.rt(E); if (p.vid) { if (st.phase !== 'off') return false; P(E).exit(); return true; } // גם F מוריד למזח
+    const p = E.pos(), c = REAL.rt(E); if (p.vid) { if (!pier_chest.aboard(st, E)) return false; P(E).exit(); return true; } // גם F מוריד למזח
     if (st.phase === 'pick' && near(p, pier_chest.boatAt(st, E), 6)) {
       c.cargo = c.cargo.filter((q) => q !== st.box); st.box.state = 'carry'; st.box.vid = null; c.hand = st.box; P(E).setAction('carryHeavy', { prop: st.box.group }); REAL.act(M, s, E, 'unload', st.box); st.phase = 'carry'; sfx(E, 'pickup', 0.7); E.stepChanged(M); return true;
     }
@@ -498,15 +498,19 @@ const pier_chest = {
     }
     return false;
   },
+  // עדיין בסירה (או ברכב) ליד המזח: קודם יורדים. שמירה שנטענה כשיוסף בסירה פותחת ישר בשלב התיבה, ו-F לא עשה שם כלום
+  aboard(st, E) { const p = E.pos(); return !!p.vid && (st.phase === 'off' || dist(p, st.spot) < 25); },
   target(M, s, st, E) {
     const p = E.pos();
+    if (pier_chest.aboard(st, E)) return null;
     if (st.phase === 'pick') { const b = pier_chest.boatAt(st, E); return near(p, b, 5.6) ? null : { x: b.x, z: b.z, radius: 4.5, label: 'התיבה' }; }
     if (st.phase === 'carry' || st.phase === 'open') return near(p, st.spot, 2.1) ? null : { x: st.spot.x, z: st.spot.z, radius: 1.4, label: st.phase === 'carry' ? 'המקום על המזח' : 'התיבה' };
     return null;
   },
   objective(M, s, st, E) {
     const k = KEY(), t = pier_chest.target(M, s, st, E);
-    if (st.phase === 'off') return E.pos().vid ? 'E — רד מהסירה למזח' : 'גש אל הסירה';
+    if (pier_chest.aboard(st, E) && st.phase !== 'look') return 'E — רד מהסירה למזח';
+    if (st.phase === 'off') return 'גש אל הסירה';
     if (st.phase === 'pick') return t ? 'גש אל הסירה' : `${k} — הרם את התיבה`;
     if (st.phase === 'carry') return t ? 'שא את התיבה אל המזח' : `${k} — הנח את התיבה`;
     if (st.phase === 'open') return t ? 'גש אל התיבה' : `${k} — פתח את התיבה`;
