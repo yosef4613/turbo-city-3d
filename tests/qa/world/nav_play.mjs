@@ -30,12 +30,11 @@ const S = {
       console.log(`מעקה ${type}: ${f(a.kmh, 0)} קמ"ש → מזערי ${f(min, 0)}, סוף ${f(b.kmh, 0)}; מכות ${e.length} (עד ${f(Math.max(0, ...e.map((q) => q.impulse)))}), y ${f(a.y)}→${f(b.y)}, נזק ${f(b.dmg, 2)}, זז ${f(Math.hypot(a.x - b.x, a.z - b.z), 0)} מ', נפל ${out}`);
     }
   },
-  // שפשוף עדין: לאורך גשר האי, 4° אל המעקה, בלי הגה — צריך להחליק לאורכו
+  // שפשוף עדין: לאורך גשר האי, 6° אל המעקה, בלי הגה — צריך להחליק לאורכו
   async graze() {
     for (const [type, k] of [['sedan', 60], ['motorbike', 60], ['sport', 120], ['truck', 45]]) {
-      await g.sit(type, { x: 868, z: 2036, heading: -Math.PI / 2 }, { clear: 330 });
+      await g.sit(type, { x: 868, z: 2036, heading: -Math.PI / 2 + 0.1 }, { clear: 330 });
       await upTo(k, 700); const a = await smp(), s0 = await seq();
-      await g.until(['up', 'right'], 3);
       const r = await g.run([[['up'], 210]]), e = (await evs(s0, 'collision')).filter((q) => q.vid === r.vid || q.other === 'rail');
       const v = r.map((q) => q.kmh); await shot('graze_' + type);
       console.log(`שפשוף ${type}: ${f(a.kmh, 0)} קמ"ש → מזערי ${f(Math.min(...v), 0)}, סוף ${f(v[v.length - 1], 0)}, מכות מעקה ${e.length} (עד ${f(Math.max(0, ...e.map((q) => q.impulse)))}), z ${f(a.z)}→${f(r[r.length - 1].z)}, נזק ${f(r[r.length - 1].dmg, 2)}`);
@@ -177,9 +176,9 @@ const S = {
   },
   // רציף הדיג: נוסעים מהיבשה עד הקצה
   async pier() {
-    for (const [type, p] of [['sedan', { x: 965, z: 1050, heading: -Math.PI / 2 }], ['jeep', { x: 960, z: 1232, heading: -Math.PI / 2 }]]) {
+    for (const [type, p] of [['sedan', { x: 931, z: 1050, heading: -Math.PI / 2 }], ['jeep', { x: 924, z: 1232, heading: -Math.PI / 2 }]]) {
       await g.sit(type, p, { clear: 60 }); let min = 9, low = null; const s0 = await seq();
-      const r = await g.run([[['up'], 120], [[], 60], [['down'], 90]]);
+      const r = await g.run([[['up'], 100], [['down'], 200]]);
       for (const q of r) if (q.x < 936 && q.x > 842 && q.y - q.g < min) { min = q.y - q.g; low = q; }
       const e = r[r.length - 1]; await shot('pier_' + type);
       console.log(`רציף ${type}: הכי נמוך מול הדק ${f(min, 2)} ${low ? `ב-(${low.x | 0},${low.z | 0}) y ${f(low.y)}` : ''}, y לאורך: ${r.filter((_, i) => i % 24 === 0).map((q) => (q.x | 0) + ':' + f(q.y)).join(' ')}; סוף מים ${e.wet} ${JSON.stringify((await evs(s0, 'collision|unstuck')).map((q) => q.other || q.reason).slice(0, 4))}`);
@@ -197,7 +196,7 @@ const S = {
   // עמודי תאורה: אוטובוס ומכונית
   async lamp() {
     const l = await g.ev(() => window.__NAV.lamp());
-    for (const type of ['sedan', 'bus', 'motorbike']) for (const k of [1, 0]) {
+    for (const [k, type] of ['sedan', 'bus', 'motorbike'].entries()) {
       if (!l[k]) continue;
       const p = l[k]; await g.sit(type, { x: p.x - 28, z: p.z, heading: Math.PI / 2 }, { clear: 60 });
       const s0 = await seq(); await g.until(['up'], 400, { ev: 'city:prop-broken' });
