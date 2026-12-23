@@ -24,7 +24,7 @@ if (argv.includes('--build')) { const b = spawnSync('npx', ['vite', 'build', '--
 const SCN = arg('--scn', 'fly:heli:80:city');
 const kindSync = SCN.startsWith('spots'); // תחנות: הכול נבנה מיד (‎?test), כדי למדוד את המצב היציב
 const PLACES = { home: [3320, 870], center: [2050, 1500], old: [1335, 1832], port: [1400, 2800], airport: [1900, 3500], sea: [500, 3300] };
-const PATHS = { city: ['home', 'center', 'old', 'port'], coast: ['port', 'sea', 'airport', 'center'] };
+const PATHS = { south: ['old', 'port', 'airport'], city: ['home', 'center', 'old', 'port'], coast: ['port', 'sea', 'airport', 'center'] };
 
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
