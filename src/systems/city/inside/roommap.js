@@ -24,8 +24,8 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
       const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
       let cnt = 0;
       for (const l of lamps) {
-        const lo = (l.lv || 0) * W * H, R = l.r * 1.75, r2 = 1 / (l.r * l.r), c = l.c || [1, 0.87, 0.7], i = (l.i == null ? 1 : l.i);
-        let ax = l.x - R, bx = l.x + R, az = l.z - R, bz = l.z + R;
+        const lo = (l.lv || 0) * W * H, R = l.r * 2.3, r2 = 1 / (l.r * l.r), c = l.c || [1, 0.87, 0.7], i = (l.i == null ? 1 : l.i);
+        const rw = R + (l.w || 0) / 2, rd = R + (l.d || 0) / 2; let ax = l.x - rw, bx = l.x + rw, az = l.z - rd, bz = l.z + rd;
         if (l.clip) { ax = Math.max(ax, l.clip[0]); az = Math.max(az, l.clip[1]); bx = Math.min(bx, l.clip[2]); bz = Math.min(bz, l.clip[3]); }
         const i0 = cl(Math.floor(cx(ax)), 0, W - 1), i1 = cl(Math.ceil(cx(bx)), 0, W - 1), j0 = cl(Math.floor(cz(az)), 0, H - 1), j1 = cl(Math.ceil(cz(bz)), 0, H - 1);
         const hw = (l.w || 0) / 2, hd = (l.d || 0) / 2;
@@ -34,7 +34,7 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
           for (let k = i0; k <= i1; k++) {
             const dx = (k + 0.5) / sx + x0 - l.x, ex = Math.max(0, Math.abs(dx) - hw);
             const f = Math.exp(-(ex * ex + ez * ez) * r2) * i, q = lo + j * W + k;
-            if (f < 0.004) continue;
+            if (f < 0.002) continue;
             L[q * 3] += f * c[0]; L[q * 3 + 1] += f * c[1]; L[q * 3 + 2] += f * c[2];
           }
         }
