@@ -1824,6 +1824,7 @@ export function createEngine(ctx, story, acts) {
 
   // לבדיקות של סיפורי הצד (tests/missions/side_play.mjs)
   if (ctx.test) Object.assign(publicApi, {
+    _room: () => { const H = M && M.step && HANDLERS[M.step.type]; return H && H.botState && !M.introWait ? H.botState(M.step, M.st) : null; },
     _sides: () => sides.state(), _sideSpot: (id) => sides.spot(id), _sideMark: (k) => sides.mark(k),
     _doneForTest(ids) { for (const x of ids) done.add(x); refreshAvailability(); },
   });
