@@ -100,8 +100,8 @@ export function* buildYard(ctx) {
   // בלימת חירום: הקו האדום, ותיבת הבלימה
   line(58, 19.6, 58, 29.6, 0.4, '#d8392f'); dash(36, 19.6, 36, 29.6, 0.8, 0.6, 0.2, '#d8392f');
   // תחנה (זיגזג צהוב) וחנייה במקביל
-  for (let u = 70; u < 86; u += 2) { line(u, 21.6, u + 1, 20, 0.12, Y); line(u + 1, 20, u + 2, 21.6, 0.12, Y); }
-  dash(33, 21.9, 60, 21.9, 1, 1); for (const u of [33, 60]) line(u, 19.2, u, 21.9, 0.12);
+  for (let u = 65; u < 81; u += 2) { line(u, 21.6, u + 1, 20, 0.12, Y); line(u + 1, 20, u + 2, 21.6, 0.12, Y); }
+  dash(34.5, 21.9, 63.5, 21.9, 1, 1); for (const u of [34.5, 63.5]) line(u, 19.2, u, 21.9, 0.12);
   // מפרץ הגרירה
   rect(TOWBAY.u0, TOWBAY.v0, TOWBAY.u1, TOWBAY.v1, 0.22, '#62C8F4');
   for (const u of STALLS) { line(u - 2, 3.2, u - 2, 8.6, 0.12); } line(81, 3.2, 81, 8.6, 0.12); rect(88, 8, 103, 13, 0.12);
@@ -112,7 +112,7 @@ export function* buildYard(ctx) {
   paint(20, 68, 6, 1.7, ink('סלאלום'), E); paint(92.5, 48.5, 5, 1.7, ink('עצור', '#ffffff'), 0);
   for (const [u, v, h] of [[7, 28, 0], [90.5, 64, 0], [92.5, 33, 0], [66, 25.8, WW], [40, 25.8, WW], [12.5, 56, S], [58, 50, E], [48, 37, S]]) paint(u, v, 1.1, 2.8, arrow, h, 64);
   DOCK.bays.forEach((v, i) => paint(87, v, 2.6, 2.6, ink(String(i + 1), i === 2 ? '#ff8f86' : wh), E, 128));
-  paint(86, 20.2, 4, 1.1, ink('תחנה', Y), WW); paint(46.5, 23.4, 4.4, 1.1, ink('חנייה במקביל'), WW); paint(76.7, 45.9, 6, 1.1, ink('מפרץ גרירה', '#8fd8f8'), E); paint(62, 27.6, 5, 1.2, ink('מעל 40', '#ff8f86'), WW);
+  paint(84.4, 20.6, 4, 1.1, ink('תחנה', Y), WW); paint(46.5, 23.4, 4.4, 1.1, ink('חנייה במקביל'), WW); paint(76.7, 45.9, 6, 1.1, ink('מפרץ גרירה', '#8fd8f8'), E); paint(62, 27.6, 5, 1.2, ink('מעל 40', '#ff8f86'), WW);
   yield;
 
   // ---------- גדר, שער, דגלים ----------
@@ -218,7 +218,7 @@ export function* buildYard(ctx) {
   }
 
   // ---------- התחנה, תמרור עצור, תאורה, צמיגים, רכבים ועצים ----------
-  { const u = 81.5, v = 16.6, y = hy(u, v) + 0.2; for (const s of [-2, 2]) for (const t of [-0.7, 0.7]) box(u + s, v + t, y, 0.1, 0.1, 2.5, NAVY); box(u, v, y + 2.5, 4.6, 2, 0.14, BLUE, P0, { bottom: true }); box(u, v - 0.72, y + 0.3, 4, 0.06, 2, '#7fb0cd', GL); box(u, v - 0.35, y + 0.42, 3.2, 0.45, 0.08, '#b07a46'); for (const s of [-1.3, 1.3]) box(u + s, v - 0.35, y, 0.1, 0.4, 0.42, DARK); solid('shelter', u - 2.1, v - 0.9, u + 2.1, v - 0.5, 2.6);
+  { const u = 76.6, v = 16.6, y = hy(u, v) + 0.2; for (const s of [-2, 2]) for (const t of [-0.7, 0.7]) box(u + s, v + t, y, 0.1, 0.1, 2.5, NAVY); box(u, v, y + 2.5, 4.6, 2, 0.14, BLUE, P0, { bottom: true }); box(u, v - 0.72, y + 0.3, 4, 0.06, 2, '#7fb0cd', GL); box(u, v - 0.35, y + 0.42, 3.2, 0.45, 0.08, '#b07a46'); for (const s of [-1.3, 1.3]) box(u + s, v - 0.35, y, 0.1, 0.4, 0.42, DARK); solid('shelter', u - 2.1, v - 0.9, u + 2.1, v - 0.5, 2.6);
     const p = STATION.u, py = hy(p, 18.2) + 0.2; k.cyl(fr, p, 18.2, py, 0.05, 0.05, 2.9, 7, '#e8ecee'); box(p, 18.2, py + 2.2, 0.1, 0.9, 0.95, GOLD); const d = (g, w, h) => { g.fillStyle = GOLD; g.fillRect(0, 0, w, h); g.fillStyle = '#14161a'; g.beginPath(); g.roundRect(w * 0.16, h * 0.12, w * 0.68, h * 0.42, 8); g.fill(); g.fillStyle = '#cfe8f7'; for (let i = 0; i < 3; i++) g.fillRect(w * (0.22 + i * 0.2), h * 0.18, w * 0.16, h * 0.16); g.fillStyle = '#14161a'; g.beginPath(); g.arc(w * 0.32, h * 0.56, h * 0.06, 0, 7); g.arc(w * 0.68, h * 0.56, h * 0.06, 0, 7); g.fill(); txt(g, 'תחנה', w / 2, h * 0.8, h * 0.28, w * 0.9, '#14161a'); }; for (const [o, r] of [[0.06, E], [-0.06, -E]]) sign(p + o, 18.2, py + 2.2, 0.86, 0.92, d, r, 128); }
   { const u = 97.8, v = STOPLINE.v + 0.6, y = hy(u, v); k.cyl(fr, u, v, y, 0.05, 0.05, 2.7, 6, '#d9dde0'); const d = (g, w, h) => { g.clearRect(0, 0, w, h); const o = (r, c) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); } g.fill(); }; o(w * 0.52, '#ffffff'); o(w * 0.47, '#c8202a'); txt(g, 'עצור', w / 2, h * 0.53, h * 0.36, w * 0.8, '#ffffff'); }; sign(u, v + 0.06, y + 1.95, 1, 1, d, 0, 256, [0.2, 0.5]); solid('stop', u - 0.1, v - 0.1, u + 0.1, v + 0.1, 3); }
   for (const [u, v] of [[22.4, 56], [59, 57.9], [101, 22], [101, 58], [5, 72], [87, 16.4]]) mast(k, fr, u, v, 9, 2);
@@ -260,10 +260,10 @@ function mapBoard(g, w, h) {
   const s = (w * 0.92) / 106, X0 = w * 0.04, Y0 = h * 0.17, P = (u, v) => [X0 + u * s, Y0 + v * s];
   g.fillStyle = '#4b5a66'; g.fillRect(X0, Y0, 106 * s, 78 * s); g.strokeStyle = '#f3c318'; g.lineWidth = 3;
   const poly = (L) => { g.beginPath(); for (const q of L) g.lineTo(...P(...q)); g.stroke(); };
-  poly([[44, 33], [44, 54], [70, 54]]); poly([[52, 33], [52, 46], [70, 46]]); g.strokeStyle = '#ffffff'; poly([[4, 60], [87, 60], [87, 75], [4, 75], [4, 60]]); poly([[88, 44], [97, 44]]);
+  poly([[43, 33], [43, 55], [70, 55]]); poly([[53, 33], [53, 45], [70, 45]]); g.strokeStyle = '#ffffff'; poly([[4, 60], [87, 60], [87, 75], [4, 75], [4, 60]]); poly([[88, 44], [97, 44]]);
   g.fillStyle = '#c6c7c1'; g.fillRect(...P(98, 25), 7 * s, 18 * s); g.fillRect(...P(24, 24), 6 * s, 28 * s); g.fillStyle = '#e8ecee'; g.fillRect(...P(30, 3), 20 * s, 9 * s);
   g.fillStyle = '#ff7a1a'; for (const u of [30, 41, 52, 63, 74]) { g.beginPath(); g.arc(...P(u, 68), 4, 0, 7); g.fill(); }
-  [[14, 68], [92, 52], [48, 42], [78, 22], [46, 21], [27, 38], [90, 34]].forEach(([u, v], i) => { const [x, y] = P(u, v); g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); txt(g, String(i + 1), x, y + 1, 18, 24, '#14161a'); });
+  [[14, 68], [92, 52], [48, 42], [73, 22], [48, 21], [27, 38], [90, 34]].forEach(([u, v], i) => { const [x, y] = P(u, v); g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); txt(g, String(i + 1), x, y + 1, 18, 24, '#14161a'); });
 }
 
 // ---------- הקונוסים: עומדים, ונופלים באמת כשנוגעים בהם ----------

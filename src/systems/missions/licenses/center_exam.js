@@ -257,12 +257,20 @@ export function createExam(C) {
   function begin(M, st, E, i) {
     st.i = i; st.q = { lineT: 0 }; st.et = 0;
     const ex = st.X.list[i];
+    if (!ex && !st.X.finish) { CS.yard.cones.set([]); verdict(M, st, E); return; }
     if (!ex) { st.phase = 'finish'; CS.yard.cones.set([]); say('זה הכול. חזור לקו הסיום הירוק ועצור.'); E.stepChanged(M); return; }
     if (i > 0 || !ex.cones) CS.yard.cones.set(ex.cones || []);
     props(M, st, E, ex);
     st.cupOn = !!ex.cup; st.cup0 = st.cup;
     st.phase = ex.from ? 'go' : 'do'; st.sayT = 0; st.hits = 0;
     say(ex.say); st.sayT = 3;
+    E.stepChanged(M);
+  }
+  // הבוחן יורד, מסכם, ואז התוצאה
+  function verdict(M, st, E) {
+    const n = C.npc();
+    st.phase = 'verdict'; st.t = 0; say('עצור כאן. רגע, אני מסכם…');
+    if (n) { try { if (st.rides) n.alight(EID, { stay: true, despawn: false }); if (st.rider === 'in') n.alight(RIDER, { despawn: true }); st.rider = null; } catch { /* */ } }
     E.stepChanged(M);
   }
   function endExercise(M, st, E) {
@@ -339,8 +347,8 @@ export function createExam(C) {
         out = RUN[ex.type](M, st, E, ex, q, c, dt) || {};
         if (out.done) endExercise(M, st, E);
         else if (st.et > ex.par * 3 + 40) { lose(M, st, E, COST.skip, 'נמשיך הלאה', 'giveup'); if (ex.type === 'hook' && st.car) st.towed = !!V().attachTow(st.vid, st.car); endExercise(M, st, E); }
-      } else if (st.phase === 'pause') { if (st.t > 1.3) { if (st.i + 1 >= st.X.list.length) st.i = st.X.list.length - 1; begin(M, st, E, st.i + 1); } }
-      else if (st.phase === 'finish') { if (Math.hypot(c.u - FINISH.u, c.v - FINISH.v) < FINISH.r && c.still > 0.4) { st.phase = 'verdict'; st.t = 0; say('רגע, אני מסכם…'); if (n) { try { if (st.rides) n.alight(EID, { stay: true, despawn: false }); if (st.rider === 'in') n.alight(RIDER, { despawn: true }); st.rider = null; } catch { /* */ } } E.stepChanged(M); } }
+      } else if (st.phase === 'pause') { if (st.t > 1.3) { begin(M, st, E, st.i + 1); } }
+      else if (st.phase === 'finish') { if (Math.hypot(c.u - FINISH.u, c.v - FINISH.v) < FINISH.r && c.still > 0.4) verdict(M, st, E); }
       else if (st.phase === 'verdict' && st.t > 3) { return finishExam(M, s, st, E) ? 'done' : { fail: 'exam' }; }
       // המים והנוחות
       const ex = st.X.list[st.i];
