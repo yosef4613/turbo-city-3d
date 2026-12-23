@@ -73,13 +73,18 @@ const forgot = {
   toHim(st, E) {
     st.held = sceneGroup(E, 'story-suitcase'); st.p.group.removeFromParent(); st.held.add(st.p.group);
     st.p.group.position.set(0, 0, 0);
-    st.hfx = addFx({ frame() { const N = npcOf(E), g = N && N.get(st.who); if (!g) return; const h = g.heading; st.held.position.set(g.x + Math.cos(h) * 0.32, g.y + 0.32, g.z + Math.sin(h) * 0.32); st.held.rotation.y = -h; } });
+    st.hfx = addFx({ frame() { const N = npcOf(E), g = N && N.get(st.who); if (!g) return; const h = g.heading; st.held.position.set(g.x + Math.cos(h) * 0.32, groundY(E, g.x, g.z) + 0.32, g.z + Math.sin(h) * 0.32); st.held.rotation.y = -h; } });
   },
   spot(st, E) { if (st.ph === 'trunk') return st.vid ? carPoint(E, st.vid, 0, -(specOf(E, st.vid).len || 4.8) / 2 - 0.8) : null; return st.ph === 'run' ? st.g : null; },
   interact(M, s, st, E) {
     if (!st.near) return false;
     if (st.ph === 'trunk') { st.p.group.removeFromParent(); st.p.group.rotation.set(0, 0, 0); player(E).setAction('carrySmall', { prop: st.p.group, dy: -0.62, ry: Math.PI / 2 }); E.play('pickup'); st.ph = st.phase = 'run'; st.near = false; M.dirty = true; return true; }
-    if (st.ph === 'run') { const p = E.pos(); player(E).teleport(p.x, p.z, headingOf(st.g.x - p.x, st.g.z - p.z)); player(E).setAction('give', { prop: st.p.group, dy: -0.4 }); st.ph = st.phase = 'give'; st.t = 0; M.dirty = true; return true; }
+    if (st.ph === 'run') {
+      // עומדים זה מול זה, במרחק הושטת יד (גם אם רצנו ממש לתוכו)
+      const p = E.pos(), d = D(p, st.g), a = d > 0.25 ? headingOf(p.x - st.g.x, p.z - st.g.z) : headingOf(st.g.x - st.end.x, st.g.z - st.end.z);
+      const q = d < 1.05 ? { x: st.g.x + fwdX(a) * 1.15, z: st.g.z + fwdZ(a) * 1.15 } : p, P = player(E), h = headingOf(st.g.x - q.x, st.g.z - q.z);
+      if (!(P.guide && P.guide({ x: q.x, z: q.z, heading: h }))) P.teleport(q.x, q.z, h);
+      player(E).setAction('give', { prop: st.p.group, dy: -0.4 }); st.ph = st.phase = 'give'; st.t = 0; M.dirty = true; return true; }
     return false;
   },
   target(M, s, st, E) { const p = forgot.spot(st, E); return p && !st.near ? { x: p.x, z: p.z, radius: 1.5, label: st.ph === 'trunk' ? 'המזוודה' : 'הנוסע' } : null; },

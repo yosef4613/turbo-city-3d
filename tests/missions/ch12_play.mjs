@@ -17,6 +17,7 @@ import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 const argv = process.argv.slice(2);
 const UPTO = (argv.find((a) => a.startsWith('--upto=')) || '--upto=m10').slice(7);
 const SHOTS_ON = argv.includes('--shots');
+const FLOW = argv.includes('--newgame') || argv.includes('--flow'); // המעברים האמיתיים (שיחה, חיתוך לבוקר) גם בהתחלה מאמצע הסיפור
 const FROM = (argv.find((a) => a.startsWith('--from=')) || '').slice(7);
 const STEP = +((argv.find((a) => a.startsWith('--step=')) || '').slice(7) || 0); // עם --from: מתחילים מהשלב הזה (start force) // לניפוי: מדלגים (complete) על מה שלפני
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'playthrough'));
@@ -134,7 +135,7 @@ const page = await browser.newPage({ viewport: { width: 192, height: 108 }, devi
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + '?test&rstill' + (argv.includes('--newgame') ? '&flow' : ''));
+await page.goto(server.url + '?test&rstill' + (FLOW ? '&flow' : ''));
 await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
 await page.addScriptTag({ content: BOT });
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -223,7 +224,7 @@ async function playMission(id) {
   let waited = 0;
   while (!running && !s.avail.some((a) => a.id === id) && !(s.a && s.a.id === id) && waited < 60 * 180) { await step(60); waited += 60; s = await st(); }
   // עם מעברים (?flow) המשימה מתחילה לבד — או שהטלפון מצלצל ועונים ב-G
-  if (argv.includes('--newgame')) for (let k = 0; k < 40 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (k > 6 && k % 4 === 0 && !(s.a && s.a.id === id)) await ev(() => window.__TC3D.input.tap('mission')); }
+  if (FLOW) for (let k = 0; k < 40 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (k > 6 && k % 4 === 0 && !(s.a && s.a.id === id)) await ev(() => window.__TC3D.input.tap('mission')); }
   const auto = s.a && s.a.id === id;
   const av = auto ? { x: null } : s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false, 'לא נפתחה אחרי ' + Math.round(waited / 60) + ' שנ׳'); return false; }
