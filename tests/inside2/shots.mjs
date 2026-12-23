@@ -20,6 +20,15 @@ const GARAGE = {
   garage3: { stage: 3, place: 'branch', views: [['entry', null], ['mid', 0, 8, P, -0.05], ['left', 0, 8, P / 2, -0.05], ['right', 0, 8, -P / 2, -0.05]] },
   garage4: { stage: 4, place: 'compound', views: [['entry', null], ['mid', 0, 9, P, -0.05], ['left', 0, 9, P / 2, -0.05], ['right', 0, 9, -P / 2, -0.05]] },
   garage5: { stage: 5, place: 'compound', views: [['entry', null], ['mid', 0, 9, P, -0.05], ['left', 0, 9, P / 2, -0.05], ['right', 0, 9, -P / 2, -0.05]] },
+  // המטה: לובי וקומות 1–8 (הגובה = קומה×4), אולם התצוגה והשירות המהיר
+  garage5t: { stage: 5, place: 'compound', views: [
+    ['f0lobby', 66, 6.5, P, -0.05, 0], ['f0desk', 62, 12, 2.2, -0.05, 0], ['f0wait', 62, 14, -2.2, -0.05, 0], ['f1screens', 64.5, 17.6, 1.9, -0.05, 4], ['f1desks', 60, 18.5, 2.6, -0.05, 4], ['f2table', 57, 9.5, 2.5, -0.08, 8], ['f2side', 77, 18, -1.9, -0.05, 8],
+    ['f3plans', 64, 18, -1.9, -0.05, 12], ['f3engine', 66, 9.5, P, -0.08, 12], ['f4desk', 65, 9, 2.6, -0.05, 16], ['f4books', 62, 15, -1.9, -0.05, 16], ['f5cup', 66, 8.5, P, -0.03, 20], ['f5wall', 72, 14, 2.2, -0.03, 20], ['f6books', 62, 14, -1.7, -0.05, 24], ['f6lounge', 66, 16, 1.0, -0.05, 24],
+    ['f7lounge', 66, 16, 0.9, -0.05, 28], ['f7lockers', 64, 12, -2.5, -0.05, 28], ['f8heli', 58, 7, 2.4, 0.0, 32], ['f8back', 74, 20, -2.4, 0.0, 32]] },
+  garage5s: { stage: 5, place: 'showroom', views: [['entry', null], ['left', -3, 4, 1.9, -0.05], ['right', 3, 4, -1.9, -0.05], ['back', 5.5, 17.5, 0.6, -0.05], ['sales', 6, 17, 2.4, -0.05]] },
+  garage5f: { stage: 5, place: 'fast', views: [['entry', null], ['left', 0, 4, 2.2, -0.05], ['right', 0, 4, -2.2, -0.05], ['tools', -5, 14.5, 2.6, -0.05], ['side', 0, 3.2, P / 2, -0.05]] },
+  // שלב 4: אגף הקבלה, חדר האוכל והמחסן
+  garage4r: { stage: 4, place: 'compound', views: [['lobby', 59.7, 8.5, P, -0.05], ['desk', 62, 13, -2.6, -0.05], ['wait', 56, 14, -2.3, -0.05], ['jobs', 66, 20, 2.6, -0.05], ['foreman', 41.5, 14, P, -0.05], ['canteen', 78, 8, 2.4, -0.05], ['lockers', 81, 21, P, -0.05], ['parts', -24, 19, P, -0.05], ['tools', 0, 21.5, P, -0.05], ['tires', 19, 20.5, P, -0.05], ['pit', -28, 5, 2.7, -0.08], ['paint', 33.8, 4.2, P, -0.05]] },
 };
 const HOME = {};
 for (let n = 1; n <= 8; n++) HOME['home' + n] = { level: n };
@@ -85,7 +94,7 @@ for (const id of todo) {
       await page.evaluate(() => { const T = window.__TC3D; T.api('home').exit(); T.step(3); });
     } else if (id === 'neighbor') {
       await page.evaluate(async () => { const T = window.__TC3D, H = T.api('home'); H.neighbor.enter(); T.step(3); await new Promise((r) => setTimeout(r, 900)); T.step(3); });
-      for (const [n, x, z, yaw, lv] of [['entry', null], ['living', -7.3, 0.89, -P / 2, 'basement'], ['mid', -3.9, 0.35, P / 2, 'basement'], ['ground', -1.4, 0.4, P / 2, 'ground'], ['ground2', -1.4, 0.4, -P / 2, 'ground']]) {
+      for (const [n, x, z, yaw, lv] of [['entry', null], ['living', -6.3, 0.89, P / 2, 'basement'], ['mid', -3.9, 0.35, P / 2, 'basement'], ['ground', -1.4, 0.4, P / 2, 'ground'], ['ground2', -1.4, 0.4, -P / 2, 'ground']]) {
         await page.evaluate(async ([x, z, yaw, lv]) => { const H = window.__TC3D.api('home'); if (x != null) H.walkTo(x, z, yaw, lv); await window.__settle(H.view); }, [x, z, yaw, lv]); await snap('neighbor_' + n);
       }
       await page.evaluate(() => { const T = window.__TC3D; T.api('home').exit(); T.step(3); });

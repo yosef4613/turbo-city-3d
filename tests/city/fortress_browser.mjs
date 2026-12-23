@@ -65,6 +65,8 @@ export default async function run({ ok, ONLY, SHOTS, ROOT, arg }) {
         for (let k = 0; k < 400 && ft.info().near !== 'ready'; k++) { await wait(20); T.step(20); }
         o.near = ft.info().near; o.tris = ft.info().tris; T.step(60); o.y = P.position().y;
         const N = ft.near(); o.npcs = N.npcs(); o.people = N.people(); o.signs = N.signs;
+        // קריאות הציור של המבצר עצמו מראש ההר, במבט אל העיר ואל הגבעות
+        o.calls = [[1950, 40, 1650], [3900, 120, 1150]].map(([lx, ly, lz]) => { const R = T.api('render'); R.setCameraOverride({ x: 3448, y: 214, z: 452, lx, ly, lz, fov: 60 }); T.step(3); T.render(); let c = 0; N.group.traverse((m) => { if (m.isMesh && m.visible) c++; }); R.setCameraOverride(null); return c; });
         // הבור: מצויר כשיורדים אליו
         const c = ft.spot('cistern'); P.teleport(c.x, c.z, 0, c.y); T.step(30); o.cy = P.position().y; const cam = T.api('render').camera().position; o.camIn = cam.y < 206 && cam.y > 192;
         // המשימה: מתחילים ב-F ליד ד"ר אלקנה, ומבצעים את כל השלבים במקומות עצמם
@@ -75,10 +77,10 @@ export default async function run({ ok, ONLY, SHOTS, ROOT, arg }) {
         for (const [k, dy] of [['lamp0', 0], ['lamp1', 0], ['jar0', 0], ['man', 0]]) { const q = pl[k];
           if (k === 'lamp1') { P.teleport(q.x, q.z, 0, 210); T.step(4); T.input.tap('action'); T.step(6); o.above = act(); } // מעל הבור, על הרמה — לא נחשב
           for (let i = 0; i < 6; i++) { const b = act(); tap(q.x, q.z, q.y + dy); T.step(30); if (act() !== b) break; }
-          if (k === 'lamp0') { const e = N.props.lamp.mesh.matrix.elements, p = P.position(); o.carried = Math.hypot(e[12] - p.x, e[14] - p.z) < 0.8; }
+          if (k === 'lamp0') { const e = N.props.lamp.at, p = P.position(); o.carried = Math.hypot(e.x - p.x, e.z - p.z) < 0.8; }
           o.steps.push(act()); }
         T.step(120); o.done = M.isDone('side_fort'); o.money = T.api('economy').money() - money0;
-        { const e = N.props.jar.mesh.matrix.elements; o.jar = [Math.abs(e[12] - pl.jar1.x) < 0.01, Math.abs(e[13] - pl.jar1.y) < 0.01]; }
+        { const e = N.props.jar.at; o.jar = [Math.abs(e.x - pl.jar1.x) < 0.01, Math.abs(e.y - pl.jar1.y) < 0.01]; }
         P.teleport(g.x - 900, g.z + 700, 0); T.step(120); o.left = ft.info().near;
         return o;
       });
@@ -87,7 +89,8 @@ export default async function run({ ok, ONLY, SHOTS, ROOT, arg }) {
       ok('דפדפן · מבצר: הגרסה הקרובה נטענת רק מקרוב ומשתחררת', f.before === 'none' && f.near === 'ready' && f.left === 'none', `${f.before} → ${f.near} → ${f.left} · ${JSON.stringify(f.tris)}`);
       ok('דפדפן · מבצר: תקציב משולשים (רחוק ≤4.5 אלף, קרוב ≤30 אלף)', f.tris.rock + f.tris.far <= 4500 && f.tris.near <= 30000);
       ok('דפדפן · מבצר: עומדים על הרמה, ולמטה בבור (והמצלמה בפנים)', Math.abs(f.y - 210) < 0.1 && Math.abs(f.cy - 192) < 0.1 && f.camIn, `${f.y} / ${f.cy}`);
-      ok('דפדפן · מבצר: מדריך, ארכיאולוג, מטיילים ושלטים', f.npcs && f.people.near + f.people.far >= 6 && f.signs >= 7, JSON.stringify(f.people));
+      ok('דפדפן · מבצר: מדריך, ארכיאולוג, מטיילים ושלטים', f.npcs && f.people.shown >= 6 && f.signs >= 7, JSON.stringify(f.people));
+      ok('דפדפן · מבצר: לכל היותר 3 קריאות ציור במבט מראש ההר', f.calls.every((c) => c <= 3), JSON.stringify(f.calls));
       ok('דפדפן · משימת הצד: כל השלבים, במקום ובמפלס הנכון', f.steps.join(' ') === 'side_fort:0 side_fort:1 side_fort:2 side_fort:3 ' && f.above === 'side_fort:1' && f.carried, JSON.stringify([f.steps, f.above, f.carried]));
       ok('דפדפן · משימת הצד: הושלמה, ₪900, והכד על השולחן', f.done && f.money === 900 && f.jar.every(Boolean), JSON.stringify([f.done, f.money, f.jar]));
     }

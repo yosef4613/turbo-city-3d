@@ -67,7 +67,7 @@ export function createScreens(defs, U, R0) {
     const cv = document.createElement('canvas'); cv.width = d.px; cv.height = Math.max(16, Math.round((d.px * d.h) / d.w));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
     const mat = new THREE.MeshBasicMaterial({ map: tex, color: d.round ? 0xffffff : 0xffffff, transparent: false, alphaTest: d.round ? 0.5 : 0 }); mat.color.setScalar(d.round ? 0.95 : 1.35); mat.fog = false; expMat(mat, U);
-    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; me.name = 'rooms-screen';
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; if (d.flat) { me.position.set(d.x, d.y, d.z); me.rotation.set(-Math.PI / 2, -d.yaw, 0, 'YXZ'); } /* (63) מסך שוכב על שולחן: yaw = לאן מסתכל הקורא */ me.name = 'rooms-screen';
     return { d, cv, g: cv.getContext('2d'), tex, mat, me, next: 0, drawn: false };
   });
   const paint = (q, t) => { try { q.g.save(); q.d.draw(q.g, q.cv.width, q.cv.height, t, R); q.g.restore(); q.tex.needsUpdate = true; q.drawn = true; } catch (e) { if (!q.err) { q.err = true; console.warn('[rooms] מסך', e); } } };

@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// (r4-gfx-streets) אופה את הצלליות של המכוניות החונות (src/systems/city/street/parked_data.js) מהגאומטריה האמיתית של vehicles:
+// חתכים לאורך הרכב (אותה דגימה כמו השכבה הרחוקה של התנועה — traffic/farcars.js) ומיקומי הגלגלים. להריץ שוב אם דגם משתנה.
+//   node tools/bake_parked.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { mkInfo } from '../src/systems/vehicles/specs.js';
+import { buildCar } from '../src/systems/vehicles/mesh_car.js';
+import { _debugSilhouette } from '../src/systems/traffic/farcars.js';
+
+const TYPES = ['sedan', 'hatch', 'polo', 'crossover', 'suv', 'minivan', 'pickup', 'turbo_taxi', 'turbo_van', 'turbo_pickup'];
+const r = (v) => Math.round(v * 1000) / 1000;
+const out = {};
+for (const t of TYPES) {
+  const i = mkInfo(t), G = buildCar(i, false);
+  const mesh = (g) => ({ isMesh: true, geometry: g });
+  const o = { children: [mesh(G.shell), mesh(G.glass), mesh(G.detail), mesh(G.lights)] };
+  const S = _debugSilhouette(o, { len: i.len, wid: i.w, hgt: i.h, wb: i.wb, kind: i.kind });
+  const wh = (G.wheels || []).map((w) => (Array.isArray(w) ? w : [w.x, w.y, w.z])).slice(0, 4);
+  out[t] = { L: i.len, W: i.w, H: i.h, wb: i.wb, r: i.r, col: i.colors, sec: S.sec.map((q) => q.map(r)), wh: wh.map((w) => w.map(r)) };
+  console.log(t, S.tris, 'משולשים בצללית;', S.sec.length, 'חתכים; גלגלים', JSON.stringify(out[t].wh));
+}
+const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/systems/city/street/parked_data.js');
+fs.writeFileSync(file, '// נאפה על ידי tools/bake_parked.mjs — לא לערוך ביד. sec: [z, תחתית, קו חלונות, ראש החלון, גג, חצי רוחב למטה, בחלון, בגג]\nexport const CARS = {\n' + Object.entries(out).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('\n') + '\n};\n');
+console.log(fs.statSync(file).size, 'בתים');
