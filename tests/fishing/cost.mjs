@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // כמה עולה הדיג: קריאות ציור ומשולשים שמתווספים בזמן דיג (עד 12 ו-15 אלף), שיידרים חדשים באמצע דיג (0), וזמן כשלא דגים.
-// TC3D_DIST=<בנייה> node tests/fishing/cost.mjs [--q=low]
+// TC3D_DIST=<בנייה> node tests/fishing/cost.mjs [--q=low] [--tod=12]
 import { launch, open } from './kit.mjs';
-const q = (process.argv.find((a) => a.startsWith('--q=')) || '--q=low').slice(4), L = await launch(), g = await open(L, { quality: q }); let fail = 0;
+const q = (process.argv.find((a) => a.startsWith('--q=')) || '--q=low').slice(4), L = await launch(), g = await open(L, { quality: q, tod: (process.argv.find((a) => a.startsWith('--tod=')) || '--tod=12').slice(6) }); let fail = 0;
 const ok = (n, c, i) => { console.log(`${c ? '✓' : '✗'} ${n} — ${i}`); if (!c) fail++; };
-await g.at(841, 1140); await g.ready(); await g.page.evaluate(() => window.__TC3D.api('fishing').load().then((m) => m.ready)); await g.step(1, true); await g.step(0.1, true);
+await g.at(841, 1050); await g.ready(); await g.page.evaluate(() => window.__TC3D.api('fishing').load().then((m) => m.ready)); await g.step(1, true); await g.step(0.1, true);
 // אותה תמונה בדיוק, פעם עם הדיג ופעם בלי: מסתירים את מה שהדיג הוסיף
 const diff = () => g.page.evaluate(() => { const T = window.__TC3D, R = T.api('render').renderer(), S = T.api('render').scene(), loop = T.engine.loop; const mine = ['fishing-shore'].map((n) => S.getObjectByName(n)).filter(Boolean), rod = []; S.getObjectByName('yosef-root').traverse((o) => { if (/^rod-|^net$/.test(o.name)) rod.push(o); });
   // 4 פריימים, כל אחד נספר לבד (render מאפס את המונה בכל פריים), וממוצע: יש מעברים שמצוירים רק בכל פריים שני
