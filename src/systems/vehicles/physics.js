@@ -852,10 +852,14 @@ function stepBoat(v, dt, E, ctl) {
         if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * clamp(vf / 0.5, -1, 1);
       }
       thrust = clamp(thrust, -s.m * 3, s.m * 6);
+      // מהירות מרבית זמנית (vehicles.setSpeedCap — 5 קשר במרינה): מעליה אין דחף, והסירה מואטת ברכות
+      if (v.cap > 0 && Math.abs(vf) > v.cap) { if (thrust * vf > 0) thrust = 0; _F.addScaledVector(fwd, -s.m * 1.1 * (vf - sgn(vf) * v.cap) * inW); }
       _F.addScaledVector(fwd, thrust * inW);
       // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף
       const steer = clamp(v.controls.steer || 0, -1, 1);
-      const yawT = -steer * s.I[1] * (0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60) * sgn(vf || 1) * inW;
+      // b.turn (סירות הדיג, מנוע חיצוני): קצב הסיבוב המלא ברד'/שנ', כבר מ-28% מהמהירות — פנייה הדוקה בשיט איטי (מקור: 074a physics, auth)
+      const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60;
+      const yawT = -steer * s.I[1] * yaw * sgn(vf || 1) * inW;
       _T.addScaledVector(up, yawT);
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
       // נטייה פנימה בפנייה והרמת חרטום במהירות

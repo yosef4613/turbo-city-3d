@@ -148,7 +148,7 @@ export function createFleet(ctx, D, model) {
   function drift(b, S, dt) { if ((b.mode === 'helm' || b.mode === 'idle') && b.vid && !model.inBasin(b.pose.x, b.pose.z)) { const a = S.wind * 0.012 * dt * (1 - cl(Math.abs(b.pose.speed) / 6, 0, 0.85)); V().push(b.vid, Math.sin(S.dir) * a, -Math.cos(S.dir) * a); } }
 
   // במרינה הסירה לא עוברת 5 קשר גם בגז מלא (מקור: BASIN_V) — מי שנכנס מהר מואט ברכות
-  function basinCap(b, dt) { const p = b.pose, v = p.speed, mx = M.knots * KNOT; if (b.mode !== 'helm' || Math.abs(v) <= mx || !model.inBasin(p.x, p.z)) return; const a = -Math.sign(v) * Math.min(Math.abs(v) - mx, 4.5 * dt); V().push(b.vid, Math.sin(p.heading) * a, -Math.cos(p.heading) * a); }
+  function basinCap(b) { V().setSpeedCap(b.vid, b.mode === 'helm' && model.inBasin(b.pose.x, b.pose.z) ? M.knots * KNOT : 0); }
 
   // פעם בשנייה: מי קרוב מספיק כדי להיות בעולם
   function presence(px, pz) {
