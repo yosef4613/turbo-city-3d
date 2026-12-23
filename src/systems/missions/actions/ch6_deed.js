@@ -192,14 +192,14 @@ function folder(color = '#8a5a2b', label = 'המכולה') {
 // ====================================================================================================
 // m26 — נגד השעון
 // ====================================================================================================
-const PLAZA = { x: 1951, z: 1716, h: 1.512 }; // כיכר העיר, מול העירייה — רחבה פתוחה בלי עמודים וקירות. h — פונים לקהל (מזרחה)
-const STOP = { x: 2002.4, z: 1712.5 }; // כאן עוצרים: צמוד לרחבה, בנתיב הימני
+const PLAZA = { x: 1926, z: 1703.5, h: 1.512 }; // הרחבה שמול העירייה (מערב הכיכר), רחוק מהאנדרטה שבאמצע. h — פונים לקהל (מזרחה), העירייה מאחור
+const STOP = { x: 1946, z: 1678 }; // כאן עוצרים: ברחוב שמצפון לרחבה, בנתיב הימני
 const SOUTH = Math.PI - 0.06;
 const DECK = 0.32;
 // העוגנים של הטקס, בשמות של פנים העירייה (council_* במכונה 63): כדי להעביר את הסצנה פנימה מחליפים רק את הפונקציה הזאת.
-// כל עוגן {x,y,z,h}. door — הכניסה למעבר שבתוך הקהל (כ-13 מ' מהשולחן); seats — אמצע השורה הראשונה של הקהל; base — מרכז הבמה.
+// כל עוגן {x,y,z,h} (הריצוף של הכיכר גבוה ב-13 ס"מ מהקרקע — areas.js). door — הכניסה למעבר שבתוך הקהל (כ-13 מ' מהשולחן); seats — אמצע השורה הראשונה של הקהל; base — מרכז הבמה.
 export function signingPlace(E) {
-  const y = groundY(E, PLAZA.x, PLAZA.z), at = (r, f, up, dh) => ({ ...rel(PLAZA, r, f), y: y + up, h: PLAZA.h + dh });
+  const y = groundY(E, PLAZA.x, PLAZA.z) + 0.13, at = (r, f, up, dh) => ({ ...rel(PLAZA, r, f), y: y + up, h: PLAZA.h + dh });
   return { door: at(0, 15, 0, Math.PI), table: at(0, 1.75, DECK, 0), mayor: at(0, 0.75, DECK, 0), gideon: at(-1.7, 0.7, DECK, 0.35), alon: at(-2.1, 3.3, 0, Math.PI + 0.35), yosef: at(0, 3.0, 0, Math.PI), seats: at(0, 6.4, 0, Math.PI), base: { ...PLAZA, y } };
 }
 
@@ -216,8 +216,9 @@ function ceremony(E) {
     put(B, '#9a6b3f', 10, DECK, 5.4, 0, -0.35, DECK / 2);
     put(B, '#1f3f7a', 10.1, 0.2, 0.05, 0, 2.38, 0.12);
     put(B, '#d9b24a', 10.1, 0.04, 0.06, 0, 2.39, 0.25);
-    put(B, '#a3202a', 1.8, 0.02, 43, 0, 24, 0.03); // השטיח האדום מהכביש עד השולחן
-    put(B, '#c9a24a', 0.07, 0.024, 43, -0.92, 24, 0.03); put(B, '#c9a24a', 0.07, 0.024, 43, 0.92, 24, 0.03);
+    // השטיח האדום: מהכביש אל המעבר שבקהל, ומשם עד השולחן
+    put(B, '#a3202a', 1.8, 0.02, 18, 0, 11.4, 0.03); put(B, '#a3202a', 20, 0.018, 1.8, -10.9, 19.5, 0.03);
+    for (const s of [-0.92, 0.92]) { put(B, '#c9a24a', 0.07, 0.024, 17, s, 10.6, 0.03); put(B, '#c9a24a', 18.6, 0.022, 0.07, -10.6, 19.5 + s, 0.03); }
     // השולחן: מפה כחולה, פס זהב
     put(B, '#234a8c', 2.5, 0.72, 0.85, 0, 1.75, DECK + 0.37); put(B, '#f1ecdd', 2.56, 0.04, 0.91, 0, 1.75, DECK + 0.75); put(B, '#d9b24a', 2.51, 0.05, 0.86, 0, 1.75, DECK + 0.62);
     // מסמך המכירה, ומעמד העט המוזהב
@@ -478,7 +479,7 @@ function m26Drive(k) {
     objective() {
       const t = ' · ' + fmtT(T - clock);
       if (st.phase === 'hq') return (nearAlon() < 60 ? 'עצור ליד אלון וקח את תיק המכולה' : 'סע למטה המשטרה — אלון מחכה עם תיק המכולה') + t;
-      return ['סע לעירייה לפני החתימה', 'הרחוב סגור — עקוף מצפון', 'חזור דרומה בשדרה אל העירייה', 'לרחבת העירייה! עצור ליד השטיח האדום'][way] + t;
+      return ['סע לעירייה לפני החתימה', 'הרחוב סגור — עקוף מצפון', 'חזור דרומה בשדרה אל העירייה', 'ימינה אל העירייה! עצור ליד השטיח האדום'][way] + t;
     },
     timeLeft: () => Math.max(0, T - clock),
     exit() {
@@ -492,10 +493,11 @@ function m26Drive(k) {
 // שלב 3: רצים עם התיק במעבר שבקהל, מניחים אותו לפני העט, והעיר מקבלת את האי בחזרה
 function m26Sign(k) {
   const { E, s, st, M } = k, A = signingPlace(E), say = s.talk || {};
-  let S = null, cas = null, op = null, file = null, phase = '', C = null, conf = false, tOpen = 0, gasp = false, ph = null;
+  let line = '', S = null, cas = null, op = null, file = null, phase = '', C = null, conf = false, tOpen = 0, gasp = false, ph = null;
   const W = (r, f, up) => { const p = rel(PLAZA, r, f); return { x: p.x, y: A.base.y + up, z: p.z }; };
   const shot = (r, f, up, lr, lf, lu, fov) => { const a = W(r, f, up), b = W(lr, lf, lu); return { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov }; };
   const wide = shot(4.4, 5.0, 2.5, -0.5, 1.0, 1.35, 50), crowdShot = shot(1.9, -1.9, 2.9, -0.4, 9, 0.9, 58);
+  const CASE_R = -0.72; // התיק בצד השולחן: המכסה הפתוח לא מסתיר את יוסף
   const go = (p) => { phase = st.phase = p; k.dirty(); };
   const lines = (id) => (say[id] && say[id].lines) || [];
   // הטלפון של יוסף — הקול של ריבי
@@ -515,7 +517,7 @@ function m26Sign(k) {
     k.lock(true); k.P.teleport(A.yosef.x, A.yosef.z, A.yosef.h);
     cas.off();
     op = openCase(); S.props.push(op); S.add(op.group);
-    { const t = W(-0.15, 1.95, DECK + 0.785); op.group.position.set(t.x, t.y, t.z); op.group.rotation.y = -PLAZA.h + Math.PI; }
+    { const t = W(CASE_R, 1.9, DECK + 0.785); op.group.position.set(t.x, t.y, t.z); op.group.rotation.y = -PLAZA.h + Math.PI; }
     k.pose('give'); k.sound('clank'); k.after(0.9, () => { if (!ph || !ph.on) k.pose(null); });
     acted(k, 'give', 'briefcase');
     k.onTick((dt) => { if (tOpen < 1) { tOpen = Math.min(1, tOpen + dt / 0.9); op.open(tOpen); } });
@@ -526,10 +528,11 @@ function m26Sign(k) {
     k.after(9, () => k.walk('alon', { x: A.alon.x, z: A.alon.z }, { h: A.alon.h }));
     k.dialogue(lines('stop'), {
       wide, alias: { rivi: 'yosef' },
-      shots: { 'm26.09': 'wide', 'm26.12': shot(0.12, 2.85, DECK + 1.6, -0.15, 1.95, DECK + 0.86, 38) },
+      shots: { 'm26.09': 'wide', 'm26.12': shot(CASE_R - 0.35, 1.05, DECK + 1.5, CASE_R, 1.93, DECK + 0.84, 40) },
       onLine: (id) => {
+        line = id;
         phone(id === 'm26.11' || id === 'm26.13');
-        if (id === 'm26.12') k.after(3.2, () => close('mayor'));
+        if (id === 'm26.12') k.after(3.2, () => { if (line === id) close('mayor'); });
         if (id === 'm26.14') k.N.gesture('gideon', 'brace', 2);
       },
       then: () => { phone(false); go('file'); },
@@ -544,17 +547,18 @@ function m26Sign(k) {
     k.dialogue(lines('cancel'), {
       wide, shots: { 'm26.15': shot(1.2, 4.3, 1.9, -1.9, 1.7, 1.45, 44), 'm26.18': crowdShot },
       onLine: (id) => {
+        line = id;
         if (id === 'm26.15') { k.N.point('alon', true); k.look('alon', { x: A.gideon.x, z: A.gideon.z }); k.after(2.4, () => k.N.point('alon', false)); C.face = { x: A.gideon.x, z: A.gideon.z }; }
         if (id === 'm26.16') {
           C.face = { x: A.mayor.x, z: A.mayor.z };
           k.after(1.4, () => { C.cheer = 0.55; });
-          k.after(3.4, () => { C.cheer = 1; k.sound('cheer'); confetti(); if (phase === 'talk2') k.cam({ ...crowdShot, hold: true }); });
-          k.after(7.2, () => { k.N.wave('mayor', true); if (phase === 'talk2') k.cam({ ...shot(-1.1, 3.1, 1.95, 0, 0.75, 1.75, 42), hold: true }); });
+          k.after(3.0, () => { C.cheer = 1; k.sound('cheer'); confetti(); if (line === id) k.cam({ ...crowdShot, hold: true }); });
+          k.after(6.4, () => { if (line !== id) return; k.N.wave('mayor', true); k.cam({ ...shot(-1.1, 3.1, 1.95, 0, 0.75, 1.75, 42), hold: true }); });
         }
         if (id === 'm26.18') { C.cheer = 0.8; k.sound('cheer'); k.N.wave('mayor', false); }
         if (id === 'm26.19') { C.cheer = 0.25; C.face = { x: A.yosef.x, z: A.yosef.z }; }
       },
-      then: () => go('end'),
+      then: () => { line = ''; go('end'); },
     });
   }
   // נייר צבעוני מעל הקהל — קריאת ציור אחת
@@ -582,7 +586,7 @@ function m26Sign(k) {
       cas = carryCase(k);
       file = folder(); S.props.push(file);
       // הניידת של אלון ליד הרחבה
-      const pose = { x: 2003.6, z: 1694, h: SOUTH }, q = M._alonCar && k.vehicle(M._alonCar);
+      const pose = { x: 1961, z: 1676.8, h: -Math.PI / 2 - 0.06 }, q = M._alonCar && k.vehicle(M._alonCar);
       if (!q) M._alonCar = k.car('police_block', pose); else if (dist(q, STOP) > 45) k.V.teleport(M._alonCar, { x: pose.x, z: pose.z, heading: pose.h });
     },
     interact() {
