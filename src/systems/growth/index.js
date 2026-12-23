@@ -9,7 +9,7 @@
 import { createFleet } from './fleet.js';
 import { interiorPlaces } from './frames.js';
 
-export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
+export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
 
 export default function create() {
   let ctx = null, cfg = null;
@@ -101,6 +101,18 @@ export default function create() {
       refresh3d();
     } else complete(n);
     return { ok: true, stage: n, building: !!build };
+  }
+
+  // מימון מתוך הסיפור (מכונה 68, החלטת הבעלים 23.12): השלב הוא חובה ברצף הראשי, ולכן הוא נפתח בלי מחיר, דרגה ועבודות.
+  // בנייה שכבר התחילה בכסף של השחקן — נגמרת עכשיו, והכסף חוזר אליו.
+  function grant(n) {
+    n = Math.min(5, Math.round(n) || 0);
+    if (stage >= n) return false;
+    for (let k = stage + 1; k <= n; k++) {
+      if (build && build.stage === k && S(k).price > 0) call('economy', 'add', S(k).price, 'garage:growth:grant');
+      complete(k);
+    }
+    return true;
   }
 
   function complete(n) {
@@ -215,6 +227,7 @@ export default function create() {
     info: () => ({ stage, build: build ? { ...status(build.stage) } : null, next: status(stage + 1), cur: status(stage), money: money(), rank: rank(), rankName: RANKS[rank() - 1] || '', jobs: jobsDone(), index: index(), earned, bonusPaid, lot: lot() ? { ...lot() } : null }),
     stages: () => (cfg ? cfg.stages.map((s) => status(s.id)) : []),
     invest: (n) => invest(n),
+    grant: (n) => grant(n),
     pois: () => pois(),
     poi: (id) => pois().find((p) => p.id === id) || null,
     index: () => index(),
