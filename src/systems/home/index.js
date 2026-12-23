@@ -631,6 +631,7 @@ export default function create() {
       syncCars: () => (house8 ? house8.syncCars() : false),
       // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
       camHit,
+      padInfo: () => (house8 ? house8.padInfo() : null), // r5-fly: המנחת של הבית (רמות 7–8), או null
       padClear: (on) => (house8 ? house8.padClear(on) : null), // המנחת: לפנות את המסוק החונה (משימות)
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),

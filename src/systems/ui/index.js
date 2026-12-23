@@ -759,6 +759,7 @@ export default function create() {
         state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt }),
       });
       U.placeNear = () => placeNear();
+      U.airNow = () => { const a = safe('vehicles', 'airState'); return a || null; }; // r5-fly: מצב כלי הטיס של השחקן (שורת המקשים)
       subWho = h('span', { class: 'who' });
       subSrc = h('span', { class: 'src' });
       subTxt = h('span', { class: 'txt' });

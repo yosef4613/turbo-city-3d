@@ -14,6 +14,7 @@ import { Geo, col, mixCol } from '../geo.js';
 import { K, U } from '../materials.js';
 import { normRing, wall, flatPoly, offsetRing } from '../buildings.js';
 import { FONT } from '../brands.js';
+import { buildSkyHelipad } from './helipad.js'; // r5-fly
 import { SKY, toWorld, yOutline, wingLengths, tierY, ledgePairs, lakeRing, siteBuildings, headingOf } from './layout.js';
 import { createShow } from './show.js';
 import { buildExtras } from './extras.js';
@@ -134,10 +135,16 @@ export function withSkytower(lm, { world, env, ctx }) {
     g.box(ex0, y0 + 5.45, ez0, 15.6, 8.6, 0.15, -ang, col('#FFF3D6'), [K.LAMP, 0, 3, 0], { noTop: true, bottom: true });
     for (const sv of [-7.4, 7.4]) { const [px, pz] = toWorld(sv, -22.6); g.cyl(px, y0, pz, 0.28, 0.28, 5.6, 10, col('#D8DCDF'), [K.PLAIN, 0, 3, 0]); }
     // התנגשות: הבסיס (ה-Y) עד ראש הנסיגות
-    const base = normRing(yOutline(Ls[0]).map(TW));
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const p of base) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX, maxX, minZ, maxZ, h: SKY.Hb + 0.6, id: tb.id, y0: y0 - 0.6, y1: y0 + SKY.Hb }, base);
+    // r5-fly: הקירות לפי הנסיגות (כל 3), ולא הבסיס הרחב עד למעלה — מי שטס ליד המגדל פוגע רק במה שרואים
+    const solid = (ring, a, b) => {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
+      env.addCollider({ minX, maxX, minZ, maxZ, h: b - G0, id: tb.id, y0: a, y1: b }, ring);
+    };
+    for (let k = 0; k < N; k += 3) solid(normRing(yOutline(Ls[k]).map(TW)), k ? y0 + tierY(k) : y0 - 0.6, y0 + tierY(Math.min(N, k + 3)));
+    solid(normRing(Array.from({ length: 10 }, (_, i) => [tx + Math.cos(i * Math.PI / 5) * 8.2, tz + Math.sin(i * Math.PI / 5) * 8.2])), yTop, y);
+    solid(normRing(Array.from({ length: 6 }, (_, i) => [tx + Math.cos(i * Math.PI / 3) * 2.4, tz + Math.sin(i * Math.PI / 3) * 2.4])), y, y + sh);
+    buildSkyHelipad(g, env.H);
     return { top: y + sh, y0 };
   });
 

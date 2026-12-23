@@ -3,6 +3,7 @@
 // d — המידות: L,W,H, wb (בין הסרנים), of (בליטה קדמית), hood/ws/roof/rw/trunk (אורכים מהחרטום), nose/belt/tail/gc (גבהים), wd (קוטר גלגל).
 // ds — העיצוב: zf/pf, zr/pr (עיגול החרטום/הזנב במבט מלמעלה), fl (קשתות), hl/gr/tl (פנסים, גריל, פנסי זנב), feat (פרטים).
 
+import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
   seagreen: '#1F8A70', orange: '#E06A1A', bordeaux: '#6E1F2B', teal: '#2AA6B8', graphite: '#4A4F55', cream: '#E9DFC8',
@@ -518,7 +519,8 @@ export function catOf(k) {
 export const BOATS = ['motorboat', 'yacht', 'fishboat'];
 
 export function resolveType(type) {
-  if (T[type]) return type;
+  if (T[type] || AIR[type]) return type;
+  if (AIR_ALIAS[type]) return AIR_ALIAS[type];
   if (ALIAS[type]) return ALIAS[type];
   return null;
 }
@@ -542,7 +544,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id];
+  const t = T[id] || AIR[id]; // כלי טיס (r5-fly, air/types.js) — דגם לכל דבר, אבל לא ב-TYPES
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
@@ -550,7 +552,10 @@ export function mkInfo(type) {
   info.len = undefined; info.w = undefined; info.h = undefined; info.wb = undefined; info.r = undefined; info.tw = undefined;
   info.zF = undefined; info.zR = undefined; info.track = undefined;
   info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
-  if (t.kind === 'boat') {
+  if (t.kind === 'air') {
+    info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;
+    info.a = t.a; info.air = t.air; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
+  } else if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {
     const d = t.d;
