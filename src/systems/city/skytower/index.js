@@ -422,10 +422,11 @@ export function withSkytower(lm, { world, env, ctx }) {
     if (icall('player', 'mode') === 'drive') icall('player', 'exit');
     icall('player', 'teleport', doorX, doorZ, headingOf(0, -1));
     icall('player', 'setControlEnabled', false);
-    const ov = showOverlay('מגדל הרקיע', start === 'deck' ? 'קומת התצפית · עולים…' : 'הלובי · נכנסים…', 0.1, { engine: ctx.engine, row: ['לובי', 'מעלית מהירה', 'תצפית 148'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
+    const ov = showOverlay('מגדל הרקיע', start === 'deck' ? 'קומת התצפית · עולים…' : 'הלובי · נכנסים…', 0.1, { quick: LOAD.ready() && !ctx.sync, engine: ctx.engine, row: ['לובי', 'מעלית מהירה', 'תצפית 148'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
     const t0 = performance.now();
     try {
       const V = await LOAD.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
       IN.ctl = V.enter({ ctx, V, start, t0, onExit: () => { IN.ctl = null; LOAD.release(); icall('player', 'teleport', outX, outZ, headingOf(0, 1)); icall('player', 'setControlEnabled', true); } });
       ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
       ov.close(Math.max(0, 450 - (performance.now() - t0)));
@@ -443,8 +444,8 @@ export function withSkytower(lm, { world, env, ctx }) {
     if (!IN.ctl && !IN.loading) { try { approach(); } catch (e) { /* */ } }
     if (IN.ctl) { try { IN.ctl.step(dt); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
   };
-  lm.frame = function (night, t, cam) {
-    if (prevFrame) prevFrame.call(lm, night, t, cam);
+  lm.frame = function (night, t, cam, ...rest) {
+    if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     if (IN.ctl) { try { IN.ctl.frame(night); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
     if (extras) extras.frame(night, t, cam);
     const px = cam ? cam.x : tx, pz = cam ? cam.z : tz;
@@ -481,7 +482,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   lm.skytower = {
     // הפנים: enter('lobby'|'deck'), exit(), inside(), in() — הבקר (לבדיקות), door() — הדלת בחוץ
     enter: (start) => enterInterior(start),
-    exit: () => (IN.ctl ? IN.ctl.exit() : false),
+    exit: (o) => (IN.ctl ? IN.ctl.exit(o) : false),
     inside: () => !!IN.ctl,
     in: () => IN.ctl,
     door: () => ({ x: doorX, z: doorZ }),

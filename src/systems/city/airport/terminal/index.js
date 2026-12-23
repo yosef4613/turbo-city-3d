@@ -95,10 +95,12 @@ export function withTerminal(lm, { L, ctx, world }) {
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     call('player', 'teleport', doorW.x, doorW.z, Math.PI);
     call('player', 'setControlEnabled', false);
-    const ov = showOverlay('נמל התעופה טורבו סיטי', 'טרמינל 1 · נכנסים…', 0.1, { engine: ctx.engine });
+    const quick = LOAD.ready() && !ctx.sync; // כבר נבנה ברקע או מהביקור הקודם — מעבר קצר בלבד
+    const ov = showOverlay('נמל התעופה טורבו סיטי', 'טרמינל 1 · נכנסים…', 0.1, { quick, engine: ctx.engine });
     const t0 = performance.now();
     try {
       const V = await LOAD.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
       V.people.attach(); // הדמויות משותפות לכל המקומות
       freshStart(V);
       await LOAD.run(boardSteps(V));
@@ -291,11 +293,20 @@ export function withTerminal(lm, { L, ctx, world }) {
 
   // ================= יציאה =================
   // to: 'door' (הדלת הראשית) | 'taxi' (דלתות "יציאה · מוניות" של אולם הנחיתות → תחנת המוניות שבחוץ)
-  function exit(to = 'door') {
+  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
+  let leaving = null; // יציאה חלקה שמחכה למסך
+  function exit(to = 'door', { smooth = false } = {}) {
+    if (state === 'exiting' && leaving && !smooth) { swapOut(leaving, to); return true; }
     if (state !== 'in') return false;
     state = 'exiting';
     hint(null); closeMenu();
-    const ov = showOverlay('נמל התעופה טורבו סיטי', to === 'taxi' ? 'יוצאים לתחנת המוניות…' : 'יוצאים מהטרמינל…', 0, { engine: ctx.engine });
+    const ov = showOverlay('נמל התעופה טורבו סיטי', to === 'taxi' ? 'יוצאים לתחנת המוניות…' : 'יוצאים מהטרמינל…', 0, { quick: !ctx.sync, engine: ctx.engine });
+    if (smooth && !ctx.sync) { leaving = ov; ov.shown.then(() => { if (leaving === ov) swapOut(ov, to); }); return true; }
+    swapOut(ov, to);
+    return true;
+  }
+  function swapOut(ov, to) {
+    leaving = null;
     const R = api('render');
     if (R && typeof R.setInterior === 'function') R.setInterior(0);
     else { const cam = call('render', 'camera'); if (cam) cam.layers.set(0); }
@@ -311,7 +322,6 @@ export function withTerminal(lm, { L, ctx, world }) {
     ov.close(450);
     ctx.emit('terminal:exited', { to });
     if (to === 'taxi') setTimeout(() => toast('תחנת המוניות של הטרמינל · נוסעים יוצאים מאולם הנחיתות עם מזוודות', 'car', 4200), 600);
-    return true;
   }
 
   // ================= פעולות =================
@@ -439,7 +449,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     ] }));
     L1('taxi-exit', A.exitTaxi.x, A.exitTaxi.z + 1.6, 3.4, 'לצאת לתחנת המוניות', 'taxi', ['F', 'E']);
     L1('arr-rental', A.rental.x, A.rental.z + 1.8, 3.0, 'השכרת רכב · מוניות', () => ({ title: 'השכרת רכב · מוניות', opts: [
-      { label: `מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה`, run: () => exit('taxi') },
+      { label: `מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה`, run: () => exit('taxi', { smooth: true }) },
       { label: 'לשאול על השכרת רכב', run: () => toast('את הרכבים קונים ומשדרגים במוסך — בטלפון (P), אפליקציית המוסך', 'car', 4500) },
     ] }));
     L1('arr-atm', 147, 3.4, 1.6, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });
@@ -468,8 +478,8 @@ export function withTerminal(lm, { L, ctx, world }) {
     return best;
   }
   function openAction(a) {
-    if (a.menu === 'exit') { exit(); return; }
-    if (a.menu === 'taxi') { exit('taxi'); return; }
+    if (a.menu === 'exit') { exit('door', { smooth: true }); return; }
+    if (a.menu === 'taxi') { exit('taxi', { smooth: true }); return; }
     const m = a.menu();
     if (!m) return;
     menu = { id: 'terminal:' + a.id, action: a.id, opts: m.opts };
@@ -605,8 +615,8 @@ export function withTerminal(lm, { L, ctx, world }) {
       else if (state === 'in' && T) stepIn(dt);
     } catch (e) { ctx.warn('הטרמינל: ' + (e && e.message)); }
   };
-  lm.frame = function (night, t, cam) {
-    if (prevFrame) prevFrame.call(lm, night, t, cam);
+  lm.frame = function (night, t, cam, ...rest) {
+    if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     const now = performance.now(), dt = Math.min(0.1, (now - lastFrameT) / 1000); lastFrameT = now;
     if (state === 'in' && T) { try { frameIn(dt); } catch (e) { ctx.warn('הטרמינל: ' + (e && e.message)); } }
   };
@@ -616,7 +626,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     inside: () => state === 'in',
     state: () => state,
     enter: () => enter(),
-    exit: () => exit(),
+    exit: (o) => exit('door', o),
     door: () => ({ x: doorW.x, z: doorW.z }),
     plan: () => P,
     // מיקום ההולך בפנים (מקומי) ו-yaw

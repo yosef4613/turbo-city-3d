@@ -476,7 +476,7 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     return true;
   }
   function act(a) {
-    if (a.id === 'exit') { exit(); return; }
+    if (a.id === 'exit') { exit({ smooth: true }); return; }
     if (a.id === 'desk') { openMenu('desk', 'מגדל הרקיע — כרטיסים ומודיעין', [{ label: S.ticket ? 'כבר יש לך כרטיס לתצפית' : `כרטיס לתצפית, קומה 148 · ₪${TICKET}`, run: () => buyTicket() }, { label: 'מתי מופע המזרקות?', run: () => toast('כל כמה דקות, באגם שמול הכניסה — מהתצפית רואים אותו מלמעלה', 'info', 5000) }]); return; }
     if (a.id === 'shop') { openMenu('shop', 'חנות המזכרות', [['דגם קטן של המגדל', 39], ['גלויה מהתצפית', 5], ['כובע מגדל הרקיע', 29]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:shop') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else { S.bought++; toast(`קנית ${n} · ₪${p}`, 'shop'); } } }))); return; }
     if (a.id === 'cafe') { openMenu('cafe', 'קפה הרקיע', [['קפה', 12], ['מאפה', 14], ['מיץ תפוזים', 11]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:cafe') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else toast(`${n} — בתיאבון, עם נוף של כל העיר`, 'shop'); } }))); return; }
@@ -576,12 +576,21 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     view.frame({ x: st.x, z: st.z, y: 0, eyeY: st.eyeY, yaw: st.yaw, pitch: st.pitch, speed: st.speed, run: ctx.input.down('boost') && st.speed > 0.1 ? 1 : 0, seated: st.seated }, dt);
     if (people) people.frame();
   }
-  function exit() {
+  // smooth — הדלת: קודם המסך נסגר ורק אז מחליפים מקום; בלי — מיד (קפיצה במפה, משימה)
+  let leaving = null;
+  function exit({ smooth = false } = {}) {
+    if (leaving && !smooth) { swapOut(leaving); return true; }
     if (S.closed) return false;
     S.closed = true;
     hint(null); hidePanel();
     if (S.menu) { call('ui', 'closeChoice', S.menu.id); S.menu = null; }
-    const ov2 = showOverlay('מגדל הרקיע', 'יוצאים לכיכר…', 0, { engine: ctx.engine, row: ['להתראות'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
+    const ov2 = showOverlay('מגדל הרקיע', 'יוצאים לכיכר…', 0, { quick: !ctx.sync, engine: ctx.engine, row: ['להתראות'], icon: '🏙', bg: 'radial-gradient(ellipse at 50% 40%,#1d4a6e 0%,#0c2539 55%,#06131f 100%)' });
+    if (smooth && !ctx.sync) { leaving = ov2; ov2.shown.then(() => { if (leaving === ov2) swapOut(ov2); }); return true; }
+    swapOut(ov2);
+    return true;
+  }
+  function swapOut(ov2) {
+    leaving = null;
     try { view.release(); } catch { /* */ }
     call('render', 'setCameraOverride', null);
     if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); }
@@ -591,7 +600,6 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     ov2.close(450);
     ctx.emit('skytower:exited', {});
     if (onExit) onExit();
-    return true;
   }
   return {
     step, frame, exit,
