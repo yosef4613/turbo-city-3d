@@ -1,6 +1,6 @@
 # ערכת החדרים — איך נותנים פנים למבנה תוך דקות (r4-inside-kit)
 
-כל מבנה = שני קבצים ב-`src/systems/city/rooms/`. הערכה עושה את כל השאר: קירות, משקופים, חלונות, אור אפוי, השתקפות ברצפה, דלתות שנפתחות, הליכה, מצלמה מאחורי יוסף, F, מסך מעבר, דמויות שמוצאות דרך, יציאה ושמירה. אין צורך לגעת ב-`city/index.js`, ב-`vite.config.js` או ב-`index.js` של הערכה.
+כל מבנה = שני קבצים ב-`src/systems/city/rooms/`. הערכה עושה את כל השאר: קירות, משקופים, חלונות, אור אפוי, השתקפות ברצפה, דלתות שנפתחות, הליכה, מצלמה מאחורי יוסף, פעולות ב-F, דמויות שמוצאות דרך, שמירה, וכניסה ויציאה **בהליכה** (בלי כפתור — דרך `core/walkdoor.js`). אין צורך לגעת ב-`city/index.js`, ב-`vite.config.js` או ב-`index.js` של הערכה.
 
 ## קובץ 1: `‎<שם>.place.js` — קטן, נטען עם העיר
 ```js
@@ -10,12 +10,13 @@ export default ({ building, poi, H, edgeDoor, world, env }) => {
   return {
     id: 'cityhall', name: 'העירייה', x: b.poly[0][0], z: b.poly[0][1], y: H(d.x, d.z),   // הראשית של הפנים בעולם (רק מיקום; בלי סיבוב)
     row: ['מילים', 'למסך', 'המעבר'], icon: '◆', hello: 'משפט בכניסה הראשונה',
-    doors: [{ id: 'main', ...d, kind: 'glass', w: 4, color: '#7a5a2a', label: 'העירייה', to: { room: 'lobby', at: [0, -1.8], yaw: 0 }, inside: { x: 0, z: -0.5 } }],
+    doors: [{ id: 'main', ...d, kind: 'glass', w: 4, color: '#7a5a2a', label: 'העירייה', to: { room: 'lobby', at: [0, -1.8], yaw: 0 }, }],
   };
 };
 ```
-- `kind` של הדלת מבחוץ: `glass` · `bay` (מפרץ רחב) · `plain`. נבנית בתוך הגאומטריה של העיר — אפס קריאות ציור. `draw: false` — בלי ציור (יש כבר דלת). `r` — הטווח של F.
-- `to` — לאן נכנסים; `inside` — איפה בפנים עומדים כדי לצאת (`storey` אם לא בקומה 0). כמה דלתות שרוצים.
+- `kind` של הדלת מבחוץ: `glass` · `bay` (מפרץ רחב) · `plain`. נבנית בתוך הגאומטריה של העיר — אפס קריאות ציור. `draw: false` — בלי ציור (יש כבר דלת בעולם). `pass` — רוחב המעבר (ברירת מחדל: עד 4.4 מ'). `sill` — מרחק קו הסף מהקיר (0.8). `hidden: true` — רק כניסה ישירה ממשימה.
+- `to: {room, at}` — ליד איזו דלת בפנים נכנסים. **חובה שתהיה בתוכנית דלת על קיר חיצוני** (כמו `{at: [0, 0], w: 2.6, kind: 'slide'}`): הערכה מתאימה כל דלת בעולם לדלת החיצונית הקרובה ל-`to.at`, שם עומדים אחרי הכניסה, ודרכה יוצאים בהליכה. קומה אחרת: `inside: {storey: 1, x, z}`. כמה דלתות שרוצים.
+- `open: (ctx) => true | 'הסיבה שסגור'` על המקום — שעות פתיחה / נעול בסיפור.
 - קובץ הפנים נקרא כמו `id`; אחרת `file: 'שם'`. מבנה שמחזיק כמה מקומות (תחנות דלק) — מחזירים מערך, כולם עם אותו `file`.
 
 ## קובץ 2: `‎<שם>.js` — נטען רק בכניסה (קובץ משלו בבנייה)
@@ -55,7 +56,7 @@ flat plaster terrazzo tile wood veneer concrete carpet panel metal fabric vinyl 
 chair · bench (מושבי המתנה) · sofa · desk · counter · table (עם כיסאות) · shelf (books/shelves/cabinet/files/lockers/bottles/rack/glass) · rackShelf · bed · stretcher · monitor · iv · cart · curtain · plant · bin · cooler · vending · board · tv · clock · picture · sink · kitchen · fridge · column · rope · rug · box · pc.
 מוחזר: `seat`/`seats[]`, `worker(s)`, `visitor`/`fronts[]`, `front`, `lie`, `side` — נקודות מוכנות לדמויות ולפעולות.
 **משהו שאין:** `K.put([x,z,yaw], רוחב, עומק, גובה, (g) => { g.box(x, y, z, w, h, d, m(...), {bev}); g.cyl(x, y, z, r0, r1, h, m, seg); g.rod(a, b, r, m); g.ball(...); g.plane(...) })` — מקומי, הפנים אל ‎-z, y מהרצפה. ההתנגשות והצל נרשמים לבד.
-שלט: `K.sign({text, x, z, y, w, h, yaw, bg, fg})` או `draw(g, w, h)` · מסך חי: `K.tv(place, {w, draw(g, w, h, t, R), fps, id})` · חפץ נייד: `K.prop('id', [x,z,yaw], (g) => …)` → `R.props.id`.
+שלט: `K.sign({text, x, z, y, w, h, yaw, bg, fg})` או `draw(g, w, h)` · מסך חי: `K.tv(place, {w, draw(g, w, h, t, R), fps, id})` · מפת העיר חיה: `import { cityMap } from './kit_signs.js'` → `K.tv(place, {w: 3, fps: 1, draw: cityMap({ title, marks: (R) => [{x, z, color, label, blink}] })})` · חפץ נייד: `K.prop('id', [x,z,yaw], (g) => …)` → `R.props.id`.
 
 ### דמויות (גברים, בחורים וילדים בלבד)
 `{ id, role, v, room, at: [x, z, yaw] | seat, do: 'type'|'talk'|'point', name, lines: ['…'], roam: [[x,z,yaw]…], wait: [4,10], extra: true }`
@@ -63,13 +64,13 @@ chair · bench (מושבי המתנה) · sofa · desk · counter · table (עם
 
 ### פעולות (F) — לפחות שתיים לחדר
 `{ id, room, at: [x, z], r: 1.5, text, sub, when(R), run(R) }` — `run` מחזיר טקסט להודעה או כלום. `text`/`sub` יכולים להיות פונקציה.
-**R**: `toast` · `menu(כותרת, [{label, run}])` · `pay(מחיר)` / `earn` · `work(שניות, 'טקסט', done)` · `say(דמות, משפט)` · `sit(seat)` · `lift` · `travel` · `carry(propId)` · `slide(propId, {x,y,z,yaw}, sec, done)` · `shot(cam, look, sec, done)` (מצלמת סצנה) · `alarm(on)` · `after` / `every` · `people.go(id, [x,z,yaw], done)` · `people.place` / `hide` / `talk` · `addPerson` · `addAction` / `removeAction` · `redraw(screenId)` · `sfx` · `mem` (נשמר עם המשחק) · `tod()` · `api('missions')` · `emit`.
+**R**: `toast` · `menu(כותרת, [{label, run}])` · `pay(מחיר)` / `earn` · `work(שניות, 'טקסט', done)` · `say(דמות, משפט)` · `sit(seat)` · `lift` · `travel` · `carry(propId)` · `slide(propId, {x,y,z,yaw}, sec, done)` · `shot(cam, look, sec, done)` (מצלמת סצנה) · `alarm(on)` · `after` / `every` · `people.go(id, [x,z,yaw], done)` · `people.place` / `hide` / `talk` · `addPerson` · `addAction` / `removeAction` · `redraw(screenId)` · `sfx` · `mem` (נשמר עם המשחק) · `world` (נתוני העולם) · `tod()` · `api('missions')` · `emit`.
 
 ## למשימות (65–68)
 ```js
 const RM = ctx.api('city').rooms();
-RM.door('hospital', 'er')                                   // {x, z, heading} — היעד בעולם
-RM.enter('hospital', { room: 'er', at: [21, -20], yaw: 0 })  // כניסה ישירה (סצנה); { door: 'er' } — מדלת
+RM.door('hospital', 'er')                                   // {x, z, heading} — לפני הדלת, מבחוץ (יעד למשימה; נכנסים משם בהליכה)
+RM.enter('hospital', { room: 'er', at: [21, -20], yaw: 0 })  // כניסה ישירה (סצנה); { door: 'er' } — ליד הדלת הזאת
 RM.onEnter('hospital', (R) => { R.addPerson({…}); R.addAction({ id: 'm07', room: 'er', at: [x, z], text: '…', run }); }) // → פונקציה שמבטלת
 ```
 אירועים: `rooms:enter {building, door}` · `rooms:room {building, room}` · `rooms:action {building, room, action}` · `rooms:exit`.

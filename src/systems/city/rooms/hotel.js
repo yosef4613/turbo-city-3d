@@ -24,7 +24,6 @@ export default {
       { id: 'suite', name: 'חדר 2407', r: [-5, -17, 6, -7.6], h: 3, lamps: [{ x: 0.5, z: -12.6, w: 0.9, d: 0.9, y: 2.55, round: true, power: 1.25, range: 9 }, { x: -4.5, z: -11.9, w: 0.3, d: 0.3, y: 0.95, round: true, power: 0.5, range: 3.5 }, { x: -4.5, z: -14.9, w: 0.3, d: 0.3, y: 0.95, round: true, power: 0.5, range: 3.5 }, { x: 3.4, z: -9.4, w: 0.5, d: 0.5, power: 0.7, range: 6 }], floor: m('wood', '#c79a66'), wall: m('plaster', '#f1e9d8'), walls: { w: m('fabric', '#2f8e99') }, ceil: m('plaster', '#fbf8f0'), windows: [{ side: 'n', a: 1.4, b: 9.6, y0: 0.15, y1: 2.75 }], light: 0.95 },
       { id: 'bath', name: 'חדר הרחצה', r: [6, -13, 10, -8.6], style: 'tiled', floor: m('tile', '#dfe9e8'), wall: m('tile', '#cfe6e6') },
     ], doors: [
-      { at: [0, 0], w: 0.9, h: 2, kind: 'swing', color: '#8a5a33' },
       { at: [0, -5], w: 4, h: 2.6, kind: 'open' }, { at: [0.5, -7.6], w: 1.1, sign: '2407', color: '#a9774a' }, { at: [6, -10.8], w: 0.9, color: '#e8e2d4' },
     ] },
     { id: 'f33', name: 'קומה 33', y: 4.4, h: 4, rooms: [
@@ -119,6 +118,7 @@ export default {
     const roof = () => { R.exit('main'); setTimeout(() => { const d = R.api('city').decks(); if (d) d.open('hotel_roof'); }, 60); };
     const up = (list) => () => R.menu('המעלית', list);
     return [
+      { id: 'lift_lobby', room: 'lifts', at: [-1.4, -0.9], r: 1.3, text: 'מעלית — ללובי', run: up([{ label: 'הלובי', run: () => { R.exit('main'); } }]) },
       { id: 'lift_up', room: 'lifts', at: [1.4, -0.9], r: 1.3, text: 'מעלית — למעלה', run: up([{ label: 'קומה 33 · מסעדת המפרש', run: () => R.travel({ x: 1.4, z: -1.6, yaw: 0 }, 1, 'קומה 33') }, { label: 'גג התצפית', run: roof }]) },
       { id: 'news', room: 'lifts', at: [-2.4, -2.4], r: 1.2, text: 'לשבת ולנוח רגע', run: () => { R.sit({ x: -3.4, z: -2.3, yaw: Math.PI / 2, sit: true }); return 'הספה רכה, והמעלית שרה דינג'; } },
       { id: 'lift_mid', room: 'rlift', at: [1.4, -0.9], r: 1.3, text: 'מעלית — לגג התצפית', run: up([{ label: 'גג התצפית · 134 מטר', run: roof }]) },
