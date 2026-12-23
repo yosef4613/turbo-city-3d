@@ -165,10 +165,12 @@ for (const name of SEGS) {
   let d; try { d = await page.evaluate(DOORS[name].door); } catch (e) { console.log(name, 'אין דלת: ' + e.message.slice(0, 120)); continue; }
   if (APPROACH > 0) {
     // מגיעים לאזור ונשארים: 70 מ' מהדלת APPROACH שניות
+    await profStart();
     const a0 = await page.evaluate(() => performance.now());
     await tp(d[0] + 50, d[1] + 50); await page.waitForTimeout(APPROACH * 1000);
     const a1 = await page.evaluate(() => performance.now());
-    row(`${name} התקרבות`, a1 - a0, await windowStats(a0, a1));
+    const p = await profStop();
+    row(`${name} התקרבות`, a1 - a0, await windowStats(a0, a1)); showProf(p);
   }
   await tp(d[0], d[1]); await page.waitForTimeout(APPROACH > 0 ? 800 : 100);
   await visit(name, '1');
