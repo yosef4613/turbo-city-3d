@@ -15,6 +15,7 @@
 import { headingOf } from '../../../core/util.js';
 import { readTime } from '../comms.js';
 import { cancelJob } from './common.js';
+import { SHUL, closedNow, walkIn, walkY, sOf } from '../../city/synagogue/rides.js';
 import { hash01, onIsland, roadDist, villaStops } from '../island.js';
 import { PALM } from '../../../shared/palm.js';
 
@@ -102,10 +103,10 @@ export const RIDES = [
     board: L('mincha.board', 'לבית הכנסת בשוק, בבקשה. מנחה מתחילה עוד כמה דקות, ואני לא רוצה לפספס את המניין.'),
     ride: [L('mincha.ride1', 'כל יום אני אומר לעצמי: מחר אצא מוקדם יותר. ומחר — זה תמיד מחר.'), L('mincha.ride2', 'אם נגיע בזמן, אתפלל גם עליך.')],
     thanks: L('mincha.thanks', 'הגענו בזמן! תודה רבה, ושיהיה לך יום מוצלח.'), late: L('mincha.late', 'המניין כבר התחיל… לא נורא, אצטרף באמצע. תודה.') },
-  { id: 'maariv', type: 'prayer', dest: 'city_square', looks: ['avrech', 'elder'], when: 'evening',
-    board: L('maariv.board', 'לכיכר העיר, לבית הכנסת הגדול. מעריב בעוד רבע שעה.'),
+  { id: 'maariv', type: 'prayer', dest: 'great_synagogue', looks: ['avrech', 'elder'], when: 'evening',
+    board: L('maariv.board2', 'לבית הכנסת הגדול, בבקשה. מעריב בעוד רבע שעה.'), // מזהה חדש: הטקסט הישן אמר "לכיכר העיר"
     ride: [L('maariv.ride1', 'הבן שלי לומד שם בערבים. אני תמיד בא לראות אותו לפני התפילה.')],
-    thanks: L('maariv.thanks', 'בדיוק בזמן. יישר כוח!'), late: L('maariv.late', 'פספסתי את ברכו… טוב, העיקר שהגעתי.') },
+    thanks: L('maariv.thanks', 'בדיוק בזמן. יישר כוח!'), late: L('maariv.late2', 'כבר התחילו… טוב, העיקר שהגעתי.') },
   // r4-fortress: מגדל השעון (בכיכר) ומבצר הצוק (נוסעים עד התצפית, ומשם ברגל)
   { id: 'clock', type: 'rush', dest: 'city_square', looks: ['father', 'tourist'],
     board: L('clock.board', 'למגדל השעון בכיכר, בבקשה. קבענו להיפגש שם בשעה עגולה, בדיוק כשהוא מצלצל.'),
@@ -218,7 +219,7 @@ export function makeTaxiJob(E, j, h, force) {
   const t = (j && j.template) || {};
   const pool = (t.pickupFrom || []).filter((x) => x !== 'stadium');
   const night = E.isPhase('night') || E.isPhase('evening');
-  let rides = RIDES.filter((x) => !x.airport && (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest));
+  let rides = RIDES.filter((x) => !x.airport && (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest) && !closedNow(E, x.dest));
   // מהשדה: טיסה נחתה לאחרונה → לפעמים הנוסע יוצא מאולם הנחיתות לתחנת המוניות של הטרמינל
   const air = force ? null : airportRide(E, h, r);   // משימת צד כפויה — תמיד הנסיעה שלה
   if (air) return air;
@@ -450,10 +451,34 @@ export function tickTaxiLeavers(E, dt) {
   for (let i = leavers.length - 1; i >= 0; i--) {
     const l = leavers[i];
     l.t += dt;
+    if (l.path) { if (!walkPath(l, dt) || (l.t > 6 && D(p, l) > 140)) { if (N) N.despawn(l.id); leavers.splice(i, 1); } continue; }
     const sp = 1.25;
     l.x += Math.sin(l.h) * sp * dt; l.z -= Math.cos(l.h) * sp * dt;
     if (l.t > 25 || (l.t > 4 && D(p, l) > 55)) { if (N) N.despawn(l.id); leavers.splice(i, 1); }
   }
+}
+// ירד בבית הכנסת הגדול: הולך ברחבה ובמדרגות עד הדלת, ונכנס (נעלם בפתח)
+const SHUL_SPEED = 1.45;
+function walkPath(l, dt) {
+  let d = SHUL_SPEED * dt;
+  while (l.i < l.path.length) {
+    const b = l.path[l.i], dx = b.x - l.x, dz = b.z - l.z, L2 = Math.hypot(dx, dz);
+    if (L2 > 0.01) l.h = headingOf(dx, dz);
+    if (L2 > d) { l.x += (dx / L2) * d; l.z += (dz / L2) * d; break; }
+    l.x = b.x; l.z = b.z; d -= L2; l.i++;
+  }
+  l.y = walkY(sOf(l.x, l.z));
+  return l.i < l.path.length;
+}
+function walkToShul(st, E) {
+  const V = E.api('vehicles'), N = st.N, v = V.get(st.vid), g = N.get(PAX);
+  if (!v || !g) return;
+  const sp = (V.spec && V.spec(v.type)) || {};
+  const l = { id: PAX, x: g.x, z: g.z, h: g.heading || 0, t: 0, i: 1, y: undefined, path: walkIn(g, { x: v.x, z: v.z, heading: v.heading, len: sp.len || 4.6, w: sp.w || 1.85 }) };
+  N.unride(PAX);
+  leavers.push(l);
+  st.walksIn = true;
+  N.follow(PAX, () => ({ x: l.x, y: l.y, z: l.z, heading: l.h, state: 'walk', speed: SHUL_SPEED }));
 }
 function npcOf(E) {
   try { return E.api('npc'); } catch { return null; }
@@ -646,6 +671,7 @@ const TX = {
     for (const id of [PAX, KID]) {
       if (id === KID && !st.hasKid) continue;
       N.wave(id, false); N.talk(id, false);
+      if (id === PAX && st.walksIn) continue; // הולך אל בית הכנסת (leavers)
       // יורד ברגע זה (riders.js ממשיך: יוצא, הולך לדרכו ונעלם רחוק) — לא נוגעים
       const r = N.riding(id);
       if (st.phase === 'alight' && r && r.phase !== 'in') continue;
@@ -747,7 +773,7 @@ function startAlight(M, s, st, E) {
   // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה (riders.js)
   const v = E.api('vehicles').get(st.vid);
   st.leaveH = v ? v.heading : p.heading || 0;
-  if (st.N && st.hasPax) st.N.alight(PAX, { leaveH: st.leaveH });
+  if (st.N && st.hasPax) st.N.alight(PAX, { leaveH: st.leaveH, ...(s.dropoff === SHUL ? { onOut: () => walkToShul(st, E) } : {}) });
   if (st.N && st.hasKid) { st.kidOut = true; st.kidOutAt = v ? { x: v.x + Math.cos(v.heading) * 3 + Math.sin(v.heading) * 0.8, z: v.z + Math.sin(v.heading) * 3 - Math.cos(v.heading) * 0.8 } : null; }
   st.tOut = 2.2 + (T.kid ? 0.5 : 0);
   // התודה — לפי הנסיעה

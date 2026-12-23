@@ -416,6 +416,8 @@ export default function create() {
     parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
+    // בית הכנסת הגדול (city/synagogue): inside(), enter(), exit(), door(), curb(), inLot(x, z), info() — או null
+    synagogue: () => (lm && lm.synagogue) || null,
     /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
     civicDoors: () => civicDoors,
     // פנים של עסקים בעיר (city/inside — חדר אמיתי לכל סוג חנות)
@@ -1240,6 +1242,7 @@ export default function create() {
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       try { lm = (await import('./bigbridges/index.js')).withBigBridges(lm, { world, env, ctx }); } catch (e) { ctx.warn('הגשרים הגדולים לא נבנו: ' + (e && e.message)); } // גשר המיתרים וגשר המגדלים (r4-bridges)
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)

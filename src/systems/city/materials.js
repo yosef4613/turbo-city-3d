@@ -12,6 +12,9 @@ import { buildGoodsTex } from './street/goods_tex.js';
 export const K = {
   PLAIN: 0, PUNCHED: 1, RIBBON: 2, CURTAIN: 3, SHOP: 4, METAL: 5, TILES: 6, VILLA: 7, CONTAINER: 8,
   LAMP: 9, ROOF: 10, GLASS: 11, GLOW: 12, LOUVER: 13, STORE: 14, AWNING: 15,
+  // אבן מסותתת (r4-synagogue): aFac במטרים (לאורך הקיר, גובה). aPar.w: 0 נדבכים · 1 אבן חלקה גדולה · 2 חלון ויטראז' מקושת
+  // (aFac.x — מטרים ממרכז החלון) · 3 זהב. aPar.z = 1 + אור לילה אפוי לכל קודקוד (תאורת הצפה חמה — בלי אורות חיים)
+  ASHLAR: 18,
   // המספרים 16–19 מחולקים בין הענפים (המתאם, 23.12): ‏16 LOGGIA ו-17 INDUS (r4-gfx-buildings) · 18 ASHLAR (r4-synagogue) · 19 INDOOR
   INDOOR: 19, // פנים שרואים מבעד לזכוכית (r4-inside-towers): הצבע והאור אפויים בקודקוד, אותו דבר ביום ובלילה
   // r4-gfx-buildings: עמודת מרפסות (בליטה עם מרפסות עמוקות) · אולם/מחסן (u במטרים, ex = גובה הקיר)
@@ -646,6 +649,45 @@ else if (fKind == 13.0) {
 }
 // חזית חנות בקומת הקרקע וסוכך (street/shader.js)
 ${STORE_FRAG}
+float sGlass = 0.0;   // זכוכית בלי חדרים מאחוריה (ויטראז', זהב) — רק השתקפות השמיים
+if (fKind == 18.0) {
+  float nl = max(vPar.z - 1.0, 0.0);
+  if (ex < 1.5) {
+    vec2 bs = ex < 0.5 ? vec2(1.2, 0.6) : vec2(1.9, 0.95);
+    vec2 t = f / bs; vec2 ta = fwidth(t) + 1e-4;
+    t.x += floor(t.y) * 0.5 + 0.23 * h21(vec2(floor(t.y), seed));
+    vec2 ft = fract(t); vec2 id = floor(t) + vec2(seed, seed * 0.37);
+    float j = 1.0 - bmask(ft, vec2(0.018, 0.035), vec2(0.982, 0.965), ta);
+    float fade = 1.0 - smoothstep(0.3, 0.8, max(ta.x, ta.y));
+    float bv = h21(id), bw = h21(id + 17.3);
+    float k = ex < 0.5 ? 1.0 : 0.45;
+    vec3 tone = mix(vec3(1.05, 0.99, 0.90), vec3(0.97, 0.99, 1.02), bw) * (0.90 + 0.18 * bv);
+    // סיתות: שפה עליונה בהירה ותחתונה מוצללת לכל אבן
+    float chis = smoothstep(0.86, 0.965, ft.y) * 0.09 - smoothstep(0.16, 0.035, ft.y) * 0.10;
+    base *= mix(vec3(1.0), tone * (1.0 - 0.30 * j) * (1.0 + chis * (1.0 - j)), fade * k);
+    base *= 0.93 + 0.14 * vnoise(vec2(vWPos.x + vWPos.z, vWPos.y) * 0.23);
+    rough = 0.88;
+    // אור חוזר חם מהאבן שמסביב (הצל של אבן בהירה לא כחול) + תאורת ההצפה בלילה
+    emis += base * ((1.0 - uNight) * vec3(0.075, 0.052, 0.026) + uNight * nl * vec3(0.84, 0.62, 0.42));
+  } else if (ex < 2.5) {
+    // ויטראז': שבכת עופרת, שמשות בגוונים; ביום — כהה עם השתקפות, בלילה — אור חם של הנברשות מבפנים
+    vec2 t = vec2(f.x / 0.62, f.y / 0.78); vec2 ta = fwidth(t) + 1e-4;
+    float fade = 1.0 - smoothstep(0.25, 0.7, max(ta.x, ta.y));
+    float lead = 1.0 - bmask(fract(t), vec2(0.07, 0.055), vec2(0.93, 0.945), ta);
+    float pv = h21(floor(t) + seed);
+    float dia = abs(fract(t.x) - 0.5) + abs(fract(t.y) - 0.5);
+    vec3 tint = pv < 0.60 ? vec3(1.0, 0.86, 0.60) : pv < 0.80 ? vec3(1.0, 0.62, 0.30) : pv < 0.92 ? vec3(0.50, 0.66, 0.95) : vec3(0.85, 0.32, 0.24);
+    tint = mix(vec3(0.98, 0.79, 0.52), mix(tint, vec3(1.0, 0.93, 0.75), step(dia, 0.24)), fade);
+    base = mix(vec3(0.085, 0.10, 0.125), tint * 0.17, 0.55) * mix(1.0, 1.0 - 0.75 * lead, fade);
+    sGlass = mix(0.78, 1.0 - lead, fade);
+    rough = 0.2;
+    emis += tint * vec3(1.0, 0.72, 0.40) * nl * uNight * (0.75 + 0.55 * mix(0.5, pv, fade)) * mix(0.85, 1.0 - 0.85 * lead, fade);
+  } else {
+    // זהב: מתכתי, משקף את השמיים; בלילה — נצנוץ חם
+    sGlass = 0.45; rough = 0.28; metal = 0.55;
+    emis += base * (0.10 * (1.0 - uNight) + uNight * nl * 0.55);
+  }
+}
 // בסיס/יסודות מתחת לקומת הקרקע (בשיפוע): בלי חלונות
 if (f.y < 0.0 && fKind > 0.5 && fKind < 18.0 && fKind != 6.0 && fKind != 9.0 && fKind != 10.0 && fKind != 12.0 && fKind != 14.0 && fKind != 15.0) {
   // מסד אבן גס עד הקרקע (קיר תמך בשיפוע), כהה יותר למטה
@@ -857,7 +899,7 @@ ${STORE_END}
 // r4-island: תאורת הצפה — משטח חלק (PLAIN) עם aPar.w > 0 מואר בלילה בצבע שלו (מגדלי הגשר האדום, פנס המפרץ)
 if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNight;
 diffuseColor.rgb = base;
-float cGlass = glass; float cJit = jit; float cF0 = gF0; vec3 cTint = gTint * mix(1.0, wShade, 0.45); float cCam = camD;
+float cGlass = max(glass, sGlass); float cJit = jit; float cF0 = gF0; vec3 cTint = gTint * mix(1.0, wShade, 0.45); float cCam = camD;
 `;
 
 // סבב 4: פנסי הרחוב מאירים גם את הקירות והקומות התחתונות (אותה טקסטורת פנסים כמו בקרקע; לא אורות אמיתיים)
@@ -904,7 +946,7 @@ function patchFacade(mat) {
         if (vPar.z > 8.0 && vPar.x > 29.5 && vPar.x < 32.5) outgoingLight = totalEmissiveRadiance; // בפנים — רק האור האפוי (r4-fortress)
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-7';
+  mat.customProgramCacheKey = () => 'tc3d-facade-8';
   return mat;
 }
 

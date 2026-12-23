@@ -16,6 +16,8 @@ import { createNpcAnim } from '../../player/npc/anim.js';
 import { heb } from '../places.js';
 import { withCancel, expectedPay } from './common.js';
 import { PHOTO_HANDLERS } from './photo.js'; // הצילומים למרדכי — נרשמים יחד עם שלבי המשלוח (steps.js: ...DELIVERY_HANDLERS)
+import { SHUL, GAP_V, closedNow, walkY, sOf } from '../../city/synagogue/rides.js';
+import { toWorld as shulPt, headingOf as shulH } from '../../city/synagogue/layout.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -328,6 +330,16 @@ export function parcelMesh(spec, brand) {
       m.castShadow = true;
       inner.add(m);
     }
+  } else if (spec.shape === 'bench') {
+    // זוג ספסלי עץ: האחד עומד, והשני הפוך עליו (מושב על מושב)
+    const wood = new THREE.MeshStandardMaterial({ color: '#7a4a26', roughness: 0.55 }), dark = new THREE.MeshStandardMaterial({ color: '#5a3419', roughness: 0.6 });
+    const hs = h / 2;
+    for (const s of [1, -1]) {
+      const y0 = h / 2, Y = (v) => y0 - s * (hs - v); // v — הגובה מהרגליים של הספסל
+      add(new THREE.BoxGeometry(w, 0.05, d * 0.8), wood, 0, Y(hs - 0.03), 0);
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.07, hs - 0.05, d * 0.72), dark, sx * (w / 2 - 0.12), Y((hs - 0.05) / 2), 0);
+      add(new THREE.BoxGeometry(w - 0.3, 0.05, 0.05), dark, 0, Y(hs * 0.4), 0);
+    }
   } else {
     add(new THREE.BoxGeometry(w, h, d), mats, 0, h / 2, 0);
     if (spec.shape === 'cooler') {
@@ -572,8 +584,9 @@ export function customerLook(kind, seed) {
     accessories: kippah ? ['kippah'] : [], anim: { posture: 0.3, energy: 0.4, gesture: 'calm' },
   };
 }
-export function customerMesh(kind, seed) {
+export function customerMesh(kind, seed, gabbai) {
   const look = customerLook(kind, seed);
+  if (gabbai) Object.assign(look, { name: 'הגבאי', beard: { style: 'full', color: look.hair.color }, accessories: ['kippah'], outfit: { top: 'suit', shirt: '#f6f5f0', main: '#16171b', trousers: '#16171b', trim: '#16171b', shoes: '#111214' } });
   const b = buildNpc(look, { lods: [0, 1] });
   const an = look.anim;
   const anim = createNpcAnim(b, { seed, posture: an.posture, energy: an.energy, gesture: an.gesture });
@@ -782,7 +795,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       // היעד: POI קבוע (to), אחרת דלת ברחוב
       let stop = null;
       const fto = force && force.to ? [].concat(force.to[i] || []) : null;
-      const tos = (fto && fto.length ? fto : spec.to || []).filter((id) => poiOf(id) && !usedTo.has(id));
+      const tos = (fto && fto.length ? fto : spec.to || []).filter((id) => poiOf(id) && !usedTo.has(id) && !closedNow(E, id));
       if (tos.length) {
         const id = tos.slice().sort((a, b) => D(poiOf(b), prev) - D(poiOf(a), prev))[0];
         usedTo.add(id);
@@ -796,7 +809,7 @@ export function createDelivery(E, cfg, jobDef, state) {
         stop = { ...q, poi: null, label: dd && dd.name ? fmt(T.street, { district: String(dd.name).replace(/^ה/, '') }) : T.door };
       }
       // הלקוח והדלת (אותו סדר הגרלות כמו תמיד — גם כשהיעד מוחלף לאי)
-      const ck = pickCustomer(i);
+      const pc = pickCustomer(i), ck = stop.poi === SHUL ? 'man' : pc; // בבית הכנסת — הגבאי
       const seed = Math.floor(rnd() * 1e6);
       let number = 2 + Math.floor(rnd() * 60);
       const surname = pick(SURNAMES);
@@ -982,6 +995,14 @@ export function createDelivery(E, cfg, jobDef, state) {
     let d = run.doors.get(i);
     if (d) return d;
     const st = run.R.stops[i];
+    if (st.poi === SHUL) {
+      // בית הכנסת הגדול: אין כאן דלת של בית — הגבאי מחכה על המדרכה, ליד הכניסה לרחבה, ואחר כך הולך פנימה
+      const h = shulH(0, 1), [x, z] = shulPt(GAP_V * 3, 105.5), y = groundY(E, x, z), [ix, iz] = shulPt(GAP_V * 3, 70); // מול מרווח בין עמודונים
+      d = { door: { group: new THREE.Group(), setOpen() {}, dispose() {} }, spot: { x, z, h }, y, front: { x: x + fwdX(h) * 1.45, z: z + fwdZ(h) * 1.45 }, cust: null, phase: 'closed', t: 0, open: 0, talkT: 0, said: false, wall: false, gone: false, outdoor: { x: ix, z: iz } };
+      run.doors.set(i, d);
+      ensureCustomer(run, i);
+      return d;
+    }
     const road = { x: st.x, z: st.z, heading: st.heading, cls: st.cls };
     const curb = curbSpot(E, road, 2.4);
     const wall = wallSpot(E, curb, road);
@@ -1002,10 +1023,10 @@ export function createDelivery(E, cfg, jobDef, state) {
     if (d.cust) return d.cust;
     const st = run.R.stops[i];
     try {
-      const c = customerMesh(st.customer, st.seed);
+      const c = customerMesh(st.customer, st.seed, !!d.outdoor);
       // מחכה בתוך הבית, מאחורי הדלת
       const h = d.spot.h;
-      c.pos = { x: d.spot.x - fwdX(h) * 0.55, z: d.spot.z - fwdZ(h) * 0.55 };
+      c.pos = d.outdoor ? { x: d.spot.x, z: d.spot.z } : { x: d.spot.x - fwdX(h) * 0.55, z: d.spot.z - fwdZ(h) * 0.55 };
       c.h = h;
       c.group.position.set(c.pos.x, d.y, c.pos.z);
       c.group.rotation.y = -h;
@@ -1024,7 +1045,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     const c = d.cust;
     const h = d.spot.h;
     const P = E.api('player').position() || E.pos();
-    const inside = { x: d.spot.x - fwdX(h) * 0.55, z: d.spot.z - fwdZ(h) * 0.55 };
+    const inside = d.outdoor && d.phase === 'back' ? d.outdoor : { x: d.spot.x - fwdX(h) * 0.55, z: d.spot.z - fwdZ(h) * 0.55 };
     const outside = { x: d.spot.x + fwdX(h) * 0.38, z: d.spot.z + fwdZ(h) * 0.38 };
     let walking = false;
     if (c) {
@@ -1043,7 +1064,8 @@ export function createDelivery(E, cfg, jobDef, state) {
     if (d.parcel && d.phase === 'closed') d.parcel.mesh.group.visible = false;
     if (!c) return;
     const dist = Math.hypot(P.x - c.pos.x, P.z - c.pos.z);
-    c.group.visible = dist < 70 && d.phase !== 'closed' && (d.open > 0.2 || d.phase === 'out' || d.phase === 'talk');
+    c.group.visible = dist < 70 && ((d.outdoor && !d.gone) || (d.phase !== 'closed' && (d.open > 0.2 || d.phase === 'out' || d.phase === 'talk')));
+    if (d.outdoor && d.phase === 'closing') d.gone = true;
     c.anim.set(walking ? 'walk' : 'stand');
     if (walking) c.anim.setWalk(1.0);
     let hh = walking && d.phase === 'back' ? wrap(h + Math.PI) : h;
@@ -1062,12 +1084,13 @@ export function createDelivery(E, cfg, jobDef, state) {
       c.anim.update(dt);
       c.anim.apply();
     }
-    c.group.position.set(c.pos.x, d.y, c.pos.z);
+    const cy = d.outdoor && d.phase === 'back' ? walkY(sOf(c.pos.x, c.pos.z)) ?? d.y : d.y;
+    c.group.position.set(c.pos.x, cy, c.pos.z);
     c.group.rotation.y = -c.h;
     // החבילה בידיים של הלקוח
     if (d.parcel && d.phase !== 'closed') {
       const sz = d.parcel.size || [0.4, 0.3, 0.3];
-      d.parcel.mesh.group.position.set(c.pos.x + fwdX(c.h) * (0.24 + sz[2] / 2), d.y + c.height * 0.6 - sz[1] * 0.4, c.pos.z + fwdZ(c.h) * (0.24 + sz[2] / 2));
+      d.parcel.mesh.group.position.set(c.pos.x + fwdX(c.h) * (0.24 + sz[2] / 2), cy + c.height * 0.6 - sz[1] * 0.4, c.pos.z + fwdZ(c.h) * (0.24 + sz[2] / 2));
       d.parcel.mesh.group.rotation.y = -c.h;
     }
   }
@@ -1302,7 +1325,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       setMark(run, run.shopSpot.x, run.shopSpot.z, run.stand.top + 0.4, false);
       const d = D(p, tg);
       st.phase = d < 60 ? 'park' : 'drive';
-      if (p.vid && d <= 22 && p.kmh <= 6) { run.vid = p.vid; st.done = true; return 'done'; }
+      if (p.vid && d <= 22 && p.kmh <= 6) { run.vid = bedFor(run, p.vid); st.done = true; return 'done'; }
       return null;
     },
     target(M, s, st) { const run = runOf(M); return run ? { x: run.R.shop.road.x, z: run.R.shop.road.z, radius: 15, label: run.R.shop.name } : null; },
@@ -1426,7 +1449,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = runOf(M);
       if (!run) return s.objective;
       if (st.wrongCar) return T.backToCar;
-      let o = st.phase === 'park' ? (run.R.stops[s.stop].poi ? T.parkPlace || T.parkDoor : T.parkDoor) : s.objective;
+      let o = st.phase === 'park' ? (run.R.stops[s.stop].poi === SHUL ? T.parkPlaza : run.R.stops[s.stop].poi ? T.parkPlace || T.parkDoor : T.parkDoor) : s.objective;
       // הזמן שנשאר מוצג בתג של ההנחיה (timeLeft) — כאן רק "איחור"
       if (deadlineOf(run, s.stop) - run.t < 0) o += ' · ' + (T.late || 'איחור');
       const p = run.parcels.find((q) => q.stop === s.stop);
@@ -1523,7 +1546,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       if (!run) return null;
       const u = H.dlv_hand.sub(run, s);
       if (u.phase === 'trunk') return { x: u.tg.x, z: u.tg.z, radius: 1.5, label: 'תא המטען' };
-      if (u.phase === 'carry') return { x: u.tg.x, z: u.tg.z, radius: 1.5, label: 'הדלת' };
+      if (u.phase === 'carry') return { x: u.tg.x, z: u.tg.z, radius: 1.5, label: u.d.outdoor ? 'הגבאי' : 'הדלת' };
       return null;
     },
     objective(M, s, st) {
@@ -1533,8 +1556,8 @@ export function createDelivery(E, cfg, jobDef, state) {
       const name = u.parcel ? u.parcel.name : '';
       if (u.phase === 'trunk') return fmt(T.toTrunk, { parcel: name });
       if (u.phase === 'take') return fmt(T.takeOut, { parcel: name });
-      if (u.phase === 'carry') return T.carryToDoor;
-      if (u.phase === 'give') return T.handOver;
+      if (u.phase === 'carry') return u.d.outdoor ? T.carryToGabbai : T.carryToDoor;
+      if (u.phase === 'give') return u.d.outdoor ? T.handGabbai : T.handOver;
       if (u.phase === 'thanks') return T.thanks;
       return s.objective;
     },
@@ -1543,10 +1566,26 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = runOf(M);
       // הדלת הקודמת נשארת עוד רגע (הלקוח נכנס), ואז נמחקת
       if (run) { const d = run.doors.get(s.stop); if (d) d.removeAt = run.t + 8; }
-      if (run && s.stop === lastStop(M)) { run.done = true; run.ending = 6; setMark(run, null); showMeter(null); }
+      if (run && s.stop === lastStop(M)) { const od = run.doors.get(s.stop); run.done = true; run.ending = od && od.outdoor ? 38 : 6; setMark(run, null); showMeter(null); }
     },
   };
 
+  // מטען גדול (needs: 'bed' ב-delivery.json) שלא נכנס למכונית: טנדר של החנות מחכה ליד הדוכן → הרכב שמעמיסים אליו
+  function bedFor(run, vid) {
+    if (!run.parcels.some((q) => q.needs === 'bed')) return vid;
+    const V = E.api('vehicles'), v = V.get(vid);
+    if (!v || (CAR_DIMS[v.type] || {}).bed || v.type === 'truck') return vid;
+    const road = run.R.shop.road;
+    for (const k of [9, -9, 14, -14, 19, -19]) {
+      const s = E.shoulder({ ...road, x: road.x + fwdX(road.heading) * k, z: road.z + fwdZ(road.heading) * k });
+      if (!s || insideBuilding(E, s.x, s.z) || V.nearest(s.x, s.z, 5)) continue;
+      const loan = V.spawn('pickup', { x: s.x, z: s.z, heading: s.heading }, { driver: 'none' });
+      if (!loan) break;
+      E.notify(fmt(T.loan, { parcel: run.parcels[0].name, shop: run.R.shop.name }), { ms: 5000 });
+      return loan;
+    }
+    return vid;
+  }
   function finishRoute(M, run) {
     const P = cfg.pay || {};
     let total = run.pays.reduce((a, b) => a + b.pay, 0);
