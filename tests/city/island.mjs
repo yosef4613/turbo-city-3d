@@ -66,6 +66,21 @@ const pl = palmPlan();
       }
     }
   }
+{ // המכוניות החונות: לא חופפות בית, שביל כניסה, דקל או פנס
+  const PK = await import('../../src/shared/palm.js'), { villaLooks } = await import('../../src/systems/city/island/villaspec.js');
+  const pl = PK.palmPlan(), look = villaLooks(), bad = [];
+  for (const c of pl.parked) {
+    const [x, z] = PK.palmXZ(c.s, c.l), f = [Math.sin(c.h), -Math.cos(c.h)];
+    const hit = (q, m) => Math.abs((q[0] - x) * f[0] + (q[1] - z) * f[1]) < 2.265 + m && Math.abs((q[1] - z) * f[0] - (q[0] - x) * f[1]) < 0.915 + m;
+    if (pl.trees.some((t) => hit(PK.palmXZ(t[0], t[1]), 0.35)) || pl.lamps.some((t) => hit(PK.palmXZ(t[0], t[1]), 0.25))) bad.push('עץ/פנס');
+    pl.lots.forEach((v, i) => {
+      const at = (u, w) => PK.palmXZ(v.s - v.dir[1] * u + v.dir[0] * w, v.l + v.dir[0] * u + v.dir[1] * w);
+      for (let u = -v.w / 2; u <= v.w / 2; u += 0.5) if (hit(at(u, -v.d / 2), 0)) { bad.push('בית ' + v.id); break; }
+      if (!v.tip) for (let w = -6.3; w <= -4; w += 0.4) if (hit(at(-2.2 * look[i].flip, w), 0.9)) { bad.push('שביל ' + v.id); break; }
+    });
+  }
+  ok('מכוניות חונות: לא חוסמות בית, שביל, דקל או פנס', !bad.length, `${pl.parked.length} מכוניות ${bad.slice(0, 4)}`);
+}
   ok('כל המגרשים על יבשה ולא על כביש', !bad.length && pl.lots.length > 60, `${pl.lots.length} מגרשים ${[...new Set(bad)].slice(0, 6).join(', ')}`);
 }
 const B = buildNet(world);
