@@ -631,6 +631,15 @@ export default function createRender() {
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
+    // צבעי השמיים של הרגע (שעה + מזג אוויר) לתוך צבעים קיימים — להשתקפות המזויפת בחלונות ובשלוליות (city), בלי טבלה נפרדת
+    skyTint(top, hor, sun) {
+      if (!sky || !L) return false;
+      const U = sky.uniforms, oc = U.uOvercast.value;
+      top.copy(U.uZenith.value).lerp(U.uMid.value, 0.35).lerp(U.uOvercastColor.value, oc);
+      hor.copy(fogC);
+      if (sun) setLin(sun, L.sunColor).multiplyScalar(1 - Math.min(1, wx.S.cur.overcast * 1.2));
+      return true;
+    },
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,
     stats: () => ({ ...statsCache }),
