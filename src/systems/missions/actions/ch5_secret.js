@@ -790,7 +790,7 @@ const joinStage = (k) => {
       const P = S.P;
       C = {
         sheet: camAt(P(0, 0.2, S.top + 0.86), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
-        wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
+        wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.6), 52),
       };
       ready(k, S, () => { S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0); k.warmFaces(); });
       phase(k, 'walk', footNear(k, S.yosefAt));
