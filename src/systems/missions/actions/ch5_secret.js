@@ -112,7 +112,7 @@ export function deedSheet(w = 0.72) {
   return {
     group, left, right, w, d, mat, tex,
     reveal(n) { n = clamp(n, 0, 6); if (n === shown || (Math.abs(n - shown) < 0.09 && n > 0 && n < 6)) return; shown = n; paintDeed(q, n); tex.needsUpdate = true; },
-    join(j) { const g = 1 - ease(clamp(j, 0, 1)); right.position.set(0.17 * w * g, 0.004, -0.05 * w * g); right.rotation.y = -0.16 * g; left.position.set(-0.03 * w * g, 0, 0); left.rotation.y = 0.05 * g; },
+    join(j) { const g = 1 - ease(clamp(j, 0, 1)); right.position.set(0.17 * w * g, 0.0003 + 0.004 * g, -0.05 * w * g); right.rotation.y = -0.16 * g; left.position.set(-0.03 * w * g, 0, 0); left.rotation.y = 0.05 * g; },
     dispose() { group.removeFromParent(); left.geometry.dispose(); right.geometry.dispose(); mat.dispose(); tex.dispose(); },
   };
 }
@@ -675,7 +675,7 @@ const joinStage = (k) => {
       const P = S.P;
       C = {
         sheet: camAt(P(0, 0.2, S.top + 0.86), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
-        wide: camAt(P(-2.5, 3.0, 1.95), P(0.1, -0.1, 1.12), 48), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
+        wide: camAt(P(-1.45, 3.1, 1.95), P(0.15, -0.1, 1.12), 50), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
       };
       k.warmFaces();
       phase(k, 'walk', FOOT);
@@ -722,7 +722,7 @@ function archiveRoom(k) {
     const E = kk.E, W = E.api('world'), poi = W.poi('archive'), bd = W.data().buildings.find((b) => b.poi === 'archive');
     // נקודת הדלת: הקרובה ביותר בחזית אל נקודת הארכיון; h — החוצה
     const best = nearestOnPoly(bd.poly, poi);
-    const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.02;
+    const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.09; // מעל הריצוף של הרחוב, שנמשך מתחת לבניין
     const root = sceneGroup(E, 'm25-archive'); root.position.set(D.x, F, D.z); root.rotation.y = -D.h; // מקומי: ‎-Z החוצה, ‎+Z פנימה
     const X = 4.5, Z0 = 0.25, Z1 = 6.8, H = 3.3, own = [], TZ = 3.6, top = 0.84, WX = -2.55, WW = 1.7, W0 = 1.0, W1 = 2.55;
     const b = baker([{ x: 0.1, y: 1.75, z: 3.6, k: 1.35 }, { x: -3.2, y: 2.2, z: 5.6, k: 0.6 }, { x: 3.3, y: 2.3, z: 5.4, k: 0.5 }], 0.12), box = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 14), ball = new THREE.SphereGeometry(1, 10, 8), rn = rand(63);
@@ -825,8 +825,8 @@ const archive = (k) => {
   function compare() {
     phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, A.stand); k.pose('inspect'); u = 0;
     // קודם שני המסמכים מלמעלה, ואז המצלמה צמודה לזכוכית: החותמת והסדק ממלאים את התמונה
-    const over = (x, z, h, fov) => camAt(A.P(x, A.top + h, z - 0.16), A.P(x, A.top, z), fov);
-    const all = over(0, A.TZ - 0.12, 1.1, 46), a = over(A.stampA.x, A.stampA.z, 0.46, 42), b = over(A.stampB.x, A.stampB.z, 0.46, 42);
+    const over = (x, z, h, fov) => camAt(A.P(x, A.top + h, z - 0.14), A.P(x, A.top, z), fov);
+    const all = over(0, A.TZ - 0.12, 1.1, 46), a = over(A.stampA.x - 0.02, A.stampA.z + 0.02, 0.78, 24), b = over(A.stampB.x - 0.03, A.stampB.z + 0.03, 0.78, 26);
     k.dolly(all, all, 0.9, () => k.dolly(all, a, 1.4, () => k.after(2.2, () => k.dolly(a, b, 1.7))));
     k.after(1.2, () => k.say(pick(k.s, 'm25.15'), k.s.kind, sunrise));
   }
@@ -843,8 +843,9 @@ const archive = (k) => {
     tick(dt) {
       if (u >= 0) {
         // מעל החותמת של השטר → מעבר → מעל החותמת שבספר, על הסדק שבכנף
-        u += dt; const a = A.stampA, b = A.stampB, m = smooth(4.5, 6.2, u), w = 0.012;
-        A.look(a.x + (b.x - a.x) * m + Math.sin(u * 1.7) * w - 0.02, a.z + (b.z - a.z) * m + Math.cos(u * 1.3) * w + 0.02, m > 0.5);
+        u += dt; const a = A.stampA, b = A.stampB, m = smooth(4.5, 6.2, u), w = 0.006;
+        // הסדק: למעלה ומימין למרכז החותמת (בציור), ולכן ‎-x ו-‎+z בשולחן
+        A.look(a.x + (b.x - a.x) * m - 0.026 - 0.022 * m + Math.sin(u * 1.7) * w, a.z + (b.z - a.z) * m + 0.029 + 0.023 * m + Math.cos(u * 1.3) * w, m > 0.5);
       }
       if (dawnT >= 0) { const o = dawnT; dawnT += dt; const q = smooth(0, 5, dawnT); A.dawn(q); if (q < 1 && Math.floor(o * 5) !== Math.floor(dawnT * 5)) setTime(4.7 + 1.55 * q); }
       return k.st.fin ? 'done' : 'hold';
