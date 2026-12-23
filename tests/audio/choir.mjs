@@ -216,6 +216,7 @@ try {
     ok('יוטיוב: איכות נמוכה (vq) ובלי מקלדת', made && made[2].vq && /tiny|small/.test(made[2].vq) && made[2].disablekb === 1, made && JSON.stringify(made[2]));
     const playing = await stepUntil(page, '!!ch && ch.playing', 2400);
     ok('יוטיוב: אחרי הפתיח של מרדכי — playVideo והשיר מתנגן', playing, JSON.stringify(await C(page)).slice(0, 220));
+    await stepUntil(page, '!ch.duck', 300); await page.waitForTimeout(1200);   // אחרי השדרן השיר עולה לעוצמה מלאה בהדרגה
     const calls1 = await ev(page, () => window.__yt.calls.slice());
     const vols = calls1.filter((c) => c[0] === 'vol').map((c) => c[1]);
     ok('יוטיוב: setPlaybackQuality נמוך', calls1.some((c) => c[0] === 'q' && /tiny|small/.test(c[1])));
@@ -230,10 +231,11 @@ try {
     await ev(page, () => { const T = window.__TC3D; T.api('ui').closePhone(); T.step(2); });
     // שיחה → setVolume נמוך
     await ev(page, () => { window.__yt.calls.length = 0; const T = window.__TC3D; T.api('audio').say('rivi', 'בדיקה של שיחה בזמן שיר.', { kind: 'call' }); T.step(2); });
+    await page.waitForTimeout(600);                               // ירידה רכה (0.35 שנ׳)
     const duckVol = await ev(page, () => window.__yt.calls.filter((c) => c[0] === 'vol').map((c) => c[1]));
-    await stepUntil(page, '!ch.duck', 900);
+    await stepUntil(page, '!ch.duck', 900); await page.waitForTimeout(1200);
     const upVol = await ev(page, () => window.__yt.calls.filter((c) => c[0] === 'vol').map((c) => c[1]));
-    ok('יוטיוב: שיחה מנמיכה את השיר, ואחריה הוא חוזר', duckVol.length && duckVol[0] < vols[vols.length - 1] && upVol[upVol.length - 1] === vols[vols.length - 1], `${duckVol.join(',')} → ${upVol.join(',')}`);
+    ok('יוטיוב: שיחה מנמיכה את השיר, ואחריה הוא חוזר', duckVol.length > 2 && duckVol[duckVol.length - 1] > 0 && duckVol[duckVol.length - 1] < vols[vols.length - 1] * 0.4 && upVol[upVol.length - 1] === vols[vols.length - 1], `${duckVol.join(',')} → ${upVol.join(',')}`);
     // סוף שיר → מרדכי (מעבר) → השיר הבא
     const tA = (await C(page)).title;
     await ev(page, () => { window.__yt.end(); });
