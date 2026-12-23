@@ -499,6 +499,8 @@ export function withRealDeliver(base) {
           const tp = vid && trunkPointOf(E, vid);
           if (tp) setMark(c, tp.x, tp.z, 1.3); else setMark(c, null);
           if (st.phase !== 'load') R.go(M, st, E, 'load');
+          // הגיעו ברגל ואין רכב בסביבה (m21 אחרי הסירה של m20): המנוע מסמן רכב שמחכה, והחפץ עולה איתו. קודם נשאר על המסך "העמס לרכב" בלי שום רכב
+          if (!vid && !st.req) { st.req = { vehicle: true }; E.stepChanged(M); } else if (vid && st.req) { st.req = null; E.stepChanged(M); }
           return null;
         }
         const next = list.find((q) => q.state === 'shop');
