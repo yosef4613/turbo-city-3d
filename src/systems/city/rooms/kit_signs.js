@@ -90,7 +90,7 @@ export function cityMap(o = {}) {
     if (!bg || key !== w + 'x' + h) {
       key = w + 'x' + h; bg = document.createElement('canvas'); bg.width = w; bg.height = h; const c = bg.getContext('2d'); c.fillStyle = o.bg || '#0b1c2a'; c.fillRect(0, 0, w, h);
       const poly = (P, f) => { if (!P || !P.length) return; c.beginPath(); P.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.closePath(); c.fillStyle = f; c.fill(); };
-      const wt = W.water || {}; for (const q of [wt.sea, wt.river, ...(wt.lakes || [])]) if (q) poly(q.poly || q, o.water || '#123a55'); if (wt.island) poly(wt.island, o.bg || '#0b1c2a'); // ים, נהר ואגמים — פוליגונים; האי מעליהם for (const q of W.areas || []) if (q.kind === 'park') poly(q.poly, o.park || '#143528');
+      { const w = W.water || {}, ring = (q) => q && (q.poly || q.ring || q.pts || (Array.isArray(q) && Array.isArray(q[0]) ? q : null)), sea = o.water || '#123a55'; poly(ring(w.sea), sea); poly(ring(w.river), sea); for (const l of w.lakes || []) poly(ring(l), sea); poly(ring(w.island), o.bg || '#0b1c2a'); } for (const q of W.areas || []) if (q.kind === 'park') poly(q.poly, o.park || '#143528');
       for (const e of (W.roads && W.roads.edges) || []) { const big = (e.w || e.width || 0) > 13 || /highway|main|avenue/.test(e.kind || e.cls || ''); c.strokeStyle = big ? o.road2 || '#5f9ec4' : o.road || '#2f6484'; c.lineWidth = big ? Math.max(1.6, w / 420) : Math.max(0.8, w / 900); c.beginPath(); (e.pts || []).forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.stroke(); }
     }
     g.drawImage(bg, 0, 0); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';

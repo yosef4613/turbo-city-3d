@@ -510,6 +510,8 @@ export function createRescue({ exitNow }) {
       // משימה שהושלמה/נכשלה באמצע שיחה (באג ידוע מ-r3-missions) — השליטה נבדקת מהר
       ctx.on('mission:completed', () => { lockSoon = 8; });
       ctx.on('mission:failed', () => { lockSoon = 8; });
+      // r4-review: התקרה (90 שנ') היא לשיחה שנתקעה — כל שורה חדשה היא התקדמות (m26.s2 נמשכת 123 שנ' ונחתכה באמצע)
+      ctx.on('npc:line', () => { lockAll = 0; });
       ctx.on('ui:choice', (e) => { if (e && e.id === 'missions:retry') retryWait = 0; });
       ctx.on('core:loaded', () => {
         if (seq) { seq = null; if (veil) veil.classList.remove('on', 'txt'); }
