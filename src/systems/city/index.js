@@ -115,6 +115,7 @@ export default function create() {
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
+  let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
@@ -411,10 +412,14 @@ export default function create() {
     mall: () => (lm && lm.mall) || null,
     // בית הכנסת הגדול (city/synagogue): inside(), enter(), exit(), door(), curb(), inLot(x, z), info() — או null
     synagogue: () => (lm && lm.synagogue) || null,
+    /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
+    civicDoors: () => civicDoors,
     // פנים של עסקים בעיר (city/inside — חדר אמיתי לכל סוג חנות)
     inside: () => (lm && lm.inside) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
     rooms: () => (lm && lm.rooms) || null,
+    // מרפסות גבוהות בעולם האמיתי (rooms/highdeck.js): open(id, {spot}), close(), active(), list()
+    decks: () => (lm && lm.decks) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -526,6 +531,9 @@ export default function create() {
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
+    // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
+    parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
+    parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     shops() {
       const face = new Map();
       for (const s of signs) {
@@ -1109,6 +1117,18 @@ export default function create() {
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
 
+  // (r4-gfx-streets) מכוניות חונות (street/parked.js): מתחלפות ברכב אמיתי לפני פגיעה או כשעומדים לידן, ומתמלאות לפי השעה
+  const pkArg = { V: null, vlist: null, pos: null, foot: false, hour: 12 }, pkPos = {};
+  function stepParked(V, list) {
+    if (!props || !props.parked) return;
+    const P = ctx.api('player');
+    if (!P || !P.position) return;
+    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod;
+    pkArg.pos = (P.positionInto && P.positionInto(pkPos)) || P.position();
+    pkArg.foot = P.mode ? P.mode() === 'foot' : false;
+    props.parked.step(pkArg);
+  }
+
   // (r4-gfx-streets) פנסי הרכב של השחקן על הכביש — בשיידר הקרקע (בכל רמת איכות, בלי אור חי): מיקום, כיוון ועוצמה
   const headRec = { on: 0 };
   function headlights(night) {
@@ -1196,10 +1216,12 @@ export default function create() {
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
       try { (await import('./inside/index.js')).withInside(lm, { env, ctx, shops: () => ctx.api('city').shops() }); if (insideSave) lm.inside.load(insideSave); } catch (e) { ctx.warn('פנים העסקים: ' + (e && e.message)); } // סבב 4 — r4-gfx-inside1
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
+      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
+      try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic
       try { lm = (await import('./island/index.js')).withIsland(lm, { world, env, ctx }); } catch (e) { ctx.warn('אי הדקל לא נבנה: ' + (e && e.message)); } // אי הדקל והגשר האדום (r4-island)
       mark();
       buildAreas(world, env);
@@ -1268,6 +1290,7 @@ export default function create() {
         const V = ctx.api('vehicles');
         const list = typeof V.listInto === 'function' ? V.listInto(vlist) : V.list();
         if (Array.isArray(list) && list.length) props.hits(list);
+        stepParked(V, Array.isArray(list) ? list : []);
       }
     },
     frame() {
@@ -1305,6 +1328,7 @@ export default function create() {
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
       if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
+      if (civicDoors && cp) civicDoors.see(cp.x, cp.z, lm && lm.rooms && lm.rooms.doorOpen ? (id) => lm.rooms.doorOpen(id, 'main') : null);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
