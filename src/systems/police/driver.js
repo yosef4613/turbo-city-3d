@@ -4,7 +4,7 @@
 import { clamp, lerp, wrapAngle, headingOf } from '../../core/util.js';
 
 // נקודת ההתחלה של מסלול: הקצה של הקטע הנוכחי שנמצא "לפנים" (לא מסתובבים בלי סיבה)
-function startOf(net, x, z, heading, gx, gz) {
+function startOf(net, x, z, heading, gx, gz, uturn) {
   const r = net.nearestRoad(x, z, 45);
   const fx = Math.sin(heading), fz = -Math.cos(heading);
   if (!r) return { node: net.nearestNode(x, z, 600), pre: [] };
@@ -16,7 +16,7 @@ function startOf(net, x, z, heading, gx, gz) {
     const dx = n.x - x, dz = n.z - z;
     const d = Math.hypot(dx, dz);
     const behind = d > 4 && (dx * fx + dz * fz) / d < -0.2;
-    const s = d + Math.hypot(gx - n.x, gz - n.z) + (behind ? 90 : 0);
+    const s = d + Math.hypot(gx - n.x, gz - n.z) + (behind ? uturn : 0);
     if (s < bs) { bs = s; best = n; }
   }
   const pre = net.partial(r, best.id);
@@ -25,9 +25,10 @@ function startOf(net, x, z, heading, gx, gz) {
 }
 
 // מסלול מנקודה לנקודה על הכבישים: [[x,z]...] או null (אין דרך)
-export function planRoute(net, x, z, heading, gx, gz) {
+// uturn — כמה מטרים "עולה" להתחיל בפניית פרסה
+export function planRoute(net, x, z, heading, gx, gz, uturn = 90) {
   if (!net || !net.size) return null;
-  const s = startOf(net, x, z, heading, gx, gz);
+  const s = startOf(net, x, z, heading, gx, gz, uturn);
   const gr = net.nearestRoad(gx, gz, 60);
   let goalNode = null;
   if (gr) {
@@ -91,39 +92,57 @@ export function cornerSpeed(turn, v90) {
   return Math.max(5, v90 * Math.pow(1.5708 / turn, 0.75));
 }
 
-// מקדם את המצביע במסלול ומחזיר את נקודת המטרה הקרובה ואת המהירות המותרת לפני הפניות שלפנים:
-// לכל קטע במרחק הבלימה — כמה הוא סוטה מהכיוון הנוכחי, ומזה: v = √(v_פנייה² + 2·תאוטה·מרחק)
+// מוצא איפה הרכב על המסלול (הנקודה הקרובה, רק קדימה), ומחזיר נקודת מטרה במרחק look *לאורך המסלול*, ואת המהירות המותרת
+// לפני הפניות שלפנים: לכל קטע במרחק הבלימה — כמה הוא סוטה מהכיוון הנוכחי, ומזה: v = √(v_פנייה² + 2·תאוטה·מרחק)
+// (קודם: דילגו על כל נקודה "מאחור" עד הראשונה שלפנים — גם אם היא מעבר לפינה, והניידת חתכה ישר דרך המדרכה ונתקעה בבניין)
+const WINDOW = 45; // כמה מטרים קדימה לאורך המסלול מחפשים את הנקודה הקרובה
 export function followPath(p, v, look, v90 = 11, decel = 7) {
   const path = p.path;
   if (!path || !path.length) return null;
-  const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
-  while (p.pi < path.length - 1) {
-    const a = path[p.pi];
-    const dx = a[0] - v.x, dz = a[1] - v.z;
-    const d = Math.hypot(dx, dz);
-    if (d < look || ((dx * fx + dz * fz) < 0 && d < look * 2.5)) p.pi++;
-    else break;
-  }
-  const tgt = path[p.pi];
+  const end = path[path.length - 1];
+  const endDist = Math.hypot(end[0] - v.x, end[1] - v.z);
+  // הקטע הנוכחי: מ-path[seg-1] אל path[seg], ו-k — כמה מטרים בתוכו
+  let seg = Math.max(1, p.pi), k = 0, tx = end[0], tz = end[1];
+  if (path.length > 1) {
+    seg = Math.min(seg, path.length - 1);
+    const first = seg;
+    let bd = Infinity, acc = 0;
+    for (let i = seg; i < path.length && acc < WINDOW; i++) {
+      const a = path[i - 1], b = path[i];
+      const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      const u = L > 0.01 ? Math.max(0, Math.min(L, ((v.x - a[0]) * dx + (v.z - a[1]) * dz) / L)) : 0;
+      const d = L > 0.01 ? Math.hypot(a[0] + (dx * u) / L - v.x, a[1] + (dz * u) / L - v.z) : Math.hypot(a[0] - v.x, a[1] - v.z);
+      if (d < bd - 0.01) { bd = d; seg = i; k = u; }
+      acc += i === first ? L - u : L; // מהמקום של הרכב, לא מתחילת הקטע
+    }
+    p.pi = seg;
+    // מתקדמים look מטרים לאורך המסלול
+    let left = look + k;
+    while (seg < path.length) {
+      const a = path[seg - 1], b = path[seg], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (left <= L && L > 0.01) { tx = a[0] + ((b[0] - a[0]) * left) / L; tz = a[1] + ((b[1] - a[1]) * left) / L; break; }
+      left -= L;
+      seg++;
+    }
+  } else seg = 1;
+  const last = seg >= path.length;
   const sp = Math.abs(v.speed);
   const far = (sp * sp) / (2 * decel) + 30;
   let cap = Infinity;
   let px = v.x, pz = v.z, acc = 0;
   // הקטע הראשון — מהרכב אל נקודת המטרה; אחריו — קטעי המסלול
-  for (let j = p.pi; j < path.length && acc < far; j++) {
-    const q = path[j];
-    const L = Math.hypot(q[0] - px, q[1] - pz);
+  for (let j = seg - 1; j < path.length && acc < far; j++) {
+    const x = j < seg ? tx : path[j][0], z = j < seg ? tz : path[j][1];
+    const L = Math.hypot(x - px, z - pz);
     if (L > 0.5) {
-      const turn = Math.abs(wrapAngle(headingOf(q[0] - px, q[1] - pz) - v.heading));
+      const turn = Math.abs(wrapAngle(headingOf(x - px, z - pz) - v.heading));
       const vc = cornerSpeed(turn, v90);
       if (vc < Infinity) cap = Math.min(cap, Math.sqrt(vc * vc + 2 * decel * Math.max(0, acc - 4)));
     }
     acc += L;
-    px = q[0]; pz = q[1];
+    px = x; pz = z;
   }
-  const left = path.length - 1 - p.pi;
-  const end = path[path.length - 1];
-  return { x: tgt[0], z: tgt[1], cap, last: left === 0, endDist: Math.hypot(end[0] - v.x, end[1] - v.z) };
+  return { x: tx, z: tz, cap, last, endDist };
 }
 
 // מהמטרה ומהמהירות הרצויה → בקרות. o: {tx,tz, vT, dt, cap, corner, boostOk, avoid:{brake,steer}}
@@ -177,10 +196,14 @@ export function steerTo(p, v, o) {
   else p.stuckT = Math.max(0, p.stuckT - o.dt * 0.5);
   if (p.stuckT > (o.stuckTime ?? 1.4)) {
     p.stuckT = 0;
-    p.revT = o.reverseTime ?? 1.3;
+    // נתקעה שוב מיד — נסיגה ארוכה יותר בכל פעם (קודם: אותה נסיגה קצרה וחזרה לאותו קיר)
+    p.row = (p.freeT || 0) < 6 ? Math.min(3, (p.row || 0) + 1) : 0;
+    p.freeT = 0;
+    p.revT = (o.reverseTime ?? 1.3) * (1 + p.row * 0.7);
     p.revSteer = -(Math.sign(ang) || 1);
     p.stuck = (p.stuck || 0) + 1;
   }
+  p.freeT = (p.freeT ?? 99) + o.dt;
   p.lastSteer = lerp(p.lastSteer, c.steer, 0.5);
   return c;
 }
