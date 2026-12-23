@@ -76,10 +76,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       T.api('render').setCameraOverride({ x, y, z, lx, ly, lz, fov: c.fov });
       T.step(1);
       // הגרסה הקרובה נטענת בייבוא דינמי ונבנית בסוף צעד (במצב בדיקה — כל התור בבת אחת): מעט ציורים, הרבה המתנה
-      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 120)); T.step(16); const I = T.api('city').island(); if (i >= 1 && (I.dist(x, z) > 900 || I.ready())) break; }
+      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 120)); T.step(16); const I = T.api('city').island(); if (i >= 1 && (!I || I.dist(x, z) > 900 || I.ready())) break; }
       T.step(1);
       const s = T.api('render').stats();
-      return { near: T.api('city').island().info().near, calls: s.calls, tris: s.triangles };
+      return { near: (T.api('city').island() || { info: () => ({ near: null }) }).info().near, calls: s.calls, tris: s.triangles };
     }, c);
     for (const t of TODS) {
       await page.evaluate(async (t) => { const T = window.__TC3D; T.setTime(t); T.step(20); T.step(20); T.step(2); }, t);
