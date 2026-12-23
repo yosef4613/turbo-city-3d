@@ -229,7 +229,7 @@ async function play(id) {
       continue;
     }
     // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
-    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; if (R.building() === 'lighthouse') return { lh: true }; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z, storey: q.storey } }; }, id);
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; if (R.building() === 'lighthouse') return { lh: true }; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), list: R.actions().filter((x) => String(x.id).startsWith(id + '_')).map((x) => ({ id: x.id, x: x.x, z: x.z, storey: x.storey })), q: q && { id: q.id, x: q.x, z: q.z, storey: q.storey } }; }, id);
     // המגדלור: הבמה עצמה עובדת בתוך החדר. הולכים במקשים (סיבוב ואז קדימה) אל המטרה, וה-F מטופל למטה כרגיל
     if (rm && rm.lh && a.target && !/^F — /.test(s.obj || a.objective)) {
       await ev((t) => { const T = window.__TC3D, RM = T.api('city').rooms(), pl = RM.places().find((q) => q.id === 'lighthouse'), I = T.input, X = t.x - pl.x, Z = t.z - pl.z; let on = {};
@@ -240,7 +240,10 @@ async function play(id) {
       await page.waitForTimeout(200); await run(6); continue;
     }
     if (rm && !rm.lh) {
-      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0, q.storey), rm.q); await run(20); } else await run(30);
+      // לא כל פעולה של המשימה זמינה עכשיו (when): ניגשים לכל אחת בתורה, ולוחצים F רק כשהיא זו שמופיעה על המסך
+      let hit = false;
+      for (const q of rm.list) { if (rm.near !== q.id) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0, q.storey), q); await run(20); } if ((await ev(() => window.__TC3D.api('city').rooms().near())) === q.id) { await tap('action'); await run(25); hit = true; break; } }
+      if (!hit) await run(30);
       await page.waitForTimeout(30);
       continue;
     }

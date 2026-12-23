@@ -428,8 +428,10 @@ const chaseStage = (k) => {
   // גדעון נדחף מהכביש (יותר מ-8 מ') ונתקע 3 שנ' — חוזר למסלול כשלא מסתכלים עליו, ואחרי 6 שנ' בכל מקרה
   function offRoad(v, p, dt) {
     const L = st.drv.lens, q = progressOn(st.path, L, v.x, v.z, 1, st.path.length), at = pointAlong(st.path, q.s);
-    offT = dist(v, at) > 8 && Math.abs(v.speed) < 3 ? offT + dt : Math.max(0, offT - dt);
-    if (offT < 3 || (offT < 6 && dist(p, v) < 220 && seen(v))) return false;
+    const off = dist(v, at), wet = off > 8 && k.E.isWater(v.x, v.z) && !(k.V.telemetry(st.vid) || {}).onGround;
+    offT = off > 8 && (Math.abs(v.speed) < 3 || off > 18) ? offT + dt : Math.max(0, offT - dt);
+    // נדחף אל המים או התרחק מאוד מהמסלול גם בנסיעה: לא מחכים שיעצור — קודם הוא שקע, והמשימה נכשלה ב"הרכב הושבת" בלי אשמת השחקן
+    if (!wet && !(off > 18 && offT > 1.5) && (offT < 3 || (offT < 6 && dist(p, v) < 220 && seen(v)))) return false;
     offT = 0; stall = null;
     const s1 = Math.min(L[L.length - 1] - 60, Math.max(q.s, st.drv.progress())), b = pointAlong(st.path, s1);
     st.drv = createDriver(st.path, { speed: 19, startS: s1 });
