@@ -1139,16 +1139,17 @@ export function truckBack(S, info, B, glows) {
 
 // שלדת מכולות: קורות משנה על השלדה, ארבע קורות רוחב עם נועלי פינה מסתובבים, מגן ראש נמוך ופנסי צד. ראש הנועלים = המשטח של
 // CONT_DECK (systems/port/mesh.js) — מכולת 20 רגל (6.06 × 2.44) יושבת בדיוק עליהם
-const CONT = { y: 1.16, z: 1.02, half: 3.03 };
+const CONT = { y: 1.16, z: 1.02, half: 3.03 }, CONT_FR = fixed('#3b424a'), CONT_FD = fixed('#16191c'), CONT_Y = fixed('#d9a514');
 function contFrame(p, info, B, tailLight) {
-  const { z0, z1, W } = p, D = B.detail, zm = (z0 + z1) / 2, len = z1 - z0, Y = CONT.y;
+  const { z0, z1, W } = p, D = B.detail, P = B.shell, zm = (z0 + z1) / 2, len = z1 - z0, Y = CONT.y;
   p.lid = Y - 0.13;
   truckChassis(p, info, B, { guards: true });
-  for (const sx of SIDES) D.cbox(sx * W * 0.2, 0.925, zm, 0.1, 0.2, len - 0.06, 0.015, paint, { bot: paintD });
+  // הקורות — בגוף (shell), לא בפרטים: מהן נדגמת הצללית הרחוקה (traffic/farcars.js), וכך היא נמוכה מאחורי הקבינה
+  for (const sx of SIDES) P.cbox(sx * W * 0.2, 0.925, zm, 0.1, 0.2, len - 0.06, 0.015, CONT_FR, { bot: CONT_FD });
   const ends = [CONT.z - CONT.half + 0.1, CONT.z + CONT.half - 0.1];
   for (const z of [...ends, CONT.z - 1.0, CONT.z + 1.0]) {
     const end = ends.includes(z), w = end ? 2.42 : 1.5;
-    D.cbox(0, Y - 0.085, z, w, 0.15, end ? 0.2 : 0.12, 0.015, end ? paint : TK.frame, { bot: paintD });
+    P.cbox(0, Y - 0.085, z, w, 0.15, end ? 0.2 : 0.12, 0.015, end ? CONT_Y : CONT_FR, { bot: CONT_FD });
     if (end) for (const sx of SIDES) {
       const x = sx * 1.12;
       D.cbox(x, Y - 0.02, z, 0.19, 0.035, 0.19, 0.008, TK.aluD); // לוחית
@@ -1160,7 +1161,7 @@ function contFrame(p, info, B, tailLight) {
   // מגן ראש נמוך מאחורי הקבינה, וקורת קצה עם פסים מחזירי אור
   for (const sx of SIDES) D.cbox(sx * W * 0.4, Y + 0.18, z0 + 0.04, 0.08, 0.62, 0.05, 0.012, TK.frame);
   D.cbox(0, Y + 0.45, z0 + 0.04, W * 0.88, 0.1, 0.05, 0.012, TK.yellow);
-  D.cbox(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, 0.015, paint);
+  P.cbox(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, 0.015, CONT_FR);
   for (let k = 0; k < 8; k++) backQuad(D, z1 - 0.0085, -W * 0.44 + (k * W * 0.88) / 8, -W * 0.44 + ((k + 1) * W * 0.88) / 8, 0.9, 0.97, k % 2 ? TK.redR : TK.whiteR);
   tailLight(0.74);
 }
@@ -1391,10 +1392,10 @@ export function truckBackLod(info, B, glows, level) {
   const dm = info.d, feat = new Set(info.ds.feat || []), p = truckPlan(info), { z0, z1, W, r, zr, fb, top } = p, P = B.shell, zm = (z0 + z1) / 2, len = z1 - z0;
   const near = level === 1, dark = fixed('#0d0f11'), alu = fixed('#c5cbd1');
   if (feat.has('skeletal')) {
-    P.box(0, 0.925, zm, W * 0.46, 0.2, len - 0.06, paint);
-    for (const e of [-1, 1]) P.box(0, CONT.y - 0.085, CONT.z + e * (CONT.half - 0.1), 2.42, 0.15, 0.2, paint);
+    P.box(0, 0.925, zm, W * 0.46, 0.2, len - 0.06, CONT_FR);
+    for (const e of [-1, 1]) P.box(0, CONT.y - 0.085, CONT.z + e * (CONT.half - 0.1), 2.42, 0.15, 0.2, CONT_Y);
     P.box(0, CONT.y + 0.45, z0 + 0.04, W * 0.88, 0.1, 0.05, fixed('#e8b51e'));
-    P.box(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, paint);
+    P.box(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, CONT_FR);
   } else if (feat.has('flatdeck')) {
     P.box(0, dm.gc + 0.93, zm, W, 0.17, len, paint);
     P.box(0, dm.gc + 1.02, zm + 0.1, W * 0.9, 0.012, len - 0.3, fixed('#7d848a'));
