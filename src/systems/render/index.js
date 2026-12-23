@@ -9,7 +9,6 @@
 import { installMatrices } from '../../shared/matrices.js';
 import { createKeep } from './keep.js';
 import * as THREE from 'three';
-import { installMatrixWalk } from './matrix_walk.js';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
