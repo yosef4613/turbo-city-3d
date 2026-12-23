@@ -644,7 +644,7 @@ async function playStep(id) {
   const periodic = async (tag) => { if ((await st()).tick - lastShotTick >= SHOT_EVERY) await shot(tag); };
 
   // כמו שחקן: כתוב "הרכב תקוע · R" — לוחצים R
-  if (s.vid && s.kmh < 3 && (await ev(() => /הרכב תקוע · R/.test((document.querySelector('.tcui') || document.body).innerText || '')))) { await ev(() => window.__bot.off()); await note('הרכב תקוע — R'); await tap('radio'); await step(60); for (const k in driveStates) delete driveStates[k]; return true; }
+  if (s.vid && s.kmh < 3 && (await ev(() => /הרכב תקוע · R/.test((document.querySelector('.tcr-hint.on') || {}).textContent || '')))) { await ev(() => window.__bot.off()); await note('הרכב תקוע — R'); await tap('radio'); await step(60); for (const k in driveStates) delete driveStates[k]; return true; }
   if (a.intro) { await step(60); await periodic('intro'); return true; }
   if (await playSpecial(a, obj, s)) return true;
   if (!NOG && /· G — (דלג|ירידה)/.test(obj) && s.vid && !mini['g' + a.stepId]) { mini['g' + a.stepId] = 1; await shot('before-G'); await note('הוצע דילוג: ' + obj); await tap('mission'); await step(180); await shot('after-G'); return true; }
