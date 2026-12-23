@@ -91,15 +91,20 @@ export default function create() {
     if (!types) { const t = V().types(); types = Array.isArray(t) && t.length ? new Set(t) : null; }
     return types;
   }
+  // כמה רכבים מכל דגם כבר בכביש — כדי שלא יהיו חמישה מאותו דגם ברחוב אחד
+  const onRoad = new Map();
   function pickType(district) {
     const mix = (cfg.mix[district] || cfg.mix.default || DEF_MIX);
     const av = availTypes();
-    // (בלי מערך מסונן: אותה בחירה בדיוק — סכום, הגרלה אחת, הראשון שהסכום המצטבר עובר אותו)
+    onRoad.clear();
+    for (let i = 0; i < agents.length; i++) { const t = agents[i].type; onRoad.set(t, (onRoad.get(t) || 0) + 1); }
+    // דגם שכבר נוסע כאן — סיכוי קטן יותר (חלקי 1 + 1.5 לכל אחד כזה): אותו תמהיל, הרבה פחות חזרות. הגרלה אחת, כמו קודם
+    const w = (e) => { const n = onRoad.get(e[0]); return n ? e[1] / (1 + 1.5 * n) : e[1]; };
     let tot = 0, first = null;
-    for (let i = 0; i < mix.length; i++) { const e = mix[i]; if (av && !av.has(e[0])) continue; tot += e[1]; if (first === null) first = e[0]; }
+    for (let i = 0; i < mix.length; i++) { const e = mix[i]; if (av && !av.has(e[0])) continue; tot += w(e); if (first === null) first = e[0]; }
     if (first === null) return av ? av.values().next().value : 'sedan';
     let r = rngSpawn.next() * tot;
-    for (let i = 0; i < mix.length; i++) { const e = mix[i]; if (av && !av.has(e[0])) continue; r -= e[1]; if (r <= 0) return e[0]; }
+    for (let i = 0; i < mix.length; i++) { const e = mix[i]; if (av && !av.has(e[0])) continue; r -= w(e); if (r <= 0) return e[0]; }
     return first;
   }
   function pickColor() {
@@ -630,14 +635,15 @@ export default function create() {
     if (ln.L - (c.s + c.len / 2) < 16 + a.len) return;
     const opp = oppOf(ln);
     if (!opp) return;
-    const sep = (ln.off || 0) + (opp.off || 0);
-    if (sep < 2.4 || sep > 5.5) return;
     // הנתיב הנגדי: מהמכשול ועוד מרחק "מפגש" (רכב שמגיע מולנו) ועד מעט מאחוריי
     project(opp, a.x, a.z, null, po);
     const sMe = po.s;
     const pF = pointAt(ln, Math.min(ln.L, c.s + c.len / 2), tmpP);
     project(opp, pF.x, pF.z, null, po);
     const sF = po.s;
+    // המרחק בין הנתיבים במקום עצמו (ליד שורות חניה הם קרובים יותר — shared/parking.js)
+    const fx = pF.x, fz = pF.z, pO = pointAt(opp, sF, tmpP), sep = Math.hypot(pO.x - fx, pO.z - fz);
+    if (sep < 2.4 || sep > 5.6) return;
     const need = gap + c.len + a.len + 8; // הדרך שאעבור בנתיב הנגדי
     const tNeed = need / 6 + 2.5;
     const lo = sF - 6 - tNeed * opp.vmax * 1.05, hi = sMe + a.len;
@@ -847,7 +853,7 @@ export default function create() {
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
       if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
       else if (a.sqzT > 0) a.sqzT -= dt;
-      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
+      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
       if (cadence(a, a.yieldT > 0 ? 5 : 20)) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }

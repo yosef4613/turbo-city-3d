@@ -1249,6 +1249,7 @@ export default function create() {
       env.trees = (world.props && world.props.trees) || [];
       // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
       env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
+      env.world = world; // מקומות החניה: תחנות האוטובוס (roads.js: parkBays)
       const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       stats.street = buildStreetMarks(world, net, env); // (r4-gfx-streets) גומות עצים והנמכות במעברי חצייה
       mark();

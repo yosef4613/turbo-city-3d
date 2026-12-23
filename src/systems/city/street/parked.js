@@ -1,19 +1,20 @@
 // (r4-gfx-streets) מכוניות חונות. המקומות — world.spawns.parked (היו בנתונים מההתחלה ואף מערכת לא ציירה אותם).
 // הציור: פריטים ברשת התפאורה המשותפת (pull.js) — אפס קריאות ציור. מכונית חונה היא תפאורה בלבד עד הרגע שצריך אותה: רגע לפני
 // שרכב של השחקן או ניידת פוגעים בה, או כשיוסף עומד צמוד אליה ברגל — אז היא מוחלפת ברכב אמיתי של vehicles (נדחפת, נפגעת,
-// ואפשר להיכנס אליה). לא נגעו בה והתרחקו — חוזרת להיות תפאורה. התנועה לא רואה את התפאורה: החניה עם שני גלגלים על המדרכה,
-// מחוץ לנתיב. מתמלאות ומתרוקנות לפי השעה והרובע — רק הרחק מהשחקן (בלי "קפיצות" לעין).
+// ואפשר להיכנס אליה). לא נגעו בה והתרחקו — חוזרת להיות תפאורה. ברחוב חונים רק במקומות המסומנים, כולם על הכביש
+// (roads.js: parkBays). התנועה לא רואה את התפאורה: ליד שורת חניה הנתיב שלה זז לאמצע (shared/parking.js). מתמלאות ומתרוקנות לפי השעה והרובע — רק הרחק מהשחקן (בלי "קפיצות" לעין).
 import * as THREE from 'three';
 import { col, hash1 } from '../geo.js';
-import { CURB_H, ROAD_LIFT, blueCurb } from '../roads.js';
+import { ROAD_LIFT } from '../roads.js';
+import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { CARS } from './parked_data.js';
 import { CAR_TYPES, carPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
-const IN = 0.45;                        // כמה מרכז הרכב בתוך הכביש מאבן השפה (חצי רוחב ~0.92 — הגלגל הימני על המדרכה)
-const MIX = [['sedan', 18], ['hatch', 18], ['polo', 14], ['crossover', 15], ['suv', 11], ['minivan', 12], ['pickup', 5], ['turbo_taxi', 3], ['turbo_van', 2], ['turbo_pickup', 2]];
+const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
+const MIX = [['sedan', 10], ['hatch', 10], ['polo', 9], ['crossover', 9], ['suv', 8], ['minivan', 8], ['pickup', 5], ['ev', 7], ['luxury', 5], ['jeep', 6], ['micro', 6], ['workpickup', 4], ['oldpickup', 3], ['sport', 3], ['turbo_taxi', 3], ['turbo_van', 2], ['turbo_pickup', 2]];
 // כמה מהמקומות תפוסים: [בוקר-צהריים, ערב, לילה]
-const FILL = { downtown: [0.78, 0.5, 0.25], marina: [0.5, 0.75, 0.35], suburbs: [0.38, 0.7, 0.85], sports: [0.5, 0.3, 0.06], default: [0.45, 0.6, 0.5] };
+const FILL = { downtown: [0.85, 0.65, 0.45], marina: [0.7, 0.85, 0.5], suburbs: [0.6, 0.8, 0.9], sports: [0.5, 0.3, 0.06], default: [0.65, 0.75, 0.65] };
 const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export function fillAt(d, h) {
   const F = FILL[d] || FILL.default;
@@ -23,21 +24,8 @@ export function fillAt(d, h) {
 }
 
 export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] }) {
-  // המקומות מהנתונים, ובנוסף שורות רצופות לאורך כל שפה כחולה-לבנה (כל 6.4 מ')
-  const list = ((world.spawns && world.spawns.parked) || []).slice();
-  for (const q of net.E) {
-    const S = q.draw;
-    if (q.e.cls !== 'street' || !S || S.length < 6 || q.struct || q.e.bridge) continue;
-    for (const side of [-1, 1]) {
-      if (!blueCurb(q, side)) continue;
-      let i = 0;
-      for (let s = S[2].s + 4; s < S[S.length - 3].s - 4; s += 6.4) {
-        while (i < S.length - 2 && S[i + 1].s < s) i++;
-        const a = S[i], b = S[i + 1], f = (s - a.s) / (b.s - a.s || 1), o = (q.hw - 1.4) * side;
-        list.push({ x: a.x + (b.x - a.x) * f - a.tz * o, z: a.z + (b.z - a.z) * f + a.tx * o, heading: 0 });
-      }
-    }
-  }
+  // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
+  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || []);
   const slots = [], st = { slots: 0, street: 0, lot: 0, skip: {} };
   const no = (why) => { st.skip[why] = (st.skip[why] || 0) + 1; };
   const FP = net.FP;
@@ -53,7 +41,6 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       }
     }
   }
-  const stops = ((world.bus && world.bus.loops) || []).flatMap((l) => l.stops || []);
   const near2 = (L, x, z, r) => L.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r);
   const tot = MIX.reduce((s, m) => s + m[1], 0);
   const taken = [];
@@ -66,48 +53,41 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)), e = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z) - q.hw;
       if (e < bd) { bd = e; best = { q, i, t, a, b }; }
     }
-    const t = (() => { let r = hash1(id * 31 + 7) * tot; for (const m of MIX) { r -= m[1]; if (r <= 0) return m[0]; } return 'sedan'; })(), c = CARS[t];
+    // לא אותו דגם פעמיים ברצף: מגרילים שוב אם אחת משלוש האחרונות שהוצבו קרוב היא מאותו דגם
+    const by = taken.slice(-3).filter((o) => Math.hypot(o.x - p.x, o.z - p.z) < 24);
+    const pick = (n) => { let r = hash1(id * 31 + 7 + n * 1013) * tot; for (const m of MIX) { r -= m[1]; if (r <= 0) return m[0]; } return 'sedan'; };
+    let t = pick(0);
+    for (let n = 1; n < 6 && by.some((o) => o.type === t); n++) t = pick(n);
+    const c = CARS[t];
     let x = p.x, z = p.z, h = p.heading, M;
-    if (best && bd < 0) {
-      const { q, i, t: f, a, b } = best;
-      if (q.e.cls !== 'street' || !(q.sw >= 2.4) || q.struct || q.e.bridge) return no('סוג כביש');
-      const S = q.draw, s = a.s + (b.s - a.s) * f;
-      if (s < S[Math.min(2, S.length - 1)].s + 4 || s > S[Math.max(0, S.length - 3)].s - 4) return no('ליד צומת (אדום-לבן)');
-      const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / L, tz = (b.z - a.z) / L, rx = -tz, rz = tx;
-      const cx = a.x + (b.x - a.x) * f, cz = a.z + (b.z - a.z) * f, side = (p.x - cx) * rx + (p.z - cz) * rz > 0 ? 1 : -1, o = (q.hw - IN) * side;
-      x = cx + rx * o; z = cz + rz * o;
-      const fx = tx * side, fz = tz * side;               // נוסעים בימין: הצד הימני — עם כיוון הקו
+    if (p.bay) {
+      const { q, side, fx, fz } = p.bay, rx = -fz, rz = fx;            // ימינה מהרכב — אל המדרכה (נוסעים בימין: חונים עם כיוון הנסיעה)
+      // קרוב לשפה, ולא כולן בדיוק באותו קו: עד 8 ס"מ הצידה ועד הרווח שנשאר במקום לאורך
+      const wob = hash1(id * 41 + 5), o = q.hw - BAY_W / 2, out = q.hw - CURB - c.W / 2 - wob * 0.08 - o, along = (hash1(id * 43 + 9) - 0.5) * Math.max(0, Math.min(0.7, BAY_L - c.L - 0.5));
+      x += rx * out + fx * along; z += rz * out + fz * along;
       h = Math.atan2(fx, -fz);
+      if (c.L > BAY_L - 0.3) return no('ארוכה מהמקום');
       if (net.crossings && near2(net.crossings, x, z, 9)) return no('מעבר חצייה');
-      if (near2(stops, x, z, 19)) return no('תחנת אוטובוס');
-      if (near2(signalHeads, x, z, 6)) return no('רמזור');
-      if (net.furnitureAt) for (const u of [-1.8, -0.6, 0.6, 1.8]) if (net.furnitureAt(x + fx * u + rx * side * 0.45, z + fz * u + rz * side * 0.45, 0.42)) return no('ריהוט / עץ / פנס');
-      // לא בולטת לכביש אחר (עיקול חד, כביש מקביל, צומת): הפינות והאמצע רחוקים מכל קו אמצע
-      for (const u of [-c.L / 2, 0, c.L / 2]) {
-        const px = x + fx * u, pz = z + fz * u;
-        for (const [q2, i2] of grid.get(Math.floor(px / C) * 100003 + Math.floor(pz / C)) || []) {
-          const a2 = q2.draw[i2], b2 = q2.draw[i2 + 1], dx = b2.x - a2.x, dz = b2.z - a2.z, t2 = Math.max(0, Math.min(1, ((px - a2.x) * dx + (pz - a2.z) * dz) / (dx * dx + dz * dz || 1)));
-          if (Math.hypot(a2.x + dx * t2 - px, a2.z + dz * t2 - pz) < q2.hw - IN - 0.15) return no('בולטת לכביש');
-        }
-      }
-      // הגבהים: הגלגל הפנימי על הכביש, החיצוני על אבן השפה
-      const Y = (u, w) => { const px = x + fx * u + rx * side * w, pz = z + fz * u + rz * side * w; return (FP && FP.yAt(px, pz)) ?? env.H(px, pz) + ROAD_LIFT; };
-      const yi = (Y(1.4, -0.8) + Y(-1.4, -0.8)) / 2, yo = (Y(1.4, 0.4) + Y(-1.4, 0.4)) / 2 + CURB_H, dy = (Y(1.4, -0.5) - Y(-1.4, -0.5)) / 2.8;
-      M = basis(x, (yi + yo) / 2, z, fx, dy, fz, Math.max(-0.09, Math.min(0.09, (yo - yi) / 1.6)));
+      if (near2(signalHeads, x, z, 5)) return no('רמזור');
+      const Y = (u, w) => { const px = x + fx * u + rx * w, pz = z + fz * u + rz * w; return (FP && FP.yAt(px, pz)) ?? env.H(px, pz) + ROAD_LIFT; };
+      const yi = (Y(1.4, -0.75) + Y(-1.4, -0.75)) / 2, yo = (Y(1.4, 0.75) + Y(-1.4, 0.75)) / 2, dy = (Y(1.4, 0) - Y(-1.4, 0)) / 2.8;
+      M = basis(x, (yi + yo) / 2, z, fx, dy, fz, Math.max(-0.12, Math.min(0.12, (yo - yi) / 1.5)));
+    } else if (best && bd < 0) {
+      return no('כביש בלי מקום מסומן');
     } else {
       const rd = env.roadDist ? env.roadDist(x, z) : null; // (הכביש המלא — גם בתוך צמתים, שם הרצועה עצמה חתוכה)
       if ((best && bd < 1.2) || (rd && rd.dist < 1.2)) return no('שפת כביש');
       const fx = Math.sin(h), fz = -Math.cos(h), Y = (u, w) => env.H(x + fx * u - fz * w, z + fz * u + fx * w);
       M = basis(x, env.H(x, z) + (d === 'sports' ? 0.09 : 0.1), z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
     }
-    if (near2(world.poi || [], x, z, 11)) return no('מקום במפה');
-    if (taken.some((o) => Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && Math.hypot(o.x - x, o.z - z) < 2.55 + (Math.abs(Math.sin(o.h - h)) < 0.3 && Math.abs((o.x - x) * Math.sin(h) - (o.z - z) * Math.cos(h)) > 2 ? 2.9 : 0))) return no('צפוף');
+    if (near2(world.poi || [], x, z, p.bay ? 9 : 11)) return no('מקום במפה');
+    if (!p.bay && taken.some((o) => Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && Math.hypot(o.x - x, o.z - z) < 2.55 + (Math.abs(Math.sin(o.h - h)) < 0.3 && Math.abs((o.x - x) * Math.sin(h) - (o.z - z) * Math.cos(h)) > 2 ? 2.9 : 0))) return no('צפוף');
     const hex = c.col[Math.floor(hash1(id * 17 + 3) * c.col.length)];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), 42);
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: best && bd >= 0 && d === 'sports' ? 'sports' : d, r: hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
     slots.push(s); taken.push(s);
-    if (best && bd < 0) st.street++; else st.lot++;
+    if (p.bay) st.street++; else st.lot++;
   });
   st.slots = slots.length;
   return { slots, st, ...runtime(slots, set, env) };

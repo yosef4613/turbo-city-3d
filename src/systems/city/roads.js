@@ -1,6 +1,7 @@
 // הכבישים: רצועה לכל קשת (חתוכה בצמתים), פוליגון צומת אמיתי עם פינות מעוגלות (בשיטה של streets-gl: חיתוך שולי
 // הכבישים השכנים → מרחק החיתוך לכל כביש → פוליגון), כיכרות עם אי מרכזי, מדרכות ואבני שפה, סימוני נתיבים, מעברי חצייה,
 // קווי עצירה ומיקומי הרמזורים. הגבהים: הקרקע (heightAt) או סיפון הגשר (bridges.deckY).
+import { BAY_L, BAY_W, PARK_END, PARK_IN, STOP_GAP, busStops, parkSide } from '../../shared/parking.js';
 import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
@@ -627,6 +628,7 @@ export function* buildRoadsSteps(net, env) {
   // סבב 4: הבנייה בשני שלבים — קודם כל משטחי הכביש (נאספים ל"טביעת רגל"), ואז המדרכות, אבני השפה ומעברי החצייה,
   // שנחתכים לפי טביעת הרגל: "הכביש מנצח" — מדרכה לא נכנסת לשום משטח של כביש (גם של צומת שכן), והאבן נבנית לאורך החיתוך.
   const ctx = { FP: new FootGrid(8), SH: new FootGrid(8), walks: [], xmarks: [], cross: [] };
+  parkBays(net, env.world, env.H);
   const mouth = (j) => j.type === 'junction' || j.type === 'round';
   for (const q of E) {
     if (!q.draw || q.draw.length < 2) continue;
@@ -1074,9 +1076,43 @@ function* emitMarks(ctx) {
 
 // (r4-gfx-streets) הנתיבים לכל סוג כביש (לשני הכיוונים), ודוגמת הריצוף לפי השכונה (שכבות ב-street/ground_paint.js):
 // גרניט במרכז ובשדה התעופה, אבן משתלבת בפרברים, גלים בטיילת ובמרינה, אבן ירושלמית בעיר העתיקה
-// שפה כחולה-לבנה (חניה מוסדרת) בצד הזה של הכביש — גם למכוניות החונות (street/parked.js)
+// שפה כחולה-לבנה (חניה מוסדרת) בצד הזה של הכביש — רק איפה שיש באמת שורת חניה (shared/parking.js)
 const PAINTED = new Set(['downtown', 'suburbs', 'marina']);
-export const blueCurb = (q, side) => (q.e.cls === 'street' || q.e.cls === 'avenue') && PAINTED.has(q.dist) && q.e.id % 3 !== 0 && hash1(q.e.id * 7 + side) < 0.6;
+export const blueCurb = (q, side) => PAINTED.has(q.dist) && q.sw >= 2.4 && !q.struct && parkSide(q.e, q.dist, side);
+// נקודה וכיוון במרחק s לאורך הרצועה
+export function drawAt(q, s) {
+  const S = q.draw; let i = 0;
+  while (i < S.length - 2 && S[i + 1].s < s) i++;
+  const a = S[i], b = S[i + 1], f = (s - a.s) / (b.s - a.s || 1), L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L };
+}
+// מקומות החניה לאורך המדרכות (כולם על הכביש): [{q, side, s, x, z, fx, fz}] — לסימון (markings) ולמכוניות (street/parked.js).
+// לא ליד צומת, לא בתחנת אוטובוס, ולא במקום שכביש אחר עובר בו
+export function parkBays(net, world, H) {
+  if (net.bays) return net.bays;
+  const stops = busStops(world || {}), out = net.bays = [], G = 40, grid = new Map();
+  for (const q of net.E) for (const p of q.draw || []) { const k = Math.floor(p.x / G) * 100003 + Math.floor(p.z / G), l = grid.get(k); if (l) l.push([q, p]); else grid.set(k, [[q, p]]); }
+  const busy = (q, x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [o, p] of grid.get((Math.floor(x / G) + i) * 100003 + Math.floor(z / G) + j) || []) if (o !== q && !(p.deck != null && p.deck > H(x, z) + 3.5) && Math.hypot(p.x - x, p.z - z) < o.hw + 3.2) return true; return false; };
+  for (const q of net.E) {
+    const S = q.draw; if (!S || S.length < 2 || !(q.sw >= 2.4) || q.struct || q.alley || q.race) continue;
+    for (const side of [-1, 1]) {
+      if (!parkSide(q.e, q.dist, side)) continue;
+      const s0 = S[0].s + (side > 0 ? PARK_IN : PARK_END), s1 = S[S.length - 1].s - (side > 0 ? PARK_END : PARK_IN), n = Math.floor((s1 - s0) / BAY_L);
+      if (n < 1) continue;
+      const first = (s0 + s1 - n * BAY_L) / 2;
+      const o = (q.hw - BAY_W / 2) * side, near = stops.filter((b) => { const m = drawAt(q, (s0 + s1) / 2); return Math.hypot(b.x - m.x, b.z - m.z) < (s1 - s0) / 2 + 60; });
+      for (let k = 0; k < n; k++) {
+        const s = first + (k + 0.5) * BAY_L, p = drawAt(q, s), pa = drawAt(q, s - BAY_L * 0.7), pb = drawAt(q, s + BAY_L * 0.7);
+        if (Math.abs(pa.tx * pb.tz - pa.tz * pb.tx) > 0.16) continue;    // עיקול חד — רכב ישר לא נכנס למקום
+        const x = p.x - p.tz * o, z = p.z + p.tx * o;
+        if (near.some((b) => Math.hypot(b.x - x, b.z - z) < STOP_GAP + BAY_L / 2) || busy(q, x, z)) continue;
+        out.push({ q, side, s, x, z, fx: p.tx * side, fz: p.tz * side });
+      }
+    }
+  }
+  for (const b of out) (b.q.bays || (b.q.bays = [])).push(b);
+  return out;
+}
 const LANES = { highway: 6, avenue: 4, street: 2, lane: 2 };
 function paveStyle(q) {
   if (q.dist === 'oldtown') return 4;
@@ -1187,7 +1223,7 @@ function flareF(q, s) {
 }
 
 // קו סימון לאורך הרצועה: off — היסט מהמרכז (ימינה +), w — רוחב, dash/gap — 0 = רציף
-function line(q, g, env, off, w, dash, gap, colr) {
+function line(q, g, env, off, w, dash, gap, colr, r0 = null, r1 = null) {   // r0..r1 — רק בקטע הזה (מ' לאורך)
   const S = q.draw;
   const par = [K.PLAIN, 0, 3, 0];
   // (סבב 4) הגובה של הקו = פני הרצועה עצמה (ליניארי בין שתי השפות, כמו המשולשים), לא הקרקע בנקודה —
@@ -1240,12 +1276,12 @@ function line(q, g, env, off, w, dash, gap, colr) {
   };
   // (r2-roads-clean) בקצה שנגמר בצומת הקו נעצר מטר לפני הפה — לא נכנס לקו העצירה / למעבר החצייה שעל הזרוע
   const inA = q._inA || 0, inB = q._inB || 0;
-  if (!dash && !inA && !inB) {
+  if (!dash && !inA && !inB && r0 == null) {
     for (let i = 0; i + 1 < S.length; i++) quadSeg(S[i], S[i + 1], S[i].s, S[i + 1].s);
     return;
   }
-  const s0 = S[0].s + inA, s1 = S[S.length - 1].s - inB;
-  if (s1 - s0 < 0.5) return;
+  const s0 = r0 ?? S[0].s + inA, s1 = r1 ?? S[S.length - 1].s - inB;
+  if (s1 - s0 < (r0 == null ? 0.5 : 0.02)) return;
   const solid = !dash;
   if (solid) { dash = s1 - s0; gap = 1; }
   const period = dash + gap;
@@ -1299,6 +1335,15 @@ function markings(q, g, env) {
   if (cls === 'street' && !q.alley) {
     if (B > 0) line(q, g, env, 0, 0.12, 3, 4, C.white);
     else for (let k = 1; k < F; k++) line(q, g, env, -q.hw + (W / F) * k, 0.12, 3, 4, C.white);
+    // מקומות החניה: קו לאורך, וקו לרוחב בין מקום למקום
+    const by = q.bays || [];
+    for (let i = 0; i < by.length; i++) {
+      const b = by[i], h = BAY_L / 2, joined = (o) => o && o.side === b.side && Math.abs(Math.abs(o.s - b.s) - BAY_L) < 0.1;
+      const tick = (at) => line(q, g, env, (q.hw - 0.12 - (BAY_W - 0.12) / 2) * b.side, BAY_W - 0.12, 0, 0, C.white, at - 0.05, at + 0.05);
+      line(q, g, env, (q.hw - BAY_W) * b.side, 0.1, 0, 0, C.white, b.s - h, b.s + h);
+      tick(b.s - h);
+      if (!joined(by[i + 1])) tick(b.s + h);
+    }
   }
 }
 
