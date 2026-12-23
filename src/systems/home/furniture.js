@@ -289,7 +289,7 @@ function bookcase(B, w, d, h, o) {
 // קטע מטבח: גוף, בסיס כהה שקוע, דלתות כל ~0.6 מ' עם ידיות, משטח אבן; opt.sink / opt.hob — מיקום לאורך X;
 // opt.upper — ארונות עליונים (1.45–2.2, עומק 0.35) עם פס תאורה מתחתם וקולט אדים מעל הכיריים
 function kitchenRun(B, w, d, h, o) {
-  const fc = o.front ?? o.color ?? C.sand, top = o.top ?? C.stone, hc = o.handle ?? C.brass;
+  const fc = o.front ?? o.color ?? C.sand, top = o.top ?? C.stone, tk = o.topK ?? K.marble, hc = o.handle ?? C.brass;
   const kick = 0.1, ct = 0.03, ft = 0.019, z0 = -d / 2, zb = d / 2 - 0.02 - ft, yT = h - ct;
   fbox(B, w, kick, 0.02, 0, 0, zb - 0.06, C.dark, K.plain, S_TB);
   carcass(B, -w / 2, w / 2, kick, yT, z0, zb, fc, K.lacquer, { nz: true, top: true, bottom: true });
@@ -307,10 +307,10 @@ function kitchenRun(B, w, d, h, o) {
   if (o.sink != null) {
     const sw = Math.min(0.55, w - 0.14), sx = clamp(o.sink, -w / 2 + sw / 2 + 0.05, w / 2 - sw / 2 - 0.05);
     const hz0 = z0 + 0.13, hz1 = Math.min(hz0 + 0.4, zF - 0.06), ax = sx - sw / 2, bx = sx + sw / 2;
-    if (ax > -w / 2 + 0.001) fbox(B, ax + w / 2, ct, d, (ax - w / 2) / 2, yT, 0, top, K.marble, S_BN);
-    if (bx < w / 2 - 0.001) fbox(B, w / 2 - bx, ct, d, (bx + w / 2) / 2, yT, 0, top, K.marble, S_BN);
-    fbox(B, sw, ct, hz0 - z0, sx, yT, (z0 + hz0) / 2, top, K.marble, { bottom: true, nz: true, px: true, nx: true });
-    fbox(B, sw, ct, zF - hz1, sx, yT, (hz1 + zF) / 2, top, K.marble, { bottom: true, px: true, nx: true });
+    if (ax > -w / 2 + 0.001) fbox(B, ax + w / 2, ct, d, (ax - w / 2) / 2, yT, 0, top, tk, S_BN);
+    if (bx < w / 2 - 0.001) fbox(B, w / 2 - bx, ct, d, (bx + w / 2) / 2, yT, 0, top, tk, S_BN);
+    fbox(B, sw, ct, hz0 - z0, sx, yT, (z0 + hz0) / 2, top, tk, { bottom: true, nz: true, px: true, nx: true });
+    fbox(B, sw, ct, zF - hz1, sx, yT, (hz1 + zF) / 2, top, tk, { bottom: true, px: true, nx: true });
     const rt = [[ax, hz0], [bx, hz0], [bx, hz1], [ax, hz1]], rb = [[ax + 0.012, hz0 + 0.012], [bx - 0.012, hz0 + 0.012], [bx - 0.012, hz1 - 0.012], [ax + 0.012, hz1 - 0.012]];
     basin(B, rt, rb, yT, yT - 0.19, C.steel, K.metal, shade(C.steel, 0.9));
     B.flat(circle(0.035, 8, sx, (hz0 + hz1) / 2 + 0.06), yT - 0.189, 0x5a5d5b, K.metal, true);
@@ -321,7 +321,7 @@ function kitchenRun(B, w, d, h, o) {
     B.rod([sx, ty, fz], [sx, ty, fz + 0.2], 0.013, tap);
     B.rod([sx, ty + 0.013, fz + 0.2], [sx, ty - 0.06, fz + 0.2], 0.012, tap);
     B.rod([sx + 0.025, h + 0.06, fz], [sx + 0.09, h + 0.1, fz], 0.006, tap);
-  } else fbox(B, w, ct, d, 0, yT, 0, top, K.marble, S_BN);
+  } else fbox(B, w, ct, d, 0, yT, 0, top, tk, S_BN);
   if (hasHob) hob(B, 0.58, 0.5, h, {}, hx, -0.01);
   // ארונות עליונים
   if (o.upper) {

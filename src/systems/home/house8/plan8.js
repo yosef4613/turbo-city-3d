@@ -226,6 +226,7 @@ export function gen(site, t, f) {
           else cands.push({ x0: r.x1 - r.mE - 0.02 - dd, y0: p, x1: r.x1 - r.mE - 0.02, y1: p + ww, face: 'W' });
         }
       }
+      if (s.w !== 'C' && s.w !== 'BESIDE' && TALL.has(s.k)) { const q = cands.map((c) => winBehind(r, s.w, c)); cands.splice(0, cands.length, ...cands.filter((c, i) => !q[i]), ...cands.filter((c, i) => q[i])); } // רהיט גבוה — קודם לא מול חלון
       let ok = false;
       for (const c of cands) if (!(s.noWin && winBehind(r, s.w, c)) && put(c)) { ok = true; break; }
       if (!ok) continue; // החלופה הבאה (מיטה קטנה יותר)
@@ -315,6 +316,7 @@ export function blocked(G, x, y, r) {
   return null;
 }
 
+const TALL = new Set(['mirror', 'books', 'wardrobe', 'shelf', 'vitrine', 'trophy', 'pantry', 'tools', 'shoes', 'shoewall', 'fire']);
 const SOFT = new Set(['rug', 'mat', 'chand', 'panel', 'swatch', 'chair', 'dchair', 'stairs']); // לא חוסמים הליכה
 // בדיקת ההליכה: מהדלת (או מהמדרגות) לכל חדר ולכל נקודת פעולה, ברשת של 0.15 מ'
 export function reach(G) {

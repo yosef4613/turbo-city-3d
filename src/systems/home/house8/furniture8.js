@@ -180,8 +180,8 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
   B.at(cx, y, cz, ry);
   const F = (kind, opt = {}, ww = w, dd = d, hh = h) => addFurniture(B, kind, ww, dd, hh, opt);
   const FL = (lac, ...a) => { B.lacquer = lac; F(...a); B.lacquer = null; };
-  const cab = (opt = {}, ww = w) => FL(KS.frontK, 'cabinet', { color: KS.front, top: KS.top, handle: KS.handle, ...opt }, ww);
-  const woodCab = (opt = {}) => FL(SURF.wood, 'cabinet', { color: wood, top: mul(wood, 0.9), handle: metal, ...opt });
+  const cab = (opt = {}, ww = w) => FL(KS.frontK, 'cabinet', { color: KS.front, top: KS.top, topK: KS.topK, handle: KS.handle, ...opt }, ww);
+  const woodCab = (opt = {}) => FL(SURF.wood, 'cabinet', { color: wood, top: mul(wood, 0.9), handle: metal, ...opt, topK: opt.top > 0xd00000 ? K.marble : K.wood });
   const sofaMix = mix(fab, 0xf1e6d0, 0.25);
   switch (it.k) {
     case 'cot1': case 'cot2': case 'cot3':
@@ -213,12 +213,12 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
       break;
     case 'counter': case 'filler': cab(); counterTop(B, w, d, h, t, seed % 4, KS, wood, acc); break;
     case 'island': {
-      FL(KS.frontK, 'cabinet', { color: t >= 7 ? KS.front : mix(KS.front, acc, t <= 4 ? 0.35 : 0.12), top: KS.top, handle: KS.handle });
+      FL(KS.frontK, 'cabinet', { color: t >= 7 ? KS.front : mix(KS.front, acc, t <= 4 ? 0.35 : 0.12), top: KS.top, topK: KS.topK, handle: KS.handle });
       b0(B, w + 0.16, 0.045, d + 0.22, 0, h, 0.06, KS.top, KS.topK); for (const s of [-1, 1]) b0(B, 0.02, h - 0.12, d - 0.06, s * (w / 2 + 0.008), 0.1, 0, mul(KS.front, 0.92), t <= 3 ? K.wood : S.carpaint);
       const yy = h + 0.045; if (w > 1.3) { Pr.fruitBowl(B, -w * 0.28, yy, 0, 1.15, rich ? 0xf2ede4 : 0x9a6a3c); Pr.cutting(B, w * 0.12, yy, 0.02); Pr.flowers(B, w * 0.38, yy, -0.05, 1.3, acc, seed); } else Pr.fruitBowl(B, 0, yy, 0, 1);
       break;
     }
-    case 'snack': woodCab({ top: KS.top }); b0(B, w + 0.1, 0.05, d + 0.2, 0, h, 0.07, KS.top, KS.topK); Pr.kettle(B, -w * 0.32, h + 0.05, 0, TAP); for (let i = 0; i < 4; i++) Pr.mug(B, -w * 0.12 + (i % 2) * 0.1, h + 0.05, -0.08 + (i >> 1) * 0.12, i % 2 ? acc : 0xf4f1ea); Pr.fruitBowl(B, w * 0.18, h + 0.05, 0, 1); Pr.jars(B, w * 0.34, h + 0.05, -0.12, 2, KS.splash, wood); break;
+    case 'snack': woodCab(); b0(B, w + 0.1, 0.05, d + 0.2, 0, h, 0.07, KS.top, KS.topK); Pr.kettle(B, -w * 0.32, h + 0.05, 0, TAP); for (let i = 0; i < 4; i++) Pr.mug(B, -w * 0.12 + (i % 2) * 0.1, h + 0.05, -0.08 + (i >> 1) * 0.12, i % 2 ? acc : 0xf4f1ea); Pr.fruitBowl(B, w * 0.18, h + 0.05, 0, 1); Pr.jars(B, w * 0.34, h + 0.05, -0.12, 2, KS.splash, wood); break;
     case 'table2': case 'table4': case 'table6': case 'table8': case 'table10': F('table', { wood }, w, d, 0.75); Pr.shabbat(B, w, d, 0.75, t); if (t >= 7) for (const s of [-1, 1]) Pr.flowers(B, s * w * 0.4, 0.765, 0, 1.3, 0xf4e6d0, seed + s); break;
     case 'chair':
       if (it.stool) { B.soft(0.36, 0.07, 0.36, 0, 0.7, 0, fab, S.leather, 0.03, 0.01); B.lathe(0, 0, 0, [[0.19, 0], [0.19, 0.012], [0.03, 0.03], [0.022, 0.7]], 12, rich ? Pr.GOLD : metal, K.metal); B.lathe(0, 0.28, 0, [[0.14, 0], [0.152, 0.008], [0.14, 0.016]], 12, metal, K.metal); break; }

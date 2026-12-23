@@ -9,7 +9,7 @@ export function sidesOf(g, site, f, r) {
   const out = [];
   // בפינה שהצד הסמוך שלה פתוח (בלי קיר) — פני הקיר ממשיכים עד הגבול
   const openAt = (id, u) => g.edges.some((e) => e.k === 'open' && (e.a === r || e.b === r) && !!e.v === (id === 'E' || id === 'W') && eq(e.v ? e.x : e.y, id === 'N' ? r.y0 : id === 'S' ? r.y1 : id === 'W' ? r.x0 : r.x1) && u > (e.v ? e.y0 : e.x0) - 0.02 && u < (e.v ? e.y1 : e.x1) + 0.02);
-  const mg = (id, u) => (openAt(id, u) ? 0 : r['m' + id]);
+  const mg = (id, u) => (openAt(id, u) ? 0 : r['m' + id] - 0.004);
   for (const id of ['N', 'E', 'S', 'W']) {
     const v = id === 'E' || id === 'W', line = id === 'N' ? r.y0 : id === 'S' ? r.y1 : id === 'W' ? r.x0 : r.x1, m = r['m' + id], ext = m > WT;
     const plane = line + (id === 'N' || id === 'W' ? 1 : -1) * (ext ? EXT_IN - 0.006 : WT / 2 + 0.002);

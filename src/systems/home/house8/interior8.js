@@ -5,7 +5,7 @@
 // מדרגות, וכל הריהוט של המחולל (plan8.js), ומה שעל הקירות. מחזיר גם את מה שההליכה צריכה: משטחים, קירות (קטעים), רהיטים (מלבנים) ונקודות הפעולה.
 import { K } from '../geom.js';
 import { createBake } from '../../../shared/interior_surf.js';
-import { createInside, bakeFloors, bakeData, S, hex, mul, mix } from '../inside.js';
+import { createInside, bakeFloors, bakeData, freeScratch, S, hex, mul, mix } from '../inside.js';
 import { gen, WT, label, EXT_IN } from './plan8.js';
 import { placeItem, kitchenStyle } from './furniture8.js';
 import { sidesOf, spans, cover, trim, onWall } from './rooms8.js';
@@ -28,9 +28,9 @@ export function buildInterior8(site, hb, t) {
     const [sx, sy, sw, sl] = site.st, off = f * (sw + 0.12);
     flights.push({ f, x0: sx + off, x1: sx + off + sw, y0: sy, y1: sy + sl, up: f % 2 === 0 ? 'N' : 'S' });
   }
-  const Bk = createBake({ x0: site.x0 - 0.5, z0: site.z0 - 0.5, x1: site.x1 + 0.5, z1: site.z1 + 1.8, floors: bakeFloors(floorsY(hb, fh, nf)), cell: 0.13 });
+  const Bk = createBake({ x0: site.x0 - 0.5, z0: site.z0 - 0.5, x1: site.x1 + 0.5, z1: site.z1 + 1.8, floors: bakeFloors(floorsY(hb, fh, nf)), cell: 0.15 });
   for (let f = 0; f < nf; f++) {
-    const B = createInside(70000), g = gen(site, t, f), P = g.P;
+    const B = createInside(90000, true), g = gen(site, t, f), P = g.P;
     const y0 = hb + f * fh, yc = y0 + fh - 0.16, ih = yc - y0; // רצפה, תקרה
     const wallC = hex(P.wall), woodC = hex(P.wood), fabC = hex(P.fab), accC = hex(P.acc), metalC = hex(P.metal);
     const trimC = t >= 4 ? 0xf6f3ea : woodC, trimK = t >= 4 ? S.paint : K.wood, rich = t >= 6;
@@ -58,12 +58,12 @@ export function buildInterior8(site, hb, t) {
       const stair = inR(up, r) ? up : inR(hole, r) ? hole : null;
       if (g.items.some((it) => it.k === 'chand' && it.room === r.i) || (rich && r.t === 'dining') || (t >= 7 && r.t === 'living')) {
         const hy = Pr.chandelier(B, cx, yc, cz, t, r.t === 'dining' ? Math.min(1.15, ih - 2.0) : Math.min(0.8, ih - 2.35));
-        Bk.lamp(cx, cz, { w: 1, d: 1, h: hy - y0, I: 0.78, r: 7.5, f, room: RM });
+        Bk.lamp(cx, cz, { w: 1, d: 1, h: hy - y0, I: 0.78, r: 6.5, f, room: RM });
         if (big) for (const s of [-1, 1]) for (const q of [-1, 1]) { const px = cx + s * w * 0.33, pz = cz + q * d * 0.33; B.lathe(px, yc, pz, [[0.055, -0.012], [0.055, 0]], 10, metalC, K.metal); B.lathe(px, yc, pz, [[0, -0.013], [0.045, -0.013]], 10, 0xfff3d8, K.lamp); Bk.lamp(px, pz, { w: 0.1, d: 0.1, h: ih, I: 0.24, r: 4, f, room: RM }); }
       } else for (const [dx, dz] of spots) {
         let px = cx + dx, pz = cz + dz; if (stair) { const q = holePoly(stair); if (px > q[0][0] - 0.4 && px < q[2][0] + 0.4 && pz > q[0][1] - 0.4 && pz < q[1][1] + 0.4) px = q[2][0] + 0.6 < bx - 0.3 ? q[2][0] + 0.6 : q[0][0] - 0.6; }
         const small = w < 1.6 || r.t === 'wet' || r.t === 'closet' || r.t === 'storage', hy = Pr.pendant(B, px, yc, pz, small && t < 5 ? 1 : t, metalC, big);
-        Bk.lamp(px, pz, { w: 0.4, d: 0.4, h: hy - y0, I: big ? 0.68 : small ? 0.62 : 0.72, r: 6.5, f, room: RM });
+        Bk.lamp(px, pz, { w: 0.4, d: 0.4, h: hy - y0, I: big ? 0.7 : small ? 0.62 : 0.74, r: 5.6, f, room: RM });
       }
     }
     // ---- קירות פנימיים: ליבה (העובי בפתחים), והפאות — מצד החדר ----
@@ -123,6 +123,7 @@ export function buildInterior8(site, hb, t) {
     tris += B.tris; meshes.push({ f, glass: B.buildGlass(), main: B.build() });
     floors.push({ f, y0, yc, rooms: roomFloors, segs, boxes, hole: hole ? [toL(hole.x0, hole.y0), toL(hole.x1, hole.y1)] : null });
   }
+  freeScratch();
   // הכניסה: נקודת העמידה מבפנים מול הדלת
   const [ix, iz] = toL(site.doorX, site.D - 0.75);
   const fl = flights.map((q) => { const [ax, az] = toL(q.x0, q.y0), [bx, bz] = toL(q.x1, q.y1); return { f: q.f, x0: ax, z0: az, x1: bx, z1: bz, up: q.up, y0: hb + q.f * fh, rise: fh }; });
@@ -197,7 +198,7 @@ function windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids }) {
       if (!tall && H > 1.1) B.box(w - fw * 2, 0.035, 0.045, 0, lo + H * 0.68, fz, c, k, 0, FR);
       B.pane(w - fw, H - fw, 0, lo + H / 2, Zb, 0.07, 0.13);
       // וילון: מוט, שני צדדים (בחדר רחצה — וילון קצר)
-      if (r.t === 'wet' || r.t === 'storage') return;
+      if (r.t === 'wet' || r.t === 'storage' || (r.t === 'entry' && r.x1 - r.x0 < 3.3)) return;
       const top = Math.min(hi + 0.16, ih - 0.12), long = tall || ((r.t === 'living' || r.t === 'master' || r.t === 'lounge' || r.t === 'dining') && t >= 3 && !lowItem(X, s, h)), yb = long ? 0.04 : lo - 0.16, cw = Math.min(0.42, w * 0.3), cc = kids ? 0xf0c46a : t >= 7 ? hex(P.fab) : r.t === 'kitchen' ? 0xf4efe2 : mix(hex(t >= 4 ? P.fab : P.acc), 0xf4ead8, t >= 4 ? 0.25 : 0.52);
       const room = Math.min(cw / 2 + 0.05, h.a - s.lo, s.hi - h.b); // לא נכנסים לקיר הסמוך
       for (const q of [-1, 1]) { B.at(q * (w / 2 + Math.max(0, room) - cw / 2 + 0.03), top - 0.02, 0.06, 0); Pr.curtain(B, cw, top - 0.02 - yb, cc, { tie: rich && long, band: rich ? Pr.GOLD : null }); B.pop(); }

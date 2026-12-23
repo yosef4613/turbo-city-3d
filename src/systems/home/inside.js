@@ -5,7 +5,7 @@
 //  · INSIDE — חומר אחד וזכוכית אחת לשני הבתים, נשמרים לכל אורך המשחק (התוכנית לא מתקמפלת שוב).
 import * as THREE from 'three';
 import { K } from './geom.js';
-import { SURF, createSurfMaterial, createSurfUniforms, applyBake, buildSorted } from '../../shared/interior_surf.js';
+import { SURF, createSurfMaterial, createSurfUniforms, applyBake } from '../../shared/interior_surf.js';
 
 export { SURF };
 // סוג חומר של interior_surf בתור k של הבונה: S.marble, S.books…
@@ -24,10 +24,14 @@ function rgb(c) {
   return r;
 }
 
-export function createInside(cap0 = 60000) {
+// מאגרי העבודה עוברים מקומה לקומה (reuse) ומשתחררים בסוף הבנייה (freeScratch)
+let SCRATCH = null;
+export const freeScratch = () => { SCRATCH = null; };
+export function createInside(cap0 = 60000, reuse = false) {
   let cap = cap0, n = 0;
-  const A = { p: new Float32Array(cap * 3), n: new Float32Array(cap * 3), c: new Float32Array(cap * 3), f: new Float32Array(cap * 2), q: new Float32Array(cap * 4) };
+  const A = reuse && SCRATCH ? SCRATCH : { p: new Float32Array(cap * 3), n: new Float32Array(cap * 3), c: new Float32Array(cap * 3), f: new Float32Array(cap * 2), q: new Float32Array(cap * 4) };
   const glass = { p: [], a: [] };
+  cap = A.p.length / 3; if (reuse) SCRATCH = null;
   function grow() { cap *= 2; for (const [k, s] of [['p', 3], ['n', 3], ['c', 3], ['f', 2], ['q', 4]]) { const o = new Float32Array(cap * s); o.set(A[k]); A[k] = o; } }
   // המטריצה הנוכחית: עמודות X, Y, Z, T
   let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
@@ -204,25 +208,42 @@ export function createInside(cap0 = 60000) {
     Q([[x - X, y - Y, z], [x + X, y - Y, z], [x + X, y + Y, z], [x - X, y + Y, z]], [a, a, a, a]);
     if (streak > 0) for (const [s, t] of [[-0.55, 0.3], [0.05, 0.12]]) { const sk = Math.min(w * 0.35, h * 0.35), a0 = x + s * X, b0 = a0 + t * w; Q([[a0 - sk * 0.5, y - Y, z + 0.001], [b0 - sk * 0.5, y - Y, z + 0.001], [Math.min(x + X, b0 + sk * 0.5), y + Y, z + 0.001], [Math.min(x + X, a0 + sk * 0.5), y + Y, z + 0.001]].map((p) => [Math.max(x - X, p[0]), p[1], p[2]]), [streak * 0.3, streak * 0.3, streak, streak]); }
   }
-  const G = {
-    get count() { return n; }, get p() { return A.p; }, set p(v) { A.p = v; }, get n() { return A.n; }, set n(v) { A.n = v; }, get c() { return A.c; }, set c(v) { A.c = v; },
-    get f() { return A.f; }, set f(v) { A.f = v; }, get q() { return A.q; }, set q(v) { A.q = v; }, set cap(v) { cap = v; },
-    build() {
-      const g = new THREE.BufferGeometry(), N8 = new Int8Array(n * 3), C16 = new Uint16Array(n * 3);
-      for (let i = 0; i < n * 3; i++) { N8[i] = Math.round(A.n[i] * 127); C16[i] = Math.min(65535, Math.max(0, A.c[i]) * 65535); }
-      g.setAttribute('position', new THREE.BufferAttribute(A.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N8, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(C16, 3, true));
-      g.setAttribute('aFac', new THREE.BufferAttribute(A.f, 2)); g.setAttribute('aPar', new THREE.BufferAttribute(A.q, 4));
-      g.computeBoundingBox(); g.computeBoundingSphere();
-      return g;
-    },
-  };
+  // הגאומטריה הסופית: חפצים קודם, משטחים גדולים (קירות, רצפה, תקרה) בסוף — פחות פיקסלים שמחושבים פעמיים (כמו buildSorted),
+  // ובאותו מעבר גם הדחיסה: נורמל ב-Int8 וצבע ב-Uint16
+  function build(big = 2.6) {
+    const T = n / 3, b2 = big * big, tag = new Uint8Array(T), { p, n: N, c, f, q } = A; let nb = 0;
+    for (let t = 0, i = 0; t < T; t++, i += 9) {
+      let x = p[i] - p[i + 3], y = p[i + 1] - p[i + 4], z = p[i + 2] - p[i + 5], m2 = x * x + y * y + z * z;
+      x = p[i + 3] - p[i + 6]; y = p[i + 4] - p[i + 7]; z = p[i + 5] - p[i + 8]; m2 = Math.max(m2, x * x + y * y + z * z);
+      x = p[i + 6] - p[i]; y = p[i + 7] - p[i + 1]; z = p[i + 8] - p[i + 2]; if (Math.max(m2, x * x + y * y + z * z) > b2) { tag[t] = 1; nb++; }
+    }
+    const P = new Float32Array(n * 3), N8 = new Int8Array(n * 3), C16 = new Uint16Array(n * 3), Fc = new Float32Array(n * 2), Q = new Float32Array(n * 4);
+    let a = 0, b = (T - nb) * 3, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let t = 0, i = 0; t < T; t++) {
+      let o = tag[t] ? b : a; if (tag[t]) b += 3; else a += 3;
+      for (let k3 = 0; k3 < 3; k3++, i++, o++) {
+        const i3 = i * 3, o3 = o * 3, i4 = i * 4, o4 = o * 4, X = p[i3], Y = p[i3 + 1], Z = p[i3 + 2];
+        P[o3] = X; P[o3 + 1] = Y; P[o3 + 2] = Z; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+        N8[o3] = Math.round(N[i3] * 127); N8[o3 + 1] = Math.round(N[i3 + 1] * 127); N8[o3 + 2] = Math.round(N[i3 + 2] * 127);
+        C16[o3] = c[i3] * 65535; C16[o3 + 1] = c[i3 + 1] * 65535; C16[o3 + 2] = c[i3 + 2] * 65535;
+        Fc[o * 2] = f[i * 2]; Fc[o * 2 + 1] = f[i * 2 + 1]; Q[o4] = q[i4]; Q[o4 + 1] = q[i4 + 1]; Q[o4 + 2] = q[i4 + 2]; Q[o4 + 3] = q[i4 + 3];
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N8, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(C16, 3, true));
+    g.setAttribute('aFac', new THREE.BufferAttribute(Fc, 2)); g.setAttribute('aPar', new THREE.BufferAttribute(Q, 4));
+    if (!n) { x0 = y0 = z0 = x1 = y1 = z1 = 0; }
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    if (reuse) { SCRATCH = A; n = 0; } // הקומה הבאה כותבת לאותם מאגרים
+    return g;
+  }
   return {
     quad, quadC, tri, box, segBox, lathe, cyl, ball, soft, flat, prism, rod, push, pop, at, tilt, plate, wall, pane,
     get tris() { return n / 3 + glass.p.length / 9; }, get count() { return n; },
     set lacquer(v) { lacq = v == null ? SURF.paint : v; }, set edge(v) { edge = v ? 1 : 0; },
     // הנקודה המקומית (0,0,0) במרחב הבית — לרישום מנורות וצללים מתוך רהיט
     origin: (x = 0, y = 0, z = 0) => [tx(x, y, z), ty(x, y, z), tz(x, y, z)],
-    build: () => buildSorted(G),
+    build,
     buildGlass() {
       const g = new THREE.BufferGeometry(), N = glass.a.length, c = new Float32Array(N * 4);
       for (let i = 0; i < N; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = glass.a[i]; }
@@ -259,13 +280,14 @@ export function mountInside(b, group, ceil) {
   u.uInv.value.copy(group.matrixWorld).invert();
 }
 export function unmountInside() { if (TEX) { TEX.dispose(); TEX = null; } }
-const DAY = { amb: [0.6, 0.595, 0.585], ambG: [0.4, 0.365, 0.325], lamp: [0.5, 0.43, 0.32] }, NIGHT = { amb: [0.62, 0.53, 0.43], ambG: [0.44, 0.34, 0.25], lamp: [0.92, 0.69, 0.45] };
+const DAY = { amb: [0.7, 0.69, 0.67], ambG: [0.54, 0.495, 0.44], lamp: [0.66, 0.56, 0.41], day: [1.3, 1.2, 1.02] }, NIGHT = { amb: [0.72, 0.61, 0.49], ambG: [0.54, 0.42, 0.31], lamp: [1.18, 0.88, 0.57], day: [0, 0, 0] };
 export function insideFrame(nf, dt = 0.016) {
   const { u, glass } = INSIDE(), L = (a, b, i) => a[i] + (b[i] - a[i]) * nf;
   u.uDay.value = 1 - nf; u.uTime.value = (u.uTime.value + dt) % 1000;
   u.uAmb.value.setRGB(L(DAY.amb, NIGHT.amb, 0), L(DAY.amb, NIGHT.amb, 1), L(DAY.amb, NIGHT.amb, 2));
   u.uAmbG.value.setRGB(L(DAY.ambG, NIGHT.ambG, 0), L(DAY.ambG, NIGHT.ambG, 1), L(DAY.ambG, NIGHT.ambG, 2));
   u.uLampC.value.setRGB(L(DAY.lamp, NIGHT.lamp, 0), L(DAY.lamp, NIGHT.lamp, 1), L(DAY.lamp, NIGHT.lamp, 2));
+  u.uDayC.value.setRGB(L(DAY.day, NIGHT.day, 0), L(DAY.day, NIGHT.day, 1), L(DAY.day, NIGHT.day, 2)); u.uGain.value = 1.1;
   const g = 1 - 0.55 * nf; glass.color.setRGB(0.72 * g, 0.84 * g, 0.89 * g);
 }
 
