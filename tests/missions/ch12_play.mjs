@@ -259,12 +259,12 @@ async function playMission(id) {
     // בתוך מבנה (city/rooms): הולכים אל R.goal של השלב (זמן הליכה אמיתי), לוחצים F אם צריך; אין יעד — מחכים, או יוצאים
     const room = await ev(() => { const C = window.__TC3D.api('city'), RM = C.rooms && C.rooms(); if (!RM || RM.state() === 'out') return null; const r = RM.R(), p = RM.pos(); return r ? { locked: !!r.locked, goal: r.goal || null, p } : { locked: true }; });
     if (room) {
-      if (room.goal && !room.locked) { const d = Math.hypot(room.goal.x - room.p.x, room.goal.z - room.p.z); await step(Math.round((d / 2.2) * 60) + 10); await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0); }, room.goal); await step(20); if (room.goal.act) await ev(() => window.__TC3D.input.tap('action')); }
+      if (room.goal && !room.locked) { const d = Math.hypot(room.goal.x - room.p.x, room.goal.z - room.p.z); await step(Math.round((d / 2.2) * 60) + 10); await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, room.goal); await step(20); if (room.goal.act) await ev(() => window.__TC3D.input.tap('action')); }
       await page.waitForTimeout(60); await step(60);
-      if (!room.goal && !room.locked && !a.intro && (a.need || a.target)) await ev(() => window.__TC3D.api('city').rooms().exit());
+      if (!room.goal && !room.locked && !a.intro && (a.need || a.target || /^צא /.test(a.objective || ''))) await ev(() => window.__TC3D.api('city').rooms().exit());
       same = 0; continue;
     }
-    if (a.target && /^הכניסה ל(בית החולים|תחנה)$|^המיון$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((l) => window.__TC3D.api('city').rooms().enter(/תחנה/.test(l) ? 'radio' : 'hospital', { door: l === 'המיון' ? 'er' : 'main' }), a.target.label); await step(10); continue; }
+    if (a.target && /^הכניסה ל(בית החולים|תחנה|מגה־מוטורס)$|^המיון$|^החנות של התחנה$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((l) => window.__TC3D.api('city').rooms().enter(/חנות/.test(l) ? 'fuel_3' : /תחנה/.test(l) ? 'radio' : /מגה/.test(l) ? 'mega' : 'hospital', { door: l === 'המיון' ? 'er' : 'main' }), a.target.label); await step(10); continue; }
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
     if (s.vid) lastVid = s.vid;
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
