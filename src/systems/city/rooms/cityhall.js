@@ -225,7 +225,7 @@ const BEFORE = {
     g.flat(-5.6, -38.9, 5.6, -36.0, 0.02, m('carpet', '#5c101c'), true); for (const [x0, z0, x1, z1] of [[-5.6, -36.04, 5.6, -35.96], [-5.64, -38.9, -5.56, -36], [5.56, -38.9, 5.64, -36]]) g.flat(x0, z0, x1, z1, 0.022, GOLD, true);
     // וילונות משני צדי הסמל
     for (const x of [-2.5, 2.5]) { for (let i = 0; i < 6; i++) g.cyl(x + (i - 2.5) * 0.17, 0.05, -38.8, 0.11, 0.09, 4.9, WINEF, 8, { noTop: true }); g.box(x, 4.9, -38.78, 1.15, 0.24, 0.26, GOLD, { bev: 0.04, bottom: true }); g.cyl(x, 1.7, -38.72, 0.56, 0.56, 0.06, GOLD, 14); }
-    for (const z of [-27.5, -34]) { g.at(0, z, 0, 6); chandelierG(g, 1.0, 1.0); g.at(0, 0, 0, 0); }
+    for (const z of [-27.5, -34]) { g.at(0, z, 0, 6); chandelierG(g, 0.65, 0.95); g.at(0, 0, 0, 0); }
     for (const s of [-1, 1]) for (const z of [-25, -29.4]) sconce(g, s * 14.12, 2.6, z, -s, 0);
   },
   office(K) {
@@ -569,7 +569,7 @@ export default (place) => ({
     R.city = { st: L.load(R.mem.state), model: null, yaw: 0, goal: 0, spot: {}, mop: null };
     R.toWorld = (p) => ({ x: place.x + p.x, y: place.y + (p.y || 0), z: place.z + p.z });
     R.anchor = (id) => { const a = D.ANCHORS[id]; if (!a) return null; const p = pt(a.x, a.z, a.ry), w = R.toWorld({ x: p.x, y: a.y, z: p.z }); return { ...p, y: a.y, storey: a.y > 1 ? 1 : 0, room: a.room, world: { x: w.x, y: w.y, z: w.z, heading: p.yaw } }; };
-    R.command = (id, value) => { const before = R.city.st, after = L.command(before, id, value, R.t()); if (after === before) return false; R.city.st = after; for (const e of L.commandEvents(before, after)) R.emit(e, { building: R.B.id, room: R.room() }); redraw(R, 'contract', 'deed_on_table', 'deed_frame', 'torn_frame'); apply(R); return true; };
+    R.command = (id, value) => { const before = R.city.st, after = L.command(before, id, value, R.t()); if (after === before) return false; R.city.st = after; for (const e of L.commandEvents(before, after)) R.emit(e, { building: R.B.id, room: R.room(), id: e }); redraw(R, 'contract', 'deed_on_table', 'deed_frame', 'torn_frame'); apply(R); return true; };
     R.city.counters = [1, 2, 3, 4].map((n) => { const q = item('counter_' + n); return pt(q.x, q.z); });
     startModel(R);
     if (R.st.si === 0 && R.st.z > -4 && R.room() === 'hall') R.st.pitch = 0.3; // בכניסה מהדלת: המבט מורם אל הנברשת והמדרגות
@@ -578,13 +578,20 @@ export default (place) => ({
   },
   step(R, dt) {
     const c = R.city; if (!c) return;
-    sheetStep(R, false);
+    sheetGuard(R, dt); sheetStep(R, false);
     apply(R, dt);
   },
   frame(R, dt) { otherFloor(R, dt); },
   stop(R) { if (!R.city) return; if (R._sheet) R._sheet.close(true); R.city.st = L.leave(R.city.st); keep(R); R.city = null; },
 });
 
+/* דף פתוח נועל את יוסף: משתחרר לבד אם מישהו העביר אותו, או אחרי 40 שניות בלי לגעת */
+function sheetGuard(R, dt) {
+  const c = R.city, S = R._sheet; if (!S) { c.open = null; return; }
+  if (!c.open || c.open.S !== S) { c.open = { S, x: R.st.x, z: R.st.z, si: R.st.si, idle: 0 }; return; }
+  c.open.idle += dt;
+  if (c.open.si !== R.st.si || Math.hypot(R.st.x - c.open.x, R.st.z - c.open.z) > 0.6 || c.open.idle > 40) S.close(true);
+}
 /* מה שזז ומה שרואים, לפי המצב */
 function apply(R, dt = 0) {
   const c = R.city, t = R.t(), P = R.props, st = c.st, F = flags(R), v = L.deskView(st, F), act = activeId(R);
