@@ -370,7 +370,9 @@
   ]},
   "h1.s2": {"beats": [
    {"at": 0.42, "kind": "scene", "phase": "drop", "lines": [{"id": "h1.r61", "char": "zeev", "text": "בדרך הזאת למדתי לנהוג. סבא ישב לידי ולא אמר מילה. רק החזיק חזק את הדלת."}, {"id": "h1.r62", "char": "yosef", "text": "הוא פחד?"}, {"id": "h1.r63", "char": "zeev", "text": "הוא אמר שהוא מחזיק אותה בשבילי."}]},
-   {"at": 0.74, "kind": "scene", "phase": "drop", "lines": [{"id": "h1.r64", "char": "yoni", "text": "יש שם חתול?"}, {"id": "h1.r65", "char": "zeev", "text": "היה. הוא עבר דירה. לא השאיר כתובת."}]}
+   {"at": 0.58, "kind": "radio", "phase": "drop", "lines": [{"id": "h1.r70", "char": "mordechai", "text": "והתחזית להערב: שמיים נקיים. מי שגר גבוה, שיסתכל למעלה. מי שגר נמוך, שיתקשר אליו וישאל."}]},
+   {"at": 0.74, "kind": "scene", "phase": "drop", "lines": [{"id": "h1.r64", "char": "yoni", "text": "יש שם חתול?"}, {"id": "h1.r65", "char": "zeev", "text": "היה. הוא עבר דירה. לא השאיר כתובת."}]},
+   {"at": 0.88, "kind": "scene", "phase": "drop", "lines": [{"id": "h1.r71", "char": "yosef", "text": "מי שמר על הבית כל השנים?"}, {"id": "h1.r72", "char": "zeev", "text": "אני. כל קיץ עליתי לתקן את הגג, וכל חורף הוא הזכיר לי שלא תיקנתי."}]}
   ]},
   "h2.s1": {"beats": [
    {"at": 0.3, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h2.r61", "char": "yoni", "text": "שלושה מגשים, והאמצעי חריף. אם אני טועם רק מהצדדים, זה נחשב לטעום?"}, {"id": "h2.r62", "char": "yosef", "text": "נחשב."}, {"id": "h2.r63", "char": "yoni", "text": "אז טעמתי."}]},
