@@ -64,7 +64,7 @@ export function buildPlaces(plan, env) {
   // ---------- ציוד של עמדה: מעמד לחכה, ארגז לשבת עליו, דלי, ומספר על עמוד. F — פני הדייג אל המים; e — כמה המים לפניו ----------
   function stand(F, y, n, { e = 0.65, post = true, side = 1 } = {}) {
     const g = G(F.x, F.z), iron = C('#4A5157');
-    for (const s of [0.42]) { const a = P3(F, s * side, e, y), b = P3(F, s * side, e + 0.16, y + 0.62); tube(g, a, b, 0.032, 6, iron, C('#15181B')); }
+    for (const s of [0.42]) { const a = P3(F, s * side, e, y), b = P3(F, s * side, e + 0.1, y + 0.6), k = C('#1B1E22'); tube(g, a, b, 0.024, 6, iron); g.cyl(a[0], y, a[2], 0.09, 0.07, 0.04, 7, iron, PL); for (const q of [-1, 1]) { const m = P3(F, s * side + q * 0.055, e + 0.11, y + 0.66), t = P3(F, s * side + q * 0.06, e + 0.12, y + 0.76); tube(g, b, m, 0.02, 5, k); tube(g, m, t, 0.02, 5, k, k); } }
     // ארגז עץ עם רצועות ומושב בד
     const s1 = -0.95 * side, f1 = -0.55; box(g, F, s1, f1, y, 0.62, 0.42, 0.36, '#9C7248', PL, { topCol: C('#2E6B73') }); for (const q of [-0.2, 0.2]) box(g, F, s1 + q, f1, y + 0.02, 0.07, 0.45, 0.335, '#7A5632', PL, { noTop: true });
     // דלי
@@ -233,6 +233,6 @@ export function buildPlaces(plan, env) {
   sorting();
   // עמדות שעל מזחים קיימים (ובראש מזח הדיג): ציוד ומספר
   let n = 5;
-  for (const s of fishingSpots(plan)) { if (s.water !== 'shore') continue; const F = frame(s.x, s.z, s.dir); stand(F, s.y, n++, { e: s.id.startsWith('jetty') ? 0.45 : 0.55, side: s.id === 'jetty_1' || s.id === 'marina_2' ? -1 : 1, post: true }); }
+  for (const s of fishingSpots(plan)) { if (s.water !== 'shore') continue; const F = frame(s.x, s.z, s.dir); stand(F, s.y, n++, { e: s.id.startsWith('jetty') ? 0.45 : 1.1, side: s.id === 'jetty_1' || s.id === 'marina_2' || s.id === 'marina_4' ? -1 : 1, post: true }); }
   return stat;
 }

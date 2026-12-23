@@ -106,7 +106,7 @@ export function fishMaterial() {
           }
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( vSf.x - 0.12 * fSilver + ( fRnd - 0.5 ) * 0.22 * fScale, 0.04, 1.0 );')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp( vSf.y + 0.62 * fSilver, 0.0, 1.0 );')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp( vSf.y + 0.34 * fSilver, 0.0, 1.0 );')
       .replace('#include <normal_fragment_maps>', /* glsl */`
         if ( fScale > 0.0 ) normal = normalize( normal + ( vec3( fRnd, fract( fRnd * 7.31 ), fract( fRnd * 17.7 ) ) - 0.5 ) * 0.2 * fScale );
         if ( fSilver > 0.02 ) {
@@ -116,9 +116,9 @@ export function fishMaterial() {
         }`)
       // סנפיר: אור שעובר דרכו מאיר גם את הצד המוצל
       .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
-        if ( vSf.w > 0.0 ) reflectedLight.indirectDiffuse *= 1.0 + 0.7 * vSf.w;`);
+        reflectedLight.indirectDiffuse *= 1.0 + 0.7 * vSf.w + 0.75 * fSilver; // כסף בצל: מחזיר את אור הסביבה מכל הצדדים`);
   };
-  mat.customProgramCacheKey = () => 'fishing-models-1';
+  mat.customProgramCacheKey = () => 'fishing-models-2';
   return mat;
 }
 export function disposeMaterial() { if (mat) { mat.dispose(); mat = null; } }

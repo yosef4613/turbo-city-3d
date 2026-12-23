@@ -81,7 +81,7 @@ export const RIG_KINDS = Object.keys(RIGS);
 const ALIAS = {
   'bait-bread': 'bread', 'bait-worm': 'worm', 'bait-corn': 'corn', 'bait-insect': 'insect', 'bait-minnow': 'minnow', 'lure-spinner': 'spinner', 'lure-spoon': 'spoon',
   'bait-sea-worm': 'worm', 'bait-shrimp': 'silicone', 'bait-silicone': 'silicone', 'bait-shellfish': 'dough', 'bait-dough': 'dough', 'bait-squid': 'strips', 'bait-strips': 'strips', 'bait-sea-chunk': 'strips', 'lure-coast-plug': 'plug',
-  'sea-jig': 'jig', 'sea-plug': 'rapala', 'sea-squid': 'silicone', 'sea-silicone': 'silicone', 'sea-sardine': 'sardine', 'sea-live': 'livebait', 'sea-chunk': 'chunk',
+  'bait-paste': 'dough', 'bait-mackerel': 'strips', 'sea-mackerel': 'strips', 'sea-jig': 'jig', 'sea-plug': 'rapala', 'sea-squid': 'silicone', 'sea-silicone': 'silicone', 'sea-sardine': 'sardine', 'sea-live': 'livebait', 'sea-chunk': 'chunk',
 };
 export function rigGeometry(kind) { const k = RIGS[kind] ? kind : ALIAS[kind] || 'hook', m = new MB(); RIGS[k](m); const g = m.build('rig-' + k); g.userData = { tris: m.tris, kind: k }; return g; }
 

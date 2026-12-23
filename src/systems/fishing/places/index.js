@@ -7,6 +7,7 @@ import { fishingSpots, pondWater, SORTING, RACKS, JETTY, dirXZ } from '../../../
 export function placesOf(world) {
   const plan = planParks(world), pk = plan.parks.find((p) => p.lake && p.lake.fish), k = pk && pk.lake.fish.kiosk, front = (o, d) => { const [x, z] = dirXZ(o.a); return { x: o.x + x * d, z: o.z + z * d }; };
   return {
+    // spots: known — כבר ב-data/fishing/spots.json; השאר (בריכה, מזח הדיג) — api.addSpot
     spots: fishingSpots(plan), waterY: pondWater(plan), jetty: JETTY, racks: RACKS,
     // customer — איפה הקונה עומד; ‏counter — הנקודה על הדלפק (y מעל הקרקע של customer), בשביל הדגים שמונחים עליו
     kiosk: k ? { ...k, customer: front(k, k.d / 2 + 1.0), counter: { ...front(k, k.d / 2 + 0.1), h: 1.1 } } : null,

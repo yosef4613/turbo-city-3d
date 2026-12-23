@@ -72,18 +72,19 @@ const SHORE = [
   { id: 'jetty_2', x: J.headX + 0.75, z: J.z, y: J.y, dir: W, depth: 3.2, name: 'מזח הדיג · עמדה 2' },
   { id: 'jetty_3', x: J.headX + 0.75, z: J.z + 4, y: J.y, dir: W, depth: 3.2, name: 'מזח הדיג · עמדה 3' },
   { id: 'jetty_4', x: 850, z: J.z + J.hw - 0.75, y: J.y, dir: S, depth: 2.4, name: 'מזח הדיג · עמדה 4' },
-  { id: 'marina_1', x: 840.8, z: 1050, y: 1.7, dir: W, depth: 6, name: 'המרינה · המזח הצפוני' },
-  { id: 'marina_2', x: 840.8, z: 1140, y: 1.7, dir: W, depth: 7, name: 'המרינה · המזח השלישי' },
-  { id: 'marina_3', x: 840.8, z: 1185, y: 1.7, dir: W, depth: 7.6, name: 'המרינה · המזח הדרומי' },
-  { id: 'breakwater_1', x: 787.6, z: 1069, y: 1.3, dir: W - 0.15, depth: 12, name: 'שובר הגלים · עמדה 1', boat: true }, // מגיעים בסירה
-  { id: 'breakwater_2', x: 803.8, z: 1176, y: 1.3, dir: W - 0.15, depth: 12, name: 'שובר הגלים · עמדה 2', boat: true },
-  { id: 'island_1', x: 563.9, z: 1784.1, y: 1.7, dir: Math.PI / 4, depth: 4, name: 'נמל האי · ראש המזח' },
-  { id: 'island_2', x: 555.4, z: 1795.6, y: 1.7, dir: (3 * Math.PI) / 4, depth: 2.5, name: 'נמל האי · צד המזח' },
+  // אלה כבר ב-data/fishing/spots.json (מכונה 84): אותם id ומקום — כאן רק בשביל הציוד שעומד שם. known: לא להוסיף שוב ב-addSpot
+  { id: 'marina_1', x: 842, z: 1050, y: 1.7, dir: W, depth: 5.8, name: 'מזח הדיג הצפוני', known: true },
+  { id: 'marina_2', x: 842, z: 1095, y: 1.7, dir: W, depth: 11, name: 'המזח השני', known: true },
+  { id: 'marina_3', x: 842, z: 1140, y: 1.7, dir: W, depth: 12.6, zone: 'rock', name: 'מזח המים העמוקים', known: true },
+  { id: 'marina_4', x: 842, z: 1185, y: 1.7, dir: W, depth: 8.1, name: 'מזח המרינה', known: true },
+  { id: 'breakwater', x: 799, z: 1120, y: 1.3, dir: W, depth: 14, zone: 'rock', name: 'שובר הגלים', boat: true, known: true }, // מגיעים בסירה
+  { id: 'island_pier', x: 563.6, z: 1784.4, y: 1.7, dir: Math.PI / 4, depth: 3.5, zone: 'rock', name: 'נמל הדייגים באי', known: true },
+  { id: 'promenade', x: 878, z: 1650, y: 1.8, dir: W, depth: 3, zone: 'sand', name: 'חוף הטיילת', known: true },
 ];
 // כל העמדות: { id, x, z, y, dir, water:'pond'|'shore', waterY, depth, name, boat }. park — מ-planParks (הבריכה)
 export function fishingSpots(parkPlan) {
-  const out = SHORE.map((s) => ({ ...s, water: 'shore', waterY: SEA_TOP, boat: !!s.boat })), pk = parkPlan && parkPlan.parks.find((p) => p.lake && p.lake.fish);
-  if (pk) for (const p of pk.lake.fish.piers) out.unshift({ id: 'pond_' + p.id, x: p.end[0] + p.dx * 0.75, z: p.end[1] + p.dz * 0.75, y: p.y, dir: r9(Math.atan2(-p.dx, p.dz)), water: 'pond', waterY: pk.lake.y + 0.02, depth: 2.5, name: 'בריכת הדיג · מזח ' + p.he, boat: false });
+  const out = SHORE.map((s) => ({ zone: 'pier', known: false, ...s, water: 'shore', waterY: SEA_TOP, boat: !!s.boat })), pk = parkPlan && parkPlan.parks.find((p) => p.lake && p.lake.fish);
+  if (pk) for (const p of pk.lake.fish.piers) out.unshift({ id: 'pond_' + p.id, x: p.end[0] + p.dx * 0.75, z: p.end[1] + p.dz * 0.75, y: p.y, dir: r9(Math.atan2(-p.dx, p.dz)), water: 'pond', waterY: pk.lake.y + 0.02, depth: 2.5, zone: 'pier', known: false, name: 'בריכת הדיג · מזח ' + p.he, boat: false });
   return out;
 }
 // פני המים של הבריכה בנקודה, או null מחוץ לה
