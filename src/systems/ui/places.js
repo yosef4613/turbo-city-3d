@@ -157,6 +157,7 @@ export function createPlaces(U, env) {
       if (!S.open || !env.phone.isOpen) return false;
       S.open = null;
       env.phone.close();
+      setHint(compute()); // ההנחיה (ו-F הבא) חוזרים מיד — לא רק בחישוב הבא, עוד 0.1 שנ'
       return true;
     },
     near: () => (S.cur ? S.cur.name : null),
