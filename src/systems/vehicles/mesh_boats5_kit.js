@@ -113,7 +113,7 @@ export function boatParts(K) {
   }
 
   // חרטומית: עמוד מעוגל בחוד, סוגר את מגן הצד
-  const stem = (m = steel) => { const z = K.topZ(L / 2, K.at(L / 2)[1]); sw(D, [[L / 2 - 0.05, 0, z - 0.2], [L / 2 - 0.015, 0, z - 0.12], [L / 2, 0, z - 0.02], [L / 2 - 0.01, 0, z + 0.02]], [0.02, 0.05, 0.062, 0.045], m, { seg: 9, cap1: 'flat', cap0: 'flat' }); };
+  const stem = (m = steel) => { const z = K.topZ(L / 2, K.at(L / 2)[1]); sw(D, [[L / 2 - 0.05, 0, z - 0.15], [L / 2 - 0.03, 0, z - 0.11], [L / 2 - 0.02, 0, z - 0.02], [L / 2 - 0.03, 0, z + 0.022]], [0.02, 0.045, 0.05, 0.04], m, { seg: 9, cap1: 'flat', cap0: 'flat' }); };
   // עמוד לפנס
   const pole = (x, y, z0, z1) => { cylB(x, y, z0 + 0.02, 0.035, 0.03, 0.04, 'y', chrome, 8); tube([x, y, z0], [x, y, z1], 0.013, chrome, 6); };
 

@@ -11,6 +11,7 @@ import { lin } from './geo.js';
 import { mkInfo } from './specs.js';
 import { B3, lerp, clamp, boatKit } from './mesh_boat_kit.js';
 import { buildBoat5, hasShape5 } from './mesh_boats5.js';
+import { boatParts, upOf } from './mesh_boats5_kit.js';
 
 export { boatOutline } from './mesh_boat_kit.js';
 
@@ -23,7 +24,7 @@ export function buildBoat(info, custom = null) {
   if (!info.b.as) return buildBase(info, lv);
   if (!AS.has(info.b.as)) AS.set(info.b.as, mkInfo(info.b.as));
   const base = AS.get(info.b.as), B0 = base.b, k = [info.b.B / B0.B, info.b.fb / B0.fb, info.b.L / B0.L];
-  const G = buildBase({ ...base, b: { ...B0, lv } }, lv);
+  const G = buildBase({ ...base, b: { ...B0, lv } }, lv, upOf(info.id, custom));
   if (k.some((v) => Math.abs(v - 1) > 1e-3)) {
     for (const g of [G.shell, G.glass, G.detail, G.lights]) if (g) g.scale(k[0], k[1], k[2]);
     for (const q of G.glows) q.p = [q.p[0] * k[0], q.p[1] * k[1], q.p[2] * k[2]];
@@ -133,7 +134,7 @@ function buildBase(info, lv, up = null) {
     // סירת דייגים
     const wood = C('#c08a55', 0, 0.7), wood2 = C('#ad7a48', 0, 0.7), sup = { c: lin('#f5eedd'), m: 0 }, supD = C('#f5eedd', 0, 0.55), org = C('#ee7a1c', 0.1, 0.5), rope = C('#d9c79a', 0, 0.85);
     floor(-5.35, 3.35, wood, wood2, 9);
-    foredeck(3.3, 0.06, C('#c08a55', 0, 0.65), D);
+    const fz = foredeck(3.3, 0.06, C('#c08a55', 0, 0.65), D);
     // תא ההגה: קיר תחתון, חלונות סביב עם עמודים, גג בולט בצבע הגוף, דלת אחורית פתוחה
     const x0 = -0.35, x1 = 2.0, w = 1.08, zb = fb, z1 = 1.95, z2 = 2.75, tf = 0.24;
     for (const sd of [1, -1]) { f4(Sh, [B3(x0, sd * w, zb), B3(x1, sd * w, zb), B3(x1, sd * w, z1), B3(x0, sd * w, z1)], [sd, 0, 0], sup, { s: [0.55, 0.55, 0.95, 0.95] }); f4(D, [B3(x0, sd * (w - 0.05), zb), B3(x1, sd * (w - 0.05), zb), B3(x1, sd * (w - 0.05), z1), B3(x0, sd * (w - 0.05), z1)], [-sd, 0, 0], supD, { s: [0.4, 0.4, 0.7, 0.7] }); pane([B3(x0 + 0.1, sd * (w - 0.02), z1), B3(x1 - 0.02, sd * (w - 0.02), z1), B3(x1 - tf, sd * (w - 0.05), z2), B3(x0 + 0.1, sd * (w - 0.05), z2)], [sd, 0, 0]);
@@ -142,7 +143,7 @@ function buildBase(info, lv, up = null) {
     for (const y of [-w + 0.05, -0.36, 0.36, w - 0.05]) f4(Sh, [B3(x1 + 0.012, y - 0.05, z1), B3(x1 + 0.012, y + 0.05, z1), B3(x1 - tf + 0.012, y + 0.05, z2), B3(x1 - tf + 0.012, y - 0.05, z2)], [0, 0, -1], sup);
     for (const [ya, yb] of [[-w, -0.35], [0.35, w]]) { f4(Sh, [B3(x0, ya, zb), B3(x0, yb, zb), B3(x0, yb, z2), B3(x0, ya, z2)], [0, 0, 1], sup, { s: [0.6, 0.6, 1, 1] }); f4(D, [B3(x0 + 0.04, ya, zb), B3(x0 + 0.04, yb, zb), B3(x0 + 0.04, yb, z2), B3(x0 + 0.04, ya, z2)], [0, 0, -1], supD, { s: [0.4, 0.4, 0.7, 0.7] }); }
     f4(Sh, [B3(x0, -0.35, z2 - 0.12), B3(x0, 0.35, z2 - 0.12), B3(x0, 0.35, z2), B3(x0, -0.35, z2)], [0, 0, 1], sup);
-    roof([[x0 - 0.55, w + 0.02], [0.6, w + 0.14], [x1 - 0.1, w + 0.12], [x1 + 0.12, w - 0.1]], z2, 0.12, paint, gel); f4(Sh, [B3(x1 + 0.12, -(w - 0.1), z2), B3(x1 + 0.12, w - 0.1, z2), B3(x1 + 0.12, w - 0.1, z2 + 0.12), B3(x1 + 0.12, -(w - 0.1), z2 + 0.12)], [0, 0, -1], paint);
+    roof([[x0 - 0.55, w + 0.02], [0.6, w + 0.14], [x1 - 0.1, w + 0.12], [x1 + 0.12, w - 0.1]], z2, 0.12, paint, up && up.design === 2 ? K.stripe : gel); f4(Sh, [B3(x1 + 0.12, -(w - 0.1), z2), B3(x1 + 0.12, w - 0.1, z2), B3(x1 + 0.12, w - 0.1, z2 + 0.12), B3(x1 + 0.12, -(w - 0.1), z2 + 0.12)], [0, 0, -1], paint);
     f4(Sh, [B3(x0, -w - 0.006, z1 - 0.2), B3(x1, -w - 0.006, z1 - 0.2), B3(x1, -w - 0.006, z1 - 0.1), B3(x0, -w - 0.006, z1 - 0.1)], [-1, 0, 0], paint); f4(Sh, [B3(x0, w + 0.006, z1 - 0.2), B3(x1, w + 0.006, z1 - 0.2), B3(x1, w + 0.006, z1 - 0.1), B3(x0, w + 0.006, z1 - 0.1)], [1, 0, 0], paint); // פס בצבע הגוף
     box(D, 1.25, 1.92, -1.0, 1.0, zb, zb + 0.92, C('#7a5434', 0, 0.55), { tb: 0.08, s: 0.45, top: dark }); wheel(1.12, -0.6, zb + 0.98, 0.21, 0.4); // לוח ההגה מעץ
     for (const y of [-0.63, 0.63]) { box(D, 0.45, 0.65, y - 0.1, y + 0.1, zb, zb + 0.3, dark); pad(0.3, 0.82, y - 0.24, y + 0.24, zb + 0.28, zb + 0.42, C('#2f5f8f', 0, 0.6)); box(D, 0.2, 0.32, y - 0.24, y + 0.24, zb + 0.36, zb + 0.95, C('#2f5f8f', 0, 0.6), { ty: 0.04 }); }
@@ -164,6 +165,17 @@ function buildBase(info, lv, up = null) {
     ring(0.2, w + 0.07, 1.42, 0.25, 0.065, C('#f05a1a', 0, 0.5)); ring(0.2, -w - 0.07, 1.42, 0.25, 0.065, C('#f05a1a', 0, 0.5));
     for (const sd of [1, -1]) for (const x of [-3.4, -1.1, 1.2]) { const p = hp(x, 0.72, sd); ring(-p[2], p[0] + sd * 0.1, 0.62, 0.23, 0.095, black, 'x', 12); tube([x, sd * at(x)[0], topZ(x, 0)], [x, p[0] + sd * 0.1, 0.85], 0.014, rope, 3); }
     rails(3.4, 5.2, 0.42, 3, false, 0.12, true); flag(-5.2, topZ(-5.4, 0), 0.85);
+    if (up) { // F-1100 של חנות הסירות: אותה ספינה, ועליה מה שהשדרוגים מוסיפים (up — הדרגות; ציוד הדיג 2 — מהמפעל)
+      const Q = boatParts(K), yr = at(-4.9)[0] - 0.09, zr = topZ(-4.9, 0);
+      for (let i = 0; i < up.engine; i++) { const y = i ? 0.78 : -0.78; Q.sw(D, [[-0.2, y, 2.84], [-0.2, y, 4.0], [-0.24, y, 4.2], [-0.4, y, 4.36]], [0.115, 0.115, 0.11, 0.1], black, { seg: 12, cap1: 'flat' }); cylB(-0.2, y, 3.72, 0.122, 0.122, 0.2, 'y', Q.red, 12); cylB(-0.2, y, 2.93, 0.16, 0.14, 0.12, 'y', K.C('#5a6268', 0.3, 0.5), 12); } // ארובות פליטה
+      if (up.design === 1) Q.racing(fz, (x) => at(x)[0] - 0.16, 3.36, 5.2, 0.32, 0.62, K.stripe, 7, Sh, 0.3);
+      if (up.design === 2) Q.pennant(5.1, topZ(5.1, at(5.1)[1]), 1.1, C(lv.stripe, 0, 0.5));
+      Q.gear(up, {
+        k: 1.1, tank: [[-3.65, 0.98, fb], [-3.65, -0.98, fb]], bait: [-4.16, 0, fb], chair: [-1.25, 0, fb], table: [-3.7, 0, fb], gaff: [-3.2, -1.5, 1.2, 1.8],
+        rods: [[-4.9, yr, zr, 0.12], [-4.9, -yr, zr, -0.12]], rig: { x: -0.3, y: 1.02, z: 2.88, len: 4.4 }, roofRods: { x: -0.86, z: 2.84, ys: [-0.75, -0.3, 0.3, 0.75] },
+        screen: [1.42, -0.12, 2.04, 0.5, 0.3, 0.3], ant: [-0.5, 0.42, 2.87], whips: [[0.2, -0.85, 2.87, 2.2], [0.2, 0.85, 2.87, 1.8]], dome: [0.4, 0, 2.87, 0.42],
+      });
+    }
     headAt[0] = 2.05; headAt[1] = 3.0;
   }
 
