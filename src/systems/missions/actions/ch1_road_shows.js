@@ -1,3 +1,8 @@
 // האירועים שרואים בדרך (r5-story-drives). החוזה: SHOWS[שם]({ E, M, R, ahead(מטרים, ימינה) → {x,z,h}, say }, הקטע) →
 //   { at() → {x,z}, tick(dt, {near, saw, tail}) → true כשנגמר, passed?(), dispose() } | null (אין כאן מקום מתאים — ינסו שוב).
-export const SHOWS = {};
+// הכלים: ch1_road_kit.js · רכבים: ch1_road_cars.js · אנשים ושלטים: ch1_road_folk.js · חיות, אבטיחים ועץ: ch1_road_beasts.js
+import { greet, overtake, lead, convoy, siren } from './ch1_road_cars.js';
+import { fans, fork_sign, workers, balloons, hat } from './ch1_road_folk.js';
+import { ducks, sheep, melons, tree } from './ch1_road_beasts.js';
+
+export const SHOWS = { greet, overtake, lead, convoy, siren, fans, fork_sign, workers, balloons, hat, ducks, sheep, melons, tree };
