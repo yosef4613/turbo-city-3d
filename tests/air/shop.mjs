@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // "טורבו אוויר" — בדיקה עם מקשים אמיתיים: נכנסים לאולם בהליכה, בודקים כלי, מחליפים צבע, קונים, יוצאים לרחבה בהליכה, מוציאים מההאנגר, עולים, ושמירות.
-// TC3D_DIST=<בנייה> node tests/air/shop.mjs [--part buy|hangar|school|exam_heli|exam_plane|save|midair|home|reload|jobs|trial] (בלי part — הכול)
+// TC3D_DIST=<בנייה> node tests/air/shop.mjs [--part buy|hangar|school|exam_heli|exam_plane|save|midair|home|reload|jobs|passenger|tour|trial] (בלי part — הכול)
 import { start, ok, finish, argv, SHOTS } from './lib.mjs'; import path from 'node:path';
 const only = argv.includes('--part') ? argv[argv.indexOf('--part') + 1].split(',') : null, want = (p) => !only || only.includes(p);
 const S = await start();
@@ -103,6 +103,46 @@ await jobs.push(part('jobs', async (p) => {
   const c = await p.air('startJob', 'traffic'); ok('יוצאים לתצפית', c.ok, c.reason || ''); const J = await p.evaluate(() => 0); void J; let n = 0;
   for (let k = 0; k < 3; k++) { let t0 = null; await fly((q) => { if (!q.j || q.j.ph !== 'photo' || q.j.i !== k || q.j.shot) return null; t0 = q.j; return { x: q.j.at.x, z: q.j.at.z, y: 80, end: 80, r: 130 }; }, 240); void t0; if (k === 0) await p.shot('job_photo'); await p.key('KeyF', 3); const z = await p.air('jobInfo'); if (!z || z.i === k + 1) n++; else break; if (k === 0) { await p.waitForTimeout(700); await p.shot('job_card'); } }
   ok('F מצלם שלושה מקומות', n === 3, String(n)); await p.steps(10); ok('התצפית הסתיימה בשכר', !(await p.air('jobInfo')) && (await p.evaluate(() => window.__TC3D.api('economy').money())) - m1 >= 560);
+}));
+// טיסה מלאה של עבודה, בלי שום קפיצה: plan(q) מחזיר יעד לכל רגע, והמקשים האמיתיים עושים את השאר. q: {j: מצב העבודה, a: מצב הכלי}
+async function flyJob(p, vid, kind, sec, plan) {
+  const down = new Set(), set = async (k, on) => { if (on && !down.has(k)) { down.add(k); await p.keyboard.down(k); } else if (!on && down.has(k)) { down.delete(k); await p.keyboard.up(k); } }; let last = null, far = 0;
+  for (let i = 0; i < sec * 10; i++) {
+    const q = await p.evaluate((v) => { const T = window.__TC3D; window.__ST(6); return { j: T.api('air').jobInfo(), a: T.api('vehicles').air.state(v) }; }, vid); if (!q.a) break; if (last) far = Math.max(far, Math.hypot(q.a.x - last.a.x, q.a.z - last.a.z)); const g = plan(q); if (argv.includes('--trace') && i % 40 === 0) console.log(JSON.stringify([q.j && q.j.ph, q.j && q.j.i, Math.round(q.a.x), Math.round(q.a.z), q.a.alt, q.a.kmh, q.a.heading.toFixed(2), q.a.ground, q.a.damage, g])); last = q; if (!g) break;
+    const dx = g.x - q.a.x, dz = g.z - q.a.z, d = Math.hypot(dx, dz), v = q.a.kmh / 3.6; let e = (g.h != null ? g.h : d > 3 ? Math.atan2(dx, -dz) : q.a.heading) - q.a.heading; e = Math.atan2(Math.sin(e), Math.cos(e)); await set('KeyD', e > 0.05); await set('KeyA', e < -0.05);
+    if (kind === 'heli') { const climb = g.y - q.a.alt > 25 && d > 30, sp = climb ? 0 : d > (g.r || 3) ? Math.min(45, d / 4.5) : 0, y = d > 8 || g.pass ? g.y : g.end; await set('KeyW', Math.abs(e) < 0.6 && v < sp - 1); await set('KeyS', v > sp + 1.5); await set('ShiftLeft', y - q.a.alt > 1.2); await set('Space', y - q.a.alt < -1.2 && !q.a.ground); }
+    else { await set('KeyW', v < g.sp - 1); await set('KeyS', v > g.sp + (q.a.ground ? 1 : 3)); await set('ShiftLeft', g.y - q.a.alt > 1.2); await set('Space', g.y - q.a.alt < -1.2 && !q.a.ground); }
+  }
+  for (const k of [...down]) await set(k, false); return { last, far }; // far — הצעד הגדול ביותר בעשירית שנייה: מוכיח שלא הייתה קפיצה
+}
+async function readyCraft(p, model) {
+  await p.air('grant', 'LIC-14'); await p.air('grant', 'LIC-16'); await p.air('prepare'); const b = await p.air('buy', model, {}); await p.tp(2369.5, 3452, 0); await p.wait(() => window.__TC3D.api('air').owned()[0].vid, 10); await p.air('pullOut', b.id); await p.wait(() => window.__TC3D.api('air').info().moving === 0, 12); return (await p.air('owned'))[0].vid;
+}
+async function takeJob(p, id, vid) {
+  const r = await p.air('startJob', id); ok('העבודה מתחילה', r.ok, r.reason || r.title); await p.wait(() => { const j = window.__TC3D.api('air').jobInfo(); return j.people.length && j.people[0].seen; }, 12); await p.evaluate((v) => window.__TC3D.api('vehicles').air.enter(v), vid);
+  ok('הנוסע הולך אל הכלי, עולה ויושב', await p.wait(() => { const j = window.__TC3D.api('air').jobInfo(); return j && j.ph !== 'go' && j.ph !== 'load' && j.people[0].ride; }, 25));
+}
+const pay = (p) => p.evaluate(() => window.__TC3D.api('economy').money());
+await jobs.push(part('passenger', async (p) => { // הסעת נוסע אמיתית אל המרפסת של מגדל הרקיע
+  const vid = await readyCraft(p, 'ruach'); await takeJob(p, 'meeting', vid); const m0 = await pay(p); let leg = 0;
+  const f = await flyJob(p, vid, 'heli', 260, ({ j, a }) => { if (!j || j.ph !== 'fly') return null; const W = [{ x: 2420, z: 1950 }, { x: 2330, z: 1766 }]; if (leg < 2 && Math.hypot(a.x - W[leg].x, a.z - W[leg].z) < 22) leg++; return leg < 2 ? { ...W[leg], y: 235, end: 235, pass: true } : { x: j.to.x, z: j.to.z, y: 200, end: j.to.y - 3 }; });
+  const j = await p.air('jobInfo'); ok('נוחתים על המגדל, והנוסע יורד', !!j && j.ph === 'drop', JSON.stringify(f.last && f.last.a).slice(0, 200)); ok('בלי קפיצה: עד 8 מ\' בעשירית שנייה', f.far < 8, f.far.toFixed(1)); await p.steps(60); await p.shot('job_tower'); await p.wait(() => !window.__TC3D.api('air').jobInfo(), 20); ok('השכר התקבל', (await pay(p)) - m0 >= 520, String((await pay(p)) - m0));
+}));
+await jobs.push(part('tour', async (p) => { // טיסת נוף במטוס: הסעה למסלול, המראה, שלושה מקומות, נחיתה, ובחזרה לרחבה
+  const vid = await readyCraft(p, 'shachaf'); await takeJob(p, 'tour_plane', vid); const m0 = await pay(p); let st = 'south'; const RZ = 3600;
+  const f = await flyJob(p, vid, 'plane', 600, ({ j, a }) => {
+    if (!j || (j.ph !== 'sights' && j.ph !== 'fly')) return null; const W = -Math.PI / 2, E = Math.PI / 2;
+    if (st === 'south') { if (a.z > RZ - 14) st = 'roll'; return { x: a.x, z: 4000, h: Math.PI, y: 0, sp: a.z > RZ - 45 ? 5 : 9 }; }
+    if (st === 'roll') { if (!a.ground && a.agl > 25) st = 'sights'; const off = Math.max(-0.35, Math.min(0.35, (a.z - RZ) / 40)), al = Math.abs(Math.atan2(Math.sin(a.heading - W), Math.cos(a.heading - W))) < 0.2; return { x: a.x - 200, z: RZ, h: W + off, y: a.kmh > 110 ? 70 : 0, sp: al ? 60 : 5 }; }
+    if (st === 'sights') { if (j.ph === 'sights') return { x: j.at.x, z: j.at.z, y: 150, sp: 50 }; st = 'back1'; }
+    if (st === 'back1') { if (Math.hypot(a.x - 700, a.z - 2900) < 130) st = 'back2'; return { x: 700, z: 2900, y: 130, sp: 48 }; }
+    if (st === 'back2') { if (Math.hypot(a.x - 330, a.z - 3420) < 120) st = 'final'; return { x: 330, z: 3420, y: 95, sp: 42 }; }
+    if (st === 'final') { if (a.ground) st = 'taxi'; const tx = Math.max(a.x + 140, 800); return { x: tx, z: RZ, y: a.x < 1000 ? 26 : -3, sp: a.x > 1000 ? 34 : 40 }; }
+    if (st === 'taxi') { if (a.x > 2345) st = 'turn'; return { x: a.x + 80, z: RZ, y: 0, sp: a.x > 2250 ? 6 : 16 }; }
+    if (st === 'turn') { if (a.z < 3498) st = 'stop'; return { x: a.x, z: 3000, h: 0, y: 0, sp: 6 }; }
+    return { x: a.x, z: 3000, h: 0, y: 0, sp: 0 };
+  });
+  const j = await p.air('jobInfo'); ok('ראו שלושה מקומות, נחתו וחזרו לרחבה', !!j && j.ph === 'drop', st + ' ' + JSON.stringify(f.last && [f.last.j && f.last.j.ph, f.last.a]).slice(0, 260)); ok('בלי קפיצה: עד 8 מ\' בעשירית שנייה', f.far < 8, f.far.toFixed(1)); await p.steps(60); await p.shot('job_tour_end'); await p.wait(() => !window.__TC3D.api('air').jobInfo(), 25); ok('השכר התקבל', (await pay(p)) - m0 >= 700, String((await pay(p)) - m0));
 }));
 await jobs.push(part('trial', async (p) => { // טיסת ניסיון מהכרטיס, בלי רישיון; הזמן נגמר באוויר, וחוזרים ברגל
   await p.rooms('enter', 'airhall', { force: true }); await p.wait(() => window.__TC3D.api('city').rooms().inside(), 15); const a = (await p.rooms('actions')).find((q) => q.id === 'see_keter'); await p.rooms('walkTo', a.x, a.z, 0, 0); await p.key('KeyF'); await p.steps(20); for (let i = 0; i < 4; i++) await p.key('ArrowDown'); ok('מגיעים לטיסת ניסיון', (await p.evaluate(PANEL)).on === 'trial'); await p.key('KeyF');
