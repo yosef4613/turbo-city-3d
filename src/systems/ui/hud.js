@@ -18,7 +18,8 @@ export function createHud(U) {
   // ---- למעלה מימין: הארנק (כסף, דרגה, נכסים) והכוכבים (hud/status.js), ומתחת — הודעות
   const status = createStatus(U);
   const toasts = h('div', { class: 'toasts' });
-  root.append(status.root, toasts);
+  status.root.append(toasts); // בטור של הארנק: תמיד מתחת לארנק ולכוכבים, גם כשרשימת הנכסים נפתחת
+  root.append(status.root);
 
   // ---- למעלה משמאל: שעון ומזג אוויר, רדיו
   const timeEl = h('div', { class: 'time', text: '--:--' });
