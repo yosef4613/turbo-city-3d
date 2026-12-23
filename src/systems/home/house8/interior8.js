@@ -133,11 +133,7 @@ export function buildInterior8(site, hb, t) {
         if (h.o.kind !== 'door') G.box(h.b - h.a - 0.08, h.hi - h.lo - 0.08, 0.02, mx, y0 + (h.lo + h.hi) / 2, mz, 0xc6ddd2, K.glass, ry);
         if (h.o.kind === 'win' && h.lo > 0.1) B.box(h.b - h.a + 0.1, 0.04, 0.18, mx - nx * 0.12, y0 + h.lo, mz - nz * 0.12, t >= 6 ? 0xf2ede4 : woodC, t >= 6 ? K.marble : K.wood, ry);
         if (t >= 4 && h.o.kind !== 'door') for (const sgn of [-1, 1]) B.box(0.22, Math.min(h.hi + 0.15, ih) - 0.05, 0.06, mx + ux * sgn * ((h.b - h.a) / 2 + 0.14) - nx * 0.2, y0 + (Math.min(h.hi + 0.15, ih)) / 2, mz + uz * sgn * ((h.b - h.a) / 2 + 0.14) - nz * 0.2, hex(P.fab), K.fabric, ry);
-        if (h.o.kind === 'door') {
-          // הדלת הראשית מבפנים: עלה דלת וידית
-          B.box(h.b - h.a - 0.12, 2.1, 0.05, mx - nx * 0.02, y0 + 1.05, mz - nz * 0.02, hex(site.T.door || '#6b4a2e'), K.lacquer, ry);
-          B.box(0.04, 0.14, 0.06, mx - nx * 0.06 + ux * ((h.b - h.a) / 2 - 0.15), y0 + 1.0, mz - nz * 0.06 + uz * ((h.b - h.a) / 2 - 0.15), 0xd4af37, K.metal, ry);
-        }
+        // הדלת הראשית: הכנף — רשת נפרדת שנפתחת (home/doorleaf.js)
         cur = h.b;
       }
       lin(cur, L, y0, yc);

@@ -152,7 +152,7 @@ try {
     await page.evaluate(() => window.__TC3D.api('missions').complete());
     await page.waitForTimeout(800);
     st = await status(page);
-    ok('צעד 6: אחרי משימה 1 — "לחץ F"', /F/.test(st.steps.text), st.steps.text);
+    ok('צעד 6: אחרי משימה 1 — "לחץ E" (E — רכב, מאז שהוחלפו המקשים)', /לחץ E|ואז E/.test(st.steps.text), st.steps.text);
     await page.evaluate(() => window.__TC3D.api('player').exit());
     ok('צעד 6 נגמר ביציאה מהרכב → צעד 7 (G — משימה)', await waitSteps(page, 's.id === "mission"', 15000));
     await page.waitForTimeout(600);

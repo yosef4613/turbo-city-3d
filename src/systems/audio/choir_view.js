@@ -7,7 +7,7 @@
 import './choir.css';
 
 const MIN = 200;
-const uiK = () => Math.min(1.4, Math.max(0.62, Math.min(innerWidth / 1920, innerHeight / 1080)));   // כמו ‎--ui-k‎ של ui
+const uiK = () => Math.min(1.4, Math.max(0.72, Math.min(innerWidth / 1920, innerHeight / 1080)));   // כמו ‎--ui-k‎ של ui
 
 export function createChoirView(o) {
   // o: { parent: HTMLElement, onSkip(), onOff(), skipText (ברירת מחדל: "דלג לשיר הבא"; בהקלטות הארוכות — "להקלטה הבאה") }
