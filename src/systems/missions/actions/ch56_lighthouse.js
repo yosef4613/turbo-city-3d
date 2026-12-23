@@ -5,8 +5,9 @@
 //   L.gear(on)      הגלגל הראשי במקום / חסר · L.spin(speed) — רדיאן לשנייה (0 — עוצר) · L.angle(a) — זווית ישירה (סיבוב ביד)
 //   L.cell(k)       דלתית התא הסודי 0..1 · L.lever(k) — הידית האדומה 0..1 · L.lamp — בלי פעולה (הדגלים מדליקים)
 //   L.headlights(k) אור פנסי מכונית שנכנס מהחלון 0..1 · L.prints(on) — עקבות רטובות מהדלת למנגנון
+//   L.gearAt({x,y,z,yaw}) הגלגל הראשי מחוץ לציר (רצפה A.gearFloor, כננת A.hoist, הציר A.gearSlot) · null — חוזר לציר
 //   L.rel(r, f)     נקודה על הרצפה יחסית לגלגל הראשי (r ימינה, f אל תוך החדר) · L.show(o) — חפץ שלא בקבוצת הבמה, שייראה גם בחדר האמיתי
-//   L.shot(name)    צילומים מוכנים ל-k.cam: 'wide' | 'mech' | 'cell' | 'lever' | 'window' | 'door' (בתוך החדר, מתחת לתקרה)
+//   L.shot(name)    צילומים מוכנים ל-k.cam: 'wide' | 'mech' | 'lift' | 'cell' | 'lever' | 'window' | 'door' (בתוך החדר, מתחת לתקרה)
 // המתאם נשאר בין שלבים (הבמה הבאה קוראת שוב ל-lighthouseRoom), ונמחק כשאין במה שמשתמשת בו והשחקן בחוץ.
 // דמויות בפנים: רק מעמידים (k.npc עם A.standShabtai), בלי הליכה. השומר והילד של החדר מוסתרים כל עוד יש במה.
 // האור של המגדל לא כאן: lighthouse_test — הבהוב של 5 שנ', lighthouse_lit — דולק (החדר קורא את הדגלים לבד). L.lamp לא עושה דבר.
@@ -121,25 +122,25 @@ const INNER = 8, ROOM_ID = 'lighthouse';
 function build(k) {
   const E = k.E, RM = E.api('city').rooms(), P = E.api('player'), RD = E.api('render'), pl = RM.places().find((q) => q.id === ROOM_ID), door = RM.door(ROOM_ID);
   const X = pl.x, Z = pl.z, root = new THREE.Group(), ids = new Set(), shown = new Set(), own = [];
-  const want = { gear: null, cell: 0, lever: 0, spin: 0, ang: null, hl: 0, prints: false };
+  const want = { gear: null, at: null, cell: 0, lever: 0, spin: 0, ang: null, hl: 0, prints: false };
   let F = groundY(E, door.wx + 1.7, door.wz), R = null, beam = null, prints = null, ext = false, locked = false, wasIn = false, back = 0, doorT = 0, out = false;
   const W = (x, y, z, h) => ({ x: X + x, y: F + y, z: Z + z, h });
   const A = {
     outside: { x: door.x, y: F, z: door.z, h: door.heading }, door: W(0, 0, -1.5, 0), mech: W(1.15, 1.5, -8.28, Math.PI), cell: W(-1.02, 1.72, -8.7, Math.PI), lever: W(2.55, 1.6, -7, Math.PI),
     lamp: W(-0.2, 2.2, -7.9, Math.PI), window: W(4.35, 2.3, -4.5, -Math.PI / 2),
-    standYosef: W(0.45, 0, -7.1, 0.45), standShabtai: W(1.75, 0, -7.2, -0.6), standLever: W(2.45, 0, -6.25, 0), standWindow: W(2.75, 0, -4.5, Math.PI / 2), standCell: W(-0.4, 0, -7.4, -0.5), waitLever: W(0.5, 0, -5.9, headingOf(2, -1.1)),
+    standYosef: W(0.45, 0, -7.1, 0.45), standShabtai: W(1.75, 0, -7.2, -0.6), standLever: W(2.45, 0, -6.25, 0), standWindow: W(2.75, 0, -4.5, Math.PI / 2), standLift: W(0.55, 0, -5.7, 0.6), gearFloor: W(1.15, 0.6, -6.6, Math.PI), gearSlot: W(1.15, 1.5, -8.28, Math.PI), hoist: W(1.15, 4.05, -7.9, Math.PI), standCell: W(-0.4, 0, -7.4, -0.5), waitLever: W(0.5, 0, -5.9, headingOf(2, -1.1)),
   };
   const sh = (a, b, fov) => ({ x: X + a[0], y: F + a[1], z: Z + a[2], lx: X + b[0], ly: F + b[1], lz: Z + b[2], fov });
   const SHOTS = {
     wide: [[2.9, 2.1, -1.7], [-0.1, 1.25, -8.2], 62], mech: [[1.75, 1.85, -4.9], [0.55, 1.42, -8.3], 54], cell: [[-1.75, 1.98, -7.15], [-0.95, 1.66, -8.6], 50],
-    lever: [[0.9, 1.75, -4.9], [2.5, 1.2, -7.0], 48], window: [[0.6, 1.8, -5.6], [4.3, 1.7, -4.2], 54], door: [[1.2, 1.85, -6.4], [0, 1.0, 0], 58],
+    lift: [[2.9, 1.9, -4.7], [0.75, 1.4, -7.6], 56], lever: [[0.9, 1.75, -4.9], [2.5, 1.2, -7.0], 48], window: [[0.6, 1.8, -5.6], [4.3, 1.7, -4.2], 54], door: [[1.2, 1.85, -6.4], [0, 1.0, 0], 58],
   };
   const inBox = (x, z) => x > X - 4.6 && x < X + 4.6 && z > Z - 9.1 && z < Z + 0.1;
   const inside = () => RM.building() === ROOM_ID;
   const apply = () => {
     if (!R || !R.mech) return;
-    const M = R.mech; if (want.gear != null) M.gear(want.gear); M.cell(want.cell); M.lever(want.lever);
-    if (want.ang != null) { M.spin(0); R.lh.v = 0; R.lh.A = want.ang; } else M.spin(want.spin);
+    const M = R.mech; if (want.gear != null && M.state().gear !== want.gear) M.gear(want.gear); if (want.at) M.gearAt(want.at); M.cell(want.cell); M.lever(want.lever);
+    if (want.ang != null) { M.spin(0); R.lh.v = 0; M.turn(want.ang - R.lh.A); } else M.spin(want.spin);
     if (beam) { beam.visible = want.hl > 0.01; beam.material.opacity = 0.3 * want.hl; } if (prints) prints.visible = want.prints;
   };
   // אלומת פנסים מהחלון המזרחי, ועקבות רטובות מהדלת אל המנגנון
@@ -147,8 +148,8 @@ function build(k) {
     const bm = new THREE.MeshBasicMaterial({ color: 0xfff0cc, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); own.push(bm);
     // שני מישורים מוצלבים: בהיר בקו האמצע ליד החלון, ונעלם אל הצדדים ואל הקצה; ובחלון עצמו — כתם בוהק
     const P = [], C = [], tri = (...v) => { for (const [x, y, z, c] of v) { P.push(x, y, z); C.push(c, c, c); } };
-    for (const [dy, dz, ey, ez] of [[0, 0.3, 0, 1.5], [0.62, 0, 1.25, 0]]) for (const q of [-1, 1]) { const n0 = [4.36, 2.35, -4.5, 1], n1 = [4.36, 2.35 + dy * q, -4.5 + dz * q, 0.12], f0 = [-3.4, 1.5, -6.2, 0], f1 = [-3.4, 1.5 + ey * q, -6.2 + ez * q, 0]; tri(n0, n1, f1, n0, f1, f0); }
-    for (let i = 0; i < 16; i++) { const v = (u) => { const an = (u / 16) * Math.PI * 2; return [4.34, 2.35 + Math.sin(an) * 0.95, -4.5 + Math.cos(an) * 0.6, 0]; }; tri([4.34, 2.35, -4.5, 3], v(i), v(i + 1)); }
+    for (const [dy, dz, ey, ez] of [[0, 0.3, 0, 1.5], [0.62, 0, 1.25, 0]]) for (const q of [-1, 1]) { const n0 = [4.36, 2.18, -4.5, 1], n1 = [4.36, 2.18 + dy * q, -4.5 + dz * q, 0.12], f0 = [-3.4, 1.5, -6.2, 0], f1 = [-3.4, 1.5 + ey * q, -6.2 + ez * q, 0]; tri(n0, n1, f1, n0, f1, f0); }
+    for (let i = 0; i < 16; i++) { const v = (u) => { const an = (u / 16) * Math.PI * 2; return [4.34, 2.18 + Math.sin(an) * 1.0, -4.5 + Math.cos(an) * 0.85, 0]; }; tri([4.34, 2.18, -4.5, 3], v(i), v(i + 1)); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); own.push(g);
     beam = r.add(new THREE.Mesh(g, bm), { x: 0, y: 0, z: 0, storey: 0 }); beam.renderOrder = 7;
     const pm = new THREE.MeshBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(pm);
@@ -160,8 +161,8 @@ function build(k) {
   // העוגנים של החדר עצמו קובעים (R.B.anchors, קואורדינטות החדר); הערכים למעלה — רק עד שנכנסים. מעדכנים במקום: הבמות מחזיקות את העצמים
   function anchors(r) {
     const B = (r.B && r.B.anchors) || {}, put = (n, x, y, z, h) => { if (Number.isFinite(x + z)) Object.assign(A[n] || (A[n] = {}), W(x, y || 0, z, h ?? (A[n] ? A[n].h : 0))); };
-    for (const [n, to] of [['standYosef'], ['standShabtai'], ['lever', 'standLever'], ['bay', 'standWindow'], ['gearFloor']]) { const a = B[n]; if (a) put(to || n, a.at ? a.at[0] : a.x, a.pos && n === 'gearFloor' ? a.pos[1] : a.y, a.at ? a.at[1] : a.z, a.yaw); }
-    for (const [n, to] of [['mech'], ['cell'], ['lever'], ['gearSlot'], ['hoist']]) { const a = B[n], q = a && (a.pos || (Number.isFinite(a.x) && [a.x, a.y, a.z])); if (q) put(to || n, q[0], q[1], q[2]); }
+    for (const [n, to] of [['standYosef'], ['standShabtai'], ['lever', 'standLever'], ['bay', 'standWindow'], ['gearFloor', 'standLift']]) { const a = B[n]; if (a) put(to || n, a.at[0], 0, a.at[1], a.yaw); }
+    for (const [n, to] of [['mech'], ['cell'], ['lever'], ['bay', 'window'], ['gearFloor'], ['gearSlot'], ['hoist']]) { const a = B[n]; if (a && a.pos) put(to || n, ...a.pos); }
   }
   function entered(r) {
     R = r; ext = false; locked = false; beam = prints = null;
@@ -206,8 +207,8 @@ function build(k) {
     for (const l of [g, shown]) for (const o of l) { o.getWorldPosition(wp); const on = inBox(wp.x, wp.z); if (on || o.userData.lhIn) layer(o, on); }
   }
   const L = {
-    // הגלגל הראשי של החדר עצמו באוויר (כננת): {x, y, z} עולם, u — כמה הוא מוטה; null — חוזר לציר. false — לחדר אין עדיין gearAt
-    gearAt(p) { const M = R && R.mech; if (!M || typeof M.gearAt !== 'function') return false; M.gearAt(p ? { x: p.x - X, y: p.y - F, z: p.z - Z, yaw: p.yaw || 0, roll: p.roll || 0 } : null); return true; },
+    // הגלגל הראשי מחוץ לציר (על הרצפה, בכננת): {x, y, z} המרכז בקואורדינטות עולם, yaw; null — חוזר לציר
+    gearAt(p) { want.at = p ? { x: p.x - X, y: p.y - F, z: p.z - Z, yaw: p.yaw || 0, roll: 0 } : null; if (R && R.mech) R.mech.gearAt(want.at); },
     A, F, root, rel: relOf(A), show(o) { if (o) shown.add(o); },
     inside, gear(on) { want.gear = on !== false; apply(); }, spin(s) { want.spin = s || 0; want.ang = null; apply(); }, angle(a) { want.ang = a; apply(); }, angleNow: () => (R && R.lh ? R.lh.A : want.ang || 0),
     cell(q) { want.cell = q; apply(); }, lever(q) { want.lever = q; apply(); }, lamp() {},
