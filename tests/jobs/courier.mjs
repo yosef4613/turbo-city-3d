@@ -32,8 +32,8 @@ await runCareer({
       const one = window.__CAREER ? window.__CAREER.errs : 3;
       for (let i = 0; i < 40 && M.active(); i++) { J.act(window.__hooks); J.st(30); }
       window.__wrong = 0;
+      T.api('ui').closeChoice(); T.step(5);
       const o = { e0, one, over: !M.active(), left: J.left() };
-      T.api('ui').closeChoice();
       return o;
     });
     ok('מעטפה בתיבה הלא נכונה: טעות, ושלוש טעויות — נכשל ומנוקה', r.e0 === 0 && r.one >= 1 && r.over && !r.left.objs.length, JSON.stringify(r));

@@ -3,7 +3,7 @@
 //   envelopes — סבב מעטפות בסמטאות: תיק דואר על הגב, אופניים, ובכל עצירה עומדים מול התיבה עם השם שעל המעטפה. F — התיבה נפתחת;
 //   signatures — מסמך אחד, שלושה משרדים לפי הסדר: הפקיד חותם ורואים את החתימה נכתבת. אחד שואל על המסמך, אחד יצא להתאוורר. המסמך חוזר חתום;
 //   rush — פריט אחד, שעון קצר וקטנוע: לוקחים מהחנות, שמים בארגז, ובאמצע הדרך הכתובת עלולה להשתנות.
-import { handlerOf, jobDef, shape, board, txt, sideSpot, wallAt, chain, shopNear, poiSpot, onBack, glide, customerLook, groundY, D, ahead, fx, fz, pick, shuffle, smooth, clamp } from './run.js';
+import { handlerOf, jobDef, shape, board, txt, sideSpot, wallAt, chain, shopNear, shopDoor, poiSpot, onBack, glide, customerLook, groundY, D, ahead, fx, fz, pick, shuffle, smooth, clamp } from './run.js';
 import { parcelMesh } from '../delivery.js';
 import { look as taxiLook } from '../taxi.js';
 
@@ -90,7 +90,7 @@ const front = (sp, d = 0.95, r = 0) => ahead(sp, sp.h, d, r);
 function envelopes(R) {
   const { E, r, s } = R, d = DATA;
   R.run = false;
-  const base = shopNear(E, ['דואר'], E.api('world').poi(MARKET), 0, 420) || poiSpot(E, MARKET);
+  const base = shopDoor(E, 'דואר', E.api('world').poi(MARKET)) || shopNear(E, ['דואר'], E.api('world').poi(MARKET), 0, 420) || poiSpot(E, MARKET);
   const n = 5;
   const banks = chain(E, r, base.road, n, 55, 130, { cls: ['lane', 'street'], extra: 2.1, home: 420, end: 8 });
   const names = shuffle(r, d.names), list = [];

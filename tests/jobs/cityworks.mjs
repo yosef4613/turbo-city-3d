@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// בדיקת הקריירה "שירותי העירייה" (careers/cityworks.js): נורה בפנס אמיתי, פינוי פחים, בור בכביש ושטיפת קיר. שימוש: node tests/jobs/cityworks.mjs [--no-build] [--shots | --only-shots]
+import { runCareer } from './careers_run.mjs';
+
+const hooks = `{
+  task(t, R, at) {
+    const T = window.__TC3D, P = T.api('player'), I = T.input;
+    if (t.id === 'rise' || t.id === 'lower') { const k = t.id === 'rise' ? 'up' : 'down'; I.hold(k); T.step(60); I.release(k); window.__puppet = window.__puppet || (P.puppetPos() || {}).y; return true; }
+    if (t.id === 'spray' && at) { P.teleport(at.x, at.z, at.h + Math.PI); T.step(2); T.api('missions').trigger('interact'); T.step(26); return true; }
+    return false;
+  },
+}`;
+await runCareer({
+  job: 'cityworks', hooks,
+  modes: [{ name: 'פנסים כבויים', cancel: 9 }, { name: 'פינוי פחים', cancel: 6 }, { name: 'בור בכביש', cancel: 9 }, { name: 'ניקוי קיר', cancel: 7 }],
+  async extra(page, ok) {
+    const r = await page.evaluate(async () => {
+      const T = window.__TC3D, J = window.__careers, C = T.api('city'), M = T.api('missions');
+      const on = C.lampOn; const log = []; // רושמים מה קרה לפנסים
+      C.lampOn = (id, v) => { log.push([id, v]); return on(id, v); };
+      J.start('cityworks', 'פנסים כבויים'); const off = log.filter((x) => !x[1]).map((x) => x[0]);
+      await J.upto('collect'); const lit = log.filter((x) => x[1]).map((x) => x[0]);
+      M.abort(); T.step(5); const end = log.filter((x) => x[1]).map((x) => x[0]);
+      C.lampOn = on;
+      return { off, lit, end, puppet: window.__puppet, ground: T.api('player').position().y };
+    });
+    ok('שני פנסים אמיתיים כבו, הראשון נדלק בתיקון, ובביטול כולם דולקים', r.off.length === 2 && r.lit.length === 1 && r.off.every((x) => r.end.includes(x)), JSON.stringify(r));
+    ok('יוסף עלה בסל', r.puppet > r.ground + 2, `${r.puppet}`);
+  },
+  shots: [
+    { name: 'lamp', run: async () => { const J = window.__careers, T = window.__TC3D; J.start('cityworks', 'פנסים כבויים'); await J.upto('swap'); for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 120)); J.st(2); } T.api('missions').trigger('interact'); J.st(170); return window.__CAREER.cur.id; } },
+    { name: 'bins', run: async () => { const J = window.__careers, T = window.__TC3D; J.start('cityworks', 'פינוי פחים'); await J.upto('hook'); await J.foot(); T.api('missions').trigger('interact'); J.st(142); return window.__CAREER.cur.id; } },
+    { name: 'hole_before', run: async () => { const J = window.__careers, T = window.__TC3D; J.start('cityworks', 'בור בכביש'); await J.upto('pour'); const a = await J.foot(); J.see({ ...a }, -3.2, 3.6, 2.3, 0.4, 50); return a; } },
+    { name: 'hole_after', run: async () => { const J = window.__careers, T = window.__TC3D; J.start('cityworks', 'בור בכביש'); await J.upto('plateback'); const h = window.__CAREER.root.children.find((o) => o.isMesh && o.renderOrder === 3).position; J.see({ x: h.x, y: h.y, z: h.z, h: 0 }, -3.2, 3.6, 2.3, 0.4, 50); return h; } },
+    { name: 'wash', run: async () => { const J = window.__careers, T = window.__TC3D, P = T.api('player'); J.start('cityworks', 'ניקוי קיר'); await J.upto('spray'); const a = await J.foot(); for (let i = 0; i < 9; i++) { J.act(window.__hooks); } T.api('missions').trigger('interact'); J.st(8); J.see({ ...a, y: P.position().y }, 3.4, 3.2, 1.9, 1.2, 52); T.api('missions').trigger('interact'); J.st(6); return a; } },
+  ],
+});

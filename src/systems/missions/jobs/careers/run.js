@@ -109,6 +109,16 @@ export function shopNear(E, kinds, near, lo = 0, hi = 700, r = null) {
   }
   return null;
 }
+// ממש מול השלט של החנות הקרובה ביותר (אותו חישוב כמו ב-depot של הקריירה)
+export function shopDoor(E, kind, near) {
+  let b = null;
+  try { for (const s of E.api('city').shops()) if (s.kind === kind && s.sign && (!b || D(s.sign, near) < D(b.sign, near))) b = s; } catch { return null; }
+  if (!b) return null;
+  const g = b.sign, h = Math.atan2(g.nx, -g.nz), net = E.env().net;
+  const q = net.nearest(g.x + g.nx * 5, g.z + g.nz * 5, { maxDist: 60, filter: (e) => !e.bridge });
+  const at = { x: g.x + g.nx * 1.9, z: g.z + g.nz * 1.9 };
+  return q && freeAt(E, at.x, at.z) ? { ...at, h, road: { x: q.x, z: q.z, heading: q.heading, cls: q.cls }, side: 1, name: b.name } : null;
+}
 export function shopFront(E, s) {
   const g = s.sign, sp = sideSpot(E, g.x + g.nx * 3, g.z + g.nz * 3, { end: 5, extra: 1.5 });
   if (!sp || D(sp, g) > 16) return null;
@@ -193,6 +203,13 @@ export function glide(R, o, from, to, sec, done, spin = 0) {
     if (t >= 1) { R.frames.delete(f); if (done) done(); }
   };
   R.frames.add(f); f(0);
+}
+
+// מה שתיקנו נשאר בעולם אחרי העבודה (הטלאי בכביש, הקיר הנקי) — עד שמתרחקים
+export function leaveInWorld(R, o, r = 220) {
+  const E = R.E, RD = E.api('render'); let t = 0;
+  o.name = 'done-' + (o.name || 'work'); R.root.remove(o); RD.add(o);
+  const f = addFx({ frame(dt) { if ((t += dt) < 1) return; t = 0; const p = E.pos(); if (D(p, o.position) > r) { removeFx(f); RD.remove(o); o.removeFromParent(); o.traverse((q) => { for (const d of q.userData.own || []) d.dispose(); }); } } });
 }
 
 const val = (v, ...a) => (typeof v === 'function' ? v(...a) : v);

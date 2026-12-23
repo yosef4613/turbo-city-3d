@@ -15,7 +15,7 @@ export async function runCareer({ job, modes, hooks = '{}', extra, shots = [] })
   if (!argv.includes('--no-build')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status !== 0) process.exit(1); }
   const results = [];
   const ok = (name, cond, info = '') => { results.push(!!cond); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [];
   const open = async (q, vp) => {

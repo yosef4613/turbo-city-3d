@@ -23,7 +23,7 @@
       const t = R.cur;
       if (R.choosing) { J.answer(hooks.choose ? hooks.choose(R.choosing.q, R.choosing.options, R) : 0); T().step(6); return true; }
       if (a.need === 'role' || a.need === 'vehicle') { const v = V.get(a.needVid); if (v) { if (P.vehicle()) P.exit(true); P.teleport(v.x + 1.1, v.z, v.heading); T().step(1); P.enter(a.needVid); T().step(4); if (P.vehicle() !== a.needVid) T().step(80); } return true; }
-      const at = t.at ? t.at(R) : null, foot = R.st.req && R.st.req.foot, ride = !foot && (t.park || (R.st.req && R.st.req.role));
+      const at = t.at ? t.at(R) : null, foot = R.st.req && R.st.req.foot, ride = !foot && (t.park || (R.st.req && (R.st.req.role || R.st.req.vehicle)));
       if (hooks.task && hooks.task(t, R, at) === true) return true;
       if (at) {
         if (ride && P.vehicle()) { const h = t.park && t.park.h !== undefined ? (typeof t.park.h === 'function' ? t.park.h(R) : t.park.h) : A('player').position().heading; V.teleport(P.vehicle(), { x: at.x, z: at.z, heading: h }); } else {

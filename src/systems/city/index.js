@@ -643,6 +643,7 @@ export default function create() {
     },
     solidsNear: (x, z, r, out = []) => (props && props.solidsNear ? props.solidsNear(x, z, r, out) : out), // עמודי רמזור ושלטי חוצות
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
+    lampsNear: (x, z, r) => (props && props.lampsNear ? props.lampsNear(x, z, r) : []), lampOn: (id, on) => !!(props && props.lampOn && props.lampOn(id, on)), // (r5-careers) החלפת נורה בפנס
     // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
     // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
     setCheap(o) {
