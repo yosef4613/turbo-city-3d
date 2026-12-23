@@ -6,7 +6,12 @@ import * as THREE from 'three';
 import { airportLayout } from './layout.js';
 import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
+import { loadLogos } from './livery_q.js';
+import { TABLE } from './fleet_job.js';
 import { createGround } from './ground/index.js';
+
+/** משחק חדש מתחיל ליד הרחבה (core/main.js): הלוגואים של הצי נטענים ומפוענחים מתחילת העלייה, ולא רק אחרי שהכול נבנה */
+export function earlyLogos() { return loadLogos(TABLE.map((e) => e.id), true); }
 
 /** האם יש בעולם שדה תעופה (ואז transit לא בונה את המטוסים הישנים שלו) */
 export function hasField(world) { try { return !!airportLayout(world); } catch { return false; } }

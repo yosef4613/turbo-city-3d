@@ -43,12 +43,13 @@ const LOADERS = {
 export const LOADABLE = Object.keys(LOADERS);
 const BDATA = new Map(), BLOAD = new Map();
 const brands = {
-  load(ids) {
+  // all — מאחורי מסך הטעינה: כל הלוגואים יחד (ה-Worker מפענח אחד־אחד בלי לחכות לחוט הראשי בין לוגו ללוגו), בלי התור
+  load(ids, all = false) {
     return Promise.all([].concat(ids).filter((id) => LOADERS[id]).map((id) => {
       let p = BLOAD.get(id);
       // הייבוא והפענוח — בתור (אחד בכל פעם), הפענוח עצמו ב-Worker: החוט הראשי לא נתקע (המשחק ממשיך לרוץ בזמן הטעינה)
       if (!p) {
-        p = queue(() => LOADERS[id]().then((m) => {
+        p = (all ? (f) => f().catch(() => null) : queue)(() => LOADERS[id]().then((m) => {
           const d = m.default || {};
           if (!d.logo || !d.sign) return;
           return decodeLogo(d.logo, 'ink').then((r) => { BDATA.set(id, { logo: { w: d.logo.w, h: d.logo.h }, sign: d.sign, bmp: r.bmp }); });
@@ -105,10 +106,10 @@ export function meta(id) {
 export function surfaces() { return NAMES.slice(); }
 
 /** טוען את הלוגו של החברות (לסמל ולשם על המטוס) */
-export async function load(ids) {
+export async function load(ids, all = false) {
   ids = ids ? [].concat(ids) : list();
   const need = [...new Set(ids.map(parseId).filter(r => r.kind === 'air').map(r => r.id))];
-  await brands.load(need);
+  await brands.load(need, all);
 }
 export function isLoaded(id) { const r = parseId(id); return r.kind !== 'air' || (brands.isLoaded(r.id, 'logo') && brands.isLoaded(r.id, 'sign')); }
 
@@ -418,5 +419,5 @@ export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false, pi
   drawSurface(ctx, id, 'tail_left', x + W - 2 * tailW, y, tailW, H);
   drawSurface(ctx, id, 'tail_right', x + W - tailW, y, tailW, H);
 }
-export function loadLogos(ids) { return load(ids); }
+export function loadLogos(ids, all = false) { return load(ids, all); }
 export function logosLoaded(id) { try { return isLoaded(id); } catch { return false; } }

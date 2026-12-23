@@ -75,10 +75,10 @@ export function createFleet({ ctx, root, layout, pre = null }) {
     if (patcher.stale() && (!loadStarted || loadDone) && !dirtyRows()) patcher.mips();
     return n;
   }
-  function startLoad() {
+  function startLoad(all = false) {
     if (loadStarted) return loadP;
     loadStarted = true;
-    loadP = loadLogos(TABLE.map((e) => e.id))
+    loadP = loadLogos(TABLE.map((e) => e.id), all)
       .catch((e) => { if (ctx && ctx.warn) ctx.warn('הצי: הלוגואים לא נטענו — ' + (e && e.message)); })
       .then(() => { loadDone = true; });
     return loadP;
@@ -91,7 +91,7 @@ export function createFleet({ ctx, root, layout, pre = null }) {
   function preload() {
     if (loadStarted) return loadP;
     setFast(true);
-    return startLoad().then(() => { setFast(false); if (!started) paintDirty(ROWS); });
+    return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
   }
   // בבנייה (init — מסך הטעינה מוצג): כל שורות האטלס (בלי לוגואים) מצוירות, והאטלס עולה לכרטיס פעם אחת, עם מיפמפים.
   // במשחק נשארות רק העלאות של שורות בודדות (כשהלוגואים מגיעים) ובניית מיפמפים אחת בסוף.

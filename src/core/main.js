@@ -74,7 +74,7 @@ function createMarks() {
 
 // קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
 const BOOT_CODE = [
-  () => import('../systems/traffic/airport/index.js'), () => import('../systems/player/npc/index.js'),
+  (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
   () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
 ];
 const BOOT_FILES = [
@@ -157,7 +157,8 @@ async function boot() {
   await data.ready();
   // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
   data.prefetch(prof.files || BOOT_FILES);
-  for (const f of BOOT_CODE) f().catch(() => {});
+  const fresh = !SYNC && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
+  for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
@@ -218,7 +219,7 @@ async function boot() {
 
   if (TEST) {
     input.setEnabled(params.has('keys'));
-    exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine });
+    exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine, timings });
   }
   if (diagMod) {
     try {
