@@ -126,7 +126,7 @@ const wreck_dive = {
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); spray(E, M).tick(dt); st.cam.tick(dt);
     const p = E.pos(), D = dive(E, M), vid = dolphinVid(E, M);
-    if (st.phase !== 'go') lockPlayer(E, true); // הסירה עוגנת כל הצלילה (שיחה שנגמרת מחזירה שליטה — לא כאן)
+    if (st.phase !== 'go' && P(E).controlEnabled()) lockPlayer(E, true); // הסירה עוגנת כל הצלילה (שיחה שנגמרת מחזירה שליטה — לא כאן)
     if (!D.ready && near(p, WRECK, 900)) { st.bt = (st.bt || 0) + dt; if (st.bt > 0.2) { st.bt = 0; D.buildStep(); } }
     namePlate(E, M);
     if (vid && st.phase !== 'go') scoped(E, M, 'davit', () => createRig(davitGeo(), 'davit')).ensure(E, vid);

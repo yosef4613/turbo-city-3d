@@ -70,7 +70,7 @@ const meet_nahum = {
 
 // ================= המנוע נכבה: מושכים בחוט (גם ל-m23) =================
 // startCord(E, st, {pulls: 2, beat: (k, ctl), cam: true}) → ctl. השחקן כבר בסירה; לא צריך את נחום ולא את boat_lesson.
-//   ctl.tick(dt) → true כשהמנוע נדלק · ctl.press() — F (מ-interact של השלב) · ctl.objective() — המטרה למסך ·
+//   ctl.count() / ctl.pulls — כמה משיכות מתוך כמה · ctl.tick(dt) → true כשהמנוע נדלק · ctl.press() — F (מ-interact של השלב) · ctl.objective() — המטרה למסך ·
 //   ctl.pause(שניות) — הפסקה באמצע (רגע אחר בסצנה) · ctl.stop() — ניקוי מלא (מותר לקרוא כמה פעמים; גם ב-exit של השלב).
 // הסירה נעצרת, עשן מהמנוע, יוסף עובר לירכתיים ומתכופף אליו; כל משיכה — הגוף לאחור והחוט נמתח. אחרי 40 שנ' בלי לחיצה הוא מושך לבד
 const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
@@ -79,17 +79,21 @@ export function startCord(E, st, o = {}) {
   const cg = new THREE.CylinderGeometry(0.016, 0.016, 1, 5), cm = new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 }), cord = new THREE.Mesh(cg, cm);
   cord.name = 'ch4-cord'; cord.visible = false; if (R && R.add) R.add(cord);
   let t = 0, k = 0, pull = 0, wait = 0, idle = 0, puff = 0, up = 0, off = false, on = false;
+  // נקודה ליד הסירה למצלמה: לפי הכיוון בלבד ובהחלקה — הנדנוד של הגלים לא מרעיד אותה
+  const B = { y: 0, h: null }, by = (x, y, z) => { const v = V(E).get(E.pos().vid) || E.pos(), s = Math.sin(B.h), c = Math.cos(B.h); return { x: v.x + x * c - z * s, y: B.y + y, z: v.z + x * s + z * c }; };
   const ctl = {
-    cam, count: () => k, ready: () => on && pull <= 0 && wait <= 0 && k < need,
+    cam, by, pulls: need, count: () => k, ready: () => on && pull <= 0 && wait <= 0 && k < need,
     pause(sec) { wait = Math.max(wait, sec); },
     press() { if (!ctl.ready()) return false; k++; pull = 0.75; idle = 0; sfx(E, 'reel', 0.8); return true; },
-    objective: () => (t < 1.7 ? 'המנוע נכבה!' : pull > 0 || k >= need ? 'מושך…' : wait > 0 ? '' : `${KEY()} — משוך בחוט${k ? ' שוב, בנימוס' : ' של המנוע'}`),
-    shot() { cam.track(() => { const v = E.pos().vid; if (!v) return null; const c = onBoat(E, v, 3.3, 2.5, 4.9), l = onBoat(E, v, 0, 1.6, 2.1); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; }); },
+    objective: () => (t < 1.7 ? 'המנוע נכבה!' : pull > 0 || k >= need ? 'מושך…' : wait > 0 ? '' : `${KEY()} — משוך בחוט (${k}/${need})`),
+    shot() { cam.track(() => { const c = by(3.3, 2.5, 4.9), l = by(0, 1.6, 2.1); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; }); },
     tick(dt) {
       if (off) return true;
-      t += dt; sm.tick(dt); wet.tick(dt); cam.tick(dt);
+      t += dt; sm.tick(dt); wet.tick(dt);
       const p = E.pos(), vid = p.vid, h = p.heading; if (!vid) return false;
-      lockPlayer(E, true);
+      { const vy = V(E).get(vid).y || 0, e = 1 - Math.exp(-1.5 * dt); if (B.h == null) { B.h = h; B.y = vy; } B.y += (vy - B.y) * e; B.h = wrap(B.h + wrap(h - B.h) * e); }
+      cam.tick(dt);
+      if (P(E).controlEnabled()) lockPlayer(E, true);
       if (V(E).push && p.kmh > 5) { const s = Math.sign(V(E).get(vid).speed) || 1; V(E).push(vid, -fwdX(h) * 9 * dt * s, -fwdZ(h) * 9 * dt * s); }
       if (t < 1.9 && (puff -= dt) <= 0) { puff = 0.22; const m = onBoat(E, vid, 0, 1.45, 3.2); sm.burst(m.x, m.y, m.z, 3, 0.8); }
       if (t > 1.7 && (p.kmh < 9 || t > 3.4)) {
@@ -192,7 +196,7 @@ const PARTS = {
       const rd = st.cord.ready(); if (rd !== st.rd) { st.rd = rd; E.stepChanged(M); }
       if (st.lp > 0) {
         const t0 = st.lp; st.lp += dt;
-        if (t0 < 0.7 && st.lp >= 0.7) { const q = onBoat(E, vid, 5.4, 0, -0.6); dolphin(E, M).leap(q.x, q.z, p.heading + 0.25, { T: 1.6, H: 2.1 }); sfx(E, 'splash', 0.6); if (on) { N.lookAt('nahum', q.x, 1, q.z); N.point('nahum', true); } st.cord.cam.track(() => { const c = onBoat(E, vid, -4.4, 2.5, 1.4), l = onBoat(E, vid, 4.2, 1.3, -0.5); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 54 }; }); }
+        if (t0 < 0.7 && st.lp >= 0.7) { const q = onBoat(E, vid, 5.4, 0, -0.6); dolphin(E, M).leap(q.x, q.z, p.heading + 0.25, { T: 1.6, H: 2.1 }); sfx(E, 'splash', 0.6); if (on) { N.lookAt('nahum', q.x, 1, q.z); N.point('nahum', true); } st.cord.cam.track(() => { const c = st.cord.by(-4.4, 2.5, 1.4), l = st.cord.by(4.2, 1.3, -0.5); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 54 }; }); }
         if (st.lp > 3.2) { st.lp = 0; if (on) N.point('nahum', false); st.cord.shot(); E.notify('על שמו היא נקראת', { ms: 2400 }); }
       }
       return st.cord.tick(dt);
@@ -249,7 +253,7 @@ const PARTS = {
       const b = onBoat(E, vid, 0, 0, 0), ox = d.sz ? 1 : 0, oz = d.sz ? 0 : 1, C0 = (al, back, y) => ({ x: b.x - ox * al + d.sx * back, y, z: b.z - oz * al + d.sz * back }), to = { lx: lerp(q.x, b.x, 0.25), ly: d.deck + 1.0, lz: lerp(q.z, b.z, 0.25) };
       st.cam.go({ ...C0(5.6, -1.2, 3.3), ...to, fov: 50 }, { ...C0(4.4, 0.4, d.deck + 1.6), lx: q.x, ly: d.deck + 1.15, lz: q.z, fov: 40 }, 7);
     },
-    tick(M, s, st, E, dt, p) { lockPlayer(E, true); st.t += dt; const N = NPC(E); if (N && N.get('nahum')) N.lookAt('nahum', p.x, 2.2, p.z); if (st.off && N && !st.g) { st.g = true; N.gesture('nahum', 'thanks', 2.2); } return (st.fin && st.t > 2) || st.t > 40; },
+    tick(M, s, st, E, dt, p) { if (P(E).controlEnabled()) lockPlayer(E, true); st.t += dt; const N = NPC(E); if (N && N.get('nahum')) N.lookAt('nahum', p.x, 2.2, p.z); if (st.off && N && !st.g) { st.g = true; N.gesture('nahum', 'thanks', 2.2); } return (st.fin && st.t > 2) || st.t > 40; },
     target: () => null,
     objective: () => '"הדולפין" שלך',
     exit(M, s, st, E) { st.cam.end(); lockPlayer(E, false); if (st.off) walkAway(E, M); },
@@ -260,7 +264,7 @@ function wheel(E, st, q, v) {
   const p = E.pos(); if (!p.vid) return;
   if (!st.wh) { st.wh = true; E.notify('נחום לוקח רגע את ההגה', { ms: 2600 }); const N = NPC(E); if (N && N.get('nahum')) N.point('nahum', true); }
   if (keyDown(E, 'left') || keyDown(E, 'right')) { unwheel(E, st); st.w = 0; return; }
-  lockPlayer(E, true); const u = V(E).get(p.vid), e = wrap(headingOf(q.x - u.x, q.z - u.z) - u.heading), k = v / 3.6;
+  if (P(E).controlEnabled()) lockPlayer(E, true); const u = V(E).get(p.vid), e = wrap(headingOf(q.x - u.x, q.z - u.z) - u.heading), k = v / 3.6;
   V(E).setControls(p.vid, { steer: clamp(e * 2, -1, 1), throttle: u.speed < k * (Math.abs(e) > 1 ? 0.6 : 1) ? 0.6 : 0, brake: u.speed > k + 1.5 ? 0.5 : 0 });
 }
 function unwheel(E, st) { if (!st.wh) return; st.wh = false; lockPlayer(E, false); const N = NPC(E); if (N && N.get('nahum')) N.point('nahum', false); }
