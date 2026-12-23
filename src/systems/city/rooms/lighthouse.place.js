@@ -10,6 +10,6 @@ export default ({ building, H, env }) => {
   return {
     id: 'lighthouse', name: 'המגדלור', x: cx, z: cz, y: H(x, cz), sub: 'הדלת כבדה. דוחפים…', row: ['חדר המכונה', 'חדר השעון', 'הפנס', 'המרפסת'], icon: '✦', bg: 'radial-gradient(ellipse at 50% 30%,#8a5a22 0%,#2b2418 48%,#0b0d12 100%)',
     hello: 'המגדלור — המנגנון ממול, והמדרגות משמאל לדלת עולות עד הפנס',
-    doors: [{ id: 'main', x, z: cz, heading: Math.PI * 1.5, wx, wz: cz, nx: 1, nz: 0, kind: 'plain', w: 1.7, color: '#4a3220', accent: '#e8a94a', label: 'המגדלור', labelBg: '#23302e', labelFg: '#f3d79a', to: { room: 'mech', at: [0, -1.5], yaw: 0 } }],
+    doors: [{ id: 'main', x, z: cz, heading: Math.PI * 1.5, wx, wz: cz, nx: 1, nz: 0, kind: 'plain', dark: true, w: 1.7, color: '#4a3220', accent: '#e8a94a', label: 'המגדלור', labelBg: '#23302e', labelFg: '#f3d79a', to: { room: 'mech', at: [0, -1.5], yaw: 0 } }],
   };
 };

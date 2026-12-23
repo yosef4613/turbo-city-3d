@@ -74,7 +74,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     sfx(id, o) { return call('audio', 'play', id, o || { volume: 0.6 }); },
     /** תשלום: true אם שולם; אחרת הודעה שאין מספיק */
     pay(price, why) { const ok = call('economy', 'spend', price, 'rooms:' + B.id + ':' + (why || '')); if (ok === false) { toast(`אין מספיק כסף — ₪${price}`, 'coin'); return false; } return true; },
-    earn(sum, why) { call('economy', 'earn', sum, 'rooms:' + B.id + ':' + (why || '')); },
+    earn(sum, why) { call('economy', 'add', sum, 'rooms:' + B.id + ':' + (why || '')); },
     /** תפריט: options = [{label, run}] */
     menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); },
     /** משפט של דמות (כתובית קצרה) + תנועת דיבור */

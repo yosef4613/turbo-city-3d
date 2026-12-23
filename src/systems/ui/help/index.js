@@ -60,6 +60,7 @@ export function createHelp(U, env) {
   };
 
   // ===== השורה הקבועה =====
+  const inRoom = () => { const R = api('city', 'rooms'); return !!(R && R.inside && R.inside()); };
   function barState() {
     const e = env();
     if (S.screen) return null;
@@ -74,6 +75,7 @@ export function createHelp(U, env) {
     else if (e.open === 'phone') s.ctx = 'phone';
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (inRoom()) s.ctx = 'room'; // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
       const act = api('missions', 'active');
       // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"

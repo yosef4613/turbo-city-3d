@@ -15,11 +15,13 @@ export function drawEntrance(env, pl, d) {
   const kind = d.kind || 'glass', W = d.w || (kind === 'bay' ? 9 : kind === 'plain' ? 2 : 4.4), fr = d.color || '#2b3a4a', ac = d.accent || '#ffe2a6', H = kind === 'bay' ? 3.6 : 2.7;
   // החלל המואר שרואים מבעד לדלת, והמסגרת
   // מאחורי הזכוכית: חזית מוארת של חנות (עומק ופנים מצוירים בשיידר של העיר)
-  box(0, 0.04, 0, W, 0.1, H, fr, [K.STORE, 3 + 0.25, 4.4, 2 * (FACE[d.face] ?? 13)], { bays: 4 }); for (const s of [-1, 1]) box(s * (W / 2 + 0.1), 0.12, 0, 0.24, 0.34, H + 0.2, fr); box(0, 0.12, H, W + 0.44, 0.34, 0.24, fr);
+  if (d.dark) box(0, 0.04, 0, W, 0.1, H, '#14110d'); // d.dark: מבנה חשוך — בלי לובי מואר ובלי מנורה מתחת לגגון
+  else box(0, 0.04, 0, W, 0.1, H, fr, [K.STORE, 3 + 0.25, 4.4, 2 * (FACE[d.face] ?? 13)], { bays: 4 });
+  for (const s of [-1, 1]) box(s * (W / 2 + 0.1), 0.12, 0, 0.24, 0.34, H + 0.2, fr); box(0, 0.12, H, W + 0.44, 0.34, 0.24, fr);
   // בצדי הפתח — זכוכית קבועה, והכנפיים הנעות (createLeaves) נכנסות מאחוריה
   const pw = d.halfW * 2; for (const s of [-1, 1]) box(s * pw / 2, 0.13, 0, 0.09, 0.12, H, fr);
   // חופה עם תאורה מתחת
-  const dep = d.depth || (kind === 'bay' ? 5.2 : kind === 'plain' ? 1.2 : 2.6), CW = W + (kind === 'bay' ? 1.6 : 1.4), yC = H + 0.3; box(0, dep / 2 + 0.1, yC, CW, dep, 0.26, d.canopy || fr); box(0, dep + 0.12, yC + 0.05, CW + 0.04, 0.06, 0.16, ac, GL); box(0, dep / 2 + 0.1, yC - 0.05, CW * 0.7, dep * 0.5, 0.06, '#fff6df', LAMP, { noTop: true, bottom: true });
+  const dep = d.depth || (kind === 'bay' ? 5.2 : kind === 'plain' ? 1.2 : 2.6), CW = W + (kind === 'bay' ? 1.6 : 1.4), yC = H + 0.3; box(0, dep / 2 + 0.1, yC, CW, dep, 0.26, d.canopy || fr); box(0, dep + 0.12, yC + 0.05, CW + 0.04, 0.06, 0.16, ac, d.dark ? P : GL); if (!d.dark) box(0, dep / 2 + 0.1, yC - 0.05, CW * 0.7, dep * 0.5, 0.06, '#fff6df', LAMP, { noTop: true, bottom: true });
   if (kind !== 'plain') for (const s of [-1, 1]) box(s * (CW / 2 - 0.25), dep - 0.15, 0, 0.2, 0.2, yC, fr);
   box(0, 1.0, 0.0, W * 0.9, 1.7, 0.03, '#3b3f44');
   if (d.label && env.signBoard) {

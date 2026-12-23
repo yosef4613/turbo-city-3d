@@ -35,7 +35,8 @@ try {
     for (const s of plan) {
       const res = await page.evaluate(({ s }) => {
         const T = window.__TC3D, R = window.__H.R(), W = R.R().walker, bad = [];
-        const spot = (r) => { for (let k = 0; k < 60; k++) { const a = k * 2.4, q = Math.sqrt(k / 60) * 0.46, x = (r.x0 + r.x1) / 2 + Math.cos(a) * q * (r.x1 - r.x0), z = (r.z0 + r.z1) / 2 + Math.sin(a) * q * (r.z1 - r.z0); if (!W.blocked(x, z, s.i, 0.32) && W.roomAt(x, z, s.i) && W.roomAt(x, z, s.i).id === r.id) return [x, z]; } return null; };
+        const SS = R.R().plan.storeys[s.i], hole = (r, x, z) => SS.stairs.some((q) => x > q.r[0] && x < q.r[2] && z > q.r[1] && z < q.r[3]) || SS.rooms.some((q) => q.id === r.id && q.floorHole && x > q.floorHole[0] - 0.3 && x < q.floorHole[2] + 0.3 && z > q.floorHole[1] - 0.3 && z < q.floorHole[3] + 0.3); // לא עומדים על מדרגה או מעל הפתח שלה
+        const spot = (r) => { for (let k = 0; k < 160; k++) { const a = k * 2.4, q = Math.sqrt(k / 160) * 0.47, x = (r.x0 + r.x1) / 2 + Math.cos(a) * q * (r.x1 - r.x0), z = (r.z0 + r.z1) / 2 + Math.sin(a) * q * (r.z1 - r.z0); if (!hole(r, x, z) && !W.blocked(x, z, s.i, 0.32) && W.roomAt(x, z, s.i) && W.roomAt(x, z, s.i).id === r.id) return [x, z]; } return null; };
         if (R.pos().storey !== s.i) { const a = R.actions().find((q) => q.storey === s.i), r0 = s.rooms.find((r) => a && r.id === a.room) || s.rooms[0], p = spot(r0); if (p) R.walkTo(p[0], p[1], 0, s.i); T.step(2); }
         for (const r of s.rooms) { const p = spot(r); if (!p) { bad.push(r.id + ': אין מקום לעמוד'); continue; } const w = window.__H.walk(p[0], p[1]); T.step(1); if (!w.ok) { bad.push(r.id + ': ' + w.why + ' ' + JSON.stringify([w.at, w.to])); R.walkTo(p[0], p[1], 0, s.i); } else if (R.pos().room !== r.id) bad.push(r.id + ': הגענו ל-' + R.pos().room); } return bad;
       }, { s }); ok(N + 'הליכה לכל חדר · ' + (s.id), !res.length, res.length ? res.join(' | ') : s.rooms.length + ' חדרים');
