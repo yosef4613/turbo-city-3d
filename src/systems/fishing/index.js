@@ -132,6 +132,12 @@ export default function create() {
     else if (it.kind === 'bait') toast(`${it.name}: ${own(id)} בתיק הדיג`);
   }
 
+  // מה שקונים פעם אחת (חכה, נצנץ, רישיון, כלי) וכבר יש — החנות כותבת "בבעלותך" ולא גובה כסף שוב
+  function ownedItem(name) {
+    const id = gear && gear.shop[name], it = id && items.get(id);
+    return !!it && (it.licence ? !!G.lic[id] : (it.kind !== 'bait' || !!it.reuse) && own(id) > 0);
+  }
+
   // ---------- תפיסות, שיאים, מכירה ----------
   // c: { id, name, size, len, kg, value, keep } (engine.catchFish / seaCatch) · o: { spot, water, rod, bait }
   function land(c, o = {}) {
@@ -222,7 +228,7 @@ export default function create() {
     // sea/* תופס את הדיג בזמן שהשחקן דג מהסירה (שלא תיפתח הטלה מהיבשה) — hold(null) משחרר
     hold(who) { if (who && busy && busy !== who) return false; busy = who || null; return true; },
     // ציוד
-    gear: gearApi,
+    gear: gearApi, ownedItem,
     // צידנית, יומן, מכירה
     creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell,
     log: () => ({ species: Object.fromEntries(Object.entries(G.n).map(([id, n]) => [id, { n, best: G.rec[id] ? { ...G.rec[id] } : null }])), total: G.total, lost: G.lost, released: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, water: { ...G.water }, best: G.best ? { ...G.best } : null }),

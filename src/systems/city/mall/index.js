@@ -217,7 +217,9 @@ export function withMall(lm, { world, env, ctx }) {
 
   // ================= קנייה ופעולות =================
   const money = () => call('economy', 'money') || 0;
+  const mine = (shop, item) => shop === 'fishing' && !!call('fishing', 'ownedItem', item); // ציוד דיג שכבר יש
   function buy(shop, item, price, color) {
+    if (mine(shop, item)) { toast(`${item} — כבר בבעלותך`, 'shop'); return false; }
     const ok = call('economy', 'spend', price, 'mall:' + shop);
     if (ok) {
       bag.push({ shop, item, price });
@@ -256,7 +258,7 @@ export function withMall(lm, { world, env, ctx }) {
   function shopMenu(id, title, items, extra = [], page = 0, after = null) {
     const opts = [];
     const n = Math.ceil(items.length / PAGE), list = items.slice(page * PAGE, page * PAGE + PAGE);
-    for (const it of list) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); } });
+    for (const it of list) opts.push({ label: mine(id, it[0]) ? `${it[0]} · בבעלותך` : `${it[0]} · ₪${it[1]}`, run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); } });
     if (n > 1) opts.push({ label: page + 1 < n ? `עוד… (עמוד ${page + 2} מתוך ${n})` : 'חזרה לעמוד הראשון', run: () => openMenu(id, () => shopMenu(id, title, items, extra, (page + 1) % n, after)) });
     for (const e of extra) if (opts.length < 8) opts.push(e);
     return { title: n > 1 ? `${title} · עמוד ${page + 1}/${n}` : title, opts };
