@@ -787,7 +787,7 @@ export default function create() {
         return { x: 0, y: s[1] - 0.42, z: s[2], eye: { x: 0, y: s[1] + 0.72, z: s[2] - 0.05 } };
       }
       if (info.seatAt) { // r5-boats: המושב האמיתי ליד ההגה. הנוסע — בצד השני, באופנוע ים — מאחור על האוכף
-        const [bx, by, bz] = info.seatAt, back = info.jet && sx > 0 ? 0.46 : 0, x = info.jet ? 0 : -sx * by, z = -bx + back;
+        const bx = info.seatAt[0], by = info.seatAt[1], bz = info.seatAt[2] + (info.lift || 0), back = info.jet && sx > 0 ? 0.46 : 0, x = info.jet ? 0 : -sx * by, z = -bx + back;
         return { x, y: bz, z, eye: { x, y: bz + 1.14, z: z - 0.03 } };
       }
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
