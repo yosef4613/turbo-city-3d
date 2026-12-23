@@ -1314,7 +1314,7 @@ function stageCall3(k) {
 const BED6 = { m22_elder: { x: 29.85, z: -27.47, y: 0.56, yaw: Math.PI, lie: true }, m22_driver: { x: 27.6, z: -25.4, yaw: 0 }, m22_father: { x: 28.8, z: -25.9, yaw: Math.PI } };
 export function enterER(k, er, ids, o = {}) {
   const { N } = k, D = er.D, doc = 'm22_doc', bed = ids.includes('m22_elder') ? 'm22_elder' : null, inward = wrap(D.h + Math.PI), doors = rearDoors(k);
-  let G = { ...rel2(D, -1.6, 5), h: D.h }, go = 0, ph = 'wait', t = 0, hat = null;
+  let G = { ...rel2(D, -1.6, 5), h: D.h }, go = 0, ph = 'wait', t = 0, hat = null, waver = null;
   // האלונקה
   const S = shapes(), g = new THREE.Group();
   S.box(0.64, 0.06, 1.95, 0xc3c7cb, 0, 0.62, 0); S.box(0.6, 0.1, 1.86, 0xe8742a, 0, 0.7, 0); S.box(0.52, 0.1, 0.36, 0xf4f4f0, 0, 0.79, 0.72);
@@ -1348,6 +1348,7 @@ export function enterER(k, er, ids, o = {}) {
         if (d > 0.15) { const h = headingOf(q.x - G.x, q.z - G.z), m = Math.min(d, 1.45 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 4); G.x += fx(h) * m; G.z += fz(h) * m; place(); }
         if (d <= 0.15 || t > 9) this.inside();
       } else if (ph === 'hat' && t > 4.2 && (!k.busy() || t > 9)) this.end();
+      else if (ph === 'wave' && t > 2.4 && (!k.busy() || t > 8)) { N.wave(waver, false); k.gone(waver); er.open(false); this.end(); }
     },
     // צילום 2: האלונקה, הרופא והדלת המוארת
     walkIn() {
@@ -1364,9 +1365,20 @@ export function enterER(k, er, ids, o = {}) {
     },
     inside() {
       CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: BED6[id], lines: ['תודה, צוות טורבו.'] }))));
-      for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); k.gone(id); }
-      g.visible = false; er.open(false);
+      // האלונקה כבר בפנים. מי שהלך על הרגליים נעצר בפתח, מסתובב ומנופף — לא נשארים עם דלת ריקה
+      const w = o.last ? null : ids.find((id) => id !== bed);
+      for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); if (id !== w) k.gone(id); }
+      g.visible = false;
       if (o.then) o.then();
+      if (w) {
+        ph = 'wave'; t = 0; waver = w;
+        const a = { ...rel2(D, 0.2, 3), h: D.h }, c = rel2(D, 1.3, 6.4), y = er.y;
+        person(k, w, a, { look: WHO[w], keep: true }); N.wave(w, true); k.look(w, c);
+        k.cam({ x: c.x, y: y + 1.6, z: c.z, lx: a.x, ly: y + 1.35, lz: a.z, fov: 40, sec: 9, hold: true });
+        if (o.lines) k.say(o.lines, 'scene');
+        return;
+      }
+      er.open(false);
       if (o.last) this.hatOff(); else this.end();
     },
     // צילום 3, רק בסוף המשמרת: שמואל מול הדלת, מוריד את הכובע אל הלב ומחייך
