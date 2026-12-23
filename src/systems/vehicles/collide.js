@@ -101,6 +101,12 @@ export function outline(v) {
   for (let i = 1; i < nW; i++) { const x = -hw + (2 * hw * i) / nW; pts.push([x, -hl], [x, hl]); }
   // מעט עיגול בפינות הקדמיות
   pts[0] = [hw * 0.9, -hl]; pts[1] = [-hw * 0.9, -hl];
+  // כלי שמחובר מאחור (vehicles.setTool — הטרקטור של החווה): רחב מהרכב ובולט מאחוריו; נקודות צפופות, כדי שגם עמוד דק ייתפס
+  const T = v._tool;
+  if (T) {
+    for (let x = -T.hw; x <= T.hw + 1e-6; x += T.hw / 6) { pts.push([x, T.z1]); if (Math.abs(x) > hw) pts.push([x, T.z0]); }
+    for (let z = T.z0 + 0.4; z < T.z1 - 0.1; z += 0.4) pts.push([T.hw, z], [-T.hw, z]);
+  }
   return pts;
 }
 
@@ -196,7 +202,7 @@ export function collideStatic(v, statics, E, extra) {
   // הדרך שעברנו בצעד הזה (prevP — תחילת הצעד). הצבה (teleport) — לא נסיעה
   let mx = 0, mz = 0, step = 0;
   if (v.prevP) { mx = v.p.x - v.prevP.x; mz = v.p.z - v.prevP.z; step = Math.hypot(mx, mz); if (!(step > SWEEP && step < 4)) step = 0; }
-  const R = Math.hypot(hw, hl) + 0.5 + step;
+  const R = (v._tool ? v._tool.r : Math.hypot(hw, hl)) + 0.5 + step;
   const list = statics.near(ox - R, ox + R, oz - R, oz + R, _near);
   // extra מכסה טווח גדול מהרכב (מטמון) — רק מה שבאמת בהישג הרכב בצעד הזה עובר לבדיקה היקרה (כל נקודות המתאר)
   if (extra) for (let i = 0; i < extra.length; i++) { const P = extra[i]; if (P.maxX >= ox - R && P.minX <= ox + R && P.maxZ >= oz - R && P.minZ <= oz + R) list.push(P); }

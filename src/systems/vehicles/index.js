@@ -730,6 +730,12 @@ export default function create() {
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
     // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
+    // כלי שמחובר מאחורי הרכב (r5-farm): חצי רוחב, ומ-z0 עד z1 מאחורי המרכז (מ'). null — בלי כלי. הוא נתקע בקירות, בגדרות וברכבים כמו הרכב עצמו
+    setTool(id, t) {
+      const v = list.get(id); if (!v) return false;
+      v._tool = t && t.hw > 0 && t.z1 > t.z0 ? { hw: t.hw, z0: t.z0, z1: t.z1, r: Math.hypot(t.hw, t.z1) } : null;
+      v._outline = null; v._sxOk = false; return true;
+    },
     removeStatic: (id) => { const n = statics.remove(id); for (const v of list.values()) v._sxOk = false; return n; },
   };
 
@@ -1014,7 +1020,7 @@ export default function create() {
           if (o === v) continue;
           if (seen.length && seen.includes(o)) continue;
           o._seen.push(v);
-          const rr = (v.info.len + o.info.len) * 0.5 + 0.5;
+          const rr = (v.info.len + o.info.len) * 0.5 + 0.5 + (v._tool ? v._tool.r : 0) + (o._tool ? o._tool.r : 0);
           if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
           const dv = collidePair(v, o, E);
           if (dv > 0 && o.sleep) wake(o);
@@ -1086,8 +1092,8 @@ export default function create() {
     if (v.driver === 'player') {
       const Wd = ctx.api('world');
       _trunks.length = 0;
-      if (Wd.trunksNear) Wd.trunksNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks);
-      if (C && C.solidsNear) C.solidsNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks); // עמודי רמזור ושלטי חוצות
+      if (Wd.trunksNear) Wd.trunksNear(v.p.x, v.p.z, (v._tool ? v._tool.r : v.info.len * 0.5) + 1 + SX_MOVE, _trunks);
+      if (C && C.solidsNear) C.solidsNear(v.p.x, v.p.z, (v._tool ? v._tool.r : v.info.len * 0.5) + 1 + SX_MOVE, _trunks); // עמודי רמזור ושלטי חוצות
       for (const t of _trunks) {
         let P = boxCache.get(t.id);
         if (!P) {

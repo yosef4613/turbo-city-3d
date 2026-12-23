@@ -8,7 +8,7 @@ import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat, poolMat } from './site.js';
 import { createFx } from './fx.js';
-import { createImplement, IMPL } from './implements.js';
+import { createImplement, createImplementFar, IMPL } from './implements.js';
 import * as THREE from 'three';
 
 const BUILD_R = 520, TRACTOR_R = 320, TRACTOR_OFF = 650, NEAR = 260;
@@ -158,10 +158,12 @@ export default function create() {
       m.name = 'farm-implement'; m.castShadow = true; m.receiveShadow = true; m.userData.shadowMaxDist = 60;
       if (g.spin) { const q = new THREE.Mesh(g.spin, implMat); q.name = 'farm-implement-spin'; q.position.set(...g.pivot); q.castShadow = false; q.userData.shadow = false; m.add(q); tool.spin = q; tool.r = g.r || 0.4; } else tool.spin = null;
       m.position.set(0, tool.y, 0); o.add(m);
-      tool.mesh = m; tool.on = o; tool.name = kind; tool.vid = vid;
+      if (!g.far) { g.far = createImplementFar(TOOL[kind]); body.computeBoundingBox(); }
+      tool.mesh = m; tool.on = o; tool.name = kind; tool.vid = vid; tool.near = body; tool.farGeo = g.far; tool.lod = 0;
+      const b = body.boundingBox; call('vehicles', 'setTool', vid, { hw: (b.max.x - b.min.x) / 2, z0: b.min.z + 0.1, z1: b.max.z - 0.05 }); // הכלי נתקע בגדרות, בקירות וברכבים
     }
   }
-  function dropTool() { if (tool.mesh && tool.mesh.parent) tool.mesh.parent.remove(tool.mesh); tool.mesh = tool.spin = tool.on = null; tool.vid = null; tool.name = ''; }
+  function dropTool() { if (tool.vid) call('vehicles', 'setTool', tool.vid, null); if (tool.mesh && tool.mesh.parent) tool.mesh.parent.remove(tool.mesh); tool.mesh = tool.spin = tool.on = null; tool.vid = null; tool.name = ''; }
   function seedFor(s) {
     const ok = (c) => c && R.fits(s, c) && R.S.seeds[c] > 0;
     if (ok(R.S.pref)) return R.S.pref;
@@ -210,6 +212,10 @@ export default function create() {
   }
   function frameTool(dt) {
     if (!tool.mesh) return;
+    { // רמת פירוט: עד 45 מ' מלא, אחר כך תיבות, ומעבר ל-240 מ' לא מצויר
+      const g = tool.on.position, d = Math.hypot(cp.x - g.x, cp.z - g.z), l = d > (tool.lod === 2 ? 230 : 240) ? 2 : d > (tool.lod ? 42 : 45) ? 1 : 0;
+      if (l !== tool.lod) { tool.lod = l; tool.mesh.visible = l < 2; tool.mesh.geometry = l ? tool.farGeo : tool.near; if (tool.spin) tool.spin.visible = !l; }
+    }
     const to = tool.down ? 0 : (IMPL[TOOL[tool.name]] || {}).lift || 0.3; tool.y += (to - tool.y) * Math.min(1, dt * 6); tool.mesh.position.y = tool.y;
     if (tool.spin && tool.down) tool.spin.rotation.x -= Math.max(-12, Math.min(12, P.speed / tool.r)) * dt;
   }
