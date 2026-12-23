@@ -88,7 +88,7 @@ export function fillPeople(E, k) {
   }
   if (Math.abs(FILL.k - k) < 0.01 && k) return;
   FILL.k = k;
-  for (const q of FILL.mats) { if (!k) { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.i; } else { if (q.m.roughness > 0.8) q.m.emissive.setRGB(0.018, 0.019, 0.026); else q.m.emissive.setRGB(0.075, 0.057, 0.045); q.m.emissiveIntensity = k; } }
+  for (const q of FILL.mats) { if (!k) { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.i; } else { if (q.m.roughness > 0.8 && !q.m.roughnessMap) q.m.emissive.setRGB(0.018, 0.019, 0.026); else q.m.emissive.setRGB(0.075, 0.057, 0.045); q.m.emissiveIntensity = k; } }
   if (!k) FILL = null;
 }
 const mulHex = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
@@ -237,7 +237,10 @@ function containerGeo(color, o = {}) {
     for (let i = 0; i < 4; i++) b.torus(0.27 - (i % 2) * 0.03, 0.045, 0.55, 0.18 + i * 0.085, 1.75, i % 2 ? '#d9b871' : '#c7a155', { rx: Math.PI / 2, lo: 0.9 });
     b.box(0.62, 0.5, 0.5, -0.62, 0.38, 1.9, '#8a6640', { lo: 0.7, hi: 1.1 }); b.box(0.64, 0.04, 0.06, -0.62, 0.5, 2.16, '#5e4328');
     b.torus(0.1, 0.028, -0.62, 0.76, 1.92, '#15181c', { rx: -0.5 }); b.box(0.2, 0.1, 0.02, -0.62, 0.76, 1.91, '#8fd0e8', { rx: -0.5, lo: 1.1 });
-    for (const s of [-1, 1]) b.box(0.18, 0.62, 0.03, -0.62 + s * 0.14, 0.94, 1.7, '#ef7d1e', { rx: -0.25, lo: 0.85, hi: 1.2 });
+    for (const s of [-1, 1]) {
+      const fin = new THREE.CylinderGeometry(0.15, 0.075, 0.46, 4, 1); fin.rotateY(Math.PI / 4); fin.scale(1, 1, 0.16); b.put(fin, -0.62 + s * 0.15, 1.02, 1.7, '#ef7d1e', { rx: -0.25, rz: -s * 0.08, lo: 0.8, hi: 1.2 });
+      b.box(0.13, 0.2, 0.09, -0.62 + s * 0.13, 0.72, 1.78, '#1b1e22', { rx: -0.25 });
+    }
     // המנוף הקטן: שתי רגליים, קורה, תוף כבל וקרס
     const cy = '#ffc526';
     b.beam([0.22, 0.13, 0.75], [0.42, 1.95, 0.75], 0.07, cy, { hi: 1.15 }); b.beam([0.98, 0.13, 0.75], [0.78, 1.95, 0.75], 0.07, cy, { hi: 1.15 });
@@ -607,14 +610,14 @@ const port_meet = {
   },
   interact: skipOnly,
   target(M, s, st, E) { if (st.phase !== 'go') return null; const N = REAL.npcOf(E), g = N && N.get('yaakov'); return { x: g ? g.x : MEET.x, z: g ? g.z : MEET.z, radius: 2, label: 'יעקב' }; },
-  objective: (M, s) => s.objective,
+  objective: (M, s, st) => (st.phase === 'go' ? s.objective : 'הקשב ליעקב'),
   exit(M, s, st, E) { if (st.seq) { st.seq.stop(); lockPlayer(E, false); } if (st.clean) st.clean(); if (st.walk) st.walk.stop(); const N = REAL.npcOf(E); if (N) N.wave('yaakov', false); if (missionId(E) === 'm16') wearHelmet(st.S, true); },
 };
 
 // ---------- s3: בצל המכולות, השומר עם הפנס ----------
 const COR = 1353.2; // המעבר בין הטורים
 const ROUTE_A = [{ x: 1386, z: 2788.8 }, { x: COR, z: 2786.5 }, { x: COR, z: 2763 }];
-const NOOK = { x: 1344.6, z: 2753.7 };
+const NOOK = { x: 1344.6, z: 2753.7 }, NOOK_Y = { x: 1343.4, z: 2752.5 };
 const ROUTE_B = [{ x: 1334.6, z: 2753.7 }, { x: 1328.5, z: 2738 }, { x: STAND.x + 2.2, z: STAND.z + 0.4 }];
 const PATROL_A = [{ x: 1368, z: 2736.7 }, { x: COR, z: 2736.7 }, { x: COR, z: 2782 }, { x: 1378, z: 2784 }];
 const inNook = (p) => p.x < 1350.6 && p.x > 1335.4 && p.z > 2751 && p.z < 2756.4;
@@ -663,7 +666,7 @@ const port_sneak = {
   hide(M, s, st, E, again) {
     const S = st.S; st.phase = 'hide'; st.ht = 0; st.safe = false;
     startGuard(S, PATROL_A, 1.55);
-    st.lead = leader(S, [{ x: COR, z: 2756 }, NOOK], { speed: 2.6, face: Math.PI / 2 });
+    st.lead = leader(S, [{ x: COR, z: 2755.4 }, NOOK_Y], { speed: 2.6, face: Math.PI / 2 });
     if (!again && !st.said) { st.said = true; const N = REAL.npcOf(E); N && N.talk('yaakov', true); E.say(M, { kind: 'scene', lines: linesOf(s, 'm16.14') }, () => N && N.talk('yaakov', false)); }
     E.stepChanged(M);
   },
@@ -859,7 +862,7 @@ const port_stamp = {
       // האלומה נצמדת למכולה כשהוא עובר מולה
       const dz = G.z - CZ; G.aim = dz < 17 && dz > -5 ? headingOf(DROP.x - G.x, CZ + 0.5 - G.z) : null;
       st.safe = p.x > DROP.x + 1.1 && p.x < CX + MID_X - 1 && Math.abs(p.z - CZ) < 2.9;
-      if (st.safe && dz < 15 && !st.cam) { st.cam = createCam(E); lockPlayer(E, true); faceTo(E, p.x - 1, p.z); const y = S.y; st.cam.go({ x: CX + 1.6, y: y + 5.6, z: CZ + 8.6, lx: CX - 6.6, ly: y + 0.9, lz: CZ + 0.5, fov: 50 }, { x: CX + 1.0, y: y + 5.1, z: CZ + 7.6, lx: CX - 6.8, ly: y + 0.9, lz: CZ - 1, fov: 46 }, 9); }
+      if (st.safe && dz < 15 && !st.cam) { st.cam = createCam(E); lockPlayer(E, true); faceTo(E, p.x - 1, p.z); const y = S.y; st.cam.go({ x: CX - 1.3, y: y + 5.4, z: CZ + 9.4, lx: CX - 5.4, ly: y + 0.8, lz: CZ + 0.4, fov: 52 }, { x: CX - 1.5, y: y + 4.9, z: CZ + 8.2, lx: CX - 5.6, ly: y + 0.8, lz: CZ - 1, fov: 48 }, 9); }
       if (st.safe !== st.was) { st.was = st.safe; E.stepChanged(M); }
       if (!st.cam && guardSees(S, p) && (G.seen += dt) > 0.5) {
         const U = E.api('ui'); U.fade(true, 200); endGuard(S); E.api('player').teleport(PEEK.x + 1.4, PEEK.z + 0.4, 0); U.fade(false, 500); hint(E, 'כמעט ראה אותך. שוב: רוץ אל מאחורי המכולה'); startGuard(S, PATROL_B, 1.9); return null;
@@ -939,7 +942,7 @@ const port_stamp = {
     if (st.phase === 'mini:scrape') return FPRESS('החזק וגרד את הצבע החדש');
     if (st.phase === 'slit') return D(p, PEEK) < 1.7 ? FPRESS('הצץ בחריץ') : 'לך אל הדלת של המכולה';
     if (st.phase === 'hide') return st.safe ? 'אל תזוז עד שהשומר עובר' : 'הסתתר מאחורי המכולה';
-    return s.objective;
+    return st.phase === 'reveal' ? 'החותמת של "הנשר"' : st.phase === 'peek' ? 'הסתכל פנימה' : 'הקשב ליעקב';
   },
   exit(M, s, st, E) {
     const S = st.S; if (st.seq) st.seq.stop(); if (st.cam) st.cam.end(); lockPlayer(E, false); REAL.setPose(E, null); REAL.showBar(null); if (S.torch) S.torch.visible = false; endGuard(S);

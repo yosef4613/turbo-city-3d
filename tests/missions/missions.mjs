@@ -19,9 +19,12 @@ import { serve } from '../../tools/serve.mjs';
 import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
-import { STORY_TYPES } from '../../src/systems/missions/steps.js';
+import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
 
 const argv = process.argv.slice(2);
+// סוגי השלבים של קבצי הפרקים (actions/ch<N>*.js — נטענים ב-import.meta.glob, שאין ב-Node): נקראים מהשורה HANDLERS
+const STORY_TYPES = [...BASE_TYPES];
+{ const dir = path.join(ROOT, 'src/systems/missions/actions'); for (const f of fs.readdirSync(dir)) if (/^ch\d/.test(f)) { const m = /export const HANDLERS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(dir, f), 'utf8')); if (m) STORY_TYPES.push(...m[1].split(',').map((x) => x.split(':')[0].trim()).filter(Boolean)); } }
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const run = (k) => !ONLY.length || ONLY.includes(k);
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'missions'));
