@@ -45,12 +45,11 @@ export function createProps(ctx, D) {
   const spots = S.map((s) => [s.x + 15, s.z - 9]), gates = X.flatMap((g) => [[g.x - Math.cos(g.h) * W2, g.z - Math.sin(g.h) * W2], [g.x + Math.cos(g.h) * W2, g.z + Math.sin(g.h) * W2]]);
   let exam = false, t = 0, hidden = null;
   const B = Array.from({ length: S.length * PER }, (_, i) => ({ r: 6 + ((i * 37) % 11), h: 7 + ((i * 53) % 9), w: 0.32 + ((i * 29) % 10) / 34, p: i * 2.4, f: 6 + ((i * 17) % 5), d: i % 3 ? 1 : -1 }));
-  const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
   // ---------- לוח השם ----------
   function plate(name, dark) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d'); q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '800 82px "Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
-    q.lineWidth = 9; q.lineJoin = 'round'; q.strokeStyle = dark ? '#10243c' : '#ffffff'; q.strokeText(name, 256, 66); q.fillStyle = dark ? '#f3efe2' : '#17507f'; q.fillText(name, 256, 66);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d'); q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '800 112px "Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
+    q.lineWidth = 12; q.lineJoin = 'round'; q.strokeStyle = dark ? '#10243c' : '#ffffff'; q.strokeText(name, 256, 66); q.fillStyle = dark ? '#ffffff' : '#17507f'; q.fillText(name, 256, 66);
     const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x;
   }
   const plates = new Map(); let pool = null;
@@ -61,7 +60,7 @@ export function createProps(ctx, D) {
       const g0 = ctx.api('vehicles').object3d(b.vid); if (!g0 || b.def.school) return;
       let m = plates.get(b.id);
       if (!m) {
-        const big = b.def.type === 'albatross', half = big ? 1.4 : 1.2, z0 = big ? 0.5 : 0.3, z1 = z0 + (big ? 2.3 : 1.9), y0 = big ? 0.86 : 0.7, h = (z1 - z0) / 4, P = [], U = [], N = [];
+        const big = b.def.type === 'albatross', half = big ? 1.4 : 1.2, z0 = big ? -0.5 : -0.36, z1 = z0 + (big ? 2.05 : 1.6), y0 = big ? 0.86 : 0.7, h = (z1 - z0) / 4, P = [], U = [], N = [];
         for (const s of [-1, 1]) { const T = big ? 1.37 : 1.22, X = (y) => s * (half * (1 - 0.07 * (1 - y / T)) + 0.012), L = s > 0 ? [z1, z0] : [z0, z1], q = [[X(y0 - h), y0 - h, L[0], 0, 0], [X(y0 - h), y0 - h, L[1], 1, 0], [X(y0), y0, L[1], 1, 1], [X(y0), y0, L[0], 0, 1]]; /* הדופן צרה כלפי מטה — mesh_boat.js hp */ for (const i of [0, 1, 2, 0, 2, 3]) { P.push(q[i][0], q[i][1], q[i][2]); U.push(q[i][3], q[i][4]); N.push(s, 0, 0); } }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
         m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: plate(b.def.name, big), transparent: true, roughness: 0.5, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'sea-name-' + b.id; plates.set(b.id, m);
@@ -69,6 +68,8 @@ export function createProps(ctx, D) {
       g0.add(m);
     },
     drop(b) { const m = plates.get(b.id); if (m) m.removeFromParent(); if (pool && pool.userData.b === b.id) pool.removeFromParent(); },
+    // רחוק (מעל 110 מ'): בלי הפנסים, ההילה ולוח השם — 3 קריאות ציור לסירה במקום 6
+    lod(b, d) { const g = ctx.api('vehicles').object3d(b.vid); if (!g) return; const near = d < 110; if (g.userData.seaNear === near) return; g.userData.seaNear = near; for (const c of g.children) if (c !== g.children[0] && c !== g.children[1] && c !== g.children[2]) c.visible = near; },
     // האור של פנסי העבודה: כתם חם על הסיפון האחורי ועל המים שמאחוריו (מישור מוסיף אחד, בלי אור חי)
     deckLight(b, on) {
       if (!on) { if (pool && pool.userData.b === b.id) pool.removeFromParent(); return; }
@@ -86,19 +87,19 @@ export function createProps(ctx, D) {
       t += dt; let near = false, x = 0, z = 0; if (cam) { x = cam.position.x; z = cam.position.z; for (const s of S) if (Math.abs(x - s.x) + Math.abs(z - s.z) < 900) near = true; }
       const show = near || exam; root.visible = show; if (!show) return;
       const wave = (px, pz, i) => (R().waveAt ? R().waveAt(px, pz) : 0) + 0.18 + 0.1 * Math.sin(t * 1.2 + i * 1.7);
-      for (let i = 0; i < NB; i++) {
+      buoys.count = exam ? NB : S.length; let nb = 0;
+      for (let i = 0; i < buoys.count; i++) {
         const g = i >= S.length, q = g ? gates[i - S.length] : spots[i];
-        if (g && !exam) { buoys.setMatrixAt(i, HIDE); continue; }
         o.position.set(q[0], wave(q[0], q[1], i), q[1]); o.rotation.set(0.07 * Math.sin(t * 1.5 + i), g ? -X[(i - S.length) >> 1].h + (i % 2 === S.length % 2 ? Math.PI : 0) : 0.2 * Math.sin(t * 0.3 + i), 0.07 * Math.cos(t * 1.3 + i * 2)); o.scale.setScalar(g ? 1.5 : 1.15); o.updateMatrix(); buoys.setMatrixAt(i, o.matrix);
       }
       buoys.instanceMatrix.needsUpdate = true; birds.visible = near; if (!near) return;
       for (let i = 0; i < B.length; i++) {
-        const s = S[Math.floor(i / PER)], b = B[i]; if (s.id === hidden || Math.abs(x - s.x) + Math.abs(z - s.z) > 900) { birds.setMatrixAt(i, HIDE); continue; }
+        const s = S[Math.floor(i / PER)], b = B[i]; if (s.id === hidden || Math.abs(x - s.x) + Math.abs(z - s.z) > 700) continue;
         const a = t * b.w * b.d + b.p, dive = Math.max(0, Math.sin(t * 0.21 + b.p * 3) - 0.93) * 13, y = Math.max(0.6, b.h + Math.sin(t * 0.7 + b.p) * 1.2 - dive * b.h);
         const glide = Math.sin(t * 0.5 + b.p) > 0.35 ? 0.35 : 1;
-        o.position.set(s.x + Math.cos(a) * b.r, y, s.z + Math.sin(a) * b.r); o.rotation.set(dive * 0.6, -a - (b.d > 0 ? Math.PI : 0), 0.35 * b.d, 'YXZ'); o.scale.set(1, 0.5 + glide * Math.sin(t * b.f + b.p) * 1.3, 1); o.updateMatrix(); birds.setMatrixAt(i, o.matrix); o.rotation.order = 'XYZ';
+        o.position.set(s.x + Math.cos(a) * b.r, y, s.z + Math.sin(a) * b.r); o.rotation.set(dive * 0.6, -a - (b.d > 0 ? Math.PI : 0), 0.35 * b.d, 'YXZ'); o.scale.set(1, 0.5 + glide * Math.sin(t * b.f + b.p) * 1.3, 1); o.updateMatrix(); birds.setMatrixAt(nb++, o.matrix); o.rotation.order = 'XYZ';
       }
-      birds.instanceMatrix.needsUpdate = true;
+      birds.count = nb; birds.visible = nb > 0; birds.instanceMatrix.needsUpdate = true;
     },
     dispose() { if (pool) { pool.removeFromParent(); pool.geometry.dispose(); pool.material.map.dispose(); pool.material.dispose(); } for (const m of plates.values()) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } plates.clear(); R().remove(root); root.removeFromParent(); buoys.geometry.dispose(); birds.geometry.dispose(); buoys.dispose(); birds.dispose(); mat.dispose(); },
   };

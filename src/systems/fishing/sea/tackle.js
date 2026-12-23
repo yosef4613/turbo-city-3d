@@ -24,7 +24,8 @@ export function createTackle(ctx) {
   }
 
   return {
-    warm: () => F.setup(ctx), active: () => on,
+    // כששוכרים: צביעת הדגים, והתוכניות של הדיג ושל יוסף על הסיפון (בובה) מתקמפלות עכשיו — ולא כשעולים או מטילים
+    warm: () => F.setup(ctx).then(() => { const m = P().puppetMesh && P().puppetMesh(), r = R(); return m && r.prepare ? r.prepare(m) : null; }).catch((e) => ctx.warn('דיג בים, חימום: ' + (e && e.message))), active: () => on,
     // להקת השחפים של הנקודה הקרובה (הדגם המפורט; props.js מצייר את הרחוקות)
     birds(s) { if ((s && s.id) === gullAt) return; if (gulls) { gulls.dispose(); gulls = null; } gullAt = s ? s.id : null; if (s) { attach(); gulls = F.birds(s.x, s.z, { n: 7, r: 13, h: 9 }); root.add(gulls.group); } else detach(); },
     start(b, f, cfg) {
