@@ -28,8 +28,8 @@ export function savePrev(f) {
   f.prev.x = f.x; f.prev.y = f.y; f.prev.z = f.z; f.prev.heading = f.heading; f.prev.phase = f.phase;
 }
 
-// env: { ground(x,z,y), boxes(x,z,r), vehicles(x,z) → [{x,y,z,heading,len,w,h,side}], water(x,z) → bool }
-// ground מקבל את הגובה הנוכחי: מתחת לגשר עומדים על הקרקע שמתחתיו ולא "קופצים" אל הסיפון. מדרגה גבוהה מ-STEP — קיר.
+// env: { ground(x,z,y), boxes(x,z,r), vehicles(x,z) → [{x,y,z,heading,len,w,h,side}], water(x,z,y) → bool }
+// ground ו-water מקבלים את הגובה הנוכחי: מתחת לגשר עומדים על מה שמתחתיו ולא "קופצים" אל הסיפון. מדרגה גבוהה מ-STEP — קיר.
 const STEP = 0.6, TALL = 1.75;
 export function stepFoot(f, dt, ctl, env, camYaw) {
   savePrev(f);
@@ -70,9 +70,9 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
     if (f.slide.t <= 0) f.slide = null;
   }
   // לא נכנסים למים עמוקים — מחליקים לאורך החוף
-  if (env.water(nx, nz)) {
-    if (!env.water(nx, f.z)) nz = f.z;
-    else if (!env.water(f.x, nz)) nx = f.x;
+  if (env.water(nx, nz, f.y)) {
+    if (!env.water(nx, f.z, f.y)) nz = f.z;
+    else if (!env.water(f.x, nz, f.y)) nx = f.x;
     else { nx = f.x; nz = f.z; }
   }
   const r = FOOT.radius;

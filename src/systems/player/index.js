@@ -96,16 +96,16 @@ export default function createPlayer() {
   const vlist = [], vnear = [];
   const env = {
     ground,
-    water: (x, z) => {
+    // מים עמוקים שאין מעליהם משהו לעמוד עליו. y — הגובה הנוכחי: סיפון שגבוה ממנו ביותר מ-1.2 מ' הוא "תקרה"
+    // (כמו ב-ground), ולכן מתחתיו עדיין מים
+    water: (x, z, y) => {
       const w = W();
       if (!w.isWater(x, z)) return false;
-      if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
       if (Number.isFinite(h) && h >= -0.45) return false;
-      // על סיפון מעל המים (גשר, אי בנוי, מזח — env.addDeck) הולכים; קודם גשר מעל ים עמוק עצר את ההליכה (r4-island, r4-inside-towers)
-      if (w.raycastGround(x, z) > 0.3) return false;
-      const c = ctx.api('city'), dk = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
-      return !(Number.isFinite(dk) && dk > 0.2);
+      // גשר, אי בנוי, מזח, שובר גלים — raycastGround כולל אותם (city.heightOnRoad ו-deckAt)
+      const d = w.raycastGround(x, z);
+      return !(d > 0.2 && (y == null || d <= y + 1.2));
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
