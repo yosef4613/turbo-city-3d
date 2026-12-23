@@ -5,7 +5,8 @@
    - אין הקלטה / הטעינה נכשלה (גם בניסיון השני) — "קול משחק" (lib/voice.js) עם הגובה והקצב של הדמות (data/story/characters.json).
    - שני ערוצים: dialog (say — שיחות, טלפון, משימות; בתור, אחת אחרי השנייה) ו-radio (השדרן, התוכניות).
    - אף משפט לא נחתך באמצע מילה (סבב 4 — "השמע כל הזמן נקטע"): כל עצירה מחפשת בהקלטה עצמה את ההפסקה הבאה בדיבור (pausePoint):
-       'sentence' — סוף המשפט, עד 3 שנ׳ (שיחה נכנסת, מבזק); 'word' — בין מילים, עד 0.6 שנ׳ (יציאה מהרכב, דילוג, תחנה אחרת).
+       'sentence' — סוף המשפט, עד 3 שנ׳ (שיחה נכנסת, מבזק); 'word' — בין מילים, עד 0.6 שנ׳ (יציאה מהרכב, דילוג); במילה ארוכה — ההפסקה הראשונה אחריה.
+       'switch' — מעבר תחנה: כמו 'word', אבל אף פעם לא יותר מ-0.6 שנ׳ (מילה ארוכה — הנקודה השקטה בה), והתחנה החדשה עולה מיד כשהקול נגמר.
      בינתיים הקול "נסגר" (closing), ומי שבא אחריו מחכה — כך אף פעם אין שני דוברים.
    - שיחה עוצרת את הרדיו ולא מבטלת אותו: הקול "מוחזק" (held) וממשיך מתחילת המשפט הבא, 1.4 שנ׳ אחרי שהשיחה נגמרה (engaged) —
      לא ברווח שבין שורה לשורה (opts.hold — שניות צפויות עד השורה הבאה, עד 8: הרדיו מחכה והמוזיקה נשארת נמוכה). המזהה נשאר, ואין voice-end באמצע — רק audio:voice-hold {id, on}. ב-voice-end: why ('end' — נגמר לבד), left (שנ׳ שנשארו), ובקול שנעצר — cut ('sentence' / 'word' — עצירה חלקה; 'hard' — נחתך באמת) ו-at (המקום בהקלטה).
@@ -221,10 +222,11 @@ export function createVoices(o) {
       v.cut = v.node && !(v.node.src && ac && ac.state !== 'running') ? 'hard' : 'word';   // 'hard' — נחתך באמת (קול משחק / סגירה); שמע מושהה — לא נשמע דבר
       const p = v.from; finish(v); return p; }
     const pos = Math.max(0, position(v));
+    const quick = how === 'switch'; if (quick) how = 'word';
     let p = pausePoint(v.buf, pos + 0.03, how === 'sentence' ? SENTENCE_MAX : WORD_MAX, how);
-    if (p.kind === 'soft') p = pausePoint(v.buf, pos + 0.03, SENTENCE_MAX, how);   // מילה ארוכה — ההפסקה הראשונה אחריה
+    if (p.kind === 'soft' && !quick) p = pausePoint(v.buf, pos + 0.03, SENTENCE_MAX, how);   // מילה ארוכה — ההפסקה הראשונה אחריה
     const T = p.at - v.base;                                      // הרגע בשעון השמע
-    v.state = 'closing'; v.then = then || 'done'; v.from = p.resume; closing.add(v);
+    v.state = 'closing'; v.quick = quick && v.ch !== 'dialog'; v.then = then || 'done'; v.from = p.resume; closing.add(v);
     if (p.kind !== 'end') {
       v.cut = p.kind; v.node.g.gain.setTargetAtTime(0, T, FADE_TC); v.node.src.stop(T + FADE); v.end = T + FADE;
       note(v.then === 'held' ? 'hold' : 'stop', v, { cut: p.kind, how, wait: Math.round((p.at - pos) * 100) / 100, at: Math.round(p.at * 10) / 10 });
@@ -262,7 +264,9 @@ export function createVoices(o) {
   /* דיבור → המוזיקה יורדת; עולה חזרה רק כשהשיחה כולה נגמרה (ולא בין שורה לשורה) */
   function speakNow() {
     const on = !!(cur && cur.state === 'playing') || !!(host && host.state === 'playing') || closing.size > 0;
-    if (on) talkOff = clock() + 0.6;
+    // רק קול של התחנה הקודמת שמסיים מילה (מעבר תחנה): בלי הזנב של 0.6 שנ׳ — השידור החדש כבר התחיל
+    const leaving = on && !(cur && cur.state === 'playing') && !(host && host.state === 'playing') && [...closing].every((v) => v.quick);
+    if (on) talkOff = leaving ? -1e9 : clock() + 0.6;
     const s = on || (spoke === true && (engaged() || (clock() < talkOff && talkOff - clock() < 1)));
     if (s !== spoke) { spoke = s; o.onSpeak && o.onSpeak(s); }
   }
