@@ -3,8 +3,8 @@
 
 // חצי־גובה הגוף (ביחס לאורך) בנקודה t ∈ [0,1] מהאף אל שורש הזנב
 export function profile(sp) {
-  const eel = sp.body < 0.08, long = sp.feature === 'snout' || sp.feature === 'bill';
-  const H = sp.body * 0.5 * (sp.feature === 'flat' ? 1.05 : 1);
+  const eel = sp.girth < 0.08, long = sp.feature === 'snout' || sp.feature === 'bill';
+  const H = sp.girth * 0.5 * (sp.feature === 'flat' ? 1.05 : 1);
   const end = eel ? H * 0.35 : Math.max(0.026, H * 0.26);
   const mid = eel ? 0.3 : 0.5 / (sp.peak || 1.4) + 0.04; // איפה הגוף הכי גבוה
   return (t) => {
@@ -21,7 +21,7 @@ export function shade(hex, k) {
 const rnd = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 export function drawFish(g, sp, cx, cy, L, o = {}) {
-  const h = profile(sp), sil = !!o.silhouette, eel = sp.body < 0.08;
+  const h = profile(sp), sil = !!o.silhouette, eel = sp.girth < 0.08;
   const bill = sp.feature === 'bill' ? 0.2 : sp.feature === 'snout' ? 0.05 : 0;
   const tailL = eel ? 0.04 : sp.tail === 'lunate' ? 0.15 : 0.17;
   const bodyL = L * (1 - tailL - bill * 0.9), x0 = cx - L / 2 + L * bill * 0.9;
@@ -32,7 +32,7 @@ export function drawFish(g, sp, cx, cy, L, o = {}) {
   g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
 
   const poly = (pts, fill, stroke) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = Math.max(1, L * 0.006); g.stroke(); } };
-  const H = sp.body * 0.5 * L;
+  const H = sp.girth * 0.5 * L;
 
   // ---- זנב ----
   { const tx = X(1), ty = cy + wave(1), e = h(1) * L, W = L * tailL, S = Math.max(H * (sp.tail === 'lunate' ? 1.5 : 1.0), L * 0.07);
@@ -46,11 +46,11 @@ export function drawFish(g, sp, cx, cy, L, o = {}) {
   }
   // ---- סנפירים אחוריים (מאחורי הגוף) ----
   const dorsal = (a, b, rise, side = -1) => { const pts = []; for (let i = 0; i <= 6; i++) { const t = a + (b - a) * i / 6; pts.push([X(t), Y(t, side * 0.86)]); } for (let i = 6; i >= 0; i--) { const t = a + (b - a) * i / 6, k = Math.sin(Math.PI * Math.min(1, i / 6 * 0.86 + 0.14)); pts.push([X(t) + L * 0.035 * k, Y(t, side) + side * rise * L * k]); } poly(pts, fin, sil ? null : shade(sp.back, 0.6)); };
-  if (eel) { dorsal(0.34, 0.99, sp.body * 0.22, -1); dorsal(0.5, 0.99, sp.body * 0.16, 1); }
-  else if (sp.feature === 'bill') { dorsal(0.2, 0.4, sp.body * 1.25, -1); dorsal(0.72, 0.82, sp.body * 0.3, -1); }
-  else if (sp.feature === 'snout') { dorsal(0.66, 0.84, sp.body * 0.55, -1); dorsal(0.68, 0.85, sp.body * 0.45, 1); }
-  else if (sp.feature === 'flat') { dorsal(0.14, 0.92, sp.body * 0.12, -1); dorsal(0.2, 0.92, sp.body * 0.12, 1); }
-  else if (sp.feature !== 'puff') { dorsal(0.3, 0.58, Math.max(0.05, sp.body * 0.34), -1); dorsal(0.66, 0.84, Math.max(0.035, sp.body * 0.22), 1); dorsal(0.4, 0.52, Math.max(0.03, sp.body * 0.2), 1); }
+  if (eel) { dorsal(0.34, 0.99, sp.girth * 0.22, -1); dorsal(0.5, 0.99, sp.girth * 0.16, 1); }
+  else if (sp.feature === 'bill') { dorsal(0.2, 0.4, sp.girth * 1.25, -1); dorsal(0.72, 0.82, sp.girth * 0.3, -1); }
+  else if (sp.feature === 'snout') { dorsal(0.66, 0.84, sp.girth * 0.55, -1); dorsal(0.68, 0.85, sp.girth * 0.45, 1); }
+  else if (sp.feature === 'flat') { dorsal(0.14, 0.92, sp.girth * 0.12, -1); dorsal(0.2, 0.92, sp.girth * 0.12, 1); }
+  else if (sp.feature !== 'puff') { dorsal(0.3, 0.58, Math.max(0.05, sp.girth * 0.34), -1); dorsal(0.66, 0.84, Math.max(0.035, sp.girth * 0.22), 1); dorsal(0.4, 0.52, Math.max(0.03, sp.girth * 0.2), 1); }
   else { dorsal(0.68, 0.82, 0.07, -1); dorsal(0.68, 0.82, 0.05, 1); }
   if (sp.feature === 'finlets' || sp.feature === 'bill') for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const t = 0.74 + i * 0.05; poly([[X(t), Y(t, s * 0.95)], [X(t) + L * 0.03, Y(t, s) + s * L * 0.022], [X(t + 0.02), Y(t + 0.02, s * 0.95)]], sil ? fin : '#e8c33a'); }
 
@@ -83,7 +83,7 @@ export function drawFish(g, sp, cx, cy, L, o = {}) {
     if (!eel) { g.beginPath(); g.moveTo(X(gt), Y(gt, -0.72)); g.quadraticCurveTo(X(gt + 0.055), cy + wave(gt), X(gt - 0.015), Y(gt - 0.015, 0.86)); g.stroke(); }
     const mouth = sp.feature === 'bigmouth' ? 0.13 : long(sp) ? 0.12 : 0.065;
     g.beginPath(); g.moveTo(X(0.004), Y(0, 0.15) + L * 0.004); g.quadraticCurveTo(X(mouth * 0.55), Y(mouth * 0.55, 0.34), X(mouth), Y(mouth, sp.feature === 'bigmouth' ? 0.45 : 0.22)); g.stroke();
-    const et = sp.feature === 'flat' ? 0.1 : 0.1, er = Math.max(1.6, L * (sp.body > 0.3 ? 0.028 : 0.019) / eel2);
+    const et = sp.feature === 'flat' ? 0.1 : 0.1, er = Math.max(1.6, L * (sp.girth > 0.3 ? 0.028 : 0.019) / eel2);
     const eye = (t, s) => { g.fillStyle = '#f4efd8'; g.beginPath(); g.arc(X(t), cy + wave(t) + s * h(t) * L, er, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(X(t) - er * 0.1, cy + wave(t) + s * h(t) * L, er * 0.58, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X(t) - er * 0.3, cy + wave(t) + s * h(t) * L - er * 0.25, er * 0.2, 0, 7); g.fill(); };
     eye(et, -0.34);
     if (sp.feature === 'flat') eye(0.17, -0.5);
@@ -103,7 +103,7 @@ export function fishCanvas(sp, w, h, o = {}) {
   const c = document.createElement('canvas'), d = o.dpr || 2;
   c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.width = w + 'px'; c.style.height = h + 'px';
   const g = c.getContext('2d'); g.scale(d, d);
-  const L = Math.min(w * 0.94, h / Math.max(0.3, sp.body * 1.55));
+  const L = Math.min(w * 0.94, h / Math.max(0.3, sp.girth * 1.55));
   drawFish(g, sp, w / 2, h / 2, L, o);
   return c;
 }

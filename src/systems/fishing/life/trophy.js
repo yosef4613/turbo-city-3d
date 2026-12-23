@@ -37,7 +37,7 @@ function photo(sp, w, h, name, rows) {
     c.fillStyle = '#5c371d'; c.fillRect(0, 0, W, H); c.fillStyle = '#f6f1e4'; c.fillRect(W * 0.035, W * 0.035, W * 0.93, H - W * 0.07);
     const x = W * 0.08, y = H * 0.1, iw = W * 0.84, ih = H * 0.52;
     const gr = c.createLinearGradient(0, y, 0, y + ih); gr.addColorStop(0, '#7fc4dd'); gr.addColorStop(1, '#2a6d8c'); c.fillStyle = gr; c.fillRect(x, y, iw, ih);
-    drawFish(c, sp, W / 2, y + ih / 2, Math.min(iw * 0.9, ih / Math.max(0.3, sp.body * 1.5)));
+    drawFish(c, sp, W / 2, y + ih / 2, Math.min(iw * 0.9, ih / Math.max(0.3, sp.girth * 1.5)));
     c.fillStyle = '#2b1d08'; c.textAlign = 'center'; c.textBaseline = 'middle';
     [...rows, 'צולם ושוחרר'].forEach((t, i) => { let px = H * (i ? 0.075 : 0.1); c.font = `${i ? 600 : 900} ${px}px system-ui, Arial`; while (px > 9 && c.measureText(t).width > iw) { px -= 1; c.font = `${i ? 600 : 900} ${px}px system-ui, Arial`; } c.fillText(t, W / 2, H * (0.68 + i * 0.085)); });
   }));
@@ -50,7 +50,7 @@ function mount(sp, t, w, h, name, rows) {
   g.add(canvasPlane(w, h, 768, (c, W, H) => { wood(c, W, H); brass(c, W * 0.2, H * 0.66, W * 0.6, H * 0.26, rows); }));
   const f = makeFish(sp, t.len);
   const k = (w * 0.84) / f.length; f.group.scale.multiplyScalar(k);
-  f.group.position.set(0, h * 0.12, Math.min(0.09, sp.body * w * 0.2) + 0.012);
+  f.group.position.set(0, h * 0.12, Math.min(0.09, sp.girth * w * 0.2) + 0.012);
   f.group.scale.z *= 0.6; // תבליט — לא נכנס לתוך החדר
   g.add(f.group); g.userData.fish = f; g.name = name;
   return g;
