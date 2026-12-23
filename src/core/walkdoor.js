@@ -28,6 +28,7 @@ export function walkDoor(ctx, o) {
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
   const halfW = o.halfW || 1;
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
+  let turned = false; // אחרי מעבר בדלת עמד לפחות רגע בצד הנכון של הסף (לא הונח עליו)
   let armed = true, loaded = false, amount = 0, locked = '', signOn = false, off = false;
 
   function sign(text) {
@@ -47,10 +48,10 @@ export function walkDoor(ctx, o) {
     if (gap > DOOR.PRELOAD_R) { idle(dt); armed = true; return; }
     if (!loaded) { loaded = true; if (o.preload) { try { o.preload(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); } } }
     // הופיע כאן בבת אחת (קפיצה, טעינה, או מעבר בדלת): אין חצייה. מיד אחרי מעבר — הדלת דרוכה רק אחרי 1.5 מ'
-    if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); pd = d; }
+    if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); turned = d > 0.3 && nowMs() - lastGo < 2000; pd = d; }
     px = p.x; pz = p.z;
-    // מי שהסתובב מיד לצאת (נכנס בטעות) לא צריך להתרחק קודם: אחרי שנייה מספיק חצי מטר מהסף
-    if (!armed && (gap >= DOOR.REARM_R || (d > 0.5 && nowMs() - lastGo > DOOR.TURN_MS))) armed = true;
+    // מי שהסתובב מיד לצאת (נכנס בטעות) לא צריך להתרחק קודם: אחרי שנייה הדלת עובדת שוב, גם אם הוא כבר עומד עליה
+    if (!armed && (gap >= DOOR.REARM_R || (turned && nowMs() - lastGo > DOOR.TURN_MS))) armed = true;
 
     const ok = o.open ? o.open() : true;
     locked = ok === true ? '' : String(ok || 'סגור');
@@ -59,6 +60,7 @@ export function walkDoor(ctx, o) {
     sign(locked && gap < DOOR.SIGN_R && d > -0.5 ? locked : '');
 
     const crossed = pd > 0 && d <= 0 && Math.abs(side) <= halfW;
+    if (crossed && !armed && turned) return; // לחץ על הדלת מוקדם מדי: זוכרים, והיא נפתחת כשהשנייה נגמרת
     pd = d;
     if (!crossed || locked || !armed) return;
     armed = false; px = NaN; lastGo = nowMs();
