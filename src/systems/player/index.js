@@ -76,11 +76,11 @@ export default function createPlayer() {
   const W = () => ctx.api('world');
   // r4-inside-towers: "מרפסת" גבוהה בעולם האמיתי (גג המלון, מרפסת המגדלור, גשר התאומים): כל עוד היא פעילה, יוסף עומד רק עליה.
   // { ground(x, z) → גובה או null (מחוץ למרפסת — נעצרים בקצה, כמו בשפת המים) } — rooms/highdeck.js
-  let platform = null;
+  let platform = null, platY = null;
   let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
   const ground = (x, z) => {
     if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
-    if (platform && state === 'foot') { const y = platform.ground(x, z); if (y != null) return y; }
+    if (platform && state === 'foot') { const y = platform.ground(x, z); if (y != null) platY = y; if (platY != null) return platY; } // נדחפים אל מעבר לשפה — נשארים בגובה המרפסת, לא נופלים
     const w = W();
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
@@ -360,7 +360,7 @@ export default function createPlayer() {
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
     enter: (id) => enter(id),
     /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
-    setPlatform(p) { platform = p || null; return !!platform; },
+    setPlatform(p) { platform = p || null; platY = null; return !!platform; },
     platform: () => !!platform,
     exit: () => exit(),
     teleport,
