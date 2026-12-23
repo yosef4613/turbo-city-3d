@@ -59,4 +59,6 @@ export const JOBS = {
   'world.ground': async () => (await import('../systems/world/ground_pixels.js')).groundPixels(),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
+  // שורה גמורה (עם הלוגו) של אטלס הצי — עבודה לכל שורה, כדי לא לעכב עבודות אחרות בתור. בחוט הראשי — null (fleet_rows.js)
+  'airport.row': async ({ r }) => (await import('../systems/traffic/airport/fleet_rows.js')).buildRow(r),
 };
