@@ -1283,7 +1283,10 @@ export default function create() {
       U.uWet.value = Number.isFinite(w) ? w : 0;
       headlights(night);
       const env = r.envMap();
-      if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
+      if (env) { U.uFakeEnv.value = 0.45; const sc = r.scene(); // r4: הבניינים ב-Lambert — אור השמיים המפוזר מחושב בשיידר. המקדם כויל בצילומים מול החומר הקודם: יום מלא ×1.22, שמש נמוכה ×0.6, לילה ×1
+        const sy = Math.max(0, Math.min(1, U.uSun.value.y / 0.5)), dayK = 0.6 + 0.62 * sy * sy * (3 - 2 * sy);
+        U.uAmb.value = (sc && sc.environmentIntensity != null ? sc.environmentIntensity : 0.5) * (night + (1 - night) * dayK);
+      }
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)

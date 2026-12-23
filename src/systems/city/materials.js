@@ -41,6 +41,7 @@ export const U = {
   // סבב 6: מתגי "זול" (מילוי פיקסלים על GPU משולב) — x רעש (vnoise/fbm2 → קבוע), y השתקפות השמיים המזויפת בזכוכית,
   // z חדרים בחלונות (interior mapping), w אור הפנסים על הקירות. ענף לפי uniform — בלי וריאנט שיידר. city.setCheap()
   uCheap: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uAmb: { value: 1 },        // עוצמת אור השמיים המפוזר על הבניינים (scene.environmentIntensity)
   // (r4-gfx-streets) מרקמי הקרקע, הסחורה בחלונות הראווה, ופנסי הרכב של השחקן: uHead = (x, z, y, עוצמה), uHeadDir = (כיוון x, z)
   uGndTex: { value: null }, uGoodsTex: { value: null },
   uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector4(0, -1, 0, 0) },
@@ -48,7 +49,7 @@ export const U = {
 
 const COMMON = /* glsl */`
 uniform float uNight; uniform float uLit; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol;
-uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist; uniform vec4 uCheap;
+uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist; uniform vec4 uCheap; uniform float uAmb;
 varying vec2 vFac; varying vec4 vPar; varying vec3 vWPos;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -821,6 +822,13 @@ function patchFacade(mat) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + FACADE_LAMP)
       .replace('#include <opaque_fragment>', /* glsl */`
+        {
+          // אור שמיים מפוזר: פנים כלפי מעלה — שמיים, אנכי — חצי אופק וחצי החזר מהקרקע
+          float ny = (vec4(normal, 0.0) * viewMatrix).y;
+          vec3 sk = mix(uSkyHor, uSkyTop, 0.55);
+          vec3 am = mix(uSkyHor * 0.36, sk, 0.5 + 0.5 * ny);
+          outgoingLight += diffuseColor.rgb * am * uAmb;
+        }
         if (uCheap.y < 0.5 && cGlass > 0.001) {
           vec3 Rf = reflect(Vw, Ng);
           Rf.xz += vec2(cJit, -cJit * 0.6); Rf.y += cJit * 0.35;
@@ -834,12 +842,12 @@ function patchFacade(mat) {
           float ind = (1.0 - smoothstep(top - 0.012, top + 0.012, Rf.y)) * smoothstep(-0.30, -0.05, Rf.y);
           refl = mix(refl, uSkyHor * (0.26 + 0.20 * hb2) * vec3(0.92, 0.97, 1.06), ind * mix(0.85, 0.0, smoothstep(250.0, 700.0, cCam)));
           }
-          refl *= (1.0 - uNight * 0.85) * cTint * (1.0 + 0.45 * step(0.3, cF0));
+          refl *= (1.0 - uNight * 0.85) * cTint * (1.0 + mix(0.62, 0.45, uNight) * step(0.3, cF0));
           outgoingLight += refl * fr * cGlass * mix(uFakeEnv, 1.0, step(0.13, cF0)) * (1.0 - min(nightLit, 1.0) * 0.6);
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-5';
+  mat.customProgramCacheKey = () => 'tc3d-facade-6';
   return mat;
 }
 
@@ -860,7 +868,9 @@ function patchGround(mat, key) {
 export function makeMaterials() {
   U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
-  const facade = patchFacade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
+  // r4-gfx-buildings: Lambert ולא Standard — ההשתקפות, ברק השמש והשמיים מחושבים בשיידר עצמו (FACADE_FRAG), כך שחישוב
+  // ה-PBR ושלוש הדגימות ממפת הסביבה מיותרים. את אור השמיים המפוזר (שהגיע ממפת הסביבה) נותן uAmb*.
+  const facade = patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
   facade.name = 'city-facade';
   // הכבישים "מנצחים" את השטח (polygonOffset שלילי). סבב 4: הקרקע, הריצוף שמתחת (base) והסימונים (marks) — רשת אחת
   // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
