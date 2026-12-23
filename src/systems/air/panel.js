@@ -5,6 +5,7 @@ import './air.css';
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export function openPanel(o, root = document.body) {
   let q = { ...o }, sel = 0, closed = false; const el = h('div', 'airp'); el.dir = 'rtl'; el.dataset.air = 'panel'; root.appendChild(el);
+  const hud = document.querySelector('.tcui'); if (hud) hud.classList.add('airp-on'); // מה שמתחת לכרטיס (רדיו, מקשים, מפה) מוסתר עד שהוא נסגר
   const live = () => q.rows.filter((r) => !r.hide);
   const clampSel = () => { const L = live(); sel = Math.max(0, Math.min(L.length - 1, sel)); };
   function change(r, d, abs) { const n = r.options.length, i = r.options.findIndex((x) => x.id === r.value), k = abs != null ? abs : (i + d + n) % n; if (r.options[k] && r.options[k].id !== r.value) { r.value = r.options[k].id; if (q.onChange) q.onChange(r.id, r.value); draw(); } }
@@ -33,7 +34,7 @@ export function openPanel(o, root = document.body) {
       if (P('action')) run(live()[sel]); else if (P('use')) this.close();
     },
     set(p) { q = { ...q, ...p }; draw(); }, row: (id) => q.rows.find((r) => r.id === id), focus(id) { const i = live().findIndex((r) => r.id === id); if (i >= 0) { sel = i; draw(); } },
-    close() { if (closed) return; closed = true; el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 220); if (q.onClose) q.onClose(); }, closed: () => closed,
+    close() { if (closed) return; closed = true; if (hud) hud.classList.remove('airp-on'); el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 220); if (q.onClose) q.onClose(); }, closed: () => closed,
     state: () => ({ title: q.title, sel: live()[sel] && live()[sel].id, rows: live().map((r) => ({ id: r.id, value: r.value, off: r.off || null, label: r.label })) }),
   };
 }
