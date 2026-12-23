@@ -270,7 +270,7 @@ const road = (k) => {
       const jeep = k.M.vehicles.island_jeep, v = jeep && k.vehicle(jeep), p = k.pos();
       if (v && !stood && dist(p, v) < 80) fisherman(v);
       if (stood && !waved && p.vid === jeep) { waved = true; if (k.N) { k.N.wave('client', true); k.after(3, () => k.N.wave('client', false)); } }
-      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(true); room.lamp(true); room.prints(true); room.cell(0); }
+      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(!room.real); room.lamp(true); room.prints(true); room.cell(0); }
       return undefined;
     },
     objective: (base) => (k.pos().vid ? base + ' · לך לפי האור' : undefined),
@@ -285,7 +285,7 @@ const tower = (k) => {
   const near = () => dist(k.pos(), L.A.standYosef) <= 1.7;
   function look() {
     phase(k, 'look'); act(k, 'inspect', 'lighthouse_mech');
-    k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standYosef, -1.25); k.pose('work');
+    k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standCell); k.pose('work');
     k.cam({ ...L.shot('cell'), ...HOLD });
     L.spin(0.7);
     k.after(0.9, () => { open = true; });
@@ -315,7 +315,7 @@ const tower = (k) => {
   }
   return {
     enter() {
-      night(k); L = lighthouseRoom(k); L.gear(true); L.lamp(true); L.prints(true); L.cell(0);
+      night(k); L = lighthouseRoom(k); L.gear(!L.real); L.lamp(true); L.prints(true); L.cell(0); // בחדר האמיתי הגלגל הראשי חסר עד m28
       phase(k, 'walk', footNear(k, L.A.outside));
       const r = k.E.routePath([GCAR, 'island_bridge']), h = r && r.length > 1 ? headingOf(r[1][0] - r[0][0], r[1][1] - r[0][1]) : 2.5;
       gid = k.car('gideon_gt', { x: r ? r[0][0] : GCAR.x, z: r ? r[0][1] : GCAR.z, h });
@@ -406,7 +406,7 @@ const S_BRIDGE = 480, S_CITY = 880; // מטרים על המסלול: תחילת 
 const GUIDES = [{ x: 262, z: 2049, to: { x: 263, z: 2085 } }, { x: 540, z: 2037, to: { x: 594, z: 2040 } }]; // בצומת: מישהו עם פנס מראה לאן פנה
 const chaseStage = (k) => {
   const todo = []; // בנייה בפריסה: דבר אחד בכל צעד
-  let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [], stall = null, far = 0, lamp = null, brake = 0, ckT = 0, trail = null, best = 0, idle = 0, lostT = 0, last = null;
+  let set = false, cars = [], opened = false, O = null, sk = null, noted = false, saidMid = false, hitT = -99, smoke = null, puffs = [], stall = null, far = 0, lamp = null, brake = 0, ckT = 0, trail = null, best = 0, idle = 0, lostT = 0, last = null, offT = 0;
   const st = k.st;
   const prog = () => st.drv.progress() / Math.max(1, st.drv.total);
   function setup() {
@@ -425,8 +425,25 @@ const chaseStage = (k) => {
     if (k.N && k.N.point) k.N.point(id, true);
     lantern(k, at);
   }
+  // גדעון נדחף מהכביש (יותר מ-8 מ') ונתקע 3 שנ' — חוזר למסלול כשלא מסתכלים עליו, ואחרי 6 שנ' בכל מקרה
+  function offRoad(v, p, dt) {
+    const L = st.drv.lens, q = progressOn(st.path, L, v.x, v.z, 1, st.path.length), at = pointAlong(st.path, q.s);
+    offT = dist(v, at) > 8 && Math.abs(v.speed) < 3 ? offT + dt : Math.max(0, offT - dt);
+    if (offT < 3 || (offT < 6 && dist(p, v) < 220 && seen(v))) return false;
+    offT = 0; stall = null;
+    const s1 = Math.min(L[L.length - 1] - 60, Math.max(q.s, st.drv.progress())), b = pointAlong(st.path, s1);
+    st.drv = createDriver(st.path, { speed: 19, startS: s1 });
+    k.V.teleport(st.vid, { x: b.x, z: b.z, heading: b.heading }); k.dirty();
+    return true;
+  }
+  function seen(o) {
+    const R = k.E.api('render'), c = R && R.camera && R.camera(); if (!c) return false;
+    const e = c.matrixWorld.elements, dx = o.x - e[12], dz = o.z - e[14], l = Math.hypot(dx, dz) || 1, fl = Math.hypot(e[8], e[10]) || 1;
+    return (-e[8] * dx - e[10] * dz) / (l * fl) > 0.6;
+  }
   // ---- גדעון נוהג: מתאים את עצמו לשחקן. קרוב — מאיץ, רחוק — מאט, רחוק מאוד — מחליק בסיבוב ומסתבך עד שמתקרבים ("בפניות הוא נוהג כמו מקרר")
   function flee(v, p, dt) {
+    if (offRoad(v, p, dt)) return null;
     const d = dist(p, v), s = st.drv.progress(), isle = s < S_CITY, V = k.V;
     if (!stall && d > (isle ? 180 : 260)) stall = { t: 0, n: 0, side: Math.floor(s) % 2 ? 1 : -1, moving: Math.abs(v.speed) > 4 };
     if (stall && d < (isle ? 115 : 170)) { stall = null; k.dirty(); }
@@ -458,11 +475,11 @@ const chaseStage = (k) => {
     if (!p.vid) { idle = lostT = 0; last = null; return; }
     const q = progressOn(trail.pts, trail.L, p.x, p.z, 1, trail.pts.length), at = pointAlong(trail.pts, q.s), off = dist(p, at);
     if (off < 9) best = Math.max(best, q.s);
-    const jump = last && dist(p, last) > 12; // הוחזר לכביש (R או לבד) — אולי לסמטה הלא נכונה
+    const g = k.vehicle(st.vid), jump = last && dist(p, last) > 12 && !(g && dist(p, g) < 60); // הוחזר לכביש (R או לבד) — אולי לסמטה הלא נכונה
     last = { x: p.x, z: p.z };
     const wrong = Math.cos(at.heading - p.heading) < 0.3;
     idle = Math.abs(p.kmh) < 7 ? idle + dt : Math.max(0, idle - dt * 2);
-    lostT = off > 30 ? lostT + dt : 0;
+    lostT = off > 30 && !(g && dist(p, g) < 60) ? lostT + dt : 0;
     if (!(jump && (off > 8 || wrong)) && idle < (off > 6 || wrong ? 4 : 9) && lostT < 10) return;
     idle = lostT = 0;
     const b = pointAlong(trail.pts, best + 6), pose = { x: b.x + Math.cos(b.heading) * 2.4, z: b.z + Math.sin(b.heading) * 2.4, heading: b.heading };
@@ -497,16 +514,16 @@ const chaseStage = (k) => {
   function puff(x, z) {
     if (!smoke) {
       const m = new THREE.Matrix4();
-      smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc3cad2, transparent: true, opacity: 0.3, depthWrite: false }), 30);
+      smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc3cad2, transparent: true, opacity: 0.36, depthWrite: false }), 30);
       smoke.userData.free = true; smoke.frustumCulled = false; smoke.count = 0; k.add(smoke);
-      k.onFrame((dt) => {
+      k.onFrame(() => {
         if (!puffs.length && !smoke.count) return;
-        let n = 0; puffs = puffs.filter((q) => (q.t += dt) < 1.6);
+        let n = 0; puffs = puffs.filter((q) => (q.t = k.t - q.t0) < 1.6); // לפי זמן המשחק, לא לפי קצב התמונות
         for (const q of puffs) { const s = (0.7 + q.t * 1.9) * (1 - Math.max(0, q.t - 1.1) * 1.6); m.makeScale(s, s * 0.7, s); m.setPosition(q.x, q.y + 0.28 + q.t * 0.7, q.z); smoke.setMatrixAt(n++, m); }
         smoke.count = n; smoke.instanceMatrix.needsUpdate = true;
       });
     }
-    puffs.push({ x, z, y: k.ground(x, z), t: 0 }); if (puffs.length > 30) puffs.shift();
+    puffs.push({ x, z, y: k.ground(x, z), t: 0, t0: k.t }); if (puffs.length > 30) puffs.shift();
   }
   // ההחלקה: בלימה, הזנב בורח, ונעצר לרוחב
   function skidTick(dt) {
