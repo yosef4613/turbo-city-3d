@@ -85,6 +85,11 @@ async function part3() {
   ok('באמצע מזח העץ, בלי עמדה מסומנת: אפשר לדוג', s.place === 'לדוג כאן' && fr && fr.y > 1.9, JSON.stringify(fr)); await g.press('KeyF'); await g.step(1); s = await g.cast(0.8); ok('ומטילים משם', s.phase === 'wait' && s.state.spot === 'free', `${s.state.dist.toFixed(1)} מ׳`); await g.press('KeyE');
   // ביבשה, רחוק ממים — אין הצעה
   await g.at(1500, 1500); await g.step(1.5); ok('ברחוב: אין "לדוג כאן"', (await g.snap()).place !== 'לדוג כאן');
+  // רחוק מכל עמדה — הדגמים משתחררים; חוזרים — נטענים שוב ודגים
+  await g.at(3300, 3000); await g.step(3); const off = await ev(() => { const T = window.__TC3D; return { hud: !!T.api('fishing').hud(), scene: !!T.api('render').scene().getObjectByName('fishing-shore') }; });
+  ok('רחוק: הכול משוחרר', !off.hud && !off.scene, JSON.stringify(off));
+  await g.at(842, 1140); await g.ready(); await g.step(1.2); await g.press('KeyF'); await g.step(1); await g.cast(); await g.until('bite', 25); await g.press('KeyF'); await g.step(0.3, true); s = await g.snap();
+  ok('חוזרים: נטען שוב ודגים', s.phase === 'fight' || s.phase === 'land', s.phase);
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
 }
 try { if (!part || part === '1') await part1(); if (!part || part === '2') await part2(); if (!part || part === '3') await part3(); } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); }
