@@ -38,6 +38,8 @@ for (let i = 0; i <= n; i++) { // בסיבוב האחרון — רק המעבר 
   if (!s.id) { console.log('✗ המשחק לא המשיך לבד:', JSON.stringify(s)); await h.shot('tr_STUCK'); break; }
   const wait = Math.round((s.tick - a0) / 60);
   console.log(`→ ${s.id} התחילה אחרי ${wait} שנ׳ (${tr.how}, G ${tr.g})`);
+  { const c = await h.ev(() => { const T = window.__TC3D, p = T.api('player').position(), k = T.api('render').camera().position; T.render(); return { in: !!T.api('home').inside(), cam: Math.round(Math.hypot(k.x - p.x, k.z - p.z)) }; });
+    if (c.in || c.cam > 60) { h.note(`${s.id} התחילה כשהשחקן ${c.in ? 'עוד בתוך הבית' : 'רחוק מהמצלמה (' + c.cam + " מ')"}`); } else console.log(`   ✓ במעבר ל-${s.id}: לא בתוך מבנה, המצלמה ${c.cam} מ' מהשחקן`); }
   if (i === n) { await h.shot('tr_next_' + s.id); out.push({ id: s.id, ok: true, secs: 0, lines: 0, fails: [], dead: [], wait, how: tr.how, why: '(רק המעבר)' }); break; }
   const r = await h.play(s.id, { running: true, maxFails: +arg('fails', 3), noForce: true });
   out.push({ ...r, wait, how: tr.how, tr });
