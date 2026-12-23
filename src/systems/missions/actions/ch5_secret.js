@@ -342,7 +342,10 @@ function blockade(k) {
     // כתמי האור של הניידות על האספלט — מהבהבים לסירוגין
     const pg = new THREE.CircleGeometry(5.5, 28); pg.rotateX(-Math.PI / 2);
     const pools = [[-4, 0.5, 0x3a6bff], [4, 0.5, 0xff3a2e], [0, -7, 0xbfd0ff]].map(([r, f, c]) => { const pm = glowMat(c, 0.4), a = rel(B, r, f), o = new THREE.Mesh(pg, pm); o.position.set(a.x, y + 0.07, a.z); root.add(o); return pm; });
-    let t = 0;
+    // הכביש סגור: תנועה רגילה לא נכנסת אל בין הניידות
+    const clear = (rad) => { try { E.api('traffic').clearArea(B.x, B.z, rad); } catch { /* */ } };
+    clear(60);
+    let t = 0, ct = 0;
     const O = {
       B, y, vids, gid: null, at: B, far: 130, adopt,
       stop: { ...rel(B, -0.4, -5.4), h: wrap(h + Math.PI / 2 + 0.16) },
@@ -355,7 +358,7 @@ function blockade(k) {
       },
       // המכונית של גדעון לרוחב הכביש: אחרי ההחלקה (vid), או כשמתחילים ישר מהשיחה
       park(vid) { O.gid = vid ? adopt(vid) : own('gideon_gt', -0.4, -5.4, Math.PI / 2 + 0.16); if (O.gid) E.api('vehicles').setLights(O.gid, true); },
-      tick(dt) { t += dt; const f = Math.floor(t * 3.2) % 2; pools[0].opacity = f ? 0.5 : 0.08; pools[1].opacity = f ? 0.08 : 0.42; pools[2].opacity = 0.55; },
+      tick(dt) { t += dt; if (t > ct) { ct = t + 4; clear(34); } const f = Math.floor(t * 3.2) % 2; pools[0].opacity = f ? 0.5 : 0.08; pools[1].opacity = f ? 0.08 : 0.42; pools[2].opacity = 0.55; },
       destroy() {
         const V = E.api('vehicles'), N = E.api('npc'), pv = E.pos().vid;
         for (const v of vids) if (v !== pv) V.despawn(v);
@@ -382,9 +385,9 @@ const chaseStage = (k) => {
   }
   function skid(v) {
     sk = { u: 0, n: -1, a: { x: v.x, z: v.z, h: v.heading }, dh: wrap(O.stop.h - v.heading) };
-    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid');
-    const c = rel(O.B, 5.6, 1.2);
-    k.cam({ x: c.x, y: O.y + 1.5, z: c.z, lx: (O.stop.x + v.x) / 2, ly: O.y + 0.8, lz: (O.stop.z + v.z) / 2, fov: 54, ...HOLD });
+    phase(k, 'skid'); k.lock(true); k.cinema(true); k.sound('skid'); k.V.setLights(st.vid, true);
+    const c = rel(O.B, 4.4, -0.6);
+    k.cam({ x: c.x, y: O.y + 1.5, z: c.z, lx: (O.stop.x + v.x) / 2, ly: O.y + 0.8, lz: (O.stop.z + v.z) / 2, fov: 50, ...HOLD });
   }
   // עשן צמיגים
   function puff(x, z) {
@@ -431,7 +434,7 @@ const chaseStage = (k) => {
       if (O && dist(v, O.stop) < 40 && v.z > O.stop.z) skid(v);
       return undefined;
     },
-    target() { return st.phase === 'arrive' ? { x: O.yosefAt.x, z: O.yosefAt.z + 8, radius: 28, label: 'המחסום' } : undefined; },
+    target() { return st.phase === 'skid' ? null : st.phase === 'arrive' ? { x: O.yosefAt.x, z: O.yosefAt.z + 8, radius: 28, label: 'המחסום' } : undefined; },
     objective(base) { return st.phase === 'skid' ? 'המחסום של אלון!' : st.phase === 'arrive' ? 'עצור ליד המחסום' : O ? base.replace(/^[^·]*/, 'אלון חוסם את כביש המפרץ — אל תאבד אותו ') : undefined; },
   };
 };

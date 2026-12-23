@@ -208,7 +208,7 @@ export function createKit(M, s, st, E) {
         yl = [...mats].map((m) => ({ m, c: m.emissive.clone(), i: m.emissiveIntensity }));
         offs.push(() => k.lightYosef(false));
       }
-      for (const q of yl || []) { if (on) { q.m.emissive.setRGB(0.042, 0.034, 0.027); q.m.emissiveIntensity = 1; } else { q.m.emissive.copy(q.c); q.m.emissiveIntensity = q.i; } }
+      for (const q of yl || []) { if (on) { q.m.emissive.setRGB(0.011, 0.009, 0.007); q.m.emissiveIntensity = 1; } else { q.m.emissive.copy(q.c); q.m.emissiveIntensity = q.i; } }
       if (!on) yl = null;
     },
     // אור חם של מנורה על הפנים של הדמויות (npc): פליטה קטנה בחומרים המשותפים שלהן, בלי אור בסצנה ובלי קומפילציה. מתאפס בסוף השלב
@@ -219,7 +219,7 @@ export function createKit(M, s, st, E) {
         if (!mats.size) return;
         wf = [...mats]; offs.push(() => k.warmFaces(false));
       }
-      for (const m of wf || []) m.emissive.setRGB(...(on ? (m.name === 'npc-skin' ? [0.1, 0.056, 0.026] : [0.035, 0.022, 0.011]) : [0, 0, 0]));
+      for (const m of wf || []) m.emissive.setRGB(...(on ? (m.name === 'npc-skin' ? [0.045, 0.024, 0.011] : [0.008, 0.005, 0.003]) : [0, 0, 0]));
       if (!on) wf = null;
     },
     sound(id) { try { E.play(id); } catch { /* */ } },
