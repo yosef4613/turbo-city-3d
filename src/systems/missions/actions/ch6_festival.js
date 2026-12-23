@@ -435,7 +435,7 @@ function m28Gear(k) {
       if (!works && (ph === 'drop' || ph === 'load') && dist(p, WORKS) < 230) { works = true; buildWorks(k); }
       if (!L && dist(p, TOWER) < 150 && !inShop) {
         L = lighthouseRoom(k); L.gear(false); L.lamp(true);
-        st.spots = [{ ...L.rel(0, 0.95), y: L.F, h: L.A.mech.h }]; L.show(g.group);
+        st.spots = [{ x: L.A.gearFloor.x, y: L.F, z: L.A.gearFloor.z, h: L.A.mech.h }]; L.show(g.group);
         k.npc('shabtai', { x: L.A.outside.x + 0.6, z: L.A.outside.z + 1.7, h: Math.PI / 2 });
         if (N) N.wave('shabtai', true);
       }
@@ -448,7 +448,7 @@ function m28Gear(k) {
     target() {
       const p = E.pos();
       if (st.phase === 'pick' && ws && !(made && made.done)) { const q = rel(WS, 0, 2.7); return dist(p, q) < 1.6 || made ? null : { x: q.x, z: q.z, radius: 1.2, label: 'החרט' }; }
-      if (st.phase === 'place' && L) { const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label }; const q = st.spots[0]; return dist(p, q) <= 2 ? null : { ...L.rel(0, 1.55), radius: 1.2, label: 'המנגנון' }; }
+      if (st.phase === 'place' && L) { const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label }; const q = st.spots[0]; return dist(p, q) <= 2 ? null : { x: L.A.standLift.x, z: L.A.standLift.z, radius: 1.2, label: 'המנגנון' }; }
       return undefined;
     },
     objective() {
@@ -470,33 +470,40 @@ function alignBar() {
 // ---------- m28.s2 — כננת, יישור, סיבוב אחד ביד, הבהוב, ושיחה מול החלון ----------
 function m28Fit(k) {
   const { s, st, E, N } = k;
-  let phase = 'go', L = null, G = null, ropes = [], lift = null, turn = null, bar = null, t0 = 0, miss = 0, slide = 0, tick0 = 0, said = false, heard = false;
+  let phase = 'go', L = null, ropes = [], lift = null, turn = null, bar = null, t0 = 0, miss = 0, slide = 0, tick0 = 0, said = false, heard = false;
   const helper = () => ({ ...L.rel(-1.85, 1.21), y: L.F });
-  const hung = () => L.A.mech.y - 0.56; // הגובה של תחתית הגלגל כשהמרכז שלו מול הציר
-  const place = (u, dz, dx) => { const b = L.rel(-dz, 0.95 - dx), y = L.F + 0.02 + (hung() - L.F) * u; G.group.position.set(b.x, y, b.z); G.group.visible = !L.gearAt({ x: b.x, y: y + 0.56, z: b.z }); ropes.forEach((r, i) => { const top = L.A.hoist ? L.A.hoist.y : L.F + 2.85, bot = y + 1.08, q = L.rel(-dz + (i ? 0.16 : -0.16), 0.95 - dx); r.visible = u > 0.01 && dx < 0.5; r.position.set(q.x, (top + bot) / 2, q.z); r.scale.y = top - bot; }); };
+  // הגלגל הוא של החדר עצמו (L.gearAt): u — כמה עלה מהרצפה אל הכננת, sway — לצדדים, seat — נכנס אל הציר
+  const V3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const place = (u, sway, seat) => {
+    const f = L.A.gearFloor, h = L.A.hoist, m = L.A.gearSlot, z0 = f.z + (h.z - f.z) * ease(clamp(u * 1.25, 0, 1)), g = { x: f.x + (m.x - f.x) * u + sway, y: f.y + (m.y - f.y) * u, z: z0 + (m.z - z0) * seat, yaw: 0.5 * (1 - u) };
+    L.gearAt(g);
+    // השרשרת: מהוו שבתקרה אל שני צידי הגלגל
+    ropes.forEach((r, i) => { const x = g.x + (i ? 0.2 : -0.2), y = g.y + 0.42; V3.set(h.x - x, h.y - y, h.z - g.z); const len = V3.length(); r.visible = u > 0.01 && seat < 0.6; r.position.set((h.x + x) / 2, (h.y + y) / 2, (h.z + g.z) / 2); r.scale.y = len; r.quaternion.setFromUnitVectors(UP, V3.multiplyScalar(1 / len)); });
+  };
   function setup() {
     L = lighthouseRoom(k); L.gear(false); L.lamp(true);
     if (HELD) { try { HELD.group.visible = false; HELD.pulse = false; } catch { /* */ } HELD = null; }
-    G = makeProp('gear', { r: 0.5 }); G.group.rotation.y = L.A.mech.h; k.add(G.group); k.onDispose(() => { G.dispose(); });
+    k.onDispose(() => L.gearAt(null));
     const m = new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.6, metalness: 0.5 }), geo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6);
     ropes = [0, 1].map(() => { const r = new THREE.Mesh(geo, m); r.userData.free = true; k.add(r); return r; });
     place(0, 0, 0);
     k.npc('shabtai', helper(), { keep: false }); // לא בין המצלמה לגלגל
     k.look('shabtai', { x: L.A.mech.x, y: L.A.mech.y, z: L.A.mech.z });
-    lift = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 4.2, label: 'הרם את הגלגל בכננת', pose: 'pull',
+    lift = k.holdF({ at: L.A.standLift, r: 2.6, sec: 4.2, label: 'הרם את הגלגל בכננת', pose: 'pull',
       onProgress: (u) => { place(u, Math.sin(u * 20) * 0.03 * u, 0); if (k.t - tick0 > 0.42) { tick0 = k.t; k.sound('clank'); } },
-      onDone: () => { phase = 'align'; t0 = k.t; k.lock(true); k.cinema(true); k.cam({ ...L.shot('mech'), sec: 9, hold: true }); bar = alignBar(); k.note('שבתאי: "לאט… עכשיו רק ליישר מול הציר."'); } });
+      onDone: () => { phase = 'align'; t0 = k.t; k.lock(true); k.cinema(true); k.cam({ ...L.shot('lift'), sec: 9, hold: true }); bar = alignBar(); k.note('שבתאי: "לאט… עכשיו רק ליישר מול הציר."'); } });
     phase = 'lift'; k.dirty();
   }
   const zone = () => Math.min(0.62, 0.26 + miss * 0.09);
   const sway = () => Math.sin((k.t - t0) * Math.max(1.3, 2.1 - miss * 0.2));
   function seat() { phase = 'seat'; slide = 0; if (bar) bar.remove(); bar = null; k.sound('clank'); k.dirty(); }
   function startTurn() {
-    G.group.visible = false; ropes.forEach((r) => { r.visible = false; }); L.gearAt(null); L.gear(true); L.angle(0);
+    ropes.forEach((r) => { r.visible = false; }); L.gear(true); L.gearAt(null); L.angle(L.angleNow()); const a0 = L.angleNow();
+    try { k.P.teleport(L.A.standYosef.x, L.A.standYosef.z, L.A.standYosef.h); } catch { /* */ }
     k.sound('clank'); k.lock(false); k.cinema(false); k.cam(null);
     phase = 'turn';
     turn = k.holdF({ at: L.A.standYosef, r: 2.6, sec: 5, label: 'סובב סיבוב אחד ביד', pose: 'work',
-      onProgress: (u) => { if (!said) { said = true; k.say(lines(s, 'm28.06'), 'scene', () => { heard = true; }); } L.angle(ease(u) * Math.PI * 2); if (k.t - tick0 > 0.5) { tick0 = k.t; k.sound('clank'); } },
+      onProgress: (u) => { if (!said) { said = true; k.say(lines(s, 'm28.06'), 'scene', () => { heard = true; }); } L.angle(a0 + ease(u) * Math.PI * 2); if (k.t - tick0 > 0.5) { tick0 = k.t; k.sound('clank'); } },
       onDone: () => { phase = 'listen'; t0 = k.t; L.spin(0.7); k.lock(true); k.cinema(true); k.cam({ ...L.shot('mech'), sec: 6, hold: true }); } });
     k.dirty();
   }
@@ -535,7 +542,7 @@ function m28Fit(k) {
       if (phase === 'go') { if (dist(p, TOWER) < 60) setup(); return 'hold'; }
       if (phase === 'lift' && !lift.k && L.inside()) place(0, 0, 0); // הרצפה המדויקת ידועה רק בפנים
       if (phase === 'align') { const x = sway(); place(1, x * 0.34, 0); if (bar) bar.set(x, zone()); if (k.t - (k._al || 0) > 4) { k._al = k.t; k.alive(); } }
-      if (phase === 'seat') { slide = Math.min(1, slide + dt / 0.8); place(1, 0, ease(slide) * 0.9); if (slide >= 1) startTurn(); }
+      if (phase === 'seat') { slide = Math.min(1, slide + dt / 0.8); place(1, 0, ease(slide)); if (slide >= 1) startTurn(); }
       if (phase === 'listen' && k.t - t0 > 1.2 && (heard || k.t - t0 > 9)) flash();
       return 'hold';
     },
@@ -555,7 +562,7 @@ function m28Fit(k) {
       if (phase === 'go') return { x: PARK.x, z: PARK.z, radius: 15, label: 'המגדלור' };
       if (phase !== 'lift' && phase !== 'turn') return null;
       const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label };
-      const q = L.A.standYosef; return dist(p, q) <= 2.4 ? null : { x: q.x, z: q.z, radius: 1, label: 'הכננת' };
+      const q = phase === 'lift' ? L.A.standLift : L.A.standYosef; return dist(p, q) <= (phase === 'lift' ? 1.6 : 2.4) ? null : { x: q.x, z: q.z, radius: 1, label: 'הכננת' };
     },
     objective() {
       const h = phase === 'lift' ? lift : phase === 'turn' ? turn : null;
