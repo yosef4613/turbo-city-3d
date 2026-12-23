@@ -70,7 +70,7 @@ const CSS = `
 .tc-tw .bar b{font-variant-numeric:tabular-nums;color:#fff}.tc-tw .bar .nm b{letter-spacing:3px;color:#ff8a6a}
 .tc-tw .msg{position:absolute;left:50%;bottom:262px;transform:translateX(-50%);max-width:620px;padding:7px 16px;border-radius:12px;background:rgba(10,60,44,.93);border:1px solid #3fc58c;font-size:14.5px;text-align:center;opacity:0;transition:opacity .25s}
 .tc-tw .msg.bad{background:rgba(92,24,14,.95);border-color:#ff7a5c}.tc-tw .msg.on{opacity:1}
-.tc-tw .cards{position:absolute;right:14px;top:148px;width:292px;display:flex;flex-direction:column;gap:7px}
+.tc-tw .cards{position:absolute;left:14px;top:112px;width:284px;display:flex;flex-direction:column;gap:6px}
 .tc-tw .c{pointer-events:auto;cursor:pointer;border-radius:12px;padding:7px 11px;background:rgba(9,20,28,.96);border:1px solid rgba(255,255,255,.13);border-right:5px solid #57c8e8}
 .tc-tw .c.dep{border-right-color:#ffb84d}.tc-tw .c.truck,.tc-tw .c.doctor{border-right-color:#ff5d4a}
 .tc-tw .c.sel{background:rgba(16,44,58,.99);border-color:#8fe3ff;border-right-width:5px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
@@ -78,12 +78,13 @@ const CSS = `
 .tc-tw .c .t span{font-size:11.5px;color:#a7c3cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-tw .c .t em{margin-right:auto;font-style:normal;font-variant-numeric:tabular-nums;font-size:13px;color:#cfe9f2}
 .tc-tw .c .s{font-size:12.5px;color:#dcebef;margin-top:1px}.tc-tw .c .w{font-size:12px;margin-top:2px;color:#79e2ab}.tc-tw .c .w.no{color:#ff9d7d}
 .tc-tw .c .s.ask{color:#ffe08a}
+.tc-tw .c.mini{padding:5px 11px}.tc-tw .c.mini .s{display:none}.tc-tw .c.mini .w{display:none}
 .tc-tw .o{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tc-tw .o button{pointer-events:auto;cursor:pointer;font:600 12.5px/1 var(--tc-font,system-ui,sans-serif);color:#eaf4f6;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:7px 9px}
 .tc-tw .o button.on{background:#8fe3ff;color:#06222c;border-color:#8fe3ff}.tc-tw .o button.off{opacity:.4;text-decoration:line-through}
 .tc-tw .lb{position:absolute;left:0;top:0;direction:ltr;font-size:12px;padding:1px 7px;border-radius:6px;background:rgba(8,24,32,.72);color:#bfeaf8;white-space:nowrap;will-change:transform}
 .tc-tw .lb.dep{color:#ffd79a}.tc-tw .lb.sel{background:#8fe3ff;color:#06222c}
 .tc-tw .rt{position:absolute;left:0;top:0;width:74px;height:50px;margin:-25px 0 0 -37px;will-change:transform;background:linear-gradient(#8fe3ff,#8fe3ff) 0 0/16px 2px,linear-gradient(#8fe3ff,#8fe3ff) 0 0/2px 12px,linear-gradient(#8fe3ff,#8fe3ff) 100% 0/16px 2px,linear-gradient(#8fe3ff,#8fe3ff) 100% 0/2px 12px,linear-gradient(#8fe3ff,#8fe3ff) 0 100%/16px 2px,linear-gradient(#8fe3ff,#8fe3ff) 0 100%/2px 12px,linear-gradient(#8fe3ff,#8fe3ff) 100% 100%/16px 2px,linear-gradient(#8fe3ff,#8fe3ff) 100% 100%/2px 12px;background-repeat:no-repeat}
-@media (max-height:640px){.tc-tw .cards{top:140px;transform:scale(.84);transform-origin:top right}.tc-tw .rad{transform:scale(.8);transform-origin:bottom center}.tc-tw .msg{bottom:212px}}`;
+@media (max-height:640px){.tc-tw .cards{top:108px;transform:scale(.8);transform-origin:top left}.tc-tw .rad{transform:scale(.8);transform-origin:bottom center}.tc-tw .msg{bottom:212px}}`;
 
 function createScreen(st, s) {
   if (typeof document === 'undefined' || !document.body) return null;
@@ -112,7 +113,7 @@ function createScreen(st, s) {
       cards.appendChild(c); lbs.appendChild(l);
       n = { c, l, b: c.querySelector('b'), sub: c.querySelector('span'), em: c.querySelector('em'), s: c.querySelector('.s'), w: c.querySelector('.w'), o: c.querySelector('.o'), key: '' };
       n.b.textContent = it.name; nodes.set(it.id, n);
-      n.sub.textContent = it.kind === 'truck' ? '' : `${it.air}${it.city ? ' · ' + (it.kind === 'arr' ? 'מ' : 'ל') + it.city : ''} · ${it.color === 'wide' ? 'רחב' : 'רגיל'}`;
+      n.about = it.kind === 'truck' ? '' : `${it.air}${it.city ? ' · ' + (it.kind === 'arr' ? 'מ' : 'ל') + it.city : ''} · ${it.color === 'wide' ? 'רחב' : 'רגיל'}`;
     }
     return n;
   }
@@ -123,7 +124,8 @@ function createScreen(st, s) {
       const key = [sel, it.sel, it.req, it.safe, it.why, e, st.shift.status(it), it.hold > 0, it.opts.map((o) => (o.off ? 1 : 0)).join('')].join('|');
       if (n.key === key) continue;
       n.key = key;
-      n.c.className = 'c ' + it.kind + (it.tag ? ' ' + it.tag : '') + (sel ? ' sel' : '');
+      n.c.className = 'c ' + it.kind + (it.tag ? ' ' + it.tag : '') + (sel ? ' sel' : '') + (sel || it.req ? '' : ' mini');
+      n.sub.textContent = sel || it.req ? n.about : st.shift.status(it); // מי שלא מבקש כלום — שורה אחת
       n.em.textContent = e; n.s.textContent = (it.tag === 'doctor' ? 'עדיפות — נוסע צריך רופא. ' : '') + st.shift.status(it); n.s.className = 's' + (it.req ? ' ask' : '');
       n.w.textContent = it.req ? it.why : ''; n.w.className = 'w' + (it.safe ? '' : ' no');
       n.o.innerHTML = sel && it.req ? it.opts.map((o, k) => `<button data-k="${k}" class="${k === it.sel ? 'on' : ''}${o.off ? ' off' : ''}">${o.label}</button>`).join('') : '';
@@ -231,6 +233,7 @@ function goUp(M, s, st, E) {
   if (st.gate) { st.gate.userData.dispose(); st.gate = null; }
   st.view = { x: 1750, y: 3, z: 3545, fov: 46 };
   camera(st, E, 0, true);
+  try { U.closeBrief(); } catch { /* */ } // כרטיס ההוראות יושב במקום של כרטיסי הטיסות (J מחזיר אותו)
   st.screen = createScreen(st, s);
   st.phase = 'work';
   st.fx = addFx({ frame: () => { const c = E.api('render').camera(); if (st.screen && c) st.screen.labels(c); } });
@@ -250,7 +253,8 @@ function camera(st, E, dt, first) {
   }
   const k = first ? 1 : 1 - Math.exp(-3.2 * dt);
   v.x += (tx - v.x) * k; v.y += (ty - v.y) * k; v.z += (tz - v.z) * k; v.fov += (fov - v.fov) * k;
-  if (st.cab) st.cab.visible = v.fov > 24; // במשקפת — בלי מסגרות החלון
+  // במשקפת, וכל פעם שמביטים אל קו הגישה (מערבה, מעל השדה) — בלי עמודי החלון: שום דבר לא חוצה את התמונה
+  if (st.cab) st.cab.visible = v.fov > 24 && !(it && it.kind === 'arr' && (it.p.phase === 'approach' || it.p.phase === 'flare' || it.p.phase === 'climb'));
   const dx = v.x - CAB.x, dz = v.z - CAB.z, L = Math.hypot(dx, dz) || 1, cx = CAB.x + (dx / L) * CAB.r, cz = CAB.z + (dz / L) * CAB.r;
   if (first) P.cameraCut({ x: cx, y: CAB.y, z: cz, lx: v.x, ly: v.y, lz: v.z, fov: v.fov, duration: 9999, then: 'hold', hard: true });
   else if (!P.cameraMove(cx, CAB.y, cz, v.x, v.y, v.z, v.fov)) P.cameraCut({ x: cx, y: CAB.y, z: cz, lx: v.x, ly: v.y, lz: v.z, fov: v.fov, duration: 9999, then: 'hold', hard: true });
