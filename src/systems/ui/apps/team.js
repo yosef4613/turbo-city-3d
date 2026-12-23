@@ -53,7 +53,7 @@ export default function create(K) {
 
   // התשלום הצפוי: {text, label} — "₪X–Y" או "~₪X"
   function payOf(eid) {
-    const infos = quoteInfos(eid);
+    const infos = quoteInfos(eid) || (career(eid) && career(eid).quote) || [{ distance: 700 }, { distance: 2400, smooth: 1, damage: 0 }];
     if (!infos) return null;
     const qs = infos.map((i) => U.api('economy', 'jobQuote', eid, i)).filter((q) => q && Number.isFinite(q.pay));
     if (!qs.length) return null;
@@ -65,8 +65,12 @@ export default function create(K) {
     return { text, label: q.label || '', env: q.mul && q.mul.env > 1 ? q.mul.env : 0, rankMul: q.mul && q.mul.rank > 1 ? q.mul.rank : 0 };
   }
 
+  // הקריירות החדשות (r5-careers, missions/jobs/careers): התיאור, הצבע וטווח השכר מגיעים מהמודול של כל קריירה
+  const career = (id) => (U.api('missions', 'careers') || []).find((c) => c.id === id) || null;
+  const desk = () => { try { return (U.ctx.api('missions') || {}).desk || null; } catch { return null; } };
   function lockReason(j, list) {
-    const after = JOB_AFTER[j.id];
+    if (j.lic) { const D = desk(); return (D && D.reason(j.id)) || 'נדרש רישיון'; }
+    const after = JOB_AFTER[j.id] || j.after;
     if (after && !(U.api('missions', 'isDone', after))) {
       const m = list.find((x) => x.id === after);
       return m && m.title ? 'נפתחת אחרי המשימה: ' + m.title : 'תיפתח בהמשך הסיפור';
@@ -78,13 +82,15 @@ export default function create(K) {
 
   function startJob(j) {
     if (U.api('missions', 'active')) { U.toast('קודם לסיים את המשימה הפעילה', { kind: 'warn', icon: 'missions' }); return; }
-    if (U.api('missions', 'startJob', j.id)) { U.toast('עבודה: ' + j.name + ' — יוצאים לדרך!', { kind: 'ok', icon: ICON[j.id] || 'missions' }); K.close(); }
+    if (U.api('missions', 'startJob', j.id)) { U.toast('עבודה: ' + j.name + ' — יוצאים לדרך!', { kind: 'ok', icon: ICON[j.id] || (career(j.id) || {}).icon || 'missions' }); K.close(); }
     else U.toast('העבודה לא זמינה כרגע', { kind: 'warn' });
   }
 
   function jobCard(j, ej, busy, list) {
     const avail = !!j.available && !busy;
-    const col = tok[COLOR[j.id] || 'tc-blue'] || tok['tc-blue'];
+    const cr = career(j.id), icon = ICON[j.id] || (cr && cr.icon) || 'missions';
+    const col = tok[COLOR[j.id] || (cr && cr.color) || 'tc-blue'] || tok['tc-blue'];
+    const D = desk(), sp = D && ej ? D.special(j.id) : null;
     const pay = ej ? payOf(ECON_ID[j.id] || j.id) : null;
     const reason = !j.available ? lockReason(j, list) : busy ? 'קודם לסיים את המשימה הפעילה' : null;
     const side = avail ? h('span', { class: 'pill ok jb-go', text: 'התחל' }) : h('span', { class: 'jb-lock' }, iconEl('lock', 16, tok['tc-mut']));
@@ -99,14 +105,18 @@ export default function create(K) {
     const extra = [];
     if (pay && pay.env) extra.push('בונוס לילה/סערה ×' + pay.env);
     if (ej && ej.count) extra.push('בוצעה ' + ej.count + ' פעמים · הרווחת ' + fmtMoney(ej.earned));
-    return h('button', { class: 'jb-card tc-interactive' + (avail ? '' : ' locked'), data: { nav: '1', id: 'job_' + j.id, job: j.id }, vars: { '--jc': col }, on: { click: () => (avail ? startJob(j) : U.toast(reason || 'העבודה נעולה', { kind: 'info', icon: 'lock' })) } },
+    // משימה מיוחדת לדרגה (074v_econ econSpecialFor): העבודה הבאה בלי אף פגיעה — פי 2
+    if (sp && sp.armed) extra.push('משימה מיוחדת · דרגה ' + sp.armed + ' — העבודה הבאה בלי פגיעה, פי 2');
+    const spBtn = sp && sp.rank && !sp.armed && j.available ? btn('קבל משימה מיוחדת · דרגה ' + sp.rank, () => { D.arm(j.id); K.refresh(); }, '', 'trophy') : null;
+    const card = h('button', { class: 'jb-card tc-interactive' + (avail ? '' : ' locked'), data: { nav: '1', id: 'job_' + j.id, job: j.id }, vars: { '--jc': col }, on: { click: () => (avail ? startJob(j) : U.toast(reason || 'העבודה נעולה', { kind: 'info', icon: 'lock' })) } },
       h('div', { class: 'jb-row' },
-        h('div', { class: 'jb-ic' }, iconEl(ICON[j.id] || 'missions', 26, col)),
-        h('div', { class: 'jb-tx' }, h('b', { text: j.name }), h('small', { class: reason && !j.available ? 'why' : '', text: reason || DESC[j.id] || '' })),
+        h('div', { class: 'jb-ic' }, iconEl(icon, 26, col)),
+        h('div', { class: 'jb-tx' }, h('b', { text: j.name + (sp && sp.gold ? ' 🥇' : '') }), h('small', { class: reason && !j.available ? 'why' : '', text: reason || DESC[j.id] || (cr && cr.desc) || '' })),
         side),
       h('div', { class: 'jb-row2' }, payEl, rankPill),
       meter,
       extra.length ? h('small', { class: 'jb-extra', text: extra.join(' · ') }) : null);
+    return spBtn ? h('div', { class: 'jb-wrap' }, card, spBtn) : card;
   }
 
   function view() {

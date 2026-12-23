@@ -209,3 +209,7 @@
 .tcui:has(.phone-wrap.on[data-mode='garage']) .hud-tr { right: 500px; }
 .tcui .phone .gr-upg .dots i { background: var(--ui-edge-hi); }
 .tcui .phone .gr-upg .dots i.on { background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); }
+
+/* r5-careers: לשונית חישוקים וגג */
+.tcui .phone .gr-rim { width: 46px; height: 46px; display: block; }
+.tcui .phone .gr-swb.cur .gr-rim { filter: drop-shadow(0 0 5px var(--tc-gold)); }

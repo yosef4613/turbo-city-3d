@@ -8,6 +8,7 @@ import './garage.css';
 const TABS = [
   { id: 'upgrades', name: 'שדרוגים', icon: 'upgrades' },
   { id: 'paint', name: 'צבע', icon: 'sliders' },
+  { id: 'style', name: 'חישוקים', icon: 'wheel' },
   { id: 'cars', name: 'רכבים', icon: 'car' },
   { id: 'repair', name: 'תיקון', icon: 'wrench' },
 ];
@@ -16,7 +17,19 @@ const PART_ICON = { engine: 'gear', brakes: 'target', grip: 'wheel', nitro: 'bol
 const STATS = [['speed', 'מהירות'], ['accel', 'תאוצה'], ['brake', 'בלימה'], ['grip', 'אחיזה'], ['nitro', 'ניטרו']];
 const CLASS_NAME = { story: 'הסיפור', city: 'עירונית', work: 'עבודה', offroad: 'שטח', sport: 'ספורט', luxury: 'יוקרה', super: 'מכונית־על' };
 const CLASS_TONE = { story: 'ui-tone-teal', city: 'ui-tone-blue', work: 'ui-tone-sand', offroad: 'ui-tone-green', sport: 'ui-tone-red', luxury: 'ui-tone-gold', super: 'ui-tone-orange' };
-const KIND_NAME = { upgrade: 'שדרוג', paint: 'צבע', vehicle: 'רכב' };
+const KIND_NAME = { upgrade: 'שדרוג', paint: 'צבע', vehicle: 'רכב', rim: 'חישוקים', roof: 'גג' };
+// ציור קטן של כל חישוק (r5-careers) — אותם שמות כמו GARAGE_RIMS ב-vehicles/mesh_wheel.js: [מספר חישורים, רוחב, צבע]
+const RIM_ART = { alloy: [5, 9, '#cfd5da'], multi: [15, 2.6, '#cfd5db'], ten: [10, 4, '#8e949a'], aero: [5, 15, '#30353a'], steel: [0, 0, '#ece7da'], sport: [5, 6, '#969da5', 1], seven: [7, 6.5, '#d9ab4e'], chrome: [9, 10.5, '#f2f6f9'] };
+function rimSvg(id) {
+  const [n, w, c, y] = RIM_ART[id] || RIM_ART.alloy;
+  let s = '<circle cx="32" cy="32" r="31" fill="#1d1e20"/><circle cx="32" cy="32" r="24" fill="#0d0e10"/><circle cx="32" cy="32" r="13" fill="#6c7176"/>';
+  if (!n) s += `<circle cx="32" cy="32" r="23" fill="${c}"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = (k / 8) * Math.PI * 2; return `<circle cx="${32 + Math.cos(a) * 17}" cy="${32 + Math.sin(a) * 17}" r="2.6" fill="#1a1b1d"/>`; }).join('') + '<circle cx="32" cy="32" r="9" fill="#dfe4e8" stroke="#9aa0a6"/>';
+  for (let k = 0; k < n; k++) {
+    const d = (k / n) * 360;
+    s += y ? `<g transform="rotate(${d} 32 32)"><path d="M29 32L30 20L24 9.6L28 8.6L32 17L36 8.6L40 9.6L34 20L35 32Z" fill="${c}"/></g>` : `<g transform="rotate(${d} 32 32)"><path d="M${32 - w * 0.36} 32L${32 - w / 2} 9L${32 + w / 2} 9L${32 + w * 0.36} 32Z" fill="${c}"/></g>`;
+  }
+  return s + `<circle cx="32" cy="32" r="23.4" fill="none" stroke="${id === 'aero' ? '#c2c8ce' : c}" stroke-width="2.4"/>` + (n ? `<circle cx="32" cy="32" r="6" fill="${c}"/><circle cx="32" cy="32" r="2.6" fill="#141619"/>` : '');
+}
 const BACK_KEYS = new Set(['Backspace']);
 
 export default function createGarage(K) {
@@ -35,6 +48,7 @@ export default function createGarage(K) {
     if (kind === 'upgrade') res = eco('previewUpgrade', key);
     else if (kind === 'paint') res = eco('previewPaint', key);
     else if (kind === 'vehicle') res = eco('previewVehicle', key);
+    else res = eco('previewStyle', kind, key); // rim | roof
     if (!res) {
       U.toast(kind === 'paint' ? 'כדי לראות צבע — שב ברכב' : 'התצוגה לא זמינה כרגע', { kind: 'warn' });
       return;
@@ -52,7 +66,7 @@ export default function createGarage(K) {
   function stepPreview(d) {
     const pv = S.pv;
     if (!pv || pv.kind === 'upgrade') return;
-    const list = pv.kind === 'paint' ? (eco('paintCatalog') || []).map((c) => c.id) : ((eco('garageView') || {}).vehicles || []).map((c) => c.id);
+    const list = pv.kind === 'rim' || pv.kind === 'roof' ? (((eco('styleCatalog') || {})[pv.kind + 's']) || []).map((c) => c.id) : pv.kind === 'paint' ? (eco('paintCatalog') || []).map((c) => c.id) : ((eco('garageView') || {}).vehicles || []).map((c) => c.id);
     if (!list.length) return;
     const cur = pv.kind === 'paint' ? (eco('paintCatalog') || []).findIndex((c) => c.id === pv.key || c.hex === pv.res.color) : list.indexOf(pv.key);
     const next = list[((cur < 0 ? 0 : cur) + d + list.length) % list.length];
@@ -66,10 +80,11 @@ export default function createGarage(K) {
     if (live) ok = !!eco('confirmPreview');
     else if (pv.kind === 'upgrade') ok = !!eco('buyUpgrade', pv.key);
     else if (pv.kind === 'vehicle') ok = !!eco('buyVehicle', pv.key);
+    else if (pv.kind === 'rim' || pv.kind === 'roof') ok = !!eco('buyStyle', pv.kind, pv.key);
     else if (pv.kind === 'paint') { const vid = U.api('player', 'vehicle'); ok = !!(vid && eco('paint', vid, pv.key)); }
     if (ok) {
       const nm = pv.kind === 'upgrade' ? partTitle(pv.key, pv.res.level) : pv.res.name;
-      U.toast(pv.kind === 'vehicle' ? 'קנית: ' + nm + '! הוא מחכה בחניה מול המוסך' : pv.kind === 'paint' ? 'נצבע: ' + nm : 'הותקן: ' + nm, { kind: 'ok', icon: pv.kind === 'paint' ? 'check' : pv.kind === 'vehicle' ? 'key' : 'upgrades' });
+      U.toast(pv.kind === 'vehicle' ? 'קנית: ' + nm + '! הוא מחכה בחניה מול המוסך' : pv.kind === 'paint' ? 'נצבע: ' + nm : pv.kind === 'roof' ? 'הגג נצבע: ' + nm : 'הותקן: ' + nm, { kind: 'ok', icon: pv.kind === 'paint' ? 'check' : pv.kind === 'vehicle' ? 'key' : 'upgrades' });
       S.pv = null;
       if (live) eco('endPreview');
       K.rerender();
@@ -203,6 +218,21 @@ export default function createGarage(K) {
     return out;
   }
 
+  // חישוקים וגג (r5-careers, economy/style.js)
+  function rimEl(id) { const e = h('span', { class: 'gr-rim' }); e.innerHTML = `<svg viewBox="0 0 64 64" width="100%" height="100%">${rimSvg(id)}</svg>`; return e; }
+  function styleTab(gv, wide) {
+    const c = eco('styleCatalog');
+    if (!c || !gv.vehicle) return [h('div', { class: 'gr-note' }, iconEl('car', 16, tok['tc-warn'], 'ico', 2.2), h('span', { text: 'חישוקים וגג — על הרכב שאתה נוהג בו. שב ברכב ובוא.' }))];
+    if (!c.ok) return [h('div', { class: 'gr-note' }, iconEl('lock', 16, tok['tc-warn'], 'ico', 2.2), h('span', { text: 'לרכב הזה אי אפשר להחליף חישוקים או גג.' }))];
+    const cell = (kind, r, vis) => h('button', { class: 'gr-swb tc-interactive' + (r.on ? ' cur' : ''), title: r.name, data: { nav: '1', id: kind + '_' + r.id }, on: { click: () => startPreview(kind, r.id) } }, vis, h('span', { text: r.name }));
+    return [
+      h('div', { class: 'gr-sec' }, h('span', { text: 'חישוקים' }), h('small', {}, num(c.rims.length), ' סוגים · ', money(c.rims[0] ? c.rims[0].price : 0), ' לסט')),
+      h('div', { class: 'gr-swatches' + (wide ? ' wide' : '') }, ...c.rims.map((r) => cell('rim', r, rimEl(r.id)))),
+      h('div', { class: 'gr-sec' }, h('span', { text: 'צבע הגג' }), h('small', {}, money(c.roofs[1] ? c.roofs[1].price : 0), ' לצביעה')),
+      h('div', { class: 'gr-swatches' + (wide ? ' wide' : '') }, ...c.roofs.map((r) => cell('roof', r, swatch(r.hex || (gv.vehicle.color || '#888'), wide ? 44 : 38)))),
+    ];
+  }
+
   function carsTab(gv) {
     const list = gv.vehicles || [];
     const mine = list.filter((v) => v.owned).length;
@@ -263,6 +293,13 @@ export default function createGarage(K) {
       vis = swatch(r.color, 44, 'pv');
       if (reason === 'אין מספיק כסף' && gv.money >= price) reason = null; else if (!reason && gv.money < price) reason = 'אין מספיק כסף';
       if (gv.vehicle && gv.vehicle.color && String(gv.vehicle.color).toLowerCase() === String(r.color).toLowerCase()) sub = 'הצבע הנוכחי שלך';
+    } else if (pv.kind === 'rim' || pv.kind === 'roof') {
+      const list = ((eco('styleCatalog') || {})[pv.kind + 's']) || [], i = list.findIndex((c) => c.id === pv.key), c = list[i] || {};
+      idx = [i + 1, list.length];
+      owned = !!c.on;
+      sub = pv.kind === 'rim' ? 'סט של ארבעה חישוקים' : c.hex ? 'גג בצבע אחר' : 'הצבע של הרכב';
+      vis = pv.kind === 'rim' ? rimEl(pv.key) : swatch(c.hex || (gv.vehicle && gv.vehicle.color) || '#888', 44, 'pv');
+      if (owned) reason = null; else if (reason === 'אין מספיק כסף' && gv.money >= price) reason = null; else if (!reason && gv.money < price) reason = 'אין מספיק כסף';
     } else {
       const list = gv.vehicles || [];
       const i = list.findIndex((c) => c.id === pv.key);
@@ -315,7 +352,7 @@ export default function createGarage(K) {
       return out;
     }
     out.push(carCard(gv, wide), tabs());
-    const body = S.tab === 'paint' ? paintTab(gv, wide) : S.tab === 'cars' ? carsTab(gv) : S.tab === 'repair' ? repairTab(gv) : upgradesTab(gv);
+    const body = S.tab === 'paint' ? paintTab(gv, wide) : S.tab === 'style' ? styleTab(gv, wide) : S.tab === 'cars' ? carsTab(gv) : S.tab === 'repair' ? repairTab(gv) : upgradesTab(gv);
     out.push(h('div', { class: 'gr-body t-' + S.tab }, ...body));
     out.push(h('div', { class: 'gr-hint', text: 'לחיצה על פריט — תצוגה על הרכב לפני קנייה' }));
     return out;

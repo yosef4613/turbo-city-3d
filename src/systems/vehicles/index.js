@@ -38,6 +38,8 @@ import { createCockpit, cabinEye } from './cockpit.js';
 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
 // שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
+import { GARAGE_RIMS } from './mesh_wheel.js';
+const _rc = new THREE.Color();
 const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
@@ -103,6 +105,21 @@ export default function create() {
   // ---------- גאומטריה ----------
   const wheelStyle = (info) => info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
   const wheelKey = (info, lod) => `${info.r.toFixed(3)}:${info.tw}:${wheelStyle(info)}:${lod ? 1 : 0}`;
+  // r5-careers: חישוקים שהותקנו במוסך — גאומטריה לפי הרכב ולא לפי הדגם (מאותו מטמון; עד אז — של הדגם)
+  function wheelsOf(v, G, far) {
+    if (!v.rim || !G.wheelGeo) return G.wheelGeo;
+    const k = `${v.info.r.toFixed(3)}:${v.info.tw}:${v.rim}:${far ? 1 : 0}`;
+    if (!wheelCache.has(k)) wheelCache.set(k, buildWheel(v.info.r, v.info.tw, v.rim, far));
+    return wheelCache.get(k);
+  }
+  const canStyle = (info) => info.kind === 'car' && !info.form && !info.livery && !info.cabOnly;
+  // גג בצבע אחר: uRoof — הצבע, ו-w הגובה שממנו ומעלה הוא "גג" (0 — כבוי)
+  function roofOn(v) {
+    if (!v.vis) return;
+    const u = v.vis.paint.userData.U.uRoof.value;
+    if (!v.roof) { u.w = 0; return; }
+    _rc.set(v.roof); u.set(_rc.r, _rc.g, _rc.b, v.info.h * 0.9);
+  }
   function geomsFor(type, lod) {
     const key = type + (lod ? ':far' : '');
     if (geoCache.has(key)) return geoCache.get(key);
@@ -232,7 +249,7 @@ export default function create() {
     grp.add(shell, glass, detail, lights, glow);
     let wheels = null;
     if (G.wheelGeo) {
-      wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
+      wheels = new THREE.InstancedMesh(wheelsOf(v, G, !near0), detailMaterial(e), 4);
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // צבע מופע לבן מראש: render/variants.js מוסיף אותו גם ככה, אבל כשזה קורה באמצע הציור הראשון three כבר דילג על העלאת
@@ -264,6 +281,7 @@ export default function create() {
     }
     v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
     if (!near0) detail.visible = false;
+    if (v.roof) roofOn(v);
     v.vis._acc = 0;
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
@@ -564,8 +582,20 @@ export default function create() {
       const v = list.get(id);
       if (!v) return null;
       const o = pub(v);
-      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null };
+      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null, rim: v.rim || null, roof: v.roof || null };
     },
+    // r5-careers — עיצוב מהמוסך: setStyle(vid, {rim: 'chrome'|null, roof: '#rrggbb'|null}) → bool · style(vid) → {rim, roof, ok}
+    setStyle(id, s) {
+      const v = list.get(id);
+      if (!v || !s || !canStyle(v.info)) return false;
+      if (s.rim !== undefined) { v.rim = GARAGE_RIMS.some((r) => r[0] === s.rim) ? s.rim : null; if (v.vis && v.vis.wheels) v.vis.wheels.geometry = wheelsOf(v, geomsFor(v.type, v.vis.lod), v.vis.lod); }
+      if (s.roof !== undefined) { v.roof = /^#[0-9a-f]{6}$/i.test(s.roof || '') ? s.roof : null; roofOn(v); }
+      return true;
+    },
+    style(id) { const v = list.get(id); return v ? { rim: v.rim || null, roof: v.roof || null, own: wheelStyle(v.info), ok: canStyle(v.info) } : null; },
+    rims: () => GARAGE_RIMS.map(([id, name]) => ({ id, name })),
+    // setLimp(vid, מ"ש|0): המנוע לא מושך מעבר למהירות הזאת (מיכל ריק — economy/fuel.js); 0 — רגיל
+    setLimp(id, ms) { const v = list.get(id); if (v) v.limp = Math.max(0, Number(ms) || 0); },
     // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
     setDamage(id, d) {
       const v = list.get(id);
@@ -1211,7 +1241,7 @@ export default function create() {
         // רכב שנולד לפני שהדגם הקרוב היה מוכן נוצר עם הפרטים של הרחוק (ריקים) — בלי ההחלפה הזאת הוא נשאר "קופסה חלקה" לתמיד
         if (!far) { vis.detail.geometry = G.detail; if (G.glowGeo) vis.glow.geometry = G.glowGeo; }
         vis.detail.visible = !far;
-        if (vis.wheels) vis.wheels.geometry = G.wheelGeo;
+        if (vis.wheels) vis.wheels.geometry = wheelsOf(v, G, far);
         vis.lod = far;
       }
       // (כתיבת מספר עשרוני ל-value של uniform מקצה — כותבים רק כשהערך השתנה)
