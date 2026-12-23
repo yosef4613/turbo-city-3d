@@ -130,6 +130,7 @@ walkin (חדשה: כל 49 הנכסים, ברגל וברכב) · assets · compan
 | 1 | r5-biz-inside (78) | 03aff45e, והסוף 38e573a0 | סבב מלא |
 | 2 | r5-shops (83) | b317a1c0, a9cc1d5e | סבב מלא: smoke, missions 146, save 51, inside 727, biz 97, own 17, mall 42, rooms 570, economy, ui, signs, pedestrians, traffic |
 | 2ב | הסוף של r5-shops ו-int-21 | 5b3dca16, 747c5a71 | smoke, mall, own, save, apps, signs, assets, walkin, play, check_build |
+| 2ג | r5-shops ‏516d77ad (ויטרינות אמיתיות, שקית ביד, סיבוב קניות) ו-int-21 | 77103cb3 | סבב מלא 26/26 ו-check_build: missions 146, inside 727, rooms 570, save 51, tour 37, play |
 | 3 | r5-careers (89) | ממתין להודעת סיום | התנגשות ב-`economy/index.js` וב-`ui/index.js` |
 | 4 | r5-side-a, r5-side-b (79, 80) | ממתין להודעת סיום | לבדוק שסוגי השלבים נרשמו, לא רק smoke |
 
