@@ -4,13 +4,15 @@
 //  ב) נסיעות של 200/800/3000 מ' בכמה מהירויות: הפסקות 0.35–6 שנ', הסדר נשמר, מסיימים לפני ההגעה, ולא מחכים אחריה מעל 6 שנ'.
 //  ג) עצירה באמצע · תאונה (חזקה / קלה / רצופה) · יציאה וחזרה · משטרה · שורת חיבור.
 //  ד) שורות אירוע: סדר ותפוגה · ביטול · שורה בלי הקלטה · שדה hold · התנהגות קיימת (play, skip, hold, מצב fast).
+//  ו) שורת סיפור בלי הקלטה (כתובית בלבד) · רשת הביטחון מתחילת הקול · שורות של שלב קודם (m09) · הממשק של audio (43): at/offset, voiceAlive, preload.
+//  ז) תגובות (react) · clip · sayAt · noRing.
 //  ה) הנתונים: durations.json מול index.json, וכל שורות הנסיעה של הסיפור עצמו.
 // שימוש: node tests/missions/travel_node.mjs [-v]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createComms } from '../../src/systems/missions/comms.js';
-import { TRAVEL, gapRange, lineSec, planTravel, sayHow, isHardHit } from '../../src/systems/missions/travel.js';
+import { TRAVEL, gapRange, lineSec, planTravel, sayHow, isHardHit, createSayAt } from '../../src/systems/missions/travel.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const J = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
@@ -228,6 +230,105 @@ for (const m of [200, 800, 3000]) for (const kmh of [30, 60, 110]) {
   ok('ד: מצב fast — כל השורות, מהר, בלי קטיעות אירוע', F.ids() === TALK.map((l) => l.id).join(' ') && !F.C.busy(), F.ids());
   const Q = world({ recs: REC }); Q.rem = 5000; Q.v = 14; Q.travel({ lines: TALK.slice(0, 2) }); Q.C.play({ lines: [L('q', 'rivi', 'רגיל')] }, { owner: 'x' }); Q.run(30);
   ok('ד: קבוצה רגילה אחרי נסיעה — לא מחכה להפסקות ארוכות', Q.ids() === 'a1 a2 q' && Q.gaps()[0] < 0.5, Q.gaps().join(' '));
+}
+
+// ---------- ו) בסיס: בלי קול ממוחשב, רשת הביטחון, שלב קודם, הממשק של 43 ----------
+// שמע מדומה כמו של מכונה 43: תור אחד, עצירה בדעיכה (voice-end אחרי 0.3 שנ' עם at/left/cut/why), offset, voiceAlive, preload
+function world43(recs, o = {}) {
+  const W = world({ recs, ...o.w });
+  const Q = [], calls = { stop: [], preload: [], say: [], sub: [], phone: [] };
+  let n = 0;
+  const audio = {
+    say(who, text, p) { const off = p.offset || 0; const v = { id: 'q' + ++n, line: p.lineId, dur: (recs[p.lineId] || 3) - off, off, on: false, fade: null }; calls.say.push({ ...p, t: W.t }); Q.push(v); return v.id; },
+    stopVoice(id, how, why) { calls.stop.push({ id, how, why }); const v = Q.find((x) => x.id === id); if (v && !v.fade) { v.at = v.on ? Math.floor((v.off + W.t - v.t0)) : 0; v.fade = W.t + 0.3; v.why = why; } },
+    ticker() {},
+    ...(o.bare ? {} : { voiceAlive: (id) => Q.some((v) => v.id === id), preload: (k) => calls.preload.push(k) }),
+  };
+  const ui = { phoneMessage: (w, text, p) => calls.phone.push({ id: p.lineId, app: p.app }), subtitle: (w, text, ms) => calls.sub.push({ text, ms, t: W.t }), toast() {} };
+  W.C = createComms({ api: (id) => (id === 'audio' ? audio : ui), chars: new Map(), dur: o.noDur ? undefined : (id) => recs[id], vid: () => W.vid, recorded: o.recorded });
+  W.step = () => {
+    W.t += DT; W.rem = Math.max(0, W.rem - W.v * DT);
+    const v = Q[0];
+    if (v && !v.on && !v.fade) { v.on = true; v.t0 = W.t; W.log.push({ id: v.line, a: W.t, off: v.off }); W.C.event('audio:voice-start', { id: v.id, duration: v.dur }); }
+    if (v && (v.fade ? W.t >= v.fade : W.t - v.t0 >= v.dur)) { Q.shift(); const l = W.log.findLast((x) => x.id === v.line); if (l) { l.b = W.t; l.cut = !!v.fade; } W.C.event('audio:voice-end', v.fade ? { id: v.id, cut: 'word', at: v.at, left: Math.max(0, v.off + v.dur - v.at), why: v.why } : { id: v.id, cut: null, at: null, left: 0, why: 'end' }); }
+    W.C.tick(DT);
+  };
+  return Object.assign(W, { audio, calls });
+}
+{
+  const S = [L('m50.01', 'rivi', 'שורה שעוד לא הוקלטה.'), L('m50.02', 'yosef', 'וגם זאת.'), L('m50.03', 'rivi', 'זאת מוקלטת.')];
+  const W = world43({ 'm50.03': 2 }, { recorded: (k) => k === 'm50.03' }); W.rem = 2000; W.v = 14;
+  W.travel({ kind: 'call', lines: S }); W.run(20);
+  ok('ו: שורת סיפור בלי הקלטה — כתובית וכרטיס שיחה, בלי say; התור ממשיך', W.ids() === 'm50.03' && W.calls.sub.length === 2 && W.calls.phone.length === 3 && W.calls.say.length === 1 && !W.C.busy(), JSON.stringify(W.calls.say));
+  ok('ו: הכתובית השנייה אחרי זמן קריאה', W.calls.sub[1].t - W.calls.sub[0].t >= W.calls.sub[0].ms / 1000);
+  const X = world43({}, { recorded: () => false }); X.C.play({ lines: [L('crew.rivi.01', 'rivi', 'פטפוט')] }, { owner: 'crew' }); X.run(1);
+  ok('ו: שורה שאינה של הסיפור — כרגיל', X.calls.say.length === 1);
+}
+for (const bare of [false, true]) {
+  const tag = bare ? ' (audio בלי voiceAlive)' : '';
+  const W = world43({ z1: 18, a1: 5, a3: 2 }, { bare });
+  W.audio.say('rivi', 'דובר אחר, ארוך', { lineId: 'z1' }); W.C.play({ lines: [TALK[0], TALK[2]] }, { owner: 'm' }); W.run(40);
+  ok('ו: שורה שחיכתה 18 שנ׳ מאחורי דובר אחר נשמעת במלואה' + tag, W.ids() === 'z1 a1 a3' && W.log.every((l) => !l.cut) && !W.calls.stop.length, JSON.stringify(W.log));
+  const X = world43({ a1: 30, a3: 2 }, { bare, noDur: true }); X.C.play({ lines: [TALK[0], TALK[2]] }, { owner: 'm' }); X.run(45);
+  ok('ו: הקלטה ארוכה מהטקסט (30 שנ׳, בלי טבלת אורכים) לא נחתכת' + tag, X.ids() === 'a1 a3' && !X.log[0].cut && near(X.log[0].b - X.log[0].a, 30, 0.1), JSON.stringify(X.log));
+}
+{
+  // m09: ההזמנה של גדעון (הפתיח, בדרך) לא נאמרת אחרי שכבר הגיעו אליו
+  const INTRO = [L('i1', 'gideon', 'גדעון ברק, מגה מוטורס.'), L('i2', 'gideon', 'קפוץ אליי לקפה.')], SAY = [L('s1', 'rivi', 'נו?'), L('s2', 'yosef', 'נוסע.', { keep: true })];
+  const recs = { i1: 5, i2: 5, s1: 2, s2: 2, t1: 3 };
+  const W = world43(recs); W.rem = 100; W.v = 20;
+  W.travel({ kind: 'call', lines: INTRO }, { leg: 's1' }); W.travel({ kind: 'call', lines: SAY }, { leg: 's1' });
+  W.run(2); W.C.arrive('m'); W.C.play({ lines: [L('t1', 'gideon', 'ברוך הבא.')] }, { owner: 'm' }); W.run(20);
+  ok('ו: m09 — הגיעו: ההזמנה שלא נאמרה נזרקת, keep נשמעת, ואז השיחה של השלב הבא', W.ids() === 'i1 s2 t1', W.ids());
+  const X = world43(recs); X.rem = 2000; X.v = 14; X.travel({ kind: 'call', lines: INTRO }, { leg: 's1' }); X.travel({ kind: 'call', lines: SAY }, { leg: 's1' }); X.run(40);
+  ok('ו: דרך ארוכה — הפתיח ושורות השלב, שניהם', X.ids() === 'i1 i2 s1 s2', X.ids());
+  const Y = world43(recs); Y.rem = 2000; Y.v = 14; Y.travel({ lines: INTRO }, { leg: 's1' }); Y.run(1); Y.travel({ lines: SAY }, { leg: 's1:drop' }); Y.run(20);
+  ok('ו: קטע דרך חדש (אחרי האיסוף) זורק את מה שנשאר מהקודם', Y.ids() === 'i1 s1 s2', Y.ids());
+  const def = { lines: INTRO };
+  ok('ו: sayHow לפתיח', sayHow({ type: 'drive_to' }, def, def) === 'travel' && sayHow({ type: 'talk' }, def, def) === null && sayHow({ type: 'deliver' }, { kind: 'msg' }, null) === null);
+}
+{
+  const W = world43(REC); W.rem = 3000; W.v = 14; W.travel({ lines: TALK }); W.run(2.6); W.hit(12); W.run(4);
+  ok('ו: 43 — שורה שנקטעה ממשיכה מהמשפט (offset: at)', W.calls.say[1].lineId === 'a1' && W.calls.say[1].offset === 2, JSON.stringify(W.calls.say[1]));
+  ok('ו: 43 — stopVoice עם word / crash, ו-preload לקבוצה', W.calls.stop[0].how === 'word' && W.calls.stop[0].why === 'crash' && W.calls.preload[0].length === 6);
+  W.C.skip(); ok('ו: 43 — דילוג: skip', W.calls.stop.at(-1).why === 'skip');
+  W.run(8); ok('ו: 43 — אחרי ההמשך, השורה הבאה', W.ids().startsWith('a1 a1 a2'), W.ids());
+  const R = world43({ ...REC, r1: 1 }); R.rem = 3000; R.v = 14; R.travel({ lines: TALK, resume: [L('r1', 'zeev', 'איפה היינו?')] }); R.run(2.6); R.hit(12); R.run(8);
+  ok('ו: 43 — גם אחרי שורת חיבור ממשיכים מ-at', R.ids().startsWith('a1 r1 a1') && R.log[2].off === 2, JSON.stringify(R.log));
+  const X = world43(REC); X.C.play({ lines: [TALK[0]] }, { owner: 'crew' }); X.run(1); X.C.cancel('crew'); X.C.play({ lines: [TALK[1]] }, { owner: 'm' }); X.run(1); X.C.cancel('m');
+  ok('ו: 43 — ביטול הצוות בסוף משפט, משימה בסוף מילה', X.calls.stop.map((c) => c.how).join() === 'sentence,word', JSON.stringify(X.calls.stop));
+  ok('ו: 43 — hold עד 8', W.calls.say.every((c) => c.hold <= 8));
+}
+
+// ---------- ז) תוספות ----------
+{
+  const H = L('hey', 'zeev', 'אופס!');
+  const W = world43({ ...REC, hey: 1 }); W.rem = 3000; W.v = 14; W.travel({ lines: TALK }); W.run(3.5);
+  const r1 = W.C.react(H, { owner: 'm' }), r2 = W.C.react(H, { owner: 'm' }); W.run(5); const r3 = W.C.react(H); W.run(8); const r4 = W.C.react(H); W.run(60);
+  ok('ז: react — בין שורות הנסיעה, בלי לבטל אף אחת, מרווח 10 שנ׳', r1 && !r2 && !r3 && r4 && W.ids().replace(/ ?hey/g, '').trim() === 'a1 a2 a3 a4 a5 a6' && W.log.filter((l) => l.id === 'hey').length <= 2 && W.log[1].id === 'hey', W.ids());
+  const X = world43({ ...REC, hey: 1 }); X.rem = 3000; X.v = 14; X.travel({ lines: TALK }); X.run(0.5); X.C.react(H); X.run(20);
+  ok('ז: react שלא הספיקה תוך 3 שנ׳ — נזרקת', !X.ids().includes('hey'), X.ids());
+  X.run(60); X.C.react(H); X.run(0.5); ok('ז: react כששקט — מיד', X.log.at(-1).id === 'hey');
+  const Y = world43(REC); Y.C.play({ lines: TALK }, { owner: 'm' }); Y.run(1); ok('ז: react באמצע שיחה רגילה — לא', !Y.C.react(H));
+}
+{
+  const N = [L('c1', 'mayor', 'נאום ארוך מאוד.', { clip: 4 }), L('c2', 'rivi', 'ועוד ארבעים דקות.')];
+  const W = world43({ c1: 48, c2: 2 }); W.C.play({ lines: N }, { owner: 'm' }); W.run(12);
+  ok('ז: clip — ההקלטה נעצרת בנקודה, והבאה ממשיכה', W.log[0].b - W.log[0].a < 4.6 && W.log[0].b - W.log[0].a >= 4 && W.ids() === 'c1 c2', JSON.stringify(W.log));
+  ok('ז: clip — התזמון לפיו', lineSec(N[0], () => 48) === 4 && lineSec(N[0], () => 3) === 3);
+}
+{
+  const g = [L('x1', 'shuki', 'הנה הגשר')];
+  const A = createSayAt([{ near: 'bridge', r: 50, lines: g }, { at: 0.5, lines: [L('x2', 'shuki', 'חצי דרך')], kind: 'radio' }, { at: 0.9, say: { kind: 'call', lines: [L('x3', 'shuki', 'כמעט')] } }], () => ({ x: 100, z: 0 }));
+  const got = []; for (let d = 0; d <= 1000; d += 10) { const r = A.tick({ x: d, z: 0 }, 1000 - d); if (r) got.push(r.lines[0].id + '@' + d + '/' + r.kind); }
+  ok('ז: sayAt — near לפי רדיוס, at לפי ההתקדמות, כל אחת פעם אחת', got.join(' ') === 'x1@50/scene x2@500/radio x3@900/call' && A.left() === 0, got.join(' '));
+  const B = createSayAt([{ at: 0.5, lines: g }]); ok('ז: sayAt — יעד לא ידוע: at לא נאמר', B.tick({ x: 0, z: 0 }, null) === null && createSayAt(undefined).tick({ x: 0, z: 0 }, 5) === null);
+}
+{
+  const N = [L('k1', 'rivi', 'הלו?'), L('k2', 'yosef', 'כן.')];
+  const W = world43({}); W.C.play({ kind: 'call', lines: N }, { owner: 'm' }); W.run(10);
+  const X = world43({}); X.C.play({ kind: 'call', lines: N, noRing: true }, { owner: 'm' }); X.run(10);
+  ok('ז: noRing — כל שיחה מצלצלת פעם אחת, ושיחה שנענתה לא מצלצלת', W.calls.say.map((c) => c.kind).join() === 'call,scene' && X.calls.say.map((c) => c.kind).join() === 'scene,scene' && X.calls.phone.length === 2, JSON.stringify(X.calls.say));
 }
 
 // ---------- ה) הנתונים ----------

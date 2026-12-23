@@ -26,7 +26,7 @@ export const readTime = (text) => Math.max(2.2, 0.8 + String(text || '').length 
 /** כמה זמן השורה נשמעת: אורך ההקלטה (data/voices/durations.json), או "קול המשחק" לפי הטקסט (כמו readTime של audio/voices.js) */
 export function lineSec(line, durOf) {
   const d = durOf && line && line.id ? Number(durOf(line.id)) : NaN;
-  if (d > 0) return d;
+  if (d > 0) return line.clip > 0 ? Math.min(d, line.clip) : d; // clip — עוצרים את ההקלטה בשנייה הזאת
   return Math.max(readTime(line && line.text), 0.9 + String((line && line.text) || '').length * 0.06);
 }
 
@@ -93,13 +93,44 @@ export const isHardHit = (e) => (Number(e && e.impulse) || 0) >= (e && e.other =
 
 // שלבים שנוסעים בהם אל יעד קבוע — השורות שלהם מתפזרות לאורך הדרך
 const NAV = new Set(['drive_to', 'boat_to', 'deliver', 'tow', 'ambulance']);
-/** איך אומרים את הקבוצה g של השלב: 'travel' — שורות הנסיעה · 'event' — שורת אירוע דחופה (onMid, onDamage…) · null — רגיל */
-export function sayHow(step, g) {
+/** איך אומרים את הקבוצה g של השלב: 'travel' — שורות הנסיעה (גם הפתיח של משימה שמתחילה בנסיעה: intro) ·
+ *  'event' — שורת אירוע דחופה (onMid, onDamage…) · null — רגיל. הודעות (msg) לא נזרקות בהגעה, ולכן אינן 'travel' */
+export function sayHow(step, g, intro) {
   if (!step || !g || typeof g !== 'object') return null;
+  const nav = NAV.has(step.type) && g.kind !== 'msg' ? 'travel' : null;
+  if (intro && g === intro) return nav;
   for (const k of Object.keys(step)) {
     if (step[k] !== g) continue;
-    if (k === 'say' || k === 'onPickup') return NAV.has(step.type) ? 'travel' : null;
+    if (k === 'say' || k === 'onPickup') return nav;
     return /^on[A-Z]/.test(k) || k === 'failSay' ? 'event' : null;
   }
   return null;
+}
+
+/**
+ * sayAt — שורות לפי המקום בדרך, בכל שלב נסיעה: [{near: מקום, r} או {at: 0..1}, lines | say, kind].
+ * place(near) → {x, z}. tick({x, z}, remaining) → הקבוצה שצריך לומר עכשיו, או null (אחת בכל פעם, וכל אחת פעם אחת).
+ * at נמדד לפי המרחק שנשאר מול המרחק בתחילת הקטע (remaining: null — היעד לא ידוע, רק near פועל).
+ */
+export function createSayAt(list, place) {
+  const items = (list || []).map((x) => {
+    const g = x.lines || x.say;
+    return { at: Number.isFinite(x.at) ? x.at : null, r: x.r || 80, pt: x.near && place ? place(x.near) : null, said: false,
+      group: Array.isArray(g) ? { kind: x.kind || 'scene', lines: g } : g && g.lines ? { ...g, kind: x.kind || g.kind || 'scene' } : g && g.text ? { kind: x.kind || 'scene', lines: [g] } : null };
+  }).filter((x) => x.group && x.group.lines.length);
+  let d0 = null;
+  return {
+    left: () => items.filter((x) => !x.said).length,
+    tick(p, remaining = null) {
+      const known = remaining != null && Number.isFinite(remaining);
+      if (known && (d0 == null || remaining > d0)) d0 = remaining;
+      const prog = known && d0 > 0 ? 1 - remaining / d0 : null;
+      for (const x of items) {
+        if (x.said) continue;
+        const hit = x.pt ? Math.hypot(p.x - x.pt.x, p.z - x.pt.z) <= x.r : x.at != null && prog != null && prog >= x.at;
+        if (hit) { x.said = true; return x.group; }
+      }
+      return null;
+    },
+  };
 }
