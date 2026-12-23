@@ -97,6 +97,8 @@ function waterTick(E, t) {
 // o: { path: [[x,z],...], w: רוחב, level: מטרים, ramp: כמה מטרים מהקצה עד העומק המלא (לאורך), rampW: כנ"ל לרוחב,
 //      flat: מפלס ישר (level מעל הגובה באמצע תחילת המסלול) במקום צמוד לקרקע, flush: הקצה הראשון חתוך (קיר), step }
 // → { mesh, level, set(level), depthAt(x,z), tick(t), dispose() }
+// פני המים נמדדים מעל פני הכביש (הקרקע + 0.10), לא מעל המדרכה (0.25) או הדשא (0): המים חלקים מעל אבן השפה, ועל המדרכה רדודים יותר
+const roadLevel = (E, x, z) => { const C = E.api('city'), r = C && C.heightOnRoad ? C.heightOnRoad(x, z) : null, h = r != null && Number.isFinite(r) ? r : E.api('world').heightAt(x, z); return (Number.isFinite(h) ? h : 0) + 0.1; };
 export function createFlood(E, o) {
   const P = o.path, step = o.step || 1.6, W = o.w, seg = [0];
   for (let i = 1; i < P.length; i++) seg.push(seg[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -113,7 +115,7 @@ export function createFlood(E, o) {
   const cuts = (len, a, b) => { const o = a ? [0, 0.45, 1, 1.7] : [0], e = b ? [1.7, 1, 0.45, 0] : [0], i0 = o[o.length - 1], i1 = len - e[0], n = Math.max(1, Math.round((i1 - i0) / step)); for (let i = 1; i < n; i++) o.push(i0 + ((i1 - i0) * i) / n); for (const q of e) o.push(len - q); return o; };
   const small = Math.min(L, W) < 7, SX = small ? Array.from({ length: Math.max(2, Math.round(L / step)) + 1 }, (_, i, ) => (L * i) / Math.max(2, Math.round(L / step))) : cuts(L, !o.flush, true), SZ = small ? [0, 0.7, 1.5, W / 2, W - 1.5, W - 0.7, W] : cuts(W, true, true);
   const nx = SX.length - 1, nz = SZ.length - 1;
-  const N = (nx + 1) * (nz + 1), pos = new Float32Array(N * 3), uv = new Float32Array(N * 2), nor = new Float32Array(N * 3), G = new Float32Array(N), K = new Float32Array(N), D0 = new Float32Array(N), Y = new Float32Array(N), idx = [];
+  const N = (nx + 1) * (nz + 1), pos = new Float32Array(N * 3), uv = new Float32Array(N * 2), nor = new Float32Array(N * 3), G = new Float32Array(N), G0 = new Float32Array(N), K = new Float32Array(N), D0 = new Float32Array(N), Y = new Float32Array(N), idx = [];
   const base = groundY(E, P[0][0], P[0][1]), span = Math.max(4, Math.min(W, o.flush ? L * 2 : L) / 2);
   const prof = (s, lat) => smooth((o.flush ? L - s : Math.min(s, L - s)) / ramp) * smooth((W / 2 - Math.abs(lat)) / rampW);
   for (let i = 0, k = 0; i <= nx; i++) {
@@ -122,7 +124,7 @@ export function createFlood(E, o) {
       const lat = SZ[j] - W / 2, x = q.x + Math.cos(q.h) * lat, z = q.z + Math.sin(q.h) * lat;
       const d = Math.min(o.flush ? L - s : Math.min(s, L - s), W / 2 - Math.abs(lat));
       pos[k * 3] = x; pos[k * 3 + 2] = z; nor[k * 3 + 1] = 1;
-      G[k] = groundY(E, x, z); K[k] = prof(s, lat); D0[k] = d;
+      G[k] = groundY(E, x, z); G0[k] = roadLevel(E, x, z); K[k] = prof(s, lat); D0[k] = d;
       uv[k * 2] = (s + lat * 0.8) / 9; uv[k * 2 + 1] = (d < 1.7 ? (d / 1.7) * 0.2 : 0.2 + 0.78 * clamp((d - 1.7) / span, 0, 1)) + 0.005;
       if (i < nx && j < nz) idx.push(k, k + 1, k + nz + 1, k + 1, k + nz + 2, k + nz + 1);
     }
@@ -140,8 +142,8 @@ export function createFlood(E, o) {
       mesh.visible = v > 0.012;
       for (let k = 0; k < N; k++) {
         const x = pos[k * 3], z = pos[k * 3 + 2], wob = 0.018 * (1 + Math.sin(x * 0.9 + z * 0.37) * Math.sin(z * 1.13 - x * 0.31));
-        const dp = Math.max(0, (o.flat ? Math.min(base + v - G[k], D0[k] * 0.12) : v * K[k]) - (small ? 0 : wob));
-        Y[k] = pos[k * 3 + 1] = o.flat ? base + v : G[k] + dp + 0.012;
+        const wy = o.flat ? base + v : G0[k] + Math.max(0, v * K[k] - (small ? 0 : wob)), dp = Math.max(0, o.flat ? Math.min(wy - G[k], D0[k] * 0.12) : wy - G[k]);
+        Y[k] = pos[k * 3 + 1] = wy + (o.flat ? 0 : 0.012);
         // v של הטקסטורה לפי העומק: רדוד — שקוף, ואז קו הקצף, ואז מים. כך הקצף יושב תמיד על קו החוף האמיתי
         const q = dp / (small ? 0.045 : 0.075);
         uv[k * 2 + 1] = q < 1 ? q * 0.2 + 0.005 : 0.205 + 0.77 * clamp((D0[k] - 1) / span, 0, 1);
@@ -160,7 +162,7 @@ export function createFlood(E, o) {
       }
       if (lat > W / 2) return 0;
       if (o.flat) { const u = headingOf(P[1][0] - P[0][0], P[1][1] - P[0][1]); if (o.flush && (x - P[0][0]) * fx(u) + (z - P[0][1]) * fz(u) < 0) return 0; return Math.max(0, base + F.level - groundY(E, x, z)); }
-      return F.level * prof(s, lat);
+      return Math.max(0, roadLevel(E, x, z) + F.level * prof(s, lat) - groundY(E, x, z));
     },
     // גלים: שני גלים בכיוונים שונים, עם נורמל אמיתי (הברק זז). שלוליות — רק הטקסטורה
     tick(t, near) {
@@ -1039,13 +1041,13 @@ function stageCall1(k) {
   }
   function elder1() {
     const y = k.ground(T.x, T.z);
-    k.add(lightPool(E, T.x, T.z, 6.5, y + 0.3)); k.add(lightPool(E, T.x, T.z, 0.7, y + 0.72));
+    k.add(lightPool(E, T.x, T.z, 6.5, y + 0.4)); k.add(lightPool(E, T.x, T.z, 0.7, y + 0.72));
     person(k, 'm22_elder', { x: T.x, z: T.z, y: y + 0.755, h: T.h }, { look: WHO.m22_elder, keep: true });
     N.wave('m22_elder', true);
   }
   function float() {
     if (nose) return;
-    const a = rel2(C1.table, 0.6, 7), y = k.ground(a.x, a.z) + 0.27;
+    const a = rel2(C1.table, 0.6, 7), y = k.ground(a.x, a.z) + w.depthAt(a.x, a.z);
     nose = sphere(0.09, mat('#ff2a2a', { r: 0.35, m: 0, e: 0xff1010, ei: 0.5 }));
     k.add(nose);
     k.onFrame((dt, tt) => { nose.position.set(a.x + Math.sin(tt * 0.4) * 0.7, y + Math.sin(tt * 2.2) * 0.03, a.z + Math.cos(tt * 0.33) * 0.5); });
@@ -1119,7 +1121,7 @@ function stageCall2(k) {
       () => {
         person(k, 'm22_driver', { x: C.x, z: C.z, h: wrap(hd + Math.PI) }, { look: DRIVER2, keep: true });
         const roof = ((car && k.V.spec(k.V.get(car).type)) || {}).h || 1.45;
-        N.follow('m22_driver', () => { const b = rel2(C, 0, -0.35); return { x: b.x, y: k.ground(C.x, C.z) + roof - 0.02, z: b.z, heading: wrap(C.h + Math.PI), state: 'stand' }; });
+        N.follow('m22_driver', () => { const b = rel2(C, 0, -0.35); const m = car && k.V.object3d(car); return { x: b.x, y: (m ? m.position.y : k.ground(C.x, C.z)) + roof - 0.02, z: b.z, heading: wrap(C.h + Math.PI), state: 'stand' }; });
         N.wave('m22_driver', true);
       },
       signs2,
