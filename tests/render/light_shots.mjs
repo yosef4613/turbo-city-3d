@@ -35,7 +35,7 @@ export const POINTS = {
 };
 export const CONDS = {
   sunrise: [6.35, 'clear'], morning: [8.5, 'clear'], noon: [12.5, 'clear'], golden: [17.7, 'clear'],
-  sunset: [18.75, 'clear'], dusk: [19.6, 'clear'], night: [22, 'clear'], nightrain: [22, 'rain'], rain: [14, 'rain'], cloudy: [10, 'cloudy'], fog: [7.5, 'fog'],
+  sunset: [18.75, 'clear'], dusk: [19.6, 'clear'], night: [22, 'clear'], nightrain: [22, 'rain'], rain: [14, 'rain'], cloudy: [10, 'cloudy'], fog: [7.5, 'fog'], nightfog: [22, 'fog'],
   // סבב 4 (rain): סערה עם ברק (stormday / storm — לילה), ורגע אחרי הגשם — קשת מול השמש
   storm: [22, 'storm'], stormday: [14, 'storm'], rainbow: [8, 'clear', 'rainbow'], rainbowpm: [17.2, 'clear', 'rainbow'],
 };
