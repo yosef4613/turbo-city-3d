@@ -24,6 +24,7 @@
 // "וו" על renderer.renderBufferDirect (בדיקה אחת של userData לכל ציור): חומר שלא הוכן — מוכן מיד לפני הציור.
 // וגם renderer.compile מבחוץ (למשל home.compileNow) — הסריקה קודם, כדי שהקומפילציה תהיה של החומר הסופי.
 import * as THREE from 'three';
+import { createSceneWalk } from '../../shared/scene_walk.js';
 
 const SKIP = new Set(['id', 'uuid', 'name', 'type', 'version', 'userData', 'defines', 'uniforms', 'onBeforeCompile', 'customProgramCacheKey', 'onBuild', 'onBeforeRender']);
 const DEFAULT_OBC = THREE.Material.prototype.onBeforeCompile;
@@ -187,19 +188,22 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
 
   // live — תוך כדי משחק: סריקת הצללים (shadows.scan) רצה 10 פריימים אחרי זו. רשת חדשה מסומנת כאן כ"מוכנה", ולכן גם הגדרות הצל
   // שלה נעשות כאן, באותו סדר כמו drawPrep. בלי זה ניידת שנולדה בין שתי הסריקות התקמפלה בלי CSM (שלוש תוכניות מיותרות, פריים של ~100 מ"ש)
-  function scan(root, live = false) {
+  // (r4-stall-gc) ובחתיכות עד deadline — true: עוד לא גמרנו (shared/scene_walk.js)
+  const walk = createSceneWalk(shadows ? visitLive : visit);
+  const scanLive = (root, deadline) => walk.step(root, deadline);
+  function scan(root) {
     let n = 0;
-    if (!live || !shadows) { root.traverse((o) => { n += visit(o); }); return n; }
-    root.traverse((o) => {
-      const m = o.material;
-      if (!m || !(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) { n += visit(o); return; }
-      if (Array.isArray(m)) { for (const q of m) if (q && !seenMat.has(q)) shadows.adopt(q); n += visit(o); return; }
-      if (o.userData.tcVariant === m) return;
-      shadows.adopt(m);
-      n += visit(o);
-      if (o.material !== m) shadows.adopt(o.material);
-    });
+    root.traverse((o) => { n += visit(o); });
     return n;
+  }
+  function visitLive(o) {
+    const m = o.material;
+    if (!m || !(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) { visit(o); return; }
+    if (Array.isArray(m)) { for (const q of m) if (q && !seenMat.has(q)) shadows.adopt(q); visit(o); return; }
+    if (o.userData.tcVariant === m) return;
+    shadows.adopt(m);
+    visit(o);
+    if (o.material !== m) shadows.adopt(o.material);
   }
 
   // כל פריים: ערכים פשוטים מהמקור לעותק; שינוי מבני במקור (needsUpdate) — גם בעותק
@@ -313,5 +317,5 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
 
   // on — רשת הביטחון פעילה; קריאה חוזרת — מתחילים מחדש (אחרי החלפת איכות כל התוכניות חדשות)
   function setAsync(on) { asyncOn = !!on && !!renderer && renderer.extensions.has('KHR_parallel_shader_compile'); known = new WeakSet(); waiting.clear(); }
-  return { scan, sync, setAsync, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
+  return { scan, scanLive, sync, setAsync, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
 }

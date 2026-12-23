@@ -514,6 +514,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       const dry = masks.dryness(x, z), st = masks.style(x, z);
       let p = lawn > 0.5 ? 0.92 : st[1] > 0.5 ? 0.12 : 0.8 - dry * 0.3;
       if (masks.at(masks.sand, x, z) > 0.3 || masks.coast(x, z) > 0.6) p = 0;
+      if (lawn <= 0.5) p *= 1 - 0.85 * masks.gravel(x, z); // על החצץ שליד מדרכה וקיר — רק גבעול פה ושם, לא שורת עשב מול חלון ראווה
       if (r > p) continue;
       if (masks.occupied(x, z, 0.8)) continue;
       const h = groundY(x, z);

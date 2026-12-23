@@ -672,7 +672,7 @@ export default function create() {
         for (const b of api.collidersNear(x, z, 0.6)) if ((typeof b.id === 'number' || b.id === 'vol:clocktower') && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
         return false;
       };
-      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt, lift: (x, z) => api.standLift(x, z) };
+      return { E: net.E, J: net.J, FP: net.FP, WK: net.WK, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt, lift: (x, z) => api.standLift(x, z) };
     },
     // (r3-pedestrians) הולכי הרגל — קיצור אל ה-api של המערכת peds (count, near, list, snapshot)
     pedestrians() { try { return ctx.api('peds') || null; } catch { return null; } },
@@ -998,9 +998,13 @@ export default function create() {
   function setTileLod(t, lod) {
     if (t.lod === lod) return;
     t.lod = lod;
-    const o = lod * 2;
-    if (t.wm) t.wm.geometry.setDrawRange(t.wr[o], t.wr[o + 1]);
+    setTileRange(t, lod);
     setPrezRange(t);
+  }
+  function setTileRange(t, lod) {
+    const o = lod * 2;
+    t.dl = lod;
+    if (t.wm) t.wm.geometry.setDrawRange(t.wr[o], t.wr[o + 1]);
     if (t.gm) t.gm.geometry.setDrawRange(t.gr[o], t.gr[o + 1]);
   }
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
@@ -1060,7 +1064,7 @@ export default function create() {
         if (p.wm) { const r = lv === 3 ? p.r3 : p.r2; p.wm.geometry.setDrawRange(r[0], r[1]); }
         if (p.gm) { const r = lv === 3 ? p.g3 : p.g2; p.gm.geometry.setDrawRange(r[0], r[1]); }
       }
-      p.lv = lv;
+      p.lv = lv; p.near = on;
       if (onW === p.onW && onG === p.onG) continue;
       p.onW = onW; p.onG = onG; p.on = onW || onG;
       if (p.wm) p.wm.visible = onW;
@@ -1068,6 +1072,9 @@ export default function create() {
     }
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti], p = t.pair && t.pair.on ? t.pair : null;
+      // זוג שפוצל כי אחד מהם מוסתר: השני נשאר ברמה של הזוג (אחרת חלקים דקים רחוקים היו נעלמים וחוזרים כשהשכן מוסתר)
+      const dl = t.pair && t.pair.near && t.pair.lv === 2 && t.lod === 3 ? 2 : t.lod;
+      if (dl !== t.dl) setTileRange(t, dl);
       const vw = !t.cull && !(p && p.onW && p.wm), vg = !t.cull && !(p && p.onG && p.gm);
       show0(t.wm, !t.ow); show0(t.pm, !t.ow); show0(t.gm, !t.og);
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
@@ -1421,6 +1428,7 @@ export default function create() {
       // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
       const upload = async () => { const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return; for (const t of tileList) for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); } };
       if (buildP) await buildP.then(upload); // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
+      if (lm && lm.insidePrewarm) lm.insidePrewarm();
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
       let timer = null;

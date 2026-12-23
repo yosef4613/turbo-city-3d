@@ -9,6 +9,7 @@
 import { installMatrices } from '../../shared/matrices.js';
 import { createKeep } from './keep.js';
 import * as THREE from 'three';
+import { installMatrixWalk } from './matrix_walk.js';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
@@ -607,8 +608,8 @@ export default function createRender() {
   }
   // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
   function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
-  function scanMats() { if (renderer && !lost) variants.scan(scene, true); }
-  function scanShadows() { if (renderer && !lost) shadows.scan(scene); }
+  const scanMats = (deadline) => !!renderer && !lost && variants.scanLive(scene, deadline);
+  const scanShadows = (deadline) => !!renderer && !lost && shadows.scanLive(deadline);
   function syncSharpen() {
     if (!post || !post.setSharpen || !renderer) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -859,7 +860,7 @@ export default function createRender() {
     pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
-    setCameraOverride(pose) { override = pose || null; },
+    setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {
@@ -910,6 +911,7 @@ export default function createRender() {
       scene = new THREE.Scene();
       if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
+      if (ctx.params.get('mwalk') !== '0') installMatrixWalk(scene);
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
       camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
       camera.position.set(2000, 30, 2050);

@@ -20,6 +20,7 @@
 // three מצייר אותן בכל מעבר צל, גם במרחק ק"מ. ‏InstancedMesh בלי מופעים (count = 0) — לא נכנס למעבר הצל בכלל.
 // הכדור של InstancedMesh — שלנו (לא נוגעים ב-boundingSphere של המערכת), מחושב מחדש רק כשהמופעים זזו (version).
 import * as THREE from 'three';
+import { createSceneWalk } from '../../shared/scene_walk.js';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
 import { CSMFrustum } from 'three/examples/jsm/csm/CSMFrustum.js';
 
@@ -305,13 +306,30 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
 
   function scan(root) {
     if (!csm) return 0;
-    let n = 0;
-    if (root === scene) casters.length = 0;
-    root.traverse((o) => {
+    scanN = 0;
+    if (root === scene) { walk.reset(); casters.length = 0; root.traverse(scanScene); } else root.traverse(scanPart);
+    return scanN;
+  }
+  // תוך כדי משחק: אותה סריקה של הסצנה, בחתיכות (shared/scene_walk.js). הרשימה של המטילים מתחלפת רק בסוף מעבר שלם
+  let scanN = 0;
+  const nextCasters = [];
+  const walk = createSceneWalk((o) => scanOne(o, nextCasters, true), () => {
+    casters.length = 0;
+    for (let i = 0; i < nextCasters.length; i++) casters.push(nextCasters[i]);
+    nextCasters.length = 0;
+  });
+  function scanLive(deadline) {
+    if (!csm) return false;
+    if (!walk.running) nextCasters.length = 0;
+    return walk.step(scene, deadline);
+  }
+  function scanScene(o) { scanOne(o, casters, true); }
+  function scanPart(o) { scanOne(o, casters, false); if (walk.running && o.castShadow && o.userData.tcShadowMask) nextCasters.push(o); }
+  function scanOne(o, list, whole) {
       if (!o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       let lit = false;
-      for (const m of mats) if (LIT(m)) { lit = true; if (!setup.has(m)) { setupMaterial(m); n++; } }
+      for (const m of mats) if (LIT(m)) { lit = true; if (!setup.has(m)) { setupMaterial(m); scanN++; } }
       if (lit && o.userData.shadow !== false && !o.userData.tcShadowSet) {
         o.userData.tcShadowSet = true;
         o.receiveShadow = true;
@@ -339,11 +357,9 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
           } else o.userData.tcShadowNear = VEH_SHADOW;
         }
         o.userData.tcShadowMask = mask; // השכבות המותרות (לפי הרמזים) — הבדיקה לכל ציור רק מכבה מתוכן
-        if (root !== scene) casters.push(o);
+        if (!whole) list.push(o);
       }
-      if (root === scene && o.castShadow && o.userData.tcShadowMask) casters.push(o);
-    });
-    return n;
+      if (whole && o.castShadow && o.userData.tcShadowMask) list.push(o);
   }
 
   // הכדור החוסם בעולם (לתוך _s); false — אין מה לצייר (InstancedMesh ריק)
@@ -568,7 +584,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
 
   const out = {
     driving: false,
-    build, scan, update, updateFrustums, dispose,
+    build, scan, scanLive, update, updateFrustums, dispose,
     setPcf4,
     setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled; },
     get csm() { return csm; },
