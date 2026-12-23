@@ -151,6 +151,15 @@ export function withCablecar(lm, { world, env, ctx }) {
     else if (S.mode === 'exiting') stepExiting(dt);
   }
 
+  // כמו missionWantsF ב-ui/places.js: העיר מתעדכנת לפני missions, אז בודקים כאן ולא סומכים על consume
+  function missionWantsF(p) {
+    const a = call('missions', 'active');
+    if (!a) return false;
+    if (a.type === 'talk' || a.intro) return true;
+    if (typeof a.objective !== 'string' || !/^F[ \u2009—-]/.test(a.objective)) return false;
+    return !a.target || !Number.isFinite(a.target.x) || Math.hypot(a.target.x - p.x, a.target.z - p.z) < 40;
+  }
+
   function stepIdle(ns, p) {
     const mode = call('player', 'mode');
     if (S.ticket && S.simT - S.ticket.t > 300) S.ticket = null; // הכרטיס תקף 5 דקות
@@ -166,6 +175,7 @@ export function withCablecar(lm, { world, env, ctx }) {
       prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים ברציף · כרטיס ל' + nameOf(S.ticket.to) });
       return;
     }
+    if (missionWantsF(p)) { if (S.ptxt) prompt(null); return; } // F עכשיו של המשימה (שיחה, "F — צלם") — לא קונים כרטיס באותה לחיצה
     prompt({ keys: [keyLabel('action')], text: `כרטיס לרכבל · ₪${FARE}`, sub: 'אל ' + nameOf(other(k)) + ' · כ-3 דקות · ' + keyLabel('action') + ' בנסיעה — לדלג' });
     if (ctx.input.pressed('action')) buy(k);
   }

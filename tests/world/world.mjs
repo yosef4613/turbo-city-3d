@@ -4,6 +4,7 @@
 // תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים; ב-low ‏≤ 20 / ≤ 130 אלף) · ‏player_home ובלי צמחייה
 // במגרש הבית וברחבת שדה התעופה · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
 // שימוש: node tests/world/world.mjs [--shots <dir>]
+import { palmPlan } from '../../src/shared/palm.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +53,9 @@ try {
     // (r3-skytower) 11,111: ‏+25 דקלים בטיילות של אגם מגדל הרקיע, ‏−33 עצים מתחת לכיפת המוזיאון, לגלגל ולתאומים (tools/worldgen/skytower.mjs)
     // (r3-terminal-landside) +51: דקלים ועצי זית בחזית הטרמינל, בחניון ובהשכרה (worldgen/apply_landside.mjs)
     // (r3-rail) ‏100 עצים פונו מהמסילה — 97 מרצועת הלולאה (על הקרקע, מתחת לסיפון ובתחנות) ו-3 מרצועת רכבת המשא (tools/worldgen/rail.mjs)
-    ok('world.json נטען (11,060 עצים)', st.w.hasData && st.w.trees === 11060, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
+    // (r4-island) + הדקלים של אי הדקל, שנוספים בקוד (shared/palm.js → addPalm); (r4-bridges) ‏−2 שעמדו על שדרת המגדלים (shared/bigbridges.js)
+    // (r4-synagogue) ‏+38: עצי הגן של בית הכנסת הגדול, פחות עצים שעמדו במגרש ומול הרחבה (city/synagogue/layout.js → applySite)
+    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול)', st.w.hasData && st.w.trees === 11096 + palmPlan().trees.length, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
 
     // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
     let seed = 12345;

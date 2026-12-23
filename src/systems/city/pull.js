@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 
 export const K_LENS = 41;
+const K_PAINT = 33; // K.CARPAINT — צבע הגוף של מכונית חונה (צבע המופע)
 const DECL = /* glsl */`
 attribute float aRow;
 uniform highp sampler2D uPullTex;
@@ -67,7 +68,7 @@ export function packKinds(kinds, PC) {
 
 // החומר: חומר הבניינים (onBeforeCompile שלו קודם) + השליפה; customProgramCacheKey קבוע
 export function pullMaterial(base, texU, map, key) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness, metalness: base.metalness, map: map || null });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness ?? 1, metalness: base.metalness ?? 0, map: map || null });
   m.name = 'city-pull-' + key;
   const baseObc = base.onBeforeCompile;
   m.onBeforeCompile = function (sh, r) {
@@ -82,7 +83,7 @@ export function pullMaterial(base, texU, map, key) {
 #ifdef USE_INSTANCING_COLOR
 vTint = instanceColor.xyz;
 #endif
-vColor = vec4(pCol * (abs(aPar.x - 9.0) < 0.5 ? vTint : vec3(1.0)), 1.0);`)
+vColor = vec4(pCol * (abs(aPar.x - 9.0) < 0.5 || abs(aPar.x - ${K_PAINT}.0) < 0.5 ? vTint : vec3(1.0)), 1.0);`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pNrm;')
       .replace('#include <begin_vertex>', 'vec3 transformed = pPos;');
     sh.fragmentShader = 'varying vec3 vTint;\n' + sh.fragmentShader
@@ -154,13 +155,17 @@ const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.Dat
 // בכל פריים. פריט: סוג, מטריצה, צבע (ראש פנס / מצב רמזור), מחלקת מרחק ודגל צל. ה-refresh בונה את רשימת המופעים —
 // קודם מטילי הצל הקרובים (count זמני במעבר הצל), אחר כך השאר בטווח של המחלקה; עדכון פריט (מטריצה/צבע) — במקום,
 // בהעלאה חלקית (רק הטווח שלו), בלי בנייה מחדש.
+// (r4-gfx-streets) עם ריהוט הרחוב יש ~15 אלף פריטים: ה-refresh עובר רק על תאי הרשת (GC מ') שבטווח — לא על כל העיר; הפריטים
+// הנעים (מחלקות 2–4: עגורנים, שרוולים) — ברשימה נפרדת. הקיבולת של הרשת — החסם העליון של מה שיכול להיות בטווח, לא הסכום.
+const GC = 64;
+const RCAP = [520, 320, 0, 0, 0, 260, 90, 200]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
 export class PullSet {
   constructor() {
     this.kinds = []; this.kindKey = new Map();
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500]; this.shadowR = 120;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.shadowR = 120;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) { if (!this.kindKey.has(key)) { this.kindKey.set(key, this.kinds.length); this.kinds.push(mk()); } return this.kindKey.get(key); }
@@ -176,18 +181,17 @@ export class PullSet {
   finish(base, map, name) {
     if (this.mesh) return this.mesh;
     const use = new Float64Array(this.kinds.length);
-    for (const k of this.kind) use[k]++;
+    // המשקל — כמה מהפריטים נראים (השטח של הטווח): פנס נראה עד 520 מ', ספסל עד 90
+    for (let i = 0; i < this.n; i++) { const r = (RCAP[this.cls[i]] || 520) / 520, k = this.kind[i], f = this.lod[k]; use[k] += f != null ? 0.05 : r * r; if (f != null) use[f] += r * r; }
     let PC = 96, best = Infinity;
     for (const pc of [36, 48, 60, 72, 96, 120, 144]) {
       let cost = 0;
-      this.kinds.forEach((parts, k) => { let nv = 0; for (const p of parts) nv += p.length / 16; const n = Math.ceil(nv / pc); cost += use[k] * (n * pc + n * 24); });
+      this.kinds.forEach((parts, k) => { let nv = 0; for (const p of parts) nv += p.length / 16; const n = Math.ceil(nv / pc); cost += use[k] * (n * pc + n * 4); });
       if (cost < best) { best = cost; PC = pc; }
     }
     const packed = packKinds(this.kinds, PC);
     this.PC = PC; this.lay = packed.lay; this.rows = packed.rows;
-    let cap = 0;
-    for (const k of this.kind) cap += this.lay[k].n;
-    this.cap = Math.max(1, cap);
+    this.cap = Math.max(1, this._capacity());
     const texU = { value: packed.tex };
     this.material = pullMaterial(base, texU, map || _white(), 'city');
     const p = pullMesh(PC, this.cap, this.material, pullDepthMaterial(texU, 'city'), name || 'city-pull');
@@ -199,13 +203,49 @@ export class PullSet {
     this.dirty = true;
     return this.mesh;
   }
+  // חסם עליון למספר החתיכות שיכולות להיות בטווח בבת אחת (סכומים מצטברים על רשת של GC מ', ריבוע במקום עיגול)
+  _capacity() {
+    let total = 0, fixed = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < this.n; i++) {
+      const c = this.lay[this.kind[i]].n; total += c;
+      if (!RCAP[this.cls[i]]) { fixed += c; continue; }
+      x0 = Math.min(x0, this.x[i]); x1 = Math.max(x1, this.x[i]); z0 = Math.min(z0, this.z[i]); z1 = Math.max(z1, this.z[i]);
+    }
+    if (total === fixed) return total;
+    const nx = Math.floor((x1 - x0) / GC) + 1, nz = Math.floor((z1 - z0) / GC) + 1, W = nx + 1, best = new Float64Array(nx * nz);
+    for (let c = 0; c < RCAP.length; c++) {
+      if (!RCAP[c]) continue;
+      const S = new Float64Array(W * (nz + 1));
+      for (let i = 0; i < this.n; i++) if (this.cls[i] === c) S[(Math.floor((this.z[i] - z0) / GC) + 1) * W + Math.floor((this.x[i] - x0) / GC) + 1] += this.lay[this.kind[i]].n;
+      for (let j = 1; j <= nz; j++) for (let i = 1; i <= nx; i++) S[j * W + i] += S[(j - 1) * W + i] + S[j * W + i - 1] - S[(j - 1) * W + i - 1];
+      const r = Math.ceil(RCAP[c] / GC);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const a = Math.max(0, i - r), b = Math.min(nx, i + r + 1), d = Math.max(0, j - r), e = Math.min(nz, j + r + 1);
+        best[j * nx + i] += S[e * W + b] - S[d * W + b] - S[e * W + a] + S[d * W + a];
+      }
+    }
+    let m = 0; for (const v of best) if (v > m) m = v;
+    return Math.min(total, fixed + m);
+  }
+  _index() {
+    this.grid = new Map(); this.free = []; this.gridN = this.n;
+    for (let i = 0; i < this.n; i++) {
+      if (!RCAP[this.cls[i]]) { this.free.push(i); continue; }
+      const k = Math.floor(this.x[i] / GC) * 4096 + Math.floor(this.z[i] / GC);
+      const l = this.grid.get(k); if (l) l.push(i); else this.grid.set(k, [i]);
+    }
+  }
+  // (r4-gfx-streets) גרסה פשוטה לסוג, מ-lodR מ' והלאה (פנסים ורמזורים: מ-90 מ' הטבעות והכובעים קטנים מפיקסל)
+  setLod(kind, far, r = 90) { this.lod[kind] = far; this.lodR[kind] = r * r; }
+  // הסתרת פריט (מכונית חונה שנסעה) — הרשימה נבנית מחדש בפריים הבא, ורק אם הפריט בטווח
+  setOff(i, off) { if (!!this.off[i] !== off) { this.off[i] = off; const r = RCAP[this.cls[i]] + 40; if (Math.abs(this.x[i] - this.cx) < r && Math.abs(this.z[i] - this.cz) < r) this.dirty = true; } }
   setMatrix(i, e) {
     const M = this.M[i];
     for (let k = 0; k < 16; k++) M[k] = e[k];
     this.x[i] = M[12]; this.z[i] = M[14];
     const s = this.slot[i];
     if (s < 0 || !this.mesh) return;
-    const a = this.mesh.instanceMatrix, A = a.array, n = this.lay[this.kind[i]].n;
+    const a = this.mesh.instanceMatrix, A = a.array, n = this.lay[this.act[i]].n;
     for (let c = 0; c < n; c++) A.set(M, (s + c) * 16);
     mark(a, s * 16, (s + n) * 16);
   }
@@ -215,12 +255,13 @@ export class PullSet {
     t[0] = r; t[1] = g; t[2] = b;
     const s = this.slot[i];
     if (s < 0 || !this.mesh) return;
-    const a = this.mesh.instanceColor, C = a.array, n = this.lay[this.kind[i]].n;
+    const a = this.mesh.instanceColor, C = a.array, n = this.lay[this.act[i]].n;
     for (let c = 0; c < n; c++) { const o = (s + c) * 3; C[o] = r; C[o + 1] = g; C[o + 2] = b; }
     mark(a, s * 3, (s + n) * 3);
   }
-  _put(i, k) {
-    const lay = this.lay[this.kind[i]];
+  _put(i, k, d2 = 0) {
+    const kd = this.kind[i], a = this.lod[kd] != null && d2 > this.lodR[kd] ? this.lod[kd] : kd, lay = this.lay[a];
+    this.act[i] = a;
     if (k + lay.n > this.cap) return k;
     const A = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, R = this.row.array, M = this.M[i], t = this.tint[i];
     this.slot[i] = k;
@@ -236,19 +277,34 @@ export class PullSet {
     if (!this.mesh) return;
     if (!this.dirty && Math.abs(cx - this.cx) + Math.abs(cz - this.cz) < 30) return;
     this.dirty = false; this.cx = cx; this.cz = cz;
-    const S2 = this.shadowR * this.shadowR;
+    if (this.gridN !== this.n) this._index();
+    const S2 = this.shadowR * this.shadowR, P = this.placed, L = this.cand;
+    for (let q = 0; q < P.length; q++) this.slot[P[q]] = -1;
+    P.length = 0; L.length = 0;
+    // המועמדים: התאים שבטווח של המחלקה הרחוקה ביותר, והפריטים הנעים
+    let Rm = this.shadowR;
+    for (let c = 0; c < RCAP.length; c++) if (RCAP[c] && this.radii[c] > Rm) Rm = this.radii[c];
+    Rm += 4;
+    for (let gx = Math.floor((cx - Rm) / GC); gx <= Math.floor((cx + Rm) / GC); gx++) for (let gz = Math.floor((cz - Rm) / GC); gz <= Math.floor((cz + Rm) / GC); gz++) {
+      const l = this.grid.get(gx * 4096 + gz);
+      if (l) for (let q = 0; q < l.length; q++) if (!this.off[l[q]]) L.push(l[q]);
+    }
+    for (let q = 0; q < this.free.length; q++) L.push(this.free[q]);
     let k = 0;
-    for (let i = 0; i < this.n; i++) this.slot[i] = -1;
-    for (let i = 0; i < this.n; i++) {
+    for (let q = 0; q < L.length; q++) {
+      const i = L[q];
       if (!this.sh[i]) continue;
       const dx = this.x[i] - cx, dz = this.z[i] - cz;
-      if (dx * dx + dz * dz <= S2) k = this._put(i, k);
+      const d2 = dx * dx + dz * dz;
+      if (d2 <= S2) { k = this._put(i, k, d2); P.push(i); }
     }
     this.shadowCount = k;
-    for (let i = 0; i < this.n; i++) {
+    for (let q = 0; q < L.length; q++) {
+      const i = L[q];
       if (this.slot[i] >= 0) continue;
       const R = this.radii[this.cls[i]], dx = this.x[i] - cx, dz = this.z[i] - cz;
-      if (dx * dx + dz * dz <= R * R) k = this._put(i, k);
+      const d2 = dx * dx + dz * dz;
+      if (d2 <= R * R) { k = this._put(i, k, d2); P.push(i); }
     }
     this.count = k;
     this.mesh.count = k;

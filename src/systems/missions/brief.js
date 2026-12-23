@@ -17,6 +17,7 @@ export function missionBrief(def, opt = {}) {
   const out = {
     id: def.id, title: def.title || def.name || def.id, kind: def.kind || 'custom', job: def.job || null, chapter: def.chapter || 0,
     giver: def.giver || null, summary: def.summary || '', note: def.note || '', startPlace: def.start && def.start.at ? nm(def.start.at) : '',
+    card: def.card !== false, // false — בלי כרטיס בתחילת המשימה (פתיחה מצולמת; J פותח אותו תמיד)
     steps: [], places: [], timeSec: 0, vehicles: [], onFoot: false, driving: false, boat: false,
     reward: { money: num(def.reward && def.reward.money), unlock: [...((def.reward && def.reward.unlock) || [])] },
   };

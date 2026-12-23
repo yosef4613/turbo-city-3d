@@ -20,6 +20,8 @@ import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
 import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
 import { createHouse8 } from './house8/index.js';
+import { createActionMarks } from '../../shared/interior_surf.js'; // interior_surf
+import { INSIDE, mountInside, unmountInside, insideFrame, lightYosef } from './inside.js'; // interior_surf
 import { createDoorLeaf } from './doorleaf.js';
 import { walkDoor, arrive } from '../../core/walkdoor.js';
 import { showOverlay } from '../../core/interior_overlay.js';
@@ -149,10 +151,10 @@ export default function create() {
     S.label('גאומטריה (Worker)');
     const data = yield job;
     const g = new THREE.Group(); g.name = 'home-inside';
-    const inner = new THREE.Mesh(data.main, mat);
+    const inner = new THREE.Mesh(data.main, INSIDE().mat); // interior_surf
     inner.name = 'home-interior';
-    inner.castShadow = false; inner.receiveShadow = true;
-    const innerGlass = new THREE.Mesh(data.glass, glassMat);
+    inner.castShadow = false; inner.receiveShadow = false; inner.userData.shadow = false; // interior_surf
+    const innerGlass = new THREE.Mesh(data.glass, INSIDE().glass); // interior_surf
     innerGlass.name = 'home-interior-glass';
     innerGlass.renderOrder = 2;
     innerGlass.userData.shadow = false;
@@ -196,6 +198,7 @@ export default function create() {
     interiorData = V.data;
     innerG = V.g;
     group.add(innerG);
+    mountInside(interiorData.bake, group, WALL_H); // interior_surf
     stats.interior = interiorData.tris;
     walker = createWalker(plan, interiorData);
     walker.place(cfg.door.inside[0], cfg.door.inside[1], LEVEL.basement, cfg.door.insideYaw);
@@ -241,6 +244,7 @@ export default function create() {
     if (view) { view.release(); view = null; }
     sitT = 0; sitAt = null;
     if (innerG) { group.remove(innerG); innerG = null; }
+    unmountInside(); // interior_surf
     interiorData = null; walker = null; stats.interior = 0;
     LOAD.release(); // נשאר בזיכרון לכניסה הבאה
     nearGlass.visible = true;
@@ -387,6 +391,18 @@ export default function create() {
     }
     return false;
   }
+  // המצלמה מבחוץ: כמה רחוק אפשר ללכת מ-o בכיוון d לפני קיר של אחד הבתים (null — אין קיר). בלי הקצאות
+  function camHit(o, d, far) {
+    if (!ready || inside || (house8 && house8.isInside())) return null;
+    const n8 = !!house8, near0 = nearHome(o.x, o.z);
+    if (!near0 && !(n8 && house8.solidNear(o.x, o.z))) return null;
+    if (o.y > Hb + 9) return null;
+    for (let t = 0.3; t < far; t += 0.15) {
+      const X = o.x + d.x * t, Z = o.z + d.z * t;
+      if ((near0 && inBlocked(X, Z, 0.15)) || (n8 && house8.solidAt(X, Z))) return Math.max(0.3, t - 0.15);
+    }
+    return null;
+  }
   // r6-cpu: רדיוס סביב הבית (במערכת המקומית) — רחוק ממנו אין קירות לבדוק ואין דלת
   let farR2 = -1;
   function nearHome(X, Z) {
@@ -403,16 +419,22 @@ export default function create() {
     const r = call('render', 'renderer'), sc = call('render', 'scene'), cam = call('render', 'camera');
     if (!r || !sc || !cam) return;
     // קומפילציה מראש של כל התוכניות (כולל הזכוכית של הפנים) — אין "גמגום" בכניסה
-    const probe = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMat);
+    // (r4-gfx-inside2: חומר הפנים, הזכוכית שלו וסימוני הפעולות — עם אותם מאפיינים כמו הרשתות האמיתיות)
+    const probe = new THREE.Group(), pg = new THREE.PlaneGeometry(0.01, 0.01), gg = new THREE.PlaneGeometry(0.01, 0.01), IN = INSIDE();
+    pg.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(12), 3, true)); pg.setAttribute('aPar', new THREE.BufferAttribute(new Float32Array(16), 4)); pg.setAttribute('aFac', new THREE.BufferAttribute(new Float32Array(8), 2));
+    gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(16), 4));
+    const mk = createActionMarks([{ x: 0, y: 0, z: 0 }]);
+    probe.add(new THREE.Mesh(pg, IN.mat), new THREE.Mesh(gg, IN.glass), mk.mesh);
+    const unprobe = () => { group.remove(probe); pg.dispose(); gg.dispose(); mk.dispose(); };
     probe.position.set(0, -50, 0);
     group.add(probe);
     const vis = [far.visible, near.visible, nearGlass.visible];
     far.visible = near.visible = nearGlass.visible = true;
     try {
       if (typeof r.compileAsync === 'function') {
-        r.compileAsync(group, cam, sc).catch(() => {}).finally(() => { group.remove(probe); probe.geometry.dispose(); });
-      } else { r.compile(sc, cam); group.remove(probe); probe.geometry.dispose(); }
-    } catch (e) { group.remove(probe); }
+        r.compileAsync(group, cam, sc).catch(() => {}).finally(unprobe);
+      } else { r.compile(sc, cam); unprobe(); }
+    } catch (e) { unprobe(); }
     [far.visible, near.visible, nearGlass.visible] = vis;
   }
 
@@ -506,6 +528,7 @@ export default function create() {
       const pk8 = house8 ? house8.peeking() : null;
       const in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
       HOME_UNIFORMS.uInterior.value = inside || in8 ? 0.95 + 0.45 * nf : 0;
+      if (inside || in8) { insideFrame(nf, real || 1 / 60); lightYosef(call('render', 'scene'), nf); } // interior_surf
       if (house8 && !inside) house8.frame(real);
       const cam = call('render', 'camera');
       if (!inside && cam) {
@@ -597,6 +620,8 @@ export default function create() {
       levelsList: () => (house8 ? house8.levelsList() : []),
       canBuy: (kind) => (house8 ? house8.canBuy(kind) : { ok: false, reason: 'הבית לא מוכן' }),
       buyLevel: (kind) => (house8 ? house8.buy(kind) : false),
+      holdDoor: (why) => { if (house8 && house8.holdDoor) house8.holdDoor(why); }, // הדלת סגורה בחצי השנייה הקרובה (קוראים בכל צעד)
+      grant: (kind, level) => (house8 ? house8.grant(kind, level) : false), // בלי תשלום, רק כלפי מעלה (הסיפור)
       peek: (kind, n) => (house8 ? house8.peek(kind, n) : false),
       endPeek: () => (house8 ? house8.endPeek() : false),
       peeking: () => (house8 ? house8.peeking() : null),
@@ -605,9 +630,12 @@ export default function create() {
       parkedCars: () => (house8 ? house8.parkedCars() : []),
       syncCars: () => (house8 ? house8.syncCars() : false),
       // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
+      camHit,
+      padClear: (on) => (house8 ? house8.padClear(on) : null), // המנחת: לפנות את המסוק החונה (משימות)
       setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
       interior: () => (house8 ? house8.interior() : null),
       goToAction: (k) => (house8 ? house8.goToAction(k) : null),
+      doing: () => (house8 ? house8.doing() : null),
       stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
       // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
       walker: () => (house8 ? house8.walker() : null),

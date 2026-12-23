@@ -93,17 +93,22 @@ export function createSlots(U) {
         if (ok) { api.setActive('slot1'); api.save('slot1'); }
         return ok;
       }
-      const ok = !!U.api('core', 'load', slot);
+      // המשבצת הפעילה היא עותק של האוטומטית. אם ההעתקה האחרונה לא נכנסה (אין מקום) — האוטומטית חדשה יותר, והיא הנכונה
+      const S = ctx.engine.save, a = S.info('auto'), b = S.info(slot);
+      const from = slot === api.active() && a && b && a.at > b.at + 1000 ? 'auto' : slot;
+      const ok = !!U.api('core', 'load', from);
       if (ok) api.setActive(slot);
       return ok;
     },
     tick(dt) { play.sec += dt; },
     playSec: () => play.sec,
     fmtPlay,
+    // טעינה של משבצת מהטלפון — מעכשיו היא הפעילה (אחרת השמירה האוטומטית הבאה דורסת את המשחק של המשבצת הקודמת)
+    onCoreLoaded(e) { if (e && SLOTS.includes(e.slot) && e.slot !== api.active()) api.setActive(e.slot); },
     onCoreSaved(e) {
       if (guard || !e) return;
       const a = api.active();
-      if (e.slot === 'auto' && a) api.save(a);
+      if (e.slot === 'auto' && a) { if (ctx.engine.save.copy('auto', a)) stamp(a); }
       else if (SLOTS.includes(e.slot)) stamp(e.slot);
     },
   };

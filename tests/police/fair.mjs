@@ -6,6 +6,9 @@
 // 3) מעצר באמצע משימה רגילה (m25, שלב נסיעה): המשימה נכשלת, השחקן מועבר לתחנה, "נסה שוב" עדיין זמין שם,
 //    ו-G מחזיר אותו לנקודה קרובה (≤150 מ') למקום שבו נעצר.
 // 4) m18 (בריחה מהמשטרה): מתחילה ב-★★ עם חסד — השחקן שעומד במקום שורד 20 שנ' בלי להיתפס.
+// 5) רמזור אדום מול ניידת, בנסיעה אמיתית: פעם ראשונה — אזהרה וקנס קטן בלי כוכב; פעם שנייה — כוכב; ואין מעצר ב-8 השניות
+//    הראשונות אחרי הכוכב. פנייה ימינה בירוק — לא עבירה.
+// 6) סיור בשוק (1482,1824): ניידת לא עומדת מחוץ לכביש יותר מ-6 שנ'.
 // שימוש: node tests/police/fair.mjs [--no-build] [--headed] [--only=1,3]
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -25,7 +28,7 @@ const want = (n) => !ONLY.length || ONLY.includes(n);
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
@@ -225,6 +228,111 @@ try {
     ok('m18 מתחילה בשלב בריחה עם ★★ וחסד', r.type === 'chase' && r.stars === 2 && r.grace > 5, `${r.type} · ★${r.stars} · חסד ${r.grace} שנ'`);
     ok('עומד במקום 20 שנ\' — לא נתפס, המשימה פעילה', !r.busted && r.active === 'm18', `busted ${r.busted} · ${r.active} · ניידות עד ${r.maxUnits} · ★${r.stillWanted}`);
     ok('אין שגיאות בקונסול (4)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
+  // 5) רמזור אדום
+  if (want(5)) {
+    const { page, errors } = await open('?test&tod=12&seed=7');
+    const r = await page.evaluate(() => {
+      const T = window.__TC3D, P = T.api('police'), Pl = T.api('player'), V = T.api('vehicles'), Tr = T.api('traffic'), H = window.__h;
+      const out = { log: [] };
+      const rg = T.api('city').roadGraph(), N = new Map(rg.nodes.map((n) => [n.id, n]));
+      // זרוע ישרה של 70 מ' לפחות אל צומת מרומזר
+      const arms = [];
+      for (const e of rg.edges) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) {
+        const n = N.get(b), o = N.get(a);
+        if (!n.signal || !['avenue', 'street'].includes(e.cls) || (e.pts && e.pts.length > 2)) continue;
+        const L = Math.hypot(n.x - o.x, n.z - o.z);
+        if (L > 70) arms.push({ n, h: Math.atan2(n.x - o.x, -(n.z - o.z)), off: e.cls === 'avenue' ? 2.2 : 2.6 });
+      }
+      out.arms = arms.length;
+      for (let i = 0; i < 60 && !P.units(); i++) T.step(60);
+      // נוסעים אל הצומת כשהרמזור בדיוק התחלף ל-want, ניידת מאחור רואה. turn — פנייה ימינה בצומת
+      const pass = (A, wantSt, turn) => {
+        const f = [Math.sin(A.h), -Math.cos(A.h)], rt = [Math.cos(A.h), Math.sin(A.h)];
+        const at = (d) => ({ x: A.n.x - f[0] * d + rt[0] * A.off, z: A.n.z - f[1] * d + rt[1] * A.off, heading: A.h });
+        T.input.clear();
+        Pl.teleport(at(45).x, at(45).z, A.h);
+        Tr.clearArea(A.n.x, A.n.z, 90);
+        const sig = () => Tr.signal(A.n.id, A.h + Math.PI);
+        for (let i = 0; i < 600 && sig() === wantSt; i++) T.stepOnly(6);
+        for (let i = 0; i < 900 && sig() !== wantSt; i++) T.stepOnly(6);
+        Pl.teleport(at(45).x, at(45).z, A.h);
+        const u = T.state().police.list[0];
+        if (u) V.teleport(u.vid, at(62));
+        H.mark();
+        const w0 = P.wanted();
+        T.input.hold('up');
+        let st = null, seen = false, kmh = 0;
+        for (let i = 0; i < 70; i++) {
+          T.stepOnly(6);
+          const q = Pl.position(), d = (A.n.x - q.x) * f[0] + (A.n.z - q.z) * f[1];
+          if (T.state().police.seen) seen = true;
+          if (d < 12 && st == null) { st = sig(); kmh = Math.round(q.speed * 3.6); }
+          if (turn && d < 11) T.input.hold('right');
+          if (d < -14 || Math.hypot(q.x - A.n.x, q.z - A.n.z) > 60) break;
+        }
+        T.input.clear();
+        T.step(2);
+        const ev = T.events(400).filter((e) => !e._seen);
+        const o = { st, seen, kmh, w0, w: P.wanted(), ticket: ev.filter((e) => e.type === 'police:ticket').map((e) => e.payload), star: ev.filter((e) => e.type === 'police:wanted').map((e) => e.payload.reason) };
+        out.log.push(o);
+        return o;
+      };
+      // פנייה בירוק
+      out.green = [];
+      for (let i = 0; i < 3; i++) out.green.push(pass(arms[Math.floor((arms.length * (i + 1)) / 5)], 'green', true));
+      P.clear('test');
+      // אדום: מנסים עד שהניידת באמת ראתה
+      const A = arms[Math.floor(arms.length / 2)];
+      const m0 = T.api('economy').money();
+      for (let i = 0; i < 4 && !(out.first && (out.first.ticket.length || out.first.star.length)); i++) out.first = pass(A, 'red', false);
+      out.fine = m0 - T.api('economy').money();
+      for (let i = 0; i < 4 && !(out.second && out.second.star.length); i++) { T.step(620); out.second = pass(A, 'red', false); }
+      // עומדים מיד, ניידת צמודה
+      const q = Pl.position(), u = T.state().police.list[0];
+      Pl.teleport(q.x, q.z, q.heading);
+      if (u) V.teleport(u.vid, { x: q.x - Math.sin(q.heading) * 7, z: q.z + Math.cos(q.heading) * 7, heading: q.heading });
+      T.input.hold('handbrake');
+      out.bustAt = null;
+      for (let i = 0; i < 40; i++) { T.step(60); if (T.events(400).some((e) => e.type === 'police:busted' && !e._seen)) { out.bustAt = i + 1; break; } }
+      T.input.clear();
+      return out;
+    });
+    const f = r.first || {}, s2 = r.second || {};
+    ok('פנייה ימינה בירוק מול ניידת → אין קנס ואין כוכב', r.green.every((g) => !g.ticket.some((x) => x.kind === 'redLight') && !g.star.length), JSON.stringify(r.green));
+    ok('אדום ראשון → אזהרה וקנס עד ₪50, בלי כוכב', f.w === 0 && (f.ticket || []).some((x) => x.kind === 'redLight') && r.fine <= 50, `${JSON.stringify(f)} · קנס ${r.fine}`);
+    ok('אדום שני → כוכב אחד', s2.w === 1 && s2.star.includes('redLight'), JSON.stringify(s2));
+    ok('אין מעצר ב-7 השניות הראשונות אחרי הכוכב, גם בעמידה ליד ניידת', r.bustAt == null || r.bustAt >= 7, `נעצר אחרי ${r.bustAt} שנ'`);
+    ok('אין שגיאות בקונסול (5)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
+  // 6) סיור ליד השוק
+  if (want(6)) {
+    const { page } = await open('?test&tod=12&seed=8');
+    const r = await page.evaluate(() => {
+      const T = window.__TC3D, Pl = T.api('player'), C = T.api('city'), V = T.api('vehicles');
+      Pl.teleport(1465, 1833.5, 1.83);
+      const still = new Map(); let worst = 0, at = null, off = 0, n = 0; const where = [];
+      for (let i = 0; i < 1500; i++) {
+        T.stepOnly(6);
+        // הניידות יוצאות לסיור במרחק 260 מ' — מקרבים אותן פעם אחת לרחוב הסמוך, ומשם הן נוסעות לבד
+        const list = T.state().police.list;
+        for (const u of list) {
+          if (!still.has(u.vid)) { still.set(u.vid, 0); V.teleport(u.vid, { x: 1400 + 8 * still.size, z: 1814 + 2 * still.size, heading: 1.87 }); continue; }
+          n++;
+          const road = C.onRoad(u.x, u.z);
+          if (!road) { off++; const q = C.nearestRoad(u.x, u.z, 200); if (n % 60 === 0) where.push([u.role[0], Math.round(u.x), Math.round(u.z), q ? Math.round(q.dist) : -1, Math.round(u.sp)].join(' ')); }
+          const t = !road && Math.abs(u.sp) < 1 ? still.get(u.vid) + 0.1 : 0;
+          still.set(u.vid, t);
+          if (t > worst) { worst = t; at = [u.x, u.z]; }
+        }
+      }
+      return { worst: +worst.toFixed(1), at, off: n ? +((100 * off) / n).toFixed(1) : 0, n, where: where.slice(0, 24) };
+    });
+    ok('סיור בשוק: ניידת לא עומדת מחוץ לכביש יותר מ-6 שנ\'', r.n > 0 && r.worst <= 6, JSON.stringify(r));
     await page.close();
   }
 } finally {

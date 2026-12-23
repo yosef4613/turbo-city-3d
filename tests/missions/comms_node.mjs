@@ -6,7 +6,7 @@ const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} 
 function run({ dur, wait = 0, never = false, sync = false }) {
   let t = 0, id = null, startAt = null, stopped = null, ended = null, c;
   const start = () => { startAt = t; c.onVoiceStart?.(id, dur); };
-  const audio = { say() { id = 'vo1'; if (sync) { startAt = t; c.onVoiceStart?.(id, dur); } return id; }, ticker() {}, stopVoice() { stopped = t; } };
+  const audio = { say() { id = 'vo1'; if (sync) { startAt = t; c.onVoiceStart?.(id, dur); } return id; }, ticker() {}, voiceAlive: () => ended == null, stopVoice() { stopped = t; } };
   c = createComms({ api: (x) => (x === 'audio' ? audio : { phoneMessage() {}, toast() {} }), chars: new Map() });
   let done = null;
   c.play({ kind: 'scene', lines: [{ id: 'a', char: 'mayor', text: 'שורה קצרה בכתב' }] }, { onDone: () => { done = t; } });

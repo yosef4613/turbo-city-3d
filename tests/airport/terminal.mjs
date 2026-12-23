@@ -277,6 +277,20 @@ try {
   ok('כניסה שנייה (הדמויות מהמאגר — מהר יותר) ויציאה', s12.out === 'out' && s12.st.inside, `בנייה ${s12.st.buildMs} מ"ש`);
   ok('בלי דליפה: מספר הגאומטריות חוזר', s12.geo.geometries <= s11.geo.geometries + 3 && s12.geo.textures <= s11.geo.textures + 2, `${JSON.stringify(s11.geo)} → ${JSON.stringify(s12.geo)}`);
 
+  // ---------- 12א) כניסה כשמטוס בגישה הסופית (הסטטוס 'approach'): פעם זה זרק שגיאה, ומסך "נכנסים…" נשאר לתמיד ----------
+  const landing = () => { // אחרי כל צעד: הלוח החי, כשכל הנחיתות של הנוסעים 'בנחיתה'
+    const T = window.__TC3D, e = T.events(300).filter((q) => q.type === 'airport:flights').pop();
+    if (!e) return 0;
+    const arr = e.payload.arr.map((r) => ({ ...r, st: 'approach' }));
+    T.emit('airport:flights', { ...e.payload, arr });
+    return arr.filter((r) => !r.cargo).length;
+  };
+  await page.evaluate(`window.__H.landing = ${landing}`);
+  const nLand = await page.evaluate(() => { const T = window.__TC3D; for (let i = 0; i < 40 && !T.events(300).some((q) => q.type === 'airport:flights'); i++) T.step(10); T.setTime(T.state().tod + 0.1); const n = window.__H.landing(); window.__H.tm().enter(); return n; }); // הלוח מצויר פעם בדקת משחק — מזיזים את השעון כדי שיצויר בכניסה
+  const inLand = await page.waitForFunction(() => { const T = window.__TC3D, H = window.__H; T.step(1); H.landing(); return H.tm().inside() && !document.querySelector('[data-terminal-overlay]'); }, null, { timeout: 60000, polling: 300 }).then(() => true, () => false);
+  const s12a = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); for (let i = 0; i < 30; i++) { H.landing(); T.step(1); } const st = tm.state(); if (st === 'in') { tm.exit(); T.step(10); } return { st, out: tm.state() }; });
+  ok('נכנסים גם כשמטוס בנחיתה, והמסך של המעבר נעלם', nLand > 0 && inLand && s12a.st === 'in' && s12a.out === 'out', `${nLand} נחיתות · ${JSON.stringify(s12a)}`);
+
   // ---------- 12ב) 10 פעמים ברצף, בהליכה בלבד, בדלת הראשית ובדלתות המוניות: בלי להיתקע ובלי להיזרק חזרה ----------
   for (const [k, name, times] of [[0, 'הדלת הראשית', 10], [1, 'הדלת המערבית', 2], [3, 'דלתות המוניות', 10]]) {
     const loop = await page.evaluate(async ([k, times]) => {

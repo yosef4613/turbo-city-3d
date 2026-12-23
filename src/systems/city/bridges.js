@@ -1,10 +1,12 @@
 // גשרים: פרופיל הסיפון, הקורה, קירות התמך והעמודים, המעקה, הגשר התלוי (מגדלים, כבלים ראשיים, כבלי תלייה, אורות בלילה),
 // גשר האי הארוך, והמסילה המוגבהת עם התחנות.
 import { col, mixCol } from './geo.js';
+import { drain } from '../../shared/slice.js';
 import { K } from './materials.js';
 import { isWater as terrainWater, inRiver, RIVER_LEVEL, SEA_LEVEL } from '../../shared/terrain.js';
 import { CURB_H, ROAD_LIFT } from './roads.js';
 import { buildRailV2 } from './rail.js';
+import { TB, harborDeckReq } from '../../shared/bigbridges.js';
 
 // (סבב 5) פרופיל הסיפון — גשרים גבוהים עם מרווח שיט. לכל "שרשרת" (גשר רטוב + הגישות שלו עד הצומת האמיתי הראשון):
 //  · דרישה מעל המים: פני המים + עומק הקורה (0.45 מ' בגדה, מתעבה עד D) + 0.4 מ'; ובתעלת השיט — עוד 'clear' לסוג הגשר.
@@ -20,10 +22,12 @@ const TYPE = {
   beam: { D: 1.2, clear: 8, pierStep: 30, ch: 8 }, // גשר קורות על הנהר: תעלה צרה (16 מ') — לסירות
   suspension: { D: 1.2, clear: 13, pierStep: 1e9 },
   long: { D: 2.2, clear: 20, pierStep: 36 },
+  golden: { D: 1.4, clear: 24, pierStep: 1e9, G: 0.07, ease: 44 }, // הגשר האדום (r4-island): הסיפון והמעקה כאן; המגדלים, הכבלים והמסבך — city/island/bridge.js
   approach: { D: 1.6, clear: 0, pierStep: 30 },
   quay: { D: 6, clear: 0, pierStep: 1e9 },
+  bascule: { D: 1.6, clear: TB.clear, pierStep: 1e9, ch: 44 }, // (r4-bridges) גשר המגדלים הנפתח — העמודים, הקשתות והכנפיים ב-bigbridges/tower
 };
-const G_MAX = 0.065;    // השיפוע המרבי של הסיפון
+const G_STD = 0.065;    // השיפוע המרבי של הסיפון
 const R_V = 300;        // רדיוס הקשת האנכית (מ')
 const CH_HALF = 12;      // חצי רוחב תעלת השיט (מ') — שם המרווח המלא; הקשת יורדת משני צדיה
 const WALL_MAX = 5.5;   // ביבשה: עד גובה כזה מתחת לסיפון — קיר תומך עד הקרקע; מעל — קורה ועמודים
@@ -132,6 +136,7 @@ export function makeDeckFn(world, H) {
     };
     let eA = endOf(f, nA, tA, true), eB = endOf(l, nB, tB, false);
     const T = TYPE[root.e.bridgeType] || TYPE.beam;
+    const G_MAX = T.G || G_STD;
     // רשת של 1 מ' לאורך השרשרת
     const N = Math.max(8, Math.ceil(Lc)), h = Lc / N;
     const land = new Float64Array(N + 1), cen = new Float64Array(N + 1), ctr = new Float64Array(N + 1), wet = new Uint8Array(N + 1), wl = new Float64Array(N + 1);
@@ -195,6 +200,13 @@ export function makeDeckFn(world, H) {
     }
     // תעלת השיט: 24 מ' (בגשר קורות 16) סביב הנקודה הרחוקה ביותר מהגדות (באמצע הנהר / המצר) — שם המרווח המלא; בשאר המים — רק מעל המים
     let ic = -1; for (let i = 0; i <= N; i++) if (wet[i] === 2 && (ic < 0 || dS[i] > dS[ic])) ic = i;
+    // (r4-bridges) גשר המגדלים: התעלה במקום הפתח (לא באמצע המים), והסיפון עולה בהדרגה מהגדה הצפונית
+    const bas = root.e.bridgeType === 'bascule' ? new Float64Array(N + 1).fill(-Infinity) : null;
+    if (bas) {
+      const mr = ch.find((c) => c.q === root);
+      for (let i = 0; i <= N; i++) { const u = i * h - mr.off; if (u >= 0 && u <= root.L) bas[i] = harborDeckReq(pointAt(root.pts, root.arcS, u)[1]); }
+      ic = Math.round((mr.off + Math.abs(TB.zc - root.pts[0][1])) / h);
+    }
     const CH = Math.round((T.ch || CH_HALF) / h);
     const crestLoss = (G_MAX * W) / 4;
     // הקרקע בפועל (מה שהסיפון לא יכול להיות מתחתיו): ביבשה — הקרקע; בקצוות שעל שפת הגדה — גובה הצומת
@@ -208,7 +220,9 @@ export function makeDeckFn(world, H) {
     //  2. באזור המתוכנן (ו-W סביבו) גם הקרקע נכנסת למעטפת — הסיפון לא "צולל" עם מצוק בשיפוע של יותר מ-G;
     //  3. ממוצע נע ברוחב W באזור הזה (קשתות פרבוליות), ומחוצה לו — הקרקע בדיוק כמו קודם.
     const dg = G_MAX * h;
-    const env = (a) => { const e = Float64Array.from(a); for (let i = 1; i <= N; i++) e[i] = Math.max(e[i], e[i - 1] - dg); for (let i = N - 1; i >= 0; i--) e[i] = Math.max(e[i], e[i + 1] - dg); return e; };
+    // ease (r4-island): השיפוע גדל בהדרגה ב-ease המטרים שאחרי הפה — עלייה רכה לגשר, בלי קפיצה גם במהירות
+    const dgAt = (i) => (T.ease ? dg * Math.min(1, Math.max(0.1, (Math.min(i - i0, i1 - i) * h) / T.ease)) : dg);
+    const env = (a) => { const e = Float64Array.from(a); for (let i = 1; i <= N; i++) e[i] = Math.max(e[i], e[i - 1] - dgAt(i)); for (let i = N - 1; i >= 0; i--) e[i] = Math.max(e[i], e[i + 1] - dgAt(i)); return e; };
     const dilate = (act, r) => { const o = new Uint8Array(N + 1); for (let i = 0, la = -1e9; i <= N; i++) { if (act[i]) la = i; if (i - la <= r) o[i] = 1; } for (let i = N, la = 1e9; i >= 0; i--) { if (act[i]) la = i; if (la - i <= r) o[i] = 1; } return o; };
     let designed = null, lastEnv = null;
     const yA = eA.y, yB = eB.y;
@@ -226,6 +240,8 @@ export function makeDeckFn(world, H) {
           const Dq = Math.min(T.D, 0.45 + 0.1 * (wet[i] === 2 ? dS[i] : 0));
           req[i] = wl[i] + Dq + 0.4 + c + (c > 0.5 ? crestLoss : 0) - ROAD_LIFT;
         }
+        if (bas && k > 0) req[i] = Math.max(req[i], bas[i]);
+        if (T.ease) req[i] = Math.max(req[i], i * h < Lc / 2 ? eA.y : eB.y); // לא יורדים מתחת לגובה הפה (בלי שקע לפני החוף)
         if (eA.bank ? i <= i0 + half : i <= padA) req[i] = Math.max(req[i], eA.y);
         if (eB.bank ? i >= i1 - half : i >= padB) req[i] = Math.max(req[i], eB.y);
       }
@@ -330,6 +346,7 @@ export function makeDeckFn(world, H) {
   // נקודות שהדגימה של הקשת חייבת לכלול (הפה המדומה) — מרחק לאורך הקשת
   fn.breaks = (q) => {
     if (!q.e.bridge) return [];
+    if (q.e.bridgeType === 'bascule') { const a = q.pts[0][1]; return [TB.hingeN - TB.pier - a, TB.hingeN - a, TB.hingeS - a, TB.hingeS + TB.pier - a]; } // הפתח והמגדלים
     const rec = cache.get(q) || build(q);
     if (rec.dry || rec.quay || !rec.ch) return [];
     const m = rec.ch.find((c) => c.q === q), out = [];
@@ -343,20 +360,28 @@ export function makeDeckFn(world, H) {
   return fn;
 }
 
+const NULL_GEO = { box() {}, beam() {} };
 const rot = (x, z) => [-z, x];
 const PAR = [K.PLAIN, 0, 3, 0];
 
 /** המבנה של כל הגשרים (בשכבת walls). מחזיר רשימת אורות (לבדיקות). */
-export function buildBridges(net, env) {
+export function buildBridges(net, env) { return drain(buildBridgesSteps(net, env)); }
+export function* buildBridgesSteps(net, env) { // (r4-load) yield אחרי כל קשת
   const info = [];
   for (const q of net.E) {
     const S = q.draw || q.samples;
     if (!q.struct || !S || S.length < 2) continue;
-    const mid = S[S.length >> 1];
+    yield;
+    const mid = q.e.bridgeType === 'bascule' ? { x: 1010, z: TB.zc - 30 } : S[S.length >> 1]; // (r4-bridges) באריח הנמל השכן
     const g = env.geo(mid.x, mid.z, 'walls');
     const type = q.e.bridgeType || 'beam';
     deckStructure(q, g, env, type);
-    railing(q, g, env, type);
+    // (r4-bridges) גשר המגדלים: המעקה (עמוד כל 6 מ', ~5 אלף משולשים) מצויר רק ליד המצלמה — שכבת הפרטים; ההתנגשות תמיד
+    if (type === 'bascule' && env.detail) {
+      railing(q, NULL_GEO, env, type);
+      const S = q.draw || q.samples, n = 10;
+      for (let i = 0; i + 1 < S.length; i += n) { const part = S.slice(i, i + n + 1), m = part[part.length >> 1]; env.detail(m.x, m.z, (dg) => railing({ ...q, draw: part }, dg, { ...env, addCollider() {} }, type)); }
+    } else railing(q, g, env, type);
     if (type === 'suspension') info.push(suspension(q, g, env));
     if (type === 'long' || (type === 'beam' && q.e.cls === 'highway')) bridgeLamps(q, g, env, type);
     void info;
@@ -380,12 +405,12 @@ function deckStructure(q, g, env, type) {
   const T = TYPE[type] || TYPE.beam;
   const walk = q.sw > 0 ? CURB_H : 0;
   const edge = q.hw + sideW(q) + 0.3;
-  const concrete = col(type === 'suspension' ? '#E4DED2' : '#CFCBC4');
+  const concrete = col(type === 'suspension' ? '#E4DED2' : type === 'golden' ? '#C8432A' : '#CFCBC4');
   const under = mixCol(concrete, [0.2, 0.2, 0.2], 0.35);
   const wallC = mixCol(concrete, [0.62, 0.58, 0.52], 0.35);
   for (let i = 0; i + 1 < S.length; i++) {
     const a = S[i], b = S[i + 1];
-    if (a.deck == null || b.deck == null) continue; // הקטע שעל הקרקע (לפני "הפה המדומה") — כביש רגיל
+    if (a.deck == null || b.deck == null || a.gap) continue; // הקטע שעל הקרקע (לפני "הפה המדומה") — כביש רגיל; gap — הכנפיים הנפתחות
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     const L1 = [a.x - ra0 * edge, a.z - ra1 * edge], R1 = [a.x + ra0 * edge, a.z + ra1 * edge];
     const L2 = [b.x - rb0 * edge, b.z - rb1 * edge], R2 = [b.x + rb0 * edge, b.z + rb1 * edge];
@@ -407,7 +432,7 @@ function deckStructure(q, g, env, type) {
     topQuad(g, [L1[0], topA, L1[1]], [L2[0], topB, L2[1]], [iL2[0], topB, iL2[1]], [iL1[0], topA, iL1[1]], concrete, PAR);
     topQuad(g, [iR1[0], topA, iR1[1]], [iR2[0], topB, iR2[1]], [R2[0], topB, R2[1]], [R1[0], topA, R1[1]], concrete, PAR);
     // פס אור לאורך השפה (הגשר התלוי וגשר האי)
-    if (type === 'suspension' || type === 'long') {
+    if (type === 'suspension' || type === 'long' || type === 'golden') {
       const lc = col('#FFE3A3');
       g.beam(L1[0] + ra0 * 0.02, ya - 0.35, L1[1] + ra1 * 0.02, L2[0] + rb0 * 0.02, yb - 0.35, L2[1] + rb1 * 0.02, 0.12, lc, [K.LAMP, 0, 3, 0]);
       g.beam(R1[0] - ra0 * 0.02, ya - 0.35, R1[1] - ra1 * 0.02, R2[0] - rb0 * 0.02, yb - 0.35, R2[1] - rb1 * 0.02, 0.12, lc, [K.LAMP, 0, 3, 0]);
@@ -443,7 +468,7 @@ function railing(q, g, env, type) {
   const S = q.draw || q.samples;
   const hwy = q.e.cls === 'highway';
   const o = hwy ? q.hw + 0.55 : q.hw + q.sw + 0.12;
-  const steel = col(type === 'beam' ? '#B4B8BB' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
+  const steel = col(type === 'beam' ? '#B4B8BB' : type === 'golden' ? '#D24A2E' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
   // מוגבה = הסיפון מעל הקרקע או מעל מים; ברציף — נבדק בנקודת המעקה עצמה (רק בצד המים)
   const up = (p, sd) => {
     if (p.deck == null) return false;
@@ -456,7 +481,9 @@ function railing(q, g, env, type) {
   for (let i = 0; i + 1 < S.length; i++) {
     const a = S[i], b = S[i + 1];
     const elev = up(a) || up(b);
+    if (a.gap || a.tower) continue; // (r4-bridges) הפתח: המעקה על הכנפיים; בתוך המגדל — קירות השער
     if (!elev && !hwy && type !== 'quay') continue;
+    const railAt = (j, sd) => j >= 0 && j + 1 < S.length && (type === 'quay' ? up(S[j], sd) || up(S[j + 1], sd) : up(S[j]) || up(S[j + 1]));
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     for (const sd of [-1, 1]) {
       const el = type === 'quay' ? up(a, sd) || up(b, sd) : elev;
@@ -485,6 +512,8 @@ function railing(q, g, env, type) {
         env.addCollider({
           minX: Math.min(x0, x1) - RAIL_T, maxX: Math.max(x0, x1) + RAIL_T, minZ: Math.min(z0, z1) - RAIL_T, maxZ: Math.max(z0, z1) + RAIL_T,
           h: y1 - gm, id: `rail:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(d0, d1) - 0.45, y1, rail: true,
+          // קו המעקה עצמו (לרכבים — vehicles/railPoly): קצוות, חצי עובי, והאם הקצה פתוח (1) או ממשיך לקטע הבא (0)
+          seg: [x0, z0, x1, z1, RAIL_T, k > 0 || railAt(i - 1, sd) ? 0 : 1, k + 1 < n || railAt(i + 1, sd) ? 0 : 1],
         }, null);
       }
     }

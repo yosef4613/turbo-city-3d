@@ -70,6 +70,7 @@ export default function create() {
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0, over8: 0, top: [] };
   const placed = new Map(); // placeMusic: ידית → { g, player }
+  let quietK = 1; // quiet(k): רעשי העיר במקום שקט (בית הכנסת הגדול, r4-synagogue)
   const envBox = { env: null };
 
   const P = () => ctx.api('player'), V = () => ctx.api('vehicles'), W = () => ctx.api('world'), Rn = () => ctx.api('render');
@@ -176,7 +177,7 @@ export default function create() {
     if (!A) return;
     const paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene', talk = speakOn && mode === 'play';
     A.S.subLevel('player', paused ? 0 : cut ? 0.4 : talk ? SPEECH_DUCK.player : 1, talk ? 0.15 : 0.4);
-    A.S.subLevel('env', paused ? 0 : cut ? 0.6 : talk ? SPEECH_DUCK.env : 1, talk ? 0.15 : 0.4);
+    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : talk ? SPEECH_DUCK.env : 1) * quietK, talk ? 0.15 : 0.4);
   }
   function applyMode() {
     if (!A) return;
@@ -568,6 +569,8 @@ export default function create() {
       return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
     },
     stop(handle) { loops.delete(handle); },
+    /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
+    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
      *  מתנגנת בערוץ המוזיקה, בקטעים מוכנים; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {

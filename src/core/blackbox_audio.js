@@ -89,10 +89,13 @@ export function createAudioWatch({ bus, log, sec, audio, stalls, touch }) {
   bus.on('audio:voice-end', (p) => {
     const v = live.get(p.id); if (!v) return;
     live.delete(p.id);
-    if (p.why === 'end' || p.cut === 'sentence' || p.cut === 'word') return;   // עצירה חלקה (סוף משפט / מילה, מכונה 43) — לא קטיעה; 'hard' / 'soft' — כן
-    const left = p.left != null ? p.left * 1000 : v.dur - (v.atAc != null && ac ? ac.currentTime * 1000 - v.atAc : performance.now() - v.at);
+    if (p.why === 'end') return;
+    // left: 0 עם why של עצירה — קול בלי הקלטה (המנוע לא יודע כמה נשאר): מחשבים לפי האורך הצפוי
+    const left = p.left > 0 ? p.left * 1000 : v.dur - (v.atAc != null && ac ? ac.currentTime * 1000 - v.atAc : performance.now() - v.at);
     if (!(left > CUT_MIN * 1000)) return;
-    if (p.why || v.over) add('voice-cut', left, v.id, p.why || 'replaced');
+    // cut (מכונה 43): 'sentence' / 'word' — עצירה חלקה בסוף משפט או מילה, עם דעיכה; 'hard' / 'soft' — נחתך באמת
+    if (p.cut === 'sentence' || p.cut === 'word') add('voice-soft', left, v.id, p.why);
+    else if (p.why || v.over) add('voice-cut', left, v.id, p.why || 'replaced');
     else { const t = performance.now(); setTimeout(() => add('voice-cut', left, v.id, guess(t)), 150); }
   }, 'blackbox');
   bus.on('audio:late', (p) => add('late', p.ms, p.what || ''), 'blackbox');

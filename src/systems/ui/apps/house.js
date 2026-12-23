@@ -28,6 +28,7 @@ export default function create(K) {
     K.close();
   }
 
+  const spots = (n) => (n > 1 ? [num(String(n)), ' חניות'] : n === 1 ? 'חניה אחת' : 'אין');
   function nextCard(kind, cur, list) {
     const c = H('canBuy', kind) || {};
     if (cur >= 8) return h('div', { class: 'ph-card', text: kind === 'ext' ? 'הבית ברמה הגבוהה ביותר — ארמון עם מנחת.' : 'עיצוב הפנים ברמה הגבוהה ביותר.' });
@@ -38,7 +39,7 @@ export default function create(K) {
     return h('div', { class: 'ph-card' },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, iconEl(kind === 'ext' ? 'home' : 'sliders', 30, tok['tc-gold']),
         h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '15px' }, text: 'רמה ' + (cur + 1) + ' — ' + title }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub }))),
-      kind === 'ext' ? h('div', { style: { fontSize: '12px', margin: '6px 0', color: 'var(--tc-mut)' } }, 'מוסך: ', num(String(L.garage)), ' חניות · ', (kind === 'ext' ? L.insideHe : '')) : null,
+      kind === 'ext' ? h('div', { style: { fontSize: '12px', margin: '6px 0', color: 'var(--tc-mut)' } }, 'מוסך: ', spots(L.garage), ' · ', L.insideHe || '') : null,
       h('div', { style: { display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' } },
         ready ? btn('הצץ', () => peek(kind), '', 'eye') : null,
         ready ? btn(c.ok ? 'שדרג לרמה ' + (cur + 1) + ' · ' + fmtMoney(c.price) : (c.reason || 'נעול'), () => buy(kind), c.ok ? 'primary' : 'dis', c.ok ? 'coin' : 'lock')
@@ -56,7 +57,7 @@ export default function create(K) {
         h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '17px' }, text: 'הבית שלי' }),
           h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' } }, 'חוץ: רמה ', num(lv.ext + ' / 8'), ' · ', curE.name),
           h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' } }, 'פנים: רמה ', num(lv.int + ' / 8'), ' · ', (curI.inside || '').split(' — ')[0]),
-          h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' } }, 'מוסך: ', num(String(curE.garage)), ' חניות'))),
+          h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' } }, 'מוסך: ', spots(curE.garage)))),
       h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px' } }, btn('נווט הביתה', navHome, '', 'nav'), h('div', { style: { flex: 1 } }), money(U.api('economy', 'money') || 0))));
     out.push(sec('הבית מבחוץ — הרמה הבאה'));
     out.push(nextCard('ext', lv.ext, list));
@@ -66,7 +67,7 @@ export default function create(K) {
     for (const L of list) {
       const have = L.n <= lv.ext;
       out.push(item('hl_' + L.n, iconEl(have ? 'check' : 'home', 22, have ? tok['tc-ok'] : tok['tc-mut']), 'רמה ' + L.n + ' — ' + L.name, L.he,
-        h('span', { class: 'pill ' + (have ? 'green' : 'blue'), text: L.price ? fmtMoney(L.price) : 'חינם' }), () => {}));
+        h('span', { class: 'pill ' + (have ? 'ok' : 'blue'), text: L.price ? fmtMoney(L.price) : 'חינם' }), () => {}));
     }
     return out;
   }

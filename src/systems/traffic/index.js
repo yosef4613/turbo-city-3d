@@ -5,12 +5,15 @@
 // מוותר על הפנייה / נעלם כשלא רואים אותו; מעל 17 שנ׳ — נעלם בכל מקרה (המטרה: אף פעם לא פקק תקוע).
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
 import * as THREE from 'three';
-import { buildNet, pointAt, project } from './lanes.js';
+import { HARBOR, TB } from '../../shared/bigbridges.js';
+import { buildNetSteps, pointAt, project } from './lanes.js';
 import { createDriver, sigState, idm } from './drive.js';
-import { createTransit } from './transit.js';
+import { createTransitSteps } from './transit.js';
 import { createHeads } from './heads.js';
 import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
+import { takePrebuilt } from '../../core/prebuild.js';
+import { sliced, breathe } from '../../shared/slice.js';
 
 const DEF_CFG = {
   count: { base: 44, max: 60, min: 6 },
@@ -31,7 +34,7 @@ const FALLBACK_DIMS = { len: 4.5, w: 1.85, h: 1.5, wb: 2.7, kind: 'car' };
 const DEF_MIX = [['sedan', 1]];
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
-const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck']);
+const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck', 'turbo_ambulance']); // r4-gfx-inside2: הצי של טורבו
 // דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3; r6-cpu: 60/15/4Hz): עד near — כל צעד; עד mid — כל midK צעדים;
 // מעבר — כל far (באיכות נמוכה farLow). בין העדכונים הרכב נוסע בפקודות האחרונות (הפיזיקה של vehicles רצה בכל צעד)
 const TIER = { near: 80, mid: 170, hyst: 10, midK: 4, far: 15, farLow: 15 };
@@ -47,6 +50,7 @@ export default function create() {
   let farCars = null;
   let simT = 0, stepNo = 0, density = 1;
   let testMode = false;
+  let fleetFn = null; // r4-gfx-inside2: הצי של טורבו — fn(target) מחזירה {type, color} כשחסר כלי צי, אחרת null
   const root = new THREE.Group();
   root.name = 'traffic';
   const agents = [];
@@ -166,7 +170,8 @@ export default function create() {
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
-    a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
+    a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
+    a.zebRef = null; a.pushT2 = 0; a.oncT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -230,13 +235,13 @@ export default function create() {
     const p = pointAt(lane, s, tmpP);
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
-    const color = opts.color ?? pickColor();
+    const color = opts.own ? null : opts.color ?? pickColor(); // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
     if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
     stats.spawned++;
     const a = newAgent(vid, type, sp, lane, s, opts);
-    a.color = color;
+    a.color = color ?? (V().get(vid) ? V().get(vid).color : null); // r4-gfx-inside2: הצי של טורבו
     a.x = p.x; a.z = p.z; a.h = heading;
     return a;
   }
@@ -273,14 +278,18 @@ export default function create() {
     if (visible(slot.x, slot.z) && d < (initial ? 120 : sc.hidden)) return false;
     if (excluded(slot.x, slot.z)) return false;
     const lane = net.lanes[slot.lane];
-    if (lane.blocked) return false;
+    if (lane.blocked || (lane.gateS !== undefined && HARBOR.closed)) return false;
     if (maxDistW < 0) { maxDistW = 0; for (const k in cfg.districts) maxDistW = Math.max(maxDistW, cfg.districts[k]); }
     const maxW = maxDistW;
     const w = cfg.districts[lane.district] ?? 1;
     if (maxW > 0 && r.next() > w / maxW) return false;
     if (!clearAt(lane, slot.s, 12)) return false;
     // לא ליד השחקן (גם כשהשחקן לא על כביש)
-    return !!spawnAt(lane, slot.s);
+    // r4-gfx-inside2: הצי של טורבו — כלי צי נולד במקום רכב רגיל (לא בנוסף), בלי לגעת ב-rngSpawn
+    const f = fleetFn && !testMode ? fleetFn(target()) : null;
+    const a = spawnAt(lane, slot.s, f || undefined);
+    if (a && f) a.fleet = true;
+    return !!a;
   }
 
   // ---------- מכשולים חיצוניים (השחקן ורכבים שאינם של התנועה) ----------
@@ -298,43 +307,129 @@ export default function create() {
   const _g = {}, _tl = {}, _pp = {}, _list = [];
   // מכשול: רשומה בכל נתיב שהוא נוגע בו. cache — לרכב חונה: אותן רשומות בלי הטלה מחדש
   const EMPTY = [];
+  let predicting = false; // הרשומה היא תחזית (איפה שהשחקן יהיה), לא המקום שלו עכשיו
   function pushPseudo(ref, ln, s, lat, len, w, v, along) {
     const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
     e.pseudo = true; e.ref = ref; e.lane = ln; e.s = s; e.len = len; e.wid = w; e.lat = lat;
     e.v = v; e.vAlong = along; e.p = cfg.idm.car; e.acc = 0; e.d = lat;
+    e.zeb = false; e.soft = predicting;
     drv.laneAdd(ln, e);
-    if (ln.kind === 'conn') { if (!ln.holders) ln.holders = []; ln.holders.push(e); }
+    // מי שנוסע בצומת תופס את המחבר שלו (כמו רכב מחשב). מי שעומד — חוסם רק את המסלולים שבאמת עוברים דרכו (כל אחד מהם
+    // מקבל רשומה משלו), אחרת אדם אחד שעומד בצומת עוצר גם את מי שעובר רחוק ממנו
+    if (ln.kind === 'conn' && len > 1 && Math.abs(v) > 1.5) { if (!ln.holders) ln.holders = []; ln.holders.push(e); }
     pseudos.push(e);
   }
   function addObstacle(ref, x, z, h, v, len, w, cache) {
     if (cache && cache.n >= 0 && Math.abs(cache.x - x) + Math.abs(cache.z - z) < 0.15 && Math.abs(v) < 0.2) {
       const E = cache.ents;
-      for (let k = 0; k < cache.n; k += 3) pushPseudo(ref, E[k], E[k + 1], E[k + 2], len, w, 0, 0);
+      for (let k = 0; k < cache.n; k += 5) pushPseudo(ref, E[k], E[k + 1], E[k + 2], E[k + 3], E[k + 4], 0, 0);
       return;
     }
-    const C = 40;
-    const gx = Math.floor(x / C), gz = Math.floor(z / C);
+    // המטמון (רכב חונה): רשימה שטוחה [נתיב, s, d, אורך, רוחב …] שנשמרת בין הצעדים — בלי מערכים חדשים
+    let n = obsAt(ref, x, z, h, v, len, w, cache ? cache.ents : null, 0, 2);
+    // רכב שנוסע לרוחב של נתיבים אחרים (עובר באדום, חוצה צומת): מי שדרכו חוצה את שלו רואה אותו מראש — איפה שהוא יהיה בעוד ~1 שנ'
+    if (!cache && Math.abs(v) > 3 && len > 1) {
+      const fx = Math.sin(h) * v, fz = -Math.cos(h) * v;
+      predicting = true;
+      obsAt(ref, x + fx * 0.55, z + fz * 0.55, h, v, len, w, null, 0, 0.82);
+      obsAt(ref, x + fx * 1.1, z + fz * 1.1, h, v, len, w, null, 0, 0.82);
+      predicting = false;
+    }
+    if (cache) { cache.n = n; cache.ents.length = n; cache.x = x; cache.z = z; }
+  }
+  function laneBox(ln) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < ln.xs.length; i++) { const x = ln.xs[i], z = ln.zs[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    return new Float64Array([x0, x1, z0, z1]);
+  }
+  // maxCos — רק נתיבים שהזווית ביניהם ובין המכשול גדולה מספיק (2 = כולם)
+  function obsAt(ref, x, z, h, v, len, w, ents, n, maxCos) {
+    const rad = 2 + len + w; // גדול מכל התנאים שאחרי project (סטייה 1.4 + (len+w)/2, ולאורך עד len מעבר לקצה)
+    const gx = Math.floor(x / 40), gz = Math.floor(z / 40);
     const mk = ++markN;
     const fx = Math.sin(h), fz = -Math.cos(h);
-    // המטמון (רכב חונה): רשימה שטוחה [נתיב, s, d, …] שנשמרת בין הצעדים — בלי מערכים חדשים
-    const ents = cache ? cache.ents : null;
-    let n = 0;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const arr = net.laneGrid.get((gx + i) * 1000 + gz + j);
+    for (let gi = 0; gi < 2; gi++) {
+      const grid = gi ? net.connGrid : net.laneGrid;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const arr = grid.get((gx + i) * 1000 + gz + j);
+        if (!arr) continue;
+        for (let k = 0; k < arr.length; k++) {
+          const ln = net.lanes[arr[k]];
+          if (ln.mark === mk) continue;
+          ln.mark = mk;
+          // קודם תיבה פשוטה סביב הנתיב: רוב הנתיבים ב-9 התאים רחוקים מהמכשול (project יקר — רץ 3 פעמים בצעד לרכב השחקן)
+          const bb = ln.bb || (ln.bb = laneBox(ln));
+          if (x < bb[0] - rad || x > bb[1] + rad || z < bb[2] - rad || z > bb[3] + rad) continue;
+          project(ln, x, z, null, po);
+          if (Math.abs(po.d) > 1.4 + (len + w) / 2) continue;
+          if (gi ? po.s < -0.5 || po.s > ln.L + 0.5 : po.s < -len || po.s > ln.L + len) continue;
+          const p = pointAt(ln, Math.max(0, Math.min(ln.L, po.s)), tmpP);
+          const c = p.tx * fx + p.tz * fz, ac = Math.abs(c), as = Math.sqrt(Math.max(0, 1 - c * c));
+          if (ac > maxCos) continue;
+          // המידות כפי שהנתיב רואה אותן: רכב שעומד לרוחב הכביש חוסם 4.5 מ', לא 1.85
+          const wL = w * ac + len * as, lL = len * ac + w * as;
+          if (Math.abs(po.d) > (gi ? 1.0 : 1.35) + wL / 2) continue; // (בצומת — רק מי שבאמת במסלול)
+          pushPseudo(ref, ln, po.s, po.d, lL, wL, v, v * c);
+          if (ents) { ents[n] = ln; ents[n + 1] = po.s; ents[n + 2] = po.d; ents[n + 3] = lL; ents[n + 4] = wL; n += 5; }
+        }
+      }
+    }
+    return n;
+  }
+  // ---------- מעברי חצייה (peds.zebras): מי שחוצה, ומי שמחכה על השפה ----------
+  // כל מעבר פעיל = מכשול על המחברים והנתיבים שהוא חוצה (נמצאים פעם אחת לכל מעבר). מי שכבר עבר את הנתיב — לא חוסם אותו.
+  function zebraLanes(X) {
+    const out = [];
+    const gx = Math.floor(X.x / 40), gz = Math.floor(X.z / 40), mk = ++markN;
+    for (let m = 0; m < 18; m++) {
+      const i = (m % 9) % 3 - 1, j = Math.floor((m % 9) / 3) - 1;
+      const arr = (m < 9 ? net.laneGrid : net.connGrid).get((gx + i) * 1000 + gz + j);
       if (!arr) continue;
       for (let k = 0; k < arr.length; k++) {
         const ln = net.lanes[arr[k]];
         if (ln.mark === mk) continue;
         ln.mark = mk;
-        project(ln, x, z, null, po);
-        if (po.s < -len || po.s > ln.L + len) continue;
-        if (Math.abs(po.d) > 1.0 + w / 2 + 0.35) continue;
-        const p = pointAt(ln, Math.max(0, Math.min(ln.L, po.s)), tmpP);
-        pushPseudo(ref, ln, po.s, po.d, len, w, v, v * (p.tx * fx + p.tz * fz));
-        if (ents) { ents[n] = ln; ents[n + 1] = po.s; ents[n + 2] = po.d; n += 3; }
+        // הנקודה שבה הנתיב חוצה את קו האמצע של המעבר (along = 0), בתוך רוחב הכביש
+        const xs = ln.xs, zs = ln.zs;
+        for (let q = 1; q < xs.length; q++) {
+          const a0 = (xs[q - 1] - X.x) * X.tx + (zs[q - 1] - X.z) * X.tz, a1 = (xs[q] - X.x) * X.tx + (zs[q] - X.z) * X.tz;
+          if ((a0 > 0) === (a1 > 0)) continue;
+          const t = a0 / (a0 - a1), x = xs[q - 1] + (xs[q] - xs[q - 1]) * t, z = zs[q - 1] + (zs[q] - zs[q - 1]) * t;
+          const u = (x - X.x) * -X.tz + (z - X.z) * X.tx;
+          if (Math.abs(u) < X.hw + 0.5) out.push(ln, ln.cs[q - 1] + (ln.cs[q] - ln.cs[q - 1]) * t, u);
+          break;
+        }
       }
     }
-    if (cache) { cache.n = n; ents.length = n; cache.x = x; cache.z = z; }
+    return out;
+  }
+  let pedsApi = null;
+  function addZebras() {
+    if (!pedsApi) { try { pedsApi = ctx.api('peds'); } catch { pedsApi = null; } if (!pedsApi) return; }
+    const act = pedsApi.zebras ? pedsApi.zebras() : null;
+    if (!act) return;
+    for (let i = 0; i < act.length; i++) {
+      const X = act[i];
+      const E = X.lanes || (X.lanes = zebraLanes(X));
+      for (let k = 0; k < E.length; k += 3) {
+        const u = E[k + 2];
+        let hard = false, soft = X.zc;
+        for (let q = 0; q < X.zn && !hard; q++) {
+          const pu = X.zu[q], pv = X.zv[q];
+          const lo = Math.min(pu, pu + pv * 1.3) - 1.6, hi = Math.max(pu, pu + pv * 1.3) + 1.6;
+          if (u > lo && u < hi) hard = true;
+          else if (pv * (u - pu) > 0) soft = true; // עוד בדרך אל הנתיב הזה
+        }
+        if (!hard && !soft) continue;
+        const ln = E[k];
+        const e = pseudoPool.pop() || { holds: EMPTY, path: EMPTY };
+        e.pseudo = true; e.ref = X; e.lane = ln; e.s = E[k + 1]; e.len = 3.4; e.wid = 3; e.lat = 0;
+        e.v = 0; e.vAlong = 0; e.p = cfg.idm.car; e.acc = 0; e.d = 0; e.zeb = true; e.soft = !hard;
+        drv.laneAdd(ln, e);
+        ln.pedStep = stepNo;
+        pseudos.push(e);
+      }
+    }
   }
   // רכבים שאינם של התנועה (עד 28 הקרובים) ורכבי חירום — נבחרים כל 6 צעדים מאותה קריאה ל-vehicles.list;
   // הרשומות, המערכים והאובייקטים נשמרים לשימוש חוזר (בלי הקצאות בצעד; list עצמה מקצה ב-vehicles)
@@ -396,7 +491,15 @@ export default function create() {
     if (focus.mode === 'drive' && focus.vid) {
       const sp = focus.spec || FALLBACK_DIMS;
       addObstacle('player', focus.x, focus.z, focus.h, focus.v, sp.len, sp.w, null);
-    } else addObstacle('player', focus.x, focus.z, focus.h, focus.v, 0.8, 0.8, null);
+    } else {
+      addObstacle('player', focus.x, focus.z, focus.h, focus.v, 0.8, 0.8, null);
+      // הולך / רץ אל הכביש: הנהגים מתחילים לבלום כשרואים לאן הוא הולך (קודם — רק כשהוא כבר עמד בנתיב, 5 מ' לפני הפגוש)
+      if (focus.v > 0.8) for (let k = 1; k <= 2; k++) {
+        const d = focus.v * 0.7 * k;
+        obsAt('player', focus.x + Math.sin(focus.h) * d, focus.z - Math.cos(focus.h) * d, focus.h, 0, 0.8, 0.8, null, 0, 0.8);
+      }
+    }
+    addZebras();
     // vehicles.list מקצה רשומה לכל רכב — פעם אחת בכל 6 צעדים לשתי הבחירות (היו שתי קריאות)
     if (stepNo % 6 === 1) {
       const Vl = V();
@@ -521,7 +624,7 @@ export default function create() {
     const lc = ln.cars;
     if (lc) for (let i = 0; i < lc.length; i++) { const x = lc[i]; if (x !== a && x.s > a.s) { c = x; break; } }
     const gap = c ? c.s - c.len / 2 - (a.s + a.len / 2) : 1e9;
-    if (!c || gap > 32 || !standing(c)) { a.ovWait = 0; return; }
+    if (!c || c.zeb || gap > 32 || !standing(c)) { a.ovWait = 0; return; }
     a.ovWait = (a.ovWait || 0) + 10 * ctx.STEP;
     if (a.ovWait < 2.2) return;
     if (ln.L - (c.s + c.len / 2) < 16 + a.len) return;
@@ -574,10 +677,10 @@ export default function create() {
   function chainLegit(a) {
     let x = a;
     for (let k = 0; k < 14 && x; k++) {
-      if (x.pseudo) return 'player';
+      if (x.pseudo) return x.zeb ? 'legit' : 'player';
       if (k > 0 && x.v > 0.8) return 'moving';
       const r = x.reason;
-      if (r === 'signal' || r === 'dwell' || r === 'shaken') return 'legit';
+      if (r === 'signal' || r === 'dwell' || r === 'shaken' || r === 'ped') return 'legit';
       if (r === 'free') return x.v > 0.3 ? 'moving' : 'stuck';
       if (r === 'player' || r === 'end') return r;
       const b = x.blockAgent;
@@ -685,6 +788,8 @@ export default function create() {
       if (a.lcCool > 0) a.lcCool -= dt;
       if (a.yieldT > 0) a.yieldT -= dt;
       if (a.shakenT > 0) a.shakenT -= dt;
+      if (a.pushT2 > 0) a.pushT2 -= dt;
+      if (a.oncT > 0) a.oncT -= dt;
       a.holdT += dt;
       // עקיפה בנתיב יחיד: ההיסט הולך אל הנתיב הנגדי ונשאר שם עד שעוברים את המכשול
       if (a.overtake) stepOvertake(a, dt);
@@ -732,17 +837,18 @@ export default function create() {
         }
       }
       drv.control(a, Vv);
-      if (a.yieldT > 0 && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
+      if ((a.yieldT > 0 || a.oncT > 0) && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
       if (cadence(a, a.yieldT > 0 ? 5 : 20)) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
       // צופר: חסום ע"י השחקן
-      if (a.reason === 'player' && a.v < 1) {
+      if (a.reason === 'player' && (a.v < 1 || a.oncT > 0)) {
         a.hornT -= dt;
         if (a.hornT <= 0) {
           const hdx = a.x - focus.x, hdz = a.z - focus.z;
-          if (hdx * hdx + hdz * hdz < 45 * 45) { const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: a.x, z: a.z, volume: 0.6 }); }
-          a.hornT = 3.5 + rngDrv.next() * 3;
+          const near = hdx * hdx + hdz * hdz < 45 * 45;
+          if (near) { const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: a.x, z: a.z, volume: 0.6 }); }
+          a.hornT = near ? (a.oncT > 0 ? 1.4 : 3.5 + rngDrv.next() * 3) : 0.2;
         }
       } else if (a.reason !== 'player') a.hornT = Math.min(a.hornT, 1.2 + (a.id % 5) * 0.3);
     }
@@ -764,8 +870,12 @@ export default function create() {
       if (a.jamT > 30 && !a.counted30) { a.counted30 = true; stats.jams30++; }
       if (a.jamT > jb) {
         if (cadence(a, 30) && breakJam(a)) continue;
+        // לא נפתר, ורואים אותו: עובר לאט ובזהירות בין מי שעומד (drive: pushT2) — במקום להיעלם מול העיניים
+        if (a.jamT > jb + 3 && !(a.pushT2 > 0) && cadence(a, 30)) a.pushT2 = 6;
         const mine = a.owner === 'traffic' || a.owner === 'bus';
-        if (mine && (!visible(a.x, a.z) || a.jamT > jf)) {
+        // השחקן (או רכב שהשאיר) חוסם, ורואים את זה — לא נעלמים מול העיניים: עומדים וצופרים, ועוקפים כשאפשר (tryOvertake)
+        // (reason free — הדרך התפנתה והוא רק מתחיל לנסוע: נותנים לו עוד כמה שניות)
+        if (mine && (!visible(a.x, a.z) || (a.jamT > jf + (a.reason === 'free' ? 2.5 : 0) && chainLegit(a) !== 'player'))) {
           stats.vanished++;
           const vk = a.reason + ':' + chainLegit(a) + ':' + a.lane.kind;
           stats.vr = stats.vr || {};
@@ -922,6 +1032,27 @@ export default function create() {
       return n;
     },
     isAi: (vid) => byVid.has(vid),
+    // r4-gfx-inside2: הצי של טורבו — רישום, ספירה, ורענון אחרי עליית שלב
+    setFleet(fn) { fleetFn = typeof fn === 'function' ? fn : null; if (!fleetFn) for (let i = 0; i < agents.length; i++) agents[i].fleet = false; },
+    fleetCount() { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].fleet) n++; return n; },
+    fleetStats() {
+      let mine = 0;
+      const list = [];
+      for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.owner === 'traffic') mine++; if (a.fleet) list.push({ vid: a.vid, type: a.type }); }
+      return { count: list.length, traffic: mine, target: net ? target() : 0, list };
+    },
+    // מעלים עד n רכבים רגילים שלא רואים — ובמקומם ייוולדו כלי צי (ההופעה הרגילה של התנועה). n שלילי: מעלים כלי צי עודפים
+    refreshFleet(n) {
+      if (!fleetFn || testMode) return 0;
+      let k = 0;
+      const extra = n < 0, m = Math.abs(n);
+      for (let i = agents.length - 1; i >= 0 && k < m; i--) {
+        const a = agents[i];
+        if (a.owner !== 'traffic' || !!a.fleet !== extra || visible(a.x, a.z)) continue;
+        dropAgent(a, true); k++;
+      }
+      return k;
+    },
     spawnAi(type, pose = {}, opts = {}) {
       if (!net || !pose || !Number.isFinite(pose.x)) return null;
       const h = Number.isFinite(pose.heading) ? pose.heading : 0;
@@ -956,6 +1087,8 @@ export default function create() {
       dropAgent(a, false);
     },
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
+    // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
+    trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
     boardBus(vid) {
       const a = byVid.get(vid);
       if (!a || !a.bus) return false;
@@ -982,8 +1115,10 @@ export default function create() {
       const world = W.data();
       // הגרף: הכבישים מ-world (או הרשת של city כשאין world)
       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
-      net = buildNet(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } });
+      net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
+      await breathe(); // בין השלבים הכבדים — הדפדפן מצייר את מסך הטעינה
       markBlocked(net, ctx.api('city'));
+      markHarborGate(net, roads.roads);
       for (let i = 0; i < net.signals.length; i++) {
         const sg = net.signals[i];
         const cyc = sg.g[0] + sg.g[1] + 10;
@@ -991,9 +1126,14 @@ export default function create() {
         sigByNode.set(sg.nodeId, i);
       }
       drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
+      await breathe();
+      const airport = await import('./airport/index.js');
+      const preFleet = await takePrebuilt('airport.fleet');
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
-      transit = createTransit({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars });
-      transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root }); // שדה התעופה החי (סבב 3)
+      transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm, far: farCars, field: airport.hasField(world) }));
+      await breathe();
+      transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet }); // שדה התעופה החי (סבב 3)
+      await breathe();
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,
         api: {
@@ -1040,6 +1180,17 @@ export default function create() {
           agent(vid) {
             const a = byVid.get(vid);
             return a ? { lane: a.lane.id, kind: a.lane.kind, s: r1(a.s), d: r1(a.d), lat: r1(a.lat), v: r1(a.v), reason: a.reason, yieldT: r1(a.yieldT), overtake: !!a.overtake, routeI: a.routeI, routeN: a.routePts ? a.routePts.length : a.routeI } : null;
+          },
+          rail: () => (transit && transit.rail ? transit.rail() : null),
+          // השרשרת של מי שחוסם: [vid, סיבה, נתיב, s, מהירות, מחזיק…] — לחקירת פקקים
+          chain(vid) {
+            const out = [];
+            for (let x = byVid.get(vid), k = 0; x && k < 14; k++) {
+              if (x.pseudo) { out.push(['pseudo', x.zeb ? 'zebra' : x.ref]); break; }
+              out.push([x.vid, x.reason, x.lane.kind + x.lane.id, r1(x.s) + '/' + r1(x.lane.L), r1(x.v), r1(x.jamT), x.path.slice(0, 2).map((l) => l.kind + l.id).join('>')]);
+              x = x.blockAgent; if (x && out.some((o) => o[0] === x.vid)) { out.push(['cycle', x.vid]); break; }
+            }
+            return out;
           },
           stats: () => ({ overtakes: stats.overtakes || 0, ovAbort: stats.ovAbort || 0, replans: stats.replans || 0 }),
           // הזרועות של צומת עם רמזור: כיוון החוצה (heading) והמצב שרואה רכב שמגיע בזרוע
@@ -1135,6 +1286,14 @@ export default function create() {
 
 // נתיבים שקופסאות ההתנגשות של city (collidersNear) נכנסות אליהם — לא מופיעים בהם ומעדיפים לא לפנות אליהם.
 // (בגיבוי של city הקופסאות הן המלבן החוסם של הבניין, ולפעמים נכנסות לכביש צר.)
+// (r4-bridges) קווי העצירה של גשר המגדלים (shared/bigbridges.js): gateS — המרחק על הנתיב שבו עוצרים כשהמחסום סגור
+function markHarborGate(net, roads) {
+  const ei = roads.edges.findIndex((e) => e.bridgeType === 'bascule');
+  if (ei < 0) return;
+  const o = { s: 0, d: 0, i: 0, dist: 0 };
+  for (const ln of net.lanes) if (ln.edge === ei && ln.kind === 'road') ln.gateS = project(ln, TB.x, ln.dir > 0 ? TB.stopN : TB.stopS, null, o).s;
+}
+
 function markBlocked(net, city) {
   if (!city || !city.collidersNear) return;
   let n = 0;

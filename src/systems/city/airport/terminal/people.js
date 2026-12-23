@@ -87,6 +87,14 @@ export async function createPeople(group, spots, opts = {}) {
 }
 // אותו דבר בצעדים (r4-stall-doors — core/interior_loader.js): הרשתות של הדמויות נבנות ב-Worker, וכל דמות מורכבת בצעד משלה.
 // ההחזר — גם attach() (הדמויות משותפות לכל המקומות: מי שנכנסים אליו לוקח אותן אליו) ו-detach() ביציאה.
+// הקדמה: שולחת ל-Worker את הדמויות הראשונות כבר בתחילת הבנייה, בזמן שהחוט הראשי בונה את המבנה (peopleSteps לוקח מכאן)
+export function primePeople(S, { quality = 'high', pool = POOL, eager = 6 } = {}) {
+  if (!S || S.sync || (LIB && !LIB.geoJob)) return;
+  const want = pool[quality === 'low' ? 'low' : 'high'], list = [];
+  for (const role of Object.keys(want)) for (let i = 0; i < want[role]; i++) if (!(CACHE || []).some((c) => c.role === role && c.i === i)) list.push({ role, i });
+  list.sort((a, b) => a.i - b.i);
+  for (const t of list.slice(0, eager)) { const k = t.role + t.i; if (!GEOS.has(k)) { const p = S.job('npc.geo', { look: lookFor(t.role, t.i), lods: [0, 1] }); p.catch(() => {}); GEOS.set(k, p); } }
+}
 export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, eager = 6 } = {}) {
   if (!LIB) {
     const [b, a] = yield Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
@@ -111,7 +119,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     const b = LIB.buildNpcSteps ? yield* LIB.buildNpcSteps(t.look, { lods: [0, 1] }) : LIB.buildNpc(t.look, { lods: [0, 1], geos });
     if ((c = CACHE.find((q) => q.role === t.role && q.i === t.i))) { b.dispose(); return c; } // נבנתה בינתיים בשביל מקום אחר
     const anim = LIB.createNpcAnim(b, { seed: 77 + t.i * 13 + t.role.length, posture: t.look.anim.posture, energy: t.look.anim.energy, gesture: t.look.anim.gesture });
-    // קריאת ציור אחת לדמות: חומר אחד (צבע לקודקוד) במקום שלושה (בד · עור · מבריק)
+    // קריאת ציור אחת לדמות: הדמות עצמה כבר חומר אחד (player/human_mat.js)
     if (!b.single) for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
     const holder = new THREE.Group();
     holder.name = 'terminal-person-' + t.role + t.i;

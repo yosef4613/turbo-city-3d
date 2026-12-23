@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // כלי המעברים (r4-stall-doors, מכונה 46): כל רגע של מעבר במשחק — עליית המשחק, כניסה/יציאה מכל פנים, קפיצת F4,
 // תחילת משימה, שינוי איכות — מפורק לזמנים, עם האטת מעבד (ברירת מחדל 4x) ובלי הציור עצמו.
-// node tests/perf/doors.mjs [--q low] [--cpu 4] [--seg load,mall,terminal,garage,home,house8,houseup,skytower,warp,mission,quality]
+// node tests/perf/doors.mjs [--q low] [--cpu 4] [--seg load,mall,terminal,garage,home,house8,houseup,skytower,warp,warpin,mission,jobs,talk,film,quality]
+//                           [--missions m01,m02] [--jobs delivery,taxi]
 //                           [--approach 8] [--draw] [--prof] [--json out.json] [--dist dir]
 //                           [--stage 1..5] [--place compound|old|showroom|fast|branch] [--home 1..8] [--homeint 1..8]
 // · --stage — שלב המוסך (growth.setStage), --place — איזה מקום במוסך; --home — רמות בית השחקן (home.setLevels, חוץ ופנים)
@@ -133,7 +134,11 @@ const DOORS = {
   garage: { door: () => { const L = window.__TC3D.api('growth').interior().places(), d = (L.find((p) => p.id === window.__GP) || L[0]).door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('growth').interior().enter(window.__GP); }, inside: () => !!window.__TC3D.api('growth').interior().inside(), exit: () => { window.__TC3D.api('growth').interior().exit(); } },
   home: { door: () => { const d = window.__TC3D.api('home').neighbor.poi().door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('home').neighbor.enter(); }, inside: () => !!window.__TC3D.api('home').inside(), exit: () => { window.__TC3D.api('home').exit(); } },
   house8: { door: () => { const d = window.__TC3D.api('home').info().door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('home').enter(); }, inside: () => !!window.__TC3D.api('home').inside(), exit: () => { window.__TC3D.api('home').exit(); } },
+  synagogue: { door: () => { const d = window.__TC3D.api('city').synagogue().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').synagogue().enter(); }, inside: () => window.__TC3D.api('city').synagogue().state() === 'in', exit: () => { window.__TC3D.api('city').synagogue().exit(); } },
   skytower: { door: () => { const d = window.__TC3D.api('city').skytower().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').skytower().enter('lobby'); }, inside: () => !!window.__TC3D.api('city').skytower().inside(), exit: () => { window.__TC3D.api('city').skytower().exit(); } },
+  hospital: { door: () => { const d = window.__TC3D.api('city').rooms().door('hospital'); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').rooms().enter('hospital'); }, inside: () => window.__TC3D.api('city').rooms().state() === 'in', exit: () => { window.__TC3D.api('city').rooms().exit(); } },
+  police: { door: () => { const d = window.__TC3D.api('city').rooms().door('police'); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').rooms().enter('police'); }, inside: () => window.__TC3D.api('city').rooms().state() === 'in', exit: () => { window.__TC3D.api('city').rooms().exit(); } },
+  fire: { door: () => { const d = window.__TC3D.api('city').rooms().door('fire'); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').rooms().enter('fire'); }, inside: () => window.__TC3D.api('city').rooms().state() === 'in', exit: () => { window.__TC3D.api('city').rooms().exit(); } },
 };
 const tp = (x, z) => page.evaluate(([x, z]) => { const P = window.__TC3D.api('player'); try { const PO = window.__TC3D.api('police'); PO.clear && PO.clear('perf'); } catch { /* */ } if (P.mode() === 'drive') P.exit(); P.teleport(x, z, 0); }, [x, z]);
 async function until(fn, ms) { try { await page.waitForFunction(fn, null, { timeout: ms, polling: 50 }); return true; } catch { return false; } }
@@ -165,10 +170,12 @@ for (const name of SEGS) {
   let d; try { d = await page.evaluate(DOORS[name].door); } catch (e) { console.log(name, 'אין דלת: ' + e.message.slice(0, 120)); continue; }
   if (APPROACH > 0) {
     // מגיעים לאזור ונשארים: 70 מ' מהדלת APPROACH שניות
+    await profStart();
     const a0 = await page.evaluate(() => performance.now());
     await tp(d[0] + 50, d[1] + 50); await page.waitForTimeout(APPROACH * 1000);
     const a1 = await page.evaluate(() => performance.now());
-    row(`${name} התקרבות`, a1 - a0, await windowStats(a0, a1));
+    const p = await profStop();
+    row(`${name} התקרבות`, a1 - a0, await windowStats(a0, a1)); showProf(p);
   }
   await tp(d[0], d[1]); await page.waitForTimeout(APPROACH > 0 ? 800 : 100);
   await visit(name, '1');
@@ -197,26 +204,142 @@ if (SEGS.includes('houseup')) {
     await page.evaluate(() => window.__TC3D.api('home').endPeek()); await page.waitForTimeout(1500);
   }
 }
+// ================= קפיצות, משימות, עבודות, סרט (r4-stall-warp) =================
+// קפיצה דרך התפריט של F4 עצמו (כמו השחקן): פותחים, ולוחצים על השורה לפי תחילת השם
+const f4 = (name) => page.evaluate((name) => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F4', key: 'F4', bubbles: true }));
+  const b = [...document.querySelectorAll('div[dir=rtl] button')].find((x) => x.firstChild && String(x.firstChild.textContent).startsWith(name));
+  return new Promise((r) => setTimeout(() => { const t = performance.now(); if (b) b.click(); r(b ? t : -t); }, 400));
+}, name);
+// מסך המעבר לאורך זמן: כמה פעמים נדלק, וכמה זמן כיסה. ‏gap — מ"ש שבהם העולם נראה בין שני מסכים (הבהוב)
+const watchOv = () => page.evaluate(() => { const W = window.__OV = { ev: [], on: false }; const f = () => { if (window.__OV !== W) return; const c = !!(document.querySelector('.tc-term-ov.on,[data-garage-overlay],.tc-door-ov.on')); if (c !== W.on) { W.on = c; W.ev.push([performance.now(), c]); } requestAnimationFrame(f); }; f(); });
+const ovStats = (t0) => page.evaluate((t0) => { const e = (window.__OV || { ev: [] }).ev; let n = 0, cov = 0, gap = 0, at = 0, off = 0; for (const [t, c] of e) { if (c) { n++; at = t; if (off) gap += t - off; } else { cov += t - at; off = t; } } window.__OV = null; return { n, cov: Math.round(cov), gap: Math.round(gap), first: e[0] ? Math.round(e[0][0] - t0) : null, off: Math.round((off || t0) - t0) }; }, t0);
+// מה מוכן סביב השחקן: תאי הפרטים של העיר, אריחי השטח, רכבי התנועה
+const around = () => page.evaluate(() => { const T = window.__TC3D, p = T.api('player').position(); let cars = 0; try { cars = T.api('traffic').near(p.x, p.z, 150).length; } catch { try { cars = T.api('vehicles').list().filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < 150).length; } catch { /* */ } } const C = T.api('city'), W = T.api('world'); return { det: C.nearPending ? C.nearPending(p.x, p.z) : null, terr: W.nearPending ? W.nearPending(p.x, p.z) : null, cars }; });
 if (SEGS.includes('warp')) {
-  for (const [id, label] of [['port', 'נמל'], ['airport', 'שדה'], ['city_square', 'כיכר']]) {
-    const a0 = await page.evaluate((id) => { const T = window.__TC3D, p = T.api('world').poi(id); const t = performance.now(); if (p) { const r = T.api('city').nearestRoad(p.x, p.z, 300) || p; T.api('player').teleport(r.x, r.z, 0); } return t; }, id);
-    await page.waitForTimeout(6000);
-    row('F4 ' + label, 6000, await windowStats(a0 - 5, a0 + 6000));
+  for (const name of ['שער הנמל', 'שדה התעופה', 'כיכר העיר', 'המגדלור', 'מוסך טורבו']) {
+    await watchOv(); await profStart();
+    const a0 = Math.abs(await f4(name));
+    const log = [];
+    for (let k = 0; k < 6; k++) { await page.waitForTimeout(700); const q = await around(); log.push(`${q.det}/${q.terr}/${q.cars}`); }
+    await page.waitForTimeout(1500);
+    const p = await profStop(), o = await ovStats(a0);
+    row('F4 ' + name, o.off, await windowStats(a0 - 5, a0 + 5500), `מסך ×${o.n} (${o.cov}) · כל 0.7 שנ' פרטים/שטח/רכבים: ${log.join(' ')}`); showProf(p);
   }
+}
+if (SEGS.includes('warpin')) {
+  const IN = [['הקניון מבפנים', DOORS.mall], ['הטרמינל מבפנים', DOORS.terminal], ['הבית מבפנים', DOORS.house8], ['מגדל הרקיע — הלובי', DOORS.skytower], ['המוסך של זאב', DOORS.garage], ['הקניון מבפנים', DOORS.mall]];
+  for (const [name, D] of IN) {
+    await watchOv(); await profStart();
+    const a0 = await page.evaluate(async (name) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F4', key: 'F4', bubbles: true }));
+      const b = [...document.querySelectorAll('div[dir=rtl] button')].find((x) => x.firstChild && String(x.firstChild.textContent).startsWith(name) && /נכנסים/.test(x.textContent));
+      await new Promise((r) => setTimeout(r, 400)); const t = performance.now(); if (b) b.click(); return b ? t : -t;
+    }, name);
+    const ok = a0 > 0 && await until(D.inside, 120000);
+    const t1 = await page.evaluate(() => performance.now());
+    await until(ovGone, 60000); await page.waitForTimeout(1200);
+    const t2 = await page.evaluate(() => performance.now());
+    const p = await profStop(), o = await ovStats(Math.abs(a0));
+    row('F4→' + name, o.off, await windowStats(Math.abs(a0) - 5, t2), `${ok ? '' : 'לא נכנס! '}בפנים אחרי ${Math.round(t1 - Math.abs(a0))} · מסך אחרי ${o.first} מ"ש, ×${o.n}, חשיפה באמצע ${o.gap}`); showProf(p);
+  }
+  await page.evaluate(() => { const T = window.__TC3D; for (const f of [() => T.api('city').mall().exit(), () => T.api('home').exit(), () => T.api('city').terminal().exit()]) try { f(); } catch { /* */ } });
+  await page.waitForTimeout(2500);
+}
+// "שחקן" בזמן אמת: מדלג על הפתיח, עולה על הרכב, קופץ אל המטרה ולוחץ F. כל מה שעשה — ביומן (לדעת מה גרם לחסימה)
+const playLive = (id, job, sec) => page.evaluate(async ([id, job, sec]) => {
+  const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), D = window.__DOORS;
+  const log = []; const say = (x) => log.push([performance.now(), x]);
+  try { T.api('police').clear('perf'); } catch { /* */ }
+  if (M.active()) { M.abort(); await new Promise((r) => setTimeout(r, 1500)); }
+  const t0 = performance.now();
+  say('start');
+  const ok = job ? M.startJob(id) : M.start(id, { force: true });
+  if (!ok) return { t0, t1: performance.now(), log, ok: false };
+  let last = '', since = 0, moved = 0;
+  while (performance.now() - t0 < sec * 1000) {
+    await new Promise((r) => setTimeout(r, 200));
+    const a = M.active(); if (!a) { say('end'); break; }
+    const k = a.stepId + '/' + (a.phase || '') + (a.need ? '/need' : '') + (a.intro ? '/intro' : '');
+    if (k !== last) { last = k; since = performance.now(); say(k); }
+    const age = performance.now() - since, p = P.position();
+    if (a.intro) { if (age > 1200) { say('advance'); M.advance(); } continue; }
+    if (a.need && a.needVid && V.get(a.needVid)) { if (age > 600) { const v = V.get(a.needVid); if (P.mode() === 'drive') P.exit(); P.teleport(v.x + 1.2, v.z, v.heading); await new Promise((r) => setTimeout(r, 150)); say('enter'); P.enter(a.needVid); since = performance.now(); } continue; }
+    if (age > 9000 && !job) { say('force'); M.trigger('force'); since = performance.now(); continue; }
+    if (a.target && performance.now() - moved > 1500) {
+      const d = Math.hypot(a.target.x - p.x, a.target.z - p.z);
+      if (d > Math.max(2, (a.target.radius || 10) * 0.6)) { say('tp ' + Math.round(d)); P.teleport(a.target.x, a.target.z, p.heading); moved = performance.now(); continue; }
+    }
+    if (age > 1000) M.trigger('interact');
+  }
+  if (M.active()) { say('abort'); M.abort(); }
+  await new Promise((r) => setTimeout(r, 1200));
+  return { t0, t1: performance.now(), log, ok: true };
+}, [id, job, sec]);
+function rowLog(name, r, s) {
+  const at = (ms) => { let k = ''; for (const [t, x] of r.log) if (t - r.t0 <= ms) k = x; return k; };
+  row(name, r.t1 - r.t0, s, (r.ok ? '' : 'לא התחיל! ') + s.top.filter((l) => l.ms > 90).map((l) => `${l.ms}: ${at(l.at)}`).join(' · '));
 }
 if (SEGS.includes('mission')) {
-  await profStart();
-  const a0 = await page.evaluate(() => { const T = window.__TC3D; const t = performance.now(); try { const M = T.api('missions'); const av = M.available()[0]; M.start((av && av.id) || av || 'm01'); } catch (e) { console.warn('mission', e.message); } return t; });
-  await page.waitForTimeout(8000);
-  const p = await profStop();
-  row('תחילת משימה', 8000, await windowStats(a0 - 5, a0 + 8000)); showProf(p);
+  for (const id of arg('--missions', 'm01,m02,m05,m08,m17').split(',')) {
+    await profStart(); const r = await playLive(id, false, 16); const p = await profStop();
+    rowLog('משימה ' + id, r, await windowStats(r.t0 - 5, r.t1)); showProf(p);
+  }
+}
+if (SEGS.includes('jobs')) {
+  await page.evaluate(() => { for (const f of ['delivery', 'taxi', 'tow', 'ambulance', 'ground']) window.__TC3D.api('economy').unlock('jobs:' + f); });
+  for (const id of arg('--jobs', 'delivery,taxi,ambulance,tow,ground').split(',')) {
+    await profStart(); const r = await playLive(id, true, 22); const p = await profStop();
+    rowLog('עבודה ' + id, r, await windowStats(r.t0 - 5, r.t1)); showProf(p);
+  }
+}
+// סצנת דיאלוג: דמות נוצרת, מצלמות השיחה, וסיום
+if (SEGS.includes('talk')) {
+  for (const [id, poi] of [['zeev', 'airport_terminal'], ['mordechai', 'radio_station']]) {
+    await page.evaluate((poi) => { const T = window.__TC3D, p = T.api('world').poi(poi); T.api('player').teleport(p.x + 12, p.z + 12, 0); }, poi);
+    await page.waitForTimeout(5000); await profStart();
+    const a0 = await page.evaluate((id) => { const t = performance.now(); window.__TC3D.api('npc').converse(id, [{ char: id, text: 'שלום יוסף, מה שלומך היום?' }, { char: 'yosef', text: 'ברוך השם, הכול טוב.' }, { char: id, text: 'אז בוא נצא לדרך.' }], {}); return t; }, id);
+    await page.waitForTimeout(9000);
+    const p = await profStop();
+    row('שיחה ' + id, 9000, await windowStats(a0 - 5, a0 + 9000)); showProf(p);
+  }
+}
+// סרט הפתיחה: כל שוט בנפרד, דילוג, והתחלת המשימה שאחריו
+if (SEGS.includes('film')) {
+  const status = () => page.evaluate(() => { window.__TC3D.emit('opening:query'); const e = window.__TC3D.events(20).reverse().find((x) => x.type === 'opening:status'); return e && { t: performance.now(), f: e.payload.film }; });
+  const run = async (label, skipAt) => {
+    await profStart();
+    const a0 = await page.evaluate(() => { const T = window.__TC3D; if (T.api('missions').active()) T.api('missions').abort(); const t = performance.now(); T.emit('opening:film', { slot: 'slot1' }); return t; });
+    const cuts = [[a0, 'start']]; let last = null;
+    for (;;) {
+      await page.waitForTimeout(120);
+      const s = await status(); if (!s) continue;
+      if (s.f.playing && s.f.shot && s.f.shot !== last) { last = s.f.shot; cuts.push([s.t - s.f.t * 1000, last]); }
+      if (skipAt && s.f.shot === skipAt && s.f.t > 2) { cuts.push([s.t, 'skip']); await page.evaluate(() => window.__TC3D.emit('opening:skip')); break; }
+      if (!s.f.playing && last) { cuts.push([s.t - 200, 'end']); break; }
+      if (s.t - a0 > 260000) break;
+    }
+    await page.waitForTimeout(5000);
+    const p = await profStop(); const tE = await page.evaluate(() => performance.now()); cuts.push([tE, '']);
+    for (let i = 0; i < cuts.length - 1; i++) row(`${label} ${cuts[i][1]}`, cuts[i + 1][0] - cuts[i][0], await windowStats(cuts[i][0] - 130, cuts[i + 1][0] - 130));
+    showProf(p);
+  };
+  await run('סרט', null);
+  await run('דילוג', 'touchdown');
 }
 if (SEGS.includes('quality')) {
-  for (const q of ['medium', 'high', 'low']) {
+  const setQ = async (q, label) => {
+    await watchOv(); await profStart();
     const a0 = await page.evaluate((q) => { const t = performance.now(); window.__TC3D.settings.set('quality', q); return t; }, q);
-    await page.waitForTimeout(8000);
-    row('איכות → ' + q, 8000, await windowStats(a0 - 5, a0 + 8000));
-  }
+    // כמה זמן עד שהרמה החדשה באמת מוצגת, ואם נעלם המסך
+    await until(`(() => { const s = window.__TC3D.api('render').quality(); return ${q === 'auto' ? 'true' : `s === '${q}'`} && !(window.__TC3D.api('render').switching && window.__TC3D.api('render').switching()); })()`, 60000);
+    const t1 = await page.evaluate(() => performance.now());
+    await page.waitForTimeout(6000);
+    const t2 = await page.evaluate(() => performance.now());
+    const p = await profStop(), o = await ovStats(a0);
+    row('איכות → ' + (label || q), t1 - a0, await windowStats(a0 - 5, t2), `מסך ×${o.n} (${o.cov})`); showProf(p);
+  };
+  for (const q of ['medium', 'high', 'low', 'medium', 'low']) await setQ(q, null);
 }
 if (errs.length) console.log('שגיאות עמוד:', errs.slice(0, 5));
 if (argv.includes('--warns')) console.log('אזהרות:', warns.slice(0, 20));

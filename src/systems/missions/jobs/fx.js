@@ -12,15 +12,25 @@ export function frameJobs(real) {
   const dt = Math.min(0.1, real || 1 / 60);
   for (const o of live) { try { o.frame(dt); } catch { live.delete(o); } }
 }
+// הטיה של מודל רכב (שוכב / נוטה) אחרי ה-frame של vehicles. רכב שלא זז אולי לא מתעדכן בכל פריים — לא מטים פעמיים
+export function tiltModel(o, angle, dy) {
+  if (!o || (o.userData.tilt && o.quaternion.equals(o.userData.tilt))) return;
+  _tq.setFromAxisAngle(_tz, angle);
+  o.quaternion.multiply(_tq);
+  o.position.y += dy;
+  (o.userData.tilt || (o.userData.tilt = new THREE.Quaternion())).copy(o.quaternion);
+}
+const _tq = new THREE.Quaternion(), _tz = new THREE.Vector3(0, 0, 1);
 export const fxCount = () => live.size;
 
 // גובה הקרקע (כביש קודם, אחרת שטח)
 export function groundY(E, x, z) {
   const C = E.api('city');
+  const up = (C && C.standLift && C.standLift(x, z)) || 0; // המשטח שרואים, לא קרקע הפיזיקה
   const r = C && C.heightOnRoad ? C.heightOnRoad(x, z) : null;
-  if (r != null && Number.isFinite(r)) return r;
+  if (r != null && Number.isFinite(r)) return r + up;
   const h = E.api('world').heightAt(x, z);
-  return Number.isFinite(h) ? h : 0;
+  return (Number.isFinite(h) ? h : 0) + up;
 }
 
 // כיוון "קדימה" של רכב לפי heading (כמו ב-vehicles: קדימה = (sin h, -cos h))
@@ -97,7 +107,7 @@ export function sceneGroup(E, name) {
 // נטען בעצלות — אותו קובץ נפרד כמו מערכת הדמויות, כדי שקובץ המשחק הראשי לא יגדל
 let npcMods = null;
 function loadNpcMods() {
-  if (!npcMods) npcMods = Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]).then(([b, a]) => ({ buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim })).catch(() => null);
+  if (!npcMods) npcMods = Promise.all([import('../../player/npc/anim.js'), import('../../player/npc/pool.js')]).then(([a, g]) => ({ npcSoon: g.npcSoon, createNpcAnim: a.createNpcAnim })).catch(() => null);
   return npcMods;
 }
 // רק גברים, בחורים וילדים (לעולם לא אישה או בת מעל גיל 6)
@@ -116,7 +126,7 @@ export async function makePerson(look, seed = 7) {
   const M = await loadNpcMods();
   if (!M) return null;
   try {
-    const b = M.buildNpc(look, { lods: [1] });
+    const b = await M.npcSoon(look, [1]); // בפריים משלה, דמות אחת בכל פעם (r4-stall-warp)
     const anim = M.createNpcAnim(b, { seed, posture: look.age > 70 ? 0.6 : 0.2, energy: 0.5, gesture: 'calm' });
     const root = new THREE.Group();
     root.add(b.root);
@@ -128,4 +138,15 @@ export async function makePerson(look, seed = 7) {
       dispose() { try { b.dispose(); } catch { /* */ } root.removeFromParent(); },
     };
   } catch { return null; }
+}
+
+// סימון חנייה על הקרקע: מלבן צהוב, וחץ בכיוון שאליו הרכב צריך לפנות (שירותי הקרקע, הגרר)
+export function padMesh(E, name, w, l) {
+  const g = sceneGroup(E, name);
+  const m = mat(0xffd23f, { r: 0.6, m: 0, e: 0xffc400, ei: 0.5 });
+  const bar = (bw, bl, x, z, r = 0) => { const b = box(bw, 0.03, bl, m); b.castShadow = false; b.position.set(x, 0, z); b.rotation.y = r; g.add(b); };
+  bar(0.16, l, -w / 2, 0); bar(0.16, l, w / 2, 0); bar(w, 0.16, 0, l / 2); bar(w, 0.16, 0, -l / 2);
+  bar(0.2, 2, 0, 0.5); bar(0.2, 1.1, -0.34, -0.65, -0.7); bar(0.2, 1.1, 0.34, -0.65, 0.7); // החץ — קדימה (‎-Z)
+  g.visible = false;
+  return g;
 }

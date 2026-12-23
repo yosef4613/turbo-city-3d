@@ -8,6 +8,7 @@
 //     מול המרווח בתעלה — טבלה; חובה: סירת המנוע ("הדולפין") וסירת הדייגים עוברות מתחת לגשר התלוי, לגשר האי ולגשר
 //     הטבעת הצפוני (הגשרים עם מרווח שיט); גשר נמוך (תלוי בצמתים שבגדות) — מדווח.
 // שימוש: node tests/roads/clearance.mjs   (קוד יציאה 1 אם יש כשל)
+import { TB } from '../../src/shared/bigbridges.js';
 import { buildNet, loadWorldSync } from './lib.mjs';
 import { BRIDGE_REPORT } from '../../src/systems/city/bridges.js';
 import { ROAD_LIFT } from '../../src/systems/city/roads.js';
@@ -20,7 +21,8 @@ let fails = 0;
 const ok = (name, cond, info) => { console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); if (!cond) fails++; };
 
 // עומק הקורה כמו בציור (bridges.js: bottomAt)
-const D_OF = { beam: 1.2, suspension: 1.2, long: 2.2, approach: 1.6 };
+// golden (הגשר האדום): מתחת לסיפון יש מסבך עד 3.7 מ' (city/island/bridge.js) — תחתית המיתר התחתון ב-3.95
+const D_OF = { beam: 1.2, suspension: 1.2, long: 2.2, approach: 1.6, golden: 3.95 };
 const bottom = (y, wl, D) => y - Math.max(0.45, Math.min(D, y - wl - 0.35));
 
 // ---- 1. פרופיל המרווח של כל גשר ----
@@ -50,7 +52,8 @@ for (const b of bridges) console.log(`   e${b.edge} (${b.type}, שרשרת ${b.c
 
 // ---- 2. נתיבי האוניות והמעבורת ----
 // גובה כלי השיט מעל המים (המודלים ב-traffic/transit.js: מטען — הגשר והמנוף עד ~31 מ', תענוגות ~37 מ', מעבורת ~12.5 מ')
-const SHIP_H = { cargo: 31, cruise: 37, ferry: 12.5 };
+// palm (מתחת לגשר האדום): הגבוה מהשלושה — אוניית המפרץ, 13.85 מ' לפי המודל (ships_q.js) + נדנוד
+const SHIP_H = { cargo: 31, cruise: 37, ferry: 12.5, palm: 14.5 };
 const segX = (a, b, c, d) => {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
   if (Math.abs(den) < 1e-9) return null;
@@ -70,6 +73,8 @@ for (const P of [...(world.paths.ships || []), ...(world.paths.ferry || [])]) {
     // תחתית הקורה בנקודה: מהגשר שהקו שלו עובר כאן (או הסיפון של הרציף)
     let c = null;
     for (const b of bridges) for (const p of b.pts) if (p && Math.hypot(p[0] - X[0], p[1] - X[1]) < 2) c = c == null ? p[2] : Math.min(c, p[2]);
+    // (r4-bridges) גשר המגדלים נפתח לאוניות: הגובה הפנוי הוא עד גשרוני הראש, והנתיב בפועל (harborShipPaths) עובר בפתח
+    if (d.q.e.bridgeType === 'bascule') { ok(`${P.id} (${P.kind}, ${H} מ') — e${d.q.e.id} נפתח לפניה`, TB.walkY > H + 8, `עד גשרוני הראש ${TB.walkY} מ'`); continue; }
     ok(`${P.id} (${P.kind}, ${H} מ') עובר מתחת ל-e${d.q.e.id}`, c != null && c > H + 1, `מרווח ${c == null ? '—' : c.toFixed(1)} מ' ב-(${X[0].toFixed(0)}, ${X[1].toFixed(0)})`);
   }
 }
