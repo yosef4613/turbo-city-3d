@@ -33,6 +33,7 @@ const OV = { icon: '🏠', bg: 'radial-gradient(ellipse at 50% 40%,#2f5a40 0%,#1
 const PEEK_S = 14;       // משך ההצצה (שניות) — או E / F לחזרה
 
 export function createHouse8(env) {
+  const isAirCar = (vid) => { const V = api('vehicles'); return !!(V && V.air && V.air.is && V.air.is(vid)); };
   const { ctx, api, call, hint, say } = env;
   let cfg = null, mat = null, glassMat = null;
   let group = null, near = null, nearGlass = null, far = null, sign = null;
@@ -754,7 +755,8 @@ export function createHouse8(env) {
         else lastValid = { x: p.x, z: p.z };
       } else if (mode === 'drive') {
         const vid = call('player', 'vehicle');
-        if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
+        if (vid != null && isAirCar(vid)) lastVeh = null; // מסוק ומטוס: טסים מעל הבית, והקירות נבדקים בטיסה עצמה (vehicles/air)
+        else if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
         else lastVeh = { x: p.x, z: p.z };
       }
       // הדלת: נכנסים בהליכה, בלי כפתור (core/walkdoor.js). ברכב שעצר ליד הבית — רק "E, לצאת מהרכב"
