@@ -124,7 +124,7 @@ registerProp('tray', (o) => { const g = new THREE.Group(); trayInto(g, 0, o.n ||
 registerProp('fish_dish', () => {
   const g = new THREE.Group(), c = (h, r = 0.55) => mat(h, { r, m: 0 });
   const body = at(sphere(0.12, c('#c98a4a')), 0, 0.062, 0), belly = at(sphere(0.105, c('#e6bd84')), 0.004, 0.054, 0.012), head = at(sphere(0.05, c('#a96c38')), -0.155, 0.06, 0);
-  body.scale.set(1.45, 0.34, 0.52); belly.scale.set(1.4, 0.3, 0.5); head.scale.set(1.05, 0.72, 0.95);
+  for (const [m, x, y, z] of [[body, 1.45, 0.34, 0.52], [belly, 1.4, 0.3, 0.5], [head, 1.05, 0.72, 0.95]]) { m.scale.x *= x; m.scale.y *= y; m.scale.z *= z; } // sphere() כבר מוקטן לרדיוס
   g.add(at(box(0.56, 0.024, 0.26, c('#9a6a3c', 0.8)), 0, 0.012, 0), at(box(0.09, 0.024, 0.07, c('#8a5c32', 0.8)), 0.32, 0.012, 0), body, belly, head);
   for (const [z, y] of [[-0.035, -0.5], [0.035, 0.5]]) g.add(at(box(0.1, 0.012, 0.045, c('#b87a3e')), 0.2, 0.06, z, 0, y));
   g.add(at(sphere(0.009, c('#1d1a16')), -0.172, 0.083, 0.03));

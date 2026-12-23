@@ -749,7 +749,7 @@ function guests(E, S, trays = 3) {
   const h = house(E), t = tableOf(h), c = spot(E, 'table'), top = c.y + 0.775;
   S.prop('map', 'bay_map', {}, { x: c.x + t.w * 0.22, z: c.z, y: top, h: 0 });
   for (let i = 0; i < trays; i++) S.prop('tray' + i, 'tray', { n: i }, trayAt(E, i));
-  if (fished(E)) S.prop('fish', 'fish_dish', {}, { x: c.x - t.w * 0.06, z: c.z + 0.02, y: top, h: 0.25 });
+  if (fished(E)) S.prop('fish', 'fish_dish', {}, { x: c.x - t.w * 0.04, z: c.z + 0.17, y: top, h: 0.12 });
 }
 function trayAt(E, i) { const h = house(E), t = tableOf(h), c = spot(E, 'table'); return { x: c.x - t.w * 0.33 + (i === 1 ? -0.02 : 0), z: c.z + [-0.3, 0.04, 0.38][i] * (t.d / 1.05), y: c.y + 0.775, h: i === 1 ? 0.1 : -0.06, f: 0 }; }
 
@@ -996,6 +996,7 @@ SCENES['h2.s4'] = {
 function tableShots() {
   return {
     open: { from: [-2.4, 2.0, -0.9], at: [0.9, 0.95, 0.9], fov: 60, to: { from: [-1.9, 1.85, -0.7], at: [0.9, 0.95, 0.9] }, sec: 5 },
+    'h2.20': { from: [-0.1, 1.85, 0.3], at: [0.22, 0.84, 1.0], fov: 54, to: { from: [0.1, 1.7, 0.3], at: [0.85, 1.25, 1.5] }, sec: 5 }, // הדג על הקרש, ומשם אל נחום
     'h2.06': 'close',
     close: { from: [-2.4, 2.0, -0.9], at: [0.9, 0.95, 0.9], fov: 60, to: { from: [-2.0, 1.9, -0.7], at: [0.9, 0.95, 0.9] }, sec: 4 },
     'h2.04': { from: [0.75, 2.05, -0.25], at: [1.0, 0.85, 1.35], fov: 54, to: { from: [0.8, 1.8, -0.1], at: [1.0, 1.1, 1.7] }, sec: 7 },
