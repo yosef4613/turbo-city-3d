@@ -70,7 +70,8 @@ function paintDeed(q, n) {
   q.drawImage(paperBase(), 0, 0);
   if (n <= 0) return;
   const wipe = (u, x0, x1, y0, y1, f) => { if (u <= 0) return; const w = (x1 - x0) * Math.min(1, u); q.save(); q.beginPath(); q.rect(x1 - w, y0, w, y1 - y0); q.clip(); f(); q.restore(); };
-  q.fillStyle = `rgba(238,224,184,${0.5 * Math.min(1, n)})`; q.fillRect(SW * 0.09, SH * 0.06, SW * 0.82, SH * 0.6);
+  // המפה דוהה מתחת לכתב (בלי קצה חד)
+  q.fillStyle = `rgba(238,224,184,${0.085 * Math.min(1, n)})`; for (let i = 0; i < 9; i++) q.fillRect(SW * (0.04 + i * 0.011), SH * (0.05 + i * 0.008), SW * (0.92 - i * 0.022), SH * (0.66 - i * 0.016));
   q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'middle';
   wipe(n * 2, 0, SW, 0, SH * 0.2, () => { q.fillStyle = '#5a1f14'; q.font = `900 66px ${FONT}`; q.fillText('שטר הענקה', SW / 2, SH * 0.125); q.fillRect(SW * 0.36, SH * 0.182, SW * 0.28, 4); });
   TEXT.forEach((t, i) => { const y = SH * (0.27 + i * 0.108); wipe(n - i, SW * 0.05, SW * 0.95, y - 46, y + 46, () => { q.fillStyle = '#2c180b'; q.font = `700 62px ${FONT}`; q.fillText(t, SW / 2, y); }); });
@@ -521,12 +522,22 @@ const block = (k) => {
 };
 
 // ---------- m25: השולחן בפתח המוסך ----------
+function nearestOnPoly(R, p) {
+  let best = null;
+  for (let i = 0; i < R.length; i++) {
+    const a = R[i], b = R[(i + 1) % R.length], dx = b[0] - a[0], dz = b[1] - a[1], u = clamp(((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), x = a[0] + dx * u, z = a[1] + dz * u, d = Math.hypot(p.x - x, p.z - z);
+    if (!best || d < best.d) best = { d, x, z };
+  }
+  return best;
+}
 function garageSet(k) {
   return persist('m25-table', k, (kk) => {
     const E = kk.E, W = E.api('world'), poi = W.poi('garage_turbo'), r = W.nearestRoad(poi.x, poi.z, 60);
     let ox = r ? r.x - poi.x : 0, oz = r ? r.z - poi.z : -1; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l;
     // T.h — אל הרחוב; יוסף עומד בצד הרחוב, שבתאי בצד המוסך
-    const T = { x: poi.x - ox * 0.35, z: poi.z - oz * 0.35, h: headingOf(ox, oz) }, y = Math.max(groundY(E, T.x, T.z), groundY(E, T.x + ox, T.z + oz)) + 0.01, top = 0.84;
+    // 1.85 מ' מהקיר של המוסך: שבתאי עומד בין השולחן לקיר. בלי בניין ליד (רחבת המתחם) — ליד הנקודה עצמה
+    const bd = poi.building != null && (W.data().buildings || []).find((q) => q.id === poi.building), hit = bd ? nearestOnPoly(bd.poly, poi) : null, wall = !!hit && hit.d < 6, off = wall ? 1.85 - hit.d : -0.35;
+    const T = { x: poi.x + ox * off, z: poi.z + oz * off, h: headingOf(ox, oz) }, y = Math.max(groundY(E, T.x, T.z), groundY(E, T.x + ox, T.z + oz)) + 0.01, top = 0.84;
     const root = sceneGroup(E, 'm25-table'); root.position.set(T.x, y, T.z); root.rotation.y = -T.h; // מקומי: ‎-Z אל הרחוב
     const b = baker([{ x: 0, y: 1.95, z: 0, k: 1.7 }, { x: 0, y: 2.4, z: -1.5, k: 0.5 }], 0.13), box = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 14), ball = new THREE.SphereGeometry(1, 10, 8);
     const B = (c, x, yy, z, sx, sy, sz, ry = 0, o) => b.add(box, c, M4(x, yy, z, 0, ry, 0, sx, sy, sz), o), C = (c, x, yy, z, rr, h, o) => b.add(cy, c, M4(x, yy, z, 0, 0, 0, rr, h, rr), o);
@@ -557,7 +568,9 @@ function garageSet(k) {
     for (let i = 0; i <= 12; i++) { const u = i / 12, x = -2.15 + 4.3 * u, yy = 2.36 - Math.abs(Math.sin(u * 3 * Math.PI)) * 0.14; b.add(ball, '#ffd98a', M4(x, yy, -1.8, 0, 0, 0, 0.045, 0.045, 0.045), { glow: 1.5 }); if (i < 12) { const y2 = 2.36 - Math.abs(Math.sin(((i + 1) / 12) * 3 * Math.PI)) * 0.14; b.add(box, '#22252a', M4(x + 0.18, (yy + y2) / 2 + 0.05, -1.8, 0, 0, Math.atan2(y2 - yy, 0.358), 0.36, 0.012, 0.012)); } }
     C('#22252a', 0, 2.52, 0, 0.008, 0.42); b.add(new THREE.CylinderGeometry(0.06, 0.24, 0.17, 16, 1, true), '#1f7a4c', M4(0, 2.26, 0), { glow: 0.6 }); b.add(ball, '#fff0c0', M4(0, 2.17, 0, 0, 0, 0, 0.075, 0.075, 0.075), { glow: 1.6 });
     const m = new THREE.MeshBasicMaterial({ vertexColors: true }); root.add(b.mesh(m));
-    const pm = glowMat(0xffb765, 0.42), pool = new THREE.Mesh(new THREE.CircleGeometry(4.6, 32), pm); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.05, -0.3); root.add(pool);
+    const pm = glowMat(0xffa552, 0.8), pool = new THREE.Mesh(new THREE.CircleGeometry(4.4, 32), pm); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.06, -0.3); root.add(pool);
+    // אור המנורה על קיר המוסך שמאחורי השולחן
+    if (wall) { const wl = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.6), pm); wl.rotation.y = Math.PI; wl.position.set(0, 1.55, 1.78); root.add(wl); }
     // הטלפון של ריבי: מסך דולק עם גלי קול
     const pc = document.createElement('canvas'); pc.width = 128; pc.height = 224;
     const pq = pc.getContext('2d'), pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
@@ -708,11 +721,7 @@ function archiveRoom(k) {
   return persist('m25-archive', k, (kk) => {
     const E = kk.E, W = E.api('world'), poi = W.poi('archive'), bd = W.data().buildings.find((b) => b.poi === 'archive');
     // נקודת הדלת: הקרובה ביותר בחזית אל נקודת הארכיון; h — החוצה
-    let best = null; const R = bd.poly;
-    for (let i = 0; i < R.length; i++) {
-      const a = R[i], b = R[(i + 1) % R.length], dx = b[0] - a[0], dz = b[1] - a[1], u = clamp(((poi.x - a[0]) * dx + (poi.z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), x = a[0] + dx * u, z = a[1] + dz * u, d = Math.hypot(poi.x - x, poi.z - z);
-      if (!best || d < best.d) best = { d, x, z };
-    }
+    const best = nearestOnPoly(bd.poly, poi);
     const D = { x: best.x, z: best.z, h: headingOf(poi.x - best.x, poi.z - best.z) }, o0 = rel(D, 0, 0.8), F = groundY(E, o0.x, o0.z) + 0.02;
     const root = sceneGroup(E, 'm25-archive'); root.position.set(D.x, F, D.z); root.rotation.y = -D.h; // מקומי: ‎-Z החוצה, ‎+Z פנימה
     const X = 4.5, Z0 = 0.25, Z1 = 6.8, H = 3.3, own = [], TZ = 3.6, top = 0.84, WX = -2.55, WW = 1.7, W0 = 1.0, W1 = 2.55;
