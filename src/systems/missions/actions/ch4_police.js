@@ -5,7 +5,7 @@
 // כשחדרי מטה המשטרה יגיעו — מחליפים רק את spot() (נקודות העמידה); הכניסה אליהם בהליכה דרך הדלת.
 import * as THREE from 'three';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
-import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { D, clamp, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
 import { bx, cy, part, merged, createRail, smoothPath, paperMesh, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -94,6 +94,40 @@ function dryCar(E, p) {
   if (tm && tm.inWater && tm.kind !== 'boat') { V.respawnNear(p.vid); E.flash('חולצת מהמים', 1400, 'warn'); }
 }
 
+// ---------- דרך שנייה: מעל גשר המגדלים הנפתח (city.bigbridges, מכונה 58). אין גשר כזה — אין כלום ----------
+const GAP = { x: 965, z: 2895 };
+function towerOf(E) { try { const C = E.api('city'); const B = C && C.bigbridges && C.bigbridges(); return B && B.tower && B.tower.request ? B.tower : null; } catch { return null; } }
+function bridgeWay(M, s, st, E, dt, level) {
+  const tw = towerOf(E);
+  if (!tw) return false;
+  if (!st.bmark) { st.bmark = true; E.api('ui').setMarker('ch4:bridge', { x: GAP.x, z: GAP.z, kind: 'item', label: 'הגשר הנפתח', color: '#4aa3ff' }); }
+  const p = E.pos();
+  const onX = Math.abs(p.x - GAP.x) < 16, dz = GAP.z - p.z;
+  // 200–250 מ' לפני הפתח, ב-2 כוכבים ובדרך אליו: הכנפיים עולות
+  if (!st.jump && level >= 2 && p.vid && onX && Math.abs(dz) > 170 && Math.abs(dz) < 250 && -Math.cos(p.heading) * Math.sign(dz) > 0.7) {
+    if (tw.request('jump', { ang: 0.35, wait: 25 })) { st.jump = { side: Math.sign(dz), t: 0 }; E.flash('הגשר נפתח — גז, ותקפוץ!', 2200, 'ok'); sfx(E, 'horn', 0.6); }
+  }
+  const j = st.jump;
+  if (!j) return false;
+  j.t += dt;
+  // מצלמת קפיצה מהצד
+  if (!j.cam && !j.shot && onX && Math.abs(dz) < 14 && p.kmh > 30) { j.cam = createCam(E); j.shot = true; j.ct = 0; }
+  if (j.cam) {
+    j.ct += dt;
+    const y = REAL.groundY(E, p.x, p.z);
+    j.cam.hold({ x: GAP.x + 34, y: 11, z: GAP.z + 6, lx: p.x, ly: Math.max(9, y) + 1, lz: p.z, fov: 42 });
+    if (j.ct > 2.6) { j.cam.end(); j.cam = null; }
+  }
+  // נחת בצד השני
+  if (Math.sign(dz) === -j.side && onX && Math.abs(dz) > 14) {
+    const tm = E.api('vehicles').telemetry(p.vid);
+    if (p.vid && !(tm && tm.inWater)) return true;
+  }
+  if (j.t > 40) st.jump = null;
+  return false;
+}
+function bridgeEnd(E, st) { if (st.jump && st.jump.cam) st.jump.cam.end(); E.api('ui').removeMarker('ch4:bridge'); }
+
 // ================= שלב 1: לברוח =================
 let TRIES = 0; // ניסיונות שלא הצליחו — מהשני כוכב אחד
 const mall_escape = {
@@ -111,7 +145,8 @@ const mall_escape = {
     st.phase = 'mini_lost';
     st.req = null;
     TRIES = 0;
-    if (how === 'mall') { E.api('police').clear('mission'); E.flash('ניתקת קשר עין', 1600, 'ok'); sfx(E, 'checkpoint', 0.7); }
+    bridgeEnd(E, st);
+    if (how === 'mall' || how === 'bridge') { E.api('police').clear('mission'); E.flash('ניתקת קשר עין', 1600, 'ok'); sfx(E, 'checkpoint', 0.7); }
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');
     st.say16 = true;
@@ -144,6 +179,7 @@ const mall_escape = {
       if ((st.from < 0 && q.t >= T1) || (st.from > 0 && q.t <= T0)) { mall_escape.lose(M, s, st, E, 'mall'); return null; }
       if (st.lastIn > 1.5) st.from = 0;
     }
+    if (bridgeWay(M, s, st, E, dt, level)) { mall_escape.lose(M, s, st, E, 'bridge'); return null; }
     if (level === 0 && M.stepT > 1) { mall_escape.lose(M, s, st, E, 'away'); return null; }
     if (!seen && level > 0 && M.stepT > 6 && !st.saidLost && !E.busy(M)) { st.saidLost = true; say(E, M, s, 'm18.07', 'radio'); }
     st.hidden = seen ? 0 : st.hidden + dt;
@@ -175,6 +211,7 @@ const mall_escape = {
   exit(M, s, st, E) {
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');
+    bridgeEnd(E, st);
     if (st.soft) E.api('vehicles').setDamageMul(st.soft, 1);
     if (st.park) linger(E, st.park, AT(75, MID), 130);
   },
