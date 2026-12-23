@@ -636,6 +636,13 @@ export default function create() {
     return brake || steer ? { brake, steer } : null;
   }
 
+  // כמה ניידות רודפות קרובות לשחקן יותר מ-u (d — המרחק שלה)
+  function nearer(u, d) {
+    let n = 0;
+    for (const q of units.values()) if (q !== u && !q.boat && (q.role === 'chase' || q.role === 'intercept')) { const dq = Math.hypot(q.cur.x - _P.x, q.cur.z - _P.z); if (dq < d || (dq === d && q.seq < u.seq)) n++; }
+    return n;
+  }
+
   function driveUnit(u, v, P, dt) {
     if (u.role === 'block') {
       V().setControls(u.vid, v.speed > 0.8 ? { brake: 1 } : { handbrake: 1 });
@@ -668,6 +675,8 @@ export default function create() {
         if (g.block) vT = Math.min(vT, clamp((d - 12) * 0.5, 0, 10));
         // השחקן עוצר — מתקרבות ועוצרות לידו (מעצר)
         if (pS < 3 && d < 16) vT = clamp((d - 6) * 0.9, 0, 8);
+        // רק press ניידות לוחצות מקרוב; השאר שומרות מרחק מאחור — לא "גל" של חמש ניידות שסוגר מכל הצדדים בלי שום פתח
+        if (nearer(u, d) >= lv('press')) vT = Math.min(vT, pS < 3 ? clamp((d - 17) * 0.9, 0, 10) : d < 32 ? Math.max(0, pS - 2) : vT);
         if (!lv('pit') && d < 9 && pS > 3) vT = Math.min(vT, pS * 0.9); // ברמות נמוכות — בלי לדחוף
       } else vT = Math.min(vCap, base * g.vF);
     } else vT = Math.min(vCap, Math.max(u.narrow ? 5.5 : 8, u.roadSpd * g.vF));
