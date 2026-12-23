@@ -1,14 +1,18 @@
 // (r4-gfx-streets) דגמי המכוניות החונות: נבנים מהחתכים שנאפו מהרכבים האמיתיים (parked_data.js, tools/bake_parked.mjs), כך שהצללית
-// זהה לרכב שמחליף אותם כשפוגעים בהם. קדימה = −z. גרסה קרובה (~250 משולשים: גוף, חלונות, קורות, דלתות, פנסים, לוחיות, גלגלים)
-// ורחוקה (~70). הגוף — K.CARPAINT (צבע המופע), הזכוכית — K.CARGLASS (street/shader.js).
+// זהה לרכב שמחליף אותם כשפוגעים בהם. קדימה = −z. הגרסה הקרובה (עד 42 מ') — אותו דגם בדיוק של הרכבים בתנועה (רמת הביניים של
+// vehicles/mesh_car.js: קשתות, דלתות, פנסים, חישוקים), והרחוקה — מהחתכים (~70 משולשים). הגוף — K.CARPAINT (צבע המופע), הזכוכית — K.CARGLASS (street/shader.js).
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { Fb } from './furniture_kinds.js';
 import { CARS } from './parked_data.js';
+import { mkInfo } from '../../vehicles/specs.js';
+import { buildCar, buildWheel } from '../../vehicles/mesh_car.js';
+import { liveryBands } from '../../vehicles/trim.js';
+import { LG } from '../../vehicles/geo.js';
 
 const PAINT = [K.CARPAINT, 0, 3, 0], GLASS = [K.CARGLASS, 0, 3, 0], PL = [K.PLAIN, 0, 3, 0];
 const g3 = (v) => [v, v, v];
-const DARK = g3(0.012), RUB = g3(0.014), HUB = g3(0.34), PLATE = col('#F2C21B'), HEAD = g3(0.72), TAIL = col('#A3130F'), NAVY = col('#14305E'), GL = [0.010, 0.013, 0.017];
+const DARK = g3(0.012), RUB = g3(0.014), HUB = g3(0.34), PLATE = col('#F2C21B'), HEAD = g3(0.72), TAIL = col('#A3130F'), GL = [0.010, 0.013, 0.017];
 
 // חתכים נקיים: חלון אמיתי רק בתא הנוסעים; near — כל החתכים, far — רק נקודות השבירה
 function sections(c, tol) {
@@ -81,11 +85,62 @@ function car(b, type, near) {
       b.q([s * mx, my - 0.02, mz - 0.06], [s * (mx + 0.17), my, mz - 0.03], [s * (mx + 0.17), my + 0.13, mz - 0.03], [s * mx, my + 0.13, mz - 0.06], [0, 0, -1], W1, null, PAINT);
     }
   }
-  // צי טורבו: פס כחול לאורך הצד; במונית — שלט על הגג
+  // צי טורבו: פס כהה לאורך הצד; במונית — שלט על הגג
   if (turbo) {
-    for (const s of [1, -1]) { const y = sill + 0.16, x = c.W / 2 + 0.004; b.q([s * x, y, -L2 * 0.42], [s * x, y, L2 * 0.42], [s * x, y + 0.14, L2 * 0.42], [s * x, y + 0.14, -L2 * 0.42], [s, 0, 0], NAVY); }
+    for (const s of [1, -1]) { const y = sill + 0.16, x = c.W / 2 + 0.004; b.q([s * x, y, -L2 * 0.42], [s * x, y, L2 * 0.42], [s * x, y + 0.14, L2 * 0.42], [s * x, y + 0.14, -L2 * 0.42], [s, 0, 0], DARK); }
     if (type === 'turbo_taxi') b.box(0, c.H - 0.01, 0.05, 0.62, 0.16, 0.2, col('#F6F1DC'), near ? 'fblrt' : 'fb');
   }
 }
+// הגרסה הקרובה: הרשתות של הדגם האמיתי, מועתקות לרשת התפאורה (צבע הגוף — מהמופע; פסי הצבע של צי טורבו — כאן, כי אצל vehicles
+// הם בשיידר; הכיתובים והלוגו מגיעים מהאטלס שלהם ולכן מוחלפים בלוח כהה / צהוב)
+function model(b, type) {
+  const c = CARS[type], info = mkInfo(type), G = buildCar(info, true), g = b.g, L2 = c.L / 2, turbo = type.startsWith('turbo');
+  const put = (geo, par, tint, at) => {
+    const A = geo.attributes, P = A.position, N = A.normal, I = geo.index, n = I ? I.count : P.count;
+    while (g.count + n > g.cap) g.grow();
+    const f = [0, 0], p = [0, 0, 0], nr = [0, 0, 0];
+    for (let k = 0; k < n; k++) {
+      const i = I ? I.getX(k) : k, q = tint(A, i, P, N);
+      p[0] = P.getX(i); p[1] = P.getY(i); p[2] = P.getZ(i); nr[0] = N.getX(i); nr[1] = N.getY(i); nr[2] = N.getZ(i);
+      if (at) { if (at.flip) { p[0] = -p[0]; p[2] = -p[2]; nr[0] = -nr[0]; nr[2] = -nr[2]; } p[0] += at.x; p[1] += at.y; p[2] += at.z; }
+      const m = q.par || par; g._pv(p, f, nr[0], nr[1], nr[2], q[0], q[1], q[2], m[0], m[1], m[2], m[3]);
+    }
+    b._w();
+  };
+  const q = [0, 0, 0];
+  put(G.shell, PAINT, (A, i) => { const a = A.aAO ? A.aAO.getX(i) : 1, w = A.aPaint.getW(i) > 0.5; q[0] = (w ? 1 : A.aPaint.getX(i)) * a; q[1] = (w ? 1 : A.aPaint.getY(i)) * a; q[2] = (w ? 1 : A.aPaint.getZ(i)) * a; q.par = w ? PAINT : PL; return q; });
+  if (G.glass) put(G.glass, GLASS, () => { q[0] = GL[0]; q[1] = GL[1]; q[2] = GL[2]; q.par = GLASS; return q; });
+  if (G.lights) put(G.lights, PL, (A, i) => {
+    const k = Math.round(A.aGrp.getX(i)), t = k === LG.plateF || k === LG.plateR ? PLATE : k === 10 ? (turbo ? DARK : g3(0.6)) : null;
+    q[0] = t ? t[0] : A.color.getX(i); q[1] = t ? t[1] : A.color.getY(i); q[2] = t ? t[2] : A.color.getZ(i); q.par = PL; return q;
+  });
+  const W = buildWheel(info.r, info.tw, info.ds.rim || 'alloy', true, info);
+  for (const w of G.wheels) put(W, PL, (A, i) => { q[0] = A.color.getX(i); q[1] = A.color.getY(i); q[2] = A.color.getZ(i); q.par = PL; return q; }, { x: w.x, y: w.y, z: w.z, flip: w.left });
+  if (turbo && G.S) for (const B of liveryBands(G.S, info)) { // פסי הצי: רצועות על הדופן, בחתכים של הגוף
+    if (B.mode) continue;
+    const S = sections(c, 0.03).filter((s) => s.z > -L2 + 0.3 && s.z < L2 - 0.3), k = col(B.c), y1 = Math.max(B.y0 + 0.02, B.y1);
+    for (let i = 0; i + 1 < S.length; i++) {
+      const u = S[i], v = S[i + 1]; if (y1 > u.be || y1 > v.be || c.wh.some((w) => B.y0 < w[1] * 2.3 && v.z > w[2] - w[1] * 1.25 && u.z < w[2] + w[1] * 1.25)) continue;
+      for (const s of [1, -1]) b.q([s * (u.x0 + 0.012), B.y0, u.z], [s * (v.x0 + 0.012), B.y0, v.z], [s * (v.x0 + 0.012), y1, v.z], [s * (u.x0 + 0.012), y1, u.z], [s, 0, 0], k);
+    }
+  }
+  // מה שאין ברמה הזאת ונראה מהמדרכה: לוחיות, גריל, פגוש תחתון, חריצי דלתות וידיות
+  const S = sections(c, 0.03), sill = S[0].b + 0.16, cab = S.filter((s) => s.win);
+  const at = (z, f) => { let i = 0; while (i < S.length - 2 && S[i + 1].z < z) i++; const p = S[i], q2 = S[i + 1], t = Math.max(0, Math.min(1, (z - p.z) / (q2.z - p.z || 1))); return p[f] + (q2[f] - p[f]) * t; };
+  for (const e of [-1, 1]) {
+    const Q = (x, y0, y1, dz, k) => b.q([-x, y0, e * (L2 + dz)], [x, y0, e * (L2 + dz)], [x, y1, e * (L2 + dz)], [-x, y1, e * (L2 + dz)], [0, 0, e], k);
+    const yp = sill + 0.1; Q(0.27, yp, yp + 0.12, 0.016, PLATE); Q(c.W * 0.33, sill - 0.09, sill + 0.03, 0.004, DARK);
+    if (e < 0) Q(c.W * 0.2, yp + 0.15, Math.min(yp + 0.27, at(-L2, 't') + 0.08), 0.004, DARK);
+  }
+  if (cab.length > 1) {
+    const z0 = cab[0].z, z1 = cab[cab.length - 1].z, zm = z0 + (z1 - z0) * 0.46;
+    for (const s of [1, -1]) {
+      const strip = (z, w, y0, y1, k) => { const x = s * (at(z, 'x0') + 0.007); b.q([x, y0, z - w], [x, y0, z + w], [x, y1, z + w], [x, y1, z - w], [s, 0, 0], k); };
+      for (const z of [z0 + 0.12, zm]) strip(z, 0.008, sill + 0.05, at(z, 'be') - 0.02, DARK);
+      strip(zm - 0.17, 0.09, at(zm, 'be') - 0.14, at(zm, 'be') - 0.105, g3(0.1));
+    }
+  }
+  b.q([-c.W / 2 - 0.02, 0.025, -L2 + 0.1], [c.W / 2 + 0.02, 0.025, -L2 + 0.1], [c.W / 2 + 0.02, 0.025, L2 - 0.1], [-c.W / 2 - 0.02, 0.025, L2 - 0.1], [0, 1, 0], g3(0.012)); // צל מגע
+}
 export const CAR_TYPES = Object.keys(CARS);
-export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); car(b, type, near); b._w(); }, () => b.uv[i++])]; };
+export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near) model(b, type); else car(b, type, false); b._w(); }, () => b.uv[i++])]; };

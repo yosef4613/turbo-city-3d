@@ -70,7 +70,9 @@ export function rampSides(env) {
   for (const sd of [-1, 1]) for (let u = 0.8; u < R.len; u += 0.8) {
     const c = at(u, sd * (R.wid / 2 + 0.12), 0), h = (R.rise * u) / R.len;
     if (h < 0.35) continue;
-    env.addCollider({ minX: c[0] - 0.4, maxX: c[0] + 0.4, minZ: c[2] - 0.4, maxZ: c[2] + 0.4, h: h - 0.2, y0: Y - 0.4, y1: Y + h - 0.2, rail: true, id: `palmramp:${sd}:${u.toFixed(1)}` });
+    const p = at(u - 0.4, sd * (R.wid / 2 + 0.12), 0), q = at(u + 0.4, sd * (R.wid / 2 + 0.12), 0); // קו הדופן לרכבים (vehicles/railPoly)
+    env.addCollider({ minX: c[0] - 0.4, maxX: c[0] + 0.4, minZ: c[2] - 0.4, maxZ: c[2] + 0.4, h: h - 0.2, y0: Y - 0.4, y1: Y + h - 0.2, rail: true, id: `palmramp:${sd}:${u.toFixed(1)}`,
+      seg: [p[0], p[2], q[0], q[2], 0.12, (R.rise * (u - 0.8)) / R.len < 0.35 ? 1 : 0, u + 0.8 >= R.len ? 1 : 0] });
   }
   // המעקה של מרפסת התצפית ועמודי הפרגולה: עוצרים גם רכב וגם הולך רגל
   const box = (c, r, h, id) => env.addCollider({ minX: c[0] - r, maxX: c[0] + r, minZ: c[2] - r, maxZ: c[2] + r, h, y0: Y - 0.3, y1: Y + h, rail: true, id });

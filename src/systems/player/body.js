@@ -157,7 +157,7 @@ export function createBody(char) {
     else { seq(pose); }
     layers(pose, dt, sit);
     inertia.apply(pose, dt);
-    if (key === 'foot' && S.seatK < 0.05) fitHips(pose);
+    if (key === 'foot' && S.seatK < 0.05) fitHips(pose, S.moving);
     solver.solve(pose);
     return pose;
   }

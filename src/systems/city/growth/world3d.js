@@ -9,6 +9,7 @@
 //   צמחייה — עד 430 מ'), וקהל עובדים אחד ברשת אחת (crew.js). הציורים — art.js, החצר — yard.js, החזיתות — facades.js.
 // התנגשות: קירות הבניינים נרשמים ב-vehicles.addStatic (ומוסרים בבנייה מחדש).
 import * as THREE from 'three';
+import { PADS } from '../../../shared/pads.js';
 import { Geo, col, mixCol } from '../geo.js';
 import { K, makeMaterials } from '../materials.js';
 import { signGeometry, signMaterial } from '../signs.js';
@@ -83,6 +84,7 @@ export function createGrowthWorld(ctx) {
     if (R && R.add) { R.add(root); addedRoot = true; }
   }
 
+  const pads = []; let padsNext = []; // משטחי הקרקע: של מה שעומד עכשיו, ושל מה שנבנה ברקע (shared/pads.js)
   // ---------- עזרי בנייה ----------
   function kit(group) {
     const board = new StepBoard();
@@ -106,6 +108,7 @@ export function createGrowthWorld(ctx) {
       pad(fr, u0, v0, u1, v1, c, kind = K.CONCRETE, lift = 0.07, step = 5) {
         const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step));
         const cc = col(c), par = [kind, 0, 3, 0];
+        padsNext.push({ fr, u0, v0, u1, v1, nu, nv, lift });
         const P = (i, j) => { const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv; const [x, z] = fr.p(u, v); return [x, H(x, z) + lift, z]; };
         for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
           const a = P(i, j), b = P(i + 1, j), c2 = P(i + 1, j + 1), d = P(i, j + 1);
@@ -898,6 +901,7 @@ export function createGrowthWorld(ctx) {
 
   // ---------- הרכבה ----------
   function clear() {
+    for (const p of pads) PADS.delete(p); pads.length = 0;
     if (!built) return;
     const V = A('vehicles');
     if (V && V.removeStatic) for (const s of built.statics) V.removeStatic(s.id);
@@ -968,7 +972,7 @@ export function createGrowthWorld(ctx) {
     for (;;) {
       const a = performance.now(), j = job, q = j.it.next(), d = performance.now() - a;
       j.ms += d; j.n++; if (d > j.max) { j.max = d; j.at = j.n; }
-      if (q.done) { clear(); built = q.value; mount(built); const e = performance.now() - a; if (e > j.max) { j.max = e; j.at = -1; } built.info.ms = Math.round(j.ms); built.info.stepMs = Math.round(j.max * 10) / 10; built.info.steps = j.n; built.info.stepAt = j.at; job = null; return; }
+      if (q.done) { clear(); built = q.value; mount(built); for (const p of padsNext) { pads.push(p); PADS.add(p); } const e = performance.now() - a; if (e > j.max) { j.max = e; j.at = -1; } built.info.ms = Math.round(j.ms); built.info.stepMs = Math.round(j.max * 10) / 10; built.info.steps = j.n; built.info.stepAt = j.at; job = null; return; }
       if (performance.now() - t0 > budget) return;
     }
   }
@@ -982,6 +986,7 @@ export function createGrowthWorld(ctx) {
       ensureRoot();
       const key = keyOf(v);
       if (job ? job.key === key : built && built.key === key) return;
+      padsNext = [];
       job = { key, it: build(v), ms: 0, max: 0, n: 0, at: '' };
       // בבדיקה — הכול מיד; במשחק — עד BUILD_MS בפריים, והבניין הקודם עומד עד שהחדש מוכן (בלי קפיאה)
       if (ctx.sync ?? ctx.test) advance(Infinity);
