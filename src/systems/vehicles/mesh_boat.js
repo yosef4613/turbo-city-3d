@@ -21,7 +21,11 @@ export { boatOutline } from './mesh_boat_kit.js';
 const AS = new Map();
 export function buildBoat(info, custom = null) {
   if (!custom && info.fish0) custom = { stripe: null, up: { engine: 0, tank: 0, fishing: info.fish0, elec: 0, design: 0 } }; // ציוד הדיג מהמפעל
-  if (hasShape5(info.id)) return buildBoat5(info, custom);
+  if (hasShape5(info.id)) {
+    const G = buildBoat5(info, custom), y = info.lift; // lift — סירה נמוכה: הים המצויר גבוה מקו המים של הפיזיקה, והגל היה מכסה אותה
+    if (y) { for (const g of [G.shell, G.glass, G.detail, G.lights]) if (g) g.translate(0, y, 0); for (const q of G.glows) q.p = [q.p[0], q.p[1] + y, q.p[2]]; if (G.sail) G.sail.pivot = [G.sail.pivot[0], G.sail.pivot[1] + y, G.sail.pivot[2]]; }
+    return G;
+  }
   const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
   if (!info.b.as) return buildBase(info, lv);
   if (!AS.has(info.b.as)) AS.set(info.b.as, mkInfo(info.b.as));

@@ -43,6 +43,7 @@ export function seatGeometry(V, vid) {
 // תנוחת הנהיגה לפי הדגם (drive_rigs.js): גובה הירך, הטיית המשענת, וההגה / הכידון האמיתיים — ל-sitPose. null — ברירת המחדל
 // אופנועי הים של חנות הסירות (r5-boats): כידון ושקעי רגליים, מהטבלאות של mesh_boats5_jet.js, יחסית לשורש (b.seatAt ב-specs.js). כמו bar ב-drive_rigs.js
 const JET_RIGS = { boat_j110: { bar: [0.29, 0.71, -0.42, 0.35, -0.12, -0.16, 0.36] }, boat_j180: { bar: [0.31, 0.7, -0.46, 0.37, -0.07, -0.12, 0.42] } };
+const TILLER_RIGS = { boat_r380: [-0.285, 0.625, 0.17] }; // סירת גומי: ידית המנוע (mesh_boats6.js), יחסית לשורש
 const rigs = new Map();
 export function driveRig(type, resolve) {
   if (rigs.has(type)) return rigs.get(type);
@@ -55,6 +56,7 @@ export function driveRig(type, resolve) {
     const c = d.bar;
     r = { hipY: 0.45, hipZ: 0, rec: 0, wx: 0, wy: 0, wz: 0, R: 0, tilt: 0, bar: { hw: c[0], y: c[1], z: c[2], footX: c[3], footY: c[4] + 0.085, footZ: c[5], lean: c[6] } };
   }
+  if (!r && TILLER_RIGS[type]) r = { hipY: 0.45, hipZ: 0, rec: 0, wx: 0, wy: 0, wz: 0, R: 0, tilt: 0, bar: null, tiller: TILLER_RIGS[type] };
   rigs.set(type, r);
   return r;
 }
