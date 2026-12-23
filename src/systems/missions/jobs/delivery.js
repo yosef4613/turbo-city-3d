@@ -1167,7 +1167,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     // הבלם במקלדת הוא "הכול או כלום" (~11 מ'/שנ'²): מה שמזיק לחבילה הוא לבלום ממהירות גבוהה, לא כל עצירה
     let ex = Math.max(0, lat - 7) + Math.max(0, Math.abs(along) - 6.5) * clamp01((Math.abs(sp) * 3.6 - 30) / 50);
     const tel = V.telemetry ? V.telemetry(p.vid) : null;
-    if (tel && tel.slip > 0.35 && Math.abs(sp) > 6) ex += (tel.slip - 0.35) * 8;
+    if (tel && tel.slip > 0.35 && Math.abs(sp) > 6) ex += (tel.slip - 0.35) * 8 * clamp01((Math.abs(sp) * 3.6 - 30) / 50); // גם גלגלים שננעלים בעצירה רגילה הם "החלקה"
     if (ex > 0) damage(run, ex * 1.1 * dt, 'rough');
   }
 
