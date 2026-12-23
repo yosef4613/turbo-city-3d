@@ -122,7 +122,7 @@ export function createFeet() {
       const mx = (L.ex + R.ex) * 0.25, mz = (L.ez + R.ez) * 0.25;
       p.hx += mx * c + mz * s; p.hz += -mx * s + mz * c;
       heelUp(p, KL, -1); heelUp(p, KR, 1);
-      fitHips(p);
+      fitHips(p, w);
     },
     stepping: () => (L.st >= 0 ? -1 : R.st >= 0 ? 1 : 0),
     feet: [L, R],
@@ -137,8 +137,9 @@ function heelUp(p, K, sx) {
   p[K.gy] += up; p[K.gz] -= up * 0.3; p[K.gp] = Math.max(-1.05, p[K.gp] - up * 4.5);
 }
 // האגן לא גבוה ממה שהרגליים מגיעות אליו
-export function fitHips(p) {
-  const M = 0.842, drop = DIM.hipsY - DIM.thighY;
+// move — 0 בעמידה (רגליים כמעט ישרות) … 1 בהליכה (הברך רכה, בלי "נעילה")
+export function fitHips(p, move = 1) {
+  const M = 0.8446 - 0.0026 * move, drop = DIM.hipsY - DIM.thighY;
   const dL = Math.hypot(p.lx - (p.hx - DIM.legX), p.lz - p.hz), dR = Math.hypot(p.rx - (p.hx + DIM.legX), p.rz - p.hz);
   const a = p.ly + Math.sqrt(Math.max(0.12, M * M - dL * dL)) + drop, b = p.ry + Math.sqrt(Math.max(0.12, M * M - dR * dR)) + drop;
   const m = Math.min(a, b);

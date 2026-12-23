@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { REAL } from './real.js';
 import { ACTIONS } from '../../../core/input.js';
 import { addFx, removeFx, LOOKS } from '../jobs/fx.js';
-import { makePedMeshes, F } from '../../peds/mesh.js';
+import { makePedMeshes, pedBody, putPed, PED_ATTRS, F } from '../../peds/mesh.js';
 
 export { REAL, LOOKS };
 export const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -391,7 +391,7 @@ export function createConvoy(E, o = {}) {
 
 // ---------- קהל: שתי קריאות ציור. גברים, בחורים וילדים בלבד ----------
 export function createCrowd(E, W, max = 60) {
-  const Q = makePedMeshes(max, max), root = new THREE.Group(), list = []; root.name = 'ch7-crowd'; root.add(Q.near, Q.far); W.root.add(root);
+  const Q = makePedMeshes(max, max, 'ch7-crowd'), root = new THREE.Group(), list = []; root.name = 'ch7-crowd'; root.add(Q.near, Q.far); W.root.add(root);
   Q.near.userData.own = [Q.near.geometry, Q.material]; Q.far.userData.own = [Q.far.geometry];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   let seed = 77, t = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -404,11 +404,12 @@ export function createCrowd(E, W, max = 60) {
       const near = d < 20 * 20, me = near ? Q.near : Q.far, i = near ? n++ : f++, A = me.geometry.attributes, ch = C.cheer * a.e;
       if (C.face) a.h += clamp(wrap(headingOf(C.face.x - a.x, C.face.z - a.z) - a.h), -dt * 2.5, dt * 2.5);
       p.set(a.x, a.y + (a.kid && ch > 0.4 ? Math.abs(Math.sin(t * 6 + a.o)) * 0.16 : 0), a.z); q.setFromAxisAngle(Yv, Math.PI - a.h); s.setScalar(a.k); m4.compose(p, q, s); me.setMatrixAt(i, m4);
-      A.iShirt.setXYZW(i, ...a.sh, 0); A.iPants.setXYZW(i, ...a.pt, 0); A.iSkin.setXYZW(i, ...a.sk, a.hair); A.iAcc.setXYZW(i, ...a.ac, a.fl);
-      A.iAnim.setXYZW(i, t * (1.4 + ch * 2) + a.o, 0, ch > 0.75 ? 2 : ch > 0.35 ? 4 : 0, 0);
+      putPed(A, i, a.L, t * (1.4 + ch * 2) + a.o, 0, ch > 0.75 ? 2 : ch > 0.35 ? 4 : 0, 0);
     }
-    for (const [me, c] of [[Q.near, n], [Q.far, f]]) { me.count = c; me.visible = c > 0; if (!c) continue; me.instanceMatrix.needsUpdate = true; for (const k of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim']) me.geometry.attributes[k].needsUpdate = true; }
+    for (const [me, c] of [[Q.near, n], [Q.far, f]]) { me.count = c; me.visible = c > 0; if (!c) continue; me.instanceMatrix.needsUpdate = true; for (const k of PED_ATTRS) me.geometry.attributes[k].needsUpdate = true; }
   });
-  C = { cheer: 0, face: null, list, add(x, z, h) { if (list.length >= max) return; const kid = rnd() < 0.24, man = !kid && rnd() < 0.6; list.push({ x, z, y: gy(E, x, z), h, kid, k: kid ? 0.66 + rnd() * 0.14 : 0.97 + rnd() * 0.08, o: rnd() * 6.3, e: 0.6 + rnd() * 0.6, sh: man ? pick(SH) : [0.86, 0.86, 0.82], pt: pick(PT), sk: pick(SK), ac: pick(AC), hair: rnd() * 0.3, fl: kid ? F.KIPPAH : (rnd() < 0.5 ? F.HAT : F.KIPPAH) | (man && rnd() < 0.7 ? F.BEARD : 0) | (rnd() < 0.5 ? F.JACKET : 0) }); }, dispose() { stop(); disposeTree(root); } };
+  C = { cheer: 0, face: null, list, add(x, z, h) { if (list.length >= max) return; const kid = rnd() < 0.24, man = !kid && rnd() < 0.6; list.push({ x, z, y: gy(E, x, z), h, kid, k: kid ? 0.66 + rnd() * 0.14 : 0.97 + rnd() * 0.08, o: rnd() * 6.3, e: 0.6 + rnd() * 0.6, L: null }); const a = list[list.length - 1], jk = !kid && rnd() < 0.5;
+    a.L = pedBody({ kind: kid ? 'kid' : man ? 'man' : 'teen', h: a.k * 1.75, shirt: man && !jk ? pick(SH) : [0.86, 0.86, 0.82], pants: pick(PT), skin: pick(SK), acc: pick(AC), coat: [0.016, 0.017, 0.022], hair: rnd() * 0.3,
+      flags: (kid ? F.KIPPAH | F.TUCK : rnd() < 0.5 ? F.HAT : F.KIPPAH) | (man && rnd() < 0.7 ? F.BEARD : 0) | (jk ? F.JACKET : !kid && rnd() < 0.6 ? F.TUCK : 0) | (rnd() < 0.35 ? F.PEOT : 0) | (!kid && rnd() < 0.3 ? F.GLASSES : 0) }); }, dispose() { stop(); disposeTree(root); } };
   return C;
 }

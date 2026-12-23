@@ -7,6 +7,7 @@
 // LOD: החלקים הנעים (מכונאים, מתקן, עגורן, במה, מסוק) מתעדכנים רק עד 260 מ' מהמצלמה, ומוסתרים מעבר ל-420 מ'.
 // התנגשות: קירות הבניינים נרשמים ב-vehicles.addStatic (ומוסרים בבנייה מחדש).
 import * as THREE from 'three';
+import { PADS } from '../../../shared/pads.js';
 import { Geo, col, mixCol } from '../geo.js';
 import { K, makeMaterials } from '../materials.js';
 import { SignBoard, signGeometry, signMaterial } from '../signs.js';
@@ -70,6 +71,7 @@ export function createGrowthWorld(ctx) {
     if (R && R.add) { R.add(root); addedRoot = true; }
   }
 
+  const pads = []; // משטחי הקרקע של הבנייה הנוכחית (shared/pads.js)
   // ---------- עזרי בנייה ----------
   function kit(group) {
     const geo = new Geo(4096), gnd = new Geo(2048), board = new SignBoard();
@@ -86,6 +88,7 @@ export function createGrowthWorld(ctx) {
       pad(fr, u0, v0, u1, v1, c, kind = K.CONCRETE, lift = 0.07, step = 5) {
         const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step));
         const cc = col(c), par = [kind, 0, 3, 0];
+        pads.push({ fr, u0, v0, u1, v1, nu, nv, lift });
         const P = (i, j) => { const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv; const [x, z] = fr.p(u, v); return [x, H(x, z) + lift, z]; };
         for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
           const a = P(i, j), b = P(i + 1, j), c2 = P(i + 1, j + 1), d = P(i, j + 1);
@@ -740,6 +743,7 @@ export function createGrowthWorld(ctx) {
 
   // ---------- הרכבה ----------
   function clear() {
+    for (const p of pads) PADS.delete(p); pads.length = 0;
     if (!built) return;
     const V = A('vehicles');
     if (V && V.removeStatic) for (const s of built.statics) V.removeStatic(s.id);
@@ -790,7 +794,7 @@ export function createGrowthWorld(ctx) {
       ensureRoot();
       if (built && built.key === keyOf(v)) return;
       clear();
-      built = build(v);
+      built = build(v); for (const p of pads) PADS.add(p);
     },
     frame(dt) {
       if (!built) return;
