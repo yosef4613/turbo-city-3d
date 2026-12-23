@@ -157,6 +157,11 @@ export default function create() {
   // r9-home: הבית של השחקן (home, ‏player_home) — במפה המלאה, במיני־מפה ובמפה בטלפון ("הבית שלי"). world.json לא כולל אותו
   function addHomePoi() {
     if (!U || !U.map || !U.map.pois) return false;
+    // r5-fly: מועדון הטיסה — שם מחכים המסוק והמטוס (בקצה המזרחי של שדה התעופה)
+    try {
+      const q = ctx.api('vehicles').air.pad('airport_heli');
+      if (q && !U.map.pois.some((r) => r.id === 'air_club')) U.map.pois.push({ id: 'air_club', name: 'מועדון הטיסה — מסוק ומטוס קל', x: q.x + 18, z: q.z, icon: 'plane', tone: 'gold', big: true, short: 'טיסה' });
+    } catch { /* vehicles בגיבוי */ }
     const p = safe('home', 'poi');
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
     // r3-home8: "הבית שלי" (בית השחקן) + בית השכן (סמל אחר)
