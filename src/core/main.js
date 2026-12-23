@@ -97,8 +97,8 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  // הסדר — לפי מי שמחכה ראשון.
-  startPrebuild({ 'world.ground': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'airport.fleet': null, 'npc.all#warm': { look: {}, lods: [0] } });
+  // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
+  startPrebuild({ 'world.ground': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'npc.all#warm': { look: {}, lods: [0] } });
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: !PERSIST });
