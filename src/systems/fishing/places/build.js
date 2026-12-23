@@ -198,10 +198,10 @@ export function buildPlaces(plan, env) {
     // הרשתות: מעוינים של חוט דק, נופלות בקפלים; מצופי שעם למעלה ועופרות למטה
     const cols = [['#3E8E86', '#E8822A'], ['#C9B98C', '#D8432E'], ['#4C78A8', '#F2C52E']];
     for (let k = 0; k < 2; k++) {
-      const s0 = -W / 2 + 0.15 + (k * W) / 2, s1 = s0 + W / 2 - 0.3, [cn, cf] = cols[(k + i) % 3], n = 12, m = 7, c = C(cn), low = (t) => 0.35 + 0.28 * Math.sin(t * 5 + k * 2);
+      const s0 = -W / 2 + 0.15 + (k * W) / 2, s1 = s0 + W / 2 - 0.3, [cn, cf] = cols[(k + i) % 3], n = 14, m = 8, c = C(cn), low = (t) => 0.35 + 0.28 * Math.sin(t * 5 + k * 2);
       const P = (u, v) => { const t = u / n, w = v / m, fold = Math.sin(t * 17 + k) * 0.13 * (0.25 + w); return P3(F, s0 + (s1 - s0) * t, 0.09 + fold + w * 0.12, y + top - 0.02 - w * (top - low(t))); };
       const strand = (a, b, r) => { const d = [F.sx * r, r * 0.6, F.sz * r]; triOut(g, [a[0] - d[0], a[1] - d[1], a[2] - d[2]], [a[0] + d[0], a[1] + d[1], a[2] + d[2]], b, [a[0] - F.fx, a[1], a[2] - F.fz], c); triOut(g, [a[0] - d[0], a[1] - d[1], a[2] - d[2]], [a[0] + d[0], a[1] + d[1], a[2] + d[2]], b, [a[0] + F.fx, a[1], a[2] + F.fz], mul(c, 0.8)); };
-      for (let v = 0; v < m; v++) for (let u = 0; u <= n; u++) { const o = v % 2; if (((u + o) % 2) === 0) { if (u < n) strand(P(u, v), P(u + 1, v + 1), 0.014); if (u > 0) strand(P(u, v), P(u - 1, v + 1), 0.014); } }
+      for (let v = 0; v < m; v++) for (let u = 0; u <= n; u++) { const o = v % 2; if (((u + o) % 2) === 0) { if (u < n) strand(P(u, v), P(u + 1, v + 1), 0.024); if (u > 0) strand(P(u, v), P(u - 1, v + 1), 0.024); } }
       for (let u = 0; u <= n; u += 2) { const p = P(u, 0), q = P(u, m); blob(g, p[0], p[1] - 0.05, p[2], 0.07, 0.1, 0.07, rnd, C(cf), 5); g.box(q[0], q[1] - 0.06, q[2], 0.05, 0.05, 0.08, F.ang, C('#6B7278'), METAL); }
     }
     // ערימת רשת, מצופים וחבל על הקרקע
