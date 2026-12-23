@@ -16,8 +16,8 @@
 //   yield 0.4;                             — נשימה + התקדמות (0..1) לפס
 //   const geo = yield S.job('mall.geo', args);   — עבודה ב-Worker (core/interior_jobs.js)
 //   const m = yield import('./x.js');      — כל הבטחה
-//   yield S.CLOSE;                         — מכאן עבודה בחוט הראשי ושיידרים: ברקע ממשיכים רק כשהשחקן קרוב, ברגל או עומד.
-//                                            מי שחולף ברכב לא משלם על זה (מכונה 70: 26 קומפילציות בנסיעה ליד הקניון)
+//   yield S.CLOSE;                         — מכאן עבודה בחוט הראשי ושיידרים: ברקע ממשיכים רק כשהשחקן קרוב
+// בנסיעה הכול עומד — עבודות, בנייה וקומפילציה (מכונות 70, 44: פריימים ארוכים בנסיעה במרכז). מתחילים ברגל או בעמידה.
 //   yield* S.texture(canvasTexture);       — העלאת אטלס גדול לכרטיס ברצועות
 //   S.after(function* () {…});             — צעדים שלא חייבים לפני הכניסה (עוד דמויות): רצים ברקע אחרי שהמקום מוכן
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
@@ -57,7 +57,7 @@ export const nextFrame = () => new Promise((r) => {
 
 const CLOSE = Symbol('close'), GAP = Symbol('gap');
 
-// השחקן נוסע עכשיו (לא עמד STILL_MS). מחושב פעם אחת לפריים, לכל המקומות
+// השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר). מחושב פעם אחת לפריים, לכל המקומות
 let drvAt = -1e9, drv = false, moveAt = -1e9;
 function driving(ctx) {
   const t = now(); if (t - drvAt < 15) return drv;
@@ -153,7 +153,7 @@ export function createInteriorLoader(ctx, spec) {
   // לא דרך ctx.defer: התור שם נעצר על העבודה הראשונה כשהפריים מלא, ובמחשב חלש כל פריים מלא — הבנייה לא הייתה מתקדמת.
   // כאן: פרוסה אחת אחרי כל פריים, ולא יותר מ-BG_SLICE
   let atClose = false;
-  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && (!near || driving(ctx))) || !!(ctx.engine && ctx.engine.covered) || inOther();
+  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || driving(ctx) || !!(ctx.engine && ctx.engine.covered) || inOther();
   // השחקן בתוך מקום אחר: לא בונים ברקע (הדמויות המשותפות היו עוברות לכאן מול עיניו). ממשיכים ב-approach אחרי היציאה
   function inOther() { for (const m of ALL.values()) if (m !== me && m.busy()) return true; return false; }
   function pumpBg() {
@@ -167,7 +167,7 @@ export function createInteriorLoader(ctx, spec) {
     const deadline = now() + BG_SLICE;
     do {
       const r = step();
-      if (r === 'close') { atClose = true; if (!near || driving(ctx)) return; }
+      if (r === 'close') { atClose = true; if (!near) return; }
       if (r === 'gap') { bgOn = true; frames(GAP_FRAMES).then(bgRun); return; }
       if (r === 'done') { st.mode = ''; if (T) remember(); return; }
       if (r === 'wait') return;
@@ -218,7 +218,7 @@ export function createInteriorLoader(ctx, spec) {
       if (ctx.sync || busy || inOther()) return;
       near = d < CLOSE_R;
       if (d < PREFETCH_R) {
-        if (st.mode === 'fg') return;
+        if (st.mode === 'fg' || driving(ctx)) return; // בנסיעה לא נטען, לא נבנה ולא מתקמפל כלום; גם מה שהתחיל נעצר (bgIdle)
         if (st.state !== 'none' && key !== String(variant())) drop(); // הרמה השתנתה — בונים את החדשה
         if (st.state === 'ready') return;
         if (st.state === 'none') { if (failedAt && now() - failedAt < 30000) return; start(); waiters.push({ resolve() {}, reject(e) { if (e && e.cancelled) return; failedAt = now(); ctx.warn('פנים ' + id + ': הבנייה ברקע — ' + (e && e.message)); } }); }
