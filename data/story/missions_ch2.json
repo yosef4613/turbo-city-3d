@@ -202,7 +202,8 @@
        "char": "shuki",
        "text": "תשמע, יש לכם מקום בצוות לעוד נהג? אני מהיר, אני מכיר כל סמטה, ואני מביא פלאפל.",
        "act": {
-        "gesture": "give"
+        "gesture": "give",
+        "give": {"from": "shuki", "to": "yosef", "prop": {"kind": "falafel"}}
        }
       },
       {

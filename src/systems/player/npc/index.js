@@ -411,6 +411,7 @@ export function createNpc(ctx) {
   let onStage = null; // { ids, cam:{x,z,on} }
   const FREE_PTS = ringPts(0.28, 6);
   const stageHead = { x: 0, y: 0, z: 0 };
+  const drawLift = (x, y, z) => { const c = C(); return c && c.standLift && Math.abs(y - ground(x, z)) < 0.03 ? c.standLift(x, z) : 0; }; // כמה הציור גבוה ממיקום המשחק
   function unstage() {
     const s = onStage;
     onStage = null;
@@ -438,12 +439,14 @@ export function createNpc(ctx) {
         if (id === 'yosef') {
           yosefHead(stageHead);
           const p = P().positionInto ? P().positionInto(yPos) : P().position();
-          o.x = stageHead.x; o.y = stageHead.y; o.z = stageHead.z; o.gy = p.y; o.h = p.heading; o.walk = false; o.sit = false; o.ride = (P().vehicle && P().vehicle()) || null;
+          const lf = drawLift(p.x, p.y, p.z); // המצלמה מביטה בראש המצויר — על מדרכה הוא 25 ס"מ מעל קרקע המשחק
+          o.x = stageHead.x; o.y = stageHead.y + lf; o.z = stageHead.z; o.gy = p.y + lf; o.h = p.heading; o.walk = false; o.sit = false; o.ride = (P().vehicle && P().vehicle()) || null;
           return true;
         }
         const n = npcs.get(id);
         if (!n) return false;
-        o.x = n.x; o.y = eyeY(n); o.z = n.z; o.gy = n.y; o.h = n.h; o.walk = !!n.walk; o.sit = n.state === 'sit'; o.ride = n.ride && n.ride.vid ? n.ride.vid : null;
+        const lf = drawLift(n.x, n.y, n.z);
+        o.x = n.x; o.y = eyeY(n) + lf; o.z = n.z; o.gy = n.y + lf; o.h = n.h; o.walk = !!n.walk; o.sit = n.state === 'sit'; o.ride = n.ride && n.ride.vid ? n.ride.vid : null;
         return true;
       },
       look(id, x, y, z) { const n = npcs.get(id); if (!n) return; n.lookPlayer = 0; if (!n.look3) n.look3 = { x, y, z }; n.look3.x = x; n.look3.y = y; n.look3.z = z; },
@@ -454,7 +457,7 @@ export function createNpc(ctx) {
       free: (x, z, margin = 0.15) => spotFree(env, x, z, 0, FREE_PTS, margin),
       open: (x, z, margin = 0.3) => spotFree(env, x, z, 0, CAM_PT, margin), // מקום למצלמה
       road: (x, z) => env.road(x, z),
-      ground,
+      ground: (x, z) => { const y = ground(x, z); return y + drawLift(x, y, z); },
       cam(x, z) { me.cam.x = x; me.cam.z = z; me.cam.on = true; },
       release() { if (onStage === me) unstage(); },
     };
