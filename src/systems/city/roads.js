@@ -947,7 +947,7 @@ function walkRec(g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, ext
   return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], bank: extra.bank || null, ring: extra.ring ?? -1, corner: extra.corner === true };
 }
 // גב המדרכה: במקום מדרגה של 25 ס"מ מעל הקרקע — סוללת עפר/דשא משופעת. אותו מספר משולשים כמו הדופן
-export const BANK = { suburbs: [K.GRASS, C.grass], rural: [K.GRASS, C.grass], sports: [K.GRASS, C.grass], hills: [K.DIRT, C.dirt] };
+export const BANK = { suburbs: [K.GRASS, C.grass], rural: [K.GRASS, C.grass], sports: [K.GRASS, C.grass], hills: [K.GRASS, col('#A8996A')] }; // בגבעות — עשב יבש (K.DIRT נחשב שול של כביש)
 function bankFace(g, w, H) {
   const P = [[w.O0, w.I0, w.bO0], [w.O1, w.I1, w.bO1]].map(([o, i, y]) => {
     const l = Math.hypot(o[0] - i[0], o[1] - i[1]) || 1, x = o[0] + ((o[0] - i[0]) / l) * BANK_W, z = o[1] + ((o[1] - i[1]) / l) * BANK_W;

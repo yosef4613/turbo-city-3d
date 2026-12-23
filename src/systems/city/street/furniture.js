@@ -111,6 +111,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     if (net.clearAt && !net.clearAt(x, z)) return false;
     return !inBuilding(x, z, r + 0.05);
   };
+  // רחוק מכל כביש וגם מהשול הצר (0.6 מ') שלאורך סמטה — לפריטים ברחבות ובפינות (tests/roads/clean.mjs: obj_on_road)
+  const offRoad = (x, z, m) => { for (const s of segs.at(x, z)) { const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2)); if (Math.hypot(s.ax + s.dx * t - x, s.az + s.dz * t - z) < s.q.hw + m) return false; } return true; };
   const dir = (fx, fz) => Math.atan2(-fz, fx) - Math.PI / 2; // ‎−z המקומי → הכיוון (fx, fz) (כמו הספסלים של סבב 2)
 
   // ---------- הצבת פריט ----------
@@ -357,7 +359,10 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     l.forEach((a, i) => {
       const b = l[(i + 1) % l.length], gap = (b.t - a.t + Math.PI * 2) % (Math.PI * 2); if (gap < 0.9) return;
       const t = a.t + gap / 2, dx = Math.cos(t), dz = Math.sin(t), d = Math.min(15, Math.max(a.hw, b.hw) / Math.max(0.35, Math.sin(Math.min(gap, Math.PI) / 2)) + 1.5), o = { pass: true, gap: 0.2 };
-      const at = (k, s, e = 0) => put(k, a.x + dx * (d + e) - dz * s, a.z + dz * (d + e) + dx * s, -dx, -dz, { ...o, key: 'al' + id + '_' + i + '_' + Math.round(s * 10) }), m = (Number(id) + i * 2) % 4;
+      const at = (k, s, e = 0) => { // מתרחקים מהמפגש עד שהפריט מחוץ לכביש ולשול
+        for (let u = e; u < e + 4; u += 0.6) { const x = a.x + dx * (d + u) - dz * s, z = a.z + dz * (d + u) + dx * s; if (offRoad(x, z, KINDS[k].hl + 1.1)) return put(k, x, z, -dx, -dz, { ...o, key: 'al' + id + '_' + i + '_' + Math.round(s * 10) }); }
+        return null;
+      }, m = (Number(id) + i * 2) % 4;
       if (m === 0 || gap > 2.6) { at('bench', 0); at('pot', 1.5); at('pot', -1.5); } else if (m === 1) at('planterLong', 0); else if (m === 2) { at('noticeOld', 0, 0.3); at('pot', 1.4); } else { at('planter', 0); at('binOld', 1.2); }
     });
   }
