@@ -563,7 +563,10 @@ export function buildLandmarks(world, env) {
       g.strokeStyle = '#C8312B'; g.lineWidth = 14; g.lineJoin = 'round'; g.beginPath();
       g.moveTo(w - 225, 130); g.lineTo(w - 170, 130); g.lineTo(w - 145, 70); g.lineTo(w - 115, 190); g.lineTo(w - 90, 110); g.lineTo(w - 25, 110); g.stroke();
       g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
-      g.font = `800 96px ${FONT}`; g.fillStyle = '#1F3F8A'; g.fillText('בית החולים העירוני', w - 260, h / 2 + 4);
+      g.fillStyle = '#1F3F8A';
+      // הגופן מתכווץ עד שכל השם נכנס (קודם נחתך: "העירו")
+      let fs = 96; do { g.font = `800 ${fs}px ${FONT}`; fs -= 4; } while (fs > 40 && g.measureText('בית החולים העירוני').width > w - 290);
+      g.fillText('בית החולים העירוני', w - 260, h / 2 + 4);
     } });
     wallSign(info, info.streetWall, 30, 7.5, info.top - 9, tex);
     // מנחת מסוקים על הגג
@@ -620,7 +623,7 @@ export function buildLandmarks(world, env) {
       }
       info.g.box((a[0] + c[0]) / 2 + nx * 2.2, info.y0 + colH, (a[1] + c[1]) / 2 + nz * 2.2, L, 4.6, 1.4, Math.atan2(uz, ux), col('#F4F1EA'), [K.PLAIN, 0, 3, 0]);
       for (let k = 0; k < 4; k++) info.g.box((a[0] + c[0]) / 2 + nx * (5.6 + k * 0.6), info.y0 - 0.6 + 0.0, (a[1] + c[1]) / 2 + nz * (5.6 + k * 0.6), L * 0.6, 0.6, 0.6 - k * 0.15, Math.atan2(uz, ux), col('#E6D3B3'), [K.STONE, 0, 3, 0]);
-      // שני ביתני פינה עם גג נחושת, מגדל פעמון־שעות מעל האמצע, גמלון, ואולם כניסה מואר מאחורי העמודים
+      // שני ביתני פינה עם גג נחושת, מגדל שטוח־גג עם דגל מעל האמצע, קיר עטרה מדורג, ואולם כניסה מואר מאחורי העמודים
       const cu = '#5E9A86', ST = [K.PUNCHED, b.id + 9, 4.2, X], ST2 = [K.PUNCHED, b.id + 9, 4.6, 10 + X];
       for (const e of [-1, 1]) {
         const s0 = e > 0 ? L / 2 - 11 : -L / 2 - 0.7, s1 = e > 0 ? L / 2 + 0.7 : -L / 2 + 11;
@@ -629,11 +632,12 @@ export function buildLandmarks(world, env) {
       }
       mass(F, -4.6, 4.6, -15, -5.8, T - 1, T + 10, stone, ST2, { bay: 3, cap: '#EFE3C6', out: 0.7, ch: 1.2 });
       mass(F, -3, 3, -13.4, -7.4, T + 10.6, T + 14.6, '#EFE3C6', [K.CURTAIN, 4, 4, 25], { bay: 1, cap: '#EFE3C6', out: 0.5 });
-      spire(F, -3.4, 3.4, -13.8, -7, T + 15.1, 6.5, cu, [K.TILES, 3, 3, 0]);
-      { const q = F.P(0, -10.4); info.g.cyl(q[0], T + 21, q[1], 0.12, 0.04, 3.4, 4, col('#D9B45A'), PL, { noTop: true }); }
-      { const y = T - 0.2, q = [[-12, y], [12, y], [0, y + 4]].map(([s, h]) => at3(F.P(s, 0.85), h)), w = [[-12, y], [12, y], [0, y + 4]].map(([s, h]) => at3(F.P(s, -1.5), h));
-        info.g.triAuto(q[1], q[0], q[2], col('#EFE3C6'), PL); info.g.triAuto(w[0], w[1], w[2], col(stone), PL);
-        upQ(info.g, q[0], q[2], w[2], w[0], col(cu), PL, 1); upQ(info.g, q[1], q[2], w[2], w[1], col(cu), PL, 1); }
+      // ראש שטוח עם כרכוב נחושת ודגל — מבנה ציבורי אזרחי (בלי צריח מחודד)
+      mass(F, -3.6, 3.6, -14, -6.8, T + 14.9, T + 15.7, cu, PL, { cap: cu, out: 0.3, ch: 0.6, roof: cu });
+      { const q = F.P(0, -10.4); info.g.cyl(q[0], T + 16, q[1], 0.09, 0.05, 6, 4, col('#D8DCDF'), PL, { noTop: true }); info.g.box(q[0] + ux * 1.1, T + 20.2, q[1] + uz * 1.1, 2.2, 0.05, 1.4, F.ang, col('#2F7FD1'), PL); }
+      // קיר עטרה מלבני מדורג מעל הכניסה
+      bump(F, -12, 12, -1.5, 0.85, T - 0.4, T + 1.8, '#EFE3C6', PL, { back: true, top: cu });
+      bump(F, -7, 7, -1.5, 0.85, T + 1.8, T + 3.4, '#EFE3C6', PL, { back: true, top: cu });
       pane(F, -13.6, 13.6, 0.1, Y, Y + 5.4, '#8FA9B4', [K.CURTAIN, 6, 5.4, 25], 18);
       upQ(info.g, at3(F.P(-L / 2 + 11, 1.2), Y + colH - 0.02), at3(F.P(L / 2 - 11, 1.2), Y + colH - 0.02), at3(F.P(L / 2 - 11, 2), Y + colH - 0.02), at3(F.P(-L / 2 + 11, 2), Y + colH - 0.02), col(WARM), LAMPP, -1);
       if (env.spots) for (const s of [-10, 10]) { const q = F.P(s, 3.6); env.spots.push([q[0], q[1], 14, 0xffe2b0, 0.6, LAMP_SODIUM, 7]); }
@@ -700,7 +704,7 @@ export function buildLandmarks(world, env) {
     mass(F, -L / 2 + 3, 5, -17, -5, T - 1, T + 3, WHITE, [K.RIBBON, 6, 4, 2], { cap: '#C8312B' });
   }
   function mall(b) {
-    const info = block(b, { color: '#B9C6C9', kind: K.CURTAIN, flH: 4.9, bay: 5, ex: 3, h: b.h, cornice: { out: 1, h: 2.2, color: '#EFE6D2' }, lobby: { h: 4.4, bay: 4.5, kind: K.STORE, ex: 0, color: '#8F8674' } });
+    const info = block(b, { color: '#B9C6C9', kind: K.CURTAIN, flH: 4.9, bay: 5, ex: 3, h: b.h, cornice: { out: 1, h: 2.2, color: '#EFE6D2' }, lobby: { h: 4.4, bay: 4.5, kind: K.STORE, ex: 14, color: '#8F8674' } });
     const tex = tt('', { w: 1024, h: 256, draw: (g, w, h) => {
       g.fillStyle = '#0f2a3a'; g.fillRect(0, 0, w, h);
       if (!env.brands.drawBrand(g, 'mall', 'logo', w - 330, 14, 310, h - 28, 'contain')) { g.fillStyle = '#FFE08A'; g.fillRect(w - 300, 40, 260, h - 80); }
