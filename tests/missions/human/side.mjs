@@ -56,6 +56,25 @@ h.act = async (s, a, same) => {
     if (s.vid && d < 40) { await h.exitCar(); return; }
     if (!s.vid && d < 60) { await h.walkTo(tg, { near: 1.2, max: 2400 }); await h.step(20); return; }
   }
+  if (a.type === 'ss_fly' && tg) { // טיסה במקשים: W/S, A/D, Shift עולה, רווח יורד
+    if (!s.vid) { if (d > 4) await h.walkTo(tg, { near: 2.6, max: 2400 }); await h.tap('action'); await h.step(90); return; }
+    const f = await h.ev(([x, z, sid]) => {
+      const T = window.__TC3D, A = T.api('vehicles').air, M = T.api('missions'), id = A.current(), KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', climb: 'ShiftLeft', sink: 'Space' }, held = new Set();
+      if (!id) return null; const send = (t, k) => window.dispatchEvent(new KeyboardEvent(t, { code: KEY[k], bubbles: true }));
+      const set = (ks) => { for (const k of [...held]) if (!ks.includes(k)) { send('keyup', k); held.delete(k); } for (const k of ks) if (!held.has(k)) { send('keydown', k); held.add(k); } };
+      let q = A.state(id), D = 0;
+      for (let t = 0; t < 12; t += 0.25) {
+        const m = M.active(); if (!m || m.stepId !== sid) break;
+        D = Math.hypot(x - q.x, z - q.z); let a = Math.atan2(x - q.x, -(z - q.z)) - q.heading; a = Math.atan2(Math.sin(a), Math.cos(a));
+        const k = [], want = Math.min(130, Math.max(0, D - 3) * 0.7), over = D < 7;
+        if (!over && q.agl > 12) { if (a > 0.08) k.push('right'); else if (a < -0.08) k.push('left'); if (Math.abs(a) < 0.5 && q.kmh < want) k.push('up'); else if (q.kmh > want + 8) k.push('down'); }
+        const alt = D > 90 ? 55 : 28; if (over && q.kmh < 8) k.push('sink'); else if (q.agl < alt - 6) k.push('climb'); else if (q.agl > alt + 12) k.push('sink');
+        set(k); window.__H.step(15); q = A.state(id);
+      }
+      set([]); window.__H.step(2); return { d: Math.round(D), agl: Math.round(q.agl), kmh: Math.round(q.kmh), ground: q.ground, dmg: q.damage };
+    }, [tg.x, tg.z, a.stepId]);
+    await h.pull(); console.log('      טיסה → ' + JSON.stringify(f)); if (same % 2 === 0) await h.shot(id + '_fly' + (sn++)); return;
+  }
   if (a.type === 'ss_train') { await wait0(60 * 10); await h.shot(id + '_train' + (sn++)); return; }
   if (a.type === 'ss_people' && s.vid && tg && d < 14) { await h.step(90); if (same % 2 === 0) await h.shot(id + '_ppl' + (sn++)); return; }
   return act0(s, a, same);
