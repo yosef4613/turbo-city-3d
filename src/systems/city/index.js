@@ -11,6 +11,7 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
+import { createSurface } from './surface.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
@@ -85,6 +86,7 @@ export default function create() {
   let ctx = null;
   let world = null;
   let areaLift = null; // גובה הרחבות והגושים מעל הקרקע (standLift)
+  let surface = null; // המשטח שמצויר באמת ליד השחקן (surface.js)
   let fb = null; // בלי world.json — גרסת הגיבוי עושה את העבודה
   const root = new THREE.Group();
   root.name = 'city';
@@ -472,6 +474,13 @@ export default function create() {
     // לציור בלבד (דמויות, סימונים, חפצים על הקרקע) — בלי זה הנעליים שקועות במדרכה. הפיזיקה והמיקומים לא משתנים.
     standLift(x, z) {
       if (fb) return 0;
+      if (surface) { // ליד השחקן — המשטח שמצויר באמת
+        const w = ctx.api('world');
+        let g = w.raycastGround(x, z);
+        if (!Number.isFinite(g)) g = w.heightAt(x, z);
+        const d = Number.isFinite(g) ? surface.lift(x, z, g) : null;
+        if (d != null) return PADS.size ? Math.max(d, padLift(x, z, (a, b) => w.heightAt(a, b))) : d; // חצרות המוסך והמטה — רשת משלהן
+      }
       const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
       let walk = false, bank = 0;
       for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -491,6 +500,8 @@ export default function create() {
       const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
+    surfaceRev: () => (surface ? surface.rev() : 0), // עולה כשמגיע משטח חדש — מי שעומד במקום מודד שוב
+    surfaceReady: (x, z) => !surface || surface.covers(x, z), // לבדיקות: המשטח סביב הנקודה כבר הגיע
     onRoad(x, z) {
       if (fb) return fb.api.onRoad(x, z);
       const b = nearestSeg(x, z, 30);
@@ -775,7 +786,12 @@ export default function create() {
       }
       for (let k = 0; k < jobs.length; k++) await place(k, await waits[k]);
     } else for (let k = 0; k < jobs.length; k++) await place(k, packPair(jobs[k][1]));
-    if (packer) { packer.terminate(); packer = null; }
+    if (packer && packReady) {
+      // האורז נשאר: הוא שומר את הרצפות ועונה מה מצויר מתחת לרגליים (surface.js)
+      const w = packer, sf = (surface = createSurface(w));
+      w.onmessage = (e) => { if (e.data && e.data.surf) { stats.surfTris = e.data.tris; sf.got(e.data); } };
+      w.onerror = () => { surface = null; };
+    } else if (packer) { packer.terminate(); packer = null; }
     occ.finish();
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
@@ -1169,6 +1185,7 @@ export default function create() {
           m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
           root.add(m);
           t.detail = m;
+          if (surface) surface.detail(t.size + '-' + t.key, g, t.cx, t.cz, t.size / 2);
         } else t.detail = { visible: false, dummy: true };
       }
       if (t.detail && !t.detail.dummy) {
@@ -1384,7 +1401,7 @@ export default function create() {
       for (const m of env.extra) root.add(m);
       if (lm && lm.group) root.add(lm.group);
       ctx.api('render').add(root);
-      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 2000 }) : null });
+      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 300 }) : null });
       const R = ctx.api('render');
       try { installHook(); } catch (e) { hooked = false; }
       R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
@@ -1441,6 +1458,10 @@ export default function create() {
       if (fb) return;
       tick++;
       props.step(dt);
+      if (surface && tick % 6 === 0) {
+        const P = ctx.api('player'), q = P && P.position && P.position();
+        if (q && Number.isFinite(q.x)) surface.follow(q.x, q.z);
+      }
       if (rockslide && (tick % 30 === 0 || tick < 3)) rockslide.set(rockslideWanted());
       if (lm && lm.step) lm.step(dt);
       if (tick % 2 === 0) {
@@ -1511,6 +1532,7 @@ export default function create() {
     dispose() {
       if (fb) { fb.dispose(); return; }
       ctx && ctx.api('render').remove(root);
+      if (packer) { packer.terminate(); packer = null; surface = null; }
       root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     },
     api,

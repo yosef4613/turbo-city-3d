@@ -18,6 +18,7 @@ import { nightFactor } from '../../airport/terminal/material.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../../core/input.js';
 import { walkDoor } from '../../../../core/walkdoor.js';
+import { meshProxy } from '../../../../shared/mesh_proxy.js';
 
 export const SYN_LAYER = 12;
 const keyF = () => String((ACTIONS && ACTIONS.action && ACTIONS.action[0]) || 'KeyF').replace(/^Key/, ''); // בזמן ריצה בלבד
@@ -83,7 +84,7 @@ export function createInterior({ ctx, call, warn }) {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera(), ls = new THREE.Scene(), seen = new Set(), list = [], W = []; cam.layers.set(SYN_LAYER);
     ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; ls.children.push(V.hemi, V.key);
     (V.low ? V.shell : V.group).traverse((o) => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); list.push(o); } });
-    for (const o of list) { const p = Object.create(o), prev = R.getRenderTarget(); p.children = []; p.parent = null; R.setRenderTarget(rt); try { W.push(R.compileAsync(p, cam, ls)); } catch (e) { warn('קומפילציה — ' + (e && e.message)); } finally { R.setRenderTarget(prev); } yield; }
+    for (const o of list) { const p = meshProxy(o), prev = R.getRenderTarget(); p.children = []; p.parent = null; R.setRenderTarget(rt); try { W.push(R.compileAsync(p, cam, ls)); } catch (e) { warn('קומפילציה — ' + (e && e.message)); } finally { R.setRenderTarget(prev); } yield; }
     yield Promise.race([Promise.all(W).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]); ls.children = []; rt.dispose();
   }
   // קוביית ההשתקפות: צילום המבנה לבדו מתוך האולם, פאה בכל צעד — הברק של הרצפה, הזהב והבדולח

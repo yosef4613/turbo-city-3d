@@ -690,9 +690,10 @@ export function createNpc(ctx) {
   const surface = createSurface(ctx);
   function standLift(n) {
     if (n.studio) return n.liftT || 0; // האולפן: הבמה כולה הורמה (scene)
-    if (n.lx == null || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
+    const cty = ctx.api('city'), rev = cty && cty.surfaceRev ? cty.surfaceRev() : 0;
+    if (n.lx == null || n.upRev !== rev || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
       const first = n.lx == null || Math.abs(n.x - n.lx) + Math.abs(n.z - n.lz) > 3, was = n.upT, ly = n.ly;
-      n.lx = n.x; n.lz = n.z; n.ly = n.y;
+      n.lx = n.x; n.lz = n.z; n.ly = n.y; n.upRev = rev;
       n.upT = surface.lift(n.x, n.z, n.y);
       if (first) n.up = n.upT;
       else if (!was !== !n.upT && Math.abs(ly - n.y) < 0.4) n.up += ly - n.y; // הועמדה על המשטח המצויר עצמו והתחילה ללכת — בלי קפיצה
