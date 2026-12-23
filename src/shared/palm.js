@@ -231,7 +231,7 @@ function palmPlaces(trees, lamps, parked) {
   for (const u of [11.7, 17.7]) { const q = L(u, -16.4), d = dir(0, 1); parked.push({ s: q[0], l: q[1], h: palmHeading(d[0], d[1]) }); }
   // המלון: שדרת דקלים בצדי הרחבה, ליד הבריכה ובטיילת שמאחור
   const hs = DISC[2][0];
-  for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [0.6, 28], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [4, 29.5], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
+  for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [-2.4, 32.2], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [1.9, 32.6], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
   for (const [u, v] of [[-26, 43], [-34, -20], [-30, -27]]) trees.push([hs + u, v]);
   for (const k of [0, 1, 2]) trees.push([PALM.base + 1.6 * Math.cos(k * 2.09 + 0.5), 1.6 * Math.sin(k * 2.09 + 0.5)]); // הכיכר שלפני השער
   // המרינה: דקלים ופנסים לאורך הרציף

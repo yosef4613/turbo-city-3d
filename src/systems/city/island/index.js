@@ -8,7 +8,7 @@ import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
 import { dockDecks } from './decks.js';
 import { createLight, lightColliders, lightFar, lightSign } from './light.js';
-import { resortColliders, hotelFar, marinaFar, resortSigns, HOTEL_DOOR } from './resort.js';
+import { resortColliders, hotelFar, marinaFar, resortSigns, hotelLeaves, HOTEL_DOOR } from './resort.js';
 
 // מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
 const LOAD = { high: 900, medium: 700, low: 520 }, FREE = 500;
@@ -39,7 +39,8 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
   // פנס המפרץ (האלומה וההילה — כבר עכשיו, שהשיידר יתקמפל במסך הטעינה), המלון והמרינה
   let light = null;
   try { light = createLight({ ctx, sw: lightColliders(env), mats: env.mats }); env.extra.push(light.mesh, ...light.doors); lightSign(env); ctx.on('core:loaded', () => light.reset()); } catch (e) { warn('פנס המפרץ — ' + (e && e.message)); }
-  try { resortColliders(env); resortSigns(env); } catch (e) { warn('המלון והמרינה — ' + (e && e.message)); }
+  let leaves = null;
+  try { resortColliders(env); resortSigns(env); leaves = hotelLeaves(env.mats, () => (lm.rooms && lm.rooms.doorOpen ? lm.rooms.doorOpen('palmhotel', 'main') : 0)); env.extra.push(...leaves.meshes); } catch (e) { warn('המלון והמרינה — ' + (e && e.message)); }
   let far = null;
   try { far = buildFar(D, [lightFar, hotelFar, marinaFar]); env.extra.push(far); done.add('redbridge'); done.add('palm_island'); } catch (e) { done.add('!palm_island'); warn('הצללית — ' + (e && e.message)); }
 
@@ -65,6 +66,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
     if (f0) f0.call(lm, night, t, cp, ...rest); // כל הפרמטרים (המגדלור של הסיפור — כבוי עד שמתקנים אותו)
     if (!cp) return;
     if (light) light.frame(night, t, cp);
+    if (leaves) leaves.frame(cp, !!near);
     if (tick++ % 15 === 0) {
       try { quality = ctx.api('render').quality(); } catch { /* */ }
       const d = distTo(cp.x, cp.z);

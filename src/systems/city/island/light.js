@@ -1,6 +1,6 @@
 // "פנס המפרץ" — המגדלור של אי הדקל (r4-island), בקצה המזרחי של הטבעת. עובד מההתחלה, בכל לילה.
 // לא המגדלור של הסיפור (landmarks.js, לבן־אדום, על האי הישן, נדלק במשימה 30): כאן מגדל מתומן מאבן זהובה עם פסים טורקיז,
-// כיפת נחושת כחולה, מרפסת שעולים אליה ברגל ושתי אלומות בגוון קר־לבן. נכנסים בהליכה דרך הדלת (door.js, בלי מקש): מדרגות הלולאה,
+// כיפת נחושת כחולה, מרפסת שעולים אליה ברגל ושתי אלומות בגוון קר־לבן. נכנסים בהליכה דרך הדלת (core/walkdoor.js, בלי מקש): מדרגות הלולאה,
 // ויוצאים אל המרפסת; ודרך הפתח של בית הפנס — חזרה למטה.
 // כאן: הכלים המשותפים לבנייה במקומי (frame/face/lathe — גם ל-resort.js), הגרסה הקרובה (lightJobs), הצללית (lightFar),
 // ההתנגשויות (lightColliders), והבקר (createLight): האלומה וההילה — רשת אחת שנוצרת בעליית המשחק (השיידר מתקמפל במסך הטעינה),
@@ -11,7 +11,7 @@ import { K, U } from '../materials.js';
 import { Geo } from '../geo.js';
 import { ACTIONS } from '../../../core/input.js';
 import { PALM, PALM_DISCS, palmXZ } from '../../../shared/palm.js';
-import { walkDoor } from './door.js'; // ← יוחלף ב-'../../../core/walkdoor.js' (מכונה 46), אותה חתימה
+import { walkDoor } from '../../../core/walkdoor.js';
 
 // ---------- כלים ----------
 /** מסגרת מקומית: ראשית ב-[s,l] של האי, ציר u בכיוון (ds,dl), v — מאונך (‎+90° ב-[s,l]). P(u,v) → עולם [x,z] */
@@ -445,7 +445,7 @@ export function createLight({ ctx, sw, mats }) {
       S.near = d < 60;
       if (S.up && d > R.R + 2) setUp(false); // קפיצה במפה, טעינה
       if (!S.near) return;
-      p.mode = call('player', 'mode');
+      p.foot = call('player', 'mode') !== 'drive';
       if (S.up) D.up.step(dt, p); else D.down.step(dt, p);
     },
     frame(night, t, cp) {

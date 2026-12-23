@@ -1,6 +1,6 @@
 // F4 — "קפיצה למקום" לבדיקה: רשימת כל המקומות בעיר (world.pois), חיפוש, ולחיצה מעבירה את השחקן (ואת הרכב, אם הוא נוהג)
 // לכביש הקרוב למקום. בלי לייבא קוד של העיר (רק דרך U.api) — כדי לא ליצור מעגל מודולים.
-// פנים: "הקניון מבפנים" / "הבית מבפנים" / "הטרמינל מבפנים" — קופצים לדלת ונכנסים.
+// פנים: "הקניון מבפנים" / "הבית מבפנים" / "הטרמינל מבפנים" / מבני ערכת החדרים ("מלון הדקל מבפנים") — קופצים לדלת ונכנסים.
 
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
@@ -57,6 +57,9 @@ export function attachWarp(U) {
     }
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
+    // ערכת החדרים (city/rooms): כל מבנה עם פנים — בית החולים, מלון הדקל…
+    const RM = roomsApi();
+    if (RM && RM.places) for (const p of RM.places()) top.push({ id: '@rooms_' + p.id, name: p.name + ' מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => { leaveInteriors(); setTimeout(() => { try { RM.enter(p.id, { force: true }); } catch { /* */ } }, 300); } });
     // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
     const CC = U.api('city', 'cablecar');
     if (CC && CC.stations) {
@@ -71,7 +74,10 @@ export function attachWarp(U) {
     return { top, rest };
   }
 
+  const roomsApi = () => { try { return U.api('city', 'rooms') || null; } catch { return null; } };
+
   function leaveInteriors() {
+    try { const RM = roomsApi(); if (RM && RM.inside()) RM.exit(); } catch { /* */ }
     try { if (U.api('home', 'inside')) U.api('home', 'exit'); } catch { /* */ }
     try { const T = U.api('city', 'terminal'); if (T && T.inside && T.inside()) T.exit(); } catch { /* */ }
     try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
