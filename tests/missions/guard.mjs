@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בדיקת העמידות של משימות הסיפור (src/systems/missions/guard.js).
-// שימוש: node tests/missions/guard.mjs [--no-build] [--dist=<תיקייה>] [--only=a,b,c,d,e,f,g] [--ids=m01,m02]
+// שימוש: node tests/missions/guard.mjs [--no-build] [--dist=<תיקייה>] [--only=a,b,c,d,e,f,g,h] [--ids=m01,m02]
 //  א) כל 30 המשימות: בכל שלב, ובכל שלב פנימי (אחרי ההעמסה, באמצע מירוץ / מעקב / מרדף…) — save, load, המשימה ממשיכה לבד מאותו
 //     מקום, והשלב מסתיים (solver.js). בסוף: כל משימה הושלמה, בלי כפייה.
 //  ב) חבלות מכוונות: מחיקת רכב, מחיקת הדמות באמצע שיחה, קול שלא חוזר, שליטה נעולה, מסך שחור, דמות בתוך בניין — מתוקנות לבד ונרשמות.
@@ -43,6 +43,17 @@ window.G = {
   snap: () => window.__TC3D.state().missions.guard,
   reps: () => window.__TC3D.state().missions.guard.repairs.map((r) => r.stepId + ' ' + r.kind + ':' + r.action),
   solve: (id, o) => window.__solveMission(id, { noStart: true, ...(o || {}) }),
+  // שיחה: יוצאים מהרכב וניגשים אל הדמות, עד שמתחילים לדבר
+  approach() {
+    const T = window.__TC3D, P = T.api('player');
+    for (let n = 0; n < 60; n++) {
+      const a = G.A();
+      if (!a || a.scene || (a.type === 'talk' && a.phase !== 'walk' && !a.need && n)) return;
+      if (P.vehicle()) { P.exit(); T.step(40); continue; }
+      if (a.phase === 'walk' && a.target) P.teleport(a.target.x + 1.6, a.target.z, 0);
+      T.step(5);
+    }
+  },
   // שמירה, טעינה, והמתנה להמשך לבד (עד 4 שנ')
   reload(slot) {
     const T = window.__TC3D;
@@ -101,28 +112,28 @@ try {
           const sid = a.stepId, idx = a.index;
           if (!point('enter')) return out;
           // שלבים פנימיים
-          const inner = { deliver: ['pick', 'load', 'drop', 'unload', 'place', 'install'], collect: ['load', 'go'], race: ['run'], install: ['work'], inspect: ['look'], wait_time: ['wait'] }[a.type] || [];
+          const inner = { talk: ['walk', 'talk'], deliver: ['pick', 'load', 'drop', 'unload', 'place', 'install'], collect: ['load', 'go'], race: ['run'], install: ['work'], inspect: ['look'], wait_time: ['wait'] }[a.type] || [];
           for (const ph of inner) {
             const c = M.active();
             if (!c || c.stepId !== sid) break;
-            const r = G.solve(id, { untilStep: sid, untilPhase: ph, guard: 160 });
+            const r = G.solve(id, { untilStep: sid, untilPhase: ph, guard: 160, onlyStep: sid });
             if (r.failed && r.failed.length) out.bad.push(sid + ' נכשל בדרך: ' + r.failed);
             const d = M.active();
             if (!d || d.stepId !== sid) break;
             if (!r.ok) continue;
-            if (ph === 'run') G.solve(id, { guard: 5 }); // כמה נקודות ביקורת קדימה
+            if (ph === 'run') G.solve(id, { guard: 5, onlyStep: sid }); // כמה נקודות ביקורת קדימה
             const e = M.active();
             if (!e || e.stepId !== sid) break;
             if (!point(ph)) return out;
           }
           if (a.type === 'chase' || a.type === 'follow') {
-            G.solve(id, { guard: a.type === 'chase' ? 6 : 14 });
+            G.solve(id, { guard: a.type === 'chase' ? 6 : 14, onlyStep: sid });
             const d = M.active();
             if (d && d.stepId === sid && !point('mid')) return out;
           }
           // עד סוף השלב
           for (let k = 0; k < 600 && M.active() && M.active().stepId === sid; k++) {
-            const r = G.solve(id, { guard: 10, untilStep: ids[idx + 1] });
+            const r = G.solve(id, { guard: 10, onlyStep: sid });
             out.forced.push(...r.forced);
             if (r.failed && r.failed.length) { out.bad.push(sid + ' נכשל אחרי טעינה: ' + r.failed); return out; }
           }
@@ -190,7 +201,7 @@ try {
       });
       // הדמות נמחקת באמצע שיחה — חוזרת, והשיחה ממשיכה עד הסוף
       trial('הדמות נמחקה באמצע שיחה (m06.s2)', () => {
-        M.start('m06', { force: true, from: 1 });
+        M.start('m06', { force: true, from: 1 }); G.approach();
         let g = 0; while (!N.conversing() && g++ < 200) T.step(5);
         const id = N.conversing();
         const seq = T.events(1)[0].seq;
@@ -218,14 +229,14 @@ try {
       });
       trial('voice-end מושתק פנים אל פנים (m06.s2)', () => {
         const back = mute(true);
-        M.start('m06', { force: true, from: 1 });
+        M.start('m06', { force: true, from: 1 }); G.approach();
         let g = 0; while (M.active() && M.active().index === 1 && g++ < 300) T.step(20);
         back();
         return { pass: M.active() && M.active().index === 2 && P.controlEnabled(), info: [g * 20 / 60 + ' שנ׳'] };
       });
       trial('קול שלא התחיל בכלל, פנים אל פנים (m06.s2)', () => {
         const back = mute(false);
-        M.start('m06', { force: true, from: 1 });
+        M.start('m06', { force: true, from: 1 }); G.approach();
         let g = 0; while (M.active() && M.active().index === 1 && g++ < 400) T.step(20);
         back();
         return { pass: M.active() && M.active().index === 2, info: [g * 20 / 60 + ' שנ׳'] };
@@ -365,7 +376,7 @@ try {
       M.start('m06', { force: true, from: 2 }); g = 0; k = 0;
       while (g++ < 120 && k < 4) { G.solve('m06', { guard: 1 }); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); k = m && M.active().phase === 'run' ? Number(m[1]) - 1 : 0; }
       T.step(40); out.tries = [];
-      for (let i = 0; i < 5; i++) { M.fail('race'); T.step(20); M.trigger('retry'); T.step(5); out.tries.push((M.active() || {}).phase + '/' + (G.snap().cp || {}).tries); T.step(260); }
+      for (let i = 0; i < 5; i++) { M.fail('race'); T.step(20); M.trigger('retry'); T.step(265); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); out.tries.push(m ? Number(m[1]) - 1 : -1); }
       M.abort();
       return out;
     });
@@ -374,7 +385,7 @@ try {
     const kn = Number((/נקודה (\d+)\//.exec(r.race || '') || [])[1]) - 1;
     ok('m06: "נסה שוב" מנקודה שלישית (3, 6…), אחרי ספירה', r.kFail >= 7 && r.count === 'count' && kn >= 6 && kn <= 7, `נכשל אחרי ${r.kFail}, חזר ל-${kn} · ${r.race}`);
     ok('m06: הושלמה מנקודת הביניים', r.raceEnd.ok && !r.raceEnd.forced.length, r.raceEnd.why + r.raceEnd.failed);
-    ok('m06: אחרי 3 כישלונות מאותה נקודה — קו הזינוק', /^count/.test(r.tries[0]) && /^gather/.test(r.tries[3]), r.tries.join(' '));
+    ok('m06: אחרי 3 כישלונות מאותה נקודה — קו הזינוק', r.tries[0] >= 3 && r.tries[2] >= 3 && r.tries[3] <= 1, r.tries.join(' '));
     ok('ד: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -438,6 +449,42 @@ try {
     ok('5. m08 מירוץ: נכשל בהתחלה — "נסה שוב" בקו הזינוק', r.race_start.garage > 500 && r.race_start.k >= 0 && r.race_start.k <= 1, JSON.stringify(r.race_start));
     ok('5. m08 מירוץ: נכשל אחרי 4 — "נסה שוב" מהנקודה השלישית', r.race_mid.k >= 3 && r.race_mid.k <= 4, JSON.stringify(r.race_mid));
     ok('ז: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
+  // ---------- ח) הפעולות של kit.js (save / restore / repair משלהן) ושיחת סיום ----------
+  if (run('h')) {
+    console.log('— ח) take · fit · open · search · cable · give · put, ושיחת סיום');
+    const { page, errors } = await open('?test=missions');
+    const r = await page.evaluate(() => {
+      const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
+      T.step(30);
+      const at = 'city_square', out = {};
+      const w = T.api('world').poi(at); if (P.vehicle()) { P.exit(); T.step(60); } P.teleport(w.x, w.z, 0); T.step(5);
+      const defs = {
+        take: [{ type: 'take', prop: { kind: 'keys', label: 'המפתחות' } }], fit: [{ type: 'fit', prop: { kind: 'gear', label: 'הגלגל', r: 0.2 }, into: 'המנוע', turns: 3 }],
+        open: [{ type: 'open', what: 'chest', reveal: 'briefcase' }], search: [{ type: 'search', spots: ['crate', 'drawer', 'bin'], found: { kind: 'keys', label: 'המפתח' } }],
+        cable: [{ type: 'cable', a: at, b: 'near', label: 'הכבל', seconds: 1.5 }], give: [{ type: 'give', from: 'shuki', prop: 'keys' }], put: [{ type: 'put', prop: { kind: 'sack', label: 'השק' } }],
+        outro: [{ type: 'timer', seconds: 1, objective: 'רגע' }],
+      };
+      for (const [k, steps] of Object.entries(defs)) {
+        const id = 'g_' + k, res = { pts: [] };
+        M.register({ id, title: id, start: { after: ['never'] }, steps: steps.map((s, i) => ({ id: 'g.' + k + i, at, ...s })), outro: k === 'outro' ? { kind: 'call', lines: [{ id: 'g.1', char: 'rivi', text: 'כל הכבוד, יוסף. ניפגש מחר במוסך.' }, { id: 'g.2', char: 'rivi', text: 'ואל תשכח את המפתחות.' }] } : undefined });
+        if (M.active()) M.abort();
+        M.start(id, { force: true }); T.step(5);
+        let last = '';
+        for (let n = 0; n < 200 && M.active(); n++) {
+          const a = M.active(), key = a.stepId + (a.phase || '') + (a.intro ? 'intro' : '');
+          if (key !== last) { last = key; const g = G.reload(); res.pts.push((a.intro ? 'outro' : a.phase || 'enter') + '→' + (g.b ? (g.b.intro ? 'outro' : g.b.phase || 'enter') : 'X') + (g.last && g.last.how !== 'exact' ? '(' + g.last.why + ')' : '')); if (!g.b) break; }
+          G.solve(id, { guard: 1 });
+        }
+        res.done = M.isDone(id);
+        out[k] = res;
+      }
+      return out;
+    });
+    for (const [k, x] of Object.entries(r)) ok(`${k}: save → load בכל שלב פנימי, ומסתיים`, x.done && x.pts.length && !x.pts.some((p) => /X/.test(p)), x.pts.join(' '));
+    ok('ח: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();
   }
 

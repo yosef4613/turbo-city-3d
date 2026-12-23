@@ -21,7 +21,7 @@ const MAX_TRIES = 3; // אחרי כל כך הרבה כישלונות מאותה 
 const LOG_MAX = 50;
 const RACE_EVERY = 3; // נקודת ביניים בכל נקודת ביקורת שלישית
 const LIM = {
-  control: 3, fade: 3.5, voice: 5, conv: 60, intro: 4, talk: 3, queue: 40, target: 4, gateVehicle: 4, wet: 2, under: 1, inside: 2, npcWalk: 4, npcBad: 1, blocked: 2, cut: 14,
+  control: 3, fade: 3.5, voice: 5, voiceEnd: 1.2, line: 25, conv: 60, intro: 4, talk: 3, queue: 40, target: 4, gateVehicle: 4, wet: 2, under: 1, inside: 2, npcWalk: 4, npcBad: 1, blocked: 2, cut: 14,
 };
 const DIST = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -425,7 +425,7 @@ export function createGuard(host) {
     const M = host.M;
     if (!M) return null;
     const p = E.pos();
-    if (!M.step || M.introWait) return { v: 1, id: M.id, index: Math.max(0, M.index), stepId: null, intro: 1, pose: { x: r1(p.x), z: r1(p.z), heading: r3(p.heading) }, veh: [], tries: 0 };
+    if (!M.step || M.introWait) return { v: 1, id: M.id, index: Math.max(0, M.index), stepId: null, intro: 1, outro: M.outro ? 1 : 0, pose: { x: r1(p.x), z: r1(p.z), heading: r3(p.heading) }, veh: [], tries: 0 };
     const s = M.step, st = M.st, H = handlerOf(s), ad = adapterOf(s);
     const out = {
       v: 1, id: M.id, index: M.index, stepId: s.id, type: s.type, phase: st.phase || null, t: r1(M.stepT), act: r1(st._act || 0), d0: r1(d0),
@@ -451,7 +451,13 @@ export function createGuard(host) {
     if (M.step.type === 'race' && ph === 'count' && st._used != null) return;
     lastM = M; lastStep = M.index; lastPhase = ph; lastSub = sub;
     if (M.step.ckpt === false && cp && cp.id === M.id) return;
-    try { cp = capture(); } catch (err) { warn('נקודת ביניים:', err && err.message); }
+    const old = cp;
+    try {
+      cp = capture();
+      cp.sub = sub;
+      // אותה נקודה שוב (אחרי "נסה שוב") — מספר הניסיונות נשמר
+      if (old && old.id === cp.id && old.index === cp.index && old.phase === cp.phase && old.sub === sub) cp.tries = old.tries;
+    } catch (err) { warn('נקודת ביניים:', err && err.message); }
   }
 
   // ---------- שחזור ----------
@@ -503,8 +509,8 @@ export function createGuard(host) {
     wait = null; after = null; lost = null; d0 = 0;
     walkers.clear();
     lastM = null;
-    if (want && (want.id !== M.id || want.index !== M.index || want.intro)) want = null;
-    if (!want || safeStep === M.step.id) return;
+    if (want && (want.id !== M.id || want.index !== M.index || (want.intro && !want.outro))) want = null;
+    if (!want || want.outro || safeStep === M.step.id) return;
     const w = want, p0 = E.pos();
     w.vid = {};
     if (w.from === 'retry' && !M.retryPose) w.from = 'later'; // ההצעה "נסה שוב" פגה, והשחקן חזר למשימה בעצמו
@@ -533,6 +539,12 @@ export function createGuard(host) {
     { const tg = host.currentTarget(); d0 = tg ? DIST(E.pos(), tg) : 0; }
     const w = want;
     want = null;
+    if (w && w.outro) { // השלב האחרון כבר הושלם, ונשארה רק שיחת הסיום
+      host.exitStep(false);
+      host.completeStep();
+      note(M, 'exact', 'שיחת הסיום', w.from);
+      return;
+    }
     if (w && safeStep !== M.step.id && w.stepId === M.step.id) {
       // חזרה מאוחרת (לא "נסה שוב" ולא טעינה): מירוץ, מרדף ומעקב מתחילים מההתחלה — השחקן כבר במקום אחר בעיר
       const far = w.from === 'later' && (M.step.type === 'race' || M.step.type === 'chase' || M.step.type === 'follow');
@@ -540,7 +552,7 @@ export function createGuard(host) {
     }
     safeStep = null;
     if (host.M !== M) return;
-    if (!wait) { const keep = w && w.tries; watch(M); if (cp && keep) cp.tries = keep; }
+    if (!wait) { watch(M); }
     seen.clear();
   }
   function apply(M, w) {
@@ -613,7 +625,7 @@ export function createGuard(host) {
     if (auto > 0) return;
     auto = 0;
     const C = api('core'), t0 = C.time ? C.time() : null;
-    if (!host.start(want.id, { force: true, from: want.index })) return;
+    if (!host.start(want.id, { force: true, from: want.index, cut: true })) return;
     // באמצע המשימה השעה כבר כמו שהיא צריכה להיות — שעת הפתיחה של המשימה לא חוזרת
     const t1 = C.time ? C.time() : null;
     if (t0 && t1 && (t1.day !== t0.day || Math.abs(t1.tod - t0.tod) > 0.05)) C.setTime(t0.tod, t0.day);
@@ -657,12 +669,12 @@ export function createGuard(host) {
     T[kind] = 0;
     try {
       const H = s && handlerOf(s);
-      if (n <= 2 && H && typeof H.repair === 'function') { const r = H.repair(M, s, M.st, E, kind); if (r) { record(kind, typeof r === 'string' ? r : 'handler'); return; } }
+      if (n <= 2 && H && typeof H.repair === 'function') { const r = H.repair(M, s, M.st, E); if (r) { record(kind, typeof r === 'string' ? r : 'handler'); return; } }
       if (n <= 2 && own) { const r = own(); if (r) { record(kind, r); return; } }
       if (n <= 4 && s) { record(kind, 'reenter'); reenter(n <= 3 ? cp && cp.index === M.index ? cp : null : null); return; }
     } catch (err) { warn('תיקון נכשל:', kind, err && err.message); if (n <= 4) return; }
     record(kind, 'complete');
-    if (host.M === M) { if (M.introWait) { M.introWait = false; host.enterStep(Math.max(0, M.index)); } else host.completeStep(); }
+    if (host.M === M) { if (M.introWait && !M.outro) { M.introWait = false; host.enterStep(Math.max(0, M.index)); } else host.completeStep(); }
   }
   // תיקון קל שאף פעם לא מגיע להשלמה של השלב
   function soft(kind, own) { T[kind] = 0; const r = own(); if (r) record(kind, r); }
@@ -795,13 +807,14 @@ export function createGuard(host) {
     E.say(M, g, c.conv.onDone);
     record('npc-missing', 'voice-only');
   }
+  const alive = (id) => { try { const A0 = api('audio'); return typeof A0.voiceAlive === 'function' && A0.voiceAlive(id) === true; } catch { return false; } };
   const speaking = () => { try { return !!api('audio').speaking(); } catch { return false; } };
   function checkTalk(M, step) {
     const conv = host.conv();
     // קול שהתחיל ולא הודיע שנגמר
     if (say) {
       say.t += step;
-      if (say.t > say.dur * 1.25 + 3) {
+      if (say.t > say.dur + LIM.voiceEnd && !alive(say.id)) {
         const v = say;
         say = null;
         if (conv || comms.busy(M.id)) {
@@ -829,9 +842,9 @@ export function createGuard(host) {
     const voiced = !!cur && cur.kind !== 'msg' && cur.kind !== 'ticker';
     const same = !!cur && curLine === cur.id;
     curLine = cur ? cur.id : null;
-    if (held('voice', voiced && same && !(say && say.lineId === cur.id) && !speaking(), step, LIM.voice + 3)) { soft('voice', () => (comms.skip() ? 'skip-line' : null)); return; }
+    if (held('voice', voiced && same && !(say && say.lineId === cur.id) && !speaking(), step, LIM.line)) { soft('voice', () => (comms.skip() ? 'skip-line' : null)); return; }
     const key = cur || comms.pending() ? (cur ? cur.id : '') + '|' + comms.pending() : '';
-    const stay = key !== '' && key === qKey;
+    const stay = !!cur && key === qKey; // שורות נסיעה מחכות לרגע שלהן — זה לא תור תקוע
     qKey = key;
     if (held('queue', stay, step, LIM.queue)) soft('queue', () => (comms.skip() ? 'skip-line' : null));
   }
@@ -839,7 +852,7 @@ export function createGuard(host) {
   function checkIntroTalk(M, step) {
     const idle = !host.conv() && !comms.busy(M.id);
     if (held('intro', !!M.introWait && idle && !M.afterQueue, step, LIM.intro)) {
-      fix('intro', () => { M.introWait = false; host.enterStep(Math.max(0, M.index)); return 'enter-step'; });
+      fix('intro', () => { M.introWait = false; if (M.outro) { host.completeStep(); return 'finish'; } host.enterStep(Math.max(0, M.index)); return 'enter-step'; });
       return true;
     }
     if (M.introWait) return true;
@@ -1002,12 +1015,14 @@ export function createGuard(host) {
     line = null;
     if (e && e.cancelled && c && c.handle && c.handle.id === e.id && c.m && c.m === host.M) lost = { conv: c, id: e.id, lineId: l ? l.lineId : null };
   });
+  // פעולה של kit.js שתיקנה את עצמה — נרשמת באותה רשימה
+  host.on('mission:repair', (e) => { if (e && e.why && !e.kind) { log.push({ id: e.id, stepId: e.step || null, kind: 'kit-' + e.why, action: 'handler' }); if (log.length > LOG_MAX) log.shift(); } });
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
     before, entered, failed, tick, save, load,
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
-    resuming: (id) => !!(want && want.id === id && !want.intro),
+    resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),
     snapshot: () => ({ repairs: log.slice(), restores: restores.slice(), cp: cp ? { stepId: cp.stepId, phase: cp.phase, sub: lastSub, tries: cp.tries } : null, want: want ? want.stepId : null, waiting: !!wait }),
   };
