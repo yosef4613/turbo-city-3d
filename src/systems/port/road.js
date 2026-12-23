@@ -10,7 +10,7 @@ const N = 5, NEAR = 330, FAR = 390, V_ROAD = 11;
 /** היעדים. door — נכנסים בדלת אחת של המחסן ויוצאים מהשנייה; yard — רחבה עם מלגזת מכולות */
 export const DESTS = [
   { id: 'logi_w', name: 'המרכז הלוגיסטי מערב', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 },
-  { id: 'mall', name: 'רחבת הפריקה של הקניון', kind: 'yard', x: 2276, z: 1147, ux: 0.998, uz: -0.058, in: 38, out: 33, road: -14.6 },
+  { id: 'mall', name: 'רחבת הפריקה של הקניון', kind: 'yard', x: 2276, z: 1147, ux: 0.998, uz: -0.058, in: 27, out: 33, road: -14.6 },
   { id: 'logi_e', name: 'המרכז הלוגיסטי מזרח', kind: 'door', d1: 2008, d2: 1978, face: 3332, road: 3345 },
 ];
 const INSIDE = 13; // כמה נכנסים לתוך המחסן
