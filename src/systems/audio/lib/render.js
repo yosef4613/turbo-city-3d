@@ -98,14 +98,22 @@ export function createRenderer(o = {}) {
     st.renders++; st.renderMs += performance.now() - r0;
     return buf;
   }
+  /** האירועים של שיר שלם, חלק־חלק (cue אחרי cue) — בבת אחת זה 5–7 מ"ש בריצה הראשונה, ובמחשב חלש פי 3 */
+  async function events(planner, spec) {
+    const cues = spec.cues || [], sl = slicer(); let ev = planner.build({ ...spec, cues: [] });
+    for (const c of cues) { await sl.check(); ev = ev.concat(planner.build({ cues: [c] })); }
+    ev.sort((x, y) => x.t - y.t); sl.end();
+    return ev;
+  }
   let chain = Promise.resolve();
   /** render(events, a, b) → AudioBuffer: LEAD שנ׳ שקט, הקטע [a, b), ו-TAIL שנ׳ של שחרור והד (חופף לקטע הבא) */
   function render(ev, a, b) { const p = chain.then(() => renderNow(ev, a, b)); chain = p.catch(() => {}); return p; }
 
   /** ניגון של spec שלם בקטעים מוכנים (מוזיקה של מקום) — מתחיל מהמקום שבו השעון כבר נמצא (מסונכרן לרגע הקריאה). → {stop()} */
   function playSpec(ac, dest, spec, len) {
-    const ev = createComposer(null).build(spec), T0 = ac.currentTime + 0.05, srcs = new Set(); let dead = false;
+    const T0 = ac.currentTime + 0.05, srcs = new Set(); let dead = false;
     (async () => {
+      const ev = await events(createComposer(null), spec);
       for (let a = 0, n = 0; a < len && !dead; n++) {
         const b = Math.min(len, a + (n ? 12 : 4)), buf = await render(ev, a, b); if (dead) return;
         const g = ac.createGain(), s = ac.createBufferSource(), now = ac.currentTime, at = T0 + a - LEAD, late = Math.max(0, now + 0.02 - at);
@@ -118,5 +126,5 @@ export function createRenderer(o = {}) {
     })().catch((e) => o.onError && o.onError(e));
     return { stop() { dead = true; for (const s of srcs) try { s.stop(); } catch (e) { /* */ } } };
   }
-  return { render, playSpec, stats: st };
+  return { render, events, playSpec, stats: st };
 }

@@ -95,7 +95,7 @@ export function createRadio(o) {
 
   /* ---------- רינדור קטע (lib/render.js): התווים נבנים בהדרגה, ההד בתוך הקטע ---------- */
   const R0 = o.renderer;
-  async function render(it, a, b) { return R0.render(it.events || (it.events = planner.build(it.spec)), a, b); }
+  async function render(it, a, b) { if (!it.events) { await new Promise((r) => setTimeout(r, 0)); it.events = await R0.events(planner, it.spec); } return R0.render(it.events, a, b); }
   function rmsOf(buf) { const d = buf.getChannelData(0); let s = 0, n = 0; for (let i = 0; i < d.length; i += 7) { s += d[i] * d[i]; n++; } return Math.sqrt(s / Math.max(1, n)); }
 
   /* ---------- ניגון ---------- */
