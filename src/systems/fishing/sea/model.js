@@ -70,8 +70,9 @@ export function createModel(D, env = {}) {
   function catchFish(cfg, c, rnd) { const f = eng.seaCatch(cfgOf(cfg), envOf(c), rnd); return f ? { ...f, pow: (eng.species(f.id).sea || {}).pow || 1 } : null; }
   // הרמה לסירה: רשת עד 15 ק"ג, גאף לגדולים. הכלי לא מתאים — חצי מהפעמים הדג נופל ליד הסירה (מקור: ‎.55)
   const MAX = { net: 15, gaff: 400 };
-  function landing(boat, fish, rnd) {
-    const ok = (t) => boat.tools.includes(t) && fish.kg <= MAX[t], tool = ok('net') ? 'net' : ok('gaff') ? 'gaff' : boat.tools[boat.tools.length - 1] || 'net', good = ok(tool);
+  // own — רשת הרמה גדולה שקנו: עד 40 ק"ג גם בסירה בלי גאף
+  function landing(boat, fish, rnd, own = false) {
+    const ok = (t) => boat.tools.includes(t) && fish.kg <= (own && t === 'net' ? 40 : MAX[t]), tool = ok('net') ? 'net' : ok('gaff') ? 'gaff' : boat.tools[boat.tools.length - 1] || 'net', good = ok(tool);
     return { tool, good, ok: good || rnd() >= 0.55 };
   }
 

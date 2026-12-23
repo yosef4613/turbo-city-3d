@@ -8,7 +8,7 @@ import * as F3 from './models/index.js';
 import { createRig, fishingPose, fishPlace, rodDir } from './pose.js';
 import { createHud } from './hud.js';
 import { LOST_TEXT } from './fight.js';
-import { todOf, kgText } from './engine.js';
+import { todOf } from './engine.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -17,6 +17,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SEA_Y = 0.25;          // פני הים המצוירים (render/water.js · SEA_Y)
 const CHARGE = 1.15;         // שניות עד כוח מלא
+const NET_KG = 4, SLIP = 0.4;  // דג כבד מזה נשמט לפעמים מהרשת הקטנה (עם רשת הרמה משלך — לא)
 const SWING = 0.34;          // ההנפה עד שהקרס משתחרר
 const BITE_SEC = 3.2;        // כמו במקור (074a); לדג הראשון — 9
 const LAND_SEC = 1.5;        // הרשת יורדת ומרימה
@@ -24,7 +25,7 @@ const REEL_S = { none: 0, open: 1, spin: 1.15, free: 1.3, surf: 1.6 };
 
 export function createShore({ ctx, api, engine, call, toast, state: gearState, useBait, busy }) {
   const rng = ctx.rng('shore'), rnd = rng.next, inp = ctx.input;
-  const hud = createHud(ctx.el.hud, { kgText });
+  const hud = createHud(ctx.el.hud, { kgText: api.weightText });
   const group = new THREE.Group(); group.name = 'fishing-shore'; group.visible = false;
   const fx = F3.createFx(), line = F3.line(), net = F3.landingNet(true), cooler = F3.cooler();
   // בלילה: מקל אור צהוב על המצוף (כמו המצוף הזוהר במשחק הקודם), ובמאבק — על החוט ליד הדג
@@ -122,6 +123,12 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     S.bait = !L.length ? null : next ? L[(L.indexOf(cur) + 1) % L.length] : L.includes(cur) ? cur : L.includes(S.bait) ? S.bait : L[0];
     if (S.bait) api.gear.equip(S.bait);
     setTackle(kindOf());
+  }
+  const canSwap = () => S.phase === 'wait' && !S.c && !S.reeling && !!api.gear.own('vest') && api.gear.baitsFor(S.rod, S.spot.water).length > 1;
+  function swapBait() {
+    pickBait(true); S.w = 0; S.dip = 0.8; fx.ripple(S.hx, S.hy, S.hz, 0.7); sfx('click', S.x, S.z, 0.6);
+    S.wait = engine.waitSec({ far: S.dist0 / reach(), tod: todOf(ctx.clock.tod), easy: S.first }, rnd); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55];
+    S.msg = `${engine.bait(S.bait).name} על הקרס`; S.msgT = 2.5;
   }
   function nextRod() {
     const L = rodsOwned(); if (L.length < 2) return;
@@ -242,6 +249,8 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     reelSound(S.reeling);
     if (S.reeling) { S.far -= reelV() * dt; if (S.far <= S.edge + 0.9) { reelSound(false); toAim(); return; } }
     S.w += dt * (lure ? (S.reeling ? 1.7 : 0.35) : S.reeling ? 0 : 1);
+    // אפוד דייג: הפיתיונות בכיסים — מחליפים בלי לגלגל חזרה ובלי להטיל שוב
+    if (canSwap() && inp.pressed('camera')) { inp.consume('camera'); swapBait(); }
     place(dt);
     if (S.nib.length && S.w >= S.nib[0]) { S.nib.shift(); S.dip = 1; fx.ripple(S.hx, S.hy, S.hz, 0.5); if (S.nib.length < 2) sfx('splashSmall', S.hx, S.hz, 0.35); }
     if (!S.c && S.w >= S.wait - 2.4 && S.wait - S.w < 2.4) hookFish();
@@ -262,7 +271,13 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     if (f.run > 0.42 && f.run !== S.lastRun) { S.lastRun = f.run; fx.splash(S.hx, S.hy, S.hz, 0.7 + S.c.kg * 0.05); sfx('splashSmall', S.hx, S.hz, 0.8); if (S.c.len > 34 && rnd() < 0.4 && f.dist > 3) S.jumpT = 0.85; }
     if (S.jumpT > 0) { S.jumpT -= dt; if (S.jumpT <= 0) { fx.splash(S.hx, S.hy, S.hz, 1.3); sfx('splash', S.hx, S.hz, 0.7); } }
     if ((S.pt = (S.pt || 0) + dt) > 0.4) { S.pt = 0; fx.ripple(S.hx, S.hy, S.hz, 0.7 + f.run); }
-    if (f.done === 'landed') landed(); else if (f.done === 'lost') lose(f.why);
+    if (f.done === 'landed') { if (S.c.kg > NET_KG && !S.first && !api.gear.own('net') && rnd() < SLIP) slip(f); else landed(); } else if (f.done === 'lost') lose(f.why);
+  }
+  // דג גדול ובלי רשת הרמה משלך: ב-40% מההרמות הוא נשמט. שליש מהפעמים הוא בורח לגמרי, ובשאר — עוד סיבוב
+  function slip(f) {
+    fx.splash(S.hx, S.hy, S.hz, 1.6); sfx('splash', S.hx, S.hz, 1);
+    if (rnd() < 1 / 3) { lose('net'); return; }
+    f.slip(); S.msg = 'גדול מדי לרשת הקטנה! הוא נשמט — מושכים שוב'; S.msgT = 3; S.slips = (S.slips || 0) + 1;
   }
   function stepLand() { if (S.t >= LAND_SEC) show(); }
   function stepShow(dt, F, tap) {
@@ -326,7 +341,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function screen(F) {
     const b = S.bait && engine.bait(S.bait), msg = S.msgT > 0 ? S.msg : '';
     const L = api.gear.baitsFor(S.rod, S.spot.water).length;
-    hud.gear(S.phase === 'aim' || S.phase === 'wait' ? { rod: S.info.name, bait: b ? b.name : null, n: b ? api.gear.own(b.id) : 0, reuse: !!(b && b.reuse), canBait: S.phase === 'aim' && L > 1, canRod: S.phase === 'aim' && rodsOwned().length > 1 } : null);
+    hud.gear(S.phase === 'aim' || S.phase === 'wait' ? { rod: S.info.name, bait: b ? b.name : null, n: b ? api.gear.own(b.id) : 0, reuse: !!(b && b.reuse), canBait: L > 1 && (S.phase === 'aim' || canSwap()), canRod: S.phase === 'aim' && rodsOwned().length > 1 } : null);
     if (S.phase !== 'fight') hud.info('', '');
     switch (S.phase) {
       case 'aim':
@@ -340,14 +355,14 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
         hud.gauge(null);
         if (b && b.lure) hud.say('F', S.reeling ? 'ככה, לאט…' : 'להחזיק — הפיתיון שוחה במים', msg || 'הדגים רודפים אחריו רק כשהוא זז', { down: F });
         else hud.say('', S.dip > 0.05 || S.c ? 'משהו נוגע בפיתיון…' : 'מחכים. מסתכלים על המצוף', msg || (S.reeling ? 'מגלגלים חזרה' : 'F ארוך — להחזיר את הקרס ולהטיל שוב'));
-        hud.setKeys([['F', b && b.lure ? 'להחזיק — לגלגל' : 'ארוך — להחזיר ולהטיל שוב', true], END]);
+        hud.setKeys([['F', b && b.lure ? 'להחזיק — לגלגל' : 'ארוך — להחזיר ולהטיל שוב', true], ...(canSwap() ? [['C', 'פיתיון אחר']] : []), END]);
         break;
       case 'bite': hud.gauge(null); hud.say('F', 'נשיכה! ללחוץ עכשיו!', '', { alert: true }); hud.setKeys([['F', 'להכות!', true]]); break;
       case 'fight': {
         const f = S.fight, pull = f.big && Math.abs(f.side) > 0.4 ? Math.sign(f.side) : 0;
         hud.gauge('fight', f.T);
         hud.info(`${Math.max(0, f.dist - 1.6).toFixed(0)} מ׳ עד הרשת`, pull ? (pull > 0 ? 'הדג מושך ימינה — A' : 'הדג מושך שמאלה — D') : '');
-        if (f.T > 0.8) hud.say('F', 'לעזוב! החוט עומד להיקרע', '', { red: true, down: F }); else hud.say('F', F ? 'מגלגלים… הוא מתקרב' : 'להחזיק — לגלגל', S.first ? 'כשהמד מגיע לאדום — עוזבים לרגע' : '', { down: F });
+        if (f.T > 0.8) hud.say('F', 'לעזוב! החוט עומד להיקרע', '', { red: true, down: F }); else hud.say('F', F ? 'מגלגלים… הוא מתקרב' : 'להחזיק — לגלגל', S.msgT > 0 ? S.msg : S.first ? 'כשהמד מגיע לאדום — עוזבים לרגע' : '', { down: F });
         hud.setKeys([['F', 'להחזיק — לגלגל · לעזוב באדום', true], ['A D', 'להטות נגד הדג']]);
         break;
       }

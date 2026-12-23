@@ -8,6 +8,7 @@
 //   shore — מהחוף: הדג קרוב, ולכן הגלגול איטי יותר והוא חזק יותר ביחס לחוט (בים — המספרים המקוריים)
 // f.step(dt, { reel: bool, side: -1|0|1 }) → f     (side: ‎+1 — החכה ימינה)
 // f.T מתח 0..1.2 · f.dist · f.stam עייפות 1→0.18 · f.run עוצמת הבריחה עכשיו · f.side לאן הדג מושך (-1..1) · f.red אדום
+// f.slip() — אחרי 'landed': הדג נשמט מהרשת וממשיכים
 // f.done: null | 'landed' | 'lost' · f.why: 'line' | 'spool' | 'hook' | 'slack' | 'reef'
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const LAND_DIST = 1.6;  // מ' — הדג ליד המזח / הסירה: מרימים
@@ -15,14 +16,16 @@ export const BREAK = 0.35;     // שניות באדום עד שהחוט נקרע
 const SLACK = 9;               // שניות בלי גלגול בזמן שהדג רגוע — הקרס נושר
 export const LOST_TEXT = {
   line: 'החוט נקרע — המתח היה גבוה מדי', spool: 'הסליל התרוקן — הדג לקח את כל החוט', hook: 'הקרס השתחרר', slack: 'החוט התרופף והדג השתחרר',
-  reef: 'הלוקוס נכנס לסלעים וקרע את החוט', time: 'הדג עזב — לא משכת בזמן',
+  reef: 'הלוקוס נכנס לסלעים וקרע את החוט', net: 'הדג היה גדול לרשת הקטנה ונשמט. עם רשת הרמה משלך זה לא קורה', time: 'הדג עזב — לא משכת בזמן',
 };
 
 export function createFight(o) {
   const rnd = o.rnd || Math.random, line = Math.max(0.5, o.line || 2), wave = o.wave || 0;
   const pow = (o.kg || 0.5) * (o.pow || 1) * (o.shore ? 0.6 : 0.32), reelV = (o.reelSpeed || 2) * (o.shore ? 0.62 : 1.25), cap = o.cap || 60;
-  const f = { T: 0.35, dist: Math.max(LAND_DIST + 0.6, o.dist || 8), stam: 1, run: 0, side: 0, red: false, t: 0, done: null, why: null, cap, big: 0, step };
+  const f = { T: 0.35, dist: Math.max(LAND_DIST + 0.6, o.dist || 8), stam: 1, run: 0, side: 0, red: false, t: 0, done: null, why: null, cap, big: 0, step, slip };
   let lastRun = !(o.shore && !o.easy && (o.kg || 0) > 0.4), runT = 0, sideTo = 0, redT = 0, slackT = 0;
+  // דג גדול נשמט ברגע ההרמה (shore.js): חוזר למים לעוד בריחה, והמאבק ממשיך
+  function slip() { f.done = null; f.why = null; f.dist = LAND_DIST + 3; f.stam = Math.max(f.stam, 0.55); f.run = 0.8; f.big = 1; f.T = 0.5; redT = 0; slackT = 0; lastRun = true; runT = f.t + 1.1; sideTo = f.side > 0 ? -0.8 : 0.8; return f; }
   const end = (done, why) => { f.done = done; f.why = why || null; return f; };
 
   function step(dt, inp) {

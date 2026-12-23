@@ -14,8 +14,8 @@ export default function create() {
       gear: { own: () => 0, give: no, equip: no, list: () => [], baitsFor: () => [], use: () => 0, rod: none, bait: none, item: none },
       creel: () => [], sell: () => ({ sum: 0, count: 0, fish: [] }),
       log: () => ({ species: {}, total: 0, lost: 0, released: 0, sold: 0, earned: 0, granted: 0, water: { pond: 0, shore: 0, sea: 0 }, best: null }),
-      ownedItem: no, land: none, lost: none, licence: () => 'none', grantLicence: no, licences: () => [], trialLeft: () => 0,
-      engine: none, kgText: () => '', lostText: () => '', fight: { begin: none }, load: () => Promise.resolve(null), hud: none, scene: none, keys: none,
+      ownedItem: no, shopItem: none, quote: () => 0, land: none, lost: none, licence: () => 'none', grantLicence: no, licences: () => [], trialLeft: () => 0,
+      engine: none, kgText: () => '', weightText: () => '', lostText: () => '', fight: { begin: none }, load: () => Promise.resolve(null), hud: none, scene: none, keys: none,
     },
   };
 }
