@@ -573,6 +573,8 @@ export default function create() {
     engine(vid, q = {}) { if (A && cars) cars.manual(vid, { rpm: +q.rpm || 900, load: q.load ?? 0.5, gear: q.gear || 1, slip: q.slip || 0, kmh: q.kmh, nitro: q.nitro || 0 }, A.ac.currentTime); },
     unlock,
     /** מצב הקשר השמע: 'none' (עוד לא נוצר), 'suspended' / 'running' / 'closed', או 'unavailable' (אין WebAudio) */
+    /** הקופסה השחורה (core/blackbox_audio.js): הקשר השמע עצמו, או null */
+    context: () => (A ? A.ac : null),
     ctxState: () => (A ? A.ac.state : unlockTried ? 'unavailable' : 'none'),
     /** טעינה מוקדמת של שורות מוקלטות (מפתחות) → Promise כשהן מפוענחות; lineReady — שורה מוכנה לניגון מיד; line — {char, text} */
     preload: (keys) => (voices ? voices.preload(keys) : Promise.resolve(false)),
