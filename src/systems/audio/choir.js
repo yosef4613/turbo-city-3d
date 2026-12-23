@@ -163,14 +163,14 @@ export function createChoir(o) {
     cycle: new Set(), lastGood: true, cur: null, announced: false, played: 0, phase: 'idle', msg: '', err: false, fails: 0, pfails: 0, okRun: 0, log: [], said: [],
     driving: false, mode: 'play', duck: false, docked: false, opened: false, introFor: null, fillFor: null, needBetween: false,
     voice: null, talkThen: null, talkT: null, readyT: null, startT: null, nextT: null, backT: null, pollT: null,
-    be: null, ready: false, ys: -1, want: false, loaded: null, view: null, sig: '', hid: false, held: false, over: false, gain: 1, gainT: null, talker: '', muted: false,
+    be: null, ready: false, ys: -1, want: false, loaded: null, view: null, sig: '', hid: false, held: false, over: false, pausing: false, gain: 1, gainT: null, talker: '', muted: false,
     pr: null, mv: { t: NaN, at: 0 },
   };
   const warn = (e) => { try { o.warn && o.warn(e); } catch (x) { /* */ } };
   const audible = () => S.on && S.driving && S.mode === 'play';
   const probing = () => !!(S.pr && S.pr.ok === null);
   const playing = () => S.ys === PLAYING && !probing();
-  const visible = () => S.on && S.mode === 'play' && (S.docked || S.driving || playing());
+  const visible = () => S.on && S.mode === 'play' && (S.docked || S.driving || (playing() && !S.pausing));
   const clearAll = () => { for (const k of ['talkT', 'readyT', 'startT', 'nextT', 'backT']) { clearTimeout(S[k]); S[k] = null; } clearInterval(S.pollT); S.pollT = null; };
 
   function setData(d) {
@@ -227,7 +227,7 @@ export function createChoir(o) {
     const c = S.cur || {};
     const out = {
       on: S.on, phase: S.phase, id: c.id || null, title: c.title || '', credit: c.credit || '', duration: c.duration || '', type: c.type || '',
-      index: S.cur ? S.songs.indexOf(S.cur) + 1 : 0, total: S.songs.length, long: LONG, start: S.cur ? S.start : 0, msg: S.msg || statusText(), err: !!S.err, playing: playing(), ytState: S.ys,
+      index: S.cur ? S.songs.indexOf(S.cur) + 1 : 0, total: S.songs.length, long: LONG, start: S.cur ? S.start : 0, msg: S.msg || statusText(), err: !!S.err, playing: playing() && !S.pausing, ytState: S.ys,
       ready: S.ready, backend: S.be ? S.be.kind : null, visible: !!(S.view && S.view.shown), docked: S.docked, driving: S.driving,
       fails: S.fails, played: S.played, talking: !!S.voice, talker: S.voice ? S.talker : '', duck: S.duck, gain: Math.round(S.gain * 100) / 100, over: S.over, held: S.held, holdKind: S.held ? S.heldWhy : null, log: S.log.slice(-6), said: S.said.slice(),
       station: SID, stationName: (o.station() || {}).name || '',
@@ -256,7 +256,7 @@ export function createChoir(o) {
   /* מעבר רך לעוצמה הנכונה (דיבור / מבזק — 0.28; אחרת מלאה); to — יעד אחר (0 — לפני pause), then — בסוף המעבר */
   function ramp(to, then) {
     const goal = to != null ? to : S.duck || S.over ? DUCK : 1, from = S.gain, t0 = now(), ms = goal < from ? DOWN_MS : UP_MS;
-    clearInterval(S.gainT); S.gainT = null;
+    clearInterval(S.gainT); S.gainT = null; S.pausing = to === 0;
     if (Math.abs(goal - from) < 0.01 || !S.be || !S.ready || !playing()) { S.gain = goal; applyVolume(); if (then) then(); return; }
     S.gainT = setInterval(() => {
       const k = Math.min(1, (now() - t0) / ms); S.gain = from + (goal - from) * k; applyVolume();
@@ -267,7 +267,7 @@ export function createChoir(o) {
   function softPause() {
     const be = S.be; if (!be || !S.ready) return;
     if (!playing() || document.hidden) { clearInterval(S.gainT); S.gainT = null; be.pause(); return; }
-    ramp(0, () => { if (S.be === be) be.pause(); });
+    ramp(0, () => { S.pausing = false; S.ys = PAUSED; if (S.be === be) be.pause(); });
   }
   function openPlayer() {
     if (S.be || !S.cur || !S.view) return;
@@ -468,7 +468,7 @@ export function createChoir(o) {
     clearTimeout(S.startT); clearTimeout(S.nextT);
     S.want = false;
     if (reason === 'skip') stopTalk();
-    clearInterval(S.gainT); S.gainT = null; S.gain = S.duck || S.over ? DUCK : 1;
+    clearInterval(S.gainT); S.gainT = null; S.pausing = false; S.gain = S.duck || S.over ? DUCK : 1;
     if (S.be && S.ready && S.ys === PLAYING) S.be.pause();
     S.endNext = reason === 'end';
     if (!pickNext(reason === 'fail')) { allBlocked(); return; }
@@ -570,7 +570,7 @@ export function createChoir(o) {
       S.on = false; S.gen++;
       clearAll(); stopTalk(); killPlayer();
       if (S.view) { S.view.destroy(); S.view = null; }
-      S.phase = 'idle'; S.cur = null; S.msg = ''; S.err = false; S.docked = false; S.want = false; S.sig = ''; S.held = false; S.over = false; S.gain = 1;
+      S.phase = 'idle'; S.cur = null; S.msg = ''; S.err = false; S.docked = false; S.want = false; S.sig = ''; S.held = false; S.over = false; S.pausing = false; S.gain = 1;
       o.emit('radio:choir', info(false));
     },
     /** driving — השחקן ברכב; mode — מצב הליבה ('play' / 'pause' / 'menu' / 'cutscene') */

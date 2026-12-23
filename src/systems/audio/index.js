@@ -819,6 +819,7 @@ export default function create() {
       const mx = A.S.state();
       out.mixer = { voices: mx.voices, loops: mx.loops, peak: mx.peak, dropped: mx.dropped, errs: mx.errs };
       out.level = levels();
+      out.duck = r2(A.duckG.gain.value);                           // המלחין: 1 — מלא, 0.28 — מתחת לדיבור
       out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
       out.engines = cars.stats();
       out.amb = amb.state();

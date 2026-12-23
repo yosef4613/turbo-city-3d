@@ -48,7 +48,7 @@ const YT_RE = /youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|yo
 const KCM_RE = /live\.kcm\.fm/;
 const realErrors = (errs) => errs.filter((e) => !/Failed to load resource|ERR_BLOCKED_BY_CLIENT|net::ERR_/.test(e));
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const ARGS = ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ARGS });
 
@@ -336,9 +336,8 @@ try {
     const d1 = await stepUntil(page, `fl && fl.count > ${c1n} && !fl.active && !!ch && ch.playing`, 3000, 30, 5);
     const k1 = await ytCalls(page);
     const F1 = flashOf(await since(page, s1), 'news', 'police_lost');
-    const pi = k1.findIndex((c) => c[0] === 'pause'), qi = k1.findIndex((c, i) => i > pi && c[0] === 'play');
-    const t1 = await ev(page, () => window.__yt.players[window.__yt.players.length - 1].getCurrentTime());
-    ok('"קלאסי" — מבזק דחוף: pauseVideo → (מבזק) → playVideo של אותו סרטון, בלי load / seek', d1 && pi >= 0 && qi > pi && k1[pi][1] === vid && k1[qi][1] === vid && !k1.some((c) => c[0] === 'load' || c[0] === 'seek' || c[0] === 'destroy') && t1 >= t0, `${JSON.stringify(k1).slice(0, 160)} · ${Math.round(t0)} → ${Math.round(t1)}`);
+        const t1 = await ev(page, () => window.__yt.players[window.__yt.players.length - 1].getCurrentTime());
+    ok('"קלאסי" — מבזק דחוף: אותו סרטון ממשיך ברקע, בלי pause / load / seek', d1 && !k1.some((c) => c[0] === 'pause' || c[0] === 'load' || c[0] === 'seek' || c[0] === 'destroy') && t1 >= t0, `${JSON.stringify(k1).slice(0, 160)} · ${Math.round(t0)} → ${Math.round(t1)}`);
     ok('"קלאסי" — המבזק: breakin / back של flash.json (מרדכי), החדשות (police_lost) באמצע', F1 && F1.lines.length === 3 && FL.breakin.includes(F1.lines[0]) && isNews(F1.lines[1], 'police_lost') && FL.back.includes(F1.lines[2]), F1 && F1.lines.join(' → '));
     // לא דחוף: בהקלטה ארוכה אין "בין שירים" — יוצא באמצע (כמו במלחין: 90 שנ׳ מהקודם, פעם ב-4 דק׳), עם עצירה והמשך
     await clearCalls(page);
@@ -346,7 +345,7 @@ try {
     await ev(page, () => window.__TC3D.emit('activity:stunt', {}));
     const d2 = await stepUntil(page, 'fl && !fl.active && !!ch && ch.playing && fl.log.some((x) => x.k === "done" && x.x.includes("stunt"))', 6 * 60 * 60, 30, 2);
     const k2 = await ytCalls(page), F2 = flashOf(await since(page, s2), 'news', 'stunt');
-    ok('"קלאסי" — עדכון לא דחוף (פעלול): באמצע ההקלטה (רציף, כמו המלחין), pause → play של אותו סרטון', d2 && F2 && F2.lines.some((k) => isNews(k, 'stunt')) && k2.some((c) => c[0] === 'pause' && c[1] === vid) && !k2.some((c) => c[0] === 'load'), F2 && F2.lines.join(' → '));
+    ok('"קלאסי" — עדכון לא דחוף (פעלול): באמצע ההקלטה (רציף, כמו המלחין), והסרטון ממשיך ברקע', d2 && F2 && F2.lines.some((k) => isNews(k, 'stunt')) && !k2.some((c) => c[0] === 'pause' || c[0] === 'load'), F2 && F2.lines.join(' → '));
     // פרסומת: אחרי ~10 דק׳ האזנה — pause → פרסומת → play
     await clearCalls(page);
     const s3 = await mark(page);
@@ -354,7 +353,7 @@ try {
     const held = await ev(page, () => window.__TC3D.api('audio').choir());
     await stepUntil(page, '!!fl && !fl.active && !!ch && ch.playing', 3000, 30, 5);
     const k3 = await ytCalls(page), AD = flashOf(await since(page, s3), 'ad'), aH = (await A(page)).flash.ads.heard;
-    ok('"קלאסי" — פרסומת אחרי ~10 דק׳ האזנה: עצירה (held "ad"), פרסומת מוקלטת, ואותו סרטון ממשיך', adc && AD && isAd(AD.on.steps[0]) && aH >= 535 && held.held && held.holdKind === 'ad' && !held.playing && k3.some((c) => c[0] === 'pause' && c[1] === vid) && k3.some((c) => c[0] === 'play' && c[1] === vid) && !k3.some((c) => c[0] === 'load'), `${AD && AD.on.steps[0]} · heard=${aH}`);
+    ok('"קלאסי" — פרסומת אחרי ~10 דק׳ האזנה: מעל ההקלטה (held "ad", over), פרסומת מוקלטת, ואותו סרטון ממשיך', adc && AD && isAd(AD.on.steps[0]) && aH >= 535 && held.held && held.holdKind === 'ad' && held.over && held.playing && !k3.some((c) => c[0] === 'pause' || c[0] === 'load'), `${AD && AD.on.steps[0]} · heard=${aH}`);
     await page.screenshot({ path: path.join(SHOTS, '03_classic_stub.png') });
     // כל הסרטונים של "קלאסי" חסומים → "נעימות" בשידור חי; של "רוגע" → המלחין
     await ev(page, (ids) => { window.__ytBlock = {}; ids.forEach((id) => { window.__ytBlock[id] = 'error'; }); }, CL.songs.map((s) => s.id).concat(CA.songs.map((s) => s.id)));
@@ -427,8 +426,8 @@ try {
     await ev(page, () => window.__TC3D.emit('race:finished', { place: 2 }));
     const fo = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 600, 6, 40);
     await page.waitForTimeout(800);
-    const lv1 = await level();
-    ok('המלחין בגיבוי: מבזק — duck עמוק (ממוצע של 5 מדידות)', fo && lv1 < lv0 - 6, `${lv0} → ${lv1} dB`);
+    const lv1 = await level(), dg = await ev(page, () => window.__TC3D.state().audio.duck);
+    ok('המלחין בגיבוי: מבזק — duck עמוק (ממוצע של 5 מדידות)', fo && lv1 < lv0 - 4 && dg >= 0.25 && dg <= 0.35, `${lv0} → ${lv1} dB · ${dg}`);
     const re = realErrors(errors);
     ok('בלי שידור: אין שגיאות בקונסול', re.length === 0, re.slice(0, 3).join(' | '));
     await page.close();

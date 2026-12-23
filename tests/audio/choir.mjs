@@ -31,7 +31,7 @@ const YT_RE = /youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|yo
 const CHOIR = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/radio/choir.json'), 'utf-8'));
 const OPEN = new Set(CHOIR.host.open), BETWEEN = new Set(CHOIR.host.between), INTRO = new Set(CHOIR.songs.map((x) => x.intro).filter(Boolean));
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
