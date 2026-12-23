@@ -20,7 +20,7 @@ function stormOpen(E) {
   const geo = new THREE.PlaneGeometry(1, 0.7).rotateX(-0.6), o = new THREE.InstancedMesh(geo, mat('#ffffff', { r: 0.9, m: 0, ds: true }), LEAVES);
   o.userData.own = [geo, o]; o.frustumCulled = false;
   const col = [0x6d7f35, 0x8a6a2c, 0x55702f, 0x9c7a3a, 0xe6e2d6];
-  S.leaves = Array.from({ length: LEAVES }, (_, i) => { const paper = i % 9 === 0; o.setColorAt(i, _c.set(paper ? col[4] : col[i % 4])); return { x: (r() - 0.5) * BOX * 2, y: 0.2 + r() * 5, z: (r() - 0.5) * BOX * 2, a: r() * 6, b: r() * 6, k: paper ? 0.24 : 0.1 + r() * 0.07, v: 6 + r() * 7, w: 1 + r() * 2 }; });
+  S.leaves = Array.from({ length: LEAVES }, (_, i) => { const paper = i % 9 === 0; o.setColorAt(i, _c.set(paper ? col[4] : col[i % 4])); return { x: (r() - 0.5) * BOX * 2, y: 0.2 + r() * 5, z: (r() - 0.5) * BOX * 2, a: r() * 6, b: r() * 6, k: paper ? 0.34 : 0.15 + r() * 0.1, v: 6 + r() * 7, w: 1 + r() * 2 }; });
   S.leafMesh = o; root.add(o);
   S.splash = createSplash(root);
   S.floods = [];

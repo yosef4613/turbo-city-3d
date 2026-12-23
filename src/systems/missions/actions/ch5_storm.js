@@ -227,6 +227,12 @@ export function waterDrag(E, floods, S, o = {}) {
   };
 }
 
+// בנייה בחלקים: פעולה אחת כל שני צעדים, כדי שההתקרבות לא תתקע פריים. done — כשהכול עומד
+function spread(k, steps, done) {
+  let i = 0, n = 0;
+  k.onTick(() => { if (i >= steps.length || n++ % 2) return; steps[i++](); if (i === steps.length && done) done(); });
+}
+
 // המים של במה אחת: k.water(...) — משטחים + נתזים + האטה, והכול נמחק בסוף
 function water(k, o = {}) {
   const list = [], S = createSplash(k.group()), drag = waterDrag(k.E, () => list, S, o);
@@ -332,7 +338,7 @@ function buildStalls(k) {
 function stageSacks(k) {
   const { st, s, E, N } = k, P = st.rp, U = 0.52; // U — איפה הפרצה לאורך הקיר
   const LEVELS = [0.14, 0.32, 0.5, 0.68];
-  let sta = null, mk = null, placed = 0, ph = '', t = 0, hold = null, waved = false;
+  let sta = null, mk = null, building = false, placed = 0, ph = '', t = 0, hold = null, waved = false;
   // --- התחנה: ערימת שקים וכבאי ---
   function station() {
     const f = P.list[0].group.position, l = P.list[P.list.length - 1].group.position, S = shapes(), r = rand(4);
@@ -356,29 +362,37 @@ function stageSacks(k) {
   }
   // --- השוק ---
   function market() {
-    const w = water(k), wall = buildWall(k), stalls = buildStalls(k), C = k.crowd(24);
-    const mid = wall.at(0.5, -0.12), len = Math.hypot(WALL.b[0] - WALL.a[0], WALL.b[1] - WALL.a[1]);
-    const main = w.flood({ path: [[mid.x, mid.z], [mid.x - wall.dry.x * 9 + 1.5, mid.z - wall.dry.z * 9], [1347, 1909], [1350, 1926]], w: len + 5, flat: true, flush: true, ramp: 6, rampW: 2, level: LEVELS[0] });
-    const spill = w.flood({ path: [[mid.x + wall.dry.x * 0.3, mid.z + wall.dry.z * 0.3], [1328.5, 1874], [1320, 1862.5]], w: 15, flush: true, ramp: 9, rampW: 4, level: 0 });
-    wall.setRows(1.4, true);
-    // יוני ושני סוחרים (דמויות), ועוד שלושה שמביאים ארגזים מהעגלה (קהל)
-    k.npc('yoni', wall.at(U + 0.13, 1.25));
-    k.npc('m21_t1', wall.at(U - 0.16, 1.1), { look: TRADER1 });
-    k.npc('m21_t2', wall.at(0.86, 1.1), { look: TRADER2 });
-    const haul = [0.2, 0.42, 0.72].map((u, i) => {
-      const cart = { x: stalls.cart.x - 1 + i, z: stalls.cart.z + 1.15 };
-      const q = { a: C.add({ ...cart, kind: i === 1 ? 'bochur' : 'man' }), u, full: true, stop: false };
-      const go = () => C.walk(q.a, [q.full ? wall.at(q.u, 0.95) : cart], { speed: 1.5 + i * 0.12, onEnd: () => { if (q.stop) return; q.full = !q.full; q.u = 0.1 + ((q.u * 7.3 + 0.21) % 0.8); go(); } });
-      k.after(i * 1.4, go);
-      return q;
+    const len = Math.hypot(WALL.b[0] - WALL.a[0], WALL.b[1] - WALL.a[1]), o = {};
+    building = true;
+    spread(k, [
+      () => { o.w = water(k); },
+      () => { o.wall = buildWall(k); o.wall.setRows(1.4, true); },
+      () => { o.cart = buildStalls(k).cart; },
+      () => { o.C = k.crowd(24); },
+      () => { const D = o.wall.dry, mid = o.wall.at(0.5, -0.12); o.main = o.w.flood({ path: [[mid.x, mid.z], [mid.x - D.x * 9 + 1.5, mid.z - D.z * 9], [1347, 1909], [1350, 1926]], w: len + 5, flat: true, flush: true, ramp: 6, rampW: 2, level: LEVELS[0] }); },
+      () => { const mid = o.wall.at(0.5, 0.18); o.spill = o.w.flood({ path: [[mid.x, mid.z], [1328.5, 1874], [1320, 1862.5]], w: 15, flush: true, ramp: 9, rampW: 4, level: 0 }); },
+      // יוני ושני סוחרים (דמויות)
+      () => k.npc('yoni', o.wall.at(U + 0.13, 1.25)),
+      () => k.npc('m21_t1', o.wall.at(U - 0.16, 1.1), { look: TRADER1 }),
+      () => k.npc('m21_t2', o.wall.at(0.86, 1.1), { look: TRADER2 }),
+    ], () => {
+      const { wall, C, cart } = o;
+      // ועוד שלושה שמביאים ארגזים מהעגלה (קהל)
+      o.haul = [0.2, 0.42, 0.72].map((u, i) => {
+        const at = { x: cart.x - 1 + i, z: cart.z + 1.15 }, q = { a: C.add({ ...at, kind: i === 1 ? 'bochur' : 'man' }), u, full: true, stop: false };
+        const go = () => C.walk(q.a, [q.full ? wall.at(q.u, 0.95) : at], { speed: 1.5 + i * 0.12, onEnd: () => { if (q.stop) return; q.full = !q.full; q.u = 0.1 + ((q.u * 7.3 + 0.21) % 0.8); go(); } });
+        k.after(i * 1.4, () => { if (!q.stop) go(); });
+        return q;
+      });
+      k.onTick((dt) => {
+        wall.tick(dt);
+        o.haul.forEach((q, i) => { const a = q.a; if (q.full && a.path && !q.stop) wall.free(wall.extra0 + i, a.x + fx(a.h) * 0.38, a.y + 0.86, a.z + fz(a.h) * 0.38, -a.h, 0, true); else wall.hide(wall.extra0 + i); });
+      });
+      k.every(1.5, () => { try { E.api('traffic').clearArea(LANE.x, LANE.z, 22); } catch { /* */ } }); // אין תנועה בסמטה בזמן הזה
+      k.every(3.4, () => { if (!ph) for (const id of ['m21_t1', 'm21_t2']) N.gesture(id, 'brace', 1.6); });
+      st.spots = [0, 1, 2].map((i) => { const q = wall.at(U + (i - 1) * 0.055, 0.62); return { x: q.x, z: q.z, h: wrap(q.h + Math.PI) }; });
+      mk = o;
     });
-    k.onTick((dt) => {
-      wall.tick(dt);
-      haul.forEach((q, i) => { const a = q.a; if (q.full && a.path && !q.stop) wall.free(wall.extra0 + i, a.x + fx(a.h) * 0.38, a.y + 0.86, a.z + fz(a.h) * 0.38, -a.h, 0, true); else wall.hide(wall.extra0 + i); });
-    });
-    k.every(1.5, () => { try { E.api('traffic').clearArea(LANE.x, LANE.z, 22); } catch { /* */ } }); // אין תנועה בסמטה בזמן הזה
-    k.every(3.4, () => { if (!ph) for (const id of ['m21_t1', 'm21_t2']) N.gesture(id, 'brace', 1.6); });
-    return { w, wall, main, spill, haul, C };
   }
   function breach() {
     // שלושה ארגזים ליד הפרצה עפים אל הצד היבש, והמים פורצים
@@ -395,7 +409,7 @@ function stageSacks(k) {
           W.crate(b.i, b.y, b.off, b.sp);
         } else { const e = smooth(shut * 1.15); W.crate(b.i, b.y * (1 - e) + Math.sin(e * Math.PI) * 0.35, b.off * (1 - e), b.sp * (1 - e)); }
       }
-      if (p > 0.04) for (let i = 0; i < 6; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 1.2 * p, 3.6 * p, 2 + p, hd);
+      if (p > 0.04) for (let i = 0; i < 6; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 1.4 * p, 3.6 * p, 1.1 + 0.5 * p, hd);
       if (Math.random() < 0.12 * p) S.ring(at.x + W.dry.x * (1.2 + Math.random()), y0 + 0.12, at.z + W.dry.z * (1.2 + Math.random()), 0.9, 0.3);
     });
     mk.w.rise(mk.main, 0.8, 3); mk.w.rise(mk.spill, 0.16, 7);
@@ -405,7 +419,7 @@ function stageSacks(k) {
     mk.stand = W.at(U, 1.05);
     hold = k.holdF({ at: mk.stand, r: 2.6, sec: 4, pose: 'pull', label: 'להחזיק את הקיר', onProgress: (q) => { shut = q; }, onDone: () => { open = false; for (const b of br) W.crate(b.i); saved(); } });
     // צילום קצר של המים הפורצים, ומיד חזרה ליוסף
-    { const c = W.at(U - 0.3, 5.2), l = W.at(U, 0.4); k.cam({ x: c.x, y: y0 + 3.5, z: c.z, lx: l.x, ly: y0 + 0.6, lz: l.z, fov: 50, sec: 2.2 }); }
+    { const c = W.at(U - 0.3, 5.2), l = W.at(U, 0.4); k.cam({ x: c.x, y: y0 + 3.5, z: c.z, lx: l.x, ly: y0 + 0.25, lz: l.z, fov: 56, sec: 2.2 }); }
     // כולם רצים אל הפרצה
     k.after(0.8, () => { k.walk('yoni', [W.at(U + 0.07, 0.75)], { h: mk.stand.h }); k.walk('m21_t1', [W.at(U - 0.07, 0.75)], { h: mk.stand.h }); });
     mk.haul.forEach((q, i) => { q.stop = true; mk.C.walk(q.a, [W.at(U + [-0.13, 0.19, 0.25][i], 1.3)], { speed: 3.4, onEnd: (a) => { a.face = at; } }); });
@@ -434,10 +448,7 @@ function stageSacks(k) {
       const p = k.pos();
       if (!sta && P.list.some((q) => q.state === 'shop') && dist(p, P.list[0].group.position) < 170) sta = station();
       if (sta) fireman(p);
-      if (!mk && dist(p, LANE) < 170) {
-        mk = market();
-        st.spots = [0, 1, 2].map((i) => { const q = mk.wall.at(U + (i - 1) * 0.055, 0.62); return { x: q.x, z: q.z, h: wrap(q.h + Math.PI) }; });
-      }
+      if (!building && dist(p, LANE) < 170) market();
       if (!mk) return undefined;
       if (!waved && dist(p, LANE) < 45) { waved = true; N.wave('yoni', true); k.after(3, () => N.wave('yoni', false)); }
       if (P.placed !== placed) { placed = P.placed; mk.wall.setRows(1.4 + placed * 0.87); mk.w.rise(mk.main, LEVELS[Math.min(3, placed)], 5); if (placed < 3) k.note(placed === 1 ? 'השק תופס — הסוחרים מוסיפים שורה' : 'עוד שורה! נשאר שק אחד'); }
@@ -445,7 +456,7 @@ function stageSacks(k) {
       return undefined;
     },
     finish() {
-      if (!mk) return true;
+      if (!mk) return !building;
       if (!ph) { ph = st.phase = 'wait'; t = 0; st.req = null; return false; }
       if (ph === 'cheer' && t > 4.6) { k.cam(null); k.cinema(false); return true; }
       return false;
@@ -578,22 +589,23 @@ function stagePower(k) {
         if (q) {
           let h = q.heading; if (fx(h) < 0) h = wrap(h + Math.PI);
           const c = { x: q.x, z: q.z, h }, root = rel2(c, 7.2, 0);
-          k.add(fallenTree(E, { x: root.x, z: root.z, h: wrap(h - Math.PI / 2) }));
-          const v = k.car('police_block', { ...rel2(c, 3, -9), h }); // הניידת לפני העץ — חוסמת את הנתיב באמת
-          if (v) { try { k.V.setSiren(v, true); k.V.setLights(v, true); } catch { /* */ } }
-          const S = shapes();
-          for (const [r, f] of [[1, -13], [2.6, -14], [4.2, -15]]) { const w = rel2(c, r, f), y = k.ground(w.x, w.z); S.cyl(0.03, 0.2, 0.62, 0xe8651d, w.x, y + 0.33, w.z, 0, 0, 0, 8); S.box(0.42, 0.04, 0.42, 0x222222, w.x, y + 0.03, w.z); S.cyl(0.09, 0.13, 0.14, 0xf4f4f0, w.x, y + 0.4, w.z, 0, 0, 0, 8); }
-          k.add(S.mesh());
+          spread(k, [
+            () => k.add(fallenTree(E, { x: root.x, z: root.z, h: wrap(h - Math.PI / 2) })),
+            // הניידת לפני העץ — חוסמת את הנתיב באמת
+            () => { const v = k.car('police_block', { ...rel2(c, 3, -9), h }); if (v) { try { k.V.setSiren(v, true); k.V.setLights(v, true); } catch { /* */ } } },
+            () => { const S = shapes(); for (const [r, f] of [[1, -13], [2.6, -14], [4.2, -15]]) { const w = rel2(c, r, f), y = k.ground(w.x, w.z); S.cyl(0.03, 0.2, 0.62, 0xe8651d, w.x, y + 0.33, w.z, 0, 0, 0, 8); S.box(0.42, 0.04, 0.42, 0x222222, w.x, y + 0.03, w.z); S.cyl(0.09, 0.13, 0.14, 0xf4f4f0, w.x, y + 0.4, w.z, 0, 0, 0, 8); } k.add(S.mesh()); },
+          ]);
         }
       }
       if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); }
-      if (!er && dh < 260) { er = erOn(k); lit = hospitalLights(k); k.onDispose(onRoom(E, 'hospital', inside)); }
+      if (!lit && dh < 280) lit = hospitalLights(k);
+      else if (lit && !er && dh < 260) { er = erOn(k); k.onDispose(onRoom(E, 'hospital', inside)); }
       if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; k.warn('בית החולים חשוך לגמרי'); k.npc('shmuel', { ...rel2(er.D, -2.6, 3.4), h: er.D.h }); N.wave('shmuel', true); }
       if (dark && !dark.done && dh < 26) { dark = { done: true }; N.wave('shmuel', false); }
       return undefined;
     },
     finish() {
-      if (!lit) return true;
+      if (!lit || !er) return true;
       if (room) { ph = 'lights'; for (let f = 0; f < lit.F; f++) lit.set(f, 1); return true; } // חיברו מבפנים — בלי צילום מבחוץ
       if (!ph) {
         ph = st.phase = 'lights'; t = 0; st.req = null; k.lock(true); k.cinema(true);
@@ -738,12 +750,16 @@ const C1 = { flood: [[2618, 2505.2], [2638.5, 2500], [2668, 2492.6]], stop: { x:
 function stageCall1(k) {
   const { st, s, E, N } = k, L = (id) => s.lines.filter((l) => id.includes(l.id));
   const inside = aboard(k, []);
-  let ph = 'drive', w = null, t = 0, nose = null, up = null, said = false;
+  let ph = 'drive', w = null, building = false, t = 0, nose = null, up = null, said = false;
   const go = (p) => { ph = st.phase = p; t = 0; if (p === 'wade' || p === 'escort') st.req = { foot: true }; else if (p === 'board' || p === 'hand') st.req = null; else delete st.req; k.dirty(); };
+  const T = C1.table;
   function build() {
-    w = water(k, { onDeep: () => {} });
-    w.flood({ path: C1.flood, w: 34, level: 0.27, ramp: 8, rampW: 5 });
-    const S = shapes(), T = C1.table, y = k.ground(T.x, T.z), r = rand(6);
+    let q0 = null;
+    building = true;
+    spread(k, [() => { q0 = water(k); }, () => q0.flood({ path: C1.flood, w: 34, level: 0.27, ramp: 8, rampW: 5, step: 2 }), props1, elder1], () => { w = q0; });
+  }
+  function props1() {
+    const S = shapes(), y = k.ground(T.x, T.z), r = rand(6);
     S.box(1.5, 0.07, 0.95, 0x8a6a45, T.x, y + 0.72, T.z, 0, -T.h); for (const a of [-0.62, 0.62]) for (const b of [-0.36, 0.36]) { const q = rel2(T, a, b); S.box(0.07, 0.7, 0.07, 0x6b5034, q.x, y + 0.35, q.z, 0, -T.h); }
     // חפצים שצפים: כיסא הפוך, ארגז, דלי
     const c = rel2(T, 2.4, 1.6); S.box(0.5, 0.06, 0.5, 0xd7d2c4, c.x, y + 0.36, c.z, 0.3, 0.6); for (const a of [-0.2, 0.2]) S.box(0.05, 0.4, 0.05, 0xd7d2c4, c.x + a, y + 0.5, c.z + a, 0.3, 0.6);
@@ -752,6 +768,9 @@ function stageCall1(k) {
     // פנס רוח על השולחן — הזקן נראה גם בלילה
     S.cyl(0.07, 0.08, 0.2, 0xffd98a, rel2(T, 0.55, 0.25).x, y + 0.86, rel2(T, 0.55, 0.25).z);
     k.add(S.mesh());
+  }
+  function elder1() {
+    const y = k.ground(T.x, T.z);
     k.add(lightPool(E, T.x, T.z, 6.5, y + 0.3)); k.add(lightPool(E, T.x, T.z, 0.7, y + 0.72));
     k.npc('m22_elder', { x: T.x, z: T.z, y: y + 0.755, h: T.h }, { look: WHO.m22_elder, keep: true });
     N.wave('m22_elder', true);
@@ -769,7 +788,7 @@ function stageCall1(k) {
       t += dt;
       inside();
       const p = k.pos();
-      if (!w && dist(p, C1.stop) < 180) build();
+      if (!building && dist(p, C1.stop) < 180) build();
       if (!w) return 'hold';
       if (ph === 'drive') { if (stopped(k, C1.stop, 13)) { go('wade'); N.alight('shmuel', { stay: true }); } }
       else if (ph === 'wade') {
@@ -813,25 +832,33 @@ function stageCall2(k) {
   const { st, s, E, N } = k, L = (id) => s.lines.filter((l) => id.includes(l.id));
   const inside = aboard(k, ['m22_elder']);
   const hd = headingOf(C2.car.x - C2.stop.x, C2.car.z - C2.stop.z);
-  let ph = 'drive', w = null, t = 0, car = null, C = null, hold = null, rope = null, Lc = 0, fly = 0, up = null, d0 = 0, end = 1;
+  let ph = 'drive', w = null, building = false, t = 0, car = null, C = null, hold = null, rope = null, Lc = 0, fly = 0, up = null, d0 = 0, end = 1;
   const go = (p) => { ph = st.phase = p; t = 0; if (p === 'cable') st.req = { foot: true }; else if (p === 'throw' || p === 'board') st.req = null; else delete st.req; k.dirty(); };
   const half = (v) => ((k.V.spec(v.type) || {}).len || 5) / 2;
   const bumper = () => { const v = amb(k); return { ...rel2({ x: v.x, z: v.z, h: v.heading }, 0, end * (half(v) + 0.05)), y: (v.y || k.ground(v.x, v.z)) + 0.55 }; };
   const hook = () => ({ ...rel2({ ...C, h: C.h }, 0, -2.15), y: k.ground(C.x, C.z) + 0.6 });
   function build() {
-    w = water(k, { onDeep: () => k.warn('עמוק מדי — המנוע בולע מים. לאחור!') });
-    underWater(w, k);
+    let q0 = null;
+    building = true;
     C = { x: C2.car.x, z: C2.car.z, h: hd };
-    car = k.car('broken_car', { ...C }, { color: 0x9a3b2b });
-    if (car) { try { k.V.setLights(car, true); } catch { /* */ } }
-    k.npc('m22_driver', { x: C.x, z: C.z, h: wrap(hd + Math.PI) }, { look: DRIVER2, keep: true });
-    const roof = ((car && k.V.spec(k.V.get(car).type)) || {}).h || 1.45;
-    N.follow('m22_driver', () => { const b = rel2(C, 0, -0.35); return { x: b.x, y: k.ground(C.x, C.z) + roof - 0.02, z: b.z, heading: wrap(C.h + Math.PI), state: 'stand' }; });
-    N.wave('m22_driver', true);
+    spread(k, [
+      () => { q0 = water(k, { onDeep: () => k.warn('עמוק מדי — המנוע בולע מים. לאחור!') }); },
+      () => underWater(q0, k),
+      () => { car = k.car('broken_car', { ...C }, { color: 0x9a3b2b }); if (car) { try { k.V.setLights(car, true); } catch { /* */ } } },
+      () => {
+        k.npc('m22_driver', { x: C.x, z: C.z, h: wrap(hd + Math.PI) }, { look: DRIVER2, keep: true });
+        const roof = ((car && k.V.spec(k.V.get(car).type)) || {}).h || 1.45;
+        N.follow('m22_driver', () => { const b = rel2(C, 0, -0.35); return { x: b.x, y: k.ground(C.x, C.z) + roof - 0.02, z: b.z, heading: wrap(C.h + Math.PI), state: 'stand' }; });
+        N.wave('m22_driver', true);
+      },
+      signs2,
+    ], () => { w = q0; });
+  }
+  function signs2() {
     const S = shapes(), cw = { x: C2.car.x, z: C2.car.z, h: hd }, wy = k.ground(cw.x, cw.z) + 0.88;
     workLight(k, S, rel2({ ...C2.stop, h: hd }, -5, 5), cw, 11, wy);
     workLight(k, S, rel2({ ...C2.stop, h: hd }, 5.4, -1), rel2({ ...C2.stop, h: hd }, 0, 4), 8);
-    // מחסום קטן לפני המים: שלט ושני חרוטים
+    // שני חרוטים לפני המים
     for (const [r, f] of [[4.6, 3], [-4.6, 3]]) { const q = rel2({ ...C2.stop, h: hd }, r, f), y = k.ground(q.x, q.z); S.cyl(0.03, 0.2, 0.62, 0xe8651d, q.x, y + 0.33, q.z, 0, 0, 0, 8); S.cyl(0.09, 0.13, 0.14, 0xf4f4f0, q.x, y + 0.4, q.z, 0, 0, 0, 8); }
     k.add(S.mesh());
     rope = cyl(0.03, 1, mat('#d9c89a', { r: 0.9, m: 0 })); rope.visible = false; k.add(rope);
@@ -848,7 +875,7 @@ function stageCall2(k) {
       t += dt;
       inside();
       const p = k.pos(), v = amb(k);
-      if (!w && dist(p, C2.stop) < 190) build();
+      if (!building && dist(p, C2.stop) < 190) build();
       if (!w || !v) return 'hold';
       if (car && ph !== 'pull') { const c = k.V.get(car); if (c && dist(c, C) > 0.6) k.V.teleport(car, { x: C.x, z: C.z, heading: C.h }); }
       if (ph === 'drive') {
@@ -911,7 +938,7 @@ function call3Water(k, w, lv) { return [w.flood({ path: C3.a, w: 18, level: 0.2,
 function stageCall3(k) {
   const { st, s, E, N } = k;
   const inside = aboard(k, []);
-  let ph = 'drive', w = null, f = null, up = null, t = 0;
+  let ph = 'drive', w = null, building = false, f = null, up = null, t = 0;
   const go = (p) => { ph = st.phase = p; t = 0; k.dirty(); };
   return {
     enter() { NIGHT(k); st.phase = 'drive'; texts(k, () => C3.stop); driveLines(k, () => (ph === 'drive' ? C3.stop : null)); },
@@ -919,7 +946,16 @@ function stageCall3(k) {
       t += dt;
       inside();
       const p = k.pos();
-      if (!w && dist(p, C3.stop) < 180) { w = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); f = call3Water(k, w, 0.06); k.npc('m22_father', C3.dad, { look: WHO.m22_father, keep: true }); bundle(k); k.add(lightPool(E, C3.dad.x, C3.dad.z, 6)); k.add(lightPool(E, 2110, 2018, 12, k.ground(2110, 2018) + 0.5)); }
+      if (!building && dist(p, C3.stop) < 180) {
+        let q0 = null;
+        building = true;
+        spread(k, [
+          () => { q0 = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); },
+          () => { f = call3Water(k, q0, 0.06); },
+          () => k.npc('m22_father', C3.dad, { look: WHO.m22_father, keep: true }),
+          () => { bundle(k); k.add(lightPool(E, C3.dad.x, C3.dad.z, 6)); k.add(lightPool(E, 2110, 2018, 12, k.ground(2110, 2018) + 0.5)); },
+        ], () => { w = q0; });
+      }
       if (!w) return 'hold';
       if (ph === 'drive') { k.look('m22_father', p); if (stopped(k, C3.stop, 13)) { up = boarding(k, ['m22_father']); go('board'); k.say(s.lines, 'scene'); w.rise(f[1], 0.72, 14); } }
       else if (ph === 'board' && up(dt) && t > 3) { k.warn('המים סגרו את הדרך חזרה — ממשיכים ישר, מסביב'); return 'done'; }
@@ -1000,8 +1036,8 @@ function stageER(k) {
         left -= dt;
         if (s.time && left <= 0) return { fail: 'time' };
         if (via && (dist(p, via) < (via.r || 25) || dist(p, HOSP) < 160)) { via = null; k.dirty(); }
-        if (!er && dist(p, HOSP) < 190) { er = erOn(k); T = enterER(k, er, ids, () => { if (bun) bun.visible = false; }); }
-        if (er && stopped(k, HOSP.stop, 11)) { T.start(); go('enter'); }
+        if (!er && dist(p, HOSP) < 190) { er = erOn(k); k.after(0.1, () => { T = enterER(k, er, ids, () => { if (bun) bun.visible = false; }); }); }
+        if (T && stopped(k, HOSP.stop, 11)) { T.start(); go('enter'); }
         return 'hold';
       }
       T.tick(dt);
