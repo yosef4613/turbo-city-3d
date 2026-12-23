@@ -527,7 +527,8 @@ export const WORLD = {
     // הערב שאחרי הסיפור: דודי חוזר לתחנה רק מהיום הבא (הדגל ss_station.day2)
     try { const m = CTX.api('missions'), day = CTX.clock.day; if (m.isDone('ss_station') && !condOk('@g:ss_station.day2')) { if (!condOk('@g:ss_station.endday')) m.setFlag('ss_station.endday', day); else if (condOk('@g:ss_station.endday!=' + day)) m.setFlag('ss_station.day2', true); } } catch { /* */ }
     // נוסע שירד מהרכב (rider_X) ואותה דמות שעולה לסצנה (X) — שלא ייראו שניים
-    try { const N = CTX.api('npc'); for (const id of ['ss_nati', 'ss_dudi', 'ss_pinchas', 'ss_david']) if (N.get(id) && N.get('rider_' + id)) N.despawn('rider_' + id); } catch { /* */ }
+    // כל דמות של סיפור צד; לא בזמן שלב ההסעה עצמו (שם הנוסע עוד עולה ויורד)
+    try { const N = CTX.api('npc'), a = CTX.api('missions').active(); if (!a || a.type !== 'deliver') for (const r of N.list()) if (r.startsWith('rider_ss_') && N.get(r.slice(6))) N.despawn(r); } catch { /* */ }
   },
 };
 

@@ -1,0 +1,590 @@
+{
+ "id": "z_lamp",
+ "name": "הפנס של סמטת הרימון",
+ "giver": "ss_zyehezkel",
+ "summary": "חמישה פנסים בסמטה, ארבעה דולקים. הנורה החמישית לא נשרפת. מישהו מוציא אותה כל ערב.",
+ "cast": {
+  "ss_zyehezkel": {
+   "name": "יחזקאל",
+   "role": "גר בסוף סמטת הרימון",
+   "voice": "Schedar",
+   "style": "איש בן ארבעים וחמש, רוטן בהומור, מתרכך בסוף",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.75,
+    "age": 45,
+    "build": {
+     "width": 1.1,
+     "belly": 0.55
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#2b221b"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#f1f0ea",
+     "main": "#3a3f48",
+     "trousers": "#2b2f37"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#2b221b"
+    }
+   }
+  },
+  "ss_zelisha": {
+   "name": "אלישע",
+   "role": "הבן של יחזקאל",
+   "voice": "Leda",
+   "style": "ילד בן תשע, סקרן, לוחש כשהוא מתלהב",
+   "gameVoice": {
+    "pitch": 282,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.32,
+    "age": 9,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#d9a982",
+    "hair": {
+     "style": "short",
+     "color": "#4a3020"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#dfe8f2",
+     "main": "#2b3a55",
+     "trousers": "#2b3a55"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.8,
+     "gesture": "calm"
+    },
+    "glasses": "round"
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m03"
+  ],
+  "at": {
+   "x": 1414,
+   "z": 1979,
+   "h": 4.71,
+   "label": "סמטת הרימון"
+  },
+  "hours": [
+   19,
+   23
+  ],
+  "clock": 0.4,
+  "hook": {
+   "char": "ss_zyehezkel",
+   "shout": {
+    "id": "ss_z_lamp.01",
+    "char": "ss_zyehezkel",
+    "text": "חמישה פנסים בסמטה. ארבעה עובדים. נחש איזה ליד הבית שלי!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_lamp.02",
+    "char": "ss_zyehezkel",
+    "text": "החלפתי נורה. למחרת היא לא הייתה. החלפתי שוב. שוב לא הייתה. אני כבר מכיר את המוכר בשם."
+   },
+   {
+    "id": "ss_z_lamp.03",
+    "char": "yosef",
+    "text": "נשרפת?"
+   },
+   {
+    "id": "ss_z_lamp.04",
+    "char": "ss_zyehezkel",
+    "text": "נעלמת! מי גונב נורה אחת, ומשאיר ארבע?"
+   },
+   {
+    "id": "ss_z_lamp.05",
+    "char": "yosef",
+    "text": "מישהו שצריך חושך אחד."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "bulb",
+   "type": "install",
+   "hint": "הברג נורה חדשה בפנס החמישי",
+   "at": {
+    "x": 1432,
+    "z": 1978.6,
+    "h": 0,
+    "label": "הפנס החמישי"
+   },
+   "where": "הפנס החמישי",
+   "seconds": 3,
+   "label": "מבריג נורה",
+   "pose": "turn",
+   "helper": [
+    "ss_zyehezkel"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_lamp.06",
+     "char": "ss_zyehezkel",
+     "text": "הנה. אור! יש לך מושג כמה זמן לא ראיתי את הדלת שלי?"
+    },
+    {
+     "id": "ss_z_lamp.07",
+     "char": "yosef",
+     "text": "עכשיו נעשה כאילו הלכנו."
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "lit",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "hide",
+   "type": "hide",
+   "hint": "הסתתר בפתח הסמטה וחכה",
+   "at": {
+    "x": 1412,
+    "z": 1974,
+    "label": "פתח הסמטה"
+   },
+   "r": 3,
+   "from": "ss_zelisha",
+   "seconds": 8,
+   "kind": "scene",
+   "lines": [
+    {
+     "id": "ss_z_lamp.08",
+     "char": "ss_zelisha",
+     "text": "סליחה, פנס. רק לשעה. אני מחזיר הכול."
+    },
+    {
+     "id": "ss_z_lamp.09",
+     "char": "ss_zyehezkel",
+     "text": "…זה הסולם שלי.",
+     "note": "בלחש"
+    },
+    {
+     "id": "ss_z_lamp.10",
+     "char": "yosef",
+     "text": "וזה הבן שלך.",
+     "note": "בלחש"
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "lit",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "talkd",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "דבר עם הילד שליד הפנס",
+   "at": {
+    "x": 1429.6,
+    "z": 1979.8,
+    "h": 0.5,
+    "label": "הפנס החמישי"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "talk",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם הילד שליד הפנס",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zelisha",
+      "to": [
+       0.8,
+       1.5
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_zyehezkel",
+      "from": [
+       -3,
+       1
+      ],
+      "to": [
+       -1.0,
+       1.4
+      ],
+      "look": "ss_zelisha"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 1429.6,
+     "z": 1979.8,
+     "h": 0.5
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_lamp.11",
+     "char": "ss_zyehezkel",
+     "text": "אלישע! ארבע נורות! מה עשית איתן?"
+    },
+    {
+     "id": "ss_z_lamp.12",
+     "char": "ss_zelisha",
+     "text": "הן בקופסה, עם צמר גפן. אף אחת לא נשברה. אבא, אל תסתכל על הפנס. תסתכל מעליו."
+    },
+    {
+     "id": "ss_z_lamp.13",
+     "char": "ss_zyehezkel",
+     "text": "מעליו אין כלום."
+    },
+    {
+     "id": "ss_z_lamp.14",
+     "char": "ss_zelisha",
+     "text": "יש! אבל רק כשהוא כבוי. הפנס יושב לי בדיוק על שבתאי."
+    },
+    {
+     "id": "ss_z_lamp.15",
+     "char": "yosef",
+     "text": "על שבתאי מהמוסך?"
+    },
+    {
+     "id": "ss_z_lamp.16",
+     "char": "ss_zelisha",
+     "text": "על שבתאי מהשמיים. עם הטבעת."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט מה עושים עם הפנס",
+   "q": "הסמטה צריכה אור. אלישע צריך חושך.",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "timer",
+     "label": "שעון: הפנס נח שעה אחת בלילה",
+     "lines": [
+      {
+       "id": "ss_z_lamp.17",
+       "char": "yosef",
+       "text": "מתשע עד עשר הפנס נח. כל השאר, עובד."
+      },
+      {
+       "id": "ss_z_lamp.18",
+       "char": "ss_zyehezkel",
+       "text": "לפנס יש הפסקה. לי אין הפסקה."
+      }
+     ]
+    },
+    {
+     "id": "hood",
+     "label": "כובע לפנס: אור רק למטה",
+     "lines": [
+      {
+       "id": "ss_z_lamp.19",
+       "char": "yosef",
+       "text": "שמים לו כובע. האור למטה, והשמיים למעלה."
+      },
+      {
+       "id": "ss_z_lamp.20",
+       "char": "ss_zyehezkel",
+       "text": "פנס עם כובע. סוף סוף מישהו מכובד בסמטה."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fix",
+   "type": "install",
+   "hint": "סדר את הפנס עם אלישע ואביו",
+   "at": {
+    "x": 1432,
+    "z": 1978.6,
+    "h": 0,
+    "label": "הפנס החמישי"
+   },
+   "where": "הפנס החמישי",
+   "seconds": 5,
+   "label": "עובדים על הפנס",
+   "pose": "work",
+   "helper": [
+    "ss_zelisha",
+    "ss_zyehezkel"
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "fixed",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "star",
+   "type": "ss_page",
+   "hint": "הצץ בטלסקופ של אלישע",
+   "at": {
+    "x": 1428,
+    "z": 1979.4,
+    "h": 3.14,
+    "label": "הטלסקופ"
+   },
+   "where": "הטלסקופ",
+   "prop": {
+    "kind": "saturn_view"
+   },
+   "cam": {
+    "dist": 1.02,
+    "up": 0.01,
+    "fov": 34
+   },
+   "min": 4,
+   "lines": [
+    {
+     "id": "ss_z_lamp.21",
+     "char": "ss_zelisha",
+     "text": "עכשיו. אבא, תעצום עין אחת. לא את זאת, את השנייה."
+    },
+    {
+     "id": "ss_z_lamp.22",
+     "char": "ss_zyehezkel",
+     "text": "אני רואה נקודה. …רגע. יש לה אוזניים."
+    },
+    {
+     "id": "ss_z_lamp.23",
+     "char": "ss_zelisha",
+     "text": "זאת הטבעת!"
+    },
+    {
+     "id": "ss_z_lamp.24",
+     "char": "ss_zyehezkel",
+     "text": "מאתיים שקל עלה לי בנורות, לגלות שיש שמיים. זה לא יקר."
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "seen",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 300
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_lamp.25",
+     "char": "mordechai",
+     "text": "הודעה מהעיר העתיקה: בתשע בערב נכבה פנס אחד. לא תקלה. ילד מסתכל.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=timer"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_lamp.26",
+     "char": "mordechai",
+     "text": "הודעה מהעיר העתיקה: פנס אחד קיבל כובע. ארבעת האחרים כבר שואלים איפה קונים.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=hood"
+  }
+ ],
+ "world": [
+  {
+   "id": "lamp",
+   "code": "z_lamp",
+   "at": {
+    "x": 1432,
+    "z": 1977.6,
+    "h": 3.14,
+    "label": "הפנס החמישי"
+   }
+  },
+  {
+   "id": "dad",
+   "npc": "ss_zyehezkel",
+   "at": {
+    "x": 1410.6,
+    "z": 1975.6,
+    "h": 1.4
+   },
+   "steps": [
+    "hide",
+    "hide"
+   ]
+  },
+  {
+   "id": "kid",
+   "npc": "ss_zelisha",
+   "at": {
+    "x": 1430.6,
+    "z": 1978.2,
+    "h": 1.57
+   },
+   "steps": [
+    "hide",
+    "talkd"
+   ]
+  },
+  {
+   "id": "scope",
+   "prop": {
+    "kind": "telescope"
+   },
+   "at": {
+    "x": 1428,
+    "z": 1977.8,
+    "h": 0.6
+   },
+   "if": "done"
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "הפנס נח",
+    "sub": "מתשע עד עשר. נא להסתכל למעלה",
+    "w": 1.5,
+    "h": 0.6,
+    "bg": "#1d2b45",
+    "fg": "#ffe9a8"
+   },
+   "at": {
+    "x": 1434.6,
+    "z": 1977.4,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=timer"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "האור למטה",
+    "sub": "השמיים למעלה",
+    "w": 1.4,
+    "h": 0.6,
+    "bg": "#4a2f1a",
+    "fg": "#ffe9a8"
+   },
+   "at": {
+    "x": 1434.6,
+    "z": 1977.4,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=hood"
+   ]
+  },
+  {
+   "id": "star",
+   "npc": "ss_zelisha",
+   "at": {
+    "x": 1427.2,
+    "z": 1978.6,
+    "h": 2.6
+   },
+   "if": [
+    "done",
+    "@now:evening"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_lamp.27",
+     "char": "ss_zelisha",
+     "text": "הערב רואים גם את הירחים של צדק. ארבעה. ספרתי פעמיים."
+    },
+    {
+     "id": "ss_z_lamp.28",
+     "char": "ss_zelisha",
+     "text": "אבא יוצא איתי כל ערב. הוא אומר שהוא רק בודק את השעון.",
+     "if": "choice=timer"
+    },
+    {
+     "id": "ss_z_lamp.29",
+     "char": "ss_zelisha",
+     "text": "אבא שאל אם יש כובע כזה גם לשכן מלמעלה.",
+     "if": "choice=hood"
+    }
+   ]
+  }
+ ],
+ "card": false
+}

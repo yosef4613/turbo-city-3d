@@ -1,0 +1,659 @@
+{
+ "id": "z_parcel",
+ "name": "החבילה של השכן",
+ "giver": "rivi",
+ "summary": "חבילה ענקית על המדרכה: \"לכבוד השכן\". ברחוב השקד יש שלושים שכנים, וכל אחד אומר שזה לא הוא.",
+ "cast": {
+  "ss_zmenahem": {
+   "name": "מנחם",
+   "role": "גר לבד ברחוב השקד",
+   "voice": "Rasalgethi",
+   "style": "איש בן שישים, נבוך, מדבר לאט, צוחק על עצמו",
+   "gameVoice": {
+    "pitch": 102,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.7,
+    "age": 60,
+    "build": {
+     "width": 1.02,
+     "belly": 0.3
+    },
+    "skin": "#c8956f",
+    "hair": {
+     "style": "short",
+     "color": "#9a948a"
+    },
+    "outfit": {
+     "top": "suit",
+     "shirt": "#ffffff",
+     "main": "#4a4138",
+     "trousers": "#3a332c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.25,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#b3ada3"
+    }
+   }
+  },
+  "ss_zdaniel": {
+   "name": "דניאל",
+   "role": "השכן ממול",
+   "voice": "Puck",
+   "style": "אבא צעיר, מהיר, חברותי, קצת מתבייש",
+   "gameVoice": {
+    "pitch": 126,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.79,
+    "age": 34,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#1f1915"
+    },
+    "outfit": {
+     "top": "polo",
+     "shirt": "#5f8a6a",
+     "main": "#5f8a6a",
+     "trousers": "#2f343c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "stubble",
+     "color": "#1f1915"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m06"
+  ],
+  "at": {
+   "x": 3260,
+   "z": 1470,
+   "h": 4.71
+  },
+  "hours": [
+   8,
+   18
+  ],
+  "hook": {
+   "prop": {
+    "kind": "flat_box",
+    "label": "חבילה \"לכבוד השכן\""
+   }
+  }
+ },
+ "intro": {
+  "kind": "call",
+  "lines": [
+   {
+    "id": "ss_z_parcel.01",
+    "char": "rivi",
+    "text": "יוסף, זאת החבילה מאתמול? שלושה שליחים החזירו אותה. כתוב עליה \"לכבוד השכן\".",
+    "note": "בטלפון"
+   },
+   {
+    "id": "ss_z_parcel.02",
+    "char": "yosef",
+    "text": "איזה שכן?",
+    "note": "בטלפון"
+   },
+   {
+    "id": "ss_z_parcel.03",
+    "char": "rivi",
+    "text": "ברחוב השקד יש שלושים. עשרים ותשעה אמרו \"לא אני\". אחד לא פתח, אבל הווילון זז.",
+    "note": "בטלפון"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "take",
+   "type": "take",
+   "hint": "הרם את החבילה מהמדרכה",
+   "at": {
+    "x": 3260,
+    "z": 1470,
+    "h": 4.71,
+    "label": "החבילה"
+   },
+   "prop": {
+    "kind": "flat_box",
+    "label": "החבילה הארוכה",
+    "heavy": true
+   },
+   "spot": "ground",
+   "keep": true
+  },
+  {
+   "id": "mend",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "מצא את הבית עם הווילון שזז",
+   "at": {
+    "x": 3235.6,
+    "z": 1482.2,
+    "h": 6.282,
+    "label": "הבית עם הווילון"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "men",
+   "type": "talk",
+   "foot": true,
+   "hint": "מצא את הבית עם הווילון שזז",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zmenahem",
+      "to": [
+       0.7,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 3235.6,
+     "z": 1482.2,
+     "h": 6.282
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_parcel.04",
+     "char": "yosef",
+     "text": "ארבעים קילו. \"שולחן גן, שמונה סועדים\". מי ששכח להזמין אורחים, לא שכח להזמין שולחן."
+    },
+    {
+     "id": "ss_z_parcel.05",
+     "char": "ss_zmenahem",
+     "text": "זה לא שלי."
+    },
+    {
+     "id": "ss_z_parcel.06",
+     "char": "yosef",
+     "text": "עוד לא שאלתי."
+    },
+    {
+     "id": "ss_z_parcel.07",
+     "char": "ss_zmenahem",
+     "text": "…זה שלי. אני גר לבד, בחור. אדם לבד שמזמין שולחן לשמונה, השליח מסתכל עליו. אז כתבתי \"השכן\"."
+    },
+    {
+     "id": "ss_z_parcel.08",
+     "char": "yosef",
+     "text": "ומי השכן?"
+    },
+    {
+     "id": "ss_z_parcel.09",
+     "char": "ss_zmenahem",
+     "text": "זאת בדיוק הבעיה. תשע שנים ברחוב, ואני לא יודע."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "בחר איפה יעמוד השולחן",
+   "q": "לאן שמים שולחן לשמונה, כשיש רק אחד?",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "yard",
+     "label": "בחצר, עם השער פתוח",
+     "at": {
+      "x": 3229.3,
+      "z": 1480.4,
+      "h": 4.71,
+      "label": "בחצר"
+     },
+     "lines": [
+      {
+       "id": "ss_z_parcel.10",
+       "char": "ss_zmenahem",
+       "text": "בחצר. ומי ייכנס?"
+      },
+      {
+       "id": "ss_z_parcel.11",
+       "char": "yosef",
+       "text": "מי שיראה שער פתוח. סקרנות זה כוח גדול."
+      }
+     ]
+    },
+    {
+     "id": "walk",
+     "label": "על המדרכה, מול כולם",
+     "at": {
+      "x": 3259.3,
+      "z": 1482.5,
+      "h": 0,
+      "label": "על המדרכה"
+     },
+     "lines": [
+      {
+       "id": "ss_z_parcel.12",
+       "char": "ss_zmenahem",
+       "text": "באמצע הרחוב?! מה יגידו?"
+      },
+      {
+       "id": "ss_z_parcel.13",
+       "char": "yosef",
+       "text": "שלום. זה מה שבדרך כלל אומרים."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "buildA",
+   "if": "choice=yard",
+   "type": "install",
+   "hint": "הרכב את השולחן בחצר",
+   "at": {
+    "x": 3229.3,
+    "z": 1480.4,
+    "h": 4.71,
+    "label": "החצר של מנחם"
+   },
+   "where": "השולחן",
+   "seconds": 6,
+   "label": "מרכיב שולחן",
+   "pose": "work",
+   "helper": [
+    "ss_zmenahem"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_parcel.14",
+     "char": "ss_zmenahem",
+     "text": "נשאר בורג."
+    },
+    {
+     "id": "ss_z_parcel.15",
+     "char": "yosef",
+     "text": "תמיד נשאר בורג."
+    },
+    {
+     "id": "ss_z_parcel.16",
+     "char": "ss_zdaniel",
+     "text": "סליחה, השער היה פתוח… זה שלך? גם אני קיבלתי פעם חבילה בלי שם. התביישתי לשאול."
+    },
+    {
+     "id": "ss_z_parcel.17",
+     "char": "ss_zmenahem",
+     "text": "כמה זמן אתה גר פה?"
+    },
+    {
+     "id": "ss_z_parcel.18",
+     "char": "ss_zdaniel",
+     "text": "שמונה שנים. חשבתי שאתה לא אוהב אנשים."
+    },
+    {
+     "id": "ss_z_parcel.19",
+     "char": "ss_zmenahem",
+     "text": "חשבתי אותו דבר. עליך."
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "built",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "buildB",
+   "if": "choice=walk",
+   "type": "install",
+   "hint": "הרכב את השולחן על המדרכה",
+   "at": {
+    "x": 3259.3,
+    "z": 1482.5,
+    "h": 0,
+    "label": "המדרכה ברחוב השקד"
+   },
+   "where": "השולחן",
+   "seconds": 6,
+   "label": "מרכיב שולחן",
+   "pose": "work",
+   "helper": [
+    "ss_zmenahem"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_parcel.20",
+     "char": "ss_zmenahem",
+     "text": "כולם מסתכלים."
+    },
+    {
+     "id": "ss_z_parcel.21",
+     "char": "yosef",
+     "text": "זה הרעיון."
+    },
+    {
+     "id": "ss_z_parcel.22",
+     "char": "ss_zdaniel",
+     "text": "מה, מותר לשבת פה? מי מחליט?"
+    },
+    {
+     "id": "ss_z_parcel.23",
+     "char": "ss_zmenahem",
+     "text": "אני… אני מחליט? כן. שב. יש עוגה. יש שמונה כיסאות ועוגה אחת."
+    },
+    {
+     "id": "ss_z_parcel.24",
+     "char": "ss_zdaniel",
+     "text": "שמונה שנים אני ממול. חשבתי שאתה לא אוהב אנשים."
+    },
+    {
+     "id": "ss_z_parcel.25",
+     "char": "ss_zmenahem",
+     "text": "חשבתי אותו דבר. עליך."
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "built",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "end",
+   "type": "talk",
+   "hint": "עדכן את ריבי",
+   "kind": "call",
+   "npc": false,
+   "lines": [
+    {
+     "id": "ss_z_parcel.26",
+     "char": "rivi",
+     "text": "נו? מי השכן?",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_z_parcel.27",
+     "char": "yosef",
+     "text": "מתברר שכולם.",
+     "note": "בטלפון"
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 350
+ },
+ "done": [
+  {
+   "do": "msg",
+   "from": "rivi",
+   "text": "הגיעה עוד חבילה לרחוב השקד. כתוב עליה: \"לשולחן\". אני כבר לא שואלת."
+  }
+ ],
+ "world": [
+  {
+   "id": "men0",
+   "npc": "ss_zmenahem",
+   "at": {
+    "x": 3235.6,
+    "z": 1480.6,
+    "h": 3.14
+   },
+   "steps": [
+    "take",
+    "choice"
+   ]
+  },
+  {
+   "id": "danA",
+   "npc": "ss_zdaniel",
+   "at": {
+    "x": 3224.8,
+    "z": 1482.4,
+    "h": 1.2
+   },
+   "steps": [
+    "buildA",
+    "buildA"
+   ]
+  },
+  {
+   "id": "danB",
+   "npc": "ss_zdaniel",
+   "at": {
+    "x": 3257.6,
+    "z": 1484.6,
+    "h": 0.9
+   },
+   "steps": [
+    "buildB",
+    "buildB"
+   ]
+  },
+  {
+   "id": "tA0",
+   "prop": {
+    "kind": "garden_table"
+   },
+   "at": {
+    "x": 3227.2,
+    "z": 1480.9,
+    "h": 3.14,
+    "label": "החצר של מנחם"
+   },
+   "solid": [
+    2.4,
+    1.7
+   ],
+   "if": [
+    "built",
+    "!done",
+    "choice=yard"
+   ]
+  },
+  {
+   "id": "tB0",
+   "prop": {
+    "kind": "garden_table"
+   },
+   "at": {
+    "x": 3259.3,
+    "z": 1480.2,
+    "h": 4.71,
+    "label": "המדרכה ברחוב השקד"
+   },
+   "solid": [
+    2.4,
+    1.7
+   ],
+   "if": [
+    "built",
+    "!done",
+    "choice=walk"
+   ]
+  },
+  {
+   "id": "tableA",
+   "prop": {
+    "kind": "garden_table"
+   },
+   "at": {
+    "x": 3227.2,
+    "z": 1480.9,
+    "h": 3.14,
+    "label": "החצר של מנחם"
+   },
+   "solid": [
+    2.4,
+    1.7
+   ],
+   "if": [
+    "done",
+    "choice=yard"
+   ]
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "פתוח.",
+    "sub": "גם כשסגור. — מנחם",
+    "w": 1.4,
+    "h": 0.6,
+    "bg": "#2f6f6a",
+    "fg": "#fff4dc"
+   },
+   "at": {
+    "x": 3224.4,
+    "z": 1482.7,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=yard"
+   ]
+  },
+  {
+   "id": "menA",
+   "npc": "ss_zmenahem",
+   "at": {
+    "x": 3229.4,
+    "z": 1480.6,
+    "h": 3.3
+   },
+   "if": [
+    "done",
+    "choice=yard"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_parcel.28",
+     "char": "ss_zmenahem",
+     "text": "היו פה אתמול אחד־עשר. על שולחן לשמונה. שברנו את השולחן? לא. שברנו שיא."
+    },
+    {
+     "id": "ss_z_parcel.29",
+     "char": "ss_zmenahem",
+     "text": "דניאל מביא קפה. אני מביא את הבורג שנשאר. לזיכרון."
+    }
+   ]
+  },
+  {
+   "id": "tableB",
+   "prop": {
+    "kind": "garden_table"
+   },
+   "at": {
+    "x": 3259.3,
+    "z": 1480.2,
+    "h": 4.71,
+    "label": "המדרכה ברחוב השקד"
+   },
+   "solid": [
+    2.4,
+    1.7
+   ],
+   "if": [
+    "done",
+    "choice=walk"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "ישיבה: מותרת",
+    "sub": "פינוי המקום: אסור. — רחוב השקד",
+    "w": 1.6,
+    "h": 0.6,
+    "bg": "#1f4f8a",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 3260.4,
+    "z": 1484.2,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=walk"
+   ]
+  },
+  {
+   "id": "menB",
+   "npc": "ss_zmenahem",
+   "at": {
+    "x": 3260.9,
+    "z": 1477.6,
+    "h": 4.4
+   },
+   "if": [
+    "done",
+    "choice=walk"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_parcel.30",
+     "char": "ss_zmenahem",
+     "text": "שב! לא משנה מי אתה. גם אני לא ידעתי מי אתה."
+    },
+    {
+     "id": "ss_z_parcel.31",
+     "char": "ss_zmenahem",
+     "text": "נהג אוטובוס עצר פה אתמול. לא תחנה. עוגה."
+    }
+   ]
+  }
+ ],
+ "card": false
+}
