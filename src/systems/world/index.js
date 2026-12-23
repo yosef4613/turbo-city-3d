@@ -17,6 +17,8 @@ import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
+import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
+import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 
 const SIZE = WORLD_SIZE;
@@ -257,6 +259,8 @@ export default function create() {
           cableKeep = cc.keepOut;
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
+      // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
+      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
@@ -265,6 +269,7 @@ export default function create() {
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
+        for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try {
           const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
