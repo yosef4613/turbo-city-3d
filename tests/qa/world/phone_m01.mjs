@@ -23,5 +23,9 @@ for (let i = 0; i < 30; i++) { const a = await g.ev(() => window.__TC3D.api('mis
 await g.step(20); await out('f_drive');
 for (let i = 0; i < 6; i++) { const v = await g.ev(() => { const T = window.__TC3D, a = T.api('missions').active(); return a && a.needVid ? T.api('vehicles').get(a.needVid) : null; }); if (!v) break; await walkTo(v.x, v.z, 3, 8); await g.tap('KeyE'); await g.step(90); if (await g.ev(() => window.__TC3D.api('player').vehicle())) break; }
 await out('g_in'); await g.hold('KeyW', 200); await out('h_go');
+const ride = () => g.ev(() => { const T = window.__TC3D; const r = T.api('npc').riding && T.api('npc').riding('zeev'); return { r, m: (T.api('missions').active() || {}).id, step: (T.api('missions').active() || {}).index }; });
+await g.page.waitForTimeout(900); await g.step(120); await g.page.waitForTimeout(500); await g.step(200); console.log('זאב ברכב:', JSON.stringify(await ride())); await g.shot('m01_i_ride');
+await g.ev(() => { const T = window.__TC3D, t = T.api('missions').active().target; T.api('player').teleport(t.x + 60, t.z, -Math.PI / 2); }); await g.step(60); console.log('אחרי קפיצה:', JSON.stringify(await ride()));
+await g.ev(() => { const T = window.__TC3D, t = T.api('missions').active().target; T.api('player').teleport(t.x + 4, t.z, -Math.PI / 2); }); await g.step(200); console.log('במוסך:', JSON.stringify(await ride())); await g.shot('m01_j_garage'); await g.step(240); await g.shot('m01_k_after'); console.log(JSON.stringify(await ride()), JSON.stringify(await g.ev(() => window.__TC3D.api('npc').get('zeev'))));
 if (g.errors.length) console.log('שגיאות', g.errors.slice(0, 4));
 await g.end();

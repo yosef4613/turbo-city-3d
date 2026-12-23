@@ -9,6 +9,7 @@ import { createTitle } from './title.js';
 import { createFilm } from './film.js';
 import { createTutorial } from './tutorial.js';
 import { createSteps } from './steps.js';
+import { createZeevRide } from './zeev_ride.js';
 
 const BOOT_KEY = 'opening.boot';
 const START_TOD = 7.3;
@@ -25,6 +26,7 @@ export function attachOpening(U) {
   const tutorial = createTutorial(U);
   const steps = createSteps(U, tutorial); // הדרכה בצעדים למשחק חדש (7 צעדים, אפשר לדלג)
   const film = createFilm(U, { logo: mountLogo });
+  const ride = createZeevRide(U); // זאב יושב ליד יוסף בנסיעה הראשונה
   const title = createTitle(U, slots, {
     continueGame, loadSlot, newGame,
     onStart: () => { perfReset(); film.preload(); }, // השורות של הסרט נטענות כבר במסך הפתיחה
@@ -189,9 +191,10 @@ export function attachOpening(U) {
   on('core:saved', (e) => slots.onCoreSaved(e));
   on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
-  on('mission:step', (e) => { if (e.id !== 'm01') return; if (e.index >= 1) film.talked(); if (e.index >= 2) { film.adoptPickup(0); film.releaseStage(); } });
-  on('mission:completed', (e) => { if (e.id === 'm01') film.releaseStage(); });
-  on('mission:failed', (e) => { if (e.id === 'm01') film.releaseStage(); });
+  on('mission:step', (e) => { if (e.id !== 'm01') return; if (e.index >= 1) film.talked(); if (e.index >= 2) { film.adoptPickup(0); film.releaseStage(); ride.drive(); } });
+  on('mission:started', (e) => { if (e.id !== 'm01') ride.otherMission(); });
+  on('mission:completed', (e) => { if (e.id === 'm01') { film.releaseStage(); ride.done(); } });
+  on('mission:failed', (e) => { if (e.id === 'm01') { film.releaseStage(); ride.done(); } });
 
   // בדיקות / שליטה מבחוץ
   on('opening:title', (e) => { if (e.on === false) title.stop(); else { S.mode = 'menu'; U.api('core', 'setMode', 'menu'); title.start(); } });
@@ -249,6 +252,7 @@ export function attachOpening(U) {
       film.dispose();
       tutorial.dispose();
       steps.dispose();
+      ride.dispose();
       perfRestore();
     },
   };

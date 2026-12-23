@@ -19,7 +19,7 @@
   direction: rtl; zoom: var(--ui-k); opacity: 0; transform: translateX(-8px); transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease);
 }
 .tcui .kbar.on { opacity: 1; transform: none; }
-.tcui .kbar.slim .kb-row:not(.f1) { display: none; }
+.tcui .kbar.slim .kb-row:not(.f1), .tcui .kbar.tut .kb-row:not(.f1):not(.hot) { display: none; }
 .tcui .mb-foot small { white-space: nowrap; }
 .tcui .kbar .kb-row {
   display: flex; align-items: center; gap: 9px; padding: 4px 10px 4px 6px; border-radius: 10px;
