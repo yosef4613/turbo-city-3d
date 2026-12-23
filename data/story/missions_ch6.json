@@ -32,7 +32,7 @@
      "stage": "m26_drive",
      "hint": "הבא את השטר לעירייה לפני החתימה — דרך מטה המשטרה",
      "poi": "city_hall",
-     "time": 175,
+     "time": 205,
      "talk": {
       "go": {
        "kind": "msg",

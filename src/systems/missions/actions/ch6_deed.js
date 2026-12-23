@@ -494,7 +494,7 @@ function m26Drive(k) {
       for (const c of suvs) { c.tick(dt, home < 90 ? -1e9 : s2); if (home < 150) c.drop('time'); }
       const u = s2 / L2;
       if (way >= 1 && u > 0.42) talk('gideon');
-      if (u > 0.8) talk('pen');
+      if (u > 0.88) talk('pen');
       // הניידת מאחור: שומרת על כ-35 מ'
       const q = pdrv && k.vehicle(police);
       if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
@@ -1337,12 +1337,17 @@ function m27Build(k) {
   };
   // הרכב שהביא את החלקים נשאר באמצע הכביש שבו השיעור מתחיל: בזמן צילום ההתנעה הוא עובר לשולי הכביש, מאחור
   function parkOld() {
-    const net = E.env().net, g = k.poi('garage_turbo'), q = net.nearest(g.x, g.z, { maxDist: 90 }), to = pointAlong(net.route(q || g, { x: 1146, z: 2254 }) || [[g.x, g.z], [g.x - 1, g.z]], 2), id = k.V.nearest(g.x, g.z, 45, (o) => o.id !== vid && o.driver !== 'ai');
+    const net = E.env().net, g = k.poi('garage_turbo'), q = net.nearest(g.x, g.z, { maxDist: 90 });
     try { E.api('traffic').clearArea(g.x, g.z, 60); } catch { /* */ }
-    const v = id && k.vehicle(id); if (!v || !q) return;
-    const far = rel({ x: q.x, z: q.z, h: to.heading }, 0, -48), n = net.nearest(far.x, far.z, { maxDist: 40 }) || far, s = { ...rel({ x: n.x, z: n.z, h: to.heading }, 3.4, 0), h: to.heading };
-    if (dist(v, q) < 60) k.V.teleport(id, { x: s.x, z: s.z, heading: s.h });
-    k.V.setControls(id, { brake: 1, handbrake: 1 });
+    if (!q) return;
+    const path = net.route(q, { x: 1146, z: 2254 }) || [[q.x, q.z], [q.x - 1, q.z]], h = pointAlong(path, 2).heading, lens = runLengths(path);
+    // כל רכב עומד (לא של התנועה) בין החצר לבין שוקי
+    const inWay = (v) => { const pr = progressOn(path, lens, v.x, v.z, 1, path.length); return v.id === CARGO.vid ? dist(v, q) < 45 : dist(v, q) < 45 && pr.dist < 5; };
+    let back = 48;
+    for (const v of (k.V.list ? k.V.list() : []).filter((o) => o.id !== vid && o.driver !== 'ai' && inWay(o))) {
+      const far = rel({ x: q.x, z: q.z, h }, 0, -back), n = net.nearest(far.x, far.z, { maxDist: 40 }) || far, s = rel({ x: n.x, z: n.z, h }, 3.4, 0);
+      k.V.teleport(v.id, { x: s.x, z: s.z, heading: h }); k.V.setControls(v.id, { brake: 1, handbrake: 1 }); back += 9;
+    }
   }
   function reveal() { const o = obj(); if (!o) return; for (const c of o.children) { if (c.isInstancedMesh) c.count = 4; else if (c.position.y) { c.position.y = 0; c.updateMatrix(); } c.visible = c.visible || c.isInstancedMesh; } }
   // בכל פריים, אחרי שהרכב צויר: מה נראה ואיפה
