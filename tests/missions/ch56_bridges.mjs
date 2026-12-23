@@ -15,6 +15,7 @@ await p.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.
 await p.evaluate(() => {
   const T = window.__TC3D, M = T.api('missions'), pad = (i) => 'm' + String(i).padStart(2, '0');
   for (let i = 1; i <= 20; i++) { M.start(pad(i), { force: true, cut: true }); T.stepOnly(2); M.complete(); T.stepOnly(2); }
+  M._debug.comms.reset(); // שורות של משימות שדילגנו עליהן בשנייה
 });
 // משימות ביניים ברצף (הבית, המוסך) — לא שלנו
 const EXPECT = { m21: ['garage_turbo', 13, 18, 'car'], m22: [null, 19, 24], m23: [null, 19, 24], m24: [null, 19, 24], m25: [null, 19, 24], m26: ['archive', 11, 14, 'car'], m27: ['garage_turbo', 7, 11, 'car'], m28: ['airport_terminal', 20, 24, 'car'], m29: ['radio_station', 17, 20, 'car'], m30: ['city_square', 20, 24, 'car'] };
@@ -28,7 +29,7 @@ for (let i = 21; i <= 30; i++) {
       T.stepOnly(60);
       const a = M.active();
       if (a && a.id === id) break;
-      if (a) { between.push(a.id); M.complete(); continue; }
+      if (a) { between.push(a.id); M._debug.comms.reset(); M.complete(); continue; }
       const av = M.available().filter((x) => x.kind === 'story');
       if (av.length && !/^m\d\d$/.test(av[0].id)) { between.push(av[0].id); M.start(av[0].id, { force: true }); T.stepOnly(3); M.complete(); sec = 0; continue; }
       if (sec > 4 && sec % 8 === 0) { T.input.tap('mission'); ans++; T.stepOnly(2); }
@@ -36,7 +37,7 @@ for (let i = 21; i <= 30; i++) {
     T.stepOnly(200);
     const a = M.active(), q = P.position(), g = at && W.poi(at), s = T.state();
     const o = { ok: !!a && a.id === id, sec, ans, between, tod: s.tod, day: s.day, d: g ? Math.round(Math.hypot(g.x - q.x, g.z - q.z)) : null, car: !!P.vehicle() };
-    if (o.ok) { M.complete(); T.stepOnly(30); }
+    if (o.ok) { M._debug.comms.reset(); M.complete(); T.stepOnly(30); }
     return o;
   }, { id, at });
   const why = [];
