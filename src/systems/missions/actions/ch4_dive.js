@@ -32,6 +32,18 @@ const spray = (E, M) => scoped(E, M, 'spray', () => createSpray(E));
 const dive = (E, M) => scoped(E, M, 'dive', () => createDive(E));
 const dolphinVid = (E, M) => { const p = E.pos(); return p.vid || (M.vehicles && M.vehicles.boat_motor) || null; };
 
+// שלבי הים מתחילים בסירה ובמים: מי שנכנס לשלב ביבשה (ניסיון חוזר, אתחול) — ברכב יוצא ממנו ועובר לסירה, ומהמזח הסירה עוברת למקום
+function seatInBoat(E, M, at) {
+  const p = E.pos(), Va = V(E), isBoat = (id) => { const v = id && Va.get(id); return !!v && (Va.spec(v.type) || {}).kind === 'boat'; };
+  if (isBoat(p.vid)) { if (!E.isWater(p.x, p.z)) Va.teleport(p.vid, at); return; }
+  if (!p.vid) return; // ברגל — המנוע מכוון אל הסירה (st.req)
+  let b = M.vehicles.boat_motor;
+  if (!isBoat(b)) b = Va.spawn('motorboat', at, { driver: 'none' });
+  if (!b) return;
+  M.vehicles.boat_motor = b;
+  Va.teleport(b, at); P(E).exit(true); P(E).enter(b, true);
+}
+
 // ================= מהבית אל הסירה: עובד גם כשכבר עומדים במרינה (ישר אחרי m19) =================
 const to_boat = {
   enter(M, s, st, E) {
@@ -54,8 +66,8 @@ const to_boat = {
   },
   // G: קפיצה לכניסה של המרינה (ביבשה, עם הרכב), ומשם ברגל
   travel(M, s, st, E) { if (dist(E.pos(), (st && st.dk) || marinaDock(E)) < 260) return false; /* גם בזמן שיחת הפתיחה, לפני enter */ const q = E.place('marina', 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); return true; },
-  target(M, s, st, E) { const b = V(E).get(M.vehicles.boat_motor), p = E.pos(), q = b && dist(p, b) < 420 ? b : st.dk, w = p.vid && dist(p, st.dk) > 90 ? null : pierWay(E, p); return w || { x: q.x, z: q.z, radius: 4, label: '"הדולפין"' }; },
-  objective(M, s, st, E) { const p = E.pos(), b = V(E).get(M.vehicles.boat_motor), d = dist(p, b && dist(p, b) < 90 ? b : st.dk); return d > 90 ? 'מהר למרינה — גדעון כבר בסירה' : p.vid ? 'צא מהרכב ורוץ אל "הדולפין" (E)' : d > 4.9 ? 'רוץ על המזח אל "הדולפין"' : 'E — עלה ל"דולפין"'; },
+  target(M, s, st, E) { const b = V(E).get(M.vehicles.boat_motor), p = E.pos(), q = b && dist(p, b) < 420 ? b : st.dk, g = E.place('marina', 'road'), w = p.vid && g && dist(p, st.dk) > 135 ? { x: g.x, z: g.z, radius: 14, label: 'המרינה' } : pierWay(E, p); return w || { x: q.x, z: q.z, radius: 4, label: '"הדולפין"' }; },
+  objective(M, s, st, E) { const p = E.pos(), b = V(E).get(M.vehicles.boat_motor), d = dist(p, b && dist(p, b) < 90 ? b : st.dk); return d > (p.vid ? 135 : 90) ? 'מהר למרינה — גדעון כבר בסירה' : p.vid ? 'צא מהרכב ורוץ אל "הדולפין" (E)' : d > 4.9 ? 'רוץ על המזח אל "הדולפין"' : 'E — עלה ל"דולפין"'; },
   exit() {},
 };
 
@@ -120,8 +132,7 @@ const wreck_dive = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     st.phase = 'go'; st.req = BOAT; st.t = 0; st.cam = createCam(E); noYoni(E, M);
-    const p = E.pos();
-    if (p.vid && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, marinaDock(E));
+    seatInBoat(E, M, marinaDock(E));
     E.weather('clear');
   },
   travel(M, s, st, E) { const p = E.pos(); if (st.phase !== 'go' || !p.vid || dist(p, ANCHOR) < 500) return false; E.travelTo({ x: ANCHOR.x + 90, z: ANCHOR.z - 150, heading: headingOf(-90, 150) }); return true; },
@@ -344,7 +355,7 @@ const boat_escape = {
   wantsInteract: (M, s, st) => st.phase === 'flinch',
   enter(M, s, st, E) {
     st.phase = 'show'; st.req = BOAT; st.t = 0; st.cam = createCam(E); noYoni(E, M);
-    const p = E.pos(); if (p.vid && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, { x: ANCHOR.x, z: ANCHOR.z, heading: headingOf(GATE.x - ANCHOR.x, GATE.z - ANCHOR.z) });
+    seatInBoat(E, M, { x: ANCHOR.x, z: ANCHOR.z, heading: headingOf(GATE.x - ANCHOR.x, GATE.z - ANCHOR.z) });
   },
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); namePlate(E, M);
@@ -435,6 +446,11 @@ const pier_chest = {
     st.box = chestOf(E); // בוקר: השמש נמוכה מעל הבניינים (לא קופצים בזמן)
     if (!st.box) { st.box = dressChest(REAL.spawnProp(REAL.rt(E), 'chest', {}, { ...st.spot, h: Math.PI / 2 })); st.phase = 'open'; }
   },
+  // יוסף מול התיבה, 1.12 מ' ממרכזה, פנים אליה — גם אם עמד בדיוק על המקום שלה
+  stand(st, E) {
+    const p = E.pos(), q = st.spot, L = dist(p, q), ux = L > 0.25 ? (p.x - q.x) / L : -1, uz = L > 0.25 ? (p.z - q.z) / L : 0;
+    st.me = { x: q.x + ux * 1.12, z: q.z + uz * 1.12 }; st.a = headingOf(-ux, -uz); P(E).teleport(st.me.x, st.me.z, st.a);
+  },
   boatAt(st, E) { const v = st.box && st.box.vid && V(E).get(st.box.vid); return v ? { x: v.x, z: v.z } : st.dk; },
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); st.cam.tick(dt);
@@ -460,34 +476,41 @@ const pier_chest = {
   },
   shot(st, n) {
     const q = st.spot, a = st.a, y = q.y, rx = Math.cos(a), rz = Math.sin(a), fx = fwdX(a), fz = fwdZ(a), m = st.me; // a — הכיוון מיוסף אל התיבה
-    if (n === 0) st.cam.go({ x: q.x + rx * 2.7 + fx * 1.1, y: y + 1.5, z: q.z + rz * 2.7 + fz * 1.1, lx: q.x - fx * 0.3, ly: y + 0.5, lz: q.z - fz * 0.3, fov: 44 }, { x: q.x + rx * 1.5 + fx * 0.95, y: y + 1.35, z: q.z + rz * 1.5 + fz * 0.95, lx: q.x, ly: y + 0.38, lz: q.z, fov: 42 }, 2.6);
+    if (n === 0) { // מהצד של יוסף: הוא, המנעול, והמכסה שנפתח ממנו והלאה
+      const C = (side, f, h, lf, ly, fov) => ({ x: q.x + rx * side + fx * f, y: y + h, z: q.z + rz * side + fz * f, lx: q.x + fx * lf, ly: y + ly, lz: q.z + fz * lf, fov });
+      st.cam.go(C(2.7, -0.7, 1.5, -0.45, 0.7, 46), C(1.75, -0.75, 1.55, -0.3, 0.5, 46), 2.6);
+    }
     else st.cam.go({ x: m.x - fx * 0.55 + rx * 1.0, y: y + 1.95, z: m.z - fz * 0.55 + rz * 1.0, lx: m.x + fx * 0.6 + rx * 0.1, ly: y + 1.12, lz: m.z + fz * 0.6 + rz * 0.1, fov: 46 }, { x: m.x - fx * 0.25 + rx * 0.62, y: y + 1.82, z: m.z - fz * 0.25 + rz * 0.62, lx: m.x + fx * 0.62 + rx * 0.12, ly: y + 1.14, lz: m.z + fz * 0.62 + rz * 0.12, fov: 40 }, 7);
   },
   interact(M, s, st, E) {
-    const p = E.pos(), c = REAL.rt(E); if (p.vid) { if (st.phase !== 'off') return false; P(E).exit(); return true; } // גם F מוריד למזח
+    const p = E.pos(), c = REAL.rt(E); if (p.vid) { if (!pier_chest.aboard(st, E)) return false; P(E).exit(); return true; } // גם F מוריד למזח
     if (st.phase === 'pick' && near(p, pier_chest.boatAt(st, E), 6)) {
       c.cargo = c.cargo.filter((q) => q !== st.box); st.box.state = 'carry'; st.box.vid = null; c.hand = st.box; P(E).setAction('carryHeavy', { prop: st.box.group }); REAL.act(M, s, E, 'unload', st.box); st.phase = 'carry'; sfx(E, 'pickup', 0.7); E.stepChanged(M); return true;
     }
     if (st.phase === 'carry' && near(p, st.spot, 2.4)) {
-      P(E).setAction(null, { prop: null }); c.hand = null; REAL.placeAt(c, st.box, { ...st.spot, h: headingOf(p.x - st.spot.x, p.z - st.spot.z) + Math.PI }); st.box.state = 'placed'; REAL.act(M, s, E, 'place', st.box); st.phase = 'open'; sfx(E, 'bump', 0.6); E.stepChanged(M); return true;
+      P(E).setAction(null, { prop: null }); c.hand = null; if (dist(p, st.spot) < 1.12) pier_chest.stand(st, E); /* לא מניחים אותה על הרגליים */ { const w = E.pos(); REAL.placeAt(c, st.box, { ...st.spot, h: headingOf(st.spot.x - w.x, st.spot.z - w.z) }); } st.box.state = 'placed'; REAL.act(M, s, E, 'place', st.box); st.phase = 'open'; sfx(E, 'bump', 0.6); E.stepChanged(M); return true;
     }
     if (st.phase === 'open' && near(p, st.spot, 2.4)) {
       st.phase = 'look'; st.t = 0; REAL.setMark(c, null); { const b = typeof document !== 'undefined' && document.querySelector('.tcui .banner'); if (b) b.classList.remove('on'); } // כותרת שנשארה (הניצחון במירוץ) לא יושבת על התמונה
       lockPlayer(E, true);
-      const L = dist(p, st.spot) || 1, ux = L > 0.05 ? (p.x - st.spot.x) / L : -1, uz = L > 0.05 ? (p.z - st.spot.z) / L : 0; st.me = { x: st.spot.x + ux * 1.12, z: st.spot.z + uz * 1.12 }; st.a = headingOf(-ux, -uz); P(E).teleport(st.me.x, st.me.z, st.a);
-      REAL.placeAt(c, st.box, { ...st.spot, h: st.a + Math.PI }); P(E).setAction('inspect'); REAL.act(M, s, E, 'inspect', st.box); pier_chest.shot(st, 0); E.stepChanged(M); return true;
+      pier_chest.stand(st, E);
+      REAL.placeAt(c, st.box, { ...st.spot, h: st.a }); P(E).setAction('inspect'); REAL.act(M, s, E, 'inspect', st.box); pier_chest.shot(st, 0); E.stepChanged(M); return true;
     }
     return false;
   },
+  // עדיין בסירה (או ברכב) ליד המזח: קודם יורדים. שמירה שנטענה כשיוסף בסירה פותחת ישר בשלב התיבה, ו-F לא עשה שם כלום
+  aboard(st, E) { const p = E.pos(); return !!p.vid && (st.phase === 'off' || dist(p, st.spot) < 25); },
   target(M, s, st, E) {
     const p = E.pos();
+    if (pier_chest.aboard(st, E)) return null;
     if (st.phase === 'pick') { const b = pier_chest.boatAt(st, E); return near(p, b, 5.6) ? null : { x: b.x, z: b.z, radius: 4.5, label: 'התיבה' }; }
     if (st.phase === 'carry' || st.phase === 'open') return near(p, st.spot, 2.1) ? null : { x: st.spot.x, z: st.spot.z, radius: 1.4, label: st.phase === 'carry' ? 'המקום על המזח' : 'התיבה' };
     return null;
   },
   objective(M, s, st, E) {
     const k = KEY(), t = pier_chest.target(M, s, st, E);
-    if (st.phase === 'off') return E.pos().vid ? 'E — רד מהסירה למזח' : 'גש אל הסירה';
+    if (pier_chest.aboard(st, E) && st.phase !== 'look') return 'E — רד מהסירה למזח';
+    if (st.phase === 'off') return 'גש אל הסירה';
     if (st.phase === 'pick') return t ? 'גש אל הסירה' : `${k} — הרם את התיבה`;
     if (st.phase === 'carry') return t ? 'שא את התיבה אל המזח' : `${k} — הנח את התיבה`;
     if (st.phase === 'open') return t ? 'גש אל התיבה' : `${k} — פתח את התיבה`;

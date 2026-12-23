@@ -3,7 +3,8 @@
 import { makeHumanMaterial } from './human_mat.js';
 
 export function createOnePass(char) {
-  const m = makeHumanMaterial('yosef-onepass', { value: 0.07 });
+  const fill = { value: 0.07 }, m = makeHumanMaterial('yosef-onepass', fill);
+  m.userData.fill = fill; // הבתים והמגדל מגבירים בלילה (shared/interior_surf.js · lightHero)
   m.map = char.material.map;
   m.envMapIntensity = 0.34;
   return m;

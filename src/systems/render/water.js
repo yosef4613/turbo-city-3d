@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
 import { PALM_POLYS } from '../../shared/palm.js';
 import { atmoUniforms } from './atmo.js';
+import { buildSectors, sectorRange } from './water_cull.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
 // מעל פני הים של המחולל: מונע "הבהוב" מול משטחים שטוחים בגובה 0 (קרקע הגיבוי, הים השטוח שלה ב-0.05)
@@ -102,7 +103,14 @@ function bakeShore(R, G, N, k, lakes) {
   return out;
 }
 
+// lakes === 'later' — המים נבנים לפני שהעולם נטען (render.init) ומוחלפים ב-world:loaded: טקסטורות של פיקסל אחד, בלי האפייה
+function bareMask() {
+  const px = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; return t; };
+  const n = WGRID.n * WGRID.n;
+  return { mask: px(0, 0, 0, 0), flow: px(128, 128, 0, 255), grid: new Uint8Array(n), wdist: new Float32Array(n).fill(1e9) };
+}
 export function bakeMask(lakes) {
+  if (lakes === 'later') return bareMask();
   const N = MASK.res, k = N / MASK.size;
   const sea = makeCanvas(N), g = sea.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
@@ -212,7 +220,9 @@ export function waterDist(wdist, x, z) {
 // ---------- טקסטורת הגלים (מתאחה) ----------
 // RG — הנורמל האופקי (סטיית תקן קבועה), B — גובה, A — תחרת קצף (הקירות של תאי Worley, בשני גדלים). הגלים — רכסים חדים
 // ועמקים רחבים (exp(sin)), רובם בערך לאותו כיוון; השיידר דוגם בסיבובים ובגדלים שונים, כך שהחזרה לא נראית.
-export function makeNormalTexture(n = 256) {
+let normalData = null; // הנתונים נשמרים — המים נבנים פעמיים בעלייה
+function normalPixels(n) {
+  if (normalData && normalData.length === n * n * 4) return normalData;
   let seed = 9173;
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const TAU = Math.PI * 2, NN = n * n, H = new Float32Array(NN), DX = new Float32Array(NN), DY = new Float32Array(NN);
@@ -251,7 +261,11 @@ export function makeNormalTexture(n = 256) {
     data[q] = b8(0.5 - DX[j] * ks); data[q + 1] = b8(0.5 - DY[j] * ks);
     data[q + 2] = b8((H[j] - lo) / (hi - lo)); data[q + 3] = b8(lace[j]);
   }
-  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  normalData = data;
+  return data;
+}
+export function makeNormalTexture(n = 256) {
+  const t = new THREE.DataTexture(normalPixels(n), n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -664,7 +678,7 @@ const WAVES = [
 ];
 
 // weak — כרטיס מסך משולב חלש (השתקפות זולה בכל רמה) · refl — כפייה לבדיקות/השוואה: 'all' | 'full' | 'cheap' | 'off'
-export function createWater({ quality = 'high', lakes = null, weak = false, refl = null } = {}) {
+export function createWater({ quality = 'high', lakes = null, weak = false, refl = null, sectors = true } = {}) {
   const force = ['all', 'full', 'cheap', 'off'].includes(refl) ? refl : null;
   const baked = bakeMask(lakes);
   const normal = makeNormalTexture(256);
@@ -723,7 +737,14 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   });
   material.alphaToCoverage = true;
   const sizes = { high: 170, medium: 130, low: 100 };
-  let grid = makeGrid(sizes[quality] || 200), coarse = null;
+  // r4-low (water_cull.js): מצויר רק הטריז שבתמונה. ‏sectors = false (‏?wsec=0) — כל הרשת
+  function newGrid(n) {
+    const g = makeGrid(n), G = g.geometry;
+    g.sec = sectors ? buildSectors(G.attributes.position.array, G.index.array, g.spacing) : null;
+    if (g.sec) { G.setIndex(new THREE.BufferAttribute(g.sec.index, 1)); G.setDrawRange(0, g.sec.full); G.userData.full = g.sec.full; }
+    return g;
+  }
+  let grid = newGrid(sizes[quality] || 200), coarse = null;
   const mesh = new THREE.Mesh(grid.geometry, material);
   // השם הזה — world מסתיר את המים הבסיסיים שלו כשהוא קיים בסצנה
   mesh.name = 'render:water';
@@ -1068,22 +1089,24 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     lastPos.set(1e9, 0, 0);
   }
 
+  let cam0 = null;
+  const range = (g, cam) => { if (g.sec) sectorRange(g.sec, g.geometry, cam); };
   const out = {
     mesh,
+    bare: lakes === 'later', // מסכה ריקה — חייבים להחליף לפני הציור הראשון
     uniforms,
     renderReflection,
     // r4-fast2x: מים מוסתרים לגמרי — רשת דלילה (6 אלף משולשים ולא 180 אלף): מספיקה לשאילתת ההסתרה של הפריים הבא
     setSeen(on) {
-      if (!coarse) coarse = makeGrid(56);
+      if (!coarse) { coarse = newGrid(56); if (cam0) range(coarse, cam0); }
       const g = on ? grid.geometry : coarse.geometry;
       if (mesh.geometry !== g) mesh.geometry = g;
       if (!on) uniforms.uReflOn.value = 0;
     },
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
-      const n = sizes[q] || 200;
       grid.geometry.dispose();
-      grid = makeGrid(n);
+      grid = newGrid(sizes[q] || 200);
       mesh.geometry = grid.geometry;
       curQ = q; weakGpu = !!isWeak;
       applyCfg();
@@ -1092,6 +1115,9 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     follow(cam) {
       const s = grid.spacing;
       mesh.position.set(Math.round(cam.position.x / s) * s, 0, Math.round(cam.position.z / s) * s);
+      cam0 = cam;
+      cam.updateMatrixWorld();
+      range(grid, cam); if (coarse) range(coarse, cam);
     },
     reflStats: () => ({ ...RS, scale: reflCfg ? reflCfg.scale : 0, every: reflCfg ? reflCfg.every : 0, on: Math.round(uniforms.uReflOn.value * 100) / 100 }),
     // לבדיקות: המועמדים (אריחים / ציוני דרך) ומה נכנס, מנקודת הסינון האחרונה
@@ -1123,5 +1149,6 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   // לכלי המדידה (tests/perf/calls.mjs): דרך הרשת בסצנה, בלי להרחיב את ה-api של render
   mesh.userData.reflStats = out.reflStats;
   mesh.userData.reflDebug = out.reflDebug;
+  mesh.userData.first = false; // לבדיקה (low_check.mjs): סדר הציור הקודם — המים לפני הכבישים גם ב-low
   return out;
 }

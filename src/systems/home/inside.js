@@ -5,7 +5,7 @@
 //  · INSIDE — חומר אחד וזכוכית אחת לשני הבתים, נשמרים לכל אורך המשחק (התוכנית לא מתקמפלת שוב).
 import * as THREE from 'three';
 import { K } from './geom.js';
-import { SURF, createSurfMaterial, createSurfUniforms, applyBake } from '../../shared/interior_surf.js';
+import { lightHero, heroBack, SURF, createSurfMaterial, createSurfUniforms, applyBake } from '../../shared/interior_surf.js';
 
 export { SURF };
 // סוג חומר של interior_surf בתור k של הבונה: S.marble, S.books…
@@ -279,7 +279,7 @@ export function mountInside(b, group, ceil) {
   group.updateMatrixWorld(true);
   u.uInv.value.copy(group.matrixWorld).invert();
 }
-export function unmountInside() { yosefBack(); if (TEX) { TEX.dispose(); TEX = null; } }
+export function unmountInside() { heroBack(); if (TEX) { TEX.dispose(); TEX = null; } }
 const DAY = { amb: [0.7, 0.69, 0.67], ambG: [0.54, 0.495, 0.44], lamp: [0.66, 0.56, 0.41], day: [1.3, 1.2, 1.02] }, NIGHT = { amb: [0.72, 0.61, 0.49], ambG: [0.54, 0.42, 0.31], lamp: [1.18, 0.88, 0.57], day: [0, 0, 0] };
 export function insideFrame(nf, dt = 0.016) {
   const { u, glass } = INSIDE(), L = (a, b, i) => a[i] + (b[i] - a[i]) * nf;
@@ -291,21 +291,11 @@ export function insideFrame(nf, dt = 0.016) {
   const g = 1 - 0.55 * nf; glass.color.setRGB(0.72 * g, 0.84 * g, 0.89 * g);
 }
 
-// האור על יוסף בפנים: החומר שלו (player/onepass.js) מואר רק מאור השמיים, ולכן בלילה הוא כמעט שחור בחדר מואר.
-// אם החומר חושף את "המילוי" שלו (mat.userData.fill — Color), הוא מקבל את אור המנורות
-let YM = null, ymT = 0, YF = null;
-const yosefMat = () => { const m = YM && YM.parent ? YM.material : null; return m && !Array.isArray(m) && m.name === 'yosef-onepass' ? m : null; };
-export function lightYosef(scene, nf) {
-  if (!scene) return;
-  if (!yosefMat() && ++ymT % 90 === 1) { YM = null; scene.traverse((o) => { if (!YM && o.isMesh && o.material && o.material.name === 'yosef-onepass') YM = o; }); } // חיפוש נדיר (פעם ב-90 פריימים)
-  const m = yosefMat(), f = m && m.userData.fill; if (!f || !f.isColor) return;
-  if (!YF) YF = { f, was: f.clone() };
-  f.setRGB(0.12 + 0.36 * nf, 0.1 + 0.27 * nf, 0.08 + 0.17 * nf);
-}
-const yosefBack = () => { if (YF) { YF.f.copy(YF.was); YF = null; } }; // ביציאה — כמו שהיה
 
 // ---------- צבעים ----------
 export const hex = (s) => (typeof s === 'string' ? parseInt(s.slice(1), 16) : s);
 export const mul = (c, k) => { const f = (s) => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * k))); return (f(16) << 16) | (f(8) << 8) | f(0); };
 export const mix = (a, b, k) => { const f = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
 export const rnd = (seed) => { let a = (Math.round(seed * 1000) * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+export const lightYosef = lightHero;

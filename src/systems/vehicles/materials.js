@@ -91,13 +91,15 @@ vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
 		float dn = abs( R.x ) + abs( R.z ) + 1e-3;
 		float u = ( R.x / dn + ( R.z < 0.0 ? 2.0 : 0.0 ) + 1.0 ) * ( R.z < 0.0 ? - 7.0 : 7.0 );
 		float id = floor( u ), fu = u - id;
-		float hA = tcH12( vec2( id, 3.71 ) ), hB = tcH12( vec2( id, 9.13 ) );
-		float top = 0.05 + 0.34 * hA * hA + 0.05 * step( 0.5, fract( fu * 2.0 + hB ) );
-		float wl = w + 0.012;
+		// הגבהים עוברים ברכות מגוש לגוש (בלי מדרגות — על מכסה המנוע והגג ההחזרה נמתחת ורואים כל פינה)
+		float tt = smoothstep( 0.2, 0.8, fu );
+		float hA = mix( tcH12( vec2( id, 3.71 ) ), tcH12( vec2( id + 1.0, 3.71 ) ), tt ), hB = mix( tcH12( vec2( id, 9.13 ) ), tcH12( vec2( id + 1.0, 9.13 ) ), tt );
+		float top = 0.04 + 0.3 * hA * hA;
+		float wl = w + 0.035;
 		float m = smoothstep( - wl, wl, y + 0.02 ) * ( 1.0 - smoothstep( top - wl, top + wl, y ) );
 		vec3 fc = mix( vec3( 0.34, 0.31, 0.27 ), vec3( 0.62, 0.59, 0.54 ), hB ) * ( sky * 0.5 + gnd * 0.7 );
 		fc = mix( fc, fc * 0.35 + vec3( 1.0, 0.72, 0.42 ) * ( 0.1 + 0.16 * hB ), nf );
-		col = mix( col, fc, m * 0.85 );
+		col = mix( col, fc, m * 0.6 );
 	}
 	#endif
 	#if TC_VQ >= 1
@@ -647,10 +649,12 @@ const DETAIL_ENV = /* glsl */`
 		// כרום ומתכת מלוטשת: העיר; כל השאר — מפת הסביבה
 		if ( metalnessFactor > 0.5 && material.roughness < 0.3 ) radiance = tcCity( rw, material.roughness, fw, envMapIntensity * kN, nf );
 		else radiance *= kN;
+		// חישוקים ומתכת: נורמל אופקי מחזיר בעיקר כביש כהה — מערבבים את אור הסביבה הממוצע, אחרת החישוק נראה שחור ברחוב
+		if ( metalnessFactor > 0.4 ) radiance = mix( radiance, iblIrradiance * 0.42 + vec3( 0.05 ) * envMapIntensity, 0.55 );
 		iblIrradiance += vec3( 0.1, 0.12, 0.18 ) * nf;
 		// תא הנוסעים: סגור — מעט אור סביבה ובלי מראה
 		radiance *= 1.0 - 0.88 * tcInt;
-		iblIrradiance *= 1.0 - 0.62 * tcInt;
+		iblIrradiance *= 1.0 - 0.45 * tcInt;
 	}
 	#endif
 `;
@@ -916,7 +920,7 @@ void main() {
   if (aFlat > 2.5) {
     // צל מגע: מלבן רך מתחת לרכב (aDir.xy — חצי רוחב וחצי אורך)
     vI = 1.0;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(aCorner.x * aDir.x, 0.0, aCorner.y * aDir.y), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(aCorner.x * aDir.x, 0.0, - aCorner.y * aDir.y), 1.0);
     #include <logdepthbuf_vertex>
     return;
   }
@@ -957,7 +961,8 @@ void main() {
   }
   if (vFlat > 0.5 && vFlat < 1.5) {
     float along = vUv.y; float across = abs(vUv.x);
-    f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.2, across) * smoothstep(0.0, 0.12, along) * 0.2;
+    f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.0, across) * smoothstep(0.0, 0.12, along) * 0.1;
+    f *= smoothstep(0.45, 1.0, uNight); // ביום האלומה על הכביש לא נראית
   } else {
     float r2 = dot(vUv, vUv);
     f = (exp(-r2 * 10.0) * 0.6 + exp(-r2 * 3.0) * 0.1) * clamp(1.0 - r2, 0.0, 1.0);

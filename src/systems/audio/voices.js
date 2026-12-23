@@ -5,7 +5,8 @@
    - אין הקלטה / הטעינה נכשלה (גם בניסיון השני) — "קול משחק" (lib/voice.js) עם הגובה והקצב של הדמות (data/story/characters.json).
    - שני ערוצים: dialog (say — שיחות, טלפון, משימות; בתור, אחת אחרי השנייה) ו-radio (השדרן, התוכניות).
    - אף משפט לא נחתך באמצע מילה (סבב 4 — "השמע כל הזמן נקטע"): כל עצירה מחפשת בהקלטה עצמה את ההפסקה הבאה בדיבור (pausePoint):
-       'sentence' — סוף המשפט, עד 3 שנ׳ (שיחה נכנסת, מבזק); 'word' — בין מילים, עד 0.6 שנ׳ (יציאה מהרכב, דילוג, תחנה אחרת).
+       'sentence' — סוף המשפט, עד 3 שנ׳ (שיחה נכנסת, מבזק); 'word' — בין מילים, עד 0.6 שנ׳ (יציאה מהרכב, דילוג); במילה ארוכה — ההפסקה הראשונה אחריה.
+       'switch' — מעבר תחנה: כמו 'word', אבל אף פעם לא יותר מ-0.6 שנ׳ (מילה ארוכה — הנקודה השקטה בה), והתחנה החדשה עולה מיד כשהקול נגמר.
      בינתיים הקול "נסגר" (closing), ומי שבא אחריו מחכה — כך אף פעם אין שני דוברים.
    - שיחה עוצרת את הרדיו ולא מבטלת אותו: הקול "מוחזק" (held) וממשיך מתחילת המשפט הבא, 1.4 שנ׳ אחרי שהשיחה נגמרה (engaged) —
      לא ברווח שבין שורה לשורה (opts.hold — שניות צפויות עד השורה הבאה, עד 8: הרדיו מחכה והמוזיקה נשארת נמוכה). המזהה נשאר, ואין voice-end באמצע — רק audio:voice-hold {id, on}. ב-voice-end: why ('end' — נגמר לבד), left (שנ׳ שנשארו), ובקול שנעצר — cut ('sentence' / 'word' — עצירה חלקה; 'hard' — נחתך באמת) ו-at (המקום בהקלטה).
@@ -43,7 +44,7 @@ export function pausePoint(buf, from, within, want) {
   }
   const e = new Float32Array(n);
   for (let i = 0; i < n; i++) { let s = 0, k = 0; const a = (i0 + i) * W; for (let j = 0; j < W; j += 4) { const x = d[a + j] || 0; s += x * x; k++; } e[i] = Math.sqrt(s / k); }
-  const loud = Array.from(e).sort((a, b) => a - b)[Math.floor(n * 0.8)] || 0, th = Math.max(0.004, loud * 0.14);
+  const loud = Array.from(e).sort((a, b) => a - b)[Math.floor(n * 0.8)] || 0, th = Math.max(0.004, loud * 0.1);
   const runs = [];
   for (let i = 0; i < n; i++) if (e[i] <= th) { let j = i; while (j < n && e[j] <= th) j++; if (j - i >= 4) runs.push([i + i0, j + i0]); i = j; }
   const ahead = runs.filter((r) => r[1] > start + 2).map((r) => [Math.max(r[0], start), r[1], r[1] - r[0]]);
@@ -67,6 +68,18 @@ export function speechEdges(buf) {
   let a = 0, b = n; while (a < max && lvl(a) < 0.012) a++; while (n - b < max && b > a && lvl(b - 1) < 0.012) b--;
   if (a >= max || b - a < 20) return (buf.__edges = [0, buf.duration]);
   return (buf.__edges = [Math.max(0, a / 100 - 0.06), Math.min(buf.duration, b / 100 + 0.14)]);
+}
+
+/* עוצמה אחידה בין ההקלטות (פער של 12 dB בין דמויות — ביקורת שמע, סבב 4): הדיבור עצמו מובא לכ-‎-16 dB, בלי לקטום */
+const TARGET_RMS = 0.158;
+export function loudnessGain(buf) {
+  if (buf.__gain) return buf.__gain;
+  const d = buf.getChannelData(0), W = Math.max(8, Math.round(buf.sampleRate * 0.01)), e = [];
+  let peak = 0;
+  for (let i = 0; i + W <= d.length; i += W) { let s = 0, k = 0; for (let j = i; j < i + W; j += 4) { const x = d[j], a = Math.abs(x); s += x * x; k++; if (a > peak) peak = a; } e.push(s / k); }
+  const q = e.slice().sort((a, b) => a - b)[Math.floor(e.length * 0.8)] || 0, act = e.filter((x) => x > q * 0.02);
+  const rms = Math.sqrt(act.reduce((s, x) => s + x, 0) / (act.length || 1));
+  return (buf.__gain = rms > 0.005 ? Math.max(0.7, Math.min(TARGET_RMS / rms, peak > 0 ? 1 / peak : 2, 2)) : 1);
 }
 
 export function createVoices(o) {
@@ -144,7 +157,8 @@ export function createVoices(o) {
   function wire(v, from) {
     const ac = o.ac(), src = ac.createBufferSource(), g = ac.createGain(), at = ac.currentTime + 0.03;
     src.buffer = v.buf; src.connect(g); g.connect(o.out());
-    if (from > 0.05) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 0.05); } else g.gain.value = 1;
+    const lvl = loudnessGain(v.buf);
+    if (from > 0.05) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + 0.05); } else g.gain.value = lvl;
     src.start(at, from);
     v.node = { src, g }; v.base = from - at; v.end = at + v.buf.duration - from + 0.05;
     src.onended = () => { try { src[DC](); g[DC](); } catch (e) { /* */ } if (v.node && v.node.src === src) ended(v); };
@@ -208,10 +222,11 @@ export function createVoices(o) {
       v.cut = v.node && !(v.node.src && ac && ac.state !== 'running') ? 'hard' : 'word';   // 'hard' — נחתך באמת (קול משחק / סגירה); שמע מושהה — לא נשמע דבר
       const p = v.from; finish(v); return p; }
     const pos = Math.max(0, position(v));
+    const quick = how === 'switch'; if (quick) how = 'word';
     let p = pausePoint(v.buf, pos + 0.03, how === 'sentence' ? SENTENCE_MAX : WORD_MAX, how);
-    if (p.kind === 'soft') p = pausePoint(v.buf, pos + 0.03, SENTENCE_MAX, how);   // מילה ארוכה — ההפסקה הראשונה אחריה
+    if (p.kind === 'soft' && !quick) p = pausePoint(v.buf, pos + 0.03, SENTENCE_MAX, how);   // מילה ארוכה — ההפסקה הראשונה אחריה
     const T = p.at - v.base;                                      // הרגע בשעון השמע
-    v.state = 'closing'; v.then = then || 'done'; v.from = p.resume; closing.add(v);
+    v.state = 'closing'; v.quick = quick && v.ch !== 'dialog'; v.then = then || 'done'; v.from = p.resume; closing.add(v);
     if (p.kind !== 'end') {
       v.cut = p.kind; v.node.g.gain.setTargetAtTime(0, T, FADE_TC); v.node.src.stop(T + FADE); v.end = T + FADE;
       note(v.then === 'held' ? 'hold' : 'stop', v, { cut: p.kind, how, wait: Math.round((p.at - pos) * 100) / 100, at: Math.round(p.at * 10) / 10 });
@@ -249,7 +264,9 @@ export function createVoices(o) {
   /* דיבור → המוזיקה יורדת; עולה חזרה רק כשהשיחה כולה נגמרה (ולא בין שורה לשורה) */
   function speakNow() {
     const on = !!(cur && cur.state === 'playing') || !!(host && host.state === 'playing') || closing.size > 0;
-    if (on) talkOff = clock() + 0.6;
+    // רק קול של התחנה הקודמת שמסיים מילה (מעבר תחנה): בלי הזנב של 0.6 שנ׳ — השידור החדש כבר התחיל
+    const leaving = on && !(cur && cur.state === 'playing') && !(host && host.state === 'playing') && [...closing].every((v) => v.quick);
+    if (on) talkOff = leaving ? -1e9 : clock() + 0.6;
     const s = on || (spoke === true && (engaged() || (clock() < talkOff && talkOff - clock() < 1)));
     if (s !== spoke) { spoke = s; o.onSpeak && o.onSpeak(s); }
   }

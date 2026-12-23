@@ -71,14 +71,13 @@ const WATER_D = [15, 40, 90, 180, 350], WATER_CS = [-0.5, 0, 0.5].flatMap((a) =>
 export function drawClassOf(o, m, sky, water) {
   if (o === sky) return DRAW.sky;
   if (o === water) return DRAW.water;
-  if (m && m.depthWrite === false && m.name !== 'city-occl') return DRAW.late;
+  if (m && m.depthWrite === false) return DRAW.late;
   let top = o;
   while (top.parent && !top.parent.isScene) top = top.parent;
   const tn = top.name || '';
   const n = (o.name || '') + ' ' + ((m && m.name) || '');
-  // r4-fast2x: העומק המקדים של הקירות ותיבות ההסתרה (city/occl.js) — ראשונים: התיבות נבדקות רק מול בניינים, ולא מול משאית
-  // שעוברת לפני המצלמה (אחרת אריח רחוק היה "נעלם" לרגע כשהיא זזה)
-  if (/^city/i.test(tn) && /city-(prez|occl)/.test(n)) return DRAW.pre;
+  // r4-fast2x: העומק המקדים של הקירות — ראשון
+  if (/^city/i.test(tn) && /city-prez/.test(n)) return DRAW.pre;
   if (NEAR_OWNERS.test(tn)) return DRAW.near;
   // השטח — אחרון במשטחים: הקרקע שמתחת לכבישים, לבסיסים ולמדרכות (city) נדחית בבדיקת העומק (הכבישים מעליה)
   if (/^world/i.test(tn)) return VEG_RE.test(n) ? DRAW.veg : /terrain|world-ground/i.test(n) ? DRAW.flat + 1 : FLAT_RE.test(n) ? DRAW.flat : DRAW.solid;
@@ -183,8 +182,13 @@ export default function createRender() {
   function opaqueSort(a, b) {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
     let ca = drawClass(a), cb = drawClass(b);
-    if (ca === DRAW.water && waterFirst) ca = DRAW.veg + 1;
-    if (cb === DRAW.water && waterFirst) cb = DRAW.veg + 1;
+    if (waterFirst) {
+      // r4-low: המים אחרי הכבישים והבסיסים (ולא לפניהם) ולפני השטח — המישור של המים עובר מתחת לכל העיר, וכל פרגמנט
+      // שלו מתחת לכביש, למדרכה ולרציף הריץ את תחילת השיידר ונזרק (discard); עכשיו בדיקת העומק פוסלת אותו. אותה תמונה.
+      const wc = water.mesh.userData.first ? DRAW.veg + 1 : DRAW.flat + 0.5;
+      if (ca === DRAW.water) ca = wc;
+      if (cb === DRAW.water) cb = wc;
+    }
     if (ca !== cb) return ca - cb;
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
     if (a.material.id !== b.material.id) return a.material.id - b.material.id;
@@ -457,6 +461,7 @@ export default function createRender() {
   // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
   // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
   let hold = 0;
+  let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
   async function holdForPrograms() {
     if (!live || lost) return;
@@ -467,6 +472,7 @@ export default function createRender() {
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
+      updateEnv(true); // השיידר של שמי מפת הסביבה תלוי באיכות (sky.js TC_FBM_OCT) — עכשיו, ולא בעדכון הבא באמצע נסיעה
       await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000 });
     } catch (err) { ctx.warn('קומפילציה אחרי החלפת איכות נכשלה', err && err.message); }
     if (id !== hold) return; // הוחלפה שוב בינתיים
@@ -597,6 +603,8 @@ export default function createRender() {
   }
   // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
   function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
+  function scanMats() { if (renderer && !lost) variants.scan(scene, true); }
+  function scanShadows() { if (renderer && !lost) shadows.scan(scene); }
   function syncSharpen() {
     if (!post || !post.setSharpen || !renderer) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -835,7 +843,7 @@ export default function createRender() {
     // ‏city, ‏world מכפילים בו את הספים שלהם; medium/low — 1 (הטבלאות שלהם). ‏?lodk=1 — כמו קודם
     lodK: () => (quality === 'high' ? HIGH_LOD_K(ctx, weak) : 1),
     stats: () => ({ ...statsCache }),
-    // רואים מים ומצוירת להם השתקפות (city/occl.js לא מסתיר אז אריחים: מצלמת ההשתקפות רואה אחרת)
+    // רואים מים ומצוירת להם השתקפות (city/occlusion.js לא מסתיר אז אריחים: מצלמת ההשתקפות רואה אחרת)
     waterSeen: () => { const s = water && water.reflStats ? water.reflStats() : null; return !!(s && s.gate && (!seen || seen.last().visible)); },
     pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
@@ -853,6 +861,13 @@ export default function createRender() {
       lastWet = -1;
     },
   };
+
+  function bakeWater(lakes) {
+    scene.remove(water.mesh); water.dispose();
+    water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl'), sectors: ctx.params.get('wsec') !== '0' });
+    scene.add(water.mesh);
+    if (seen) seen.attach(water.mesh, camera);
+  }
 
   return {
     id: 'render',
@@ -928,6 +943,8 @@ export default function createRender() {
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
+      // בדיקת שגיאות שיידר: 4 שאילתות סינכרוניות לכל תוכנית (מחכות לכרטיס) — רק בבדיקות; במשחק הדפדפן מדווח בעצמו
+      renderer.debug.checkShaderErrors = !!ctx.sync || !!(ctx.params && ctx.params.has('diag'));
       sortActive = ctx.params.get('ro') !== '0';
       if (sortActive) renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
@@ -940,7 +957,7 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
-      water = createWater({ quality, weak, refl: wrefl });
+      water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
@@ -984,12 +1001,7 @@ export default function createRender() {
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
-        if (Array.isArray(lakes) && lakes.length) {
-          scene.remove(water.mesh); water.dispose();
-          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
-          scene.add(water.mesh);
-          if (seen) seen.attach(water.mesh, camera);
-        }
+        if (water.bare || (Array.isArray(lakes) && lakes.length)) bakeWater(Array.isArray(lakes) && lakes.length ? lakes : null);
       });
 
       applyLighting();
@@ -1079,7 +1091,11 @@ export default function createRender() {
       applyLighting();
       if (dbg.size) applyDebug();
       // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
-      if (frames % 20 === 1) { if (ctx.defer && !(ctx.sync ?? ctx.test)) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
+      // r4-stall-drive: כל סריקה עוברת על כל הסצנה (5–13 מ"ש יחד במחשב חלש, פעמיים בשנייה) — החומרים והצללים בפריימים נפרדים
+      if (ctx.defer && !(ctx.sync ?? ctx.test)) {
+        if (frames % 20 === 1) ctx.defer(scanMats, { key: 'render-scan', maxWaitMs: 500 });
+        else if (frames % 20 === 11) ctx.defer(scanShadows, { key: 'render-scan-sh', maxWaitMs: 500 });
+      } else if (frames % 20 === 1) scanAll();
       variants.sync();
       applyWet();
 
@@ -1134,8 +1150,18 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
+    // הגשה מוקדמת (r4-load): כל מה שכבר בסצנה נשלח לקומפילציה בזמן שהעיר מחכה ל-Worker; ה-prewarm עצמו מחכה לתוצאה
+    prewarmEarly() {
+      if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
+      applyLighting();
+      camera.updateMatrixWorld();
+      shadows.update(shadowDir(), lightC, curLight.int);
+      return (early = precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true }));
+    },
     async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
+      if (early) await early.catch(() => null);
+      if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);

@@ -148,6 +148,7 @@ if (needBrowser) {
       const before = new Map(T.api('vehicles').list().filter((v) => Math.abs(v.x - TB.x) < 9 && v.z > TB.z0 && v.z < TB.z1).map((v) => [v.id, Math.sign(v.z - TB.zc)]));
       for (let k = 0; k < 40; k++) { T.stepOnly(90); for (const v of T.api('vehicles').list()) if (before.has(v.id) && Math.abs(v.x - TB.x) < 9 && Math.sign(v.z - TB.zc) !== before.get(v.id)) { out.crossed++; before.delete(v.id); } }
       out.onBridge = before.size + out.crossed;
+      if (!out.crossed) out.stuck = T.api('vehicles').list().filter((v) => Math.abs(v.x - TB.x) < 12 && v.z > TB.z0 - 30 && v.z < TB.z1 + 30).map((v) => [v.id, v.type, v.driver, +v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1), +v.speed.toFixed(1), +v.heading.toFixed(2)]);
       return out;
     }, TB);
     ok('אונייה מבקשת והגשר מתחיל מחזור לבד', r.wait >= 0, `אחרי ${r.wait} שנ' · ${JSON.stringify(r.first && r.first.req)}`);
@@ -158,7 +159,7 @@ if (needBrowser) {
     ok('אף רכב על הכנפיים בזמן שהן מורמות', r.maxInZone === 0, r.maxInZone + (r.who ? ' ' + JSON.stringify(r.who) : ''));
     ok('התנועה עצרה במחסום', r.stopped >= 1, `${r.stopped} רכבים עמדו`);
     ok('המחזור נגמר תוך 4 דקות', r.dur > 30 && r.dur < 240, `${r.dur} שנ'`);
-    ok('אחרי הסגירה התנועה חוצה שוב', r.crossed >= 1, `${r.crossed} מתוך ${r.onBridge}`);
+    ok('אחרי הסגירה התנועה חוצה שוב', r.crossed >= 1, `${r.crossed} מתוך ${r.onBridge}` + (r.stuck ? ' ' + JSON.stringify(r.stuck) : ''));
     const g = await page.evaluate(() => { const T = window.__TC3D; let o = 0; const w = window.until((i) => i.state !== 'closed', 150, null, 5); return { t: w.t, since: w.i.sinceLast }; });
     ok('לא נפתח שוב בדקות שאחרי', g.t < 0, JSON.stringify(g));
   }
@@ -247,7 +248,7 @@ if (needBrowser) {
       for (let i = 0; i < 20; i++) T.stepOnly(30);
       const a = M.active(); out.active = a && a.id; P.teleport(TB.x - 5, TB.stopN - 90, 0); T.stepOnly(30); out.near = b.blockedBy();
       // אונייה מבקשת בזמן המשימה — הגשר נשאר סגור והאונייה ממתינה
-      b.resetGap(); let opened = 0, waits = 0; for (let i = 0; i < 90; i++) { T.stepOnly(180); const q = b.info(); if (q.state !== 'closed') opened++; if (q.req && q.why) waits++; if (waits > 12) break; }
+      b.resetGap(); let opened = 0, waits = 0; for (let i = 0; i < 300; i++) { T.stepOnly(180); const q = b.info(); if (q.state !== 'closed') opened++; if (q.req && q.why) waits++; if (waits > 12) break; }
       out.opened = opened; out.waits = waits; out.req = b.info().req; out.why = b.info().why;
       out.story = b.request('story'); T.stepOnly(90); out.storyState = b.info().state;
       window.until('closed', 200);

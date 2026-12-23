@@ -424,7 +424,7 @@ function* buildGeometry(L, F, q) {
         const yy = y; // קו הצוואר: מאחור גבוה
         const q2 = surf(yy, th, o2 + (k === 0 ? 0.0012 : k === seg ? -0.0006 : 0));
         if (P.arm && y > 1.29) { // פתח השרוול של האפודה: הכתפיים נעצרות לפני הזרוע
-          const lim = mix(0.19, 0.139, smooth(1.29, 1.4, y)) * wK(y); if (Math.abs(q2[0]) > lim) q2[0] = Math.sign(q2[0]) * lim;
+          const lim = mix(0.19, 0.158, smooth(1.29, 1.4, y)) * wK(y); if (Math.abs(q2[0]) > lim) q2[0] = Math.sign(q2[0]) * lim;
         }
         return q2;
       }, (j, k) => clothUv('jacket', k / seg, ys[j]), (x, y) => [0, y, 0.01]);
@@ -559,11 +559,12 @@ function* buildGeometry(L, F, q) {
     const thick = (wearsJacket ? shell * 0.75 : 0), ak = 1 + (width - 1) * 0.75 + belly * 0.04 - kid * 0.06;
     // [מרכז x, y, z, כיוון (זווית מהאנכי: π/2 = הצידה), רדיוס רוחב, רדיוס עומק, משקל הזרוע]
     const A = [
-      [0.112, 1.404, 0.013, 1.5, 0.045, 0.054, 0], [0.143, 1.4055, 0.0125, 1.36, 0.0475, 0.0605, 0.12], [0.171, 1.3985, 0.012, 1.0, 0.0515, 0.062, 0.45],
+      [0.112, 1.434, 0.014, 1.45, 0.045, 0.052, 0], [0.142, 1.4195, 0.0135, 1.25, 0.0485, 0.0605, 0.12], [0.168, 1.4015, 0.0125, 0.98, 0.0525, 0.062, 0.45],
       [0.187, 1.372, 0.011, 0.55, 0.0525, 0.0605, 0.8], [0.189, 1.338, 0.0105, 0.16, 0.0525, 0.058, 1], [0.1885, 1.285, 0.01, 0, 0.0505, 0.055, 1],
       [0.187, 1.225, 0.01, 0, 0.048, 0.051, 1], [0.185, 1.178, 0.01, 0, 0.0465, 0.049, 1], [0.185, 1.138, 0.01, 0, 0.0445, 0.0465, 1], [0.185, 1.09, 0.01, 0, 0.0425, 0.0435, 1],
       [0.185, 1.03, 0.01, 0, 0.0395, 0.0405, 1], [0.185, 0.978, 0.01, 0, 0.038, 0.038, 1], [0.185, 0.957, 0.01, 0, 0.0365, 0.036, 1],
     ];
+    if (shell > 0) { A[0][1] -= vest ? 0.05 : 0.026; A[1][1] -= vest ? 0.03 : 0.011; if (vest) A[2][1] -= 0.006; } // מתחת לז'קט / אפודה: ראש השרוול לא מציץ ליד הצווארון
     const cuffTop = 0.957, cuffBot = 0.913;
     const rows = D ? A : [0, 2, 3, 4, 6, 8, 10, 12].map((n) => A[n]);
     const use = rolled ? rows.filter((r) => r[1] > 1.06) : rows;
@@ -582,6 +583,17 @@ function* buildGeometry(L, F, q) {
       const R = use.length - 1;
       const g = grid(R, sg, (j, k) => ring(use[j], k), (j, k) => clothUv('sleeve', k / sg, use[j][1] + (j < 4 ? 0.012 * (3 - j) : 0)), (x, y, z) => { const r = use.reduce((a, b) => (Math.abs(b[1] - y) + Math.abs(b[0] - Math.abs(x)) < Math.abs(a[1] - y) + Math.abs(a[0] - Math.abs(x)) ? b : a)); return [sx * r[0], r[1], r[2]]; });
       const lvls = []; for (const r of use) for (let k = 0; k <= sg; k++) lvls.push(r[6]);
+      // התפר עם הכתף: הנורמלים של ראש השרוול נמזגים אל אלה של הגוף, כך שהאור עובר בלי מדרגה
+      g.n = computeNormals(g.p, g.i);
+      for (let v = 0, q = 0; v < lvls.length; v++, q += 3) {
+        const kb = 1 - smooth(0.1, 0.85, lvls[v]); if (kb <= 0) continue;
+        const x = g.p[q], y = g.p[q + 1], z = g.p[q + 2], t = bodyAt(y), u = bodyAt(y + 0.012), front = z < t[4], e = front ? t[5] : t[6], rz = front ? t[2] : t[3];
+        const ax = Math.min(1, Math.abs(x) / t[1]), az = Math.min(1, Math.abs(z - t[4]) / rz);
+        let nx = Math.sign(x) * Math.pow(ax, e - 1) / t[1], nz = Math.sign(z - t[4]) * Math.pow(az, e - 1) / rz, ny = (Math.pow(ax, e) * (t[1] - u[1]) / t[1] + Math.pow(az, e) * (rz - (front ? u[2] : u[3])) / rz) / 0.012;
+        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        const mx = g.n[q] + (nx - g.n[q]) * kb, my = g.n[q + 1] + (ny - g.n[q + 1]) * kb, mz = g.n[q + 2] + (nz - g.n[q + 2]) * kb, m = Math.hypot(mx, my, mz) || 1;
+        g.n[q] = mx / m; g.n[q + 1] = my / m; g.n[q + 2] = mz / m;
+      }
       const stripe = top === 'sport_jacket' ? C.trim : null;
       bld.add({ ...g, mat: MAT_CLOTH, rough: wearsJacket ? 0.82 : 0.88, w: (x, y, z, v) => wf(lvls[v], y),
         color: (x, y, z, v) => {

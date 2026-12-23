@@ -85,7 +85,7 @@ export function bench(g, F, u, v, rot, y, cl) {
   for (const w of [-0.75, 0.75]) fbox(g, B, -0.04, w, 0.48, 0.09, y, 0.42, dk, lit(0), { noTop: true });
 }
 /** קופסת התנגשות לרכב ולהולך רגל (rail: רכבים בודקים רק אותה) — ריבוע מיושר לצירים סביב נקודה */
-export function colAt(env, x, z, hx, hz, y0, y1, id) { const b = { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz, h: y1 - y0, y0, y1, id, rail: true }; env.addCollider(b); return b; }
+export function colAt(env, x, z, hx, hz, y0, y1, id) { const b = { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz, h: y1 - y0, y0, y1, id, rail: true }; return env.addCollider(b) || b; }
 /** שורת קופסאות לאורך קטע במסגרת (המפרץ מסובב מול צירי העולם — קופסאות קטנות במקום אחת גדולה) */
 export function colLine(env, F, a, b, hw, y0, y1, id) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / (hw * 2)));
@@ -290,7 +290,7 @@ export function lightColliders(env) {
   env.addDeck(deck); deck.w = -1;
   env.addDeck({ ax: x, az: z, bx: x, bz: z, ya: R.floor, yb: R.floor, w: 8.9 });
   const high = [];
-  const box = (px, pz, a, b) => { const q = { minX: px - a, maxX: px + a, minZ: pz - b, maxZ: pz + b, h: -40, y0: R.deck, y1: R.deck + 1.3, id: id + ':up' }; env.addCollider(q); return q; };
+  const box = (px, pz, a, b) => { const q = { minX: px - a, maxX: px + a, minZ: pz - b, maxZ: pz + b, h: -40, y0: R.deck, y1: R.deck + 1.3, id: id + ':up' }; return env.addCollider(q) || q; };
   const lantern = [[2.5, 1.1], [1.9, 1.9], [1.1, 2.5]].map(([a, b]) => box(x, z, a, b));
   for (let k = 0; k < 8; k++) for (let j = 0; j < 7; j++) { const a = FACE8 + (k * Math.PI) / 4, b = a + Math.PI / 4, t = (j + 0.5) / 7, q = 6.16, p = LF.P((Math.cos(a) * (1 - t) + Math.cos(b) * t) * q, (Math.sin(a) * (1 - t) + Math.sin(b) * t) * q); high.push(box(p[0], p[1], 0.36, 0.36)); }
   // המצלמה (BVH): הבסיס, הצריח, המרפסת ובית הפנס

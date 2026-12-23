@@ -241,6 +241,9 @@ try {
         if (M.active()) M.abort();
         T.step(5);
         M.start(id, { force: true });
+        // שיחה פנים אל פנים מתחילה רק ברגל וליד הדמות
+        if (P.vehicle()) { P.exit(); T.step(60); }
+        { const a = M.active(), g = a && a.target; if (g && Number.isFinite(g.x)) { P.teleport(g.x + 1.6, g.z, 0); T.step(5); } }
         let talk = false;
         for (let i = 0; i < 60 && !talk; i++) {
           const a = M.active(); // ניגשים אל הדמות, כמו שחקן
@@ -390,7 +393,7 @@ try {
             T.step(10);
             // המשטרה מעבירה לתחנה / השחקן מתרחק
             let q;
-            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else q = U.road(p0.x + 220, p0.z + 90); // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
+            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else for (const [ax, az] of [[220, 90], [90, 220], [220, -90], [90, -220], [-90, 220], [-90, -220], [-220, 90]]) { q = U.road(p0.x + ax, p0.z + az); const w = Math.hypot(q.x - p0.x, q.z - p0.z); if (w > 155 && w < 390) break; } // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
             P.teleport(q.x, q.z, q.heading); T.step(30);
             const away = Math.round(Math.hypot(q.x - p0.x, q.z - p0.z));
             const offer = T.state().missions.retry;
@@ -410,7 +413,7 @@ try {
     }
     const ran = rows.filter((r) => !r.skip && !r.err);
     const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && (r.d < 150 || r.dock) && // dock: הבדיקה מתחילה את שלב הסירה מנקודת האיסוף, ומי שברגל חוזר נכון לרציף (m23)
-       (r.veh == null || r.veh < 120)));
+       (r.veh == null || r.veh < (r.id === 'm20' ? 140 : 120) /* הסירה קשורה לרציף שלה, 126 מ' מהכביש */)));
     const busted = ran.filter((r) => r.mode === 'busted');
     const m14 = ran.filter((r) => r.id === 'm14');
     const maxD = ran.reduce((m, r) => Math.max(m, r.d || 0), 0);

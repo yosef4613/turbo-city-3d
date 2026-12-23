@@ -1,11 +1,14 @@
 // הכבישים: רצועה לכל קשת (חתוכה בצמתים), פוליגון צומת אמיתי עם פינות מעוגלות (בשיטה של streets-gl: חיתוך שולי
 // הכבישים השכנים → מרחק החיתוך לכל כביש → פוליגון), כיכרות עם אי מרכזי, מדרכות ואבני שפה, סימוני נתיבים, מעברי חצייה,
 // קווי עצירה ומיקומי הרמזורים. הגבהים: הקרקע (heightAt) או סיפון הגשר (bridges.deckY).
+import { BAY_L, BAY_W, PARK_END, PARK_IN, STOP_GAP, busStops, parkSide } from '../../shared/parking.js';
 import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { TB } from '../../shared/bigbridges.js';
+import { drain } from '../../shared/slice.js';
+import { hypot2 } from '../../shared/hypot.js';
 
 export const ROAD_LIFT = 0.1;     // הכביש מעל הקרקע
 export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
@@ -13,7 +16,7 @@ export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
 const C = {
   // (r4-gfx-streets) אספלט אמיתי מחזיר ~9–11% מהאור (היה 4% — שחור); המרקם והכתמים — street/shader.js
   asphalt: col('#5A5752'), asphaltHw: col('#5F5C57'), asphaltLane: col('#5E5A54'),
-  pavers: col('#BDB6A8'), curb: col('#D6D0C3'), stone: col('#CDBB98'), concrete: col('#B8B3AA'), grass: col('#6F9A4E'),
+  pavers: col('#BDB6A8'), curb: col('#D6D0C3'), back: col('#97928A'), stone: col('#CDBB98'), concrete: col('#B8B3AA'), grass: col('#6F9A4E'),
   dirt: col('#A08A68'), white: col('#EDEDE6', 1.05), yellow: col('#F2C230'), red: col('#C8312B'),
 };
 
@@ -35,7 +38,7 @@ const rot = (x, z) => [-z, x]; // ימין לכיוון הנסיעה (ראו ה�
 function polyLen(pts) {
   let L = 0;
   const s = [0];
-  for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); s.push(L); }
+  for (let i = 1; i < pts.length; i++) { L += hypot2(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); s.push(L); }
   return { L, s };
 }
 // נקודה וכיוון במרחק d לאורך הקו
@@ -70,7 +73,8 @@ function bez(a, c, b, n) {
  * מכין את רשת הכבישים: פרופיל לכל קשת, החיתוכים בצמתים, דגימות לאורך כל קשת.
  * env: { H, district(x,z) → id, deckY(edge, s) | null, isWater }
  */
-export function prepareRoads(world, env) {
+export function prepareRoads(world, env) { return drain(prepareRoadsSteps(world, env)); }
+export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאות הארוכות
   const R = world.roads;
   const classes = R.classes || {};
   const nodes = R.nodes, edges = R.edges;
@@ -126,6 +130,7 @@ export function prepareRoads(world, env) {
     // והרכב צללו לתוכו (הטיילת לאורך הנהר, רחובות המרינה). כמו גישה: עותק עם bridge:true ו-bridgeType 'quay' — הסיפון בגובה
     // היבשה (bridges.js), קיר רציף עד המים ומעקה בצד המים. הנתונים של העולם לא משתנים.
     for (const q of E) {
+      yield;
       if (q.e.bridge || q.race || q.L < 4) continue;
       const half = q.hw + Math.max(q.sw, 0.6);
       let wetPts = 0;
@@ -343,6 +348,7 @@ export function prepareRoads(world, env) {
   const sideW = (q) => (q.sw > 0 ? q.sw : q.shoulder ? 1.6 : 0.6);
   for (const j of J) {
     if (j.type !== 'end') continue;
+    yield;
     const it = j.list[0], q = E[it.ei];
     const own = q.hw + q.sw;
     const near = [];
@@ -362,7 +368,7 @@ export function prepareRoads(world, env) {
         const a = o.pts[i], b = o.pts[i + 1];
         const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
         const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-        best = Math.min(best, Math.hypot(a[0] + dx * u - p[0], a[1] + dz * u - p[1]) - o.hw - sideW(o) - own);
+        best = Math.min(best, hypot2(a[0] + dx * u - p[0], a[1] + dz * u - p[1]) - o.hw - sideW(o) - own);
       }
       return best;
     };
@@ -373,6 +379,7 @@ export function prepareRoads(world, env) {
   }
   // דגימה של כל רצועה: נקודות כל ≤6 מ' בין החיתוכים
   for (const q of E) {
+    yield;
     const s0 = q.trimA, s1 = q.L - q.trimB;
     if (s1 - s0 < 0.5) { q.samples = []; continue; }
     const ss = [s0];
@@ -444,6 +451,7 @@ export function prepareRoads(world, env) {
   for (const q of E) {
     const S = q.samples;
     if (!S || S.length < 3) continue;
+    yield;
     const hw = q.hw, offs = [-0.5 * hw, 0, 0.5 * hw];
     const H0 = (x, z) => { const h = env.H(x, z); return Number.isFinite(h) ? h : 0; };
     const row = S.map((p, i) => {
@@ -501,6 +509,7 @@ export function prepareRoads(world, env) {
   }
   for (const q of E) {
     if (!q.struct || !q.samples || q.samples.length < 2) continue;
+    yield;
     // הפיזיקה (heightOnRoad) מקבלת דגימות צפופות (כל 2 מ') של פרופיל הסיפון — קו שבור כל 6 מ' היה "מכה" קטנה בכל דגימה;
     // הציור נשאר עם q.draw (ההפרש בין הקו השבור לעקומה — פחות מ-2 ס"מ)
     const dense = [];
@@ -611,12 +620,15 @@ function yAt(env, deck, x, z) { const h = env.H(x, z); return (deck != null && d
  * בונה את הגאומטריה של הכבישים לאריחים. מחזיר רשימת רמזורים ומעברי חצייה (לאביזרים).
  * env: { H, geo(x,z,layer) }
  */
-export function buildRoads(net, env) {
+export function buildRoads(net, env) { return drain(buildRoadsSteps(net, env)); }
+// (r4-load) אותה בנייה כמחולל — yield אחרי כל קשת / צומת / מנת מדרכות (מסך הטעינה, shared/slice.js)
+export function* buildRoadsSteps(net, env) {
   const { E, J } = net;
   const signalHeads = [];
   // סבב 4: הבנייה בשני שלבים — קודם כל משטחי הכביש (נאספים ל"טביעת רגל"), ואז המדרכות, אבני השפה ומעברי החצייה,
   // שנחתכים לפי טביעת הרגל: "הכביש מנצח" — מדרכה לא נכנסת לשום משטח של כביש (גם של צומת שכן), והאבן נבנית לאורך החיתוך.
   const ctx = { FP: new FootGrid(8), SH: new FootGrid(8), walks: [], xmarks: [], cross: [] };
+  parkBays(net, env.world, env.H);
   const mouth = (j) => j.type === 'junction' || j.type === 'round';
   for (const q of E) {
     if (!q.draw || q.draw.length < 2) continue;
@@ -630,6 +642,7 @@ export function buildRoads(net, env) {
     ribbon(q, gg, env, ctx);
     markings(q, mg, env);
     if ((q.shoulder || q.race) && !q.struct) rails(q, wg, env); // (סבב 5) מעקה הגשרים — ב-bridges.js, ברצף עם המעקה של הכביש
+    yield;
   }
   for (const j of J) {
     if (j.type === 'none' || j.type === 'smooth') continue;
@@ -637,23 +650,39 @@ export function buildRoads(net, env) {
     const mg = env.geo(j.n.x, j.n.z, 'marks');
     if (j.type === 'end') endCap(j, E, gg, env, ctx);
     else junction(j, E, gg, mg, env, signalHeads, ctx);
+    yield;
   }
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
-  for (const q of E) if (q._wg && !q.struct && !q.e.beach /* סמטאות אי הדקל: חוף ומזחים (r4-island) */ && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  for (const q of E) if (q._wg && !q.struct && !q.e.beach /* סמטאות אי הדקל: חוף ומזחים (r4-island) */ && q.e.cls !== 'dirt') { bankRails(q, q._wg, env, ctx, net.poi || []); yield; }
+  for (const q of E) q._wg = null; // לא מחזיקים את בוני האריחים (עשרות מ"ב) אחרי הבנייה
   // (r4-gfx-streets) משולשי המדרכה ליד עצים ומעברי חצייה נשמרים (WK) — לגומות ולהנמכות (street/marks.js)
   ctx.WK = net.WK = new FootGrid(8);
   const want = new Set(), key = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4);
   for (const t of env.trees || []) want.add(key(t[0], t[1]));
   if (env.trees) for (const x of ctx.xmarks) if (x.ped) for (const s of [-1, 1]) for (const o of [0, 1.5, 3, 4.5]) for (const k of [-1.5, 0, 1.5]) want.add(key(x.ped.x - x.ped.tz * (x.ped.hw + o) * s + x.ped.tx * k, x.ped.z + x.ped.tx * (x.ped.hw + o) * s + x.ped.tz * k));
   ctx.need = (x0, x1, z0, z1) => { if (!want.size) return false; for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) if (want.has(i * 100003 + j)) return true; return false; };
-  for (const w of ctx.walks) emitWalk(w, ctx);
-  emitMarks(ctx);
+  // מדרכה שמרחפת מעל גדה או מדרון (גם בפינות הצמתים): סיפון בגובה המצויר — אחרת הולכים בתוכה ושוקעים
+  if (env.addDeck) for (const w of ctx.walks) {
+    const { I0, I1, O0, O1 } = w;
+    if (!(Math.max(w.bO0 - env.H(O0[0], O0[1]), w.bO1 - env.H(O1[0], O1[1])) > 0.6)) continue;
+    const width = Math.max(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
+    env.addDeck({ ei: -1, ax: (I0[0] + O0[0]) / 2, az: (I0[1] + O0[1]) / 2, bx: (I1[0] + O1[0]) / 2, bz: (I1[1] + O1[1]) / 2, ya: (w.bI0 + w.bO0) / 2, yb: (w.bI1 + w.bO1) / 2, w: width / 2 + 0.2, ext: false });
+  }
+  { let n = 0; for (const w of ctx.walks) { emitWalk(w, ctx); if ((++n & 31) === 0) yield; } }
+  yield* emitMarks(ctx);
   // (r2-roads-clean) עמוד רמזור שנפל על משטח של כביש אחר (צמתים צמודים, זרוע שכנה) — זז הרחק מהזרוע שלו, ואם צריך
   // לאורכה (הרחק מהצומת), עד שהוא מחוץ לכל משטח כביש (+ 0.35 מ'). הגובה — מחדש, באותו כלל
   // (אין מקום פנוי — באמצע אספלט בין שני צמתים צמודים: העמוד מוסר; הרמזורים האחרים של הצומת נשארים)
   const free = clearOfRoads(E, ctx.FP);
   net.clearAt = free; // (גם לתמרורי העצור ב-props.js)
-  net.FP = ctx.FP; net.SH = ctx.SH;
+  net.FP = ctx.FP.seal(); net.SH = ctx.SH.seal();
+  // פינות הצמתים וקצות הרחובות: המדרכה שם לא לאורך קטע כביש, ו-city.standLift צריך לדעת שהיא מוגבהת (הנעליים על הריצוף)
+  const WK = new FootGrid(24);
+  for (const w of ctx.walks) if (w.corner) {
+    const I0 = [w.I0[0], w.bI0 + CURB_H, w.I0[1]], I1 = [w.I1[0], w.bI1 + CURB_H, w.I1[1]], O0 = [w.O0[0], w.bO0 + CURB_H, w.O0[1]], O1 = [w.O1[0], w.bO1 + CURB_H, w.O1[1]];
+    WK.add(I0, I1, O1, -1); WK.add(I0, O1, O0, -1);
+  }
+  net.WK = WK.seal();
   net.crossings = ctx.cross; // (r3-pedestrians) מעברי החצייה שנבנו בפועל — להולכי הרגל (src/systems/peds)     // (r3-pedestrians) טביעת הרגל של משטחי הכביש — השטחים והבלוקים (areas.js) נחתכים לפיה
   for (let hi = signalHeads.length - 1; hi >= 0; hi--) {
     const h = signalHeads[hi];
@@ -718,6 +747,7 @@ function bankRails(q, g, env, ctx, poiPts) {
       const d = Math.max(e0 + 0.3, hit - 1), x = p.x + rx * d, z = p.z + rz * d;
       for (const [px, pz] of poiPts) if ((px - x) ** 2 + (pz - z) ** 2 < BANK_POI * BANK_POI) return null;
       if (ctx.FP.yAt(x, z, null, 0.3) != null) return null;
+      for (const r of env.piers || []) if (x > r.x0 - 1.5 && x < r.x1 + 1.5 && z > r.z0 - 1.5 && z < r.z1 + 1.5) return null;
       return [x, env.H(x, z), z];
     });
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -737,6 +767,7 @@ function bankRails(q, g, env, ctx, poiPts) {
         env.addCollider({
           minX: Math.min(x0, x1) - 0.15, maxX: Math.max(x0, x1) + 0.15, minZ: Math.min(z0, z1) - 0.15, maxZ: Math.max(z0, z1) + 0.15,
           h: top - Math.min(y0, y1), id: `bank:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(y0, y1) - 0.3, y1: top, rail: true,
+          seg: [x0, z0, x1, z1, 0.15, k > 0 || pts[i - 1] ? 0 : 1, k + 1 < n || pts[i + 2] ? 0 : 1], // כמו ב-bridges.js
         }, null);
       }
     }
@@ -744,62 +775,114 @@ function bankRails(q, g, env, ctx, poiPts) {
 }
 
 // ---------- טביעת הרגל של משטחי הכביש (סבב 4) ----------
+// r4-stall-gc: המשולשים במערכים שטוחים. קודם כל משולש היה אובייקט עם 4 מערכים ו-5 מספרים מקופסים — ~47 אלף משולשים = כמיליון צמתים
+// בערימה, רבע מכל מה שאיסוף הזבל הגדול עובר עליו (‏36–63 מ"ש בפריים אחד במעבד איטי). ו-yAt (הולכי הרגל, בכל צעד) יצר Set לכל
+// שאילתה — עכשיו בלי הקצאות. התוצאות זהות: אותם מספרים (Float64), אותו סדר. query (בנייה בלבד) מחזיר אובייקטים זמניים.
+const FT = 13; // לכל משולש: ax az bx bz cx cz · ay by cy · minX maxX minZ maxZ
 class FootGrid {
-  constructor(cell) { this.c = cell; this.m = new Map(); this.all = []; }
+  constructor(cell) {
+    this.c = cell; this.n = 0;
+    this.m = new Map();                    // תא → הראש של רשימת המשולשים שלו (ב-next/item)
+    this.d = new Float64Array(FT * 256);
+    this.own = []; this.ring = new Uint8Array(256);
+    // רשימות התאים: item[e] — משולש, next[e] — הבא באותו תא (‎-1 — סוף); הזנב נשמר עד seal
+    this.item = new Int32Array(1024); this.next = new Int32Array(1024); this.ne = 0; this.tail = new Map();
+  }
   add(a, b, c, own, ring = false) {
     // a,b,c = [x,y,z]; שומרים נגד כיוון השעון במישור x-z (שטח חיובי)
     let A = a, B = b, Cc = c;
     if ((B[0] - A[0]) * (Cc[2] - A[2]) - (B[2] - A[2]) * (Cc[0] - A[0]) < 0) { B = c; Cc = b; }
     const area = ((B[0] - A[0]) * (Cc[2] - A[2]) - (B[2] - A[2]) * (Cc[0] - A[0])) / 2;
     if (area < 1e-4) return;
-    const t = { p: [[A[0], A[2]], [B[0], B[2]], [Cc[0], Cc[2]]], y: [A[1], B[1], Cc[1]], ym: (A[1] + B[1] + Cc[1]) / 3, own, ring,
-      minX: Math.min(A[0], B[0], Cc[0]), maxX: Math.max(A[0], B[0], Cc[0]), minZ: Math.min(A[2], B[2], Cc[2]), maxZ: Math.max(A[2], B[2], Cc[2]) };
-    const idx = this.all.push(t) - 1;
+    const t = this.n++;
+    if (t >= this.ring.length) {
+      const d = new Float64Array(this.d.length * 2); d.set(this.d); this.d = d;
+      const r = new Uint8Array(this.ring.length * 2); r.set(this.ring); this.ring = r;
+    }
+    const d = this.d, o = t * FT;
+    d[o] = A[0]; d[o + 1] = A[2]; d[o + 2] = B[0]; d[o + 3] = B[2]; d[o + 4] = Cc[0]; d[o + 5] = Cc[2];
+    d[o + 6] = A[1]; d[o + 7] = B[1]; d[o + 8] = Cc[1];
+    const minX = d[o + 9] = Math.min(A[0], B[0], Cc[0]), maxX = d[o + 10] = Math.max(A[0], B[0], Cc[0]);
+    const minZ = d[o + 11] = Math.min(A[2], B[2], Cc[2]), maxZ = d[o + 12] = Math.max(A[2], B[2], Cc[2]);
+    this.own.push(own); this.ring[t] = ring ? 1 : 0;
     const c0 = this.c;
-    for (let i = Math.floor(t.minX / c0); i <= Math.floor(t.maxX / c0); i++)
-      for (let j = Math.floor(t.minZ / c0); j <= Math.floor(t.maxZ / c0); j++) {
-        const k = i * 100003 + j;
-        let arr = this.m.get(k); if (!arr) this.m.set(k, (arr = [])); arr.push(idx);
-      }
-  }
-  query(minX, maxX, minZ, maxZ) {
-    const c0 = this.c, out = new Set();
     for (let i = Math.floor(minX / c0); i <= Math.floor(maxX / c0); i++)
       for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
-        const arr = this.m.get(i * 100003 + j);
-        if (arr) for (const k of arr) { const t = this.all[k]; if (t.maxX >= minX && t.minX <= maxX && t.maxZ >= minZ && t.minZ <= maxZ) out.add(t); }
+        const k = i * 100003 + j, e = this.ne++;
+        if (e >= this.item.length) {
+          const a1 = new Int32Array(e * 2); a1.set(this.item); this.item = a1;
+          const a2 = new Int32Array(e * 2); a2.set(this.next); this.next = a2;
+        }
+        this.item[e] = t; this.next[e] = -1;
+        const last = this.tail.get(k);
+        if (last === undefined) this.m.set(k, e); else this.next[last] = e;
+        this.tail.set(k, e);
+      }
+  }
+  // סוף הבנייה: חותכים את המערכים לגודל. אפשר להוסיף גם אחר כך (הזנבות נשמרים — מפה של מספרים שלמים)
+  seal() {
+    this.d = this.d.slice(0, Math.max(1, this.n) * FT); this.ring = this.ring.slice(0, Math.max(1, this.n));
+    this.item = this.item.slice(0, Math.max(1, this.ne)); this.next = this.next.slice(0, Math.max(1, this.ne)); this.qs = null;
+    return this;
+  }
+  view(t) {
+    const d = this.d, o = t * FT;
+    return { p: [[d[o], d[o + 1]], [d[o + 2], d[o + 3]], [d[o + 4], d[o + 5]]], y: [d[o + 6], d[o + 7], d[o + 8]],
+      ym: (d[o + 6] + d[o + 7] + d[o + 8]) / 3, own: this.own[t], ring: this.ring[t] === 1, minX: d[o + 9], maxX: d[o + 10], minZ: d[o + 11], maxZ: d[o + 12] };
+  }
+  query(minX, maxX, minZ, maxZ) {
+    // (r4-load) חותמת במקום Set: כל משולש פעם אחת, אותו סדר — פי כמה מהר בבנייה
+    const c0 = this.c, out = [], d = this.d;
+    if (!this.qs || this.qs.length < this.ring.length) { this.qs = new Int32Array(this.ring.length); this.qn = 0; }
+    const qs = this.qs, qn = ++this.qn;
+    for (let i = Math.floor(minX / c0); i <= Math.floor(maxX / c0); i++)
+      for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
+        const h = this.m.get(i * 100003 + j);
+        if (h === undefined) continue;
+        for (let e = h; e >= 0; e = this.next[e]) {
+          const t = this.item[e], o = t * FT;
+          if (!(d[o + 10] >= minX && d[o + 9] <= maxX && d[o + 12] >= minZ && d[o + 11] <= maxZ) || qs[t] === qn) continue;
+          qs[t] = qn; out.push(this.view(t));
+        }
       }
     return out;
   }
   // הגובה של משטח הכביש בנקודה (null — לא על כביש)
   yAt(x, z, yNear, eps = 0) {
-    let best = null;
-    for (const t of this.query(x, x, z, z)) {
-      const w = bary(t.p, x, z);
-      if (!w || w[0] < -eps || w[1] < -eps || w[2] < -eps) continue;
-      const y = w[0] * t.y[0] + w[1] * t.y[1] + w[2] * t.y[2];
-      if (yNear != null && Math.abs(y - yNear) > 1.2) continue;
-      if (best == null || (yNear != null && Math.abs(y - yNear) < Math.abs(best - yNear))) best = y;
+    const h = this.m.get(Math.floor(x / this.c) * 100003 + Math.floor(z / this.c));
+    if (h === undefined) return null;
+    const d = this.d, item = this.item, next = this.next, any = yNear == null, yn = any ? 0 : +yNear;
+    let best = 0, found = false;
+    for (let e = h; e >= 0; e = next[e]) {
+      const o = item[e] * FT;
+      if (!(d[o + 10] >= x && d[o + 9] <= x && d[o + 12] >= z && d[o + 11] <= z)) continue;
+      const ax = d[o], az = d[o + 1], bx = d[o + 2], bz = d[o + 3], cx = d[o + 4], cz = d[o + 5];
+      const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(den) < 1e-9) continue;
+      const w0 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den;
+      const w1 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den;
+      const w2 = 1 - w0 - w1;
+      if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
+      const y = w0 * d[o + 6] + w1 * d[o + 7] + w2 * d[o + 8];
+      if (!any && Math.abs(y - yn) > 1.2) continue;
+      if (!found || (!any && Math.abs(y - yn) < Math.abs(best - yn))) { best = y; found = true; }
     }
-    return best;
+    return found ? best : null;
   }
-}
-function bary(p, x, z) {
-  const [a, b, c] = p;
-  const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-  if (Math.abs(den) < 1e-9) return null;
-  const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den;
-  const w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den;
-  return [w0, w1, 1 - w0 - w1];
 }
 const cross2 = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 // חיתוך מצולע קמור בחצי מישור: keepLeft — שומרים את הצד שמשמאל ל-a→b
 export function clipHalf(poly, a, b, keepLeft) {
   const out = [];
   const n = poly.length;
+  if (!n) return out;
+  // (r4-load) המרחק החתום של כל קודקוד מחושב פעם אחת (היה פעמיים)
+  const k = keepLeft ? 1 : -1;
+  const d0 = cross2(a, b, poly[0]) * k;
+  let dq = d0;
   for (let i = 0; i < n; i++) {
-    const P = poly[i], Q = poly[(i + 1) % n];
-    const dp = cross2(a, b, P) * (keepLeft ? 1 : -1), dq = cross2(a, b, Q) * (keepLeft ? 1 : -1);
+    const last = i + 1 === n, P = poly[i], Q = poly[last ? 0 : i + 1], dp = dq;
+    dq = last ? d0 : cross2(a, b, Q) * k;
     if (dp >= 0) out.push(P);
     if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); out.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]); }
   }
@@ -818,15 +901,41 @@ export function subtractTri(poly, T) {
   }
   return out;
 }
+// (r4-load) מצולע קמור ∩ משולש — אותו חיתוך כמו שלוש קריאות ל-clipHalf(…, true), בשני מאגרים קבועים (עשרות אלפי
+// בדיקות חפיפה בעליית המשחק, רובן "אין"). מחזיר את מספר הקודקודים; הנקודות — ב-clipTri.out: ‏[x0, z0, x1, z1, …]
+let CA = new Float64Array(256), CB = new Float64Array(256);
+export function clipTri(poly, T) {
+  let n = poly.length;
+  if (n * 2 + 16 > CA.length) { CA = new Float64Array(n * 4 + 32); CB = new Float64Array(n * 4 + 32); }
+  let src = CA, dst = CB;
+  for (let i = 0; i < n; i++) { src[i * 2] = poly[i][0]; src[i * 2 + 1] = poly[i][1]; }
+  for (let e = 0; e < 3 && n >= 3; e++) {
+    const a = T[e], b = T[e === 2 ? 0 : e + 1], ax = a[0], az = a[1], ex = b[0] - ax, ez = b[1] - az;
+    const d0 = ex * (src[1] - az) - ez * (src[0] - ax);
+    let dq = d0, m = 0;
+    for (let i = 0; i < n; i++) {
+      const last = i + 1 === n, k = last ? 0 : i * 2 + 2, px = src[i * 2], pz = src[i * 2 + 1], qx = src[k], qz = src[k + 1], dp = dq;
+      dq = last ? d0 : ex * (qz - az) - ez * (qx - ax);
+      if (dp >= 0) { dst[m++] = px; dst[m++] = pz; }
+      if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); dst[m++] = px + (qx - px) * t; dst[m++] = pz + (qz - pz) * t; }
+    }
+    n = m >> 1;
+    const w = src; src = dst; dst = w;
+  }
+  clipTri.out = src;
+  return n;
+}
 export function interArea(poly, T) {
-  let r = poly;
-  for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, T[i], T[(i + 1) % 3], true);
-  return r.length >= 3 ? polyArea(r) : 0;
+  const n = clipTri(poly, T), r = clipTri.out;
+  if (n < 3) return 0;
+  let s = 0;
+  for (let i = 0; i < n; i++) { const a = i * 2, b = i + 1 === n ? 0 : a + 2; s += r[a] * r[b + 1] - r[b] * r[a + 1]; }
+  return Math.abs(s) / 2;
 }
 const distSeg = (p, a, b) => {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
   const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-  return Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]);
+  return hypot2(a[0] + dx * t - p[0], a[1] + dz * t - p[1]);
 };
 
 // מדרכה אחת (מרובע): I0→I1 שפת הכביש, O0→O1 השפה החיצונית; b* — גובה הבסיס (פני הכביש), החלק העליון = b + CURB_H
@@ -834,7 +943,7 @@ const distSeg = (p, a, b) => {
 function walkRec(g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, extra = {}) {
   const len = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), u0 = extra.u0 || 0;
   const wd = Math.min(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
-  return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], ring: extra.ring ?? -1 };
+  return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], ring: extra.ring ?? -1, corner: extra.corner === true };
 }
 function emitWalk(w, ctx) {
   const { g } = w;
@@ -844,8 +953,8 @@ function emitWalk(w, ctx) {
   const yb = (w.bI0 + w.bI1 + w.bO0 + w.bO1) / 4;
   const ix = (w.I0[0] + w.I1[0] + w.O0[0] + w.O1[0]) / 4, iz = (w.I0[1] + w.I1[1] + w.O0[1] + w.O1[1]) / 4;
   // מרובע לא קמור / מתהפך (פינה בין זרועות חופפות) → שני משולשים
-  const cr = [0, 1, 2, 3].map((i) => cross2(quad[i], quad[(i + 1) % 4], quad[(i + 2) % 4]));
-  const convex = cr.every((c) => c > 1e-6) || cr.every((c) => c < -1e-6);
+  const c0 = cross2(quad[0], quad[1], quad[2]), c1 = cross2(quad[1], quad[2], quad[3]), c2 = cross2(quad[2], quad[3], quad[0]), c3 = cross2(quad[3], quad[0], quad[1]);
+  const convex = (c0 > 1e-6 && c1 > 1e-6 && c2 > 1e-6 && c3 > 1e-6) || (c0 < -1e-6 && c1 < -1e-6 && c2 < -1e-6 && c3 < -1e-6);
   let pieces = convex ? [quad] : [[w.I0, w.I1, w.O1], [w.I0, w.O1, w.O0]].filter((t) => polyArea(t) > 1e-4);
   const cut = [];
   for (const t of ctx.FP.query(minX, maxX, minZ, maxZ)) {
@@ -857,7 +966,7 @@ function emitWalk(w, ctx) {
   // קצה צדדי של מדרכה שהשכנה שלה נחתכה (יש שם כביש) — צריך דופן
   const sideOpen = (P, Q, px, pz) => {
     const mx = (P[0] + Q[0]) / 2, mz = (P[1] + Q[1]) / 2;
-    let dx = mx - px, dz = mz - pz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    let dx = mx - px, dz = mz - pz; const l = hypot2(dx, dz) || 1; dx /= l; dz /= l;
     return ctx.FP.yAt(mx + dx * 0.2, mz + dz * 0.2, yb) != null;
   };
   if (!cut.length && convex) {
@@ -866,7 +975,7 @@ function emitWalk(w, ctx) {
     const a = [w.I0[0], w.bI0 + CURB_H, w.I0[1]], b = [w.I1[0], w.bI1 + CURB_H, w.I1[1]], c = [w.O1[0], w.bO1 + CURB_H, w.O1[1]], d = [w.O0[0], w.bO0 + CURB_H, w.O0[1]];
     up(g, a, b, c, w.sc, w.par, [w.u0, 0], [w.u1, 0], [w.u1, w.wd]); up(g, a, c, d, w.sc, w.par, [w.u0, 0], [w.u1, w.wd], [w.u0, w.wd]);
     if (ctx.need(minX, maxX, minZ, maxZ)) { const an = Math.atan2(b[2] - a[2], b[0] - a[0]); ctx.WK.add(a, b, c, an); ctx.WK.add(a, c, d, an); }
-    vface(g, [w.O0[0], w.bO0 - w.down, w.O0[1]], [w.O1[0], w.bO1 - w.down, w.O1[1]], CURB_H + w.down, ix, iz);
+    vface(g, [w.O0[0], w.bO0 - w.down, w.O0[1]], [w.O1[0], w.bO1 - w.down, w.O1[1]], CURB_H + w.down, ix, iz, [K.CURB, 0, 3, 0], C.back); // הדופן החיצונית: אבן כהה — הלבנה זהרה בלילה מתחת לפנסים
     if (sideOpen(w.I0, w.O0, ix, iz)) vface(g, [w.I0[0], w.bI0, w.I0[1]], [w.O0[0], w.bO0, w.O0[1]], CURB_H, ix, iz, w.curbPar, C.curb);
     if (sideOpen(w.I1, w.O1, ix, iz)) vface(g, [w.I1[0], w.bI1, w.I1[1]], [w.O1[0], w.bO1, w.O1[1]], CURB_H, ix, iz, w.curbPar, C.curb);
     return;
@@ -891,7 +1000,7 @@ function emitWalk(w, ctx) {
   // בלי רסיסים: חתיכה קטנה או צרה מדי (פחות מ-15 ס"מ) לא נבנית
   pieces = pieces.filter((p) => {
     const A = polyArea(p);
-    let per = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+    let per = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; per += hypot2(b[0] - a[0], b[1] - a[1]); }
     const wd = (2 * A) / per;
     return A > 0.05 && wd > 0.15 && !(A < 1.5 && wd < 0.45);
   });
@@ -910,12 +1019,12 @@ function emitWalk(w, ctx) {
     if (ctx.need(minX, maxX, minZ, maxZ)) { const an = Math.atan2(w.I1[1] - w.I0[1], w.I1[0] - w.I0[0]); for (let i = 1; i + 1 < p.length; i++) ctx.WK.add([p[0][0], Y[0] + CURB_H, p[0][1]], [p[i][0], Y[i] + CURB_H, p[i][1]], [p[i + 1][0], Y[i + 1] + CURB_H, p[i + 1][1]], an); }
     for (let i = 0; i < p.length; i++) {
       const k = (i + 1) % p.length, P = p[i], Q = p[k];
-      if (Math.hypot(Q[0] - P[0], Q[1] - P[1]) < 0.02) continue;
+      if (hypot2(Q[0] - P[0], Q[1] - P[1]) < 0.02) continue;
       if (onLine(P, Q, w.I0, w.O0) || onLine(P, Q, w.I1, w.O1)) {                  // ממשיכה במדרכה הבאה (אלא אם שם כביש)
         if (sideOpen(P, Q, cxp, czp)) vface(g, [P[0], Y[i], P[1]], [Q[0], Y[k], Q[1]], CURB_H, cxp, czp, w.curbPar, C.curb);
         continue;
       }
-      if (onLine(P, Q, w.O0, w.O1)) { vface(g, [P[0], Y[i] - w.down, P[1]], [Q[0], Y[k] - w.down, Q[1]], CURB_H + w.down, cxp, czp); continue; }
+      if (onLine(P, Q, w.O0, w.O1)) { vface(g, [P[0], Y[i] - w.down, P[1]], [Q[0], Y[k] - w.down, Q[1]], CURB_H + w.down, cxp, czp, [K.CURB, 0, 3, 0], C.back); continue; }
       // שפת הכביש (המקורית או קו החיתוך) — אבן שפה
       vface(g, [P[0], Y[i], P[1]], [Q[0], Y[k], Q[1]], CURB_H, cxp, czp, w.curbPar, C.curb, F[i][0], F[k][0]);
     }
@@ -926,7 +1035,7 @@ function vface(g, a, b, h, ix, iz, par = [K.CURB, 0, 3, 0], colr = C.curb, ua = 
 
 // מעברי החצייה וקווי העצירה: רק במקום שכולו על משטח כביש, בגובה המשטח עצמו; מעבר חצייה שעולה על מעבר של זרוע אחרת
 // (צמתים קרובים) — לא נבנה כולו; קו עצירה שעולה על מעבר חצייה — לא נבנה
-function emitMarks(ctx) {
+function* emitMarks(ctx) {
   const bands = new FootGrid(6);
   const onRoad = (m) => {
     const pts = [...m.p, [(m.p[0][0] + m.p[2][0]) / 2, (m.p[0][1] + m.p[2][1]) / 2]];
@@ -954,7 +1063,9 @@ function emitMarks(ctx) {
       upQuad(m.g, pt(A, Bp, ya, yb, t0), pt(A, Bp, ya, yb, t1), pt(D, Cp, yd, yc, t1), pt(D, Cp, yd, yc, t0), C.white, [K.PLAIN, 0, 3, 0]);
     }
   };
+  let nm = 0;
   for (const x of ctx.xmarks) {
+    if ((++nm & 15) === 0) yield;
     if (!x.band) continue;
     if (clash(x.band, x.arm)) continue;
     let n = 0;
@@ -962,6 +1073,7 @@ function emitMarks(ctx) {
     if (n) { const B = x.band.map((p) => [p[0], 0, p[1]]); bands.add(B[0], B[1], B[2], x.arm); bands.add(B[0], B[2], B[3], x.arm); if (x.ped) ctx.cross.push(x.ped); }
   }
   for (const m of ctx.xmarks) {
+    if ((++nm & 15) === 0) yield;
     if (m.band) continue;
     if (clash(m.p, m.arm)) continue;
     const ys = onRoad(m);
@@ -971,9 +1083,46 @@ function emitMarks(ctx) {
 
 // (r4-gfx-streets) הנתיבים לכל סוג כביש (לשני הכיוונים), ודוגמת הריצוף לפי השכונה (שכבות ב-street/ground_paint.js):
 // גרניט במרכז ובשדה התעופה, אבן משתלבת בפרברים, גלים בטיילת ובמרינה, אבן ירושלמית בעיר העתיקה
-// שפה כחולה-לבנה (חניה מוסדרת) בצד הזה של הכביש — גם למכוניות החונות (street/parked.js)
+// שפה כחולה-לבנה (חניה מוסדרת) בצד הזה של הכביש — רק איפה שיש באמת שורת חניה (shared/parking.js)
 const PAINTED = new Set(['downtown', 'suburbs', 'marina']);
-export const blueCurb = (q, side) => (q.e.cls === 'street' || q.e.cls === 'avenue') && PAINTED.has(q.dist) && q.e.id % 3 !== 0 && hash1(q.e.id * 7 + side) < 0.6;
+export const blueCurb = (q, side) => PAINTED.has(q.dist) && q.sw >= 2.4 && !q.struct && parkSide(q.e, q.dist, side);
+// נקודה וכיוון במרחק s לאורך הרצועה
+export function drawAt(q, s) {
+  const S = q.draw; let i = 0;
+  while (i < S.length - 2 && S[i + 1].s < s) i++;
+  const a = S[i], b = S[i + 1], f = (s - a.s) / (b.s - a.s || 1), L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L };
+}
+// מקומות החניה לאורך המדרכות (כולם על הכביש): [{q, side, s, x, z, fx, fz}] — לסימון (markings) ולמכוניות (street/parked.js).
+// לא ליד צומת, לא בתחנת אוטובוס, ולא במקום שכביש אחר עובר בו
+export function parkBays(net, world, H) {
+  if (net.bays) return net.bays;
+  const stops = busStops(world || {}), out = net.bays = [], G = 40, grid = new Map();
+  for (const q of net.E) for (const p of q.draw || []) { const k = Math.floor(p.x / G) * 100003 + Math.floor(p.z / G), l = grid.get(k); if (l) l.push([q, p]); else grid.set(k, [[q, p]]); }
+  const busy = (q, x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [o, p] of grid.get((Math.floor(x / G) + i) * 100003 + Math.floor(z / G) + j) || []) if (o !== q && !(p.deck != null && p.deck > H(x, z) + 3.5) && Math.hypot(p.x - x, p.z - z) < o.hw + 3.2) return true; return false; };
+  for (const q of net.E) {
+    const S = q.draw; if (!S || S.length < 2 || !(q.sw >= 2.4) || q.struct || q.alley || q.race) continue;
+    for (const side of [-1, 1]) {
+      if (!parkSide(q.e, q.dist, side)) continue;
+      const s0 = S[0].s + (side > 0 ? PARK_IN : PARK_END), s1 = S[S.length - 1].s - (side > 0 ? PARK_END : PARK_IN), n = Math.floor((s1 - s0) / BAY_L);
+      if (n < 1) continue;
+      const first = (s0 + s1 - n * BAY_L) / 2;
+      const o = (q.hw - BAY_W / 2) * side, near = stops.filter((b) => { const m = drawAt(q, (s0 + s1) / 2); return Math.hypot(b.x - m.x, b.z - m.z) < (s1 - s0) / 2 + 60; });
+      for (let k = 0; k < n; k++) {
+        const s = first + (k + 0.5) * BAY_L, p = drawAt(q, s), pa = drawAt(q, s - BAY_L * 0.7), pb = drawAt(q, s + BAY_L * 0.7);
+        if (Math.abs(pa.tx * pb.tz - pa.tz * pb.tx) > 0.16) continue;    // עיקול חד — רכב ישר לא נכנס למקום
+        // מי שיוצא מעיקול מתרחב לכיוון השפה: אין מקומות ב-18 המ' שאחריו, בכיוון הנסיעה של הצד הזה
+        let wide = false; for (const u of [-5, 5, 9, 13, 18]) { const c = drawAt(q, s - side * u); if (Math.abs(c.tx * p.tz - c.tz * p.tx) > 0.22) { wide = true; break; } }
+        if (wide) continue;
+        const x = p.x - p.tz * o, z = p.z + p.tx * o;
+        if (near.some((b) => Math.hypot(b.x - x, b.z - z) < STOP_GAP + BAY_L / 2) || busy(q, x, z)) continue;
+        out.push({ q, side, s, x, z, fx: p.tx * side, fz: p.tz * side });
+      }
+    }
+  }
+  for (const b of out) (b.q.bays || (b.q.bays = [])).push(b);
+  return out;
+}
 const LANES = { highway: 6, avenue: 4, street: 2, lane: 2 };
 function paveStyle(q) {
   if (q.dist === 'oldtown') return 4;
@@ -1084,7 +1233,7 @@ function flareF(q, s) {
 }
 
 // קו סימון לאורך הרצועה: off — היסט מהמרכז (ימינה +), w — רוחב, dash/gap — 0 = רציף
-function line(q, g, env, off, w, dash, gap, colr) {
+function line(q, g, env, off, w, dash, gap, colr, r0 = null, r1 = null) {   // r0..r1 — רק בקטע הזה (מ' לאורך)
   const S = q.draw;
   const par = [K.PLAIN, 0, 3, 0];
   // (סבב 4) הגובה של הקו = פני הרצועה עצמה (ליניארי בין שתי השפות, כמו המשולשים), לא הקרקע בנקודה —
@@ -1105,7 +1254,7 @@ function line(q, g, env, off, w, dash, gap, colr) {
   // (סבב 5) כל קטע של הרצועה הוא שני משולשים על האלכסון L(a)→R(b) (במרחב t לאורך / f לרוחב: t = f). כל קודקוד של
   // הקו — מהמפה של המשולש שהוא עליו (מיקום וגובה), לא אינטרפולציה בין השפות: בקטע "מפותל" (שיפוע רוחבי שמשתנה)
   // על מדרון הקו ריחף עד 0.2 מ' מעל האספלט או שקע עד 0.4 מ' מתחתיו, ובעיקול "ברח" עד 15 ס"מ אל מחוץ לשפה
-  const corner = (smp, side) => { const [rx, rz] = rot(smp.tx, smp.tz); return [smp.x + rx * q.hw * side, side < 0 ? smp.yl : smp.yr, smp.z + rz * q.hw * side]; };
+  const corner = (smp, side) => { const rx = -smp.tz, rz = smp.tx; return [smp.x + rx * q.hw * side, side < 0 ? smp.yl : smp.yr, smp.z + rz * q.hw * side]; };
   // (סבב 5) בקטע עם crown (חתך "גגון") הרצועה היא שני מרובעים עם קודקוד אמצע — כל חצי עם האלכסון שלו
   const crowned = (a, b) => !!(a.crn || b.crn);
   const midP = (smp) => [smp.x, (smp.yl + smp.yr) / 2 + (smp.crn || 0), smp.z];
@@ -1115,7 +1264,8 @@ function line(q, g, env, off, w, dash, gap, colr) {
       if (f <= 0.5) { La = corner(a, -1); Lb = corner(b, -1); Rb = midP(b); Ra = midP(a); ff = f * 2; }
       else { La = midP(a); Lb = midP(b); Rb = corner(b, 1); Ra = corner(a, 1); ff = f * 2 - 1; }
     } else { La = corner(a, -1); Lb = corner(b, -1); Rb = corner(b, 1); Ra = corner(a, 1); }
-    return [0, 1, 2].map((k) => (t >= ff ? La[k] + (Lb[k] - La[k]) * t + (Rb[k] - Lb[k]) * ff : La[k] + (Ra[k] - La[k]) * ff + (Rb[k] - Ra[k]) * t) + (k === 1 ? 0.015 : 0));
+    const at3 = (k) => (t >= ff ? La[k] + (Lb[k] - La[k]) * t + (Rb[k] - Lb[k]) * ff : La[k] + (Ra[k] - La[k]) * ff + (Rb[k] - Ra[k]) * t);
+    return [at3(0), at3(1) + 0.015, at3(2)];
   };
   const piece = (a, b, t0, t1) => {
     const f0 = fOf(off - w / 2), f1 = fOf(off + w / 2);
@@ -1136,12 +1286,12 @@ function line(q, g, env, off, w, dash, gap, colr) {
   };
   // (r2-roads-clean) בקצה שנגמר בצומת הקו נעצר מטר לפני הפה — לא נכנס לקו העצירה / למעבר החצייה שעל הזרוע
   const inA = q._inA || 0, inB = q._inB || 0;
-  if (!dash && !inA && !inB) {
+  if (!dash && !inA && !inB && r0 == null) {
     for (let i = 0; i + 1 < S.length; i++) quadSeg(S[i], S[i + 1], S[i].s, S[i + 1].s);
     return;
   }
-  const s0 = S[0].s + inA, s1 = S[S.length - 1].s - inB;
-  if (s1 - s0 < 0.5) return;
+  const s0 = r0 ?? S[0].s + inA, s1 = r1 ?? S[S.length - 1].s - inB;
+  if (s1 - s0 < (r0 == null ? 0.5 : 0.02)) return;
   const solid = !dash;
   if (solid) { dash = s1 - s0; gap = 1; }
   const period = dash + gap;
@@ -1195,6 +1345,15 @@ function markings(q, g, env) {
   if (cls === 'street' && !q.alley) {
     if (B > 0) line(q, g, env, 0, 0.12, 3, 4, C.white);
     else for (let k = 1; k < F; k++) line(q, g, env, -q.hw + (W / F) * k, 0.12, 3, 4, C.white);
+    // מקומות החניה: קו לאורך, וקו לרוחב בין מקום למקום
+    const by = q.bays || [];
+    for (let i = 0; i < by.length; i++) {
+      const b = by[i], h = BAY_L / 2, joined = (o) => o && o.side === b.side && Math.abs(Math.abs(o.s - b.s) - BAY_L) < 0.1;
+      const tick = (at) => line(q, g, env, (q.hw - 0.12 - (BAY_W - 0.12) / 2) * b.side, BAY_W - 0.12, 0, 0, C.white, at - 0.05, at + 0.05);
+      line(q, g, env, (q.hw - BAY_W) * b.side, 0.1, 0, 0, C.white, b.s - h, b.s + h);
+      tick(b.s - h);
+      if (!joined(by[i + 1])) tick(b.s + h);
+    }
   }
 }
 
@@ -1215,6 +1374,15 @@ function rails(q, g, env) {
       const ya = yAt(env, a.deck, ax, az) + fl(a, ax, az), yb = yAt(env, b.deck, bx, bz) + fl(b, bx, bz);
       g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, railC, [K.PLAIN, 0, 3, 0]);
       g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, col('#8E9499'), [K.PLAIN, 0, 3, 0]);
+      // r4: מוצק לרכבים (קודם עברו דרכו). רק ברשת של הרכבים (vehOnly): יוסף ברגל עובר מעל מעקה נמוך, והתנועה לא סופרת אותו כמחסום.
+      // מסלול המירוצים — בלי: מהמתחם שלידו נכנסים אליו דרך המעקה (data/garage/growth.json)
+      if (!env.addCollider || q.race) continue;
+      const lo = Math.min(ya, yb), hi = Math.max(ya, yb) + 0.8;
+      env.addCollider({
+        minX: Math.min(ax, bx) - 0.15, maxX: Math.max(ax, bx) + 0.15, minZ: Math.min(az, bz) - 0.15, maxZ: Math.max(az, bz) + 0.15,
+        h: hi - lo, id: `guard:${q.e.id}:${side}:${i}`, y0: lo - 0.3, y1: hi, rail: true, vehOnly: true,
+        seg: [ax, az, bx, bz, 0.15, i > 0 ? 0 : 1, i + 2 < S.length ? 0 : 1],
+      }, null);
     }
   }
 }
@@ -1240,7 +1408,7 @@ function endCap(j, E, g, env, ctx) {
       const sc = q.dist === 'oldtown' ? C.stone : C.pavers, sk = q.dist === 'oldtown' ? K.STONE : K.PAVERS;
       // (סבב 4: השפה החיצונית לא שוקעת בקרקע במדרון)
       const yo0 = it.deck != null ? y0 : Math.max(y0, yAt(env, null, o0[0], o0[1])), yo1 = it.deck != null ? y1 : Math.max(y1, yAt(env, null, o1[0], o1[1]));
-      ctx.walks.push(walkRec(g, p0, p1, o0, o1, y0, y1, yo0, yo1, sc, sk, 0.5, own, { style: paveStyle(q) }));
+      ctx.walks.push(walkRec(g, p0, p1, o0, o1, y0, y1, yo0, yo1, sc, sk, 0.5, own, { corner: true, style: paveStyle(q) }));
     }
   }
 }
@@ -1430,7 +1598,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       // עד 7 ס"מ מעל הכביש שלידה)
       const yoa = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * i) / (n - 1) : Math.max(yAcross(i), Y(oa[0], oa[1]));
       const yob = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * (i + 1)) / (n - 1) : Math.max(yAcross(i + 1), Y(ob[0], ob[1]));
-      ctx.walks.push(walkRec(g, a, b, oa, ob, ya, yb, yoa, yob, sc, sk, 0.5, own, { ring: j.type === 'round' ? j.ni : -1, style: paveStyle(c.qa) }));
+      ctx.walks.push(walkRec(g, a, b, oa, ob, ya, yb, yoa, yob, sc, sk, 0.5, own, { corner: true, ring: j.type === 'round' ? j.ni : -1, style: paveStyle(c.qa) }));
     }
   }
   // מעברי חצייה, קווי עצירה ורמזורים (הסימונים נבנים בסוף — רק על משטח כביש, ראו emitMarks)

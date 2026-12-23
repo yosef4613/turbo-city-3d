@@ -3,6 +3,7 @@
 // צילום:   node tests/review/look.mjs --dist <בנייה> --out <תיקייה> [--set out,play,close,in] [--q low|medium|high] [--only regex] [--shard 0/2]
 // גיליון:  node tests/review/look.mjs --sheet <תיקיית לפני> <תיקיית אחרי> --out <תיקייה> [--only regex]   (זוגות "לפני | אחרי", עד 250KB)
 //   out — רחוב, הולך רגל ואוויר, במצלמה קבועה · play — מצלמת המשחק עצמה (נוהג והולך) · close — דמויות ורכבים מקרוב
+//   eye — מגובה עין: אנשים מ-1–4 מ', רגליים וגלגלים על כל סוג משטח, והחניה לצד המדרכה (‎--tod 12 או 22)
 //   in — כל מקום עם פנים: הולכים אל הדלת, נכנסים, מצלמים מהכניסה ומהאמצע, ויוצאים בהליכה. ‏report_in.json: איפה נכנסים ואיפה לא.
 // המסך: 1366×768, כמו אצל הבעלים. התנועה והאנשים מופיעים כמו במשחק, ולכן הם לא זהים בין צילום לצילום.
 import fs from 'node:fs';
@@ -133,8 +134,29 @@ if (SETS.includes('close')) {
     await page.evaluate((g) => g.forEach((id) => { try { window.__TC3D.api('npc').despawn(id); } catch { /* */ } }), g); }
   for (const c of CARS) { if (!mine('car_' + c)) continue;
     const big = /bus|truck|firetruck|tow/.test(c) ? 1.6 : 1;
-    await page.evaluate(async ([c, x, z, big]) => { const T = window.__TC3D, V = T.api('vehicles'), L = window.__L; T.api('player').teleport(x, z + 14, 0); T.step(5); try { window.__v && V.despawn(window.__v); } catch { /* */ } window.__v = V.spawn(c, { x, z, heading: 0.9 }, { driver: 'none' }); await L.cam([x + 1.2 * big, 1.5 * big, z + 6.6 * big, x, 0.8 * big, z], 46, 1); await L.settle(16); }, [c, ...spot, big]); await snap('car_' + c); }
+    await page.evaluate(async ([c, x, z, big]) => { const T = window.__TC3D, V = T.api('vehicles'), L = window.__L; T.api('player').teleport(x + 2, z + 8 * big, 0); /* קרוב: רמת הפירוט של הרכב נקבעת לפי המרחק מהשחקן */ T.step(5); try { window.__v && V.despawn(window.__v); } catch { /* */ } window.__v = V.spawn(c, { x, z, heading: 0.9 }, { driver: 'none' }); await L.cam([x + 1.2 * big, 1.5 * big, z + 6.6 * big, x, 0.8 * big, z], 46, 1); await L.settle(16); }, [c, ...spot, big]); await snap('car_' + c); }
   await page.evaluate(() => { window.__TC3D.api('render').setCameraOverride(null); try { window.__TC3D.api('vehicles').despawn(window.__v); } catch { /* */ } });
+}
+if (SETS.includes('eye')) { // מגובה עין, במצלמה האמיתית (cameraCut — היא שקובעת גם את רמת הפירוט): אנשים, רגליים וגלגלים על כל משטח, חניה
+  await page.evaluate(async () => { const T = window.__TC3D, P = T.api('player'), L = window.__L, W = T.api('world'); await L.foot(); T.api('peds').setDensity(2.5);
+    L.g = (x, z) => { const a = W.raycastGround ? W.raycastGround(x, z) : NaN; return Number.isFinite(a) ? a : W.heightAt(x, z) || 0; };
+    L.eye = (x, y, z, lx, ly, lz, fov) => P.cameraCut({ x, y, z, lx, ly, lz, fov, duration: 1e9, then: 'hold' });
+    L.to = async (x, z, t) => { L.time(t); P.cameraCut(null, { jump: true }); P.teleport(x, z, 0); await L.settle(110, 6); };
+    L.ped = async (st, dist, skip = 0, max = 60) => { const p0 = P.position(), l = T.api('peds').near(p0.x, p0.z, max).filter((a) => a.state === st).sort((a, b) => Math.hypot(a.x - p0.x, a.z - p0.z) - Math.hypot(b.x - p0.x, b.z - p0.z)), a = l[skip]; if (!a) return null;
+      for (let i = 0; i < 6; i++) { const q = T.api('peds').get(a.id) || a, h = q.yaw, y = q.y, f = [Math.sin(h), -Math.cos(h)], sd = 0.35; const c = [q.x + (f[0] - f[1] * sd) * dist, q.z + (f[1] + f[0] * sd) * dist], c2 = [q.x - (f[0] - f[1] * sd) * dist, q.z - (f[1] + f[0] * sd) * dist], b = st === 'sit' || i < 9 ? c : c2; L.eye(b[0], y + 1.55, b[1], q.x, y + (dist < 1.6 ? 1.45 : st === 'sit' ? 0.75 : 0.95), q.z, dist < 1.6 ? 50 : 56); T.step(1); await L.nap(40); } return { id: a.id, kind: a.kind, n: l.length }; }; });
+  const T1 = +arg('tod', 12), tn = todName(T1), eye = async (n, fn, a) => { const name = `eye_${n}_${tn}`; if (ONLY && !ONLY.test(name)) return; const r = await page.evaluate(fn, a); if (r) { await snap(name); if (r !== true) console.log('  ', JSON.stringify(r)); } else console.log('✗ אין', name); };
+  if (!ONLY || /people/.test(arg('only'))) { await page.evaluate((t) => window.__L.to(1990, 1748, t), T1);
+    await eye('people_1m', () => window.__L.ped('plaza', 1.3)); await eye('people_2m', () => window.__L.ped('walk', 2.2)); await eye('people_4m', () => window.__L.ped('walk', 4, 1)); await eye('people_sit', () => window.__L.ped('sit', 2.6, 0, 150)); await eye('people_wait', () => window.__L.ped('wait', 3.2, 0, 200));
+    await eye('people_far', async () => { const T = window.__TC3D, L = window.__L, p = T.api('player').position(), y = L.g(p.x, p.z); T.api('player').teleport(p.x, p.z + 12, 0); L.eye(p.x, y + 1.65, p.z, p.x - 25, y + 1.2, p.z - 14, 40); await L.settle(10); return true; }); }
+  const SURF = [['sidewalk', 2016, 1712], ['plaza', 1982, 1741], ['grass', 1640, 690], ['garage_yard', 1424, 2181], ['port_yard', 1250, 2800], ['lot', 3160, 3640], ['slope', 3420, 590], ['corner', 0, 0], ['platform', 0, 0]];
+  for (const [n, x, z] of SURF) await eye('floor_' + n, async ([n, x, z, t]) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), L = window.__L, D = T.api('world').data(); let y;
+    if (n === 'corner') { const c = (T.api('peds').zebras() || []).map((q) => q.a || q.p0 || (Array.isArray(q.pts) ? q.pts[0] : q)).filter((q) => q && Number.isFinite(q.x ?? q[0])).sort((a, b) => Math.hypot((a.x ?? a[0]) - 2004, (a.z ?? a[1]) - 1760) - Math.hypot((b.x ?? b[0]) - 2004, (b.z ?? b[1]) - 1760))[0]; if (!c) return null; x = c.x ?? c[0]; z = c.z ?? c[1]; }
+    if (n === 'platform') { const s = (D.rail.stations || [])[0]; x = s.x + 6; z = s.z; y = s.y + 1; }
+    L.time(t); P.cameraCut(null, { jump: true }); P.teleport(x, z, 0.6, y); await L.settle(40, 3); const p = P.position(); let v = null; if (n !== 'platform' && n !== 'corner') { v = V.spawn('sedan', { x: p.x + 3.1, z: p.z - 1.6, heading: 1.4 }, { driver: 'none' }); await L.settle(30, 2); }
+    L.eye(p.x + 1.1, p.y + 0.8, p.z + 3.4, p.x + 1.5, p.y + 0.35, p.z, 58); await L.settle(14); const r = { x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(2) }; if (v) L.kill = v; return r; }, [n, x, z, T1]).then(() => page.evaluate(() => { try { window.__L.kill && window.__TC3D.api('vehicles').despawn(window.__L.kill); window.__L.kill = null; } catch { /* */ } }));
+  for (const [n, x, z] of [['center', 2004, 1690], ['hood', 2105, 2290], ['promenade', 930, 1500]]) await eye('parking_' + n, async ([x, z, t]) => { const T = window.__TC3D, L = window.__L, l = T.api('city').parkedSlots().map((s) => ({ ...s, n: 0 })).filter((s) => Math.hypot(s.x - x, s.z - z) < 400); if (!l.length) return null;
+    for (const a of l) a.n = l.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) < 32).length - Math.hypot(a.x - x, a.z - z) / 80; l.sort((a, b) => b.n - a.n); const s = l[0], m = l.filter((b) => Math.hypot(s.x - b.x, s.z - b.z) < 32).sort((a, b) => Math.hypot(b.x - s.x, b.z - s.z) - Math.hypot(a.x - s.x, a.z - s.z))[0];
+    const d = Math.hypot(m.x - s.x, m.z - s.z) || 1, u = [(m.x - s.x) / d, (m.z - s.z) / d]; L.time(t); T.api('player').cameraCut(null, { jump: true }); T.api('player').teleport(s.x - u[0] * 14, s.z - u[1] * 14, 0); await L.settle(50, 2); const c = [s.x - u[0] * 8 - u[1] * 3.6, s.z - u[1] * 8 + u[0] * 3.6], y = L.g(c[0], c[1]); L.eye(c[0], y + 1.9, c[1], s.x + u[0] * 6, y + 0.6, s.z + u[1] * 6, 58); await L.settle(14); return { x: Math.round(s.x), z: Math.round(s.z), n: Math.round(s.n) }; }, [x, z, T1]);
 }
 if (SETS.includes('in')) {
   const report = {};

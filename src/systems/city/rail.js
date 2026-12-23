@@ -253,7 +253,8 @@ export function buildRailV2(world, env) {
   // ---- תאורה מתחת לסיפון מעל רחובות (נדלקת בלילה; גם כתם אור על הכביש — env.spots, כמו תרני הנמל) ----
   for (const [lx, lz, ly] of R.lights || []) {
     const g = env.geo(lx, lz, 'walls');
-    g.box(lx, ly - 0.12, lz, 0.9, 0.5, 0.12, 0, C.lamp, parL, { bottom: true });
+    // (שער הביצועים) בלי פאה עליונה — הגוף תלוי 25 ס"מ מתחת לסיפון, ומלמעלה הסיפון מסתיר אותו
+    g.box(lx, ly - 0.12, lz, 0.9, 0.5, 0.12, 0, C.lamp, parL, { bottom: true, noTop: true });
     const gh = H(lx, lz);
     if (ly - gh > 2) (env.spots || (env.spots = [])).push([lx, lz, 1.7 * (ly - gh)]);
   }
@@ -307,11 +308,34 @@ export function buildRailV2(world, env) {
     g.beam(x, top - 1.3, z, ex, top - 0.45, ez, 0.08, C.mast, parM);
     masts.push(s);
   }
-  // ---- חוטי המגע — באריחים (מיתרים של 16 מ'; דקים — האריח מסתיר אותם במרחק) ----
-  for (let s = 0; s < P.L - 0.01; s += 16) {
-    const q = P.at(s, {}), q2 = P.at(Math.min(P.L, s + 16), {});
+  // ---- חוטי המגע — באריחים (מיתרים של 16 מ', ובקו ישר עד 48 מ'; דקים — האריח מסתיר אותם במרחק) ----
+  // (שער הביצועים) חוט של 4 ס"מ: חתך משולש (6 משולשים במקום 8) — ברוחב של פחות מפיקסל אין הבדל
+  const WH = 0.02;
+  const wire = (g, q, q2, c) => {
+    const nx = -q.tz, nz = q.tx, mx = -q2.tz, mz = q2.tx, y = q.y + WIRE_H, y2 = q2.y + WIRE_H;
+    const x = q.x + nx * c, z = q.z + nz * c, x2 = q2.x + mx * c, z2 = q2.z + mz * c;
+    const l = [x - nx * WH, y - WH, z - nz * WH], r = [x + nx * WH, y - WH, z + nz * WH], t = [x, y + WH, z];
+    const l2 = [x2 - mx * WH, y2 - WH, z2 - mz * WH], r2 = [x2 + mx * WH, y2 - WH, z2 + mz * WH], t2 = [x2, y2 + WH, z2];
+    fq(g, l, r, r2, l2, DOWN, C.wire, parM);
+    fq(g, l, l2, t2, t, [-nx, 0.5, -nz], C.wire, parM);
+    fq(g, r, t, t2, r2, [nx, 0.5, nz], C.wire, parM);
+  };
+  // קטע ארוך מותר רק אם כל נקודות הביניים של 16 מ' יושבות עליו (עד 2 ס"מ)
+  const straight = (s0, s1) => {
+    const a = P.at(s0, {}), b = P.at(s1, {});
+    for (let s = s0 + 16; s < s1 - 0.01; s += 16) {
+      const m = P.at(s, {}), t = (s - s0) / (s1 - s0);
+      if (Math.hypot(m.x - a.x - (b.x - a.x) * t, m.z - a.z - (b.z - a.z) * t, m.y - a.y - (b.y - a.y) * t) > 0.02) return false;
+    }
+    return true;
+  };
+  for (let s = 0; s < P.L - 0.01;) {
+    let e = Math.min(P.L, s + 16);
+    while (e < P.L && e - s < 47.9 && straight(s, Math.min(P.L, e + 16))) e = Math.min(P.L, e + 16);
+    const q = P.at(s, {}), q2 = P.at(e, {});
     const g = env.geo((q.x + q2.x) / 2, (q.z + q2.z) / 2, 'walls');
-    for (const c of [-RAIL.track, RAIL.track]) g.beam(q.x - q.tz * c, q.y + WIRE_H, q.z + q.tx * c, q2.x - q2.tz * c, q2.y + WIRE_H, q2.z + q2.tx * c, 0.04, C.wire, parM);
+    for (const c of [-RAIL.track, RAIL.track]) wire(g, q, q2, c);
+    s = e;
   }
   // ---- אדנים ופסים — בשכבת הפרטים (רק ליד המצלמה), ורק איפה שרואים אותם (railVis) ----
   const CH = 60; // אורך עבודה (מ')
@@ -341,7 +365,7 @@ export function buildRailV2(world, env) {
       g.font = `${i === 0 ? 800 : 600} ${size}px Arial, sans-serif`;
       while (g.measureText(t).width > w * 0.92 && size > 8) { size *= 0.92; g.font = `${i === 0 ? 800 : 600} ${size}px Arial, sans-serif`; }
       g.fillStyle = i === 0 ? fg : fg2;
-      g.fillText(t, w / 2, lines.length === 1 ? h * 0.53 : i === 0 ? h * 0.36 : h * (0.36 + 0.3 * i));
+      g.fillText(t, w / 2, lines.length === 1 ? h * 0.53 : lines.length > 2 ? h * [0.27, 0.58, 0.83][i] : i === 0 ? h * 0.36 : h * (0.36 + 0.3 * i)); // שלוש שורות: האחרונה נחתכה בתחתית
     });
   };
   const cellBus = board.cell(512, 160, drawText(['תחנת אוטובוס', 'רכבת טורבו סיטי ←'], '#1F5FA8', '#FFFFFF', '#DCE8F5'));
@@ -355,9 +379,9 @@ export function buildRailV2(world, env) {
   // נוסע בתחנה: מיקום להמתנה ולירידה (לרכבת — transit.js)
   for (const st of stations) {
     const { next, prev } = cycle(st);
-    const cellName = board.cell(1024, 180, drawText([st.name, 'רכבת טורבו סיטי'], '#123E63', '#FFFFFF', '#BFD6EA'));
+    const cellName = board.cell(1024, 180, drawText([st.name, 'רכבת טורבו סיטי'], '#123E63', '#FFFFFF', '#BFD6EA'), 1024, 5); // על הרציף — הקרקע למטה מטעה (signs.js fitCells)
     const tt = ['לוח זמנים', `לכיוון ${next.name.replace('תחנת ', '')} — כל 6 דקות`, `לכיוון ${prev.name.replace('תחנת ', '')} — כל 6 דקות`];
-    const cellTT = board.cell(768, 384, drawText(tt, '#14181D', '#FFD36A', '#E9EEF2'));
+    const cellTT = board.cell(768, 384, drawText(tt, '#14181D', '#FFD36A', '#E9EEF2'), 1024, 2.5);
     const yp = st.y + PLAT_UP; // גובה הרציף
     const s0 = st.s - half, s1 = st.s + half;
     const q = {}, q2 = {};

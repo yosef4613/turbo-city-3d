@@ -59,10 +59,12 @@ export function cine(on) {
   u.classList.toggle('m34cine', want);
   if (want) { if (!u.dataset.hud) u.dataset.hud = 'cine'; } else if (u.dataset.hud === 'cine') u.dataset.hud = '';
 }
+// מיני־משחק במסך מלא: כרטיס פירוט המשימה (שנסגר לבד רק בנסיעה) לא מסתיר אותו. J מחזיר אותו
+function hideBrief(E) { try { const u = E.ctx.api('ui'); if (u && u.closeBrief) u.closeBrief(); } catch { /* */ } }
 export function createCam(E, o = {}) {
   let a = null, b = null, fn = null, t = 0, T = 0, on = false, ease = true, beat = 0;
   const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'];
-  const put = (s) => { if (!on) { on = true; mark(E); if (!o.hud) cine(true); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
+  const put = (s) => { if (!on) { on = true; mark(E); if (!o.hud) cine(true); else hideBrief(E); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
   const cur = () => {
     if (fn) return fn(T > 0 ? clamp(t / T) : t, t);
     if (!b) return a;

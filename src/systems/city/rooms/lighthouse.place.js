@@ -7,6 +7,8 @@ export default ({ building, H, env }) => {
   const wx = cx + r + 1.16, x = wx + 1.7; // בסיס האבן רחב מהמגדל ב-1.2 מ' (landmarks.js)
   // בפתח רואים חושך ולוחות עץ, ולא את חזית הלובי המוארת של הערכה (המגדלור חשוך עד שמדליקים אותו)
   { const g = env.geo(wx, cz, 'walls'), y = H(wx + 1.2, cz), P = [K.PLAIN, 0, 3, 0]; g.box(wx + 0.105, y, cz, 1.7, 0.03, 2.7, Math.PI / 2, col('#14110d'), P); for (let i = 0; i < 5; i++) g.box(wx + 0.125, y, cz - 0.68 + i * 0.34, 0.29, 0.02, 1.0, Math.PI / 2, col(i % 2 ? '#5a3d24' : '#6b4a2c'), P); }
+  // בסיס האבן רחב מקופסת ההתנגשות של המגדל: בלי זה המצלמה שמאחורי יוסף נכנסת לתוך הקיר כשיוצאים (מסך שחור)
+  env.addCollider({ minX: wx - 1.2, maxX: wx + 0.16, minZ: cz - 2.2, maxZ: cz + 2.2, h: 5, id: 'lighthouse-base', y0: H(x, cz) - 1, y1: H(x, cz) + 5 });
   return {
     id: 'lighthouse', name: 'המגדלור', x: cx, z: cz, y: H(x, cz), sub: 'הדלת כבדה. דוחפים…', row: ['חדר המכונה', 'חדר השעון', 'הפנס', 'המרפסת'], icon: '✦', bg: 'radial-gradient(ellipse at 50% 30%,#8a5a22 0%,#2b2418 48%,#0b0d12 100%)',
     hello: 'המגדלור — המנגנון ממול, והמדרגות משמאל לדלת עולות עד הפנס',

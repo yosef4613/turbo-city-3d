@@ -198,14 +198,14 @@ try {
   ok('F בסניף — תפריט משלו ("טורבו גדל" בטלפון)', pl.atBranch === 'turbo_branch' && pl.app === 'growth', JSON.stringify(pl));
 
   // 5) משימות שמתחילות / נגמרות במוסך — אחרי המעבר
-  const ms = await ev(() => {
+  const ms = await ev(async () => {
     const T = window.__TC3D, M = T.api('missions'), W = T.api('world');
     const g = W.poi('garage_turbo');
     const out = {};
     for (const id of ['m25', 'm27', 'm04']) {
       if (M.active()) M.abort();
       T.step(5);
-      const r = window.__solveMission(id, {});
+      const r = await window.__solveMission(id, {});
       out[id] = { ok: r.ok, why: r.why, forced: r.forced.length };
       T.step(10);
     }

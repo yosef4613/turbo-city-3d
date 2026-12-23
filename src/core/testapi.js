@@ -8,7 +8,7 @@
 import { checkContracts } from './contracts.js';
 import { interiorSnapshot } from './interior_loader.js';
 
-export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine }) {
+export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine, timings = null }) {
   const state = () => ({
     tick: loop.ticks,
     t: Math.round(clock.t * 1000) / 1000,
@@ -58,12 +58,16 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     loopStats: () => ({ ...loop.stats, drawMs: engine.drawMs || 0, pending: engine.idle.pending, hookCity: engine.hook ? engine.hook.city : 0, hookWorld: engine.hook ? engine.hook.world : 0 }),
     // הטעינה לפי מערכת: זמן (מ"ש) וזיכרון JS שנוסף באתחול (מ"ב, בערך)
     initTimes: () => systems.initTimes(),
+    // כל העלייה (מ"ש): נתונים, כל מערכת, הכנה לפי מערכת, התייצבות — tests/perf/doors.mjs מדפיס
+    loadTimes: () => (timings ? { data: Math.round(timings.dataMs), sys: systems.initTimes(), prewarm: systems.prewarmTimes(), settle: Math.round(timings.settleMs), frames: timings.settleFrames } : null),
     initHeap: () => (systems.initHeap ? systems.initHeap() : {}),
     // המקומות שנכנסים אליהם (core/interior_loader.js): מצב, צעדים, הצעד הארוך, זמן לכל שלב
     interiors: () => interiorSnapshot(),
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),
     takeTiming: () => systems.takeTiming(),
+    // כמה מאזינים רשומים לכל מערכת (בדיקת זליגות — tests/qa/world/save_long.mjs)
+    listeners: () => Object.fromEntries([...systems.entries.values()].map((e) => [e.id, e.listeners.length])),
     // פונקציות api שחסרות לפי החוזה (src/core/contracts.js) — {} כשהכול תקין
     contract: () => checkContracts(systems.entries),
   };

@@ -21,7 +21,12 @@ const lineAt = (s, id) => linesOf(s, id);
 function hop(E, to, tg) {
   const p = E.pos();
   if (!to || !p.vid || !tg || D(p, tg) < 900) return false;
-  E.travelTo({ x: to.x, z: to.z, heading: to.h });
+  if (to.approx) { // נקודה על הכביש הקרוב, עם הפנים אל היעד
+    const q = E.place({ x: to.x, z: to.z, approx: true }, 'road');
+    if (!q) return false;
+    const h = q.heading || 0, face = (tg.x - q.x) * fwdX(h) + (tg.z - q.z) * fwdZ(h) >= 0;
+    E.travelTo({ x: q.x, z: q.z, heading: face ? h : h + Math.PI });
+  } else E.travelTo({ x: to.x, z: to.z, heading: to.h });
   return true;
 }
 // יוני ("החבר לדרך") לא חלק מהסצנות האלה: הולך הביתה, וחוזר בסוף השלב
@@ -227,14 +232,22 @@ const ring = {
   restore(M, s, st, E, d) { if (d && Number.isFinite(d.ang)) { st.ang = d.ang; setRing(st); } },
 };
 
+// road: הודעות לפי ההתקדמות בדרך (at: 0..1). מי שקפץ ב-G לא מקבל את כולן בבת אחת
+function roadStart(s, st, E) { st.d0 = Math.max(1, D(E.pos(), st.tg)); st.road = (s.road || []).slice(); }
+function roadTick(M, st, E, d) {
+  const k = 1 - d / st.d0;
+  if (st.hopped) { if (!--st.hopped) while (st.road.length && st.road[0].at < k - 0.02) st.road.shift(); return; }
+  if (st.road.length && k >= st.road[0].at && !E.busy(M)) { const g = st.road.shift(); E.say(M, { kind: g.kind || 'msg', lines: g.lines }); }
+}
+
 // ---------- ג. המפולת ----------
 // המסלול: מהמדרון שמצפון, קפיצה אחת בשולי הכביש, ואל הערימה (מצפון לרמפה — לא עליה)
 const FALL = [[3430.5, 641.5, 0], [3427.5, 648, 0], [3424.2, 655.5, 0.2], [3421.5, 659, 1.3], [3419, 661, 0.05], [3417.6, 662, 0.35], [BOULDER.x, BOULDER.z, 0]];
 const rockfall = {
-  enter(M, s, st, E) { st.phase = 'drive'; st.drip = createDrip(s.msgs, 6); st.tg = E.place(s.at, 'road'); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
+  enter(M, s, st, E) { st.phase = 'drive'; st.tg = E.place(s.at, 'road'); roadStart(s, st, E); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
   tick(M, s, st, E, dt) {
     if (st.phase === 'drive') {
-      st.dt = (st.dt || 0) + dt; st.drip.tick(M, E, dt);
+      st.dt = (st.dt || 0) + dt; roadTick(M, st, E, D(E.pos(), st.tg));
       if (D(E.pos(), st.tg) > (s.radius || 14)) return null;
       rockfall.begin(M, s, st, E);
       return null;
@@ -281,7 +294,7 @@ const rockfall = {
   },
   target(M, s, st) { return st.phase === 'drive' && st.tg ? { ...st.tg, radius: s.radius || 14 } : null; },
   // הנסיעה ארוכה (2.4 ק"מ): אחרי 12 שנ' אפשר לדלג אל תחתית הדרך המפותלת — את העלייה עצמה נוהגים
-  travel(M, s, st, E) { return st.phase === 'drive' && (st.dt || 0) > 12 && hop(E, s.hop, st.tg); },
+  travel(M, s, st, E) { return st.phase === 'drive' && (st.dt || 0) > 12 && hop(E, s.hop, st.tg) && !!(st.hopped = 3); },
   objective(M, s, st, E) { return st.phase !== 'drive' ? 'הדרך חסומה' : s.objective + ((st.dt || 0) > 12 && s.hop && D(E.pos(), st.tg) > 900 ? ' · G — דלג לשם' : ''); },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
@@ -299,11 +312,18 @@ const AX = new THREE.Vector3();
 
 // ---------- הירידה למרינה: נסיעה רגילה (מאחור — האפור של פרק 13), או דרך קצרה ----------
 const ride = {
-  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); },
-  tick(M, s, st, E, dt) { st.drip.tick(M, E, dt); return D(E.pos(), st.tg) <= (s.radius || 20) ? 'done' : null; },
-  travel(M, s, st, E) { return hop(E, s.hop, st.tg); },
+  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); roadStart(s, st, E); },
+  tick(M, s, st, E, dt) {
+    st.drip.tick(M, E, dt);
+    const p = E.pos(), d = D(p, st.tg);
+    roadTick(M, st, E, d);
+    if (d > (s.radius || 20)) { st.near = false; return null; }
+    st.near = !!s.stop && !!p.vid && p.kmh > 9; // stop: עוצרים לפני שממשיכים ברגל
+    return st.near ? null : 'done';
+  },
+  travel(M, s, st, E) { return hop(E, s.hop, st.tg) && !!(st.hopped = 3); },
   target: (M, s, st) => ({ ...st.tg, radius: s.radius || 20 }),
-  objective(M, s, st, E) { return s.objective + (s.hop && E.pos().vid && D(E.pos(), st.tg) > 900 ? ' · G — ירידה מהירה למרינה' : ''); },
+  objective(M, s, st, E) { return s.objective + (s.hop && E.pos().vid && D(E.pos(), st.tg) > 900 ? ' · G — ' + (s.hop.label || 'ירידה מהירה למרינה') : st.near ? ' · עצור כאן' : ''); },
   save: () => ({}),
   restore() { /* היעד קבוע */ },
 };
@@ -511,7 +531,15 @@ const posts = {
     return true;
   },
   // גם מי שהתרחק באמצע החיפוש מקבל דרך חזרה — דרך הכניסה למזח, לא דרך המים
-  target(M, s, st, E) { const p = E.pos(); return st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)) ? { x: p.x > 942 ? 941 : 927, z: p.x > 942 ? 1188 : 1185, radius: 3.5, label: 'המזח הישן' } : null; },
+  // הסמן מתקדם לנקודה הבאה כבר כשנכנסים לעיגול שלו — לא עומדים על סמן שלא זז
+  target(M, s, st, E) {
+    const p = E.pos();
+    if (!(st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)))) return null;
+    const way = [[941, 1188], [935, 1186], [927, 1185]];
+    let i = p.x > 942 ? 0 : p.x > 936 ? 1 : 2;
+    while (i < 2 && Math.hypot(p.x - way[i][0], p.z - way[i][1]) < 3.6) i++;
+    return { x: way[i][0], z: way[i][1], radius: 3.5, label: 'המזח הישן' };
+  },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
     if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : s.objective;

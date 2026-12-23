@@ -65,7 +65,17 @@ const DRAW = [
 
 let ARR = null, MAKING = null;
 // האטלס — פעם אחת לכל המשחק; pause() — הפסקה בין שכבות (בנייה מדורגת)
-export function atlas(pause) { if (ARR) return Promise.resolve(ARR); return MAKING || (MAKING = makeAtlas(pause)); }
+// האטלס משותף לכל המבנים: ביטול של המבנה שהתחיל לבנות אותו (עברנו מהר לדלת אחרת) לא מבטל אותו — אחרת ההבטחה שנכשלה
+// נשארה כאן, ומאז אף מבנה במשחק לא נפתח ("אי אפשר להיכנס כרגע"). נכשל מסיבה אחרת — הכניסה הבאה בונה מחדש
+export function atlas(pause) {
+  if (ARR) return Promise.resolve(ARR);
+  if (MAKING) return MAKING;
+  let own = pause;
+  const step = async () => { if (own) { try { return await own(); } catch { own = null; } } await new Promise((r) => setTimeout(r, 0)); };
+  MAKING = makeAtlas(step);
+  MAKING.catch(() => { MAKING = null; });
+  return MAKING;
+}
 async function makeAtlas(pause) {
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d', { willReadFrequently: true });

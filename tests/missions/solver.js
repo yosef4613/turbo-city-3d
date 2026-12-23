@@ -73,6 +73,7 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     if (a.intro) { T.step(20); continue; }
+    if (a.stepId === 'g5.s5' && a.phase === 'fin') { T.step(60); continue; } // הכתוביות (עד 4 דקות) — רק מחכים
     if (a.need === 'foot') { P.exit(); T.step(2); continue; }
     if (a.need === 'role' || a.need === 'vehicle') {
       let vid = a.needVid;
@@ -94,8 +95,8 @@ window.__solveMission = function solveMission(id, opts) {
     // מבנה עם פנים (city.rooms): שחקן אמיתי נכנס בהליכה בדלת; כאן — RM.enter. טעינת הפנים אסינכרונית, לכן
     // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
     { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
-      if (RM && RM.door) {
-        const want = id !== 'm18' ? null : /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
+      if (RM && RM.door && RM.where) {
+        const want = id !== 'm18' ? null : /היכנס למחסן|למשרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
         if (want && !RM.inside()) {
           if (P.vehicle()) { P.exit(); T.step(20); }
           return (async () => {
@@ -112,8 +113,24 @@ window.__solveMission = function solveMission(id, opts) {
         // כל מבנה אחר עם פנים: המטרה היא הדלת שלו ולא קרה כלום — נכנסים (פעם אחת לכל שלב פנימי), ובפנים עושים את הפעולה של
         // המשימה (המזהה שלה מתחיל ב-"mNN_"). בלי פעולה כזאת — המטרה עצמה בתוך המבנה (המגדלור), או שיוצאים אליה בטלפורט
         if (!/^m(2[1-9]|30)$/.test(id)) { /* פרקים 1–4 והעבודות: הפותר נשאר סינכרוני */ } else if (RM.inside()) {
-          const q = RM.actions().find((x) => String(x.id).startsWith(id + '_'));
-          if (q) { if (RM.near() !== q.id && Number.isFinite(q.x)) RM.walkTo(q.x, q.z, undefined, q.storey); T.step(5); RM.run(q.id); T.step(60); continue; }
+          // RM.run לא בודק when — לכן קודם עומדים שם, ומפעילים רק אם זו הפעולה שהשחקן רואה (RM.near)
+          let did = false;
+          for (const q of RM.actions()) {
+            if (!String(q.id).startsWith(id + '_')) continue;
+            if (RM.near() !== q.id) { const w = RM.pos(); RM.walkTo(q.x, q.z, undefined, q.storey); T.step(3); /* החדר שעומדים בו מתעדכן רק בצעד */ if (RM.near() !== q.id) { RM.walkTo(w.x, w.z, w.yaw, w.storey); T.step(1); continue; } }
+            T.step(5); RM.run(q.id); T.step(60); did = true; break;
+          }
+          if (did) continue;
+          // הפעולה קיימת אבל עוד לא זמינה: האנשים בחדר נטענים ב-Promise — נותנים לדפדפן זמן אמת וממשיכים
+          if (same > 6 && (opts.waited || 0) < 40 && RM.actions().some((q) => String(q.id).startsWith(id + '_'))) {
+            return (async () => {
+              await new Promise((r) => setTimeout(r, 250)); T.step(5);
+              const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, waited: (opts.waited || 0) + 1 });
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              return r;
+            })();
+          }
+          if (!a.target && /^[^·]*(^|[ !])צא מ/.test(a.objective) && same > 2) { RM.exit(); T.step(90); continue; }
           if (a.type !== 'alon_desk' && !a.target && a.type !== 'scene' && a.type !== 'talk' && same > 20) { RM.exit(); T.step(60); continue; }
         } else if (a.target && same > 4 && !(opts.entered || '').includes(key + ';')) {
           const pl = RM.places().find((b) => b.doors.some((d) => !d.hidden && Math.hypot(d.x - a.target.x, d.z - a.target.z) < 2.5));
@@ -166,6 +183,7 @@ window.__solveMission = function solveMission(id, opts) {
           const v = vid && V.get(vid);
           const h = v ? v.heading : 0;
           P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
+          { const mv = P.vehicle(), c = mv && V.get(mv); if (c && (c.damage || 0) > 0.5) V.repair(mv); } // הטלפורט מטיח את הרכב בסיפון הגשר (m24) — נזק של הבדיקה
           T.step(10);
           // המטרה מתקדמת (m24: היא נעצרת רק במחסום) — זו לא "תקיעה"
           if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1) same = 0;

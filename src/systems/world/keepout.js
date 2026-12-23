@@ -95,6 +95,8 @@ export function growthKeepOut(cfg, margin = 2) {
   };
   const L = cfg.lots && (cfg.lots[cfg.lot] || cfg.lots.A);
   if (L) rect(L.x, L.z, L.w, L.d, L.heading || 0);
+  // (r4-gfx-inside2) כביש הגישה של המתחם: מהשער עד סוף רחוב הגויאבה — בלי שיחים ופרחים באמצע (שורות [u שמאל, u ימין, v])
+  if (L && L.drive) { const h = L.heading || 0, P = (u, v) => [L.x + Math.cos(h) * u + Math.sin(h) * v, L.z + Math.sin(h) * u - Math.cos(h) * v]; out.push([...L.drive.map((d) => P(d[0] - 1, d[2])), ...L.drive.map((d) => P(d[1] + 1, d[2])).reverse()]); }
   const b = cfg.branch;
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
   const a = cfg.annex && cfg.annex.box; // האולם של שלב 2, ליד המוסך הישן: העשב הגבוה צמח מתוך הרצפה שלו
@@ -116,7 +118,8 @@ export function lotKeepOut(c8, margin = 1.5) {
 
 // (r4-inside-civic) השביל אל מוזיאון המדע: עצים צמחו באמצע הריצוף והסתירו את הדלת. הרצועה לפי skytower/extras.js (safe('dome'))
 // רציף מחסן הסירות במרינה (משימה 17, missions/actions/ch4_tail.js): בלי סלעים ועשב שבולטים מהבטון
-export const quayKeepOut = () => [rect(935, 1155, 961, 1198)];
+// ורחבת מגדל השעון (משימה 12): שיחים פורחים כיסו את שושנת הרוחות שבאבן
+export const quayKeepOut = () => [rect(935, 1155, 961, 1198), rect(1460, 1715, 1487, 1744), rect(3413, 638, 3436, 664)]; // האחרון: מסלול הסלע המתגלגל (m12.s3) — שיח הסתיר אותו מהמצלמה
 export function museumKeepOut(world) {
   const b = ((world && world.buildings) || []).find((q) => q.lm === 'dome'), poi = ((world && world.poi) || []).find((p) => p.id === 'science_museum');
   if (!b || !poi) return [];
@@ -142,3 +145,6 @@ export function fuelKeepOut(world) {
     return b.poly.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1, k = (d + 5.5) / d; return [cx + (x - cx) * k, cz + (z - cz) * k]; });
   });
 }
+
+// (r4-gfx-inside1) הריצוף שלפני חנות הצעצועים בעיר העתיקה: גבעולי דשא צמחו מתוך האבן
+export const shopKeepOut = () => [rect(1581, 1449, 1599, 1467)];

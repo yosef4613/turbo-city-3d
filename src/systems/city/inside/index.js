@@ -35,12 +35,12 @@ export function createInside({ env, ctx, shops }) {
 
   // ---------- הדלתות בעיר ----------
   const ELSEWHERE = new Set(['fuel']); // תחנות הדלק: הפנים שלהן במכונה 64 (city/rooms) — כאן לא פותחים דלת
-  let cleared = 0, DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
+  let testLock = false, cleared = 0, DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
   function doors() {
     if (DOORS) return DOORS;
     const list = shops() || []; if (!list.length) return [];
     DOORS = [];
-    for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; DOORS.push({ bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }); }
+    for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; const D = { bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }; if (gapAt(D) >= 1.1) DOORS.push(D); } // פחות מ-1.1 מ' עד הבניין שממול — אי אפשר לעמוד שם: זה קיר, לא דלת
     // המכוניות החונות (street/parked.js) מפנות את המעבר: עד 3.2 מ' מהחזית, גם בדלתות של המבנים הגדולים (city/rooms)
     const pts = []; for (const d of DOORS) for (const k of [0.4, 1.3, 2.1]) pts.push({ x: d.x + d.nx * k, z: d.z + d.nz * k });
     try { const R = call('city', 'rooms'); for (const p of (R && R.places ? R.places() : [])) for (const q of p.doors || []) if (Number.isFinite(q.x)) pts.push({ x: q.x, z: q.z }); } catch { /* */ }
@@ -71,9 +71,9 @@ export function createInside({ env, ctx, shops }) {
     leaveDoor(); near = best; if (!best) return;
     const y = doorY(best);
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
-    SD.show(best, y); SD.light(tod());
+    SD.show(best, y, (entryOf(best.brand) || {}).room); SD.light(tod());
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
-    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
+    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => (testLock ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
   function leaveDoor() { if (near) loader(near.brand).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
   // טעינה אחת לכל מותג (core/interior_loader.js): נבנה ברקע ליד הדלת, ונשאר בזיכרון לביקור הבא — גם בסניף אחר
@@ -161,12 +161,26 @@ export function createInside({ env, ctx, shops }) {
     if (smooth && !ctx.sync) ov.shown.then(() => { if (state === 'exiting') swapOut(ov); }); else swapOut(ov);
     return true;
   }
+  // כמה מ' פנויים מנקודה בכיוון (dx, dz) עד הקיר של בניין אחר
+  function freeWay(x, z, dx, dz, max) {
+    for (let k = 0.15; k < max; k += 0.1) { const px = x + dx * k, pz = z + dz * k; for (const b of call('city', 'polysNear', px, pz, 0.3) || []) { let ins = false; const R = b.ring; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[j][1] > pz) !== (R[i][1] > pz) && px < (R[i][0] - R[j][0]) * (pz - R[j][1]) / (R[i][1] - R[j][1]) + R[j][0]) ins = !ins; if (ins) return k; } }
+    return max;
+  }
+  // המרווח שלפני הדלת: כמה מ' מהחזית עד הבניין שממול (עד 3.7)
+  const gapAt = (d) => { const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1; return freeWay(fx, fz, d.nx, d.nz, 3.7); };
+  // איפה עומדים אחרי היציאה. בעיר העתיקה יש סמטאות של 2–3 מ': שם עומדים באמצע ופונים לצד הפתוח, ולא אל הקיר שממול
+  function outAt(d) {
+    const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1, w = gapAt(d), k = w >= 3.6 ? 2.35 : w / 2, x = fx + d.nx * k, z = fz + d.nz * k;
+    if (w >= 3.6) return { x, z, h: Math.atan2(d.nx, -d.nz), narrow: false };
+    const s = freeWay(x, z, -d.nz, d.nx, 8) >= freeWay(x, z, d.nz, -d.nx, 8) ? 1 : -1, tx = -d.nz * s, tz = d.nx * s;
+    return { x, z, h: Math.atan2(tx, -tz), narrow: true };
+  }
   function swapOut(ov) {
     call('render', 'setInterior', 0); call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera'); if (cam && T.near != null) { cam.near = T.near; cam.updateProjectionMatrix(); }
     const d = T.d, V = T; T = null;
     if (V.out) V.out.dispose(); if (V.view) { V.view.release(); V.view = null; } V.crowd.detach(); call('render', 'remove', V.group); V.L.release();
-    if (d.x != null) call('player', 'teleport', d.x + d.nx * 1.25, d.z + d.nz * 1.25, Math.atan2(d.nx, -d.nz)); // 1.6 מ' מעבר לסף, בכיוון ההליכה (הדלת דרוכה מיד)
+    if (d.x != null) { const o = outAt(d); call('player', 'teleport', o.x, o.z, o.h); } // 1.6 מ' מעבר לסף, בכיוון ההליכה (הדלת דרוכה מיד); בסמטה צרה — לאורכה
     call('player', 'setControlEnabled', true); state = 'out'; ov.close(200); ctx.emit('inside:exited', {});
   }
 
@@ -238,6 +252,8 @@ export function createInside({ env, ctx, shops }) {
     api: {
       inside: () => state === 'in', state: () => state, enter, exit,
       kinds: () => { const seen = new Set(), out = []; for (const [b, e] of Object.entries(CATALOG)) if (ROOMS[e.room] && !seen.has(e.room)) { seen.add(e.room); out.push(b); } return out; },
+      outAt: (d) => outAt(d),
+      testLock(v) { testLock = !!v; }, // לבדיקות (tests/inside/walls.mjs): הולכים אל כל הדלתות בלי להיכנס
       doors: () => doors().slice(), parkedCleared: () => cleared, near: () => near,
       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
       walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },

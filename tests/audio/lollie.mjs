@@ -469,17 +469,17 @@ try {
     await ev(page, () => window.__TC3D.emit('story:chapter', { chapter: 2 }));
     const on = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 600, 6, 40);
     await page.waitForTimeout(1500);
-    const mid = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash }; });
+    const mid = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, dk: s.duck, fl: s.flash }; });
     const E = await since(page, s1);
     const fon = E.find((e) => e.type === 'radio:flash' && e.p.on);
     ok('סוף פרק בשמחה: מבזק עם המהדורה המלאה (shows.news.1.1 → 1.2) בין breakin ל-back', on && fon && fon.p.station === 'kids' && fon.p.edition && fon.p.steps.join(',').includes('shows.news.1.1,shows.news.1.2') && FL.breakin.includes(fon.p.steps[0]) && FL.back.includes(fon.p.steps[fon.p.steps.length - 1]), fon ? fon.p.steps.join(' → ') : JSON.stringify(mid.fl));
-    ok('המלחין: המוזיקה יורדת עמוק בזמן המבזק (duck)', mid.lv < lv0 - 6 && mid.lv > lv0 - 24, `${lv0} dB → ${mid.lv} dB`);
+    ok('המלחין: המוזיקה יורדת ל-0.28 בזמן המבזק, ועדיין נשמעת', mid.dk >= 0.25 && mid.dk <= 0.35 && mid.lv > -60, `${lv0} dB → ${mid.lv} dB · ${mid.dk}`);
     await page.screenshot({ path: path.join(SHOTS, '04_simcha_flash.png') });
     // מעבר תחנה באמצע — המבזק נגמר, המוזיקה חוזרת
     await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); T.step(4); });
     await page.waitForTimeout(2500);
-    const aft = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash, sp: window.__TC3D.api('audio').speaking() }; });
-    ok('מעבר תחנה באמצע המבזק: המבזק נגמר והמוזיקה חוזרת', !aft.fl.active && aft.lv > mid.lv + 5, `${mid.lv} → ${aft.lv} dB · ${JSON.stringify(aft.fl.log.slice(-2))}`);
+    const aft = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, dk: s.duck, fl: s.flash, sp: window.__TC3D.api('audio').speaking() }; });
+    ok('מעבר תחנה באמצע המבזק: המבזק נגמר והמוזיקה חוזרת', !aft.fl.active && aft.dk > 0.85 && aft.lv > -60, `${mid.lv} → ${aft.lv} dB · ${JSON.stringify(aft.fl.log.slice(-2))}`);
     // לא דחוף בתחנת המלחין: הראשון — אחרי 90 שנ׳; השני — רק אחרי 4 דק׳ מהקודם (חזרה ל"שירים שילדים אוהבים": השידור לא נוסה שוב — ישר שמחה)
     await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('kids'); T.step(2); T.emit('activity:stunt', {}); });
     const c1 = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 100 * 60, 60, 5);
@@ -495,9 +495,9 @@ try {
     const lv1 = await ev(page, () => { window.__TC3D.step(1); const L = window.__TC3D.state().audio.level; return L.radio ?? L.music; });
     const adc = await stepUntil(page, 'fl && fl.active && fl.kind === "ad"', 12 * 60 * 60, 60, 3);
     await page.waitForTimeout(1500);
-    const am = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash, adReady: s.shows.adReady }; });
+    const am = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, dk: s.duck, fl: s.flash, adReady: s.shows.adReady }; });
     const AP = adSeq(await since(page, sP));
-    ok('המלחין: פרסומת אחרי ~10 דק׳ האזנה (9–11), מוקלטת, וה-duck עמוק', adc && AP && isAd(AP.on.steps[0]) && am.fl.ads.heard >= 535 && am.lv < lv1 - 4, `${AP ? AP.on.steps[0] : ''} · heard=${am.fl.ads.heard} · ${lv1} → ${am.lv} dB`);
+    ok('המלחין: פרסומת אחרי ~10 דק׳ האזנה (9–11), מוקלטת, וה-duck עמוק', adc && AP && isAd(AP.on.steps[0]) && am.fl.ads.heard >= 535 && am.dk >= 0.25 && am.dk <= 0.35, `${AP ? AP.on.steps[0] : ''} · heard=${am.fl.ads.heard} · ${am.dk} · ${lv1} → ${am.lv} dB`);
     ok('פרסומת ארוכה — מהשקית של "קול טורבו" (הבאה נטענת), קצרה — מהסבב של מרדכי', AP && (/^shows\.ad\./.test(AP.on.steps[0]) ? AP.on.ad === adReady0 && am.adReady !== adReady0 : isNews(AP.on.steps[0], 'ads')), `${AP && AP.on.ad} · לפני: ${adReady0} · אחרי: ${am.adReady}`);
     const re = realErrors(errors);
     ok('הקשר שמע: אין שגיאות בקונסול', re.length === 0, re.slice(0, 3).join(' | '));

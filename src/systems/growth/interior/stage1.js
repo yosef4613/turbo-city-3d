@@ -20,7 +20,7 @@ const photo = (car, year, bg) => (g, w, h) => {
   g.fillStyle = '#3a2a1e'; g.font = `700 ${h * 0.13}px Arial`; g.textAlign = 'center'; g.fillText(year, w / 2, h * 0.86);
 };
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) { // yield — נשימה בין חלק לחלק (core/interior_loader.js)
   const X0 = -10.8, X1 = 10.8, Z0 = 0.25, Z1 = 17.6, H = 6.2;
   const plaster = '#d6ccb6', floor = '#76736b';
   K.outside(0, -10);
@@ -44,6 +44,7 @@ export async function build(K, opt = {}) {
   for (const [x, z] of [[-4.8, 4.2], [-4.8, 10.4], [4.8, 4.2], [4.8, 10.4], [-1, 14.9]]) pendant(K, x, 3.4, z, H - 0.7);
   K.part('workshop');
 
+  yield;
   // ---- תא 1: בור עבודה והטנדר הכחול של סבא ----
   for (const [ax, az, bx, bz] of [[PA, PZ0, PB, PZ0], [PB, PZ0, PB, PZ1], [PB, PZ1, PA, PZ1], [PA, PZ1, PA, PZ0]]) K.wall(ax, az, bx, bz, -1.5, 0, '#8b8f88', { solid: false, mat: 'block' });
   K.flat(PA, PZ0, PB, PZ1, -1.5, '#3b3f42', true, { mat: 'concrete' }); K.box(PX, -0.5, PZ0 + 1.0, 0.06, 0.8, 0.05, '#fff1cf', { glow: true });
@@ -55,6 +56,7 @@ export async function build(K, opt = {}) {
   K.floorText(PX + 1.6, 3.6, 1.6, 0.5, K.text('בור עבודה — זהירות', { bg: '#e0b020', fg: '#151516', size: 34 }), Math.PI);
   toolCart(K, PX + 2.0, 6.0, Math.PI / 2, '#1f4f7a'); creeper(K, PX - 1.75, 9.2, 0.25);
   K.part('pit');
+  yield;
   // ---- תא 2: רכב בתיקון — מכסה מנוע פתוח, גלגל קדמי מפורק על מגבה, ג'ק, צמיגים, מנוע על סטנד, ויוני ----
   K.car(4.8, 7.6, 0, '#b8312b', { hood: true, type: 'hatch' });
   trolleyJack(K, 4.4, 4.5, 0.35);
@@ -65,6 +67,7 @@ export async function build(K, opt = {}) {
   drumFan(K, 1.4, 11.2, Math.PI + 0.5);
   for (const [dx, dz] of [[-0.62, -1.5], [0.62, -1.5]]) K.lathe(4.8 + dx, 0, 7.6 + dz, [[0.16, 0], [0.05, 0.2], [0.04, 0.24], [0.07, 0.26]], 8, '#d9a91c', { mat: 'carpaint' });
 
+  yield;
   // ---- הקיר האחורי: קיר כלים, שולחן עבודה, תיבת כלים, מדחס ----
   K.toolWall(-3.2, 1.05, Z1 - 0.06, 7, 1.7, FACE.door);
   K.bench(-3.2, Z1 - 0.5, 4.2, 0);
@@ -84,6 +87,7 @@ export async function build(K, opt = {}) {
   // צלחות גלגלים וצמיגים תלויים על הקיר האחורי, מעל שולחן העבודה הקטן
   for (let i = 0; i < 3; i++) K.tire(0.7 + i * 0.85, 2.15, Z1 - 0.13, 0.33, 0.2, 'z', i !== 1);
   extinguisher(K, 4.4, 0.9, Z1, 0, -1); broomBucket(K, 4.0, Z1 - 0.4);
+  yield;
   // ---- הקיר השמאלי: מדפי חלקים, צמיגים, חביות שמן, לוח חשמל, משאבת דלק ישנה ----
   K.shelf(X0 + 0.45, 9.5, 4, 0.6, 2.4, 5, Math.PI / 2);
   K.shelf(X0 + 0.45, 14.2 - 0.6, 2.6, 0.6, 2.4, 5, Math.PI / 2);
@@ -91,6 +95,7 @@ export async function build(K, opt = {}) {
   drum(K, X0 + 0.6, 5.0, '#1f4f7a', true); drum(K, X0 + 1.3, 5.2, '#c8312b'); drum(K, X0 + 0.6, 5.8, '#2f6b3a'); K.stain(X0 + 1.2, 5.6, 1.1, 0.5);
   electricPanel(K, X1, 1.35, 5.8, -1, 0, H - 0.6); extinguisher(K, X1, 0.9, 6.9, -1, 0);
   fuelPump(K, X1 - 0.5, 1.4, Math.PI / 2);
+  yield;
   // פינת הלקוחות ליד הקיר הימני: ספת עור ישנה, שולחן מצמיגים, ארגזי עץ
   oldSofa(K, X1 - 0.6, 3.4, Math.PI / 2, 1.9); tireTable(K, X1 - 1.75, 3.5);
   crate(K, X1 - 0.4, 0, 10.9, 0.56); crate(K, X1 - 0.95, 0, 11.3, 0.5, 0.3); crate(K, X1 - 0.42, 0.56, 10.95, 0.46, 0.15); K.col.box(X1 - 0.6, 11.1, 0.6, 0.55);
@@ -99,6 +104,7 @@ export async function build(K, opt = {}) {
   for (const [x, c] of [[1.02, '#7a2a20'], [1.38, '#3a5a7a']]) { K.lathe(x, 0.17, 13.42, [[0.1, 0], [0.11, 0.03], [0.11, 0.95], [0.06, 1.08], [0.03, 1.1], [0.03, 1.2]], 12, c, { mat: 'carpaint' }); K.beam(x, 1.33, 13.42, 1.2, 0.9, 13.0, 0.022, c, { mat: 'rubber' }); }
   for (const s of [-1, 1]) K.tire(1.2 + s * 0.4, 0.13, 13.5, 0.13, 0.06, 'x');
 
+  yield;
   // ---- המשרד של זאב (פינה ימנית אחורית): קירות עם חלון אל הסדנה ----
   const OX0 = 5.2, OZ0 = 12.4, OH = 2.8;
   K.room(OX0, OZ0, X1, Z1, OH, { wall: '#efe4cc', outer: '#cfc3a8', both: true, floorMat: 'planks', floorY: 0.004, floor: '#9c7347', ceil: false, doors: [{ side: 'left', a: 13.0, b: 14.0, h: 2.15 }, { side: 'front', a: 6.2, b: 9.6, h: 0.01 }] });

@@ -102,9 +102,9 @@ export function createTower({ world, env, ctx }) {
   env.addDeck({ ax: TB.x, az: TB.hingeN + 0.02, bx: TB.x, bz: TB.hingeS - 0.02, ya: -9, yb: -9, w: W + 0.6, ext: true });
   const gH = (x, z) => env.H(x, z);
   // h — כמו שההולך קורא אותו: הגג = הקרקע במרכז הקופסה (הסיפון, או קרקעית הים מחוץ לו) + h. בסיס שמתחת לסיפון — h שלילי, לא חוסם מעליו
-  const box = (id, x0, x1, z0, z1, y0, y1) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, b = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0, y1, h: y1 - (Math.abs(cx - TB.x) <= W + 0.6 ? deck(cz) : gH(cx, cz)), id, rail: true }; env.addCollider(b, null); return b; };
+  const box = (id, x0, x1, z0, z1, y0, y1, seg) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, b = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0, y1, h: y1 - (Math.abs(cx - TB.x) <= W + 0.6 ? deck(cz) : gH(cx, cz)), id, rail: true }; if (seg) b.seg = seg; return env.addCollider(b, null) || b; };
   // מעקות הכנפיים (קטעים קצרים, כמו מעקות הגשרים)
-  for (const s of [-1, 1]) for (let z = TB.hingeN; z < TB.hingeS - 0.1; z += 2) box(`tb-rail:${s}:${z}`, TB.x + s * (W + 0.02) - 0.18, TB.x + s * (W + 0.02) + 0.18, z, z + 2, Y0 - 0.45, Y0 + 1.05);
+  for (const s of [-1, 1]) for (let z = TB.hingeN; z < TB.hingeS - 0.1; z += 2) box(`tb-rail:${s}:${z}`, TB.x + s * (W + 0.02) - 0.18, TB.x + s * (W + 0.02) + 0.18, z, z + 2, Y0 - 0.45, Y0 + 1.05, [TB.x + s * (W + 0.02), z, TB.x + s * (W + 0.02), z + 2, 0.18, z > TB.hingeN + 0.1 ? 0 : 1, z + 2 < TB.hingeS - 0.1 ? 0 : 1]); // seg — קו המעקה לרכבים (vehicles/railPoly)
   // רגלי השערים, המגדלונים, הבסיסים והאומנות (shape.js)
   colliderBoxes(deck).forEach((b, i) => box('tb-stone:' + i, ...b));
   // הקיר של כנף זקופה: שני מצבים עם מזהה שונה (הרכבים שומרים קופסאות לפי מזהה)

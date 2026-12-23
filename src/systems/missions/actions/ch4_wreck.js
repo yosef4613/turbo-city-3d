@@ -558,7 +558,7 @@ function bedGeo() {
     for (let k = 0; k < 3; k++) { const c = cs[Math.floor(R() * 4)], cx = x + (R() - 0.5) * s * 1.5, cz = z + (R() - 0.5) * s * 1.5; for (let q = 0; q < 6; q++) { const b = R() * TAU, h = 0.4 + R() * 0.8; G.rod([cx, y + s * 0.3, cz], [cx + Math.cos(b) * 0.4, y + s * 0.4 + h, cz + Math.sin(b) * 0.4], 0.07, 0.03, mul(c, 1.3), 4); } }
   }
   // עוגן ושרשרת ליד החרטום
-  const ir = C('#7a4a2c'), ax = 6.5, az = -15, ay = seabedY(ax, az) + 0.25; G.rod([ax, ay, az], [ax + 1.9, ay + 1.1, az + 0.3], 0.13, 0.1, ir, 7); G.rod([ax - 0.3, ay + 0.1, az - 1.1], [ax - 0.1, ay - 0.1, az], 0.12, 0.12, ir, 6); G.rod([ax - 0.1, ay - 0.1, az], [ax - 0.2, ay + 0.2, az + 1.1], 0.12, 0.12, ir, 6); G.rod([ax + 1.6, ay + 1.0, az - 0.5], [ax + 1.7, ay + 0.95, az + 1.0], 0.07, 0.07, ir, 6); G.add(new THREE.TorusGeometry(0.2, 0.05, 6, 12), { p: [ax + 2.0, ay + 1.2, az + 0.3] }, ir);
+  const ir = C('#7a4a2c'), ax = 6.5, az = -15, ay = seabedY(ax, az) + 0.25; G.rod([ax, ay, az], [ax + 1.9, ay + 1.1, az + 0.3], 0.13, 0.1, ir, 7); G.rod([ax + 0.55, ay + 0.45, az - 1.0], [ax - 0.1, ay - 0.1, az], 0.12, 0.12, ir, 6); G.rod([ax - 0.1, ay - 0.1, az], [ax + 0.5, ay + 0.5, az + 1.05], 0.12, 0.12, ir, 6); G.add(new THREE.TorusGeometry(0.2, 0.05, 6, 12), { p: [ax + 2.0, ay + 1.2, az + 0.3] }, ir);
   uvOf(n0);
   return G;
 }
@@ -804,7 +804,7 @@ export function halfMapMat() {
   q.lineWidth = 2; q.strokeStyle = 'rgba(74,44,18,.45)'; for (let i = 0; i < 16; i++) { const x = 40 + r() * 600, y = 215 + r() * 230; q.beginPath(); q.moveTo(x, y); q.quadraticCurveTo(x + 9, y - 9, x + 18, y); q.quadraticCurveTo(x + 27, y - 9, x + 36, y); q.stroke(); }
   q.fillStyle = 'rgba(200,160,90,.85)'; q.strokeStyle = ink; q.lineWidth = 5; q.beginPath(); q.ellipse(520, 300, 88, 44, -0.2, 0, 7); q.fill(); q.stroke(); // האי
   q.font = `700 30px ${F}`; q.fillStyle = ink; q.textAlign = 'center'; q.direction = 'rtl'; q.fillText('האי', 520, 310); q.fillText('"הנשר"', 300, 400);
-  q.lineWidth = 6; q.beginPath(); q.moveTo(248, 322); q.quadraticCurveTo(300, 362, 352, 322); q.closePath(); q.stroke(); q.beginPath(); q.moveTo(300, 322); q.lineTo(318, 262); q.moveTo(288, 286); q.lineTo(330, 282); q.stroke(); // הספינה
+  q.lineWidth = 6; q.beginPath(); q.moveTo(248, 322); q.quadraticCurveTo(300, 362, 352, 322); q.closePath(); q.stroke(); q.beginPath(); q.moveTo(296, 322); q.lineTo(306, 250); q.stroke(); q.beginPath(); q.moveTo(310, 254); q.quadraticCurveTo(346, 280, 340, 312); q.lineTo(303, 312); q.closePath(); q.fill(); // הספינה: תורן ומפרש
   q.strokeStyle = '#a3271c'; q.lineWidth = 7; q.setLineDash([20, 14]); q.beginPath(); q.moveTo(360, 300); q.bezierCurveTo(420, 210, 560, 200, W, 170); q.stroke(); q.setLineDash([]); // הנתיב שנקטע
   q.save(); q.translate(110, 270); q.strokeStyle = q.fillStyle = ink; q.lineWidth = 3; q.beginPath(); q.arc(0, 0, 46, 0, 7); q.stroke(); for (let i = 0; i < 4; i++) { q.rotate(Math.PI / 2); q.beginPath(); q.moveTo(0, -62); q.lineTo(10, 0); q.lineTo(-10, 0); q.closePath(); q.fill(); } q.restore(); // שושנת הרוחות
   q.font = `800 36px ${F}`; q.fillStyle = '#7a1c12'; q.fillText('המחצית השנייה — אצל האור', 278, 474);

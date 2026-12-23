@@ -20,6 +20,7 @@
      const atlas = liveries.makeAtlas('zebrano:1', { resolution: 2048 });  // קנבס 2048×2560, atlas.uvLayout — המיקום של כל משטח
      liveries.draw(ctx, id, 'atlas', x, y, w, h);  liveries.draw(ctx, id, 'wrap', x, y, w, h)  // העטיפה של כל הפיוזלאז׳ (גליל)
    מפת ה-UV היא מפת הייחוס של המעצב (לא של מודל במשחק) — מי שבונה את המטוס בתלת־ממד מתאים אליה את ה-UV, או מצייר משטח-משטח. */
+import { AIR, col, field, rowPixels, rowV, VK, VY } from './livery_field.js';
 import { AIRLINES, PRIVATE, FRAMES } from '../../../../quarry/liveries/catalog.js';
 import { canvas as create } from '../../../../quarry/brands/rects.js';
 import { decodeLogo, queue } from './logo_decode.js';
@@ -42,12 +43,13 @@ const LOADERS = {
 export const LOADABLE = Object.keys(LOADERS);
 const BDATA = new Map(), BLOAD = new Map();
 const brands = {
-  load(ids) {
+  // all — מאחורי מסך הטעינה: כל הלוגואים יחד (ה-Worker מפענח אחד־אחד בלי לחכות לחוט הראשי בין לוגו ללוגו), בלי התור
+  load(ids, all = false) {
     return Promise.all([].concat(ids).filter((id) => LOADERS[id]).map((id) => {
       let p = BLOAD.get(id);
       // הייבוא והפענוח — בתור (אחד בכל פעם), הפענוח עצמו ב-Worker: החוט הראשי לא נתקע (המשחק ממשיך לרוץ בזמן הטעינה)
       if (!p) {
-        p = queue(() => LOADERS[id]().then((m) => {
+        p = (all ? (f) => f().catch(() => null) : queue)(() => LOADERS[id]().then((m) => {
           const d = m.default || {};
           if (!d.logo || !d.sign) return;
           return decodeLogo(d.logo, 'ink').then((r) => { BDATA.set(id, { logo: { w: d.logo.w, h: d.logo.h }, sign: d.sign, bmp: r.bmp }); });
@@ -66,15 +68,9 @@ const NAMES = ['fuselage_left', 'fuselage_right', 'fuselage_dorsal', 'fuselage_b
   'wing_left_bottom', 'wing_right_bottom', 'stabilizer_left_top', 'stabilizer_right_top', 'stabilizer_left_bottom', 'stabilizer_right_bottom',
   'engine_left', 'engine_right', 'pylon', 'engine_intake', 'engine_exhaust'];
 const RANGES = { fuselage_left: [0.125, 0.375], fuselage_right: [0.625, 0.875], fuselage_dorsal: [-0.125, 0.125], fuselage_belly: [0.375, 0.625] };
-const mod = v => ((v % 1) + 1) % 1, frac = v => v - Math.floor(v), clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const col = n => (typeof n === 'number' ? '#' + n.toString(16).padStart(6, '0') : n);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n)), mod = v => ((v % 1) + 1) % 1, frac = v => v - Math.floor(v);
 const limit = (map, max) => { while (map.size > max) map.delete(map.keys().next().value); };
 
-/* ---- הקטלוג: הצבעים כמחרוזות ---- */
-const AIR = {};
-for (const a of AIRLINES) {
-  AIR[a.id] = Object.assign({}, a, { variants: a.variants.map(v => { const q = {}; for (const k in v) q[k] = ['b', 'u', 's', 't', 'm', 'eng', 'detail', 'coverageBase'].includes(k) ? col(v[k]) : v[k]; return q; }) });
-}
 const PRIV = {};
 for (const p of PRIVATE) { const pal = {}; for (const k in p.palette) pal[k] = col(p.palette[k]); PRIV[p.id] = Object.assign({}, p, { palette: pal }); }
 
@@ -110,10 +106,10 @@ export function meta(id) {
 export function surfaces() { return NAMES.slice(); }
 
 /** טוען את הלוגו של החברות (לסמל ולשם על המטוס) */
-export async function load(ids) {
+export async function load(ids, all = false) {
   ids = ids ? [].concat(ids) : list();
   const need = [...new Set(ids.map(parseId).filter(r => r.kind === 'air').map(r => r.id))];
-  await brands.load(need);
+  await brands.load(need, all);
 }
 export function isLoaded(id) { const r = parseId(id); return r.kind !== 'air' || (brands.isLoaded(r.id, 'logo') && brands.isLoaded(r.id, 'sign')); }
 
@@ -143,74 +139,6 @@ export function getUVLayout(resolution = 2048) {
     out.surfaces[n] = p;
   });
   return out;
-}
-
-/* ---- שדה הצבע של הפיוזלאז׳ (u: אף→זנב 0..1, v: היקף 0..1) ---- */
-function field(q, u, v) {
-  v = mod(v); u = clamp(u, 0, 1);
-  const a = TAU * v, co = Math.cos(a), e = q.edition || 0; let c = q.b, cut, band, z;
-  switch (q.style) {
-    case 'aurelia':
-      if (!e) { if (co < -0.72) c = q.u; if (co > 0.37 && co < 0.47) c = q.t; if (co > 0.51 && co < 0.54) c = q.s; }
-      else { c = q.t; if (co < -0.35) c = q.u; cut = 0.48 - 0.22 * Math.sin(PI * u); if (Math.abs(co - cut) < 0.045) c = q.s; if (co > cut + 0.09 && co < cut + 0.14) c = q.detail; if (co > 0.8 && u > 0.16 && u < 0.84) c = q.m; }
-      break;
-    case 'sunbeak':
-      c = e ? q.u : q.m; cut = 0.22 + 0.26 * Math.sin(PI * u * 1.5);
-      if (co < -0.28) c = q.s; if (co > cut && co < cut + 0.2) c = e ? q.m : q.s;
-      if (co > cut + 0.26 && co < cut + 0.32) c = q.detail; if (u < 0.035) c = q.t;
-      break;
-    case 'zebrano':
-      z = u * (e ? 9.5 : 8.0) + 0.16 * co + 0.025 * Math.sin(a * 3); band = frac(z);
-      c = band < 0.39 ? q.t : q.b; if (band > 0.39 && band < 0.445) c = q.detail;
-      if (Math.floor(z) % 3 === 1 && band > 0.445 && band < 0.463) c = q.s;
-      break;
-    case 'zebrano2':   // סבב 2 (Graphite Edition)
-      if (co < -0.25) c = q.u;
-      if (u > 0.49) { c = q.t; band = frac((u + 0.085 * co) * 8.5); if (band < 0.28) c = q.b; else if (band < 0.4) c = q.detail; }
-      if (u > 0.475 && u < 0.492) c = q.s;
-      if (co < -0.14 && co > -0.29) c = q.s;
-      break;
-    case 'coral':
-      if (!e) { cut = 0.29 + 0.045 * co; c = u < cut ? q.t : q.b; if (Math.abs(u - cut) < 0.026) c = q.m; if (co < -0.48) c = q.u; }
-      else { c = q.t; if (co < -0.3) c = q.u; if (co > 0.57) c = q.m; cut = 0.18 + 0.18 * Math.sin(TAU * u); if (Math.abs(co - cut) < 0.055) c = q.s; }
-      break;
-    case 'tidewind':
-      cut = 0.02 + 0.26 * Math.sin(u * PI * 2.5);
-      if (!e) { if (co < cut) c = q.t; if (co > cut && co < cut + 0.19) c = q.s; if (co > cut + 0.22 && co < cut + 0.25) c = q.m; if (co < -0.7) c = q.u; }
-      else { c = co > cut ? q.s : q.u; if (Math.abs(co - cut) < 0.032) c = q.m; if (co > 0.83) c = q.detail; }
-      break;
-    case 'mirage':
-      if (!e) { if (u < 0.16 + 0.04 * co) c = q.s; if (co < -0.42) c = q.u; if (co > -0.42 && co < -0.33) c = q.m; }
-      else { c = q.u; z = u + 0.14 * co; if ((z > 0.17 && z < 0.3) || (z > 0.61 && z < 0.74)) c = q.s; if ((z > 0.3 && z < 0.335) || (z > 0.74 && z < 0.77)) c = q.m; if (co < -0.6) c = q.t; }
-      break;
-    case 'confetti':
-      z = frac(u * (e ? 2.8 : 2.4) + 0.17 * co + 0.025 * Math.sin(a * 2));
-      if (!e) { c = z < 0.22 ? q.s : z < 0.43 ? q.t : z < 0.63 ? q.detail : z < 0.85 ? q.m : q.u; if (z < 0.014) c = q.b; }
-      else { c = q.u; if (z < 0.18) c = q.s; else if (z < 0.28) c = q.detail; else if (z < 0.43) c = q.m; else if (z < 0.52) c = q.t; if (z > 0.51 && z < 0.525) c = q.b; }
-      break;
-    case 'skyline':
-      if (!e) { if (co > 0.62) c = q.t; if (co > 0.55 && co < 0.58) c = q.m; if (co < -0.78) c = q.u; }
-      else { c = co > 0.02 ? q.b : q.u; const roofs = [0.08, 0.25, 0.14, 0.42, 0.18, 0.32, 0.12, 0.38, 0.16, 0.27, 0.45, 0.15], roof = roofs[Math.min(11, Math.floor(u * 12))]; if (co > -0.07 && co < roof) c = q.s; if (co > -0.15 && co < -0.09) c = q.m; }
-      break;
-    case 'crateway':
-      if (!e) { c = q.s; if (co < -0.37) c = q.u; if (co > 0.83) c = q.t; if (frac(u * 4.5 + 0.1 * co) < 0.035 && co > 0.1) c = q.detail; }
-      else { c = q.u; z = frac(u * 3.5 + 0.16 * co); if (z < 0.23) c = q.s; if (z > 0.23 && z < 0.255) c = q.detail; if (co < -0.74) c = q.t; }
-      break;
-    case 'boxline':
-      if (!e) { z = u + 0.06 * co; c = z < 0.28 ? q.s : z < 0.63 ? q.b : q.u; if (Math.abs(z - 0.28) < 0.016 || Math.abs(z - 0.63) < 0.016) c = q.m; }
-      else { c = co > 0.08 ? q.b : q.s; if (co < -0.58) c = q.u; if (co > 0.1 && co < 0.16) c = q.t; }
-      break;
-    case 'swiftpak':
-      z = u - 0.12 * Math.abs(co);
-      if (!e) { c = q.s; if (co < -0.4) c = q.u; if ((z > 0.18 && z < 0.215) || (z > 0.61 && z < 0.65)) c = q.b; }
-      else { if (u < 0.19 + 0.035 * co) c = q.s; if (z > 0.4 && z < 0.47) c = q.s; if (z > 0.49 && z < 0.515) c = q.t; if (co < -0.65) c = q.u; }
-      break;
-    case 'pelicarga':
-      if (!e) { if (co < -0.16) c = q.u; if (co > -0.13 && co < -0.045) c = q.s; if (u < 0.045) c = q.s; }
-      else { c = q.t; cut = 0.59 - 0.3 * Math.sin(PI * u); if (co > cut || co < -0.65) c = q.u; if (Math.abs(co - cut) < 0.06) c = q.m; }
-      break;
-  }
-  return c;
 }
 
 /* שדה הצבע של הפרטיים */
@@ -256,27 +184,29 @@ function drawMark(ctx, id, part, cx, cy, maxW, maxH, physW, physH, flipX, flipY)
 }
 function polygon(ctx, c, pts) { ctx.fillStyle = c; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); }
 
-function emblemClearSpace(ctx, q, cx, cy, right) {
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(1 / FUS_L, (right ? -1 : 1) / FUS_C); ctx.fillStyle = q.b; ctx.beginPath();
-  if (['aurelia', 'coral', 'tidewind', 'pelicarga', 'sunbeak'].includes(q.style)) {
-    ctx.moveTo(-4.1, -1.4); ctx.bezierCurveTo(-1.5, -1.0, 0.7, -1.46, 3.25, -1.43); ctx.lineTo(2.85, 1.43);
-    ctx.bezierCurveTo(0.5, 1.12, -1.4, 1.45, -3.65, 1.44); ctx.bezierCurveTo(-2.9, 0.65, -2.9, -0.65, -4.1, -1.4);
-  } else if (q.style === 'zebrano' || q.style === 'zebrano2') { ctx.moveTo(-3.1, -1.45); ctx.lineTo(3.6, -1.45); ctx.lineTo(2.7, 1.45); ctx.lineTo(-4.0, 1.45); }
-  else if (q.style === 'skyline') { ctx.moveTo(-3.7, -1.25); ctx.lineTo(-2.2, -1.25); ctx.lineTo(-2.2, -1.45); ctx.lineTo(0.1, -1.45); ctx.lineTo(0.1, -1.28); ctx.lineTo(3.3, -1.28); ctx.lineTo(3.3, 1.44); ctx.lineTo(-3.7, 1.44); }
-  else { ctx.moveTo(-3.6, -1.44); ctx.lineTo(2.8, -1.44); ctx.lineTo(3.5, 0); ctx.lineTo(2.8, 1.44); ctx.lineTo(-3.6, 1.44); ctx.lineTo(-2.9, 0); }
-  ctx.closePath(); ctx.fill(); ctx.restore();
+/* הילה בצבע הבסיס שמקיפה את הסמל לפי הצורה שלו (כמו מדבקה חתוכה) — במקום מלבן לבן מאחורי הלוגו. r — עובי במטרים */
+const HALO = new Map();
+function halo(ctx, id, part, cx, cy, maxW, maxH, physW, physH, flipX, flipY, color, r) {
+  const im = inked(id, part), cr = master(id).crops[part], aspect = cr[2] / cr[3], pw = Math.min(maxW, maxH * aspect), ph = pw / aspect;
+  const key = id + '|' + part + '|' + color + '|' + r + '|' + pw.toFixed(2); let h = HALO.get(key);
+  if (!h) {
+    const s = Math.min(1, 420 / im.width), w = im.width * s, hh = im.height * s, R = r / pw * w, m = Math.ceil(R) + 2, c = create(Math.ceil(w + 2 * m), Math.ceil(hh + 2 * m)), g = c.getContext('2d');
+    for (const f of [1, 0.55]) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; g.drawImage(im, m + Math.cos(a) * R * f, m + Math.sin(a) * R * f, w, hh); }
+    g.drawImage(im, m, m, w, hh);
+    for (let k = 0; k < 2; k++) g.drawImage(c, 0, 0); // הדיו חצי שקוף בקצוות — מחזקים
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    h = { c, w: c.width / w * pw, h: c.height / hh * ph }; HALO.set(key, h); limit(HALO, 48);
+  }
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1); ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(h.c, -h.w / (2 * physW), -h.h / (2 * physH), h.w / physW, h.h / physH); ctx.restore();
 }
 /* שם החברה גדול מתחת לחלונות ולפני הכנף, הסמל בחלק האחורי, וסמל קטן על השדרה (נראה מלמעלה) */
 function markFuselage(ctx, id, q) {
   [0, 1].forEach(side => {
     const center = side === 0 ? 0.259 : 0.741, flipX = side === 1, flipY = side === 1;   // הצי: שמאל ישר, ימין ב-180°
-    if (q.wordmarkPlate) {
-      const cr = master(id).crops.wordmark, ww = Math.min(12.9, (1.22 * cr[2]) / cr[3]);
-      ctx.save(); ctx.translate(0.279, center); ctx.scale(1 / FUS_L, (side === 1 ? -1 : 1) / FUS_C); ctx.fillStyle = q.b; ctx.beginPath();
-      ctx.moveTo(-ww / 2 - 0.52, -0.74); ctx.lineTo(ww / 2 + 0.3, -0.74); ctx.lineTo(ww / 2 + 0.56, 0.74); ctx.lineTo(-ww / 2 - 0.3, 0.74); ctx.closePath(); ctx.fill(); ctx.restore();
-    }
+    if (q.wordmarkPlate) halo(ctx, id, 'wordmark', 0.279, center, 12.9, 1.22, FUS_L, FUS_C, flipX, flipY, q.b, 0.24);
     drawMark(ctx, id, 'wordmark', 0.279, center, 12.9, 1.22, FUS_L, FUS_C, flipX, flipY);
-    emblemClearSpace(ctx, q, 0.755, side === 0 ? 0.252 : 0.748, side === 1);
+    halo(ctx, id, 'emblem', 0.755, side === 0 ? 0.252 : 0.748, 4.9, 2.45, FUS_L, FUS_C, flipX, flipY, q.b, 0.2);
     drawMark(ctx, id, 'emblem', 0.755, side === 0 ? 0.252 : 0.748, 4.9, 2.45, FUS_L, FUS_C, flipX, flipY);
   });
   [0, 1].forEach(v => drawMark(ctx, id, 'emblem', 0.25, v, 2.6, 1.9, FUS_L, FUS_C, false, false));
@@ -284,9 +214,19 @@ function markFuselage(ctx, id, q) {
 
 const RGB = new Map();
 function rgb(h) { let c = RGB.get(h); if (!c) { c = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; RGB.set(h, c); } return c; }
+/* שדה הצבע → קנבס, עם קצוות חלקים: דגימה אחת לכל פיקסל, ורק היכן שהצבע מתחלף — ממוצע של 4×4 דגימות (בלי "מדרגות" בפסים) */
 function paintField(W, H, fn) {
-  const c = create(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = rgb(fn(x, y)), k = (y * W + x) * 4; d[k] = p[0]; d[k + 1] = p[1]; d[k + 2] = p[2]; d[k + 3] = 255; }
+  const c = create(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data, F = new Array(W * H);
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++) F[k++] = fn(x, y);
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) {
+    const o = F[k]; let r, gg, b;
+    if ((x && F[k - 1] !== o) || (x < W - 1 && F[k + 1] !== o) || (y && F[k - W] !== o) || (y < H - 1 && F[k + W] !== o)) {
+      r = gg = b = 0;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const p = rgb(fn(x + (i - 1.5) / 4, y + (j - 1.5) / 4)); r += p[0]; gg += p[1]; b += p[2]; }
+      r /= 16; gg /= 16; b /= 16;
+    } else { const p = rgb(o); r = p[0]; gg = p[1]; b = p[2]; }
+    const q = k * 4; d[q] = r; d[q + 1] = gg; d[q + 2] = b; d[q + 3] = 255;
+  }
   g.putImageData(img, 0, 0); return c;
 }
 
@@ -327,12 +267,9 @@ function tail(ctx, r, name) {
     if (q.coverage === 'pattern') { for (let k = -3; k < 8; k++) polygon(ctx, q.t, [[0, k * 0.22], [1, k * 0.22 + 0.2], [1, k * 0.22 + 0.3], [0, k * 0.22 + 0.1]]); }
     else if (q.style === 'confetti') { polygon(ctx, q.s, [[0, 0], [0.7, 0], [0, 0.8]]); polygon(ctx, q.m, [[1, 0.25], [1, 1], [0.2, 1]]); polygon(ctx, q.detail, [[0.55, 0], [1, 0], [1, 0.22], [0.3, 0.8]]); }
     else { ctx.save(); if (!left) { ctx.translate(1, 0); ctx.scale(-1, 1); } polygon(ctx, q.t, [[0, 0], [0.085, 0], [0.15, 0.68], [0.82, 1], [0, 1]]); polygon(ctx, q.s, [[0, 0.67], [0.075, 0.65], [0.92, 1], [0.72, 1]]); ctx.restore(); }
-    if (q.coverage === 'full' || q.coverage === 'pattern') {
-      const hw = fit.maxMetres[0] / 15.2 + 0.035, hh = fit.maxMetres[1] / 13.2 + 0.03, [cx, cy] = fit.center;
-      polygon(ctx, q.b, [[cx - hw, cy - hh], [cx + hw * 0.88, cy - hh], [cx + hw, cy + hh], [cx - hw * 0.88, cy + hh]]);
-    }
   }
   const p = descriptor(name);
+  if (has && q.round !== 2 && (q.coverage === 'full' || q.coverage === 'pattern')) halo(ctx, id, 'emblem', fit.center[0], fit.center[1], fit.maxMetres[0], fit.maxMetres[1], p.physicalW, p.physicalH, true, false, q.b, 0.17);
   if (has) drawMark(ctx, id, 'emblem', fit.center[0], fit.center[1], fit.maxMetres[0], fit.maxMetres[1], p.physicalW, p.physicalH, true, false);   // הצי: הפוך אופקית
 }
 
@@ -350,9 +287,9 @@ function lifting(ctx, q, name) {
 function engine(ctx, r) {
   const q = r.q, id = r.id, r2 = q.round === 2;
   ctx.fillStyle = r2 ? q.b : q.coverageBase || q.b; ctx.fillRect(0, 0, 1, 1);
-  if (!r2) {   // סבב 3: פסי זברה על המנוע, ושני לוחות בצבע הבסיס מתחת לסמלים
+  if (!r2) {   // סבב 3: פסי זברה על המנוע, והילה בצבע הבסיס סביב הסמלים
     if (q.style === 'zebrano') for (let k = -2; k < 8; k++) polygon(ctx, q.t, [[k * 0.24, 0], [k * 0.24 + 0.1, 0], [k * 0.24 + 0.45, 1], [k * 0.24 + 0.35, 1]]);
-    ctx.fillStyle = q.b; ctx.fillRect(0.16, 0.11, 0.43, 0.28); ctx.fillRect(0.16, 0.61, 0.43, 0.28);
+    halo(ctx, id, 'emblem', 0.37, 0.25, 1.8, 1.55, 4.9, 6.8, true, false, q.b, 0.1); halo(ctx, id, 'emblem', 0.37, 0.75, 1.8, 1.55, 4.9, 6.8, false, true, q.b, 0.1);
   }
   ctx.fillStyle = q.eng; ctx.fillRect(0.7, 0, 0.3, 1); ctx.fillStyle = q.s; ctx.fillRect(0.665, 0, 0.025, 1);
   ctx.fillStyle = '#b9c7cf'; ctx.fillRect(0, 0, 0.05, 1);
@@ -469,27 +406,50 @@ export function draw(ctx, id, part = 'atlas', x = 0, y = 0, w = 512, h = 512, op
 
 /* ---- הצי: שורה באטלס ----
    paintRow(ctx, id, x, y, W, H, fusW, tailW): הגליל של הפיוזלאז׳ (fusW × H; ‏u אף→זנב, ‏v מ-0.05- עד 1.05 — שוליים נגד התפר בשדרה),
-   ארבעה ריבועי צבע (eng, t, b, u) ברוחב W − fusW − 2·tailW, וזנב שמאל / ימין (tailW × H). בלי לוגו טעון — בלי הסמלים. */
-export const ROW_V0 = -0.05, ROW_V1 = 1.05;
+   ארבעה ריבועי צבע (eng, t, b, u) ברוחב W − fusW − 2·tailW, וזנב שמאל / ימין (tailW × H). בלי לוגו טעון — בלי הסמלים.
+   ההיקף פרוס לא אחיד: הצדדים (שם החברה, הסמל, הפסים) מקבלים פי 1.5 שורות, הגג והבטן — פחות. כך השם חד יותר באותו גודל אטלס.
+   rowV(v) → 0..1 בתוך השורה (גם fleet_mesh.js ממפה דרכה); ROW_KNOTS — הקפלים (שם יש קודקודים ברשת). */
+/* קווי הלוחות על הגוף: חיבורי החתכים, כיפת המכ״ם וקו אורך עדין מתחת לדלתות — דקים וחלשים (כמו במטוס אמיתי מקרוב) */
+function panelLines(ctx, x, y, w, h) {
+  ctx.save(); ctx.fillStyle = 'rgba(12,20,30,0.17)';
+  for (const u of [0.036, 0.085, 0.155, 0.235, 0.33, 0.43, 0.53, 0.62, 0.7, 0.79, 0.88, 0.945]) ctx.fillRect(Math.round(x + u * w), y, 1, h);
+  for (const v of [0.075, 0.33, 0.67, 0.925]) ctx.fillRect(x + 0.085 * w, Math.round(y + rowV(v) * h), 0.86 * w, 1);
+  ctx.restore();
+}
+/* הזנב: ציר ההגה (30% אחוריים, מקביל לשפת הזרימה) וקווי הלוחות. ‏(s,h): לאורך הסנפיר מקדימה 0 לאחור 1, מלמעלה 0 למטה 1 */
+function tailLines(ctx, x, y, w, h, left) {
+  const X = (s) => x + (left ? 1 - s : s) * w, line = (a, b) => { ctx.beginPath(); ctx.moveTo(X(a[0]), y + a[1] * h); ctx.lineTo(X(b[0]), y + b[1] * h); ctx.stroke(); };
+  ctx.save(); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(12,20,30,0.34)';
+  line([0.875, 0.02], [0.655, 1]); line([0.8, 0.36], [1, 0.36]);
+  ctx.strokeStyle = 'rgba(12,20,30,0.16)'; line([0.56, 0.06], [0.05, 1]);
+  ctx.restore();
+}
 //   marksOnly — השורה כבר צוירה בלי הסמלים (הלוגו הגיע עכשיו): רק הסמלים והזנבות מעליה. שדה הצבע (חישוב לכל פיקסל,
 //   ‏~280 אלף פיקסלים) לא משתנה, ובציור המלא הסמלים מצוירים אחריו בדיוק כך — אותה תוצאה בלי החישוב.
-export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false) {
+//   pixels — שדה הצבע של השורה מוכן מראש (rowPixels, מה-Worker); בלי — מחושב כאן
+export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false, pixels = null) {
   const r = parseId(id);
   if (r.kind !== 'air') throw new Error('liveries: הצי צריך עטיפה של חברה ' + id);
-  const q = r.q, has = isLoaded(id), span = ROW_V1 - ROW_V0;
+  const q = r.q, has = isLoaded(id);
   if (!marksOnly) {
-    const fc = paintField(fusW, H, (px, py) => field(q, px / (fusW - 1), ROW_V0 + (py / (H - 1)) * span));
-    ctx.drawImage(fc, x, y);
+    // ישר לאטלס (הפיקסלים אטומים; x,y — בפיקסלים של הקנבס, בלי טרנספורמציה)
+    ctx.putImageData(new ImageData(pixels && pixels.length === fusW * H * 4 ? pixels : rowPixels(id, fusW, H), fusW, H), x, y);
+    panelLines(ctx, x, y, fusW, H);
   }
-  if (has) {
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, fusW, H); ctx.clip();
-    ctx.translate(x, y); ctx.scale(fusW, H); ctx.scale(1, 1 / span); ctx.translate(0, -ROW_V0);
-    markFuselage(ctx, r.id, q); ctx.restore();
+  if (has) {   // הסמלים: בכל אזור של ההיקף — המתיחה הישרה שלו
+    for (let i = 0; i < 5; i++) {
+      if (i === 2) continue;
+      const y0 = y + VY[i] * H, h = (VY[i + 1] - VY[i]) * H, k = h / (VK[i + 1] - VK[i]);
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y0, fusW, h); ctx.clip();
+      ctx.translate(x, y0 - VK[i] * k); ctx.scale(fusW, k);
+      markFuselage(ctx, r.id, q); ctx.restore();
+    }
   }
   const sw = W - fusW - 2 * tailW, cells = [q.eng, q.t, q.b, q.u];
   if (!marksOnly) cells.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x + fusW, y + (i * H) / 4, sw, H / 4); });
   drawSurface(ctx, id, 'tail_left', x + W - 2 * tailW, y, tailW, H);
   drawSurface(ctx, id, 'tail_right', x + W - tailW, y, tailW, H);
+  tailLines(ctx, x + W - 2 * tailW, y, tailW, H, true); tailLines(ctx, x + W - tailW, y, tailW, H, false);
 }
-export function loadLogos(ids) { return load(ids); }
+export function loadLogos(ids, all = false) { return load(ids, all); }
 export function logosLoaded(id) { try { return isLoaded(id); } catch { return false; } }

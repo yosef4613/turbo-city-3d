@@ -7,7 +7,7 @@
 //   m25.archive — אולם העיון בארכיון (החדר האמיתי): הספר, הזכוכית המגדלת, הסדק בכנף, והשחר בחלון
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { lighthouseRoom, TOWER, baker, M4, quad, carve, persist, ready, built } from './ch56_lighthouse.js';
+import { lighthouseRoom, TOWER, baker, M4, quad, solid, persist, ready, built } from './ch56_lighthouse.js';
 import { rel, dist, wrap, ease, clamp, groundY, headingOf, LOOKS, rand } from './ch56_kit.js';
 import { sceneGroup } from '../jobs/fx.js';
 import { createDriver } from '../driver.js';
@@ -270,7 +270,7 @@ const road = (k) => {
       const jeep = k.M.vehicles.island_jeep, v = jeep && k.vehicle(jeep), p = k.pos();
       if (v && !stood && dist(p, v) < 80) fisherman(v);
       if (stood && !waved && p.vid === jeep) { waved = true; if (k.N) { k.N.wave('client', true); k.after(3, () => k.N.wave('client', false)); } }
-      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(!room.real); room.lamp(true); room.prints(true); room.cell(0); }
+      if (!room && dist(p, TOWER) < 150) { room = lighthouseRoom(k); room.gear(false); room.lamp(false); room.prints(true); room.cell(0); }
       return undefined;
     },
     objective: (base) => (k.pos().vid ? base + ' · לך לפי האור' : undefined),
@@ -287,9 +287,9 @@ const tower = (k) => {
     phase(k, 'look'); act(k, 'inspect', 'lighthouse_mech');
     k.lock(true); k.cinema(true); k.lightYosef(); face(k, L.A.standCell); k.pose('work');
     k.cam({ ...L.shot('cell'), ...HOLD });
-    L.spin(0.7);
-    k.after(0.9, () => { open = true; });
-    k.after(2.4, () => { L.spin(0); k.pose('look'); k.say(lines('m24.05'), 'scene', call); });
+    L.toCell(1.9);
+    k.after(1.7, () => { open = true; });
+    k.after(3.0, () => { k.pose('look'); k.say(lines('m24.05'), 'scene', call); });
   }
   function call() {
     k.pose(null); k.sound('phoneRing');
@@ -315,7 +315,7 @@ const tower = (k) => {
   }
   return {
     enter() {
-      night(k); L = lighthouseRoom(k); L.gear(!L.real); L.lamp(true); L.prints(true); L.cell(0); // בחדר האמיתי הגלגל הראשי חסר עד m28
+      night(k); L = lighthouseRoom(k); L.gear(false); L.lamp(false); L.prints(true); L.cell(0); // הגלגל הראשי חסר עד m28
       phase(k, 'walk', footNear(k, L.A.outside));
       const r = k.E.routePath([GCAR, 'island_bridge']), h = r && r.length > 1 ? headingOf(r[1][0] - r[0][0], r[1][1] - r[0][1]) : 2.5;
       gid = k.car('gideon_gt', { x: r ? r[0][0] : GCAR.x, z: r ? r[0][1] : GCAR.z, h });
@@ -416,7 +416,7 @@ const chaseStage = (k) => {
     GUIDES.forEach((g, i) => todo.push(() => guide(g, i)));
     // שתי ניידות סוגרות את העלייה לגשר, ויפתחו נתיב
     const n = k.E.env().net.nearest(GATE.x, GATE.z, { maxDist: 40 }) || GATE, c = { x: n.x, z: n.z, h: Math.PI / 2 };
-    for (const sd of [-1, 1]) todo.push(() => { const a = rel(c, sd * 2.9, sd * 0.6), vid = k.car('police_block', { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); cars.push({ vid, to: { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 } }); });
+    for (const sd of [-1, 1]) todo.push(() => { const a = rel(c, sd * 2.9, sd * 0.6), to = { ...rel(c, sd * 6.6, sd * 3), h: Math.PI / 2 }, vid = k.car('police_block', opened ? to : { x: a.x, z: a.z, h: sd * 0.12 }); if (vid) siren(k, vid); cars.push({ vid, to }); }); // אחרי "נסה שוב" על הגשר הנתיב כבר פתוח
   }
   // תושב עם פנס בפינה, מצביע לכיוון שאליו גדעון פנה
   function guide(g, i) {
@@ -428,8 +428,10 @@ const chaseStage = (k) => {
   // גדעון נדחף מהכביש (יותר מ-8 מ') ונתקע 3 שנ' — חוזר למסלול כשלא מסתכלים עליו, ואחרי 6 שנ' בכל מקרה
   function offRoad(v, p, dt) {
     const L = st.drv.lens, q = progressOn(st.path, L, v.x, v.z, 1, st.path.length), at = pointAlong(st.path, q.s);
-    offT = dist(v, at) > 8 && Math.abs(v.speed) < 3 ? offT + dt : Math.max(0, offT - dt);
-    if (offT < 3 || (offT < 6 && dist(p, v) < 220 && seen(v))) return false;
+    const off = dist(v, at), wet = off > 8 && k.E.isWater(v.x, v.z) && !(k.V.telemetry(st.vid) || {}).onGround;
+    offT = off > 8 && (Math.abs(v.speed) < 3 || off > 18) ? offT + dt : Math.max(0, offT - dt);
+    // נדחף אל המים או התרחק מאוד מהמסלול גם בנסיעה: לא מחכים שיעצור — קודם הוא שקע, והמשימה נכשלה ב"הרכב הושבת" בלי אשמת השחקן
+    if (!wet && !(off > 18 && offT > 1.5) && (offT < 3 || (offT < 6 && dist(p, v) < 220 && seen(v)))) return false;
     offT = 0; stall = null;
     const s1 = Math.min(L[L.length - 1] - 60, Math.max(q.s, st.drv.progress())), b = pointAlong(st.path, s1);
     st.drv = createDriver(st.path, { speed: 19, startS: s1 });
@@ -718,7 +720,7 @@ function garageSet(k) {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.184), phm); scr.position.z = 0.009; ph.add(scr, new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.014), bodyM));
     // הגיליון על השולחן, אל הקורא
     later.push(() => { sheet = deedSheet(0.74); sheet.group.position.set(0, top + 0.006, -0.06); sheet.group.rotation.y = Math.PI; root.add(sheet.group); sheet.left.visible = sheet.right.visible = false; });
-    const uncarve = carve(E, { x: T.x, z: T.z, r: 4, boxes: [-0.8, 0, 0.8].map((x) => { const a = rel(T, x, 0); return { minX: a.x - 0.44, maxX: a.x + 0.44, minZ: a.z - 0.44, maxZ: a.z + 0.44, h: 1, id: 'm25-table' }; }) });
+    const unsolid = solid(E, { x: T.x, z: T.z, r: 4, boxes: [-0.8, 0, 0.8].map((x) => { const a = rel(T, x, 0); return { minX: a.x - 0.44, maxX: a.x + 0.44, minZ: a.z - 0.44, maxZ: a.z + 0.44, h: 1, id: 'm25-table' }; }) });
     const crew = { shabtai: { ...rel(T, 0.25, -0.95), h: T.h }, yoni: { ...rel(T, -1.62, 0.05), h: wrap(T.h + Math.PI / 2) }, shuki: { ...rel(T, 1.62, 0.15), h: wrap(T.h - Math.PI / 2) } };
     const N = E.api('npc'), ids = Object.keys(crew);
     if (N && N.spawn) for (const id of ids) later.push(() => { const a = crew[id]; N.spawn(id, { x: a.x, z: a.z, heading: a.h }); N.lookAt(id, T.x, y + 1.0, T.z); });
@@ -729,7 +731,7 @@ function garageSet(k) {
       cast(k2) { for (const id of ids) k2.npc(id, crew[id], { force: false, keep: true }); }, // הצוות רשום אצל הבמה (מבטים, קולות) בלי להזיז אותו
       tick(dt) { t += dt; phoneDraw(level ? 1 + (Math.floor(t * 9) % 6) : 0); },
       destroy() {
-        uncarve(); if (sheet) sheet.dispose();
+        unsolid(); if (sheet) sheet.dispose();
         for (const id of ids) { const g = N && N.get && N.get(id); if (g && dist(g, T) < 12) { N.follow(id, null); N.despawn(id); } }
         root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const o of [m, pm, phm, bodyM, pt]) o.dispose(); root.userData.dispose();
       },

@@ -1,0 +1,148 @@
+// העיר — חיסכון ברשתות סטטיות גדולות שאינן אריחים (r4-low, רק ב-low): ציוני דרך, שלטים, גדרות, חניות — כל אחת רשת אחת גדולה
+// שנשלחת לכרטיס במלואה כשהכדור שלה נוגע בחרוט הראייה.
+//  · רשתות (static): מוסתרות כשכל התאים שלהן מאחורי הבניינים (occlusion.js) — אותה בדיקה מדויקת כמו לאריחים, בכל פריים.
+//    ההסתרה בביט 0 של layers (לא visible — את זה מנהלים הבעלים של הרשת; ומעבר הצל — ביטים משלו).
+//  · שלטים שפזורים על כל העיר ברשת אחת (indexed): אינדקס לפי תאים של 100 מ' — רק התאים שבטריז הראייה ועד camera.far.
+//  · עצמים נעים כבדים (dynamic): מטוסים, אוניות, רכבי שדה — לפי הכדור החוסם שלהם (לכל מופע), באותה בדיקה.
+// אף אחד מהבעלים של הרשתות לא צריך לדעת על זה: הן נאספות מהקבוצה של העיר, לפי הגאומטריה.
+import * as THREE from 'three';
+import { cellsOf, cellSet } from './occlusion.js';
+import { createViewSlack } from '../../shared/view_wedge.js';
+
+const MIN_TRI = 40, SCAN = 90; // רק רשתות ששוות את הבדיקה; כל כמה פריימים מחפשים חדשות (שנבנו מאוחר)
+const SKIP = /^city-(walls|ground|prez|detail|shadow)/;
+const SPREAD = /^(brands-signs|city-signs)$/;
+const PAD = 1.5; // מ' סביב הרשת
+const MOVERS = /^(traffic|transit|airport)/, MOVER_TRI = 700, MAX_INST = 24;
+
+export function createStaticCull({ root, occ, defer = null }) {
+  const list = [], spread = [], movers = [], seen = new WeakSet(), queue = [];
+  let tick = 1, on = false, scanning = false;
+
+  function scan() {
+    root.traverse((o) => {
+      if (!o.isMesh || seen.has(o) || SKIP.test(o.name)) return;
+      const g = o.geometry, P = g && g.attributes.position;
+      if (!P || P.isInterleavedBufferAttribute || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || Array.isArray(o.material)) { seen.add(o); return; }
+      if (!(o.layers.mask & 1) || (o.material && o.material.isShaderMaterial)) { seen.add(o); return; }
+      seen.add(o);
+      if ((g.index ? g.index.count : P.count) / 3 < MIN_TRI) return;
+      queue.push(o);
+    });
+    const sc = root.parent;
+    if (!sc) return;
+    for (const top of sc.children) if (top !== root && MOVERS.test(top.name)) top.traverse((o) => {
+      if (!o.isMesh || seen.has(o) || o.isBatchedMesh || o.isSkinnedMesh || !(o.layers.mask & 1)) return;
+      const g = o.geometry, P = g && g.attributes.position;
+      if (!P || Array.isArray(o.material) || (o.material && o.material.isShaderMaterial)) return;
+      seen.add(o);
+      if ((g.index ? g.index.count : P.count) / 3 < MOVER_TRI || (o.isInstancedMesh && o.instanceMatrix.count > 200)) return;
+      movers.push({ o, off: false });
+    });
+  }
+  const _s = new THREE.Sphere(), _m = new THREE.Matrix4();
+  // כל המופעים של עצם נע מוסתרים (הכדור החוסם של הגאומטריה, בעולם)
+  function moverHidden(o) {
+    const g = o.geometry, n = o.isInstancedMesh ? o.count : 1;
+    if (!n || n > MAX_INST) return false;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    for (let i = 0; i < n; i++) {
+      _s.copy(g.boundingSphere);
+      if (o.isInstancedMesh) { o.getMatrixAt(i, _m); _s.applyMatrix4(_m); }
+      _s.applyMatrix4(o.matrixWorld);
+      const c = _s.center, r = _s.radius + 0.5;
+      if (occ.seen(c.x - r, c.x + r, c.z - r, c.z + r, c.y + r)) return false;
+    }
+    return true;
+  }
+  // רשת אחת בכל פעם (בזמן הפנוי)
+  function build() {
+    const o = queue.shift();
+    if (!o || !o.parent) return queue.length > 0;
+    if (SPREAD.test(o.name) && !o.geometry.index) { addSpread(o); return queue.length > 0; }
+    const g = o.geometry, src = g.attributes.position, idx = g.index, n = idx ? idx.count : src.count;
+    o.updateWorldMatrix(true, false);
+    const p = new Float32Array(n * 3), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
+    const cells = cellsOf({ p }, 0, n - (n % 3));
+    for (let i = 0; i < cells.length; i += 5) { cells[i] -= PAD; cells[i + 1] += PAD; cells[i + 2] -= PAD; cells[i + 3] += PAD; cells[i + 4] += PAD; }
+    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false });
+    return queue.length > 0;
+  }
+  // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה
+  function addSpread(o) {
+    const P = o.geometry.attributes.position, nT = P.count / 3, map = new Map();
+    for (let t = 0; t < nT; t++) {
+      const x = P.getX(t * 3), z = P.getZ(t * 3), k = Math.floor(x / 100) * 4096 + Math.floor(z / 100);
+      let c = map.get(k);
+      if (!c) map.set(k, (c = { t: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }));
+      c.t.push(t);
+      for (let v = 0; v < 3; v++) { const a = P.getX(t * 3 + v), b = P.getZ(t * 3 + v); if (a < c.x0) c.x0 = a; if (a > c.x1) c.x1 = a; if (b < c.z0) c.z0 = b; if (b > c.z1) c.z1 = b; }
+    }
+    const cells = [...map.values()].map((c) => {
+      const i = new Uint32Array(c.t.length * 3); c.t.forEach((t, k) => { i[k * 3] = t * 3; i[k * 3 + 1] = t * 3 + 1; i[k * 3 + 2] = t * 3 + 2; });
+      return { i, x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 1 };
+    });
+    const full = P.count > 65535 ? new Uint32Array(P.count) : new Uint16Array(P.count);
+    for (let i = 0; i < full.length; i++) full[i] = i;
+    const attr = new THREE.BufferAttribute(full, 1);
+    attr.setUsage(THREE.DynamicDrawUsage);
+    o.geometry.setIndex(attr);
+    spread.push({ o, attr, cells, n: P.count, slack: createViewSlack(), all: true });
+  }
+  function fillSpread(s, camera) {
+    const a = s.attr.array;
+    let n = 0;
+    if (!camera) { if (s.all) return; for (; n < s.n; n++) a[n] = n; s.all = true; s.slack.s.x = 1e9; } else {
+      if (!s.slack.stale(camera)) return;
+      s.slack.take(camera);
+      for (let k = 0; k < s.cells.length; k++) { const c = s.cells[k]; if (s.slack.out(c.x, c.z, c.r)) continue; a.set(c.i, n); n += c.i.length; }
+      s.all = false;
+    }
+    s.o.geometry.setDrawRange(0, n);
+    s.attr.clearUpdateRanges();
+    if (n) { s.attr.addUpdateRange(0, n); s.attr.needsUpdate = true; }
+    if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
+  }
+  const moved = (e) => { const a = e.o.matrixWorld.elements, b = e.m; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) return true; return false; };
+
+  return {
+    // מאחורי מסך הטעינה (city.prewarm): מה שכבר בנוי — מיד, ולא בפריימים הראשונים של המשחק. מה שנטען אחר כך — ב-update
+    prime() { scan(); while (build()); },
+    // enabled — רמת low; active — האופק חושב לפריים הזה (occ.begin)
+    update(camera, enabled, active) {
+      if (!enabled) {
+        if (!on) return;
+        on = false;
+        for (const e of list) if (e.off) { e.off = false; e.o.layers.enable(0); }
+        for (const e of movers) if (e.off) { e.off = false; e.o.layers.enable(0); }
+        for (const s of spread) fillSpread(s, null);
+        return;
+      }
+      on = true;
+      if (tick++ % SCAN === 0 && !scanning) {
+        scan();
+        if (queue.length) {
+          if (!defer) while (build()); else { scanning = true; defer(() => { const more = build(); scanning = more; return more; }); }
+        }
+      }
+      for (let i = 0; i < spread.length; i++) fillSpread(spread[i], camera);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i], o = e.o;
+        // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
+        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || moved(e)) { o.layers.enable(0); list.splice(i, 1); continue; }
+        if (!o.visible) continue;
+        const off = active && occ.hidden(e.cells);
+        if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
+      }
+      for (let i = movers.length - 1; i >= 0; i--) {
+        const e = movers[i], o = e.o;
+        if (!o.parent) { movers.splice(i, 1); continue; }
+        if (!o.visible) continue;
+        const off = active && moverHidden(o);
+        if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
+      }
+    },
+    stats: () => ({ static: list.length, spread: spread.length, movers: movers.length, moversOff: movers.filter((e) => e.off).length, off: list.filter((e) => e.off).length }),
+  };
+}

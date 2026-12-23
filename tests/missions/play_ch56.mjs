@@ -96,7 +96,9 @@ window.__p = (() => {
   function walk(t, o) {
     o = o || {};
     const cam = T.api('render').camera(), k0 = key(M.active());
-    let ticks = 0, still = 0, last = null, jumps = 0, det = 0;
+    let ticks = 0, still = 0, last = null, jumps = 0;
+    // כמה פעמים כבר עקפנו בדרך אל אותו יעד — נשמר בין הקריאות (קודם התאפס בכל פרוסה, והבודק נתקע לנצח בין שני רכבים חונים ב-m27)
+    const tk = Math.round(t.x) + ',' + Math.round(t.z); let det = walk.tk === tk ? walk.det : 0; walk.tk = tk; walk.det = det;
     while (ticks < (o.max || 1500)) {
       const p = P.position(), dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
       if (d < (o.r || 1)) { off(); return { why: 'end', ticks, jumps }; }
@@ -110,8 +112,8 @@ window.__p = (() => {
       last = q;
       // תקוע מול מכשול: עוקפים בקשת (90° לצד אחד, ובפעם הבאה לצד השני, כל פעם רחוק יותר) — כמו שחקן; רק אחרי 4 ניסיונות מקפיצים
       if (still > 60) {
-        still = 0; det++;
-        if (det > 4) { P.teleport(t.x, t.z, 0); jumps++; det = 0; step(4); }
+        still = 0; walk.det = ++det;
+        if (det > 4) { P.teleport(t.x, t.z, 0); jumps++; walk.det = det = 0; step(4); }
         else { const a = Math.atan2(dx, -dz) + (det % 2 ? 1.45 : -1.45), L = 5 + det * 4; for (let i = 0; i < 60 + det * 50; i += 4) { const w = P.position(), ee = cam.matrixWorld.elements, y2 = Math.atan2(-ee[8], ee[10]), r2 = wrap(a - y2); set('up', Math.cos(r2) > 0.38); set('down', Math.cos(r2) < -0.38); set('right', Math.sin(r2) > 0.38); set('left', Math.sin(r2) < -0.38); step(4); ticks += 4; if (Math.hypot(w.x - q.x, w.z - q.z) > L) break; } }
       }
       if (key(M.active()) !== k0) { off(); return { why: 'step', ticks, jumps }; }
@@ -163,8 +165,10 @@ async function enterCar(vid) {
   if (s.vid) { await tap('use'); await run(100); }
   // כמו שחקן: אם הרכב כבר ביד — E מיד, בלי להקיף אותו (הבודק נתקע 200 שניות מול האמבולנס ב-m22)
   if (!s.vid && Math.hypot(v.x - s.p.x, v.z - s.p.z) < 5) { await tap('use'); await run(150); if ((await st()).vid === vid) return true; }
+  // כמו שחקן: ניגשים לצד הקרוב ולוחצים E — יוסף מקיף לבד אל הדלת
+  const near = (s.p.x - v.x) * Math.cos(v.h) + (s.p.z - v.z) * Math.sin(v.h) > 0 ? 1 : -1;
   for (let k = 0; k < 3; k++) {
-    const side = k % 2 ? 2.2 : -2.2;
+    const side = near * (k % 2 ? -2.2 : 2.2);
     for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
     await tap('use'); await run(110);
     if ((await st()).vid === vid) return true;
@@ -225,9 +229,22 @@ async function play(id) {
       continue;
     }
     // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
-    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
-    if (rm) {
-      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0), rm.q); await run(20); } else await run(30);
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; if (R.building() === 'lighthouse') return { lh: true }; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), list: R.actions().filter((x) => String(x.id).startsWith(id + '_')).map((x) => ({ id: x.id, x: x.x, z: x.z, storey: x.storey })), q: q && { id: q.id, x: q.x, z: q.z, storey: q.storey } }; }, id);
+    // המגדלור: הבמה עצמה עובדת בתוך החדר. הולכים במקשים (סיבוב ואז קדימה) אל המטרה, וה-F מטופל למטה כרגיל
+    if (rm && rm.lh && a.target && !/^F — /.test(s.obj || a.objective)) {
+      await ev((t) => { const T = window.__TC3D, RM = T.api('city').rooms(), pl = RM.places().find((q) => q.id === 'lighthouse'), I = T.input, X = t.x - pl.x, Z = t.z - pl.z; let on = {};
+        const key = (k, v) => { if (!!on[k] !== v) { on[k] = v; if (v) I.hold(k); else I.release(k); } };
+        const goal = Z > -0.4 ? [0, -0.9] : [X, Z], pts = (RM.path(goal[0], goal[1]) || []).map((q) => (Array.isArray(q) ? q : [q.x, q.z])); pts.push([X, Z]); let w = 0;
+        for (let i = 0; i < 600 && RM.state() === 'in'; i++) { const p = RM.pos(); while (w < pts.length - 1 && Math.hypot(pts[w][0] - p.x, pts[w][1] - p.z) < 0.35) w++; const dx = pts[w][0] - p.x, dz = pts[w][1] - p.z, d = Math.hypot(dx, dz), e = Math.atan2(Math.sin(Math.atan2(dx, -dz) - p.yaw), Math.cos(Math.atan2(dx, -dz) - p.yaw)); if (d < 0.35 && Z < 0 && w === pts.length - 1) break; key('left', e < -0.08); key('right', e > 0.08); key('up', Math.abs(e) < 0.5); T.stepOnly(1); }
+        for (const k of ['left', 'right', 'up']) key(k, false); }, a.target);
+      await page.waitForTimeout(200); await run(6); continue;
+    }
+    if (rm && !rm.lh) {
+      // לא כל פעולה של המשימה זמינה עכשיו (when): ניגשים לכל אחת בתורה, ולוחצים F רק כשהיא זו שמופיעה על המסך
+      let hit = false;
+      for (const q of rm.list) { if (rm.near !== q.id) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0, q.storey), q); await run(20); } if ((await ev(() => window.__TC3D.api('city').rooms().near())) === q.id) { await tap('action'); await run(25); hit = true; break; } }
+      if (!hit && /צא מ/.test(s.obj || a.objective)) { await ev(() => window.__TC3D.api('city').rooms().exit()); await run(90); } // יוצאים (בלי ללכת עד הדלת — ההליכה בחדרים נבדקת ב-tests/city)
+      else if (!hit) await run(30);
       await page.waitForTimeout(30);
       continue;
     }
@@ -259,10 +276,11 @@ async function play(id) {
     // השיעור של שוקי (m27.s7): נוסעים אחריו במסלול שלו (הקיצורים לא על כבישים), במהירות של נהג רגיל
     if (a.stepId === 'm27.s7' && a.phase === 'gates') {
       const L = lessonPath(); let bi = 0, bd = 1e9; L.forEach((q, i) => { if (i < lessonI || i > lessonI + 60) return; const e = Math.hypot(q[0] - s.p.x, q[1] - s.p.z); if (e < bd) { bd = e; bi = i; } }); lessonI = Math.max(lessonI, bi);
+      if (bd > 25) { const r = await ev(([p, o]) => window.__p.drive(p, o), [roadPath(s.p, { x: L[bi][0], z: L[bi][1] }), { race: false, speed: 14, stop: 0, max: 300, keep: true }]); tele += r.unstuck || 0; continue; }
       const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
       tele += r.unstuck || 0; continue;
     }
-    const pts = s.boat || (chase && d < 16) || (d < 25) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : roadPath(s.p, tg);
+    const pts = s.boat || (chase && d < 16) || (d < 25 && !a.line) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : a.line || roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     tele += r.unstuck || 0;
     if (r.why === 'end') await run(40);
@@ -288,7 +306,7 @@ try {
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
   // מתחילים ליד המוסך ברכב
-  await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'); const g = W.poi('garage_turbo'), r = W.nearestRoad(g.x, g.z, 60) || g; if (!P.vehicle()) { const v = V.spawn('oldpickup', { x: r.x, z: r.z, heading: r.heading || 0 }); P.teleport(r.x + 2, r.z, 0); P.enter(v); } window.__p.run(120); });
+  await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'); if (T.api('missions').active()) return; const g = W.poi('garage_turbo'), r = W.nearestRoad(g.x, g.z, 60) || g; if (!P.vehicle()) { const v = V.spawn('oldpickup', { x: r.x, z: r.z, heading: r.heading || 0 }); P.teleport(r.x + 2, r.z, 0); P.enter(v); } window.__p.run(120); });
   for (const id of order) { if (id < FROM || id > UPTO) continue; console.log('— ' + id); await play(id); }
 } catch (e) { console.error(e); ok('בלי חריגה', false, e.message); }
 const se = await ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.slice(0, 2).map((x) => x.phase + ' ' + x.error).join('; ')));

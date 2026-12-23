@@ -125,7 +125,8 @@ export function buildPedGraph(pn) {
     if (d(pA, cA) > 14 || d(pB, cB) > 14 || !segClear(pA, cA) || !segClear(pB, cB)) continue;
     const roadY = c.y;
     const X = { id: crossings.length, node: c.node, nid: c.nid, sig: c.sig, x: c.x, z: c.z, tx: c.tx, tz: c.tz, hw: c.hw, heading: Math.atan2(c.tx, -c.tz), roadY, cA, cB,
-      greenSince: -1, last: '', gLen: 10, users: 0 };
+      greenSince: -1, last: '', gLen: 10, users: 0, redSince: -1.5, redLen: 0.5 };
+    X.redSince = -1; X.redLen = 0; // (sim.js: מתי התחיל האדום, וכמה נמשך; ‎-1 / 0 — עוד לא ראינו)
     crossings.push(X);
     // הנתיב: מהמדרכה אל השפה (ממתינים שם), ואז על הכביש (בגובה הכביש) לשפה השנייה, ולנתיב השני
     // ירידה מהמדרכה: 0.45 מ' מהשפה לכיוון הכביש, בגובה הכביש
@@ -184,6 +185,15 @@ export function buildPedGraph(pn) {
   return { lanes, crossings, nearestLane, grid, CELL, stats: { lanes: lanes.length, corners, cornerFail, crosses, benches, doors } };
 }
 
+// סבב 4 (הקצאות): Math.hypot של שני מספרים בלי הקריאה המובנית, שמקצה בכל קריאה גם בקוד ממוטב — אותו חישוב של V8 (נרמול
+// לפי הגדול), אותה תוצאה בדיוק
+export function hyp(x, z) {
+  const a = Math.abs(x), b = Math.abs(z), m = a > b ? a : b;
+  if (m === 0) return 0;
+  const p = a / m, q = b / m;
+  return Math.sqrt(p * p + q * q) * m;
+}
+
 // נקודה על נתיב במרחק s: מיקום, גובה, כיוון (tx,tz) והנורמל ימינה (nx,nz)
 const _sp = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, i: 0 };
 export function sampleLane(l, s, out = _sp) {
@@ -192,9 +202,9 @@ export function sampleLane(l, s, out = _sp) {
   let lo = 0, hi = n - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
   const seg = S[hi] - S[lo] || 1e-6, t = (s - S[lo]) / seg;
-  const dx = l.x[hi] - l.x[lo], dz = l.z[hi] - l.z[lo], L = Math.hypot(dx, dz) || 1;
+  const dx = l.x[hi] - l.x[lo], dz = l.z[hi] - l.z[lo], L = hyp(dx, dz) || 1;
   out.x = l.x[lo] + dx * t; out.z = l.z[lo] + dz * t; out.y = l.y[lo] + (l.y[hi] - l.y[lo]) * t;
   out.tx = dx / L; out.tz = dz / L;
-  const [rx, rz] = rot(out.tx, out.tz); out.nx = rx; out.nz = rz; out.i = lo;
+  out.nx = -out.tz; out.nz = out.tx; out.i = lo; // ימין לכיוון הנסיעה (rot)
   return out;
 }

@@ -48,6 +48,8 @@ export function whiteTexture() {
 export function createVariants({ shadows, renderer = null, scene = null }) {
   const byMat = new Map(); // מקורי → { first, clones: Map(key → clone) }
   const pairs = []; // [orig, clone, keys, version]
+  const watched = new WeakSet();
+  const onMatDispose = (ev) => { byMat.delete(ev.target); waiting.delete(ev.target); };
   const clones = new WeakSet();
   const seenMat = new WeakSet(); // חומרים שהמנרמל כבר ראה
   const single = new WeakSet(); // חומרים שקיבלו כאן forceSinglePass
@@ -166,7 +168,11 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     normalizeObj(o, m);
     depthFor(o, m);
     const key = keyOf(o);
-    if (!e) byMat.set(m, (e = { first: key, clones: new Map() }));
+    if (!e) {
+      byMat.set(m, (e = { first: key, clones: new Map() }));
+      // r4-stall-drive: גם חומר בלי עותקים יוצא מהמפה כשהוא משוחרר (קודם — רק מי שיש לו עותק; חומרי הרכבים נשארו לתמיד)
+      if (!watched.has(m)) { watched.add(m); m.addEventListener('dispose', onMatDispose); }
+    }
     if (key !== e.first) {
       let c = e.clones.get(key);
       let n = 0;
@@ -179,9 +185,20 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     return 0;
   }
 
-  function scan(root) {
+  // live — תוך כדי משחק: סריקת הצללים (shadows.scan) רצה 10 פריימים אחרי זו. רשת חדשה מסומנת כאן כ"מוכנה", ולכן גם הגדרות הצל
+  // שלה נעשות כאן, באותו סדר כמו drawPrep. בלי זה ניידת שנולדה בין שתי הסריקות התקמפלה בלי CSM (שלוש תוכניות מיותרות, פריים של ~100 מ"ש)
+  function scan(root, live = false) {
     let n = 0;
-    root.traverse((o) => { n += visit(o); });
+    if (!live || !shadows) { root.traverse((o) => { n += visit(o); }); return n; }
+    root.traverse((o) => {
+      const m = o.material;
+      if (!m || !(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) { n += visit(o); return; }
+      if (Array.isArray(m)) { for (const q of m) if (q && !seenMat.has(q)) shadows.adopt(q); n += visit(o); return; }
+      if (o.userData.tcVariant === m) return;
+      shadows.adopt(m);
+      n += visit(o);
+      if (o.material !== m) shadows.adopt(o.material);
+    });
     return n;
   }
 
@@ -236,7 +253,10 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     const pr = renderer.properties.has(mat) ? renderer.properties.get(mat) : null;
     const prog = pr && pr.currentProgram;
     let w = waiting.get(mat);
-    if (prog && (!prog.isReady || prog.isReady())) {
+    // כל התוכניות של החומר: שקוף דו-צדדי מגיש שתיים (גב ופנים), ו-currentProgram היא רק האחרונה
+    let ready = !!prog;
+    if (ready) for (const p of pr.programs.values()) if (p.isReady && !p.isReady()) { ready = false; break; }
+    if (ready) {
       known.add(mat);
       if (w) waiting.delete(mat);
       return true;

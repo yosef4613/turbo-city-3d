@@ -14,6 +14,7 @@ import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, sig
 import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
 import { buildHalos } from './halos.js';
+import { createViewSlack } from '../../shared/view_wedge.js';
 
 const rot = (x, z) => [-z, x];
 const CELL = 40;
@@ -232,7 +233,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const bbs = (world.props && world.props.billboards) || [];
   // שלטי החוצות ושלטי החנויות — באטלס השלטים הסטטיים של העיר (signs.js; יחד עם שלטי בנייני הציון — רשת אחת)
   const board = env.signBoard || (env.signBoard = new SignBoard());
-  const atlasCell = (a) => board.cell(a.canvas.width, a.canvas.height, (g, w, h) => g.drawImage(a.canvas, 0, 0, w, h), 2048);
+  // (r4-load) התאים שלהם נשארים ריקים בבנייה; paintSigns מצייר אותם פעם אחת, אחרי שהלוגואים מוכנים (index.js)
+  const paints = []; // [תא, ציור]
+  const atlasCell = (a) => { const c = board.cell(a.width, a.height, null, 2048, 'atlas'); for (const fn of a.paints()) paints.push([c, fn]); return c; };
+  const ren = () => { try { return env.renderer ? env.renderer() : null; } catch { return null; } };
   const bbBrands = bbs.map((bb, i) => env.brandForBillboard(bb, i));
   let bbAtlas = null;
   if (bbs.length) {
@@ -273,7 +277,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
       pos.push(...A, ...B, ...C2, ...A, ...C2, ...D);
       uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
       for (let k = 0; k < 6; k++) nrm.push(fx, 0, fz);
-      addB({ id: 'billboard:' + (bb.id || i), kind: 'billboard', x: bb.x, z: bb.z, y: gy, r: large ? 0.7 : 0.3, sets: [], idx: i, solid: true });
+      addB({ id: 'billboard:' + (bb.id || i), kind: 'billboard', x: bb.x, z: bb.z, y: gy, r: large ? 0.7 : 0.3, sets: [], idx: i, solid: true,
+        poles: large ? [[bb.x - fx * 0.6, bb.z - fz * 0.6, 0.45]] : [-1, 1].map((sd) => [bb.x + rx * W * 0.33 * sd - fx * 0.3, bb.z + rz * W * 0.33 * sd - fz * 0.3, 0.12]) });
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -281,9 +286,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     // ודא כיוון הפנים (CCW מול הנורמל)
     fixWinding(geo);
-    const cell = atlasCell(bbAtlas), a0 = bbAtlas;
-    board.add(cell, geo, 0, 0, 0, 0, [0.04, 0.85]);
-    bbAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (i) => a0.uv(i), refresh() { a0.refresh(); board.redraw(cell); } };
+    board.add(atlasCell(bbAtlas), geo, 0, 0, 0, 0, [0.04, 0.85]);
   }
 
   // ---------- שלטי החנויות ----------
@@ -329,14 +332,23 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    const cell = atlasCell(signAtlas), a0 = signAtlas;
+    const cell = atlasCell(signAtlas);
+    board.cells[cell].keep = true;
     board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
-    signAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (id) => a0.uv(id), refresh() { a0.refresh(); board.redraw(cell); } };
   }
 
   // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
+  // הרזולוציה של הגיליון לפי מה שרואים (r4-stall-gc): ב-low המסך עצמו ~690 שורות, והגיליון עד 2048×4096; אחרת 1080 ועד 2048×6144
+  {
+    const low = env.quality === 'low', r = ren(), cap = (r && r.capabilities && r.capabilities.maxTextureSize) || 8192;
+    board.fit = { rows: low ? 700 : 1080, atlas: low ? 0.8 : 1, maxH: Math.min(cap, low ? 4096 : 6144), ground: (x, z) => env.H(x, z) };
+  }
   const boardMesh = board.finish('city-signs');
   if (boardMesh) group.add(boardMesh);
+  function* paintSigns() {
+    for (const [cell, fn] of paints.splice(0)) { board.paint(cell, fn); yield; }
+    if (board.tex) board.tex.needsUpdate = true;
+  }
 
   // ---------- שבירה ----------
   const falling = [];
@@ -405,20 +417,45 @@ export function buildProps(world, net, signalHeads, env, mats) {
     }
     moved.clear();
   }
-  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב
+  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב.
+  // r4 (ביקורת הנהיגה): לפי המלבן של הרכב. קודם — עיגול של 1.85 מ' סביב המרכז: העמוד עבר דרך מכסה המנוע לפני שנשבר, ובאוטובוס —
+  // דרך 4 מטרים של אוטובוס; ומהצד — עמוד נשבר במרחק חצי מטר מהרכב
+  const sizes = new Map();
+  function sizeOf(type) {
+    let s = sizes.get(type);
+    if (!s) { const q = env.vehicleSize && env.vehicleSize(type); s = { l: ((q && q.len) || 4.6) / 2, w: ((q && q.w) || 1.85) / 2 }; sizes.set(type, s); }
+    return s;
+  }
+  // עמודים שלא נשברים (רמזור, שלט חוצות) — לרכב של השחקן הם מוצקים (vehicles/queryExtra); קודם נסעו דרכם
+  function solidsNear(x, z, r, out) {
+    const R = r + 5; // העמודים של שלט חוצות — עד 5 מ' ממרכז השלט
+    const x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const l = grid.get(i * 1000 + j);
+      if (l) for (let k = 0; k < l.length; k++) {
+        const b = l[k];
+        if (!b.solid || Math.abs(b.x - x) > r + 5 || Math.abs(b.z - z) > r + 5) continue;
+        if (b.poles) b.poles.forEach((q, n) => out.push({ x: q[0], y: b.y, z: q[1], r: q[2], id: b.id + ':' + n }));
+        else out.push({ x: b.x, y: b.y, z: b.z, r: 0.14, id: b.id });
+      }
+    }
+    return out;
+  }
   function hits(vlist) {
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       if (!v || !(Math.abs(v.speed) > 3.5)) continue;
-      const x0 = Math.floor((v.x - 4) / CELL), x1 = Math.floor((v.x + 4) / CELL), z0 = Math.floor((v.z - 4) / CELL), z1 = Math.floor((v.z + 4) / CELL);
+      const S = sizeOf(v.type), R = S.l + 1, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
+      const ahead = Math.abs(v.speed) / 30; // הדרך עד הבדיקה הבאה
+      const x0 = Math.floor((v.x - R) / CELL), x1 = Math.floor((v.x + R) / CELL), z0 = Math.floor((v.z - R) / CELL), z1 = Math.floor((v.z + R) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
         const l = grid.get(i * 1000 + j);
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
           const b = l[k];
           if (b.broken || b.solid) continue;
-          const dx = b.x - v.x, dz = b.z - v.z, rr = b.r + 1.5;
-          if (dx * dx + dz * dz < rr * rr) breakProp(b.id, v.id);
+          const dx = b.x - v.x, dz = b.z - v.z;
+          if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
         }
       }
     }
@@ -456,8 +493,15 @@ export function buildProps(world, net, signalHeads, env, mats) {
       R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
       const sr = lo ? 80 : 120;
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
-      set.refresh(cam.x, cam.z);
+      if (!viewMode) set.refresh(cam.x, cam.z);
     }
+  }
+  // r4-low: ב-low הרשימה לפי טריז הראייה — נקרא מ-city לפני הציור, כשהמצלמה כבר במקומה (view), ולא מכאן
+  const slack = createViewSlack({ move: 14 });
+  let viewMode = false;
+  function view(camera, on) {
+    if (on !== viewMode) { viewMode = on; set.dirty = true; if (!on) set.refresh(camera.position.x, camera.position.z); }
+    if (on) set.refresh(camera.position.x, camera.position.z, slack, camera);
   }
 
   let armMode = false;
@@ -468,8 +512,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
-    group, breakProp, step, hits, frame, near, parked,
-    breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
+    group, breakProp, step, hits, solidsNear, frame, near, view, parked,
+    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),

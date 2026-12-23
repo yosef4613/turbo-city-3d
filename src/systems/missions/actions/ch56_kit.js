@@ -3,7 +3,8 @@
 // מוסכמות: מטרים, Y למעלה, heading: קדימה = (sin h, -cos h).
 import * as THREE from 'three';
 import { addFx, removeFx, sceneGroup, groundY, LOOKS, headingOf, clamp, ease } from '../jobs/fx.js';
-import { makePedMeshes, F } from '../../peds/mesh.js';
+import { makePedMeshes, pedBody, putPed, PED_ATTRS, F } from '../../peds/mesh.js';
+import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 
 export { groundY, headingOf, clamp, ease, F, LOOKS };
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -21,25 +22,22 @@ const SK = [[0.93, 0.75, 0.61], [0.95, 0.79, 0.66], [0.85, 0.65, 0.51], [0.96, 0
 const AC = [[0.08, 0.08, 0.1], [0.1, 0.12, 0.22], [0.25, 0.1, 0.1], [0.12, 0.2, 0.14]];
 const sq = (c) => c.map((v) => v * v); // sRGB → ליניארי בקירוב
 export function createCrowd(E, max = 200) {
-  const M = makePedMeshes(max, max);
+  const M = makePedMeshes(max, max, 'ch56-crowd');
   const R = E.api('render');
   const root = new THREE.Group();
   root.name = 'ch56-crowd';
   root.add(M.near, M.far);
+  PED_CROWDS.add(M.near); PED_CROWDS.add(M.far); // צל מגע מתחת לרגליים
   if (R && R.add) R.add(root);
   const list = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   const rnd = rand(max * 7919 + 13);
   let t = 0, dirty = true;
   const put = (mesh, i, a) => {
-    const d = a.d;
     p.set(a.x, a.y + (a.hop || 0), a.z); q.setFromAxisAngle(up, Math.PI - a.h); s.setScalar(a.k);
     m4.compose(p, q, s);
     mesh.setMatrixAt(i, m4);
-    const A = mesh.geometry.attributes;
-    A.iShirt.setXYZW(i, d.sh[0], d.sh[1], d.sh[2], 0); A.iPants.setXYZW(i, d.pt[0], d.pt[1], d.pt[2], 0);
-    A.iSkin.setXYZW(i, d.sk[0], d.sk[1], d.sk[2], d.hair); A.iAcc.setXYZW(i, d.ac[0], d.ac[1], d.ac[2], d.fl);
-    A.iAnim.setXYZW(i, a.ph, a.amp, a.pose, a.yaw || 0);
+    putPed(mesh.geometry.attributes, i, a.L, a.ph, a.amp, a.pose, a.yaw || 0);
   };
   const C = {
     list, root,
@@ -54,8 +52,12 @@ export function createCrowd(E, max = 200) {
       if (kind === 'choir') { d.sh = sq([0.96, 0.96, 0.94]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.1, 0.16, 0.42]); d.fl = F.KIPPAH; }
       if (o.umbrella) d.fl |= F.UMB;
       if (o.shirt) d.sh = sq(o.shirt);
+      // בגד עליון בצבע המכנסיים (חליפה)
+      d.ct = kind === 'choir' ? d.sh : d.pt; d.style = (d.fl & F.JACKET) && r() < 0.4 ? 1 : 0;
       const k0 = kind === 'kid' ? 0.64 + r() * 0.16 : kind === 'choir' ? 0.72 + r() * 0.12 : 0.97 + r() * 0.08;
       const a = { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : groundY(E, o.x, o.z), fy: Number.isFinite(o.y), h: o.h || 0, k: o.scale || k0, kind, d, ph: r() * 6.28, amp: 0, pose: o.pose || 0, base: o.pose || 0, yaw: 0, off: r() * 6.28, path: o.path || null, pi: 0, speed: o.speed || 1.3, loop: !!o.loop, onEnd: o.onEnd || null, cheerK: 0.35 + r() * 0.65, sty: r(), gone: false };
+      // הגוף (רוחב, ראש, רגליים) — חובה בשיידר של הולכי הרגל: בלעדיו הדמות מצוירת מתוחה ובלי ראש
+      a.L = pedBody({ kind: kind === 'elder' ? 'old' : kind === 'choir' ? 'kid' : kind, h: a.k * 1.765, shirt: d.sh, pants: d.pt, skin: d.sk, hair: d.hair, acc: d.ac, flags: d.fl, coat: d.ct, style: d.style });
       list.push(a); dirty = true;
       return a;
     },
@@ -102,13 +104,13 @@ export function createCrowd(E, max = 200) {
         mesh.count = c; mesh.visible = c > 0;
         if (!c) continue;
         mesh.instanceMatrix.needsUpdate = true;
-        for (const k of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim']) mesh.geometry.attributes[k].needsUpdate = true;
+        for (const k of PED_ATTRS) mesh.geometry.attributes[k].needsUpdate = true;
       }
       const tod = E.tod ? E.tod() : 12;
       if (C.autoGlow !== false) M.material.userData.glow.value = tod < 6 || tod > 19 ? 0.32 : tod > 17.5 ? 0.14 : 0;
       dirty = false;
     },
-    dispose() { if (R && R.remove) R.remove(root); M.near.geometry.dispose(); M.far.geometry.dispose(); M.material.dispose(); list.length = 0; },
+    dispose() { PED_CROWDS.delete(M.near); PED_CROWDS.delete(M.far); if (R && R.remove) R.remove(root); M.near.geometry.dispose(); M.far.geometry.dispose(); M.material.dispose(); list.length = 0; },
   };
   void dirty;
   return C;

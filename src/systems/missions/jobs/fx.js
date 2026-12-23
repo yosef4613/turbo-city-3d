@@ -107,7 +107,7 @@ export function sceneGroup(E, name) {
 // נטען בעצלות — אותו קובץ נפרד כמו מערכת הדמויות, כדי שקובץ המשחק הראשי לא יגדל
 let npcMods = null;
 function loadNpcMods() {
-  if (!npcMods) npcMods = Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]).then(([b, a]) => ({ buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim })).catch(() => null);
+  if (!npcMods) npcMods = Promise.all([import('../../player/npc/anim.js'), import('../../player/npc/pool.js')]).then(([a, g]) => ({ npcSoon: g.npcSoon, createNpcAnim: a.createNpcAnim })).catch(() => null);
   return npcMods;
 }
 // רק גברים, בחורים וילדים (לעולם לא אישה או בת מעל גיל 6)
@@ -126,7 +126,7 @@ export async function makePerson(look, seed = 7) {
   const M = await loadNpcMods();
   if (!M) return null;
   try {
-    const b = M.buildNpc(look, { lods: [1] });
+    const b = await M.npcSoon(look, [1]); // בפריים משלה, דמות אחת בכל פעם (r4-stall-warp)
     const anim = M.createNpcAnim(b, { seed, posture: look.age > 70 ? 0.6 : 0.2, energy: 0.5, gesture: 'calm' });
     const root = new THREE.Group();
     root.add(b.root);
