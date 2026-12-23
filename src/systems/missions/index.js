@@ -56,6 +56,7 @@ export default function create() {
         places: await ctx.data.json('activities/places.json'),
         delivery: await ctx.data.json('jobs/delivery.json').catch(() => null), // עבודת המשלוחים (jobs/delivery.js)
         gigs: await ctx.data.json('jobs/gigs.json').catch(() => null), // משימות צד על המשלוחים והמונית (jobs/gigs.js)
+        port: await ctx.data.json('jobs/port.json').catch(() => null), // שורות יעקב למשמרות בנמל (jobs/port.js)
         npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),

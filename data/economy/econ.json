@@ -1153,6 +1153,22 @@
      "label": "בלי שריטה ליד המטוס"
     },
     "storm": 0.25
+   },
+   "port": {
+    "name": "נמל",
+    "rate": 240,
+    "unlock": "jobs:port",
+    "vehicle": "conttruck",
+    "time": {
+     "base": 330,
+     "perMeter": 0
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.2,
+     "label": "בלי טעויות ובלי מכות"
+    },
+    "storm": 0.25
    }
   },
   "alias": {

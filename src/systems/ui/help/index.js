@@ -87,7 +87,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable };
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys };
       }
     }
     return s;

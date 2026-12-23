@@ -6,6 +6,7 @@ import { heightAt } from '../../shared/terrain.js';
 import { createPortSim } from './sim.js';
 import { createRoad } from './road.js';
 import { createView } from './view.js';
+import { createShift } from './shift.js';
 import { CENTER, CROSS, RAIL_H, BOX_H } from './plan.js';
 
 export function createPort(E, group, freight) {
@@ -27,6 +28,8 @@ export function createPort(E, group, freight) {
   const road = createRoad(E, sim, { groundAt, playerAt: () => (plOk ? pl : null), log: (t, what) => { events.push([Math.round(sim.S.t), t.id, what]); if (events.length > 40) events.shift(); if (what === 'delivered') PORT.delivered = (PORT.delivered || 0) + 1; } });
   const view = createView({ ctx, group, sim, road, far: E.far, rail });
   PORT.trucks = true;
+  const shift = PORT.shift = createShift({ ctx, sim, road, groundAt }); // משמרות השחקן (missions/jobs/port.js)
+  view.extra.push(shift);
 
   // ---------- הרכבת: הקרונות הם מחזיקים בפנקס; בשדה התעופה עגורן שני פורק ----------
   const W = sim.S.wagons;
@@ -86,6 +89,7 @@ export function createPort(E, group, freight) {
     if (stsN < 4) bindSts();
     PORT.docked = !!(PORT.ship ? PORT.ship.docked : PORT.docked);
     road.step(dt, f);
+    shift.step(dt);
     near = d < 1500;
     acc += dt;
     if (!near && acc < dt * 3.5) return;
@@ -102,7 +106,7 @@ export function createPort(E, group, freight) {
   const CAM = { t: 0 };
   function frame(cam, alpha, real, night) { CAM.t += 1; view.frame(cam, alpha, real || 1 / 60); if (CAM.t % 30 === 1) view.night(night); }
   return {
-    sim, road, update, frame, view, rail, events,
+    sim, road, update, frame, view, rail, events, shift,
     haulAcc: road.acc, onDrop: road.onDrop,
     // הגוררים שחוצים את רחוב הרציף — מכשול לתנועה
     obstacles(add) { for (const t of sim.S.tractors) if (t.z > 3020 && t.x > 1284 && t.x < 1324) { const m = 6; add(t, t.x - Math.sin(t.th) * m, t.z + Math.cos(t.th) * m, t.th, t.v, 16, 2.6); } },
@@ -113,6 +117,6 @@ export function createPort(E, group, freight) {
     },
     find: sim.find,
     snapshot: () => ({ t: Math.round(sim.S.t), stats: { ...sim.S.stats }, stack: sim.count(), buf: sim.S.buf.length, wagons: W.map((u) => (u ? u.boxes[0].num : null)), tractors: sim.S.tractors.map((t) => [Math.round(t.x), Math.round(t.z), t.cargo ? 1 : 0, Math.round(t.wait)]), sts: sim.sts.map((c) => (c.job ? c.ph : -1)), road: road.ready() ? road.snapshot() : null, dests: road.dests.map((d) => d.D.id), view: view.stats(), events: events.slice(-6) }),
-    dispose() { road.dispose(); view.dispose(); },
+    dispose() { if (PORT.shift === shift) PORT.shift = null; road.dispose(); view.dispose(); },
   };
 }

@@ -1140,11 +1140,12 @@ export default function createPlayer() {
     },
     save() {
       const p = position();
-      const v = vid && V().get(vid);
+      const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
+      const v = vid && !tool(vid) && V().get(vid);
       // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
-      const near = v || (lastVid && V().get(lastVid));
+      const near = v || (lastVid && !tool(lastVid) && V().get(lastVid));
       const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
-      return { mode: api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save() };
+      return { mode: tool(vid) ? 'foot' : api.mode(), x: p.x, y: p.y, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null, wear: wardrobe.save() };
     },
     load(s) {
       if (!s) return;

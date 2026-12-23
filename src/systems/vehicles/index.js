@@ -23,6 +23,7 @@
 //   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
+import { inLiveStack, STACK_POLY } from '../port/plan.js';
 import * as THREE from 'three';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
@@ -539,13 +540,16 @@ export default function create() {
       }
       const c = Math.cos(pose.heading), sn = Math.sin(pose.heading);
       // מרכז המסה: מוסט לאורך הרכב (comZ) מהמרכז
-      v.p.set(pose.x - sn * v.ph.comZ, gy + v.kin.dy, pose.z + c * v.ph.comZ);
+      v.p.set(pose.x - sn * v.ph.comZ, gy + v.kin.dy + (pose.lift || 0), pose.z + c * v.ph.comZ); // lift — הרכב נושא נהג של כלי גבוה יותר (מלגזה)
       v.q.setFromAxisAngle(_v.set(0, 1, 0), -pose.heading);
       v.heading = pose.heading; v.speed = pose.speed || 0;
       v.vel.set(sn * v.speed, 0, -c * v.speed); v.w.set(0, 0, 0);
       for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; w.spinV = v.speed / v.ph.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2); }
       return true;
     },
+    // כלי עבודה של משמרת (מלגזה בנמל): לא נשמר בקובץ השמירה — אחרי טעינה יוסף עומד ברגל לידו (player.save)
+    setTool(id, on) { const v = list.get(id); if (v) v.tool = !!on; return !!v; },
+    isTool: (id) => { const v = list.get(id); return !!(v && v.tool); },
     // r4-ch34 (m20): push(vid, dvx, dvz) — תוספת מהירות קטנה (זרם בים, רוח). עד 1 מ"ש בקריאה
     push(id, dvx, dvz) {
       const v = list.get(id), c = (q) => Math.max(-1, Math.min(1, Number(q) || 0));
@@ -1456,10 +1460,12 @@ export default function create() {
           let cx = 0, cz = 0;
           for (const [x, z] of b.poly) { cx += x; cz += z; }
           cx /= b.poly.length; cz /= b.poly.length;
+          if (b.style === 'containers' && inLiveStack(cx, cz)) continue; // הנמל החי: הגוש לא קיים (היה קיר בלתי נראה בנתיב ההעמסה)
           const base = W.heightAt(cx, cz) || 0;
           statics.add(b.poly, b.h || b.floors * 3.2 || 8, b.id, 'building', Number.isFinite(base) ? base : 0);
         }
       }
+      statics.add(STACK_POLY, 7.8, 'port-stack', 'building', 2.6);
       const R = ctx.api('render');
       R.add(root);
       ctx.on('core:system-fallback', reAdd);

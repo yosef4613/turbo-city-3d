@@ -258,7 +258,7 @@ export function createPortSim(opts) {
     const load = S.loads.get(S.ship.sh);
     if (!load) return;
     for (const c of sts) {
-      if (c.job || c.queue.length || c.manual) continue;
+      if (c.job || c.queue.length || (c.manual && !c.open)) continue; // open — השחקן מפעיל אותו (shift.js) ומקבל את אותן עבודות
       let i = -1;
       for (let k = 0; k < load.length; k++) { if (!load[k] || load[k].busy) continue; const p = shipPoint(load[k].slot); if (Math.abs(p.z - c.z0) < 4 && (i < 0 || p.x > shipPoint(load[i].slot).x)) i = k; }
       if (i < 0) continue;
@@ -302,7 +302,7 @@ export function createPortSim(opts) {
     const busy = sts.some((c) => c.cargo && c.job && !c.job.t); // עגורן רציף מחזיק מכולה ומחכה לגורר — הוא קודם
     if (onway + S.buf.length >= 7 || onway >= (busy ? 1 : 3)) return;
     for (const cr of rtg) {
-      if (cr.queue.length > 1 || cr.manual) continue;
+      if (cr.queue.length > 1 || (cr.manual && !cr.open)) continue;
       const t = freeTractor(A, quayEnd + 4, A.L - 30) || freeTractor(B, B.L - 260, B.L - 30);
       if (!t) return;
       const at0 = t.s > t.R.L - 215 ? t.z - 16 : 1e9;
@@ -324,7 +324,7 @@ export function createPortSim(opts) {
   // משאית כביש שעומדת בנתיב היציאה (road.js): מקבלת מכולת 20 אחת. truck: { x, z, h, y, ready(), got(u) }
   function requestRoad() { // בוחרים מראש את המפרץ שבו המשאית תעצור → { z, load(truck) }
     for (const cr of rtg[0].queue.length <= rtg[1].queue.length ? rtg : [rtg[1], rtg[0]]) {
-      if (cr.manual) continue;
+      if (cr.manual && !cr.open) continue;
       const src = pickOut('road', cr.zone);
       if (!src) continue;
       const cell = src.cell;
@@ -395,7 +395,7 @@ export function createPortSim(opts) {
   function setShip(ps) {
     const was = S.ship;
     S.ship = ps && ps.sh ? ps : null;
-    if (was && (!S.ship || !S.ship.docked)) for (const c of sts) if (c.job && !c.cargo && !c.manual) { // האונייה עוזבת: מבטלים מה שעוד לא הורם
+    if (was && (!S.ship || !S.ship.docked)) for (const c of sts) if (c.job && !c.cargo && (!c.manual || c.open)) { // האונייה עוזבת: מבטלים מה שעוד לא הורם
       const j = c.job; j.u.busy = false; if (j.t) { j.t.stop = null; j.t.defer = null; } c.job = null;
     }
   }
@@ -411,7 +411,7 @@ export function createPortSim(opts) {
   }
   for (const t of S.tractors) { t.gy = gy; pose(t); }
   return {
-    S, step, addSts, sts, rtg, rail, setShip, shipLoads, requestRoad, count, kill, stage, makeUnit, shipPoint,
+    S, step, addSts, sts, rtg, rail, setShip, shipLoads, requestRoad, count, kill, stage, makeUnit, shipPoint, place, freeCell, cellY,
     setTrain(t) { train = t; }, train: () => train, routes: { A, B }, wagonPending, gy, railY, onQuay,
     find: (num) => { for (const u of S.units) for (const b of u.boxes) if (b.num === num) return { b, u }; return null; },
   };

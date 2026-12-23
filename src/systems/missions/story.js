@@ -11,6 +11,8 @@ export const ROLES = {
   race_car: { types: ['race_car', 'sport'], name: 'מכונית המירוץ', color: 0xf2a33a },
   ambulance: { types: ['ambulance', 'VS-AM-01'], name: 'האמבולנס', color: 0xffffff },
   apron: { types: ['maint', 'servicevan', 'pickup'], name: 'כלי הרחבה', color: 0xf2b01e },   // שירותי קרקע (jobs/ground.js) — במקומו מצויר הכלי האמיתי
+  port_truck: { types: ['conttruck', 'truck'], name: 'משאית המכולות', color: 0x1f5fa8 },   // משמרות בנמל (jobs/port.js)
+  port_fork: { types: ['atv', 'maint'], name: 'המלגזה' },   // במקומו מצוירת המלגזה (systems/port/shift.js)
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
