@@ -130,7 +130,7 @@ export function createKit({ layer, stage, place }) {
           const a0 = (k / seg) * 6.28319, a1 = ((k + 1) / seg) * 6.28319, nn = (a) => { const p = T(dh / l, -dr / l, a); return [p[0] - x, p[1] - y, p[2] - z]; };
           const A0 = T(r0, h0, a0), A1 = T(r0, h0, a1), B0 = T(r1, h1, a0), B1 = T(r1, h1, a1), N0 = nn(a0), N1 = nn(a1);
           const V = (p, n) => geo.v(p[0], p[1], p[2], n[0], n[1], n[2], cl[0], cl[1], cl[2], 0, 0, 0, 0, 0, 0);
-          if (o.axis === 'x' || o.axis === 'z' ? o.axis === 'z' : false) { V(A0, N0); V(A1, N1); V(B1, N1); V(A0, N0); V(B1, N1); V(B0, N0); } else if (o.axis === 'x') { V(A0, N0); V(B1, N1); V(A1, N1); V(A0, N0); V(B0, N0); V(B1, N1); } else { V(A0, N0); V(B1, N1); V(A1, N1); V(A0, N0); V(B0, N0); V(B1, N1); }
+          if (o.axis === 'x') { V(A0, N0); V(A1, N1); V(B1, N1); V(A0, N0); V(B1, N1); V(B0, N0); } else { V(A0, N0); V(B1, N1); V(A1, N1); V(A0, N0); V(B0, N0); V(B1, N1); }
         }
       }
       markKind(geo, n0, kindOf(c, o));
@@ -235,16 +235,31 @@ export function createKit({ layer, stage, place }) {
     // חלק נע כלשהו (קבוצה של three + פונקציה)
     moving(obj, fn) { gcur.add(obj); anims.push(fn); return obj; },
     // מדף פלדה עם קופסאות: רוחב w לאורך x (או מסובב), עומק d, גובה h, n מדפים
-    shelf(x, z, w, d, h, n = 4, yaw = 0, fill = ['#c9a24a', '#2f6fb0', '#c8312b', '#6d7a84', '#e0a020']) {
-      const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    // מסודר כמו מחסן: כל קטע מדף — סוג אחר (קרטונים עם תווית, פחיות, מגשי פלסטיק, צינורות, מסננים); קורות כתומות, חיזוק באלכסון
+    shelf(x, z, w, d, h, n = 4, yaw = 0, fill = ['#c49a5a', '#2f6fb0', '#b98f55', '#c8312b', '#c9a26a', '#e0a020']) {
+      const cs = Math.cos(yaw), sn = Math.sin(yaw), al = Math.abs(cs) > 0.5;
       const P = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [px, pz] = P((sx * w) / 2, (sz * d) / 2); K.box(px, 0, pz, 0.05, 0.05, h, '#3b5e7d', { metal: true }); }
+      const b = (lx, y, lz, bw, bd, bh, c, mat) => { const [px, pz] = P(lx, lz); K.box(px, y, pz, al ? bw : bd, al ? bd : bw, bh, c, { mat }); };
+      const m = Math.max(1, Math.round(w / 2.2));
+      for (let q = 0; q <= m; q++) for (const sz of [-1, 1]) b(-w / 2 + (q * w) / m, 0, (sz * d) / 2, 0.06, 0.05, h, '#35587a', 'paint');
+      for (let q = 0; q < m; q++) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) b(-w / 2 + ((q + 0.5) * w) / m, 0.08 + (i * (h - 0.3)) / (n - 1), (sz * d) / 2, w / m, 0.03, 0.09, '#d9861a', 'paint');
+      for (const e of [-w / 2, w / 2]) { const a = P(e, -d / 2), c = P(e, d / 2); K.beam(a[0], 0.2, a[1], c[0], h * 0.5, c[1], 0.025, '#35587a', { mat: 'paint' }); K.beam(c[0], h * 0.5, c[1], a[0], h - 0.1, a[1], 0.025, '#35587a', { mat: 'paint' }); }
+      const gap = (h - 0.3) / (n - 1);
       for (let i = 0; i < n; i++) {
-        const y = 0.15 + (i * (h - 0.3)) / (n - 1);
-        K.box(x, y, z, Math.abs(cs) > 0.5 ? w : d, Math.abs(cs) > 0.5 ? d : w, 0.04, '#e0a020', { metal: true });
-        if (i < n - 1) for (let k = 0; k < Math.floor(w / 0.45); k++) { if ((k * 7 + i * 3) % 5 === 0) continue; const [px, pz] = P(-w / 2 + 0.25 + k * 0.45, 0); const hh = 0.18 + ((k + i) % 3) * 0.08; K.box(px, y + 0.04, pz, 0.36, d * 0.7, hh, fill[(k + i) % fill.length], { yaw }); }
+        const y = 0.17 + i * gap;
+        b(0, y - 0.03, 0, w - 0.04, d - 0.03, 0.03, '#8d959b', 'metal');
+        let t = -w / 2 + 0.08, run = 0;
+        const room = i < n - 1 ? gap - 0.14 : 0.42;
+        while (t < w / 2 - 0.25) {
+          const kind = (run * 5 + i * 3 + Math.floor(x * 3)) % 6, c = fill[(run + i) % fill.length];
+          if (kind === 0 || kind === 3) { const k = 1 + (run % 3), bw = 0.34 + ((run + i) % 2) * 0.12, bh = Math.min(room, 0.2 + ((run + i) % 3) * 0.07); for (let q = 0; q < k && t + bw < w / 2; q++) { b(t + bw / 2, y, 0, bw - 0.03, d * 0.8, bh, ['#c49a5a', '#b98f55', '#c9a26a'][(run + q) % 3], 'card'); b(t + bw / 2, y + bh * 0.3, 0, 0.12, d * 0.8 + 0.02, 0.07, '#f3efe4', 'paint'); if (bh * 2 < room && (q + run) % 3 === 0) b(t + bw / 2 + 0.02, y + bh, 0.02, bw - 0.08, d * 0.7, bh * 0.8, '#b98f55', 'card'); t += bw; } }
+          else if (kind === 1 || kind === 4) { const k = 3 + (run % 3), r = 0.055 + (run % 2) * 0.03; for (let q = 0; q < k && t + r * 2 < w / 2; q++) { for (const e of [-1, 1]) { const [px, pz] = P(t + r, e * d * 0.24); K.cyl(px, y, pz, r, r, Math.min(room, 0.15 + (run % 3) * 0.05), 8, c === '#c49a5a' || c === '#b98f55' || c === '#c9a26a' ? '#d8dcdc' : c, { mat: 'carpaint' }); } t += r * 2 + 0.02; } }
+          else if (kind === 2) { const k = 2 + (run % 2), hh = Math.min(room, 0.2); for (let q = 0; q < k && t + 0.28 < w / 2; q++) { const cc = ['#2f6fb0', '#c8312b', '#3f8f5a', '#e0a020'][(run + i) % 4]; b(t + 0.13, y, 0, 0.25, d * 0.85, hh * 0.55, cc, 'paint'); b(t + 0.13, y + hh * 0.55, 0, 0.25, d * 0.6, hh * 0.45, cc, 'paint'); b(t + 0.13, y + hh * 0.2, 0, 0.13, d * 0.85 + 0.02, 0.05, '#f3efe4', 'paint'); t += 0.28; } }
+          else t += 0.22;
+          t += 0.05; run++;
+        }
       }
-      K.col.box(x, z, (Math.abs(cs) > 0.5 ? w : d) / 2, (Math.abs(cs) > 0.5 ? d : w) / 2);
+      K.col.box(x, z, (al ? w : d) / 2, (al ? d : w) / 2);
       parts.add('shelf');
     },
     // לוח כלים מחורר על קיר (פונה לכיוון face) עם מפתחות, פטישים ומברגים

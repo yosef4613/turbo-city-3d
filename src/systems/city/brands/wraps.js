@@ -66,6 +66,8 @@ export function createWraps({ ctx }) {
   function dress(type, sh, big, small) {
     const B = builder();
     const ub = big ? atlas.uv(BIG(big.i), 1.5) : null, us = small ? atlas.uv(SMALL(small.i), 1.5) : null;
+    // גוף הרכב נבנה גם ב-Worker: בין attach ל-dress הגאומטריה יכולה להתחלף באחת בלי boundingBox (pc2: ‏null בשורה הזאת)
+    if (!sh.boundingBox) sh.computeBoundingBox();
     const bb = sh.boundingBox, xw = Math.max(Math.abs(bb.min.x), bb.max.x) + 0.02;
     if (type === 'bus') {
       // עטיפה מלאה בצד (1200×280 ≈ אוטובוס 12 מ') מאחורי הדלת הקדמית, מתחת לחלונות ומעליהם (ויניל מחורר)
