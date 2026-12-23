@@ -30,7 +30,7 @@ export function seatGeometry(V, vid) {
   const halfW = spec.w / 2;
   // טרקטור: עולים מהמדרגה שלפני הגלגל האחורי, אוחזים בעמוד הגג (בלי דלת), ורק אחרי העלייה זזים אחורה אל המושב
   if (spec.form === 'tractor') {
-    return { spec, big, seat, eye, climb: true, door: { x: -(halfW + 0.32), z: seat.z - 0.82 }, hinge: { x: -0.52, z: seat.z - 0.96 }, handle: { x: -0.56, y: 1.62, z: seat.z - 0.96 }, doorLen: 0, doorMax: 0, halfW, len: spec.len, h: spec.h, w: spec.w };
+    return { spec, big, seat, eye, climb: true, door: { x: -(halfW + 0.46), z: seat.z - 0.82 }, hinge: { x: -0.52, z: seat.z - 0.96 }, handle: { x: -0.56, y: 1.62, z: seat.z - 0.96 }, doorLen: 0, doorMax: 0, halfW, len: spec.len, h: spec.h, w: spec.w };
   }
   return {
     spec, big,
