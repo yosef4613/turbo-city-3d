@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// הקיצורים שאסור שישנו פיקסל (r4-fast2x): השטח הרחוק הממוין (world/terrain_tiles.js — sortFar) והעומק המקדים של הקירות
-// (city — prez). באותו דף ובאותו רגע מציירים פעם איתם ופעם בלעדיהם, ומשווים פיקסל מול פיקסל.
+// הקיצורים שאסור שישנו פיקסל (r4-fast2x): השטח הרחוק הממוין (world/terrain_tiles.js — sortFar), העומק המקדים של הקירות
+// (city — prez), והרשת הגדולה של הקניון (shared/view_sort.js). באותו דף ובאותו רגע מציירים פעם איתם ופעם בלעדיהם, ומשווים פיקסל מול פיקסל.
 // node tests/perf/gpu/same_look.mjs [--q high]   (‏TC3D_DIST — בנייה אחרת)
 // ביקורת: גם מצב "שבור בכוונה" (השטח הרחוק לא מצויר בכלל) חייב להיתפס, אחרת הבדיקה לא בודקת כלום.
 import path from 'node:path';
@@ -41,12 +41,32 @@ const rows = await page.evaluate(async () => {
       shot(true); await tick();
     }
   }
+  // הקניון מבפנים: הרשת הגדולה הממוינת (shared/view_sort.js) מול כולה
+  R.setCameraOverride(null);
+  const m = C.mall && C.mall();
+  if (!m) { out.push({ n: 'הקניון לא נמצא', fail: true }); return out; }
+  const sleep = (ms) => new Promise((z) => setTimeout(z, ms)), dr = m.door();
+  if (P.mode() === 'drive') { P.exit(); T.step(40); }
+  P.teleport(dr.x - 6, dr.z - 9, 0); T.step(10); Promise.resolve(m.enter()).catch(() => 0);
+  for (let i = 0; i < 600 && !m.inside(); i++) { await sleep(50); if (i % 5 === 4) T.step(2); }
+  T.step(60); await sleep(1500);
+  let mm = null; main.traverse((o) => { if (o.name === 'mall-main') mm = o; });
+  if (!m.inside() || !mm || !mm.userData.viewSort) { out.push({ n: 'הקניון: אין רשת ממוינת', fail: true }); return out; }
+  const V = mm.userData.viewSort, ms = (k) => { mm.onBeforeRender = k === 'broken' ? () => mm.geometry.setDrawRange(0, 3000) : k ? V.pick : V.all; ren.setRenderTarget(null); ren.clear(); ren.render(main, R.camera()); return grab(); }; // ישירות, בלי עדכון של המשחק: המצלמה והאנשים לא זזים בין צילום לצילום
+  for (const [x, z, a] of [[0, 30, 0], [0, 30, 1.6], [0, 30, 3.1], [40, 30, 4.7], [-45, 25, 0.8], [0, 8, 3.1]]) {
+    m.walkTo(x, z, a); T.step(30); for (let i = 0; i < 20; i++) T.render(); await sleep(0);
+    ms(true); ms(true);
+    const A = ms(true), full = ms(false), rg = (ms(true), mm.geometry.drawRange.count / V.orders[0].attr.count), A2 = ms(true), br = ms('broken');
+    let lum = 0; for (let j = 0; j < A.length; j += 4) lum += A[j];
+    out.push({ n: `הקניון (${x}, ${z}) ${a} — ${(rg * 100).toFixed(0)}% מהרשת`, d: diff(A2, full), noise: diff(A, A2), broken: diff(A2, br)[0], lum: lum / (A.length / 4) });
+    ms(true);
+  }
   return out;
 });
 let bad = 0, caught = 0;
 for (const r of rows) {
   if (r.fail) { console.log('✗ ' + r.n); bad++; continue; }
-  const ok = r.lum > 5 && r.d[0] <= r.noise[0] + 0.01; if (!ok) bad++; if (r.broken > 0.5) caught++;
+  const ok = r.lum > 5 && r.noise[0] < 2 && r.d[0] <= r.noise[0] + 0.01; if (!ok) bad++; if (r.broken > 0.5) caught++;
   console.log(`${ok ? '✓' : '✗'} ${r.n}: ${r.d[0].toFixed(3)}% שונה (הפרש ${r.d[1]}) · רעש ${r.noise[0].toFixed(3)}% (${r.noise[1]}) · שבור בכוונה ${r.broken.toFixed(1)}%`);
 }
 if (!caught) { console.log('✗ הביקורת: אף מצב שבור לא נתפס'); bad++; } else console.log(`✓ הביקורת תפסה ${caught} מצבים שבורים`);
