@@ -306,6 +306,8 @@ const order = Array.from({ length: 30 }, (_, i) => 'm' + String(i + 1).padStart(
 try {
   await run(30);
   for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
+  // כמו בסיפור האמיתי: לפני m21 המוסך כבר גדל ארבע פעמים (g2–g4) ועבר למתחם, והבית נקנה. בלי זה m25 ו-m27 נבדקו במוסך הישן
+  if (FROM >= 'm21') await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (const id of ['h1', 'g2', 'g3', 'h2', 'g4']) { try { if (!M.isDone(id)) { M.start(id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(3); } } catch { /* */ } } try { T.api('growth').grant(4); } catch { /* */ } window.__p.run(60); });
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
   // משימה שנמשכת מהקודמת בלי חיתוך — מתחילים במקום שבו הקודמת נגמרה
