@@ -2,7 +2,7 @@
 // מה נטען מתי:
 //   · עם העיר: הגוש הפשוט (massing.js) — נכנס לאריחים של העיר (0 קריאות ציור נוספות), נראה מכל מקום; ההתנגשות והמדרגות.
 //   · כשמתקרבים (NEAR_IN): החזית המפורטת (exterior.js) והמתפללים בחוץ (crowd.js) — קובץ נפרד בבנייה; משתחרר ב-NEAR_OUT.
-//   · 25 מ' מהדלת: הפנים (interior/) נבנים מראש בפרוסות, ונכנסים בהליכה — בלי כפתור (core/walkdoor.js).
+//   · 260 מ' מהדלת ומטה: הפנים (interior/) נבנים מראש ברקע (core/interior_loader.js), ונכנסים בהליכה — בלי כפתור (core/walkdoor.js).
 //   · rules.js — כבוד המקום: רק ברגל, בלי משטרה/תנועה/רדיו ברחבה, שבת.
 import { SYN, F, G0, DOORS, doorOut, curbPoint, toWorld, toLocal, inLot, isShabbat } from './layout.js';
 import { buildMassing } from './massing.js';
@@ -38,7 +38,7 @@ export function withSynagogue(lm, { world, env, ctx }) {
 
   // ---------- הכניסה: בהליכה דרך שלוש הדלתות ----------
   const loadInner = () => T.innerP || (T.innerP = import('./interior/index.js').then((m) => (T.inner = m.createInterior({ ctx, api, call, warn }))).catch((e) => { T.innerP = null; warn('הפנים — ' + (e && e.message)); return null; }));
-  async function preload() { const I = await loadInner(); if (I && I.preload && I.state() === 'out') await I.preload(); }
+  async function preload() { const I = await loadInner(); if (I && I.state() === 'out') I.preload(); }
   const closed = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   async function enter() {
     if (inside() || closed() !== true) return false;
@@ -48,7 +48,7 @@ export function withSynagogue(lm, { world, env, ctx }) {
   function exit() { return T.inner ? T.inner.exit() : false; }
   // קו הסף: 1.3 מ' לפני מישור הדלת (שם השחקן נעצר בקיר). out — אל הרחבה
   const o0 = toWorld(0, 0), o1 = toWorld(0, 1), out = [o1[0] - o0[0], o1[1] - o0[1]];
-  const doors = DOORS.map((v, i) => walkDoor(ctx, { id: 'synagogue-' + i, name: SYN.name, at: toWorld(v, SYN.hall.s1 + 1.5), out, halfW: 2.1, y: F, side: 'enter', open: closed, preload: () => { preload(); }, go: () => { enter(); } }));
+  const doors0 = toWorld(0, SYN.hall.s1 + 1.5), doors = DOORS.map((v, i) => walkDoor(ctx, { id: 'synagogue-' + i, name: SYN.name, at: toWorld(v, SYN.hall.s1 + 1.5), out, halfW: 2.1, y: F, side: 'enter', open: closed, preload: () => { preload(); }, go: () => { enter(); } }));
 
   const amt = [0, 0, 0];
   function doorAmount() { for (let i = 0; i < 3; i++) amt[i] = doors[i].amount; return amt; }
@@ -56,7 +56,8 @@ export function withSynagogue(lm, { world, env, ctx }) {
     const P = api('player');
     const p = P && (P.positionInto ? P.positionInto(pos) || pos : P.position && P.position());
     if (p) p.foot = call('player', 'mode') === 'foot';
-    for (let i = 0; i < doors.length; i++) doors[i].step(dt, p || null);
+    if (p && !ctx.sync) { const d = Math.hypot(p.x - doors0[0], p.z - doors0[1]); if (T.inner) T.inner.approach(d); else if (d < 260) loadInner(); }
+    if (T.dist < 160) for (let i = 0; i < doors.length; i++) doors[i].step(dt, p || null);
   }
 
   const prevStep = lm.step, prevFrame = lm.frame;
@@ -65,7 +66,7 @@ export function withSynagogue(lm, { world, env, ctx }) {
     if (prevStep) prevStep.call(lm, dt);
     try {
       if (inside()) T.inner.step(dt);
-      else if (T.dist < 160) stepOut(dt);
+      else if (T.dist < 480) stepOut(dt);
       if (T.rules) T.rules.step(dt, inside());
       if (T.near && !inside()) T.near.step(dt);
     } catch (e) { warn(e && e.message); }
