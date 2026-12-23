@@ -17,7 +17,7 @@ const REMOTE = /בטלפון|בקשר|בשידור|מרחוק|ברדיו/;
 // ---------- קהל: מאות אנשים בשתי קריאות ציור (אותה גאומטריה ואותו שיידר של הולכי הרגל). גברים, בחורים וילדים בלבד ----------
 const SH = [[0.93, 0.93, 0.9], [0.9, 0.92, 0.95], [0.62, 0.72, 0.84], [0.85, 0.8, 0.7], [0.55, 0.62, 0.7], [0.75, 0.82, 0.78]];
 const PT = [[0.07, 0.07, 0.09], [0.12, 0.13, 0.17], [0.2, 0.19, 0.17], [0.1, 0.12, 0.2]];
-const SK = [[0.78, 0.56, 0.42], [0.84, 0.63, 0.49], [0.7, 0.48, 0.34], [0.87, 0.68, 0.55]];
+const SK = [[0.93, 0.75, 0.61], [0.95, 0.79, 0.66], [0.85, 0.65, 0.51], [0.96, 0.81, 0.69]]; // בהיר: בלילה פנים בגוון אמיתי נראות שחורות ליד חולצה לבנה
 const AC = [[0.08, 0.08, 0.1], [0.1, 0.12, 0.22], [0.25, 0.1, 0.1], [0.12, 0.2, 0.14]];
 const sq = (c) => c.map((v) => v * v); // sRGB → ליניארי בקירוב
 export function createCrowd(E, max = 200) {
@@ -48,14 +48,14 @@ export function createCrowd(E, max = 200) {
       if (list.length >= max) return null;
       const r = rnd, kind = o.kind || (r() < 0.22 ? 'kid' : r() < 0.5 ? 'bochur' : 'man');
       const pick = (L) => sq(L[Math.floor(r() * L.length)]);
-      const d = { sh: pick(SH), pt: pick(PT), sk: pick(SK), ac: pick(AC), hair: kind === 'elder' ? 0.9 : r() * 0.3, fl: F.KIPPAH };
+      const d = { sh: pick(SH), pt: pick(PT), sk: pick(SK), ac: pick(AC), hair: kind === 'elder' ? 0.9 : kind === 'man' ? r() * r() * 0.35 : r() * 0.05, fl: F.KIPPAH }; // hair: 0 שחור-חום … 1 לבן; אפור — רק למבוגרים
       if (kind === 'man' || kind === 'elder') d.fl = (r() < 0.6 ? F.HAT : F.KIPPAH) | (r() < 0.75 ? F.BEARD : 0) | (r() < 0.6 ? F.JACKET : 0);
       if (kind === 'bochur') { d.sh = sq(SH[0]); d.fl = (r() < 0.5 ? F.HAT : F.KIPPAH) | (r() < 0.5 ? F.JACKET : 0); }
-      if (kind === 'choir') { d.sh = sq([0.96, 0.96, 0.94]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.1, 0.16, 0.42]); d.fl = F.KIPPAH; d.hair = 0.1 + r() * 0.2; }
+      if (kind === 'choir') { d.sh = sq([0.96, 0.96, 0.94]); d.pt = sq([0.06, 0.07, 0.12]); d.ac = sq([0.1, 0.16, 0.42]); d.fl = F.KIPPAH; }
       if (o.umbrella) d.fl |= F.UMB;
       if (o.shirt) d.sh = sq(o.shirt);
       const k0 = kind === 'kid' ? 0.64 + r() * 0.16 : kind === 'choir' ? 0.72 + r() * 0.12 : 0.97 + r() * 0.08;
-      const a = { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : groundY(E, o.x, o.z), fy: Number.isFinite(o.y), h: o.h || 0, k: o.scale || k0, kind, d, ph: r() * 6.28, amp: 0, pose: o.pose || 0, base: o.pose || 0, yaw: 0, off: r() * 6.28, path: o.path || null, pi: 0, speed: o.speed || 1.3, loop: !!o.loop, onEnd: o.onEnd || null, cheerK: 0.35 + r() * 0.65, gone: false };
+      const a = { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : groundY(E, o.x, o.z), fy: Number.isFinite(o.y), h: o.h || 0, k: o.scale || k0, kind, d, ph: r() * 6.28, amp: 0, pose: o.pose || 0, base: o.pose || 0, yaw: 0, off: r() * 6.28, path: o.path || null, pi: 0, speed: o.speed || 1.3, loop: !!o.loop, onEnd: o.onEnd || null, cheerK: 0.35 + r() * 0.65, sty: r(), gone: false };
       list.push(a); dirty = true;
       return a;
     },
@@ -83,7 +83,11 @@ export function createCrowd(E, max = 200) {
         }
         const ch = clamp(C.cheer * a.cheerK * 1.5 + 0.35 * Math.sin(t * 0.7 + a.off) * C.cheer, 0, 1);
         a.ph += dt * (1 + ch * 2);
-        if (a.base === 1) a.pose = 1; else a.pose = ch > 0.75 ? 2 : ch > 0.4 ? 4 : a.base;
+        if (a.base === 1) a.pose = 1; else {
+          // כל אחד שמח אחרת: שתי ידיים למעלה, נפנוף, מחיאות כפיים (הידיים קדימה, בקצב), או סתם עומד ומסתכל — ומתחלף כל כמה שניות
+          const w = (a.sty + Math.floor(t * 0.35 + a.off) * 0.381) % 1;
+          a.pose = ch < 0.4 ? a.base : w < 0.2 ? (ch > 0.65 ? 2 : 4) : w < 0.5 ? 4 : w < 0.82 ? (Math.sin(t * 11 + a.off) > -0.2 ? 3 : 0) : a.base;
+        }
         a.hop = ch > 0.6 && (a.kind === 'kid' || a.cheerK > 0.8) ? Math.abs(Math.sin(t * 6 + a.off)) * 0.16 * ch : 0;
         const f = a.face || C.face;
         if (f) { const d = wrap(headingOf(f.x - a.x, f.z - a.z) - a.h); if (Math.abs(d) > 1.1 && a.base !== 1) a.h += d * Math.min(1, dt * 2); a.yaw = clamp(-d, -1.1, 1.1); }
