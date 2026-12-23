@@ -216,9 +216,9 @@ const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), '
 const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
+const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
-  const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test=missions');
@@ -291,6 +291,9 @@ try {
   const se = await page.evaluate(() => { const e = window.__TC3D.errors(); return Object.entries(e).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; ')); });
   ok('אין שגיאות מערכת', !se.length, se.join(' | '));
   ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
+} catch (e) {
+  console.log('✗ הבדיקה נפלה:', e.message.split('\n')[0], '· שגיאות בדף:', errors.slice(-5).join(' | ')); // למשל: המערכת עברה לגיבוי
+  throw e;
 } finally {
   await browser.close();
   server.close && server.close();
