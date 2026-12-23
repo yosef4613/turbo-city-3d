@@ -1,80 +1,87 @@
-// כלי רכב — הגלגל (סבב 7, "כמו אמיתי"): צמיג בפרופיל מסובב (דופן בולטת, כתפיים מעוגלות, חריצי סוליה, פס כיתוב בהיר בדופן),
-// חישוק עם עומק (חישורים קעורים מהשפה אל טבור שקוע), אומים, מכסה מרכזי חלק (בלי סמלים), תוף פנימי כהה, ודיסק בלם מאוורר
-// שנראה בין החישורים. גאומטריה אחת לגלגל ('detail': color, aMR, aGrp), משותפת לכל הרכבים מאותו (r, tw, style, lod)
-// — InstancedMesh של 4 ב-index.js. הציר — x; המרכז בראשית; פני החישוק בצד ‎+x (הגלגלים השמאליים מסובבים ב-π סביב Y).
+// כלי רכב — הגלגל (סבב 4, r4-moto): צמיג בפרופיל מסובב (סוליה עם חריצים, כתף מעוגלת, דופן בולטת עם כיתוב "TURBO" ומגן שפה),
+// חישוק עם שפה מכורסמת, מדרגה ותוף עמוק וכהה, חישורים בעובי אמיתי (פנים, שיפוע ודפנות), טבור עם ברגים שקועים ומכסה, ודיסק
+// בלם מבריק מאחור. ההצללה (AO) אפויה בצבע הקודקודים: מתכת — ההחזרה מוכפלת בצבע, ולכן זה עובד גם ב-low בלי שום עלות.
+// גאומטריה אחת לגלגל ('detail': color, aMR, aGrp), משותפת לכל הרכבים מאותו (r, tw, style, lod) — InstancedMesh של 4 ב-index.js.
+// הציר — x; המרכז בראשית; פני החישוק בצד ‎+x (הגלגלים השמאליים מסובבים ב-π סביב Y).
 // buildWheel(r, tw, style, lod, info?) — r רדיוס חיצוני, tw רוחב הצמיג; info לא משנה את הגאומטריה (המטמון לפי המפתח בלבד).
-// lod: false/0 מלא (≤ 1000 משולשים — ×4 לרכב; המשולשים בפני החישוק ובכתף, התוף והגב מינימליים) · 1 קרוב, ~40–70 מ' (≤ 320)
-// · true/2 רחוק (≤ 120).
-// ל-L0 מוצמד userData.tcAlt → ה-L1 של אותו גלגל (ולהפך) — look.js מחליף לפי המרחק.
-// סגנונות: alloy (ברירת המחדל, 5 חישורים) · twin5 (5 זוגות, שני גוונים) · multi (15 חישורים דקים) · sport (5 חישורי Y, גרפיט,
-// צמיג נמוך) · offroad (6 חישורים עבים, צמיג שטח) · aero/turbine (כיסוי אוויר שטוח של חשמלית) · steel (פלדה לבנה עם צלחת כרום,
-// קלאסי) · van (פלדה כסופה עם חורים) · truck (פלדה, 10 חורי יד, טבור בולט) · bus (פלדה, כיסוי טבור מבריק).
+// lod: false/0 מלא (≤ ~1,120 משולשים — ×4 לרכב) · 1 קרוב, ~40–70 מ' (≤ 320) · true/2 רחוק (≤ 110).
+// ל-L0 מוצמד userData.tcAlt → ה-L1 של אותו גלגל (ולהפך).
+// סגנונות: alloy (ברירת המחדל, 5 חישורים) · twin5 (5 זוגות, פנים מכורסמות) · multi (15 חישורים דקים) · sport (5 חישורי Y, גרפיט,
+// צמיג נמוך) · offroad (6 חישורים עבים, טבעת ברגים, צמיג שטח) · aero/turbine (כיסוי אוויר של חשמלית) · steel (פלדה לבנה עם צלחת
+// כרום) · van (פלדה כסופה עם חורים) · truck (פלדה, 10 חורי יד, טבור בולט) · bus (פלדה, כיסוי טבור מבריק) · bicycle (חישורי תיל).
+// צמיג צר (≤ 0.18 מ', לא אופניים) = אופנוע/קטנוע → גלגל דו־צדדי: פרופיל עגול, חישוק ודיסקי בלם משני הצדדים.
+// הקליפר לא כאן: הוא לא מסתובב עם הגלגל. calipers(B, info, style) מוסיף אותו לרשת הפרטים (הנייחת) של הרכב.
 import { GeoBuilder, lin } from './geo.js';
 
 const TAU = Math.PI * 2;
 const M = (hex, metal, rough) => ({ c: lin(hex), mr: [metal, rough] });
+// הצללה אפויה: אותו חומר, כהה פי k; ao(m, k0, k1) — מעבר לאורך רצועה
+const sh = (m, k) => (k === 1 ? m : { c: [m.c[0] * k, m.c[1] * k, m.c[2] * k], mr: m.mr });
+const ao = (m, k0, k1) => [sh(m, k0), sh(m, k1)];
 
 // ---------- החומרים ----------
 const RUB = {
-  side: M('#2a2b2e', 0, 0.72), // דופן — גומי סאטן (מבליט את הבליטה)
-  tread: M('#232427', 0, 0.9),
-  groove: M('#0c0d0e', 0, 0.96),
-  band: M('#34363a', 0, 0.86), // פס הכיתוב (בלי טקסט) — מט ובהיר מעט
-  lug: M('#2c2d30', 0, 0.88),
+  side: M('#2b2c2f', 0, 0.66), // דופן — גומי סאטן (מבליט את הבליטה)
+  low: M('#1d1e20', 0, 0.74), // תחתית הדופן, ליד החישוק (בצל השפה)
+  tread: M('#26272a', 0, 0.9),
+  groove: M('#08090a', 0, 0.8),
+  lug: M('#2e2f32', 0, 0.88),
+  mark: M('#85888c', 0, 0.6), // הכיתוב בדופן: אפור בהיר
+  markW: M('#eceae4', 0, 0.55), // כיתוב לבן (ספורט, שטח)
 };
 const MET = {
-  barrel: M('#2c2e31', 0.55, 0.58), // התוף הפנימי של החישוק (בצל)
-  shield: M('#121314', 0.2, 0.85), // מגן האבק מאחורי הבלם
-  disc: M('#8a8e93', 0.95, 0.4), // משטח החיכוך של הדיסק
-  discEdge: M('#5d6166', 0.9, 0.5),
-  vent: M('#1b1c1e', 0.5, 0.7), // פתחי האוורור בשפת הדיסק
+  barrel: M('#33363a', 0.45, 0.5), // התוף הפנימי של החישוק
+  back: M('#0b0c0d', 0.1, 0.8), // מגן האבק מאחורי הבלם
+  disc: M('#b4b8bc', 0.9, 0.34), // משטח החיכוך של הדיסק
   hat: M('#4a4d52', 0.85, 0.5),
   chrome: M('#e4e8eb', 1, 0.08),
-  nut: M('#cfd4d9', 1, 0.18),
-  nutDark: M('#2a2c30', 0.8, 0.3),
-  hole: M('#0b0c0d', 0, 0.9),
+  nut: M('#cfd4d9', 1, 0.2),
+  nutDark: M('#7b8086', 0.9, 0.3),
+  hole: M('#050506', 0, 0.7),
 };
 // גימורי החישוק
 const FIN = {
-  silver: M('#c3c8cd', 0.86, 0.3), silverD: M('#8f959b', 0.85, 0.4),
-  hyper: M('#aeb4ba', 0.95, 0.22), hyperD: M('#7d8389', 0.9, 0.32),
-  mach: M('#d9dde1', 1, 0.26), // משטח מכורסם (מבריק; לא מראה — בלילה בלי "טבעת" זוהרת)
-  graph: M('#40444a', 0.75, 0.32), graphD: M('#26292d', 0.7, 0.42),
-  gun: M('#8e949a', 0.85, 0.34), gunD: M('#5a5f65', 0.8, 0.42),
-  black: M('#17191c', 0.35, 0.42),
-  white: M('#ece7da', 0.05, 0.36), whiteD: M('#c9c4b8', 0.05, 0.45),
-  steel: M('#aab0b6', 0.6, 0.4), steelD: M('#7e848a', 0.6, 0.5),
-  truck: M('#d6d7d2', 0.3, 0.38), truckD: M('#a9aaa5', 0.3, 0.48),
-  aero: M('#2e3136', 0.45, 0.34), aeroL: M('#8f969d', 0.8, 0.3),
+  silver: M('#cdd2d7', 0.72, 0.3), silverD: M('#7c8187', 0.7, 0.42),
+  hyper: M('#cfd5db', 0.7, 0.3), hyperD: M('#50555b', 0.8, 0.36),
+  mach: M('#e2e6ea', 0.85, 0.27), // משטח מכורסם (מבריק; לא מראה — בלילה בלי "טבעת" זוהרת)
+  graph: M('#969da5', 0.7, 0.3), graphD: M('#1d1f22', 0.6, 0.42),
+  gun: M('#8e949a', 0.8, 0.34), gunD: M('#34383c', 0.7, 0.45),
+  black: M('#141619', 0.3, 0.3),
+  white: M('#ece7da', 0.05, 0.36),
+  steel: M('#b3b9bf', 0.6, 0.36),
+  truck: M('#dcddd8', 0.3, 0.36),
+  aero: M('#25282c', 0.4, 0.34), aeroL: M('#c2c8ce', 0.8, 0.28),
 };
 
 // ---------- הסגנונות ----------
 // ar — רדיוס שפת החישוק / r (פרופיל הצמיג) · lip — מיקום פני השפה (חלק מחצי הרוחב) · tyre — סוג הצמיג
-// sp — חישורים: n, kind (single | twin | y), wH/wL חצי רוחב בטבור/בשפה (חלק מרדיוס החישוק), dep — עומק הקעירות, th — עובי
-// face/side — גימור פני החישור ודפנותיו · lipF — גימור השפה · cap — המכסה המרכזי · disc — רדיוס הדיסק (חלק מהחישוק)
-// cover — חישוק "דיסק" בלי חישורים (steel | van | truck | bus | aero)
+// sp — חישורים: n, kind (single | twin | y), wH/wL חצי רוחב בטבור/בשפה (חלק מרדיוס החישוק), dep — עומק הקעירות, th — עובי,
+//   bw/bd — רוחב ועומק השיפוע שבין הפנים לדופן (מטר; בלי — פינה חדה), st — מקטעים לאורך, pw — צורת הקעירות
+// face/side/bev — גימור הפנים, הדפנות והשיפוע · lipF — השפה · cap/ring — המכסה המרכזי · disc — רדיוס הדיסק (חלק מהחישוק)
+// cover — חישוק "דיסק" בלי חישורים (steel | van | truck | bus | aero) · hub — רדיוס הטבור (חלק מהחישוק)
 const ST = {
-  alloy: { ar: 0.66, lip: 0.74, tyre: 'road', sp: { n: 5, kind: 'single', wH: 0.13, wL: 0.22, dep: 0.2, th: 0.034 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.silver, cap: FIN.silver, ring: FIN.black, disc: 0.8, lugs: 5 },
-  twin5: { ar: 0.68, lip: 0.76, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.065, wL: 0.09, gap: 0.16, dep: 0.22, th: 0.03 }, face: FIN.mach, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.8, lugs: 5, flatTop: true },
-  multi: { ar: 0.7, lip: 0.78, tyre: 'road', sp: { n: 15, kind: 'single', wH: 0.036, wL: 0.05, dep: 0.13, th: 0.026 }, face: FIN.hyper, side: FIN.hyperD, lipF: FIN.mach, cap: FIN.hyper, ring: FIN.black, disc: 0.8, lugs: 5 },
-  sport: { ar: 0.74, lip: 0.86, tyre: 'sport', sp: { n: 5, kind: 'y', wH: 0.12, wL: 0.072, gap: 0.2, dep: 0.24, th: 0.032 }, face: FIN.graph, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.86, lugs: 5 },
-  offroad: { ar: 0.53, lip: 0.6, tyre: 'at', sp: { n: 6, kind: 'single', wH: 0.17, wL: 0.2, dep: 0.07, th: 0.04 }, face: FIN.gun, side: FIN.gunD, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.78, lugs: 6, hub: 0.46 },
-  aero: { ar: 0.71, lip: 0.8, tyre: 'road', cover: 'aero', lipF: FIN.aero, lugs: 5 },
-  steel: { ar: 0.54, lip: 0.64, tyre: 'classic', cover: 'steel', lipF: FIN.white, lugs: 5 },
-  van: { ar: 0.6, lip: 0.68, tyre: 'road', cover: 'van', lipF: FIN.steel, lugs: 6 },
-  truck: { ar: 0.62, lip: 0.6, tyre: 'truck', cover: 'truck', lipF: FIN.truck, lugs: 10 },
-  bus: { ar: 0.62, lip: 0.6, tyre: 'truck', cover: 'bus', lipF: FIN.truck, lugs: 10 },
-  // אופניים (r3-car-types): צמיג דק, חישוק גבוה, 20 חישורי תיל, בלי דיסק ובלי מגן אבק — רואים דרך הגלגל
-  bicycle: { ar: 0.9, lip: 0.7, tyre: 'classic', sp: { n: 20, kind: 'single', wH: 0.014, wL: 0.012, dep: 0.3, th: 0.004 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.silver, cap: FIN.silver, ring: FIN.black, disc: 0.5, lugs: 0, hub: 0.14, noDisc: true },
+  alloy: { ar: 0.7, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'single', wH: 0.15, wL: 0.2, dep: 0.27, th: 0.04, bw: 0.012, bd: 0.009, st: 2, pw: 1.5 }, face: FIN.silver, side: FIN.silverD, bev: FIN.mach, lipF: FIN.silver, cap: FIN.black, ring: FIN.mach, disc: 0.82, lugs: 5, hub: 0.34 },
+  twin5: { ar: 0.71, lip: 0.82, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.062, wL: 0.075, gap: 0.17, dep: 0.26, th: 0.036, st: 2, pw: 1.4 }, face: FIN.mach, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.82, lugs: 5, hub: 0.34, hubF: FIN.graph },
+  multi: { ar: 0.73, lip: 0.84, tyre: 'road', sp: { n: 15, kind: 'single', wH: 0.034, wL: 0.046, dep: 0.2, th: 0.03, st: 2, pw: 1.6 }, face: FIN.hyper, side: FIN.hyperD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.8, lugs: 5, hub: 0.32 },
+  sport: { ar: 0.76, lip: 0.9, tyre: 'sport', sp: { n: 5, kind: 'y', wH: 0.11, wL: 0.06, gap: 0.24, dep: 0.3, th: 0.036, st: 2, pw: 1.3 }, face: FIN.graph, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 },
+  offroad: { ar: 0.56, lip: 0.7, tyre: 'at', sp: { n: 6, kind: 'single', wH: 0.17, wL: 0.19, dep: 0.16, th: 0.045, bw: 0.012, bd: 0.012, st: 1, pw: 1 }, face: FIN.gun, side: FIN.gunD, bev: FIN.mach, lipF: FIN.gun, cap: FIN.black, ring: FIN.gun, disc: 0.78, lugs: 6, hub: 0.44, lock: 12 },
+  aero: { ar: 0.73, lip: 0.84, tyre: 'road', cover: 'aero', lipF: FIN.aeroL, lugs: 5 },
+  steel: { ar: 0.57, lip: 0.7, tyre: 'classic', cover: 'steel', lipF: FIN.white, lugs: 5 },
+  van: { ar: 0.63, lip: 0.72, tyre: 'road', cover: 'van', lipF: FIN.steel, lugs: 6 },
+  truck: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'truck', lipF: FIN.truck, lugs: 10 },
+  bus: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'bus', lipF: FIN.truck, lugs: 10 },
+  bicycle: { ar: 0.92 }, // אופניים (r3-car-types): makeBicycle
+  moto: { ar: 0.74 }, // אופנוע/קטנוע: makeMoto
 };
 const ALIAS = { turbine: 'aero', mesh: 'multi', classic: 'steel' };
-// הצמיגים: te — קצה הסוליה (חלק מחצי הרוחב), gx/gw — מיקום החריצים ההיקפיים וחצי רוחבם, sq — כתף מרובעת, lugs — גושי שטח בכתף
+// הצמיגים: te — קצה הסוליה (חלק מחצי הרוחב), gx/gw — מיקום החריצים ההיקפיים וחצי רוחבם, sq — כתף מרובעת, lugs — גושי שטח בכתף,
+// text — כיתוב בדופן (0 בלי, 1 אפור, 2 לבן)
 const TY = {
-  road: { te: 0.74, gx: 0.36, gw: 0.07 },
-  sport: { te: 0.8, gx: 0.34, gw: 0.08, sq: true },
-  classic: { te: 0.7, gx: 0.34, gw: 0.06 },
-  at: { te: 0.8, gx: 0.3, gw: 0.08, sq: true, lugs: 16 },
-  truck: { te: 0.82, gx: 0.38, gw: 0.07, sq: true },
+  road: { te: 0.76, gx: 0.34, gw: 0.075, text: 1 },
+  sport: { te: 0.82, gx: 0.34, gw: 0.08, sq: true, text: 2 },
+  classic: { te: 0.72, gx: 0.34, gw: 0.06, text: 0, white: true },
+  at: { te: 0.8, gx: 0.3, gw: 0.08, sq: true, lugs: 18, text: 2 },
+  truck: { te: 0.84, gx: 0.38, gw: 0.07, sq: true, text: 1 },
 };
 
 // ---------- כלים ----------
@@ -155,65 +162,84 @@ function fan(B, x, rho, seg, a, sgn = 1, a0 = 0) {
   }
 }
 
-// מנסרה משושה לאורך x (אום): מרכז ב-(ρ, ang), מ-x0 עד x1
-function nut(B, rho, ang, rn, x0, x1, a, sides = 6) {
-  const c = P3(0, rho, ang);
-  const pts = [];
-  for (let k = 0; k < sides; k++) {
-    const t = (k / sides) * TAU + 0.3;
-    pts.push([c[1] + rn * Math.cos(t), c[2] + rn * Math.sin(t)]);
-  }
-  for (let k = 0; k < sides; k++) {
-    const p = pts[k], q = pts[(k + 1) % sides];
-    const mid = [0, (p[0] + q[0]) / 2 - c[1], (p[1] + q[1]) / 2 - c[2]];
-    quadF(B, [[x0, p[0], p[1]], [x1, p[0], p[1]], [x1, q[0], q[1]], [x0, q[0], q[1]]], a, mid);
-  }
-  // הראש: משושה שטוח, הנורמלים בשוליים נוטים מעט החוצה (נראה מעוגל)
-  const nn = pts.map((p) => norm([1, (p[0] - c[1]) * 0.6 / rn, (p[1] - c[2]) * 0.6 / rn]));
-  const tp = pts.map((p) => [x1, p[0], p[1]]);
-  for (const [i, j, k] of [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]) triN(B, [tp[i], tp[j], tp[k]], [nn[i], nn[j], nn[k]], a, 0, 1, 2);
+// משושה שטוח שפונה ל-dir·x (ראש בורג / שקע)
+function hex(B, rho, ang, rn, x, a, sides = 6, dir = 1) {
+  const c = P3(0, rho, ang), P = [], n = [dir, 0, 0];
+  for (let k = 0; k < sides; k++) { const t = (k / sides) * TAU + 0.3; P.push([x, c[1] + rn * Math.cos(t), c[2] + rn * Math.sin(t)]); }
+  for (let k = 1; k < sides - 1; k++) triN(B, [P[0], P[k], P[k + 1]], [n, n, n], a, 0, 1, 2);
+}
+// בורג: שקע כהה ובתוכו ראש מתכת (בלי דפנות — ההפרש 4 מ"מ, לא רואים את החסר)
+function bolt(B, rho, ang, rn, x, a) {
+  hex(B, rho, ang, rn * 1.42, x + 0.0012, MET.hole);
+  hex(B, rho, ang, rn, x + 0.005, a);
 }
 
-// חישור: רצועה של חתכים מהטבור אל השפה. כל חתך: { phi, rho, x, w } (w — חצי רוחב הפנים, במטרים).
-// הפנים (top) עם נורמלים חלקים לאורך הקעירות; שתי דפנות משופעות (th — העומק, bev — התרחבות הבסיס).
-function spoke(B, secs, th, bev, aTop, aSide, flatTop, topOnly = false) {
-  const S = secs.map((s) => {
-    const al = s.w / s.rho, ab = (s.w + bev) / s.rho;
-    return {
-      tl: P3(s.x, s.rho, s.phi - al), tr: P3(s.x, s.rho, s.phi + al),
-      bl: P3(s.x - th, s.rho, s.phi - ab), br: P3(s.x - th, s.rho, s.phi + ab),
-      tg: [0, -Math.sin(s.phi), Math.cos(s.phi)], // הכיוון המשיקי (+phi)
-    };
-  });
-  // נורמל הפנים בכל חתך — ממוצע של שני המקטעים הסמוכים
+// חישור בעובי אמיתי. secs — חתכים מהטבור אל השפה: { phi, rho, x, w } (w — חצי רוחב, מטר). לכל חתך: פנים, שיפוע (bw × bd, אם יש)
+// ודופן בעומק th שמתרחבת מעט לאחור. הצבע: הפנים כהות מעט ליד הטבור, הדפנות מתכהות לעומק (AO).
+function spoke(B, secs, o) {
+  const bw = o.bw || 0, bd = o.bd || 0, th = o.th, fl = th * 0.22, sq = o.square;
+  const at = (s, t, dx) => P3(s.x - dx, s.rho, s.phi + t / s.rho);
+  const S = secs.map((s) => ({
+    s,
+    tl: at(s, -s.w + bw, 0), tr: at(s, s.w - bw, 0), sl: at(s, -s.w, bd), sr: at(s, s.w, bd),
+    bl: at(s, -s.w - fl, th), br: at(s, s.w + fl, th),
+  }));
   const fn = [];
   for (let i = 0; i < S.length - 1; i++) fn.push(faceN(S[i].tl, S[i].tr, S[i + 1].tr, [1, 0, 0]));
-  const vn = S.map((_, i) => norm(i === 0 ? fn[0] : i === S.length - 1 ? fn[fn.length - 1] : [fn[i - 1][0] + fn[i][0], fn[i - 1][1] + fn[i][1], fn[i - 1][2] + fn[i][2]]));
-  const edge = (n, tg, sgn) => (flatTop ? n : norm([n[0] + tg[0] * 0.35 * sgn, n[1] + tg[1] * 0.35 * sgn, n[2] + tg[2] * 0.35 * sgn]));
-  for (let i = 0; i < S.length - 1; i++) {
-    const A = S[i], C = S[i + 1];
-    quadN(B, [A.tl, A.tr, C.tr, C.tl], [edge(vn[i], A.tg, -1), edge(vn[i], A.tg, 1), edge(vn[i + 1], C.tg, 1), edge(vn[i + 1], C.tg, -1)], aTop);
-    if (topOnly) continue;
-    quadF(B, [A.bl, A.tl, C.tl, C.bl], aSide, sub(A.tl, A.tr));
-    quadF(B, [A.tr, A.br, C.br, C.tr], aSide, sub(A.tr, A.tl));
+  const vn = S.map((_, i) => (i === 0 ? fn[0] : i === S.length - 1 ? fn[fn.length - 1] : norm([fn[i - 1][0] + fn[i][0], fn[i - 1][1] + fn[i][1], fn[i - 1][2] + fn[i][2]])));
+  const N = S.length - 1;
+  for (let i = 0; i < N; i++) {
+    const A = S[i], C = S[i + 1], k0 = o.k0 + (1 - o.k0) * (i / N), k1 = o.k0 + (1 - o.k0) * ((i + 1) / N);
+    const f0 = sh(o.face, k0), f1 = sh(o.face, k1);
+    quadN(B, [A.tl, A.tr, C.tr, C.tl], [vn[i], vn[i], vn[i + 1], vn[i + 1]], [f0, f0, f1, f1]);
+    if (o.topOnly) continue;
+    const sT = sh(o.side, 0.95), sB = sh(o.side, 0.22);
+    const L = sub(A.tl, A.tr), R = sub(A.tr, A.tl);
+    if (bw) {
+      const b0 = sh(o.bev, k0), b1 = sh(o.bev, k1);
+      quadF(B, [A.sl, A.tl, C.tl, C.sl], [b0, b0, b1, b1], [1, L[1] * 9, L[2] * 9]);
+      quadF(B, [A.tr, A.sr, C.sr, C.tr], [b0, b0, b1, b1], [1, R[1] * 9, R[2] * 9]);
+    }
+    quadF(B, [A.bl, A.sl, C.sl, C.bl], [sB, sT, sT, sB], L);
+    quadF(B, [A.sr, A.br, C.br, C.sr], [sT, sB, sB, sT], R);
+    if (sq) quadF(B, [A.br, A.bl, C.bl, C.br], [f0, f0, f1, f1], [-1, 0, 0]); // דו־צדדי: גם גב
+  }
+}
+
+// ---------- הכיתוב בדופן ----------
+// "TURBO" — קווים (x0, y0, x1, y1 בתוך אות של 1 × 1; y למעלה = החוצה). שתי מילים, זו מול זו.
+const GLYPH = {
+  T: [[0, 0.76, 1, 1], [0.38, 0, 0.62, 0.76]],
+  U: [[0, 0, 0.25, 1], [0.75, 0, 1, 1], [0.25, 0, 0.75, 0.24]],
+  R: [[0, 0, 0.25, 1], [0.25, 0.78, 1, 1], [0.75, 0.5, 1, 0.78], [0.25, 0.36, 0.86, 0.58], [0.66, 0, 0.92, 0.36]],
+  B: [[0, 0, 0.25, 1], [0.25, 0.79, 0.9, 1], [0.25, 0.4, 0.92, 0.6], [0.25, 0, 0.95, 0.2], [0.72, 0.2, 0.97, 0.79]],
+  O: [[0, 0, 0.25, 1], [0.75, 0, 1, 1], [0.25, 0, 0.75, 0.22], [0.25, 0.78, 0.75, 1]],
+};
+function sideText(B, r0, r1, xAt, a) {
+  const hgt = r1 - r0, rm = (r0 + r1) / 2, w = (hgt * 1.02) / rm, gap = w * 0.42, word = 'TURBO', n = [1, 0, 0];
+  const tot = word.length * w + (word.length - 1) * gap;
+  for (const c of [0, Math.PI]) for (let i = 0; i < word.length; i++) {
+    const a0 = c + tot / 2 - i * (w + gap); // הקריאה — עם כיוון השעון (הזווית יורדת)
+    for (const [x0, y0, x1, y1] of GLYPH[word[i]]) {
+      const q = (x, y) => { const rho = r0 + hgt * y; return P3(xAt(rho) + 0.0016, rho, a0 - x * w); };
+      quadN(B, [q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)], [n, n, n, n], a);
+    }
   }
 }
 
 // ---------- הצמיג ----------
-// הפרופיל מהחרוז הפנימי (‎-x) דרך הסוליה אל החרוז החיצוני (‎+x); הנורמל — לצד "השמאלי" של כיוון ההתקדמות = החוצה
+// הפרופיל מהצד הפנימי (‎-x) דרך הסוליה אל החרוז החיצוני (‎+x); הנורמל — לצד "השמאלי" של כיוון ההתקדמות = החוצה
 function tyre(B, r, rimR, h, xl, T, seg, lv) {
   const sw = r - rimR;
-  const sh = Math.min(sw * (T.sq ? 0.26 : 0.34), T.sq ? 0.034 : 0.045);
+  const shd = Math.min(sw * (T.sq ? 0.24 : 0.32), T.sq ? 0.03 : 0.04); // גובה הכתף
   const te = T.te * h;
   const P = [], A = [], hard = new Set();
   const add = (rho, x, a, hd) => { if (hd) hard.add(P.length); P.push([rho, x]); A.push(a); };
   if (lv === 0) {
-    // הצד הפנימי (פונה אל הרכב — פשוט: חרוז → בליטה → קצה הסוליה, הכתף מעוגלת בנורמלים)
-    add(rimR - 0.006, -0.8 * h, RUB.side);
-    add(rimR + sw * 0.48, -h, RUB.tread);
+    // הצד הפנימי (פונה אל הרכב): רצועה אחת
+    add(rimR + sw * 0.2, -h, ao(RUB.side, 0.5, 0.9));
     add(r, -te, RUB.tread);
     if (T.lugs) {
-      // צמיג שטח: הסוליה — שלוש רצועות של גושים מתחלפים (בצבע; הגושים הבולטים — בכתף)
       add(r, -0.3 * te, RUB.tread);
       add(r, 0.3 * te, RUB.tread);
     } else {
@@ -224,120 +250,110 @@ function tyre(B, r, rimR, h, xl, T, seg, lv) {
       add(r, gx - gw, RUB.groove);
       add(r, gx + gw, RUB.tread);
     }
-    // הצד החיצוני: כתף (מעוגלת בנורמלים), פס הכיתוב (בולט מעט), הבליטה המרבית, מגן השפה, והחרוז — מאחורי שפת החישוק
-    add(r, te, RUB.tread);
-    add(r - sh, 0.97 * h, RUB.side);
-    add(rimR + sw * 0.74, h * 1.0, RUB.band, true);
-    add(rimR + sw * 0.46, h * 1.012, RUB.side, true);
-    add(rimR + 0.012, xl + 0.003, RUB.side);
-    add(rimR - 0.004, xl - 0.02, RUB.side);
+    // הצד החיצוני: כתף בשתי רצועות, הדופן (כמעט שטוחה — עליה הכיתוב), בליטה, ומגן השפה שיורד אל מאחורי החישוק
+    const y1 = r - shd, y2 = rimR + sw * 0.34, xs = 0.985 * h;
+    add(r, te, ao(RUB.tread, 1, 0.8));
+    if (!T.lugs) add(r - shd * 0.34, te + (h - te) * 0.62, ao(RUB.side, 0.7, 1.25));
+    add(y1, xs, T.white ? ao(RUB.side, 1.1, 1) : ao(RUB.side, 0.85, 1.05), true);
+    add(y2, h, ao(RUB.side, 1.25, 0.55), true);
+    add(rimR + 0.012, xl + 0.006, ao(RUB.low, 0.6, 0.3));
+    add(rimR - 0.004, xl - 0.012, RUB.low);
+    if (T.text) sideText(B, y2 + (y1 - y2) * (T.lugs ? 0.1 : 0.24), y2 + (y1 - y2) * (T.lugs ? 0.62 : 0.78), (rho) => h + ((xs - h) * (rho - y2)) / (y1 - y2), T.text === 2 ? RUB.markW : RUB.mark);
   } else if (lv === 1) {
     add(rimR - 0.004, -0.8 * h, RUB.side);
     add(rimR + sw * 0.5, -h, RUB.tread);
     add(r, -te, RUB.tread);
-    add(r, te, RUB.side);
-    add(rimR + sw * 0.5, h, RUB.side);
-    add(rimR - 0.004, xl - 0.012, RUB.side);
+    add(r, te, ao(RUB.side, 0.75, 1.15));
+    add(rimR + sw * 0.5, h, ao(RUB.side, 1.15, 0.4));
+    add(rimR - 0.004, xl - 0.006, RUB.side);
   } else {
     add(rimR - 0.004, -0.85 * h, RUB.tread);
     add(r, -0.7 * h, RUB.tread);
-    add(r, 0.7 * h, RUB.side);
-    add(rimR - 0.004, xl - 0.008, RUB.side);
+    add(r, 0.7 * h, ao(RUB.side, 0.9, 0.55));
+    add(rimR - 0.004, xl - 0.006, RUB.side);
   }
   // הסוליה של צמיג השטח: גושים מתחלפים (צבע) — רק ברמה המלאה
-  const att = T.lugs && lv === 0 ? (i, k) => (i >= 2 && i <= 4 && (k + (i === 3 ? 1 : 0)) % 2 ? RUB.groove : A[i]) : A;
+  const att = T.lugs && lv === 0 ? (i, k) => (i >= 1 && i <= 3 && (k + (i === 2 ? 1 : 0)) % 2 ? RUB.groove : A[i]) : A;
   lathe(B, P, seg, att, hard, T.lugs ? Math.PI / seg : 0);
-  if (T.lugs && lv === 0) shoulderLugs(B, r, h, te, sh, sw, T.lugs);
+  if (T.lugs && lv === 0) shoulderLugs(B, r, h, te, shd, sw, T.lugs);
 }
 
-// גושי שטח בכתף החיצונית: גוש קצר וגוש ארוך לסירוגין, בולטים מעט מעל הכתף והדופן (הצד הפנימי — בצבע בלבד)
-function shoulderLugs(B, r, h, te, sh, sw, n) {
-  const up = 0.009, sg = 1;
+// גושי שטח בכתף החיצונית: גוש קצר וגוש ארוך לסירוגין, בולטים מעל הכתף והדופן, עם צל בין הגושים
+function shoulderLugs(B, r, h, te, shd, sw, n) {
+  const up = 0.011;
   for (let k = 0; k < n; k++) {
-    const ang = ((k + 0.5) / n) * TAU;
-    const long = k % 2 === 0;
-    const al = (0.42 * TAU) / n / 2; // חצי הרוחב הזוויתי
-    const xIn = sg * te * (long ? 0.55 : 0.75), xEdge = sg * (te + (h - te) * 0.55), xSide = sg * (h * 0.99 + up * 0.4);
-    const rTop = r + up * 0.55, rEdge = r - sh * 0.35 + up * 0.3, rLow = r - sh - sw * (long ? 0.22 : 0.13);
-    const a0 = ang - al, a1 = ang + al;
-    // הפנים העליונות (על הסוליה), השיפוע בכתף, והפנים בדופן
-    const mid = P3(0, 1, ang);
+    const ang = ((k + 0.5) / n) * TAU, long = k % 2 === 0;
+    const al = (0.6 * TAU) / n / 2; // חצי הרוחב הזוויתי
+    const xIn = te * (long ? 0.42 : 0.66), xEdge = te + (h - te) * 0.6, xSide = h * 0.995 + up * 0.45;
+    const rTop = r + up * 0.3, rEdge = r - shd * 0.42 + up * 0.3, rLow = r - shd - sw * (long ? 0.13 : 0.02);
+    const a0 = ang - al, a1 = ang + al, mid = P3(0, 1, ang);
+    const lt = sh(RUB.lug, 1.3), dk = sh(RUB.lug, 0.55);
     quadF(B, [P3(xIn, rTop - 0.003, a0), P3(xEdge, rTop, a0), P3(xEdge, rTop, a1), P3(xIn, rTop - 0.003, a1)], RUB.lug, mid);
-    quadF(B, [P3(xEdge, rTop, a0), P3(xSide, rEdge, a0), P3(xSide, rEdge, a1), P3(xEdge, rTop, a1)], RUB.lug, [sg, mid[1], mid[2]]);
-    quadF(B, [P3(xSide, rEdge, a0), P3(xSide * 0.985, rLow, a0), P3(xSide * 0.985, rLow, a1), P3(xSide, rEdge, a1)], RUB.lug, [sg, 0, 0]);
-    // הקצוות (המשיקיים) של הכתף — יורדים אל תוך הגומי
+    quadF(B, [P3(xEdge, rTop, a0), P3(xSide, rEdge, a0), P3(xSide, rEdge, a1), P3(xEdge, rTop, a1)], lt, [1, mid[1], mid[2]]);
+    quadF(B, [P3(xSide, rEdge, a0), P3(xSide * 0.985, rLow, a0), P3(xSide * 0.985, rLow, a1), P3(xSide, rEdge, a1)], [lt, dk, dk, lt], [1, 0, 0]);
     for (const [aa, s2] of [[a0, -1], [a1, 1]]) {
       const tg = [0, -Math.sin(aa) * s2, Math.cos(aa) * s2];
-      quadF(B, [P3(xEdge, rTop, aa), P3(xSide, rEdge, aa), P3(sg * h * 0.96, r - sh - 0.004, aa), P3(xEdge, r - sh * 0.3 - 0.006, aa)], RUB.groove, tg);
+      quadF(B, [P3(xEdge, rTop, aa), P3(xSide, rEdge, aa), P3(h * 0.96, r - shd - 0.004, aa), P3(xEdge * 0.98, r - 0.012, aa)], RUB.groove, tg);
     }
   }
 }
 
 // ---------- החישוק ----------
-// השפה והתוף: מאחורי השפה (בתוך הצמיג) → קצה השפה → פני השפה → ירידה אל התוף → התוף הפנימי (כהה) עד הגב
-function rimLathe(B, rimR, xl, h, lipA, seg, lv) {
+// השפה והתוף: מאחורי השפה (בתוך הצמיג) → קצה השפה → פני השפה → מדרגה כהה → התוף הפנימי (מתכהה לעומק) עד הגב
+function rimLathe(B, rimR, xl, h, lipA, seg, lv, lipW = 0.012) {
   if (lv === 0) {
-    const P = [[rimR + 0.008, xl - 0.008], [rimR + 0.003, xl + 0.004], [rimR - 0.015, xl + 0.003], [rimR - 0.034, -0.72 * h]];
-    lathe(B, P, seg, [lipA, lipA, [lipA, MET.barrel]], new Set([2]));
+    const P = [[rimR + 0.008, xl - 0.004], [rimR + 0.002, xl + 0.007], [rimR - lipW, xl + 0.006], [rimR - lipW - 0.006, xl - 0.008], [rimR - lipW - 0.018, -0.6 * h]];
+    lathe(B, P, seg, [sh(lipA, 0.75), lipA, ao(lipA, 0.7, 0.35), ao(MET.barrel, 0.95, 0.12)], new Set([1, 2, 3]));
   } else if (lv === 1) {
-    const P = [[rimR + 0.005, xl], [rimR - 0.016, xl + 0.003], [rimR - 0.03, xl - 0.04]];
-    lathe(B, P, seg, [lipA, MET.barrel], new Set([1]));
+    lathe(B, [[rimR + 0.005, xl], [rimR - 0.018, xl + 0.003], [rimR - 0.03, xl - 0.04]], seg, [lipA, ao(MET.barrel, 0.6, 0.2)], new Set([1]));
   } else {
-    lathe(B, [[rimR + 0.004, xl], [rimR - 0.016, xl + 0.002]], seg, [lipA]);
+    lathe(B, [[rimR + 0.004, xl], [rimR - 0.018, xl + 0.002]], seg, [lipA]);
   }
 }
 
-// דיסק הבלם (מסתובב עם הגלגל — נכון), "הכובע" שלו, ומגן האבק הכהה מאחור
-function brake(B, rimR, f, xd, h, seg, vents = true) {
-  const rd = rimR * f, ri = rd * 0.56;
-  // פני החיכוך + השפה עם פתחי האוורור (קטעים כהים לסירוגין)
-  lathe(B, [[rd - 0.004, xd], [ri, xd]], seg, [MET.disc]);
-  if (vents) lathe(B, [[rd, xd - 0.03], [rd - 0.004, xd]], seg, (i, k) => (k % 2 ? MET.vent : MET.discEdge));
-  // מגן האבק
-  fan(B, -0.55 * h, rimR - 0.03, Math.max(10, seg >> 1), MET.shield, 1);
+// מגן האבק, דו־צדדי: מאחורי הבלם, וגם סוגר את הגלגל מהצד הפנימי (רואים אותו מתחת לרכב ובטרקטורון). הרדיוס — מעבר לתוף
+function backPlate(B, rimR, sw, h, x) { if (x != null) fan(B, x, rimR * 1.04, 8, MET.back, 1); fan(B, -0.93 * h, (rimR + 0.2 * sw) * 1.09, 8, MET.back, -1); }
+// דיסק הבלם (מסתובב עם הגלגל — נכון) ומגן האבק הכהה מאחור. הצבע של הדיסק: בהיר בחוץ, מוצל ליד הטבור
+function brake(B, rimR, sw, f, xd, h, seg) {
+  const rd = rimR * f, ri = rd * 0.5;
+  lathe(B, [[rd, xd], [ri, xd]], seg, [ao(MET.disc, 1.1, 0.5)]);
+  backPlate(B, rimR, sw, h, Math.min(xd - 0.02, -0.5 * h));
 }
 
-// הטבור והמכסה: דופן הטבור → פני הטבור (עם האומים) → חריץ → המכסה (כיפה חלקה, בלי סמל)
+// הטבור והמכסה: פני הטבור (מוצלות בשוליים) → טבעת → המכסה (קמור, בלי סמל)
 function hub(B, hubR, capR, xh, st, seg, lv) {
-  const cap = st.cap || FIN.black, ring = st.ring || FIN.black, face = st.face || st.lipF;
+  const cap = st.cap || FIN.black, ring = st.ring || FIN.black, face = st.hubF || st.face || st.lipF;
   if (lv === 0) {
-    // פני הטבור (עם שיפוע בקצה), טבעת דקה, ומכסה שטוח וקמור מעט
-    const P = [[hubR, xh - 0.006], [capR + 0.005, xh + 0.002], [capR, xh + 0.009], [0, xh + 0.013]];
-    lathe(B, P, seg, [face, ring, cap], new Set([1, 2]));
+    lathe(B, [[hubR, xh - 0.004], [capR + 0.006, xh], [capR, xh + 0.011], [0, xh + 0.015]], seg, [ao(face, 0.6, 0.85), ring, cap], new Set([1, 2]));
   } else {
-    lathe(B, [[hubR, xh - 0.01], [capR, xh + 0.004], [0, xh + 0.016]], seg, [face, cap], new Set([1]));
+    lathe(B, [[hubR, xh - 0.01], [capR, xh + 0.004], [0, xh + 0.016]], seg, [sh(face, 0.75), cap], new Set([1]));
   }
 }
 
 // ---------- החישורים לפי הסגנון ----------
 function spokes(B, st, rimR, xl, xh, hubR, lv) {
   const sp = st.sp, n = sp.n;
-  const rIn = rimR - 0.016; // הקצה הפנימי של פני השפה
-  const r0 = hubR - 0.004;
-  const depth = xl - xh;
-  // הקעירות: x(t) — שטוח ליד הטבור, יורד אל השפה (קערה)
-  const xAt = (t) => xh - 0.003 + (depth + 0.003) * Math.pow(t, 1.7);
+  const rIn = rimR - 0.013; // הקצה הפנימי של פני השפה
+  const r0 = hubR * 0.86;
+  const xE = xl - 0.001;
+  const xAt = (t) => (xh - 0.002) + (xE - xh + 0.002) * Math.pow(t, sp.pw || 1.5);
   const rAt = (t) => r0 + (rIn - r0) * t;
-  const ts = lv === 0 ? (n > 6 || sp.kind !== 'single' ? [0, 0.45, 1] : [0, 0.3, 0.62, 1]) : [0, 1];
-  const th = lv === 0 ? sp.th : 0.012, bev = lv === 0 ? sp.th * 0.35 : 0;
-  const top = st.face, side = lv === 0 ? st.side : st.face;
+  const steps = lv === 0 ? sp.st || 2 : 1;
+  const ts = (a, b, m) => { const o = []; for (let i = 0; i <= m; i++) o.push(a + ((b - a) * i) / m); return o; };
+  const o = { face: st.face, side: st.side, bev: st.bev || st.face, th: sp.th, bw: lv === 0 ? sp.bw : 0, bd: lv === 0 ? sp.bd : 0, topOnly: lv > 0, k0: 0.62 };
   const mk = (phi, t, w) => ({ phi, rho: rAt(t), x: lv === 0 ? xAt(t) : xh + (xl - 0.01 - xh) * t, w });
   for (let k = 0; k < n; k++) {
     const phi = (k / n) * TAU;
     if (sp.kind === 'single') {
-      spoke(B, ts.map((t) => mk(phi, t, rimR * (sp.wH + (sp.wL - sp.wH) * t))), th, bev, top, side, st.flatTop, lv > 0);
+      spoke(B, ts(0, 1, steps).map((t) => mk(phi, t, rimR * (sp.wH + (sp.wL - sp.wH) * t))), o);
     } else if (sp.kind === 'twin') {
       // זוג חישורים: צמודים בטבור, נפרדים אל השפה
+      for (const sg of [-1, 1]) spoke(B, ts(0, 1, steps).map((t) => mk(phi + (sg * rimR * (0.065 + sp.gap * t)) / rAt(t), t, rimR * (sp.wH + (sp.wL - sp.wH) * t))), o);
+    } else {
+      // חישור Y: גזע מהטבור עד ~45%, ומשם שני ענפים אל השפה
+      spoke(B, [0, 0.46].map((t) => mk(phi, t, rimR * sp.wH * (1 - 0.1 * t))), { ...o, k0: 0.6 });
       for (const sg of [-1, 1]) {
-        spoke(B, ts.map((t) => { const rho = rAt(t); const off = (rimR * (0.02 + sp.gap * t)) / rho; return mk(phi + sg * off, t, rimR * (sp.wH + (sp.wL - sp.wH) * t)); }), th, bev, top, side, st.flatTop, lv > 0);
-      }
-    } else if (sp.kind === 'y') {
-      // חישור Y: גזע מהטבור עד ~40%, ומשם שני ענפים אל השפה
-      const tt = [0, 0.44];
-      spoke(B, tt.map((t) => mk(phi, t, rimR * sp.wH * (1 - 0.15 * t))), th, bev, top, side, st.flatTop, lv > 0);
-      const tb = lv === 0 ? [0.38, 0.68, 1] : [0.38, 1];
-      for (const sg of [-1, 1]) {
-        spoke(B, tb.map((t) => { const rho = rAt(t); const u = (t - 0.38) / 0.62; const off = (rimR * sp.gap * Math.pow(u, 0.8)) / rho; return mk(phi + sg * off, t, rimR * sp.wL * (0.9 + 0.2 * u)); }), th, bev, top, side, st.flatTop, lv > 0);
+        spoke(B, ts(0.36, 1, steps).map((t) => { const u = (t - 0.36) / 0.64; return mk(phi + (sg * rimR * (0.035 + sp.gap * u)) / rAt(t), t, rimR * sp.wL * (1 - 0.1 * u)); }), { ...o, k0: 0.8 });
       }
     }
   }
@@ -346,84 +362,191 @@ function spokes(B, st, rimR, xl, xh, hubR, lv) {
 // ---------- חישוקי "דיסק" (בלי חישורים) ----------
 function cover(B, st, r, rimR, xl, h, seg, lv) {
   const kind = st.cover;
-  const rIn = rimR - 0.016;
+  const rIn = rimR - 0.013;
   if (kind === 'aero') {
-    // כיסוי אוויר של חשמלית: דיסקה כמעט שטוחה (קמורה מעט), טבעת בהירה, ולהבים מעוקלים בהירים ("טורבינה")
-    const xf = xl - 0.006;
-    if (lv === 2) { lathe(B, [[rIn, xl - 0.004], [rIn * 0.5, xf + 0.006], [0, xf + 0.01]], 10, [FIN.aero, FIN.aeroL]); return; }
-    lathe(B, [[rIn, xl - 0.004], [rIn * 0.86, xf], [rIn * 0.3, xf + 0.008], [0, xf + 0.01]], lv === 0 ? seg : 12, [FIN.aero, FIN.aero, FIN.aero]);
-    const nb = 10, steps = lv === 0 ? 5 : 1;
+    // כיסוי אוויר של חשמלית: דיסקה קמורה כהה ועליה 7 להבים כסופים רחבים בעובי אמיתי, ומכסה
+    const xf = xl - 0.012, X = (rho) => xf + 0.014 * (1 - (rho / rIn) ** 2);
+    if (lv === 2) { lathe(B, [[rIn, xl - 0.004], [rIn * 0.5, xf + 0.006], [0, xf + 0.012]], 10, [sh(FIN.aeroL, 0.7), FIN.aeroL]); return; }
+    lathe(B, [[rIn, xf - 0.004], [0, xf + 0.012]], lv === 0 ? seg : 12, [ao(FIN.aero, 0.6, 1.1)]);
+    const nb = 7, steps = lv === 0 ? 2 : 1, up = 0.009;
     for (let k = 0; k < nb; k++) {
-      const a0 = (k / nb) * TAU;
-      const pts = [];
+      const a0 = (k / nb) * TAU, S = [];
       for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const rho = rIn * (0.36 + 0.56 * t), ang = a0 + 0.55 * t * t, w = (rIn * (0.035 + 0.05 * t)) / rho;
-        const x = xf + 0.008 * (1 - (rho / rIn) ** 2) + 0.0035;
-        pts.push([P3(x, rho, ang - w), P3(x, rho, ang + w)]);
+        const t = s / steps, rho = rIn * (0.2 + 0.79 * t), ang = a0 + 0.36 * t, w = rIn * (0.05 + 0.2 * t) / rho, x = X(rho) + up * (1 - 0.35 * t);
+        S.push([P3(x, rho, ang - w), P3(x, rho, ang + w * 0.55), P3(x - up, rho, ang - w - 0.012 / rho), P3(x - up, rho, ang + w * 0.55 + 0.004 / rho)]);
       }
-      for (let s = 0; s < steps; s++) quadF(B, [pts[s][0], pts[s][1], pts[s + 1][1], pts[s + 1][0]], FIN.aeroL, [1, 0, 0]);
+      for (let s = 0; s < steps; s++) {
+        const A = S[s], C = S[s + 1];
+        quadF(B, [A[0], A[1], C[1], C[0]], FIN.aeroL, [1, 0, 0]);
+        if (lv) continue;
+        quadF(B, [A[2], A[0], C[0], C[2]], sh(FIN.aeroL, 0.5), sub(A[0], A[1]));
+        quadF(B, [A[1], A[3], C[3], C[1]], sh(FIN.aeroL, 0.3), sub(A[1], A[0]));
+      }
     }
-    fan(B, xf + 0.014, rIn * 0.2, lv === 0 ? 14 : 8, FIN.aeroL, 1);
+    const xc = xf + 0.014 + up;
+    if (lv === 0) lathe(B, [[rIn * 0.25, xc - 0.008], [rIn * 0.21, xc + 0.004], [0, xc + 0.007]], 8, [FIN.aeroL, FIN.aeroL], new Set([1]));
+    else fan(B, xc, rIn * 0.2, 8, FIN.aeroL, 1);
     return;
   }
-  // פלדה מוטבעת: ירידה מהשפה → טבעת שטוחה (עם חורים) → מדרגה מורמת → אזור הטבור
+  // פלדה מוטבעת: קיר עמוק מהשפה → טבעת (עם חורים) → מדרגה מורמת → אזור הטבור. הצל בפינות אפוי.
   const paint = kind === 'steel' ? FIN.white : kind === 'van' ? FIN.steel : FIN.truck;
-  const paintD = kind === 'steel' ? FIN.whiteD : kind === 'van' ? FIN.steelD : FIN.truckD;
   const big = kind === 'truck' || kind === 'bus';
-  const xr = xl - (big ? 0.07 : 0.045); // עומק הטבעת
+  const xr = xl - (big ? 0.085 : 0.05); // עומק הטבעת
   const rr0 = rIn - 0.012, rr1 = rimR * (big ? 0.52 : 0.6);
-  const xc = xr + (big ? 0.03 : 0.022); // המרכז המורם
+  const xc = xr + (big ? 0.036 : 0.026); // המרכז המורם
   const rc = rimR * (big ? 0.42 : 0.5);
   if (lv === 0) {
-    lathe(B, [[rIn, xl + 0.003], [rr0 - 0.01, xr], [rr1 + 0.01, xr], [rc, xc], [rc * 0.6, xc]], seg,
-      [paintD, paint, paint, paint], new Set([1, 2, 3]));
+    lathe(B, [[rIn - 0.002, xl - 0.004], [rr0 - 0.01, xr], [rr1 + 0.01, xr + 0.004], [rc, xc], [rc * 0.5, xc]], seg,
+      [ao(paint, 0.72, 0.3), ao(paint, 0.55, 0.95), ao(paint, 0.7, 1), kind === 'van' || kind === 'truck' ? ao(paint, 1, 0.7) : null], new Set([1, 2, 3]));
   } else if (lv === 1) {
-    lathe(B, [[rIn, xl + 0.003], [rr0, xr], [rr1, xr], [rc, xc], [rc * 0.6, xc]], seg, [paintD, paint, paint, paint], new Set([1, 2]));
+    lathe(B, [[rIn, xl + 0.003], [rr0, xr], [rr1, xr], [rc, xc], [rc * 0.6, xc]], seg, [ao(paint, 0.7, 0.35), ao(paint, 0.55, 0.95), paint, paint], new Set([1, 2]));
   } else {
     // רחוק: קערה אחת בגוון החישוק, והמרכז (כרום בפלדה הקלאסית)
-    const ca = kind === 'steel' || kind === 'bus' ? MET.chrome : paintD;
-    lathe(B, [[rIn, xl + 0.003], [rc, xc], [0, xc + 0.02]], 10, [paint, ca], new Set([1]));
+    const ca = kind === 'steel' || kind === 'bus' ? MET.chrome : sh(paint, 0.6);
+    lathe(B, [[rIn, xl + 0.003], [rc, xc], [0, xc + 0.02]], 10, [ao(paint, 0.55, 0.95), ca], new Set([1]));
     return;
   }
-  // חורים (אוורור / ידיות): אליפסות כהות על הטבעת
+  // חורים (אוורור / ידיות): שפה בהירה בצד הפנימי, ובתוכה פתח כהה — נראה כעומק
   const nh = kind === 'truck' ? 10 : kind === 'bus' ? 8 : kind === 'van' ? 8 : 6;
-  const rh = (rr0 + rr1) / 2, hw = (rr0 - rr1) * (big ? 0.36 : 0.34), ha = (TAU / nh) * (big ? 0.2 : 0.26);
+  const rh = (rr0 + rr1) / 2 - 0.002, hw = (rr0 - rr1) * (big ? 0.33 : 0.34), ha = (TAU / nh) * (big ? 0.23 : 0.27);
   const hs = lv === 0 ? 6 : 4;
   for (let k = 0; k < nh; k++) {
     const ang = ((k + 0.5) / nh) * TAU;
-    const P = [];
-    for (let s = 0; s < hs; s++) { const t = (s / hs) * TAU; P.push(P3(xr + 0.0015, rh + Math.cos(t) * hw, ang + Math.sin(t) * ha)); }
-    for (let s = 1; s < hs - 1; s++) triF(B, P[0], P[s], P[s + 1], MET.hole, [1, 0, 0]);
+    for (const [g, dr, dx, a] of kind === 'steel' && lv === 0 ? [[1.22, -0.002, 0.0042, sh(paint, 1.05)], [1, 0.0015, 0.0056, MET.hole]] : [[1, 0, 0.0048, MET.hole]]) {
+      const P = [];
+      for (let s = 0; s < hs; s++) { const t = (s / hs) * TAU; P.push(P3(xr + dx, rh + dr + Math.cos(t) * hw * g, ang + Math.sin(t) * ha * g)); }
+      for (let s = 1; s < hs - 1; s++) triF(B, P[0], P[s], P[s + 1], a, [1, 0, 0]);
+    }
   }
   const lugs = st.lugs;
-  const rl = rc * (big ? 0.78 : 0.7), rn = Math.min(0.016, Math.max(0.009, rimR * 0.05));
+  const rl = rc * (big ? 0.76 : 0.7), rn = Math.min(0.017, Math.max(0.01, rimR * 0.055));
   if (kind === 'steel') {
     // צלחת כרום ("dog dish") מכסה את כל המרכז
     const R = rimR * 0.6;
-    if (lv === 0) lathe(B, [[R + 0.002, xc - 0.004], [R, xc + 0.006], [R * 0.82, xc + 0.03], [R * 0.45, xc + 0.045], [0, xc + 0.048]], seg, [MET.chrome, MET.chrome, MET.chrome, MET.chrome], new Set([1]));
+    if (lv === 0) lathe(B, [[R + 0.002, xc - 0.014], [R, xc + 0.006], [R * 0.82, xc + 0.03], [R * 0.45, xc + 0.045], [0, xc + 0.048]], 18, [ao(MET.chrome, 0.2, 0.8), MET.chrome, MET.chrome, MET.chrome], new Set([1]));
     else lathe(B, [[R, xc + 0.004], [R * 0.7, xc + 0.034], [0, xc + 0.046]], 12, [MET.chrome, MET.chrome]);
     return;
   }
   if (kind === 'bus') {
     // כיסוי טבור מבריק (כיפה) מעל האומים
     const R = rc * 0.98;
-    if (lv === 0) lathe(B, [[R, xc], [R * 0.96, xc + 0.03], [R * 0.6, xc + 0.075], [R * 0.3, xc + 0.085], [0, xc + 0.088]], 20, [MET.chrome, MET.chrome, MET.chrome, MET.chrome], new Set([1]));
+    if (lv === 0) lathe(B, [[R, xc], [R * 0.96, xc + 0.03], [R * 0.6, xc + 0.075], [R * 0.3, xc + 0.085], [0, xc + 0.088]], 20, [ao(MET.chrome, 0.4, 1), MET.chrome, MET.chrome, MET.chrome], new Set([1]));
     else lathe(B, [[R, xc], [R * 0.6, xc + 0.07], [0, xc + 0.085]], 10, [MET.chrome, MET.chrome]);
     return;
   }
   // van / truck: אומים חשופים סביב טבור מרכזי
-  if (lv === 0) for (let k = 0; k < lugs; k++) nut(B, rl, (k / lugs) * TAU, rn, xc - 0.004, xc + rn * 1.3, MET.nut);
-  else for (let k = 0; k < lugs; k++) { const c = P3(xc + 0.006, rl, (k / lugs) * TAU); triF(B, [c[0], c[1] - rn, c[2] - rn], [c[0], c[1] + rn, c[2]], [c[0], c[1] - rn, c[2] + rn], MET.nut, [1, 0, 0]); }
+  if (lv === 0) for (let k = 0; k < lugs; k++) bolt(B, rl, (k / lugs) * TAU, rn, xc, MET.nut);
+  else for (let k = 0; k < lugs; k++) { const c = P3(xc + 0.006, rl, (k / lugs) * TAU); triF(B, [c[0], c[1] - rn, c[2] - rn], [c[0], c[1] + rn, c[2]], [c[0], c[1] - rn, c[2] + rn], MET.nutDark, [1, 0, 0]); }
   if (kind === 'truck') {
-    // הטבור הבולט (כמו גלגל קדמי של משאית)
-    const R = rl - rn * 1.6;
-    if (lv === 0) lathe(B, [[R, xc], [R, xc + 0.05], [0, xc + 0.062]], 12, [MET.hat, FIN.truckD], new Set([1]));
-    else lathe(B, [[R, xc], [R * 0.8, xc + 0.06], [0, xc + 0.065]], 8, [MET.hat, FIN.truckD]);
+    // הטבור הבולט (כמו גלגל קדמי של משאית): צווארון, גליל ומכסה עם שפה
+    const R = rl - rn * 1.75;
+    if (lv === 0) lathe(B, [[R, xc], [R * 0.92, xc + 0.05], [R * 0.7, xc + 0.06], [0, xc + 0.064]], 14, [ao(MET.hat, 0.45, 1.1), sh(MET.nut, 0.6), sh(MET.nut, 0.85)], new Set([1, 2]));
+    else lathe(B, [[R, xc], [R * 0.8, xc + 0.06], [0, xc + 0.065]], 8, [MET.hat, FIN.truck]);
   } else {
-    // ואן: מכסה מרכזי שחור קטן
-    const R = rl - rn * 1.5;
-    lathe(B, [[R, xc], [R * 0.9, xc + 0.012], [0, xc + 0.016]], lv === 0 ? 12 : 8, [FIN.black, FIN.black]);
+    // ואן: מכסה מרכזי שחור
+    const R = rl - rn * 1.6;
+    lathe(B, [[R, xc], [R * 0.9, xc + 0.016], [0, xc + 0.02]], lv === 0 ? 12 : 8, [FIN.black, FIN.black], new Set([1]));
+  }
+}
+
+// ---------- אופנוע / קטנוע: גלגל דו־צדדי ----------
+// צמיג בפרופיל עגול, חישוק (שפה משני הצדדים, תוף פנימי), 5 זוגות חישורים (קטנוע: 5 בודדים), טבור, ושני דיסקי בלם מחוררים
+function makeMoto(B, r, tw, lv) {
+  const h = tw / 2, big = tw > 0.15, rimR = r * (big ? 0.75 : 0.67), sw = r - rimR, lx = h * 0.66;
+  const seg = lv === 0 ? 24 : lv === 1 ? 12 : 10;
+  const face = big ? FIN.graph : FIN.silver, side = big ? FIN.graphD : FIN.silverD, lipF = big ? FIN.mach : FIN.silver;
+  const mir = (H) => [...H.map(([a, x]) => [a, -x]), ...H.slice().reverse()]; // פרופיל סימטרי מ-‎-x אל ‎+x
+  if (lv === 2) {
+    lathe(B, [[rimR, -lx], [r, -h * 0.5], [r, h * 0.5], [rimR, lx]], seg, [RUB.side, RUB.tread, RUB.side]);
+    for (const s of [-1, 1]) lathe(B, s > 0 ? [[rimR, lx], [0, 0.03]] : [[0, -0.03], [rimR, -lx]], seg, s > 0 ? [ao(lipF, 0.8, 0.25)] : [ao(lipF, 0.25, 0.8)]);
+    return;
+  }
+  const half = lv === 0
+    ? [[rimR + 0.002, lx], [rimR + sw * 0.5, h * 0.97], [r - sw * 0.24, h * 0.86], [r - sw * 0.05, h * 0.46], [r, h * 0.09]]
+    : [[rimR + 0.002, lx], [r - sw * 0.12, h * 0.72]];
+  const hA = lv === 0 ? [ao(RUB.side, 0.45, 1.15), ao(RUB.side, 1.15, 0.8), RUB.tread, sh(RUB.tread, 1.15)] : [ao(RUB.side, 0.5, 1)];
+  const flip = (a) => (Array.isArray(a) ? [a[1], a[0]] : a);
+  lathe(B, mir(half), seg, [...hA, lv === 0 ? RUB.groove : RUB.tread, ...hA.slice().reverse().map(flip)]);
+  // החישוק: פני השפה (משני הצדדים) והתוף הפנימי — פונה אל הציר
+  const rl = rimR - (lv === 0 ? 0.014 : 0.018);
+  if (lv === 0) lathe(B, [[rimR + 0.004, lx], [rl, lx + 0.004], [rl - 0.008, lx * 0.35], [rl - 0.008, -lx * 0.35], [rl, -lx - 0.004], [rimR + 0.004, -lx]], seg, [lipF, ao(side, 1.1, 0.5), sh(side, 0.45), ao(side, 0.5, 1.1), lipF], new Set([1, 4]));
+  else lathe(B, [[rimR + 0.004, lx], [rl, lx + 0.004], [rl, -lx - 0.004], [rimR + 0.004, -lx]], seg, [lipF, sh(side, 0.7), lipF], new Set([1, 2]));
+  const hubR = rimR * 0.25, hx = h * 0.42;
+  const n = 5;
+  for (let k = 0; k < n; k++) {
+    const phi = (k / n) * TAU;
+    for (const sg of lv === 0 && big ? [-1, 1] : [0]) {
+      const w0 = big ? 0.013 : 0.02, w1 = big ? 0.011 : 0.017;
+      const sc = (t) => { const rho = hubR * 0.8 + (rl - 0.004 - hubR * 0.8) * t; return { phi: phi + (sg * (0.016 + 0.036 * t)) / rho, rho, x: 0.017 - 0.003 * t, w: w0 + (w1 - w0) * t }; };
+      if (lv === 0) spoke(B, [sc(0), sc(0.5), sc(1)], { face, side, bev: face, th: 0.03, bw: 0, bd: 0, k0: 0.7, square: true });
+      else { const a = sc(0), b = sc(1); a.w *= 1.5; b.w *= 1.5; for (const s of [1, -1]) { const X = (q, t) => P3(s * 0.017, q.rho, q.phi + t / q.rho); quadF(B, [X(a, -a.w), X(a, a.w), X(b, b.w), X(b, -b.w)], face, [s, 0, 0]); } }
+    }
+  }
+  const hs = lv === 0 ? 14 : 6;
+  lathe(B, lv === 0 ? [[hubR * 0.45, hx + 0.012], [hubR, hx], [hubR, -hx], [hubR * 0.45, -hx - 0.012]].reverse() : [[hubR * 0.5, -hx], [hubR, 0], [hubR * 0.5, hx]], hs, lv === 0 ? [side, ao(face, 0.7, 0.7), side] : [side, side], lv === 0 ? new Set([1, 2]) : null);
+  for (const s of [1, -1]) hex(B, 0, 0, hubR * 0.47, s * (hx + 0.0115), MET.nutDark, lv === 0 ? 8 : 5, s); // קצה הציר
+  // דיסקי הבלם: טבעת לכל צד (פנים וגב), עם חורים
+  const rd = rimR * (big ? 0.68 : 0.62), ri = rd * 0.62, xd = Math.min(hx + 0.012, h * 0.62);
+  if (lv === 0) for (const s of [1, -1]) {
+    lathe(B, s > 0 ? [[rd, xd], [ri, xd]] : [[ri, -xd], [rd, -xd]], 20, [s > 0 ? ao(MET.disc, 1, 0.75) : ao(MET.disc, 0.75, 1)]);
+    lathe(B, s > 0 ? [[ri, xd - 0.004], [rd, xd - 0.004]] : [[rd, -xd + 0.004], [ri, -xd + 0.004]], 12, [sh(MET.disc, 0.35)]);
+    for (let k = 0; k < 10; k++) for (const q of [0, 1]) {
+      const rr = ri + (rd - ri) * (q ? 0.7 : 0.32), a0 = ((k + q * 0.5) / 10) * TAU, d = 0.0052, x = s * (xd + 0.0012);
+      triF(B, P3(x, rr + d, a0), P3(x, rr - d * 0.6, a0 - d / rr), P3(x, rr - d * 0.6, a0 + d / rr), MET.hole, [s, 0, 0]);
+    }
+  }
+}
+
+// ---------- אופניים: צמיג דק, חישוק אלומיניום, 24 חישורי תיל מוצלבים בין שתי אוגני הטבור, טבור ----------
+function makeBicycle(B, r, tw, lv) {
+  const h = tw / 2, rimR = r * 0.915;
+  const seg = lv === 0 ? 32 : lv === 1 ? 12 : 10;
+  if (lv === 2) {
+    lathe(B, [[rimR, -h], [r, -h * 0.3], [r, h * 0.3], [rimR, h]], seg, [RUB.side, RUB.tread, RUB.side]);
+    lathe(B, [[rimR, h], [rimR - 0.012, 0], [rimR, -h]], seg, [FIN.silver, FIN.silver]);
+    return;
+  }
+  if (lv === 0) lathe(B, [[rimR, -h * 0.7], [rimR + (r - rimR) * 0.5, -h], [r, -h * 0.35], [r, h * 0.35], [rimR + (r - rimR) * 0.5, h], [rimR, h * 0.7]], seg, [ao(RUB.side, 0.8, 1.5), RUB.side, RUB.tread, RUB.side, ao(RUB.side, 1.5, 0.8)]);
+  else lathe(B, [[rimR, -h * 0.7], [r, -h * 0.4], [r, h * 0.4], [rimR, h * 0.7]], seg, [RUB.side, RUB.tread, RUB.side]);
+  lathe(B, [[rimR + 0.002, h * 0.72], [rimR - 0.017, h * 0.6], [rimR - 0.024, 0], [rimR - 0.017, -h * 0.6], [rimR + 0.002, -h * 0.72]], seg, [FIN.mach, FIN.silver, FIN.silver, FIN.mach], new Set([1, 3]));
+  // חישורים: מנסרה משולשת דקה, מתחלפים בין שני האוגנים ונוטים משיקית (הצלבה)
+  const n = lv === 0 ? 24 : 8, w = lv === 0 ? 0.0021 : 0.003, fr = 0.022, fx = 0.03;
+  for (let k = 0; k < n; k++) {
+    const s = k % 2 ? 1 : -1, a1 = (k / n) * TAU, a0 = a1 + (k % 4 < 2 ? 1 : -1) * 1.1;
+    const p0 = P3(s * fx, fr, a0), p1 = P3(0, rimR - 0.02, a1), rd = norm(sub(p1, p0)), t = norm([0, -rd[2], rd[1]]);
+    const u = norm([rd[1] * t[2] - rd[2] * t[1], rd[2] * t[0] - rd[0] * t[2], rd[0] * t[1] - rd[1] * t[0]]);
+    const C = [[1, 0], [-0.5, 0.87], [-0.5, -0.87]].map(([a, b]) => [0, 1, 2].map((q) => (u[q] * a + t[q] * b) * w));
+    for (let i = 0; i < 3; i++) {
+      const c = C[i], d = C[(i + 1) % 3], ad = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
+      quadF(B, [ad(p0, c), ad(p0, d), ad(p1, d), ad(p1, c)], FIN.mach, ad(c, d));
+    }
+  }
+  if (lv === 0) lathe(B, [[0.006, -0.042], [0.026, -0.032], [0.013, -0.022], [0.013, 0.022], [0.026, 0.032], [0.006, 0.042]], 10, [FIN.silverD, FIN.silver, FIN.silverD, FIN.silver, FIN.silverD]);
+}
+
+// ---------- הקליפר (נייח — לא חלק מהגלגל המסתובב) ----------
+// calipers(B, info, style) — מוסיף לרשת הפרטים של הרכב (GeoBuilder) ארבעה קליפרים במקום הנכון מאחורי החישורים.
+// 20 משולשים לקליפר. רק בסגנונות עם חישורים; ספורט — אדום, השאר — אפור מתכת. info: r, tw, w, zF, zR (כמו ב-mkInfo).
+export function calipers(B, info, style) {
+  const sty = ALIAS[style] || style, st = ST[sty];
+  if (!st || !st.sp || info.tw <= 0.18) return;
+  const { r, tw } = info, h = tw / 2, rimR = r * st.ar, xh = h * st.lip - rimR * st.sp.dep;
+  const xw = info.w / 2 - h; // מרכז הגלגל (לפני fl; הקורא יכול לתת info.xw)
+  const a = sty === 'sport' ? M('#c4161c', 0.1, 0.32) : M('#74797f', 0.7, 0.4);
+  const r1 = rimR - 0.022, r0 = rimR * 0.46, x1 = xh - 0.024, x0 = xh - 0.075;
+  for (const [z, dir] of [[info.zF, 1], [info.zR, 1]]) for (const s of [-1, 1]) {
+    const cx = s * (info.xw || xw), aa = dir * 0.62, al = 0.5;
+    const p = (x, rho, t) => { const q = P3(x, rho, aa + t); return [cx + s * q[0], r + q[1], z + q[2]]; };
+    const c = [cx, r + 0.8 * rimR * Math.cos(aa), z + 0.8 * rimR * Math.sin(aa)];
+    const cells = [-al, 0, al], lt = a, dk = sh(a, 0.5);
+    for (let i = 0; i < 2; i++) {
+      const t0 = cells[i], t1 = cells[i + 1];
+      quadF(B, [p(x1, r0, t0), p(x1, r1, t0), p(x1, r1, t1), p(x1, r0, t1)], [dk, lt, lt, dk], [s, 0, 0]);
+      const m = p(0, 1, (t0 + t1) / 2);
+      quadF(B, [p(x0, r1, t0), p(x1, r1, t0), p(x1, r1, t1), p(x0, r1, t1)], dk, [0, m[1] - r, m[2] - z]);
+      quadF(B, [p(x0, r0, t0), p(x1, r0, t0), p(x1, r0, t1), p(x0, r0, t1)], dk, [0, r - m[1], z - m[2]]);
+    }
+    for (const t of [-al, al]) { const e = [p(x0, r0, t), p(x1, r0, t), p(x1, r1, t), p(x0, r1, t)]; quadF(B, e, dk, sub(e[1], c)); }
   }
 }
 
@@ -431,50 +554,52 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
 const PAIRS = new Map(); // "r:tw:style" → { l0, l1 }
 
 function make(r, tw, sty, lv) {
-  const st = ST[sty];
-  const T = TY[st.tyre];
   const B = new GeoBuilder();
-  const h = tw / 2;
-  const rimR = r * st.ar;
-  const xl = h * st.lip; // פני השפה
-  // מספר הקטעים: מספיק לצללית (הנורמלים אנליטיים, כך שההצללה חלקה), וכפולה של מספר החישורים
-  const n = st.sp ? st.sp.n : 5;
-  const seg0 = n === 6 ? 18 : 20;
-  const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
-  tyre(B, r, rimR, h, xl, T, lv === 0 ? (T.lugs ? 18 : 20) : seg, lv);
-  rimLathe(B, rimR, xl, h, st.lipF, lv === 0 ? seg0 : lv === 1 ? 12 : 10, lv);
-  if (st.cover) {
-    cover(B, st, r, rimR, xl, h, lv === 0 ? seg0 : 12, lv);
-  } else {
-    // הטבור שקוע בעומק הקעירות; האומים על פני הטבור
-    const hubR = rimR * (st.hub || 0.38), capR = hubR * 0.42;
-    const xh = xl - rimR * st.sp.dep;
-    if (lv === 2) {
-      // רחוק: פני החישוק כקערה בגוון החישוק עם מרכז כהה
-      lathe(B, [[rimR - 0.016, xl], [hubR, xh + 0.01], [0, xh + 0.016]], 10, [st.side, st.cap || FIN.black]);
-    } else {
-      // מאחורי החישורים: הדיסק (L0) או רקע כהה (L1)
-      if (st.noDisc) void 0; // אופניים: שקוף בין החישורים
-      else if (lv === 0) brake(B, rimR, st.disc, xh - 0.045, h, seg0, st.sp.n < 10);
-      else fan(B, xh - 0.03, rimR - 0.02, 10, MET.discEdge, 1);
-      spokes(B, st, rimR, xl, xh, hubR, lv);
-      hub(B, hubR, capR, xh, st, lv === 0 ? 12 : 10, lv);
-      if (lv === 0) {
-        const rn = Math.min(0.013, Math.max(0.0085, rimR * 0.045)), rl = (hubR + capR) / 2 + 0.002;
-        // האומים בין החישורים (בכיסים)
-        for (let k = 0; k < st.lugs; k++) nut(B, rl, ((k + 0.5) / st.lugs) * TAU, rn, xh - 0.002, xh + rn * 1.1, st.face === FIN.graph ? MET.nutDark : MET.nut);
-      }
-    }
-  }
+  if (sty === 'moto') makeMoto(B, r, tw, lv);
+  else if (sty === 'bicycle') makeBicycle(B, r, tw, lv);
+  else makeCar(B, r, tw, sty, lv);
   const g = B.build('detail');
   g.userData.tcLv = lv;
   return g;
+}
+function makeCar(B, r, tw, sty, lv) {
+  const st = ST[sty], T = TY[st.tyre];
+  const h = tw / 2;
+  const rimR = r * st.ar;
+  const xl = h * st.lip; // פני השפה
+  const big = st.tyre === 'truck';
+  // מספר הקטעים: הצללית של הצמיג היא מה שרואים קודם (הנורמלים אנליטיים, כך שההצללה חלקה)
+  const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 24;
+  const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
+  tyre(B, r, rimR, h, xl, T, lv === 0 ? segT : seg, lv);
+  rimLathe(B, rimR, xl, h, st.lipF, seg, lv, st.lock ? 0.024 : 0.012);
+  if (st.cover) { if (lv === 0) backPlate(B, rimR, r - rimR, h); cover(B, st, r, rimR, xl, h, lv === 0 ? seg0 : 12, lv); return; }
+  // הטבור שקוע בעומק הקעירות; האומים על פני הטבור
+  const hubR = rimR * st.hub, capR = Math.min(0.034, hubR * 0.46);
+  const xh = xl - rimR * st.sp.dep;
+  if (lv === 2) {
+    // רחוק: פני החישוק כקערה בגוון החישוק עם מרכז כהה
+    lathe(B, [[rimR - 0.016, xl], [hubR, xh + 0.01], [0, xh + 0.016]], 10, [ao(st.face, 0.62, 0.42), st.cap || FIN.black]);
+    return;
+  }
+  // מאחורי החישורים: הדיסק (L0) או רקע כהה (L1)
+  if (lv === 0) brake(B, rimR, r - rimR, st.disc, xh - 0.048, h, st.sp.n > 9 ? 16 : 20);
+  else fan(B, xh - 0.03, rimR - 0.02, 10, sh(MET.disc, 0.16), 1);
+  spokes(B, st, rimR, xl, xh, hubR, lv);
+  hub(B, hubR, capR, xh, st, lv === 0 && st.sp.n < 10 ? 13 : 10, lv);
+  if (lv === 0) {
+    const rn = Math.min(0.0125, Math.max(0.0085, rimR * 0.045)), rl = hubR * 0.5 + capR * 0.5 + 0.003;
+    for (let k = 0; k < st.lugs; k++) bolt(B, rl, ((k + 0.5) / st.lugs) * TAU, rn, xh - 0.001, st.face === FIN.graph ? MET.nutDark : MET.nut);
+    // טבעת הברגים של חישוק השטח ("beadlock")
+    for (let k = 0; k < (st.lock || 0); k++) hex(B, rimR - 0.011, ((k + 0.5) / st.lock) * TAU, 0.0075, xl + 0.009, MET.nut, 5);
+  }
 }
 
 export function buildWheel(r, tw, style, lod, info) {
   void info; // הגאומטריה תלויה רק ב-(r, tw, style, lod) — היא משותפת בין דגמים
   let sty = ALIAS[style] || style;
   if (!ST[sty]) sty = 'alloy';
+  if (tw <= 0.18 && sty !== 'bicycle') sty = 'moto'; // צמיג צר — דו־גלגלי (רואים את הגלגל משני הצדדים)
   const lv = !lod ? 0 : lod === 1 ? 1 : 2;
   if (lv === 2) return make(r, tw, sty, 2);
   const key = `${r.toFixed(4)}:${tw}:${sty}`;
