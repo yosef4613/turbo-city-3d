@@ -147,6 +147,7 @@
    }
   }
  },
+ "police": false,
  "start": {
   "after": [
    "m16"
@@ -830,7 +831,7 @@
   {
    "id": "signA",
    "prop": {
-    "kind": "sign",
+    "kind": "sign_post",
     "label": "השלט של דוד",
     "text": "דוד ופנחס · אופניים",
     "sub": "שותפים כבר תשע־עשרה שנה",
@@ -844,7 +845,6 @@
     "z": 1652,
     "h": 1.571
    },
-   "up": 1.3,
    "if": [
     "done",
     "choice=now"
@@ -853,7 +853,7 @@
   {
    "id": "signB",
    "prop": {
-    "kind": "sign",
+    "kind": "sign_post",
     "label": "השלט של דוד",
     "text": "האופניים של דוד",
     "sub": "סליחה על האיחור",
@@ -867,7 +867,6 @@
     "z": 1652,
     "h": 1.571
    },
-   "up": 1.3,
    "if": [
     "done",
     "choice=morning"

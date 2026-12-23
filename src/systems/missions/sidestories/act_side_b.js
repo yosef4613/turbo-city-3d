@@ -216,6 +216,7 @@ const ss_people = {
 // ---------- יוסף נוהג בקו 5 ----------
 const ss_busride = {
   enter(M, s, st, E) {
+    Object.defineProperty(st, 'req', { configurable: true, enumerable: false, get() { const b = st.in ? null : E.vehicle(st.vid), p = E.pos(); return b && p.vid !== st.vid ? { foot: true, target: { x: b.x, z: b.z, radius: 7, label: 'קו 5' } } : null; } });
     st.said = {}; st.to = E.place(s.at, 'road');
     const p = E.pos(), b = E.roleVehicle(M, BUS);
     if (!b) busAt(M, E, E.shoulder(E.place(s.from || s.at, 'road'), 0));
@@ -267,13 +268,13 @@ const ss_escort = {
     st.lag = far ? (st.lag || 0) + dt : 0;
     if (st.lag > 6 && !st.warned) { st.warned = true; E.notify('חכה לאוטובוס — הוא מאחוריך'); }
     if (d < 70) st.warned = false;
-    const want = !p.vid ? 0 : ahead ? clamp((d - 14) * 0.45, 0, 13.5) : dp < 40 ? 6 : 0;
+    const want = !p.vid ? 0 : dp < 45 ? 7 : ahead ? clamp((d - 14) * 0.45, 0, 13.5) : 0;
     const near = dv < 14;
     const o = st.drv.control(v, dt, near ? 0 : want);
     V(E).setControls(st.vid, want < 0.5 || near ? { brake: 1, handbrake: 1 } : o.controls);
     if (o.teleport && want > 2 && d > 20) V(E).teleport(st.vid, o.teleport);
     sayAlong(M, s, st, E, 1 - dv / st.d0);
-    if (dp < (s.radius || 22) && (near || st.drv.state.done) && p.kmh < 9) { doorsOf(E, st.vid, 1); return 'done'; }
+    if (dp < (s.radius || 22) && (near || st.drv.state.done || dv < 30) && p.kmh < 9) { doorsOf(E, st.vid, 1); return 'done'; }
     return null;
   },
   exit(M, s, st, E) { standUp(E, [...(s.riders || []), s.driver].filter(Boolean)); },
