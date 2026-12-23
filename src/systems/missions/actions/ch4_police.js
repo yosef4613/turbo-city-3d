@@ -315,7 +315,9 @@ const UP = 4.2; // רצפת קומה 1
 const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
 // ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
 const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
-export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
+// כבוי: המהלך בתוך המטה האמיתי עוד לא עבר בדיקה מקצה לקצה — השולחן שבחוץ. להפעלה: false (ואם המטה לא נטען — חוזר ל-true)
+let HQ_DEAD = true;
+export function roomsOf(E) { if (HQ_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
 const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, radius: 1.5, label: 'מטה המשטרה' }; };
 
@@ -323,13 +325,24 @@ const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, r
 const drive_in = {
   enter(M, s, st, E) {
     st.npcUp = true; // אנחנו שמים את אלון (ולא real.js על המדרכה)
-    st.rooms = !!roomsOf(E);
+    const RM = roomsOf(E);
+    st.rooms = !!RM;
+    st.err0 = RM && RM.err ? RM.err() : null;
     if (st.rooms) return;
+    drive_in.outside(st);
+  },
+  outside(st) {
     const y = spot('yosef');
     st.spots = [{ x: y.x, z: y.z, h: y.heading, npc: 'alon' }];
   },
   // עם חדרים: אחרי הפריקה התיק ביד, נכנסים בהליכה, ואצל אלון F (הפעולה 'evidence' של המטה) מקדמת את המשימה
-  objective(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? 'עלה למשרד של אלון בקומה 1' : 'היכנס למטה עם התיק') : null; },
+  objective(M, s, st, E) {
+    const RM = st.rooms && st.phase === 'place' && roomsOf(E);
+    if (!RM) return null;
+    if (!insideHQ(RM)) return 'היכנס למטה עם התיק';
+    const at = RM.pos();
+    return at && at.storey === 1 ? 'היכנס למשרד של אלון והנח את התיק' : 'עלה במעלית (F) לקומה 2, לאלון';
+  },
   target(M, s, st, E) { const RM = st.rooms && st.phase === 'place' && roomsOf(E); return RM ? (insideHQ(RM) ? false : hqDoor(RM)) : null; },
   interact(M, s, st) { return !!(st.rooms && st.phase === 'place'); },
   tick(M, s, st, E, dt) {
@@ -355,9 +368,21 @@ const drive_in = {
     if (!st.rooms || st.phase !== 'place') return null;
     const RM = roomsOf(E);
     if (!RM) return null;
+    // המטה לא נטען (שגיאה חדשה או מעבר תקוע) — חוזרים לשולחן שבחוץ
+    const state = RM.state(), err = RM.err ? RM.err() : null;
+    st.load = state === 'entering' ? (st.load || 0) + dt : 0;
+    if (st.load > 8 || (state === 'out' && err && err !== st.err0)) { HQ_DEAD = true; st.rooms = false; drive_in.outside(st); buildDesk(E); seatAlon(E); E.stepChanged(M); return null; }
     const cur = REAL.cur();
     if (cur) {
       REAL.setMark(cur, null);
+      // הפעולה של המטה שמה את התיק שלה — התיק שלנו יורד מהיד (לא שני תיקים)
+      const Rm = insideHQ(RM) && RM.R();
+      if (Rm && cur.hand && Rm.locked && Rm.carrying && Rm.props.folder && Rm.carrying() === Rm.props.folder) {
+        REAL.act(M, s, E, 'give', cur.hand);
+        REAL.setPose(E, null, { prop: null });
+        REAL.dropProp(cur, cur.hand);
+        cur.hand = null;
+      }
       const R = insideHQ(RM) && RM.R();
       if (R && cur.hand && st.shown !== R) { st.shown = R; try { R.show(cur.hand.group); } catch { /* */ } } // התיק נראה גם בפנים
     }
@@ -366,8 +391,6 @@ const drive_in = {
   },
   exit(M, s, st, E) {
     if (st.cop) { E.api('vehicles').despawn(st.cop.vid); st.cop = null; }
-    // עם חדרים: התיק עבר לאלון בפעולה של המטה
-    if (st.rooms && REAL.cur() && REAL.cur().hand) REAL.act(M, s, E, 'give', REAL.cur().hand);
   },
 };
 function passingCop(M, st, E) {
@@ -586,7 +609,9 @@ const alon_desk = {
       if (cur.hand) { REAL.setPose(E, null, { prop: null }); REAL.dropProp(cur, cur.hand); cur.hand = null; }
     }
     REAL.setPose(E, null, { prop: null });
-    if (!roomsOf(E)) alon_desk.begin(M, s, st, E, null);
+    const RM0 = roomsOf(E);
+    st.err0 = RM0 && RM0.err ? RM0.err() : null;
+    if (!RM0) alon_desk.begin(M, s, st, E, null);
   },
   begin(M, s, st, E, RM) {
     lockPlayer(E, true);
@@ -606,7 +631,10 @@ const alon_desk = {
     }
     if (!st.seq) {
       // בחדר: מחכים שיוסף בפנים ושהסצנה של ההנחה נגמרה
-      const RM = roomsOf(E), R = RM && insideHQ(RM) && RM.R();
+      const RM = roomsOf(E);
+      // המטה לא נטען — הסצנה ליד השולחן שבחוץ
+      if (!RM || (RM.state() === 'out' && RM.err && RM.err() && RM.err() !== st.err0) || (st.load = RM.state() === 'entering' ? (st.load || 0) + dt : 0) > 8) { if (RM) HQ_DEAD = true; alon_desk.begin(M, s, st, E, null); E.stepChanged(M); return null; }
+      const R = insideHQ(RM) && RM.R();
       if (R && !R.locked && R.people.get('alon')) { alon_desk.begin(M, s, st, E, RM); E.stepChanged(M); }
       return null;
     }
@@ -621,7 +649,7 @@ const alon_desk = {
     return true;
   },
   save: () => ({}),
-  objective: (M, s, st) => (st.seq ? 'רס"ר אלון בודק את ההוכחות' : 'חזור למשרד של אלון, בקומה 1'),
+  objective: (M, s, st) => (st.seq ? 'רס"ר אלון בודק את ההוכחות' : 'חזור למשרד של אלון, בקומה 2'),
   target(M, s, st, E) { const RM = !st.seq && roomsOf(E); return RM && !insideHQ(RM) ? hqDoor(RM) : null; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
