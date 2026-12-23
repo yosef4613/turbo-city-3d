@@ -368,7 +368,7 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
   if (kind === 'aero') {
     // כיסוי אוויר של חשמלית: דיסקה קמורה כהה ועליה 7 להבים כסופים רחבים בעובי אמיתי, ומכסה
     const xf = xl - 0.012, X = (rho) => xf + 0.014 * (1 - (rho / rIn) ** 2);
-    if (lv === 2) { lathe(B, [[rIn, xl - 0.004], [rIn * 0.5, xf + 0.006], [0, xf + 0.012]], 10, [sh(FIN.aeroL, 0.7), FIN.aeroL]); return; }
+    if (lv === 2) { lathe(B, [[rIn, xl - 0.004], [rIn * 0.5, xf + 0.006], [0, xf + 0.012]], 10, (i, k) => (i ? FIN.aeroL : sh(FIN.aeroL, k % 2 ? 0.3 : 0.9))); return; }
     lathe(B, [[rIn, xf - 0.004], [0, xf + 0.012]], lv === 0 ? seg : 12, [ao(FIN.aero, 0.6, 1.1)]);
     const nb = 7, steps = lv === 0 ? 2 : 1, up = 0.009;
     for (let k = 0; k < nb; k++) {
@@ -405,7 +405,7 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
   } else {
     // רחוק: קערה אחת בגוון החישוק, והמרכז (כרום בפלדה הקלאסית)
     const ca = kind === 'steel' || kind === 'bus' ? MET.chrome : sh(paint, 0.6);
-    lathe(B, [[rIn, xl + 0.003], [rc, xc], [0, xc + 0.02]], 10, [ao(paint, 0.55, 0.95), ca], new Set([1]));
+    lathe(B, [[rIn, xl + 0.003], [rc, xc], [0, xc + 0.02]], 10, (i, k) => (i ? ca : kind === 'steel' || k % 2 === 0 ? ao(paint, 0.55, 0.95) : sh(paint, 0.22)), new Set([1]));
     return;
   }
   // חורים (אוורור / ידיות): שפה בהירה בצד הפנימי, ובתוכה פתח כהה — נראה כעומק
@@ -637,8 +637,9 @@ function makeCar(B, r, tw, sty, lv) {
   const hubR = rimR * st.hub, capR = Math.min(0.034, hubR * 0.46);
   const xh = xl - rimR * st.sp.dep;
   if (lv === 2) {
-    // רחוק: פני החישוק כקערה בגוון החישוק עם מרכז כהה
-    lathe(B, [[rimR - 0.016, xl], [hubR, xh + 0.01], [0, xh + 0.016]], 10, [ao(st.face, 0.62, 0.42), st.cap || FIN.black]);
+    // רחוק (תנועה וכל הרכבים החונים): אותן 10 פאות של הקערה, לסירוגין חישור בהיר ורווח כהה — חמישה חישורים, ולא דיסק חלק
+    const spoke = ao(st.face, 1, 0.72), gap = sh(MET.disc, 0.1);
+    lathe(B, [[rimR - 0.016, xl], [hubR, xh + 0.01], [0, xh + 0.016]], 10, (i, k) => (i ? sh(st.face, 0.6) : k % 2 ? gap : spoke));
     return;
   }
   // מאחורי החישורים: הדיסק (L0) או רקע כהה (L1)

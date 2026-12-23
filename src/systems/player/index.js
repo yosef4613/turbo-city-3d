@@ -35,6 +35,7 @@ export default function createPlayer() {
   let controlEnabled = true;
   let hiddenBy = false; // r3-cablecar: הדמות מוסתרת בזמן נסיעה ברכבל (היא בתוך הקרון, והמצלמה שם)
   let geo = null; // גאומטריית המושב של הרכב הנוכחי
+  let hatted = false; // כובע עם כתר על הראש: ברכב נמוך יושבים 6 ס"מ נמוך יותר (ראו placeCharacter)
   let seqT = 0, prevSeqT = 0; // זמן ברצף הכניסה/היציאה
   let approach = null; // נקודות דרך אל הדלת
   let pendingExit = false;
@@ -786,7 +787,9 @@ export default function createPlayer() {
       if (!o || !geo) return false;
       o.updateMatrixWorld();
       if (geo.rig === undefined) { const v = carNow(vid); geo.rig = v ? driveRig(v.type) : null; }
-      S.rig = geo.rig;
+      // רק הירך יורדת; ההגה והידיים במקומם. מתחת ל-1.6 מ' הראש כמעט נוגע בתקרה, והמגבעת עברה את הגג
+      if (hatted && geo.rigHat === undefined) geo.rigHat = geo.rig && !geo.rig.bar && geo.h < 1.6 ? { ...geo.rig, hipY: geo.rig.hipY - 0.06 } : geo.rig;
+      S.rig = hatted ? geo.rigHat : geo.rig;
       let rx = geo.seat.x, ry = geo.seat.y, rz = geo.seat.z, head = 0, gk = 0;
       if (key === 'sit') {
         S.steer = lerp(prevSteerS, steerS, alpha); S.wheel = wheelS * S.steer; S.acc = accS; S.lat = latS;
@@ -860,6 +863,7 @@ export default function createPlayer() {
     const it = characterSteps(look, geos); let r, t = performance.now();
     do { r = it.next(); if (!ctx.sync && !r.done && performance.now() - t > 4) { await breathe(); t = performance.now(); } } while (!r.done);
     if (seq !== lookSeq || !char) { r.value.dispose(); return false; }
+    hatted = ((look && look.accessories) || []).some((a) => /hat|cap$/.test(a));
     swapChar(r.value); return true;
   }
   function swapChar(nc) {
