@@ -132,7 +132,7 @@ export default defineConfig({
             { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },
-            { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance)(?![^\\/]*\.place\.js)[^\\/]+\.js$/, priority: 7 },
+            { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance|walkin)(?![^\\/]*\.place\.js)[^\\/]+\.js$/, priority: 7 },
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
