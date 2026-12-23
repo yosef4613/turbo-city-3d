@@ -199,8 +199,8 @@ export function spot(name) {
   if (name === 'alon_desk') return { ...at(2.45), heading: FH };
   if (name === 'yosef') return { ...at(3.5), heading: headingOf(-FN.x, -FN.z) };
   if (name === 'alon_stand') return { ...at(2.55, 1.35), heading: FH };
-  if (name === 'shake_alon') return { ...at(3.0, 1.5), heading: headingOf(FN.x, FN.z) };
-  if (name === 'shake_yosef') return { ...at(4.1, 1.5), heading: headingOf(-FN.x, -FN.z) };
+  if (name === 'shake_alon') return { ...at(3.08, 1.5), heading: headingOf(FN.x, FN.z) };
+  if (name === 'shake_yosef') return { ...at(4.03, 1.5), heading: headingOf(-FN.x, -FN.z) };
   return { ...at(3), heading: FH };
 }
 const DESK_H = 0.76;
@@ -221,15 +221,15 @@ function buildDesk(E) {
   box(0.48, 0.55, 0.05, '#2b3440', 0, 0.5, -1.06);
   for (const sx of [-0.2, 0.2]) for (const sz of [-0.99, -0.61]) box(0.04, 0.44, 0.04, '#777d84', sx, 0, sz);
   // מנורה, תיקים, כוס
-  put(cy(0.09, 0.11, 0.03, '#22262c', 0, DESK_H, 0, 10), 0.58, -0.18);
-  put(cy(0.014, 0.014, 0.34, '#22262c', 0, DESK_H, 0, 6), 0.58, -0.18);
-  put(cy(0.06, 0.14, 0.13, '#2f7d5b', 0, DESK_H + 0.31, 0, 12, 0), 0.58, -0.18);
-  put(cy(0.05, 0.05, 0.02, '#fff2b8', 0, DESK_H + 0.3, 0, 10, 0), 0.58, -0.18);
-  box(0.26, 0.05, 0.34, '#d9b25a', -0.55, DESK_H, -0.08, 0);
-  box(0.24, 0.04, 0.32, '#b8c4d0', -0.54, DESK_H + 0.05, -0.07, 0);
-  put(cy(0.04, 0.035, 0.1, '#f2f2ee', 0, DESK_H, 0, 10, 0), -0.36, 0.2);
+  put(cy(0.09, 0.11, 0.03, '#22262c', 0, DESK_H, 0, 10), -0.6, -0.18);
+  put(cy(0.014, 0.014, 0.34, '#22262c', 0, DESK_H, 0, 6), -0.6, -0.18);
+  put(cy(0.06, 0.14, 0.13, '#2f7d5b', 0, DESK_H + 0.31, 0, 12, 0), -0.6, -0.18);
+  put(cy(0.05, 0.05, 0.02, '#fff2b8', 0, DESK_H + 0.3, 0, 10, 0), -0.6, -0.18);
+  box(0.26, 0.05, 0.34, '#d9b25a', 0.55, DESK_H, -0.08, 0);
+  box(0.24, 0.04, 0.32, '#b8c4d0', 0.54, DESK_H + 0.05, -0.07, 0);
+  put(cy(0.04, 0.035, 0.1, '#f2f2ee', 0, DESK_H, 0, 10, 0), 0.42, 0.22);
   // סככה כחולה מעל
-  for (const sx of [-1.9, 1.9]) for (const sz of [-1.5, 1.5]) box(0.09, 2.7, 0.09, '#c9ced4', sx, 0, sz, 0.1);
+  for (const sx of [-1.9, 1.9]) box(0.09, 2.7, 0.09, '#c9ced4', sx, 0, -1.5, 0.1);
   for (let i = 0; i < 8; i++) box(0.5, 0.1, 3.3, i % 2 ? '#f2f2ee' : '#1f4f8f', -1.75 + i * 0.5, 2.7, 0, 0);
   // שטיח ושני עציצים
   box(3.6, 0.03, 3.6, '#6d7480', 0, 0.005, 0.35, 0);
@@ -363,6 +363,8 @@ const alon_desk = {
     const desk = buildDesk(E);
     const P = E.api('player');
     if (E.pos().vid) P.exit(true);
+    // הרכב שחונה ממש ליד השולחן זז הצידה (לא ממלא את כל התמונה)
+    { const V = E.api('vehicles'), c0 = spot('alon_desk'); const vid = V.nearest(c0.x, c0.z, 9); if (vid) { const v = V.get(vid); V.teleport(vid, { x: v.x, z: v.z + (v.z >= c0.z ? 11 : -11), heading: v.heading }); } }
     const ys = spot('yosef');
     P.teleport(ys.x, ys.z, ys.heading);
     lockPlayer(E, true);
@@ -375,7 +377,7 @@ const alon_desk = {
     const d = spot('alon_desk'), y = desk.y, rot = Math.atan2(FN.x, FN.z);
     const cs = caseMesh();
     st.stage.add(cs, d.x, y + DESK_H, d.z);
-    cs.rotation.y = rot;
+    cs.rotation.y = rot + Math.PI; // המכסה בצד של יוסף — לא מסתיר את אלון
     const lid = cs.userData.lid;
     const receipt = paperMesh(receiptTex(), 0.21, 0.28), photo = paperMesh(photoTex(), 0.3, 0.225);
     const phone = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, 0.025), new THREE.MeshStandardMaterial({ color: '#15171b', roughness: 0.4 }));
@@ -401,7 +403,7 @@ const alon_desk = {
       {
         name: 'receipt', min: 2.6,
         start: () => { lid.rotation.x = -1.9; inHands(receipt, 1.02); sfx(E, 'pickup', 0.4); REAL.act(M, s, E, 'inspect', { kind: 'receipt' }); },
-        cam: (c) => c.go(shot(fx(-0.72, 0.22, 1.5), fx(-0.3, 0, 1.0), 40), shot(fx(-0.62, 0.12, 1.36), fx(-0.3, 0, 1.02), 36), 2.4),
+        cam: (c) => c.go(shot(fx(-0.76, 0.22, 1.54), fx(-0.3, 0, 1.0), 46), shot(fx(-0.68, 0.14, 1.42), fx(-0.3, 0, 1.02), 42), 2.4),
         end: () => { receipt.visible = false; },
       },
       {
@@ -418,7 +420,7 @@ const alon_desk = {
       {
         name: 'phone', kind: 'scene', min: 2.8, lines: linesOf(s, 'm18.10'),
         start: () => { phone.visible = true; const at = fx(-0.66, -0.13, 1.2); phone.position.set(at.x, at.y, at.z); phone.rotation.set(0, rot, -0.35); sfx(E, 'chirp', 0.4); if (Np) { Np.lookAt('alon', d.x + FN.z, y + 1.2, d.z - FN.x); Np.talk('alon', true); } },
-        cam: (c) => c.go(null, shot(fx(0.75, -0.95, 1.35), fx(-0.72, -0.05, 1.15), 36), 0.9),
+        cam: (c) => c.go(null, shot(fx(0.62, 0.55, 1.3), fx(-0.74, -0.04, 1.16), 33), 0.9),
         end: () => { phone.visible = false; if (Np) Np.talk('alon', false); },
       },
       {
