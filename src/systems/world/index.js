@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
-import { buildMasks } from './masks.js';
+import { buildMasksSteps } from './masks.js';
+import { sliced, breathe } from '../../shared/slice.js';
 import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { createTerrainTiles } from './terrain_tiles.js';
@@ -199,7 +200,10 @@ export default function create() {
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
       if (!areas) return null;
-      for (const a of areas.all(x, z)) if (a.kind === 'pier') return PIER_DECK;
+      for (const a of areas.all(x, z)) {
+        if (a.kind === 'pier') return PIER_DECK;
+        if (a.kind === 'breakwater') return 1.3; // שובר הגלים מצויר כרציף אבן (city/areas.js) — אפשר לעלות אליו מסירה
+      }
       return null;
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
@@ -219,6 +223,9 @@ export default function create() {
     // הכביש הקרוב מ-world.roads: {edgeId, x, z, dist, heading, cls, name, width, bridge} | null
     nearestRoad: (x, z, maxDist = 200) => (roads ? roads.nearest(x, z, maxDist) : null),
     districtAt: (x, z) => district(x, z),
+    // כמה אריחי שטח סביב הנקודה עוד מוצגים בפירוט גס (מחכים ל-Worker) — מסך הקפיצה מחכה ל-0 (ui/warp.js)
+    nearPending: (x, z) => (terrain && terrain.nearPending ? terrain.nearPending(x, z) : 0),
+    trunksNear: (x, z, r, out = []) => (veg && veg.trunksNear ? veg.trunksNear(x, z, r, out) : out), // גזעי עצים להתנגשות (vehicles)
     // מה יש באזור: גובה, מים, משטח, רובע, שטחים (areas) שמכילים את הנקודה, מקומות ועצים ברדיוס, הכביש הקרוב
     query(x, z, r = 50) {
       const inside = areas ? areas.all(x, z).map((a) => ({ id: a.id, kind: a.kind, name: a.name })) : [];
@@ -259,7 +266,7 @@ export default function create() {
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
-        masks = buildMasks(world);
+        masks = await sliced(buildMasksSteps(world)); // בחתיכות — מסך הטעינה זז (r4-load)
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
@@ -279,14 +286,18 @@ export default function create() {
       }
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
+      await breathe();
       material = createGroundMaterial(masks);
+      await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
       terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);
       if (world) { areas3d = createAreas3d(world); root.add(areas3d.group); }
+      await breathe();
       rebuildVegetation();
+      await breathe();
       const sp = api.spawn();
       await terrain.prepare(sp, quality() === 'low');
       const t2 = performance.now();

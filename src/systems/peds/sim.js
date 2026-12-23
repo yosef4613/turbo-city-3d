@@ -7,14 +7,13 @@
 //  · בתחנת אוטובוס: ספסל של 4, השאר עומדים מול הכביש.
 // חדש ב-3D: מתחמקים מרכב (קפיצה הצידה), מסתכלים כשצופרים, ואם בכל זאת נפגעים — נופלים וקמים (בלי פגיעה גרפית).
 import * as THREE from 'three';
-import { buildPedGraph, sampleLane, COMMERCIAL } from './graph.js';
+import { buildPedGraph, sampleLane, hyp, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F } from './mesh.js';
 // r3-perf3: עזרים ברמת המודול — בלי סגירות חדשות בכל פריים / מופע
-const INST_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
-const byD = (a, b) => a._d - b._d;
+const byD = (a, b) => (a._d < b._d ? -1 : a._d > b._d ? 1 : 0); // (הפרש עשרוני נארז בכל השוואה של המיון)
 function w4(at, i, a0, a1, a2, a3) { const arr = at.array, o = i * 4; arr[o] = a0; arr[o + 1] = a1; arr[o + 2] = a2; arr[o + 3] = a3; }
 
-const NONE = Object.freeze([]);
+const NONE = Object.freeze([]); // תא ריק ברשת, ו-zebras() כשהמערכת כבויה
 const TAU = Math.PI * 2;
 const DENS = { downtown: 3.2, oldtown: 3.6, marina: 2.6, island: 1.5, suburbs: 1.0, sports: 0.9, hills: 0.5, port_airport: 0.6, rural: 0.25 };
 const CLS_W = { avenue: 1.25, street: 1.0, lane: 0.7 };
@@ -85,7 +84,7 @@ export function createPedSim(ctx) {
   const agents = [];
   let nextId = 1;
   let tick = 0, simT = 0;
-  let qual = 'low';
+  let qual = 'low', qCfg = Q.low;
   let density = 1;
   let enabled = true;
   let viewAt = null;
@@ -94,14 +93,16 @@ export function createPedSim(ctx) {
   const stops = [];  // תחנות אוטובוס
   const plazas = []; // רחבות
   const stat = { spawned: 0, despawned: 0, dodges: 0, falls: 0, looks: 0, crossed: 0, crossStarts: 0, redCross: 0, sat: 0, shops: 0, uturns: 0, maxMs: 0, ms: 0, frameMs: 0 };
-  let candidates = []; // נתיבים בטווח
+  const candidates = []; // נתיבים בטווח
   let candW = 0;
   const vlist = [];
   const vis = [];
   const vnear = [];
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3();
   const _pp = { x: 0, y: 0, z: 0 };
-  const _ls = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, i: 0 };
+  const _ci = { x: 0.5, y: 0.5, z: 0.5, dx: 0.5, dz: 0.5, dy: 0.5, fov: 60.5, asp: 1.6, h: 0.5, lim: 0.5 };
+  const _tn = { want: 0.5, k: 0.5 }; // הסיבוב המבוקש (turn)
+  const _ls = { x: 0.5, y: 0.5, z: 0.5, tx: 0.5, tz: 0.5, nx: 0.5, nz: 0.5, i: 0 };
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
 
   function init() {
@@ -163,51 +164,78 @@ export function createPedSim(ctx) {
     if (!cam) return null;
     cam.updateMatrixWorld();
     cam.getWorldDirection(_p);
-    if (viewAt) return { x: viewAt.x, y: cam.position.y, z: viewAt.z, dx: _p.x, dz: _p.z, dy: _p.y, fov: cam.fov || 60, asp: cam.aspect || 1.6 };
-    return { x: cam.position.x, y: cam.position.y, z: cam.position.z, dx: _p.x, dz: _p.z, dy: _p.y, fov: cam.fov || 60, asp: cam.aspect || 1.6 };
+    // אותו אובייקט בכל פריים (לא נשמר אצל הקורא)
+    const at = viewAt || cam.position, c = _ci;
+    c.x = at.x; c.y = cam.position.y; c.z = at.z; c.dx = _p.x; c.dz = _p.z; c.dy = _p.y; c.fov = cam.fov || 60; c.asp = cam.aspect || 1.6;
+    return c;
   }
   // "בתמונה": בתוך חרוט הראייה (עם שוליים) ולא רחוק מדי
   function inView(ci, x, z, margin = 0.25) {
-    const dx = x - ci.x, dz = z - ci.z, d = Math.hypot(dx, dz);
+    viewLim(ci, margin);
+    const dx = x - ci.x, dz = z - ci.z, d = hyp(dx, dz);
     if (d < 4) return true;
-    const h = Math.hypot(ci.dx, ci.dz) || 1;
-    const cos = (dx * ci.dx + dz * ci.dz) / (d * h);
-    const half = Math.atan(Math.tan((ci.fov * Math.PI) / 360) * ci.asp) + margin;
-    return cos > Math.cos(Math.min(Math.PI, half));
+    return (dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim;
+  }
+  // מה שתלוי רק במצלמה (ולא בהולך הרגל): אורך הכיוון האופקי וקוסינוס חצי הזווית — פעם אחת לפריים
+  function viewLim(ci, margin) {
+    ci.h = hyp(ci.dx, ci.dz) || 1;
+    ci.lim = Math.cos(Math.min(Math.PI, Math.atan(Math.tan((ci.fov * Math.PI) / 360) * ci.asp) + margin));
   }
 
   // ---------- הופעה ----------
-  function laneW(l) { return (DENS[l.dist] ?? 0.5) * (CLS_W[l.cls] ?? 1); }
+  let laneWt = null; // משקל הנתיב (רובע × סוג רחוב) — פעם אחת לכל נתיב
+  function laneWeights() {
+    laneWt = new Float64Array(graph.lanes.length);
+    for (const l of graph.lanes) laneWt[l.id] = (DENS[l.dist] ?? 0.5) * (CLS_W[l.cls] ?? 1);
+  }
+  // (כל שנייה: הרשומות, הרשימה והסימון "כבר נבדק" נשמרים בין הקריאות)
+  const candPool = [];
+  let seenAt = null, seenNo = 0;
   function refreshCandidates(px, pz, R) {
-    candidates = []; candW = 0;
-    const C = graph.CELL, seen = new Set();
+    if (!seenAt) { seenAt = new Int32Array(graph.lanes.length); laneWeights(); }
+    seenNo++;
+    let cw = 0, n = 0;
+    const C = graph.CELL, R2 = R * R;
     for (let gx = Math.floor((px - R) / C); gx <= Math.floor((px + R) / C); gx++)
       for (let gz = Math.floor((pz - R) / C); gz <= Math.floor((pz + R) / C); gz++) {
-        for (const l of graph.grid.get(gx * 100003 + gz) || []) {
-          if (seen.has(l)) continue; seen.add(l);
+        const cell = graph.grid.get(gx * 100003 + gz) || NONE;
+        for (let ci = 0; ci < cell.length; ci++) {
+          const l = cell[ci];
+          if (seenAt[l.id] === seenNo) continue;
+          seenAt[l.id] = seenNo;
           // החלק של הנתיב בתוך המעגל (בערך): לפי הנקודות
+          const X = l.x, Z = l.z, S = l.s;
           let inside = 0;
-          for (let i = 0; i + 1 < l.x.length; i++) {
-            const mx = (l.x[i] + l.x[i + 1]) / 2, mz = (l.z[i] + l.z[i + 1]) / 2;
-            if ((mx - px) ** 2 + (mz - pz) ** 2 < R * R) inside += l.s[i + 1] - l.s[i];
+          for (let i = 0; i + 1 < X.length; i++) {
+            const mx = (X[i] + X[i + 1]) / 2, mz = (Z[i] + Z[i + 1]) / 2;
+            if ((mx - px) ** 2 + (mz - pz) ** 2 < R2) inside += S[i + 1] - S[i];
           }
           if (inside < 3) continue;
-          const w = inside * laneW(l);
-          candidates.push({ l, w, inside });
-          candW += w;
+          const w = inside * laneWt[l.id];
+          const c = candPool[n] || (candPool[n] = { l: null, w: 0.5, inside: 0.5 });
+          c.l = l; c.w = w; c.inside = inside;
+          candidates[n++] = c;
+          cw += w;
         }
       }
+    candidates.length = n;
+    candW = cw;
   }
   function targetCount() {
-    const q = Q[qual];
+    const q = qCfg;
     const tod = ctx.clock ? ctx.clock.tod : 12;
     return Math.min(q.max, Math.round((candW / 100) * hourFactor(tod) * density));
   }
 
   function newAgent(look, x, y, z) {
-    const a = { id: nextId++, look, x, y, z, yaw: 0, st: ST.WALK, lane: null, s: 0, dir: 1, off: 0, v: look.v, vCur: look.v, ph: rnd() * TAU, amp: 0,
-      pose: 0, pitch: 0, headYaw: 0, path: null, pi: 0, pt: 0, link: null, t: 0, tEnd: 0, bench: null, after: 0, lookAt: null, wait: 0, blockT: 0, hop: 0, cooldown: 0,
-      lastStepX: x, lastStepZ: z, gone: false, offT: null, stop: null, onRoad: false, crossing: false, door: null };
+    // סבב 4 (הקצאות): כל השדות מראש ובאותו סדר — צורה אחת לכולם ב-V8 (שדות שנוספו בדרך, בסדר שונה לכל אחד, הפילו את הקוד
+    // הממוטב של stepAgent כ-18 פעמים בדקה), והשדות המספריים מתחילים כעשרוניים (0.5) ורק אז מקבלים את הערך
+    const a = { id: nextId++, look, x: 0.5, y: 0.5, z: 0.5, yaw: 0.5, st: ST.WALK, lane: null, s: 0.5, dir: 1, off: 0.5, v: 0.5, vCur: 0.5, ph: 0.5, amp: 0.5,
+      pose: 0, pitch: 0.5, headYaw: 0.5, path: null, pathL: null, pi: 0, pt: 0.5, link: null, t: 0.5, tEnd: 0.5, bench: null, lookAt: null, wait: 0.5, hop: 0.5, cooldown: 0.5,
+      lookYaw: NaN, offT: NaN, _d: 0.5, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null,
+      d0: null, d1: null, fv: null, threat: null };
+    a.x = x; a.y = y; a.z = z; a.yaw = 0; a.s = 0; a.off = 0; a.v = look.v; a.vCur = look.v; a.ph = rnd() * TAU; a.amp = 0;
+    a.pitch = 0; a.headYaw = 0; a.pt = 0; a.t = 0; a.tEnd = 0; a.wait = 0; a.hop = 0; a.cooldown = 0; a._d = 0;
     agents.push(a);
     stat.spawned++;
     return a;
@@ -390,16 +418,17 @@ export function createPedSim(ctx) {
       const e = simT - X.redSince;
       // משך האדום: נלמד מהסבב הקודם; עד אז — הערכה זהירה (12 שנ')
       const len = X.redLen || 12;
-      const need = (Math.hypot(X.cA[0] - X.cB[0], X.cA[1] - X.cB[1]) + 1) / (Math.max(0.8, a ? a.vCur : 1.2) * 1.6) + 2.5;
+      const need = (hyp(X.cA[0] - X.cB[0], X.cA[1] - X.cB[1]) + 1) / (Math.max(0.8, a ? a.vCur : 1.2) * 1.6) + 2.5;
       return e > 1.5 && e < len - need; // אחרי האדום־לכולם, ועוד נשאר מספיק זמן לעבור (במקור: ≥ 2.5 שנ' של ירוק)
     }
     // בלי רמזור: אין רכב על המעבר, ואין רכב שיגיע אליו לפני שנעבור. רכב שעצר / זוחל לפני המעבר — נותן לנו זכות קדימה
     // (התנועה עוצרת למי שמחכה על השפה — zebras() למטה), אז לא מחכים שהוא ייעלם
-    for (const v of vnear) {
+    for (let i = 0; i < vnear.length; i++) {
+      const v = vnear[i];
       const dx = v.x - X.x, dz = v.z - X.z;
-      const d = Math.hypot(dx, dz);
+      const d = hyp(dx, dz);
       if (d > 45) continue;
-      const half = isBig(v.type) ? 5 : 2.4, sp = Math.abs(v.speed || 0);
+      const half = isBig(v.type || '') ? 5 : 2.4, sp = Math.abs(v.speed || 0);
       if (d < half + 1.8 && Math.abs(dx * -X.tz + dz * X.tx) < X.hw) return false; // עומד על המעבר
       if (sp < 0.8) continue;
       const sg = Math.sign(v.speed || 1), fx = Math.sin(v.heading) * sg, fz = -Math.cos(v.heading) * sg;
@@ -422,7 +451,8 @@ export function createPedSim(ctx) {
   function zPut(X, u, v) { zAdd(X); if (X.zn < ZMAX) { X.zu[X.zn] = u; X.zv[X.zn] = v; X.zn++; } }
   function scanZebras(dt) {
     zT++; zact.length = 0;
-    for (const a of agents) {
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
       const lk = a.link;
       if (a.st === ST.LINK && lk && lk.X) {
         const X = lk.X;
@@ -460,134 +490,138 @@ export function createPedSim(ctx) {
   }
 
   // ---------- הצעד ----------
+  // סבב 4 (הקצאות): פונקציה לכל מצב, במקום switch אחד גדול — מצב נדיר שרץ לראשונה (קפיצה, נפילה, רחבה) מפיל ב-V8 רק את
+  // הפונקציה הקטנה שלו, וההליכה — מה שכמעט כולם עושים כמעט תמיד — נשארת ממוטבת
   function stepAgent(a, dt) {
     a.cooldown = Math.max(0, a.cooldown - dt);
-    switch (a.st) {
-      case ST.WALK: {
-        const l = a.lane;
-        let v = a.vCur;
-        a.s += a.dir * v * dt;
-        // ספסל / חנות / חלון ראווה — בדרך
-        if (a.cooldown <= 0) {
-          a.cooldown = 1.5;
-          const sTo = a.s + a.dir * 1.2;
-          for (const b of l.benches) {
-            if (Math.abs(b.s - sTo) < 0.9 && b.busy < 2 && !(a.look.flags & F.CART) && rnd() < 0.18 && !nearAvoid(b.x, b.z)) { sitDown(a, b); return; }
-          }
-          for (const dr of l.doors) {
-            if (Math.abs(dr.s - sTo) < 0.9 && !nearAvoid(dr.x, dr.z)) {
-              const u = rnd();
-              if (u < 0.08) { goShop(a, dr); return; }
-              if (u < 0.16) { // מסתכל בחלון הראווה
-                a.st = ST.IDLE; a.t = 0; a.tEnd = 2.5 + rnd() * 3.5; a.lookYaw = Math.atan2(dr.ox, dr.oz); stat.looks++;
-                return;
-              }
-            }
-          }
-        }
-        if (a.offT != null) { const st = 1.1 * dt, d = a.offT - a.off; a.off = Math.abs(d) <= st ? a.offT : a.off + Math.sign(d) * st; }
-        if (a.s >= l.len || a.s <= 0) { a.s = Math.max(0, Math.min(l.len, a.s)); chooseAtEnd(a); }
-        const p = sampleLane(l, a.s, _ls);
-        a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y;
-        a.yaw = turnTo(a.yaw, Math.atan2(p.tx * a.dir, p.tz * a.dir), dt * 6);
-        a.amp = Math.min(1, v / 1.25);
-        break;
-      }
-      case ST.LINK: {
-        const lk = a.link;
-        const crossing = lk && ((lk.kind === 'cross' && a.pi >= lk.wait && a.pi < lk.wait + 3) || (lk.kind === 'cross-on' && a.pi < a.path.length - 2) || lk.kind === 'off-road');
-        if (lk && lk.kind === 'cross' && a.pi === lk.wait && a.pt === 0 && !a.crossGo) {
-          // ממתינים על השפה
-          if (!crossOk(lk.X, a)) {
-            a.wait += dt; a.amp = Math.max(0, a.amp - dt * 3);
-            const c2 = a.path[a.pi + 3];
-            a.yaw = turnTo(a.yaw, Math.atan2(c2[0] - a.x, c2[1] - a.z), dt * 4);
-            if (a.wait > 22) { // מסלול אחר
-              lk.X.users = Math.max(0, lk.X.users - 1);
-              const back = a.path.slice(0, a.pi + 1).reverse();
-              a.wait = 0;
-              setPath(a, back, ST.LINK, { kind: 'back', to: a.lane, toEnd: a.dir > 0 ? 1 : 0 });
-            }
-            break;
-          }
-          a.crossGo = true; a.wait = 0; stat.crossStarts++;
-          if (lk.X.sig && lk.X.last !== 'red') stat.redCross++;
-        }
-        const v = a.vCur * (crossing ? 1.6 : 1);
-        a.pt += v * dt;
-        let seg = a.pathL[a.pi + 1] - a.pathL[a.pi];
-        while (a.pt >= seg && a.pi < a.path.length - 1) {
-          a.pt -= seg; a.pi++;
-          if (lk && lk.kind === 'cross' && a.pi === lk.wait && !a.crossGo) { a.pt = 0; break; }
-          if (a.pi >= a.path.length - 1) break;
-          seg = a.pathL[a.pi + 1] - a.pathL[a.pi];
-        }
-        if (a.pi >= a.path.length - 1) { finishLink(a); break; }
-        const A = a.path[a.pi], B = a.path[a.pi + 1];
-        const t = seg > 1e-6 ? Math.min(1, a.pt / seg) : 1;
-        a.x = A[0] + (B[0] - A[0]) * t; a.z = A[1] + (B[1] - A[1]) * t; a.y = A[2] + (B[2] - A[2]) * t;
-        if (seg > 0.05) a.yaw = turnTo(a.yaw, Math.atan2(B[0] - A[0], B[1] - A[1]), dt * 7);
-        a.amp = Math.min(1, v / 1.25);
-        a.crossing = !!crossing;
-        break;
-      }
-      case ST.WAIT: break;
-      case ST.PLAZA: {
-        if (!a.tgt) { a.t += dt; a.amp = Math.max(0, a.amp - dt * 3); if (a.t > a.tEnd) plazaNext(a); break; }
-        const dx = a.tgt[0] - a.x, dz = a.tgt[1] - a.z, d = Math.hypot(dx, dz);
-        if (d < 0.3) { a.tgt = null; a.t = 0; a.tEnd = rnd() < 0.5 ? 0.5 : 2 + rnd() * 6; break; }
-        const st = Math.min(d, a.vCur * 0.9 * dt);
-        a.x += (dx / d) * st; a.z += (dz / d) * st; a.y = plazaY(a.x, a.z);
-        a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), dt * 5);
-        a.amp = Math.min(1, (a.vCur * 0.9) / 1.25);
-        break;
-      }
-      case ST.SIT:
-      case ST.STOP:
-      case ST.IDLE: {
-        a.t += dt;
-        a.amp = Math.max(0, a.amp - dt * 3);
-        if (a.st === ST.IDLE && a.lookYaw != null) a.yaw = turnTo(a.yaw, a.lookYaw, dt * 4);
-        if (a.st === ST.STOP && a.t > a.tEnd) { a.t = 0; a.tEnd = 5 + rnd() * 10; a.yaw += (rnd() - 0.5) * 0.7; }
-        if (a.st === ST.SIT && a.t > a.tEnd) standUp(a);
-        else if (a.st === ST.IDLE && a.t > a.tEnd) { a.st = ST.WALK; a.lookYaw = null; }
-        break;
-      }
-      case ST.DODGE: {
-        a.t += dt;
-        const k = Math.min(1, a.t / 0.45);
-        const e = k * (2 - k);
-        a.x = a.d0[0] + (a.d1[0] - a.d0[0]) * e; a.z = a.d0[1] + (a.d1[1] - a.d0[1]) * e;
-        a.hop = Math.sin(k * Math.PI) * 0.35;
-        a.amp = 0;
-        if (k >= 1) { a.hop = 0; startLook(a, a.threat, 1.4); }
-        break;
-      }
-      case ST.FALL: {
-        a.t += dt;
-        // נופל (0.4 שנ'), שוכב (2.2 שנ'), קם (0.9 שנ')
-        if (a.t < 0.4) { a.pitch = -(a.t / 0.4) * (Math.PI / 2); a.x += a.fv[0] * dt; a.z += a.fv[1] * dt; }
-        else if (a.t < 2.6) a.pitch = -Math.PI / 2;
-        else if (a.t < 3.5) a.pitch = -(1 - (a.t - 2.6) / 0.9) * (Math.PI / 2);
-        else { a.pitch = 0; startLook(a, a.threat, 1.2); }
-        a.amp = 0;
-        break;
-      }
-      case ST.LOOK: {
-        a.t += dt;
-        a.amp = Math.max(0, a.amp - dt * 4);
-        if (a.lookAt) {
-          const want = Math.atan2(a.lookAt.x - a.x, a.lookAt.z - a.z);
-          let d = angDiff(want, a.yaw);
-          if (Math.abs(d) > 1.0) { a.yaw = turnTo(a.yaw, want, dt * 3); d = angDiff(want, a.yaw); }
-          a.headYaw = Math.max(-1, Math.min(1, d));
-        }
-        if (a.t > a.tEnd) { a.headYaw = 0; a.pose = 0; backToLane(a); }
-        break;
-      }
-      default: break;
-    }
+    const st = a.st;
+    if (st === ST.WALK) { if (stepWalk(a, dt)) return; }
+    else if (st === ST.LINK) stepLink(a, dt);
+    else if (st === ST.PLAZA) stepPlaza(a, dt);
+    else if (st === ST.SIT || st === ST.STOP || st === ST.IDLE) stepStand(a, dt);
+    else if (st === ST.DODGE) stepDodge(a, dt);
+    else if (st === ST.FALL) stepFall(a, dt);
+    else if (st === ST.LOOK) stepLook(a, dt);
     if (a.amp > 0.02) a.ph = (a.ph + dt * (a.vCur * (a.crossing ? 1.6 : 1)) / (1.45 * (a.look.h / 1.75)) * TAU) % (TAU * 1000);
+  }
+  // סיבוב הדרגתי של a.yaw אל want (turnTo, והמספרים דרך _tn ולא כארגומנטים של פונקציה שלא נכנסת ב-inline)
+  function turn(a, want, k) { _tn.want = want; _tn.k = k; turnYaw(a, _tn); }
+  // true — עבר למצב אחר (ספסל, חנות, חלון ראווה) וגמר את הצעד
+  function stepWalk(a, dt) {
+    const l = a.lane;
+    let v = a.vCur;
+    a.s += a.dir * v * dt;
+    // ספסל / חנות / חלון ראווה — בדרך
+    if (a.cooldown <= 0) { a.cooldown = 1.5; if (strollStop(a, l)) return true; }
+    if (a.offT === a.offT) sideStep(a, dt);
+    if (a.s >= l.len || a.s <= 0) { a.s = Math.max(0, Math.min(l.len, a.s)); chooseAtEnd(a); }
+    const p = sampleLane(l, a.s, _ls);
+    a.x = p.x + p.nx * a.off; a.z = p.z + p.nz * a.off; a.y = p.y;
+    turn(a, Math.atan2(p.tx * a.dir, p.tz * a.dir), dt * 6);
+    a.amp = Math.min(1, v / 1.25);
+    return false;
+  }
+  // עקיפת מכשול (avoidStanding): מתקרבים בהדרגה להיסט a.offT
+  function sideStep(a, dt) { const st = 1.1 * dt, d = a.offT - a.off; a.off = Math.abs(d) <= st ? a.offT : a.off + Math.sign(d) * st; }
+  function strollStop(a, l) {
+    const sTo = a.s + a.dir * 1.2;
+    for (const b of l.benches) {
+      if (Math.abs(b.s - sTo) < 0.9 && b.busy < 2 && !(a.look.flags & F.CART) && rnd() < 0.18 && !nearAvoid(b.x, b.z)) { sitDown(a, b); return true; }
+    }
+    for (const dr of l.doors) {
+      if (Math.abs(dr.s - sTo) < 0.9 && !nearAvoid(dr.x, dr.z)) {
+        const u = rnd();
+        if (u < 0.08) { goShop(a, dr); return true; }
+        if (u < 0.16) { // מסתכל בחלון הראווה
+          a.st = ST.IDLE; a.t = 0; a.tEnd = 2.5 + rnd() * 3.5; a.lookYaw = Math.atan2(dr.ox, dr.oz); stat.looks++;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  function stepLink(a, dt) {
+    const lk = a.link;
+    const crossing = lk && ((lk.kind === 'cross' && a.pi >= lk.wait && a.pi < lk.wait + 3) || (lk.kind === 'cross-on' && a.pi < a.path.length - 2) || lk.kind === 'off-road');
+    if (lk && lk.kind === 'cross' && a.pi === lk.wait && a.pt === 0 && !a.crossGo) {
+      // ממתינים על השפה
+      if (!crossOk(lk.X, a)) {
+        a.wait += dt; a.amp = Math.max(0, a.amp - dt * 3);
+        const c2 = a.path[a.pi + 3];
+        turn(a, Math.atan2(c2[0] - a.x, c2[1] - a.z), dt * 4);
+        if (a.wait > 22) { // מסלול אחר
+          lk.X.users = Math.max(0, lk.X.users - 1);
+          const back = a.path.slice(0, a.pi + 1).reverse();
+          a.wait = 0;
+          setPath(a, back, ST.LINK, { kind: 'back', to: a.lane, toEnd: a.dir > 0 ? 1 : 0 });
+        }
+        return;
+      }
+      a.crossGo = true; a.wait = 0; stat.crossStarts++;
+      if (lk.X.sig && lk.X.last !== 'red') stat.redCross++;
+    }
+    const v = a.vCur * (crossing ? 1.6 : 1);
+    a.pt += v * dt;
+    let seg = a.pathL[a.pi + 1] - a.pathL[a.pi];
+    while (a.pt >= seg && a.pi < a.path.length - 1) {
+      a.pt -= seg; a.pi++;
+      if (lk && lk.kind === 'cross' && a.pi === lk.wait && !a.crossGo) { a.pt = 0; break; }
+      if (a.pi >= a.path.length - 1) break;
+      seg = a.pathL[a.pi + 1] - a.pathL[a.pi];
+    }
+    if (a.pi >= a.path.length - 1) { finishLink(a); return; }
+    const A = a.path[a.pi], B = a.path[a.pi + 1];
+    const t = seg > 1e-6 ? Math.min(1, a.pt / seg) : 1;
+    a.x = A[0] + (B[0] - A[0]) * t; a.z = A[1] + (B[1] - A[1]) * t; a.y = A[2] + (B[2] - A[2]) * t;
+    if (seg > 0.05) turn(a, Math.atan2(B[0] - A[0], B[1] - A[1]), dt * 7);
+    a.amp = Math.min(1, v / 1.25);
+    a.crossing = !!crossing;
+  }
+  function stepPlaza(a, dt) {
+    if (!a.tgt) { a.t += dt; a.amp = Math.max(0, a.amp - dt * 3); if (a.t > a.tEnd) plazaNext(a); return; }
+    const dx = a.tgt[0] - a.x, dz = a.tgt[1] - a.z, d = hyp(dx, dz);
+    if (d < 0.3) { a.tgt = null; a.t = 0; a.tEnd = rnd() < 0.5 ? 0.5 : 2 + rnd() * 6; return; }
+    const st = Math.min(d, a.vCur * 0.9 * dt);
+    a.x += (dx / d) * st; a.z += (dz / d) * st; a.y = plazaY(a.x, a.z);
+    turn(a, Math.atan2(dx, dz), dt * 5);
+    a.amp = Math.min(1, (a.vCur * 0.9) / 1.25);
+  }
+  function stepStand(a, dt) {
+    a.t += dt;
+    a.amp = Math.max(0, a.amp - dt * 3);
+    if (a.st === ST.IDLE && a.lookYaw === a.lookYaw) turn(a, a.lookYaw, dt * 4);
+    if (a.st === ST.STOP && a.t > a.tEnd) { a.t = 0; a.tEnd = 5 + rnd() * 10; a.yaw += (rnd() - 0.5) * 0.7; }
+    if (a.st === ST.SIT && a.t > a.tEnd) standUp(a);
+    else if (a.st === ST.IDLE && a.t > a.tEnd) { a.st = ST.WALK; a.lookYaw = NaN; }
+  }
+  function stepDodge(a, dt) {
+    a.t += dt;
+    const k = Math.min(1, a.t / 0.45);
+    const e = k * (2 - k);
+    a.x = a.d0[0] + (a.d1[0] - a.d0[0]) * e; a.z = a.d0[1] + (a.d1[1] - a.d0[1]) * e;
+    a.hop = Math.sin(k * Math.PI) * 0.35;
+    a.amp = 0;
+    if (k >= 1) { a.hop = 0; startLook(a, a.threat, 1.4); }
+  }
+  function stepFall(a, dt) {
+    a.t += dt;
+    // נופל (0.4 שנ'), שוכב (2.2 שנ'), קם (0.9 שנ')
+    if (a.t < 0.4) { a.pitch = -(a.t / 0.4) * (Math.PI / 2); a.x += a.fv[0] * dt; a.z += a.fv[1] * dt; }
+    else if (a.t < 2.6) a.pitch = -Math.PI / 2;
+    else if (a.t < 3.5) a.pitch = -(1 - (a.t - 2.6) / 0.9) * (Math.PI / 2);
+    else { a.pitch = 0; startLook(a, a.threat, 1.2); }
+    a.amp = 0;
+  }
+  function stepLook(a, dt) {
+    a.t += dt;
+    a.amp = Math.max(0, a.amp - dt * 4);
+    if (a.lookAt) {
+      const want = Math.atan2(a.lookAt.x - a.x, a.lookAt.z - a.z);
+      let d = angDiff(want, a.yaw);
+      if (Math.abs(d) > 1.0) { turn(a, want, dt * 3); d = angDiff(want, a.yaw); }
+      a.headYaw = Math.max(-1, Math.min(1, d));
+    }
+    if (a.t > a.tEnd) { a.headYaw = 0; a.pose = 0; backToLane(a); }
   }
   function finishLink(a) {
     const lk = a.link;
@@ -679,7 +713,8 @@ export function createPedSim(ctx) {
     }
     for (let j = nv; j < vnear.length; j++) if (vnear[j].id === vid) pv = vnear[j];
     if (!nMoving && !(horn && pv)) return;
-    for (const a of agents) {
+    for (let ai = 0; ai < agents.length; ai++) {
+      const a = agents[ai];
       if (a.st === ST.FALL || a.st === ST.DODGE || a.st === ST.INSIDE || a.st === ST.SIT) continue;
       for (let j = 0; j < nv; j++) {
         const sp = rcSp[j];
@@ -697,11 +732,12 @@ export function createPedSim(ctx) {
         // סכנה: הרכב יגיע אליו בתוך ~1.3 שנ'
         if (Math.abs(lat) < hw + 0.9 && along > hl - 0.5 && along < hl + sp * 1.3 + 2.5) { dodge(a, v, fx, fz, lat, hw); break; }
       }
-      if (horn && pv && a.st !== ST.LOOK && a.st !== ST.FALL && a.st !== ST.DODGE && !a.crossing) {
-        const d = Math.hypot(a.x - pv.x, a.z - pv.z);
-        if (d < 35 && rnd() < dt * 6) { startLook(a, pv, 1.6 + rnd()); if (rnd() < 0.25) a.pose = 4; stat.looks++; }
-      }
+      if (horn && pv && a.st !== ST.LOOK && a.st !== ST.FALL && a.st !== ST.DODGE && !a.crossing) hearHorn(a, pv, dt);
     }
+  }
+  function hearHorn(a, pv, dt) {
+    const d = hyp(a.x - pv.x, a.z - pv.z);
+    if (d < 35 && rnd() < dt * 6) { startLook(a, pv, 1.6 + rnd()); if (rnd() < 0.25) a.pose = 4; stat.looks++; }
   }
   function onRoadAt(x, z, y) { return !!(pn.FP && pn.FP.yAt(x, z, y) != null); }
   // באמצע מעבר חצייה: אחרי ההתחמקות ממשיכים את החצייה אל הצד השני (לא חוזרים באלכסון על הכביש)
@@ -741,19 +777,26 @@ export function createPedSim(ctx) {
 
   // ---------- הפרדה: לא נכנסים זה בזה (אותו נתיב, אותו כיוון) ----------
   // r3-perf-cpu: המפה והרשימות נשמרות בין הקריאות (בלי Map ומערכים חדשים כל 4 צעדים); מתאפסת כשהיא גדלה מדי
-  const byLane = new Map();
+  const byLane = new Map(), laneLists = [];
   function separate() {
-    if (byLane.size > 400) byLane.clear();
-    for (const l of byLane.values()) l.length = 0;
-    for (const a of agents) {
+    if (byLane.size > 400) { byLane.clear(); laneLists.length = 0; }
+    for (let i = 0; i < laneLists.length; i++) laneLists[i].length = 0;
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
       a.vCur = a.v * (rainHurry && !(a.look.umb) ? 1.3 : 1);
       if (a.st !== ST.WALK) continue;
-      let l = byLane.get(a.lane); if (!l) byLane.set(a.lane, (l = [])); l.push(a);
+      let l = byLane.get(a.lane);
+      if (!l) { l = []; byLane.set(a.lane, l); laneLists.push(l); }
+      l.push(a);
     }
-    for (const list of byLane.values()) {
-      if (list.length < 2) continue;
-      for (const a of list) for (const b of list) {
-        if (a === b) continue;
+    for (let i = 0; i < laneLists.length; i++) if (laneLists[i].length > 1) separateLane(laneLists[i]);
+  }
+  function separateLane(list) {
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = 0; j < list.length; j++) {
+        if (i === j) continue;
+        const b = list[j];
         const ahead = (b.s - a.s) * a.dir;
         if (ahead <= 0 || ahead > 1.4) continue;
         if (b.dir === a.dir) { if (Math.abs(a.off - b.off) < 0.45) a.vCur = Math.min(a.vCur, b.vCur * 0.95); }
@@ -763,8 +806,8 @@ export function createPedSim(ctx) {
   }
 
   // ---------- מכשול על המדרכה: רכב שעומד עליה, או השחקן ברגל — עוקפים; אין מקום — חוזרים (קודם עברו דרכם) ----------
-  // a.offT — ההיסט לרוחב המדרכה שאליו הולכים בהדרגה (stepAgent); null — בלי עקיפה
-  const lp = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, i: 0 };
+  // a.offT — ההיסט לרוחב המדרכה שאליו הולכים בהדרגה (sideStep); NaN — בלי עקיפה (השדה נשאר מספר עשרוני: בלי הקצאות)
+  const lp = { x: 0.5, y: 0.5, z: 0.5, tx: 0.5, tz: 0.5, nx: 0.5, nz: 0.5, i: 0 };
   function around(a, x, z, h, hl, hw) {
     const l = a.lane, dx = x - a.x, dz = z - a.z;
     sampleLane(l, a.s, lp);
@@ -777,13 +820,14 @@ export function createPedSim(ctx) {
     const lim = l.w * 0.5 - 0.2, o1 = co - el, o2 = co + el;
     const ok1 = Math.abs(o1) <= lim, ok2 = Math.abs(o2) <= lim;
     if (ok1 || ok2) { a.offT = ok1 && (!ok2 || Math.abs(o1 - a.off) <= Math.abs(o2 - a.off)) ? o1 : o2; if (Math.abs(a.off - co) < el - 0.1 && al - ea < 0.7) a.vCur = 0.15; return true; }
-    if (al - ea < 0.9 && al > 0) { a.dir = -a.dir; a.offT = null; stat.uturns++; } // המדרכה חסומה כולה
+    if (al - ea < 0.9 && al > 0) { a.dir = -a.dir; a.offT = NaN; stat.uturns++; } // המדרכה חסומה כולה
     return true;
   }
   function avoidStanding() {
     const P = api('player'), foot = P && P.mode && P.mode() === 'foot' ? playerPos() : null;
-    for (const a of agents) {
-      if (a.st !== ST.WALK || !a.lane) { a.offT = null; continue; }
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a.st !== ST.WALK || !a.lane) { a.offT = NaN; continue; }
       let hit = false;
       if (foot && (foot.x - a.x) ** 2 + (foot.z - a.z) ** 2 < 9) hit = around(a, foot.x, foot.z, 0, 0.3, 0.3);
       for (let j = 0; j < vnear.length && !hit; j++) {
@@ -792,7 +836,7 @@ export function createPedSim(ctx) {
         const big = isBig(v.type || '');
         hit = around(a, v.x, v.z, v.heading, big ? 4.5 : 2.35, big ? 1.25 : 0.95);
       }
-      if (!hit && a.offT != null) { a.offT = a.dir * Math.min(a.look.k, a.lane.w * 0.5 - 0.35); if (Math.abs(a.offT - a.off) < 0.02) a.offT = null; }
+      if (!hit && a.offT === a.offT) { a.offT = a.dir * Math.min(a.look.k, a.lane.w * 0.5 - 0.35); if (Math.abs(a.offT - a.off) < 0.02) a.offT = NaN; }
     }
   }
 
@@ -814,10 +858,10 @@ export function createPedSim(ctx) {
     tick++; simT += dt;
     if (tick % 30 === 1) checkInside();
     if (inside) { zact.length = 0; return; }
-    const q = Q[qual];
+    const q = qCfg;
     const pp = playerPos();
     const px = pp.x, pz = pp.z;
-    const jump = lastPX == null || Math.hypot(px - lastPX, pz - lastPZ) > 120;
+    const jump = lastPX == null || hyp(px - lastPX, pz - lastPZ) > 120;
     lastPX = px; lastPZ = pz;
     if (jump) { while (agents.length) removeAgent(agents.length - 1); for (const s of stops) s.n = 0; candT = -10; }
     if (simT - avoidT > 2) { avoidT = simT; refreshAvoid(); const R = api('render'); const w = R && R.wetness ? R.wetness() : 0; rainHurry = Number.isFinite(w) && w > 0.35; }
@@ -835,8 +879,8 @@ export function createPedSim(ctx) {
       for (let i = 0; i < (jump ? 30 : 1); i++) spawnPlaza(px, pz, q.R, ci, jump);
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
-        const d = Math.hypot(a.x - px, a.z - pz);
-        const seen = ci && inView(ci, a.x, a.z, 0.1) && Math.hypot(a.x - ci.x, a.z - ci.z) < 90;
+        const d = hyp(a.x - px, a.z - pz);
+        const seen = ci && inView(ci, a.x, a.z, 0.1) && hyp(a.x - ci.x, a.z - ci.z) < 90;
         if (a.gone || d > q.R + 60 || (d > q.R + 15 && !seen) || (walkers > want + 4 && d > q.R * 0.7 && !seen && !a.stop && !a.plaza)) { if (!a.stop || d > q.R) { const w = !a.stop && !a.plaza; removeAgent(i); if (w) walkers--; } }
       }
     }
@@ -859,7 +903,7 @@ export function createPedSim(ctx) {
     if (!graph || !meshes) return;
     const t0 = performance.now();
     const ci = camInfo();
-    const q = Q[qual];
+    const q = qCfg;
     const N = meshes.near, Fm = meshes.far;
     let nn = 0, nf = 0;
     if (ci && enabled && !inside) {
@@ -868,14 +912,18 @@ export function createPedSim(ctx) {
       meshes.material.userData.glow.value = night ? 0.16 : 0;
       // הקרובים ביותר — ברמת הפירוט הגבוהה (עד q.near), השאר ברחוקה
       vis.length = 0;
-      for (const a of agents) {
+      viewLim(ci, 0.12);
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
         if (a.st === ST.INSIDE) continue;
-        const d = Math.hypot(a.x - ci.x, a.z - ci.z);
-        if (d > q.farD || (!noCull && !inView(ci, a.x, a.z, 0.12))) continue;
+        // (כמו inView — אותו חישוב, כאן במקום: רץ לכל הולך רגל בכל פריים)
+        const dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; vis.push(a);
       }
       vis.sort(byD);
-      for (const a of vis) {
+      for (let i = 0; i < vis.length; i++) {
+        const a = vis[i];
         let M, k;
         if (a._d < q.nearD && nn < q.near) { M = N; k = nn++; } else if (nf < Fm.instanceMatrix.count) { M = Fm; k = nf++; } else continue;
         writeInstance(M, k, a, rainHurry);
@@ -888,9 +936,16 @@ export function createPedSim(ctx) {
   }
   function markInst(M) {
     if (!M.count) return;
-    M.instanceMatrix.needsUpdate = true;
-    M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16);
-    for (let i = 0; i < INST_ATTRS.length; i++) { const at = M.geometry.attributes[INST_ATTRS[i]]; at.needsUpdate = true; at.clearUpdateRanges(); at.addUpdateRange(0, M.count * 4); }
+    markRange(M.instanceMatrix, M.count * 16);
+    const A = M.geometry.attributes;
+    markRange(A.iShirt, M.count * 4); markRange(A.iPants, M.count * 4); markRange(A.iSkin, M.count * 4); markRange(A.iAcc, M.count * 4); markRange(A.iAnim, M.count * 4);
+  }
+  // כמו clearUpdateRanges + addUpdateRange(0, count), עם אותו אובייקט טווח בכל פריים
+  function markRange(at, count) {
+    const r = at._tcR || (at._tcR = { start: 0, count: 0 });
+    r.start = 0; r.count = count;
+    at.needsUpdate = true;
+    at.updateRanges.length = 0; at.updateRanges.push(r);
   }
   function writeInstance(M, k, a, rain) {
     const L = a.look;
@@ -967,10 +1022,15 @@ export function createPedSim(ctx) {
     return { ready: !!graph, inside, count: apiObj.count(), near: meshes ? meshes.near.count : 0, far: meshes ? meshes.far.count : 0, want: graph ? targetCount() : 0, quality: qual,
       graph: graph ? graph.stats : null, states, stats: { ...stat, ms: +stat.ms.toFixed(3), maxMs: +stat.maxMs.toFixed(2), frameMs: +stat.frameMs.toFixed(3) } };
   }
-  function setQuality(qq) { if (Q[qq]) qual = qq; }
+  function setQuality(qq) { if (Q[qq]) { qual = qq; qCfg = Q[qq]; } }
   function dispose() { if (group) { try { api('render').remove(group); } catch { /* מתעלמים */ } } }
   return { init, update, frame, api: apiObj, snapshot, setQuality, dispose };
 }
 
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
-function turnTo(cur, want, k) { const d = angDiff(want, cur); return cur + d * Math.min(1, k); }
+function turnYaw(a, T) {
+  let d = T.want - a.yaw;
+  while (d > Math.PI) d -= TAU;
+  while (d < -Math.PI) d += TAU;
+  a.yaw = a.yaw + d * Math.min(1, T.k);
+}

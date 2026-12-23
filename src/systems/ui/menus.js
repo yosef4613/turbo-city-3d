@@ -46,10 +46,10 @@ export function createMenus(U) {
     if (M.logo || U.test && !U.params.has('logo') && U.params.get('test') !== 'ui') return;
     M.logo = 'loading';
     try {
-      const L = await import('../../ui/logo.js');
+      const L = await import('../../ui/logo_view.js'); // ב-Worker (אותו אחד של מסך הטעינה)
       if (M.kind !== 'title') { M.logo = null; return; }
-      M.logo = L.mountLogo(logoBox, { fps: () => (M.kind === 'title' ? (U.test ? 8 : 30) : 0), dpr: 1.25 });
-      L.logoReady().then((d) => { if (d) logoBox.classList.add('ready'); });
+      M.logo = L.mountLogoView(logoBox, { fps: () => (M.kind === 'title' ? (U.test ? 8 : 30) : 0), dpr: 1.25 });
+      M.logo.ready.then((ok) => { if (ok) logoBox.classList.add('ready'); });
     } catch { M.logo = null; }
   }
 

@@ -431,6 +431,7 @@ export default function createRender() {
   // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
   // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
   let hold = 0;
+  let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
   async function holdForPrograms() {
     if (!live || lost) return;
@@ -441,6 +442,7 @@ export default function createRender() {
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
+      updateEnv(true); // השיידר של שמי מפת הסביבה תלוי באיכות (sky.js TC_FBM_OCT) — עכשיו, ולא בעדכון הבא באמצע נסיעה
       await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000 });
     } catch (err) { ctx.warn('קומפילציה אחרי החלפת איכות נכשלה', err && err.message); }
     if (id !== hold) return; // הוחלפה שוב בינתיים
@@ -571,7 +573,7 @@ export default function createRender() {
   }
   // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
   function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
-  function scanMats() { if (renderer && !lost) variants.scan(scene); }
+  function scanMats() { if (renderer && !lost) variants.scan(scene, true); }
   function scanShadows() { if (renderer && !lost) shadows.scan(scene); }
   function syncSharpen() {
     if (!post || !post.setSharpen || !renderer) return;
@@ -816,6 +818,13 @@ export default function createRender() {
     },
   };
 
+  function bakeWater(lakes) {
+    scene.remove(water.mesh); water.dispose();
+    water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
+    scene.add(water.mesh);
+    if (seen) seen.attach(water.mesh, camera);
+  }
+
   return {
     id: 'render',
     needs: ['core'],
@@ -889,6 +898,8 @@ export default function createRender() {
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
+      // בדיקת שגיאות שיידר: 4 שאילתות סינכרוניות לכל תוכנית (מחכות לכרטיס) — רק בבדיקות; במשחק הדפדפן מדווח בעצמו
+      renderer.debug.checkShaderErrors = !!ctx.sync || !!(ctx.params && ctx.params.has('diag'));
       sortActive = ctx.params.get('ro') !== '0';
       if (sortActive) renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
@@ -901,7 +912,7 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
-      water = createWater({ quality, weak, refl: wrefl });
+      water = createWater({ quality, weak, refl: wrefl, lakes: 'later' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
@@ -944,12 +955,7 @@ export default function createRender() {
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
-        if (Array.isArray(lakes) && lakes.length) {
-          scene.remove(water.mesh); water.dispose();
-          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
-          scene.add(water.mesh);
-          if (seen) seen.attach(water.mesh, camera);
-        }
+        if (water.bare || (Array.isArray(lakes) && lakes.length)) bakeWater(Array.isArray(lakes) && lakes.length ? lakes : null);
       });
 
       applyLighting();
@@ -1102,8 +1108,18 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
+    // הגשה מוקדמת (r4-load): כל מה שכבר בסצנה נשלח לקומפילציה בזמן שהעיר מחכה ל-Worker; ה-prewarm עצמו מחכה לתוצאה
+    prewarmEarly() {
+      if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
+      applyLighting();
+      camera.updateMatrixWorld();
+      shadows.update(shadowDir(), lightC, curLight.int);
+      return (early = precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true }));
+    },
     async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
+      if (early) await early.catch(() => null);
+      if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);

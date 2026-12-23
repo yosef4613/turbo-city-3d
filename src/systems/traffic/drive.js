@@ -9,13 +9,18 @@ import { pointAt, project } from './lanes.js';
 export const STOP_GAP = 0.7;
 const TAU = Math.PI * 2;
 
-export function idm(v, v0, gap, dv, p) {
+// סבב 4 (הקצאות): הגוף גדול מכדי להיכנס ב-inline אצל כל הקוראים, וכל מספר עשרוני שעובר בקריאה כזו "נארז" (4 ארגומנטים
+// והתוצאה, לכל רכב בכל צעד) — לכן המספרים עוברים דרך _io, ו-idm עצמה היא עטיפה קטנה. אותו חישוב
+const _io = new Float64Array(5);
+export function idm(v, v0, gap, dv, p) { _io[0] = v; _io[1] = v0; _io[2] = gap; _io[3] = dv; idmBody(p); return _io[4]; }
+function idmBody(p) {
+  const v = _io[0], v0 = _io[1], gap = _io[2], dv = _io[3];
   const vv = v < 0 ? 0 : v;
   const free = 1 - Math.pow(vv / Math.max(0.5, v0), 4);
-  if (gap >= 1e8) return Math.max(-9, p.a * free);
+  if (gap >= 1e8) { _io[4] = Math.max(-9, p.a * free); return; }
   const ss = p.s0 + Math.max(0, vv * p.T + (vv * dv) / (2 * Math.sqrt(p.a * p.b)));
   const g = gap < 0.05 ? 0.05 : gap;
-  return Math.max(-9, p.a * (free - (ss / g) * (ss / g)));
+  _io[4] = Math.max(-9, p.a * (free - (ss / g) * (ss / g)));
 }
 
 // רמזור: מצב לכל שלב בזמן t. מחזור: ירוק0, צהוב, אדום־לכולם, ירוק1, צהוב, אדום־לכולם
@@ -37,9 +42,9 @@ export function sigState(sg, phase, t) {
 export function createDriver(env) {
   const { net } = env;
   const L = net.lanes;
-  const tmp = { x: 0, z: 0, tx: 0, tz: 0, i: 0 };
-  const tmp2 = { x: 0, z: 0, tx: 0, tz: 0, i: 0 };
-  const pr = { s: 0, d: 0, i: 0, dist: 0 };
+  const tmp = { x: 0.5, z: 0.5, tx: 0.5, tz: 0.5, i: 0 }; // (0.5 — שדות עשרוניים ב-V8 מההתחלה; תמיד נכתבים לפני קריאה)
+  const tmp2 = { x: 0.5, z: 0.5, tx: 0.5, tz: 0.5, i: 0 };
+  const pr = { s: 0.5, d: 0.5, i: 0, dist: 0.5 };
   let step = 0;
   // קטע טבעת → המחברים שנכנסים לכיכר בסופו (למי שבטבעת: מישהו מחכה שם הרבה — נותנים לאחד להיכנס)
   const ringIn = new Map();
@@ -527,7 +532,8 @@ export function createDriver(env) {
   }
 
   // ---------- חיפוש מוביל ----------
-  const lead = { gap: 1e9, v: 0, who: null, kind: '', hz: 0 };
+  const lead = { gap: 0.5, v: 0.5, who: null, kind: '', hz: 0.5 };
+  lead.gap = 1e9; lead.v = 0; lead.hz = 0;
   function considerLead(gap, v, who, kind) {
     if (gap < lead.gap) { lead.gap = gap; lead.v = v; lead.who = who; lead.kind = kind; }
   }
@@ -565,7 +571,7 @@ export function createDriver(env) {
           }
           // איפה שהשחקן יהיה בעוד רגע (רכה): רק מי שעוד יכול לעצור לפני כן. מי שכבר קרוב — ממשיך ומפנה, לא נעמד בדרכו
           if (c.pseudo && c.soft && rel - c.len / 2 - front < (a.v * a.v) / 9 + 1.5) continue;
-          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + 0.7) continue;
+          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.15 : 0.7)) continue;
           considerLead(rel - c.len / 2 - front, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
           break;
         }

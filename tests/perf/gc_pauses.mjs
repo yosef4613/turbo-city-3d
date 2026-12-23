@@ -20,6 +20,7 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const Q = arg('--q', 'low'), SEC = Number(arg('--sec', 60)), RATE = Number(arg('--rate', 4)), LIMIT = Number(arg('--limit', 30));
 const SEGS = arg('--seg', 'drive').split(',');
+const FORCE = Number(arg('--force', 0));
 const jsonOut = arg('--json', null), DRAW = argv.includes('--draw');
 const DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
 
@@ -161,6 +162,12 @@ cdp.on('Tracing.dataCollected', ({ value }) => { for (const e of value) if (e.na
 const results = {};
 for (const seg of SEGS) {
   if (!SEG[seg]) { console.log('קטע לא מוכר: ' + seg); continue; }
+  // ‏--force <מ"ב> — זבל נוסף לכל פריים, ששורד עד הערימה הישנה: הרבה איסופים גדולים בריצה קצרה (סטטיסטיקה על משך האיסוף,
+  // שתלוי בערימה החיה של המשחק). בלי זה יש איסוף גדול אחד או שניים בדקה, והמספר קופץ בין ריצות
+  if (FORCE) await page.evaluate((mb) => {
+    const S = window.__GCP, f = S.frame, ring = new Array(24).fill(null); let k = 0;
+    S.frame = async function (...a) { const o = new Array(Math.round(mb * 131072 / 16)); for (let i = 0; i < o.length; i++) o[i] = [i, i]; ring[k++ % ring.length] = o; return f.apply(this, a); };
+  }, FORCE);
   await page.evaluate(`(async () => { window.__body = await (${SEG[seg].toString()})(${SEC}); window.__noDraw = ${!DRAW}; gc(); gc(); window.__GCP.steps = 0; window.__GCP.frames = 0; window.__GCP.track = []; })()`);
   const live0 = await cdp.send('Runtime.getHeapUsage');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
@@ -214,6 +221,8 @@ function analyze(ev, info) {
       kind, name: t.name, ms: (t.end - t.ts) / 1000, at: (t.ts - mark.ts) / 1e6, reason,
       before: g?.args.usedHeapSizeBefore ?? null, after: g?.args.usedHeapSizeAfter ?? null,
       inner: [...new Set(t.inner.map((x) => x.name))].slice(0, 12),
+      // פירוט העצירה: זמן מצטבר לכל שלב פנימי (מקוננים — לא לסכום)
+      parts: (t.end - t.ts) > 15000 ? Object.entries(t.inner.reduce((a, x) => { a[x.name] = (a[x.name] || 0) + (x.end - x.ts) / 1000; return a; }, {})).filter((x) => x[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => [k, Math.round(v * 10) / 10]) : undefined,
     };
   }).filter((p) => p.at >= 0 && p.at <= info.wall + 1);
   return { pauses };
@@ -258,6 +267,8 @@ for (const [seg, r] of Object.entries(results)) {
   over += r.table['סה"כ'].over;
   console.log('הארוכים ביותר:');
   for (const p of [...r.pauses].sort((a, b) => b.ms - a.ms).slice(0, 8)) console.log(`  ${r1(p.ms)} מ"ש ${p.kind}${p.reason ? ` [${p.reason}]` : ''}${p.before != null ? ` ${MB(p.before)}→${MB(p.after)} מ"ב` : ''} @${r1(p.at)}ש' (${p.name})`);
+  // ‏--detail — ממה מורכבות העצירות הארוכות
+  if (argv.includes('--detail')) for (const p of [...r.pauses].filter((x) => x.parts && x.kind === 'MajorGC').sort((a, b) => b.ms - a.ms).slice(0, 3)) console.log(`  פירוט ${r1(p.ms)} מ"ש: ${p.parts.map(([k, v]) => `${k.replace('V8.GC', '')} ${v}`).join(' · ')}`);
   const reasons = {};
   for (const p of r.pauses) { const k = `${p.kind} ${p.reason || '—'}`; reasons[k] = (reasons[k] || 0) + 1; }
   console.log('סיבות: ' + Object.entries(reasons).map(([k, v]) => `${k} ×${v}`).join(' · '));

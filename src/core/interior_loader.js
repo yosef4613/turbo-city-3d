@@ -32,7 +32,7 @@ const BG_SLICE = 8;              // מ"ש לפריים ברקע, אחרי הפר
 const FG_SLICE = 26;            // מ"ש — פרוסה מאחורי מסך המעבר
 const STILL_MS = 700;           // רכב שעומד כך הרבה זמן — כנראה חונים ונכנסים
 const GAP_FRAMES = 3;           // ברקע: שיידר אחד בכל כמה פריימים (yield GAP)
-const MAX_MS = 60000;           // גג לכניסה: אחריו מוותרים, והשליטה חוזרת לשחקן
+const STUCK_MS = 60000;         // הבנייה לא התקדמה אף צעד הרבה זמן: מוותרים, והשליטה חוזרת לשחקן. מחשב חלש שמתקדם לאט — ממשיך
 const STEP_WARN = 15;
 
 const now = () => performance.now();
@@ -66,6 +66,26 @@ function driving(ctx) {
   return drv;
 }
 const frames = async (n) => { for (let i = 0; i < n; i++) await nextFrame(); };
+
+// מריץ גנרטור של צעדים בקצב נתון, גם מחוץ ל"מקום": pace() → { ms — כמה עבודה ברצף, frame — לחכות לפריים (רקע) או רק לנשום
+// (מאחורי מסך) }. צעד שמחזיר הבטחה — מחכים לה. stop() → true מבטל. מחזיר true כשהסתיים
+export async function runSteps(it, { pace = () => ({ ms: BG_SLICE, frame: true }), stop = null, on = null } = {}) {
+  let v;
+  for (;;) {
+    const p = pace();
+    await (p.frame ? nextFrame() : breathe());
+    if (stop && stop()) { try { it.return(); } catch { /* */ } return false; }
+    const t0 = now();
+    do {
+      const s0 = now(), r = it.next(v); v = undefined;
+      if (on) on(now() - s0);
+      if (r.done) return true;
+      if (r.value === GAP && p.frame) { await frames(GAP_FRAMES - 1); break; }
+      if (isP(r.value)) { v = await r.value; break; }
+    } while (now() - t0 + 1 < p.ms);
+  }
+}
+
 
 export function createInteriorLoader(ctx, spec) {
   const { id, build, drop: dropT = () => {}, variant = () => '', keep = true } = spec;
@@ -182,14 +202,14 @@ export function createInteriorLoader(ctx, spec) {
   // ---------- מאחורי מסך המעבר ----------
   let fg = null;
   async function pumpFg() {
-    const t00 = now();
+    const t00 = now(); let alive = t00;
     try {
       while (gen) {
         const t0 = now();
         let r = 'ok';
-        while (gen && !pend && now() - t0 < FG_SLICE) { r = step(); if (r === 'wait' || r === 'done') break; }
+        while (gen && !pend && now() - t0 < FG_SLICE) { r = step(); alive = now(); if (r === 'wait' || r === 'done') break; }
         if (!gen) break;
-        if (now() - t00 > MAX_MS) { const g = gen; settle(new Error('הבנייה ארכה יותר מדי')); try { g.return(); } catch { /* */ } break; }
+        if (now() - alive > STUCK_MS) { const g = gen; settle(new Error('הבנייה נתקעה')); try { g.return(); } catch { /* */ } break; }
         if (pend) { const p = pend; await Promise.race([p.then(() => {}, () => {}), new Promise((q) => setTimeout(q, 1000))]); } else await breathe();
       }
     } finally { fg = null; st.mode = ''; st.fgMs = Math.round(now() - t00); }
@@ -288,11 +308,13 @@ export function dropAllInteriors() { for (const m of ALL.values()) if (!m.busy()
 
 // ---------- לכרטיס המסך, צעד אחר צעד ----------
 // אטלס גדול (קנבס): הקצאה בלי תוכן, ואז רצועות. בסוף — mipmaps. הטקסטורה נשארת CanvasTexture רגילה (needsUpdate עובד).
+// כל מה ש-drawImage מקבל: קנבס, OffscreenCanvas (הקנבסים של quarry/brands), ImageBitmap, תמונה
+const drawable = (i) => ['HTMLCanvasElement', 'OffscreenCanvas', 'ImageBitmap', 'HTMLImageElement'].some((k) => typeof globalThis[k] === 'function' && i instanceof globalThis[k]);
 export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
   const img = tex && tex.image;
   if (!renderer || !tex || !img || typeof renderer.initTexture !== 'function') return;
   const W = img.width, H = img.height, src = tex.source;
-  if (!(img instanceof HTMLCanvasElement) || H <= rows || W > renderer.capabilities.maxTextureSize || H > renderer.capabilities.maxTextureSize) { renderer.initTexture(tex); yield; return; }
+  if (!drawable(img) || H <= rows || W > renderer.capabilities.maxTextureSize || H > renderer.capabilities.maxTextureSize) { renderer.initTexture(tex); yield; return; }
   const mips = tex.generateMipmaps;
   const c = document.createElement('canvas'); c.width = W; c.height = rows;
   const g = c.getContext('2d', { willReadFrequently: true });

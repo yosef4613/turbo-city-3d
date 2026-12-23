@@ -87,13 +87,13 @@ export function createGroundSim({ layout, rng, emit }) {
     for (let i = 1; i < out.length; i++) out[i].s = out[i - 1].s + Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z);
     return { pts: out, s0: 12 };
   }
-  const _q = {};
+  const _q = {}, _q2 = {};
   function stepDrive(v, dt, planes) {
     const g = v.legs[v.li], P = g.path, end = P[P.length - 1].s;
     // מהירות: עצירה בסוף הקטע, האטה בפניות, ו-2.5 מ'/שנ׳ ב-12 המטרים האחרונים של הנסיעה
     let vt = g.rev ? 2.2 : v.vmax;
     const last = v.li === v.legs.length - 1;
-    const a = sampleAt(P, v.s, _q).h, b = sampleAt(P, Math.min(end, v.s + 8), {}).h;
+    const a = sampleAt(P, v.s, _q).h, b = sampleAt(P, Math.min(end, v.s + 8), _q2).h;
     const turn = Math.abs(dAng(a, b));
     if (turn > 0.25) vt = Math.min(vt, 3); else if (turn > 0.08) vt = Math.min(vt, 4.5);
     if (last && end - v.s < 14 && !g.rev) vt = Math.min(vt, 2.5);
@@ -377,7 +377,7 @@ export function createGroundSim({ layout, rng, emit }) {
       if (v.state === 'gone') { freeSlot(v.slot); if (v.kind === 'bus') idleBus.busy = Math.max(0, idleBus.busy - 1); if (v.ta && v.ta.veh[v.name] === v) v.ta.veh[v.name] = null; vehicles.splice(i, 1); }
     }
     for (let i = workers.length - 1; i >= 0; i--) if (workers[i].gone) workers.splice(i, 1);
-    for (const [id, ta] of tas) if (ta.gone && !Object.values(ta.veh).some(Boolean) && !ta.workers.some((w) => !w.gone)) tas.delete(id);
+    for (const ta of tas.values()) if (ta.gone && !Object.values(ta.veh).some(Boolean) && !ta.workers.some((w) => !w.gone)) tas.delete(ta.id);
   }
 
   function stepTA(ta, dt) {
@@ -386,7 +386,10 @@ export function createGroundSim({ layout, rng, emit }) {
     if (p.phase === 'parked' || p.phase === 'docking') ta.t += dt;
     while (ta.events.length && ta.events[0].at <= ta.t) ta.events.shift().fn();
     // סיום עבודה של כל כלי לפי הלוח (המזוודות — כשהעגלה התמלאה/התרוקנה)
-    for (const [name, sv] of Object.entries(ta.P.svc)) {
+    // הרשימה קבועה לכל סבב (planFor) — Object.entries פעם אחת, לא בכל צעד
+    const E = ta.svcE || (ta.svcE = Object.entries(ta.P.svc));
+    for (let i = 0; i < E.length; i++) {
+      const name = E[i][0], sv = E[i][1];
       const v = ta.veh[name];
       if (!v || v.state !== 'work' || sv.end == null) continue;
       let done = ta.t >= sv.end;
@@ -408,7 +411,8 @@ export function createGroundSim({ layout, rng, emit }) {
     }
     // מוכן לדחיפה: כל השירותים גמרו (חוץ מחשמל) והזמן עבר
     if (!ta.ready) {
-      const busy = Object.entries(ta.P.svc).some(([n, sv]) => n !== 'push' && n !== 'gpu' && sv.at != null && !ta.done[n]);
+      let busy = false;
+      for (let i = 0; i < E.length && !busy; i++) { const n = E[i][0]; busy = n !== 'push' && n !== 'gpu' && E[i][1].at != null && !ta.done[n]; }
       if (!busy && ta.t >= ta.P.S.dwell - 10) ta.ready = true;
     }
   }

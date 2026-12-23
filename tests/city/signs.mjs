@@ -134,7 +134,7 @@ try {
       if (!m) return null;
       const b = m.userData.board, it = b.items[b.items.length - 1], c = b.cells[it.cell];
       const out = document.createElement('canvas'); out.width = c.pw; out.height = c.ph;
-      out.getContext('2d').drawImage(b.canvas, c.x, c.y, c.pw, c.ph, 0, 0, c.pw, c.ph);
+      b.draw(it.cell, out, 0, 0); // הקנבס של הגיליון משתחרר אחרי ההעלאה — מציירים את התא מחדש
       return out.toDataURL('image/png');
     });
     const af = path.join(OUT, 'signs_atlas_shops.png');

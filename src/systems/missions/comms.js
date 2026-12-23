@@ -162,7 +162,12 @@ export function createComms(env) {
       }
       if (recent.size > 40) for (const [k, v] of recent) if (t - v > TOAST_DEDUPE * 2) recent.delete(k);
     },
-    reset() { queue.length = 0; cur = null; starts.clear(); toasts.length = 0; groupsDone.clear(); },
+    // טעינת שמירה: שום שורה, שיחה או הודעה מהמשחק הקודם לא ממשיכה
+    reset() {
+      const vid = cur && cur.voiceId;
+      queue.length = 0; cur = null; starts.clear(); toasts.length = 0; groupsDone.clear(); gapLeft = 0;
+      if (vid) env.api('audio').stopVoice(vid);
+    },
     charName,
   };
 }

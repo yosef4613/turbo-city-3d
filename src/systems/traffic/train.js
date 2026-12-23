@@ -291,11 +291,11 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
     }
   }
   // ---- רכבת המשא (נמל ↔ שדה התעופה) ----
-  // הקרונות ליד נקודה (לשחקן ברגל — לא עוברים דרכם)
+  // הקרונות ליד נקודה (לשחקן ברגל וברכב — לא עוברים דרכם). v — מהירות לאורך heading
   function near(x, z, r, out) {
     for (const T of trains) for (const c of T.cars) {
       const p = c.position;
-      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.3, z: p.z, heading: -c.rotation.y, len: cl, w: 2.95, h: 3.8, side: T.v > 0.5 });
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.3, z: p.z, heading: -c.rotation.y, len: cl, w: 2.95, h: 3.8, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v });
     }
     if (freight) freight.near(x, z, r, out);
   }
@@ -536,7 +536,7 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
   function near(x, z, r, out) {
     for (let k = 0; k < meshes.length; k++) {
       const p = meshes[k].position;
-      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.2, z: p.z, heading: -meshes[k].rotation.y, len: units[k].L, w: 2.9, h: 3.9, side: T.v > 0.5 });
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.2, z: p.z, heading: -meshes[k].rotation.y, len: units[k].L, w: 2.9, h: 3.9, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v * T.dir });
     }
   }
   return {
