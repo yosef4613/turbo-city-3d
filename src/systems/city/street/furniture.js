@@ -47,6 +47,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   const pois = new Hash(16);
   for (const p of world.poi || []) if (Number.isFinite(p.x)) pois.put(p.x - 5, p.z - 5, p.x + 5, p.z + 5, p);
   for (const id of ['city_square', 'mall', 'hospital', 'old_town_market']) { const p = (world.poi || []).find((q) => q.id === id); if (p) occupy(p.x + 18, p.z + 12, 1.6); } // עמודי "מוניות" (brands/local.js)
+  // מקומות שהסיפור צריך פנויים (פרקים 1–2): פתח המוסך והקופה המכוסה, הכניסה לקניון, מטה המשטרה, האולם של גדעון
+  for (const [x, z, r] of [[1419, 2184, 5], [1412, 2183, 4], [1404, 2183, 3.5], [2268, 1169, 5], [2281, 1172, 3], [2402.6, 1866.5, 3.5], [2426.7, 1730.5, 7]]) occupy(x, z, r);
   const blds = new Hash(24);
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;

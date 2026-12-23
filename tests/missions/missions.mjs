@@ -22,6 +22,7 @@ import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
 import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
 // סוגי השלבים של הפרקים: actions/ch<N>*.js (export const HANDLERS = { … }) — ב-Node אין import.meta.glob, לכן קוראים את השמות מהקוד
 const ACT_DIR = path.join(ROOT, 'src/systems/missions/actions');
+const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 const STORY_TYPES = [...BASE_TYPES, ...fs.readdirSync(ACT_DIR).filter((f) => /^ch\d.*\.js$/.test(f))
   .flatMap((f) => ((fs.readFileSync(path.join(ACT_DIR, f), 'utf8').match(/export const HANDLERS = \{([^}]*)\}/) || [])[1] || '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean))];
 
@@ -65,7 +66,7 @@ if (run('a')) {
           if (!q) { badPlace.push(s.id + ' לא נפתרה'); continue; }
           const wet = env.isWater(q.x, q.z);
           if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
-          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
+          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
           if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }

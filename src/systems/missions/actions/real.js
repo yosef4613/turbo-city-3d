@@ -360,9 +360,11 @@ export function withRealDeliver(base) {
           st.rp.list.push(p);
         }
         st.rp.n = m;
-        st.phase = 'go';
+        // כבר ברגל ליד החפץ (לקחו משהו באותו מקום) — ישר אליו, בלי לחזור לרכב
+        const q0 = E.pos(), f0 = st.rp.list[0];
+        st.phase = !q0.vid && f0 && D(q0, f0.group.position) <= 26 ? 'pick' : 'go';
       }
-      st.req = st.phase === 'go' ? { vehicle: true } : null;
+      st.req = st.phase === 'go' ? { vehicle: true } : st.phase === 'pick' ? { foot: true } : null;
     },
     tick(M, s, st, E, dt) {
       if (!s.prop) return base.tick(M, s, st, E, dt);
