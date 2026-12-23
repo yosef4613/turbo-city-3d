@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, lin } from './geo.js';
 import { LG, lightsGeo } from './mesh_car.js';
+import { mkInfo } from './specs.js';
 
 const B3 = (x, y, z) => [y, z, -x];
 const lerp = (a, c, t) => a + (c - a) * t;
@@ -32,8 +33,24 @@ export function boatOutline(b) {
   return xs.map((x) => [x, Math.max(0.02, w(x)), sheer(x)]);
 }
 
-export function buildBoat(info) {
-  const b = info.b, lv = b.lv, L = b.L, fb = b.fb, id = info.id;
+// r5-boats: כניסה אחת לכל הסירות. custom — מה שהשחקן בחר לסירה שלו: {stripe, up: {engine, tank, fishing, elec, design}} (boats/catalog.js).
+// דגם עם צורה משלו — mesh_boats5.js; אחרת הצורה של b.as (סירת הסיפור הקרובה), מתוחה למידות של הדגם.
+const AS = new Map();
+export function buildBoat(info, custom = null) {
+  const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
+  if (!info.b.as) return buildBase(info, lv);
+  if (!AS.has(info.b.as)) AS.set(info.b.as, mkInfo(info.b.as));
+  const base = AS.get(info.b.as), B0 = base.b, k = [info.b.B / B0.B, info.b.fb / B0.fb, info.b.L / B0.L];
+  const G = buildBase({ ...base, b: { ...B0, lv } }, lv);
+  if (k.some((v) => Math.abs(v - 1) > 1e-3)) {
+    for (const g of [G.shell, G.glass, G.detail, G.lights]) if (g) g.scale(k[0], k[1], k[2]);
+    for (const q of G.glows) q.p = [q.p[0] * k[0], q.p[1] * k[1], q.p[2] * k[2]];
+  }
+  return G;
+}
+
+function buildBase(info, lv) {
+  const b = info.b, L = b.L, fb = b.fb, id = info.id;
   const Bd = { shell: new GeoBuilder(), glass: new GeoBuilder(), detail: new GeoBuilder(), lights: new GeoBuilder() };
   const glows = [];
   const st = boatOutline(b), bl = L * b.shape.bow;
