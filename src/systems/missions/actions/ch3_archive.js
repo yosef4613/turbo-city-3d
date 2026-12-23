@@ -149,7 +149,7 @@ const SENT = ['"איפה שהלחם מריח והשעון מצלצל."', '"אי�
 const ANSWER = ['old', 'hills', 'marina'];
 function drawMatch(g, E, W, H, m) {
   g.fillStyle = '#d9c38c'; g.fillRect(0, 0, W, H);
-  const P = drawCity(g, E, { x0: 300, z0: 100, x1: 3900, z1: 3600 }, { x: 16, y: 148, w: W - 32, h: H - 164 });
+  const P = drawCity(g, E, { x0: 300, z0: 100, x1: 3900, z1: 4000 }, { x: 16, y: 148, w: W - 32, h: H - 164 });
   g.strokeStyle = '#6b4a22'; g.lineWidth = 6; g.strokeRect(16, 148, W - 32, H - 164);
   g.fillStyle = '#fff6de'; g.fillRect(16, 12, W - 32, 122);
   const k = Math.min(2, m.k);
