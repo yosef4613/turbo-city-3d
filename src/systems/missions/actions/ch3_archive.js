@@ -831,6 +831,8 @@ function roomLeave(st, E) {
   try { const K = roomsKit(E), mem = K && K.mem && K.mem('archive'); if (mem && mem.state && mem.state.find) mem.state.find.active = false; } catch { /* */ }
 }
 // על סף הדלת, החדר לא פתוח ולא נפתח כרגע, ואין כוכבים (אז הדלת סגורה בכוונה)
+// כבר היה בפנים ועכשיו בחוץ (יצא באמצע, הפסיק והתחיל שוב, או נטען ליד הדלת): מחזירים את הסמן לדלת. קודם נשאר בחוץ "מצא במדפים" בלי סמן
+function strayed(E) { const K = roomsKit(E); return !!K && (!K.state || K.state() === 'out') && !insideRoom(E); }
 function doorStuck(E) {
   const d = roomDoor(E), K = roomsKit(E);
   if (!d || !K || (K.state && K.state() !== 'out')) return false;
@@ -950,6 +952,7 @@ export const HANDLERS = {
         if (st.got.enter && !st.got.logbook_found && !st.got.logbook_read && !st.hinted) { st.idle += dt; if (st.idle > 40) { st.hinted = true; L(s, M, E, ['m11.21']); } }
         // יש חדר — יש רק חדר. הארונות בחוץ מופיעים רק אם הוא באמת לא נפתח: עומדים על הסף 20 שנ' ואין כניסה
         if (!st.got.enter) { st.wait = doorStuck(E) ? st.wait + dt : 0; if (st.wait > 20) goOutside(M, s, st, E); }
+        { const out = strayed(E); if (out !== st.out) { st.out = out; M.dirty = true; } }
         if (st.visEarly && st.matched && st.pending <= 0) { st.visEarly = false; roomSay(M, s, st, E, 'visitors_book'); }
         return st.finished && st.pending <= 0 ? 'done' : null;
       }
@@ -1042,12 +1045,12 @@ export const HANDLERS = {
       return true;
     },
     target(M, s, st, E) {
-      if (st.inside) { const q = roomDoor(E) || ROOM_DOOR; return st.got.enter ? null : { x: q.x, z: q.z, radius: 2, label: 'ארכיון העירייה' }; }
+      if (st.inside) { const q = roomDoor(E) || ROOM_DOOR; return st.got.enter && !strayed(E) ? null : { x: q.x, z: q.z, radius: 2, label: 'ארכיון העירייה' }; }
       return st.introT != null ? null : outTarget(st, E);
     },
     objective(M, s, st, E) {
       if (st.phase === 'mini_match') return st.m.k < 3 ? 'A/D — בחר מקום במפה · F — זה המקום' : 'שלושה מקומות!';
-      if (st.inside) return roomObj(st);
+      if (st.inside) return st.got.enter && !st.finished && strayed(E) ? 'חזור לארכיון' : roomObj(st);
       if (st.phase === 'mini_search') {
         const c = st.introT == null ? nearCab(st, E) : null;
         if (c) return `F — פתח את המגירה: ${c.label}`;
