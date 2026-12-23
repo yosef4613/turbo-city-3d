@@ -23,7 +23,10 @@ const BY = Object.fromEntries(LICENSES.map((l) => [l.id, l]));
 
 export function createLicenses(ctx) {
   let S = { own: { 'LIC-01': 1 }, tries: {}, best: {} };
-  const owned = (id) => !!S.own[id];
+  // רישיונות הטיסה (LIC-14/16) נשמרים ב-air (מכונה 75, r5-air-shop): קוראים משם, ומקשיבים לאותו אירוע license:granted
+  const air = () => { try { const A = ctx.status('air') ? ctx.api('air') : null; return (A && A.licenses && A.licenses()) || null; } catch { return null; } };
+  const owned = (id) => !!S.own[id] || ((id === 'LIC-14' || id === 'LIC-16') && !!(air() || {})[id]);
+  ctx.on('license:granted', (e) => { if (e && BY[e.id]) S.own[e.id] = 1; });
   const status = (id) => { const l = BY[id]; return !l ? 'locked' : owned(id) ? 'owned' : l.need.every(owned) ? 'open' : 'locked'; };
   const nameOf = (id) => (BY[id] ? BY[id].name : id);
   function grant(id, how = 'exam') {

@@ -76,6 +76,8 @@ try {
     T.input.hold('up'); for (let i = 0; i < 25; i++) { T.step(12); top = Math.max(top, V.get(id).kmh); } T.input.release('up');
     o.limp = top; o.empty = EC.fuel().empty;
     await C.shot('fuel_empty', null);
+    // F ליד הרכב: שלוש דרכים להמשיך; בוחרים "תדלוק חירום"
+    T.input.hold('handbrake'); T.step(90); T.input.tap('action'); T.step(6); { const q = document.querySelectorAll('.choice .opts button, .opts button'); o.opts = q.length; await C.shot('fuel_choice', null); if (q[1]) q[1].click(); } T.input.release('handbrake'); T.step(12); o.emergency = EC.fuel().pct; T.input.hold('up'); T.step(240); o.free = V.get(id).kmh; T.input.release('up'); EC.setFuel(id, 0); T.step(10);
     // מיכל נייד
     o.can = EC.buyFuelCan(); o.used = EC.useFuelCan(); o.afterCan = EC.fuel().pct; for (let i = 0; i < 20; i++) { T.step(4); T.render(); await C.sleep(15); }
     { const v = V.get(id); await C.shot('fuel_can', { x: v.x + 5, y: v.y + 2, z: v.z + 5, lx: v.x, ly: v.y + 0.8, lz: v.z }); }
@@ -85,6 +87,7 @@ try {
     o.bike = null; return o;
   });
   ok('מיכל ריק: הרכב זוחל (10–30 קמ״ש) ולא נעצר', E.empty && E.limp > 8 && E.limp < 32, E.limp.toFixed(0) + ' קמ״ש');
+  ok('F כשהמיכל ריק: שלוש אפשרויות, ותדלוק חירום מחזיר את המנוע', E.opts === 3 && E.emergency > 4 && E.free > 35, `${E.opts} · ${(E.emergency || 0).toFixed(1)}% · ${(E.free || 0).toFixed(0)} קמ״ש`);
   ok('מיכל נייד: ‎+15%', E.can && E.used && Math.abs(E.afterCan - 15) < 1, String(E.afterCan));
   ok('בעבודה הדלק לא יורד מתחת לרצפה', E.job && E.act && E.inJob >= 5.9, E.inJob.toFixed(1) + '%');
   ok('עבודה שהתחילה בלי דלק — ממשיכים', E.zeroInJob >= 5.9, E.zeroInJob.toFixed(1) + '%');
