@@ -145,6 +145,7 @@ const A = {
     { id: 'lathe', room: 'shop', at: [4.1, -8.15], r: 0.85, text: (R) => (running('spin') ? 'לעצור את המחרטה' : 'להפעיל את המחרטה'), run: (R) => { const o = R.props.spin; if (running('spin')) stopLoop('spin'); else loop('spin', (t, dt) => { o.rotation.x += dt * 26; }); } },
     { id: 'clock', room: 'living', at: [0.25, -3.75], r: 0.7, text: (R) => (running('pend') ? 'לעצור את המטוטלת' : 'לדחוף את המטוטלת'), run: (R) => { if (running('pend')) { stopLoop('pend'); return null; } swing(R); R.sfx('ding', { volume: 0.5 }); return 'טיק… טק… השעון שהוא בנה לחתונה של הבן.'; } },
     { id: 'rock', room: 'living', at: [-2.9, -5.6], r: 0.85, text: 'לנדנד את הכיסא', run: (R) => { const o = R.props.rocker; o.rotation.order = 'YXZ'; loop('rock', (t) => { o.rotation.x = Math.sin(t * 3) * 0.2 * Math.max(0, 1 - t / 7); if (t > 7) { o.rotation.x = 0; stopLoop('rock'); } }); } },
+    { id: 'nook', room: 'kitchen', at: [5.0, -2.95], r: 0.9, text: 'לשבת בפינת האוכל', run: (R) => { R.sit({ x: 6.66, z: -2.3, yaw: -PI / 2, outX: 5.0, outZ: -2.95 }); return 'ספסל שנבנה לתוך הקיר. לא חורק.'; } },
     { id: 'horse', room: 'bed', at: [-6.6, -7.7], r: 0.8, text: 'לנדנד את סוס העץ', run: (R) => { const o = R.props.horse; o.rotation.order = 'YXZ'; loop('horse', (t) => { o.rotation.x = Math.sin(t * 3.6) * 0.24 * Math.max(0, 1 - t / 7); if (t > 7) { o.rotation.x = 0; stopLoop('horse'); } }); } },
   ],
   start(R, L, id) { P.clearMoves(); R._pl = false; show(R, 'curls', L.owned); R._who = id('tenant'); R._wt = 2; if (L.owned) swing(R); },
@@ -160,13 +161,13 @@ function starCeil(g, R, h, d, sh, seed) { const r = P.rnd(seed); for (let i = 0;
 const B = {
   h: 3.45, hall: 'hall', at: [0, -1.4, 0], deal: [-1.1, -2.0],
   rooms: (L) => {
-    const wall = m('plaster', pick(L, ['#aab6cc', '#8595b4', '#6b7ea3'])), deep = m('plaster', pick(L, ['#8b9bba', '#51668f', '#40557f'])), fl = pick(L, [m('wood', '#c4a987', { gloss: 0.25 }), m('wood', '#a98766', { gloss: 0.45 }), m('marble', '#5f77a6', { scale: 1.1, gloss: 0.9 })]);
+    const wall = m('plaster', pick(L, ['#aab6cc', '#8595b4', '#6b7ea3'])), deep = m('plaster', pick(L, ['#8b9bba', '#51668f', '#40557f'])), fl = pick(L, [m('wood', '#c4a987', { gloss: 0.25 }), m('wood', '#a98766', { gloss: 0.45 }), m('marble', '#ccd0d9', { scale: 1.1, gloss: 0.9 })]);
     const W = { style: 'museum', dado: null, wall, floor: fl, base: pick(L, [m('flat', '#e9e4da'), COPPER, COPPER]), ceil: SKY, light: 1.42 };
     return [
       { id: 'hall', name: 'מסדרון הלבנה', r: [-1.7, -2.6, 1.7, 0], ...W, walls: { w: deep, e: deep }, lamps: [lit(0, -1.4, 1.1, 2.6), spot(-1.2, -0.6, 0.6), spot(1.2, -2, 0.6)] },
       { id: 'dome', name: 'המצפה', r: [-5, -10, 5, -2.6], ...W, walls: { s: deep }, windows: [{ side: 'n', a: 0.35, b: 9.65, y0: 0.75, y1: 3.15 }], lamps: [lit(0.4, -5.1, 1.3, 3.6), lit(-3.6, -5, 1, 3), lit(3.4, -5.2, 1, 3), lit(-3.8, -8.8, 1, 2.6), lit(3.8, -8.9, 0.9, 2.6), spot(-1.2, -3.3), spot(1.2, -3.3), lit(0, -8.6, 0.8, 2.8)] },
       { id: 'bed', name: 'חדר השינה', r: [5, -10, 9.2, -5.2], ...W, walls: { e: deep }, windows: [{ side: 'n', a: 0.6, b: 3.6, y0: 0.7, y1: 2.8 }], lamps: [lit(7.3, -7.6, 1.1, 3), spot(5.8, -6, 0.7), spot(8.4, -5.9, 0.6)] },
-      { id: 'kitchen', name: 'המטבח', r: [5, -5.2, 9.2, -1.6], ...W, floor: pick(L, [m('tile', '#d3cfc6'), m('tile', '#c9d3e4', { scale: 1.3 }), fl]), lamps: [lit(6.6, -3.4, 1.2, 2.8), spot(8.2, -2.4), spot(8.2, -4.4), spot(5.7, -2.2, 0.6)] },
+      { id: 'kitchen', name: 'המטבח', r: [5, -5.2, 9.2, -1.6], ...W, wall: m('plaster', pick(L, ['#c3cbdb', '#b4bfd2', '#aeb9cd'])), floor: pick(L, [m('tile', '#d3cfc6'), m('tile', '#c9d3e4', { scale: 1.3 }), fl]), lamps: [lit(6.6, -3.4, 1.2, 2.8), spot(8.2, -2.4), spot(8.2, -4.4), spot(5.7, -2.2, 0.6)] },
     ];
   },
   doors: () => [{ at: [0, -2.6], w: 2.4, h: 2.75, kind: 'open' }, { at: [5, -6.3], w: 1.15, h: 2.3, kind: 'open' }, { at: [5, -3.9], w: 1.6, h: 2.5, kind: 'open' }],
@@ -175,7 +176,7 @@ const B = {
       const lv = L.level, wd = pick(L, [OAK, WALL, WAL]), k = lv ? COPPER : BRASS; liftDoor(K, 's', 1.7, 'שדרות הנביאים 10'); casing(K, 0, -2.6, 'x', 2.4, 2.75, lv ? COPPER : CREAM, lv ? 0.05 : 0.09); K.put([0, 0, 0], 0, 0, 0, (g) => starCeil(g, [-1.7, -2.6, 1.7, 0], 3.45, pick(L, [18, 45, 80]), lv ? [['kima', -0.5, -1.9, 1]] : [], 3));
       art(K, K.wall('w', 1.3, 0.02), { key: 's-moons', draw: moons, w: 2.0, h: 0.42, y: 1.62, frame: k, mat: 0.02, px: 512 }); P.credenza(K, K.wall('w', 1.3, 0.19), { w: 1.6, d: 0.34, h: 0.76, m: wd, k, set: (g, h) => { globe(g, -0.45, h, 0, 0.13, k); P.lampT(g, 0.55, h, 0, 1.25, k); P.pile(g, 0.05, h, 0, 3, 17); } });
       art(K, K.wall('e', 1.3, 0.02), { key: 's-psuk1', draw: psuk('הַשָּׁמַיִם מְסַפְּרִים כְּבוֹד אֵל', 'תהילים י״ט'), w: 1.7, h: 0.6, y: 1.5, frame: k, mat: 0.02, px: 512 }); K.put(K.wall('e', 1.3, 0.22), 1.3, 0.4, 0.46, (g) => { g.box(0, 0.36, 0, 1.3, 0.1, 0.4, m('fabric', '#98a9c6'), { bev: 0.035, bottom: true }); for (const s of [-1, 1]) g.box(s * 0.55, 0, 0, 0.05, 0.36, 0.34, wd, { noTop: true }); });
-      rug(K, 0, -1.5, 1.4, 2.0, { color: pick(L, ['#c3cde2', '#62799f', '#4a6190']), border: '#d2a07c', bw: 0.1, bt: 0.04 }); P.pendant(K, 0, -1.4, 2.35, 'globe', { m: k, s: 1.2 });
+      rug(K, 0, -1.5, 1.4, 2.0, { color: pick(L, ['#c3cde2', '#62799f', '#4a6190']), border: '#d2a07c', bw: 0.1, bt: 0.04 }); P.pendant(K, 0, -1.0, 2.75, 'globe', { m: k, s: 1.05 });
     },
     dome(K, R, L) {
       const lv = L.level, wd = pick(L, [OAK, WALL, WAL]), k = lv ? COPPER : BRASS, W2 = pick(L, [m('wood', '#c4a987', { gloss: 0.25 }), m('wood', '#a98766', { gloss: 0.45 }), m('wood', '#8d6c4d', { gloss: 0.6 })]);
@@ -229,6 +230,8 @@ const B = {
     { id: 'night', room: 'dome', at: [0, -3.4], r: 1.15, text: (R) => (R._dark ? 'להדליק את האור' : 'לכבות את האור — ולהרים ראש'), run: (R) => { const on = (R._dark = !R._dark); if (on) R.power(false, ['apt_n3b_hall', 'apt_n3b_dome', 'apt_n3b_bed', 'apt_n3b_kitchen']); else R.power(true); show(R, 'more', on); R.sfx('step', { volume: 0.4 }); return on ? 'שמיים מלאים, בתוך הסלון.' : null; } },
     { id: 'orrery', room: 'dome', at: [-0.7, -5.1], r: 0.75, text: (R) => (running('orr') ? 'לעצור את כוכבי הלכת' : 'להפעיל את כוכבי הלכת'), run: (R) => { if (running('orr')) stopLoop('orr'); else spin(R); } },
     { id: 'ladder', room: 'dome', at: [-3.55, -4.7], r: 1.0, text: 'להסיע את הסולם', run: (R) => { const o = R.props.ladder, z = o.position.z < -5 ? -3.6 : -6.4; R.slide(o, { x: o.position.x, y: o.position.y, z }, 1.8); R._lz = z; } },
+    { id: 'chair', room: 'bed', at: [6.35, -8.5], r: 0.8, text: 'לשבת מול הגבעות', run: (R) => R.sit({ x: 5.75, z: -9.1, yaw: 0.35 }) },
+    { id: 'tea', room: 'kitchen', at: [6.4, -4.4], r: 0.9, text: 'לשבת לכוס תה', run: (R) => R.work(1.4, 'מוזגים תה עם נענע…', () => { R.sit({ x: 6.85, z: -3.72, yaw: 0.4 + PI, outX: 6.4, outZ: -4.4 }); R.toast('תה חם, מתחת לעגלה הגדולה.', 'info'); }) },
     { id: 'deck', room: 'dome', at: [-0.2, -7.8], r: 0.65, text: 'לשבת בכיסא התצפית', when: (R) => !R.people.list.some((p) => p.state === 'sit' && p.room === 'apt_n3b_dome'), run: (R) => R.sit({ x: -0.55, z: -8.62, yaw: 0.1 }) },
   ],
   start(R) { P.platforms(R, 2, DECK); R._dark = false; show(R, 'more', false); [0.4, 2.2, 4.0, 5.3, 1.3, 3.3].forEach((a, i) => { const o = R.props['pl' + i]; if (o) o.rotation.y = a; }); spin(R); },
