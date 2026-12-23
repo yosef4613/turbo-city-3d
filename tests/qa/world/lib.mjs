@@ -24,7 +24,7 @@ export async function start({ query = '', view = [960, 540], quality = 'low' } =
     page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
-    await page.goto(server.url + '?test&keys&quality=' + quality + (q ? '&' + q.replace(/^[?&]/, '') : ''));
+    await page.goto(server.url + (/(^|&)test=/.test(q || '') ? '?keys&quality=' : '?test&keys&quality=') + quality + (q ? '&' + q.replace(/^[?&]/, '') : ''));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 120000 });
     g.page = page;
     return page;
