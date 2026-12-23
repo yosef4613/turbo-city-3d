@@ -33,6 +33,9 @@ function ward(M, s, st, E, R) {
   const x = R.st.x, z = R.st.z, mk = (d) => R.addPerson(d).catch(() => null);
   Promise.all([mk({ id: 'm07_menashe', char: 'menashe', room: 'bay', at: { x, z: z - 0.72, yaw: 0, sit: true } }), mk({ id: 'm07_shmuel', char: 'shmuel', room: 'bay', at: [x - 1.3, z + 0.1, 0] })])
     .then(([a, b]) => { w.men = a; w.shm = b; if (b) b.hold = true; w.ready = true; });
+  // במיטה הוא בלי המגבעת (כיפה בלבד): דמות שנייה, מוסתרת עד שהוא שוכב
+  R.ctx.data.json('story/npc_looks.json').then((d) => { const q = (d.characters || d).menashe; return mk({ id: 'm07_menashe_bed', look: { ...q, id: 'menashe_bed', accessories: ['kippah', 'peyot'] }, room: 'er', at: BED }); })
+    .then((P) => { if (P) { R.people.hide(P); w.lying = P; } }).catch(() => { /* נשאר עם המגבעת */ });
   onStep(R, (dt) => chairStep(w, R, dt));
   R.goal = { x: GOAL[0], z: GOAL[1] };
 }
@@ -84,7 +87,7 @@ function wardTick(M, s, st, E, dt) {
   if (w.ph === 'bed') { // קם מהכיסא, ומעבר שוט — כבר שוכב במיטה
     if (w.t < 2.7) dolly(E, R, W7.walk, w.t); else dolly(E, R, W7.bed, w.t - 2.7);
     if (!w.up && w.t > 1.4 && w.men) { w.up = true; w.sit = false; w.men.roomNow = 'er'; R.people.place(w.men, { x: 29.75, z: -26.75, yaw: PI * 0.85 }, 'stand'); E.play('pickup'); }
-    if (!w.laid && w.t > 2.7) { w.laid = true; R.pulse('er6', 96); R.pin = FROM_BED; R.st.x = FROM_BED.x; R.st.z = FROM_BED.z; w.cx = 30.95; w.cz = -24.7; w.hy = 0.5; w.park = null; if (w.men) { w.sit = false; w.men.roomNow = 'er'; R.people.place(w.men, BED); } if (w.shm && !w.shm.path) w.shm.faceT = { x: BED.x, z: BED.z }; const m = w.lead && w.lead.P; if (m && m.anim.gesture) m.anim.gesture('nod', 1.6); }
+    if (!w.laid && w.t > 2.7) { w.laid = true; R.pulse('er6', 96); R.pin = FROM_BED; R.st.x = FROM_BED.x; R.st.z = FROM_BED.z; w.cx = 30.95; w.cz = -24.7; w.hy = 0.5; w.park = null; if (w.men) { w.sit = false; if (w.lying) { R.people.hide(w.men); w.men = w.lying; R.people.hide(w.men, false); } w.men.roomNow = 'er'; R.people.place(w.men, BED); } if (w.shm && !w.shm.path) w.shm.faceT = { x: BED.x, z: BED.z }; const m = w.lead && w.lead.P; if (m && m.anim.gesture) m.anim.gesture('nod', 1.6); }
     if (w.t > 4.3) { w.ph = 'talk'; w.t = 0; M.outro = true; E.say(M, { kind: 'scene', lines: (M.def.outro || {}).lines || [] }, () => { w.over = w.t; }); }
     return 'wait';
   }

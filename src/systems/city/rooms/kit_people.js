@@ -59,6 +59,7 @@ export async function warmLooks(ctx, defs, pause) { for (const d of defs) { awai
 function instance(src) {
   const root = SkelUtils.clone(src.root), bones = {}, lods = []; let skeleton = null;
   root.traverse((o) => { if (o.isBone) bones[o.name] = o; else if (o.isSkinnedMesh) { lods.push(o); o.castShadow = o.receiveShadow = false; o.userData.shadow = false; } });
+  if (bones.shade) bones.shade.scale.setScalar(0.0001); // הצל כאן — blobs, ולא הנקודות שבגוף הדמות
   skeleton = lods[0].skeleton; for (const l of lods) l.skeleton = skeleton;
   const X = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), rest = bones.jaw.quaternion.clone(), cl = (v) => Math.max(0, Math.min(1, v));
   return { root, bones, skeleton, lods, height: src.height, scale: src.scale, build: src.build, points: src.points, props: {}, setLod(i) { i = Math.min(i, lods.length - 1); lods.forEach((l, n) => { l.visible = n === i; }); }, setMouth(v) { bones.jaw.quaternion.copy(rest).multiply(q.setFromAxisAngle(X, 0.13 * cl(v))); }, setBlink(v) { const a = -1.05 * cl(v); bones.lidL.rotation.set(a, 0, 0); bones.lidR.rotation.set(a, 0, 0); } };
