@@ -10,7 +10,8 @@ import { createRings } from './rings.js';
 import { openPanel, showCertificate, createBar } from './panel.js';
 import { createJobs } from './jobs.js';
 
-const SHOW = 620, HIDE = 760, PULL_SEC = 6.5, TRIAL_SEC = 180;
+const SHOW = 620, HIDE = 760, BAY_SHOW = 230, BAY_HIDE = 300, // כלי שבתוך ההאנגר נראה רק מהפתח — מרחוק לא מציירים אותו
+   PULL_SEC = 6.5, TRIAL_SEC = 180;
 const inBox = (p, b, m = 0) => p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m;
 const ease = (k) => k * k * (3 - 2 * k), ils = (n) => '₪' + new Intl.NumberFormat('he-IL').format(Math.round(n));
 
@@ -56,8 +57,8 @@ export default function create() {
     const mine = call('player', 'vehicle');
     for (const o of M.list()) {
       const vid = live.get(o.id), v = vid && C.get(vid); if (vid && !v) { live.delete(o.id); continue; }
-      if (vid && vid === mine) continue; const a = v || placeOf(o), d = Math.hypot(a.x - p.x, a.z - p.z);
-      if (!vid && d < SHOW) { if (!C.built(M.model(o.m))) { C.prepare([M.model(o.m)]); continue; } if (!adopt(o, a)) showCraft(o); } else if (vid && d > HIDE) hideCraft(o.id);
+      if (vid && vid === mine) continue; const a = v || placeOf(o), d = Math.hypot(a.x - p.x, a.z - p.z), bay = o.at === 'bay' && !isMoving(o);
+      if (!vid && d < (bay ? BAY_SHOW : SHOW)) { if (!C.built(M.model(o.m))) { C.prepare([M.model(o.m)]); continue; } if (!adopt(o, a)) showCraft(o); } else if (vid && d > (bay ? BAY_HIDE : HIDE)) hideCraft(o.id);
     }
     // המנחת בבית: המסוק שלך במקום מסוק הקישוט
     home = call('home', 'padInfo') || null; const h = !!(home && M.atHome()); if (h !== padHidden) { padHidden = h; call('home', 'padClear', h); }
