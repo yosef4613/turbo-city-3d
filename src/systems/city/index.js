@@ -3,6 +3,7 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
@@ -81,7 +82,7 @@ export default function create() {
   const tiles = new Map();
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
-  const boxes = [];
+  let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
   const buildingIds = new Set();
   const boxGrid = new Map();
   const segGrid = new Map();
@@ -252,7 +253,8 @@ export default function create() {
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
+    nBoxes += list.length;
+    for (const b0 of list) { const b = colBox(b0); b[SEEN] = 0; indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
     if (!ring) return;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
@@ -1216,7 +1218,7 @@ export default function create() {
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       setQuality(rq());
       stats.initMs = Math.round(performance.now() - t0);
-      ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
+      ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
       brandsP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
