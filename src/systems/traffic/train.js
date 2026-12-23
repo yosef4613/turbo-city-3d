@@ -430,6 +430,7 @@ function createFreight({ ctx, R, group, farReg, skin }) {
   const side = (t) => { const q = P.at(t.s, {}); return Math.sign(q.tx * (t.stack || 1)) || 1; }; // הצד (z) של הערימה מהמסילה
   return {
     update, place, near, T, path: P, aligned, wagonMatrix,
+    wagonPos: (i) => { const q = P.at(T.s - units[i + 1].off, {}); return { x: q.x, y: q.y + FR.deck, z: q.z }; },
     terms: [A, B].map((t) => ({ id: t.id, x: P.at(t.s, {}).x, z: P.at(t.s, {}).z, y: t.y, side: side(t) })),
     at: () => (T.at ? T.at.id : null),
     setControl(c) { ctl = c; },

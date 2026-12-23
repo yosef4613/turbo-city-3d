@@ -24,7 +24,7 @@ for (const seed0 of [5, 77, 4242]) {
     if (!req && i % 900 === 0) { req = sim.requestRoad(); if (req) req.load({ x: 1241.5, z: req.z, y: 4, ready: () => true, got: (u) => { if (u.tq) road.push(t - u.tq); sim.kill(u); req = null; } }); }
     sim.step(1 / 60);
     if (i % 60) continue;
-    for (const a of sim.S.tractors) { maxWait = Math.max(maxWait, a.wait); for (const b of sim.S.tractors) if (a.i < b.i && Math.hypot(a.x - b.x, a.z - b.z) < 3) overlap++; }
+    for (const a of sim.S.tractors) { maxWait = Math.max(maxWait, a.wait); for (const b of sim.S.tractors) if (a.i < b.i && Math.hypot(a.x - b.x, a.z - b.z) < 3) { overlap++; if (process.argv.includes('-v')) console.log(t, [a, b].map((q) => [q.i, q.s.toFixed(0), 'v' + q.v.toFixed(1), q.x.toFixed(1), q.z.toFixed(1), 'lat' + q.lat.toFixed(1), q.stop && q.stop.kind].join(' ')).join(' | ')); } }
     const seen = new Set();
     const hold = (u) => { if (!u) return; if (seen.has(u)) dup++; seen.add(u); };
     for (const r of sim.S.cells) for (const c of r) c.us.forEach(hold);

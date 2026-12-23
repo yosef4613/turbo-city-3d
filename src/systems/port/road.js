@@ -5,7 +5,7 @@ import { makeRoute, at, nearS, truckRoute, GATE_IN, GATE_OUT, LANE_OUT } from '.
 import { CONT_DECK } from './mesh.js';
 
 const TYPE = 'conttruck', LEN = 8.4;
-const N = 5, NEAR = 330, FAR = 390, V_ROAD = 11;
+const N = 8, NEAR = 330, FAR = 390, V_ROAD = 12.5;
 
 /** היעדים. door — נכנסים בדלת אחת של המחסן ויוצאים מהשנייה; yard — רחבה עם מלגזת מכולות */
 export const DESTS = [
@@ -86,10 +86,11 @@ export function createRoad(E, sim, opts) {
     if (!dests.length) return;
     // הפיזור ההתחלתי: אחת בנמל, אחת בדרך לשם, והשאר בעיר
     for (let i = 0; i < N; i++) {
-      const t = { i, id: 'haul' + (i + 1), d: dests[i % dests.length], leg: null, mode: '', s: 0, v: 0, x: 0, z: 0, h: 0, vid: null, agent: null, cargo: null, req: null, w: 0, cool: 0, hid: false, trips: 0, color: [0x1f5fa8, 0xe8ecef, 0xc3271f, 0xe0b02a, 0x2f7d5b][i] };
-      if (i === 0) set(t, 'port', port, port.sLane - 14);
-      else if (i === 1) set(t, 'back', t.d.back, Math.max(t.d.back.s0, t.d.back.s1 - 260));
-      else if (i === 2) { set(t, 'go', t.d.go, t.d.go.s0 + (t.d.go.s1 - t.d.go.s0) * 0.35); give(t); } else if (i === 3) { set(t, 'back', t.d.back, t.d.back.s0 + (t.d.back.s1 - t.d.back.s0) * 0.5); } else { set(t, 'go', t.d.go, t.d.go.s0 + (t.d.go.s1 - t.d.go.s0) * 0.7); give(t); }
+      const t = { i, id: 'haul' + (i + 1), d: dests[i % dests.length], leg: null, mode: '', s: 0, v: 0, x: 0, z: 0, h: 0, vid: null, agent: null, cargo: null, req: null, w: 0, cool: 0, hid: false, trips: 0, color: [0x1f5fa8, 0xe8ecef, 0xc3271f, 0xe0b02a, 0x2f7d5b][i % 5] };
+      // [רגל, חלק מהדרך]: הראשונות קרובות לנמל, והשאר מפוזרות — בערך משאית כל חצי דקה
+      const [mode, f] = [['port', 0], ['back', 0.86], ['go', 0.35], ['back', 0.6], ['go', 0.8], ['back', 0.3], ['go', 0.1], ['back', 0.05]][i];
+      if (mode === 'port') set(t, 'port', port, port.sLane - 14);
+      else { const L = t.d[mode]; set(t, mode, L, L.s0 + (L.s1 - L.s0) * f); if (mode === 'go') give(t); }
       trucks.push(t);
     }
     ready = true;
@@ -206,7 +207,7 @@ export function createRoad(E, sim, opts) {
     t.v = V_ROAD;
     t.s += V_ROAD * dt;
     at(L.R, t.s, _p); t.x = _p.x; t.z = _p.z; t.h = _p.h;
-    if (t.s >= L.s1) { nextLeg(t); return; }
+    if (t.s >= L.s1) { if (entryBusy(t)) { t.s = L.s1; return; } nextLeg(t); return; }
     if (t.cool > 0) { t.cool -= dt; return; }
     const d = Math.hypot(t.x - focus.x, t.z - focus.z);
     if (d > NEAR || (E.visible(t.x, t.z) && d < 230 && E.now() > 1)) return;
@@ -217,12 +218,14 @@ export function createRoad(E, sim, opts) {
     ag.routeK = k; t.agent = ag; t.vid = ag.vid;
     drv.rebuildPath(ag);
   }
+  const entryBusy = (t) => { const L = t.mode === 'go' ? t.d.leg : port; for (const o of trucks) if (o !== t && o.leg === L && o.s < LEN + 5) return true; return false; };
   // לקראת סוף הדרך — מאטים לפנייה אל החצר (IDM מול "קיר" רחוק, המהירות לא יורדת מתחת ל-4 מ"ש)
   function acc(a, v, v0, p) {
     const t = a.haul;
     if (!t || !isRoad(t) || a.lane.group !== t.leg.last) return 1e9;
     const d = t.leg.end.s - a.s;
     if (d > 60 || d < -8) return 1e9;
+    if (entryBusy(t)) return E.idm(v, v0, Math.max(0.05, d - 9 + p.s0), v, p); // מישהו עומד בכניסה לחצר — מחכים מאחוריו
     return E.idm(v, Math.min(v0, Math.max(4, Math.sqrt(16 + 2 * 1.4 * Math.max(0, d)))), 1e3, 0, p);
   }
   function step(dt, focus) {

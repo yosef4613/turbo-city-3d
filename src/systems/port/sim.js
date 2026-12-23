@@ -55,6 +55,8 @@ export function createPortSim(opts) {
     u.stage = st;
     for (const b of u.boxes) { b.hist.push(st); if (b.hist.length > 24) b.hist.shift(); }
   }
+  // כיוון חדש ליחידה: אם התהפך הצד — זוג מכולות 20 לא מתחלף במקום
+  function face(u, h) { if (Math.cos(h - u.h) < -0.1) for (const b of u.boxes) b.oz = -b.oz; u.h = h; }
   function kill(u) { S.units.delete(u); S.stats.gone += u.boxes.length; for (const b of u.boxes) b.u = null; }
   // מפריד מכולת 20 אחת מיחידה כפולה — למשאית כביש
   function split(u, i) {
@@ -70,7 +72,7 @@ export function createPortSim(opts) {
   const gy = groundAt(ROWS[1], bayZ(5)) + 0.04;
   for (let b = 0; b < BAYS; b++) { const r = []; for (let k = 0; k < ROWS.length; k++) r.push({ b, k, x: ROWS[k], z: bayZ(b), us: [], rsv: 0 }); S.cells.push(r); }
   const cellY = (c, tier) => gy + tier * (BOX_H + 0.02);
-  function place(u, c) { u.x = c.x; u.z = c.z; u.h = 0; u.y = cellY(c, c.us.length); u.held = null; u.cell = c; c.us.push(u); stage(u, 'stack'); u.t = S.t; }
+  function place(u, c) { u.x = c.x; u.z = c.z; face(u, 0); u.y = cellY(c, c.us.length); u.held = null; u.cell = c; c.us.push(u); stage(u, 'stack'); u.t = S.t; }
   const count = () => { let n = 0; for (const r of S.cells) for (const c of r) n += c.us.length; return n; };
   for (const r of S.cells) for (const c of r) {
     const n = 1 + (rnd() < 0.55 ? 1 : 0) + (rnd() < 0.18 ? 1 : 0);
@@ -133,7 +135,7 @@ export function createPortSim(opts) {
       if (axis(c, 'y', ready ? top : Math.min(c.travel, top + 5), c.sy, c.ay, dt) && ready) { c.ph++; c.w = 0; }
     } else if (c.ph === 2) { // נועלים
       c.w += dt;
-      if (c.w > 1.1) { const u = j.take(); c.cargo = u; u.held = c; stage(u, c.kind); c.ph = 4; c.y = Math.max(c.y, u.y + BOX_H); }
+      if (c.w > 1.1) { const u = j.take(); c.cargo = u; u.held = c; face(u, c.h); stage(u, c.kind); c.ph = 4; c.y = Math.max(c.y, u.y + BOX_H); }
     } else if (c.ph === 6) { // משחררים
       c.w += dt;
       if (c.w > 0.9) { const u = c.cargo; c.cargo = null; u.held = null; u.x = P.x ?? c.x; u.z = P.z ?? c.z; u.y = P.y; j.put(u); c.moves++; S.jobsDone++; c.job = null; c.ph = 0; }
@@ -155,7 +157,7 @@ export function createPortSim(opts) {
   }
   // מנופי החצר
   const rtg = RTG_ZONE.map((zone, k) => makeCrane({
-    kind: 'rtg', k, zone, travel: gy + RTG.travel, a: bayZ(zone[0] + 2), b: RTG.cx, y: gy + RTG.travel, sa: 3.2,
+    kind: 'rtg', k, zone, travel: gy + RTG.travel, a: bayZ(zone[0] + 1), b: RTG.cx, y: gy + RTG.travel, sa: 3.2,
     world(o) { o.x = o.b; o.z = o.a; },
   }));
   // עגורן הרכבת בנמל: b — לרוחב מהמסילה דרומה, a — לאורך (קבוע)
@@ -208,7 +210,7 @@ export function createPortSim(opts) {
       for (let q = 0; q < 2; q++) { // הקבינה, וזנב הנגרר
         const ox = q ? o.x - Math.sin(o.th) * 12.4 : o.x, oz = q ? o.z + Math.cos(o.th) * 12.4 : o.z;
         const dx = ox - t.x, dz = oz - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx);
-        if (al > 0.5 && al < 30 && la < (onQuay(t) && ((o.lat > 0.2 && o.lat < 4.6) || (t.lat > 0.2 && t.lat < 4.6)) ? 3.6 : 2.3) + Math.max(0, dh) * 3) gap = Math.min(gap, al);
+        if (al > 0.5 && al < 30 && la < (o.merge && !t.merge ? 5.2 : onQuay(t) && t.lat < 0.2 && o.lat > 4 ? 1.5 : 2.6) + Math.max(0, dh) * 3) gap = Math.min(gap, al);
       }
     }
     const pl = opts.playerAt ? opts.playerAt() : null;
@@ -232,11 +234,18 @@ export function createPortSim(opts) {
       vmax = Math.min(vmax, Math.max(0, d * 0.55 + (d > 0.05 ? 0.12 : 0)));
       t.stop.here = d < 0.08 && t.v < 0.12;
     }
-    // יוצאים מנתיב העצירה לנתיב העוקף: קודם נותנים לעבור למי שמגיע מאחור
-    if (!t.stop && t.lat > 1 && t.v < 0.6) for (const o of S.tractors) {
-      if (o === t || o.lat > 1 || Math.abs(o.x - LANE_PASS) > 1.5) continue;
-      const back = t.z - o.z; // נוסעים דרומה: מי שמאחור — z קטן יותר
-      if (back > -14 && back < 12 + o.v * 5 && (o.v > 0.5 || back < 14)) { vmax = 0; break; }
+    // יוצאים מנתיב העצירה לנתיב העוקף: עומדים עד שיש חלון (מי שלידי או מתקרב — עובר קודם), ואז משתלבים בלי להתחרט;
+    // מי שמאחור רואה את המשתלב כאילו הוא כבר בנתיב שלו
+    if (t.merge && t.lat < 0.05) t.merge = false;
+    if (!t.merge && t.lat > 4 && !(t.stop && t.stop.kind === 'sts')) {
+      let free = true;
+      for (const o of S.tractors) {
+        if (o === t || !onQuay(o) || (o.lat > 4.5 && !o.merge)) continue;
+        const back = t.z - o.z; // נוסעים דרומה: מי שמאחור — z קטן יותר
+        if (o.stop && o.stop.kind === 'sts' && Math.abs(o.stop.s - t.s) < 3 && back > 6) continue; // נכנס לאותה עמדה, יעצור מאחוריי
+        if (back > -14 && back < 10 + o.v * 4.2) { free = false; break; }
+      }
+      if (free) t.merge = true; else vmax = 0;
     }
     // הצידה (נוסעים דרומה: ימין = מערב = לכיוון המים)
     if (t.lat !== latT) { const st = Math.min(1.5, 0.25 + t.v * 0.28) * dt; if (t.v > 0.15) t.lat = Math.abs(latT - t.lat) <= st ? latT : t.lat + Math.sign(latT - t.lat) * st; }
@@ -255,7 +264,7 @@ export function createPortSim(opts) {
 
   // ---------- שיבוץ ----------
   function trailerPoint(t) { return { x: t.x - Math.sin(t.th) * TRAILER_MID, z: t.z + Math.cos(t.th) * TRAILER_MID, y: (t.gy || 0) + TRAILER_Y }; }
-  function put2tractor(t, out) { return (u) => { t.cargo = u; t.stop = null; u.out = out; stage(u, 'tractor'); pose(t); }; }
+  function put2tractor(t, out) { return (u) => { face(u, t.th); t.cargo = u; t.stop = null; u.out = out; stage(u, 'tractor'); pose(t); }; }
   function shipPoint(sl) { // מקום על הסיפון → עולם
     const sh = S.ship.sh, c = Math.cos(sh.h), s = Math.sin(sh.h);
     return { x: sh.x + sl.x * c - sl.z * s, z: sh.z + sl.x * s + sl.z * c, y: (sh.oy || 0) + sl.y };
@@ -284,11 +293,15 @@ export function createPortSim(opts) {
     for (const c of sts) if (c.job && c.job.call && !c.job.t) c.job.call();
     for (const t of S.tractors) if (t.defer && t.s < 60) { t.stop = t.defer; t.defer = null; }
   }
+  const _bl = [];
+  function byLoad() { // מנופי החצר, הפנוי קודם
+    _bl.length = 0; for (const c of rtg) _bl.push(c);
+    return _bl.sort((p, q) => p.queue.length + (p.job ? 1 : 0) - q.queue.length - (q.job ? 1 : 0) || p.k - q.k);
+  }
   // גורר עם מכולה מהאונייה → מנוף חצר ומקום בערימה
   function assignIn(t) {
-    const r = rtg[0].queue.length + (rtg[0].job ? 1 : 0) <= rtg[1].queue.length + (rtg[1].job ? 1 : 0) ? 0 : 1;
-    let cr = rtg[r], cell = freeCell(cr.zone);
-    if (!cell) { cr = rtg[1 - r]; cell = freeCell(cr.zone); }
+    let cr = null, cell = null;
+    for (const c of byLoad()) { if (c.manual) continue; cell = freeCell(c.zone); if (cell) { cr = c; break; } }
     if (!cell) { t.retry = true; return; }
     t.retry = false;
     cell.rsv++;
@@ -330,7 +343,7 @@ export function createPortSim(opts) {
   }
   // משאית כביש שעומדת בנתיב היציאה (road.js): מקבלת מכולת 20 אחת. truck: { x, z, h, y, ready(), got(u) }
   function requestRoad() { // בוחרים מראש את המפרץ שבו המשאית תעצור → { z, load(truck) }
-    for (const cr of rtg[0].queue.length <= rtg[1].queue.length ? rtg : [rtg[1], rtg[0]]) {
+    for (const cr of byLoad()) {
       if (cr.manual) continue;
       const src = pickOut('road', cr.zone);
       if (!src) continue;
