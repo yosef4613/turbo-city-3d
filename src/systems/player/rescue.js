@@ -472,6 +472,7 @@ export function createRescue({ exitNow }) {
       buildT = !wet && P.controlEnabled() && walking && Math.abs(p.speed || 0) < 0.2 && inBuilding(p.x, p.y, p.z, 1.5) ? buildT + step : 0;
       if (buildT >= BUILD_AUTO) { toRoad('foot-building'); return; }
     }
+    if (!wet && !vid && underQuay()) wet = true; // נפל מרציף: מים רדודים מתחת לקיר, בלי שום דרך למעלה
     if (!wet) trackSafe(step, vid);
     // היסטרזיס: רכב שצף "קופץ" בין במים / לא במים — מאפסים רק אחרי 1.2 שנ' ברצף ביבש
     if (wet) { wetT += step; dryT = 0; } else if ((dryT += step) >= DRY_RESET) wetT = 0;
@@ -527,6 +528,12 @@ export function createRescue({ exitNow }) {
   }
 
   // מים עמוקים (לא גשר/מזח) — שם רכב טובע וסירה שטה
+  // יוסף ליד המים, בגובה המים, וכל כיוון הוא קיר רציף (גבוה ממטר) או מים עמוקים — אין לאן ללכת (רציף הנמל). חוף רגיל עולה בהדרגה ולכן לא נחשב
+  function underQuay() {
+    const p = A('player').position(), W = A('world'), lv = W.waterLevel() || 0; if (!p || p.y > lv + 0.15 || p.y < lv - 1) return false;
+    let wall = 0, sea = 0; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, dx = Math.sin(a), dz = Math.cos(a); let k = 0; for (let r = 1.2; r <= 7.2 && !k; r += 1.2) { const x = p.x + dx * r, z = p.z + dz * r; if (deep(x, z)) k = 1; else { const g = W.raycastGround(x, z), h = Number.isFinite(g) ? g : W.heightAt(x, z); if (h > p.y + 1.1) k = 2; else if (h > lv + 0.35) return false; } } if (k === 1) sea++; else if (k === 2) wall++; }
+    return wall >= 3 && sea >= 3;
+  }
   function deep(x, z) {
     const W = A('world');
     return !!W.isWater(x, z) && W.heightAt(x, z) < -0.45 && !(W.raycastGround(x, z) > 0.05);
