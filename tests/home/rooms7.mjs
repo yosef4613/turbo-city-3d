@@ -66,7 +66,7 @@ try {
   ok('הבית עלה עם המפה והרשת הקרובה', s0.st === 'ok' && s0.n.near, JSON.stringify(s0.n));
   if (!only || only === 'basement' || only === 'ground') {
     const F = only === 'basement' ? 0 : only === 'ground' ? 1 : -1;
-    for (const [name, f, x0, z0, x1, z1] of IN) { if (F >= 0 && f !== F) continue; const r = await page.evaluate(`window.__in((${rect})(${x0 + 0.12}, ${z0 + 0.12}, ${x1 - 0.12}, ${z1 - 0.12}, ${f * 2.9}))`); ok('חלל: ' + name, !r.err, JSON.stringify(r)); }
+    for (const [name, f, x0, z0, x1, z1] of IN) { if (F >= 0 && f !== F) continue; const alone = name === 'חדר ארונות'; if (alone) await page.evaluate(() => { const N = window.__TC3D.api('home').neighbor; N.exit(); N.enter(3); }); const r = await page.evaluate(`window.__in((${rect})(${x0 + 0.12}, ${z0 + 0.12}, ${x1 - 0.12}, ${z1 - 0.12}, ${f * 2.9}))`); ok('חלל: ' + name, !r.err, JSON.stringify(r)); if (alone) await page.evaluate(() => { const N = window.__TC3D.api('home').neighbor; N.exit(); N.enter(0); }); } // לחדר הזה נכנסים רק מהרחבה, בדלת הצפונית
     for (const [name, f, x, z] of VIEWS) { if (F >= 0 && f !== F) continue; const r = await page.evaluate(`window.__in((x, z, h) => ${name === 'מדרגות פנים' ? 'h > 0.6 && h < 1.6' : `Math.abs(h - ${f * 2.9}) < 0.4`} && Math.hypot(x - ${x}, z - ${z}) < 0.8)`); ok('נקודת מבט: ' + name, !r.err, JSON.stringify(r)); }
   }
   if (!only || only === 'out') {
@@ -80,7 +80,7 @@ try {
       const T = window.__TC3D, H = T.api('home'), N = H.neighbor, P = T.api('player'), R = [];
       const wait = async (c) => { for (let i = 0; i < 400 && !c(); i++) { T.step(1); await new Promise((r) => setTimeout(r, 5)); } return c(); };
       for (let i = 0; i < 4; i++) {
-        if (!N.info().inside) N.enter(i); T.step(5); const id = N.exits()[i], S = N.sill(i), o = S.inside.out, yaw = Math.atan2(o[0], -o[1]), w = T.state().home.walker; let e = '';
+        if (N.info().inside) { N.exit(); T.step(3); } N.enter(i); T.step(5); const id = N.exits()[i], S = N.sill(i), o = S.inside.out, yaw = Math.atan2(o[0], -o[1]), w = T.state().home.walker; let e = '';
         H.walkTo(w.x, w.z, yaw); T.input.hold('up'); for (let k = 0; k < 300 && N.info().inside; k++) T.step(2); T.input.release('up'); if (!(await wait(() => !N.info().inside))) { R.push(id + ': לא יצא'); continue; }
         T.step(20); const p = P.position(), dOut = (p.x - S.x) * S.out[0] + (p.z - S.z) * S.out[1], dy = p.y - S.y; if (dOut < 0.4 || Math.abs(dy) > 0.4) e = `אחרי היציאה: ${dOut.toFixed(2)} מ' מהסף, גובה ${dy.toFixed(2)}`;
         await new Promise((r) => setTimeout(r, 1300)); const h = Math.atan2(-S.out[0], S.out[1]); P.teleport(p.x, p.z, ((h % 6.2832) + 6.2832) % 6.2832, p.y); T.step(70); T.input.hold('up'); let op = 0; for (let k = 0; k < 400 && !N.info().inside; k++) { T.step(2); op = Math.max(op, N.sill(i).amount); } T.input.release('up'); if (!(await wait(() => N.info().inside))) { const q = P.position(); e += ` לא נכנס חזרה (${((q.x - S.x) * S.out[0] + (q.z - S.z) * S.out[1]).toFixed(2)})`; }
@@ -95,13 +95,13 @@ try {
       for (const p of N.parts()) {
         const y = p.f === 'ground' ? 2.9 : 0; let done = false;
         if (!p.u) { const q = map.near(p.c[0], p.c[2], y, 1.1, (x, z, h) => map.inside(x, z, h)); if (q) { H.walkTo(q.x, q.z, 0, p.f); T.step(40); done = N.parts().find((o) => o.i === p.i).t > 0.95; } if (done) nd++; else bad.push(p.i + ':' + p.c); continue; }
-        for (let r = 0.25; r < 1.4 && !done; r += 0.12) for (let a = 0; a < 6.28 && !done; a += 0.35) { const x = p.c[0] + Math.cos(a) * r, z = p.c[2] + Math.sin(a) * r, h = map.height(x, z, y, 0.35, 0.35); if (h == null || !map.inside(x, z, h)) continue; for (const look of [0, -0.5, 0.25]) { H.walkTo(x, z, Math.atan2(p.c[0] - x, -(p.c[2] - z)), p.f); T.step(1); const A = N.acts(); if (A && A.cur === p.i) { T.input.tap('use'); T.step(50); done = N.parts().find((o) => o.i === p.i).t > 0.95; T.input.tap('use'); T.step(50); break; } void look; } }
+        for (let r = 0.25; r < 1.8 && !done; r += 0.2) for (let a = 0; a < 6.28 && !done; a += 0.6) { const x = p.c[0] + Math.cos(a) * r, z = p.c[2] + Math.sin(a) * r, h = map.height(x, z, y, 0.35, 0.35); if (h == null || !map.inside(x, z, h)) continue; { H.walkTo(x, z, Math.atan2(p.c[0] - x, -(p.c[2] - z)), p.f); T.step(1); const A = N.acts(); if (!A || !A.col.includes(p.i)) continue; for (let k = 0; k < 8 && !done; k++) { T.input.tap('use'); T.step(3); done = !!N.parts().find((o) => o.i === p.i).to; } T.step(34); done = done && N.parts().find((o) => o.i === p.i).t > 0.95; for (let k = 0; k < 9 && N.parts().some((o) => o.u && o.to); k++) { T.input.tap('use'); T.step(3); } done = done && !N.parts().some((o) => o.u && o.to); } }
         if (done) nm++; else badM.push(p.i + ' ' + p.u + ' ' + p.c.map((v) => v.toFixed(1)));
       }
       return { nd, nm, bad, badM };
     });
     ok('הדלתות נפתחות לבד כשמתקרבים', m.nd >= 24 && !m.bad.length, `${m.nd} · ${m.bad.join(' | ')}`);
-    ok('הארונות והמגירות נפתחים ונסגרים ב-E', m.nm >= 50, `${m.nm} מתוך ${m.nm + m.badM.length} · לא: ${m.badM.join(' | ')}`);
+    ok('הארונות והמגירות נפתחים ונסגרים ב-E', m.nm >= 56, `${m.nm} מתוך ${m.nm + m.badM.length} · לא: ${m.badM.join(' | ')}`);
   }
   ok('בלי שגיאות קונסול', !errors.length, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e && e.message); } finally { await browser.close(); server.close(); }

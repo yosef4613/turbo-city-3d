@@ -17,7 +17,7 @@ function mesh(P, k) {
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
 }
-export function floorNow(P) { return { main: mesh(P, 'm'), glass: mesh(P, 'g'), map: read(P, 'map', Uint8Array, { signed: false }), grid: P.H.grid, parts: P.H.parts }; }
+export function floorNow(P) { return { main: mesh(P, 'm'), glass: mesh(P, 'g'), map: read(P, 'map', Uint8Array, { signed: false }), grid: P.H.grid, parts: P.H.parts, stair: P.H.stair }; }
 export const floorData = async (text) => floorNow(await openPack(text));
 
 // האטלס: פענוח ה-WebP ופריסה לשכבות (פיקסלים בלבד; הטקסטורה עצמה נוצרת בחוט הראשי)

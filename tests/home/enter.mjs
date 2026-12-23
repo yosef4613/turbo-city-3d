@@ -18,7 +18,7 @@ if (!process.argv.includes('--no-build')) {
 }
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 try {
@@ -134,9 +134,9 @@ try {
     // אחר כך — ביקור בבית השכן (הבית של יוסף), שנשאר כמו שהוא
     const d = Hm.neighbor.info().door;
     P.teleport(H.w(-15.7, 21).x, H.w(-15.7, 21).z, 0); T.step(3);
-    // בקו ישר מהכביש — החצר המוגבהת (קיר אבן) בדרך; נכנסים בשביל הגישה: תחתית השביל, ראש השביל, הדלת
-    const a1 = H.w(-15.7, 19), a2 = H.w(-15.7, -0.5);
-    const w1 = H.walkTo(a1.x, a1.z, 900, 1.5), w2 = H.walkTo(a2.x, a2.z, 900, 1.5);
+    // נכנסים בשביל הגישה: תחתית השביל, מול השער שבקיר החצר (דגם 7), הדלת
+    const a1 = H.w(-15.7, 19), a2 = H.w(-15.7, 0.9);
+    const w1 = H.walkTo(a1.x, a1.z, 900, 1.5), w2 = H.walkTo(a2.x, a2.z, 900, 0.5);
     const w = H.walkTo(d.x, d.z, 600, 1.2);
     w.via = [w1.ok, w2.ok];
     T.step(2);
@@ -200,7 +200,7 @@ try {
     const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), Hm = T.api('home'), H = window.__H;
     const i = Hm.neighbor.info();
     V.teleport(vid, { x: i.parking.x, z: i.parking.z, heading: i.parking.heading }); T.step(20);
-    P.teleport(i.door.x, i.door.z, i.door.heading); T.step(3);
+    { const q = H.w(-13.6, -2.4); P.teleport(q.x, q.z, i.door.heading); } T.step(3); // החניה — מחוץ לשער
     const prCar = H.prompt();
     T.input.tap('use'); T.step(150);
     const intoCar = P.mode() === 'drive' && !Hm.inside();

@@ -5,7 +5,7 @@ import { bake } from './bake.mjs';
 
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 export const FLOOR_Y = { basement: 0, ground: 2.9 };
-const inHouse = (f) => (c) => PIN(c[0], c[2], INNER[f]);
+const inHouse = (f) => (c) => PIN(c[0], c[2], INNER[f]) || (f === 'basement' && c[0] > 0 && c[0] < 0.3 && c[2] > 7 && c[2] < 11.4); // הקיר המזרחי של פינת האוכל ממשיך מעבר לה
 
 // פיצול צלעות ארוכות (קירות, רצפה, תקרה) — שהאור האפוי בקודקודים יהיה רציף. לפי אורך הצלע בלבד, כך ששכנים מתפצלים באותה נקודה
 export function tessellate(M, L) {
@@ -49,6 +49,11 @@ export function collect(src, layers) {
     if (['1vgiah91a2rb9h', '7qgns3rhs289'].includes(b.m)) for (const q of SLIDES) if (q.f === f) { q.L.push([b, pick(M, q.in)]); M = pick(M, (c) => !q.in(c)); }
     if (f === 'basement') { if (b.v === 'ceil' || (geos.get(b.g).names || []).includes('ceilings')) M = concat([slab(M, 1, -9, 2.7), punch(slab(M, 1, 2.7, 9), STAIR_HOLE)].filter((q) => q.idx.length).concat(M.idx.length ? [] : [M])); }
     add(f, b, M);
+  }
+  { // שולי פתח המדרגות: בין התקרה של המרתף לרצפה שמעליה
+    const [x0, z0, x1, z1] = STAIR_HOLE, P = [], N = [], idx = [], q = (a, b, n) => { const o = P.length / 3; P.push(a[0], 2.78, a[1], b[0], 2.78, b[1], b[0], 2.905, b[1], a[0], 2.905, a[1]); for (let k = 0; k < 4; k++) N.push(...n); idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); };
+    q([x0, z0], [x0, z1], [1, 0, 0]); q([x1, z1], [x1, z0], [-1, 0, 0]); q([x0, z1], [x1, z1], [0, 0, -1]); q([x1, z0], [x0, z0], [0, 0, 1]);
+    const n = P.length / 3; add('basement', { m: '1arot5r1jmfa4d' }, { n, pos: Float32Array.from(P), nor: Float32Array.from(N), col: new Float32Array(n * 3).fill(0.82), uv: new Float32Array(n * 2), idx: Uint32Array.from(idx) });
   }
   const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   for (const q of SLIDES) {

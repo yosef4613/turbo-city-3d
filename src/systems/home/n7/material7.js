@@ -68,6 +68,7 @@ vec4 tx7 = texture(uTx, vec3(vUv7, max(vS7.x - 1.0, 0.0)));
 if (vS7.x < 0.5) tx7 = vec4(1.0);
 if (tx7.a < 0.4) discard;
 vec3 base = vCol.rgb * tx7.rgb;
+base *= mix(0.62, 1.0, smoothstep(0.2, 0.8, dot(base, vec3(0.3, 0.55, 0.15)))); // עקומת הטונים של המשחק מבהירה את האמצע: עץ ובד חוזרים לגוון של הדגם, לבן נשאר לבן
 vec2 E = vE.xy;
 float ao = uGlass > 0.5 ? 1.0 : vE.w;
 if (vE.z > 0.98) { vec3 m7 = texture2D(uMp, vec2((vLoc.x - uMpR.x) * uMpR.z, ((vLoc.z - uMpR.y) * uMpR.w + step(1.45, vLoc.y)) * 0.5)).rgb; E = m7.xy * m7.xy * 1.6; ao = m7.z; }
@@ -81,8 +82,8 @@ if (gl > 0.12) { // ברק: השתקפות רכה של החדר — בהירה �
   float fr = 1.0 - clamp(dot(N, V), 0.0, 1.0); fr *= fr; fr *= fr;
   vec3 R = reflect(-V, N);
   float up = smoothstep(-0.25, 0.9, R.y), hot = pow(max(R.y, 0.0), 24.0);
-  vec3 env = L7 * (0.22 + 0.5 * up) + (uLampC * E.x + uDayC * E.y * uDay) * hot * gl * 1.6;
-  c = mix(c, env * mix(vec3(1.0), base * 1.9 + 0.03, mt), clamp(mix(0.04 + 0.6 * fr, 0.86, mt) * gl, 0.0, 1.0));
+  vec3 env = L7 * (0.22 + 0.5 * up) + (uLampC * E.x + uDayC * E.y * uDay) * hot * gl * 0.6;
+  c = mix(c, env * mix(vec3(1.0), base * 1.9 + 0.03, mt), clamp(mix(0.03 + 0.55 * fr, 0.86, mt) * gl, 0.0, 1.0));
 }
 if (vS7.z > 250.0) c = base * (0.95 + 0.75 * (1.0 - uDay));
 diffuseColor = vec4(c * uGain, uGlass > 0.5 ? vCol.a * tx7.a : 1.0);

@@ -2,9 +2,8 @@
 // אחרי שכבר הורחק רדיוס הגוף מהקירות ומהרהיטים. אותה מפה משמשת את ההולך בפנים (createWalker7) ואת יוסף בחוץ (createField7 — החצר, מדרגות החוץ והרחבה,
 // דרך shared/volumes.js). תא בלי גובה בתוך המגרש — חסום; מחוץ למגרש — הקרקע הרגילה של העולם.
 import { read } from './decode.js';
-import { pointIn } from '../geom.js';
+import { pointIn, EYE } from '../geom.js';
 
-export const EYE = 1.62;
 export function walkMap(P) {
   const { g, inner, lot, solids } = P.H, A = read(P, 'a', Uint8Array, { signed: false }), B = read(P, 'b', Uint8Array, { signed: false }), CB = read(P, 'cb', Uint8Array, { signed: false }), CG = read(P, 'cg', Uint8Array, { signed: false }), { W, H, c, x0, z0 } = g;
   const cell = (x, z) => { const i = Math.floor((x - x0) / c), j = Math.floor((z - z0) / c); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
@@ -25,7 +24,7 @@ export function walkMap(P) {
   };
 }
 
-// ההולך בפנים: אותו ממשק כמו walker.js. past(x, z, h) — מותר לעמוד מעבר לסף של דלת יציאה (עד שהיא מעבירה החוצה)
+// ההולך בפנים: st — המקום, הגובה והכיוון. past(x, z, h) — מותר לעמוד מעבר לסף של דלת יציאה (עד שהיא מעבירה החוצה)
 export function createWalker7(map, past) {
   const st = { x: 0, z: 0, h: 0, yaw: 0, pitch: -0.05, eyeY: EYE, speed: 0 };
   const pick = (x, z, h) => { const q = map.height(x, z, h, 0.4, 0.45); return q != null && (map.inside(x, z, q) || past(x, z, q)) ? q : null; };

@@ -16,7 +16,7 @@ const TEX = { cjf5ejr1les15y: 'stone', c1lc5osamdgn69: 'stone2', c1buxtx1q2rvg2:
 // אבן ירושלמית חמה (כמו שאר הבתים בגבעה), מסגרות וספים, גג בטון, קירות תומכים
 const hex = (h) => [h >> 16, (h >> 8) & 255, h & 255].map(lin), STONE = hex(0xf4dfb8), STONE2 = hex(0xe7d5b4), TRIM = hex(0xf4deb4), ROOF = hex(0xd9d3c6), WALL = hex(0xdfcda6), PAVE = hex(0xe2cfa8), METAL = hex(0x2b2e2f);
 // מדף צר (סף, כרכוב): הפאה העליונה כהה מעט — בשמש הצהריים היא הייתה קו לבן מנוקד
-function ledge(M) { for (let i = 0; i < M.idx.length; i += 3) { const V = [0, 1, 2].map((k) => M.idx[i + k] * 3); if (M.nor[V[0] + 1] < 0.9) continue; const e = [0, 1, 2].map((k) => Math.hypot(M.pos[V[k]] - M.pos[V[(k + 1) % 3]], M.pos[V[k] + 2] - M.pos[V[(k + 1) % 3] + 2])), a = Math.max(...e), p = (e[0] + e[1] + e[2]) / 2, h = (2 * Math.sqrt(Math.max(0, p * (p - e[0]) * (p - e[1]) * (p - e[2])))) / (a || 1); if (h < 0.17) for (const v of V) if (!M.dk || !M.dk.has(v)) { (M.dk ||= new Set()).add(v); for (let k = 0; k < 3; k++) M.col[v + k] *= 0.4; } } delete M.dk; return M; }
+function ledge(M) { for (let i = 0; i < M.idx.length; i += 3) { const V = [0, 1, 2].map((k) => M.idx[i + k] * 3); if (M.nor[V[0] + 1] < 0.9) continue; const e = [0, 1, 2].map((k) => Math.hypot(M.pos[V[k]] - M.pos[V[(k + 1) % 3]], M.pos[V[k] + 2] - M.pos[V[(k + 1) % 3] + 2])), a = Math.max(...e), p = (e[0] + e[1] + e[2]) / 2, h = (2 * Math.sqrt(Math.max(0, p * (p - e[0]) * (p - e[1]) * (p - e[2])))) / (a || 1); if (h < 0.17) for (const v of V) if (!M.dk || !M.dk.has(v)) { (M.dk ||= new Set()).add(v); for (let k = 0; k < 3; k++) M.col[v + k] *= [0.42, 0.45, 0.55][k]; } } delete M.dk; return M; }
 export function buildExt(src, texel, report, ground) {
   const { man, geos } = src, near = [], glass = [];
   let win = 0;
@@ -69,29 +69,42 @@ export function buildExt(src, texel, report, ground) {
     boxes(K.paving, PAVE, [[-0.8, 2.6, zN, 8.95, 2.885, -10.3, 'top']]);
     boxes(K.stone, WALL, [[-10.0, lo, zN - 0.12, 8.95, 3.75, zN + 0.12]]);
     boxes(K.plaster, TRIM, [[-10.06, 3.75, zN - 0.17, 9.0, 3.82, zN + 0.17]]);
+    boxes(K.plaster, ROOF, [[-7.96, 2.84, 6.6, -5.1, 2.915, 7.12, 'top']]); // הגג הצר מעל קיר המטבח (במקור הוא פתוח)
     for (const q of DRIVE) pave(...q);
   }
-  const slim = (M) => { let i = 0; return concatOr(components(M).map((C) => { const A = axis(C), B = box(C); if (A.r < 0.02 && A.L < 1.3 && Math.abs(A.d[1]) > 0.9) return i++ % 3 ? null : prismRod(C, { ...A, r: A.r * 1.6 }); if (A.r < 0.05 && A.L > A.r * 6) return prismRod(C, A); if (Math.max(...B.s) < 0.12) return null; return simplify(C, 0.06, { nw: 0.004 }); }).filter(Boolean), M); };
+  const slim = (M) => { let i = 0; return concatOr(components(M).map((C) => { const A = axis(C), B = box(C); if (A.r < 0.02 && A.L < 1.3 && Math.abs(A.d[1]) > 0.9) return i++ % 3 ? null : prismRod(C, { ...A, r: A.r * 1.6 }); if (A.r < 0.05 && A.L > A.r * 6) return prismRod(C, A); if (Math.max(...B.s) < 0.2) return null; return simplify(C, 0.1, { nw: 0.002 }); }).filter(Boolean), M); };
 
   // הגדר מול השער: מוטות בתחום הפתח נמחקים, והקורות מתקצרות
   function gap(M) {
     const a = GATE.z0 - 0.2, b = GATE.z1 + 0.3;
-    return concatOr(components(weld(M)).map((C) => { const B = box(C), z = B.c[2]; if (B.a[0] > -13 && B.b[2] < 6 && B.a[2] > -5.3 && B.s[2] < 0.6 && z > a && z < b) return null; if (B.s[2] > 3 && B.a[2] < a && B.b[2] > b && B.a[0] < -11) for (let i = 0; i < C.n; i++) if (C.pos[i * 3 + 2] < b) { const t = (b - C.pos[i * 3 + 2]) / B.s[2]; C.pos[i * 3 + 2] = b; C.pos[i * 3] += (B.a[0] - B.b[0]) * t; } return C; }).filter(Boolean), M);
+    return concatOr(components(weld(M)).map((C) => { const B = box(C), z = B.c[2]; if (B.a[0] > -13 && B.b[2] < 6 && B.a[2] > -5.3 && B.s[2] < 0.6 && z > a && z < b) return null; if (B.s[2] > 3 && B.a[2] < a + 0.15 && B.b[2] > b && B.a[0] < -11) for (let i = 0; i < C.n; i++) if (C.pos[i * 3 + 2] < b) { const t = (b - C.pos[i * 3 + 2]) / B.s[2]; C.pos[i * 3 + 2] = b; C.pos[i * 3] += (B.a[0] - B.b[0]) * t; } return C; }).filter(Boolean), M);
   }
   // הכנפיים של ארבע הדלתות החיצוניות. הכניסה והדלת לרחבה — כנפיים שנפתחות במשחק (doorleaf.js), והשתיים האחרות — עם החלונות (מוסתרות כשנמצאים בפנים)
   const LEAF = [[-7.86, 0.89, 0, 1], [-6.65, -8.75, 2.9, 1], [-4.08, 7.71, 2.9, 0], [-1.23, -9.54, 2.9, 0]];
   // הכנפיים של דלתות ההזזה (לחצר, ומחדר ההורים למרפסת) — גם הן עם החלונות
   const leafOf = (C) => { const B = box(C), h = B.s[1]; if ((B.a[0] > -5.07 && B.b[0] < -4.94 && B.a[2] > 7.13 && B.b[2] < 9.89 && B.b[1] < 2.5) || (B.a[0] > -2.65 && B.b[0] < -0.9 && B.a[2] > 7.6 && B.b[2] < 7.76 && B.a[1] > 2.9 && B.b[1] < 5.4)) return 9; return LEAF.findIndex(([x, z, y]) => Math.abs(B.c[0] - x) < 0.1 && Math.abs(B.c[2] - z) < 0.1 && B.a[1] > y - 0.05 && B.b[1] < y + 2.3 && (C.idx.length / 3 < 20 || (x === -6.65 && C.idx.length / 3 === 30 && B.a[1] > y + 0.01)) && (h > 0.5 || B.s.every((v) => v < 1))); };
+  // הבית הצמוד: מסגרות וספים — רק הפאה שפונה החוצה (והפאות הגדולות); הצדדים ברוחב סנטימטרים לא נראים
+  const facade = (M) => concatOr(components(M).map((C) => {
+    const S = {}, B = box(C); if (Math.max(...B.s) > 4) return C;
+    const tri = (i) => { const p = [0, 1, 2].map((k) => C.idx[i + k] * 3), e = [0, 1, 2].map((k) => C.pos[p[1] + k] - C.pos[p[0] + k]), f = [0, 1, 2].map((k) => C.pos[p[2] + k] - C.pos[p[0] + k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], a = Math.hypot(...n) / 2; return { a, n: n.map((v) => v / (2 * a || 1)) }; };
+    for (let i = 0; i < C.idx.length; i += 3) { const { a, n } = tri(i); if (Math.abs(n[1]) > 0.5) continue; const k = Math.abs(n[0]) > Math.abs(n[2]) ? (B.c[0] > 4.5 ? 'x1' : 'x-1') : (B.c[2] > -2 ? 'z1' : 'z-1'); S[k] = (S[k] || 0) + a; }
+    const best = Object.entries(S).sort((a, b) => b[1] - a[1])[0]; if (!best) return C; const ax = best[0][0] === 'x' ? 0 : 2, sg = +best[0].slice(1), keep = [];
+    for (let i = 0; i < C.idx.length; i += 3) { const { a, n } = tri(i); if (n[ax] * sg > 0.7 || a > 0.12) keep.push(C.idx[i], C.idx[i + 1], C.idx[i + 2]); }
+    return compact({ ...C, idx: Uint32Array.from(keep) });
+  }).filter((C) => C.idx.length), M);
   function one(layer, b, M) {
     const m = man.mats[b.m], t = m.maps && m.maps.map ? m.maps.map.t : null, T = t ? TEX[t] || 'plain' : null, nb = layer === 'neighbour', n0 = M.idx.length / 3;
     if (!n0) return;
     if (layer === 'yard' && b.m === '45hsihkp614n') M = gap(M);
+    if (layer === 'shell' || layer === 'first') { M = { ...M, pos: M.pos.slice() }; for (let i = 0; i < M.n; i++) { const [x, y, z] = [0, 1, 2].map((k) => M.pos[i * 3 + k]); if (x > -5.12 && x < 0.3 && z > 7 && z < 9 && y > 2.6 && y < 2.8) M.pos[i * 3 + 1] = 2.83; } } // תחתית המרפסת ירדה אל תוך פינת האוכל
+    if (layer === 'yard') M = concatOr(components(weld(M)).filter((C) => { const B = box(C); return !(B.a[2] > -0.2 && B.b[2] < 2.12 && B.a[0] > -12.4 && B.b[0] < -11.2 && B.a[1] > -1.6 && B.b[1] < 1.8); }), M); // קטע הקיר הנמוך שבמקום השער
+    if (layer === 'yard') { M = { ...M, pos: M.pos.slice() }; for (let i = 0; i < M.n; i++) if (M.pos[i * 3] > 0 && M.pos[i * 3] < 0.16 && M.pos[i * 3 + 2] > 6.9) M.pos[i * 3] = 0.2; } // קיר הגבול חופף לקיר הפנימי של פינת האוכל
     M = weld(M);
     const before = near.length ? near.reduce((a, q) => a + q.idx.length / 3, 0) : 0, gb = glass.reduce((a, q) => a + q.idx.length / 3, 0);
-    if (layer === 'shell') { const keep = []; for (const C of components(M)) { const i = leafOf(C); if (i < 0) keep.push(C); else if (i >= 9 || !LEAF[i][3]) put(flat(C, METAL), K.lacquer, { list: glass }); } M = concatOr(keep, M); if (!M.idx.length) return; M = concatOr([slab(M, 1, -9, 2.6), punch(slab(M, 1, 2.6, 2.895), STAIR_HOLE), slab(M, 1, 2.895, 99)].filter((q) => q.idx.length), M); }
+    if (layer === 'shell' && !m.t && !m.em) { const keep = []; for (const C of components(M)) { const i = leafOf(C); if (i < 0) keep.push(C); else if (i >= 9 || !LEAF[i][3]) put(flat(C, METAL), K.lacquer, { list: glass }); } M = concatOr(keep, M); if (!M.idx.length) return; M = concatOr([slab(M, 1, -9, 2.6), punch(slab(M, 1, 2.6, 2.895), STAIR_HOLE), slab(M, 1, 2.895, 99)].filter((q) => q.idx.length), M); }
     const lum = M.n ? (M.col[0] + M.col[1] + M.col[2]) / 3 : 0;
     if (T === 'stone' || T === 'stone2') put(simplify(flat(M, nb ? STONE2 : STONE), nb ? 0.02 : 0.004), K.stone);
-    else if (T === 'plaster') put(ledge(simplify(lum < 0.3 ? tint(M, avg(t)) : flat(M, layer === 'yard' ? WALL : M.col[2] / M.col[0] > 0.86 ? ROOF : nb ? STONE2 : TRIM), nb ? 0.03 : 0.006)), layer === 'yard' ? K.stone : lum < 0.3 ? K.wood : K.plaster);
+    else if (T === 'plaster') put(ledge((nb ? facade : (q) => q)(simplify(lum < 0.3 ? tint(M, avg(t)) : flat(M, layer === 'yard' ? WALL : M.col[2] / M.col[0] > 0.86 ? ROOF : nb ? STONE2 : TRIM), nb ? 0.03 : 0.006))), layer === 'yard' ? K.stone : lum < 0.3 ? K.wood : K.plaster);
     else if (T === 'swatch') { // לוח צבעים קטן: הצבע לפי ה-uv
       const col = new Float32Array(M.n * 3); for (let i = 0; i < M.n; i++) { const c = texel(t, M.uv[i * 2], M.uv[i * 2 + 1], m.maps.map); for (let k = 0; k < 3; k++) col[i * 3 + k] = c[k] * M.col[i * 3 + k]; }
       put(rods({ ...M, col }, { err: nb ? 0.03 : 0.012, thin: 0.02 }), K.lacquer);
@@ -102,17 +115,17 @@ export function buildExt(src, texel, report, ground) {
     else if (T === 'bark') put(tint(simplify(M, 0.012, { nw: 0.004 }), avg(t)), K.wood);
     else if (T === 'wood') put(tint(rods(M, { err: 0.006 }), avg(t)), K.wood);
     else if (T === 'rug') put(tint(simplify(M, 0.01), avg(t)), K.fabric);
-    else if (T === 'olive') leafCards(M, [[0.23, 0.27, 0.13], [0.33, 0.37, 0.24], [0.17, 0.22, 0.09]], { n: 3, len: 0.21, w: 0.066, keep: 0.58 });
+    else if (T === 'olive') leafCards(M, [[0.1, 0.13, 0.065], [0.17, 0.2, 0.13], [0.065, 0.09, 0.04]], { n: 3, len: 0.24, w: 0.09, keep: 0.76 });
     else if (T === 'tuft') tufts(M);
     else if (T === 'flower') leafCards(M, [[0.18, 0.26, 0.1], [0.2, 0.28, 0.12], [0.29, 0.17, 0.55], [0.36, 0.22, 0.62]], { n: 5, len: 0.26, w: 0.03, up: true });
     else if (T === 'geran') leafCards(M, [[0.1, 0.22, 0.05], [0.12, 0.26, 0.07], [0.6, 0.06, 0.04]], { n: 5, len: 0.1, w: 0.09 });
     else if (T === 'rosem' || T === 'vine') leafCards(M, [[0.12, 0.2, 0.09], [0.16, 0.24, 0.12]], { n: 4, len: 0.2, w: 0.03, up: T === 'rosem' });
     else if (T) put(tint(simplify(M, 0.012, { nw: 0.006 }), avg(t)), K.plain);
     else if (m.t) { if (!nb) return; put(flat(simplify(M, 0.05), [0.09, 0.11, 0.115]), K.glass, { bake: 0.1, list: glass }); } // שמשות שקופות: הלוח הכהה שמאחוריהן הופך לזכוכית
-    else if (m.em && lum < 0.1) for (const C of components(M)) { const lit = hash(win++ * 3.7 + 1) < 0.7 ? 1 : 0.15; put(flat(simplify(C, 0.01), [0.075, 0.1, 0.098]), K.glass, { bake: lit, list: glass }); }
+    else if (m.em && lum < 0.1) for (const C of components(M)) { const h = hash(win++ * 3.7 + 1), lit = h < 0.72 ? 0.42 + 0.4 * h : 0.12; put(flat(simplify(C, 0.01), [0.075, 0.1, 0.098]), K.glass, { bake: lit, list: glass }); }
     else if (m.em) put(simplify(M, 0.01), K.lamp);
     else if (lum > 0.55 && ['shell', 'first', 'roof', 'neighbour'].includes(layer)) { for (const C of components(M)) if (!nb) put(simplify(C, 0.02), K.fabric, { bake: 0, list: glass }); } // וילונות
-    else if (nb) put(slim(M), m.m > 0.2 ? K.metal : K.plain);
+    else if (nb) put(facade(slim(M)), m.m > 0.2 ? K.metal : K.plain);
     else if (m.m > 0.2) put(rods(M), K.metal);
     else if (m.maps && m.maps.normalMap && t == null) put(simplify(M, 0.02, { nw: 0.004 }), K.fabric);
     else put(rods(M, { err: 0.01 }), lum > 0.5 ? K.marble : K.plain);
@@ -141,7 +154,7 @@ export function buildExt(src, texel, report, ground) {
     put({ n: P.length / 3, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from(C), uv: new Float32Array(P.length / 3 * 2), idx: Uint32Array.from(idx) }, K.leaf);
   }
   function tufts(M) { // ציציות דשא: אחת מכמה, להב־שניים
-    const L = components(M, 2e3), P = [], N = [], C = [], idx = [], each = Math.max(1, Math.round(L.length / 250));
+    const L = components(M, 2e3), P = [], N = [], C = [], idx = [], each = Math.max(1, Math.round(L.length / 200));
     L.forEach((Q, i) => { if (i % each) return; const B = box(Q); for (let j = 0; j < 2; j++) { const o = P.length / 3, x = B.c[0] + (rnd() - 0.5) * 0.06, z = B.c[2] + (rnd() - 0.5) * 0.06, h = Math.max(0.06, B.s[1]) * (0.8 + rnd() * 0.5), a = rnd() * 6.28, w = 0.014, f = 0.8 + 0.5 * rnd(); P.push(x - Math.cos(a) * w, B.a[1], z - Math.sin(a) * w, x + Math.cos(a) * w, B.a[1], z + Math.sin(a) * w, x + (rnd() - 0.5) * 0.07, B.a[1] + h, z + (rnd() - 0.5) * 0.07); for (let k = 0; k < 3; k++) { N.push(0, 1, 0); C.push(0.1 * f, 0.24 * f, 0.045 * f); } idx.push(o, o + 1, o + 2, o, o + 2, o + 1); } });
     put({ n: P.length / 3, pos: Float32Array.from(P), nor: Float32Array.from(N), col: Float32Array.from(C), uv: new Float32Array(P.length / 3 * 2), idx: Uint32Array.from(idx) }, K.leaf);
   }
@@ -159,9 +172,9 @@ export function buildExt(src, texel, report, ground) {
   const BV = bvhOf(solid);
   for (let j = 0; j < near.length; j++) near[j] = concat(components(near[j]).map((C) => { const B = box(C); if (C.v_k[0] === K.leaf || Math.max(...B.s) > 3.2) return C; for (let i = 0; i < C.n; i++) { const N = [0, 1, 2].map((k) => C.nor[i * 3 + k]), o = openness(BV, [0, 1, 2].map((k) => C.pos[i * 3 + k]), N, 24, 1.6, 1), f = 0.5 + Math.round(5 * Math.min(1, o * 1.25)) * 0.1; for (let k = 0; k < 3; k++) C.col[i * 3 + k] *= f; } return C; }));
   // מרחוק: רק מה שנראה מ-150 מ' ומעלה — גופים גדולים, בפישוט גס
-  const pickFar = (L, err) => L.flatMap((M) => components(M, 200).filter((C) => { const s = box(C).s.slice().sort((a, b) => b - a); return s[1] > 1.0 && s[0] > 1.6 && (M.v_k[0] !== K.leaf || s[0] > 1.5); }).map((C) => simplify(C, err, { nw: 0.002 })));
-  const N = concat(near), leaves = concat(near.filter((M) => M.v_k[0] === K.leaf)), big = pickFar(near.filter((M) => M.v_k[0] !== K.leaf), 0.2), G = pickFar(glass.filter((M) => M.v_k[0] === K.glass), 0.05);
-  const lv = []; for (let i = 0; i < leaves.idx.length; i += 6 * 24) lv.push(...leaves.idx.slice(i, i + 6)); // העץ: עלה אחד מ-24, מוגדל
+  const pickFar = (L, err) => L.flatMap((M) => components(M, 200).filter((C) => { const s = box(C).s.slice().sort((a, b) => b - a); return s[1] > 1.15 && s[0] > 1.8 && (M.v_k[0] !== K.leaf || s[0] > 1.5); }).map((C) => simplify(C, err, { nw: 0.002 })));
+  const N = concat(near), leaves = concat(near.filter((M) => M.v_k[0] === K.leaf)), big = pickFar(near.filter((M) => M.v_k[0] !== K.leaf), 0.25), G = pickFar(glass.filter((M) => M.v_k[0] === K.glass), 0.05);
+  const lv = []; for (let i = 0; i < leaves.idx.length; i += 6 * 36) lv.push(...leaves.idx.slice(i, i + 6)); // העץ: עלה אחד מ-36, מוגדל
   const O = compact({ ...leaves, idx: Uint32Array.from(lv) }); for (let i = 0; i < O.n; i += 3) { const c = [0, 1, 2].map((k) => (O.pos[i * 3 + k] + O.pos[i * 3 + 3 + k] + O.pos[i * 3 + 6 + k]) / 3); for (let v = i; v < i + 3; v++) for (let k = 0; k < 3; k++) O.pos[v * 3 + k] = c[k] + (O.pos[v * 3 + k] - c[k]) * 3; }
   return { near: N, glass: concat(glass), far: concat([...big, ...G, O]) };
 }

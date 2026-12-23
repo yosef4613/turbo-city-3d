@@ -7,11 +7,10 @@ import { openPack } from './decode.js';
 import { extGeometry } from './exterior7.js';
 import { floorNow, texData, atlasTexture, lightMap, createParts } from './interior7.js';
 import { N7, createN7Materials, n7Light } from './material7.js';
-import { walkMap, createWalker7, createField7, EYE } from './field7.js';
+import { walkMap, createWalker7, createField7 } from './field7.js';
 import { createActions7 } from './actions7.js';
 import { createDoorLeaf } from '../doorleaf.js';
 import { buildEntrance } from '../entrance.js';
-import { HOME_UNIFORMS } from '../material.js';
 import { lightYosef } from '../inside.js';
 import { heroBack } from '../../../shared/interior_surf.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
@@ -20,7 +19,7 @@ import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, driving, uploadGeometry } from '../../../core/interior_loader.js';
 import { offload } from '../../../core/interior_offload.js';
-import { pointIn } from '../geom.js';
+import { pointIn, EYE } from '../geom.js';
 
 const POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
 const NEAR_IN = 140, NEAR_OUT = 165;  // מעבר בין רמות הפירוט (עם היסטרזיס)
@@ -86,8 +85,9 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     map = walkMap(W);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of cfg.lot) { const w = toWorld(p[0], 0, p[1]); x0 = Math.min(x0, w.x); x1 = Math.max(x1, w.x); z0 = Math.min(z0, w.z); z1 = Math.max(z1, w.z); }
     field = addVolume(createField7(map, { toLocal, base: Hb, past: past(1), bounds: { minX: x0 - 1, maxX: x1 + 1, minZ: z0 - 1, maxZ: z1 + 1 } }));
-    for (const e of exits) { // איפה עומדים אחרי המעבר: 1.2 מ' מהסף, או המקום הפנוי הקרוב לזה
-      const o = arrive(e.at, e.out, 'exit'), i = arrive(e.at, e.out, 'enter'), a = map.near(o.x, o.z, e.y, 1, (x, z, h) => !map.inside(x, z, h)) || { ...o, h: e.y }, b = map.near(i.x, i.z, e.y, 1, (x, z, h) => map.inside(x, z, h)) || { ...i, h: e.y }, w = toWorld(a.x, 0, a.z);
+    for (const e of exits) { // איפה עומדים אחרי המעבר: מול הדלת, עד 1.2 מ' מהסף
+      const at = (sg, ok) => { for (let d = 1.2; d > 0.35; d -= 0.1) { const x = e.at[0] + e.out[0] * d * sg, z = e.at[1] + e.out[1] * d * sg, h = map.height(x, z, e.y); if (h != null && ok(x, z, h)) return { x, z, h }; } const x = e.at[0] + e.out[0] * 1.2 * sg, z = e.at[1] + e.out[1] * 1.2 * sg; return map.near(x, z, e.y, 1, ok) || { x, z, h: e.y }; };
+      const a = at(1, (x, z, h) => !map.inside(x, z, h)), b = at(-1, (x, z, h) => map.inside(x, z, h)), w = toWorld(a.x, 0, a.z);
       e.stand = { x: w.x, z: w.z, y: Hb + a.h, heading: headingWorld(Math.atan2(e.out[0], -e.out[1])) }; e.enter = { x: b.x, z: b.z, h: b.h, yaw: Math.atan2(-e.out[0], e.out[1]) };
     }
     nearOn = 2;
@@ -119,7 +119,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     S.label('כרטיס');
     const M = createN7Materials(), g = new THREE.Group(); g.name = 'home-inside';
     const mk = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; if (m === M.glass) o.renderOrder = 2; g.add(o); return o; };
-    const v = { g, basement: [mk(B.main, M.mat, 'n7-basement'), mk(B.glass, M.glass, 'n7-basement-glass')], ground: [mk(G.main, M.mat, 'n7-ground'), mk(G.glass, M.glass, 'n7-ground-glass')], parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), grid: B.grid };
+    const v = { g, basement: [mk(B.main, M.mat, 'n7-basement'), mk(B.glass, M.glass, 'n7-basement-glass')], ground: [mk(G.main, M.mat, 'n7-ground'), mk(G.glass, M.glass, 'n7-ground-glass')], parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), grid: B.grid, stair: { basement: B.stair, ground: G.stair } };
     v.tris = { basement: (B.main.index.count + B.glass.index.count) / 3, ground: (G.main.index.count + G.glass.index.count) / 3 };
     yield;
     const r = call('render', 'renderer');
@@ -166,8 +166,14 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     hint('', null); say('ביקור אצל השכן · יוצאים בהליכה, בכל דלת · E — לפתוח ארונות ומגירות', 'home', 4200);
   }
   function showInside() { near.visible = true; win.visible = false; far.visible = false; lod = 'near'; for (const e of exits) if (e.lm) e.lm.group.visible = false; }
-  // הקומה של יוסף, והשנייה כשרואים אותה דרך המדרגות
-  function floors() { const s = walker.st, up = s.h > 1.45, st = Math.hypot(s.x + 1.8, s.z - 0.8) < 4.4; for (const m of V.basement) m.visible = !up || st; for (const m of V.ground) m.visible = up || st; stats.interior = (V.basement[0].visible ? V.tris.basement : 0) + (V.ground[0].visible ? V.tris.ground : 0); }
+  // הקומה של יוסף, ומהשנייה — רק מה שרואים דרך המדרגות: ליד הפתח כולה, מרחוק יותר רק חדר המדרגות
+  function floors() {
+    const s = walker.st, up = s.h > 1.45, d = Math.hypot(s.x + 1.3, s.z - 0.8), mid = s.h > 0.5 && s.h < 2.7; stats.interior = 0;
+    for (const f of ['basement', 'ground']) {
+      const mine = (f === 'ground') === up, [a, b] = V[f], all = mine || mid || d < 2.2, some = all || d < 9.5, n = all ? V.tris[f] * 3 : V.stair[f];
+      a.visible = some; b.visible = some; a.geometry.setDrawRange(0, all ? Infinity : V.stair[f]); if (some) stats.interior += n / 3;
+    }
+  }
 
   function exit({ smooth = false, door = null } = {}) {
     if (!inside) return false; if (door != null) at = door;
