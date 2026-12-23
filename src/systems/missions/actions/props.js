@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { parcelMesh } from '../jobs/delivery.js';
 import { mat, box, cyl, sphere } from '../jobs/fx.js';
+import { KIT_PROPS } from './kit_props.js'; // חפצי ערכת הפעולות (דלת, מגירות, קופסת חשמל…)
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
@@ -29,7 +30,7 @@ function plane(w, h, tex, o = {}) {
   return mesh;
 }
 // שושנת רוח (לחריטה באבן ולשרטוט)
-function drawRose(g, cx, cy, r, color, width) {
+export function drawRose(g, cx, cy, r, color, width) {
   g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = width;
   g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
   g.beginPath(); g.arc(cx, cy, r * 0.72, 0, TAU); g.stroke();
@@ -45,7 +46,7 @@ function drawRose(g, cx, cy, r, color, width) {
   g.restore();
 }
 // חותמת "נשר עם עוגן" (הסמל של "הנשר" — המכולה, השטר, הארכיון)
-function drawEagleStamp(g, cx, cy, r, color, cracked) {
+export function drawEagleStamp(g, cx, cy, r, color, cracked) {
   g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = r * 0.07;
   g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
   g.beginPath(); g.arc(cx, cy, r * 0.84, 0, TAU); g.stroke();
@@ -144,7 +145,8 @@ B.generator = () => {
 B.gear = (o) => {
   const R = o.r || 0.55, T = 0.12, n = o.teeth || 18;
   const g = new THREE.Group();
-  const br = mat('#b0812f', { m: 0.85, r: 0.35 }), dk = mat('#5e4520', { m: 0.7, r: 0.4 });
+  // פליז: מתכתיות נמוכה ומעט אור עצמי — בלילה, בלי מפת סביבה, מתכת מלאה נראתה שחורה
+  const br = mat('#c8953c', { m: 0.35, r: 0.42, e: 0x6b4512, ei: 0.45 }), dk = mat('#7c5a28', { m: 0.35, r: 0.5, e: 0x3a2508, ei: 0.45 });
   const disc = new THREE.Group(); g.add(disc);
   const d = cyl(R, T, br); d.rotation.x = Math.PI / 2; disc.add(d);
   for (let i = 0; i < n; i++) { const a = (i * TAU) / n; const t = box(0.11, 0.12, T, br); t.position.set(Math.cos(a) * (R + 0.04), Math.sin(a) * (R + 0.04), 0); t.rotation.z = a; disc.add(t); }
@@ -489,12 +491,13 @@ B.ribbon = () => {
 
 // ---------- הכניסה ----------
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
+Object.assign(B, KIT_PROPS);
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
   p.kind = kind;
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו
   const glowMats = [];
   p.glow = (k) => {
