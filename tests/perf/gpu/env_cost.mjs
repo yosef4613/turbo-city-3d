@@ -46,8 +46,8 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
     const sq = T.api('world').poi('city_square'), y = T.api('world').heightAt(sq.x, sq.z), W = ren.domElement.width, H = ren.domElement.height;
     R.setCameraOverride({ x: sq.x, y: y + 4, z: sq.z, lx: sq.x + 30, ly: y + 14, lz: sq.z - 50, fov: 65 });
     T.step(30); T.render();
-    const grab = () => { ren.render(R.scene(), R.camera()); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
-    const cmp = (a, b) => { let mx = 0, s = 0, n4 = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); s += d; if (d > mx) mx = d; if (d > 4) n4++; } return { mean: +(s / a.length).toFixed(3), max: mx, n4: +(100 * n4 / a.length).toFixed(3) }; };
+    const grab = () => { ren.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); ren.render(R.scene(), R.camera()); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+    const cmp = (a, b) => { let mx = 0, s = 0, n4 = 0, lum = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); s += d; lum += a[i]; if (d > mx) mx = d; if (d > 4) n4++; } return { mean: +(s / a.length).toFixed(3), max: mx, lum: Math.round(lum / a.length), n4: +(100 * n4 / a.length).toFixed(3) }; };
     const a = grab(); T.render(); T.render(); const b = grab();
     C.setTime(tod + 1); T.render(); C.setTime(tod); T.render(); const c = grab();
     return { fr, noise: cmp(a, b), diff: cmp(b, c) };
