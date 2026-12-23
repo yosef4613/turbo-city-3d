@@ -272,15 +272,33 @@ function carHides(E, cars, l, q) {
   }
   return false;
 }
-// הזווית הראשונה שלא מוסתרת בקיר או ברכב (קרן מהחפץ אל המצלמה)
-function clearCam(E, l, cands) {
+// לא בתוך קיר: המדרכה צרה או שהבניין בולט — מתקרבים לכביש עד שיש need מ' מאחור
+function offWall(E, s, need = 0.75) {
+  const C = E.api('city');
+  if (!C || !C.raycast) return s;
+  const fx = fwdX(s.h), fz = fwdZ(s.h), b = 3, y = groundY(E, s.x + fx, s.z + fz) + 1.1;
+  let hit = null;
+  try { hit = C.raycast({ x: s.x + fx * b, y, z: s.z + fz * b }, { x: -fx, y: 0, z: -fz }, b + need); } catch { /* */ }
+  if (!hit) return s;
+  const k = b - hit.distance + need;
+  return { ...s, x: s.x + fx * k, z: s.z + fz * k };
+}
+// הראש של יוסף (o) ממש מול העדשה, או בינה ובין החפץ
+function headHides(o, l, q) {
+  if (Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z) < 1) return true;
+  const dx = q.x - l.x, dy = q.y - l.y, dz = q.z - l.z, L2 = dx * dx + dy * dy + dz * dz || 1;
+  const t = clamp(((o.x - l.x) * dx + (o.y - l.y) * dy + (o.z - l.z) * dz) / L2, 0, 1);
+  return Math.hypot(l.x + dx * t - o.x, l.y + dy * t - o.y, l.z + dz * t - o.z) < 0.38;
+}
+// הזווית הראשונה שלא מוסתרת בקיר, ברכב או בראש של יוסף (קרן מהחפץ אל המצלמה)
+function clearCam(E, l, cands, head) {
   const C = E.api('city');
   if (!C || !C.raycast || inRoom(E)) return cands[0];
   const cars = carsNear(E, l.x, l.z, 11);
   // האחרון: מלמעלה, מעל גג של רכב
   const e = cands[0], high = { x: l.x + (e.x - l.x) * 0.8, y: Math.max(l.y + 2.2, e.y + 1.4), z: l.z + (e.z - l.z) * 0.8 };
   for (const q of cands.concat(high)) {
-    if (carHides(E, cars, l, q)) continue;
+    if (carHides(E, cars, l, q) || (head && headHides(head, l, q))) continue;
     const dx = q.x - l.x, dy = q.y - l.y, dz = q.z - l.z, L = Math.hypot(dx, dy, dz) || 1;
     let hit = null;
     try { hit = C.raycast({ x: l.x, y: l.y, z: l.z }, { x: dx / L, y: dy / L, z: dz / L }, L + 0.3); } catch { /* */ }
@@ -754,7 +772,8 @@ export const inspect = {
     } else {
       const at = s.at ? E.place(s.at, 'foot') : E.pos();
       const s2 = s.curb !== false ? sidewalkNear(E, s.at || E.pos(), P.far || 2.6) : null;
-      const sp = s2 || { x: at.x, z: at.z, h: 0 };
+      // שולחן — לא בתוך הקיר של הבניין (m15: המצלמה נדחקה אל הראש של יוסף)
+      const sp = (s2 && P.table ? { ...s2, ...offWall(E, s2, 1.1) } : s2) || { x: at.x, z: at.z, h: 0 };
       const h = (s2 ? s2.h : 0) + Math.PI + (P.turn || 0);
       if (P.table) {
         // על שולחן (הארכיון, המוסך): השולחן, והחפץ על המשטח
@@ -843,6 +862,9 @@ export const inspect = {
     st.phase = 'look';
     st.lt = 0;
     act(M, s, E, 'inspect', st.prop);
+    // רגע של גילוי: בלי מד מהירות, מפה וכרטיס הוראות על התמונה (כמו בסצנות)
+    st.cine = true;
+    E.emit('scene:cine', { on: true });
     st.prop.pulse = false;
     st.prop.glow(0);
     setMark(rt(E), null);
@@ -861,7 +883,7 @@ export const inspect = {
     const nl = (s.lines || []).length;
     const dur = cam.time || Math.min(16, 3 + nl * 3.4);
     const at = (a, b, u) => ({ x: f.x + fd.x * dist * a - fd.z * dist * b, y: f.y + u, z: f.z + fd.z * dist * a + fd.x * dist * b });
-    const q = clearCam(E, { x: f.x + fd.x * 0.1, y: f.y + 0.05, z: f.z + fd.z * 0.1 }, [at(0.85, 0.8, up), at(0.85, -0.8, up), at(1.15, 0.35, up + 0.5), at(0.6, 0.5, up + 1.1)]);
+    const q = clearCam(E, { x: f.x + fd.x * 0.1, y: f.y + 0.05, z: f.z + fd.z * 0.1 }, [at(0.85, 0.8, up), at(0.85, -0.8, up), at(1.15, 0.35, up + 0.5), at(1, 0.3, 0.12), at(1, -0.3, 0.12), at(0.6, 0.5, up + 1.1)], { x: sd.x, y: groundY(E, sd.x, sd.z) + (low ? 1.25 : 1.6), z: sd.z });
     P.cameraCut({ x: q.x, y: q.y, z: q.z, lx: f.x, ly: f.y, lz: f.z, duration: dur, then: 'back', fov: cam.fov || 44 });
     st.camDur = dur;
     M.dirty = true;
@@ -880,6 +902,7 @@ export const inspect = {
   },
   exit(M, s, st, E) {
     if (st.prop) st.prop.pulse = false;
+    if (st.cine) { st.cine = false; E.emit('scene:cine', { on: false }); }
     if (st.phase === 'look') {
       const P = player(E);
       if (P && P.setControlEnabled) P.setControlEnabled(true);
@@ -1339,6 +1362,7 @@ export const REAL_TYPES = ['inspect', 'install'];
 // ---------- העזרים הפנימיים, לערכת הפעולות (kit.js) ולקובצי הפרקים ----------
 // השם REAL והשדות הם חוזה (מכונות 65–67): מוסיפים, לא משנים ולא מוחקים
 export const REAL = {
+  offWall,
   trip, tripTarget, tripText, tripReq, KEY, makeProp, roadNear, propSpot, cargoVid, trunkPointOf, groundY,
   rt, cur: () => CUR, spawnProp, placeAt, dropProp, act, setMark, npcOf, player, setPose, showBar, holdStart, holdTick, holdEnd, holdObjective,
   sidewalkNear, spotBlocked, carryPose, propOpts, inRoom, lock, faceTo, clearCam, D, clamp, wrap, fwdX, fwdZ, headingOf,

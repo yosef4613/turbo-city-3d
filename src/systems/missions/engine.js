@@ -1485,6 +1485,7 @@ export function createEngine(ctx, story, acts) {
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
       if (M.introWait) out.intro = true;
       if (npcConv || director()) { out.scene = true; out.locked = sceneN; }
+      else if (M.st && M.st.cine) out.scene = true; // מצלמה על גילוי (inspect) — הכרטיס מחכה
       else if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // שלב של פרק שנועל בכוונה: מספר שעולה כל עוד הוא מתקדם
       if (M.def.card === false) out.card = false;
       if (M.st && M.st.phase) out.phase = M.st.phase;

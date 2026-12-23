@@ -41,17 +41,7 @@ const busyAt = (c, x, z, r) => {
   if (N && N.list) for (const id of N.list()) { const g = N.get(id); if (g && Math.hypot(g.x - x, g.z - z) < Math.min(r, 1.2)) return true; }
   return false;
 };
-// לא בתוך קיר: המדרכה צרה או שהבניין בולט — מתקרבים לכביש עד שיש need מ' מאחור
-function offWall(E, s, need = 0.75) {
-  const C = E.api('city');
-  if (!C || !C.raycast) return s;
-  const fx = fwdX(s.h), fz = fwdZ(s.h), b = 3, y = groundY(E, s.x + fx, s.z + fz) + 1.1;
-  let hit = null;
-  try { hit = C.raycast({ x: s.x + fx * b, y, z: s.z + fz * b }, { x: -fx, y: 0, z: -fz }, b + need); } catch { /* */ }
-  if (!hit) return s;
-  const k = b - hit.distance + need;
-  return { ...s, x: s.x + fx * k, z: s.z + fz * k };
-}
+const offWall = (E, s, need) => K.offWall(E, s, need);
 // מקום פנוי מול יוסף (כשאין at, או אחרי תיקון)
 function besideMe(E, c, d = 2.2) {
   const p = here(E);
