@@ -37,6 +37,14 @@ function trip(E, st, pt) {
   if (st.trip) return room ? null : { vehicle: true };
   return { foot: true, target: { x: pt.x, z: pt.z, radius: 15, label: pt.label || '' } };
 }
+// לאן נוסעים: הכביש ליד המקום (לא על החפץ עצמו), אם הוא קרוב אליו
+function tripTarget(E, st, pt, label) {
+  if (!st.tripAt || st.tripAt.px !== pt.x || st.tripAt.pz !== pt.z) {
+    const r = roadNear(E, { x: pt.x, z: pt.z, approx: true }), ok = r && D(r, pt) < 26;
+    st.tripAt = { x: ok ? r.x : pt.x, z: ok ? r.z : pt.z, px: pt.x, pz: pt.z };
+  }
+  return { x: st.tripAt.x, z: st.tripAt.z, radius: 15, label: label || '' };
+}
 // "סע ל…": שם המקום אם יש לו; אחרת הרמז של השלב
 function tripText(E, s, spec, label) {
   let n = '';
@@ -241,11 +249,36 @@ function faceTo(E, f, stand) {
   if (P.guide && P.guide({ x: at.x, z: at.z, heading: h })) return;
   try { P.teleport(at.x, at.z, h); } catch { /* */ }
 }
-// הזווית הראשונה שלא מוסתרת בקיר (קרן מהחפץ אל המצלמה)
+// רכבים קרובים — גם הם מסתירים (שחקן אמיתי חונה ממש ליד הדבר)
+const CARS = [];
+function carsNear(E, x, z, r) {
+  const V = E.api('vehicles');
+  CARS.length = 0;
+  if (V.nearest) V.nearest(x, z, r, (v) => { if (Math.hypot(v.x - x, v.z - z) < r) CARS.push({ x: v.x, y: v.y, z: v.z, heading: v.heading, type: v.type }); return false; });
+  return CARS;
+}
+function carHides(E, cars, l, q) {
+  const V = E.api('vehicles');
+  for (const v of cars) {
+    const sp = (V.spec && V.spec(v.type)) || { len: 4.5, w: 1.8, h: 1.5 }, top = (Number.isFinite(v.y) ? v.y : groundY(E, v.x, v.z)) + (sp.h || 1.5) + 0.15;
+    for (let t = 0.3; t <= 1.001; t += 0.14) {
+      const y = l.y + (q.y - l.y) * t;
+      if (y > top) continue;
+      const dx = l.x + (q.x - l.x) * t - v.x, dz = l.z + (q.z - l.z) * t - v.z;
+      if (Math.abs(dx * fwdX(v.heading) + dz * fwdZ(v.heading)) < sp.len / 2 + 0.3 && Math.abs(dx * Math.cos(v.heading) + dz * Math.sin(v.heading)) < sp.w / 2 + 0.3) return true;
+    }
+  }
+  return false;
+}
+// הזווית הראשונה שלא מוסתרת בקיר או ברכב (קרן מהחפץ אל המצלמה)
 function clearCam(E, l, cands) {
   const C = E.api('city');
   if (!C || !C.raycast || inRoom(E)) return cands[0];
-  for (const q of cands) {
+  const cars = carsNear(E, l.x, l.z, 11);
+  // האחרון: מלמעלה, מעל גג של רכב
+  const e = cands[0], high = { x: l.x + (e.x - l.x) * 0.8, y: Math.max(l.y + 2.2, e.y + 1.4), z: l.z + (e.z - l.z) * 0.8 };
+  for (const q of cands.concat(high)) {
+    if (carHides(E, cars, l, q)) continue;
     const dx = q.x - l.x, dy = q.y - l.y, dz = q.z - l.z, L = Math.hypot(dx, dy, dz) || 1;
     let hit = null;
     try { hit = C.raycast({ x: l.x, y: l.y, z: l.z }, { x: dx / L, y: dy / L, z: dz / L }, L + 0.3); } catch { /* */ }
@@ -835,6 +868,7 @@ export const inspect = {
   target(M, s, st, E) {
     if (st.phase !== 'walk') return null;
     const sd = inspect.stand(st, E);
+    if (st.trip) return tripTarget(E, st, sd, s.prop && s.prop.label);
     return inspect.near(s, st, E, sd) ? null : { x: sd.x, z: sd.z, radius: st.trip ? 15 : 1.2, label: s.prop && s.prop.label ? s.prop.label : '' };
   },
   objective(M, s, st, E) {
@@ -999,6 +1033,7 @@ export const install = {
   target(M, s, st, E) {
     if (st.go && !st.arrived) return { x: st.go.x, z: st.go.z, radius: 20, label: '' };
     const sp = install.spot(st, E);
+    if (sp && st.trip) return tripTarget(E, st, sp, s.where);
     return !sp || D(E.pos(), sp) <= PLACE_R + 0.6 ? null : { x: sp.x, z: sp.z, radius: st.trip ? 15 : 1.4, label: s.where || '' };
   },
   objective(M, s, st, E) {
@@ -1260,7 +1295,7 @@ export const REAL_TYPES = ['inspect', 'install'];
 // ---------- העזרים הפנימיים, לערכת הפעולות (kit.js) ולקובצי הפרקים ----------
 // השם REAL והשדות הם חוזה (מכונות 65–67): מוסיפים, לא משנים ולא מוחקים
 export const REAL = {
-  trip, tripText, tripReq, KEY, makeProp, roadNear, propSpot, cargoVid, trunkPointOf, groundY,
+  trip, tripTarget, tripText, tripReq, KEY, makeProp, roadNear, propSpot, cargoVid, trunkPointOf, groundY,
   rt, cur: () => CUR, spawnProp, placeAt, dropProp, act, setMark, npcOf, player, setPose, showBar, holdStart, holdTick, holdEnd, holdObjective,
   sidewalkNear, spotBlocked, carryPose, propOpts, inRoom, lock, faceTo, clearCam, D, clamp, wrap, fwdX, fwdZ, headingOf,
 };
