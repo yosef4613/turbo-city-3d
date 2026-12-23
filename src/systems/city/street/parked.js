@@ -8,7 +8,7 @@ import { col, hash1 } from '../geo.js';
 import { ROAD_LIFT } from '../roads.js';
 import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { CARS } from './parked_data.js';
-import { CAR_TYPES, carPart, showPart } from './parked_kinds.js';
+import { carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
