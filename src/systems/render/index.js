@@ -597,6 +597,8 @@ export default function createRender() {
   }
   // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
   function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
+  function scanMats() { if (renderer && !lost) variants.scan(scene); }
+  function scanShadows() { if (renderer && !lost) shadows.scan(scene); }
   function syncSharpen() {
     if (!post || !post.setSharpen || !renderer) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1081,7 +1083,11 @@ export default function createRender() {
       applyLighting();
       if (dbg.size) applyDebug();
       // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
-      if (frames % 20 === 1) { if (ctx.defer && !(ctx.sync ?? ctx.test)) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
+      // r4-stall-drive: כל סריקה עוברת על כל הסצנה (5–13 מ"ש יחד במחשב חלש, פעמיים בשנייה) — החומרים והצללים בפריימים נפרדים
+      if (ctx.defer && !(ctx.sync ?? ctx.test)) {
+        if (frames % 20 === 1) ctx.defer(scanMats, { key: 'render-scan', maxWaitMs: 500 });
+        else if (frames % 20 === 11) ctx.defer(scanShadows, { key: 'render-scan-sh', maxWaitMs: 500 });
+      } else if (frames % 20 === 1) scanAll();
       variants.sync();
       applyWet();
 

@@ -31,7 +31,7 @@ export function derive(info, upg = {}) {
   const big = info.kind === 'bus' || info.kind === 'truck' || m > 3000;
   const sporty = info.power / m > 0.17;
   const eng = upg.engine || 0, brk = upg.brakes || 0, grp = upg.grip || 0, nit = upg.nitro || 0;
-  const P = info.power * 1000 * (1 + 0.06 * eng);
+  const P = info.power * 1000 * (1 + 0.1 * eng); // היה 0.06: רמה 1 קיצרה 0–100 ב-5% בלבד (8.98→8.53 שנ') — לא מורגש. כמו econ.json upgrades
   const vmax = info.vmax * (1 + 0.025 * eng);
   const Crr = boat ? 0 : 0.012;
   const eta = 0.9;

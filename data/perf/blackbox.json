@@ -1,1 +1,5 @@
-{ "limit": {} }
+{
+  "note": "תקרות לכלי tests/perf/blackbox.mjs: ריצה מלאה של 10 דקות ב-low, האטה פי 4 ביחס למכונת הייחוס, בלי ציור בכרטיס. limit — אסור לחרוג; מורידים רק כשמשפרים, אף פעם לא מעלים כדי לעבור. נקבע ב-23.12 משתי ריצות נקיות של 1a9be60: תקיעות לדקה 9.3 / 7.8, שניות תקועות לדקה 1.7 / 1.5, הארוכה 3177 / 2915 מ\"ש (הכניסה לקניון), שיידרים 2 / 2, ריקוני שמע 2 / 9 (רועש, ולכן מרווח גדול), קול שנקטע בלי שהשחקן ביקש 3 / 3. target — לשם רוצים להגיע.",
+  "limit": { "stallsPerMin": 11, "stallSecPerMin": 2.1, "worstMs": 3700, "shaderStalls": 2, "audioUnderruns": 20, "audioLate": 1, "audioCuts": 4, "pageErrors": 0 },
+  "target": { "stallsPerMin": 2, "stallSecPerMin": 0.3, "worstMs": 250, "shaderStalls": 0, "audioUnderruns": 2, "audioLate": 0, "audioCuts": 0, "pageErrors": 0 }
+}

@@ -13,7 +13,7 @@ import { createPhone } from './phone.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
 import { createPlaces } from './places.js';
-import { starText, missionBanner } from './police_msg.js';
+import { starText, missionBanner, bustedText } from './police_msg.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
@@ -347,9 +347,11 @@ export default function create() {
     const code = e.code;
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (U.warp && U.warp.isOpen()) return; // F4 (src/ui/warp.js) מטפל במקשים לבד כל עוד הרשימה פתוחה
     let used = false;
     if (help && help.key(e)) used = true;
-    else if (menus.choiceOpen && menus.choiceKey(code)) used = true;
+    // חלון בחירה פתוח מתחת להפסקה / למפה / לטלפון: Enter והחצים שייכים לחלון שלמעלה, לא לתשובה שלא רואים (המספרים — גם כשהטלפון פתוח)
+    else if (menus.choiceOpen && !menus.isOpen && !fullmap.isOpen && (!phone.isOpen || !SWALLOW.has(code)) && menus.choiceKey(code)) used = true;
     else if (menus.isOpen) {
       // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
       if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
@@ -394,7 +396,8 @@ export default function create() {
   }
 
   function resize() {
-    const k = clamp(Math.min(innerWidth / 1920, innerHeight / 1080), 0.62, 1.4);
+    // הרצפה 0.72 (היה 0.62): חלון דפדפן במסך 1366×768, או 1920×1080 בהגדלה 150% (1280×585), נתן כתב של 7–8 פיקסלים שלא קוראים
+    const k = clamp(Math.min(innerWidth / 1920, innerHeight / 1080), 0.72, 1.4);
     if (Math.abs(k - st.k) > 0.005) { st.k = k; root.style.setProperty('--ui-k', String(Math.round(k * 1000) / 1000)); }
   }
 
@@ -466,7 +469,14 @@ export default function create() {
     on('core:ready', () => {
       if (!ctx.test && !ctx.params.has('nomenu') && safe('core', 'mode') === 'play') safe('core', 'setMode', 'menu');
     });
-    on('core:saved', (e) => { if (e && e.slot && e.slot !== 'auto') hud.toast('המשחק נשמר', { kind: 'ok', icon: 'save', ms: 1600 }); else hud.toast('נשמר אוטומטית', { kind: 'ok', icon: 'save', ms: 1300 }); saveMetaSet(e && e.slot); });
+    // הודעה אחת לכל שמירה: שמירה ביד — מי שביקש מודיע (doSave); שמירה אוטומטית — "נשמר אוטומטית", וההעתק שלה למשבצת הפעילה (opening/slots.js) בשקט
+    on('core:saved', (e) => {
+      const slot = e && e.slot, now = performance.now();
+      saveMetaSet(slot);
+      if (st.savingByHand) return;
+      if (!slot || slot === 'auto') { st.autoSavedT = now; hud.toast('נשמר אוטומטית', { kind: 'ok', icon: 'save', ms: 1300 }); }
+      else if (now - (st.autoSavedT || -1e9) > 500) hud.toast('המשחק נשמר', { kind: 'ok', icon: 'save', ms: 1600 });
+    });
     on('core:loaded', () => { hud.setMoney(safe('economy', 'money') || 0, 0, 'load'); hud.status.reload(); hud.toast('המשחק נטען', { kind: 'ok', ms: 1600 }); });
     on('core:save-failed', () => hud.toast('השמירה נכשלה', { kind: 'warn' }));
     on('money:changed', (e) => { hud.setMoney(e.money, e.delta, e.reason); phone.refresh(); });
@@ -484,9 +494,9 @@ export default function create() {
     // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-E ולוקחים רכב אחר, או תיקון בטלפון
     on('vehicle:destroyed', (e) => { if (e && e.vid != null && e.vid === safe('player', 'vehicle')) hud.toast('הרכב הושבת — E לצאת ולקחת רכב אחר, או תיקון בטלפון', { kind: 'warn', icon: 'wrench', ms: 7000 }); });
     on('police:warned', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'אזהרה', s: (e && e.fine ? 'קנס: ₪' + new Intl.NumberFormat('he-IL').format(e.fine) + ' · ' : '') + 'המשימה ממשיכה', kind: 'gold', ms: 3600 }));
-    on('police:busted', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'נתפסת', s: e && e.fine ? 'קנס: ₪' + new Intl.NumberFormat('he-IL').format(e.fine) : null, kind: 'fail', ms: 4200 }));
+    on('police:busted', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'נתפסת', s: bustedText(e), kind: 'fail', ms: 5200 }));
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
-    on('police:spotted', () => hud.setSearching(false));
+    on('police:spotted', () => { hud.setSearching(false); hud.setSearch(null); }); // רואים אותך — העיגול הישן כבר לא נכון
     on('radio:station', (e) => { const s = stationInfo(e.id, e.name); hud.setRadio(s); hud.setSong(null, s && s.tagline); hud.setTicker(null); if (st.lastMode === 'play') hud.stationCard(s); phone.refresh(); });
     on('radio:nowplaying', (e) => hud.setSong(e && e.title));
     on('radio:ticker', (e) => {
@@ -537,11 +547,20 @@ export default function create() {
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
       hud.showBanner({ k: 'צוות טורבו', t: 'המשימה הושלמה', s: money ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + new Intl.NumberFormat('he-IL').format(money) })) : null, kind: 'gold', ms: 4200 });
     });
-    on('mission:failed', (e) => { endMission(); hud.showBanner({ k: 'צוות טורבו', t: 'המשימה נכשלה', s: (e && e.reason) || 'אפשר לנסות שוב', kind: 'fail', ms: 3800 }); });
+    on('mission:failed', (e) => {
+      endMission();
+      const job = /^(job|race|photo|gig):/.test(String((e && e.id) || ''));
+      // ביטול ביד (G פעמיים) — לא כישלון. ההסבר ("אפשר לחזור…") בהודעה של missions
+      if (e && (e.code === 'abort' || e.reason === 'abort')) { hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה בוטלה' : 'המשימה הופסקה', kind: 'calm', ms: 2600 }); return; }
+      const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת
+      hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה נכשלה' : 'המשימה נכשלה', s: why, kind: 'fail', ms: 3800 });
+    });
     on('mission:available', () => phone.refresh());
     on('story:chapter', (e) => hud.showBanner({ k: 'פרק ' + (e.chapter || ''), t: e.title || '', kind: 'gold', ms: 5200 }));
-    on('job:started', (e) => hud.toast('עבודה חדשה: ' + (e.job || ''), { kind: 'info', icon: 'missions' }));
-    on('job:completed', (e) => hud.toast('העבודה הושלמה' + (e.pay ? ' · +₪' + e.pay : ''), { kind: 'ok', icon: 'coin' }));
+    // האירוע מביא מזהה ('taxi', 'races') — לשחקן מראים את השם בעברית
+    const jobName = (id) => { const j = (safe('missions', 'jobs') || []).find((x) => x && x.id === id); return (j && j.name) || ''; };
+    on('job:started', (e) => { const n = jobName(e.job); hud.toast(n ? 'עבודה חדשה: ' + n : 'עבודה חדשה', { kind: 'info', icon: 'missions' }); });
+    on('job:completed', (e) => hud.toast('העבודה הושלמה' + (e.pay ? ' · קיבלת ₪' + new Intl.NumberFormat('he-IL').format(Math.round(e.pay)) : ''), { kind: 'ok', icon: 'coin' }));
     on('activity:collected', (e) => hud.toast(`נאסף ${e.count || 0} מתוך ${e.total || 0}`, { kind: 'ok', icon: 'trophy' }));
     on('activity:stunt', (e) => hud.toast('קפיצה מושלמת! ' + (e.score ? e.score + ' נק\'' : ''), { kind: 'ok', icon: 'bolt' }));
     on('race:started', () => hud.toast('המירוץ התחיל!', { kind: 'warn', icon: 'flag' }));
@@ -549,7 +568,7 @@ export default function create() {
     on('player:district', (e) => { st.district = e.name; hud.showDistrict(e.name); });
     // ליד המוסך — בלי הודעה ובלי פתיחה אוטומטית: ההנחיה הקטנה "F — המוסך של טורבו" (places.js) מספיקה (בקשת הבעלים 13.12)
     on('player:poi-enter', (e) => {
-      if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · F ליד הדלת', { kind: 'info', icon: 'home', ms: 4200 });
+      if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת', { kind: 'info', icon: 'home', ms: 4200 });
     });
     on('home:ready', () => addHomePoi());
     on('growth:poi', () => { try { syncGrowthPois(); } catch (e) { /* */ } });
@@ -677,21 +696,17 @@ export default function create() {
       const pt = readTokens(root, Object.values(PAL).map((v) => 'ui-map-' + v));
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
-        ctx, tok, pal, rootEl: root, objective: () => st.objective, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
+        ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
         busy: () => busy(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
-        poi: (id) => safe('world', 'poi', id), nearestPoi(x, z, re) {
-          let b = null, bd = Infinity;
-          for (const p of safe('world', 'pois') || []) { if (!re.test(p.id)) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } }
-          return b;
-        },
-        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, openMap: () => openMap(false), closeMap: () => closeMap(),
+        poi: (id) => safe('world', 'poi', id),
+        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, policeBlips: (out) => safe('police', 'blips', out) || 0, openMap: () => openMap(false), closeMap: () => closeMap(),
         toast: (t, o) => hud.toast(t, o),
         messages: () => st.messages, threads, thread: (id) => st.messages.filter((m) => m.from === id), lastMessage: (id) => { for (let i = st.messages.length - 1; i >= 0; i--) if (st.messages[i].from === id) return st.messages[i]; return null; },
         unreadCount: () => st.messages.filter((m) => !m.read && !m.me).length, unreadFrom: (id) => st.messages.some((m) => m.from === id && !m.read && !m.me),
         markRead: (id) => { for (const m of st.messages) if (m.from === id) m.read = true; },
-        saveMeta, doSave: (sv) => { const ok = safe('core', 'save', sv); if (ok) saveMetaSet(sv); return !!ok; },
+        saveMeta, doSave: (sv) => { st.savingByHand = true; let ok = false; try { ok = !!safe('core', 'save', sv); } finally { st.savingByHand = false; } if (ok) saveMetaSet(sv); return ok; },
         menuContinue: () => { safe('core', 'resume'); },
         menuNewGame: () => {
           ctx.emit('ui:newgame', {});
@@ -728,7 +743,7 @@ export default function create() {
       phone = createPhone(U);
       menus = createMenus(U);
       help = createHelp(U, () => ({
-        mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, open: isOpen(), choice: menus.choiceOpen,
+        mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
         nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, hud: st.hudMode,

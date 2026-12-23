@@ -80,6 +80,8 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
     async frame(label) {
       if (S.fresh) { S.fresh = false; await yieldNow(); lastEnd = performance.now(); }
       acc += 60 / FPS; const k = Math.floor(acc); acc -= k;
+      // כיול: עומס JS קבוע כל 300 פריימים, מחוץ למדידה — מהירות המכונה בענן נעה ב-±25% בין ריצות ובאמצע ריצה
+      if (S.n % 300 === 0) { const t = performance.now(); let q = 0; for (let i = 1; i < 60000; i++) q += Math.sin(i) * Math.sqrt(i); S.calib.push(performance.now() - t + (q === 1 ? 1 : 0)); lastEnd = performance.now(); }
       const tk0 = window.__tk; await yieldNow(); const tasks = window.__tk - tk0;
       if (DRAW && !NOFIN) { gl.finish(); lastEnd = performance.now(); }
       const t0 = lastEnd; // כולל מה שרץ בין הפריימים
@@ -90,8 +92,9 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
       const t1 = performance.now(); lastEnd = t1;
       const ms = t1 - ts + tasks; S.n++; if (ts - t0 - tasks > 50) S.browser++; S.simSec += k / 60; S.cpu.push(ms);
       const L = S.last, pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
+      const tm = T.takeTiming(); for (const s in tm) S.sys[s] = (S.sys[s] || 0) + tm[s].u + tm[s].f;
       if (ms > TH) {
-        const tm = T.takeTiming(), id = T.idle(), p = A('player').position();
+        const id = T.idle(), p = A('player').position();
         const top = Object.entries(tm).map(([s, v]) => [s, v.u + v.f]).filter((x) => x[1] > 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, v]) => `${s} ${v.toFixed(0)}`).join(', ');
         const mk = Object.entries(T.takeMarks()).filter(([, v]) => v > 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, v]) => `${s} ${v.toFixed(0)}`).join(', ');
         S.heavy.push({ seg: S.seg, l: label, n: S.n, sim: +S.simSec.toFixed(1), x: Math.round(p.x), z: Math.round(p.z), t0, t1, ms: +ms.toFixed(1), between: +tasks.toFixed(1), k, top, mk, idle: `${id.frameKey || ''} ${(id.frameMs || 0).toFixed(1)}`, gl: +window.__gl.ms.toFixed(1), glBy: Object.entries(window.__gl.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${b.toFixed(0)}`).join(', '), slow: (window.__gl.slow || []).slice(0, 4), pg: pg - L.pg, g: g - L.g, tx: tx - L.tx, gc: h < L.h - 5e5 ? +((L.h - h) / 1048576).toFixed(1) : 0 });
@@ -103,7 +106,7 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
     async run(label, n, each) { for (let i = 0; i < n; i++) { if (each && each(i) === false) break; await S.frame(label); } },
     async until(label, max, cond) { for (let i = 0; i < max; i++) { if (cond()) return true; await S.frame(label); } return cond(); },
     // תוכניות חדשות: השם, וההבדל במפתח מול התוכנית הקיימת הכי דומה (כמה אורות, מיפוי טונים, מופעים…)
-    progs: [],
+    progs: [], sys: {}, calib: [],
     progDiff(from) {
       const A0 = info.programs.map((p) => ({ name: p.name, k: p.cacheKey.split(',') }));
       return A0.slice(from).map((p) => { let best = null, bd = 1e9; for (let i = 0; i < from; i++) { const q = A0[i]; if (q.name !== p.name || q.k.length !== p.k.length) continue; let d = 0; for (let j = 0; j < q.k.length; j++) if (q.k[j] !== p.k[j]) d++; if (d < bd) { bd = d; best = q; } }
@@ -160,6 +163,9 @@ const FN = {
     for (const h of [19.2, 4.6, 5.0, 5.4]) { S.seg = 'twilight ' + h; T.setTime(h); await S.run('דמדומים', h > 19 ? 45 * 12 : 45 * 24); }
     const out = {}; for (const k of ['clear', 'cloudy', 'rain', 'storm', 'fog', 'clear']) { S.seg = 'weather ' + k; try { R.setWeather(k, 0.1); } catch (e) { out[k] = e.message; } await S.run('מזג', 60); T.setTime(22); await S.run('לילה', 20); T.setTime(12); await S.run('יום', 20); }
     return { programs: [n0, R.renderer().info.programs.length], ...out }; },
+  // החלפת איכות באמצע נסיעה (הבקר האוטומטי עושה את זה לבד): כמה תוכניות מתקמפלות ובכמה זמן
+  quality: async () => { const S = window.__SD, T = S.T, R = S.A('render'); S.calm(); const n = () => R.renderer().info.programs.length, out = [n()];
+    for (const q of ['medium', 'low', 'medium', 'low']) { S.seg = 'quality ' + q; T.settings.set('quality', q); await S.run('איכות', 90); out.push(n()); } return { programs: out }; },
   // יוצאים מהשדה לפינה הצפון-מזרחית וחוזרים (השחזור של התקיעה בעבודת שירותי הקרקע, בלי ההמתנה)
   air: async () => { const S = window.__SD, W = S.A('world'), P = S.A('player'); S.calm(); S.seg = 'air'; const a = W.poi('airport_terminal'), b = W.poi('hills_lookout');
     await S.run('ליד', 60); P.teleport(b.x, b.z, 0); await S.run('רחוק', 45 * 6);
@@ -200,19 +206,24 @@ function printHeavy(h) {
   if (h.prof) { console.log(`     inc: ${h.prof.inc.join(' | ')}`); console.log(`     self: ${h.prof.self.join(' | ')} · gc ${h.prof.gc}`); }
 }
 const memSnaps = [await page.evaluate(() => window.__SD.snapMem())];
-let nextMem = 120, driveSec = 0, only = LEGS ? Number(LEGS) : Infinity, nLeg = 0;
+let nextMem = Math.min(120, Number(arg('--memevery', 240))), driveSec = 0, only = LEGS ? Number(LEGS) : Infinity, nLeg = 0;
 const segOut = [];
+const HEAP = argv.includes('--heap'); // אחרי הקטע הראשון (חימום): דגימת הקצאות; בסוף — מה שנשאר חי, לפי מי שהקצה
+let heapOn = false;
 for (const leg of legs) {
+  if (HEAP && !heapOn && segOut.length) { heapOn = true; await page.evaluate(() => window.__SD.snapMem()); await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384 }); }
   if (leg[0] === 'drive' && (driveSec > MIN * 60 || nLeg++ >= only)) continue;
   let tp0 = 0;
-  if (PROF) { const a = await page.evaluate(() => performance.now()); await cdp.send('Profiler.start'); const b = await page.evaluate(() => performance.now()); tp0 = (a + b) / 2; }
+  if (PROF) { await cdp.send('Profiler.start'); tp0 = await page.evaluate(() => { const f = function tcSyncMark() { const t = performance.now(); while (performance.now() - t < 12); return t; }; return f(); }); }
   const s0 = await page.evaluate(() => window.__SD.simSec), h0 = await page.evaluate(() => window.__SD.heavy.length);
   await page.evaluate(() => { window.__SD.fresh = true; });
   let r; try { r = await page.evaluate(`(${FN[leg[0]].toString()})(${JSON.stringify(leg)})`); } catch (e) { r = { err: e.message.split('\n')[0] }; }
   const s1 = await page.evaluate(() => window.__SD.simSec); if (leg[0] === 'drive') driveSec += s1 - s0;
   if (PROF) {
     const { profile } = await cdp.send('Profiler.stop');
-    const ts = []; let t = 0; for (const d of profile.timeDeltas) { t += d; ts.push(tp0 + t / 1000); }
+    const ts = []; let t = 0; for (const d of profile.timeDeltas) { t += d; ts.push(t / 1000); }
+    // יישור השעונים: הדגימה הראשונה של tcSyncMark = הרגע שבו היא התחילה
+    { const id = new Set(profile.nodes.filter((n) => n.callFrame.functionName === 'tcSyncMark').map((n) => n.id)); const k = profile.samples.findIndex((x) => id.has(x)); const off = tp0 - (k >= 0 ? ts[k] : 0); for (let i = 0; i < ts.length; i++) ts[i] += off; }
     const byId = new Map(profile.nodes.map((n) => [n.id, n])); for (const n of profile.nodes) for (const c of n.children || []) byId.get(c).parent = n;
     const heavy = await page.evaluate((h0) => window.__SD.heavy.slice(h0).map((h, i) => ({ i: i + h0, t0: h.t0, t1: h.t1 })), h0);
     const res = {};
@@ -232,14 +243,26 @@ for (const leg of legs) {
   console.log(`  · ${leg.join(' ')} ${(s1 - s0).toFixed(0)} שנ' משחק ${JSON.stringify(r)}`);
   // הכבדים של הקטע — מיד (הרצה ארוכה שנקטעת לא הולכת לאיבוד)
   if (PROF) { const hv = await page.evaluate((h0) => window.__SD.heavy.slice(h0), h0); console.log(`    מעל ${TH}: ${hv.length}`); for (const h of hv.sort((a, b) => b.ms - a.ms).slice(0, Number(arg('--per', 8)))) printHeavy(h); }
-  if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + 240; }
+  if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + Number(arg('--memevery', 240)); }
 }
 memSnaps.push(await page.evaluate(() => window.__SD.snapMem()));
-const out = await page.evaluate(() => ({ browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
+if (heapOn) {
+  await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
+  const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  const acc = []; let tot = 0;
+  const walk = (n, st) => { const st2 = [...st, `${n.callFrame.functionName || '(anon)'} @ ${(n.callFrame.url || '').split('/').pop()}:${n.callFrame.lineNumber + 1}`]; if (n.selfSize) { acc.push([n.selfSize, st2.slice(-6).reverse().join(' ← ')]); tot += n.selfSize; } for (const c of n.children) walk(c, st2); };
+  walk(profile.head, []);
+  console.log(`נשאר חי מאז החימום: ${(tot / 1048576).toFixed(1)} מ"ב`);
+  for (const [b, st] of acc.sort((a, b) => b[0] - a[0]).slice(0, 22)) console.log(`  ${(b / 1048576).toFixed(2)} מ"ב ${st}`);
+}
+const out = await page.evaluate(() => ({ calib: window.__SD.calib, sys: window.__SD.sys, browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
 await browser.close(); await server.close();
 const s = [...out.cpu].sort((a, b) => a - b), q = (p) => (s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1) : 0);
 const o50 = s.filter((x) => x > 50).length, o100 = s.filter((x) => x > 100).length, mins = out.sim / 60;
 console.log(`\nתקיעות — ${Q}, האטה ×${THR}, ${mins.toFixed(1)} דקות משחק, ${s.length} פריימים · p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} מרבי ${q(1)} · מעל 50: ${o50} (${(o50 / mins).toFixed(2)} לדקה) · מעל 100: ${o100} · (הרכבת העמוד של הדפדפן מעל 50, לא נספר: ${out.browser})`);
+{ const c = [...out.calib].sort((a, b) => a - b), md = c[c.length >> 1], n = out.cpu.map((x, i) => x * md / out.calib[Math.min(out.calib.length - 1, Math.floor(i / 300))]).sort((a, b) => a - b); const mean = out.cpu.reduce((a, x) => a + x, 0) / out.cpu.length;
+  console.log(`כיול: חציון ${md.toFixed(2)} מ"ש (מ-${c[0].toFixed(2)} עד ${c[c.length - 1].toFixed(2)}) · ממוצע פריים ${mean.toFixed(1)} = ${(mean / md).toFixed(2)} יחידות כיול (להשוואה בין בניות) · מעל 50 אחרי יישור לחציון: ${n.filter((x) => x > 50).length}`); }
+console.log('ממוצע לפריים לפי מערכת (מ"ש): ' + Object.entries(out.sys).map(([k, v]) => [k, v / s.length]).sort((a, b) => b[1] - a[1]).filter((x) => x[1] > 0.02).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · '));
 console.log(`עבודה דחויה: הכבדה ${out.idle.slow} ${(out.idle.slowMs || 0).toFixed(1)} מ"ש, חרגו ${out.idle.over}`);
 console.log('זיכרון: ' + memSnaps.map((m) => `${m.sim}שנ' ${m.heapMB}MB geo ${m.geo} tex ${m.tex} prog ${m.prog}`).join(' | '));
 for (const h of [...out.heavy].sort((a, b) => b.ms - a.ms).slice(0, Number(arg('--list', 40)))) printHeavy(h);

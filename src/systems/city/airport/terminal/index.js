@@ -175,7 +175,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     S.label('שלטים');
     const labels = yield* labelSteps(P);
     yield 0.3;
-    const board = createBoard(P, flights);
+    const board = createBoard(P, flights, { getRenderer: () => call('render', 'renderer') }); // r4-stall-drive: רק מה שהשתנה עולה לכרטיס
     yield;
     const sky = createSky();           // הנוף בחוץ: שמיים + השרוולים (המטוסים — הצי האמיתי של traffic, בשכבה שלנו)
     yield;

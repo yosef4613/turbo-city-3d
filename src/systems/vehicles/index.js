@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
-import { lookOf } from './geo.js';
+import { lookOf, LOOK } from './geo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair } from './collide.js';
@@ -160,6 +160,9 @@ export default function create() {
     if (!geoW.asked.has(type)) { geoW.asked.add(type); geoW.queue.unshift({ type, lod: false }); geoW.done = false; geoW.pump(); }
     return false;
   }
+  // r4-stall-drive: גם הרכב של השחקן מחכה ל-Worker (עד אז — הרמה הרחוקה, כמה עשיריות שנייה): בנייה מיידית בחוט הראשי
+  // היא 40–100 מ"ש, פי 4 במחשב חלש — קיפאון בכל פעם שעבודה או משימה נותנת רכב חדש. בבדיקה רגילה — מיד, כמו קודם
+  const nearNow = (v) => (v.driver === 'player' && (ctx.sync ?? ctx.test)) || nearReady(v.type);
   function deser(d) {
     if (!d) return null;
     const g = new THREE.BufferGeometry();
@@ -171,6 +174,7 @@ export default function create() {
   }
   function adoptGeo(type, lod, D) {
     const key = type + (lod ? ':far' : '');
+    if (D.look && !LOOK.has(type)) LOOK.set(type, D.look);
     if (geoCache.has(key)) return; // כבר נבנה כאן (נדרש לפני שהגיע)
     const info = mkInfo(type);
     const glows = D.glows;
@@ -197,7 +201,7 @@ export default function create() {
 
   function makeVisual(v) {
     const info = v.info;
-    const near0 = info.kind === 'boat' || v.driver === 'player' || nearReady(v.type);
+    const near0 = info.kind === 'boat' || nearNow(v);
     const G = geomsFor(v.type, !near0);
     const grp = new THREE.Group();
     grp.rotation.order = 'YXZ';
@@ -622,7 +626,7 @@ export default function create() {
         return { x: 0, y: s[1] - 0.42, z: s[2], eye: { x: 0, y: s[1] + 0.72, z: s[2] - 0.05 } };
       }
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
-      const G = geomsFor(v.type, false);
+      const G = geoCache.get(v.type) || geomsFor(v.type, true); // מיקום הדלת זהה בשתי הרמות — לא בונים את הקרובה בשביל זה
       // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
       const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : (info.base || info.id) === 'tow' ? 1.5 : 1.0;
       const big = info.kind !== 'car' || info.h > 2.2;
@@ -980,7 +984,7 @@ export default function create() {
         vis.grp.quaternion.multiply(_qL);
       }
       // רמת פירוט
-      const far = v.info.kind !== 'boat' && (d > LOD_FAR || (v.driver !== 'player' && !nearReady(v.type)));
+      const far = v.info.kind !== 'boat' && (d > LOD_FAR || !nearNow(v));
       if (far !== vis.lod) {
         const G = geomsFor(v.type, far);
         vis.shell.geometry = G.shell; vis.glass.geometry = G.glass; vis.lights.geometry = G.lights;
@@ -1118,7 +1122,7 @@ export default function create() {
     // ניטרו: להבות מהפליטה
     if (v.nitroOn && info.kind !== 'boat') {
       // אותן נקודות פליטה של המודל (mesh_car → glows.ex); בלי — הערכה
-      const gx = geomsFor(v.type, false).glows.ex;
+      const gx = (geoCache.get(v.type) || geomsFor(v.type, true)).glows.ex;
       const ex = gx ? gx.filter((e, i) => gx.length < 3 || i % 2 === 0).map((e) => [e[0], e[1], e[2] + 0.05])
         : [[-info.w * 0.3, info.d.gc + 0.11, info.len / 2 + 0.05]];
       for (const [x, y, z] of ex) {

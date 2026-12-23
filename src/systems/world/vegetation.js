@@ -677,7 +677,11 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   }
 
   // sync=true (מצב בדיקה / קפיצה של המצלמה) — בונה את כל הבלוקים החסרים מיד; אחרת עד budget בלוקים בפריים
-  function refresh(cam, sync = false, qualityLevel = '', view = null) {
+  // boost — קפיצה של המצלמה: עד BOOST_MS מ"ש לפריים במקום מספר בלוקים קבוע, עד שהכול בנוי
+  const BOOST_MS = 4;
+  let boosting = false;
+  function refresh(cam, sync = false, qualityLevel = '', view = null, boost = false) {
+    if (boost && !sync) boosting = true;
     if (qualityLevel && QUALITY[qualityLevel] && QUALITY[qualityLevel] !== Q) { const p0 = Q.pull; Q = QUALITY[qualityLevel]; applyShadows(); if (!!Q.pull !== !!p0) { grassBlocks.clear(); decorBlocks.clear(); shrubBlocks.clear(); } }
     const cx = cam.x, cy = cam.y, cz = cam.z;
     const moved = Math.hypot(cx - last.x, cz - last.z, (cy - last.y) * 0.5);
@@ -717,7 +721,8 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     const sR = Q.shrubR + hi, dR = Q.decorR + hi, bR = Math.max(sR, dR);
     uniforms.uFade.value.y = Math.min(sR, dR);
     bushL.length = 0; decorL.length = 0;
-    let budget = sync ? 1e9 : 2;
+    const tEnd = boosting && !sync ? performance.now() + BOOST_MS : 0;
+    let budget = sync || boosting ? 1e9 : 2;
     let pendS = 0;
     const b0 = Math.floor((cx - bR) / SB), b1 = Math.floor((cx + bR) / SB), c0 = Math.floor((cz - bR) / SB), c1 = Math.floor((cz + bR) / SB);
     for (let bz = c0; bz <= c1; bz++) for (let bx = b0; bx <= b1; bx++) {
@@ -727,12 +732,14 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       if (!a) {
         if (budget <= 0) { pendS++; continue; }
         budget--;
+        if (tEnd && performance.now() > tEnd) budget = 0;
         a = genShrubBlock(bx, bz);
         shrubBlocks.set(key, a);
       }
       if (!d) {
         if (budget <= 0) { pendS++; bushL.push(a); continue; }
         budget--;
+        if (tEnd && performance.now() > tEnd) budget = 0;
         d = genDecorBlock(bx, bz);
         decorBlocks.set(key, d);
       }
@@ -770,7 +777,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       const gR = Q.grassR;
       uniforms.uFade.value.z = gR;
       gl.length = 0;
-      let gb = sync ? 1e9 : 2;
+      let gb = sync || (boosting && performance.now() < tEnd) ? 1e9 : boosting ? 1 : 2;
       const g0 = Math.floor((cx - gR) / GB), g1 = Math.floor((cx + gR) / GB), h0 = Math.floor((cz - gR) / GB), h1 = Math.floor((cz + gR) / GB);
       for (let bz = h0; bz <= h1; bz++) for (let bx = g0; bx <= g1; bx++) {
         if (bx < 0 || bz < 0 || bx * GB >= MAP || bz * GB >= MAP) continue;
@@ -779,6 +786,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
         if (!a) {
           if (gb <= 0) { pendG++; continue; }
           gb--;
+          if (tEnd && performance.now() > tEnd) gb = 0;
           a = genGrassBlock(bx, bz);
           grassBlocks.set(key, a);
         }
@@ -792,6 +800,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       if (grassBlocks.size > 400) for (const [k] of grassBlocks) { const bx = Math.floor(k / 1000), bz = k % 1000; if (Math.hypot(bx * GB - cx, bz * GB - cz) > gR * 3) grassBlocks.delete(k); }
     }
     stats.pendingGrass = pendG;
+    if (!pendS && !pendG) boosting = false;
     // בצל — רק המטילים (onBeforeShadow), ובלי מטילים — בלי צל (בלי קריאה ריקה)
     pullTrees = casters; pullAll = pn;
     commit(pull, pn, rowAttr);

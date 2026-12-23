@@ -110,7 +110,7 @@ export function buildInterior8(site, hb, t) {
       if (!flatK) Bk.box(cx, cz, hw * 0.94, hd * 0.94, { f, k: chair ? 0.42 : /^table|coffee|chess|chairs2|minis|pingpong/.test(it.k) ? 0.5 : it.k === 'plant' || it.k === 'lamp' || it.k === 'coat' ? 0.4 : 0.8, soft: chair ? 0.2 : 0.34 });
       if (!(it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || chair || it.k === 'turntable')) boxes.push({ x: cx, z: cz, hw, hd, c: 1, s: 0 });
       if (it.k === 'chair' && it.seat) seats.push({ f, x: cx, z: cz, y: y0, yaw: { N: 0, S: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 }[it.face], table: it.seat.k });
-      if (it.act && it.ap) { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, label: label(it, f) }); }
+      if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     for (const r of g.rooms) if (r.t === 'kitchen') kitchen(X, r, t, P, { boxes, Bk, lamps });
     for (const r of g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);

@@ -48,6 +48,8 @@ export function whiteTexture() {
 export function createVariants({ shadows, renderer = null, scene = null }) {
   const byMat = new Map(); // מקורי → { first, clones: Map(key → clone) }
   const pairs = []; // [orig, clone, keys, version]
+  const watched = new WeakSet();
+  const onMatDispose = (ev) => { byMat.delete(ev.target); waiting.delete(ev.target); };
   const clones = new WeakSet();
   const seenMat = new WeakSet(); // חומרים שהמנרמל כבר ראה
   const single = new WeakSet(); // חומרים שקיבלו כאן forceSinglePass
@@ -166,7 +168,11 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     normalizeObj(o, m);
     depthFor(o, m);
     const key = keyOf(o);
-    if (!e) byMat.set(m, (e = { first: key, clones: new Map() }));
+    if (!e) {
+      byMat.set(m, (e = { first: key, clones: new Map() }));
+      // r4-stall-drive: גם חומר בלי עותקים יוצא מהמפה כשהוא משוחרר (קודם — רק מי שיש לו עותק; חומרי הרכבים נשארו לתמיד)
+      if (!watched.has(m)) { watched.add(m); m.addEventListener('dispose', onMatDispose); }
+    }
     if (key !== e.first) {
       let c = e.clones.get(key);
       let n = 0;

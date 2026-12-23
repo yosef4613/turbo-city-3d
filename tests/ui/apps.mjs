@@ -65,13 +65,16 @@ const click = (page, sel) => ev(page, (q) => { const e = document.querySelector(
 const app = (page) => ev(page, () => window.__TC3D.state().ui.phoneApp);
 const money = (page) => ev(page, () => window.__TC3D.api('economy').money());
 const biz = (page, id) => ev(page, (i) => window.__TC3D.api('economy').businesses().find((b) => b.id === i), id);
-// צבירה: מקדמים את השעון h שעות (setTime לא פולט clock:hour — פולטים ביד, כמו המעבר הטבעי)
+// צבירה: מקדמים את השעון n שעות, שעה אחרי שעה (setTime לא פולט clock:hour — פולטים ביד, כמו המעבר הטבעי).
+// שעה בכל פעם: העסקים מכניסים שעה אחת לכל clock:hour — קפיצת שעון (שינה) היא לא זמן משחק (economy.onHour)
 const hours = (page, n) => ev(page, (k) => {
   const T = window.__TC3D;
-  const s = T.state();
-  let tod = s.tod + k, day = s.day;
-  T.setTime(tod % 24);
-  T.emit('clock:hour', { hour: Math.floor(tod % 24), day });
+  for (let i = 0; i < k; i++) {
+    const s = T.state();
+    const tod = s.tod + 1;
+    if (tod >= 24) T.api('core').setTime(tod - 24, s.day + 1); else T.setTime(tod);
+    T.emit('clock:hour', { hour: Math.floor(tod % 24), day: T.state().day });
+  }
   T.step(1);
 }, n).then(() => page.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true))), null, { timeout: 120000 }));
 
@@ -110,6 +113,8 @@ async function run(vp, tag) {
     return set.size;
   });
   ok(tag + ': הלוגו מצויר (צבעים רבים)', px > 6, 'צבעים: ' + px);
+  // הטלפון עולה באנימציה: מודדים כשהוא במקום (במכונה עמוסה המדידה תפסה אותו באמצע הדרך)
+  await page.waitForFunction(() => { const p = document.querySelector('.phone').getBoundingClientRect(); return p.bottom <= innerHeight && !document.querySelector('.phone .view').getAnimations().some((a) => a.playState === 'running'); }, null, { timeout: 8000 }).catch(() => {});
   ok(tag + ': רשימה — בלי גלישה', !(await overflow(page)).length, JSON.stringify(await overflow(page)));
   await shot(page, P('01_business_list'));
 

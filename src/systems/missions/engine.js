@@ -1148,8 +1148,9 @@ export function createEngine(ctx, story, acts) {
 
   function abort(silent) {
     if (!M) return;
+    const story = M.def.kind === 'story' || M.def.kind === 'custom';
     finish(false, 'abort');
-    if (!silent) comms.notify('המשימה הופסקה — אפשר לחזור אליה מהסמן במפה');
+    if (!silent) comms.notify(story ? 'המשימה הופסקה — אפשר לחזור אליה מהסמן במפה' : 'העבודה בוטלה — אפשר להתחיל שוב מהטלפון, ב"צוות טורבו"');
   }
 
   // ההצעה "לנסות שוב?" לא נשארת לנצח (R5-03): נסגרת כשמשימה אחרת מתחילה, אחרי 20 שנ', או כשמתרחקים 400 מ' ממקום הכישלון
@@ -1482,11 +1483,11 @@ export function createEngine(ctx, story, acts) {
       if (!M.step) {
         // הפתיח עוד מתנגן (השלב הראשון — שיחה — מחכה לו)
         const s0 = M.def.steps[Math.max(0, M.index)] || M.def.steps[0];
-        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true, scene: !!npcConv || director(), locked: npcConv || director() ? sceneN : 0, ...(M.def.card === false ? { card: false } : null) };
+        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, title: M.def.title, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true, scene: !!npcConv || director(), locked: npcConv || director() ? sceneN : 0, ...(M.def.card === false ? { card: false } : null) };
       }
       const H = HANDLERS[M.step.type] || {};
       const tl = H.timeLeft ? H.timeLeft(M, M.step, M.st, E) : M.step.timeLimit ? Math.max(0, M.step.timeLimit - M.stepT) : null;
-      const out = { id: M.id, index: M.index, stepId: M.step.id, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
+      const out = { id: M.id, index: M.index, stepId: M.step.id, title: M.def.title, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
       if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
       const g = M.introWait ? null : gate();
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }

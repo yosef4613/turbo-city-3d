@@ -47,7 +47,7 @@
   - `audio:late {what, ms, title?}`
   - `audio:cut {what, id?, why, left}`
   - `audio:stall {src, phase: start|end|fail, ms, why?}`
-  - `audio:voice-end {id, who, why, left}`
+  - `audio:voice-end {id, who, why, left, cut}` — ‏`cut`: ‏`sentence` / `word` = עצירה חלקה (נרשמת בנפרד ולא נספרת בתקרה), `hard` / `soft` = נחתך באמת
   - ערכי `why`: ‏end, skip, mission, call, replaced, station, exit-car, timeout, error, pause.
 - עד שהשדות `why` ו-`left` קיימים, הקופסה משווה את האורך הצפוי לזמן שעבר ומנחשת לפי מה שקרה סמוך. ניחוש שלא מצא דבר נרשם "לא ידוע".
 

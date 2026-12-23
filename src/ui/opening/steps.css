@@ -5,7 +5,7 @@
 .tcui[data-hud='cine'] .tco-steps-layer { opacity: 0; }
 
 .tcui .tco-steps {
-  position: absolute; bottom: 330px; left: 16px; width: min(360px, calc(100vw - 48px));
+  position: absolute; top: 166px; left: 24px; width: min(380px, calc(100vw - 48px)); /* המקום של כרטיס המשימה (help.css, ‎.mbrief‎) — אף פעם לא שניהם יחד */
   padding: 11px 14px 10px; border-radius: 14px; border: 1px solid rgba(255, 210, 122, 0.55);
   direction: rtl; color: var(--tc-ink);
   background: rgba(12, 22, 32, 0.9);
@@ -52,9 +52,6 @@
 .tcui .tco-dom-ring.on { opacity: 1; animation: tcoDomPulse 1.1s ease-in-out infinite alternate; }
 @keyframes tcoDomPulse { from { box-shadow: 0 0 6px rgba(255, 211, 106, 0.35); } to { box-shadow: 0 0 24px rgba(255, 211, 106, 0.85); } }
 
-@media (max-width: 720px) {
-  .tcui .tco-steps { bottom: 280px; left: 12px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .tcui .tco-ptr svg, .tcui .tco-ptr .ring, .tcui .tco-dom-ring.on { animation: none; }
 }

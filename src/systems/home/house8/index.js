@@ -260,7 +260,7 @@ export function createHouse8(env) {
     if (cur >= MAX_LEVEL) return { ok: false, reason: 'כבר ברמה הגבוהה ביותר', price: 0, next: null };
     const next = cur + 1, price = priceOf(next);
     const money = call('economy', 'money');
-    if (Number.isFinite(money) && money < price) return { ok: false, reason: 'חסר ' + (price - money).toLocaleString('he-IL') + ' ₪', price, next };
+    if (Number.isFinite(money) && money < price) return { ok: false, reason: 'חסר ₪' + (price - money).toLocaleString('he-IL'), price, next };
     return { ok: true, reason: null, price, next };
   }
   function buy(kind) {
@@ -389,6 +389,7 @@ export function createHouse8(env) {
   }
   function swapOut() {
     if (leaving) { leaving.close(0); leaving = null; }
+    stopDoing(false);
     inside = false;
     if (view) { view.release(); view = null; }
     unmountInterior();
@@ -403,29 +404,90 @@ export function createHouse8(env) {
     hint(null);
     ctx.emit('home:exited', { poi: cfg.poi.id, house: 'player' });
   }
-  // פעולה ליד פריט (E): מיטה — חלון שינה; שולחן עבודה / ספרייה — הטלפון; לוח הבית — אפליקציית "הבית"; ועוד
-  const ACT_SAY = {
-    wear: 'החלפת בגדים — נראה טוב!', fridge: 'המקרר מלא — לקחת משהו לשתות', cook: 'בישלת ארוחה חמה (30 דקות)', eat: 'ישבת לאכול — בתיאבון! (20 דקות)', sit: 'נחת קצת על הספה',
-    wash: 'התרעננת', trophy: 'הגביעים שלך — כל הכבוד', shelf: 'מה שקנית — מסודר יפה', tools: 'הציוד במקום', play: 'שיחקת קצת — כיף!', gym: 'התאמנת (30 דקות)', view: 'נוף יפה מהמרפסת',
+  // פעולה ליד פריט (F): מיטה — חלון שינה; ארון — בגדים אחרים באמת; ספה/שולחן — יושבים; שולחן עבודה / ספרייה — הטלפון; ועוד.
+  // כל פעולה נראית: יוסף פונה אל הפריט ועושה תנועה (player.setAction על הבובה), והשעון זז כשכתוב שעבר זמן.
+  const DOING = { // t — שניות, pose — התנוחה (player/action_pose.js), say — הכיתוב בסוף
+    fridge: { t: 1.8, pose: 'pull', say: 'המקרר מלא' }, cook: { t: 3.5, pose: 'work', mins: 30, say: 'בישלת ארוחה חמה · עברו 30 דקות' },
+    eat: { t: 4, seat: true, mins: 20, say: 'אכלת — בתיאבון! · עברו 20 דקות' }, sit: { t: 1e9, seat: true }, wash: { t: 2.4, pose: 'work', say: 'התרעננת' },
+    trophy: { t: 2.5, pose: 'look' }, shelf: { t: 2, pose: 'look' }, tools: { t: 2, pose: 'look' }, view: { t: 2.5, pose: 'look' }, play: { t: 3, pose: 'work' },
+    gym: { t: 4, pose: 'pull', mins: 30, say: 'התאמנת · עברו 30 דקות' },
   };
+  const FACE_YAW = { N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 };
+  let doing = null; // {a, D, t, seat: {x, z, yaw}|null, done}
+  function passTime(mins) {
+    const t = call('core', 'time') || ctx.clock;
+    if (!t || !Number.isFinite(t.tod)) return;
+    let to = t.tod + mins / 60, d = t.day;
+    if (to >= 24) { to -= 24; if (Number.isFinite(d)) d += 1; }
+    if (Number.isFinite(d)) call('core', 'setTime', to, d); else call('core', 'setTime', to);
+  }
+  function startDoing(a, D, done) {
+    stopDoing(false);
+    let seat = null;
+    const toItem = Math.atan2(a.cx - a.x, -(a.cz - a.z));
+    if (D.seat) {
+      // כיסא ליד שולחן — יושבים במקום, מול השולחן; ספה/כורסה — על המושב, עם הגב למשענת
+      const yaw = a.chair ? toItem : FACE_YAW[a.face] ?? toItem + Math.PI;
+      seat = a.chair ? { x: a.x, z: a.z, yaw } : { x: a.cx + Math.sin(yaw) * 0.08, z: a.cz - Math.cos(yaw) * 0.08, yaw };
+      walker.st.yaw = yaw;
+    } else walker.st.yaw = toItem;
+    walker.st.speed = 0;
+    doing = { a, D, t: 0, seat, done, run: a.k === 'tread' };
+    if (D.pose && !doing.run) call('player', 'setAction', D.pose);
+    hint(D.seat ? { keys: [AK()], text: 'לקום' } : null); actKey = '';
+  }
+  function stopDoing(finished) {
+    const q = doing;
+    if (!q) return;
+    doing = null; actKey = '';
+    call('player', 'setAction', null);
+    hint(null);
+    if (!finished) return;
+    if (q.D.mins) passTime(q.D.mins);
+    if (q.done) q.done(); else if (q.D.say) say(q.D.say, 'home', 2400);
+  }
+  function trophyText() {
+    const j = (call('economy', 'jobs') || []).find((x) => x.id === 'racing');
+    return j && j.count > 0 ? 'ארון הגביעים · ' + (j.count === 1 ? 'מירוץ אחד' : j.count + ' מירוצים') + ' מאחוריך' : 'ארון הגביעים עוד מחכה למירוץ הראשון שלך';
+  }
+  function openWardrobe() {
+    const cur = call('player', 'outfit');
+    const list = call('player', 'outfits') || [];
+    if (!list.length) return;
+    call('ui', 'choice', 'home8-wear', 'מה לובשים היום?', [...list.map((o) => ({ id: o.id, label: o.name + (o.id === cur ? ' ✓' : '') })), { id: 'no', label: 'ביטול' }]);
+  }
+  function wear(id) {
+    const o = (call('player', 'outfits') || []).find((q) => q.id === id);
+    if (!o || !inside || !I) return false;
+    const a = actNow && actNow.act === 'wear' ? actNow : null;
+    const put = () => { call('player', 'setOutfit', id); say('לבשת: ' + o.name, 'home', 2400); ctx.emit('home:outfit', { id }); };
+    if (a) startDoing(a, { t: 1.1, pose: 'pull' }, put); else put();
+    return true;
+  }
   function doAction(a) {
     if (!a) return;
+    ctx.emit('home:action', { act: a.act, k: a.k });
     if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], SLEEP); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
-    // הארון, קיר הנעליים והשידה: מחליפים בגדים באמת (player/wardrobe.js) — כולל מה שנקנה בחנויות; אחרי ההחלפה רואים את יוסף מלפנים
-    if (a.act === 'wear' && call('player', 'openWardrobe', (x, done) => Promise.resolve(done).then(() => { if (view && view.mirror) view.mirror(3.6); }))) { ctx.emit('home:action', { act: a.act, k: a.k }); return; }
-    const mins = { cook: 30, eat: 20, gym: 30 }[a.act];
-    if (mins) { const t = call('core', 'time') || ctx.clock; if (t && Number.isFinite(t.tod)) { let to = t.tod + mins / 60, d = t.day; if (to >= 24) { to -= 24; if (Number.isFinite(d)) d += 1; } if (Number.isFinite(d)) call('core', 'setTime', to, d); else call('core', 'setTime', to); } }
-    say(ACT_SAY[a.act] || a.label, 'home', 2400);
-    ctx.emit('home:action', { act: a.act, k: a.k });
+    // הארון, קיר הנעליים והשידה: כל מה שיש לו (player/wardrobe.js), כולל מה שנקנה בחנויות; אחרי ההחלפה רואים את יוסף מלפנים
+    if (a.act === 'wear') { if (!call('player', 'openWardrobe', (x, done) => Promise.resolve(done).then(() => { if (view && view.mirror) view.mirror(3.6); }))) openWardrobe(); return; }
+    if (a.k === 'fire') { startDoing(a, { t: 3, pose: 'give', say: 'חם ונעים ליד האח' }); return; }
+    const D = DOING[a.act];
+    if (D) startDoing(a, D, a.act === 'trophy' ? () => say(trophyText(), 'home', 2800) : null);
   }
 
   function updateInside(dt, input) {
     if (view) view.step(); // C — מאחור ↔ גוף ראשון
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turnKeys = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
+    if (doing) {
+      doing.t += dt;
+      if (doing.t > 0.25 && (fwd || turnKeys || input.pressed('action') || input.pressed('use'))) { stopDoing(false); return; } // כל תנועה — קמים / מפסיקים
+      if (doing.t >= doing.D.t) stopDoing(true);
+      return;
+    }
     walker.step(fwd, 0, input.down('boost') ? 1 : 0, turnKeys * 2.2 * dt, dt);
     if (walker.st.climb) { if (actKey) { actKey = ''; hint(null); } return; }
     const st = walker.st;
@@ -593,7 +655,8 @@ export function createHouse8(env) {
       if (!inside || !I) return null;
       const a = I.actions.find((q) => q.k === k || q.act === k);
       if (!a) return null;
-      walker.place(a.x, a.z, a.f, walker.st.yaw);
+      stopDoing(false);
+    walker.place(a.x, a.z, a.f, walker.st.yaw);
       return { f: a.f, label: a.label };
     },
     // המנחת (רמות 7–8): לפנות / להחזיר את המסוק החונה — למשימה שמנחיתה עליו מסוק. מחזיר {x, y, z, r} בעולם, או null אם אין מנחת
@@ -646,6 +709,7 @@ export function createHouse8(env) {
     syncCars: () => syncCars(true),
     sleepFor,
     sleepOptions: () => SLEEP.map((o) => ({ ...o })),
+    doing: () => (doing ? { act: doing.a.act, k: doing.a.k, t: round(doing.t), seat: !!doing.seat } : null),
     stats: () => ({ far: stats.far, near: stats.near, interior: I ? I.tris : 0, calls: inside ? 4 : lod === 'near' ? 3 : 1, peek: peekS ? peekS.tris || 0 : 0 }),
     lod: () => lod,
     // ---- בכל צעד (כשהשחקן לא בבית השכן) ----
@@ -690,6 +754,7 @@ export function createHouse8(env) {
       if (key !== hintKey) { hintKey = key; hint(key ? { keys: [UK()], text: 'לצאת מהרכב', sub: 'הביתה נכנסים ברגל, בדלת' } : null); }
     },
     onChoice(e) {
+      if (e && e.id === 'home8-wear') return e.choice && e.choice !== 'no' ? wear(e.choice) : false;
       if (!e || e.id !== 'home8-door' || e.choice == null || e.choice === 'no') return false;
       return sleepFor(e.choice);
     },
@@ -709,6 +774,9 @@ export function createHouse8(env) {
         const st = walker.st;
         wst.x = st.x; wst.z = st.z; wst.y = st.climb ? st.h : st.eyeY - EYE8; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
         wst.speed = st.climb ? 1.3 : st.speed; wst.run = st.speed > 2.5 ? 1 : 0;
+        wst.seated = false;
+        if (doing && doing.seat) { wst.seated = true; wst.x = doing.seat.x; wst.z = doing.seat.z; }
+        else if (doing && doing.run) { wst.speed = 3; wst.x = doing.a.cx; wst.z = doing.a.cz; } // ההליכון: רצים במקום
         if (view) view.frame(wst, real || 1 / 60);
         showFloors(st); // interior_surf
         if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
@@ -733,11 +801,12 @@ export function createHouse8(env) {
         }
       }
     },
-    save: () => ({ ext, int, cars: [...parked.keys()] }),
+    save: () => ({ ext, int, cars: [...parked.keys()], outfit: call('player', 'outfit') || null }),
     load(s) {
       if (!s || typeof s !== 'object') return;
       const e = Number(s.ext) || 1, i = Number(s.int) || 1;
       this.setLevels(e, i, true);
+      call('player', 'setOutfit', typeof s.outfit === 'string' ? s.outfit : 'white'); // home נטענת אחרי player
     },
     dispose() {
       if (peekS) endPeek();
