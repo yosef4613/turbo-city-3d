@@ -3,25 +3,33 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
+import { PADS, padLift, slabLift } from '../../shared/pads.js';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
-import { Geo, triMaxEdge2 } from './geo.js';
+import { Geo } from './geo.js';
+import { packPair, transfers } from './tiles.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoads, buildRoads } from './roads.js';
-import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
+import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H } from './roads.js';
+import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
+import { buildBuildingsSteps } from './buildings.js';
+import { buildLandmarksSteps } from './landmarks.js';
+import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
-import { buildBuildings } from './buildings.js';
-import { buildLandmarks } from './landmarks.js';
-import { buildAreas, buildBlocks } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
+import { sliced, breathe } from '../../shared/slice.js';
+import { textureSteps } from '../../core/interior_loader.js';
+import { createOcclusion, cellSet } from './occlusion.js';
+import { createStaticCull } from './static_cull.js';
 
 const TILE = 500;
+const LAYERS = ['walls', 'bld', 'bldFar', 'ground', 'marks', 'base']; // שכבות הגאומטריה של אריח בזמן הבנייה
 const CELL = 50;
 const DETAIL = { high: 540, medium: 400, low: 100 }; // סבב 6: low 140→100 (מרפסות וכרכובים — מעבר ל-100 מ' 1–2 פיקסלים)
 // סבב 4: גודל התא של שכבת הפרטים — ב-low תאים של 250 מ' (פחות משולשים), ב-medium/high של 500 מ' (פחות קריאות)
@@ -76,18 +84,21 @@ let seenStamp = 0;
 export default function create() {
   let ctx = null;
   let world = null;
+  let areaLift = null; // גובה הרחבות והגושים מעל הקרקע (standLift)
   let fb = null; // בלי world.json — גרסת הגיבוי עושה את העבודה
   const root = new THREE.Group();
   root.name = 'city';
   const tiles = new Map();
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
-  const boxes = [];
+  let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
   const buildingIds = new Set();
   const boxGrid = new Map();
   const segGrid = new Map();
   const bridgeGrid = new Map();
   const nearOut = []; // collidersNear — המערך המשותף
+  const polyGrid = new Map(); // הקירות המדויקים של הבניינים הרגילים (polysNear)
+  const polyOut = [];
   const railGrid = new Map(); // מעקות הגשרים בלבד (collidersNear(x, z, r, 'rail') — בדיקה זולה לכל רכב)
   const nodeR = new Map();
   const nodeGrid = new Map();
@@ -115,6 +126,7 @@ export default function create() {
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
+  let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
@@ -125,6 +137,7 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  let buildP = null;  // אריזת האריחים ב-Worker (packTiles)
   const vlist = []; // vehicles.listInto — הרשומות נשמרות בין הקריאות
   let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
   // סבב 6 — מעבר עומק מקדים לקירות: בתוך אריח (500 מ') הבניינים לא ממוינים לפי המרחק, וכל פיקסל של חזית הוצלל בממוצע
@@ -134,6 +147,8 @@ export default function create() {
   // תמיד עובר על אותו משטח (three הופך את הסימן בעומק הפוך). ‎?cityprez=0 / api.setPrepass(false) — בלי (להשוואה)
   // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
   const prez = []; // [רשת הקירות, רשת העומק, האריח]
+  // r4-low (occlusion.js): אריחים שמוסתרים לגמרי מאחורי הבניינים הקרובים — לא מצוירים (כל הרמות). ‏?occl=0 — כבוי
+  let occ = null, occOn = true, statics = null;
   // ‏?gpuprobe אמיתי (Intel UHD, ‏low): ברחוב המעבר עולה 0.5–1.3 מ"ש ולא חוסך (השיידר של החזית זול שם); חוסך 2–3 מ"ש
   // רק במבט מגובה על הרבה בניינים (התצפית בגבעות). לכן ב-low — 'auto': רק כשהמצלמה גבוהה מהקרקע (>18 מ', יורד ב-<12);
   // ב-medium/high — תמיד (שם החזית יקרה יותר). setPrepass(true|false|'auto') — בכוח / כבוי / לפי הגובה
@@ -206,7 +221,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
-      c.detail = null; c.pg = null; c.pj = 0; c.pb = null;
+      c.detail = null; c.dc = null; c.pg = null; c.pj = 0; c.pb = null;
     }
     dsize = sz;
   }
@@ -252,11 +267,17 @@ export default function create() {
     }
     return out.length ? out : [];
   }
+  // מחזיר את הקופסה שברשת (בלי ring): היא עותק חסכוני (colBox) — מי שמשנה קופסה בזמן המשחק (גשר נפתח, מגדלור) משנה אותה, לא את המקור
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
-    if (!ring) return;
+    // הקיר המדויק להולך הרגל (polysNear): הקופסאות למעלה ישרות, ובבניין מסובב נשארים ביניהן ובין הקיר "חורי שיניים" עד 3 מ' —
+    // דרכם נכנסו לתוך חנויות; ובבניין שמסובב מעט הקופסה בולטת וחוסמת חצי דלת. לרכבים — הקופסאות, כמו קודם
+    if (box.exact && !box.vehOnly && ring && ring.length >= 3) { const rec = { ...box, ring }; indexBox(rec, polyGrid); for (const b of list) b.exact = true; }
+    nBoxes += list.length;
+    let last = null;
+    for (const b0 of list) { const b = last = colBox(b0); b[SEEN] = 0; if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
+    if (!ring) return last;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
     const P = colTris.pos, I = colTris.ids;
@@ -280,7 +301,7 @@ export default function create() {
     E.forEach((q, ei) => {
       const p = q.pts;
       for (let i = 0; i + 1 < p.length; i++) {
-        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw };
+        const seg = { ei, ax: p[i][0], az: p[i][1], bx: p[i + 1][0], bz: p[i + 1][1], hw: q.hw, sw: q.sw || 0 };
         const x0 = Math.floor(Math.min(seg.ax, seg.bx) / CELL), x1 = Math.floor(Math.max(seg.ax, seg.bx) / CELL);
         const z0 = Math.floor(Math.min(seg.az, seg.bz) / CELL), z1 = Math.floor(Math.max(seg.az, seg.bz) / CELL);
         for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -292,6 +313,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
+          if (S[i].gap) continue; // (r4-bridges) הכנפיים הנפתחות — סיפון נע (bigbridges/tower)
           const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
@@ -343,9 +365,11 @@ export default function create() {
   function gridCells(minX, maxX, minZ, maxZ, fn) {
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) fn(i * 1000 + j);
   }
+  let solidN = 0;
+  const gPut = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
+  const gDrop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
   function rockslideEnv(env) {
-    const put = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
-    const drop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
+    const put = gPut, drop = gDrop;
     const segBox = (g) => [Math.min(g.ax, g.bx) - g.w - 2, Math.max(g.ax, g.bx) + g.w + 2, Math.min(g.az, g.bz) - g.w - 2, Math.max(g.az, g.bz) + g.w + 2];
     return {
       root,
@@ -397,20 +421,45 @@ export default function create() {
     return { d: bestD, x: bx, z: bz, t: bt, heading: Math.atan2(bestS.bx - bestS.ax, -(bestS.bz - bestS.az)), seg: bestS };
   }
   const api = {
+    // לבנות מראש את הפרטים סביב מקום שהמצלמה תקפוץ אליו (סרט הפתיחה); בלי ארגומנטים — מבטל
+    focus(x, z) { focus = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null; },
+    // כמה תאי פרטים (מרפסות, כרכובים) סביב הנקודה עוד לא נבנו — מסך הקפיצה מחכה ל-0 (ui/warp.js)
+    nearPending(x, z) {
+      let n = 0;
+      if (fb) return 0;
+      for (const t of dlists[dsize]) {
+        if (t.detail || !t.jobs.length) continue;
+        const ex = Math.max(0, Math.abs(x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(z - t.cz) - t.size / 2);
+        if (ex * ex + ez * ez < Math.min(160, detailDist) ** 2) n++;
+      }
+      return n;
+    },
     // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
     cablecar: () => (lm && lm.cablecar) || null,
+    clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
+    fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
+    // הגשרים הגדולים (r4-bridges): { cable, tower } — או null
+    bigbridges: () => (lm && lm.bigbridges) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
+    // הפארקים (parks/): info() — רחבות, אגמים, גני שעשועים וכמה ילדים בתמונה (r4-gfx-nature)
+    parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
+    // בית הכנסת הגדול (city/synagogue): inside(), enter(), exit(), door(), curb(), inLot(x, z), info() — או null
+    synagogue: () => (lm && lm.synagogue) || null,
+    /** הכניסות מבחוץ של קול טורבו, העירייה, הארכיון, מוזיאון המדע והיכל התערוכות (rooms/entrance_civic.js) */
+    civicDoors: () => civicDoors,
     // פנים של עסקים בעיר (city/inside — חדר אמיתי לכל סוג חנות)
     inside: () => (lm && lm.inside) || null,
     // הפנים של שאר המבנים (city/rooms — r4-inside-kit): places(), enter(id, {door, room}), onEnter(id, fn) …; docs/v2/rooms_kit.md
     rooms: () => (lm && lm.rooms) || null,
+    // מרפסות גבוהות בעולם האמיתי (rooms/highdeck.js): open(id, {spot}), close(), active(), list()
+    decks: () => (lm && lm.decks) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -418,6 +467,28 @@ export default function create() {
       if (!b) return null;
       const e = net.E[b.seg.ei].e;
       return { edgeId: e.id, x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, dist: Math.round(b.d * 100) / 100, heading: b.heading < 0 ? b.heading + Math.PI * 2 : b.heading };
+    },
+    // כמה המשטח המצויר גבוה מהקרקע של המשחק (world.raycastGround) בנקודה: כביש 0.1, מדרכה 0.25, רחבה 0.13, גוש 0.05.
+    // לציור בלבד (דמויות, סימונים, חפצים על הקרקע) — בלי זה הנעליים שקועות במדרכה. הפיזיקה והמיקומים לא משתנים.
+    standLift(x, z) {
+      if (fb) return 0;
+      const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
+      let walk = false;
+      for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
+        const l = segGrid.get(a * 1000 + b);
+        if (!l) continue;
+        for (let k = 0; k < l.length; k++) {
+          const g = l[k], d = segDist(x, z, g.ax, g.az, g.bx, g.bz);
+          if (d <= g.hw) return ROAD_LIFT;
+          if (d <= g.hw + g.sw) walk = true;
+        }
+      }
+      // צומת: האספלט שלו, ואז המדרכה שבפינה (לא לאורך קטע — בלי זה עומדים בה בגובה הגוש והנעליים בתוך הריצוף)
+      const h = ctx.api('world').heightAt(x, z) || 0;
+      if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
+      if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
+      const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
+      return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
     onRoad(x, z) {
       if (fb) return fb.api.onRoad(x, z);
@@ -466,6 +537,19 @@ export default function create() {
       for (let i = 1; i < (path || []).length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return L;
     },
+    // קופסת התנגשות זמנית של משימה (ארגזים בסמטה, מכולה שהמנוף הוריד): לרכבים ולהולך רגל. addSolid({minX,maxX,minZ,maxZ,y0,y1}) → הקופסה; removeSolid(box)
+    addSolid(b) {
+      if (fb || !b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite)) return null;
+      const box = { kind: 'mission', rail: true, ...b };
+      if (box.id == null) box.id = 'solid-' + ++solidN; // הפיזיקה של הרכבים שומרת קופסאות לפי id — לכל קופסה מזהה משלה
+      if (box.h == null) box.h = (box.y1 ?? 2) - (box.y0 ?? 0);
+      gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gPut(boxGrid, k, box); gPut(railGrid, k, box); });
+      return box;
+    },
+    removeSolid(box) {
+      if (fb || !box) return;
+      gridCells(box.minX, box.maxX, box.minZ, box.maxZ, (k) => { gDrop(boxGrid, k, box); gDrop(railGrid, k, box); });
+    },
     // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה).
     // המערך שחוזר משותף ותקף עד הקריאה הבאה (כל הצרכנים עוברים עליו מיד) — בלי הקצאה לכל רכב בכל צעד
     collidersNear(x, z, r = 10, only) {
@@ -489,6 +573,16 @@ export default function create() {
       }
       return out;
     },
+    // הבניינים (מצולע מדויק) ליד נקודה: [{ ring: [[x, z]…], y0, y1, id }]. המערך משותף — כמו collidersNear
+    polysNear(x, z, r = 2) {
+      polyOut.length = 0; if (fb) return polyOut;
+      const stamp = ++seenStamp, x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const l = polyGrid.get(i * 1000 + j); if (!l) continue;
+        for (let k = 0; k < l.length; k++) { const b = l[k]; if (b[SEEN] === stamp) continue; b[SEEN] = stamp; if (b.maxX < x - r || b.minX > x + r || b.maxZ < z - r || b.minZ > z + r) continue; polyOut.push(b); }
+      }
+      return polyOut;
+    },
     raycast(origin, dir, far = 1000) {
       if (fb || !bvh || !origin || !dir) return null;
       _ray.origin.set(origin.x, origin.y, origin.z);
@@ -501,6 +595,7 @@ export default function create() {
       const vi = bvhIndex[hit.faceIndex * 3];
       return { point: { x: hit.point.x, y: hit.point.y, z: hit.point.z }, normal: { x: n.x, y: n.y, z: n.z }, id: bvhIds[vi], distance: hit.distance };
     },
+    lampUniforms: () => (fb ? null : U), // שדה האור של פנסי הרחוב (lamps.js) — לטיפות הגשם של render
     heightOnRoad(x, z) {
       if (fb) return null;
       const l = bridgeGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
@@ -521,6 +616,10 @@ export default function create() {
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
+    // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
+    parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
+    parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
+    parkedSlots: () => (props && props.parked ? props.parked.slots : []),
     shops() {
       const face = new Map();
       for (const s of signs) {
@@ -542,6 +641,7 @@ export default function create() {
       const m = brands.brandMeta(best.brand) || {};
       return { ...best, name: m.name || best.brand, kind: m.kind || '', dist: Math.round(bd * 10) / 10 };
     },
+    solidsNear: (x, z, r, out = []) => (props && props.solidsNear ? props.solidsNear(x, z, r, out) : out), // עמודי רמזור ושלטי חוצות
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
     // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
     // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
@@ -558,6 +658,7 @@ export default function create() {
     },
     cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
     // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
+    setOccl(on) { occOn = !!on; }, // ‏?gpuprobe
     setPrepass(on) { prezMode = on === 'auto' ? 'auto' : on ? 'on' : 'off'; prezOn = prezMode !== 'off'; syncPrez(); return prezMode; },
     prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
     // מפולת הסלעים בדרך לראש הגבעה (פרק 3): { on, rocks, tris, ramp: {x, z, endX, endZ, rise} } או null
@@ -567,10 +668,10 @@ export default function create() {
     pedNet() {
       if (fb || !net) return null;
       const buildingAt = (x, z) => {
-        for (const b of api.collidersNear(x, z, 0.6)) if (typeof b.id === 'number' && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
+        for (const b of api.collidersNear(x, z, 0.6)) if ((typeof b.id === 'number' || b.id === 'vol:clocktower') && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
         return false;
       };
-      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt };
+      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt, lift: (x, z) => api.standLift(x, z) };
     },
     // (r3-pedestrians) הולכי הרגל — קיצור אל ה-api של המערכת peds (count, near, list, snapshot)
     pedestrians() { try { return ctx.api('peds') || null; } catch { return null; } },
@@ -606,35 +707,26 @@ export default function create() {
   // שניהם רצופים באמצע, ורשת שלישית ("הזוג") מציירת את שניהם בקריאה אחת כששניהם רחוקים. בלי שכפול זיכרון: שלוש
   // הגיאומטריות חולקות את אותן תכונות (BufferAttribute — אותו חוצץ ב-GPU), כל אחת עם טווח ציור וכדור חוסם משלה.
   // ובדרך — מטילי הצל הקרובים ל-low (בניינים מפושטים + "שאר" בלי הקטנים) לפי תאים של SH_CELL מ' (shadowProxy).
-  function finishTiles() {
-    let tris = 0;
+  // (r4-load) האריזה עצמה (tiles.js) רצה ב-Worker במקביל לעליית שאר המערכות: קודם packTiles שולח את הזוגות (המערכים מועברים
+  // בלי העתקה), וכל תוצאה הופכת לרשתות (placePair) לפי הסדר; prewarm מחכה לכולן. בלי Worker — אותה פונקציה כאן, בחתיכות.
+  let packer = null, packReady = false;
+  function startPacker() {
+    if (typeof Worker !== 'function') return;
+    try {
+      packer = new Worker(new URL('./tiles_worker.js', import.meta.url), { type: 'module' });
+      packer.onmessage = (e) => { if (e.data && e.data.ready) packReady = true; };
+      packer.onerror = () => { packReady = false; };
+    } catch { packer = null; }
+  }
+  async function packTiles() {
+    if (ctx.params && ctx.params.get && ctx.params.get('occl') === '0') occOn = false;
+    occ = createOcclusion({ H }); // עד finish — לא פעיל (הכול נראה)
+    Object.defineProperty(root.userData, 'occl', { value: { get stats() { return { ...occ.stats(), ...(statics ? statics.stats() : {}) }; }, get active() { return occOn && occ.active; }, seen: occ.seen, tiles: tileList, set(on) { occOn = !!on; } }, enumerable: false }); // לבדיקות (low_check, audit)
     const layerTris = (layer, g) => { if (g && g.count) stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3); };
-    const light = (g, i) => { const k = g.q[i * 4]; return k === K.LAMP || k === K.GLOW; };
-    const small = (g, i) => !light(g, i) && triMaxEdge2(g, i) < SMALL_TRI * SMALL_TRI;
-    // "דק": רוחב (2·שטח / הצלע הארוכה) קטן מ-THIN — לא נראה מרחוק
-    const thin = (g, i) => {
-      const P = g.p, a = i * 3;
-      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
-      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      return Math.sqrt(cx * cx + cy * cy + cz * cz) < THIN * Math.sqrt(triMaxEdge2(g, i));
-    };
-    const mid = (g, i) => !light(g, i) && !small(g, i) && thin(g, i);
-    const huge = (g, i) => light(g, i) || (!small(g, i) && !thin(g, i));
-    const width2 = (g, i) => {
-      const P = g.p, a = i * 3;
-      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
-      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      return (cx * cx + cy * cy + cz * cz) / (triMaxEdge2(g, i) || 1e-9);
-    };
-    const hThin = (g, i) => Geo.pick(g, 1, i) && width2(g, i) < THIN_G * THIN_G;
-    const hWide = (g, i) => Geo.pick(g, 1, i) && width2(g, i) >= THIN_G * THIN_G;
-    const shCells = new Map();
     const cnt = (...l) => l.reduce((n, g) => n + (g ? g.count : 0), 0);
     const byPair = new Map();
     for (const t of tiles.values()) {
-      for (const L of ['walls', 'bld', 'bldFar', 'ground', 'marks', 'base']) layerTris(L, t[L]);
+      for (const L of LAYERS) layerTris(L, t[L]);
       const i = t.i, j = t.j;
       const pk = Math.floor(i / 2) * 100 + j;
       const p = byPair.get(pk) || { key: pk, A: null, B: null };
@@ -642,116 +734,47 @@ export default function create() {
       byPair.set(pk, p);
     }
     const nearTris = (t) => (cnt(t.bld, t.walls) + cnt(t.ground, t.base, t.marks)) / 3;
+    const opt = { small: SMALL_TRI, thin: THIN, thinG: THIN_G, lamp: K.LAMP, glow: K.GLOW, mark: K.MARK, cell: SH_CELL };
+    const jobs = [];
     for (const pr of byPair.values()) {
       const list = [pr.A, pr.B].filter(Boolean);
       // זוג "קל" (אחד מהם כמעט ריק — קצה העיר — או שניהם יחד קטנים): אריח אחד של 1000×500 מ' בכל הרמות — קריאה אחת
       // במקום שתיים גם קרוב. רמת הפירוט — לפי המלבן המשותף.
-      let merged = null;
+      let merged = false;
       if (pr.A && pr.B) {
         const a = nearTris(pr.A), b = nearTris(pr.B);
         if (Math.min(a, b) < MERGE_MIN || a + b < MERGE_SUM) {
-          merged = [pr.A, pr.B];
+          merged = true;
           pr.A.cx = (pr.A.cx + pr.B.cx) / 2; pr.A.hx = TILE;
           pr.B.mergedInto = pr.A;
           pr.B = null;
         }
       }
-      const W = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.bld, t.walls, t.bldFar), 0)));
-      const G = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.ground, t.base, t.marks), 0)));
-      // A: [מלא | קטנים | שאר דק | שאר רחב | מפושט] · B במראה: [מפושט | שאר רחב | שאר דק | קטנים | מלא] (וכך גם בקרקע)
-      // — הרחוקים באמצע
-      const wPart = { bld: (t) => W.append(t.bld), small: (t) => W.append(t.walls, small), mid: (t) => W.append(t.walls, mid), huge: (t) => W.append(t.walls, huge), far: (t) => W.append(t.bldFar) };
-      const gPart = { v: (t) => { G.append(t.ground, 2); G.append(t.base, 2); }, m: (t) => G.append(t.marks, 0, K.MARK), ht: (t) => { G.append(t.ground, hThin); G.append(t.base, hThin); }, hw: (t) => { G.append(t.ground, hWide); G.append(t.base, hWide); } };
-      const emit = (t, order, part, geo) => {
-        const at = {};
-        const grp = t && merged ? merged : t ? [t] : [];
-        for (const k of order) { at[k] = geo.count; for (const x of grp) part[k](x); at[k + '1'] = geo.count; }
-        return at;
-      };
-      const wa = emit(pr.A, ['bld', 'small', 'mid', 'huge', 'far'], wPart, W), ga = emit(pr.A, ['v', 'm', 'ht', 'hw'], gPart, G);
-      const wb = emit(pr.B, ['far', 'huge', 'mid', 'small', 'bld'], wPart, W), gb = emit(pr.B, ['hw', 'ht', 'm', 'v'], gPart, G);
-      const wAll = W.count, gAll = G.count;
-      // טווחים [התחלה, אורך] לכל רמה: 0 קרוב, 1 בינוני, 2 רחוק, 3 רחוק מאוד (בקרקע — כמו 2)
-      const R = (a, b) => [a, b - a];
-      const sides = [
-        [pr.A, [...R(wa.bld, wa.huge1), ...R(wa.small, wa.far1), ...R(wa.mid, wa.far1), ...R(wa.huge, wa.far1)], [...R(ga.v, ga.hw1), ...R(ga.m, ga.hw1), ...R(ga.ht, ga.hw1), ...R(ga.hw, ga.hw1)], [wa.mid, wa.far1]],
-        [pr.B, [...R(wb.huge, wb.bld1), ...R(wb.far, wb.small1), ...R(wb.far, wb.mid1), ...R(wb.far, wb.huge1)], [...R(gb.hw, gb.v1), ...R(gb.hw, gb.m1), ...R(gb.hw, gb.ht1), ...R(gb.hw, gb.hw1)], [wb.far, wb.mid1]],
-      ];
-      const wAttr = wAll ? W.build(true) : null, gAttr = gAll ? G.build(true) : null;
-      const share = (src, range, box) => {
-        const g = new THREE.BufferGeometry();
-        for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
-        g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-        g.setDrawRange(range[0], range[1]);
-        return g;
-      };
-      for (const [t, wr, gr, sh] of sides) {
-        if (!t) continue;
-        shadowCells(shCells, W, sh[0], sh[1]);
-        t.lod = -1; t.wr = wr; t.gr = gr;
-        // הכדור החוסם — של האריח עצמו (לא של כל החוצץ)
-        if (wr[1] + wr[3] > 0) {
-          tris += wr[1] / 3;
-          t.wBox = rangeBox(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3]));
-          const m = new THREE.Mesh(share(wAttr, [wr[0], wr[1]], t.wBox), mats.facade);
-          m.name = `city-walls-${t.key}`;
-          m.matrixAutoUpdate = false;
-          m.receiveShadow = true;
-          // הטלת הצל — שלנו (setShadowMode): ב-low מטילה רק הרשת של הצל הקרוב (city-shadow), לא האריחים
-          m.castShadow = true;
-          m.userData.tcShadowSet = true;
-          m.userData.lodRange = t.wr;
-          root.add(m);
-          t.meshes.push(m);
-          t.wm = m;
-          // [רמה 0: הבניינים המלאים | רמה 1: "שאר רחב" + המפושטים] — רציפים בשני הצדדים (A ישר, B במראה)
-          t.pz = t === pr.A ? [...R(wa.bld, wa.bld1), ...R(wa.huge, wa.far1)] : [...R(wb.bld, wb.bld1), ...R(wb.far, wb.huge1)];
-          t.pm = addPrez(m, t, share(wAttr, [t.pz[0], t.pz[1]], t.wBox));
-        }
-        if (gr[1] > 0) {
-          tris += gr[1] / 3;
-          t.gBox = rangeBox(G, gr[0], gr[0] + gr[1]);
-          const m = new THREE.Mesh(share(gAttr, [gr[0], gr[1]], t.gBox), mats.ground);
-          m.name = `city-ground-${t.key}`;
-          m.matrixAutoUpdate = false;
-          m.castShadow = false;
-          m.receiveShadow = true;
-          // render מדליק צל לכל רשת — למשטחים שטוחים: רק קבלת צל (בלי הטלה)
-          m.userData.tcShadowSet = true;
-          m.userData.lodRange = t.gr;
-          root.add(m);
-          t.meshes.push(m);
-          t.gm = m;
-        }
-        setTileLod(t, 0);
-        if (t.wm || t.gm) tileList.push(t);
-      }
-      // רשת הזוג (רק כששני האריחים קיימים): החלקים הרחוקים של שניהם — מ"שאר" של A עד "שאר" של B
-      if (pr.A && pr.B) {
-        // r2 / r3 — הטווח של רמה 2 / 3 (רמה 3 רק כששני האריחים ברמה 3)
-        const pair = { A: pr.A, B: pr.B, wm: null, gm: null, on: false, lv: 2, r2: [wa.mid, wb.mid1 - wa.mid], r3: [wa.huge, wb.huge1 - wa.huge], g2: [ga.ht, gb.ht1 - ga.ht], g3: [ga.hw, gb.hw1 - ga.hw] };
-        if (pr.A.wm && pr.B.wm && wb.mid1 > wa.mid) {
-          const box = rangeBox(W, wa.mid, wb.mid1);
-          const m = new THREE.Mesh(share(wAttr, [wa.mid, wb.mid1 - wa.mid], box), mats.facade);
-          m.name = `city-walls-${pr.A.key}-${pr.B.key}`;
-          m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; m.userData.tcShadowSet = true;
-          m.visible = false;
-          root.add(m);
-          pair.wm = m;
-        }
-        if (pr.A.gm && pr.B.gm && gb.ht1 > ga.ht) {
-          const box = rangeBox(G, ga.ht, gb.ht1);
-          const m = new THREE.Mesh(share(gAttr, [ga.ht, gb.ht1 - ga.ht], box), mats.ground);
-          m.name = `city-ground-${pr.A.key}-${pr.B.key}`;
-          m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false; m.userData.tcShadowSet = true;
-          m.visible = false;
-          root.add(m);
-          pair.gm = m;
-        }
-        if (pair.wm || pair.gm) { pairs.push(pair); pr.A.pair = pair; pr.B.pair = pair; }
-      }
-      for (const t of list) t.walls = t.bld = t.bldFar = t.ground = t.marks = t.base = null;
+      const data = (t) => { const o = {}; for (const L of LAYERS) { const g = t[L]; o[L] = g && g.count ? { p: g.p, n: g.n, c: g.c, f: g.f, q: g.q, count: g.count } : null; t[L] = null; } return o; };
+      const D = list.map(data);
+      jobs.push([pr, { A: merged ? D : pr.A ? [D[0]] : [], B: pr.B ? [D[D.length - 1]] : [], opt }]);
     }
+    const outs = new Array(jobs.length);
+    const shCells = new Map();
+    let tris = 0;
+    const place = async (k, out) => { tris += placePair(jobs[k][0], out, shCells); jobs[k][1] = null; await breathe(); for (const w of out.occ) { occ.addWalls(w); await breathe(); } };
+    if (packer && packReady) {
+      const waits = jobs.map((_, k) => new Promise((r) => { outs[k] = r; }));
+      packer.onmessage = (e) => {
+        const m = e.data;
+        if (m.ready) return;
+        if (m.error) ctx.warn('אריזת אריחים ב-Worker: ' + m.error);
+        outs[m.id](m.out || packPair(m.job));
+      };
+      for (let k = 0; k < jobs.length; k++) {
+        const job = jobs[k][1], tr = [];
+        for (const t of [...job.A, ...job.B]) for (const L of LAYERS) if (t[L]) tr.push(...transfers({ ...t[L], count: 0 }));
+        packer.postMessage({ id: k, job }, tr);
+      }
+      for (let k = 0; k < jobs.length; k++) await place(k, await waits[k]);
+    } else for (let k = 0; k < jobs.length; k++) await place(k, packPair(jobs[k][1]));
+    if (packer) { packer.terminate(); packer = null; }
+    occ.finish();
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
       // תא שנחצה בין שני אריחים — החלקים מאוחדים למערך אחד
@@ -764,46 +787,75 @@ export default function create() {
       return { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: c.y0, y1: c.y1, pos };
     });
     shadow.tris = shadow.cells.reduce((a, c) => a + c.pos.length / 9, 0);
+    setShadowMode(shadow.on);
   }
-  // קופסה של הקודקודים [a, b) ב-Geo
-  function rangeBox(g, a, b) {
-    const box = new THREE.Box3();
-    const P = g.p;
-    for (let i = a * 3; i < b * 3; i += 3) {
-      const x = P[i], y = P[i + 1], z = P[i + 2];
-      if (x < box.min.x) box.min.x = x; if (x > box.max.x) box.max.x = x;
-      if (y < box.min.y) box.min.y = y; if (y > box.max.y) box.max.y = y;
-      if (z < box.min.z) box.min.z = z; if (z > box.max.z) box.max.z = z;
+  // הרשתות של זוג ארוז
+  function placePair(pr, out, shCells) {
+    let tris = 0;
+    const attrs = (a) => (a ? {
+      position: new THREE.BufferAttribute(a.p, 3), normal: new THREE.BufferAttribute(a.nor, 3, true),
+      color: new THREE.BufferAttribute(a.col, 3, a.col instanceof Uint16Array), aFac: new THREE.BufferAttribute(a.f, 2), aPar: new THREE.BufferAttribute(a.q, 4),
+      index: new THREE.BufferAttribute(a.i, 1), // משותף לכל הרשתות של הזוג, כמו שאר המאפיינים
+    } : null);
+    const wAttr = attrs(out.w), gAttr = attrs(out.g);
+    const share = (src, start, count, box) => {
+      const g = new THREE.BufferGeometry();
+      for (const k in src) if (k === 'index') g.setIndex(src.index); else g.setAttribute(k, src[k]);
+      g.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
+      g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+      g.setDrawRange(start, count);
+      return g;
+    };
+    const mesh = (kind, name, geo) => {
+      const m = new THREE.Mesh(geo, kind === 'walls' ? mats.facade : mats.ground);
+      m.name = `city-${kind}-${name}`;
+      m.matrixAutoUpdate = false;
+      m.receiveShadow = true;
+      // הטלת הצל — שלנו (setShadowMode): ב-low מטילה רק הרשת של הצל הקרוב (city-shadow), לא האריחים; משטחים שטוחים — רק מקבלים
+      m.castShadow = kind === 'walls';
+      m.userData.tcShadowSet = true;
+      root.add(m);
+      return m;
+    };
+    for (const c of out.cells) {
+      let q = shCells.get(c.k);
+      if (!q) shCells.set(c.k, (q = { parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity }));
+      q.parts.push(c.pos);
+      q.x0 = Math.min(q.x0, c.b[0]); q.x1 = Math.max(q.x1, c.b[1]); q.y0 = Math.min(q.y0, c.b[2]); q.y1 = Math.max(q.y1, c.b[3]); q.z0 = Math.min(q.z0, c.b[4]); q.z1 = Math.max(q.z1, c.b[5]);
     }
-    if (box.isEmpty()) box.set(new THREE.Vector3(), new THREE.Vector3());
-    return box;
-  }
-  // המשולשים [a, b) של W לתאי הצל (לפי המרכז), עם גבולות מדויקים לכל תא. שני מעברים: ספירה, ואז העתקה למערך
-  // בגודל המדויק (בלי מערכי JS ענקיים בזמן הטעינה)
-  function shadowCells(cells, W, a, b) {
-    const P = W.p;
-    const keyOf = (o) => Math.floor((P[o] + P[o + 3] + P[o + 6]) / 3 / SH_CELL) * 100000 + Math.floor((P[o + 2] + P[o + 5] + P[o + 8]) / 3 / SH_CELL);
-    const local = new Map();
-    for (let i = a; i < b; i += 3) { const k = keyOf(i * 3); local.set(k, (local.get(k) || 0) + 9); }
-    const at = new Map();
-    for (const [k, n] of local) {
-      let c = cells.get(k);
-      if (!c) cells.set(k, (c = { parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity }));
-      const arr = new Float32Array(n);
-      c.parts.push(arr);
-      at.set(k, { c, arr, n: 0 });
-    }
-    for (let i = a; i < b; i += 3) {
-      const o = i * 3;
-      const e = at.get(keyOf(o)), c = e.c;
-      for (let v = 0; v < 9; v += 3) {
-        const x = P[o + v], y = P[o + v + 1], z = P[o + v + 2];
-        e.arr[e.n++] = x; e.arr[e.n++] = y; e.arr[e.n++] = z;
-        if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x;
-        if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
-        if (z < c.z0) c.z0 = z; if (z > c.z1) c.z1 = z;
+    for (const s of out.sides) {
+      const t = pr[s.which];
+      t.lod = -1; t.wr = s.wr; t.gr = s.gr;
+      // הכדור החוסם — של האריח עצמו (לא של כל החוצץ)
+      if (s.wBox) {
+        tris += s.wr[1] / 3;
+        const m = mesh('walls', t.key, share(wAttr, s.wr[0], s.wr[1], s.wBox));
+        t.wBox = m.geometry.boundingBox; t.wc = cellSet(s.wc);
+        m.userData.lodRange = t.wr;
+        t.meshes.push(m);
+        t.wm = m;
+        t.pz = s.pz;
+        t.pm = addPrez(m, t, share(wAttr, s.pz[0], s.pz[1], s.wBox));
       }
+      if (s.gBox) {
+        tris += s.gr[1] / 3;
+        const m = mesh('ground', t.key, share(gAttr, s.gr[0], s.gr[1], s.gBox));
+        t.gBox = m.geometry.boundingBox; t.gc = cellSet(s.gc);
+        m.userData.lodRange = t.gr;
+        t.meshes.push(m);
+        t.gm = m;
+      }
+      setTileLod(t, 0);
+      if (t.wm || t.gm) tileList.push(t);
     }
+    if (out.pair) {
+      const p = out.pair, pair = { A: pr.A, B: pr.B, wm: null, gm: null, on: false, lv: 2, r2: p.r2, r3: p.r3, g2: p.g2, g3: p.g3 };
+      const name = `${pr.A.key}-${pr.B.key}`;
+      if (pr.A.wm && pr.B.wm && p.wBox) { pair.wm = mesh('walls', name, share(wAttr, p.r2[0], p.r2[1], p.wBox)); pair.wm.visible = false; }
+      if (pr.A.gm && pr.B.gm && p.gBox) { pair.gm = mesh('ground', name, share(gAttr, p.g2[0], p.g2[1], p.gBox)); pair.gm.visible = false; }
+      if (pair.wm || pair.gm) { pairs.push(pair); pr.A.pair = pair; pr.B.pair = pair; }
+    }
+    return tris;
   }
 
   // ---------- הצל הקרוב של העיר ב-low (סבב 4) ----------
@@ -934,12 +986,19 @@ export default function create() {
     for (const p of pairs) if (p.wm) p.wm.castShadow = !shadow.on;
     if (shadow.mesh) { shadow.mesh.visible = shadow.on && shadow.n > 0; shadow.cx = 1e9; }
   }
+  // ברמה 0, באריח שרובו "שאר רחב" (הנמל — tiles.js) — הם במעבר המקדים במקום הבניינים. לא ב-low: שם השיידר זול
+  let prezWide = false;
+  function setPrezRange(t) {
+    if (!t.pm) return;
+    const p = t.lod >= 1 ? 2 : prezWide && t.pz.length > 4 ? 4 : 0;
+    t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]);
+  }
   function setTileLod(t, lod) {
     if (t.lod === lod) return;
     t.lod = lod;
     const o = lod * 2;
     if (t.wm) t.wm.geometry.setDrawRange(t.wr[o], t.wr[o + 1]);
-    if (t.pm) { const p = lod >= 1 ? 2 : 0; t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]); }
+    setPrezRange(t);
     if (t.gm) t.gm.geometry.setDrawRange(t.gr[o], t.gr[o + 1]);
   }
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
@@ -980,28 +1039,58 @@ export default function create() {
     // זוג ששני האריחים שלו רחוקים ושניהם בחרוט הראייה — קריאה אחת במקום שתיים. אחד מהם מחוץ לחרוט — כל אחד לבד
     // (three מוריד את מי שבחוץ; הכדור של הזוג גדול מדי לבדיקה הזו). בכל מקרה התמונה זהה — רק מספר הקריאות משתנה.
     const fr = camObj ? camFrustum(camObj) : null;
+    // כשרואים מים עם השתקפות (medium/high) — מצלמת ההשתקפות רואה אריחים אחרים: הכול מוצג
+    const oc = !!camObj && occOn && !!occ && !waterSeen() && occ.begin(camObj);
+    for (let ti = 0; ti < tileList.length; ti++) {
+      const t = tileList[ti];
+      t.ow = oc && !t.cull && occ.hidden(t.wc); t.og = oc && !t.cull && occ.hidden(t.gc);
+    }
+    for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) show0(t.detail, !(oc && t.detail.visible && occ.hidden(detCells(t)))); }
+    if (camObj && props && props.view) props.view(camObj, occOn && shadow.on);
+    if (camObj && statics) statics.update(camObj, occOn && shadow.on, oc);
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
       let on = p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
       if (on && fr) on = inView(fr, p.A, cam) && inView(fr, p.B, cam);
+      const onW = on && !(p.A.ow || p.B.ow), onG = on && !(p.A.og || p.B.og); // אחד מהם מוסתר — רק השני, לבד
       const lv = p.A.lod === 3 && p.B.lod === 3 ? 3 : 2;
       if (lv !== p.lv) {
         if (p.wm) { const r = lv === 3 ? p.r3 : p.r2; p.wm.geometry.setDrawRange(r[0], r[1]); }
         if (p.gm) { const r = lv === 3 ? p.g3 : p.g2; p.gm.geometry.setDrawRange(r[0], r[1]); }
       }
       p.lv = lv;
-      if (on === p.on) continue;
-      p.on = on;
-      if (p.wm) p.wm.visible = on;
-      if (p.gm) p.gm.visible = on;
+      if (onW === p.onW && onG === p.onG) continue;
+      p.onW = onW; p.onG = onG; p.on = onW || onG;
+      if (p.wm) p.wm.visible = onW;
+      if (p.gm) p.gm.visible = onG;
     }
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti], p = t.pair && t.pair.on ? t.pair : null;
-      const vw = !t.cull && !(p && p.wm), vg = !t.cull && !(p && p.gm);
+      const vw = !t.cull && !(p && p.onW && p.wm), vg = !t.cull && !(p && p.onG && p.gm);
+      show0(t.wm, !t.ow); show0(t.pm, !t.ow); show0(t.gm, !t.og);
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
       if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
     }
     syncPrez();
+  }
+  // הסתרה (occlusion): דרך שכבה 0 (layers) ולא visible — האריח ממשיך להטיל צל (הביטים של שכבות הצל לא משתנים)
+  function show0(m, on) { if (m && !!(m.layers.mask & 1) !== on) { if (on) m.layers.enable(0); else m.layers.disable(0); } }
+  const waterSeen = () => { if (shadow.on) return false; const R = ctx.api('render'); return !!(R.waterSeen && R.waterSeen()); };
+  // שכבת הפרטים (occlusion): התאים של קירות האריחים שמתחתיה, מורחבים (מרפסות וכרכובים בולטים עד ~2 מ' מהקיר)
+  const detOn = [];
+  function detCells(t) {
+    if (t.dc) return t.dc;
+    const B = t.detail.geometry.boundingBox, out = [];
+    if (!B) return null;
+    for (const w of tileList) {
+      if (!w.wc) continue;
+      const c = w.wc.c;
+      for (let i = 0; i < c.length; i += 5) {
+        const x0 = Math.max(c[i] - 3, B.min.x), x1 = Math.min(c[i + 1] + 3, B.max.x), z0 = Math.max(c[i + 2] - 3, B.min.z), z1 = Math.min(c[i + 3] + 3, B.max.z);
+        if (x0 < x1 && z0 < z1) out.push(x0, x1, z0, z1, Math.min(B.max.y, c[i + 4] + 3));
+      }
+    }
+    return (t.dc = cellSet(Float32Array.from(out)));
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
   function camFrustum(camObj) {
@@ -1020,6 +1109,8 @@ export default function create() {
 
   // שכבת הפרטים: נבנית לתאים קרובים (בבדיקה — הכול בבת אחת), מוסתרת ברחוקים. סבב 4: ב-low תאים של 250 מ' (היו
   // אריחים של 500 מ' במרחק בציר הגדול — ארבעה אריחים של פרטים, ~110k משולשים בעיר העתיקה), מרחק אוקלידי למלבן
+  // focus — מקום שהמצלמה עומדת לקפוץ אליו (השוט הבא של סרט): הפרטים סביבו נבנים מראש, ומוצגים כשהיא שם
+  let focus = null;
   function updateDetail(cam, budgetMs) {
     const t0 = performance.now();
     const dl = dlists[dsize];
@@ -1028,9 +1119,11 @@ export default function create() {
       if (!t.jobs.length && !t.detail) continue;
       const ex = Math.max(0, Math.abs(cam.x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(cam.z - t.cz) - t.size / 2);
       const d = Math.sqrt(ex * ex + ez * ez);
-      const want = d < detailDist;
+      let dn = d;
+      if (focus) { const fx = Math.max(0, Math.abs(focus.x - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(focus.z - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz)); }
+      const want = dn < detailDist;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
-      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
+      if (!want && t.pg && dn > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
         if (performance.now() - t0 > budgetMs) continue;
         // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
@@ -1070,12 +1163,14 @@ export default function create() {
       }
       if (t.detail && !t.detail.dummy) {
         t.detail.visible = d < detailDist * 1.15;
+        if (detOn.indexOf(t) < 0) detOn.push(t);
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
-        if (d > detailDist * 1.6 + t.size) {
+        if (dn > detailDist * 1.6 + t.size) {
           root.remove(t.detail);
           t.detail.geometry.dispose();
-          t.detail = null;
+          t.detail = null; t.dc = null;
+          detOn.splice(detOn.indexOf(t), 1);
           stats.detailFreed = (stats.detailFreed || 0) + 1;
         }
       }
@@ -1088,20 +1183,35 @@ export default function create() {
   // ‏low (סבב 6, מילוי פיקסלים בלילה): 3 פנסים לתא, עד 200 מ' (היה 4 / 300)
   const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 150] };
   function setQuality(q) {
-    detailDist = DETAIL[q] || DETAIL.high;
+    // r4-fast2x: ב-high המרחקים לפי הרזולוציה שהסצנה מצוירת בה (render.lodK)
+    let k = 1; try { const R = ctx.api('render'); if (R.lodK && R.quality() === q) k = R.lodK(); } catch { k = 1; }
+    detailDist = (DETAIL[q] || DETAIL.high) * k;
     setDetailSize(DCELL[q] || DCELL.high);
-    farDist = FAR[q] || FAR.high;
-    midDist = MID[q] || MID.high;
-    far2Dist = FAR2[q] || FAR2.high;
+    farDist = (FAR[q] || FAR.high) * k;
+    midDist = (MID[q] || MID.high) * k;
+    far2Dist = (FAR2[q] || FAR2.high) * k;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    if (prezWide !== (q !== 'low')) { prezWide = !prezWide; for (const t of tileList) setPrezRange(t); }
     prezAlways = true; // מדידה אמיתית (pc2, ‏Intel UHD): בלי המעבר המקדים ברחוב ‏+9–11 מ"ש — תמיד פועל, בכל רמה
     // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
     // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
     if (!cheapManual) U.uCheap.value.x = q === 'low' ? 1 : 0;
-    if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
+    if (props && props.setNearK) props.setNearK((NEAR_K[q] || 1) * (k < 1 ? 0.85 : 1));
     const lq = LAMP_Q[q] || LAMP_Q.high;
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
+  }
+
+  // (r4-gfx-streets) מכוניות חונות (street/parked.js): מתחלפות ברכב אמיתי לפני פגיעה או כשעומדים לידן, ומתמלאות לפי השעה
+  const pkArg = { V: null, vlist: null, pos: null, foot: false, hour: 12 }, pkPos = {};
+  function stepParked(V, list) {
+    if (!props || !props.parked) return;
+    const P = ctx.api('player');
+    if (!P || !P.position) return;
+    pkArg.V = V; pkArg.vlist = list; pkArg.hour = ctx.clock.tod;
+    pkArg.pos = (P.positionInto && P.positionInto(pkPos)) || P.position();
+    pkArg.foot = P.mode ? P.mode() === 'foot' : false;
+    props.parked.step(pkArg);
   }
 
   // (r4-gfx-streets) פנסי הרכב של השחקן על הכביש — בשיידר הקרקע (בכל רמת איכות, בלי אור חי): מיקום, כיוון ועוצמה
@@ -1146,9 +1256,11 @@ export default function create() {
       });
       mats = makeMaterials();
       const deckY = makeDeckFn(world, H);
+      startPacker();
       const T = [performance.now()];
       const mark = () => T.push(performance.now());
-      net = prepareRoads(world, { H, district: districtAt, deckY });
+      await breathe();
+      net = await sliced(prepareRoadsSteps(world, { H, district: districtAt, deckY }));
       mark();
       indexRoads();
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
@@ -1166,45 +1278,93 @@ export default function create() {
         brandForBillboard: brands.brandForBillboard,
         makeBillboardAtlas: brands.makeBillboardAtlas,
         makeSignAtlas: brands.makeSignAtlas,
+        renderer: () => ctx.api('render').renderer(), quality: ctx.api('render').quality(),
         textTexture: brands.textTexture,
         brands,
+        vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
         mats, net,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
+        primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)
         spots: [],
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
+      // (r4-load) הבנייה בחתיכות (shared/slice.js) — מסך הטעינה זז בין השלבים; אותו סדר ואותה תוצאה
+      await breathe();
+      // הלוגואים מתחילים להיטען ולהיצייר (ב-Worker) כבר עכשיו, במקביל לבנייה; השלטים עצמם — בסוף (paintSigns)
+      const logosP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js'])
+        .then(() => sliced(brands.wantLogos(new Set([...brands.shopMap().values()].map((r) => r.brand)), new Set(((world.props && world.props.billboards) || []).map(brands.brandForBillboard)))));
+      logosP.catch(() => {});
+      if (ctx.engine && ctx.engine.fresh) import('./airport/signs.js').then((m) => m.earlyAirportLogos()).catch(() => {});
       env.trees = (world.props && world.props.trees) || [];
-      const { signalHeads } = buildRoads(net, env);
+      // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
+      env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
+      env.world = world; // מקומות החניה: תחנות האוטובוס (roads.js: parkBays)
+      const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       stats.street = buildStreetMarks(world, net, env); // (r4-gfx-streets) גומות עצים והנמכות במעברי חצייה
       mark();
-      buildBridges(net, env);
+      await breathe();
+      await sliced(buildBridgesSteps(net, env));
+      await breathe();
       env.rail = buildRail(world, env);
+      await breathe();
       mark();
-      buildBuildings(world, env);
+      await sliced(buildBuildingsSteps(world, env));
+      await breathe();
       mark();
-      lm = buildLandmarks(world, env);
-      lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
+      lm = await sliced(buildLandmarksSteps(world, env));
+      await breathe();
+      lm = await sliced((await import('./airport/index.js')).withAirportSteps(lm, { world, env, ctx })); // שדה התעופה החי (סבב 3)
+      await breathe();
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
+      await breathe();
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
+      await breathe();
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
       try { (await import('./inside/index.js')).withInside(lm, { env, ctx, shops: () => ctx.api('city').shops() }); if (insideSave) lm.inside.load(insideSave); } catch (e) { ctx.warn('פנים העסקים: ' + (e && e.message)); } // סבב 4 — r4-gfx-inside1
+      await breathe();
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
+      await breathe();
+      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
+      await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      await breathe();
+      lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
+      await breathe();
+      try { lm = (await import('./bigbridges/index.js')).withBigBridges(lm, { world, env, ctx }); } catch (e) { ctx.warn('הגשרים הגדולים לא נבנו: ' + (e && e.message)); } // גשר המיתרים וגשר המגדלים (r4-bridges)
+      await breathe();
+      lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
+      await breathe();
+      lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
+      try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic
+      await breathe();
       try { lm = (await import('./island/index.js')).withIsland(lm, { world, env, ctx }); } catch (e) { ctx.warn('אי הדקל לא נבנה: ' + (e && e.message)); } // אי הדקל והגשר האדום (r4-island)
       mark();
-      buildAreas(world, env);
-      buildBlocks(world, env);
+      await breathe();
+      await sliced(buildAreasSteps(world, env));
+      await sliced(buildBlocksSteps(world, env));
+      await breathe();
+      lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
       mark();
+      await breathe();
       props = buildProps(world, net, signalHeads, env, mats);
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();
-      finishTiles();
+      try { // הצמחייה לא גדלה על שום ריצוף, מדרכה או רחבת כניסה (r4-gfx-nature)
+        const WA = ctx.api('world');
+        if (WA && WA.addPaving) { for (const t of tiles.values()) { WA.addPaving(t.base, false, K.GRASS); WA.addPaving(t.ground, false, K.GRASS); WA.addPaving(t.walls, true, K.GRASS); } WA.paveDone(); }
+      } catch (e) { ctx.warn('הריצוף לא סומן לצמחייה: ' + (e && e.message)); }
+      mark();
+      await breathe();
+      const tilesP = packTiles(); // ברקע (Worker) — prewarm מחכה
+      tilesP.catch(() => {});
       makeShadowMesh();
       mark();
+      await breathe();
       buildBVH();
+      await breathe();
       mark();
       buildGraph();
       mark();
@@ -1213,27 +1373,39 @@ export default function create() {
       for (const m of env.extra) root.add(m);
       if (lm && lm.group) root.add(lm.group);
       ctx.api('render').add(root);
+      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 2000 }) : null });
       const R = ctx.api('render');
       try { installHook(); } catch (e) { hooked = false; }
       R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
       R.registerMaterial(mats.facade, { kind: 'building' });
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
+      // הכרטיס אותחל, או ש-render עבר לגיבוי (renderer חדש): הגיליון עולה מחדש, והקנבס שלו כבר שוחרר
+      const signsBack = () => { if (props && props.signBoard) props.signBoard.restore(); };
+      ctx.on('render:context-lost', signsBack);
+      ctx.on('core:system-fallback', (e) => { if (!e || !e.id || e.id === 'render') signsBack(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
+      // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
+      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
-      ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
+      buildP = tilesP.then(() => ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`));
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
-      // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
-      brandsP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
-        if (props.signAtlas) props.signAtlas.refresh();
-        if (props.bbAtlas) props.bbAtlas.refresh();
-        if (lm && lm.onBrands) lm.onBrands();
-      }).catch((e) => ctx.warn('המותגים לא נטענו', e && e.message));
+      // המותגים: כשהלוגואים והפוסטרים מוכנים (Worker) — השלטים מצוירים, תא אחרי תא, ועולים לכרטיס ברצועות (prewarm מחכה)
+      brandsP = logosP.catch((e) => ctx.warn('המותגים לא נטענו', e && e.message))
+        .then(() => brands.logosSettled())
+        .then(async () => {
+          if (lm && lm.onBrands) { lm.onBrands(); await breathe(); }
+          await sliced(props.paintSigns(), 20);
+          const gl = ctx.api('render').renderer();
+          for (const tex of [props.signTex(), ...env.primes]) if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
+          brands.releaseLogos();
+          if (props.signBoard) props.signBoard.release(gl); // r4-stall-gc: כל התאים סופיים והגיליון בכרטיס — הקנבס משתחרר
+        }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },
     // מסך הטעינה (core/systems.prewarmAll): קבצי המותגים, ולוגואי שדה התעופה כשמתחילים ליד הטרמינל — נטענים, מצוירים
@@ -1241,7 +1413,9 @@ export default function create() {
     async prewarm() {
       if (fb) return null;
       const t0 = performance.now();
+      if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
+      if (buildP) await buildP; // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
       let timer = null;
@@ -1260,6 +1434,7 @@ export default function create() {
         const V = ctx.api('vehicles');
         const list = typeof V.listInto === 'function' ? V.listInto(vlist) : V.list();
         if (Array.isArray(list) && list.length) props.hits(list);
+        stepParked(V, Array.isArray(list) ? list : []);
       }
     },
     frame() {
@@ -1283,12 +1458,15 @@ export default function create() {
       U.uWet.value = Number.isFinite(w) ? w : 0;
       headlights(night);
       const env = r.envMap();
-      if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
+      if (env) { U.uFakeEnv.value = 0.45; const sc = r.scene(); // r4: הבניינים ב-Lambert — אור השמיים המפוזר מחושב בשיידר. המקדם כויל בצילומים מול החומר הקודם: יום מלא ×1.22, שמש נמוכה ×0.6, לילה ×1
+        const sy = Math.max(0, Math.min(1, U.uSun.value.y / 0.5)), dayK = 0.6 + 0.62 * sy * sy * (3 - 2 * sy);
+        U.uAmb.value = (sc && sc.environmentIntensity != null ? sc.environmentIntensity : 0.5) * (night + (1 - night) * dayK);
+      }
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
       let tm = M ? performance.now() : 0;
-      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 2.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
       if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
@@ -1297,6 +1475,7 @@ export default function create() {
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
       if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
+      if (civicDoors && cp) civicDoors.see(cp.x, cp.z, lm && lm.rooms && lm.rooms.doorOpen ? (id) => lm.rooms.doorOpen(id, 'main') : null);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
@@ -1313,7 +1492,7 @@ export default function create() {
       for (const t of dsets[dsize].values()) if (t.detail && !t.detail.dummy) det++;
       let far = 0;
       for (const t of tiles.values()) if (t.lod >= 2) far++;
-      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
+      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, occl: occ ? { ...occ.stats(), hidden: tileList.reduce((n, t) => n + (t.ow ? 1 : 0) + (t.og ? 1 : 0), 0) } : null, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
     },
     dispose() {
       if (fb) { fb.dispose(); return; }

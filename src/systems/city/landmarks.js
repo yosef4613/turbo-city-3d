@@ -8,6 +8,7 @@
 // הבניין היא עד 1.5 מ' מהקיר או מעל 3 מ' מהקרקע, והגגונים מתקצרים לבד לפני הכביש (reach).
 import * as THREE from 'three';
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
+import { drain } from '../../shared/slice.js';
 import { SignBoard } from './signs.js';
 import { PullSet, partOf } from './pull.js';
 import { K } from './materials.js';
@@ -15,6 +16,7 @@ import { normRing, wall, flatPoly, offsetRing, parapet } from './buildings.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { FONT } from './brands.js';
 import { PORT } from '../../shared/portstate.js';
+import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
@@ -22,7 +24,11 @@ const WHITE = '#F4F1EA', WARM = '#FFE2B0';
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 function centroid(r) { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[1]; } return [x / r.length, z / r.length]; }
 
-export function buildLandmarks(world, env) {
+// עמודי העירייה: 3.4 מ' לכל צד של אמצע החזית (שם הדלת), ואז כל 4 מ'
+const hallCols = (L) => { const out = []; for (let d = 3.4; d < L / 2 - 2; d += 4) out.push(L / 2 - d, L / 2 + d); return out; };
+export function buildLandmarks(world, env) { return drain(buildLandmarksSteps(world, env)); }
+// (r4-load) כמחולל — yield לפני כל בניין ציון (shared/slice.js)
+export function* buildLandmarksSteps(world, env) {
   const MK = env.marks || null; // ?test&budget — מקטעי זמן
   const group = new THREE.Group();
   group.name = 'city-landmarks';
@@ -175,6 +181,7 @@ export function buildLandmarks(world, env) {
   const safe = (name, fn) => { try { fn(); } catch (e) { done.add('!' + name); } };
 
   // ---------- המוסך של טורבו ----------
+  yield;
   safe('garage', () => {
     const b = byPoi.get('garage_turbo'); if (!b) return;
     const info = block(b, { color: WHITE, kind: K.PLAIN, h: 7.5, cornice: { out: 0.3, h: 1.2, color: '#3A4148' },
@@ -222,6 +229,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- מגה־מוטורס ----------
+  yield;
   safe('mega', () => {
     const b = byPoi.get('mega_motors'); if (!b) return;
     const info = block(b, { color: '#C9D3DA', kind: K.CURTAIN, flH: 5.55, bay: 3.4, ex: 21, h: 12, cornice: { out: 0.3, h: 1.5, color: '#F1F1EE' },
@@ -258,6 +266,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- "קול טורבו" — תחנת הרדיו והאנטנה ----------
+  yield;
   safe('radio', () => {
     const b = byPoi.get('radio_station'); if (!b) return;
     const info = block(b, { color: '#EFE6D2', kind: K.RIBBON, flH: 3.9, bay: 3, ex: 3, h: 22, cornice: { out: 0.45, h: 1.4, color: '#1B2C3A' }, lobby: { h: 4.2, bay: 2.4, kind: K.CURTAIN, ex: 20, color: '#6F93A8' } });
@@ -317,6 +326,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- המגדלור ----------
+  yield;
   safe('lighthouse', () => {
     const b = byPoi.get('lighthouse'); if (!b) return;
     const ring = normRing(b.poly);
@@ -327,13 +337,13 @@ export function buildLandmarks(world, env) {
     const g = env.geo(cx, cz, 'walls');
     const y0 = env.H(cx, cz) - 0.5;
     const H = b.h || 34;
-    // בסיס אבן, מגדל מתחדד בפסים לבן־אדום
+    // בסיס אבן, מגדל לבן מתחדד עם טבעת אדומה למעלה ("המגדל הלבן" של זאב, m01.09)
     g.cyl(cx, y0, cz, r0 + 1.2, r0 + 1.0, 3.2, 16, col('#D9C7A3'), [K.PLAIN, 0, 3, 0]);
     const bands = 6;
     for (let k = 0; k < bands; k++) {
       const ya = y0 + 3 + ((H - 9) * k) / bands, yb = y0 + 3 + ((H - 9) * (k + 1)) / bands;
       const ra = r0 * (1 - 0.32 * (k / bands)), rb = r0 * (1 - 0.32 * ((k + 1) / bands));
-      g.cyl(cx, ya, cz, ra, rb, yb - ya, 20, col(k % 2 ? '#C8312B' : '#F4F1EA'), [K.PLAIN, 0, 3, 0], { noTop: true });
+      g.cyl(cx, ya, cz, ra, rb, yb - ya, 20, col(k === bands - 1 ? '#C8312B' : k % 2 ? '#EAE6DB' : '#F6F3EC'), [K.PLAIN, 0, 3, 0], { noTop: true });
     }
     const yt = y0 + H - 6;
     const rt = r0 * 0.68;
@@ -374,6 +384,7 @@ export function buildLandmarks(world, env) {
   // ---------- מסלול המירוצים: אבני שפה אדום־לבן, יציע, שער הזינוק ----------
 
   // ---------- הטרמינל ומגדל הפיקוח ----------
+  yield;
   safe('terminal', () => {
     const b = byPoi.get('airport_terminal'); if (!b) return;
     const info = block(b, { color: '#7FA3BC', kind: K.CURTAIN, flH: 4.5, bay: 3.2, ex: 1, h: 16, parapet: 0 });
@@ -392,6 +403,7 @@ export function buildLandmarks(world, env) {
     const i0 = info.streetWall, a = ring[i0], c = ring[(i0 + 1) % ring.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     for (let s = 6; s < L - 4; s += 12) {
+      if (Math.abs(s - L / 2) < 4) continue; // מול הדלת הראשית — פנוי (אחרת העמוד מסתיר את השחקן כשהוא נכנס)
       const x = a[0] + ux * s + uz * 3.6, z = a[1] + uz * s - ux * 3.6;
       info.g.cyl(x, info.y0, z, 0.45, 0.45, yR - info.y0, 10, col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);
     }
@@ -399,6 +411,7 @@ export function buildLandmarks(world, env) {
     wallSign(info, i0, Math.min(L * 0.5, 120), 6.5, info.top - 7.5, tex, 0.3);
     done.add('terminal');
   });
+  yield;
   safe('tower', () => {
     const b = (world.buildings || []).find((x) => x.style === 'control_tower'); if (!b) return;
     const ring = normRing(b.poly);
@@ -418,6 +431,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- הנמל: מכולות ועגורנים ----------
+  yield;
   safe('port', () => port());
   function port() {
     const C = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#AEB4BA', '#F5B700', '#6E1F2B', '#2AA6B8', '#4A4F55', '#E9DFC8', '#3E6E8E'];
@@ -554,6 +568,7 @@ export function buildLandmarks(world, env) {
   }
 
   // ---------- בית החולים ----------
+  yield;
   safe('hospital', () => {
     const b = byPoi.get('hospital'); if (!b) return;
     const info = block(b, { color: WHITE, kind: K.RIBBON, flH: 3.6, bay: 3.2, ex: 2, h: b.h, cornice: { out: 0.6, h: 1.5, color: '#2C7F92' }, lobby: { h: 4.6, bay: 2.6, kind: K.CURTAIN, ex: 20, color: '#8FB4C8' } });
@@ -595,6 +610,7 @@ export function buildLandmarks(world, env) {
   });
 
   // ---------- העירייה, המשטרה, הארכיון, הכיבוי, הקניון, המרינה ----------
+  yield;
   safe('civic', () => {
     for (const b of world.buildings || []) {
       if (b.style === 'civic') civic(b);
@@ -616,7 +632,7 @@ export function buildLandmarks(world, env) {
     if (isHall) {
       // עמודים, כרכוב ומדרגות
       const colH = Math.min(info.top - info.y0 - 2, 12);
-      for (let s = 3; s < L - 2; s += 4) {
+      for (const s of hallCols(L)) { // סימטרי סביב הדלת, עם מפתח אמצעי רחב
         const x = a[0] + ux * s + nx * 3, z = a[1] + uz * s + nz * 3;
         info.g.cyl(x, info.y0, z, 0.55, 0.5, colH, 9, col('#F4F1EA'), PL, { noTop: true });
         info.g.box(x, info.y0 + colH - 0.55, z, 1.4, 1.4, 0.55, Math.atan2(uz, ux), col('#EFE3C6'), PL, { noTop: true, bottom: true });
@@ -674,7 +690,7 @@ export function buildLandmarks(world, env) {
       mass(F, 8.5, e + 0.6, -17, 0.9, Y - 0.5, T + 7.5, '#8A6A4C', [K.METAL, 6, 3, 0], { bay: 0.9, cap: lt, out: 0.45, ch: 1.1 });
       pane(F, 8.9 + (e - 8.5) / 2 - 0.45, 8.9 + (e - 8.5) / 2 + 0.45, 0.96, Y + 5, T + 5.6, '#8FA9B4', [K.CURTAIN, 5, 3.4, 20], 1);
       pane(F, -7.2, 7.2, 0.1, Y, Y + 8.5, '#8FA9B4', [K.CURTAIN, 6, 4.25, 20], 8);
-      for (const s of [-7.4, -3.7, 0, 3.7, 7.4]) bump(F, s - 0.45, s + 0.45, 0, 1.1, Y, Y + 8.4, lt);
+      for (const s of [-7.4, -3.7, 3.7, 7.4]) bump(F, s - 0.45, s + 0.45, 0, 1.1, Y, Y + 8.4, lt); // בלי עמוד באמצע: שם הדלת (rooms/entrance_civic.js)
       canopy(F, -8.3, 8.3, 1.5, Y + 8.4, 0.95, lt, { pool: 13, lamp: WARM });
       bump(F, -8.3, 8.3, 0, 1.5, Y - 0.4, Y + 0.18, '#D9CDB4');
       mass(F, -e + 3, 5, -20, -7, T - 1, T + 3.2, '#8FA9B4', [K.CURTAIN, 7, 4.2, 21], { bay: 1.6, cap: '#6B4F38', out: 0.6 });
@@ -723,6 +739,7 @@ export function buildLandmarks(world, env) {
         const v = w > 60 ? 15 : 12;
         bump(F, -v, v, -6, 1.45, Y, T + (k === near ? 5 : 0.4), '#7FB0BE', GLS, { bay: 2.4, top: '#C9C3B8' });
         for (const e of [-1, 1]) bump(F, e * v - 0.9, e * v + 0.9, -6, 1.5, Y, T + (k === near ? 6 : 1), '#EFE6D2');
+        { const R = [F.P(-v - 0.9, -1), F.P(v + 0.9, -1), F.P(v + 0.9, 1.45), F.P(-v - 0.9, 1.45)], X = R.map((q) => q[0]), Z = R.map((q) => q[1]); env.addCollider({ minX: Math.min(...X), maxX: Math.max(...X), minZ: Math.min(...Z), maxZ: Math.max(...Z), h: T - Y, id: b.id, y0: Y - 1, y1: T, exact: true }, R); } // קיר הזכוכית שבולט — מוצק
         const D = reach(F, -v, v, 6);
         bump(F, -v - 1, v + 1, 1.45, D, Y + 5, Y + 5.8, '#EFE6D2', PL, { bot: [PL, '#D8D2C4'] });
         for (const s of [-8, 0, 8]) upQ(info.g, at3(F.P(s - 2.5, 2.2), Y + 4.97), at3(F.P(s + 2.5, 2.2), Y + 4.97), at3(F.P(s + 2.5, D - 1), Y + 4.97), at3(F.P(s - 2.5, D - 1), Y + 4.97), col(WARM), LAMPP, -1);
@@ -747,7 +764,7 @@ export function buildLandmarks(world, env) {
       env.brands.drawBrand(g, 'mall', 'logo', w - 330, 14, 310, h - 28, 'contain');
       g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
       g.font = `900 120px ${FONT}`; g.fillStyle = '#FFE08A'; g.fillText('קניון טורבו', w - 360, h / 2 + 4);
-    } }).image; board.redraw(cellOf(tex)); } };
+    } }).image; board.redraw(cellOf(tex), env.renderer ? env.renderer() : null); } };
   }
   function marinaClub(b) {
     const info = block(b, { color: WHITE, kind: K.RIBBON, flH: 2.7, bay: 2.4, ex: 2, h: b.h, cornice: { out: 0.9, h: 0.75, color: '#14506A' } });
@@ -775,7 +792,7 @@ export function buildLandmarks(world, env) {
     const ring = normRing(b.poly);
     const [cx, cz] = centroid(ring);
     const g = env.geo(cx, cz, 'walls');
-    const y0 = env.H(cx, cz);
+    const y0 = env.H(cx, cz), site = fuelSite(b.poly, env.H), yS = site.floor; // yS — רצפת החנות (במדרון גבוהה מהמשאבות)
     // חנות קטנה בצד אחד, חופה גדולה מעל המשאבות
     let A = ring[0], B = ring[1], D = ring[3];
     if (edgeLen(ring[0], ring[1]) < edgeLen(ring[1], ring[2])) { A = ring[1]; B = ring[2]; D = ring[0]; }
@@ -786,11 +803,11 @@ export function buildLandmarks(world, env) {
     // החנות: קופסת ויטרינות עם מסד (הקרקע משופעת), חזית מוארת לכביש, כרכוב צהוב וגגון
     const G = { g, y0, L: Lx, ang, P: (s, d) => [A[0] + ux * (Lx / 2 - s) + vx * (Lz + d), A[1] + uz * (Lx / 2 - s) + vz * (Lz + d)] }; // הצד של הכביש (מול A–B)
     const ss = -Lx * 0.32, sw = Lx * 0.15, d1 = -Lz * 0.1, d0 = -Lz * 0.9;
-    mass(G, ss - sw, ss + sw, d0, d1, y0, y0 + 4.2, WHITE, [K.STORE, b.id, 4.4, 0], { bay: 3, cap: '#F5B700', out: 0.3, ch: 0.9 });
-    bump(G, ss - sw, ss + sw, d0, d1, y0 - 1.6, y0, '#8F8A80', PL, { back: true, noTop: true });
-    pane(G, ss - sw + 0.5, ss + sw - 0.5, d1 + 0.05, y0 + 0.1, y0 + 3.1, '#8FB4C8', [K.CURTAIN, 6, 3, 20], 4);
-    { const F2 = { ...G, P: (s, d) => G.P(s, d + d1) }; canopy(F2, ss - sw, ss + sw, 1.8, y0 + 3.15, 0.25, '#C8312B', { pool: 8, cool: 1 }); }
-    gear(G, ss + 0.8, -Lz * 0.6, 2.4, 2, y0 + 4.7, 1.3, '#B5B1AA');
+    mass(G, ss - sw, ss + sw, d0, d1, yS, yS + 4.2, WHITE, PL, { bay: 3, cap: '#F5B700', out: 0.3, ch: 0.9 });
+    bump(G, ss - sw, ss + sw, d0, d1, Math.min(yS - 1.6, site.low - 0.6), yS, '#8F8A80', PL, { back: true, noTop: true });
+    pane(G, ss - sw + 0.5, ss + sw - 0.5, d1 + 0.05, yS + 0.1, yS + 3.1, '#8FB4C8', [K.CURTAIN, 6, 3, 20], 4);
+    { const F2 = { ...G, P: (s, d) => G.P(s, d + d1) }; canopy(F2, ss - sw, ss + sw, 1.8, yS + 3.15, 0.25, '#C8312B', { pool: 8, cool: 1 }); }
+    gear(G, ss + 0.8, -Lz * 0.6, 2.4, 2, yS + 4.7, 1.3, '#B5B1AA');
     // החופה: תקרה לבנה עם לוחות אור, מצח צהוב עם פס אדום זוהר, ושכבה עליונה מוגבהת
     const canX = A[0] + ux * Lx * 0.36 + vx * Lz * 0.5, canZ = A[1] + uz * Lx * 0.36 + vz * Lz * 0.5, cs = Lx * 0.14;
     const cw = Lx * 0.31, cd = Lz * 0.45, md = -Lz * 0.5;
@@ -803,18 +820,20 @@ export function buildLandmarks(world, env) {
     }
     for (const s of [-0.22, 0.22]) for (const t of [-0.25, 0.25]) {
       const x = canX + ux * Lx * s + vx * Lz * t, z = canZ + uz * Lx * s + vz * Lz * t;
-      g.cyl(x, y0 - 0.8, z, 0.25, 0.25, 5.9, 7, col('#D8DCDF'), PL, { noTop: true });
-      g.box(x, y0 - 0.8, z, 0.8, 0.8, 2.0, ang, col('#F5B700'), PL);
+      const yp = env.H(x, z);
+      g.cyl(x, yp - 0.8, z, 0.25, 0.25, y0 + 5.1 - yp + 0.8, 7, col('#D8DCDF'), PL, { noTop: true });
+      g.box(x, yp - 0.8, z, 0.8, 0.8, 2.0, ang, col('#F5B700'), PL);
     }
     for (const t of [-0.25, 0.25]) {
       const x = canX + vx * Lz * t, z = canZ + vz * Lz * t;
-      g.box(x, y0 - 0.6, z, 4.6, 1.3, 0.8, ang, col('#D8D2C4'), PL);
-      g.box(x, y0 + 0.2, z, 1.0, 0.6, 1.75, ang, col('#F1F1EE'), PL);
-      g.box(x, y0 + 1.5, z, 1.02, 0.62, 0.3, ang, col('#C8312B'), GLOWP);
+      const yp = env.H(x, z);
+      g.box(x, yp - 0.6, z, 4.6, 1.3, 0.8, ang, col('#D8D2C4'), PL);
+      g.box(x, yp + 0.2, z, 1.0, 0.6, 1.75, ang, col('#F1F1EE'), PL);
+      g.box(x, yp + 1.5, z, 1.02, 0.62, 0.3, ang, col('#C8312B'), GLOWP);
     }
     // עמוד מחירים עם המותג
-    const px = A[0] + vx * 1.5, pz = A[1] + vz * 1.5;
-    g.box(px, y0, pz, 0.5, 0.5, 7, ang, col('#4A4F55'), [K.PLAIN, 0, 3, 0]);
+    const px = A[0] + vx * 1.5, pz = A[1] + vz * 1.5, yq = env.H(px, pz);
+    g.box(px, yq, pz, 0.5, 0.5, 7, ang, col('#4A4F55'), [K.PLAIN, 0, 3, 0]);
     const tex = tt('', { w: 256, h: 512, draw: (x2, w, h) => {
       x2.fillStyle = '#0f3a5a'; x2.fillRect(0, 0, w, h);
       if (!env.brands.drawBrand(x2, 'fuel', 'logo', 12, 12, w - 24, 200, 'contain')) { x2.fillStyle = '#F5B700'; x2.fillRect(12, 12, w - 24, 200); }
@@ -822,15 +841,17 @@ export function buildLandmarks(world, env) {
       x2.font = `700 40px ${FONT}`; x2.fillStyle = '#F3F7FA'; x2.direction = 'ltr';
       x2.fillText('95   7.29', w / 2, 350); x2.fillText('98   8.11', w / 2, 410); x2.fillText('D    7.64', w / 2, 470);
     } });
-    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px - vx * 0.3, y0 + 5.0, pz - vz * 0.3, Math.atan2(-vx, -vz), SIGN_EM);
-    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px + vx * 0.3, y0 + 5.0, pz + vz * 0.3, Math.atan2(vx, vz), SIGN_EM);
+    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px - vx * 0.3, yq + 5.0, pz - vz * 0.3, Math.atan2(-vx, -vz), SIGN_EM);
+    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px + vx * 0.3, yq + 5.0, pz + vz * 0.3, Math.atan2(vx, vz), SIGN_EM);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2, id: b.id, y0, y1: y0 + 4.2 }, null);
+    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2 + yS - y0, id: b.id, y0, y1: yS + 4.2 }, null);
+    buildFuelSite(env, site, board, b.id);
     void minX; void maxX; void minZ; void maxZ;
   }
 
   // ---------- מזרקת כיכר העיר ----------
+  yield;
   safe('fountain', () => {
     const p = pois.get('city_square'); if (!p) return;
     const g = env.geo(p.x, p.z, 'walls');
@@ -953,18 +974,34 @@ function fountain(px, y, pz) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
   const pa = geo.attributes.position, na = geo.attributes.normal;
-  const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), s = new THREE.Vector3();
+  // בלי סגירות, פירוק מערכים וקריאות setXYZ (רץ בכל פריים ליד הכיכר — ~430 קודקודים, ~33 ק"ב לפריים): הסילון המקומי
+  // בטבלה שטוחה, המטריצות נקראות ישר, והתוצאה נכתבת ישר למערכים. אותו חישוב כמו applyMatrix4 / applyMatrix3().normalize()
+  const nl = local.length, LT = new Float64Array(nl * 6);
+  local.forEach(([lv, ln], i) => { LT.set(lv, i * 6); LT.set(ln, i * 6 + 3); });
+  const PA = pa.array, NA = na.array, JR = { start: jetStart * 3, count: (pa.count - jetStart) * 3 };
   const place = (t) => {
-    jets.forEach((j, k) => {
-      const f = 0.9 + 0.1 * Math.sin(t * 6 + k);
-      m.compose(j.pos, j.q, s.set(j.sc[0], j.sc[1] * f, j.sc[2]));
+    const E = m.elements, Q = nm.elements;
+    for (let k = 0; k < jets.length; k++) {
+      const j = jets[k];
+      m.compose(j.pos, j.q, s.set(j.sc[0], j.sc[1] * (0.9 + 0.1 * Math.sin(t * 6 + k)), j.sc[2]));
       nm.getNormalMatrix(m);
-      local.forEach(([lv, ln], i) => {
-        v.set(lv[0], lv[1], lv[2]).applyMatrix4(m); pa.setXYZ(j.at + i, v.x, v.y, v.z);
-        v.set(ln[0], ln[1], ln[2]).applyMatrix3(nm).normalize(); na.setXYZ(j.at + i, v.x, v.y, v.z);
-      });
-    });
-    pa.addUpdateRange(jetStart * 3, (pa.count - jetStart) * 3); na.addUpdateRange(jetStart * 3, (na.count - jetStart) * 3);
+      for (let i = 0; i < nl; i++) {
+        const o = i * 6, a = (j.at + i) * 3;
+        const x = LT[o], yy = LT[o + 1], z = LT[o + 2];
+        const w = 1 / (E[3] * x + E[7] * yy + E[11] * z + E[15]);
+        PA[a] = (E[0] * x + E[4] * yy + E[8] * z + E[12]) * w;
+        PA[a + 1] = (E[1] * x + E[5] * yy + E[9] * z + E[13]) * w;
+        PA[a + 2] = (E[2] * x + E[6] * yy + E[10] * z + E[14]) * w;
+        const lx = LT[o + 3], ly = LT[o + 4], lz = LT[o + 5];
+        const nx = Q[0] * lx + Q[3] * ly + Q[6] * lz, ny = Q[1] * lx + Q[4] * ly + Q[7] * lz, nz = Q[2] * lx + Q[5] * ly + Q[8] * lz;
+        const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        NA[a] = nx * l; NA[a + 1] = ny * l; NA[a + 2] = nz * l;
+      }
+    }
+    // אותו טווח תמיד; נוסף רק אם הקודם כבר הועלה (כשהמזרקה לא בתמונה, רשימת הטווחים גדלה בכל פריים)
+    if (!pa.updateRanges.length) pa.updateRanges.push(JR);
+    if (!na.updateRanges.length) na.updateRanges.push(JR);
     pa.needsUpdate = true; na.needsUpdate = true;
   };
   place(0);

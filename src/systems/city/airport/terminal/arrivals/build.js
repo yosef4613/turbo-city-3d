@@ -2,17 +2,14 @@
 //   lower — מפלס הנחיתות (רצפה, תקרה, קירות, ביקורת גבולות, אולם הכבודה (הגוף של 3 הסרטים, ההזנות, העגלות), המכס, אולם היוצאים,
 //           חדר הצוות וחדר העובדים) · esc — המדרגות הנעות ושולי הבארות (נראות משני המפלסים)
 //   colliders עם מפלס (lv 1 — מפלס הנחיתות; lv 0 — מעקות הבארות באולם) · spots עם y ו-lv · signs (אטלס צד הנחיתה) · dyn (לוחות חיים)
-// הכול בבונה של הבית (src/systems/home/geom.js): צבע לקודקוד + סוג חומר (TK) + אור אפוי.
-import * as THREE from 'three';
-import { createBuilder } from '../../../../home/geom.js';
-import { TK } from '../material.js';
+// r4-gfx-inside2: הכול ב-createSurfBuilder (material.js) — חומר interior_surf, מידות פאה, צל מגע; האור במפה האפויה (build.js · bakeTerminal).
+import { SURF as S, createSurfBuilder, fixtures, BAGS } from '../material.js';
 import { LOW, ZB, XBC, XCUS, XCDIV, ZPRE, LOWER_Y } from './plan.js';
 
 const C = {
-  floor: '#e6e2da', floorBag: '#d9d6cf', wall: '#ebe8e1', wallWarm: '#e3d9c8', ceil: '#f1f0ec', steel: '#c9ced3', dark: '#2b3036',
-  black: '#17191c', chrome: '#d6dadd', counter: '#f2f0ea', belt: '#33363b', rubber: '#1e2023', glass: '#bcd3dc', mullion: '#9aa3ab',
-  seat: '#2c3440', wood: '#a4774c', woodDark: '#6e4a2c', carpet: '#41506a', green: '#1e7a34', red: '#a3161b', yellow: '#f2c230',
-  locker: '#8d98a3', booth: '#24384f',
+  steel: '#a9b0b5', dark: '#2a2e33', black: '#121416', mullion: '#737b82', wood: '#9a6c42', woodDark: '#5d3f28', oak: '#b58a5a', slab: '#3a3733',
+  stone: '#c0b39c', stoneDark: '#776b5c', wall: '#cfc7b8', ceil: '#cbc5ba', floor: '#8c8274', floorBag: '#7e776c', carpet: '#34465c',
+  green: '#1e7a34', red: '#a3161b', rubber: '#1c1e21', locker: '#5f7488', booth: '#1f3750',
 };
 
 /** מלבן פחות חור (מלבן) → עד 4 מלבנים [x0,z0,x1,z1] */
@@ -29,190 +26,142 @@ export function rectMinus(r, h) {
 }
 const minusAll = (r, holes) => { let L = [r]; for (const h of holes) L = L.flatMap((q) => rectMinus(q, h)); return L.filter((q) => q[2] - q[0] > 1e-3 && q[3] - q[1] > 1e-3); };
 
-export function buildArrivals(P, A) {
-  const B = createBuilder();   // מפלס הנחיתות — אטום
-  const Gb = createBuilder();  // מפלס הנחיתות — זכוכית
-  const E = createBuilder();   // המדרגות הנעות ושולי הבארות
-  const Eg = createBuilder();  // זכוכית המעקות
-  const Y = LOWER_Y, HC = LOW.h, YC = Y + HC;
-  const signs = [], dyn = [], segs = [], boxes = [], lamps = [], spots = [];
+/** up — הבונה של האולם (build.js): גב שלטי הכיוון של המפלס העליון נכנס לרשת שלו */
+export function buildArrivals(P, A, up) {
+  const Y = LOWER_Y, HC = LOW.h;
+  const B = createSurfBuilder({ y0: Y, f: 0, cap: 65536 });   // מפלס הנחיתות — אטום (y יחסי לרצפת המפלס)
+  const Gb = createSurfBuilder({ y0: Y, cap: 2048 });          // מפלס הנחיתות — זכוכית
+  const E = createSurfBuilder({ y0: 0, f: 1, cap: 8192 });     // המדרגות הנעות ושולי הבארות (y מוחלט)
+  const Eg = createSurfBuilder({ cap: 2048 });                 // זכוכית המעקות
+  const F = fixtures(B);
+  const signs = [], dyn = [], segs = [], boxes = [], lamps = [], spots = [], days = [];
 
-  // ---------- עזרים (מקומי; y יחסית לרצפת המפלס) ----------
-  const box = (x0, y0, z0, x1, y1, z1, c, k = TK.plain, skip = null) => B.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, Y + (y0 + y1) / 2, (z0 + z1) / 2, c, k, 0, skip);
-  const gbox = (x0, y0, z0, x1, y1, z1) => Gb.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, Y + (y0 + y1) / 2, (z0 + z1) / 2, C.glass, TK.plain);
-  const cyl = (r, h, x, y, z, c, k, seg = 10, caps = true) => B.cyl(r, h, x, Y + y, z, c, k, seg, caps);
+  // ---------- עזרים ----------
+  const { box, bx, flat, at } = B;
   const block = (x0, z0, x1, z1, lv = 1) => boxes.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: Math.abs(x1 - x0) / 2, hd: Math.abs(z1 - z0) / 2, lv });
-  const wallSeg = (ax, az, bx, bz, t = 0.2, lv = 1) => segs.push([ax, az, bx, bz, t / 2, lv]);
+  const wallSeg = (ax, az, x1, z1, t = 0.2, lv = 1) => segs.push([ax, az, x1, z1, t / 2, lv]);
   const sign = (cell, x, y, z, w, h, face, glow = 1) => signs.push({ cell, x, y: Y + y, z, w, h, face, glow });
-  const lamp = (x, z, r = 7, i = 1) => lamps.push({ x, y: Y, z, r, i });
+  const lamp = (x, z, I = 0.7, r = 6, o = {}) => lamps.push({ x, z, I, r, f: 0, w: 0.4, d: 0.4, h: 3, ...o });
   const spot = (kind, x, z, yaw, tag, extra = {}) => spots.push({ kind, x, z, yaw, tag, y: Y, lv: 1, ...extra });
+  const gbox = (x0, y0, z0, x1, y1, z1) => Gb.box(x0, y0, z0, x1, y1, z1, '#ffffff', 0, { skip: 'b' });
+  const gx = (x0, x1, y0, y1, z) => Gb.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1], '#ffffff', 0, { flat: true });
+  const gz = (z0, z1, y0, y1, x) => Gb.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [-1, 0, 0], '#ffffff', 0, { flat: true });
+  const planter = (x, z, s = 1) => { F.palm(x, z, s); block(x - 0.65 * s, z - 0.65 * s, x + 0.65 * s, z + 0.65 * s); };
   // שלט תלוי מהתקרה (שני צדדים או צד אחד), עם לוח אחורי ומוטות
   const hang = (cell, x, y, z, w, h, faces = ['n', 's'], axis = 'x') => {
-    const t = 0.12;
-    if (axis === 'x') box(x - w / 2 - 0.08, y - h / 2 - 0.08, z - t, x + w / 2 + 0.08, y + h / 2 + 0.08, z + t, C.black, TK.screen);
-    else box(x - t, y - h / 2 - 0.08, z - w / 2 - 0.08, x + t, y + h / 2 + 0.08, z + w / 2 + 0.08, C.black, TK.screen);
-    for (const f of faces) {
-      const o = t + 0.015;
-      if (f === 'n') sign(cell, x, y, z - o, w, h, 'n'); else if (f === 's') sign(cell, x, y, z + o, w, h, 's');
-      else if (f === 'e') sign(cell, x + o, y, z, w, h, 'e'); else sign(cell, x - o, y, z, w, h, 'w');
-    }
-    for (const d of [-w / 2 + 0.3, w / 2 - 0.3]) {
-      const px = axis === 'x' ? x + d : x, pz = axis === 'x' ? z : z + d;
-      B.rod([px, Y + y + h / 2 + 0.08, pz], [px, YC, pz], 0.02, C.steel, TK.metal, 4);
-    }
+    const t = 0.12, W = w / 2 + 0.08, Hh = h / 2 + 0.08;
+    if (axis === 'x') box(x - W, y - Hh, z - t, x + W, y + Hh, z + t, C.black, S.paint, { bot: true }); else box(x - t, y - Hh, z - W, x + t, y + Hh, z + W, C.black, S.paint, { bot: true });
+    for (const f of faces) { const o = t + 0.015; sign(cell, x + (f === 'e' ? o : f === 'w' ? -o : 0), y, z + (f === 's' ? o : f === 'n' ? -o : 0), w, h, f); }
+    for (const d of [-w / 2 + 0.3, w / 2 - 0.3]) { const px = axis === 'x' ? x + d : x, pz = axis === 'x' ? z : z + d; B.beam([px, y + Hh, pz], [px, HC, pz], 0.035, C.steel, S.metal); }
   };
-  function floorRect(x0, z0, x1, z1, c, k, step = 2.5, y = 0) {
-    const nx = Math.max(1, Math.round((x1 - x0) / step)), nz = Math.max(1, Math.round((z1 - z0) / step));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const a = x0 + (x1 - x0) * i / nx, b = x0 + (x1 - x0) * (i + 1) / nx, p = z0 + (z1 - z0) * j / nz, q = z0 + (z1 - z0) * (j + 1) / nz;
-      B.quad([a, Y + y, q], [b, Y + y, q], [b, Y + y, p], [a, Y + y, p], [0, 1, 0], c, k);
-    }
-  }
-  function ceilRect(x0, z0, x1, z1, c) {
-    const step = 6;
-    for (let x = x0; x < x1 - 1e-3; x += step) for (let z = z0; z < z1 - 1e-3; z += step) {
-      const b = Math.min(x1, x + step), q = Math.min(z1, z + step);
-      B.quad([x, YC, z], [b, YC, z], [b, YC, q], [x, YC, q], [0, -1, 0], c, TK.plaster);
-    }
-  }
-  // קיר אנכי ברשת (לאור האפוי), פונה ל-n — מ-y0 עד y1 (יחסית לרצפה)
-  function wallGrid(ax, az, bx, bz, y0, y1, c, k, n, step = 3) {
-    const L2 = Math.hypot(bx - ax, bz - az), nu = Math.max(1, Math.round(L2 / step)), nv = Math.max(1, Math.round((y1 - y0) / step));
-    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const t0 = i / nu, t1 = (i + 1) / nu, v0 = Y + y0 + (y1 - y0) * j / nv, v1 = Y + y0 + (y1 - y0) * (j + 1) / nv;
-      const p0 = [ax + (bx - ax) * t0, v0, az + (bz - az) * t0], p1 = [ax + (bx - ax) * t1, v0, az + (bz - az) * t1];
-      const p2 = [p1[0], v1, p1[2]], p3 = [p0[0], v1, p0[2]];
-      const cr = (p1[0] - p0[0]) * n[2] - (p1[2] - p0[2]) * n[0];
-      if (cr < 0) B.quad(p0, p1, p2, p3, n, c, k); else B.quad(p1, p0, p3, p2, n, c, k);
-    }
-  }
-  // קיר עבה (קופסה) לכל הגובה, עם התנגשות
-  const wall = (x0, z0, x1, z1, c = C.wall, h = HC) => { box(x0, 0, z0, x1, h, z1, c, TK.plaster); block(x0, z0, x1, z1); };
-  // קיר לאורך x בגובה z עם פתחים [[a,b]…] (בפתח — משקוף מעל 2.6 מ')
-  function wallX(z, xa, xb, gaps, c = C.wall, t = 0.24) {
+  // קיר עבה (קופסה) עם פאנל תחתון, והתנגשות
+  const wall = (x0, z0, x1, z1, c = C.wall, h = HC, k = S.plaster) => { box(x0, 0, z0, x1, h, z1, c, k, { skip: 't' }); box(x0 - 0.015, 0, z0 - 0.015, x1 + 0.015, 0.14, z1 + 0.015, C.slab, S.marble, { ao: 0 }); block(x0, z0, x1, z1); };
+  function wallX(z, xa, xb, gaps, c = C.wall, t = 0.24, k = S.plaster) {
     let x = xa;
     for (const [a, b] of gaps.slice().sort((p, q) => p[0] - q[0]).concat([[xb, xb]])) {
-      if (a > x + 1e-3) wall(x, z - t / 2, a, z + t / 2, c);
-      if (b > a) box(a, 2.7, z - t / 2, b, HC, z + t / 2, c, TK.plaster);
+      if (a > x + 1e-3) wall(x, z - t / 2, a, z + t / 2, c, HC, k);
+      if (b > a) box(a, 2.7, z - t / 2, b, HC, z + t / 2, c, k, { bot: true });
       x = Math.max(x, b);
     }
   }
-  function wallZ(x, za, zb, gaps, c = C.wall, t = 0.24) {
+  function wallZ(x, za, zb, gaps, c = C.wall, t = 0.24, k = S.plaster) {
     let z = za;
     for (const [a, b] of gaps.slice().sort((p, q) => p[0] - q[0]).concat([[zb, zb]])) {
-      if (a > z + 1e-3) wall(x - t / 2, z, x + t / 2, a, c);
-      if (b > a) box(x - t / 2, 2.7, a, x + t / 2, HC, b, c, TK.plaster);
+      if (a > z + 1e-3) wall(x - t / 2, z, x + t / 2, a, c, HC, k);
+      if (b > a) box(x - t / 2, 2.7, a, x + t / 2, HC, b, c, k, { bot: true });
       z = Math.max(z, b);
     }
   }
-  function planter(x, z, s = 1) {
-    cyl(0.6 * s, 0.7, x, 0.35, z, '#d8d2c6', TK.plaster, 12);
-    cyl(0.07, 1.3 * s, x, 0.7 + 0.65 * s, z, C.woodDark, TK.wood, 6);
-    for (let i = 0; i < 5; i++) { const a = i * 1.257; B.box(0.8 * s, 0.6 * s, 0.8 * s, x + Math.cos(a) * 0.4 * s, Y + 2.0 * s + (i % 2) * 0.25, z + Math.sin(a) * 0.4 * s, i % 2 ? '#4f7d3a' : '#5e8f45', TK.leaf, a); }
-    block(x - 0.65 * s, z - 0.65 * s, x + 0.65 * s, z + 0.65 * s);
-  }
-  // שורת מושבים לאורך x; face +1 — היושבים מביטים דרומה, ‎-1 — צפונה
-  function seatRow(x0, z, n, face, tag) {
-    const pitch = 0.62, len = n * pitch;
-    box(x0, 0.38, z - 0.06, x0 + len, 0.44, z + 0.06, C.dark, TK.metal);
-    for (const lx of [x0 + 0.3, x0 + len - 0.3]) box(lx - 0.03, 0, z - 0.2, lx + 0.03, 0.42, z + 0.2, C.dark, TK.metal);
-    for (let i = 0; i < n; i++) {
-      const cx = x0 + pitch * (i + 0.5);
-      box(cx - 0.27, 0.44, z - 0.24, cx + 0.27, 0.5, z + 0.24, C.seat, TK.fabric);
-      const bz = z - face * 0.24;
-      box(cx - 0.27, 0.5, bz - 0.035, cx + 0.27, 0.95, bz + 0.035, C.seat, TK.fabric);
-      spot('sit', cx, z + face * 0.02, face > 0 ? Math.PI : 0, tag);
-    }
-    block(x0, z - 0.32, x0 + len, z + 0.32);
-  }
-  function chair(x, z, yaw, c = C.seat) {
-    B.push(); B.at(x, Y, z, yaw);
-    B.box(0.46, 0.06, 0.46, 0, 0.45, 0, c, TK.fabric);
-    B.box(0.46, 0.45, 0.06, 0, 0.72, 0.22, c, TK.fabric);
-    for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) B.box(0.04, 0.44, 0.04, lx, 0.22, lz, C.dark, TK.metal);
-    B.pop();
-  }
-  // עגלת מזוודות (נסגרות זו בתוך זו במתקן): אורך לאורך z
-  function trolley(x, z, rot = 0) {
-    B.push(); B.at(x, Y, z, rot);
-    B.box(0.56, 0.04, 0.86, 0, 0.26, 0, '#9aa3ab', TK.chrome);
-    B.box(0.56, 0.7, 0.04, 0, 0.62, 0.42, '#9aa3ab', TK.chrome);
-    B.box(0.6, 0.05, 0.05, 0, 1.02, 0.5, '#c8282c', TK.paint);
-    for (const lx of [-0.26, 0.26]) { B.box(0.03, 0.8, 0.03, lx, 0.62, 0.46, '#9aa3ab', TK.chrome); B.box(0.04, 0.1, 0.1, lx, 0.06, -0.36, C.rubber, TK.plain); B.box(0.04, 0.1, 0.1, lx, 0.06, 0.36, C.rubber, TK.plain); }
-    B.pop();
-  }
+  function seatRow(x0, z, n, face, tag) { F.seats(x0, z, n, face, { seat: '#3f6472', alt: '#8a5a34' }); for (let i = 0; i < n; i++) spot('sit', x0 + 0.62 * (i + 0.5), z + face * 0.02, face > 0 ? Math.PI : 0, tag); block(x0, z - 0.32, x0 + n * 0.62, z + 0.32); }
+  // כיסא: yaw — הסיבוב של הבונה הקודם (גב ב-‎+z המקומי) → הגב של F.chair ב-‎-z
+  const chair = (x, z, yaw, c = '#2b4a5e', k = S.leather) => F.chair(x, z, yaw + Math.PI, c, k);
 
   // ================= רצפה, תקרה, קירות חיצוניים =================
-  floorRect(LOW.x0, ZB, LOW.x1, LOW.z1, C.floorBag, TK.terrazzo);
-  floorRect(68, LOW.z0, LOW.x1, ZB, C.floor, TK.terrazzo);
-  floorRect(LOW.x0, LOW.z0, 68, 5.4, C.floor, TK.tile);                      // מסדרון הצוות
+  const laid = [];
+  function floor(x0, z0, x1, z1, color, k) { let parts = [[x0, z0, x1, z1]]; for (const h of laid) parts = parts.flatMap((r) => rectMinus(r, h)); for (const r of parts) if (r[2] - r[0] > 1e-3 && r[3] - r[1] > 1e-3) flat(r[0], r[1], r[2], r[3], 0, color, k); laid.push({ x0, z0, x1, z1 }); }
+  const Rm = A.rooms;
+  floor(Rm.crew.x0, 5.52, Rm.crew.x1, ZB - 0.12, C.carpet, S.carpet); floor(Rm.staff.x0, 5.52, Rm.staff.x1, ZB - 0.12, '#97a19f', S.tile);
+  for (const r of [Rm.wcBag, Rm.wcArr]) floor(r.x0, r.z0, r.x1, r.z1, '#97a19f', S.tile);
+  floor(152, ZB + 0.4, 154, ZPRE + 2, '#2a8a45', S.epoxy); floor(165, ZB + 0.4, 167, ZPRE + 2, '#a8302c', S.epoxy);
+  for (const c of A.carousels) { floor(c.x - 4.6, c.z0 - 4.9, c.x + 4.6, c.z1 + 4.4, '#5b6166', S.terrazzo); floor(c.x - 4.85, c.z0 - 5.15, c.x + 4.85, c.z1 + 4.65, '#c99a2e', S.paint); }
+  floor(97, 9.6, 113, ZB, '#7d5737', S.planks);
+  // הציר של הנוסע הנוחת: שביל אבן בהיר עם שוליים כהים — מהביקורת דרך הסרטים, לפני המכס, ובאולם היוצאים אל דלתות המוניות
+  const path = (x0, z0, x1, z1) => { floor(x0, z0, x1, z1, '#b0a591', S.marble); floor(x0 - 0.16, z0 - 0.16, x1 + 0.16, z1 + 0.16, '#45403a', S.marble); };
+  path(69, 19.3, 137.2, 21.9); path(134, 22, 137.2, 47.8); path(137.3, 45, 162, 47.8); path(155, 6.6, 159, 17); path(122, 5, 154.9, 7.8); path(42, 36.9, 62.2, 40);
+  floor(45, 21, 62.4, 38, '#6b6458', S.terrazzo);
+  floor(LOW.x0, LOW.z0, 68, 5.4, '#8b9391', S.tile);                       // מסדרון הצוות
+  floor(LOW.x0, ZB, LOW.x1, LOW.z1, C.floorBag, S.terrazzo); floor(68, LOW.z0, LOW.x1, ZB, C.floor, S.terrazzo);
   const ceilHoles = Object.values(A.wells);
-  for (const r of minusAll([LOW.x0, LOW.z0, LOW.x1, LOW.z1], ceilHoles)) ceilRect(r[0], r[1], r[2], r[3], C.ceil);
-  wallGrid(LOW.x0, LOW.z1, LOW.x1, LOW.z1, 0, HC, C.wall, TK.plaster, [0, 0, -1], 4);
-  wallGrid(LOW.x0, LOW.z0, LOW.x0, LOW.z1, 0, HC, C.wallWarm, TK.plaster, [1, 0, 0], 4);
-  wallGrid(LOW.x1, LOW.z0, LOW.x1, LOW.z1, 0, HC, C.wallWarm, TK.plaster, [-1, 0, 0], 4);
-  const ex = A.exitTaxi;
-  wallGrid(LOW.x0, LOW.z0, ex.x - ex.w / 2, LOW.z0, 0, HC, C.wall, TK.plaster, [0, 0, 1], 4);
-  wallGrid(ex.x + ex.w / 2, LOW.z0, LOW.x1, LOW.z0, 0, HC, C.wall, TK.plaster, [0, 0, 1], 4);
-  wallGrid(ex.x - ex.w / 2, LOW.z0, ex.x + ex.w / 2, LOW.z0, 3.2, HC, C.wall, TK.plaster, [0, 0, 1], 4);
-  box(LOW.x0, 0, LOW.z1 - 0.12, LOW.x1, 0.12, LOW.z1, C.dark, TK.metal);    // פס תחתון
-  // מנורות שקועות בתקרה (פנלים) — רשת של 8 מ'
-  for (let x = 24; x <= 172; x += 8) for (let z = 6; z <= 48; z += 7) {
-    if (ceilHoles.some((h) => x > h.x0 - 1 && x < h.x1 + 1 && z > h.z0 - 1 && z < h.z1 + 1)) continue;
-    box(x - 0.7, HC - 0.03, z - 0.7, x + 0.7, HC - 0.005, z + 0.7, '#fff6e6', TK.lamp);
-    lamp(x, z, 6.5, 0.85);
+  for (const r of minusAll([LOW.x0, LOW.z0, LOW.x1, LOW.z1], ceilHoles)) flat(r[0], r[1], r[2], r[3], HC, C.ceil, S.plaster, false);
+  const ex = A.exitTaxi, XW = [[LOW.x0, LOW.z1, LOW.x1, LOW.z1, [0, 0, -1]], [LOW.x0, LOW.z0, LOW.x0, LOW.z1, [1, 0, 0]], [LOW.x1, LOW.z0, LOW.x1, LOW.z1, [-1, 0, 0]], [LOW.x0, LOW.z0, ex.x - ex.w / 2, LOW.z0, [0, 0, 1]], [ex.x + ex.w / 2, LOW.z0, LOW.x1, LOW.z0, [0, 0, 1]]];
+  for (const [ax, az, x1, z1, n] of XW) {
+    const Q = (y0, y1, c, k, o) => B.wall(ax + n[0] * (o && o.d || 0), az + n[2] * (o && o.d || 0), x1 + n[0] * (o && o.d || 0), z1 + n[2] * (o && o.d || 0), y0, y1, c, k, n, o);
+    Q(0, 2.6, C.stone, S.stone); Q(2.6, HC, C.wall, S.plaster); Q(2.55, 2.68, C.woodDark, S.wood, { d: 0.02 }); Q(0, 0.14, C.slab, S.marble, { d: 0.02 });
   }
+  B.wall(ex.x - ex.w / 2, LOW.z0, ex.x + ex.w / 2, LOW.z0, 3.2, HC, C.wall, S.plaster, [0, 0, 1]);
+  // תקרה: פסי אור ארוכים, צלעות עץ באולם הכבודה ובאולם היוצאים
+  const roomOf = (x, z) => (z < 5.4 && x < 68 ? [LOW.x0, LOW.z0, 68, 5.4] : z < ZB && x < 44.3 ? [LOW.x0, 5.4, 44.3, ZB] : z < ZB && x < 68 ? [44.3, 5.4, 68, ZB] : z < ZB ? [68, LOW.z0, LOW.x1, ZB] : x > XCUS && z < ZPRE ? (x < XCDIV ? [XCUS, ZB, XCDIV, ZPRE] : [XCDIV, ZB, LOW.x1, ZPRE]) : [LOW.x0, ZB, LOW.x1, LOW.z1]);
+  for (let x = 24; x <= 172; x += 8) for (const z of [3.7, 8.6, 14.5, 21.5, 27.5, 33.5, 40, 46.5]) {
+    if (ceilHoles.some((h) => x + 4 > h.x0 && x - 4 < h.x1 && z > h.z0 - 1 && z < h.z1 + 1)) continue;
+    box(x - 4, HC - 0.05, z - 0.1, x + 4, HC - 0.005, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 'tew' }); lamp(x, z, 0.5, 6.5, { w: 7.9, d: 0.2, h: 3.8, room: roomOf(x, z) });
+  }
+  for (let x = 70; x < 150; x += 2) for (const [za, zb] of [[ZB + 0.2, LOW.z1 - 0.1], [LOW.z0 + 0.1, ZB - 0.2]]) { if (za < 5 && ((x > 86.5 && x < 105.5) || x < 87)) continue; box(x - 0.04, HC - 0.5, za, x + 0.04, HC - 0.14, zb, C.oak, S.wood, { bot: true, skip: 'tns' }); }
 
   // ================= אזור הנחיתה (מתחתית מדרגות A) וביקורת גבולות =================
   wallX(ZB, LOW.x0, LOW.x1, [A.customs.doorsG, A.customs.doorsR]);
-  // שלט ברוכים הבאים על הקיר הצפוני של אזור הנחיתה
-  box(32, 2.3, ZB + 0.12, 54, 4.7, ZB + 0.22, '#0d2f37', TK.paint);
+  box(LOW.x0, 0.14, ZB + 0.12, 62, 2.2, ZB + 0.16, C.wood, S.rib, { g: 1 });
+  box(32, 2.3, ZB + 0.12, 54, 4.7, ZB + 0.22, '#0d2f37', S.carpaint, { bot: true }); box(32, 2.22, ZB + 0.12, 54, 2.3, ZB + 0.26, '#c9a24a', S.gold, { bot: true });
   sign('arr-welcome', 43, 3.5, ZB + 0.24, 21, 2.2, 's', 1.2);
   planter(24, 22); planter(24, 47); planter(48, 48.5);
   // הקו: תאים (4 מ' ביניהם) ושערים אוטומטיים; קירות בין הפתחים
   const bx0 = XBC - 1.1, bx1 = XBC + 1.5;
   let zc = ZB + 0.12;
-  const closeTo = (z) => { if (z > zc + 0.05) { box(bx0 + 0.4, 0, zc, bx1 - 0.4, 2.4, z, C.wallWarm, TK.plaster); box(bx0 + 0.38, 2.4, zc, bx1 - 0.38, 2.5, z, C.dark, TK.metal); block(bx0 + 0.4, zc, bx1 - 0.4, z); wallSeg(XBC, zc, XBC, z, 0.4); } };
+  const closeTo = (z) => { if (z > zc + 0.05) { box(bx0 + 0.4, 0, zc, bx1 - 0.4, 2.4, z, C.stone, S.stone); box(bx0 + 0.36, 2.4, zc, bx1 - 0.36, 2.5, z, C.dark, S.metal, { bot: true }); block(bx0 + 0.4, zc, bx1 - 0.4, z); wallSeg(XBC, zc, XBC, z, 0.4); } };
   for (const b of A.booths) {
     const z0 = b.z - 1.1, z1 = b.z + 1.1;
     closeTo(z0);
-    // התא: זכוכית סביב, דלפק, מחשב, מספר
-    box(bx0, 0, z0, bx1, 1.15, z1, C.booth, TK.paint);
-    box(bx0 - 0.05, 1.15, z0 - 0.05, bx1 + 0.05, 1.2, z1 + 0.05, C.counter, TK.marble);
-    gbox(bx0, 1.2, z0, bx0 + 0.04, 2.3, z1); gbox(bx0, 1.2, z1 - 0.04, bx1, 2.3, z1); gbox(bx0, 1.2, z0, bx1, 2.3, z0 + 0.04);
-    box(bx0 - 0.05, 2.3, z0 - 0.05, bx1 + 0.05, 2.5, z1 + 0.05, C.dark, TK.metal);
-    box(bx0 + 0.3, 1.2, b.z - 0.25, bx0 + 0.36, 1.55, b.z + 0.25, C.black, TK.screen);
-    box(bx0 - 0.4, 0.95, z1 + 0.2, bx0 - 0.05, 1.12, z1 + 1.0, C.counter, TK.marble);        // מדף לדרכון בנתיב
+    // התא: בסיס כחול עם לוחות עץ, משטח אבן, זכוכית במסגרת, גג עם פס אור
+    box(bx0 + 0.06, 0, z0 + 0.06, bx1 - 0.06, 0.1, z1 - 0.06, '#1d1f22', S.metal); box(bx0, 0.1, z0, bx1, 1.12, z1, C.booth, S.carpaint);
+    box(bx0 - 0.025, 0.2, z0 + 0.1, bx0, 1.0, z1 - 0.1, C.wood, S.rib, { g: 1, ao: 0 }); box(bx0 + 0.1, 0.2, z1, bx1 - 0.1, 1.0, z1 + 0.02, C.wood, S.rib, { g: 1, ao: 0 });
+    box(bx0 - 0.08, 1.12, z0 - 0.06, bx1 + 0.06, 1.19, z1 + 0.06, C.slab, S.marble, { bot: true, ao: 0 });
+    gz(z0, z1, 1.2, 2.3, bx0 + 0.02); gx(bx0, bx1, 1.2, 2.3, z1 - 0.02); gx(bx0, bx1, 1.2, 2.3, z0 + 0.02);
+    for (const px of [bx0, bx1]) for (const pz of [z0, z1]) box(px - 0.035, 1.19, pz - 0.035, px + 0.035, 2.3, pz + 0.035, C.steel, S.chrome, { skip: 'tb' });
+    box(bx0 - 0.15, 2.3, z0 - 0.1, bx1 + 0.05, 2.52, z1 + 0.1, C.dark, S.metal, { bot: true }); box(bx0 - 0.1, 2.27, z0, bx0 + 0.02, 2.3, z1, b.crew ? '#c79af0' : '#ffe2ae', S.glow, { bot: true });
+    F.monitor(bx0 + 0.7, 1.19, b.z - 0.3, Math.PI / 2); bx(bx0 + 0.32, 1.19, b.z + 0.45, 0.2, 0.1, 0.16, '#a5303a', S.leather); bx(bx0 + 0.3, 1.19, b.z + 0.1, 0.26, 0.03, 0.18, '#17181a', S.glass);
+    box(bx0 - 0.4, 0.95, z1 + 0.06, bx0 + 0.6, 1.0, z1 + 0.3, C.slab, S.marble, { bot: true });        // מדף לדרכון בנתיב
     sign(b.crew ? 'bc-crew' : 'bc-' + (b.i + 1), XBC + 0.2, 2.75, z0 - 0.06, 1.8, 0.42, 'n', 1.2);
     block(bx0, z0, bx1, z1); wallSeg(XBC, z0, XBC, z1, 0.6);
     spot('worker', XBC + 0.8, b.z, -Math.PI / 2, 'bc');
     for (let q = 0; q < 3; q++) spot('queue', XBC - 1.6 - q * 1.1, z1 + 0.6, Math.PI / 2, 'bc');
     zc = z1 + 1.25;  // הנתיב
-    lamp(XBC, b.z, 4, 0.8);
+    lamp(XBC - 0.6, b.z, 0.4, 3.4, { w: 0.3, d: 2 });
   }
+  // ארונית שער אוטומטי: גוף מעוגל, מסך, קורא דרכונים, חץ ירוק
+  const egate = (za, zb) => {
+    box(XBC - 1.14, 0, za + 0.04, XBC + 1.14, 0.12, zb - 0.04, '#1d1f22', S.metal); box(XBC - 1.2, 0.12, za, XBC + 1.2, 0.98, zb, '#cbc8bf', S.carpaint); box(XBC - 1.22, 0.98, za - 0.02, XBC + 1.22, 1.05, zb + 0.02, '#2a2e33', S.glass, { ao: 0 });
+    for (const zz of [za - 0.006, zb + 0.006]) box(XBC - 1.0, 0.72, zz - 0.004, XBC + 1.0, 0.77, zz + 0.004, '#57d27a', S.glow, { ao: 0 });
+    box(XBC - 1.21, 0.24, za + 0.12, XBC - 1.2, 0.9, zb - 0.12, '#22272c', S.glass, { ao: 0 }); { const m = (za + zb) / 2; for (const e of [-1, 1]) B.beam([XBC - 1.22, 0.57 + e * 0.13, m - 0.12], [XBC - 1.22, 0.57, m + 0.12], 0.045, '#57d27a', S.glow); }
+    F.monitor(XBC - 0.85, 1.05, (za + zb) / 2 - 0.15, -Math.PI / 2, 0.4, 0.34, '#7fd0ff'); bx(XBC - 0.6, 1.05, (za + zb) / 2 + 0.35, 0.3, 0.05, 0.22, '#17181a', S.glass); bx(XBC - 0.6, 1.1, (za + zb) / 2 + 0.35, 0.2, 0.006, 0.12, '#57d27a', S.glow);
+    box(XBC + 0.94, 1.05, (za + zb) / 2 - 0.05, XBC + 1.04, 1.7, (za + zb) / 2 + 0.05, C.steel, S.chrome); box(XBC + 0.9, 1.7, (za + zb) / 2 - 0.12, XBC + 1.06, 1.94, (za + zb) / 2 + 0.12, '#57d27a', S.glow, { bot: true });
+  };
   for (const e of A.egates) {
     const zl = 40.6 + e.i * 2.2;           // תחילת הנתיב
     closeTo(zl);
-    // ארונית השער (אחרי הנתיב) — מסך וקורא דרכונים
     const za = zl + 1.0, zb = za + 1.2;
-    box(XBC - 1.2, 0, za, XBC + 1.2, 1.05, zb, '#dfe3e6', TK.paint);
-    box(XBC - 1.1, 1.05, za + 0.15, XBC - 0.7, 1.4, za + 0.25, C.black, TK.screen);
-    box(XBC - 1.15, 1.06, za + 0.2, XBC - 0.75, 1.36, za + 0.22, '#7fd0ff', TK.glow);
-    box(XBC + 0.9, 1.05, za + 0.4, XBC + 1.1, 1.6, zb - 0.4, '#57d27a', TK.glow);
+    egate(za, zb);
     block(XBC - 1.2, za, XBC + 1.2, zb); wallSeg(XBC - 1.2, za, XBC + 1.2, za, 0.1); wallSeg(XBC - 1.2, zb, XBC + 1.2, zb, 0.1);
     zc = zb;
   }
   if (zc < LOW.z1) { closeTo(LOW.z1); }
-  // ארונית לפני השער הראשון (מימין לנתיב 1)
-  box(XBC - 1.2, 0, 39.4, XBC + 1.2, 1.05, 40.6, '#dfe3e6', TK.paint);
+  egate(39.4, 40.6);   // ארונית לפני השער הראשון (מימין לנתיב 1)
+  box(XBC - 1.24, 2.45, 42.0, XBC - 1.12, 3.15, 46.8, C.dark, S.metal, { bot: true }); for (const z of [42.1, 46.7]) box(XBC - 1.22, 3.15, z - 0.04, XBC - 1.14, HC, z + 0.04, C.steel, S.metal);
   sign('bc-egates', XBC - 1.25, 2.8, 44.4, 4.6, 0.6, 'w', 1.2);
-  box(XBC - 1.24, 2.45, 42.0, XBC - 1.2, 3.15, 46.8, C.dark, TK.metal);
   hang('ops:S15J-WAY-12', XBC - 6, 3.7, 30, 6.8, 1.0, ['w', 'e'], 'z');
   // תור מתפתל לתאים (סרטים בין עמודים)
   for (let r = 0; r < 5; r++) {
     const z = 22.5 + r * 3, a = r % 2 ? 46 : 48.4, b = r % 2 ? 58.6 : 61;
-    for (let x = a; x <= b + 1e-3; x += (b - a) / 4) { cyl(0.03, 0.95, x, 0.475, z, C.chrome, TK.chrome, 6); cyl(0.16, 0.04, x, 0.02, z, C.chrome, TK.chrome, 10); }
-    box(a, 0.86, z - 0.012, b, 0.92, z + 0.012, '#1f5aa6', TK.fabric);
+    for (let x = a; x <= b + 1e-3; x += (b - a) / 4) F.post(x, z);
+    box(a, 0.86, z - 0.01, b, 0.925, z + 0.01, '#1f5aa6', S.fabric, { bot: true });
     block(a, z - 0.06, b, z + 0.06);
   }
   for (let k = 0; k < 8; k++) spot('queue', 50 + (k % 4) * 2.6, 24 + Math.floor(k / 4) * 3 + 1.5, k % 2 ? Math.PI / 2 : -Math.PI / 2, 'bcq');
@@ -221,53 +170,53 @@ export function buildArrivals(P, A) {
   // ================= אולם הכבודה =================
   // עגלות במתקנים
   for (const t of A.trolleys.slice(0, 2)) {
-    for (let z = t.z0; z <= t.z1; z += 0.34) trolley(t.x, z, 0);
-    box(t.x - 0.4, 0, t.z0 - 0.6, t.x + 0.4, 1.1, t.z0 - 0.5, '#c8282c', TK.paint);
+    for (let z = t.z0; z <= t.z1; z += 0.42) F.trolley(t.x, z, 0);
+    for (const e of [-0.42, 0.42]) B.beam([t.x + e, 0.08, t.z0 - 0.5], [t.x + e, 0.08, t.z1 + 0.5], 0.05, C.steel, S.chrome);
+    box(t.x - 0.45, 0, t.z0 - 0.62, t.x + 0.45, 1.2, t.z0 - 0.52, '#b02a2a', S.carpaint);
     block(t.x - 0.35, t.z0 - 0.6, t.x + 0.35, t.z1 + 0.5);
   }
-  sign('arr-trolley', A.trolleys[0].x + 0.42, 1.55, A.trolleys[0].z0 - 0.4, 1.6, 0.42, 'e', 1.1);
-  // הסרטים: הגוף (בסיס, אי באמצע, שפה), ההזנה מהקיר הדרומי (פתח עם וילון גומי), הלוח מעל הקצה הצפוני
+  sign('arr-trolley', A.trolleys[0].x + 0.42, 1.55, A.trolleys[0].z0 - 0.4, 1.6, 0.42, 'e', 1.1); box(A.trolleys[0].x + 0.34, 1.2, A.trolleys[0].z0 - 1.22, A.trolleys[0].x + 0.41, 1.78, A.trolleys[0].z0 + 0.42, '#7a1c1c', S.carpaint, { bot: true });
+  // הסרטים: שפת נירוסטה מלוטשת, פגוש גומי, מסלול גומי, ואי באמצע עם מדרגה מוארת
   for (const c of A.carousels) {
-    const { x, z0, z1, r } = c, R0 = r - 0.62, R1 = r + 0.62, seg = 12;
-    const ring = (rad, yb, yt, col, k) => {
-      for (const s of [-1, 1]) box(x + s * rad - 0.07, yb, z0, x + s * rad + 0.07, yt, z1, col, k);
+    const { x, z0, z1, r } = c, R0 = r - 0.62, R1 = r + 0.62, seg = 14;
+    // טבעת "אצטדיון": דופן אנכית חיצונית/פנימית + שפה עליונה
+    const ring = (rad, wd, yb, yt, col, k) => {
+      for (const s of [-1, 1]) box(x + s * rad - wd / 2, yb, z0, x + s * rad + wd / 2, yt, z1, col, k, { skip: 'ns', ao: yb < 0.01 ? 0.9 : 0 });
       for (const [zc0, sg] of [[z0, -1], [z1, 1]]) for (let i = 0; i < seg; i++) {
-        const a = (i + 0.5) / seg * Math.PI, l = rad * Math.PI / seg + 0.03;
-        B.box(0.14, yt - yb, l, x + Math.cos(a) * rad, Y + (yb + yt) / 2, zc0 + sg * Math.sin(a) * rad, col, k, sg < 0 ? a + Math.PI : -a);
+        const a0 = sg * i / seg * Math.PI, a1 = sg * (i + 1) / seg * Math.PI, pt = (q, a, y) => [x + Math.cos(a) * q, y, zc0 + Math.sin(a) * q], am = (a0 + a1) / 2, n = [Math.cos(am), 0, Math.sin(am)], ri = rad - wd / 2, ro = rad + wd / 2;
+        const [b0, b1] = sg > 0 ? [a1, a0] : [a0, a1];
+        B.quad(pt(ro, b0, yb), pt(ro, b1, yb), pt(ro, b1, yt), pt(ro, b0, yt), n, col, k, { flat: true }); B.quad(pt(ri, b1, yb), pt(ri, b0, yb), pt(ri, b0, yt), pt(ri, b1, yt), [-n[0], 0, -n[2]], col, k, { flat: true }); B.quad(pt(ro, b0, yt), pt(ro, b1, yt), pt(ri, b1, yt), pt(ri, b0, yt), [0, 1, 0], col, k, { flat: true });
       }
     };
-    // שפה חיצונית (נירוסטה) ופנימית
-    ring(R1 + 0.05, 0, 0.48, '#b9c0c6', TK.chrome);
-    ring(R0 - 0.05, 0, 0.62, '#b9c0c6', TK.chrome);
-    // האי באמצע: משטח משופע כהה
-    box(x - R0 + 0.05, 0, z0, x + R0 - 0.05, 0.72, z1, '#4a4f56', TK.metal);
-    for (const zc0 of [z0, z1]) cyl(R0 - 0.05, 0.72, x, 0.36, zc0, '#4a4f56', TK.metal, 16);
+    ring(R1 + 0.06, 0.1, 0, 0.1, '#17181a', S.rubber); ring(R1 + 0.05, 0.12, 0.1, 0.4, '#b9c0c5', S.chrome); ring(R1 + 0.06, 0.18, 0.4, 0.48, '#1c1e21', S.rubber);
+    ring(R0 - 0.04, 0.1, 0.36, 0.52, '#b9c0c5', S.chrome);
     // תחתית מסלול הלוחות (בין השפות)
-    for (const s of [-1, 1]) box(x + s * r - 0.62, 0.0, z0, x + s * r + 0.62, 0.36, z1, C.rubber, TK.plain);
-    for (const zc0 of [z0, z1]) cyl(R1, 0.36, x, 0.18, zc0, C.rubber, TK.plain, 20);
+    for (const s of [-1, 1]) box(x + s * r - 0.62, 0, z0, x + s * r + 0.62, 0.34, z1, C.rubber, S.rubber, { skip: 'nsew' });
+    for (const zc0 of [z0, z1]) B.lathe(x, 0, zc0, [[R1, 0.34], [0, 0.34]], 22, C.rubber, S.rubber, { ao: 0 });
+    // האי: בסיס כהה, מדרגה מוארת, משטח אבן ועציצים נמוכים
+    const isl = (rad, y0, y1, col, k) => { box(x - rad, y0, z0, x + rad, y1, z1, col, k, { skip: 'ns' }); for (const zc0 of [z0, z1]) B.lathe(x, 0, zc0, [[rad, y0], [rad, y1], [0, y1]], 22, col, k, { ao: 0 }); };
+    isl(R0 - 0.09, 0.34, 0.62, '#3b4147', S.metal); isl(R0 - 0.16, 0.62, 0.66, '#ffe2ae', S.glow); isl(R0 - 0.12, 0.66, 0.74, '#7d6c57', S.stone);
+    for (const zz of [z0 + 2.5, (z0 + z1) / 2, z1 - 2.5]) { box(x - 0.6, 0.74, zz - 1.4, x + 0.6, 1.02, zz + 1.4, C.wood, S.rib, { g: 1, ao: 0 }); box(x - 0.52, 1.02, zz - 1.32, x + 0.52, 1.04, zz + 1.32, '#3a2c20', S.fabric, { ao: 0 }); for (let i = 0; i < 16; i++) { const a = i * 2.4, px = x + Math.cos(a) * 0.3, pz = zz - 1.15 + i * 0.153, h = 0.4 + (i * 7 % 5) * 0.09; for (const q of [0, 1.57]) { const cx = Math.cos(a + q) * 0.2, cz = Math.sin(a + q) * 0.2; B.quad([px - cx * 0.3, 1.02, pz - cz * 0.3], [px + cx * 0.3, 1.02, pz + cz * 0.3], [px + cx, 1.02 + h, pz + cz], [px - cx, 1.02 + h, pz - cz], [0, 0.8, 0.6], i % 2 ? '#4d7d3a' : '#3f7034', S.leaf, { both: true, flat: true }); } } }
     block(x - R1 - 0.1, z0 - R1 - 0.1, x + R1 + 0.1, z1 + R1 + 0.1);
     // ההזנה: מסוע משופע מהפתח בקיר (z=50, גובה 2.1) עד הקצה הדרומי
     const fz0 = z1 + R1 - 0.2, fz1 = LOW.z1 - 0.1, fy0 = 0.72, fy1 = 2.1;
-    // (המסוע עצמו — במערכת הדינמית; כאן הדפנות והתמיכות)
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
-        const t0 = i / 6, t1 = (i + 1) / 6;
-        const za = fz0 + (fz1 - fz0) * t0, zb2 = fz0 + (fz1 - fz0) * t1, ya = fy0 + (fy1 - fy0) * t0, yb = fy0 + (fy1 - fy0) * t1;
-        B.quad([x + s * 0.62, Y + ya - 0.35, za], [x + s * 0.62, Y + yb - 0.35, zb2], [x + s * 0.62, Y + yb + 0.18, zb2], [x + s * 0.62, Y + ya + 0.18, za], [s, 0, 0], '#b9c0c6', TK.chrome);
-        if (s > 0) B.quad([x - 0.62, Y + ya - 0.35, za], [x + 0.62, Y + ya - 0.35, za], [x + 0.62, Y + yb - 0.35, zb2], [x - 0.62, Y + yb - 0.35, zb2], [0, -1, 0], '#8d959c', TK.metal);
-      }
+      const X0 = x + s * 0.62, X1 = x + s * 0.72, sd = (px, nn) => { const q = [[px, fy0 - 0.35, fz0], [px, fy1 - 0.35, fz1], [px, fy1 + 0.18, fz1], [px, fy0 + 0.18, fz0]]; if (nn > 0) B.quad(q[1], q[0], q[3], q[2], [1, 0, 0], '#b9c0c5', S.chrome); else B.quad(q[0], q[1], q[2], q[3], [-1, 0, 0], '#b9c0c5', S.chrome); };
+      sd(X1, s); sd(X0, -s); const xa = Math.min(X0, X1), xb = Math.max(X0, X1); B.quad([xa, fy0 + 0.18, fz0], [xa, fy1 + 0.18, fz1], [xb, fy1 + 0.18, fz1], [xb, fy0 + 0.18, fz0], [0, 1, -0.2], '#1c1e21', S.rubber);
     }
-    for (const t of [0.35, 0.75]) { const zz = fz0 + (fz1 - fz0) * t, yy = fy0 + (fy1 - fy0) * t; for (const s of [-1, 1]) box(x + s * 0.5 - 0.05, 0, zz - 0.05, x + s * 0.5 + 0.05, yy - 0.35, zz + 0.05, C.steel, TK.metal); }
+    B.quad([x - 0.72, fy0 - 0.35, fz0], [x + 0.72, fy0 - 0.35, fz0], [x + 0.72, fy1 - 0.35, fz1], [x - 0.72, fy1 - 0.35, fz1], [0, -1, 0], '#6b7278', S.metal);
+    for (const t of [0.35, 0.75]) { const zz = fz0 + (fz1 - fz0) * t, yy = fy0 + (fy1 - fy0) * t; for (const s of [-1, 1]) { box(x + s * 0.55 - 0.05, 0, zz - 0.05, x + s * 0.55 + 0.05, yy - 0.35, zz + 0.05, C.steel, S.metal); box(x + s * 0.55 - 0.12, 0, zz - 0.12, x + s * 0.55 + 0.12, 0.02, zz + 0.12, C.dark, S.metal); } }
     block(x - 0.7, fz0, x + 0.7, fz1);
-    // הפתח בקיר: מסגרת, וילון גומי (רצועות)
-    box(x - 0.95, fy1 - 0.55, LOW.z1 - 0.18, x + 0.95, fy1 + 0.95, LOW.z1 - 0.12, C.dark, TK.metal, { pz: 1 });
-    for (let i = 0; i < 8; i++) box(x - 0.6 + i * 0.15, fy1 - 0.3, LOW.z1 - 0.2, x - 0.48 + i * 0.15, fy1 + 0.7, LOW.z1 - 0.18, C.rubber, TK.plain);
-    box(x - 1.3, fy1 + 1.05, LOW.z1 - 0.16, x + 1.3, fy1 + 1.6, LOW.z1 - 0.1, '#14324a', TK.paint);
+    // הפתח בקיר: מסגרת צהובה־שחורה, וילון גומי (רצועות)
+    box(x - 0.75, fy1 - 0.4, LOW.z1 - 0.1, x + 0.75, fy1 + 0.85, LOW.z1 - 0.02, '#0b0c0d', S.rubber, { bot: true });
+    for (const e of [-1, 1]) box(x + e * 0.85 - 0.1, fy1 - 0.5, LOW.z1 - 0.2, x + e * 0.85 + 0.1, fy1 + 0.95, LOW.z1 - 0.02, '#c99a2e', S.carpaint, { bot: true }); box(x - 0.95, fy1 + 0.8, LOW.z1 - 0.2, x + 0.95, fy1 + 0.98, LOW.z1 - 0.02, '#c99a2e', S.carpaint, { bot: true });
+    for (let i = 0; i < 8; i++) box(x - 0.6 + i * 0.15, fy1 - 0.3, LOW.z1 - 0.2, x - 0.47 + i * 0.15, fy1 + 0.8, LOW.z1 - 0.18, i % 2 ? '#26292d' : '#1b1d20', S.rubber);
+    box(x - 1.3, fy1 + 1.05, LOW.z1 - 0.16, x + 1.3, fy1 + 1.6, LOW.z1 - 0.04, '#14324a', S.carpaint, { bot: true });
     sign('arr-beltno-' + c.n, x, fy1 + 1.33, LOW.z1 - 0.18, 2.4, 0.5, 'n', 1.2);
     // הלוח מעל הקצה הצפוני (חי)
     const bz = z0 - R1 - 0.9;
-    box(x - 1.5, 2.6, bz - 0.1, x + 1.5, 4.1, bz + 0.1, C.black, TK.screen);
-    for (const d of [-1.2, 1.2]) B.rod([x + d, Y + 4.1, bz], [x + d, YC, bz], 0.02, C.steel, TK.metal, 4);
+    box(x - 1.5, 2.6, bz - 0.1, x + 1.5, 4.1, bz + 0.1, C.black, S.paint, { bot: true }); box(x - 1.56, 2.54, bz - 0.12, x + 1.56, 2.6, bz + 0.12, C.steel, S.chrome, { bot: true });
+    for (const d of [-1.2, 1.2]) B.beam([x + d, 4.1, bz], [x + d, HC, bz], 0.05, C.steel, S.metal);
     dyn.push({ cell: 'belt-' + c.n, x, y: Y + 3.35, z: bz - 0.115, w: 2.86, h: 1.36, face: 'n', glow: 1.4, dynamic: true });
     dyn.push({ cell: 'belt-' + c.n, x, y: Y + 3.35, z: bz + 0.115, w: 2.86, h: 1.36, face: 's', glow: 1.4, dynamic: true });
     // נוסעים שמחכים למזוודה לאורך הסרט (חלק עם עגלה)
@@ -275,62 +224,59 @@ export function buildArrivals(P, A) {
     for (let z = z0 + 0.6; z <= z1 - 0.4; z += 2.1) for (const s of [-1, 1]) {
       spot('bagwait', x + s * (R1 + 0.75), z + (s > 0 ? 0.9 : 0), s > 0 ? -Math.PI / 2 : Math.PI / 2, 'belt-' + c.n, { belt: c.n, carry: (k++ % 4 === 1) ? 'trolley' : null });
     }
-    lamp(x, (z0 + z1) / 2, 9, 1.0);
+    lamp(x, (z0 + z1) / 2, 0.3, 4, { w: 1, d: z1 - z0, h: 3 });
   }
   hang('ops:S15J-WAY-23', 70.5, 3.6, 34, 6.4, 0.9, ['w', 'e'], 'z');
   // עמודים באולם הכבודה
-  for (const x of [98, 120]) for (const z of [26, 40]) { cyl(0.42, HC, x, HC / 2, z, '#f6f5f1', TK.plaster, 14); block(x - 0.45, z - 0.45, x + 0.45, z + 0.45); }
+  for (const x of [98, 120]) for (const z of [26, 40]) { B.lathe(x, 0, z, [[0.5, 0, C.slab, S.marble], [0.5, 0.14, C.stoneDark, S.stone], [0.47, 0.16, C.stoneDark, S.stone], [0.47, 2.2, C.steel, S.chrome], [0.5, 2.22, C.steel, S.chrome], [0.5, 2.3], [0.42, 2.32], [0.42, HC - 0.5], [0.8, HC]], 14, '#d3cabb', S.plaster); block(x - 0.45, z - 0.45, x + 0.45, z + 0.45); }
+  F.bin(74.2, 33.2, Math.PI / 2); block(73.9, 32.55, 74.5, 33.85); F.bin(131.6, 48.9, Math.PI); block(130.9, 48.6, 132.3, 49.3);
   // אבידות ומציאות / דיווח על כבודה (בקצה הסרטים)
   {
     const d = A.lostBag;
-    box(d.x - d.w / 2, 0, d.z - 0.45, d.x + d.w / 2, 1.05, d.z + 0.2, '#55606b', TK.paint);
-    box(d.x - d.w / 2 - 0.05, 1.05, d.z - 0.5, d.x + d.w / 2 + 0.05, 1.1, d.z + 0.25, C.counter, TK.marble);
-    box(d.x - d.w / 2, 2.2, LOW.z1 - 0.2, d.x + d.w / 2, 3.0, LOW.z1 - 0.12, '#14324a', TK.paint);
+    F.desk(d.x, d.z - 0.12, d.w, 0.65, Math.PI, { panel: '#566573', body: '#3a444d' }); F.monitor(d.x - 1.2, 1.05, d.z - 0.05, 0); F.monitor(d.x + 1.4, 1.05, d.z - 0.05, 0);
+    box(d.x - d.w / 2, 2.2, LOW.z1 - 0.2, d.x + d.w / 2, 3.0, LOW.z1 - 0.1, '#14324a', S.carpaint, { bot: true });
     sign('ops:S15J-COUNTER-2', d.x, 2.6, LOW.z1 - 0.22, d.w - 0.3, 0.6, 'n', 1.2);
+    for (let i = 0; i < 6; i++) F.suitcase(d.x - 2.3 + i * 0.9, 0, LOW.z1 - 0.3, 0.1 * (i % 3 - 1), BAGS[(i * 5 + 1) % 8], 0.9 + (i % 3) * 0.1);
     block(d.x - d.w / 2, d.z - 0.45, d.x + d.w / 2, d.z + 0.2);
-    spot('worker', d.x, d.z + 0.75, 0, 'lostbag');
+    spot('worker', d.x, d.z + 0.75, 0, 'lostbag'); lamp(d.x, d.z, 0.45, 4, { w: 4, d: 0.2 });
   }
-  // שירותים בקצה אולם הכבודה
-  room(A.rooms.wcBag, 'w', { wc: true });
-  hang('ops:S15J-WAY-10', A.rooms.wcBag.x0 - 2.5, 3.5, 21.2, 3.0, 0.75, ['w', 'e'], 'z');
+  room(Rm.wcBag, 'w', { wc: true });
+  hang('ops:S15J-WAY-10', Rm.wcBag.x0 - 2.5, 3.5, 21.2, 3.0, 0.75, ['w', 'e'], 'z');
 
   // ================= המכס =================
   wallZ(XCUS, ZB, LOW.z1, [[ZPRE, LOW.z1]]);
-  box(XCUS - 0.14, 2.6, 26, XCUS - 0.12, 4.4, 38, '#0e2a1c', TK.paint);
-  sign('arr-customs', XCUS - 0.15, 3.5, 32, 11.4, 1.6, 'w', 1.2);
+  box(XCUS - 0.18, 0.14, 24.4, XCUS - 0.12, 2.5, ZPRE - 0.2, C.wood, S.rib, { g: 1 });
+  box(XCUS - 0.2, 2.6, 26, XCUS - 0.12, 4.4, 38, '#0e2a1c', S.carpaint, { bot: true });
+  sign('arr-customs', XCUS - 0.22, 3.5, 32, 11.4, 1.6, 'w', 1.2);
   // המחיצה בין הנתיבים (עד גובה 2.6, זכוכית מעליה)
-  box(XCDIV - 0.1, 0, ZB, XCDIV + 0.1, 2.6, ZPRE, C.wallWarm, TK.plaster); gbox(XCDIV - 0.03, 2.6, ZB, XCDIV + 0.03, HC - 0.3, ZPRE);
+  box(XCDIV - 0.1, 0, ZB, XCDIV + 0.1, 1.0, ZPRE, C.stone, S.stone); box(XCDIV - 0.1, 1.0, ZB, XCDIV + 0.1, 2.6, ZPRE, C.wood, S.wood); box(XCDIV - 0.13, 2.6, ZB, XCDIV + 0.13, 2.66, ZPRE, C.steel, S.chrome); gz(ZB, ZPRE, 2.66, HC - 0.3, XCDIV);
   block(XCDIV - 0.1, ZB, XCDIV + 0.1, ZPRE); wallSeg(XCDIV, ZB, XCDIV, ZPRE, 0.2);
-  // פסי צבע על הרצפה ושלטים מעל הכניסות
-  box(152, 0.003, ZB + 0.4, 154, 0.012, ZPRE + 2, C.green, TK.paint);
-  box(165, 0.003, ZB + 0.4, 167, 0.012, ZPRE + 2, C.red, TK.paint);
   hang('ops:S15J-WAY-14', 156.5, 3.4, ZPRE, 6.0, 1.0, ['s', 'n']);
   hang('ops:S15J-WAY-15', 169.5, 3.4, ZPRE, 6.0, 1.0, ['s', 'n']);
   // הנתיב האדום: שולחן בדיקה עם מזוודה פתוחה, שני שוטרי מכס, נוסע שנעצר
   {
-    const t = A.customs.table;
-    box(t.x - 1.0, 0, t.z0, t.x + 1.0, 0.86, t.z1, '#aeb5bb', TK.chrome);
-    box(t.x - 1.05, 0.86, t.z0 - 0.05, t.x + 1.05, 0.9, t.z1 + 0.05, '#e9ecef', TK.chrome);
-    const sz = (t.z0 + t.z1) / 2;
-    box(t.x - 0.32, 0.9, sz - 0.42, t.x + 0.32, 1.12, sz + 0.42, '#2f7fbf', TK.fabric);                // מזוודה פתוחה
-    box(t.x - 0.28, 1.12, sz - 0.38, t.x + 0.28, 1.13, sz + 0.38, '#e8e1d2', TK.fabric);
-    B.push(); B.at(t.x + 0.36, Y + 1.32, sz, 0); B.box(0.06, 0.42, 0.84, 0, 0, 0, '#2f7fbf', TK.fabric); B.pop();
-    for (let i = 0; i < 4; i++) box(t.x - 0.2 + i * 0.1, 1.13, sz - 0.2 + (i % 2) * 0.15, t.x - 0.12 + i * 0.1, 1.2, sz - 0.05 + (i % 2) * 0.15, ['#c2333a', '#f4f4f0', '#3b3f46', '#e8b92b'][i], TK.fabric);
-    box(t.x + 1.4, 0, t.z0 + 1, t.x + 2.4, 1.0, t.z0 + 2.4, '#5b6168', TK.metal);                     // מכונת שיקוף קטנה
+    const t = A.customs.table, sz = (t.z0 + t.z1) / 2;
+    for (let z = t.z0 + 0.3; z <= t.z1; z += 1.88) for (const e of [-0.9, 0.9]) box(t.x + e - 0.05, 0, z - 0.05, t.x + e + 0.05, 0.8, z + 0.05, '#6b7278', S.metal);
+    box(t.x - 1.0, 0.8, t.z0, t.x + 1.0, 0.86, t.z1, '#8d959b', S.metal, { bot: true, ao: 0.75 }); box(t.x - 0.95, 0.86, t.z0 + 0.05, t.x + 0.95, 0.9, t.z1 - 0.05, '#aab1b6', S.chrome, { ao: 0 }); box(t.x - 0.9, 0.25, t.z0 + 0.2, t.x + 0.9, 0.29, t.z1 - 0.2, '#6b7278', S.metal, { ao: 0.5 });
+    box(t.x - 0.32, 0.9, sz - 0.42, t.x + 0.32, 1.08, sz + 0.42, '#2a5f8f', S.rib); box(t.x - 0.28, 1.08, sz - 0.38, t.x + 0.28, 1.09, sz + 0.38, '#cfc4ae', S.fabric);        // מזוודה פתוחה
+    box(t.x + 0.32, 1.02, sz - 0.42, t.x + 0.46, 1.62, sz + 0.42, '#2a5f8f', S.rib, { leanX: 0.18 });
+    for (let i = 0; i < 6; i++) bx(t.x - 0.17 + (i % 3) * 0.17, 1.09, sz - 0.18 + Math.floor(i / 3) * 0.34, 0.15, 0.06 + (i % 2) * 0.04, 0.26, ['#a5303a', '#e6e2d8', '#33373d', '#c99a2e', '#2f6b45', '#5f4a78'][i], S.fabric);
+    F.suitcase(t.x, 0.9, t.z1 - 1.4, 0.2, BAGS[5], 1, true); F.monitor(t.x + 0.6, 0.9, t.z0 + 1.0, Math.PI / 2);
+    box(t.x + 1.4, 0, t.z0 + 1, t.x + 2.4, 0.5, t.z0 + 2.4, '#6b7278', S.metal); box(t.x + 1.4, 0.5, t.z0 + 1, t.x + 2.4, 1.2, t.z0 + 2.4, '#cbc8bf', S.carpaint); box(t.x + 1.39, 0.62, t.z0 + 1.35, t.x + 1.4, 1.08, t.z0 + 2.05, '#0b0c0d', S.rubber); // מכונת שיקוף קטנה
     block(t.x - 1.0, t.z0, t.x + 1.0, t.z1); block(t.x + 1.4, t.z0 + 1, t.x + 2.4, t.z0 + 2.4);
     spot('worker', t.x + 1.7, sz - 2.2, -Math.PI / 2, 'cus'); spot('worker', t.x + 1.7, sz + 2.0, -Math.PI / 2, 'cus');
     spot('stand', t.x - 1.5, sz, Math.PI / 2, 'cusred');
-    lamp(t.x, sz, 6, 1.2);
+    lamp(t.x, sz, 0.4, 4, { w: 0.4, d: 8 });
   }
   spot('worker', XCDIV - 1.4, 30, -Math.PI / 2, 'cus');
-  // דלתות המכס (זכוכית חלבית, הזזה — פתוחות למחצה)
+  // דלתות המכס (זכוכית, הזזה — פתוחות למחצה)
   for (const [a, b] of [A.customs.doorsG, A.customs.doorsR]) {
     const m = (a + b) / 2;
-    box(a - 0.15, 0, ZB - 0.2, a, 2.7, ZB + 0.2, C.dark, TK.metal); box(b, 0, ZB - 0.2, b + 0.15, 2.7, ZB + 0.2, C.dark, TK.metal);
-    box(a - 0.15, 2.7, ZB - 0.25, b + 0.15, 3.0, ZB + 0.25, C.dark, TK.metal);
-    gbox(a, 0.05, ZB - 0.12, a + (m - a) * 0.45, 2.65, ZB - 0.08); gbox(m + (b - m) * 0.55, 0.05, ZB + 0.08, b, 2.65, ZB + 0.12);
-    box(a + 0.3, 0.002, ZB - 1.2, b - 0.3, 0.012, ZB + 1.2, '#3b3f44', TK.carpet);
-    sign('arr-exitdoor', m, 3.35, ZB - 0.27, 3.2, 0.5, 'n', 1.2);
+    box(a - 0.2, 0, ZB - 0.25, a, 2.7, ZB + 0.25, C.wood, S.wood); box(b, 0, ZB - 0.25, b + 0.2, 2.7, ZB + 0.25, C.wood, S.wood);
+    box(a - 0.2, 2.7, ZB - 0.28, b + 0.2, 3.04, ZB + 0.28, C.wood, S.wood, { bot: true, g: 0 }); box(a, 2.67, ZB - 0.2, b, 2.7, ZB - 0.12, '#ffe2ae', S.glow, { bot: true });
+    for (const [p, q, zz] of [[a, a + (m - a) * 0.45, ZB - 0.1], [m + (b - m) * 0.55, b, ZB + 0.1]]) { gx(p, q, 0.1, 2.62, zz); box(p, 0.02, zz - 0.03, q, 0.1, zz + 0.03, C.steel, S.chrome); const ee = p === a ? q : p; box(ee - 0.03, 0.1, zz - 0.03, ee + 0.03, 2.65, zz + 0.03, C.steel, S.chrome); }
+    box(a + 0.3, 0.004, ZB - 1.2, b - 0.3, 0.014, ZB + 1.2, '#2d2f31', S.carpet, { ao: 0 });
+    box(m - 1.68, 3.06, ZB - 0.27, m + 1.68, 3.64, ZB - 0.12, C.black, S.paint, { bot: true }); sign('arr-exitdoor', m, 3.35, ZB - 0.285, 3.2, 0.5, 'n', 1.2);
   }
 
   // ================= אולם היוצאים =================
@@ -338,12 +284,12 @@ export function buildArrivals(P, A) {
   {
     const rl = A.greet.rail;
     for (let i = 0; i + 1 < rl.length; i++) {
-      const [ax, az] = rl[i], [bx2, bz2] = rl[i + 1];
-      const L2 = Math.hypot(bx2 - ax, bz2 - az), n = Math.ceil(L2 / 1.5);
-      for (let k = 0; k <= n; k++) { const t = k / n; cyl(0.04, 1.0, ax + (bx2 - ax) * t, 0.5, az + (bz2 - az) * t, C.chrome, TK.chrome, 6); }
-      B.rod([ax, Y + 1.0, az], [bx2, Y + 1.0, bz2], 0.035, C.chrome, TK.chrome, 6);
-      Gb.box(Math.abs(bx2 - ax) + 0.04, 0.7, Math.abs(bz2 - az) + 0.04, (ax + bx2) / 2, Y + 0.5, (az + bz2) / 2, C.glass, TK.plain);
-      wallSeg(ax, az, bx2, bz2, 0.12);
+      const [ax, az] = rl[i], [x2, z2] = rl[i + 1];
+      const n = Math.ceil(Math.hypot(x2 - ax, z2 - az) / 1.5);
+      for (let k = 0; k <= n; k++) { const t = k / n; B.lathe(ax + (x2 - ax) * t, 0, az + (z2 - az) * t, [[0.09, 0], [0.09, 0.02], [0.03, 0.03], [0.03, 1.0]], 8, C.steel, S.chrome); }
+      B.beam([ax, 1.02, az], [x2, 1.02, z2], 0.07, C.woodDark, S.wood);
+      if (ax === x2) gz(Math.min(az, z2), Math.max(az, z2), 0.15, 0.9, ax); else gx(Math.min(ax, x2), Math.max(ax, x2), 0.15, 0.9, az);
+      wallSeg(ax, az, x2, z2, 0.12);
     }
     // מקבלי הפנים: לאורך המעקה המזרחי (מביטים מזרחה אל דלתות המכס) ולאורך המעקה הצפוני (מביטים צפונה)
     let k = 0;
@@ -353,201 +299,194 @@ export function buildArrivals(P, A) {
   // לוח הנחיתות (הלוח החי של האולם — גם כאן)
   {
     const b = A.board;
-    box(b.x - b.w / 2 - 0.2, 3.6 - b.h / 2 - 0.2 + 0, b.z - 0.18, b.x + b.w / 2 + 0.2, 3.6 + b.h / 2 + 0.3, b.z + 0.18, C.black, TK.screen);
-    for (const d of [-b.w / 2 + 0.6, b.w / 2 - 0.6]) B.rod([b.x + d, Y + 3.6 + b.h / 2 + 0.3, b.z], [b.x + d, YC, b.z], 0.03, C.steel, TK.metal, 6);
+    box(b.x - b.w / 2 - 0.2, 3.6 - b.h / 2 - 0.2, b.z - 0.18, b.x + b.w / 2 + 0.2, 3.6 + b.h / 2 + 0.3, b.z + 0.18, C.black, S.paint, { bot: true }); box(b.x - b.w / 2 - 0.26, 3.6 - b.h / 2 - 0.27, b.z - 0.22, b.x + b.w / 2 + 0.26, 3.6 - b.h / 2 - 0.2, b.z + 0.22, C.steel, S.chrome, { bot: true });
     dyn.push({ cell: 'board', x: b.x, y: Y + 3.6, z: b.z - 0.2, w: b.w, h: b.h, face: 'n', glow: 1.4, dynamic: true });
     dyn.push({ cell: 'board', x: b.x, y: Y + 3.6, z: b.z + 0.2, w: b.w, h: b.h, face: 's', glow: 1.4, dynamic: true });
-    box(b.x - 2.6, 3.6 + b.h / 2 + 0.32, b.z - 0.12, b.x + 2.6, 3.6 + b.h / 2 + 0.9, b.z + 0.12, '#10161e', TK.screen);
+    box(b.x - 2.6, 3.6 + b.h / 2 + 0.32, b.z - 0.12, b.x + 2.6, 3.6 + b.h / 2 + 0.9, b.z + 0.12, '#10161e', S.paint);
     sign('ops:S15J-FIDS-09', b.x, 3.6 + b.h / 2 + 0.61, b.z - 0.135, 5.0, 0.52, 'n', 1.3);
     sign('ops:S15J-FIDS-09', b.x, 3.6 + b.h / 2 + 0.61, b.z + 0.135, 5.0, 0.52, 's', 1.3);
   }
   // יציאה לתחנת המוניות: דלתות זכוכית בקיר הצפוני, ומאחוריהן אור היום של המדרכה
   {
     const x0 = ex.x - ex.w / 2, x1 = ex.x + ex.w / 2, z = LOW.z0;
-    box(x0 - 0.2, 0, z - 0.3, x0, 3.2, z + 0.15, C.dark, TK.metal); box(x1, 0, z - 0.3, x1 + 0.2, 3.2, z + 0.15, C.dark, TK.metal);
-    box(x0 - 0.2, 3.0, z - 0.3, x1 + 0.2, 3.3, z + 0.15, C.dark, TK.metal);
-    for (let i = 0; i < 4; i++) { const a = x0 + i * ex.w / 4; gbox(a + 0.05 + (i % 2 ? 0.6 : 0), 0.05, z + 0.02, a + ex.w / 4 - 0.05 + (i % 2 ? 0.6 : 0), 2.95, z + 0.06); }
-    box(x0 - 0.4, 0, z - 2.6, x1 + 0.4, 6.0, z - 2.5, '#e9f2f8', TK.glow);            // אור היום בחוץ
-    box(x0 - 0.4, 0, z - 2.6, x1 + 0.4, 0.02, z, '#bdbcb6', TK.apron);
-    box(x0 + 0.3, 0.002, z + 0.2, x1 - 0.3, 0.012, z + 2.6, '#3b3f44', TK.carpet);
+    for (const [a, b] of [[x0 - 0.3, x0], [x1, x1 + 0.3]]) box(a, 0, z - 0.3, b, 3.2, z + 0.25, C.wood, S.wood); box(x0 - 0.3, 3.0, z - 0.3, x1 + 0.3, 3.4, z + 0.25, C.wood, S.wood, { bot: true, g: 0 });
+    // כנפי הזכוכית: נפתחות באמת (shared/slide_doors.js, index.js)
+    // בחוץ: מדרכה, כביש ותחנת המוניות מול השמיים
+    B.solid(() => { flat(x0 - 6, z - 9, x1 + 6, z - 0.3, 0, '#a9a69d', S.asphalt); flat(x0 - 6, z - 16, x1 + 6, z - 9, -0.08, '#4a4c50', S.asphalt); B.quad([x0 - 6, -0.1, z - 16], [x1 + 6, -0.1, z - 16], [x1 + 6, 7, z - 16], [x0 - 6, 7, z - 16], [0, 0, 1], '#ffffff', S.sky, { flat: true }); for (const e of [-1, 1]) B.quad(e < 0 ? [x0 - 6, -0.1, z - 0.3] : [x1 + 6, -0.1, z - 16], e < 0 ? [x0 - 6, -0.1, z - 16] : [x1 + 6, -0.1, z - 0.3], e < 0 ? [x0 - 6, 7, z - 16] : [x1 + 6, 7, z - 0.3], e < 0 ? [x0 - 6, 7, z - 0.3] : [x1 + 6, 7, z - 16], [-e, 0, 0], '#ffffff', S.sky, { flat: true });
+      for (let i = 0; i < 3; i++) { const X = x0 + 0.4 + i * 4.2; at(X, -0.05, z - 11, 0, () => { box(-1.9, 0.25, -0.8, 1.9, 0.75, 0.8, '#d9b02a', S.asphalt, { bot: true, ao: 0 }); box(-1.1, 0.75, -0.7, 1.0, 1.28, 0.7, '#26323c', S.asphalt, { ao: 0 }); box(-0.95, 1.28, -0.62, 0.85, 1.32, 0.62, '#d9b02a', S.asphalt, { ao: 0 }); bx(0, 1.32, 0, 0.4, 0.14, 0.2, '#ffe9a0', S.glow); for (const e of [-1.2, 1.2]) box(e - 0.32, 0, 0.72, e + 0.32, 0.6, 0.84, '#17181a', S.asphalt, { ao: 0 }); }); } });
+    floor(x0 + 0.3, z + 0.2, x1 - 0.3, z + 2.6, '#2d2f31', S.carpet); box(x0 + 0.3, 0.003, z + 0.3, x1 - 0.3, 0.012, z + 2.5, '#2d2f31', S.carpet, { ao: 0 });
+    days.push([x0, z + 0.05, x1, z + 0.05, 0, 1, { f: 0, depth: 3.2, I: 0.6, sun: 0.4, len: 3, sill: 0.1 }]);
     hang('ops:S15J-WAY-07', ex.x, 3.65, z + 1.6, 7.6, 0.85, ['s', 'n']);
     wallSeg(x0, z + 0.05, x1, z + 0.05, 0.2);
   }
   // דלפק השכרת רכב · מוניות, כספומט
   {
     const r = A.rental;
-    box(r.x - r.w / 2, 0, r.z, r.x + r.w / 2, 1.05, r.z + 0.8, '#d8823a', TK.paint);
-    box(r.x - r.w / 2 - 0.05, 1.05, r.z - 0.05, r.x + r.w / 2 + 0.05, 1.1, r.z + 0.85, C.counter, TK.marble);
-    box(r.x - r.w / 2, 2.0, LOW.z0 + 0.12, r.x + r.w / 2, 3.0, LOW.z0 + 0.2, '#14324a', TK.paint);
+    F.desk(r.x, r.z + 0.4, r.w, 0.8, 0, { panel: '#b8641f', pk: S.carpaint, body: '#3a3e43' }); for (const e of [-2.2, 1.6]) F.monitor(r.x + e, 1.05, r.z + 0.35, Math.PI);
+    box(r.x - r.w / 2, 2.0, LOW.z0 + 0.04, r.x + r.w / 2, 3.0, LOW.z0 + 0.2, '#14324a', S.carpaint, { bot: true }); box(r.x - r.w / 2, 1.93, LOW.z0 + 0.04, r.x + r.w / 2, 2.0, LOW.z0 + 0.22, '#ffb765', S.glow, { bot: true });
     sign('ops:S15J-COUNTER-1', r.x, 2.5, LOW.z0 + 0.22, r.w - 0.4, 0.8, 's', 1.2);
     block(r.x - r.w / 2, LOW.z0, r.x + r.w / 2, r.z + 0.8);
     spot('worker', r.x - 1.5, LOW.z0 + 0.6, Math.PI, 'rental2'); spot('worker', r.x + 1.8, LOW.z0 + 0.6, Math.PI, 'rental2');
-    const ax = 147;
-    box(ax - 0.5, 0, LOW.z0 + 0.1, ax + 0.5, 1.9, LOW.z0 + 0.9, '#2e5c8a', TK.paint);
-    box(ax - 0.32, 1.15, LOW.z0 + 0.9, ax + 0.32, 1.55, LOW.z0 + 0.93, '#9fd3ff', TK.glow);
+    const ax = 147, z = LOW.z0;
+    box(ax - 0.5, 0, z + 0.05, ax + 0.5, 0.9, z + 0.98, '#22496e', S.carpaint); box(ax - 0.5, 0.9, z + 0.05, ax + 0.5, 2.05, z + 0.72, '#22496e', S.carpaint); box(ax - 0.34, 1.12, z + 0.72, ax + 0.34, 1.6, z + 0.76, '#15171a', S.paint); box(ax - 0.28, 1.18, z + 0.76, ax + 0.28, 1.54, z + 0.77, '#8fcaf2', S.glow); box(ax - 0.38, 0.9, z + 0.72, ax + 0.38, 0.95, z + 1.04, C.steel, S.chrome); box(ax - 0.84, 2.05, z + 0.05, ax + 0.84, 2.5, z + 0.92, '#16304a', S.carpaint, { bot: true });
     block(ax - 0.5, LOW.z0, ax + 0.5, LOW.z0 + 1.0);
     sign('arr-atm', ax, 2.3, LOW.z0 + 0.95, 1.6, 0.36, 's', 1.1);
   }
   // קפה הנחיתות: דלפק לאורך הקיר הדרומי של האולם, שולחנות לפניו
   {
-    const cx0 = 98, cx1 = 112, z = ZB - 0.12;
-    box(cx0, 0, z - 0.3, cx1, 4.2, z, '#4a2f1d', TK.wood);
-    box(cx0 + 1, 0, z - 2.1, cx1 - 1, 1.05, z - 1.3, '#6b4529', TK.wood);
-    box(cx0 + 1, 1.05, z - 2.15, cx1 - 1, 1.12, z - 1.25, C.counter, TK.marble);
-    box(cx0 + 1, 2.1, z - 0.36, cx1 - 1, 3.0, z - 0.31, C.black, TK.screen);
-    sign('arr-cafe', (cx0 + cx1) / 2, 3.55, z - 0.32, 7, 1.0, 'n', 1.2);
-    for (let i = 0; i < 5; i++) cyl(0.12, 0.3, cx0 + 3 + i * 2, 1.27, z - 1.7, ['#c49a6c', '#e8d7b9', '#8a5a2b'][i % 3], TK.plain, 10);
+    const cx0 = 98, cx1 = 112, z = ZB - 0.12, xc = (cx0 + cx1) / 2;
+    box(cx0, 0, z - 0.3, cx1, 4.2, z, '#5a3d28', S.rib, { g: 1 }); box(cx0 - 0.1, 4.2, z - 2.3, cx1 + 0.1, 4.34, z, '#3b2a1d', S.wood, { bot: true }); box(cx0 + 0.2, 4.17, z - 2.2, cx1 - 0.2, 4.2, z - 2.1, '#ffe2ae', S.glow, { bot: true });
+    F.desk(xc, z - 1.7, cx1 - cx0 - 2, 0.85, Math.PI, { panel: '#6b4529', body: '#3b2a1d', n: 12 });
+    F.rack(xc - 3, z - 0.52, 4.4, Math.PI, { h: 1.7, lv: 3, d: 0.36, y: 1.0, pal: ['#6d4326', '#c9b28a', '#8a2f2a', '#3b5a48'], pw: 0.14, frame: '#3b2a1d' }); F.rack(xc + 3, z - 0.52, 4.4, Math.PI, { h: 1.7, lv: 3, d: 0.36, y: 1.0, pal: ['#d8cbb0', '#7d5734', '#a5752f'], pw: 0.1, frame: '#3b2a1d' });
+    sign('arr-cafe', xc, 3.55, z - 0.32, 7, 1.0, 'n', 1.2);
+    bx(xc - 3.4, 1.05, z - 1.65, 0.86, 0.46, 0.5, '#b9bfc3', S.chrome); bx(xc - 3.4, 1.51, z - 1.65, 0.9, 0.05, 0.54, '#8a2f2a', S.carpaint); for (let i = 0; i < 6; i++) B.cyl(xc - 2.7 + (i % 3) * 0.11, 1.05 + Math.floor(i / 3) * 0.09, z - 1.7, 0.045, 0.085, '#efe7d6', S.tile, 7);
+    Gb.box(xc + 0.6, 1.05, z - 2.05, xc + 4.4, 1.6, z - 1.35, '#ffffff', 0, { skip: 'b' }); box(xc + 0.55, 1.6, z - 2.08, xc + 4.45, 1.64, z - 1.32, '#2a1d14', S.wood, { bot: true }); for (let i = 0; i < 14; i++) B.lathe(xc + 0.85 + i * 0.255, 1.06, z - 1.72, [[0.06, 0], [0.1, 0.03], [0.08, 0.075], [0, 0.09]], 6, ['#c98a45', '#5a3018', '#e8d7b9'][Math.floor(i / 3) % 3], S.fabric, { ao: 0 });
     block(cx0, z - 2.15, cx1, z);
     spot('worker', cx0 + 5, z - 0.8, 0, 'arrcafe');
     for (let x = 97.5; x < 114; x += 4.2) {
       const tz = 13.0;
-      cyl(0.55, 0.04, x, 0.75, tz, '#ffffff', TK.marble, 16); cyl(0.05, 0.74, x, 0.37, tz, C.dark, TK.metal, 6);
-      for (const [dx, yaw] of [[-0.95, -Math.PI / 2], [0.95, Math.PI / 2]]) { chair(x + dx, tz, yaw + Math.PI / 2, '#a4774c'); spot('sit', x + dx * 0.98, tz, yaw, 'arrcafe', { table: true }); }
+      F.roundTable(x, tz); B.cyl(x - 0.2, 0.75, tz + 0.1, 0.045, 0.09, '#efe7d6', S.tile, 8);
+      for (const [dx, yaw] of [[-0.95, -Math.PI / 2], [0.95, Math.PI / 2]]) { F.chair(x + dx, tz, -yaw, '#8a5a34'); spot('sit', x + dx * 0.98, tz, yaw, 'arrcafe', { table: true }); }
       block(x - 1.3, tz - 0.6, x + 1.3, tz + 0.6);
     }
-    lamp(105, 14, 7, 1.1);
+    lamp(xc, z - 2, 0.6, 5, { w: 12, d: 0.3, room: [68, LOW.z0, LOW.x1, ZB] });
+  }
+  // ספסלי עץ לאורך הקירות (כבודה ואולם היוצאים), עם עציץ בקצה
+  for (const [x, z, yaw] of [[80, 49.2, Math.PI], [101, 49.2, Math.PI], [124, 49.2, Math.PI], [160, 3.2, 0], [168, 3.2, 0]]) {
+    at(x, 0, z, yaw, () => { for (let i = 0; i < 3; i++) box(-1.6, 0.42, -0.24 + i * 0.165, 1.6, 0.47, -0.1 + i * 0.165, C.wood, S.wood, { bot: true, ao: 0.4 }); for (const e of [-1.3, 1.3]) box(e - 0.04, 0, -0.22, e + 0.04, 0.42, 0.22, '#3a3e43', S.metal, { skip: 't' }); });
+    block(x - 1.6, z - 0.28, x + 1.6, z + 0.28);
   }
   // מושבי המתנה ליד הלוח
   seatRow(116.5, 15.4, 16, -1, 'arrseat');
   seatRow(116.5, 16.9, 16, 1, 'arrseat');
-  planter(114.5, 4.2); planter(134, 7); planter(71.5, 15.5);
+  planter(114.5, 4.2); planter(134, 7); planter(71.5, 15.5); F.bin(133, 16.6, Math.PI); block(132.3, 16.35, 133.7, 16.85);
   hang('ops:S15J-WAY-19', 96, 3.7, 6.2, 7.2, 0.85, ['n', 's']);
   hang('ops:S15J-WAY-16', 70.5, 3.6, 3.7, 3.6, 0.8, ['e', 'w'], 'z');
   hang('ops:S15J-WAY-13', 80, 3.6, 7.8, 3.0, 0.75, ['n', 's']);
   hang('ops:S15J-WAY-17', 150, 3.7, 4.6, 3.0, 0.75, ['w', 'e'], 'z');
-  room(A.rooms.wcArr, 's', { wc: true });
+  room(Rm.wcArr, 's', { wc: true });
 
   // ================= חדר הצוות וחדר העובדים =================
-  wallX(5.4, LOW.x0, 68, [[A.rooms.crew.door - 0.8, A.rooms.crew.door + 0.8], [A.rooms.staff.door - 0.8, A.rooms.staff.door + 0.8]], C.wallWarm);
-  wallZ(44.3, 5.4, ZB, [], C.wallWarm);
-  wallZ(68, 5.4, ZB, [], C.wallWarm);
-  for (const rk of ['crew', 'staff']) { const r = A.rooms[rk]; sign('arr-door-' + rk, r.door, 3.0, 5.4 - 0.14, 2.4, 0.42, 'n', 1.1); }
+  wallX(5.4, LOW.x0, 68, [[Rm.crew.door - 0.8, Rm.crew.door + 0.8], [Rm.staff.door - 0.8, Rm.staff.door + 0.8]]);
+  wallZ(44.3, 5.4, ZB, []);
+  wallZ(68, 5.4, ZB, []);
+  const lockers = (x0, n) => { for (let i = 0; i < n; i++) { const x = x0 + i * 0.62; box(x, 0.08, ZB - 0.62, x + 0.6, 2.0, ZB - 0.14, C.locker, S.carpaint); for (let k = 0; k < 3; k++) box(x + 0.14, 1.6 + k * 0.08, ZB - 0.626, x + 0.46, 1.63 + k * 0.08, ZB - 0.62, '#2f3b46', S.metal, { ao: 0 }); box(x + 0.48, 0.95, ZB - 0.65, x + 0.51, 1.12, ZB - 0.62, C.steel, S.chrome, { ao: 0 }); } };
+  for (const rk of ['crew', 'staff']) { const r = Rm[rk]; sign('arr-door-' + rk, r.door, 3.0, 5.4 - 0.14, 2.4, 0.42, 'n', 1.1); for (const e of [-1, 1]) box(r.door + e * 0.85 - 0.06, 0, 5.24, r.door + e * 0.85 + 0.06, 2.7, 5.56, C.wood, S.wood); }
   {
-    const r = A.rooms.crew;
-    box(r.x0 + 0.12, 0.003, 5.52, r.x1 - 0.12, 0.013, ZB - 0.12, C.carpet, TK.carpet);
+    const r = Rm.crew;
     // שולחן התדריך האליפטי (כמו בקוד הישן), 10 כיסאות
-    const cx = (r.x0 + r.x1) / 2, cz = 11.8, rx = 4.4, rz = 1.7;
-    const ell = []; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; ell.push([cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]); }
-    B.push(); B.at(0, Y, 0, 0); B.prism(ell, 0.72, 0.78, C.woodDark, TK.wood, true, true); B.pop();
-    box(cx - 2.6, 0, cz - 0.25, cx + 2.6, 0.72, cz + 0.25, C.dark, TK.metal);
+    const cx = (r.x0 + r.x1) / 2, cz = 11.8, rx = 4.4, rz = 1.7, N = 28, el = (i, k = 1) => [cx + Math.cos(i / N * 6.28319) * rx * k, cz + Math.sin(i / N * 6.28319) * rz * k];
+    for (let i = 0; i < N; i++) {
+      const p = el(i), q = el(i + 1), a = (i + 0.5) / N * 6.28319, n = [Math.cos(a) * rz, 0, Math.sin(a) * rx], l = Math.hypot(n[0], n[2]);
+      B.quad([cx, 0.78, cz], [q[0], 0.78, q[1]], [p[0], 0.78, p[1]], [cx, 0.78, cz], [0, 1, 0], C.wood, S.wood, { flat: true });
+      B.quad([q[0], 0.7, q[1]], [p[0], 0.7, p[1]], [p[0], 0.78, p[1]], [q[0], 0.78, q[1]], [n[0] / l, 0, n[2] / l], C.woodDark, S.wood, { flat: true });
+    }
+    box(cx - 2.6, 0, cz - 0.25, cx + 2.6, 0.72, cz + 0.25, C.dark, S.metal, { ao: 0.9 });
+    for (let i = 0; i < 6; i++) { bx(cx - 2.5 + i, 0.78, cz + (i % 2 ? 0.7 : -0.7), 0.3, 0.012, 0.21, '#e6e2d8', S.paint); if (i % 2) B.cyl(cx - 2.2 + i, 0.78, cz + 0.45, 0.045, 0.09, '#2a5f8f', S.tile, 8); }
     block(cx - rx, cz - rz, cx + rx, cz + rz);
     for (let i = 0; i < 10; i++) {
       const a = (i + 0.5) / 10 * Math.PI * 2, px = cx + Math.cos(a) * (rx + 0.55), pz = cz + Math.sin(a) * (rz + 0.5);
       const yaw = Math.atan2(cx - px, -(cz - pz));
-      chair(px, pz, -yaw + Math.PI, '#2a3a52');
+      chair(px, pz, -yaw + Math.PI + Math.PI, '#2a3a52');
       spot(i % 3 === 0 ? 'crewsit' : 'sitx', px, pz, yaw, 'crew', { table: true });
     }
     // לוח התדריך על הקיר המערבי: מפה ציורית + "מזג אוויר · נתיבים · NOTAM"
-    box(r.x0 + 0.12, 1.1, cz - 2.6, r.x0 + 0.2, 3.3, cz + 2.6, C.black, TK.screen);
+    box(r.x0 + 0.05, 1.1, cz - 2.6, r.x0 + 0.2, 3.3, cz + 2.6, C.black, S.paint, { bot: true });
     sign('arr-crewmap', r.x0 + 0.22, 2.15, cz, 5.0, 2.0, 'e', 1.3);
     sign('ops:S15J-CREW-BRIEFING', r.x0 + 0.22, 3.05, cz, 4.4, 0.42, 'e', 1.3);
-    // לוקרים לאורך הקיר הדרומי
-    for (let x = r.x0 + 1; x < r.x1 - 1; x += 0.62) {
-      box(x, 0, ZB - 0.62, x + 0.58, 2.0, ZB - 0.14, C.locker, TK.metal);
-      for (let k = 0; k < 3; k++) box(x + 0.12, 1.55 + k * 0.08, ZB - 0.625, x + 0.46, 1.58 + k * 0.08, ZB - 0.62, '#5c6670', TK.metal);
-    }
+    lockers(r.x0 + 1, 35);
     block(r.x0, ZB - 0.65, r.x1, ZB);
-    box(r.x1 - 2.2, 0, 6.0, r.x1 - 0.5, 0.95, 6.8, C.counter, TK.marble);                         // מכונת קפה
-    box(r.x1 - 1.6, 0.95, 6.15, r.x1 - 1.0, 1.55, 6.65, '#1c1f24', TK.metal);
+    F.desk(r.x1 - 1.35, 6.4, 1.7, 0.8, 0, { h: 0.95 }); bx(r.x1 - 1.3, 0.95, 6.4, 0.6, 0.6, 0.5, '#1c1f24', S.metal); bx(r.x1 - 1.3, 1.3, 6.655, 0.4, 0.12, 0.01, '#7fb4dd', S.glow);                         // מכונת קפה
     block(r.x1 - 2.2, 5.6, r.x1 - 0.5, 6.8);
-    lamp(cx, cz, 8, 1.2);
   }
   {
-    const r = A.rooms.staff;
-    box(r.x0 + 0.12, 0.003, 5.52, r.x1 - 0.12, 0.013, ZB - 0.12, '#dfe6ea', TK.tile);
+    const r = Rm.staff;
     // 3 שולחנות × 4 כיסאות (12 מושבים, כמו בקוד הישן)
     [49, 55.5, 62].forEach((tx, ti) => {
       const tz = 12.6;
-      box(tx - 0.8, 0.72, tz - 0.8, tx + 0.8, 0.77, tz + 0.8, '#e9e4da', TK.wood);
-      box(tx - 0.06, 0, tz - 0.06, tx + 0.06, 0.72, tz + 0.06, C.dark, TK.metal);
+      box(tx - 0.8, 0.72, tz - 0.8, tx + 0.8, 0.77, tz + 0.8, C.oak, S.wood, { bot: true, ao: 0.6 }); B.lathe(tx, 0, tz, [[0.4, 0], [0.36, 0.03], [0.05, 0.06], [0.05, 0.72]], 12, C.dark, S.metal);
+      B.cyl(tx + 0.3, 0.77, tz - 0.2, 0.045, 0.1, '#efe7d6', S.tile, 8); bx(tx - 0.3, 0.77, tz + 0.2, 0.26, 0.02, 0.26, '#efe7d6', S.tile); B.ball(tx, 0.84, tz, 0.07, ti ? '#a5303a' : '#7fae3a', S.leather, 7);
       block(tx - 0.8, tz - 0.8, tx + 0.8, tz + 0.8);
       [[0, -1.25, 0], [0, 1.25, Math.PI], [-1.25, 0, -Math.PI / 2], [1.25, 0, Math.PI / 2]].forEach(([dx, dz, yaw], k) => {
-        chair(tx + dx, tz + dz, -yaw, '#c0392b');
+        F.chair(tx + dx, tz + dz, -yaw, '#a5472f', S.paint);
         spot((ti + k) % 3 === 0 ? 'staffsit' : 'sitx', tx + dx, tz + dz, yaw + Math.PI, 'staff', { table: true });
       });
     });
-    // מטבחון לאורך הקיר המזרחי, 5 לוקרים
-    box(r.x1 - 0.8, 0, 7.2, r.x1 - 0.12, 0.92, 15.8, '#f4f1ea', TK.wood);
-    box(r.x1 - 0.85, 0.92, 7.15, r.x1 - 0.12, 0.97, 15.85, '#3b3f44', TK.marble);
-    box(r.x1 - 0.7, 0.97, 9.0, r.x1 - 0.2, 1.3, 9.6, '#d6dadd', TK.chrome);                        // מיקרוגל
-    box(r.x1 - 0.85, 0, 16.0, r.x1 - 0.12, 1.9, 16.9, '#e9ecef', TK.chrome);                     // מקרר
-    box(r.x1 - 0.14, 2.0, 9.5, r.x1 - 0.12, 2.6, 13.5, '#14324a', TK.paint);
-    sign('ops:S15J-COUNTER-3', r.x1 - 0.15, 2.3, 11.5, 3.6, 0.54, 'w', 1.2);
+    // מטבחון לאורך הקיר המזרחי: ארונות עם ידיות, ארון עליון, מיקרוגל, מקרר, כיור
+    const X = r.x1 - 0.8;
+    box(X, 0.1, 7.2, r.x1 - 0.12, 0.92, 15.8, '#d8cfbd', S.wood); box(X - 0.05, 0.92, 7.15, r.x1 - 0.12, 0.97, 15.85, C.slab, S.marble, { bot: true }); box(r.x1 - 0.48, 1.6, 7.2, r.x1 - 0.12, 1.98, 15.8, '#d8cfbd', S.wood, { bot: true });
+    for (let i = 0; i < 10; i++) { const z = 7.25 + i * 0.86; box(X - 0.015, 0.14, z, X, 0.88, z + 0.82, '#e0d8c8', S.paint, { ao: 0 }); box(X - 0.035, 0.76, z + 0.3, X - 0.015, 0.785, z + 0.52, C.steel, S.chrome, { ao: 0 }); }
+    box(X + 0.1, 0.97, 9.0, r.x1 - 0.2, 1.3, 9.6, '#2a2e33', S.metal); box(X + 0.09, 1.02, 9.05, X + 0.1, 1.25, 9.42, '#0f1114', S.glass); box(X + 0.12, 0.972, 12.2, r.x1 - 0.25, 0.98, 12.9, C.steel, S.chrome);
+    box(r.x1 - 0.85, 0, 16.0, r.x1 - 0.12, 1.95, 16.9, '#c9ccce', S.metal); box(r.x1 - 0.86, 1.25, 16.0, r.x1 - 0.85, 1.27, 16.9, C.dark, S.paint, { ao: 0 }); box(r.x1 - 0.9, 1.35, 16.08, r.x1 - 0.86, 1.75, 16.12, C.steel, S.chrome, { ao: 0 });
+    box(r.x1 - 0.2, 2.0, 9.5, r.x1 - 0.12, 2.6, 13.5, '#14324a', S.carpaint, { bot: true });
+    sign('ops:S15J-COUNTER-3', r.x1 - 0.215, 2.3, 11.5, 3.6, 0.54, 'w', 1.2);
     block(r.x1 - 0.85, 7.15, r.x1, 16.9);
-    for (let i = 0; i < 5; i++) box(r.x0 + 0.6 + i * 0.62, 0, ZB - 0.62, r.x0 + 1.18 + i * 0.62, 2.0, ZB - 0.14, C.locker, TK.metal);
+    lockers(r.x0 + 0.6, 5);
     block(r.x0 + 0.5, ZB - 0.65, r.x0 + 3.8, ZB);
     spot('worker', r.x1 - 1.4, 11.5, Math.PI / 2, 'staffk');
-    lamp(55.5, 11.5, 8, 1.2);
   }
 
   // ================= חדרים קטנים (שירותים) =================
   function room(r, face, opt) {
-    const hgt = 3.4, dw = 0.9, d = r.door;
-    box(r.x0, 0.003, r.z0, r.x1, 0.013, r.z1, '#dfe6ea', TK.tile);
+    const dw = 0.9, d = r.door;
     const walls = { n: [r.x0, r.z0, r.x1, r.z0], s: [r.x0, r.z1, r.x1, r.z1], w: [r.x0, r.z0, r.x0, r.z1], e: [r.x1, r.z0, r.x1, r.z1] };
     for (const f of Object.keys(walls)) {
-      const [ax, az, bx2, bz2] = walls[f];
-      const along = ax === bx2 ? 'z' : 'x';
-      const gaps = f === face ? [[d - dw, d + dw]] : [];
-      if (along === 'x') { if ((f === 'n' && r.z0 <= LOW.z0 + 0.2) || (f === 's' && r.z1 >= LOW.z1 - 0.2)) continue; wallX(az, ax, bx2, gaps, '#dfe3e6', 0.2); }
-      else { if (f === 'e' && r.x1 >= XCUS - 0.5) continue; wallZ(ax, az, bz2, gaps, '#dfe3e6', 0.2); }
+      const [ax, az, x2, z2] = walls[f], along = ax === x2 ? 'z' : 'x', gaps = f === face ? [[d - dw, d + dw]] : [];
+      if (along === 'x') { if ((f === 'n' && r.z0 <= LOW.z0 + 0.2) || (f === 's' && r.z1 >= LOW.z1 - 0.2)) continue; wallX(az, ax, x2, gaps, '#b9c2be', 0.2, S.tile); } else { if (f === 'e' && r.x1 >= XCUS - 0.5) continue; wallZ(ax, az, z2, gaps, '#b9c2be', 0.2, S.tile); }
     }
-    const fz = face === 's' ? r.z1 : face === 'n' ? r.z0 : null;
-    if (fz != null) sign('wc', d, 3.0, fz + (face === 's' ? 0.13 : -0.13), 2.2, 0.55, face, 1.2);
-    else sign('wc', r.x0 - 0.13, 3.0, d, 2.2, 0.55, 'w', 1.2);
-    if (opt.wc) for (let i = 0; i < 3; i++) { const x = r.x0 + 1.5 + i * 1.3; box(x - 0.45, 0.8, (face === 's' ? r.z0 : r.z1) + (face === 's' ? 0.25 : -0.75), x + 0.45, 0.9, (face === 's' ? r.z0 : r.z1) + (face === 's' ? 0.75 : -0.25), '#ffffff', TK.marble); }
-    void hgt;
+    if (face === 's') { sign('wc', d, 3.0, r.z1 + 0.13, 2.2, 0.55, face, 1.2); for (const e of [-1, 1]) box(d + e * dw - 0.06, 0, r.z1 - 0.14, d + e * dw + 0.06, 2.7, r.z1 + 0.14, C.wood, S.wood); } else { sign('wc', r.x0 - 0.13, 3.0, d, 2.2, 0.55, 'w', 1.2); for (const e of [-1, 1]) box(r.x0 - 0.14, 0, d + e * dw - 0.06, r.x0 + 0.14, 2.7, d + e * dw + 0.06, C.wood, S.wood); }
+    if (opt.wc) {
+      const s = face === 's', zb = s ? r.z0 + 0.12 : r.z1 - 0.12, dir = s ? 1 : -1, Z = (a, b) => [Math.min(zb + dir * a, zb + dir * b), Math.max(zb + dir * a, zb + dir * b)];
+      let q = Z(0, 0.62); box(r.x0 + 0.8, 0.8, q[0], r.x0 + 5.2, 0.9, q[1], C.slab, S.marble, { bot: true }); q = Z(0, 0.03); box(r.x0 + 0.8, 1.25, q[0], r.x0 + 5.2, 2.2, q[1], '#a9b6ba', S.mirror); q = Z(0, 0.08); box(r.x0 + 0.8, 2.22, q[0], r.x0 + 5.2, 2.28, q[1], '#fff0d4', S.glow, { bot: true });
+      for (let i = 0; i < 3; i++) B.lathe(r.x0 + 1.6 + i * 1.3, 0.9, zb + dir * 0.32, [[0.16, 0], [0.2, 0.09], [0.17, 0.09, '#c9d2d2'], [0.03, 0.02, '#c9d2d2'], [0, 0.02]], 12, '#e6e6e0', S.tile, { ao: 0 });
+      lamp(r.x0 + 3, zb + dir * 0.6, 0.6, 3.6, { w: 4, room: [r.x0, r.z0, r.x1, r.z1] });
+    }
   }
 
   // ================= המדרגות הנעות והבארות =================
+  const YC = Y + HC;
   for (const w of Object.values(A.wells)) {
     // שולי הבאר בין המפלסים (קירות פנימיים מ-YC עד 0), ומעקה זכוכית באולם (צדדים + הקצה התחתון)
     const t = 0.25;
-    for (const [ax, az, bx2, bz2, n] of [[w.x0, w.z0, w.x1, w.z0, [0, 0, 1]], [w.x1, w.z1, w.x0, w.z1, [0, 0, -1]], [w.x0, w.z1, w.x0, w.z0, [1, 0, 0]], [w.x1, w.z0, w.x1, w.z1, [-1, 0, 0]]]) {
-      const p = [[ax, YC, az], [bx2, YC, bz2], [bx2, 0, bz2], [ax, 0, az]];
-      const cr = (p[1][0] - p[0][0]) * n[2] - (p[1][2] - p[0][2]) * n[0];
-      if (cr < 0) E.quad(p[0], p[1], p[2], p[3], n, '#d9d6cf', TK.plaster); else E.quad(p[1], p[0], p[3], p[2], n, '#d9d6cf', TK.plaster);
-    }
-    // מעקה זכוכית באולם: לאורך הצדדים ובקצה המזרחי (התחתון); בקצה המערבי — הכניסה
-    for (const [ax, az, bx2, bz2] of [[w.x0, w.z0 - t / 2, w.x1, w.z0 - t / 2], [w.x0, w.z1 + t / 2, w.x1, w.z1 + t / 2], [w.x1 + t / 2, w.z0, w.x1 + t / 2, w.z1]]) {
-      Eg.box(Math.abs(bx2 - ax) + 0.02, 1.0, Math.abs(bz2 - az) + 0.02, (ax + bx2) / 2, 0.55, (az + bz2) / 2, C.glass, TK.plain);
-      E.box(Math.abs(bx2 - ax) + 0.08, 0.06, Math.abs(bz2 - az) + 0.08, (ax + bx2) / 2, 1.08, (az + bz2) / 2, C.chrome, TK.chrome);
-      E.box(Math.abs(bx2 - ax) + 0.08, 0.06, Math.abs(bz2 - az) + 0.08, (ax + bx2) / 2, 0.03, (az + bz2) / 2, C.dark, TK.metal);
-      boxes.push({ x: (ax + bx2) / 2, z: (az + bz2) / 2, hw: Math.abs(bx2 - ax) / 2 + 0.06, hd: Math.abs(bz2 - az) / 2 + 0.06, lv: 0 });
+    for (const [ax, az, x2, z2, n] of [[w.x0, w.z0, w.x1, w.z0, [0, 0, 1]], [w.x1, w.z1, w.x0, w.z1, [0, 0, -1]], [w.x0, w.z1, w.x0, w.z0, [1, 0, 0]], [w.x1, w.z0, w.x1, w.z1, [-1, 0, 0]]]) E.wall(ax, az, x2, z2, YC, 0, C.wood, S.wood, n, { g: 0 });
+    for (const [ax, az, x2, z2] of [[w.x0, w.z0 - t / 2, w.x1, w.z0 - t / 2], [w.x0, w.z1 + t / 2, w.x1, w.z1 + t / 2], [w.x1 + t / 2, w.z0, w.x1 + t / 2, w.z1]]) {
+      const hx = Math.abs(x2 - ax) / 2, hz = Math.abs(z2 - az) / 2, cx = (ax + x2) / 2, cz = (az + z2) / 2;
+      if (hx > hz) Eg.quad([cx - hx, 0.12, cz], [cx + hx, 0.12, cz], [cx + hx, 1.05, cz], [cx - hx, 1.05, cz], [0, 0, 1], '#ffffff', 0, { flat: true }); else Eg.quad([cx, 0.12, cz - hz], [cx, 0.12, cz + hz], [cx, 1.05, cz + hz], [cx, 1.05, cz - hz], [-1, 0, 0], '#ffffff', 0, { flat: true });
+      E.box(cx - hx - 0.04, 1.05, cz - hz - 0.04, cx + hx + 0.04, 1.11, cz + hz + 0.04, C.woodDark, S.wood, { bot: true, ao: 0 });
+      E.box(cx - hx - 0.06, 0, cz - hz - 0.06, cx + hx + 0.06, 0.14, cz + hz + 0.06, C.stoneDark, S.stone);
+      for (let k = 0, m = Math.max(1, Math.round((hx + hz) / 1.3)); k <= m; k++) { const px = cx - hx + 2 * hx * k / m, pz = cz - hz + 2 * hz * k / m; E.box(px - 0.02, 0.14, pz - 0.02, px + 0.02, 1.05, pz + 0.02, C.steel, S.chrome, { skip: 'tb', ao: 0 }); }
+      boxes.push({ x: cx, z: cz, hw: hx + 0.06, hd: hz + 0.06, lv: 0 });
     }
     // במפלס הנחיתות: הקצה המערבי סגור (גוף המדרגות)
     boxes.push({ x: w.x0 - 0.1, z: (w.z0 + w.z1) / 2, hw: 0.12, hd: (w.z1 - w.z0) / 2, lv: 1 });
+    lamps.push({ x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2, I: 0.45, r: 7, f: 0, w: 12, d: 1, h: 3.6 });
   }
   for (const r of A.ramps) {
-    const xa = r.x0 + r.land, xb = r.x1 - r.land;
+    const xa = r.x0 + r.land, xb = r.x1 - r.land, zi0 = r.z0 + 0.12, zi1 = r.z1 - 0.12;
     const pts = [[r.x0, r.yA], [xa, r.yA], [xb, r.yB], [r.x1, r.yB]];
-    const zi0 = r.z0 + 0.12, zi1 = r.z1 - 0.12;
-    // המדרך: משטחים לאורך הקו השבור, ופסי מדרגות על השיפוע
-    for (let i = 0; i < 3; i++) {
-      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-      const L2 = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / L2, dy = (y1 - y0) / L2;
-      E.quad([x0, y0, zi1], [x1, y1, zi1], [x1, y1, zi0], [x0, y0, zi0], [-dy, dx, 0], i === 1 ? '#3a3d42' : '#b9c0c6', i === 1 ? TK.metal : TK.chrome);
-      // תחתית (נראית ממפלס הנחיתות)
-      E.quad([x0, y0 - 0.6, zi0 - 0.12], [x1, y1 - 0.6, zi0 - 0.12], [x1, y1 - 0.6, zi1 + 0.12], [x0, y0 - 0.6, zi1 + 0.12], [dy, -dx, 0], '#9aa3ab', TK.metal);
+    // משטחי מסרק ישרים בקצוות, ומדרגות אמיתיות על השיפוע (מדרך מחורץ + חזית, קו צהוב)
+    for (const i of [0, 2]) { const [x0, y0] = pts[i], [x1] = pts[i + 1]; E.quad([x0, y0 + 0.004, zi1], [x1, y0 + 0.004, zi1], [x1, y0 + 0.004, zi0], [x0, y0 + 0.004, zi0], [0, 1, 0], '#8a9197', S.rib, { flat: true, g: 0 }); }
+    const n = 32, dx = (xb - xa) / n, dy = (r.yB - r.yA) / n;
+    for (let k = 0; k < n; k++) {
+      const x0 = xa + k * dx, x1 = x0 + dx, y = r.yA + (k + 0.5) * dy, yn = y + dy, up1 = dy < 0;
+      E.quad([x0, y, zi1], [x1, y, zi1], [x1, y, zi0], [x0, y, zi0], [0, 1, 0], '#5a6066', S.rib, { flat: true, g: 0 });
+      if (up1) E.quad([x1, yn, zi1], [x1, yn, zi0], [x1, y, zi0], [x1, y, zi1], [1, 0, 0], '#33383d', S.rib, { flat: true, g: 1 });
+      const ex2 = up1 ? x1 - 0.045 : x0; E.quad([ex2, y + 0.004, zi1], [ex2 + 0.045, y + 0.004, zi1], [ex2 + 0.045, y + 0.004, zi0], [ex2, y + 0.004, zi0], [0, 1, 0], '#d9a72a', S.paint, { flat: true });
     }
-    const n = Math.floor((xb - xa) / 0.4);
-    for (let k = 1; k < n; k++) { const x = xa + k * (xb - xa) / n, y = rampAt(r, x); E.box(0.05, 0.012, zi1 - zi0 - 0.08, x, y + 0.006, (zi0 + zi1) / 2, '#f2c230', TK.paint); }
-    for (const x of [xa, xb]) E.box(0.12, 0.015, zi1 - zi0, x, rampAt(r, x) + 0.008, (zi0 + zi1) / 2, '#f2c230', TK.paint);
-    // דפנות: חיפוי מהמדרך מטה (עד רצפת המפלס התחתון לאורך השיפוע), זכוכית מעקה ומאחז יד שחור
+    for (let i = 0; i < 3; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L2 = Math.hypot(x1 - x0, y1 - y0); E.quad([x0, y0 - 0.6, zi0 - 0.12], [x1, y1 - 0.6, zi0 - 0.12], [x1, y1 - 0.6, zi1 + 0.12], [x0, y0 - 0.6, zi1 + 0.12], [(y1 - y0) / L2, -(x1 - x0) / L2, 0], '#737b82', S.metal, { flat: true }); }
+    // דפנות: חיפוי מתכת עד רצפת המפלס התחתון, פס אור, זכוכית ומאחז יד שחור
     for (const zs of [r.z0, r.z1]) {
-      const nz = zs === r.z0 ? -1 : 1;
+      const nz = zs === r.z0 ? -1 : 1, zg = zs - nz * 0.06;
       for (let i = 0; i < 3; i++) {
         const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-        const lo0 = i === 0 ? y0 - 0.6 : Math.max(LOWER_Y, y0 - 0.6), lo1 = i === 2 ? y1 - 0.6 : Math.max(LOWER_Y, y1 - 0.6);
-        const bot0 = i === 1 ? LOWER_Y : lo0, bot1 = i === 1 ? LOWER_Y : lo1;
-        const q = [[x0, bot0, zs], [x1, bot1, zs], [x1, y1 + 0.12, zs], [x0, y0 + 0.12, zs]];
-        if (nz > 0) E.quad(q[0], q[1], q[2], q[3], [0, 0, 1], '#c3c9ce', TK.metal); else E.quad(q[1], q[0], q[3], q[2], [0, 0, -1], '#c3c9ce', TK.metal);
-        // זכוכית (קופסה דקה מסובבת לאורך הקטע)
-        const L2 = Math.hypot(x1 - x0, y1 - y0), ang = Math.atan2(y1 - y0, x1 - x0);
-        Eg.push(); Eg.at((x0 + x1) / 2, (y0 + y1) / 2 + 0.58, zs - nz * 0.06, 0); Eg.push(rotZ(ang)); Eg.box(L2, 0.86, 0.03, 0, 0, 0, C.glass, TK.plain); Eg.pop(); Eg.pop();
-        E.push(); E.at((x0 + x1) / 2, (y0 + y1) / 2 + 1.04, zs - nz * 0.06, 0); E.push(rotZ(ang)); E.box(L2 + 0.04, 0.07, 0.09, 0, 0, 0, '#141518', TK.plain); E.pop(); E.pop();
+        const b0 = i === 1 ? LOWER_Y : i === 0 ? y0 - 0.6 : Math.max(LOWER_Y, y0 - 0.6), b1 = i === 1 ? LOWER_Y : i === 2 ? y1 - 0.6 : Math.max(LOWER_Y, y1 - 0.6);
+        const side = (lo0, lo1, h0, h1, c, k, off) => { const z = zs + nz * off, q = [[x0, lo0, z], [x1, lo1, z], [x1, h1, z], [x0, h0, z]]; if (nz > 0) E.quad(q[0], q[1], q[2], q[3], [0, 0, 1], c, k, { flat: true }); else E.quad(q[1], q[0], q[3], q[2], [0, 0, -1], c, k, { flat: true }); };
+        side(b0, b1, y0 + 0.12, y1 + 0.12, '#8d959b', S.metal, 0); side(y0 - 0.02, y1 - 0.02, y0 + 0.02, y1 + 0.02, '#ffe2ae', S.glow, 0.004);
+        // הצד הפנימי (מול הנוסע) של הדופן הנמוכה
+        { const z = zs - nz * 0.12, q = [[x0, y0 - 0.12, z], [x1, y1 - 0.12, z], [x1, y1 + 0.12, z], [x0, y0 + 0.12, z]]; if (nz < 0) E.quad(q[0], q[1], q[2], q[3], [0, 0, 1], '#a9b0b5', S.chrome, { flat: true }); else E.quad(q[1], q[0], q[3], q[2], [0, 0, -1], '#a9b0b5', S.chrome, { flat: true }); const za = Math.min(zs, z), zb = Math.max(zs, z); E.quad([x0, y0 + 0.12, zb], [x1, y1 + 0.12, zb], [x1, y1 + 0.12, za], [x0, y0 + 0.12, za], [0, 1, 0], '#a9b0b5', S.chrome, { flat: true }); }
+        Eg.quad([x0, y0 + 0.14, zg], [x1, y1 + 0.14, zg], [x1, y1 + 1.0, zg], [x0, y0 + 1.0, zg], [0, 0, 1], '#ffffff', 0, { flat: true });
+        E.beam([x0, y0 + 1.04, zg], [x1, y1 + 1.04, zg], 0.085, '#141518', S.rubber);
       }
-      // הגוף מתחת לשיפוע במפלס התחתון: חיפוי מ-LOWER_Y (נעשה למעלה בקטע 1); במשטח העליון — דופן עד תקרת המפלס
     }
     // בחלל שמתחת לשיפוע — חוסם במפלס הנחיתות (מלבד המשטח התחתון)
     boxes.push({ x: (r.x0 + xb) / 2 - 0.3, z: (r.z0 + r.z1) / 2, hw: (xb - r.x0) / 2 - 0.3, hd: (r.z1 - r.z0) / 2 + 0.1, lv: 1 });
@@ -560,23 +499,20 @@ export function buildArrivals(P, A) {
       const za = cuts[i], zb = cuts[i + 1];
       if (zb - za < 0.02) continue;
       for (const lv of [0, 1]) boxes.push({ x: (w.x0 + w.x1) / 2, z: (za + zb) / 2, hw: (w.x1 - w.x0) / 2, hd: (zb - za) / 2 + 0.05, lv });
-      const r0 = rs[0];
-      const pts = [[w.x0, 0], [w.x0 + r0.land, 0], [w.x1 - r0.land, LOWER_Y], [w.x1, LOWER_Y]];
-      for (let k = 0; k < 3; k++) {
-        const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
-        E.quad([x0, y0 + 0.12, zb], [x1, y1 + 0.12, zb], [x1, y1 + 0.12, za], [x0, y0 + 0.12, za], [0, 1, 0], '#b9c0c6', TK.chrome);
-      }
+      const r0 = rs[0], pts = [[w.x0, 0], [w.x0 + r0.land, 0], [w.x1 - r0.land, LOWER_Y], [w.x1, LOWER_Y]];
+      for (let k = 0; k < 3; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1]; E.quad([x0, y0 + 0.12, zb], [x1, y1 + 0.12, zb], [x1, y1 + 0.12, za], [x0, y0 + 0.12, za], [0, 1, 0], '#8d959b', S.metal, { flat: true }); }
     }
   }
 
   // ================= שלטי התפעול מהקטלוג באולם (מפלס 0) — במדרגות, בצ'ק-אין, בצד המטוסים, בשערים =================
-  // hangE — שלט תלוי (y מוחלט) עם לוח אחורי ומוטות עד הקורות; plateE — לוחית צמודה. כולם ברשת E (נראית משני המפלסים).
+  // hangE — שלט תלוי (y מוחלט) עם לוח אחורי ומוטות עד הקורות. הגב — ברשת של האולם (up)
   const sgnE = (cell, x, y, z, w, h, face, glow = 1.2) => signs.push({ cell, x, y, z, w, h, face, glow });
-  function hangE(cell, x, y, z, w, h, faces = ['n', 's'], axis = 'x', top = 14.4) {
+  const back = (x, y, z, w, h, d, c = C.black, k = S.paint) => up.box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, c, k, { bot: true, ao: 0 });
+  function hangE(cell, x, y, z, w, h, faces = ['n', 's'], axis = 'x', top = 13.5) {
     const t = 0.1;
-    if (axis === 'x') E.box(w + 0.16, h + 0.16, 2 * t, x, y, z, C.black, TK.screen); else E.box(2 * t, h + 0.16, w + 0.16, x, y, z, C.black, TK.screen);
+    if (axis === 'x') back(x, y, z, w + 0.16, h + 0.16, 2 * t); else back(x, y, z, 2 * t, h + 0.16, w + 0.16);
     for (const f of faces) { const o = t + 0.015; sgnE(cell, x + (f === 'e' ? o : f === 'w' ? -o : 0), y, z + (f === 's' ? o : f === 'n' ? -o : 0), w, h, f); }
-    for (const d of [-w / 2 + 0.3, w / 2 - 0.3]) { const px = axis === 'x' ? x + d : x, pz = axis === 'x' ? z : z + d; E.rod([px, y + h / 2 + 0.08, pz], [px, top, pz], 0.02, C.steel, TK.metal, 4); }
+    for (const d of [-w / 2 + 0.3, w / 2 - 0.3]) { const px = axis === 'x' ? x + d : x, pz = axis === 'x' ? z : z + d; up.beam([px, y + h / 2 + 0.08, pz], [px, top, pz], 0.035, C.steel, S.metal); }
   }
   const OPS_UP = [
     ['S15J-WAY-11', A.wells.A.x0 - 1.2, 4.6, (A.wells.A.z0 + A.wells.A.z1) / 2, 7.4, 1.0, ['w', 'e'], 'z'],
@@ -594,36 +530,32 @@ export function buildArrivals(P, A) {
   ];
   for (const [id, x, y, z, w, h, faces, axis] of OPS_UP) hangE('ops:' + id, x, y, z, w, h, faces || ['n', 's'], axis || 'x');
   // מעל הלוח הגדול ומעל לוח היציאות בצד המטוסים — כותרות FIDS מהקטלוג
-  E.box(6.4, 0.95, 0.2, P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z, C.black, TK.screen);
+  back(P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z, 6.4, 0.95, 0.2);
   sgnE('ops:S15J-FIDS-01', P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z - 0.115, 6.0, 0.8, 'n', 1.4);
   sgnE('ops:S15J-FIDS-01', P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z + 0.115, 6.0, 0.8, 's', 1.4);
-  E.box(5.4, 0.8, 0.3, 0, 12.75, 38.1, C.black, TK.screen);
+  back(0, 12.75, 38.1, 5.4, 0.8, 0.3);
   sgnE('ops:S15J-FIDS-10', 0, 12.75, 38.27, 5.0, 0.66, 's', 1.4); sgnE('ops:S15J-FIDS-11', 0, 12.75, 37.93, 5.0, 0.66, 'n', 1.4);
   // אגף השערים — לוחית מעל מחיצת הבידוק (מצד הנוסעים)
-  E.box(9.4, 1.0, 0.1, 0, 6.85, 24.5 - 0.36, C.black, TK.screen);
+  back(0, 6.85, 24.5 - 0.34, 9.4, 1.0, 0.14);
   sgnE('ops:S15-PLATE-GATE-WING', 0, 6.85, 24.5 - 0.42, 9.0, 0.9, 'n', 1.3);
   // השערים: "שער N" מעל דלת השרוול (מסכי השרוול מהקטלוג) ובחזית דלפק השער (לוחות FIDS של השערים)
   for (const g of P.gates) {
     if (!g.rot) continue;
     const zw = 52 - 0.62;
-    E.box(2.0, 0.55, 0.06, g.rot.x, 3.38, zw + 0.03, C.black, TK.screen);
+    back(g.rot.x, 3.38, zw + 0.06, 2.0, 0.55, 0.12);
     sgnE(g.gate <= 6 ? 'ops:S15GR-BRIDGE-0' + g.gate : 'opsx:bridge-' + g.gate, g.rot.x, 3.38, zw - 0.005, 1.86, 0.46, 'n', 1.4);
-    if (g.gate <= 5) sgnE('ops:S15J-FIDS-0' + (g.gate + 1), g.rot.x + 3.6, 0.62, 49.6 - 0.405, 1.5, 0.4, 'n', 1.3);
+    if (g.gate <= 5) sgnE('ops:S15J-FIDS-0' + (g.gate + 1), g.rot.x + 3.6, 0.62, 49.6 - 0.43, 1.5, 0.4, 'n', 1.3);
   }
   // שער ההסעות לחניות המרוחקות (R1–R3) בקיר המזרחי
-  E.box(0.12, 3.0, 2.6, 207.4, 1.5, 45, C.dark, TK.metal);
-  E.box(0.1, 0.7, 2.2, 207.3, 3.45, 45, C.black, TK.screen);
+  back(207.42, 1.5, 45, 0.12, 3.0, 2.6, C.dark, S.metal);
+  back(207.35, 3.45, 45, 0.18, 0.7, 2.2);
   sgnE('ops:S15J-FIDS-08', 207.24, 3.45, 45, 2.0, 0.6, 'w', 1.4);
   // סרט 1: כותרת "סרט 1" מהקטלוג מעל הלוח (ובאותו סגנון לסרטים 2–3)
   for (const c of A.carousels) {
     const bz = c.z0 - (c.r + 0.62) - 0.9;
-    box(c.x - 0.9, 4.15, bz - 0.08, c.x + 0.9, 4.75, bz + 0.08, C.black, TK.screen);
+    box(c.x - 0.9, 4.15, bz - 0.08, c.x + 0.9, 4.75, bz + 0.08, C.black, S.paint);
     for (const f of ['n', 's']) sign(c.n === 1 ? 'ops:S15J-FIDS-07' : 'opsx:belt-' + c.n, c.x, 4.45, bz + (f === 'n' ? -0.095 : 0.095), 1.7, 0.5, f, 1.4);
   }
 
-  const lower = B.build(), lowerGlass = Gb.build(), esc = E.build(), escGlass = Eg.build();
-  return { lower, lowerGlass, esc, escGlass, signs, dyn, colliders: { segs, boxes }, spots, lamps, tris: B.tris + Gb.tris + E.tris + Eg.tris };
+  return { B, Gb, E, Eg, signs, dyn, colliders: { segs, boxes }, spots, lamps, days };
 }
-
-const rampAt = (r, x) => { const a = r.x0 + r.land, b = r.x1 - r.land; const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return r.yA + (r.yB - r.yA) * t; };
-const rotZ = (a) => new THREE.Matrix4().makeRotationZ(a);

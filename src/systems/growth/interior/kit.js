@@ -7,7 +7,7 @@ import { Geo, col } from '../../city/geo.js';
 import { K as KK } from '../../city/materials.js';
 import { SignBoard } from '../../city/signs.js';
 import { liftGeo, mechanic } from '../../city/growth/props3d.js';
-import { SURF, createSurfMaterial, createSurfUniforms, createBake, applyBake, markBox, markKind, buildSorted } from '../../../shared/interior_surf.js';
+import { SURF, createSurfMaterial, createSurfUniforms, createBake, applyBake, markBox, markKind, buildSortedSteps } from '../../../shared/interior_surf.js';
 import { addCar, carMeshGeo, carType, carInfo } from './cars.js';
 
 export { SURF };
@@ -17,7 +17,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation San
 // חומר לכל רמת ציור (r4-gfx-inside2): אותה תוכנית שיידר, מפה אפויה משלה. נשמרים בין כניסות — כך התוכנית לא נזרקת ולא מתקמפלת שוב
 const POOL = [];
 function levelMat(i) {
-  if (!POOL[i]) { const u = createSurfUniforms(); POOL[i] = { u, mat: createSurfMaterial(u) }; }
+  if (!POOL[i]) { const u = createSurfUniforms(); u.uGain.value = 0.84; POOL[i] = { u, mat: createSurfMaterial(u) }; }
   return POOL[i];
 }
 let GLASS = null;
@@ -67,8 +67,8 @@ function flatSigns(mesh) {
   old.dispose();
 }
 // אפיית האור של רמה: תחום לפי החדרים (או הגאומטריה), מנורות, קירות, צללי מגע ואור יום
-function bakeLevel(L) {
-  const t0 = performance.now();
+function* bakeLevel(L) { // בצעדים; מחזירה את זמן העבודה (מ"ש)
+  let t0 = performance.now(), ms = 0; const rest = function* () { if (performance.now() - t0 > 5) { ms += performance.now() - t0; yield; t0 = performance.now(); } };
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, hMax = 0;
   for (const r of L.rooms) { x0 = Math.min(x0, r[0]); z0 = Math.min(z0, r[1]); x1 = Math.max(x1, r[2]); z1 = Math.max(z1, r[3]); hMax = Math.max(hMax, r[4]); }
   for (const w of L.walls) { x0 = Math.min(x0, w[0], w[2]); z0 = Math.min(z0, w[1], w[3]); x1 = Math.max(x1, w[0], w[2]); z1 = Math.max(z1, w[1], w[3]); }
@@ -76,13 +76,13 @@ function bakeLevel(L) {
   if (!(x1 > x0) || !(z1 > z0)) return 0;
   const y0 = L.y0 || 0, B = createBake({ x0, z0, x1, z1, floors: [y0], cell: 0.13, max: 420 });
   const roomOf = (x, z) => { let b = null, s = 1e9; for (const r of L.rooms) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) { const a = (r[2] - r[0]) * (r[3] - r[1]); if (a < s) { s = a; b = r; } } return b; };
-  for (const l of L.lamps) B.lamp(l.x, l.z, { w: l.w, d: l.d, h: l.y - y0, I: l.I, r: Math.min(l.r, 9), room: roomOf(l.x, l.z), shape: l.shape !== false });
-  for (const w of L.walls) B.wall(w[0], w[1], w[2], w[3], { k: w[4] });
-  for (const b of L.boxes) B.box(b[0], b[1], b[2], b[3], { yaw: b[4], k: b[5], soft: b[6] || 0.3 });
-  for (const d of L.days) B.day(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+  for (const l of L.lamps) { B.lamp(l.x, l.z, { w: l.w, d: l.d, h: l.y - y0, I: l.I, r: Math.min(l.r, 9), room: roomOf(l.x, l.z), shape: l.shape !== false }); yield* rest(); }
+  for (const w of L.walls) { B.wall(w[0], w[1], w[2], w[3], { k: w[4] }); yield* rest(); }
+  for (const b of L.boxes) { B.box(b[0], b[1], b[2], b[3], { yaw: b[4], k: b[5], soft: b[6] || 0.3 }); yield* rest(); }
+  for (const d of L.days) { B.day(d[0], d[1], d[2], d[3], d[4], d[5], d[6]); yield* rest(); }
   L.bake = B.build(); L.ext = [x0, z0, x1, z1];
-  applyBake(levelMat(L.i).u, L.bake, { ceil: hMax || 3 });
-  return performance.now() - t0;
+  L.ceil = hMax || 3; applyBake(levelMat(L.i).u, L.bake, { ceil: L.ceil });
+  return ms + performance.now() - t0;
 }
 
 export function createKit({ layer, stage, place }) {
@@ -99,6 +99,7 @@ export function createKit({ layer, stage, place }) {
   group.name = 'garage-interior-' + place + '-' + stage;
   const segs = [], boxes = [], anims = [], parts = new Set();
   const rooms = []; // r3-interior-cam: [x0,z0,x1,z1,h] — גובה התקרה למצלמת הפנים (ceilingAt)
+  const todo = []; // עבודה שנדחתה ל-finishSteps (הציור הראשון של המסכים)
   let lightN = 0, bakeMs = 0;
   const C = (c) => (typeof c === 'string' || typeof c === 'number' ? col(c) : c);
   const useMat = () => { M.main = M.glow = M.metal = levelMat(cur.i).mat; };
@@ -341,7 +342,7 @@ export function createKit({ layer, stage, place }) {
       m.position.set(x, y + h / 2, z); m.rotation.y = face; gcur.add(m);
       let next = 0;
       const paint = (t, tod) => { try { draw(g, cv.width, cv.height, t, tod); tex.needsUpdate = true; } catch (e) { /* */ } };
-      paint(0, 12);
+      todo.push((tod) => { paint(0, tod); next = 0.05 + (todo.length % 8) * 0.06; }); // הציור הראשון — ב-finishSteps, בצעד משלו; ואחר כך המסכים לא מצטיירים כולם באותו פריים
       anims.push((t, dt, tod) => { if (t >= next) { next = t + 1 / Math.max(0.1, fps); paint(t, tod); } });
       parts.add('screen');
       return m;
@@ -354,6 +355,7 @@ export function createKit({ layer, stage, place }) {
       return K;
     },
     showLevels(pred) { for (const [n, L] of LV) L.group.visible = !!pred(n); },
+    lightSets: () => [], // האור אפוי: אין נורות חיות, ולכן אין צירופי תוכניות
     colliders: () => ({ segs, boxes }),
     // r3-interior-cam: גובה התקרה מעל הרצפה בנקודה — החדר הנמוך שמכיל אותה (מחוץ לכל חדר — def). יחסי לקומה: גם בשלב רב־קומתי
     // (stage5 מזיז כל קומה ב-dy, ו-K.room נרשם בגובה של הקומה עצמה)
@@ -361,7 +363,9 @@ export function createKit({ layer, stage, place }) {
     parts: () => [...parts],
     stats: () => ({ tris: Math.round([...LV.values()].reduce((a, L) => a + L.n0, 0) / 3), signs: [...LV.values()].reduce((a, L) => a + L.board.items.length, 0), lights: 0, baked: lightN, bakeMs: Math.round(bakeMs), moving: anims.length, colliders: segs.length + boxes.length }),
     // ---- בסוף ----
-    finish() {
+    // בצעדים (core/interior_loader.js): כל מסך חי, אפייה של כל רמה, כל רשת וכל שלט — צעד
+    *finishSteps(tod = 12) {
+      while (todo.length) { todo.pop()(tod); yield; }
       // אור לדמות של יוסף בלבד (המבנה עצמו — אור אפוי); העוצמה לפי המקום — ב-lightAt
       const hemi = new THREE.HemisphereLight(0xf4f1ea, 0x8f8578, 1.5);
       const sun = new THREE.DirectionalLight(0xfff1dc, 0.9); sun.position.set(-20, 40, -30); sun.target.position.set(0, 0, 10);
@@ -369,16 +373,20 @@ export function createKit({ layer, stage, place }) {
       let sm = null;
       for (const [n, L] of LV) {
         L.n0 = L.geo.count;
-        bakeMs += bakeLevel(L);
+        bakeMs += yield* bakeLevel(L); yield;
         const mat = levelMat(L.i).mat;
         surfaceize(L.group, mat);
-        if (L.geo.count) { const m = new THREE.Mesh(buildSorted(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
-        const sg = L.board.items.length ? L.board.finish('garage-interior-signs' + (n ? '-' + n : '')) : null;
+        if (L.geo.count) { const m = new THREE.Mesh(yield* buildSortedSteps(L.geo), mat); m.renderOrder = 1; m.name = 'garage-surf-' + n; L.group.add(m); L.geo = { count: 0 }; }
+        yield;
+        const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), { cpu: true }) : null;
         if (sg) { flatSigns(sg); L.group.add(sg); if (n === 0) sm = sg; }
+        yield;
       }
       K._signs = sm;
       return group;
     },
+    // החומרים משותפים לכל מקומות המוסך (כמה מהם נשמרים בזיכרון): בכניסה — המפות של המקום הזה
+    activate() { for (const L of LV.values()) if (L.bake) applyBake(levelMat(L.i).u, L.bake, { ceil: L.ceil }); },
     // לילה/יום לכל הרמות, ואור על יוסף לפי המפה (מנורה מעליו — בהיר, פינה — כהה)
     ambient(day, toLocal) { for (const L of LV.values()) { const u = levelMat(L.i).u; u.uDay.value = day; if (toLocal) u.uInv.value.copy(toLocal); } },
     lightAt(x, z, y) {

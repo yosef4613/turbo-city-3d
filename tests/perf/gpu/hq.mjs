@@ -4,6 +4,7 @@
 //   קריאות ציור, משולשים, תוכניות שיידר, מעברים (כל renderer.render / יעד ציור), גודל יעדי הציור, פיקסלים שנכתבו
 //   (פיקסלים × מעברי מסך מלא), וזמן SwiftShader לכל קבוצה (סנכרון readPixels לפני ואחרי כל קריאה — כמו cost.mjs).
 // node tests/perf/gpu/hq.mjs [--q medium,high] [--stops a,b] [--conds day,night,rain] [--frames 3] [--json f] [--shots dir]
+//   ‏--bench 'city-facade|city-ground' — מחיר השיידר של חומרים לפי שם (כל קריאה 5 פעמים, המהירה), ובשדה gaps — ציור ראשון מול חזרה: פער = כפל ציור: להשוות גרסאות של שיידר
 //   ‏--params 'x=1&y=2' — פרמטרים לכתובת (השוואה: ‎--params wrefl=off) · ‏TC3D_DIST — בנייה אחרת.
 // הקנבס: 1280×720 CSS ב-dpr 1.5 (כמו אצל הבעלים); high מצייר ב-pixelRatio 1.25 (‏1600×900), medium ב-1 (‏1280×720).
 // להריץ לבד (דפדפן אחד במכונה בזמן מדידה).
@@ -24,6 +25,8 @@ const SHOTS = arg('--shots', null);
 const jsonOut = arg('--json', null);
 // ‏--size 960x540 — גודל החלון (CSS; dpr 1.5). SwiftShader: ב-1280×720 פריים high ~10+ שנ' — לסריקה מהירה חלון קטן
 const [VW, VH] = arg('--size', '1280x720').split('x').map(Number);
+// ‏--dpr 1.25 — הבעלים (1920×1080 ב-125%); עם ‎--params rweak=1 — הכרטיס המשולב שלו
+const DPR = Number(arg('--dpr', 1.5));
 const t00 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t00) / 1000).toFixed(0)}s]`, ...a);
 const COND = { day: { tod: 12, wx: 'clear' }, night: { tod: 22, wx: 'clear' }, rain: { tod: 12, wx: 'rain' } };
@@ -86,7 +89,7 @@ async function placeAt(page, st) {
 }
 
 async function measure(page) {
-  return page.evaluate(async (FRAMES) => {
+  return page.evaluate(async ([FRAMES, BENCH]) => {
     const T = window.__TC3D; const R = T.api('render');
     const ren = R.renderer(); const gl = ren.getContext(); const main = R.scene();
     const owner = (top) => {
@@ -130,28 +133,49 @@ async function measure(page) {
     };
     let fin = 0;
     { const v = []; for (let i = 0; i < 30; i++) { sync(); const t0 = performance.now(); sync(); v.push(performance.now() - t0); } v.sort((a, b) => a - b); fin = v[15]; }
-    let rec = null;
+    let rec = null, bench = null;
     const origRBD = ren.renderBufferDirect.bind(ren);
     ren.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+      if (bench && scene === main && bench.re.test(material.name || material.type)) {
+        // אותה קריאה כמה פעמים ברצף, והמהירה מביניהן: מחיר השיידר של החומר הזה, כמעט בלי רעש המכונה
+        let m = Infinity, first = 0;
+        for (let i = 0; i < bench.n; i++) { sync(); const t0 = performance.now(); origRBD(camera, scene, geometry, material, object, group); sync(); const dt = performance.now() - t0 - fin; if (!i) first = dt; m = Math.min(m, dt); }
+        const on = (object.name || object.type) + '|' + (material.name || material.type); (bench.gap[on] || (bench.gap[on] = [0, 0]))[0] += first; bench.gap[on][1] += m;
+        const k = material.name || material.type; bench.out[k] = (bench.out[k] || 0) + m;
+        return undefined;
+      }
       if (!rec) return origRBD(camera, scene, geometry, material, object, group);
       sync();
-      const t0 = performance.now();
+      const tr0 = ren.info.render.triangles, t0 = performance.now();
       origRBD(camera, scene, geometry, material, object, group);
       sync();
       const ms = Math.max(0, performance.now() - t0 - fin);
       const k = cat(object, scene, material);
-      const e = rec.cats[k] || (rec.cats[k] = { ms: 0, n: 0 });
-      e.ms += ms; e.n++;
+      const e = rec.cats[k] || (rec.cats[k] = { ms: 0, n: 0, tris: 0 });
+      const dt = ren.info.render.triangles - tr0;
+      e.ms += ms; e.n++; e.tris += dt;
       const nm = k + ':' + (object.name || object.type).slice(0, 28) + '|' + (material.name || material.type).slice(0, 20);
       rec.objs[nm] = (rec.objs[nm] || 0) + ms;
+      rec.otris[nm] = (rec.otris[nm] || 0) + dt;
     };
     // מעברים: כל renderer.render — עם היעד וגודלו (המים, מפת הסביבה, הצל עוברים דרך render או renderBufferDirect)
+    // זיכרון לפריים (מ"ב, הערכה): מה שהכרטיס כותב וקורא במאגרים. בכרטיס משולב הזיכרון משותף עם המעבד (~20–40 ג'יגה לשנייה),
+    // ו-SwiftShader לא מראה את זה. סצנה: פיקסלים × דגימות × (צבע + עומק) × ציור כפול 1.8, ועוד הפענוח של ה-MSAA; מסך מלא: כתיבה + קריאה
+    const bpp = (rt) => (!rt ? 4 : rt.texture.type === 1016 ? 8 : 4); // HalfFloatType = 1016
+    const passBytes = (scene, rt) => {
+      const px = rt ? rt.width * rt.height : ren.domElement.width * ren.domElement.height, c = bpp(rt), s = Math.max(1, (rt && rt.samples) || 1);
+      if (rt && rt.isWebGLCubeRenderTarget) return 0; // מפת הסביבה — עבודה תקופתית, נמדדת בנפרד
+      if (scene === main) return (px * s * (c + 4) * 1.8 + (s > 1 ? px * (s * c + c) : 0)) / 1e6;
+      return (px * c * 2) / 1e6;
+    };
+    const shadowBytes = () => { let b = 0; main.traverse((o) => { if (o.isLight && o.castShadow && o.shadow && o.shadow.autoUpdate && ren.shadowMap.autoUpdate) b += o.shadow.mapSize.x * o.shadow.mapSize.y * 4 * 1.5; }); return b / 1e6; };
     const origRender = ren.render.bind(ren);
     ren.render = function (scene, camera) {
       if (!rec) return origRender(scene, camera);
       const rt = ren.getRenderTarget();
       const key = (scene === main ? 'scene' : (scene.name || scene.type).slice(0, 20)) + '@' + (rt ? rt.width + 'x' + rt.height + (rt.samples ? 'm' + rt.samples : '') : 'canvas');
       rec.passes[key] = (rec.passes[key] || 0) + 1;
+      rec.mem += passBytes(scene, rt);
       const prev = curPass;
       if (scene === main && rt && rt.texture && /refl/.test(rt.texture.name || '')) curPass = 'refl';
       else if (scene === main && rt && rt.isWebGLCubeRenderTarget) curPass = 'cube';
@@ -159,55 +183,104 @@ async function measure(page) {
       curPass = prev;
       return r;
     };
+    // כיול: עבודת שיידר קבועה (לא תלויה בגרסת המשחק) — מהירות המכונה משתנה עד 20% בין ריצות. ‏fast2x.mjs מנרמל לפיה
+    const calib = (() => {
+      const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+      const pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }'));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform sampler2D t; out vec4 o; void main(){ vec3 c = vec3(0.0); vec2 u = gl_FragCoord.xy / 256.0; for (int i = 0; i < 12; i++) { c += texture(t, u + float(i) * 0.037).rgb; c = c * c * 0.5 + sin(c + float(i)) * 0.25; } o = vec4(c, 1.0); }'));
+      gl.linkProgram(pr);
+      const N = 512, fb = gl.createFramebuffer(), tx = gl.createTexture(), src = gl.createTexture(), vao = gl.createVertexArray();
+      return () => {
+        const st = { pr: gl.getParameter(gl.CURRENT_PROGRAM), fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), vp: gl.getParameter(gl.VIEWPORT), va: gl.getParameter(gl.VERTEX_ARRAY_BINDING), at: gl.getParameter(gl.ACTIVE_TEXTURE), on: [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST].map((c) => [c, gl.isEnabled(c)]), cm: gl.getParameter(gl.COLOR_WRITEMASK) };
+        gl.activeTexture(gl.TEXTURE0);
+        const tb = gl.getParameter(gl.TEXTURE_BINDING_2D);
+        if (!calib.ok) {
+          gl.bindTexture(gl.TEXTURE_2D, tx); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, N, N);
+          gl.bindTexture(gl.TEXTURE_2D, src); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 64, 64);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+          calib.ok = true;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N); gl.useProgram(pr); gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, src); gl.colorMask(true, true, true, true);
+        for (const [c] of st.on) gl.disable(c);
+        const v = [];
+        for (let i = 0; i < 6; i++) { sync(); const t0 = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3); sync(); v.push(performance.now() - t0 - fin); }
+        gl.bindTexture(gl.TEXTURE_2D, tb); gl.activeTexture(st.at); gl.useProgram(st.pr); gl.bindFramebuffer(gl.FRAMEBUFFER, st.fb); gl.viewport(...st.vp); gl.bindVertexArray(st.va); gl.colorMask(...st.cm);
+        for (const [c, on] of st.on) if (on) gl.enable(c);
+        return Math.min(...v.slice(1));
+      };
+    })();
     const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
-    for (let i = 0; i < 3; i++) T.render(); // חימום (קומפילציה, העלאות)
-    const frames = [];
+    // חימום (קומפילציה, העלאות). בין הפריימים — חזרה לדפדפן, כמו במשחק: תשובה של שאילתת GPU (render/seen.js — האם רואים מים)
+    // לא מגיעה בתוך אותה משימת JS
+    const yieldTask = () => new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 14; i++) { T.render(); await yieldTask(); }
+    const frames = [], cal = [calib()];
     for (let f = 0; f < FRAMES; f++) {
-      rec = { cats: {}, objs: {}, passes: {} };
+      rec = { cats: {}, objs: {}, otris: {}, passes: {}, mem: 0 };
       ren.info.reset();
       sync();
       const t0 = performance.now();
       T.render();
       sync();
       const wall = performance.now() - t0;
+      rec.mem += shadowBytes();
       const s = R.stats();
       frames.push({ wall, rec, calls: ren.info.render.calls, tris: ren.info.render.triangles, statsCalls: s.calls });
       rec = null;
+      await yieldTask();
       // בלי T.step בין הפריימים: step מצייר פריים נוסף (לא נמדד), וכך כל הנמדדים יצאו באותה זוגיות — ועבודה שנעשית כל
       // פריים שני (שכבות הצל המדורגות, ההשתקפות) הייתה נמדדת תמיד או אף פעם. ‏FRAMES זוגי → בדיוק חצי מכל סוג.
     }
+    cal.push(calib());
+    const mats = {}, gaps = {}; // gaps — [ציור ראשון, חזרה]: פער גדול = כפל ציור (פיקסלים שהוצללו ואז הוסתרו)
+    if (BENCH) {
+      for (let r = 0; r < 3; r++) { bench = { re: new RegExp(BENCH), n: 5, out: {}, gap: {} }; T.render(); for (const k in bench.gap) { const g = gaps[k] || (gaps[k] = [Infinity, Infinity]); g[0] = Math.min(g[0], bench.gap[k][0]); g[1] = Math.min(g[1], bench.gap[k][1]); } for (const k in bench.out) mats[k] = Math.min(mats[k] || Infinity, bench.out[k]); bench = null; await yieldTask(); }
+    }
     ren.renderBufferDirect = origRBD; ren.render = origRender;
+    // הפריים השלם, סנכרון אחד בסוף ובלי מדידה סביב כל קריאה: זה הזמן שמשווים בו. ‏sum (סכום הקריאות) כולל תקורה קבועה לכל
+    // קריאה — הסנכרון שובר את מעבר הציור — ולכן הוא מנפח קבוצות עם הרבה קריאות. הוא טוב רק לדירוג
+    const wh = [];
+    for (let f = 0; f < (BENCH ? 4 : 20); f++) { sync(); const t0 = performance.now(); T.render(); sync(); wh.push(performance.now() - t0); await yieldTask(); }
     const catNames = [...new Set(frames.flatMap((f) => Object.keys(f.rec.cats)))];
     const cats = {};
     // ממוצע (לא חציון): עם עדכון מדורג של שכבות הצל / השתקפות כל פריים שני — הפריימים מתחלפים, והממוצע הוא העלות האמיתית
     const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-    for (const c of catNames) cats[c] = { ms: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].ms : 0))), n: Math.max(...frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].n : 0))) };
+    for (const c of catNames) cats[c] = { ms: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].ms : 0))), n: Math.max(...frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].n : 0))), tris: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].tris : 0))) };
     const objAgg = {};
     for (const f of frames) for (const [k, v] of Object.entries(f.rec.objs)) (objAgg[k] || (objAgg[k] = [])).push(v);
-    const top = Object.entries(objAgg).map(([k, v]) => [k, med(v.concat(new Array(Math.max(0, frames.length - v.length)).fill(0)))]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const top = Object.entries(objAgg).map(([k, v]) => [k, med(v.concat(new Array(Math.max(0, frames.length - v.length)).fill(0)))]).sort((a, b) => b[1] - a[1]).slice(0, 40);
     const sum = Object.values(cats).reduce((a, c) => a + c.ms, 0);
     const snap = T.state().render || {};
     const sh = ren.shadowMap;
     return {
+      cal: mean(cal), whole: mean(wh),
+      // המהירה מבין 5 רביעיות פריימים (רביעייה = מחזור מלא של שכבות הצל): המכונה משותפת, ורעש רק מוסיף זמן
+      best: Math.min(...[0, 4, 8, 12, 16].filter((i) => i < wh.length).map((i) => mean(wh.slice(i, i + 4)))),
       wall: med(frames.map((f) => f.wall)), sum, cats, top,
+      // משולשים לכל אובייקט, ממוצע לפריים (מדד בלי רעש — למצוא גיאומטריה מיותרת)
+      topTris: Object.entries(frames.reduce((o, f) => { for (const [k, v] of Object.entries(f.rec.otris)) o[k] = (o[k] || 0) + v / frames.length; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 40),
       calls: Math.max(...frames.map((f) => f.calls)), tris: Math.max(...frames.map((f) => f.tris)),
-      passes: frames[frames.length - 1].rec.passes,
+      mem: mean(frames.map((f) => f.rec.mem)),
+      // עבודה תקופתית (מפת הסביבה: פעם בכמה שניות) — לא חלק מהפריים הרגיל; הסכום שלה והפריים הגרוע
+      env: mean(frames.map((f) => Object.entries(f.rec.cats).reduce((a, [k, v]) => a + (/PMREM|TcSkyEnv/.test(k) ? v.ms : 0), 0))),
+      mats, gaps: Object.entries(gaps).sort((a, b) => b[1][0] - b[1][1] - a[1][0] + a[1][1]).slice(0, 25), passes: frames[frames.length - 1].rec.passes,
       programs: ren.info.programs.length,
       canvas: [ren.domElement.width, ren.domElement.height], pr: ren.getPixelRatio(), quality: snap.quality,
       shadowOn: sh.enabled, water: snap.water || null,
     };
-  }, FRAMES);
+  }, [FRAMES, arg('--bench', '')]);
 }
 
 const out = { frames: FRAMES, params: EXTRA, runs: [] };
 for (const q of QS) {
   for (const cn of CONDS) {
     const c = COND[cn];
-    const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1.5 });
+    const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: DPR });
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-    await page.goto(server.url + `?test&nomenu&nosave&rsoft=0&rq=${q}&tod=${c.tod}&weather=${c.wx}${EXTRA ? '&' + EXTRA : ''}`);
+    await page.goto(server.url + `?test&nomenu&nosave&rstill&rsoft=0&rq=${q}&tod=${c.tod}&weather=${c.wx}${EXTRA ? '&' + EXTRA : ''}`);
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 900000 });
     log(q, cn, 'מוכן');
     await page.evaluate(() => {
@@ -248,7 +321,7 @@ for (const q of QS) {
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${id}_${cn}_${q}.png`) }); }
       await page.evaluate(async () => { if (window.__hqLeave) await window.__hqLeave(); window.__TC3D.api('render').setCameraOverride && window.__TC3D.api('render').setCameraOverride(null); });
       stops.push({ id, ...m });
-      log(`${q} ${cn} ${id}: ${m.sum.toFixed(0)} מ"ש · ${m.calls} קריאות · ${(m.tris / 1e6).toFixed(2)}M · ${m.programs} תוכניות`);
+      log(`${q} ${cn} ${id}: ${m.sum.toFixed(0)} מ"ש (כיול ${m.cal.toFixed(1)}) · ${m.calls} קריאות · ${(m.tris / 1e6).toFixed(2)}M · ${m.programs} תוכניות`);
     }
     out.runs.push({ q, cond: cn, stops, errors: errs.slice(0, 5) });
     await page.close();

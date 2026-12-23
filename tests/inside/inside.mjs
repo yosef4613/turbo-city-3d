@@ -98,8 +98,8 @@ try {
     };
     // מיד אחרי היציאה: איפה השחקן ביחס לסף, ולאן הוא פונה
     H.arrived = (d) => {
-      const P = A('player'), p = P.position(), want = Math.atan2(d.nx, -d.nz), da = Math.atan2(Math.sin(p.heading - want), Math.cos(p.heading - want));
-      return { gap: +H.gap(d).toFixed(2), side: +Math.abs(-(p.x - d.x) * d.nz + (p.z - d.z) * d.nx).toFixed(2), da: +Math.abs(da).toFixed(2), ctl: P.controlEnabled(), mode: P.mode(), layers: A('render').camera().layers.mask, left: H.left() };
+      const P = A('player'), p = P.position(), o = H.I().outAt(d), want = o.h, da = Math.atan2(Math.sin(p.heading - want), Math.cos(p.heading - want));
+      return { narrow: o.narrow, gap: +H.gap(d).toFixed(2), side: +Math.abs(-(p.x - d.x) * d.nz + (p.z - d.z) * d.nx).toFixed(2), da: +Math.abs(da).toFixed(2), ctl: P.controlEnabled(), mode: P.mode(), layers: A('render').camera().layers.mask, left: H.left() };
     };
     // בפנים: מכוונים ומחזיקים "קדימה" — ההתנגשויות האמיתיות של ההולך
     H.walkIn = (x, z, r = 0.6, chunk = 8, max = 900) => {
@@ -394,6 +394,8 @@ try {
         const maxCalls = Math.max(...a.calls, ...viewCalls, w.calls);
         ok(`${tag} עד ${MAX_CALLS} קריאות ציור`, maxCalls <= MAX_CALLS, `${maxCalls} (דלת ${a.calls[0]} · מבטים ${viewCalls.join('/')} · דלפק ${w.calls})`);
         const m = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.api('economy').add(5000, 'test'); T.input.tap('action'); T.step(3); return { menu: H.I().menu(), open: H.choiceOpen(), money: T.api('economy').money(), bag: H.I().bag().length }; });
+        // חנות לבוש (player/wardrobe.js): קודם קטגוריה, ואז הפריטים
+        for (let k = 0; k < 2 && m.menu && !m.menu.options.some((o) => /₪\s*\d/.test(o)); k++) { await page.keyboard.press('Digit1'); m.menu = await page.evaluate(() => { window.__TC3D.step(5); return window.__H.I().menu(); }); }
         const priced = m.menu ? m.menu.options.filter((o) => /₪\s*\d/.test(o)) : [];
         ok(`${tag} F פותח תפריט עם מחירים`, m.open && priced.length >= 1, m.menu ? m.menu.options.slice(0, 4).join(' | ') : 'אין תפריט');
         if (priced.length) {
@@ -440,7 +442,7 @@ try {
           const q = P.position(); r.moved = +Math.hypot(q.x - p.x, q.z - p.z).toFixed(2); r.state = H.I().state();
           return r;
         }, door);
-        ok(`${tag} ברחוב ליד הדלת, עם שליטה`, o.state === 'out' && o.layers === 1 && o.ctl === true && o.mode === 'foot' && o.gap > 1.4 && o.gap < 2 && o.da < 0.25 && o.left === 0 && o.moved > 0.4, JSON.stringify(o));
+        ok(`${tag} ברחוב ליד הדלת, עם שליטה`, o.state === 'out' && o.layers === 1 && o.ctl === true && o.mode === 'foot' && (o.narrow ? o.gap > -0.1 : o.gap > 1.4) && o.gap < 2 && o.da < 0.25 && o.left === 0 && o.moved > 0.4, JSON.stringify(o));
       }
     } catch (e) {
       ok(`${tag} הבדיקה של החדר רצה עד הסוף`, false, e.message);

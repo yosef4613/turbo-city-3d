@@ -32,9 +32,28 @@ export function createRockslide(env, spec = SPEC) {
   const quad = (a, b, c, d, k) => { tri(a, b, c, k); tri(a, c, d, k); };
   let s = spec.rocks.seed >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  // אבן: אוקטהדרון "מעוך" עם קודקודים מוזזים — 8 משולשים שטוחים; הצבע לכל פאה (אור לפי הנורמל — ב-three)
+  // אבן: כדור משולשים (80 פאות) מעוך ומחוספס, עם שתי "שבירות" שטוחות — פאות בגוונים של אבן גיר, בהירות למעלה וכהות למטה
+  const sph = new THREE.IcosahedronGeometry(1, 1).attributes.position, V = [], F = [];
+  { const ids = new Map(); for (let i = 0; i < sph.count; i++) { const p = [sph.getX(i), sph.getY(i), sph.getZ(i)], q = p.map((c) => Math.round(c * 1e3)).join(); if (!ids.has(q)) { ids.set(q, V.length); V.push(p); } F.push(ids.get(q)); } }
+  const rock = (x, y, z, rx, ry, rz) => {
+    const yaw = rnd() * 6.283, tilt = (rnd() - 0.5) * 0.7, c = Math.cos(yaw), n = Math.sin(yaw), ct = Math.cos(tilt), nt = Math.sin(tilt);
+    const cuts = [0, 1].map(() => { const a = rnd() * 6.283, e = rnd() * 0.9; return [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), 0.62 + rnd() * 0.2]; });
+    const pts = V.map((p) => {
+      const j = 0.86 + rnd() * 0.24;
+      let [a, b, d] = [p[0] * j, p[1] * j, p[2] * j];
+      for (const k of cuts) { const o = a * k[0] + b * k[1] + d * k[2] - k[3]; if (o > 0) { a -= k[0] * o; b -= k[1] * o; d -= k[2] * o; } }
+      a *= rx; b *= ry; d *= rz;
+      const b2 = b * ct - a * nt, a2 = a * ct + b * nt;
+      return [x + a2 * c - d * n, y + b2, z + a2 * n + d * c];
+    });
+    const shade = 0.2 + rnd() * 0.12, warm = 0.03 + rnd() * 0.05;
+    for (let i = 0; i < F.length; i += 3) {
+      const A = pts[F[i]], B = pts[F[i + 1]], C = pts[F[i + 2]], top = ((A[1] + B[1] + C[1]) / 3 - y) / ry; // ‎-1..1
+      const g = shade * (0.86 + top * 0.3 + rnd() * 0.2);
+      tri(A, B, C, [g + warm, g + warm * 0.55, g - 0.02]);
+    }
+  };
   const R = spec.rocks, cu = Math.cos(R.dir), su = Math.sin(R.dir), cv = -su, sv = cu;
-  const rocksTop = [];
   for (let i = 0; i < R.n; i++) {
     const a = (rnd() - 0.5) * R.len, b = (rnd() - 0.5) * R.wid;
     const x = R.x + cu * a + cv * b, z = R.z + su * a + sv * b;
@@ -43,18 +62,12 @@ export function createRockslide(env, spec = SPEC) {
     const r = (0.9 + rnd() * 1.4) * (1.15 - 0.45 * edge);
     const g = env.H(x, z);
     const h = r * (0.75 + rnd() * 0.4);
-    const ang = rnd() * Math.PI;
-    const v = [];
-    for (let k = 0; k < 4; k++) {
-      const t = ang + (k * Math.PI) / 2, rr = r * (0.8 + rnd() * 0.4);
-      v.push([x + Math.cos(t) * rr, g + h * 0.25 * rnd(), z + Math.sin(t) * rr]);
-    }
-    const top = [x + (rnd() - 0.5) * r * 0.4, g + h, z + (rnd() - 0.5) * r * 0.4];
-    const bot = [x, g - 0.4, z];
-    const shade = 0.42 + rnd() * 0.18, warm = rnd() * 0.06;
-    const k = [shade + warm, shade + warm * 0.6, shade - 0.02];
-    for (let j = 0; j < 4; j++) { const p = v[j], q = v[(j + 1) % 4]; tri(p, q, top, k); tri(q, p, bot, k); }
-    rocksTop.push(g + h);
+    rock(x, g + h * 0.28, z, r * (0.8 + rnd() * 0.25), h * 0.5, r * (0.7 + rnd() * 0.3));
+  }
+  // שברים קטנים סביב הערימה — שהמפולת תיראה כמו מפולת ולא כמו אבנים שהונחו
+  for (let i = 0; i < 26; i++) {
+    const a = (rnd() - 0.5) * (R.len + 5), b = (rnd() - 0.5) * R.wid, x = R.x + cu * a + cv * b, z = R.z + su * a + sv * b, r = 0.16 + rnd() * 0.28;
+    rock(x, env.H(x, z) + r * 0.3, z, r, r * 0.7, r * 0.9);
   }
   // הרמפה: משטח משופע, שני צדדים וחזית בקצה (עפר)
   const P = spec.ramp, cr = Math.cos(P.dir), sr = Math.sin(P.dir), nx = -sr, nz = cr, hw = P.wid / 2;
@@ -64,8 +77,15 @@ export function createRockslide(env, spec = SPEC) {
   const A = [P.x + nx * hw, y0, P.z + nz * hw], B = [P.x - nx * hw, y0, P.z - nz * hw];
   const C = [ex - nx * hw, y1, ez - nz * hw], D = [ex + nx * hw, y1, ez + nz * hw];
   const Cb = [C[0], g1 - 0.3, C[2]], Db = [D[0], g1 - 0.3, D[2]];
-  const dirt = [0.55, 0.42, 0.28], dirtD = [0.42, 0.31, 0.2];
-  quad(A, D, C, B, dirt);           // המשטח (CCW מלמעלה)
+  const dirtD = [0.27, 0.185, 0.11];
+  // המשטח (CCW מלמעלה): רשת במישור אחד — עפר לא אחיד ושני פסי גלגלים כבושים
+  const at = (u, v) => [0, 1, 2].map((k) => (A[k] * (1 - v) + B[k] * v) * (1 - u) + (D[k] * (1 - v) + C[k] * v) * u);
+  const NU = 16, NV = 10;
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const v = (j + 0.5) / NV, track = Math.min(Math.abs(v - 0.35), Math.abs(v - 0.65)) < 0.06 ? 0.72 : 1;
+    const p = at(i / NU, j / NV), q = at((i + 1) / NU, j / NV), w = at((i + 1) / NU, (j + 1) / NV), o = at(i / NU, (j + 1) / NV);
+    for (const T of [[p, q, w], [p, w, o]]) { const m = track * (0.86 + rnd() * 0.28); tri(...T, [0.38 * m, 0.265 * m, 0.16 * m]); }
+  }
   tri(A, Db, D, dirtD); tri(B, C, Cb, dirtD); // הצדדים
   quad(D, Db, Cb, C, dirtD);        // החזית בקצה
   const geo = new THREE.BufferGeometry();
@@ -118,6 +138,6 @@ export function createRockslide(env, spec = SPEC) {
     group,
     set,
     on: () => on,
-    snapshot: () => ({ on, rocks: R.n, tris: pos.length / 9, ramp: { x: P.x, z: P.z, endX: Math.round(ex * 10) / 10, endZ: Math.round(ez * 10) / 10, rise: P.rise } }),
+    snapshot: () => ({ on, at: { x: R.x, z: R.z, r: R.wid / 2 + 3 }, rocks: R.n, tris: pos.length / 9, ramp: { x: P.x, z: P.z, endX: Math.round(ex * 10) / 10, endZ: Math.round(ez * 10) / 10, rise: P.rise } }),
   };
 }

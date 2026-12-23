@@ -3,8 +3,8 @@
 // ה-api יציב מרגע היצירה (מעביר אל המימוש אחרי init).
 import { createNpc } from './index.js';
 
-export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow', 'board', 'alight', 'riding', 'unride', 'seats', 'point', 'companion', 'lookOf', 'gesture'];
-const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false, board: null, alight: false, riding: null, unride: false, seats: [], point: false, companion: null, lookOf: null, gesture: false };
+export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow', 'board', 'alight', 'riding', 'unride', 'seats', 'point', 'companion', 'lookOf', 'gesture', 'hold', 'stage', 'prefetch'];
+const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false, board: null, alight: false, riding: null, unride: false, seats: [], point: false, companion: null, lookOf: null, gesture: false, hold: false, stage: null, prefetch: false };
 
 export default function create() {
   let inst = null;

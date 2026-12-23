@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../../tools/serve.mjs';
 import { parseKey } from './keyparse.mjs';
+import { hookPage } from './proghook.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const argv = process.argv.slice(2);
@@ -36,42 +37,13 @@ const SHOW_KEYS = flags.has('--keys');
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
-// בתוך הדף: הוו על התוכניות החדשות — מותקן ברגע ש-window.__TC3D נחשף (אחרי prewarm, לפני הפריים הראשון)
-function installHook(T) {
-  const R = T.api('render'), ren = R && R.renderer && R.renderer();
-  if (!ren) return;
-  const progs = ren.info.programs;
-  const H = (window.__cmp = { phase: 'frame0', list: [], lastMat: null, lastObj: null, base: progs.length });
-  const chain = (o) => { const n = []; for (let x = o; x && !x.isScene && n.length < 6; x = x.parent) n.push((x.name || x.type) + (x.isInstancedMesh ? '[I]' : x.isSkinnedMesh ? '[S]' : x.isBatchedMesh ? '[B]' : '')); return n.reverse().join('>'); };
-  const origGet = ren.properties.get;
-  ren.properties.get = function (o) { if (o && o.isMaterial) H.lastMat = o; return origGet.call(this, o); };
-  const origRBD = ren.renderBufferDirect;
-  ren.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) { H.lastObj = obj; H.lastMat = mat; return origRBD.call(this, cam, sc, geo, mat, obj, grp); };
-  const origPush = progs.push;
-  progs.push = function (...a) {
-    for (const p of a) {
-      const st = (new Error().stack || '').split('\n').slice(2).map((s) => s.trim().replace(/^at /, '').replace(/ \(.*\)$/, '')).filter((s) => !/^(Array|new|Object)\b/.test(s));
-      const viaCompile = st.some((s) => /\bcompile/.test(s));
-      const m = H.lastMat, o = viaCompile ? null : H.lastObj;
-      H.list.push({
-        phase: H.phase, name: p.name, key: p.cacheKey,
-        mat: m ? (m.name || '') + '(' + m.type + ')' : '?',
-        obj: o ? chain(o) : viaCompile ? '(compile)' : '?',
-        stack: st.slice(0, 7).join(' < '),
-      });
-    }
-    return origPush.apply(this, a);
-  };
-}
-
 async function openPage(tod, extra = '') {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(300000);
   const logs = [], errors = [];
   page.on('console', (m) => { const t = m.text(); if (/קומפילציה מראש/.test(t)) logs.push(t); if (m.type() === 'error') errors.push(t.slice(0, 200)); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.addInitScript(`(() => { const install = ${installHook.toString()}; let v;
-    Object.defineProperty(window, '__TC3D', { configurable: true, get: () => v, set(x) { v = x; try { install(x); } catch (e) { console.error('hook', e && e.message); } } }); })()`);
+  await hookPage(page); // הוו המשותף (proghook.mjs)
   await page.goto(server.url + `?test&nosave&rq=${Q}&tod=${tod}${extra}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 300000 });
   const prewarm = await page.evaluate(() => ({ ready: window.__cmp ? window.__cmp.base : -1 }));
@@ -117,8 +89,8 @@ const SCN = {
   home: { tod: 12, run: () => {
     const T = window.__TC3D, H = T.api('home'), ph = (n) => { window.__cmp.phase = n; };
     T.step(5);
-    ph('door'); const d = H.info().door; T.api('player').teleport(d.x, d.z, d.heading); T.step(30);
-    ph('enter'); T.input.tap('action'); T.step(30);
+    ph('door'); const d = H.info().door; T.api('player').teleport(d.x, d.z + 0.6, d.heading); T.step(30);
+    ph('enter'); T.input.hold('up'); for (let i = 0; i < 180 && !H.inside(); i++) T.step(1); T.input.release('up'); T.step(30); // בהליכה דרך הדלת
     ph('walk'); T.input.hold('up'); T.step(90); T.input.release('up');
     ph('basement'); H.walkTo(-7.3, 0.89, -Math.PI / 2, 'basement'); T.step(30);
     ph('night'); T.setTime(22); T.step(30);

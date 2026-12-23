@@ -4,11 +4,11 @@ const CAUSE = {
   save: 'שמירה', script: 'קוד מחוץ לפריים', layout: 'עדכון המסכים (DOM)', gpu: 'כרטיס המסך / הדפדפן', outside: 'מחוץ למשחק (לא ידוע)', slow: 'קצב נמוך קבוע', mixed: 'פריים כבד (כמה מערכות יחד)',
 };
 export const causeName = (c) => CAUSE[c] || c;
-const AUD = { underrun: 'השמע נקטע ברמקול', suspended: 'השמע הושהה', 'voice-cut': 'משפט נעצר באמצע', late: 'קטע התחיל באיחור', cut: 'קטע נעצר באמצע', stream: 'שידור חי / יוטיוב נתקע', source: 'תחנה עברה לגיבוי' };
+const AUD = { underrun: 'השמע נקטע ברמקול', suspended: 'השמע הושהה', 'voice-cut': 'משפט נחתך באמצע', 'voice-soft': 'דיבור נעצר בסוף מילה או משפט', late: 'קטע התחיל באיחור', cut: 'קטע נעצר באמצע', stream: 'שידור חי / יוטיוב נתקע', source: 'תחנה עברה לגיבוי' };
 export const audioName = (k) => AUD[k] || k;
 const WHY = {
   station: 'הוחלפה תחנה', 'exit-car': 'יציאה מהרכב', mission: 'שלב במשימה', call: 'שיחה אחרת התחילה', replaced: 'קול אחר החליף אותו', skip: 'השחקן דילג', timeout: 'עבר הזמן', error: 'שגיאה', pause: 'הפסקה', load: 'טעינת שמירה',
-  mode: 'מעבר מסך', unknown: 'לא ידוע', 'with-stall': 'בזמן שהמשחק נתקע', 'no-stall': 'בלי תקיעה במשחק', buffer: 'חיכה לרשת', fail: 'נכשל', end: 'חזר',
+  mode: 'מעבר מסך', unknown: 'לא ידוע', 'with-stall': 'בזמן שהמשחק נתקע', 'no-stall': 'בלי תקיעה במשחק', buffer: 'חיכה לרשת', fail: 'נכשל', stop: 'המשחק עצר', flash: 'מבזק', end: 'חזר',
 };
 const why = (w) => WHY[w] || w;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -60,6 +60,7 @@ export function buildReport(S, prev) {
   L.push('=== דוח תקיעות — טורבו סיטי 3D ===');
   L.push(`גרסה ${S.build} · טעינה ${secs(S.loadMs)}`);
   L.push(`מחשב: ${E.gpu} · ${E.cores} ליבות · ${E.mem || '?'} GB · ${E.browser} · חלון ${E.screen}${E.canvas ? ` · תמונה ${E.canvas}` : ''} · איכות ${QN[E.quality] || E.quality}${S.heap > 10 ? ` · זיכרון ${S.heap} MB` : ''} · ניקויים ${S.gcN || 0}`);
+  if (E.pipe) L.push(`צינור הציור: ${{ new: 'חדש', old: 'ישן', direct: 'ישיר (איכות נמוכה)' }[E.pipe.name] || E.pipe.name}${E.pipe.fault ? ` · עבר מהחדש: ${E.pipe.fault}` : ''}`);
   if (S.last && S.last.n) L.push(`הדקה האחרונה: ${S.last.fps} fps · הפריים הארוך ${S.last.max} מ"ש`);
   L.push(...session(S, true));
   if (prev && prev.frames) L.push('', `--- לפני הרענון${prev.build !== S.build ? ' (גרסה ' + prev.build + ')' : ''} ---`, ...session(prev, false));

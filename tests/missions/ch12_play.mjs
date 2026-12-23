@@ -17,6 +17,7 @@ import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 const argv = process.argv.slice(2);
 const UPTO = (argv.find((a) => a.startsWith('--upto=')) || '--upto=m10').slice(7);
 const SHOTS_ON = argv.includes('--shots');
+const FLOW = argv.includes('--newgame') || argv.includes('--flow'); // המעברים האמיתיים (שיחה, חיתוך לבוקר) גם בהתחלה מאמצע הסיפור
 const FROM = (argv.find((a) => a.startsWith('--from=')) || '').slice(7);
 const STEP = +((argv.find((a) => a.startsWith('--step=')) || '').slice(7) || 0); // עם --from: מתחילים מהשלב הזה (start force) // לניפוי: מדלגים (complete) על מה שלפני
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'playthrough'));
@@ -134,7 +135,7 @@ const page = await browser.newPage({ viewport: { width: 192, height: 108 }, devi
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + '?test&rstill' + (argv.includes('--newgame') ? '&chain' : ''));
+await page.goto(server.url + '?test&rstill' + (FLOW ? '&flow' : ''));
 await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
 await page.addScriptTag({ content: BOT });
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -201,7 +202,8 @@ async function walkTo(t) {
 }
 async function driveTo(t, o = {}) {
   const s = await st();
-  const pts = roadPath({ x: s.p.x, z: s.p.z }, t);
+  let pts = roadPath({ x: s.p.x, z: s.p.z }, t);
+  if (o.race) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); const d = Math.hypot(t.x - s.p.x, t.z - s.p.z); if (L > d * 2 + 60) pts = [[s.p.x, s.p.z], [t.x, t.z]]; } // נקודת ביקורת קרובה: לא מקיפים את כל המסלול
   return ev(([pts, o]) => window.__bot.drive(pts, { ...o }), [pts, o]);
 }
 async function waitChange(maxTicks = 60 * 120) {
@@ -215,12 +217,26 @@ async function waitChange(maxTicks = 60 * 120) {
   return n;
 }
 
+// משימות הבית והמוסך שברצף (h1 אחרי m05…) — לא שלנו: נסגרות כאן, כדי שהמשימה הבאה של הפרק תיפתח. נרשם בהערות
+async function skipHome(id) {
+  for (let k = 0; k < 40; k++) {
+    const r = await ev((id) => { const T = window.__TC3D, M = T.api('missions'), a = M.active(); if (a && a.id === id) return 'here'; if (M.available().some((q) => q.id === id)) return 'open'; const h = (a && /^[hg]\d/.test(a.id) && a.id) || (!a && (M.available().find((q) => /^[hg]\d$/.test(q.id)) || {}).id); if (!h) return null; if (!a) M.start(h, { force: true }); T.step(20); if (M.active() && M.active().id === h) M.complete(); T.step(60); return h; }, id);
+    if (r === 'here' || r === 'open') return;
+    if (r) notes.push(`${id}: ${r} נסגרה בלי לשחק`); else await step(60);
+  }
+}
+
 async function playMission(id) {
+  if (FLOW) await skipHome(id);
   let s = await st();
   const running = s.a && s.a.id === id; // כבר התחילה לבד (משחק חדש / שרשור)
   // מחכים שתהיה זמינה (delay)
   let waited = 0;
   while (!running && !s.avail.some((a) => a.id === id) && !(s.a && s.a.id === id) && waited < 60 * 180) { await step(60); waited += 60; s = await st(); }
+  // עם מעברים (?flow) המשימה מתחילה לבד — או שהטלפון מצלצל ועונים ב-G
+  // הקול רץ בזמן אמת והמשחק מהר ממנו: קודם מחכים ששורות הסיום של המשימה הקודמת ייגמרו (עד דקה וחצי אמת), ואז סופרים
+  if (FLOW) for (let k = 0; k < 300 && !(s.a && s.a.id === id) && await ev(() => window.__TC3D.api('audio').speaking() || window.__TC3D.api('missions')._comms.busy()); k++) { await page.waitForTimeout(300); await step(20); s = await st(); }
+  if (FLOW) for (let k = 0; k < 90 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (!(s.a && s.a.id === id)) await ev(() => { if (/G לענות|G — לחזור/.test(document.body.textContent)) window.__TC3D.input.tap('mission'); }); }
   const auto = s.a && s.a.id === id;
   const av = auto ? { x: null } : s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false, 'לא נפתחה אחרי ' + Math.round(waited / 60) + ' שנ׳'); return false; }
@@ -252,6 +268,15 @@ async function playMission(id) {
     if (k !== last) { log(`${((s.tick - t0) / 60).toFixed(0).padStart(4)} שנ׳ · ${s.a.stepId} ${s.a.type}${s.a.phase ? '/' + s.a.phase : ''}${s.a.need ? ' need=' + s.a.need : ''}${s.a.intro ? ' (פתיח)' : ''} — "${s.a.objective}"${s.a.target ? ` → ${Math.round(s.a.target.x)},${Math.round(s.a.target.z)} r${s.a.target.radius}` : ''}${s.ui.gps ? '' : ' [בלי GPS]'}`); last = k; same = 0; await shot(id + '_' + String(guard).padStart(3, '0') + '_' + s.a.stepId.replace(/.*\./, '') + '_' + (s.a.phase || '') + (s.a.need ? '_need-' + s.a.need : '') + (s.a.intro ? '_intro' : '')); } else same++;
     if (same > (['chase', 'follow', 'race'].includes(s.a.type) ? 400 : 25)) { notes.push(`${id}: תקוע ב-${k}`); break; }
     const a = s.a;
+    // בתוך מבנה (city/rooms): הולכים אל R.goal של השלב (זמן הליכה אמיתי), לוחצים F אם צריך; אין יעד — מחכים, או יוצאים
+    const room = await ev(() => { const C = window.__TC3D.api('city'), RM = C.rooms && C.rooms(); if (!RM || RM.state() === 'out') return null; const r = RM.R(), p = RM.pos(); return r ? { locked: !!r.locked, goal: r.goal || null, p } : { locked: true }; });
+    if (room) {
+      if (room.goal && !room.locked) { const d = Math.hypot(room.goal.x - room.p.x, room.goal.z - room.p.z); await step(Math.round((d / 2.2) * 60) + 10); await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, room.goal); await step(20); if (room.goal.act) await ev(() => window.__TC3D.input.tap('action')); }
+      await page.waitForTimeout(60); await step(60);
+      if (!room.goal && !room.locked && !a.intro && (a.need || a.target || /^צא /.test(a.objective || ''))) await ev(() => window.__TC3D.api('city').rooms().exit());
+      same = 0; continue;
+    }
+    if (a.target && /^הכניסה ל(בית החולים|תחנה|מגה־מוטורס)$|^המיון$|^החנות של התחנה$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((l) => window.__TC3D.api('city').rooms().enter(/חנות/.test(l) ? 'fuel_3' : /תחנה/.test(l) ? 'radio' : /מגה/.test(l) ? 'mega' : 'hospital', { door: l === 'המיון' ? 'er' : 'main' }), a.target.label); await step(10); continue; }
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
     if (s.vid) lastVid = s.vid;
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
@@ -279,7 +304,7 @@ async function playMission(id) {
           await step(30);
           if (n === 90) await shot(id + '_' + String(guard).padStart(3, '0') + '_' + a.stepId.replace(/.*\./, '') + '_hold');
           const b = (await st()).a;
-          if (!b || b.id !== id || b.stepId !== a.stepId || b.phase !== a.phase || (n > 30 && !/F —|%|…/.test(b.objective || ''))) break;
+          if (!b || b.id !== id || b.stepId !== a.stepId || (b.phase !== a.phase && !/%/.test(b.objective || '')) || (n > 30 && !/F —|%|…/.test(b.objective || ''))) break;
         }
         await ev(() => window.__TC3D.input.release('action'));
       } else { await ev(() => window.__TC3D.input.tap('action')); await step(30); }
@@ -379,10 +404,15 @@ try {
   await shot('00_start');
   for (const id of order) {
     if (FROM && id < FROM) {
-      await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); window.__TC3D.step(5); M.complete(); window.__TC3D.step(5); }, id);
+      await ev((id) => { // עם המעברים המשימה הבאה מתחילה לבד — חוזרים עד שזאת באמת נרשמה כגמורה
+        const T = window.__TC3D, M = T.api('missions');
+        for (let k = 0; k < 40 && !M.progress().done.includes(id); k++) { const a = M.active(); if (!a) M.start(id, { force: true }); else if (a.id !== id) M.abort(); T.step(10); if (M.active() && M.active().id === id) M.complete(); T.step(20); }
+      }, id);
       continue;
     }
     if (FROM && id === FROM) {
+      // שורות הסיום של כל מה שדילגנו עליו נגמרות קודם (אחרת הטלפון של המשימה הזאת מחכה אחריהן)
+      if (FLOW) for (let k = 0; k < 120 && await ev(() => window.__TC3D.api('audio').speaking() || window.__TC3D.api('missions')._comms.busy()); k++) await step(60);
       // ליד הסמן, ברכב
       await step(60 * 70);
       const av = (await st()).avail.find((a) => a.id === id);

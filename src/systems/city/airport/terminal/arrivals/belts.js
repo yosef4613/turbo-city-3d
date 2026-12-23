@@ -21,17 +21,23 @@ function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= 
 // גאומטריה של מזוודה שוכבת (לבן — נצבע בצבע המופע), פס כהה וידית
 function bagGeometry() {
   const B = createBuilder();
-  B.box(0.55, 0.26, 0.4, 0, 0.13, 0, '#f2f2f2', TK.fabric);
-  B.box(0.56, 0.035, 0.41, 0, 0.14, 0, '#3a3a3a', TK.plain);
-  B.box(0.16, 0.04, 0.03, 0, 0.2, 0.215, '#202020', TK.plain);
-  for (const sx of [-0.2, 0.2]) B.box(0.03, 0.04, 0.03, sx, 0.0, -0.15, '#202020', TK.plain);
+  // גוף קשיח עם פינות קטומות, צלעות, רוכסן כהה, גלגלים, ידית ותווית טיסה
+  B.box(0.55, 0.2, 0.36, 0, 0.13, 0, '#e8e8e8', TK.fabric);
+  B.box(0.51, 0.26, 0.32, 0, 0.13, 0, '#f6f6f6', TK.fabric, 0, { bottom: 1 });
+  for (let i = 0; i < 4; i++) B.box(0.5, 0.014, 0.028, 0, 0.262, -0.105 + i * 0.07, '#c9c9c9', TK.fabric, 0, { bottom: 1 });
+  B.box(0.556, 0.02, 0.366, 0, 0.13, 0, '#2a2a2a', TK.plain, 0, { top: 1, bottom: 1 });
+  B.box(0.16, 0.035, 0.025, 0, 0.18, 0.19, '#181818', TK.plain);
+  for (const sz of [-0.13, 0.13]) B.box(0.05, 0.055, 0.035, -0.29, 0.06, sz, '#141414', TK.plain);
+  B.box(0.06, 0.004, 0.11, 0.18, 0.272, 0.04, '#ffffff', TK.plain, 0.3, { bottom: 1 });
   return B.build();
 }
 // מזוודה עומדת על גלגלים עם ידית נשלפת (לדמות שגוררת)
 function rollerGeometry() {
   const B = createBuilder();
-  B.box(0.4, 0.55, 0.24, 0, 0.36, 0, '#f2f2f2', TK.fabric);
-  B.box(0.41, 0.03, 0.25, 0, 0.36, 0, '#3a3a3a', TK.plain);
+  B.box(0.4, 0.51, 0.2, 0, 0.36, 0, '#e8e8e8', TK.fabric);
+  B.box(0.36, 0.55, 0.24, 0, 0.36, 0, '#f6f6f6', TK.fabric);
+  for (let i = 0; i < 4; i++) B.box(0.026, 0.48, 0.012, -0.12 + i * 0.08, 0.36, 0.124, '#c9c9c9', TK.fabric);
+  B.box(0.406, 0.52, 0.016, 0, 0.36, 0, '#2a2a2a', TK.plain);
   for (const sx of [-0.15, 0.15]) { B.box(0.02, 0.5, 0.02, sx * 0.6, 0.86, -0.1, '#2a2a2a', TK.metal); B.box(0.05, 0.08, 0.05, sx, 0.05, -0.08, '#111', TK.plain); }
   B.box(0.22, 0.03, 0.03, 0, 1.11, -0.1, '#111', TK.plain);
   return B.build();
@@ -51,7 +57,7 @@ function trolleyPropGeometry() {
 export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMat = null } = {}) {
   const Y = LOWER_Y;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 }); mat.fog = false;
-  const slatMat = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.45, metalness: 0.55 }); slatMat.fog = false;
+  const slatMat = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.82, metalness: 0 }); slatMat.fog = false;
   const bagGeo = bagGeometry();
   const slatGeo = new THREE.BoxGeometry(1.18, 0.05, SLAT - 0.04);   // x — לרוחב הסרט, z — בכיוון התנועה
   const disp = [mat, slatMat, bagGeo, slatGeo];
@@ -210,6 +216,8 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     tex,
     uvOf(name) { const r = RECT[name]; if (!r) return null; return [r[0] / 1024, 1 - (r[1] + r[3]) / 512, (r[0] + r[2]) / 1024, 1 - r[1] / 512]; },
     prefill,
+    // כניסה חדשה לטרמינל (המקום נשאר בזיכרון): סרטים ריקים, שערים סגורים, ומונה המזוודות מתחילת הכניסה
+    reset(now) { emitted.clear(); lastNow = now; bags.count = 0; for (const b of belts) { b.list.length = 0; b.pend = 0; b.emitT = 0; b.seq = 0; } for (const g of gates) g.open = g.want = 0; },
     // סרט "פעיל": יש עליו מזוודות, מזוודות בדרך מעגלה, או טיסה שנחתה ובדרך אליו — רק שם עומדים נוסעים ומחכים
     activeBelt(n) {
       const b = belts.find((x) => x.c.n === n);

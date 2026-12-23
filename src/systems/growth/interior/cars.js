@@ -1,6 +1,7 @@
 // מוסך מבפנים — רכבים אמיתיים (r4-gfx-inside2): אותם דגמים שנוסעים בעיר (vehicles/mesh_car.js, רמת הפירוט הבינונית), ממוזגים
 // לרשת של החדר עם סוגי החומר של הפנים (SURF): צבע רכב מבריק, זכוכית, גומי, חישוקים, פנסים. בלי קריאת ציור לכל רכב.
-// addCar(G, type, color, {x, y, z, yaw, s, lod, hood}) — מוסיף לבונה G (Geo של העיר). הכיוון: חזית הרכב ל-‎-z כש-yaw=0 (כמו carGeo).
+// map — המרת סוג החומר (SURF) לחומר אחר (החזיתות של העיר: K); לא חל על openHood.
+// addCar(G, type, color, {x, y, z, yaw, s, lod, hood, map}) — מוסיף לבונה G (Geo של העיר). הכיוון: חזית הרכב ל-‎-z כש-yaw=0 (כמו carGeo).
 import { col, Geo } from '../../city/geo.js';
 import { mkInfo } from '../../vehicles/specs.js';
 import { buildCar, buildWheel } from '../../vehicles/mesh_car.js';
@@ -22,19 +23,22 @@ export function carType(color, o = {}) {
 }
 export function carInfo(type) { return mkInfo(type) || mkInfo('sedan'); }
 
-export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lod = 1, hood = false } = {}) {
+export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lod = 1, hood = false, map = null, decals = null } = {}) {
   const info = carInfo(type), M = buildCar(info, lod), body = col(color), c = Math.cos(yaw) * s, sn = Math.sin(yaw) * s, c1 = Math.cos(yaw), s1 = Math.sin(yaw);
   const g0 = G.count;
   const put = (P, N, i, r, g, b, kind, ox = 0, oy = 0, oz = 0, flip = 1) => {
     const px = P[i * 3] * flip + ox, py = P[i * 3 + 1] + oy, pz = P[i * 3 + 2] * flip + oz, nx = N[i * 3] * flip, ny = N[i * 3 + 1], nz = N[i * 3 + 2] * flip;
-    G.v(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c, nx * c1 + nz * s1, ny, -nx * s1 + nz * c1, r, g, b, 0, 0, kind, 0, 0, 0);
+    G.v(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c, nx * c1 + nz * s1, ny, -nx * s1 + nz * c1, r, g, b, 0, 0, map ? map(kind) : kind, 0, 0, 0);
   };
   { // הגוף
     const A = M.shell.attributes, P = A.position.array, N = A.normal.array, C = A.aPaint.array, O = A.aAO && A.aAO.array, n = A.position.count;
     for (let i = 0; i < n; i++) { const m = C[i * 4 + 3] > 0.5, o = O ? 0.35 + 0.65 * O[i] : 1; const r = m ? body[0] : C[i * 4], g = m ? body[1] : C[i * 4 + 1], b = m ? body[2] : C[i * 4 + 2]; put(P, N, i, r * o, g * o, b * o, m ? SURF.carpaint : r + g + b > 1.2 ? SURF.chrome : SURF.rubber); }
   }
   { const A = M.glass.attributes, P = A.position.array, N = A.normal.array, T = A.aTint && A.aTint.array, n = A.position.count; for (let i = 0; i < n; i++) { const lens = T && T[i] < 0.5; put(P, N, i, lens ? 0.6 : 0.022, lens ? 0.62 : 0.032, lens ? 0.62 : 0.042, SURF.glass); } }
-  if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array, n = A.position.count; for (let i = 0; i < n; i++) { const q = LAMP[Math.round(Gq[i])] || LAMP[0]; put(P, N, i, q[0], q[1], q[2], SURF.glass); } }
+  if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array, n = A.position.count; for (let i = 0; i < n; i++) {
+    // קבוצה 10 — כיתוב מאטלס הלוחיות (הלוגו של טורבו): לא צבע אלא טקסטורה — נאסף ל-decals {P, N, UV}, ובלעדיו מדולג
+    if (Gq[i] > 9.5) { if (decals) { const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], nx = N[i * 3], nz = N[i * 3 + 2]; decals.P.push(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c); decals.N.push(nx * c1 + nz * s1, N[i * 3 + 1], -nx * s1 + nz * c1); decals.UV.push(A.uv.getX(i), A.uv.getY(i)); } continue; }
+    const q = LAMP[Math.round(Gq[i])] || LAMP[0]; put(P, N, i, q[0], q[1], q[2], SURF.glass); } }
   { const W = buildWheel(info.r, info.tw, info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy'), Math.max(1, lod), info), A = W.attributes, P = A.position.array, N = A.normal.array, C = A.color.array, R = A.aMR.array, n = W.index ? W.index.count : A.position.count, X = W.index && W.index.array;
     for (const w of M.wheels || []) for (let q = 0; q < n; q++) { const i = X ? X[q] : q; put(P, N, i, C[i * 3], C[i * 3 + 1], C[i * 3 + 2], R[i * 2] > 0.4 ? SURF.metal : SURF.rubber, w.x, w.y, w.z, w.left ? -1 : 1); } }
   if (hood) openHood(G, info, M, color, { x, y, z, yaw, s });

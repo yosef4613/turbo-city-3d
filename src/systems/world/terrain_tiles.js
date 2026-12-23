@@ -254,9 +254,57 @@ export function createTerrainTiles({ material, masks, test, log }) {
     m.userData.tcShadowSet = true;
     m.userData.shadowMinDist = 400; // רק בשכבת הצל הרחוקה (render/shadows.js)
     m.onAfterRender = onMainDrawn;
+    sortFar(m, parts, I);
     freeze(m);
     group.add(m);
     return m;
+  }
+  // r4-fast2x: far הוא רשת אחת לכל המפה (~100 אלף משולשים), וקודם צויר כולו תמיד, גם מה שמאחורי המצלמה. עכשיו האינדקס
+  // שמור ב-4 סדרים (החלקים ממוינים לאורך 4 כיוונים), ולפני כל ציור נבחר הסדר שבו הטווח הרציף שמכסה את כל החלקים
+  // שבחרוט הראייה הוא הקצר ביותר. אותה קריאת ציור אחת, אותם פיקסלים, ~45% מהמשולשים בממוצע. מעבר הצל — תמיד הכול
+  // (גבעה מחוץ למסך עדיין מטילה צל לתוכו). בלי הקצאות בפריים.
+  const FAR_DIRS = 4;
+  function sortFar(m, parts, I) {
+    const g = m.geometry, n = parts.length, orders = [];
+    const box = parts.map((p) => { const b = new THREE.Box3().setFromArray(p.pos); return b.expandByScalar(0.5); });
+    const cx = box.map((b) => (b.min.x + b.max.x) / 2), cz = box.map((b) => (b.min.z + b.max.z) / 2);
+    const src = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) src[i + 1] = src[i] + parts[i].idx.length;
+    const Arr = g.attributes.position.count > 65535 ? Uint32Array : Uint16Array;
+    for (let k = 0; k < FAR_DIRS; k++) {
+      const c = Math.cos(Math.PI * k / FAR_DIRS), sn = Math.sin(Math.PI * k / FAR_DIRS);
+      const ord = Int16Array.from(parts.map((_, i) => i).sort((a, b) => (cx[a] - cx[b]) * c + (cz[a] - cz[b]) * sn || a - b));
+      const J = new Arr(I.length), off = new Int32Array(n + 1);
+      for (let j = 0; j < n; j++) {
+        const i = ord[j];
+        J.set(I.subarray(src[i], src[i + 1]), off[j]);
+        off[j + 1] = off[j] + src[i + 1] - src[i];
+      }
+      orders.push({ ord, off, attr: new THREE.BufferAttribute(J, 1) });
+    }
+    const vis = new Uint8Array(n), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+    const all = () => { g.setIndex(orders[0].attr); g.setDrawRange(0, I.length); };
+    all();
+    m.onBeforeShadow = all;
+    m.onBeforeRender = (renderer, scene, camera) => {
+      if (camera.isArrayCamera || camera.isCubeCamera) { all(); return; }
+      pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      fr.setFromProjectionMatrix(pm, camera.coordinateSystem, camera.reversedDepth);
+      // אריח שמוצג בפירוט גבוה (hide) — השיידר ממילא מוחק אותו כאן
+      for (let i = 0; i < n; i++) vis[i] = (parts[i].tile < 64 && hide[parts[i].tile]) || !fr.intersectsBox(box[i]) ? 0 : 1;
+      let best = null, b0 = 0, bn = Infinity;
+      for (let k = 0; k < FAR_DIRS; k++) {
+        const O = orders[k];
+        let a = 0, b = n - 1;
+        while (a < n && !vis[O.ord[a]]) a++;
+        if (a === n) { best = O; b0 = 0; bn = 0; break; }
+        while (!vis[O.ord[b]]) b--;
+        const len = O.off[b + 1] - O.off[a];
+        if (len < bn) { best = O; b0 = O.off[a]; bn = len; }
+      }
+      g.setIndex(best.attr); g.setDrawRange(b0, bn);
+      stats.farTris = bn / 3;
+    };
   }
   function buildFar() {
     if (!farMat) return;
@@ -579,6 +627,16 @@ export function createTerrainTiles({ material, masks, test, log }) {
     stats,
     prepare,
     update,
+    // אריחים שהנקודה בתוכם או עד 60 מ' מהם, ועוד לא מוצגים ברמה הקרובה
+    nearPending(x, z) {
+      const s0 = lowMode ? 3 : 0;
+      let n = 0;
+      for (const t of tiles) {
+        const dx = Math.max(t.x0 - x, 0, x - (t.x0 + TILE)), dz = Math.max(t.z0 - z, 0, z - (t.z0 + TILE));
+        if (dx * dx + dz * dz < 60 * 60 && t.cur !== s0) n++;
+      }
+      return n;
+    },
     dispose() {
       for (const w of workers) w.terminate();
       workers.length = 0; ready.length = 0;

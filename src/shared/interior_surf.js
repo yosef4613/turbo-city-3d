@@ -13,13 +13,13 @@
 //          שליליים: משטח של חדר (קיר/רצפה/תקרה — הצללה בפינות); 0: בלי שניהם.
 //   aFac = המרחק במטרים מהפינה של הפאה, לאורך u ולאורך v.
 import * as THREE from 'three';
-import { triMaxEdge2 } from '../systems/city/geo.js';
 import { OCC_KEY, OCC_W_UNIFORMS, occBody } from './interior_cam.js';
 
 export const SURF = {
   paint: 0, concrete: 1, epoxy: 2, plaster: 3, wood: 4, metal: 5, tile: 6, brick: 7, fabric: 8, carpet: 9, rubber: 10,
   glass: 11, marble: 12, carpaint: 13, planks: 14, block: 15, rib: 16, leaf: 17, card: 18, peg: 19, glow: 20, stone: 21,
   facade: 22, asphalt: 23, terrazzo: 24, leather: 25, skin: 26, chrome: 27, books: 28, sky: 29, gold: 30, grass: 31, mirror: 32,
+  packs: 40, // אריזות מוצרים צמודות על מדף (חנויות): aPar.w — רוחב אריזה במטרים (0.05–0.49)
 };
 
 // ---------- טקסטורת הרעש (פעם אחת) ----------
@@ -281,6 +281,12 @@ else if (k < 28.5) { // גבי ספרים: רוחב וגוון לכל ספר, פ
 } else if (k < 29.5) { emis = mix(vec3(0.02, 0.035, 0.07), uSkyC * (0.75 + 0.35 * clamp(1.0 - vLoc.y / 40.0, 0.0, 1.0)), uDay); }
 else if (k < 30.5) { gl = 0.8; mt = 1.0; base *= 0.9 + 0.2 * ta.a; }
 else if (k < 31.5) { base *= 0.6 + 0.6 * ta.r + 0.3 * ta.g; base *= mix(0.12, 1.0, uDay); emis = base * 0.6; }
+else if (k > 39.5 && k < 40.5) { // מדף מוצרים: גוון, תווית וגובה לכל אריזה; ביניהן — צל המדף
+  float w = max(vPar.w, 0.05), c = floor(uv.x / w), r = floor(vLoc.y * 3.0), h = sh1(vec2(c, r)), h2 = sh1(vec2(floor(c / 3.0), r + 7.0)), f = fract(uv.x / w), v = vPar.z > 0.05 && abs(N.y) < 0.6 ? vFac.y / vPar.z : 0.5, near = 1.0 - smoothstep(0.35, 0.9, px / w);
+  base = mix(base, base.brg, step(0.62, h2)); base = mix(base, vec3(0.62, 0.58, 0.5), step(0.82, h2)); base *= 0.75 + 0.5 * h;
+  float lab = step(0.16, f) * step(f, 0.84) * step(0.3, v) * step(v, 0.62); base = mix(base, mix(vec3(0.7, 0.67, 0.6), base.gbr * 0.6, step(0.5, h)), lab * 0.75 * near);
+  base *= mix(0.85, 0.55 + 0.6 * sin(f * 3.1416), near); base *= mix(1.0, 0.12, max(step(0.78 + 0.24 * h, v), 1.0 - step(0.05, f)) * near); gl = 0.2;
+}
 else { gl = 1.0; mt = 1.0; }
 
 // ---- הצללה ----
@@ -363,13 +369,23 @@ export function markBox(G, start, x, y0, z, w, d, h, yaw, kind) {
 export function markKind(G, start, kind) { for (let i = start; i < G.count; i++) { G.q[i * 4] = kind; G.q[i * 4 + 1] = 0; G.q[i * 4 + 2] = 0; G.q[i * 4 + 3] = 0; } }
 
 // סדר ציור בתוך הרשת: חפצים קודם, משטחים גדולים (רצפה, קירות, תקרה) בסוף — פחות פיקסלים שמחושבים פעמיים. מחזיר BufferGeometry
-export function buildSorted(G, big = 2.6) {
+// ריבוע הצלע הארוכה של משולש (כמו ב-city/geo.js; כאן בלי ייבוא — הקובץ הזה בקובץ בנייה משלו, בלי תלות בעיר)
+function triMaxEdge2(src, i) {
+  const P = src.p, a = i * 3, x0 = P[a], y0 = P[a + 1], z0 = P[a + 2], x1 = P[a + 3], y1 = P[a + 4], z1 = P[a + 5], x2 = P[a + 6], y2 = P[a + 7], z2 = P[a + 8];
+  const A = (x1 - x0) ** 2 + (y1 - y0) ** 2 + (z1 - z0) ** 2, B = (x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2, C = (x0 - x2) ** 2 + (y0 - y2) ** 2 + (z0 - z2) ** 2;
+  return A > B ? (A > C ? A : C) : B > C ? B : C;
+}
+export function buildSorted(G, big = 2.6) { const it = buildSortedSteps(G, big); let r; do r = it.next(); while (!r.done); return r.value; }
+// אותו דבר בצעדים (core/interior_loader.js): כל מאפיין — צעד
+export function* buildSortedSteps(G, big = 2.6) {
   const n = G.count, b2 = big * big, tag = new Uint8Array(n / 3); let nb = 0;
   for (let i = 0, t = 0; i < n; i += 3, t++) if (triMaxEdge2(G, i) > b2) { tag[t] = 1; nb++; }
+  yield;
   const b = n - nb * 3;
-  const pick = (src, k) => { const o = new Float32Array(n * k); let x = 0, y = b; for (let t = 0; t < n / 3; t++) { const d = tag[t] ? y : x; o.set(src.subarray(t * 3 * k, t * 3 * k + 3 * k), d * k); if (tag[t]) y += 3; else x += 3; } return o; };
-  G.p = pick(G.p, 3); G.n = pick(G.n, 3); G.c = pick(G.c, 3); G.f = pick(G.f, 2); G.q = pick(G.q, 4); G.cap = n;
-  return G.build();
+  const pick = (src, k) => { const o = new Float32Array(n * k), w = k * 3; let x = 0, y = b * k; for (let t = 0, i = 0; t < n / 3; t++) { if (tag[t]) for (let e = 0; e < w; e++) o[y++] = src[i++]; else for (let e = 0; e < w; e++) o[x++] = src[i++]; } return o; };
+  for (const [a, k] of [['p', 3], ['n', 3], ['c', 3], ['f', 2], ['q', 4]]) { G[a] = pick(G[a], k); yield; }
+  G.cap = n;
+  return yield* G.buildSteps();
 }
 
 // ---------- סימון עדין לפעולות (F): טבעת זהב דקה על הרצפה, שנושמת לאט ומתבהרת כשקרובים ----------
@@ -388,3 +404,16 @@ export function createActionMarks(actions, { layer = 0, y = 0.02 } = {}) {
   m.color.set(0xffffff); set(-1);
   return { mesh, update(t, nearest) { m.opacity = 0.34 + 0.16 * Math.sin(t * 2.2); set(nearest ? list.indexOf(nearest) : -1); }, dispose() { g.dispose(); m.dispose(); mesh.dispose(); } };
 }
+
+// ---------- יוסף בלילה, במקום שמצויר בשכבה של העיר (הבתים, מגדל הרקיע) ----------
+// החומר שלו (player/onepass.js) מקבל שם רק את אור השמיים — כחול וכהה. מגבירים את המילוי החם ומחלישים את החזר השמיים. nf — לילה 0..1
+let HM = null, hmT = 0, HW = null;
+export function lightHero(scene, nf) {
+  if (!scene) return;
+  if (!(HM && HM.parent && HM.material && HM.material.name === 'yosef-onepass') && ++hmT % 6 === 1) { HM = null; scene.traverse((o) => { if (!HM && o.isMesh && o.material && o.material.name === 'yosef-onepass') HM = o; }); } // חיפוש נדיר
+  const m = HM && HM.parent ? HM.material : null, f = m && m.userData.fill;
+  if (!f) return;
+  if (!HW || HW.m !== m) HW = { m, fill: f.value, env: m.envMapIntensity };
+  f.value = HW.fill + 0.3 * nf; m.envMapIntensity = HW.env * (1 - 0.75 * nf);
+}
+export function heroBack() { if (HW) { HW.m.userData.fill.value = HW.fill; HW.m.envMapIntensity = HW.env; HW = null; } } // ביציאה — כמו שהיה

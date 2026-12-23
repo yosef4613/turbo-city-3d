@@ -176,12 +176,27 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
 
   // ---------- תנועה על הקרקע ----------
   // מגבלת מהירות לפי פנייה קרובה, סוף המסלול, ומטוס אחר מלפנים
+  // השחקן: מיקום פעם בצעד (update). על המסלול — המגדל לא נותן לעלות למסלול; לפני האף — הטייס רואה ועוצר
+  const me = { x: 0, y: 0, z: 0, ok: false };
+  function seePlayer() {
+    me.ok = false;
+    try { const P = ctx && ctx.api ? ctx.api('player') : null; if (P && P.positionInto && P.positionInto(me) && Number.isFinite(me.x)) me.ok = Math.abs(me.y - gY) < 6 && me.x > RW.x0 - 200 && me.x < RW.x1 + 200; } catch { /* בלי שחקן (בדיקות node) */ }
+  }
+  const playerOnRunway = () => me.ok && me.x > RW.x0 && me.x < RW.x1 && Math.abs(me.z - RW.z) < RW.w / 2 + 6;
+  // המרחק מהאף אל השחקן לאורך הכיוון, אם הוא ברוחב המטוס; 1e9 — לא בדרך
+  function playerAhead(p, far, half) {
+    if (!me.ok) return 1e9;
+    const fx = Math.sin(p.heading), fz = -Math.cos(p.heading), dx = me.x - p.nx, dz = me.z - p.nz, a = dx * fx + dz * fz;
+    return a > -2 && a < far && Math.abs(dx * fz - dz * fx) < half + 3 ? a : 1e9;
+  }
   function groundTarget(p, vmax, stopAtEnd = true) {
     const P = p.path, s = p.s, end = P[P.length - 1].s;
     let turn = 0; const a = sampleAt(P, s, {}), b = sampleAt(P, s + 35, {}), c = sampleAt(P, s + 70, {});
     turn = Math.max(Math.abs(dAng(a.h, b.h)), Math.abs(dAng(b.h, c.h)) * 0.7);
     let v = turn > 0.35 ? TURN_V : turn > 0.12 ? (TURN_V + vmax) / 2 : vmax;
     if (stopAtEnd) v = Math.min(v, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (end - s - 0.3))));
+    // השחקן (ברגל או ברכב) על הציר לפני האף — עוצרים 14 מ' לפניו
+    v = Math.min(v, Math.max(0, (playerAhead(p, 90, p.info.span * 0.5) - 14) * 0.3));
     // מטוס מלפנים
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
     for (const q of planes) {
@@ -255,7 +270,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
         const sHold = holdS(p.path);
         let target = groundTarget(p, TAXI_V, true);
         const runwayBusy = runwayBlocked(p);
-        if (runwayBusy && p.s < sHold) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (sHold - p.s))));
+        // (גם מי שכבר על קו ההמתנה — עומד; קודם המגבלה נגמרה בדיוק על הקו, והמטוס זחל ממנו אל מסלול תפוס)
+        if (runwayBusy && p.s < sHold + 3) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (sHold - p.s))));
         p.v = towards(p.v, target, dt, TAXI_ACC, TAXI_DEC);
         p.s += p.v * dt;
         trail(p);
@@ -276,6 +292,11 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
       }
       case 'roll': case 'rotate': {
         // תאוצה: יורדת מעט עם המהירות (גרר); הראשיים על הציר
+        // מישהו על המסלול לפנינו: לא משחררים בלמים; ואם כבר התחלנו ועוד אפשר לעצור — מפסיקים את ההמראה ומחכים שיתפנה
+        if (p.phase === 'roll' && playerAhead(p, 1500, p.info.span * 0.5) < 1e8) {
+          if (p.v < 0.1) { p.v = 0; p.t = 0; break; }
+          if (p.v < 45) { p.v = Math.max(0, p.v - 4 * dt); p.x += p.v * dt; noseFromMains(p); break; }
+        }
         if (p.t < 4) break; // הספק מלא, בלמים משתחררים
         const a = I.acc * (1 - 0.25 * (p.v / I.vr) ** 2);
         p.v += a * dt;
@@ -309,7 +330,12 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
         p.x += Math.sin(p.heading) * hv * dt; p.z += -Math.cos(p.heading) * hv * dt;
         p.vy = p.v * Math.sin(gam); p.y += p.vy * dt;
         if (p.lights.landing && hAGL > 600) p.lights.landing = false;
-        if (Math.hypot(p.x - 1900, p.z - 3600) > 11000 || p.y > 2200) { p.phase = 'gone'; p.t = 0; stats.takeoffs++; }
+        if (Math.hypot(p.x - 1900, p.z - 3600) > 11000 || p.y > 2200) {
+          if (p.around) { // סיבוב נוסף: חוזרים לתחילת הגישה (11 ק"מ מכאן — לא נראה)
+            p.around = false; p.phase = 'approach'; p.t = 0; p.roll = 0; p.x = RW.tdz - 9000; p.z = RW.z; p.heading = Math.PI / 2;
+            p.v = I.vapp + 16; p.y = rY + (RW.tdz - p.x) * GLIDE; p.vy = -p.v * GLIDE; p.pitch = 2.5 * D2R; p.gear = 0; p.lights.landing = true;
+          } else { p.phase = 'gone'; p.t = 0; stats.takeoffs++; }
+        }
         break;
       }
       case 'approach': case 'flare': {
@@ -323,6 +349,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
           const yG = rY + dist * GLIDE;
           p.vy = -p.v * GLIDE + (yG - p.y) * 0.5;
           p.pitch = towards(p.pitch, 2.5 * D2R, dt, 1 * D2R, 1 * D2R);
+          // מישהו על המסלול: סיבוב נוסף — מטפסים, מתרחקים וחוזרים לגישה חדשה (סוף climb)
+          if (hAGL < 45 && hAGL > 9 && playerOnRunway()) { p.phase = 'climb'; p.t = 0; p.around = true; p.vLift = p.v; stats.arounds = (stats.arounds || 0) + 1; break; }
           if (hAGL < 9) { p.phase = 'flare'; p.t = 0; }
         } else {
           p.vy = towards(p.vy, -0.9, dt, 0.65, 0.65);
@@ -374,9 +402,10 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   }
   function holdS(path) { for (const q of path) if (q.z >= holdZ) return q.s; return path[path.length - 1].s; }
   // המסלול תפוס: מטוס נוחת שיגיע לנגיעה בתוך 100 שנ׳, או מטוס על המסלול (גלגול/נחיתה), או מטוס אחר שכבר עלה למסלול
-  function runwayBlocked(me) {
+  function runwayBlocked(self) {
+    if (playerOnRunway()) return true;
     for (const q of planes) {
-      if (q === me) continue;
+      if (q === self) continue;
       if (q.phase === 'approach' || q.phase === 'flare') { const tt = (RW.tdz - q.x) / Math.max(30, q.v); if (tt < 100) return true; }
       if (q.phase === 'rollout' || q.phase === 'lineup' || q.phase === 'roll' || q.phase === 'rotate') return true;
       if (q.phase === 'climb' && q.t < 8) return true;
@@ -392,6 +421,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   if (nextKind === 'arr') planNext();   // הנחיתה הראשונה — כבר על הלוח
   function update(dt) {
     simT += dt;
+    seePlayer();
     schedule();
     for (const p of planes) {
       p.px = p.x; p.py = p.y; p.pz = p.z;

@@ -9,9 +9,12 @@ import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LA
 import { CURB_H, placeClear } from './roads.js';
 import { partOf, PullSet } from './pull.js';
 import { ATLAS, CELL as TILE, WHITE_UV, drawAtlas } from './street/furniture_kinds.js';
+import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
+import { buildHalos } from './halos.js';
+import { createViewSlack } from '../../shared/view_wedge.js';
 
 const rot = (x, z) => [-z, x];
 const CELL = 40;
@@ -118,8 +121,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // (r3-buildings-gfx: אופציונלי — [5] סוג האור (LAMP_SODIUM לפנסי קיר חמים בעיר העתיקה), [6] גובה הראש מעל הקרקע)
   for (const [x, z, r, , , sel, hh] of env.spots || []) {
     const hM = hh || r / 1.7;
-    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6 });
+    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6, noHalo: r >= 55 }); // r ≥ 55 — הצפת הרציף מהעגורנים: אין ראש פנס בנקודה עצמה
   }
+  for (const l of env.flood || []) lampEntries.push(l); // (r4-bridges) תאורת הצפה של גשר המגדלים — גובה מוחלט
   // (r4-gfx-streets) אור שנשפך מחלונות הראווה אל המדרכה (סוג 0 — רך וחם)
   for (const s of env.signs || []) {
     const dx = s.c[0] - s.a[0], dz = s.c[1] - s.a[1], l = Math.hypot(dx, dz) || 1;
@@ -146,14 +150,20 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // העדשות (K_LENS) דולקות לפי צבע המופע: r — אדום, g — צהוב, b — ירוק (pull.js)
   const signalKind = (arm) => { const k = kindOf('signal:' + arm, () => [P(signalPole(arm))]); if (set.lod[k] == null) set.setLod(k, kindOf('signal-far:' + arm, () => [P(signalFar(arm))])); return k; };
   const nH = signalHeads.length;
+  const haloSig = [];
   const sigItem = new Int32Array(nH);
   signalHeads.forEach((h, k) => {
     const ax = -h.rx, az = -h.rz; // הזרוע: מהמדרכה אל הכביש
     const ang = Math.atan2(-az, ax);
     const arm = Math.max(0.5, Math.round(h.arm * 4) / 4);
     sigItem[k] = item(signalKind(arm), pose(h.x, h.y, h.z, ang), [0, 0, 0], 0, true);
+    // העדשות פונות ל-−z מקומי (0.4 מ' לפני קצה הזרוע)
+    const nx = -Math.sin(ang), nz = -Math.cos(ang);
+    haloSig.push({ x: h.x + ax * arm + nx * 0.42, y: h.y + 6.0 - 0.575, z: h.z + az * arm + nz * 0.42, dx: nx, dz: nz });
     addB({ id: 'signal:' + k, kind: 'signal', x: h.x, z: h.z, y: h.y, r: 0.3, item: -1, idx: k, solid: true });
   });
+  const halos = buildHalos(lampEntries, haloSig);
+  group.add(halos.mesh);
   const sigState = new Array(nH).fill('');
   const sigTint = [0, 0, 0];
   function paintSignal(k, st) {
@@ -161,6 +171,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     sigState[k] = st;
     sigTint[0] = st === 'red' ? 1 : 0; sigTint[1] = st === 'yellow' ? 1 : 0; sigTint[2] = st === 'green' ? 1 : 0;
     set.setTint(sigItem[k], sigTint[0], sigTint[1], sigTint[2]);
+    halos.setSignal(k, st);
     return true;
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
@@ -208,6 +219,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   // ריהוט הרחוב: תחנות אוטובוס, ספסלים, פחים, דוכנים, מה שלפני החנויות … (אותה רשת, אפס קריאות ציור). ממלא גם את net.benches
   const furniture = buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads, stops });
+  // מכוניות חונות (street/parked.js) — אחרי הריהוט, כדי לא לחנות עליו
+  const parked = buildParked({ world, net, env, set, kindOf, P, signalHeads });
   // הרשת: כל הפריטים הרשומים (גם של landmarks והשדה) — InstancedMesh אחד
   const pullMeshObj = set.finish(mats.facade, propAtlas(), 'props-near');
   const propMat = set.material;
@@ -220,7 +233,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const bbs = (world.props && world.props.billboards) || [];
   // שלטי החוצות ושלטי החנויות — באטלס השלטים הסטטיים של העיר (signs.js; יחד עם שלטי בנייני הציון — רשת אחת)
   const board = env.signBoard || (env.signBoard = new SignBoard());
-  const atlasCell = (a) => board.cell(a.canvas.width, a.canvas.height, (g, w, h) => g.drawImage(a.canvas, 0, 0, w, h), 2048);
+  // (r4-load) התאים שלהם נשארים ריקים בבנייה; paintSigns מצייר אותם פעם אחת, אחרי שהלוגואים מוכנים (index.js)
+  const paints = []; // [תא, ציור]
+  const atlasCell = (a) => { const c = board.cell(a.width, a.height, null, 2048, 'atlas'); for (const fn of a.paints()) paints.push([c, fn]); return c; };
+  const ren = () => { try { return env.renderer ? env.renderer() : null; } catch { return null; } };
   const bbBrands = bbs.map((bb, i) => env.brandForBillboard(bb, i));
   let bbAtlas = null;
   if (bbs.length) {
@@ -261,7 +277,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
       pos.push(...A, ...B, ...C2, ...A, ...C2, ...D);
       uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
       for (let k = 0; k < 6; k++) nrm.push(fx, 0, fz);
-      addB({ id: 'billboard:' + (bb.id || i), kind: 'billboard', x: bb.x, z: bb.z, y: gy, r: large ? 0.7 : 0.3, sets: [], idx: i, solid: true });
+      addB({ id: 'billboard:' + (bb.id || i), kind: 'billboard', x: bb.x, z: bb.z, y: gy, r: large ? 0.7 : 0.3, sets: [], idx: i, solid: true,
+        poles: large ? [[bb.x - fx * 0.6, bb.z - fz * 0.6, 0.45]] : [-1, 1].map((sd) => [bb.x + rx * W * 0.33 * sd - fx * 0.3, bb.z + rz * W * 0.33 * sd - fz * 0.3, 0.12]) });
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -269,9 +286,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     // ודא כיוון הפנים (CCW מול הנורמל)
     fixWinding(geo);
-    const cell = atlasCell(bbAtlas), a0 = bbAtlas;
-    board.add(cell, geo, 0, 0, 0, 0, [0.04, 0.85]);
-    bbAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (i) => a0.uv(i), refresh() { a0.refresh(); board.redraw(cell); } };
+    board.add(atlasCell(bbAtlas), geo, 0, 0, 0, 0, [0.04, 0.85]);
   }
 
   // ---------- שלטי החנויות ----------
@@ -317,14 +332,23 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    const cell = atlasCell(signAtlas), a0 = signAtlas;
+    const cell = atlasCell(signAtlas);
+    board.cells[cell].keep = true;
     board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
-    signAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (id) => a0.uv(id), refresh() { a0.refresh(); board.redraw(cell); } };
   }
 
   // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
+  // הרזולוציה של הגיליון לפי מה שרואים (r4-stall-gc): ב-low המסך עצמו ~690 שורות, והגיליון עד 2048×4096; אחרת 1080 ועד 2048×6144
+  {
+    const low = env.quality === 'low', r = ren(), cap = (r && r.capabilities && r.capabilities.maxTextureSize) || 8192;
+    board.fit = { rows: low ? 700 : 1080, atlas: low ? 0.8 : 1, maxH: Math.min(cap, low ? 4096 : 6144), ground: (x, z) => env.H(x, z) };
+  }
   const boardMesh = board.finish('city-signs');
   if (boardMesh) group.add(boardMesh);
+  function* paintSigns() {
+    for (const [cell, fn] of paints.splice(0)) { board.paint(cell, fn); yield; }
+    if (board.tex) board.tex.needsUpdate = true;
+  }
 
   // ---------- שבירה ----------
   const falling = [];
@@ -334,7 +358,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const t = b.tint, k = off ? OFF_K : 1;
     set.setTint(b.item, t[0] * k, t[1] * k, t[2] * k);
     const idx = lampEntryOf.get(b.id);
-    if (idx != null && lampField.set(idx, !off)) lampField.commit();
+    if (idx != null && lampField.set(idx, !off)) { lampField.commit(); halos.setLamp(idx, !off); }
   }
   function breakProp(id, by) {
     const b = breakablesById.get(id);
@@ -393,20 +417,45 @@ export function buildProps(world, net, signalHeads, env, mats) {
     }
     moved.clear();
   }
-  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב
+  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב.
+  // r4 (ביקורת הנהיגה): לפי המלבן של הרכב. קודם — עיגול של 1.85 מ' סביב המרכז: העמוד עבר דרך מכסה המנוע לפני שנשבר, ובאוטובוס —
+  // דרך 4 מטרים של אוטובוס; ומהצד — עמוד נשבר במרחק חצי מטר מהרכב
+  const sizes = new Map();
+  function sizeOf(type) {
+    let s = sizes.get(type);
+    if (!s) { const q = env.vehicleSize && env.vehicleSize(type); s = { l: ((q && q.len) || 4.6) / 2, w: ((q && q.w) || 1.85) / 2 }; sizes.set(type, s); }
+    return s;
+  }
+  // עמודים שלא נשברים (רמזור, שלט חוצות) — לרכב של השחקן הם מוצקים (vehicles/queryExtra); קודם נסעו דרכם
+  function solidsNear(x, z, r, out) {
+    const R = r + 5; // העמודים של שלט חוצות — עד 5 מ' ממרכז השלט
+    const x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const l = grid.get(i * 1000 + j);
+      if (l) for (let k = 0; k < l.length; k++) {
+        const b = l[k];
+        if (!b.solid || Math.abs(b.x - x) > r + 5 || Math.abs(b.z - z) > r + 5) continue;
+        if (b.poles) b.poles.forEach((q, n) => out.push({ x: q[0], y: b.y, z: q[1], r: q[2], id: b.id + ':' + n }));
+        else out.push({ x: b.x, y: b.y, z: b.z, r: 0.14, id: b.id });
+      }
+    }
+    return out;
+  }
   function hits(vlist) {
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       if (!v || !(Math.abs(v.speed) > 3.5)) continue;
-      const x0 = Math.floor((v.x - 4) / CELL), x1 = Math.floor((v.x + 4) / CELL), z0 = Math.floor((v.z - 4) / CELL), z1 = Math.floor((v.z + 4) / CELL);
+      const S = sizeOf(v.type), R = S.l + 1, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
+      const ahead = Math.abs(v.speed) / 30; // הדרך עד הבדיקה הבאה
+      const x0 = Math.floor((v.x - R) / CELL), x1 = Math.floor((v.x + R) / CELL), z0 = Math.floor((v.z - R) / CELL), z1 = Math.floor((v.z + R) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
         const l = grid.get(i * 1000 + j);
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
           const b = l[k];
           if (b.broken || b.solid) continue;
-          const dx = b.x - v.x, dz = b.z - v.z, rr = b.r + 1.5;
-          if (dx * dx + dz * dz < rr * rr) breakProp(b.id, v.id);
+          const dx = b.x - v.x, dz = b.z - v.z;
+          if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
         }
       }
     }
@@ -416,6 +465,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // ראשי הפנסים נדלקים לבד (סוג LAMP בחומר הבניינים — uNight); כאן רק השלטים, שלוליות האור והרמזורים
   let sigTick = 0;
   function frame(night, cam, signalOf) {
+    halos.frame(night, cam);
     if (Math.abs(night - lastNight) > 0.02) {
       // הטקסטורה מחושבת רק בלילה (ביום — 0 פנסים, אפס עלות)
       U.uLampSlots.value = night > 0.004 ? lampSlots : 0;
@@ -440,11 +490,18 @@ export function buildProps(world, net, signalHeads, env, mats) {
       // ותפאורת הרחוב עד 130 מ' (היה 160); צל — רק עד 80 מ' (היה 120)
       const lo = nearK <= 0.5;
       R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
-      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK;
+      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
       const sr = lo ? 80 : 120;
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
-      set.refresh(cam.x, cam.z);
+      if (!viewMode) set.refresh(cam.x, cam.z);
     }
+  }
+  // r4-low: ב-low הרשימה לפי טריז הראייה — נקרא מ-city לפני הציור, כשהמצלמה כבר במקומה (view), ולא מכאן
+  const slack = createViewSlack({ move: 14 });
+  let viewMode = false;
+  function view(camera, on) {
+    if (on !== viewMode) { viewMode = on; set.dirty = true; if (!on) set.refresh(camera.position.x, camera.position.z); }
+    if (on) set.refresh(camera.position.x, camera.position.z, slack, camera);
   }
 
   let armMode = false;
@@ -455,8 +512,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
-    group, breakProp, step, hits, frame, near,
-    breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
+    group, breakProp, step, hits, solidsNear, frame, near, view, parked,
+    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),

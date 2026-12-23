@@ -3,6 +3,7 @@
 // עיגול חיפוש כשלא רואים את השחקן, בריחה (מחוץ לעיגול + זמן — כוכב אחרי כוכב) ו"נתפסת" (קנס, בלי עונש מתסכל).
 // הוגנות: ניידת לא נוצרת במקום שהשחקן רואה, לא מועברת כשהוא רואה, ובכל רמה אפשר לברוח.
 // החוזה: PLAN.md, סעיף 12.10. המספרים: data/police/config.json.
+import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
 import { lineClear } from './sight.js';
@@ -40,6 +41,10 @@ export default function create() {
   let evade = 0, bust = 0;
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
+  let lastBustWarn = -99;
+  let needFirst = false;
+  let chaseT = -99; // מתי עלה הכוכב הראשון — אין מעצר לפני bust.minAfter שנ' (יש זמן להבין ולהגיב)
+  let groundT = 0, heliBackT = -99; // מתי ניידת ראתה את השחקן לאחרונה · עד מתי המסוק מתדלק
   let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
   let informedUntil = -99; // עד מתי המשטרה יודעת איפה השחקן גם בלי לראות (דיווחים של אזרחים / משימה)
   let spawnSeq = 0;
@@ -51,6 +56,9 @@ export default function create() {
   let calmUntil = -99; // אחרי אזהרה: כמה שניות בלי חום חדש
   let recentKmh = 0; // המהירות של השחקן רגע לפני מכה (דועכת לאט — המכה עצמה מורידה את המהירות)
   let starNote = null; // למה עלה הכוכב האחרון (לממשק)
+  // מקום מכובד (בית הכנסת הגדול, r4-synagogue): השחקן בפנים — הניידות מחכות בכביש שבחוץ, בלי צפירה, בלי מעצר ובלי "בריחה";
+  // הכוכבים נשמרים, והמרדף ממשיך כשיוצאים. { wait: [{x, z, heading}…] } או null
+  let ward = null;
   const units = new Map(); // vid → unit
   let heli = null;
   const cool = new Map(); // מפתח → זמן אחרון (מניעת ספירה כפולה של אותה עבירה)
@@ -135,6 +143,9 @@ export default function create() {
         if (p) { lastSeen = { x: p.x, z: p.z, t, heading: p.heading, speed: p.speed }; search = { x: p.x, z: p.z, r: lv('search') }; }
         evade = 0;
         bust = 0;
+        heliBackT = -99;
+        chaseT = t;
+        needFirst = true;
       }
     } else {
       heat = Math.min(heat, C.levels.heat[level] + (level ? 4 : 0));
@@ -155,7 +166,7 @@ export default function create() {
   }
 
   function addHeatRaw(amount, reason, P) {
-    if (!enabled || release || t < calmUntil) return;
+    if (!enabled || release || ward || t < calmUntil) return;
     const cap = capLevel();
     heat = clamp(heat + amount, 0, cap < 5 ? C.levels.heat[cap + 1] - 1 : C.levels.heat[5] + 60);
     let n = 0;
@@ -216,6 +227,7 @@ export default function create() {
   }
 
   function sirens(on) {
+    if (ward) on = false;
     for (const u of units.values()) {
       if (u.role === 'leave' || u.role === 'patrol') { V().setSiren(u.vid, u.role === 'patrol' ? false : u.siren); continue; }
       u.siren = on;
@@ -230,7 +242,7 @@ export default function create() {
     const v = V().get(vid) || { x, y: 0, z, heading };
     const u = {
       vid, role, pilot: newPilot(), spec,
-      sees: false, seeT: -99, siren: role !== 'patrol' && level > 0, born: t, seq: spawnSeq++,
+      sees: false, seeT: -99, siren: role !== 'patrol' && level > 0 && !ward, born: t, seq: spawnSeq++,
       phase: (spawnSeq * 0.37) % 1, lat: ((spawnSeq % 3) - 1) * 2.4,
       prev: { x: v.x, y: v.y || 0, z: v.z, h: v.heading }, cur: { x: v.x, y: v.y || 0, z: v.z, h: v.heading },
       goal: null, searchPt: null, best: Infinity, progT: t, roadSpd: 14, leaveT: 0, rb: null, hitT: -99,
@@ -243,7 +255,7 @@ export default function create() {
   }
 
   // מקום לניידת חדשה: צומת 190–380 מ' מהשחקן, שהשחקן לא רואה, לא צמוד לניידת אחרת, ועדיף מאחוריו
-  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max } = {}) {
+  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false } = {}) {
     if (!net) return null;
     const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
     const cand = [];
@@ -255,6 +267,7 @@ export default function create() {
       for (const u of units.values()) if (Math.hypot(u.cur.x - n.x, u.cur.z - n.z) < C.spawn.gap) { close = true; break; }
       if (close) continue;
       const dot = (dx * fx + dz * fz) / d;
+      if (noFront && dot > 0.3) continue; // קרוב ולפנים: המצלמה (גבוהה ומאחור) עלולה לראות גם מה שקו הראייה של הרכב לא רואה
       const score = (ahead ? -dot : dot) * 100 + Math.abs(d - (min + max) / 2) * 0.3;
       cand.push({ n, d, score });
     }
@@ -280,6 +293,15 @@ export default function create() {
     return null;
   }
 
+  // העברה של ניידת קיימת למקום אחר (רק כשהשחקן לא רואה לא את המקום הישן ולא את החדש)
+  function relocate(u, s) {
+    V().teleport(u.vid, { x: s.x, z: s.z, heading: s.heading });
+    u.pilot = newPilot();
+    u.best = Infinity; u.progT = t;
+    u.cur.x = u.prev.x = s.x; u.cur.z = u.prev.z = s.z; u.cur.h = u.prev.h = s.heading;
+    counts.relocated++;
+  }
+
   function leave(u) {
     if (u.role === 'leave') return;
     u.role = 'leave';
@@ -302,7 +324,7 @@ export default function create() {
     let i = 0;
     for (const u of list) {
       if (level === 0) continue;
-      if (u.role === 'patrol') { u.siren = true; V().setSiren(u.vid, true); }
+      if (u.role === 'patrol') { u.siren = !ward; V().setSiren(u.vid, u.siren); }
       u.role = i < list.length - nInt ? 'chase' : 'intercept';
       i++;
     }
@@ -329,8 +351,18 @@ export default function create() {
         if (u && ctx.test) spawnLog.push({ t: r1(t), vid: u.vid, role, d: Math.round(s.d), seen: playerSees(P, s.x, s.z) });
       }
     }
+    // הניידת הראשונה (במשחק חופשי): אחת מגיעה מהר — מעבר לפינה, עדיין בלי שרואים אותה מופיעה. אחרת הסיור רחוק 260–480 מ',
+    // ומי שממשיך לנסוע לא פוגש אף ניידת והכוכב נעלם לבד. במשימה — כמו קודם (רחוק), כדי לא להכשיל משימות במעצר
+    if (needFirst && level > 0 && t >= graceUntil && active.length) {
+      needFirst = false;
+      if (!missionId && !active.some((u) => u.role !== 'leave' && dist(u, P) < C.spawn.firstMax)) {
+        const u = active.find((q) => q.role !== 'leave' && !playerSees(P, q.cur.x, q.cur.z));
+        const s = u && findSpawn(P, { min: C.spawn.firstMin, max: C.spawn.firstMax, noFront: true });
+        if (s) relocate(u, s);
+      }
+    }
     // מחסומים ב-4+
-    if (enabled && level > 0 && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
+    if (enabled && level > 0 && !ward && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
       // לא הצליח (הכול בטווח הראייה / אין דרך ישרה) — מנסים שוב בעוד 3 שנ׳
       lastRbT = placeRoadblock(P) ? t : t - C.roadblock.every + 3;
     }
@@ -446,11 +478,18 @@ export default function create() {
     if (u.role === 'patrol') {
       if (!u.goal || Math.hypot(u.goal.x - u.cur.x, u.goal.z - u.cur.z) < 25 || t - u.goalT > 45) {
         const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
-        const n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        let n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        // סיור — ברחובות, לא בסמטה צרה (הניידת חותכת שם פינות על המדרכה ונתקעת)
+        if (n && n.links.every((l) => l.edge.cls === 'lane')) n = net.nodes.get((n.links.find((l) => net.nodes.get(l.to).links.some((q) => q.edge.cls !== 'lane')) || { to: n.id }).to);
         u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };
         u.goalT = t;
       }
       return { ...u.goal, vF: C.patrol.speed, direct: false };
+    }
+    // השחקן במקום מכובד: כל ניידת למקום המתנה משלה בכביש שבחוץ
+    if (ward && level > 0) {
+      const w = ward.wait[u.seq % ward.wait.length];
+      return { x: w.x, z: w.z, vF: 0.8, direct: false, hold: true };
     }
     // chase / intercept
     if (informed()) {
@@ -566,7 +605,15 @@ export default function create() {
       return;
     }
     const g = goalFor(u, P);
+    // היעד במים (סירה): לא נוסעים אליו ישר — רק בכבישים, ועוצרים בנקודה הקרובה בחוף
+    const wet = A('world').isWater(g.x, g.z) && !A('city').onRoad(g.x, g.z);
+    if (wet) g.direct = false;
     const d = dist(u, P);
+    if (g.hold && Math.hypot(g.x - v.x, g.z - v.z) < 14) { // הגיעה למקום ההמתנה — עומדת
+      u.progT = t; u.best = Infinity; u.pilot.path = null;
+      V().setControls(u.vid, Math.abs(v.speed) > 0.8 ? { brake: 1 } : { handbrake: 1 });
+      return;
+    }
     const vCap = u.spec.vmax * C.drive.vmaxFactor;
     // מהירות הכביש (מתעדכנת פעמיים בשנייה)
     if ((tick + u.seq) % 30 === 0 && net) {
@@ -577,7 +624,8 @@ export default function create() {
     const chasing = (u.role === 'chase' || u.role === 'intercept') && level > 0;
     if (chasing) {
       const base = Math.max(u.roadSpd * lv('speedFactor'), 15);
-      if (informed()) {
+      if (g.hold) vT = Math.min(vCap, u.roadSpd, 3 + Math.hypot(g.x - v.x, g.z - v.z) * 0.25); // באה לחכות — נסיעה רגילה, לא מרדף
+      else if (informed()) {
         const pS = Math.abs(P.speed);
         // לא "מרמות": מתקרבות לאט כשקרובות, מהר כשרחוקות (אבל אף פעם לא מעל המהירות המרבית של הרכב)
         let close = d < 22 ? (g.pit ? C.drive.pitClose ?? 2.2 : 0.8) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
@@ -603,13 +651,13 @@ export default function create() {
         const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z);
         u.pilot.pathT = t;
         u.pilot.goalKey = gk;
-        if (p) { u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
+        if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
       }
       const look = clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
       const f = followPath(u.pilot, v, look, C.drive.corner, C.drive.decel);
       if (f) {
         tx = f.x; tz = f.z; cap = f.cap;
-        if (f.last && f.endDist < 12 && !chasing) vT = Math.min(vT, f.endDist);
+        if (f.last && f.endDist < (wet ? 40 : 12) && (wet || !chasing)) vT = Math.min(vT, f.endDist);
       }
     }
     let av = avoidFor(u, v);
@@ -626,6 +674,14 @@ export default function create() {
         const b = clamp((closing * closing) / (2 * Math.max(0.5, along - 4.5)) / 9, 0.25, 1);
         av = { brake: Math.max(av ? av.brake : 0, b), steer: av ? av.steer : 0 };
       }
+    }
+    // (r4-bridges) גשר המגדלים סגור לתנועה: ניידת עוצרת בקו כמו כולם
+    const gate = gateAhead(v.x, v.z, v.heading) - (u.spec.len || 4.8) / 2;
+    if (gate < 1e6) {
+      const sp = Math.abs(v.speed), need = (sp * sp) / (2 * Math.max(0.3, gate - 0.5)); // ההאטה הדרושה (מ"ש²)
+      if (gate < 1.5 || (sp < 0.5 && gate < 5)) { V().setControls(u.vid, sp > 0.6 ? { brake: 1 } : { handbrake: 1 }); u.progT = u.goalT = t; return; } // goalT: היעד של הסיור לא מתחלף בזמן ההמתנה — אחרת היא מסתובבת על הגשר וחוסמת את התור
+      vT = Math.min(vT, Math.sqrt(2 * 3 * Math.max(0, gate - 1)));
+      if (need > 3) av = { brake: Math.max(av ? av.brake : 0, clamp(need / 7, 0.45, 1)), steer: av ? av.steer : 0 };
     }
     const c = steerTo(u.pilot, v, {
       tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
@@ -644,17 +700,14 @@ export default function create() {
       if (u.role === 'leave') { despawn(u); return; }
       const s = findSpawn(P, { ahead: u.role === 'intercept' });
       if (s && !playerSees(P, s.x, s.z)) {
-        V().teleport(u.vid, { x: s.x, z: s.z, heading: s.heading });
-        u.pilot = newPilot();
-        u.cur.x = u.prev.x = s.x; u.cur.z = u.prev.z = s.z; u.cur.h = u.prev.h = s.heading;
-        counts.relocated++;
+        relocate(u, s);
       }
     }
   }
 
   // ---- המסוק
   function heliUpdate(P, dt) {
-    const want = enabled && lv('heli') && level > 0;
+    const want = enabled && lv('heli') && level > 0 && t >= heliBackT;
     if (want && !heli) {
       const b = P.heading + Math.PI + (rngSpawn.next() - 0.5) * 1.2;
       const x = P.x + Math.sin(b) * C.heli.spawnDist, z = P.z - Math.cos(b) * C.heli.spawnDist;
@@ -672,6 +725,8 @@ export default function create() {
     if (H.leaving) {
       const h = headingOf(H.x - P.x, H.z - P.z);
       tx = H.x + Math.sin(h) * 300; tz = H.z - Math.cos(h) * 300;
+    } else if (ward) {
+      tx = ward.wait[0].x; tz = ward.wait[0].z; // מעל הכביש שבחוץ, לא מעל המקום
     } else if (inf) {
       // מעט מאחורי השחקן ומהצד — כדי שהזרקור יפגע בו בזווית
       tx = P.x - Math.sin(P.heading) * 18 + Math.cos(P.heading) * 12;
@@ -711,7 +766,9 @@ export default function create() {
     H.y = lerp(H.y, ty, 1 - Math.exp(-(ty > H.y ? 1.8 : 0.6) * dt));
     // הזרקור: אחרי השחקן כשרואים אותו (במהירות מוגבלת — אפשר לברוח לו), אחרת סורק
     let ax2, az2;
-    if (inf && !H.leaving) {
+    if (ward && !H.leaving) {
+      ax2 = ward.wait[0].x; az2 = ward.wait[0].z;
+    } else if (inf && !H.leaving) {
       ax2 = P.x; az2 = P.z;
     } else {
       ax2 = H.x + Math.sin(t * 0.7) * 26 + Math.sin(H.heading) * 20;
@@ -720,7 +777,7 @@ export default function create() {
     // תנועה חלקה (קפיץ עם ריסון + הובלה לפי מהירות המטרה), במהירות ובתאוצה מוגבלות — בלי קפיצות ועצירות חדות,
     // ועדיין אפשר "לברוח" לזרקור בנסיעה מהירה
     let tvx = 0, tvz = 0;
-    if (inf && !H.leaving) { tvx = Math.sin(P.heading) * P.speed; tvz = -Math.cos(P.heading) * P.speed; }
+    if (inf && !ward && !H.leaving) { tvx = Math.sin(P.heading) * P.speed; tvz = -Math.cos(P.heading) * P.speed; }
     let svdx = (ax2 - H.sx) * 1.6 + tvx * 0.6, svdz = (az2 - H.sz) * 1.6 + tvz * 0.6;
     const svdl = Math.hypot(svdx, svdz), vsm = C.heli.spotSpeed;
     if (svdl > vsm) { svdx *= vsm / svdl; svdz *= vsm / svdl; }
@@ -758,7 +815,7 @@ export default function create() {
     counts.busted++;
     const prevLevel = level;
     emit('police:busted', { fine: pay, level: prevLevel });
-    A('ui').toast(`נתפסת! רס"ר אלון רושם לך קנס של ₪${fmt(pay)}. הפעם — רק אזהרה.`, { ms: 4500, kind: 'warn' });
+    // ההודעה לשחקן: הכרזה של ui (police_msg.js bustedText) — לא גם הודעה קטנה עם אותו תוכן
     peak = 0;
     setLevel(0, 'busted', P);
     heat = 0;
@@ -767,7 +824,12 @@ export default function create() {
     const hq = A('world').poi('police_hq');
     if (hq && net) {
       const r = net.nearestRoad(hq.x, hq.z, 150);
-      if (r) pose = { x: r.x, z: r.z, heading: r.heading };
+      if (r) {
+        // לא באמצע הכביש: רכב — בנתיב הימני; ברגל (וגם מי שנעצר בסירה) — על המדרכה
+        const W = r.edge.width || 10;
+        const side = P.mode === 'drive' && !inBoat(P) ? Math.min(W * 0.25, 2.8) : W / 2 + 1.4;
+        pose = { x: r.x + Math.cos(r.heading) * side, z: r.z + Math.sin(r.heading) * side, heading: r.heading };
+      }
     }
     if (!pose && hq) pose = { x: hq.x, z: hq.z, heading: hq.heading || 0 };
     if (C.bust.teleport && pose) {
@@ -778,9 +840,29 @@ export default function create() {
     if (heli) heli = null;
   }
 
+  const inBoat = (P) => { const v = P.vid && V().get(P.vid); const sp = v && V().spec(v.type); return !!(sp && sp.kind === 'boat'); };
+
+  // מבטלים שחרור שממתין (מסך כהה) בלי להעביר את השחקן
+  function cancelRelease() {
+    if (!release) return;
+    release = null;
+    if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
+    A('ui').fade(false, 400);
+  }
+
   function finishRelease() {
     const r = release;
     release = null;
+    const P = player();
+    A('traffic').clearArea(r.x, r.z, 14); // לא "לנחות" על רכב שעומד שם
+    if (P && inBoat(P)) {
+      // סירה לא עוברת לכביש: השחקן יורד ליד התחנה, והסירה חוזרת למקום שבו נעצר.
+      // (player.exit מרשה לרדת מסירה רק ליד יבשה — לכן היא עוברת לרגע, כשהמסך כהה)
+      const b = V().get(P.vid), at = { x: b.x, z: b.z, heading: b.heading }, id = P.vid;
+      V().teleport(id, { x: r.x, z: r.z, heading: r.heading });
+      A('player').exit();
+      V().teleport(id, at);
+    }
     A('player').teleport(r.x, r.z, r.heading);
     if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
     A('ui').fade(false, 600);
@@ -789,23 +871,59 @@ export default function create() {
   }
 
   // ---- עבירות רציפות: מהירות מופרזת ורמזור אדום (רק כשניידת רואה)
+  // הוגנות: הפעם הראשונה היא אזהרה (רמזור — עם קנס קטן; מהירות — כמה שניות להאט), וכוכב רק על חזרה
+  let junction = null; // הצומת המרומזר שמתקרבים אליו: {id, h — כיוון ההגעה, done}
+  let redWarnT = -999, speedWarnT = -999, speedT = 0;
+
+  // חצה קו עצירה באדום? נבדק פעם אחת, ברגע הכניסה לצומת ולפי הכיוון שממנו הגיע. קודם נבדק כל הזמן בתוך הצומת ולפי הכיוון
+  // הנוכחי — ומי שפנה בירוק (או שהרמזור התחלף מתחתיו) נחשב כמי שעבר באדום
+  function ranRed(P) {
+    const R = C.redLight;
+    let n = null, d = R.approach;
+    for (const q of signalNodes) {
+      if (Math.abs(q.x - P.x) > d || Math.abs(q.z - P.z) > d) continue;
+      const dq = Math.hypot(q.x - P.x, q.z - P.z);
+      if (dq < d) { d = dq; n = q; }
+    }
+    if (!n) { junction = null; return null; }
+    if (!junction || junction.id !== n.id) junction = { id: n.id, h: P.heading, done: d <= R.radius };
+    if (d > R.radius) {
+      // רק מי שמתקרב; אחרי הצומת (מתרחק) — מחכים לסיבוב הבא
+      if ((n.x - P.x) * Math.sin(P.heading) - (n.z - P.z) * Math.cos(P.heading) > 0) { junction.h = P.heading; junction.done = false; }
+      return null;
+    }
+    if (junction.done) return null;
+    junction.done = true;
+    // הזרוע שממנה הגיע = הפוך לכיוון הנסיעה
+    return P.kmh > R.minKmh && A('traffic').signal(n.raw, junction.h + Math.PI) === 'red' ? n : null;
+  }
+
   function continuousOffenses(P) {
-    if (P.mode !== 'drive' || !net) return;
-    const w = witnessed();
-    if (!w) return;
+    if (P.mode !== 'drive' || !net) { junction = null; return; }
+    const red = ranRed(P);
+    if (!witnessed()) return;
     const r = net.nearestRoad(P.x, P.z, 25);
     if (r) {
       const lim = r.edge.speed * 3.6;
       const over = Math.max(C.speeding.minKmh, lim * C.speeding.overLimit + C.speeding.plusKmh);
-      if (P.kmh > over) offense('speeding', P, { amount: C.offenses.speedingPerSec * (CHECK / 60), force: true });
-    }
-    if (P.kmh > C.redLight.minKmh) {
-      for (const n of signalNodes) {
-        if (Math.abs(n.x - P.x) > C.redLight.radius || Math.abs(n.z - P.z) > C.redLight.radius) continue;
-        if (Math.hypot(n.x - P.x, n.z - P.z) > C.redLight.radius) continue;
-        const st = A('traffic').signal(n.raw, P.heading + Math.PI); // הזרוע שממנה הגיע (החוצה מהצומת = הפוך לכיוון הנסיעה)
-        if (st === 'red' && cooled('red:' + n.id, C.redLight.cooldown)) offense('redLight', P, { force: true });
+      if (P.kmh > over) {
+        if (level === 0 && t - speedWarnT > C.speeding.memory) {
+          speedWarnT = t; speedT = 0;
+          A('ui').toast(`האט — ניידת רואה אותך (מותר ${Math.round(lim)} קמ"ש)`, { ms: 3200, kind: 'warn', icon: 'badge' });
+          emit('police:ticket', { kind: 'speeding', fine: 0 });
+        }
+        speedT += CHECK / 60;
+        if (level > 0 || speedT > C.speeding.warnSec) offense('speeding', P, { amount: C.offenses.speedingPerSec * (CHECK / 60), force: true });
       }
+    }
+    if (red && cooled('red:' + red.id, C.redLight.cooldown)) {
+      if (level === 0 && t - redWarnT > C.redLight.memory) {
+        const pay = Math.max(0, Math.round(Math.min(C.redLight.fine, (A('economy').money() || 0) * C.bust.maxShare)));
+        if (pay > 0) A('economy').spend(pay, 'police_fine');
+        A('ui').toast(`עברת באדום מול ניידת — אזהרה${pay ? ` וקנס ₪${fmt(pay)}` : ''}. בפעם הבאה: מרדף`, { ms: 4200, kind: 'warn', icon: 'badge' });
+        emit('police:ticket', { kind: 'redLight', fine: pay });
+      } else offense('redLight', P, { force: true });
+      redWarnT = t;
     }
   }
 
@@ -893,7 +1011,8 @@ export default function create() {
 
   // ---- ה-api
   const api = {
-    wanted: () => level,
+    // בזמן המסך הכהה של מעצר — עדיין "בידי המשטרה": בלי זה אפשר היה להיכנס לבית/לקניון ברגע הזה, ואז השחקן הועבר לתחנה כשהוא "בפנים"
+    wanted: () => (release ? Math.max(1, level) : level),
     setWanted(n, reason = 'mission') {
       if (!enabled) return;
       n = clamp(Math.round(Number(n) || 0), 0, 5);
@@ -941,7 +1060,27 @@ export default function create() {
       }
       enabled = on;
     },
+    // הניידות והמחסומים למפה הקטנה: ממלא את out ברשומות קבועות {x,z} (בלי הקצאות), מחזיר כמה
+    blips(out) {
+      let n = 0;
+      if (level > 0) for (const u of units.values()) {
+        if (u.role === 'leave') continue;
+        const b = out[n] || (out[n] = { x: 0, z: 0, sees: false });
+        b.x = u.cur.x; b.z = u.cur.z; b.sees = u.sees; n++;
+      }
+      return n;
+    },
     searchArea: () => (level > 0 && search && !seen ? { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) } : null),
+    // r4-synagogue: sanctuary({wait: [{x, z, heading}…]}) — השחקן נכנס למקום מכובד; sanctuary(null) — יצא (המרדף ממשיך)
+    sanctuary(w) {
+      const next = w && Array.isArray(w.wait) && w.wait.length ? w : null;
+      if (next === ward) return;
+      const was = ward;
+      ward = next;
+      sirens(level > 0);
+      if (was && !next && level > 0) { const P = player(); if (P) markSeen(P); evade = 0; informedUntil = Math.max(informedUntil, t + C.dispatch); }
+    },
+    inSanctuary: () => !!ward,
     // r3-police-fair: מצב ההוגנות (לממשק ולבדיקות)
     fair: () => ({ soft: softNow(), cap: capLevel(), mission: missionId, grace: Math.max(0, r1(graceUntil - t)), calm: Math.max(0, r1(calmUntil - t)), heat: r1(heat) }),
   };
@@ -973,10 +1112,7 @@ export default function create() {
       ctx.on('vehicle:despawned', (e) => { if (e && units.has(e.vid)) units.delete(e.vid); });
       // "נסה שוב" מיד אחרי "נתפסת" (r2-unstuck): המשימה כבר הזיזה את השחקן לתחילת השלב — לא מעבירים אותו אחר כך לתחנה
       ctx.on('mission:started', (e) => {
-        if (!release || !e || !e.retry) return;
-        release = null;
-        if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
-        A('ui').fade(false, 400);
+        if (release && e && e.retry) cancelRelease();
       });
       // משטרה רכה / חסד: לפי המשימה הפעילה
       ctx.on('mission:started', (e) => {
@@ -1032,9 +1168,19 @@ export default function create() {
         i++;
       }
       if (heli && tick % CHECK === 0) heli.sees = enabled && level > 0 && !heli.leaving && Math.hypot(P.x - heli.sx, P.z - heli.sz) < heli.sr && heliClear(P);
+      // מסוק לבד (הניידות לא מגיעות — בים, בשטח): אחרי heli.alone שנ' הוא חוזר לתדלק. בלי זה אין לא בריחה ולא מעצר — לנצח
+      if (level === 0 || !heli || heli.leaving) groundT = t;
+      else for (const u of units.values()) if (u.sees && u.role !== 'leave') { groundT = t; break; }
+      if (heli && !heli.leaving && heli.sees && t - groundT > C.heli.alone) {
+        heli.leaving = true; heli.sees = false;
+        heliBackT = t + C.heli.refuel;
+        A('ui').toast('המסוק חוזר לתדלק — זה הזמן להיעלם', { ms: 4000, kind: 'info', icon: 'badge' });
+      }
       if (tick % CHECK === 0 || seen) {
         seen = enabled && witnessed();
       }
+      // במקום מכובד: יודעים שהוא שם ומחכים — לא "ברחת", ולא מסלים
+      if (ward && level > 0) informedUntil = Math.max(informedUntil, t + 1);
       // רמה: נראה / לא נראה, בריחה
       const told = level > 0 && !seen && t < informedUntil;
       if (level > 0) {
@@ -1067,7 +1213,6 @@ export default function create() {
               setLevel(0, 'lost', P);
               counts.escaped++;
               emit('police:escaped', { prev: pk });
-              A('ui').toast('ברחת מהמשטרה!', { ms: 2500, kind: 'ok' });
               peak = 0;
             } else {
               setLevel(level - 1, 'lost', P);
@@ -1099,7 +1244,8 @@ export default function create() {
       }
 
       // מעצר: השחקן עומד, ניידת צמודה ורואה אותו
-      if (level > 0 && enabled && t >= graceUntil) {
+      if (ward) bust = 0;
+      else if (level > 0 && enabled && t >= graceUntil && t - chaseT >= C.bust.minAfter) {
         let near = false;
         if (Math.abs(P.speed) < C.bust.speed && lastSeen && t - lastSeen.t < 1) {
           for (const u of units.values()) {
@@ -1112,7 +1258,15 @@ export default function create() {
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
         }
-        bust = near ? bust + dt : Math.max(0, bust - dt * 2);
+        // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-8 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח
+        let trail = false;
+        if (!near && P.mode === 'foot' && seen) for (const u of units.values()) if (u.role !== 'leave' && u.sees && dist(u, P) < C.bust.radius) { trail = true; break; }
+        bust = near ? bust + dt : trail ? bust + dt * C.bust.trail : Math.max(0, bust - dt * 2);
+        // אומרים לפני המעצר, לא רק אחריו: יש עוד רגע לזוז
+        if ((near || trail) && bust > 0.4 && t - lastBustWarn > 12) {
+          lastBustWarn = t;
+          A('ui').toast(P.mode === 'foot' ? 'עוצרים אותך — ברח!' : 'עוצרים אותך — סע מכאן!', { ms: 2200, kind: 'warn', icon: 'badge' });
+        }
         if (bust >= (P.mode === 'foot' ? C.bust.footTime : C.bust.time)) { bust = 0; if (softNow()) doWarn(P); else doBust(P); }
       }
       if (scenario) {
@@ -1145,7 +1299,16 @@ export default function create() {
       fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay });
     },
     save: () => ({ enabled }),
-    load(s) { if (s && typeof s.enabled === 'boolean') enabled = s.enabled; },
+    // טעינה באמצע מרדף / מעצר (המסך הכהה): הכוכבים, הניידות, המסוק וההעברה לתחנה לא עוברים לשמירה שנטענה
+    load(s) {
+      cancelRelease();
+      if (level > 0) setLevel(0, 'load');
+      heat = 0; peak = 0; bust = 0; evade = 0; search = null; lastSeen = null; seen = wasSeen = wasSpotted = false;
+      calmUntil = graceUntil = informedUntil = lastSpottedT = heliBackT = -99;
+      heli = null; missionId = null; softMission = false; missionWanted = false;
+      for (const u of [...units.values()]) despawn(u);
+      if (s && typeof s.enabled === 'boolean') enabled = s.enabled;
+    },
     snapshot() {
       const s = snapshotCore();
       if (scenario) {

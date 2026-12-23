@@ -62,6 +62,9 @@ const DISC = [ // הרחבות עגולות: [s, l, r]
   [PALM.R * Math.cos(PALM.RA * DEG), -PALM.R * Math.sin(PALM.RA * DEG), 30],  // קצה מערבי — רחבת התצפית
   [PALM.R + 12, 0, 44],                                                        // אמצע הטבעת — המלון
 ];
+// רחבת הנחיתה של קפיצת הפעלולים: המשך רחבת התצפית בכיוון המשיק של הטבעת (66 מ' מתחילת הרמפה)
+// (שני עיגולים — כדי שלא תהיה "מותן" בין הרחבות)
+for (const [m, r] of [[42, 31], [66, 34]]) { const a = -(PALM.RA - 3.6) * DEG; DISC.push([PALM.R * Math.cos(a) + Math.sin(a) * m, PALM.R * Math.sin(a) - Math.cos(a) * m, r]); }
 export const PALM_DISCS = DISC.map(([s, l, r]) => ({ s, l, r }));
 const SEG = (() => {
   const o = [];
@@ -150,6 +153,15 @@ function resample(pts, step, cut = 0) {
 export const frondRoad = (fr) => resample(quad(fr.pts[0], fr.pts[0], fr.pts[0], 0).slice(0, 0).concat(fr.pts), 11, 10);
 export { resample as palmResample };
 
+export const PALM_BAY_PATH = [[-1300, 280], [-700, 370], [-150, 500], [240, 594], [462, 666], [590, 722], [690, 830], [738, 940], [746, 1012]];
+
+// קפיצת הפעלולים: רמפה בקצה דרך הטבעת מערב, ברחבת התצפית (PALM_DISCS[1]) — עולים מהטבעת ונוחתים על הרחבה.
+// x,z — תחילת הרמפה (על הקרקע), heading — כיוון הנסיעה (המשיק לטבעת), len/wid/rise — מטרים
+export const PALM_RAMP = (() => {
+  const a = -(PALM.RA - 3.6) * DEG, [x, z] = palmXZ(PALM.R * Math.cos(a), PALM.R * Math.sin(a));
+  return { x: r1(x), z: r1(z), heading: Math.round(palmHeading(Math.sin(a), -Math.cos(a)) * 1000) / 1000, len: 9, wid: 6, rise: 1.5 };
+})();
+
 /** מוסיף לעולם את האי והגשר (פעם אחת). מחזיר את world */
 export function addPalm(world) {
   if (!world || world.palm || !world.roads || !Array.isArray(world.roads.nodes) || !Array.isArray(world.roads.edges)) return world;
@@ -175,7 +187,7 @@ export function addPalm(world) {
     roads.trunk.push(edge(prev, n, 'avenue', line([ps, 0], [s, 0]), 'שדרת הדקל').id);
     for (const fr of FRONDS) if (fr.i === i) {
       const p = frondRoad(fr), T = p[p.length - 1], t = node(T[0], T[1], 'end');
-      fr.edge = edge(n, t, 'lane', p, names[i] + (fr.side > 0 ? '' : ' מערב')).id;
+      fr.edge = edge(n, t, 'lane', p, names[i] + (fr.side > 0 ? '' : ' מערב'), { beach: true }).id; // beach: חוף רחצה — בלי מעקה על קו המים (roads.js)
       roads.fronds.push(fr.edge);
     }
     prev = n; ps = s;
@@ -201,6 +213,13 @@ export function addPalm(world) {
   ];
   if (Array.isArray(world.poi)) for (const p of add) if (!world.poi.some((q) => q.id === p.id)) world.poi.push(p);
   if (world.water) world.water.palm = PALM_POLYS;
+  // ראש הגשר בחוף הצפוני: בניין אחד ושני דקלים עמדו בדיוק בתוואי — זזים הצידה (המזהים והמספרים של העולם נשארים)
+  const near = (x, z, p, r) => Math.hypot(p[0] - x, p[1] - z) < r;
+  const hb = (world.buildings || []).find((b) => b && b.poly && b.poly.length === 4 && near(541.9, 409.4, b.poly[0], 1) && near(520.1, 398.9, b.poly[1], 1));
+  if (hb) hb.poly = [[546.4, 411.6], [534.5, 405.8], [542.7, 388.9], [554.5, 394.7]];
+  if (world.props && Array.isArray(world.props.trees)) for (const [x, z, nx, nz] of [[513.1, 384.4, 505.5, 383], [522.1, 381.2, 535, 386.5]]) { const i = world.props.trees.findIndex((t) => near(x, z, t, 0.6)); if (i >= 0) world.props.trees[i] = [nx, nz, world.props.trees[i][2]]; }
+  // נתיב שיט מתחת לאמצע הגשר האדום (traffic/transit.js): מהים הפתוח בצפון־מערב אל המפרץ מול המרינה
+  if (world.paths) (world.paths.ships || (world.paths.ships = [])).push({ id: 'palm_bay', kind: 'palm', pts: PALM_BAY_PATH.map((p) => p.slice()) });
   // הצמחייה, הפנסים והרכבים החונים — במערכות הרגילות של העיר (עצים עם רמות פירוט, פנסים שמאירים את הכביש, תנועה)
   const pl = palmPlan();
   if (world.props) {
@@ -216,6 +235,23 @@ export function addPalm(world) {
 const rnd = (n) => { let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 const distSL = (s, l) => { const p = palmXZ(s, l); return palmDist(p[0], p[1]); };
 function polyDistSL(s, l, pts) { let d = Infinity; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], x = b[0] - a[0], y = b[1] - a[1], L = x * x + y * y || 1e-9; let t = ((s - a[0]) * x + (l - a[1]) * y) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; d = Math.min(d, Math.hypot(s - a[0] - x * t, l - a[1] - y * t)); } return d; }
+// הדקלים, הפנסים והרכבים החונים של המקומות: פנס המפרץ, המלון והמרינה (city/island/light.js, resort.js)
+function palmPlaces(trees, lamps, parked) {
+  // פנס המפרץ: u — מהמגדל אל הכביש, v — החוצה (כמו LF ב-light.js)
+  const a = PALM.RA * DEG, t = [-Math.sin(a), Math.cos(a)], r = [Math.cos(a), Math.sin(a)], o = [DISC[0][0] + 5 * t[0], DISC[0][1] + 5 * t[1]];
+  const L = (u, v) => [o[0] - t[0] * u + r[0] * v, o[1] - t[1] * u + r[1] * v], dir = (u, v) => [-t[0] * u + r[0] * v, -t[1] * u + r[1] * v];
+  for (const [u, v] of [[13.5, 12.5], [21, 8.5], [-5, 19.5], [9, 21.5], [-3, -19], [21.5, -11.5]]) trees.push(L(u, v));
+  for (const [u, v] of [[12.5, 9.5], [12.5, -9], [-11, 11], [-11, -11]]) { const n = Math.hypot(u, v), d = dir(-u / n, -v / n); lamps.push([...L(u, v), ...d]); }
+  for (const u of [11.7, 17.7]) { const q = L(u, -16.4), d = dir(0, 1); parked.push({ s: q[0], l: q[1], h: palmHeading(d[0], d[1]) }); }
+  // המלון: שדרת דקלים בצדי הרחבה, ליד הבריכה ובטיילת שמאחור
+  const hs = DISC[2][0];
+  for (const sd of [1, -1]) { for (const [u, v] of [[0.6, 14.2], [-2.4, 32.2], [10, 13.5], [-28, 14.2]]) trees.push([hs + u, v * sd]); for (const [u, v] of [[2.2, 10.5], [1.9, 32.6], [14.5, 8.2]]) lamps.push([hs + u, v * sd, 0.6, -0.8 * sd]); }
+  for (const [u, v] of [[-26, 43], [-34, -20], [-30, -27]]) trees.push([hs + u, v]);
+  for (const k of [0, 1, 2]) trees.push([PALM.base + 1.6 * Math.cos(k * 2.09 + 0.5), 1.6 * Math.sin(k * 2.09 + 0.5)]); // הכיכר שלפני השער
+  // המרינה: דקלים ופנסים לאורך הרציף
+  for (const u of [-44, -21, -7, 13.5, 29.5, 46]) trees.push([-237 + u, 26.2]);
+  for (const u of [-41, -16, 5, 20, 41]) lamps.push([-237 + u, 24.8, 0, 1]);
+}
 let PLAN = null;
 /** הכול במקומי [s, l]; dir — וקטור יחידה מקומי. מגרש: { id, fr, s, l, dir (מהכביש לים), w, d, type, tip } */
 export function palmPlan() {
@@ -242,7 +278,7 @@ export function palmPlan() {
         const e0 = [s + dir[0] * 9.5, l + dir[1] * 9.5], e1 = [s + dir[0] * 25, l + dir[1] * 25];
         if (distSL(e1[0], e1[1]) < -7 && distSL(e0[0], e0[1]) < 3.5 && rnd(id * 11 + 5) < 0.72) docks.push({ lot: id, a: e0, b: e1, dir, boat: rnd(id * 13 + 1) < 0.62 ? 1 + Math.floor(rnd(id * 17 + 2) * 3) : 0 });
         // רכב בחניה, מקביל לכביש
-        if (rnd(id * 19 + 7) < 0.5) { const q = pts[Math.max(0, i - 7)], tt = T(Math.max(0, i - 7)), c = [q[0] + dir[0] * 6.9, q[1] + dir[1] * 6.9]; parked.push({ s: c[0], l: c[1], h: palmHeading(tt[0] * -sd, tt[1] * -sd) }); }
+        if (rnd(id * 19 + 7) < 0.5) { const q = pts[Math.max(0, i - 6)], tt = T(Math.max(0, i - 6)), c = [q[0] + dir[0] * 6.1, q[1] + dir[1] * 6.1]; /* בין המדרכה (4.9) לחזית הבית (7.2), ורחוק מהדקל שבין המגרשים */ parked.push({ s: c[0], l: c[1], h: palmHeading(tt[0] * -sd, tt[1] * -sd) }); }
       }
       // דקלים בין המגרשים, ופנסים
       for (let i = n - 18; i > 26; i -= PITCH) {
@@ -270,7 +306,17 @@ export function palmPlan() {
   for (let a = -PALM.RA + 9, k = 0; a < PALM.RA - 9; a += 2.6, k++) {
     if (Math.abs(a) < 9) continue;
     const c = Math.cos(a * DEG), q = Math.sin(a * DEG);
-    if (k % 5 === 2) { const sd = (k / 5) % 2 < 1 ? 1 : -1, r = PALM.R + 6.9 * sd; lamps.push([r * c, r * q, -c * sd, -q * sd]); } else for (const o of [k % 2 ? 11 : 9.6, k % 2 ? -11 : -9.6]) trees.push([(PALM.R + o) * c, (PALM.R + o) * q]);
+    if (k % 3 === 2) { const sd = (k / 3) % 2 < 1 ? 1 : -1, r = PALM.R + 6.9 * sd; lamps.push([r * c, r * q, -c * sd, -q * sd]); } else for (const o of [k % 2 ? 11 : 9.6, k % 2 ? -11 : -9.6]) trees.push([(PALM.R + o) * c, (PALM.R + o) * q]);
+  }
+  palmPlaces(trees, lamps, parked);
+  // ליד הצומת של המלון ובקצות הטבעת — בלי קטעים חשוכים
+  for (const a of [5.5, PALM.RA - 7]) for (const sg of [1, -1]) { const c = Math.cos(a * DEG), q = Math.sin(a * DEG) * sg, r = PALM.R - 6.9; if (!lamps.some((t) => Math.hypot(t[0] - r * c, t[1] - r * q) < 16)) lamps.push([r * c, r * q, c, q]); }
+  // הרחבה המערבית: שדרת דקלים משני צדי מסלול הנחיתה, ומסביב למרפסת התצפית (city/island/west.js)
+  {
+    const fx = Math.sin(PALM_RAMP.heading), fz = -Math.cos(PALM_RAMP.heading), W = (u, l) => palmSL(PALM_RAMP.x + fx * u - fz * l, PALM_RAMP.z + fz * u + fx * l);
+    for (let u = 12; u < 66; u += 12) for (const sd of [-1, 1]) { const q = W(u, sd * 9.6); if (distSL(q[0], q[1]) > 4) trees.push(q); }
+    for (const a of [-2.1, -1.2, -0.4, 0.4, 1.2, 2.1]) { const q = W(78 + Math.cos(a) * 16.5, Math.sin(a) * 16.5); if (distSL(q[0], q[1]) > 3) trees.push(q); }
+    for (const [u, l] of [[18, 8.6], [34, -8.6], [50, 8.6], [64, -8.6]]) { const q = W(u, l), p = W(u, 0), d = Math.hypot(p[0] - q[0], p[1] - q[1]); lamps.push([q[0], q[1], (p[0] - q[0]) / d, (p[1] - q[1]) / d]); }
   }
   PLAN = { lots, docks, lamps, trees, parked, roads };
   return PLAN;

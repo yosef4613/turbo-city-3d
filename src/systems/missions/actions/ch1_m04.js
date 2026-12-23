@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { tow } from '../jobs/tow.js';
 import { sceneGroup, box, cyl, sphere, mat, beam, groundY, textSign } from '../jobs/fx.js';
 import { registerProps, makeProp } from './props.js';
-import { npcOf, player, carPoint, specOf, D, clamp, headingOf, wrap } from './ch1_kit.js';
+import { npcOf, player, carPoint, specOf, D, clamp, smooth, headingOf, wrap } from './ch1_kit.js';
 import { addPerson } from './ch1_people.js';
 import { addFx, removeFx } from '../jobs/fx.js';
 
@@ -43,15 +43,18 @@ const near = (E, p, r = 1.9) => !!p && D(E.pos(), p) < r;
 function rearOf(E, vid, out = 0.8) { return carPoint(E, vid, 0, -(specOf(E, vid).len || 6.8) / 2 - out); }
 function noseOf(E, vid, out = 0.8) { return carPoint(E, vid, 0, (specOf(E, vid).len || 4.6) / 2 + out); }
 function leverOf(E, vid) { const sp = specOf(E, vid); return carPoint(E, vid, (sp.w || 2.2) / 2 + 0.7, -(sp.len || 6.8) / 2 + 0.9); }
-const HOLD_S = 2.6;
+const HOLD_S = 4, LEVER_SIDE = 1;
+const MUTE = { tick: () => null, left: () => 0 };
+const FLOOR = 50; // הניידת נשרטת ומרדכי מתלונן, אבל המשימה הראשונה עם גרר לא נכשלת אחרי ארבע דקות נסיעה
 
 const tow_story = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
-    const s2 = (st.s2 = { ...s, story: true, time: 3600 });
+    const s2 = (st.s2 = { ...s, story: true, time: 3600, maxDamage: 999 }); // הנזק מוגבל כאן (FLOOR), לא כישלון
     st.E2 = proxy(E, s.car, s.vanAt);
     tow.enter(M, s2, st, st.E2);
     st.ph = 'park';
+    st._sayAt = MUTE; st._rem = () => null; // השידור (sayAt) נמדד רק מתחילת הגרירה עצמה
     st.req = { role: 'tow_truck' };
     st.van = st.car ? dressVan(E, st.car) : null;
     st.g = sceneGroup(E, 'story-tow-cable');
@@ -109,11 +112,10 @@ const tow_story = {
     if (st.ph === 'tow' || st.ph === 'drop' || st.ph === 'lowering') {
       const c0 = st.cond, r = tow.tick(M, st.s2, st, st.E2, dt);
       // בסיפור הנגרר סלחן: שליש מהנזק, ובנסיעה לאחור ובסיבוב פרסה איטי — בלי נזק
-      if (st.cond < c0) { const tv = E.vehicle(st.tvid), slow = tv && (tv.speed < 0.5 || Math.abs(tv.speed) < 5); st.cond = c0 - (slow ? 0 : (c0 - st.cond) * 0.33); }
+      if (st.cond < c0) { const tv = E.vehicle(st.tvid), slow = tv && (tv.speed < 0.5 || Math.abs(tv.speed) < 5); st.cond = Math.max(FLOOR, c0 - (slow ? 0 : (c0 - st.cond) * 0.33)); }
       if (st.phase !== st.ph && ['tow', 'drop', 'lowering'].includes(st.phase)) { st.ph = st.phase; M.dirty = true; }
       if (!st.dmgSaid && st.cond < 93 && s.onDamage) { st.dmgSaid = true; E.say(M, s.onDamage); }
       tow_story.live(M, s, st, E, dt);
-      if (r && r.fail && 100 - st.cond > (s.maxDamage || 55)) return r;
       if (r && r.fail) return null;
       return r === 'done' ? 'done' : null;
     }
@@ -133,6 +135,10 @@ const tow_story = {
         st.hookT = k * 2.4;
         st.lift = clamp((k - 0.5) / 0.5, 0, 1);
         const kk = clamp(k / 0.62, 0, 1);
+        { // מהצד: יוסף ליד הידית, והניידת עולה על הגרר
+          const u = smooth(k), L = specOf(E, st.tvid).len || 6.8, a = carPoint(E, st.tvid, LEVER_SIDE * (8.6 - 1.2 * u), -L / 2 - 4.6 + 2.4 * u), b = carPoint(E, st.tvid, 0, -L / 2 - 1.2 + 1.4 * u), y = groundY(E, a.x, a.z);
+          player(E).cameraCut({ x: a.x, y: y + 2.1, z: a.z, lx: b.x, ly: y + 1.25, lz: b.z, fov: 48, duration: 5, then: 'hold' }); st.cam = true;
+        }
         tow.follow(E, st, E.vehicle(st.tvid), dt, kk);
         if ((st.rt = (st.rt || 0) - dt) <= 0) { st.rt = 0.28; E.play('gearShift'); }
         if (Math.round(k * 20) !== st.pk) { st.pk = Math.round(k * 20); M.dirty = true; }
@@ -142,16 +148,20 @@ const tow_story = {
           player(E).setAction(null); st.pull = false; E.play('clank');
           if (N && st.who && N.get(st.who)) { const r = N.riding(st.who); if (!r || r.phase !== 'in') N.board(st.who, { vid: st.car, seat: ['front', 'rearR'], priority: 2, instant: true }); }
           tow_story.set(M, st, 'tow');
+          st._sayAt = null;
           if (st.van) st.van.onAir(true);
-          if (s.onPickup) E.say(M, s.onPickup, () => { st.aired = true; });
+          if (s.onPickup) E.say(M, s.onPickup);
         }
       } else if (st.pull) { st.pull = false; player(E).setAction(null); M.dirty = true; }
+      if (st.cam && (!st.pull || st.ph !== 'lever')) { st.cam = false; player(E).cameraCut(null); }
       return null;
     }
     return null;
   },
   // השידור החי: אחרי "תגיד שלום למאזינים" — צופרים, וכל הכביש עונה
   live(M, s, st, E, dt) {
+    // הצופר — אחרי "נהג של מעשים" (m04.11), שנאמרת בהמשך הדרך
+    if (!st.aired && s.horn) { const c = E.speaking(); if (c && c.id === 'm04.11') st.heard11 = true; else if (st.heard11) st.aired = true; }
     if (!s.horn || !st.aired || st.horned || st.ph !== 'tow') return;
     if (st.hornAsk == null) { st.hornAsk = 0; M.dirty = true; }
     st.hornAsk += dt;
@@ -179,7 +189,7 @@ const tow_story = {
     }
     return false;
   },
-  event(M, s, st, E, type, e) { tow.event(M, st.s2, st, st.E2, type, e); },
+  event(M, s, st, E, type, e) { const c0 = st.cond; tow.event(M, st.s2, st, st.E2, type, e); if (st.cond < c0) st.cond = Math.max(FLOOR, c0 - (c0 - st.cond) * 0.33); },
   target(M, s, st, E) {
     if (st.ph === 'park') { const n = st.car && noseOf(E, st.car, 9); return n ? { x: n.x, z: n.z, radius: 14, label: 'לפני הניידת' } : null; }
     if (st.ph === 'tow' || st.ph === 'drop' || st.ph === 'lowering') return tow.target(M, st.s2, st, st.E2);
@@ -202,6 +212,7 @@ const tow_story = {
   },
   exit(M, s, st, E) {
     removeFx(st.cfx);
+    if (st.cam) player(E).cameraCut(null);
     player(E).setAction(null, { prop: null });
     st.hookP.dispose(); st.g.userData.dispose();
     const N = npcOf(E);

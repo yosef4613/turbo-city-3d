@@ -362,6 +362,27 @@
    "style": "a very old retired sailor in his eighties, slow and deep, a storyteller voice with mystery and twinkle"
   },
   {
+   "id": "elkana",
+   "name": "ד\"ר אלקנה",
+   "short": "ד\"ר אלקנה",
+   "role": "הארכיאולוג של מבצר הצוק; חופר בבית המפקד",
+   "personality": "נלהב, סקרן, מדבר על כל אבן כאילו היא חבר ותיק.",
+   "color": "#c98f4e",
+   "symbol": "🏺",
+   "icon": "compass",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 7,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.15,
+    "timbre": "חם, נלהב",
+    "pattern": "storyteller"
+   },
+   "geminiVoice": "Schedar",
+   "style": "an enthusiastic archaeologist in his late fifties, warm, curious and a little breathless with excitement"
+  },
+  {
    "id": "client",
    "name": "לקוח",
    "short": "לקוח",

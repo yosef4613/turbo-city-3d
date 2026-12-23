@@ -10,6 +10,9 @@ import { setTaxiInput } from './jobs/taxi.js';
 import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
+import { loadStages } from './actions/stage.js';
+import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
+import { worldInit, worldTick, worldDispose } from './actions/index.js'; // תפאורה קבועה של הפרקים (WORLD)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
 const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
@@ -57,7 +60,9 @@ export default function create() {
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
+        voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
+      if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
       sys.api = eng.api;
@@ -68,12 +73,13 @@ export default function create() {
       ctx.on('ui:choice', (e) => eng.choice(e));
       hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
       for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
+      createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
       if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
       marks = createMarkers3d((x, z) => {
-        const r = ctx.api('city').heightOnRoad(x, z);
-        return r != null ? r : ctx.api('world').heightAt(x, z) || 0;
+        const c = ctx.api('city'), r = c.heightOnRoad(x, z);
+        return (r != null ? r : ctx.api('world').heightAt(x, z) || 0) + ((c && c.standLift && c.standLift(x, z)) || 0);
       });
       addToScene();
       // r3-perf3: בעלייה הרגילה — החימום של render (אחרי כל המערכות) מכסה גם את הסמנים המוסתרים, מול האורות, הערפל
@@ -81,6 +87,7 @@ export default function create() {
       // (בלי היעד — עם 0 אורות ובלי ערפל: 6 תוכניות כפולות שאף פעם לא מצוירות)
       if (ctx.engine && ctx.engine.ready) { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera(), r.scene && r.scene()); } catch { /* בלי חימום */ } }
       if (pendingLoad) { eng.load(pendingLoad); pendingLoad = null; }
+      worldInit(ctx);
     },
     update(dt) {
       if (!eng) return;
@@ -88,6 +95,7 @@ export default function create() {
       gKey = false;
       eng.update(dt, g);
       if (hint) hint.update(dt);
+      worldTick(dt);
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
@@ -108,6 +116,7 @@ export default function create() {
     },
     snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
+      worldDispose();
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
       if (marks) {
         if (addedTo) addedTo.remove(marks.root);

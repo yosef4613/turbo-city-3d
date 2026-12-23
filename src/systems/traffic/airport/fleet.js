@@ -16,29 +16,100 @@
 // המימוש: InstancedMesh לכל (סוג × רמת פירוט) עם חומר אחד (MeshStandardMaterial + onBeforeCompile): אטלס עטיפות אחד 2048×2048
 // (שורה לכל עטיפה: הגליל של הפיוזלאז׳, ריבועי צבע, הזנב משני הצדדים — livery_q.js) ותכונת מופע aLiv לשורה.
 // הגלגלים והרגליים — שני InstancedMesh לכל הצי (צמיגים, רגליים) עם קיפול לפי gear; המדחפים — אחד; האורות — THREE.Points אחד.
+// הפרטים (חלונות, דלתות, קווי כנף, מאוורר, זכוכית) — בשיידר לפי aDet, אותם פרטים בשתי הרמות (בלי קפיצה בחלונות).
 // רמות פירוט: מלא עד ~300 מ', פשוט עד ~3 ק"מ, מעבר לזה — מוסתר (אלא אם אורות הנחיתה דולקים).
 // מספר כשהעטיפה לא מתאימה לסוג (מטען / נוסעים) — נבחרת עטיפה מהקבוצה הנכונה לפי אותו מספר.
 import * as THREE from 'three';
 import { PLANE_INFO } from './layout.js';
-import { buildType, gearParts, unitGeos, ROW } from './fleet_mesh.js';
+import { gearParts, unitGeos, ROW } from './fleet_mesh.js';
+import { TABLE, RH, TYPES, kindData } from './fleet_job.js';
 import { paintRow, loadLogos, logosLoaded } from './livery_q.js';
 import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast } from './logo_decode.js';
 
-/** טבלת העטיפות (שורה באטלס לכל אחת) */
-const TABLE = [
-  { id: 'aurelia:0', cargo: false }, { id: 'sunbeak:0', cargo: false }, { id: 'zebrano:0', cargo: false }, { id: 'coral:0', cargo: false },
-  { id: 'tidewind:1', cargo: false }, { id: 'skyline:0', cargo: false }, { id: 'crateway:0', cargo: true }, { id: 'boxline:0', cargo: true },
-  { id: 'mirage:0', cargo: false }, { id: 'confetti:0', cargo: false }, { id: 'swiftpak:0', cargo: true }, { id: 'pelicarga:0', cargo: true },
-];
-// 12 שורות של 192 פיקסלים = 2048×2304 (כל 12 החברות; השורה נמוכה מעט מ-256 — מספיק לגוף בגודל אמיתי)
-const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
-const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
+const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, HYST = 15, D_LOAD = 900;
+const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900;
 
-export function createFleet({ ctx, root, layout }) {
+// ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
+// קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
+const DET_FNS = `
+float tcLine( float d, float w, float px ) { return ( 1.0 - smoothstep( w, w + px, abs( d ) ) ) * min( 1.0, 2.0 * w / px + 0.12 ); }
+float tcBox( vec2 p, vec2 h, float r ) { vec2 q = abs( p ) - h + r; return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r; }
+`;
+const DET_COLOR = `
+  float tcWin = 0.0, tcLit = 0.0, tcGl = 0.0, tcMet = 0.0, tcLogo = 0.0;
+  {
+    vec2 tcF = fwidth( vDet.xy ) + 1e-5;
+    float tcK = vDet.z;
+    if ( tcK > 0.5 && tcK < 1.5 ) {          // חלונות נוסעים
+      vec2 hs = vec2( 0.135, 0.2 ), p = vec2( ( fract( vDet.x ) - 0.5 ) * vDet.w, vDet.y );
+      float px = max( tcF.x * vDet.w, tcF.y ), d = tcBox( p, hs, 0.1 );
+      float far = smoothstep( 0.22, 0.5, tcF.x );
+      float cell = floor( vDet.x ), h = fract( sin( cell * 12.9898 ) * 43758.5453 );
+      float one = 1.0 - smoothstep( -0.5 * px, 0.5 * px, d );
+      float avg = ( 2.0 * hs.x / vDet.w ) * ( 1.0 - smoothstep( hs.y - 0.5 * tcF.y, hs.y + 0.5 * tcF.y, abs( vDet.y ) ) ) * min( 1.0, 2.0 * hs.y / tcF.y );
+      tcWin = mix( one, avg, far );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.45, 0.48 ), 0.6 * ( 1.0 - smoothstep( 0.022, 0.022 + px, abs( d - 0.02 ) ) ) * ( 1.0 - far ) );   // מסגרת בהירה — החלון נקרא גם על פס כהה
+      float shade = step( 0.87, h ) * ( 1.0 - far ) * step( -0.02, p.y );   // תריס מורד בחלק מהחלונות
+      diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.018, 0.028, 0.042 ), vec3( 0.22, 0.23, 0.24 ), shade ), tcWin );
+      tcLit = tcWin * mix( 0.45 + 0.55 * step( 0.28, h ), 0.8, far ) * ( 1.0 - 0.75 * shade );
+      tcWin *= 1.0 - shade;
+    } else if ( tcK > 1.5 && tcK < 2.5 ) {   // דלת: קו מתאר, אשנב וידית
+      float hw = floor( vDet.w + 0.01 ) * 0.05, hh = fract( vDet.w + 0.01 ) * 2.0 - 0.02, px = max( tcF.x, tcF.y );
+      float ln = tcLine( tcBox( vDet.xy, vec2( hw, hh ), 0.13 ), 0.014, px );
+      if ( hh > 0.7 && hw < 0.6 ) {
+        float w = 1.0 - smoothstep( -0.5 * px, 0.5 * px, tcBox( vDet.xy - vec2( 0.0, hh * 0.36 ), vec2( 0.09, 0.14 ), 0.07 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.018, 0.028, 0.042 ), w ); tcWin = w; tcLit = w * 0.8;
+        ln = max( ln, tcLine( tcBox( vDet.xy - vec2( hw * 0.55, -hh * 0.1 ), vec2( 0.1, 0.025 ), 0.02 ), 0.008, px ) );
+      }
+      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.25 + 0.02, ln * 0.8 );
+    } else if ( tcK > 2.5 && tcK < 3.5 ) {   // זכוכית תא הטייס
+      tcGl = 1.0;
+    } else if ( tcK > 3.5 && tcK < 4.5 ) {   // כנף ומייצב: מדפים, מאזנות, ספוילרים, סלאטים
+      float s = vDet.x, c = vDet.y, m = abs( vDet.w ), top = step( 0.0, vDet.w ), px = tcF.y * m, ps = tcF.x;
+      float ln = tcLine( ( c - 0.72 ) * m, 0.016, px ) * step( s, 0.96 );
+      float back = step( 0.72, c ), fr = step( c, 0.13 ) * top;
+      vec4 sp = abs( vec4( s ) - vec4( 0.36, 0.7, 0.95, 0.03 ) );
+      ln = max( ln, back * tcLine( min( min( sp.x, sp.y ), min( sp.z, sp.w ) ), 0.0009, ps ) );
+      ln = max( ln, top * step( 0.05, s ) * tcLine( ( c - 0.13 ) * m, 0.012, px ) );
+      ln = max( ln, fr * step( 0.05, s ) * tcLine( abs( fract( s * 5.0 ) - 0.5 ) / 5.0, 0.0008, ps ) );
+      float sz = top * step( 0.56, c ) * step( c, 0.72 ) * step( 0.1, s ) * step( s, 0.62 );
+      ln = max( ln, 0.7 * sz * max( tcLine( ( c - 0.565 ) * m, 0.012, px ), tcLine( abs( fract( s * 10.0 ) - 0.5 ) / 10.0, 0.0008, ps ) ) );
+      diffuseColor.rgb *= 1.0 - 0.09 * top * back - 0.05 * sz;
+      diffuseColor.rgb *= 1.0 - 0.62 * ln;
+      tcMet = 0.55 * smoothstep( 0.0, 0.01, 0.13 - c ) * top;
+    } else if ( tcK > 4.5 && tcK < 5.5 ) {   // סנפיר — אור הלוגו בלילה
+      tcLogo = 1.0 - 0.55 * clamp( vDet.x, 0.0, 1.0 );
+    } else if ( tcK > 5.5 && tcK < 6.5 ) {   // מאוורר
+      float r = length( vDet.xy ), a = atan( vDet.y, vDet.x ) * vDet.w / 6.2831853 + r * 1.7, px = max( tcF.x, tcF.y ) * vDet.w / 6.2831853 / max( r, 0.1 );
+      float bl = mix( smoothstep( 0.0, 0.75, fract( a ) ) * ( 1.0 - smoothstep( 0.86, 0.98, fract( a ) ) ), 0.42, clamp( px * 1.6, 0.0, 1.0 ) );
+      diffuseColor.rgb *= ( 0.18 + 1.9 * bl ) * ( 1.0 - 0.55 * smoothstep( 0.62, 1.0, r ) );
+      tcMet = 0.5 * bl;
+    } else if ( tcK > 6.5 ) tcMet = 1.0;
+  }
+`;
+// האור: חלונות מוארים בלילה, אור הלוגו על הסנפיר, אור הרחבה, ואור שחוזר מהבטון אל הבטן ביום; בזכוכית — השתקפות שמיים (גם ב-low)
+const DET_LIGHT = `
+  {
+    vec3 tcN = inverseTransformDirection( normal, viewMatrix );
+    float day = 1.0 - uNight;
+    totalEmissiveRadiance += tcLit * uNight * vec3( 1.0, 0.76, 0.46 ) * 1.25;
+    totalEmissiveRadiance += diffuseColor.rgb * ( tcLogo * uNight * 0.55 + uNight * ( 0.05 + 0.05 * tcN.y ) + day * 0.2 * max( 0.0, -tcN.y ) );
+    if ( tcGl > 0.5 ) {
+      vec3 tcR = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
+      vec3 sky = mix( vec3( 0.10, 0.12, 0.13 ), mix( vec3( 0.52, 0.66, 0.80 ), vec3( 0.12, 0.27, 0.52 ), clamp( tcR.y * 1.3, 0.0, 1.0 ) ), smoothstep( -0.06, 0.05, tcR.y ) );
+      float fr = 0.3 + 0.6 * pow( 1.0 - max( 0.0, dot( normalize( vViewPosition ), normal ) ), 3.0 );
+      totalEmissiveRadiance += sky * fr * day + vec3( 0.075, 0.06, 0.042 ) * uNight;
+    }
+  }
+`;
+// (שער הביצועים) low: מפת הצל מגיעה עד 110 מ' עומק (render/shadows.js) — SH_FAR עם מרווח; בלילה (ירח) — לפי מרחק
+const SH_FAR = 115, SH_NIGHT = 240, SH_PLANE_LEN = 400;
+
+// pre — הנתונים מה-Worker (fleet_job.buildFleetData) או null: מחשבים כאן, אותה תוצאה
+export function createFleet({ ctx, root, layout, pre = null }) {
   const group = new THREE.Group();
   group.name = 'airport-fleet';
   root.add(group);
@@ -72,7 +143,7 @@ export function createFleet({ ctx, root, layout }) {
       const marksOnly = st.painted && !st.logos && has;
       g2.save();
       if (!marksOnly) g2.clearRect(0, r * RH, ROW.W, RH);
-      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly);
+      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly, pre && pre.rows[r]);
       g2.restore();
       st.painted = true; st.logos = has; n++;
       if (started && !test) patcher.queue(0, r * RH, ROW.W, RH); else patcher.patch(0, r * RH, ROW.W, RH);   // לפני ההעלאה הראשונה — כלום (היא תיקח את הקנבס כמו שהוא)
@@ -81,10 +152,10 @@ export function createFleet({ ctx, root, layout }) {
     if (patcher.stale() && !patcher.pending() && (!loadStarted || loadDone) && !dirtyRows()) patcher.mips();
     return n;
   }
-  function startLoad() {
+  function startLoad(all = false) {
     if (loadStarted) return loadP;
     loadStarted = true;
-    loadP = loadLogos(TABLE.map((e) => e.id))
+    loadP = loadLogos(TABLE.map((e) => e.id), all)
       .catch((e) => { if (ctx && ctx.warn) ctx.warn('הצי: הלוגואים לא נטענו — ' + (e && e.message)); })
       .then(() => { loadDone = true; });
     return loadP;
@@ -97,33 +168,37 @@ export function createFleet({ ctx, root, layout }) {
   function preload() {
     if (loadStarted) return loadP;
     setFast(true);
-    return startLoad().then(() => { setFast(false); if (!started) paintDirty(ROWS); });
+    return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
   }
   // בבנייה (init — מסך הטעינה מוצג): כל שורות האטלס (בלי לוגואים) מצוירות, והאטלס עולה לכרטיס פעם אחת, עם מיפמפים.
   // במשחק נשארות רק העלאות של שורות בודדות (כשהלוגואים מגיעים) ובניית מיפמפים אחת בסוף.
   const tPaint = performance.now();
   paintDirty(ROWS);
   const paintMs = Math.round(performance.now() - tPaint);
+  if (pre) pre.rows = []; // ~13 מ"ב — כבר בקנבס
   patcher.prime();
 
   // ---------- החומרים ----------
   const uNight = { value: 0 };
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.42, metalness: 0.18, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = uNight;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute float aWin;\nvarying float vWin;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (aLiv + uv.y) / ${ROWS.toFixed(1)});\n  vWin = aWin;`);
+      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nvarying vec4 vDet;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (aLiv + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying float vWin;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec4 vDet;\n' + DET_FNS)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, clamp( vMapUv, vec2( 0.0 ), vec2( 1.0 ) ) );
   if ( vMapUv.x < 0.0 ) sampledDiffuseColor = vec4( 1.0 );
   diffuseColor *= sampledDiffuseColor;
-#endif`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vWin * uNight * vec3( 1.0, 0.74, 0.42 ) * 1.4;');
+#endif
+${DET_COLOR}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, 0.1, max( tcGl, tcWin ) ); roughnessFactor = mix( roughnessFactor, 0.2, tcMet );')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix( metalnessFactor, 0.75, tcMet );')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DET_LIGHT);
   };
-  mat.customProgramCacheKey = () => 'tc-airport-fleet-1';
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-2';
   const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa7adb3, roughness: 0.35, metalness: 0.6 });
   const propMat = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
@@ -138,18 +213,23 @@ export function createFleet({ ctx, root, layout }) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0; mesh.visible = false;
     mesh.matrixAutoUpdate = false; // r6-cpu: בראשית (המיקומים — במטריצות המופעים)
+    mesh.userData.tcShadowSet = true; mesh.receiveShadow = true; mesh.castShadow = true; // castShadow: ב-low — false (frame)
     group.add(mesh);
-    return { geo, tris, cap, mesh, aLiv, n: 0 };
+    // src / row / sph — כל המופעים של הפריים (לפני הגיזום של low): מטריצה, שורת עטיפה, כדור חוסם
+    return { geo, tris, cap, mesh, aLiv, n: 0, src: new Float32Array(cap * 16), row: new Float32Array(cap), sph: new Float32Array(cap * 4), sh: shadowMesh(geo, cap) };
   }
   function growPool(p) {
     group.remove(p.mesh); p.mesh.dispose();
+    group.remove(p.sh); p.sh.dispose();
     const np = pool(p.geo, p.tris, p.cap * 2);
+    np.src.set(p.src); np.row.set(p.row); np.sph.set(p.sph); np.n = p.n;
     Object.assign(p, np);
   }
   function kindOf(type) {
     let k = kinds.get(type);
     if (k) return k;
-    const full = buildType(type, false), lod = buildType(type, true);
+    const [full, lod] = (pre && pre.kinds[type]) || kindData(type);
+    if (pre) delete pre.kinds[type];
     const gp = gearParts(full.gear);
     k = {
       type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],
@@ -158,6 +238,105 @@ export function createFleet({ ctx, root, layout }) {
     };
     kinds.set(type, k);
     return k;
+  }
+
+  // ---------- (שער הביצועים) low: מציירים רק מטוסים שרואים, ומטילים צל רק מאלה שהצל שלהם יכול להגיע לתמונה ----------
+  // התמונה זהה: מטוס מחוץ לחרוט הראייה לא משאיר פיקסל, ומפת הצל של low מגיעה רק עד 110 מ'.
+  // הצל — ברשת נפרדת שמצוירת רק במעבר הצל (count 0 במעבר הראשי); הרשת הראשית לא מטילה צל.
+  let split = false;
+  function shadowMesh(geo, cap) {
+    const m = new THREE.InstancedMesh(geo, mat, cap);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0; m.visible = false; m.matrixAutoUpdate = false;
+    m.userData.tcShadowSet = true; m.castShadow = true; m.receiveShadow = true;
+    m.layers.mask = 0; // רק ביטי הצל (render/shadows.js מדליק אותם)
+    // גם אם מישהו מדליק שכבה (הטרמינל מבפנים) — במעבר הראשי אין כאן אף מופע
+    let keep = 0;
+    m.onBeforeRender = () => { keep = m.count; m.count = 0; };
+    m.onAfterRender = () => { m.count = keep; };
+    group.add(m);
+    return m;
+  }
+  // הצל של המטוס (כדור שנמתח לאורך קרן השמש) נוגע בחלק של התמונה שיש בו צל (עד SH_FAR מ')?
+  const shFr = new THREE.Frustum(), shM = new THREE.Matrix4(), shC = new THREE.Vector3(), shFwd = new THREE.Vector3();
+  function shadowFrustum(cam) {
+    cam.updateMatrixWorld();
+    shM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    shFr.setFromProjectionMatrix(shM, cam.coordinateSystem, cam.reversedDepth);
+    cam.getWorldDirection(shFwd);
+  }
+  function shadowNear(p, i, cam, sun, groundY) {
+    const x = p.sph[i * 4], y = p.sph[i * 4 + 1], z = p.sph[i * 4 + 2], r = p.sph[i * 4 + 3];
+    const c = cam.position;
+    const h = Math.max(0, y - groundY) + 10; // עד ראש הזנב (מרכז הכדור בערך בחצי הגובה)
+    if (!sun || !(sun.y > 0.05)) return Math.hypot(x - c.x, z - c.z) < SH_NIGHT + r + Math.min(SH_PLANE_LEN, h * 3); // לילה: בלי כיוון
+    const L = Math.min(SH_PLANE_LEN, h / sun.y); // אורך הקרן עד הקרקע
+    const dx = -sun.x * L, dy = -sun.y * L, dz = -sun.z * L;
+    shC.set(x, y, z);
+    // שתי הקצוות של הקטע מחוץ לאותו מישור — הצל לא נכנס
+    for (let k = 0; k < 6; k++) {
+      const P = shFr.planes[k], n = P.normal, da = n.dot(shC) + P.constant;
+      if (da < -r && da + n.x * dx + n.y * dy + n.z * dz < -r) return false;
+    }
+    const fa = (x - c.x) * shFwd.x + (y - c.y) * shFwd.y + (z - c.z) * shFwd.z;
+    return Math.min(fa, fa + dx * shFwd.x + dy * shFwd.y + dz * shFwd.z) < SH_FAR + r;
+  }
+  const put = (p, mesh, j, i) => { const a = mesh.instanceMatrix.array, s = p.src; for (let k = 0; k < 16; k++) a[j * 16 + k] = s[i * 16 + k]; };
+  // הגיזום (ראשי וצל) — ב-scene.onBeforeRender: לפי המצלמה של הציור עצמו (אחרי עדכון, לפני ההעלאה לכרטיס), בלי איחור
+  const fr = new THREE.Frustum(), frM = new THREE.Matrix4(), sph = new THREE.Sphere();
+  let sunNow = null, groundNow = 0;
+  function cullMain(cam) {
+    shadowFrustum(cam);
+    frM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    fr.setFromProjectionMatrix(frM, cam.coordinateSystem, cam.reversedDepth);
+    for (const k of kinds.values()) for (const p of k.lv) {
+      if (!p.n) continue;
+      let j = 0;
+      for (let i = 0; i < p.n; i++) {
+        sph.center.set(p.sph[i * 4], p.sph[i * 4 + 1], p.sph[i * 4 + 2]); sph.radius = p.sph[i * 4 + 3];
+        if (!fr.intersectsSphere(sph)) continue;
+        put(p, p.mesh, j, i); p.aLiv.array[j] = p.row[i]; j++;
+      }
+      p.mesh.count = j; p.mesh.visible = j > 0;
+      if (j) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); }
+      // הצל
+      const sm = p.sh;
+      let n = 0;
+      for (let i = 0; i < p.n; i++) if (shadowNear(p, i, cam, sunNow, groundNow)) put(p, sm, n++, i);
+      sm.count = n; sm.visible = n > 0;
+      if (n) {
+        sm.instanceMatrix.needsUpdate = true; sm.computeBoundingSphere();
+        // render/shadows.js כבר רץ בפריים הזה — אם הרשת הייתה ריקה הוא כיבה לה את ביטי הצל; מחזירים את המותרים
+        sm.layers.mask |= sm.userData.tcShadowMask | 0;
+      }
+    }
+    // גלגלים, רגליים ומדחפים (חלקים קטנים — כדור של 6 מ' סביב כל אחד)
+    for (const I of [tyres, struts, propsI]) {
+      if (!I.n) continue;
+      const a = I.mesh.instanceMatrix.array, src = I.src;
+      let j = 0;
+      for (let i = 0; i < I.n; i++) {
+        const o = i * 16;
+        sph.center.set(src[o + 12], src[o + 13], src[o + 14]); sph.radius = 6;
+        if (!fr.intersectsSphere(sph)) continue;
+        for (let k = 0; k < 16; k++) a[j * 16 + k] = src[o + k];
+        j++;
+      }
+      I.mesh.count = j; I.mesh.visible = j > 0;
+      if (j) { I.mesh.instanceMatrix.needsUpdate = true; I.mesh.computeBoundingSphere(); }
+    }
+  }
+  let hookedScene = null, gone = false;
+  function installHook(R) {
+    const scene = R && R.scene ? R.scene() : null;
+    if (!scene || scene === hookedScene) return !!scene;
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = function (ren, sc, cam, rt) {
+      if (!gone && split && cam === R.camera()) cullMain(cam);
+      if (prev) prev.call(this, ren, sc, cam, rt);
+    };
+    hookedScene = scene;
+    return true;
   }
 
   // ---------- גלגלים, רגליים, מדחפים ----------
@@ -169,7 +348,7 @@ export function createFleet({ ctx, root, layout }) {
     mesh.userData.tcShadowSet = true; mesh.receiveShadow = true; mesh.castShadow = false;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
-    return { mesh, cap, n: 0, geo, m };
+    return { mesh, cap, n: 0, geo, m, src: new Float32Array(cap * 16) }; // src — כל המופעים (לפני הגיזום)
   }
   const tyres = inst(U.tyre, gearMat, 128), struts = inst(U.strut, strutMat, 96), propsI = inst(U.prop, propMat, 16);
   const tyreTris = U.tyre.index ? U.tyre.index.count / 3 : U.tyre.attributes.position.count / 3;
@@ -178,9 +357,10 @@ export function createFleet({ ctx, root, layout }) {
   function growInst(I) {
     group.remove(I.mesh); I.mesh.dispose();
     const ni = inst(I.geo, I.m, I.cap * 2);
+    ni.src.set(I.src); ni.n = I.n;
     Object.assign(I, ni);
   }
-  const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); I.mesh.setMatrixAt(I.n++, m4); };
+  const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); m4.toArray(I.src, I.n++ * 16); };
 
   // ---------- האורות ----------
   const MAXL = 512;
@@ -286,13 +466,14 @@ void main() {
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (patcher.pending()) patcher.pump(); // r4-stall-drive: רצועה לפריים, ורק אחריה שורה חדשה
     else if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
-    let dLod = D_LOD;
+    let dLod = D_LOD, low = false;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {
-      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
+      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = (R.sceneHeight ? R.sceneHeight() : c.height) / 2;
       // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
       // משולשים בשביל כמה פיקסלים בערפל). מטוס בנחיתה עם אורות — נשאר
-      if (R && R.quality && R.quality() === 'low') dLod = D_LOD_LOW;
+      if (R && R.quality && R.quality() === 'low') { dLod = D_LOD_LOW; low = installHook(R); }
+      if (low) sunNow = R.sunDirection ? R.sunDirection() : null;
     } catch { /* מתעלמים */ }
     for (const k of kinds.values()) for (const p of k.lv) p.n = 0;
     tyres.n = 0; struts.n = 0; propsI.n = 0;
@@ -320,20 +501,26 @@ void main() {
       if (lvl < 0) continue;
       const pl = k.lv[lvl];
       if (pl.n >= pl.cap) growPool(pl);
-      pl.mesh.setMatrixAt(pl.n, it.M);
-      pl.aLiv.array[pl.n] = it.row;
+      it.M.toArray(pl.src, pl.n * 16);
+      pl.row[pl.n] = it.row;
+      { // הכדור החוסם של הדגם עצמו, במקום ובכיוון של המטוס (+1 מ' מרווח)
+        if (!pl.geo.boundingSphere) pl.geo.computeBoundingSphere();
+        const bs = pl.geo.boundingSphere, o = pl.n * 4;
+        tmpV.copy(bs.center).applyMatrix4(it.M);
+        pl.sph[o] = tmpV.x; pl.sph[o + 1] = tmpV.y; pl.sph[o + 2] = tmpV.z; pl.sph[o + 3] = bs.radius + 1;
+      }
       pl.n++;
       // הגלגלים
       const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
       if (gr > 0.02 && d < D_GEAR) {
-        const fold = (1 - gr) * Math.PI * 0.5;
+        const fold = (1 - gr) * Math.PI * 0.5, gl = d < D_GEAR_FULL ? 0 : 1;   // מעבר ל-140 מ׳ — כן נסע פשוט (gearParts)
         k.gear.legs.forEach((leg, li) => {
           // ציר הקיפול: הראשיים — פנימה (סביב z), האף — קדימה (סביב x)
           if (leg.nose) ax.set(1, 0, 0), qa.setFromAxisAngle(ax, fold);
           else ax.set(0, 0, 1), qa.setFromAxisAngle(ax, leg.x < 0 ? fold : -fold);
           tmpM2.compose(tmpV.set(leg.x, leg.top, leg.z), qa, one).premultiply(it.M);
           for (const part of k.gear.parts) {
-            if (part.leg !== li) continue;
+            if (part.leg !== li || part.lv !== gl) continue;
             if (part.kind === 'tyre') {
               tmpQ.setFromAxisAngle(ax.set(1, 0, 0), -it.spin);
               tmpM3.compose(tmpV.set(part.pos[0], part.pos[1], part.pos[2]), tmpQ, ax.set(part.sc[0], part.sc[1], part.sc[2]));
@@ -395,10 +582,15 @@ void main() {
     // ---- סיכום ----
     calls = 0; tris = 0;
     for (const k of kinds.values()) for (const p of k.lv) {
+      for (let i = 0; i < p.n; i++) { put(p, p.mesh, i, i); p.aLiv.array[i] = p.row[i]; }
       p.mesh.count = p.n; p.mesh.visible = p.n > 0;
       if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); calls++; tris += p.n * p.tris; }
+      p.mesh.castShadow = !low; // ב-low הצל מהרשת הנפרדת (אחרת — כמו קודם: render מדליק צל לרשת)
+      if (!low || !p.n) { p.sh.count = 0; p.sh.visible = false; } // ב-low — הרשימה נבנית בציור (cullMain)
     }
+    split = low; groundNow = groundY;
     for (const [I, tt] of [[tyres, tyreTris], [struts, strutTris], [propsI, propTris]]) {
+      { const a = I.mesh.instanceMatrix.array; for (let i = 0, e = I.n * 16; i < e; i++) a[i] = I.src[i]; }
       I.mesh.count = I.n; I.mesh.visible = I.n > 0;
       if (I.n) { I.mesh.instanceMatrix.needsUpdate = true; I.mesh.computeBoundingSphere(); calls++; tris += I.n * tt; }
     }
@@ -428,8 +620,9 @@ void main() {
     near,
     stats: () => ({ calls, tris: Math.round(tris) }),
     dispose() {
+      gone = true;
       root.remove(group);
-      for (const k of kinds.values()) for (const p of k.lv) { p.mesh.dispose(); p.geo.dispose(); }
+      for (const k of kinds.values()) for (const p of k.lv) { p.mesh.dispose(); p.sh.dispose(); p.geo.dispose(); }
       for (const I of [tyres, struts, propsI]) I.mesh.dispose();
       U.tyre.dispose(); U.strut.dispose(); U.prop.dispose(); lGeo.dispose();
       mat.dispose(); gearMat.dispose(); strutMat.dispose(); propMat.dispose(); lMat.dispose(); tex.dispose(); patcher.dispose();

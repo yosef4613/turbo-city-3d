@@ -75,17 +75,27 @@ function scrubPlugin() {
 // אותם ערכים בדיוק. three בגרסה קבועה; אם הקוד שלו משתנה — הבנייה נכשלת כאן בקול ולא בשקט.
 function threeAllocPlugin() {
   const RX = /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/;
+  // הקריאה של v.x עצמה מקצה: לפונקציה מגיעים סוגים רבים (Vector3, Color…), ואז V8 עוטף כל מספר עשרוני שהוא קורא מהשדות. לכן
+  // הערכים נכתבים דרך מתודה של הסוג (tcPut), שרואה תמיד סוג אחד. מה שאינו מהסוגים האלה (מערך, אובייקט פשוט) — הקוד המקורי.
+  const vec = (n) => `function setValueV${n}f( gl, v ) {\n\n	if ( v.tcPut !== undefined ) { v.tcPut(); tcVec${n}( gl, this ); return; }\n`;
+  const mat = (n) => `function setValueM${n}( gl, v ) {\n\n	if ( v.elements !== undefined ) { if ( tcMat( this.cache, v.elements, tcM${n}, ${n * n} ) ) gl.uniformMatrix${n}fv( this.addr, false, tcM${n} ); return; }\n`;
   const swaps = [
-    [/gl\.uniform2f\( this\.addr, v\.x, v\.y \);/g, 1, 'tcU2[ 0 ] = v.x; tcU2[ 1 ] = v.y; gl.uniform2fv( this.addr, tcU2 );'],
-    [/gl\.uniform3f\( this\.addr, v\.x, v\.y, v\.z \);/g, 1, 'tcU3[ 0 ] = v.x; tcU3[ 1 ] = v.y; tcU3[ 2 ] = v.z; gl.uniform3fv( this.addr, tcU3 );'],
-    [/gl\.uniform3f\( this\.addr, v\.r, v\.g, v\.b \);/g, 1, 'tcU3[ 0 ] = v.r; tcU3[ 1 ] = v.g; tcU3[ 2 ] = v.b; gl.uniform3fv( this.addr, tcU3 );'],
-    [/gl\.uniform4f\( this\.addr, v\.x, v\.y, v\.z, v\.w \);/g, 1, 'tcU4[ 0 ] = v.x; tcU4[ 1 ] = v.y; tcU4[ 2 ] = v.z; tcU4[ 3 ] = v.w; gl.uniform4fv( this.addr, tcU4 );'],
+    ...[2, 3, 4].map((n) => [new RegExp(`function setValueV${n}f\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, vec(n)]),
+    ...[3, 4].map((n) => [new RegExp(`function setValueM${n}\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, mat(n)]),
     [/(class SingleUniform \{\s*constructor\( id, activeInfo, addr \) \{\s*this\.id = id;\s*this\.addr = addr;\s*)this\.cache = \[\];/g, 1, '$1this.cache = tcUniformCache( activeInfo.type );'],
   ];
   const HEAD = `
-const tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 );
+const tcD = new Float64Array( 4 ), tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 ), tcM3 = new Float32Array( 9 ), tcM4 = new Float32Array( 16 );
 const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
 function tcUniformCache( type ) { const n = tcFloatLen[ type ]; return n ? new Float64Array( n ).fill( NaN ) : []; }
+Vector2.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; };
+Vector3.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; tcD[ 2 ] = this.z; };
+Vector4.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; tcD[ 2 ] = this.z; tcD[ 3 ] = this.w; };
+Color.prototype.tcPut = function () { tcD[ 0 ] = this.r; tcD[ 1 ] = this.g; tcD[ 2 ] = this.b; };
+function tcVec2( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] ) return; tcU2[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU2[ 1 ] = c[ 1 ] = tcD[ 1 ]; gl.uniform2fv( u.addr, tcU2 ); }
+function tcVec3( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] && c[ 2 ] === tcD[ 2 ] ) return; tcU3[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU3[ 1 ] = c[ 1 ] = tcD[ 1 ]; tcU3[ 2 ] = c[ 2 ] = tcD[ 2 ]; gl.uniform3fv( u.addr, tcU3 ); }
+function tcVec4( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] && c[ 2 ] === tcD[ 2 ] && c[ 3 ] === tcD[ 3 ] ) return; tcU4[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU4[ 1 ] = c[ 1 ] = tcD[ 1 ]; tcU4[ 2 ] = c[ 2 ] = tcD[ 2 ]; tcU4[ 3 ] = c[ 3 ] = tcD[ 3 ]; gl.uniform4fv( u.addr, tcU4 ); }
+function tcMat( c, e, out, n ) { let d = false; for ( let i = 0; i < n; i ++ ) { if ( c[ i ] !== e[ i ] ) { c[ i ] = e[ i ]; d = true; } } if ( d ) for ( let i = 0; i < n; i ++ ) out[ i ] = c[ i ]; return d; }
 `;
   return {
     name: 'tc3d-three-alloc',
@@ -159,26 +169,44 @@ export default defineConfig({
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
             // הקבוצות והסמלים (quarry/teams) והמפענח tcb — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS
             // עוד לא מוגדר באתחול של city (קרה גם כש-growth טוען בניינים מ-city בייבוא דינמי, וגם כשנוסף הקניון — r3-mall)
-            { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
+            // (r4-bridges) shared/bigbridges.js — קבועים בלי תלויות שנקראים כבר באתחול של city ושל התנועה: אותו קובץ, מאותה סיבה
+            { name: 'micro', test: /(quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)|src[\\/]shared[\\/]bigbridges)\.js$/, priority: 7 },
+            // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
+            { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
+            // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
+            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
+            { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
             { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6 },
-            // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע והגשר משותפים לצללית הרחוקה (city)
-            { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge)/, priority: 6 },
+            // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע, הגשר והטבלאות (villaspec, decks, light, resort) משותפים לצללית הרחוקה (city)
+            { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge|villaspec|decks|light|resort|door|ramp|west)/, priority: 6 },
+            { name: 'synagogue-in', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]interior[\\/](?!plan|kinds|place)/, priority: 6 }, // הפנים — רק כשמתקרבים לדלת
+            { name: 'synagogue-near', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/](?:exterior|crowd)\.js$/, priority: 6 }, // החזית המפורטת והמתפללים בחוץ
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה
-            { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior\.js$/, priority: 6 },
+            { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior(?:_props|_link|_signs)?\.js$/, priority: 6 },
+            // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
+            { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
+            { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },
-            { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance\.js)(?![^\\/]*(?:\.place|_exterior|_plan)\.js)[^\\/]+\.js$/, priority: 7 }, // *_exterior / *_plan נטענים עם העיר ולא עם החדר (אחרת הקובץ רץ לפני materials.js והמשחק לא עולה)
+            { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance|walkin|highdeck\.js)(?![^\\/]*\.(?:place|deck)\.js)(?![^\\/]*_(?:exterior|plan)\.js)[^\\/]+\.js$/, priority: 7 }, // highdeck, *.deck, *_exterior, *_plan נטענים עם העיר ולא עם החדר (אחרת הקובץ רץ לפני materials.js והמשחק לא עולה)
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
+            // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
+            { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
-            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 1_800_000 },
+            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_400_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
-            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },
-            { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5 },
+            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
+            // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
+            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
+            { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
+            // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
+            { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
+            { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
           ],
         },
       },

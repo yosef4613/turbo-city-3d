@@ -2,6 +2,10 @@
 // במים עמוקים מספיק, החרטום לכיוון הים. קוד טהור: areas (world.areas), isWater(x,z), heightAt(x,z).
 const MIN_DEPTH = -1.2; // מתחת לזה הסירה (שוקע 0.45 מ') לא נוגעת בקרקעית
 
+// סירות התפאורה של המרינה (traffic/ships_q.js ‏buildMarinaQ, זרע קבוע) קשורות משני צדי הרציפים, והסירה של השחקן נוצרה
+// בתוך אחת מהן. ברציף הדרומי יש רווח פנוי של 18 מ' (x 846.4–865.1): קושרים שם, הירכתיים אל הדק והחרטום אל המים הפתוחים
+const BERTHS = { pier_3: { x: 855.7, z: 1190.9, heading: Math.PI } };
+
 export function dockPose(areas, near, isWater, heightAt, maxD = 200) {
   if (!near || !Array.isArray(areas)) return null;
   let best = null, bd = maxD;
@@ -12,6 +16,8 @@ export function dockPose(areas, near, isWater, heightAt, maxD = 200) {
     if (d < bd) { bd = d; best = { a, cx, cz }; }
   }
   if (!best) return null;
+  const fix = BERTHS[best.a.id];
+  if (fix && isWater(fix.x, fix.z) && (!heightAt || heightAt(fix.x, fix.z) < MIN_DEPTH)) return { ...fix, dock: best.a.id };
   const P = best.a.poly;
   const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], e1 = [P[2][0] - P[1][0], P[2][1] - P[1][1]];
   const l0 = Math.hypot(e0[0], e0[1]), l1 = Math.hypot(e1[0], e1[1]);

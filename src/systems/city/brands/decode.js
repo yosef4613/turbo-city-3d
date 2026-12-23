@@ -42,4 +42,7 @@ function pump() {
 export function decode(job, prio = 0) {
   return new Promise((resolve, reject) => { Q.push({ job, prio, resolve, reject }); pump(); });
 }
+// (r4-load) בלי התור: כל העבודות נשלחות מיד ל-Worker (בעליית המשחק החוט הראשי עסוק, והתור היה מתקדם רק בהפסקות)
+export const hasWorker = () => !!worker();
+export const exact = (job) => run(job);
 export const decodeStats = () => ({ worker: !!worker(), queue: Q.length, inflight });

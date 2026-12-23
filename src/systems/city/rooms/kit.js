@@ -23,12 +23,12 @@ export { SIDE };
 
 // סגנונות מוכנים: רצפה, קיר, פס תחתון, תקרה
 export const STYLE = {
-  clinic: { floor: m('vinyl', '#b4c9c5'), wall: m('plaster', '#f3efe4'), dado: m('plaster', '#8fc0bd'), dadoH: 1.05, rail: m('veneer', '#b98a58'), base: m('flat', '#5e8583'), ceil: m('panel', '#f4f5f2') },
+  clinic: { floor: m('vinyl', '#a5bdb8'), wall: m('plaster', '#f3efe4'), dado: m('plaster', '#8fc0bd'), dadoH: 1.05, rail: m('veneer', '#b98a58'), base: m('flat', '#5e8583'), ceil: m('panel', '#f4f5f2') },
   office: { floor: m('carpet', '#66788a'), wall: m('plaster', '#ece7db'), base: m('veneer', '#6b4a30'), ceil: m('panel', '#f4f2ec') },
   lobby: { floor: m('marble', '#e9e2d4'), wall: m('plaster', '#f3ecdd'), dado: m('veneer', '#a9774a'), dadoH: 1.1, base: m('veneer', '#6d4527'), ceil: m('plaster', '#fbf8f0') },
   police: { floor: m('terrazzo', '#c9ced4'), wall: m('plaster', '#e9edf1'), dado: m('plaster', '#2f5588'), dadoH: 1.15, base: m('flat', '#1b2f4a'), ceil: m('panel', '#eef1f4') },
   garage: { floor: m('epoxy', '#9aa1a6'), wall: m('brick', '#d8cdbd'), base: m('concrete', '#5b6066'), ceil: m('concrete', '#c8c9c6') },
-  tech: { floor: m('carpet', '#2e3947'), wall: m('plaster', '#43536a'), base: m('flat', '#1b232e'), ceil: m('panel', '#59646f') },
+  tech: { floor: m('carpet', '#4a5a70'), wall: m('plaster', '#6f829c'), base: m('flat', '#1b232e'), ceil: m('panel', '#8b96a3') },
   wood: { floor: m('wood', '#a87546'), wall: m('plaster', '#f0e6d2'), dado: m('slats', '#8a5a33'), dadoH: 1.2, base: m('veneer', '#5a3820'), ceil: m('plaster', '#f7f2e6') },
   tiled: { floor: m('tile', '#b9c2c4'), wall: m('tile', '#f4f6f4'), base: m('tile', '#7d8f96'), ceil: m('plaster', '#f7f8f6') },
   museum: { floor: m('herring', '#a97c4e'), wall: m('plaster', '#e7e1d6'), base: m('flat', '#3a332b'), ceil: m('plaster', '#d9d4c9') },
@@ -116,7 +116,7 @@ export async function buildStorey(B, S, signs, pause) {
   for (const D of S.doors) if (D.rooms.length === 1 && D.kind !== 'window') {
     const R = S.byId.get(D.rooms[0]), mid = D.axis === 'x' ? R.z0 + R.z1 < 2 * D.z : R.x0 + R.x1 < 2 * D.x, s = mid ? 1 : -1, ox = D.axis === 'x' ? 0 : s, oz = D.axis === 'x' ? s : 0; D.out = [ox, oz];
     G.room(R.id); G.at(D.x, D.z, Math.atan2(-ox, oz), 0); // ‎+z המקומי = החוצה
-    G.flat(-D.w / 2 - 0.4, 0, D.w / 2 + 0.4, 2.2, -0.01, m('concrete', '#a9aba6'), true); G.plane(0, -0.6, 2.2, D.w + 9, D.h + 3, WIN); for (const q of [-1, 1]) { const x = q * (D.w / 2 + 0.4); G.quad(q > 0 ? [x, -0.02, 2.2] : [x, -0.02, 0], q > 0 ? [x, -0.02, 0] : [x, -0.02, 2.2], q > 0 ? [x, D.h + 0.4, 0] : [x, D.h + 0.4, 2.2], q > 0 ? [x, D.h + 0.4, 2.2] : [x, D.h + 0.4, 0], [-q, 0, 0], m('concrete', '#c9c4b8'), [[0, 0], [2.2, 0], [2.2, D.h], [0, D.h]], 0.9); }
+    G.flat(-D.w / 2 - 0.4, 0, D.w / 2 + 0.4, 2.2, -0.01, m('concrete', '#a9aba6'), true); G.plane(0, -0.6, 2.2, D.w + 9, D.h + 3, WIN); for (const q of [-1, 1]) { const x = q * (D.w / 2 + 0.4); G.quad(q < 0 ? [x, -0.02, 2.2] : [x, -0.02, 0], q < 0 ? [x, -0.02, 0] : [x, -0.02, 2.2], q < 0 ? [x, D.h + 0.4, 0] : [x, D.h + 0.4, 2.2], q < 0 ? [x, D.h + 0.4, 2.2] : [x, D.h + 0.4, 0], [-q, 0, 0], m('concrete', '#c9c4b8'), [[0, 0], [2.2, 0], [2.2, D.h], [0, D.h]], 0.9); }
     G.quad([-D.w / 2 - 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 2.2], [-D.w / 2 - 0.4, D.h + 0.35, 2.2], [0, -1, 0], m('flat', '#e9e6de'), [[0, 0], [D.w, 0], [D.w, 2], [0, 2]], 0.9); G.at(0, 0, 0, 0);
   }
   for (const q of S.stairs) { stairs(q, S, G, col); }
@@ -129,9 +129,10 @@ export async function buildStorey(B, S, signs, pause) {
     if (pause) await pause();
   }
   G.at(0, 0, 0, 0);
-  const light = bakeStorey(S);
+  const light = (S.light = await bakeStorey(S, pause)); // S.light — (63) מבנה יכול לעמעם אזור בזמן ריצה (כיבוי שורות בארכיון)
   if (pause) await pause();
-  return { main: G.build(), light, glass, col, K };
+  const main = G.build(); if (pause) await pause();
+  return { main, light, glass, col, K };
 }
 
 function shell(R, S, G, glass, col) {
@@ -144,7 +145,7 @@ function shell(R, S, G, glass, col) {
   // המנורות
   for (const l of R.lampList) {
     if (l.hide || !R.ceil) continue;
-    const y = num(l.y, h), mt = m('flat', l.color || '#fff4dd', { glow: 1 });
+    const y = num(l.y, h), mt = m('flat', l.color || '#fff4dd', { glow: 1, kind: KIND.lamp });
     if (l.round) { G.cyl(l.x, y - 0.035, l.z, l.w / 2, l.w / 2, 0.035, mt, 10, { bottom: true, noTop: true }); }
     else { G.box(l.x, y - 0.05, l.z, l.w + 0.06, 0.05, l.d + 0.06, m('flat', '#c9ccce'), { noTop: true, ao: 0.9 }); G.flat(l.x - l.w / 2, l.z - l.d / 2, l.x + l.w / 2, l.z + l.d / 2, y - 0.052, mt, false); }
     if (y < h - 0.1) { const c = m('metal', '#3a3f44'); G.rod([l.x - (l.w > l.d ? l.w * 0.35 : 0), y, l.z - (l.d > l.w ? l.d * 0.35 : 0)], [l.x - (l.w > l.d ? l.w * 0.35 : 0), h, l.z - (l.d > l.w ? l.d * 0.35 : 0)], 0.008, c, 4); if (l.w !== l.d) G.rod([l.x + (l.w > l.d ? l.w * 0.35 : 0), y, l.z + (l.d > l.w ? l.d * 0.35 : 0)], [l.x + (l.w > l.d ? l.w * 0.35 : 0), h, l.z + (l.d > l.w ? l.d * 0.35 : 0)], 0.008, c, 4); }
@@ -201,8 +202,8 @@ function windowPane(G, R, sd, ox, oz, c, h) {
   for (const s of [-1, 1]) G.box(s * (w / 2 - 0.035), y, -0.02, 0.07, H, 0.16, f, { noTop: true, ao: 1 });
   G.box(0, y + H - 0.07, -0.02, w, 0.07, 0.16, f, { bottom: true, ao: 1 });
   G.box(0, y - 0.03, -0.1, w + 0.16, 0.05, 0.26, SILL, { bottom: true, ao: 1 });
-  const n = Math.max(0, Math.round(w / 1.3) - 1); for (let i = 1; i <= n; i++) G.box(-w / 2 + (w * i) / (n + 1), y, 0.02, 0.05, H, 0.06, f, { noTop: true, ao: 1 });
-  if (H > 1.9) G.box(0, y + H * 0.36, 0.02, w, 0.05, 0.06, f, { ao: 1 });
+  // כנפיים אנכיות בלבד, אף פעם לא פס אנכי יחיד ובלי פס רוחב: יחד הם נראים כמו צלב (בקשת הבעלים)
+  let n = Math.max(0, Math.round(w / 1.3) - 1); if (n === 1) n = 2; for (let i = 1; i <= n; i++) G.box(-w / 2 + (w * i) / (n + 1), y, 0.02, 0.05, H, 0.06, f, { noTop: true, ao: 1 });
   if (c.blinds) { const bl = m('slats', '#e3ddd0'); G.box(0, y + H - 0.55, -0.02, w - 0.14, 0.5, 0.03, bl, { bottom: true, ao: 1 }); }
   G.at(0, 0, 0, 0); void h;
 }

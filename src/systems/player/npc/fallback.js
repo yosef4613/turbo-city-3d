@@ -35,6 +35,7 @@ export default function createFallback() {
     walkTo: () => false,
     wave: () => false,
     gesture: () => false,
+    hold: () => false,
     follow: () => false,
     board: () => null,
     alight: () => false,
@@ -44,6 +45,7 @@ export default function createFallback() {
     point: () => false,
     companion: () => null,
     lookOf: () => null,
+    stage: () => null,
     converse(id, lines) {
       if (cur) end(true);
       if (id === null || id === undefined) return null;
