@@ -19,6 +19,7 @@ function flat(G, hull) {
   add(S, (i) => { const m = ap ? ap.getW(i) : 1, o = ao ? ao.getX(i) : 1; for (let k = 0; k < 3; k++) { const b = ap ? ap.getComponent(i, k) : 1; tmp[k] = b * (1 + (H[k] - 1) * m) * o; } return tmp; });
   add(G.detail, (i) => { const c = G.detail.attributes.color; tmp[0] = c.getX(i); tmp[1] = c.getY(i); tmp[2] = c.getZ(i); return tmp; });
   add(G.glass, () => GL);
+  if (G.sail) { const n0 = out.p.length, c = G.sail.geo.attributes.color, q = G.sail.pivot; add(G.sail.geo, (i) => { tmp[0] = c.getX(i); tmp[1] = c.getY(i); tmp[2] = c.getZ(i); return tmp; }); for (let k = n0; k < out.p.length; k++) out.p[k] += q[(k - n0) % 3]; }
   return out;
 }
 function thin(f) {

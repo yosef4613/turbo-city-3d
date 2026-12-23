@@ -95,7 +95,7 @@ export function createCars(S) {
     }
     let nOn = false;
     if (kind === 'boat') {
-      S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: 1 }, o);
+      S.loop('eng:' + key, 'boat', { s: cl(T.kmh / 60), v: v.type === 'boat_s720' ? 0.18 : 1 }, o); // מפרשית — כמעט בלי מנוע
     } else {
       let load = T.load;
       if (T.gear > p.gear && p.gear > 0 && T.kmh > 8) { p.shiftT = now + 0.14; if (mine) S.play('gearShift', { v: 0.8 }, { sub: 'player', prio: 3 }); }

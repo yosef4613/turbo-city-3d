@@ -337,7 +337,7 @@ export default function create() {
         if (u.kind === 'show' && !trial) { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: u.key, name: u.model.name, sub: `למכירה · ${S.fmt(u.model.price)}`, view: 'model', arg: u.model.id }); }
         if (u.kind === 'mine') { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: 'my:' + u.key, name: `"${u.rec.name}"`, sub: 'דלק, שדרוגים, צבע ומכירה', view: 'mine', arg: u.key }); }
       }
-      near(B.DESK.x, B.DESK.z, 4.5, { id: 'desk', name: 'חנות הסירות', sub: '10 דגמים, והמעגן שלך', view: 'shop' });
+      near(B.DESK.x, B.DESK.z, 4.5, { id: 'desk', name: 'חנות הסירות', sub: `${MODELS.length} דגמים, והמעגן שלך`, view: 'shop' });
     } else if (mode === 'drive') {
       const u = keyOfVid(call('player', 'vehicle'));
       if (u && u.rec) {
