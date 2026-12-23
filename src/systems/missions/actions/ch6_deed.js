@@ -420,8 +420,9 @@ function chaser(k, def, route, lens, i, hooks) {
 }
 
 // שלב 2: הנסיעה — מטה המשטרה, הרחוב הסגור, העיקוף והג'יפים
+let lateN = 0; // אחרי שני כישלונות על הזמן — עוד 20 שנ', בשקט
 function m26Drive(k) {
-  const { E, s, st, M } = k, T = s.time || 165, say = s.talk || {};
+  const { E, s, st, M } = k, T = (s.time || 175) + (lateN >= 2 ? 20 : 0), say = s.talk || {};
   const hall = cityHall(E), STOP = stopAt(hall), r1 = routeVia(E, [k.poi('archive'), HQ]), r2 = routeVia(E, [HQ, ...WAY, STOP]);
   const l1 = runLengths(r1), l2 = runLengths(r2), L1 = l1[l1.length - 1], L2 = l2[l2.length - 1];
   let clock = 0, i1 = 1, i2 = 1, s2 = 0, way = 0, hand = 0, setup = 0, police = null, pdrv = null, dmg = null, warned = false, plaza = null;
@@ -457,7 +458,7 @@ function m26Drive(k) {
       if (p.vid && dmg !== p.vid) { if (dmg) k.V.setDamageMul(dmg, 1); dmg = p.vid; k.V.setDamageMul(dmg, 0.25); }
       const v = p.vid && k.vehicle(p.vid);
       if (v && v.damage >= 0.999) return { fail: 'wrecked' };
-      if (clock > T) return { fail: 'time' };
+      if (clock > T) { lateN++; return { fail: 'time' }; }
       if (!warned && T - clock < 25) { warned = true; k.warn('ראש העיר כבר מחזיק את העט — מהר!'); }
       // הדברים הכבדים — כשמתקרבים, אחד בכל פעם
       if (setup === 0 && clock > 0.3) { setup = 1; if (st.phase === 'hq') closedStreet(k, { x: 1913.4, z: 1838, h: SOUTH }, 2); }
@@ -1174,21 +1175,20 @@ function findYard(E) {
   const C = E.api('city'), W = E.api('world'), r = E.env().net.nearest(poi.x, poi.z, { maxDist: 90 }) || poi, bl = ((W.data() || {}).buildings || []).filter((b) => b.poly && Math.hypot(b.poly[0][0] - poi.x, b.poly[0][1] - poi.z) < 110).map((b) => b.poly);
   const inside = (x, z) => bl.some((p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; });
   let best = null;
-  // קודם מקום מרוצף (על אדמה צומחים דשא וקני סוף — גם בתוך הסדנה), ורק אם אין — כל מקום פנוי
-  const paved = (x, z) => !W.surfaceAt || W.surfaceAt(x, z) === 'ground';
-  for (const need of [true, false]) for (let d = 9; d < 62 && !best; d += 2.5) for (let i = 0; i < 24; i++) {
+  // המקום הזה פנוי מצמחייה: world/keepout.js (missionKeepOut) — אם הוא זז, לעדכן שם
+  for (let d = 9; d < 62 && !best; d += 2.5) for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2, x = poi.x + Math.cos(a) * d, z = poi.z + Math.sin(a) * d, q = E.env().net.nearest(x, z, { maxDist: 60 }) || r;
     const h = headingOf(q.x - x, q.z - z), c = { x, z, h }, y = groundY(E, x, z);
     let ok = !E.isWater(x, z);
     for (let f = -5; f <= 7 && ok; f += 2) for (let s = -4.5; s <= 4.5 && ok; s += 1.5) {
       const p = rel(c, s, f);
-      if ((need && !paved(p.x, p.z)) || E.isWater(p.x, p.z) || inside(p.x, p.z) || (f < 5 && C.onRoad(p.x, p.z)) || Math.abs(groundY(E, p.x, p.z) - y) > 0.3) ok = false;
+      if (E.isWater(p.x, p.z) || inside(p.x, p.z) || (f < 5 && C.onRoad(p.x, p.z)) || Math.abs(groundY(E, p.x, p.z) - y) > 0.3) ok = false;
       else for (const b of C.collidersNear(p.x, p.z, 0.8)) if (p.x > b.minX - 0.5 && p.x < b.maxX + 0.5 && p.z > b.minZ - 0.5 && p.z < b.maxZ + 0.5) { ok = false; break; }
     }
     if (ok) { const sc = d + dist(c, q) * 0.4; if (!best || sc < best.sc) best = { ...c, y, sc }; }
   }
   if (!best) { const p = rel({ x: poi.x, z: poi.z, h: poi.heading }, 0, 5); best = { x: p.x, z: p.z, h: poi.heading + Math.PI / 2, y: groundY(E, p.x, p.z), sc: 99 }; }
-  best.paved = paved(best.x, best.z); YARDS.set(key, best);
+  YARDS.set(key, best);
   return best;
 }
 
@@ -1203,11 +1203,24 @@ function m27Build(k) {
   const go = (p) => { st.phase = p; k.dirty(); };
   const say2 = (id) => { if (say[id]) k.dialogue(say[id].lines, { cam: false, lock: false, kind: 'scene' }); };
   const crew = (a, b) => { const L2 = [['shabtai', a], ['yoni', b]]; for (const [id, q] of L2) if (q) k.walk(id, spot(q[0], q[1]), { then: () => k.look(id, { x: Y.x, z: Y.z }) }); };
+  // סדר הגלגלים: סיבוב אחד סביב המכונית — שמאל־קדימה, שמאל־אחורה, ימין־אחורה, ימין־קדימה
+  const turn = (q) => (q.x < 0 ? (q.f > 0 ? 0 : 1) : q.f > 0 ? 3 : 2);
+  const setWheels = (c, L4) => { L4.forEach((q, i) => c.setMatrixAt(i, q.m)); c.instanceMatrix.needsUpdate = true; };
+  // המכונית חוסמת את האמצע: אם הקו אל העמדה עובר דרכה — קודם הפינה שמסביב
+  const local = (q) => ({ r: (q.x - Y.x) * Math.cos(Y.h) + (q.z - Y.z) * Math.sin(Y.h), f: (q.x - Y.x) * Math.sin(Y.h) - (q.z - Y.z) * Math.cos(Y.h) });
+  const crosses = (a, b) => { for (let i = 1; i < 24; i++) { const u = i / 24, rr = a.r + (b.r - a.r) * u, ff = a.f + (b.f - a.f) * u; if (Math.abs(rr) < 1.35 && Math.abs(ff) < 2.65) return true; } return false; };
+  function around(goal) {
+    const p = k.pos(), a = local(p), b = local(goal);
+    if (!crosses(a, b)) return null;
+    let best = null, bd = 1e9;
+    for (const r1 of [-1.95, 1.95]) for (const f1 of [-3.15, 3.15]) { const c = { r: r1, f: f1 }; if (crosses(a, c) || Math.hypot(a.r - r1, a.f - f1) < 0.7) continue; const d = Math.hypot(a.r - r1, a.f - f1) + Math.hypot(b.r - r1, b.f - f1) + (crosses(c, b) ? 3.9 : 0); if (d < bd) { bd = d; best = c; } }
+    return best && spot(best.r, best.f);
+  }
   const wheelAt = (i) => { const w = wp[i]; return w ? spot(w.x + Math.sign(w.x) * 0.85, w.f) : spot(1.9, 0); };
   const STEPS = [
     { id: 'frame', at: () => spot(-2.15, 0.2), begin() { crew([1.9, -1.4], [1.9, 1.3]); hold = k.holdF({ at: STEPS[0].at(), r: 2.0, sec: 3.4, label: 'הורד את השלדה על המעמדים', pose: 'pull', onProgress: (q) => { slide = q; }, onDone: next }); } },
-    { id: 'wheels', at: () => wheelAt(wheels), begin() { say2('wheels'); crew([2.5, -2.9], [-2.6, 2.6]); }, press() { if (busy) return true; busy = 0.95; k.pose('work'); k.lock(true); k.sound('clank'); k.after(0.5, () => { wheels++; pop = 1; k.sound('clank'); }); k.after(0.95, () => { busy = 0; k.pose(null); k.lock(false); if (wheels >= 4) next(); k.dirty(); }); return true; }, label: () => `הברג גלגל ${Math.min(4, wheels + 1)} מתוך 4` },
-    { id: 'turbo', at: () => spot(0.2, -2.95), begin() { say2('turbo'); crew([1.5, -2.6], [-1.6, -2.3]); }, press() {
+    { id: 'wheels', at: () => wheelAt(wheels), begin() { say2('wheels'); crew([3.4, 0.3], [-3.4, 3.2]); }, press() { if (busy) return true; busy = 0.95; k.pose('work'); k.lock(true); k.sound('clank'); k.after(0.5, () => { wheels++; pop = 1; k.sound('clank'); }); k.after(0.95, () => { busy = 0; k.pose(null); k.lock(false); if (wheels >= 4) next(); k.dirty(); }); return true; }, label: () => `הברג גלגל ${Math.min(4, wheels + 1)} מתוך 4` },
+    { id: 'turbo', at: () => spot(0.2, -2.95), begin() { say2('turbo'); crew([1.9, -4.2], [-1.2, -3.9]); }, press() {
       if (busy) return true;
       const g = Math.abs(gauge() - 0.5) < 0.24;
       busy = 0.6; k.pose('work'); k.lock(true); k.sound(g ? 'clank' : 'click');
@@ -1300,7 +1313,8 @@ function m27Build(k) {
       if (cur < 0) return dist(p, Y) < 7 && !p.vid ? null : { x: p.vid ? spot(0, 9).x : spot(0, 4.6).x, z: p.vid ? spot(0, 9).z : spot(0, 4.6).z, radius: p.vid ? 16 : 3, label: 'הסדנה' };
       const q = STEPS[cur];
       if (!q || start) return null;
-      const a = q.at();
+      const a = q.at(), c = dist(p, a) < 1.6 ? null : around(a);
+      if (c) return { x: c.x, z: c.z, radius: 1.1, label: 'סביב המכונית' };
       return dist(p, a) < 1.6 ? null : { x: a.x, z: a.z, radius: 1.1, label: { frame: 'השלדה', wheels: 'הגלגל', turbo: 'המנוע', body: 'המתלה', fuel: 'פתח הדלק', start: 'דלת הנהג' }[q.id] };
     },
     objective() {
@@ -1321,7 +1335,7 @@ function m27Build(k) {
     const up = ease(clamp(body, 0, 1)) * LIFT;
     let n = 0;
     for (const c of o.children) {
-      if (c.isInstancedMesh) { if (wp.length < 4) { wp = []; for (let i = 0; i < 4; i++) { c.getMatrixAt(i, im); inner.setFromMatrixPosition(im); wp.push({ x: inner.x, f: -inner.z, y: inner.y }); } if (!wp.some((q) => Math.abs(q.f) > 0.5)) wp = []; } c.count = wheels; c.visible = wheels > 0; } else { c.position.y = up; c.updateMatrix(); n++; }
+      if (c.isInstancedMesh) { if (wp.length < 4) { wp = []; for (let i = 0; i < 4; i++) { c.getMatrixAt(i, im); inner.setFromMatrixPosition(im); wp.push({ x: inner.x, f: -inner.z, y: inner.y, m: im.clone() }); } if (!wp.some((q) => Math.abs(q.f) > 0.5)) wp = []; else wp.sort((a, b) => turn(a) - turn(b)); } if (wp.length === 4) setWheels(c, wp); c.count = wheels; c.visible = wheels > 0; } else { c.position.y = up; c.updateMatrix(); n++; }
     }
     void n;
     const sh = start ? Math.sin(start * 60) * 0.006 * Math.max(0, 1 - start / 4) : 0;
