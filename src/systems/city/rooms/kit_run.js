@@ -196,15 +196,16 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     const a = nearest();
     if (a) { hint({ keys: ['F'], text: val(a.text), sub: val(a.sub) || '' }); if (I.pressed('action')) { I.consume('action'); act(a); } } else hint(st.seated ? { keys: ['W'], text: 'לקום' } : null);
   }
-  const lookV = new THREE.Vector3(), wst = {};
+  const lookV = new THREE.Vector3(), wst = {}; let post = quality !== 'low', qT = 0; // ב-medium/high הטון עובר ב-postfx ויוצא בהיר יותר
   function frame(dt) {
     if (S.closed) return;
     const mo = ctx.input.mouse ? ctx.input.mouse() : null; if (mo && (mo.dx || mo.dy) && !S.menu && !S.cut) walker.look(mo.dx * 0.0025, -mo.dy * 0.0022);
     if (S.cut) { const c = S.cut, k = Math.min(1, c.t / c.sec), e = k * k * (3 - 2 * k), p = c.cam, q = c.to || p; root.localToWorld(lookV.set(p.x + (q.x - p.x) * e, p.y + (q.y - p.y) * e, p.z + (q.z - p.z) * e)); const l = c.look, W = root.localToWorld(new THREE.Vector3(l.x, l.y, l.z)); call('render', 'setCameraOverride', { x: lookV.x, y: lookV.y, z: lookV.z, lx: W.x, ly: W.y, lz: W.z, fov: c.fov }); camL.set(p.x, p.y, p.z); }
     else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; const o = view.frame(wst, dt); if (o) { lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
     if (S.carry) { S.carry.position.set(st.x + Math.sin(st.yaw) * 0.42, st.y - plan.storeys[st.si].y + 0.95, st.z - Math.cos(st.yaw) * 0.42); S.carry.rotation.y = -st.yaw; }
+    if (S.t > qT) { qT = S.t + 1; post = call('render', 'quality') !== 'low'; }
     U.uTimeR.value = S.t; U.uDay.value = 1 - nightOf(R.tod()); U.uAlarm.value += (S.alarm - U.uAlarm.value) * Math.min(1, dt * 4); U.uPow.value += (S.pow - U.uPow.value) * Math.min(1, dt * 7); const pw = 0.3 + 0.7 * U.uPow.value;
-    const ex = renderer ? renderer.toneMappingExposure || 1 : 1, k = 1 / Math.max(0.2, ex); U.uExp.value = k * 1.02; hemi.intensity = 2.3 * k * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = 1.5 * k * pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
+    const ex = renderer ? renderer.toneMappingExposure || 1 : 1, k = (post ? 0.88 : 1) / Math.max(0.2, ex); U.uExp.value = k * 1.02; hemi.intensity = 2.3 * k * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = 1.5 * k * pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
     visibility(false); scrUpdate(st.si, S.t); people.frame(st);
     if (B.frame) { try { B.frame(R, dt); } catch { /* */ } }
   }
