@@ -42,6 +42,9 @@ async function part1() {
 async function part2() {
   const g = await open(L); const ev = (fn, a) => g.page.evaluate(fn, a);
   await g.at(842, 1095); await g.ready(); await g.step(0.5);
+  // לאורך כל המזחים: בשום מקום ההנחיה לא מציעה להטיל לתוך סירה קשורה, ויש מספיק מקומות פנויים
+  const line = await ev(() => { const T = window.__TC3D, F = T.api('fishing'), R = T.api('traffic'); let free = 0, all = 0, bad = 0, boats = 0; for (const z of [1050, 1095, 1140, 1185]) for (let x = 842; x < 915; x += 1.5) for (const s of [-1.8, 1.8]) { all++; const p = F.freeAt(x, z + s, s < 0 ? 0 : Math.PI); if (R.boatAt(x, z + s * 4)) boats++; if (!p) continue; free++; for (let d = 2; d < 10; d++) if (R.boatAt(x + Math.sin(p.dir) * d, z + s - Math.cos(p.dir) * d)) { bad++; break; } } return { all, free, bad, boats }; });
+  ok('צדי המזחים: מקומות פנויים, ואף אחד לא מול סירה', line.bad === 0 && line.free > 20 && line.boats > 20, JSON.stringify(line));
   // קנייה בשתי החנויות: האירועים שהחנויות שולחות
   await ev(() => { const T = window.__TC3D; T.emit('mall:bought', { shop: 'fishing', item: 'חכת מצוף · רמה 2', price: 450 }); T.emit('inside:bought', { shop: 'coastfishing', item: 'תולעת ים', price: 18 }); T.emit('inside:bought', { shop: 'coastfishing', item: 'תולעת ים', price: 18 }); T.emit('mall:bought', { shop: 'books', item: 'רומן מתח', price: 55 }); });
   let f = await g.full(); ok('קרס וחכה וחנות דיג החוף → הציוד', f.rod === 'rod-l2' && f.own['bait-sea-worm'] === 2 && Object.keys(f.own).length === 2, JSON.stringify(f.own));

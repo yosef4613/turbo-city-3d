@@ -36,7 +36,14 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   let on = false, S = null, rod = null, rodId = null, tackle = null, tackleKind = null, fish = null, shade = null, root = null;
   const V = new THREE.Vector3(), V2 = new THREE.Vector3(), tip = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), D = { x: 0, y: 0, z: 0 };
   const sfx = (id, x, z, v = 1, o) => call('audio', 'play', id, { x, z, volume: v, ...o });
-  const waterY = (x, z) => S.level + (S.spot.water === 'pond' ? 0 : call('render', 'surfaceAt', x, z, S.spot.depth) || 0);
+  // בחוף חולי הים המצויר מטפס על מדרגת החול בעשרת המטרים הראשונים (render/water.js · lift)
+  function waterY(x, z) {
+    if (S.spot.water === 'pond') return S.level;
+    const w = call('render', 'surfaceAt', x, z, S.spot.depth) || 0;
+    if (S.spot.zone !== 'sand') return S.level + w;
+    const lift = 1 - ease((Math.hypot(x - S.x, z - S.z) - S.edge - 1) / 10);
+    return S.level + lift * 1.64 + w * (1 - 0.85 * lift);
+  }
   const isWater = (x, z) => { const W = ctx.api('world'); if (S.spot.water === 'pond' && Number.isFinite(S.spot.level)) return !S.spot.isWater || S.spot.isWater(x, z); return W.isWater(x, z) && (!W.deckAt || W.deckAt(x, z) == null); };
 
   // ---------- דגמים ----------
@@ -134,7 +141,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function castTo(k) {
     findEdge();
     const want = S.edge + Math.max(1.8, S.info.throw * (0.2 + 0.8 * k)); let best = S.edge + 0.8;
-    for (let d = S.edge; d <= want; d += 0.5) { const p = at(d); if (!isWater(p.x, p.z)) break; best = d; }
+    for (let d = S.edge; d <= want; d += 0.5) { const p = at(d); if (!isWater(p.x, p.z) || call('traffic', 'boatAt', p.x, p.z, 0.8)) break; best = d; }
     return best;
   }
   function cast() {
@@ -391,7 +398,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     } else if (ph === 'wait' || ph === 'bite') {
       const bob = Math.sin(S.T * 2.1) * 0.012 * big, dip = ph === 'bite' ? 0.2 * big + 0.05 * Math.sin(S.T * 13) : 0.11 * big * Math.sin(Math.min(1, S.dip) * Math.PI);
       const under = tackleKind === 'float' ? 0 : 0.03; g.position.set(S.hx, S.hy + bob - dip - under, S.hz); g.scale.setScalar(big); g.rotation.set(Math.sin(S.T * 1.7) * 0.09, 0, Math.cos(S.T * 1.3) * 0.09 + (S.reeling ? 0.5 : 0));
-      line.set(tip.x, tip.y, tip.z, S.hx, S.hy + 0.02, S.hz, ph === 'bite' ? 0.05 : S.reeling ? 0.1 : Math.min((tip.y - S.hy) * 0.22, 0.2 + S.far * 0.03));
+      line.set(tip.x, tip.y, tip.z, S.hx, S.hy + 0.02, S.hz, ph === 'bite' ? 0.05 : S.reeling ? 0.1 : Math.min((tip.y - S.hy) * 0.13, 0.2 + S.far * 0.03));
     } else if (ph === 'fight') { g.visible = false; }
     line.mesh.visible = ph !== 'show';
   }

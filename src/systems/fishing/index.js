@@ -44,10 +44,12 @@ export default function create() {
       const h = (i * Math.PI) / 4, wx = x + Math.sin(h) * 4.5, wz = z - Math.cos(h) * 4.5;
       if (!W.isWater(wx, wz) || W.deckAt(wx, wz) != null) continue;
       const d = -W.heightAt(wx, wz), s = Math.cos(h - (heading || 0)) + Math.min(1, d / 6);
-      if (d > 0.9 && s > bs) { bs = s; best = { id: 'free', name: 'המזח', x, z, dir: h, water: 'shore', zone: 'pier', depth: Math.round(d * 10) / 10, free: true }; }
+      if (d > 0.9 && s > bs && clear(x, z, h)) { bs = s; best = { id: 'free', name: 'המזח', x, z, dir: h, water: 'shore', zone: 'pier', depth: Math.round(d * 10) / 10, free: true }; }
     }
     return best;
   }
+  // בלי סירה קשורה בקו ההטלה
+  const clear = (x, z, h) => { for (let d = 2; d <= 10; d += 1) if (call('traffic', 'boatAt', x + Math.sin(h) * d, z - Math.cos(h) * d, 0.8)) return false; return true; };
   function closest(x, z) {
     let b = null, bd = 1e9;
     for (const s of spots.values()) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s; } }
@@ -193,7 +195,7 @@ export default function create() {
 
   const api = {
     // עמדות
-    spots: () => [...spots.values()].map((s) => ({ ...s })), addSpot, removeSpot: (id) => spots.delete(id),
+    spots: () => [...spots.values()].map((s) => ({ ...s })), freeAt: freeSpot, addSpot, removeSpot: (id) => spots.delete(id),
     nearest(x, z) { const c = closest(x, z); return c ? { ...c.spot, dist: c.dist } : null; },
     start(id) {
       if (busy || !eng) return false;

@@ -683,6 +683,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // ---------- המרינה: סירות קשורות לרציפים (pier_*), מצופים בכניסה למרינה ובתעלת הנמל, ומתנדנדות בשיידר ----------
   const uTime = { value: 0 };
   let marina = null, marinaGlass = null, marinaFar = null, marinaInfo = null;
+  let moored = [];
   // מקרוב (עד ~450 מ' מהמרכז) — הסירות המפורטות והחלונות; רחוק יותר — הגרסה הפשוטה (אותו נדנוד); מעבר ל-2.5 ק"מ — כלום
   function marinaLod(cp) {
     if (!marina || !cp) return;
@@ -721,6 +722,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     marinaFar.visible = false;
     group.add(marina, marinaGlass, marinaFar);
     marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
+    moored = B.moored;
   }
   // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
   // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
@@ -1043,6 +1045,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     busAcc,
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
+    // סירה קשורה (תפאורת המרינה) בנקודה הזאת, עם שוליים
+    mooredAt(x, z, pad = 0.4) { for (const b of moored) { const dx = x - b[0], dz = z - b[1]; if (Math.abs(dx * b[2] + dz * b[3]) < b[4] + pad && Math.abs(dx * b[3] - dz * b[2]) < b[5] + pad) return true; } return false; },
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {
