@@ -84,6 +84,8 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     const tg = a.target;
+    // מיני־משחק (st.phase = 'mini_*') — manual(…, 'solve') של השלב (רק ב-?test)
+    if (a.phase && a.phase.startsWith('mini')) { M.trigger('solve'); T.step(10); continue; }
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
