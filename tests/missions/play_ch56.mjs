@@ -161,6 +161,8 @@ async function enterCar(vid) {
   const s = await st();
   if (s.vid === vid) return true;
   if (s.vid) { await tap('use'); await run(100); }
+  // כמו שחקן: אם הרכב כבר ביד — E מיד, בלי להקיף אותו (הבודק נתקע 200 שניות מול האמבולנס ב-m22)
+  if (!s.vid && Math.hypot(v.x - s.p.x, v.z - s.p.z) < 5) { await tap('use'); await run(150); if ((await st()).vid === vid) return true; }
   for (let k = 0; k < 3; k++) {
     const side = k % 2 ? 2.2 : -2.2;
     for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
