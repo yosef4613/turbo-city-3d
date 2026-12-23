@@ -13,6 +13,8 @@ import { withTaxi } from './jobs/taxi.js';
 import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
 import { withRealDeliver, withHandoff, withCompanion, withRealCollect, inspect, install } from './actions/real.js'; // הפעולות האמיתיות (docs/v2/MISSIONS_REAL.md)
 
+import { CH_HANDLERS, withHooks } from './actions/load.js'; // הקוד של הפרקים
+
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
   s = Math.max(0, Math.ceil(s));
@@ -345,7 +347,7 @@ const race = {
       const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
       const pose = { x: st.start.x + rx * 2.6 * col - fx * 9 * row, z: st.start.z + rz * 2.6 * col - fz * 9 * row, heading: h };
       const role = rv.car || rv.boat || 'rival';
-      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: rv.char ? undefined : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
       if (!vid) return;
       const skill = rv.skill ?? 0.6;
       const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
@@ -866,5 +868,6 @@ const enter = {
   target: () => null,
 };
 
-export const HANDLERS = { drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground };
+const BASE = { drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground };
+export const HANDLERS = Object.fromEntries(Object.entries({ ...BASE, ...CH_HANDLERS }).map(([k, h]) => [k, withHooks(h)]));
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install'];

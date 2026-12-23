@@ -43,6 +43,16 @@ await page.addInitScript(({ DRAW, GLALL }) => {
   const HEAVY = ['texImage2D', 'texSubImage2D', 'texStorage2D', 'texImage3D', 'texSubImage3D', 'generateMipmap', 'bufferData', 'bufferSubData', 'linkProgram', 'compileShader', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'readPixels', 'getError', 'getParameter', 'getActiveUniform', 'getExtension', 'checkFramebufferStatus'];
   for (const k of GLALL ? Object.getOwnPropertyNames(P) : HEAVY) { const de = Object.getOwnPropertyDescriptor(P, k); if (de && typeof de.value === 'function' && !/^(uniform|vertexAttrib|bindVertex|bindBuffer|constructor|draw)/.test(k)) wrap(P, k, ''); }
   for (const k of ['drawImage', 'getImageData', 'putImageData']) wrap(CanvasRenderingContext2D.prototype, k, '2d.');
+  // עבודת JS של המשחק בין הפריימים (Workers, טיימרים, rAF): נמדדת בעטיפה. מה שהדפדפן עצמו עושה שם (הרכבת העמוד — בתוכנה
+  // כאן, בכרטיס במחשב אמיתי) לא נספר בפריים, ומדווח בנפרד
+  window.__tk = 0;
+  const w2 = (fn) => function (...a) { const t = performance.now(); try { return fn.apply(this, a); } finally { window.__tk += performance.now() - t; } };
+  const OW = window.Worker;
+  window.Worker = class extends OW { set onmessage(f) { super.onmessage = typeof f === 'function' ? w2(f) : f; } get onmessage() { return super.onmessage; } addEventListener(t, f, o) { return super.addEventListener(t, typeof f === 'function' ? w2(f) : f, o); } };
+  const st = window.setTimeout, si = window.setInterval, raf = window.requestAnimationFrame;
+  window.setTimeout = (f, d, ...a) => st(typeof f === 'function' ? w2(f) : f, d, ...a);
+  window.setInterval = (f, d, ...a) => si(typeof f === 'function' ? w2(f) : f, d, ...a);
+  window.requestAnimationFrame = (f) => raf(w2(f));
 }, { DRAW, GLALL: argv.includes('--glall') });
 const tLoad = Date.now();
 await page.goto(server.url + `?test&budget&realidle&nosave&nomenu&rq=${Q}&tod=${TOD}&seed=3`);
@@ -66,11 +76,11 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
   const yieldNow = NOYIELD ? async () => {} : () => new Promise((r) => { wake = r; ch.port2.postMessage(0); });
   let acc = 0, lastEnd = performance.now();
   const S = window.__SD = {
-    LEGSEC, n: 0, simSec: 0, cpu: [], heavy: [], seg: '', last: { pg: info.programs.length, g: info.memory.geometries, tx: info.memory.textures, h: mem() },
+    browser: 0, LEGSEC, n: 0, simSec: 0, cpu: [], heavy: [], seg: '', last: { pg: info.programs.length, g: info.memory.geometries, tx: info.memory.textures, h: mem() },
     async frame(label) {
       if (S.fresh) { S.fresh = false; await yieldNow(); lastEnd = performance.now(); }
       acc += 60 / FPS; const k = Math.floor(acc); acc -= k;
-      await yieldNow();
+      const tk0 = window.__tk; await yieldNow(); const tasks = window.__tk - tk0;
       if (DRAW && !NOFIN) { gl.finish(); lastEnd = performance.now(); }
       const t0 = lastEnd; // כולל מה שרץ בין הפריימים
       const ts = performance.now();
@@ -78,13 +88,13 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
       T.takeTiming(); if (T.clearMarks) T.clearMarks();
       T.stepOnly(k);
       const t1 = performance.now(); lastEnd = t1;
-      const ms = t1 - t0; S.n++; S.simSec += k / 60; S.cpu.push(ms);
+      const ms = t1 - ts + tasks; S.n++; if (ts - t0 - tasks > 50) S.browser++; S.simSec += k / 60; S.cpu.push(ms);
       const L = S.last, pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
       if (ms > TH) {
         const tm = T.takeTiming(), id = T.idle(), p = A('player').position();
         const top = Object.entries(tm).map(([s, v]) => [s, v.u + v.f]).filter((x) => x[1] > 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, v]) => `${s} ${v.toFixed(0)}`).join(', ');
         const mk = Object.entries(T.takeMarks()).filter(([, v]) => v > 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, v]) => `${s} ${v.toFixed(0)}`).join(', ');
-        S.heavy.push({ seg: S.seg, l: label, n: S.n, sim: +S.simSec.toFixed(1), x: Math.round(p.x), z: Math.round(p.z), t0, t1, ms: +ms.toFixed(1), between: +(ts - t0).toFixed(1), k, top, mk, idle: `${id.frameKey || ''} ${(id.frameMs || 0).toFixed(1)}`, gl: +window.__gl.ms.toFixed(1), glBy: Object.entries(window.__gl.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${b.toFixed(0)}`).join(', '), slow: (window.__gl.slow || []).slice(0, 4), pg: pg - L.pg, g: g - L.g, tx: tx - L.tx, gc: h < L.h - 5e5 ? +((L.h - h) / 1048576).toFixed(1) : 0 });
+        S.heavy.push({ seg: S.seg, l: label, n: S.n, sim: +S.simSec.toFixed(1), x: Math.round(p.x), z: Math.round(p.z), t0, t1, ms: +ms.toFixed(1), between: +tasks.toFixed(1), k, top, mk, idle: `${id.frameKey || ''} ${(id.frameMs || 0).toFixed(1)}`, gl: +window.__gl.ms.toFixed(1), glBy: Object.entries(window.__gl.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${b.toFixed(0)}`).join(', '), slow: (window.__gl.slow || []).slice(0, 4), pg: pg - L.pg, g: g - L.g, tx: tx - L.tx, gc: h < L.h - 5e5 ? +((L.h - h) / 1048576).toFixed(1) : 0 });
         lastEnd = performance.now();
       }
       if (pg > L.pg) S.progs.push({ n: S.n, sim: +S.simSec.toFixed(1), seg: S.seg, l: label, ms: +ms.toFixed(0), list: S.progDiff(L.pg) });
@@ -143,6 +153,13 @@ for (const s of SEGS) {
   } else legs.push([s]);
 }
 const FN = {
+  // יממה שלמה וכל מצבי מזג האוויר, במקום אחד: אסור שאף תוכנית תתקמפל
+  day: async () => { const S = window.__SD, T = S.T, R = S.A('render'); S.calm(); const n0 = R.renderer().info.programs.length;
+    for (let h = 12; h <= 36; h += 0.25) { S.seg = 'day ' + (h % 24); T.setTime(h % 24); await S.run('שעה', 2); }
+    // הדמדומים בקצב האמיתי של השעון: החלון שבו עוצמת האור ~0 קצר מדקת משחק (19:17, ובזריחה)
+    for (const h of [19.2, 4.6, 5.0, 5.4]) { S.seg = 'twilight ' + h; T.setTime(h); await S.run('דמדומים', h > 19 ? 45 * 12 : 45 * 24); }
+    const out = {}; for (const k of ['clear', 'cloudy', 'rain', 'storm', 'fog', 'clear']) { S.seg = 'weather ' + k; try { R.setWeather(k, 0.1); } catch (e) { out[k] = e.message; } await S.run('מזג', 60); T.setTime(22); await S.run('לילה', 20); T.setTime(12); await S.run('יום', 20); }
+    return { programs: [n0, R.renderer().info.programs.length], ...out }; },
   // יוצאים מהשדה לפינה הצפון-מזרחית וחוזרים (השחזור של התקיעה בעבודת שירותי הקרקע, בלי ההמתנה)
   air: async () => { const S = window.__SD, W = S.A('world'), P = S.A('player'); S.calm(); S.seg = 'air'; const a = W.poi('airport_terminal'), b = W.poi('hills_lookout');
     await S.run('ליד', 60); P.teleport(b.x, b.z, 0); await S.run('רחוק', 45 * 6);
@@ -159,7 +176,7 @@ const FN = {
     try { C.board('bottom'); } catch { /* */ } await S.run('ride', 45 * 60); const mode = C.state().mode; try { C.abort('perf'); } catch { /* */ } await S.run('out', 60); return { mode }; },
   // הרכבת: לאורך קו הרכבת במהירות שלה (30 מ'/שנ') — השחקן מוצמד לקרון (מיקום), ההזרמה כמו בנסיעה
   train: async () => { const S = window.__SD, P = S.A('player'), W = S.A('world'); S.calm(); S.seg = 'train';
-    const d = W.data(), rails = (d.rail && (d.rail.path || d.rail.points || d.rail.track || d.rail.line)) || (Array.isArray(d.rail) ? d.rail : null); if (!rails) return { keys: Object.keys(d.rail || {}) };
+    const d = W.data(), rails = (d.rail && (d.rail.loop || d.rail.path || d.rail.points || d.rail.track || d.rail.line)) || (Array.isArray(d.rail) ? d.rail : null); if (!rails) return { keys: Object.keys(d.rail || {}) };
     const pts = rails.map((p) => (Array.isArray(p) ? [p[0], p[p.length - 1]] : [p.x, p.z])); if (P.mode() === 'drive') { P.exit(); await S.run('exitcar', 40); }
     let i = 0, f = 0; await S.run('train', 45 * 120, () => { let rem = 30 / 45; while (rem > 0 && i + 1 < pts.length) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; if ((1 - f) * L <= rem) { rem -= (1 - f) * L; i++; f = 0; } else { f += rem / L; rem = 0; } } if (i + 1 >= pts.length) return false; const a = pts[i], b = pts[i + 1]; P.teleport(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[0] - a[0], -(b[1] - a[1]))); }); return { pts: pts.length, i }; },
   // סירה: מעבר בים מהמרינה סביב האי ובחזרה, 15 מ'/שנ'
@@ -218,11 +235,11 @@ for (const leg of legs) {
   if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + 240; }
 }
 memSnaps.push(await page.evaluate(() => window.__SD.snapMem()));
-const out = await page.evaluate(() => ({ cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
+const out = await page.evaluate(() => ({ browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
 await browser.close(); await server.close();
 const s = [...out.cpu].sort((a, b) => a - b), q = (p) => (s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1) : 0);
 const o50 = s.filter((x) => x > 50).length, o100 = s.filter((x) => x > 100).length, mins = out.sim / 60;
-console.log(`\nתקיעות — ${Q}, האטה ×${THR}, ${mins.toFixed(1)} דקות משחק, ${s.length} פריימים · p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} מרבי ${q(1)} · מעל 50: ${o50} (${(o50 / mins).toFixed(2)} לדקה) · מעל 100: ${o100}`);
+console.log(`\nתקיעות — ${Q}, האטה ×${THR}, ${mins.toFixed(1)} דקות משחק, ${s.length} פריימים · p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} מרבי ${q(1)} · מעל 50: ${o50} (${(o50 / mins).toFixed(2)} לדקה) · מעל 100: ${o100} · (הרכבת העמוד של הדפדפן מעל 50, לא נספר: ${out.browser})`);
 console.log(`עבודה דחויה: הכבדה ${out.idle.slow} ${(out.idle.slowMs || 0).toFixed(1)} מ"ש, חרגו ${out.idle.over}`);
 console.log('זיכרון: ' + memSnaps.map((m) => `${m.sim}שנ' ${m.heapMB}MB geo ${m.geo} tex ${m.tex} prog ${m.prog}`).join(' | '));
 for (const h of [...out.heavy].sort((a, b) => b.ms - a.ms).slice(0, Number(arg('--list', 40)))) printHeavy(h);
@@ -231,3 +248,4 @@ for (const h of [...out.heavy].sort((a, b) => b.ms - a.ms).slice(0, Number(arg('
 if (out.progs.length) { console.log('שיידרים שקומפלו במשחק:'); for (const p of out.progs) console.log(`  ${p.sim}s ${p.seg}/${p.l} ${p.ms}ms ×${p.list.length}: ${p.list.slice(0, 8).join(' | ')}`); }
 if (errs.length) console.log('שגיאות:', [...new Set(errs)].slice(0, 5).join(' | '));
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ Q, THR, segOut, memSnaps, ...out }));
+if (out.progs.length) process.exitCode = 1; // תוכנית שיידר שמתקמפלת במשחק = תקיעה
