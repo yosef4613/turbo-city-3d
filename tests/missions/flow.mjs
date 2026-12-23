@@ -119,6 +119,22 @@ const h2 = await ev(() => {
 });
 ok('ה. אין רמז כשמתקדמים', h2.hints === 0 && h2.n >= 5, JSON.stringify(h2));
 
+// ח: שגיאה בקוד של שלב לא מפילה את המשימות — מתחיל מחדש, ובפעם השנייה ממשיכים לשלב הבא
+const nErr = errors.length;
+const br = await ev(() => {
+  const T = window.__TC3D, f = window.__f, out = {};
+  if (f.M.active()) f.M.abort();
+  f.M.start('m07', { force: true, from: 0, cut: true }); f.until(() => f.M.active() && !f.M.active().intro, 60);
+  out.i0 = f.M.active().index;
+  f.M._break(3); T.step(6); out.st1 = T.statuses().missions; out.i1 = (f.M.active() || {}).index; out.ctl = f.P.controlEnabled();
+  f.M._break(3); T.step(6); out.st2 = T.statuses().missions; out.i2 = (f.M.active() || {}).index;
+  out.log = T.state().missions.guard.repairs.slice(-2).map((r) => r.kind);
+  return out;
+});
+errors.splice(nErr); // השגיאות כאן בכוונה
+ok('ח. שגיאה בשלב: המשימות חיות, והשלב התחיל מחדש', br.st1 === 'ok' && br.i1 === br.i0 && br.ctl, JSON.stringify(br));
+ok('ח. שגיאה שחוזרת: ממשיכים לשלב הבא, ונרשם', br.st2 === 'ok' && br.i2 === br.i0 + 1 && br.log.join() === 'kit-error-restart,kit-error-skip', JSON.stringify(br.log));
+
 // ג
 const c = await ev(() => {
   const T = window.__TC3D, f = window.__f;

@@ -881,7 +881,7 @@ export function createEngine(ctx, story, acts) {
     for (const [type, fn] of dynListeners.splice(0)) ctx.off(type, fn);
     if (H.events) for (const type of H.events(s)) {
       if (!type || BASE_EVENTS.includes(type)) continue;
-      const fn = (e) => { if (M && M.step === s && H.event) H.event(M, s, M.st, E, type, e); };
+      const fn = (e) => { if (M && M.step === s && H.event) { try { H.event(M, s, M.st, E, type, e); } catch (err) { stepCrash(err); } } };
       ctx.on(type, fn);
       dynListeners.push([type, fn]);
     }
@@ -1301,16 +1301,19 @@ export function createEngine(ctx, story, acts) {
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
     scenes.tick(dt); // לפני F: הסצנה קוראת את F בעצמה
-    if (gPressed) pressG();
-    if (ctx.input.pressed('action') && pressE()) ctx.input.consume('action');
-    guard.tick(dt);
-    if (M) {
-      M.t += dt;
-      M.stepT += dt;
-      if (M.afterQueue && (!comms.busy() || M.t > 12)) { const f = M.afterQueue; M.afterQueue = null; f(); }
-      if (p.vid) M.touched.add(p.vid);
-      tickMission(dt);
-    }
+    try {
+      if (gPressed) pressG();
+      if (ctx.input.pressed('action') && pressE()) ctx.input.consume('action');
+      guard.tick(dt);
+      if (M) {
+        M.t += dt;
+        M.stepT += dt;
+        if (M.afterQueue && (!comms.busy() || M.t > 12)) { const f = M.afterQueue; M.afterQueue = null; f(); }
+        if (p.vid) M.touched.add(p.vid);
+        if (testBreak > 0) { testBreak--; throw new Error('בדיקה: שלב שבור'); }
+        tickMission(dt);
+      }
+    } catch (err) { stepCrash(err); }
     if (policeSync) { policeSync = false; if (!policeOff && done.has('m03')) api('police').setEnabled(true); }
     side.tick(dt, p);
     ambientTick(E, dt, ambInfo);
@@ -1332,6 +1335,36 @@ export function createEngine(ctx, story, acts) {
     const ms = performance.now() - t0;
     stats.ms = stats.ms * 0.98 + ms * 0.02;
     if (ms > stats.max) stats.max = ms;
+  }
+
+  // שגיאה בקוד של שלב אחד לא מפילה את כל המשימות (קודם: גיבוי, וכל הסיפור נעלם עד טעינה מחדש).
+  // שלוש שגיאות באותו שלב — מתחילים אותו מחדש; ואם גם אז — הוא נחשב שהושלם. הכול נרשם ומודפס.
+  const crashes = { m: null, i: -1, n: 0, again: false };
+  let testBreak = 0; // לבדיקה בלבד (missions._break): כמה צעדים ייפלו
+  function stepCrash(err) {
+    const at = M ? M.index : -1;
+    if (crashes.m !== M || crashes.i !== at) { crashes.m = M; crashes.i = at; crashes.n = 0; crashes.again = false; }
+    if (crashes.n++ === 0) console.error('[missions] שגיאה בשלב ' + (M && M.step ? M.step.id : '—') + ':', err);
+    if (!M || crashes.n < 3) return;
+    crashes.n = 0;
+    const m = M, i = Math.max(0, m.index), skip = crashes.again;
+    crashes.again = true;
+    const quiet = (fn) => { try { fn(); } catch { /* הניקוי של שלב שבור יכול להישבר גם הוא */ } };
+    ctx.emit('mission:repair', { id: m.id, step: m.step ? m.step.id : null, why: skip ? 'error-skip' : 'error-restart' });
+    quiet(() => exitStep(false));
+    m.exited = true;
+    quiet(() => { npcConv = null; api('npc').converse(null); });
+    quiet(() => api('player').setAction(null, { prop: null }));
+    quiet(() => api('player').cameraCut(null));
+    quiet(() => api('player').setControlEnabled(true));
+    quiet(() => api('ui').fade(false, 300));
+    quiet(() => ctx.emit('scene:cine', { on: false }));
+    if (M !== m) return;
+    try {
+      if (!skip) enterStep(i);
+      else if (i + 1 < m.def.steps.length) enterStep(i + 1);
+      else finish(true);
+    } catch (e2) { console.error('[missions] גם התיקון נכשל:', e2); }
   }
 
   // STUCK #7: בדרך המפותלת (הגבעות) בגרר — פעם אחת: רמז להחליף לרכב קל, ו-R לחילוץ
@@ -1669,7 +1702,7 @@ export function createEngine(ctx, story, acts) {
     return out;
   }
 
-  if (ctx.test) { publicApi._scenes = scenes; publicApi._comms = comms; } // tests/missions/scenes.mjs · flow.mjs
+  if (ctx.test) { publicApi._scenes = scenes; publicApi._comms = comms; publicApi._break = (n) => { testBreak = n; }; } // tests/missions/scenes.mjs · flow.mjs
 
   // ---------- העמידות: נקודות ביניים, שלב תקוע, דמות תקועה (guard.js) ----------
   const guard = createGuard({
