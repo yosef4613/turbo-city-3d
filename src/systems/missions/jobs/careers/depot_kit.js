@@ -128,7 +128,7 @@ export function palletGeo(K, o = {}) {
 export function pallet(K, o) {
   const b = palletGeo(K, o), mesh = new THREE.Mesh(b.geo, K.mat);
   mesh.name = 'depot-pallet'; mesh.castShadow = true; mesh.receiveShadow = true;
-  const p = { id: o.id || o.label, mesh, x: o.x || 0, y: o.y || 0, z: o.z || 0, h: o.h0 || 0, hgt: b.h, slot: null, data: o.data || null };
+  const p = { id: o.id || o.label, mesh, x: o.x || 0, y: o.y || 0, z: o.z || 0, h: o.h0 || 0, hgt: b.h, slot: null, slotId: o.slotId || null, data: o.data || null };
   putPallet(p);
   return p;
 }

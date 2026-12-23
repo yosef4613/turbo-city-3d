@@ -233,6 +233,9 @@ const MODES = {
     read(st, s) { const v = st.v, r = at(v, 0, REAR), z = DOCK.z[s.plan.docks[st.i]]; return { dist: Math.max(0, r.x - DOCK.x), lat: r.z - z, ang: wrap(v.heading - Math.PI / 2) }; },
     tick(M, s, st, E, dt) {
       const m = MODES.dock.read(st, s), v = st.v; st.m = m;
+      // מכה ברציף: הגענו לגומי מהר מדי (vehicles מדווח רק על מכות מ-11 קמ"ש)
+      if (st.phase === 'park' && m.dist < 0.25 && (st.pv || 0) < -1.4 && v.speed > -0.7 && M.t - (st.lastHit || -9) > 1.5) { st.lastHit = M.t; st.hits++; st.dmg += 6; mistake(M, st, E, s, 'מכה ברציף — לאט יותר בסוף'); }
+      st.pv = v.speed;
       if (st.phase === 'park') {
         st.rig.door(m.dist < 2 && Math.abs(v.kmh) < 1);
         if (st.away) { if (m.dist > 7) { st.away = false; E.stepChanged(M); } return null; }
@@ -301,9 +304,9 @@ const haul = {
   },
   event(M, s, st, E, type, e) { // מכה למשאית: המטען נפגע, ומטען כבד זז
     if (type !== 'vehicle:collision' || !st.built || st.t0 == null || !e || e.vid !== st.vid) return;
-    const sp = Number.isFinite(e.speed) ? e.speed : 3; if (sp < 1.6 || M.t - (st.lastHit || -9) < 1.5) return;
+    const sp = Number.isFinite(e.impulse) ? e.impulse : 3; if (sp < 1.6 || M.t - (st.lastHit || -9) < 1.5) return;
     st.lastHit = M.t; st.hits++; st.dmg += Math.min(25, sp * 3); if (s.mode === 'heavy' && st.off) { st.off.x += (st.hits % 2 ? 1 : -1) * Math.min(0.16, sp * 0.02); st.tight = Math.max(0, st.tight - 0.15); }
-    if (s.mode === 'dock' && st.phase === 'park') mistake(M, st, E, s, 'מכה חזקה מדי — לאט יותר'); else E.notify('מכה! המטען נפגע', { kind: 'warn', now: true });
+    if (s.mode === 'dock' && st.phase === 'park') mistake(M, st, E, s, 'מכה חזקה — לאט יותר'); else E.notify('מכה! המטען נפגע', { kind: 'warn', now: true });
   },
   wantsInteract: (M, s, st) => st.t0 != null,
   interact(M, s, st, E) { return st.t0 != null && !st.work ? MODES[s.mode].press(M, s, st, E) : false; },

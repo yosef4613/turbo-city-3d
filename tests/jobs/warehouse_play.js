@@ -35,12 +35,12 @@
   }
   const row = () => [...document.querySelectorAll('.tc-wh .r span')].map((e) => e.textContent.replace('PAL-', ''));
   const H = {
-    prepare() { window.__jobs.prepare(); return M().jobs().find((x) => x.id === 'warehouse'); },
+    prepare() { window.__jobs.prepare(); H.fork0 = count('forklift') + count('depot-pallet'); return M().jobs().find((x) => x.id === 'warehouse'); },
     begin() {
       if (P().vehicle()) P().exit(); P().teleport(1141, 2536, 0); T().step(20);
       if (!M().startJob('warehouse')) return null;
       wait(1500, () => !(M().active() && M().active().intro)); T().step(20);
-      const s = st(); if (s.fk) { const q = s.fk.pose(); P().teleport(q.x, q.z + 2, 0); T().step(2); P().enter(s.fk.vid); wait(200, () => s.phase === 'work'); }
+      const s = st(); if (s.fk) { const q = s.fk.pose(); P().teleport(q.x, q.z + 2, 0); T().step(2); P().enter(s.fk.vid); wait(200, () => s.phase === 'work'); T().step(160); }
       return s.mode;
     },
     abort() { M().abort(); T().step(30); },
@@ -114,7 +114,7 @@
       const out = {}; T().step(60); let m = null; for (let i = 0; i < 6 && (!m || m === 'pick'); i++) { m = H.begin(); if (m === 'pick') H.abort(); }
       const s = st(), p = s.Y.site.pallets.find((q) => q.data && !q.slot && !q.fixed); lift(p, p.z < 2540 ? Math.PI : 0); out.hadLoad = !!s.fk.load; T().step(5);
       H.abort(); T().step(30); T().render();
-      out.yard = count('depot-yard'); out.fork = count('forklift') + count('depot-pallet'); out.panel = document.querySelectorAll('.tc-wh').length;
+      out.yard = count('depot-yard'); out.fork = count('forklift') + count('depot-pallet') - H.fork0; out.named = [count('forklift'), count('depot-pallet'), H.fork0]; out.panel = document.querySelectorAll('.tc-wh').length;
       out.solids = (A('city').collidersNear(1130, 2543, 60) || []).filter((b) => String(b.id).startsWith('depot-')).length; out.vid = P().vehicle();
       const a = P().position(), ax = a.x, az = a.z, I = T().input; I.hold('up'); T().step(60); I.release('up'); const b = P().position(); out.control = Math.hypot(ax - b.x, az - b.z) > 0.5; return out;
     },

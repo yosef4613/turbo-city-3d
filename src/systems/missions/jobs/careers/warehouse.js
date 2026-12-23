@@ -77,11 +77,11 @@ const MODES = {
   // ----- מבחן -----
   cert: {
     build(st, s) {
-      const Y = st.Y, zc = 2546;
-      st.pts = [1144, 1139, 1134, 1129].map((x, i) => ({ x, z: zc + (i % 2 ? 1.9 : -1.9) }));
-      st.cones = Y.cones([...[1144, 1139, 1134, 1129].map((x) => [x, zc]), [1144, zc - 4.2], [1139, zc + 4.2], [1134, zc - 4.2], [1129, zc + 4.2]]);
-      st.pal = Y.addPallet(pallet(st.K, { label: '1', color: s.plan.pallets[0].c.hex, kind: 'wrap', x: 1121, z: 2541 }));
-      st.drop = { x: 1114, z: 2549 }; st.dropPad = padMesh(st, 1.5, 1.5, GREEN); st.gatePad = padMesh(st, 1.6, 3.4, YELLOW); st.i = 0; st.sub = 'cones';
+      const Y = st.Y, zc = 2546, X = [1145, 1138.4, 1131.8, 1125.2];
+      st.pts = X.map((x, i) => ({ x, z: zc + (i % 2 ? 1.9 : -1.9) }));
+      st.cones = Y.cones([...X.map((x) => [x, zc]), ...X.map((x, i) => [x, zc + (i % 2 ? 4.3 : -4.3)])]);
+      st.pal = Y.addPallet(pallet(st.K, { label: '1', color: s.plan.pallets[0].c.hex, kind: 'wrap', x: 1117, z: 2541 }));
+      st.drop = { x: 1110.5, z: 2549 }; st.dropPad = padMesh(st, 1.5, 1.5, GREEN); st.gatePad = padMesh(st, 1.6, 3.4, YELLOW); st.i = 0; st.sub = 'cones';
     },
     tick(M, s, st, E) {
       const fk = st.fk, p = fk.pose();
@@ -144,7 +144,7 @@ const MODES = {
   racks: {
     build(st, s) {
       const Y = st.Y;
-      s.plan.full.forEach((f, i) => Y.addPallet(pallet(st.K, { color: f.c.hex, kind: i % 3 === 1 ? 'carton' : f.c.kind, slotId: f.s, h: f.s[1] === '3' ? 0.85 : 1.0, id: 'full' + i, h0: 0 }))).fixed = true;
+      s.plan.full.forEach((f, i) => Y.addPallet(pallet(st.K, { color: f.c.hex, kind: i % 3 === 1 ? 'carton' : f.c.kind, slotId: f.s, h: f.s[1] === '3' ? 0.85 : 1.0, id: 'full' + i })));
       for (const p of Y.site.pallets) p.fixed = true;
       s.plan.pallets.forEach((p, i) => Y.addPallet(pallet(st.K, { label: p.n, color: p.c.hex, kind: p.c.kind, x: 1121.5 + i * 4, z: 2541, data: p })));
       st.mine = Y.site.pallets.filter((p) => p.data); st.goalPad = padMesh(st, 1.5, 1.2, GREEN);
@@ -279,7 +279,7 @@ const shift = {
 
 export default {
   id: 'warehouse', name: 'מחסן ומלגזה', after: 'm08', lic: null, giver: 'yaakov', data: 'jobs/warehouse.json',
-  depot: { x: 1197.5, z: 2510, r: 9, name: 'מחסן ומלגזה', sub: 'להתחיל משמרת במחסן' },
+  depot: { x: 1199.5, z: 2506, r: 9, name: 'מחסן ומלגזה', sub: 'להתחיל משמרת במחסן' },
   desc: 'מלגזה אמיתית: העמסת משאיות, סידור מדפים בגובה וליקוט הזמנות עם סורק', icon: 'box', color: '#e0a43a',
   quote: [{ distance: 0, timeLimit: 260 }, { distance: 0, timeLimit: 320 }],
   variants: VARIANTS, makeJob, handlers: { wh_shift: shift },
