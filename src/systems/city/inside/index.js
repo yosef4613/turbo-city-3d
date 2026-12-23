@@ -321,6 +321,7 @@ export function createInside({ env, ctx, shops }) {
       actions: () => (T ? acts().map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
       nearAction: () => { if (!T) return null; const a = nearest(T.walker.st.x, T.walker.st.z); return a ? a.id : null; },
       menu: () => (menu ? { title: menu.title, options: menu.opts.map((o) => o.label) } : null),
+      show: () => { const q = T && T.C.K.show; if (!q) return null; const e = T.toWorld(q.x, q.z), a = T.toWorld(q.ax, q.az); return { ...q, eye: [e.x, T.O.y + 1.5, e.z], at: [a.x, T.O.y + 1.1, a.z] }; }, // הוויטרינה של השדרוג: איפה עומדים מולה
       views: () => { if (!T) return []; const W = T.def.W, D = T.def.D; return T.def.views || [{ name: '', x: T.def.doorX || 0, z: 2.6, yaw: Math.PI, pitch: -0.02 }, { name: 'b', x: W * 0.12, z: D * 0.62, yaw: Math.PI * 0.72, pitch: -0.02 }]; },
       view: () => (T && T.view ? T.view.debug() : null),
       openShop: () => { if (!T || !T.actions.length) return false; open(T.actions[0].menu()); return true; }, choose: (re) => { const i = menu ? menu.opts.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = menu.opts[i].label; ctx.emit('ui:choice', { id: menu.id, choice: i }); return l; }, // לבדיקות
