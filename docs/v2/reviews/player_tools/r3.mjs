@@ -1,0 +1,5 @@
+import {start} from './roam_lib.mjs'; const v=process.argv[2]; const g=await start(v,'C_end');
+for(let i=0;i<8;i++){await g.step(450);} await g.log('צי',await g.ev(()=>window.__TC3D.api('growth').fleet()));
+await g.ev(()=>{const T=window.__TC3D;if(T.api('player').mode()==='drive'){T.api('player').exit();T.stepOnly(90)}T.setTime(22.5);T.api('player').teleport(262,2095,0)}); for(let i=0;i<5;i++){await g.step(60);await g.page.waitForTimeout(150)}
+await g.log('מגדלור אחרי הסיום',await g.ev(()=>{const T=window.__TC3D,M=T.api('missions');let b=[];T.api('render').scene().traverse(o=>{if(/lighthouse_beam/.test(o.name)||/beam/i.test(o.name))b.push([o.name,o.visible])});const f=M.progress().flags;return [b,f.lighthouse_lit,f.lighthouse_ready,f.story_complete,T.api('economy').unlocked('lighthouse_on')]}));
+await g.ev(()=>{const T=window.__TC3D,h=T.api('world').heightAt(262,2095);T.api('render').setCameraOverride({x:262,y:h+4,z:2095,lx:207.5,ly:h+30,lz:2050,fov:60});T.stepOnly(30)}); await g.big('C_lighthouse'); console.log('errors',g.errors); await g.end();

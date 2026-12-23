@@ -1,0 +1,21 @@
+import {boot,S,summary} from './lib.mjs'; import fs from 'node:fs';
+const solver=fs.readFileSync(S+'/v204/tests/missions/solver.js','utf8');
+const g=await boot({v:'v204'}); console.log(await g.open({}),'load',g.loadS);
+const save=async n=>{ await g.step(5); const ok=await g.ev(()=>window.__TC3D.api('core').save('auto')); await new Promise(r=>setTimeout(r,500)); const ls=await g.ls(); const sum=await g.ev(summary); fs.writeFileSync(`${S}/saves/${n}.json`,JSON.stringify({ls,sum},null,1)); console.log('SAVE',n,ok,Object.keys(ls).join(),JSON.stringify(sum)); };
+await g.ev(()=>window.__TC3D.emit('opening:film',{slot:'slot1'})); await g.page.waitForTimeout(3000); await g.page.keyboard.press('Enter'); await g.page.waitForFunction(()=>window.__TC3D.api('missions').active(),null,{timeout:120000}); await g.page.waitForTimeout(4000);
+await g.manual(); await g.step(600);
+const PART=process.argv[2]; if(PART==='B') await save('A_start');
+await g.page.addScriptTag({content:solver});
+const run=async (id,o={})=>{const r=await g.ev(([id,o])=>{const r=window.__solveMission(id,o);return {ok:r.ok,why:r.why,forced:r.forced,failed:r.failed,at:r.at}},[id,o]);console.log(id,JSON.stringify(r).slice(0,300)); await g.step(120); if(!r.ok&&!o.untilStep){await g.ev(id=>{const M=window.__TC3D.api('missions');if(!M.active())M.start(id,{force:true});M.complete&&M.complete()},id);await g.step(60)}};
+const N=n=>'m'+String(n).padStart(2,'0');
+await g.ev(()=>{const M=window.__TC3D.api('missions');if(M.active())M.complete()}); await g.step(120);
+const quick=async i=>{await g.ev(id=>{const M=window.__TC3D.api('missions');if(!M.active())M.start(id,{force:true});M.complete()},N(i));await g.step(20)};
+const REAL=PART==='B'?[]:[30];const T0=Date.now();
+for(let i=2;i<=12;i++) REAL.includes(i)?await run(N(i)):await quick(i);
+if(PART==='B'){console.log('buy',JSON.stringify(await g.ev(()=>{const T=window.__TC3D,E=T.api('economy'),H=T.api('home'),G=T.api('growth');const o={money:E.money()};E.add(30000,'other');const c=E.vehicleCatalog().filter(c=>!c.owned).sort((a,b)=>a.price-b.price);o.cat=c.map(x=>[x.id,x.price,x.reason]);o.car=c.slice(0,3).map(x=>E.buyVehicle(x.id));o.up=['engine','brakes','tires'].map(p=>E.buyUpgrade(p));o.h=[H.buyLevel('ext'),H.buyLevel('int')];o.g=G.invest&&G.info();return o})).slice(0,1800));
+await g.step(200);
+await run('m13',{untilStep:await g.ev(()=>null)||'m13.s2'}); await save('B_ch3'); console.log(g.errors); await g.end(); process.exit()}
+await g.ev(()=>{const M=window.__TC3D.api('missions');if(M.active())M.complete()}); await g.step(120);
+for(let i=13;i<=30;i++) REAL.includes(i)?await run(N(i)):await quick(i);
+console.log('buyC',JSON.stringify(await g.ev(()=>{const T=window.__TC3D,E=T.api('economy'),H=T.api('home'),G=T.api('growth');E.add(900000,'other');const o={};for(const c of E.vehicleCatalog())if(!c.owned)E.buyVehicle(c.id);for(let k=0;k<6;k++)for(const p of Object.keys(E.upgrades()))E.buyUpgrade(p);for(let k=0;k<5;k++){H.buyLevel('ext');if(k<3)H.buyLevel('int')}for(const b of E.businesses().slice(0,3))o[b.id]=E.buyBusiness(b.id);o.inv=[];for(let n=2;n<=4;n++){let r=G.invest(n);if(!r||!r.ok){o.inv.push(r);G.setStage(n)}else G.finishBuild();}return o})).slice(0,900));
+await g.step(300); await save('C_end'); console.log('errors',g.errors.slice(0,10)); await g.end();
