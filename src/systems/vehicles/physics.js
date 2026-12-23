@@ -731,14 +731,16 @@ function stepBoat(v, dt, E, ctl) {
       _T.addScaledVector(fwd, steer * s.I[2] * 0.012 * Math.abs(vf) * inW);
       // בגל־על: מדרון הגל דוחף את הסירה (במורד מאיצים, במעלה מאטים), והים הגבוה בולם אותה (~34 קמ"ש בגל של 2 מ').
       // v._sea — גובה הגל בזמן האחרון; בים רגוע 0, ואז שום דבר כאן לא רץ
-      if (E.swell) {
-        const y0 = Math.abs(E.swell(v.p.x, v.p.z));
+      if (E.swell || E.sea) {
+        const y0 = E.swell ? Math.abs(E.swell(v.p.x, v.p.z)) : 0;
         v._sea = Math.max(y0, (v._sea || 0) * (1 - h / 8));
-        if (v._sea > 0.05) {
+        if (v._sea > 0.05 && E.swell) {
           const gx = (E.swell(v.p.x + 2, v.p.z) - E.swell(v.p.x - 2, v.p.z)) / 4, gz = (E.swell(v.p.x, v.p.z + 2) - E.swell(v.p.x, v.p.z - 2)) / 4;
           _F.x -= s.m * G * clamp(gx, -0.3, 0.3) * inW; _F.z -= s.m * G * clamp(gz, -0.3, 0.3) * inW;
-          _F.addScaledVector(fwd, -s.m * SEA_DRAG * Math.min(1.2, v._sea) * vf * inW);
         }
+        // E.sea (משימה) קובע את הבלימה במדויק; בלעדיו — לפי גובה הגל
+        const drag = E.sea || (v._sea > 0.05 ? SEA_DRAG * Math.min(1.2, v._sea) : 0);
+        if (drag) _F.addScaledVector(fwd, -s.m * drag * vf * inW);
       } else if (v._sea) v._sea = 0;
       const plane = clamp(Math.abs(vf) / s.vmax, 0, 1);
       _T.addScaledVector(right, s.I[0] * 0.25 * plane * (1 - plane * 0.6) * inW);
