@@ -49,7 +49,7 @@ async function part2() {
   ok('צדי המזחים: מקומות פנויים, ואף אחד לא מול סירה', line.bad === 0 && line.free > 20 && line.boats > 20, JSON.stringify(line));
   // קנייה בשתי החנויות: האירועים שהחנויות שולחות
   await ev(() => { const T = window.__TC3D; T.emit('mall:bought', { shop: 'fishing', item: 'חכת מצוף · רמה 2', price: 450 }); T.emit('inside:bought', { shop: 'coastfishing', item: 'תולעת ים', price: 18 }); T.emit('inside:bought', { shop: 'coastfishing', item: 'תולעת ים', price: 18 }); T.emit('mall:bought', { shop: 'books', item: 'רומן מתח', price: 55 }); });
-  let f = await g.full(); ok('קרס וחכה וחנות דיג החוף → הציוד', f.rod === 'rod-l2' && f.own['bait-sea-worm'] === 2 && Object.keys(f.own).length === 2, JSON.stringify(f.own));
+  let f = await g.full(); ok('קרס וחכה וחנות דיג החוף → הציוד', f.rod === 'rod-l2' && f.own['bait-sea-worm'] === 8 && Object.keys(f.own).length === 2, JSON.stringify(f.own));
   await g.press('KeyF'); await g.step(1); let s = await g.snap(); ok('החכה שקנינו היא החכה ביד', s.state.rod === 'rod-l2');
   await g.press('KeyC'); const b1 = (await g.snap()).state.bait; await g.press('KeyC'); const b2 = (await g.snap()).state.bait; ok('C מחליף פיתיון', b1 !== b2, `${b1} → ${b2}`);
   await g.press('KeyQ'); ok('Q מחליף חכה', (await g.snap()).state.rod === 'rod-l1'); await g.press('KeyQ');

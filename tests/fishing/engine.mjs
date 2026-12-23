@@ -7,6 +7,7 @@ import { loadOld, RENAME, ROOT } from './old.mjs';
 import { createFishEngine, WAITS, kgText, kgExact, kgAbout } from '../../src/systems/fishing/engine.js';
 import { createFight } from '../../src/systems/fishing/fight.js';
 import { createRng } from '../../src/core/rng.js';
+import { priceOf as priceNow } from '../../src/systems/fishing/market.js';
 
 const J = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/fishing', n + '.json'), 'utf8'));
 const species = J('species'), gear = J('gear'), spots = J('spots').spots, O = loadOld(), E = createFishEngine({ species, gear });
@@ -60,7 +61,7 @@ ok('לחם מתאים לחכה הטלסקופית בבריכה ובחוף', E.ba
 
 // הגרלה: הסטטיסטיקה מתכנסת לסיכויים
 const rng = createRng(7), rnd = rng.next, T = 40000, cnt = {}, sz = [0, 0, 0, 0]; let minW = 99, maxW = 0;
-for (let i = 0; i < T; i++) { const c = E.catchFish({ rod: 'rod-l3', bait: 'lure-coast-plug', water: 'shore', zone: 'pier' }, rnd); cnt[c.id] = (cnt[c.id] || 0) + 1; sz[c.size]++; const w = E.waitSec({ far: rnd() }, rnd); minW = Math.min(minW, w); maxW = Math.max(maxW, w); if (c.value !== E.valueOf(c.id, c.size, c.len)) fail++; }
+for (let i = 0; i < T; i++) { const c = E.catchFish({ rod: 'rod-l3', bait: 'lure-coast-plug', water: 'shore', zone: 'pier' }, rnd); cnt[c.id] = (cnt[c.id] || 0) + 1; sz[c.size]++; const w = E.waitSec({ far: rnd() }, rnd); minW = Math.min(minW, w); maxW = Math.max(maxW, w); if (c.value !== priceNow(gear.pay, E.valueOf(c.id, c.size, c.len))) fail++; }
 const sc = E.sizeChances(3, 'lure-coast-plug', 'shore'), pc = E.speciesChances(3, 'lure-coast-plug', 'shore', 'pier');
 ok('40,000 דגים: הגדלים והמינים לפי הסיכויים', sc.every((p, i) => Math.abs((sz[i] / T) * 100 - p) < 1) && pc.every((p) => Math.abs(((cnt[p.id] || 0) / T) * 100 - p.pct) < 1), sz.map((n) => ((n / T) * 100).toFixed(1)).join('/'));
 ok('ההמתנה לנשיכה בתחום המקור', minW >= 1.8 && maxW <= WAITS[5] * 1.11, `${minW.toFixed(1)}–${maxW.toFixed(1)} שנ׳`);

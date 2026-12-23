@@ -80,7 +80,7 @@ if (WORK) try {
   }
   if (!deep) for (const [p, q] of [[890, 1095], [930, 1095], [941, 1096], [944, 1120], [946, 1150], [960, 1157]]) await ev(([a, b]) => window.__H.walk(a, b, { near: 1.5, until: 'none', max: 900 }), [p, q]);
   await shopIn(973, 1137.8); await counter(); await sell(); const b = await st(), L1 = await ev(() => window.__TC3D.api('fishing').log()), min = (b.sec - a.sec) / 60, it = await ev((i) => { const q = window.__TC3D.api('fishing').gear.item(i); return { price: q.price, pack: q.pack || 1, reuse: q.reuse }; }, bait), cost = it.reuse ? 0 : ((own0 - (b.own[bait] || 0)) * it.price) / it.pack, inc = sales + L1.granted - L0.granted;
-  console.log(`רמה ${WORK}: ${L1.total - L0.total} דגים ב-${min.toFixed(1)} דקות · הכנסה ₪${inc} (מכירות ${sales}, מענקים ${L1.granted - L0.granted}) · פיתיונות ₪${cost.toFixed(0)} · נטו ₪${((inc - cost) / min).toFixed(0)} לדקה${deep ? ` · אחרי שכירת הסירה ₪${((inc - cost - 960) / min).toFixed(0)}` : ''} · XP ${await ev(() => Math.round(window.__TC3D.state().economy.jobs?.fishing?.xp || 0))}`);
+  console.log(`רמה ${WORK}: ${L1.total - L0.total} דגים (ברחו ${L1.lost - L0.lost}) ב-${min.toFixed(1)} דקות · הכנסה ₪${inc} (מכירות ${sales}, מענקים ${L1.granted - L0.granted}) · פיתיונות ₪${cost.toFixed(0)} · נטו ₪${((inc - cost) / min).toFixed(0)} לדקה${deep ? ` · אחרי שכירת הסירה ₪${((inc - cost - 960) / min).toFixed(0)}` : ''} · XP ${await ev(() => Math.round(window.__TC3D.state().economy.jobs?.fishing?.xp || 0))}`);
   await page.context().browser().close(); process.exit(0);
 } catch (e) { console.log('המשמרת נעצרה: ' + String(e.message).slice(0, 300), J(await st())); process.exit(1); }
 try {
