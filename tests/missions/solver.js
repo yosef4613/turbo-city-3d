@@ -73,6 +73,7 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     if (a.intro) { T.step(20); continue; }
+    if (a.stepId === 'g5.s5' && a.phase === 'fin') { T.step(60); continue; } // הכתוביות (עד 4 דקות) — רק מחכים
     if (a.need === 'foot') { P.exit(); T.step(2); continue; }
     if (a.need === 'role' || a.need === 'vehicle') {
       let vid = a.needVid;
@@ -116,7 +117,7 @@ window.__solveMission = function solveMission(id, opts) {
           let did = false;
           for (const q of RM.actions()) {
             if (!String(q.id).startsWith(id + '_')) continue;
-            if (RM.near() !== q.id) { const w = RM.pos(); RM.walkTo(q.x, q.z, undefined, q.storey); if (RM.near() !== q.id) { RM.walkTo(w.x, w.z, w.yaw, w.storey); continue; } }
+            if (RM.near() !== q.id) { const w = RM.pos(); RM.walkTo(q.x, q.z, undefined, q.storey); T.step(3); /* החדר שעומדים בו מתעדכן רק בצעד */ if (RM.near() !== q.id) { RM.walkTo(w.x, w.z, w.yaw, w.storey); T.step(1); continue; } }
             T.step(5); RM.run(q.id); T.step(60); did = true; break;
           }
           if (did) continue;
@@ -129,6 +130,7 @@ window.__solveMission = function solveMission(id, opts) {
               return r;
             })();
           }
+          if (!a.target && /^[^·]*(^|[ !])צא מ/.test(a.objective) && same > 2) { RM.exit(); T.step(90); continue; }
           if (a.type !== 'alon_desk' && !a.target && a.type !== 'scene' && a.type !== 'talk' && same > 20) { RM.exit(); T.step(60); continue; }
         } else if (a.target && same > 4 && !(opts.entered || '').includes(key + ';')) {
           const pl = RM.places().find((b) => b.doors.some((d) => !d.hidden && Math.hypot(d.x - a.target.x, d.z - a.target.z) < 2.5));
