@@ -586,6 +586,18 @@ export function createScenes(host) {
       s -= 3;
     }
     if (kind !== 'prop' && kind !== 'pan' && kind !== 'cabin' && sideOf(c.x, c.z) * S.side < -0.05) s -= kind === 'wide' ? 4 : 7;
+    if (kind === 'prop') {
+      // מה שמדברים עליו: רק שלא יהיה רכב או ראש בינו לבין המצלמה
+      const px = c.tx - c.x, pz = c.tz - c.z, PL = Math.hypot(px, pz) || 1;
+      for (let k = 1; k < 9; k++) { const f = Math.min(0.92, (k * 0.9) / PL); if (carAt(c.x + px * f, c.z + pz * f, c.y + (c.ty - c.y) * f, 0.05)) { s -= 7; break; } }
+      for (let i = 0; i <= S.cast.length; i++) {
+        const u = subject(i ? S.cast[i - 1].id : 'yosef', sC);
+        if (!u) continue;
+        const dx = u.x - c.x, dz = u.z - c.z, along = (dx * px + dz * pz) / PL;
+        if (Math.hypot(dx, dz) < 0.6) s -= 9; else if (along > 0 && along < 3 && Math.abs(dx * pz - dz * px) / PL < 0.3) s -= 4;
+      }
+      return s;
+    }
     // מי שלא בסצנה ועוד לא זז — לא חוסם את הפנים
     for (const e of S.extras) {
       const m = !e.gone && subject(main, sB);
@@ -774,7 +786,8 @@ export function createScenes(host) {
       if (S.sh.on && S.sh.kind === kind && S.sh.spk === spk && !S.hide && (kind !== 'pan' || S.sh.line === S.i)) return true;
       const sc = kind === 'spare' ? 9 : propose(kind, spk, lis, C0);
       S.tries[kind] = Math.round(sc * 10) / 10;
-      if (sc < (S.hide ? -8 : 2.5)) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
+      // מה שנכתב במפורש (act.shot) — מתקבל גם כשהוא לא מושלם
+      if (sc < (S.hide ? -8 : kind === order[0] && S.asked ? -4 : 2.5)) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
       if (S.hide) {
         // השוט חייב להשאיר בחוץ את מי שעומדים להציב
         const a = byId(S.hide), q = a && a.pending;
@@ -865,7 +878,8 @@ export function createScenes(host) {
     if (lis === spk) lis = spk === 'yosef' ? S.lead : 'yosef';
     if (S.hide) { const other = spk !== S.hide ? spk : 'yosef'; cut(['close', 'over', 'two'], other, other === 'yosef' ? S.lead : 'yosef'); return; }
     if (cutCustom(act.shot, spk)) return;
-    let k = typeof act.shot === 'string' ? act.shot : S.give ? 'two' : null;
+    S.asked = typeof act.shot === 'string';
+    let k = S.asked ? act.shot : S.give ? 'two' : null;
     S.propRef = act.at || act.prop || (act.look && typeof act.look !== 'string' ? act.look : null) || (S.spec && S.spec.prop) || (typeof act.look === 'string' && act.look !== 'yosef' && !byId(act.look) ? act.look : null);
     if (!k) {
       const a = visibleActor(spk);
@@ -878,6 +892,7 @@ export function createScenes(host) {
     if (k === 'over' && point(spk, P1) && point(lis, P2) && Math.hypot(P1.x - P2.x, P1.z - P2.z) > 3.4) k = 'close'; // רחוקים זה מזה — אין כתף להציץ מעליה
     if (S.inCar && (k === 'over' || (k === 'close' && spk === 'yosef'))) k = spk === 'yosef' ? 'two' : 'close';
     if (!cut([k, ...FALL.filter((x) => x !== k)], spk, lis) && !S.sh.on) S.nocam = true;
+    S.asked = false;
   }
 
   // ---------- השורות והקול ----------
@@ -1059,7 +1074,9 @@ export function createScenes(host) {
     if (o && cutCustom(o.shot, first)) return;
     const pend = S.cast.find((a) => a.pending);
     if (pend) { S.hide = pend.id; if (cut(['close', 'over', 'two'], 'yosef', first)) return; S.hide = null; }
+    S.asked = !!(o && o.shot);
     if (!cut([k, 'wide', 'two', 'close'], first, 'yosef')) S.nocam = true;
+    S.asked = false;
   }
   function enterTick() {
     const f = S.lines[0], w = f && f.char, a = w && w !== 'yosef' && !remoteLine(f) ? visibleActor(w) : null;
@@ -1320,7 +1337,7 @@ export function createScenes(host) {
         m, spec: spec || null, lines: list, cast, st, handle, onDone: opts.onDone || null, owner: opts.owner || (m && m.id) || '', seq: ++seq,
         lead: sp1 ? sp1.char : cast[0].id, phase: 'settle', t: 0, prevCtl: P.controlEnabled ? P.controlEnabled() : true,
         Y: { x: 0, y: 0, z: 0, gy: 0, h: 0, walk: false, sit: false, ride: null }, ym: { x: 0, z: 0 }, yWalk: false, yAct: null, inCar: null,
-        ox: 0, oz: 0, oh: 0, rot: 0, ax: 0, az: 0, ux: 0, uz: -1, side: 1, cars: [], extras: [], made: new Set(), hide: null, want: false, give: null, nocam: false, pairB: null, propRef: null,
+        ox: 0, oz: 0, oh: 0, rot: 0, ax: 0, az: 0, ux: 0, uz: -1, side: 1, cars: [], extras: [], made: new Set(), hide: null, want: false, asked: false, give: null, nocam: false, pairB: null, propRef: null,
         sh: { on: false, kind: '', spk: null, src: null, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 40, p: 0, pmax: 0, dx: 0, dy: 0, dz: 0, ox: 0, oy: 0, oz: 0, pan: 0, p0x: 0, p0y: 0, p0z: 0, p1x: 0, p1y: 0, p1z: 0, rx: 0, ry: 0, rz: 0 }, shT: 0, cuts: 0,
         i: -1, line: null, who: null, to: 'yosef', last: null, run: 0, turns: -1, dur: 0, lt: 0, gap: -1, voice: null, vEnd: false, started: false, wait: 0, mid: false, openSec: 1, closeSec: 0, ct: 0,
       };
