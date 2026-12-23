@@ -140,7 +140,9 @@ try {
     for (const id of ['FS-SE-03', 'FS-SE-02', 'FS-LK-01']) await land(id);
     const M = (fn, ...a) => ev(([f, x]) => window.__TC3D.api('city').mall()[f](...x), [fn, a]);
     await ev(() => { window.__TC3D.api('city').mall().enter(); window.__TC3D.step(60); });
-    await settle(1200, 60);
+    // הבנייה הראשונה של הקניון רצה ברקע, וזמנה תלוי בעומס של המחשב — מחכים לה, לא לשעון
+    for (let i = 0; i < 60 && !(await ev(() => window.__TC3D.api('city').mall().inside())); i++) await settle(500, 20);
+    await settle(400, 40);
     ok('בתוך הקניון', await ev(() => window.__TC3D.api('city').mall().inside()));
     const act = (await M('actions')).find((a) => a.id === 'shop-fishing');
     ok('דלפק "קרס וחכה"', !!act);
