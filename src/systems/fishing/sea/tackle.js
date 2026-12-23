@@ -76,8 +76,8 @@ export function createTackle(ctx) {
           if (f.t < 2.6) fish.flop(spin, 0.35); else fish.hold(spin, 0.6); K.h = yaw; K.rx = _v.x + Math.sin(yaw) * 1.7; K.rz = _v.z - Math.cos(yaw) * 1.7;
         } else if (f.phase === 'land') {
           const k = cl((f.t - 0.45) / 0.95, 0, 1), e = k * k * (3 - 2 * k); local(b, S.x + sx * 0.55, d.y + 1.0, S.z + sz * 0.55, _v); g.position.set(wx + (_v.x - wx) * e, wy - 0.08 + (_v.y - wy) * e + 0.3 * Math.sin(e * Math.PI), wz + (_v.z - wz) * e); g.rotation.set(tool && tool.kind === 'gaff' ? 0.7 * (1 - e * 0.6) : 0.15, -yaw + (Math.PI / 2) * e + 1.2 * (1 - e), 0); fish.flop(spin, 0.9);
-          if (tool) { // הידית אל הסקיפר שעומד ליד יוסף; החישוק מתחת לדג
-            local(b, S.x + Math.sign(S.x || 1) * -0.1 + sx * 0.15, d.y + 1.15, S.z - 0.95, _v); const T = tool.group, dx = g.position.x - _v.x, dy = g.position.y - 0.12 - _v.y, dz = g.position.z - _v.z, D = Math.hypot(dx, dy, dz) || 1, reach = tool.kind === 'net' ? -tool.centre.z : -tool.point.z;
+          if (tool) { // הידית אל הסקיפר שעומד ליד יוסף (בסירה שלך — ביד של יוסף); החישוק מתחת לדג
+            local(b, S.x + (b.own ? sx * 0.3 : Math.sign(S.x || 1) * -0.1 + sx * 0.15), d.y + 1.15, S.z + (b.own ? sz * 0.3 - 0.22 : -0.95), _v); const T = tool.group, dx = g.position.x - _v.x, dy = g.position.y - 0.12 - _v.y, dz = g.position.z - _v.z, D = Math.hypot(dx, dy, dz) || 1, reach = tool.kind === 'net' ? -tool.centre.z : -tool.point.z;
             T.rotation.order = 'YXZ'; T.rotation.set(Math.asin(cl(dy / D, -1, 1)), Math.atan2(-dx, -dz), 0); const s = 1 - reach / D; T.position.set(_v.x + dx * s, _v.y + dy * s, _v.z + dz * s); }
         } else {
           const y = wy - cl((q.dist - 2.4) * 0.15, 0.03, 2) - fish.girth.up * 0.7; g.position.set(wx, y, wz); const a = yaw + (q.side > 0 ? 1.35 : -1.35) * (0.35 + 0.65 * Math.abs(q.side)); K.a = K.a == null ? a : K.a + wrap(a - K.a) * Math.min(1, dt * 4); g.rotation.set(0.1 * Math.sin(spin * 2) + 0.12, -K.a, 0.55 * Math.sin(spin * 1.6) * (1 - q.stam)); fish.swim(spin, 0.45 + q.run * 0.9, cl(wrap(a - K.a), -1, 1));

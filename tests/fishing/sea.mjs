@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // הים העמוק במקשים אמיתיים, בדפדפן: צריך בנייה מוכנה (dist או TC3D_DIST). כל תרחיש — דף אחד, עד דקה.
-//   node tests/fishing/sea.mjs [trip|helm|deep|storm|exam|save …] [--shots <תיקייה>] [--q low|medium|high]     בלי שם — הכול, בזה אחר זה
+//   node tests/fishing/sea.mjs [trip|helm|deep|storm|exam|save|rocks|own …] [--models F-600,Y-46 …] [--shots <תיקייה>] [--q low|medium|high]     בלי שם — הכול, בזה אחר זה
 // rocks — מפליגים לשובר הגלים, יורדים, דגים מהאבנים, שמירה וטעינה, וחוזרים לסירה ולמרינה · trip — שוכרים, עולים בהליכה, מפליגים, תופסים, חוזרים ויורדים · helm — יוסף נוהג ועוצר לדוג · deep — "אלבטרוס" בלילה, חכת עומק
-// חשמלית וגאף · storm — סערה קורעת את החוט וחוזרים · exam — מבחן הסירה, ארבעה שערים · save — שמירה בלב ים וטעינה
+// חשמלית וגאף · storm — סערה קורעת את החוט וחוזרים · exam — מבחן הסירה, ארבעה שערים · save — שמירה בלב ים וטעינה · own — דיג מהסירות של חנות הסירות (r5-boats)
 import fs from 'node:fs';
 import path from 'node:path';
 const argv = process.argv.slice(2), opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 if (opt('--shots')) process.env.TC3D_SHOTS = path.resolve(opt('--shots'));
 const { start, ROOT } = await import('../qa/world/lib.mjs');
-const ALL = ['rocks', 'trip', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
+const ALL = ['rocks', 'trip', 'helm', 'deep', 'storm', 'exam', 'save', 'own'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
 const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/fishing/sea.json'), 'utf8'));
 let bad = 0, n = 0;
 const ok = (name, c, info = '') => { n++; if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); return !!c; };
@@ -45,6 +45,33 @@ async function boot(z, { hour = 10, money = 5000, lic = true } = {}) {
 const spotAt = (i) => D.spots[i];
 
 const T = {
+  // הסירות של חנות הסירות: כל דגם שיש לו ציוד דיג — עוצרים, F, תופסים, וחוזרים להגה
+  async own() {
+    const g = await boot(1140, { lic: false }), list = opt('--models', 'M-600').split(','), at = [764, 1494];
+    await g.ev(() => window.__TC3D.api('economy').add(300000, 'test'));
+    const get = (m, up) => g.ev(([m, up, at]) => { const T = window.__TC3D, B = T.api('boats'), V = T.api('vehicles'), P = T.api('player');
+      if (P.mode() === 'drive') { const w = B.boatOf(P.vehicle()); if (w) B.dock(w.id); T.stepOnly(60); B.hurry(200); T.stepOnly(60); }
+      let o = B.owned().find((q) => q.model === m); if (!o) { const r = B.buy(m, 0); if (!r.ok) return { err: r.reason }; B.hurry(200); T.stepOnly(40); o = B.owned().find((q) => q.model === m); }
+      for (let i = o.up.fishing || 0; i < up; i++) { const r = B.order(o.id, 'fishing', i + 1); if (!r.ok) return { err: r.reason }; for (let k = 0; k < 30 && B.job(); k++) { B.hurry(100); T.stepOnly(40); } }
+      { const q = B.berths().find((b) => b.n === o.berth); P.teleport(q.x, q.edge - q.side * 0.8, 0); } T.stepOnly(120); const vid = B.vehicleOf(o.id); if (!vid) return { err: 'אין רכב' }; P.enter(vid); T.stepOnly(90); if (P.mode() !== 'drive') return { err: 'לא עלה' };
+      V.teleport(vid, { x: at[0], z: at[1], heading: Math.PI }); T.stepOnly(200); return { vid, up: B.boat(o.id).up.fishing || 0 }; }, [m, up, at]);
+    const place = () => g.ev(() => document.body.innerText.includes('לדוג כאן'));
+    for (const [i, m] of list.entries()) {
+      if (i === 0 && m[0] === 'M') { await get(m, 0); await g.step(130); ok(m + ': בלי ציוד דיג אין "לדוג כאן"', !(await place())); }
+      const r = await get(m, 1); await g.step(130); ok(`${m}: עם ציוד דיג — "לדוג כאן"`, !r.err && r.up >= 1 && (await place()), J(r)); if (r.err) continue;
+      if (i === 0) { await g.tap('KeyF', 10); const s = await g.snap(); ok('בלי רישיון דיג עמוק — לא מתחילים', !s.at); if (s.asking) await g.tap('Digit2', 10); await g.ev(() => window.__TC3D.api('fishing').grantLicence('FISH-OFF')); await g.step(130); }
+      await g.tap('KeyF', 20); let s = await g.snap(); ok(`${m}: F — עוצרים ובוחרים ציוד`, s.at === 'spot' && s.boat === 'own' && s.tackle, J(s.cfg)); await g.step(90);
+      await g.tap('KeyE', 60); await g.pic('own_' + m); let row = null;
+      for (let k = 0; k < 4 && !row; k++) { if (k) { await g.until((q) => !q.phase, 600); await g.step(70); } await g.tap('KeyF', 6); await g.tap('KeyF', 6);
+        for (let j = 0; j < 260; j++) { s = await g.snap(); if (!s.phase || s.phase === 'bite') break; await g.page.keyboard.press('KeyW'); await g.step(44); } // הג'יג: W מקפיץ אותו בקצב
+        s = await g.fight(s.cfg.rod === 'SR-DEEP', 'own_' + m); if (s.phase === 'land') { await g.step(20); if (!k) await g.pic(`own_${m}_land`); s = await g.until((q) => q.phase === 'show' || q.phase === 'lost', 200, 10); if (s.phase === 'show') { await g.step(50); await g.pic(`own_${m}_show`); row = s.fish; } } }
+      ok(`${m}: תפס דג לבד`, !!row, J(row));
+      await g.until((q) => !q.phase, 900, 20); await g.step(70); await g.tap('KeyE', 20); s = await g.snap();
+      const a = await g.ev(() => { const P = window.__TC3D.api('player'); return { m: P.mode(), c: P.crewed(), p: P.puppetOn(), v: P.vehicle() }; }); await g.hold('KeyW', 240); const v = await g.ev((id) => window.__TC3D.api('vehicles').get(id), r.vid);
+      ok(`${m}: E — חזרה להגה, והסירה נוסעת`, !s.at && a.m === 'drive' && !a.c && !a.p && a.v === r.vid && v.speed > 3, v.speed.toFixed(1) + ' מ"ש');
+    }
+    await g.done();
+  },
   async rocks() {
     const g = await boot(1140); await g.board(1); let s = await g.snap(); const k = s.asking.findIndex((t) => /שובר הגלים/.test(t)); ok('שובר הגלים ברשימת היעדים', k >= 0, J(s.asking)); await g.tap('Digit' + (k + 1), 10);
     s = await g.until((q) => q.at === 'land', 3600, 20); const b = s.boats[0]; ok('נקשרים לשובר הגלים', s.at === 'land' && Math.hypot(b.x - 806, b.z - 1113) < 1.2, `${b.x},${b.z}`); await g.step(60); await g.pic('rocks_moored');

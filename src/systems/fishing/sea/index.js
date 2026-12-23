@@ -2,6 +2,7 @@
 // ההגה), דגים עם סונאר, משקולות, ג'יג, טרולינג וחכת עומק חשמלית, הסקיפר מרים את הדג ברשת או בגאף, וחוזרים ונקשרים במעגן.
 // הכללים מ-074a_F3_fish3.js; המאבק והדגים — fight.js ו-engine.js של מכונה 84.
 // S.at: null | 'berth' על הסירה במעגן · 'ride' הסקיפר משיט · 'spot' עומדים · 'helm' יוסף נוהג · 'home' חוזרים · 'done' קשורים, יורדים · 'land' קשורים לשובר הגלים, יורדים לדוג
+// S.b.own — סירה שקנו בחנות הסירות (r5-boats): עוצרים בים, F, יוסף עובר לסיפון ודג לבד; E — חזרה להגה
 // S.f (דיג): phase 'drop' | 'wait' | 'bite' | 'fight' | 'land' | 'show' | 'lost'
 import { createModel, createExam, KNOT, wrap } from './model.js';
 import { createFleet } from './fleet.js';
@@ -25,8 +26,8 @@ export async function createSea(ctx, core) {
   const toast = (t, kind = 'info', ms = 3600) => call('ui', 'toast', t, { kind, icon: 'pin', ms });
   const sfx = (id, volume = 0.7) => { try { call('audio', 'play', id, { volume }); } catch { /* */ } };
   const now = () => (ctx.clock.day - 1) * 1440 + ctx.clock.tod * 60;
-  const baitN = (id) => ((G.rental && G.rental.baits[id]) || 0) + core.gear.own(id);
-  const useBait = (id) => { const b = core.engine().bait(id); if (!b || b.reuse) return; if (G.rental && G.rental.baits[id] > 0) G.rental.baits[id]--; else core.gear.use(id); };
+  const baitN = (id) => (S.b && S.b.own ? S.b.def.baits[id] || 0 : (G.rental && G.rental.baits[id]) || 0) + core.gear.own(id);
+  const useBait = (id) => { const b = core.engine().bait(id); if (!b || b.reuse) return; if (!(S.b && S.b.own) && G.rental && G.rental.baits[id] > 0) G.rental.baits[id]--; else core.gear.use(id); };
 
   // ---------- הים עכשיו ----------
   const PRE = { clear: [0.35, 0], cloudy: [0.6, 0.1], rain: [0.8, 0.35], fog: [0.15, 0], storm: [1, 1] };
@@ -49,13 +50,18 @@ export async function createSea(ctx, core) {
   const idle = (b) => !S.at && !G.rental && !S.ex && b.mode === 'moored' && call('player', 'mode') === 'foot' && freeOf();
   // משימה פעילה חוסמת את ההשכרה, חוץ מסיפורי הדיג (life/missions_step.js: fish_*) — הם שולחים לים
   const freeOf = () => { const m = call('missions', 'active'); return !m || /^fish/.test(m.id || '') || m.type === 'fish_catch'; };
-  function offer(b) {
+  // רישיון דיג עמוק: יש — true; אין — ההצעה לקנות (ואז again) או מה עוד חסר
+  function licensed(again) {
     const L = core.licence('FISH-OFF');
     if (L !== 'owned') {
-      if (L === 'can') { ask('לדיג בים העמוק צריך רישיון דיג עמוק. לקנות עכשיו?', [['לקנות · ₪250', () => { if (call('economy', 'spend', 250, 'fishing:רישיון דיג עמוק')) { core.grantLicence('FISH-OFF'); offer(b); } else toast('אין מספיק כסף — הרישיון עולה ₪250', 'warn'); }], ['לא עכשיו', () => {}]]); return; }
+      if (L === 'can') { ask('לדיג בים העמוק צריך רישיון דיג עמוק. לקנות עכשיו?', [['לקנות · ₪250', () => { if (call('economy', 'spend', 250, 'fishing:רישיון דיג עמוק')) { core.grantLicence('FISH-OFF'); again(); } else toast('אין מספיק כסף — הרישיון עולה ₪250', 'warn'); }], ['לא עכשיו', () => {}]]); return false; }
       const w = core.log().water, a = Math.max(0, 15 - w.pond), c = Math.max(0, 10 - w.shore);
-      toast('לים העמוק צריך רישיון דיג עמוק. חסרות עוד ' + [a ? a + ' תפיסות בבריכה' : '', c ? c + ' מהחוף' : ''].filter(Boolean).join(' ו-'), 'warn', 5200); return;
+      toast('לים העמוק צריך רישיון דיג עמוק. חסרות עוד ' + [a ? a + ' תפיסות בבריכה' : '', c ? c + ' מהחוף' : ''].filter(Boolean).join(' ו-'), 'warn', 5200); return false;
     }
+    return true;
+  }
+  function offer(b) {
+    if (!licensed(() => offer(b))) return;
     const W = sea(); if (W.storm) { deck.say(b, 'יש סערה בים. היום לא יוצאים, תחזור כשיירגע.'); return; }
     ask(`"${b.def.name}" — ${b.def.kind}, ${b.def.knots} קשר, עם סקיפר. לכמה זמן?`, [...D.rental.hours.map((h) => [`${HE_H(h)} · ₪${model.price(b.def, h)}`, () => rent(b, h)]), ['לא עכשיו', () => {}]]);
   }
@@ -71,6 +77,35 @@ export async function createSea(ctx, core) {
     toast(why === 'berth' ? `"${b.def.name}" קשורה במעגן${q.extra ? ` · שעות נוספות ₪${q.extra}` : ''}` : `"${b.def.name}" חוזרת למעגן עם ${deck.name(b)}${q.sum ? ` · ₪${q.sum}` : ''}`, 'ok'); ctx.emit('fishing:rent-end', { boat: b.id, why, sum: q.sum });
   }
   function refund() { const r = G.rental; if (!r) return; call('economy', 'add', r.paid, 'fishing:החזר השכרה'); G.rental = null; toast('ההשכרה בוטלה והכסף הוחזר', 'ok'); }
+
+  // ---------- סירה שלך (חנות הסירות) ----------
+  // הסירה שיוסף נוהג בה עכשיו, אם היא שלו ויש עליה חכה
+  function mine() {
+    if (S.at || call('player', 'mode') !== 'drive') return null;
+    const vid = P().vehicle(), u = vid && call('boats', 'boatOf', vid); if (!u || u.kind !== 'mine') return null;
+    const g = call('boats', 'gear', vid), v = ctx.api('vehicles').get(vid); return g && g.rods.length && v && deck.has(v.type) ? { vid, u, g, v } : null;
+  }
+  const canOwn = (m) => m && Math.abs(m.v.speed) < 3.2 && !model.inBasin(m.v.x, m.v.z) && !call('boats', 'calm', m.v.x, m.v.z) && model.depthAt(m.v.x, m.v.z) > 6 && freeOf();
+  function ownTick() {
+    const m = mine(), on = !!canOwn(m); S.ownAt = !!m; if (m && !S.warmed) { S.warmed = true; gear.warm(); }
+    // המקום קצת לצד הסירה: תדלוק וגרירה של חנות הסירות קודמים לו
+    if (on) { const s = model.nearSpot(m.v.x, m.v.z, 30); call('ui', 'addPlace', { id: 'sea_own', name: 'לדוג כאן', sub: s ? s.name : 'ים פתוח', x: m.v.x + 6, z: m.v.z, r: 40, when: () => !!canOwn(mine()), open: () => { beginOwn(); return false; } }); S.ownPl = true; }
+    else if (S.ownPl) { S.ownPl = false; call('ui', 'removePlace', 'sea_own'); }
+  }
+  function beginOwn() {
+    const m = mine(); if (!canOwn(m) || !licensed(beginOwn)) return;
+    if (sea().storm) { toast('יש סערה בים. בסערה לא דגים', 'warn'); return; }
+    const g = m.g, b = { own: true, id: 'own', vid: m.vid, land: null, mode: 'idle', path: null, i: 0, vmax: 0, seq: null, onArrive: null, trollA: 0, wait: 0, hold: { x: m.v.x, z: m.v.z, heading: m.v.heading, k: 0.35, ky: 0.22, slack: 0.9 }, pose: { x: m.v.x, y: 0, z: m.v.z, heading: m.v.heading, speed: 0 },
+      def: { id: 'own', type: m.v.type, name: m.u.name, rods: g.rods, tools: g.tools, weights: g.weights, baits: { 'sea-jig': 1, ...(g.rods.includes('SR-TROLL') ? { 'sea-plug': 1 } : {}) }, gear: [], sonar: g.elec > 0, workLights: true } };
+    fleet.readPose(b); S.b = b; S.cfg = null; S.at = 'spot'; S.spot = model.nearSpot(b.pose.x, b.pose.z, 30); core.hold('sea'); prompt(null); call('ui', 'removePlace', 'sea_own'); S.ownPl = false;
+    document.body.classList.add('sea-crew'); deck.S.b = b; P().setCrewed(true); deck.S.on = true; deck.seat(false); deck.camera(true); anchor(); ui.sonar.prime(() => echo(b)); sfx('splash', 0.5);
+    ctx.emit('fishing:sea-spot', { id: S.spot ? S.spot.id : 'SEA', own: true }); openTackle();
+  }
+  // חזרה להגה: העוגן עולה, והנהיגה הרגילה
+  function leaveOwn(text) {
+    const b = S.b; if (!b || !b.own) return; if (S.f) endFish(false); if (ui.open) ui.tackle(null); if (S.asking) { const id = S.asking.id; S.asking = null; call('ui', 'closeChoice', id); }
+    if (b.vid && ctx.api('vehicles').get(b.vid)) { fleet.idle(b); ctx.api('vehicles').setWorkLights(b.vid, false); } props.deckLight(b, false); deck.S.b = null; deck.helm(true); deck.S.lastYaw = null; deck.S.shot = null; finish(); if (text) toast(text, 'warn', 4500);
+  }
 
   // ---------- עלייה וירידה ----------
   function solids(onOff) { // הרציפים ושובר הגלים עוצרים סירות (הפיזיקה של הסירה מכירה רק קרקע). נמוך: מי שהולך על הדק לא מרגיש
@@ -135,7 +170,7 @@ export async function createSea(ctx, core) {
   }
   function giveBack(then) { const b = S.b; if (S.at !== 'helm') { then(); return; } fleet.idle(b); deck.skipperAt(b, 'helm'); deck.helm(false); then(); }
   function home(why) {
-    const b = S.b; if (!b || S.home) return; S.home = true;
+    const b = S.b; if (!b || S.home) return; if (b.own) { leaveOwn('סערה! העוגן למעלה, ואתה בהגה. כדאי לחזור למרינה'); return; } S.home = true;
     giveBack(() => { S.at = 'home'; S.goal = null; S.spot = null; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); if (why) deck.say(b, why, 4.5); out(() => fleet.goHome(b, cruise(b), docked)); });
   }
   function docked() { const b = S.b; S.home = false; if (!b) return; if (S.ex) { finishExam(); return; } S.at = 'done'; deck.seat(false); sfx('bump', 0.5); deck.say(b, 'קשורים. כל הכבוד, נתראה בים!'); closeRental('berth'); }
@@ -186,7 +221,7 @@ export async function createSea(ctx, core) {
     ui.tackle(null); useBait(q.bait); const troll = q.weight === 'w0'; S.jig = 0; S.jigT = 9; S.elec = false;
     const d = deck.deckOf(b), W = c.sea, side = troll ? 0 : Math.sin(wrap(W.dir - b.pose.heading)) >= 0 ? 1 : -1; // דגים בצד שהרוח דוחפת אליו: החוט מתרחק מהסירה
     S.f = { phase: 'drop', t: 0, cfg: { ...q }, troll, side, spot: c.spot, depth: troll ? 0.8 : 0, target: troll ? 2 : model.effDepth(q, c.bottom, c.sea), bite: 0, fish: null, fight: null, out: troll ? 15 : 0, look: 0 };
-    const h = troll ? Math.PI : side * Math.PI / 2; S.f.stand = { x: troll ? 0 : side * d.fish[0], z: troll ? d.aft[3] : d.fish[1], h };
+    const h = troll ? Math.PI : side * Math.PI / 2; S.f.stand = { x: troll ? 0 : side * d.fish[0], z: troll ? d.aft[3] : d.fish[1], h }; if (troll && d.troll) { S.f.stand.x = d.troll[0]; S.f.stand.z = d.troll[1]; }
     gear.clear();
     if (troll && c.spot) { deck.skipperAt(b, 'helm'); fleet.troll(b, c.spot, 4.5); } else if (troll) { fleet.troll(b, { x: b.pose.x, z: b.pose.z }, 4.5); } else deck.skipperAt(b, 'aft', -side);
     gear.start(b, S.f, q); sfx('reel', 0.6); ctx.emit('fishing:cast', { spot: c.spot ? c.spot.id : 'SEA', water: 'sea', rod: q.rod, bait: q.bait });
@@ -194,9 +229,10 @@ export async function createSea(ctx, core) {
   }
   // המצלמה בזמן הדיג: מאחורי הכתף ומהצד, רואים את יוסף, החכה, החוט והמים
   function shot(C, p) {
-    const b = S.b, f = S.f; if (!f) return; const h = b.pose.heading + f.stand.h, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), show = f.phase === 'show', fight = f.phase === 'fight' || f.phase === 'land', k = -1;
-    if (show) { C.x = p.x + fx * 2.9 + rx * 1.15; C.z = p.z + fz * 2.9 + rz * 1.15; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + 0.92; C.fov = 47; return; }
-    const back = f.troll ? 2.1 : 3.5, s = f.troll ? 3.3 : 2.5; const yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2);
+    const b = S.b, f = S.f; if (!f) return; const h = b.pose.heading + f.stand.h, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), show = f.phase === 'show', fight = f.phase === 'fight' || f.phase === 'land', d = deck.deckOf(b), k = b.own && f.side > 0 ? 1 : -1; // בסירה שלך — תמיד מצד הירכתיים: שם פתוח
+    const sk = !b.own || f.troll ? 1.15 : (f.side > 0 ? 1 : -1) * (d.show ?? 1.15); // בסירה שלך — מצד הירכתיים
+    if (show) { C.x = p.x + fx * 2.9 + rx * sk; C.z = p.z + fz * 2.9 + rz * sk; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + 0.92; C.fov = 47; return; }
+    const back = f.troll ? 2.1 : 3.5, s = f.troll ? 3.3 : d.back || 2.5; const yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2);
     const a = S.look, ca = Math.cos(a), sa = Math.sin(a), bx = -fx * back + rx * s * k, bz = -fz * back + rz * s * k;
     C.x = p.x + bx * ca - bz * sa; C.z = p.z + bx * sa + bz * ca; C.y = p.y + 2.15 - cl(deck.S.view.pitch + 0.2, -0.4, 0.3) * 2.4; C.lx = p.x + fx * (fight ? 3 : 2.2); C.lz = p.z + fz * (fight ? 3 : 2.2); C.ly = p.y + (fight ? 0.25 : 0.55); C.fov = 56;
   }
@@ -248,7 +284,7 @@ export async function createSea(ctx, core) {
       ui.keys([['F', 'להמשיך']]); if (f.t > 4.6 || (f.t > 1 && F)) { if (F) inp.consume('action'); ui.catch(null); if (!f.fish.keep) { gear.release(); sfx('splash', 0.8); } endFish(); S.wait = 0.9; }
     } else if (f.phase === 'lost') { ui.keys(null); if (f.t > 2) endFish(); }
   }
-  function roll() { const f = S.f, s = model.bite(f.cfg, cond(), rnd); f.none = s == null; f.bite = s == null ? 6 : s; }
+  function roll() { const f = S.f, s = model.bite(f.cfg, cond(), rnd); f.none = s == null; f.bite = s == null ? 6 : S.b.own && S.b.def.sonar ? s * 0.85 : s; } // מאתר דגים בסירה שלך: 15% מהר יותר (catalog.js · UP.elec)
   function reelUp() { if (!S.f) return; sfx('reel', 0.5); endFish(); }
   function hook() {
     const f = S.f, W = sea(), e = core.engine().rod(f.cfg.rod); f.phase = 'fight'; f.t = 0; f.elec = f.cfg.rod === 'SR-DEEP'; S.elec = f.elec; f.first = false; f.seen = false;
@@ -313,8 +349,8 @@ export async function createSea(ctx, core) {
       S.skip += dt; const can = S.skip > 3 && b.mode === 'route' && !S.skipping; ui.keys(can ? [['F', S.at === 'home' ? 'לדלג אל המרינה' : 'לדלג אל הנקודה'], ['W A S D', 'ללכת על הסיפון']] : null); ui.status(null);
       if (can && F) { inp.consume('action'); skip(); }
     } else if (S.at === 'spot' && !S.asking) {
-      S.wait = Math.max(0, (S.wait || 0) - dt); ui.keys([['F', 'לדוג'], ['E', 'לאן עכשיו'], ['W A S D', 'ללכת על הסיפון']]); ui.status(null);
-      if (F && !S.wait) { inp.consume('action'); openTackle(); } else if (E) { inp.consume('use'); menu(); }
+      S.wait = Math.max(0, (S.wait || 0) - dt); ui.keys([['F', 'לדוג'], ['E', b.own ? 'חזרה להגה' : 'לאן עכשיו'], ['W A S D', 'ללכת על הסיפון']]); ui.status(null);
+      if (F && !S.wait) { inp.consume('action'); openTackle(); } else if (E) { inp.consume('use'); if (b.own) leaveOwn(); else menu(); }
     } else if (S.at === 'berth' && !deck.S.hop && !S.asking) { ui.keys([['F', 'לאן מפליגים?']]); if (F) { inp.consume('action'); menu(); } }
     else if ((S.at === 'done' || S.at === 'land') && !deck.S.hop && !S.asking) { const L = S.at === 'land'; ui.keys(L ? [['W A S D', 'ללכת אל האבנים ולרדת'], ['F', 'לאן עכשיו']] : [['W A S D', 'ללכת אל המזח ולרדת']]); if (L && F) { inp.consume('action'); menu(); return; } // הליכה אל הדופן שליד המזח = יורדים
       const d = deck.deckOf(b), e = (quay(b)[0] - b.pose.x) * Math.cos(b.pose.heading) > 0 ? 1 : -1; if ((inp.axis('x') || inp.axis('y')) && deck.S.x * e > d.aft[1] - 0.06) { stepAshore(); return; } }
@@ -326,6 +362,7 @@ export async function createSea(ctx, core) {
   }
   // השחקן כבר לא על הסירה (משימה, קפיצה במפה, חילוץ): הסירה חוזרת לבד
   function abandoned() {
+    if (S.b.own) { const b = S.b; if (S.f) { S.f = null; } S.pend = null; ui.catch(null); const go = P().mode() !== 'drive'; leaveOwn(); if (go) deck.off(null); void b; return; }
     const b = S.b; if (S.f) { S.f = null; gear.clear(); } S.pend = null; S.skipping = false; call('ui', 'fade', false, 200); deck.off(null); if (S.ex) { S.ex = null; props.exam(false); call('ui', 'removeMarker', 'sea_exam'); } if (S.asking) { const id = S.asking.id; S.asking = null; call('ui', 'closeChoice', id); }
     b.land = null; if (b.vid && ctx.api('vehicles').get(b.vid)) { ctx.api('vehicles').setDriver(b.vid, 'ai'); deck.skipperAt(b, 'helm'); b.away = true; fleet.goHome(b, cruise(b), () => { b.away = false; if (b.vid) ctx.api('vehicles').setDriver(b.vid, 'none'); deck.skipperAt(b, 'pier'); }); } else { b.vid = null; fleet.moor(b); }
     S.home = false; if (G.rental) closeRental('left'); finish();
@@ -346,7 +383,7 @@ export async function createSea(ctx, core) {
 
   // חמש הנקודות על המפה — בזמן שיש סירה שכורה
   let mapped = false;
-  function mapSpots() { const on = !!G.rental; if (on === mapped) return; mapped = on; for (const s of D.spots) { if (on) call('ui', 'setMarker', s.id, { x: s.x, z: s.z, kind: 'item', label: `${s.name} · ${s.depth} מ׳`, color: '#58c6e8' }); else call('ui', 'removeMarker', s.id); } }
+  function mapSpots() { const on = !!G.rental || !!S.ownAt || !!(S.b && S.b.own); if (on === mapped) return; mapped = on; for (const s of D.spots) { if (on) call('ui', 'setMarker', s.id, { x: s.x, z: s.z, kind: 'item', label: `${s.name} · ${s.depth} מ׳`, color: '#58c6e8' }); else call('ui', 'removeMarker', s.id); } }
 
   let slow = 0;
   places();
@@ -354,8 +391,9 @@ export async function createSea(ctx, core) {
     model, fleet, deck, ui, props, S, G, D,
     update(dt) {
       const W = S.wx && S.wxT > 0 ? S.wx : (S.wxT = 0.25, S.wx = sea()); S.wxT -= dt; ui.tick(dt);
-      if ((slow -= dt) <= 0) { slow = 1; if (S.wait4) { const b = fleet.byId(S.wait4); S.wait4 = null; if (b.vid) fleet.drop(b); fleet.spawn(b, D.landing); fleet.tie(b, D.landing); deck.skipperOn(b); deck.skipperAt(b, 'helm'); } const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); props.lod(b, Math.hypot(p.x - b.pose.x, p.z - b.pose.z)); } } rentalTick(); mapSpots(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'target', color: '#f2c14e', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
+      if ((slow -= dt) <= 0) { slow = 1; if (S.wait4) { const b = fleet.byId(S.wait4); S.wait4 = null; if (b.vid) fleet.drop(b); fleet.spawn(b, D.landing); fleet.tie(b, D.landing); deck.skipperOn(b); deck.skipperAt(b, 'helm'); } const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); props.lod(b, Math.hypot(p.x - b.pose.x, p.z - b.pose.z)); } } rentalTick(); ownTick(); if (S.b && S.b.own) { const n = !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(S.b.vid, n); { const d = deck.deckOf(S.b); props.deckLight(S.b, n, d.y - 1.05, d.fish[1] - 2.2); } } mapSpots(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'target', color: '#f2c14e', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
       let any = false; for (const b of fleet.boats) if (b.vid && b.mode !== 'moored') { any = true; fleet.step(b, dt); fleet.drift(b, W, dt); fleet.basinCap(b); }
+      if (S.b && S.b.own) fleet.step(S.b, dt);
       if (any) fleet.seeShips(dt);
       if (slow === 1) { const s = S.b && S.at !== 'berth' ? model.nearSpot(S.b.pose.x, S.b.pose.z, 260) : null; gear.birds(s); props.hide(s ? s.id : null); }
       if (S.b) { fleet.readPose(S.b); pauseClock(dt); if (S.at) { weather(W, dt); if (S.b) aboard(dt, W); } }
@@ -363,10 +401,10 @@ export async function createSea(ctx, core) {
       else if ((G.rental || S.ex) && S.near < 200) { const b = S.ex ? S.ex.b : fleet.byId(G.rental.boat); fleet.readPose(b); boardCheck(dt); if (!S.at) { const p = P().position(), d = Math.hypot(p.x - quay(b)[0], p.z - quay(b)[1]); prompt(d < (b.land ? 5 : 14) && !quiet() ? { keys: [], text: `לעלות אל "${b.def.name}"`.replace('"סירת המבחן"', 'סירת המבחן'), sub: b.land ? 'הולכים אל הסירה ועולים' : 'הולכים אל קצה המזח ונכנסים לסירה', small: true } : null); } }
     },
     frame(alpha, real) { const cam = call('render', 'camera'); props.frame(Math.min(0.1, real || 0.016), cam); if (S.f) gear.frame(real, S.b, S.f, deck); gear.after(real, !!S.b); },
-    save() { const a = S.b && ['ride', 'spot', 'helm', 'home'].includes(S.at) && !S.ex && !model.inBasin(S.b.pose.x, S.b.pose.z) ? { boat: S.b.id } : null; const w = !S.b && G.rental && fleet.byId(G.rental.boat); return { v: 1, land: !!(w && w.land), rental: G.rental ? { ...G.rental, baits: { ...G.rental.baits } } : null, aboard: a, exam: { ...G.exam }, trips: G.trips, caught: G.caught }; },
+    save() { const a = S.b && !S.b.own && ['ride', 'spot', 'helm', 'home'].includes(S.at) && !S.ex && !model.inBasin(S.b.pose.x, S.b.pose.z) ? { boat: S.b.id } : null; const w = !S.b && G.rental && fleet.byId(G.rental.boat); return { v: 1, land: !!(w && w.land), rental: G.rental ? { ...G.rental, baits: { ...G.rental.baits } } : null, aboard: a, exam: { ...G.exam }, trips: G.trips, caught: G.caught }; },
     load(s) {
       if (S.asking) S.asking = null; S.pend = null; S.adopt = null; S.home = false; S.skipping = false; if (S.f) S.f = null; gear.clear();
-      if (S.b) { const b = S.b; deck.off(null); fleet.drop(b); fleet.moor(b); }
+      if (S.b) { const b = S.b; deck.off(null); if (b.own) { if (b.vid) ctx.api('vehicles').setHold(b.vid, null); props.deckLight(b, false); } else { fleet.drop(b); fleet.moor(b); } }
       S.ex = null; props.exam(false); call('ui', 'removeMarker', 'sea_exam'); finish();
       const o = s && typeof s === 'object' ? s : {}, r = o.rental, ok = r && fleet.byId(r.boat) && Number.isFinite(r.from) && r.hours > 0;
       G.rental = ok ? { boat: r.boat, from: r.from, hours: r.hours, paid: r.paid || 0, baits: { ...(r.baits || {}) }, warned: !!r.warned, out: !!r.out } : null;

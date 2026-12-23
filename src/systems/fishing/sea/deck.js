@@ -11,6 +11,17 @@ export const DECKS = {
   seagull: { y: 0.9, aft: [-0.82, 0.82, 1.02, 2.5], fish: [0.5, 1.75], seat: [0.43, -0.3], helm: [-0.43, -0.3], lift: 1.05 },
   schoolboat: { y: 0.88, aft: [-0.78, 0.78, 1.0, 2.4], fish: [0.48, 1.7], seat: [0.43, -0.3], helm: [-0.43, -0.3], lift: 1.03 },
   albatross: { y: 1.05, aft: [-0.98, 0.98, 1.25, 2.95], fish: [0.66, 2.1], seat: [0.5, -0.38], helm: [-0.5, -0.38], lift: 1.2 },
+  // הסירות של חנות הסירות (מכונה 76): הרצפה הפנויה נמדדה מהדגם עצמו עם ציוד הדיג המלא. troll — איפה עומדים בטרולינג; cam — מרחק
+  // המצלמה; back — כמה המצלמה זזה לירכתיים בזמן הדיג (2.5; ביאכטה הגדולה הדגל מסתיר); show — לאן זזה המצלמה כשמציגים את הדג (‎+ לירכתיים)
+  boat_f600: { y: 0.5, aft: [-0.75, 0.75, 2.3, 2.45], fish: [0.62, 2.1] },
+  boat_f740: { y: 0.6, aft: [-1, 1, 2.75, 3], fish: [0.95, 2.5] },
+  boat_f1100: { y: 0.9, aft: [-1.3, 1.3, 3.35, 3.5], fish: [1.3, 3.6], troll: [1.3, 5.1], cam: 9 },
+  boat_m600: { y: 0.52, aft: [-0.75, 0.75, 1.15, 1.3], fish: [0.72, 1.1] },
+  boat_m650: { y: 0.44, aft: [-0.8, 0.8, 1.32, 1.45], fish: [0.74, 0.9], show: -1.15 },
+  boat_m800: { y: 0.62, aft: [-1, 1, 3.2, 3.7], fish: [0.95, 3.45], cam: 7.5 },
+  boat_s720: { y: 0.52, aft: [-0.4, 0.4, 1.4, 1.9], fish: [0.72, 2.3], troll: [0.5, 2.35], cam: 7.5 },
+  boat_y46: { y: 1.15, aft: [-1.5, 1, 5.7, 6], fish: [1.1, 5.9], troll: [1, 6.05], cam: 9 },
+  boat_y60: { y: 1.6, aft: [-1.6, 1.6, 7.9, 8.05], fish: [1.65, 8.2], troll: [1.65, 8.7], cam: 10, back: 0.7 },
 };
 
 export function createDeck(ctx, D) {
@@ -53,7 +64,7 @@ export function createDeck(ctx, D) {
       const w = world(b, spot[0], y, spot[1]), k = t * t * (3 - 2 * t); q.x = a.x + (w.x - a.x) * k; q.z = a.z + (w.z - a.z) * k; q.y = 1.7 + (w.y - 1.7) * k + 0.4 * Math.sin(k * Math.PI); q.heading = Math.atan2(w.x - a.x, -(w.z - a.z)); return q;
     });
   }
-  const say = (b, text, sec = 3.4) => { const c = crew.get(b.id), n = N(), u = ctx.api('ui'); u.subtitle(NAME[b.id], text, sec * 1000); if (c && n && n.talk) n.talk(c.id, true, text, sec); };
+  const say = (b, text, sec = 3.4) => { if (b.own) return; const c = crew.get(b.id), n = N(), u = ctx.api('ui'); u.subtitle(NAME[b.id], text, sec * 1000); if (c && n && n.talk) n.talk(c.id, true, text, sec); };
 
   // קצה האבן שהסירה קשורה אליו: המזח שלה, או שובר הגלים (b.land — D.landing)
   const quay = (b) => (b.land || b.def.berth).deck;
@@ -78,7 +89,7 @@ export function createDeck(ctx, D) {
     P().setAction(null, { prop: null }); P().puppet(null); P().setCrewed(false);
     if (at) { if (P().mode() === 'drive') P().exit(); if (P().mode() === 'foot') P().teleport(at.x, at.z, heading ?? Math.PI / 2); }
   }
-  function seat(on) { S.sit = on ? 1 : 0; const d = dk(S.b); if (on) { S.x = d.seat[0]; S.z = d.seat[1]; S.h = 0; } else { S.x = d.seat[0] > 0 ? 0.45 : -0.45; S.z = d.aft[2] + 0.2; S.h = Math.PI; } S.speed = 0; }
+  function seat(on) { S.sit = on ? 1 : 0; const d = dk(S.b); if (!d.seat) { S.sit = 0; S.x = 0; S.z = (d.aft[2] + d.aft[3]) / 2; S.h = Math.PI; S.speed = 0; return; } if (on) { S.x = d.seat[0]; S.z = d.seat[1]; S.h = 0; } else { S.x = d.seat[0] > 0 ? 0.45 : -0.45; S.z = d.aft[2] + 0.2; S.h = Math.PI; } S.speed = 0; }
   // מסירים את יוסף מהסיפון כשהוא עובר להגה: הנהיגה הרגילה (יושב, הידיים על ההגה)
   function helm(on) { if (on) { camera(false); P().setAction(null, { prop: null }); P().puppet(null); P().setCrewed(false); S.on = false; } else { P().setCrewed(true); S.on = true; seat(true); camera(true); } }
 
@@ -127,7 +138,7 @@ export function createDeck(ctx, D) {
       if (S.lastYaw == null) { S.lastYaw = b.pose.heading; S.yawOff = wrap(b.pose.heading - S.view.yaw) + 0.5; }
       S.yawOff += wrap(b.pose.heading - S.lastYaw); S.lastYaw = b.pose.heading;
       if (S.view.idle > 2.5 && Math.abs(b.pose.speed) > 3) S.yawOff = S.yawOff + wrap(b.pose.heading + 0.42 - S.view.yaw - S.yawOff) * Math.min(1, dt * 0.7);
-      const yaw = S.view.yaw + S.yawOff, pt = cl(S.view.pitch, -0.7, 0.12), dist = b.def.type === 'albatross' ? 7.4 : 6.2, ch = Math.cos(pt);
+      const yaw = S.view.yaw + S.yawOff, pt = cl(S.view.pitch, -0.7, 0.12), dist = dk(b).cam || (b.def.type === 'albatross' ? 7.4 : 6.2), ch = Math.cos(pt);
       t.lx = px + Math.sin(yaw) * 0.6; t.lz = pz - Math.cos(yaw) * 0.6; t.ly = py + 1.25;
       t.x = px - Math.sin(yaw) * dist * ch; t.z = pz + Math.cos(yaw) * dist * ch; t.y = Math.max(0.9, py + 1.35 - Math.sin(pt) * dist); t.fov = 58;
     }
@@ -139,7 +150,7 @@ export function createDeck(ctx, D) {
   }
 
   return {
-    S, world, board, ashore, off, seat, helm, step, camera, setShot, skipperOn, skipperOff, skipperAt, say, name: (b) => NAME[b.id], npc: (b) => crew.get(b.id) || null, deckOf: dk, C,
+    S, world, board, ashore, off, seat, helm, step, camera, setShot, skipperOn, skipperOff, skipperAt, say, name: (b) => NAME[b.id], has: (type) => !!DECKS[type], npc: (b) => crew.get(b.id) || null, deckOf: dk, C,
     dispose() { for (const id of [...crew.keys()]) skipperOff({ id }); if (S.on) off(null); },
   };
 }

@@ -71,7 +71,8 @@ export function createProps(ctx, D) {
     // רחוק (מעל 110 מ'): בלי הפנסים, ההילה ולוח השם — 3 קריאות ציור לסירה במקום 6
     lod(b, d) { const g = ctx.api('vehicles').object3d(b.vid); if (!g) return; const near = d < 110; if (g.userData.seaNear === near) return; g.userData.seaNear = near; for (const c of g.children) if (c !== g.children[0] && c !== g.children[1] && c !== g.children[2]) c.visible = near; },
     // האור של פנסי העבודה: כתם חם על הסיפון האחורי ועל המים שמאחוריו (מישור מוסיף אחד, בלי אור חי)
-    deckLight(b, on) {
+    // dy, dz — בסירה אחרת מ"אלבטרוס": גובה הרצפה ומקום הדייג
+    deckLight(b, on, dy = 0, dz = 0) {
       if (!on) { if (pool && pool.userData.b === b.id) pool.removeFromParent(); return; }
       const g0 = ctx.api('vehicles').object3d(b.vid); if (!g0) return;
       if (!pool) {
@@ -81,7 +82,7 @@ export function createProps(ctx, D) {
         const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['uv', U, 2], ['normal', N, 3], ['color', K, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
         pool = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: x, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, forceSinglePass: true })); pool.name = 'sea-worklight'; pool.renderOrder = 3;
       }
-      pool.userData.b = b.id; if (pool.parent !== g0) g0.add(pool);
+      pool.userData.b = b.id; pool.position.set(0, dy, dz); if (pool.parent !== g0) g0.add(pool);
     },
     frame(dt, cam) {
       t += dt; let near = false, x = 0, z = 0; if (cam) { x = cam.position.x; z = cam.position.z; for (const s of S) if (Math.abs(x - s.x) + Math.abs(z - s.z) < 900) near = true; }
