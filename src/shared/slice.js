@@ -11,7 +11,7 @@ export function drain(gen) {
 let chan = null;
 const waiting = [];
 // חזרה ללולאת האירועים: MessageChannel (בלי ההשהיה של 4 מ"ש ב-setTimeout מקונן) — הדפדפן מצייר פריים אם הגיע זמנו
-export function breathe() {
+function turn() {
   if (typeof MessageChannel === 'undefined' || typeof document === 'undefined') return new Promise((r) => setTimeout(r, 0));
   if (!chan) {
     chan = new MessageChannel();
@@ -20,12 +20,19 @@ export function breathe() {
   return new Promise((r) => { waiting.push(r); chan.port2.postMessage(0); });
 }
 
-const SLICE_MS = 40;
+// כל חזרה עולה פריים שלם של מסך הטעינה (ציור הלוגו והדף), ולכן: לא יותר מפעם ב-SLICE_MS, לכל העבודות יחד (last משותף)
+const SLICE_MS = 70;
+let last = 0;
+// הפסקה בין שלבים — רק אם עברו SLICE_MS מהקודמת
+export async function breathe(ms = SLICE_MS) {
+  if (performance.now() - last < ms) return;
+  await turn();
+  last = performance.now();
+}
 export async function sliced(gen, ms = SLICE_MS) {
-  let t0 = performance.now();
   for (;;) {
     const r = gen.next();
     if (r.done) return r.value;
-    if (performance.now() - t0 > ms) { await breathe(); t0 = performance.now(); }
+    if (performance.now() - last > ms) { await turn(); last = performance.now(); }
   }
 }
