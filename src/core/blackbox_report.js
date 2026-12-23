@@ -8,7 +8,7 @@ const AUD = { underrun: 'השמע נקטע ברמקול', suspended: 'השמע �
 export const audioName = (k) => AUD[k] || k;
 const WHY = {
   station: 'הוחלפה תחנה', 'exit-car': 'יציאה מהרכב', mission: 'שלב במשימה', call: 'שיחה אחרת התחילה', replaced: 'קול אחר החליף אותו', skip: 'השחקן דילג', timeout: 'עבר הזמן', error: 'שגיאה', pause: 'הפסקה', load: 'טעינת שמירה',
-  mode: 'מעבר מסך', unknown: 'לא ידוע', 'with-stall': 'בזמן שהמשחק נתקע', 'no-stall': 'בלי תקיעה במשחק', buffer: 'חיכה לרשת', fail: 'נכשל', end: 'חזר',
+  mode: 'מעבר מסך', unknown: 'לא ידוע', 'with-stall': 'בזמן שהמשחק נתקע', 'no-stall': 'בלי תקיעה במשחק', buffer: 'חיכה לרשת', fail: 'נכשל', stop: 'המשחק עצר', flash: 'מבזק', end: 'חזר',
 };
 const why = (w) => WHY[w] || w;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

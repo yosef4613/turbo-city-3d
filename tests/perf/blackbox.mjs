@@ -68,7 +68,7 @@ const run = page.evaluate(async ({ SEC, ONLY }) => {
   const timer = setInterval(grab, 1500);
   const t0 = bb.data().playSec;
   const phase = async (name, share, fn) => {
-    if (ONLY.length && !ONLY.includes(name)) return;
+    if (ONLY.length) { if (!ONLY.includes(name)) return; share = 1 / ONLY.length; }
     const s = sec(), end = s + SEC * share; const ph = { name, from: s }; O.phases.push(ph);
     try { await fn(() => sec() < end, end); } catch (e) { O.notes.push(name + ': ' + e.message); }
     I.clear(); while (sec() < end) await wait(0.25);

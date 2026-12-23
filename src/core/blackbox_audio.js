@@ -90,7 +90,8 @@ export function createAudioWatch({ bus, log, sec, audio, stalls, touch }) {
     const v = live.get(p.id); if (!v) return;
     live.delete(p.id);
     if (p.why === 'end') return;
-    const left = p.left != null ? p.left * 1000 : v.dur - (v.atAc != null && ac ? ac.currentTime * 1000 - v.atAc : performance.now() - v.at);
+    // left: 0 עם why של עצירה — קול בלי הקלטה (המנוע לא יודע כמה נשאר): מחשבים לפי האורך הצפוי
+    const left = p.left > 0 ? p.left * 1000 : v.dur - (v.atAc != null && ac ? ac.currentTime * 1000 - v.atAc : performance.now() - v.at);
     if (!(left > CUT_MIN * 1000)) return;
     if (p.why || v.over) add('voice-cut', left, v.id, p.why || 'replaced');
     else { const t = performance.now(); setTimeout(() => add('voice-cut', left, v.id, guess(t)), 150); }
