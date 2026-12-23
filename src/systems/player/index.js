@@ -260,19 +260,22 @@ export default function createPlayer() {
   // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
   const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel() || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
   // נקודת יבשה ליד הסירה (עד 9 מ' מהדופן) — לשם יורדים. אין — null
+  // עולים מהסירה אל רציף גבוה (הדק במרינה 1.5 מ׳ מעל המים): המדרגה מותרת עד PIER_UP + 1.2. גשר גבוה יותר — עדיין לא חוף
+  const PIER_UP = 1.4;
   function landNear(v) {
+    const top = v.y + PIER_UP;
     for (let r = 1.5; r <= 10; r += 0.75) {
       let best = null;
       for (let k = 0; k < 24; k++) {
         const a = v.heading + (k / 24) * Math.PI * 2;
         const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
-        if (dry(x, z, v.y)) { const d = Math.hypot(x - v.x, z - v.z); if (!best || d < best.d) best = { x, z, d }; }
+        if (dry(x, z, top)) { const d = Math.hypot(x - v.x, z - v.z); if (!best || d < best.d) best = { x, z, d }; }
       }
       if (best) {
         // צעד נוסף פנימה — לא על השפה ממש
         const dx = (best.x - v.x) / best.d, dz = (best.z - v.z) / best.d;
         const x2 = best.x + dx * 1.2, z2 = best.z + dz * 1.2;
-        return dry(x2, z2, v.y) ? { x: x2, z: z2 } : best;
+        return dry(x2, z2, top) ? { x: x2, z: z2 } : best;
       }
     }
     return null;
@@ -381,7 +384,7 @@ export default function createPlayer() {
     } else if (land) {
       state = 'foot';
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
-      foot.y = ground(foot.x, foot.z, v.y);
+      foot.y = ground(foot.x, foot.z, v.y + PIER_UP);
       setDoor(V(), old, 0);
     } else if (v && geo && !instant && Math.abs(v.speed) < 2.5) {
       state = 'exit';
