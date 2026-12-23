@@ -690,6 +690,7 @@ function matchStart(M, s, st, E, k = 0) {
 function matchPick(M, s, st, E) {
   const m = st.m, p = PLACES[m.sel];
   if (m.k >= 3) return false;
+  if (E.lockMark) E.lockMark(); // חידה ארוכה: השומר של השחקן לא ישחרר באמצע
   if (p.id !== ANSWER[m.k]) {
     E.notify(p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.', { ms: 3200, urgent: true });
     if (m.h) m.h.miss++;

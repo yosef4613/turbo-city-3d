@@ -376,6 +376,7 @@ function mapStart(M, s, st, E, k = 0) {
 function mapPick(M, s, st, E) {
   const m = st.m;
   if (m.k >= 3) return false;
+  if (E.lockMark) E.lockMark();
   if (m.sel !== PICK[m.k].want) {
     m.shake = 0.5; sfx(E, 'click', 0.9);
     m.h.miss++;
