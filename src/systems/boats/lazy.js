@@ -1,5 +1,5 @@
 // חנות הסירות — מעטפת בטעינה עצלה (כמו growth/lazy.js): הקוד נטען ב-init בקובץ נפרד, וה-api יציב מרגע היצירה.
-export const BOATS_API = ['models', 'model', 'berths', 'show', 'owned', 'boat', 'boatOf', 'vehicleOf', 'buy', 'sell', 'rename', 'refuel', 'fuel', 'order', 'job', 'tryBoat', 'endTry', 'trying', 'gear', 'spawn', 'guest', 'release', 'calm', 'dock', 'info', 'openShop', 'openBerth', 'pier'];
+export const BOATS_API = ['models', 'model', 'berths', 'show', 'owned', 'boat', 'boatOf', 'vehicleOf', 'buy', 'sell', 'rename', 'refuel', 'fuel', 'order', 'job', 'tryBoat', 'endTry', 'trying', 'gear', 'spawn', 'guest', 'release', 'calm', 'dock', 'info', 'openShop', 'openBerth', 'pier', 'preview', 'takeView', 'atPier', 'catalog', 'can', 'canOrder', 'statsOf', 'upMax', 'upPrice', 'drain', 'hurry', 'hurryTry'];
 const LIST = new Set(['models', 'berths', 'show', 'owned']);
 const OBJ = new Set(['buy', 'sell', 'refuel', 'order', 'tryBoat']);
 

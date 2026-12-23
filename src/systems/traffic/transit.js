@@ -693,13 +693,14 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
     if (!piers.length) return;
-    const zs = piers.map((p) => (p.poly[0][1] + p.poly[2][1]) / 2), zMin = Math.min(...zs), zMax = Math.max(...zs);
-    const P = piers.map((p) => {
+    const zs = piers.map((p) => (p.poly[0][1] + p.poly[2][1]) / 2), zMax = Math.max(...zs);
+    // r5-boats: pier_0 — חנות הסירות והמעגן של השחקן (סירות אמיתיות, boats/berths.js); בצד הצפוני של pier_1 רק סירות קצרות, כדי שהיאכטות יצאו
+    const P = piers.filter((p) => p.id !== 'pier_0').map((p) => {
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const [x, z] of p.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const along = x1 - x0 >= z1 - z0, cz = (z0 + z1) / 2, cx = (x0 + x1) / 2;
       const a = along ? [x0, cz] : [cx, z0], b = along ? [x1, cz] : [cx, z1];
-      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0 };
+      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMax ? 1 : 0, short: p.id === 'pier_1' ? -1 : 0 };
     });
     let seed = 7310;
     const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
