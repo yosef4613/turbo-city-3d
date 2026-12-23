@@ -42,6 +42,7 @@ const STOPS = {
   hills: { poi: 'hills_lookout', how: 'look', look: [3452, 0, 552, 2000, 60, 1800] },
   oldtown: { poi: 'old_town_market', how: 'road' },
   suburb: { poi: 'home', how: 'road' }, // הרחוב של הבית (הפרברים) — צמחייה, חזיתות נמוכות
+  alley: { poi: 'old_town_market', how: 'look', look: [1300, 0, 1955, 1355, 3, 1928] }, // סמטה מרוצפת (71)
   mall_in: { how: 'inside', place: 'mall' },
   terminal_in: { how: 'inside', place: 'terminal' },
 };

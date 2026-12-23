@@ -569,19 +569,20 @@ vec3 pedPaint() {
     c = A;
     c = mix(c, c * vec3(1.10, 0.86, 0.82), 0.55 * smoothstep(0.03, 0.0, length(vec2(ax - 0.042, p.y - 1.612))) * step(0.03, p.z)); // לחיים
     if (p.z > 0.02) {
-      float bx = ax - 0.0295;
+      // ממרחק 4–8 מ' עין היא פיקסל אחד ונמרחת: תווי הפנים גדלים מעט עם גודל הפיקסל (big), והפנים נשארות קריאות
+      float big = 1.0 + 0.75 * smoothstep(0.0016, 0.0050, fw), bx = (ax - 0.0295) / mix(1.0, big, 0.6), ey = (p.y - 1.6555) / big;
       c *= 1.0 - 0.22 * smoothstep(0.026, 0.008, length(vec2(bx, (p.y - 1.659) * 1.3)));            // שקע העין
-      float e = 1.0 - length(vec2(bx / 0.0135, (p.y - 1.655) / 0.0060));                             // לובן
+      float e = 1.0 - length(vec2(bx / 0.0135, (ey + 0.0005) / 0.0060));                             // לובן
       float ew = fw / 0.008;
       float white = smoothstep(-ew, ew, e);
       c = mix(c, vec3(0.56, 0.54, 0.51), white);
-      float ir = 0.0064 - length(vec2(bx + 0.0005, p.y - 1.6555));
+      float ir = 0.0064 - length(vec2(bx + 0.0005, ey));
       c = mix(c, vec3(0.035, 0.022, 0.016), IN(ir) * white);
       c = mix(c, A * 0.22, LINE(p.y - 1.6618 + bx * bx * 18.0, 0.0014) * step(abs(bx), 0.0145));     // עפעף
       float bwL = 0.0032 - 0.0009 * smoothstep(0.0, 0.018, abs(bx));
-      c = mix(c, B * 0.8 + 0.004, IN(bwL - abs(p.y - 1.6745 + bx * bx * 14.0)) * step(abs(bx), 0.0185) * 0.88); // גבות
+      c = mix(c, B * 0.8 + 0.004, IN(bwL * big - abs(p.y - 1.6745 - 0.0045 * (big - 1.0) + bx * bx * 14.0)) * step(abs(bx), 0.0185) * 0.88); // גבות
       float my = p.y - 1.5835 - ax * ax * 5.0;
-      c = mix(c, A * vec3(0.82, 0.58, 0.54), IN(0.0058 - abs(my)) * IN(0.021 - ax) * 0.75);          // שפתיים
+      c = mix(c, A * vec3(0.82, 0.58, 0.54), IN(0.0058 * mix(1.0, big, 0.4) - abs(my)) * IN(0.021 - ax) * (0.75 + 0.12 * (big - 1.0)));          // שפתיים
       c = mix(c, A * 0.22, LINE(my, 0.0011) * IN(0.021 - ax));
       c *= 1.0 - 0.25 * smoothstep(0.008, 0.0, abs(p.y - 1.5985)) * smoothstep(0.02, 0.004, ax);     // צל מתחת לאף
     }

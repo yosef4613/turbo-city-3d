@@ -508,6 +508,16 @@ export function createDecor({ world, masks, hash, groundY }) {
     if (X0 < 960 && X1 > 820 && Z0 < 2000 && Z1 > 1280) beach(X0, Z0, X1, Z1, inB, put);
   }
 
+  // רצועת הגינון של כביש הטבעת: תאי 8 מ' במרחק 15–23 מ' מאמצע הכביש
+  const ringGreen = new Set();
+  for (const e of (world && world.roads && world.roads.edges) || []) {
+    if (e.cls !== 'highway' || e.bridge || !e.pts) continue;
+    for (let i = 0; i + 1 < e.pts.length; i++) {
+      const [ax, az] = e.pts[i], [bx, bz] = e.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L;
+      for (let s = 0; s < L; s += 4) for (const o of [-22, -17, 17, 22]) ringGreen.add(Math.floor((ax + tx * s - tz * o) / 8) * 1000 + Math.floor((az + tz * s + tx * o) / 8));
+    }
+  }
+
   // ---------- טבע חופשי: רשת של 8 מ' ----------
   function wild(bx, bz, SB, put) {
     const ST = 8, N = SB / ST;
@@ -530,6 +540,10 @@ export function createDecor({ world, masks, hash, groundY }) {
       // כתמי פריחה: רעש רחב קובע איפה יש, וסוג אחד לכל כתם
       const bloom = noise2(x * 0.021 + 40, z * 0.021);
       if (lawn) { if (bloom > 0.3 && h3 < 0.7) flower(x, z, gi, gj, rot, put, 1.05); else if (h3 < 0.06) put('oleander', x, z, 0.75 + h4 * 0.4, rot, P.white, 1); continue; }
+      if (ringGreen.size && ringGreen.has(Math.floor(x / 8) * 1000 + Math.floor(z / 8))) { // קטעי שיחים פורחים וקטעים פתוחים לסירוגין
+        const n = noise2(x * 0.011 + 7, z * 0.011);
+        if (n > 0.02 && h3 < 0.62) { put(n > 0.3 ? 'bougain' : h4 < 0.5 ? 'oleander' : 'oleanderW', x, z, 0.8 + h4 * 0.5, rot, P.white, 1); continue; }
+      }
       if (dry > 0.6 && fld < 0.3 && !(masks.style(x, z)[2] > 0.3)) { hill(x, z, gi, gj, h3, h4, rot, verge, bloom, put); continue; }
       if (fld > 0.5 && verge < 0.2) continue; // בתוך החלקות — fields()
       // שולי כביש, חצרות ושטחים ירוקים
