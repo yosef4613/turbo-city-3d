@@ -1268,6 +1268,7 @@ export default function create() {
       const sd = r.sunDirection();
       if (sd) U.uSun.value.set(sd.x, sd.y, sd.z);
       U.uSunCol.value.set(tod > 16.5 && tod < 19.5 ? 0xffb46b : 0xfff4e5);
+      if (r.skyTint) r.skyTint(U.uSkyTop.value, U.uSkyHor.value, U.uSunCol.value); // r4-gfx-light: אותם שמיים כמו בתמונה (גם במזג אוויר)
       const w = r.wetness();
       U.uWet.value = Number.isFinite(w) ? w : 0;
       headlights(night);
