@@ -122,7 +122,7 @@ export function createKit(M, s, st, E) {
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
-  let group = null, crowd = null, lockN = 0, t = 0, dead = false, talk = null, locked = false, fxo = null;
+  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, fxo = null;
   const k = {
     M, s, st, E, N, P, V, THREE,
     get t() { return t; },
@@ -184,6 +184,13 @@ export function createKit(M, s, st, E) {
     lock(on) { if (locked === !!on) return; locked = !!on; st.stgLock = on ? (lockN += 1) : 0; P.setControlEnabled(!on); },
     // רצף ארוך בלי דיבור (הסיום, זיקוקים): לקרוא מדי פעם כדי לומר "הבמה חיה"
     alive() { if (locked) st.stgLock = (lockN += 1); },
+    // מצב קולנוע: פסים שחורים, בלי מד מהירות, מפה וכרטיס המשימה (ui.cine); המשחק ממשיך לרוץ, הכתוביות נשארות, F מדלג.
+    // (לא core 'cutscene' — הוא עוצר את הסימולציה). שיחה (dialogue) מפעילה לבד
+    cinema(on) {
+      if (cine === !!on) return;
+      cine = !!on;
+      try { const U = E.api('ui'); if (U.cine) U.cine(cine); } catch { /* */ }
+    },
     // המצלמה: {x,y,z, lx,ly,lz, fov, sec, hold}
     cam(c) { if (!c) { P.cameraCut(null); return; } P.cameraCut({ x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 48, duration: c.sec || 3, then: c.hold ? 'hold' : 'back' }); },
     // תנועת מצלמה חלקה בין שני צילומים (מתעדכנת בכל צעד)
@@ -224,7 +231,9 @@ export function createKit(M, s, st, E) {
       const c = { lines, o, done: false, who: null, i: -1 };
       talk = c;
       if (o.lock !== false) k.lock(true);
-      E.say(M, { kind: o.kind || 'scene', lines, npc: false }, () => { c.done = true; if (talk === c) endTalk(); if (o.lock !== false) k.lock(false); if (o.cam !== false && !o.holdCam) P.cameraCut(null); if (o.then) o.then(); });
+      const own = o.lock !== false && o.cam !== false && o.cine !== false && !cine; // רצף שכבר בקולנוע — הבמה מכבה בעצמה
+      if (own) k.cinema(true);
+      E.say(M, { kind: o.kind || 'scene', lines, npc: false }, () => { c.done = true; if (talk === c) endTalk(); if (own && !o.holdCam) k.cinema(false); if (o.lock !== false) k.lock(false); if (o.cam !== false && !o.holdCam) P.cameraCut(null); if (o.then) o.then(); });
       return c;
     },
     // החזקת F: holdF({ at:{x,z}, r, sec, label, pose, onProgress(k), onDone }) — מחזיר עצם עם tick פנימי; objective() ו-near() לשימוש הבמה
@@ -257,6 +266,7 @@ export function createKit(M, s, st, E) {
       dead = true;
       if (fxo) removeFx(fxo);
       if (talk) endTalk();
+      k.cinema(false);
       if (locked) { locked = false; st.stgLock = 0; P.setControlEnabled(true); }
       try { P.cameraCut(null); } catch { /* */ }
       if (st._kitPose && P.setAction) P.setAction(null, {});
