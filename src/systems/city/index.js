@@ -1423,6 +1423,7 @@ export default function create() {
       if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
       if (buildP) await buildP; // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
+      if (lm && lm.insidePrewarm) lm.insidePrewarm();
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
       let timer = null;
