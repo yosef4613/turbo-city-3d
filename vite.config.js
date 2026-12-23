@@ -160,8 +160,9 @@ export default defineConfig({
             // הקבוצות והסמלים (quarry/teams) והמפענח tcb — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS
             // עוד לא מוגדר באתחול של city (קרה גם כש-growth טוען בניינים מ-city בייבוא דינמי, וגם כשנוסף הקניון — r3-mall)
             { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
-            // גרסה 2: הקניון מבפנים (city/mall) — קובץ משלו, נטען רק בכניסה הראשונה (import() מ-city)
-            { name: 'mall', test: /src[\\/]systems[\\/]city[\\/]mall[\\/]/, priority: 6 },
+            // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
+            // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
+            { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6 },
             // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע והגשר משותפים לצללית הרחוקה (city)
             { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge)/, priority: 6 },
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה

@@ -92,6 +92,8 @@ export function createPlaces(U, env) {
     if (missionWantsF()) return null;
     // בפנים של המוסך (growth — הליכה ברגל): ה-F שייך לפעולות שבפנים
     { const gi = safe('growth', 'interior'); if (gi && typeof gi.state === 'function' && gi.state() !== 'out') return null; }
+    // בפנים של הקניון, של חנות או של מבנה אחר בעיר: אותו דבר — ה-F של מה שבפנים
+    for (const k of ['mall', 'inside', 'rooms']) { const m = safe('city', k); try { if (m && m.inside && m.inside()) return null; } catch { /* */ } }
     return extraPlace(p) || garagePlace() || bizPlace(p);
   }
 
