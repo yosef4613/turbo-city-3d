@@ -54,8 +54,9 @@
 ## בדיקות
 `node tests/city/fortress.mjs`: **52/52**. החלק הראשון רץ ב-Node על מנוע ההליכה האמיתי של השחקן: כל המדרגות, השביל, הארמון, הבור והמחסנים הלוך ושוב, 10 כניסות ויציאות ברצף, 288 ריצות אל השפה בלי ליפול, וניסיון להיכנס לסלע מ-60 כיוונים. החלק השני בדפדפן.
 
-עברו אחרי מיזוג int-21: fortress, smoke, city, cablecar, world, traffic, player, unstuck, taxi, pedestrians, roads (check, areas, clearance, drive), check_build.
-- `missions`: כל החלקים (a–e, g–j) עברו לפני מיזוג int-21; אחריו — MISSIONS_AFTER.
+על הקוד הסופי (int-21 ב-ee9b2d1): fortress, ‏smoke, ‏missions (77 + 33 + 34; בלי חלק f, הצילומים) ו-check_build עברו.
+
+על המיזוג הקודם של int-21 (b4d3a25), לא חזרו אחריו: city, cablecar, world, traffic, player, unstuck, taxi, pedestrians, roads (check, areas, clearance, drive). כולן עברו.
 - `roads/clean` **נכשל, וגם ב-int-21 בלי הענף הזה**: אותן 8 בעיות, כולן באי הדקל (e1344, e1364, e1365).
 
 ## קבצים
