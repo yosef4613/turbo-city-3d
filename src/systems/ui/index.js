@@ -494,6 +494,10 @@ export default function create() {
       if (m) hud.setTicker(m[2], m[1]); else hud.setTicker(t, null);
     });
     const lineNames = st.lineNames;
+    // w68-scene: סצנה מבוימת — פסים שחורים וכתוביות, בלי שעונים ומפה; בסוף חוזר
+    const sceneHud = (on) => { if (on ? st.hudMode === 'on' : st.hudMode === 'cine' && safe('core', 'mode') === 'play') setHudMode(on ? 'cine' : 'on'); };
+    on('scene:cine', (e) => sceneHud(!!(e && e.on)));
+    on('core:system-fallback', (e) => { if (e && e.id === 'missions') sceneHud(false); }); // המשימות נפלו באמצע סצנה
     on('audio:voice-start', (e) => {
       const kind = (e.lineId && st.lineKinds.get(e.lineId)) || e.kind || null;
       if (e.lineId && lineNames.has(e.lineId)) e = { ...e, who: lineNames.get(e.lineId) }; // שם הדובר מהשורה עצמה

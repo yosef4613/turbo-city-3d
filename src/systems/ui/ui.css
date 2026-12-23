@@ -101,6 +101,8 @@
 .tcui .hud { transition: opacity var(--ui-dur) var(--tc-ease); }
 .tcui[data-hud='off'] .hud { opacity: 0; }
 .tcui[data-hud='cine'] .hud .hide-cine { opacity: 0; }
+.tcui[data-hud='cine'] .helpl { opacity: 0; } /* w68-scene: כרטיס ההוראות לא מסתיר סצנה */
+.tcui .helpl { transition: opacity 400ms var(--tc-ease); }
 .tcui .hud .hide-cine { transition: opacity 400ms var(--tc-ease); }
 
 /* למעלה מימין — הארנק והכוכבים: hud/hud.css (r7-hud) */
@@ -243,7 +245,7 @@
 .tcui .sub .who { color: var(--tc-gold); font-weight: 700; margin-left: 8px; }
 .tcui .sub .who::after { content: ':'; }
 .tcui .sub .src { display: inline-block; font-size: var(--tc-fs-xs); color: var(--tc-mut); border: 1px solid var(--ui-edge); padding: 1px 7px; border-radius: 6px; margin-left: 8px; vertical-align: 3px; }
-.tcui[data-hud='cine'] .subs { bottom: 13vh; }
+.tcui[data-hud='cine'] .subs { bottom: calc(12.5vh / var(--ui-k, 1)); } /* zoom מקטין גם את המרחק — שהכתובית לא תיכנס מתחת לפס השחור */
 
 /* ===== בחירה ===== */
 .tcui .choice { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 16px); width: 560px; padding: 18px 20px 14px; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease); zoom: var(--ui-k); }
