@@ -3,6 +3,8 @@
 // צירים: X מזרחה, Z דרומה, Y למעלה. מטרים. העיר: 0..4000 בשני הצירים. פני הים: 0.
 // השלד (קו החוף, האי, הנהר, הגבעות, אזורים שטוחים) מוגדר כאן — מקור אמת אחד לגובה ולמים.
 
+import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
+
 export const WORLD_SEED = 7310;
 export const SEA_LEVEL = 0;
 export const RIVER_LEVEL = 0.3;       // פני המים בנהר (מישור אחד)
@@ -293,7 +295,7 @@ function riverInto(x, z, out) {
   return out;
 }
 export function riverInfo(x, z) { return riverInto(x, z, { d: 0, s: 0, hw: 0, edge: 0 }); }
-export function inSea(x, z) { return seaPoly(x, z) && !islandPoly(x, z); }
+export function inSea(x, z) { return seaPoly(x, z) && !islandPoly(x, z) && !(palmDist(x, z) > 0); }
 export function onIsland(x, z) { return islandPoly(x, z); }
 export function inRiver(x, z) { return riverInto(x, z, _ri).edge < 0; }
 // מים: ים או נהר
@@ -314,14 +316,21 @@ function polyDistInto(x, z, poly) {
 // ---------- הגובה ----------
 // מטמון קטן (סבב 4): הרכבים שואלים על אותן נקודות כמה פעמים בצעד (גלגלים, postStep, מגע). מפתח מדויק (x, z) —
 // התוצאה זהה בדיוק לחישוב, כך שהדטרמיניזם נשמר. 256 תאים לפי גיבוב של הקואורדינטות, בלי הקצאות.
-const HC = 256, _hx = new Float64Array(HC).fill(NaN), _hz = new Float64Array(HC), _hv = new Float64Array(HC);
+const HC = 256, _hx = new Float64Array(HC).fill(NaN), _hz = new Float64Array(HC), _hv = new Float64Array(HC + 1);
 export function heightAt(x, z) {
   const k = ((Math.floor(x * 7.31) * 73856093) ^ (Math.floor(z * 7.31) * 19349663)) & (HC - 1);
   if (_hx[k] === x && _hz[k] === z) return _hv[k];
   heightCalc(x, z, k);
+  // אי הדקל (r4-island): מעל קרקעית הים — הגובה לפי המרחק מהחוף שלו (מחוץ לעיגול שלו: בדיקה אחת זולה)
+  const pd = palmDist(x, z);
+  if (pd > -PALM_FAR) { const ph = palmProfile(pd); if (ph > _hv[k]) _hv[k] = ph; }
   _hx[k] = x; _hz[k] = z;
   return _hv[k];
 }
+// הגובה בלי אי הדקל — לאריחי השטח בלבד (world/terrain_gen.js): הקרקע של האי מצוירת ברשת מדויקת משלה (city/island/ground.js),
+// והאריחים (עד 50 מ' לתא במרחק) ממשיכים לצייר מתחתיה את קרקעית הים. בלי מטמון (נקרא בבניית אריחים, כל נקודה פעם אחת)
+const _gv = HC; // תא נפרד בסוף טבלת הערכים
+export function seabedAt(x, z) { heightCalc(x, z, _gv); return _hv[_gv]; }
 // הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
 function heightCalc(x, z, k) {
   const sea = seaPoly(x, z);

@@ -53,11 +53,26 @@ export function runLengths(pts) {
   return c;
 }
 
+// שני צמתים באותה נקודה (עד 0.5 מ') שלא חוברו בנתונים — צומת אחד, אחרת המסלול עוקף רחוב שלם (האי: 233 ו-255).
+// לא ליד גשר: שם שני כבישים עוברים זה מעל זה
+function joinTwins(nodes, edges, nodeIndex) {
+  const onBridge = new Set();
+  for (const e of edges) if (e.bridge) { onBridge.add(e.a ?? e.from); onBridge.add(e.b ?? e.to); }
+  const at = new Map();
+  nodes.forEach((n, i) => {
+    if (!Number.isFinite(n.x) || onBridge.has(n.id)) return;
+    const k = Math.round(n.x) + ',' + Math.round(n.z), j = at.get(k);
+    if (j !== undefined && Math.hypot(nodes[j].x - n.x, nodes[j].z - n.z) <= 0.5) nodeIndex.set(n.id, j);
+    else at.set(k, i);
+  });
+}
+
 export function createRoadNet(roads) {
   const nodes = (roads && roads.nodes) || [];
   const edges = (roads && roads.edges) || [];
   const classes = (roads && roads.classes) || {};
   const nodeIndex = new Map(nodes.map((n, i) => [n.id, i]));
+  joinTwins(nodes, edges, nodeIndex);
   const grid = new Map();
   const edgeLen = edges.map((e) => polyLength(e.pts || []));
   const adj = nodes.map(() => []);
