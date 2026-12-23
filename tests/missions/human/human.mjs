@@ -33,6 +33,9 @@ export async function openGame(o = {}) {
   const server = await serve(path.resolve(o.dist || process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
+  // בלי הקשר שמע: קולות מוקלטים מתנגנים לפי שעון אמיתי, והסימולציה רצה פי ~25 — רשת הביטחון של comms/converse הייתה "מדלגת" על שורות
+  // (וב-20 שנ׳ משחק נשמעה שורה אחת מתוך שלוש). בלי שמע כל שורה נגמרת לפי זמן הקריאה שלה, בזמן משחק. עם שמע: openGame({audio:true})
+  if (!o.audio) await page.addInitScript(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -44,25 +47,21 @@ export async function openGame(o = {}) {
   await page.evaluate((roads) => { window.__H = window.__mkH(window.__roadnet(roads)); }, world.roads);
   const ev = (fn, a) => page.evaluate(fn, a);
   const h = { page, ev, net, world, errors, notes: [], timeline: [], quiet: !!o.quiet, shotsDir: o.shots || null, shotN: 0 };
-  let seq = await ev(() => (window.__TC3D.events(1)[0] || { seq: 0 }).seq);
   const log = (...a) => { if (!h.quiet) console.log(...a); };
   h.log = log;
   h.note = (t) => { h.notes.push(t); log('  !! ' + t); };
   h.status = (full) => ev((f) => window.__H.status(f), full);
 
-  // אירועים מאז הקריאה הקודמת → ציר הזמן (tick בדיוק של הקריאה)
-  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth)/;
+  // אירועים מאז הקריאה הקודמת → ציר הזמן (הזמן המדויק נרשם בתוך הדף, inpage.js takeEvents)
   h.pull = async () => {
-    const evs = await ev((s) => ({ t: window.__H.ticks(), e: window.__TC3D.events(400).filter((e) => e.seq > s).map((e) => ({ seq: e.seq, type: e.type, p: e.payload })) }), seq);
-    for (const e of evs.e) {
-      seq = Math.max(seq, e.seq);
-      if (!KEEP.test(e.type)) continue;
+    const evs = await ev(() => window.__H.takeEvents());
+    for (const e of evs) {
       let info = '';
       try { info = e.type === 'audio:voice-start' ? `[${e.p.lineId}] ${e.p.who}: ${e.p.text}` : JSON.stringify(e.p).slice(0, 220); } catch { /* */ }
-      h.timeline.push({ t: evs.t, type: e.type, info, p: e.type.startsWith('mission') ? JSON.parse(JSON.stringify(e.p || {})) : undefined });
-      if (/voice-start|mission:|police|busted|destroyed|job:|toast/.test(e.type) && !/mission:step/.test(e.type)) log(`      ${mmss(evs.t)} ${e.type.replace('audio:voice-start', '🗣')} ${info}`);
+      h.timeline.push({ t: e.t, type: e.type, info, p: e.type.startsWith('mission') ? e.p : undefined });
+      if (/voice-start|mission:|police|busted|destroyed|job:|toast/.test(e.type) && !/mission:step/.test(e.type)) log(`      ${mmss(e.t)} ${e.type.replace('audio:voice-start', '🗣')} ${info}`);
     }
-    return evs.e;
+    return evs;
   };
   h.step = async (n) => { await ev((n) => { window.__H.step(n); }, n); await h.pull(); };
   h.tap = async (k, ticks) => { await ev(([k, t]) => window.__H.tap(k, t), [k, ticks || 6]); await h.pull(); };

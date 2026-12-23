@@ -5,8 +5,13 @@ window.__mkH = (net) => {
   const T0 = window.__TC3D; let ticks0 = 0;
   // צעדים בלי ציור (input.tap של testapi: צעד אחד בלי פריים) ופריים אחד כל 12 צעדים — פי כמה מהר יותר ב-SwiftShader
   let sinceFrame = 0;
-  const simStep = (n) => { for (let k = 0; k < n; k++) { ticks0++; if (++sinceFrame >= 12) { sinceFrame = 0; T0.stepOnly(1); } else T0.input.tap('_none'); } };
-  const T = Object.create(T0, { stepOnly: { value: (n = 1) => { ticks0 += n; T0.stepOnly(n); } }, step: { value: (n = 1) => { ticks0 += n; T0.stepOnly(n); } } });
+  // יומן אירועים שלא מאבד כלום: bus.history שומר רק 300 אירועים, וקטע נהיגה של 20 שנ׳ מוחק שורות (→ "רגעים מתים" שלא היו). דוגמים כל 20 צעדים, עם הזמן המדויק
+  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth)/;
+  let evSeq = (T0.events(1)[0] || { seq: 0 }).seq, evBuf = [], evT = 0;
+  const sweep = () => { evT = ticks0; for (const e of T0.events(300)) if (e.seq > evSeq) { evSeq = e.seq; if (KEEP.test(e.type)) { let p = null; try { p = JSON.parse(JSON.stringify(e.payload || {})); } catch { /* */ } evBuf.push({ t: ticks0, seq: e.seq, type: e.type, p }); } } };
+  const takeEvents = () => { sweep(); const r = evBuf; evBuf = []; return r; };
+  const simStep = (n) => { for (let k = 0; k < n; k++) { if (ticks0 - evT >= 20) sweep(); ticks0++; if (++sinceFrame >= 12) { sinceFrame = 0; T0.stepOnly(1); } else T0.input.tap('_none'); } };
+  const T = Object.create(T0, { stepOnly: { value: (n = 1) => { if (ticks0 - evT >= 20) sweep(); ticks0 += n; T0.stepOnly(n); } }, step: { value: (n = 1) => { if (ticks0 - evT >= 20) sweep(); ticks0 += n; T0.stepOnly(n); } } });
   const M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), R = T.api('render'), W = T.api('world');
   const CODES = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'ShiftLeft', use: 'KeyE', action: 'KeyF', mission: 'KeyG', phone: 'KeyP', map: 'KeyM', radio: 'KeyR', camera: 'KeyC', pause: 'Escape', horn: 'KeyH', enter: 'Enter' };
   const codeOf = (k) => CODES[k] || k;
@@ -231,5 +236,5 @@ window.__mkH = (net) => {
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
+  return { takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
 };
