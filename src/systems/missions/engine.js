@@ -396,6 +396,8 @@ export function createEngine(ctx, story, acts) {
     return Number(flags.growth_stage) || 1;
   }
   setStageSource(growthStage);
+  // המוסך עבר למתחם אחר — garage_turbo במקום חדש: המקומות והמסלולים השמורים נמחקים (קודם המשימות הובילו למוסך הישן עד טעינה מחדש; 69/68)
+  ctx.on('growth:poi', () => { placeCache.clear(); courses.clear(); });
   ctx.on('growth:stage', (e) => {
     const n = Number(e && (e.stage ?? e.to));
     if (Number.isFinite(n) && n > (Number(flags.growth_stage) || 1)) { flags.growth_stage = n; ctx.emit('story:flag', { name: 'growth_stage', value: n }); }
@@ -1188,6 +1190,7 @@ export function createEngine(ctx, story, acts) {
   const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
   function onEvent(type, e) {
     if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
+    else if (type === 'audio:voice-start') comms.onVoiceStart(e.id, e.duration);
     const p = pos || readPos();
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }

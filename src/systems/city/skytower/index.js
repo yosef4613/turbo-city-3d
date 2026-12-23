@@ -429,8 +429,8 @@ export function withSkytower(lm, { world, env, ctx }) {
     }
     if (IN.ctl) { try { IN.ctl.step(dt); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
   };
-  lm.frame = function (night, t, cam) {
-    if (prevFrame) prevFrame.call(lm, night, t, cam);
+  lm.frame = function (night, t, cam, ...rest) {
+    if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     if (IN.ctl) { try { IN.ctl.frame(night); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
     if (extras) extras.frame(night, t, cam);
     const px = cam ? cam.x : tx, pz = cam ? cam.z : tz;

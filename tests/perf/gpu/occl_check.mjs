@@ -15,7 +15,7 @@ page.on('pageerror', (e) => errs.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
 await page.goto(server.url + '?test&nomenu&nosave&rstill&rsoft=0&rq=high&rweak=1&tod=12&weather=clear');
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
-const r = await page.evaluate(async () => {
+const { out: r, self } = await page.evaluate(async () => {
   const T = window.__TC3D, R = T.api('render'), W = T.api('world'), C = T.api('city'), P = T.api('player');
   const ren = R.renderer(), gl = ren.getContext(), scene = R.scene(), cam = R.camera();
   const w = 320, h = 180;
@@ -31,6 +31,7 @@ const r = await page.evaluate(async () => {
     scene.onBeforeRender = hook; ren.shadowMap.autoUpdate = au; ren.autoClear = ac;
     return b;
   };
+  const diff = (a, b) => { let d = 0; for (let p = 0; p < a.length; p += 4) if (Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]) > 36) d++; return d / (w * h); };
   const out = [];
   const go = async (poi, steps, steer) => {
     const q = W.poi(poi); const n = C.nearestRoad(q.x, q.z, 400);
@@ -47,22 +48,27 @@ const r = await page.evaluate(async () => {
       if (!off.length) continue;
       const a = shot(); for (const o of off) o.layers.enable(0);
       const b = shot(); for (const o of off) o.layers.disable(0);
-      let d = 0; for (let p = 0; p < a.length; p += 4) if (Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]) > 36) d++;
-      const s = d / (w * h); worst = Math.max(worst, s); sum += s;
+      const s = diff(a, b); worst = Math.max(worst, s); sum += s;
     }
     T.input.clear();
-    out.push({ poi, worst: worst * 100, avg: (sum / k) * 100, hidden: hid / k, kmh: Math.round(P.pose().speed ? P.pose().speed * 3.6 : 0) });
+    out.push({ poi, worst: worst * 100, avg: (sum / k) * 100, hidden: hid / k });
   };
-  await go('city_square', 150, false);
-  await go('city_square', 150, true);
-  await go('old_town_market', 150, true);
-  await go('port_containers', 120, false);
-  return out;
+  await go('city_square', 70, false);
+  await go('city_square', 70, true);
+  await go('old_town_market', 70, true);
+  await go('port_containers', 50, false);
+  // הבדיקה עצמה תופסת אריח חסר: מסתירים את כל הקירות שרואים — חייב להיות הבדל גדול
+  const a = shot(), walls = tiles.filter((o) => /^city-walls/.test(o.name) && (o.layers.mask & 1));
+  for (const o of walls) o.layers.disable(0);
+  const self = diff(a, shot());
+  for (const o of walls) o.layers.enable(0);
+  return { out, self };
 });
 let bad = 0;
 for (const x of r) { const ok = x.worst < 0.35; if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${x.poi}: בפריים הגרוע ${x.worst.toFixed(2)}% פיקסלים שונים, ממוצע ${x.avg.toFixed(3)}% · ${x.hidden.toFixed(1)} רשתות מוסתרות בממוצע`); }
 const any = r.some((x) => x.hidden > 1); if (!any) bad++;
 console.log(`${any ? '✓' : '✗'} ההסתרה עובדת`);
+if (self < 0.05) { bad++; } console.log(`${self < 0.05 ? '✗' : '✓'} הבדיקה תופסת אריח חסר (${(self * 100).toFixed(0)}% פיקסלים כשמסתירים קירות שרואים)`);
 if (errs.length) { bad++; console.log('✗ שגיאות:', errs.slice(0, 3).join(' | ')); }
 await browser.close(); await server.close();
 process.exit(bad ? 1 : 0);

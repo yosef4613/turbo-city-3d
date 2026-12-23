@@ -5,7 +5,7 @@
 // בלי נשים ובנות מעל גיל 6 בשלטי פרסומת: הפרסומות הן לוגואים ומסרים בלבד.
 import * as THREE from 'three';
 import { BRANDS } from '../../../../../quarry/brands/meta.js';
-import { FONT, drawBrand } from '../../brands.js';
+import { FONT, drawBrand, hasPart, brandBitmap, drawBrandBitmap } from '../../brands.js';
 import { logoOf } from '../signs.js';
 import { createPatcher } from '../tex_patch.js';
 
@@ -74,11 +74,15 @@ function wayfind(g, rect, main, sub, icon, arrow = '↑', bg = '#14324a') {
 /** createLandsideSigns(ctx) → { tex, uvOf(name), cellRect(name), paint(name, tod, extra), refresh(tod, extra), patcher } */
 export function createLandsideSigns(ctx, S) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', { willReadFrequently: true }); // r4-stall-drive: ראו ../signs.js
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const patcher = createPatcher(tex, () => { const R = ctx && ctx.api && ctx.api('render'); return R && R.renderer ? R.renderer() : null; });
   let state = { tod: 12, free: 0, total: 0 };
+  // r4-stall-drive: במשחק הלוגו הווקטורי מצויר ב-Worker, והתא נצבע מחדש כשהוא מוכן; בבדיקה — מיד
+  const late = !!ctx && !(ctx.sync ?? ctx.test);
+  const want = {};   // id → [רוחב, גובה] של הלוגו בתא שלו
+  const brand = (id, x, y, w, h) => { want[id] = [w, h]; return drawBrandBitmap(g, id, 'logo', x, y, w, h) || (!late && drawBrand(g, id, 'logo', x, y, w, h, 'contain')); };
   const P = {
     'lot-gate': (r) => {
       const [x, y, w, h] = r;
@@ -146,7 +150,7 @@ export function createLandsideSigns(ctx, S) {
       rr(g, x + 6, y + 6, w - 12, h - 12, 16); g.fillStyle = '#7a1f12'; g.fill();
       g.fillStyle = '#ffd25a'; g.fillRect(x + 22, y + h - 24, w - 44, 6);
       g.save(); rr(g, x + w - 22 - 250, y + 20, 250, h - 52, 12); g.fillStyle = '#f4efe6'; g.fill(); g.clip();
-      const ok = drawBrand(g, 'rental', 'logo', x + w - 22 - 250 + 6, y + 26, 238, h - 64, 'contain');
+      const ok = brand('rental', x + w - 22 - 250 + 6, y + 26, 238, h - 64);
       if (!ok) text(g, 'RENT', x + w - 22 - 125, y + h / 2 - 6, 220, 70, '#7a1f12', 'center', 800);
       g.restore();
       text(g, 'השכרת רכב', x + w - 300, y + h * 0.38, w - 330, 92, '#ffffff');
@@ -177,7 +181,7 @@ export function createLandsideSigns(ctx, S) {
       g.fillStyle = '#d4b376'; g.fillRect(x + 20, y + h - 20, w - 40, 5);
       const ls = h - 44;
       g.save(); rr(g, x + w - 24 - ls * 1.3, y + 14, ls * 1.3, ls, 12); g.fillStyle = '#e9dab9'; g.fill(); g.clip();
-      if (!drawBrand(g, 'airport', 'logo', x + w - 24 - ls * 1.3 + 4, y + 18, ls * 1.3 - 8, ls - 8, 'contain')) text(g, '✈', x + w - 24 - ls * 0.65, y + 14 + ls / 2, ls, ls * 0.7, '#03262d', 'center');
+      if (!brand('airport', x + w - 24 - ls * 1.3 + 4, y + 18, ls * 1.3 - 8, ls - 8)) text(g, '✈', x + w - 24 - ls * 0.65, y + 14 + ls / 2, ls, ls * 0.7, '#03262d', 'center');
       g.restore();
       text(g, 'ברוכים הבאים לטורבו סיטי', x + w - 50 - ls * 1.3, y + h * 0.42, w - 90 - ls * 1.3, 56, '#f3f7fa');
       text(g, 'WELCOME · TURBO CITY AIRPORT', x + w - 50 - ls * 1.3, y + h * 0.76, w - 90 - ls * 1.3, 26, '#d4b376', 'right', 600);
@@ -248,10 +252,8 @@ export function createLandsideSigns(ctx, S) {
   patcher.prime();
   // תאים שתלויים בלוגואים (נצבעים מחדש כשנטענו)
   const WITH_LOGO = { 'taxi-big': ['airport-taxi'], 'taxi-pole': ['airport-taxi'], 'hotel-name': ['apt-hotel'], 'hotel-pylon': ['apt-hotel'], 'bus-ad1': ['aurelia'], 'bus-ad2': ['apt-dutyfree'] };
-  const WITH_BRAND = ['welcome', 'rent-main'];
-  const seen = {}; let brandSeen = 0, fn = 0;
-  let probe = null;
-  const probeG = () => { if (!probe) { const c = document.createElement('canvas'); c.width = c.height = 4; probe = c.getContext('2d'); } probe.clearRect(0, 0, 4, 4); return probe; };
+  const WITH_BRAND = { airport: 'welcome', rental: 'rent-main' };
+  const seen = {}, brandSeen = new Set(); let fn = 0;
   const dirty = new Set();
 
   return {
@@ -264,15 +266,20 @@ export function createLandsideSigns(ctx, S) {
       fn++;
       if (fn % 45 === 0) {
         for (const [cell, ids] of Object.entries(WITH_LOGO)) { const n = ids.filter((id) => logoOf(id)).length; if (n !== (seen[cell] || 0)) { seen[cell] = n; dirty.add(cell); } }
-        if (brandSeen < 2) { const t0 = probeG(); /* r3-perf3: קנבס בדיקה אחד (היה חדש כל 45 פריימים) */ const ok = ['airport', 'rental'].filter((id) => drawBrand(t0, id, 'logo', 0, 0, 4, 4)).length; if (ok !== brandSeen) { brandSeen = ok; for (const c of WITH_BRAND) dirty.add(c); } }
+        for (const id in WITH_BRAND) {
+          if (brandSeen.has(id) || !hasPart(id, 'logo')) continue;
+          brandSeen.add(id);
+          if (late) brandBitmap(id, 'logo', ...want[id]).then(() => dirty.add(WITH_BRAND[id])); else dirty.add(WITH_BRAND[id]);
+        }
       }
       // r3-perf3: תא אחר תא עד ~1.5 מ"ש לפריים (לפחות אחד); קודם — כל התאים בפריים אחד (עד ~40 מ"ש כשהלוגואים נטענו),
       // והמיפמפים — רק אחרי שכולם צוירו
-      if (dirty.size) {
-        const t0 = performance.now();
-        for (const k of dirty) { paint(k); const r = CELLS[k]; patcher.patch(...r); dirty.delete(k); if (performance.now() - t0 > 1.5) break; }
+      // r4-stall-drive: תא אחד בפריים, וההעלאה שלו ברצועות בפריימים הבאים
+      if (patcher.pending()) patcher.pump();
+      else if (dirty.size) {
+        for (const k of dirty) { paint(k); dirty.delete(k); if (late) { patcher.queue(...CELLS[k]); break; } patcher.patch(...CELLS[k]); }
       }
-      if (!dirty.size && patcher.stale()) patcher.mips();
+      if (!dirty.size && !patcher.pending() && patcher.stale()) patcher.mips();
     },
     dispose() { patcher.dispose(); tex.dispose(); },
   };

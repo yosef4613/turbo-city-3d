@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// כלי המעברים (r4-stall-doors, מכונה 46): כל רגע של מעבר במשחק — עליית המשחק, כניסה/יציאה מכל פנים, קפיצת F4,
+// תחילת משימה, שינוי איכות — מפורק לזמנים, עם האטת מעבד (ברירת מחדל 4x) ובלי הציור עצמו.
+// node tests/perf/doors.mjs [--q low] [--cpu 4] [--seg load,mall,terminal,garage,home,house8,skytower,warp,mission,quality]
+//                           [--approach 8] [--draw] [--prof] [--json out.json] [--dist dir]
+// · הלולאה האמיתית רצה (‏?test&run&realidle), לא צעדים ידניים — כך שהחסימות הן מה שהשחקן מרגיש.
+// · בלי --draw: קריאות הציור (draw*/clear/blit) לא מבוצעות — SwiftShader לא מצייר; כל השאר (JS, העלאות, קומפילציה) אמיתי.
+// · זמני GL נמדדים בנפרד: comp — קומפילציה והמתנה לתוכנית, up — העלאת מאגרים וטקסטורות, read — קריאה חזרה.
+// · חסימה = משימה ארוכה אחת בחוט הראשי (PerformanceObserver longtask, מ-50 מ"ש). blk — החסימה הארוכה; js — בלי זמן GL שבתוכה.
+// · --approach N — השחקן עומד N שניות ליד הבניין (~70 מ') לפני הכניסה (כמו נסיעה אליו); 0 — כניסה "קרה" (קפיצת F4).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const argv = process.argv.slice(2);
+const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
+const Q = arg('--q', 'low'), CPU = Number(arg('--cpu', 4)), APPROACH = Number(arg('--approach', 8)), DRAW = argv.includes('--draw'), PROF = argv.includes('--prof');
+const SEGS = arg('--seg', 'load,mall,terminal,garage,home,house8,skytower,warp,mission,quality').split(',');
+const DIST = path.resolve(arg('--dist', process.env.TC3D_DIST || path.join(ROOT, 'dist')));
+const OUT = arg('--json', null);
+const EXTRA = arg('--params', '');
+
+const server = await serve(DIST, 0);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const errs = [], warns = [];
+page.on('pageerror', (e) => errs.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') warns.push(m.text().slice(0, 160)); });
+let reqs = 0, bytes = 0;
+page.on('response', async (r) => { reqs++; try { bytes += Number(r.headers()['content-length'] || 0) || (await r.body()).length; } catch { /* */ } });
+
+await page.addInitScript(({ DRAW }) => {
+  const D = window.__DOORS = { long: [], gl: { comp: 0, up: 0, read: 0 }, glEv: [], raf: [], marks: [] };
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) D.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch { /* */ }
+  let last = 0;
+  const tick = (t) => { if (last) { const g = t - last; if (g > 40) D.raf.push([last, g]); } last = t; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const P = WebGL2RenderingContext.prototype;
+  const wrap = (names, cat) => { for (const n of names) { const f = P[n]; if (!f) continue; P[n] = function () { const t0 = performance.now(); const r = f.apply(this, arguments); const d = performance.now() - t0; D.gl[cat] += d; if (d > 2) D.glEv.push([t0, d, cat]); return r; }; } };
+  wrap(['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation'], 'comp');
+  wrap(['bufferData', 'bufferSubData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'copyTexSubImage2D'], 'up');
+  wrap(['readPixels', 'getBufferSubData', 'finish', 'clientWaitSync', 'getError', 'checkFramebufferStatus'], 'read');
+  if (!DRAW) for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'clearBufferfv', 'clearBufferiv', 'clearBufferuiv', 'clearBufferfi', 'blitFramebuffer']) P[n] = function () {};
+}, { DRAW });
+
+const cdp = await page.context().newCDPSession(page);
+if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+const marks = new Map();
+if (PROF) {
+  for (const f of fs.readdirSync(path.join(DIST, 'assets')).filter((x) => x.endsWith('.js'))) {
+    const m = []; fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').split('\n').forEach((l, i) => { const r = /^\/\/#region (\S+)/.exec(l) || /^\/\/ (src\/\S+|node_modules\/\S+)/.exec(l); if (r) m.push([i + 1, r[1]]); }); marks.set(f, m);
+  }
+  await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+}
+const srcOf = (url, line) => { const f = (url || '').split('/').pop().split('?')[0]; const m = marks.get(f); if (!m || !m.length) return f || '(native)'; let s = f; for (const [i, p] of m) { if (i <= line + 1) s = p; else break; } return s.replace(/^src\/(systems\/)?/, ''); };
+let profT0 = 0;
+if (PROF) await cdp.send('Performance.enable');
+const profStart = async () => { if (PROF) await cdp.send('Profiler.start'); };
+// השעון של הפרופיל (מונוטוני) ← performance.now(): לפי NavigationStart של העמוד
+const navStart = async () => { const { metrics } = await cdp.send('Performance.getMetrics'); const m = metrics.find((x) => x.name === 'NavigationStart'); return m ? m.value * 1e6 : 0; };
+async function profStop() {
+  if (!PROF) return null;
+  const { profile } = await cdp.send('Profiler.stop');
+  profT0 = (profile.startTime - await navStart()) / 1000;
+  const by = new Map(profile.nodes.map((n) => [n.id, n])), par = new Map(); for (const n of profile.nodes) for (const c of n.children || []) par.set(c, n.id);
+  const self = new Map(), file = new Map(), incl = new Map();
+  for (let i = 0; i < profile.samples.length; i++) {
+    const dt = (profile.timeDeltas[i] || 0) / 1000; let id = profile.samples[i]; const n = by.get(id);
+    const nm = n.callFrame.functionName || '(anon)'; if (nm === '(idle)' || nm === '(program)') continue;
+    const k = `${nm} @${srcOf(n.callFrame.url, n.callFrame.lineNumber)}`; self.set(k, (self.get(k) || 0) + dt);
+    const fk = srcOf(n.callFrame.url, n.callFrame.lineNumber); file.set(fk, (file.get(fk) || 0) + dt);
+    const seen = new Set(); while (id != null) { const q = by.get(id); const kk = `${q.callFrame.functionName || '(anon)'} @${srcOf(q.callFrame.url, q.callFrame.lineNumber)}`; if (!seen.has(kk)) { seen.add(kk); incl.set(kk, (incl.get(kk) || 0) + dt); } id = par.get(id); }
+  }
+  // מה היה בתוך כל משימה ארוכה: דוגמאות הפרופיל לפי זמן (הסנכרון בין השעונים — לפי תחילת הפרופיל, ±10 מ"ש)
+  const longs = await page.evaluate(() => window.__DOORS.long.slice());
+  const inLong = [];
+  { const ts = []; let t = profile.startTime; for (let i = 0; i < profile.samples.length; i++) { t += profile.timeDeltas[i] || 0; ts.push(profT0 + (t - profile.startTime) / 1000); }
+    for (const [s, d] of longs.filter(([a, b]) => a + b > profT0).sort((a, b) => b[1] - a[1]).slice(0, 6)) {
+      const m = new Map();
+      for (let i = 0; i < ts.length; i++) if (ts[i] >= s && ts[i] <= s + d) { const seen = new Set(); let id = profile.samples[i]; while (id != null) { const q = by.get(id); const k = `${q.callFrame.functionName || '(anon)'} @${srcOf(q.callFrame.url, q.callFrame.lineNumber)}`; if (!seen.has(k) && q.callFrame.functionName !== '(root)') { seen.add(k); m.set(k, (m.get(k) || 0) + (profile.timeDeltas[i] || 0) / 1000); } id = par.get(id); } }
+      inLong.push(`${Math.round(d)} מ"ש: ` + [...m].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${Math.round(v)} ${k}`).join(' · '));
+    } }
+  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v)} ${k}`);
+  return { self: top(self, 18), file: top(file, 14), incl: top(incl, 40), inLong };
+}
+
+// סיכום חלון זמן [t0,t1] בעמוד
+const windowStats = (t0, t1) => page.evaluate(([t0, t1]) => {
+  const D = window.__DOORS;
+  const L = D.long.filter(([s, d]) => s + d > t0 && s < t1).map(([s, d]) => { const g = { comp: 0, up: 0, read: 0 }; for (const [a, b, c] of D.glEv) if (a >= s - 1 && a < s + d) g[c] += b; const glt = g.comp + g.up + g.read; return { at: Math.round(s - t0), ms: Math.round(d), js: Math.round(Math.max(0, d - glt)), comp: Math.round(g.comp), up: Math.round(g.up) }; });
+  const gl = { comp: 0, up: 0, read: 0 }; for (const [a, b, c] of D.glEv) if (a >= t0 && a < t1) gl[c] += b;
+  const sum = L.reduce((a, l) => a + l.ms, 0);
+  return { blk: L.reduce((a, l) => Math.max(a, l.ms), 0), blkJs: L.reduce((a, l) => Math.max(a, l.js), 0), n100: L.filter((l) => l.ms > 100).length, n100js: L.filter((l) => l.js > 100).length, sum, comp: Math.round(gl.comp), up: Math.round(gl.up), read: Math.round(gl.read), top: L.sort((a, b) => b.ms - a.ms).slice(0, 6) };
+}, [t0, t1]);
+
+const results = [];
+const f1 = (x) => (x == null ? '—' : typeof x === 'number' ? String(Math.round(x)) : String(x));
+function row(name, total, s, extra = '') {
+  results.push({ name, total: Math.round(total), ...s, extra });
+  console.log(`${name.padEnd(22)} ${f1(total).padStart(7)} מ"ש | חסימה ${f1(s.blk).padStart(6)} (js ${f1(s.blkJs)}) | >100: ${s.n100} (js ${s.n100js}) | קומפ' ${f1(s.comp)} העלאה ${f1(s.up)} | ${extra}`);
+  if (s.top && s.top[0]) console.log('    ' + s.top.slice(0, 4).map((l) => `@${l.at}: ${l.ms} (js ${l.js}, c ${l.comp}, u ${l.up})`).join(' · '));
+}
+const showProf = (p) => { if (p) { console.log('  --- בתוך החסימות הארוכות:'); for (const x of p.inLong) console.log('    ' + x); if (argv.includes('--brief')) return; console.log('  --- לפי קובץ (מ"ש):'); for (const x of p.file) console.log('    ' + x); console.log('  --- self:'); for (const x of p.self) console.log('    ' + x); console.log('  --- כולל:'); for (const x of p.incl) console.log('    ' + x); } };
+
+// ================= עליית המשחק =================
+await profStart();
+await page.goto(server.url + `?test&run&realidle&nosave&nomenu&rq=${Q}&rsoft=0&rweak=1&tod=12&seed=3${EXTRA ? '&' + EXTRA : ''}`);
+await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 600000 });
+const tReady = await page.evaluate(() => performance.now());
+{
+  const p = await profStop();
+  if (SEGS.includes('load')) {
+    const s = await windowStats(0, tReady);
+    const T = await page.evaluate(() => window.__TC3D && window.__TC3D.loadTimes ? window.__TC3D.loadTimes() : null);
+    row('עלייה', tReady, s, `${reqs} קבצים, ${(bytes / 1048576).toFixed(1)} מ"ב` + (T ? ' · ' + JSON.stringify(T) : ''));
+    showProf(p);
+  }
+}
+await page.waitForTimeout(3000);
+
+// ================= כניסות =================
+const DOORS = {
+  mall: { door: () => { const d = window.__TC3D.api('city').mall().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').mall().enter(); }, inside: () => !!window.__TC3D.api('city').mall().inside(), exit: () => { window.__TC3D.api('city').mall().exit(); } },
+  terminal: { door: () => { const d = window.__TC3D.api('city').terminal().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').terminal().enter(); }, inside: () => !!window.__TC3D.api('city').terminal().inside(), exit: () => { window.__TC3D.api('city').terminal().exit(); } },
+  garage: { door: () => { const d = window.__TC3D.api('growth').interior().places()[0].door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('growth').interior().enter(); }, inside: () => !!window.__TC3D.api('growth').interior().inside(), exit: () => { window.__TC3D.api('growth').interior().exit(); } },
+  home: { door: () => { const d = window.__TC3D.api('home').neighbor.poi().door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('home').neighbor.enter(); }, inside: () => !!window.__TC3D.api('home').inside(), exit: () => { window.__TC3D.api('home').exit(); } },
+  house8: { door: () => { const d = window.__TC3D.api('home').info().door; return [d.x, d.z]; }, enter: () => { window.__TC3D.api('home').enter(); }, inside: () => !!window.__TC3D.api('home').inside(), exit: () => { window.__TC3D.api('home').exit(); } },
+  skytower: { door: () => { const d = window.__TC3D.api('city').skytower().door(); return [d.x, d.z]; }, enter: () => { window.__TC3D.api('city').skytower().enter('lobby'); }, inside: () => !!window.__TC3D.api('city').skytower().inside(), exit: () => { window.__TC3D.api('city').skytower().exit(); } },
+};
+const tp = (x, z) => page.evaluate(([x, z]) => { const P = window.__TC3D.api('player'); try { const PO = window.__TC3D.api('police'); PO.clear && PO.clear('perf'); } catch { /* */ } if (P.mode() === 'drive') P.exit(); P.teleport(x, z, 0); }, [x, z]);
+async function until(fn, ms) { try { await page.waitForFunction(fn, null, { timeout: ms, polling: 50 }); return true; } catch { return false; } }
+const ovGone = () => !document.querySelector('.tc-term-ov.on,[data-garage-overlay],[data-interior-overlay].on,.tc-door-ov.on');
+async function visit(name, label) {
+  const D = DOORS[name];
+  await profStart();
+  const t0 = await page.evaluate(() => performance.now());
+  await page.evaluate(D.enter);
+  const ok = await until(D.inside, 240000);
+  const t1 = await page.evaluate(() => performance.now());
+  await until(ovGone, 60000);
+  const t2 = await page.evaluate(() => performance.now());
+  await page.waitForTimeout(1200);
+  const t3 = await page.evaluate(() => performance.now());
+  const p = await profStop();
+  const s = await windowStats(t0 - 5, t3);
+  row(`${name} ${label}`, t2 - t0, s, `${ok ? '' : 'לא נכנס! '}בפנים אחרי ${Math.round(t1 - t0)}`);
+  if (argv.includes('--log')) { const I = await page.evaluate(() => (window.__TC3D.interiors ? window.__TC3D.interiors() : null)); if (I) { const q = I.places[name] || {}; console.log(`    [טעינה] צעדים ${q.steps}, חוט ראשי ${Math.round(q.ms)}, הצעד הארוך ${q.worst} (${q.worstAt}), קדמת המסך ${q.fgMs}; Worker ${JSON.stringify(I.offload)}`); for (const l of q.log || []) console.log('      ' + l); } }
+  showProf(p);
+  const e0 = await page.evaluate(() => performance.now());
+  await page.evaluate(D.exit);
+  await page.waitForTimeout(2500);
+  const e1 = await page.evaluate(() => performance.now());
+  row(`${name} יציאה ${label}`, 0, await windowStats(e0 - 5, e1));
+}
+for (const name of SEGS) {
+  if (!DOORS[name]) continue;
+  let d; try { d = await page.evaluate(DOORS[name].door); } catch (e) { console.log(name, 'אין דלת: ' + e.message.slice(0, 120)); continue; }
+  if (APPROACH > 0) {
+    // מגיעים לאזור ונשארים: 70 מ' מהדלת APPROACH שניות
+    const a0 = await page.evaluate(() => performance.now());
+    await tp(d[0] + 50, d[1] + 50); await page.waitForTimeout(APPROACH * 1000);
+    const a1 = await page.evaluate(() => performance.now());
+    row(`${name} התקרבות`, a1 - a0, await windowStats(a0, a1));
+  }
+  await tp(d[0], d[1]); await page.waitForTimeout(APPROACH > 0 ? 800 : 100);
+  await visit(name, '1');
+  await visit(name, '2');
+}
+if (SEGS.includes('warp')) {
+  for (const [id, label] of [['port', 'נמל'], ['airport', 'שדה'], ['city_square', 'כיכר']]) {
+    const a0 = await page.evaluate((id) => { const T = window.__TC3D, p = T.api('world').poi(id); const t = performance.now(); if (p) { const r = T.api('city').nearestRoad(p.x, p.z, 300) || p; T.api('player').teleport(r.x, r.z, 0); } return t; }, id);
+    await page.waitForTimeout(6000);
+    row('F4 ' + label, 6000, await windowStats(a0 - 5, a0 + 6000));
+  }
+}
+if (SEGS.includes('mission')) {
+  await profStart();
+  const a0 = await page.evaluate(() => { const T = window.__TC3D; const t = performance.now(); try { const M = T.api('missions'); const av = M.available()[0]; M.start((av && av.id) || av || 'm01'); } catch (e) { console.warn('mission', e.message); } return t; });
+  await page.waitForTimeout(8000);
+  const p = await profStop();
+  row('תחילת משימה', 8000, await windowStats(a0 - 5, a0 + 8000)); showProf(p);
+}
+if (SEGS.includes('quality')) {
+  for (const q of ['medium', 'high', 'low']) {
+    const a0 = await page.evaluate((q) => { const t = performance.now(); window.__TC3D.settings.set('quality', q); return t; }, q);
+    await page.waitForTimeout(8000);
+    row('איכות → ' + q, 8000, await windowStats(a0 - 5, a0 + 8000));
+  }
+}
+if (errs.length) console.log('שגיאות עמוד:', errs.slice(0, 5));
+if (argv.includes('--warns')) console.log('אזהרות:', warns.slice(0, 20));
+if (OUT) fs.writeFileSync(OUT, JSON.stringify({ q: Q, cpu: CPU, approach: APPROACH, draw: DRAW, results }, null, 1));
+await browser.close(); await server.close();
+process.exit(errs.length ? 1 : 0);

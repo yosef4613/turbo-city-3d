@@ -31,7 +31,7 @@ const YT_RE = /youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|yo
 const CHOIR = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/radio/choir.json'), 'utf-8'));
 const OPEN = new Set(CHOIR.host.open), BETWEEN = new Set(CHOIR.host.between), INTRO = new Set(CHOIR.songs.map((x) => x.intro).filter(Boolean));
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
@@ -135,6 +135,7 @@ try {
     // הטלפון: אפליקציית הרדיו — הנגן מעוגן במקום שלו
     await ev(page, () => { const T = window.__TC3D; T.api('ui').openPhone('radio'); T.step(1); });
     await page.waitForTimeout(700);
+    await until(page, () => { const w = document.querySelector('.tc-yt'), q = document.querySelector('.tcui .rd-yt'); return w && q && Math.abs(w.getBoundingClientRect().top - q.getBoundingClientRect().top) <= 1 ? true : null; }, 2500);   // הטלפון עוד עולה (מחשב עמוס)
     const ph = await ev(page, () => {
       window.__TC3D.step(1);
       const w = document.querySelector('.tc-yt'), slot = document.querySelector('.tcui .rd-yt'), phone = document.querySelector('.tcui .phone');
@@ -216,6 +217,7 @@ try {
     ok('יוטיוב: איכות נמוכה (vq) ובלי מקלדת', made && made[2].vq && /tiny|small/.test(made[2].vq) && made[2].disablekb === 1, made && JSON.stringify(made[2]));
     const playing = await stepUntil(page, '!!ch && ch.playing', 2400);
     ok('יוטיוב: אחרי הפתיח של מרדכי — playVideo והשיר מתנגן', playing, JSON.stringify(await C(page)).slice(0, 220));
+    await stepUntil(page, '!ch.duck', 300); await page.waitForTimeout(1200);   // אחרי השדרן השיר עולה לעוצמה מלאה בהדרגה
     const calls1 = await ev(page, () => window.__yt.calls.slice());
     const vols = calls1.filter((c) => c[0] === 'vol').map((c) => c[1]);
     ok('יוטיוב: setPlaybackQuality נמוך', calls1.some((c) => c[0] === 'q' && /tiny|small/.test(c[1])));
@@ -230,10 +232,11 @@ try {
     await ev(page, () => { const T = window.__TC3D; T.api('ui').closePhone(); T.step(2); });
     // שיחה → setVolume נמוך
     await ev(page, () => { window.__yt.calls.length = 0; const T = window.__TC3D; T.api('audio').say('rivi', 'בדיקה של שיחה בזמן שיר.', { kind: 'call' }); T.step(2); });
+    await page.waitForTimeout(600);                               // ירידה רכה (0.35 שנ׳)
     const duckVol = await ev(page, () => window.__yt.calls.filter((c) => c[0] === 'vol').map((c) => c[1]));
-    await stepUntil(page, '!ch.duck', 900);
+    await stepUntil(page, '!ch.duck', 900); await page.waitForTimeout(1200);
     const upVol = await ev(page, () => window.__yt.calls.filter((c) => c[0] === 'vol').map((c) => c[1]));
-    ok('יוטיוב: שיחה מנמיכה את השיר, ואחריה הוא חוזר', duckVol.length && duckVol[0] < vols[vols.length - 1] && upVol[upVol.length - 1] === vols[vols.length - 1], `${duckVol.join(',')} → ${upVol.join(',')}`);
+    ok('יוטיוב: שיחה מנמיכה את השיר, ואחריה הוא חוזר', duckVol.length && duckVol[duckVol.length - 1] > 0 && duckVol[duckVol.length - 1] < vols[vols.length - 1] * 0.4 && upVol[upVol.length - 1] === vols[vols.length - 1], `${duckVol.join(',')} → ${upVol.join(',')}`);
     // סוף שיר → מרדכי (מעבר) → השיר הבא
     const tA = (await C(page)).title;
     await ev(page, () => { window.__yt.end(); });
