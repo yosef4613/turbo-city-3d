@@ -25,6 +25,7 @@ export function createWraps({ ctx }) {
   const cells = new Map();   // "id/part" → { big, i, state: 0 טוען | 1 מוכן, users }
   const used = { big: new Array(NB).fill(null), small: new Array(NS).fill(null) };
   const on = new Map();      // vid → { grp, mesh, keys: [] }
+  let force = null;          // לבדיקות וצילומים: מותג קבוע לכל האוטובוסים והמשאיות
   let stats = { buses: 0, trucks: 0, taxis: 0 };
 
   function init() {
@@ -94,8 +95,8 @@ export function createWraps({ ctx }) {
     if (!shell.geometry.boundingBox) shell.geometry.computeBoundingBox();
     const h = hash(Number(String(v.id).replace(/\D/g, '')) || String(v.id).length * 977);
     let big = null, small = null, brand = null;
-    if (v.type === 'bus') { brand = WRAP[h % WRAP.length]; big = cellFor(brand, 'wrap', true); small = cellFor(brand, 'rear', false); }
-    else if (v.type === 'truck') { brand = TRUCK[h % TRUCK.length]; big = cellFor(brand, 'side', true); small = cellFor(brand, 'rear', false); }
+    if (v.type === 'bus') { brand = force || WRAP[h % WRAP.length]; big = cellFor(brand, 'wrap', true); small = cellFor(brand, 'rear', false); }
+    else if (v.type === 'truck') { brand = force || TRUCK[h % TRUCK.length]; big = cellFor(brand, 'side', true); small = cellFor(brand, 'rear', false); }
     else if (v.type === 'taxi') { brand = 'airport-taxi'; small = cellFor(brand, 'logo', false); }
     if ((v.type !== 'taxi' && !big) || !small) return false;
     const keys = [big, small].filter(Boolean);
@@ -111,6 +112,8 @@ export function createWraps({ ctx }) {
   }
   return {
     stats: () => ({ ...stats, on: on.size, atlas: atlas ? atlas.stats() : null, cells: [...cells.values()].filter((c) => c.state === 1).length }),
+    /** לצילומים: force('mall') — הפרסומת הזאת על כל האוטובוסים והמשאיות; force(null) — חזרה לרגיל */
+    force(id) { force = BRANDS[id] ? id : null; for (const vid of [...on.keys()]) detach(vid); },
     list: () => [...on.entries()].map(([vid, o]) => ({ vid, type: o.type, brand: o.brand, shown: !!(o.mesh && o.mesh.visible) })),
     frame(dt, cam) {
       if (atlas) atlas.flush(1);
