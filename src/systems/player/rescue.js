@@ -476,6 +476,11 @@ export function createRescue({ exitNow }) {
       const q = W.nearestRoad ? W.nearestRoad(v.x, v.z, R) : null;
       if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < 0.05)) { r = q; break; }
     }
+    // (r4-bridges) הכביש הקרוב ביותר הוא הפתח של גשר המגדלים כשהכנפיים למעלה (אין שם כביש) — מחפשים סביב, קודם הקרוב
+    for (let d = 60; !r && d <= 480; d += 60) for (let k = 0; !r && k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, q = W.nearestRoad ? W.nearestRoad(v.x + Math.sin(a) * d, v.z + Math.cos(a) * d, 40) : null;
+      if (q && !q.bridge && !W.isWater(q.x, q.z)) r = q;
+    }
     if (!r) { if (!inMission) startHospital('car-water'); return; }
     pend = { t: 0.45, vid, at: { x: r.x, z: r.z }, inMission };
     A('ui').fade(true, 300);

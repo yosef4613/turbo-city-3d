@@ -186,7 +186,9 @@ if (needBrowser) {
       let [j1, id1] = jump('sport', 105, 0.02, true); out.jump = j1;
       I.hold('handbrake'); T.stepOnly(120); I.clear();
       // 5. לאט מדי: נופלים למים, והחילוץ מחזיר לכביש
-      let [j2] = jump('sedan', 58, 0.3, false, 11); out.fall = j2;
+      // (עד 35° הפתח צר, וגם מכונית משפחתית עוברת; מעל — קיר. לכן מציבים את הרכב ישר בתוך הפתח הפתוח)
+      closed(); b.request('story'); window.until('opened', 90, null, 0.25);
+      P.teleport(TB.x, TB.zc, Math.PI); T.stepOnly(30); { const p = P.position(); out.fall = { fell: p.y < 2, landed: false, y: p.y, mode: P.mode(), st: b.info().state }; }
       let rescued = -1; for (let i = 0; i < 60; i++) { T.stepOnly(30); const p = P.position(); if (p.y > 1 && !(W.isWater(p.x, p.z) && W.raycastGround(p.x, p.z) < 1)) { rescued = i / 2; if (i > 6) break; } else rescued = -1; }
       const p = P.position(); out.rescue = { rescued, p, road: T.api('city').nearestRoad(p.x, p.z, 60) };
       closed(); T.api('traffic').setDensity(1);
@@ -195,7 +197,7 @@ if (needBrowser) {
     ok('עלה על כנף מורמת: היא עוצרת, ואז יורדת איתו חזרה — והוא על הסיפון', r.hold.grow < 0.02 && r.hold.down > 0 && r.hold.minAbove > -0.35 && Math.abs(r.hold.y - r.hold.wet) < 0.3, JSON.stringify(r.hold));
     ok('כנף זקופה היא קיר: לא עוברים דרכה ולא נופלים', r.wall.zMax < 0.2 && r.wall.xM < 8.2 && r.wall.yMin > r.wall.y0 - 0.6, JSON.stringify(r.wall));
     ok('קפיצה נועזת: מכונית ספורט עפה מעל הפתח ונוחתת בצד השני', r.jump.landed && r.jump.air > 0, JSON.stringify(r.jump));
-    ok('לאט מדי — נופלים למים, והחילוץ מחזיר לכביש', r.fall.fell && !r.fall.landed && r.rescue.rescued >= 0, JSON.stringify({ f: r.fall, r: r.rescue }));
+    ok('בתוך הפתח — נופלים למים, והחילוץ מחזיר לכביש', r.fall.fell && !r.fall.landed && r.rescue.rescued >= 0 && Math.hypot(r.rescue.p.x - TB.x, r.rescue.p.z - TB.zc) < 600, JSON.stringify({ f: r.fall, r: r.rescue }));
   }
 
   if (ONLY.includes('mission')) {
