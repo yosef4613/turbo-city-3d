@@ -24,7 +24,7 @@
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
-import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
+import { TYPES, mkInfo, cabSeatD, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
@@ -793,7 +793,7 @@ export default function create() {
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
       const G = geoCache.get(v.type) || geomsFor(v.type, true); // מיקום הדלת זהה בשתי הרמות — לא בונים את הקרובה בשביל זה
       // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
-      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : (info.base || info.id) === 'tow' ? 1.5 : 1.0;
+      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : cabSeatD(info);
       const big = info.kind !== 'car' || info.h > 2.2;
       const y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1;
       const z = d - L / 2;

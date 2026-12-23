@@ -161,10 +161,12 @@ export class Geo {
       const am = (a0 + a1) / 2;
       const slope = (r0 - r1) / (h || 1);
       const nl = Math.hypot(1, slope);
-      const nrm = [Math.cos(am) / nl, slope / nl, Math.sin(am) / nl];
+      const nrm = [Math.cos(am) / nl, slope / nl, Math.sin(am) / nl], first = this.count;
       const u0 = (i / seg) * bays, u1 = ((i + 1) / seg) * bays;
       this.quad([x + c0 * r0, y0, z + s0 * r0], [x + c0 * r1, y1, z + s0 * r1], [x + c1 * r1, y1, z + s1 * r1], [x + c1 * r0, y0, z + s1 * r0],
         nrm, col, [u0, 0], [u0, h], [u1, h], [u1, 0], par);
+      // עמוד עגול (10 צלעות ומעלה, חומר חלק): נורמל לכל קודקוד — בלי פאות גלויות ובלי משולש נוסף. הסדר: a b c a c d
+      if (seg >= (opts.smooth ? 3 : 10) && (par[0] === 0 || par[0] === 5) && !opts.flat) for (let q = 0; q < 6; q++) { const e = q === 2 || q > 3 ? 1 : 0, o = (first + q) * 3; this.n[o] = (e ? c1 : c0) / nl; this.n[o + 2] = (e ? s1 : s0) / nl; }
       if (!opts.noTop && r1 > 0) this.tri([x, y1, z], [x + c1 * r1, y1, z + s1 * r1], [x + c0 * r1, y1, z + s0 * r1], [0, 1, 0], opts.topCol || col, [0, 0], [0, 0], [0, 0], opts.topPar || par);
     }
   }

@@ -8,7 +8,7 @@ import { col, hash1 } from '../geo.js';
 import { ROAD_LIFT } from '../roads.js';
 import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { CARS } from './parked_data.js';
-import { CAR_TYPES, carPart } from './parked_kinds.js';
+import { CAR_TYPES, carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
@@ -23,9 +23,11 @@ export function fillAt(d, h) {
   return h < 20 ? F[0] + (F[1] - F[0]) * sm(16, 19, h) : F[1] + (F[2] - F[1]) * sm(21, 24, h);
 }
 
+// רכב שירות שחונה תמיד באותו מקום: הכבאית ברחבה שליד תחנת הכיבוי
+const SERVICE = [{ x: 1517.6, z: 1567.4, heading: -0.083, type: 'firetruck' }];
 export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] }) {
   // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
-  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || []);
+  const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE);
   const slots = [], st = { slots: 0, street: 0, lot: 0, skip: {} };
   const no = (why) => { st.skip[why] = (st.skip[why] || 0) + 1; };
   const FP = net.FP;
@@ -56,8 +58,8 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     // לא אותו דגם פעמיים ברצף: מגרילים שוב אם אחת משלוש האחרונות שהוצבו קרוב היא מאותו דגם
     const by = taken.slice(-3).filter((o) => Math.hypot(o.x - p.x, o.z - p.z) < 24);
     const pick = (n) => { let r = hash1(id * 31 + 7 + n * 1013) * tot; for (const m of MIX) { r -= m[1]; if (r <= 0) return m[0]; } return 'sedan'; };
-    let t = pick(0);
-    for (let n = 1; n < 6 && by.some((o) => o.type === t); n++) t = pick(n);
+    let t = p.type || pick(0);
+    for (let n = 1; !p.type && n < 6 && by.some((o) => o.type === t); n++) t = pick(n);
     const c = CARS[t];
     let x = p.x, z = p.z, h = p.heading, M;
     if (p.bay) {
@@ -85,11 +87,17 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     const hex = c.col[Math.floor(hash1(id * 17 + 3) * c.col.length)];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), 42);
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
     slots.push(s); taken.push(s);
     if (p.bay) st.street++; else st.lot++;
   });
   st.slots = slots.length;
+  // רכבי התצוגה שמאחורי חלונות הראווה (landmarks.js: vitrine) — תפאורה בלבד: לא נפגעים ולא נכנסים אליהם
+  for (const s of env.showCars || []) {
+    const id = s.type + s.hex, k = kindOf('show:' + id, () => showPart(s.type, s.hex, true, P));
+    if (set.lod[k] == null) set.setLod(k, kindOf('show-far:' + id, () => showPart(s.type, s.hex, false, P)), 30);
+    set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), 0, -Math.cos(s.h), 0), null, CLS_CAR, false);
+  }
   return { slots, st, ...runtime(slots, set, env) };
 }
 
