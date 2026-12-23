@@ -24,8 +24,20 @@
 | 57 | r4-island | אי בצורת דקל עם מגדלור, וגשר תלוי אדום מעל המפרץ | src/systems/city/island/* |
 | 58 | r4-bridges | גשר מיתרים עם הרכבת, וגשר מגדלים שנפתח לאוניות בנמל | city/bridges.js, city/rail.js (מסלול), src/systems/city/bigbridges/* |
 | 59 | r4-fortress | מבצר על ההר עם הרכבל, ומגדל שעון בכיכר | src/systems/city/fortress/*, clocktower/*, city/cablecar |
-| 60 | r4-review-story | ביקורת: כל 30 המשימות וכל העבודות, כמו שחקן, ותיקון | missions/*, data/story, data/jobs |
+| 60 | r4-review-story | ביקורת כמו שחקן: כל 30 המשימות (הממצאים עוברים ל-65–68), ותיקון של העבודות, משימות הצד ומשימות הצמיחה | missions/jobs/*, side.js, data/jobs, data/story/side.json, missions_growth.json |
 | 61 | r4-review-world | ביקורת: תנועה, משטרה, רכבים (נהיגה), ממשק, מוסך, שמירה, ותיקון | traffic (התנהגות), police, vehicles (נהיגה), ui/*, economy |
+| 62 | r4-inside-kit | ערכת חדרים משותפת לכל המבנים + פנים: בית החולים, מטה המשטרה, תחנת הכיבוי | src/systems/city/rooms/kit*, rooms/hospital*, police*, fire* |
+| 63 | r4-inside-civic | פנים: קול טורבו, העירייה, הארכיון, מוזיאון המדע, היכל התערוכות | src/systems/city/rooms/radio*, cityhall*, archive*, museum*, expo* |
+| 64 | r4-inside-towers | פנים: מלון המפרש, מגדלי התאומים, מגה־מוטורס, המגדלור, השוק, תחנות הדלק, הנמל והמרינה | src/systems/city/rooms/hotel*, twins*, mega*, lighthouse*, market*, fuel*, port* |
+| 65 | r4-ch12 | פרקים 1–2 (משימות 1–10): אמיתי וזורם | data/story/missions_ch1.json, missions_ch2.json, src/systems/missions/actions/ch1*, ch2* |
+| 66 | r4-ch34 | פרקים 3–4 (משימות 11–20): אמיתי וזורם | data/story/missions_ch3.json, missions_ch4.json, actions/ch3*, ch4* |
+| 67 | r4-ch56 | פרקים 5–6 (משימות 21–30): אמיתי וזורם | data/story/missions_ch5.json, missions_ch6.json, actions/ch5*, ch6* |
+| 68 | r4-story-flow | מנוע הסיפור: מעברים, סרטונים, מצלמה, שיחות, משחק של הדמויות, והקלטת כל השורות החדשות | src/systems/missions: engine.js, steps.js, comms.js, brief.js, story.js, driver.js; data/voices |
+
+## תוספת של הבעלים (23.12, אחר כך)
+"יש גם את כל מבנים החדשים הקימים שצריך שיהיה להם פנים, ואת הפרקים במשחק שהכל יהיה אמיתי ויזרום כמו שצריך, זה עדיין ממש לא שם. אני נוסע ולא יהיה זמין עד הערב או מחר בבוקר, אז הכל חייב לזרום לבד. יש המון מכסה."
+- לכן נוספו מכונות 62–68. הבעלים לא זמין: לא עוצרים בשביל שאלה. מחליטים, רושמים בדוח, וממשיכים.
+- פנים של מבנים: ערכת החדרים של מכונה 62 היא הבסיס גם ל-54, 63, 64. לא בונים ערכה שנייה.
 
 ## קרקע למקומות החדשים (56–59)
 כל מכונה בוחרת מקום פנוי ב-data/world לפי המפה (`tools/mapview`), בלי לדרוס כבישים, משימות ונקודות קיימות, ורושמת אותו כאן בדחיפה הראשונה כדי שהאחרות לא יבחרו אותו:
