@@ -160,7 +160,7 @@ const FB = /* glsl */`
   if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
     vec3 o = outdoors(V);
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
-    diffuseColor.rgb = (o + gl * uDay * step(kd, 1.5)) * 0.62;
+    diffuseColor.rgb = (o + gl * uDay * step(kd, 1.5)) * 0.72;
   } else {
     vec2 luv = (vLoc.xz + nn.xz * 0.24 - uLRect.xy) * uLRect.zw;
     vec4 L = texture(uLight, luv);

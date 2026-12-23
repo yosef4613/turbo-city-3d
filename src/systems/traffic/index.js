@@ -6,6 +6,7 @@
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
 import * as THREE from 'three';
 import { buildNet, pointAt, project } from './lanes.js';
+import { HARBOR, TB } from '../../shared/bigbridges.js';
 import { createDriver, sigState, idm } from './drive.js';
 import { createTransit } from './transit.js';
 import { createHeads } from './heads.js';
@@ -273,7 +274,7 @@ export default function create() {
     if (visible(slot.x, slot.z) && d < (initial ? 120 : sc.hidden)) return false;
     if (excluded(slot.x, slot.z)) return false;
     const lane = net.lanes[slot.lane];
-    if (lane.blocked) return false;
+    if (lane.blocked || (lane.gateS !== undefined && HARBOR.closed)) return false;
     if (maxDistW < 0) { maxDistW = 0; for (const k in cfg.districts) maxDistW = Math.max(maxDistW, cfg.districts[k]); }
     const maxW = maxDistW;
     const w = cfg.districts[lane.district] ?? 1;
@@ -984,6 +985,7 @@ export default function create() {
       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
       net = buildNet(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } });
       markBlocked(net, ctx.api('city'));
+      markHarborGate(net, roads.roads);
       for (let i = 0; i < net.signals.length; i++) {
         const sg = net.signals[i];
         const cyc = sg.g[0] + sg.g[1] + 10;
@@ -1135,6 +1137,14 @@ export default function create() {
 
 // נתיבים שקופסאות ההתנגשות של city (collidersNear) נכנסות אליהם — לא מופיעים בהם ומעדיפים לא לפנות אליהם.
 // (בגיבוי של city הקופסאות הן המלבן החוסם של הבניין, ולפעמים נכנסות לכביש צר.)
+// (r4-bridges) קווי העצירה של גשר המגדלים (shared/bigbridges.js): gateS — המרחק על הנתיב שבו עוצרים כשהמחסום סגור
+function markHarborGate(net, roads) {
+  const ei = roads.edges.findIndex((e) => e.bridgeType === 'bascule');
+  if (ei < 0) return;
+  const o = { s: 0, d: 0, i: 0, dist: 0 };
+  for (const ln of net.lanes) if (ln.edge === ei && ln.kind === 'road') ln.gateS = project(ln, TB.x, ln.dir > 0 ? TB.stopN : TB.stopS, null, o).s;
+}
+
 function markBlocked(net, city) {
   if (!city || !city.collidersNear) return;
   let n = 0;
