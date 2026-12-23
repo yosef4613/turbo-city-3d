@@ -223,12 +223,12 @@ export function createSystems({ registry, bus, makeCtx, params }) {
 
   // הכנה לפני שמסך הטעינה נעלם (למשל קומפילציית שיידרים מראש — render). לא חובה; כשל כאן לא מעביר לגיבוי.
   // סבב 6 (r6-flow): קודם כל המערכות הרגילות במקביל (טעינת נכסים, אטלסים — מוסיפות אובייקטים לסצנה), ורק אחריהן
-  // המאוחרות (render — קומפילציה של כל מה שכבר בסצנה). לכל prewarm — תקרת זמן (timeoutMs), כדי לא לתקוע את הטעינה.
+  // המאוחרות (render — קומפילציה של כל מה שכבר בסצנה). לכל prewarm — תקרת זמן (timeoutMs, או prewarmMs של המערכת), כדי לא לתקוע את הטעינה.
   async function prewarmAll(onProgress, timeoutMs = 15000) {
     const out = {};
     const run = (e) => {
       let to = 0;
-      const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, timeoutMs); });
+      const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, e.impl.prewarmMs || timeoutMs); });
       return Promise.race([Promise.resolve().then(() => e.impl.prewarm()), t])
         .then((v) => { out[e.id] = v; }, (err) => { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); })
         .finally(() => clearTimeout(to));
