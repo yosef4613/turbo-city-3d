@@ -172,6 +172,8 @@ const g = await ev(() => {
   const T = window.__TC3D, f = window.__f;
   f.M.start('m12', { force: true, from: 1 }); T.step(5);
   const p = f.P.position(); if (!f.P.vehicle()) { const v = f.V.spawn('sedan', { x: p.x + 3, z: p.z, heading: 0 }, { driver: 'none' }); f.P.enter(v, true); T.step(30); }
+  // רחוק מהמקום נוסעים אליו; ליד המקום (20 מ') — "צא מהרכב"
+  const t0 = (f.M.active() || {}).target; if (t0 && f.P.vehicle()) { f.P.teleport(t0.x + 20, t0.z, 0); T.step(40); }
   const x = f.M.active(); return x && { need: x.need, target: x.target };
 });
 ok('ו. "צא מהרכב" — הסמן נשאר על היעד', g && g.need === 'foot' && !!g.target, JSON.stringify(g));
