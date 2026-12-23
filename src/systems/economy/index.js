@@ -1,15 +1,14 @@
 // כסף ומוסך (economy) — המערכת המלאה. החוזה: PLAN.md סעיף 12.9. הנתונים: data/economy/econ.json.
 // הכסף (הכנסות והוצאות עם סיבה והיסטוריה), המוסך של טורבו (שדרוגים 3 רמות, תיקון, צבע, קניית רכבים — עם תצוגה לפני קנייה),
-// 10 העסקים (קופה שמתמלאת לפי שעת משחק ונאספת), 5 העבודות (שכר לפי מרחק/זמן/מקום, XP ודרגות), פתיחת יכולות לפי הסיפור.
+// הנכסים לקנייה (holdings.js: 45 נכסים ו-4 חברות, הרשימה ב-assets.js), 5 העבודות (שכר לפי מרחק/זמן/מקום, XP ודרגות), פתיחת יכולות לפי הסיפור.
 // לא נוגעת ב-DOM: המסך של המוסך הוא של ui (אפליקציית המוסך בטלפון) — כאן הנתונים (garageView) והפעולות.
 // התצוגה לפני קנייה: רכב תצוגה על "במה מסתובבת" מול המוסך (vehicles.spawn + teleport) ומצלמה עליו (player.cameraCut).
-import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, tillAfter, partEffect, statBars, damage01 } from './model.js';
+import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars, damage01 } from './model.js';
+import { createHoldings } from './holdings.js';
 import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
 const HIST_MAX = 40;
-// עסק שהוחלף בין גרסאות (אותו מקום, מחיר והכנסה) — מי שקנה אותו לפני v2.0.4 מקבל את החדש ולא מאבד את הכסף
-const BIZ_RENAMED = { cinema: 'books' };
 const TAKE_R = 60;    // מ' — רכב שלך שקרוב אליך: נכנסים אליו במקום; רחוק יותר — מביאים אותו למוסך
 const TOW_FEE = 150;  // גרירה ותיקון של רכב שלך שהושבת או טבע (כמו player/rescue.js)
 const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
@@ -28,7 +27,7 @@ export default function create() {
   const unlockedSet = new Set();
   const up = { engine: 0, brakes: 0, grip: 0, nitro: 0 };
   const ownedCars = new Set(); // מזהי דגמים (econ.vehicles.list) + 'story:<key>'
-  const biz = {}; // id → {owned, till, earned}
+  let hold = null; // הנכסים — holdings.js
   const jobs = {}; // id → {xp, count, earned}
   const done = new Set(); // משימות שהסתיימו (למתנות ולפרק)
   let chapter = 1;
@@ -97,71 +96,6 @@ export default function create() {
     if (!vid) return;
     call('vehicles', 'setUpgrades', vid, { ...up });
     appliedKey = vid + ':' + PARTS.map((p) => up[p]).join('');
-  }
-
-  // ---------- עסקים ----------
-  const bizCfg = (id) => cfg.businesses.list.find((b) => b.id === id) || null;
-  const bizState = (id) => biz[id] || (biz[id] = { owned: false, till: 0, earned: 0 });
-  let bizLoc = null; // id → {x, z, building}
-  function locateBusinesses() {
-    const w = api_('world');
-    const data = call('world', 'data');
-    const poiOf = (id) => call('world', 'poi', id);
-    if (!w || typeof w.poi !== 'function') return null;
-    const out = {};
-    const used = new Set();
-    const blds = data && Array.isArray(data.buildings) ? data.buildings : [];
-    for (const b of cfg.businesses.list) {
-      const p = poiOf(b.poi);
-      if (!p) continue;
-      let pick = null;
-      // הבניין של ה-POI עצמו קודם (הקניון, תחנת הדלק), אחרת הבניינים הקרובים עם use מתאים.
-      // בניין של POI אחר (המוסך, העירייה…) — אף פעם.
-      const near = [];
-      for (const bl of blds) {
-        if (!bl.poly || !bl.poly.length || used.has(bl.id)) continue;
-        if (bl.poi && bl.poi !== b.poi) continue;
-        const own = bl.poi === b.poi;
-        if (!b.use.includes(bl.use) && !(own && b.use.includes('landmark'))) continue;
-        let cx = 0, cz = 0;
-        for (const q of bl.poly) { cx += q[0]; cz += q[1]; }
-        cx /= bl.poly.length; cz /= bl.poly.length;
-        const d = Math.hypot(cx - p.x, cz - p.z);
-        if (d < 160) near.push({ id: bl.id, x: cx, z: cz, d: own ? -1 : d });
-      }
-      near.sort((a, c) => a.d - c.d);
-      pick = near[Math.min(b.pick || 0, near.length - 1)] || null;
-      if (pick) used.add(pick.id);
-      out[b.id] = pick ? { x: Math.round(pick.x * 10) / 10, z: Math.round(pick.z * 10) / 10, building: pick.id } : { x: p.x + (b.pick || 0) * 22, z: p.z, building: null };
-    }
-    return out;
-  }
-  const loc = (id) => { if (!bizLoc) bizLoc = locateBusinesses(); return (bizLoc && bizLoc[id]) || null; };
-
-  function accrue(hours) {
-    if (!(hours > 0)) return;
-    for (const b of cfg.businesses.list) {
-      const s = biz[b.id];
-      if (!s || !s.owned) continue;
-      const prev = s.till;
-      s.till = tillAfter(b, s.till, hours, cfg.businesses.tillHours);
-      const cap = b.income * cfg.businesses.tillHours;
-      if (prev < cap && s.till >= cap) ctx.emit('business:full', { id: b.id, till: Math.round(s.till) });
-    }
-  }
-
-  function collectOne(id, remote) {
-    const b = bizCfg(id), s = biz[id];
-    if (!b || !s || !s.owned) return 0;
-    let amount = Math.floor(s.till);
-    if (amount <= 0) return 0;
-    s.till -= amount;
-    if (remote) amount = Math.floor(amount * (1 - cfg.businesses.remoteFee));
-    if (amount <= 0) return 0;
-    s.earned += amount;
-    change(amount, 'business:' + id, 'business');
-    ctx.emit('business:income', { id, amount });
-    return amount;
   }
 
   // ---------- עבודות ----------
@@ -437,52 +371,6 @@ export default function create() {
       };
     },
 
-    // --- עסקים ---
-    businesses() {
-      return cfg.businesses.list.map((b) => {
-        const s = biz[b.id] || { owned: false, till: 0, earned: 0 };
-        const l = loc(b.id);
-        const reason = s.owned ? null : lockReason(null, b.chapter, b.price);
-        return {
-          id: b.id, name: b.name, price: b.price, income: b.income, owned: !!s.owned, poi: b.poi,
-          brand: b.brand, type: b.type, kind: b.kind, colors: b.colors, slogan: b.slogan, note: b.note, chapter: b.chapter,
-          till: Math.floor(s.till), cap: b.income * cfg.businesses.tillHours, earned: Math.round(s.earned), sell: Math.round(b.price * cfg.businesses.sell),
-          available: !s.owned && !reason, reason, x: l ? l.x : null, z: l ? l.z : null, building: l ? l.building : null,
-        };
-      });
-    },
-    buyBusiness(id) {
-      const b = bizCfg(id);
-      if (!b || bizState(id).owned || lockReason(null, b.chapter, b.price)) return false;
-      change(-b.price, 'business:buy:' + id, 'business');
-      const s = bizState(id);
-      s.owned = true; s.till = 0;
-      ctx.emit('business:bought', { id });
-      return true;
-    },
-    sellBusiness(id) {
-      const b = bizCfg(id), s = biz[id];
-      if (!b || !s || !s.owned) return false;
-      collectOne(id, false);
-      s.owned = false; s.till = 0;
-      change(Math.round(b.price * cfg.businesses.sell), 'business:sell:' + id, 'business');
-      ctx.emit('business:sold', { id, price: Math.round(b.price * cfg.businesses.sell) });
-      return true;
-    },
-    // איסוף הקופה. בלי id — כל העסקים. ליד העסק — הכול; מרחוק (remote, מהטלפון) — בעמלה של 10%
-    collect(id, opts = {}) {
-      const ids = id ? [id] : cfg.businesses.list.map((b) => b.id);
-      let total = 0;
-      const pos = call('player', 'position');
-      for (const k of ids) {
-        const l = loc(k);
-        const near = !!(pos && l && Math.hypot(pos.x - l.x, pos.z - l.z) <= cfg.businesses.collectRadius);
-        if (!near && !opts.remote) continue;
-        total += collectOne(k, !near);
-      }
-      return total;
-    },
-
     // --- עבודות ---
     jobs() {
       return Object.entries(cfg.jobs.list).map(([id, j]) => {
@@ -563,7 +451,7 @@ export default function create() {
     // קודם שינה עד הבוקר מילאה את כל הקופות בבת אחת — ושינה חוזרת נתנה כסף בלי סוף
     const h = Math.max(0, Math.min(1, a - lastAbsHour));
     lastAbsHour = a;
-    accrue(h);
+    hold.accrue(h);
   }
 
   // ---------- המערכת ----------
@@ -582,7 +470,8 @@ export default function create() {
           if (ch.missions && ch.missions.length) lastOfChapter.add(ch.missions[ch.missions.length - 1]);
         }
       }
-      for (const b of cfg.businesses.list) biz[b.id] = { owned: false, till: 0, earned: 0 };
+      hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
+      Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
       ctx.on('clock:hour', onHour);
       ctx.on('mission:completed', onMissionCompleted);
@@ -610,7 +499,7 @@ export default function create() {
         const ms = ctx.status('missions');
         freeRoam = !ctx.test && ms !== 'ok';
       });
-      if (ctx.test && ctx.params.get('test') === 'economy') demo = createDemo(ctx, api, { cfg, quote, state: () => ({ up, money, biz, jobs }) });
+      if (ctx.test && ctx.params.get('test') === 'economy') demo = createDemo(ctx, api, { cfg, quote, state: () => ({ up, money, biz: hold.biz, jobs }) });
     },
     update() {
       tick++;
@@ -625,18 +514,13 @@ export default function create() {
       // איסוף אוטומטי של הקופה כשעוברים ליד עסק שלך (פעם בשנייה)
       if (tick % 60 === 0) {
         const p = call('player', 'position');
-        if (p) for (const b of cfg.businesses.list) {
-          const s = biz[b.id];
-          if (!s || !s.owned || s.till < 1) continue;
-          const l = loc(b.id);
-          if (l && Math.hypot(p.x - l.x, p.z - l.z) <= cfg.businesses.collectRadius) collectOne(b.id, false);
-        }
+        if (p) hold.passBy(p);
       }
     },
     save() {
       return {
         v: 1, money, unlocked: [...unlockedSet], up: { ...up }, cars: [...ownedCars],
-        biz: Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: !!s.owned, till: Math.floor(s.till), earned: Math.round(s.earned) }])),
+        biz: hold.save(),
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         paint: { ...carPaint }, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
@@ -648,7 +532,7 @@ export default function create() {
       if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
-      if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id] || s.biz[Object.keys(BIZ_RENAMED).find((k) => BIZ_RENAMED[k] === b.id)]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
+      if (s.biz) hold.load(s.biz);
       if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }
@@ -670,7 +554,7 @@ export default function create() {
       }
     },
     snapshot() {
-      const owned = Object.entries(biz).filter(([, s]) => s.owned);
+      const owned = Object.entries(hold.biz).filter(([, s]) => s.owned);
       return {
         money, chapter: cur(), freeRoam, up: { ...up },
         unlocked: [...unlockedSet].sort(),

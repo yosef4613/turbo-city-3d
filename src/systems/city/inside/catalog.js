@@ -49,7 +49,8 @@ export const CATALOG = {
   hotel: { room: 'hotel', items: [['ארוחת בוקר', 55], ['עיתון', 12]], do: ['night'], say: 'ברוך הבא למלון. חדר ללילה?' },
 };
 CATALOG.hotel2 = CATALOG.seahotel = CATALOG.hostel = CATALOG.hotel;
-CATALOG.lakec = CATALOG.coastcafe; CATALOG.marina = CATALOG.boatrental;
+CATALOG.lakec = CATALOG.coastcafe;
+CATALOG.lakek = { room: 'grocery', items: [['מים', 8], ['ארטיק', 12], ['לימונדה', 14], ['אוכל לברווזים', 6], ['חטיף', 12]], say: 'משהו קר? האגם ממש כאן.' }; CATALOG.marina = CATALOG.boatrental;
 void COFFEE;
 export const entryOf = (brand) => CATALOG[brand] || null;
 

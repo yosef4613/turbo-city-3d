@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { quoteJob, rankOf } from '../../src/systems/economy/model.js';
+import { ASSETS } from '../../src/systems/economy/assets.js';
+import { quoteJob, rankOf, priceOf } from '../../src/systems/economy/model.js';
 import { PRICES as HOME } from '../../src/systems/home/house8/levels.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -60,7 +61,7 @@ const extraPerSideMin = (extraSide * 0.7) / totalSideMin;
 const U = cfg.upgrades.parts;
 const upgradeItems = [];
 for (const part of cfg.upgrades.order) for (const L of U[part].levels) upgradeItems.push({ key: `${part}${L.level}`, kind: 'upgrade', part, level: L.level, price: L.price, unlock: L.unlock, chapter: L.chapter || 1, name: `${U[part].name} ${L.level} — ${L.name}` });
-const bizItems = cfg.businesses.list.map((b) => ({ key: 'biz:' + b.id, kind: 'business', id: b.id, price: b.price, chapter: b.chapter, unlock: 'garage', income: b.income, name: b.name }));
+const bizItems = ASSETS.map((b) => ({ key: 'biz:' + b.id, kind: 'business', id: b.id, price: priceOf(cfg, b), chapter: b.chapter, unlock: 'garage', income: b.income, name: b.name }));
 const carItems = cfg.vehicles.list.filter((v) => v.price > 0).map((v) => ({ key: 'car:' + v.id, kind: 'vehicle', id: v.id, price: v.price, chapter: v.chapter, unlock: 'garage', name: v.name }));
 const FULL = process.argv.includes('--full');
 const growth = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/garage/growth.json'), 'utf8')).stages;
