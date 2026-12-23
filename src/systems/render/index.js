@@ -220,7 +220,7 @@ export default function createRender() {
 
     // הערפל / האופק
     setLin(fogC, L.fog);
-    const ocBright = (0.075 + 0.925 * Math.pow(day, 0.8)) * (1 - 0.25 * Math.min(1, W.rain));
+    const ocBright = (0.075 + 0.925 * Math.pow(day, 0.8)) * (1 - 0.25 * Math.min(1, W.rain)) * (1 - 0.3 * clamp01((oc - 0.8) / 0.12)); // סערה — כהה מגשם רגיל
     tmpC.copy(OVERCAST).multiplyScalar(ocBright);
     if (W.fog > 0.002) tmpC.lerp(tmpC2.set(0xc9cfd3).multiplyScalar(ocBright), 0.6);
     fogC.lerp(tmpC, Math.min(1, oc * 1.05));
@@ -664,11 +664,12 @@ export default function createRender() {
       const prev = wx.S.kind;
       if (!KINDS.includes(kind)) return;
       wx.S.manualUntil = absHours() + 3;
+      if (transitionSec <= 0) envDirty = true; // החלפה מיידית — גם השמיים האפויים מיד (בלי תפר בין פאות)
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
     // הבזק ברק עכשיו, מול המצלמה (צילומים, משימות); visible=false — רק הבזק בעננים
-    strike(visible = true) { camera.getWorldDirection(waterFwd); bolts.strike(Math.atan2(waterFwd.x, waterFwd.z), viewFov(), visible); },
+    strike(visible = true) { camera.getWorldDirection(waterFwd); bolts.strike(Math.atan2(waterFwd.x, waterFwd.z), viewFov(), visible, true); },
     rainbow: () => Math.round(rainbow * 100) / 100,
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
@@ -901,7 +902,10 @@ export default function createRender() {
 
       if (probe) probe.open();
       updateEnv(false);
-      if (sky.updateCache) sky.updateCache(renderer);
+      if (sky.updateCache) {
+        // במעבר מזג אוויר קצר — פאה בכל פריים (אחרת רואים מדרגת בהירות בין פאות הקובייה)
+        for (let i = wx.S.t < 1 && wx.S.dur <= 30 ? 3 : 1; i > 0; i--) sky.updateCache(renderer);
+      }
       sky.mesh.position.copy(camera.position);
       // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
       sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));

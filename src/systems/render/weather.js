@@ -161,7 +161,7 @@ void main() {
 		mv += ( side * position.x + up * ( position.y * 0.5 + 0.28 ) ) * size * k;
 		vS.y = t;
 		// כמה הטבעת שטוחה: גובה המצלמה מעל הנקודה חלקי המרחק
-		vC = vec4( tcLight( aA.xyz + vec3( 0.0, 0.1, 0.0 ) ), uOpacity * 0.85 * ( 1.0 - smoothstep( 16.0, 30.0, dist ) ) / k );
+		vC = vec4( tcLight( aA.xyz + vec3( 0.0, 0.1, 0.0 ) ), uOpacity * ( 1.0 - smoothstep( 16.0, 30.0, dist ) ) / k );
 		vS.x = 3.0 + clamp( ( cameraPosition.y - aA.y ) / dist, 0.12, 0.9 );
 		vec4 clip = projectionMatrix * vec4( mv, 1.0 );
 		// העומק מעט קרוב יותר: הכביש מצויר ~0.1 מ' מעל הקרקע של world, והמדרכה עוד קצת
@@ -342,9 +342,9 @@ export function createRain(count = 3000, splashes = 200) {
 export function createLightning() {
   const L = { flash: 0, bolt: new THREE.Vector4(1, 0, 0, 0) };
   let next = 2.5, again = -1, power = 1;
-  function strike(yaw, fov = 1, visible = Math.random() < 0.72) {
-    // yaw — כיוון המבט (atan2(x, z)); 85% בתוך ‎±0.42 מרוחב התמונה, השאר — מסביב
-    const a = yaw + (visible === true && Math.random() < 0.85 ? (Math.random() - 0.5) * 0.84 * fov : (Math.random() - 0.5) * 6.28);
+  function strike(yaw, fov = 1, visible = Math.random() < 0.72, aim = Math.random() < 0.85) {
+    // yaw — כיוון המבט (atan2(x, z)); רובם (aim) בתוך ‎±0.42 מרוחב התמונה, השאר — מסביב
+    const a = yaw + (aim ? (Math.random() - 0.5) * 0.84 * fov : (Math.random() - 0.5) * 6.28);
     L.bolt.set(Math.sin(a), Math.cos(a), 1 + Math.random() * 60, visible ? 1 : 0);
     power = visible ? 0.85 + Math.random() * 0.15 : 0.35 + Math.random() * 0.3;
     L.flash = power;

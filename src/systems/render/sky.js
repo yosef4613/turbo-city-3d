@@ -155,20 +155,6 @@ vec4 tcSkyFull( vec3 dir ) {
 	// העטרה של הירח
 	float md = max( dot( dir, uMoonDir ), 0.0 );
 	c += uMoonColor * ( pow( md, 700.0 ) * 0.16 + pow( md, 40.0 ) * 0.035 ) * uNightMix * ( 1.0 - uOvercast * 0.7 );
-	// קשת אחרי הגשם: 42° מהנקודה שמול השמש; אדום בחוץ, סגול בפנים
-	if ( uRainbow > 0.002 ) {
-		float ang = acos( clamp( - dot( dir, atmoSunDir ), -1.0, 1.0 ) ) * 57.2958;
-		// הספקטרום: אדום (42.4°) → כתום → צהוב → ירוק → כחול → סגול (40°); מחליש מעט את השמיים מתחת — צבע ולא פסטל
-		float t = ( ang - 39.4 ) / 3.9;
-		vec3 rb = clamp( vec3( 1.25 - abs( t - 0.84 ) * 3.4, 1.1 - abs( t - 0.52 ) * 3.9, 1.1 - abs( t - 0.22 ) * 3.9 ), 0.0, 1.0 );
-		rb.r = max( rb.r, 0.45 * clamp( 1.0 - abs( t - 0.1 ) * 7.0, 0.0, 1.0 ) );
-		// הקשת המשנית (51°, בסדר הפוך, חלשה) והשמיים הבהירים בתוך הקשת
-		float t2 = ( 53.6 - ang ) / 5.0;
-		vec3 rb2 = clamp( vec3( 1.0 - abs( t2 - 0.84 ) * 3.4, 1.0 - abs( t2 - 0.52 ) * 3.6, 1.0 - abs( t2 - 0.2 ) * 3.6 ), 0.0, 1.0 );
-		float lum = max( max( c.r, c.g ), c.b ), rk = uRainbow * smoothstep( 0.0, 0.07, up );
-		c *= 1.0 - 0.34 * rk * max( rb.r, max( rb.g, rb.b ) );
-		c += ( rb * 0.72 + rb2 * 0.10 + 0.05 * smoothstep( 40.5, 28.0, ang ) ) * rk * ( 0.12 + 0.62 * lum );
-	}
 	float ca = 0.0;
 	if ( up > 0.012 && uCloud.x > 0.01 ) {
 		// הטלה על כיפה נמוכה: עננים גדולים מעל, נדחסים לקראת האופק
@@ -205,6 +191,20 @@ vec4 tcSkyFull( vec3 dir ) {
 		oc = mix( oc, hor, exp( - up * 5.5 ) );
 		c = mix( c, oc, uOvercast );
 		ca = max( ca, uOvercast );
+	}
+	// קשת אחרי הגשם — הטיפות לפני העננים, אז היא מצוירת מעליהם: 42° מהנקודה שמול השמש; אדום בחוץ, סגול בפנים
+	if ( uRainbow > 0.002 ) {
+		float ang = acos( clamp( - dot( dir, atmoSunDir ), -1.0, 1.0 ) ) * 57.2958;
+		// הספקטרום: אדום בחוץ (42.6°), כתום, צהוב, ירוק, כחול, סגול בפנים (39.8°). ערבוב לצבע ולא רק תוספת אור —
+		// אחרת על שמיים כחולים האדום יוצא ורוד
+		float t = ( ang - 39.0 ) / 4.0;
+		vec3 rb = vec3( smoothstep( 0.42, 0.66, t ) + 0.42 * ( 1.0 - smoothstep( 0.08, 0.30, t ) ), 0.06 + 0.86 * smoothstep( 0.16, 0.44, t ) * ( 1.0 - smoothstep( 0.62, 0.90, t ) ), 0.06 + 0.94 * ( 1.0 - smoothstep( 0.34, 0.60, t ) ) );
+		float lum = max( max( c.r, c.g ), c.b ), rk = uRainbow * smoothstep( 0.0, 0.07, up );
+		// השמיים בתוך הקשת בהירים מעט, והקשת המשנית (51°, סדר הפוך) — חלשה מאוד
+		c += 0.05 * smoothstep( 40.5, 28.0, ang ) * rk * lum;
+		c = mix( c, rb * lum * 1.12, 0.55 * rk * ( 1.0 - 0.3 * ca ) * smoothstep( 0.0, 0.3, t ) * ( 1.0 - smoothstep( 0.78, 1.06, t ) ) );
+		float t2 = ( ang - 49.8 ) / 4.6;
+		c += vec3( 1.0 - smoothstep( 0.2, 0.55, t2 ), smoothstep( 0.1, 0.5, t2 ) * ( 1.0 - smoothstep( 0.5, 0.9, t2 ) ), smoothstep( 0.45, 0.8, t2 ) ) * 0.07 * lum * rk * smoothstep( 0.0, 0.25, t2 ) * ( 1.0 - smoothstep( 0.75, 1.0, t2 ) );
 	}
 	// שארית האובך ממש באופק ומתחתיו — צבע הערפל המלא
 	float hh = 1.0 - smoothstep( -0.01, 0.035, dir.y );
@@ -293,7 +293,11 @@ export function applySky(sky, L, W, { time = 0, fog, overcast, flash = 0, rainbo
   U.uHalo.value = (L.sunInt > 0 || el > -8 ? smooth(-8, 1, el) : 0) * (1 - Math.min(1, oc * 1.15));
   // כיסוי, רכות השוליים, קנה מידה, נוצות
   U.uCloud.value.set(lerp(W.cloud, 1, oc * 0.6), lerp(0.11, 0.2, oc), 0.16, 0.32 * (1 - oc));
-  U.uCloudOff.value.set((time * (0.0007 + W.wind * 0.0014)) % 1, (time * (0.0002 + W.wind * 0.0004)) % 1);
+  // ההיסט נצבר (ולא זמן × רוח): כשהרוח מתחזקת העננים מאיצים — ולא "קופצים" קדימה. עטיפה ב-100: כפולה שלמה של כל קני
+  // המידה של הרעש בשיידר (עטיפה ב-1 הזיזה את הכיסוי בבת אחת)
+  const dt = Math.min(1, Math.max(0, time - (sky.cloudT ?? time - 1)));
+  sky.cloudT = time;
+  U.uCloudOff.value.set((U.uCloudOff.value.x + dt * (0.0007 + W.wind * 0.0014)) % 100, (U.uCloudOff.value.y + dt * (0.0002 + W.wind * 0.0004)) % 100);
   setLin(U.uCloudLit.value, L.cloudLit); setLin(U.uCloudDark.value, L.cloudDark);
   if (overcast) { U.uOvercastColor.value.copy(overcast); U.uCloudLit.value.lerp(A.copy(overcast).multiplyScalar(1.3), oc * 0.8); U.uCloudDark.value.lerp(B.copy(overcast).multiplyScalar(0.8), oc * 0.8); }
   U.uOvercast.value = Math.min(1, smooth(0.3, 0.8, oc));
