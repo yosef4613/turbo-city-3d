@@ -27,10 +27,23 @@ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
   return { x: at[0] + dx * dist, z: at[1] + dz * dist, dir: [dx, dz] };
 }
 
+// הדלתות שבחוץ (side: 'enter'), כדי שמשימה לא תשים חפץ או נקודת עבודה על סף: doorGap(x, z) — המרחק מהפתח הקרוב ביותר (מ')
+const OUTSIDE = new Set();
+export function doorGap(x, z) {
+  let best = Infinity;
+  for (const d of OUTSIDE) {
+    const ax = x - d.x, az = z - d.z, f = ax * d.nx + az * d.nz, side = Math.abs(-ax * d.nz + az * d.nx);
+    best = Math.min(best, Math.hypot(f, Math.max(0, side - d.w)));
+  }
+  return best;
+}
+
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
   const halfW = o.halfW || 1;
+  const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW };
+  if (spot) OUTSIDE.add(spot);
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
   let since = 0, pushT = 0;         // כמה זמן עבר מאז שהדלת הפסיקה להיות דרוכה · כמה זמן דוחפים אותה
   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
@@ -84,6 +97,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; if (signOn) sign(''); },
+    dispose() { off = true; if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
   };
 }
