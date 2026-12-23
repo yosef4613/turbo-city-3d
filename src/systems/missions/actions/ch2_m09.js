@@ -1,10 +1,11 @@
-// משימה 9 — גדעון: ההצעה, ואז, כשיוסף כבר הולך לרכב, "אה, ועוד דבר קטן" — ודגם של המגדלור בארון הזכוכית שלו.
+// משימה 9 מבחוץ (בפנים — ch2_mega.js) — גדעון: ההצעה, ואז, כשיוסף כבר הולך לרכב, "אה, ועוד דבר קטן" — ודגם של המגדלור בארון הזכוכית שלו.
 //   { type: 'called_back', who, dist, lines } — הולכים אל הרכב; כשמתרחקים — הדמות קוראת אחריך, מתקרבת ומדברת.
 //   HOOK של הנסיעה חזרה: רכב אפור יוצא אחריך ממגה־מוטורס, ונעלם אחרי חצי דרך (רמז למשימה 13).
 import * as THREE from 'three';
 import { box, cyl, mat, groundY, sceneGroup } from '../jobs/fx.js';
 import { registerProps, makeProp, canvasTex, plane, text } from './props.js';
 import { npcOf, player, D, headingOf, fwdX, fwdZ } from './ch1_kit.js';
+import { roomsOf } from './ch1_rooms.js';
 import { createDriver } from '../driver.js';
 import { runLengths, progressOn } from '../roadnet.js';
 
@@ -90,7 +91,9 @@ function hall(E, g) {
 function hallOff() { if (HALL) { HALL.root.userData.dispose(); HALL = null; } }
 
 let SET = null; // { g, p, at }
-function office(M, E) {
+// הפנים של מגה־מוטורס זמינים (ch2_mega.js) — שום דבר מזה לא מוצב בחוץ
+export function office(M, E) {
+  if (!M.noRooms && roomsOf(E, 'mega')) { clear(); return; }
   const N = npcOf(E), poi = E.api('world').poi('mega_motors');
   if (!N || !poi) return;
   if (!N.get('gideon')) N.scene('gideon', { poi: 'mega_motors' });
