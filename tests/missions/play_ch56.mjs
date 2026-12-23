@@ -187,7 +187,7 @@ async function play(id) {
   // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
   let s = await st(), w = 0;
   const step0 = STEP0 && id === FROM;
-  while (!(s.a && s.a.id === id) && w < 9000) {
+  while (!(s.a && s.a.id === id) && w < 24000) {
     await run(60); w += 60; s = await st();
     if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev((old) => { const M = window.__TC3D.api('missions'); if (old) M.complete(); else M.abort(); }, s.a.id < FROM); continue; } // משימה מוקדמת שנשארה פתוחה מהדילוג — מסיימים
     if (step0 && s.avail.some((a) => a.id === id)) break;
