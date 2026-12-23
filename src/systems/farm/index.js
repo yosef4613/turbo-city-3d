@@ -286,6 +286,8 @@ export default function create() {
     tractor: () => (T ? { vid: T.vid, down: tool.down, kind: tool.kind } : null),
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
     grow(sec = 600) { R.tick(sec); return R.S.clock; },
+    // לצילומים ולבדיקות: כל החלקות בשלב k (1–4), כל חלקה עם הגידול שלה
+    debugStage(k) { const g = [0, 0.1, 0.4, 0.8, 1.01][k] || 0; for (const s of R.plots.values()) { const c = R.byId[s.crop || s.p.def]; s.op = null; s.crop = c.id; s.phase = 'growing'; s.planted = R.S.clock - c.grow * g; s.ready = s.planted + c.grow; s.rev++; } R.bump(); return k; },
     draw: () => ({ ...(draw ? draw.info : {}), visible: !!(draw && draw.group.visible), site: siteOn, dist: Math.round(dist) }),
   };
 

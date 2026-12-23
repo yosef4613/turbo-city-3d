@@ -155,6 +155,6 @@ export function createRules(cfg) {
     S, plots, crops, byId, cfg, get: (id) => plots.get(id) || null, tick(sec) { if (sec > 0) S.clock += sec; }, reset,
     phase, stage, progress, isReady, need, fits, cropsFor, can, begin, cover, coverTo, finish, done01, total, handSec,
     left: (s) => (s.phase === 'growing' ? Math.max(0, Math.ceil(s.ready - S.clock)) : 0),
-    applesRipe, pickApples, item, priceOf, addSeeds, take, save, load, get rev() { return rev; },
+    applesRipe, pickApples, item, priceOf, addSeeds, take, save, load, get rev() { return rev; }, bump() { for (const s of plots.values()) touch(s); },
   };
 }
