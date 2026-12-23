@@ -16,6 +16,7 @@
 // המימוש: InstancedMesh לכל (סוג × רמת פירוט) עם חומר אחד (MeshStandardMaterial + onBeforeCompile): אטלס עטיפות אחד 2048×2048
 // (שורה לכל עטיפה: הגליל של הפיוזלאז׳, ריבועי צבע, הזנב משני הצדדים — livery_q.js) ותכונת מופע aLiv לשורה.
 // הגלגלים והרגליים — שני InstancedMesh לכל הצי (צמיגים, רגליים) עם קיפול לפי gear; המדחפים — אחד; האורות — THREE.Points אחד.
+// הפרטים (חלונות, דלתות, קווי כנף, מאוורר, זכוכית) — בשיידר לפי aDet, אותם פרטים בשתי הרמות (בלי קפיצה בחלונות).
 // רמות פירוט: מלא עד ~300 מ', פשוט עד ~3 ק"מ, מעבר לזה — מוסתר (אלא אם אורות הנחיתה דולקים).
 // מספר כשהעטיפה לא מתאימה לסוג (מטען / נוסעים) — נבחרת עטיפה מהקבוצה הנכונה לפי אותו מספר.
 import * as THREE from 'three';
@@ -36,7 +37,81 @@ const TABLE = [
 const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
 const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, HYST = 15, D_LOAD = 900;
+const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900;
+
+// ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
+// קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
+const DET_FNS = `
+float tcLine( float d, float w, float px ) { return ( 1.0 - smoothstep( w, w + px, abs( d ) ) ) * min( 1.0, 2.0 * w / px + 0.12 ); }
+float tcBox( vec2 p, vec2 h, float r ) { vec2 q = abs( p ) - h + r; return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r; }
+`;
+const DET_COLOR = `
+  float tcWin = 0.0, tcLit = 0.0, tcGl = 0.0, tcMet = 0.0, tcLogo = 0.0;
+  {
+    vec2 tcF = fwidth( vDet.xy ) + 1e-5;
+    float tcK = vDet.z;
+    if ( tcK > 0.5 && tcK < 1.5 ) {          // חלונות נוסעים
+      vec2 hs = vec2( 0.135, 0.2 ), p = vec2( ( fract( vDet.x ) - 0.5 ) * vDet.w, vDet.y );
+      float px = max( tcF.x * vDet.w, tcF.y ), d = tcBox( p, hs, 0.1 );
+      float far = smoothstep( 0.22, 0.5, tcF.x );
+      float cell = floor( vDet.x ), h = fract( sin( cell * 12.9898 ) * 43758.5453 );
+      float one = 1.0 - smoothstep( -0.5 * px, 0.5 * px, d );
+      float avg = ( 2.0 * hs.x / vDet.w ) * ( 1.0 - smoothstep( hs.y - 0.5 * tcF.y, hs.y + 0.5 * tcF.y, abs( vDet.y ) ) ) * min( 1.0, 2.0 * hs.y / tcF.y );
+      tcWin = mix( one, avg, far );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.45, 0.48 ), 0.6 * ( 1.0 - smoothstep( 0.022, 0.022 + px, abs( d - 0.02 ) ) ) * ( 1.0 - far ) );   // מסגרת בהירה — החלון נקרא גם על פס כהה
+      float shade = step( 0.87, h ) * ( 1.0 - far ) * step( -0.02, p.y );   // תריס מורד בחלק מהחלונות
+      diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.018, 0.028, 0.042 ), vec3( 0.22, 0.23, 0.24 ), shade ), tcWin );
+      tcLit = tcWin * mix( 0.45 + 0.55 * step( 0.28, h ), 0.8, far ) * ( 1.0 - 0.75 * shade );
+      tcWin *= 1.0 - shade;
+    } else if ( tcK > 1.5 && tcK < 2.5 ) {   // דלת: קו מתאר, אשנב וידית
+      float hw = floor( vDet.w + 0.01 ) * 0.05, hh = fract( vDet.w + 0.01 ) * 2.0 - 0.02, px = max( tcF.x, tcF.y );
+      float ln = tcLine( tcBox( vDet.xy, vec2( hw, hh ), 0.13 ), 0.014, px );
+      if ( hh > 0.7 && hw < 0.6 ) {
+        float w = 1.0 - smoothstep( -0.5 * px, 0.5 * px, tcBox( vDet.xy - vec2( 0.0, hh * 0.36 ), vec2( 0.09, 0.14 ), 0.07 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.018, 0.028, 0.042 ), w ); tcWin = w; tcLit = w * 0.8;
+        ln = max( ln, tcLine( tcBox( vDet.xy - vec2( hw * 0.55, -hh * 0.1 ), vec2( 0.1, 0.025 ), 0.02 ), 0.008, px ) );
+      }
+      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.25 + 0.02, ln * 0.8 );
+    } else if ( tcK > 2.5 && tcK < 3.5 ) {   // זכוכית תא הטייס
+      tcGl = 1.0;
+    } else if ( tcK > 3.5 && tcK < 4.5 ) {   // כנף ומייצב: מדפים, מאזנות, ספוילרים, סלאטים
+      float s = vDet.x, c = vDet.y, m = abs( vDet.w ), top = step( 0.0, vDet.w ), px = tcF.y * m, ps = tcF.x;
+      float ln = tcLine( ( c - 0.72 ) * m, 0.016, px ) * step( s, 0.96 );
+      float back = step( 0.72, c ), fr = step( c, 0.13 ) * top;
+      vec4 sp = abs( vec4( s ) - vec4( 0.36, 0.7, 0.95, 0.03 ) );
+      ln = max( ln, back * tcLine( min( min( sp.x, sp.y ), min( sp.z, sp.w ) ), 0.0009, ps ) );
+      ln = max( ln, top * step( 0.05, s ) * tcLine( ( c - 0.13 ) * m, 0.012, px ) );
+      ln = max( ln, fr * step( 0.05, s ) * tcLine( abs( fract( s * 5.0 ) - 0.5 ) / 5.0, 0.0008, ps ) );
+      float sz = top * step( 0.56, c ) * step( c, 0.72 ) * step( 0.1, s ) * step( s, 0.62 );
+      ln = max( ln, 0.7 * sz * max( tcLine( ( c - 0.565 ) * m, 0.012, px ), tcLine( abs( fract( s * 10.0 ) - 0.5 ) / 10.0, 0.0008, ps ) ) );
+      diffuseColor.rgb *= 1.0 - 0.09 * top * back - 0.05 * sz;
+      diffuseColor.rgb *= 1.0 - 0.62 * ln;
+      tcMet = 0.55 * smoothstep( 0.0, 0.01, 0.13 - c ) * top;
+    } else if ( tcK > 4.5 && tcK < 5.5 ) {   // סנפיר — אור הלוגו בלילה
+      tcLogo = 1.0 - 0.55 * clamp( vDet.x, 0.0, 1.0 );
+    } else if ( tcK > 5.5 && tcK < 6.5 ) {   // מאוורר
+      float r = length( vDet.xy ), a = atan( vDet.y, vDet.x ) * vDet.w / 6.2831853 + r * 1.7, px = max( tcF.x, tcF.y ) * vDet.w / 6.2831853 / max( r, 0.1 );
+      float bl = mix( smoothstep( 0.0, 0.75, fract( a ) ) * ( 1.0 - smoothstep( 0.86, 0.98, fract( a ) ) ), 0.42, clamp( px * 1.6, 0.0, 1.0 ) );
+      diffuseColor.rgb *= ( 0.18 + 1.9 * bl ) * ( 1.0 - 0.55 * smoothstep( 0.62, 1.0, r ) );
+      tcMet = 0.5 * bl;
+    } else if ( tcK > 6.5 ) tcMet = 1.0;
+  }
+`;
+// האור: חלונות מוארים בלילה, אור הלוגו על הסנפיר, אור הרחבה, ואור שחוזר מהבטון אל הבטן ביום; בזכוכית — השתקפות שמיים (גם ב-low)
+const DET_LIGHT = `
+  {
+    vec3 tcN = inverseTransformDirection( normal, viewMatrix );
+    float day = 1.0 - uNight;
+    totalEmissiveRadiance += tcLit * uNight * vec3( 1.0, 0.76, 0.46 ) * 1.25;
+    totalEmissiveRadiance += diffuseColor.rgb * ( tcLogo * uNight * 0.55 + uNight * ( 0.05 + 0.05 * tcN.y ) + day * 0.2 * max( 0.0, -tcN.y ) );
+    if ( tcGl > 0.5 ) {
+      vec3 tcR = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
+      vec3 sky = mix( vec3( 0.10, 0.12, 0.13 ), mix( vec3( 0.52, 0.66, 0.80 ), vec3( 0.12, 0.27, 0.52 ), clamp( tcR.y * 1.3, 0.0, 1.0 ) ), smoothstep( -0.06, 0.05, tcR.y ) );
+      float fr = 0.3 + 0.6 * pow( 1.0 - max( 0.0, dot( normalize( vViewPosition ), normal ) ), 3.0 );
+      totalEmissiveRadiance += sky * fr * day + vec3( 0.075, 0.06, 0.042 ) * uNight;
+    }
+  }
+`;
 
 export function createFleet({ ctx, root, layout }) {
   const group = new THREE.Group();
@@ -108,22 +183,25 @@ export function createFleet({ ctx, root, layout }) {
 
   // ---------- החומרים ----------
   const uNight = { value: 0 };
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.42, metalness: 0.18, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = uNight;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute float aWin;\nvarying float vWin;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (aLiv + uv.y) / ${ROWS.toFixed(1)});\n  vWin = aWin;`);
+      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nvarying vec4 vDet;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (aLiv + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying float vWin;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec4 vDet;\n' + DET_FNS)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, clamp( vMapUv, vec2( 0.0 ), vec2( 1.0 ) ) );
   if ( vMapUv.x < 0.0 ) sampledDiffuseColor = vec4( 1.0 );
   diffuseColor *= sampledDiffuseColor;
-#endif`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vWin * uNight * vec3( 1.0, 0.74, 0.42 ) * 1.4;');
+#endif
+${DET_COLOR}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, 0.1, max( tcGl, tcWin ) ); roughnessFactor = mix( roughnessFactor, 0.2, tcMet );')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix( metalnessFactor, 0.75, tcMet );')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DET_LIGHT);
   };
-  mat.customProgramCacheKey = () => 'tc-airport-fleet-1';
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-2';
   const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa7adb3, roughness: 0.35, metalness: 0.6 });
   const propMat = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
@@ -326,14 +404,14 @@ void main() {
       // הגלגלים
       const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
       if (gr > 0.02 && d < D_GEAR) {
-        const fold = (1 - gr) * Math.PI * 0.5;
+        const fold = (1 - gr) * Math.PI * 0.5, gl = d < D_GEAR_FULL ? 0 : 1;   // מעבר ל-140 מ׳ — כן נסע פשוט (gearParts)
         k.gear.legs.forEach((leg, li) => {
           // ציר הקיפול: הראשיים — פנימה (סביב z), האף — קדימה (סביב x)
           if (leg.nose) ax.set(1, 0, 0), qa.setFromAxisAngle(ax, fold);
           else ax.set(0, 0, 1), qa.setFromAxisAngle(ax, leg.x < 0 ? fold : -fold);
           tmpM2.compose(tmpV.set(leg.x, leg.top, leg.z), qa, one).premultiply(it.M);
           for (const part of k.gear.parts) {
-            if (part.leg !== li) continue;
+            if (part.leg !== li || part.lv !== gl) continue;
             if (part.kind === 'tyre') {
               tmpQ.setFromAxisAngle(ax.set(1, 0, 0), -it.spin);
               tmpM3.compose(tmpV.set(part.pos[0], part.pos[1], part.pos[2]), tmpQ, ax.set(part.sc[0], part.sc[1], part.sc[2]));
