@@ -409,29 +409,24 @@
    "giver": "shuki",
    "summary": "המירוץ הגדול על הגשר המואר, מול גדעון — מהכיכר ועד המגדלור. ניצחון, והמגדלור נדלק שוב מעל העיר.",
    "start": {"after": ["m29"], "delay": 30, "time": "night", "nextDay": true, "at": "city_square"},
-   "intro": {
-    "kind": "scene",
-    "lines": [
-     {"id": "m30.01", "char": "mordechai", "text": "טורבו סיטי! קו הזינוק בכיכר העיר. מכאן — דרך הגשר המואר, לאורך המפרץ, ועד המגדלור. מי שמגיע ראשון — מדליק אותו!", "note": "בשידור"},
-     {"id": "m30.02", "char": "gideon", "text": "אחרון, יוסף. מי שמנצח — מנצח. מי שמפסיד — הולך הביתה בשקט."},
-     {"id": "m30.03", "char": "yosef", "text": "אני תמיד הולך בשקט."},
-     {"id": "m30.04", "char": "shuki", "text": "יאללה, יוסף! עכשיו! זה הרגע!"}
-    ]
-   },
    "steps": [
     {
      "id": "m30.s1",
      "type": "race",
+     "stage": "m30.race",
      "hint": "נצח את גדעון במירוץ הגדול — מהכיכר עד המגדלור",
      "route": [
-      "city_square",
+      {"x": 1940, "z": 1765.7, "approx": true, "near": "city_square", "label": "כיכר העיר"},
       {"x": 2010, "z": 1990, "approx": true, "near": "river_bridge_suspension", "label": "העלייה לגשר"},
       "river_bridge_suspension",
       {"x": 2045, "z": 2240, "approx": true, "label": "הירידה מהגשר התלוי"},
       {"x": 1160, "z": 2300, "approx": true, "label": "גשר כביש הטבעת"},
+      {"x": 985, "z": 2268, "approx": true, "label": "טיילת המפרץ"},
+      {"x": 957, "z": 2180, "approx": true, "label": "טיילת המפרץ"},
       "island_bridge",
-      "island_harbor",
-      "lighthouse"
+      {"x": 487, "z": 1872, "approx": true, "near": "island_harbor", "label": "נמל הדייגים"},
+      {"x": 303, "z": 1885, "approx": true, "label": "העלייה למגדלור"},
+      {"x": 262.5, "z": 2056, "approx": true, "near": "lighthouse", "label": "המגדלור"}
      ],
      "laps": 1,
      "mustWin": true,
@@ -441,6 +436,16 @@
       {"char": null, "label": "נהג מירוצים מהפסטיבל", "car": "festival_racer_1", "skill": 0.7},
       {"char": null, "label": "נהג מירוצים מהפסטיבל", "car": "festival_racer_2", "skill": 0.65}
      ],
+     "opening": {
+      "kind": "scene",
+      "lines": [
+       {"id": "m30.01", "char": "mordechai", "text": "טורבו סיטי! קו הזינוק בכיכר העיר. מכאן — דרך הגשר המואר, לאורך המפרץ, ועד המגדלור. מי שמגיע ראשון — מדליק אותו!", "note": "בשידור"},
+       {"id": "m30.02", "char": "gideon", "text": "אחרון, יוסף. מי שמנצח — מנצח. מי שמפסיד — הולך הביתה בשקט."},
+       {"id": "m30.03", "char": "yosef", "text": "אני תמיד הולך בשקט."},
+       {"id": "m30.04", "char": "shuki", "text": "יאללה, יוסף! עכשיו! זה הרגע!"},
+       {"id": "m30.08", "char": "shabtai", "text": "תזכור את הפנייה ליד הכיכר. הוא בולם מוקדם. זה החישוב שלך.", "note": "בקשר"}
+      ]
+     },
      "onLead": {
       "kind": "radio",
       "lines": [
@@ -451,8 +456,17 @@
      "onBehind": {
       "kind": "radio",
       "lines": [
-       {"id": "m30.07", "char": "mordechai", "text": "גדעון ברק לוקח את ההובלה! אבל המירוץ ארוך, והמפרץ עוד לפנינו!"},
-       {"id": "m30.08", "char": "shabtai", "text": "תזכור את הפנייה ליד הכיכר. הוא בולם מוקדם. זה החישוב שלך."}
+       {"id": "m30.07", "char": "mordechai", "text": "גדעון ברק לוקח את ההובלה! אבל המירוץ ארוך, והמפרץ עוד לפנינו!"}
+      ]
+     },
+     "along": {
+      "kind": "msg",
+      "lines": [
+       {"id": "m30.26", "char": "shuki", "text": "ראית?! הוא בלם מוקדם! עכשיו הוא במראה שלך!"},
+       {"id": "m30.27", "char": "shuki", "text": "הוא לפניך. לא נורא! תישאר קרוב, הגשר ארוך."},
+       {"id": "m30.28", "char": "yoni", "text": "אני על גשר האי, מנופף! ראית אותי? אני זה עם שתי הידיים!"},
+       {"id": "m30.29", "char": "rivi", "text": "לפי המפה: עוד 800 מטר. לפי הצעקות של שוקי: פחות."},
+       {"id": "m30.30", "char": "shuki", "text": "המגדלור מולך! הכול עכשיו, יוסף! הכול!"}
       ]
      },
      "onBridge": {
@@ -464,7 +478,8 @@
     },
     {
      "id": "m30.s2",
-     "type": "talk",
+     "type": "scene",
+     "stage": "m30.cliff",
      "hint": "על צוק המגדלור",
      "kind": "scene",
      "lines": [
@@ -477,11 +492,11 @@
     },
     {
      "id": "m30.s3",
-     "type": "talk",
+     "type": "scene",
+     "stage": "m30.light",
      "hint": "הדלק את המגדלור",
      "kind": "scene",
-     "interact": "lighthouse_lever",
-     "cinematic": "lighthouse_on",
+     "skippable": true,
      "lines": [
       {"id": "m30.15", "char": "menashe", "text": "הוא נדלק… הוא נדלק! אבא, סבא — אתם רואים? המגדלור דולק!"},
       {"id": "m30.16", "char": "rivi", "text": "רשמתי: המשימה הושלמה. זאת המשימה הראשונה שאני לא מוסיפה לה הערה."},
@@ -490,9 +505,7 @@
       {"id": "m30.19", "char": "yaakov", "text": "אני יודע הכול על כולם. אבל את זה — לא ציפיתי. כל הכבוד, צוות."},
       {"id": "m30.20", "char": "zeev", "text": "ארבעים שנה חיכיתי לראות את האור הזה. והוא יצא מהמוסך שלי. כלומר, שלך.", "byStage": {"4": {"id": "m30.20b", "char": "zeev", "text": "ארבעים שנה חיכיתי לראות את האור הזה. והוא יצא מהמוסך הקטן שלי — ומהמתחם הגדול שלכם."}}},
       {"id": "m30.21", "char": "yosef", "text": "שלנו."}
-     ],
-     "pose": "pull",
-     "poseTime": 2.6
+     ]
     }
    ],
    "reward": {"money": 5000, "unlock": ["lighthouse_on", "free_roam_after_story"]},
