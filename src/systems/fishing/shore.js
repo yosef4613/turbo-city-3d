@@ -5,7 +5,7 @@
 // הים מצויר אטום (render/water.js), ולכן הדג שמתחת למים הוא צללית כהה על פני המים, והדג עצמו נראה כשהוא שובר את פני המים.
 import * as THREE from 'three';
 import * as F3 from './models/index.js';
-import { createRig, fishingPose, rodDir } from './pose.js';
+import { createRig, fishingPose, fishPlace, rodDir } from './pose.js';
 import { createHud } from './hud.js';
 import { LOST_TEXT } from './fight.js';
 import { todOf, kgText } from './engine.js';
@@ -34,7 +34,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   let R3 = ctx.api('render'), added = false;
   const R = createRig();
   let on = false, S = null, rod = null, rodId = null, tackle = null, tackleKind = null, fish = null, shade = null, root = null;
-  const V = new THREE.Vector3(), V2 = new THREE.Vector3(), tip = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), D = { x: 0, y: 0, z: 0 };
+  const V = new THREE.Vector3(), V2 = new THREE.Vector3(), tip = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), D = { x: 0, y: 0, z: 0 }, PLACE = {};
   const sfx = (id, x, z, v = 1, o) => call('audio', 'play', id, { x, z, volume: v, ...o });
   // בחוף חולי הים המצויר מטפס על מדרגת החול בעשרת המטרים הראשונים (render/water.js · lift)
   function waterY(x, z) {
@@ -425,9 +425,9 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
       fish.flop(S.T, 0.5 + 0.5 * u); putFish(o, lerp(S.landX, V.x, u), lerp(S.landY, V.y, u), lerp(S.landZ, V.z, u), toMe + u * 0.9, 0.1 + 0.25 * u, 0); vis = true;
       mouth(o, 1); lineTo(V2.x, V2.y, V2.z, 0.03);
     } else if (ph === 'show') {
-      R.fishW = clamp(L * 0.24, 0.07, 0.3); R.fishH = clamp(fish.girth.down, 0.02, 0.22);
-      fish.flop(S.T, S.t < 1.6 ? 0.55 : 0.16);
-      V.set(0, 1.14, -0.42).applyMatrix4(root.matrixWorld); let x = V.x, y = V.y, z = V.z, a = toMe - Math.PI / 2;
+      // ההחזקה לפי הגודל: יד אחת, שתיים, או דג כבד קרוב לגוף (pose.js · fishPlace)
+      fish.hold(S.T, S.t < 1.6 ? 0.9 : 0.35); const HP = fishPlace(R, fish, PLACE);
+      V.set(HP.x, HP.y + Math.sin(S.T * 1.5) * 0.008, HP.z).applyMatrix4(root.matrixWorld); let x = V.x, y = V.y, z = V.z, a = HP.yaw - h;
       vis = true;
       if (S.leave > 0.2) {
         const u = ease((S.leave - 0.2) / 0.4);
@@ -438,7 +438,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
           else { const m = (S.leave - 0.6) * 1.7, q2 = at(S.edge + 1.2 + m * m * 0.9 + m); sx = q2.x; sz = q2.z; head = h; sp = 1.3; vis = false; near = clamp(1.7 - (S.leave - 0.6), 0, 1); }
         }
       }
-      if (vis) putFish(o, x, y, z, a);
+      if (vis) putFish(o, x, y, z, a, HP.pitch, HP.roll * (1 - ease((S.leave - 0.2) / 0.4)));
       const lid = S.row.keep && S.leave ? ease(S.leave / 0.3) * (1 - ease((S.leave - 0.75) / 0.25)) : 0; cooler.open(lid);
       if (S.row.keep && S.freed && !S.piled) { S.piled = true; cooler.setFish(api.creel()); }
     }
