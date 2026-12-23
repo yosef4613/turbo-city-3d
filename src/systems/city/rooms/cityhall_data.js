@@ -214,6 +214,9 @@ export const ACTIONS = [
   A('deed_frame', 'council', 'deed_frame', 12.6, 34.2, H, 'לקרוא את השטר', { show: 'saved' }),
   A('ask_mayor', 'office', 'mayor_table', 21, 34.6, H, 'לשאול את ראש העיר', { who: 'mayor' }),
   A('speech', 'office', 'speech_page', 22.6, 32.3, H, 'להציץ בנאום'),
+  A('gallery_view', 'gallery', 'gal_bench_l', 6, 18.1, P, 'להשקיף על האולם'),
+  A('gallery_rest', 'gallery', 'gal_bench_r', -7.4, 20.7, 0, 'לשבת רגע על הספסל'),
+  A('coffee', 'secretariat', 'coffee_corner', -26.6, 37.5, 0, 'להכין כוס קפה'),
   A('events', 'secretariat', 'events_board', -21.5, 37.7, 0, 'לקרוא את לוח האירועים'),
 ];
 
