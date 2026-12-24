@@ -110,7 +110,7 @@ const vignette = {
     P.setControlEnabled(false); cine(true);
     E.api('ui').fade(true, 0); // חיתוך: כולם זזים מאחורי השחור
     const vid = E.pos().vid;
-    if (vid) { P.exit(true); if (s.car) V.teleport(vid, s.car); }
+    if (vid) { P.exit(true); if (s.car) { E.makeRoom(s.car, vid); V.teleport(vid, s.car); } }
     if (s.time) E.setTimeOfDay(s.time);
     P.teleport(a.x, a.z, a.heading || 0);
     const at = (r, f) => ({ x: a.x + Math.cos(a.heading) * r + fwdX(a.heading) * f, z: a.z + Math.sin(a.heading) * r + fwdZ(a.heading) * f });
