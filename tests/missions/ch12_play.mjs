@@ -378,11 +378,13 @@ async function playMission(id) {
   const running = s.a && s.a.id === id; // כבר התחילה לבד (משחק חדש / שרשור)
   // מחכים שתהיה זמינה (delay)
   let waited = 0;
-  while (!running && !s.avail.some((a) => a.id === id) && !(s.a && s.a.id === id) && waited < 60 * 180) { await step(60); waited += 60; s = await st(); }
+  while (!running && !s.avail.some((a) => a.id === id) && !(s.a && s.a.id === id) && waited < 60 * (id === FROM ? 20 : 180)) { await step(60); waited += 60; s = await st(); }
   // עם מעברים (?flow) המשימה מתחילה לבד — או שהטלפון מצלצל ועונים ב-G
   // הקול רץ בזמן אמת והמשחק מהר ממנו: קודם מחכים ששורות הסיום של המשימה הקודמת ייגמרו (עד דקה וחצי אמת), ואז סופרים
   if (FLOW) for (let k = 0; k < 300 && !(s.a && s.a.id === id) && await ev(() => window.__TC3D.api('audio').speaking() || window.__TC3D.api('missions')._comms.busy()); k++) { await page.waitForTimeout(300); await step(20); s = await st(); }
   if (FLOW) for (let k = 0; k < 90 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (!(s.a && s.a.id === id)) await ev(() => { if (/G לענות|G — לחזור/.test(document.body.textContent)) window.__TC3D.input.tap('mission'); }); }
+  // התחלה מאמצע הסיפור: בלי המעברים (שיחה, "למחרת") המשימה הראשונה לא תמיד נפתחת לבד — מתחילים אותה, וממנה הכול במקשים
+  if (id === FROM && !(s.a && s.a.id === id) && !s.avail.some((q) => q.id === id)) { await ev((id) => { const M = window.__TC3D.api('missions'); if (M.active()) M.abort(); M.start(id, { force: true }); }, id); await step(30); s = await st(); notes.push(id + ': התחלה מאמצע הסיפור'); }
   const auto = s.a && s.a.id === id;
   const av = auto ? { x: null } : s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false, 'לא נפתחה אחרי ' + Math.round(waited / 60) + ' שנ׳'); return false; }
