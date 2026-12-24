@@ -869,12 +869,13 @@ export default function create() {
       drv.control(a, Vv);
       // הרכב של השחקן עומד באלכסון בפינה, מולי, ואנחנו מחכים זה לזה: אחרי 5 שנ' נצמד ימינה ועובר לידו אם יש מקום (drive: sqzT).
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
-      if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
+      // וגם כשהוא עומד מיד אחרי צומת, ואנחנו לפניו: "אין מקום ביציאה" (space) — המתנה בלי סוף (pc2: 45 שנ' בסמטאות ליד המוסך)
+      if ((a.reason === 'player' || (a.reason === 'space' && a.blockAgent && a.blockAgent.pseudo && a.blockAgent.ref === 'player')) && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
       else if (a.sqzT > 0) a.sqzT -= dt;
       // אין מקום לעבור (צומת צר, אף מול אף): אחרי 7 שנ' נסוג כ-3 מ' ומשאיר לשחקן מקום לסיים את הפנייה — עד פעמיים, ורק כשפנוי מאחור
       if (a.v > 3) a.giveN = 0;
       else if (a.reason === 'player' && a.jamT > 7 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < 2 && !(a.revT > 0) && cadence(a, 60) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 2.4 : 3; a.revSteer = 0; }
-      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
+      if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && !a.ghost && (a.lane.kind === 'road' ? a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)) : a.sqzT > 0 && a.lane.kind === 'conn')) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
       if (cadence(a, a.yieldT > 0 ? 5 : 20)) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
