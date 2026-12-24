@@ -219,6 +219,17 @@ const SCN = {
       }
     }
   } },
+  // הליכה לאורך חזיתות של חנויות סמוכות: דלת אחת או שתיים (city/inside: seconds), הצילום של החדר, ומעבר מחנות לחנות. יום ולילה
+  shops: { tod: 12, run: async () => {
+    const S = window.__NC, P = S.A('player'), D = S.A('city').inside().doors(), scene = S.A('render').scene(); S.calm(); S.foot(); const T0 = [];
+    for (const d of D) { if (T0.length >= 4) break; const x = d.x + d.nx * 5.5, z = d.z + d.nz * 5.5, q = D.find((e) => e !== d && e.brand !== d.brand && Math.hypot(e.x - x, e.z - z) < 5 && (x - e.x) * e.nx + (z - e.z) * e.nz > 1); if (q && !T0.some((t) => Math.hypot(t[0].x - d.x, t[0].z - d.z) < 60)) T0.push([d, q]); }
+    const two = () => { let v = false; scene.traverseVisible((o) => { if (o.name === 'inside-street-door-2') v = true; }); return v; }, shot = (b) => S.A('city').see().shots.some((k) => k[0] === 'shop:' + b && k[1]);
+    for (const night of [false, true]) { if (night) { S.ph('night'); S.T.setTime(21); S.f(8); }
+      for (const [d, q] of T0) { const tag = (night ? 'night ' : '') + d.brand + '+' + q.brand, ux = -d.nz, uz = d.nx;
+        S.ph('walk ' + tag); P.teleport(d.x + d.nx * 4 - ux * 12, d.z + d.nz * 4 - uz * 12, Math.atan2(ux, -uz)); S.T.input.hold('up'); let seen = 0; for (let i = 0; i < 60; i++) { await S.fa(1, 6); if (two()) seen++; } S.T.input.clear();
+        for (const e of [d, q]) { S.ph('front ' + e.brand + ' ' + tag); P.teleport(e.x + e.nx * 4.5, e.z + e.nz * 4.5, Math.atan2(-e.nx, e.nz)); S.f(4); if (!night) await S.until(200, () => shot(e.brand)); await S.fa(20); if (two()) seen++; S.look(4, 2, 1); }
+        S.note(tag + ': דלת שנייה ב-' + seen + ' פריימים, צולמו ' + [d, q].filter((e) => shot(e.brand)).length + '/2'); } }
+  } },
   skytower: { tod: 12, run: async () => {
     const S = window.__NC, K = S.A('city').skytower(), P = S.A('player'), T = S.T, d = K.door(); S.calm(); S.foot(); const C = () => K.in();
     for (const v of ['1', '2 night']) {
