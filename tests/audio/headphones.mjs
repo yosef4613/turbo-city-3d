@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // אוזניות (מכונה 92): הרדיו גם ברגל. מקלדת אמיתית (?test&run&keys) — כמו שחקן, ושעוני הנגנים עצמם מוכיחים שאין קטיעה.
-//   node tests/audio/headphones.mjs [--no-build] [--part live|talk|places|pod]     (TC3D_DIST=<dir> — הבנייה; בלי --part — כולם, שניים במקביל)
+//   node tests/audio/headphones.mjs [--no-build] [--part live|talk|places|pod|fish]     (TC3D_DIST=<dir> — הבנייה; בלי --part — כולם, שניים במקביל)
 // live, talk: E החוצה מהרכב → שקט; P → רדיו → "שמע באוזניות" → נשמע בהליכה (dB); R ברגל; כניסה ויציאה מרכב בלי קטיעה (שידור חי + יוטיוב,
 //         לפי השעון שלהם: לא חוזר, לא עומד, לא נטען מחדש); דיבור ושיחה מנמיכים; כיבוי; בלי אוזניות — R לא עושה כלום ובחירת תחנה מדליקה.
 // places: בתוך הקניון (חנות) וברכבל; הדגם על הראש (בלי קריאת ציור ובלי שיידר נוספים); שמירה וטעינה, ושמירה ישנה — כבוי.
 // pod:    "קול טורבו" (פודקאסט מוקלט, ‎&kt‎): ממשיך מאותה נקודה ברכב↔רגל, לפי המיקום בפודקאסט.
+// fish:   דגים במזח עם רדיו דולק: האוזניות על הראש, הרדיו ממשיך בכל שלבי הדיג, ושורת סיפור (נחום) ושיחת טלפון מנמיכות אותו.
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +26,7 @@ if (!PART) {
     k.on('close', (c) => { console.log(`--- ${p}\n${out.trimEnd()}`); r(c); });
   });
   const line = async (ps) => { const c = []; for (const p of ps) c.push(await run(p)); return c; };
-  const codes = (await Promise.all([line(['live', 'pod']), line(['talk', 'places'])])).flat();
+  const codes = (await Promise.all([line(['live', 'pod']), line(['talk', 'places', 'fish'])])).flat();
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 
@@ -84,6 +85,10 @@ const got = async (kind) => {
 const exitCar = async () => { await key('KeyE'); return until(() => window.__TC3D.state().player.state !== 'exit' && window.__TC3D.api('player').mode() === 'foot', null, 25000); };
 const enterCar = async () => { await key('KeyE'); return until(() => window.__TC3D.state().player.state === 'drive', null, 25000); };
 
+/* דיבור: הרדיו יורד, ואחריו חוזר */
+const dk = async (o) => { await ev((o) => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); window.__v = T.api('audio').say({ char: 'mordechai', text: 'בדיקה של שיחה ארוכה מספיק כדי לשמוע שהרדיו יורד מתחתיה', ...o }); }, o);
+  const lo = await until(() => window.__TC3D.state().audio.duck < 0.4, null, 9000); await ev(() => window.__TC3D.api('audio').stopVoice(window.__v)); const hi = await until(() => window.__TC3D.state().audio.duck > 0.9, null, 12000); return { lo, hi }; };
+
 try {
   if (PART === 'live' || PART === 'talk') {
    const talk = PART === 'talk';
@@ -112,8 +117,6 @@ try {
    } else {
     await exitCar(); await ev(() => window.__TC3D.api('audio').headphones(true)); await wait(1800); const l1 = await peak('radio', 2000);
     // דיבור ושיחה מנמיכים
-    const dk = async (o) => { await ev((o) => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); window.__v = T.api('audio').say({ char: 'mordechai', text: 'בדיקה של שיחה ארוכה מספיק כדי לשמוע שהרדיו יורד מתחתיה', ...o }); }, o);
-      const lo = await until(() => window.__TC3D.state().audio.duck < 0.4, null, 9000); await ev(() => window.__TC3D.api('audio').stopVoice(window.__v)); const hi = await until(() => window.__TC3D.state().audio.duck > 0.9, null, 12000); return { lo, hi }; };
     const d1 = await dk({}), d2 = await dk({ kind: 'call' });
     ok('דיבור של דמות, ושיחת טלפון — מנמיכים את הרדיו באוזניות, והוא חוזר', d1.lo && d1.hi && d2.lo && d2.hi, { d1, d2 });
     await ev(() => window.__TC3D.api('core').pause()); await wait(1500); const pz = await ev(() => window.__TC3D.api('audio').headphones()); const lp = await peak('radio', 900); await ev(() => window.__TC3D.api('core').resume()); await wait(900); const lr = await peak('radio', 900); ok('חוזרים מההפסקה — הרדיו חוזר', lr > -50, `${lr} dB`);
@@ -126,6 +129,19 @@ try {
     await key('ArrowUp', 40); await key('ArrowUp', 40); await goTo('s_off'); await key('Enter', 80); const f4 = await info();
     ok('"כבוי" בטלפון ברגל — מוריד אותן', !f4.head && f4.st === 'off' && !f4.plate);
    }
+  }
+  if (PART === 'fish') {
+    await open('?test&run&keys&nosave&nomenu&rq=low&seed=3&stream=fail&tod=11'); await page.mouse.click(320, 60);
+    await until(() => window.__TC3D.state().audio.ctx === 'running');
+    await exitCar(); await ev(async () => { const T = window.__TC3D; T.api('audio').pick('kol_turbo'); T.api('player').teleport(854.1, 1094, -Math.PI / 2); await T.api('fishing').load(); }); await wait(1500);
+    let aim = false; for (let i = 0; i < 3 && !aim; i++) { await key('KeyF'); aim = await until(() => window.__TC3D.api('fishing').state().phase === 'aim', null, 5000); }
+    const st = () => ev(() => { const T = window.__TC3D; return { phase: T.api('fishing').state().phase, on: T.state().player.phones, by: T.api('audio').listening() }; });
+    const s1 = await st(), l1 = await peak('radio', 1500);
+    ok('עומדים לדוג במזח: האוזניות על הראש והרדיו נשמע', aim && s1.on && s1.by === 'headphones' && l1 > -50, { ...s1, dB: l1 });
+    await key('KeyF', 700); const w = await until(() => ['wait', 'bite'].includes(window.__TC3D.api('fishing').state().phase), null, 12000), s2 = await st(), l2 = await peak('radio', 1500);
+    ok('השלכנו ומחכים לדג: הרדיו ממשיך', w && s2.on && l2 > -50, { ...s2, dB: l2 });
+    const d1 = await dk({ char: 'nachum', lineId: 'm12.09' }), d2 = await dk({ kind: 'call', char: 'rivi' }), s3 = await st();
+    ok('תוך כדי דיג: שורת סיפור של נחום ושיחת טלפון מנמיכות את הרדיו, והוא חוזר', d1.lo && d1.hi && d2.lo && d2.hi && s3.phase !== 'idle', { d1, d2, phase: s3.phase });
   }
   if (PART === 'places' || PART === 'pod') {
     const pod = PART === 'pod';
@@ -145,10 +161,10 @@ try {
     if (!pod) {
       // הדגם: על הראש רק מחוץ לרכב, בלי קריאת ציור ובלי שיידר נוספים
       await exitCar(); await until(() => window.__TC3D.state().player.phones); const on = await ev(() => window.__TC3D.state().player.phones);
-      const draw = await ev(() => { let m = null; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'yosef') m = o; }); return { groups: m.geometry.groups.length, mats: [].concat(m.material).length, full: m.geometry.drawRange.count === Infinity }; });
+      const draw = await ev(() => { let m = null; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'yosef') m = o; }); return { tris: (m.geometry.index.count - m.geometry.userData.bare) / 3, groups: m.geometry.groups.length, mats: [].concat(m.material).length, full: m.geometry.drawRange.count === Infinity }; });
       const pr = () => ev(() => window.__TC3D.api('render').renderer().info.programs.length);
       const p0 = await pr(); await ev(() => window.__TC3D.api('audio').headphones(false)); await until(() => !window.__TC3D.state().player.phones); await ev(() => window.__TC3D.api('audio').headphones(true)); await until(() => window.__TC3D.state().player.phones); const p1 = await pr();
-      ok('הדגם על הראש ברגל; אותן 3 קבוצות ציור, אפס שיידרים חדשים', on && draw.groups === 3 && draw.mats === 3 && draw.full && p1 === p0, { ...draw, programs: [p0, p1] });
+      ok('הדגם על הראש ברגל: באותה רשת ובאותו חומר, עד 400 משולשים, אפס שיידרים חדשים', on && draw.groups === 0 && draw.mats === 1 && draw.full && draw.tris > 0 && draw.tris <= 400 && p1 === p0, { ...draw, programs: [p0, p1] });
       const wear = await ev(() => { const P = window.__TC3D.api('player'); return P.outfits().every((o) => P.setOutfit(o.id) && window.__TC3D.state().player.phones); }); ok('בכל הבגדים שבמלתחה', wear);
       const live = () => ev(() => { const a = window.__TC3D.state().audio; return a.listening === 'headphones' && !!a.choir && a.choir.driving && a.choir.playing; });
       // חנויות: הקניון; ורכבל

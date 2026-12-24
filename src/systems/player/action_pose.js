@@ -154,7 +154,7 @@ export function actionPose(p, kind, k, t, box) {
     case 'phone': phonePose(p, e, t); break;
     case 'phones': { // שמים / מורידים אוזניות: שתי הכפות אל האוזניים, המרפקים פתוחים; יחסית לחזה, גם בהליכה
       const lean = p.hp + p.sp + p.cp, dy = p.hy - 0.935, z = -0.02 - lean * 0.6;
-      for (const K of [KL, KR]) { putHand(p, K, e, K.sx * 0.165 + p.hx, 1.545 + dy, z, 0.35 * K.sx); aimHand(p, K, e, -0.12 * K.sx, 0.96, 0.05, -K.sx, -0.1, 0); fingers(p, K, e, 0.3, 0.35, 0); }
+      for (const K of [KL, KR]) { putHand(p, K, e, K.sx * 0.165 + p.hx, 1.545 + dy, z, -0.15 * K.sx); aimHand(p, K, e, -0.12 * K.sx, 0.96, 0.05, -K.sx, -0.1, 0); fingers(p, K, e, 0.3, 0.35, 0); }
       p.hdp += 0.08 * e; p.hdy *= 1 - 0.6 * e;
       break;
     }
