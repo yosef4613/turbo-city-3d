@@ -269,6 +269,7 @@ export function createPhone(U) {
         h('div', { style: { display: 'flex', gap: '8px', margin: '10px 0 4px' } },
           btn('מפה מלאה', () => { close(); U.openMap(); }, 'primary', 'map'),
           route ? btn('בטל GPS', () => { U.setGps(null, { user: true }); refresh(); }, '', 'close') : null),
+        item('places', iconEl('door', 26, tok['tc-ok']), 'לאן נוסעים?', 'כל המקומות שנכנסים אליהם', h('span', { class: 'pill blue', text: 'לרשימה' }), () => { close(); U.openPlaces(); }),
         sec('יעדים מהירים'),
         dest('player_home', 'הבית שלי', 'home'),
         dest('garage_turbo', 'המוסך של טורבו', 'wrench'),

@@ -1,0 +1,147 @@
+// "לאן נוסעים?" — כל המקומות שנכנסים אליהם, מתוך הרישומים של המשחק (לא רשימה כתובה ביד):
+//   · המבנים הגדולים — city.rooms().places(): מקום חדש (קובץ ‎*.place.js‎) מופיע כאן לבד
+//   · חנויות הרחוב — city.inside().open(): הדלתות שבאמת נפתחות
+//   · ולחוד — מקומות עם דלת משלהם, ב-SPECIAL שלמטה (מקום אחד קטן; מוסיפים כאן שורה)
+// מקום בלי פנים לא נכנס לרשימה. מקום שהרישום מסמן secret, או שעוד לא נפתח בסיפור (locked), לא מוצג.
+import { nearestRoad } from './mapdata.js';
+import { HOTEL } from '../city/rooms/hotel_plan.js';
+
+export const CATS = [
+  ['all', 'הכול'], ['shops', 'חנויות'], ['food', 'אוכל'], ['homes', 'בתים ווילות'], ['hotels', 'מלונות'],
+  ['city', 'שירותי העיר'], ['fun', 'בילוי ומוזיאונים'], ['transport', 'תחבורה'], ['fuel', 'דלק ומוסך'], ['mine', 'הנכסים שלי'],
+];
+const CAT_NAME = Object.fromEntries(CATS);
+
+// המבנים הגדולים: מזהה (או תחילתו) → קטגוריות, סמל, צבע. מקום שלא כאן — "שירותי העיר" עם סמל דלת
+const ROOM_LOOK = [
+  [/^fuel_/, ['fuel'], 'fuel', 'gold'],
+  [/^apt_/, ['homes'], 'home', 'green'],
+  [/^off_/, ['city'], 'briefcase', 'steel'],
+  [/^hotel$|^palmhotel$/, ['hotels'], 'bed', 'sand'],
+  [/^station/, ['transport'], 'train', 'blue'],
+  [/^ferry/, ['transport'], 'boat', 'teal'],
+  [/^summit$/, ['food', 'fun'], 'cablecar', 'orange'],
+  [/^market$/, ['shops', 'food'], 'shop', 'orange'],
+  [/^mega$/, ['fuel', 'shops'], 'car', 'red'],
+  [/^metal$/, ['fuel'], 'toolbox', 'steel'],
+  [/^museum$/, ['fun'], 'civic', 'blue'],
+  [/^expo$/, ['fun'], 'expo', 'green'],
+  [/^radio$/, ['fun'], 'mic', 'orange'],
+  [/^lighthouse$/, ['fun'], 'lighthouse', 'gold'],
+  [/^marina$/, ['fun'], 'anchor', 'teal'],
+  [/^twins$/, ['fun'], 'skytower', 'steel'],
+  [/^tech$/, ['fun'], 'gear', 'blue'],
+  [/^hospital$/, ['city'], 'cross', 'red'],
+  [/^police$/, ['city'], 'badge', 'blue'],
+  [/^fire$/, ['city'], 'fire', 'orange'],
+  [/^archive$/, ['city'], 'book', 'sand'],
+  [/^cityhall$/, ['city'], 'civic', 'sand'],
+  [/^port$/, ['city'], 'crane', 'steel'],
+  [/^customs$/, ['city'], 'crane', 'blue'],
+  [/^distribution$/, ['city'], 'crane', 'orange'],
+  [/^hq$/, ['city'], 'briefcase', 'gold'],
+];
+// חנויות הרחוב: לפי סוג החדר (city/inside/rooms)
+const SHOP_LOOK = {
+  bakery: [['food', 'shops'], 'shop', 'orange'], grocery: [['food', 'shops'], 'shop', 'green'], fish: [['food', 'shops'], 'fish', 'teal'], cellar: [['food', 'shops'], 'shop', 'sand'],
+  cafe: [['food'], 'shop', 'orange'], restaurant: [['food'], 'shop', 'red'], icecream: [['food'], 'shop', 'pink'],
+  hotel: [['hotels'], 'bed', 'sand'], garage: [['fuel'], 'wrench', 'gold'], fuelshop: [['fuel'], 'fuel', 'gold'],
+  bank: [['city'], 'coin', 'green'], post: [['city'], 'msg', 'red'], taxi: [['transport'], 'car', 'gold'],
+};
+const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
+
+// ===== מקומות עם דלת משלהם (לא בשני הרישומים למעלה) =====
+// כל פונקציה מחזירה רשומה, רשימה, או כלום (המקום לא קיים במשחק הזה / עוד לא נבנה)
+const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
+const SPECIAL = [
+  // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
+  (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
+    const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;
+    return at(p) && { id: q.id, name: mine ? 'הבית שלי' : q.name, cat: ['homes'], mine, icon: mine ? 'home' : 'key', tone: mine ? 'green' : 'sand', x: p.x, z: p.z, nx: s?.out[0], nz: s?.out[1] };
+  }).filter(Boolean); },
+  (A) => (A('growth', 'interior')?.places() || []).map((p) => { const g = p.gates && p.gates[0], q = g ? g.sill : p.door; return at(q) && { id: 'garage_' + p.id, name: p.name, cat: ['fuel'], mine: true, icon: 'wrench', tone: 'gold', x: q.x, z: q.z, nx: g?.out[0], nz: g?.out[1] }; }).filter(Boolean),
+  (A) => { const g = A('city', 'mall')?.gates(); return g && g.length && { id: 'mall', name: 'קניון טורבו', cat: ['shops', 'fun'], icon: 'shop', tone: 'pink', x: g[0].x, z: g[0].z, nx: g[0].out[0], nz: g[0].out[1] }; },
+  (A) => { const s = A('city', 'terminal')?.sills(); return s && s.length && { id: 'terminal', name: 'נמל התעופה', cat: ['transport'], icon: 'plane', tone: 'blue', x: s[0].x, z: s[0].z, nx: s[0].out[0], nz: s[0].out[1] }; },
+  (A) => { const s = A('city', 'synagogue')?.sill(); return at(s) && { id: 'synagogue', name: 'בית הכנסת הגדול', cat: ['city'], icon: 'shul', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
+  (A) => { const s = A('city', 'skytower')?.sill(); return at(s) && { id: 'skytower', name: 'מגדל הרקיע', cat: ['fun'], icon: 'skytower', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
+  // מלון המפרש: הלובי פתוח בהליכה מהגשר (hotel_exterior.js); במערכת החדרים הדלת שלו מוסתרת, ולכן כאן
+  (A) => A('city', 'rooms')?.has('hotel') && { id: 'hotel', name: 'מלון המפרש', cat: ['hotels'], icon: 'bed', tone: 'teal', x: HOTEL.door.x, z: HOTEL.door.z, nx: 1, nz: 0 },
+  (A) => { const d = A('city', 'island')?.light()?.door?.(); return at(d) && { id: 'baylight', name: d.name, cat: ['fun'], icon: 'lighthouse', tone: 'orange', x: d.x, z: d.z, nx: d.nx, nz: d.nz }; },
+  (A) => { const d = A('city', 'clocktower')?.info().door; return at(d) && { id: 'clocktower', name: 'מגדל השעון', cat: ['fun'], icon: 'clocktower', tone: 'sand', x: d.x, z: d.z }; },
+  // המבצר: ברכב מגיעים לתחתית שביל הנחש; הפנים (בור המים והארמון) — ברגל משם
+  (A) => { const F = A('city', 'fortress'); const d = F && F.spot('foot'); return at(d) && { id: 'fortress', name: 'מבצר הצוק', note: 'עולים ברגל', cat: ['fun'], icon: 'fortress', tone: 'sand', x: d.x, z: d.z }; },
+  (A) => { const S = A('city', 'cablecar')?.stations(); return S && [['top', 'הרכבל — התחנה העליונה'], ['bottom', 'הרכבל — התחנה התחתונה']].filter(([k]) => at(S[k] && S[k].door)).map(([k, name]) => ({ id: 'cable_' + k, name, cat: ['transport'], icon: 'cablecar', tone: 'teal', x: S[k].door.x, z: S[k].door.z })); },
+];
+
+const look = (id) => ROOM_LOOK.find((r) => r[0].test(id));
+
+/** כל המקומות: [{id, group, name, cat[], icon, tone, x, z, nx?, nz?, district, mine, shut, note?, src, ref}] */
+export function collect(U) {
+  const A = (id, fn, ...a) => U.api(id, fn, ...a);
+  const out = [];
+  const wanted = (A('police', 'wanted') || 0) > 0;
+  const push = (r) => { if (!at(r)) return; const n = Math.hypot(r.nx, r.nz); if (n) { r.nx /= n; r.nz /= n; } out.push(r); };
+
+  for (const f of SPECIAL) {
+    try { for (const r of [].concat(f(A, U) || [])) push({ ...r, group: r.id, src: 'special', ref: r.id, mine: !!r.mine, shut: wanted ? 'המשטרה מחפשת אותך' : '' }); } catch { /* מקום שעוד לא נבנה */ }
+  }
+
+  const rooms = A('city', 'rooms');
+  if (rooms) {
+    const props = (rooms.bizProps ? rooms.bizProps() : []) || [];
+    for (const p of rooms.places()) {
+      const d = p.doors.find((q) => !q.hidden);
+      if (!d || p.secret) continue;
+      const L = look(p.id) || [null, ['city'], 'door', 'steel'];
+      push({ id: 'room_' + p.id, group: 'room_' + p.id, src: 'rooms', ref: p.id, name: p.name, cat: L[1], icon: L[2], tone: L[3],
+        x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1],
+        mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)), shut: p.shut || '' });
+    }
+  }
+
+  const inside = A('city', 'inside');
+  if (inside && inside.open) {
+    const owned = new Set((A('economy', 'businesses') || []).filter((b) => b.owned).map((b) => b.id));
+    for (const d of inside.open()) {
+      const L = SHOP_LOOK[d.room] || SHOP_DEFAULT;
+      // הסף: כמו ב-city/inside (0.35 מ' לפני השלט)
+      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
+        x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: !!(d.biz && owned.has(d.biz)), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
+    }
+  }
+  return out;
+}
+
+const districts = new Map(), walks = new Map();
+/** כמה מ' מהכביש הקרוב עד הדלת (רחבה, גשר או שביל) — את זה הולכים */
+export function walkOf(U, r) {
+  if (!U.map) return 0;
+  let w = walks.get(r.id);
+  if (w === undefined) { const q = nearestRoad(U.map, r.x, r.z, 600); w = q ? q.d : 0; walks.set(r.id, w); }
+  return w;
+}
+export function districtOf(U, r) {
+  let d = districts.get(r.id);
+  if (d === undefined) { const q = U.district(r.x, r.z); d = q ? q.name : ''; districts.set(r.id, d); }
+  return d;
+}
+export const catsOf = (r) => (r.mine ? r.cat.concat('mine') : r.cat);
+
+// חיפוש: בלי ניקוד, גרשיים ומקפים; כל המילים צריכות להופיע (בשם, ברובע או בקטגוריה)
+const norm = (s) => String(s || '').toLowerCase().replace(/[\u0591-\u05c7"'`׳״]/g, '').replace(/[-־—–]/g, ' ');
+export function matches(U, r, q) {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = norm([r.name, districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note].join(' '));
+  return words.every((w) => hay.includes(w));
+}
+
+/** היעד ל-GPS: הדלת עצמה, ו-via — הנקודה בכביש שלפני הדלת, כדי שהמסלול לא ייגמר מאחורי הבניין */
+export function gpsTargetOf(U, r) {
+  const t = { x: r.x, z: r.z, label: r.name };
+  if (U.map && Number.isFinite(r.nx)) {
+    const plain = nearestRoad(U.map, r.x, r.z, 600), front = nearestRoad(U.map, r.x + r.nx * 9, r.z + r.nz * 9, 200);
+    if (plain && front && Math.hypot(front.x - r.x, front.z - r.z) <= plain.d + 14) t.via = { x: front.x, z: front.z };
+  }
+  return t;
+}

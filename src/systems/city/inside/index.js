@@ -366,6 +366,8 @@ export function createInside({ env, ctx, shops }) {
       level: (v) => { if (v !== undefined) forced = v; return T ? levelOf(T.d) : forced; }, // לצילומים ולבדיקות: level(1) — כל החנויות ברמה הזאת; level(null) — לפי הכלכלה
       testLock(v) { testLock = v === 'count' ? v : !!v; }, testHits: () => testHits, // לבדיקות (tests/inside/walls.mjs): הולכים אל כל הדלתות בלי להיכנס; 'count' — הדלת פתוחה, ורק סופרים כניסות
       doors: () => doors().slice(), parkedCleared: () => cleared, near: () => near,
+      // למפה: רק הדלתות שבאמת נפתחות (לא תפוסות על ידי מבנה גדול), עם סוג החדר
+      open: () => doors().filter((d) => !taken(d)).map((d) => ({ ...d, room: (entryOf(d.brand) || {}).room })),
       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
       walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
       blocked: (x, z) => (T ? T.walker.blocked(x, z) : null),
