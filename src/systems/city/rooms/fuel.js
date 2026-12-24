@@ -120,12 +120,12 @@ function build(place) {
         for (const D of K.S.doors) if (D.kind === 'window') D.kind = 'open';
         // ----- רחבת המשאבות שמעבר לזכוכית -----
         G.at(0, 0, 0, 0);
-        G.flat(-7, 0, 7, 4.6, 0.008, m('concrete', '#7d8288'), true);
-        // תקרת החופה והעיר מסביב (חומר החלונות)
-        G.flat(-7, 0.05, 7, 4.6, 3.4, m('panel', '#f4f2ec'), false, 0.96);
-        G.at(0, 4.58, 0, 0); G.plane(0, 0, 0, 14, 3.4, WIN);
-        G.at(-6.98, 2.3, Math.PI / 2, 0); G.plane(0, 0, 0, 4.6, 3.4, WIN);
-        G.at(6.98, 2.3, -Math.PI / 2, 0); G.plane(0, 0, 0, 4.6, 3.4, WIN);
+        G.flat(-22, 0, 22, 4.6, 0.008, m('concrete', '#7d8288'), true);
+        // תקרת החופה והעיר מסביב (חומר החלונות). רחבה מהחנות, כדי שלא יראו מהחלונות את הצדדים של התפאורה
+        G.flat(-22, 0.05, 22, 4.6, 3.4, m('panel', '#f4f2ec'), false, 0.96);
+        G.at(0, 4.58, 0, 0); G.plane(0, 0, 0, 44, 3.4, WIN);
+        G.at(-21.98, 2.3, Math.PI / 2, 0); G.plane(0, 0, 0, 4.6, 3.4, WIN);
+        G.at(21.98, 2.3, -Math.PI / 2, 0); G.plane(0, 0, 0, 4.6, 3.4, WIN);
         G.at(0, 0, 0, 0);
         for (const x of [-4.4, 4.4]) G.flat(x - 1.4, 0.7, x + 1.4, 3.9, 0.018, m('concrete', '#9a9ea2'), true);
         G.box(0, 3.08, 2.3, 13.6, 0.2, 0.24, YELLOW, { bottom: true }); G.box(0, 3.1, 0.3, 13.6, 0.3, 0.14, NAVY, { bottom: true });
@@ -140,6 +140,8 @@ function build(place) {
         }
         K.put([0.1, 3.9, 0], 0.5, 0.3, 2.4, (g) => { g.box(0, 0, 0, 0.14, 1.3, 0.14, STEEL); g.box(0, 1.3, 0, 1.15, 1.2, 0.12, NAVY, { bev: 0.02, bottom: true }); });
         K.sign({ x: 0.1, z: 3.83, y: 1.34, w: 1.05, h: 1.12, yaw: 0, draw: priceSign, key: 'fuel-price', glow: 1 });
+        // כשיש צילום של הרחוב (shared/see_through.js) הוא עומד מאחורי המשאבות, במקום העיר המצוירת, ולא בדלת עצמה
+        (K.S.wins || (K.S.wins = [])).push({ solo: true, x: 0, z: 4.5, y: 0, w: 43.9, h: 3.4, out: [0, 1] });
         // ----- קיר הזכוכית והדלת -----
         const fr = m('metal', '#3d4650');
         for (const s of [-1, 1]) {

@@ -528,7 +528,7 @@ const PEOPLE = D.PEOPLE.map((p, i) => {
 /* ===================== המבנה ===================== */
 export default (place) => ({
   style: 'lobby', world: place.world,
-  storeys: toStoreys(D, { style: STYLE, door: { entry: { color: '#22333f' } } }),
+  storeys: toStoreys(D, { style: STYLE, door: { entry: { kind: 'slide' } } }),
   furnish: furnisher(D.FURNITURE, DRAW, D.ROOMS, { after: { hall: after } }),
   actions: ACTIONS, people: PEOPLE, ambience: [{ id: 'crowd', volume: 0.07 }],
   async start(R) {
