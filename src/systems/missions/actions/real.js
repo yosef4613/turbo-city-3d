@@ -430,8 +430,8 @@ function cargoVid(E, st) {
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
   // קודם הרכב שיוסף בא איתו; אחרת רכב עומד בלי נהג — לא מכונית של התנועה, שנוסעת עם הסמן
   const free = (v) => !isBoat(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
-  const P = E.api('player'), last = P.lastVehicle && P.lastVehicle(), lv = last && V.get(last);
-  const near = lv && free(lv) && D(p, lv) < 200 ? last : V.nearest ? V.nearest(p.x, p.z, 45, free) : null;
+  const P = E.api('player'), last = P.lastVehicle && P.lastVehicle(), my = last && V.get(last);
+  const near = my && free(my) && D(p, my) < 200 ? last : V.nearest ? V.nearest(p.x, p.z, 45, free) : null;
   if (near) { st.vid = near; return near; }
   return null;
 }
