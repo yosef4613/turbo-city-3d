@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // לכל משימה מתחילים עם רכב (r5-player-fix): אחרי משימה 8 השחקן הועבר למוסך ברגל, והרכב שלו נשאר 2.3 ק"מ משם, במסלול המירוצים.
 // עוברים על כל הסיפור לפי הסדר (m01–m30, g2–g5, h1–h3) עם המעברים האמיתיים (?test&flow). לפני כל מעבר עם קפיצה (bridge.cut) השחקן
-// נוהג ברכב רחוק, והמעבר רץ. אחריו: הוא ברכב, או שרכב פנוי עומד עד 60 מ' ממנו. m30 מתחילה ברגל בכוונה (רכב המירוץ נותן השלב).
+// נוהג ברכב רחוק, והמעבר רץ. אחריו: הוא ברכב, או שהרכב שלו חונה עד 60 מ' ממנו. m30 מתחילה ברגל בכוונה (רכב המירוץ נותן השלב).
 // שימוש: node tests/missions/start_car.mjs [--no-build]   (TC3D_DIST)
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -27,34 +27,33 @@ try {
   const seen = [];
   for (let i = 0; i < 60; i++) {
     const r = await page.evaluate(async (cuts) => {
-      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles');
+      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), S = (window.__s ||= {});
+      const idle = () => new Promise((q) => setTimeout(q));
+      // עוד לפני שהמשימה הקודמת נגמרת (יש מעבר בלי שום המתנה) השחקן נוהג רחוק, במסלול המירוצים
+      const far = T.api('world').poi('racetrack');
+      if (P.mode() === 'drive') P.exit(true);
+      if (S.vid) V.despawn(S.vid);
+      const vid = (S.vid = V.spawn('oldpickup', { x: far.x, z: far.z, heading: 0 }));
+      P.teleport(far.x + 3, far.z, 0); T.step(5); P.enter(vid, true); T.step(10);
       if (M.active()) M.complete();
-      T.step(31);
+      M._comms.reset(); // השורות של המשימות שדילגנו עליהן — שלא יעכבו את המעבר (chain מחכה לסוף הדיבור)
       const n = M.storyNext();
       if (!n) return null;
       const cut = cuts[n.id];
-      if (!cut) { M.start(n.id, { force: true }); T.step(3); if (!M.active() || M.active().id !== n.id) return { id: n.id, stuck: true }; M.complete(); T.step(3); return { id: n.id }; }
-      // נוהג רחוק: במסלול המירוצים או בנמל — מה שרחוק יותר מהיעד
-      const at = typeof cut.at === 'string' ? T.api('world').poi(cut.at) : cut.at, far = [T.api('world').poi('racetrack'), T.api('world').poi('port_gate')].sort((a, b) => Math.hypot(b.x - at.x, b.z - at.z) - Math.hypot(a.x - at.x, a.z - at.z))[0];
-      if (P.mode() === 'drive') P.exit(true);
-      T.step(10);
-      const vid = V.spawn('oldpickup', { x: far.x, z: far.z, heading: 0 });
-      P.teleport(far.x + 3, far.z, 0); P.enter(vid, true); T.step(30);
-      let k = 0;
-      for (; k < 240 && !(M.active() && M.active().id === n.id); k++) { if (k % 8 === 7) T.input.tap('mission'); T.step(30); if (k % 20 === 0) await new Promise((q) => setTimeout(q)); }
-      const a = M.active();
-      if (!a || a.id !== n.id) return { id: n.id, cut, stuck: true };
+      if (!cut) { M.start(n.id, { force: true }); T.step(3); await idle(); return M.active() && M.active().id === n.id ? { id: n.id } : { id: n.id, stuck: true }; }
+      for (let k = 0; k < 240 && !(M.active() && M.active().id === n.id); k++) { if (((T.state().missions || {}).flow || {}).phase === 'ring') T.input.tap('mission'); // עונים לשיחה (ליד המסלול G מתחיל גם מירוץ)
+        T.step(30); if (k % 10 === 0) await idle(); }
+      if (!M.active() || M.active().id !== n.id) return { id: n.id, cut, stuck: true };
       T.step(60);
-      const p = P.position(), free = V.list().filter((v) => v.driver !== 'ai' && v.driver !== 'traffic' && (v.damage || 0) < 0.95 && (V.spec(v.type) || {}).kind !== 'boat').map((v) => ({ id: v.id, type: v.type, driver: v.driver, d: Math.round(Math.hypot(v.x - p.x, v.z - p.z)) })).sort((x, y) => x.d - y.d);
-      const own = V.get(vid);
-      return { id: n.id, cut, mode: P.mode(), near: free[0], own: own ? Math.round(Math.hypot(own.x - p.x, own.z - p.z)) : null, moved: Math.round(Math.hypot(p.x - far.x, p.z - far.z)) };
+      const p = P.position(), own = V.get(vid);
+      return { id: n.id, cut, mode: P.mode(), own: own ? Math.round(Math.hypot(own.x - p.x, own.z - p.z)) : null, moved: Math.round(Math.hypot(p.x - far.x, p.z - far.z)) };
     }, cuts);
     if (!r) break;
     seen.push(r.id);
     if (r.stuck) { ok(`${r.id} מתחילה`, false); break; }
     if (!r.cut) continue;
     if (r.cut.foot) { ok(`${r.id}: מתחילה ברגל בכוונה`, r.mode === 'foot'); continue; }
-    ok(`${r.id}: ${r.cut.car ? 'מתחילה בתוך הרכב' : 'הרכב של השחקן ליד'}`, r.cut.car ? r.mode === 'drive' : r.mode === 'drive' || (r.own != null && r.own < 60), `${r.mode}, הרכב שלו ${r.own} מ', הקרוב ${r.near ? r.near.type + ' ' + r.near.d + " מ'" : 'אין'}, זז ${r.moved} מ'`);
+    ok(`${r.id}: ${r.cut.car ? 'מתחילה בתוך הרכב' : 'הרכב של השחקן ליד'}`, r.cut.car ? r.mode === 'drive' : r.mode === 'drive' || (r.own != null && r.own < 60), `${r.mode}, הרכב שלו ${r.own} מ' ממנו, המעבר זז ${r.moved} מ'`);
   }
   ok('כל המעברים נבדקו', Object.keys(cuts).every((id) => seen.includes(id)), `${seen.length} משימות, ${Object.keys(cuts).length} מעברים`);
   ok('0 שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));

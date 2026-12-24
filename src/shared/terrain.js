@@ -28,6 +28,9 @@ function makeNoise(seed) {
   for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; }
   const perm = new Uint8Array(512);
   for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  // הגרדיאנט של כל תא בטבלאות שטוחות (GRAD[perm & 7]) — בלי מערך בתוך מערך בכל קודקוד
+  const GX = new Float64Array(512), GY = new Float64Array(512);
+  for (let i = 0; i < 512; i++) { GX[i] = GRAD[perm[i] & 7][0]; GY[i] = GRAD[perm[i] & 7][1]; }
   const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
   // סבב 6 (r6-flow, הקצאות): גוף הרעש גדול מדי ל-inline של V8, וכל קריאה לפונקציה כזו "אורזת" כל מספר עשרוני
   // שעובר בה — שני הארגומנטים והתוצאה (~48 בתים לקריאה, 4–8 קריאות בכל heightAt, מאות בצעד מגלגלי הרכבים).
@@ -46,11 +49,11 @@ function makeNoise(seed) {
     const ii = i & 255, jj = j & 255;
     let n = 0;
     let t0 = 0.5 - x0 * x0 - y0 * y0;
-    if (t0 > 0) { const g = GRAD[perm[ii + perm[jj]] & 7]; t0 *= t0; n += t0 * t0 * (g[0] * x0 + g[1] * y0); }
+    if (t0 > 0) { const g = ii + perm[jj]; t0 *= t0; n += t0 * t0 * (GX[g] * x0 + GY[g] * y0); }
     let t1 = 0.5 - x1 * x1 - y1 * y1;
-    if (t1 > 0) { const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7]; t1 *= t1; n += t1 * t1 * (g[0] * x1 + g[1] * y1); }
+    if (t1 > 0) { const g = ii + i1 + perm[jj + j1]; t1 *= t1; n += t1 * t1 * (GX[g] * x1 + GY[g] * y1); }
     let t2 = 0.5 - x2 * x2 - y2 * y2;
-    if (t2 > 0) { const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7]; t2 *= t2; n += t2 * t2 * (g[0] * x2 + g[1] * y2); }
+    if (t2 > 0) { const g = ii + 1 + perm[jj + 1]; t2 *= t2; n += t2 * t2 * (GX[g] * x2 + GY[g] * y2); }
     io[2] = 70 * n; // בערך -1..1
   }
   const noise = function (xin, yin) { io[0] = xin; io[1] = yin; body(); return io[2]; };
@@ -132,6 +135,17 @@ function smoothWithCorners(pts, step) {
 function r1(v) { return Math.round(v * 10) / 10; }
 export function pointInPoly(x, z, poly) { _pp[0] = x; _pp[1] = z; return inPolyAt(poly, _pp); }
 const _pp = new Float64Array(2);
+// אותה בדיקה על רשימת צלעות שטוחה [xi, zi, xj, zj, …] (הסדר לא משנה — זוגיות החציות)
+const flatEdges = (poly) => { const E = new Float64Array(poly.length * 4); poly.forEach((p, i) => { const q = poly[(i + poly.length - 1) % poly.length]; E.set([p[0], p[1], q[0], q[1]], i * 4); }); return E; };
+function inEdges(E, P) {
+  const x = P[0], z = P[1];
+  let inside = false;
+  for (let o = 0; o < E.length; o += 4) {
+    const zi = E[o + 1], zj = E[o + 3];
+    if ((zi > z) !== (zj > z)) { const xi = E[o]; if (x < (E[o + 2] - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; }
+  }
+  return inside;
+}
 function inPolyAt(poly, P) {
   const x = P[0], z = P[1];
   let inside = false;
@@ -205,7 +219,7 @@ export const FLATS = [
 // טבלאות שטוחות לחישוב הגובה (סבב 4): [x, z, h, r] לכל גבעה, [blend, h] לכל אזור שטוח
 const NH = HILLS.length, HT = new Float64Array(NH * 4);
 HILLS.forEach((g, i) => { HT[i * 4] = g.x; HT[i * 4 + 1] = g.z; HT[i * 4 + 2] = g.h; HT[i * 4 + 3] = g.r; });
-const NF = FLATS.length, FT = new Float64Array(NF * 2), FPOLY = FLATS.map((f) => f.poly);
+const NF = FLATS.length, FT = new Float64Array(NF * 2), FPOLY = FLATS.map((f) => flatEdges(f.poly));
 FLATS.forEach((f, i) => { FT[i * 2] = f.blend; FT[i * 2 + 1] = f.h; });
 const ALL_FLATS = Int32Array.from(FLATS.map((f, i) => i)); // מחוץ לרשת התאים
 
@@ -263,7 +277,10 @@ function buildAcc() {
     return P;
   });
   const flatCells = coastNear.map((_, k) => Int32Array.from(ALL_FLATS.filter((i) => polyDistOutside(MX(k), MZ(k), FPOLY[i]) < FT[i * 2] + TOUCH)));
-  _acc = { COAST_R, RIVER_R, seaCell, islCell, riverPack, coastPack, flatCells };
+  // תא עם קו חוף: רק הצלעות שחוצות את שורת התאים שלו (מתוך 209) יכולות להיחצות על ידי הקרן — אותה תוצאה בדיוק
+  const rowsOf = (poly) => { const E = flatEdges(poly), out = []; for (let r = 0; r < NC; r++) { const z0 = ORIGIN + r * CELL - 1, z1 = z0 + CELL + 2, l = []; for (let o = 0; o < E.length; o += 4) if (Math.min(E[o + 1], E[o + 3]) <= z1 && Math.max(E[o + 1], E[o + 3]) >= z0) l.push(E[o], E[o + 1], E[o + 2], E[o + 3]); out.push(Float64Array.from(l)); } return out; };
+  const seaRows = rowsOf(SEA_POLY), islRows = rowsOf(ISLAND_POLY);
+  _acc = { COAST_R, RIVER_R, seaRows, islRows, seaCell, islCell, riverPack, coastPack, flatCells };
 }
 function cellIdx(P) {
   const x = P[0], z = P[1];
@@ -278,14 +295,14 @@ function seaAt(P) {
   if (!_acc) buildAcc();
   const ci = cellIdx(P);
   const c = ci >= 0 ? _acc.seaCell[ci] : -1;
-  return c >= 0 ? c === 1 : inPolyAt(SEA_POLY, P);
+  return c >= 0 ? c === 1 : ci >= 0 ? inEdges(_acc.seaRows[(ci / NC) | 0], P) : inPolyAt(SEA_POLY, P);
 }
 function islandPoly(x, z) { _pq[0] = x; _pq[1] = z; return islandAt(_pq); }
 function islandAt(P) {
   if (!_acc) buildAcc();
   const ci = cellIdx(P);
   const c = ci >= 0 ? _acc.islCell[ci] : -1;
-  return c >= 0 ? c === 1 : inPolyAt(ISLAND_POLY, P);
+  return c >= 0 ? c === 1 : ci >= 0 ? inEdges(_acc.islRows[(ci / NC) | 0], P) : inPolyAt(ISLAND_POLY, P);
 }
 // מרחק לחוף (כולל האי), עד COAST_R (מעבר לזה מוחזר COAST_R)
 const _cd = new Float64Array(1);
@@ -352,6 +369,8 @@ export function inRiver(x, z) {
 }
 // מים: ים או נהר
 export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
+// בטוח שאין מים (isWater) ברדיוס r (עד 250 מ') סביב הנקודה: לא בים, וקו החוף והנהר רחוקים יותר. false — אולי יש
+export function farFromWater(x, z, r) { return !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
 export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
 
@@ -359,12 +378,12 @@ const _po = new Float64Array(2); // מאגר משלו: buildAcc קורא לכא�
 function polyDistOutside(x, z, poly) { _po[0] = x; _po[1] = z; polyDistInto(poly, _po); return _pd[0]; }
 // אותו חישוב, והתוצאה ב-_pd[0] — בלי "אריזת" המספר בכל קריאה (heightCalc קורא לזה 5 פעמים לכל נקודה ביבשה)
 const _pd = new Float64Array(1);
-function polyDistInto(poly, P) {
-  if (inPolyAt(poly, P)) { _pd[0] = 0; return; }
+function polyDistInto(E, P) { // E — flatEdges
+  if (inEdges(E, P)) { _pd[0] = 0; return; }
   const x = P[0], z = P[1];
   let d = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const ax = poly[j][0], az = poly[j][1], dx = poly[i][0] - ax, dz = poly[i][1] - az, L = dx * dx + dz * dz; // (segDist, כאן במקום)
+  for (let o = 0; o < E.length; o += 4) {
+    const ax = E[o + 2], az = E[o + 3], dx = E[o] - ax, dz = E[o + 1] - az, L = dx * dx + dz * dz; // (segDist, כאן במקום)
     let t = L ? ((x - ax) * dx + (z - az) * dz) / L : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const qx = ax + t * dx - x, qz = az + t * dz - z;

@@ -1,10 +1,14 @@
 // הלקוח של ה-Worker של הפנים: offload(job, args) → Promise לתוצאה (אחרי unpack).
 // אין Worker / נפל / לא ענה בזמן — אותה עבודה רצה בחוט הראשי (JOBS), כדי שהכניסה תמיד תצליח.
-// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 45 שנ' בלי עבודה (הזיכרון שלו משתחרר).
+// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 45 שנ' בלי עבודה (הזיכרון שלו משתחרר); השני, של העלייה — אחרי 15, ולפי העבודות שלו בלבד.
 import { unpack } from './interior_pack.js';
 
-const TIMEOUT_MS = 20000, IDLE_MS = 45000;
-let W = null, dead = false, seq = 0, closeT = 0;
+const TIMEOUT_MS = 20000, IDLE_MS = [45000, 15000];
+// בעלייה — שניים (LANE: שורות אטלס המטוסים, ~1.5 שנ', בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
+const Ws = [null, null];
+const LANE = (job) => (/^airport\./.test(job) && typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 1 : 0);
+let dead = false, seq = 0;
+const closeT = [0, 0];
 const waiting = new Map();
 export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, slowMs: 0 };
 
@@ -17,12 +21,13 @@ function fail(why) {
   if (dead) return;
   dead = true;
   console.warn('[פנים] ה-Worker נפל — בונים בחוט הראשי', why || '');
-  try { W && W.terminate(); } catch { /* */ }
-  W = null;
+  close();
   for (const j of [...waiting.values()]) j.main();
 }
-function worker() {
+function close() { for (let i = 0; i < Ws.length; i++) { try { if (Ws[i]) Ws[i].terminate(); } catch { /* */ } Ws[i] = null; } }
+function worker(lane) {
   if (dead || typeof Worker === 'undefined') return null;
+  let W = Ws[lane];
   if (W) return W;
   try { W = new Worker(new URL('./interior_worker.js', import.meta.url), { type: 'module' }); } catch (e) { dead = true; return null; }
   W.onerror = (e) => fail(e && e.message);
@@ -34,23 +39,24 @@ function worker() {
     if (m.ms > offloadStats.slowMs) { offloadStats.slowMs = m.ms; offloadStats.slow = j.job; }
     j.done(unpack(m.v));
   };
-  return W;
+  return (Ws[lane] = W);
 }
-function arm() {
-  clearTimeout(closeT);
-  closeT = setTimeout(() => { if (W && !waiting.size) { W.terminate(); W = null; } }, IDLE_MS);
+const busy = (lane) => { for (const j of waiting.values()) if (j.lane === lane) return true; return false; };
+function arm(lane) {
+  clearTimeout(closeT[lane]);
+  closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, IDLE_MS[lane]);
 }
 export function offload(job, args) {
   offloadStats.jobs++;
-  const w = worker();
+  const lane = LANE(job), w = worker(lane);
   if (!w) return onMain(job, args);
-  clearTimeout(closeT);
+  clearTimeout(closeT[lane]);
   return new Promise((resolve, reject) => {
     const id = ++seq;
     let over = false;
-    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!waiting.size) arm(); };
+    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!busy(lane)) arm(lane); };
     const j = {
-      job, to: 0,
+      job, lane, to: 0,
       done: (v) => { if (over) return; end(); resolve(v); },
       main: () => { if (over) return; end(); onMain(job, args).then(resolve, reject); },
     };
