@@ -12,6 +12,8 @@ await h.ev((k) => {
   const p0 = P.position(); if (!P.vehicle()) { const v = T.api('vehicles').spawn('sedan', { x: p0.x + 3, z: p0.z, heading: 0 }, { driver: 'none' }); window.__H.step(5); P.enter(v, true); window.__H.step(20); }
   M.start('m12', { force: true, from: k }); window.__H.step(60);
   const L = T.api('police'); window.__star = () => { if ((L.wanted() || 0) !== 1) { if (L.setWanted) L.setWanted(1); else if (L.setLevel) L.setLevel(1); } }; window.__star();
+  // הכוכב מוחזק בכל תשובה של המשטרה — אחרת הוא כבה בין דגימות, והבדיקה לא בודקת כלום
+  const w = L.wanted; L.wanted = (...r) => Math.max(1, w.apply(L, r) || 0);
 }, D.k);
 let max = 0; const t0 = (await h.status()).tick;
 for (let i = 0; i < 24; i++) {
@@ -20,7 +22,7 @@ for (let i = 0; i < 24; i++) {
 }
 const said = await h.ev(() => window.__said), mine = said.filter(([, t]) => texts.has(t)).map(([k, t]) => ({ s: Math.round((k - t0) / 60), ...texts.get(t), t }));
 console.log('   ', JSON.stringify(mine.map((q) => [q.s, q.i, q.show, q.t.slice(0, 30)])));
-ok('נסענו עם כוכב אחד', max === 1, String(max));
+ok('נסענו עם כוכב אחד', max === 1 && await h.ev(() => window.__TC3D.api('police').wanted()) === 1, String(max));
 const firstShow = D.beats.findIndex((b) => b.show || b.fork);
 ok('אחרי האירוע שמחכה — השיחות ממשיכות', mine.some((q) => q.i > firstShow && !q.show), `האירוע הראשון: קטע ${firstShow}`);
 ok('שורות של אירוע שלא קרה — לא נאמרו', !mine.some((q) => q.show), mine.filter((q) => q.show).map((q) => q.t).join(' | '));
