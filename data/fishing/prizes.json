@@ -2,6 +2,8 @@
   "version": 1,
   "note": "פרסי הדיג (מכונה 87). סכומים בשקלים. כל פרס נראה גם בעולם: מדבקה ביומן, מדליה וגביע בבית, ציוד, לבוש, ציור על הטנדר.",
   "first": 100,
+  "place": 60,
+  "boat": 120,
   "albums": [
     {"id": "pond", "name": "אלבום הבריכה", "water": "pond", "money": 400, "item": "collector-rod", "prize": "חכת אספן מוזהבת"},
     {"id": "shore", "name": "אלבום החוף", "water": "shore", "money": 600, "item": "fisher-clothes", "prize": "מעיל וכובע דייג"},
@@ -30,8 +32,8 @@
   ]},
   "contest": {"every": 7, "first": 2, "from": 9, "to": 17, "money": [600, 300, 150],
     "rivals": [
-      {"name": "ר' הלל", "kind": "man", "h": 1.76, "coat": "#3e5a48", "kg": [1.6, 5.5]},
-      {"name": "שמעון", "kind": "man", "h": 1.72, "coat": "#6a3b2e", "kg": [0.9, 4.2]},
-      {"name": "מוישי (בן 11)", "kind": "kid", "h": 1.42, "coat": "#2f5f9a", "kg": [0.3, 2.6]}
+      {"name": "ר' הלל", "kind": "man", "h": 1.76, "coat": "#3e5a48", "kg": [1.2, 3.6]},
+      {"name": "שמעון", "kind": "man", "h": 1.72, "coat": "#6a3b2e", "kg": [0.6, 2.2]},
+      {"name": "מוישי (בן 11)", "kind": "kid", "h": 1.42, "coat": "#2f5f9a", "kg": [0.2, 0.9]}
     ]}
 }

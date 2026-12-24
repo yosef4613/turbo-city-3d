@@ -70,6 +70,7 @@ export default function create() {
   // עמדה שאפשר להתחיל בה עכשיו: מסומנת, ואם אין — כל מקום על מזח
   function here(p) {
     if (sea && sea.owns(p.x, p.z)) return null;
+    if (api.placeBusy && api.placeBusy(p.x, p.z)) return null; // לוח התחרות: F פותח אותו, לא מטיל (life/rewards.js)
     const c = closest(p.x, p.z);
     if (c && c.dist < SPOT_R && c.spot.water !== 'sea') return c.spot;
     return freeSpot(p.x, p.z, p.heading);

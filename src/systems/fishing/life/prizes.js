@@ -13,6 +13,7 @@ export const fresh = () => ({
   contest: null,              // {day, best, id, done, place}
   podiums: [],                // מקומות בתחרויות (1–3)
   goals: {},                  // מטרות שכבר הוזכרו בהודעה
+  places: {},                 // עמדות ונקודות שדגו בהן: מזהה → יום
   streak: 0,                  // תפיסות ברצף בלי מין חדש
 });
 
