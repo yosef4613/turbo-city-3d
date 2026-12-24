@@ -66,7 +66,8 @@ try {
   ok('הבית עלה עם המפה והרשת הקרובה', s0.st === 'ok' && s0.n.near, JSON.stringify(s0.n));
   if (!only || only === 'basement' || only === 'ground') {
     const F = only === 'basement' ? 0 : only === 'ground' ? 1 : -1;
-    for (const [name, f, x0, z0, x1, z1] of IN) { if (F >= 0 && f !== F) continue; const alone = name === 'חדר ארונות'; if (alone) await page.evaluate(() => { const N = window.__TC3D.api('home').neighbor; N.exit(); N.enter(3); }); const r = await page.evaluate(`window.__in((${rect})(${x0 + 0.12}, ${z0 + 0.12}, ${x1 - 0.12}, ${z1 - 0.12}, ${f * 2.9}))`); ok('חלל: ' + name, !r.err, JSON.stringify(r)); if (alone) await page.evaluate(() => { const N = window.__TC3D.api('home').neighbor; N.exit(); N.enter(0); }); } // לחדר הזה נכנסים רק מהרחבה, בדלת הצפונית
+    const deep = (d) => Math.min(0.6, d * 0.25); // לא רק הסף: עד 60 ס"מ בתוך החדר
+    for (const [name, f, x0, z0, x1, z1] of IN) { if (F >= 0 && f !== F) continue; const alone = name === 'חדר ארונות'; if (alone) await page.evaluate(() => { const N = window.__TC3D.api('home').neighbor; N.exit(); N.enter(3); }); const r = await page.evaluate(`window.__in((${rect})(${x0 + deep(x1 - x0)}, ${z0 + deep(z1 - z0)}, ${x1 - deep(x1 - x0)}, ${z1 - deep(z1 - z0)}, ${f * 2.9}))`); ok('חלל: ' + name, !r.err && r.at && r.at[0] > x0 - 0.05 && r.at[0] < x1 + 0.05 && r.at[1] > z0 - 0.05 && r.at[1] < z1 + 0.05, JSON.stringify(r)); if (alone) await page.evaluate(() => { const N = window.__TC3D.api('home').neighbor; N.exit(); N.enter(0); }); } // לחדר הזה נכנסים רק מהרחבה, בדלת הצפונית
     for (const [name, f, x, z] of VIEWS) { if (F >= 0 && f !== F) continue; const r = await page.evaluate(`window.__in((x, z, h) => ${name === 'מדרגות פנים' ? 'h > 0.6 && h < 1.6' : `Math.abs(h - ${f * 2.9}) < 0.4`} && Math.hypot(x - ${x}, z - ${z}) < 0.8)`); ok('נקודת מבט: ' + name, !r.err, JSON.stringify(r)); }
   }
   if (!only || only === 'out') {
