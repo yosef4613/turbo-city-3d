@@ -127,7 +127,19 @@ export function buildLampField(entries, U, C = LAMP_CELL, S = LAMP_SLOTS) {
       for (const o of where[idx]) data[o] = (v ? 1 : -1) * Math.abs(data[o]);
       return true;
     },
-    commit() { tex.needsUpdate = true; },
+    // idx, r (renderer): רק השורות של הפנס הזה עולות לכרטיס — כל המפה היא 5 מ"ב, ועמוד שנופל בנסיעה עצר את הפריים. עוד לא
+    // בכרטיס, או שההקשר אבד — העלאה מלאה
+    commit(idx = -1, r = null) {
+      const q = r && r.properties && r.properties.has(tex) ? r.properties.get(tex) : null;
+      const live = q && q.__webglTexture && !r.getContext().isContextLost() && (q.__version === tex.version || tex.updateRanges.length > 0);
+      if (!live || !where[idx]) tex.clearUpdateRanges();
+      else {
+        const W = NX * S * 4, rows = new Map();
+        for (const o of where[idx]) { const y = Math.floor(o / W), e = rows.get(y); if (!e) rows.set(y, [o, o]); else { if (o < e[0]) e[0] = o; if (o > e[1]) e[1] = o; } }
+        for (const [a, b] of rows.values()) tex.addUpdateRange(a - 3, b - a + 4);
+      }
+      tex.needsUpdate = true;
+    },
   };
 }
 

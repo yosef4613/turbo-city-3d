@@ -30,15 +30,15 @@ function onward(E, pts) {
 }
 
 // ---------- ממול: רכב אחד או שיירה, בנתיב הנגדי ----------
-const TRIES = new WeakMap(); // כמה פעמים ניסינו את הקטע הזה: אחרי 14 מוותרים על הקטע הישר
+const TRIES = new WeakMap(); // כמה פעמים ניסינו את הקטע הזה: אחרי 5 מסתפקים בעיקול קל, ואחרי 9 מוותרים על הקטע הישר
 function oncoming(ctx, b, list, quiet = false) {
   const { E, R } = ctx, V = E.api('vehicles'), Tr = E.api('traffic'), from = Math.max(125, b.ahead || 150);
   if (!R.path || !Tr.spawnAi) return null;
   const n = (TRIES.get(b) || 0) + 1, poses = []; TRIES.set(b, n);
   // נפגשים בערך באמצע: שם הדרך צריכה להיות ישרה, אחרת הוא מגיח מהפינה ורואים אותו רק לרגע
-  if (n < 14) { const c = ctx.ahead(from / 2, 0); if (!c) return null; for (const k of [-45, -28, -12, 15, 32, 50]) { const x = ctx.ahead(from / 2 + k, 0); if (!x || Math.abs(wrap(x.h - c.h)) > 0.22) return null; } }
+  if (n < 9) { const c = ctx.ahead(from / 2, 0); if (!c) return null; for (const k of [-45, -28, -12, 15, 32, 50]) { const x = ctx.ahead(from / 2 + k, 0); if (!x || Math.abs(wrap(x.h - c.h)) > (n < 5 ? 0.22 : 0.4)) return null; } }
   // בלי צומת בינינו: מי שבא ממול לא פונה לפני שנפגשנו
-  if (n < 8) for (let m = 14; m < from; m += 22) { const x = ctx.ahead(m, 0); if (x && nearJunction(E.env().net, x.x, x.z, 14)) return null; }
+  if (n < 6) for (let m = 14; m < from; m += 22) { const x = ctx.ahead(m, 0); if (x && nearJunction(E.env().net, x.x, x.z, 14)) return null; }
   for (let m = from; m < from + 75 && !poses.length; m += 8) {
     const l = list.map((_, i) => { const q = ctx.ahead(m + i * 17, 0), W = q && roadAt(E, q.x, q.z); return q && W && { ...rel(q, -W.inner, 0), q }; });
     if (l.some((x) => !x) || Math.abs(wrap(l[0].h - l[l.length - 1].h)) > 0.35) continue;

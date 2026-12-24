@@ -51,6 +51,7 @@ export function withMall(lm, { world, env, ctx }) {
 
   let state = 'out', T = null, hintKey = '', menu = null, buildMs = 0;
   const bag = [];                // התיק: מה שנקנה בקניון (נשמר)
+  let bagT = 0;                  // כמה שניות השקית עוד ביד אחרי קנייה. קודם היא נשארה ביד לתמיד, גם בכל ביקור חדש אחרי שמירה
   const _pos = {};
   // r3-interior-cam: המצלמה מאחור (יוסף נראה בשכבת הקניון) / גוף ראשון — src/shared/interior_cam.js
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
@@ -160,7 +161,7 @@ export function withMall(lm, { world, env, ctx }) {
     // אורות לדמויות ולמים בלבד (המבנה עצמו מואר ממפת האור)
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x9a8468, 1.5), sun = new THREE.DirectionalLight(0xffe6c4, 1.0);
     sun.position.set(-30, 80, 10); sun.target.position.set(0, 0, 30);
-    // שקית הקניות ביד (מופיעה אחרי הקנייה הראשונה, בצבע החנות האחרונה)
+    // שקית הקניות ביד (כמה שניות אחרי כל קנייה, בצבע החנות)
     const bagMat = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.8 }); bagMat.fog = false;
     const bagMesh = new THREE.Group();
     bagMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.09), bagMat));
@@ -240,7 +241,7 @@ export function withMall(lm, { world, env, ctx }) {
     { const q = fishItem(shop, item); if (q && q.block) { toast(q.block === 'owned' ? `${item} — כבר בבעלותך` : `${item} — ${q.note}`, 'shop'); return false; } }
     const ok = call('economy', 'spend', price, 'mall:' + shop);
     if (ok) {
-      bag.push({ shop, item, price });
+      bag.push({ shop, item, price }); bagT = 7;
       if (T && T.bagMat && color) T.bagMat.color.set(color);
       toast(`קנית ${item} · ₪${price} — נכנס לתיק (${bag.length})`, 'shop');
       ctx.emit('mall:bought', { shop, item, price });
@@ -428,7 +429,8 @@ export function withMall(lm, { world, env, ctx }) {
     if (T.view) T.view.frame(wst, dt || 1 / 60);
     const behind = T.view && T.view.mode() === 'behind';
     // השקית ביד: מימין למטה, מתנדנדת קצת בהליכה
-    if (bag.length && !st.seated) {
+    if (bagT > 0) bagT -= dt || 1 / 60;
+    if (bagT > 0 && !st.seated) {
       const rx = Math.cos(st.yaw), rz = Math.sin(st.yaw); // ימין מקומי
       const fx = Math.sin(st.yaw), fz = -Math.cos(st.yaw);
       const sw = Math.sin((ctx.clock ? ctx.clock.t : 0) * 7) * 0.012 * Math.min(1, st.speed / 2);

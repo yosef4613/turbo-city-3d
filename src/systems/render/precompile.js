@@ -12,7 +12,7 @@
 // KHR_parallel_shader_compile (אם יש) — compileAsync: הקומפילציה ברקע, מוגבלת בזמן.
 import * as THREE from 'three';
 import { breathe } from '../../shared/slice.js';
-import { meshProxy } from '../../shared/mesh_proxy.js';
+import { drawSig, meshProxy } from '../../shared/mesh_proxy.js';
 
 const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 
@@ -157,14 +157,6 @@ export function warmDraw({ renderer, scene, camera, post, limit = Infinity }) {
 }
 
 // כל מה שמצויר מתחת ל-obj, בלי האורות שלו (compile מוסיף את האורות של הסצנה, ושל אובייקט שכבר בתוכה — פעם שנייה)
-// פעם אחת לכל צירוף של חומר, סוג רשת ומאפייני גאומטריה — מה ש-three בונה ממנו את מפתח התוכנית (‎~1000 עצמים, ~350 חומרים:
-// לכל אחד הוא מחשב מחדש את כל הפרמטרים, פעמיים בעלייה)
-function drawSig(o, m) {
-  const g = o.geometry || {}, A = g.attributes || {}, M = g.morphAttributes || {};
-  return m.id + (o.isInstancedMesh ? 'I' + (o.instanceColor ? 'C' : '') + (o.morphTexture ? 'm' : '') : '') + (o.isBatchedMesh ? 'B' + (o._colorsTexture ? 'C' : '') : '')
-    + (o.isSkinnedMesh ? 'S' : '') + (o.isMesh ? '' : o.type) + (o.receiveShadow ? 'r' : '') + '|' + Object.keys(A).join() + (A.color ? A.color.itemSize : '')
-    + (M.position ? 'p' + M.position.length : '') + (M.normal ? 'n' + M.normal.length : '') + (M.color ? 'c' + M.color.length : '');
-}
 // pick(o) — רק מי שעובר (בלי — הכול)
 export function drawables(obj, pick = null, seen = new Set()) {
   const root = new THREE.Object3D();

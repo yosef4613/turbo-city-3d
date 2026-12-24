@@ -11,6 +11,7 @@ import { hash1 } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
 import { T, typeOfBrand } from './types.js';
+import { inStrip, shopDoors } from './door_clear.js';
 import { mallFurniture } from '../../../shared/mall_grounds.js';
 
 const CLS_BUS = 5, CLS_SMALL = 6;
@@ -118,6 +119,11 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     for (const a of plazas) if (inPoly(x, z, a.poly)) return h + 0.13;
     return h + 0.05;
   };
+  // הפס שמול דלת של חנות (door_clear.js): שום פריט לא עומד בו
+  const strips = new Hash(8);
+  for (const d of shopDoors(env)) strips.put(d.x - 4, d.z - 4, d.x + 4, d.z + 4, d);
+  const atDoor = (x, z, r) => { for (const d of strips.at(x, z)) if (inStrip(d, x, z, r)) return true; return false; };
+  let doorHit = false; // הפריט האחרון נדחה רק בגלל דלת — מי שמציב מזיז אותו לאורך המדרכה, ולא מוותר עליו
   // נקודה פנויה לעיגול ברדיוס r. gap — רווח מפריטים אחרים; pass — לא לבדוק את פס ההליכה (רחבות)
   const freePt = (x, z, r, gap, pass) => {
     if (occ.hit(x, z, r, gap)) return false;
@@ -134,7 +140,9 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
       if (al < 3 + r && ac < c.hw + 5) return false;
     }
     if (net.clearAt && !net.clearAt(x, z)) return false;
-    return !inBuilding(x, z, r + 0.05);
+    if (inBuilding(x, z, r + 0.05)) return false;
+    if (atDoor(x, z, r)) { doorHit = true; return false; }
+    return true;
   };
   // רחוק מכל כביש וגם מהשול הצר (0.6 מ') שלאורך סמטה — לפריטים ברחבות ובפינות (tests/roads/clean.mjs: obj_on_road)
   const offRoad = (x, z, m) => { for (const s of segs.at(x, z)) { const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2)); if (Math.hypot(s.ax + s.dx * t - x, s.az + s.dz * t - z) < s.q.hw + m) return false; } return true; };
@@ -143,7 +151,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   // ---------- הצבת פריט ----------
   // (fx, fz) — לאן הפנים. o: {gap, pass, y, key} ; מחזיר את הפריט או null
   function put(kind, x, z, fx, fz, o = {}) {
-    const D = KINDS[kind];
+    const D = KINDS[kind]; doorHit = false;
     const ux = -fz, uz = fx; // הציר הארוך (x מקומי) — עד כדי סימן
     const n = Math.max(1, Math.ceil(D.hl / D.hd)), rr = D.hd, gap = o.gap ?? 0.12, pts = [];
     for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : -D.hl + rr + ((D.hl - rr) * 2 * i) / (n - 1); pts.push([x + ux * t, z + uz * t]); }
@@ -267,7 +275,8 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     for (const side of [-1, 1]) {
       const key = id * 2 + (side > 0 ? 1 : 0);
       // הנחה: s — לאורך הקשת, row — 'c' שורת השפה, 'b' שורת הבניינים; out — הפנים החוצה (לבניין) במקום לכביש; along — לאורך
-      const at = (kind, s, row = 'b', o = {}) => {
+      const at0 = (kind, s, row = 'b', o = {}) => {
+        doorHit = false;
         const D = KINDS[kind];
         if (s < s0 + 1.2 + D.hl || s > s1 - 1.2 - D.hl) return null;
         const p = sampleAt(S, s), [ex, ez] = rot(p.tx, p.tz), ox = ex * side, oz = ez * side;
@@ -276,8 +285,10 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
         if (row === 'c' && nearBus(x, z, 9)) return null;
         return put(kind, x, z, ox * f, oz * f, o);
       };
+      // מול דלת של חנות — אותו פריט, מעט הלאה לאורך המדרכה
+      const at = (kind, s, row, o) => { const r = at0(kind, s, row, o); if (r || !doorHit) return r; for (const d of [0.8, -0.8, 1.4, -1.4, 2, -2, 2.7, -2.7, 3.5, -3.5]) { const q = at0(kind, s + d, row, o); if (q) { q.s = s + d; return q; } } return null; };
       // מזיז מעט לאורך עד שיש מקום (עצים ופנסים)
-      const seek = (kind, s, row, o) => { for (const d of [0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7]) { const r = at(kind, s + d, row, o); if (r) { r.s = s + d; return r; } } return null; };
+      const seek = (kind, s, row, o) => { for (const d of [0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7]) { const r = at0(kind, s + d, row, o); if (r) { r.s = s + d; return r; } } return at(kind, s, row, o); };
       const binK = q.dist === 'oldtown' || q.dist === 'island' ? 'binOld' : 'binCity', brdK = q.dist === 'oldtown' || q.dist === 'suburbs' ? 'noticeOld' : 'noticeCity';
       // הצד של הים?
       const pm = sampleAt(S, (s0 + s1) / 2), [mx2, mz2] = rot(pm.tx, pm.tz), far = q.hw + sw + 9;

@@ -76,7 +76,7 @@ function solve(T, G, K, W = T.map(() => 1)) {
     for (const i of fix) b[i] += FIX * T[i];
     x = back(b);
     for (let i = 0; i + 1 < n; i++) { const d = x[i + 1] - x[i]; z1[i] = cl(d + u1[i], G * DS); u1[i] += d - z1[i]; }
-    for (let i = 1; i + 1 < n; i++) { const d = x[i - 1] - 2 * x[i] + x[i + 1]; z2[i] = cl(d + u2[i], (K.length ? K[i] : K) * DS * DS); u2[i] += d - z2[i]; }
+    for (let i = 1; i + 1 < n; i++) { const d = x[i - 1] - 2 * x[i] + x[i + 1]; z2[i] = cl(d + u2[i], K * DS * DS); u2[i] += d - z2[i]; }
   }
   return x;
 }
@@ -84,7 +84,7 @@ const report = (name, q, T, y) => { const d = y.map((v, i) => v - T[i]), gr = y.
 if (!SIDE_PASS) {
   // 36 המטרים הראשונים שייכים לצומת עם כביש הטבעת: הכביש המהיר לא זז
   const q = sample(P, 36), n = q.length, T = q.map((p) => heightAt(p[0], p[1]));
-  const nodes = w.roads.nodes.filter((_, i) => ends.get(i) > 0), W = q.map((p) => (nodes.some((m) => Math.hypot(m.x - p[0], m.z - p[1]) < 10) ? (Math.hypot(p[0] - 3318, p[1] - 859) < 10 ? 80 : 12) : 1));
+  const nodes = w.roads.nodes.filter((_, i) => ends.get(i) > 0), W = q.map((p) => (nodes.some((m) => Math.hypot(m.x - p[0], m.z - p[1]) < 10) ? 12 : 1));
   const y = solve(T, 0.18, 0.007, W);
   // טווח המעבר לגבעה: 22 מ', ועד 30 ליד סוללה גבוהה (העמק הקטן בשורה הרביעית)
   const need = y.map((v, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; return Math.max(...[-14, 14].map((s) => v - heightAt(q[i][0] + nx * s, q[i][1] + nz * s))); });
@@ -102,21 +102,23 @@ export const HILL_SIDE = [];
   process.exit(r.status);
 }
 // ---------- הרחובות שיוצאים מהדרך ----------
-// העננים + הפסגה (מחברים שתי שורות של הדרך), ותחילת דרך הרכס. מתחילים בשפת הדרך, בגובה שלה
+// העננים, הפסגה ותחילת דרך הרכס. מתחילים בשפת הדרך, בגובה שלה
 const E = (id) => w.roads.edges.find((e) => e.id === id).pts;
 const SIDES = [
-  // ליד בית השכן (z 812–850, src/shared/homesite.js) הרחוב נשאר בגובה הטבעי מול הכניסה לחניה, והרצועה צרה ולא נוגעת במגרש. המחיר: עד 38% בירידה אל הדרך (היו 38%)
-  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, from: 4.5, flat: 4.5, reach: 14, end: 6, G: 0.38, K: (z) => (z > 836 ? 0.035 : z > 810 ? 0.045 : 0.03), w: (z) => (z > 811 && z < 822 ? 400 : 1), r: (z) => (z > 850 ? 14 : z > 831 ? 9 : z > 827 ? 7 : z > 823 ? 4 : z > 811 ? 2.5 : z > 807 ? 6 : z > 803 ? 9 : 14) },
+  // רחוב העננים (התוואי: clouds_street.mjs): מהפינה שמול הכניסה לחניה של בית השכן, שנשארת בגובה הטבעי, ועד העיקול של דרך הגבעה.
+  // הטווח קצר ליד הבתים
+  { name: 'רחוב העננים', pts: E(664).slice().reverse(), both: true, from: [6, 4.5], flat: 5.3, reach: 12, end: 6, G: 0.17, K: 0.02, r: (x) => (x > 3240 && x < 3312 ? 10.6 : 12) },
+  { name: 'רחוב הפסגה', pts: E(667), to: 34, flat: 4.5, reach: 14, end: 7, G: 0.16 },
   { name: 'דרך הרכס', pts: E(293), to: 128, flat: 7, reach: 20, end: 13, G: 0.24 },
 ];
 const out = [];
 for (const s of SIDES) {
-  const L = len(s.pts), a0 = s.from || 7.5, q = sample(s.pts, a0, s.both ? L - a0 : s.to), n = q.length, T = q.map((p) => heightAt(p[0], p[1]));
+  const L = len(s.pts), [a0, a1] = s.from || [7.5, 7.5], q = sample(s.pts, a0, s.both ? L - a1 : s.to), n = q.length, T = q.map((p) => heightAt(p[0], p[1]));
   setHillRoad(1);
   for (const i of s.both ? [0, 1, n - 2, n - 1] : [0, 1]) T[i] = heightAt(q[i][0], q[i][1]);
   setHillRoad(false);
-  const y = solve(T, s.G, s.K ? q.map((p) => s.K(p[1])) : 0.012, q.map((p) => (s.w ? s.w(p[1]) : 1)));
+  const y = solve(T, s.G, s.K || 0.012);
   report(s.name, q, T, y);
-  out.push(`  { flat: ${s.flat}, max: ${s.reach}, end: ${s.end}, data: [ // ${s.name}\n${rowsOf(q.flatMap((p, i) => [R2(p[0]), R2(p[1]), R2(y[i]), s.r ? s.r(p[1]) : s.reach]))}\n  ] },`);
+  out.push(`  { flat: ${s.flat}, max: ${s.reach}, end: ${s.end}, data: [ // ${s.name}\n${rowsOf(q.flatMap((p, i) => [R2(p[0]), R2(p[1]), R2(y[i]), s.r ? s.r(p[0]) : s.reach]))}\n  ] },`);
 }
 fs.writeFileSync(OUT, fs.readFileSync(OUT, 'utf8').replace(/export const HILL_SIDE[^]*$/, `// הרחובות שיוצאים מהדרך: אותה טבלה, מעל הדרך המיושרת\nexport const HILL_SIDE = [\n${out.join('\n')}\n];\n`));

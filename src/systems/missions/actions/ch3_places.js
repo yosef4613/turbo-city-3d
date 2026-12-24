@@ -441,7 +441,7 @@ export const WORLD = {
     // החומרים — ידועים כבר לפני מסך הטעינה (רשת מוסתרת): הקומפילציה מראש של render מכירה אותם, בלי עצירה כשמתקרבים
     pre = new THREE.Group(); pre.name = 'ch3-prewarm'; pre.visible = false;
     const a = new THREE.Mesh(geo(ATLAS).at(0, -50, 0).box(0, 0, 0, 1, 1, 1).build(), material()); a.castShadow = a.receiveShadow = true;
-    const sg = new THREE.PlaneGeometry(1, 1); sg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(16).fill(1), 4));
+    const sg = new THREE.PlaneGeometry(1, 1); sg.deleteAttribute('normal'); /* כמו העשן והאבק עצמם: עם normal זו תוכנית אחרת, והאמיתית התקמפלה בנסיעה */ sg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(16).fill(1), 4));
     const b = new THREE.Mesh(sg, smokeMat());
     pre.add(a, b);
     ctx.api('render').add(pre);

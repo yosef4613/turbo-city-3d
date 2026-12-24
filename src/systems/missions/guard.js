@@ -165,14 +165,25 @@ export function createGuard(host) {
   // כמה שניות להחזיר לקטע שנשאר: מה שהיה, ולא פחות מ-60% מהזמן המקורי לקטע הזה (כל ניסיון נוסף — עוד 20%)
   const fairLeft = (total, left, frac, tries) => Math.min(total, Math.max(left, total * clamp(frac, 0.05, 1) * Math.min(1, MIN_TIME + 0.2 * (tries || 0))));
 
+  function midway(M, s, st) {
+    const L = s.midway; if (!L || !st.drop || st.phase === 'pick' || st.phase === 'load' || st.phase === 'go') return 0;
+    const p = E.pos(); st._mid = st._mid || 0;
+    if (st.phase !== 'drop' || !p.vid || p.kmh < 15 || st._mid >= L.length) return st._mid;
+    if ((st.dmg || 0) !== st._midDmg) { st._midDmg = st.dmg || 0; st._midT = M.t; }
+    if (1 - DIST(p, st.drop) / (st.d0 || 1) < L[st._mid] || M.t - st._midT < 4) return st._mid;
+    const r = E.api('world').nearestRoad(p.x, p.z, 12);
+    if (r && DIST(r, p) < 7) st._mid++;
+    return st._mid;
+  }
   // מתאמים לסוגי השלבים של המנוע שאין להם save/restore משלהם:
   // sub(M,s,st) → מספר שמשתנה בכל נקודת ביניים · save → נתונים · restore → true | false (תחילת השלב) | 'wait' (מחכים לרכב)
   const A = {
     deliver: {
-      sub: (M, s, st) => { if (!st.rp) return 0; let n = 0; for (const q of st.rp.list) n = n * 4 + (q.state === 'shop' ? 0 : q.state === 'carry' ? 1 : q.state === 'car' ? 2 : 3); return n; },
+      // midway: [0.35, 0.65] בנתונים — "נסה שוב" ממשיך מהדרך ולא מההעמסה. נרשם רק בנסיעה נקייה: על הכביש, 4 שנ' בלי מכה
+      sub: (M, s, st) => { if (!st.rp) return 0; let n = midway(M, s, st); for (const q of st.rp.list) n = n * 4 + (q.state === 'shop' ? 0 : q.state === 'carry' ? 1 : q.state === 'car' ? 2 : 3); return n; },
       save(M, s, st) {
         const dist = st.drop ? DIST(E.pos(), st.drop) : 0;
-        const o = { dmg: r1(st.dmg || 0), d0: r1(st.d0 || 0) };
+        const o = { dmg: r1(st.dmg || 0), d0: r1(st.d0 || 0) }; if (st._mid) o.mid = st._mid;
         if (s.time && st.t0 != null) { o.left = r1(s.time - (M.t - st.t0)); o.frac = r3(clamp(dist / (st.d0 || 1), 0, 1)); }
         if (st.rp) { o.items = st.rp.list.map((q) => q.state); if (st.prog) o.prog = r1(st.prog); }
         return o;
@@ -181,7 +192,7 @@ export function createGuard(host) {
         const H = HANDLERS.deliver, ph = ctx.cp.phase;
         const vid = ctx.vid.cargo || ctx.vid.car || E.pos().vid;
         const clock = () => {
-          st.d0 = Math.max(50, o.d0 || 0);
+          st.d0 = Math.max(50, o.d0 || 0); if (o.mid) st._mid = o.mid;
           // מטען שכבר נפגע קשה: לא חוזרים אל סף הכישלון
           st.dmg = Math.min(o.dmg || 0, 0.6 * (s.maxDamage ?? (s.fragile ? 75 : 100)));
           st.t0 = M.t - (s.time && o.left != null ? s.time - fairLeft(s.time, o.left, o.frac ?? 1, ctx.cp.tries) : 0);

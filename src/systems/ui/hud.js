@@ -4,11 +4,11 @@
 import { h, num, hiCanvas, clamp, lerp, rgba } from './dom.js';
 import { iconEl, drawIcon, weatherEl, WEATHER_NAME, avatarEl } from './icons.js';
 import { drawBaseSteps, drawRoute, toScreen } from './mapdata.js';
+import { dayLabel } from '../../shared/shabbat.js';
 import { createStatus } from './hud/status.js';
 import { createSpeedo } from './hud/speedo.js';
 import './hud/hud.css';
 
-const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const TOAST_ICON = { info: 'msg', ok: 'check', warn: 'bolt' };
 
 export function createHud(U) {
@@ -31,8 +31,9 @@ export function createHud(U) {
   const rFq = h('div', { class: 'fq' });
   const rSong = h('div', { class: 'song' });
   const rTick = h('div', { class: 'tick' });
+  const rHead = h('span', { class: 'hp', title: 'באוזניות' }, iconEl('headphones', 18, tok['tc-gold']));   // מאזינים באוזניות (ברגל)
   const radio = h('div', { class: 'radio glass tc-card off' },
-    h('div', { class: 'st' }, h('i', { class: 'dot' }), rSt, h('span', { class: 'eq' }, h('i'), h('i'), h('i'))), rFq, rSong, rTick);
+    h('div', { class: 'st' }, h('i', { class: 'dot' }), rSt, rHead, h('span', { class: 'eq' }, h('i'), h('i'), h('i'))), rFq, rSong, rTick);
   root.append(h('div', { class: 'hud-tl hide-cine' }, clockbox, radio));
 
   // ---- מטרה
@@ -165,7 +166,7 @@ export function createHud(U) {
     pumpToasts();
   }
   function pumpToasts() {
-    if (U.cine && U.cine()) return; // באמצע סצנה — ההודעות מחכות לסופה (setHudMode קורא שוב)
+    if ((U.cine && U.cine()) || (U.calm && U.calm())) return; // באמצע סצנה (ובדברי הסיום) — ההודעות מחכות לסופה (setHudMode קורא שוב)
     const max = U.busy && U.busy() ? 1 : 3;
     while (S.toastLive.length < max && S.toastQ.length) {
       const t = S.toastQ.shift();
@@ -232,9 +233,7 @@ export function createHud(U) {
   let clockLabel = null, clockDay = null;
   function setClock(label, day, weather, night) {
     // r6-cpu: רק כשהשתנה (נקרא 10 פעמים בשנייה; השעה משתנה פעם בדקת משחק)
-    if (label !== clockLabel) { clockLabel = label; timeEl.textContent = label; }
-    const wd = ((day || 1) - 1) % 7, dk = day + (wd === 6 && label >= '19:30' ? 0.5 : 0); // בשבת בערב — "מוצאי שבת"
-    if (dk !== clockDay) { clockDay = dk; dayEl.textContent = dk > day ? 'מוצאי שבת' : 'יום ' + DAYS[(wd + 7) % 7]; }
+    if (label !== clockLabel || day !== clockDay) { clockLabel = label; clockDay = day; timeEl.textContent = label; dayEl.textContent = dayLabel(day, +label.slice(0, 2) + label.slice(3, 5) / 60); }
     const k = weather + (night ? 'n' : 'd');
     if (k !== wxKey) {
       wxKey = k;
@@ -252,9 +251,13 @@ export function createHud(U) {
   }
 
   // ===== רדיו =====
+  // הלוחית — רק כששומעים: ברכב, או באוזניות (radio:listening). by: 'car' | 'room' | 'headphones' | null; undefined — audio בגיבוי ישן
+  const RD = { on: false, by: undefined };
+  function radioShow() { radio.classList.toggle('off', !RD.on || RD.by === null); radio.classList.toggle('head', RD.by === 'headphones'); }
+  function setListening(by) { RD.by = by; radioShow(); }
   function setRadio(st) {
-    if (!st || st.id === 'off') { radio.classList.add('off'); rTick.replaceChildren(); return; }
-    radio.classList.remove('off');
+    RD.on = !!st && st.id !== 'off'; radioShow();
+    if (!RD.on) { rTick.replaceChildren(); return; }
     radio.style.setProperty('--st', st.color || tok['tc-gold']);
     rSt.textContent = st.name;
     rFq.textContent = st.freq ? st.freq : '';
@@ -302,7 +305,10 @@ export function createHud(U) {
   const hideBanner = () => banner.classList.remove('on');
 
   // r7-hud: כרזת עליית דרגה — לוח זכוכית כהה (קריא ביום ובלילה) עם מדליה, קרני אור מסתובבות ושם הדרגה בזהב
+  let rankHeld = null;
+  const pumpRank = () => { const r = rankHeld; rankHeld = null; if (r) rankBanner(r); };
   function rankBanner({ rank, name, max }) {
+    if (U.calm && U.calm()) { rankHeld = { rank, name, max }; return; } // דברי הסיום של הסיפור — הכרזה אחריהם
     banner.className = 'banner rank';
     banner.style.setProperty('--bd', '3.8s');
     banner.replaceChildren(h('i', { class: 'burst' }), h('div', { class: 'rk-plate' },
@@ -532,7 +538,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
-    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, showNotif, setHandsfree, frame,
+    setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, pumpRank, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },

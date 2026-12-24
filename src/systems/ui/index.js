@@ -6,6 +6,7 @@
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
+import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
 import { createHud } from './hud.js';
 import { createFullMap } from './fullmap.js';
@@ -23,7 +24,6 @@ const PAL = {
   d_downtown: 'd-downtown', d_oldtown: 'd-oldtown', d_marina: 'd-marina', d_port_airport: 'd-port_airport', d_sports: 'd-sports', d_hills: 'd-hills', d_suburbs: 'd-suburbs', d_island: 'd-island',
   a_park: 'a-park', a_plaza: 'a-plaza', a_sand: 'a-sand', a_airfield: 'a-airfield', a_runway: 'a-runway', a_taxiway: 'a-taxiway', a_apron: 'a-apron', a_yard: 'a-yard', a_site: 'a-site', a_infield: 'a-infield', a_parking: 'a-parking', a_pier: 'a-pier', a_breakwater: 'a-breakwater',
 };
-const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 // ברירת מחדל לתדר ולצבע (stations.json דורס) — 8 התחנות (r8)
 const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, calm: { freq: '90.7', color: '#4fc3a1' }, choir: { freq: '97.2', color: '#9d8cf0' },
   lollie: { freq: '92.6', color: '#ffb020' }, kids: { freq: '95.8', color: '#ff7ac8' }, english: { freq: '99.4', color: '#ff5a52' }, electronic: { freq: '104.1', color: '#26d9ff' } };
@@ -40,7 +40,7 @@ export default function create() {
   const st = {
     gps: null, missionTarget: null, gpsCheck: 0, district: null, weather: 'clear', mapPause: false, mapFromPause: false,
     chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), lineNames: new Map(), messages: [],
-    call: null, subId: null, subTimer: null, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
+    call: null, subId: null, subTimer: null, subHold: null, subPx: 0, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
     lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null, storyHead: null,
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
   };
@@ -86,7 +86,7 @@ export default function create() {
     const night = c.phase === 'night' || (c.phase === 'dusk' && c.tod > 19.5) || !!safe('render', 'isNight');
     let district = st.district;
     if (!district) { const p = pose(); const d = p && safe('world', 'district', p.x, p.z); district = d ? d.name : null; }
-    return { label: c.label(), tod: c.tod, day: c.day, dayName: DAYS[((c.day || 1) - 1 + 7) % 7], weather: st.weather, night, district };
+    return { label: c.label(), tod: c.tod, day: c.day, dayName: dayLabel(c.day, c.tod), weather: st.weather, night, district };
   };
   const stationList = () => {
     const list = safe('audio', 'stations') || [];
@@ -209,7 +209,8 @@ export default function create() {
   function subtitle(who, text, ms = 3000, src) {
     if (!subEl) return;
     clearTimeout(st.subTimer);
-    if (!text) { subEl.classList.remove('on'); return; }
+    clearTimeout(st.subHold);
+    if (!text) { subOff(); return; }
     const n = who ? nameOf(who) : '';
     subWho.textContent = n;
     subWho.style.display = n ? '' : 'none';
@@ -217,7 +218,17 @@ export default function create() {
     subSrc.style.display = src ? '' : 'none';
     subTxt.textContent = text;
     subEl.classList.add('on');
-    if (ms > 0) st.subTimer = setTimeout(() => subEl.classList.remove('on'), ms);
+    subSpace();
+    if (ms > 0) st.subTimer = setTimeout(subOff, ms);
+  }
+  // הלוח לא יורד בין משפט למשפט באותה שיחה, ולא נוחת על הכתובית בזמן שהיא נמוגה
+  function subOff() { subEl.classList.remove('on'); clearTimeout(st.subHold); st.subHold = setTimeout(subSpace, 700); }
+  // כמה מקום הכתובית תופסת מתחתית המסך (פיקסלים, 0 בלי כתובית) — ‎--tc-sub-top‎ על שכבת ה-HUD: לוחות שיושבים באותו מקום
+  // (הדיג, הסירה) עולים מעליה. המידות של ‎.subs‎ הן לפני ה-zoom של הממשק, ולכן כפול k
+  function subSpace() {
+    const cs = subEl.classList.contains('on') ? getComputedStyle(subEl.parentNode) : null;
+    const px = cs ? Math.ceil((parseFloat(cs.bottom) + parseFloat(cs.height)) * st.k) || 0 : 0;
+    if (px !== st.subPx) { st.subPx = px; ctx.el.hud.style.setProperty('--tc-sub-top', px + 'px'); }
   }
 
   // כתובית של שיחה — רק בדיבורית. כשהכרטיס בטלפון מוצג הוא כבר מראה את המשפט (R5-20: לא פעמיים בבת אחת)
@@ -335,7 +346,7 @@ export default function create() {
   function placeNear() {
     const x = st.extPrompt;
     if (x && Array.isArray(x.keys) && x.keys[0] === 'F' && x.text) return x.text;
-    return places ? places.near() : null;
+    return places && !places.hushed() ? places.near() : null;
   }
   // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
   function showChoice(id, question, options, o) {
@@ -349,8 +360,15 @@ export default function create() {
     const p = pose();
     return !!(p && Math.abs(p.kmh || 0) > 40 && safe('player', 'vehicle') && safe('missions', 'active'));
   }
+  // סוף הסיפור: בזמן השיר והמילים של מרדכי הודעות, קניות ועליית דרגה מחכות — עד 9 שנ' אחרי המילה האחרונה, ולכל היותר 75 שנ'
+  function calm() {
+    if (!st.calmTo) return false;
+    const t = performance.now(); if (safe('audio', 'speaking')) st.calmSaid = t;
+    if (t < st.calmTo && t - st.calmSaid < 9000) return true;
+    st.calmTo = 0; hud.pumpToasts(); hud.pumpRank(); return false;
+  }
   function notifTick() {
-    if (!st.notifHold.length || busy()) return;
+    if (calm() || !st.notifHold.length || busy()) return;
     const list = st.notifHold;
     st.notifHold = [];
     const last = list[list.length - 1];
@@ -420,6 +438,7 @@ export default function create() {
     // הרצפה 0.72 (היה 0.62): חלון דפדפן במסך 1366×768, או 1920×1080 בהגדלה 150% (1280×585), נתן כתב של 7–8 פיקסלים שלא קוראים
     const k = clamp(Math.min(innerWidth / 1920, innerHeight / 1080), 0.72, 1.4);
     if (Math.abs(k - st.k) > 0.005) { st.k = k; root.style.setProperty('--ui-k', String(Math.round(k * 1000) / 1000)); }
+    if (subEl) subSpace();
   }
 
   // r7-hud: הגופן (Rubik מ-Google Fonts — רק CSS; העברית כלולה). בלי רשת — נשארים בגופני המערכת שבשרשרת של theme.css.
@@ -512,6 +531,7 @@ export default function create() {
       const txt = starText(e);
       if (txt) hud.toast(txt, { kind: 'warn', icon: 'badge', ms: 5200 });
     });
+    on('story:flag', (e) => { if (e && e.name === 'story_complete' && e.value) { st.calmSaid = performance.now() + 8000; st.calmTo = performance.now() + 75000; } });
     on('police:escaped', () => { hud.toast('ברחת מהמשטרה', { kind: 'ok', icon: 'badge' }); hud.setSearch(null); hud.setSearching(false); });
     // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-E ולוקחים רכב אחר, או תיקון בטלפון
     on('vehicle:destroyed', (e) => { if (e && e.vid != null && e.vid === safe('player', 'vehicle')) hud.toast('הרכב הושבת — E לצאת ולקחת רכב אחר, או תיקון בטלפון', { kind: 'warn', icon: 'wrench', ms: 7000 }); });
@@ -520,6 +540,7 @@ export default function create() {
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
     on('police:spotted', () => { hud.setSearching(false); hud.setSearch(null); }); // רואים אותך — העיגול הישן כבר לא נכון
     on('radio:station', (e) => { const s = stationInfo(e.id, e.name); hud.setRadio(s); hud.setSong(null, s && s.tagline); hud.setTicker(null); if (st.lastMode === 'play') hud.stationCard(s); phone.refresh(); });
+    on('radio:listening', (e) => { hud.setListening(e.by || null); phone.refresh(); });
     on('radio:nowplaying', (e) => hud.setSong(e && e.title));
     on('radio:ticker', (e) => {
       const t = String((e && e.text) || '');
@@ -543,7 +564,7 @@ export default function create() {
     });
     on('audio:voice-end', (e) => {
       if (st.call) { clearTimeout(st.call.endT); st.call.endT = setTimeout(endCall, 1600); }
-      if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(() => subEl.classList.remove('on'), 500); }
+      if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(subOff, 500); }
     });
     on('mission:started', (e) => {
       const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
@@ -617,7 +638,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
+      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -628,7 +649,7 @@ export default function create() {
     if (!sv) return;
     const m = saveMeta();
     const t = time();
-    m[sv] = { label: `יום ${t.dayName} · ${t.label} · ${t.district || 'טורבו סיטי'}`, at: Date.now() };
+    m[sv] = { label: `${t.dayName} · ${t.label} · ${t.district || 'טורבו סיטי'}`, at: Date.now() };
     try { ctx.storage.set('ui.saves', m); } catch { /* */ }
   }
 
@@ -644,7 +665,7 @@ export default function create() {
     const c = resolveChar(from);
     if (phone.isOpen && phone.app === 'thread') m.read = true;
     // במירוץ / נהיגה מהירה במשימה — ההתראות מחכות, ואחר כך אחת מסכמת ("לא ברמה" 5). ההודעה עצמה כבר בטלפון
-    if (busy() && !opts.urgent) { st.notifHold.push({ c, name: m.name, text: m.text, label: opts.app === 'team' ? 'צוות טורבו' : 'הודעה חדשה' }); phone.refresh(); return; }
+    if ((calm() || busy()) && !opts.urgent) { st.notifHold.push({ c, name: m.name, text: m.text, label: opts.app === 'team' ? 'צוות טורבו' : 'הודעה חדשה' }); phone.refresh(); return; }
     hud.showNotif(c || { color: U.tok['tc-blue'], icon: 'msg' }, m.name || 'הודעה', m.text, opts.app === 'team' ? 'צוות טורבו' : 'הודעה חדשה');
     phone.refresh();
   }
@@ -733,7 +754,7 @@ export default function create() {
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
         ctx, tok, pal, rootEl: root, objective: () => st.objective, storyNext: () => st.storyNext, storyHead: () => st.storyHead || 'הבא בסיפור', map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
-        busy: () => busy(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
+        busy: () => busy(), calm: () => calm(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
         poi: (id) => safe('world', 'poi', id),
@@ -809,6 +830,7 @@ export default function create() {
       st.weather = safe('render', 'weather') || 'clear';
       const s0 = safe('audio', 'station');
       if (s0) hud.setRadio(stationInfo(s0));
+      hud.setListening(safe('audio', 'listening'));
       const np = safe('audio', 'nowPlaying');
       hud.setSong(np && np.title);
       window.addEventListener('keydown', onKeyDown, true);
