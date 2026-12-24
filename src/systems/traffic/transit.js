@@ -509,8 +509,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // אוניית הנוסעים "כוכב הים" וספינת הרכבים "גלי הכרמל" (חולפות בים), המכמורות "הדולפין" ו"הכריש" וסירת הדייגים,
   // המעבורת לאי, הגוררות "עוז", "איתן" ו"גבור" שמלוות את האוניות הגדולות פנימה והחוצה, וסירת הנתב.
   let atlas = null;
+  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) ? null : () => ctx.api('render').renderer() });
   function shipMesh(kind, name, liv) {
-    if (!atlas) atlas = createShipAtlas();
+    if (!atlas) atlas = shipAtlas();
     const q = buildShipQ(kind, name, atlas, liv || 0);
     const grp = new THREE.Group();
     // רשת אחת לאונייה (הגוף + השם, הדגל, האורות, הלוגואים והחלונות — חומר האטלס): קריאת ציור אחת;
@@ -709,7 +710,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
     // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
     for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
-    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = createShipAtlas()));
+    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()));
     marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
     marina.name = 'marina-boats';
     marinaGlass = new THREE.Mesh(B.glass, marinaMat(uTime, true));
@@ -1041,6 +1042,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
       if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
       placeFar();
+      if (atlas) atlas.pump(); // לוגואי המטען — רצועה בפריים
     },
     busAcc,
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },

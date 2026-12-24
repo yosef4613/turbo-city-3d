@@ -291,6 +291,11 @@ export function createInteriors(ctx, places) {
   const pose = { x: 0, z: 0, foot: true };
   let hold = '', holdT = 0; // הדלת סגורה לרגע: משימה שעובדים בה ליד הדלת, שלא ייכנסו בטעות (כמו holdDoor של הבית)
   const wantedMsg = () => (hold ? hold : (call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  // r5: שלב שנעשה ביד מחוץ לדלת — פותחים את התריס, מתדלקים, מרימים וסוחבים מטען ליד המוסך, או הולכים אל סצנה שלידו (g2: מתחילים צמוד לדלת): הפתח לא מגיב, ולא בולע את מי שעומד עליו
+  const handsBusy = () => {
+    const a = call('missions', 'active');
+    return !!a && (a.type === 'shutter' || a.type === 'refuel' || (a.type === 'g_scene' && a.phase === 'go') || (a.type === 'deliver' && /^(pick|load|carry|unload|place)$/.test(a.phase || '')));
+  };
   function doorsOf(list) {
     if (list === outFor) return outDoors;
     for (const q of outDoors) for (const x of q.doors) x.d.dispose();
@@ -325,10 +330,11 @@ export function createInteriors(ctx, places) {
       out: for (let r = 0.5; r <= 5; r += 0.5) for (let k = 0; k < 12; k++) { const x = p.x + Math.sin(k * Math.PI / 6) * r, z = p.z + Math.cos(k * Math.PI / 6) * r; if (!call('growth', 'solidAt', x, z, 0.4)) { call('player', 'teleport', x, z, p.heading); pose.x = x; pose.z = z; break out; } }
     } } else (lastFree || (lastFree = { x: 0, z: 0 })), lastFree.x = p.x, lastFree.z = p.z; }
     let best = null, bd = 1e9;
+    let busy = null; // נבדק רק צמוד לפתח
     for (const q of doorsOf(places())) {
       let d = Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z);
       if (d < 150) {
-        for (const { g, d: D } of q.doors) { d = Math.min(d, Math.hypot(p.x - g.sill.x, p.z - g.sill.z)); D.step(dt, pose); if (state !== 'out') return; }
+        for (const { g, d: D } of q.doors) { d = Math.min(d, Math.hypot(p.x - g.sill.x, p.z - g.sill.z)); if (d < 6 && busy === null) busy = pose.foot && handsBusy(); D.step(dt, busy ? null : pose); if (state !== 'out') return; }
         q.on = true;
       } else if (q.on) { q.on = false; for (const x of q.doors) x.d.step(dt, null); }
       if (d < bd) { bd = d; best = q.pl; }

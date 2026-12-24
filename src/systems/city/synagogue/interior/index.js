@@ -18,6 +18,7 @@ import { nightFactor } from '../../airport/terminal/material.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../../core/input.js';
 import { walkDoor } from '../../../../core/walkdoor.js';
+import { meshProxy } from '../../../../shared/mesh_proxy.js';
 
 export const SYN_LAYER = 12;
 const keyF = () => String((ACTIONS && ACTIONS.action && ACTIONS.action[0]) || 'KeyF').replace(/^Key/, ''); // בזמן ריצה בלבד
@@ -71,7 +72,7 @@ export function createInterior({ ctx, call, warn }) {
     // העיטורים: מערך טקסטורות — שתי שכבות בכל צעד
     S.label('עיטורים');
     const tex = V.tex = new THREE.DataArrayTexture(out.tex, TN, TN, COUNT), R = call('render', 'renderer'); tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.NoColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.name = 'synagogue-ornaments';
-    if (R) for (let i = 0; i < COUNT; i += 2) { tex.addLayerUpdate(i); if (i + 1 < COUNT) tex.addLayerUpdate(i + 1); tex.needsUpdate = true; R.initTexture(tex); yield; }
+    if (R) for (let i = 0; i < COUNT; i += 2) { if (i + 2 >= COUNT) call('render', 'keepTexture', tex); tex.addLayerUpdate(i); if (i + 1 < COUNT) tex.addLayerUpdate(i + 1); tex.needsUpdate = true; R.initTexture(tex); yield; }
     U.uTex.value = tex; mark('tex'); yield 0.75;
     S.label('כרטיס'); yield* linear(V); yield* S.warm(group, { layer: SYN_LAYER }); mark('gpu'); yield 0.9;
     S.label('השתקפות'); yield* envSteps(V); mark('total');
@@ -83,7 +84,7 @@ export function createInterior({ ctx, call, warn }) {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera(), ls = new THREE.Scene(), seen = new Set(), list = [], W = []; cam.layers.set(SYN_LAYER);
     ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; ls.children.push(V.hemi, V.key);
     (V.low ? V.shell : V.group).traverse((o) => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); list.push(o); } });
-    for (const o of list) { const p = Object.create(o), prev = R.getRenderTarget(); p.children = []; p.parent = null; R.setRenderTarget(rt); try { W.push(R.compileAsync(p, cam, ls)); } catch (e) { warn('קומפילציה — ' + (e && e.message)); } finally { R.setRenderTarget(prev); } yield; }
+    for (const o of list) { const p = meshProxy(o), prev = R.getRenderTarget(); p.children = []; p.parent = null; R.setRenderTarget(rt); try { W.push(R.compileAsync(p, cam, ls)); } catch (e) { warn('קומפילציה — ' + (e && e.message)); } finally { R.setRenderTarget(prev); } yield; }
     yield Promise.race([Promise.all(W).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]); ls.children = []; rt.dispose();
   }
   // קוביית ההשתקפות: צילום המבנה לבדו מתוך האולם, פאה בכל צעד — הברק של הרצפה, הזהב והבדולח

@@ -86,8 +86,13 @@ function threeAllocPlugin() {
     ...[2, 3, 4].map((n) => [new RegExp(`function setValueV${n}f\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, vec(n)]),
     ...[3, 4].map((n) => [new RegExp(`function setValueM${n}\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, mat(n)]),
     [/(class SingleUniform \{\s*constructor\( id, activeInfo, addr \) \{\s*this\.id = id;\s*this\.addr = addr;\s*)this\.cache = \[\];/g, 1, '$1this.cache = tcUniformCache( activeInfo.type );'],
+    // r5-cpu: אור כבוי (פנסים ביום) — המיקום שלו במרחב המצלמה משתנה בכל פריים ונשלח לכל תוכנית שיידר (‏~165 קריאות GL לפריים) בלי
+    // להוסיף כלום לתמונה. צבע שחור → מיקום קבוע, והמטמון של האחידים לא שולח אותו שוב
+    [/(const uniforms = state\.(spot|point)\[ \w+ \];)(\s*uniforms\.position\.setFromMatrixPosition\( light\.matrixWorld \);\s*uniforms\.position\.applyMatrix4\( viewMatrix \);)/g, 2,
+      '$1\n\n\t\t\t\tif ( tcDark( uniforms ) ) { $2Length ++; continue; }\n$3'],
   ];
   const HEAD = `
+const tcDark = ( u ) => { const c = u.color; if ( c.r !== 0 || c.g !== 0 || c.b !== 0 ) return false; u.position.set( 0, 0, 1 ); if ( u.direction ) u.direction.set( 0, 0, 1 ); return true; };
 const tcD = new Float64Array( 4 ), tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 ), tcM3 = new Float32Array( 9 ), tcM4 = new Float32Array( 16 );
 const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
 function tcUniformCache( type ) { const n = tcFloatLen[ type ]; return n ? new Float64Array( n ).fill( NaN ) : []; }
@@ -123,7 +128,7 @@ const HLS_SCRUB = [
 ];
 // אותו דבר ל-three ולקוד האודיו: Albedo, Perturbed, CubeDepth ו-disconnect הם שמות רגילים בספריות, והסינון רואה בתוכם מילה אחרת.
 // בתוך מחרוזת של שיידר ‎\\uXXXX‎ הוא אותו תו בדיוק, כך שהשיידר שמתקמפל זהה.
-const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal']];
+const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal'], ['glowsEx', 'glows\\u0045x']];
 // מסך הפתיחה: "slot" הוא מקום שמירה
 const OPEN_SCRUB = [['disconnect', 'dis\\u0063onnect'], ['slot', 'sl\\u006ft'], ['Slot', 'Sl\\u006ft']];
 function hlsScrubPlugin() {
@@ -132,7 +137,7 @@ function hlsScrubPlugin() {
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? THREE_SCRUB : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker|geo_pack)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);

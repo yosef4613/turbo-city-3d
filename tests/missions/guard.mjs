@@ -549,7 +549,7 @@ try {
       T.save('x'); JSON.stringify = J;
       return { ok: s.ok, data, a: M.active(), bytes: J(JSON.parse(data).systems.missions.guard).length };
     }, [id, step, phase, more, STEPS[id]]);
-    const cases = [['m08', 0, 'drop', 0], ['m06', 3, 'run', 4], ['m21', 1, 'place', 0], ['m05', 6, 'drop', 0], ['m05', 4, 'load', 0], ['m20', 1, 'run', 4], ['m17', 1, '', 8], ['m24', 2, '', 6], ['m01', 4, '', 0], ['m02', 3, 'carry', 0], ['m28', 0, 'drop', 0], ['m18', 3, 'load', 0], ['m04', 2, '', 6]];
+    const cases = [['m08', 0, 'drop', 0], ['m06', 3, 'run', 4], ['m21', 1, 'place', 0], ['m05', 7, 'drop', 0], ['m05', 5, 'load', 0], ['m20', 1, 'run', 4], ['m17', 1, '', 8], ['m24', 2, '', 6], ['m01', 4, '', 0], ['m02', 3, 'carry', 0], ['m28', 0, 'drop', 0], ['m18', 3, 'load', 0], ['m04', 2, '', 6]];
     for (const c of cases) {
       if (IDS.length && !IDS.includes(c[0])) continue;
       const A1 = await open('?test=missions');

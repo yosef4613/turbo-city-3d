@@ -11,6 +11,7 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
+import { createSurface } from './surface.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
@@ -20,11 +21,13 @@ import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
+import { takePrebuilt } from '../../core/prebuild.js';
+import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
 import { sliced, breathe } from '../../shared/slice.js';
-import { textureSteps } from '../../core/interior_loader.js';
+import { textureSteps, uploadGeometry } from '../../core/interior_loader.js';
 import { createOcclusion, cellSet } from './occlusion.js';
 import { createStaticCull } from './static_cull.js';
 
@@ -85,6 +88,7 @@ export default function create() {
   let ctx = null;
   let world = null;
   let areaLift = null; // גובה הרחבות והגושים מעל הקרקע (standLift)
+  let surface = null; // המשטח שמצויר באמת ליד השחקן (surface.js)
   let fb = null; // בלי world.json — גרסת הגיבוי עושה את העבודה
   const root = new THREE.Group();
   root.name = 'city';
@@ -179,8 +183,9 @@ export default function create() {
   let trApi = null;
   const sigOf = (id, heading) => { const st = trApi ? trApi.signal(id, heading) : null; return st === 'red' || st === 'yellow' || st === 'green' ? st : 'green'; };
 
+  let hFn = null; // בזמן הבנייה — פונקציית הגובה של העולם עצמה, בלי העטיפה של ctx.api (מאות אלפי קריאות)
   const H = (x, z) => {
-    const h = ctx.api('world').heightAt(x, z);
+    const h = hFn ? hFn(x, z) : ctx.api('world').heightAt(x, z);
     return Number.isFinite(h) ? h : 0;
   };
   const districtAt = (x, z) => {
@@ -472,6 +477,13 @@ export default function create() {
     // לציור בלבד (דמויות, סימונים, חפצים על הקרקע) — בלי זה הנעליים שקועות במדרכה. הפיזיקה והמיקומים לא משתנים.
     standLift(x, z) {
       if (fb) return 0;
+      if (surface) { // ליד השחקן — המשטח שמצויר באמת
+        const w = ctx.api('world');
+        let g = w.raycastGround(x, z);
+        if (!Number.isFinite(g)) g = w.heightAt(x, z);
+        const d = Number.isFinite(g) ? surface.lift(x, z, g) : null;
+        if (d != null) return PADS.size ? Math.max(d, padLift(x, z, (a, b) => w.heightAt(a, b))) : d; // חצרות המוסך והמטה — רשת משלהן
+      }
       const R = 16, x0 = Math.floor((x - R) / CELL), x1 = Math.floor((x + R) / CELL), z0 = Math.floor((z - R) / CELL), z1 = Math.floor((z + R) / CELL);
       let walk = false, bank = 0;
       for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -491,6 +503,8 @@ export default function create() {
       const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
+    surfaceRev: () => (surface ? surface.rev() : 0), // עולה כשמגיע משטח חדש — מי שעומד במקום מודד שוב
+    surfaceReady: (x, z) => !surface || surface.covers(x, z), // לבדיקות: המשטח סביב הנקודה כבר הגיע
     onRoad(x, z) {
       if (fb) return fb.api.onRoad(x, z);
       const b = nearestSeg(x, z, 30);
@@ -597,6 +611,7 @@ export default function create() {
       return { point: { x: hit.point.x, y: hit.point.y, z: hit.point.z }, normal: { x: n.x, y: n.y, z: n.z }, id: bvhIds[vi], distance: hit.distance };
     },
     lampUniforms: () => (fb ? null : U), // שדה האור של פנסי הרחוב (lamps.js) — לטיפות הגשם של render
+    roadHeightFn: () => api.heightOnRoad, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js)
     heightOnRoad(x, z) {
       if (fb) return null;
       const l = bridgeGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
@@ -774,7 +789,12 @@ export default function create() {
       }
       for (let k = 0; k < jobs.length; k++) await place(k, await waits[k]);
     } else for (let k = 0; k < jobs.length; k++) await place(k, packPair(jobs[k][1]));
-    if (packer) { packer.terminate(); packer = null; }
+    if (packer && packReady) {
+      // האורז נשאר: הוא שומר את הרצפות ועונה מה מצויר מתחת לרגליים (surface.js)
+      const w = packer, sf = (surface = createSurface(w));
+      w.onmessage = (e) => { if (e.data && e.data.surf) { stats.surfTris = e.data.tris; sf.got(e.data); } };
+      w.onerror = () => { surface = null; };
+    } else if (packer) { packer.terminate(); packer = null; }
     occ.finish();
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
@@ -808,6 +828,7 @@ export default function create() {
       return g;
     };
     const mesh = (kind, name, geo) => {
+      if (ctx.api('render').keepGeometry) ctx.api('render').keepGeometry(geo);
       const m = new THREE.Mesh(geo, kind === 'walls' ? mats.facade : mats.ground);
       m.name = `city-${kind}-${name}`;
       m.matrixAutoUpdate = false;
@@ -955,12 +976,27 @@ export default function create() {
   // בתוך render, אחרי עדכון המטריצות של המצלמה ולפני הסינון לפי החרוט ומעבר הצל), בשרשור — כמו render/shadows.js.
   let hooked = false;
   const sunDir = new THREE.Vector3(0, 1, 0);
+  // r5-cpu: בתנועה רצופה רמות הפירוט וההסתרה מחושבות בפריים אחד מתוך שניים, עם שוליים לפי התזוזה בפריים (occ.margin), שמגלים
+  // מראש את מה שעומד להיראות. מצלמה עומדת, קפיצה, סיבוב מהיר, זום — בכל פריים, בחישוב המדויק. בבדיקות (sync) — תמיד מדויק.
+  const LK = new Float64Array(8).fill(NaN); // המצלמה בפריים הקודם: x, y, z, כיוון (3), פתיחה, far
+  let lodFree = 0; // כמה מטרים מכסים השוליים של החישוב האחרון (0 — הוא נכון רק לפריים שלו)
+  function lodDue(cam) {
+    const e = cam.matrixWorld.elements, p5 = cam.projectionMatrix.elements[5];
+    const dx = e[12] - LK[0], dy = e[13] - LK[1], dz = e[14] - LK[2], v = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const c = e[8] * LK[3] + e[9] * LK[4] + e[10] * LK[5];
+    const soft = !ctx.sync && v < 2 && c > 0.9998 && (v > 1e-4 || c < 0.9999999) && Math.abs(p5 - LK[6]) < 2e-3 && cam.far === LK[7];
+    LK[0] = e[12]; LK[1] = e[13]; LK[2] = e[14]; LK[3] = e[8]; LK[4] = e[9]; LK[5] = e[10]; LK[6] = p5; LK[7] = cam.far;
+    if (soft && v <= lodFree) { lodFree = 0; return false; }
+    lodFree = soft ? v * 1.3 + 0.1 : 0;
+    if (occ) occ.margin(soft ? 3 : 0, lodFree);
+    return true;
+  }
   function beforeRender(cam) {
     if (!cam) return;
     const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
     const t0 = M ? performance.now() : 0;
     prezDecide(cam.position);
-    updateLod(cam.position, cam);
+    if (lodDue(cam)) updateLod(cam.position, cam);
     const t1 = M ? performance.now() : 0;
     updateShadowProxy(cam.position, sunDir);
     if (M) { const t2 = performance.now(); M.add('city.lod', t1 - t0); M.add('city.shadow', t2 - t1); }
@@ -1017,6 +1053,19 @@ export default function create() {
     const h = cam.y - (Number.isFinite(g) ? g : 0);
     if (prezHigh) { if (h < 12) prezHigh = false; } else if (h > 18) prezHigh = true;
     prezWant = prezHigh;
+  }
+  const NEAR_UP = 120; // מ' — אריחים שעולים לכרטיס עוד מאחורי מסך הטעינה
+  function uploadRest(gl, list) {
+    const start = ctx.on('core:ready', () => {
+      if (start) start();
+      let k = 0, wait = 0;
+      const next = () => {
+        if (fb || k >= list.length) return false;
+        if (++wait >= (ctx.engine && ctx.engine.paused ? 1 : 12)) { wait = 0; const m = list[k++]; if (m.parent && m.geometry) uploadGeometry(gl, m.geometry); }
+        return k < list.length;
+      };
+      ctx.defer(next, { key: 'city-upload', maxWaitMs: 400 });
+    });
   }
   function syncPrez() {
     const on = prezOn && prezWant;
@@ -1119,7 +1168,49 @@ export default function create() {
   // אריחים של 500 מ' במרחק בציר הגדול — ארבעה אריחים של פרטים, ~110k משולשים בעיר העתיקה), מרחק אוקלידי למלבן
   // focus — מקום שהמצלמה עומדת לקפוץ אליו (השוט הבא של סרט): הפרטים סביבו נבנים מראש, ומוצגים כשהיא שם
   let focus = null;
+  // בונה מנה מהתא (עד התקציב); התא מוצג רק כשהוא שלם
+  function buildDetail(t, t0, budgetMs) {
+    if (performance.now() - t0 > budgetMs) return;
+    // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
+    // קודם כל התא נבנה בבת אחת: 5–10 מ"ש בפריים אחד (התקציב נבדק רק לפני התחלת תא). אותן עבודות, באותו סדר,
+    // לתוך אותו Geo — אותה גאומטריה; התא מוצג רק כשהוא שלם. (בבדיקה — תקציב בלי גבול: הכול בפריים אחד, כמו קודם)
+    let g = t.pg;
+    if (!g) { g = t.pg = new Geo(); t.pj = 0; }
+    let ran = false;
+    while (t.pj < t.jobs.length) {
+      const fn = t.jobs[t.pj++];
+      ran = true;
+      try { fn(g); } catch (e) { /* פרט פגום */ }
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    if (t.pj < t.jobs.length) return;
+    // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף ב-low, עד ~16 ב-medium): אם הפריים הזה כבר עבד על התא — בפריים
+    // הבא; r3-perf3: והבנייה עצמה בשלבים (Geo.buildSteps) עד התקציב, וממשיכה בפריים הבא
+    if (ran && performance.now() - t0 > budgetMs * 0.5) return;
+    let built = null;
+    if (g.count) {
+      if (!t.pb) t.pb = g.buildSteps();
+      let r = t.pb.next();
+      while (!r.done && performance.now() - t0 <= budgetMs) r = t.pb.next();
+      if (!r.done) return;
+      built = r.value; t.pb = null;
+    }
+    t.pg = null; t.pj = 0;
+    if (g.count) {
+      const m = new THREE.Mesh(built, mats.facade);
+      m.name = 'city-detail-' + t.size + '-' + t.key;
+      m.matrixAutoUpdate = false;
+      m.castShadow = false; m.receiveShadow = true;
+      m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
+      root.add(m);
+      t.detail = m;
+      if (surface) surface.detail(t.size + '-' + t.key, g, t.cx, t.cz, t.size / 2);
+    } else t.detail = { visible: false, dummy: true };
+  }
+  // r5-cpu: בנסיעה התא נבנה 40 מ' לפני שהוא נכנס לטווח (מוצג באותו מרחק כמו קודם), ולכן מספיקה מנה קטנה יותר בכל פריים
+  const AHEAD = 40;
   function updateDetail(cam, budgetMs) {
+    const pre = budgetMs < 5 ? AHEAD : 0; let ahead = null;
     const t0 = performance.now();
     const dl = dlists[dsize];
     for (let di = 0; di < dl.length; di++) {
@@ -1129,48 +1220,14 @@ export default function create() {
       const d = Math.sqrt(ex * ex + ez * ez);
       let dn = d;
       if (focus) { const fx = Math.max(0, Math.abs(focus.x - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(focus.z - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz)); }
-      const want = dn < detailDist;
+      const want = dn < detailDist + pre;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
       if (!want && t.pg && dn > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
-        if (performance.now() - t0 > budgetMs) continue;
-        // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
-        // קודם כל התא נבנה בבת אחת: 5–10 מ"ש בפריים אחד (התקציב נבדק רק לפני התחלת תא). אותן עבודות, באותו סדר,
-        // לתוך אותו Geo — אותה גאומטריה; התא מוצג רק כשהוא שלם. (בבדיקה — תקציב בלי גבול: הכול בפריים אחד, כמו קודם)
-        let g = t.pg;
-        if (!g) { g = t.pg = new Geo(); t.pj = 0; }
-        let ran = false;
-        while (t.pj < t.jobs.length) {
-          const fn = t.jobs[t.pj++];
-          ran = true;
-          try { fn(g); } catch (e) { /* פרט פגום */ }
-          if (performance.now() - t0 > budgetMs) break;
-        }
-        if (t.pj < t.jobs.length) continue;
-        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף ב-low, עד ~16 ב-medium): אם הפריים הזה כבר עבד על התא — בפריים
-        // הבא; r3-perf3: והבנייה עצמה בשלבים (Geo.buildSteps) עד התקציב, וממשיכה בפריים הבא
-        if (ran && performance.now() - t0 > budgetMs * 0.5) continue;
-        let built = null;
-        if (g.count) {
-          if (!t.pb) t.pb = g.buildSteps();
-          let r = t.pb.next();
-          while (!r.done && performance.now() - t0 <= budgetMs) r = t.pb.next();
-          if (!r.done) continue;
-          built = r.value; t.pb = null;
-        }
-        t.pg = null; t.pj = 0;
-        if (g.count) {
-          const m = new THREE.Mesh(built, mats.facade);
-          m.name = 'city-detail-' + t.size + '-' + t.key;
-          m.matrixAutoUpdate = false;
-          m.castShadow = false; m.receiveShadow = true;
-          m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
-          root.add(m);
-          t.detail = m;
-        } else t.detail = { visible: false, dummy: true };
+        if (dn < detailDist) buildDetail(t, t0, budgetMs); else if (!ahead) ahead = t;
       }
       if (t.detail && !t.detail.dummy) {
-        t.detail.visible = d < detailDist * 1.15;
+        t.detail.visible = d < detailDist * (pre && !t.shown ? 1 : 1.15); t.shown = t.detail.visible;
         if (detOn.indexOf(t) < 0) detOn.push(t);
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
@@ -1183,6 +1240,7 @@ export default function create() {
         }
       }
     }
+    if (ahead) buildDetail(ahead, t0, budgetMs);
   }
 
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
@@ -1262,7 +1320,9 @@ export default function create() {
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
         return { id: d.id, poly: d.poly || [], minX, maxX, minZ, maxZ };
       });
+      hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials();
+      if (U.uGoodsTex.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(U.uGoodsTex.value); // 8 מ"ב — אחרי ההעלאה לא נחוץ בזיכרון
       const deckY = makeDeckFn(world, H);
       startPacker();
       const T = [performance.now()];
@@ -1358,7 +1418,10 @@ export default function create() {
       lm = await (await import('../fishing/places/index.js')).withFishingPlaces(lm, { world, env, ctx }); // בריכת הדיג, מזח הדיג, עמדות ומתלי רשתות (r5-fish-look)
       mark();
       await breathe();
+      env.kinds = await takePrebuilt('city.kinds'); // הדגמים של התפאורה — נבנו ב-Worker מתחילת הטעינה (street/kinds_job.js); null — נבנים כאן
+      if (env.kinds) for (const t of Object.keys(env.kinds.yard)) CAR_RAW.set(t, env.kinds.yard[t]);
       props = buildProps(world, net, signalHeads, env, mats);
+      env.kinds = null;
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();
@@ -1383,7 +1446,7 @@ export default function create() {
       for (const m of env.extra) root.add(m);
       if (lm && lm.group) root.add(lm.group);
       ctx.api('render').add(root);
-      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 2000 }) : null });
+      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 300 }) : null });
       const R = ctx.api('render');
       try { installHook(); } catch (e) { hooked = false; }
       R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
@@ -1399,7 +1462,7 @@ export default function create() {
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
-      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
+      ctx.on('core:ready', () => { hFn = null; if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
@@ -1425,7 +1488,20 @@ export default function create() {
       const t0 = performance.now();
       if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
-      if (buildP) await buildP; // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
+      // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
+      // לפני מסך הפתיחה — רק מה שליד השחקן (NEAR_UP); השאר אחריו, רשת בכל כמה פריימים: בתפריט מהר, ובמשחק לאט (uploadRest)
+      const upload = async () => {
+        const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return;
+        let p = null; try { p = ctx.api('player').position(); } catch { /* */ }
+        const far = [], d = (t) => Math.max(0, Math.abs(p.x - t.cx) - t.hx, Math.abs(p.z - t.cz) - t.hz);
+        for (const t of tileList) {
+          if (p && Number.isFinite(p.x) && d(t) > NEAR_UP) { far.push(t); continue; }
+          for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); }
+        }
+        if (far.length) uploadRest(gl, far.sort((a, b) => d(a) - d(b)).flatMap((t) => t.meshes));
+      };
+      if (buildP) await buildP.then(upload); // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
+      if (lm && lm.insidePrewarm) lm.insidePrewarm();
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
       let timer = null;
@@ -1437,6 +1513,10 @@ export default function create() {
       if (fb) return;
       tick++;
       props.step(dt);
+      if (surface && tick % 6 === 0) {
+        const P = ctx.api('player'), q = P && P.position && P.position();
+        if (q && Number.isFinite(q.x)) surface.follow(q.x, q.z);
+      }
       if (rockslide && (tick % 30 === 0 || tick < 3)) rockslide.set(rockslideWanted());
       if (lm && lm.step) lm.step(dt);
       if (tick % 2 === 0) {
@@ -1449,7 +1529,7 @@ export default function create() {
     },
     frame() {
       if (fb) return;
-      const tod = ctx.clock.tod;
+      const tod = Math.round(ctx.clock.tod * 240) / 240; // כמו האור של render (lightAt): הצבעים לא נשלחים מחדש בכל פריים
       // עוצמת הלילה: העקומה לפי השעה, מתואמת עם render.isNight() (השמש מתחת לאופק)
       let night = nightAt(tod);
       const isN = ctx.api('render').isNight();
@@ -1476,7 +1556,9 @@ export default function create() {
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
       let tm = M ? performance.now() : 0;
-      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 2.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      const tb = performance.now();
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 1.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: מנה לפריים (היה תא שלם בבת אחת); r5-cpu: ‏1.5 מ"ש (היה 2.5), כי מתחילים מוקדם יותר
+      if (ctx.engine) ctx.engine.busyMs = (ctx.engine.busyMs || 0) + performance.now() - tb;
       if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
@@ -1507,6 +1589,7 @@ export default function create() {
     dispose() {
       if (fb) { fb.dispose(); return; }
       ctx && ctx.api('render').remove(root);
+      if (packer) { packer.terminate(); packer = null; surface = null; }
       root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     },
     api,

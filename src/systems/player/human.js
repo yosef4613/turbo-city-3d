@@ -10,7 +10,7 @@ import {
 } from './npc/mesh.js';
 import { clothUv } from './cloth_data.js';
 import { HEAD_GRIDS, FACE_S } from './human_prep.js';
-import { buildHead, headTextureSteps, releaseHeadTexture, HEAD_O } from './head.js';
+import { buildHead, headTextureSteps, headPixels, releaseHeadTexture, HEAD_O } from './head.js';
 import { takeMaterial, giveMaterial } from './human_mat.js';
 import { addAccessories } from './npc/acc.js';
 
@@ -47,8 +47,8 @@ export function buildHuman(look, opts) {
 }
 // אותה בנייה בחלקים קטנים (yield כל ~1–4 מ"ש): לקהל שנבנה ברקע. הערך המוחזר — הדמות.
 // for (const g = buildHumanSteps(look); !(r = g.next()).done;) … ; דמות שננטשה באמצע לא משאירה כלום על הכרטיס
-// opts.geos — הרשתות כבר נבנו ב-Worker (core/interior_jobs.js 'npc.geo')
-export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name = 'npc-' + (lookIn.id || 'char') } = {}) {
+// opts.geos — הרשתות כבר נבנו ב-Worker (core/interior_jobs.js 'npc.geo'); opts.facePx — גם פיקסלי הפנים ('npc.all')
+export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, facePx = null, name = 'npc-' + (lookIn.id || 'char') } = {}) {
   const L = normLook(lookIn);
   const F = faceOf(L);
   if (!geos) { geos = []; for (const lod of lods) { geos.push(yield* buildGeometry(L, F, QUALITY[lod])); yield; } }
@@ -74,7 +74,7 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name
   bones.root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(ALL_BONES.map((n) => bones[n]));
   const S = QUALITY[lods[0]].S;
-  const face = yield* headTextureSteps(F, S);
+  const face = yield* headTextureSteps(F, S, facePx);
   const material = takeMaterial(face);
   const root = new THREE.Group();
   root.name = name;
@@ -116,6 +116,12 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name
 export function buildHumanGeometry(look = {}, lods = [0, 1]) {
   const L = normLook(look), F = faceOf(L);
   return lods.map((lod) => { const g = buildGeometry(L, F, QUALITY[lod]); for (;;) { const r = g.next(); if (r.done) return { geometry: r.value.geometry, triangles: r.value.geometry.index.count / 3, pivots: r.value.pivots, headTop: r.value.headTop }; } });
+}
+
+// פיקסלי הפנים (קוד טהור, רץ גם ב-Worker)
+export function buildHumanFace(look = {}, lods = [0, 1]) {
+  const g = headPixels(faceOf(normLook(look)), QUALITY[lods[0]].S);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
 }
 
 // הפעלת עצמות הפנים והאצבעות (בלי הקצאות)

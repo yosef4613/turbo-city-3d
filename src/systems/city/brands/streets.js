@@ -180,17 +180,17 @@ export function buildStreets({ world, env, atlas }) {
     gen++;
     for (let i = 0; i < nWant; i++) wantArr[i].keep = gen;
     // שחרור
-    for (let i = 0; i < POOL_N; i++) { const t = slots[i]; if (t && t.keep !== gen) { slots[i] = null; t.slot = -1; setRefs(t, blank[t.style]); } }
+    for (let i = 0; i < POOL_N; i++) { const t = slots[i]; if (t && t.keep !== gen) { slots[i] = null; t.slot = -1; if (t.job) { t.job.drop = true; t.job = null; } setRefs(t, blank[t.style]); } }
     // הקצאה
     let si = 0;
     for (let wi = 0; wi < nWant; wi++) {
       const t = wantArr[wi];
-      if (t.slot >= 0) continue;
+      if (t.slot >= 0) { if (t.job) t.job.prio = 2 + t.d / 1000; continue; } // עוד בתור: העדיפות לפי המרחק עכשיו, לא לפי הרגע שנכנס לטווח
       while (si < POOL_N && slots[si]) si++;
       if (si >= POOL_N) break;
       slots[si] = t; t.slot = si; assigned++;
       const cell = poolCell(si), mine = si;
-      atlas.paint(cell, drawText(t), 2 + t.d / 1000, () => { if (t.slot === mine) setRefs(t, atlas.uv(cell, 1)); });
+      t.job = atlas.paint(cell, drawText(t), 2 + t.d / 1000, () => { t.job = null; if (t.slot === mine) setRefs(t, atlas.uv(cell, 1)); });
     }
   }
   return {

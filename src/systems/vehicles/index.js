@@ -25,7 +25,9 @@
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
 import { TYPES, mkInfo, cabSeatD, resolveType, PRIVATE, SERVICE, BOATS, FISHING_BOATS, BIKES, catOf } from './specs.js';
-import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
+import { buildCar, buildWheel, buildGlow, LG, setL1Job } from './mesh_car.js';
+import { offload } from '../../core/interior_offload.js';
+import { takePrebuilt } from '../../core/prebuild.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
@@ -122,11 +124,25 @@ export default function create() {
   // r6-cpu: בניית כל הדגמים ברקע (geo_worker.js) מיד בעלייה — כדי שהופעה ראשונה של דגם בתנועה לא תתקע את הפריים
   // (buildCar: ‏40–100 מ"ש לדגם). דגם שנדרש לפני שהגיע מה-Worker — נבנה כמו קודם, מיד; מה שמגיע אחר כך לא מחליף אותו.
   let geoW = null;
+  const GEO_IDLE = 15000;
   function startGeoWorker(order) {
     if (typeof Worker === 'undefined') return;
-    let w;
-    try { w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' }); } catch { return; }
-    geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0, asked: new Set(), pump: null };
+    // נסגר אחרי GEO_IDLE בלי עבודה ונפתח שוב בבקשה הבאה: המטמון שלו החזיק ~115 מ"ב לכל אורך המשחק (tests/perf/memsum.mjs)
+    const open = () => {
+      const w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => {
+        if (!geoW || geoW.w !== w) return;
+        geoW.inflight--;
+        const d = e.data || {};
+        if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
+        geoW.pump();
+      };
+      w.onerror = () => { if (geoW && geoW.w === w) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
+      return w;
+    };
+    let w0;
+    try { w0 = open(); } catch { return; }
+    geoW = { w: w0, queue: [], inflight: 0, got: 0, built: 0, failed: 0, asked: new Set(), pump: null, idle: 0, opened: 1 };
     // r3-car-types: 51 דגמים — הגאומטריה הקרובה של כולם יחד ~78 מ"ב. מראש: הרחוקה של כל דגמי הכביש, והקרובה רק לנפוצים
     // (order.near) ולסירות; השאר — לפי דרישה (nearReady), ועד שמגיעה מה-Worker הרכב מוצג ברמה הרחוקה.
     // בלי כפילויות: כינוי (van → minivan) היה מכניס את אותו דגם פעמיים, והשני נכשל ב-postMessage (המטמון של buildCar
@@ -144,23 +160,21 @@ export default function create() {
     for (const t of order.near || order) add(t, false);
     for (const t of order) if (mkInfo(t) && mkInfo(t).kind === 'boat') add(t, false);
     const pump = geoW.pump = () => {
+      if (!geoW) return;
+      clearTimeout(geoW.idle);
+      if (!geoW.w && geoW.queue.length) { try { geoW.w = open(); geoW.opened++; } catch { geoW.dead = true; geoW.queue.length = 0; return; } }
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
         const qi = mkInfo(q.type);
-        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
+        geoW.w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
-      if (geoW && !geoW.inflight && !geoW.queue.length) geoW.done = true; // נשאר פתוח לבקשות לפי דרישה
+      if (!geoW.inflight && !geoW.queue.length) {
+        geoW.done = true;
+        geoW.idle = setTimeout(() => { if (geoW && geoW.w && !geoW.inflight && !geoW.queue.length) { geoW.w.terminate(); geoW.w = null; } }, GEO_IDLE);
+      }
     };
-    w.onmessage = (e) => {
-      if (!geoW) return;
-      geoW.inflight--;
-      const d = e.data || {};
-      if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
-      pump();
-    };
-    w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
     pump();
   }
   // הגאומטריה הקרובה של הדגם מוכנה? אם לא ויש Worker — מבקשים אותה (בראש התור) ומחזירים false (בינתיים — הרחוקה).
@@ -390,7 +404,7 @@ export default function create() {
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
-      _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _cabEye: null, _cabEyeT: null,
+      _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.cap = 0;
@@ -476,6 +490,8 @@ export default function create() {
     // ---- r6-cpu: גרסאות בלי הקצאה (מעבר לחוזה; גם בגיבוי). הקורא מחזיק אובייקט out ומשתמש בו שוב ושוב ----
     // getInto(vid, out) → out|null — אותם שדות כמו get · telemetryInto(vid, out) → out|null — אותם שדות כמו telemetry
     getInto(id, out) { const v = list.get(id); return v && out ? pubInto(v, out) : null; },
+    // floating(vid) → באוויר או במים (צל המגע שואל בכל פריים על כל רכב קרוב — בלי למלא את כל הטלמטריה)
+    floating(id) { const v = list.get(id); return !!v && (!!v.air || !!v.inWater); },
     telemetryInto(id, out) { const v = list.get(id); return v && out ? telInto(v, out) : null; },
     list: () => [...list.values()].map(pub),
     // listInto(arr) → arr — כמו list, לתוך מערך של הקורא: הרשומות שבו נשמרות ומתעדכנות (בלי הקצאה בקריאות הבאות)
@@ -740,7 +756,7 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
-    perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, open: !!geoW.w, opened: geoW.opened, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).
     // sea — כמה הים בולם סירות: 0 רגיל · 0.6 ים גבוה (~30 קמ"ש) · 2.5 גל שנשבר על הסירה. משימה שמשנה — מחזירה ל-0
     setWave(fn, sea) { waveX = typeof fn === 'function' ? fn : null; E.sea = Number(sea) > 0 ? Number(sea) : 0; },
@@ -948,6 +964,7 @@ export default function create() {
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
+    ground.begin();
     stepNo++;
     packVL();
     { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;
@@ -1149,17 +1166,17 @@ export default function create() {
   // הכביש מצויר 10 ס"מ מעל קרקע הפיזיקה (city/roads.js ROAD_LIFT) — בלי הפיצוי הזה כל רכב בעיר "טובע" ורואים חצי גלגל.
   // רק הציור מורם (הפיזיקה, המיקום ב-API וההתנגשויות — כמו קודם). הבדיקה "על כביש?" רק אחרי שהרכב זז 1.5 מ' (רחוק — 6 מ').
   const ROAD_LIFT = 0.1;
-  let liftK = 0.1;
+  let liftK = 0.1, surfRev = 0; // surfRev — העיר קיבלה משטחים חדשים סביב השחקן (city.surfaceRev)
   function roadLift(v, x, z) {
     if (v.info.kind === 'boat' || testMode) return 0;
-    const dx = x - v._upX, dz = z - v._upZ, m = v._d2 > 6400 ? 36 : 2.25;
-    if (v._upT < 0 || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
+    const dx = x - v._upX, dz = z - v._upZ, m = v._d2 > 6400 ? 36 : 2.25, rev = v._d2 < 2500 ? surfRev : v._upRev;
+    if (v._upT < 0 || rev !== v._upRev || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
       const first = v._upT < 0;
       const C = ctx.api('city');
       let up = 0;
       // כביש — גובה האספלט; מדרכה / כיכר מרוצפת / רחבה — הגובה המצויר שלהן (אחרת תחתית הגלגל נחתכת בריצוף)
       try { if (C && !(tg && tg.inside(x, z))) up = C.onRoad && C.onRoad(x, z) ? ROAD_LIFT : C.standLift ? C.standLift(x, z) || 0 : 0; } catch { /* העיר עוד לא מוכנה */ }
-      v._upX = x; v._upZ = z; v._upT = up;
+      v._upX = x; v._upZ = z; v._upT = up; v._upRev = rev;
       if (first) v._up = v._upT;
     }
     v._up += (v._upT - v._up) * liftK;
@@ -1177,7 +1194,8 @@ export default function create() {
   }
 
   function frame(alpha, real) {
-    const R = ctx.api('render');
+    const R = ctx.api('render'), Ct = ctx.api('city');
+    surfRev = Ct && Ct.surfaceRev ? Ct.surfaceRev() : 0;
     const cam = R && R.camera();
     const dtR = Math.min(0.1, real || 1 / 60);
     realT += dtR;
@@ -1241,7 +1259,10 @@ export default function create() {
       if (vis.wheels && d < 260 && (d < 150 || (frameNo + numOf(v)) % 3 === 0) && (!cam || d < 15 || inView(vis.grp.position, v.info))) {
         const form = v.info.form, hw = v.info.w / 2 - v.info.tw / 2;
         let j = 0;
-        for (let i = 0; i < v.wheels.length; i++) {
+        // רכב שעומד: אותם גלגלים בדיוק — לא מחשבים ולא מעלים לכרטיס שוב
+        let sig = v.steer * 97 + v.ph.susp - v.ph.comp0;
+        for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; sig += (w.spin * 13 - w.sLen) * (i + 1); }
+        if (sig !== vis.wheelSig) for (let i = 0; i < v.wheels.length; i++) {
           const w = v.wheels[i];
           if (form === 'bike' && w.left) continue;
           const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
@@ -1253,7 +1274,7 @@ export default function create() {
           _m.setPosition(form === 'bike' ? 0 : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
           vis.wheels.setMatrixAt(j++, _m);
         }
-        vis.wheels.instanceMatrix.needsUpdate = true;
+        if (sig !== vis.wheelSig) { vis.wheelSig = sig; vis.wheels.instanceMatrix.needsUpdate = true; }
       }
       // אורות
       const L = vis.lightM.userData.U.uL.value;
@@ -1435,7 +1456,11 @@ export default function create() {
         const first = ['sedan', 'hatch', 'taxi', 'suv', 'ev', 'minivan', 'van', 'police', 'pickup', 'luxury', 'truck', 'bus', 'jeep', 'sport'];
         const order = [...first, ...TYPES.filter((t) => !first.includes(t))];
         order.near = first;
+        // הרכב שהשחקן מתחיל בו: הגאומטריה הקרובה הוכנה ב-Worker מתחילת הטעינה (core/main.js) — ה-enter של player צריך אותה מיד
+        const nearPre = await takePrebuilt('vehicle.near');
+        if (nearPre) { try { adoptGeo(nearPre.type, false, nearPre.G); } catch (e) { ctx.warn('הרכב של השחקן ייבנה כאן: ' + (e && e.message)); } }
         startGeoWorker(order);
+        if (typeof Worker !== 'undefined' && !(ctx.sync ?? ctx.test)) setL1Job((type) => offload('vehicle.l1', { type }));
       }
       // הבניינים מ-world.json → מצולעים להתנגשות
       const W = ctx.api('world');
@@ -1477,7 +1502,7 @@ export default function create() {
       list: [...list.values()].map((v) => { const o = originOf(v, _v); return { id: v.id, type: v.type, x: r3(o.x), z: r3(o.z), heading: r3(v.heading), speed: r3(v.speed), driver: v.driver }; }),
     }),
     dispose() {
-      if (geoW) { try { geoW.w.terminate(); } catch { /* */ } geoW = null; }
+      if (geoW) { clearTimeout(geoW.idle); try { if (geoW.w) geoW.w.terminate(); } catch { /* */ } geoW = null; }
       if (ctx) ctx.api('render').remove(root);
       for (const v of list.values()) disposeVisual(v);
       for (const g of geoCache.values()) for (const k of ['shell', 'glass', 'detail', 'lights', 'glowGeo']) if (g[k] && g[k].dispose) g[k].dispose();
