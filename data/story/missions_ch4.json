@@ -18,7 +18,7 @@
     ]
    },
    "steps": [
-    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1412, "z": 2803, "approx": true, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 14, "time": "night",
+    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1408, "z": 2795.6, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 9, "time": "night",
      "say": {"kind": "msg", "lines": [
       {"id": "m16.13", "char": "rivi", "text": "יעקב יודע הכול. גם מה שלומי, ולפניי."}
      ]}},
