@@ -182,6 +182,9 @@
    "name": "משמרת אמבולנס",
    "giver": "shmuel",
    "unlock": "jobs:ambulance",
+   "rough": [
+    {"id": "side.ambulance.rough.1", "char": "shmuel", "text": "עוצרים כאן. ניידת טיפול נמרץ לוקחת אותו מאיתנו — הוא בסדר, אבל הקפצת אותו יותר ממה שהברך שלו מרשה. פעם הבאה בעדינות."}
+   ],
    "template": {
     "type": "deliver",
     "vehicle": "ambulance",
@@ -190,11 +193,15 @@
     "fragile": true,
     "time": {"base": 50, "perMeter": 0.08},
     "reward": {"base": 200, "perMeter": 0.1, "gentleBonus": 0.3},
-    "shiftLength": 4
+    "shiftLength": 3
    },
    "variants": [
     {
      "id": "side.ambulance.01",
+     "place": {"district": "suburbs"}, "patient": "youth", "prop": "bicycle",
+     "ride": [
+      {"id": "side.ambulance.01.ride.1", "char": "client", "text": "אני יודע לרכוב על אופניים. האופניים לא ידעו שאני יודע."}
+     ],
      "intro": [
       {"id": "side.ambulance.01.intro.1", "char": "shmuel", "text": "קריאה! נפילה מאופניים בפרברים. המטופל בסדר, אבל הברך שלו — פחות. ומצב הרוח שלו — אסון."}
      ],
@@ -207,6 +214,10 @@
     },
     {
      "id": "side.ambulance.02",
+     "place": {}, "patient": "elder",
+     "ride": [
+      {"id": "side.ambulance.02.ride.1", "char": "client", "text": "תשעים שנה אני עומד על הרגליים. פעם אחת שכבתי — וכבר אמבולנס."}
+     ],
      "intro": [
       {"id": "side.ambulance.02.intro.1", "char": "shmuel", "text": "זקן בן תשעים נפל בגינה. הוא מסרב לנסוע בלי הכובע שלו. אז תביא את שניהם."}
      ],
@@ -219,6 +230,10 @@
     },
     {
      "id": "side.ambulance.03",
+     "place": {}, "patient": "child",
+     "ride": [
+      {"id": "side.ambulance.03.ride.1", "char": "shmuel", "text": "תגיד לי, גיבור, בלעת שקל או חמישה? אני צריך לדעת כמה לרשום בקבלה."}
+     ],
      "intro": [
       {"id": "side.ambulance.03.intro.1", "char": "shmuel", "text": "ילד בלע מטבע. הוא בסדר, אבל ההורים בלחץ. ואני? אני מחזיק אף אדום ומנסה להרגיע את כולם."}
      ],
@@ -231,6 +246,10 @@
     },
     {
      "id": "side.ambulance.04",
+     "place": {"poi": "port_gate"}, "patient": "worker",
+     "ride": [
+      {"id": "side.ambulance.04.ride.1", "char": "client", "text": "היד בסדר. יעקב כבר שאל אם אני יכול להרים איתה ארגז. אמרתי: מחר."}
+     ],
      "intro": [
       {"id": "side.ambulance.04.intro.1", "char": "shmuel", "text": "פועל בנמל נחתך ביד. יעקב מחכה איתו בשער. נסיעה מהירה, אבל בלי קפיצות!"}
      ],
@@ -243,6 +262,10 @@
     },
     {
      "id": "side.ambulance.05",
+     "place": {"poi": "promenade"}, "patient": "man",
+     "ride": [
+      {"id": "side.ambulance.05.ride.1", "char": "client", "text": "שתיתי מים. עכשיו אני גם יודע איך קוראים לי. זה סימן טוב, נכון?"}
+     ],
      "intro": [
       {"id": "side.ambulance.05.intro.1", "char": "shmuel", "text": "מישהו התעלף מהחום בטיילת. מים, צל, ונסיעה עדינה. הוא בסדר, אבל צריך בדיקה."}
      ],
@@ -255,6 +278,10 @@
     },
     {
      "id": "side.ambulance.06",
+     "place": {"poi": "mall"}, "patient": "youth", "prop": "scooter",
+     "ride": [
+      {"id": "side.ambulance.06.ride.1", "char": "client", "text": "הקטנוע יצא בלי שריטה. אני קצת פחות. מישהו נעל אותו?"}
+     ],
      "intro": [
       {"id": "side.ambulance.06.intro.1", "char": "shmuel", "text": "רוכב קטנוע החליק ליד הקניון. הוא בסדר, אבל הקסדה שלו נראית כמו ביצה מבושלת מדי."}
      ],
@@ -267,6 +294,7 @@
     },
     {
      "id": "side.ambulance.07",
+     "off": true, "note": "לא בשימוש: מטופלת — רק בקול (חוק הדמויות). במקומה 09",
      "intro": [
       {"id": "side.ambulance.07.intro.1", "char": "shmuel", "text": "סבתא בשוק הרגישה סחרחורת. היא מסרבת לעזוב את הדוכן בלי לסגור את הקופה. תן לה דקה, ואז — מהר."}
      ],
@@ -279,6 +307,10 @@
     },
     {
      "id": "side.ambulance.08",
+     "place": {"poi": "stadium"}, "patient": "man",
+     "ride": [
+      {"id": "side.ambulance.08.ride.1", "char": "client", "text": "רק שלא יתלו את השלט בלעדיי. הם תמיד תולים עקום."}
+     ],
      "intro": [
       {"id": "side.ambulance.08.intro.1", "char": "shmuel", "text": "מארגן תערוכה נפל מהסולם בהיכל התערוכות. כל הצוות רוצה לנסוע איתו. אמרתי: רק המנהל."}
      ],
@@ -287,6 +319,22 @@
      ],
      "fail": [
       {"id": "side.ambulance.08.fail.1", "char": "shmuel", "text": "הגענו מאוחר מדי. הוא יחזור לעבוד — אבל לא בפתיחה הזאת."}
+     ]
+    },
+    {
+     "id": "side.ambulance.09",
+     "place": {"poi": "old_town_market"}, "patient": "elder",
+     "ride": [
+      {"id": "side.ambulance.09.ride.1", "char": "client", "text": "לאט בסיבובים, בחור. יש לי שתי עגבניות בכיס, ואני רוצה שיישארו שתיים."}
+     ],
+     "intro": [
+      {"id": "side.ambulance.09.intro.1", "char": "shmuel", "text": "מוכר ירקות בשוק הרגיש סחרחורת. הוא מסרב לעזוב את הדוכן בלי לסגור את הקופה. ניתן לו דקה, ואז — לבדיקה."}
+     ],
+     "done": [
+      {"id": "side.ambulance.09.done.1", "char": "client", "text": "הגענו? יפה. ועכשיו תגיד לי, אתה אוכל מספיק ירקות? אתה רזה."}
+     ],
+     "fail": [
+      {"id": "side.ambulance.09.fail.1", "char": "shmuel", "text": "הקופה סגורה, המוכר בסדר, אבל איחרנו. הוא נתן לי מלפפון בכל זאת."}
      ]
     }
    ]
@@ -492,6 +540,10 @@
    "variants": [
     {
      "id": "side.tow.01",
+     "place": {"poi": "ring_road_south"},
+     "ride": [
+      {"id": "side.tow.01.ride.1", "char": "client", "text": "אתה יודע מה מוזר? המד של הדלק עמד על אפס כבר מאתמול. חשבתי שהוא מקולקל."}
+     ],
      "intro": [
       {"id": "side.tow.01.intro.1", "char": "client", "text": "הרכב שלי פשוט… עצר. בלי סיבה. אולי הוא עייף? אני בכביש הטבעתי, ליד השלט הגדול."}
      ],
@@ -504,6 +556,10 @@
     },
     {
      "id": "side.tow.02",
+     "place": {}, "ditch": true, "failOn": "damage",
+     "ride": [
+      {"id": "side.tow.02.ride.1", "char": "client", "text": "ראיתי ציפור יפה. ואז ראיתי את התעלה. בסדר הזה."}
+     ],
      "intro": [
       {"id": "side.tow.02.intro.1", "char": "client", "text": "נכנסתי לתעלה. לא עמוק. רק הגלגל הקדמי. ואולי גם האחורי. טוב, כל הרכב."}
      ],
@@ -516,6 +572,10 @@
     },
     {
      "id": "side.tow.03",
+     "place": {"poi": "old_town_market"}, "car": "truck", "color": "#cfe8f5", "fx": "ice",
+     "ride": [
+      {"id": "side.tow.03.ride.1", "char": "rivi", "text": "יוסף, ריבי. אם אתה רואה טיפות מאחוריך — זה לא גשם. זה הקרח. סע יפה, אבל סע."}
+     ],
      "intro": [
       {"id": "side.tow.03.intro.1", "char": "rivi", "text": "משאית קרח תקועה ליד השוק. אם לא נגרור אותה בזמן — יהיה לנו נהר חדש בעיר העתיקה."}
      ],
@@ -528,6 +588,10 @@
     },
     {
      "id": "side.tow.04",
+     "place": {}, "fx": "smoke",
+     "ride": [
+      {"id": "side.tow.04.ride.1", "char": "client", "text": "בסוף צילמתי. יצא יפה. העשן, לא הרכב."}
+     ],
      "intro": [
       {"id": "side.tow.04.intro.1", "char": "client", "text": "הנעתי את הרכב, ויצא עשן כחול. ואז ירוק. אני לא יודע אם להתקשר לגרר או לצלם."}
      ],
@@ -540,6 +604,10 @@
     },
     {
      "id": "side.tow.05",
+     "place": {"poi": "mall"}, "owner": false,
+     "ride": [
+      {"id": "side.tow.05.ride.1", "char": "client", "text": "כבר יצאתי מהחניון! תודה. אם הבעלים שלו שואל — הרכב שלו אצלכם במוסך, כן?"}
+     ],
      "intro": [
       {"id": "side.tow.05.intro.1", "char": "client", "text": "אני חונה בחניון של הקניון, ומישהו חסם אותי. הוא לא עונה, ואני צריך לנסוע. אפשר להזיז אותו?"}
      ],
@@ -552,6 +620,10 @@
     },
     {
      "id": "side.tow.06",
+     "place": {"poi": "police_hq"}, "owner": false, "inLane": true,
+     "ride": [
+      {"id": "side.tow.06.ride.1", "char": "alon", "text": "אלון. אני רואה אתכם במצלמה. לאט בסיבובים — זה עדיין רכב של מישהו."}
+     ],
      "intro": [
       {"id": "side.tow.06.intro.1", "char": "alon", "text": "כאן רס\"ר אלון. רכב נטוש באמצע צומת ליד מטה המשטרה. תגררו אותו למוסך עד שנמצא את הבעלים. מהר, הוא חוסם לי את הניידות."}
      ],
@@ -572,12 +644,13 @@
    "spots": [
     {
      "id": "photo_lighthouse",
-     "poi": "hills_lookout",
-     "title": "המגדלור מהתצפית",
-     "step": {"type": "drive_to", "poi": "hills_lookout", "radius": 60, "interact": "photo"},
-     "reward": 350,
+     "shot": {"subject": "lighthouse", "name": "המגדלור", "time": "evening", "h": 34, "d": 62},
+     "poi": "lighthouse",
+     "title": "המגדלור בשקיעה",
+     "step": {"type": "drive_to", "poi": "lighthouse", "radius": 60, "interact": "photo"},
+     "reward": 500,
      "intro": [
-      {"id": "side.photo.01.intro.1", "char": "mordechai", "text": "אני רוצה תמונה של המגדלור, מהתצפית בגבעות. בשעת השקיעה, אם אפשר. בשביל העמוד של התחנה."}
+      {"id": "side.photo.01.intro.2", "char": "mordechai", "text": "אני רוצה תמונה של המגדלור, מקרוב, מהאי. בשעת השקיעה, אם אפשר. בשביל העמוד של התחנה."}
      ],
      "done": [
       {"id": "side.photo.01.done.1", "char": "mordechai", "text": "קיבלתי! המגדלור, השקיעה, והמפרץ. זה הולך לקיר באולפן."}
@@ -585,6 +658,7 @@
     },
     {
      "id": "photo_bridge",
+     "shot": {"name": "הגשר התלוי", "time": "night", "h": 30, "d": 115},
      "poi": "river_bridge_suspension",
      "title": "הגשר התלוי בלילה",
      "step": {"type": "drive_to", "poi": "river_bridge_suspension", "radius": 60, "interact": "photo"},
@@ -598,6 +672,7 @@
     },
     {
      "id": "photo_market",
+     "shot": {"name": "השוק", "time": "morning", "h": 9, "d": 45},
      "poi": "old_town_market",
      "title": "השוק בבוקר",
      "step": {"type": "drive_to", "poi": "old_town_market", "radius": 60, "interact": "photo"},
@@ -611,6 +686,7 @@
     },
     {
      "id": "photo_planes",
+     "shot": {"name": "המטוס", "plane": true},
      "poi": "airport_runway",
      "title": "מטוס ממריא",
      "step": {"type": "drive_to", "poi": "airport_runway", "radius": 60, "interact": "photo"},
@@ -624,6 +700,7 @@
     },
     {
      "id": "photo_port",
+     "shot": {"name": "העגורנים", "h": 34, "d": 110},
      "poi": "port_containers",
      "title": "העגורנים בנמל",
      "step": {"type": "drive_to", "poi": "port_containers", "radius": 60, "interact": "photo"},
@@ -637,6 +714,7 @@
     },
     {
      "id": "photo_stadium",
+     "shot": {"name": "היכל התערוכות", "at": [3090, 3385], "r": 178, "h": 34, "d": 255},
      "poi": "stadium",
      "title": "היכל התערוכות המלא",
      "step": {"type": "drive_to", "poi": "stadium", "radius": 60, "interact": "photo"},
@@ -650,6 +728,7 @@
     },
     {
      "id": "photo_marina",
+     "shot": {"name": "המרינה", "at": [885, 1118], "time": "evening", "h": 14, "d": 100},
      "poi": "marina",
      "title": "המרינה בשקיעה",
      "step": {"type": "drive_to", "poi": "marina", "radius": 60, "interact": "photo"},
@@ -663,6 +742,7 @@
     },
     {
      "id": "photo_hall",
+     "shot": {"name": "העירייה"},
      "poi": "city_hall",
      "title": "העירייה",
      "step": {"type": "drive_to", "poi": "city_hall", "radius": 60, "interact": "photo"},
@@ -676,6 +756,7 @@
     },
     {
      "id": "photo_racetrack",
+     "shot": {"name": "המסלול", "at": [3629, 3491], "h": 14, "d": 330},
      "poi": "racetrack",
      "title": "מסלול המירוצים",
      "step": {"type": "drive_to", "poi": "racetrack", "radius": 60, "interact": "photo"},
@@ -689,6 +770,7 @@
     },
     {
      "id": "photo_island",
+     "shot": {"name": "נמל הדייגים", "at": [548, 1800], "h": 9, "d": 70},
      "poi": "island_harbor",
      "title": "נמל הדייגים באי",
      "step": {"type": "drive_to", "poi": "island_harbor", "radius": 60, "interact": "photo"},
@@ -702,6 +784,7 @@
     },
     {
      "id": "photo_fire",
+     "shot": {"name": "הכבאית", "prop": "firetruck", "h": 6, "d": 24},
      "poi": "fire_station",
      "title": "הכבאית האדומה",
      "step": {"type": "drive_to", "poi": "fire_station", "radius": 60, "interact": "photo"},
@@ -715,6 +798,7 @@
     },
     {
      "id": "photo_radio",
+     "shot": {"name": "האנטנה", "tall": true},
      "poi": "radio_station",
      "title": "האנטנה של \"קול טורבו\"",
      "step": {"type": "drive_to", "poi": "radio_station", "radius": 60, "interact": "photo"},
@@ -1090,22 +1174,22 @@
    {"id": "j21", "num": 21, "near": "gas_station_2", "hint": "מאחורי המשאבה", "text": "הדרך לגבעות סוללה. ארבעים פועלים, שלושה חודשים, ומלא אבק. המייסד עבד איתם כל יום. הוא לא אוהב להסתכל מהצד."},
    {"id": "j22", "num": 22, "near": "gas_station_3", "hint": "ליד הברז", "text": "ויכוח באספת התושבים: האם לבנות שוק או נמל קודם. המייסד הקשיב לכולם, ואז אמר: \"שניהם.\" כולם שמחו. הגזבר פחות."},
    {"id": "j23", "num": 23, "near": "gas_station_4", "hint": "על גג הסוכך", "text": "סוחר זר הגיע והציע לקנות את האי. המייסד חייך ואמר: \"האי לא שלי. הוא של כולם.\" הסוחר לא הבין. אני כן."},
-   {"id": "j24", "num": 24, "near": "ring_road_north", "hint": "ליד עמוד הקילומטר", "text": "המייסד כתב היום מסמך ארוך, בכתב יד יפה, וחתם עליו בחותמת העיר החדשה. הוא לא אמר לי מה כתוב בו. רק חייך."},
-   {"id": "j25", "num": 25, "near": "ring_road_south", "hint": "מתחת לגשר", "text": "המייסד קרע את המסמך לשניים. באלכסון. \"חצי אחד ישמרו הגלים, וחצי אחד ישמור האור,\" הוא אמר. אני לא שאלתי. הוא לא הסביר."},
+   {"id": "j24", "after": "m25", "num": 24, "near": "ring_road_north", "hint": "ליד עמוד הקילומטר", "text": "המייסד כתב היום מסמך ארוך, בכתב יד יפה, וחתם עליו בחותמת העיר החדשה. הוא לא אמר לי מה כתוב בו. רק חייך."},
+   {"id": "j25", "after": "m25", "num": 25, "near": "ring_road_south", "hint": "מתחת לגשר", "text": "המייסד קרע את המסמך לשניים. באלכסון. \"חצי אחד ישמרו הגלים, וחצי אחד ישמור האור,\" הוא אמר. אני לא שאלתי. הוא לא הסביר."},
    {"id": "j26", "num": 26, "near": "hills_road_top", "hint": "בין הסלעים", "text": "שרטטנו את מנגנון המגדלור. גלגלי שיניים, עדשה גדולה, ומשקולת. המייסד ביקש תא קטן, נסתר, מאחורי הגלגל הגדול."},
    {"id": "j27", "num": 27, "near": "police_hq", "hint": "ליד הפנס בכניסה", "text": "מינינו שומר ראשון לעיר. הוא קשוח אבל הוגן. כשהטבח לקח תפוח מהשוק בלי לשלם — השומר גרם לו להחזיר שניים."},
    {"id": "j28", "num": 28, "near": "port_containers", "hint": "בין המכולות", "text": "הצבענו חותמת לספינה: נשר עם עוגן. \"הנשר\" — כי היא עפה על הגלים. גם על הארגזים שלנו מצויר הנשר."},
    {"id": "j29", "num": 29, "near": "mega_motors", "hint": "ליד השלט", "text": "אדם זר שאל שאלות על המגדלור ועל המסמך של המייסד. הוא היה מנומס מדי. אני לא סומך על אנשים מנומסים מדי."},
    {"id": "j30", "num": 30, "near": "promenade", "hint": "ליד מעקה האבן", "text": "המגדלור הודלק לראשונה! כל העיר עמדה על הרציף ומחאה כפיים. המייסד בכה. אמר שזה בגלל הרוח. לא הייתה רוח."},
    {"id": "j31", "num": 31, "near": "marina", "hint": "על עגינה צבעונית", "text": "הפלגה קצרה לעיר השכנה, להביא זכוכית לעדשה נוספת. המייסד נשאר בעיר. \"מישהו צריך לשמור על האור,\" הוא אמר."},
-   {"id": "j32", "num": 32, "near": "old_town_market", "hint": "מעל דלת המאפייה", "text": "בדרך חזרה המייסד שלח מכתב: עליי להביא לו את חצי המסמך שהשאיר אצלי, אל האי. הוא רוצה שהשטר יהיה \"קרוב לאור\"."},
+   {"id": "j32", "after": "m25", "num": 32, "near": "old_town_market", "hint": "מעל דלת המאפייה", "text": "בדרך חזרה המייסד שלח מכתב: עליי להביא לו את חצי המסמך שהשאיר אצלי, אל האי. הוא רוצה שהשטר יהיה \"קרוב לאור\"."},
    {"id": "j33", "num": 33, "near": "city_square", "hint": "בסיס הפסל", "text": "שמענו שהמייסד חלה. הוא שוכב בבית העירייה, והעיר כולה שרה מתחת לחלון שלו. אני ממהר הביתה."},
    {"id": "j34", "num": 34, "near": "hospital", "hint": "ליד ספסל העץ", "text": "סערה במפרץ. הגלים גבוהים מהתרנים. אני מחזיק את ההגה וחושב על דבר אחד: לראות את האור של המגדלור."},
    {"id": "j35", "num": 35, "near": "island_harbor", "hint": "מתחת לרשת דייגים", "text": "מלח צעיר אומר שראה סירה קטנה מתקרבת למגדלור בחושך. מי ייצא לאי בלילה כזה? אני רושם, ואחר כך נבדוק."},
    {"id": "j36", "num": 36, "near": "lighthouse", "hint": "על המדרגה העליונה", "text": "אנחנו קרובים. אני רואה את האי. אני רואה את המגדל. אבל אני לא רואה אור. האור… כבה."},
-   {"id": "j37", "num": 37, "near": "archive", "hint": "בתוך תיק ישן", "text": "אם מישהו מוצא את הדף הזה: החצי שלי של המסמך נעול בתיבה עם הנשר. החצי השני — אצל האור. שמרו עליהם. הם שייכים לכולם."},
+   {"id": "j37", "after": "m25", "num": 37, "near": "archive", "hint": "בתוך תיק ישן", "text": "אם מישהו מוצא את הדף הזה: החצי שלי של המסמך נעול בתיבה עם הנשר. החצי השני — אצל האור. שמרו עליהם. הם שייכים לכולם."},
    {"id": "j38", "num": 38, "near": "hills_lookout", "hint": "מאחורי השלט", "text": "הדף האחרון, בכתב יד אחר: \"רב־החובל שמעון והמלחים ניצלו. הספינה — לא. המגדלור לא נדלק מאז. אולי יום אחד.\""},
-   {"id": "j39", "num": 39, "near": "stadium", "hint": "ליד שער הדרומי", "text": "הערה של המייסד בשוליים, בכתב יד רועד: \"מי שימצא את שני החצאים — יידע שהעיר הזאת שייכת לאנשים שלה. תדליקו את האור.\""},
+   {"id": "j39", "after": "m25", "num": 39, "near": "stadium", "hint": "ליד שער הדרומי", "text": "הערה של המייסד בשוליים, בכתב יד רועד: \"מי שימצא את שני החצאים — יידע שהעיר הזאת שייכת לאנשים שלה. תדליקו את האור.\""},
    {"id": "j40", "num": 40, "near": "garage_turbo", "hint": "מתחת לשלט החלוד", "text": "ובדף שנתלש מהסוף, בכתב יד צעיר יותר: \"זאב, אם אתה קורא את זה — שמור על המוסך. יום אחד יבוא מישהו שיידע מה לעשות.\""}
   ]
  }
