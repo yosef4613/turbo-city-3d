@@ -1,0 +1,92 @@
+From 3ad4d0bd13638b3a0c210852dbad312f491c5a90 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:54:45 +0000
+Subject: [PATCH 1/2] =?UTF-8?q?=D7=A8=D7=9E=D7=96=D7=95=D7=A8=20=D7=A9?=
+ =?UTF-8?q?=D7=9E=D7=A4=D7=A0=D7=94=20=D7=93=D7=9C=D7=AA=20=D7=96=D7=96=20?=
+ =?UTF-8?q?=D7=A8=D7=A7=20=D7=9C=D7=9B=D7=99=D7=95=D7=95=D7=9F=20=D7=94?=
+ =?UTF-8?q?=D7=A6=D7=95=D7=9E=D7=AA,=20=D7=95=D7=A0=D7=A9=D7=90=D7=A8=20?=
+ =?UTF-8?q?=D7=90=D7=97=D7=A8=D7=99=20=D7=A7=D7=95=20=D7=94=D7=A2=D7=A6?=
+ =?UTF-8?q?=D7=99=D7=A8=D7=94?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zogdSXeuUDtecx7Mbk
+---
+ src/systems/city/street/door_clear.js | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/systems/city/street/door_clear.js b/src/systems/city/street/door_clear.js
+index 44e52e23..c44891a9 100644
+--- a/src/systems/city/street/door_clear.js
++++ b/src/systems/city/street/door_clear.js
+@@ -27,14 +27,15 @@ export function clearDoors(world, net, env, signalHeads) {
+   };
+   const trees = (world.props && world.props.trees) || [];
+   const taken = (x, z, self) => lamps.some((l) => l !== self && Math.hypot(l[0] - x, l[1] - z) < 0.9) || signalHeads.some((h) => h !== self && Math.hypot(h.x - x, h.z - z) < 0.9) || trees.some((t) => Math.hypot(t[0] - x, t[1] - z) < 1);
+-  const place = (x, z, r, self) => {
++  const place = (x, z, r, self, ok = () => true) => {
+     const d = near(x, z).find((q) => inStrip(q, x, z, r)); if (!d) return null;
+     const a = -(x - d.x) * d.nz + (z - d.z) * d.nx, wasRoad = onRoad(x, z, 0.1), L = [];
+     for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { const to = s * (d.w + r + 0.1 + k * 0.3); L.push([Math.abs(to - a), to - a]); }
+-    for (const [, m] of L.sort((p, q) => p[0] - q[0])) { const X = x - d.nz * m, Z = z + d.nx * m; if (!near(X, Z).some((q) => inStrip(q, X, Z, r)) && (wasRoad || !onRoad(X, Z, 0.1)) && !taken(X, Z, self)) return [X, Z]; }
++    for (const [, m] of L.sort((p, q) => p[0] - q[0])) { const X = x - d.nz * m, Z = z + d.nx * m; if (!near(X, Z).some((q) => inStrip(q, X, Z, r)) && (wasRoad || !onRoad(X, Z, 0.1)) && !taken(X, Z, self) && ok(X - x, Z - z)) return [X, Z]; }
+     return null;
+   };
+   for (const l of lamps) { const p = place(l[0], l[1], 0.35, l); if (p) { out.push(['lamp', l[0], l[1], ...p]); l[0] = p[0]; l[1] = p[1]; } }
+-  for (const h of signalHeads) { const p = place(h.x, h.z, 0.3, h); if (p) { out.push(['signal', h.x, h.z, ...p]); h.x = p[0]; h.z = p[1]; } }
++  // רמזור — רק לכיוון הצומת (tx, tz — הכיוון החוצה ממנו): מי שעומד על קו העצירה רואה אותו לפניו
++  for (const h of signalHeads) { const p = place(h.x, h.z, 0.3, h, (dx, dz) => dx * h.tx + dz * h.tz <= 0.05); if (p) { out.push(['signal', h.x, h.z, ...p]); h.x = p[0]; h.z = p[1]; } }
+   return out;
+ }
+-- 
+2.43.0
+
+
+From fe0b6071830a3bac5b5e55eadef1d6351a13fdbc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:54:45 +0000
+Subject: [PATCH 2/2] =?UTF-8?q?=D7=94=D7=9E=D7=9C=D7=95=D7=9F=20=D7=91?=
+ =?UTF-8?q?=D7=90=D7=99:=20=D7=97=D7=9C=D7=95=D7=9F=20=D7=A9=D7=9C=20?=
+ =?UTF-8?q?=D7=9E=D7=9C=D7=95=D7=9F=20=D7=91=D7=9E=D7=A7=D7=95=D7=9D=20?=
+ =?UTF-8?q?=D7=9E=D7=9B=D7=95=D7=9C=D7=AA,=20=D7=95=D7=91=D7=9C=D7=99=20?=
+ =?UTF-8?q?=D7=A0=D7=A7=D7=95=D7=93=D7=95=D7=AA=20=D7=9E=D7=A8=D7=A6=D7=93?=
+ =?UTF-8?q?=D7=95=D7=AA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zogdSXeuUDtecx7Mbk
+---
+ src/systems/city/island/resort.js | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/systems/city/island/resort.js b/src/systems/city/island/resort.js
+index 698ccf74..9787dff5 100644
+--- a/src/systems/city/island/resort.js
++++ b/src/systems/city/island/resort.js
+@@ -4,6 +4,7 @@
+ import * as THREE from 'three';
+ import { col, mixCol, rngOf, Geo } from '../geo.js';
+ import { K } from '../materials.js';
++import { T as SHOP } from '../street/types.js';
+ import { PALM, PALM_DISCS } from '../../../shared/palm.js';
+ import { frame, face, face3, fbox, fbeam, lathe, flat, rect, lit, LAMPP, UP, DOWN, colAt, colLine, bench, signCell } from './light.js';
+ 
+@@ -86,9 +87,10 @@ function* buildHotel(g) {
+         }
+         yield;
+       }
++      // (סוג החלון: מלון; שבר הזרע = רוחב המפרץ/16, כמו בחנויות — street/shader.js)
+       // קומת הקרקע: ויטרינה מוארת לכל אורך החזית הפנימית, וסככה עם עמודים
+       { const Q = wedge(sd, a, b, RI - 0.12, RO), aa = F.P(...Q[0]), bb = F.P(...Q[1]), h = dirOf(F, -Math.cos((a + b) * 0.5 * RAD), -Math.sin((a + b) * 0.5 * RAD) * sd);
+-        face(g, q3(aa, Y + 0.3), q3(bb, Y + 0.3), q3(bb, Y + 3.7), q3(aa, Y + 3.7), h, col('#D8C9A8'), [K.STORE, SHOPLIT(seed * 40, 2), 3.7, 0], [[0, 0.3], [2, 0.3], [2, 3.7], [0, 3.7]]);
++        face(g, q3(aa, Y + 0.3), q3(bb, Y + 0.3), q3(bb, Y + 3.7), q3(aa, Y + 3.7), h, col('#D8C9A8'), [K.STORE, SHOPLIT(seed * 40, 2) + Math.min(7.5, Math.hypot(bb[0] - aa[0], bb[1] - aa[1]) / 2) / 16, 3.7, 2 * SHOP.HOTEL], [[0, 0.3], [2, 0.3], [2, 3.7], [0, 3.7]]);
+         const cp = wedge(sd, a, b, RI - 3.4, RI);
+         prism(g, F, cp, Y + 4.0, Y + 4.4, TURQ, lit(0.6), { topCol: TURQ });
+         face(g, ...cp.map((p) => q3(F.P(...p), Y + 4.0)), DOWN, col('#FFE9C4'), lit(1.5));
+-- 
+2.43.0
+
