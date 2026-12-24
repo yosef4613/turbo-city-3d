@@ -132,6 +132,7 @@ async function oneRun(rep) {
       mem: (sec) => drive(sec, CITY),
       // "שחקן במחשב חלש": 20 דקות נסיעה, משימה, סערה, כניסות — עם רשימת כל התקיעות מעל 100 מ"ש
       p_drive: () => drive(1200, CITY),
+      p_center: (sec) => drive(sec, CENTER),
       p_mission: async () => { A('missions').start('m01'); const w = await drive(180, CITY); try { A('missions').abort(); } catch (e) { /* */ } return w; },
       p_storm: async () => { A('render').setWeather('storm', 5); const w = await drive(240, CENTER); A('render').setWeather('clear', 0); return w; },
       p_interiors: () => ST.interiors(),
@@ -175,7 +176,8 @@ async function oneRun(rep) {
       let po = null; try { po = new PerformanceObserver((l) => { for (const e of l.getEntries()) long.push([e.startTime, e.duration]); }); po.observe({ type: 'longtask' }); } catch (e) { /* */ }
       const bb = T.blackbox; const since = bb ? (bb.data().stalls.slice(-1)[0] || { t: -1 }).t : -1;
       const stalls = []; let seen = since;
-      const grab = () => { if (bb) for (const s of bb.data().stalls) if (s.t > seen) { stalls.push({ ms: s.ms, cause: s.cause, what: s.what || '', sys: s.sys, idleKey: s.idleKey || '', idle: s.idle, gap: s.gap, sim: s.sim, frame: s.frame, dProg: s.dProg, gc: !!s.gc, top: s.loaf && s.loaf.top || '', topMs: s.loaf && s.loaf.topMs, at: s.w && (s.w.inside || s.w.place), x: s.w && s.w.x, z: s.w && s.w.z }); seen = s.t; } };
+      const grab = () => { if (bb) for (const s of bb.data().stalls) if (s.t > seen) { stalls.push({ t: Math.round(s.t - at0 / 1000), ms: s.ms, cause: s.cause, what: s.what || '', sys: s.sys, idleKey: s.idleKey || '', idle: s.idle, gap: s.gap, sim: s.sim, frame: s.frame, dProg: s.dProg, gc: !!s.gc, top: s.loaf && s.loaf.top || '', topMs: s.loaf && s.loaf.topMs, at: s.w && (s.w.inside || s.w.place), x: s.w && s.w.x, z: s.w && s.w.z }); seen = s.t; } };
+      const at0 = now();
       const timer = setInterval(grab, 1500);
       const prog0 = ren.info.programs.length;
       rec = { dt: [], at: [], calls: [], tris: [], alloc: 0, gc: 0, h: heap() };
