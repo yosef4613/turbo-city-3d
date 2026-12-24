@@ -3,9 +3,10 @@
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
+import { driving } from '../../../core/interior_loader.js';
 import { createViews } from './kit_view.js';
-import { forceLevel, PROPS, BUILDINGS } from './biz_props.js';
 
+const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
 const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
 
@@ -34,11 +35,14 @@ export function withRooms(lm, { world, env, ctx }) {
     const m = (made = { id: pl.id, quality, variant, fast: false, W: null, dead: false, p: null });
     m.p = (async () => {
       const [run, mod] = await Promise.all([loadKit(), MODS[pl.file]()]), quick = run.slicer(16); let t = performance.now();
-      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 6) { await breathe(); t = performance.now(); } };
+      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick();
+        // בנסיעה הבנייה עומדת (כמו ב-interior_loader): ממשיכים ברגל, או כשהרכב עומד
+        while (!SYNC && !m.fast && driving(ctx)) { await new Promise((r) => setTimeout(r, 200)); if (m.dead) throw new Error('בוטל'); t = 0; }
+        if (performance.now() - t > 4) { await breathe(); t = performance.now(); } };
       const B = { ...(typeof mod.default === 'function' ? mod.default(pl) : mod.default) }; B.id = pl.id;
       m.W = await run.prepareBuilding({ ctx, B, quality, pause });
       // עוד ברקע: המראות של הדמויות (הרשימה כמו בכניסה; R חלקי — מה שתלוי בו פשוט ייבנה בכניסה)
-      if (!m.fast) (async () => { try { const defs = typeof B.people === 'function' ? B.people({ api: A, call, mem: mem[pl.id], B, plan: m.W.plan, tod: () => 12, storey: () => 0, room: () => null, quality }) : B.people; await run.warmLooks(ctx, (defs || []).filter((d) => !(d.extra && quality === 'low')), async () => { if (m.fast || m.dead) throw 0; await breathe(); }); } catch { /* */ } })();
+      if (!m.fast) (async () => { try { const defs = typeof B.people === 'function' ? B.people({ api: A, call, mem: mem[pl.id], B, plan: m.W.plan, tod: () => 12, storey: () => 0, room: () => null, quality }) : B.people; await run.warmLooks(ctx, (defs || []).filter((d) => !(d.extra && quality === 'low')), async () => { do { if (m.fast || m.dead) throw 0; await breathe(); } while (driving(ctx)); }); } catch { /* */ } })();
       return m.W;
     })(); m.p.catch(() => { if (made === m) made = null; });
     return m;
@@ -102,11 +106,14 @@ export function withRooms(lm, { world, env, ctx }) {
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
   let nearT = 0, lastX = 1e9, lastZ = 0;
+  let farN = 0;
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
-    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
-    if (!SYNC && (nearT -= dt) <= 0) { // ברגל או בנסיעה איטית, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
-      const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = Math.hypot(d.lx - p.x, d.lz - p.z); if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
+    if (farN > 0) farN--; else { let any = false; // אין מבנה עד 190 מ' — הלולאה חוזרת אחרי 8 צעדים (עד 8 מ' נסיעה)
+    for (const pl of places) { if (!any && Math.abs(pl.x - p.x) < 190 && Math.abs(pl.z - p.z) < 190) any = true; if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    if (!any) farN = 8; }
+    if (!SYNC && (nearT -= dt) <= 0) { // ברגל או ברכב עומד, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
+      const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11 && !driving(ctx)) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = Math.hypot(d.lx - p.x, d.lz - p.z); if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
     }
     for (const h of held) h.t -= dt; while (held.length && held[0].t <= 0) held.shift();
     if (leaves) leaves.update(p.x, p.z, held);
@@ -138,7 +145,7 @@ export function withRooms(lm, { world, env, ctx }) {
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
-    views: () => VIEWS, bizLevel: forceLevel, bizProps: () => PROPS.map((p) => ({ ...p, bid: BUILDINGS.find((b) => b.id === p.place).bid })), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
+    views: () => VIEWS, bizLevel: (n) => (BIZ ? BIZ.forceLevel(n) : null), bizProps: () => (BIZ ? BIZ.PROPS.map((p) => ({ ...p, bid: BIZ.BUILDINGS.find((b) => b.id === p.place).bid })) : []), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },

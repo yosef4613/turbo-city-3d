@@ -2,14 +2,13 @@
 // הכול נוסף לרשתות של האתר דרך הערכה k (world3d.js) — בלי רשת או חומר משלו. fr — המסגרת המקומית (u ימינה, v אל הרחוב).
 import { Geo, col, hash1 } from '../geo.js';
 import { K } from '../materials.js';
-import { carPart } from '../street/parked_kinds.js';
+import { RAW as CARS, carPart } from '../street/parked_kinds.js';
 import * as art from './art.js';
 
 const P0 = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0];
 export const Y = { gold: '#F7B500', navy: '#22364a', white: '#f3f5f6', steel: '#8f989f', dark: '#23282d', sky: '#62C8F4' };
 
 // ---------- רכב רגיל קל (כ-250 משולשים, אותה צללית של הרכבים בעיר; כולל צל מגע) ----------
-const CARS = new Map();
 export function parkedCar(G, type, color, x, y, z, yaw) {
   let s = CARS.get(type);
   if (!s) { carPart(type, true, (fn) => { s = new Geo(1200); fn(s); return s; }); CARS.set(type, s); }

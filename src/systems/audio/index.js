@@ -620,6 +620,7 @@ export default function create() {
     preload: (keys) => (voices ? voices.preload(keys) : Promise.resolve(false)),
     lineReady: (key) => !voices || voices.lineReady(key),
     line: (key) => (voices ? voices.line(key) : null),
+    recorded: (key) => !!(voices && voices.isRecorded(key)), // יש הקלטה לשורה (rooms/kit_run.js — מי שאין לו, כתובית בלבד)
     stations: () => stationList.map((s) => ({ id: s.id, name: s.name })),
     station: () => station,
     setStation,

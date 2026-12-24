@@ -8,6 +8,7 @@ import { TRAVEL, createEta, isHardHit, lineSec, planTravel, readTime } from './t
 
 const LINE_GAP = 0.35; // שניות בין שורות
 const GROUP_GAP = 0.8; // בין קבוצות
+const CALL_GAP = 2.6; // בין שיחת טלפון לשיחה עם מישהו אחר: הכרטיס של הראשון נסגר ~1.6 שנ' אחרי הקול (ui/index.js), ורק אז השני על הקו
 const WAIT_MAX = 30; // קול שנשלח ועוד לא התחיל (מחכה מאחורי דובר אחר, צלצול, טעינה) — כמה מחכים לו
 const ALIVE_MAX = 30; // קול שלא נגמר בזמן אבל audio אומר שהוא חי — כמה מחכים לו עוד
 const STORY_KEY = /^(?:[mgh]\d|ss_)/; // שורות של משימות הסיפור
@@ -38,6 +39,16 @@ export function createComms(env) {
     const c = env.chars.get(id);
     return c ? c.short || c.name || id : id || '';
   };
+
+  // מי על הקו. קבוצת שורות חדשה, או מישהו אחר מהצוות (crew.*) באותה קבוצה, זו שיחה חדשה — לא בתוך הכרטיס של הקודם
+  // (m09: ריבי דיברה על העבודות בתוך השיחה עם גדעון)
+  let onLine = null; // {who, t — מתי נגמרה השורה האחרונה שלו}
+  const other = (l) => l.char && l.char !== 'yosef';
+  function newCall(g) {
+    if (env.fast || !onLine || g.kind !== 'call' || !g.rest.length) return false;
+    const l = g.started ? (/^crew\./.test(g.rest[0].id || '') ? g.rest[0] : null) : g.rest.find(other);
+    return !!l && other(l) && l.char !== onLine.who;
+  }
 
   const inCar = () => !!(env.vid && env.vid());
   // כמה זמן השורה תופסת (הודעה — זמן קריאה; קול — אורך ההקלטה)
@@ -115,6 +126,7 @@ export function createComms(env) {
     let h = 0;
     if (g.rest.length) h = g.travel && g.arrivedAt == null ? plan(g, line, g.rest, sec).gap : LINE_GAP;
     else if (queue.some((q) => q !== g)) h = GROUP_GAP;
+    if (g.rest.length && newCall(g)) h = Math.max(h, CALL_GAP);
     return Math.min(8, Math.round(h * 100) / 100);
   }
 
@@ -134,6 +146,7 @@ export function createComms(env) {
     let voiceId = null;
     let left = readTime(line.text);
     g.started = true;
+    if (kind === 'call') onLine = { who: other(line) ? who : onLine && onLine.who, t };
     if (g.react) lastReact = t;
     if (kind === 'msg') {
       env.api('ui').phoneMessage(shown, line.text, { app: 'messages', lineId: line.id, name });
@@ -173,6 +186,7 @@ export function createComms(env) {
     const { g, line, resume } = cur;
     cur = null;
     if (!resume) g.prev = line;
+    if (onLine && g.kind === 'call') onLine.t = t;
     silent = 0;
     const last = !g.rest.length;
     gapLeft = env.fast ? 0.05 : last ? GROUP_GAP : LINE_GAP;
@@ -250,6 +264,7 @@ export function createComms(env) {
   function advance() {
     const g = nextGroupUp();
     if (!g) return;
+    if (newCall(g) && t - onLine.t < CALL_GAP) return; // השיחה הקודמת עוד על המסך
     if (!g.travel || g.arrivedAt != null) { begin(g, g.rest.shift()); return; }
     const tr = g.travel;
     if (!tr.foot && inCar()) tr.needCar = true;
@@ -359,7 +374,7 @@ export function createComms(env) {
     // טעינת שמירה: שום שורה, שיחה או הודעה מהמשחק הקודם לא ממשיכה
     reset() {
       const vid = cur && cur.voiceId;
-      queue.length = 0; cur = null; lastStart = null; toasts.length = 0; gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null;
+      queue.length = 0; cur = null; lastStart = null; onLine = null; toasts.length = 0; gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null;
       if (vid) stopVoice(vid, 'word', 'load');
     },
     clear() { this.reset(); },

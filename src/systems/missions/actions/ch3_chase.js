@@ -130,11 +130,12 @@ function chasePath(E) {
 }
 
 // ---------- הבאר (קבועה בעולם) ----------
-function wellParts(wx, wy, wz) {
+function* wellParts(wx, wy, wz) { // yield — הבנייה מתחלקת בין פריימים (היה 8 מ"ש בבת אחת)
   const parts = [cy(1.3, 1.4, 0.22, '#9d9282', wx, wy, wz, 14)];
   for (let k = 0; k < 14; k++) for (let row = 0; row < 3; row++) {
     const a = ((k + (row % 2) * 0.5) / 14) * Math.PI * 2;
     parts.push(bx(0.42, 0.26, 0.26, ['#cdbf9f', '#b9aa8a', '#d9ccb0'][(k + row) % 3], wx + Math.cos(a) * 0.95, wy + 0.2 + row * 0.27, wz + Math.sin(a) * 0.95, -a + Math.PI / 2));
+    if (row === 2) yield;
   }
   parts.push(cy(0.82, 0.82, 0.04, '#2b5f73', wx, wy + 0.7, wz, 14, 0));
   for (const sx of [-1.02, 1.02]) parts.push(bx(0.14, 2.3, 0.14, '#6b472a', wx + sx, wy, wz));
@@ -143,14 +144,17 @@ function wellParts(wx, wy, wz) {
   parts.push(bx(0.03, 0.75, 0.03, '#2e2a26', wx, wy + 1.2, wz), cy(0.2, 0.16, 0.32, '#7d858c', wx, wy + 0.92, wz));
   return parts;
 }
-let WCTX = null, WELLSC = null, wellAsked = false;
-function buildWell() {
-  wellAsked = false;
-  if (WELLSC || !WCTX) return;
+let WCTX = null, WELLSC = null, wellAsked = false, wellGen = null;
+function buildWell(deadline = Infinity) {
+  if (WELLSC || !WCTX) { wellAsked = false; wellGen = null; return false; }
+  if (!wellGen) wellGen = wellParts(WELL.x, REAL.groundY({ api: (id) => WCTX.api(id) }, WELL.x, WELL.z), WELL.z);
+  let r = wellGen.next(); while (!r.done && performance.now() < deadline) r = wellGen.next();
+  if (!r.done) return true;
+  wellAsked = false; wellGen = null;
   const E = { api: (id) => WCTX.api(id) };
   const st = stage(E, 'well');
   const y = REAL.groundY(E, WELL.x, WELL.z);
-  st.root.add(merged(wellParts(WELL.x, y, WELL.z)));
+  st.root.add(merged(r.value));
   st.solid({ minX: WELL.x - 1.2, maxX: WELL.x + 1.2, minZ: WELL.z - 1.2, maxZ: WELL.z + 1.2, y0: y, y1: y + 1.1 });
   WELLSC = st;
 }
@@ -165,7 +169,7 @@ export const WORLD = {
     if (d < 400 && !WELLSC && !wellAsked) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); }
     else if (d > 600 && WELLSC) { WELLSC.dispose(); WELLSC = null; }
   },
-  dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; },
+  dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; wellGen = null; },
 };
 
 // ---------- התפאורה של המרדף: ארגזים שמתעופפים (InstancedMesh), עגלה, קיר בקצה ----------

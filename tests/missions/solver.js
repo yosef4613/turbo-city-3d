@@ -68,7 +68,7 @@ window.__solveMission = function solveMission(id, opts) {
     } else same++;
     if (same > (opts.patience || 400)) {
       out.forced.push(key);
-      { const p = P.position(), vid = P.vehicle(); (out.forcedAt = out.forcedAt || []).push({ key, objective: a.objective, target: a.target, need: a.need || null, p: { x: +p.x.toFixed(1), z: +p.z.toFixed(1), mode: P.mode(), vid }, near: V.list().map((v) => ({ id: v.id, t: v.type, d: +Math.hypot(v.x - p.x, v.z - p.z).toFixed(1), drv: v.driver })).filter((v) => v.d < 15).slice(0, 5) }); } // מה היה המצב כשנתקעו — כדי שאפשר יהיה לתקן
+      { const p = P.position(), cars = V.list().filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < 14).map((v) => [v.id, v.type, v.driver, +v.x.toFixed(1), +v.z.toFixed(1), +v.heading.toFixed(2)]); (out.stuckAt = out.stuckAt || []).push({ key, objective: a.objective, target: a.target, me: [+p.x.toFixed(1), +p.z.toFixed(1), p.y != null ? +p.y.toFixed(2) : null, P.mode()], cars }); } // למה נתקעו
       M.trigger('force');
       same = 0;
       continue;

@@ -256,7 +256,8 @@ export function withClocktower(lm, { env, ctx }) {
     hands.mesh.visible = d < RANGE;
     if (d < RANGE) {
       const A = handAngles(shown());
-      for (let i = 0; i < 4; i++) { hands.turn(i * 2, -A.h); hands.turn(i * 2 + 1, -A.m); }
+      const eps = Math.max(1e-4, Math.min(0.02, d * 1.5e-4)); // קצה המחוג (~3 מ') זז אז פחות מחצי פיקסל
+      for (let i = 0; i < 4; i++) { hands.turn(i * 2, -A.h, 0, eps); hands.turn(i * 2 + 1, -A.m, 0, eps); }
       const u = t - S.chimeT;
       hands.turn(BELL, u >= 0 && u < 9 ? Math.sin(u * 3.2) * 0.42 * Math.exp(-u * 0.38) : 0);
       hands.flush();

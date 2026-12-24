@@ -51,6 +51,9 @@ const QUALITY = {
 };
 // מעבר "נמס" (dither) בין העץ הקרוב ל-billboard: רצועה של FADE מ', שנגמרת MARGIN מ' לפני גבול הרשימה (הרענון — כל 6 מ' של תנועה)
 const FADE = 11, MARGIN = 7;
+// הרצועה בשני חצאים: קודם ה-billboard מתמלא מאחורי העץ השלם, ורק אז העץ הקרוב נמס. כך אין רגע ששניהם חסרים
+// (הצלליות שלהם לא זהות, ובהמסה משלימה נשארו חורים בכל עץ שעמד ברצועה)
+const FADE_H = (FADE / 2).toFixed(1);
 // medium/high: שיחים ותפאורה מטילים צל רק עד כאן, ורק במפת הצל הקרובה (perf_gpu.md: צל השיחים היה היקר ביותר בגבעות)
 const SHRUB_SHADOW = 55;
 // low: עצים מטילים צל עד כאן
@@ -110,7 +113,7 @@ function windMaterial(opts, uniforms, atlas) {
       .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vTcF = clamp((uFade.x - distance(cameraPosition, instanceMatrix[3].xyz)) / ${FADE.toFixed(1)}, 0.0, 1.0);
+vTcF = clamp((uFade.x - distance(cameraPosition, instanceMatrix[3].xyz)) / ${FADE_H}, 0.0, 1.0);
 #else
 vTcF = 1.0;
 #endif` + windGlsl('aSway'));
@@ -147,7 +150,7 @@ function pullMaterial(uniforms, vtx, atlas) {
       .replace('#include <begin_vertex>', `vec3 transformed = tcV0.xyz;
 float tcCls = floor(tcV0.w * 0.5 + 0.001);
 float tcD = distance(cameraPosition, instanceMatrix[3].xyz);
-vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE.toFixed(1)}, 0.0, 1.0) : 1.0;
+vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE_H}, 0.0, 1.0) : 1.0;
 if (tcCls > 0.5) transformed *= clamp(((tcCls > 1.5 ? uFade.z : uFade.y * fract(aRow) * 2.5) - tcD) / (tcCls > 1.5 ? 8.0 : 12.0), 0.0, 1.0);` + windGlsl('(tcV0.w - 2.0 * tcCls)'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTcF;')
@@ -204,7 +207,7 @@ vec3 transformedNormal = (viewMatrix * vec4(normalize(vec3(0.0, 0.85, 0.0) + tcR
 vec3 tcWp = tcC.xyz + tcR * position.x * tcS + tcU * position.y * tcS + tcTo * 0.15 * tcS;
 vec4 mvPosition = viewMatrix * vec4(tcWp, 1.0);
 gl_Position = projectionMatrix * mvPosition;
-vTcF = clamp((uFade.w - length(tcEye)) / ${FADE.toFixed(1)}, 0.0, 1.0);`);
+vTcF = clamp((uFade.w - length(tcEye)) / ${FADE_H} - 1.0, 0.0, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTcF;')
       .replace('#include <map_fragment>', `if (vTcF > 0.0 && ${DITHER} < vTcF) discard;\n#include <map_fragment>`)
@@ -220,6 +223,22 @@ vTcF = clamp((uFade.w - length(tcEye)) / ${FADE.toFixed(1)}, 0.0, 1.0);`);
   return m;
 }
 
+function bakeMaterial(leaf) {
+  const bake = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, leaf ? { map: leaf, alphaTest: 0.5 } : {}));
+  bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP).replace('#include <color_fragment>', LEAF_COL); };
+  return bake;
+}
+// האטלס של העצים מצויר באמצע הטעינה, וציור מחכה לתוכנית שלו. לכן היא מוגשת (ומצוירת לפיקסל אחד) עוד לפני התוכניות האיטיות —
+// אחרת הייתה מחכה בתור אחריהן ועוצרת את כל הכרטיס (render/index.js: submitSlow)
+let probeBake = null;
+export function warmTreeBake(renderer) {
+  const px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true;
+  probeBake = bakeMaterial(px);
+  const g = new THREE.BufferGeometry(), sc = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(1, 1), prev = renderer.getRenderTarget();
+  for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+  const m = new THREE.Mesh(g, probeBake); m.frustumCulled = false; sc.add(m);
+  try { renderer.setRenderTarget(rt); renderer.render(sc, new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1)); } finally { renderer.setRenderTarget(prev); g.dispose(); rt.dispose(); px.dispose(); }
+}
 export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const group = new THREE.Group();
   group.name = 'world-vegetation';
@@ -327,8 +346,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     try {
       atlas = new THREE.WebGLRenderTarget(COLS * CELL, ROWS * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter });
       const sc = new THREE.Scene();
-      const bake = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, leaf ? { map: leaf, alphaTest: 0.5 } : {}));
-      bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP).replace('#include <color_fragment>', LEAF_COL); };
+      const bake = bakeMaterial(leaf);
       const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
       const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear, prevCol = new THREE.Color(), prevAlpha = renderer.getClearAlpha();
       renderer.getClearColor(prevCol);
@@ -360,7 +378,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       renderer.setRenderTarget(prevRT);
       renderer.setClearColor(prevCol, prevAlpha);
       renderer.autoClear = prevAuto;
-      bake.dispose();
+      bake.dispose(); if (probeBake) { probeBake.dispose(); probeBake = null; }
       // הקוד: מישור 1×1, תחתית ב-0
       const bg = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
       const cell = new THREE.InstancedBufferAttribute(new Float32Array(NT), 1);
@@ -824,6 +842,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   // סטטיים (המקומות במטריצות המופעים) — בלי חישוב המטריצה המקומית בכל פריים (scene.updateMatrixWorld)
   group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
 
+  let tGrid = null; const tHits = [];
   return {
     group,
     uniforms,
@@ -835,8 +854,17 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     invalidate() { shrubBlocks.clear(); decorBlocks.clear(); grassBlocks.clear(); last.set(1e9, 0, 1e9); },
     setWind(w) { uniforms.uWind.value = w; },
     // גזעים להתנגשות של הרכב של השחקן (vehicles): [{x, z, r, h, id}] לתוך out. רק עצים שמצוירים (keptOut — "רחוקים")
+    // לפי תאים של 32 מ' (r5-cpu: קודם מעבר על כל אלפי העצים בכל 2 מ' של נסיעה); אותה תוצאה באותו סדר
     trunksNear(x, z, r, out) {
-      for (let i = 0; i < NT; i++) {
+      if (!tGrid) {
+        tGrid = new Map();
+        for (let i = 0; i < NT; i++) { const k = Math.floor(tPos[i * 3] / 32) * 4096 + Math.floor(tPos[i * 3 + 2] / 32), l = tGrid.get(k); if (l) l.push(i); else tGrid.set(k, [i]); }
+      }
+      tHits.length = 0;
+      for (let cx = Math.floor((x - r) / 32); cx <= Math.floor((x + r) / 32); cx++) for (let cz = Math.floor((z - r) / 32); cz <= Math.floor((z + r) / 32); cz++) { const l = tGrid.get(cx * 4096 + cz); if (l) for (let k = 0; k < l.length; k++) tHits.push(l[k]); }
+      if (tHits.length > 1) tHits.sort((a, b) => a - b);
+      for (let q = 0; q < tHits.length; q++) {
+        const i = tHits[q];
         const dx = tPos[i * 3] - x, dz = tPos[i * 3 + 2] - z;
         if (dx > r || dx < -r || dz > r || dz < -r) continue;
         out.push({ x: tPos[i * 3], y: tPos[i * 3 + 1], z: tPos[i * 3 + 2], r: 0.2, id: 'tree:' + i });

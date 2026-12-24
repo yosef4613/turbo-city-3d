@@ -25,6 +25,7 @@ import { gearParts, unitGeos, ROW } from './fleet_mesh.js';
 import { TABLE, RH, TYPES, kindData } from './fleet_job.js';
 import { paintRow, loadLogos, logosLoaded } from './livery_q.js';
 import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
+import { loadRows } from './fleet_rows.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast } from './logo_decode.js';
 import { paintTurboRow } from './turbo_livery.js';
@@ -110,7 +111,8 @@ const DET_LIGHT = `
 const SH_FAR = 115, SH_NIGHT = 240, SH_PLANE_LEN = 400;
 
 // pre — הנתונים מה-Worker (fleet_job.buildFleetData) או null: מחשבים כאן, אותה תוצאה
-export function createFleet({ ctx, root, layout, pre = null }) {
+// finals — השורות הגמורות של האטלס, עם הלוגואים (fleet_rows.js), או null: מציירים כאן, אותה תוצאה; rowsP — הן בדרך (preload מחכה להן)
+export function createFleet({ ctx, root, layout, pre = null, finals = null, rowsP = null }) {
   const group = new THREE.Group();
   group.name = 'airport-fleet';
   root.add(group);
@@ -132,21 +134,24 @@ export function createFleet({ ctx, root, layout, pre = null }) {
   // העדכונים לכרטיס: רק השורה שצוירה (texSubImage2D), והמיפמפים — פעם אחת כשהאטלס מתייצב (ראו flush)
   const getR = () => { const R = ctx && ctx.api && ctx.api('render'); return R && R.renderer ? R.renderer() : null; };
   const patcher = createPatcher(tex, getR);
-  const rowState = TABLE.map(() => ({ painted: false, logos: false }));
-  let loadStarted = false, loadDone = false, loadP = null;
-  const dirtyRows = () => { let n = 0; for (let r = 0; r < ROWS; r++) { const st = rowState[r]; if (st.brand) continue; if (!st.painted || st.logos !== logosLoaded(TABLE[r].id)) n++; } return n; };
+  const rowState = TABLE.map(() => ({ painted: false, logos: false, final: false })); // final — השורה הגמורה מה-Worker כבר בקנבס
+  let loadStarted = !!finals, loadDone = !!finals, loadP = finals ? Promise.resolve() : null;
+  const dirtyRows = () => { let n = 0; for (let r = 0; r < ROWS; r++) { const st = rowState[r]; if (st.brand) continue; if (!st.final && (!st.painted || st.logos !== (!!finals || logosLoaded(TABLE[r].id)))) n++; } return n; };
   function paintDirty(max) {
     let n = 0;
     for (let r = 0; r < ROWS && n < max; r++) {
-      const st = rowState[r], has = logosLoaded(TABLE[r].id);
+      const st = rowState[r], fin = finals && finals[r], has = !!fin || logosLoaded(TABLE[r].id);
       if (st.brand) continue; // השורה בעטיפה של טורבו (brand)
-      if (st.painted && st.logos === has) continue;
+      if (st.final || (st.painted && st.logos === has)) continue;
       // הלוגו הגיע לשורה שכבר צוירה בלי הסמלים — רק הסמלים והזנבות (בלי לחשב שוב את שדה הצבע)
       const marksOnly = st.painted && !st.logos && has;
+      if (fin) { g2.putImageData(new ImageData(fin, ROW.W, RH), 0, r * RH); finals[r] = null; st.final = true; } // 1.5 מ"ב — כבר בקנבס
+      else {
       g2.save();
       if (!marksOnly) g2.clearRect(0, r * RH, ROW.W, RH);
       paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly, pre && pre.rows[r]);
       g2.restore();
+      }
       st.painted = true; st.logos = has; n++;
       if (started && !test) patcher.queue(0, r * RH, ROW.W, RH); else patcher.patch(0, r * RH, ROW.W, RH);   // לפני ההעלאה הראשונה — כלום (היא תיקח את הקנבס כמו שהוא)
     }
@@ -205,8 +210,12 @@ export function createFleet({ ctx, root, layout, pre = null }) {
   let started = false;
   function preload() {
     if (loadStarted) return loadP;
-    setFast(true);
-    return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
+    loadStarted = true;
+    return (loadP = (rowsP || loadRows()).catch(() => null).then((rows) => {
+      if (rows) { finals = rows; loadDone = true; if (!started) paintDirty(ROWS); return null; }
+      loadStarted = false; setFast(true); // בלי Worker / OffscreenCanvas — הלוגואים והציור כאן
+      return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
+    }));
   }
   // בבנייה (init — מסך הטעינה מוצג): כל שורות האטלס (בלי לוגואים) מצוירות, והאטלס עולה לכרטיס פעם אחת, עם מיפמפים.
   // במשחק נשארות רק העלאות של שורות בודדות (כשהלוגואים מגיעים) ובניית מיפמפים אחת בסוף.
@@ -370,7 +379,7 @@ ${DET_COLOR}`)
     if (!scene || scene === hookedScene) return !!scene;
     const prev = scene.onBeforeRender;
     scene.onBeforeRender = function (ren, sc, cam, rt) {
-      if (!gone && split && cam === R.camera()) cullMain(cam);
+      if (!gone && split && group.visible && cam === R.camera()) cullMain(cam);
       if (prev) prev.call(this, ren, sc, cam, rt);
     };
     hookedScene = scene;
@@ -488,7 +497,7 @@ void main() {
   const LCOL = { red: [1, 0.08, 0.04], green: [0.1, 1, 0.25], white: [1, 0.97, 0.9], land: [1, 0.95, 0.85] };
   const fwd = new THREE.Vector3(), toCam = new THREE.Vector3();
 
-  function frame(cam, night, t) {
+  function frame(cam, night, t, seen = true) { // seen=false — הצי מחוץ לתמונה: רק הטעינה והציור של האטלס ממשיכים
     night = Math.max(0, Math.min(1, Number(night) || 0));
     uNight.value = night;
     const dt = lastT == null ? 0 : Math.max(0, Math.min(0.5, t - lastT));
@@ -504,6 +513,7 @@ void main() {
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (patcher.pending()) patcher.pump(); // r4-stall-drive: רצועה לפריים, ורק אחריה שורה חדשה
     else if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
+    if (!seen) { for (const it of items.values()) it.last = null; return; }
     let dLod = D_LOD, low = false;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {

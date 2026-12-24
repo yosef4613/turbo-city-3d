@@ -165,7 +165,7 @@ if (needBrowser) {
         repairsAll = repairsAll.concat(r.repairs);
         if (r.repairs.length) console.log(`  תיקונים ב-${id}: ${r.repairs.join(', ')}`);
         forcedAll = forcedAll.concat(r.forced.map((f) => id + ':' + f));
-        for (const f of r.forcedAt || []) console.log(`  כפייה ב-${id}: ${JSON.stringify(f)}`);
+        if (r.stuckAt) console.log(`  נתקעו ב-${id}: ${JSON.stringify(r.stuckAt)}`);
         ok(`${id}: הושלמה (${Math.round(r.ticks / 60)} שנ׳ משחק, ${r.steps.length} מצבים${r.forced.length ? ', כפייה: ' + r.forced.join(',') : ''})`, r.ok && !r.failed.length, r.ok ? '' : r.why + ' ' + r.failed.join(','));
       }
       console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} שנ׳) · השיא לצעד (מ"ש) לכל משימה: ${spikes.join(' ')}`);

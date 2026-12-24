@@ -10,7 +10,7 @@ import {
 } from './npc/mesh.js';
 import { clothUv } from './cloth_data.js';
 import { HEAD_GRIDS, FACE_S } from './human_prep.js';
-import { buildHead, headTextureSteps, releaseHeadTexture, HEAD_O } from './head.js';
+import { buildHead, headTextureSteps, headPixels, releaseHeadTexture, HEAD_O } from './head.js';
 import { takeMaterial, giveMaterial } from './human_mat.js';
 import { addAccessories } from './npc/acc.js';
 
@@ -20,6 +20,7 @@ export const QUALITY = {
   y: { torso: 26, arm: 12, leg: 12, head: HEAD_GRIDS.y, eye: true, hand: 2, detail: true, S: FACE_S, shoe: 8, neck: 12 },
   0: { torso: 20, arm: 10, leg: 10, head: HEAD_GRIDS[0], eye: true, hand: 1, detail: true, S: FACE_S, shoe: 6, neck: 10 },
   1: { torso: 14, arm: 7, leg: 7, head: HEAD_GRIDS[1], eye: false, hand: 0, detail: false, S: FACE_S, shoe: 6, neck: 8 },
+  2: { torso: 8, arm: 5, leg: 5, head: [12, 9, false], eye: false, hand: 0, detail: false, S: FACE_S, shoe: 4, neck: 6, far: true }, // רק לחדרים פנימיים, מ-8 מ' והלאה (rooms/kit_people.js)
 };
 const JACKETS = new Set(['suit', 'captain_jacket', 'sport_jacket']);
 
@@ -47,8 +48,8 @@ export function buildHuman(look, opts) {
 }
 // אותה בנייה בחלקים קטנים (yield כל ~1–4 מ"ש): לקהל שנבנה ברקע. הערך המוחזר — הדמות.
 // for (const g = buildHumanSteps(look); !(r = g.next()).done;) … ; דמות שננטשה באמצע לא משאירה כלום על הכרטיס
-// opts.geos — הרשתות כבר נבנו ב-Worker (core/interior_jobs.js 'npc.geo')
-export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name = 'npc-' + (lookIn.id || 'char') } = {}) {
+// opts.geos — הרשתות כבר נבנו ב-Worker (core/interior_jobs.js 'npc.geo'); opts.facePx — גם פיקסלי הפנים ('npc.all')
+export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, facePx = null, name = 'npc-' + (lookIn.id || 'char') } = {}) {
   const L = normLook(lookIn);
   const F = faceOf(L);
   if (!geos) { geos = []; for (const lod of lods) { geos.push(yield* buildGeometry(L, F, QUALITY[lod])); yield; } }
@@ -74,7 +75,7 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name
   bones.root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(ALL_BONES.map((n) => bones[n]));
   const S = QUALITY[lods[0]].S;
-  const face = yield* headTextureSteps(F, S);
+  const face = yield* headTextureSteps(F, S, facePx);
   const material = takeMaterial(face);
   const root = new THREE.Group();
   root.name = name;
@@ -116,6 +117,12 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, name
 export function buildHumanGeometry(look = {}, lods = [0, 1]) {
   const L = normLook(look), F = faceOf(L);
   return lods.map((lod) => { const g = buildGeometry(L, F, QUALITY[lod]); for (;;) { const r = g.next(); if (r.done) return { geometry: r.value.geometry, triangles: r.value.geometry.index.count / 3, pivots: r.value.pivots, headTop: r.value.headTop }; } });
+}
+
+// פיקסלי הפנים (קוד טהור, רץ גם ב-Worker)
+export function buildHumanFace(look = {}, lods = [0, 1]) {
+  const g = headPixels(faceOf(normLook(look)), QUALITY[lods[0]].S);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
 }
 
 // הפעלת עצמות הפנים והאצבעות (בלי הקצאות)
@@ -179,10 +186,12 @@ function buildHands(bld, C, L, q) {
   };
   const at = (x, y, z) => [W[0] + x * hk, W[1] + y * hk, W[2] + z * hk];
   if (!q.hand) {
-    const m = tube([[0.0, 0.02, 0, 0.019, 0.023], [0.001, -0.03, -0.002, 0.016, 0.034], [0.003, -0.085, -0.001, 0.0135, 0.039], [0.013, -0.13, -0.001, 0.0115, 0.034], [0.03, -0.165, -0.001, 0.0095, 0.026]].map(([x, y, z, a, b]) => ({ c: at(x, y, z), rs: a * hk, ru: b * hk })), 6, [1, 0, 0], { bulge: 0.3 });
+    const m = tube([[0.0, 0.02, 0, 0.019, 0.023], [0.001, -0.03, -0.002, 0.016, 0.034], [0.003, -0.085, -0.001, 0.0135, 0.039], [0.013, -0.13, -0.001, 0.0115, 0.034], [0.03, -0.165, -0.001, 0.0095, 0.026]].filter((_, n) => !q.far || n % 2 === 0).map(([x, y, z, a, b]) => ({ c: at(x, y, z), rs: a * hk, ru: b * hk })), q.far ? 4 : 6, [1, 0, 0], { bulge: 0.3 });
     push(m, (x) => (x > 0.012 ? palm : skinC), (x, y) => { const t = smooth(W[1] - 0.075, W[1] - 0.1, y); return [[B.handL, 1 - t], [bL('fin1'), t]]; });
-    const th = tube([[0.006, -0.02, -0.022, 0.012, 0.013], [0.012, -0.052, -0.041, 0.0105, 0.0115], [0.022, -0.088, -0.05, 0.0085, 0.009]].map(([x, y, z, a, b]) => ({ c: at(x, y, z), rs: a * hk, ru: b * hk })), 5, [1, 0, 0.3], { bulge: 0.7 });
-    push(th, () => skinC, [[bL('thumb'), 1]]);
+    if (!q.far) { // האגודל: מרחוק לא רואים
+      const th = tube([[0.006, -0.02, -0.022, 0.012, 0.013], [0.012, -0.052, -0.041, 0.0105, 0.0115], [0.022, -0.088, -0.05, 0.0085, 0.009]].map(([x, y, z, a, b]) => ({ c: at(x, y, z), rs: a * hk, ru: b * hk })), 5, [1, 0, 0.3], { bulge: 0.7 });
+      push(th, () => skinC, [[bL('thumb'), 1]]);
+    }
   } else {
     const sg = q.hand === 2 ? 11 : 8, fs = q.hand === 2 ? 6 : 5;
     // כף: שורש צר, תפיחת האגודל, שורת הפרקים
@@ -340,7 +349,7 @@ function* buildGeometry(L, F, q) {
   mark('אגן'); yield;
   // ===== חגורה =====
   if (!coverall && !vest && !sweater && top !== 'sport_jacket') {
-    const seg = D ? q.torso : 10, H = [1.012, 1.013, 1.045, 1.046], off = [0.001, 0.0048, 0.0048, 0.001];
+    const seg = D ? q.torso : q.far ? 8 : 10, H = [1.012, 1.013, 1.045, 1.046], off = [0.001, 0.0048, 0.0048, 0.001];
     const g = grid(3, seg, (j, k) => { const r = bodyAt(H[j]); const p = ringAt(r, (k / seg) * TAU, off[j]); return [p[0], H[j], p[1]]; }, null, (x, y) => [0, y, 0.01]);
     if (!(wearsJacket && !D)) bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.5, color: C.belt, w: [[B.hips, 1]] });
     if (D && !wearsJacket) {
@@ -407,7 +416,7 @@ function* buildGeometry(L, F, q) {
     const ys = [];
     const NR = D ? 14 : 7;
     for (let j = 0; j <= NR; j++) ys.push(P.hem + (yTop - P.hem) * Math.pow(j / NR, 0.96));
-    const seg = D ? q.torso : 12;
+    const seg = D ? q.torso : q.far ? 8 : 12;
     const off = (y) => shell + (P.flare > 0 ? P.flare * Math.pow(smooth(1.04, P.hem, y), 1.2) : P.flare * smooth(1.05, 1.01, y)) + (top === 'sport_jacket' ? 0.012 * gauss(y - 1.075, 0.03) : 0);
     const surf = (y, th, o2) => {
       const r = bodySh(y);
@@ -491,7 +500,7 @@ function* buildGeometry(L, F, q) {
     patch(0.05, 0.11, 1.36, 1.38, () => lin('#1c2230'), 2);
   }
   if (coverall) { // חגורת בד
-    const seg = D ? q.torso : 10, H = [1.015, 1.016, 1.05, 1.051], of = [0.001, 0.0045, 0.0045, 0.001];
+    const seg = D ? q.torso : q.far ? 8 : 10, H = [1.015, 1.016, 1.05, 1.051], of = [0.001, 0.0045, 0.0045, 0.001];
     const g = grid(3, seg, (j, k) => { const p = ringAt(bodyAt(H[j]), (k / seg) * TAU, of[j]); return [p[0], H[j], p[1]]; }, null, (x, y) => [0, y, 0.01]);
     bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, color: mulc(C.main, 0.86), w: [[B.hips, 1]] });
   }
@@ -506,7 +515,7 @@ function* buildGeometry(L, F, q) {
   mark('פרטים2'); yield;
   // ===== צווארון: פס עומד + עלה מתקפל עם חודים =====
   {
-    const seg = D ? (q.hand === 2 ? 20 : 16) : 10, col = coverall || uniform || top === 'sport_jacket' ? C.main : top === 'colorful_shirt' ? C.trim : C.shirt;
+    const seg = D ? (q.hand === 2 ? 20 : 16) : q.far ? 6 : 10, col = coverall || uniform || top === 'sport_jacket' ? C.main : top === 'colorful_shirt' ? C.trim : C.shirt;
     const stand = top === 'sport_jacket';
     const gap = acc.has('tie') ? 0.13 : 0.2; // הפתח מלפנים (רדיאנים מכל צד)
     // מסלול סביב הצוואר: a = ‎-1..1 (0 = עורף)
@@ -566,7 +575,7 @@ function* buildGeometry(L, F, q) {
     ];
     if (shell > 0) { A[0][1] -= vest ? 0.05 : 0.026; A[1][1] -= vest ? 0.03 : 0.011; if (vest) A[2][1] -= 0.006; } // מתחת לז'קט / אפודה: ראש השרוול לא מציץ ליד הצווארון
     const cuffTop = 0.957, cuffBot = 0.913;
-    const rows = D ? A : [0, 2, 3, 4, 6, 8, 10, 12].map((n) => A[n]);
+    const rows = D ? A : (q.far ? [0, 3, 5, 9, 12] : [0, 2, 3, 4, 6, 8, 10, 12]).map((n) => A[n]);
     const use = rolled ? rows.filter((r) => r[1] > 1.06) : rows;
     for (const sx of [-1, 1]) {
       const ua = sx < 0 ? B.upperArmL : B.upperArmR, fa = sx < 0 ? B.foreArmL : B.foreArmR, hd = sx < 0 ? B.handL : B.handR;
@@ -666,7 +675,7 @@ function* buildGeometry(L, F, q) {
     for (const sx of [-1, 1]) {
       const ft = sx < 0 ? B.footL : B.footR;
       const cx = (z) => sx * (X + 0.006 * (-z / 0.22) - 0.003 * smooth(-0.1, -0.2, z));
-      const rows = D ? OUT : [0, 1, 2, 4, 6, 8, 9, 10].map((k) => OUT[k]), tops = D ? TOPY : [0, 1, 2, 4, 6, 8, 9, 10].map((k) => TOPY[k]);
+      const few = q.far ? [0, 2, 5, 8, 10] : [0, 1, 2, 4, 6, 8, 9, 10], rows = D ? OUT : few.map((k) => OUT[k]), tops = D ? TOPY : few.map((k) => TOPY[k]);
       const R = rows.length - 1;
       // גפה: קשת מעל קו המתאר
       const up = grid(R, n, (j, k) => {

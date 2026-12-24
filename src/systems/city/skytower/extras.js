@@ -232,7 +232,7 @@ export function buildExtras({ world, env, ctx, safe }) {
       cpos.needsUpdate = true;
     };
     set(0);
-    parts.wheel = { rim, cabins, set, x: cx, z: cz };
+    parts.wheel = { rim, cabins, set, x: cx, z: cz, r: Rr, drawn: NaN };
     return true;
   });
 
@@ -255,7 +255,8 @@ export function buildExtras({ world, env, ctx, safe }) {
         const W = parts.wheel, d = Math.hypot(px - W.x, pz - W.z);
         const on = d < 1800;
         W.rim.visible = on; W.cabins.visible = on && d < 1200;
-        if (on) { W.th = (t / 300) * Math.PI * 2; W.set(W.th); } // סיבוב אחד ב-5 דקות
+        // סיבוב אחד ב-5 דקות. מרחוק — רק כשהשפה זזה יותר משליש פיקסל בערך
+        if (on) { W.th = (t / 300) * Math.PI * 2; if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
       }
       if (parts.hotel) parts.hotel.frame(night, t, cam);
     },

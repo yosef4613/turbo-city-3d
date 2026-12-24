@@ -7,8 +7,10 @@ export function createGround(ctx, tg) {
   const Cy = () => ctx.api('city');
   let cur = null; // מידע הקרקע של הרכב הנוכחי (מים עמוקים מתחת → גובה הקרקעית)
   const res = { nx: 0, ny: 1, nz: 0, mu: 1, surf: 'ground', bridge: null, water: null, fakeFloor: false };
+  // begin(), פעם בצעד: הפונקציות עצמן של העולם ושל העיר. כל קריאה דרך ctx.api עוברת עטיפה (~0.1 מיקרו-שנייה), וכאן יש ~160 בצעד
+  let hF = null, rF = null;
   function rawH(x, z) {
-    const h = W().heightAt(x, z);
+    const h = hF !== null ? hF(x, z) : W().heightAt(x, z);
     return Number.isFinite(h) ? h : 0;
   }
   // r4: רציפים (world.deckAt) — קודם רכב שעלה על רציף שקע דרך הדק אל המים (יוסף ברגל עמד עליו). קודם בדיקת מלבן זולה
@@ -26,10 +28,12 @@ export function createGround(ctx, tg) {
   }
   // הסיפון בנקודה: גשר, ואם אין — רציף
   function deckY(x, z) {
-    const b = Cy().heightOnRoad(x, z);
+    const b = rF !== null ? rF(x, z) : Cy().heightOnRoad(x, z);
     return Number.isFinite(b) ? b : pierDeck(x, z);
   }
+  const fnOf = (sys, key) => { const f = sys && typeof sys[key] === 'function' ? sys[key]() : null; return typeof f === 'function' ? f : null; };
   const api = {
+    begin() { hF = fnOf(W(), 'heightFn'); rF = fnOf(Cy(), 'roadHeightFn'); },
     hole: null, // רק ב-?test (tests/player/unstuck.mjs): {x, z, r} — "בור" בקרקע, מדמה רכב שנפל מתחת לכביש
     height(x, z) {
       if (api.hole && (x - api.hole.x) ** 2 + (z - api.hole.z) ** 2 < api.hole.r * api.hole.r) return -80;

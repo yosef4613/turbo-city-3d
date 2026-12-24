@@ -245,6 +245,11 @@ export default function create() {
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה', st.callOut); st.callOut = false; }
     } else if (!named(st.call.caller) && callerOf(c, who)) { st.call.caller = callerOf(c, who); if (st.call.hands) hud.setHandsfree(st.call.caller, nameOf(st.call.caller), (performance.now() - st.call.t0) / 1000); else phone.callName(st.call.caller, st.call.caller.name); }
+    else if (c && c.id !== 'yosef' && c.id !== 'client' && c.id !== st.call.caller.id) {
+      // דובר אחר על אותו קו (ריבי מיד אחרי גדעון, לפני שהכרטיס נסגר): הכרטיס מראה את מי שמדבר עכשיו, ולא את הקודם (m09)
+      st.call.caller = c;
+      if (st.call.hands) hud.setHandsfree(c, nameOf(c), (performance.now() - st.call.t0) / 1000); else phone.callWho(c, c.name);
+    }
     if (named(st.call.caller)) st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
     clearTimeout(st.call.endT);
     if (!st.call.hands) phone.callLine(nameOf(who), text);

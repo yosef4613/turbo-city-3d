@@ -86,7 +86,7 @@ export function createContact({ ctx, scene }) {
   scene.add(mesh);
 
   const M = mesh.instanceMatrix.array, F = fx.array;
-  const vlist = [], cars = [], sizes = new Map(), tel = {};
+  const vlist = [], cars = [], sizes = new Map();
   let nCars = 0, n = 0, age = 1e9;
   let pedNear = null, pedFar = null, yosef = null, npcRoot = null, looked = -1e9, frame = 0;
   const lastCam = new THREE.Vector3(1e9, 0, 0);
@@ -155,14 +155,22 @@ export function createContact({ ctx, scene }) {
   }
   const fade = (d) => { const t = (FAR - d) / (FAR - NEAR); return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
 
+  // שלושת הצירים של הרכב מהסיבוב שלו
+  function axes(q) {
+    const x = q.x, y = q.y, z = q.z, w = q.w;
+    X.set(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y));
+    Y.set(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x));
+    Z.set(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y));
+  }
+
   function putCar(V, c, cp, dt) {
     const o = c.o;
     if (!o.parent || !o.visible) return;
-    const k0 = fade(o.position.distanceTo(cp));
-    if (k0 <= 0) return;
-    X.set(1, 0, 0).applyQuaternion(o.quaternion); Y.set(0, 1, 0).applyQuaternion(o.quaternion); Z.set(0, 0, 1).applyQuaternion(o.quaternion);
-    const t = V.telemetryInto ? V.telemetryInto(c.id, tel) : null;
-    const off = (t && (t.airborne || t.inWater)) || (!c.s.bike && Y.y < 0.6);
+    const d2 = o.position.distanceToSquared(cp);
+    if (d2 >= FAR * FAR) return;
+    const k0 = fade(Math.sqrt(d2));
+    axes(o.quaternion);
+    const off = (V.floating && V.floating(c.id)) || (!c.s.bike && Y.y < 0.6);
     c.k += ((off ? 0 : 1) - c.k) * Math.min(1, dt * 14);
     if (c.k < 0.02) return;
     O.copy(o.position);
@@ -195,15 +203,16 @@ export function createContact({ ctx, scene }) {
       const o = cars[i].o, s = cars[i].s;
       T.set(x - o.position.x, y - o.position.y, z - o.position.z);
       if (T.lengthSq() > 100) continue;
-      Z.set(0, 0, 1).applyQuaternion(o.quaternion); X.set(1, 0, 0).applyQuaternion(o.quaternion);
+      axes(o.quaternion);
       if (Math.abs(T.dot(X)) < s.hw && Math.abs(T.dot(Z)) < s.hl) return true;
     }
     return false;
   }
   function putPerson(x, y, z, sc, cp, lift, kk = 1) {
     if (n >= MAX) return;
-    const k = fade(Math.hypot(x - cp.x, y - cp.y, z - cp.z));
-    if (k <= 0) return;
+    const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z, d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= FAR * FAR) return;
+    const k = fade(Math.sqrt(d2));
     O.set(x, y, z); X.set(1, 0, 0); Z.set(0, 0, 1);
     put(PERSON * sc, PERSON * sc, k * kk, 1, lift);
   }
@@ -215,8 +224,8 @@ export function createContact({ ctx, scene }) {
     if (!m || !m.visible || !m.count) return;
     const a = m.instanceMatrix.array;
     for (let i = 0; i < m.count && n < MAX; i++) {
-      const j = i * 16;
-      putPerson(a[j + 12], a[j + 13], a[j + 14], Math.hypot(a[j], a[j + 1], a[j + 2]), cp, LIFT_PED);
+      const j = i * 16, dx = a[j + 12] - cp.x, dz = a[j + 14] - cp.z;
+      if (dx * dx + dz * dz < FAR * FAR) putPerson(a[j + 12], a[j + 13], a[j + 14], Math.sqrt(a[j] * a[j] + a[j + 1] * a[j + 1] + a[j + 2] * a[j + 2]), cp, LIFT_PED);
     }
   }
 

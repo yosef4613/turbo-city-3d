@@ -9,6 +9,7 @@
 // ביצועים: כל הגאומטריה הקבועה נכנסת לשכבת הקירות של האריח (רמות הפירוט של העיר: רחוק — בלי המשולשים הקטנים והדקים;
 // האורות K.LAMP נשארים בכל הרמות — הצללית עם החלונות והפסים בלילה). רשתות משלנו: מי האגם (רק עד ~1.6 ק"מ), הסילונים
 // (רק בזמן מופע ועד ~1.2 ק"מ), ונקודות האור של הצריח (בלילה, מכל מקום).
+import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { Geo, col, mixCol } from '../geo.js';
 import { K, U } from '../materials.js';
@@ -447,7 +448,9 @@ export function withSkytower(lm, { world, env, ctx }) {
     drop: (V) => IMOD.dropTower(V) });
   const _pos = {}, pose = { x: 0, z: 0, foot: true }; let carHint = false;
   // בכל צעד בחוץ: הטעינה מראש, והדלת
+  const Z = farSleep();
   function stepOut(dt) {
+    if (Z.skip()) return;
     const P = ctx.api('player'), p = P.positionInto ? P.positionInto(_pos) : P.position();
     if (!p) return;
     const d = Math.hypot(p.x - sill[0], p.z - sill[1]), mode = P.mode();
@@ -458,6 +461,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     front.set(0, doorIn.amount);
     const h = mode === 'drive' && d < 22 && Math.abs(p.kmh || 0) < 6 && !IN.loading;
     if (h !== carHint) { carHint = h; icall('ui', 'prompt', h ? { keys: ['E'], text: 'לצאת מהרכב', sub: 'הכניסה למגדל הרקיע — ברגל, בדלת' } : null); }
+    if (doorIn.amount === 0) Z.seen(d);
   }
   async function enterInterior(start = 'lobby') {
     if (IN.ctl || IN.loading) return false;

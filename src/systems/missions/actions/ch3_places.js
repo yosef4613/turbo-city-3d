@@ -161,11 +161,13 @@ function smokeMat() {
 
 // ---------- מגדל השעון והמאפייה ----------
 const HANDS = []; // {at: אינדקס הקודקוד הראשון, p, r: ימינה, len, w, hour}
-function buildTower(o, ctx) {
+function* buildTower(o, ctx) {
   const E = { api: ctx.api }, y = groundY(E, TOWER.x, TOWER.z), g = o.g, T = TOWER, st = { cell: 'stone', col: '#fff4dc', tile: 2.4 };
   o.y = y;
+  // (מחולל: ה-yield מחלק את הבנייה בין פריימים; g.at נקבע מחדש אחרי כל אחד כשצריך)
   // הרחבה: עיגול מרוצף צמוד לקרקע (לא מדרגה)
   for (let i = 0; i < 28; i++) for (let j = 0; j < 4; j++) {
+    if (!j && i % 7 === 6) yield;
     const r0 = 1.4 + j * 1.05, r1 = r0 + 1.05, a0 = (i * TAU) / 28, a1 = ((i + 1) * TAU) / 28;
     const P = (r, a) => { const x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; return [x, groundY(E, x, z) + 0.13, z]; };
     const e = j === 3 ? '#a2937a' : j % 2 ? '#fff1d6' : '#e6d5b4', q = (i % 4) / 4;
@@ -178,6 +180,7 @@ function buildTower(o, ctx) {
   g.box(0, 6.7, 0, 2 * a + 0.36, 0.28, 2 * a + 0.36, { cell: 'white', col: '#cbb98f', skip: '' }); // כרכוב
   g.box(0, 6.98, 0, 2 * a + 0.06, 2.35, 2 * a + 0.06, { ...st, col: '#ffefcf', ao: 0.25, top: 0.3 });
   g.box(0, 9.33, 0, 2 * a + 0.5, 0.26, 2 * a + 0.5, { cell: 'white', col: '#cbb98f', skip: '' });
+  yield;
   // הפעמון: ארבעה עמודים, קשתות ופעמון ברונזה
   const pr = a - 0.28;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(sx * pr, 9.59, sz * pr, 0.5, 1.7, 0.5, { cell: 'white', col: '#d9c79c', ao: 0.2 });
@@ -186,6 +189,7 @@ function buildTower(o, ctx) {
   g.cyl(0, 10.1, 0, 0.5, 0.42, 0.14, 10, { col: '#8a6420', cap: false }).cyl(0, 10.24, 0, 0.42, 0.2, 0.62, 10, { col: '#c18f33' }).bar([0, 10.8, 0], [0, 11.3, 0], 0.05, { col: '#3a2f22' }).bar([-pr, 11.1, 0], [pr, 11.1, 0], 0.07, { col: '#5d4327' });
   for (let k = 0; k < 6; k++) { const q0 = k / 6, q1 = (k + 1) / 6, rr = (a + 0.34) * Math.SQRT2; g.cyl(0, 11.59 + 1.75 * q0, 0, rr * (1 - q0 * 0.97), rr * (1 - q1 * 0.97), 1.75 / 6, 4, { cell: 'roof', rot: Math.PI / 4, flat: true, cap: false, ao: 0.12, uv: [0, (k % 3) / 3, 1 - q0 * 0.7, (k % 3 + 1) / 3] }); }
   g.quad([-a - 0.34, 11.58, -a - 0.34], [a + 0.34, 11.58, -a - 0.34], [a + 0.34, 11.58, a + 0.34], [-a - 0.34, 11.58, a + 0.34], { col: '#6b5a3c' });
+  yield;
   // ארבעה לוחות שעון, וחלונות צרים בחזיתות
   for (let k = 0; k < 4; k++) {
     const h = T.h + (k * Math.PI) / 2;
@@ -201,6 +205,7 @@ function buildTower(o, ctx) {
     }
     g.at(T.x, y - 0.35, T.z, h).cyl(0, 8.14 - 0.07, -a - 0.12, 0.07, 0.07, 0.14, 6, { col: '#1c140b' });
   }
+  yield;
   // השבשבת: ציר ברזל, "צ" גדולה ומוזהבת לצפון האמיתי, ושלוש אותיות קטנות; מעליהן חץ הרוח
   g.at(T.x, y, T.z, 0);
   const V = VANE_Y, ir = { col: '#1d2024' };
@@ -218,6 +223,7 @@ function buildTower(o, ctx) {
   g.at(T.x, y, T.z, -0.9);
   g.bar([0, V + 0.86, 0.6], [0, V + 0.86, -0.55], 0.03, ir);
   for (const s of [1, -1]) { const q = (z, yy) => [s * 0.02, V + yy, z]; const F = (A, B, D, E2) => (s > 0 ? g.quad(A, B, D, E2, ir) : g.quad(B, A, E2, D, ir)); F(q(-0.5, 0.7), q(-0.85, 0.86), q(-0.85, 0.86), q(-0.5, 1.02)); F(q(0.72, 0.66), q(0.42, 0.8), q(0.42, 0.92), q(0.72, 1.06)); }
+  yield;
   // הכן של טבעת האבן
   const ry = groundY(E, RING.x, RING.z);
   o.ringY = ry + RING.y;
@@ -227,7 +233,7 @@ function buildTower(o, ctx) {
   o.solid({ minX: T.x - b * 1.2, maxX: T.x + b * 1.2, minZ: T.z - b * 1.2, maxZ: T.z + b * 1.2, y0: y - 1, y1: y + 13 });
   o.solid({ minX: RING.x - 0.55, maxX: RING.x + 0.55, minZ: RING.z - 0.55, maxZ: RING.z + 0.55, y0: ry - 1, y1: ry + 1 });
 }
-function buildBakery(o, ctx) {
+function* buildBakery(o, ctx) {
   const E = { api: ctx.api }, B = BAKERY, g = o.g, y = Math.min(groundY(E, B.x - 3, B.z + 2.2), groundY(E, B.x + 3, B.z + 2.2)) - 0.15, w = B.w / 2, d = B.d / 2, H = 3.2;
   o.bakeY = y + 0.15;
   const st = { cell: 'stone', col: '#ffe9c6', tile: 2.2 };
@@ -245,6 +251,7 @@ function buildBakery(o, ctx) {
   g.box(1.55, 0.12, d - 1.0, 2.3, 0.85, 1.6, { cell: 'brick', col: '#ffffff', tile: 1.1 });
   g.ball(1.55, 0.97, d - 0.95, 1.12, 1.15, 0.85, { cell: 'brick', col: '#ffffff', n: 12, m: 6 });
   g.box(1.55, 0.9, d - 1.78, 1.2, 0.95, 0.16, { cell: 'brick', col: '#c9a08a' }).quad([1.98, 0.98, d - 1.875], [1.12, 0.98, d - 1.875], [1.12, 1.68, d - 1.875], [1.98, 1.68, d - 1.875], { cell: 'fire' });
+  yield;
   // הגג, הארובה, הסוכך, השלט
   const ov = 0.35, rh = 1.15;
   g.quad([w + ov, H, -d - ov], [-w - ov, H, -d - ov], [-w - ov, H + rh, d], [w + ov, H + rh, d], { cell: 'roof', col: '#ffffff' });
@@ -255,6 +262,7 @@ function buildBakery(o, ctx) {
   g.quad([-w + 0.3, 2.33, -d - 1.35], [w - 0.3, 2.33, -d - 1.35], [w - 0.3, 2.93, -d + 0.02], [-w + 0.3, 2.93, -d + 0.02], { cell: 'awning', col: '#b39a7a' });
   g.quad([w - 0.3, 2.13, -d - 1.36], [-w + 0.3, 2.13, -d - 1.36], [-w + 0.3, 2.35, -d - 1.35], [w - 0.3, 2.35, -d - 1.35], { cell: 'awning', col: '#f0dcc0' });
   g.box(0, H + 0.16, -d - 0.42, 3.0, 0.75, 0.08, { cell: 'white', col: '#6b3b1c', skip: '' }).quad([1.46, H + 0.2, -d - 0.47], [-1.46, H + 0.2, -d - 0.47], [-1.46, H + 0.88, -d - 0.47], [1.46, H + 0.88, -d - 0.47], { cell: 'sign' });
+  yield;
   // לחם: סלים על הדלפק ומדף אחורי
   const R = noise(91), br = (x, yy, z, big) => { const c = ['#ffffff', '#ffe2b8', '#f0c690'][(R() * 3) | 0]; if (big) g.ball(x, yy + 0.1, z, 0.2, 0.12, 0.13, { cell: 'crust', col: c, n: 8, m: 4, ry0: R() * 0.6 - 0.3 }); else g.ball(x, yy + 0.09, z, 0.12, 0.1, 0.12, { cell: 'crust', col: c, n: 7, m: 4 }); };
   for (const bx of [-2.2, -1.2, -0.2]) { g.box(bx, 1.02, -d + 0.3, 0.86, 0.12, 0.56, { cell: 'rope', col: '#e8cf9a', topCol: '#7a5f33' }); for (let i = 0; i < 5; i++) br(bx - 0.26 + (i % 3) * 0.26, 1.14 + (i > 2 ? 0.09 : 0), -d + 0.18 + (i > 2 ? 0.14 : 0) + 0.06, bx < -1.5 || bx > -0.5); }
@@ -440,7 +448,7 @@ export const WORLD = {
     const spot = (key, at, parts, live, when) => createSpot(ctx, { key, x: at.x, z: at.z, parts: [(o) => { o.g = geo(ATLAS); }, ...parts], live, when });
     spots = {
       town: spot('town', { x: 1482, z: 1735 }, [
-        (o) => { HANDS.length = 0; buildTower(o, ctx); }, (o) => buildBakery(o, ctx),
+        function* (o) { HANDS.length = 0; yield* buildTower(o, ctx); }, (o) => buildBakery(o, ctx),
         (o) => {
           finish(o, 'old-town');
           setHands(o, ctx.clock.tod);

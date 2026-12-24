@@ -52,6 +52,7 @@ function* build(g, small) {
   for (const m of [-1, 1]) {
     const a = m > 0 ? [hall.v, hall.s1] : [-hall.v, hall.s0], b = m > 0 ? [hall.v, hall.s0] : [-hall.v, hall.s1], U = (s) => (m > 0 ? hall.s1 - s : s - hall.s0);
     const W = k.wall(a, b, F, Y1, BAYS.side.map((s) => ({ u: U(s), w: 4.0, y0: F + 19.5, ys: F + 25.2, d: 0.85, trim: 0.5, mull: 1, bars: [F + 22.4, F + 25.2] })), S);
+    yield;
     for (const s of [-18, -9, 0, 9, 18]) buttress(k, W, U(s), F + wing.h + 0.2, F + 29.6, 1.9, 1.5);
     yield;
     corbels(k, W, Y1 - 0.4);
@@ -148,11 +149,14 @@ function* build(g, small) {
   for (const m of [-1, 1]) {
     const yw = F + wing.h, o = wing.v1, U = (s) => (m > 0 ? wing.s1 - s : s - wing.s0);
     const W = k.wall(m > 0 ? [o, wing.s1] : [-o, wing.s0], m > 0 ? [o, wing.s0] : [-o, wing.s1], F, yw, BAYS.wing.map((s) => ({ u: U(s), w: 3.2, y0: F + 3.6, ys: F + 11, d: 0.85, trim: 0.5, mull: 1, bars: [F + 7.4, F + 11] })), S);
+    yield;
     for (const s of [-28.9, -20, -11, -2, 7, 15.5, 23]) buttress(k, W, U(s), F, F + 15.6, 1.8, 1.5);
+    yield;
     for (const [a, b] of [[m > 0 ? [wing.v0, wing.s1] : [-o, wing.s1], m > 0 ? [o, wing.s1] : [-wing.v0, wing.s1]], [m > 0 ? [o, wing.s0] : [-wing.v0, wing.s0], m > 0 ? [wing.v0, wing.s0] : [-o, wing.s0]]]) {
       const W2 = k.wall(a, b, F, yw, [{ u: 6, w: 3.8, y0: F + 3.6, ys: F + 11, d: 0.9, trim: 0.55, mull: 1, bars: [F + 7.4, F + 11] }], S);
       corbels(k, W2, yw - 0.35, 1.35); band(k, W2, 0, W2.L, F, 1.4, 0.4, { col: PAL.plinth, ex: ST.smooth });
       for (const u of [1.1, 10.9]) buttress(k, W2, u, F, F + 15.6, 1.8, 1.2);
+      yield;
     }
     yield;
     corbels(k, W, yw - 0.35); band(k, W, 0, W.L, F, 1.4, 0.4, { col: PAL.plinth, ex: ST.smooth });
@@ -322,25 +326,27 @@ function balustrade_(k, a, b, y, o = {}) {
 function* terrace(k) {
   const p = podium, st = stairs, yb = G0 - 1.4, fl = { col: PAL.stoneL, ex: ST.smooth };
   // קירות הפודיום: קשתות עיוורות וקירות תומכים
-  const seg = (a, b, n) => {
+  const seg = function* (a, b, n) {
     const W0 = k.plane(a, b), ops = [];
     for (let i = 0; i < n; i++) ops.push({ u: (W0.L * (i + 0.5)) / n, w: Math.min(4.2, W0.L / n - 2.2), y0: G0 + 0.7, ys: G0 + 2.5, d: 0.5, trim: 0.38, trimOut: 0.16, fill: 'blind', seg: 10, noSill: true });
+    yield;
     const W = k.wall(a, b, yb, F - 0.35, ops, D);
+    yield;
     for (let i = 0; i <= n; i++) { const u = Math.min(W.L - 0.7, Math.max(0.7, (W.L * i) / n)); k.lump(W, u, yb, 0.7, F - 0.35 - yb, 0.5, D); }
     band(k, W, 0, W.L, yb, 1.9, 0.62, { col: PAL.plinth, ex: ST.smooth });
     band(k, W, 0, W.L, F - 0.4, 0.4, 0.55);
   };
   for (const m of [-1, 1]) {
-    seg(m > 0 ? [st.v + 1, p.s1] : [-p.v, p.s1], m > 0 ? [p.v, p.s1] : [-st.v - 1, p.s1], 4);
+    yield* seg(m > 0 ? [st.v + 1, p.s1] : [-p.v, p.s1], m > 0 ? [p.v, p.s1] : [-st.v - 1, p.s1], 4);
     yield;
-    seg(m > 0 ? [p.v, p.s1] : [-p.v, p.s0], m > 0 ? [p.v, p.s0] : [-p.v, p.s1], 14);
+    yield* seg(m > 0 ? [p.v, p.s1] : [-p.v, p.s0], m > 0 ? [p.v, p.s0] : [-p.v, p.s1], 14);
     yield;
     balustrade(k, m > 0 ? [st.v + 1.3, p.s1 - 0.1] : [-p.v + 0.1, p.s1 - 0.1], m > 0 ? [p.v - 0.1, p.s1 - 0.1] : [-st.v - 1.3, p.s1 - 0.1], F, { balls: 1 });
     yield;
     balustrade(k, m > 0 ? [p.v - 0.1, p.s1 - 0.1] : [-p.v + 0.1, p.s0], m > 0 ? [p.v - 0.1, p.s0] : [-p.v + 0.1, p.s1 - 0.1], F, { balls: 2 });
     yield;
   }
-  seg([p.v, p.s0], [-p.v, p.s0], 12); balustrade(k, [p.v, p.s0 + 0.1], [-p.v, p.s0 + 0.1], F, { balls: 2 });
+  yield* seg([p.v, p.s0], [-p.v, p.s0], 12); balustrade(k, [p.v, p.s0 + 0.1], [-p.v, p.s0 + 0.1], F, { balls: 2 });
   yield;
   // רצפת הפודיום: שדות אבן בהירה ורצועות כהות (מחולק — לאור האפוי)
   const fq = (v0, v1, s0, s1, c = PAL.stoneL, y = F, nl = null) => { const nv = Math.max(1, Math.round((v1 - v0) / 12)), ns = Math.max(1, Math.round((s1 - s0) / 12)); for (let i = 0; i < nv; i++) for (let j = 0; j < ns; j++) { const a = v0 + ((v1 - v0) * i) / nv, b = v0 + ((v1 - v0) * (i + 1)) / nv, c0 = s0 + ((s1 - s0) * j) / ns, d = s0 + ((s1 - s0) * (j + 1)) / ns; k.quad([a, y, c0], [b, y, c0], [b, y, d], [a, y, d], { ...fl, col: c, ex: ST.smooth, out: [0, 1, 0], ao: 0.92, ...(nl != null ? { nl } : { nl: 0.34 }) }); } };
