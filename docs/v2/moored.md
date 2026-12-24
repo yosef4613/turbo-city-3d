@@ -68,7 +68,7 @@
 אפשר להריץ חלק: `--area mar|palm|villa`, ‏`--id mar12`, ‏`--part 0/3`, ‏`--only back,save`.
 
 רגרסיות על הקוד הסופי (0fe2ce99): smoke 24/24 · fishing/flow עבר · fishing/sea 59/59 · save 51/51 · city/island, island_walk, island_hotel עברו · port עבר · check_build עבר (על בנייה מעט קודמת).
-missions ו-vehicles רצות עכשיו על הקוד הסופי. על בנייה קודמת מאותו יום: missions 146/146, vehicles 64/64.
+missions 146/146 · vehicles 64/64, גם הן על הקוד הסופי.
 player 25/25 — רק על בנייה קודמת; לא הורצה על הקוד הסופי.
 
 ### ציור וזמן (low, לפני ← אחרי)
