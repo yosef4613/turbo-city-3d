@@ -120,9 +120,12 @@ async function boot() {
   const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
+    // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
+    const off = (type, fn) => { const L = entry.listeners, i = L.findIndex((q) => q[0] === type && q[1] === fn); if (i >= 0) L.splice(i, 1); bus.off(type, fn); };
     const on = (type, fn) => {
       entry.listeners.push([type, fn]);
-      return bus.on(type, fn, entry.id);
+      bus.on(type, fn, entry.id);
+      return () => off(type, fn);
     };
     return {
       id: entry.id,
@@ -133,8 +136,7 @@ async function boot() {
       seed: SEED,
       STEP,
       on,
-      // גם מהרשימה של המערכת — אחרת מאזין זמני (כל שלב של משימה) נשאר שם לנצח
-      off: (type, fn) => { const L = entry.listeners, i = L.findIndex((q) => q[0] === type && q[1] === fn); if (i >= 0) L.splice(i, 1); bus.off(type, fn); },
+      off,
       emit: (type, payload) => bus.emit(type, payload),
       clock,
       defer: idle.defer,

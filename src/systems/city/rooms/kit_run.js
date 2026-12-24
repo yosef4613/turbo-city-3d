@@ -40,7 +40,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
   }
   mark('geo'); 
   const glassMat = createGlassMaterial(U);
-  for (const [si, me] of await signs.build(quality === 'low' ? 1536 : 2048, pause)) ST[si].inner.add(me);
+  const signMeshes = await signs.build(quality === 'low' ? 1536 : 2048, pause); for (const [si, me] of signMeshes) ST[si].inner.add(me);
   await pause(); mark('signs');
   const leafGeo = makeLeaf();
   for (const Q of ST) {
@@ -55,7 +55,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
   }
   // התנגשויות, ניווט וראות — גם הם מראש
   await pause(); const walker = createWalker(plan, ST.map((q) => q.b.col)), nav = createNav(plan, walker), sight = createSight(plan); await pause(); await nav.prepare(pause); mark('nav');
-  return { B, plan, U, signs, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of this.signMeshes || []) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
+  return { B, plan, U, signs, signMeshes, root, ST, glassMat, leafGeo, walker, nav, sight, ms, quality, dispose() { signs.dispose(); for (const Q of ST) { Q.b.light.tex.dispose(); Q.b.main.geo.dispose(); Q.mat.dispose(); if (Q.glass) { Q.glass.geometry.dispose(); Q.glass.dispose(); } for (const L of Q.leaves) { if (L.im.geometry !== leafGeo) L.im.geometry.dispose(); L.im.dispose(); } for (const p of Q.props) p.me.geometry.dispose(); } for (const [, me] of signMeshes) me.geometry.dispose(); leafGeo.dispose(); glassMat.dispose(); } };
 }
 
 // ---------- רואים פנימה והחוצה (shared/see_through.js) ----------
