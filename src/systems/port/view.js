@@ -140,7 +140,10 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     }
     if (rail && rail.airCrane && d2xz(rail.air.x, rail.air.z) < 700 * 700) { const c = rail.airCrane; hook(c.x, c.y, c.z, Math.PI / 2, 12, rail.air.y + rail.h - 0.6); }
     // המכולות: כל יחידה פעם אחת, לפי מי שמחזיק אותה
-    for (const u of S.units) {
+    // (רק משאית נוסעת לידנו בעיר — אין מה לעבור על כל המכולות)
+    let piles = inPort || (rail && d2xz(rail.air.x, rail.air.z) < 700 * 700);
+    if (!piles && road.ready()) for (const d of road.dests) if (d2xz(d.D.x || d.D.d1, d.D.z || d.D.face) < 700 * 700) { piles = true; break; }
+    if (piles) for (const u of S.units) {
       if (u.wagon) { if (rail && rail.wagonMatrix(u.wagon - 1, _u)) { const e = _u.elements; if (d2xz(e[12], e[14]) < NEAR * NEAR) for (const b of u.boxes) drawBox(b, _u); } continue; }
       if (u.truck) continue;
       const x = u.sh ? u.sh.x : u.x, z = u.sh ? u.sh.z : u.z;

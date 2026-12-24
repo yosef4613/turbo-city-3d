@@ -458,13 +458,17 @@ export function createFleet(E) {
   }
 
   // ---------- ציור ----------
+  let placeN = 0;
   function place(alpha, cam) {
-    const t = E.now();
+    const t = E.now(); placeN++;
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i], ph = sh.phases[sh.ph], o = sh.obj;
       // סירות קטנות לא מצוירות ממרחק שבו הן כמה פיקסלים
       if (ph.kind === 'away' || sh.hide || (cam && sh.L < 60 && Math.abs(sh.x - cam.x) + Math.abs(sh.z - cam.z) > (sh.L < 25 ? 1300 : 2200))) { o.visible = false; continue; }
-      o.visible = true;
+      const was = o.visible; o.visible = true;
+      // רחוק מהמצלמה (1.2 ק"מ): ההצבה והנדנוד פעם ב-4 פריימים
+      if (was && sh.placed && cam && ((placeN + i) & 3) && Math.abs(sh.x - cam.x) + Math.abs(sh.z - cam.z) > 1700 && (sh.x - cam.x) ** 2 + (sh.z - cam.z) ** 2 > 1440000) continue;
+      sh.placed = true;
       if (sh.kind === 'carferry') { // הסיפון הוא קרקע (shared/ferry.js): בלי הטיה, ובדיוק איפה שהרכבים והשחקן שעליו מצוירים — בין הצעד הקודם לנוכחי
         const q = moving(sh) ? pose(sh, Math.max(0, sh.s + sh.vs * (alpha - 1) * STEP_S), P1) : sh;
         o.position.set(q.x, sh.bobY || 0, q.z); o.rotation.set(0, -q.h, 0, 'YXZ');

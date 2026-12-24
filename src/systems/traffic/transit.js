@@ -737,9 +737,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updateBuses(dt, focus);
       updateTrain(dt, focus);
       updatePlanes(dt);
-      // רחוק מהמפרץ — צעד אחד מכל 4, והציור ממשיך את האוניות לפי המהירות (fleetN)
+      // רחוק מהמפרץ — צעד אחד מכל 4 (מעל 1.5 ק"מ — מכל 8), והציור ממשיך את האוניות לפי המהירות (fleetN)
       fleetN++; fleetT += dt;
-      if (fleetN >= 4 || PORT.ferry || (focus.x - 950) ** 2 + (focus.z - 2750) ** 2 < 750 * 750) { fleet.update(fleetT); fleetN = 0; fleetT = 0; }
+      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 1500 * 1500 ? 8 : 4) || PORT.ferry || f2 < 750 * 750) { fleet.update(fleetT); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {

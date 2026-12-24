@@ -86,7 +86,7 @@ export function createRoad(E, sim, opts) {
     if (!dests.length) return;
     // הפיזור ההתחלתי: אחת בנמל, אחת בדרך לשם, והשאר בעיר
     for (let i = 0; i < N; i++) {
-      const t = { i, id: 'haul' + (i + 1), d: dests[i % dests.length], leg: null, mode: '', s: 0, v: 0, x: 0, z: 0, h: 0, vid: null, agent: null, cargo: null, req: null, w: 0, cool: 0, hid: false, trips: 0,
+      const t = { i, id: 'haul' + (i + 1), d: dests[i % dests.length], leg: null, mode: '', s: 0, v: 0, x: 0, z: 0, h: 0, vid: null, agent: null, cargo: null, req: null, w: 0, cool: 0, hold: 0, hid: false, trips: 0,
         type: TYPE, len: LEN, wid: 2.5, hgt: 3.6, wb: 4.6, kind: 'truck', far: false, partMask: 0, // לשכבה הרחוקה (farcars.cars) — גם כשהמשאית בחצר ולא סוכן תנועה
         color: [0x1f5fa8, 0xe8ecef, 0xc3271f, 0xe0b02a, 0x2f7d5b][i % 5] };
       // [רגל, חלק מהדרך]: הראשונות קרובות לנמל, והשאר מפוזרות — בערך משאית כל חצי דקה
@@ -238,10 +238,15 @@ export function createRoad(E, sim, opts) {
     return E.idm(v, Math.min(v0, Math.max(4, Math.sqrt(16 + 2 * 1.4 * Math.max(0, d)))), 1e3, 0, p);
   }
   let near = true;
-  function step(dt, focus, nearPort = true) {
+  let turn = 0;
+  function step(dt1, focus, nearPort = true) {
     near = nearPort;
     if (!ready) { if (gen === false) return; gen = gen || build(); if (gen.next().done) gen = false; return; }
+    turn++;
     for (const t of trucks) {
+      // רחוק מהשחקן (800 מ') ובלי רכב אמיתי: צעד אחד מכל 4, באורך של ארבעה
+      let dt = dt1 + t.hold; t.hold = 0;
+      if (!t.agent && !t.vid && ((turn + t.i) & 3) && (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > 640000) { t.hold = dt; continue; }
       if (isRoad(t)) { road(t, dt, focus); if (isRoad(t)) continue; }
       yard(t, dt);
       if (isRoad(t)) continue;
@@ -252,7 +257,7 @@ export function createRoad(E, sim, opts) {
       if (!t.vid && !t.hid && d2 < NEAR * NEAR) { t.vid = V().spawn(TYPE, { x: t.x, z: t.z, heading: t.h }, { driver: 'ai', color: t.color }) || null; }
       if (t.vid) V().carry(t.vid, { x: t.x, z: t.z, heading: t.h, speed: t.v }, dt);
     }
-    for (const d of dests) if (d.leg.st) stacker(d.leg, dt, focus);
+    for (const d of dests) { const q = d.leg.st; if (q && (q.t >= 0 || q.x == null || q.pile.length > 1)) stacker(d.leg, dt1, focus); } // עומדת בלי עבודה — כבר במקומה
     // המכולה על המשאית (לחישובים; הציור לוקח את התנוחה של הרכב עצמו)
     for (const t of trucks) if (t.cargo) { const u = t.cargo; u.x = t.x - Math.sin(t.h) * CONT_DECK.z; u.z = t.z + Math.cos(t.h) * CONT_DECK.z; u.h = t.h; u.y = (t.gy || 0) + CONT_DECK.y; u.truck = t; }
   }
