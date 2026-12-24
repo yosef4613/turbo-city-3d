@@ -68,6 +68,10 @@ export function packKinds(kinds, PC) {
   return { tex, lay, rows };
 }
 
+// סוגי המשטח של שתי הרשתות (החפצים, ואלה שיש בהם חלונות) — כדי להגיש את השיידרים שלהן כבר בתחילת הטעינה (core/slow_shaders.js), לפני
+// שהחפצים נבנו. הרשימה האמיתית נאספת מהקודקודים; אם היא משתנה — לעדכן כאן (tests/review/slow_shaders.mjs תופס)
+export const PULL_KINDS = [[0, 8, 9, 19, 33, 34, 41], [0, 2, 9, 11, 13]];
+export const leanOff = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('leanpull') === '0'; // ‏?leanpull=0 — השיידר המלא (להשוואה)
 // החומר: חומר הבניינים (onBeforeCompile שלו קודם) + השליפה; customProgramCacheKey קבוע
 export function pullMaterial(base, texU, map, key, kinds = null) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness ?? 1, metalness: base.metalness ?? 0, map: map || null });
@@ -210,8 +214,7 @@ export class PullSet {
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
     for (const parts of this.kinds) surfacesOf(parts, surf);
     this.surfaces = [...surf].sort((a, b) => a - b);
-    const full = typeof location !== 'undefined' && new URLSearchParams(location.search).get('leanpull') === '0'; // ‏?leanpull=0 — השיידר המלא (להשוואה)
-    this.material = pullMaterial(base, texU, map || _white(), 'city', full ? null : this.surfaces);
+    this.material = pullMaterial(base, texU, map || _white(), 'city', leanOff() ? null : this.surfaces);
     const p = pullMesh(PC, this.cap, this.material, pullDepthMaterial(texU, 'city'), name || 'city-pull');
     this.mesh = p.mesh; this.row = p.row;
     Object.defineProperty(this.mesh.userData, 'pull', { value: this, enumerable: false }); // לבדיקות ולצילומים (מציאת פריטים לפי סוג; לא נכנס ל-JSON)
