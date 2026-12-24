@@ -3,6 +3,7 @@
 import { buildNet, hits, triY } from '../../tests/roads/lib.mjs';
 import { heightAt, isWater, pointInPoly } from '../../src/shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../src/shared/rail.js';
+import { K } from '../../src/systems/city/materials.js';
 
 export function railChecks(w, ok, B = buildNet(w)) {
   const R = w.rail;
@@ -28,7 +29,9 @@ export function railChecks(w, ok, B = buildNet(w)) {
   ok('רכבת: מעבר חופשי ≥ 5.0 מ\' מעל כל כביש ומדרכה', lowMin >= 5.0, `מינימום ${lowMin.toFixed(2)} מ'${lowAt ? ' ב-' + lowAt.join(',') : ''}`);
   // עמודים: אף אחד לא על משטח כביש/מדרכה/צומת (כולל רדיוס העמוד)
   const RING = [[0, 0], [1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
-  const onRoad = (x, z, r) => RING.some(([a, b]) => hits(B, x + a * r, z + b * r, () => true, 0).length > 0);
+  // סוללת העשב בגב המדרכה (roads.js, BANK) נבנית ברשת הכבישים, אבל היא קרקע: משולש עשב משופע. עשב שטוח (אי של כיכר) עדיין נספר
+  const paved = (t) => !(t.k === K.GRASS && Math.max(t.ya, t.yb, t.yc) - Math.min(t.ya, t.yb, t.yc) >= 0.05);
+  const onRoad = (x, z, r) => RING.some(([a, b]) => hits(B, x + a * r, z + b * r, paved, 0).length > 0);
   const legs = [];
   for (const p of R.piers || []) { if (p.t === 'c') legs.push([p.x, p.z, 1.0, 'עמוד']); if (p.a) legs.push([p.a[0], p.a[1], 0.7, 'רגל']); if (p.b) legs.push([p.b[0], p.b[1], 0.7, 'רגל']); }
   for (const st of R.stations || []) { if (st.link) for (const q of st.link.piers || []) legs.push([q[0], q[1], 0.5, 'עמוד מעבר']); if (st.exit) legs.push([st.exit.x, st.exit.z, 2.5, 'מגדל יציאה']); if (st.exit2) legs.push([st.exit2.x, st.exit2.z, 2.5, 'מגדל יציאה']); }
