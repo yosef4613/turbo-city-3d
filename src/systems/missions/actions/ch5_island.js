@@ -931,7 +931,7 @@ function clinicStage(k) {
       if (st.phase === 'land') return 'רד למזח (E)';
       if (st.phase === 'take') return atBoat() ? 'F — קח את הצידנית מהסירה' : 'חזור אל הסירה — הצידנית שם';
       if (st.phase === 'carry') return 'רוץ אל המרפאה — הבית עם החלון המואר';
-      return 'מסור את התרופות לרופא';
+      return /rivi|over/.test(st.phase) ? 'הקשב לריבי בטלפון' : 'מסור את התרופות לרופא';
     },
   };
 }

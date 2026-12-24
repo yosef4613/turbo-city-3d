@@ -577,7 +577,7 @@ const chase = {
   },
   objective(M, s, st, E) {
     if (st.mode === 'escape' && s.until !== 'reach') return s.objective + ' · ' + '★'.repeat(E.api('police').wanted() || 0);
-    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'` + (st.go ? '' : ' · התקרב — הוא עוד לא יצא'); }
+    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'` + (st.go ? '' : ' · סע אליו — המרדף מתחיל כשתתקרב'); }
     return s.objective;
   },
 };
