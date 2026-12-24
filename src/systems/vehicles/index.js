@@ -1100,6 +1100,7 @@ export default function create() {
   }
   // סירה של השחקן מול אונייה או המעבורת (קודם שטו דרך הסיפון): כמו קרון, אבל המתאר צר בחרטום
   const _shipP = { pts: new Float64Array(12), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 9, base: -3, top: 9, id: 'ship', kind: 'ship' }, _shipL = [_shipP], _shipF = [0.5, -0.5, 0.5, 0.32, 0.28, 0.5, -0.28, 0.5, -0.5, 0.32, -0.5, -0.5]; // (ימין, קדימה) ביחידות רוחב / אורך. חרטום קטום: על חוד הסירה "רכבה" והאונייה עלתה עליה
+  const BOW_PUSH = 0.06; // מ' לצעד (3.6 מ'/שנ')
   function hitShips(v) {
     const Tr = ctx.api('traffic');
     if (!Tr.shipsNear) return;
@@ -1115,7 +1116,15 @@ export default function create() {
       }
       const tx = s * w.v, tz = -c * w.v;
       v.vel.x -= tx; v.vel.z -= tz;
+      const px = v.p.x, pz = v.p.z;
       collideStatic(v, NO_STATIC, E, _shipL);
+      // נגיעה בחרטום: גל החרטום זורק הצידה (לצד שאליו כבר נוטים), אחרת אונייה בתנועה דוחפת את הסירה לפניה ואין איך לצאת
+      if (v.p.x !== px || v.p.z !== pz) v._bowN = 30; // צעדים: הסירה מקפצת, והדחיפה ממשיכה גם בין מגע למגע
+      if (v._bowN > 0) {
+        v._bowN--;
+        const dx = v.p.x - w.x, dz = v.p.z - w.z, side = dx * c + dz * s, al = dx * s - dz * c;
+        if (al > w.len * 0.32 && al < w.len * 0.5 + v.info.len && Math.abs(side) < w.w * 0.5 + v.info.w) { const k = (side < 0 ? -1 : 1) * BOW_PUSH; v.p.x += c * k; v.p.z += s * k; }
+      }
       v.vel.x += tx; v.vel.z += tz;
     }
   }

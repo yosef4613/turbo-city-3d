@@ -994,9 +994,10 @@ export function createEngine(ctx, story, acts) {
   const parkBy = (at) => shoulder(toRoad(at, null, env()) || { ...at, heading: 0 }, 0.5);
   function bringCar(vid, q, def) {
     let v = vehicle(vid);
-    if (usableCar(v) && Math.hypot(v.x - q.x, v.z - q.z) < 60) return;
     const base = toRoad({ x: q.x, z: q.z }, null, env()) || q, h = base.heading || 0, busy = []; // לאורך הכביש שמול המקום (הכיוון של המקום עצמו — אל הרחוב)
     for (const s of (def && def.steps) || []) for (const k of ['at', 'poi', 'dropoff']) if (s[k]) { try { busy.push(place(s[k], 'foot')); } catch { /* מקום של קובץ פרק */ } }
+    // כבר חונה כאן — נשאר, חוץ ממי שעומד על מקום ששלב צריך (m06: הקופה המכוסה הופיעה בתוך הרכב של השחקן, ודלת הנהג נחסמה)
+    if (usableCar(v) && Math.hypot(v.x - q.x, v.z - q.z) < 60 && !busy.some((b) => b && Math.hypot(b.x - v.x, b.z - v.z) < 7)) return;
     for (const u of api('vehicles').list()) if (u.id !== vid) busy.push(u);
     let pose = null;
     for (const d of [-10, 10, -14, 14, -18, 18, -23, 23, -28, 28, -36, 36]) {
