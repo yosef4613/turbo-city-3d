@@ -1,0 +1,128 @@
+From 8edcae4a0a15a8cfe76f22026a6a3bbb1825ae6b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:58:16 +0000
+Subject: [PATCH] =?UTF-8?q?m28=20=D7=9E=D7=AA=D7=97=D7=99=D7=9C=D7=94=20?=
+ =?UTF-8?q?=D7=A1=D7=9E=D7=95=D7=9A=20=D7=9C=D7=97=D7=A6=D7=95=D7=AA=20(?=
+ =?UTF-8?q?=D7=94=D7=A9=D7=95=D7=A8=D7=94=20=D7=94=D7=9E=D7=95=D7=A7=D7=9C?=
+ =?UTF-8?q?=D7=98=D7=AA=20=D7=A9=D7=9C=20=D7=9E=D7=A8=D7=93=D7=9B=D7=99),?=
+ =?UTF-8?q?=20=D7=95=D7=A9=D7=AA=D7=99=20=D7=A9=D7=99=D7=97=D7=95=D7=AA=20?=
+ =?UTF-8?q?=D7=93=D7=A8=D7=9A=20=D7=91-m26?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+אחרי חצות "מחר" הוא היום שכבר התחיל, כדי ש-m29 לא תדלג על יממה.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zqmSE2ikRy8kJaruRg
+---
+ data/story/missions_ch6.json   |  2 +-
+ data/story/road.json           |  4 ++++
+ data/voices/QUEUE.json         | 12 +++++++++---
+ src/systems/missions/engine.js | 11 +++++++----
+ 4 files changed, 21 insertions(+), 8 deletions(-)
+
+diff --git a/data/story/missions_ch6.json b/data/story/missions_ch6.json
+index bd13a959..21104af5 100644
+--- a/data/story/missions_ch6.json
++++ b/data/story/missions_ch6.json
+@@ -338,7 +338,7 @@
+    "name": "המגדלור",
+    "giver": "shabtai",
+    "summary": "שבתאי מתקן את המנגנון של המגדלור, וחסר לו חלק אחד: גלגל השיניים הראשי. מביאים אותו באמצע הלילה.",
+-   "start": {"after": ["m27"], "delay": 20, "time": "night", "clock": 0.15, "bridge": {"kind": "call", "char": "shabtai", "after": 8, "cut": {"at": "airport_terminal", "time": "night", "car": true, "vtype": "oldpickup"}}},
++   "start": {"after": ["m27"], "delay": 20, "time": "midnight", "clock": 0.15, "bridge": {"kind": "call", "char": "shabtai", "after": 8, "cut": {"at": "airport_terminal", "time": "midnight", "car": true, "vtype": "oldpickup"}}},
+    "roadblock": {"x": 760, "z": 2045, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
+    "intro": {
+     "kind": "call",
+diff --git a/data/story/road.json b/data/story/road.json
+index 0f384121..745d450f 100644
+--- a/data/story/road.json
++++ b/data/story/road.json
+@@ -317,6 +317,10 @@
+    {"at": 0.7, "kind": "call", "lines": [{"id": "m25.r11", "char": "shmuel", "text": "שמעתי שמצאתם שטר במקום אוצר! אני עוד במשמרת. תשמרו לי עוגייה."}, {"id": "m25.r12", "char": "rivi", "text": "שמרתי שתיים. אחת בשבילך, ואחת בשביל מי שתצחיק."}]},
+    {"at": 0.86, "kind": "call", "lines": [{"id": "m25.r13", "char": "rivi", "text": "ביקשתי מהשומר להשאיר אור מעל הדלת. הוא שאל בשביל מי. אמרתי: בשביל כל העיר."}]}
+   ]},
++  "m26.s2": {"beats": [
++   {"at": 0.38, "kind": "call", "phase": "hq", "lines": [{"id": "m26.r1", "char": "rivi", "text": "אני מקשיבה לנאום. הוא הגיע לשנה שבה הוצב הספסל הראשון בעיר."}, {"id": "m26.r2", "char": "yosef", "text": "זה טוב?"}, {"id": "m26.r3", "char": "rivi", "text": "מצוין. יש בעיר שלוש מאות ספסלים."}]},
++   {"sec": 62, "kind": "call", "phase": "way", "lines": [{"id": "m26.r4", "char": "alon", "text": "ראיתי את הג׳יפים. אתה תיסע, והדוחות עליי."}, {"id": "m26.r5", "char": "yosef", "text": "יש לך מספיק דוחות?"}, {"id": "m26.r6", "char": "alon", "text": "הבאתי פנקס חדש."}]}
++  ]},
+   "m27.s1": {"beats": [
+    {"at": 0.4, "kind": "call", "phase": "go", "lines": [{"id": "m27.02", "char": "yoni", "text": "אני עוזר! אני יודע לקרוא קופסאות!"}, {"id": "m27.03", "char": "shabtai", "text": "יוני, היום אתה קורא שרטוטים. זה כמו קופסאות, רק עם יותר קווים."}]},
+    {"at": 0.8, "kind": "msg", "phase": "go", "lines": [{"id": "m27.30", "char": "shuki", "text": "יש לך עקיפה יפה. אני יודע, כי אני לימדתי אותך."}]}
+diff --git a/data/voices/QUEUE.json b/data/voices/QUEUE.json
+index 857c6779..73fde455 100644
+--- a/data/voices/QUEUE.json
++++ b/data/voices/QUEUE.json
+@@ -1,8 +1,8 @@
+ {
+   "version": 1,
+   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
+-  "total": 2074,
+-  "byChar": {"zeev": 69, "yosef": 248, "mordechai": 299, "yoni": 203, "rivi": 258, "client": 240, "alon": 30, "shuki": 128, "shmuel": 166, "menashe": 28, "shabtai": 124, "gideon": 37, "nahum": 65, "yaakov": 29, "mayor": 11, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
++  "total": 2080,
++  "byChar": {"zeev": 69, "yosef": 250, "mordechai": 299, "yoni": 203, "rivi": 260, "client": 240, "alon": 32, "shuki": 128, "shmuel": 166, "menashe": 28, "shabtai": 124, "gideon": 37, "nahum": 65, "yaakov": 29, "mayor": 11, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
+   "queue": [
+   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
+   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
+@@ -2077,6 +2077,12 @@
+   {"key": "m21.f2", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "לא הספקנו. המים עלו, אבל עוד אפשר להציל. שוב.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
+   {"key": "m23.f1", "char": "nahum", "voice": "Enceladus", "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water", "text": "הקרח בצידנית נמס. בבית החולים כבר ממלאים חדשה. אני מחכה לך במרינה.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
+   {"key": "m28.f1", "char": "shabtai", "voice": "Alnilam", "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה.", "status": "todo", "prio": 6, "src": "data/story/missions_ch6.json"},
+-  {"key": "m13.17", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "מתקרב, נרתע, ושוב מתקרב. הוא לא יודע מה אתה יודע. תמשיך לשוק — בסמטאות הוא שלך.", "status": "todo", "prio": 3, "src": "data/story/missions_ch3.json"}
++  {"key": "m13.17", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "מתקרב, נרתע, ושוב מתקרב. הוא לא יודע מה אתה יודע. תמשיך לשוק — בסמטאות הוא שלך.", "status": "todo", "prio": 3, "src": "data/story/missions_ch3.json"},
++  {"key": "m26.r1", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "אני מקשיבה לנאום. הוא הגיע לשנה שבה הוצב הספסל הראשון בעיר.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
++  {"key": "m26.r2", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "זה טוב?", "status": "todo", "prio": 9, "src": "data/story/road.json"},
++  {"key": "m26.r3", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "מצוין. יש בעיר שלוש מאות ספסלים.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
++  {"key": "m26.r4", "char": "alon", "voice": "Orus", "style": "a tough but fair police sergeant in his fifties, firm and clipped, authoritative, a hint of dry warmth", "text": "ראיתי את הג׳יפים. אתה תיסע, והדוחות עליי.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
++  {"key": "m26.r5", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "יש לך מספיק דוחות?", "status": "todo", "prio": 9, "src": "data/story/road.json"},
++  {"key": "m26.r6", "char": "alon", "voice": "Orus", "style": "a tough but fair police sergeant in his fifties, firm and clipped, authoritative, a hint of dry warmth", "text": "הבאתי פנקס חדש.", "status": "todo", "prio": 9, "src": "data/story/road.json"}
+ ]
+ }
+diff --git a/src/systems/missions/engine.js b/src/systems/missions/engine.js
+index 82b1558b..9d04cee9 100644
+--- a/src/systems/missions/engine.js
++++ b/src/systems/missions/engine.js
+@@ -38,7 +38,7 @@ function startR2(a, env) {
+ }
+ const SIDE_LIMIT = 4;
+ const RESPAWN_FAR = 700;
+-const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, afternoon: 15.2, evening: 18.4, night: 21.5 };
++const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, afternoon: 15.2, evening: 18.4, night: 21.5, midnight: 23.92 }; // midnight — m28: מרדכי אומר "חצות" כ-30 שנ' אחרי ההתחלה
+ const nfmt = new Intl.NumberFormat('he-IL');
+ 
+ export function createEngine(ctx, story, acts) {
+@@ -279,6 +279,7 @@ export function createEngine(ctx, story, acts) {
+   function isPhase(name) {
+     const h = ctx.clock.tod;
+     if (name === 'night') return h >= 20.5 || h < 5;
++    if (name === 'midnight') return h >= 23.8 || h < 1;
+     if (name === 'dawn') return h >= 5 && h < 7;
+     if (name === 'morning') return h >= 6.5 && h < 11;
+     if (name === 'noon') return h >= 11 && h < 15;
+@@ -286,9 +287,11 @@ export function createEngine(ctx, story, acts) {
+     return true;
+   }
+   // nextDay — "מחר": גם אם השעה הזאת עוד לפנינו היום, או שאנחנו כבר בה (start.nextDay)
+-  function setTimeOfDay(name, nextDay) {
++  // אחרי חצות "מחר" הוא היום שכבר התחיל (m28 נגמרת ב-00:40, ו-m29 באותו ערב) — בלי זה דילגו על יממה שלמה
++  function setTimeOfDay(name, next) {
++    const nextDay = next && ctx.clock.tod >= 5;
+     const late = name === 'night' && ctx.clock.tod >= 2 && ctx.clock.tod < 5; // עוד מעט בוקר — הלילה הזה לא יספיק למשימה (המגדלור נדלק ב-08:28)
+-    if (!TOD[name] || (isPhase(name) && !nextDay && !late)) return;
++    if (!TOD[name] || (isPhase(name) && !next && !late)) return;
+     // זורם: השעון רץ קדימה כמה שניות (השמיים מתחלפים מול העיניים) — בלי מסך שחור באמצע המשחק
+     if (flowOn) { const h = ctx.clock.tod; lapse = { from: h, len: ((TOD[name] - h + 24) % 24) + (nextDay && TOD[name] > h ? 24 : 0), day: ctx.clock.day, t: 0, sec: 2.6 }; return; }
+     api('ui').fade(true, 350);
+@@ -961,7 +964,7 @@ export function createEngine(ctx, story, acts) {
+     cutting = null;
+     lapse = null;
+     const T = TOD[c.to.time];
+-    if (T) { const now = ctx.clock.tod; api('core').setTime(T, ctx.clock.day + (c.day || T <= now ? 1 : 0)); }
++    if (T) { const now = ctx.clock.tod; api('core').setTime(T, ctx.clock.day + ((c.day && now >= 5) || T <= now ? 1 : 0)); }
+     const q = c.to.at ? place(c.to.at, c.to.foot ? 'foot' : 'road') : null;
+     let mine = null;
+     if (q) {
+-- 
+2.43.0
+
