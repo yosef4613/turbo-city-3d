@@ -30,7 +30,7 @@ export function createCameraRig() {
   const blend = { on: false, t: 0, dur: 0.6, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60, anchor: new THREE.Vector3() };
   // מצב הרדיפה
   const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0, cpitch: 0 };
-  const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5, open: 1, roof: false, roofT: 0, sh: 0.32, wall: false };
+  const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5, open: 1, up: 0, roof: false, roofT: 0, sh: 0.32, wall: false };
   const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
   let shake = 0, shakeT = 0;
   const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -66,6 +66,29 @@ export function createCameraRig() {
     return best;
   }
 
+  // רכב גבוה (אמבולנס, משאית, אוטובוס) ליד יוסף: המצלמה לא נכנסת לתוך המרכב. env.tall(x, z) → [{x, y, z, heading, len, w, h}]
+  const lo = new THREE.Vector3(), ld = new THREE.Vector3(), tb = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, bottom: 0, top: 0 };
+  function local(b, p, out) { const c = Math.cos(b.heading), s = Math.sin(b.heading), x = p.x - b.x, z = p.z - b.z; return out.set(x * c + z * s, p.y, z * c - x * s); }
+  function tallClear(env, from, to, best) {
+    const L = env.tall ? env.tall(from.x, from.z) : null; if (!L || !L.length) return best;
+    for (const b of L) {
+      local(b, from, lo); local(b, to, ld).sub(lo);
+      const n = ld.length(); if (n < 1e-3) continue; ld.multiplyScalar(1 / n);
+      tb.minX = -b.w / 2 - 0.1; tb.maxX = b.w / 2 + 0.1; tb.minZ = -b.len / 2 - 0.1; tb.maxZ = b.len / 2 + 0.1; tb.bottom = b.y - 1; tb.top = b.y + b.h;
+      const t = rayBox(lo, ld, tb, n); if (t !== null && t < best) best = t;
+    }
+    return best;
+  }
+  // המעבר מהליכה לנהיגה עובר מעל הגג ולא דרך התא: הגובה המותר יורד בהדרגה ככל שמתרחקים מהמרכב
+  function overRoof(env, p, k) {
+    const L = env.tall ? env.tall(p.x, p.z) : null; if (!L) return;
+    for (const b of L) {
+      local(b, p, lo);
+      const dx = Math.max(0, Math.abs(lo.x) - b.w / 2), dz = Math.max(0, Math.abs(lo.z) - b.len / 2), need = b.y + b.h + 0.4 - 2.2 * Math.hypot(dx, dz);
+      if (p.y < need) p.y += (need - p.y) * k;
+    }
+  }
+
   function startBlend(anchor) {
     blend.on = true; blend.t = 0;
     blend.pos.copy(pos); blend.quat.copy(quat); blend.fov = fov;
@@ -88,7 +111,8 @@ export function createCameraRig() {
     } else if (m === 'foot' && info.foot) {
       const f = info.foot;
       anchor.set(f.x, f.y, f.z);
-      ft.yaw = ft.yaw === null ? f.camYaw : angDamp(ft.yaw, f.camYaw, 14, dt);
+      const wantYaw = f.face != null ? f.face : f.camYaw;
+      ft.yaw = ft.yaw === null ? wantYaw : angDamp(ft.yaw, wantYaw, f.face != null ? 7 : 14, dt);
       ft.pitch = damp(ft.pitch, f.camPitch, 14, dt);
       // בחוץ המצלמה גבוהה ורחוקה יותר (‎2.6 מ' מעל הקרקע, ‎4.4 מ' מאחור); מתחת לגג — קרובה, כדי שתישאר בתוך החדר
       if ((ft.roofT -= dt) <= 0) {
@@ -108,9 +132,11 @@ export function createCameraRig() {
       const sh = ft.sh = damp(ft.sh, ft.wall ? -0.4 : 0.32, 3, dt);
       const pivot = pivotV.set(f.x + Math.cos(ft.yaw) * sh, f.y + 1.5 + 0.22 * ft.open - 0.06 * f.run, f.z + Math.sin(ft.yaw) * sh);
       dPos.copy(pivot).addScaledVector(fwd, -ft.dist);
-      const allow = clearance(info.env, pivot, dPos);
+      const wallAt = clearance(info.env, pivot, dPos), allow = tallClear(info.env, pivot, dPos, wallAt);
+      ft.up = damp(ft.up, allow < wallAt ? clamp((1.7 - allow) * 0.3, 0, 0.36) : 0, 6, dt); // גב אל רכב גבוה: מבט מעל הכתף, לא צמוד לעורף
       ft.coll = allow < ft.coll ? allow : damp(ft.coll, allow, 4, dt);
       if (ft.coll < ft.dist) dPos.copy(pivot).addScaledVector(fwd, -Math.max(0.6, ft.coll - 0.25));
+      dPos.y += ft.up;
       const gy = info.env.ground(dPos.x, dPos.z, f.y, dPos.y) + 0.3; // (r4-bridges) f.y — מתחת לגשר המצלמה לא קופצת אל הסיפון; dPos.y — הרצפה בתוך מבנה עם מפלסים (r4-fortress)
       if (dPos.y < gy) dPos.y = gy;
       tmpV.copy(pivot).addScaledVector(fwd, 6);
@@ -222,6 +248,7 @@ export function createCameraRig() {
       tmpV.copy(blend.pos).add(anchor).sub(blend.anchor);
       if (m === 'cut') tmpV.copy(blend.pos);
       pos.lerpVectors(tmpV, dPos, e);
+      if (DRIVE_MODES.includes(m) && m !== 'hood') overRoof(info.env, pos, Math.min(1, blend.t / 0.2));
       quat.slerpQuaternions(blend.quat, dQuat, e);
       fov = blend.fov + (dFov - blend.fov) * e;
       if (blend.t >= blend.dur) blend.on = false;
