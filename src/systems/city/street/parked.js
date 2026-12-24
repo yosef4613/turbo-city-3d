@@ -140,12 +140,13 @@ function runtime(slots, set) {
     if (!vid) return;
     s.vid = vid; s.moved = false; s.idle = 0; s.p0 = null; s.still = 0; show(s, false); live.push(s);
   }
-  const drop = (s) => { const i = live.indexOf(s); if (i >= 0) live.splice(i, 1); s.vid = null; };
+  const drop = (s) => { const i = live.indexOf(s); if (i >= 0) live.splice(i, 1); s.vid = null; s.glide = null; };
   // לא נגעו בה — חוזרת לתפאורה
   function back(V, s) { V.despawn(s.vid); drop(s); show(s, true); }
   // נדחפה מהמקום (ניידת או רכב פגעו בה) ועומדת — הנתיב היה נשאר חסום כל עוד השחקן בסביבה. אחרי ~6 שנ' שקט היא נכנסת בחזרה למקום שלה
   const off = (s, g) => Math.hypot(g.x - s.x, g.z - s.z) > 0.6 || Math.abs(Math.sin(g.heading - s.h)) > 0.12;
-  function free(s, g, vlist) {
+  function free(s, g, vlist, pos) {
+    if (Math.hypot(g.x - s.x, g.z - s.z) > 8 || rectD(s, pos.x, pos.z) < 1.5) return false; // נדחפה רחוק — נשארת שם; והשחקן לא עומד במקום עצמו
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       if (v.id === s.vid || Math.abs(v.x - s.x) > 12 || Math.abs(v.z - s.z) > 12) continue;
@@ -206,7 +207,7 @@ function runtime(slots, set) {
         const d = Math.hypot(g.x - pos.x, g.z - pos.z);
         if (s.lx != null && Math.hypot(g.x - s.lx, g.z - s.lz) < 0.05) s.still++; else s.still = 0;
         s.lx = g.x; s.lz = g.z;
-        if (s.moved && s.still > 18 && d > 5 && off(s, g) && free(s, g, vlist)) s.glide = { t: 0, x: g.x, z: g.z, h: g.heading, dh: Math.atan2(Math.sin(s.h - g.heading), Math.cos(s.h - g.heading)) };
+        if (s.moved && s.still > 18 && d > 5 && off(s, g) && free(s, g, vlist, pos)) s.glide = { t: 0, x: g.x, z: g.z, h: g.heading, dh: Math.atan2(Math.sin(s.h - g.heading), Math.cos(s.h - g.heading)) };
         else if (!s.moved && d > 10 && s.idle > 3 && !(tick - s.hot < 90)) back(V, s);
         else if (s.moved && d > REFILL) { V.despawn(s.vid); drop(s); s.gone = true; }
       }
