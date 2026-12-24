@@ -68,7 +68,7 @@
      "dropoff": "hospital",
      "cargo": "גנרטור",
      "time": 380,
-     "maxDamage": 50,
+     "maxDamage": 70,
      "stage": "m21.power",
      "talk": {
       "dark": [{"id": "m21.t8", "char": "shuki", "text": "מי כיבה את העיר?!"}, {"id": "m21.t9", "char": "yosef", "text": "ברק."}, {"id": "m21.t10", "char": "shuki", "text": "תגיד לו שאני באמצע פלאפל!"}],
