@@ -240,19 +240,37 @@ export function createEngine(ctx, story, acts) {
     return vid;
   }
 
-  function cleanupVehicles(m) {
+  // keep — המשימה הצליחה: רכב שעומד קרוב לשחקן לא נעלם מול העיניים (m13: הרכב האפור). הוא חונה, ומוסר כשמתרחקים
+  const parked = new Set();
+  function linger(vid, keep) {
+    const v = keep && vehicle(vid), p = pos || readPos();
+    if (!v || Math.abs(v.speed || 0) > 1.5 || Math.hypot(v.x - p.x, v.z - p.z) > 60 || parked.size >= 4) return false;
+    try { const V = api('vehicles'); V.setControls(vid, { brake: 1, handbrake: 1 }); if (v.driver !== 'none') V.setDriver(vid, 'none'); } catch { return false; }
+    parked.add(vid);
+    return true;
+  }
+  function parkedTick() {
+    const p = pos || readPos();
+    for (const vid of parked) {
+      const v = vehicle(vid);
+      if (!v || p.vid === vid) { parked.delete(vid); continue; } // השחקן לקח אותו — שלו
+      if (Math.hypot(v.x - p.x, v.z - p.z) > 110) { parked.delete(vid); api('vehicles').despawn(vid); }
+    }
+  }
+  function cleanupVehicles(m, keep) {
     const V = api('vehicles');
     const pv = (pos || readPos()).vid;
     for (const vid of m.npcs) {
       if (vid === pv) continue;
-      if (trafficAi.has(vid)) { api('traffic').release(vid); trafficAi.delete(vid); }
-      V.despawn(vid);
+      const ai = trafficAi.has(vid); // רכב שהושאל מהתנועה — לא נשאר חונה
+      if (ai) { api('traffic').release(vid); trafficAi.delete(vid); }
+      if (ai || !linger(vid, keep)) V.despawn(vid);
     }
     m.npcs = [];
     for (const [role, vid] of Object.entries(m.vehicles)) {
       if (vid === pv || !vehicle(vid)) continue;
       // רכב שהשחקן כבר נהג בו נשאר במקום (אולי ירצה לחזור אליו); רכב שלא נגעו בו — מוסר
-      if (!m.touched.has(vid)) V.despawn(vid);
+      if (!m.touched.has(vid) && !linger(vid, keep)) V.despawn(vid);
       delete m.vehicles[role];
     }
   }
@@ -1295,7 +1313,7 @@ export function createEngine(ctx, story, acts) {
       delete resume[def.id];
       delete readyAt[def.id];
       runActions(def.done, def.id);
-      cleanupVehicles(m);
+      cleanupVehicles(m, true);
       clearMissionUi();
       side.completed(def, m.lastResult);
       if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
@@ -1514,7 +1532,7 @@ export function createEngine(ctx, story, acts) {
     laterTick(dt);
     if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; } }
     retryTick(p);
-    if (++availTick >= 30) { availTick = 0; refreshAvailability(); checkPrompt(p); hillHint(p); }
+    if (++availTick >= 30) { availTick = 0; if (parked.size) parkedTick(); refreshAvailability(); checkPrompt(p); hillHint(p); }
     if (M && (++uiTick >= 15 || M.dirty)) {
       uiTick = 0;
       M.dirty = false;
