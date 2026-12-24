@@ -888,7 +888,9 @@ export function* buildLandmarksSteps(world, env) {
     board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px + vx * 0.3, yq + 5.0, pz + vz * 0.3, Math.atan2(vx, vz), SIGN_EM);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2 + yS - y0, id: b.id, y0, y1: yS + 4.2 }, null);
+    // לרכבים — הקופסה הישרה, כמו קודם (whole). ליוסף — הקיר עצמו: התחנה מסובבת, והקופסה עצרה אותו באלכסון לפני הדלת
+    const wallAt = (u, v) => [A[0] + ux * Lx * u + vx * Lz * v, A[1] + uz * Lx * u + vz * Lz * v];
+    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2 + yS - y0, id: b.id, y0, y1: yS + 4.2, exact: true, whole: true }, [wallAt(0.67, 0.1), wallAt(0.97, 0.1), wallAt(0.97, 0.9), wallAt(0.67, 0.9)]);
     buildFuelSite(env, site, board, b.id);
     void minX; void maxX; void minZ; void maxZ;
   }
