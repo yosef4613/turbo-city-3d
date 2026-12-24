@@ -441,6 +441,7 @@ function cargoVid(E, st) {
   return null;
 }
 
+const canHop = (M, s, st, E) => !!s.hop && st.phase === 'drop' && !!st.drop && !!E.pos().vid && M.t - (st.t0 || 0) > 12 && D(E.pos(), st.drop) > 900;
 export function withRealDeliver(base) {
   const R = {
     wantsInteract: (M, s) => !!s.prop,
@@ -722,7 +723,7 @@ export function withRealDeliver(base) {
           return t ? `לך אל ${nm}` : `${k} — הרם את ${nm}${cnt((q) => q.state !== 'shop')}`;
         }
         case 'load': return R.target(M, s, st, E) ? `סחוב אל הרכב · ${name}` : `${k} — העמס לרכב`;
-        case 'drop': return base.objective(M, s, st, E);
+        case 'drop': { const o = base.objective(M, s, st, E); return canHop(M, s, st, E) && typeof o === 'string' ? `${o} · G — ${s.hop.label || 'דלג לשם'}` : o; }
         case 'unload': return R.target(M, s, st, E) ? 'לך אל תא המטען' : `${k} — הוצא את ${name}`;
         case 'place': { const t = R.target(M, s, st, E); return t ? `סחוב אל ${P.dropLabel || 'היעד'}` : `${k} — ${P.handTo ? 'מסור' : 'הנח'} את ${name}${cnt((q) => q.state === 'placed' || q.state === 'carry')}`; }
         case 'install': return holdObjective(st, R.target(M, s, st, E) ? `לך אל ${P.dropLabel || 'המקום'}` : null, P.install.label || 'התקן');
@@ -730,6 +731,16 @@ export function withRealDeliver(base) {
       }
     },
     event(M, s, st, E, type, e) { if (base.event) base.event(M, s, st, E, type, e); },
+    // hop: דרך ארוכה שכבר מכירים (הביתה, h2 ו-h3). G — אל אותו כביש, s.hop.left מטרים לפני היעד, ונוסעים את הסוף
+    travel(M, s, st, E) {
+      if (!canHop(M, s, st, E)) return false;
+      const p = E.pos(), r = E.env().net.route({ x: p.x, z: p.z }, st.drop); if (!r || r.length < 2) return false;
+      const pts = r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])); let L = 0, i = pts.length - 1;
+      while (i > 1 && L < (s.hop.left || 600)) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); i--; }
+      const h = headingOf(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      E.travelTo({ x: pts[i][0] + Math.cos(h) * 2.4, z: pts[i][1] + Math.sin(h) * 2.4, heading: h }); E.stepChanged(M);
+      return true;
+    },
     timeLeft(M, s, st) { return st.phase === 'drop' && s.time ? Math.max(0, s.time - (M.t - st.t0)) : null; },
     exit(M, s, st, E) {
       if (base.exit) base.exit(M, s, st, E);

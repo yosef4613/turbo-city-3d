@@ -97,7 +97,7 @@
    ]},
    "steps": [
     {
-     "id": "h2.s1", "type": "deliver", "hint": "קח את האוכל מהשוק והבא אותו הביתה", "pickup": "old_town_market", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית שלך"}, "radius": 12, "cargo": "האוכל של מלכי",
+     "id": "h2.s1", "hop": {"left": 650, "label": "דלג הביתה"}, "type": "deliver", "hint": "קח את האוכל מהשוק והבא אותו הביתה", "pickup": "old_town_market", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית שלך"}, "radius": 12, "cargo": "האוכל של מלכי",
      "prop": {"kind": "trays", "label": "המגשים", "dropLabel": "הדלת של הבית"},
      "onPickup": {"kind": "call", "lines": [{"id": "h2.03", "char": "malki", "text": "שלושה מגשים. האמצעי חריף. אל תגיד לשוקי, תן לו לגלות לבד.", "note": "בטלפון"}]},
      "rideTalk": [
@@ -169,7 +169,7 @@
    ]},
    "steps": [
     {
-     "id": "h3.s1", "type": "deliver", "hint": "הבא מהמוסך את כיסא הנדנדה של זאב", "pickup": "garage_turbo", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית שלך"}, "radius": 12, "cargo": "כיסא הנדנדה",
+     "id": "h3.s1", "hop": {"left": 650, "label": "דלג הביתה"}, "type": "deliver", "hint": "הבא מהמוסך את כיסא הנדנדה של זאב", "pickup": "garage_turbo", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית שלך"}, "radius": 12, "cargo": "כיסא הנדנדה",
      "prop": {"kind": "rocker", "label": "הכיסא והשמיכה", "heavy": true, "dropLabel": "הדלת של הבית"},
      "onPickup": {"kind": "call", "lines": [{"id": "h3.10", "char": "zeev", "text": "הכיסא של סבא. הוא חורק, אבל הוא לא נופל. כמוני. קח גם את השמיכה, על הגבעה יש רוח.", "note": "בטלפון"}]},
      "rideTalk": [
