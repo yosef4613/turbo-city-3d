@@ -50,7 +50,7 @@ export function computeLayout(cfg, n) {
   // ---- השביל: מהרחוב (cfg.drive.x0) לאורך המעבר בין שורות המוסך, עד הבית ----
   const D = cfg.drive;
   const driveEnd = cx0 - 1.2;
-  const drive = { x0: D.x0, x1: driveEnd, z0: D.z0, z1: D.z1 };
+  const drive = { x0: D.x0, x1: driveEnd, z0: D.z0, z1: D.z1, edge: (z) => D.x0 + (D.skew || 0) * (z - D.z0) }; // edge — הקצה לפי קו שפת הכביש (אלכסוני)
   // מגרש הסיבוב מול הבית (רחבה) — בין המוסך לבית
   const court = { x0: G.x1 + 0.2, x1: driveEnd, z0: D.z0 - 0.4, z1: D.z1 + 2.2 };
 
