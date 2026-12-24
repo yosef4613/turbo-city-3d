@@ -1069,5 +1069,16 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     lines, vbus,
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
+    fleet: () => ships,
+    // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
+    shipsNear(x, z, r, out) {
+      for (let i = 0; i < ships.length; i++) {
+        const sh = ships[i]; if (sh.phases[sh.ph].kind === 'away') continue;
+        const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
+        const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
+        e.x = sh.x; e.z = sh.z; e.heading = sh.h; e.v = sh.vs || 0; out.push(e);
+      }
+      return out;
+    },
   };
 }
