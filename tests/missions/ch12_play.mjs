@@ -332,6 +332,11 @@ async function roomGo(g) {
   await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, g);
 }
 async function leaveRoom() {
+  // מגה־מוטורס: מהקומה העליונה יורדים במדרגות (ch2_mega.js TOP, FOOT)
+  if (await ev(() => { const RM = window.__TC3D.api('city').rooms(); return RM.inside() && RM.building() === 'mega' && RM.pos().storey === 1; })) {
+    await ev(() => { const B = window.__bot; B.room({ x: 16.5, z: -15.8 }, { stop: 0.4 }); B.room({ x: 5.2, z: -15.8 }, { stop: 0.5, straight: true }); });
+    await step(20);
+  }
   for (let k = 0; k < 4 && (await inRoom()); k++) {
     const e = await ev(() => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(); return RM.exits().filter((e) => e.storey === p.storey).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null; });
     if (!e) break;
