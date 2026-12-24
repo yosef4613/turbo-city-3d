@@ -124,11 +124,25 @@ export default function create() {
   // r6-cpu: בניית כל הדגמים ברקע (geo_worker.js) מיד בעלייה — כדי שהופעה ראשונה של דגם בתנועה לא תתקע את הפריים
   // (buildCar: ‏40–100 מ"ש לדגם). דגם שנדרש לפני שהגיע מה-Worker — נבנה כמו קודם, מיד; מה שמגיע אחר כך לא מחליף אותו.
   let geoW = null;
+  const GEO_IDLE = 15000;
   function startGeoWorker(order) {
     if (typeof Worker === 'undefined') return;
-    let w;
-    try { w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' }); } catch { return; }
-    geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0, asked: new Set(), pump: null };
+    // נסגר אחרי GEO_IDLE בלי עבודה ונפתח שוב בבקשה הבאה: המטמון שלו החזיק ~115 מ"ב לכל אורך המשחק (tests/perf/memsum.mjs)
+    const open = () => {
+      const w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => {
+        if (!geoW || geoW.w !== w) return;
+        geoW.inflight--;
+        const d = e.data || {};
+        if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
+        geoW.pump();
+      };
+      w.onerror = () => { if (geoW && geoW.w === w) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
+      return w;
+    };
+    let w0;
+    try { w0 = open(); } catch { return; }
+    geoW = { w: w0, queue: [], inflight: 0, got: 0, built: 0, failed: 0, asked: new Set(), pump: null, idle: 0, opened: 1 };
     // r3-car-types: 51 דגמים — הגאומטריה הקרובה של כולם יחד ~78 מ"ב. מראש: הרחוקה של כל דגמי הכביש, והקרובה רק לנפוצים
     // (order.near) ולסירות; השאר — לפי דרישה (nearReady), ועד שמגיעה מה-Worker הרכב מוצג ברמה הרחוקה.
     // בלי כפילויות: כינוי (van → minivan) היה מכניס את אותו דגם פעמיים, והשני נכשל ב-postMessage (המטמון של buildCar
@@ -146,23 +160,21 @@ export default function create() {
     for (const t of order.near || order) add(t, false);
     for (const t of order) if (mkInfo(t) && mkInfo(t).kind === 'boat') add(t, false);
     const pump = geoW.pump = () => {
+      if (!geoW) return;
+      clearTimeout(geoW.idle);
+      if (!geoW.w && geoW.queue.length) { try { geoW.w = open(); geoW.opened++; } catch { geoW.dead = true; geoW.queue.length = 0; return; } }
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
         const qi = mkInfo(q.type);
-        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
+        geoW.w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
-      if (geoW && !geoW.inflight && !geoW.queue.length) geoW.done = true; // נשאר פתוח לבקשות לפי דרישה
+      if (!geoW.inflight && !geoW.queue.length) {
+        geoW.done = true;
+        geoW.idle = setTimeout(() => { if (geoW && geoW.w && !geoW.inflight && !geoW.queue.length) { geoW.w.terminate(); geoW.w = null; } }, GEO_IDLE);
+      }
     };
-    w.onmessage = (e) => {
-      if (!geoW) return;
-      geoW.inflight--;
-      const d = e.data || {};
-      if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
-      pump();
-    };
-    w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
     pump();
   }
   // הגאומטריה הקרובה של הדגם מוכנה? אם לא ויש Worker — מבקשים אותה (בראש התור) ומחזירים false (בינתיים — הרחוקה).
@@ -726,7 +738,7 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
-    perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    perf: () => ({ ...perfStats(), warmMs: Math.round(warmMs), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, open: !!geoW.w, opened: geoW.opened, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     // גל נוסף מעל הים: fn(x, z, t) → מטרים; null — מבטלים. המצייר אחראי לצייר את אותה פונקציה (missions/actions/ch5_island.js).
     // sea — כמה הים בולם סירות: 0 רגיל · 0.6 ים גבוה (~30 קמ"ש) · 2.5 גל שנשבר על הסירה. משימה שמשנה — מחזירה ל-0
     setWave(fn, sea) { waveX = typeof fn === 'function' ? fn : null; E.sea = Number(sea) > 0 ? Number(sea) : 0; },
@@ -1472,7 +1484,7 @@ export default function create() {
       list: [...list.values()].map((v) => { const o = originOf(v, _v); return { id: v.id, type: v.type, x: r3(o.x), z: r3(o.z), heading: r3(v.heading), speed: r3(v.speed), driver: v.driver }; }),
     }),
     dispose() {
-      if (geoW) { try { geoW.w.terminate(); } catch { /* */ } geoW = null; }
+      if (geoW) { clearTimeout(geoW.idle); try { if (geoW.w) geoW.w.terminate(); } catch { /* */ } geoW = null; }
       if (ctx) ctx.api('render').remove(root);
       for (const v of list.values()) disposeVisual(v);
       for (const g of geoCache.values()) for (const k of ['shell', 'glass', 'detail', 'lights', 'glowGeo']) if (g[k] && g[k].dispose) g[k].dispose();
