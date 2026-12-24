@@ -22,6 +22,8 @@ if (!process.argv.includes('--no-build')) {
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
 
+// הסיכום של המשימות נקרא מהנתונים, כדי שהבדיקה לא תישבר כשהנוסח משתפר
+const SUMMARY = {}; for (const f of fs.readdirSync(path.join(ROOT, 'data/story')).filter((q) => /^missions_ch\d+\.json$/.test(q))) for (const m of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', f), 'utf8')).missions || []) if (m.summary) SUMMARY[m.id] = m.summary;
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const server = await serve(DIST, 0);
@@ -81,7 +83,7 @@ try {
   // ===== מסך F1 =====
   await page.keyboard.press('F1');
   const h1 = await ev(() => { const T = window.__TC3D; T.step(2); return { h: T.state().ui.help, mode: T.api('core').mode(), menu: T.state().ui.menu, grp: document.querySelectorAll('.tcui .helpscr.on .hs-grp').length, rows: document.querySelectorAll('.tcui .helpscr.on .hs-tbl tr').length, howto: document.querySelectorAll('.tcui .helpscr.on .hc').length }; });
-  ok('F1 פותח את מסך המקשים — 6 נושאים, "איך משחקים"', h1.h.screen && h1.grp === 6 && h1.rows >= 25 && h1.howto === 4, JSON.stringify({ grp: h1.grp, rows: h1.rows, howto: h1.howto }));
+  ok('F1 פותח את מסך המקשים — 7 נושאים (עם הדיג), "איך משחקים"', h1.h.screen && h1.grp === 7 && h1.rows >= 25 && h1.howto === 4, JSON.stringify({ grp: h1.grp, rows: h1.rows, howto: h1.howto }));
   ok('המשחק עוצר כשהמסך פתוח (ובלי תפריט ההפסקה)', h1.mode === 'pause' && !h1.menu, JSON.stringify({ mode: h1.mode, menu: h1.menu }));
   await shot('help_f1_screen');
   await page.keyboard.press('Escape');
@@ -113,7 +115,7 @@ try {
   const c1 = await waitCard('m01');
   const t1 = await cardText();
   ok('J — הכרטיס של m01 מופיע', !!(c1.h.card && c1.h.card.visible && c1.h.card.id === 'm01'), JSON.stringify(c1));
-  ok('"מה עושים" מנתוני המשימה (summary), ושש השורות', /זאב מחכה בטרמינל/.test(t1) && /לאן/.test(t1) && /כמה זמן/.test(t1) && /עם איזה רכב/.test(t1) && /מה מקבלים/.test(t1) && /₪100/.test(t1), t1.replace(/\s+/g, ' ').slice(0, 220));
+  ok('"מה עושים" מנתוני המשימה (summary), ושש השורות', t1.includes(SUMMARY.m01) && /לאן/.test(t1) && /כמה זמן/.test(t1) && /עם איזה רכב/.test(t1) && /מה מקבלים/.test(t1) && /₪\s?[\d,]+/.test(t1), t1.replace(/\s+/g, ' ').slice(0, 220));
   await shot('help_card_m01');
   // לא חוסם שליטה: W אמיתי במקלדת — הרכב נוסע כשהכרטיס פתוח
   const k0 = await kmh();
@@ -139,7 +141,7 @@ try {
   const c14 = await waitCard('m14');
   const t14 = await cardText();
   ok('הכרטיס של m14 מופיע', !!(c14.h.card && c14.h.card.visible && c14.h.card.id === 'm14'), JSON.stringify(c14));
-  ok('m14: הסיכום, רמפת העפר, ושכר', /שבתאי מחשב קפיצה/.test(t14) && /רמפת העפר/.test(t14) && /₪\s?[\d,]+/.test(t14), t14.replace(/\s+/g, ' ').slice(0, 260));
+  ok('m14: הסיכום, רמפת העפר, ושכר', t14.includes(SUMMARY.m14) && /רמפת העפר/.test(t14) && /₪\s?[\d,]+/.test(t14), t14.replace(/\s+/g, ' ').slice(0, 260));
   const k14 = await kmh();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('ShiftLeft');

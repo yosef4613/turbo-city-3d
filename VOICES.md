@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 2,056 מתוך 2,124** (עודכן 2026-12-24 — 928 שורות ב-pack_081, pack_082, pack_083, pack_084, pack_085, pack_086, pack_087, pack_088, pack_089, pack_090, pack_091, pack_092, pack_093, דרך tools/voices_record.py; נותרו 68 שורות todo).
+**הוקלטו: 2,096 מתוך 2,124** (עודכן 2026-12-24 — 40 שורות ב-pack_094, דרך tools/voices_record.py; נותרו 28 שורות todo).
 
-- **הבא בתור:** taxi.sale.ride1
+- **הבא בתור:** side.fort.09
 - **כשהמכסה משתחררת:** `python3 tools/voices_record.py` (הקלטה, בדיקה ב-tools/voices_check.py ואריזה; עובר על השורות ה-todo שב-QUEUE.json, שורה בבקשה).
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
@@ -83,3 +83,4 @@
 | pack_091.js | 84 | 1,218,265 | 4.6 |
 | pack_092.js | 84 | 1,230,752 | 5.2 |
 | pack_093.js | 51 | 985,242 | 6.1 |
+| pack_094.js | 40 | 552,779 | 1.6 |
