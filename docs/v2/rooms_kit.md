@@ -82,7 +82,7 @@ RM.onEnter('hospital', (R) => { R.addPerson({…}); R.addAction({ id: 'm07', roo
 `await P.go([x, z, yaw], מהירות)` · `P.sit(at)` · `P.stand(at)` · `P.lieOn(at)` · `P.talk(true/false)` · `P.look({x, z} | null)` · `P.gesture('thanks' | 'watch' | 'brace', שניות)` · `P.wave(on)` · `P.point(on)` · `P.give(object3d | null)` (ביד ימין) · `P.remove()`.
 **עוגנים** — `anchors: { שם: {room, x, z, yaw, y?, lie?, sit?} }` בקובץ המבנה. בפנים `R.anchor('שם')` (קואורדינטות המבנה — אפשר להעביר ישר ל-`P.go/sit/lieOn`, `R.move`, `R.sit`); מבחוץ `await RM.anchors('hospital')` → `{x, y, z, heading, local}` בעולם.
 **מיקום יוסף** — `R.pos()` (מקומי) · `RM.where()` → `{id, room, x, y, z, heading}` בעולם או null.
-**חפץ של משימה** — `R.add(object3d, {x, y, z, yaw, storey})` / `R.remove(o)`; `R.show(npc.root)` — דמות של מערכת npc נראית גם בפנים. שכבת הפנים: `RM.layer`.
+**חפץ של משימה** — `R.add(object3d, {x, y, z, yaw, storey, room?})` (`room` — מצויר רק כשרואים את החדר) / `R.remove(o)`; `R.show(npc.root)` — דמות של מערכת npc נראית גם בפנים. שכבת הפנים: `RM.layer`.
 **מצלמה** — `R.shot({x, y, z, fov}, {x, y, z}, sec, done)`: קואורדינטות המבנה, `y` כולל גובה הקומה. אחרי `R.move` לחכות 0.2 שנ' (`R.after`).
 **חשמל** — `R.power(false)` הכול; `R.power(true, 'er')` חדר אחר חדר; `R.power(true)` הכול. **מוניטור** — `K.monitor(place, {live: 'שם'})` ואז `R.pulse('שם', 72)`.
 **דלתות** — `RM.doors()` → כל הדלתות הרשומות `[{x, z, building, door}]` · `RM.hold('hospital', 'er', 20)` — הדלת פתוחה מבחוץ.

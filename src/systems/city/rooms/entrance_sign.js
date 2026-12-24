@@ -1,6 +1,8 @@
 // שלט קיר גדול לכניסה של מקום: לוח בצבע המותג, הלוגו מ-quarry/brands מימין, והשם. תא באטלס השלטים של העיר — בלי קריאת ציור נוספת.
 import * as THREE from 'three';
 
+/** מעל הגגון של כניסה למגדל עם חנות: עם r5-see-through הגגון עצמו עולה (buildings.js: 4.5 מ'), ובלעדיו הוא נמוך יותר */
+export const OVER_CANOPY = Object.keys(import.meta.glob('../../../shared/see_through.js')).length ? 4.84 : 4.12;
 const F = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
 const fit = (g, s, x, y, px, max, c) => { g.font = `800 ${px}px ${F}`; const t = g.measureText(s).width; if (t > max) g.font = `800 ${(px * max) / t}px ${F}`; g.fillStyle = c; g.fillText(s, x, y); };
 

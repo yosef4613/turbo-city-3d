@@ -13,7 +13,7 @@ export function face(g, a, b, c, d, n, mt, uv, ao = 1) {
 }
 /** גלגל: ציר לאורך z */
 export function wheel(g, x, y, z, r, w) {
-  g.rod([x, y, z - w / 2], [x, y, z + w / 2], r, BLK, 18);
+  g.rod([x, y, z - w / 2], [x, y, z + w / 2], r, BLK, 12);
   for (const s of [-1, 1]) for (const [R, mt, e] of [[r, BLK, 0], [r * 0.58, STEEL, 0.006]]) { const zz = z + s * (w / 2 + e), c = g.v(x, y, zz, 0, 0, s, 0, 0, mt, 1, 1), f = g.n; for (let i = 0; i <= 18; i++) { const a = (i / 18) * PI * 2; g.v(x + Math.cos(a) * R, y + Math.sin(a) * R, zz, 0, 0, s, Math.cos(a) * R, Math.sin(a) * R, mt, 1, 1); } for (let i = 0; i < 18; i++) if (s > 0) g.tri(c, f + i, f + i + 1); else g.tri(c, f + i + 1, f + i); }
 }
 
@@ -50,7 +50,7 @@ export function helixBody(g) {
 
 // ---------- כלוב על גלגלים (רשת), פתוח מלמעלה ----------
 export function cage(g, w, d, h, c = IRON) {
-  for (const x of [-1, 1]) for (const z of [-1, 1]) { g.box(x * (w / 2 - 0.03), 0.12, z * (d / 2 - 0.03), 0.045, h - 0.12, 0.045, c); g.cyl(x * (w / 2 - 0.1), 0, z * (d / 2 - 0.1), 0.05, 0.05, 0.12, BLK, 8); }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { g.box(x * (w / 2 - 0.03), 0.12, z * (d / 2 - 0.03), 0.045, h - 0.12, 0.045, c); g.cyl(x * (w / 2 - 0.1), 0, z * (d / 2 - 0.1), 0.05, 0.05, 0.12, BLK, 5, { noTop: true }); }
   g.box(0, 0.12, 0, w, 0.05, d, STEEL, { bottom: true });
   for (const y of [0.52, h - 0.04]) { for (const z of [-1, 1]) if (!(z > 0 && y > 0.6)) g.box(0, y, z * (d / 2 - 0.03), w, 0.03, 0.02, c, { bottom: true }); for (const x of [-1, 1]) g.box(x * (w / 2 - 0.03), y, 0, 0.02, 0.03, d, c, { bottom: true }); }
   const n = Math.round(w / 0.32); for (let i = 1; i < n; i++) g.box(-w / 2 + (w * i) / n, 0.16, d / 2 - 0.03, 0.012, 0.64, 0.012, c, { noTop: true });

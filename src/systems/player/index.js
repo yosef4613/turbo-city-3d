@@ -1078,7 +1078,7 @@ export default function createPlayer() {
         const ctl = controlEnabled && !guided
           ? { fwd: inp.axis('y'), side: inp.axis('x'), run: inp.down('boost'), jump: inp.pressed('handbrake') }
           : {};
-        const r = guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : stepFoot(foot, dt, ctl, env, cam.yaw);
+        const r = guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : pup ? NO_STEP /* בתוך מבנה הגוף עומד ליד הדלת: רכב שעובר לא דוחף אותו (אחרי 6 מ' המבנה היה נסגר) */ : stepFoot(foot, dt, ctl, env, cam.yaw);
         stageGaze(dt);
         if (r.jumped) ctx.emit('player:jump', {});
         // המצלמה נגררת בעדינות אל כיוון ההליכה (כשהעכבר לא זז)

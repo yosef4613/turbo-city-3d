@@ -74,7 +74,7 @@ export default (place) => {
   const carType = (R) => { const id = R.call('player', 'lastVehicle'), v = id && R.call('vehicles', 'get', id); return v && v.type ? v.type : null; };
   function printing(R) {
     if (X.pr.st === 'run') return 'ההדפסה באמצע. מציצים, לא נוגעים.'; const type = carType(R); if (car) { R.remove(car.me); car.me.geometry.dispose(); car = null; }
-    const g = new RoomGeo(60000); g.room('*'); g.at(0, 0, 0, 0); const q = printCar(g, type || 'sedan'), b = g.build(), me = new THREE.Mesh(b.geo, R.props.head.material); me.name = 'tech-print'; me.frustumCulled = false; b.geo.setDrawRange(0, 0); R.add(me, { x: PX, y: PY, z: PZ, yaw: E + 0.25, storey: 0 }); car = { me, ...q, own: !!type };
+    const g = new RoomGeo(60000); g.room('*'); g.at(0, 0, 0, 0); const q = printCar(g, type || 'sedan'), b = g.build(), me = new THREE.Mesh(b.geo, R.props.head.material); me.name = 'tech-print'; me.frustumCulled = false; b.geo.setDrawRange(0, 0); R.add(me, { x: PX, y: PY, z: PZ, yaw: E + 0.25, storey: 0, room: 'lab' }); car = { me, ...q, own: !!type };
     X.pr = { st: 'run', t: 0, layer: 0 }; R.sfx('whoosh'); R.emit('tech:print', { type: q.id }); return type ? `סורקים את הרכב שלך: ${q.name}. ${LAYERS} שכבות, מלמטה למעלה.` : `לא מצאנו רכב שלך בחוץ, אז מדפיסים ${q.name}.`;
   }
   function printStep(R, dt) {
