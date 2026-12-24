@@ -1,0 +1,293 @@
+From 73d047b55c1f9bd1c01cf9cfbc658c6fa7393b02 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:15:08 +0000
+Subject: [PATCH 2/2] =?UTF-8?q?m17:=20=D7=A8=D7=9B=D7=91=20=D7=9C=D7=90=20?=
+ =?UTF-8?q?=D7=97=D7=95=D7=A1=D7=9D=20=D7=90=D7=AA=20=D7=94=D7=9E=D7=A9?=
+ =?UTF-8?q?=D7=90=D7=99=D7=AA;=20m18:=20"=D7=A0=D7=99=D7=AA=D7=A7=D7=AA=20?=
+ =?UTF-8?q?=D7=90=D7=95=D7=AA=D7=9D"=20=D7=A8=D7=A7=20=D7=91=D7=9C=D7=99?=
+ =?UTF-8?q?=20=D7=A0=D7=99=D7=99=D7=93=D7=AA=20=D7=91=D7=A2=D7=99=D7=A0?=
+ =?UTF-8?q?=D7=99=D7=99=D7=9D;=20m20:=20=D7=91=D7=A8=D7=9B=D7=91=20=D7=94?=
+ =?UTF-8?q?=D7=A1=D7=9E=D7=9F=20=D7=A2=D7=9C=20=D7=94=D7=9B=D7=91=D7=99?=
+ =?UTF-8?q?=D7=A9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+m16: נקודת החניה בשול הצפוני, מחוץ לנתיב. m17: רכב שנשאר בנתיב עובר לשול בקפיצת הזמן;
+מי שחוסם מקבל כיוון ("זוז ימינה") וסימון על הכביש, ואחרי 25 שנ' המשאית עוקפת.
+m18: ניידות המחסום עמדו מול הרכב כשנכתב "ניתקת אותם" — עכשיו "התרחק מהניידות", עד 25 שנ'.
+m20: כל עוד נוסעים ברכב היעד הוא המרינה על הכביש, לא נקודה מעבר למים.
+בדיקה: tests/missions/m17_block.mjs (7/7).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoyHoar6iS7iATGQq5
+---
+ data/story/missions_ch4.json               |  2 +-
+ src/systems/missions/actions/ch4_dive.js   |  2 +-
+ src/systems/missions/actions/ch4_police.js | 27 ++++++++++---
+ src/systems/missions/actions/ch4_tail.js   | 40 +++++++++++++++++--
+ tests/missions/m17_block.mjs               | 45 ++++++++++++++++++++++
+ 5 files changed, 105 insertions(+), 11 deletions(-)
+ create mode 100644 tests/missions/m17_block.mjs
+
+diff --git a/data/story/missions_ch4.json b/data/story/missions_ch4.json
+index c953ccc6..92ef4bac 100644
+--- a/data/story/missions_ch4.json
++++ b/data/story/missions_ch4.json
+@@ -18,7 +18,7 @@
+     ]
+    },
+    "steps": [
+-    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1412, "z": 2803, "approx": true, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 14, "time": "night",
++    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1408, "z": 2795.6, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 9, "time": "night",
+      "say": {"kind": "msg", "lines": [
+       {"id": "m16.13", "char": "rivi", "text": "יעקב יודע הכול. גם מה שלומי, ולפניי."}
+      ]}},
+diff --git a/src/systems/missions/actions/ch4_dive.js b/src/systems/missions/actions/ch4_dive.js
+index 292fcb08..5fb7a938 100644
+--- a/src/systems/missions/actions/ch4_dive.js
++++ b/src/systems/missions/actions/ch4_dive.js
+@@ -78,7 +78,7 @@ const to_boat = {
+   },
+   // G: קפיצה לכניסה של המרינה (ביבשה, עם הרכב), ומשם ברגל
+   travel(M, s, st, E) { if (dist(E.pos(), (st && st.dk) || marinaDock(E)) < 260) return false; /* גם בזמן שיחת הפתיחה, לפני enter */ const q = E.place('marina', 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); if (st) st.hopped = 3; return true; },
+-  target(M, s, st, E) { const b = V(E).get(M.vehicles.boat_motor), p = E.pos(), q = b && dist(p, b) < 420 ? b : st.dk, g = E.place('marina', 'road'), w = p.vid && g && dist(p, st.dk) > 135 ? { x: g.x, z: g.z, radius: 14, label: 'המרינה' } : pierWay(E, p); return w || { x: q.x, z: q.z, radius: 4, label: '"הדולפין"' }; },
++  target(M, s, st, E) { const b = V(E).get(M.vehicles.boat_motor), p = E.pos(), q = b && dist(p, b) < 420 ? b : st.dk, g = E.place('marina', 'road'), w = p.vid && g && !E.isWater(p.x, p.z) ? { x: g.x, z: g.z, radius: 14, label: 'המרינה' } : pierWay(E, p); return w || { x: q.x, z: q.z, radius: 4, label: '"הדולפין"' }; },
+   objective(M, s, st, E) { const p = E.pos(), b = V(E).get(M.vehicles.boat_motor), d = dist(p, b && dist(p, b) < 90 ? b : st.dk); return d > (p.vid ? 135 : 90) ? 'מהר למרינה — גדעון כבר בסירה' : p.vid ? 'צא מהרכב ורוץ אל "הדולפין" (E)' : d > 4.9 ? 'רוץ על המזח אל "הדולפין"' : 'E — עלה ל"דולפין"'; },
+   exit() {},
+ };
+diff --git a/src/systems/missions/actions/ch4_police.js b/src/systems/missions/actions/ch4_police.js
+index ad269587..f312b206 100644
+--- a/src/systems/missions/actions/ch4_police.js
++++ b/src/systems/missions/actions/ch4_police.js
+@@ -7,6 +7,7 @@ import * as THREE from 'three';
+ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+ import { headingOf, pointAlong, runLengths } from '../roadnet.js';
+ import { D, clamp, smooth, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
++import { cityBlocks } from './ch4_container.js';
+ import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
+ 
+ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
+@@ -142,6 +143,12 @@ function bridgeWay(M, s, st, E, dt, level) {
+ function bridgeEnd(E, st) { if (st.jump && st.jump.cam) st.jump.cam.end(); E.api('ui').removeMarker('ch4:bridge'); }
+ 
+ // ================= שלב 1: לברוח =================
++// ניידת שרואה את השחקן: עד 60 מ' — תמיד; עד 150 מ' — כשאין בניין ביניהם
++function copNear(E, p) {
++  const a = { x: p.x, y: (p.y || 0) + 1.3, z: p.z };
++  return E.api('vehicles').list().some((v) => { if (!/^police/.test(v.type)) return false; const d = D(v, p); return d < 60 || (d < 150 && !cityBlocks(E, a, { x: v.x, y: (v.y || 0) + 1.3, z: v.z })); });
++}
++const SHAKE = 25; // שנ' — תקרה: ניידת סיור שבמקרה באזור לא תוקעת את המשימה
+ let TRIES = 0; // ניסיונות שלא הצליחו — כבר בניסיון החוזר כוכב אחד ובלי מחסום, ומהשלישי הניידות מאבדות אותך מהר יותר
+ const mall_escape = {
+   enter(M, s, st, E) {
+@@ -154,8 +161,13 @@ const mall_escape = {
+     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
+     st.hidden = 0;
+   },
++  // "ניתקת אותם" — רק כשבאמת אין ניידת מול העיניים. עד אז: 'mini_shake', "התרחק מהניידות"
+   lose(M, s, st, E, how) {
+     if (st.phase === 'mini_lost') return;
++    if (how !== 'solve' && st.phase !== 'mini_shake' && copNear(E, E.pos())) {
++      st.phase = 'mini_shake'; st.how = how; st.shT = 0; st.shC = 0; if (how !== 'away') E.api('police').clear('mission');
++      showMeter('m18', null); E.api('ui').removeMarker('ch4:parking'); E.stepChanged(M); return;
++    }
+     st.phase = 'mini_lost';
+     st.req = null;
+     TRIES = 0;
+@@ -173,6 +185,11 @@ const mall_escape = {
+     if (st.phase === 'mini_lost') {
+       if (st.say16 && (calm || st.lt > 6)) { st.say16 = false; say(E, M, s, 'm18.16', 'msg', () => { st.told = true; }); }
+       st.lt += dt; return (st.told && st.lt > 2) || st.lt > 12 ? 'done' : null; }
++    if (st.phase === 'mini_shake') { // שתי ניידות המחסום (או רודפת) עוד לפנינו
++      st.shT += dt; if ((st.shC -= dt) > 0) return null; st.shC = 0.4; dryCar(E, p);
++      if (st.shT > SHAKE || !copNear(E, p)) mall_escape.lose(M, s, st, E, st.how);
++      return null;
++    }
+     const level = POL.wanted() || 0;
+     // הניידות לא מרסקות: בזמן הבריחה הרכב של יוסף ניזוק רק ברבע
+     if (p.vid && st.soft !== p.vid) { if (st.soft) V.setDamageMul(st.soft, 1); st.soft = p.vid; V.setDamageMul(p.vid, 0.25); }
+@@ -211,21 +228,21 @@ const mall_escape = {
+   },
+   manual(M, s, st, E, name) {
+     if (name !== 'solve') return false;
+-    if (st.phase !== 'mini_lost') mall_escape.lose(M, s, st, E, 'mall');
++    if (st.phase !== 'mini_lost') { E.api('police').clear('mission'); mall_escape.lose(M, s, st, E, 'solve'); }
+     else { st.told = true; st.lt = 99; }
+     return true;
+   },
+-  save: (st) => ({ lost: st.phase === 'mini_lost' }),
+-  restore(M, s, st, E, data) { if (data && data.lost) mall_escape.lose(M, s, st, E, 'mall'); },
++  save: (st) => ({ lost: st.phase === 'mini_lost' || st.phase === 'mini_shake' }),
++  restore(M, s, st, E, data) { if (data && data.lost) { E.api('police').clear('mission'); mall_escape.lose(M, s, st, E, 'solve'); } },
+   target(M, s, st, E) {
+-    if (st.phase === 'mini_lost') return null;
++    if (st.phase === 'mini_lost' || st.phase === 'mini_shake') return null;
+     const p = E.pos(), q = TO(p);
+     // בחוץ: הכניסה הקרובה; בפנים: היציאה שבצד השני
+     const west = q.t < (T0 + T1) / 2;
+     const way = st.from || st.gate; // הגיעו לשער: היעד עובר מיד ליציאה השנייה (מי שעצר בעיגול שלפני השער נתפס שם)
+     return { ...(way ? FAR(way) : GATE(west ? -1 : 1)), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
+   },
+-  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
++  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.phase === 'mini_shake' ? 'התרחק מהניידות' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
+   exit(M, s, st, E) {
+     showMeter('m18', null);
+     E.api('ui').removeMarker('ch4:parking');
+diff --git a/src/systems/missions/actions/ch4_tail.js b/src/systems/missions/actions/ch4_tail.js
+index 2bda72e0..862c93e0 100644
+--- a/src/systems/missions/actions/ch4_tail.js
++++ b/src/systems/missions/actions/ch4_tail.js
+@@ -96,6 +96,18 @@ function truckMark(E, st, on) {
+   st.mk.position.set(0, 4.6 + Math.sin(E.time() * 3) * 0.12 + d * 0.022, 0); st.mk.rotation.y = E.time() * 1.5; st.mk.scale.setScalar(clamp(d / 26, 1, 6));
+   st.mk.visible = st.phase !== 'park';
+ }
++// חוסמים לו את הנתיב: לאן לזוז (הצד שאליו הרכב של השחקן כבר נוטה), במילים שלו — קדימה / אחורה / ימינה / שמאלה, ונקודה פנויה על הכביש
++function freeSpot(v, o) {
++  const rx = Math.cos(v.heading), rz = Math.sin(v.heading), lat = (o.x - v.x) * rx + (o.z - v.z) * rz, k = lat > 0.8 ? 1 : -1; // באמצע הנתיב — שמאלה מהמשאית, אל הנתיב השני
++  const m = 4.6 - k * lat, x = o.x + rx * k * m, z = o.z + rz * k * m, a = wrap(headingOf(x - o.x, z - o.z) - o.heading);
++  return { x, z, lat, dir: Math.abs(a) < 0.8 ? 'קדימה' : Math.abs(a) > 2.35 ? 'אחורה' : a > 0 ? 'ימינה' : 'שמאלה' };
++}
++function freeMark(E, st, q) {
++  if (!q) { if (st.fm) { st.fm.removeFromParent(); st.fm.geometry.dispose(); st.fm.material.dispose(); st.fm = null; } return; }
++  if (!st.fm) { const g = new THREE.RingGeometry(1.5, 1.9, 28); g.rotateX(-Math.PI / 2); st.fm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false })); st.fm.renderOrder = 7; E.api('render').add(st.fm); }
++  st.fm.position.set(q.x, REAL.groundY(E, q.x, q.z) + 0.07, q.z); st.fm.scale.setScalar(1 + Math.sin(E.time() * 4) * 0.06);
++}
++const BYPASS = 25; // שנ' — מי שלא זז: המשאית עוקפת אותו
+ const tail = {
+   enter(M, s, st, E) {
+     st.req = { vehicle: true }; if (!s.failSayGate) s.failSayGate = s.failSay; s.failSay = s.failSayGate;
+@@ -105,7 +117,7 @@ const tail = {
+     // חוזרים באמצע (טעינה, "נסה שוב" רחוק מהשער): המשאית מחכה על המסלול, קצת לפני השחקן
+     const p = E.pos(), pr = progressOn(st.path, runLengths(st.path), p.x, p.z, 1, st.path.length), q = pointAlong(st.path, pr.s);
+     tail.setup(M, st, E, D(p, q) < 60 && pr.s > 260 ? pr.s + 60 : 0);
+-    st.fx = addFx({ frame: () => truckMark(E, st, true) });
++    st.fx = addFx({ frame: () => { truckMark(E, st, true); freeMark(E, st, st.mine && !st.away && !st.by ? st.free : null); } });
+     st.away = pr.s > 260; st.k = 0; st.chk = 0; st.far = 0; st.mirrorT = 0; st.why = ''; st.rate = 0;
+   },
+   // השורה של הכישלון לפי המקום שממנו חוזרים: מהשער — השורה המוקלטת ("חזרה לנמל"); מנקודה על המסלול — הודעה קצרה
+@@ -145,9 +157,16 @@ const tail = {
+         // רכב לפניה: מאטה ולא נכנסת בו; תקועה יותר מדי — ממשיכה
+         st.fc = 0.25; const q = pointAlong(st.path, Math.min(st.total, prog + 6)), nr = E.env().net.nearest(q.x, q.z, { maxDist: 14 }); st.base = nr && nr.cls === 'highway' ? 15.5 : 12;
+         const h = v.heading, f = V.nearest && V.nearest(v.x + fwdX(h) * 11, v.z + fwdZ(h) * 11, 3.6, (o) => o.id !== st.vid), o = f && V.get(f);
+-        st.mine = !!(o && o.id === p.vid);
++        const mine = !!(o && (o.id === p.vid || (!p.vid && o.driver === 'none'))), fr = mine ? freeSpot(v, o) : null; // גם רכב שהשחקן השאיר בנתיב וירד ממנו
++        if (fr && !st.by) { if (!st.free || st.free.dir !== fr.dir || !st.mine) E.stepChanged(M); st.free = fr; } else if (!mine && st.mine) E.stepChanged(M);
++        st.mine = mine; st.mineT = mine ? (st.mineT || 0) + 0.25 : 0;
++        if (st.mineT >= BYPASS && !st.by && !st.away) { tail.bypass(st, v, st.free); E.stepChanged(M); }
+         st.lead = o ? Math.max(0, (o.speed || 0) * Math.cos(wrap(o.heading - h)) - 0.5) : null;
+       }
++      if (st.by) { // עוקפת, ואז חוזרת לקו
++        V.setControls(st.vid, st.by.drv.control(v, dt, 5).controls);
++        if (st.by.drv.state.done || (st.by.t += dt) > 20) { st.drv = createDriver(st.path, { speed: 12, startS: st.by.s1 }); st.by = null; st.mineT = 0; st.blk = 0; st.lead = null; }
++      } else {
+       // השחקן נשאר מאחור: המשאית מאטה, ואז נעצרת (ברמזור הקרוב, אם יש) עד שהוא מתקרב. אף פעם לא "בורחת"
+       if (d > 150 && !st.hold && (d > 195 || nearSignal(E, v))) st.hold = true; else if (st.hold && d < 125) st.hold = false;
+       tail.cutTick(M, st, E, dt);
+@@ -160,6 +179,7 @@ const tail = {
+       const out = st.drv.control(v, dt, want); V.setControls(st.vid, out.controls);
+       if (out.teleport && d > 25 && st.lead == null) V.teleport(st.vid, out.teleport);
+       if (!st.stopped && !red && prog > st.stopAt && (!E.busy(M) || prog > st.stopAt + 60)) tail.stopStart(M, s, st, E, v);
++      }
+     }
+     if (!st.mid && st.drv.progress() > st.total * 0.24) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
+     // ----- החשד (חישוב כבד כל 0.2 שנ', והמד זז חלק)
+@@ -190,6 +210,12 @@ const tail = {
+     if (st.drv.state.done && st.phase === 'tail') { st.phase = 'park'; st.req = null; SPOTTED = 0; showMeter('m17', null); sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
+     return null;
+   },
++  // מסלול קצר מסביב לרכב שחוסם: בצד הרחוק ממנו, בתוך הכביש, וחזרה לקו
++  bypass(st, v, q) {
++    const s0 = st.drv.progress(), lat = q ? q.lat : 0, o = lat - 4.4 >= -7.5 ? lat - 4.4 : lat + 4, pts = [[v.x, v.z]], s1 = Math.min(st.total - 10, s0 + 46);
++    for (const [ds, k] of [[5, 0.8], [10, 1], [26, 1], [36, 0.4], [46, 0], [58, 0]]) { const a = pointAlong(st.path, Math.min(st.total - 1, s0 + ds)); pts.push([a.x + Math.cos(a.heading) * o * k, a.z + Math.sin(a.heading) * o * k]); }
++    st.by = { drv: createDriver(pts, { speed: 5 }), s1, t: 0 };
++  },
+   // ----- משאית עבודות יוצאת מהשול ונכנסת ביניכם: מחסה אמיתי ל-15 שנ', ואז היא מאטה — עוקפים או מאבדים אותו
+   cutTick(M, st, E, dt) {
+     const V = E.api('vehicles'), prog = st.drv.progress(); let c = st.cut;
+@@ -278,7 +304,7 @@ const tail = {
+     if (st.phase === 'wait') return 'סע אל המשאית הכחולה, ליד השער';
+     if (st.phase === 'stop') return st.covered ? 'חכה כאן עד שהוא ממשיך' : 'הוא עוצר. עבור אותו או הסתתר';
+     if (st.phase === 'park') return 'המשאית חנתה. עצור מאחוריה';
+-    if (!st.away) return st.mine ? 'זוז הצידה, אתה חוסם את המשאית' : 'תן למשאית לעבור, וסע אחריה';
++    if (!st.away) return st.by ? 'המשאית עוקפת אותך. חכה, וסע אחריה' : st.mine ? `זוז ${st.free ? st.free.dir : 'הצידה'}, אתה חוסם את המשאית` : 'תן למשאית לעבור, וסע אחריה';
+     if (d > RULES.lost) return `חזור לטווח: ${Math.max(0, Math.ceil(RULES.back - st.far))} שנ'`;
+     if (d > RULES.far) return `התקרב, המשאית מחכה ברחוב · ${d} מ'`;
+     if (st.cut && st.cut.st === 'drive') return 'משאית עבודות נכנסה ביניכם. היא מסתירה אותך';
+@@ -288,7 +314,7 @@ const tail = {
+     return `${s.objective} · ${d} מ'`;
+   },
+   exit(M, s, st, E) {
+-    if (st.fx) { removeFx(st.fx); st.fx = null; } truckMark(E, st, false);
++    if (st.fx) { removeFx(st.fx); st.fx = null; } truckMark(E, st, false); freeMark(E, st, null);
+     showMeter('m17', null); const N = REAL.npcOf(E); if (N) N.despawn('m17_driver');
+     if (st.cut) { const v = E.vehicle(st.cut.vid); if (v && D(E.pos(), v) > 60) E.api('vehicles').despawn(st.cut.vid); }
+     const b = st.brand; st.brand = null; if (!b) return;
+@@ -535,7 +561,13 @@ const dock_listen = {
+   exit(M, s, st, E) { showMeter('duck', null); if (st.seq) st.seq.stop(); lockPlayer(E, false); REAL.setPose(E, null); if (st.S) st.S.freeze = null; const N = REAL.npcOf(E); if (N) N.talk('gideon', false); yoniAway(E, false); },
+ };
+ export const HANDLERS = { tail, dock_sneak, dock_listen };
++// הרכב שנשאר מ-m16 בנתיב של המשאית (z ‎2805.6, מהשער מזרחה): עובר לשול שממול, בקפיצת הזמן לבוקר, כשהשחקן רחוק ממנו
++function clearLane(E) {
++  const V = E.api('vehicles'), p = E.pos();
++  for (const v of V.list()) if (v.driver === 'none' && v.x > 1356 && v.x < 1476 && Math.abs(v.z - 2804.6) < 4.2 && D(p, v) > 25) V.teleport(v.id, { x: v.x, z: 2795.6, heading: -Math.PI / 2 });
++}
+ export const HOOKS = {
++  'm17.s1': { enter(M, s, st, E) { clearLane(E); } },
+   // הסט של המרינה נבנה בסוף המעקב, כשמתקרבים
+   'm17.s2': { tick(M, s, st, E) { if (!SET && D(E.pos(), { x: 950, z: 1180 }) < 320) setOf17(E); } },
+ };
+diff --git a/tests/missions/m17_block.mjs b/tests/missions/m17_block.mjs
+new file mode 100644
+index 00000000..af4959c4
+--- /dev/null
++++ b/tests/missions/m17_block.mjs
+@@ -0,0 +1,45 @@
++#!/usr/bin/env node
++// m16→m17: הרכב שנשאר בנתיב של המשאית עובר לשול; מי שחוסם מקבל כיוון ("זוז אחורה"), ואחרי 25 שנ' המשאית עוקפת.
++// m18: "ניתקת אותם" רק כשאין ניידת מול העיניים. m20: ברכב — הסמן על הכביש, לא מעבר למים.
++// שימוש: node tests/missions/m17_block.mjs <dist>
++import { open } from './probe_lib.mjs';
++const h = await open(process.argv[2] || 'dist'); let bad = 0;
++const ok = (n, c, i) => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} — ${JSON.stringify(i)}`); };
++const lib = () => { const T = window.__TC3D; window.M = T.api('missions'); window.P = T.api('player'); window.V = T.api('vehicles'); window.T = T; };
++await h.ev(lib);
++let r = await h.ev(() => {
++  if (P.vehicle()) { P.exit(true); T.step(5); }
++  P.teleport(1394, 2760, 0); const c = V.spawn('sedan', { x: 1405, z: 2805.6, heading: -1.6 }, { driver: 'none' }); T.step(5);
++  M.start('m17', { force: true, cut: true }); T.step(30); const v = V.get(c); return { z: +v.z.toFixed(1), step: M.active().stepId };
++});
++ok('m17: הרכב שנשאר בנתיב עבר לשול', r.z < 2798, r);
++r = await h.ev(() => {
++  M.start('m17', { force: true, from: 1 }); T.step(5); const c = V.spawn('sedan', { x: 1392, z: 2805.6, heading: -Math.PI / 2 }, { driver: 'none' }); P.teleport(1392, 2800, 0); T.step(5); P.enter(c, true); T.step(30);
++  const seen = [], o = { car: c, t: 0 }; let truck = null, minD = 1e9, hit = 0;
++  for (let i = 0; i < 240; i++) {
++    T.step(15); const a = M.active(); if (!a || a.stepId !== 'm17.s2') { o.end = a && a.stepId; break; }
++    if (seen[seen.length - 1] !== a.objective) seen.push(a.objective);
++    const me = V.get(c); truck = V.list().filter((v) => v.type === 'truck' && Math.hypot(v.x - me.x, v.z - me.z) < 120).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0];
++    if (truck) { o.t = i / 4; o.gap = +(truck.x - me.x).toFixed(1); minD = Math.min(minD, Math.hypot(truck.x - me.x, truck.z - me.z)); if (o.gap > 25) break; }
++  }
++  o.hit = T.events(300).filter((e) => e.type === 'vehicle:collision' && (e.payload.vid === c || e.payload.otherVid === c)).map((e) => +(e.payload.impulse || 0).toFixed(1)); o.min = +minD.toFixed(1); o.seen = seen.slice(0, 6); return o;
++});
++ok('m17: מי שחוסם מקבל כיוון', r.seen.some((s) => /זוז (קדימה|אחורה|ימינה|שמאלה), אתה חוסם/.test(s)), r.seen);
++ok('m17: לא זז — המשאית עוקפת ולא נתקעת', r.gap > 25 && r.t < 55, { t: r.t, gap: r.gap, min: r.min, hit: r.hit, end: r.end });
++r = await h.ev(() => {
++  if (P.vehicle()) P.exit(true); T.step(10); const p = P.position(); M.start('m18', { force: true, from: 0 }); T.step(20);
++  const c = V.spawn('sedan', { x: 1700, z: 2801, heading: 1.57 }, { driver: 'none' }); const q = P.position(); V.teleport(c, { x: q.x + 4, z: q.z, heading: 0 }); T.step(5); P.enter(c, true); T.step(60);
++  const me = V.get(c), cop = V.spawn('police', { x: me.x + 14, z: me.z, heading: 0 }, { driver: 'none' }); T.step(30);
++  T.api('police').clear('mission'); T.step(60); const near = M.active().objective; const k0 = M.active().phase; V.despawn(cop); for (const v of V.list()) if (/^police/.test(v.type)) V.despawn(v.id); T.step(60); return { near, k0, after: M.active().objective, step: M.active().stepId };
++});
++ok('m18: ניידת מול העיניים — עוד לא "ניתקת אותם"', r.near === 'התרחק מהניידות', r);
++ok('m18: הניידת איננה — "ניתקת אותם"', r.after === 'ניתקת אותם' || r.step === 'm18.s2', r);
++r = await h.ev(() => {
++  if (P.vehicle()) P.exit(true); T.step(5); P.teleport(1000, 1236, 0); M.start('m20', { force: true, cut: true }); T.step(30);
++  const c = V.spawn('sedan', { x: 981, z: 1225, heading: 0 }, { driver: 'none' }); T.step(5); P.enter(c, true); T.step(30); const a = M.active(), W = T.api('world'); let wet = 0; const v = V.get(c), n = 20;
++  for (let i = 0; i <= n; i++) if (W.isWater(v.x + (a.target.x - v.x) * i / n, v.z + (a.target.z - v.z) * i / n)) wet++;
++  return { step: a.stepId, obj: a.objective, target: a.target, wet };
++});
++ok('m20: ברכב, ליד המרינה — הסמן על הכביש', r.step === 'm20.s0' && !r.wet && /המרינה/.test(r.target.label || ''), r);
++ok('אין שגיאות בקונסול', !h.errors.length, h.errors.slice(0, 2));
++await h.close(); process.exit(bad ? 1 : 0);
+-- 
+2.43.0
+

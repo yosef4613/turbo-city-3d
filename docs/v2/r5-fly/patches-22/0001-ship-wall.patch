@@ -1,0 +1,162 @@
+From 0f9a519408971396451cdeb90c3f5b49341d71ef Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 03:53:14 +0000
+Subject: [PATCH 1/2] =?UTF-8?q?=D7=A1=D7=99=D7=A8=D7=94=20=D7=A9=D7=9C=20?=
+ =?UTF-8?q?=D7=94=D7=A9=D7=97=D7=A7=D7=9F=20=D7=9E=D7=95=D7=9C=20=D7=90?=
+ =?UTF-8?q?=D7=95=D7=A0=D7=99=D7=99=D7=94=20=D7=95=D7=9E=D7=A2=D7=91=D7=95?=
+ =?UTF-8?q?=D7=A8=D7=AA:=20=D7=94=D7=93=D7=95=D7=A4=D7=9F=20=D7=94=D7=99?=
+ =?UTF-8?q?=D7=90=20=D7=A7=D7=99=D7=A8=20=D7=A9=D7=96=D7=96=20(=D7=A7?=
+ =?UTF-8?q?=D7=95=D7=93=D7=9D=20=D7=A9=D7=98=D7=95=20=D7=93=D7=A8=D7=9A=20?=
+ =?UTF-8?q?=D7=94=D7=A1=D7=99=D7=A4=D7=95=D7=9F)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+נראה במקשים ב-m19 (חזרה למרינה): הדולפין עברה בתוך סיפון המעבורת.
+אותו מנגנון של קרונות הרכבת (collideStatic במערכת הייחוס של האונייה), לסירה של השחקן בלבד.
+tests/vehicles/ship_side.mjs: 4/7 לפני, 7/7 אחרי (מהצד, ראש בראש, עומדים בדרכה).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoyHoar6iS7iATGQq5
+---
+ src/systems/traffic/index.js   |  2 ++
+ src/systems/traffic/transit.js | 10 +++++++
+ src/systems/vehicles/index.js  | 23 ++++++++++++++-
+ tests/vehicles/ship_side.mjs   | 51 ++++++++++++++++++++++++++++++++++
+ 4 files changed, 85 insertions(+), 1 deletion(-)
+ create mode 100644 tests/vehicles/ship_side.mjs
+
+diff --git a/src/systems/traffic/index.js b/src/systems/traffic/index.js
+index b53cf9d5..b9a5bfa6 100644
+--- a/src/systems/traffic/index.js
++++ b/src/systems/traffic/index.js
+@@ -1108,6 +1108,8 @@ export default function create() {
+     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
+     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
+     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
++    // האוניות והמעבורת ליד הסירה של השחקן: {x,z,heading,len,w,v}
++    shipsNear(x, z, r, out) { return transit && transit.shipsNear ? transit.shipsNear(x, z, r, out) : out; },
+     boatAt: (x, z, pad) => !!(transit && transit.mooredAt && transit.mooredAt(x, z, pad)),
+     boardBus(vid) {
+       const a = byVid.get(vid);
+diff --git a/src/systems/traffic/transit.js b/src/systems/traffic/transit.js
+index b9c305da..48bf5c56 100644
+--- a/src/systems/traffic/transit.js
++++ b/src/systems/traffic/transit.js
+@@ -1076,5 +1076,15 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי
+     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
+     rail: () => trains2,
+     fleet: () => ships,
++    // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)
++    shipsNear(x, z, r, out) {
++      for (let i = 0; i < ships.length; i++) {
++        const sh = ships[i]; if (sh.phases[sh.ph].kind === 'away') continue;
++        const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
++        const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
++        e.x = sh.x; e.z = sh.z; e.heading = sh.h; e.v = sh.vs || 0; out.push(e);
++      }
++      return out;
++    },
+   };
+ }
+diff --git a/src/systems/vehicles/index.js b/src/systems/vehicles/index.js
+index 8ab30bc7..38f288e4 100644
+--- a/src/systems/vehicles/index.js
++++ b/src/systems/vehicles/index.js
+@@ -1009,7 +1009,7 @@ export default function create() {
+       if (!v) continue;
+       if (v.sleep || v.tier === 'towed' || v._coast || v._rest) continue;
+       collideStatic(v, statics, E, staticExtra(v));
+-      if (v.driver === 'player') hitTrains(v);
++      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else hitTrains(v); }
+       if (v.tier === 'full') v.heading = headingOfQ(v.q);
+     }
+     // 3) רכב מול רכב (רשת מרחבית, תאים של 14 מ')
+@@ -1098,6 +1098,27 @@ export default function create() {
+       v.vel.x += tx; v.vel.z += tz;
+     }
+   }
++  // סירה של השחקן מול אונייה או המעבורת (קודם שטו דרך הסיפון): כמו קרון, אבל המתאר צר בחרטום
++  const _shipP = { pts: new Float64Array(12), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 9, base: -3, top: 9, id: 'ship', kind: 'ship' }, _shipL = [_shipP], _shipF = [0.5, -0.5, 0.5, 0.32, 0.28, 0.5, -0.28, 0.5, -0.5, 0.32, -0.5, -0.5]; // (ימין, קדימה) ביחידות רוחב / אורך. חרטום קטום: על חוד הסירה "רכבה" והאונייה עלתה עליה
++  function hitShips(v) {
++    const Tr = ctx.api('traffic');
++    if (!Tr.shipsNear) return;
++    _wag.length = 0;
++    Tr.shipsNear(v.p.x, v.p.z, v.info.len * 0.5 + 2, _wag);
++    for (let i = 0; i < _wag.length; i++) {
++      const w = _wag[i], c = Math.cos(w.heading), s = Math.sin(w.heading), P = _shipP, q = P.pts;
++      P.minX = P.minZ = Infinity; P.maxX = P.maxZ = -Infinity;
++      for (let k = 0; k < 6; k++) {
++        const a = _shipF[k * 2] * w.w, b = _shipF[k * 2 + 1] * w.len, x = w.x + a * c + b * s, z = w.z + a * s - b * c;
++        q[k * 2] = x; q[k * 2 + 1] = z;
++        if (x < P.minX) P.minX = x; if (x > P.maxX) P.maxX = x; if (z < P.minZ) P.minZ = z; if (z > P.maxZ) P.maxZ = z;
++      }
++      const tx = s * w.v, tz = -c * w.v;
++      v.vel.x -= tx; v.vel.z -= tz;
++      collideStatic(v, NO_STATIC, E, _shipL);
++      v.vel.x += tx; v.vel.z += tz;
++    }
++  }
+   // מכשולים מ-city (כשאין בניינים ב-world.json)
+   // r6-cpu: מטמון לכל רכב — שאילתה חדשה רק אחרי תזוזה של 2 מ' (ברדיוס גדול ב-2 מ'), כך שכל מכשול בטווח len+4
+   // מהמיקום הנוכחי כבר ברשימה; הבדיקה המדויקת (collideStatic) — כמו קודם
+diff --git a/tests/vehicles/ship_side.mjs b/tests/vehicles/ship_side.mjs
+new file mode 100644
+index 00000000..50047184
+--- /dev/null
++++ b/tests/vehicles/ship_side.mjs
+@@ -0,0 +1,51 @@
++// הסירה של השחקן מול המעבורת: הדופן היא קיר (קודם שטו דרך הסיפון, נראה ב-m19 בדרך חזרה למרינה).
++// node tests/vehicles/ship_side.mjs [--no-build] · TC3D_DIST
++import { spawnSync } from 'node:child_process';
++import { start, ROOT } from '../qa/world/lib.mjs';
++if (!process.argv.includes('--no-build')) spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
++let n = 0, bad = 0;
++const ok = (name, c, info) => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${name} — ${JSON.stringify(info)}`); };
++const g = await start({ view: [480, 270] });
++try {
++  for (const from of ['side', 'bow', 'still']) {
++    const r = await g.ev(async (from) => {
++      const T = window.__TC3D, V = T.api('vehicles'), W = T.api('world'), Tr = T.api('traffic'), P = T.api('player');
++      const f = Tr.fleet().find((s) => s.name === 'מעבורת האי'); let pick = null;
++      for (let k = 0; k < 400 && !pick; k++) { // המעבורת בדרך, עם מים פתוחים מסביב
++        T.stepOnly(20); if (f.phases[f.ph].kind !== 'move' || !(f.vs > 4)) continue;
++        const s = Math.sin(f.h), c = Math.cos(f.h);
++        for (const sd of [1, -1]) { let w = true; for (let d = 0; d <= 60; d += 4) for (const l of [-40, 0, 40, 80]) if (!W.isWater(f.x + c * sd * d + s * l, f.z + s * sd * d - c * l)) w = false; if (w) { pick = sd; break; } }
++      }
++      if (!pick) return null;
++      const s = Math.sin(f.h), c = Math.cos(f.h), sd = pick, B = f.obj.userData.info.B; let x, z, h;
++      if (from === 'bow') { x = f.x + s * (f.L / 2 + 45); z = f.z - c * (f.L / 2 + 45); h = f.h + Math.PI; } // ראש בראש
++      else if (from === 'still') { x = f.x + s * (f.L / 2 + 20) + c * 2; z = f.z - c * (f.L / 2 + 20) + s * 2; h = f.h + Math.PI / 2; } // עומדים בדרכה
++      else { x = f.x + c * sd * (B / 2 + 25) + s * 12; z = f.z + s * sd * (B / 2 + 25) - c * 12; h = Math.atan2(-c * sd, s * sd); }
++      // אותה סירה בכל המקרים: בפעם הראשונה נכנסים אליה, ואחר כך רק מעבירים אותה
++      let vid = window.__boat;
++      if (!vid) { P.exit(true); P.teleport(x, z, h); vid = window.__boat = V.spawn('motorboat', { x, z, heading: h }, { driver: 'none' }); P.enter(vid, true); }
++      else V.teleport(vid, { x, z, heading: h });
++      T.stepOnly(4);
++      return { vid, in: P.vehicle() === vid, driver: V.get(vid).driver, mode: P.mode(), type: V.get(vid).type, L: f.L, B };
++    }, from);
++    if (!r || !r.in) { ok(from + ': הסירה מול המעבורת', false, r); continue; }
++    if (from !== 'still') await g.page.keyboard.down('KeyW');
++    let inside = 0, near = 1e9, nan = false, hit = false, last = null;
++    for (let i = 0; i < 70; i++) {
++      await g.step(5);
++      const q = await g.ev((r) => { const T = window.__TC3D, v = T.api('vehicles').get(r.vid), f = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'), dx = v.x - f.x, dz = v.z - f.z, c = Math.cos(f.h), s = Math.sin(f.h);
++        return { a: Math.abs(dx * c + dz * s), b: dx * s - dz * c, y: v.y, kmh: v.kmh, hit: T.events(60).some((e) => e.type === 'vehicle:collision' && e.payload.vid === r.vid) }; }, r);
++      last = q; hit = hit || q.hit; if (!Number.isFinite(q.a + q.y)) nan = true;
++      const hb = q.b < r.L * 0.32 ? 0.5 : 0.5 - 0.22 * (q.b / r.L - 0.32) / 0.18; // חצי הרוחב, צר לכיוון החרטום
++      if (q.a < r.B * hb - 0.3 && Math.abs(q.b) < r.L / 2 - 0.3) inside++;
++      near = Math.min(near, Math.max(q.a - r.B / 2, Math.abs(q.b) - r.L / 2));
++    }
++    await g.page.keyboard.up('KeyW'); await g.shot('ship_' + from);
++    ok(from + ': מרכז הסירה לא נכנס אל תוך המעבורת', !inside && !nan, { inside, near: +near.toFixed(1), type: r.type, last });
++    ok(from + ': הגיעו למגע (הבדיקה באמת בדקה)', near < 4, { near: +near.toFixed(1), hit });
++  }
++  ok('אין שגיאות בקונסול', !g.errors.length, g.errors.slice(0, 2));
++} catch (e) { bad++; console.log('✗ נפל', e.stack); }
++await g.end();
++console.log(`${n - bad}/${n} עברו`);
++process.exit(bad ? 1 : 0);
+-- 
+2.43.0
+
