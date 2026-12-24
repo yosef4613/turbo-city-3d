@@ -40,7 +40,7 @@ export default function create() {
   const st = {
     gps: null, missionTarget: null, gpsCheck: 0, district: null, weather: 'clear', mapPause: false, mapFromPause: false,
     chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), lineNames: new Map(), messages: [],
-    call: null, subId: null, subTimer: null, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
+    call: null, subId: null, subTimer: null, subHold: null, subPx: 0, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
     lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null, storyHead: null,
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
   };
@@ -208,7 +208,8 @@ export default function create() {
   function subtitle(who, text, ms = 3000, src) {
     if (!subEl) return;
     clearTimeout(st.subTimer);
-    if (!text) { subEl.classList.remove('on'); return; }
+    clearTimeout(st.subHold);
+    if (!text) { subOff(); return; }
     const n = who ? nameOf(who) : '';
     subWho.textContent = n;
     subWho.style.display = n ? '' : 'none';
@@ -216,7 +217,17 @@ export default function create() {
     subSrc.style.display = src ? '' : 'none';
     subTxt.textContent = text;
     subEl.classList.add('on');
-    if (ms > 0) st.subTimer = setTimeout(() => subEl.classList.remove('on'), ms);
+    subSpace();
+    if (ms > 0) st.subTimer = setTimeout(subOff, ms);
+  }
+  // הלוח לא יורד בין משפט למשפט באותה שיחה, ולא נוחת על הכתובית בזמן שהיא נמוגה
+  function subOff() { subEl.classList.remove('on'); clearTimeout(st.subHold); st.subHold = setTimeout(subSpace, 700); }
+  // כמה מקום הכתובית תופסת מתחתית המסך (פיקסלים, 0 בלי כתובית) — ‎--tc-sub-top‎ על שכבת ה-HUD: לוחות שיושבים באותו מקום
+  // (הדיג, הסירה) עולים מעליה. המידות של ‎.subs‎ הן לפני ה-zoom של הממשק, ולכן כפול k
+  function subSpace() {
+    const cs = subEl.classList.contains('on') ? getComputedStyle(subEl.parentNode) : null;
+    const px = cs ? Math.ceil((parseFloat(cs.bottom) + parseFloat(cs.height)) * st.k) || 0 : 0;
+    if (px !== st.subPx) { st.subPx = px; ctx.el.hud.style.setProperty('--tc-sub-top', px + 'px'); }
   }
 
   // כתובית של שיחה — רק בדיבורית. כשהכרטיס בטלפון מוצג הוא כבר מראה את המשפט (R5-20: לא פעמיים בבת אחת)
@@ -417,6 +428,7 @@ export default function create() {
     // הרצפה 0.72 (היה 0.62): חלון דפדפן במסך 1366×768, או 1920×1080 בהגדלה 150% (1280×585), נתן כתב של 7–8 פיקסלים שלא קוראים
     const k = clamp(Math.min(innerWidth / 1920, innerHeight / 1080), 0.72, 1.4);
     if (Math.abs(k - st.k) > 0.005) { st.k = k; root.style.setProperty('--ui-k', String(Math.round(k * 1000) / 1000)); }
+    if (subEl) subSpace();
   }
 
   // r7-hud: הגופן (Rubik מ-Google Fonts — רק CSS; העברית כלולה). בלי רשת — נשארים בגופני המערכת שבשרשרת של theme.css.
@@ -540,7 +552,7 @@ export default function create() {
     });
     on('audio:voice-end', (e) => {
       if (st.call) { clearTimeout(st.call.endT); st.call.endT = setTimeout(endCall, 1600); }
-      if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(() => subEl.classList.remove('on'), 500); }
+      if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(subOff, 500); }
     });
     on('mission:started', (e) => {
       const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
