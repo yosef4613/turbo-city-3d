@@ -62,6 +62,19 @@ const r = await page.evaluate(() => {
   T.input.clear();
   const g = vid ? V.get(vid) : null, me = V.get(P.vehicle());
   out.hit = { vid: !!vid, moved: g ? +Math.hypot(g.x - p0.x, g.z - p0.z).toFixed(2) : 0, damage: g && g.damage, me: me && +Math.hypot(me.x - a[0], me.z - a[1]).toFixed(1), type: s.type, off: !s.on };
+  // 2ב) מכונית חונה שנדחפה אל הנתיב ואין מישהו לידה — חוזרת למקום שלה (לפני כן התנועה עמדה מאחוריה כל עוד השחקן בסביבה)
+  {
+    const s2 = good[Math.floor(good.length * 0.7)], c2 = pt(s2, 0, 9);
+    P.teleport(c2[0], c2[1], s2.h); T.step(20); if (P.mode() !== 'foot') P.exit(); T.step(120);
+    const b2 = pt(s2, 0.3, s2.W + 0.75); P.teleport(b2[0], b2[1], s2.h); T.step(10);
+    const id2 = s2.vid, q2 = pt(s2, -1.5, 2.6), w2 = pt(s2, 14, 9);
+    out.pushed = { vid: !!id2 };
+    if (id2) {
+      P.teleport(w2[0], w2[1], s2.h); T.step(50); V.teleport(id2, { x: q2[0], z: q2[1], heading: s2.h + 0.8 }); T.step(60);
+      const g1 = V.get(id2); out.pushed.d0 = +Math.hypot(g1.x - s2.x, g1.z - s2.z).toFixed(2);
+      T.step(1200); const g2 = V.get(id2); out.pushed.d1 = g2 ? +Math.hypot(g2.x - s2.x, g2.z - s2.z).toFixed(2) : 0; out.pushed.on = s2.on || !!s2.vid;
+    }
+  }
   // 3) ברגל: עומדים צמוד — הופכת לרכב אמיתי; מתרחקים — חוזרת; חוזרים ונכנסים
   s = good[Math.floor(good.length / 3)]; a = pt(s, 0, 9);
   P.teleport(a[0], a[1], s.h); T.step(20); const ex = P.exit ? P.exit() : 'no-exit'; T.step(90);
@@ -86,6 +99,7 @@ ok('כל החונות על הכביש, אף אחת לא על המדרכה', !r.o
 ok('רכבי התנועה עוברים ליד החונות עם רווח', r.beside > 100 && r.gap > -0.1 /* לפי רוחב 1.9 מ' לכל רכב */, `${r.beside} מפגשים, הרווח הקטן ביותר ${r.gap} מ' ${JSON.stringify(r.gapAt)}`);
 ok('נסיעה בנתיב ליד מכונית חונה לא מפעילה אותה', r.pass.live === 0);
 ok('פגיעה: הופכת לרכב אמיתי ונדחפת', r.hit.vid && r.hit.moved > 0.3 && r.hit.off, JSON.stringify(r.hit));
+ok('נדחפה אל הנתיב — חוזרת למקום שלה', r.pushed.vid && r.pushed.d0 > 2 && r.pushed.d1 < 0.4 && r.pushed.on, JSON.stringify(r.pushed));
 ok('ברגל צמוד אליה — רכב אמיתי', r.foot.live, JSON.stringify(r.foot));
 ok('התרחקו בלי לגעת — חוזרת לתפאורה', !r.back.vid && r.back.on, JSON.stringify(r.back));
 ok('נכנסים אליה ונוהגים, והמקום מתפנה', r.enter.mine && r.enter.slotFree, JSON.stringify(r.enter));

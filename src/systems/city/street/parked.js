@@ -138,11 +138,26 @@ function runtime(slots, set) {
     if (live.length >= MAX_LIVE) { const o = live.find((q) => !q.moved && q.idle > 2); if (o) back(V, o); }
     const vid = V.spawn(s.type, { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.hex });
     if (!vid) return;
-    s.vid = vid; s.moved = false; s.idle = 0; s.p0 = null; show(s, false); live.push(s);
+    s.vid = vid; s.moved = false; s.idle = 0; s.p0 = null; s.still = 0; show(s, false); live.push(s);
   }
   const drop = (s) => { const i = live.indexOf(s); if (i >= 0) live.splice(i, 1); s.vid = null; };
   // לא נגעו בה — חוזרת לתפאורה
   function back(V, s) { V.despawn(s.vid); drop(s); show(s, true); }
+  // נדחפה מהמקום (ניידת או רכב פגעו בה) ועומדת — הנתיב היה נשאר חסום כל עוד השחקן בסביבה. אחרי ~6 שנ' שקט היא נכנסת בחזרה למקום שלה
+  const off = (s, g) => Math.hypot(g.x - s.x, g.z - s.z) > 0.6 || Math.abs(Math.sin(g.heading - s.h)) > 0.12;
+  function free(s, g, vlist) {
+    for (let n = 0; n < vlist.length; n++) {
+      const v = vlist[n];
+      if (v.id === s.vid || Math.abs(v.x - s.x) > 12 || Math.abs(v.z - s.z) > 12) continue;
+      if (rectD(s, v.x, v.z) < 1.4 || Math.hypot(v.x - g.x, v.z - g.z) < (Math.abs(v.speed) > 0.6 ? 8 : 2.6)) return false;
+    }
+    return true;
+  }
+  function glide(V, s) {
+    const G = s.glide, k = Math.min(1, (G.t += 1 / 45)), e = k * k * (3 - 2 * k);
+    V.teleport(s.vid, { x: G.x + (s.x - G.x) * e, z: G.z + (s.z - G.z) * e, heading: G.h + G.dh * e });
+    if (k >= 1) { s.glide = null; s.moved = false; s.p0 = null; s.idle = 0; s.still = 0; }
+  }
   let want = null;
   // נקרא כל 2 צעדי סימולציה (city update)
   function step({ V, vlist, pos, foot, hour }) {
@@ -163,8 +178,8 @@ function runtime(slots, set) {
       // ארבע נקודות לאורך הדרך של ~0.4 שניות הקרובות, עם חצי רוחב הרכב ומרווח להחלקה
       const S = Math.sin(v.heading) * Math.sign(v.speed), Co = -Math.cos(v.heading) * Math.sign(v.speed), far = 2.4 + Math.abs(v.speed) * 0.4;
       around(v.x + S * far * 0.5, v.z + Co * far * 0.5, far * 0.5 + 4, (s) => {
-        if (!s.on || s.vid) return;
-        for (let k = 0; k <= 4; k++) { const e = -1.6 + ((far + 1.6) * k) / 4; if (rectD(s, v.x + S * e, v.z + Co * e) < 1.3) { activate(V, s); return; } }
+        if (!s.on && !s.vid) return;
+        for (let k = 0; k <= 4; k++) { const e = -1.6 + ((far + 1.6) * k) / 4; if (rectD(s, v.x + S * e, v.z + Co * e) < 1.3) { s.hot = tick; activate(V, s); return; } }
       });
     }
     if (foot) {
@@ -172,6 +187,7 @@ function runtime(slots, set) {
       around(pos.x, pos.z, 5, (s) => { if (s.on && !s.vid) { const d = rectD(s, pos.x, pos.z); if (d < bd) { bd = d; want = s; } } });
       if (want) activate(V, want);
     }
+    for (let i = live.length - 1; i >= 0; i--) if (live[i].glide) glide(V, live[i]);
     if (tick % 10 === 0) {
       // רכב אחר (של משימה, של השחקן) עומד על המקום — התפאורה מפנה לו אותו
       for (let n = 0; n < vlist.length; n++) {
@@ -183,11 +199,15 @@ function runtime(slots, set) {
         const s = live[i], g = V.get(s.vid);
         if (!g) { drop(s); s.gone = true; continue; }
         if (g.driver !== 'none') { drop(s); s.gone = true; continue; } // נכנסו אליה — מעכשיו רכב רגיל
+        if (s.glide) continue;
         s.idle++;
         if (!s.p0 && s.idle > 1) s.p0 = [g.x, g.z, g.heading];
         if (!s.moved && s.p0 && (Math.hypot(g.x - s.p0[0], g.z - s.p0[1]) > 0.2 || Math.hypot(g.x - s.x, g.z - s.z) > 0.6 || Math.abs(Math.sin(g.heading - s.p0[2])) > 0.03 || g.damage > 0.01)) s.moved = true;
         const d = Math.hypot(g.x - pos.x, g.z - pos.z);
-        if (!s.moved && d > 10 && s.idle > 3) back(V, s);
+        if (s.lx != null && Math.hypot(g.x - s.lx, g.z - s.lz) < 0.05) s.still++; else s.still = 0;
+        s.lx = g.x; s.lz = g.z;
+        if (s.moved && s.still > 18 && d > 5 && off(s, g) && free(s, g, vlist)) s.glide = { t: 0, x: g.x, z: g.z, h: g.heading, dh: Math.atan2(Math.sin(s.h - g.heading), Math.cos(s.h - g.heading)) };
+        else if (!s.moved && d > 10 && s.idle > 3 && !(tick - s.hot < 90)) back(V, s);
         else if (s.moved && d > REFILL) { V.despawn(s.vid); drop(s); s.gone = true; }
       }
     }
