@@ -324,7 +324,7 @@ async function enterDoor(id, which) {
 async function roomGo(g) {
   const r = await ev((g) => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(); if (g.storey != null && p.storey !== g.storey) return { why: 'קומה ' + g.storey }; return window.__bot.room(g, { stop: 0.45, max: 2400 }); }, g);
   if (r.why === 'arrived' || r.why === 'outside') return;
-  jumps++; notes.push(`קפיצה בחדר: ${r.why} בדרך אל (${g.x.toFixed(1)},${g.z.toFixed(1)})`); console.log('    ! ' + notes.at(-1));
+  jumps++; const q = await ev(() => window.__TC3D.api('city').rooms().pos()); notes.push(`קפיצה בחדר: ${r.why} ב-(${q ? q.x.toFixed(1) + ',' + q.z.toFixed(1) : '-'}) בדרך אל (${g.x.toFixed(1)},${g.z.toFixed(1)})`); console.log('    ! ' + notes.at(-1));
   await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, g);
 }
 async function leaveRoom() {
