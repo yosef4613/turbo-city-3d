@@ -18,7 +18,7 @@ export function buildSiteGround(material, road, NA) {
   P.forEach(([x0, z0, nx, nz], i) => { for (let r = 0; r < R; r++) {
     const w = ringAt(x0, z0) * ROWS[r], x = x0 + nx * w, z = z0 + nz * w, q = Math.max(w, 0.15), hx = x0 + nx * q, hz = z0 + nz * q, k = (r * n + i) * 3;
     pos[k] = SITE.ox + x; pos[k + 1] = H(hx, hz) - (paved(x, z) ? 0.12 : onRoad(SITE.ox + x, SITE.oz + z) ? 0.4 : 0); pos[k + 2] = SITE.oz + z;
-    const X = SITE.ox + hx, Z = SITE.oz + hz, gx = heightAt(X + 0.6, Z) - heightAt(X - 0.6, Z), gz = heightAt(X, Z + 0.6) - heightAt(X, Z - 0.6), c = 2.5, l = Math.hypot(Math.max(-c, Math.min(c, gx)) / 1.2, 1, Math.max(-c, Math.min(c, gz)) / 1.2);
+    const f = Math.max(w, 0.85), X = SITE.ox + x0 + nx * f, Z = SITE.oz + z0 + nz * f, /* לא דוגמים מעבר לקיר */ gx = heightAt(X + 0.6, Z) - heightAt(X - 0.6, Z), gz = heightAt(X, Z + 0.6) - heightAt(X, Z - 0.6), c = 2.5, l = Math.hypot(Math.max(-c, Math.min(c, gx)) / 1.2, 1, Math.max(-c, Math.min(c, gz)) / 1.2);
     nor[k] = -Math.max(-c, Math.min(c, gx)) / 1.2 / l; nor[k + 1] = 1 / l; nor[k + 2] = -Math.max(-c, Math.min(c, gz)) / 1.2 / l;
   } });
   for (let r = 0; r + 1 < R; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + ((i + 1) % n), c = a + n, d = b + n; const up = (p, q, s) => (pos[q * 3 + 2] - pos[p * 3 + 2]) * (pos[s * 3] - pos[p * 3]) - (pos[q * 3] - pos[p * 3]) * (pos[s * 3 + 2] - pos[p * 3 + 2]) > 0; for (const [p, q, s] of [[a, b, d], [a, d, c]]) idx.push(...(up(p, q, s) ? [p, q, s] : [p, s, q])); }
