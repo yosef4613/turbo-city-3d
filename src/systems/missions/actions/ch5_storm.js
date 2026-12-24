@@ -756,10 +756,11 @@ function parasol(k, at) {
     g.visible = t < 40;
   });
 }
+let metYaakov = false, heardMarket = false; // "נסה שוב": יעקב והדיווח מהשוק נשמעים פעם אחת
 function stagePower(k) {
   const { st, s, E, N } = k;
   let er = null, lit = null, tree = false, ph = '', t = 0, dark = false, room = false;
-  let go = null, way = null, port1 = null;
+  let go = null, way = null, port1 = null, again = false;
   const items = (leg) => [...(s.drive || []), ...(s.texts || [])].filter((q) => q.leg === leg);
   // הנמל: יעקב עומד ליד הגנרטור עם פנס, מצביע, ומדבר פנים אל פנים כשיוסף ניגש
   function port(p) {
@@ -771,7 +772,7 @@ function stagePower(k) {
     if (!port1) {
       if (dist(p, g) > 170 || !st.pick) return;
       const h = headingOf(st.pick.x - g.x, st.pick.z - g.z), c = { x: g.x, z: g.z, h }, a = rel2(c, 1.35, -0.1);
-      port1 = { c, a, said: false };
+      port1 = { c, a, said: again };
       spread(k, [
         () => person(k, 'yaakov', { ...a, h }),
         () => {
@@ -792,7 +793,7 @@ function stagePower(k) {
     if (d < 60 && !port1.said) k.look('yaakov', p);
     if (d < 55 && !port1.pt) { port1.pt = true; N.wave('yaakov', true); k.after(3.5, () => { N.wave('yaakov', false); N.point('yaakov', true); }); }
     if (!port1.said && !p.vid && d < 6.5 && !k.busy()) {
-      port1.said = true; N.point('yaakov', false);
+      port1.said = metYaakov = true; N.point('yaakov', false);
       const w = rel2(port1.c, -2.6, 3.6), y = k.ground(port1.c.x, port1.c.z);
       port1.talk = k.dialogue(s.meet.lines, { wide: { x: w.x, y: y + 1.9, z: w.z, lx: port1.c.x + 0.4 * Math.cos(port1.c.h), ly: y + 0.95, lz: port1.c.z + 0.4 * Math.sin(port1.c.h), fov: 48 }, shots: { [s.meet.lines[0].id]: 'wide' } });
     }
@@ -815,6 +816,8 @@ function stagePower(k) {
   }
   return {
     enter() {
+      if (k.M.retryPose) { again = metYaakov; if (heardMarket) st.noSay = true; }
+      heardMarket = true;
       const D = erDoor(E), y = { ...rel2(D, 5.4, 3.6), h: D.h };
       st.spotBase = y; st.spots = [y];
       st.drop = { ...(st.drop || {}), ...HOSP.stop, poi: undefined };
@@ -823,7 +826,7 @@ function stagePower(k) {
       t += dt;
       const p = k.pos(), dh = dist(p, HOSP);
       if (!go && st.phase === 'go' && st.pick) go = journey(k, gpsPath(k, p, st.pick), items('go'));
-      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), ...(port1 && port1.said ? [] : [{ at: 0, kind: 'call', lines: s.meet.lines }]), { at: 0.42, run: (J) => { if (J.f > 0.54) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.51, run: (J) => { if (J.f < 0.64) parasol(k, J.at(J.f + 70 / J.L)); } }]);
+      if (!way && st.phase === 'drop') way = journey(k, gpsPath(k, p, HOSP.stop), [...items('drop'), ...(again || (port1 && port1.said) ? [] : [{ at: 0, kind: 'call', lines: s.meet.lines }]), { at: 0.42, run: (J) => { if (J.f > 0.54) return; k.warn(blackout(k) ? 'הברק כיבה את כל השדרה — אורות גבוהים!' : 'ברק פגע ממש קרוב!'); } }, { at: 0.51, run: (J) => { if (J.f < 0.64) parasol(k, J.at(J.f + 70 / J.L)); } }]);
       port(p);
       if (!tree && st.phase === 'drop' && dist(p, TREE) < 200) {
         tree = true;
@@ -1133,7 +1136,7 @@ function stageCall2(k) {
   let shot = false;
   function shoot() {
     shot = true;
-    const a = hold.at, h = headingOf(C.x - a.x, C.z - a.z), c = rel2({ x: a.x, z: a.z, h }, 1.5, -2.5), y = k.ground(a.x, a.z);
+    const a = hold.at, h = headingOf(C.x - a.x, C.z - a.z), c = rel2({ x: a.x, z: a.z, h }, 2.7, -1.5), y = k.ground(a.x, a.z); // מהצד: מאחורי יוסף עומד האמבולנס, והמצלמה הייתה בתוך התא שלו
     k.cinema(true); k.cam({ x: c.x, y: y + 2, z: c.z, lx: a.x + fx(h) * 6, ly: y + 1.15, lz: a.z + fz(h) * 6, fov: 44, sec: 8, hold: true });
   }
   function signs2() {
