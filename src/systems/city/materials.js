@@ -7,7 +7,7 @@ import { LAMPS_GLSL } from './lamps.js';
 import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STORE_FRAG, STORE_END } from './street/shader.js';
 import { groundTex } from './street/ground_tex.js';
 import { buildGoodsTex } from './street/goods_tex.js';
-import { leanFrag, liftGrad } from './facade_lean.js';
+import { leanFrag } from './facade_lean.js';
 
 // סוגי המשטחים (aPar.x)
 export const K = {
@@ -911,19 +911,11 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
   totalEmissiveRadiance += fl * sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.26 * (1.0 - 0.8 * cGlass);
 }
 `;
-// בלי נגזרות בתוך ענפים (facade_lean.js · liftGrad): המהדר של Windows משאיר אותם ענפים. אותה תמונה — tests/city/facade_same.mjs
-const FACADE_TEXT = liftGrad(FACADE_FRAG);
-// kinds — רק הענפים של סוגי המשטח האלה (facade_lean.js). leanFacade(kinds) — ל-pull.js
-export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_TEXT, kinds));
-// לבדיקה: הנוסח המקורי, עם הנגזרות בתוך הענפים — לצייר את אותו פריים בשניהם
-export function facadeOther() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  m.name = 'city-facade-other'; m.onBeforeCompile = facadeHook(FACADE_FRAG); m.customProgramCacheKey = () => 'tc3d-facade-other';
-  return m;
-}
+// kinds — רק הענפים של סוגי המשטח האלה (facade_lean.js); null — הכול. leanFacade(kinds) — ל-pull.js
+export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
-  mat.onBeforeCompile = facadeHook(FACADE_TEXT);
-  mat.customProgramCacheKey = () => 'tc3d-facade-9';
+  mat.onBeforeCompile = facadeHook(FACADE_FRAG);
+  mat.customProgramCacheKey = () => 'tc3d-facade-8';
   return mat;
 }
 function facadeHook(frag) {

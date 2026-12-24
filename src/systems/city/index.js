@@ -12,7 +12,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
 import { createSurface } from './surface.js';
-import { makeMaterials, U, K, skyAt, nightAt, litAt, facadeOther } from './materials.js';
+import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
 import { buildBuildingsSteps } from './buildings.js';
@@ -503,7 +503,6 @@ export default function create() {
       const up = Math.max((areaLift ||= surfaceLift(world))(x, z), slabLift(x, z, h));
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
-    facadeOther, // לבדיקות (materials.js)
     surfaceRev: () => (surface ? surface.rev() : 0), // עולה כשמגיע משטח חדש — מי שעומד במקום מודד שוב
     surfaceReady: (x, z) => !surface || surface.covers(x, z), // לבדיקות: המשטח סביב הנקודה כבר הגיע
     onRoad(x, z) {

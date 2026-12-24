@@ -58,24 +58,6 @@ function possible(cond, kinds) {
 }
 function close(s, i, a, b) { let d = 0; for (; i < s.length; i++) { if (s[i] === a) d++; else if (s[i] === b && --d === 0) return i; } throw new Error('facade_lean: סוגריים'); }
 
-// נגזרות מתוך ענפים → מחוץ להם. FXC (D3D11) לא יכול להשאיר ענף שיש בו נגזרת: הוא משטח אותו ומחשב את כולו תמיד, ומהדר לאט.
-// אותם ערכים: fwidth(f / c) = fwidth(f) / c לקבוע c, ובצוק — הנגזרת של yy לפי כלל השרשרת
-const LIFT = [
-  ['float far = smoothstep(0.18, 0.55, max(aa.x, aa.y));', 'vec2 fwF = vec2(fwidth(f.x), fwidth(f.y));\nfloat far = smoothstep(0.18, 0.55, max(aa.x, aa.y));'],
-  ['float dUx = dFdx(f.x), dUy = dFdy(f.x);', 'vec3 fwW = abs(dWx) + abs(dWy);\nfloat dUx = dFdx(f.x), dUy = dFdy(f.x);'],
-  ['max(fwidth(f.y), fwidth(f.x)) * 3.3', 'max(fwF.y, fwF.x) * 3.3'],
-  ['float ra = max(fwidth(rp.x), fwidth(rp.y));', 'float ra = max(fwW.x, fwW.z);'],
-  ['vec2 t = f / bs; vec2 ta = fwidth(t) + 1e-4;', 'vec2 t = f / bs; vec2 ta = fwF / bs + 1e-4;'],
-  ['vec2 t = vec2(f.x / 0.62, f.y / 0.78); vec2 ta = fwidth(t) + 1e-4;', 'vec2 t = vec2(f.x / 0.62, f.y / 0.78); vec2 ta = fwF / vec2(0.62, 0.78) + 1e-4;'],
-  ['float pa = fwidth(pb.x) + fwidth(pb.y)', 'float pa = (fwW.x + fwW.z) * 6.5'],
-  ['float px = fwidth(yy) + fwidth(wx);', 'float wxa = dWx.x * 0.83 + dWx.z * 0.57, wxb = dWy.x * 0.83 + dWy.z * 0.57, dyw = 0.112 * cos(wx * 0.07) + 0.095 * cos(wx * 0.19 + 2.0);\n    float px = abs(dWx.y + dyw * wxa) + abs(dWy.y + dyw * wxb) + abs(wxa) + abs(wxb);'],
-  ['vec2 sa = fwidth(st) + 1e-4;', 'vec2 sa = fwF / bs + 1e-4;'],
-];
-export function liftGrad(src) {
-  for (const [a, b] of LIFT) { if (src.split(a).length !== 2) throw new Error('liftGrad: ' + a); src = src.replace(a, () => b); }
-  return src;
-}
-
 export function leanFrag(source, kinds) {
   const s = source.replace(/\/\/[^\n]*/g, '');
   let out = '', i = 0;
