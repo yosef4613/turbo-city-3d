@@ -105,7 +105,8 @@ export const HILL_SIDE = [];
 // העננים + הפסגה (מחברים שתי שורות של הדרך), ותחילת דרך הרכס. מתחילים בשפת הדרך, בגובה שלה
 const E = (id) => w.roads.edges.find((e) => e.id === id).pts;
 const SIDES = [
-  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, flat: 4.5, reach: 14, end: 7, G: 0.18 },
+  // ליד בית השכן (z 812–850, src/shared/homesite.js) הרחוב נשאר בגובה הטבעי מול הכניסה לחניה, והרצועה צרה ולא נוגעת במגרש. המחיר: 34% בירידה אל הדרך (היו 38%)
+  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, flat: 4.5, reach: 14, end: 7, G: 0.34, K: 0.04, w: (z) => (z > 811 && z < 827 ? 40 : 1), r: (z) => (z > 811 && z < 827 ? 4 : z > 807 && z < 850 ? 9 : 14) },
   { name: 'דרך הרכס', pts: E(293), to: 128, flat: 7, reach: 20, end: 13, G: 0.24 },
 ];
 const out = [];
@@ -114,8 +115,8 @@ for (const s of SIDES) {
   setHillRoad(1);
   for (const i of s.both ? [0, 1, n - 2, n - 1] : [0, 1]) T[i] = heightAt(q[i][0], q[i][1]);
   setHillRoad(false);
-  const y = solve(T, s.G, 0.012);
+  const y = solve(T, s.G, s.K || 0.012, q.map((p) => (s.w ? s.w(p[1]) : 1)));
   report(s.name, q, T, y);
-  out.push(`  { flat: ${s.flat}, max: ${s.reach}, end: ${s.end}, data: [ // ${s.name}\n${rowsOf(q.flatMap((p, i) => [R2(p[0]), R2(p[1]), R2(y[i]), s.reach]))}\n  ] },`);
+  out.push(`  { flat: ${s.flat}, max: ${s.reach}, end: ${s.end}, data: [ // ${s.name}\n${rowsOf(q.flatMap((p, i) => [R2(p[0]), R2(p[1]), R2(y[i]), s.r ? s.r(p[1]) : s.reach]))}\n  ] },`);
 }
 fs.writeFileSync(OUT, fs.readFileSync(OUT, 'utf8').replace(/export const HILL_SIDE[^]*$/, `// הרחובות שיוצאים מהדרך: אותה טבלה, מעל הדרך המיושרת\nexport const HILL_SIDE = [\n${out.join('\n')}\n];\n`));

@@ -437,7 +437,8 @@ function makeStrip(data, flat, max, end) {
     if (s < 0) return;
     const d = Math.sqrt(best), R = sr / sw;
     if (d >= R) return;
-    let w = d <= flat ? 1 : 1 - (d - flat) / (R - flat);
+    const f = flat < R - 1 ? flat : R - 1; // טווח צר (ליד בית השכן): גם הרצועה הישרה צרה
+    let w = d <= f ? 1 : 1 - (d - f) / (R - f);
     w = w * w * (3 - 2 * w);
     let e = Math.min(1, (Math.min(s, n - 1 - s) * HILL_STEP) / end);
     e = e * e * (3 - 2 * e);
