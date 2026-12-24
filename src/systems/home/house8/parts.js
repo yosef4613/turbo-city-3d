@@ -27,16 +27,16 @@ export function Q(B, a, b, c, d, out, col, k, bake = 0) {
 export const T3 = (B, a, b, c, out, col, k) => Q(B, a, b, c, c, out, col, k);
 
 // משטח שצמוד לשטח: רשת תאים, כל פינה בגובה ground + lift. skip(cx, cz) — תא שלא מציירים
-export function paveGrid(B, x0, z0, x1, z1, ground, col, k, lift = 0.05, cell = 1.5, skip = null, col2 = null) {
+export function paveGrid(B, x0, z0, x1, z1, ground, col, k, lift = 0.05, cell = 1.5, skip = null, col2 = null, edge = null) { // edge(z) → ה-x של קצה הרשת בצד x0 (כשהוא לא ישר)
   const nx = Math.max(1, Math.round((x1 - x0) / cell)), nz = Math.max(1, Math.round((z1 - z0) / cell));
-  const dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
+  const dx = (x1 - x0) / nx, dz = (z1 - z0) / nz, X = (i, j) => (i === 0 && edge ? edge(z0 + j * dz) : x0 + i * dx);
   const H = [];
-  for (let j = 0; j <= nz; j++) { const row = []; for (let i = 0; i <= nx; i++) row.push(ground(x0 + i * dx, z0 + j * dz) + lift); H.push(row); }
+  for (let j = 0; j <= nz; j++) { const row = []; for (let i = 0; i <= nx; i++) row.push(ground(X(i, j), z0 + j * dz) + lift); H.push(row); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const cx = x0 + (i + 0.5) * dx, cz = z0 + (j + 0.5) * dz;
     if (skip && skip(cx, cz)) continue;
     const c = col2 && hash(i * 13.1 + j * 7.7) > 0.5 ? col2 : col;
-    B.quad([x0 + i * dx, H[j][i], z0 + j * dz], [x0 + i * dx, H[j + 1][i], z0 + (j + 1) * dz], [x0 + (i + 1) * dx, H[j + 1][i + 1], z0 + (j + 1) * dz], [x0 + (i + 1) * dx, H[j][i + 1], z0 + j * dz], [0, 1, 0], c, k);
+    B.quad([X(i, j), H[j][i], z0 + j * dz], [X(i, j + 1), H[j + 1][i], z0 + (j + 1) * dz], [x0 + (i + 1) * dx, H[j + 1][i + 1], z0 + (j + 1) * dz], [x0 + (i + 1) * dx, H[j][i + 1], z0 + j * dz], [0, 1, 0], c, k);
   }
 }
 
