@@ -17,11 +17,11 @@ export function setRoadData(d) { DATA.steps = (d && d.steps) || {}; DATA.jam = (
 const LULL = 26, CALM = 7, EARLY = 0.12; // שניות שקט עד שמקדימים · רווח לפני קטע שהגיע זמנו · התחלת נסיעה
 const JAM = 20, STILL = 34; // שניות בפקק עד שהתנועה מידלדלת · שקט בעמידה עד שמישהו מדבר
 const lullOf = (R) => R.spec.gap || LULL;
-// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–37 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
+// דרך ארוכה או נהג איטי: מפזרים את מה שנשאר עד הסוף (26–48 שנ' בין קטע לקטע), ולא מסיימים הכול בחצי הדרך
 function spread(R, a, sec) {
   if (R.spec.gap) return R.spec.gap;
   let n = 0; for (const x of R.beats) if (!x.done && !x.b.on && x.b.sec == null && (!x.b.phase || x.b.phase === a.phase)) n++;
-  return Math.max(LULL, Math.min(37, sec / (n + 1) - 6));
+  return Math.max(LULL, Math.min(48, sec / (n + 1) - 6));
 }
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clock = (E) => E.tod();
