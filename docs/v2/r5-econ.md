@@ -132,7 +132,9 @@ walkin (חדשה: כל 49 הנכסים, ברגל וברכב) · assets · compan
 | 2ב | הסוף של r5-shops ו-int-21 | 5b3dca16, 747c5a71 | smoke, mall, own, save, apps, signs, assets, walkin, play, check_build |
 | 2ג | r5-shops ‏516d77ad (ויטרינות אמיתיות, שקית ביד, סיבוב קניות) ו-int-21 | 77103cb3 | סבב מלא 26/26 ו-check_build: missions 146, inside 727, rooms 570, save 51, tour 37, play |
 | 3 | r5-careers (89) | ממתין להודעת סיום | התנגשות ב-`economy/index.js` וב-`ui/index.js` |
-| 4 | r5-side-a, r5-side-b (79, 80) | ממתין להודעת סיום | לבדוק שסוגי השלבים נרשמו, לא רק smoke |
+| 4א | r5-side-a (79, 9bdbb2a2) | 9854d6ba | סבב מלא 26/26, וששת הסיפורים מההתחלה עד הסוף |
+| 4ב | r5-side-b (80, 33bfc138) | 0da81a6c, a563da11 | 25 מתוך 26: missions ‏145/146 (m21.s2 נפתר בכפייה פעם אחת; לבד עובר), ו-21 הסיפורים הגלויים. `side_play` לא מכיר ss_page ונהיגה במשאית: 118, book ו-z_truck נבדקים ב-`human/side_city.mjs`. "התרופה מהאוויר" נסתר עד r5-fly |
+| 5 | r5-biz-inside (78): חמשת המקומות החדשים | ממתין להודעת סיום | |
 
 **משחק רצוף** (`tests/economy/play.mjs`): עבודה במונית, הליכה לסוליה, קנייה בלוח שבפנים, הכנסה, שדרוג, יציאה, הליכה של 75 מ' ברחוב לשולחן העיר, וקנייה. בלי קפיצות בין החנויות.
 
