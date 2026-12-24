@@ -269,7 +269,7 @@ function buildLevel(info, level) {
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;
-    for (const k of Object.keys(sub)) B[k].append(sub[k]);
+    for (const k of Object.keys(sub)) { B[k].append(sub[k]); sub[k].release(); }
     S = full;
     if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
     truckSigns(info, B, level);
@@ -287,11 +287,14 @@ function buildLevel(info, level) {
   const wheels = [];
   for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy');
-  return {
+  S.field = null; // רק לבנייה: הפונקציות שלו מחזיקות את כל מאגרי הבנייה (~1.3 מ"ב לדגם), ו-S נשאר במטמון
+  const out = {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
     flame: level === 0 && glows.ex ? buildFlame(glows.ex) : null,
   };
+  for (const k of Object.keys(B)) B[k].release();
+  return out;
 }
 
 // דו־גלגלי: המושב (לזיהוי יוסף על האוכף), בלי מרווחי פחים

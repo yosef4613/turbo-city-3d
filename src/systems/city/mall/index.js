@@ -7,7 +7,7 @@
 // החיבור: שורה אחת ב-city/index.js (withMall), ו-city.api.mall() לבדיקות.
 import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
-import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM } from './plan.js';
+import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM, FRONT } from './plan.js';
 import { buildMall } from './build.js';
 import { levelOf, dealOptions, dealText } from '../rooms/biz_props.js';
 import { createFountain } from './water.js';
@@ -22,6 +22,8 @@ import { createDoors } from '../inside/doors.js';
 import { CATALOG, restItems } from '../inside/catalog.js';
 import { keepMenu } from '../inside/keep_menu.js';
 import { wearShopMenu } from '../../player/wardrobe_menu.js';
+import { seeThrough } from '../../../shared/see_through.js';
+import { buildMallGrounds } from './grounds.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
@@ -59,6 +61,16 @@ export function withMall(lm, { world, env, ctx }) {
   const _door = { x: 0, z: 0, foot: true };
   let entTick = 0;
   try { ent = createEntrance(P); (lm.group || env.group || null)?.add?.(ent.group); if (!ent.group.parent) { const R = api('render'); if (R && R.add) R.add(ent.group); } } catch (e) { ctx.warn('הקניון: הכניסה מבחוץ — ' + (e && e.message)); ent = null; }
+
+  // מבחוץ רואים את הקניון עצמו בכל ארבע הדלתות, ומבפנים את הרחוב של הדלת שנכנסו בה (shared/see_through.js)
+  const SEE = seeThrough(ctx);
+  P.gates.forEach((f, i) => { const o = f.toWorld(0, -FRONT - 0.09); SEE.door('mall-' + i, { key: 'mall', x: o.x, y: f.G + 0.02, z: o.z, nx: -f.v[0], nz: -f.v[1], w: 5.44, h: 3.38 }); });
+  function lookIn() {
+    if (SEE.off || SEE.has('mall') || !LOAD.ready()) return;
+    const V = LOAD.value(), o = P.toWorld(0, 0.02);
+    if (V) SEE.inside('mall', { objs: [V.group], layer: MALL_LAYER, x: o.x, y: P.G, z: o.z, nx: -P.v[0], nz: -P.v[1], w: 5.44, h: 3.38, box: [ATRIUM.x0, ATRIUM.x1, 9, 34], skip: 0.5, alive: () => state === 'out' && LOAD.ready(), pose: () => { V.C.bind(); applyLight(V, tod()); } });
+  }
+  let grounds = null; try { grounds = buildMallGrounds({ world, env }); } catch (e) { ctx.warn('הפיתוח סביב הקניון: ' + (e && e.message)); }
 
   function hint(h) {
     const key = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : '';
@@ -98,7 +110,9 @@ export function withMall(lm, { world, env, ctx }) {
     }
     buildMs = Math.round(performance.now() - t0);
     const R = api('render');
+    { const q = P.gates[gate], o = q.toWorld(0, -SILL - 1); await SEE.street({ x: o.x, y: q.G, z: o.z, nx: -q.v[0], nz: -q.v[1] }); }
     if (R && typeof R.setInterior === 'function') R.setInterior(MALL_LAYER);
+    { const o = P.toWorld(0, -0.75); SEE.panes([{ x: o.x, y: P.G - 0.04, z: o.z, nx: -P.v[0], nz: -P.v[1], w: 24.4, h: 14 }], MALL_LAYER); }
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(P.door.x, 2.4, Math.PI);
@@ -207,6 +221,7 @@ export function withMall(lm, { world, env, ctx }) {
   function swapOut(ov) {
     const R = api('render');
     if (R && typeof R.setInterior === 'function') R.setInterior(0);
+    SEE.panes(null);
     call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
@@ -363,9 +378,9 @@ export function withMall(lm, { world, env, ctx }) {
       q.door.step(dt, _door); // נכנסים בהליכה, בלי כפתור
     }
     if (ent && near < 260 && ++entTick % 60 === 1) ent.light(nightFactor(tod()));
-    LOAD.approach(near);
+    LOAD.approach(near); if (near < 60) lookIn();
     if (hintKey) hint(null);
-    if (state === 'out' && dIn.amount === 0) Z.seen(d);
+    if (state === 'out' && dIn.every((q) => q.door.amount === 0)) Z.seen(near);
   }
   const who = [];
   function stepIn(dt) {
@@ -447,6 +462,7 @@ export function withMall(lm, { world, env, ctx }) {
     // הדלתות בחוץ, אחת לכל צד: הסף, הכיוון החוצה, וכמה פתוחה
     gates: () => dIn.map((q, i) => ({ x: q.x, z: q.z, out: q.out, amount: q.door.amount, locked: q.door.locked, open: ent ? ent.open(i) : null })),
     exit: (o) => exit(o),
+    grounds: () => (grounds ? grounds.sides : []), // הפיתוח בחוץ: ארבעת הצדדים של הבניין (לבדיקות)
     door: () => ({ x: P.doorOut.x, z: P.doorOut.z, nx: -P.v[0], nz: -P.v[1] }), // nx, nz — החוצה
     plan: () => ({ shops: P.shops.map((s) => ({ id: s.id, name: s.name, x: s.x, front: s.front, side: s.side, counter: s.counter || null, items: s.items.length })), foods: P.foods.map((f) => ({ id: f.id, x: f.x })), OX: P.OX, OZ: P.OZ, G: P.G, yaw: P.yaw }),
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)

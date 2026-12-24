@@ -15,6 +15,7 @@ import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE
 import { createWalker, LOWER_Y } from './walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../../core/interior_loader.js';
+import { seeThrough } from '../../../../shared/see_through.js';
 import { walkDoor, arrive } from '../../../../core/walkdoor.js';
 import { createSlideDoors } from '../../../../shared/slide_doors.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
@@ -126,6 +127,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }
     buildMs = Math.round(performance.now() - t0);
     const R = api('render');
+    await SEE.street({ x: P.OX + door.x, y: P.G, z: SILL, nx: N[0], nz: N[1] });
+    SEE.panes([{ x: P.OX + door.in[0], y: P.G + (door.lv ? LOWER_Y : 0) - 0.03, z: P.OZ + door.in[1] - 2.2, nx: N[0], nz: N[1], w: door.lv ? 24 : 70, h: door.lv ? 4 : 13 }], TERMINAL_LAYER);
     if (R && typeof R.setInterior === 'function') R.setInterior(TERMINAL_LAYER);
     else { const cam = call('render', 'camera'); if (cam) cam.layers.set(TERMINAL_LAYER); }
     const cam = call('render', 'camera');
@@ -300,6 +303,13 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   front.group.visible = false;
   if (env && env.extra) env.extra.push(front.group);
   const pose = { x: 0, z: 0, foot: true };
+  // מבחוץ רואים את האולם עצמו, ומבפנים את הרחוב שמול הדלת (shared/see_through.js)
+  const SEE = seeThrough(ctx), seeKey = (q) => (q.lv ? 'terminal-low' : 'terminal');
+  DOORS.forEach((q) => SEE.door(q.id, { key: seeKey(q), x: P.OX + q.x, y: P.G + 0.02, z: P.OZ - 0.08, nx: N[0], nz: N[1], w: 3.96, h: 2.98 }));
+  function lookIn() {
+    if (SEE.off || !LOAD.ready()) return; const V = LOAD.value(); if (!V) return;
+    for (const q of [DOORS[0], TAXI]) if (!SEE.has(seeKey(q))) SEE.inside(seeKey(q), { objs: [V.group], layer: TERMINAL_LAYER, x: P.OX + q.in[0], y: P.G + (q.lv ? LOWER_Y : 0), z: P.OZ + q.in[1] - 0.6, nx: N[0], nz: N[1], w: 3.96, h: 2.98, box: [-26, 26, q.lv ? 4.2 : 12, q.lv ? 18 : 26], skip: 0.7, alive: () => state === 'out' && LOAD.ready(), pose: () => { applyLight(V, tod()); } });
+  }
 
   // ================= יציאה =================
   // to: 'door' (הדלת הראשית) | 'taxi' (דלתות "יציאה · מוניות" של אולם הנחיתות → תחנת המוניות שבחוץ)
@@ -318,6 +328,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   function swapOut(ov, door) {
     leaving = null;
     const R = api('render');
+    SEE.panes(null);
     if (R && typeof R.setInterior === 'function') R.setInterior(0);
     else { const cam = call('render', 'camera'); if (cam) cam.layers.set(0); }
     call('render', 'setCameraOverride', null);
@@ -508,7 +519,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     let d = 1e9; for (const q of DOORS) d = Math.min(d, Math.hypot(p.x - P.OX - q.x, p.z - SILL));
-    LOAD.approach(d); // מתקרבים — הבנייה מתחילה ברקע
+    LOAD.approach(d); if (d < 60) lookIn(); // מתקרבים — הבנייה מתחילה ברקע
     const mode = call('player', 'mode');
     front.group.visible = d < 160;
     pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';

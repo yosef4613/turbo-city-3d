@@ -15,6 +15,7 @@ import { crowdSteps } from './crowd.js';
 import { createDoors } from './doors.js';
 import { createStreetDoor } from './doorway.js';
 import { createOwnerSet, findPlaces, stockOf } from './owner.js';
+import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
 import { nightFactor } from './material.js';
@@ -67,7 +68,7 @@ export function createInside({ env, ctx, shops }) {
     if (near) {
       const d = Math.hypot(near.x - p.x, near.z - p.z);
       if (foot) loader(near).approach(d); // מתחיל לבנות ברקע כשמתקרבים ברגל
-      const w = WD; w.step(dt, { x: p.x, z: p.z, foot }); if (state !== 'out' || w !== WD) return; SD.open(w.amount); // go() נכנס, ומשחרר את הדלת
+      lookIn(near); const w = WD; w.step(dt, { x: p.x, z: p.z, foot }); if (state !== 'out' || w !== WD) return; SD.open(w.amount); // go() נכנס, ומשחרר את הדלת
     }
     if (++tick % 8) return;
     let best = null, bd = NEAR_R * NEAR_R;
@@ -76,11 +77,22 @@ export function createInside({ env, ctx, shops }) {
     leaveDoor(); near = best; if (!best) return;
     const y = doorY(best);
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
-    SD.show(best, y, (entryOf(best.brand) || {}).room); SD.light(tod());
+    SD.show(best, y, (entryOf(best.brand) || {}).room); SEE.door('shop', { key: seeKey(best), x: best.x - best.nx * 0.985, y, z: best.z - best.nz * 0.985, nx: best.nx, nz: best.nz, w: 2.08, h: 2.55 }); SD.light(tod());
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
     WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => (testLock ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
-  function leaveDoor() { if (near) loader(near).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
+  // החנות עצמה מבעד לדלת, והרחוב האמיתי מבפנים (shared/see_through.js). עד שהחדר מוכן — הציור לפי סוג החנות (doorway.js)
+  const SEE = seeThrough(ctx);
+  // העסק של השחקן נראה אחרת בכל רמה ועם עובד — צילום משלו
+  const seeKey = (d) => 'shop:' + d.brand + (d.biz ? ':' + d.biz + ':' + levelOf(d) + (hiredOf(d) ? 'w' : '') : '');
+  function lookIn(d) {
+    const key = seeKey(d), L = loader(d); if (SEE.off || SEE.has(key) || !L.ready()) return;
+    const V = L.value(), E = entryOf(d.brand), def = E && ROOMS[E.room]; if (!V || !def) return;
+    const q = place(d), dx = def.doorX || 0, o = q.toWorld(dx, 0.02);
+    SEE.inside(key, { objs: [V.group], layer: INSIDE_LAYER, x: o.x, y: q.O.y, z: o.z, nx: -q.v[0], nz: -q.v[1], w: 2.1, h: 2.6, box: [-def.W / 2 - dx, def.W / 2 - dx, def.H, def.D], skip: 0.3,
+      alive: () => state === 'out' && L.ready(), pose: () => { V.C.bind(); V.group.position.set(q.O.x, q.O.y, q.O.z); V.group.rotation.y = Math.atan2(-q.u[1], q.u[0]); V.group.updateMatrixWorld(true); lightFor(V); } });
+  }
+  function leaveDoor() { if (near) loader(near).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); if (near) SEE.door('shop', null); near = null; }
   // טעינה אחת לכל מותג (core/interior_loader.js): נבנה ברקע ליד הדלת, ונשאר בזיכרון לביקור הבא — גם בסניף אחר
   const LOADERS = new Map();
   // העסק של השחקן (d.biz) נבנה לפי רמת השדרוג שלו (upgrade.js); סניפים אחרים של אותו מותג נשארים ברמה 0
@@ -116,8 +128,10 @@ export function createInside({ env, ctx, shops }) {
       T.group.position.set(T.O.x, T.O.y, T.O.z); T.group.rotation.y = Math.atan2(-T.u[1], T.u[0]); T.group.updateMatrixWorld(true);
       call('render', 'add', T.group);
     } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); T = null; L.release(); L.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
-    T.ms.enter = Math.round(performance.now() - t0);
+    const took = (T.ms.enter = Math.round(performance.now() - t0)); // נשמר בצד: אפשר לצאת (משימה, קפיצה) עוד לפני שהמעבר נגמר, ואז T כבר ריק
+    if (d.x != null) await SEE.street({ x: d.x - d.nx * 0.6, y: T.O.y, z: d.z - d.nz * 0.6, nx: d.nx, nz: d.nz });
     call('render', 'setInterior', INSIDE_LAYER);
+    { const o = T.toWorld(0, -0.45); SEE.panes(d.x != null ? [{ x: o.x, y: T.O.y - 0.03, z: o.z, nx: -T.v[0], nz: -T.v[1], w: def.W + 9, h: 5 }] : null, INSIDE_LAYER); }
     const cam = call('render', 'camera'); if (cam) { T.near = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(def.doorX || 0, 1.75, Math.PI); // יותר מ-1.5 מ' מהסף: הדלת דרוכה מיד, גם מי שמסתובב ויוצא
     T.view = createInteriorView(ctx, { noShade: true,
@@ -129,7 +143,7 @@ export function createInside({ env, ctx, shops }) {
     T.crowd.place(0, 1); state = 'in'; said = false; sayT = 0; frameIn(0);
     ov.uncover(); await settled(ctx);
     ov.close(Math.max(0, MIN_SHOW - (performance.now() - t0)));
-    ctx.emit('inside:entered', { brand: d.brand, name, ms: T.ms.enter });
+    ctx.emit('inside:entered', { brand: d.brand, name, ms: took });
     return true;
   }
   // איפה החדר עומד בעולם: בתוך הבניין (מאחורי הדלת), בגובה הרצפה. v — פנימה
@@ -190,7 +204,7 @@ export function createInside({ env, ctx, shops }) {
     return { x, z, h: Math.atan2(tx, -tz), narrow: true };
   }
   function swapOut(ov) {
-    call('render', 'setInterior', 0); call('render', 'setCameraOverride', null);
+    call('render', 'setInterior', 0); SEE.panes(null); call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera'); if (cam && T.near != null) { cam.near = T.near; cam.updateProjectionMatrix(); }
     const d = T.d, V = T; T = null;
     if (V.out) V.out.dispose(); if (V.view) { V.view.release(); V.view = null; } V.crowd.detach(); call('render', 'remove', V.group); V.L.release();
@@ -300,12 +314,15 @@ export function createInside({ env, ctx, shops }) {
     if (I.pressed('action')) { I.consume('action'); if (a.run) a.run(); else open(a.menu()); }
   }
   function frameIn(dt) {
-    const M = insideMats(), U = M.U, nf = nightFactor(tod()), c = skyColors(tod());
-    U.uNight.value = nf; U.uSkyC.value.copy(c.horizon).lerp(c.zenith, 0.4); U.uTime.value = ctx.clock ? ctx.clock.t : 0;
-    T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
+    lightFor(T);
     const m = ctx.input.mouse ? ctx.input.mouse() : null, W = T.walker, st = W.st; if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated;
     T.view.frame(wst, dt || 1 / 60); const cam = call('render', 'camera'); if (cam) { T.group.worldToLocal(_c.copy(cam.position)); T.set.frame(dt || 0, tod(), _c.x, _c.z, st.x, st.z); } T.crowd.frame(st.seated);
+  }
+  function lightFor(T) {
+    const M = insideMats(), U = M.U, nf = nightFactor(tod()), c = skyColors(tod());
+    U.uNight.value = nf; U.uSkyC.value.copy(c.horizon).lerp(c.zenith, 0.4); U.uTime.value = ctx.clock ? ctx.clock.t : 0;
+    T.hemi.intensity = 1.5 - 0.35 * nf; T.sun.intensity = 1.1 - 0.4 * nf;
   }
   return {
     prewarm() { try { doors(); if (DOORS && DOORS.length) taken(DOORS[0]); } catch (e) { ctx.warn('הדלתות: ' + (e && e.message)); } }, // הרשימה (~20 מ"ש) נבנית מאחורי מסך הטעינה, ולא בצעד הראשון של המשחק

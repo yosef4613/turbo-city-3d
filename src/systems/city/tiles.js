@@ -3,6 +3,7 @@
 // רץ ב-Worker (tiles_worker.js) במקביל לשאר עליית המשחק; בלי Worker — אותה פונקציה בחוט הראשי, בחתיכות.
 // שכבה = { p, n, c, f, q, count } (המערכים של Geo — geo.js; יכולים להיות ארוכים מ-count).
 import { cellsOf, wallPairs } from './occlusion.js';
+import { free } from '../../shared/free.js';
 
 const VERT = 0, HTHIN = 1, HWIDE = 2;       // קרקע: אנכי · אופקי צר · אופקי רחב
 const SMALL = 1, MIDT = 2, HUGE = 3;        // "שאר הקירות": קטן · דק · רחב (ופנסים/נורות)
@@ -158,7 +159,9 @@ function indexed(B) {
     }
     idx[i] = j;
   }
-  return { p: p.slice(0, m * 3), nor: nor.slice(0, m * 3), col: col.slice(0, m * 3), f: f.slice(0, m * 2), q: q.slice(0, m * 4), i: m <= 65535 ? Uint16Array.from(idx) : idx };
+  const out = { p: p.slice(0, m * 3), nor: nor.slice(0, m * 3), col: col.slice(0, m * 3), f: f.slice(0, m * 2), q: q.slice(0, m * 4), i: m <= 65535 ? Uint16Array.from(idx) : idx };
+  free(p, nor, col, f, q); if (out.i !== idx) free(idx);
+  return out;
 }
 
 /**
