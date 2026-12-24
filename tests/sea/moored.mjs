@@ -64,18 +64,29 @@ await ev(() => {
         if (c > 0) for (const [a, b] of [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4], [2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8]]) { const wet = W.heightAt(x + a, z + b) < -0.9 && !(G(x + a, z + b) > 0.3); if (!wet) c = Math.min(c, Math.hypot(a, b)); }
         F[j * N + i] = c;
       }
-      const need = Math.min(s.B / 2 + 0.4, 2.7), S0 = 65 * N + 65, g = new Float32Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1), open = [[0, S0]]; g[S0] = 0; let end = -1;
-      const free = (k, i, j) => { const q = D(s, o[0] + i, o[1] + j); return q < 1 || F[k] >= (q < s.L ? Math.min(need, Math.max(1.1, s.B / 2 - 0.3)) : need); }; // ליד המקום עצמו הסירה צמודה לרציף
+      const need = Math.min(s.B / 2 + 0.4, 2.7), tries = [];
+      const free = (k, i, j) => { const q = D(s, o[0] + i, o[1] + j); return F[k] >= (q < s.L ? Math.min(need, Math.max(1.1, s.B / 2 - 0.3)) : need); }; // ליד המקום עצמו הסירה צמודה לרציף
       this.see = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i <= n; i++) { const a = Math.round(x0 + ((x1 - x0) * i) / n - o[0]), b = Math.round(z0 + ((z1 - z0) * i) / n - o[1]); if (a < 0 || b < 0 || a >= N || b >= N || (F[b * N + a] < Math.max(1.1, s.B / 2 - 0.3) && D(s, o[0] + a, o[1] + b) >= 1)) return false; } return true; };
+      // יוצאים ישר — עם החרטום או עם הירכתיים, מה שפנוי — ורק אחר כך פונים (סירה לא זזה הצידה)
+      for (const d of [1, -1]) {
+      // ישר עד שיש מקום גם לירכתיים (בפנייה הן נעות אל הרציף)
+      let r0 = d * (s.L / 2 + 2.5); for (let q = s.L / 2 + 2.5; q < s.L / 2 + 16; q += 1) { const a = Math.round(65 + Math.sin(s.h) * q * d), b = Math.round(65 - Math.cos(s.h) * q * d), f = F[b * N + a]; if (f < 1.1) break; r0 = d * q; if (f >= Math.min(need + 1.4, 2.7)) break; }
+      const i0 = Math.round(65 + Math.sin(s.h) * r0), j0 = Math.round(65 - Math.cos(s.h) * r0), S0 = j0 * N + i0;
+      if (F[S0] < Math.max(1.1, s.B / 2 - 0.3) || !this.see(s.x, s.z, o[0] + i0, o[1] + j0)) continue;
+      const g = new Float32Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1), open = [[0, S0]]; g[S0] = 0; let end = -1;
       while (open.length) {
         let b = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[b][0]) b = i;
         const [d, k] = open[b]; open[b] = open[open.length - 1]; open.pop(); if (d > g[k] + 1e-3) continue;
         const i = k % N, j = (k / N) | 0; if (Math.hypot(i - 65, j - 65) > 40 && F[k] >= Math.min(need + 1, 2.7)) { end = k; break; }
         for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { if (!a && !c) continue; const ii = i + a, jj = j + c; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const q = jj * N + ii; if (!free(q, ii, jj)) continue; const w = Math.hypot(a, c) * (1 + 3 * Math.max(0, 5 - F[q]) / 5); if (g[k] + w < g[q]) { g[q] = g[k] + w; prev[q] = k; open.push([g[q], q]); } }
       }
-      if (end < 0) return null;
+      if (end < 0) continue;
       const out = []; for (let k = end; k >= 0; k = prev[k]) out.unshift([o[0] + (k % N), o[1] + ((k / N) | 0)]);
-      return out;
+      for (let q = Math.floor(Math.abs(r0)); q >= 0; q--) out.unshift([s.x + Math.sin(s.h) * q * d, s.z - Math.cos(s.h) * q * d]);
+      tries.push([g[end], out]);
+      }
+      tries.sort((a, b) => a[0] - b[0]);
+      return tries.length ? tries[0][1] : null;
     },
   };
 });
@@ -133,7 +144,7 @@ async function sail(id, goal = 30, max = 4800) {
         if (still > 150) { back = !back; flip = back ? 260 : 120; still = 0; }
         const er = back && flip <= 0 ? cls(a - p.heading - Math.PI) : e, dir = back ? -er : er, // בנסיגה מתקיעה מסובבים את החרטום אל הדרך
           j2 = Math.min(W.length - 1, j + 12), bend = Math.abs(cls(Math.atan2(W[j2][0] - W[j][0], -(W[j2][1] - W[j][1])) - a)), on = (k) => now.includes(k), want = [];
-        const lim = Math.abs(er) > 0.4 || bend > 0.5 ? 2.6 : 5, go = back ? 'KeyS' : 'KeyW';
+        const lim = Math.abs(er) > 0.4 || bend > 0.5 ? 2.2 : 5, go = back ? 'KeyS' : 'KeyW';
         if (Math.abs(p.speed) < (on(go) ? lim + 0.8 : lim - 0.8)) want.push(go);
         const w = dir > 0 ? 'KeyD' : 'KeyA'; if (Math.abs(er) > (on(w) ? 0.05 : 0.15)) want.push(w);
         if (want.length !== now.length || want.some((k) => !on(k))) return { want };

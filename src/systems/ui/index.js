@@ -788,7 +788,7 @@ export default function create() {
         phone,
         applyPrompt,
         on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); },
-        state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt }),
+        state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt && !st.extPrompt.soft }),
       });
       U.placeNear = () => placeNear();
       subWho = h('span', { class: 'who' });

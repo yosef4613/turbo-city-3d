@@ -879,7 +879,7 @@ function stepBoat(v, dt, E, ctl) {
       // b.turn (סירות הדיג, מנוע חיצוני): קצב הסיבוב המלא ברד'/שנ', כבר מ-28% מהמהירות — פנייה הדוקה בשיט איטי (מקור: 074a physics, auth)
       const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60
         // r6-moored: סירות החנות — בשיט איטי המנוע מסובב אותן הדוק (יציאה מבין הרציפים), ומ-4 עד 9 מ"ש זה נעלם
-        + (info.shop ? 0.75 * info.turnK * clamp(Math.abs(vf) / 1.5, 0, 1) * clamp((9 - Math.abs(vf)) / 5, 0, 1) : 0);
+        + (info.shop ? 0.75 * Math.max(info.turnK, 0.75) * clamp(Math.abs(vf) / 1.2, 0, 1) * clamp((9 - Math.abs(vf)) / 5, 0, 1) : 0);
       const yawT = -steer * tk * s.I[1] * yaw * sgn(vf || 1) * inW;
       _T.addScaledVector(up, yawT);
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);

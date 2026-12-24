@@ -511,7 +511,10 @@ function registerDock(v, d, B) {
 }
 
 // איפה קשורה כל סירה: ליד המזח, במים עמוקים מספיק, בלי לגעת במזח או בסירה של השכן (גם מהענף שממול); אין מקום — סירה קטנה יותר
-function boatPlan(plan) {
+// r6-moored: מזחים ששתי הגדות שלהם נפגשות סוגרים "כיס" — סירה שם לא יכולה לצאת לים. 0 — מזח בלי סירה; [סוג, צד, דחיפה] — מקום שיוצאים ממנו.
+// חושב פעם אחת במילוי הצפה על האי (רוחב הסירה ועוד 0.75 מ' לכל צד); המפה קבועה, ולכן כאן יש רק התוצאה
+const BOAT_FIX = { 53: 0, 79: 0, 91: [1, -1, 5], 98: 0, 107: [3, -1, 0], 108: 0, 118: 0, 135: 0, 136: 0, 145: [2, 1, 1.5] };
+export function boatPlan(plan) {
   const rects = [], out = new Map(), lines = plan.docks.map((d) => { const v = plan.lots[d.lot], F = lotFrame(v, 1), D = dockLine(v, d); return { d, v, F, D }; });
   const rect = (F, c, hu, hv) => ({ c, F, hu, hv });
   const hit = (A, B) => {
@@ -524,9 +527,10 @@ function boatPlan(plan) {
   };
   for (const { v, F, D } of lines) rects.push(rect(F, frameXZ(F, 0, (D.v0 + D.v1 + (v.tip ? 3 : 0)) / 2), v.tip ? 3 : DOCK.w, (D.v1 + (v.tip ? 3 : 0) - D.v0) / 2));
   lines.forEach(({ d, v, F, D }, i) => {
-    if (!d.boat) return;
+    const fix = BOAT_FIX[v.id];
+    if (!d.boat || fix === 0) return;
     const pref = hash1(v.id * 5) < 0.5 ? 1 : -1;
-    for (const kind of [d.boat, 1]) for (const s of [pref, -pref]) for (const push of [0, 1.5, 3]) {
+    for (const kind of fix ? [fix[0]] : [d.boat, 1]) for (const s of fix ? [pref * fix[1]] : [pref, -pref]) for (const push of fix ? [fix[2]] : [0, 1.5, 3]) {
       const k = v.tip && kind === 3 ? 1.3 : 1, L = BOAT_L[kind] * k, hw = BOAT_B[kind] * k, off = (v.tip ? 3 : DOCK.w) + hw + 0.45;
       const vc = Math.max(D.v1 - L / 2 + (v.tip ? 2.5 : 1), 13.3 + L / 2 + (v.tip ? 5 : 0)) + push, c = frameXZ(F, s * off, vc), R = rect(F, c, hw, L / 2);
       if (Math.min(...[-0.5, 0, 0.5].map((t) => -palmDist(...frameXZ(F, s * (off + hw), vc + t * L)))) < 1) continue;

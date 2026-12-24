@@ -43,6 +43,18 @@ export default function create() {
     }
     return best;
   }
+  // סירה שמישהו אחר הציב ליד הרציף (משימה) — קודמת לכל סירה חונה: עד 6 מ' מהדופן שלה E הוא אליה
+  function theirs(x, z) {
+    let best = null, bd = 6;
+    for (const v of V().list()) {
+      if (v.driver !== 'none' || (v.x - x) ** 2 + (v.z - z) ** 2 > 400 || V().isLocked(v.id) || mine.some((m) => m.vid === v.id)) continue;
+      const sp = V().spec(v.type);
+      if (!sp || sp.kind !== 'boat') continue;
+      const d = moorDist({ x: v.x, z: v.z, h: v.heading, L: sp.len, B: sp.w }, x, z);
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best;
+  }
   const custom = (s) => ({ stripe: s.stripe, up: { fishing: (BY_VTYPE[s.type] || {}).fish0 || 0 } });
   // ---------- עלייה ----------
   function swap(s) {
@@ -57,6 +69,7 @@ export default function create() {
   function take(x, z, y) {
     const s = near(x, z, y), r = beside(x, z, y);
     if (r && (!s || r.d < moorDist(s, x, z))) return r.v.id;
+    const m = s && theirs(x, z); if (m) return m.id;
     if (!s) { rental(x, z); return null; }
     if (!V().boatGeo(s.type, null)) { pend = { s, t: 0 }; return null; } // הדגם עוד נבנה ב-Worker (עשיריות שנייה) — עולים כשהוא מוכן
     return swap(s);
@@ -95,9 +108,10 @@ export default function create() {
   function onFoot(p) {
     want = near(p.x, p.z, p.y);
     const b = beside(p.x, p.z, p.y), real = b && (!want || b.d < moorDist(want, p.x, p.z)) ? b.v : null, L = MOOR.list();
-    if (real) want = null;
+    const m = want && theirs(p.x, p.z);
+    if (real || m) want = null;
     const car = (want || real) && V().nearest(p.x, p.z, 5, (v) => (v.driver === 'none' || v.driver === 'ai') && !V().isLocked(v.id) && !mine.some((m) => m.vid === v.id)); // רכב ליד — E נכנס אליו
-    hint(car || call('player', 'controlEnabled') === false ? '' : want ? 'לעלות על ' + nameOf(want.type) : real ? 'לעלות על ' + nameOf(real.type) : '');
+    hint(car || m || call('player', 'controlEnabled') === false ? '' : want ? 'לעלות על ' + nameOf(want.type) : real ? 'לעלות על ' + nameOf(real.type) : '');
     // הדגם מראש: הסירה הקרובה עם הצבע שלה, ואחריה הסוגים שבסביבה
     if (want) V().boatGeo(want.type, custom(want));
     if (tick % 30 === 0) for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.on && Math.abs(s.x - p.x) < PRELOAD && Math.abs(s.z - p.z) < PRELOAD && !V().boatGeo(s.type, null)) break; }
