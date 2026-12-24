@@ -349,7 +349,7 @@
    },
    "steps": [
     {
-     "id": "m28.s1",
+     "id": "m28.s1", "failSayReason": "time", "failSay": {"kind": "call", "lines": [{"id": "m28.f1", "char": "shabtai", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה."}]},
      "type": "deliver",
      "stage": "m28_gear",
      "hint": "הבא את גלגל השיניים משדה התעופה למגדלור",

@@ -61,7 +61,7 @@
      "prop": {"kind": "sack", "label": "שק חול", "count": 3, "gap": 0.55, "dropLabel": "הדוכנים בשוק"}
     },
     {
-     "id": "m21.s3",
+     "id": "m21.s3", "failSayReason": "damage", "failSay": {"kind": "call", "lines": [{"id": "m21.f1", "char": "rivi", "text": "הגנרטור חטף מכה. יעקב מצא עוד אחד. אל תשאל מאיפה. שוב, ולאט יותר."}]},
      "type": "deliver",
      "hint": "הבא גנרטור מהנמל לבית החולים",
      "pickup": {"x": 1301, "z": 2586, "approx": true, "near": "port_gate", "label": "הכניסה הצפונית לנמל"},
@@ -109,7 +109,7 @@
    "fail": {
     "kind": "call",
     "lines": [
-     {"id": "m21.11", "char": "rivi", "text": "לא הספקנו. המים עלו, אבל עוד אפשר להציל. שוב, מההתחלה."}
+     {"id": "m21.f2", "char": "rivi", "text": "לא הספקנו. המים עלו, אבל עוד אפשר להציל. שוב."}
     ]
    }
   },
@@ -242,7 +242,7 @@
    },
    "steps": [
     {
-     "id": "m23.s1",
+     "id": "m23.s1", "failSayReason": "time", "failSay": {"kind": "radio", "lines": [{"id": "m23.f1", "char": "nahum", "text": "הקרח בצידנית נמס. בבית החולים כבר ממלאים חדשה. אני מחכה לך במרינה."}]},
      "type": "deliver",
      "hint": "קח את התרופות מבית החולים למרינה",
      "stage": "m23_cooler",
