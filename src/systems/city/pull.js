@@ -218,6 +218,7 @@ export class PullSet {
     this.surfaces = [...known, ...this.extra].sort((a, b) => a - b);
     const full = typeof location !== 'undefined' && new URLSearchParams(location.search).get('leanpull') === '0'; // ‏?leanpull=0 — השיידר המלא (להשוואה)
     this.material = pullMaterial(base, texU, map || _white(), 'city', full ? null : this.surfaces);
+    this.fullMaterial = () => pullMaterial(base, texU, map || _white(), 'city'); // לבדיקה: השיידר המלא על אותה רשת
     const p = pullMesh(PC, this.cap, this.material, pullDepthMaterial(texU, 'city'), name || 'city-pull');
     this.mesh = p.mesh; this.row = p.row;
     Object.defineProperty(this.mesh.userData, 'pull', { value: this, enumerable: false }); // לבדיקות ולצילומים (מציאת פריטים לפי סוג; לא נכנס ל-JSON)
