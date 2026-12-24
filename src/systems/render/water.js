@@ -23,6 +23,7 @@ import { PALM_POLYS } from '../../shared/palm.js';
 import { atmoUniforms } from './atmo.js';
 import { normalPixels } from './water_normal.js';
 import { buildSectors, sectorRange } from './water_cull.js';
+import { free } from '../../shared/free.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
 // מעל פני הים של המחולל: מונע "הבהוב" מול משטחים שטוחים בגובה 0 (קרקע הגיבוי, הים השטוח שלה ב-0.05)
@@ -102,6 +103,7 @@ function bakeShore(R, G, N, k, lakes) {
     out[q + 2] = w ? Math.round(Math.sqrt((sea + (riv - sea) * r) / DEEP) * 255) : 0;
     out[q + 3] = Math.round(beach[n] * 255);
   }
+  free(dist, beach);
   return out;
 }
 

@@ -9,6 +9,7 @@ import { farFromWater, isWater as terrainWater } from '../../shared/terrain.js';
 import { TB } from '../../shared/bigbridges.js';
 import { drain } from '../../shared/slice.js';
 import { hypot2 } from '../../shared/hypot.js';
+import { free } from '../../shared/free.js';
 
 export const ROAD_LIFT = 0.1;     // הכביש מעל הקרקע
 export const BANK_W = 0.8;       // רוחב הסוללה שמחברת את גב המדרכה לקרקע (פרברים וגבעות)
@@ -822,7 +823,7 @@ class FootGrid {
     if (area < 1e-4) return;
     const t = this.n++;
     if (t >= this.ring.length) {
-      const d = new Float64Array(this.d.length * 2); d.set(this.d); this.d = d;
+      const d = new Float64Array(this.d.length * 2); d.set(this.d); free(this.d); this.d = d;
       const r = new Uint8Array(this.ring.length * 2); r.set(this.ring); this.ring = r;
     }
     const d = this.d, o = t * FT;
@@ -836,7 +837,7 @@ class FootGrid {
       for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
         const e = this.ne++;
         if (e >= this.item.length || e >= this.last.length) {
-          const big = (a) => { const b = new Int32Array(e * 2); b.set(a); return b; };
+          const big = (a) => { const b = new Int32Array(e * 2); b.set(a); free(a); return b; };
           this.item = big(this.item); this.next = big(this.next); this.last = big(this.last);
         }
         this.item[e] = t; this.next[e] = -1;

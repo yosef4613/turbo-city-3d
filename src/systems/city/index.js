@@ -23,6 +23,7 @@ import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
+import { seeThrough } from '../../shared/see_through.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import * as brands from './brands.js';
@@ -136,6 +137,7 @@ export default function create() {
   let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
+  let SEE = null;
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
   let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
@@ -457,6 +459,7 @@ export default function create() {
     // הפארקים (parks/): info() — רחבות, אגמים, גני שעשועים וכמה ילדים בתמונה (r4-gfx-nature)
     parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
+    see: () => (SEE ? SEE.info() : null), // הצילומים של הפנים והרחוב (shared/see_through.js) — לבדיקות
     mall: () => (lm && lm.mall) || null,
     // בית הכנסת הגדול (city/synagogue): inside(), enter(), exit(), door(), curb(), inLot(x, z), info() — או null
     synagogue: () => (lm && lm.synagogue) || null,
@@ -1463,6 +1466,7 @@ export default function create() {
       lm = await (await import('../fishing/places/index.js')).withFishingPlaces(lm, { world, env, ctx }); // בריכת הדיג, מזח הדיג, עמדות ומתלי רשתות (r5-fish-look)
       mark();
       await breathe();
+      SEE = seeThrough(ctx); SEE.init(); // רואים את הפנים מבחוץ ואת הרחוב מבפנים: החומר בסצנה לפני הקומפילציה שמאחורי מסך הטעינה
       env.kinds = await takePrebuilt('city.kinds'); // הדגמים של התפאורה — נבנו ב-Worker מתחילת הטעינה (street/kinds_job.js); null — נבנים כאן
       if (env.kinds) for (const t of Object.keys(env.kinds.yard)) CAR_RAW.set(t, env.kinds.yard[t]);
       props = buildProps(world, net, signalHeads, env, mats);
@@ -1612,6 +1616,7 @@ export default function create() {
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
       if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
+      if (SEE && cam) { if (cam.layers.mask === 1) SEE.frame(cp.x, cp.z); else SEE.frameIn(); }
       if (civicDoors && cp) civicDoors.see(cp.x, cp.z, lm && lm.rooms && lm.rooms.doorOpen ? (id) => lm.rooms.doorOpen(id, 'main') : null);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")

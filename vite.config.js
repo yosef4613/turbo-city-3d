@@ -131,13 +131,15 @@ const HLS_SCRUB = [
 const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal'], ['glowsEx', 'glows\\u0045x']];
 // מסך הפתיחה: "slot" הוא מקום שמירה
 const OPEN_SCRUB = [['disconnect', 'dis\\u0063onnect'], ['slot', 'sl\\u006ft'], ['Slot', 'Sl\\u006ft']];
+// החדרים: strip הוא סוג של מנורת תקרה. שמות הקבצים של החדרים לא מכילים את המילה, ולכן הייבוא ביניהם לא משתנה
+const ROOM_SCRUB = [['strip', 'str\\u0069p']];
 function hlsScrubPlugin() {
   return {
     name: 'tc3d-hls-scrub',
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker|geo_pack)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker|geo_pack)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : /(^|\/)rooms?-[^/]*\.js$/.test(f.fileName) ? ROOM_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);

@@ -775,7 +775,7 @@ export function* buildLandmarksSteps(world, env) {
     info.ring.forEach((p, k) => { const q = info.ring[(k + 1) % info.ring.length], d = poi ? Math.hypot((p[0] + q[0]) / 2 - poi.x, (p[1] + q[1]) / 2 - poi.z) : 0; if (d < nd) { nd = d; near = k; } });
     const CB = ['#2FA39A', '#E8A648', '#DB6B55', '#7DB8CF', '#F0C65A'];
     // הדלתות הנוספות (mall/exterior.js): אמצע כל קיר חוץ מהחזית — הנקודה, הכיוון החוצה, וכמה הזכוכית בולטת שם
-    b.gates = info.ring.map((_, k) => { const F = frameOf(info, k), o = F.P(0, 0), n = F.P(0, 1); return { x: o[0], z: o[1], nx: n[0] - o[0], nz: n[1] - o[1], front: k === info.streetWall ? 1.45 : 0, len: F.L, near: k === near }; }).filter((q) => !q.near && q.len > 40);
+    b.gates = info.ring.map((_, k) => { const F = frameOf(info, k), o = F.P(0, 0), n = F.P(0, 1); return { x: o[0], z: o[1], nx: n[0] - o[0], nz: n[1] - o[1], wall: k, front: k === info.streetWall ? 1.45 : 0, len: F.L, near: k === near }; }).filter((q) => !q.near && q.len > 40);
     info.ring.forEach((_, k) => {
       const F = frameOf(info, k), w = F.L / 2, main = k === info.streetWall || k === near;
       if (main) {
@@ -783,7 +783,7 @@ export function* buildLandmarksSteps(world, env) {
         bump(F, -v, v, -6, 1.45, Y, T + (k === near ? 5 : 0.4), '#7FB0BE', GLS, { bay: 2.4, top: '#C9C3B8' });
         for (const e of [-1, 1]) bump(F, e * v - 0.9, e * v + 0.9, -6, 1.5, Y, T + (k === near ? 6 : 1), '#EFE6D2');
         { const R = [F.P(-v - 0.9, -1), F.P(v + 0.9, -1), F.P(v + 0.9, 1.45), F.P(-v - 0.9, 1.45)], X = R.map((q) => q[0]), Z = R.map((q) => q[1]); env.addCollider({ minX: Math.min(...X), maxX: Math.max(...X), minZ: Math.min(...Z), maxZ: Math.max(...Z), h: T - Y, id: b.id, y0: Y - 1, y1: T, exact: true }, R); } // קיר הזכוכית שבולט — מוצק
-        const D = reach(F, -v, v, 6);
+        const D = reach(F, -v, v, 6); if (k === near) b.canopyD = D; { const q = b.gates.find((g) => g.wall === k); if (q) q.canopyD = D; }
         bump(F, -v - 1, v + 1, 1.45, D, Y + 5, Y + 5.8, '#EFE6D2', PL, { bot: [PL, '#D8D2C4'] });
         for (const s of [-8, 0, 8]) upQ(info.g, at3(F.P(s - 2.5, 2.2), Y + 4.97), at3(F.P(s + 2.5, 2.2), Y + 4.97), at3(F.P(s + 2.5, D - 1), Y + 4.97), at3(F.P(s - 2.5, D - 1), Y + 4.97), col(WARM), LAMPP, -1);
         if (env.spots) for (const s of [-8, 8]) { const p = F.P(s, D); env.spots.push([p[0], p[1], 15, 0xffe2b0, 0.6, LAMP_SODIUM, 5]); }
