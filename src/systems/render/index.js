@@ -1041,6 +1041,9 @@ export default function createRender() {
       {
         // GPU בתוכנה → מתחילים באיכות low (אפשר לשנות בהגדרות; ?rq=high כופה רמה התחלתית — לצילומים)
         const gl = renderer.getContext();
+        // three שואל את הכרטיס על אלה בהעלאה הראשונה — באמצע ההידור, והחוט הראשי מחכה לו. כאן: ערכי ברירת המחדל נכנסים לזיכרון של three מראש
+        for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES]) renderer.state.pixelStorei(k, 0);
+        renderer.capabilities.getMaxAnisotropy();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
         // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
