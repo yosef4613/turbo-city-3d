@@ -17,7 +17,7 @@ function mesh(P, k) {
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
 }
-export function floorNow(P) { return { main: mesh(P, 'm'), glass: mesh(P, 'g'), map: read(P, 'map', Uint8Array, { signed: false }), grid: P.H.grid, parts: P.H.parts, stair: P.H.stair }; }
+export function floorNow(P) { return { main: mesh(P, 'm'), glass: mesh(P, 'g'), map: read(P, 'map', Uint8Array, { signed: false }), wall: read(P, 'wall', Uint8Array, { signed: false }), wsize: P.H.wall, grid: P.H.grid, parts: P.H.parts, stair: P.H.stair }; }
 export const floorData = async (text) => floorNow(await openPack(text));
 
 // האטלס: פענוח ה-WebP ופריסה לשכבות (פיקסלים בלבד; הטקסטורה עצמה נוצרת בחוט הראשי)
@@ -33,13 +33,15 @@ export function atlasTexture(T) {
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
-// מפת האור של הרצפות: שתי הקומות זו מעל זו
-export function lightMap(A, B) {
-  const { W, H } = A.grid, d = new Uint8Array(W * H * 2 * 4); let o = 0;
-  for (const F of [A, B]) for (let i = 0; i < W * H; i++, o += 4) { d[o] = F.map[i * 3]; d[o + 1] = F.map[i * 3 + 1]; d[o + 2] = F.map[i * 3 + 2]; d[o + 3] = 255; }
-  const t = new THREE.DataTexture(d, W, H * 2, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+// מפות האור — רצפות (7 ס"מ לתא) וקירות ותקרות חלקים (10 ס"מ לתא): שתי הקומות זו מעל זו
+function stack(W, H, L) {
+  const d = new Uint8Array(W * H * 4); let o = 0;
+  for (const a of L) for (let i = 0; i < a.length; i += 3, o += 4) { d[o] = a[i]; d[o + 1] = a[i + 1]; d[o + 2] = a[i + 2]; d[o + 3] = 255; }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   return t;
 }
+export const lightMap = (A, B) => stack(A.grid.W, A.grid.H * 2, [A.map, B.map]);
+export const wallMap = (A, B) => stack(A.wsize[0], A.wsize[1] + B.wsize[1], [A.wall, B.wall]);
 
 // ---------- החלקים שזזים: דלתות (לבד, כשמתקרבים) וארונות/מגירות (E) ----------
 // כל חלק: par (מטריצה 4×4 לפי עמודות), pos (הציר), והתנועה k ב-a. הקודקודים שמורים במצב הסגור, ולכן המטריצה כאן = M(t) · M(0)⁻¹

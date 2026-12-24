@@ -1,6 +1,6 @@
 // בית השכן (גרסה 7) מבפנים — חומר אחד לשתי הקומות, בלי אורות חיים. בסיס: MeshBasic, כמו shared/interior_surf.js, ואותם צבעי אור לפי השעה.
 //   · הטקסטורות — שכבות של אטלס אחד (sampler2DArray, ‏256×256), והצבע לכל קודקוד.
-//   · האור אפוי מראש בקרניים (tools/haneviim/bake.mjs): נורות ואור יום בנפרד, לכל קודקוד, ולרצפה — מפה של 7 ס"מ לתא. לכן יום ולילה רק מחליפים משקלים.
+//   · האור אפוי מראש בקרניים (tools/haneviim/bake.mjs): נורות ואור יום בנפרד, לכל קודקוד; לרצפה, לקירות ולתקרות החלקים — מפות של 7 ו-10 ס"מ לתא. לכן יום ולילה רק מחליפים משקלים.
 //   · הדלתות והארונות הם חלק מאותה רשת: לכל חלק מטריצה בטקסטורה קטנה (uPt), והקודקוד קורא אותה. אין קריאת ציור לכל דלת.
 import * as THREE from 'three';
 import { OCC_KEY, OCC_W_UNIFORMS, occBody } from '../../../shared/interior_cam.js';
@@ -45,6 +45,8 @@ const FH = /* glsl */`
 uniform highp sampler2DArray uTx;
 uniform sampler2D uMp;
 uniform vec4 uMpR;
+uniform sampler2D uWl;
+uniform vec2 uWlR;
 uniform float uDay;
 uniform float uGain;
 uniform float uGlass;
@@ -72,6 +74,7 @@ base *= mix(0.62, 1.0, smoothstep(0.2, 0.8, dot(base, vec3(0.3, 0.55, 0.15)))); 
 vec2 E = vE.xy;
 float ao = uGlass > 0.5 ? 1.0 : vE.w;
 if (vE.z > 0.98) { vec3 m7 = texture2D(uMp, vec2((vLoc.x - uMpR.x) * uMpR.z, ((vLoc.z - uMpR.y) * uMpR.w + step(1.45, vLoc.y)) * 0.5)).rgb; E = m7.xy * m7.xy * 1.6; ao = m7.z; }
+else if (uGlass < 0.5 && vE.z > 0.4) { vec3 m7 = texture2D(uWl, vUv7 * uWlR).rgb; E = m7.xy * m7.xy * 1.6; ao = m7.z; }
 vec3 N = normalize(vN7);
 vec3 V = normalize(vEye - vLoc);
 if (dot(N, V) < 0.0) N = -N;
@@ -91,14 +94,14 @@ diffuseColor = vec4(c * uGain, uGlass > 0.5 ? vCol.a * tx7.a : 1.0);
 
 export const N7 = {
   u: {
-    uTx: { value: null }, uMp: { value: null }, uPt: { value: null }, uUv: { value: 1 / 512 }, uMpR: { value: new THREE.Vector4(0, 0, 1, 1) }, uInv: { value: new THREE.Matrix4() },
+    uTx: { value: null }, uMp: { value: null }, uWl: { value: null }, uWlR: { value: new THREE.Vector2(1, 1) }, uPt: { value: null }, uUv: { value: 1 / 512 }, uMpR: { value: new THREE.Vector4(0, 0, 1, 1) }, uInv: { value: new THREE.Matrix4() },
     uDay: { value: 1 }, uGain: { value: 1 }, uAmb: { value: new THREE.Color(0.1, 0.1, 0.1) }, uLampC: { value: new THREE.Color(1, 0.86, 0.66) }, uDayC: { value: new THREE.Color(1, 1, 1) },
   },
   mat: null, glass: null,
 };
 export function createN7Materials() {
   if (N7.mat) return N7;
-  N7.u.uTx.value = blank(); N7.u.uMp.value = one(new Uint8Array([120, 60, 220, 255])); N7.u.uPt.value = one(new Float32Array([1, 0, 0, 0]), THREE.RGBAFormat, THREE.FloatType);
+  N7.u.uTx.value = blank(); N7.u.uMp.value = one(new Uint8Array([120, 60, 220, 255])); N7.u.uWl.value = one(new Uint8Array([120, 60, 220, 255])); N7.u.uPt.value = one(new Float32Array([1, 0, 0, 0]), THREE.RGBAFormat, THREE.FloatType);
   const make = (o) => {
     const m = new THREE.MeshBasicMaterial(o); m.fog = false;
     m.onBeforeCompile = (sh) => {
@@ -106,7 +109,7 @@ export function createN7Materials() {
       sh.vertexShader = VH + 'uniform mat4 uInv;\n' + sh.vertexShader.replace('#include <begin_vertex>', VB);
       sh.fragmentShader = FH + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + occBody('vOccW', 'uOccWA', 'uOccWB', 'uOccWR')).replace('#include <color_fragment>', FB);
     };
-    m.customProgramCacheKey = () => 'tc3d-n7-1' + OCC_KEY;
+    m.customProgramCacheKey = () => 'tc3d-n7-2' + OCC_KEY;
     return m;
   };
   N7.mat = make({ side: THREE.FrontSide }); N7.glass = make({ side: THREE.DoubleSide, transparent: true, depthWrite: false });

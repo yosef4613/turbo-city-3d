@@ -6,7 +6,7 @@ import path from 'node:path';
 import v8 from 'node:v8';
 import { createRequire } from 'node:module';
 import { loadSource } from './decode.mjs';
-import { initMesh, pack, pushIdx, compact, simplifyLit } from './mesh.mjs';
+import { initMesh, pack, pushIdx, compact, simplifyLit, splitCharts, concat } from './mesh.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const SRC = path.resolve(arg('src', '')), NPM = path.resolve(arg('npm', '.')), OUT = path.resolve(arg('out', 'data/home')), only = arg('only', 'ext,int,tex').split(',');
@@ -55,25 +55,28 @@ if ((only.includes('int') && !process.argv.includes('--nobake')) || only.include
   const { createLayers } = await import('./tex.mjs'), { R, ids } = v8.deserialize(fs.readFileSync(path.join(SRC, 'int.cache')));
   const layers = createLayers(src, path.join(SRC, 'tex'), sharp); layers.ids.push(...ids);
   // חדר המדרגות ראשון ברשימת המשולשים: כשהקומה השנייה נראית רק דרך הפתח, המשחק מצייר ממנה רק אותו (drawRange)
-  const stairFirst = (M, f) => { const a = [], b = [], x0 = f === 'ground' ? -3.4 : -4.4; for (let i = 0; i < M.idx.length; i += 3) { let x = 0, z = 0; for (let k = 0; k < 3; k++) { x += M.pos[M.idx[i + k] * 3] / 3; z += M.pos[M.idx[i + k] * 3 + 2] / 3; } (x > x0 && z > -0.75 && z < 2.6 ? a : b).push(M.idx[i], M.idx[i + 1], M.idx[i + 2]); } console.log(f, 'חדר המדרגות', a.length / 3); return [compact({ ...M, idx: Uint32Array.from([...a, ...b]) }), a.length]; };
+  const stairFirst = (M, f) => { const a = [], b = [], x0 = f === 'ground' ? -3.4 : -4.4; for (let i = 0; i < M.idx.length; i += 3) { let x = 0, z = 0; for (let k = 0; k < 3; k++) { x += M.pos[M.idx[i + k] * 3] / 3; z += M.pos[M.idx[i + k] * 3 + 2] / 3; } const big = M.v_c[M.idx[i]] && Math.max(...[0, 1, 2].map((k) => M.pos[M.idx[i + k] * 3])) > x0 && Math.min(...[0, 1, 2].map((k) => M.pos[M.idx[i + k] * 3 + 2])) < 2.6 && Math.max(...[0, 1, 2].map((k) => M.pos[M.idx[i + k] * 3 + 2])) > -0.75; (big || (x > x0 && z > -0.75 && z < 2.6) ? a : b).push(M.idx[i], M.idx[i + 1], M.idx[i + 2]); } console.log(f, 'חדר המדרגות', a.length / 3); return [compact({ ...M, idx: Uint32Array.from([...a, ...b]) }), a.length]; };
   // האור נשמר בשורש ריבועי: 255 = 1.6
   const enc = (v) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v) / 1.6)) * 255), Q = 2000;
   for (const f of ['basement', 'ground']) {
-    const { M: M0, G, lamp, day, ao, map } = R.out[f], rt = (a) => a.map((v) => Math.sqrt(Math.min(1, Math.max(0, v) / 1.6))), [M, stair] = stairFirst(simplifyLit(M0, [rt(lamp), rt(day), ao], +arg('err', 0.0048)), f), n = M.n, y0 = f === 'ground' ? 2.9 : 0, A = {};
+    const { M: M0, G, lamp, day, ao, map, wall } = R.out[f], [Mr, Mc] = splitCharts({ ...M0, v_L: lamp, v_D: day, v_O: ao }), rt = (a) => a.map((v) => Math.sqrt(Math.min(1, Math.max(0, v) / 1.6))), y1 = f === 'ground' ? R.out.basement.wall.H : 0, [M, stair] = stairFirst(concat([simplifyLit(Mr, [rt(Mr.v_L), rt(Mr.v_D), Mr.v_O], +arg('err', 0.006)), Mc]), f), n = M.n, y0 = f === 'ground' ? 2.9 : 0, A = {};
+    console.log(f, 'קירות במפה', Mc.idx.length / 3);
     const mesh = (k, M, L, D) => {
       const n = M.n, st = new Uint8Array(n * 4), li = new Uint8Array(n * 4);
-      for (let i = 0; i < n; i++) { st[i * 4] = M.v_l[i]; st[i * 4 + 1] = Math.round(M.v_g[i] * 255); st[i * 4 + 2] = M.v_m[i] > 1.5 ? 255 : Math.round(M.v_m[i] * 200); st[i * 4 + 3] = M.v_p[i]; li[i * 4] = L ? Math.round(L[i] * 255) : 0; li[i * 4 + 1] = D ? Math.round(D[i] * 255) : 0; li[i * 4 + 2] = Math.round((L ? M.v_O[i] : M.v_a[i]) * 255); li[i * 4 + 3] = L && M.nor[i * 3 + 1] > 0.95 && Math.abs(M.pos[i * 3 + 1] - y0) < 0.013 && !M.v_p[i] ? 255 : 0; }
+      for (let i = 0; i < n; i++) { st[i * 4] = M.v_l[i]; st[i * 4 + 1] = Math.round(M.v_g[i] * 255); st[i * 4 + 2] = M.v_m[i] > 1.5 ? 255 : Math.round(M.v_m[i] * 200); st[i * 4 + 3] = M.v_p[i]; li[i * 4] = L ? Math.round(L[i] * 255) : 0; li[i * 4 + 1] = D ? Math.round(D[i] * 255) : 0; li[i * 4 + 2] = Math.round((L ? M.v_O[i] : M.v_a[i]) * 255); li[i * 4 + 3] = L && M.nor[i * 3 + 1] > 0.95 && Math.abs(M.pos[i * 3 + 1] - y0) < 0.013 && !M.v_p[i] ? 255 : L && M.v_c[i] ? 128 : 0; }
       const uv = new Int32Array(n * 2); { // כל רכיב uv מוזז בשלמים אל ליד 0; יחידה = 1/1024 של השכבה
-        const base = new Map(); for (let i = 0; i < M.idx.length; i += 3) for (let k = 0; k < 3; k++) { const v = M.idx[i + k]; if (!base.has(v)) base.set(v, 1); } for (let i = 0; i < n; i++) if (M.v_l[i]) { uv[i * 2] = Math.round(M.uv[i * 2] * 512); uv[i * 2 + 1] = Math.round(M.uv[i * 2 + 1] * 512); } }
+        const base = new Map(); for (let i = 0; i < M.idx.length; i += 3) for (let k = 0; k < 3; k++) { const v = M.idx[i + k]; if (!base.has(v)) base.set(v, 1); } for (let i = 0; i < n; i++) if (M.v_l[i]) { uv[i * 2] = Math.round(M.uv[i * 2] * 512); uv[i * 2 + 1] = Math.round(M.uv[i * 2 + 1] * 512); } else if (L && M.v_c[i]) { uv[i * 2] = Math.round(M.v_U[i] * 32); uv[i * 2 + 1] = Math.round((M.v_V[i] + y1) * 32); } } // קיר במפת האור: המקום בתאים × 32
       let ov = 0; for (const v of uv) if (Math.abs(v) > 32767) ov++; if (ov) console.log('uv מחוץ לטווח', k, ov);
       A[k + '.p'] = { a: M.pos.map((v) => Math.round(v * Q)), k: 3 }; A[k + '.n'] = { a: M.nor.map((v) => Math.round(Math.max(-1, Math.min(1, v)) * 127)), k: 3, w: 1 };
       A[k + '.c'] = { a: M.col.map((v) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255)), k: 3, w: 1 }; A[k + '.u'] = { a: uv, k: 2 }; A[k + '.s'] = { a: st, k: 4, w: 1 }; A[k + '.l'] = { a: li, k: 4, w: 1 }; A[k + '.i'] = { a: pushIdx(M), w: 3, d: false };
     };
     mesh('m', M, M.v_L, M.v_D); mesh('g', G, null, null);
     const mp = new Uint8Array(map.lamp.length * 3); for (let i = 0; i < map.lamp.length; i++) { mp[i * 3] = enc(map.lamp[i]); mp[i * 3 + 1] = enc(map.day[i]); mp[i * 3 + 2] = Math.round(map.ao[i] * 255); }
+    const wl = new Uint8Array(wall.lamp.length * 3); for (let i = 0; i < wall.lamp.length; i++) { wl[i * 3] = enc(wall.lamp[i]); wl[i * 3 + 1] = enc(wall.day[i]); wl[i * 3 + 2] = Math.round(wall.ao[i] * 255); }
+    A.wall = { a: wl, k: 3, w: 1 };
     A.map = { a: mp, k: 3, w: 1 };
     console.log(f, 'משולשים', M.idx.length / 3 + G.idx.length / 3, 'קודקודים', n + G.n);
-    save('n7_' + f + '.nv', pack({ q: Q, uv: 512, stair, grid: R.grid, parts: R.parts.map((p, i) => ({ ...p, i: i + 1 })).filter((p) => p.f === f) }, A));
+    save('n7_' + f + '.nv', pack({ q: Q, uv: 512, stair, grid: R.grid, wall: [wall.W, wall.H], parts: R.parts.map((p, i) => ({ ...p, i: i + 1 })).filter((p) => p.f === f) }, A));
   }
   const T = await layers.atlas(); console.log('שכבות', T.n, 'webp', T.webp.length); save('n7_tex.nv', pack({ n: T.n, cols: T.cols, S: T.S }, { webp: { a: T.webp, w: 1, d: false } }));
 }

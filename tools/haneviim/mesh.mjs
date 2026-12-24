@@ -120,3 +120,24 @@ export function pack(meta, arrays) {
 
 // אינדקסים: קודקודים לפי סדר הופעה, וכל אינדקס נשמר כמרחק מהקודקוד החדש הבא (רוב הערכים קטנים מאוד)
 export function pushIdx(M) { const o = new Uint32Array(M.idx.length); let h = 0; for (let i = 0; i < o.length; i++) { o[i] = h - M.idx[i]; if (M.idx[i] === h) h++; } return o; }
+
+// הקירות שבמפת האור (v_c): האור לא בקודקודים, ולכן כל משטח חוזר למינימום משולשים. מפושטים לבד — מחוברים לשאר הרשת, השפות שלהם ננעלות
+export function splitCharts(M) {
+  const a = [], b = []; for (let i = 0; i < M.idx.length; i += 3) (M.v_c[M.idx[i]] ? b : a).push(M.idx[i], M.idx[i + 1], M.idx[i + 2]);
+  const sub = (L) => compact({ ...M, idx: Uint32Array.from(L) }), rest = sub(a); let C = sub(b);
+  const map = new Map(), rep = new Uint32Array(C.n); for (let v = 0; v < C.n; v++) { const k = [C.v_U[v] * 8, C.v_V[v] * 8, C.pos[v * 3] * 2e3, C.pos[v * 3 + 1] * 2e3, C.pos[v * 3 + 2] * 2e3, C.col[v * 3] * 255, C.col[v * 3 + 1] * 255, C.col[v * 3 + 2] * 255, C.v_g[v] * 255].map(Math.round).join(); let q = map.get(k); if (q === undefined) map.set(k, q = v); rep[v] = q; }
+  C = compact({ ...C, idx: C.idx.map((v) => rep[v]) });
+  // משטח שממלא את כל המלבן שלו, בצבע אחד — שני משולשים (וגם בלי סדקים של פיקסל באמצע הקיר)
+  const by = new Map(); for (let i = 0; i < C.idx.length; i += 3) { const k = C.v_c[C.idx[i]]; if (!by.has(k)) by.set(k, []); by.get(k).push(i); }
+  const keep = []; for (const T of by.values()) {
+    const v0 = C.idx[T[0]], B = [1e9, 1e9, -1e9, -1e9]; let area = 0, flat = true;
+    for (const i of T) { const p = [0, 1, 2].map((j) => { const v = C.idx[i + j]; if (Math.abs(C.col[v * 3] - C.col[v0 * 3]) + Math.abs(C.col[v * 3 + 2] - C.col[v0 * 3 + 2]) > 0.02) flat = false; return [C.v_U[v], C.v_V[v]]; }); for (const [x, y] of p) { B[0] = Math.min(B[0], x); B[1] = Math.min(B[1], y); B[2] = Math.max(B[2], x); B[3] = Math.max(B[3], y); } area += Math.abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0])) / 2; }
+    const at = (x, y) => { let b = -1, d = 0.02; for (const i of T) for (let j = 0; j < 3; j++) { const v = C.idx[i + j], q = Math.hypot(C.v_U[v] - x, C.v_V[v] - y); if (q < d) { d = q; b = v; } } return b; }, Q = [at(B[0], B[1]), at(B[2], B[1]), at(B[2], B[3]), at(B[0], B[3])], full = (B[2] - B[0]) * (B[3] - B[1]);
+    if (!flat || Math.abs(area - full) > full * 0.002 || Q.includes(-1)) { for (const i of T) keep.push(C.idx[i], C.idx[i + 1], C.idx[i + 2]); continue; }
+    const P = (v, k) => C.pos[v * 3 + k], n = [0, 1, 2].map((k) => { const a = (k + 1) % 3, b = (k + 2) % 3; return (P(Q[1], a) - P(Q[0], a)) * (P(Q[2], b) - P(Q[0], b)) - (P(Q[1], b) - P(Q[0], b)) * (P(Q[2], a) - P(Q[0], a)); }), ok = n[0] * C.nor[v0 * 3] + n[1] * C.nor[v0 * 3 + 1] + n[2] * C.nor[v0 * 3 + 2] > 0;
+    keep.push(...(ok ? [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]] : [Q[0], Q[2], Q[1], Q[0], Q[3], Q[2]]));
+  }
+  C = compact({ ...C, idx: Uint32Array.from(keep) });
+  const [o] = Simp.simplify(C.idx, C.pos, 3, 0, 0.003, ['ErrorAbsolute']);
+  return [rest, compact({ ...C, idx: o })];
+}

@@ -1,4 +1,5 @@
 // בית השכן (גרסה 7) — מבפנים: לכל קומה רשת אחת (אטומה) ורשת זכוכית, עם דלתות וארונות כ"חלקים" שזזים בשיידר, ואור אפוי בקודקודים ובמפת רצפה.
+import { chart, chartMap } from './charts.mjs';
 import { weld, pick, shift, concat, simplify, compact, box, PIN, slab, punch, STAIR_HOLE } from './mesh.mjs';
 import { INNER } from './ext.mjs';
 import { bake } from './bake.mjs';
@@ -66,11 +67,11 @@ export function collect(src, layers) {
 }
 
 export async function buildInt(src, ext, layers, log) {
-  const { man } = src, { F, parts } = collect(src, layers), out = {}, all = [];
+  const { man } = src, { F, parts } = collect(src, layers), out = {}, all = [], wall = {};
   for (const f of ['basement', 'ground']) {
-    const S = F[f].solid.map((M) => (M.v_x[0] ? tessellate(M, 0.45) : M)), M = concat(S);
+    const S = F[f].solid.map((M) => (M.v_x[0] ? tessellate(M, 0.45) : M)), Q = chart(concat(S)), M = Q.M;
     log(f, 'אטום', M.idx.length / 3, 'קודקודים', M.n, 'זכוכית', F[f].glass.reduce((a, m) => a + m.idx.length / 3, 0));
-    out[f] = { M, G: concat(F[f].glass) }; all.push([f, M]);
+    log('מפת הקירות', Q.C.length, 'משטחים', 512, 'x', Q.H); wall[f] = Q; out[f] = { M, G: concat(F[f].glass) }; all.push([f, M]);
   }
   // הרשת שחוסמת אור: שתי הקומות, הדלתות (סגורות), והבית מבחוץ
   const E = ext, nInt = all.reduce((a, [, m]) => a + m.n, 0), solid = concat([...all.map(([, m]) => ({ n: m.n, pos: m.pos, nor: m.nor, col: m.col, uv: m.uv, idx: m.idx })), { n: E.n, pos: E.pos, nor: E.nor, col: E.col, uv: E.uv, idx: E.idx }]);
@@ -78,9 +79,9 @@ export async function buildInt(src, ext, layers, log) {
   solid.tri = new Int32Array(nt * 3).fill(-1); solid.alb = new Float32Array(nt); solid.day0 = new Float32Array(nt).fill(0.35);
   { const vl = new Float32Array(nInt); let o = 0; for (const [, m] of all) { vl.set(m.v_l, o); o += m.n; } for (let t = 0; t < tI; t++) { const v = solid.idx[t * 3], a = avg[vl[v]]; for (let k = 0; k < 3; k++) solid.tri[t * 3 + k] = solid.idx[t * 3 + k]; solid.alb[t] = Math.min(0.88, (solid.col[v * 3] * a[0] + solid.col[v * 3 + 1] * a[1] + solid.col[v * 3 + 2] * a[2]) / 3 * 1.05); } }
   // הנקודות: כל קודקוד (מעט פנימה מהפינה), ואחריהן מפת הרצפה של כל קומה
-  const cell = 0.07, X0 = -9.3, Z0 = -10.9, W = Math.ceil((0.4 - X0) / cell), H = Math.ceil((10.6 - Z0) / cell), nP = nInt + W * H * 2, P = new Float32Array(nP * 3), N = new Float32Array(nP * 3), seen = new Uint8Array(nInt);
+  const cell = 0.07, X0 = -9.3, Z0 = -10.9, W = Math.ceil((0.4 - X0) / cell), H = Math.ceil((10.6 - Z0) / cell), nW = wall.basement.at.length + wall.ground.at.length, nP = nInt + W * H * 2 + nW, P = new Float32Array(nP * 3), N = new Float32Array(nP * 3), seen = new Uint8Array(nInt);
   for (let t = 0; t < tI; t++) for (let k = 0; k < 3; k++) { const v = solid.idx[t * 3 + k]; if (seen[v]) continue; seen[v] = 1; for (let q = 0; q < 3; q++) { const c = (solid.pos[solid.idx[t * 3] * 3 + q] + solid.pos[solid.idx[t * 3 + 1] * 3 + q] + solid.pos[solid.idx[t * 3 + 2] * 3 + q]) / 3, p = solid.pos[v * 3 + q], d = Math.hypot(...[0, 1, 2].map((e) => solid.pos[v * 3 + e] - solid.pos[solid.idx[t * 3 + ((k + 1) % 3)] * 3 + e])); P[v * 3 + q] = p + (c - p) * Math.min(0.2, 0.04 / Math.max(0.01, d)); } const nl = Math.hypot(solid.nor[v * 3], solid.nor[v * 3 + 1], solid.nor[v * 3 + 2]) || 1; for (let q = 0; q < 3; q++) N[v * 3 + q] = solid.nor[v * 3 + q] / nl; }
-  { let i = nInt; for (const y of [0, 2.9]) for (let z = 0; z < H; z++) for (let x = 0; x < W; x++, i++) { P[i * 3] = X0 + (x + 0.5) * cell; P[i * 3 + 1] = y + 0.004; P[i * 3 + 2] = Z0 + (z + 0.5) * cell; N[i * 3 + 1] = 1; } }
+  { let i = nInt; for (const y of [0, 2.9]) for (let z = 0; z < H; z++) for (let x = 0; x < W; x++, i++) { P[i * 3] = X0 + (x + 0.5) * cell; P[i * 3 + 1] = y + 0.004; P[i * 3 + 2] = Z0 + (z + 0.5) * cell; N[i * 3 + 1] = 1; } let k = i * 3; for (const f of ['basement', 'ground']) { P.set(wall[f].P, k); N.set(wall[f].N, k); k += wall[f].P.length; } }
   const lamps = []; for (const f of ['basement', 'ground']) { const y = FLOOR_Y[f], L = man.floors[f].lights; for (const l of L) if (l.i > 3) lamps.push({ p: [l.p[0], Math.min(l.p[1], 2.62) + y, l.p[2]], I: l.i * (l.spot ? 0.034 : 0.03), r: Math.max(5, l.d * 1.35), spot: l.spot }); for (const r of man.floors[f].rooms) { const b = r.b; if (r.ext || r.name === 'מרפסת' || L.some((l) => l.i > 20 && l.p[0] > b.minX && l.p[0] < b.maxX && l.p[2] > b.minZ && l.p[2] < b.maxZ)) continue; lamps.push({ p: [r.c[0], 2.5 + y, r.c[2] ?? r.c[1]], I: 0.95, r: 5, spot: 1 }); } }
   if (process.argv.includes('--nobake')) return { out, parts, draft: true };
   log('נקודות לאפייה', nP, 'משולשים חוסמים', nt, 'נורות', lamps.length);
@@ -90,5 +91,6 @@ export async function buildInt(src, ext, layers, log) {
   const blur = (A) => { let V = A; for (let p = 0; p < 2; p++) { const O = V.slice(); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; O[k] = V[k] * 0.28 + (V[k - 1] + V[k + 1] + V[k - W] + V[k + W]) * 0.12 + (V[k - W - 1] + V[k - W + 1] + V[k + W - 1] + V[k + W + 1]) * 0.06; } V = O; } return V; };
   let o = 0; for (const [f, m] of all) { for (const k of ['lamp', 'day', 'ao']) out[f][k] = soft(R[k], m, o); o += m.n; }
   [0, 1].forEach((i) => { out[i ? 'ground' : 'basement'].map = Object.fromEntries(['lamp', 'day', 'ao'].map((k) => [k, blur(R[k].slice(o + i * W * H, o + (i + 1) * W * H))])); });
+  o += 2 * W * H; for (const f of ['basement', 'ground']) { out[f].wall = chartMap(wall[f], R, o); o += wall[f].at.length; }
   return { out, parts, grid: { x0: X0, z0: Z0, cell, W, H }, lamps };
 }

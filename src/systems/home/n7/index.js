@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { openPack } from './decode.js';
 import { extGeometry } from './exterior7.js';
-import { floorNow, texData, atlasTexture, lightMap, createParts } from './interior7.js';
+import { floorNow, texData, atlasTexture, lightMap, wallMap, createParts } from './interior7.js';
 import { N7, createN7Materials, n7Light } from './material7.js';
 import { walkMap, createWalker7, createField7 } from './field7.js';
 import { createActions7 } from './actions7.js';
@@ -86,9 +86,10 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of cfg.lot) { const w = toWorld(p[0], 0, p[1]); x0 = Math.min(x0, w.x); x1 = Math.max(x1, w.x); z0 = Math.min(z0, w.z); z1 = Math.max(z1, w.z); }
     field = addVolume(createField7(map, { toLocal, base: Hb, past: past(1), bounds: { minX: x0 - 1, maxX: x1 + 1, minZ: z0 - 1, maxZ: z1 + 1 } }));
     for (const e of exits) { // איפה עומדים אחרי המעבר: מול הדלת, עד 1.2 מ' מהסף
-      const at = (sg, ok) => { for (let d = 1.2; d > 0.35; d -= 0.1) { const x = e.at[0] + e.out[0] * d * sg, z = e.at[1] + e.out[1] * d * sg, h = map.height(x, z, e.y); if (h != null && ok(x, z, h)) return { x, z, h }; } const x = e.at[0] + e.out[0] * 1.2 * sg, z = e.at[1] + e.out[1] * 1.2 * sg; return map.near(x, z, e.y, 1, ok) || { x, z, h: e.y }; };
+      const at = (sg, ok, far = 1.2) => { for (let d = far; d > 0.35; d -= 0.1) { const x = e.at[0] + e.out[0] * d * sg, z = e.at[1] + e.out[1] * d * sg, h = map.height(x, z, e.y); if (h != null && ok(x, z, h)) return { x, z, h }; } const x = e.at[0] + e.out[0] * 1.2 * sg, z = e.at[1] + e.out[1] * 1.2 * sg; return map.near(x, z, e.y, 1, ok) || { x, z, h: e.y }; };
       const a = at(1, (x, z, h) => !map.inside(x, z, h)), b = at(-1, (x, z, h) => map.inside(x, z, h)), w = toWorld(a.x, 0, a.z);
       e.stand = { x: w.x, z: w.z, y: Hb + a.h, heading: headingWorld(Math.atan2(e.out[0], -e.out[1])) }; e.enter = { x: b.x, z: b.z, h: b.h, yaw: Math.atan2(-e.out[0], e.out[1]) };
+      const c = at(1, (x, z, h) => !map.inside(x, z, h), e.far || 1.2), v = toWorld(c.x, 0, c.z); e.leave = { ...e.stand, x: v.x, z: v.z, y: Hb + c.h }; // ביציאה — רחוק מעט יותר, שלמצלמה יהיה מקום מאחור
     }
     nearOn = 2;
   }
@@ -119,20 +120,20 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     S.label('כרטיס');
     const M = createN7Materials(), g = new THREE.Group(); g.name = 'home-inside';
     const mk = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; if (m === M.glass) o.renderOrder = 2; g.add(o); return o; };
-    const v = { g, basement: [mk(B.main, M.mat, 'n7-basement'), mk(B.glass, M.glass, 'n7-basement-glass')], ground: [mk(G.main, M.mat, 'n7-ground'), mk(G.glass, M.glass, 'n7-ground-glass')], parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), grid: B.grid, stair: { basement: B.stair, ground: G.stair } };
+    const v = { g, basement: [mk(B.main, M.mat, 'n7-basement'), mk(B.glass, M.glass, 'n7-basement-glass')], ground: [mk(G.main, M.mat, 'n7-ground'), mk(G.glass, M.glass, 'n7-ground-glass')], parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), wm: wallMap(B, G), grid: B.grid, stair: { basement: B.stair, ground: G.stair } };
     v.tris = { basement: (B.main.index.count + B.glass.index.count) / 3, ground: (G.main.index.count + G.glass.index.count) / 3 };
     yield;
     const r = call('render', 'renderer');
     if (r && !S.sync) { // האטלס (‏~14 מ"ב) — שכבות־שכבות, והמיפים בסוף
       const t = v.tex, n = t.image.depth, K = 6; for (let i = 0; i < n; i += K) { for (let k = i; k < Math.min(n, i + K); k++) t.addLayerUpdate(k); t.generateMipmaps = i === 0 || i + K >= n; t.needsUpdate = true; r.initTexture(t); yield; }
-      t.generateMipmaps = true; r.initTexture(v.lm); r.initTexture(v.parts.tex); yield 0.85;
+      t.generateMipmaps = true; r.initTexture(v.lm); r.initTexture(v.wm); r.initTexture(v.parts.tex); yield 0.85;
     }
     plug(v);
     if (!S.sync) yield* S.warm(g);
     return v;
   }
-  const drop = (v) => { v.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); v.tex.dispose(); v.lm.dispose(); v.parts.dispose(); };
-  function plug(v) { const u = N7.u, q = v.grid; u.uTx.value = v.tex; u.uMp.value = v.lm; u.uPt.value = v.parts.tex; u.uMpR.value.set(q.x0, q.z0, 1 / (q.W * q.cell), 1 / (q.H * q.cell)); group.updateMatrixWorld(true); u.uInv.value.copy(group.matrixWorld).invert(); }
+  const drop = (v) => { v.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); v.tex.dispose(); v.lm.dispose(); v.wm.dispose(); v.parts.dispose(); };
+  function plug(v) { const u = N7.u, q = v.grid; u.uTx.value = v.tex; u.uMp.value = v.lm; u.uWl.value = v.wm; u.uWlR.value.set(16 / v.wm.image.width, 16 / v.wm.image.height); u.uPt.value = v.parts.tex; u.uMpR.value.set(q.x0, q.z0, 1 / (q.W * q.cell), 1 / (q.H * q.cell)); group.updateMatrixWorld(true); u.uInv.value.copy(group.matrixWorld).invert(); }
 
   function enter(i = 0) {
     if (!group || inside || entering) return false;
@@ -186,14 +187,15 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     if (innerG) { group.remove(innerG); innerG = null; } heroBack(); V = null; walker = null; stats.interior = 0; LOAD.release();
     win.visible = true; for (const e of exits) if (e.lm) { e.lm.group.visible = true; e.lm.set(0); }
     call('render', 'setCameraOverride', null); const cam = call('render', 'camera'); if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
-    const e = exits[at]; call('player', 'teleport', e.stand.x, e.stand.z, e.stand.heading, e.stand.y); call('player', 'setControlEnabled', true);
+    const e = exits[at], o = e.leave || e.stand; call('player', 'teleport', o.x, o.z, o.heading, o.y); call('player', 'setControlEnabled', true);
     hint('', null); ctx.emit('home:exited', { poi: POI.id, house: 'neighbor' });
   }
   function makeView() {
     const v3 = new THREE.Vector3(), up = () => walker && walker.st.h >= 1.45, hole = (x, z) => x > -2.66 && x < 0.1 && z > -0.03 && z < 1.61;
     return createInteriorView(ctx, {
       toWorld: (x, y, z, out) => out.copy(group.localToWorld(v3.set(x, y, z))), heading: headingWorld,
-      block: (x, z, y) => map.tall(x, z, y > GROUND + 0.4 || up()),
+      // המצלמה לא יוצאת מהבית, גם לא דרך דלת פתוחה מאחורי יוסף
+      block: (x, z, y) => { const g = y > GROUND + 0.4 || up(), h = g ? GROUND : 0; return map.tall(x, z, g) || !(map.inside(x - 0.14, z, h) && map.inside(x + 0.14, z, h) && map.inside(x, z - 0.14, h) && map.inside(x, z + 0.14, h)); },
       ceiling: (x, z, y) => (up() || y > GROUND || hole(x, z) ? GROUND + CEIL : CEIL),
       floor: (x, z, y) => { let b = null; for (const h of map.heights(x, z)) if (h <= y + 0.01 && (b == null || h > b)) b = h; return b ?? (y > GROUND ? GROUND : 0); }, layer: 0,
     });
