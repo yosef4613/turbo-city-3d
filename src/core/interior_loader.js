@@ -24,7 +24,7 @@
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
-import { meshProxy } from '../shared/mesh_proxy.js';
+import { drawSig, meshProxy } from '../shared/mesh_proxy.js';
 
 export const PREFETCH_R = 260;  // מ' מהדלת: העבודות ב-Worker
 export const CLOSE_R = 110;     // מ' מהדלת: גם העבודה בחוט הראשי (בתקציב הרקע)
@@ -392,7 +392,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
     if (!o.geometry || !o.material) return;
     if (!geos.has(o.geometry)) geos.set(o.geometry, o);
     for (const m of [].concat(o.material)) {
-      const k = m.uuid + (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '') + (o.isSkinnedMesh ? 's' : '') + Object.keys(o.geometry.attributes).sort().join();
+      const k = drawSig(o, m); // כולל morph (המדפים של המטוס), מופעים עם morph, אצווה עם צבע וצבע עם שקיפות
       if (!mats.has(k)) mats.set(k, [o, m]);
       for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
     }
@@ -408,11 +408,15 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   let ls = scene;
   if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
-  for (const [o, m] of mats.values()) {
-    const p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
+  for (const pair of mats.values()) {
+    const [o, m] = pair, p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
     const rt0 = renderer.getRenderTarget();
     if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
     try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
+    // render מנרמל את הבובה לפני הקומפילציה (variants.visit: צבע מופעים לבן, חומר לפי סוג הרשת) ורושם ב-userData המשותף שהרשת מוכנה.
+    // בלי להעביר את זה לרשת עצמה היא מצוירת בלי הצבע: תוכנית אחרת מזו שחוממה, שמתקמפלת באמצע המשחק
+    if (p.instanceColor && !o.instanceColor) o.instanceColor = p.instanceColor;
+    pair[1] = p.material;
     yield GAP;
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);

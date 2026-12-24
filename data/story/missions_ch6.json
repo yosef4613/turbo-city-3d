@@ -440,7 +440,7 @@
      },
      "prop": {
       "kind": "speaker",
-      "label": "רמקול",
+      "label": "הרמקול",
       "count": 2,
       "gap": 1.6,
       "dropLabel": "צד הבמה",

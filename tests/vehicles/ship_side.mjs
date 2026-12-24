@@ -44,6 +44,14 @@ try {
     ok(from + ': מרכז הסירה לא נכנס אל תוך המעבורת', !inside && !nan, { inside, near: +near.toFixed(1), type: r.type, last });
     ok(from + ': הגיעו למגע (הבדיקה באמת בדקה)', near < 4, { near: +near.toFixed(1), hit });
   }
+  // ראש בראש מול מעבורת בנסיעה: החרטום זורק הצידה (קודם היא דחפה את הסירה לפניה, וגם רוורס לא שחרר ב-15 שנ')
+  for (const key of ['KeyW', 'KeyS']) {
+    const L = await g.ev(() => { const T = window.__TC3D, F = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'); F.ph = F.phases.findIndex((p) => p.kind === 'move'); F.s = 150; T.stepOnly(2); const s = Math.sin(F.h), c = Math.cos(F.h);
+      T.api('vehicles').teleport(window.__boat, { x: F.x + s * (F.L / 2 + 4) + c, z: F.z - c * (F.L / 2 + 4) + s, heading: F.h + Math.PI }); return F.L; });
+    let free = 0; await g.page.keyboard.down(key);
+    for (let i = 1; i <= 10 && !free; i++) { await g.step(60); const q = await g.ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(window.__boat), F = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'), dx = v.x - F.x, dz = v.z - F.z, c = Math.cos(F.h), s = Math.sin(F.h); return { a: dx * c + dz * s, b: dx * s - dz * c }; }); if (Math.abs(q.a) > 7.5 || q.b < 0 || q.b > L / 2 + 8) free = i; }
+    await g.page.keyboard.up(key); ok('ראש בראש, ' + key + ': הסירה משתחררת מהחרטום', free > 0, { sec: free });
+  }
   ok('אין שגיאות בקונסול', !g.errors.length, g.errors.slice(0, 2));
 } catch (e) { bad++; console.log('✗ נפל', e.stack); }
 await g.end();

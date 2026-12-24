@@ -190,6 +190,8 @@ export function attachOpening(U) {
   on('core:loaded', (e) => slots.onCoreLoaded(e));
   // r5-cpu: בלי שמירה הלחיצה הבאה היא "משחק חדש" — השחקנים של הסרט נבנים ועולים לכרטיס כבר בתפריט, אחרי ששאר התוכניות מוכנות
   on('render:programs-ready', () => { if (title.on && !film.playing && !slots.latest()) film.load().then(() => film.prepare()); });
+  // בלי שמירה הלחיצה הבאה היא "משחק חדש" — מה שאפשר, כבר במסך הטעינה, ורק אחרי שהשיידרים נשלחו (כדי לא לעכב אותם)
+  on('render:waiting', () => { if (!(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && !slots.latest()) film.prebuild(); });
   on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
   on('mission:started', (e) => { if (e.id === 'm01') film.handOver(); }); // זאב והטנדר עוברים למשימה, באותו מקום
@@ -241,7 +243,6 @@ export function attachOpening(U) {
   const api = {
     snapshot,
     title, film, slots, tutorial, steps,
-    prewarm() { if (!slots.latest()) film.prebuild(); }, // בלי שמירה הלחיצה הבאה היא "משחק חדש" — מה שאפשר, כבר במסך הטעינה
     dispose() {
       if (S.disposed) return;
       S.disposed = true;

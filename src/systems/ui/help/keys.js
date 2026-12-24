@@ -130,11 +130,11 @@ export function barFor(s) {
       } else if (s.inCar) {
         id = 'car';
         if (s.place) add('F', s.place, true);
-        add('G', 'המשימה הבאה', !s.place); add('Shift', 'ניטרו'); add('E', 'יציאה מהרכב'); add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('Shift', 'ניטרו'); add('E', 'יציאה מהרכב'); add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        add('G', 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (!s.place) add('רווח', 'קפיצה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

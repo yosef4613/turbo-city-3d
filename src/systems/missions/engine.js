@@ -515,7 +515,7 @@ export function createEngine(ctx, story, acts) {
   // ---------- עזרים לשלבים ----------
   const E = {
     warn: (...a) => ctx.warn(...a),
-    api, env, place, pos: () => pos || readPos(), lastCar: () => lastCar, vehicle, ensureRole, inRole, spawnNpc, shoulder,
+    api, env, place, pos: () => pos || readPos(), lastCar: () => lastCar, vehicle, ensureRole, inRole, spawnNpc, shoulder, makeRoom,
     roleVehicle: (m, role) => vehicle(m.vehicles[role]),
     say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
@@ -1002,19 +1002,33 @@ export function createEngine(ctx, story, acts) {
   // מעבר שמסתיים ברגל רחוק מהרכב: הרכב של השחקן בא איתו וחונה ליד (m09: יוסף עמד מול המוסך, והרכב נשאר 2.3 ק"מ משם, במסלול
   // המירוצים). הרכב האחרון שנהג בו; אם איננו (רכב של משימה שנמחק, נהרס, סירה) — רכב שמחכה. לא על מקום ששלב במשימה צריך.
   const parkBy = (at) => shoulder(toRoad(at, null, env()) || { ...at, heading: 0 }, 0.5);
-  function bringCar(vid, q, def) {
-    let v = vehicle(vid);
-    if (usableCar(v) && Math.hypot(v.x - q.x, v.z - q.z) < 60) return;
-    const base = toRoad({ x: q.x, z: q.z }, null, env()) || q, h = base.heading || 0, busy = []; // לאורך הכביש שמול המקום (הכיוון של המקום עצמו — אל הרחוב)
-    for (const s of (def && def.steps) || []) for (const k of ['at', 'poi', 'dropoff']) if (s[k]) { try { busy.push(place(s[k], 'foot')); } catch { /* מקום של קובץ פרק */ } }
-    for (const u of api('vehicles').list()) if (u.id !== vid) busy.push(u);
-    let pose = null;
+  // מקום חניה פנוי לאורך הכביש שליד q, 7 מ' לפחות מכל מה שב-busy
+  function freePark(q, busy) {
+    const base = toRoad({ x: q.x, z: q.z }, null, env()) || q, h = base.heading || 0;
     for (const d of [-10, 10, -14, 14, -18, 18, -23, 23, -28, 28, -36, 36]) {
       const c = parkBy({ x: base.x + Math.sin(h) * d, z: base.z - Math.cos(h) * d });
       if (Math.hypot(c.x - q.x, c.z - q.z) < 8 || busy.some((b) => b && Math.hypot(b.x - c.x, b.z - c.z) < 7)) continue;
-      pose = c; break;
+      return c;
     }
-    if (!pose) pose = parkBy({ x: base.x - Math.sin(h) * 14, z: base.z + Math.cos(h) * 14 });
+    return parkBy({ x: base.x - Math.sin(h) * 14, z: base.z + Math.cos(h) * 14 });
+  }
+  // רכב של משימה עומד להופיע ב-at: רכב ריק שכבר עומד שם (של השחקן, משמירה) זז לחניה פנויה — לא שני רכבים זה בתוך זה
+  function makeRoom(at, keep) {
+    const V = api('vehicles'), own = new Set(M ? Object.values(M.vehicles) : []);
+    for (const u of V.list()) {
+      if (u.id === keep || own.has(u.id) || (u.driver && u.driver !== 'none') || Math.hypot(u.x - at.x, u.z - at.z) > 6) continue;
+      const pose = freePark(at, V.list().filter((b) => b.id !== u.id).concat([at, readPos()]));
+      V.teleport(u.id, pose); clearParking([pose], 5);
+    }
+  }
+  function bringCar(vid, q, def) {
+    let v = vehicle(vid);
+    const busy = []; // לאורך הכביש שמול המקום (הכיוון של המקום עצמו — אל הרחוב)
+    for (const s of (def && def.steps) || []) for (const k of ['at', 'poi', 'dropoff']) if (s[k]) { try { busy.push(place(s[k], 'foot')); } catch { /* מקום של קובץ פרק */ } }
+    // כבר חונה כאן — נשאר, חוץ ממי שעומד על מקום ששלב צריך (m06: הקופה המכוסה הופיעה בתוך הרכב של השחקן, ודלת הנהג נחסמה)
+    if (usableCar(v) && Math.hypot(v.x - q.x, v.z - q.z) < 60 && !busy.some((b) => b && Math.hypot(b.x - v.x, b.z - v.z) < 7)) return;
+    for (const u of api('vehicles').list()) if (u.id !== vid) busy.push(u);
+    const pose = freePark(q, busy);
     if (usableCar(v)) api('vehicles').teleport(vid, pose);
     else { v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', type: 'oldpickup' })); if (!v) return; }
     clearParking([pose], 5);
@@ -1474,6 +1488,11 @@ export function createEngine(ctx, story, acts) {
       comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : `${storyHead(n, storyNextText(n))}: ${storyNextText(n)}`, { ms: 4500 });
       return false;
     }
+    if (done.has(mainLast)) {
+      const p = readPos(), job = offers.filter((o) => o.at).map((o) => ({ o, d: (o.at.x - p.x) ** 2 + (o.at.z - p.z) ** 2 })).sort((a, b) => a.d - b.d)[0];
+      if (job && job.d < 1500 * 1500) api('ui').setGps({ x: job.o.at.x, z: job.o.at.z, kind: 'user', label: job.o.def.title });
+      comms.notify(`העיר ממשיכה. ${freeText()}`, { ms: 4500 }); return false;
+    }
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
     return false;
   }
@@ -1812,6 +1831,7 @@ export function createEngine(ctx, story, acts) {
     advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
     complete() { if (!M) return; exitStep(true); finish(true); },
     fail: (reason) => finish(false, reason || 'fail'),
+    speaking: () => comms.current(), // השורה שנשמעת או כתובה עכשיו (גם בלי הקלטה) — לבודקים
     abort: () => abort(false),
     trigger(name, payload) {
       if (name === 'start' || name === 'G') return pressG();

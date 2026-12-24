@@ -15,7 +15,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const DIST = path.resolve(arg('--dist', process.env.TC3D_DIST || path.join(ROOT, 'dist')));
 if (!argv.includes('--no-build') && !arg('--dist')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
-const LANE = Array.from({ length: 12 }, (_, i) => [3322.2 - (3.6 * i) / 11, 814.1 + (41.5 * i) / 11]), SAG = 0.094; // רחוב העננים; כמה הגלגל של sedan יורד מהמנוחה עד סוף הקפיץ (physics.js: comp0)
+// רחוב העננים, מהפינה שמול בית השכן ועד שפת דרך הגבעה, כל 4 מ'
+const LANE = (() => { const P = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world/world.json'))).roads.edges.find((e) => e.name === 'רחוב העננים').pts.slice().reverse(), q = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], k = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (let j = 0; j < k; j++) q.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]); } return q; })();
+const SAG = 0.094; // כמה הגלגל של sedan יורד מהמנוחה עד סוף הקפיץ (physics.js: comp0)
 let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const axis = [];
@@ -58,8 +60,12 @@ for (let i = 0; i < R.length; i += 4) axis.push([R[i], R[i + 1]]);
     for (let i = 1; i + 1 < H.length; i++) { const k = Math.abs(H[i - 1] - 2 * H[i] + H[i + 1]); if (k > worst) { worst = k; at = U[i].map(Math.round).join(','); } }
     return [worst, at];
   };
-  const a = [-2.6, 0, 2.6].map((o) => bend(axis, o)).sort((p, q) => q[0] - p[0])[0], b = [-1.6, 0, 1.6].map((o) => bend([[3322.2, 814.1], [3318.6, 855.6]], o)).sort((p, q) => q[0] - p[0])[0];
+  const a = [-2.6, 0, 2.6].map((o) => bend(axis, o)).sort((p, q) => q[0] - p[0])[0], b = [-1.6, 0, 1.6].map((o) => bend(LANE, o)).sort((p, q) => q[0] - p[0])[0];
   ok('בלי גלים ובליטות לאורך הנתיבים', a[0] < 0.07 && b[0] < 0.1, `דרך הגבעה ${a[0].toFixed(3)} ב-${a[1]}, רחוב העננים ${b[0].toFixed(3)} ב-${b[1]}`);
+}
+{ // רחוב העננים היה 38% בקו ישר; עכשיו הוא יורד לאורך הגבעה
+  let g = 0; for (let i = 1; i < LANE.length; i++) g = Math.max(g, Math.abs(heightAt(...LANE[i]) - heightAt(...LANE[i - 1])) / Math.hypot(LANE[i][0] - LANE[i - 1][0], LANE[i][1] - LANE[i - 1][1]));
+  ok('רחוב העננים: שיפוע עד 20%', g <= 0.2, `${(g * 100).toFixed(1)}%`);
 }
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -111,7 +117,7 @@ try {
     }, [car, up ? axis : axis.slice().reverse(), argv.includes('--wet')]);
     ok(`${car} ${up ? 'עולה' : 'יורד'}${argv.includes('--wet') ? ' בגשם' : ''}: כל הדרך, ולא יורד ממנה`, r.done && !r.off && !r.back, `${Math.round(r.t)} שנ', ${Math.round(r.min * 3.6)}–${Math.round(r.max * 3.6)} קמ"ש (הכי לאט ב-${r.minAt})${r.off ? `, מחוץ לכביש ב-${r.offAt.join(' ')}` : ''}${r.done ? '' : `, נעצר אחרי ${r.i * 4} מ'`}`);
   }
-  // קפיצה: מכונית נמוכה ב-60 קמ"ש בכל הדרך, וב-40 ברחוב העננים (שם המהירות המותרת נמוכה והשיפוע 38%). הרווח מתחת לכל גלגל
+  // קפיצה: מכונית נמוכה ב-60 קמ"ש בכל הדרך, וב-40 ברחוב העננים (שם המהירות המותרת נמוכה). הרווח מתחת לכל גלגל
   // מחושב ממצב המרכב, פחות מהלך הקפיץ (sag) — שני גלגלי הסרן מרחפים יותר מ-5 ס"מ = כישלון
   // (גלגל פנימי אחד שמתרומם בעיקול סיכה הוא הטיית מרכב, לא קפיצה)
   for (const [name, pts, off, kmh] of [['דרך הגבעה עולה', axis, 2.6, 60], ['דרך הגבעה יורד', axis.slice().reverse(), 2.6, 60], ['רחוב העננים יורד', LANE, 1.6, 40], ['רחוב העננים עולה', LANE.slice().reverse(), 1.6, 40]]) {

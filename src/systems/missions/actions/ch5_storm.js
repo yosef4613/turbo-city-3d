@@ -777,12 +777,13 @@ function parasol(k, at) {
     g.visible = t < 40;
   });
 }
+const reacted = new Set();
 let metYaakov = false, heardMarket = false; // "נסה שוב": יעקב והדיווח מהשוק נשמעים פעם אחת
 function stagePower(k) {
   const { st, s, E, N } = k;
   let er = null, lit = null, tree = false, ph = '', t = 0, dark = false, room = false;
-  let way = null, port1 = null, again = false;
-  const talk = s.talk || {}, react = (id) => { if (talk[id] && !k.busy()) k.say(talk[id], 'call'); }; // תגובה למה שקרה עכשיו בכביש
+  let way = null, port1 = null, again = false, retry = false;
+  const talk = s.talk || {}, react = (id) => { if (talk[id] && !k.busy() && !(retry && reacted.has(id))) { reacted.add(id); k.say(talk[id], 'call'); } }; // תגובה למה שקרה עכשיו בכביש
   // הנמל: יעקב עומד ליד הגנרטור עם פנס, מצביע, ומדבר פנים אל פנים כשיוסף ניגש
   function port(p) {
     const q = st.rp && st.rp.list[0];
@@ -837,7 +838,7 @@ function stagePower(k) {
   }
   return {
     enter() {
-      if (k.M.retryPose) { again = metYaakov; if (heardMarket) st.noSay = true; }
+      if (k.M.retryPose) { retry = true; again = metYaakov; if (heardMarket) st.noSay = true; }
       heardMarket = true;
       k.needCar(E.place(s.pickup, 'road'), 'יעקב: "קח את הטנדר של הנמל. לא סוחבים גנרטור ברגל."', () => (st.phase === 'pick' || st.phase === 'load'));
       k.makeWay('הנהג ראה את הגנרטור, ופינה לך דרך', () => st.phase === 'drop' && dist(k.pos(), HOSP) > 40);
@@ -1166,8 +1167,10 @@ function stageCall2(k) {
   let shot = false;
   function shoot() {
     shot = true;
-    const a = hold.at, h = headingOf(C.x - a.x, C.z - a.z), c = rel2({ x: a.x, z: a.z, h }, 2.7, -1.5), y = k.ground(a.x, a.z); // מהצד: מאחורי יוסף עומד האמבולנס, והמצלמה הייתה בתוך התא שלו
-    k.cinema(true); k.cam({ x: c.x, y: y + 2, z: c.z, lx: a.x + fx(h) * 6, ly: y + 1.15, lz: a.z + fz(h) * 6, fov: 44, sec: 8, hold: true });
+    // מהצד החיצוני של האמבולנס, מאחורי יוסף: האמבולנס עומד צמוד אליו, ומאחוריו ישר — תוך התא
+    const a = hold.at, h = headingOf(C.x - a.x, C.z - a.z), v = amb(k), y = k.ground(a.x, a.z), p = k.pos();
+    const side = v && (p.x - v.x) * Math.cos(v.heading) + (p.z - v.z) * Math.sin(v.heading) > 0 ? 1 : -1, c = v ? rel2({ x: v.x, z: v.z, h: v.heading }, side * 3.1, -0.6) : rel2({ x: a.x, z: a.z, h }, 1.5, -2.5);
+    k.cinema(true); k.cam({ x: c.x, y: y + 2, z: c.z, lx: p.x + fx(h) * 3.4, ly: y + 1.25, lz: p.z + fz(h) * 3.4, fov: 52, sec: 8, hold: true });
   }
   function signs2() {
     const S = shapes(), cw = { x: C2.car.x, z: C2.car.z, h: hd }, wy = k.ground(cw.x, cw.z) + 0.88;

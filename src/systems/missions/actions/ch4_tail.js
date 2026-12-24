@@ -124,6 +124,22 @@ function freeMark(E, st, q) {
   st.fm.position.set(q.x, REAL.groundY(E, q.x, q.z) + 0.07, q.z); st.fm.scale.setScalar(1 + Math.sin(E.time() * 4) * 0.06);
 }
 const BYPASS = 25; // שנ' — מי שלא זז: המשאית עוקפת אותו
+// ארגז ריק נופל מהמשאית: מקפץ, מתהפך, ונשאר בצד הדרך עד שמתרחקים
+function dropCrate(E, v) {
+  const rd = E.api('render'); if (!rd.add) return;
+  const geo = new THREE.BoxGeometry(0.95, 0.7, 0.8), mat = new THREE.MeshStandardMaterial({ color: '#b5834a', roughness: 0.9 }), m = new THREE.Mesh(geo, mat); m.castShadow = true;
+  const h = v.heading, len = 4.4; let x = v.x - fwdX(h) * len, z = v.z - fwdZ(h) * len, y = REAL.groundY(E, x, z) + 1.7, vy = 1.2, t = 0; const s0 = v.speed * 0.55; let vx = fwdX(h) * s0 - fwdZ(h) * 1.7, vz = fwdZ(h) * s0 + fwdX(h) * 1.7, w = 5.5;
+  m.position.set(x, y, z); m.rotation.y = -h; rd.add(m); sfx(E, 'clank', 0.6);
+  const fx = addFx({ frame: (dt) => {
+    t += dt;
+    if (w > 0) {
+      vy -= 9.8 * dt; x += vx * dt; z += vz * dt; y += vy * dt; m.rotation.x += w * dt; const g = REAL.groundY(E, x, z) + 0.35;
+      if (y < g) { y = g; if (Math.abs(vy) > 1) sfx(E, 'crash', 0.18); vy = Math.abs(vy) * 0.38; vx *= 0.6; vz *= 0.6; w *= 0.55; if (vy < 0.7) { w = 0; m.rotation.x = Math.round(m.rotation.x / Math.PI) * Math.PI; } }
+      m.position.set(x, y, z);
+    }
+    if (t > 12 && Math.hypot(E.pos().x - x, E.pos().z - z) > 170 || t > 150) { m.removeFromParent(); geo.dispose(); mat.dispose(); removeFx(fx); }
+  } });
+}
 const tail = {
   enter(M, s, st, E) {
     st.req = { vehicle: true }; if (!s.failSayGate) s.failSayGate = s.failSay; s.failSay = s.failSayGate;

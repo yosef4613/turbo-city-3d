@@ -75,7 +75,7 @@ export function* buildLandmarksSteps(world, env) {
       const w = (o.side && o.side(i, streetWall, L)) || o;
       const wc = w.color ? col(w.color) : base, wb = w.bays || Math.max(1, Math.round(L / (w.bay || o.bay || 3)));
       const h0 = o.lobby ? o.lobby.h : 0;
-      if (h0) wall(g, a, c, y0, y0 + h0, 0, h0, Math.max(1, Math.round(L / o.lobby.bay)), col(o.lobby.color), [o.lobby.kind, b.id + i, h0, o.lobby.ex]);
+      if (h0) wall(g, a, c, y0, y0 + h0, 0, h0, Math.max(1, Math.round(L / o.lobby.bay)), col(o.lobby.color), [o.lobby.kind, b.id + i + (o.lobby.kind === K.STORE ? L / Math.max(1, Math.round(L / o.lobby.bay)) / 16 : 0), h0, o.lobby.ex]);
       // o.vitrine — קומת הקרקע בקיר הרחוב פתוחה משני צידי הכניסה (vitrine); הקיר מתחיל מעליה, ונשאר שלם רק מאחורי שער הכניסה
       if (o.vitrine && i === streetWall) {
         const { h, half } = o.vitrine, at = (t) => [a[0] + ((c[0] - a[0]) * t) / L, a[1] + ((c[1] - a[1]) * t) / L], pr = [w.kind, b.id + i, w.flH || 3.6, w.ex || 0];
@@ -888,7 +888,9 @@ export function* buildLandmarksSteps(world, env) {
     board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px + vx * 0.3, yq + 5.0, pz + vz * 0.3, Math.atan2(vx, vz), SIGN_EM);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2 + yS - y0, id: b.id, y0, y1: yS + 4.2 }, null);
+    // לרכבים — הקופסה הישרה, כמו קודם (whole). ליוסף — הקיר עצמו: התחנה מסובבת, והקופסה עצרה אותו באלכסון לפני הדלת
+    const wallAt = (u, v) => [A[0] + ux * Lx * u + vx * Lz * v, A[1] + uz * Lx * u + vz * Lz * v];
+    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2 + yS - y0, id: b.id, y0, y1: yS + 4.2, exact: true, whole: true }, [wallAt(0.67, 0.1), wallAt(0.97, 0.1), wallAt(0.97, 0.9), wallAt(0.67, 0.9)]);
     buildFuelSite(env, site, board, b.id);
     void minX; void maxX; void minZ; void maxZ;
   }

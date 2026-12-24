@@ -447,6 +447,8 @@ function lightStage(k) {
     k.cam({ ...L.shot('mech'), sec: 4, hold: true });
     k.sound('clank'); k.sound('ratchet');
   }
+  // מכוניות המתחרים חנו לרוחב היציאה משביל המגדלור, ומשם יוצאים לפתיחת המטה (g5) — מתפנות כשהמצלמה גבוה מעל העיר
+  const clearRivals = () => { const pv = E.pos().vid; for (const vid of k.M.npcs.splice(0)) if (vid !== pv) { try { E.api('vehicles').despawn(vid); } catch { /* */ } } };
   return {
     enter() { keepNight(E); st.req = null; },
     tick(dt) {
@@ -466,6 +468,7 @@ function lightStage(k) {
       } else {
         if ((S.live = (S.live || 0) + dt) > 5) { S.live = 0; k.alive(); }
         const over = fin.tick(dt);
+        if (over && S.mode === 'finale') clearRivals();
         if (S.mode === 'finale' && over) { if (CREDITS_AT_M30) { S.mode = 'credits'; credits = playCredits(E, { onDone: () => { S.credDone = true; } }); } else S.mode = 'out'; }
         if (S.mode === 'credits') { credits.tick(); if (S.credDone) S.mode = 'out'; }
         if (S.mode === 'out') return 'done'; // exit מחזיר את יוסף, המצלמה והשליטה
