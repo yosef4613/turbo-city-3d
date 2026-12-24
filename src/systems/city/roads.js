@@ -5,7 +5,7 @@ import { BAY_L, BAY_W, PARK_END, PARK_IN, STOP_GAP, busStops, parkSide } from '.
 import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
-import { farFromWater, isWater as terrainWater } from '../../shared/terrain.js';
+import { farFromWater, isWater as terrainWater, nearHillRoad } from '../../shared/terrain.js';
 import { TB } from '../../shared/bigbridges.js';
 import { drain } from '../../shared/slice.js';
 import { hypot2 } from '../../shared/hypot.js';
@@ -402,7 +402,9 @@ export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאו
       const a = ss[i], b = ss[i + 1];
       // (סבב 5) על מבנה גשר — כל 8 מ' (הפרופיל חלק: קשתות ברדיוס 300 מ', סטייה של 3 ס"מ; הפיזיקה — כל 2 מ'); מאזן את המעקות
       // והעמודים הנוספים של הגישות הגבוהות
-      const nseg = Math.max(1, Math.ceil((b - a) / (q.struct && !q.quay ? 8 : q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
+      const pa = at(q.pts, q.arcS, a), pb = at(q.pts, q.arcS, b);
+      const hill = !q.e.bridge && (nearHillRoad(pa[0], pa[1]) || nearHillRoad(pb[0], pb[1])); // סוללה: הקרקע מתעקלת — כל 3 מ'
+      const nseg = Math.max(1, Math.ceil((b - a) / (hill ? 3 : q.struct && !q.quay ? 8 : q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
       for (let k = 0; k < nseg; k++) out.push(a + ((b - a) * k) / nseg);
     }
     out.push(s1);
