@@ -37,6 +37,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     api: (id) => systems.api(id),
     events: (n = 50) => bus.history(n),
     emit: (type, payload) => bus.emit(type, payload),
+    on: (type, fn) => bus.on(type, fn),
     input: {
       hold: (a) => input.setVirtual(a, true),
       release: (a) => input.setVirtual(a, false),

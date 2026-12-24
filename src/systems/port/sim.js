@@ -11,8 +11,9 @@ const TRAILER_MID = 5.55;        // מפין הגרירה למרכז המכול�
 const NTRACT = 8;
 
 // ציר אחד של מנוף: תאוצה מוגבלת ועצירה מדויקת
+const VK = { a: 'va', b: 'vb', y: 'vy' }; // בלי לחבר מחרוזת בכל צעד
 function axis(o, k, target, vmax, acc, dt) {
-  const d = target - o[k], vk = 'v' + k, ad = Math.abs(d);
+  const d = target - o[k], vk = VK[k], ad = Math.abs(d);
   const want = Math.sign(d) * Math.min(vmax, Math.sqrt(2 * acc * 0.8 * ad));
   o[vk] += Math.max(-acc * dt, Math.min(acc * dt, want - o[vk]));
   let step = o[vk] * dt;
@@ -232,8 +233,8 @@ export function createPortSim(opts) {
     if (pl) { const dx = pl.x - t.x, dz = pl.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > -1 && al < 24 && la < 2.6) gap = Math.min(gap, al - 1.5); }
     if (gap < 24) vmax = Math.min(vmax, Math.max(0, (gap - 7.4) * 0.7));
     // חציית רחוב הרציף: עוצרים לפני השפה עד שהכביש פנוי
-    if (B && t.R === B) for (const c0 of [cross0, crossB0]) {
-      const d = c0 - t.s;
+    if (B && t.R === B) for (let q = 0; q < 2; q++) {
+      const d = (q ? crossB0 : cross0) - t.s;
       if (d > -1 && d < 26) { if (d > 0.6 || !opts.crossClear || opts.crossClear()) { if (d > 0.6 && opts.crossClear && !opts.crossClear()) vmax = Math.min(vmax, Math.max(0, (d - 0.5) * 0.6)); } else vmax = 0; }
     }
     // מיזוג לנתיב הפנימי: מי שחוזר מהרכבת נותן קדימות למי שמסתובב בלולאה הקצרה

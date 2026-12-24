@@ -14,6 +14,7 @@ const TYPES = ['sedan', 'hatch', 'compact', 'suv', 'polo', 'wagon', 'pickup', 'c
 const COLORS = [0xe8ecef, 0x1f5fa8, 0xc3271f, 0x2b2f33, 0x9aa3a8, 0x2f7d5b, 0xe0b02a, 0x6d2430];
 const POOL = 9, DECK_N = 4, QUEUE_N = 3, GAP = 7.4, REAL = 330, DROP = 400;
 const RAMP_T = 2.4;
+const SIDE = { A: 'city', B: 'isle' };
 const key = (a) => String((ACTIONS[a] || ['KeyF'])[0]).replace(/^Key/, '');
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -221,12 +222,14 @@ export function createFerry(E) {
     }
     if (aboard) {
       stats.player++;
-      const fare = pl.vid ? F.fareCar : F.fareFoot, ec = api('economy');
-      noFare = !(ec && ec.can(fare) && ec.spend(fare, 'ferry') !== false);
+      // כרטיס שנקנה מראש (city/rooms/ferry.js): מי שמאזין ל-'ferry:fare' רושם paid, ואנחנו גובים את ההפרש
+      const e = { from: SIDE[dock.id], car: !!pl.vid, paid: 0 }; ctx.emit('ferry:fare', e);
+      const fare = Math.max(0, (pl.vid ? F.fareCar : F.fareFoot) - (Number(e.paid) || 0)), ec = api('economy');
+      noFare = fare > 0 && !(ec && ec.can(fare) && ec.spend(fare, 'ferry') !== false);
       if (!noFare) stats.paid += fare;
       ctx.emit('ferry:depart', { from: dock.id, car: !!pl.vid });
       const t = dock.id === 'A' ? 'מפליגים לאי' : 'מפליגים לעיר';
-      toast(noFare ? t + ' · הפעם על חשבון הקברניט' : `${t} · ₪${fare}`);
+      toast(noFare ? t + ' · הפעם על חשבון הקברניט' : fare ? `${t} · ₪${fare}` : t + ' · לפי הכרטיס');
     }
   }
   function release() {
@@ -422,6 +425,12 @@ export function createFerry(E) {
     },
   };
   return {
+    /** ללוחות ההפלגה (ctx.api('traffic').ferry()): באיזה צד, ובעוד כמה שניות יוצאת ומגיעה */
+    status() {
+      if (!sh || !routes || sh.hide) return null;
+      const id = dock ? dock.id : null, sleep = id === 'A' && nightNow();
+      return { side: id ? SIDE[id] : null, docked: !!id, leavesIn: id && !sleep ? Math.max(0, Math.round(F.dwell - doneT)) : null, arrivesIn: { city: Math.round(eta('A')), isle: Math.round(eta('B')) }, night: nightNow() };
+    },
     update, extra, cars, st, stats,
     yardCars(out) { for (const c of cars) if (c.vid) out.push(c); },
     near: () => near,

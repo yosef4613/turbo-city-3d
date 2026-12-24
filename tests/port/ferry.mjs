@@ -132,14 +132,17 @@ r = await ev(() => {
   const s = H.s(), c = Math.cos(s.h), n = Math.sin(s.h), G = (x, z) => [s.x + c * x - n * z, s.z + n * x + c * z];
   H.walk(...G(1.5, -30), 1, 30); H.walk(...G(3.4, -20), 1, 20); H.walk(...G(6.6, 0), 0.8, 20);
   const L = H.local(), m0 = H.money();
-  H.until(() => !H.s().dock, 120, 6); const pay = m0 - H.money();
+  // כרטיס רגלי שנקנה מראש: לא משלמים שוב. הלוח: באי, יוצאת עוד מעט
+  const st0 = H.A('traffic').ferry(); let fe = null; const off = H.T.on('ferry:fare', (e) => { fe = { ...e }; });
+  H.until(() => !H.s().dock, 120, 6); const pay = m0 - H.money(); if (off) off();
   H.st(300); const a = H.s(), pr = H.prompt(); H.tap('action'); H.st(150); const L2 = H.local(), b = H.s();
   const t = H.until(() => H.s().dock === 'A' && H.s().phase === 'load', 40, 6);
-  return { w0, e, L, pay, ab: a.aboard, pr, L2, sk: b.stats.skipped, t, L3: H.local() };
+  return { w0, e, L, pay, st0, fe, ab: a.aboard, pr, L2, sk: b.stats.skipped, t, L3: H.local() };
 });
 ok(/בעוד/.test(r.w0) && /40/.test(r.w0), 'הנחיה ברגל: מתי היא מגיעה', r.w0);
 ok(r.e.y > 1.4, 'בקצה המזח בלי מעבורת — נעצרים', JSON.stringify([r.e.x, r.e.y, r.e.z].map((v) => +v.toFixed(1))));
 ok(r.L.y > 1.8 && Math.abs(r.L.z) < 27 && r.ab && r.pay === 40, 'עולים ברגל, ‎₪40', JSON.stringify([r.L, r.pay]));
+ok(r.st0 && r.st0.docked && r.st0.side === 'isle' && r.st0.arrivesIn.city > 20 && r.fe && r.fe.from === 'isle' && r.fe.car === false, 'הלוח והכרטיס: traffic.ferry() ו-ferry:fare', JSON.stringify([r.st0, r.fe]));
 ok(r.sk === 1 && r.t && Math.hypot(r.L.x - r.L3.x, r.L.z - r.L3.z) < 0.6, 'F מדלג על ההפלגה, ויוסף נשאר במקומו', JSON.stringify([r.L2, r.L3]));
 await shot('6_marina');
 r = await ev(() => { const H = __F, s = H.s(), c = Math.cos(s.h), n = Math.sin(s.h), G = (x, z) => [s.x + c * x - n * z, s.z + n * x + c * z]; H.walk(...G(3.4, 22), 1, 20); H.walk(...G(-1.4, 33), 1, 20); const w = H.walk(912, 1232, 1.5, 40); return { w, p: H.pos() }; });
@@ -175,12 +178,13 @@ r = await ev(() => {
   P.teleport(2200, 2000, 0); H.st(60); const n0 = H.s().stats.trips; H.st(60 * 330); const s = H.s(); o.far = s.stats.trips - n0; o.vids = s.cars.filter((c) => c.vid).length;
   // שמירה באמצע ההפלגה → טעינה על היבשה
   P.teleport(921, 1232, -Math.PI / 2); H.until(() => H.s().dock === 'A' && H.s().phase === 'load' && H.s().t < 20, 400, 30);
-  { const s = H.s(); const G = (x, z) => { const c = Math.cos(s.h), n = Math.sin(s.h); return [s.x + c * x - n * z, s.z + n * x + c * z]; }; P.teleport(...G(6.6, 5), 0); H.st(20); o.on = H.local(); H.until(() => !H.s().dock, 120, 6); H.st(60 * 25); o.sea = H.s().aboard; }
+  { const s = H.s(); const G = (x, z) => { const c = Math.cos(s.h), n = Math.sin(s.h); return [s.x + c * x - n * z, s.z + n * x + c * z]; }; P.teleport(...G(6.6, 5), 0); H.st(20); o.on = H.local(); const m0 = H.money(), off = H.T.on('ferry:fare', (e) => { e.paid = 40; }); H.until(() => !H.s().dock, 120, 6); o.free = m0 - H.money(); off && off(); H.st(60 * 25); o.sea = H.s().aboard; }
   T.save('ferry'); P.teleport(917, 1237, 0); H.until(() => H.s().dock === 'B', 200, 30); T.load('ferry'); H.st(120); const p = H.pos(); o.load = { x: Math.round(p.x), z: Math.round(p.z), y: +p.y.toFixed(1), water: H.A('world').isWater(p.x, p.z), ab: H.s().aboard };
   return o;
 });
 ok(r.night && r.day, 'בלילה לנה במרינה, וביום יוצאת', JSON.stringify([r.night, r.day]));
 ok(r.far >= 2 && r.vids === 0, 'רחוק מהשחקן: ממשיכה בלוח הזמנים בלי רכבים', `${r.far} הפלגות`);
+ok(r.free === 0, 'כרטיס שנקנה מראש — לא משלמים שוב', String(r.free));
 ok(r.sea && r.on.y > 1.8 && !r.load.ab && !r.load.water && r.load.y > 1, 'שמירה באמצע הים — אחרי טעינה עומדים על היבשה', JSON.stringify([r.on, r.load]));
 ok(!errs.length, 'בלי שגיאות', errs.slice(0, 3).join(' | ').slice(0, 400));
 console.log(fails ? `✗ ${fails} כישלונות` : '✓ המעבורת תקינה');

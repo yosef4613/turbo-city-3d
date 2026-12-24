@@ -421,6 +421,7 @@ export function createFleet(E) {
     sh.x = x; sh.z = z;
     return true;
   }
+  const wet = (b, fx, fz, pa, r) => isWater(b.x - fz * r + fx * pa * 0.8, b.z + fx * r + fz * pa * 0.8) && isWater(b.x - fz * r, b.z + fx * r);
   // לא דרך אונייה גדולה: אם הקו אל המטרה (‎_t) חוצה אותה — עוקפים מהצד שיש בו מים
   function detour(sh) {
     for (let i = 0; i < ships.length; i++) {
@@ -432,9 +433,8 @@ export function createFleet(E) {
       let t0 = 0, t1 = 1;
       for (let k = 0; k < 2; k++) { const p = k ? pr : pa, d = k ? tr - pr : ta - pa, w = k ? hw : hl; if (Math.abs(d) < 1e-6) { if (Math.abs(p) > w) t0 = 2; } else { const u = (-w - p) / d, q = (w - p) / d; t0 = Math.max(t0, Math.min(u, q)); t1 = Math.min(t1, Math.max(u, q)); } }
       if (t0 >= t1) continue;
-      const water = (r) => isWater(b.x - fz * r + fx * pa * 0.8, b.z + fx * r + fz * pa * 0.8) && isWater(b.x - fz * r, b.z + fx * r);
       let sd = pr >= 0 ? 1 : -1;
-      if (Math.abs(pr) < hw && !water(sd * (hw + 6))) sd = -sd;
+      if (Math.abs(pr) < hw && !wet(b, fx, fz, pa, sd * (hw + 6))) sd = -sd;
       const r = sd * (hw + 4);
       let a;
       if (pr * sd < hw - 0.5) a = pa >= 0 ? Math.max(pa, hl + 1) : Math.min(pa, -hl - 1); // קודם הצידה, מחוץ לחרטום או לירכתיים
