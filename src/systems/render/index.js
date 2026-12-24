@@ -935,6 +935,8 @@ export default function createRender() {
     strike(visible = true) { camera.getWorldDirection(waterFwd); bolts.strike(Math.atan2(waterFwd.x, waterFwd.z), viewFov(), visible, true); },
     rainbow: () => Math.round(rainbow * 100) / 100,
     // גובה פני המים המצוירים מעל המפלס הרגוע (מ') — גל־העל של הסערה (water.js); 0 ביבשה ובמזג אוויר רגוע
+    // r5-boats: wind(out) — הרוח שמצוירת בגלים: לאן היא נושבת (וקטור יחידה x, z) והעוצמה k ‏0–1
+    wind(out = {}) { const k = wx && wx.S && wx.S.cur ? Number(wx.S.cur.wind) || 0 : 0.35; out.x = 0.907; out.z = 0.42; out.k = k; return out; },
     waveAt: (x, z, t = ctx.clock.t) => (water ? water.waveAt(x, z, t) : 0),
     // כולל הגלים הקטנים: בדיוק פני המים שרואים (לדברים שצפים). depth — עומק המים שם
     surfaceAt: (x, z, depth = 6) => (water && water.surfaceAt ? water.surfaceAt(x, z, depth, ctx.clock.t) : 0),

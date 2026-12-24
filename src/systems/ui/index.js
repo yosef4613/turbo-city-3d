@@ -329,7 +329,11 @@ export default function create() {
     return true;
   }
   // הנחיה אחת על המסך: של מערכת אחרת (ui.prompt — דלת הבית, הטרמינל) ואם אין — של תפריט המקום ("F — המוסך של טורבו")
-  function applyPrompt() { if (hud) hud.setPrompt(st.extPrompt || (places && places.prompt()) || null); }
+  // soft (r6-moored: "E — לעלות על הסירה") — לא מסתירה את ההנחיה של המקום (F), אלא נוספת אליה
+  function applyPrompt() {
+    const x = st.extPrompt, q = (!x || x.soft) && places ? places.prompt() : null;
+    if (hud) hud.setPrompt(x && q ? { ...q, sub: (q.sub ? q.sub + ' · ' : '') + 'E — ' + x.text } : x || q || null);
+  }
   // מה F יעשה עכשיו ליד מקום: תפריט המקום, או ההנחיה של מערכת אחרת עם F (דלת הבית, הטרמינל) — לשורת המקשים ול-missions
   function placeNear() {
     const x = st.extPrompt;

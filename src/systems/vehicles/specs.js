@@ -509,6 +509,34 @@ export const LAMP = {
 };
 
 // שמות ישנים (הגיבוי, מערכות אחרות) → הדגם
+// ---- r5-boats: 10 הדגמים של חנות הסירות (boats/catalog.js — MODELS.vtype). המידות והקו מ-BOAT_T (t34), המהירות = קשר × 1.3.
+// b.as — הצורה של mesh_boat.js שמשמשת לדגם (עם מתיחה למידות), כשאין לו צורה משלו ב-mesh_boats5.js. shop — מזהה הדגם בקטלוג.
+// seatAt [x, y, z] — המושב של הנהג בציר הסירה: z — הרצפה שעליה רגליו (באופנוע ים — 0.42 מ' מתחת לאוכף). nav — הפנסים, על הסירה. ----
+{
+  const S = (kn) => Math.round(kn * 0.514444 * 1.3 * 10) / 10;
+  const SH = {
+    console: { bow: 0.36, stern: 0.05, tr: 0.88, sheer: 0.35 }, sport: { bow: 0.34, stern: 0.05, tr: 0.88, sheer: 0.4 }, fish: { bow: 0.34, stern: 0.1, tr: 0.8, sheer: 0.45 },
+    jetski: { bow: 0.45, stern: 0.05, tr: 0.8, sheer: 0.15, bp: 1.4, bq: 0.8 }, motor: { bow: 0.36, stern: 0.06, tr: 0.88, sheer: 0.3 }, rent: { bow: 0.38, stern: 0.06, tr: 0.86, sheer: 0.25 }, sail: { bow: 0.38, stern: 0.05, tr: 0.7, sheer: 0.3 }, speed: { bow: 0.42, stern: 0.04, tr: 0.9, sheer: 0.25, bp: 1.5, bq: 0.75 },
+    cruiser: { bow: 0.34, stern: 0.05, tr: 0.86, sheer: 0.5, bp: 1.7, bq: 0.62 }, yacht: { bow: 0.3, stern: 0.05, tr: 0.84, sheer: 0.6, bp: 1.7, bq: 0.62 },
+  };
+  const N = (id, shop, q, name, t34, L, B, fb, draft, mass, power, kn, seats, hull, stripe, deck, as, seatAt, nav, extra = {}) => {
+    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, seatAt, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, fish0: { 'F-600': 1, 'F-740': 1, 'F-1100': 2 }[shop] || 0, turnK: { 'J-110': 0.95, 'J-180': 1, 'M-650': 0.8, 'M-600': 0.78, 'F-600': 0.8, 'F-740': 0.68, 'M-800': 0.64, 'F-1100': 0.5, 'R-380': 1, 'S-720': 0.42, 'Y-46': 0.4, 'Y-60': 0.3 }[shop], ...extra };
+  };
+  N('boat_f600', 'F-600', 'F3-RB-A', 'דייג 600', 'console', 6, 2.4, 0.9, 0.42, 1100, 105, 22, 3, '#f5f5f1', '#1d6fa5', '#d8d3c4', null, [-0.75, -0.24, 0.5], { mast: [-0.2, 0, 2.64], side: [2.0, 0.84, 1.24], stern: [-2.93, 0.62, 1.11] });
+  N('boat_f740', 'F-740', 'F3-RB-B', 'ים תיכון 740', 'sport', 7.4, 2.8, 1.05, 0.5, 2100, 225, 28, 5, '#1f3f66', '#e8e4d8', '#e6e0d0', null, [0.45, -0.42, 0.6], { mast: [-0.72, 0, 3.22], side: [2.4, 1.0, 1.43], stern: [-3.63, 0.9, 1.29] });
+  N('boat_f1100', 'F-1100', 'SH-FB-01', 'לבנטין 1100', 'fish', 11, 3.5, 0.9, 0.9, 9000, 300, 16, 6, '#2a5a8a', '#f2f0e8', '#c9a77a', 'fishboat', [0.62, -0.62, 0.9], T.fishboat.nav);
+  N('boat_j110', 'J-110', 'SH-JS-01', 'גל 110', 'jetski', 3.6, 1.3, 0.5, 0.24, 420, 82, 42, 2, '#f4f4f4', '#d8302a', '#2a2f35', null, [-0.21, 0, 0.57], { mast: [-1.7, 0.42, 1.06], side: [0.95, 0.47, 0.76], stern: [-1.76, -0.3, 0.62] }, { jet: true });
+  N('boat_j180', 'J-180', 'SH-JS-02', 'ברק 180', 'jetski', 3.8, 1.4, 0.5, 0.25, 460, 134, 52, 3, '#1d1f22', '#f2c230', '#2a2f35', null, [-0.23, 0, 0.48], { mast: [-1.8, 0.44, 0.98], side: [0.95, 0.4, 0.765], stern: [-1.85, -0.3, 0.58] }, { jet: true });
+  N('boat_m600', 'M-600', 'SH-MB-02', 'חופית 600', 'motor', 6, 2.4, 1, 0.45, 1200, 135, 30, 6, '#f6f6f2', '#1d6fa5', '#d8c9a8', null, [-0.25, -0.55, 0.52], { mast: [-2.75, -0.86, 1.84], side: [2.0, 0.86, 1.27], stern: [-2.93, 0.7, 1.2] });
+  N('boat_m650', 'M-650', 'SH-SP-01', 'חץ 650', 'speed', 6.5, 2.3, 0.8, 0.42, 1250, 210, 46, 4, '#d8302a', '#f4f4f4', '#e8e8e8', null, [-0.35, -0.44, 0.44], { mast: [-1.95, -0.36, 2.215], side: [2.0, 0.7, 1.02], stern: [-3.18, 0.7, 1.0] });
+  N('boat_m800', 'M-800', 'SH-MB-03', 'אלמוג 800', 'motor', 8, 2.7, 1.1, 0.55, 2300, 250, 34, 8, '#f6f6f2', '#2a2f35', '#d8c9a8', null, [0.05, -0.55, 0.62], { mast: [-1.66, -0.4, 2.71], side: [2.7, 0.93, 1.5], stern: [-3.93, 0.85, 1.32] });
+  // הצורות של שני אלה — mesh_boats6.js (seatAt ו-nav: SEAT6 / NAV6 שם)
+  N('boat_r380', 'R-380', 'SH-RB-02', 'גומי 380', 'rent', 3.8, 1.8, 0.35, 0.2, 260, 19, 20, 4, '#8f979c', '#d8302a', '#5b6166', null, [-0.8, 0.34, 0.24], { mast: [-1.4, -0.42, 1.2], side: [0.72, 0.655, 0.65], stern: [-1.62, -0.67, 0.65] }, { lift: 0.3 });
+  N('boat_s720', 'S-720', 'SH-SL-02', 'רוח 720', 'sail', 7.2, 2.5, 0.75, 0.7, 2200, 26, 11, 5, '#f6f6f2', '#1d6fa5', '#c9a77a', null, [-2.75, 0, 0.52], { mast: [0.5, 0, 9.42], side: [2.55, 0.56, 1.27], stern: [-3.45, 0.72, 1.06] }, { sail: true });
+  N('boat_y46', 'Y-46', 'SH-PB-01', 'אופק 46', 'cruiser', 14, 4.2, 1.7, 0.95, 13000, 780, 26, 10, '#f6f8fa', '#1d3a63', '#c9a77a', null, [1.0, -0.75, 1.5], { mast: [-2.84, 0, 4.44], side: [3.0, 1.86, 2.17], stern: [-6.93, 1.2, 1.93] });
+  N('boat_y60', 'Y-60', 'SH-YT-03', 'אדמירל 60', 'yacht', 18, 4.9, 1.95, 1.2, 26000, 1350, 24, 12, '#f6f8fa', '#24497a', '#c9a77a', null, [0.55, -0.75, 3.84], { mast: [-3.6, 0, 7.41], side: [4.0, 2.25, 2.68], stern: [-8.92, 1.4, 2.27] });
+}
+
 export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup',
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
@@ -526,19 +554,38 @@ const CAT0 = { hatch: 'city', sedan: 'family', jeep: 'suv', pickup: 'pickup', sp
 export const CAT_NAMES = { city: 'עירוניות', family: 'משפחתיות', suv: 'ג׳יפים ושטח', mpv: 'מיניוואנים', pickup: 'טנדרים', sport: 'ספורט', lux: 'יוקרה', work: 'מסחריות ומשאיות', moto: 'דו־גלגליים וטרקטורון', service: 'שירות וחירום' };
 export const CATS = Object.keys(CAT_NAMES);
 export function catOf(k) {
+  k = baseOf(k);
   const t = T[k];
   if (!t || t.kind === 'boat') return null;
   if (SERVICE.includes(k) && !t.form) return 'service';
   if (t.cat === 'heavy') return 'work';
   return t.cat || CAT0[k] || (t.kind === 'car' ? 'family' : 'work');
 }
-export const BOATS = ['motorboat', 'yacht', 'fishboat'];
 export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכרה בלבד (systems/fishing/sea)
+export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 
 export function resolveType(type) {
   if (T[type]) return type;
   if (ALIAS[type]) return ALIAS[type];
+  if (typeof type === 'string' && SIZED.test(type) && T[baseOf(type)] && T[baseOf(type)].kind === 'boat') return type;
   return null;
+}
+
+// r6-moored: סירה במידות אחרות — 'boat_y60@20x5.3' (אורך × רוחב במטרים): אותו דגם ואותה גאומטריה, מתוחים למידות של הסירה
+// שחנתה במקום. השם הוא גם הסוג בשמירה, ולכן הסירה נטענת באותו גודל
+const SIZED = /^[a-z0-9_]+@[\d.]+x[\d.]+$/;
+export const baseOf = (type) => { const i = typeof type === 'string' ? type.indexOf('@') : -1; return i < 0 ? type : type.slice(0, i); };
+export function sizedBoat(type, L, B) {
+  const b = T[type] && T[type].b;
+  return !b || (Math.abs(b.L - L) < 0.35 && Math.abs(b.B - B) < 0.15) ? type : `${type}@${Math.round(L * 100) / 100}x${Math.round(B * 100) / 100}`;
+}
+function sized(id) {
+  const t = T[baseOf(id)], [L, B] = id.slice(id.indexOf('@') + 1).split('x').map(Number), b = t.b;
+  const kz = L / b.L, kx = B / b.B, ky = Math.sqrt(kx * kz), p = (q) => q && [q[0] * kz, q[1] * kx, q[2] * ky];
+  return {
+    ...t, mass: Math.round(t.mass * kx * ky * kz), power: t.power * kx * kz, vmax: t.vmax * Math.sqrt(Math.min(1, kz)), lift: t.lift ? t.lift * ky : t.lift,
+    b: { ...b, L, B, fb: b.fb * ky, draft: b.draft * ky }, seatAt: p(t.seatAt), nav: { mast: p(t.nav.mast), side: p(t.nav.side), stern: p(t.nav.stern) }, sc: [kx, ky, kz],
+  };
 }
 
 // הטבלה המלאה של דגם, עם ערכים נגזרים (מחושב פעם אחת)
@@ -562,7 +609,7 @@ export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
-  const t = T[id];
+  const t = T[id] || sized(id);
   shapeKeys();
   const info = {};
   for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
@@ -570,6 +617,7 @@ export function mkInfo(type) {
   info.len = undefined; info.w = undefined; info.h = undefined; info.wb = undefined; info.r = undefined; info.tw = undefined;
   info.zF = undefined; info.zR = undefined; info.track = undefined;
   info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
+  info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
   if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {
