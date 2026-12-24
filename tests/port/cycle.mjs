@@ -47,7 +47,8 @@ try {
       T.step(1);
       // כל מכולה שהפנקס מכיר ליד הנמל — צוירה בפריים הזה (גם אחרי שירדה מהאונייה)
       const dr = P.view.stats().draws;
-      for (const u of S.units) { if (u.sh || (u.truck && !u.truck.vid)) continue; const q = u.wagon ? P.rail.wagonPos(u.wagon - 1) : u.truck || u; if (Math.hypot(q.x - 1250, q.z - 2790) > 380 || (u.truck && u.truck.hid)) continue; for (const b of u.boxes) if (b.dr !== dr) W.unseen.push([b.num, u.stage]); }
+      const ce = T.api('render').camera(), me = ce.matrixWorld.elements, ml = Math.hypot(me[8], me[10]), hid = (x, z) => ml > 0.6 && (x - ce.position.x) * -me[8] / ml + (z - ce.position.z) * -me[10] / ml < -69; // מאחורי המצלמה (מעל 70 מ') — לא מציירים בכוונה
+      for (const u of S.units) { if (u.sh || (u.truck && !u.truck.vid)) continue; const q = u.wagon ? P.rail.wagonPos(u.wagon - 1) : u.truck || u; if (Math.hypot(q.x - 1250, q.z - 2790) > 380 || (u.truck && u.truck.hid) || (!u.truck && !u.wagon && hid(q.x, q.z))) continue; for (const b of u.boxes) if (b.dr !== dr) W.unseen.push([b.num, u.stage]); }
       return { t: W.t, first: W.first };
     };
   });

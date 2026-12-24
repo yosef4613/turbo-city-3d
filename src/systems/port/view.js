@@ -60,13 +60,13 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const put = (id, x, y, z, h, col = WHITE, sx = 1, sy = 1, sz = 1) => { _q.setFromAxisAngle(UP, -h); _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)); F.put(id, _m, col); };
   let cam = null, clock = 0, count = 0, draws = 0;
   // יחידה (מכולה אחת או שתיים) לפי מטריצה של תחתית המרכז
-  function drawBox(b, m) {
-    _o.makeTranslation(0, 0, b.oz).premultiply(m);
-    const e = _o.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz;
+  function drawBox(b, m) { _o.makeTranslation(0, 0, b.oz).premultiply(m); drawAt(b, _o); }
+  function drawAt(b, m) {
+    const e = m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz;
     const long = b.len > 9, det = d2 < DETAIL * DETAIL;
-    F.put(det ? (long ? sh.b40 : sh.b20) : long ? sh.p40 : sh.p20, _o, cols[b.ci]);
+    F.put(det ? (long ? sh.b40 : sh.b20) : long ? sh.p40 : sh.p20, m, cols[b.ci]);
     count++; b.dr = draws; // הציור האחרון שלה (לבדיקות)
-    if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(_o, b.len, k); }
+    if (d2 < NUM_R * NUM_R) { const k = slotFor(b, clock); if (k >= 0) nums.put(m, b.len, k); }
   }
   const _u = new THREE.Matrix4();
   function drawUnit(u) {
@@ -74,9 +74,16 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
       const sl = u.slot; if (!sl || !u.sh.obj) return;
       u.sh.obj.updateMatrix();
       _u.makeTranslation(sl.x, sl.y, sl.z).premultiply(u.sh.obj.matrix);
-    } else {
-      _q.setFromAxisAngle(UP, -u.h);
-      _u.compose(_p.set(u.x, u.y, u.z), _q, _s.set(1, 1, 1));
+    } else { // רוב המכולות עומדות בערימה: המטריצה של כל אחת נשמרת, ומחושבת שוב רק כשהיא זזה
+      for (let i = 0; i < u.boxes.length; i++) {
+        const b = u.boxes[i], c = b.at || (b.at = { x: NaN, y: 0, z: 0, h: 0, oz: 0, m: new THREE.Matrix4() });
+        if (c.x !== u.x || c.y !== u.y || c.z !== u.z || c.h !== u.h || c.oz !== b.oz) {
+          c.x = u.x; c.y = u.y; c.z = u.z; c.h = u.h; c.oz = b.oz;
+          _q.setFromAxisAngle(UP, -u.h); c.m.makeTranslation(0, 0, b.oz).premultiply(_u.compose(_p.set(u.x, u.y, u.z), _q, _s.set(1, 1, 1)));
+        }
+        drawAt(b, c.m);
+      }
+      return;
     }
     for (let i = 0; i < u.boxes.length; i++) drawBox(u.boxes[i], _u);
   }
@@ -143,11 +150,13 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     // (רק משאית נוסעת לידנו בעיר — אין מה לעבור על כל המכולות)
     let piles = inPort || (rail && d2xz(rail.air.x, rail.air.z) < 700 * 700);
     if (!piles && road.ready()) for (const d of road.dests) if (d2xz(d.D.x || d.D.d1, d.D.z || d.D.face) < 700 * 700) { piles = true; break; }
+    // מאחורי המצלמה (מעל 70 מ', כדי שהצל עוד ייראה) — לא מציירים. במבט תלול למטה — הכול
+    const ce = camera.matrixWorld.elements, cl = Math.hypot(ce[8], ce[10]), bx = cl > 0.6 ? -ce[8] / cl : 0, bz = cl > 0.6 ? -ce[10] / cl : 0;
     if (piles) for (const u of S.units) {
       if (u.wagon) { if (rail && rail.wagonMatrix(u.wagon - 1, _u)) { const e = _u.elements; if (d2xz(e[12], e[14]) < NEAR * NEAR) for (const b of u.boxes) drawBox(b, _u); } continue; }
       if (u.truck) continue;
       const x = u.sh ? u.sh.x : u.x, z = u.sh ? u.sh.z : u.z;
-      if (d2xz(x, z) > NEAR * NEAR) continue;
+      if (d2xz(x, z) > NEAR * NEAR || (x - cam.x) * bx + (z - cam.z) * bz < -70) continue;
       if (u.sh && u.sh.obj && u.sh.phases && u.sh.phases[u.sh.ph].kind === 'away') continue;
       drawUnit(u);
     }

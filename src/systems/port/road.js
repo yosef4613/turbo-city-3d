@@ -244,9 +244,9 @@ export function createRoad(E, sim, opts) {
     if (!ready) { if (gen === false) return; gen = gen || build(); if (gen.next().done) gen = false; return; }
     turn++;
     for (const t of trucks) {
-      // רחוק מהשחקן (800 מ') ובלי רכב אמיתי: צעד אחד מכל 4, באורך של ארבעה
+      // רחוק מהשחקן (450 מ' — רכב אמיתי נבנה רק מ-NEAR) ובלי רכב אמיתי: צעד אחד מכל 4, באורך של ארבעה
       let dt = dt1 + t.hold; t.hold = 0;
-      if (!t.agent && !t.vid && ((turn + t.i) & 3) && (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > 640000) { t.hold = dt; continue; }
+      if (!t.agent && !t.vid && ((turn + t.i) & 3) && (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > 202500) { t.hold = dt; continue; }
       if (isRoad(t)) { road(t, dt, focus); if (isRoad(t)) continue; }
       yard(t, dt);
       if (isRoad(t)) continue;
