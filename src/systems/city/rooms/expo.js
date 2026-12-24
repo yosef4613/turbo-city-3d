@@ -550,6 +550,7 @@ export default (place) => ({
       if (stageCar) stageCar.dispose();
       const c = D.THEMES[theme].cars[idx]; stageCar = R.cars.full(c.id, c.color); deck.add(stageCar.grp); return stageCar;
     };
+    R.dropStage = () => { if (stageCar) stageCar.dispose(); stageCar = null; stageKey = ''; };
     { const c = R.stageCar(L.themeNow(R.ex), R.ex.stage.pick); c.grp.position.y = DECK; c.grp.scale.setScalar(flagScale(c)); }
     R.retheme = () => {
       endInspect(R); const t = L.themeNow(R.ex);
@@ -609,6 +610,7 @@ export default (place) => ({
   },
   stop(R) {
     if (!R.ex) return; endInspect(R); closeMenu(R); if (R.offChoice) R.offChoice(); if (R.hum) R.call('audio', 'stop', R.hum); if (R._sheet) R._sheet.close(true); save(R);
+    if (R.dropStage) R.dropStage();
     for (const k of ['cars', 'boards', 'mech']) if (R[k]) { R[k].dispose(); R[k] = null; }
   },
 });
