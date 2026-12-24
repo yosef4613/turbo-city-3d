@@ -6,6 +6,7 @@ import { col, mixCol, hash1 } from '../geo.js';
 import { K } from '../materials.js';
 import { PALM, palmDist } from '../../../shared/palm.js';
 import { villaLooks } from './villaspec.js';
+import { DRIVE } from '../../../shared/villa_cars.js';
 import { TERR, TERR_TIP, DOCK, LIP, lotFrame, frameXZ, dockLine } from './decks.js';
 
 const PI = Math.PI, SEA = 0.25 - PALM.Y; // פני המים במסגרת המגרש
@@ -387,6 +388,25 @@ function lounger(p, u, v, y, c, q) {
   p.wall(u + q * w, v - 0.35, u + q * w, v + 1.05, y, s, [q, 0, 0], C.wood);
   p.wall(u - w, v + 1.05, u + w, v + 1.05, y, s, [0, 0, 1], C.wood);
 }
+// השבילים של הרכבים (shared/villa_cars.js): בית רגיל — רצועה מהמדרכה עד מאחורי הרכב, לאורך הבית; ארמון — רחבה משני צדי סוף הסמטה.
+// שתי רצועות בהירות מתחת לגלגלים ושפה בהירה — השביל נראה כמו שביל גם כשהרכב נסע
+const PAVE2 = mul(C.pave, 0.86), DR = DRIVE.y;
+function drives(p, L, tip, gaps) {
+  if (tip) {
+    for (const s of [-1, 1]) {
+      p.poly([[s * 3.2, DR, -7.2], [s * 12.4, DR, -7.2], [s * 14.2, DR, -9.4], [s * 14.2, DR, -15.6], [s * 4.6, DR, -16.2]], [0, 1, 0], [C.pave, C.pave, C.pave, PAVE2, PAVE2]);
+      p.poly([[s * 3.2, DR, -7.2], [s * 12.4, DR, -7.2], [s * 12.4, DR + 0.05, -6.95], [s * 3.2, DR + 0.05, -6.95]], [0, 1, -0.4], C.white);
+    }
+    return;
+  }
+  for (const c of L.cars) {
+    const q = c.u * L.flip, h = DRIVE.half, v1 = c.v + c.len / 2 + 0.5, a = Math.max(q - h, 6.3), b = q + h, F = DRIVE.v0;
+    p.flat(a, b, F, v1, DR, [PAVE2, PAVE2, C.pave, C.pave]);
+    for (const k of [-0.78, 0.78]) p.flat(q + k - 0.3, q + k + 0.3, F, v1 - 0.3, DR + 0.012, C.trav);
+    p.flat(b, b + 0.12, F, v1, DR + 0.05, C.white);
+    gaps.push([a - 0.15, 20]);
+  }
+}
 function yard(p, v, L, hasDock, tip) {
   const T = tip ? TERR_TIP : TERR, y = T.y, wood = L.r(11) < 0.55, eu = tip ? (L.style ? 1 : 0) : ENTR[L.type];
   // המרפסת מעל החוף: קיר תומך, שפה לבנה, רצפה (כהה ליד הבית)
@@ -410,7 +430,8 @@ function yard(p, v, L, hasDock, tip) {
   const F = tip ? -13.8 : -6.32, H0 = tip ? -6.9 : -5.35, E = tip ? 8 : 6.6, gw = tip ? 1.6 : 0.95, hf = tip ? -4 : -3;
   p.flat(eu - gw + 0.1, eu + gw - 0.1, F, hf, 0.1, C.path); 
   const gaps = [[eu - gw - 0.3, eu + gw + 0.3]];
-  if (L.car) { const c = L.car.u * L.flip; p.flat(c - 2.7, Math.min(c + 2.7, 9.4), F, -3.05, 0.06, C.pave); gaps.push([c - 2.8, 20]); } else if (!tip && GAR[L.type]) { const [a, b] = GAR[L.type]; p.flat(a - 0.1, b + 0.1, F, -2.6, 0.06, C.pave); gaps.push([a - 0.25, b + 0.25]); }
+  if (!tip && GAR[L.type]) { const [a, b] = GAR[L.type]; p.flat(a - 0.1, b + 0.1, F, -2.6, 0.06, C.pave); gaps.push([a - 0.25, b + 0.25]); }
+  drives(p, L, tip, gaps);
   gaps.sort((a, b) => a[0] - b[0]);
   let u = -E;
   const wallFront = L.modern;

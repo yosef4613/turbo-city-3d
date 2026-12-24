@@ -3,6 +3,7 @@
 // הקשתות, ופרטי הגג (מסילות, סנפיר, ספוילר, כנף, שלט מונית, צופרים) — ומשאיות (תיבה, משטח, סולם).
 // גם: איפה הדלתות, החלונות והעמודים (glassZones / doorLayout) — לסיווג הגוף ולמרווחי הפחים בחומר (LOOK).
 import * as THREE from 'three';
+import { luxFeat } from './trim_lux.js';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { surf as surfFull } from './body.js';
 import { decalUV } from './plates.js';
@@ -161,7 +162,7 @@ function rearDoor(S, info, fd) {
   const end = S.boxy ? S.dB - S.ra * 0.92 : Math.min(S.k3 - 0.06, S.dB - S.ra * 0.42);
   return [fd[1] + 0.006, Math.max(fd[1] + 0.5, end)];
 }
-const SPORTY = new Set(['sport', 'wedge', 'comet']);
+const SPORTY = new Set(['sport', 'wedge', 'comet', 'superv8', 'superv12', 'superspider', 'hyperev']);
 export function glassZones(S, info) {
   const dm = info.d, ds = info.ds, feat = new Set(ds.feat || []), L = S.L, kind = info.kind;
   const Z = { side: [], ws: null, rw: null, any: false, blackBand: null, busDoors: null };
@@ -355,7 +356,7 @@ export function carTrim(S, info, B, glows, sf) {
       const taperK = gr === 'big' ? 0.86 : gr === 'oval' ? 0.8 : 0.95;
       const gx = (u, v) => (u - 0.5) * 2 * gw * lerp(taperK, 1, v);
       const grillF = (e) => (u, v) => F(gx(u, v) * (1 + e * 2), lerp(gy0 - e, gy1 + e, v));
-      const chromeFrame = gr === 'ribs' || gr === 'big' || feat.has('chromeBumpers') || feat.has('chromeLine') || info.id === 'luxury';
+      const chromeFrame = gr === 'ribs' || gr === 'big' || gr === 'temple' || feat.has('chromeBumpers') || feat.has('chromeLine') || info.id === 'luxury';
       patch(B.detail, grillF(0.02), 10, 2, 0.006, chromeFrame ? A.chrome : SPORTY.has(info.id) || feat.has('blackPillars') ? A.gloss : A.frame, FW);
       patch(B.detail, grillF(0), 10, 2, 0.009, A.grille, FW);
       // צלעות / רשת
@@ -373,9 +374,14 @@ export function carTrim(S, info, B, glows, sf) {
           patch(B.detail, (uu2, v) => F(gx(u, v) + (uu2 - 0.5) * 0.012, lerp(gy0, gy1, v)), 1, 3, 0.011, gr === 'vslits' ? A.gloss : A.satin, FW);
         }
       }
+      // גריל מקדש (r6-luxury): עמודי כרום זקופים וקורה עבה למעלה
+      if (gr === 'temple') {
+        for (let k = 1; k < 12; k++) patch(B.detail, (uu2, v) => F(gx(k / 12, v) + (uu2 - 0.5) * 0.02, lerp(gy0, gy1, v)), 1, 3, 0.014, A.chrome, FW);
+        patch(B.detail, (u, v) => F((u - 0.5) * 2 * gw * 1.05, gy1 - 0.01 + v * 0.045), 6, 1, 0.012, A.chrome, FW);
+      }
       // סמל בדיוני: טבעת כרום קטנה במרכז
       const pb = F(0, gy1 - (gy1 - gy0) * 0.45);
-      if (gr !== 'slit') disc(B.detail, [pb[0], pb[1], pb[2] - 0.014], [0, 0.05, -1], 0.032, A.chrome, 16, 0.022);
+      if (gr !== 'slit' && gr !== 'temple') disc(B.detail, [pb[0], pb[1], pb[2] - 0.014], [0, 0.05, -1], 0.032, A.chrome, 16, 0.022);
     } else if (gr === 'none') {
       // חשמלית: פס שחור דק בין הפנסים
       front(-x0 * 0.92, x0 * 0.92, hTop - 0.035, hTop - 0.018, 0.006, A.gloss, 8, 1);
@@ -407,7 +413,7 @@ export function carTrim(S, info, B, glows, sf) {
     if (ds.gr === 'intakes' || feat.has('lip') || SPORTY.has(info.id)) splitter(ybF);
     // ---- לוחית קדמית ----
     const plW = 0.52, plH = 0.11;
-    const py = LP.plateF != null ? LP.plateF : gr === 'big' || gr === 'ribs' ? Math.max(iy0 + 0.02, Math.min(iy1 - plH - 0.01, ybF + 0.08)) : Math.max(ybF + 0.07, Math.min(iy1 - plH * 0.5, iy0 + 0.05));
+    const py = LP.plateF != null ? LP.plateF : gr === 'big' || gr === 'ribs' || gr === 'temple' ? Math.max(iy0 + 0.02, Math.min(iy1 - plH - 0.01, ybF + 0.08)) : Math.max(ybF + 0.07, Math.min(iy1 - plH * 0.5, iy0 + 0.05));
     plateFront(-plW / 2, plW / 2, py, py + plH);
   }
   for (const [p, n] of headAt) flare(p, n, big ? 0.6 : 0.42, LG.head, LIGHT_COLORS[0]);
@@ -429,7 +435,7 @@ export function carTrim(S, info, B, glows, sf) {
     const k0 = S.k0, topHW = (d) => S.section(Math.max(0.01, d)).pts[19][0];
     const comet = feat.has('lightLine');
     // r4-gfx: פנס דק ומשוך לאחור על כתף המכסה — משטח אחד עם UV (הפנס עצמו בשיידר, עם עומק), במקום ערימת לוחות
-    const dF = k0 * 0.2, dL = 0.125, sweep = k0 * 0.16;
+    const dF = k0 * (ds.lampD || 0.2), dL = 0.125, sweep = k0 * 0.16;
     const lampX = (d, u, sx, e = 0) => { const hw = topHW(d); return sx * lerp(hw * (comet ? 0.46 : 0.5) - e, hw * 0.95 + e, u); };
     const lampD = (u, v, e = 0) => dF + sweep * u * u + (v - 0.5) * (dL * (0.55 + 0.45 * u) + 2 * e);
     const lamp = (sx, e) => (u, v) => { const d = lampD(u, v, e); return T(d, lampX(d, u, sx, e)); };
@@ -543,7 +549,7 @@ export function carTrim(S, info, B, glows, sf) {
       rear(-0.13, 0.13, tail - 0.17, tail - 0.115, 0.006, A.gloss, 2, 1);
     }
     if (feat.has('diffuser')) {
-      const dy0 = gc + 0.02, dy1 = gc + Math.min(0.2, (dm.tail - gc) * 0.3);
+      const dy0 = Math.max(gc + 0.02, ybR + 0.012), dy1 = dy0 + Math.min(0.18, (dm.tail - gc) * 0.26); // מעל תחתית הפגוש: קודם הלוח ירד מתחתיו ונראה תלוי באוויר
       rear(-W * 0.4, W * 0.4, dy0, dy1, 0.009, A.grille, 10, 2);
       for (const fx of [-0.3, -0.15, 0.15, 0.3]) { const p = R(fx * W, (dy0 + dy1) / 2); B.detail.box(fx * W, (dy0 + dy1) / 2 - 0.01, p[2] - 0.1, 0.014, dy1 - dy0, 0.28, A.trim); }
     }
@@ -647,6 +653,7 @@ export function carTrim(S, info, B, glows, sf) {
 
   liveries(S, info, B, sf, false);
   extraFeat(S, info, B, glows, sf, { F, R, SD, T, FW, RW, UP });
+  luxFeat(S, info, B, sf, 0, { patch, fixed, paint, ellipsoid, A, sf: { T, SD } });
 
   // ================= הגג ופריטים מיוחדים =================
   if (feat.has('rails') || feat.has('railsBlack')) for (const sx of [-1, 1]) {
@@ -977,7 +984,10 @@ export function lodTrim(S, info, B, glows, level) {
     // גריל ופתח תחתון כהים, לוחיות
     const GP = LP.grille;
     const gy1 = GP.w ? GP.y1 : hy0 - 0.02, gy0 = GP.w ? GP.y0 : Math.max(dm.gc + 0.18, gy1 - (big ? 0.35 : 0.14)), gw = GP.w || W * 0.18;
-    if (GP.s !== 'none') patch(B.shell, (u, v) => F((u - 0.5) * 2 * gw, lerp(gy0, gy1, v)), 3, 1, 0.006, fixed('#0b0c0e'), FW);
+    if (GP.s === 'temple') patch(B.shell, (u, v) => F((u - 0.5) * 2 * (gw + 0.03), lerp(gy0 - 0.02, gy1 + 0.035, v)), 3, 1, 0.004, fixed('#c9ced3'), FW);
+    if (GP.s !== 'none') patch(B.shell, (u, v) => F((u - 0.5) * 2 * gw, lerp(gy0, gy1, v)), 3, 1, GP.s === 'temple' ? 0.01 : 0.006, fixed('#0b0c0e'), FW);
+    if (GP.s === 'temple') for (let k = 1; k < 8; k++) patch(B.shell, (u, v) => F((k / 4 - 1) * gw + (u - 0.5) * 0.024, lerp(gy0, gy1, v)), 1, 1, 0.016, fixed('#b9bec4'), FW);
+    luxFeat(S, info, B, sf, 1, { patch, fixed, paint, ellipsoid, A });
     const py = LP.plateF != null ? LP.plateF : Math.max(dm.gc + 0.2, Math.min(gy0, hy0) - 0.14);
     patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
     if (!info.cabOnly) { const ry = LP.plateR; patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }

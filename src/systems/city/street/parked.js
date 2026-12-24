@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { col, hash1 } from '../geo.js';
 import { ROAD_LIFT } from '../roads.js';
 import { BAY_L, BAY_W } from '../../../shared/parking.js';
+import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
 import { carPart, showPart } from './parked_kinds.js';
 
@@ -74,8 +75,12 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     let t = p.type || pick(0);
     for (let n = 1; !p.type && n < 6 && by.some((o) => o.type === t); n++) t = pick(n);
     const c = CARS[t];
+    const fixed = p.villa != null || !!p.place;
     let x = p.x, z = p.z, h = p.heading, M;
-    if (p.bay) {
+    if (fixed) { // השביל של בית באי הדקל, ורחבת המלון שם: המקום, הדגם והדרך החוצה כבר נבדקו (shared/villa_cars.js), והשביל בגובה שלו
+      const fx = Math.sin(h), fz = -Math.cos(h), Y = (u, w) => env.H(x + fx * u - fz * w, z + fz * u + fx * w);
+      M = basis(x, env.H(x, z) + DRIVE.y, z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
+    } else if (p.bay) {
       const { q, side, fx, fz } = p.bay, rx = -fz, rz = fx;            // ימינה מהרכב — אל המדרכה (נוסעים בימין: חונים עם כיוון הנסיעה)
       // קרוב לשפה, ולא כולן בדיוק באותו קו: עד 8 ס"מ הצידה ועד הרווח שנשאר במקום לאורך
       const wob = hash1(id * 41 + 5), o = q.hw - BAY_W / 2, out = q.hw - CURB - c.W / 2 - wob * 0.08 - o, along = (hash1(id * 43 + 9) - 0.5) * Math.max(0, Math.min(0.7, BAY_L - c.L - 0.5));
@@ -95,12 +100,14 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       const fx = Math.sin(h), fz = -Math.cos(h), Y = (u, w) => env.H(x + fx * u - fz * w, z + fz * u + fx * w);
       M = basis(x, env.H(x, z) + (d === 'sports' ? 0.09 : 0.1), z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
     }
-    if (near2(poiG, x, z, p.bay ? 9 : 11)) return no('מקום במפה');
-    if (!p.bay && crowded(x, z, h)) return no('צפוף');
-    const hex = c.col[Math.floor(hash1(id * 17 + 3) * c.col.length)];
+    if (!fixed && near2(poiG, x, z, p.bay ? 9 : 11)) return no('מקום במפה');
+    if (!p.bay && !fixed && crowded(x, z, h)) return no('צפוף');
+    let ci = Math.floor(hash1(id * 17 + 3) * c.col.length);
+    if (fixed) for (let n = 0; n < c.col.length && by.some((o) => o.hex === c.col[ci]); n++) ci = (ci + 1) % c.col.length; // שכנים באי — לא באותו צבע
+    const hex = c.col[ci];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), 42);
-    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
+    const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false, villa: p.villa ?? null, k: p.k || 0 };
     slots.push(s); taken.push(s);
     { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
