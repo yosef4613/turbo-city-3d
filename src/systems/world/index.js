@@ -18,12 +18,15 @@ import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { planCableBridge } from '../../shared/cablebridge.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut, shopKeepOut, depotKeepOut, licenseKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, cruiseKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut, shopKeepOut, depotKeepOut, licenseKeepOut } from './keepout.js';
+import { CRUISE_QUAY } from '../port/routes.js';
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
+import { PORT } from '../../shared/portstate.js';
+import { addFerry, ferryDeck } from '../../shared/ferry.js';
 import { planParks } from '../../shared/parks.js';
 
 const SIZE = WORLD_SIZE;
@@ -207,6 +210,7 @@ export default function create() {
     parkedSpawns: () => (world && world.spawns && world.spawns.parked) || [],
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
+      if (PORT.ferry) { const f = ferryDeck(x, z); if (f != null) return f; } // סיפון המעבורת — קרקע שזזה (shared/ferry.js)
       if (!areas) return null;
       for (const a of areas.all(x, z)) {
         if (a.kind === 'pier') return PIER_DECK;
@@ -277,10 +281,13 @@ export default function create() {
           cableKeep = cc.keepOut;
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
+      addFerry(world); // המעבורת לאי (r5-port)
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
       if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)
       if (world && Array.isArray(world.poi) && (world.areas || []).some((a) => a.id === 'pier_0') && !world.poi.some((p) => p.id === 'boat_shop')) world.poi.push({ id: 'boat_shop', kind: 'place', name: 'חנות הסירות', x: 940, z: 1050, heading: -1.571, radius: 14, building: null });
+      // r6-cruise: מסוף הנוסעים — הכניסה מהטיילת (city/cruisequay.js)
+      if (world && world.roads && Array.isArray(world.poi) && !world.poi.some((p) => p.id === 'cruise_terminal')) world.poi.push({ id: 'cruise_terminal', kind: 'place', name: 'מסוף הנוסעים', x: 936, z: CRUISE_QUAY.gate.z, heading: -1.571, radius: 14, building: null });
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
@@ -288,6 +295,7 @@ export default function create() {
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
+        for (const poly of cruiseKeepOut()) masks.addKeepOut(poly); // (r6-cruise) רציף הנוסעים והרחבה שלו
         for (const poly of quayKeepOut()) masks.addKeepOut(poly);
         for (const poly of missionKeepOut()) masks.addKeepOut(poly); // m27: חצר הסדנה והקיצורים
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע

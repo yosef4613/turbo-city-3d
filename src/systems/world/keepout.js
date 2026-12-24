@@ -6,6 +6,7 @@
 //     באותה המרה מקומי → עולם כמו ב-src/systems/home. ה-api של home לא חושף את המגרש (רק נקודה ומרכז).
 //   · (r3-rail) המסילה בקטעים שעל הקרקע ועל הסוללה (חצץ, אדנים ומדרון) ומגדלי היציאה של התחנות — world.rail (גרסה 2).
 // פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
+import { CRUISE_QUAY } from '../port/routes.js';
 import { RAIL, railPath } from '../../shared/rail.js';
 import { AIR } from '../../shared/air_plan.js';
 
@@ -123,6 +124,7 @@ export function lotKeepOut(c8, margin = 1.5) {
 // רציף מחסן הסירות במרינה (משימה 17, missions/actions/ch4_tail.js): בלי סלעים ועשב שבולטים מהבטון
 // ורחבת מגדל השעון (משימה 12): שיחים פורחים כיסו את שושנת הרוחות שבאבן
 export const quayKeepOut = () => [rect(935, 1155, 961, 1198), rect(1460, 1715, 1487, 1744), rect(3413, 638, 3436, 664)]; // האחרון: מסלול הסלע המתגלגל (m12.s3) — שיח הסתיר אותו מהמצלמה
+export const cruiseKeepOut = () => { const Q = CRUISE_QUAY, P = Q.plaza; return [rect(Q.face - 14, Q.z0 - 1, Q.x1 + 1, Q.z1 + 1), rect(P.x0, P.z0 - 1, P.x1 + 2.5, P.z1 + 1)]; };
 export function museumKeepOut(world) {
   const b = ((world && world.buildings) || []).find((q) => q.lm === 'dome'), poi = ((world && world.poi) || []).find((p) => p.id === 'science_museum');
   if (!b || !poi) return [];

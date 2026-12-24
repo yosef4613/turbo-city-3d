@@ -5,6 +5,7 @@
 import { heightAt } from '../../shared/terrain.js';
 import { railKind } from '../../shared/rail.js';
 import { palmDist } from '../../shared/palm.js';
+import { CRUISE_QUAY as CQ } from '../port/routes.js';
 
 export const CELL = 250;
 const SIZE = 4000;
@@ -47,6 +48,7 @@ export const POI_STYLE = {
   // אי הדקל (r4-island)
   palm_island: { icon: 'palm', tone: 'green', big: true }, palm_marina: { icon: 'anchor', tone: 'teal' }, palm_hotel: { icon: 'home', tone: 'sand' },
   bay_light: { icon: 'lighthouse', tone: 'orange' }, red_bridge: { icon: null, tone: 'orange', label: true },
+  ferry_city: { icon: 'anchor', tone: 'blue', short: 'מעבורת' }, ferry_island: { icon: 'anchor', tone: 'blue', short: 'מעבורת' }, // המעבורת לאי (r5-port)
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
@@ -144,6 +146,8 @@ export function buildMap(world) {
     if (!M.areas[k]) M.areas[k] = new Path2D();
     polyPath(M.areas[k], a.poly);
   }
+
+  if ((world.poi || []).some((p) => p.id === 'cruise_terminal')) polyPath(M.areas.pier || (M.areas.pier = new Path2D()), [[CQ.face, CQ.z0], [CQ.x1, CQ.z0], [CQ.x1, CQ.plaza.z0], [CQ.plaza.x1, CQ.plaza.z0], [CQ.plaza.x1, CQ.plaza.z1], [CQ.x1, CQ.plaza.z1], [CQ.x1, CQ.z1], [CQ.face, CQ.z1]]); // רציף הנוסעים
 
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;

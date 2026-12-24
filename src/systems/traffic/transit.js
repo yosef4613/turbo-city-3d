@@ -738,7 +738,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updatePlanes(dt);
       // רחוק מהמפרץ — צעד אחד מכל 4, והציור ממשיך את האוניות לפי המהירות (fleetN)
       fleetN++; fleetT += dt;
-      if (fleetN >= 4 || (focus.x - 950) ** 2 + (focus.z - 2750) ** 2 < 1200 * 1200) { fleet.update(fleetT); fleetN = 0; fleetT = 0; }
+      if (fleetN >= 4 || PORT.ferry || (focus.x - 950) ** 2 + (focus.z - 2750) ** 2 < 1200 * 1200) { fleet.update(fleetT); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {

@@ -18,6 +18,7 @@ import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } f
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
 import { buildBuildingsSteps } from './buildings.js';
 import { buildLandmarksSteps } from './landmarks.js';
+import { CRUISE_QUAY } from '../port/routes.js';
 import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
@@ -446,6 +447,7 @@ export default function create() {
     cablecar: () => (lm && lm.cablecar) || null,
     clocktower: () => (lm && lm.clocktower) || null, // מגדל השעון בכיכר (r4-fortress)
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
+    cruise: () => (lm && lm.cruise) || null, // מסוף הנוסעים (r6-cruise): info(), quay, flap
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
     // הגשרים הגדולים (r4-bridges): { cable, tower } — או null
@@ -1354,6 +1356,7 @@ export default function create() {
       env.trees = (world.props && world.props.trees) || [];
       // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
       env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
+      env.piers.push({ x0: CRUISE_QUAY.face, x1: CRUISE_QUAY.x1, z0: CRUISE_QUAY.z0, z1: CRUISE_QUAY.z1 }); // רציף הנוסעים (cruisequay.js) — יש לו מעקה משלו
       env.world = world; // מקומות החניה: תחנות האוטובוס (roads.js: parkBays)
       const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       stats.street = buildStreetMarks(world, net, env); // (r4-gfx-streets) גומות עצים והנמכות במעברי חצייה
@@ -1385,6 +1388,9 @@ export default function create() {
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       await breathe();
       try { (await import('../boats/pier_build.js')).buildPier({ env, ctx }); } catch (e) { ctx.warn('המזח של חנות הסירות: ' + (e && e.message)); } // r5-boats
+      try { (await import('./ferrypier.js')).buildFerryPiers({ env }); } catch (e) { ctx.warn('מסופי המעבורת: ' + (e && e.message)); } // r5-port
+      await breathe();
+      try { lm = (await import('./cruisequay.js')).withCruiseQuay(lm, { world, env, ctx }); } catch (e) { ctx.warn('מסוף הנוסעים: ' + (e && e.message)); } // r6-cruise
       await breathe();
       lm = (await import('./synagogue/index.js')).withSynagogue(lm, { world, env, ctx }); // בית הכנסת הגדול (r4-synagogue)
       await breathe();

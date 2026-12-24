@@ -585,6 +585,11 @@ export default function createPlayer() {
     lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),
     enter: (id) => enter(id),
     /** מרפסת גבוהה (rooms/highdeck.js): p = { ground(x, z) → y | null, boxes?: [{minX, maxX, minZ, maxZ, top}] } או null */
+    // r5-port: הקרקע שעומדים עליה זזה (סיפון המעבורת, port/ferry.js): מזיז את יוסף ואת המצלמה איתה, בלי לעצור הליכה. jump — קפיצה בלי החלקה בציור
+    drift(dx, dz, dh = 0, jump = false) {
+      foot.x += dx; foot.z += dz; foot.heading = wrapAngle(foot.heading + dh); cam.yaw = wrapAngle(cam.yaw + dh);
+      if (jump) { foot.y = ground(foot.x, foot.z); savePrev(foot); rig.reset(); }
+    },
     setPlatform(p) { platform = p || null; platY = null; return !!platform; },
     platform: () => !!platform,
     exit: () => exit(),

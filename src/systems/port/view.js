@@ -101,7 +101,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     put(sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
   }
   // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
-  const extra = [], K = { F: null, sh, put, stacker: drawStacker, drawBox };
+  const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, stacker: drawStacker, drawBox };
 
   function frame(camera, alpha, dt) {
     void alpha;
