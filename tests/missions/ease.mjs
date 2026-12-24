@@ -1,4 +1,4 @@
-// "נסה שוב" קל יותר: שלב של הסיפור שנכשל בגלל נזק או זמן — בניסיון הבא יותר זמן והמטען סובל יותר מכות.
+// "נסה שוב" קל יותר: שלב של הסיפור שנכשל פעמיים בגלל נזק או זמן — מכאן יותר זמן, והמטען סובל יותר מכות.
 // שימוש: node tests/missions/ease.mjs --dist=<בנייה>
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
@@ -16,7 +16,7 @@ try {
     const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), out = [];
     const sec = (t) => { const m = /(\d+):(\d\d)/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; };
     M.start('m28', { force: true, from: 0 }); T.step(120);
-    for (let n = 0; n < 5; n++) {
+    for (let n = 0; n < 6; n++) {
       // אל האיסוף, ומשם לשלב הנסיעה
       for (let k = 0; k < 60 && !/%|\d:\d\d/.test((M.active() || {}).objective || ''); k++) {
         const a = M.active(); if (!a) break;
@@ -36,10 +36,12 @@ try {
   });
   for (const q of r) console.log('   ', JSON.stringify(q));
   const h = r.map((q) => q.hits), t = r.map((q) => q.time);
-  ok('כל ניסיון סובל יותר מכות מהקודם (עד שלוש הקלות)', h.length >= 4 && h[1] > h[0] && h[2] > h[1] && h[3] > h[2], h.join(' → '));
-  // בניסיון השני guard.js מחזיר את הזמן שנשאר (fairLeft) — לא פחות; משם והלאה הזמן גדל
-  ok('הזמן לא יורד, ובניסיונות הבאים גדל', t[1] >= t[0] - 3 && t[2] > t[0] && t[3] > t[2], t.join(' → '));
-  ok('ההקלה נעצרת אחרי שלוש', h.length < 5 || h[4] === h[3], h.join(' → '));
+  const same = (a, b) => Math.abs(a - b) <= 1;
+  ok('אחרי הכישלון הראשון — אותו קושי', h.length >= 5 && same(h[0], h[1]), h.join(' → '));
+  ok('אחרי השני והשלישי — המטען סובל יותר מכות', h[2] > h[1] && h[3] > h[2], h.join(' → '));
+  ok('ההקלה נעצרת שם', same(h[4], h[3]), h.join(' → '));
+  // בניסיון השני guard.js מחזיר את הזמן שנשאר (fairLeft)
+  ok('הזמן גדל אחרי הכישלון השלישי', t[3] > t[0] && t[4] >= t[3] - 3, t.join(' → '));
   ok('בלי שגיאות', !errs.length, errs.slice(0, 2).join(' | '));
 } finally { await b.close(); s.close && s.close(); }
 console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
