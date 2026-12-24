@@ -1,0 +1,158 @@
+From 320452545cfdb8ae35296a69ae6d65c09d4d82cc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:09:41 +0000
+Subject: [PATCH] =?UTF-8?q?=D7=91=D7=93=D7=99=D7=A7=D7=95=D7=AA=20=D7=A4?=
+ =?UTF-8?q?=D7=A8=D7=A7=D7=99=D7=9D=203=E2=80=934:=20=D7=9B=D7=AA=D7=95?=
+ =?UTF-8?q?=D7=91=D7=99=D7=95=D7=AA=20=D7=A0=D7=A1=D7=A4=D7=A8=D7=95=D7=AA?=
+ =?UTF-8?q?=20=D7=9B=D7=93=D7=99=D7=91=D7=95=D7=A8,=20=D7=A8=D7=A9=D7=95?=
+ =?UTF-8?q?=D7=9E=D7=99=D7=9D=20=D7=94=D7=A9=D7=A7=D7=98=20=D7=94=D7=90?=
+ =?UTF-8?q?=D7=A8=D7=95=D7=9A,=20=D7=9E=D7=A7=D7=95=D7=9D=20=D7=94=D7=94?=
+ =?UTF-8?q?=D7=AA=D7=97=D7=9C=D7=94=20=D7=95=D7=9E=D7=94=20=D7=97=D7=95?=
+ =?UTF-8?q?=D7=A1=D7=9D;=20--start=20=D7=95---idle;=20m13=5Fchase=20=D7=91?=
+ =?UTF-8?q?=D7=A7=D7=98=D7=A2=D7=99=D7=9D=20=D7=A7=D7=A6=D7=A8=D7=99=D7=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoxzS71UjBnR8Nop6U
+---
+ tests/missions/ch34_play.mjs | 18 ++++++++++++------
+ tests/missions/keys.mjs      |  4 ++--
+ tests/missions/m13_chase.mjs | 10 ++++++----
+ 3 files changed, 20 insertions(+), 12 deletions(-)
+
+diff --git a/tests/missions/ch34_play.mjs b/tests/missions/ch34_play.mjs
+index 146520b5..3a576f64 100644
+--- a/tests/missions/ch34_play.mjs
++++ b/tests/missions/ch34_play.mjs
+@@ -30,6 +30,7 @@ if (!DIST || !SHOTS) { console.error('חובה: --dist=<תיקיית build> --sh
+ const FROM = opt('from', 'm11'), UPTO = opt('upto', 'm20'), STEP = +opt('step', '0'), HOLD = argv.includes('--hold');
+ const STUCK_S = 90, SHOT_EVERY = 15 * 60;
+ const NOG = argv.includes('--nog');
++const START = opt('start', 'garage_turbo'); let startAt = START, idle = +opt('idle', '0'); // --start: המקום שבו השחקן מתחיל; --idle=N: בניסיונות הראשונים עומדים במקום עד שהזמן נגמר
+ const HOURS = { evening: 18, morning: 8, noon: 12, night: 22, dawn: 5.3 };
+ const TOD = {};
+ for (const f of ['missions_ch3', 'missions_ch4']) for (const m of JSON.parse(fs.readFileSync(new URL(`../../data/story/${f}.json`, import.meta.url))).missions) if (m.start && m.start.time) TOD[m.id] = HOURS[m.start.time];
+@@ -75,6 +76,8 @@ window.__rec = (() => {
+   }
+   // הודעות טקסט (kind msg) לא משדרות אירוע — עוטפים את ui.phoneMessage
+   { const U = T.api('ui'), pm = U.phoneMessage; U.phoneMessage = function (from, text, o) { if (R.cur && !R.probe && !(o && o.app === 'call') && text) { const now = tick(); R.cur.lines.push({ id: (o && o.lineId) || 'msg', who: from, text, channel: 'msg', start: now, end: now }); R.lastChange = now; } return pm.apply(this, arguments); }; }
++  // שורה שעוד לא הוקלטה מופיעה ככתובית בלי אירוע קול — גם היא דיבור (אחרת שיחות הדרך נספרות כשקט)
++  { const U = T.api('ui'), sb = U.subtitle; U.subtitle = function (who, text, ms) { if (R.cur && !R.probe && text) { const now = tick(), end = now + Math.round((ms || 3000) * 0.06); R.cur.lines.push({ id: 'sub', who, text, channel: 'sub', start: now, end }); R.subEnd = Math.max(R.subEnd || 0, end); } return sb.apply(this, arguments); }; }
+   R.action = (name) => { R.lastAction = tick(); if (R.cur) R.cur.actions.push({ name, at: tick() - R.cur.start }); };
+   R.sample = () => {
+     const now = tick();
+@@ -114,7 +117,9 @@ window.__rec = (() => {
+     if (R.lastPos) { const d = Math.hypot(p.x - R.lastPos.x, p.z - R.lastPos.z); if (d < 1.2 * Math.max(1, dt)) s[vid ? 'driveM' : 'walkM'] += d; }
+     R.lastPos = { x: p.x, z: p.z };
+     s.ticks += dt;
+-    const speaking = R.voices.size > 0;
++    const speaking = R.voices.size > 0 || now < (R.subEnd || 0);
++    // קטעים של יותר מ-20 שנ' בלי דיבור, בלי שינוי בהוראה ובלי פעולה
++    { const act = speaking ? now : Math.max(R.lastChange, R.lastAction); if (R.quietFrom == null || R.mission !== R.quietOf) { R.quietFrom = now; R.quietOf = R.mission; } else if (act > R.quietFrom) { if (act - R.quietFrom > 1200) (s.quiet = s.quiet || []).push({ from: Math.round((R.quietFrom - s.start) / 60), sec: Math.round((act - R.quietFrom) / 60) }); R.quietFrom = act; } }
+     if (a && a.scene) R.lastChange = now;
+     if (!speaking && now - R.lastChange > 180 && now - R.lastAction > 180) { s.deadTicks += dt; if (vid) s.deadDriveTicks += dt; }
+     // עזרה אוטומטית — לפי מה שכתוב על המסך
+@@ -183,7 +188,7 @@ window.__bot = (() => {
+       // אחרי 3 ניסיונות אחורה — חילוץ: 12 מ' קדימה על המסלול (נרשם כממצא)
+       if (st.revs >= 3) {
+         const q = at(st.s + 12), q2 = at(st.s + 16);
+-        R.cur.stuck.push({ kind: 'רכב', x: Math.round(v.x), z: Math.round(v.z) });
++        R.cur.stuck.push({ kind: 'רכב', x: Math.round(v.x), z: Math.round(v.z), h: +v.heading.toFixed(2), near: V.list().filter((o) => o.id !== vid && Math.hypot(o.x - v.x, o.z - v.z) < 10).map((o) => { const dx = o.x - v.x, dz = o.z - v.z, sn = Math.sin(v.heading), cs = Math.cos(v.heading); return o.type + ' ' + (o.driver || '-') + ' קדימה ' + (dx * sn - dz * cs).toFixed(1) + ' ימינה ' + (dx * cs + dz * sn).toFixed(1) + ' מהירות ' + (o.speed || 0).toFixed(1); }) });
+         V.teleport(vid, { x: q[0], z: q[1], heading: Math.atan2(q2[0] - q[0], -(q2[1] - q[1])) });
+         R.cur.teleports.push({ why: 'חילוץ רכב', x: Math.round(q[0]), z: Math.round(q[1]) });
+         st.revs = 0; st.unstuck++; T.step(2);
+@@ -1049,6 +1054,7 @@ async function playMission(id) {
+       stepTick = (await st()).tick; if (how === 'solve') stKey = sk;
+       continue;
+     }
++    if (idle > 0 && a.type === 'drive_to' && !a.intro) { await ev(() => window.__bot.off()); await step(300); stepTick = (await st()).tick; if (!(await st()).a) { idle--; await note('עמד במקום עד שהזמן נגמר'); } continue; }
+     try { await playStep(id); }
+     catch (e) { await note('חריגה בבוט: ' + e.message.split('\n')[0]); await step(120); }
+   }
+@@ -1071,13 +1077,13 @@ function writeReport(extra = {}) {
+       lines: s.lines.map((l) => ({ id: l.id, who: l.who, channel: l.channel, text: l.text, startSec: sec(l.start - s.start), endSec: l.end == null ? null : sec(l.end - s.start), endedAfterArrival: s.arrived != null && (l.end == null || l.end > s.arrived) })),
+       // חיובי — הדיבור נמשך אחרי ההגעה (שניות); שלילי — נגמר לפניה
+       speechAfterArrivalSec: s.arrived != null && s.lines.some((l) => l.channel !== 'msg') ? sec(Math.max(...s.lines.filter((l) => l.channel !== 'msg').map((l) => l.end ?? s.start + s.ticks)) - s.arrived) : null,
+-      actions: s.actions, fails: s.fails, stuck: s.stuck, teleports: s.teleports, notes: s.notes, forced: s.forced, shots: s.shots,
++      quiet: s.quiet || [], actions: s.actions, fails: s.fails, stuck: s.stuck, teleports: s.teleports, notes: s.notes, forced: s.forced, shots: s.shots,
+     }));
+     const missions = summaries.map((m) => {
+       const mine = out.filter((s) => s.mission === m.id && !s.id.endsWith('.pre'));
+       const sum = (f) => Math.round(mine.reduce((x, s) => x + f(s), 0));
+-      return { ...m, deadSec: sum((s) => s.deadSec), deadDriveSec: sum((s) => s.deadDriveSec), help: mine.flatMap((s) => s.help), driveM: sum((s) => s.driveM), walkM: sum((s) => s.walkM), lines: sum((s) => s.lines.length), stuck: sum((s) => s.stuck.length), teleports: sum((s) => s.teleports.length),
+-        summary: `${m.id}: ${m.secs} שנ' · מת ${sum((s) => s.deadSec)} שנ' · נסיעה ${sum((s) => s.driveM)} מ' · ברגל ${sum((s) => s.walkM)} מ' · שורות ${sum((s) => s.lines.length)} · כישלונות ${m.fails} · כפויים ${m.forcedSteps} · תקיעות ${sum((s) => s.stuck.length)}` };
++      return { ...m, deadSec: sum((s) => s.deadSec), deadDriveSec: sum((s) => s.deadDriveSec), help: mine.flatMap((s) => s.help), driveM: sum((s) => s.driveM), walkM: sum((s) => s.walkM), lines: sum((s) => s.lines.length), stuck: sum((s) => s.stuck.length), teleports: sum((s) => s.teleports.length), start: startAt,
++        summary: `${m.id}: ${m.secs} שנ' · מת ${sum((s) => s.deadSec)} שנ' · נסיעה ${sum((s) => s.driveM)} מ' · ברגל ${sum((s) => s.walkM)} מ' · שורות ${sum((s) => s.lines.length)} · כישלונות ${m.fails} · כפויים ${m.forcedSteps} · תקיעות ${sum((s) => s.stuck.length)} · שקט הכי ארוך ${Math.max(0, ...mine.flatMap((s) => s.quiet.map((q) => q.sec)))} שנ' · התחיל ב-${startAt}` };
+     });
+     fs.writeFileSync(path.join(SHOTS, `report_${FROM}.json`), JSON.stringify({ from: FROM, upto: UPTO, probes, ...extra, missions, steps: out }, null, 1));
+     return missions;
+@@ -1104,7 +1110,7 @@ try {
+     if (id < FROM) { await skipMission(id); if (SIDE_AFTER[id]) await skipMission(SIDE_AFTER[id]); continue; }
+     if (id === FROM) {
+       // נקודת פתיחה: ברכב ליד המוסך, ואחרי שהשיחות מהדילוג נגמרו
+-      const g = await ev(() => window.__TC3D.api('world').poi('garage_turbo'));
++      const g = await ev((id) => window.__TC3D.api('world').poi(id), START);
+       const q = g && net.nearest(g.x, g.z, { maxDist: 200 });
+       await ev((q) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'); if (q) { let vid = P.vehicle(); if (!vid) { vid = V.spawn('sedan', { x: q.x, z: q.z, heading: q.heading || 0 }); T.step(2); P.enter(vid, true); T.step(30); } V.teleport(vid, { x: q.x, z: q.z, heading: q.heading || 0 }); } window.__rec.mission = 'skip'; T.step(60); window.__rec.order.length = 0; window.__rec.steps = {}; window.__rec.cur = null; window.__rec.lastPos = null; }, q ? { x: q.x, z: q.z, heading: q.heading || 0 } : null);
+     }
+diff --git a/tests/missions/keys.mjs b/tests/missions/keys.mjs
+index 535b41fb..59b34eb0 100644
+--- a/tests/missions/keys.mjs
++++ b/tests/missions/keys.mjs
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env node
+ // הסיפור במקשים בלבד, בפקודה אחת לכל טווח משימות. בוחר לבד את הבוט של כל פרק, בונה אם צריך, ומסכם בטבלה.
+-//   node tests/missions/keys.mjs --from=m06 --upto=m10 [--dist=<בנייה>] [--out=<תיקייה>]
++//   node tests/missions/keys.mjs --from=m06 --upto=m10 [--dist=<בנייה>] [--out=<תיקייה>] [--start=<מקום>] [--idle=2]   (start, idle — רק ב-m11–m20)
+ // בלי --dist: בונה לתיקייה זמנית. הבוטים: m01–m10 ch12_play · m11–m20 ch34_play · m21–m30 play_ch56.
+ // m01 — ממשחק חדש, עם המעברים האמיתיים. טווח אחר — המשימות שלפניו מסומנות כגמורות, ומתחילים ליד הסמן של הראשונה.
+ import fs from 'node:fs';
+@@ -40,7 +40,7 @@ if (a <= 10) {
+ }
+ for (let s = Math.max(a, 11); s <= Math.min(z, 20); s = (Math.floor((s - 1) / 5) + 1) * 5 + 1) {
+   const e = Math.min(z, (Math.floor((s - 1) / 5) + 1) * 5);
+-  const { txt } = await run('ch34_' + id(s), ['tests/missions/ch34_play.mjs', '--dist=' + dist, '--from=' + id(s), '--upto=' + id(e), '--noprobe', '--shots=' + path.join(OUT, 'ch34'), '--max-min=70']);
++  const { txt } = await run('ch34_' + id(s), ['tests/missions/ch34_play.mjs', '--dist=' + dist, '--from=' + id(s), '--upto=' + id(e), '--noprobe', '--shots=' + path.join(OUT, 'ch34'), '--max-min=70', ...process.argv.filter((x) => /^--(start|idle)=/.test(x))]);
+   for (const m of txt.matchAll(/^סיכום (m\d\d): (\d+) שנ' .*?כישלונות (\d+) · כפויים (\d+) · תקיעות (\d+)/gm)) if (rows.has(m[1])) row(m[1], { ok: m[4] === '0', time: `${Math.floor(m[2] / 60)}:${String(m[2] % 60).padStart(2, '0')}`, fails: +m[3], jumps: +m[5], note: m[4] !== '0' ? `${m[4]} שלבים בכפייה` : '' });
+   if (/נגמרה תקרת הזמן/.test(txt)) { const l = [...txt.matchAll(/^— (m\d\d)/gm)].pop(); if (l) row(l[1], { ok: false, note: 'נגמר הזמן' }); }
+   if (!/שגיאות מערכת: אין · שגיאות קונסול: 0/.test(txt)) bad.push('שגיאות או עצירה ב-' + id(s) + '–' + id(e));
+diff --git a/tests/missions/m13_chase.mjs b/tests/missions/m13_chase.mjs
+index dfa81d2d..3ee162ca 100644
+--- a/tests/missions/m13_chase.mjs
++++ b/tests/missions/m13_chase.mjs
+@@ -11,7 +11,7 @@ const STARTS = [['מהמרינה (אחרי m12)', 995, 1374], ['מהמוסך', 1
+ for (const i of only) {
+   const [name, x, z] = STARTS[i], h = await open(process.argv[2] || 'dist');
+   const road = net.route({ x, z }, { x: 1326, z: 1771 }).map((p) => (Array.isArray(p) ? p : [p.x, p.z]));
+-  const r = await h.ev(([x, z, road]) => {
++  await h.ev(([x, z, road]) => {
+     const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), C = T.api('city'), I = T.input, W = (a) => Math.atan2(Math.sin(a), Math.cos(a)), out = { log: [], fails: 0, rev: 0 };
+     if (P.vehicle()) { P.exit(); T.step(90); } if (M.active()) M.abort();
+     const q0 = road[0], q1 = road[Math.min(2, road.length - 1)], q = { x: q0[0], z: q0[1], heading: Math.atan2(q1[0] - q0[0], -(q1[1] - q0[1])) }; P.teleport(q.x + 3, q.z, 0); T.step(20);
+@@ -21,7 +21,8 @@ for (const i of only) {
+     let gid = null; const sp0 = V.teleport; V.teleport = (id, ...a) => { if (id !== vid) gid = id; return sp0.call(V, id, ...a); }; // האפור הוא הרכב היחיד שהמשימה מזיזה על מסלול
+     const G = () => gid && V.get(gid), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+     const setPath = (pts, tag) => { path = pts.map((p) => (Array.isArray(p) ? p : [p.x, p.z])); src = tag; const c = V.get(P.vehicle() || vid); let bd = 1e9; path.forEach((p, k) => { const d = Math.hypot(p[0] - c.x, p[1] - c.z); if (d < bd) { bd = d; ix = k; } }); };
+-    while (t < 60 * 420) {
++    // בקטעים של 15 שנ' משחק: קריאה אחת לכל המרדף נמשכת דקות, ו-timeout חותך אותה בלי תוצאה
++    window.__chase = () => { const stop = t + 900; while (t < 60 * 420 && t < stop) {
+       const a = M.active(); if (!a) { if (T.state().missions.retry) { out.fails++; out.log.push([Math.round(t / 60), 'נכשל', (T.events(200).filter((e) => e.type === 'mission:failed').pop() || { payload: {} }).payload.code]); free(); if (out.fails > 2) break; T.step(60); I.tap('mission'); T.step(90); t += 150; path = null; continue; } break; }
+       const ph = a.stepId + '/' + (a.phase || ''); if (ph !== ph0) { out.log.push([Math.round(t / 60), ph]); if (/mini_flee/.test(ph)) flee = t; if (/mini_end/.test(ph)) { out.chase = Math.round((t - flee) / 60); out.done = true; break; } ph0 = ph; path = null; }
+       const vv = P.vehicle(); if (!vv) { free(); I.tap('use'); T.step(60); t += 60; continue; }
+@@ -43,8 +44,9 @@ for (const i of only) {
+       T.stepOnly(2); t += 2;
+       if (/flee/.test(ph) && t - (out.lt || 0) >= 240) { out.lt = t; out.log.push([Math.round(t / 60), g ? Math.round(D(g, c)) : null, Math.round(c.x), Math.round(c.z), Math.round(sp * 3.6), ix + '/' + path.length, Math.round(Math.hypot(path[ix][0] - c.x, path[ix][1] - c.z)), +e.toFixed(1), back > 0 ? 'R' : '']); }
+     }
+-    free(); return out;
+-  }, [x, z, road]).catch((e) => ({ err: e.message.slice(0, 300) }));
++    const over = t < stop || t >= 60 * 420; if (over) free(); return { over, out }; };
++  }, [x, z, road]);
++  let r = {}; try { let o; do { o = await h.ev(() => window.__chase()); r = o.out; } while (!o.over); } catch (e) { r = { ...r, err: e.message.slice(0, 300) }; }
+   if (!r.done) bad++;
+   console.log(`${r.done ? '✓' : '✗'} ${name}: מרדף ${r.chase ?? '—'} שנ׳, כישלונות ${r.fails}, רוורסים ${r.rev} — ${JSON.stringify(r.err || r.log)}`);
+   await h.close();
+-- 
+2.43.0
+
