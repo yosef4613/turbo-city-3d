@@ -41,6 +41,17 @@ export function createStore() {
         if (t == null || y > t) top.set(k, y);
       }
     },
+    // הנמכות המדרכה במעברי החצייה (street/marks.js) בשכבת הסימונים: רק המשולשים המשופעים — הצבע השטוח עבה ס"מ וחצי ולא נחוץ כאן.
+    // בלי זה מי שעומד על ההנמכה מצויר בגובה הכביש שמתחתיה, והנעליים בתוכה
+    ramps(g) {
+      const P = g.p;
+      for (let a = 0, e = g.count * 3; a < e; a += 9) {
+        if (Math.max(P[a + 1], P[a + 4], P[a + 7]) - Math.min(P[a + 1], P[a + 4], P[a + 7]) < 0.05 || !flat(P, a)) continue;
+        const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        if (cx * cx + cz * cz > 0.0225 * cy * cy) put(P, a, 0); // שיפוע מעל 15%
+      }
+    },
     // מה שבנוי על הרצפה (קירות, בניינים, פרטים) — רק מה שבגובה הקרקע: מדרגות, בסיסים, איי משאבות; לא גגות
     built(g) {
       const P = g.p;

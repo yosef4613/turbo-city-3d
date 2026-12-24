@@ -506,7 +506,7 @@ export default function createRender() {
   // בלי מסך פתיחה (‏?nomenu), במצב בדיקה, או בלי KHR_parallel_shader_compile — הכול במסך הטעינה, כמו קודם. ‏?split=0 — כבוי, ‏?split=1 — גם בלי התוסף (בדיקה: tests/review/split_check.mjs).
   let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
   let laterP = null, laterHold = false;
-  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') !== '0' && (ctx.params.get('split') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
+  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') === '1'; // כבוי כברירת מחדל: במחשב האמיתי הדחייה לא קיצרה את הזמן עד התפריט
   // רק מה שברור שאינו בפריים הראשון: מוסתר עכשיו, ושייך לאחד השורשים האלה. קודם נדחה כל מה שמוסתר — אבל את הנראות של חלק מהדברים
   // קובע הפריים עצמו (צמחייה קרובה, רמות פירוט), והתוכניות שלהם התקמפלו אחת אחרי השנייה תוך כדי הציור הראשון, לפני התפריט
   const LATER = /^(ch3-prewarm|ch4-warm|police-fx|lighthouse_beam|cablecar-|cable-bridge|train-|marina-|city-island-beam|airport-(lights|tower-glow|windsock)|skytower-(beacon|fountains)|city-rockslide|city-park-water|slide-doors|bridge-tower-lens|wakes)/;
