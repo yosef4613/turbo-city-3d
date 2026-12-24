@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { openPack } from './decode.js';
 import { extGeometry } from './exterior7.js';
-import { floorNow, texData, atlasTexture, lightMap, wallMap, createParts } from './interior7.js';
+import { floorNow, texData, atlasTexture, lightMap, wallMap, joinFloors, createParts } from './interior7.js';
 import { N7, createN7Materials, n7Light } from './material7.js';
 import { walkMap, createWalker7, createField7 } from './field7.js';
 import { createActions7 } from './actions7.js';
@@ -120,8 +120,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     S.label('כרטיס');
     const M = createN7Materials(), g = new THREE.Group(); g.name = 'home-inside';
     const mk = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; if (m === M.glass) o.renderOrder = 2; g.add(o); return o; };
-    const v = { g, basement: [mk(B.main, M.mat, 'n7-basement'), mk(B.glass, M.glass, 'n7-basement-glass')], ground: [mk(G.main, M.mat, 'n7-ground'), mk(G.glass, M.glass, 'n7-ground-glass')], parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), wm: wallMap(B, G), grid: B.grid, stair: { basement: B.stair, ground: G.stair } };
-    v.tris = { basement: (B.main.index.count + B.glass.index.count) / 3, ground: (G.main.index.count + G.glass.index.count) / 3 };
+    const v = { g, mesh: mk(joinFloors(B.main, G.main, B.stair, G.stair), M.mat, 'n7-inside'), glass: mk(joinFloors(B.glass, G.glass), M.glass, 'n7-inside-glass'), parts: createParts([...B.parts, ...G.parts]), tex: atlasTexture(T), lm: lightMap(B, G), wm: wallMap(B, G), grid: B.grid };
     yield;
     const r = call('render', 'renderer');
     if (r && !S.sync) { // האטלס (‏~14 מ"ב) — שכבות־שכבות, והמיפים בסוף
@@ -169,11 +168,10 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
   function showInside() { near.visible = true; win.visible = false; far.visible = false; lod = 'near'; for (const e of exits) if (e.lm) e.lm.group.visible = false; }
   // הקומה של יוסף, ומהשנייה — רק מה שרואים דרך המדרגות: ליד הפתח כולה, מרחוק יותר רק חדר המדרגות
   function floors() {
-    const s = walker.st, up = s.h > 1.45, d = Math.hypot(s.x + 1.3, s.z - 0.8), mid = s.h > 0.5 && s.h < 2.7; stats.interior = 0;
-    for (const f of ['basement', 'ground']) {
-      const mine = (f === 'ground') === up, [a, b] = V[f], all = mine || mid || d < 2.2, some = all || d < 9.5, n = all ? V.tris[f] * 3 : V.stair[f];
-      a.visible = some; b.visible = some; a.geometry.setDrawRange(0, all ? Infinity : V.stair[f]); if (some) stats.interior += n / 3;
-    }
+    const s = walker.st, up = s.h > 1.45, d = Math.hypot(s.x + 1.3, s.z - 0.8), all = d < 2.2 || (s.h > 0.5 && s.h < 2.7), some = all || d < 9.5;
+    const c = V.mesh.geometry.userData.cut, q = V.glass.geometry.userData.cut, a = up ? (all ? 0 : some ? 1 : 2) : 0, b = up || all ? 4 : some ? 3 : 2;
+    V.mesh.geometry.setDrawRange(c[a], c[b] - c[a]); const g0 = up && !some ? q[2] : 0, g1 = up || some ? q[4] : q[2]; V.glass.geometry.setDrawRange(g0, g1 - g0);
+    stats.interior = (c[b] - c[a] + g1 - g0) / 3;
   }
 
   function exit({ smooth = false, door = null } = {}) {
@@ -262,7 +260,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
         if (acts) acts.frame(wst, real); if (view) view.frame(wst, real || 1 / 60);
       }
     },
-    inside: () => inside, busy: () => entering || !!leaving, lod: () => lod, walker: () => (walker ? walker.st : null), stats: () => stats, view: () => view, calls: () => (inside ? (V && V.basement[0].visible && V.ground[0].visible ? 5 : 3) : lod === 'near' && nearOn === 2 ? 4 : 1),
+    inside: () => inside, busy: () => entering || !!leaving, lod: () => lod, walker: () => (walker ? walker.st : null), stats: () => stats, view: () => view, calls: () => (inside ? 3 : lod === 'near' && nearOn === 2 ? 4 : 1),
     walkTo(x, z, yaw, level) { if (!inside || !walker) return false; const want = level === 'ground' ? GROUND : level === 'basement' ? 0 : walker.st.h, q = map.near(x, z, want, 0.8, (a, b, h) => map.inside(a, b, h)); if (!q) return false; walker.place(q.x, q.z, q.h, Number.isFinite(yaw) ? yaw : walker.st.yaw); floors(); return true; },
     dispose() { dead = true; if (inside) exit(); removeVolume(POI.id); if (LOAD) LOAD.drop(); if (entrance) entrance.dispose(); if (group) group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const e of exits) { e.dIn.dispose(); e.dOut.dispose(); } },
     api: {

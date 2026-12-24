@@ -18,6 +18,16 @@ function mesh(P, k) {
   return g;
 }
 export function floorNow(P) { return { main: mesh(P, 'm'), glass: mesh(P, 'g'), map: read(P, 'map', Uint8Array, { signed: false }), wall: read(P, 'wall', Uint8Array, { signed: false }), wsize: P.H.wall, grid: P.H.grid, parts: P.H.parts, stair: P.H.stair }; }
+// שתי הקומות ברשת אחת (קריאת ציור אחת): [המרתף בלי המדרגות][מדרגות המרתף][מדרגות הקרקע][שאר הקרקע]. כל מצב הוא טווח רצוף: קומה אחת,
+// קומה ומה שרואים מהשנייה דרך המדרגות, או הכול. sa, sb — כמה אינדקסים שייכים למדרגות (בתחילת הרשימה של כל קומה)
+export function joinFloors(a, b, sa = 0, sb = 0) {
+  const g = new THREE.BufferGeometry(), na = a.attributes.position.count, ia = a.index.array, ib = b.index.array, idx = new Uint32Array(ia.length + ib.length);
+  for (const k of Object.keys(a.attributes)) { const p = a.attributes[k], q = b.attributes[k], A = new p.array.constructor(p.array.length + q.array.length); A.set(p.array); A.set(q.array, p.array.length); g.setAttribute(k, new THREE.BufferAttribute(A, p.itemSize, p.normalized)); }
+  idx.set(ia.subarray(sa)); idx.set(ia.subarray(0, sa), ia.length - sa); for (let i = 0, o = ia.length; i < ib.length; i++) idx[o + i] = ib[i] + na;
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingBox = a.boundingBox.clone().union(b.boundingBox); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+  g.userData.cut = [0, ia.length - sa, ia.length, ia.length + sb, idx.length];
+  return g;
+}
 export const floorData = async (text) => floorNow(await openPack(text));
 
 // האטלס: פענוח ה-WebP ופריסה לשכבות (פיקסלים בלבד; הטקסטורה עצמה נוצרת בחוט הראשי)
