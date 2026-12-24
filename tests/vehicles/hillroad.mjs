@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // דרך הגבעה מיושרת (r5-player-fix, src/shared/hillroad.js): משאית, גרר והטנדר הישן נוסעים בכל הדרך, עולים ויורדים, ביעד של 47 קמ"ש,
 // בנתיב הימני, עם W/S/A/D בלבד — ולא יורדים ממנה, לא נעצרים ולא מתדרדרים. נהג סביר מאט רק בעיקולי הסיכה.
-// וגם (Node): שיפוע הצד עד 6% בכל הדרך. שימוש: node tests/vehicles/hillroad.mjs [--no-build] [--dist <תיקייה>] [--cars truck,tow] [--wet]
+// וגם (Node): שיפוע הצד עד 6% בכל הדרך. שימוש: node tests/vehicles/hillroad.mjs [--no-build] [--dist <תיקייה>] [--cars truck,tow] [--wet] [--jump — רק בדיקות הקפיצה]
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -15,6 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const DIST = path.resolve(arg('--dist', process.env.TC3D_DIST || path.join(ROOT, 'dist')));
 if (!argv.includes('--no-build') && !arg('--dist')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
+const LANE = Array.from({ length: 12 }, (_, i) => [3322.2 - (3.6 * i) / 11, 814.1 + (41.5 * i) / 11]), SAG = 0.094; // רחוב העננים; כמה הגלגל של sedan יורד מהמנוחה עד סוף הקפיץ (physics.js: comp0)
 let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const axis = [];
@@ -71,7 +72,7 @@ try {
   await page.goto(`${server.url}?test&nosave&nomenu&seed=3&tod=12`);
   await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
   await page.waitForTimeout(1500);
-  for (const car of arg('--cars', 'truck,tow,oldpickup').split(',')) for (const up of [true, false]) {
+  if (!argv.includes('--jump')) for (const car of arg('--cars', 'truck,tow,oldpickup').split(',')) for (const up of [true, false]) {
     const r = await page.evaluate(async ([car, axis, wet]) => {
       const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), C = T.api('city'), I = T.input, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
       T.api('traffic').setDensity(0); T.api('render').setWeather(wet ? 'storm' : 'clear', 0.1);
@@ -109,6 +110,33 @@ try {
       return o;
     }, [car, up ? axis : axis.slice().reverse(), argv.includes('--wet')]);
     ok(`${car} ${up ? 'עולה' : 'יורד'}${argv.includes('--wet') ? ' בגשם' : ''}: כל הדרך, ולא יורד ממנה`, r.done && !r.off && !r.back, `${Math.round(r.t)} שנ', ${Math.round(r.min * 3.6)}–${Math.round(r.max * 3.6)} קמ"ש (הכי לאט ב-${r.minAt})${r.off ? `, מחוץ לכביש ב-${r.offAt.join(' ')}` : ''}${r.done ? '' : `, נעצר אחרי ${r.i * 4} מ'`}`);
+  }
+  // קפיצה: מכונית נמוכה ב-60 קמ"ש בכל הדרך, וב-40 ברחוב העננים (שם המהירות המותרת נמוכה והשיפוע 38%). הרווח מתחת לכל גלגל
+  // מחושב ממצב המרכב, פחות מהלך הקפיץ (sag) — שני גלגלי הסרן מרחפים יותר מ-5 ס"מ = כישלון
+  // (גלגל פנימי אחד שמתרומם בעיקול סיכה הוא הטיית מרכב, לא קפיצה)
+  for (const [name, pts, off, kmh] of [['דרך הגבעה עולה', axis, 2.6, 60], ['דרך הגבעה יורד', axis.slice().reverse(), 2.6, 60], ['רחוב העננים יורד', LANE, 1.6, 40], ['רחוב העננים עולה', LANE.slice().reverse(), 1.6, 40]]) {
+    const r = await page.evaluate(async ([axis, off, kmh, SAG]) => {
+      const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), W = T.api('world'), I = T.input, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      T.api('traffic').setDensity(0); T.api('render').setWeather('clear', 0.1); if (P.mode() === 'drive') P.exit(true); T.step(10);
+      const L = axis.map((p, i) => { const a = axis[Math.max(0, i - 1)], b = axis[Math.min(axis.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - ((b[1] - a[1]) / l) * off, p[1] + ((b[0] - a[0]) / l) * off]; });
+      for (let n = 0; n < 3; n++) for (let i = 1; i + 1 < L.length; i++) L[i] = [(L[i - 1][0] + 2 * L[i][0] + L[i + 1][0]) / 4, (L[i - 1][1] + 2 * L[i][1] + L[i + 1][1]) / 4];
+      let id = null; const clear = (x, z) => { for (const v of V.list()) if (v.id !== id && Math.hypot(v.x - x, v.z - z) < 60) V.despawn(v.id); };
+      const h0 = Math.atan2(L[1][0] - L[0][0], -(L[1][1] - L[0][1])); clear(...L[0]); id = V.spawn('sedan', { x: L[0][0], z: L[0][1], heading: h0 });
+      for (let k = 0; k < 8 && V.get(id).driver !== 'player'; k++) { P.exit(true); T.step(20); P.teleport(L[0][0] + 3, L[0][1], h0); P.enter(id, true); T.step(20); }
+      const S = V.spec('sedan'), o = { gap: -9, at: '', max: 0, air: 0 }; let i = 0;
+      for (let k = 0; k < 12000; k++) {
+        const v = V.get(id), sp = v.speed, vm = kmh / 3.6; while (i < L.length - 1 && Math.hypot(L[i + 1][0] - v.x, L[i + 1][1] - v.z) <= Math.hypot(L[i][0] - v.x, L[i][1] - v.z)) i++;
+        const la = Math.min(L.length - 1, i + 1 + Math.round(Math.max(0, sp) / 6)), e = wrap(Math.atan2(L[la][0] - v.x, -(L[la][1] - v.z)) - v.heading), j = Math.min(L.length - 2, i + 9), q = Math.min(i + 1, L.length - 1);
+        const turn = L.length > 20 ? Math.abs(wrap(Math.atan2(L[j + 1][0] - L[j][0], -(L[j + 1][1] - L[j][1])) - Math.atan2(L[q][0] - L[i][0], -(L[q][1] - L[i][1])))) : 0, want = turn > 0.45 ? 8 : vm;
+        I[e < -0.03 ? 'hold' : 'release']('left'); I[e > 0.03 ? 'hold' : 'release']('right'); I[sp < want ? 'hold' : 'release']('up'); I[sp > want + 1 ? 'hold' : 'release']('down');
+        T.engine.loop.step(1, false); if (k % 60 === 0) clear(v.x, v.z);
+        const w = V.get(id), t = V.telemetry(id), sh = Math.sin(w.heading), ch = Math.cos(w.heading), tp = Math.tan((t.pitch * Math.PI) / 180), tr = Math.tan((t.roll * Math.PI) / 180);
+        if (k > 60) { if (t.airborne) o.air++; for (const f of [-1, 1]) { const F = (f * S.wb) / 2, G = [-1, 1].map((s) => { const R = s * S.w * 0.42; return w.y + F * tp + R * tr - W.heightAt(w.x + sh * F + ch * R, w.z - ch * F + sh * R) - SAG; }), g = Math.min(...G); if (g > o.gap) { o.gap = g; o.at = Math.round(w.x) + ',' + Math.round(w.z); } } }
+        o.max = Math.max(o.max, sp * 3.6); if (i >= L.length - 2) { o.done = true; break; } if (k % 300 === 0) await new Promise((q2) => setTimeout(q2));
+      }
+      I.clear(); P.exit(true); V.despawn(id); return o;
+    }, [pts, off, kmh, SAG]);
+    ok(`אין קפיצה, ${name} ב-${kmh} קמ"ש`, r.done && r.gap < 0.05, `סרן באוויר עד ${(Math.max(0, r.gap) * 100).toFixed(1)} ס"מ ב-${r.at}, מהירות עד ${Math.round(r.max)}${r.done ? '' : ', לא הגיע'}`);
   }
   ok('0 שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
 } finally { await browser.close(); server.close && server.close(); }
