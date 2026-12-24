@@ -656,6 +656,7 @@ export function createEngine(ctx, story, acts) {
     if (n < 1) return s;
     const o = { ...s };
     if (Number.isFinite(s.time)) o.time = Math.round(s.time * (1 + 0.25 * n));
+    if (Number.isFinite(s.timeLimit)) o.timeLimit = Math.round(s.timeLimit * (1 + 0.25 * n));
     if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); o.hurt = 1 / (1 + 0.5 * n); }
     return o;
   }
@@ -1026,7 +1027,7 @@ export function createEngine(ctx, story, acts) {
     } catch { return s; }
   }
   function enterStep(i) {
-    const s = timed(eased(M.def, M.def.steps[i]));
+    const s = eased(M.def, timed(M.def.steps[i])); // קודם השעון לפי הדרך, ואז ההקלה אחרי שני כישלונות
     M.index = i;
     M.step = s;
     M.exited = false;
