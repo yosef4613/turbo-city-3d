@@ -236,13 +236,14 @@ export function placeItem(B, it, P, y, toL, t, X = {}) {
     case 'dchair': F('officechair', { color: t >= 5 ? 0x2b2f36 : fab }); break;
     case 'sofa': case 'sofa3': F('sofa', { color: fab, wood, accent: acc, accent2: mix(rugC, 0xf0e4cc, 0.35), leather: t === 3 || t === 7 }); if (rich) b0(B, w - 0.1, 0.02, 0.012, 0, 0.09, d / 2 - 0.02, Pr.GOLD, K.metal); break;
     case 'arm': F('armchair', { color: rich ? mix(acc, fab, 0.35) : t >= 3 ? acc : mix(fab, 0xf1e6d0, 0.3), wood, accent: rich ? 0xf0e4cc : fab, leather: t === 3 || t === 7 }); break;
-    case 'coffee': F('table', { wood, ...(rich ? { top: 0xece4d6 } : null) }); b0(B, 0.26, 0.03, 0.19, -w * 0.25, h, 0.02, 0x6d3a2a, S.leather, SB, 0.15); b0(B, 0.23, 0.028, 0.17, -w * 0.25, h + 0.03, 0.02, 0x2c3f63, S.leather, SB, -0.1); if (kp.vase) Kp.vase(B, w * 0.2, h, -0.05, 1.1); else Pr.flowers(B, w * 0.22, h, -0.04, 1.15, acc, seed); Pr.mug(B, 0.02, h, 0.12, 0xf4f1ea); break;
+    case 'coffee': F('table', { wood, ...(rich ? { top: 0xece4d6 } : null) }); b0(B, 0.26, 0.03, 0.19, -w * 0.25, h, 0.02, 0x6d3a2a, S.leather, SB, 0.15); b0(B, 0.23, 0.028, 0.17, -w * 0.25, h + 0.03, 0.02, 0x2c3f63, S.leather, SB, -0.1); if (kp.vase) Kp.vase(B, w * 0.2, h, -0.05, 1.1); else Pr.flowers(B, w * 0.22, h, -0.04, 1.15, acc, seed); Pr.mug(B, 0.02, h, 0.12, 0xf4f1ea); if (kp.horizon) { Kp.horizon(B, -0.01, h, -0.1); lamp(-0.01, h + 0.14, 0.05, 0.3, 1.9); } break;
     case 'cabinet': { // מזנון: אגרטל, נופים קטנים במסגרת, פמוטים ודגמי מכוניות — מתרבים עם הרמה
       woodCab({ top: rich ? 0xece4d6 : mul(wood, 0.88) }); if (kp.vase) Kp.vase(B, -w / 2 + 0.2, h, 0, 1.2); else if (kp.lamp) { Kp.lamp(B, -w / 2 + 0.2, h, 0); lamp(-w / 2 + 0.2, h + 0.3, 0.1, 0.35, 2.4); } else Pr.vase(B, -w / 2 + 0.2, h, 0, 0.3, rich ? 0x23306a : acc, { gold: rich, branch: 5, seed });
       if (kp.glasses) Kp.glasses(B, 0.3, h, 0.02);
-      [0xc8312b, 0x2f6fb0, 0xf2c62e].forEach((c, i) => { if (t >= 1 + i * 2 && !(kp.glasses && i)) Pr.toyCar(B, w / 2 - 0.2 - i * 0.26, h, 0.07, 0.35, c, 0.95); });
+      [0xc8312b, 0x2f6fb0, 0xf2c62e].forEach((c, i) => { if (t >= 1 + i * 2 && !(kp.glasses && i) && !kp.carmodel) Pr.toyCar(B, w / 2 - 0.2 - i * 0.26, h, 0.07, 0.35, c, 0.95); });
       for (let i = 0; i < Math.min(3, 1 + (t >> 1)); i++) { B.tilt(-w / 2 + 0.5 + i * 0.24, h + 0.1, -0.1, -0.18); Pr.landscape(B, 0.2, 0.17, rich ? Pr.GOLD : wood, seed + i * 3, rich ? K.metal : K.wood); B.pop(); }
-      if (t >= 2 && !kp.glasses) Pr.candlestick(B, 0.06, h, 0.02, 0.2, t >= 8 ? Pr.GOLD : Pr.SILVER); if (t >= 4 && !kp.glasses) Pr.candlestick(B, 0.2, h, 0.02, 0.26, t >= 8 ? Pr.GOLD : Pr.SILVER); break;
+      if (kp.carmodel) Kp.carmodel(B, w / 2 - 0.25, h, 0.06); if (kp.deskbot) Kp.deskbot(B, 0.03, h, 0.1); if (kp.horizon) Kp.horizon(B, -w / 2 + 0.46, h, 0.13);
+      if (t >= 2 && !kp.glasses && !kp.deskbot) Pr.candlestick(B, 0.06, h, 0.02, 0.2, t >= 8 ? Pr.GOLD : Pr.SILVER); if (t >= 4 && !kp.glasses) Pr.candlestick(B, 0.2, h, 0.02, 0.26, t >= 8 ? Pr.GOLD : Pr.SILVER); break;
     }
     case 'seforim': case 'books': Pr.seforim(B, w, d, h, { wood: t >= 8 ? mul(wood, 1.7) : rich ? mul(wood, 1.35) : wood, metal: rich ? Pr.GOLD : metal, t, seed }); if (it.k === 'seforim' && t >= 2) Pr.vase(B, -w / 2 + 0.2, h, 0, 0.22, acc, { gold: rich }); lamp(0, 1.5, d / 2 + 0.25, 0.28, 2.2); break;
     case 'toys': toyShelf(B, w, d, h, seed); break;

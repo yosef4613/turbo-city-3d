@@ -5,12 +5,12 @@
 import { K } from '../geom.js';
 import { S, mul, mix } from '../inside.js';
 import * as Pr from '../props.js';
-import { HOME } from '../../../shared/belongings.js';
+import { HOME, GADGETS } from '../../../shared/belongings.js';
 
 // הצבעים לפי סוג — מחושב בשימוש הראשון ולא בטעינת המודול (הנתונים יושבים בקובץ בנייה אחר, שנטען אולי אחרי זה)
 let TAB = null;
-const col = (kind) => { if (!TAB) { const h = (s) => parseInt(s.slice(1), 16); TAB = Object.fromEntries(HOME.map((x) => [x.kind, { c: h(x.color), t: h(x.trim) }])); } return TAB[kind]; };
-const kindOf = (id) => { const x = HOME.find((q) => q.id === id); return x ? x.kind : null; };
+const col = (kind) => { if (!TAB) { const h = (s) => parseInt(s.slice(1), 16); TAB = Object.fromEntries(HOME.concat(GADGETS).map((x) => [x.kind, { c: h(x.color), t: h(x.trim) }])); } return TAB[kind]; };
+const kindOf = (id) => { const x = HOME.concat(GADGETS).find((q) => q.id === id); return x ? x.kind : null; };
 const SB = { bottom: true };
 const b0 = (B, w, h, d, x, y0, z, c, k, skip = null, ry = 0) => B.box(w, h, d, x, y0 + h / 2, z, c, k, ry, skip);
 
@@ -21,6 +21,7 @@ const WANT = {
   plates: [(it) => TABLE.test(it.k)], glasses: [big, (it) => it.k === 'cabinet'],
   vase: [(it) => it.k === 'coffee' && it.f === 0, big, (it) => it.k === 'cabinet', (it) => it.k === 'coffee'],
   lamp: [(it) => it.k === 'night', (it) => it.k === 'vanity', (it) => it.k === 'desk', (it) => it.k === 'cabinet'],
+  carmodel: [(it) => it.k === 'cabinet'], deskbot: [(it) => it.k === 'cabinet'], horizon: [(it) => it.k === 'coffee' && it.f === 0, (it) => it.k === 'coffee', (it) => it.k === 'cabinet'], // מ"אופק טכנולוגיות"
   bread: [(it) => it.k === 'counter', (it) => it.k === 'island'], // בלי שניהם — ארון המילוי במטבח, ואם הוא צר — מעל המקרר (interior8 · kitchen)
 };
 /** gens — gen() של כל הקומות, own — מזהים מ-HOME, gone(it, f) — פריט שלא יצויר. מחזיר { on: Map(רהיט → {סוג: true}), clock, bread, spots } */
@@ -93,4 +94,16 @@ export function bread(B, x, y, z) { // ארגז עץ עם מכסה מעוגל, �
 export function clock(B) { // שעון קיר גדול: טבעת עץ, פס פליז (המקור — המרכז, על הקיר)
   const { c, t } = col('clock'); Pr.wallClock(B, 0.21, c, K.wood); const n = 24, r = 0.19; B.edge = 0;
   for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319, P = (q, g) => [Math.cos(g) * q, Math.sin(g) * q, 0.0405]; B.quad(P(r - 0.012, a), P(r, a), P(r, b), P(r - 0.012, b), [0, 0, 1], t, K.metal); } B.edge = 1;
+}
+// ---- מ"אופק טכנולוגיות" ----
+export function carmodel(B, x, y, z) { // המכונית המודפסת בכתום אופק, על כן לבן עם שכבות דקות
+  const { c, t } = col('carmodel'); b0(B, 0.44, 0.024, 0.2, x, y, z, t, S.carpaint, SB); b0(B, 0.4, 0.004, 0.16, x, y + 0.024, z, 0x2b343d, S.rubber, SB); Pr.toyCar(B, x, y + 0.03, z, 0, c, 1.55); for (let i = 0; i < 3; i++) b0(B, 0.374, 0.002, 0.157, x, y + 0.05 + i * 0.016, z, mul(c, 0.8), K.plain, SB);
+}
+export function deskbot(B, x, y, z) { // רובוט קטן: גוף מעוגל, ראש עם שתי עיניים מאירות, זרועות ואנטנה
+  const { c, t } = col('deskbot'); B.lathe(x, y, z, [[0.06, 0], [0.066, 0.012], [0.05, 0.03], [0.058, 0.05], [0.055, 0.12], [0.02, 0.135]], 14, c, S.carpaint); b0(B, 0.15, 0.09, 0.1, x, y + 0.14, z, c, S.carpaint, SB); b0(B, 0.13, 0.066, 0.006, x, y + 0.152, z + 0.051, 0x18222a, S.carpaint, SB);
+  for (const s of [-1, 1]) { b0(B, 0.026, 0.03, 0.004, x + s * 0.03, y + 0.17, z + 0.055, t, K.lamp, SB); B.rod([x + s * 0.058, y + 0.1, z], [x + s * 0.095, y + 0.055, z + 0.03], 0.012, t, S.carpaint, 6); } B.rod([x, y + 0.23, z], [x, y + 0.268, z], 0.004, 0x6b757c, K.metal, 5); B.ball(0.012, x, y + 0.27, z, t, K.lamp, 7, 4);
+}
+export function horizon(B, x, y, z) { // טבעת אור עומדת, ובתוכה חצי שמש — הסמל של אופק
+  const { c, t } = col('horizon'), n = 22, r = 0.1, yc = y + 0.13; B.lathe(x, y, z, [[0.06, 0], [0.06, 0.012], [0.02, 0.024]], 14, t, K.metal);
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319; B.rod([x + Math.cos(a) * r, yc + Math.sin(a) * r, z], [x + Math.cos(b) * r, yc + Math.sin(b) * r, z], 0.009, c, K.lamp, 6); } for (let i = 0; i < 8; i++) { const a = (i / 8) * 3.14159, b = ((i + 1) / 8) * 3.14159; for (const s of [1, -1]) { const A = [x, yc, z + s * 0.004], P = [x + Math.cos(a) * 0.055, yc + Math.sin(a) * 0.055, z + s * 0.004], Q = [x + Math.cos(b) * 0.055, yc + Math.sin(b) * 0.055, z + s * 0.004]; B.tri(...(s > 0 ? [A, P, Q] : [A, Q, P]), [0, 0, s], 0xf07a24, K.lamp); } } B.rod([x - 0.095, yc, z], [x + 0.095, yc, z], 0.004, t, K.metal, 5);
 }
