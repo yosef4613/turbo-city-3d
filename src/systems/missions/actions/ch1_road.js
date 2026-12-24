@@ -100,7 +100,7 @@ function startShow(R, M, E, b) {
 const TAIL = new Set();
 // "רואים" = לפני השחקן, ובלי בניין באמצע (הכבאית של m21 הוכרזה כשהיא מאחורי בניין). מי שבא מאחור ועוקף — נראה כשהוא צמוד
 function seen(E, L, p, near) {
-  if (!L.S.at || near < 22) return true;
+  if (!L.S.at || near < 22 || (L.b.behind && near < 45)) return true; // behind: שומעים אותה מאחור לפני שרואים
   const q = L.S.at(), f = (q.x - p.x) * Math.sin(p.heading) - (q.z - p.z) * Math.cos(p.heading); if (f < near * 0.3) return false;
   try { const C = E.api('city'), dy = 0.3; return !(C && C.raycast && C.raycast({ x: p.x, y: (p.y || 0) + 1.6, z: p.z }, { x: (q.x - p.x) / near, y: dy / near, z: (q.z - p.z) / near }, near - 3)); } catch { return true; }
 }
@@ -162,6 +162,9 @@ export const HOOKS = {
       if ((p.kmh || 0) > 105) { R.fast = (R.fast || 0) + step; if (R.fast > 2.5) react(R, M, E, 'fast'); } else R.fast = 0;
       if (!a || !a.target || a.intro || !p.vid || a.need) return null;
       if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
+      // קפיצה (G — דלג): מה שהיה אמור להיאמר בדרך שדילגו עליה — לא נערם בסוף. האחרון נשאר
+      if (R.at && D(R.at, p) > 200) { const k = 1 - (D(p, R.to) * 1.15) / (R.d0 || 1), past = R.beats.filter((x) => !x.done && x.b.at != null && (!x.b.phase || x.b.phase === a.phase) && x.b.at < k); for (const x of past.slice(0, -1)) x.done = true; if (R.fork) R.fork.done = true; if (R.live) { TAIL.add({ S: R.live.S, E, t: 100 }); R.live = null; } route(R, E, p); }
+      R.at = { x: p.x, z: p.z };
       follow(R, E, p, step);
       R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
       forkTick(R, M, E, p);
