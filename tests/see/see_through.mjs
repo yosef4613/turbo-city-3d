@@ -27,7 +27,7 @@ for (const id of IDS) {
   ok(`${id}: מבחוץ רואים את החדר עצמו`, on, JSON.stringify(s.see.shots.map((q) => q[0])));
   ok(`${id}: המצלמה והשכבות חזרו אחרי הצילום`, s.layer === 1 && Math.abs(s.near - s0.near) < 0.01, `near ${s.near}`);
   await p.evaluate((d) => { const T = window.__TC3D, [ox, oz] = d.out; T.api('player').teleport(d.x + ox * 2.8, d.z + oz * 2.8, Math.atan2(-ox, oz)); }, d); await sl(400);
-  await p.evaluate(() => window.__TC3D.input.hold('up')); for (let i = 0; i < 60; i++) { await sl(250); s = await st(); if (s.layer !== 1) break; } await p.evaluate(() => window.__TC3D.input.release('up')); await sl(1200); s = await st();
+  await p.evaluate(() => window.__TC3D.input.hold('up')); for (let i = 0; i < 60; i++) { await sl(250); s = await st(); if (s.layer !== 1) break; } await p.evaluate(() => window.__TC3D.input.release('up')); for (let i = 0; i < 60 && !s.street; i++) { await sl(300); s = await st(); } // השכבה מתחלפת לפני שהמבנה גמר להיבנות
   ok(`${id}: מבפנים רואים את הרחוב`, s.layer !== 1 && !!s.see.street && s.see.panes > 0 && s.street, JSON.stringify(s.see.street));
   await p.evaluate(async () => { const T = window.__TC3D, C = T.api('city'); for (const k of ['rooms', 'mall', 'inside']) { if (T.api('render').camera().layers.mask === 1) break; try { await C[k]().exit(); } catch { /* */ } } });
   for (let i = 0; i < 40; i++) { await sl(250); s = await st(); if (s.layer === 1) break; } await sl(600); s = await st();
