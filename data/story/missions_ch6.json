@@ -338,7 +338,7 @@
    "name": "המגדלור",
    "giver": "shabtai",
    "summary": "שבתאי מתקן את המנגנון של המגדלור, וחסר לו חלק אחד: גלגל השיניים הראשי. מביאים אותו באמצע הלילה.",
-   "start": {"after": ["m27"], "delay": 20, "time": "night", "clock": 0.15, "bridge": {"kind": "call", "char": "shabtai", "after": 8, "cut": {"at": "airport_terminal", "time": "night", "car": true, "vtype": "oldpickup"}}},
+   "start": {"after": ["m27"], "delay": 20, "time": "midnight", "clock": 0.15, "bridge": {"kind": "call", "char": "shabtai", "after": 8, "cut": {"at": "airport_terminal", "time": "midnight", "car": true, "vtype": "oldpickup"}}},
    "roadblock": {"x": 760, "z": 2045, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
    "intro": {
     "kind": "call",

@@ -38,7 +38,7 @@ function startR2(a, env) {
 }
 const SIDE_LIMIT = 4;
 const RESPAWN_FAR = 700;
-const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, afternoon: 15.2, evening: 18.4, night: 21.5 };
+const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, afternoon: 15.2, evening: 18.4, night: 21.5, midnight: 23.92 }; // midnight — m28: מרדכי אומר "חצות" כ-30 שנ' אחרי ההתחלה
 const nfmt = new Intl.NumberFormat('he-IL');
 
 export function createEngine(ctx, story, acts) {
@@ -279,6 +279,7 @@ export function createEngine(ctx, story, acts) {
   function isPhase(name) {
     const h = ctx.clock.tod;
     if (name === 'night') return h >= 20.5 || h < 5;
+    if (name === 'midnight') return h >= 23.8 || h < 1;
     if (name === 'dawn') return h >= 5 && h < 7;
     if (name === 'morning') return h >= 6.5 && h < 11;
     if (name === 'noon') return h >= 11 && h < 15;
@@ -286,9 +287,11 @@ export function createEngine(ctx, story, acts) {
     return true;
   }
   // nextDay — "מחר": גם אם השעה הזאת עוד לפנינו היום, או שאנחנו כבר בה (start.nextDay)
-  function setTimeOfDay(name, nextDay) {
+  // אחרי חצות "מחר" הוא היום שכבר התחיל (m28 נגמרת ב-00:40, ו-m29 באותו ערב) — בלי זה דילגו על יממה שלמה
+  function setTimeOfDay(name, next) {
+    const nextDay = next && ctx.clock.tod >= 5;
     const late = name === 'night' && ctx.clock.tod >= 2 && ctx.clock.tod < 5; // עוד מעט בוקר — הלילה הזה לא יספיק למשימה (המגדלור נדלק ב-08:28)
-    if (!TOD[name] || (isPhase(name) && !nextDay && !late)) return;
+    if (!TOD[name] || (isPhase(name) && !next && !late)) return;
     // זורם: השעון רץ קדימה כמה שניות (השמיים מתחלפים מול העיניים) — בלי מסך שחור באמצע המשחק
     if (flowOn) { const h = ctx.clock.tod; lapse = { from: h, len: ((TOD[name] - h + 24) % 24) + (nextDay && TOD[name] > h ? 24 : 0), day: ctx.clock.day, t: 0, sec: 2.6 }; return; }
     api('ui').fade(true, 350);
@@ -961,7 +964,7 @@ export function createEngine(ctx, story, acts) {
     cutting = null;
     lapse = null;
     const T = TOD[c.to.time];
-    if (T) { const now = ctx.clock.tod; api('core').setTime(T, ctx.clock.day + (c.day || T <= now ? 1 : 0)); }
+    if (T) { const now = ctx.clock.tod; api('core').setTime(T, ctx.clock.day + ((c.day && now >= 5) || T <= now ? 1 : 0)); }
     const q = c.to.at ? place(c.to.at, c.to.foot ? 'foot' : 'road') : null;
     let mine = null;
     if (q) {
