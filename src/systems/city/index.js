@@ -21,6 +21,7 @@ import { buildAreasSteps, buildBlocksSteps, surfaceLift } from './areas.js';
 import { buildStreetMarks } from './street/marks.js';
 import { groundReady } from './street/ground_tex.js';
 import { buildProps } from './props.js';
+import { seeThrough } from '../../shared/see_through.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
@@ -131,6 +132,7 @@ export default function create() {
   let civicDoors = null; // r4-inside-civic: הכניסות של המבנים הציבוריים
   let insideSave = null; // מה שנקנה בעסקים (city/inside)
   let roomsSave = null; // פנים המבנים (rooms): השמירה, אם נטענה לפני שנבנו
+  let SEE = null;
   let mallSave = null; // הקניון: התיק מהשמירה, אם נטען לפני שהקניון נבנה
   let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
@@ -451,6 +453,7 @@ export default function create() {
     // הפארקים (parks/): info() — רחבות, אגמים, גני שעשועים וכמה ילדים בתמונה (r4-gfx-nature)
     parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
+    see: () => (SEE ? SEE.info() : null), // הצילומים של הפנים והרחוב (shared/see_through.js) — לבדיקות
     mall: () => (lm && lm.mall) || null,
     // בית הכנסת הגדול (city/synagogue): inside(), enter(), exit(), door(), curb(), inLot(x, z), info() — או null
     synagogue: () => (lm && lm.synagogue) || null,
@@ -1399,6 +1402,7 @@ export default function create() {
       lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
       mark();
       await breathe();
+      SEE = seeThrough(ctx); SEE.init(); // רואים את הפנים מבחוץ ואת הרחוב מבפנים: החומר בסצנה לפני הקומפילציה שמאחורי מסך הטעינה
       props = buildProps(world, net, signalHeads, env, mats);
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
@@ -1535,6 +1539,7 @@ export default function create() {
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
       if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
+      if (SEE && cam) { if (cam.layers.mask === 1) SEE.frame(cp.x, cp.z); else SEE.frameIn(); }
       if (civicDoors && cp) civicDoors.see(cp.x, cp.z, lm && lm.rooms && lm.rooms.doorOpen ? (id) => lm.rooms.doorOpen(id, 'main') : null);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
