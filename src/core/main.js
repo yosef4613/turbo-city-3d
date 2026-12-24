@@ -15,6 +15,7 @@ import { createInput } from './input.js';
 import { createData } from './data.js';
 import { createRngHub } from './rng.js';
 import { createLoop, STEP } from './loop.js';
+import { slowMeshes } from './slow_shaders.js';
 import { createIdle, FRAME_BUDGET_MS, SLICE_MS } from './idle.js';
 import { createSystems } from './systems.js';
 import { createSaveManager } from './save.js';
@@ -152,6 +153,7 @@ async function boot() {
   };
 
   systems = createSystems({ registry: REGISTRY, bus, makeCtx, params });
+  engine.slowMeshes = slowMeshes;
   const saves = createSaveManager({ storage, systems, clock, bus });
   engine.save = saves;
   engine.persist = PERSIST; // יש שמירה אוטומטית (לא בבדיקה רגילה)

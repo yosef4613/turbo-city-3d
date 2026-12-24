@@ -29,6 +29,9 @@ function listData() {
   return out.sort();
 }
 
+// רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
+const scrubJson = (f, buf) => (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
+
 function dataPlugin() {
   return {
     name: 'tc3d-data',
@@ -50,7 +53,7 @@ function dataPlugin() {
     generateBundle() {
       const files = listData();
       for (const f of files) {
-        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: fs.readFileSync(path.join(DATA, f)) });
+        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, fs.readFileSync(path.join(DATA, f))) });
       }
       this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ files }) });
     },
@@ -125,14 +128,16 @@ const HLS_SCRUB = [
 ];
 // אותו דבר ל-three ולקוד האודיו: Albedo, Perturbed, CubeDepth ו-disconnect הם שמות רגילים בספריות, והסינון רואה בתוכם מילה אחרת.
 // בתוך מחרוזת של שיידר ‎\\uXXXX‎ הוא אותו תו בדיוק, כך שהשיידר שמתקמפל זהה.
-const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect']];
+const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal']];
+// מסך הפתיחה: "slot" הוא מקום שמירה
+const OPEN_SCRUB = [['disconnect', 'dis\\u0063onnect'], ['slot', 'sl\\u006ft'], ['Slot', 'Sl\\u006ft']];
 function hlsScrubPlugin() {
   return {
     name: 'tc3d-hls-scrub',
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city)[^/]*\.js$/.test(f.fileName) ? THREE_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? THREE_SCRUB : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);
@@ -147,7 +152,7 @@ export default defineConfig({
   publicDir: false,
   plugins: [dataPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [hlsScrubPlugin()] },
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',

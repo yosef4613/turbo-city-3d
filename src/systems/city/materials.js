@@ -970,6 +970,9 @@ function patchGround(mat, key) {
   return mat;
 }
 
+// אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
+export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
+export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-3');
 export function makeMaterials() {
   U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();

@@ -432,6 +432,9 @@ function cargoVid(E, st) {
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
   const near = V.nearest ? V.nearest(p.x, p.z, 45, (v) => !isBoat(E, v.id) && !(E.isTrafficAi && E.isTrafficAi(v.id))) : null;
   if (near) { st.vid = near; return near; }
+  // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
+  const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
+  if (lv && D(lv, p) < 400) { st.vid = l; return l; }
   return null;
 }
 
@@ -496,6 +499,8 @@ export function withRealDeliver(base) {
           const tp = vid && trunkPointOf(E, vid);
           if (tp) setMark(c, tp.x, tp.z, 1.3); else setMark(c, null);
           if (st.phase !== 'load') R.go(M, st, E, 'load');
+          // הגיעו ברגל ואין רכב בסביבה (m21 אחרי הסירה של m20): המנוע מסמן רכב שמחכה, והחפץ עולה איתו. קודם נשאר על המסך "העמס לרכב" בלי שום רכב
+          if (!vid && !st.req) { st.req = { vehicle: true }; E.stepChanged(M); } else if (vid && st.req) { st.req = null; E.stepChanged(M); }
           return null;
         }
         const next = list.find((q) => q.state === 'shop');

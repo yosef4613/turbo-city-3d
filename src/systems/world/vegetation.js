@@ -220,6 +220,22 @@ vTcF = clamp((uFade.w - length(tcEye)) / ${FADE.toFixed(1)}, 0.0, 1.0);`);
   return m;
 }
 
+function bakeMaterial(leaf) {
+  const bake = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, leaf ? { map: leaf, alphaTest: 0.5 } : {}));
+  bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP).replace('#include <color_fragment>', LEAF_COL); };
+  return bake;
+}
+// האטלס של העצים מצויר באמצע הטעינה, וציור מחכה לתוכנית שלו. לכן היא מוגשת (ומצוירת לפיקסל אחד) עוד לפני התוכניות האיטיות —
+// אחרת הייתה מחכה בתור אחריהן ועוצרת את כל הכרטיס (render/index.js: submitSlow)
+let probeBake = null;
+export function warmTreeBake(renderer) {
+  const px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true;
+  probeBake = bakeMaterial(px);
+  const g = new THREE.BufferGeometry(), sc = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(1, 1), prev = renderer.getRenderTarget();
+  for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+  const m = new THREE.Mesh(g, probeBake); m.frustumCulled = false; sc.add(m);
+  try { renderer.setRenderTarget(rt); renderer.render(sc, new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1)); } finally { renderer.setRenderTarget(prev); g.dispose(); rt.dispose(); px.dispose(); }
+}
 export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const group = new THREE.Group();
   group.name = 'world-vegetation';
@@ -327,8 +343,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     try {
       atlas = new THREE.WebGLRenderTarget(COLS * CELL, ROWS * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter });
       const sc = new THREE.Scene();
-      const bake = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, leaf ? { map: leaf, alphaTest: 0.5 } : {}));
-      bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP).replace('#include <color_fragment>', LEAF_COL); };
+      const bake = bakeMaterial(leaf);
       const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
       const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear, prevCol = new THREE.Color(), prevAlpha = renderer.getClearAlpha();
       renderer.getClearColor(prevCol);
@@ -360,7 +375,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       renderer.setRenderTarget(prevRT);
       renderer.setClearColor(prevCol, prevAlpha);
       renderer.autoClear = prevAuto;
-      bake.dispose();
+      bake.dispose(); if (probeBake) { probeBake.dispose(); probeBake = null; }
       // הקוד: מישור 1×1, תחתית ב-0
       const bg = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
       const cell = new THREE.InstancedBufferAttribute(new Float32Array(NT), 1);
