@@ -334,7 +334,7 @@ export default function create() {
   function placeNear() {
     const x = st.extPrompt;
     if (x && Array.isArray(x.keys) && x.keys[0] === 'F' && x.text) return x.text;
-    return places ? places.near() : null;
+    return places && !places.hushed() ? places.near() : null;
   }
   // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
   function showChoice(id, question, options, o) {
