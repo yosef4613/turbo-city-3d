@@ -1700,6 +1700,7 @@ export function createEngine(ctx, story, acts) {
     advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
     complete() { if (!M) return; exitStep(true); finish(true); },
     fail: (reason) => finish(false, reason || 'fail'),
+    speaking: () => comms.current(), // השורה שנשמעת או כתובה עכשיו (גם בלי הקלטה) — לבודקים
     abort: () => abort(false),
     trigger(name, payload) {
       if (name === 'start' || name === 'G') return pressG();

@@ -47,7 +47,9 @@ window.__p = (() => {
     // הודעת טקסט: 4 שניות קריאה — גם היא תוכן
     if ((V0.mAcc += n) >= 30) { V0.mAcc = 0; const m = (T.state().ui || {}).messages || 0; if (m > V0.msgs && V0.msgs >= 0) { V0.read = 240; V0.lines.push([Math.round(V0.t / 60), a.stepId, 'הודעה']); } V0.msgs = m; }
     if (V0.read > 0) V0.read -= n;
-    const talking = V0.on.size > 0 || V0.read > 0;
+    // שורה שעוד לא הוקלטה היא כתובית בלי קול — גם היא תוכן, ולא שתיקה
+    const c = M.speaking && M.speaking(); if (c && c.id !== V0.cur && !V0.on.size && c.kind !== 'msg' && !V0.lines.some((l) => l[2] === c.id)) V0.lines.push([Math.round(V0.t / 60), a.stepId, c.id + '(כתובית)']); V0.cur = c && c.id;
+    const talking = V0.on.size > 0 || V0.read > 0 || !!c;
     if (talking) { V0.talk += n; V0.gap = 0; } else { V0.gap += n; if (V0.gap > V0.maxGap) { V0.maxGap = V0.gap; V0.maxGapAt = a.stepId + (a.phase ? '/' + a.phase : ''); } }
   }
   const step = (n) => { T.stepOnly(n); audit(n); };
