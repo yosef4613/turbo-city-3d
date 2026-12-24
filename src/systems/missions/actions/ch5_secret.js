@@ -739,15 +739,16 @@ function garageSet(k) {
 function clearFront(k) {
   const E = k.E, g = k.poi('garage_turbo'), r = E.api('world').nearestRoad(g.x, g.z, 60);
   try { E.api('traffic').clearArea(g.x, g.z, 14); const C = E.api('city'), L = []; for (let x = -9; x <= 9; x += 3) for (let z = -9; z <= 9; z += 3) L.push({ x: g.x + x, z: g.z + z }); if (C.parkedClear) C.parkedClear(L, 2); } catch { /* */ }
-  if (!r) return;
-  let n = 0;
-  for (const v of k.V.list ? k.V.list() : []) {
-    if (v.driver === 'ai' || (dist(v, g) > 11 && dist(v, r) > 9)) continue;
-    for (const f of [15 + n * 8, -15 - n * 8]) {
-      const a = rel({ x: r.x, z: r.z, h: r.heading }, 0, f), q = E.shoulder(a, 0.3);
-      if (!q || E.isWater(q.x, q.z) || dist(q, g) < 11) continue;
-      k.V.teleport(v.id, { x: q.x, z: q.z, heading: q.heading }); n++; break;
-    }
+  const C = E.api('city'), all = k.V.list ? k.V.list() : [], used = [];
+  // במוסך הישן — ליד המדרכה, לאורך הרחוב. במתחם אין רחוב ליד השולחן: מצידי הרחבה
+  const onRoad = r && dist(r, g) < 14, h = g.heading || 0, spots = [];
+  if (onRoad) for (const f of [15, -15, 23, -23, 31, -31]) { const q = E.shoulder(rel({ x: r.x, z: r.z, h: r.heading }, 0, f), 0.3); if (q) spots.push(q); }
+  else for (const [x, f] of [[14, 0], [-14, 0], [14, -8], [-14, -8], [20, 0], [-20, 0], [0, -18]]) { const q = rel({ x: g.x, z: g.z, h }, x, f); spots.push({ x: q.x, z: q.z, heading: h }); }
+  for (const v of all) {
+    if (v.driver === 'ai' || (dist(v, g) > 11 && !(onRoad && dist(v, r) < 9))) continue;
+    const q = spots.find((a) => !used.includes(a) && dist(a, g) > 11 && !E.isWater(a.x, a.z) && !all.some((o) => o.id !== v.id && dist(o, a) < 5) && (onRoad || !(C.collidersNear(a.x, a.z, 2.6) || []).length));
+    if (!q) continue;
+    used.push(q); k.V.teleport(v.id, { x: q.x, z: q.z, heading: q.heading });
   }
 }
 const home = (k) => {
