@@ -1,0 +1,48 @@
+From 89ba821925aad0341c775738f389b8d45e2929bf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 06:32:12 +0000
+Subject: [PATCH] =?UTF-8?q?walls.mjs:=20=D7=A9=D7=A2=D7=95=D7=9F=20=D7=94?=
+ =?UTF-8?q?=D7=9E=D7=A9=D7=97=D7=A7=20=D7=97=D7=95=D7=96=D7=A8=20=D7=9C-12?=
+ =?UTF-8?q?:00=20=D7=9C=D7=A4=D7=A0=D7=99=20=D7=9B=D7=9C=20=D7=93=D7=9C?=
+ =?UTF-8?q?=D7=AA=20=E2=80=94=20=D7=94=D7=A1=D7=A8=D7=99=D7=A7=D7=94=20?=
+ =?UTF-8?q?=D7=94=D7=90=D7=A8=D7=95=D7=9B=D7=94=20=D7=94=D7=92=D7=99=D7=A2?=
+ =?UTF-8?q?=D7=94=20=D7=9C=D7=9B=D7=A0=D7=99=D7=A1=D7=AA=20=D7=A9=D7=91?=
+ =?UTF-8?q?=D7=AA,=20=D7=95=D7=94=D7=9B=D7=A8=D7=98=D7=99=D7=A1=20=D7=A0?=
+ =?UTF-8?q?=D7=A2=D7=9C=20=D7=90=D7=AA=20=D7=94=D7=A9=D7=9C=D7=99=D7=98?=
+ =?UTF-8?q?=D7=94=20=D7=91=D7=90=D7=9E=D7=A6=D7=A2=20=D7=94=D7=9C=D7=99?=
+ =?UTF-8?q?=D7=9B=D7=94?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4znkrR6WQMhMYZT2uoL
+---
+ tests/inside/walls.mjs | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tests/inside/walls.mjs b/tests/inside/walls.mjs
+index 34999a3a..f46fe2f9 100644
+--- a/tests/inside/walls.mjs
++++ b/tests/inside/walls.mjs
+@@ -16,7 +16,7 @@ try {
+     const g = await page.evaluate(([every, from]) => {
+       const T = window.__TC3D, A = (i) => T.api(i), P = A('player'), I = A('city').inside(); A('traffic').setDensity(0); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); } A('police').setEnabled(false); I.testLock('count');
+       const D = I.doors(), miss = [], pass = []; let n = 0, inn = 0, far = 0;
+-      for (let i = from; i < D.length; i += every) { const d = D[i], sx = d.x - d.nx * 0.35, sz = d.z - d.nz * 0.35, h = Math.atan2(-d.nx, d.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - sx, Z = q.z - sz; return [X * rx + Z * rz, X * d.nx + Z * d.nz]; };
++      for (let i = from; i < D.length; i += every) { T.setTime(12, 1); /* הסריקה ארוכה: בלי זה השעון מגיע לכניסת שבת, והכרטיס נועל את השליטה באמצע הליכה */ const d = D[i], sx = d.x - d.nx * 0.35, sz = d.z - d.nz * 0.35, h = Math.atan2(-d.nx, d.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - sx, Z = q.z - sz; return [X * rx + Z * rz, X * d.nx + Z * d.nz]; };
+         if (I.outAt(d).narrow) continue; n++;
+         for (const s of [-1, 1]) {
+           P.teleport(sx + d.nx * 1.6 - rx * s * 2.2, sz + d.nz * 1.6 - rz * s * 2.2, h); T.stepOnly(9); let h0 = I.testHits(), front = 0; T.input.hold('up'); T.stepOnly(75); T.input.hold(s > 0 ? 'right' : 'left');
+@@ -37,7 +37,7 @@ try {
+     const D = A('city').inside().doors(), side = [], open = []; let n = 0;
+     // o — כמה מ' הצידה מאמצע הדלת; מחזיר כמה מ' מעבר לקו החזית (חיובי = בתוך הבניין)
+     const walk = (d, o, from, steps) => { const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1, x = fx - d.nz * o + d.nx * from, z = fz + d.nx * o + d.nz * from; P.teleport(x, z, Math.atan2(-d.nx, d.nz)); T.step(1); T.input.hold('up'); T.step(steps); T.input.release('up'); const q = P.position(); return -((q.x - fx) * d.nx + (q.z - fz) * d.nz); };
+-    for (let i = from; i < D.length; i += every) { const d = D[i]; n++; const oo = A('city').inside().outAt(d), S = Math.min(1.6, Math.hypot(oo.x - d.x + d.nx * 1.1, oo.z - d.z + d.nz * 1.1)); // בסמטה מתחילים מאמצעה
++    for (let i = from; i < D.length; i += every) { T.setTime(12, 1); const d = D[i]; n++; const oo = A('city').inside().outAt(d), S = Math.min(1.6, Math.hypot(oo.x - d.x + d.nx * 1.1, oo.z - d.z + d.nz * 1.1)); // בסמטה מתחילים מאמצעה
+       for (const o of [-1.25, 1.25]) { const v = walk(d, o, Math.min(1.1, S), 60); if (v > -0.2) side.push(`${d.brand}/${d.bid} ${o}: ${v.toFixed(2)}`); }
+       for (const o of [0, -0.75, 0.75]) { const v = walk(d, o, S, 75); if (v < -0.75) open.push(`${d.brand}/${d.bid} ${o}: ${v.toFixed(2)}`); } }
+     // היציאה: מהמקום ומהכיוון שיוסף מונח בהם (outAt) אפשר ללכת קדימה
+-- 
+2.43.0
+
