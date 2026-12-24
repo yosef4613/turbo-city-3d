@@ -500,7 +500,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const m = a.menu();
     if (!m) return;
     menu = { id: 'terminal:' + a.id, action: a.id, opts: m.opts };
-    call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+    call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' });
     ctx.emit('terminal:menu', { id: a.id, title: m.title, options: m.opts.map((o) => o.label) });
   }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }

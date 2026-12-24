@@ -58,7 +58,9 @@ try {
   const pick = async (getMenu, re) => {
     const m = await ev(getMenu); const i = m ? m.options.findIndex((o) => new RegExp(re).test(o)) : -1;
     if (i < 0) return null;
-    await page.keyboard.press('Digit' + (i + 1)); await tick(4);
+    if (i < 9) await page.keyboard.press('Digit' + (i + 1));
+    else { const c = page.locator(`.tcui .sh-card[data-opt="${i}"]`); if (!(await c.evaluate((e) => e.classList.contains('focus')))) await c.click(); await c.click(); } // מהמוצר העשירי — בעכבר
+    await tick(4);
     return m.options[i];
   };
 
@@ -115,9 +117,7 @@ try {
   const MALL = () => window.__TC3D.api('city').mall().menu();
   const atFish = () => ev(() => { const T = window.__TC3D, m = T.api('city').mall(), s = m.plan().shops.find((q) => q.id === 'fishing'); m.walkTo(s.counter.x, s.counter.z, 0); T.step(3); T.input.tap('action'); T.step(2); });
   const buyFish = async (re) => {
-    await atFish(); await pick(MALL, 'לקנות ציוד');
-    for (let p = 0; p < 6; p++) { const got = await pick(MALL, re); if (got) return got; if (!(await pick(MALL, '^עוד…'))) break; }
-    return null;
+    await ev(() => window.__TC3D.api('ui').closeChoice()); await atFish(); return pick(MALL, re); // מסך הקנייה נשאר פתוח אחרי קנייה
   };
   const bait = await buyFish('^(פיתיון|תולע|דמוי)');
   ok('קנינו פיתיון בחנות הדיג (מקשים)', !!bait, String(bait));

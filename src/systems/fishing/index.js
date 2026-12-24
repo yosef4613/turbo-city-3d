@@ -149,12 +149,16 @@ export default function create() {
   }
 
   // מה החנות כותבת ליד המוצר לפני שקונים: null — לא ציוד דיג; block: 'owned' | 'full' — לא גובים; note — מה הוא עושה
+  const GROUPS = ['חכות', 'פיתיונות', 'ציוד', 'רישיונות'];
+  /** הסחורה של חנות דיג מסודרת לפי סוגים (מסך הקנייה) */
+  const shopSort = (list) => { const at = (it) => { const q = shopItem(it[0]); return q ? GROUPS.indexOf(q.group) : GROUPS.length; }; return list.slice().sort((a, b) => at(a) - at(b)); };
   function shopItem(name) {
     const id = gear && gear.shop[name], it = id && items.get(id);
     if (!it) return null;
-    if (ownedItem(name)) return { block: 'owned', note: 'בבעלותך' };
-    if (baitFull(id)) return { block: 'full', note: own('vest') ? 'התיק מלא' : 'התיק מלא. עם אפוד דייג נכנס יותר' };
-    return { block: null, note: it.kind === 'rod' ? `הטלה עד ${it.throw} מ׳, לדגים כבדים פי ${+(it.power / 2).toFixed(1)}` : `${it.pack > 1 ? it.pack + ' יחידות · ' : ''}${it.desc || ''}` };
+    const group = it.kind === 'rod' ? 'חכות' : it.kind === 'bait' ? 'פיתיונות' : it.kind === 'licence' || /^FISH/.test(id) ? 'רישיונות' : 'ציוד', count = it.kind === 'bait' ? own(id) || 0 : 0;
+    if (ownedItem(name)) return { group, count: 0, block: 'owned', note: 'בבעלותך' };
+    if (baitFull(id)) return { group, count, block: 'full', note: own('vest') ? 'התיק מלא' : 'התיק מלא. עם אפוד דייג נכנס יותר' };
+    return { group, count, block: null, note: it.kind === 'rod' ? `הטלה עד ${it.throw} מ׳, לדגים כבדים פי ${+(it.power / 2).toFixed(1)}` : `${it.pack > 1 ? it.pack + ' יחידות · ' : ''}${it.desc || ''}` };
   }
 
   // ---------- תפיסות, שיאים, מכירה ----------
@@ -276,7 +280,7 @@ export default function create() {
     // שבאמצע ('shore', 'load') נשאר תפוס, אחרת "F לדוג כאן" מופיע מתחת ללוח הדיג
     hold(who) { if (who) { if (busy && busy !== who) return false; busy = who; } else if (busy !== 'shore' && busy !== 'load') busy = null; return true; },
     // ציוד
-    gear: gearApi, gearData: () => gear, ownedItem, shopItem,
+    gear: gearApi, gearData: () => gear, ownedItem, shopItem, shopSort,
     // צידנית, יומן, מכירה
     creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote, take, marketNote, price: (v) => payOf(gear.pay, v),
     // slow(spot) — פי כמה ההמתנה ארוכה כי דגו כאן הרבה (1 — רגיל); seaWait — קצב הנשיכות בים

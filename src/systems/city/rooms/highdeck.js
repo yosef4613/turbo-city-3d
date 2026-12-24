@@ -24,7 +24,7 @@ export function withHighDecks(lm, { world, env, ctx }) {
   const D = {
     ctx, call, t: 0,
     toast: (t, icon = 'info', ms = 3800) => call('ui', 'toast', t, { icon, ms }),
-    menu(title, options) { menu = { id: 'deck:' + ++menuN, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); },
+    menu(title, options) { menu = { id: 'deck:' + ++menuN, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' }); },
     pay(n) { if (call('economy', 'spend', n, 'deck:' + (cur && cur.id)) === false) { D.toast(`אין מספיק כסף — ₪${n}`, 'coin'); return false; } return true; },
     scope(o) { sc = { x: o.x, y: o.y, z: o.z, yaw0: o.yaw, yaw: o.yaw, pitch: o.pitch ?? -0.12 }; call('player', 'setControlEnabled', false); hint({ keys: ['←', '→', '↑', '↓'], text: 'משקפת — לכוון', sub: 'F — לסיים' }); },
     leave(x, z, heading = 0) { close(); call('player', 'teleport', x, z, heading); },

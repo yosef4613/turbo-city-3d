@@ -26,7 +26,7 @@ import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const INSIDE_LAYER = 8;
 const POOL = { high: { seller: 2, pax: 6, kid: 2 }, low: { seller: 2, pax: 5, kid: 2 } };
-const NEAR_R = 26, TWO_R = 14, PAGE = 7, MIN_SHOW = 450;
+const NEAR_R = 26, TWO_R = 14, MIN_SHOW = 450;
 
 export function createInside({ env, ctx, shops }) {
   setBrands(env.brands || null);
@@ -153,7 +153,7 @@ export function createInside({ env, ctx, shops }) {
     T.crowd.place(0, 1); state = 'in'; said = false; sayT = 0; frameIn(0);
     ov.uncover(); await settled(ctx);
     ov.close(Math.max(0, MIN_SHOW - (performance.now() - t0)));
-    ctx.emit('inside:entered', { brand: d.brand, name, ms: took });
+    call('ui', 'preloadShop'); ctx.emit('inside:entered', { brand: d.brand, name, ms: took });
     return true;
   }
   // איפה החדר עומד בעולם: בתוך הבניין (מאחורי הדלת), בגובה הרצפה. v — פנימה
@@ -224,14 +224,16 @@ export function createInside({ env, ctx, shops }) {
 
   // ---------- פעולות ----------
   const fishItem = (shop, item) => (/fishing$/.test(shop) ? call('fishing', 'shopItem', item) : null); // ציוד דיג: מה הוא עושה, ואם כבר יש או שאין מקום
+  // כרטיס במסך הקנייה (ui/shop): לציוד דיג — הקבוצה, ההסבר וכמה כבר יש; לשאר — כמה כבר קנית
+  const cardOf = (shop, it) => { const q = fishItem(shop, it[0]), n = q ? 0 : bag.filter((b) => b.item === it[0]).length; return q ? { group: q.group, note: q.block ? '' : q.note, count: q.count } : { count: n }; };
   const priced = (shop, it) => { const q = fishItem(shop, it[0]); return q && q.block ? `${it[0]} · ${q.note}` : `${it[0]} · ₪${it[1]}${q && q.note ? ` — ${q.note}` : ''}`; };
   function buy(shop, item, price) { { const q = fishItem(shop, item); if (q && q.block) { toast(q.block === 'owned' ? `${item} — כבר בבעלותך` : `${item} — ${q.note}`, 'shop'); return false; } } if (call('economy', 'spend', price, 'shop:' + shop)) { bag.push({ shop, item, price }); toast(`קנית ${item} · ₪${price}`, 'shop'); ctx.emit('inside:bought', { shop, item, price }); return true; } toast(`אין מספיק כסף — ${item} עולה ₪${price}`, 'coin'); return false; }
   function skip(min, t) { const c = call('core', 'time') || {}; let h = (Number.isFinite(c.tod) ? c.tod : tod()) + min / 60, day = Number.isFinite(c.day) ? c.day : null; if (h >= 24) { h -= 24; if (day != null) day++; } if (day != null) call('core', 'setTime', h, day); else call('core', 'setTime', h); if (t) toast(t, 'clock'); }
   function sit(tag) { const st = T.walker.st, free = T.C.K.spots.filter((s) => s.kind === 'sit' && (!tag || s.tag === tag) && !T.crowd.people.some((p) => p.spot && Math.hypot(p.spot.x - s.x, p.spot.z - s.z) < 0.1)).sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0]; if (!free) return false; T.walker.place(free.x, free.z, free.yaw); T.walker.sit(true); return true; }
   const ACTS = {
-    balance: () => ({ label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${call('economy', 'money') || 0}`, 'coin') }),
+    balance: () => ({ stay: true, label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${call('economy', 'money') || 0}`, 'coin') }),
     deals: () => ({ label: 'נכסים למכירה בעיר', run: () => call('ui', 'openPhone', 'business') }),
-    repair: () => ({ label: 'לתקן את הרכב שבחוץ', run: () => { const r = call('economy', 'repair'); toast(r ? 'הרכב תוקן — כמו חדש!' : 'הרכב תקין, או שאין מספיק כסף', 'wrench'); } }),
+    repair: () => ({ stay: true, label: 'לתקן את הרכב שבחוץ', run: () => { const r = call('economy', 'repair'); toast(r ? 'הרכב תוקן — כמו חדש!' : 'הרכב תקין, או שאין מספיק כסף', 'wrench'); } }),
     taxi: () => ({ label: 'לבדוק עבודות נהג', run: () => call('ui', 'openPhone', 'jobs') }),
     night: () => ({ label: 'חדר ללילה · ₪120', run: () => { if (call('economy', 'spend', 120, 'hotel:night')) { const h = tod(); skip((h < 7 ? 7 - h : 31 - h) * 60, 'בוקר טוב! ישנת מצוין במלון'); } else toast('אין מספיק כסף — חדר עולה ₪120', 'coin'); } }),
   };
@@ -259,8 +261,8 @@ export function createInside({ env, ctx, shops }) {
   function ownerMenu() {
     const b = T.biz, id = b.id, N = (n) => '₪' + Math.round(n).toLocaleString('en-US'), again = () => { if (T) ownRefresh(true); };
     if (!b.owned) {
-      if (!b.available) return { title: `${T.name} · ${N(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
-      return { title: `${T.name} · ${N(b.price)} · מכניסה ${N(b.income)} לשעה`, opts: [{ label: `לקנות את החנות · ${N(b.price)}`, run: () => {
+      if (!b.available) return { shop: true, title: `${T.name} · ${N(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
+      return { shop: true, title: `${T.name} · ${N(b.price)} · מכניסה ${N(b.income)} לשעה`, opts: [{ label: `לקנות את החנות · ${N(b.price)}`, run: () => {
         const r = call('economy', 'buy', id) || {}; if (!r.ok) { toast(r.reason || `אין מספיק כסף — החנות עולה ${N(b.price)}`, 'coin'); return; }
         OWN[id] = {}; again(); toast(`מזל טוב! ${T.name} — שלך`, 'shop', 4600); ctx.emit('inside:owned', { id, brand: T.d.brand });
       } }, { label: 'מה יוצא לי מזה?', run: () => toast(`${N(b.income)} בכל שעה, גם כשאינך כאן. תוך ${Math.round(b.price / Math.max(1, b.income))} דקות היא מחזירה את המחיר`, 'coin', 5200) }] };
@@ -269,16 +271,16 @@ export function createInside({ env, ctx, shops }) {
     if (T.crates) opts.push({ label: 'לסדר את הסחורה', run: () => { shelving = 3; } });
     const up = call('economy', 'nextUpgrade', id), W = call('economy', 'candidates', id) || [];
     if (up) opts.push({ label: `לשדרג לרמה ${up.level} · ${N(up.price)} (עוד ${N(up.add)} לשעה)`, run: () => { if (call('economy', 'upgradeBusiness', id)) { again(); toast(`${T.name} — רמה ${up.level}!`, 'shop'); } else toast(up.reason || 'אין מספיק כסף', 'coin'); } });
-    if (W.length) opts.push({ label: b.worker ? 'להחליף עובד' : 'לשכור עובד מצטיין', run: () => open({ title: 'מי יעבוד כאן?', opts: W.map((c) => ({ label: `${c.name} — ${c.trait} · ${N(c.fee)} (עוד ${N(c.add)} לשעה)${c.id === b.worker ? ' ✓' : ''}`, run: () => { if (c.id === b.worker) return; if (call('economy', 'hire', id, c.id)) { again(); toast(`${c.name} התחיל לעבוד אצלך`, 'shop'); } else toast('אין מספיק כסף', 'coin'); } })) }) });
-    opts.push({ label: 'כל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }, { label: `למכור את החנות · ${N(b.sell)}`, run: () => open({ title: `למכור את ${T.name}?`, opts: [{ label: `כן, למכור ב-${N(b.sell)}`, run: () => { if (call('economy', 'sellBusiness', id)) { delete OWN[id]; again(); toast(`${T.name} נמכרה`, 'coin'); } } }] }) });
-    return { title: `${T.name} — שלך`, opts };
+    if (W.length) opts.push({ label: b.worker ? 'להחליף עובד' : 'לשכור עובד מצטיין', run: () => open({ shop: true, title: 'מי יעבוד כאן?', opts: W.map((c) => ({ label: `${c.name} — ${c.trait} · ${N(c.fee)} (עוד ${N(c.add)} לשעה)${c.id === b.worker ? ' ✓' : ''}`, run: () => { if (c.id === b.worker) return; if (call('economy', 'hire', id, c.id)) { again(); toast(`${c.name} התחיל לעבוד אצלך`, 'shop'); } else toast('אין מספיק כסף', 'coin'); } })) }) });
+    opts.push({ label: 'כל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }, { label: `למכור את החנות · ${N(b.sell)}`, run: () => open({ shop: true, title: `למכור את ${T.name}?`, opts: [{ label: `כן, למכור ב-${N(b.sell)}`, run: () => { if (call('economy', 'sellBusiness', id)) { delete OWN[id]; again(); toast(`${T.name} נמכרה`, 'coin'); } } }] }) });
+    return { shop: true, title: `${T.name} — שלך`, opts };
   }
   // קיטור: רק למגבעת שעל הראש. השוליים מתעצבים, יוצאים אדים, והמראה מראה את התוצאה
   function steamMenu(name, d) {
     const W = (api('player') || {}).wardrobe, on = W && W.worn().hat;
-    if (!W || !on || !on.startsWith('hat-')) return { title: 'עיצוב מגבעות', opts: [{ label: 'קודם שמים מגבעת — לבחור אחת', run: () => open(shopMenu(entryOf(d.brand), name, d)) }] };
+    if (!W || !on || !on.startsWith('hat-')) return { shop: true, title: 'עיצוב מגבעות', opts: [{ label: 'קודם שמים מגבעת — לבחור אחת', run: () => open(shopMenu(entryOf(d.brand), name, d)) }] };
     const H = { W, open, toast, buy: (n, p) => buy(d.brand, 'עיצוב מגבעת: ' + n, p), after: (x, done) => { T.set.puff(3.5); skip(5, `${x.name} — המגבעת כמו חדשה (עברו 5 דקות)`); Promise.resolve(done).then(() => { if (T && T.view) T.view.mirror(4.5, true); }); } };
-    return wearShopMenu(H, 'steam', 'עיצוב בקיטור');
+    return { ...wearShopMenu(H, 'steam', 'עיצוב בקיטור'), again: () => steamMenu(name, d) };
   }
   // חנות לבוש: קונים, יוסף לובש מיד, והמצלמה מראה אותו מלפנים. מספרה: יושבים בכיסא, עוברות כמה דקות, וקמים עם המראה החדש
   function wearMenu(E, name, d) {
@@ -287,7 +289,7 @@ export function createInside({ env, ctx, shops }) {
       if (E.service) { sit('service'); skip(E.service, `${x.name} — נראה מצוין! (עברו ${E.service} דקות)`); }
       Promise.resolve(done).then(() => { if (T && T.view) T.view.mirror(E.service ? 4.5 : 3.6, !!E.service || x.slot === 'glasses' || x.slot === 'kippah' || x.slot === 'hat'); });
     } };
-    return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => open(shopMenu({ ...E, wear: null, items: rest }, name, d)) }] : []);
+    return { ...wearShopMenu(H, E.wear, name, rest.length || T.biz ? shopMenu({ ...E, wear: null, items: rest }, name, d).opts.map((o) => ({ ...o, item: { group: 'עוד בחנות', ...o.item } })) : []), again: () => wearMenu(E, name, d) };
   }
   function fishStage() {
     const s = T && T.C && T.C.K.services.find((q) => q.cx != null);
@@ -297,22 +299,22 @@ export function createInside({ env, ctx, shops }) {
   function topMenu(E, name, d) {
     const fish = /^(coast)?fishing$/.test(d.brand) ? call('fishing', 'shopOptions', fishStage()) || [] : [];
     if (!fish.length) return shopMenu(E, name, d);
-    return { title: name, opts: fish.concat([{ label: 'לקנות ציוד דיג', run: () => open(shopMenu(E, name, d)) }]) };
+    const m = shopMenu(E, name, d); return { ...m, opts: fish.concat(m.opts), again: () => topMenu(E, name, d) };
   }
-  function shopMenu(E, name, d, page = 0) {
-    if (E.keep) return keepMenu({ open, toast: (t) => toast(t, 'shop', 4200), buy: (n, p) => buy(d.brand, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, name, { size: PAGE,
-      extra: T && T.biz ? [{ label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) }] : [] });
+  function shopMenu(E, name, d) {
+    if (E.keep) return keepMenu({ toast: (t) => toast(t, 'shop', 4200), buy: (n, p) => buy(d.brand, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, name, {
+      extra: T && T.biz ? [{ item: { group: 'עוד בחנות' }, label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) }] : [] });
     if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
-    const n = Math.ceil(E.items.length / PAGE), opts = [];
-    for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: priced(d.brand, it), run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
-    if (n > 1) opts.push({ label: 'עוד…', run: () => open(shopMenu(E, name, d, (page + 1) % n)) });
-    for (const a of E.do || []) if (opts.length < 8) opts.push(ACTS[a]());
-    if (T && T.biz && opts.length < 8) opts.push({ label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) });
-    return { title: name, opts };
+    const opts = [], stay = !E.service && !E.sit; // אחרי קנייה רגילה המסך נשאר פתוח, לעוד קניות
+    for (const it of /fishing$/.test(d.brand) ? call('fishing', 'shopSort', E.items) || E.items : E.items) opts.push({ label: priced(d.brand, it), item: cardOf(d.brand, it), stay, run: () => { if (!buy(d.brand, it[0], it[1])) return false; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ shop: true, title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });
+    const more = { group: 'עוד בחנות' };
+    for (const a of E.do || []) opts.push({ item: more, ...ACTS[a]() });
+    if (T && T.biz) opts.push({ item: more, label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) });
+    return { title: name, opts, shop: true, again: () => shopMenu(E, name, d) };
   }
-  function open(m) { menu = { id: 'inside:' + Math.random().toString(36).slice(2, 8), ...m }; call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); }
+  function open(m) { menu = { id: 'inside:' + Math.random().toString(36).slice(2, 8), ...m }; call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), m.shop ? { shop: true } : undefined); }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
-  ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.opts[e.choice]; if (o && state === 'in') { try { o.run(); } catch (err) { ctx.warn('העסק: ' + (err && err.message)); } } });
+  ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.opts[e.choice]; if (o && state === 'in') { try { const r = o.run(); if ((o.stay || r === false) && m.again && !menu && T) open(m.again()); } catch (err) { ctx.warn('העסק: ' + (err && err.message)); } } });
   const acts = () => (T.biz ? T.actions.concat(ownerActions()) : T.actions);
   const nearest = (x, z) => { let b = null, bd = 1e9; for (const a of acts()) { const q = Math.hypot(x - a.x, z - a.z); if (q < a.r && q < bd) { bd = q; b = a; } } return b; };
   // שדרוג תוך כדי ביקור: מסך קצר, והחנות כבר משופצת

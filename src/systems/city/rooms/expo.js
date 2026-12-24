@@ -441,7 +441,7 @@ let menuSeq = 0;
 function menu(R, title, options) {
   const id = 'expo:' + ++menuSeq;
   R.menuQ = { id, title, options, at: { x: R.st.x, z: R.st.z } }; R.locked = true;
-  R.call('ui', 'choice', id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+  R.call('ui', 'choice', id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' });
 }
 function onChoice(R, e) {
   const q = R.menuQ; if (!q || !e || e.id !== q.id) return;
