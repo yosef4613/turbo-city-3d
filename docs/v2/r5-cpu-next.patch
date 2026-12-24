@@ -1,0 +1,101 @@
+diff --git a/src/systems/city/fortress/near.js b/src/systems/city/fortress/near.js
+index 016d9ff9..9aebb325 100644
+--- a/src/systems/city/fortress/near.js
++++ b/src/systems/city/fortress/near.js
+@@ -1,5 +1,6 @@
+ // המבצר מקרוב (r4-fortress): נטען כשהשחקן מתקרב להר (index.js), נבנה בחלקים קטנים (ctx.defer) ומשתחרר כשמתרחקים.
+ // שלוש קריאות ציור: הסלע עם המבנים, השלטים עם הדגל, והמטיילים. ועוד אחת רק כשצריך: הבור (בפנים), והפנס והכד (עד 35 מ'). שתי דמויות מלאות: המדריך וד"ר אלקנה.
++import { prebuildNpc, npcReady } from '../../player/npc/pool.js';
+ import * as THREE from 'three';
+ import { Geo, col, hash1 } from '../geo.js';
+ import { K } from '../materials.js';
+@@ -153,11 +154,18 @@ export async function createNear({ ctx, env, world, rock }) {
+   const body = (o) => ({ height: 1.78, age: 34, build: { width: 1, belly: 0.1, shoulders: 1 }, skin: '#cf9f80', hair: { style: 'short', color: '#2e241d' }, beard: { style: 'short', color: '#2e241d' }, accessories: ['kippah'], anim: { posture: 0, energy: 0.8, gesture: 'storyteller' }, ...o });
+   const guide = fortW(6.5, -6.4), elk = fortW(26.4, 22.6);
+   let npcs = 0, npcT = 0;
+-  function people(dt) { // כל דמות בפריים אחר (בניית דמות מלאה — כמה מ"ש)
+-    if (npcs > 1 || (npcT -= dt) > 0) return; npcT = 0.7; let st = null; try { st = ctx.status('npc'); } catch { /* */ } if (st !== 'ok') return; npcs++;
+-    if (npcs === 1) {
+-    call('npc', 'spawn', 'fort_guide', { x: guide[0], z: guide[1], y: Y, heading: fortHeading(-3.4, -3.2), state: 'stand', look: body({ name: 'מתן', outfit: { top: 'vest', shirt: '#efe6cf', main: '#4f6b52', trousers: '#5b5140', trim: '#c9a64a', shoes: '#4a3320' }, accessories: ['kippah', 'badge', 'watch'] }) });
+-    } else call('npc', 'spawn', 'fort_elkana', { x: elk[0], z: elk[1], y: Y, heading: fortHeading(1, -0.9), state: 'stand', look: body({ name: 'ד"ר אלקנה', age: 58, height: 1.74, build: { width: 1.03, belly: 0.3, shoulders: 1 }, hair: { style: 'receding', color: '#b9b6b0' }, beard: { style: 'full', color: '#c4c1bb' }, glasses: { style: 'round', color: '#5a4a2a' }, outfit: { top: 'shirt', shirt: '#d9c79c', main: '#d9c79c', trousers: '#6b5b43', trim: '#6b5b43', shoes: '#4a3320' }, anim: { posture: 0.2, energy: 0.6, gesture: 'lively' } }) });
++  const LOOKS = [body({ name: 'מתן', outfit: { top: 'vest', shirt: '#efe6cf', main: '#4f6b52', trousers: '#5b5140', trim: '#c9a64a', shoes: '#4a3320' }, accessories: ['kippah', 'badge', 'watch'] }),
++    body({ name: 'ד"ר אלקנה', age: 58, height: 1.74, build: { width: 1.03, belly: 0.3, shoulders: 1 }, hair: { style: 'receding', color: '#b9b6b0' }, beard: { style: 'full', color: '#c4c1bb' }, glasses: { style: 'round', color: '#5a4a2a' }, outfit: { top: 'shirt', shirt: '#d9c79c', main: '#d9c79c', trousers: '#6b5b43', trim: '#6b5b43', shoes: '#4a3320' }, anim: { posture: 0.2, energy: 0.6, gesture: 'lively' } })];
++  let asked = -1;
++  // כל דמות נבנית ב-Worker (player/npc/pool.js) ונכנסת כשהיא מוכנה (r5-cpu; קודם: בנייה בצעד אחד, ~60 מ"ש לפני האטה)
++  function people(dt) {
++    if (npcs > 1 || (npcT -= dt) > 0) return; npcT = 0.7; let st = null; try { st = ctx.status('npc'); } catch { /* */ } if (st !== 'ok') return;
++    const look = LOOKS[npcs];
++    if (asked !== npcs) { asked = npcs; prebuildNpc(look); }
++    if (!npcReady(look)) { npcT = 0.1; return; }
++    npcs++;
++    if (npcs === 1) call('npc', 'spawn', 'fort_guide', { x: guide[0], z: guide[1], y: Y, heading: fortHeading(-3.4, -3.2), state: 'stand', look });
++    else call('npc', 'spawn', 'fort_elkana', { x: elk[0], z: elk[1], y: Y, heading: fortHeading(1, -0.9), state: 'stand', look });
+     if (npcs === 1) call('ui', 'addPlace', { id: 'fort_guide', name: 'המדריך של המבצר', sub: 'לשמוע הסבר קצר', x: guide[0], z: guide[1], r: 3.2, when: () => tour < 0 && Math.abs(pos.y - Y) < 1.5 && call('player', 'mode') === 'foot' && !call('missions', 'active'), open: () => { tour = 0; tourT = 0; return true; } });
+   }
+   let tour = -1, tourT = 0; const pos = { x: 0, y: 0, z: 0 };
+diff --git a/src/systems/traffic/transit.js b/src/systems/traffic/transit.js
+index f696e87b..189962b7 100644
+--- a/src/systems/traffic/transit.js
++++ b/src/systems/traffic/transit.js
+@@ -1037,7 +1037,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי
+       placeShips(a);
+       uTime.value = E.now();
+       try { let cp0 = null; try { const c = ctx.api('render').camera(); cp0 = c ? c.position : null; } catch { /* */ } placeTrucks(cp0); } catch (e) { ctx.warn('משאיות הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); trk = null; }
+-      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
++      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null, cw = null; try { cw = ctx.api('render').camera(); cp = cw ? cw.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp, cw); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
+       if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
+       placeFar();
+       if (atlas) atlas.pump(); // לוגואי המטען — רצועה בפריים
+diff --git a/src/systems/traffic/wakes.js b/src/systems/traffic/wakes.js
+index f3d6c94f..ff49b9ea 100644
+--- a/src/systems/traffic/wakes.js
++++ b/src/systems/traffic/wakes.js
+@@ -1,6 +1,7 @@
+ // תנועה — השובל של האוניות והסירות (סבב 2 של גרסה 2): גל קלווין בצורת V שנפתח מאחורי החרטום — שתי "זרועות" לבנות
+ // בשוליים וקצף באמצע שדועך מהר יותר — לכל אונייה וסירה שזזה, וגם לסירה של השחקן. רשת אחת (קריאת ציור אחת) שנבנית
+ // מחדש בכל פריים מהיסטוריית המיקומים; מוסתרת כשאין שובל ליד המצלמה.
++import { makeWedge, viewWedge } from '../../shared/view_wedge.js';
+ import * as THREE from 'three';
+ 
+ const NS = 22;          // דגימות בהיסטוריה לכל מקור
+@@ -35,7 +36,25 @@ export function createWakes(root) {
+   mesh.renderOrder = 2;
+   root.add(mesh);
+   const src = new Map(); // key → { pts: [{x,z,t,w}], head }
+-  let T = 0;
++  let T = 0, skipped = false;
++  const prune = () => { for (const [key, s] of src) if (T - s.seen > 3 && (!s.pts.length || T - s.pts[0].t > 25)) src.delete(key); };
++  const V = makeWedge();
++  // r5-cpu: הרצועות מחושבות רק כשאחת מהן בתמונה; וכשכולן רחוקות מ-250 מ' — בפריים אחד מתוך שניים (פחות מחצי פיקסל)
++  // 0 — שום שובל בתמונה, 1 — רק רחוקים, 2 — יש קרוב. עיגול שמכיל את הרצועה: מהחרטום עד הנקודה האחרונה, ועוד הרוחב
++  function level(cam, camera) {
++    const wedge = !!camera && viewWedge(camera, V), U = wedge ? Math.tan(V.half) : 0;
++    let lv = 0;
++    for (const s of src.values()) {
++      if (!s.pts.length) continue;
++      const e = s.pts[s.pts.length - 1], x = (s.bx + e.x) / 2 - cam.x, z = (s.bz + e.z) / 2 - cam.z;
++      const r = Math.hypot(s.bx - e.x, s.bz - e.z) / 2 + s.L + 60, d = Math.hypot(x, z) - r;
++      if (d > 1800) continue;
++      if (wedge && V.half < 1.4) { const f = x * V.fx + z * V.fz, q = Math.abs(z * V.fx - x * V.fz); if (f + r < 0 || q - f * U > r * (1 + U)) continue; }
++      if (d < 250) return 2;
++      lv = 1;
++    }
++    return lv;
++  }
+   return {
+     mesh,
+     // מקור: מיקום החרטום, כיוון (h — קדימה = (sin h, ‎−cos h)), מהירות, חצי רוחב ואורך
+@@ -49,8 +68,12 @@ export function createWakes(root) {
+       const gap = Math.max(1.2, L * 0.12, v * 0.7);
+       if (v > 0.6 && (!last || Math.hypot(bx - last.x, bz - last.z) > gap)) { s.pts.unshift({ x: bx, z: bz, t: T, w: halfB, v }); if (s.pts.length > NS - 1) s.pts.length = NS - 1; }
+     },
+-    frame(dt, cam) {
++    frame(dt, cam, camera = null) {
+       T += dt;
++      const lv = cam ? level(cam, camera) : 2;
++      if (lv === 0) { mesh.visible = false; skipped = false; prune(); return 0; }
++      if (lv === 1 && !skipped && mesh.visible) { skipped = true; return 0; }
++      skipped = false;
+       let n = 0;
+       for (const [key, s] of src) {
+         if (T - s.seen > 3 && (!s.pts.length || T - s.pts[0].t > 25)) { src.delete(key); continue; }
