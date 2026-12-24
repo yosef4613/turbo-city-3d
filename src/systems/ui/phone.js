@@ -127,7 +127,7 @@ export function createPhone(U) {
         h('div', { class: 'ph-hero' },
           h('div', { class: 't', text: t.label }),
           h('div', { class: 'wx' }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
-          h('div', { class: 'd', text: 'יום ' + t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
+          h('div', { class: 'd', text: t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
           h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
         grid,
         h('div', { class: 'ph-hint', text: 'חצים · Enter · Backspace — חזרה · P — סגירה' }),

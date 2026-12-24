@@ -12,3 +12,6 @@ export function outOfShabbat(day, tod) {
   if (dow(day) === 5) return { day: day + 1, tod: Math.max(AFTER, tod) };
   return tod < SUNSET ? { day: day + 1, tod } : { day, tod: AFTER };
 }
+const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+/** היום כמו שכותבים אותו על המסך (הפינה, הטלפון, שם השמירה): "יום שלישי"; ביום שבת אחרי צאתה — "מוצאי שבת" */
+export const dayLabel = (day, tod) => (dow(day) === 6 && tod >= OUT ? 'מוצאי שבת' : 'יום ' + DAYS[dow(day)]);
