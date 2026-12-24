@@ -1,0 +1,152 @@
+From 38dd6d7d321f668d449e930330411a17f806c354 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:12:01 +0000
+Subject: [PATCH 2/3] =?UTF-8?q?m13:=20"=D7=AA=D7=A6=D7=99=D7=A5=20=D7=90?=
+ =?UTF-8?q?=D7=97=D7=95=D7=A8=D7=94"=20=D7=90=D7=97=D7=A8=D7=99=20=D7=9B-3?=
+ =?UTF-8?q?7=20=D7=A9=D7=A0=D7=99=D7=95=D7=AA=20=D7=95=D7=9C=D7=90=20?=
+ =?UTF-8?q?=D7=90=D7=97=D7=A8=D7=99=2083,=20=D7=95=D7=90=D7=97=D7=A8=D7=99?=
+ =?UTF-8?q?=20=D7=94=D7=94=D7=A6=D7=A6=D7=94=20=D7=94=D7=A8=D7=9B=D7=91=20?=
+ =?UTF-8?q?=D7=94=D7=90=D7=A4=D7=95=D7=A8=20=D7=9E=D7=AA=D7=A7=D7=A8=D7=91?=
+ =?UTF-8?q?=20=D7=95=D7=A0=D7=A8=D7=AA=D7=A2=20=D7=A2=D7=93=20=D7=94=D7=A9?=
+ =?UTF-8?q?=D7=95=D7=A7?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+שבתאי ("הוא נשאר 42 מטר אחריך") מוקדם יותר, ומיד אחריו ההצצה. המרדף עצמו מתחיל כמו קודם, בעיר העתיקה.
+שורה חדשה אחת, m13.17, בתור ההקלטה.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoxzS71UjBnR8Nop6U
+---
+ data/story/missions_ch3.json              |  5 +++++
+ data/story/road.json                      |  2 +-
+ data/voices/QUEUE.json                    |  7 ++++---
+ src/systems/missions/actions/ch3_chase.js | 22 ++++++++++++++--------
+ tests/missions/m13_chase.mjs              |  2 +-
+ 5 files changed, 25 insertions(+), 13 deletions(-)
+
+diff --git a/data/story/missions_ch3.json b/data/story/missions_ch3.json
+index 1ae8d5bb..74735799 100644
+--- a/data/story/missions_ch3.json
++++ b/data/story/missions_ch3.json
+@@ -294,6 +294,11 @@
+        "char": "rivi",
+        "text": "סע רגיל ותציץ אחורה. רק תציץ."
+       },
++      {
++       "id": "m13.17",
++       "char": "rivi",
++       "text": "מתקרב, נרתע, ושוב מתקרב. הוא לא יודע מה אתה יודע. תמשיך לשוק — בסמטאות הוא שלך."
++      },
+       {
+        "id": "m13.16",
+        "char": "rivi",
+diff --git a/data/story/road.json b/data/story/road.json
+index 7b5b4b5d..0f384121 100644
+--- a/data/story/road.json
++++ b/data/story/road.json
+@@ -138,7 +138,7 @@
+   ]},
+   "m13.s1": {"ease": 0.35, "beats": [
+    {"at": 0.05, "kind": "scene", "lines": [{"id": "m13.r1", "char": "yoni", "text": "איפה הוא? איפה?"}, {"id": "m13.r2", "char": "yosef", "text": "מאחור. אל תסתובב."}, {"id": "m13.r3", "char": "yoni", "text": "אני לא מסתובב. אני מתמתח."}], "if": {"yoni": true}, "phase": "mini_spy"},
+-   {"at": 0.26, "kind": "call", "lines": [{"id": "m13.r4", "char": "shabtai", "text": "אני רואה אתכם במצלמות של העירייה. הוא נשאר ארבעים ושניים מטר אחריך. בכל פנייה."}, {"id": "m13.r5", "char": "yosef", "text": "נהג טוב."}, {"id": "m13.r6", "char": "shabtai", "text": "זה לא נהג. זה סרגל."}], "phase": "mini_spy"},
++   {"at": 0.1, "calm": 2, "kind": "call", "lines": [{"id": "m13.r4", "char": "shabtai", "text": "אני רואה אתכם במצלמות של העירייה. הוא נשאר ארבעים ושניים מטר אחריך. בכל פנייה."}, {"id": "m13.r5", "char": "yosef", "text": "נהג טוב."}, {"id": "m13.r6", "char": "shabtai", "text": "זה לא נהג. זה סרגל."}], "phase": "mini_spy"},
+    {"at": 0.45, "kind": "scene", "lines": [{"id": "m13.r7", "char": "yoni", "text": "אם נעצור לקנות פלאפל, גם הוא יעצור?"}, {"id": "m13.r8", "char": "yosef", "text": "כן."}, {"id": "m13.r9", "char": "yoni", "text": "ויאכל אותו לבד, באוטו?"}, {"id": "m13.r10", "char": "yosef", "text": "כן."}, {"id": "m13.r11", "char": "yoni", "text": "קצת עצוב לי עליו."}], "if": {"yoni": true}, "phase": "mini_spy"},
+    {"at": 0.62, "kind": "call", "lines": [{"id": "m13.r12", "char": "rivi", "text": "הוא מרח בוץ על לוחית המספר. בכל שאר הרכב אין טיפה. אפילו להתחפש אנשים לא יודעים כמו שצריך."}], "phase": "mini_spy"},
+    {"sec": 11, "kind": "scene", "lines": [{"id": "m13.r13", "char": "yoni", "text": "רגע, עכשיו אנחנו עוקבים אחריו?!"}, {"id": "m13.r14", "char": "yosef", "text": "הוא התחיל."}], "if": {"yoni": true}, "phase": "mini_flee"},
+diff --git a/data/voices/QUEUE.json b/data/voices/QUEUE.json
+index a482e79b..857c6779 100644
+--- a/data/voices/QUEUE.json
++++ b/data/voices/QUEUE.json
+@@ -1,8 +1,8 @@
+ {
+   "version": 1,
+   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
+-  "total": 2073,
+-  "byChar": {"zeev": 69, "yosef": 248, "mordechai": 299, "yoni": 203, "rivi": 257, "client": 240, "alon": 30, "shuki": 128, "shmuel": 166, "menashe": 28, "shabtai": 124, "gideon": 37, "nahum": 65, "yaakov": 29, "mayor": 11, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
++  "total": 2074,
++  "byChar": {"zeev": 69, "yosef": 248, "mordechai": 299, "yoni": 203, "rivi": 258, "client": 240, "alon": 30, "shuki": 128, "shmuel": 166, "menashe": 28, "shabtai": 124, "gideon": 37, "nahum": 65, "yaakov": 29, "mayor": 11, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
+   "queue": [
+   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
+   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
+@@ -2076,6 +2076,7 @@
+   {"key": "m21.f1", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "הגנרטור חטף מכה. יעקב מצא עוד אחד. אל תשאל מאיפה. שוב, ולאט יותר.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
+   {"key": "m21.f2", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "לא הספקנו. המים עלו, אבל עוד אפשר להציל. שוב.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
+   {"key": "m23.f1", "char": "nahum", "voice": "Enceladus", "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water", "text": "הקרח בצידנית נמס. בבית החולים כבר ממלאים חדשה. אני מחכה לך במרינה.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
+-  {"key": "m28.f1", "char": "shabtai", "voice": "Alnilam", "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה.", "status": "todo", "prio": 6, "src": "data/story/missions_ch6.json"}
++  {"key": "m28.f1", "char": "shabtai", "voice": "Alnilam", "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה.", "status": "todo", "prio": 6, "src": "data/story/missions_ch6.json"},
++  {"key": "m13.17", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "מתקרב, נרתע, ושוב מתקרב. הוא לא יודע מה אתה יודע. תמשיך לשוק — בסמטאות הוא שלך.", "status": "todo", "prio": 3, "src": "data/story/missions_ch3.json"}
+ ]
+ }
+diff --git a/src/systems/missions/actions/ch3_chase.js b/src/systems/missions/actions/ch3_chase.js
+index 71aee7fd..cae73734 100644
+--- a/src/systems/missions/actions/ch3_chase.js
++++ b/src/systems/missions/actions/ch3_chase.js
+@@ -526,17 +526,22 @@ const alley_chase = {
+       if (!st.tail && !beginSpy(E, M, s, st)) return null;
+       const g = V.get(M.greyVid);
+       if (!g) { M.greyVid = null; st.tail = null; return null; }
+-      st.tail.gap = st.hint ? 28 : 42;
++      // כבר הציצו: האפור משחק איתו — נצמד, נשאר מאחור, ושוב מתקרב — עד השוק
++      if (st.peek > 0) st.peek += dt;
++      st.tail.gap = st.peek > 0 ? (st.peek < 9 ? 15 : st.peek < 20 ? 62 : st.peek < 31 ? 20 : st.peek < 44 ? 50 : 26) : st.hint ? 28 : 42;
+       st.tail.update(dt);
+       const d = D(p, g);
+       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
+       if (!st.sc && D(p, { x: 1400, z: 1800 }) < 500) { st.sc = true; buildScene(E); }
+-      // בדרך מהמרינה לשוק הוא רק מאחור; "תציץ" — כשמגיעים לעיר העתיקה. המרדף לא מתחיל לפני שהפתיח נגמר (ויוסף ברכב)
+-      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
++      // "תציץ" — אחרי 36 שניות בדרך, גם ברמזור, כששבתאי סיים (road.json: "נשאר 42 מטר אחריך"); או בשוק, מה שקודם; המרדף עצמו — רק בעיר העתיקה, כי הסמטאות שם
++      const market = D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360);
++      if (p.vid && (st.drove || p.kmh > 15)) st.drove = (st.drove || 0) + dt;
++      if (!st.hint && calm && !E.busy(M) && (market || st.drove > 36)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
+       if (!st.hint) return null;
+-      if (!E.busy(M)) st.t += dt;
++      if (market && calm && !E.busy(M)) st.at = true; // הגיעו: מכאן הוא מבין שראו אותו
++      if (st.at && !E.busy(M)) st.t += dt;
+       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
+-      const look = st.t > 0 && keyDown(E, 'lookBack') && behind && d < 90;
++      const look = !st.peek && !E.busy(M) && keyDown(E, 'lookBack') && behind && d < 90;
+       st.seen = clamp(st.seen + (look ? dt : -dt * 2), 0, 1);
+       if (look) {
+         if (!st.look) { st.look = createCam(E, { hud: true }); E.api('traffic').clearArea((p.x + g.x) / 2, (p.z + g.z) / 2, 14); }
+@@ -546,7 +551,8 @@ const alley_chase = {
+       if (st.seen > 0) showMeter('m13', { label: 'במראה', k: st.seen, color: '#4cd17b', hint: 'תחזיק עוד רגע' });
+       else showMeter('m13', null);
+       // ראה אותו — או שעבר זמן: הוא מבין שמאחר, עוקף ונחשף לבד
+-      if (st.seen >= 0.9 || st.t > 25) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
++      if (st.seen >= 0.9 && !st.peek) { st.peek = 0.01; st.seen = 0; showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } if (!st.at) talk(E, M, s, 'm13.17', 'msg'); E.stepChanged(M); }
++      if (st.at && ((st.peek > 0 && st.t > 0.6) || st.t > 25)) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
+       return null;
+     }
+     const sc = buildScene(E);
+@@ -655,10 +661,10 @@ const alley_chase = {
+     return false;
+   },
+   target(M, s, st, E) {
+-    return st.phase === 'mini_spy' && !st.hint ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
++    return st.phase === 'mini_spy' && !st.at ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
+   },
+   objective(M, s, st) {
+-    if (st.phase === 'mini_spy') return st.hint ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
++    if (st.phase === 'mini_spy') return st.hint && !st.peek ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
+     if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';
+     return 'הוא נתקע!';
+   },
+diff --git a/tests/missions/m13_chase.mjs b/tests/missions/m13_chase.mjs
+index c8ed2bac..dfa81d2d 100644
+--- a/tests/missions/m13_chase.mjs
++++ b/tests/missions/m13_chase.mjs
+@@ -27,7 +27,7 @@ for (const i of only) {
+       const vv = P.vehicle(); if (!vv) { free(); I.tap('use'); T.step(60); t += 60; continue; }
+       const c = V.get(vv), sp = c.speed || 0, g = G();
+       if (/mini_spy/.test(ph)) { if (!path) setPath(road, 'road');
+-        const hinted = !a.target; if (hinted && Math.abs(W(c.heading - (last ?? c.heading))) < 0.01) look = 1; key('lookBack', !!look && hinted); }
++        const hinted = /תציץ/.test(a.objective || ''); if (hinted && Math.abs(W(c.heading - (last ?? c.heading))) < 0.01) look = 1; key('lookBack', !!look && hinted); }
+       else { key('lookBack', false); const p13 = T.m13path || window.__TC3D.m13path; if (p13 && src !== p13) { setPath(p13, p13); } }
+       last = c.heading;
+       if (!path) { T.stepOnly(2); t += 2; continue; }
+-- 
+2.43.0
+

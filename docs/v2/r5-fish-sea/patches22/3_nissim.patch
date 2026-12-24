@@ -1,0 +1,87 @@
+From 3aef75cddeca702f12a40ada6f20753bff25e9bf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 03:52:59 +0000
+Subject: [PATCH 1/3] =?UTF-8?q?=D7=93=D7=99=D7=92:=20=D7=94=D7=A1=D7=99?=
+ =?UTF-8?q?=D7=A4=D7=95=D7=A8=20=D7=A9=D7=9C=20=D7=A0=D7=A1=D7=99=D7=9D=20?=
+ =?UTF-8?q?=D7=A0=D7=A4=D7=AA=D7=97=20=D7=A8=D7=A7=20=D7=90=D7=97=D7=A8?=
+ =?UTF-8?q?=D7=99=20=D7=94=D7=A8=D7=99=D7=A9=D7=99=D7=95=D7=9F=20=D7=94?=
+ =?UTF-8?q?=D7=A2=D7=9E=D7=95=D7=A7,=20=D7=9B=D7=99=20=D7=94=D7=95=D7=90?=
+ =?UTF-8?q?=20=D7=9E=D7=91=D7=A7=D7=A9=20=D7=93=D7=92=20=D7=9E=D7=94=D7=99?=
+ =?UTF-8?q?=D7=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoxzS71UjBnR8Nop6U
+---
+ data/fishing/life.json              | 3 ++-
+ src/systems/fishing/life/index.js   | 2 +-
+ src/systems/fishing/life/stories.js | 5 +++--
+ tests/fishing/life.mjs              | 5 ++++-
+ 4 files changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/data/fishing/life.json b/data/fishing/life.json
+index 652e0111..e4b6c77a 100644
+--- a/data/fishing/life.json
++++ b/data/fishing/life.json
+@@ -711,7 +711,8 @@
+    {
+     "id": "fish_nissim",
+     "open": {
+-     "total": 3
++     "total": 3,
++     "licence": "FISH-OFF"
+     },
+     "toast": "המחברת של נסים נשמרה ביומן הדגים, ותלויה על קיר השיאים בבית"
+    },
+diff --git a/src/systems/fishing/life/index.js b/src/systems/fishing/life/index.js
+index 8dbad4c1..e675303e 100644
+--- a/src/systems/fishing/life/index.js
++++ b/src/systems/fishing/life/index.js
+@@ -55,7 +55,7 @@ export function createLife(ctx) {
+       if (Number.isFinite(q.value)) d.value = q.value;
+       if (typeof q.keep === 'boolean') d.keep = q.keep;
+     }
+-    stories = createStories({ call, data, state: () => S });
++    stories = createStories({ call, data, state: () => S, licence: (id) => licence(id) === 'owned' });
+     const seaData = await ctx.data.json('fishing/sea.json').catch(() => null);
+     const placeName = (id) => { const s = (F('spots') || []).find((q) => q.id === id) || ((seaData && seaData.spots) || []).find((q) => q.id === id); return s ? s.name : id === 'SEA' ? 'הים הפתוח' : 'עמדת דיג'; };
+     // הפרסים (prizes.json): הישגים נוספים, כסף להישגים הוותיקים, אלבומים, דג היום, הזמנות ותחרות
+diff --git a/src/systems/fishing/life/stories.js b/src/systems/fishing/life/stories.js
+index 7a1a1da6..828e307d 100644
+--- a/src/systems/fishing/life/stories.js
++++ b/src/systems/fishing/life/stories.js
+@@ -1,7 +1,8 @@
+ // שלושת סיפורי הדיג הם סיפורי צד רגילים (data/story/side/fishing_*.json, מנוע מכונה 79). כאן רק: מתי כל אחד נפתח
+ // (כשהשחקן כבר דג מספיק — דגל כללי '@g:<id>_ready'), אילו הושלמו, והמחברת של נסים ליומן.
+-export function createStories({ call, data, state }) {
+-  const opened = (o) => { const S = state(); return S.counts.total >= (o.total || 0) && S.counts.pond >= (o.pond || 0); };
++export function createStories({ call, data, state, licence }) {
++  // licence — רישיון שבלעדיו אי אפשר לסיים את הסיפור (נסים שולח לים העמוק)
++  const opened = (o) => { const S = state(); return S.counts.total >= (o.total || 0) && S.counts.pond >= (o.pond || 0) && (!o.licence || licence(o.licence)); };
+   const done = (id) => !!call('missions', 'isDone', 'ss_' + id);
+   return {
+     check() {
+diff --git a/tests/fishing/life.mjs b/tests/fishing/life.mjs
+index cf1d2a60..258389e5 100644
+--- a/tests/fishing/life.mjs
++++ b/tests/fishing/life.mjs
+@@ -209,10 +209,13 @@ try {
+     if ((await ev(() => window.__TC3D.api('fishing').journal().counts.total)) < 8) for (let i = 0; i < 8; i++) await land(i < 3 ? 'FS-LK-02' : 'FS-SE-03');
+     await ev(() => window.__TC3D.api('core').setTime(9, 3)); await step(120);
+     const M = () => ev(() => window.__TC3D.api('missions').active());
++    if ((await ev(() => window.__TC3D.api('fishing').licence('FISH-OFF'))) !== 'owned') { // נסים שולח לים: הסיפור שלו מחכה לרישיון העמוק
++      ok('בלי רישיון עמוק הסיפור של נסים עוד לא נפתח', !(await ev(() => window.__TC3D.api('fishing').lifeTest.stories())).find((s) => s.id === 'fish_nissim').ready);
++      await ev(() => window.__TC3D.api('fishing').grantLicence('FISH-OFF')); await step(120); }
+     const reg = await ev(() => window.__TC3D.api('fishing').lifeTest.stories());
+     { const k = await ev(() => { window.__TC3D.step(120); return window.__TC3D.api('missions').available().map((a) => a.kind); });
+       ok('עם סיפורי הדיג: עד 3 סיפורים, ושאר ההצעות כרגיל (סיפור + 4)', k.filter((q) => q === 'side').length >= 1 && k.filter((q) => q === 'side').length <= 3 && k.filter((q) => q !== 'side').length <= 5, k.join(',')); }
+-    ok('סיפור נסים והמטבח נפתחו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').ready && reg.find((s) => s.id === 'fish_kitchen').ready, JSON.stringify(reg));
++    ok('סיפור נסים (עם רישיון עמוק) והמטבח נפתחו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').ready && reg.find((s) => s.id === 'fish_kitchen').ready, JSON.stringify(reg));
+     // מריצים משימה עד הסוף: שיחות — advance, תפיסות — land, נסיעות — קפיצה ליעד
+     const run = async (id, catches, shots = {}) => {
+       await ev((i) => { window.__TC3D.api('missions').abort(); window.__TC3D.api('missions').start(i); window.__TC3D.step(30); }, id);
+-- 
+2.43.0
+

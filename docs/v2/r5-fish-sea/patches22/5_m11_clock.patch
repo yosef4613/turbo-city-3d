@@ -1,0 +1,123 @@
+From bfc4e4fc2427fc60ec4b999176ac3b0da2834cac Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:12:01 +0000
+Subject: [PATCH 3/3] =?UTF-8?q?m11:=20=D7=94=D7=A9=D7=A2=D7=95=D7=9F=20?=
+ =?UTF-8?q?=D7=9C=D7=A4=D7=99=20=D7=90=D7=95=D7=A8=D7=9A=20=D7=94=D7=93?=
+ =?UTF-8?q?=D7=A8=D7=9A=20=D7=9E=D7=94=D7=9E=D7=A7=D7=95=D7=9D=20=D7=A9?=
+ =?UTF-8?q?=D7=91=D7=95=20=D7=99=D7=95=D7=A1=D7=A3=20=D7=A2=D7=95=D7=9E?=
+ =?UTF-8?q?=D7=93=20(2=E2=80=932:30=20=D7=9E=D7=94=D7=9E=D7=95=D7=A1=D7=9A?=
+ =?UTF-8?q?,=20=D7=9C=D7=90=205:00=20=D7=A7=D7=91=D7=95=D7=A2);=20=D7=A8?=
+ =?UTF-8?q?=D7=9B=D7=91=20=D7=90=D7=99=D7=98=D7=99=20=D7=9E=D7=92=D7=99?=
+ =?UTF-8?q?=D7=A2=20=D7=A2=D7=9D=2045=20=D7=A9=D7=A0=D7=99=D7=95=D7=AA=20?=
+ =?UTF-8?q?=D7=A2=D7=95=D7=93=D7=A3?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoxzS71UjBnR8Nop6U
+---
+ data/story/SCHEMA.md           |  2 +-
+ data/story/missions_ch3.json   |  6 ++++++
+ src/systems/missions/engine.js | 15 +++++++++++++--
+ tests/missions/m11_clock.mjs   | 24 ++++++++++++++++++++++++
+ 4 files changed, 44 insertions(+), 3 deletions(-)
+ create mode 100644 tests/missions/m11_clock.mjs
+
+diff --git a/data/story/SCHEMA.md b/data/story/SCHEMA.md
+index 24a89b67..0ec169ff 100644
+--- a/data/story/SCHEMA.md
++++ b/data/story/SCHEMA.md
+@@ -78,7 +78,7 @@
+ ### סוגי השלבים
+ | type | שדות | נגמר כש… |
+ |---|---|---|
+-| `drive_to` | `poi` או `at`, `radius`, (`timeLimit`) | השחקן בתוך הרדיוס |
++| `drive_to` | `poi` או `at`, `radius`, (`timeLimit`, ‏`timePer` — שעון לפי אורך הדרך: `{mps, spare, min, max}`) | השחקן בתוך הרדיוס |
+ | `deliver` | `pickup`, `dropoff`, `cargo` (טקסט, או `passenger` / `patient` / `tow`), `time`, (`fragile`, `maxDamage`, `blockers`) | המטען הגיע ליעד בזמן ובנזק המותר. `cargo: "tow"` — גרירה; `passenger`/`patient` — נוסע במושב |
+ | `race` | `route` (רשימת מקומות — נקודות ביקורת לפי הסדר), `laps`, `rivals` [{`char`, `car`/`boat`, `skill` 0–1, `label`}], `mustWin`, (`timeTarget`, `boat`) | חציית הקו — ראשון (`mustWin`) או מתחת ל-`timeTarget` |
+ | `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`, `flee` (`"alleys"` — בורח בסמטאות ובכבישים הצרים)}; `maxDistance`; `startDist` (pursue: המטרה מחכה עד שהשחקן קרוב מזה, ברירת מחדל 150 מ'; "רחוק מדי" נספר רק אחרי היציאה) | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |
+diff --git a/data/story/missions_ch3.json b/data/story/missions_ch3.json
+index 74735799..4e5be998 100644
+--- a/data/story/missions_ch3.json
++++ b/data/story/missions_ch3.json
+@@ -25,6 +25,12 @@
+      "poi": "archive",
+      "radius": 15,
+      "timeLimit": 300,
++     "timePer": {
++      "mps": 7,
++      "spare": 45,
++      "min": 120,
++      "max": 570
++     },
+      "say": {"kind": "msg", "lines": [{"id": "m11.15", "char": "rivi", "text": "יש כאן יומן של \"הנשר\". איפה? הכרטסת שותקת."}]},
+      "onHalfTime": {
+       "kind": "msg",
+diff --git a/src/systems/missions/engine.js b/src/systems/missions/engine.js
+index 53c2acdf..e650e6d9 100644
+--- a/src/systems/missions/engine.js
++++ b/src/systems/missions/engine.js
+@@ -1016,8 +1016,17 @@ export function createEngine(ctx, story, acts) {
+     api('ui').fade(false, 500);
+   }
+ 
++  // שעון לפי הדרך: timePer {mps, spare, min, max} — שניות לנהג איטי (mps מ/ש) מהמקום שבו יוסף עכשיו, ועוד spare. בלי מסלול — timeLimit הרגיל
++  function timed(s) {
++    const t = s && s.timePer; if (!t) return s;
++    try {
++      const p = readPos(), q = place(s.poi || s.at, 'road'), r = env().net.route({ x: p.x, z: p.z }, { x: q.x, z: q.z }); if (!r || r.length < 2) return s;
++      const X = (c) => (Array.isArray(c) ? c : [c.x, c.z]); let L = 0; for (let k = 1; k < r.length; k++) { const a = X(r[k - 1]), b = X(r[k]); L += Math.hypot(b[0] - a[0], b[1] - a[1]); }
++      return { ...s, timeLimit: Math.min(t.max, Math.max(t.min, Math.ceil((L / t.mps + t.spare) / 15) * 15)) };
++    } catch { return s; }
++  }
+   function enterStep(i) {
+-    const s = eased(M.def, M.def.steps[i]);
++    const s = timed(eased(M.def, M.def.steps[i]));
+     M.index = i;
+     M.step = s;
+     M.exited = false;
+@@ -1783,7 +1792,9 @@ export function createEngine(ctx, story, acts) {
+       if (!id || (M && M.id === id)) def = M ? M.def : null;
+       if (!def && id) { const o = offers.find((x) => x.id === id); def = defOf(id) || (o && o.def) || null; }
+       if (!def) return null;
+-      const b = missionBrief(def, { placeName });
++      // שלב עם שעון לפי הדרך: בכרטיס — אותו זמן שעל המסך
++      const cur = M && M.def === def ? M : null, d2 = def.steps && def.steps.some((q) => q && q.timePer) ? { ...def, steps: def.steps.map((q, k) => (cur && cur.step && cur.index === k ? cur.step : timed(q))) } : def;
++      const b = missionBrief(d2, { placeName });
+       if (M && M.def === def) { b.active = true; b.index = Math.max(0, M.index); }
+       return b;
+     },
+diff --git a/tests/missions/m11_clock.mjs b/tests/missions/m11_clock.mjs
+new file mode 100644
+index 00000000..8c44b61b
+--- /dev/null
++++ b/tests/missions/m11_clock.mjs
+@@ -0,0 +1,24 @@
++#!/usr/bin/env node
++// m11, השעון לפי הדרך (timePer): מכל מקום שבו השחקן יכול להיות כשריבי מתקשרת, גם רכב איטי שנוסע לאט מגיע עם 45 שניות עודף לפחות,
++// ומקרוב השעון קצר. נוסעים במקשים. שימוש: TC3D_DIST=<בנייה> node tests/missions/m11_clock.mjs [--only=garage_turbo,hills_lookout]
++import { openGame } from './human/human.mjs';
++const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
++let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} — ${i}`); };
++const errs = [];
++// כל נקודה בדף חדש: אחרי ההגעה המשימה כבר בתוך הארכיון
++for (const [id, name] of [['garage_turbo', 'מהמוסך'], ['marina', 'מהמרינה'], ['hills_lookout', 'מהתצפית (שם נגמרת m10)']]) {
++  if (only.length && !only.includes(id)) continue;
++  const h = await openGame({ quiet: true, params: '&nosave&nomenu&blur=0&rq=low&tod=18' }), { ev } = h;
++  // הרכב הפרטי הכי איטי עם ארבעה גלגלים, ובמהירות 47 קמ"ש לכל היותר
++  const type = await ev(() => { const V = window.__TC3D.api('vehicles'); return ['hatch', 'sedan', 'minivan', 'oldpickup', 'suv', 'jeep', 'pickup'].filter((t) => V.spec(t)).sort((a, b) => V.spec(a).vmax - V.spec(b).vmax)[0]; });
++  const a = await ev(([id, type]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), H = window.__H, w = T.api('world').poi(id); if (M.active()) M.abort(); if (T.api('city').inside && T.api('city').inside().inside && T.api('city').inside().inside()) T.api('city').inside().exit?.(); if (P.vehicle()) { P.exit(true); H.step(60); }
++    const r = H.road({ x: w.x, z: w.z }, T.api('world').poi('archive')), q = r[0], n = r[Math.min(3, r.length - 1)], X = (c) => (Array.isArray(c) ? c : [c.x, c.z]); const v = V.spawn(type, { x: X(q)[0], z: X(q)[1], heading: Math.atan2(X(n)[0] - X(q)[0], -(X(n)[1] - X(q)[1])) }, { driver: 'none' });
++    P.teleport(X(q)[0] + 3, X(q)[1], 0); H.step(20); P.enter(v, true); H.step(60); M.start('m11', { force: true, cut: true }); H.step(30); const b = M.brief('m11'), A = M.active(), mm = /(\d+):(\d\d)/.exec(A.objective || ''); return { left: mm ? +mm[1] * 60 + +mm[2] : null, p: P.position(), step: A.stepId, brief: b && b.timeSec, obj: A.objective, speed: V.spec(type).vmax }; }, [id, type]);
++  let s = null; const t0 = await ev(() => window.__TC3D.state().tick);
++  for (let i = 0; i < 24; i++) { s = await ev(() => { const T = window.__TC3D, H = window.__H, p = T.api('player').position(), q = T.api('world').poi('archive'); const r = H.drive(H.road({ x: p.x, z: p.z }, { x: q.x, z: q.z }), { speed: 13, stopShort: 3, max: 1800, until: 'none' }); window.__last = r; const A = T.api('missions').active(); return A ? { step: A.stepId, tick: T.state().tick } : { step: null }; }); if (process.argv.includes('--trace')) console.log('   ', JSON.stringify(await ev(() => { const r = window.__last, p = window.__TC3D.api('player').position(); return [Math.round(p.x), Math.round(p.z), r.why, r.s, r.total, r.hits, r.revs, r.ticks]; }))); if (s.step !== 'm11.s1') break; }
++  const sec = Math.round(((s.tick || (await ev(() => window.__TC3D.state().tick))) - t0) / 60);
++  ok(`${name}: מגיעים בזמן, עם 45 שנ׳ עודף לפחות`, s.step === 'm11.s2' && a.left - sec >= 45, `${type}, שעון ${a.left} שנ׳ (בכרטיס ${a.brief}), נסיעה ${sec} שנ׳, עודף ${Math.round(a.left - sec)} · ${a.obj}`);
++  ok(`${name}: הזמן בכרטיס הוא הזמן שעל המסך`, Math.abs(a.brief - a.left) <= 2, `${a.brief} / ${a.left}`);
++  errs.push(...h.errors); await h.page.context().browser().close();
++}
++ok('אין שגיאות', !errs.length, errs.slice(0, 2).join(' | ')); console.log(bad ? `נכשלו: ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
+-- 
+2.43.0
+
