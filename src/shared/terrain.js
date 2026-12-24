@@ -414,6 +414,22 @@ function makeStrip(data, flat, max, end) {
     const mx = X0 + ((c % NX) + 0.5) * HR_CELL, mz = Z0 + (Math.floor(c / NX) + 0.5) * HR_CELL;
     for (let i = 0; i + 1 < n; i++) if (segDist(mx, mz, D[i * 4], D[i * 4 + 1], D[i * 4 + 4], D[i * 4 + 5]) < max + HR_CELL * 0.7072) { if (A[c] < 0) A[c] = i; B[c] = i; }
   }
+  // המשיק בכל נקודה (הכיוון בין שתי השכנות) — להיטל הרציף
+  const TX = new Float64Array(n), TZ = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1) * 4, b = Math.min(n - 1, i + 1) * 4, dx = D[b] - D[a], dz = D[b + 1] - D[a + 1], l = Math.hypot(dx, dz); TX[i] = dx / l; TZ[i] = dz / l; }
+  // על הדרך עצמה: ההיטל לפי משיק שמתחלף ברציפות בין הנקודות, והגובה — B-spline. חלק גם בפנייה, בלי גל של 4 מ' בין הנקודות.
+  // m — הנקודה הקרובה. מחזיר את המקום לאורך הציר (בנקודות)
+  function along(x, z, m) {
+    let i = m > n - 2 ? n - 2 : m, o = i * 4, f0 = (x - D[o]) * TX[i] + (z - D[o + 1]) * TZ[i];
+    while (f0 < 0 && i > 0) { i--; o -= 4; f0 = (x - D[o]) * TX[i] + (z - D[o + 1]) * TZ[i]; }
+    if (f0 <= 0) return i;
+    let f1 = (x - D[o + 4]) * TX[i + 1] + (z - D[o + 5]) * TZ[i + 1];
+    while (f1 >= 0) { if (i === n - 2) return n - 1; i++; o += 4; f0 = f1; f1 = (x - D[o + 4]) * TX[i + 1] + (z - D[o + 5]) * TZ[i + 1]; }
+    const ex = TX[i + 1] - TX[i], ez = TZ[i + 1] - TZ[i], a = -((D[o + 4] - D[o]) * ex + (D[o + 5] - D[o + 1]) * ez), b = f1 - f0 - a;
+    let t = f0 / (f0 - f1);
+    for (let k = 0; k < 2; k++) t -= (f0 + t * (b + a * t)) / (b + 2 * a * t);
+    return i + (t < 0 ? 0 : t > 1 ? 1 : t);
+  }
   // מיישר את _hv[k] לפי _q. הגובה והטווח — ממוצע של הקטעים הקרובים, במשקל שיורד מהר עם המרחק: בלי קפיצה בצד הפנימי של פנייה
   function apply(k) {
     const x = _q[0], z = _q[1];
@@ -423,26 +439,41 @@ function makeStrip(data, flat, max, end) {
     let near = 1e9, m = a;
     for (let i = a; i <= b; i += 3) { const px = D[i * 4] - x, pz = D[i * 4 + 1] - z, d2 = px * px + pz * pz; if (d2 < near) { near = d2; m = i; } }
     if (near > far2) return;
-    const i0 = m - 4 < 0 ? 0 : m - 4, i1 = m + 3 > n - 2 ? n - 2 : m + 3;
-    let best = max * max, s = -1, sw = 0, sy = 0, sr = 0;
-    for (let i = i0; i <= i1; i++) {
-      const o = i * 4, ax = D[o], az = D[o + 1], dx = D[o + 4] - ax, dz = D[o + 5] - az;
-      let t = ((x - ax) * dx + (z - az) * dz) * inv[i];
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const qx = ax + t * dx - x, qz = az + t * dz - z, d2 = qx * qx + qz * qz;
-      if (d2 < best) { best = d2; s = i + t; }
-      let g = 1 / (d2 + 2); g *= g; g *= g;
-      sw += g; sy += g * (D[o + 2] + (D[o + 6] - D[o + 2]) * t); sr += g * (D[o + 3] + (D[o + 7] - D[o + 3]) * t);
+    let d, R, y, s;
+    const near2 = near < 169; // הנקודה הקרובה עד 13 מ': על הדרך או בשוליה
+    let q = 1; // 1 — ממוצע הקטעים, 0 — ההיטל החלק
+    if (near2) {
+      s = along(x, z, m);
+      const i = s >= n - 1 ? n - 2 : Math.floor(s), t = s - i, o = i * 4, u = 1 - t, p0 = i > 0 ? D[o - 2] : D[o + 2], p3 = i + 2 < n ? D[o + 10] : D[o + 6];
+      const qx = D[o] + (D[o + 4] - D[o]) * t - x, qz = D[o + 1] + (D[o + 5] - D[o + 1]) * t - z;
+      d = Math.sqrt(qx * qx + qz * qz); R = D[o + 3] + (D[o + 7] - D[o + 3]) * t;
+      y = (u * u * u * p0 + (3 * t * t * t - 6 * t * t + 4) * D[o + 2] + (3 * u * u * u - 6 * u * u + 4) * D[o + 6] + t * t * t * p3) / 6;
+      q = d <= 7 ? 0 : d >= 11 ? 1 : (d - 7) / 4;
+      q = q * q * (3 - 2 * q);
     }
-    if (s < 0) return;
-    const d = Math.sqrt(best), R = sr / sw;
+    if (q > 0) { // רחוק מהציר: בצד הפנימי של עיקול חד אין היטל יחיד — ממוצע של הקטעים הקרובים
+      const i0 = m - 4 < 0 ? 0 : m - 4, i1 = m + 3 > n - 2 ? n - 2 : m + 3;
+      let best = max * max, s2 = -1, sw = 0, sy = 0, sr = 0;
+      for (let i = i0; i <= i1; i++) {
+        const o = i * 4, ax = D[o], az = D[o + 1], dx = D[o + 4] - ax, dz = D[o + 5] - az;
+        let t = ((x - ax) * dx + (z - az) * dz) * inv[i];
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = ax + t * dx - x, qz = az + t * dz - z, d2 = qx * qx + qz * qz;
+        if (d2 < best) { best = d2; s2 = i + t; }
+        let g = 1 / (d2 + 2); g *= g; g *= g;
+        sw += g; sy += g * (D[o + 2] + (D[o + 6] - D[o + 2]) * t); sr += g * (D[o + 3] + (D[o + 7] - D[o + 3]) * t);
+      }
+      if (s2 < 0) return;
+      const d2 = Math.sqrt(best);
+      if (q === 1) { d = d2; R = sr / sw; y = sy / sw; s = s2; } else { d += (d2 - d) * q; R += (sr / sw - R) * q; y += (sy / sw - y) * q; s += (s2 - s) * q; }
+    }
     if (d >= R) return;
     const f = flat < R / 2 ? flat : R / 2; // טווח צר (ליד בית השכן): גם הרצועה הישרה צרה
     let w = d <= f ? 1 : 1 - (d - f) / (R - f);
     w = w * w * (3 - 2 * w);
     let e = Math.min(1, (Math.min(s, n - 1 - s) * HILL_STEP) / end);
     e = e * e * (3 - 2 * e);
-    _hv[k] += (sy / sw - _hv[k]) * w * e;
+    _hv[k] += (y - _hv[k]) * w * e;
   }
   /** המרחק בריבוע מהציר, או Infinity מחוץ לטווח */
   function dist2(x, z) {

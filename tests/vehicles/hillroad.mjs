@@ -22,7 +22,7 @@ for (let i = 0; i < R.length; i += 4) axis.push([R[i], R[i + 1]]);
 {
   let worst = 0, at = '';
   for (let i = 6; i + 7 < axis.length; i++) {
-    const [x, z] = axis[i], dx = axis[i + 1][0] - x, dz = axis[i + 1][1] - z, l = Math.hypot(dx, dz), b = Math.abs(heightAt(x - (dz / l) * 7, z + (dx / l) * 7) - heightAt(x + (dz / l) * 7, z - (dx / l) * 7)) / 14;
+    const [x, z] = axis[i], dx = axis[i + 1][0] - axis[i - 1][0], dz = axis[i + 1][1] - axis[i - 1][1], l = Math.hypot(dx, dz), b = Math.abs(heightAt(x - (dz / l) * 7, z + (dx / l) * 7) - heightAt(x + (dz / l) * 7, z - (dx / l) * 7)) / 14;
     if (b > worst) { worst = b; at = `${Math.round(x)},${Math.round(z)}`; }
   }
   ok('שיפוע הצד עד 6% בכל הדרך', worst <= 0.06, `${(worst * 100).toFixed(1)}% ב-${at}`);

@@ -105,13 +105,13 @@ export const HILL_SIDE = [];
 // העננים + הפסגה (מחברים שתי שורות של הדרך), ותחילת דרך הרכס. מתחילים בשפת הדרך, בגובה שלה
 const E = (id) => w.roads.edges.find((e) => e.id === id).pts;
 const SIDES = [
-  // ליד בית השכן (z 812–850, src/shared/homesite.js) הרחוב נשאר בגובה הטבעי מול הכניסה לחניה, והרצועה צרה ולא נוגעת במגרש. המחיר: 34% בירידה אל הדרך (היו 38%)
-  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, flat: 4.5, reach: 14, end: 7, G: 0.34, K: 0.04, w: (z) => (z > 811 && z < 827 ? 400 : 1), r: (z) => (z > 811 && z < 827 ? 2.5 : z > 807 && z < 850 ? 9 : 14) },
+  // ליד בית השכן (z 812–850, src/shared/homesite.js) הרחוב נשאר בגובה הטבעי מול הכניסה לחניה, והרצועה צרה ולא נוגעת במגרש. המחיר: עד 37% בירידה אל הדרך (היו 38%)
+  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, from: 4.5, flat: 4.5, reach: 14, end: 4, G: 0.37, K: 0.07, w: (z) => (z > 811 && z < 827 ? 400 : 1), r: (z) => (z > 850 ? 14 : z > 827 ? 9 : z > 823 ? 6 : z > 811 ? 2.5 : z > 807 ? 6 : z > 803 ? 9 : 14) },
   { name: 'דרך הרכס', pts: E(293), to: 128, flat: 7, reach: 20, end: 13, G: 0.24 },
 ];
 const out = [];
 for (const s of SIDES) {
-  const L = len(s.pts), q = sample(s.pts, 7.5, s.both ? L - 7.5 : s.to), n = q.length, T = q.map((p) => heightAt(p[0], p[1]));
+  const L = len(s.pts), a0 = s.from || 7.5, q = sample(s.pts, a0, s.both ? L - a0 : s.to), n = q.length, T = q.map((p) => heightAt(p[0], p[1]));
   setHillRoad(1);
   for (const i of s.both ? [0, 1, n - 2, n - 1] : [0, 1]) T[i] = heightAt(q[i][0], q[i][1]);
   setHillRoad(false);
