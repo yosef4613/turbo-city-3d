@@ -1,0 +1,254 @@
+From 30cee3f4515334bdcace14c68447732eef5d625d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 03:16:21 +0000
+Subject: [PATCH] =?UTF-8?q?=D7=93=D7=9C=D7=AA=D7=95=D7=AA:=20=D7=9E=D7=99?=
+ =?UTF-8?q?=20=D7=A9=D7=92=D7=9C=D7=A9=20=D7=9C=D7=90=D7=95=D7=A8=D7=9A=20?=
+ =?UTF-8?q?=D7=94=D7=A7=D7=99=D7=A8=20=D7=90=D7=9C=20=D7=9E=D7=95=D7=9C=20?=
+ =?UTF-8?q?=D7=94=D7=93=D7=9C=D7=AA=20=D7=A0=D7=9B=D7=A0=D7=A1;=20=D7=9E?=
+ =?UTF-8?q?=D7=99=20=D7=A9=D7=A8=D7=A7=20=D7=A2=D7=95=D7=91=D7=A8=20=D7=9C?=
+ =?UTF-8?q?=D7=90=D7=95=D7=A8=D7=9A=20=D7=94=D7=97=D7=96=D7=99=D7=AA=20?=
+ =?UTF-8?q?=D7=9C=D7=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+עד היום נכנסו רק ברגע חציית קו הסף בתוך רוחב הפתח. מי שעבר את הקו ליד הדלת וגלש אל מולה נשאר בחוץ מול דלת פתוחה.
+עכשיו מי שעומד בשקע של הדלת, זז ופונה פנימה 0.15 שנ' — נכנס. עומק השקע נמסר מכל דלת (depth).
+בדיקות: walkdoors.mjs (מקרה קבוע), walls.mjs --glide (כל דלתות החנויות), rooms.mjs בלי תנועה.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zogdSXeuUDtecx7Mbk
+---
+ src/core/walkdoor.js                 | 17 +++++++++++-----
+ src/systems/city/inside/index.js     |  6 +++---
+ src/systems/city/rooms/index.js      |  2 +-
+ src/systems/city/rooms/mega.place.js |  2 +-
+ src/systems/city/skytower/index.js   |  2 +-
+ tests/city/rooms.mjs                 |  1 +
+ tests/home/walkdoors.mjs             | 29 ++++++++++++++++++++++++++++
+ tests/inside/walls.mjs               | 20 +++++++++++++++++++
+ 8 files changed, 68 insertions(+), 11 deletions(-)
+
+diff --git a/src/core/walkdoor.js b/src/core/walkdoor.js
+index bbed3fe4..826ec9f0 100644
+--- a/src/core/walkdoor.js
++++ b/src/core/walkdoor.js
+@@ -4,6 +4,7 @@
+ //   at      — אמצע קו הסף. בחוץ: לשים אותו במקום שהשחקן באמת מגיע אליו (כ-0.4 מ' לפני הקיר שעוצר אותו)
+ //   out     — הכיוון החוצה מהבניין (גם בדלת היציאה), במערכת הצירים של pose
+ //   halfW   — חצי רוחב הדלת (מ') · y — גובה הסף (רשות; בבניין עם קומות: הדלת עובדת רק בקומה שלה, ±1.5 מ')
++//   depth   — עד כמה מ' מעבר לסף עוד עומדים מולו בחוץ (עומק השקע עד הקיר). ברירת מחדל: DOOR.DEPTH
+ //   open    — () => true, או טקסט קצר שאומר למה סגור ("סגור עד 08:00") · preload — נקרא פעם אחת כשמתקרבים ל-25 מ'
+ //   go      — חצו את הסף: להיכנס / לצאת. נקרא פעם אחת לכל חצייה
+ // D.step(dt, pose) — בכל צעד. pose: { x, z, y?, foot? } — foot: false = ברכב (הדלת לא מגיבה). null = השחקן לא כאן
+@@ -14,12 +15,15 @@
+ // סרטון) לא "חוצה" אותה: קפיצה של המיקום היא לא הליכה. מי שהסתובב מיד וחזר אל הדלת לא נתקע: שנייה אחרי המעבר היא
+ // נפתחת לו — אבל רק בלחיצה חדשה: מקש הליכה שהיה לחוץ ברגע המעבר ועוד לא שוחרר לא פותח אותה.
+ // מי שעובר אחורה עם S: המקש מושתק (input.hush) עד שעוזבים אותו. המצלמה מתהפכת, ובלי זה אותו S מוליך חזרה פנימה.
++// מי שעבר את קו הסף ליד הפתח (צמוד לחזית) וגלש אל מולו לא "חצה" אותו. הוא נכנס אם הוא הולך אל הדלת:
++// יוסף זז ופונה פנימה (DOOR.FACE), 0.15 שנ'. מי שעובר לאורך החזית לא פונה פנימה, ולא נכנס.
+ // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
+ 
+-export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4 };
++export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, PUSH_SEC: 0.15, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, DEPTH: 1, FACE: 0.35 };
+ let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
+ const WALK = ['up', 'down'];
+ const held = { up: false, down: false }; // מקשי ההליכה שהיו לחוצים במעבר האחרון ועוד לא שוחררו — משותף לכל הדלתות
++const _me = {};
+ const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+ 
+ export function arrive(at, out, side = 'enter', dist = DOOR.ARRIVE) {
+@@ -41,7 +45,7 @@ export function doorGap(x, z) {
+ export function walkDoor(ctx, o) {
+   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
+   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
+-  const halfW = o.halfW || 1;
++  const halfW = o.halfW || 1, depth = o.depth || DOOR.DEPTH;
+   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW };
+   if (spot) OUTSIDE.add(spot);
+   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
+@@ -49,6 +53,8 @@ export function walkDoor(ctx, o) {
+   // לוחצים עכשיו על מקש הליכה, בלחיצה שהתחילה אחרי המעבר
+   const down = (k) => { try { return !!(ctx.input && ctx.input.down(k)); } catch { return false; } };
+   const freshPress = () => { let any = false, old = false; for (const k of WALK) { const d = down(k); if (!d) held[k] = false; else if (held[k]) old = true; else any = true; } return any && !old; };
++  // השחקן הולך עכשיו פנימה (לא לאורך הקיר). בחוץ בלבד, ונקרא רק כשהוא כבר עומד בפתח
++  const inward = () => { try { const P = ctx.api('player'), q = P && P.positionInto && P.positionInto(_me); return !!q && q.speed > 0.4 && -(Math.sin(q.heading) * nx - Math.cos(q.heading) * nz) > DOOR.FACE; } catch { return false; } };
+   let armed = true, loaded = false, amount = 0, locked = '', signOn = false, off = false;
+ 
+   function sign(text) {
+@@ -82,9 +88,10 @@ export function walkDoor(ctx, o) {
+     pd = d;
+     const fresh = freshPress();
+     if (!armed) since += dt;
+-    // הסתובב מיד וחזר (פחות מ-1.5 מ'): דוחף את הדלת בלחיצה חדשה (ולא מתרחק ממנה), לפחות שנייה אחרי המעבר
+-    pushT = !armed && d <= 0 && inW && fresh && !away ? pushT + dt : 0;
+-    const again = pushT >= DOOR.PUSH_SEC && since >= DOOR.REARM_SEC;
++    // הסתובב מיד וחזר (פחות מ-1.5 מ'): דוחף את הדלת בלחיצה חדשה, לפחות שנייה אחרי המעבר. בחוץ — רק מי שפונה פנימה; בפנים — מי שלא מתרחק
++    // וגם מי שהדלת דרוכה לו, והגיע אל מולה מהצד: כבר מעבר לסף, ופונה פנימה
++    pushT = d <= 0 && inW && (armed ? spot && d >= -depth : fresh) && (spot ? inward() : !away) ? pushT + dt : 0;
++    const again = pushT >= DOOR.PUSH_SEC && (armed || since >= DOOR.REARM_SEC);
+     if (locked || !(again || (crossed && armed))) return;
+     armed = false; px = NaN; pushT = 0; lastGo = nowMs();
+     for (const k of WALK) held[k] = down(k);
+diff --git a/src/systems/city/inside/index.js b/src/systems/city/inside/index.js
+index 9e5567d9..97c719bc 100644
+--- a/src/systems/city/inside/index.js
++++ b/src/systems/city/inside/index.js
+@@ -35,7 +35,7 @@ export function createInside({ env, ctx, shops }) {
+ 
+   // ---------- הדלתות בעיר ----------
+   const ELSEWHERE = new Set(['fuel']); // תחנות הדלק: הפנים שלהן במכונה 64 (city/rooms) — כאן לא פותחים דלת
+-  let testLock = false, cleared = 0, DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
++  let testLock = false, testHits = 0, cleared = 0, DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
+   function doors() {
+     if (DOORS) return DOORS;
+     const list = shops() || []; if (!list.length) return [];
+@@ -75,7 +75,7 @@ export function createInside({ env, ctx, shops }) {
+     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
+     SD.show(best, y, (entryOf(best.brand) || {}).room); SD.light(tod());
+     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
+-    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => (testLock ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
++    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, depth: 0.75, side: 'enter', open: () => (testLock === true ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => { if (testLock) testHits++; else enter(best); } });
+   }
+   function leaveDoor() { if (near) loader(near.brand).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
+   // טעינה אחת לכל מותג (core/interior_loader.js): נבנה ברקע ליד הדלת, ונשאר בזיכרון לביקור הבא — גם בסניף אחר
+@@ -256,7 +256,7 @@ export function createInside({ env, ctx, shops }) {
+       inside: () => state === 'in', state: () => state, enter, exit,
+       kinds: () => { const seen = new Set(), out = []; for (const [b, e] of Object.entries(CATALOG)) if (ROOMS[e.room] && !seen.has(e.room)) { seen.add(e.room); out.push(b); } return out; },
+       outAt: (d) => outAt(d),
+-      testLock(v) { testLock = !!v; }, // לבדיקות (tests/inside/walls.mjs): הולכים אל כל הדלתות בלי להיכנס
++      testLock(v) { testLock = v === 'count' ? v : !!v; }, testHits: () => testHits, // לבדיקות (tests/inside/walls.mjs): הולכים אל כל הדלתות בלי להיכנס; 'count' — הדלת פתוחה, ורק סופרים כניסות
+       doors: () => doors().slice(), parkedCleared: () => cleared, near: () => near,
+       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
+       walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
+diff --git a/src/systems/city/rooms/index.js b/src/systems/city/rooms/index.js
+index 281d7b77..87723f3e 100644
+--- a/src/systems/city/rooms/index.js
++++ b/src/systems/city/rooms/index.js
+@@ -98,7 +98,7 @@ export function withRooms(lm, { world, env, ctx }) {
+     if (!Number.isFinite(d.wx)) { d.wx = d.x; d.wz = d.z; const h = d.heading || 0; d.nx = -Math.sin(h); d.nz = Math.cos(h); }
+     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.lx + d.nx * 1.3; d.oz = d.lz + d.nz * 1.3;
+     if (d.hidden) continue;
+-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
++    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+   }
+   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
+   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
+diff --git a/src/systems/city/rooms/mega.place.js b/src/systems/city/rooms/mega.place.js
+index 91acb293..25caa7d7 100644
+--- a/src/systems/city/rooms/mega.place.js
++++ b/src/systems/city/rooms/mega.place.js
+@@ -6,6 +6,6 @@ export default ({ building, poi, H, edgeDoor }) => {
+   return {
+     id: 'mega', name: 'מגה־מוטורס', x: c[0], z: c[1], y: H(d.x, d.z), sub: 'נכנסים…', row: ['אולם תצוגה', 'מוסך', 'הנהלה'], icon: '◆', bg: 'radial-gradient(ellipse at 50% 40%,#8f1f1c 0%,#3a1216 55%,#14090c 100%)',
+     hello: 'מגה־מוטורס. הכול מבריק, הכול שקט, ואף אחד לא נוגע בכלום',
+-    doors: [{ id: 'main', ...d, kind: 'glass', view: 'showroom', w: 5, color: '#dfe4e8', accent: '#ff5a4a', label: 'מגה־מוטורס · אולם תצוגה', labelBg: '#C8312B', to: { room: 'hall', at: [2.4, -1.9], yaw: 0 } }],
++    doors: [{ id: 'main', ...d, recess: F, kind: 'glass', view: 'showroom', w: 5, color: '#dfe4e8', accent: '#ff5a4a', label: 'מגה־מוטורס · אולם תצוגה', labelBg: '#C8312B', to: { room: 'hall', at: [2.4, -1.9], yaw: 0 } }],
+   };
+ };
+diff --git a/src/systems/city/skytower/index.js b/src/systems/city/skytower/index.js
+index 593dd42b..cb0994e7 100644
+--- a/src/systems/city/skytower/index.js
++++ b/src/systems/city/skytower/index.js
+@@ -437,7 +437,7 @@ export function withSkytower(lm, { world, env, ctx }) {
+   // הדלת מבחוץ: משקוף, שתי כנפי זכוכית שנפתחות ואור מהלובי — בפינה שבין שתי הכנפיים הדרומיות
+   const front = createSlideDoors({ w: 3.0, h: 3, signs: ['כניסה · מגדל הרקיע'], color: '#3a2f22', accent: '#d9b163' });
+   { const [fx, fz] = toWorld(0, SKY.T[1] + 9.0); front.group.name = 'skytower-door'; front.group.position.set(fx, G0 + 0.05, fz); front.group.rotation.y = Math.atan2(-outN[0], -outN[1]); front.group.visible = false; group.add(front.group); }
+-  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, side: 'enter',
++  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, depth: 1.4, side: 'enter',
+     open: () => ((icall('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });
+   const icall = (id, fn, ...a) => { try { const s2 = ctx.api(id); return s2 && typeof s2[fn] === 'function' ? s2[fn](...a) : undefined; } catch (e) { return undefined; } };
+   // הבנייה בצעדים (core/interior_loader.js): interior.js נטען רק כשמתקרבים לדלת, ואחרי היציאה הפנים נשאר בזיכרון
+diff --git a/tests/city/rooms.mjs b/tests/city/rooms.mjs
+index 3ed5f3ae..01330682 100644
+--- a/tests/city/rooms.mjs
++++ b/tests/city/rooms.mjs
+@@ -17,6 +17,7 @@ try {
+     // הולכים במקשים לאורך המסלול שהניווט מוצא
+     H.walk = (x, z, max = 4000) => { const R = H.R(), P = R.path(x, z); if (!P) return { ok: false, why: 'אין מסלול' }; let n = 0; T.input.hold('boost'); for (const [px, pz] of P.slice(1)) { let last = 1e9, stuck = 0; for (;;) { const p = R.pos(), d = Math.hypot(px - p.x, pz - p.z); if (d < 0.13) break; if (n++ > max || stuck > 25) { T.input.clear(); return { ok: false, why: 'נתקע', at: [+p.x.toFixed(1), +p.z.toFixed(1)], to: [px.toFixed(1), pz.toFixed(1)] }; } if (d > last - 0.004) stuck++; else stuck = 0; last = d; R.face(Math.atan2(px - p.x, -(pz - p.z))); T.input.hold('up'); T.stepOnly(d > 0.5 ? 4 : 1); } } T.input.clear(); return { ok: true }; };
+   });
++  await page.evaluate(() => { try { window.__TC3D.api('traffic').setDensity(0); } catch { /* */ } }); // בלי תנועה: ואן שעובר ליד מגה־מוטורס דחף את יוסף הצידה מהדלת
+   const places = (await page.evaluate(() => window.__H.R().places())).filter((p) => !only.length || only.includes(p.id)); ok('יש מבנים', places.length > 0, places.map((p) => p.id).join(', '));
+   for (const pl of places) {
+     errs.length = 0; const N = pl.name + ' · ';
+diff --git a/tests/home/walkdoors.mjs b/tests/home/walkdoors.mjs
+index 3c268a1b..fd4c8070 100644
+--- a/tests/home/walkdoors.mjs
++++ b/tests/home/walkdoors.mjs
+@@ -100,6 +100,35 @@ try {
+       }
+     }
+   }
++  // הגיעו אל מול הדלת מהצד: W עד הקיר 2 מ' הצידה מהדלת (וכבר מעבר לקו הסף: 1.3 מ' במגה־מוטורס), ואז W עם D או A. נכנסים. ומי שלא אמור להיכנס — לא נכנס
++  const slide = await page.evaluate(async () => {
++    const T = window.__TC3D, P = T.api('player'), R = T.api('city').rooms(), I = T.api('city').inside(), out = []; T.api('traffic').setDensity(0); T.api('police').setEnabled(false); if (P.mode() === 'drive') { P.exit(); T.step(90); }
++    const L = ['mega', 'fire'].map((id) => { const p = R.places().find((q) => q.id === id), d = p.doors[0]; return { id, x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1], hw: d.halfW, past: id === 'mega' ? 1.3 : 0.5, st: () => R.state(), exit: () => R.exit() }; });
++    for (const b of ['hats', 'bakery', 'hotel2']) { const d = I.doors().find((q) => q.brand === b && !I.outAt(q).narrow); if (d) L.push({ id: b, x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, hw: 0.95, past: 0.4, shop: true, st: () => I.state(), exit: () => I.exit() }); }
++    const wait = async (f) => { for (let i = 0; i < 1500 && !f(); i++) { T.stepOnly(1); await new Promise((r) => setTimeout(r, 10)); } return f(); };
++    for (const D of L) {
++      const h = Math.atan2(-D.nx, D.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - D.x, Z = q.z - D.z; return [+(X * rx + Z * rz).toFixed(2), +(X * D.nx + Z * D.nz).toFixed(2)]; }, r = { id: D.id };
++      const put = (side, d, face) => { T.input.clear(); P.teleport(D.x + D.nx * d + rx * side, D.z + D.nz * d + rz * side, h + face); T.stepOnly(9); }, hold = (keys, n) => { T.input.clear(); for (const k of keys) T.input.hold(k); for (let i = 0; i < n && D.st() === 'out'; i++) T.stepOnly(1); T.input.clear(); return D.st() !== 'out'; };
++      const leave = async () => { await wait(() => D.st() === 'in'); T.stepOnly(10); D.exit(); await wait(() => D.st() === 'out' && P.controlEnabled()); }, wrong = async (v) => { if (v) await leave(); return v; }; // כניסה לא צפויה לא מזהמת את המקרה הבא
++      // לאורך החזית, במקביל לדלת ומעבר לקו: מ-4 מ' (הדלת דרוכה) ומ-2 מ' (עוד לא דרוכה)
++      r.along = []; for (const from of [-4, 4, -2, 2]) { put(from, -Math.min(D.past, 0.3), from < 0 ? Math.PI / 2 : -Math.PI / 2); r.along.push(await wrong(hold(['up'], 200))); }
++      // עומד מול הדלת מעבר לקו, בלי ללחוץ
++      put(0, 3, 0); put(-2, -D.past, 0); r.still = await wrong(hold([], 90));
++      // דלת סגורה: אותה גלישה, ולא נכנסים
++      if (D.shop) { I.testLock(true); put(-2, 2.2, 0); hold(['up'], 130); r.locked = await wrong(hold(['up', 'right'], 200)); I.testLock(false); }
++      r.in = []; r.back = [];
++      for (const s of [-1, 1]) {
++        put(s * 2, 2.2, 0); hold(['up'], 130); const a = at(), went = hold(['up', s < 0 ? 'right' : 'left'], 240); r.in.push(went ? 1 : { a, end: at() }); if (!went) continue;
++        await leave(); r.back.push(await wrong(hold([], 120))); // מי שרק יצא ועומד — לא נשאב חזרה
++      }
++      out.push(r);
++    }
++    return out;
++  });
++  for (const r of slide) {
++    ok(`${r.id}: גלשו לאורך הקיר אל מול הדלת (W+D, W+A) — נכנסים`, r.in.length === 2 && r.in.every((x) => x === 1), JSON.stringify(r.in));
++    ok(`${r.id}: עוברים לאורך החזית, עומדים, דלת סגורה, או רק יצאו — לא נכנסים`, !r.along.some(Boolean) && !r.still && !r.locked && !r.back.some(Boolean), JSON.stringify(r));
++  }
+   ok('בלי שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
+ } catch (e) { ok('ריצה', false, e.message.slice(0, 400)); }
+ await browser.close(); await server.close();
+diff --git a/tests/inside/walls.mjs b/tests/inside/walls.mjs
+index 52ddb14d..34999a3a 100644
+--- a/tests/inside/walls.mjs
++++ b/tests/inside/walls.mjs
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env node
+ // דלתות החנויות ברחוב, כולן: משני צידי הפתח הקיר מוצק (לא נכנסים לתוך הבניין), ודרך הפתח — באמצע ובשוליים — מגיעים לסף.
+ // שימוש: node tests/inside/walls.mjs [--no-build] [--every N] [--from K]   (‎TC3D_DIST=<בנייה>). בלי כניסה לחנויות: inside().testLock.
++// ‎--glide — רק הגלישה, ‎--no-glide — בלעדיה: 2.2 מ' הצידה מהדלת, W עד הקיר, ואז W עם D/A לאורך החזית אל מול הפתח. חייבים להיכנס (testLock('count') סופר, ולא נכנס).
+ import path from 'node:path'; import { execSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+ import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), av = process.argv, arg = (n, d) => (av.includes(n) ? +av[av.indexOf(n) + 1] : d), every = arg('--every', 1), from = arg('--from', 0);
+@@ -11,6 +12,25 @@ let bad = 0; const ok = (t, v, x) => { if (!v) bad++; console.log((v ? '✓ ' :
+ try {
+   const page = await browser.newPage({ viewport: { width: 320, height: 180 } }); page.setDefaultTimeout(900000);
+   await page.goto(server.url + '?test&nosave&nomenu&quality=low&tod=12'); await page.waitForFunction(() => document.body.dataset.state === 'ready');
++  if (!av.includes('--no-glide')) {
++    const g = await page.evaluate(([every, from]) => {
++      const T = window.__TC3D, A = (i) => T.api(i), P = A('player'), I = A('city').inside(); A('traffic').setDensity(0); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); } A('police').setEnabled(false); I.testLock('count');
++      const D = I.doors(), miss = [], pass = []; let n = 0, inn = 0, far = 0;
++      for (let i = from; i < D.length; i += every) { const d = D[i], sx = d.x - d.nx * 0.35, sz = d.z - d.nz * 0.35, h = Math.atan2(-d.nx, d.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - sx, Z = q.z - sz; return [X * rx + Z * rz, X * d.nx + Z * d.nz]; };
++        if (I.outAt(d).narrow) continue; n++;
++        for (const s of [-1, 1]) {
++          P.teleport(sx + d.nx * 1.6 - rx * s * 2.2, sz + d.nz * 1.6 - rz * s * 2.2, h); T.stepOnly(9); let h0 = I.testHits(), front = 0; T.input.hold('up'); T.stepOnly(75); T.input.hold(s > 0 ? 'right' : 'left');
++          for (let k = 0; k < 34 && I.testHits() === h0; k++) { T.stepOnly(5); const q = at(); if (Math.abs(q[0]) < 0.8 && q[1] <= 0) front++; } T.input.clear();
++          if (I.testHits() > h0) inn++; else if (front) miss.push(`${d.brand}/${d.bid} ${s > 0 ? 'D' : 'A'}`); else far++;
++          // עובר על המדרכה צמוד לחזית, במקביל אליה: לא נכנס
++          P.teleport(sx - d.nx * 0.3 - rx * s * (s > 0 ? 2.2 : 3.6), sz - d.nz * 0.3 - rz * s * (s > 0 ? 2.2 : 3.6), h + s * Math.PI / 2); T.stepOnly(9); h0 = I.testHits(); T.input.hold('up'); T.stepOnly(210); T.input.clear(); if (I.testHits() > h0) pass.push(`${d.brand}/${d.bid} ${s}`);
++        } }
++      I.testLock(false); return { n, inn, miss, far, pass };
++    }, [every, from]);
++    ok('גלישה לאורך החזית אל מול הדלת — נכנסים', g.inn > 0 && !g.miss.length, `${g.n} דלתות, משני הצדדים: נכנס ${g.inn}, עמד מול הדלת ולא נכנס ${g.miss.length}, לא הגיע אל מולה ${g.far} (משהו בדרך) ${g.miss.slice(0, 6).join(' | ')}`);
++    ok('עוברים לאורך החזית בלי לפנות אל הדלת — לא נכנסים', !g.pass.length, `נכנסו: ${g.pass.length} ${g.pass.slice(0, 6).join(' | ')}`);
++    if (av.includes('--glide')) { await browser.close(); await server.close(); process.exit(bad ? 1 : 0); }
++  }
+   const r = await page.evaluate(([every, from]) => {
+     const T = window.__TC3D, A = (i) => T.api(i), P = A('player'); A('traffic').setDensity(0); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); }
+     A('police').setEnabled(false); A('city').inside().testLock(true);
+-- 
+2.43.0
+
