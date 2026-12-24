@@ -187,6 +187,7 @@ try {
     const { page, errors } = await open('?test=guard');
     const r = await page.evaluate(() => {
       const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), N = T.api('npc'), AU = T.api('audio'), W = T.api('world'), U = T.api('ui');
+      T.api('city').rooms = () => null; // הניסויים כאן רצים בלי הפסקה: כניסה לחדר (import) לא נגמרת, והשליטה נשארת נעולה לכל הניסויים שאחריה. בודקים את השיחות בחוץ
       const out = {}, TALK = 2; // m19.s2 — שיחה פנים אל פנים עם נחום
       T.step(30);
       G.reg();
