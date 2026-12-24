@@ -41,7 +41,7 @@ t(hex === GOLD, `הגובה זהה לגרסה המקורית (גיבוב ${hex},
   let out = 0, moved = 0;
   for (let z = -400; z <= 4400; z += 7.3) for (let x = -400; x <= 4400; x += 7.3) {
     setHillRoad(false); const a = heightAt(x, z); setHillRoad(true); const b = heightAt(x, z);
-    if (a !== b) { moved++; if (x < 3150 || x > 3650 || z < 530 || z > 1040) out++; }
+    if (a !== b) { moved++; if (x < 3150 || x > 3720 || z < 530 || z > 1040) out++; }
   }
   t(moved > 200 && !out, `היישור של דרך הגבעה מזיז רק את סביבתה (${moved} נקודות, ${out} מחוץ לה)`);
 }

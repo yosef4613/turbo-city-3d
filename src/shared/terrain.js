@@ -4,7 +4,7 @@
 // השלד (קו החוף, האי, הנהר, הגבעות, אזורים שטוחים) מוגדר כאן — מקור אמת אחד לגובה ולמים.
 
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
-import { HILL_ROAD, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן
+import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
 
 export const WORLD_SEED = 7310;
 export const SEA_LEVEL = 0;
@@ -394,62 +394,79 @@ function polyDistInto(E, P) { // E — flatEdges
 }
 
 // ---------- דרך הגבעה (r5-player-fix) ----------
-// הכביש הנחשי היה מונח על הגבעה כמו שהיא (שיפוע צד עד 49%), ורכבים התדרדרו ממנו. רצועה של HR_FLAT מ' לכל צד של הציר
-// בגובה המתוכנן, ומעבר חלק לגבעה הטבעית עד HR_REACH. השורות של הדרך מרוחקות 76 מ' זו מזו, כך שלכל נקודה יש רק קטע אחד
-// בטווח. בקצוות (הצומת עם כביש הטבעת והתצפית) היישור נעלם בהדרגה ב-HR_END מ'.
-const HR_FLAT = 7.5, HR_MAX = 30, HR_END = 24, HR_CELL = 16, HRN = HILL_ROAD.length / 4; // לכל נקודה: x, z, y, טווח המעבר (22–30 מ')
-const HR = Float64Array.from(HILL_ROAD), HR_FAR2 = (HR_MAX + 8) ** 2;
-const HR_L = new Float64Array(Math.max(0, HRN - 1)); // 1 / אורך הקטע בריבוע
-for (let i = 0; i + 1 < HRN; i++) HR_L[i] = 1 / ((HR[i * 4 + 4] - HR[i * 4]) ** 2 + (HR[i * 4 + 5] - HR[i * 4 + 1]) ** 2);
-let HR_X0 = Infinity, HR_Z0 = Infinity, HR_X1 = -Infinity, HR_Z1 = -Infinity;
-for (let i = 0; i < HRN; i++) { HR_X0 = Math.min(HR_X0, HR[i * 4] - HR_MAX); HR_X1 = Math.max(HR_X1, HR[i * 4] + HR_MAX); HR_Z0 = Math.min(HR_Z0, HR[i * 4 + 1] - HR_MAX); HR_Z1 = Math.max(HR_Z1, HR[i * 4 + 1] + HR_MAX); }
-const HR_NX = HRN ? Math.ceil((HR_X1 - HR_X0) / HR_CELL) : 0, HR_NZ = HRN ? Math.ceil((HR_Z1 - HR_Z0) / HR_CELL) : 0;
-// לכל תא: הקטע הראשון והאחרון בטווח (רצף אחד לאורך הדרך), או ‎-1
-const HR_A = new Int32Array(HR_NX * HR_NZ).fill(-1), HR_B = new Int32Array(HR_NX * HR_NZ).fill(-1);
-for (let c = 0; c < HR_A.length; c++) {
-  const mx = HR_X0 + ((c % HR_NX) + 0.5) * HR_CELL, mz = HR_Z0 + (Math.floor(c / HR_NX) + 0.5) * HR_CELL;
-  for (let i = 0; i + 1 < HRN; i++) if (segDist(mx, mz, HR[i * 4], HR[i * 4 + 1], HR[i * 4 + 4], HR[i * 4 + 5]) < HR_MAX + HR_CELL * 0.7072) { if (HR_A[c] < 0) HR_A[c] = i; HR_B[c] = i; }
+// הכביש הנחשי היה מונח על הגבעה כמו שהיא (שיפוע צד עד 49%), ורכבים התדרדרו ממנו. רצועה של flat מ' לכל צד של הציר
+// בגובה המתוכנן, ומעבר חלק לגבעה הטבעית (לכל נקודה הטווח שלה, עד max). השורות של הדרך מרוחקות 76 מ' זו מזו, כך שלכל נקודה
+// יש רק קטע אחד בטווח. בקצוות היישור נעלם בהדרגה ב-end מ'. אחרי הדרך — הרחובות הצדדיים, שאחרת היו מטפסים ישר על הסוללה.
+// data: x, z, y, טווח — כל HILL_STEP מ' (tools/worldgen/hillroad.mjs)
+const HR_CELL = 16;
+function makeStrip(data, flat, max, end) {
+  const n = data.length / 4, D = Float64Array.from(data), far2 = (max + 8) ** 2;
+  const inv = new Float64Array(n - 1); // 1 / אורך הקטע בריבוע
+  let X0 = Infinity, Z0 = Infinity, X1 = -Infinity, Z1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    X0 = Math.min(X0, D[i * 4] - max); X1 = Math.max(X1, D[i * 4] + max); Z0 = Math.min(Z0, D[i * 4 + 1] - max); Z1 = Math.max(Z1, D[i * 4 + 1] + max);
+    if (i + 1 < n) inv[i] = 1 / ((D[i * 4 + 4] - D[i * 4]) ** 2 + (D[i * 4 + 5] - D[i * 4 + 1]) ** 2);
+  }
+  const NX = Math.ceil((X1 - X0) / HR_CELL), NZ = Math.ceil((Z1 - Z0) / HR_CELL);
+  // לכל תא: הקטע הראשון והאחרון בטווח (רצף אחד לאורך הדרך), או ‎-1
+  const A = new Int32Array(NX * NZ).fill(-1), B = new Int32Array(NX * NZ).fill(-1);
+  for (let c = 0; c < A.length; c++) {
+    const mx = X0 + ((c % NX) + 0.5) * HR_CELL, mz = Z0 + (Math.floor(c / NX) + 0.5) * HR_CELL;
+    for (let i = 0; i + 1 < n; i++) if (segDist(mx, mz, D[i * 4], D[i * 4 + 1], D[i * 4 + 4], D[i * 4 + 5]) < max + HR_CELL * 0.7072) { if (A[c] < 0) A[c] = i; B[c] = i; }
+  }
+  // מיישר את _hv[k] לפי _q. הגובה והטווח — ממוצע של הקטעים הקרובים, במשקל שיורד מהר עם המרחק: בלי קפיצה בצד הפנימי של פנייה
+  function apply(k) {
+    const x = _q[0], z = _q[1];
+    const c = Math.floor((z - Z0) / HR_CELL) * NX + Math.floor((x - X0) / HR_CELL), a = A[c], b = B[c];
+    if (a < 0) return;
+    // קודם הנקודה הקרובה בדילוגים של 3, ואז רק הקטעים שסביבה
+    let near = 1e9, m = a;
+    for (let i = a; i <= b; i += 3) { const px = D[i * 4] - x, pz = D[i * 4 + 1] - z, d2 = px * px + pz * pz; if (d2 < near) { near = d2; m = i; } }
+    if (near > far2) return;
+    const i0 = m - 4 < 0 ? 0 : m - 4, i1 = m + 3 > n - 2 ? n - 2 : m + 3;
+    let best = max * max, s = -1, sw = 0, sy = 0, sr = 0;
+    for (let i = i0; i <= i1; i++) {
+      const o = i * 4, ax = D[o], az = D[o + 1], dx = D[o + 4] - ax, dz = D[o + 5] - az;
+      let t = ((x - ax) * dx + (z - az) * dz) * inv[i];
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + t * dx - x, qz = az + t * dz - z, d2 = qx * qx + qz * qz;
+      if (d2 < best) { best = d2; s = i + t; }
+      let g = 1 / (d2 + 2); g *= g; g *= g;
+      sw += g; sy += g * (D[o + 2] + (D[o + 6] - D[o + 2]) * t); sr += g * (D[o + 3] + (D[o + 7] - D[o + 3]) * t);
+    }
+    if (s < 0) return;
+    const d = Math.sqrt(best), R = sr / sw;
+    if (d >= R) return;
+    let w = d <= flat ? 1 : 1 - (d - flat) / (R - flat);
+    w = w * w * (3 - 2 * w);
+    let e = Math.min(1, (Math.min(s, n - 1 - s) * HILL_STEP) / end);
+    e = e * e * (3 - 2 * e);
+    _hv[k] += (sy / sw - _hv[k]) * w * e;
+  }
+  /** המרחק בריבוע מהציר, או Infinity מחוץ לטווח */
+  function dist2(x, z) {
+    if (!(x > X0 && x < X1 && z > Z0 && z < Z1)) return Infinity;
+    const c = Math.floor((z - Z0) / HR_CELL) * NX + Math.floor((x - X0) / HR_CELL);
+    let d2 = Infinity;
+    if (A[c] >= 0) for (let i = A[c]; i <= B[c]; i++) d2 = Math.min(d2, (D[i * 4] - x) ** 2 + (D[i * 4 + 1] - z) ** 2);
+    return d2;
+  }
+  return { X0, Z0, X1, Z1, apply, dist2, flat, max };
 }
-let hrOn = HRN > 0;
-/** כלים ובדיקות בלבד: הגבעה בלי היישור (false) ועם היישור (true) */
-export function setHillRoad(on) { hrOn = !!on && HRN > 0; _hx.fill(NaN); }
+const STRIPS = HILL_ROAD.length ? [makeStrip(HILL_ROAD, 7.5, 30, 24), ...HILL_SIDE.map((q) => makeStrip(q.data, q.flat, q.max, q.end))] : [];
+let HR_X0 = Infinity, HR_Z0 = Infinity, HR_X1 = -Infinity, HR_Z1 = -Infinity, hrN = STRIPS.length;
+for (const q of STRIPS) { HR_X0 = Math.min(HR_X0, q.X0); HR_X1 = Math.max(HR_X1, q.X1); HR_Z0 = Math.min(HR_Z0, q.Z0); HR_Z1 = Math.max(HR_Z1, q.Z1); }
+/** כלים ובדיקות בלבד: הגבעה בלי היישור (0 / false), רק הדרך (1), הכול (true) */
+export function setHillRoad(on) { hrN = on === true ? STRIPS.length : Math.min(STRIPS.length, Number(on) || 0); _hx.fill(NaN); }
 /** הנקודה על הסוללה של דרך הגבעה (ליד הרצועה המיושרת, לא עליה) — הקרקע מתעקלת מהר, ורחוב שעובר כאן נדגם צפוף (city/roads.js) */
 export function onHillBank(x, z) {
-  if (!hrOn || !(x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1)) return false;
-  const c = Math.floor((z - HR_Z0) / HR_CELL) * HR_NX + Math.floor((x - HR_X0) / HR_CELL);
-  if (HR_A[c] < 0) return false;
-  let d2 = Infinity;
-  for (let i = HR_A[c]; i <= HR_B[c]; i++) d2 = Math.min(d2, (HR[i * 4] - x) ** 2 + (HR[i * 4 + 1] - z) ** 2);
-  return d2 > (HR_FLAT - 1) ** 2 && d2 < HR_MAX * HR_MAX;
+  if (!hrN) return false;
+  const q = STRIPS[0], d2 = q.dist2(x, z);
+  return d2 > (q.flat - 1) ** 2 && d2 < q.max * q.max;
 }
-// מיישר את _hv[k] לפי _q. הגובה והטווח — ממוצע של הקטעים הקרובים, במשקל שיורד מהר עם המרחק: בלי קפיצה בצד הפנימי של פנייה
 function hillRoad(k) {
   const x = _q[0], z = _q[1];
-  const c = Math.floor((z - HR_Z0) / HR_CELL) * HR_NX + Math.floor((x - HR_X0) / HR_CELL), a = HR_A[c], b = HR_B[c];
-  if (a < 0) return;
-  // קודם הנקודה הקרובה בדילוגים של 3, ואז רק הקטעים שסביבה
-  let near = 1e9, m = a;
-  for (let i = a; i <= b; i += 3) { const px = HR[i * 4] - x, pz = HR[i * 4 + 1] - z, d2 = px * px + pz * pz; if (d2 < near) { near = d2; m = i; } }
-  if (near > HR_FAR2) return;
-  const i0 = m - 4 < 0 ? 0 : m - 4, i1 = m + 3 > HRN - 2 ? HRN - 2 : m + 3;
-  let best = HR_MAX * HR_MAX, s = -1, sw = 0, sy = 0, sr = 0;
-  for (let i = i0; i <= i1; i++) {
-    const o = i * 4, ax = HR[o], az = HR[o + 1], dx = HR[o + 4] - ax, dz = HR[o + 5] - az;
-    let t = ((x - ax) * dx + (z - az) * dz) * HR_L[i];
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const qx = ax + t * dx - x, qz = az + t * dz - z, d2 = qx * qx + qz * qz;
-    if (d2 < best) { best = d2; s = i + t; }
-    let g = 1 / (d2 + 2); g *= g; g *= g;
-    sw += g; sy += g * (HR[o + 2] + (HR[o + 6] - HR[o + 2]) * t); sr += g * (HR[o + 3] + (HR[o + 7] - HR[o + 3]) * t);
-  }
-  if (s < 0) return;
-  const d = Math.sqrt(best), R = sr / sw;
-  if (d >= R) return;
-  let w = d <= HR_FLAT ? 1 : 1 - (d - HR_FLAT) / (R - HR_FLAT);
-  w = w * w * (3 - 2 * w);
-  let e = Math.min(1, (Math.min(s, HRN - 1 - s) * HILL_STEP) / HR_END);
-  e = e * e * (3 - 2 * e);
-  _hv[k] += (sy / sw - _hv[k]) * w * e;
+  for (let i = 0; i < hrN; i++) { const q = STRIPS[i]; if (x > q.X0 && x < q.X1 && z > q.Z0 && z < q.Z1) q.apply(k); }
 }
 
 // ---------- הגובה ----------
@@ -542,7 +559,7 @@ function heightCalc(k) {
     }
   }
   _hv[k] = h;
-  if (hrOn && x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1) hillRoad(k);
+  if (hrN > 0 && x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1) hillRoad(k);
 }
 // שיפוע (מטר למטר) — לבדיקות ולשדה הכיוונים של הגבעות
 export function gradAt(x, z, e = 4) {

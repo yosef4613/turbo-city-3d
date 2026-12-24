@@ -2,12 +2,13 @@
 // דרך הגבעה מיושרת (r5-player-fix, src/shared/hillroad.js): משאית, גרר והטנדר הישן נוסעים בכל הדרך, עולים ויורדים, ביעד של 47 קמ"ש,
 // בנתיב הימני, עם W/S/A/D בלבד — ולא יורדים ממנה, לא נעצרים ולא מתדרדרים. נהג סביר מאט רק בעיקולי הסיכה.
 // וגם (Node): שיפוע הצד עד 6% בכל הדרך. שימוש: node tests/vehicles/hillroad.mjs [--no-build] [--dist <תיקייה>] [--cars truck,tow] [--wet]
+import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
-import { heightAt } from '../../src/shared/terrain.js';
+import { heightAt, setHillRoad } from '../../src/shared/terrain.js';
 import { HILL_ROAD as R } from '../../src/shared/hillroad.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), argv = process.argv.slice(2);
@@ -25,6 +26,25 @@ for (let i = 0; i < R.length; i += 4) axis.push([R[i], R[i + 1]]);
     if (b > worst) { worst = b; at = `${Math.round(x)},${Math.round(z)}`; }
   }
   ok('שיפוע הצד עד 6% בכל הדרך', worst <= 0.06, `${(worst * 100).toFixed(1)}% ב-${at}`);
+}
+{ // הרחובות שמתחברים לדרך לא מטפסים ישר על הסוללה שלה (בגרסה הראשונה של היישור רחוב העננים הגיע ל-85%)
+  const near = (x, z) => axis.some((p) => Math.hypot(p[0] - x, p[1] - z) < 34), bad = [];
+  const steep = (e) => {
+    let g = 0;
+    for (let i = 1; i < e.pts.length; i++) {
+      const a = e.pts[i - 1], b = e.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+      for (let s = 0; s + 3 <= l; s++) { const x = a[0] + dx * s, z = a[1] + dz * s; if (near(x, z)) g = Math.max(g, Math.abs(heightAt(x + dx * 3, z + dz * 3) - heightAt(x, z)) / 3); }
+    }
+    return g;
+  };
+  let n = 0;
+  for (const e of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world/world.json'))).roads.edges) {
+    if (e.name === 'דרך הגבעה' || e.cls === 'highway') continue;
+    setHillRoad(false); const before = steep(e); setHillRoad(true); const after = steep(e);
+    if (after) n++;
+    if (after > Math.max(0.28, before + 0.01)) bad.push(`${e.name} ${(before * 100).toFixed(0)}% → ${(after * 100).toFixed(0)}%`);
+  }
+  ok('הרחובות שיוצאים מהדרך: עד 28%, או לא יותר ממה שהיה', n > 4 && !bad.length, bad.join(' · ') || `${n} רחובות`);
 }
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
