@@ -78,7 +78,7 @@ registerProp('old_book', (o = {}) => {
   p.open = (k) => p.write(7 + Math.round(Math.min(1, Math.max(0, (k - 0.12) / 0.8)) * 24) / 24);
   return p;
 });
-// הספר הפתוח על שולחן קטן: אצל קלמן, ובכתיבה אצל סבא אהרן
+// הספר הפתוח על שולחן קטן: אצל הלל, ובכתיבה אצל סבא אהרן
 const UP = new THREE.Vector3(0, 1, 0), LEAN = new THREE.Vector3(-0.4, 0.78, 0.48).normalize(); // העט נוטה שמאלה — לא מסתיר את מה שכבר נכתב
 registerProp('book_table', (o = {}) => {
   const f = forge().box(0.86, 0.035, 0.52, 0, 0.76, 0, '#8a5f38').box(0.8, 0.07, 0.03, 0, 0.71, 0.2, '#6d4826').box(0.8, 0.07, 0.03, 0, 0.71, -0.2, '#6d4826');

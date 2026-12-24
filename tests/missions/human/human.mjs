@@ -101,7 +101,7 @@ export async function openGame(o = {}) {
     await page.setViewportSize({ width: 192, height: 108 });
     return f;
   };
-  h.road = (a, b) => ev(([a, b]) => window.__H.road(a, b), [a, b]);
+  h.road = (a, b, k = 1) => ev(([a, b, k]) => window.__H.road(a, b, k), [a, b, k]);
   // נהיגה אל נקודה. מחזיר {why, ...}; נתקע — מנסה שוב ממסלול חדש, ורושם הערה
   h.driveTo = async (t, op = {}) => {
     const s = await h.status();
@@ -110,13 +110,14 @@ export async function openGame(o = {}) {
     let r, tot = 0, rs = null;
     const total = op.max || 60 * 300;
     // בנתחים של 20 שנ׳ — כדי למשוך אירועים בזמן
-    let rest = pts;
+    let rest = pts, q0 = s.p, slow = 0;
     for (;;) {
       r = await ev(([p, op]) => window.__H.drive(p, op), [rest, { boat, ...op, max: Math.min(1200, total - tot) }]);
       tot += r.ticks; rs = rs || r; await h.pull();
       if (r.why !== 'timeout' || tot >= total) break;
       const q = (await h.status()).p;
-      rest = boat ? await ev(([a, b]) => window.__H.waterPath(a.x, a.z, b.x, b.z), [q, t]) : op.pts || (await h.road(q, t));
+      slow = Math.hypot(q.x - q0.x, q.z - q0.z) < 25 ? slow + 1 : 0; q0 = q; // 20 שנ׳ כמעט בלי להתקדם — מאחורי שורה של חונים
+      rest = boat ? await ev(([a, b]) => window.__H.waterPath(a.x, a.z, b.x, b.z), [q, t]) : op.pts || (await h.road(q, t, slow ? 0.25 : 1));
     }
     log(`      ${boat ? 'שיט' : 'נהיגה'} → ${Math.round(t.x)},${Math.round(t.z)}: ${r.why}, ${Math.round(tot / 60)} שנ׳, שיא ${r.maxK} קמ"ש, מכות ${r.hits}, נזק ${Math.round(r.dmg * 100)}%${r.revs ? ', רוורס ×' + r.revs : ''}`);
     if (r.why === 'stuck') h.note(`נתקע בנהיגה ב-(${r.x},${r.z}) בדרך ל-(${Math.round(t.x)},${Math.round(t.z)})`);

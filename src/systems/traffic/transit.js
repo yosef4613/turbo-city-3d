@@ -1094,6 +1094,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     busAcc,
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
+    makeShip: (kind, name, liv) => shipMesh(kind, name, liv), // אונייה לסצנה של סיפור: מי שביקש מזיז ומסיר אותה
     counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {

@@ -446,7 +446,7 @@ const ss_cut = {
     const U = api(E, 'ui');
     if (!st.t) { U.fade(true, 450); lockPlayer(E, true); }
     const t0 = st.t; st.t += dt;
-    if (t0 < 0.6 && st.t >= 0.6) { const c = api(E, 'core'), n = c.time ? c.time() : null; if (s.tod) { let d = n && s.tod <= n.tod ? n.day + 1 : undefined; if (d && (d - 1) % 7 === 6) d++; c.setTime(s.tod, d); } if (s.to) { const q = E.place(s.to, 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); } }
+    if (t0 < 0.6 && st.t >= 0.6) { const c = api(E, 'core'), n = c.time ? c.time() : null; if (s.tod) { let d = n && s.tod <= n.tod ? n.day + 1 : undefined; if (d && (d - 1) % 7 === 6) d++; c.setTime(s.tod, d); } if (s.to) { const q = E.place(s.to, 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); if (s.car && !E.pos().vid) { const vid = E.ensureRole(M, s.car, q); if (vid) { V(E).teleport(vid, { x: q.x, z: q.z, heading: s.to.h ?? (q.heading || 0) }); E.api('player').enter(vid, true); } } else if (s.to.h != null && E.pos().vid) V(E).teleport(E.pos().vid, { x: q.x, z: q.z, heading: s.to.h }); } }
     if (t0 < 1.3 && st.t >= 1.3) { U.fade(false, 700); lockPlayer(E, false); }
     return st.t > 1.9 ? 'done' : null;
   },
@@ -515,7 +515,7 @@ export const HOOKS = {
   'ss_gemach.last': { enter(M, s, st, E) { dusk(16.7).enter(M, s, st, E); const p = E.pos(), q = E.shoulder(E.place(s.near, 'road'), 2), vid = M.vehicles.gemach_van; if (vid && E.vehicle(vid) && D(E.vehicle(vid), p) > 90) V(E).teleport(vid, { x: q.x, z: q.z, heading: q.heading || 0 }); else E.ensureRole(M, 'gemach_van', q); } },
 };
 
-let CTX = null, HOLD = 0;
+let CTX = null, HOLD = 0, BIN = null;
 // "התרופה מהאוויר" נפתחת רק כשיש טיסה במשחק (vehicles.air)
 export const WORLD = {
   init(ctx) { CTX = ctx; },
@@ -527,6 +527,8 @@ export const WORLD = {
     try { const a = CTX.api('missions').active(); if (a && a.id === 'ss_gemach' && !condOk('@g:ss_gemach.on')) CTX.api('missions').setFlag('ss_gemach.on', true); } catch { /* */ }
     // "תחזיק לו את היד": היד של חזקי נשארת על היד של בנימין עד סוף הסצנה
     try { const a = CTX.api('missions').active(), q = a && a.id === 'ss_air' && /heal[AB]$/.test(String((a.step && a.step.id) || a.step || a.stepId || '')) ? CTX.api('npc') : null; HOLD = q ? HOLD + 0.5 : 0; if (HOLD > 4.5 && q.get('ss_chezki')) q.gesture('ss_chezki', 'clasp', 1.2); } catch { /* */ }
+    // אילן מחזיק את המשקפת כל השיחה, עד שמחליטים איפה היא תהיה
+    try { const a = CTX.api('missions').active(), on = !!a && a.id === 'ss_z_binoc' && /\.(ilan|choice)$/.test(String(a.stepId || '')), N = CTX.api('npc'), g = on && N.get('ss_zilan'); if (g && BIN !== g) { BIN = g; N.hold('ss_zilan', makeProp('binoculars').group); } else if (!on && BIN) { if (N.get('ss_zilan') === BIN) N.hold('ss_zilan', null); BIN = null; } } catch { /* */ }
     // הערב שאחרי הסיפור: דודי חוזר לתחנה רק מהיום הבא (הדגל ss_station.day2)
     try { const m = CTX.api('missions'), day = CTX.clock.day; if (m.isDone('ss_station') && !condOk('@g:ss_station.day2')) { if (!condOk('@g:ss_station.endday')) m.setFlag('ss_station.endday', day); else if (condOk('@g:ss_station.endday!=' + day)) m.setFlag('ss_station.day2', true); } } catch { /* */ }
     // נוסע שירד מהרכב (rider_X) ואותה דמות שעולה לסצנה (X) — שלא ייראו שניים

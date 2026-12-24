@@ -227,14 +227,14 @@ window.__mkH = (net) => {
   const look = (tx, tz, n = 40) => { mouseHold(true); for (let i = 0; i < n; i += 4) { const p = P.position(), dy = wrap(hd(tx - p.x, tz - p.z) - camYaw()); mouse(dy / 0.0028 * 0.4, 0); T.step(4); } mouseHold(false); };
 
   // המסלול על הכבישים, בהיסט לנתיב הימני
-  function road(a, b) {
+  function road(a, b, k = 1) { // k: כמה ימינה מהאמצע (1 — כרגיל; פחות — עוקפים שורה של חונים)
     const r = net.route(a, b);
     const pts = r && r.length ? r.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.z])) : [[a.x, a.z]];
     if (pts.length < 2) pts.push([b.x, b.z]);
     const out = [];
     for (let i = 0; i < pts.length; i++) {
       const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const c = net.nearest(pts[i][0], pts[i][1], { maxDist: 30 }), w = c ? (net.classes[c.cls] || {}).width || 8 : 0, off = Math.min(4.5, w * 0.22);
+      const c = net.nearest(pts[i][0], pts[i][1], { maxDist: 30 }), w = c ? (net.classes[c.cls] || {}).width || 8 : 0, off = Math.min(4.5, w * 0.22) * k;
       out.push([pts[i][0] - ((q[1] - p[1]) / L) * off, pts[i][1] + ((q[0] - p[0]) / L) * off]);
     }
     const e = out[out.length - 1];
