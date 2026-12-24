@@ -351,8 +351,13 @@ export function sitPose(p, steer, t, rig, wheelA, acc = 0, lat = 0) {
     if (r.bar) {
       // כידון: האצבעות סביב הידית, הכף מלמעלה, האגודל פנימה
       gripBar(p, K, 1, K.sx * r.bar.hw, r.bar.y, r.bar.z + K.sx * steer * 0.06, 0, -0.45, -0.893, -K.sx, 0, 0, 0.85, K.sx * 0.35);
+    } else if (r.tiller) {
+      // סירת גומי: יד שמאל על ידית המנוע שמאחור, ימין נחה על הברך
+      if (i) { putHand(p, K, 1, 0.17, 0.56, r.hipZ - 0.33, 0.3); aimHand(p, K, 1, -0.1, -0.2, -0.97, 0, -1, 0.15); fingers(p, K, 1, 0.3, 0.3, 0); }
+      else gripBar(p, K, 1, r.tiller[0] - steer * 0.08, r.tiller[1], r.tiller[2], -0.8, -0.6, 0, 0, 0, -1, 0.85, -0.2);
     } else wheelHand(p, K, a, r);
   }
+  if (r.tiller) { p.sy += 0.16; p.cy += 0.12; p.ny -= 0.14; p.hdy -= 0.14; }
   if (r.bar) {
     // רכיבה: גוף קדימה אל הכידון, רגליים על המדרסים
     const l = r.bar.lean + 0.5 * smooth(-0.58, -0.72, r.bar.z); p.hp = l * 0.5; p.sp = l * 0.35 + 0.04 + fA * 0.4; p.cp = l * 0.25 + 0.04; p.np = -l * 0.2; p.hdp = -l * 0.7 - 0.04;

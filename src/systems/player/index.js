@@ -284,6 +284,17 @@ export default function createPlayer() {
   }
 
   const isBoat = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'boat'; };
+  // r5-boats: סירה גדולה — המרכז שלה רחוק מהמזח (יאכטה 18 מ' — 9 מ' ויותר): הקרובה שהדופן שלה עד 2.4 מ' מיוסף
+  function boatBeside() {
+    let best = null, bd = 2.4;
+    for (const o of V().list()) {
+      if (o.driver !== 'none' || (V().isLocked && V().isLocked(o.id)) || (o.x - foot.x) ** 2 + (o.z - foot.z) ** 2 > 225 || !isBoat(o)) continue;
+      const sp = V().spec(o.type), c = Math.cos(o.heading), s = Math.sin(o.heading), dx = foot.x - o.x, dz = foot.z - o.z;
+      const d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - sp.w / 2), Math.max(0, Math.abs(-dx * s + dz * c) - sp.len / 2));
+      if (d < bd) { bd = d; best = o.id; }
+    }
+    return best;
+  }
   // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
   const dry = (x, z, y) => ground(x, z, y) > (W().waterLevel() || 0) + 0.05; // (r4-bridges) y — גובה הסירה: סיפון שמעליה הוא לא חוף
   // נקודת יבשה ליד הסירה (עד 9 מ' מהדופן) — לשם יורדים. אין — null
@@ -291,11 +302,13 @@ export default function createPlayer() {
   const PIER_UP = 1.4;
   function landNear(v) {
     const top = v.y + PIER_UP;
-    for (let r = 1.5; r <= 10; r += 0.75) {
+    const sp = specOf(v.type) || { len: 6 }, c = Math.cos(v.heading), s = Math.sin(v.heading), far = Math.max(10, sp.len / 2 + 2.6); // r6-moored: יאכטה ארוכה שהחרטום שלה אל הרציף
+    for (let r = 1.5; r <= far; r += 0.75) {
       let best = null;
       for (let k = 0; k < 24; k++) {
         const a = v.heading + (k / 24) * Math.PI * 2;
         const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
+        if (r > 10 && Math.abs((x - v.x) * c + (z - v.z) * s) > sp.w / 2 + 2.6) continue;
         if (dry(x, z, top)) { const d = Math.hypot(x - v.x, z - v.z); if (!best || d < best.d) best = { x, z, d }; }
       }
       if (best) {
@@ -423,8 +436,9 @@ export default function createPlayer() {
       land = landNear(v);
       if (!land) {
         pendingExit = false;
-        if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
-        ctx.emit('player:exit-blocked', { vid: old, reason: 'water' });
+        const ev = { vid: old, reason: 'water', handled: false }; // handled — מערכת אחרת טיפלה (boats: איש המעגן קושר את הסירה במקום שלה)
+        ctx.emit('player:exit-blocked', ev);
+        if (!ev.handled && simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
         return false;
       }
     }
@@ -549,7 +563,7 @@ export default function createPlayer() {
     const sp = specOf(car.type || 'van');
     clearSpot(pose, sp ? sp.len : 4.6);
     const dmg = Number(car.damage) || 0;
-    const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined });
+    const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined, custom: car.custom || undefined });
     // רכב הרוס — נטען פגוע קשה אבל נוסע (אחרת הטעינה מתחילה ברכב שלא זז)
     if (id && dmg > 0 && V().setDamage) V().setDamage(id, Math.min(0.85, dmg));
     if (id) lastVid = id;
@@ -1196,8 +1210,10 @@ export default function createPlayer() {
           const o = bikeOffer();
           let id = o && o.vid;
           if (o && o.rack != null) id = ctx.api('city').bikeRackTake(o.rack); // הזוג נעלם מהמתקן ואופניים אמיתיים במקומו — באותו צעד
-          if (!id) id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable);
-          if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
+          if (!id) id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside() || ctx.api('moored').take(foot.x, foot.z, foot.y); // r6-moored: סירה חונה הופכת לרכב כשעולים עליה
+          const lk = id && V().moored ? V().moored(id) : null;
+          if (lk && lk.lock) ctx.api('ui').toast(lk.lock, { kind: 'info', icon: 'anchor', ms: 2600 }); // r5-boats: סירה למכירה / בעבודה
+          else if (id) enter((V().towedBy && V().towedBy(id)) || id); // רכב שמחובר לגרר לא נכנסים אליו — E לידו מכניס לגרר
         }
       }
       // (r6-bikes) "E — לרכוב על האופניים"

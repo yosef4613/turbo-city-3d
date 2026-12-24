@@ -9,6 +9,7 @@ import { villaJobs } from './villas.js';
 import { lightJobs } from './light.js'; // פנס המפרץ
 import { resortJobs } from './resort.js'; // המלון, המרינה והשער
 import { build as buildRamp } from './ramp.js';
+import { MOOR, moorPart } from '../../../shared/moorings.js'; // r6-moored
 import { westGround, westProps } from './west.js'; // הרחבה המערבית: מסלול הנחיתה ומרפסת התצפית
 
 const VIS = { high: 800, medium: 620, low: 420 }; // פרטים קטנים (villas וכו') — מרחק התצוגה של גוש
@@ -44,11 +45,12 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     yield;
     const m = new THREE.Mesh(geo, j.mat);
     m.name = 'city-island-' + j.name + (j.mat === mats.ground ? '-ground' : '');
+    if (j.parts) for (const [id, a, b] of j.parts) moorPart(id, 'near', geo, a, b);
     m.matrixAutoUpdate = false;
     m.receiveShadow = true; m.castShadow = !!j.shadow;
     m.userData.tcShadowSet = true;
     root.add(m);
-    chunks.push({ mesh: m, x: j.x, z: j.z, r: j.r, vis: j.vis || 0, shadow: !!j.shadow });
+    chunks.push({ mesh: m, x: j.x, z: j.z, r: j.r, vis: j.vis || 0, shadow: !!j.shadow, parts: j.parts });
   }
   let cur = null;
   const work = (deadline) => {
@@ -78,7 +80,7 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     },
     dispose() {
       dead = true;
-      for (const c of chunks) { root.remove(c.mesh); c.mesh.geometry.dispose(); }
+      for (const c of chunks) { root.remove(c.mesh); c.mesh.geometry.dispose(); if (c.parts) for (const p of c.parts) { const s = MOOR.get(p[0]); if (s) s.parts.delete('near'); } }
       chunks.length = 0;
     },
   };

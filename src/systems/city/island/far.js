@@ -10,6 +10,8 @@ import { buildGround } from './ground.js';
 import { buildBridge } from './bridge.js';
 import { MASS, villaLooks } from './villaspec.js';
 import { lotFrame, frameXZ } from './decks.js';
+import { FAR_PARTS } from './resort.js';
+import { moorPart } from '../../../shared/moorings.js'; // r6-moored
 
 export function farMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -72,6 +74,7 @@ export function buildFar(D, extra = []) {
   for (const fn of extra) fn(g);
   buildBridge(g, D, { far: true });
   const mesh = new THREE.Mesh(g.build(), farMaterial());
+  for (const [id, a, b] of FAR_PARTS) moorPart(id, 'far', mesh.geometry, a, b);
   mesh.name = 'city-island-far';
   mesh.matrixAutoUpdate = false;
   mesh.castShadow = false; mesh.receiveShadow = false;

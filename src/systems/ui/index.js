@@ -341,7 +341,11 @@ export default function create() {
     return true;
   }
   // הנחיה אחת על המסך: של מערכת אחרת (ui.prompt — דלת הבית, הטרמינל) ואם אין — של תפריט המקום ("F — המוסך של טורבו")
-  function applyPrompt() { if (hud) hud.setPrompt(st.extPrompt || (places && places.prompt()) || st.lowPrompt || null); }
+  // soft (r6-moored: "E — לעלות על הסירה") — לא מסתירה את ההנחיה של המקום (F), אלא נוספת אליה
+  function applyPrompt() {
+    const x = st.extPrompt, q = (!x || x.soft) && places ? places.prompt() : null;
+    if (hud) hud.setPrompt(x && q ? { ...q, sub: (q.sub ? q.sub + ' · ' : '') + 'E — ' + x.text } : x || q || st.lowPrompt || null);
+  }
   // מה F יעשה עכשיו ליד מקום: תפריט המקום, או ההנחיה של מערכת אחרת עם F (דלת הבית, הטרמינל) — לשורת המקשים ול-missions
   function placeNear() {
     const x = st.extPrompt;
@@ -814,7 +818,7 @@ export default function create() {
         phone,
         applyPrompt,
         on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); },
-        state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt, sub: !!(subEl && subEl.classList.contains('on')) }),
+        state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt && !st.extPrompt.soft, sub: !!(subEl && subEl.classList.contains('on')) }),
       });
       U.placeNear = () => placeNear();
       subWho = h('span', { class: 'who' });

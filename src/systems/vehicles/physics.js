@@ -74,8 +74,9 @@ export function derive(info, upg = {}) {
   const big = info.kind === 'bus' || info.kind === 'truck' || m > 3000;
   const sporty = info.power / m > 0.17;
   const eng = upg.engine || 0, brk = upg.brakes || 0, grp = upg.grip || 0, nit = upg.nitro || 0;
-  const P = info.power * 1000 * (1 + 0.1 * eng); // היה 0.06: רמה 1 קיצרה 0–100 ב-5% בלבד (8.98→8.53 שנ') — לא מורגש. כמו econ.json upgrades
-  const vmax = info.vmax * (1 + 0.025 * eng);
+  const tu = boat && upg.tune ? upg.tune : null; // r5-boats: סירה של השחקן — השדרוגים שלה (vehicles.tuneBoat) ולא של מוסך המכוניות
+  const P = tu ? info.power * 1000 * tu.a : info.power * 1000 * (1 + 0.1 * eng); // היה 0.06: רמה 1 קיצרה 0–100 ב-5% בלבד (8.98→8.53 שנ') — לא מורגש. כמו econ.json upgrades
+  const vmax = tu ? info.vmax * tu.v : info.vmax * (1 + 0.025 * eng);
   const Crr = boat ? 0 : 0.012;
   const eta = 0.9;
   // (r6-bikes) אופניים: הכוח מהדוושות (stepFull) — התנגדות אוויר אמיתית, כדי שבירידה יתגלגלו מהר יותר
@@ -884,7 +885,9 @@ function stepBoat(v, dt, E, ctl) {
     const inW = wet > 0 ? wet / BUOY.length : 0;
     if (inW > 0) {
       // התנגדות המים: קטנה קדימה, גדולה לצדדים (שדרית), ריסון אנכי
-      const cdF = (s.P * s.eta) / (s.vmax ** 3);
+      // r5-boats: סירות החנות — בלי שההתנגדות הקווית תגזול מהמהירות של הקטלוג, היגוי לפי הגודל (יאכטה איטית, אופנוע ים חד) ונטייה בפנייה
+      const cdF = info.shop ? Math.max((0.2 * s.P * s.eta) / (s.vmax ** 3), ((s.P * s.eta) / s.vmax - s.m * 0.05 * s.vmax) / (s.vmax * s.vmax)) : (s.P * s.eta) / (s.vmax ** 3);
+      const tk = info.shop ? Math.max(info.turnK, 0.75) + (info.turnK - Math.max(info.turnK, 0.75)) * clamp(Math.abs(vf) / 7, 0, 1) : 1;
       _F.addScaledVector(fwd, -cdF * vf * Math.abs(vf) * inW - s.m * 0.05 * vf * inW);
       _F.addScaledVector(right, -s.m * (0.9 * vr + 0.25 * vr * Math.abs(vr)) * inW);
       _F.addScaledVector(up, -s.m * 0.8 * vu * inW);
@@ -896,6 +899,13 @@ function stepBoat(v, dt, E, ctl) {
         if (ctl.thr > 0) thrust = (ctl.thr * s.P * s.eta) / Math.max(2.5, Math.abs(vf)) * (ctl.boost && v.nitro > 0.01 && v.dir > 0 ? 1.5 : 1) * (v.dir < 0 ? -0.45 : 1);
         if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * clamp(vf / 0.5, -1, 1);
       }
+      // r5-boats: מפרשית — הדחף לפי הזווית לרוח (E.wind — לאן היא נושבת). מהצד הכי מהר, נגד הרוח רק מנוע העזר; והיא נוטה לצד שאליו הרוח דוחפת
+      if (info.sail && E.wind) {
+        const hs = Math.hypot(fwd.x, fwd.z) || 1, along = (fwd.x * E.wind.x + fwd.z * E.wind.z) / hs, side = (right.x * E.wind.x + right.z * E.wind.z) / hs;
+        const up1 = clamp((along + 0.92) / 0.45, 0, 1), k = 0.12 + 0.88 * up1 * (1 - 0.3 * clamp(along, 0, 1)) * (0.6 + 0.4 * E.wind.k);
+        if (thrust > 0) thrust = Math.min(thrust, s.m * 1.5) * Math.max(k, 0.45 * clamp(3 - Math.abs(vf), 0, 1)); // r6-moored: עד 2–3 מ"ש מנוע העזר דוחף גם נגד הרוח — אחרת לא יוצאים מהמעגן
+        v._wind = side; _T.addScaledVector(fwd, side * s.I[2] * 0.55 * (0.5 + 0.5 * E.wind.k) * (0.35 + 0.65 * clamp(Math.abs(vf) / 3, 0, 1)) * inW);
+      }
       thrust = clamp(thrust, -s.m * 3, s.m * 6);
       // מהירות מרבית זמנית (vehicles.setSpeedCap — 5 קשר במרינה): מעליה אין דחף, והסירה מואטת ברכות
       if (v.cap > 0 && Math.abs(vf) > v.cap) { if (thrust * vf > 0) thrust = 0; _F.addScaledVector(fwd, -s.m * 1.1 * (vf - sgn(vf) * v.cap) * inW); }
@@ -903,12 +913,14 @@ function stepBoat(v, dt, E, ctl) {
       // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף
       const steer = clamp(v.controls.steer || 0, -1, 1);
       // b.turn (סירות הדיג, מנוע חיצוני): קצב הסיבוב המלא ברד'/שנ', כבר מ-28% מהמהירות — פנייה הדוקה בשיט איטי (מקור: 074a physics, auth)
-      const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60;
-      const yawT = -steer * s.I[1] * yaw * sgn(vf || 1) * inW;
+      const yaw = b.turn ? 1.4 * b.turn * clamp(Math.abs(vf) / (0.28 * s.vmax), 0, 1) + 0.05 * Math.abs(thrust) / s.m : 0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60
+        // r6-moored: סירות החנות — בשיט איטי המנוע מסובב אותן הדוק (יציאה מבין הרציפים), ומ-4 עד 9 מ"ש זה נעלם
+        + (info.shop ? 0.75 * Math.max(info.turnK, 0.75) * clamp(Math.abs(vf) / 1.2, 0, 1) * clamp((9 - Math.abs(vf)) / 5, 0, 1) : 0);
+      const yawT = -steer * tk * s.I[1] * yaw * sgn(vf || 1) * inW;
       _T.addScaledVector(up, yawT);
       _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
       // נטייה פנימה בפנייה והרמת חרטום במהירות
-      _T.addScaledVector(fwd, steer * s.I[2] * 0.012 * Math.abs(vf) * inW);
+      _T.addScaledVector(fwd, steer * s.I[2] * (info.jet ? 0.075 : info.shop ? 0.028 : 0.012) * Math.abs(vf) * inW);
       // בגל־על: מדרון הגל דוחף את הסירה (במורד מאיצים, במעלה מאטים), והים הגבוה בולם אותה (~34 קמ"ש בגל של 2 מ').
       // v._sea — גובה הגל בזמן האחרון; בים רגוע 0, ואז שום דבר כאן לא רץ
       if (E.swell || E.sea) {
