@@ -57,7 +57,8 @@ export const nextFrame = () => new Promise((r) => {
   setTimeout(f, 120);
 });
 
-const CLOSE = Symbol('close'), GAP = Symbol('gap');
+const CLOSE = Symbol('close');
+export const GAP = Symbol('gap');
 
 // השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר). מחושב פעם אחת לפריים, לכל המקומות
 let drvAt = -1e9, drv = false, moveAt = -1e9;

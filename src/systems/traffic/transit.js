@@ -509,7 +509,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // אוניית הנוסעים "כוכב הים" וספינת הרכבים "גלי הכרמל" (חולפות בים), המכמורות "הדולפין" ו"הכריש" וסירת הדייגים,
   // המעבורת לאי, הגוררות "עוז", "איתן" ו"גבור" שמלוות את האוניות הגדולות פנימה והחוצה, וסירת הנתב.
   let atlas = null;
-  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) ? null : () => ctx.api('render').renderer() });
+  const shipAtlas = () => createShipAtlas({ getRenderer: (ctx.sync ?? ctx.test) && !ctx.params.has('run') ? null : () => ctx.api('render').renderer() });
   function shipMesh(kind, name, liv) {
     if (!atlas) atlas = shipAtlas();
     const q = buildShipQ(kind, name, atlas, liv || 0);

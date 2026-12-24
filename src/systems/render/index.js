@@ -25,6 +25,7 @@ import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
 import { uploadGeometry } from '../../core/interior_loader.js';
+import { uploadLate } from '../../core/late_textures.js';
 import { warmTreeBake } from '../world/vegetation.js';
 import { precompile, waitPrograms, warmDraw, drawables, submitOnly, DRAW_LATE } from './precompile.js';
 import { buildName } from '../../core/blackbox.js';
@@ -1118,6 +1119,7 @@ export default function createRender() {
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);
       ctx.on('settings:changed', onSettings);
       ctx.on('clock:phase', () => { envDirty = true; });
+      if (!(ctx.sync ?? ctx.test) || ctx.params.has('run')) ctx.on('core:ready', () => setTimeout(() => uploadLate(renderer, scene).catch((e) => ctx.warn('אטלסים מאוחרים', e && e.message)), 1000));
       ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
       ctx.on('core:mode', (e) => { if (e && e.mode === 'play') beforePlay(); });
       ctx.on('world:loaded', () => {
