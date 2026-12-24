@@ -36,7 +36,8 @@
 | במקשים בלבד, m21–m30 | `tests/missions/play_ch56.mjs` |
 | המירוץ של m20: נהג רגיל, מחשב חלש ונהג לא מדויק | `tests/missions/race_win.mjs` |
 | הדג הראשון ב-m12 בחמישה סוגי שחקנים, ופרסי הדיג בסיפור | `tests/missions/fish_story.mjs`, `fish_links.mjs` |
-| שבת, XP מהסיפור, ירידה מהסירה | `tests/missions/shabbat.mjs` |
+| שבת | `tests/missions/shabbat.mjs` (מכונה 90) |
+| ירידה מהסירה, הדרגה בסוף כל פרק | `tests/missions/ashore.mjs` |
 | "נסה שוב" אחרי שני כישלונות | `tests/missions/ease.mjs` |
 | כרטיס השיחה: מי מדבר, ובלי לגלות את ההמשך | `tests/missions/call_card.mjs` |
 | "נסה שוב" ויציאה ממצבים תקועים | `tests/player/unstuck.mjs` |

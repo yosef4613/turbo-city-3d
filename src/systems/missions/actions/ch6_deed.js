@@ -1228,6 +1228,8 @@ function m27Build(k) {
     return best && spot(best.r, best.f);
   }
   const wheelAt = (i) => { const w = wp[i]; return w ? spot(w.x + Math.sign(w.x) * 0.85, w.f) : spot(1.9, 0); };
+  // הרכב שהגיעו בו עמד בתוך חצר הבנייה, צמוד לשלדה, ולא היה איך להגיע אליה (במתחם, אחרי g4): הוא חוזר אל הכביש
+  const clearYard = () => { for (const v of (k.V.list ? k.V.list() : []).filter((o) => o.id !== vid && dist(o, Y) < 8)) { try { k.V.respawnNear(v.id, spot(0, 14)); } catch { /* */ } } };
   const STEPS = [
     { id: 'frame', at: () => spot(-2.15, 0.2), begin() { crew([1.9, -1.4], [1.9, 1.3]); hold = k.holdF({ at: STEPS[0].at(), r: 2.0, sec: 3.4, label: 'הורד את השלדה על המעמדים', pose: 'pull', onProgress: (q) => { slide = q; }, onDone: next }); } },
     { id: 'wheels', at: () => wheelAt(wheels), begin() { say2('wheels'); crew([3.4, 0.3], [-3.4, 3.2]); }, press() { if (busy) return true; busy = 0.95; k.pose('work'); k.lock(true); k.sound('clank'); k.after(0.5, () => { wheels++; pop = 1; k.sound('clank'); }); k.after(0.95, () => { busy = 0; k.pose(null); k.lock(false); if (wheels >= 4) next(); k.dirty(); }); return true; }, label: () => `הברג גלגל ${Math.min(4, wheels + 1)} מתוך 4` },
@@ -1310,7 +1312,7 @@ function m27Build(k) {
       needle += dt; pop = Math.max(0, pop - dt * 4);
       if (turboIn) turboIn = Math.min(1, turboIn + dt * 2);
       if (st.phase === 'end') return 'done';
-      if (cur < 0) { st.req = p.vid && p.kmh < 8 && dist(p, Y) < 40 ? { foot: true } : dist(p, Y) > 70 ? { vehicle: true } : null; if (!p.vid && dist(p, Y) < 9) { cur = 0; STEPS[0].begin(); go('frame'); } k.look('shabtai', { x: p.x, z: p.z }); k.look('yoni', { x: p.x, z: p.z }); return 'hold'; }
+      if (cur < 0) { st.req = p.vid && p.kmh < 8 && dist(p, Y) < 40 ? { foot: true } : dist(p, Y) > 70 ? { vehicle: true } : null; if (!p.vid && dist(p, Y) < 9) { cur = 0; clearYard(); STEPS[0].begin(); go('frame'); } k.look('shabtai', { x: p.x, z: p.z }); k.look('yoni', { x: p.x, z: p.z }); return 'hold'; }
       st.req = start ? null : { foot: true };
       if (start) { start += dt; for (const q of smoke) q.t += dt; }
       if (st.phase === 'turbo' && Math.floor((needle - dt) * 8) !== Math.floor(needle * 8)) k.dirty();

@@ -279,7 +279,7 @@ try {
     const r = await page.evaluate(() => {
       const T = window.__TC3D, M = T.api('missions'), C = T.api('core');
       window.__syn.foot(-30, 116);
-      const tries = (tod, day) => { let n = 0; for (let i = 0; i < 40; i++) { C.setTime(tod, day); if (M.active()) { M.abort(); T.step(2); } if (!M.startJob('taxi')) continue; const o = JSON.stringify([M.active(), M.brief()]); if (/בית הכנסת הגדול/.test(o)) n++; } if (M.active()) { M.abort(); T.step(2); } return n; };
+      const tries = (tod, day) => { let n = 0; for (let i = 0; i < 40; i++) { C.setTime(tod, day, true); if (M.active()) { M.abort(); T.step(2); } if (!M.startJob('taxi')) continue; const o = JSON.stringify([M.active(), M.brief()]); if (/בית הכנסת הגדול/.test(o)) n++; } if (M.active()) { M.abort(); T.step(2); } return n; };
       return { week: tries(18.5, 9), fri: tries(18.5, 13), late: tries(17.2, 13), sat: tries(18.5, 14) };
     });
     ok('בערב של יום חול — המונית מציעה גם נסיעה לבית הכנסת הגדול', r.week > 0, JSON.stringify(r));

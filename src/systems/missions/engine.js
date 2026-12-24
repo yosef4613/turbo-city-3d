@@ -577,7 +577,7 @@ export function createEngine(ctx, story, acts) {
   const flow = createFlow({
     story: () => (M || retry ? null : storyAvail.find((a) => a.kind === 'story') || null),
     start: (id) => start(id),
-    calm: () => { const w = crewQuiet(); if (w === 'talk' || w === 'voice') return 'talk'; return w || (lapse ? 'time' : ''); },
+    calm: () => { const w = crewQuiet(); if (w === 'talk' || w === 'voice') return 'talk'; return w || (lapse || ctx.clock.gate ? 'time' : ''); }, // gate: רגע לפני כרטיס השבת
     talking: () => comms.busy() || !!npcConv || director(),
     pos: () => pos || readPos(),
     startR2: (a) => startR2(a, env()),
@@ -1910,6 +1910,7 @@ export function createEngine(ctx, story, acts) {
       retry = null;
     },
     // "הצוות מדבר": אירועי המשחק (index.js מעביר)
+    free: () => !cutting && !lapse && !retry && !crewQuiet(), // אין משימה, שיחה, עבודה או קטע (כרטיס השבת)
     crewEvent: (type, e) => crewSafe(() => crew.event(type, e)),
     // לבדיקות
     _debug: { scenes, defs, side, sides, env, place, defOf, comms, crew: () => crew },

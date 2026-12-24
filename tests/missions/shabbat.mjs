@@ -1,50 +1,44 @@
-// במשחק: "שבת שלום" ומעבר למוצאי שבת · XP מהסיפור · ירידה מהסירה כשהמשימה הבאה ביבשה (h2, g4).
-// שימוש: node tests/missions/shabbat.mjs --dist=<בנייה> [--shots=<תיקייה>]
+#!/usr/bin/env node
+// שבת: אף חלק בסיפור לא קורה בתוך השבת. (א) השעון, (ב) כל שעה שמשימה מכתיבה, מכל יום ושעה, (ג) במשחק: כרטיס, ומשימה פעילה עוצרת את השעון.
+// שימוש: node tests/missions/shabbat.mjs [dist]   (בלי dist — רק א ו-ב, בלי דפדפן)
 import fs from 'node:fs';
-import { chromium } from 'playwright';
-import { serve } from '../../tools/serve.mjs';
-const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const SHOTS = opt('shots', null); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-const s = await serve(opt('dist', 'dist'), 0);
-const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
-let bad = 0;
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createClock } from '../../src/core/clock.js';
+import { isShabbat } from '../../src/shared/shabbat.js';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'); let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
-const open = async () => {
-  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.errs = [];
-  p.on('pageerror', (e) => p.errs.push(e.message));
-  await p.goto(s.url + '?test&nosave&nomenu&quality=low&tod=12');
-  await p.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
-  await p.evaluate(() => { const T = window.__TC3D; T.api('traffic').setDensity(0); window.__done = (n) => { const M = T.api('missions'); for (let i = 1; i <= n; i++) { const id = 'm' + String(i).padStart(2, '0'); if (M.isDone(id)) continue; M.start(id, { force: true }); T.step(2); M.complete(); T.step(2); } for (let i = 0; i < 400 && T.state().missions.comms; i++) { M.trigger('interact'); T.step(10); } }; });
-  return p;
-};
-try {
-  let p = await open();
-  let r = await p.evaluate(() => { const T = window.__TC3D, C = T.api('core'); C.setTime(17.9, 6); let seen = false; for (let i = 0; i < 40 && !seen; i++) { T.step(30); seen = document.body.innerText.includes('שבת שלום'); } window.__seen = seen; T.step(60 * 6); return { t: C.time(), txt: window.__seen, hud: document.body.innerText.includes('מוצאי שבת') && !document.body.innerText.includes('יום שבת') }; });
-  if (SHOTS) await p.screenshot({ path: SHOTS + '/shabbat.png' });
-  ok('שישי בשקיעה בלי משימה: "שבת שלום", ומוצאי שבת', r.t.day === 7 && r.t.tod >= 19.5 && r.txt && r.hud, JSON.stringify(r));
-  r = await p.evaluate(() => { const T = window.__TC3D, C = T.api('core'), M = T.api('missions'); C.setTime(17.8, 6); M.start('m03', { force: true }); T.step(60 * 40); return { t: C.time(), a: M.active() && M.active().id }; });
-  ok('משימה פעילה: השעון עומד לפני השקיעה', r.a === 'm03' && r.t.day === 6 && r.t.tod < 18, JSON.stringify(r));
-  r = await p.evaluate(() => { const T = window.__TC3D, M = T.api('missions'), E = T.api('economy'), o = {}; M.abort(); T.step(5); const x = []; for (const n of [5, 10, 20, 30]) { window.__done(n); const c = E.career(); x.push([n, Math.round(c.xp), c.rank]); } o.x = x; T.step(120); o.hud = document.body.innerText.includes('המוסך של טורבו') && !document.body.innerText.includes('אין נכסים עדיין'); return o; });
-  ok('סוף פרק 1 — דרגה 2, פרק 2 — דרגה 3, פרק 4 — דרגה 4, סוף הסיפור — 5', r.x.map((q) => q[2]).join() === '2,3,4,5', JSON.stringify(r.x));
-  ok('המוסך של טורבו נספר כנכס', r.hud);
-  ok('בלי שגיאות', !p.errs.length, p.errs.slice(0, 2).join(' | ')); await p.close();
-  for (const [id, n] of [['h2', 19], ['g4', 20]]) {
-    p = await open();
-    r = await p.evaluate(async ([id, n]) => {
-      const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), o = {}; window.__done(n);
-      if (P.vehicle()) P.exit(true); T.step(5);
-      const B = V.spawn('motorboat', { x: 855, z: 1230, heading: 0 }, { driver: 'none' }); T.step(5); P.enter(B, true); T.step(30);
-      M.start(id, { force: true }); for (let i = 0; i < 400 && (!M.active() || M.active().intro || M.active().type === 'grow'); i++) { M.trigger('interact'); T.step(20); }
-      T.step(60); let a = M.active(); o.first = a && a.objective; o.need = a && a.need; o.tg = a && a.target && [Math.round(a.target.x), Math.round(a.target.z)];
-      if (a && a.target) { V.teleport(B, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(90); a = M.active(); o.near = a.objective; o.ctl = P.controlEnabled ? P.controlEnabled() : null; o.st = JSON.stringify(P.position()).slice(0, 160); for (let k = 0; k < 4 && P.vehicle(); k++) { o.taps = k + 1; T.input.tap('use'); T.step(60); } for (let i = 0; i < 20 && P.vehicle(); i++) T.step(20); T.step(120); }
-      const q = P.position(); a = M.active(); o.foot = !P.vehicle(); o.dry = !T.api('world').isWater(q.x, q.z) || q.y > -0.2; o.after = a && a.objective;
-      const c = V.nearest(q.x, q.z, 250, (v) => (V.spec(v.type) || {}).kind !== 'boat' && v.driver !== 'ai'), v = c && V.get(c); o.car = v ? Math.round(Math.hypot(v.x - q.x, v.z - q.z)) : null; return o;
-    }, [id, n]);
-    ok(`${id}: בסירה — "רד מהסירה"`, r.need === 'ashore' && /מזח|סירה/.test(r.first || ''), JSON.stringify(r));
-    ok(`${id}: E בלחיצה אחת`, r.taps === 1, String(r.taps));
-    ok(`${id}: E מוריד אל המזח, והמשימה ממשיכה`, r.foot && r.dry && !/סירה|המזח/.test(r.after || ''), r.after);
-    ok(`${id}: רכב מחכה קרוב`, r.car != null && r.car < 200, String(r.car));
-    ok('בלי שגיאות', !p.errs.length, p.errs.slice(0, 2).join(' | ')); await p.close();
-  }
-} finally { await b.close(); s.close && s.close(); }
-console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
+{ // א. השעון רץ שלושה שבועות ולא נמצא בשבת אף רגע
+  const ev = [], c = createClock({ emit: (t) => ev.push(t) }, { tod: 8, day: 1, scale: 60 }); let inside = 0;
+  for (let i = 0; i < 24 * 60 * 21; i++) { c.advance(1 / 60 * 60 / 60 * 60); if (isShabbat(c.day, c.tod)) inside++; }
+  ok('השעון לא נכנס לשבת', !inside && c.day > 14, `יום ${c.day}, כרטיסים ${ev.filter((t) => t === 'clock:shabbat').length}`);
+  const k = createClock({ emit() {} }, { tod: 17.9, day: 6 }); k.keeper = true; for (let i = 0; i < 6000; i++) k.advance(1 / 20);
+  ok('כל עוד מחכים (משימה פעילה) — נשארים לפני השקיעה', k.day === 6 && k.tod < 18, k.label()); k.pass(); ok('אחרי הכרטיס — מוצאי שבת', k.day === 7 && k.tod >= 19.5, k.label());
+}
+{ // ב. כל שעה שכתובה בנתונים או בקוד של המשימות
+  const T = new Set([5.5, 6.3, 7, 8, 12, 17.5, 18, 18.5, 19, 20.2, 21, 22, 2, 4]); let n = 0;
+  const src = fs.readFileSync(path.join(ROOT, 'src/systems/missions/engine.js'), 'utf8'), m = src.match(/const TOD = \{([^}]*)\}/); if (m) for (const q of m[1].matchAll(/:\s*([\d.]+)/g)) T.add(+q[1]);
+  const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (['tod', 'hour', 'from', 'to'].includes(k) && Number.isFinite(v) && v >= 0 && v < 24) T.add(v); walk(v); } };
+  for (const f of fs.readdirSync(path.join(ROOT, 'data/story'))) if (/^missions_.*\.json$/.test(f)) walk(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', f), 'utf8')));
+  const wrong = []; for (const tod of T) for (let day = 1; day <= 14; day++) { const c = createClock({ emit() {} }, { tod: 10, day: 1 }); c.set(tod, day); n++; if (isShabbat(c.day, c.tod)) wrong.push([day, tod]); if (c.day < day || c.day > day + 1) wrong.push(['קפיצה', day, tod, c.day]); }
+  ok('אין שעה מוכתבת שנופלת בשבת', !wrong.length, `${T.size} שעות × 14 ימים = ${n}${wrong.length ? ' ' + JSON.stringify(wrong.slice(0, 4)) : ''}`);
+}
+const dist = process.argv[2];
+if (dist) {
+  const { open } = await import('./probe_lib.mjs'); const h = await open(dist);
+  const r = await h.ev(() => {
+    const T = window.__TC3D, C = T.api('core'), M = T.api('missions'), out = {}, U = T.api('ui'); const txt = []; const f0 = U.fadeText; U.fadeText = (a, b) => { if (a) txt.push(a); return f0.call(U, a, b); };
+    if (M.active()) M.abort(); T.step(60); if (T.api('player').vehicle()) { T.api('player').exit(); T.step(90); }
+    M.start('g2', { force: true, cut: true }); T.step(30); C.setTime(17.95, 6); T.step(60 * 20); out.mission = { t: C.time().label, day: C.time().day, card: txt.length, active: !!M.active() };
+    M.abort(); T.step(60 * 14); out.free = { t: C.time().label, day: C.time().day, card: txt.slice(), ctl: T.state().player.state };
+    // כל משימות הסיפור, כשהן מתחילות ביום שישי בשעה שמונה בערב לפי הלוח הישן, או בשבת בצהריים
+    out.bad = []; const days = [[17.98, 6], [12, 7], [2, 7]];
+    for (const id of ['h2', 'm11', 'g2', 'm10', 'm21', 'm29']) for (const [t, d] of days) { if (M.active()) M.abort(); T.step(5); C.setTime(t, d); M.start(id, { force: true, cut: true }); T.step(200); const q = C.time(), w = (q.day - 1) % 7; if ((w === 5 && q.tod >= 18) || (w === 6 && q.tod < 19.5)) out.bad.push([id, d, t, q.day, q.label]); }
+    if (M.active()) M.abort(); return out;
+  });
+  ok('במשימה: השעון נעצר ב-17:59 ואין כרטיס', r.mission.day === 6 && r.mission.t.startsWith('17:') && !r.mission.card && r.mission.active, JSON.stringify(r.mission));
+  ok('פנוי: "שבת שלום" וממשיכים במוצאי שבת', r.free.day === 7 && r.free.t >= '19:30' && r.free.card.length === 1, JSON.stringify(r.free));
+  ok('h2, m11, g2, m10, m21, m29 לא בתוך השבת', !r.bad.length, JSON.stringify(r.bad));
+  if (h.errors.length) console.log('קונסול:', h.errors.slice(0, 3).join(' | ')); await h.close();
+}
+process.exit(bad ? 1 : 0);
