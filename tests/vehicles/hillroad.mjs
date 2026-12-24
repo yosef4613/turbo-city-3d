@@ -46,6 +46,20 @@ for (let i = 0; i < R.length; i += 4) axis.push([R[i], R[i + 1]]);
   }
   ok('הרחובות שיוצאים מהדרך: עד 28%, או לא יותר ממה שהיה', n > 4 && !bad.length, bad.join(' · ') || `${n} רחובות`);
 }
+{ // הנסיעה חלקה: בלי גל ובלי בליטה לאורך הנתיבים (הגרסה הראשונה: גל כל 4 מ' בדרך, ובליטה בראש רחוב העננים שהעיפה מכונית)
+  const bend = (pts, off) => {
+    let L = [], worst = 0, at = '';
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; for (let s = 0; s < l; s += 0.5) L.push([a[0] + tx * s - tz * off, a[1] + tz * s + tx * off]); }
+    for (let n = 0; n < 40; n++) for (let i = 1; i + 1 < L.length; i++) L[i] = [(L[i - 1][0] + 2 * L[i][0] + L[i + 1][0]) / 4, (L[i - 1][1] + 2 * L[i][1] + L[i + 1][1]) / 4];
+    const U = [L[0]]; let need = 1; // צעדים שווים של מטר
+    for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let s = 0; while (l - s >= need) { s += need; U.push([a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l]); need = 1; } need -= l - s; }
+    const H = U.map((p) => heightAt(p[0], p[1]));
+    for (let i = 1; i + 1 < H.length; i++) { const k = Math.abs(H[i - 1] - 2 * H[i] + H[i + 1]); if (k > worst) { worst = k; at = U[i].map(Math.round).join(','); } }
+    return [worst, at];
+  };
+  const a = [-2.6, 0, 2.6].map((o) => bend(axis, o)).sort((p, q) => q[0] - p[0])[0], b = [-1.6, 0, 1.6].map((o) => bend([[3322.2, 814.1], [3318.6, 855.6]], o)).sort((p, q) => q[0] - p[0])[0];
+  ok('בלי גלים ובליטות לאורך הנתיבים', a[0] < 0.07 && b[0] < 0.1, `דרך הגבעה ${a[0].toFixed(3)} ב-${a[1]}, רחוב העננים ${b[0].toFixed(3)} ב-${b[1]}`);
+}
 const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 try {
