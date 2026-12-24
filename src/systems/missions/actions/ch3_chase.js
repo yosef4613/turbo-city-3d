@@ -433,6 +433,12 @@ function beginSpy(E, M, s, st) {
   try { E.api('vehicles').setLights(M.greyVid, true); } catch { /* */ }
   return true;
 }
+// איפה יוסף על הדרך של האפור (מטרים מההתחלה), או null כשהוא לא עליה. מחפשים סביב האפור: הדרך חוצה את עצמה
+function alongRail(R, p) {
+  let best = null, bd = 16;
+  for (let k = Math.max(0, R.st.s - 160); k <= Math.min(R.total, R.st.s + 260); k += 4) { const q = pointAlong(R.pts, k), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
 function beginFlee(E, M, s, st) {
   const sc = buildScene(E);
   const V = E.api('vehicles'), g = V.get(M.greyVid);
@@ -445,6 +451,9 @@ function beginFlee(E, M, s, st) {
   try { V.setLights(M.greyVid, true); } catch { /* */ }
   st.rail = createRail(E, M.greyVid, pts, g ? g.heading : 0);
   st.off = st.rail.total - P.total; // אורך החיבור שלפני המסלול הקבוע
+  // האפור היה מאחור. הוא עוקף מאחורי החיתוך של המצלמה, וכשהשליטה חוזרת הוא כבר לפני יוסף.
+  // קודם: מי שהמשיך לנסוע ישר התרחק ממנו, האפור עצר "לחכות", והמשימה נכשלה ב"איבדת אותו"
+  { const me = alongRail(st.rail, E.pos()); if (me != null && st.rail.st.s < me + 16) st.rail.jump(Math.min(st.rail.total - 40, me + 16)); }
   st.far = 0; st.said = {};
   sfx(E, 'horn', 0.5);
   st.say16 = true;
@@ -565,6 +574,9 @@ const alley_chase = {
     // נעלם מעבר לפינה? מחכה שיוסף יראה אותו שוב (שהאפור תמיד בתמונה)
     if (d > 24 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) v = Math.min(v, 4);
     if (st.easy) v *= 0.75;
+    // יוסף לפניו על אותה דרך (עקף, או קיצר): הוא לא מחכה אלא ממהר לעבור, ומרחוק ובלי שרואים — הוא כבר בפנייה הבאה
+    if ((st.meT = (st.meT || 0) - dt) <= 0) { st.meT = 0.3; const me = alongRail(R, p); st.ahead = me != null && me > R.st.s + 2 ? me - R.st.s : 0; }
+    if (st.ahead > 0) { v = 19; if (st.ahead > 45 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) { R.jump(Math.min(R.total - 10, R.st.s + st.ahead + 40)); st.ahead = 0; } }
     if (!p.vid) v = d < 120 ? 4 : 0;
     // עוקף את העגלה, ולא נכנס ברכב של יוסף
     let lat = Math.abs(s0 - sc.cart.s) < 10 ? -1.7 * clamp((10 - Math.abs(s0 - sc.cart.s)) / 4, 0, 1) : 0;
@@ -595,7 +607,7 @@ const alley_chase = {
       if (D(p, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }) < 8 && s0 > P.sOf(AT.shortA) && s0 < P.sOf(AT.shortB)) { st.said.short = true; E.notify('קיצור הדרך של שוקי — עקפת חצי רובע!', { kind: 'ok', urgent: true }); }
     }
     showMeter('m13', { label: `האפור · ${Math.round(d)} מ'`, k: clamp(1 - d / 220), color: d < 60 ? '#4cd17b' : d < 140 ? '#f2b33a' : '#e5533d' });
-    st.far = d > (st.easy ? 320 : 230) ? st.far + dt : 0;
+    st.far = d > (st.easy ? 320 : 230) && !(st.ahead > 0) ? st.far + dt : 0;
     if (st.far > 9) return { fail: 'lost' };
     if (R.done()) TRIES = 0;
     if (R.done() && d < 45) beginEnd(E, M, s, st);
