@@ -526,17 +526,22 @@ const alley_chase = {
       if (!st.tail && !beginSpy(E, M, s, st)) return null;
       const g = V.get(M.greyVid);
       if (!g) { M.greyVid = null; st.tail = null; return null; }
-      st.tail.gap = st.hint ? 28 : 42;
+      // כבר הציצו: האפור משחק איתו — נצמד, נשאר מאחור, ושוב מתקרב — עד השוק
+      if (st.peek > 0) st.peek += dt;
+      st.tail.gap = st.peek > 0 ? (st.peek < 9 ? 15 : st.peek < 20 ? 62 : st.peek < 31 ? 20 : st.peek < 44 ? 50 : 26) : st.hint ? 28 : 42;
       st.tail.update(dt);
       const d = D(p, g);
       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
       if (!st.sc && D(p, { x: 1400, z: 1800 }) < 500) { st.sc = true; buildScene(E); }
-      // בדרך מהמרינה לשוק הוא רק מאחור; "תציץ" — כשמגיעים לעיר העתיקה. המרדף לא מתחיל לפני שהפתיח נגמר (ויוסף ברכב)
-      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
+      // "תציץ" — אחרי 36 שניות בדרך, גם ברמזור, כששבתאי סיים (road.json: "נשאר 42 מטר אחריך"); או בשוק, מה שקודם; המרדף עצמו — רק בעיר העתיקה, כי הסמטאות שם
+      const market = D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360);
+      if (p.vid && (st.drove || p.kmh > 15)) st.drove = (st.drove || 0) + dt;
+      if (!st.hint && calm && !E.busy(M) && (market || st.drove > 36)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
       if (!st.hint) return null;
-      if (!E.busy(M)) st.t += dt;
+      if (market && calm && !E.busy(M)) st.at = true; // הגיעו: מכאן הוא מבין שראו אותו
+      if (st.at && !E.busy(M)) st.t += dt;
       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
-      const look = st.t > 0 && keyDown(E, 'lookBack') && behind && d < 90;
+      const look = !st.peek && !E.busy(M) && keyDown(E, 'lookBack') && behind && d < 90;
       st.seen = clamp(st.seen + (look ? dt : -dt * 2), 0, 1);
       if (look) {
         if (!st.look) { st.look = createCam(E, { hud: true }); E.api('traffic').clearArea((p.x + g.x) / 2, (p.z + g.z) / 2, 14); }
@@ -546,7 +551,8 @@ const alley_chase = {
       if (st.seen > 0) showMeter('m13', { label: 'במראה', k: st.seen, color: '#4cd17b', hint: 'תחזיק עוד רגע' });
       else showMeter('m13', null);
       // ראה אותו — או שעבר זמן: הוא מבין שמאחר, עוקף ונחשף לבד
-      if (st.seen >= 0.9 || st.t > 25) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
+      if (st.seen >= 0.9 && !st.peek) { st.peek = 0.01; st.seen = 0; showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } if (!st.at) talk(E, M, s, 'm13.17', 'msg'); E.stepChanged(M); }
+      if (st.at && ((st.peek > 0 && st.t > 0.6) || st.t > 25)) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
       return null;
     }
     const sc = buildScene(E);
@@ -655,10 +661,10 @@ const alley_chase = {
     return false;
   },
   target(M, s, st, E) {
-    return st.phase === 'mini_spy' && !st.hint ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
+    return st.phase === 'mini_spy' && !st.at ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
   },
   objective(M, s, st) {
-    if (st.phase === 'mini_spy') return st.hint ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
+    if (st.phase === 'mini_spy') return st.hint && !st.peek ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
     if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';
     return 'הוא נתקע!';
   },
