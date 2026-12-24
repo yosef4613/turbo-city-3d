@@ -1429,8 +1429,21 @@ export function createEngine(ctx, story, acts) {
 
   // ---------- G / F (פעולה במשימה — F, כמו במשחק הקודם; E — רכב) ----------
   let cancelAsk = null; // {m, t} — G ראשון בעבודה
-  // שיחה של הסיפור שמחכה מול עבודה שהסמן שלה כאן: בזמן הצלצול — השיחה, ואחריו — העבודה שעומדים בה. ההנחיה על המסך לפי אותו סדר
+  // G על סמן של עבודה כשהסיפור מחכה: הסיפור קודם (מצלצל, שיחה שלא נענתה), והעבודה — ב-G שוב תוך SWAP_S, או מהטלפון.
+  // הסיפור ממשיך עוד רגע (עד SOON_S): G ראשון רק מודיע, G שוב מתחיל את העבודה. סיפור שהופסק באמצע (resume) — העבודה שעומדים בה קודם.
+  // ההנחיה על המסך (checkPrompt) לפי אותו סדר
+  const SWAP_S = 4, SOON_S = 12;
+  let jobAsk = null; // {id, t, m} — העבודה שמחכה ל-G שוב; m — המשימה שהתחילה במקומה (או null — הסיפור עוד לא התחיל)
+  const callFirst = () => storyAvail.find((a) => !a.at && a.kind === 'story' && !a.resume) || null;
+  function storySoon() { if (!flowOn) return null; const n = storyNext(); return n && n.state === 'soon' && n.inSec <= SOON_S ? n : null; }
+  const startOffer = (o) => start(o.id, o.def && !defs.has(o.id) ? { def: o.def } : {});
   function pressG() {
+    if (M && jobAsk && jobAsk.m === M && t - jobAsk.t > 0.5 && t - jobAsk.t < SWAP_S) {
+      const id = jobAsk.id; jobAsk = null;
+      abort(true); refreshAvailability();
+      const o = offers.find((x) => x.id === id);
+      return o ? startOffer(o) : false;
+    }
     if (M) {
       const H = HANDLERS[M.step && M.step.type] || {};
       if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
@@ -1455,7 +1468,7 @@ export function createEngine(ctx, story, acts) {
     }
     if (retry) return doRetry();
     const p = readPos();
-    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמצלצלת → עבודה/מירוץ שהסמן שלהם כאן → שיחה שמחכה.
+    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור (גם אחרי שלא נענתה) → עבודה/מירוץ שהסמן שלהם כאן → סיפור שהופסק באמצע.
     const nearest = (list) => {
       let best = null, bd = Infinity;
       for (const a of list) {
@@ -1469,8 +1482,23 @@ export function createEngine(ctx, story, acts) {
     if (story) return start(story.id);
     const call = storyAvail.find((a) => !a.at);
     const best = nearest(offers);
-    if (call && (!best || flow.ringing())) return start(call.id);
-    if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
+    const first = callFirst();
+    if (first && best) {
+      const ok = start(first.id);
+      if (ok && M) { jobAsk = { id: best.id, t, m: M }; comms.flash(`ממשיכים את הסיפור · G שוב — ${best.def.title}`, SWAP_S * 1000); }
+      return ok;
+    }
+    if (call && !best) return start(call.id);
+    if (best) {
+      const soon = storySoon();
+      if (soon && !(jobAsk && !jobAsk.m && jobAsk.id === best.id && t - jobAsk.t < SWAP_S)) {
+        jobAsk = { id: best.id, t, m: null };
+        promptNear = null; checkPrompt(p); // השורה הקבועה מתחלפת מיד: "G שוב — …"
+        return false;
+      }
+      jobAsk = null;
+      return startOffer(best);
+    }
     // אין כאן משימה — אומרים מה הבא בסיפור (ולמשימה עם מקום: יעד GPS אל נקודת ההתחלה). בקשת הבעלים: "G אומר שאין כלום"
     const n = storyNext();
     if (n) {
@@ -1502,9 +1530,13 @@ export function createEngine(ctx, story, acts) {
     const callWaiting = storyAvail.some((a) => !a.at);
     for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
     // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
-    if (near && promptNear !== near.id) {
-      promptNear = near.id;
-      api('ui').showObjective(`לחץ G — ${near.resume && near.kind === 'side' ? 'להמשיך: ' : ''}${near.def.title}`);
+    // על סמן של עבודה כשהסיפור מחכה — ההנחיה אומרת מה G באמת יעשה (pressG)
+    const offer = near && offers.includes(near), first = offer ? callFirst() : null, soon = offer && !first ? storySoon() : null;
+    const again = !!(soon && jobAsk && !jobAsk.m && jobAsk.id === near.id && t - jobAsk.t < SWAP_S);
+    const pk = near ? near.id + (first ? '>' + first.id : soon ? '~' + soon.id + (again ? '!' : '') : '') : null;
+    if (near && promptNear !== pk) {
+      promptNear = pk;
+      api('ui').showObjective(first ? `לחץ G — ממשיכים את הסיפור: ${first.def.title}` : again ? `הסיפור ממשיך עוד רגע · G שוב — ${near.def.title}` : soon ? `הסיפור ממשיך עוד רגע: ${soon.title}` : `לחץ G — ${near.resume && near.kind === 'side' ? 'להמשיך: ' : ''}${near.def.title}`);
     } else if (!near && callWaiting) {
       // CH1-12: שיחה של הסיפור מחכה — הנחיה קבועה על המסך, לא רק הודעה חולפת
       const c = storyAvail.find((a) => !a.at);
