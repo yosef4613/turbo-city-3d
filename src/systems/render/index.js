@@ -1053,7 +1053,7 @@ export default function createRender() {
       normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1' });
       variants = createVariants({ shadows, renderer, scene });
       // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
       // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית
@@ -1118,6 +1118,7 @@ export default function createRender() {
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            setShColor: (on) => shadows.setColor(on),
             setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)

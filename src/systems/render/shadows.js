@@ -149,6 +149,23 @@ const CASCADE_LAYER = 10;
 // טקסל ~0.15–0.7 מ'). קפיצה / סיבוב מהיר של המצלמה (יותר מ-STAG.move מ' או STAG.turn מעלות מאז הציור של השכבה) — מציירים
 // מיד, כדי שהקופסה הישנה לא "תחסר" בשולי התמונה. ‏?shstag=0 — כל השכבות בכל פריים (השוואה).
 const STAG = { move: 6, turn: 2.5 };
+// מפת הצל היא עומק בלבד (r4-fast2x). three יוצר לכל מפה גם מאגר צבע RGBA8 בגודל שלה, מנקה אותו ומריץ עליו שיידר שאורז את העומק
+// לצבע — ואף אחד לא קורא אותו (הדגימה היא מ-depthTexture). בכרטיס משולב זה זיכרון משותף: 16 מ"ב כתיבה לכל ציור של מפה ב-2048.
+// כאן: אותה מפה בדיוק, אבל drawBuffers = NONE (הכרטיס מצייר עומק בלבד), והמאגר שחייבים לצרף — בית אחד לפיקסל. ‏?shcolor=1 — כמו קודם
+function depthMap(renderer, size, name) {
+  const rev = !!(renderer.capabilities && renderer.capabilities.reversedDepthBuffer);
+  const rt = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+  const d = rt.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  d.name = name; rt.texture.name = name; d.format = THREE.DepthFormat;
+  d.compareFunction = rev ? THREE.GreaterEqualCompare : THREE.LessEqualCompare;
+  d.minFilter = d.magFilter = THREE.LinearFilter;
+  return rt;
+}
+/** on — לכתוב גם צבע (להשוואה). three שומר את רשימת היעדים לכל מאגר ולא קובע אותה שוב, ולכן זה נשאר */
+function writeColor(renderer, rt, on) {
+  const gl = renderer.getContext(), was = renderer.getRenderTarget(), f = renderer.getActiveCubeFace(), m = renderer.getActiveMipmapLevel();
+  renderer.setRenderTarget(rt); gl.drawBuffers([on ? gl.COLOR_ATTACHMENT0 : gl.NONE]); renderer.setRenderTarget(was, f, m);
+}
 const VEH_SHADOW = 45; // low: רכבים מטילים צל רק עד כאן מהמצלמה (גוף בלבד)
 const LIGHT_FAR = 6000, LIGHT_MARGIN = 400, SHADOW_BIAS = -0.0002;
 // קופסה הדוקה (tight): הגובה המוחלט המרבי של מטיל צל (מגדלי מרכז העסקים על הקרקע: ~240 מ'), ריפוד בעומק (המצלמה
@@ -171,7 +188,7 @@ const _c = new THREE.Vector3();
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
-export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true }) {
+export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true }) {
   let pcf4On = pcf4;
   const C = THREE.ShaderChunk;
   const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin, shadow: C.shadowmap_pars_fragment };
@@ -251,6 +268,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
       // (ב-updateFrustums) — בלי זה מפת הצל הפוכה, ואין צללים בכלל
       l.shadow.camera._reversedDepth = !!(renderer.capabilities && renderer.capabilities.reversedDepthBuffer);
     }
+    if (depthOnly) csm.lights.forEach((l, i) => { const s = Math.min(q.size, renderer.capabilities.maxTextureSize); l.shadow.map = depthMap(renderer, s, 'tc-shadow-' + i); l.shadow.camera.updateProjectionMatrix(); writeColor(renderer, l.shadow.map, false); });
     // כל החומרים שהוגדרו — מחדש עם מספר השכבות החדש
     const old = [...setup.entries()];
     setup.clear();
@@ -615,6 +633,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     driving: false,
     build, scan, scanLive, update, updateFrustums, dispose,
     setPcf4,
+    setColor(on) { if (csm && depthOnly) for (const l of csm.lights) if (l.shadow.map) writeColor(renderer, l.shadow.map, on); }, // ‏?gpuprobe
     setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled; },
     get csm() { return csm; },
     get level() { return q; },
