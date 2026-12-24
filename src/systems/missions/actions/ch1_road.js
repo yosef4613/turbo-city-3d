@@ -69,6 +69,8 @@ export function aheadOf(R, m, off = 0) {
   return { x: q.x + Math.cos(h) * off, z: q.z + Math.sin(h) * off, h, s };
 }
 
+const SAID = new Set(); // "נסה שוב": קטע שכבר נאמר לא נאמר שוב
+const idOf = (b) => { const l = (b.lines || (b.fork && b.fork.ask) || [])[0]; return l ? l.id : ''; };
 const say = (M, E, b, lines) => E.roadSay(M, { kind: b.kind || 'call', lines, noRing: b.noRing });
 
 // ---------- קיצור שבוחרים ----------
@@ -145,7 +147,7 @@ function timed(R, M, E, a, dt, talking) {
 
 export const HOOKS = {
   '*': {
-    enter(M, s, st, E) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: false })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
+    enter(M, s, st, E) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: !!M.retryPose && SAID.has(idOf(b)) })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
     tick(M, s, st, E, dt) {
       const R = st.road;
       if (TAIL.size) { stepped = true; tailTick(dt); }
@@ -184,10 +186,10 @@ export const HOOKS = {
         const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= lull; // אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר
         if (talking && !b.show) break;
-        if (b.fork) { x.done = true; const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
-        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
+        if (b.fork) { x.done = true; SAID.add(idOf(b)); const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
+        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; SAID.add(idOf(b)); break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
-        x.done = true; R.quiet = 0; say(M, E, b, b.lines); break;
+        x.done = true; R.quiet = 0; SAID.add(idOf(b)); say(M, E, b, b.lines); break;
       }
       jamTick(R, M, E, p, step, R.quiet < 1);
       return null;

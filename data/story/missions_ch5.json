@@ -69,7 +69,7 @@
      "cargo": "גנרטור",
      "time": 380,
      "maxDamage": 70,
-     "stage": "m21.power",
+     "midway": [0.35, 0.65], "stage": "m21.power",
      "talk": {
       "dark": [{"id": "m21.t8", "char": "shuki", "text": "מי כיבה את העיר?!"}, {"id": "m21.t9", "char": "yosef", "text": "ברק."}, {"id": "m21.t10", "char": "shuki", "text": "תגיד לו שאני באמצע פלאפל!"}],
       "parasol": [{"id": "m21.t11", "char": "rivi", "text": "למה האטת?"}, {"id": "m21.t12", "char": "yosef", "text": "שמשייה חצתה את הכביש."}, {"id": "m21.t13", "char": "rivi", "text": "רשמתי: עיכוב, שמשייה. בגשם. אף אחד לא יאמין לי."}],
