@@ -100,7 +100,7 @@ function startShow(R, M, E, b) {
 const TAIL = new Set();
 // "רואים" = לפני השחקן, ובלי בניין באמצע (הכבאית של m21 הוכרזה כשהיא מאחורי בניין). מי שבא מאחור ועוקף — נראה כשהוא צמוד
 function seen(E, L, p, near) {
-  if (!L.S.at || near < 22 || (L.b.behind && near < 45)) return true; // behind: שומעים אותה מאחור לפני שרואים
+  if (!L.S.at || near < 22 || (L.b.behind && near < 70)) return true; // behind: שומעים אותה מאחור לפני שרואים
   const q = L.S.at(), f = (q.x - p.x) * Math.sin(p.heading) - (q.z - p.z) * Math.cos(p.heading); if (f < near * 0.3) return false;
   try { const C = E.api('city'), dy = 0.3; return !(C && C.raycast && C.raycast({ x: p.x, y: (p.y || 0) + 1.6, z: p.z }, { x: (q.x - p.x) / near, y: dy / near, z: (q.z - p.z) / near }, near - 3)); } catch { return true; }
 }

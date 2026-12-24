@@ -246,7 +246,7 @@
    {"sec": 48, "kind": "radio", "lines": [{"id": "m20.r64", "char": "nahum", "text": "בין הסלעים היא קטנה, והם גדולים. שם אתה מנצח."}]}
   ]},
   "m21.s2": {"beats": [
-   {"at": 0.12, "show": "siren", "max": 26, "kind": "call", "type": "fire", "phase": "drop", "lines": [{"id": "m21.r1", "char": "rivi", "text": "כבאית מאחוריך, עם סירנה. תן לה מקום."}], "after": [{"id": "m21.r2", "char": "yosef", "text": "עברה."}, {"id": "m21.r3", "char": "rivi", "text": "היא בדרך לטיילת. הגלים שם כבר עולים על הכביש, ואף אחד מהם לא עצר ברמזור."}], "behind": true},
+   {"at": 0.06, "show": "siren", "max": 45, "kind": "call", "type": "fire", "phase": "drop", "lines": [{"id": "m21.r1", "char": "rivi", "text": "כבאית מאחוריך, עם סירנה. תן לה מקום."}], "after": [{"id": "m21.r2", "char": "yosef", "text": "עברה."}, {"id": "m21.r3", "char": "rivi", "text": "היא בדרך לטיילת. הגלים שם כבר עולים על הכביש, ואף אחד מהם לא עצר ברמזור."}], "behind": true},
    {"at": 0.42, "kind": "call", "phase": "drop", "lines": [{"id": "m21.r4", "char": "shabtai", "text": "הנהר עלה עוד שישה סנטימטר. חישבתי שתגיע לפני השביעי."}, {"id": "m21.r5", "char": "yosef", "text": "ואם לא?"}, {"id": "m21.r6", "char": "shabtai", "text": "אז אצטרך לחשב מחדש. ואני לא אוהב את זה."}]},
    {"at": 0.76, "kind": "msg", "phase": "drop", "lines": [{"id": "m21.r7", "char": "yoni", "text": "חיזקתי את הקיר בדלעות. עכשיו אני מחזיק את הדלעות."}]}
   ]},
