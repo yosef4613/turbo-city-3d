@@ -142,6 +142,19 @@ function patchFade(chunk) {
   const c = chunk.indexOf('#elif ( NUM_DIR_LIGHT_SHADOWS > 0 )', b);
   return a < 0 || b < 0 || c < 0 ? chunk : chunk.slice(0, a) + FADE_ONE + ONE + chunk.slice(c);
 }
+// r4-fast2x: 5 אורות מקומיים קבועים בכל תוכנית (פנסי הרכב והמסוק, שתי ניידות, אש) — כי מספר האורות הוא חלק ממפתח התוכנית, והוספת אור
+// באמצע משחק הייתה מקמפלת הכול מחדש. כמעט תמיד הם כבויים (עוצמה 0), ובכל זאת כל פיקסל מואר בעולם חישב את כולם: ~רבע ממחיר החזיתות.
+// כאן: אור שהצבע שלו אפס — מדולג (תנאי על uniform, זהה לכל הפיקסלים), ואור שהפיקסל מחוץ לטווח שלו — בלי ה-BRDF. שניהם תרמו אפס
+// בדיוק. מספר האורות והתוכניות לא משתנה. ‏?lskip=0 — כמו קודם
+function patchLocal(chunk) {
+  let s = chunk;
+  for (const k of ['point', 'spot']) {
+    const get = `${k}Light = ${k}Lights[ i ];`, a = s.indexOf(get), b = s.indexOf('RE_Direct( directLight,', a), e = s.indexOf(';', b) + 1, end = s.indexOf('#pragma unroll_loop_end', a);
+    if (a < 0 || b < 0 || !(e < end)) return chunk;
+    s = s.slice(0, a) + get + `\n\t\tif ( ${k}Light.color.r + ${k}Light.color.g + ${k}Light.color.b > 0.0 ) {` + s.slice(a + get.length, b) + 'if ( directLight.visible ) { ' + s.slice(b, e) + ' }\n\t\t}' + s.slice(e);
+  }
+  return s;
+}
 const CASCADE_LAYER = 10;
 // עדכון מדורג של השכבות (r3-perf-gpu, ‏high): השכבה הקרובה (עד ~63 מ') — בכל פריים; שתי הרחוקות (63–308 מ', 308–1400 מ')
 // — לסירוגין, אחת בכל פריים. בפריים שבו שכבה לא מצוירת גם המטריצה שלה לא זזה (three מעדכן את shadow.matrix רק כשהוא
@@ -188,7 +201,7 @@ const _c = new THREE.Vector3();
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
-export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true }) {
+export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true, skipLocal = true }) {
   let pcf4On = pcf4;
   const C = THREE.ShaderChunk;
   const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin, shadow: C.shadowmap_pars_fragment };
@@ -254,6 +267,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     // NaN בפיקסל אחד נמרח ב-bloom על כל המסך ("מסך שחור"). מגנים על החלוקה.
     C.lights_fragment_begin = C.lights_fragment_begin.replace('clamp( dist / margin, 0.0, 1.0 )', 'clamp( dist / max( margin, 1e-6 ), 0.0, 1.0 )');
     if (dbg !== 'fade3') C.lights_fragment_begin = patchFade(C.lights_fragment_begin);
+    if (skipLocal) C.lights_fragment_begin = patchLocal(C.lights_fragment_begin);
     csmParsChunk = C.lights_pars_begin;
     patchDefault(q.cascades);
     gen++;
