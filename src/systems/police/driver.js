@@ -81,6 +81,22 @@ export function fleeRoute(net, x, z, heading, away, length = 450, straight = 0.7
   return pts;
 }
 
+// מסלול של סיור רגוע: נקודה כל step מטרים, ו-off מטרים ימינה מאמצע הכביש. במסלול הרגיל הנקודות הן רק הפינות, ואחרי
+// פנייה רחבה הניידת כיוונה אל הפינה הבאה — ונסעה באלכסון על המדרכה לאורך כל הרחוב
+export function lanePath(path, off = 1.75, step = 6) {
+  if (!path || path.length < 2) return path;
+  const out = [];
+  let px = path[0][0], pz = path[0][1];
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i], L = Math.hypot(x - px, z - pz);
+    if (L < 0.5) continue;
+    const dx = (x - px) / L, dz = (z - pz) / L, n = Math.max(1, Math.round(L / step)), m = Math.min(L * 0.4, off); // קרוב לצומת — קצת לפניו ואחריו, כדי שהפינה לא תתקפל
+    for (let k = 0; k <= n; k++) { const q = clamp((L * k) / n, i > 1 ? m : 0, i < path.length - 1 ? L - m : L); out.push([px + dx * q - dz * off, pz + dz * q + dx * off]); }
+    px = x; pz = z;
+  }
+  return out.length ? out : path;
+}
+
 export function newPilot() {
   return { path: null, pi: 0, pathT: -99, goalKey: '', stuckT: 0, revT: 0, revSteer: 1, lastSteer: 0 };
 }
