@@ -44,7 +44,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
       return !!(p && Number.isFinite(p.x) && fleet.near(p.x, p.z));
     } catch { return false; }
   };
-  if (nearPlayer()) fleet.preload();
+  if (nearPlayer()) fleet.preload(); else fleet.prime();
   try { ctx.on('core:loaded', () => { if (nearPlayer()) fleet.preload(); }); } catch { /* מתעלמים */ }
   // המטוסים הישנים של השדה (transit.js) — מוסתרים; מטוס הסיבוב מעל העיר (טורבו־פרופ) נשאר
   const oldPlanes = [];
