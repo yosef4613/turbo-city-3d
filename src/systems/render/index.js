@@ -893,6 +893,8 @@ export default function createRender() {
     camera: () => camera,
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
+    // המאגר שהסצנה מצוירת אליו (medium/high), או null — ישר למסך (low). מי שמצייר לחימום בלי זה מהדר תוכנית אחרת (core/interior_loader.js)
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
     keepGeometry: (g) => (keep ? keep.geometry(g) : g),
