@@ -8,7 +8,7 @@ import { col, hash1 } from '../geo.js';
 import { ROAD_LIFT } from '../roads.js';
 import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { CARS } from './parked_data.js';
-import { CAR_TYPES, carPart, showPart } from './parked_kinds.js';
+import { carPart, showPart } from './parked_kinds.js';
 
 export const CLS_CAR = 7;
 const CURB = 0.16;                      // המרחק בין צד הרכב לאבן השפה
@@ -43,7 +43,20 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       }
     }
   }
-  const near2 = (L, x, z, r) => L.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r);
+  // "יש נקודה ברדיוס r" (עד 16 מ') — רשת תאים במקום מעבר על כל הרשימה לכל מכונית
+  const index = (L) => { const m = new Map(); for (const p of L) { const k = Math.floor(p.x / 16) * 100003 + Math.floor(p.z / 16), l = m.get(k); if (l) l.push(p); else m.set(k, [p]); } return m; };
+  const near2 = (m, x, z, r) => {
+    const x1 = Math.floor((x + r) / 16), z1 = Math.floor((z + r) / 16);
+    for (let i = Math.floor((x - r) / 16); i <= x1; i++) for (let j = Math.floor((z - r) / 16); j <= z1; j++) { const l = m.get(i * 100003 + j); if (l) for (let n = 0; n < l.length; n++) if ((l[n].x - x) ** 2 + (l[n].z - z) ** 2 < r * r) return true; }
+    return false;
+  };
+  const crossG = net.crossings && index(net.crossings), headG = index(signalHeads), poiG = index(world.poi || []);
+  const lotG = new Map(); // המכוניות שכבר הוצבו, בתאים של 8 מ' — לבדיקת הצפיפות בחניונים
+  const crowded = (x, z, h) => {
+    const X = Math.floor(x / 8), Z = Math.floor(z / 8);
+    for (let i = X - 1; i <= X + 1; i++) for (let j = Z - 1; j <= Z + 1; j++) { const l = lotG.get(i * 100003 + j); if (l && l.some((o) => Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && Math.hypot(o.x - x, o.z - z) < 2.55 + (Math.abs(Math.sin(o.h - h)) < 0.3 && Math.abs((o.x - x) * Math.sin(h) - (o.z - z) * Math.cos(h)) > 2 ? 2.9 : 0))) return true; }
+    return false;
+  };
   const tot = MIX.reduce((s, m) => s + m[1], 0);
   const taken = [];
   list.forEach((p, id) => {
@@ -69,8 +82,8 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       x += rx * out + fx * along; z += rz * out + fz * along;
       h = Math.atan2(fx, -fz);
       if (c.L > BAY_L - 0.3) return no('ארוכה מהמקום');
-      if (net.crossings && near2(net.crossings, x, z, 9)) return no('מעבר חצייה');
-      if (near2(signalHeads, x, z, 5)) return no('רמזור');
+      if (crossG && near2(crossG, x, z, 9)) return no('מעבר חצייה');
+      if (near2(headG, x, z, 5)) return no('רמזור');
       const Y = (u, w) => { const px = x + fx * u + rx * w, pz = z + fz * u + rz * w; return (FP && FP.yAt(px, pz)) ?? env.H(px, pz) + ROAD_LIFT; };
       const yi = (Y(1.4, -0.75) + Y(-1.4, -0.75)) / 2, yo = (Y(1.4, 0.75) + Y(-1.4, 0.75)) / 2, dy = (Y(1.4, 0) - Y(-1.4, 0)) / 2.8;
       M = basis(x, (yi + yo) / 2, z, fx, dy, fz, Math.max(-0.12, Math.min(0.12, (yo - yi) / 1.5)));
@@ -82,13 +95,14 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
       const fx = Math.sin(h), fz = -Math.cos(h), Y = (u, w) => env.H(x + fx * u - fz * w, z + fz * u + fx * w);
       M = basis(x, env.H(x, z) + (d === 'sports' ? 0.09 : 0.1), z, fx, (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, fz, (Y(0, 0.8) - Y(0, -0.8)) / 1.6);
     }
-    if (near2(world.poi || [], x, z, p.bay ? 9 : 11)) return no('מקום במפה');
-    if (!p.bay && taken.some((o) => Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && Math.hypot(o.x - x, o.z - z) < 2.55 + (Math.abs(Math.sin(o.h - h)) < 0.3 && Math.abs((o.x - x) * Math.sin(h) - (o.z - z) * Math.cos(h)) > 2 ? 2.9 : 0))) return no('צפוף');
+    if (near2(poiG, x, z, p.bay ? 9 : 11)) return no('מקום במפה');
+    if (!p.bay && crowded(x, z, h)) return no('צפוף');
     const hex = c.col[Math.floor(hash1(id * 17 + 3) * c.col.length)];
     const k = kindOf('parked:' + t, () => carPart(t, true, P));
     if (set.lod[k] == null) set.setLod(k, kindOf('parked-far:' + t, () => carPart(t, false, P)), 42);
     const s = { id, x, z, h, type: t, hex, L: c.L / 2, W: c.W / 2, d: p.bay && d === 'sports' ? 'default' : d, r: p.type ? -1 : hash1(id * 53 + 11), item: set.add(k, M, col(hex), CLS_CAR, true), on: true, vid: null, gone: false };
     slots.push(s); taken.push(s);
+    { const k = Math.floor(x / 8) * 100003 + Math.floor(z / 8), l = lotG.get(k); if (l) l.push(s); else lotG.set(k, [s]); }
     if (p.bay) st.street++; else st.lot++;
   });
   st.slots = slots.length;
@@ -136,7 +150,7 @@ function runtime(slots, set) {
     if (!slots.length || !pos) return;
     if (!inited) { inited = true; for (const s of slots) show(s, s.r < fillAt(s.d, hour)); }
     // שעות: כמה מקומות בכל צעד, רק רחוק מהשחקן
-    for (let n = 0; n < 24; n++) {
+    for (let n = 0; n < 8; n++) {
       const s = slots[cur = (cur + 1) % slots.length];
       if (s.vid || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
       show(s, s.r < fillAt(s.d, hour)); s.gone = false;

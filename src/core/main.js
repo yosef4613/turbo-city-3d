@@ -15,7 +15,8 @@ import { createInput } from './input.js';
 import { createData } from './data.js';
 import { createRngHub } from './rng.js';
 import { createLoop, STEP } from './loop.js';
-import { createIdle } from './idle.js';
+import { slowMeshes } from './slow_shaders.js';
+import { createIdle, FRAME_BUDGET_MS, SLICE_MS } from './idle.js';
 import { createSystems } from './systems.js';
 import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
@@ -24,6 +25,7 @@ import { createLoading } from '../ui/loading.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
+import { YOSEF } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -96,7 +98,8 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'airport.fleet': null });
+  startPrebuild({ 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
+  // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: !PERSIST });
@@ -114,7 +117,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     const on = (type, fn) => {
@@ -150,6 +153,7 @@ async function boot() {
   };
 
   systems = createSystems({ registry: REGISTRY, bus, makeCtx, params });
+  engine.slowMeshes = slowMeshes;
   const saves = createSaveManager({ storage, systems, clock, bus });
   engine.save = saves;
   engine.persist = PERSIST; // יש שמירה אוטומטית (לא בבדיקה רגילה)
@@ -229,7 +233,8 @@ async function boot() {
       if (bb) bb.idleBegin();
       // ?test&budget: זמן הציור לא נספר (ב-SwiftShader הוא המתנה ל-GPU בתוכנה) — התקציב כמו במחשב עם כרטיס
       // ?test&realidle (cpu_drive): העבודה הדחויה בתקציב כמו בלולאה האמיתית
-      if (manualStep && SYNC && !REALIDLE) idle.flush(); else idle.run(manualStep && !REALIDLE ? frameStart + (engine.drawMs || 0) : frameStart);
+      if (manualStep && SYNC && !REALIDLE) idle.flush(); else idle.run(manualStep && !REALIDLE ? frameStart + (engine.drawMs || 0) : frameStart, FRAME_BUDGET_MS, SLICE_MS - engine.busyMs);
+      engine.busyMs = 0; // פריים שכבר בנה פרטים של העיר (city.updateDetail) לא מתחיל גם עבודה דחויה — שתיים לא נופלות יחד
       if (bb && !manualStep) bb.end();
     },
   });

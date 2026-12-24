@@ -60,12 +60,15 @@ try {
     });
     ok('אמבולנס: המשמרת התחילה — שלב מסוג ambulance', r0.ok && r0.type === 'ambulance' && r0.phase === 'drive', r0.obj);
     const lk = r0.look || {};
-    ok('הפצוע שוכב ליד הכביש', lk.patient && lk.visible && Math.abs(lk.lying - Math.PI / 2) < 0.05 && lk.dist < 9, JSON.stringify(lk));
+    // על המדרכה, לא על הכביש; בשדרה רחבה — 10.1 מ' מהמרכז (חצי כביש + 2.1), והאמבולנס מגיע עד 13 מ'
+    ok('הפצוע שוכב ליד הכביש', lk.patient && lk.visible && Math.abs(lk.lying - Math.PI / 2) < 0.05 && lk.dist < 11 && lk.onRoad === false, JSON.stringify(lk));
     ok('הפצוע: גבר / בחור / ילד / זקן — לא אישה', MALE.includes(lk.look), lk.look);
     ok('שני חובשים מוכנים (מערכת הדמויות)', lk.medics === 2, String(lk.medics));
     ok('סירנה ואורות בדרך לפצוע', lk.siren === true);
 
     // 2) הטעינה — קודם זזים באמצע, ואז טעינה מלאה
+    const rf = await page.evaluate(() => window.__jobs.ambFarLane());
+    ok('עצירה בנתיב הנגדי, בתוך העיגול המסומן — גם שם הטעינה מתחילה', rf.phase === 'load' && rf.back === 'drive', JSON.stringify(rf));
     const ra = await page.evaluate(() => window.__jobs.ambLoad({ abortAt: 2 }));
     ok('עוצרים ליד הפצוע — מתחילה הטעינה', ra.phase0 === 'load', ra.obj0);
     ok('זזים באמצע הטעינה — מתחילים מחדש', ra.afterAbort === 'reset' || ra.afterAbort === 'start', ra.afterAbort);
@@ -80,7 +83,7 @@ try {
     // 3) הנסיעה
     const rd = await page.evaluate(() => window.__jobs.ambDrive());
     ok('נסיעה עדינה כמעט לא פוגעת במצב הפצוע', rd.gentle >= rd.c0 - 3, `${rd.c0}% → ${rd.gentle}%`);
-    ok('בלימת חירום מורידה את מצב הפצוע', rd.braked < rd.gentle - 1, `${rd.gentle}% → ${rd.braked}% (מ-${rd.kmh} קמ"ש)`);
+    ok('בלימת חירום מורידה את מצב הפצוע', rd.braked < rd.gentle - 1 && !rd.hits, `${rd.gentle}% → ${rd.braked}% (מ-${rd.kmh} קמ"ש, התנגשויות: ${rd.hits})`);
 
     // 4) המסירה
     const ru = await page.evaluate((s) => window.__jobs.ambUnload({ shot: s }), shots);

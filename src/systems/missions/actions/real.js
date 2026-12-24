@@ -9,6 +9,7 @@
 // מצב אחד פעיל (משימה אחת בכל רגע): CUR — החפצים בעולם, מה ביד, מה ברכב. realEnd() — בסוף כל משימה (engine.clearMissionUi).
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
+import { doorGap } from '../../../core/walkdoor.js';
 import { carSlotFor, trunkPointOf as rearPointOf, markerMesh, curbSpot, wallSpot, groundY } from '../jobs/delivery.js';
 import { addFx, removeFx, LOOKS, beam, cyl, mat } from '../jobs/fx.js';
 import { makeProp } from './props.js';
@@ -63,6 +64,7 @@ function tripReq(st, E, point) {
 // תא המטען (מאחורי הרכב, jobs/delivery.js) — אלא אם שם קיר, מים, מדרגה או רכב אחר (חנו עם הגב לקיר בטרמינל):
 // אז הדלת האחורית מהצד הפנוי, ואם גם הם חסומים — מקדימה. שחקן אמיתי תמיד יכול להעמיס.
 function spotBlocked(E, vid, x, z, gy) {
+  if (doorGap(x, z) < 1.6) return true; // על סף של דלת שנכנסים בה בהליכה (m08 מול המוסך, m21 בתחנת הכיבוי): מי שמעמיס נבלע פנימה
   if (E.isWater && E.isWater(x, z)) return true;
   const C = E.api('city');
   const list = (C && C.collidersNear && C.collidersNear(x, z, 2)) || [];
@@ -430,6 +432,9 @@ function cargoVid(E, st) {
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
   const near = V.nearest ? V.nearest(p.x, p.z, 45, (v) => !isBoat(E, v.id) && !(E.isTrafficAi && E.isTrafficAi(v.id))) : null;
   if (near) { st.vid = near; return near; }
+  // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
+  const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
+  if (lv && D(lv, p) < 400) { st.vid = l; return l; }
   return null;
 }
 
@@ -494,6 +499,8 @@ export function withRealDeliver(base) {
           const tp = vid && trunkPointOf(E, vid);
           if (tp) setMark(c, tp.x, tp.z, 1.3); else setMark(c, null);
           if (st.phase !== 'load') R.go(M, st, E, 'load');
+          // הגיעו ברגל ואין רכב בסביבה (m21 אחרי הסירה של m20): המנוע מסמן רכב שמחכה, והחפץ עולה איתו. קודם נשאר על המסך "העמס לרכב" בלי שום רכב
+          if (!vid && !st.req) { st.req = { vehicle: true }; E.stepChanged(M); } else if (vid && st.req) { st.req = null; E.stepChanged(M); }
           return null;
         }
         const next = list.find((q) => q.state === 'shop');

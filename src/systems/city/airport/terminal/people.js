@@ -93,7 +93,7 @@ export function primePeople(S, { quality = 'high', pool = POOL, eager = 6 } = {}
   const want = pool[quality === 'low' ? 'low' : 'high'], list = [];
   for (const role of Object.keys(want)) for (let i = 0; i < want[role]; i++) if (!(CACHE || []).some((c) => c.role === role && c.i === i)) list.push({ role, i });
   list.sort((a, b) => a.i - b.i);
-  for (const t of list.slice(0, eager)) { const k = t.role + t.i; if (!GEOS.has(k)) { const p = S.job('npc.geo', { look: lookFor(t.role, t.i), lods: [0, 1] }); p.catch(() => {}); GEOS.set(k, p); } }
+  for (const t of list.slice(0, eager)) { const k = t.role + t.i; if (!GEOS.has(k)) { const p = S.job('npc.all', { look: lookFor(t.role, t.i), lods: [0, 1] }); p.catch(() => {}); GEOS.set(k, p); } }
 }
 export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, eager = 6 } = {}) {
   if (!LIB) {
@@ -109,14 +109,14 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
   // הרשתות ב-Worker — רק אם המחולל יודע לבנות אותן לבד (מחולל שמצייר גם פנים בקנבס — דמות שלמה בצעד)
   if (S && !S.sync && LIB.geoJob) for (const t of todo) {
     const k = t.role + t.i;
-    if (!GEOS.has(k)) { const p = S.job('npc.geo', { look: t.look, lods: [0, 1] }); GEOS.set(k, p); p.catch(() => GEOS.delete(k)); }
+    if (!GEOS.has(k)) { const p = S.job('npc.all', { look: t.look, lods: [0, 1] }); GEOS.set(k, p); p.catch(() => GEOS.delete(k)); }
     t.geos = GEOS.get(k);
   }
-  function* make(t, geos) {
+  function* make(t, all) { // all — { geos, facePx } מה-Worker
     let c = CACHE.find((q) => q.role === t.role && q.i === t.i); // מקום אחר שנבנה במקביל כבר הוסיף אותה
     if (c) return c;
     // מחולל עם צעדים (player/npc/build.js · buildNpcSteps) — דמות אחת מתחלקת לעשרות צעדים קצרים
-    const b = LIB.buildNpcSteps ? yield* LIB.buildNpcSteps(t.look, { lods: [0, 1] }) : LIB.buildNpc(t.look, { lods: [0, 1], geos });
+    const b = LIB.buildNpcSteps ? yield* LIB.buildNpcSteps(t.look, { lods: [0, 1], ...all }) : LIB.buildNpc(t.look, { lods: [0, 1], ...all });
     if ((c = CACHE.find((q) => q.role === t.role && q.i === t.i))) { b.dispose(); return c; } // נבנתה בינתיים בשביל מקום אחר
     const anim = LIB.createNpcAnim(b, { seed: 77 + t.i * 13 + t.role.length, posture: t.look.anim.posture, energy: t.look.anim.energy, gesture: t.look.anim.gesture });
     // קריאת ציור אחת לדמות: הדמות עצמה כבר חומר אחד (player/human_mat.js)

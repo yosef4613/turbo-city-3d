@@ -7,6 +7,7 @@ import { LAMPS_GLSL } from './lamps.js';
 import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STORE_FRAG, STORE_END } from './street/shader.js';
 import { groundTex } from './street/ground_tex.js';
 import { buildGoodsTex } from './street/goods_tex.js';
+import { leanFrag } from './facade_lean.js';
 
 // סוגי המשטחים (aPar.x)
 export const K = {
@@ -910,12 +911,19 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
   totalEmissiveRadiance += fl * sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.26 * (1.0 - 0.8 * cGlass);
 }
 `;
+// kinds — רק הענפים של סוגי המשטח האלה (facade_lean.js); null — הכול. leanFacade(kinds) — ל-pull.js
+export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = facadeHook(FACADE_FRAG);
+  mat.customProgramCacheKey = () => 'tc3d-facade-8';
+  return mat;
+}
+function facadeHook(frag) {
+  return (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
     sh.fragmentShader = COMMON + LAMPS_GLSL + 'uniform highp sampler2DArray uGoodsTex;\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE_FRAG)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + frag)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + FACADE_LAMP)
@@ -946,8 +954,6 @@ function patchFacade(mat) {
         if (vPar.z > 8.0 && vPar.x > 29.5 && vPar.x < 32.5) outgoingLight = totalEmissiveRadiance; // בפנים — רק האור האפוי (r4-fortress)
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-8';
-  return mat;
 }
 
 // ---------- הקרקע: אספלט, מדרכות, אבני שפה, דשא — street/shader.js ----------
@@ -964,6 +970,9 @@ function patchGround(mat, key) {
   return mat;
 }
 
+// אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
+export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
+export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-3');
 export function makeMaterials() {
   U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();

@@ -7,6 +7,8 @@
 //   · סוג 41 — עדשת רמזור: aPar.y = מקום (0 אדום, 1 צהוב, 2 ירוק), דולקת לפי צבע המופע (r/g/b = אדום/צהוב/ירוק דולק)
 // פריסת הקודקוד (4 טקסלים): T0 = מיקום, aFac.x · T1 = נורמל, aFac.y · T2 = צבע, aPar.x · T3 = aPar.y, aPar.z, aPar.w, uv (ארוז).
 import * as THREE from 'three';
+import { leanFacade } from './materials.js';
+import { DEEP } from './facade_lean.js';
 
 export const K_LENS = 41;
 const K_PAINT = 33; // K.CARPAINT — צבע הגוף של מכונית חונה (צבע המופע)
@@ -66,11 +68,15 @@ export function packKinds(kinds, PC) {
   return { tex, lay, rows };
 }
 
+// סוגי המשטח של שתי הרשתות (החפצים, ואלה שיש בהם חלונות) — כדי להגיש את השיידרים שלהן כבר בתחילת הטעינה (core/slow_shaders.js), לפני
+// שהחפצים נבנו. הרשימה האמיתית נאספת מהקודקודים; אם היא משתנה — לעדכן כאן (tests/review/slow_shaders.mjs תופס)
+export const PULL_KINDS = [[0, 8, 9, 19, 33, 34, 41], [0, 2, 9, 11, 13]];
+export const leanOff = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('leanpull') === '0'; // ‏?leanpull=0 — השיידר המלא (להשוואה)
 // החומר: חומר הבניינים (onBeforeCompile שלו קודם) + השליפה; customProgramCacheKey קבוע
-export function pullMaterial(base, texU, map, key) {
+export function pullMaterial(base, texU, map, key, kinds = null) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness ?? 1, metalness: base.metalness ?? 0, map: map || null });
   m.name = 'city-pull-' + key;
-  const baseObc = base.onBeforeCompile;
+  const baseObc = kinds ? leanFacade(kinds) : base.onBeforeCompile; // kinds — בלי הענפים של קירות, חלונות וחנויות (facade_lean.js)
   m.onBeforeCompile = function (sh, r) {
     if (typeof baseObc === 'function') baseObc.call(this, sh, r);
     sh.uniforms.uPullTex = texU;
@@ -97,7 +103,7 @@ if (abs(vPar.x - ${K_LENS}.0) < 0.5) {
 #include <alphamap_fragment>`)
       .replace('#include <aomap_fragment>', 'totalEmissiveRadiance += pEmis;\n#include <aomap_fragment>');
   };
-  m.customProgramCacheKey = () => 'tc3d-pull-' + key;
+  m.customProgramCacheKey = () => 'tc3d-pull-' + key + (kinds ? '-' + kinds.join('.') : '');
   return m;
 }
 export function pullDepthMaterial(texU, key) {
@@ -159,8 +165,12 @@ const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.Dat
 // הנעים (מחלקות 2–4: עגורנים, שרוולים) — ברשימה נפרדת. הקיבולת של הרשת — החסם העליון של מה שיכול להיות בטווח, לא הסכום.
 const GC = 64;
 const RCAP = [520, 320, 0, 0, 0, 260, 90, 200]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
+// סוגים עם חלונות (תחנות אוטובוס, השרוולים בשדה — ~50 פריטים מתוך 15 אלף) — ברשת נפרדת (deep): חישוב החדרים שמאחורי הזכוכית הוא
+// 80% מהשיידר הרזה (facade_lean.js), וכך כל השאר לא מחכים לו. אותו חומר, אותם פריטים, עוד קריאת ציור אחת כשהם בטווח
+const surfacesOf = (parts, out = new Set()) => { for (const p of parts) for (let o = 11; o < p.length; o += 16) out.add(Math.floor(p[o] + 0.5)); return out; };
 export class PullSet {
-  constructor() {
+  constructor(deep = false) {
+    this.deep = deep ? null : new PullSet(true); this.toDeep = []; this.deepItem = []; // סוג / פריט כאן → שם
     this.kinds = []; this.kindKey = new Map();
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
@@ -168,13 +178,21 @@ export class PullSet {
     this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.shadowR = 120;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
-  kindOf(key, mk) { if (!this.kindKey.has(key)) { this.kindKey.set(key, this.kinds.length); this.kinds.push(mk()); } return this.kindKey.get(key); }
+  kindOf(key, mk) {
+    if (!this.kindKey.has(key)) {
+      const k = this.kinds.length, parts = mk();
+      this.kindKey.set(key, k);
+      if (this.deep && [...surfacesOf(parts)].some((s) => DEEP.has(s))) { this.toDeep[k] = this.deep.kindOf(key, () => parts); this.kinds.push([]); } else this.kinds.push(parts);
+    }
+    return this.kindKey.get(key);
+  }
   add(kind, M, tint, cls, shadow) {
     const i = this.n++;
     const e = Float32Array.from(M.elements || M);
     this.kind.push(kind); this.M.push(e); this.tint.push(tint ? [tint[0], tint[1], tint[2]] : [1, 1, 1]);
     this.cls.push(cls); this.sh.push(!!shadow); this.x.push(e[12]); this.z.push(e[14]); this.slot.push(-1);
     this.dirty = true;
+    if (this.toDeep[kind] != null) this.deepItem[i] = this.deep.add(this.toDeep[kind], e, tint, cls, shadow);
     return i;
   }
   // אחרי כל הרישום: PC (קודקודים לחתיכה) שממזער את הריפוד, הטקסטורה, החומר והרשת
@@ -193,7 +211,10 @@ export class PullSet {
     this.PC = PC; this.lay = packed.lay; this.rows = packed.rows;
     this.cap = Math.max(1, this._capacity());
     const texU = { value: packed.tex };
-    this.material = pullMaterial(base, texU, map || _white(), 'city');
+    const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
+    for (const parts of this.kinds) surfacesOf(parts, surf);
+    this.surfaces = [...surf].sort((a, b) => a - b);
+    this.material = pullMaterial(base, texU, map || _white(), 'city', leanOff() ? null : this.surfaces);
     const p = pullMesh(PC, this.cap, this.material, pullDepthMaterial(texU, 'city'), name || 'city-pull');
     this.mesh = p.mesh; this.row = p.row;
     Object.defineProperty(this.mesh.userData, 'pull', { value: this, enumerable: false }); // לבדיקות ולצילומים (מציאת פריטים לפי סוג; לא נכנס ל-JSON)
@@ -201,6 +222,11 @@ export class PullSet {
     this.mesh.onBeforeShadow = function () { this.count = self.shadowCount; };
     this.mesh.onAfterShadow = function () { this.count = self.count; };
     this.dirty = true;
+    if (this.deep && this.deep.n) {
+      const d = this.deep.finish(base, map, 'props-deep');
+      d.castShadow = d.receiveShadow = true; d.userData.shadowMaxDist = 50; // כמו props.js לרשת הראשית
+      this.mesh.add(d);
+    }
     return this.mesh;
   }
   // חסם עליון למספר החתיכות שיכולות להיות בטווח בבת אחת (סכומים מצטברים על רשת של GC מ', ריבוע במקום עיגול)
@@ -238,8 +264,9 @@ export class PullSet {
   // (r4-gfx-streets) גרסה פשוטה לסוג, מ-lodR מ' והלאה (פנסים ורמזורים: מ-90 מ' הטבעות והכובעים קטנים מפיקסל)
   setLod(kind, far, r = 90) { this.lod[kind] = far; this.lodR[kind] = r * r; }
   // הסתרת פריט (מכונית חונה שנסעה) — הרשימה נבנית מחדש בפריים הבא, ורק אם הפריט בטווח
-  setOff(i, off) { if (!!this.off[i] !== off) { this.off[i] = off; const r = RCAP[this.cls[i]] + 40; if (Math.abs(this.x[i] - this.cx) < r && Math.abs(this.z[i] - this.cz) < r) this.dirty = true; } }
+  setOff(i, off) { if (this.deepItem[i] != null) this.deep.setOff(this.deepItem[i], off); if (!!this.off[i] !== off) { this.off[i] = off; const r = RCAP[this.cls[i]] + 40; if (Math.abs(this.x[i] - this.cx) < r && Math.abs(this.z[i] - this.cz) < r) this.dirty = true; } }
   setMatrix(i, e) {
+    if (this.deepItem[i] != null) this.deep.setMatrix(this.deepItem[i], e);
     const M = this.M[i];
     for (let k = 0; k < 16; k++) M[k] = e[k];
     this.x[i] = M[12]; this.z[i] = M[14];
@@ -250,6 +277,7 @@ export class PullSet {
     mark(a, s * 16, (s + n) * 16);
   }
   setTint(i, r, g, b) {
+    if (this.deepItem[i] != null) this.deep.setTint(this.deepItem[i], r, g, b);
     const t = this.tint[i];
     if (t[0] === r && t[1] === g && t[2] === b) return;
     t[0] = r; t[1] = g; t[2] = b;
@@ -316,5 +344,7 @@ export class PullSet {
     this.mesh.visible = k > 0;
     const up = (a, n) => { a.updateRanges.length = 0; mark(a, 0, Math.max(1, n)); };
     up(this.mesh.instanceMatrix, k * 16); up(this.mesh.instanceColor, k * 3); up(this.row, k);
+    const D = this.deep; // אותם גבולות, באותו רגע
+    if (D && D.mesh) { D.radii = this.radii; D.shadowR = this.shadowR; D.dirty = true; D.refresh(cx, cz, slack, camera); }
   }
 }

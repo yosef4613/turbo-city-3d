@@ -73,7 +73,11 @@ export function* groundSteps(g, { dy = 0, sink = 0.3 } = {}) {
     const seg = full.slice(Math.max(0, i0)), pts = palmResample(seg, 20, 8.6), i2 = pts.length, e0 = seg[seg.length - 1], l0 = pts[i2 - 1], cs = cross(PALM.FW, 5.4);
     pts.push([l0[0] + (e0[0] - l0[0]) * 0.18, l0[1] + (e0[1] - l0[1]) * 0.18], e0);
     const nr = normals(pts), lift = cs.map((c, i) => (sink > 0 && i > PROF.length - 1 ? [c[0], PALM.Y, c[2], c[3]] : c));
-    strip(pts, nr, cs, 1, lift, i2); strip(pts, nr, cs, -1, lift, i2);
+    yield;
+    strip(pts, nr, cs, 1, lift, i2);
+    yield;
+    strip(pts, nr, cs, -1, lift, i2);
+    yield;
     const e = pts[pts.length - 1], m = nr[nr.length - 1], a = Math.atan2(m[1], m[0]);
     fan(e, a - Math.PI, a, 12, flat(PALM.FW));
     yield;
