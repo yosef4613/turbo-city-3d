@@ -96,22 +96,6 @@ function truckMark(E, st, on) {
   st.mk.position.set(0, 4.6 + Math.sin(E.time() * 3) * 0.12 + d * 0.022, 0); st.mk.rotation.y = E.time() * 1.5; st.mk.scale.setScalar(clamp(d / 26, 1, 6));
   st.mk.visible = st.phase !== 'park';
 }
-// ארגז ריק נופל מהמשאית: מקפץ, מתהפך, ונשאר בצד הדרך עד שמתרחקים
-function dropCrate(E, v) {
-  const rd = E.api('render'); if (!rd.add) return;
-  const geo = new THREE.BoxGeometry(0.95, 0.7, 0.8), mat = new THREE.MeshStandardMaterial({ color: '#b5834a', roughness: 0.9 }), m = new THREE.Mesh(geo, mat); m.castShadow = true;
-  const h = v.heading, len = 4.4; let x = v.x - fwdX(h) * len, z = v.z - fwdZ(h) * len, y = REAL.groundY(E, x, z) + 1.7, vy = 1.2, t = 0; const s0 = v.speed * 0.55; let vx = fwdX(h) * s0 - fwdZ(h) * 1.7, vz = fwdZ(h) * s0 + fwdX(h) * 1.7, w = 5.5;
-  m.position.set(x, y, z); m.rotation.y = -h; rd.add(m); sfx(E, 'clank', 0.6);
-  const fx = addFx({ frame: (dt) => {
-    t += dt;
-    if (w > 0) {
-      vy -= 9.8 * dt; x += vx * dt; z += vz * dt; y += vy * dt; m.rotation.x += w * dt; const g = REAL.groundY(E, x, z) + 0.35;
-      if (y < g) { y = g; if (Math.abs(vy) > 1) sfx(E, 'crash', 0.18); vy = Math.abs(vy) * 0.38; vx *= 0.6; vz *= 0.6; w *= 0.55; if (vy < 0.7) { w = 0; m.rotation.x = Math.round(m.rotation.x / Math.PI) * Math.PI; } }
-      m.position.set(x, y, z);
-    }
-    if (t > 12 && Math.hypot(E.pos().x - x, E.pos().z - z) > 170 || t > 150) { m.removeFromParent(); geo.dispose(); mat.dispose(); removeFx(fx); }
-  } });
-}
 // חוסמים לו את הנתיב: לאן לזוז (הצד שאליו הרכב של השחקן כבר נוטה), במילים שלו — קדימה / אחורה / ימינה / שמאלה, ונקודה פנויה על הכביש
 function freeSpot(v, o) {
   const rx = Math.cos(v.heading), rz = Math.sin(v.heading), lat = (o.x - v.x) * rx + (o.z - v.z) * rz, k = lat > 0.8 ? 1 : -1; // באמצע הנתיב — שמאלה מהמשאית, אל הנתיב השני
