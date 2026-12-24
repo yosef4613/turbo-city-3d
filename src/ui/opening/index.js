@@ -241,6 +241,7 @@ export function attachOpening(U) {
   const api = {
     snapshot,
     title, film, slots, tutorial, steps,
+    prewarm() { if (!slots.latest()) film.prebuild(); }, // בלי שמירה הלחיצה הבאה היא "משחק חדש" — מה שאפשר, כבר במסך הטעינה
     dispose() {
       if (S.disposed) return;
       S.disposed = true;
