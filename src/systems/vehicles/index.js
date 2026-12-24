@@ -1231,6 +1231,33 @@ export default function create() {
     v._up += (v._upT - v._up) * liftK;
     return v._up;
   }
+  // הרכב של השחקן: כל סרן בגובה המשטח שמתחתיו, והמרכב נוטה ביניהם. מדידה במרכז בלבד השקיעה את הגלגל הקדמי בכל עלייה על מדרכה
+  // (כניסה לחניון הרכבל: 10–19 ס"מ לאורך 2 מ')
+  function paintedAt(x, z) {
+    try {
+      const C = ctx.api('city');
+      if (!C || (tg && tg.inside(x, z))) return 0;
+      const s = C.standLift ? C.standLift(x, z) || 0 : 0;
+      return C.onRoad && C.onRoad(x, z) ? Math.max(ROAD_LIFT, s) : s;
+    } catch { return 0; /* העיר עוד לא מוכנה */ }
+  }
+  const _pitch = new THREE.Quaternion(), _axX = new THREE.Vector3(1, 0, 0);
+  function axleLift(v, o, q, grp) {
+    const wb = v.info.wb, A = v._ax || (v._ax = { at: -9, x: 1e9, z: 0, rev: -1, f: 0, r: 0, F: v._up, R: v._up });
+    if (A.at < frameNo - 1) { A.x = 1e9; A.F = A.R = v._up; } // נכנסו לרכב עכשיו: ממשיכים מהגובה שכבר מצויר
+    A.at = frameNo;
+    const dx = o.x - A.x, dz = o.z - A.z;
+    if (dx * dx + dz * dz > 0.04 || A.rev !== surfRev || frameNo % 90 === 0) {
+      const fx = -2 * (q.x * q.z + q.w * q.y), fz = -1 + 2 * (q.x * q.x + q.y * q.y), l = Math.hypot(fx, fz) || 1, k = wb / 2 / l;
+      A.f = paintedAt(o.x + fx * k, o.z + fz * k); A.r = paintedAt(o.x - fx * k, o.z - fz * k);
+      A.x = o.x; A.z = o.z; A.rev = surfRev;
+    }
+    const s = Math.min(1, liftK * 2.5);
+    A.F += (A.f - A.F) * s; A.R += (A.r - A.R) * s;
+    v._up = (A.F + A.R) / 2; v._upT = -1.5; // מי שיוצא מהרכב: הדגימה הרגילה מתחילה מכאן
+    grp.position.y += v._up;
+    if (Math.abs(A.F - A.R) > 1e-3) grp.quaternion.multiply(_pitch.setFromAxisAngle(_axX, Math.atan2(A.F - A.R, wb)));
+  }
   function applyFrame(v, alpha) {
     const vis = v.vis;
     if (!vis) return;
@@ -1238,8 +1265,9 @@ export default function create() {
     const q = _q.copy(v.prevQ).slerp(v.q, alpha);
     const o = originOf(v, _w, p, q);
     vis.grp.position.copy(o);
-    vis.grp.position.y += roadLift(v, o.x, o.z);
     vis.grp.quaternion.copy(q);
+    if (v.driver === 'player' && v.info.kind !== 'boat' && !testMode && v.info.wb > 1) axleLift(v, o, q, vis.grp);
+    else vis.grp.position.y += roadLift(v, o.x, o.z);
   }
 
   function frame(alpha, real) {
