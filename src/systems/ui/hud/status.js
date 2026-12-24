@@ -149,7 +149,7 @@ export function createStatus(U) {
     if (n !== S.assets.n || rate !== S.assets.rate) {
       S.assets = { n, rate };
       asN.textContent = n ? (n === 1 ? 'נכס אחד' : n + ' נכסים') : 'אין נכסים עדיין';
-      asRate.replaceChildren(...(n ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
+      asRate.replaceChildren(...(rate ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
       assetsRow.classList.toggle('empty', !n);
     }
     if (S.expanded) renderList(all);
