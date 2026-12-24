@@ -277,14 +277,14 @@ export default function create() {
   // מחזיר את הקופסה שברשת (בלי ring): היא עותק חסכוני (colBox) — מי שמשנה קופסה בזמן המשחק (גשר נפתח, מגדלור) משנה אותה, לא את המקור
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
-    const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
+    const list = ring && ring.length >= 3 && !box.whole ? tightBoxes(box, ring) : [box]; // whole — הקופסה נשארת כמו שהיא, והטבעת היא רק הקיר להולך הרגל
     // הקיר המדויק להולך הרגל (polysNear): הקופסאות למעלה ישרות, ובבניין מסובב נשארים ביניהן ובין הקיר "חורי שיניים" עד 3 מ' —
     // דרכם נכנסו לתוך חנויות; ובבניין שמסובב מעט הקופסה בולטת וחוסמת חצי דלת. לרכבים — הקופסאות, כמו קודם
     if (box.exact && !box.vehOnly && ring && ring.length >= 3) { const rec = { ...box, ring }; indexBox(rec, polyGrid); for (const b of list) b.exact = true; }
     nBoxes += list.length;
     let last = null;
     for (const b0 of list) { const b = last = colBox(b0); b[SEEN] = 0; if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
-    if (!ring) return last;
+    if (!ring || box.whole) return last;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
     const P = colTris.pos, I = colTris.ids;

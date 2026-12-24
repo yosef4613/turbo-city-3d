@@ -4,7 +4,7 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
-import { driving } from '../../../core/interior_loader.js';
+import { driving, arrive, enterSay } from '../../../core/interior_loader.js';
 
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
 const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
@@ -77,6 +77,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const ov = transition(pl, o.sub || pl.sub || 'נכנסים…');
     try {
       await new Promise((r) => setTimeout(r, 150)); const sy = Number.isFinite(door.y) ? door.y : env.H(door.ox ?? door.x, door.oz ?? door.z); await SEE.street({ x: door.lx, y: sy, z: door.lz, nx: door.nx, nz: door.nz, photoAt: door.photoAt }); call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      await arrive(Promise.all([loadKit(), MODS[pl.file]()])); // קובץ שנתקע ברשת לא נועל את יוסף מאחורי ההחשכה
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]);
       T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
       T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
@@ -88,7 +89,7 @@ export function withRooms(lm, { world, env, ctx }) {
       return true;
     } catch (e) {
       lastErr = (e && e.stack) || String(e); ctx.warn('חדרים: הכניסה נכשלה — ' + (e && e.message)); ov.close(0); T = null; state = 'out'; cur = null;
-      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast('אי אפשר להיכנס כרגע', 'info'); return false;
+      call('render', 'setInterior', 0); call('player', 'setControlEnabled', true); toast(enterSay(e), 'info'); return false;
     }
   }
   function left(doorId) {
@@ -105,7 +106,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const th = d.sill ?? 0.8; d.lx = d.wx + d.nx * th; d.lz = d.wz + d.nz * th; d.ox = d.lx + d.nx * 1.3; d.oz = d.lz + d.nz * 1.3;
     { const v = seeOf(d); if (v) SEE.door('rooms:' + pl.id + ':' + d.id, { x: d.wx + d.nx * v.o, y: v.y ?? d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), z: d.wz + d.nz * v.o, nx: d.nx, nz: d.nz, w: v.w, h: v.h }); }
     if (d.hidden) continue;
-    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
+    d.wd = walkDoor(ctx, { id: 'rooms:' + pl.id + ':' + d.id, name: pl.name, at: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, depth: th + (d.recess || 0) + 0.5, side: 'enter', open: () => (state !== 'out' ? 'רגע' : (call('police', 'wanted') || 0) > 0 && !pl.wantedOk ? 'סגור — המשטרה מחפשת אותך' : pl.open ? pl.open(ctx) : true), preload: () => preload(pl), go: () => enter(pl.id, { door: d.id }) });
   }
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)

@@ -20,7 +20,7 @@ import { createShow } from './show.js';
 import { buildExtras } from './extras.js';
 import { buildExpo } from './expo.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { createSlideDoors } from '../../../shared/slide_doors.js';
@@ -445,7 +445,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     if (SEE.off || SEE.has('skytower') || !LOAD.ready() || IN.ctl || IN.loading) return; const V = LOAD.value(), F = V && V.floors.lobby; if (!F) return;
     SEE.inside('skytower', { objs: [V.root], layer: 0, x: F.cx + F.exitSill[0], y: F.y, z: F.cz + F.exitSill[1], nx: F.sx, nz: F.sz, w: 2.96, h: 2.98, box: [-13, 13, F.H, 12], skip: 0.2, alive: () => !IN.ctl && !IN.loading && LOAD.ready() });
   }
-  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, side: 'enter',
+  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, depth: 1.4, side: 'enter',
     open: () => ((icall('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });
   const icall = (id, fn, ...a) => { try { const s2 = ctx.api(id); return s2 && typeof s2[fn] === 'function' ? s2[fn](...a) : undefined; } catch (e) { return undefined; } };
   // הבנייה בצעדים (core/interior_loader.js): interior.js נטען רק כשמתקרבים לדלת, ואחרי היציאה הפנים נשאר בזיכרון
@@ -485,7 +485,7 @@ export function withSkytower(lm, { world, env, ctx }) {
       IN.ctl = V.enter({ ctx, V, start, t0, onExit: () => { IN.ctl = null; LOAD.release(); icall('player', 'teleport', outP.x, outP.z, headingOf(0, 1)); icall('player', 'setControlEnabled', true); } });
       ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
       ov.close(Math.max(0, 450 - (performance.now() - t0)));
-    } catch (e) { warn('הפנים — ' + (e && e.message)); IN.ctl = null; LOAD.release(); LOAD.drop(); ov.close(0); icall('player', 'setControlEnabled', true); }
+    } catch (e) { warn('הפנים — ' + (e && e.message)); IN.ctl = null; LOAD.fail(e); ov.close(0); icall('player', 'setControlEnabled', true); icall('ui', 'toast', enterSay(e), { icon: 'info' }); }
     IN.loading = false;
     return !!IN.ctl;
   }
