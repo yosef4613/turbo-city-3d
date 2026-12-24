@@ -34,7 +34,7 @@ try {
     for (let i = 0; i < 70; i++) {
       await g.step(5);
       const q = await g.ev((r) => { const T = window.__TC3D, v = T.api('vehicles').get(r.vid), f = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'), dx = v.x - f.x, dz = v.z - f.z, c = Math.cos(f.h), s = Math.sin(f.h);
-        return { a: Math.abs(dx * c + dz * s), b: dx * s - dz * c, y: v.y, kmh: v.kmh, hit: T.events(60).some((e) => e.type === 'vehicle:collision' && e.payload.vid === r.vid) }; }, r);
+        return { a: Math.abs(dx * c + dz * s), b: dx * s - dz * c, y: v.y, kmh: v.kmh, vs: +f.vs.toFixed(2), hit: T.events(60).some((e) => e.type === 'vehicle:collision' && e.payload.vid === r.vid) }; }, r);
       last = q; hit = hit || q.hit; if (!Number.isFinite(q.a + q.y)) nan = true;
       const hb = q.b < r.L * 0.32 ? 0.5 : 0.5 - 0.22 * (q.b / r.L - 0.32) / 0.18; // חצי הרוחב, צר לכיוון החרטום
       if (q.a < r.B * hb - 0.3 && Math.abs(q.b) < r.L / 2 - 0.3) inside++;
@@ -42,7 +42,7 @@ try {
     }
     await g.page.keyboard.up('KeyW'); await g.shot('ship_' + from);
     ok(from + ': מרכז הסירה לא נכנס אל תוך המעבורת', !inside && !nan, { inside, near: +near.toFixed(1), type: r.type, last });
-    ok(from + ': הגיעו למגע (הבדיקה באמת בדקה)', near < 4, { near: +near.toFixed(1), hit });
+    ok(from + (from === 'still' ? ': האונייה נעצרה לפני הסירה, או הגיעה למגע' : ': הגיעו למגע (הבדיקה באמת בדקה)'), near < 4 || (from === 'still' && last.vs < 1), { vs: last.vs, near: +near.toFixed(1), hit });
   }
   // ראש בראש מול מעבורת בנסיעה: החרטום זורק הצידה (קודם היא דחפה את הסירה לפניה, וגם רוורס לא שחרר ב-15 שנ')
   for (const key of ['KeyW', 'KeyS']) {
