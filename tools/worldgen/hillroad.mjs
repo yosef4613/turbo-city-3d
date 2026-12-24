@@ -106,7 +106,7 @@ export const HILL_SIDE = [];
 const E = (id) => w.roads.edges.find((e) => e.id === id).pts;
 const SIDES = [
   // ליד בית השכן (z 812–850, src/shared/homesite.js) הרחוב נשאר בגובה הטבעי מול הכניסה לחניה, והרצועה צרה ולא נוגעת במגרש. המחיר: 34% בירידה אל הדרך (היו 38%)
-  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, flat: 4.5, reach: 14, end: 7, G: 0.34, K: 0.04, w: (z) => (z > 811 && z < 827 ? 40 : 1), r: (z) => (z > 811 && z < 827 ? 4 : z > 807 && z < 850 ? 9 : 14) },
+  { name: 'העננים והפסגה', pts: [...E(664), ...E(667).slice().reverse().slice(1)], both: true, flat: 4.5, reach: 14, end: 7, G: 0.34, K: 0.04, w: (z) => (z > 811 && z < 827 ? 400 : 1), r: (z) => (z > 811 && z < 827 ? 2.5 : z > 807 && z < 850 ? 9 : 14) },
   { name: 'דרך הרכס', pts: E(293), to: 128, flat: 7, reach: 20, end: 13, G: 0.24 },
 ];
 const out = [];
