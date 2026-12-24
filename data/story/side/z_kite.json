@@ -1,0 +1,586 @@
+{
+ "id": "z_kite",
+ "name": "העפיפון של החוף",
+ "giver": "ss_zsimcha",
+ "summary": "לילד על החוף הרוח לקחה \"מכתב\". המכתב הוא עפיפון, והנמען נמצא על אונייה.",
+ "cast": {
+  "ss_zsimcha": {
+   "name": "שמחה",
+   "role": "ילד מהטיילת",
+   "voice": "Leda",
+   "style": "ילד בן שמונה, רציני מאוד, מתפרץ בהתלהבות",
+   "gameVoice": {
+    "pitch": 290,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.27,
+    "age": 8,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#7a4a24"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#f3c969",
+     "main": "#2f343c",
+     "trousers": "#2f343c"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.95,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_zefraim": {
+   "name": "אפרים",
+   "role": "מכונאי אונייה, אבא של שמחה",
+   "voice": "Charon",
+   "style": "אבא בן שלושים ושש, קול עמוק, שקט, מתרגש בקשר",
+   "gameVoice": {
+    "pitch": 106,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.82,
+    "age": 36,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#3a2a1c"
+    },
+    "outfit": {
+     "top": "coverall",
+     "shirt": "#3a4a5f",
+     "main": "#3a4a5f",
+     "trousers": "#3a4a5f"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#3a2a1c"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m04"
+  ],
+  "at": {
+   "x": 893,
+   "z": 1560,
+   "h": 1.57,
+   "label": "החוף"
+  },
+  "hours": [
+   9,
+   16
+  ],
+  "hook": {
+   "char": "ss_zsimcha",
+   "shout": {
+    "id": "ss_z_kite.01",
+    "char": "ss_zsimcha",
+    "text": "אדוני! הרוח לקחה לי את המכתב! הוא באמצע משפט!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_kite.02",
+    "char": "yosef",
+    "text": "איזה מכתב?"
+   },
+   {
+    "id": "ss_z_kite.03",
+    "char": "ss_zsimcha",
+    "text": "גדול. עם זנב."
+   },
+   {
+    "id": "ss_z_kite.04",
+    "char": "yosef",
+    "text": "זה עפיפון."
+   },
+   {
+    "id": "ss_z_kite.05",
+    "char": "ss_zsimcha",
+    "text": "זה עפיפון אם אין למי לקרוא אותו. לי יש."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "get",
+   "type": "take",
+   "hint": "הבא את העפיפון מהחול",
+   "at": {
+    "x": 884,
+    "z": 1552,
+    "h": 0,
+    "label": "העפיפון"
+   },
+   "prop": {
+    "kind": "kite",
+    "label": "העפיפון",
+    "text": "אבא, אני…"
+   },
+   "spot": "ground",
+   "keep": false,
+   "lines": [
+    {
+     "id": "ss_z_kite.06",
+     "char": "yosef",
+     "text": "כתוב עליו: \"אבא, אני\", וזהו. באמת באמצע משפט."
+    }
+   ]
+  },
+  {
+   "id": "simd",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "החזר לשמחה את העפיפון",
+   "at": {
+    "x": 894.6,
+    "z": 1560.0,
+    "h": 4.712,
+    "label": "החוף"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "sim",
+   "type": "talk",
+   "foot": true,
+   "hint": "החזר לשמחה את העפיפון",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zsimcha",
+      "to": [
+       0.7,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 894.6,
+     "z": 1560.0,
+     "h": 4.712
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_kite.07",
+     "char": "ss_zsimcha",
+     "text": "אבא שלי מכונאי באונייה. שבועיים בים, שבוע בבית. פעם ביום הם עוברים מול החוף, רחוק. עוד מעט. טלפון אין שם."
+    },
+    {
+     "id": "ss_z_kite.08",
+     "char": "yosef",
+     "text": "והוא רואה עפיפון?"
+    },
+    {
+     "id": "ss_z_kite.09",
+     "char": "ss_zsimcha",
+     "text": "הוא עולה מהמכונות במיוחד. יש לו משקפת, ושתי דקות. אז צריך מילה קצרה. ואני לא מחליט איזו."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "עזור לשמחה לבחור מילה",
+   "q": "\"אבא, אני…\" — מה כותבים?",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "fine",
+     "label": "\"הכול בסדר\". שיהיה רגוע",
+     "lines": [
+      {
+       "id": "ss_z_kite.10",
+       "char": "yosef",
+       "text": "הוא רחוק. תן לו מילה שאפשר לישון איתה."
+      },
+      {
+       "id": "ss_z_kite.11",
+       "char": "ss_zsimcha",
+       "text": "הכול בסדר. חוץ מהשיניים. את זה לא נכתוב."
+      }
+     ]
+    },
+    {
+     "id": "miss",
+     "label": "\"מתגעגע\". שיידע",
+     "lines": [
+      {
+       "id": "ss_z_kite.12",
+       "char": "yosef",
+       "text": "תכתוב מה שיש. הוא אבא, הוא יחזיק מעמד."
+      },
+      {
+       "id": "ss_z_kite.13",
+       "char": "ss_zsimcha",
+       "text": "מתגעגע. זה עם שתי גימלים? שלא יחשבו שאני בכיתה א׳."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fly",
+   "type": "install",
+   "hint": "העף עם שמחה את העפיפון",
+   "at": {
+    "x": 889,
+    "z": 1562,
+    "h": 4.71,
+    "label": "קו המים"
+   },
+   "where": "המקום עם הרוח",
+   "seconds": 6,
+   "label": "מעיף עפיפון",
+   "pose": "work",
+   "helper": [
+    "ss_zsimcha"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_kite.14",
+     "char": "ss_zsimcha",
+     "text": "עוד חוט! עוד! הוא קורא מימין לשמאל, תסובב אותו!"
+    },
+    {
+     "id": "ss_z_kite.15",
+     "char": "yosef",
+     "text": "אני מסובב. הרוח לא יודעת עברית."
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "up",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "wait",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "חכה עם שמחה לאונייה, מול הים",
+   "at": {
+    "x": 886.4,
+    "z": 1561.6,
+    "h": 4.71,
+    "label": "קו המים"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "ship",
+   "type": "talk",
+   "foot": true,
+   "hint": "חכה עם שמחה לאונייה, מול הים",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 886.4,
+     "z": 1561.6,
+     "h": 4.71
+    },
+    "cast": [
+     {
+      "char": "ss_zsimcha",
+      "to": [
+       0.9,
+       1.3
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 1.6
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_kite.16",
+     "char": "ss_zsimcha",
+     "text": "תראה! קוראים אותו! אפילו מפה קוראים אותו!",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 891,
+        "y": 3.4,
+        "z": 1561
+       },
+       "look": {
+        "x": 880,
+        "y": 21,
+        "z": 1568
+       },
+       "fov": 30
+      }
+     }
+    },
+    {
+     "id": "ss_z_kite.17",
+     "char": "nahum",
+     "text": "יוסף, כאן נחום. יש לי אונייה שצופרת שלוש פעמים מול החוף, בלי שום סיבה. אתה יודע משהו?",
+     "note": "בקשר",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 893,
+        "y": 5,
+        "z": 1560
+       },
+       "look": {
+        "x": 760,
+        "y": 3,
+        "z": 1550
+       },
+       "fov": 38
+      }
+     }
+    },
+    {
+     "id": "ss_z_kite.18",
+     "char": "ss_zsimcha",
+     "text": "שלוש! שלוש זה \"ראיתי\"!"
+    },
+    {
+     "id": "ss_z_kite.19",
+     "char": "ss_zefraim",
+     "text": "תמסור לו שראיתי. ותמסור שישנתי הלילה כמו תינוק. מראש.",
+     "note": "בקשר",
+     "if": "choice=fine"
+    },
+    {
+     "id": "ss_z_kite.20",
+     "char": "ss_zefraim",
+     "text": "תמסור לו מילה אחת. \"גם\". הוא יבין.",
+     "note": "בקשר",
+     "if": "choice=miss"
+    },
+    {
+     "id": "ss_z_kite.21",
+     "char": "ss_zsimcha",
+     "text": "הוא אמר \"גם\"! זאת המילה הכי ארוכה שהוא אמר השנה!",
+     "if": "choice=miss"
+    },
+    {
+     "id": "ss_z_kite.22",
+     "char": "ss_zsimcha",
+     "text": "עכשיו מותר לי להתגעגע בשקט. הוא כבר ישן.",
+     "if": "choice=fine"
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 300
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_kite.23",
+     "char": "nahum",
+     "text": "לכל כלי השיט: פעם ביום, מול החוף, מותר לצפור שלוש. באישור הנמל. ובאישור ילד אחד, שהכול אצלו בסדר.",
+     "note": "בקשר"
+    }
+   ],
+   "if": "choice=fine"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_kite.24",
+     "char": "nahum",
+     "text": "לכל כלי השיט: מי שמתגעגע, שיצפור שלוש מול החוף. מהבוקר צפרו לי אחת־עשרה אוניות.",
+     "note": "בקשר"
+    }
+   ],
+   "if": "choice=miss"
+  }
+ ],
+ "world": [
+  {
+   "id": "simw",
+   "npc": "ss_zsimcha",
+   "at": {
+    "x": 893,
+    "z": 1560,
+    "h": 1.57,
+    "label": "החוף"
+   },
+   "steps": [
+    "get",
+    "sim"
+   ]
+  },
+  {
+   "id": "simw2",
+   "npc": "ss_zsimcha",
+   "at": {
+    "x": 884.6,
+    "z": 1560.8,
+    "h": 4.71
+   },
+   "steps": [
+    "wait",
+    "ship"
+   ]
+  },
+  {
+   "id": "kite",
+   "code": "z_kite",
+   "at": {
+    "x": 889,
+    "z": 1562,
+    "h": 0
+   },
+   "if": {
+    "any": [
+     "up",
+     "done"
+    ]
+   }
+  },
+  {
+   "id": "boy",
+   "npc": "ss_zsimcha",
+   "at": {
+    "x": 889.6,
+    "z": 1562.4,
+    "h": 4.71
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_kite.25",
+     "char": "ss_zsimcha",
+     "text": "אבא ביקש לתלות עפיפון גם בחדר המכונות. אין שם רוח. הם מצאו מאוורר.",
+     "if": "choice=fine"
+    },
+    {
+     "id": "ss_z_kite.26",
+     "char": "ss_zsimcha",
+     "text": "היום צפרו ארבע. בדקתי ברשימה. ארבע זה \"עוד יומיים\".",
+     "if": "choice=fine"
+    },
+    {
+     "id": "ss_z_kite.27",
+     "char": "ss_zsimcha",
+     "text": "המלחים מתווכחים אצלו מי עולה לקרוא. כולם מתגעגעים, רק לי יש חוט.",
+     "if": "choice=miss"
+    },
+    {
+     "id": "ss_z_kite.28",
+     "char": "ss_zsimcha",
+     "text": "אבא שלח לי בקבוק עם פתק. הבקבוק הגיע בדואר, אבל הוא ניסה.",
+     "if": "choice=miss"
+    }
+   ]
+  },
+  {
+   "id": "signA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "שלוש צפירות = ראיתי",
+    "sub": "ארבע = עוד יומיים",
+    "w": 1.6,
+    "h": 0.6,
+    "bg": "#1f6fa5",
+    "fg": "#ffffff"
+   },
+   "at": {
+    "x": 895,
+    "z": 1564,
+    "h": 1.57
+   },
+   "if": [
+    "done",
+    "choice=fine"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "דואר ים",
+    "sub": "כותבים קצר. מתכוונים ארוך",
+    "w": 1.6,
+    "h": 0.6,
+    "bg": "#c4452a",
+    "fg": "#fff4dc"
+   },
+   "at": {
+    "x": 895,
+    "z": 1564,
+    "h": 1.57
+   },
+   "if": [
+    "done",
+    "choice=miss"
+   ]
+  }
+ ],
+ "card": false
+}

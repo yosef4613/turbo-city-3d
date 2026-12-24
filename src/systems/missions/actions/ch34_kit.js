@@ -164,6 +164,7 @@ export function showMeter(name, info) {
     const root = document.createElement('div');
     root.className = 'tc-m34';
     root.innerHTML = '<b></b><i><u></u></i><small></small>';
+    if (info.top) root.style.top = info.top; // מתחת לשורת המקשים
     document.body.appendChild(root);
     el = { root, b: root.querySelector('b'), u: root.querySelector('u'), s: root.querySelector('small'), key: '' };
     METERS.set(name, el);

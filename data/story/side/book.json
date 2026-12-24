@@ -1,0 +1,1228 @@
+{
+ "id": "book",
+ "name": "הספר שחזר",
+ "giver": "ss_kalmans",
+ "summary": "בארגז בשוק יש ספר ישן, עם שבעה שמות ושורה שמינית ריקה. יש בה תאריך: הערב.",
+ "cast": {
+  "ss_kalmans": {
+   "name": "קלמן",
+   "role": "מוכר ספרים ישנים בשוק",
+   "voice": "Algenib",
+   "style": "מוכר ספרים בן שישים, חם, מתרגש, קצר נשימה",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.7,
+    "age": 58,
+    "build": {
+     "width": 1.1,
+     "belly": 0.5
+    },
+    "skin": "#c8956f",
+    "hair": {
+     "style": "receding",
+     "color": "#8b857c"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#e9e2cf",
+     "main": "#5a4a34",
+     "trousers": "#3a342c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "storyteller"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#a39d93"
+    },
+    "glasses": {
+     "style": "round",
+     "color": "#6b4a2a"
+    }
+   }
+  },
+  "ss_ofe": {
+   "name": "האופה",
+   "role": "אופה בסמטת הבאר",
+   "voice": "Orus",
+   "style": "אופה בן ארבעים וחמש, ענייני, יבש, עם חיוך",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 5,
+    "rate": 5.0,
+    "wave": "square",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.79,
+    "age": 46,
+    "build": {
+     "width": 1.2,
+     "belly": 0.7
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#8d8478"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#b9cfe0",
+     "main": "#b9cfe0",
+     "trousers": "#5b5f66"
+    },
+    "accessories": [
+     "kippah",
+     "apron",
+     "baker_hat"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#a49b8e"
+    }
+   }
+  },
+  "ss_nati": {
+   "name": "נתי",
+   "role": "ילד, הערב בר מצווה",
+   "voice": "Puck",
+   "style": "ילד בן שתים־עשרה, מבוייש, מדבר מהר ואז נעצר",
+   "gameVoice": {
+    "pitch": 235,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.44,
+    "age": 12,
+    "build": {
+     "width": 0.9,
+     "belly": 0
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#4a3424"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#dfe8f3",
+     "main": "#2c3a5a",
+     "trousers": "#26304a"
+    },
+    "accessories": [
+     "kippah",
+     "backpack"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.7,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_aharon": {
+   "name": "סבא אהרן",
+   "role": "הסבא של נתי",
+   "voice": "Charon",
+   "style": "סבא בן שמונים ושלוש, איטי, שובב מתחת לשקט",
+   "gameVoice": {
+    "pitch": 96,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.68,
+    "age": 83,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "receding",
+     "color": "#d4d1cb"
+    },
+    "outfit": {
+     "top": "suit",
+     "shirt": "#ffffff",
+     "main": "#2a2c33",
+     "trousers": "#2a2c33"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.5,
+     "energy": 0.3,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#e2e0dc"
+    },
+    "face": {
+     "wrinkles": 0.8
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m05"
+  ],
+  "at": {
+   "x": 1331.4,
+   "z": 1830.2,
+   "h": 3.29,
+   "label": "הדוכן של קלמן"
+  },
+  "hours": [
+   14.5,
+   17.8
+  ],
+  "clock": 0.5,
+  "hook": {
+   "char": "ss_kalmans",
+   "shout": {
+    "id": "ss_book.01",
+    "char": "ss_kalmans",
+    "text": "בחור! אתה, עם הפנים של אחד שמחזיר דברים! בוא רגע!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_book.02",
+    "char": "ss_kalmans",
+    "text": "קניתי הבוקר ארגז ספרים בעשרים שקל, ויש בו ספר שאסור לי למכור."
+   },
+   {
+    "id": "ss_book.03",
+    "char": "yosef",
+    "text": "למה אסור?"
+   },
+   {
+    "id": "ss_book.04",
+    "char": "ss_kalmans",
+    "text": "כי יש לו תאריך. והתאריך הוא היום. תפתח אתה. לי רועדות הידיים."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "open",
+   "type": "open",
+   "hint": "פתח את הארגז של קלמן",
+   "at": {
+    "x": 1331.4,
+    "z": 1830.2,
+    "h": 3.29,
+    "label": "הדוכן של קלמן"
+   },
+   "what": "chest",
+   "reveal": {
+    "kind": "old_book",
+    "label": "הספר הישן",
+    "size": [
+     0.3,
+     0.08,
+     0.22
+    ]
+   },
+   "take": true,
+   "keep": false,
+   "lines": [
+    {
+     "id": "ss_book.05",
+     "char": "ss_kalmans",
+     "text": "לאט. הוא מבוגר משנינו ביחד."
+    }
+   ]
+  },
+  {
+   "id": "page",
+   "type": "ss_page",
+   "hint": "קרא את עמוד השמות",
+   "at": {
+    "x": 1334.6,
+    "z": 1829.8,
+    "h": 3.29,
+    "label": "הדוכן של קלמן"
+   },
+   "where": "הספר הפתוח",
+   "prop": {
+    "kind": "book_table",
+    "write": 7
+   },
+   "lines": [
+    {
+     "id": "ss_book.06",
+     "char": "yosef",
+     "text": "שבעה שמות. שבעה כתבי יד."
+    },
+    {
+     "id": "ss_book.07",
+     "char": "ss_kalmans",
+     "text": "כל סבא כתב פה את השם של הנכד, ביום בר המצווה. מאה וארבעים שנה, אותה משפחה, אותו עמוד."
+    },
+    {
+     "id": "ss_book.08",
+     "char": "yosef",
+     "text": "ויש שורה שמינית. ריקה."
+    }
+   ]
+  },
+  {
+   "id": "kal",
+   "type": "talk",
+   "hint": "דבר עם קלמן",
+   "kind": "scene",
+   "foot": true,
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_kalmans",
+      "to": [
+       0.7,
+       1.3
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "two",
+     "sec": 1.2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_book.09",
+     "char": "ss_kalmans",
+     "text": "לא ריקה. מישהו כתב בה תאריך מראש, והשאיר מקום לשם."
+    },
+    {
+     "id": "ss_book.10",
+     "char": "yosef",
+     "text": "הערב."
+    },
+    {
+     "id": "ss_book.11",
+     "char": "ss_kalmans",
+     "text": "הערב מישהו פותח ארון, ובמקום ספר יש רווח. על הכריכה: \"משפחת הדס, סמטת הבאר שבע\". לך. עשרים השקלים עליי."
+    }
+   ]
+  },
+  {
+   "id": "bakerd",
+   "type": "drive_to",
+   "hint": "מצא את סמטת הבאר 7",
+   "at": {
+    "x": 1157.5,
+    "z": 1840.8,
+    "label": "סמטת הבאר 7"
+   },
+   "radius": 14,
+   "say": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "ss_book.16",
+      "char": "rivi",
+      "text": "אתה מחזיר ספר זר, בלי הזמנה ובלי תשלום. אני רושמת את זה תחת \"פרסום\".",
+      "note": "בטלפון"
+     }
+    ]
+   }
+  },
+  {
+   "id": "bakerw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "מצא את סמטת הבאר 7",
+   "at": {
+    "x": 1161.3,
+    "z": 1844.4,
+    "h": 2.29,
+    "label": "האופה"
+   },
+   "radius": 1.8
+  },
+  {
+   "id": "baker",
+   "type": "talk",
+   "hint": "מצא את סמטת הבאר 7",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_ofe",
+      "to": [
+       0.8,
+       1.2
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_nati",
+      "to": [
+       -0.2,
+       8.7
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 1161.3,
+     "z": 1844.4,
+     "h": 2.29
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_book.12",
+     "char": "ss_ofe",
+     "text": "מספר שבע? זה התנור שלי. לפני התנור היה פה בית, עם עץ הדס בחצר."
+    },
+    {
+     "id": "ss_book.13",
+     "char": "yosef",
+     "text": "ולאן עברו?"
+    },
+    {
+     "id": "ss_book.14",
+     "char": "ss_ofe",
+     "text": "אני אופה. אני זוכר מתי הלחם נכנס, לא מתי שכנים יוצאים. בארכיון העירייה יש כרטיס לכל בית."
+    },
+    {
+     "id": "ss_book.15",
+     "char": "ss_ofe",
+     "text": "ותגיד, הילד עם התיק הכחול איתך? הוא עומד שם מאז שבאת. מסתכל על הספר. לא עליך.",
+     "act": {
+      "gesture": "point",
+      "shot": {
+       "at": {
+        "x": 1163.2,
+        "y": 6.9,
+        "z": 1846.2
+       },
+       "look": {
+        "x": 1168,
+        "y": 6.3,
+        "z": 1850
+       },
+       "fov": 34
+      }
+     }
+    }
+   ],
+   "foot": true
+  },
+  {
+   "id": "archive",
+   "type": "ss_room",
+   "hint": "מצא בארכיון את כרטיס הבית",
+   "room": "archive",
+   "where": "ארכיון העירייה",
+   "found": "סמטת הבאר 7 · משפחת הדס",
+   "right": 2,
+   "spots": [
+    {
+     "anchor": "catalog",
+     "text": "חפש בקטלוג: סמטת הבאר"
+    },
+    {
+     "anchor": "archive_desk",
+     "text": "שאל בדלפק על משפחת הדס"
+    },
+    {
+     "anchor": "returns",
+     "text": "חפש בעגלת הכרטיסים"
+    }
+   ],
+   "missLines": [
+    {
+     "id": "ss_book.17",
+     "char": "rivi",
+     "text": "זה כרטיס של כלב. שם משפחה: הב. תמשיך לחפש.",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_book.18",
+     "char": "yosef",
+     "text": "הדסי. הדסה. אין הדס."
+    }
+   ],
+   "lines": [
+    {
+     "id": "ss_book.19",
+     "char": "yosef",
+     "text": "\"משפחת הדס. עברו לרחוב שליד תחנת הרכבת, מעל הקיוסק.\""
+    },
+    {
+     "id": "ss_book.20",
+     "char": "rivi",
+     "text": "הארכיון ענה לך בשורה אחת. אני רוצה לעבוד עם הארכיון.",
+     "note": "בטלפון"
+    }
+   ]
+  },
+  {
+   "id": "boyd",
+   "type": "drive_to",
+   "hint": "מישהו מחכה לך ליד הארכיון",
+   "at": {
+    "x": 1866,
+    "z": 1864.6,
+    "h": 0,
+    "label": "הילד עם התיק"
+   },
+   "radius": 22
+  },
+  {
+   "id": "boyw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "מישהו מחכה לך ליד הארכיון",
+   "at": {
+    "x": 1867.5,
+    "z": 1869.3,
+    "h": 1.571,
+    "label": "הילד עם התיק"
+   },
+   "radius": 1.8
+  },
+  {
+   "id": "boy",
+   "type": "talk",
+   "hint": "מישהו מחכה לך ליד הארכיון",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_nati",
+      "from": [
+       1,
+       6
+      ],
+      "to": [
+       0.4,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 1867.5,
+     "z": 1869.3,
+     "h": 1.571
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_book.21",
+     "char": "ss_nati",
+     "text": "אדוני? הספר שאצלך. אני יכול לקנות אותו? יש לי ארבעים ושלושה שקלים."
+    },
+    {
+     "id": "ss_book.22",
+     "char": "yosef",
+     "text": "למה דווקא ארבעים ושלושה?"
+    },
+    {
+     "id": "ss_book.23",
+     "char": "ss_nati",
+     "text": "כי זה מה שיש."
+    },
+    {
+     "id": "ss_book.24",
+     "char": "yosef",
+     "text": "ואיך קוראים לך?"
+    },
+    {
+     "id": "ss_book.25",
+     "char": "ss_nati",
+     "text": "נתי. נתי… הדס."
+    },
+    {
+     "id": "ss_book.26",
+     "char": "ss_nati",
+     "text": "סבא ביקש שאפנה ארגז מהמחסן. לקחתי את הלא נכון. שלושה ימים הוא מחפש מתחת לכל מיטה, ואני עוזר לו לחפש."
+    },
+    {
+     "id": "ss_book.27",
+     "char": "yosef",
+     "text": "ולא אמרת לו."
+    },
+    {
+     "id": "ss_book.28",
+     "char": "ss_nati",
+     "text": "אמרתי שאולי גנבו. והערב הוא צריך לכתוב בו את השם שלי."
+    }
+   ],
+   "foot": true
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט איך מחזירים את הספר",
+   "q": "נתי שואל: מה עושים?",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "truth",
+     "label": "מספרים לסבא ביחד",
+     "lines": [
+      {
+       "id": "ss_book.29",
+       "char": "yosef",
+       "text": "נוסעים אליו. אתה מדבר, אני עומד לידך."
+      }
+     ]
+    },
+    {
+     "id": "quiet",
+     "label": "מחזירים בשקט למקום",
+     "lines": [
+      {
+       "id": "ss_book.30",
+       "char": "yosef",
+       "text": "נחזיר אותו למקום. מה לספר ומתי, זה כבר שלך."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ride",
+   "type": "deliver",
+   "hint": "הסע את נתי לסבא, ליד תחנת הרכבת",
+   "pickup": {
+    "x": 1866,
+    "z": 1864.6,
+    "h": 0,
+    "label": "הילד עם התיק"
+   },
+   "dropoff": {
+    "x": 1165,
+    "z": 1762.5,
+    "h": 2.2,
+    "label": "הבית של סבא אהרן"
+   },
+   "cargo": "passenger",
+   "radius": 7,
+   "onPickup": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_book.31",
+      "char": "ss_nati",
+      "text": "הרכב שלך תמיד כל כך נקי? לא חשוב. סע."
+     }
+    ]
+   },
+   "sayAt": [
+    {
+     "at": 0.18,
+     "if": "choice=truth",
+     "lines": [
+      {
+       "id": "ss_book.32",
+       "char": "ss_nati",
+       "text": "מה אומרים קודם, סליחה או ספר?",
+       "if": "choice=truth"
+      },
+      {
+       "id": "ss_book.33",
+       "char": "yosef",
+       "text": "ספר. עם ידיים ריקות הסליחה יוצאת ארוכה.",
+       "if": "choice=truth"
+      },
+      {
+       "id": "ss_book.34",
+       "char": "ss_nati",
+       "text": "אני שם אותו במדף, וזהו. זה לא לשקר. נכון?",
+       "if": "choice=quiet"
+      },
+      {
+       "id": "ss_book.35",
+       "char": "yosef",
+       "text": "זה לא לשקר. זה גם לא לספר.",
+       "if": "choice=quiet"
+      }
+     ]
+    },
+    {
+     "at": 0.6,
+     "lines": [
+      {
+       "id": "ss_book.36",
+       "char": "ss_nati",
+       "text": "יש שם שבעה שמות, וכולם נשמעים רציניים. ומה אם אני השם של זה שמאבד דברים?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "telld",
+   "type": "drive_to",
+   "hint": "לך עם נתי אל סבא אהרן",
+   "at": {
+    "x": 1165,
+    "z": 1762.5,
+    "h": 2.2,
+    "label": "הבית של סבא אהרן"
+   },
+   "radius": 14,
+   "if": "choice=truth"
+  },
+  {
+   "id": "tellw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "לך עם נתי אל סבא אהרן",
+   "at": {
+    "x": 1166.4,
+    "z": 1757.4,
+    "h": 5.369,
+    "label": "סבא אהרן"
+   },
+   "radius": 1.8,
+   "if": "choice=truth"
+  },
+  {
+   "id": "tell",
+   "type": "talk",
+   "hint": "לך עם נתי אל סבא אהרן",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_aharon",
+      "to": [
+       0.9,
+       1.9
+      ],
+      "look": "ss_nati"
+     },
+     {
+      "char": "ss_nati",
+      "to": [
+       -0.7,
+       1.1
+      ],
+      "look": "ss_aharon"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 1166.4,
+     "z": 1757.4,
+     "h": 5.369
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_book.37",
+     "char": "ss_nati",
+     "text": "סבא. לא גנבו. זה אני. נתתי את הארגז הלא נכון, ופחדתי להגיד."
+    },
+    {
+     "id": "ss_book.38",
+     "char": "ss_aharon",
+     "text": "תפתח בעמוד האחרון. למטה. באותיות הקטנות."
+    }
+   ],
+   "foot": true,
+   "if": "choice=truth"
+  },
+  {
+   "id": "small",
+   "if": "choice=truth",
+   "type": "ss_page",
+   "hint": "קרא את הכתב הקטן",
+   "at": {
+    "x": 1163.6,
+    "z": 1755.6,
+    "h": 2.227,
+    "label": "השולחן של סבא אהרן"
+   },
+   "where": "הספר",
+   "prop": {
+    "kind": "book_table",
+    "fine": true,
+    "ink": true
+   },
+   "who": [
+    {
+     "char": "ss_aharon",
+     "x": 1163.05,
+     "z": 1756.65
+    },
+    {
+     "char": "ss_nati",
+     "x": 1164.45,
+     "z": 1754.9
+    }
+   ],
+   "min": 3.5,
+   "lines": [
+    {
+     "id": "ss_book.39",
+     "char": "ss_nati",
+     "text": "\"אבד בשוק. חזר אחרי שבוע. אהרן, בן שתים־עשרה.\""
+    }
+   ]
+  },
+  {
+   "id": "tell2",
+   "if": "choice=truth",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם סבא אהרן",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_aharon",
+      "look": "ss_nati"
+     },
+     {
+      "char": "ss_nati",
+      "look": "ss_aharon"
+     }
+    ],
+    "open": {
+     "shot": "two",
+     "sec": 0.8
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_book.40",
+     "char": "ss_nati",
+     "text": "סבא… זה אתה?"
+    },
+    {
+     "id": "ss_book.41",
+     "char": "ss_aharon",
+     "text": "שבעים שנה אני מחכה שעוד מישהו במשפחה יעשה את זה. כבר חשבתי שאני היחיד."
+    }
+   ]
+  },
+  {
+   "id": "put",
+   "if": "choice=quiet",
+   "type": "put",
+   "hint": "הנח את הספר על הארגז ליד הדלת",
+   "at": {
+    "x": 1165.4,
+    "z": 1753.2,
+    "h": 2.227,
+    "label": "הארגז ליד הדלת"
+   },
+   "spot": "crate",
+   "prop": {
+    "kind": "old_book",
+    "label": "הספר",
+    "size": [
+     0.3,
+     0.08,
+     0.22
+    ]
+   }
+  },
+  {
+   "id": "hide",
+   "if": "choice=quiet",
+   "type": "ss_watch",
+   "hint": "התרחק אל מתחת לגשר, והסתכל",
+   "at": {
+    "x": 1177,
+    "z": 1757,
+    "label": "מתחת לגשר"
+   },
+   "spot": {
+    "x": 1165.9,
+    "z": 1752.0
+   },
+   "from": {
+    "x": 1167.6,
+    "z": 1748.6
+   },
+   "who": "ss_aharon",
+   "kid": "ss_nati",
+   "box": {
+    "x": 1165.4,
+    "z": 1753.2,
+    "h": 2.227,
+    "label": "הארגז ליד הדלת"
+   },
+   "lines": [
+    {
+     "id": "ss_book.42",
+     "char": "ss_aharon",
+     "text": "מוזר. על הארגז הזה חיפשתי שלוש פעמים."
+    },
+    {
+     "id": "ss_book.43",
+     "char": "ss_aharon",
+     "text": "מי שהחזיר, שיבוא. יש פה שורה ריקה, והדיו מתייבש."
+    },
+    {
+     "id": "ss_book.44",
+     "char": "yosef",
+     "text": "לך. הוא לא שאל מי לקח. הוא שאל מי החזיר."
+    }
+   ]
+  },
+  {
+   "id": "write",
+   "type": "ss_page",
+   "hint": "החזק את הספר לסבא אהרן",
+   "at": {
+    "x": 1163.6,
+    "z": 1755.6,
+    "h": 2.227,
+    "label": "השולחן של סבא אהרן"
+   },
+   "where": "השולחן של סבא אהרן",
+   "prop": {
+    "kind": "book_table",
+    "write": 7,
+    "ink": true
+   },
+   "who": [
+    {
+     "char": "ss_aharon",
+     "x": 1163.05,
+     "z": 1756.65
+    },
+    {
+     "char": "ss_nati",
+     "x": 1164.45,
+     "z": 1754.9
+    }
+   ],
+   "hold": 5,
+   "label": "סבא אהרן כותב",
+   "min": 2.2,
+   "lines": [
+    {
+     "id": "ss_book.45",
+     "char": "ss_aharon",
+     "text": "שורה שמינית. נתנאל."
+    }
+   ]
+  },
+  {
+   "id": "wrote",
+   "type": "talk",
+   "hint": "דבר עם סבא אהרן",
+   "kind": "scene",
+   "foot": true,
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_aharon",
+      "look": "ss_nati"
+     },
+     {
+      "char": "ss_nati",
+      "look": "ss_aharon"
+     }
+    ],
+    "open": {
+     "shot": {
+      "at": {
+       "x": 1163.9,
+       "y": 8.45,
+       "z": 1759.2
+      },
+      "look": {
+       "x": 1163.7,
+       "y": 7.7,
+       "z": 1755.6
+      },
+      "fov": 58
+     },
+     "sec": 2.4
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_book.46",
+     "char": "ss_nati",
+     "text": "ככה נראה השם שלי בדיו?",
+     "if": "choice=truth"
+    },
+    {
+     "id": "ss_book.47",
+     "char": "ss_nati",
+     "text": "סבא, אני צריך לספר לך משהו על הארגז.",
+     "if": "choice=quiet"
+    },
+    {
+     "id": "ss_book.48",
+     "char": "ss_aharon",
+     "text": "אחרי העוגה. גם אני סיפרתי לאבא שלי רק אחרי העוגה.",
+     "if": "choice=quiet"
+    },
+    {
+     "id": "ss_book.49",
+     "char": "ss_aharon",
+     "text": "ואתה, הנהג. יש לי במחסן עוד ארגז. ספרים עם שמות של אחרים. חבל שישכבו בחושך."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 600
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_book.50",
+     "char": "mordechai",
+     "text": "בשוק, אצל קלמן, נפתח מדף חדש: \"ספרים שמחפשים בית\". מצאתם את השם שלכם על כריכה? קחו. הוא תמיד היה שלכם.",
+     "note": "בשידור"
+    }
+   ]
+  }
+ ],
+ "world": [
+  {
+   "id": "tableK",
+   "prop": {
+    "kind": "book_table",
+    "empty": true
+   },
+   "at": {
+    "x": 1334.6,
+    "z": 1829.8,
+    "h": 3.29,
+    "label": "הדוכן של קלמן"
+   },
+   "steps": [
+    "open",
+    "open"
+   ]
+  },
+  {
+   "id": "tableK2",
+   "prop": {
+    "kind": "book_table",
+    "write": 7
+   },
+   "at": {
+    "x": 1334.6,
+    "z": 1829.8,
+    "h": 3.29,
+    "label": "הדוכן של קלמן"
+   },
+   "steps": [
+    "kal",
+    "kal"
+   ]
+  },
+  {
+   "id": "tableT",
+   "prop": {
+    "kind": "book_table",
+    "write": 7,
+    "ink": true
+   },
+   "at": {
+    "x": 1163.6,
+    "z": 1755.6,
+    "h": 2.227,
+    "label": "השולחן של סבא אהרן"
+   },
+   "steps": [
+    "telld",
+    "tell"
+   ]
+  },
+  {
+   "id": "tableA",
+   "prop": {
+    "kind": "book_table",
+    "write": 8,
+    "ink": true
+   },
+   "at": {
+    "x": 1163.6,
+    "z": 1755.6,
+    "h": 2.227,
+    "label": "השולחן של סבא אהרן"
+   },
+   "steps": [
+    "wrote",
+    "wrote"
+   ]
+  },
+  {
+   "id": "tableT2",
+   "prop": {
+    "kind": "book_table",
+    "fine": true,
+    "ink": true
+   },
+   "at": {
+    "x": 1163.6,
+    "z": 1755.6,
+    "h": 2.227,
+    "label": "השולחן של סבא אהרן"
+   },
+   "steps": [
+    "tell2",
+    "tell2"
+   ]
+  },
+  {
+   "id": "watch",
+   "npc": "ss_nati",
+   "at": {
+    "x": 1168,
+    "z": 1850,
+    "h": 5.4
+   },
+   "steps": [
+    "bakerd",
+    "baker"
+   ]
+  },
+  {
+   "id": "shelf",
+   "prop": {
+    "kind": "book_shelf"
+   },
+   "at": {
+    "x": 1331,
+    "z": 1826,
+    "h": 3.29
+   },
+   "solid": [
+    1.6,
+    0.4
+   ],
+   "if": "done"
+  },
+  {
+   "id": "nati",
+   "npc": "ss_nati",
+   "at": {
+    "x": 1333.2,
+    "z": 1825.2,
+    "h": 3.29
+   },
+   "gesture": "wave",
+   "if": "done",
+   "say": [
+    {
+     "id": "ss_book.51",
+     "char": "ss_nati",
+     "text": "מצאתי היום ספר שמחפש את משפחת הדסי. קרוב! לא אנחנו."
+    },
+    {
+     "id": "ss_book.52",
+     "char": "ss_nati",
+     "text": "סבא אומר שהשורה התשיעית לא דחופה."
+    }
+   ]
+  },
+  {
+   "id": "noteA",
+   "prop": {
+    "kind": "sign_post",
+    "text": "איבדת? זה קורה.",
+    "sub": "גם לסבא שלי. — נתי",
+    "w": 1.5,
+    "h": 0.6,
+    "bg": "#4a2f1a",
+    "fg": "#ffe9a8"
+   },
+   "at": {
+    "x": 1329,
+    "z": 1826.2,
+    "h": 3.29
+   },
+   "if": [
+    "done",
+    "choice=truth"
+   ]
+  },
+  {
+   "id": "noteB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "מחזירים בשקט?",
+    "sub": "גם בסדר. — נתי וסבא אהרן",
+    "w": 1.5,
+    "h": 0.6,
+    "bg": "#4a2f1a",
+    "fg": "#ffe9a8"
+   },
+   "at": {
+    "x": 1329,
+    "z": 1826.2,
+    "h": 3.29
+   },
+   "if": [
+    "done",
+    "choice=quiet"
+   ]
+  }
+ ],
+ "card": false
+}

@@ -210,7 +210,7 @@ export default function create() {
   // כתובית של שיחה — רק בדיבורית. כשהכרטיס בטלפון מוצג הוא כבר מראה את המשפט (R5-20: לא פעמיים בבת אחת)
   function callSub(who, text, ms) {
     if (st.call && !st.call.hands && phone.isOpen) return;
-    subtitle(who, text, ms, 'בטלפון');
+    subtitle(who, text, ms, st.callSrc || 'בטלפון');
   }
   // שיחה בטלפון שהתחילה בעמידה, והשחקן התחיל לנסוע — עוברים לדיבורית (כרטיס קטן)
   function callToHands() {
@@ -231,9 +231,10 @@ export default function create() {
     const fast = p && Math.abs(p.kmh || 0) > FAST_KMH;
     if (!st.call) {
       // שורה של יוסף בלי שיחה פתוחה — ממשיכה את השיחה האחרונה (זאב...), לא "לקוח" (R5-12)
+      const peer = st.callPeer && performance.now() - st.callPeer.t < 8000 ? st.callPeer.c : null; st.callPeer = null;
       const recentRec = st.lastCaller && performance.now() - st.lastCaller.t < 30000 ? st.lastCaller : null;
       const recent = recentRec ? recentRec.c : null;
-      const caller = callerOf(c, who) || recent || resolveChar('client');
+      const caller = callerOf(c, who) || peer || recent || resolveChar('client');
       // ברכב בתנועה — דיבורית (כרטיס קטן; הטקסט בכתובית) כדי לא לכסות את מד המהירות ואת הכביש. ברכב עומד — בטלפון,
       // ואם מתחילים לנסוע באמצע השיחה היא עוברת לדיבורית (callToHands)
       const inCar = !!safe('player', 'vehicle') && !!p && Math.abs(p.kmh || 0) > 5;
@@ -242,7 +243,7 @@ export default function create() {
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
       st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.cine || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
-      else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
+      else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה', st.callOut); st.callOut = false; }
     } else if (!named(st.call.caller) && callerOf(c, who)) { st.call.caller = callerOf(c, who); if (st.call.hands) hud.setHandsfree(st.call.caller, nameOf(st.call.caller), (performance.now() - st.call.t0) / 1000); else phone.callName(st.call.caller, st.call.caller.name); }
     if (named(st.call.caller)) st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
     clearTimeout(st.call.endT);
@@ -325,6 +326,7 @@ export default function create() {
   // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
   function showChoice(id, question, options, o) {
     st.pendingChoice = null;
+    subtitle(null, ''); // השורה כבר נאמרה עד סופה — הכתובית שלה לא נשארת מתחת לתפריט
     if (st.call && !st.call.hands) callToHands();
     if (phone.isOpen) phone.close();
     menus.choice(id, question, options, o);
@@ -641,6 +643,9 @@ export default function create() {
     setGps(t) { return setGps(t, { mission: !(t && t.kind === 'user'), user: !!(t && t.kind === 'user'), label: t && t.label }); },
     phoneMessage(from, text, opts = {}) { if (phone) phoneMessage(from, text, opts); },
     // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
+    // מאיפה השיחה ("בקשר"): במקום "בטלפון" בכתובית
+    callSource(src) { st.callSrc = src || ''; },
+    callWith(id, name, out) { st.callOut = !!out; const k = st.call && st.call.caller; if (k && (k.id !== 'client' || k.name !== resolveChar('client').name) && (k.id === 'client' || k.id !== id) && k.name !== name) endCall(); const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     // args — למסך פנימי: openPhone('bizinfo', { id, title }) פותח את הנכס, ו"חזרה" חוזרת לרשימה
     openPhone(app, args) {

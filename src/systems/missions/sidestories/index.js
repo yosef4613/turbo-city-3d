@@ -7,7 +7,7 @@
 //   · בלי hook — רק הסימון במפה והטלפון ("צוות טורבו")
 // סיפור שמשהים (G פעמיים, או משימה אחרת) — המקום בסיפור נשמר, והסמן עובר לשלב שבו עצרו. כמה סיפורים יכולים להיות פתוחים יחד.
 import { condOk } from './cond.js';
-import { createSideWorld, fixedSpot } from './world.js';
+import { createSideWorld, fixedSpot, hasMark } from './world.js';
 import { makeProp } from '../actions/props.js';
 import { here } from '../actions/kit.js';
 import { REAL as K } from '../actions/real.js';
@@ -76,12 +76,24 @@ export function createSideStories(E, defs, h) {
     // נטענו או קפצו ממש לתוך המקום — לא מתחילים עד שמתרחקים קצת וחוזרים
     if (shown && Math.hypot(here(E).x - pt.x, here(E).z - pt.z) < MEET + 1) shown.armed = false;
   }
+  function nearestHook(p, skip) {
+    let best = null, bd = SHOW;
+    for (const d of defs) {
+      if (d.id === skip || !d.start.hook || !open(d) || h.resumeAt(d.id) != null) continue;
+      const q = startSpot(d); if (!q) continue;
+      const x = Math.hypot(p.x - q.x, p.z - q.z);
+      if (x < bd) { bd = x; best = d; }
+    }
+    return best && { d: best, dist: bd };
+  }
   function hookTick(dt) {
     const p = here(E), busy = h.active();
     if (shown) {
       const s = shown, d = Math.hypot(p.x - s.pt.x, p.z - s.pt.z);
-      if (busy) { if (busy.id === s.id) { s.mine = false; if (s.prop) hide(); shown = null; } else if (d > 25) hide(); return; } // הסיפור שלה התחיל — הדמות עוברת לשלב
+      if (busy) { if (busy.id === s.id) { s.mine = false; if (s.char) { const N = K.npcOf(E); if (N) N.wave(s.char, false); } if (s.prop) hide(); shown = null; } else if (d > 25) hide(); return; } // הסיפור שלה התחיל — הדמות עוברת לשלב
       if (d > HIDE || !open(s.d) || h.resumeAt(s.id) != null) { hide(); return; }
+      // שתי דמויות קרובות זו לזו (השוק): אם השחקן כבר הרבה יותר קרוב לשנייה — עוברים אליה
+      if (d > 20 && (s.look = (s.look || 0) - dt) <= 0) { s.look = 0.5; const n = nearestHook(p, s.id); if (n && n.dist < d - 6 && !h.talking()) { hide(); show(n.d); return; } }
       if (d > MEET + 3) s.armed = true;
       const N = s.char ? K.npcOf(E) : null, calm = !h.calm() && !h.talking();
       if (s.char && N) {
@@ -97,18 +109,12 @@ export function createSideStories(E, defs, h) {
       return;
     }
     if (busy) return;
-    let best = null, bd = SHOW;
-    for (const d of defs) {
-      if (!d.start.hook || !open(d) || h.resumeAt(d.id) != null) continue;
-      const q = startSpot(d); if (!q) continue;
-      const x = Math.hypot(p.x - q.x, p.z - q.z);
-      if (x < bd) { bd = x; best = d; }
-    }
+    const near = nearestHook(p); const best = near && near.d;
     if (best) show(best);
   }
 
   return {
-    defs, offers, world, setReady() { ready = true; },
+    defs, offers, world, setReady() { ready = true; }, isReady: () => ready, hasMark,
     isOpen: (id) => { const d = defs.find((x) => x.id === id); return !!d && open(d); },
     tick(dt) {
       t += dt;

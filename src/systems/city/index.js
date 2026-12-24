@@ -390,6 +390,7 @@ export default function create() {
     try { M = ctx.api('missions'); } catch { return false; }
     if (!M || typeof M.isDone !== 'function') return false;
     try {
+      if (M.flag && M.flag('ss_air.rocks')) return true; // סיפור צד "התרופה מהאוויר": הסלעים ירדו שוב
       if (M.isDone('m14')) return false;
       if (M.isDone('m12') || M.isDone('m13')) return true;
       const a = typeof M.active === 'function' ? M.active() : null;

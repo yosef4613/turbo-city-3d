@@ -273,7 +273,30 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   const update0 = update, place0 = place;
   function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt, focus); }
   function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
+  // סיפור צד ("התחנה האחרונה"): רכבת שאף אחד לא רואה מקבלת מקום לפני התחנה, כדי שלא יחכו לה שש דקות. מחזיר תוך כמה שניות תגיע (בערך)
+  function call(id, dist = 420) {
+    const i = stations.findIndex((q) => q.id === id), st = stations[i]; if (i < 0) return 0;
+    const left = (T) => { const d = T.dir > 0 ? P.wrap(st.s - T.s) : P.wrap(T.s - st.s); return d; };
+    const near1 = trains.find((T) => T.next === i && left(T) < dist + 200); if (near1) return left(near1) / 12;
+    const c = {}, far = (T) => { P.at(T.s, c); return (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2; };
+    const T = trains.slice().sort((a, b) => far(b) - far(a))[0];
+    T.s = P.wrap(st.s - T.dir * dist); T.v = 10; T.dwell = 0; T.at = null; T.door = 0; T.next = i; T.waitFor = null; showNext(T);
+    return dist / 12;
+  }
+  // סיפור צד: רכבת עומדת בתחנה בדלתות פתוחות ויוצאת בעוד sec שניות — זו שכבר שם, ואם אין — רכבת רחוקה.
+  // מחזיר את הדלת הקדמית: נקודות על הרציף (out → mid → in) ומקום למצלמה, {x,y,z}
+  function leave(id, sec = 11) {
+    const st = stations.find((q) => q.id === id); if (!st) return null;
+    const c = {}, f = (q) => { P.at(q.s, c); return (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2; };
+    let T = trains.find((q) => q.at === st && q.dwell > 0);
+    if (!T) { T = trains.slice().sort((a, b) => f(b) - f(a))[0]; T.s = P.wrap(st.s); T.v = 0; T.at = st; T.next = nextIdx(T.s + T.dir * 2, T.dir); T.waitFor = null; showNext(T); }
+    T.dwell = sec; T.door = 1;
+    const zs = T.cars[0].userData.doorZ, ds = st.s + T.dir * (len / 2 - cl / 2) - T.dir * zs[0], off = Math.abs(T.off);
+    const at = (s, lat) => { const q = platPt(T, st, s, lat); return { x: q[0], y: q[1], z: q[2] }; };
+    return { in: at(ds, off + 0.1), mid: at(ds, off + 1.7), out: at(ds - T.dir * 3.4, off + 3.0), cam: at(ds + T.dir * 4.6, off + 4.4), door: at(ds, off + 0.8), far: at(ds + T.dir * 40, off + 0.5) };
+  }
   return {
+    call, leave,
     trains, stations, path: P, freight, near,
     update: updateAll, place: placeAll,
     count: () => trains.length,

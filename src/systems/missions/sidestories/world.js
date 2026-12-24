@@ -15,6 +15,7 @@ import { roomLook } from './act_room.js';
 
 const CODE = new Map();
 export const registerMark = (name, d) => CODE.set(name, d);
+export const hasMark = (name) => CODE.has(name);
 const R = { npc: [75, 95], prop: [130, 160], car: [170, 210], code: [260, 320] };
 const kindOf = (w) => (w.npc ? 'npc' : w.prop ? 'prop' : w.car ? 'car' : 'code');
 
@@ -73,9 +74,10 @@ export function createSideWorld(E, defs, info) {
       if (!N) return null;
       const g = N.get(w.npc);
       if (g && ((N.conversing && N.conversing()) || info.talking())) return null;
-      if (g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3) { it.walk = 0; return { npc: w.npc, mine: !info.active() }; } // כבר כאן (מהשלב); אחרי הסיפור — של הסימן
+      const near = g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3;
+      if (near) { it.walk = 0; if (!(w.pose || w.hold) || g.ride) return { npc: w.npc, mine: !info.active() }; } // כבר כאן (מהשלב); אחרי הסיפור — של הסימן. סימן עם ישיבה או חפץ ביד — מציבים מחדש למטה (לא באמצע שיחה: נבדק למעלה)
       const off = g ? Math.hypot(g.x - here(E).x, g.z - here(E).z) : 0; // באמצע סיפור: מי שנשאר הרחק מאחור (עובדיה בצד הדרך) בא לסימן; מי שליד השחקן — של השלב
-      if (g) { if (off < 25 || (info.active() && (off < 60 || (N.riding && N.riding(w.npc))))) { if (!info.active() && N.walkTo && !(N.riding && N.riding(w.npc)) && !((it.walk = (it.walk || 0) - 0.25) > 0)) { it.walk = 6; N.walkTo(w.npc, pt.x, pt.z, 1.5); } return null; } N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
+      if (g && !near) { if (off < 25 || (info.active() && (off < 60 || (N.riding && N.riding(w.npc))))) { if (!info.active() && N.walkTo && !(N.riding && N.riding(w.npc)) && !((it.walk = (it.walk || 0) - 0.25) > 0)) { it.walk = 6; N.walkTo(w.npc, pt.x, pt.z, 1.5); } return null; } N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
       const look = N.lookOf(w.npc);
       if (!look || !N.spawn(w.npc, { x: pt.x, y: pt.room ? pt.y : undefined, z: pt.z, heading: pt.h, look, state: w.pose || 'stand' })) return null;
       if (w.wear) { const p = makeProp(w.wear.kind, w.wear), k = w.wear.fit || 1; p.group.scale.setScalar(k); p.group.position.set(0, w.wear.lift ?? 0.09, 0.01); p.group.rotation.set(0, Math.PI, 0); if (N.wear) N.wear(w.npc, p.group); return { npc: w.npc, mine: true, worn: p }; }

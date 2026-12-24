@@ -1,0 +1,955 @@
+{
+ "id": "z_bag",
+ "name": "התיק שנשכח בקניון",
+ "giver": "ss_zhanania",
+ "summary": "כל יום מישהו \"שוכח\" תיק חדש על הספסל של הקניון. כל יום יש עליו אותו פתק.",
+ "cast": {
+  "ss_zhanania": {
+   "name": "חנניה",
+   "role": "מאבטח הקניון",
+   "voice": "Zubenelgenubi",
+   "style": "איש בן חמישים, רשמי, לב רחב שהוא מסתיר",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.8,
+    "age": 51,
+    "build": {
+     "width": 1.1,
+     "belly": 0.35
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#5a544c"
+    },
+    "outfit": {
+     "top": "uniform",
+     "shirt": "#2f4358",
+     "main": "#2f4358",
+     "trousers": "#1f2733"
+    },
+    "accessories": [
+     "kippah",
+     "badge"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "mustache",
+     "color": "#5a544c"
+    }
+   }
+  },
+  "ss_zboaz": {
+   "name": "בועז",
+   "role": "מנקה בקניון",
+   "voice": "Enceladus",
+   "style": "בחור בן שלושים ושתיים, שקט, נחוש, חיוך נדיר",
+   "gameVoice": {
+    "pitch": 128,
+    "range": 7,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.77,
+    "age": 32,
+    "build": {
+     "width": 0.98,
+     "belly": 0.05
+    },
+    "skin": "#c48a64",
+    "hair": {
+     "style": "short",
+     "color": "#1f1915"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#e9e4d6",
+     "main": "#4a8a7a",
+     "trousers": "#2f343c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#1f1915"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m10"
+  ],
+  "at": {
+   "x": 2256,
+   "z": 1141.5,
+   "h": 3.14,
+   "label": "הכניסה לקניון"
+  },
+  "hours": [
+   10,
+   20
+  ],
+  "hook": {
+   "char": "ss_zhanania",
+   "shout": {
+    "id": "ss_z_bag.01",
+    "char": "ss_zhanania",
+    "text": "אדוני. יש לי תיק חשוד. הוא חשוד בזה שהוא חדש."
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_bag.02",
+    "char": "ss_zhanania",
+    "text": "כל יום תיק. מלא. מחברות, עפרונות, קופסת אוכל. ואף אחד לא בא לחפש."
+   },
+   {
+    "id": "ss_z_bag.03",
+    "char": "yosef",
+    "text": "ומה אתה עושה איתם?"
+   },
+   {
+    "id": "ss_z_bag.04",
+    "char": "ss_zhanania",
+    "text": "רושם בטופס \"אבדה\". אבל אדם לא מאבד שמונה־עשר תיקים. אדם שמאבד שמונה־עשר תיקים, זה שיטה."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "bag",
+   "type": "z_film",
+   "hint": "גש עם חנניה אל התיק שעל הספסל",
+   "at": {
+    "x": 2266.0,
+    "z": 1143.7,
+    "h": 4.1,
+    "label": "הספסל"
+   },
+   "face": {
+    "x": 2263.6,
+    "z": 1145.1
+   },
+   "beats": [
+    {
+     "sec": 3.2,
+     "cam": [
+      2262.7,
+      1.45,
+      1141.7,
+      2264.1,
+      0.8,
+      1145,
+      48
+     ],
+     "go": [
+      {
+       "char": "ss_zhanania",
+       "path": [
+        [
+         2259.5,
+         1142.4
+        ],
+        [
+         2263.0,
+         1144.45
+        ]
+       ],
+       "h": 2.5,
+       "gesture": "work",
+       "gsec": 4
+      }
+     ],
+     "lines": [
+      {
+       "id": "ss_z_bag.05",
+       "char": "ss_zhanania",
+       "text": "בדקתי אותו, לפי הנוהל. נקי. בתיק עזוב לא נוגעים, קוראים לי. רגע, הרצועה עקומה. …ככה."
+      }
+     ]
+    },
+    {
+     "sec": 2.4,
+     "cam": [
+      2264.35,
+      1.0,
+      1144.0,
+      2263.95,
+      0.68,
+      1145.2,
+      36
+     ],
+     "lines": [
+      {
+       "id": "ss_z_bag.06",
+       "char": "yosef",
+       "text": "יש פתק. \"למי שצריך. בלי שאלות.\""
+      },
+      {
+       "id": "ss_z_bag.07",
+       "char": "ss_zhanania",
+       "text": "…תקריא שוב את הסוף."
+      },
+      {
+       "id": "ss_z_bag.08",
+       "char": "yosef",
+       "text": "\"בלי שאלות\". למה?"
+      },
+      {
+       "id": "ss_z_bag.09",
+       "char": "ss_zhanania",
+       "text": "סתם. יש לי שאלות."
+      }
+     ]
+    },
+    {
+     "sec": 3.2,
+     "cam": [
+      2267.4,
+      1.7,
+      1146.4,
+      2258.5,
+      1.0,
+      1142.4,
+      46
+     ],
+     "go": [
+      {
+       "char": "ss_zhanania",
+       "path": [
+        [
+         2263,
+         1144.45
+        ],
+        [
+         2256,
+         1141.5
+        ]
+       ],
+       "speed": 1.7,
+       "h": 0.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "peek",
+   "type": "z_film",
+   "hint": "צפה בספסל מהצד, בשקט",
+   "at": {
+    "x": 2275,
+    "z": 1144.4,
+    "h": 4.71,
+    "label": "מאחורי הארגזים"
+   },
+   "face": {
+    "x": 2264,
+    "z": 1145
+   },
+   "pose": "crouch",
+   "props": [
+    {
+     "id": "cv",
+     "prop": {
+      "kind": "cover"
+     },
+     "at": {
+      "x": 2273.9,
+      "z": 1144.6,
+      "h": 1.57
+     }
+    }
+   ],
+   "beats": [
+    {
+     "sec": 4.4,
+     "cam": [
+      2277.4,
+      1.7,
+      1143.2,
+      2264,
+      0.9,
+      1145,
+      34
+     ],
+     "go": [
+      {
+       "char": "ss_zhanania",
+       "path": [
+        [
+         2256,
+         1141.5
+        ]
+       ],
+       "h": 0.0
+      },
+      {
+       "char": "ss_zboaz",
+       "path": [
+        [
+         2257.6,
+         1147.8
+        ],
+        [
+         2261,
+         1146
+        ],
+        [
+         2262.9,
+         1144.4
+        ]
+       ],
+       "sec": 4.3,
+       "hold": {
+        "kind": "note_bag"
+       },
+       "h": 2.6
+      }
+     ]
+    },
+    {
+     "sec": 4.6,
+     "cam": [
+      2267.6,
+      1.3,
+      1142.6,
+      2263.8,
+      0.7,
+      1145,
+      36
+     ],
+     "at": 1.6,
+     "do": [
+      {
+       "do": "set_flag",
+       "flag": "bag2",
+       "value": true
+      }
+     ],
+     "sfxAt": "step",
+     "go": [
+      {
+       "char": "ss_zboaz",
+       "path": [
+        [
+         2262.9,
+         1144.4
+        ],
+        [
+         2263.2,
+         1144.3
+        ]
+       ],
+       "delay": 1.5,
+       "hold": null,
+       "h": 2.9,
+       "gesture": "work",
+       "gsec": 4
+      }
+     ],
+     "lines": [
+      {
+       "id": "ss_z_bag.10",
+       "char": "yosef",
+       "text": "עוד תיק. ומיישר לו את הרצועות. בדיוק כמו…",
+       "note": "בלחש"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "boazd",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "דבר עם המנקה",
+   "at": {
+    "x": 2263.6,
+    "z": 1142.4,
+    "h": 4.712,
+    "label": "המנקה"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "boaz",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם המנקה",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zboaz",
+      "to": [
+       0.8,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 2263.6,
+     "z": 1142.4,
+     "h": 4.712
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_bag.11",
+     "char": "ss_zboaz",
+     "text": "לא ראית כלום."
+    },
+    {
+     "id": "ss_z_bag.12",
+     "char": "yosef",
+     "text": "ראיתי הכול. אבל אני לא שואל. כתוב."
+    },
+    {
+     "id": "ss_z_bag.13",
+     "char": "ss_zboaz",
+     "text": "לפני שנים, כשעליתי לכיתה ז׳, חיכה לי תיק על הספסל הזה. עם אותו פתק. בלעדיו לא הייתי הולך."
+    },
+    {
+     "id": "ss_z_bag.14",
+     "char": "ss_zboaz",
+     "text": "מצאתי עבודה בדיוק פה. מכל משכורת, תיק. אני לא יודע למי להחזיר, אז אני מחזיר לספסל."
+    },
+    {
+     "id": "ss_z_bag.15",
+     "char": "yosef",
+     "text": "ומי שם את הראשון?"
+    },
+    {
+     "id": "ss_z_bag.16",
+     "char": "ss_zboaz",
+     "text": "מישהו שמיישר רצועות. זה כל מה שאני יודע."
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "חזור אל המאבטח",
+   "at": {
+    "x": 2256.0,
+    "z": 1143.1,
+    "h": 6.282,
+    "label": "הכניסה לקניון"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "han",
+   "type": "talk",
+   "foot": true,
+   "hint": "חזור אל המאבטח",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zhanania",
+      "to": [
+       0.8,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 2256.0,
+     "z": 1143.1,
+     "h": 6.282
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_bag.17",
+     "char": "yosef",
+     "text": "חנניה. אתה מיישר רצועות."
+    },
+    {
+     "id": "ss_z_bag.18",
+     "char": "ss_zhanania",
+     "text": "נוהל."
+    },
+    {
+     "id": "ss_z_bag.19",
+     "char": "yosef",
+     "text": "לפני עשרים שנה שמת תיק על הספסל. לילד."
+    },
+    {
+     "id": "ss_z_bag.20",
+     "char": "ss_zhanania",
+     "text": "…הוא עמד מול החלון של החנות שלושה ימים. לא נכנס. מה הייתי אמור לעשות, טופס?"
+    },
+    {
+     "id": "ss_z_bag.21",
+     "char": "ss_zhanania",
+     "text": "מה, הוא הגיע לבית הספר?"
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט אם לספר לחנניה מי זה",
+   "q": "חנניה לא יודע שהילד עובד איתו.",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "tell",
+     "label": "לספר. הוא מגיע אליך כל בוקר",
+     "lines": [
+      {
+       "id": "ss_z_bag.22",
+       "char": "yosef",
+       "text": "הוא הגיע. הוא מגיע כל בוקר בשש, עם מגב. אומר לך שלום."
+      },
+      {
+       "id": "ss_z_bag.23",
+       "char": "ss_zhanania",
+       "text": "בועז?! אני בודק לו את התג כל יום!"
+      },
+      {
+       "id": "ss_z_bag.24",
+       "char": "ss_zboaz",
+       "text": "אתה? …חיפשתי אותך בכל הקניון. עמדת בדלת."
+      }
+     ]
+    },
+    {
+     "id": "secret",
+     "label": "לשמור. כתוב \"בלי שאלות\"",
+     "lines": [
+      {
+       "id": "ss_z_bag.25",
+       "char": "yosef",
+       "text": "הוא הגיע. יותר מזה, כתוב \"בלי שאלות\"."
+      },
+      {
+       "id": "ss_z_bag.26",
+       "char": "ss_zhanania",
+       "text": "אני מאבטח. אני יודע מתי לא לדעת."
+      },
+      {
+       "id": "ss_z_bag.27",
+       "char": "ss_zhanania",
+       "text": "…אבל תגיד לו שהרצועות יוצאות לו ישרות. מי שזה לא יהיה."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fix",
+   "if": "choice=tell",
+   "type": "install",
+   "hint": "סדר את הפינה ליד הכניסה",
+   "at": {
+    "x": 2264,
+    "z": 1146.6,
+    "h": 0,
+    "label": "הספסל"
+   },
+   "where": "הפינה ליד הספסל",
+   "seconds": 5,
+   "label": "מסדר את הפינה",
+   "pose": "work",
+   "helper": [
+    "ss_zhanania",
+    "ss_zboaz"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_bag.28",
+     "char": "ss_zboaz",
+     "text": "ארון שלם? מי ימלא אותו?",
+     "if": "choice=tell"
+    },
+    {
+     "id": "ss_z_bag.29",
+     "char": "ss_zhanania",
+     "text": "שנינו. ומי שיבוא. בלי טופס.",
+     "if": "choice=tell"
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "fixB",
+   "if": "choice=secret",
+   "type": "install",
+   "hint": "סדר את הפינה ליד הכניסה",
+   "at": {
+    "x": 2264,
+    "z": 1146.6,
+    "h": 0,
+    "label": "הספסל"
+   },
+   "where": "הפינה ליד הספסל",
+   "seconds": 5,
+   "label": "מסדר את הפינה",
+   "pose": "work",
+   "helper": [
+    "ss_zhanania"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_bag.30",
+     "char": "ss_zhanania",
+     "text": "אני רושם: ספסל. שייך לתיק. לא לפנות.",
+     "if": "choice=secret"
+    },
+    {
+     "id": "ss_z_bag.31",
+     "char": "yosef",
+     "text": "ומי אחראי?",
+     "if": "choice=secret"
+    },
+    {
+     "id": "ss_z_bag.32",
+     "char": "ss_zhanania",
+     "text": "כתוב: \"בלי שאלות\".",
+     "if": "choice=secret"
+    }
+   ],
+   "curb": false
+  }
+ ],
+ "reward": {
+  "money": 350
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_bag.33",
+     "char": "mordechai",
+     "text": "בכניסה לקניון נפתח ארון. לוקחים מה שצריך, שמים מה שאפשר. המאבטח מאבטח, המנקה מנקה, ושניהם מחייכים.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=tell"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_bag.34",
+     "char": "mordechai",
+     "text": "תזכורת: התיק שעל הספסל ליד הקניון לא אבד. הוא מחכה.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=secret"
+  }
+ ],
+ "world": [
+  {
+   "id": "bench",
+   "prop": {
+    "kind": "bench_line",
+    "text": "קניון טורבו",
+    "cap": 0
+   },
+   "at": {
+    "x": 2264,
+    "z": 1145.2,
+    "h": 0
+   },
+   "steps": [
+    "bag",
+    "fixB"
+   ]
+  },
+  {
+   "id": "bz",
+   "npc": "ss_zboaz",
+   "at": {
+    "x": 2262,
+    "z": 1142.4,
+    "h": 1.57
+   },
+   "steps": [
+    "boazd",
+    "boaz"
+   ]
+  },
+  {
+   "id": "hz",
+   "npc": "ss_zhanania",
+   "at": {
+    "x": 2256,
+    "z": 1141.5,
+    "h": 3.14,
+    "label": "הכניסה לקניון"
+   },
+   "steps": [
+    "bag",
+    "choice"
+   ]
+  },
+  {
+   "id": "bzT",
+   "npc": "ss_zboaz",
+   "at": {
+    "x": 2262,
+    "z": 1142.4,
+    "h": 1.57
+   },
+   "steps": [
+    "hand",
+    "fix"
+   ],
+   "if": [
+    "choice!=secret"
+   ]
+  },
+  {
+   "id": "bzS",
+   "npc": "ss_zboaz",
+   "hold": {
+    "kind": "mop"
+   },
+   "at": {
+    "x": 2276,
+    "z": 1152,
+    "h": 4.4
+   },
+   "steps": [
+    "fixB",
+    "fixB"
+   ],
+   "if": "choice=secret"
+  },
+  {
+   "id": "bg1",
+   "prop": {
+    "kind": "note_bag",
+    "label": "התיק"
+   },
+   "at": {
+    "x": 2263.6,
+    "z": 1145.1,
+    "h": 0
+   },
+   "up": 0.46,
+   "steps": [
+    "bag",
+    "fixB"
+   ]
+  },
+  {
+   "id": "bg2",
+   "prop": {
+    "kind": "note_bag",
+    "label": "התיק"
+   },
+   "at": {
+    "x": 2264.4,
+    "z": 1145.1,
+    "h": 0
+   },
+   "up": 0.46,
+   "steps": [
+    "peek",
+    "fixB"
+   ],
+   "if": "bag2"
+  },
+  {
+   "id": "cab",
+   "prop": {
+    "kind": "help_cabinet",
+    "text": "הארון של חנניה ובועז",
+    "sub": "קח מה שצריך. שים מה שאפשר"
+   },
+   "at": {
+    "x": 2264,
+    "z": 1145.3,
+    "h": 0
+   },
+   "solid": [
+    1.3,
+    0.5
+   ],
+   "if": [
+    "done",
+    "choice=tell"
+   ]
+  },
+  {
+   "id": "hanA",
+   "npc": "ss_zhanania",
+   "at": {
+    "x": 2262,
+    "z": 1144.4,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=tell"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_bag.35",
+     "char": "ss_zhanania",
+     "text": "נכנס ילד, לקח מחברת, החזיר עיפרון. קוראים לזה מאזן."
+    }
+   ]
+  },
+  {
+   "id": "boaA",
+   "npc": "ss_zboaz",
+   "at": {
+    "x": 2266.4,
+    "z": 1144.6,
+    "h": 6.0
+   },
+   "if": [
+    "done",
+    "choice=tell"
+   ],
+   "say": [
+    {
+     "id": "ss_z_bag.36",
+     "char": "ss_zboaz",
+     "text": "הוא עדיין בודק לי את התג. כל בוקר. רק שעכשיו הוא גם שואל מה שלומי."
+    }
+   ]
+  },
+  {
+   "id": "benB",
+   "prop": {
+    "kind": "bench_line",
+    "text": "למי שצריך. בלי שאלות",
+    "cap": ""
+   },
+   "at": {
+    "x": 2264,
+    "z": 1145.2,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "choice=secret"
+   ]
+  },
+  {
+   "id": "bagB",
+   "prop": {
+    "kind": "note_bag",
+    "label": "התיק"
+   },
+   "at": {
+    "x": 2263.6,
+    "z": 1145.1,
+    "h": 0
+   },
+   "up": 0.46,
+   "if": [
+    "done",
+    "choice=secret"
+   ]
+  },
+  {
+   "id": "boaB",
+   "npc": "ss_zboaz",
+   "hold": {
+    "kind": "mop"
+   },
+   "at": {
+    "x": 2276,
+    "z": 1152,
+    "h": 4.4
+   },
+   "if": [
+    "done",
+    "choice=secret"
+   ],
+   "say": [
+    {
+     "id": "ss_z_bag.37",
+     "char": "ss_zboaz",
+     "text": "היום היו על הספסל שני תיקים. שמתי אחד. לא שאלתי."
+    }
+   ]
+  },
+  {
+   "id": "hanB",
+   "npc": "ss_zhanania",
+   "at": {
+    "x": 2256,
+    "z": 1141.5,
+    "h": 3.14,
+    "label": "הכניסה לקניון"
+   },
+   "if": [
+    "done",
+    "choice=secret"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_bag.38",
+     "char": "ss_zhanania",
+     "text": "תיק? איזה תיק? אני לא רואה תיק. הוא היה כחול, אתמול."
+    },
+    {
+     "id": "ss_z_bag.39",
+     "char": "ss_zhanania",
+     "text": "המנקה פה, בחור טוב. מיישר רצועות. לא שאלתי."
+    }
+   ]
+  }
+ ],
+ "card": false
+}

@@ -209,7 +209,7 @@ export function createNpc(ctx) {
 
   // pose.look — מראה חד־פעמי לדמות שאינה ב-npc_looks.json (נוסעי המונית — missions/jobs/taxi.js)
   function spawn(id, pose = {}) {
-    const look = looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
+    const look = pose.dress || looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
     if (!look || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return false;
     let n = npcs.get(id);
     if (n) { place(n, pose); return true; }

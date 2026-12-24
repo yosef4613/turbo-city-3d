@@ -1,0 +1,851 @@
+{
+ "id": "z_truck",
+ "name": "המשאית שלא יצאה",
+ "giver": "ss_znaftali",
+ "summary": "משאית תקינה עומדת שבועיים ליד קפה נהגים. הנהג אומר: נורת אזהרה. את הנורה הזאת ציירו בטוש.",
+ "cast": {
+  "ss_znaftali": {
+   "name": "נפתלי",
+   "role": "בעל קפה נהגים",
+   "voice": "Sadachbia",
+   "style": "איש בן חמישים, קולני, חם, מגיש תוך כדי דיבור",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 6,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.73,
+    "age": 52,
+    "build": {
+     "width": 1.14,
+     "belly": 0.6
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#4a443d"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#f1ead8",
+     "main": "#8a4a2a",
+     "trousers": "#33383f"
+    },
+    "accessories": [
+     "kippah",
+     "apron"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "mustache",
+     "color": "#4a443d"
+    }
+   }
+  },
+  "ss_zzevulun": {
+   "name": "זבולון",
+   "role": "נהג משאית",
+   "voice": "Alnilam",
+   "style": "איש רחב בן חמישים ושמונה, גאה, מתבייש פתאום",
+   "gameVoice": {
+    "pitch": 98,
+    "range": 5,
+    "rate": 5.0,
+    "wave": "square",
+    "vibrato": 0.1,
+    "pattern": "flat"
+   },
+   "look": {
+    "height": 1.84,
+    "age": 58,
+    "build": {
+     "width": 1.2,
+     "belly": 0.5
+    },
+    "skin": "#cf9f80",
+    "hair": {
+     "style": "short",
+     "color": "#77716a"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#5a6b7a",
+     "main": "#2f5f93",
+     "trousers": "#2b2f37"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#8c867d"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m13"
+  ],
+  "at": {
+   "x": 2206,
+   "z": 3245.6,
+   "h": 3.14,
+   "label": "קפה נהגים"
+  },
+  "hours": [
+   7,
+   15
+  ],
+  "hook": {
+   "char": "ss_znaftali",
+   "shout": {
+    "id": "ss_z_truck.01",
+    "char": "ss_znaftali",
+    "text": "תגיד, אתה מהמוסך? יש לי פה משאית שאוכלת אצלי כבר שבועיים!"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_truck.02",
+    "char": "ss_znaftali",
+    "text": "זבולון. שלושים שנה נהג. לפני שבועיים אמר \"נורת אזהרה\", ומאז הוא פה. ארבע ארוחות ביום."
+   },
+   {
+    "id": "ss_z_truck.03",
+    "char": "yosef",
+    "text": "זה לא טוב לעסק?"
+   },
+   {
+    "id": "ss_z_truck.04",
+    "char": "ss_znaftali",
+    "text": "הוא מתחיל לתקן לי את המתכונים."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "dash",
+   "type": "inspect",
+   "hint": "בדוק את נורת האזהרה במשאית",
+   "at": {
+    "x": 2212.6,
+    "z": 3236,
+    "h": 4.71,
+    "label": "המשאית של זבולון"
+   },
+   "prop": {
+    "kind": "dash_panel",
+    "label": "לוח השעונים",
+    "turn": 4.71
+   },
+   "lines": [
+    {
+     "id": "ss_z_truck.05",
+     "char": "yosef",
+     "text": "הוצאתי את לוח השעונים החוצה. מנוע תקין. שמן תקין. ונורת האזהרה… יורדת עם האצבע."
+    },
+    {
+     "id": "ss_z_truck.06",
+     "char": "yosef",
+     "text": "זה טוש. אדום. עם סימן קריאה. יפה, דווקא."
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "zevd",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "דבר עם הנהג, ליד הקפה",
+   "at": {
+    "x": 2215.0,
+    "z": 3244.4,
+    "h": 4.712,
+    "label": "זבולון"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "zev",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם הנהג, ליד הקפה",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zzevulun",
+      "to": [
+       0.8,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 2215.0,
+     "z": 3244.4,
+     "h": 4.712
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_truck.07",
+     "char": "yosef",
+     "text": "יש לך טוש על האצבע."
+    },
+    {
+     "id": "ss_z_truck.08",
+     "char": "ss_zzevulun",
+     "text": "…החליפו לי את המסך. פעם היו תמונות. עכשיו הכול מילים. \"פנה בצומת\". איזה מילה זה \"צומת\"?"
+    },
+    {
+     "id": "ss_z_truck.09",
+     "char": "yosef",
+     "text": "שלושים שנה, איך הסתדרת?"
+    },
+    {
+     "id": "ss_z_truck.10",
+     "char": "ss_zzevulun",
+     "text": "ימינה בעץ, שמאלה בגשר, ישר עד הים. לא צריך לקרוא. צריך להסתכל. אבל לנמל החדש אף פעם לא נסעתי."
+    },
+    {
+     "id": "ss_z_truck.11",
+     "char": "ss_zzevulun",
+     "text": "ואל תגיד לנפתלי. הוא חושב שאני אוהב את המרק."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט איך עוזרים לזבולון",
+   "q": "המטען צריך לצאת היום. איך?",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "map",
+     "label": "מציירים מפה בלי אף מילה",
+     "lines": [
+      {
+       "id": "ss_z_truck.12",
+       "char": "yosef",
+       "text": "תן את הטוש. עץ, גשר, מגדל, ים. מפה בלי אף אות."
+      },
+      {
+       "id": "ss_z_truck.13",
+       "char": "ss_zzevulun",
+       "text": "תצייר גם את הקפה. שאדע לחזור."
+      }
+     ]
+    },
+    {
+     "id": "read",
+     "label": "לומדים לקרוא שלט אחד. בדרך",
+     "lines": [
+      {
+       "id": "ss_z_truck.14",
+       "char": "yosef",
+       "text": "היום אתה לומד מילה אחת. את זו שתוציא אותך מפה."
+      },
+      {
+       "id": "ss_z_truck.15",
+       "char": "ss_zzevulun",
+       "text": "בגילי?"
+      },
+      {
+       "id": "ss_z_truck.16",
+       "char": "yosef",
+       "text": "המילה בת שלושת אלפים. אתה צעיר."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "type": "install",
+   "hint": "הכן את הלוח ליד הקפה",
+   "at": {
+    "x": 2214,
+    "z": 3243,
+    "h": 0,
+    "label": "ליד הקפה"
+   },
+   "where": "ליד הקפה",
+   "seconds": 5,
+   "label": "מציירים",
+   "pose": "work",
+   "helper": [
+    "ss_zzevulun"
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "board",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "show",
+   "type": "talk",
+   "foot": true,
+   "hint": "הראה לזבולון את הלוח",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 2215.4,
+     "z": 3244.9,
+     "h": 5.6
+    },
+    "cast": [
+     {
+      "char": "ss_zzevulun",
+      "to": [
+       1.1,
+       1.2
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_znaftali",
+      "to": [
+       -1.3,
+       1.1
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": {
+      "at": {
+       "x": 2214.75,
+       "y": 8.0,
+       "z": 3243.35
+      },
+      "look": {
+       "x": 2213.4,
+       "y": 7.65,
+       "z": 3241.6
+      },
+      "fov": 60
+     },
+     "sec": 2
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_truck.17",
+     "char": "ss_zzevulun",
+     "text": "העץ שמן מדי. במציאות הוא רזה.",
+     "if": "choice=map",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 2214.75,
+        "y": 8.0,
+        "z": 3243.35
+       },
+       "look": {
+        "x": 2213.4,
+        "y": 7.65,
+        "z": 3241.6
+       },
+       "fov": 60
+      }
+     }
+    },
+    {
+     "id": "ss_z_truck.18",
+     "char": "yosef",
+     "text": "זה לא עץ, זאת כיכר.",
+     "if": "choice=map"
+    },
+    {
+     "id": "ss_z_truck.19",
+     "char": "ss_zzevulun",
+     "text": "יוּד. צדי. יוּד. אלף. הֵא. …זה כתוב בכל מקום! חשבתי שזה שם של מישהו!",
+     "if": "choice=read",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 2214.75,
+        "y": 8.0,
+        "z": 3243.35
+       },
+       "look": {
+        "x": 2213.4,
+        "y": 7.65,
+        "z": 3241.6
+       },
+       "fov": 60
+      }
+     }
+    },
+    {
+     "id": "ss_z_truck.20",
+     "char": "yosef",
+     "text": "\"יציאה\".",
+     "if": "choice=read"
+    },
+    {
+     "id": "ss_z_truck.21",
+     "char": "ss_znaftali",
+     "text": "מה אתם שמים לי ליד הקיר? …יפה. תשאירו."
+    }
+   ]
+  },
+  {
+   "id": "cab",
+   "type": "drive_to",
+   "hint": "עלה להגה של המשאית",
+   "at": {
+    "x": 2222,
+    "z": 3228,
+    "label": "המשאית של זבולון"
+   },
+   "radius": 14,
+   "enterVehicle": "zevulun_truck",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_z_truck.22",
+      "char": "ss_zzevulun",
+      "text": "הוצאתי אותה לכביש. היום אתה על ההגה, ואני על הדרך. שלא תגיד מילה."
+     }
+    ]
+   }
+  },
+  {
+   "id": "go",
+   "type": "deliver",
+   "hint": "הסע את המשאית לנמל. זבולון מנווט",
+   "pickup": {
+    "x": 2222,
+    "z": 3230,
+    "h": 1.57,
+    "label": "זבולון"
+   },
+   "dropoff": "port_gate",
+   "cargo": "passenger",
+   "vehicle": "zevulun_truck",
+   "radius": 20,
+   "onPickup": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_z_truck.23",
+      "char": "ss_zzevulun",
+      "text": "סע. לא, רגע. …עכשיו סע."
+     }
+    ]
+   },
+   "sayAt": [
+    {
+     "at": 0.25,
+     "if": "choice=map",
+     "lines": [
+      {
+       "id": "ss_z_truck.24",
+       "char": "ss_zzevulun",
+       "text": "עץ! יש עץ! הוא באמת שמן! ישר, ישר!",
+       "if": "choice=map"
+      },
+      {
+       "id": "ss_z_truck.25",
+       "char": "yosef",
+       "text": "אתה רואה? המפה עובדת.",
+       "if": "choice=map"
+      }
+     ]
+    },
+    {
+     "at": 0.25,
+     "if": "choice=read",
+     "lines": [
+      {
+       "id": "ss_z_truck.26",
+       "char": "ss_zzevulun",
+       "text": "יש שלט. יוּד, צדי… תאט. אל תגיד לי. אל תגיד לי.",
+       "if": "choice=read"
+      },
+      {
+       "id": "ss_z_truck.27",
+       "char": "ss_zzevulun",
+       "text": "\"יציאה\"! קראתי! יוסף, קראתי שלט!",
+       "if": "choice=read"
+      }
+     ]
+    },
+    {
+     "at": 0.5,
+     "lines": [
+      {
+       "id": "ss_z_truck.28",
+       "char": "ss_zzevulun",
+       "text": "נפתלי צלצל. שאל אם לשמור לי מנה. אמרתי לו: תשמור לנהג הבא."
+      }
+     ]
+    },
+    {
+     "at": 0.78,
+     "lines": [
+      {
+       "id": "ss_z_truck.29",
+       "char": "ss_zzevulun",
+       "text": "אני רואה ים. לים אף פעם לא היה צריך שלט."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "endw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "דבר עם זבולון בשער הנמל",
+   "at": {
+    "x": 1388,
+    "z": 2812.8,
+    "h": 1.57,
+    "label": "זבולון"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "end",
+   "type": "talk",
+   "foot": true,
+   "hint": "דבר עם זבולון בשער הנמל",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 1388,
+     "z": 2812.8,
+     "h": 1.57
+    },
+    "cast": [
+     {
+      "char": "ss_zzevulun",
+      "to": [
+       0.7,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 1.8
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_truck.30",
+     "char": "ss_zzevulun",
+     "text": "הם שאלו איזה שער. הצבעתי על הציור. הם ביקשו עותק.",
+     "if": "choice=map"
+    },
+    {
+     "id": "ss_z_truck.31",
+     "char": "ss_zzevulun",
+     "text": "כתוב פה \"כניסה\". זה כמו \"יציאה\", רק עם אופי אחר. נכון?",
+     "if": "choice=read"
+    },
+    {
+     "id": "ss_z_truck.32",
+     "char": "yosef",
+     "text": "נכון. ומה תגיד לנפתלי?"
+    },
+    {
+     "id": "ss_z_truck.33",
+     "char": "ss_zzevulun",
+     "text": "שהמרק מלוח. עכשיו כבר מותר. תן את המפתחות, חזרה אני נוהג לבד."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 450
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_truck.34",
+     "char": "mordechai",
+     "text": "מקפה נהגים מוסרים: ליד הדלת עומדת מפה בלי אף מילה. שלושה נהגים כבר הודו שהם מעדיפים ככה.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=map"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_truck.35",
+     "char": "mordechai",
+     "text": "מקפה נהגים מוסרים: כל יום ב־שתיים לומדים מילה אחת. היום: \"הנחה\". נפתלי מתנגד.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=read"
+  }
+ ],
+ "world": [
+  {
+   "id": "truck",
+   "car": "truck",
+   "color": 3104659,
+   "at": {
+    "x": 2215,
+    "z": 3234,
+    "h": 3.14
+   },
+   "steps": [
+    "dash",
+    "show"
+   ]
+  },
+  {
+   "id": "zevw",
+   "npc": "ss_zzevulun",
+   "at": {
+    "x": 2213.4,
+    "z": 3244.4,
+    "h": 1.57
+   },
+   "steps": [
+    "dash",
+    "show"
+   ]
+  },
+  {
+   "id": "zevC",
+   "npc": "ss_zzevulun",
+   "at": {
+    "x": 2219.4,
+    "z": 3230,
+    "h": 1.57
+   },
+   "steps": [
+    "cab",
+    "cab"
+   ]
+  },
+  {
+   "id": "zevE",
+   "npc": "ss_zzevulun",
+   "at": {
+    "x": 1389.6,
+    "z": 2812.4,
+    "h": 4.71
+   },
+   "steps": [
+    "endw",
+    "end"
+   ]
+  },
+  {
+   "id": "naf",
+   "npc": "ss_znaftali",
+   "at": {
+    "x": 2211.6,
+    "z": 3242.6,
+    "h": 2.4
+   },
+   "steps": [
+    "dash",
+    "show"
+   ]
+  },
+  {
+   "id": "mapA0",
+   "prop": {
+    "kind": "map_board"
+   },
+   "at": {
+    "x": 2213.4,
+    "z": 3241.6,
+    "h": 2.3
+   },
+   "steps": [
+    "board",
+    "end"
+   ],
+   "if": [
+    "choice=map",
+    "board"
+   ]
+  },
+  {
+   "id": "mapA",
+   "prop": {
+    "kind": "map_board"
+   },
+   "at": {
+    "x": 2213.4,
+    "z": 3241.6,
+    "h": 2.3
+   },
+   "solid": [
+    2.2,
+    0.3
+   ],
+   "if": [
+    "done",
+    "choice=map"
+   ]
+  },
+  {
+   "id": "signB0",
+   "prop": {
+    "kind": "sign_post",
+    "text": "יציאה",
+    "sub": "כתב: זבולון",
+    "w": 1.9,
+    "h": 0.8,
+    "bg": "#f1e6c8",
+    "fg": "#2f5f93"
+   },
+   "at": {
+    "x": 2213.4,
+    "z": 3241.6,
+    "h": 2.3
+   },
+   "steps": [
+    "board",
+    "end"
+   ],
+   "if": [
+    "choice=read",
+    "board"
+   ]
+  },
+  {
+   "id": "signB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "יציאה",
+    "sub": "כתב: זבולון, בגיל חמישים ושמונה",
+    "w": 1.9,
+    "h": 0.8,
+    "bg": "#f1e6c8",
+    "fg": "#2f5f93"
+   },
+   "at": {
+    "x": 2213.4,
+    "z": 3241.6,
+    "h": 2.3
+   },
+   "solid": [
+    1.9,
+    0.3
+   ],
+   "if": [
+    "done",
+    "choice=read"
+   ]
+  },
+  {
+   "id": "lessonB",
+   "prop": {
+    "kind": "sign_post",
+    "text": "מילה אחת ביום",
+    "sub": "בשעה שתיים. עם מרק",
+    "w": 1.4,
+    "h": 0.6,
+    "bg": "#2f6f6a",
+    "fg": "#fff4dc"
+   },
+   "at": {
+    "x": 2215.2,
+    "z": 3239.6,
+    "h": 2.3
+   },
+   "if": [
+    "done",
+    "choice=read"
+   ]
+  },
+  {
+   "id": "zevulun",
+   "npc": "ss_zzevulun",
+   "at": {
+    "x": 2211.6,
+    "z": 3242.8,
+    "h": 2.6
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_z_truck.36",
+     "char": "ss_zzevulun",
+     "text": "הוספתי למפה פרה. היא תמיד שם.",
+     "if": "choice=map"
+    },
+    {
+     "id": "ss_z_truck.37",
+     "char": "ss_zzevulun",
+     "text": "נהג צעיר שאל אותי מה הקיצור. הראיתי לו. הוא קורא, אבל לא מסתכל.",
+     "if": "choice=map"
+    },
+    {
+     "id": "ss_z_truck.38",
+     "char": "ss_zzevulun",
+     "text": "קראתי אתמול תפריט שלם. גיליתי שיש פה גם שניצל!",
+     "if": "choice=read"
+    },
+    {
+     "id": "ss_z_truck.39",
+     "char": "ss_zzevulun",
+     "text": "הנכד שלי שואל אותי מילים בטלפון. אני עונה מהר, שלא יחשוד.",
+     "if": "choice=read"
+    }
+   ]
+  }
+ ],
+ "card": false
+}

@@ -1,0 +1,1181 @@
+{
+ "id": "z_sunset",
+ "name": "השקיעה מהרכס",
+ "giver": "ss_zasher",
+ "summary": "ארבעים שנה, ארבעים תמונות של אותה שקיעה, ושני חברים. השנה יש במצפה רק אחד, וחצובה חסרה.",
+ "cast": {
+  "ss_zasher": {
+   "name": "אשר",
+   "role": "צלם",
+   "voice": "Iapetus",
+   "style": "איש בן שישים וארבע, חולמני, עקשן, מדבר אל המצלמה",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.77,
+    "age": 64,
+    "build": {
+     "width": 1.02,
+     "belly": 0.2
+    },
+    "skin": "#d9a982",
+    "hair": {
+     "style": "short",
+     "color": "#b3ada3"
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#efe8dc",
+     "main": "#6b5a3a",
+     "trousers": "#4a4138"
+    },
+    "accessories": [
+     "cap"
+    ],
+    "anim": {
+     "posture": 0.2,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#c9c4ba"
+    }
+   }
+  },
+  "ss_zyonatan": {
+   "name": "יונתן",
+   "role": "חבר של אשר",
+   "voice": "Umbriel",
+   "style": "איש בן שישים וחמש, רגזן, רך מתחת",
+   "gameVoice": {
+    "pitch": 94,
+    "range": 5,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "down"
+   },
+   "look": {
+    "height": 1.7,
+    "age": 65,
+    "build": {
+     "width": 1.12,
+     "belly": 0.55
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#a8a298"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#dfe6ef",
+     "main": "#3a4a5f",
+     "trousers": "#3a332c"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.3,
+     "energy": 0.5,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "mustache",
+     "color": "#a8a298"
+    }
+   }
+  }
+ },
+ "police": false,
+ "start": {
+  "after": [
+   "m20"
+  ],
+  "at": {
+   "x": 3422,
+   "z": 536,
+   "h": 3.14,
+   "label": "המצפה על הרכס"
+  },
+  "hours": [
+   14,
+   17
+  ],
+  "clock": 0.12,
+  "hook": {
+   "char": "ss_zasher",
+   "shout": {
+    "id": "ss_z_sunset.01",
+    "char": "ss_zasher",
+    "text": "אתה! תעמוד שם רגע. לא, שם. לא… זה לא אותו דבר."
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_z_sunset.02",
+    "char": "ss_zasher",
+    "text": "כל שנה, באותו יום, אותה שקיעה. ארבעים תמונות. בכולן יונתן עומד שם, ומפריע לנוף."
+   },
+   {
+    "id": "ss_z_sunset.03",
+    "char": "yosef",
+    "text": "והשנה?"
+   },
+   {
+    "id": "ss_z_sunset.04",
+    "char": "ss_zasher",
+    "text": "השנה הנוף פנוי. רבנו. הוא שכח להביא את החצובה. אחרי ארבעים שנה, לשכוח חצובה! בשביל מה בן אדם שוכח?"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "yond",
+   "type": "drive_to",
+   "hint": "מצא את יונתן בתחנת הדלק שלמטה",
+   "at": {
+    "x": 3304,
+    "z": 1173.5,
+    "h": 3.14,
+    "label": "תחנת הדלק"
+   },
+   "radius": 20,
+   "sayAt": [
+    {
+     "at": 0.3,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_sunset.09",
+       "char": "ss_zasher",
+       "text": "תזהה אותו לפי הפרצוף. ארבעים שנה הוא עושה לי אותו פרצוף, רגע לפני שאני לוחץ.",
+       "note": "בטלפון"
+      }
+     ]
+    },
+    {
+     "at": 0.52,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_sunset.10",
+       "char": "ss_zasher",
+       "text": "חצובה זה לא סתם שלוש רגליים. היא היחידה מבינינו שעומדת ישר.",
+       "note": "בטלפון"
+      }
+     ]
+    },
+    {
+     "at": 0.78,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_sunset.11",
+       "char": "ss_zasher",
+       "text": "ואל תגיד לו שאני מחכה. תגיד שהשמש מחכה.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "yonw",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "מצא את יונתן בתחנת הדלק שלמטה",
+   "at": {
+    "x": 3304.0,
+    "z": 1175.1,
+    "h": 6.282,
+    "label": "תחנת הדלק"
+   },
+   "radius": 2.6
+  },
+  {
+   "id": "yon",
+   "type": "talk",
+   "foot": true,
+   "hint": "מצא את יונתן בתחנת הדלק שלמטה",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zyonatan",
+      "to": [
+       0.8,
+       1.5
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 3304.0,
+     "z": 1175.1,
+     "h": 6.282
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_sunset.05",
+     "char": "ss_zyonatan",
+     "text": "אשר שלח אותך? תגיד לו שלא שכחתי."
+    },
+    {
+     "id": "ss_z_sunset.06",
+     "char": "yosef",
+     "text": "החצובה מאחוריך."
+    },
+    {
+     "id": "ss_z_sunset.07",
+     "char": "ss_zyonatan",
+     "text": "ברור שהיא מאחוריי. היא תמיד אצלי. …הברכיים, בחור. מהחניה למצפה יש עלייה. בשנה שעברה ספרתי צעדים. מאה ועשרה. הרגשתי את כולם."
+    },
+    {
+     "id": "ss_z_sunset.08",
+     "char": "ss_zyonatan",
+     "text": "מה אגיד לו? שאני לא יכול לעלות? הוא יבטל את השקיעה. אז אמרתי ששכחתי. לשכוח זה יותר מכובד."
+    }
+   ]
+  },
+  {
+   "id": "choice",
+   "type": "choice",
+   "hint": "החלט איך תצולם התמונה ה־41",
+   "q": "השמש יורדת. איך מצלמים את שניהם?",
+   "flag": "choice",
+   "options": [
+    {
+     "id": "up",
+     "label": "להעלות את יונתן, עד הנקודה עצמה",
+     "lines": [
+      {
+       "id": "ss_z_sunset.12",
+       "char": "yosef",
+       "text": "מי אמר ללכת? יש דרך עפר, ויש לי רכב."
+      },
+      {
+       "id": "ss_z_sunset.13",
+       "char": "ss_zyonatan",
+       "text": "מותר לנסוע שם?"
+      },
+      {
+       "id": "ss_z_sunset.14",
+       "char": "yosef",
+       "text": "ביקשתי מהפקח. פעם אחת, ולאט."
+      }
+     ]
+    },
+    {
+     "id": "bring",
+     "label": "להוריד אליו את השקיעה",
+     "lines": [
+      {
+       "id": "ss_z_sunset.15",
+       "char": "yosef",
+       "text": "השמש יורדת בכל מקום. נביא את אשר לכאן."
+      },
+      {
+       "id": "ss_z_sunset.16",
+       "char": "ss_zyonatan",
+       "text": "תמונה של שקיעה עם משאבת דלק? …תגיד לו שיביא עדשה רחבה."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rideA",
+   "onDone": [
+    {
+     "do": "time",
+     "hour": 18.7
+    }
+   ],
+   "if": "choice=up",
+   "type": "deliver",
+   "hint": "הסע את יונתן למצפה, לפני השקיעה",
+   "pickup": {
+    "x": 3304,
+    "z": 1174.5,
+    "h": 3.14,
+    "label": "יונתן"
+   },
+   "dropoff": {
+    "x": 3422,
+    "z": 542,
+    "h": 0,
+    "label": "המצפה"
+   },
+   "cargo": "passenger",
+   "radius": 20,
+   "onPickup": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_z_sunset.17",
+      "char": "ss_zyonatan",
+      "text": "החצובה עליי. שלא יגיד."
+     }
+    ]
+   },
+   "sayAt": [
+    {
+     "at": 0.3,
+     "lines": [
+      {
+       "id": "ss_z_sunset.18",
+       "char": "ss_zyonatan",
+       "text": "אתה יודע מה יש בתמונה הראשונה? אצבע. שלו. על כל השמש."
+      },
+      {
+       "id": "ss_z_sunset.19",
+       "char": "yosef",
+       "text": "ושמרתם אותה?"
+      },
+      {
+       "id": "ss_z_sunset.20",
+       "char": "ss_zyonatan",
+       "text": "היא הכי טובה."
+      }
+     ]
+    },
+    {
+     "at": 0.55,
+     "lines": [
+      {
+       "id": "ss_z_sunset.21",
+       "char": "ss_zyonatan",
+       "text": "בשנה העשירית ירד גשם. צילמנו את הגשם. הוא כתב מאחור: \"שקיעה, לפי השעון\"."
+      }
+     ]
+    },
+    {
+     "at": 0.8,
+     "lines": [
+      {
+       "id": "ss_z_sunset.22",
+       "char": "ss_zyonatan",
+       "text": "אם הוא יגיד \"הבאת חצובה\", אני הולך הביתה."
+      },
+      {
+       "id": "ss_z_sunset.23",
+       "char": "yosef",
+       "text": "ברגל?"
+      },
+      {
+       "id": "ss_z_sunset.24",
+       "char": "ss_zyonatan",
+       "text": "…אני אשב ואחכה לך."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "topAd",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "הבא את יונתן אל אשר",
+   "at": {
+    "x": 3422.0,
+    "z": 537.6,
+    "h": 6.282,
+    "label": "המצפה על הרכס"
+   },
+   "radius": 2.6,
+   "if": "choice=up"
+  },
+  {
+   "id": "topA",
+   "type": "talk",
+   "foot": true,
+   "hint": "הבא את יונתן אל אשר",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zyonatan",
+      "from": [
+       2,
+       4
+      ],
+      "to": [
+       -1.0,
+       1.6
+      ],
+      "look": "ss_zasher"
+     },
+     {
+      "char": "ss_zasher",
+      "to": [
+       0.9,
+       1.7
+      ],
+      "look": "ss_zyonatan"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 3422.0,
+     "z": 537.6,
+     "h": 6.282
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2.4
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_sunset.25",
+     "char": "ss_zasher",
+     "text": "…הבאת חצובה."
+    },
+    {
+     "id": "ss_z_sunset.26",
+     "char": "ss_zyonatan",
+     "text": "לא שכחתי. שיקרתי. הברכיים."
+    },
+    {
+     "id": "ss_z_sunset.27",
+     "char": "ss_zasher",
+     "text": "ארבעים שנה אני מצלם, ואת זה לא ראיתי. ארבעים שנה, ושנינו לא אמרנו."
+    },
+    {
+     "id": "ss_z_sunset.28",
+     "char": "ss_zasher",
+     "text": "תעמוד שם. לא, שם. …כן. בדיוק מפריע לנוף."
+    }
+   ],
+   "if": "choice=up"
+  },
+  {
+   "id": "photoA",
+   "if": "choice=up",
+   "type": "z_film",
+   "hint": "צלם את התמונה הארבעים ואחת",
+   "at": {
+    "x": 3423.8,
+    "z": 540.6,
+    "h": 4.9,
+    "label": "המצלמה"
+   },
+   "r": 7,
+   "props": [
+    {
+     "id": "cam",
+     "prop": {
+      "kind": "tripod"
+     },
+     "at": {
+      "x": 3423.0,
+      "z": 536.7,
+      "h": 4.71
+     }
+    }
+   ],
+   "beats": [
+    {
+     "sec": 4.2,
+     "cam": [
+      3426.6,
+      1.55,
+      538.2,
+      3415,
+      1.05,
+      535.6,
+      44
+     ],
+     "cam2": [
+      3425.4,
+      1.45,
+      537.6,
+      3415,
+      1.15,
+      535.6,
+      40
+     ],
+     "go": [
+      {
+       "char": "ss_zyonatan",
+       "path": [
+        [
+         3421.5,
+         536.4
+        ],
+        [
+         3418.2,
+         536.3
+        ]
+       ],
+       "h": 1.57
+      },
+      {
+       "char": "ss_zasher",
+       "path": [
+        [
+         3422.4,
+         535.8
+        ],
+        [
+         3418.3,
+         535.2
+        ]
+       ],
+       "h": 1.57,
+       "delay": 0.7
+      }
+     ],
+     "lines": [
+      {
+       "id": "ss_z_sunset.29",
+       "char": "ss_zasher",
+       "text": "הפעלתי טיימר. עשר שניות. אל תזוז. …אתה תמיד זז."
+      }
+     ]
+    },
+    {
+     "sec": 0.8,
+     "cam": [
+      3425.4,
+      1.45,
+      537.6,
+      3415,
+      1.15,
+      535.6,
+      40
+     ],
+     "flash": true
+    },
+    {
+     "sec": 4.5,
+     "cam": [
+      3425.4,
+      1.45,
+      537.6,
+      3415,
+      1.15,
+      535.6,
+      40
+     ],
+     "photo": {
+      "text": "התמונה הארבעים ואחת",
+      "sub": "אשר ויונתן. שניהם זזו"
+     },
+     "lines": [
+      {
+       "id": "ss_z_sunset.30",
+       "char": "ss_zyonatan",
+       "text": "יצאתי מטושטש."
+      },
+      {
+       "id": "ss_z_sunset.31",
+       "char": "ss_zasher",
+       "text": "אתה מטושטש ארבעים שנה. זה הסגנון."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "callB",
+   "if": "choice=bring",
+   "type": "talk",
+   "hint": "התקשר לאשר",
+   "kind": "call",
+   "npc": false,
+   "lines": [
+    {
+     "id": "ss_z_sunset.32",
+     "char": "yosef",
+     "text": "אשר, קח את המצלמה ורד לתחנת הדלק. הוא לא שכח. אלה הברכיים.",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_z_sunset.33",
+     "char": "ss_zasher",
+     "text": "הברכיים? זה הכול?! כל היום אני כועס עליו, בגלל ברכיים?",
+     "note": "בטלפון"
+    },
+    {
+     "id": "ss_z_sunset.34",
+     "char": "ss_zasher",
+     "text": "אני כבר ברכב. תגיד לשמש שתחכה.",
+     "note": "בטלפון"
+    }
+   ]
+  },
+  {
+   "id": "setB",
+   "onDone": [
+    {
+     "do": "time",
+     "hour": 18.7
+    }
+   ],
+   "if": "choice=bring",
+   "type": "install",
+   "hint": "העמד את החצובה מול השקיעה",
+   "at": {
+    "x": 3306,
+    "z": 1175.4,
+    "h": 0,
+    "label": "החצובה"
+   },
+   "where": "המקום של החצובה",
+   "seconds": 4,
+   "label": "מעמיד חצובה",
+   "pose": "work",
+   "helper": [
+    "ss_zyonatan"
+   ],
+   "lines": [
+    {
+     "id": "ss_z_sunset.35",
+     "char": "ss_zyonatan",
+     "text": "קצת שמאלה. ארבעים שנה אני סוחב אותה, ואף פעם לא שאלו אותי איפה."
+    },
+    {
+     "id": "ss_z_sunset.36",
+     "char": "ss_zyonatan",
+     "text": "מכאן רואים אותה יורדת בדיוק בין המשאבה למים והאוויר. יש בזה משהו."
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "topBd",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "עמוד עם שניהם לתמונה",
+   "at": {
+    "x": 3304.0,
+    "z": 1175.1,
+    "h": 6.282,
+    "label": "תחנת הדלק"
+   },
+   "radius": 2.6,
+   "if": "choice=bring"
+  },
+  {
+   "id": "topB",
+   "type": "talk",
+   "foot": true,
+   "hint": "עמוד עם שניהם לתמונה",
+   "kind": "scene",
+   "scene": {
+    "cast": [
+     {
+      "char": "ss_zyonatan",
+      "to": [
+       0.9,
+       1.6
+      ],
+      "look": "ss_zasher"
+     },
+     {
+      "char": "ss_zasher",
+      "from": [
+       -6,
+       2
+      ],
+      "to": [
+       -0.9,
+       1.6
+      ],
+      "look": "ss_zyonatan"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.0
+    },
+    "at": {
+     "x": 3304.0,
+     "z": 1175.1,
+     "h": 6.282
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2.4
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_sunset.37",
+     "char": "ss_zyonatan",
+     "text": "לא שכחתי."
+    },
+    {
+     "id": "ss_z_sunset.38",
+     "char": "ss_zasher",
+     "text": "אני יודע. מאה ועשרה צעדים. למה לא אמרת?"
+    },
+    {
+     "id": "ss_z_sunset.39",
+     "char": "ss_zyonatan",
+     "text": "כי היית מבטל."
+    },
+    {
+     "id": "ss_z_sunset.40",
+     "char": "ss_zasher",
+     "text": "הייתי מבטל את העלייה! לא אותך! …תעמוד ליד המשאבה. כן. ארבעים שנה חיפשתי משהו שיפריע לנוף יותר ממך."
+    }
+   ],
+   "if": "choice=bring"
+  },
+  {
+   "id": "photoB",
+   "if": "choice=bring",
+   "type": "z_film",
+   "hint": "צלם את התמונה הארבעים ואחת",
+   "at": {
+    "x": 3305.4,
+    "z": 1171.6,
+    "h": 4.4,
+    "label": "המצלמה"
+   },
+   "r": 7,
+   "beats": [
+    {
+     "sec": 4.2,
+     "cam": [
+      3309.4,
+      1.6,
+      1176.2,
+      3296,
+      1.35,
+      1174.4,
+      42
+     ],
+     "cam2": [
+      3308.2,
+      1.5,
+      1175.8,
+      3296,
+      1.45,
+      1174.4,
+      38
+     ],
+     "go": [
+      {
+       "char": "ss_zyonatan",
+       "path": [
+        [
+         3304,
+         1173.8
+        ],
+        [
+         3301.4,
+         1174.6
+        ]
+       ],
+       "h": 1.57
+      },
+      {
+       "char": "ss_zasher",
+       "path": [
+        [
+         3303.4,
+         1175
+        ],
+        [
+         3301.2,
+         1173.5
+        ]
+       ],
+       "h": 1.57,
+       "delay": 0.7
+      }
+     ],
+     "lines": [
+      {
+       "id": "ss_z_sunset.41",
+       "char": "ss_zasher",
+       "text": "הפעלתי טיימר. עשר שניות. אל תזוז. …אתה תמיד זז."
+      }
+     ]
+    },
+    {
+     "sec": 0.8,
+     "cam": [
+      3308.2,
+      1.5,
+      1175.8,
+      3296,
+      1.45,
+      1174.4,
+      38
+     ],
+     "flash": true
+    },
+    {
+     "sec": 4.5,
+     "cam": [
+      3308.2,
+      1.5,
+      1175.8,
+      3296,
+      1.45,
+      1174.4,
+      38
+     ],
+     "photo": {
+      "text": "התמונה הארבעים ואחת",
+      "sub": "עם משאבה. לראשונה בסדרה",
+      "pump": 1
+     },
+     "lines": [
+      {
+       "id": "ss_z_sunset.42",
+       "char": "ss_zyonatan",
+       "text": "רואים את המשאבה יותר ממני."
+      },
+      {
+       "id": "ss_z_sunset.43",
+       "char": "ss_zasher",
+       "text": "סוף סוף מישהו מפריע לנוף כמו שצריך."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 500
+ },
+ "done": [
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_sunset.44",
+     "char": "mordechai",
+     "text": "במצפה על הרכס יש ספסל חדש. שני אנשים יושבים עליו ומתווכחים איפה השמש. היא במקום.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=up"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
+    {
+     "id": "ss_z_sunset.45",
+     "char": "mordechai",
+     "text": "תחנת הדלק בגבעות מציעה מהיום: דלק, מים, ושקיעה. השקיעה בחינם.",
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=bring"
+  }
+ ],
+ "world": [
+  {
+   "id": "triw",
+   "prop": {
+    "kind": "tripod"
+   },
+   "at": {
+    "x": 3305.8,
+    "z": 1174,
+    "h": 3.14
+   },
+   "steps": [
+    "yond",
+    "setB"
+   ],
+   "if": [
+    "choice!=up"
+   ]
+  },
+  {
+   "id": "triB",
+   "prop": {
+    "kind": "tripod"
+   },
+   "at": {
+    "x": 3306,
+    "z": 1174,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=bring"
+   ]
+  },
+  {
+   "id": "yonw",
+   "npc": "ss_zyonatan",
+   "at": {
+    "x": 3304,
+    "z": 1173.5,
+    "h": 3.14,
+    "label": "תחנת הדלק"
+   },
+   "steps": [
+    "yond",
+    "choice"
+   ]
+  },
+  {
+   "id": "ashw",
+   "npc": "ss_zasher",
+   "at": {
+    "x": 3422,
+    "z": 536,
+    "h": 3.14,
+    "label": "המצפה על הרכס"
+   },
+   "steps": [
+    "yond",
+    "photoA"
+   ],
+   "if": [
+    "choice!=bring"
+   ]
+  },
+  {
+   "id": "yonw2",
+   "npc": "ss_zyonatan",
+   "at": {
+    "x": 3304,
+    "z": 1173.5,
+    "h": 3.14,
+    "label": "תחנת הדלק"
+   },
+   "steps": [
+    "callB",
+    "photoB"
+   ],
+   "if": "choice=bring"
+  },
+  {
+   "id": "triP",
+   "prop": {
+    "kind": "tripod",
+    "bare": 1
+   },
+   "at": {
+    "x": 3420.6,
+    "z": 536.4,
+    "h": 4.71
+   },
+   "steps": [
+    "topA",
+    "topA"
+   ]
+  },
+  {
+   "id": "ashA",
+   "npc": "ss_zasher",
+   "pose": "sit",
+   "at": {
+    "x": 3420.35,
+    "z": 534.5,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=up"
+   ],
+   "sayR": 3.4,
+   "say": [
+    {
+     "id": "ss_z_sunset.46",
+     "char": "ss_zasher",
+     "text": "שב רגע. עוד עשר דקות היא נוגעת בגג ההוא. אני רק מסתכל. בערך."
+    }
+   ]
+  },
+  {
+   "id": "ashB",
+   "npc": "ss_zasher",
+   "pose": "sit",
+   "at": {
+    "x": 3302.5,
+    "z": 1173.05,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=bring"
+   ],
+   "sayR": 3.4,
+   "say": [
+    {
+     "id": "ss_z_sunset.47",
+     "char": "ss_zasher",
+     "text": "תדלקת? שב. עכשיו מגיע החלק הטוב."
+    }
+   ]
+  },
+  {
+   "id": "picA",
+   "prop": {
+    "kind": "photo_stand",
+    "text": "התמונה הארבעים ואחת"
+   },
+   "at": {
+    "x": 3425.4,
+    "z": 533,
+    "h": 3.14
+   },
+   "solid": [
+    1.6,
+    0.3
+   ],
+   "if": [
+    "done",
+    "choice=up"
+   ]
+  },
+  {
+   "id": "benA",
+   "prop": {
+    "kind": "bench_line",
+    "text": "שמור לאשר וליונתן"
+   },
+   "at": {
+    "x": 3420.4,
+    "z": 534,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=up"
+   ]
+  },
+  {
+   "id": "triA",
+   "prop": {
+    "kind": "tripod"
+   },
+   "at": {
+    "x": 3417,
+    "z": 536.4,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=up"
+   ]
+  },
+  {
+   "id": "yonA",
+   "npc": "ss_zyonatan",
+   "pose": "sit",
+   "at": {
+    "x": 3420.35,
+    "z": 533.5,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=up"
+   ],
+   "say": [
+    {
+     "id": "ss_z_sunset.48",
+     "char": "ss_zyonatan",
+     "text": "סללו פה דרך. כתבו \"לשירות בלבד\". אני השירות."
+    },
+    {
+     "id": "ss_z_sunset.49",
+     "char": "ss_zyonatan",
+     "text": "אשר מצלם עכשיו גם ימים רגילים. הוא אומר שהתרגל."
+    }
+   ]
+  },
+  {
+   "id": "picB",
+   "prop": {
+    "kind": "photo_stand",
+    "text": "השקיעה של יונתן",
+    "men": 2
+   },
+   "at": {
+    "x": 3309,
+    "z": 1174.4,
+    "h": 3.14
+   },
+   "solid": [
+    1.6,
+    0.3
+   ],
+   "if": [
+    "done",
+    "choice=bring"
+   ]
+  },
+  {
+   "id": "benB",
+   "prop": {
+    "kind": "bench_line",
+    "text": "ממתינים לשמש"
+   },
+   "at": {
+    "x": 3302,
+    "z": 1173,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=bring"
+   ]
+  },
+  {
+   "id": "yonB",
+   "npc": "ss_zyonatan",
+   "pose": "sit",
+   "at": {
+    "x": 3301.6,
+    "z": 1173.05,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=bring"
+   ],
+   "say": [
+    {
+     "id": "ss_z_sunset.50",
+     "char": "ss_zyonatan",
+     "text": "נהגים עוצרים לתדלק ונשארים שעה. בעל התחנה בוכה מאושר."
+    },
+    {
+     "id": "ss_z_sunset.51",
+     "char": "ss_zyonatan",
+     "text": "אשר מגיע כל יום שלישי. אומר שהאור פה \"דלוח בדיוק במידה\"."
+    }
+   ]
+  }
+ ],
+ "card": false
+}
