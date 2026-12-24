@@ -9,12 +9,15 @@
 //   · הערכה = msVtx + (msRaster − msVtx) × shaded / raster  ("SwiftShader-ms עם early-Z"). במים (discard מעל היבשה):
 //     raster/shaded נספרים עם חומר בסיסי (כל הפרגמנטים), ופרגמנט שנזרק נחשב 10% מהעלות.
 // ועוד: מעבר הצל, העיבוד שאחרי (post) — הזמן כמו שהוא (אין שם בעיית סדר).
+// --probe s4,s2,s8 (r4-fast2x): נקודות הצילום של ‏?gpuprobe ב-high בגודל המאגר הפנימי (1190×670), לפי אותן קבוצות כמו ‏&probescene:
+//   קריאות, משולשים, פיקסלים שנצבעו ופיקסלים שנשארו בתמונה. בלי זמנים. להשוואה עם המ"ש של הכרטיס האמיתי.
 // node tests/perf/gpu/fill.mjs [--json <file>] [--stops a,b] [--tod 12,22] [--params x=y] ‏· ‏TC3D_DIST — בנייה אחרת. להריץ לבד.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../../tools/serve.mjs';
+import { PROBE_SPOTS } from '../../../src/systems/render/gpuprobe.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const argv = process.argv.slice(2);
@@ -23,18 +26,20 @@ const STOPS = arg('--stops', 'city_square,old_town_market,river_bridge_suspensio
 const TODS = arg('--tod', '12,22').split(',').map(Number);
 const EXTRA = arg('--params', '');
 const jsonOut = arg('--json', null);
+const PROBE = arg('--probe', '').split(',').filter(Boolean).map((id) => PROBE_SPOTS.find((s) => s.id === id));
+if (PROBE.length) TODS.splice(0, 99, 0);
 
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const out = { runs: [] };
 for (const tod of TODS) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+  const page = await browser.newPage({ ...(PROBE.length ? { viewport: { width: 1190, height: 670 } } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 }) });
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-  await page.goto(server.url + `?test&rweak=1&rsoft=0&tod=${tod}${EXTRA ? '&' + EXTRA : ''}`);
+  await page.goto(server.url + `?test&rweak=1&rsoft=0&tod=${PROBE.length ? PROBE[0].day + '&rq=high&quality=high&rstill&nomenu&nosave&rscale=1' : tod}${EXTRA ? '&' + EXTRA : ''}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
-  const r = await page.evaluate(async ({ STOPS }) => {
+  const r = await page.evaluate(async ({ STOPS, PROBE }) => {
     const T = window.__TC3D; const R = T.api('render'); const W = T.api('world'); const C = T.api('city');
     const ren = R.renderer(); const gl = ren.getContext(); const main = R.scene(); const cam = R.camera();
     const owner = (top) => {
@@ -46,9 +51,14 @@ for (const tod of TODS) {
       if (/^(veh|car|player|yosef|npc|police|traffic|transit|plane|airport-fleet|mission|home)/.test(n)) return 'near';
       return 'other';
     };
+    const seen = {};
     const catOf = (obj, mat) => {
       let top = obj;
       while (top.parent && !top.parent.isScene) top = top.parent;
+      if (PROBE.length) { // כמו groupName ב-gpuprobe.js
+        const t = top.name || '', mn = (mat.name || obj.name || mat.type).replace(/[-_ ]?\d+/g, '');
+        return /^(city|world)/.test(t) ? `${/sheet/.test(obj.name) ? 'רחוקים ' : ''}${mn}` : t.replace(/[-_ ]?\d+/g, '') || mn;
+      }
       const o = owner(top);
       const n = (obj.name || '') + ' ' + (mat.name || '');
       if (o === 'world') return /veg|tree|shrub|reed|grass/i.test(n) ? 'veg' : /ground|terrain/i.test(n) ? 'terrain' : 'world';
@@ -103,6 +113,7 @@ for (const tod of TODS) {
     ren.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
       const c = mode && scene === main ? catOf(object, material) : null;
       cur = c ? { mine: c === mode.cat } : null;
+      if (c && mode.kind === 'list') { const e = seen[c] || (seen[c] = { calls: 0, tris: 0, meshes: {} }), all = geometry.index ? geometry.index.count : geometry.attributes.position ? geometry.attributes.position.count : 0, n = (Math.min(all, geometry.drawRange.count) / 3) * (object.isInstancedMesh ? object.count : 1); e.calls++; e.tris += n; e.meshes[object.name] = (e.meshes[object.name] || 0) + Math.round(n); }
       let m = material;
       if (c && Basic && COUNT_OVR.has(c) && (mode.kind === 'shaded' || mode.kind === 'count')) {
         m = basics.get(material.side);
@@ -227,6 +238,22 @@ for (const tod of TODS) {
       return { shadow: acc.shadow / 2, post: acc.post / 2 };
     };
     const stops = [];
+    for (const s of PROBE) {
+      const at = (a) => { const p = W.poi(a[0]), x = p.x + a[1], z = p.z + a[3]; return [x, (W.heightAt(x, z) || 0) + a[2], z]; }, a = at(s.from), b = at(s.to);
+      if (T.setTime) T.setTime(s.day);
+      T.api('player').teleport(a[0], a[2], 0); R.setCameraOverride({ x: a[0], y: a[1], z: a[2], lx: b[0], ly: b[1], lz: b[2], fov: s.fov });
+      for (let i = 0; i < 90; i++) { T.step(1); if (i % 3 === 0) { T.render(); await new Promise((q) => setTimeout(q, 5)); } }
+      for (const k in seen) delete seen[k];
+      mode = { cat: '', kind: 'list', ms: 0 }; clearAll(); drawMain(); mode = null;
+      const rows = [];
+      for (const c of Object.keys(seen)) {
+        const r = { c, calls: seen[c].calls, tris: Math.round(seen[c].tris), top: Object.entries(seen[c].meshes).sort((x, y) => y[1] - x[1]).slice(0, 3) };
+        for (const kind of ['shaded', 'visible']) { mode = { cat: c, kind, ms: 0 }; clearAll(); drawMain(); mode = null; r[kind] = count().frags; }
+        rows.push(r);
+      }
+      stops.push({ id: s.id, name: s.name, rows, px: w * h });
+    }
+    if (PROBE.length) return { stops, probe: true, canvas: [w, h], fbOk };
     for (const id of STOPS) {
       const p = W.poi(id);
       if (!p) { stops.push({ id, missing: true }); continue; }
@@ -244,7 +271,7 @@ for (const tod of TODS) {
     }
     T.input.clear();
     return { stops, canvas: [w, h], fbOk, rev: ren.capabilities.reversedDepthBuffer };
-  }, { STOPS });
+  }, { STOPS, PROBE });
   out.runs.push({ tod, ...r, errors: errs.slice(0, 5) });
   await page.close();
 }
@@ -254,6 +281,15 @@ const f0 = (v) => (v == null ? '—' : Math.round(v).toString());
 const k = (v) => (v / 1000).toFixed(0) + 'k';
 for (const run of out.runs) {
   console.log(`\n== ${run.tod}:00 · קנבס ${run.canvas.join('×')}${run.fbOk ? '' : ' · ⚠ המאגר לא תקין'}`);
+  if (run.probe) {
+    for (const s of run.stops) {
+      const sum = (f) => s.rows.reduce((n, r) => n + r[f], 0);
+      console.log(`\n${s.id} ${s.name}: ${sum('calls')} קריאות, ${k(sum('tris'))} משולשים, נצבעו ${(sum('shaded') / s.px).toFixed(2)}× המסך`);
+      for (const r of s.rows.sort((a, b) => b.tris - a.tris)) if (r.tris > 1500 || r.shaded > s.px * 0.01) console.log(`  ${r.c}: ${r.calls} קר׳ · ${k(r.tris)} מש׳ · נצבעו ${(r.shaded / s.px).toFixed(2)} · נשארו ${(r.visible / s.px).toFixed(2)} · ${r.top.map((t) => t.join(' ')).join(', ')}`);
+    }
+    if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
+    process.exit(run.errors.length ? 1 : 0);
+  }
   for (const s of run.stops) {
     if (s.missing) { console.log(`  ${s.id}: חסר`); continue; }
     const shadedAll = Object.values(s.cats).reduce((a, c) => a + c.shaded, 0);
