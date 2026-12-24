@@ -147,6 +147,28 @@ function hlsScrubPlugin() {
   };
 }
 
+// קבוצה סגורה: הקבצים שב-roots וכל מה שהם מייבאים (ייבוא רגיל, לא import()) עד הסוף, מתוך התיקייה dir. קובץ בקבוצה כזאת לא
+// מייבא שום דבר מהקובץ הגדול שממנו הוצאה, ולכן אין מעגל ביניהם (מעגל בין city ל-city-mat כבר תקע את המשחק על "טוען").
+// stop — אם הקבוצה הגיעה לקובץ הזה, מישהו הוסיף ייבוא שסוגר מעגל: הבנייה נעצרת עם הסבר
+const SYS = path.resolve(import.meta.dirname, 'src/systems');
+function closedGroup(dir, roots, stop) {
+  const out = new Set(), todo = roots.map((f) => path.join(SYS, dir, f)), home = path.join(SYS, dir) + path.sep;
+  while (todo.length) {
+    const f = todo.pop();
+    if (out.has(f)) continue;
+    if (!fs.existsSync(f)) throw new Error('vite.config: אין קובץ ' + f);
+    if (f === path.join(SYS, dir, stop)) throw new Error(`vite.config: קבוצה סגורה של ${dir} הגיעה ל-${stop} — ייבוא חדש סוגר מעגל בין שני קבצים`);
+    out.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n;]*?(?:from\s*)?['"](\.[^'"]+)['"]/g)) todo.push(path.resolve(path.dirname(f), m[1]));
+  }
+  const own = new Set([...out].filter((f) => f.startsWith(home)));
+  return (id) => own.has(path.normalize(String(id).split('?')[0]));
+}
+// הבסיס של המשימות: הערכות, החפצים והספינות (כמו ב-r4-story-flow)
+const storyBase = closedGroup('missions', ['actions/kit.js', 'actions/ch4_wreck.js', 'actions/ch3_places.js', 'actions/ch2_legend.js'], 'engine.js');
+// הבסיס של העיר: החומרים, הגאומטריה, הלוגואים, הסחורה ברחוב, והמבנים שנשענים רק עליהם (אי הדקל, הגשרים, בית הכנסת, מגדל השעון)
+const cityBase = closedGroup('city', ['street/furniture_kinds.js', 'island/resort.js', 'island/light.js', 'bigbridges/tower/parts.js', 'bigbridges/cable/base.js', 'synagogue/kit.js', 'airport/bridges.js', 'airport/props.js', 'clocktower/index.js'], 'index.js');
+
 export default defineConfig({
   base: './',
   publicDir: false,
@@ -189,8 +211,8 @@ export default defineConfig({
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
-            { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
-            { name: 'places', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]layout\.js$/, priority: 7 }, // נקרא גם מ-world (applySite)
+            // וגם קבצים קטנים בלי תלויות שגם city-base, story-base ו-audio קוראים — כדי שלא יצטרכו את city ואת game
+            { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
             // maxSize משלו, כמו city: המקור חצה 1,000,000 (r5-shops), הקובץ התפצל לשניים במעגל, והקניון וכל החנויות לא נבנו. אחרי כיווץ ~0.65 מ"ב
@@ -214,17 +236,22 @@ export default defineConfig({
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
+            // קבוצה סגורה (closedGroup למעלה): בלעדיה city עבר 1.26 מ"ב
+            { name: 'city-base', test: cityBase, priority: 5.5, maxSize: 2_800_000 },
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
             // r5-side-a: הקוד הייחודי של כל סיפור צד — קובץ נפרד לכל סיפור, נטען אחרי העלייה (missions/sidestories/lazy.js)
             { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /props_b\.js/.test(id) ? 'side' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build|props_b)\.js$/, priority: 7 },
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
+            { name: 'story-base', test: storyBase, priority: 5.5, maxSize: 2_400_000 }, // קבוצה סגורה: missions היה 1.26 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
             // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
             { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
             { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
+            // השמע מחוץ ל-game (היה 1.25 מ"ב). סגור: לא מייבא אף קובץ של game. הכלכלה נשארת ב-game — היא מייבאת מ-city ומ-peds
+            { name: 'audio', test: /(src[\\/]systems[\\/]audio[\\/].*|data[\\/]voices[\\/]decode)\.(?:js|css)$/, priority: 6 },
           ],
         },
       },
