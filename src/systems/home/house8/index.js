@@ -694,7 +694,7 @@ export function createHouse8(env) {
     toWorld: toW, toLocal: toL, Y0: () => Y0,
     poi() {
       if (!doorOutW) return null;
-      const g = toW(cfg.drive.x0 - 1.2, (cfg.drive.z0 + cfg.drive.z1) / 2);
+      const g = toW(cfg.drive.x0 - 6.15, /* על הכביש, באותו מקום כמו לפני שהשביל קוצר */ (cfg.drive.z0 + cfg.drive.z1) / 2);
       return { id: cfg.poi.id, kind: cfg.poi.kind, name: cfg.poi.name, x: round(g.x), z: round(g.z), heading: round(Math.PI * 1.5), radius: cfg.poi.radius, building: null, door: { x: round(doorOutW.x), z: round(doorOutW.z), heading: 0 } };
     },
     info() {

@@ -11,7 +11,7 @@ const on = (e, v) => { if (e._on !== v) { e._on = v; e.classList.toggle('on', !!
 export function createSeaUi(ctx, rnd) {
   const root = el('div', 'sea-ui', ctx.el.hud); root.id = 'sea-ui';
   // ---------- לוח הסירה ----------
-  const hud = el('div', 'sea-hud sp', root), hd = el('div', 'hd', hud), nm = el('b', '', hd), tm = el('span', '', hd);
+  const hud = el('div', 'sea-hud sp', root), hd = el('div', 'hd', hud), nm = el('b', '', hd), tm = el('span', '', hd), ov = el('div', 'ov', hud);
   const scr = el('div', 'scr', hud), sonar = createSonar(rnd); scr.appendChild(sonar.cv);
   const dep = el('div', 'dep', scr), rng = el('div', 'rng', scr), kv = el('div', 'kv', hud);
   const K = ['קשר', 'רוח בקשר', 'גלים במ׳', 'שמיים'].map((t) => { const d = el('div', '', kv), v = el('span', '', d); el('small', '', d, t); return v; });
@@ -32,8 +32,8 @@ export function createSeaUi(ctx, rnd) {
 
   return {
     root, sonar,
-    // s: null | { name, left (טקסט), depth, knots, sea, full (סונאר מלא) }
-    hud(s) { on(hud, !!s); if (!s) return; set(nm, s.name); set(tm, s.left || ''); html(dep, `${s.depth < 10 ? s.depth.toFixed(1) : Math.round(s.depth)}<small>מ׳</small>`); set(rng, sonar.range() + ' מ׳'); set(K[0], s.knots.toFixed(1)); set(K[1], String(Math.round(s.sea.wind))); set(K[2], s.sea.wave.toFixed(1)); set(K[3], s.sea.sky); K[2].className = s.sea.wave >= 2.2 ? 'bad' : s.sea.wave >= 1.6 ? 'warn' : ''; K[3].className = s.sea.storm ? 'bad' : ''; },
+    // s: null | { name, left (טקסט), over (null | {price, sum} — שעות נוספות), depth, knots, sea, full (סונאר מלא) }
+    hud(s) { on(hud, !!s); if (!s) return; set(nm, s.name); set(tm, s.left || ''); on(ov, s.over); if (s.over) html(ov, `<span>₪${s.over.price} לכל שעה שמתחילה</span><b>עד עכשיו ₪${s.over.sum}</b>`); html(dep, `${s.depth < 10 ? s.depth.toFixed(1) : Math.round(s.depth)}<small>מ׳</small>`); set(rng, sonar.range() + ' מ׳'); set(K[0], s.knots.toFixed(1)); set(K[1], String(Math.round(s.sea.wind))); set(K[2], s.sea.wave.toFixed(1)); set(K[3], s.sea.sky); K[2].className = s.sea.wave >= 2.2 ? 'bad' : s.sea.wave >= 1.6 ? 'warn' : ''; K[3].className = s.sea.storm ? 'bad' : ''; },
     // [['F', 'לדוג'], …] | null
     keys(L) { on(keys, !!(L && L.length)); if (L) html(keys, L.map(([k, t]) => `<span>${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}${t}</span>`).join('')); },
     status(t, sub, bite) { on(status, !!t); if (t) { html(status, `${t}${sub ? `<small>${sub}</small>` : ''}`); status.classList.toggle('bite', !!bite); } },

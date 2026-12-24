@@ -144,9 +144,9 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     v.glass = mk(joinFloors(B.glass, G.glass), M.glass, 'n7-inside-glass'); v.parts = createParts([...B.parts, ...G.parts]); yield;
     v.lm = lightMap(B, G); v.wm = wallMap(B, G); v.tex = atlasTexture(T); yield;
     const r = call('render', 'renderer');
-    if (r && !S.sync) { // האטלס (‏~14 מ"ב) — שכבות־שכבות, והמיפים בסוף
-      const t = v.tex, n = t.image.depth, K = 6; for (let i = 0; i < n; i += K) { for (let k = i; k < Math.min(n, i + K); k++) t.addLayerUpdate(k); t.generateMipmaps = i === 0 || i + K >= n; t.needsUpdate = true; r.initTexture(t); yield; }
-      t.generateMipmaps = true; r.initTexture(v.lm); r.initTexture(v.wm); r.initTexture(v.parts.tex); yield 0.85;
+    if (r && !S.sync) { // האטלס (‏~14 מ"ב) — שכבות־שכבות
+      const t = v.tex, n = t.image.depth, K = 6; for (let i = 0; i < n; i += K) { for (let k = i; k < Math.min(n, i + K); k++) t.addLayerUpdate(k); t.needsUpdate = true; r.initTexture(t); yield; } // generateMipmaps לא משתנה בין המנות: הוא חלק ממפתח הטקסטורה ב-three, וכל שינוי יצר טקסטורה חדשה וריקה (הבית היה בלי רצפה)
+      r.initTexture(v.lm); r.initTexture(v.wm); r.initTexture(v.parts.tex); yield 0.85;
     }
     plug(v);
     if (!S.sync) yield* S.warm(g);
