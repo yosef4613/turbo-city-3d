@@ -559,6 +559,7 @@ export default function create() {
     },
     // סירה של מועדון השייט: לא נכנסים אליה ב-E (נכנסים בהליכה, אחרי ששוכרים)
     setLocked(id, on) { const v = list.get(id); if (v) v.locked = !!on; return !!v; },
+    towedBy: (id) => { const v = list.get(id); return (v && v.towedBy) || null; }, // הגרר שמושך את הרכב עכשיו, או null
     isLocked: (id) => { const v = list.get(id); return !!(v && v.locked); },
     setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
     setWorkLights(id, on) { const v = list.get(id); if (v) v.work = !!on; return !!v; },
