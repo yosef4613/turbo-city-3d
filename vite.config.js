@@ -137,7 +137,7 @@ function hlsScrubPlugin() {
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? THREE_SCRUB : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);

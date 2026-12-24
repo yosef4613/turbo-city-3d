@@ -68,11 +68,10 @@ export function packKinds(kinds, PC) {
   return { tex, lay, rows };
 }
 
-// סוגי המשטח של שתי הרשתות (החפצים, ואלה שיש בהם חלונות) — כדי להגיש את השיידרים שלהן כבר בתחילת הטעינה (core/slow_shaders.js), לפני
-// שהחפצים נבנו. הרשימה האמיתית נאספת מהקודקודים; אם היא משתנה — לעדכן כאן (tests/review/slow_shaders.mjs תופס)
-export const PULL_KINDS = [[0, 8, 9, 19, 33, 34, 41], [0, 2, 9, 11, 13]];
-export const leanOff = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('leanpull') === '0'; // ‏?leanpull=0 — השיידר המלא (להשוואה)
 // החומר: חומר הבניינים (onBeforeCompile שלו קודם) + השליפה; customProgramCacheKey קבוע
+// סוגי המשטח של שתי הרשתות (הראשית / deep) — קבועים, כדי ש-core/slow_shaders.js יגיש את אותן תוכניות כבר בתחילת הטעינה, לפני שהחפצים
+// קיימים. חפץ עם סוג שלא כאן — עדיין מצויר נכון (finish מוסיף אותו), אבל עם אזהרה: להוסיף אותו לרשימה. הבדיקה: tests/city/lean_pull.mjs
+export const SURF = { main: [0, 8, 9, 19, 33, 34, 41], deep: [0, 2, 9, 11, 13] };
 export function pullMaterial(base, texU, map, key, kinds = null) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness ?? 1, metalness: base.metalness ?? 0, map: map || null });
   m.name = 'city-pull-' + key;
@@ -213,8 +212,13 @@ export class PullSet {
     const texU = { value: packed.tex };
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
     for (const parts of this.kinds) surfacesOf(parts, surf);
-    this.surfaces = [...surf].sort((a, b) => a - b);
-    this.material = pullMaterial(base, texU, map || _white(), 'city', leanOff() ? null : this.surfaces);
+    const known = this.deep ? SURF.main : SURF.deep;
+    this.extra = [...surf].filter((s) => !known.includes(s));
+    if (this.extra.length) console.warn('[city] pull.js: סוגי משטח שלא ב-SURF: ' + this.extra.join(', '));
+    this.surfaces = [...known, ...this.extra].sort((a, b) => a - b);
+    const full = typeof location !== 'undefined' && new URLSearchParams(location.search).get('leanpull') === '0'; // ‏?leanpull=0 — השיידר המלא (להשוואה)
+    this.material = pullMaterial(base, texU, map || _white(), 'city', full ? null : this.surfaces);
+    this.fullMaterial = () => pullMaterial(base, texU, map || _white(), 'city'); // לבדיקה: השיידר המלא על אותה רשת
     const p = pullMesh(PC, this.cap, this.material, pullDepthMaterial(texU, 'city'), name || 'city-pull');
     this.mesh = p.mesh; this.row = p.row;
     Object.defineProperty(this.mesh.userData, 'pull', { value: this, enumerable: false }); // לבדיקות ולצילומים (מציאת פריטים לפי סוג; לא נכנס ל-JSON)
