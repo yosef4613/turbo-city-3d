@@ -8,8 +8,8 @@
    "order": 1,
    "name": "המכולה",
    "giver": "yaakov",
-   "summary": "יעקב, מנהל משמרת בנמל, מראה ליוסף מכולה של מגה־מוטורס עם החותמת הישנה של \"הנשר\" — ובתוכה ציוד צלילה.",
-   "start": {"after": ["m15"], "delay": 30, "time": "night"},
+   "summary": "יעקב, מנהל משמרת בנמל, רוצה להראות ליוסף משהו. בלילה, בשקט, ורחוק מהמצלמה.",
+   "start": {"after": ["m15"], "delay": 30, "time": "night", "clock": 0.3},
    "intro": {
     "kind": "call",
     "lines": [
@@ -18,7 +18,7 @@
     ]
    },
    "steps": [
-    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1412, "z": 2803, "approx": true, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 14, "time": "night",
+    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1408, "z": 2795.6, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 9, "time": "night",
      "say": {"kind": "msg", "lines": [
       {"id": "m16.13", "char": "rivi", "text": "יעקב יודע הכול. גם מה שלומי, ולפניי."}
      ]}},
@@ -75,8 +75,8 @@
    "order": 2,
    "name": "מעקב",
    "giver": "yaakov",
-   "summary": "עוקבים אחרי המשאית של גדעון מהנמל — בלי שישימו לב. היא מובילה למרינה, ושם יוסף שומע את התוכנית.",
-   "start": {"after": ["m16"], "delay": 20, "time": "morning"},
+   "summary": "משאית של מגה־מוטורס יוצאת מהנמל. עוקבים אחריה בלי שהנהג ישים לב, ומגלים לאן היא נוסעת.",
+   "start": {"after": ["m16"], "delay": 20, "time": "morning", "clock": 0.35},
    "intro": {
     "kind": "call",
     "lines": [
@@ -159,8 +159,8 @@
    "order": 3,
    "name": "מרדף משטרה",
    "giver": "alon",
-   "summary": "מישהו הזעיק את רס\"ר אלון נגד יוסף. בורחים עד שהכוכבים נעלמים, ואז מביאים לאלון הוכחות מהנמל.",
-   "start": {"after": ["m17"], "delay": 15},
+   "summary": "מישהו התלונן על יוסף, ורס\"ר אלון מחפש אותו בכל העיר. קודם מתחמקים, ואז מוכיחים.",
+   "start": {"after": ["m17"], "delay": 15, "clock": 0.35},
    "intro": {
     "kind": "radio",
     "lines": [
@@ -294,7 +294,7 @@
    "start": {
     "after": ["m18"],
     "delay": 20,
-    "time": "noon", "requireMoney": 1000,
+    "time": "noon", "clock": 0.35, "requireMoney": 1000,
     "bridge": {"kind": "call", "char": "nahum", "after": 20, "remind": 90}
    },
    "intro": {
@@ -375,11 +375,12 @@
    "order": 5,
    "name": "מרוץ במפרץ",
    "giver": "nahum",
-   "summary": "מרוץ סירות מול האנשים של גדעון אל המקום שבו \"הנשר\" שקעה. יוסף מוצא תיבה — ובה חצי מפה.",
+   "summary": "הסירה של גדעון כבר בדרך אל המקום שבו \"הנשר\" שקעה. קפטן נחום מכיר את הזרמים. צריך להגיע ראשונים.",
    "start": {
     "after": ["m19"],
     "delay": 0,
     "time": "dawn",
+    "clock": 0.15,
     "bridge": {"kind": "call", "char": "yaakov", "after": 8, "remind": 60}
    },
    "intro": {
