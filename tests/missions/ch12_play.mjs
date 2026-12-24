@@ -200,9 +200,11 @@ window.__bot = (() => {
       const d = Math.hypot(t.x - p.x, t.z - p.z);
       if (d <= (o.stop || 0.5)) return end('arrived');
       if (o.id && RM.near() === o.id) return end('arrived');
+      // היעד של המשימה כבר הושג או התחלף (התיישב לבד, סצנה) — מפסיקים ללכת
+      if (o.goal) { const g = RM.R() && RM.R().goal; if (!g || RM.R().locked || g.x !== t.x || g.z !== t.z || (g.storey != null && g.storey === p.storey && o.straight)) return end('arrived'); }
       if (d < best - 0.3) { best = d; bestAt = ticks; }
       if (ticks - bestAt > 60 * 12) return end('stuck');
-      if (!path || ticks - at > 90) { const q = RM.path(t.x, t.z); path = (q || []).map((w) => (Array.isArray(w) ? { x: w[0], z: w[1] } : w)); path.push({ x: t.x, z: t.z }); at = ticks; }
+      if (!path || ticks - at > 90) { const q = o.straight ? null : RM.path(t.x, t.z); path = (q || []).map((w) => (Array.isArray(w) ? { x: w[0], z: w[1] } : w)); path.push({ x: t.x, z: t.z }); at = ticks; }
       while (path.length > 1 && Math.hypot(path[0].x - p.x, path[0].z - p.z) < 0.45) path.shift();
       const w = path[0];
       const err = wrap(Math.atan2(w.x - p.x, -(w.z - p.z)) - p.yaw);
@@ -322,7 +324,9 @@ async function enterDoor(id, which) {
   await ev(([id, w]) => window.__TC3D.api('city').rooms().enter(id, { door: w }), [id, which]);
 }
 async function roomGo(g) {
-  const r = await ev((g) => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(); if (g.storey != null && p.storey !== g.storey) return { why: 'קומה ' + g.storey }; return window.__bot.room(g, { stop: 0.45, max: 2400 }); }, g);
+  // קומה אחרת: היעד בראש המדרגות, באותו קו — עולים ישר
+  const r = await ev((g) => { const p = window.__TC3D.api('city').rooms().pos(); return window.__bot.room(g, { stop: 0.45, max: 2400, id: g.act, goal: true, straight: g.storey != null && p.storey !== g.storey }); }, g);
+  if (r.why === 'step') return;
   if (r.why === 'arrived' || r.why === 'outside') return;
   jumps++; const q = await ev(() => window.__TC3D.api('city').rooms().pos()); notes.push(`קפיצה בחדר: ${r.why} ב-(${q ? q.x.toFixed(1) + ',' + q.z.toFixed(1) : '-'}) בדרך אל (${g.x.toFixed(1)},${g.z.toFixed(1)})`); console.log('    ! ' + notes.at(-1));
   await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, g);
