@@ -89,7 +89,7 @@ const BOOT_CODE = [
   () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
 ];
 const BOOT_FILES = [
-  'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/model.json', 'home/home.json', 'home/house8.json',
+  'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/model.json', 'home/home.json', 'home/house8.json',
   'traffic/config.json', 'economy/econ.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
   'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
   ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
@@ -98,7 +98,7 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
+  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
   // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -268,13 +268,9 @@ async function boot() {
   data.markPlaying();
   loop.start();
   loop.step(0); // פריים ראשון מיד
-  const ready = () => { loading.done(); document.body.dataset.state = 'ready'; };
-  let R = null;
-  try { R = TEST ? null : systems.api('render'); } catch { /* בגיבוי */ }
-  const wait = !!(R && R.splitLoad && R.splitLoad()); // מסך הטעינה יורד כשכל מה שמסך הפתיחה מצייר (כבר מתחתיו) מוכן — render · viewReady
-  if (!wait) ready();
+  loading.done();
+  document.body.dataset.state = 'ready';
   bus.emit('core:ready', { systems: systems.statuses(), test: TEST, seed: SEED });
-  if (wait) { try { await R.viewReady(); } catch { /* בלי ההמתנה */ } ready(); }
 }
 
 window.addEventListener('error', (e) => {

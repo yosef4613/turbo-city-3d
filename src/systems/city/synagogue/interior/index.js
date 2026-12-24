@@ -13,7 +13,7 @@ import { createUniforms, createHallMaterial, createRays, createGlows, applyLight
 import { createCrowd } from './crowd.js';
 import { createWalker } from '../../airport/terminal/walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
-import { createInteriorLoader, cubeSteps, settled } from '../../../../core/interior_loader.js';
+import { createInteriorLoader, cubeSteps, settled, enterSay } from '../../../../core/interior_loader.js';
 import { nightFactor } from '../../airport/terminal/material.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../../core/input.js';
@@ -118,7 +118,7 @@ export function createInterior({ ctx, call, warn }) {
       if (V.people.key !== crowdKey()) await LOAD.run(people(V));                                  // השעה התחלפה מאז שנבנה
       if (Math.abs(nightFactor(tod()) - nightFactor(V.envTod)) > 0.2 || Math.abs(V.envTod - tod()) > 2) await LOAD.run(envSteps(V));
       T = V; call('render', 'add', T.group);
-    } catch (e) { warn('הפנים לא נבנו — ' + (e && (e.stack || e.message))); T = null; LOAD.release(); LOAD.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
+    } catch (e) { warn('הפנים לא נבנו — ' + (e && (e.stack || e.message))); T = null; LOAD.fail(e); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); call('ui', 'toast', enterSay(e), { icon: 'info' }); return false; }
     call('render', 'setInterior', SYN_LAYER);
     const cam = call('render', 'camera'); if (cam) { T.near = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(DOOR.x, DOOR.z, DOOR.yaw); T.walker.st.pitch = START_PITCH; T.walker.st.speed = 0; T.fy = undefined; before = null; doorA = 1; // הדלת נסגרת מאחוריו

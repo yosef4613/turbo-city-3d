@@ -3,12 +3,12 @@
 // ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 10 שנ' בלי עבודה (הזיכרון שלו משתחרר); השני, של העלייה — אחרי 2, ולפי העבודות שלו בלבד.
 import { unpack } from './interior_pack.js';
 
-const TIMEOUT_MS = 20000, IDLE_MS = [10000, 2000];
-// בעלייה — שניים (LANE: שורות אטלס המטוסים, ~1.5 שנ', בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
-const Ws = [null, null];
-const LANE = (job) => (/^airport\./.test(job) && typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 1 : 0);
+const TIMEOUT_MS = 20000, IDLE_MS = [10000, 2000, 8000];
+// בעלייה — שלושה (LANE: שורות אטלס המטוסים, ~1.5 שנ', והכבישים, ~1 שנ' — בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
+const Ws = [null, null, null];
+const LANE = (job) => (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? (/^airport\./.test(job) ? 1 : /^city\.roads/.test(job) ? 2 : 0) : 0);
 let dead = false, seq = 0;
-const closeT = [0, 0];
+const closeT = [0, 0, 0];
 const waiting = new Map();
 export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, slowMs: 0 };
 

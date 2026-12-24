@@ -787,7 +787,7 @@ export function createAirliner({ livery = {} } = {}) {
   group.name = 'airliner';
   const meshPaint = finishMesh(P.merge('paint'), paint, { name: 'paint' });
   const meshMetal = finishMesh(P.merge('metal'), metal, { name: 'metal' });
-  const meshFlaps = finishMesh(flapGeo, paint, { name: 'flaps' });
+  const meshFlaps = finishMesh(flapGeo, paint, { name: 'flaps', cast: false }); meshFlaps.userData.shadow = false; // בלי צל משלהם: תוכנית צל נוספת (morph) שהתהדרה באמצע הנחיתה; הצל של הכנף נשאר
   const meshLamp = finishMesh(P.merge('lamp'), lampMat, { cast: false, receive: false, name: 'lamps' });
   const meshGlow = finishMesh(P.merge('glow'), glowMat, { cast: false, receive: false, name: 'glow' });
   meshGlow.renderOrder = 10;
