@@ -2,7 +2,7 @@
 // כל סירה חונה בעולם (r6-moored), במקשים אמיתיים (page.keyboard): עומדים על הרציף לידה, E, והסירה הציורית מתחלפת באותו צעד בסירה
 // אמיתית — אותו מקום, כיוון, מידות וצבע; ואז W/S/A/D החוצה עד 30 מ' מהמקום, כשהרציפים והסירות השכנות עוצרים אותה.
 // ואחר כך: חזרה וירידה לרציף, שמירה וטעינה באמצע שיט, המקום מתמלא רק מרחוק, סירת השכרה, ומשימה.
-// node tests/sea/moored.mjs [--only boats,back,save,refill,rental] [--area mar|palm|villa] [--id mar12,palmF] [--part 0/3] [--shots <dir>] [--q low] · TC3D_DIST
+// node tests/sea/moored.mjs [--only boats,back,save,refill,rental,mission] [--area mar|palm|villa] [--id mar12,palmF] [--part 0/3] [--shots <dir>] [--q low] · TC3D_DIST
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import { serve } from '../../tools/serve.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const only = arg('only', 'boats,back,save,refill,rental').split(','), shots = arg('shots', ''), area = arg('area', ''), ids = arg('id', '') ? arg('id', '').split(',') : null;
+const only = arg('only', 'boats,back,save,refill,rental,mission').split(','), shots = arg('shots', ''), area = arg('area', ''), ids = arg('id', '') ? arg('id', '').split(',') : null;
 let bad = 0, n = 0;
 const ok = (t, c, i = '') => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${t}${i !== '' ? ' — ' + (typeof i === 'string' ? i : JSON.stringify(i)) : ''}`); return !!c; };
 
@@ -221,6 +221,21 @@ if (only.includes('rental')) {
     const p = await st(), t = await ev(() => document.body.innerText); if (p.mode === 'foot' && /להשכרה|סירת המבחן/.test(t)) said++; else console.log('  ', b.type, p.mode);
   }
   ok('E ליד סירות מועדון השייט אומר מה צריך, ולא עולים', r.length > 0 && said === r.length, `${said}/${r.length}`);
+}
+if (only.includes('mission') && one) {
+  await goto(2000, 2000, 0); await step(60);
+  // סירה של משימה ליד הרציף קודמת לסירה חונה קרובה יותר, והציור שהיא עומדת עליו מתפנה
+  const p = await ev((i) => window.__M.stand(i), one.id), s = one;
+  await goto(p.x, p.z, p.h, p.y);
+  const m = await ev(([x, z, h]) => window.__TC3D.api('vehicles').spawn('motorboat', { x, z, heading: h }, { driver: 'none' }), [s.x + 4.2, s.z, s.heading]); await step(90);
+  const hid = await ev(([x, z]) => window.__TC3D.api('moored').list().filter((q) => Math.hypot(q.x - x, q.z - z) < 3 && q.on).length, [s.x + 4.2, s.z]);
+  await tap('KeyE'); await step(5); const a = await st(); ok('סירה של משימה קודמת לסירה חונה', a.vid === m && hid === 0, { type: a.type, on: hid });
+  await goto(2000, 2000, 0); await step(60);
+  // באמצע משימה: כמו מכונית חונה — עולים, המשימה ממשיכה, בלי משטרה
+  const id = await ev(() => { const M = window.__TC3D.api('missions'); if (!M.active()) { const a = (M.available() || [])[0]; M.start((a && a.id) || a || 'm01'); } window.__TC3D.stepOnly(60); return (M.active() || {}).id || null; });
+  const s2 = list.find((q) => q.id !== one.id && /^mar/.test(q.id) && /f600|m650/.test(q.type)), b = await board(s2.id); await keys(['KeyS']); await step(120); await keys([]);
+  const q = await ev(() => { const T = window.__TC3D; return { m: (T.api('missions').active() || {}).id || null, stars: T.api('police').wanted(), mode: T.api('player').mode() }; });
+  ok('באמצע משימה עולים ושטים, המשימה ממשיכה, בלי משטרה', !b.why && !!id && q.m === id && q.mode === 'drive' && !(q.stars && (q.stars.level ?? q.stars)), { id, ...q, why: b.why });
 }
 if (errs.length) console.log(errs.slice(0, 6).join('\n'));
 ok('בלי שגיאות', !errs.length && !(await ev(() => Object.values(window.__TC3D.errors()).flat().length)), errs.slice(0, 4).join(' | ') || JSON.stringify(await ev(() => window.__TC3D.errors())).slice(0, 300));
