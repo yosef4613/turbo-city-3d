@@ -15,7 +15,7 @@ const r = await h.ev(() => {
   out.step = M.active() && M.active().stepId; out.need = M.active() && M.active().need;
   let gap = 0; out.gap = 0;
   for (let i = 0; i < 480; i++) { T.step(15); const v = V.get(vid); if (Math.hypot(v.x - q.x, v.z - q.z) > 4) V.teleport(vid, { x: q.x, z: q.z, heading: q.heading });
-for (const e of T.events(40)) if (e.type === 'audio:voice-start' && e.p && e.p.text && !out.said.some((x) => x[1] === e.p.text.slice(0, 60))) heard.push(e.p.text);
+for (const e of T.events(40)) if (e.type === 'audio:voice-start' && e.payload && e.payload.text && !out.said.some((x) => x[1] === e.payload.text.slice(0, 60))) heard.push(e.payload.text);
     if (heard.length) { for (const t of heard) out.said.push([Math.round(i / 4), t.slice(0, 60)]); heard = []; gap = 0; } else { gap += .25; out.gap = Math.max(out.gap, gap); } }
   M.abort(); T.step(30); out.end = out.ease[out.ease.length - 1]; return out;
 });

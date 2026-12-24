@@ -40,6 +40,7 @@ window.__p = (() => {
       if (e.type === 'audio:voice-start') { V0.on.add(e.payload.id); V0.lines.push([Math.round(V0.t / 60), a ? a.stepId : '', e.payload.lineId || '']); }
       if (e.type === 'audio:voice-end') V0.on.delete(e.payload.id);
       if (e.type === 'mission:failed') V0.marks.push('נכשל:' + (e.payload.code || ''));
+      if (e.type === 'vehicle:collision' && e.payload.vid === P.vehicle() && (e.payload.impulse || 0) > 4) { const q = P.position(); V0.marks.push(`מכה ${Math.round(e.payload.impulse)} ${e.payload.other || ''}${e.payload.otherVid ? '/' + ((T.api('vehicles').get(e.payload.otherVid) || {}).driver || '') : ''} ${Math.round(q.x)},${Math.round(q.z)}`); }
       if (e.type === 'mission:action') V0.marks.push(e.payload.action + ':' + e.payload.prop);
     }
     if (!a) return;
