@@ -7,6 +7,7 @@
 import { SYN, F, G0, DOORS, doorOut, curbPoint, toWorld, toLocal, inLot, isShabbat } from './layout.js';
 import { buildMassing } from './massing.js';
 import { walkDoor } from '../../../core/walkdoor.js';
+import { arrive, enterSay } from '../../../core/interior_loader.js';
 
 const NEAR_IN = { high: 420, medium: 320, low: 260 }, NEAR_OUT = 1.3;
 
@@ -40,9 +41,16 @@ export function withSynagogue(lm, { world, env, ctx }) {
   const loadInner = () => T.innerP || (T.innerP = import('./interior/index.js').then((m) => (T.inner = m.createInterior({ ctx, api, call, warn }))).catch((e) => { T.innerP = null; warn('הפנים — ' + (e && e.message)); return null; }));
   async function preload() { const I = await loadInner(); if (I && I.state() === 'out') I.preload(); }
   const closed = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  const here = () => { const P = api('player'), p = P && P.position && P.position(); return p ? { x: p.x, z: p.z } : null; };
   async function enter() {
     if (inside() || closed() !== true) return false;
-    const I = await loadInner();
+    const at = here();
+    let I = T.inner;
+    if (!I) {
+      try { I = await arrive(loadInner()); } catch (e) { call('ui', 'toast', enterSay(e), { icon: 'info' }); return false; }
+      const p = here(); // הקוד הגיע אחרי המתנה: מי שכבר הלך מהדלת לא נשאב פנימה
+      if (at && p && Math.hypot(p.x - at.x, p.z - at.z) > 6) return false;
+    }
     return I ? I.enter() : false;
   }
   function exit() { return T.inner ? T.inner.exit() : false; }
