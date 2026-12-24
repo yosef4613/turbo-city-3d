@@ -743,6 +743,11 @@ async function playStep(id) {
   }
   // מעקב אחרי המשאית: מרחק 30–50 מ', עוצרים כשהיא עוצרת
   if (tg && s.vid && a.type === 'tail' && !/סע אל|חנתה/.test(obj)) {
+    // "זוז הצידה, אתה חוסם את המשאית" (m16 ואז m17 ברצף): יורדים 7 מ' לצד שכבר נמצאים בו (מכונה 74)
+    if (/זוז הצידה/.test(obj)) {
+      const q = await ev((t) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), me = P.position(), id = V.nearest(t.x, t.z, 12, (v) => v.id !== P.vehicle()), v = id && V.get(id); if (!v) return null; const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), rx = Math.cos(v.heading), rz = Math.sin(v.heading), k = (me.x - v.x) * rx + (me.z - v.z) * rz < 0 ? -1 : 1; return { x: me.x + rx * k * 7 - fx * 6, z: me.z + rz * k * 7 - fz * 6 }; }, tg);
+      if (q) { await driveTo(q, { pts: [[s.p.x, s.p.z], [q.x, q.z]], stopShort: 2, speed: 5, max: 150 }); await ev(() => window.__bot.off()); await holdFor('down', 10); await step(120); return true; }
+    }
     const d = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);
     // "הוא עוצר. עבור אותו או הסתתר": נסוגים לאחור עד שרחוקים ממנו, ומחכים
     if (/הוא עוצר/.test(obj)) { await ev(() => window.__bot.off()); if (d < 56) await holdFor('down', 60); else await step(45); await periodic('tail'); return true; }
