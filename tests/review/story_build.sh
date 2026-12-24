@@ -13,5 +13,7 @@ cp "$ROOT/tests/review/story_rec.js" src/core/rec69.js
 sed -i "1i import { installRec } from './rec69.js';" src/core/testapi.js; sed -i "1i import * as T3_69 from 'three';" src/core/rec69.js; sed -i 's/window\.__T3\b/T3_69/' src/core/rec69.js
 sed -i 's/^  window\.__TC3D = api;/  window.__TC3D = api; installRec(api, loop);/' src/core/testapi.js
 [ -f src/systems/missions/actions/ch1_road.js ] && sed -i 's/^  R\.live = { S, b, t: 0, saw: false };/  R.live = { S, b, t: 0, saw: false }; globalThis.__SHOW69 = { S, id: M.step.id, show: b.show, t0: (window.__TC3D \&\& window.__TC3D.state().tick) || 0 };/' src/systems/missions/actions/ch1_road.js; sed -i 's/window\.__T3\b/T3_69/g' src/core/rec69.js
+cp "$ROOT/tests/review/story_human_page.js" src/core/human69.js; sed -i "1i import { installHuman } from './human69.js';" src/core/testapi.js; sed -i 's/installRec(api, loop);/installRec(api, loop); installHuman(api);/' src/core/testapi.js
+[ -n "$SLOWBOT" ] || python3 "$ROOT/tests/review/story_human.py" "$2" # SLOWBOT=1 — הנהיגה הישנה
 grep -c installRec src/core/testapi.js
 npx vite build --logLevel error --outDir "$3" --emptyOutDir

@@ -1,0 +1,15 @@
+// שבת כמו שהשחקן רואה אותה: יום שישי 17:58 ברגל וברכב נוסע, ואז משימות שמתחילות בערב שבת ובשבת. מצלם את המסך ורושם יום ושעה.
+// node tests/review/story_shabbat.mjs --dist=<dist> --out=<תיקייה>
+import { chromium } from 'playwright'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from '../../tools/serve.mjs';
+const arg = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3), OUT = path.resolve(arg('out')); fs.mkdirSync(OUT, { recursive: true });
+const server = await serve(path.resolve(arg('dist')), 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; page.on('pageerror', (e) => errs.push(e.message));
+await page.goto(server.url + '?test&rstill&nosave&q=low&keys'); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 180000 });
+const ev = (f, a) => page.evaluate(f, a), now = () => ev(() => { const t = window.__TC3D.api('core').time(), a = window.__TC3D.api('missions').active(); return [t.day, t.label, document.querySelector('.w-clock,.hud-clock')?.textContent || '', a ? a.stepId + ' ' + a.objective : '']; });
+let n = 0; const shot = async (name) => { await page.waitForTimeout(600); await ev(() => window.__TC3D.step(1)); await page.screenshot({ path: path.join(OUT, String(n++).padStart(2, '0') + '_' + name + '.jpg'), type: 'jpeg', quality: 80 }); console.log(name, JSON.stringify(await now())); };
+const run = (s) => ev((k) => { for (let i = 0; i < k * 60; i += 10) window.__TC3D.stepOnly(10); }, s);
+await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.step(60); for (let i = 1; i <= 2; i++) { const id = 'm' + String(i).padStart(2, '0'); M.start(id, { force: true, cut: true }); T.step(2); M.complete(); T.step(2); } if (M.active()) M.abort(); });
+for (let q = 0; q < 40 && (await ev(() => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(); return !!T.state().missions.comms; })); q++) await run(10); await run(30); await ev(() => { const M = window.__TC3D.api('missions'); if (M.active()) M.abort(); window.__TC3D.api('core').setTime(17.93, 6); }); await run(1); await shot('friday_foot');
+let k = 0; for (; k < 400; k++) { await run(0.5); const c = await now(); if (c[0] === 7) break; } console.log("המתנה", k / 2, "שנ׳", JSON.stringify(await ev(() => { const s = window.__TC3D.state(); return [s.missions.flow, s.missions.retry, !!s.missions.comms]; }))); await shot('card'); await run(1.5); await shot('card2'); await run(3); await shot('after');
+for (const [id, t, d] of [['h2', 18.5, 6], ['h2', 16.2, 7], ['m11', 16.5, 7], ['g2', 22.4, 6]]) { await ev(([id, t, d]) => { const T = window.__TC3D, M = T.api('missions'); if (M.active()) M.abort(); T.step(30); T.api('core').setTime(t, d); M.start(id, { force: true, cut: true }); }, [id, t, d]); await run(8); await shot(`${id}_d${d}_${t}`); }
+console.log('שגיאות:', errs.length, errs.slice(0, 3)); await browser.close(); process.exit(0);
