@@ -631,11 +631,11 @@ export function createEngine(ctx, story, acts) {
     calm: () => (cutting || lapse || retry ? 'busy' : crewQuiet()), start: (id) => start(id, { force: !M }),
   });
   // השלב הבא שהתנאי שלו מתקיים (if — הסתעפות לפי מה שנבחר)
-  // הסיפור לא נתקע על שלב אחד: אחרי כל כישלון של זמן או נזק יש יותר זמן (25%) והמטען סובל יותר מכות (50%), עד שלוש פעמים
+  // הסיפור לא נתקע על שלב אחד: אחרי הכישלון השני של זמן או נזק יש יותר זמן (25%) והמטען סובל יותר מכות (50%), ואחרי השלישי עוד פעם אחת — ולא יותר, כדי שיישאר מתח
   const stepFails = new Map(); // שלב → כמה פעמים נכשלו בו
   function eased(def, s) {
-    const n = Math.min(3, (s && stepFails.get(s.id)) || 0);
-    if (!n) return s;
+    const n = Math.min(2, ((s && stepFails.get(s.id)) || 0) - 1);
+    if (n < 1) return s;
     const o = { ...s };
     if (Number.isFinite(s.time)) o.time = Math.round(s.time * (1 + 0.25 * n));
     if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); o.hurt = 1 / (1 + 0.5 * n); }
@@ -1073,10 +1073,35 @@ export function createEngine(ctx, story, acts) {
     return o || M.def.title;
   }
 
+  // נשארו בסירה מהמשימה הקודמת (m19, m20), והיעד ביבשה: קודם יורדים למזח
+  const SEA = new Set(['m19', 'm20', 'm23', 'm24']);
+  function ashore(s, req) {
+    const p = pos || readPos(), v = p.vid && vehicle(p.vid);
+    if (!v || !isBoatType(v.type) || SEA.has(M.id) || /^grow$|_film$/.test(s.type) /* סרטון — רואים אותו מכל מקום */ || (M.def.kind !== 'story' && M.def.kind !== 'growth' && M.def.kind !== 'home')) return null;
+    if (req && (req.boat || (req.role && ROLES[req.role] && ROLES[req.role].boat))) return null;
+    const H = HANDLERS[s.type] || HANDLERS.drive_to;
+    let q = null; try { q = H.target ? H.target(M, s, M.st, E) : null; } catch { /* */ }
+    if (q && Number.isFinite(q.x) && (env().isWater(q.x, q.z) || Math.hypot(q.x - p.x, q.z - p.z) < 60)) return null;
+    M.fromSea = true;
+    const W = api('world'), d = dockPose((W.data() || {}).areas, p, env().isWater, W.heightAt, 1500), far = d && Math.hypot(d.x - p.x, d.z - p.z) > 22;
+    return { need: 'ashore', objective: far ? 'הפלג אל המזח' : 'E — רד מהסירה', target: d ? { x: d.x, z: d.z, radius: 12, label: 'המזח' } : null };
+  }
+  // ירדו מהסירה בתחילת משימה ביבשה: הרכב של השחקן מחכה בכביש הקרוב
+  function shoreTick(p) {
+    if (!M || !M.fromSea || p.vid || p.mode !== 'foot' || env().isWater(p.x, p.z)) return;
+    M.fromSea = false;
+    const v = vehicle(lastCar);
+    if (usableCar(v) && Math.hypot(v.x - p.x, v.z - p.z) < 120) return;
+    parkBeside(p);
+    comms.notify('הרכב שלך מחכה בכביש, ליד המזח', { ms: 3500 });
+  }
+
   // דרישת השלב לא מתקיימת → מטרה זמנית ("היכנס לגרר", "צא מהרכב")
   function gate() {
     const s = M.step;
     const req = requirement(s, M.st);
+    const sh = ashore(s, req);
+    if (sh) return sh;
     if (!req) return null;
     const p = pos || readPos();
     if (req.foot) {
@@ -1451,6 +1476,7 @@ export function createEngine(ctx, story, acts) {
       if (M) {
         M.t += dt;
         parkingTick(dt);
+        shoreTick(p);
         M.stepT += dt;
         if (M.afterQueue && (!comms.busy() || M.t > 12)) { const f = M.afterQueue; M.afterQueue = null; f(); }
         if (p.vid) M.touched.add(p.vid);

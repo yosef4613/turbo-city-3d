@@ -193,7 +193,7 @@ const deliver = {
     }
     if (!st.mid && st.drop && D(p, st.drop) < st.d0 / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     const maxD = s.maxDamage ?? (s.fragile ? 75 : null);
-    if (maxD != null && st.dmg > maxD) return { fail: 'damage' };
+    if (maxD != null && st.dmg > maxD) return { fail: 'damage' }; // ההקלה בניסיון הבא — engine.js, eased
     if (st.alighting || !st.drop || (D(p, st.drop) <= r && (!(st.person || st.tow) || p.kmh < 16))) {
       // הנוסעים יוצאים מהרכב לפני שהצעד נגמר
       if (st.rd && !storyRiders.dropoff(M, s, st, E, dt)) { st.alighting = true; return null; }
