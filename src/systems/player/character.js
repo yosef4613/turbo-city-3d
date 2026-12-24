@@ -36,9 +36,12 @@ export function* characterSteps(o, geos = null, facePx = null) {
   mesh.removeFromParent();
   mesh.add(h.bones.root); // כמו תמיד: העצמות תחת הרשת
   h.setShade(0); // צל המגע של יוסף — render/contact.js
+  const geo = mesh.geometry, bare = geo.userData.bare ?? geo.index.count; // userData עובר מה-Worker, drawRange לא
+  const setPhones = (on) => geo.setDrawRange(0, on ? Infinity : bare);
+  setPhones(false);
   return {
     mesh, bones: h.bones, skeleton: h.skeleton, material: h.material, materials: h.materials,
-    triangles: h.triangles[0], points: h.points,
+    triangles: bare / 3, phoneTriangles: (geo.index.count - bare) / 3, setPhones, points: h.points,
     setMouth: h.setMouth, setBlink: h.setBlink, setGaze: h.setGaze, setBrow: h.setBrow, setHand: h.setHand, setShade: h.setShade,
     dispose: h.dispose,
   };

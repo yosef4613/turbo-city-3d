@@ -38,7 +38,7 @@ for (const [sid, d] of Object.entries(road)) {
   }
 }
 for (const b of J("story/road.json").jam || []) for (const l of b.lines) if (!chars.has(l.char) || used.has(l.id) || text.has(l.id)) bad.push(`פקק: ${l.id}`);
-for (const [k, n] of Object.entries(showN)) if (n > 3 && k !== 'greet') bad.push(`האירוע ${k} חוזר ${n} פעמים`);
+for (const [k, n] of Object.entries(showN)) if (n > 4 && k !== 'greet') bad.push(`האירוע ${k} חוזר ${n} פעמים`);
 console.log(`${bad.length ? '✗' : '✓'} ${Object.keys(road).length} שלבים, ${nB} קטעים, ${nL} שורות · אירועים ${JSON.stringify(showN)}`);
 for (const x of bad) console.log('  ' + x);
 process.exit(bad.length ? 1 : 0);

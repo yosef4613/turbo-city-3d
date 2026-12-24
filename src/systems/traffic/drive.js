@@ -107,7 +107,13 @@ export function createDriver(env) {
     let free = T.L;
     const c = T.cars;
     if (c && c.length) {
-      for (let i = 0; i < c.length; i++) { const r = c[i].s - c[i].len / 2; if (r < free && c[i] !== a) free = r; }
+      const sq = !!a && a.sqzT > 0 && T.right < 0;
+      for (let i = 0; i < c.length; i++) {
+        const q = c[i], r = q.s - q.len / 2;
+        // נצמדים ימינה (index: sqzT): מי שעומד ליד קו האמצע, ויש מקום לעבור לידו — לא תופס את הנתיב
+        if (sq && q.pseudo && !q.zeb && q.lat != null && Math.abs(q.v) < 1.5 && 1.2 - q.lat > (q.wid + a.wid) / 2 + 0.15) continue;
+        if (r < free && q !== a) free = r;
+      }
     }
     const tg = T.ghosts;
     if (tg) for (let i = 0; i < tg.length; i++) { const g = tg[i]; const r = g.s - g.len / 2; if (r < free && g !== a) free = r; }

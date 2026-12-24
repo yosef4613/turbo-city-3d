@@ -219,7 +219,7 @@ export function createChoir(o) {
     if (S.held && S.over) return 'מבזק חדשות מקול טורבו — השיר ממשיך ברקע';
     if (S.held) return S.heldWhy === 'talk' ? 'שיחה באולפן — השיר הבא מיד אחריה' : S.heldWhy === 'ad' ? 'פרסומת — השיר הבא מיד אחריה' : 'מבזק חדשות מקול טורבו — ' + (S.announced ? 'השיר ימשיך מיד אחריו' : 'השיר הבא מיד אחריו');
     if (S.phase === 'talk') return (S.talker || 'השדרן') + ' מדבר — השיר מיד אחריו';
-    if (S.mode === 'play' && !S.driving && !playing()) return 'הרדיו נשמע ברכב — היכנסו לרכב והשיר יתחיל';
+    if (S.mode === 'play' && !S.driving && !playing()) return 'הרדיו נשמע ברכב — או באוזניות, מאפליקציית הרדיו בטלפון';
     if (S.phase === 'load' || probing() || (S.be && !S.ready)) return 'טוען את השיר מיוטיוב…';
     return '';
   }
@@ -234,6 +234,7 @@ export function createChoir(o) {
       probe: S.pr ? { id: S.pr.id, ok: S.pr.ok, ms: Math.round((S.pr.end || now()) - S.pr.t0) } : null,
       yt: memo.state(),
     };
+    if (o.test) out.time = S.be && S.ready ? S.be.time() : 0;     // שעון הנגן — לבדיקת רציפות (tests/audio/headphones.mjs)
     if (full) out.songs = S.songs.map((s) => ({ ...s, state: memo.blocked(s.id) ? 'blocked' : memo.good(s.id) ? 'ok' : s.nfOpen ? 'open' : '' }));
     return out;
   }
@@ -573,7 +574,7 @@ export function createChoir(o) {
       S.phase = 'idle'; S.cur = null; S.msg = ''; S.err = false; S.docked = false; S.want = false; S.sig = ''; S.held = false; S.over = false; S.pausing = false; S.gain = 1;
       o.emit('radio:choir', info(false));
     },
-    /** driving — השחקן ברכב; mode — מצב הליבה ('play' / 'pause' / 'menu' / 'cutscene') */
+    /** driving — הרדיו נשמע לשחקן (ברכב, או באוזניות); mode — מצב הליבה ('play' / 'pause' / 'menu' / 'cutscene') */
     setEnv(driving, mode) {
       driving = !!driving; mode = mode || 'play';
       if (driving === S.driving && mode === S.mode) return;

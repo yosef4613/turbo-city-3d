@@ -12,12 +12,13 @@ const SHOW_KMH = 30;    // מעל זה — בלי הנחיה (נוסעים דר�
 const BIZ_R = 24;       // מ' ממרכז הבניין של העסק
 const LEAVE_PAD = 12;   // מ' מעבר לרדיוס — התפריט שנפתח ב-F נסגר
 const GARAGE_POI = 'garage_turbo';
+const HUSH_R = 25;      // מ' מהמטרה של המשימה — המשימה קורית כאן, ההנחיה של המקום שותקת
 const EVERY = 6;        // חישוב המקום הקרוב — כל 6 צעדים (0.1 שנ')
 
 export function createPlaces(U, env) {
   const safe = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
   const extra = new Map();
-  const S = { garageNear: false, biz: null, bizT: 0, cur: null, open: null, tick: 0, prompt: null };
+  const S = { garageNear: false, biz: null, bizT: 0, cur: null, open: null, tick: 0, prompt: null, hush: false };
 
   const on = env.on || ((t, fn) => U.ctx.on(t, fn));
   on('player:poi-enter', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = true; });
@@ -86,6 +87,17 @@ export function createPlaces(U, env) {
     return typeof a.objective === 'string' && /^F — /.test(a.objective);
   }
 
+  // המשימה קורית כאן ועכשיו (המטרה שלה לידנו, אין לה מטרה, או שהיא מבקשת E — רכב / ברגל): הנחיה אחת על המסך, של המשימה.
+  // F עצמו ממשיך לפתוח את המקום; ברגע שהמשימה שולחת הלאה, או כשאין משימה — ההנחיה חוזרת. כלל אחד לכל המקומות
+  function missionHere() {
+    const a = safe('missions', 'active');
+    if (!a) return false;
+    if (a.need) return true;
+    const t = a.target, p = U.playerPose ? U.playerPose() : null;
+    if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.z) || !p) return true;
+    return (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < HUSH_R * HUSH_R;
+  }
+
   function blocked() {
     const e = env.state();
     return e.mode !== 'play' || e.menu || e.map || e.choice || e.ext;
@@ -106,10 +118,11 @@ export function createPlaces(U, env) {
 
   function setHint(pl) {
     const key = pl ? pl.id + '|' + pl.name : '';
-    const old = S.cur ? S.cur.id + '|' + S.cur.name : '';
+    const old = S.cur ? S.cur.id + '|' + S.cur.name : '', hush = !!pl && missionHere();
     S.cur = pl;
-    if (key === old) return;
-    S.prompt = pl ? { keys: ['F'], text: pl.name, sub: pl.sub || '', small: true } : null;
+    if (key === old && hush === S.hush) return;
+    S.hush = hush;
+    S.prompt = pl && !hush ? { keys: ['F'], text: pl.name, sub: pl.sub || '', small: true } : null;
     env.applyPrompt();
   }
 
@@ -167,6 +180,7 @@ export function createPlaces(U, env) {
     },
     near: () => (S.cur ? S.cur.name : null),
     nearId: () => (S.cur ? S.cur.id : null),
+    hushed: () => !!S.cur && S.hush, // המקום כאן ו-F פותח אותו, אבל המסך של המשימה
     openId: () => (S.open ? S.open.id : null),
     prompt: () => S.prompt,
     add(def) { if (def && def.id && typeof def.open === 'function') { extra.set(def.id, { ...def }); return true; } return false; },
