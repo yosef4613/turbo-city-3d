@@ -83,7 +83,7 @@ function makeClassifier(S, info, lod) {
       if (bd) return bd;
       if (inSide(d)) return { to: 'glass', a: { t: tint } };
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
-      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : pillarCol };
+      return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : tone && (d < S.k0 - 0.01 || (!S.boxy && d > S.k3 + 0.02)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
@@ -117,7 +117,7 @@ function makeClassifier(S, info, lod) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }
-    if (tone && (d < S.k0 ? d > S.recTopF + 0.05 : d < L - S.recTopR - 0.1)) return { to: 'shell', a: tone };
+    if (tone && (d < S.k0 ? d > S.recTopF + 0.05 : d < L - S.recTopR - 0.1 && ym > Math.min(dm.tail, S.topR) + 0.012)) return { to: 'shell', a: tone };
     return { to: 'shell', a: paint };
   };
 }
