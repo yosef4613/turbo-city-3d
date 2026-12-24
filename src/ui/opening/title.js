@@ -81,6 +81,7 @@ export function createTitle(U, slots, hooks) {
       setTimeout(() => fadeEl.classList.remove('on'), 80);
       showPlace();
     }
+    if ((T.shown = (T.shown || 0) + 1) === 2) U.ctx.emit('opening:shot', {}); // render: המצלמה בדרך למקום
     const s2 = T.data.shots[T.i];
     U.api('player', 'cameraCut', { ...shotCamera(R, s2, T.t), then: 'hold' });
   }

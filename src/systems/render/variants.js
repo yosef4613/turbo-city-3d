@@ -332,5 +332,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
 
   // on — רשת הביטחון פעילה; קריאה חוזרת — מתחילים מחדש (אחרי החלפת איכות כל התוכניות חדשות)
   function setAsync(on) { asyncOn = !!on && !!renderer && renderer.extensions.has('KHR_parallel_shader_compile'); known = new WeakSet(); waiting.clear(); }
-  return { scan, scanLive, sync, setAsync, setPatient(on) { patient = !!on; }, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
+  return { scan, scanLive, sync, setAsync, setPatient(on) { patient = !!on; }, flushAsync, waiting: () => waiting.size,
+    // כמה מהחומרים שנשארו בלי ציור עוד לא מוכנים (render · viewReady)
+    pending() { let n = 0; for (const [mat, w] of [...waiting]) { const pr = renderer.properties.has(mat) ? renderer.properties.get(mat) : null; let ok = !!(pr && pr.currentProgram); if (ok) for (const p of pr.programs.values()) if (p.isReady && !p.isReady()) { ok = false; break; } if (ok) { known.add(mat); waiting.delete(mat); } else if (w) n++; } return n; }, count: () => pairs.length, stats: () => ({ ...stats }) };
 }

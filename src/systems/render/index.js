@@ -476,16 +476,27 @@ export default function createRender() {
   let partP = null;
   // התוכניות האיטיות (core/slow_shaders.js) — מוגשות מיד אחרי ה-init, על רשתות דמה. לפניהן: מה שמצויר באמצע הטעינה (העלאת
   // גאומטריה, אטלס העצים) — קצר, וחייב להיות מוכן לפני שהתור מתמלא
-  let slowG = null;
+  let slowG = null, slowRest = null, slowAll = false; // slowAll — הגיע זמן ה-prewarm: כל מה שנשאר מוגש עכשיו
   async function submitSlow() {
+    if (ld(3)) await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); }); // מסך הטעינה מצויר לפני ההגשה הראשונה
     const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3)); // normal — חלק מהמפתח
     try { uploadGeometry(renderer, g); warmTreeBake(renderer); } catch (err) { ctx.warn('תוכניות ההעלאה', err && err.message); }
-    slowG = new THREE.Group(); slowG.name = 'tc-slow'; slowG.add(...ctx.engine.slowMeshes(quality)); scene.add(slowG);
-    const mine = new Set(slowG.children);
+    slowG = new THREE.Group(); slowG.name = 'tc-slow'; slowG.add(...ctx.engine.slowMeshes(quality, ld(2))); scene.add(slowG);
+    const all = slowG.children.slice(), first = ld(3) ? 2 : all.length, mine = new Set(all.slice(0, first));
     applyLighting();
     camera.updateMatrixWorld();
     shadows.update(shadowDir(), lightC, curLight.int);
-    try { await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: { sent: new Set(), depth: new Set(), lights: partState.lights }, pick: (o) => mine.has(o) }); } finally { scene.remove(slowG); }
+    const send = async () => { scene.add(slowG); try { await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: { sent: new Set(), depth: new Set(), lights: partState.lights }, pick: (o) => mine.has(o) }); } finally { scene.remove(slowG); } };
+    await send();
+    if (first < all.length) slowRest = (async () => { // השאר — כל פעם שאחד מהשניים נגמר
+      const busy = (m) => { const p = renderer.properties.has(m.material) && renderer.properties.get(m.material).currentProgram; return !!p && p.isReady && !p.isReady(); };
+      let out = all.slice(0, first);
+      for (const m of all.slice(first)) {
+        while (!lost && slowG && !slowAll && (out = out.filter(busy)).length >= first) await new Promise((r) => setTimeout(r, 40));
+        if (lost || !slowG) return;
+        mine.clear(); mine.add(m); await send(); out.push(m);
+      }
+    })().catch((err) => ctx.warn('הגשת התוכניות האיטיות', err && err.message));
   }
   // אחרי שכל החומרים האמיתיים קיבלו את התוכניות — הדמה משתחררת
   function dropSlow() { if (!slowG) return; for (const m of slowG.children) { m.material.dispose(); m.geometry.dispose(); if (m.dispose) m.dispose(); } slowG = null; }
@@ -501,20 +512,41 @@ export default function createRender() {
   let normalP = null; // מפת הנורמלים של הגלים, בדרך מה-Worker
   let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
-  // r5-cpu: במסך הטעינה מתקמפל רק מה שנראה בפריים הראשון. השאר (תפאורה של משימות, רכבל, רכבת, אפקטים של משטרה…) — ברקע אחרי
-  // שמסך הפתיחה עלה, כמה בכל פריים. יוצאים לשחק לפני שנגמר — ממתינים לסוף מתחת לשכבה, ולכן אין שיידר חדש באמצע נסיעה.
+  // r5-cpu, r4-stall-gc: במסך הטעינה מתקמפל רק מה שמסך הפתיחה מצייר (~30 תוכניות מתוך ~120). השאר — ברקע אחרי שהוא עלה, כמה בכל פריים.
+  // יוצאים לסרט או למשחק לפני שזה נגמר — ממתינים לסוף מתחת לשכבה, ולכן אין שיידר חדש באמצע נסיעה.
   // בלי מסך פתיחה (‏?nomenu), במצב בדיקה, או בלי KHR_parallel_shader_compile — הכול במסך הטעינה, כמו קודם. ‏?split=0 — כבוי, ‏?split=1 — גם בלי התוסף (בדיקה: tests/review/split_check.mjs).
+  // ‏?ld=1234 — סדר הטעינה, דגל לכל רעיון (למדידה במחשב אמיתי, כבוי): 1 — מגישים אחרי כל מערכת שנבנתה, ולא רק בסוף · 2 — שיידר הבניינים
+  // ראשון בתור · 3 — עד שני הידורים ארוכים במקביל: ANGLE מריץ שלושה, והדפדפן צריך אחד לשיידר הקטן שמצייר את מסך הטעינה · 4 — splitLoad
+  const ld = (n) => String((ctx.params && ctx.params.get('ld')) || '').includes(n);
   let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
-  let laterP = null, laterHold = false;
-  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') === '1'; // כבוי כברירת מחדל: במחשב האמיתי הדחייה לא קיצרה את הזמן עד התפריט
-  // רק מה שברור שאינו בפריים הראשון: מוסתר עכשיו, ושייך לאחד השורשים האלה. קודם נדחה כל מה שמוסתר — אבל את הנראות של חלק מהדברים
-  // קובע הפריים עצמו (צמחייה קרובה, רמות פירוט), והתוכניות שלהם התקמפלו אחת אחרי השנייה תוך כדי הציור הראשון, לפני התפריט
-  const LATER = /^(ch3-prewarm|ch4-warm|police-fx|lighthouse_beam|cablecar-|cable-bridge|train-|marina-|city-island-beam|airport-(lights|tower-glow|windsock)|skytower-(beacon|fountains)|city-rockslide|city-park-water|slide-doors|bridge-tower-lens|wakes)/;
-  const shown = (o) => {
-    let hid = false, far = false;
-    for (; o; o = o.parent) { if (!o.visible) hid = true; if (LATER.test(o.name)) far = true; }
-    return !(hid && far);
-  };
+  let laterP = null, laterHold = false, holdP = null, viewP = null;
+  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && (ctx.params.get('split') === '1' || (ld(4) && !!renderer && renderer.extensions.has('KHR_parallel_shader_compile')));
+  // מה שנראה בשוטים של מסך הפתיחה (data/opening/title.json), לפי שם העצם או אחד ההורים שלו. זה רק סדר ההגשה: מה שחסר כאן ובכל זאת
+  // מצויר — viewReady מחכה לו לפני שמסך הטעינה יורד
+  const MENU = new RegExp('^(props-near|city-(walls|ground|prez|signs|fortress|detail|island(?!-beam))|bigbridges-far|sail-hotel|beach-wheel|landside-(people|signs|board|cars)|airport-signs|mall-gate'
+    + '|home-far|house8-far|growth-(walls|signs)|brands-signs|peds-|terrain_|piers|tree-|veg-|render:water|tc-(sky|contact)|cable-(bridge|body|stays|lines)|train-|marina-(far|boats)|traffic-far|yosef|npc-char)');
+  const shown = (o) => { if (!o.name && o.parent && o.parent.name === 'city') return true; for (; o && o !== scene; o = o.parent) if (MENU.test(o.name)) return true; return false; };
+  // מסך הפתיחה כבר מצויר מתחת למסך הטעינה: עד ששום דבר ממה שהוא מצייר לא מחכה לתוכנית (variants במצב patient מדלג על מי שמחכה)
+  let titleOn = false, atView = false; // titleOn — מסך הפתיחה הזיז את המצלמה · atView — והיא הגיעה (בדרך היא טסה מעל שדה התעופה והעיר)
+  const titleCam = new THREE.Vector3(1e9, 0, 0);
+  function atTitle(force = false) {
+    if (atView) return true;
+    const d = camera.position.distanceTo(titleCam); titleCam.copy(camera.position);
+    if (!force && (!titleOn || d > 3)) return false;
+    atView = true; variants.setAsync(true); // רשימת הממתינים מתחילה מחדש — רק מי שהתפריט מצייר
+    return true;
+  }
+  function viewReady(maxMs = 20000) {
+    if (later !== 1) return Promise.resolve();
+    return viewP || (viewP = (async () => {
+      const t0 = performance.now();
+      for (let clean = 0; clean < 3 && later === 1 && !lost && performance.now() - t0 < maxMs;) {
+        await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 200); });
+        if (performance.now() - t0 > 4000) atTitle(true); // מסך הפתיחה לא עלה — מציירים בכל זאת
+        clean = !atView || variants.pending() ? 0 : clean + 1;
+      }
+    })());
+  }
   async function compileLater() {
     if (later !== 1 || lost) return;
     later = 2;
@@ -533,8 +565,11 @@ export default function createRender() {
   }
   const startLater = () => (laterP || (laterP = compileLater()));
   // יוצאים ממסך הפתיחה: אם הקומפילציה עוד רצה — שכבה עד שהיא נגמרת (המשחק עומד)
-  async function beforePlay() {
-    if ((later !== 1 && later !== 2) || laterHold) return;
+  function beforePlay() {
+    if (later !== 1 && later !== 2) return null;
+    return holdP || (holdP = holdLater());
+  }
+  async function holdLater() {
     laterHold = true;
     showOverlay('ready');
     const E = ctx.engine, was = !!E.covered;
@@ -878,6 +913,9 @@ export default function createRender() {
     keepGeometry: (g) => (keep ? keep.geometry(g) : g),
     keepTexture: (t) => (keep ? keep.texture(t) : t),
     keepStats: () => (keep ? keep.stats() : null),
+    splitLoad: () => later === 1,
+    viewReady, // הבטחה: מה שמסך הפתיחה מצייר מוכן (main.js מוריד אז את מסך הטעינה)
+    whenReady: () => beforePlay(), // הבטחה עד שכל התוכניות שנדחו מוכנות (מתחת לשכבה), או null — כבר מוכן
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);
@@ -1096,8 +1134,9 @@ export default function createRender() {
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);
       ctx.on('settings:changed', onSettings);
       ctx.on('clock:phase', () => { envDirty = true; });
-      ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
-      ctx.on('core:mode', (e) => { if (e && e.mode === 'play') beforePlay(); });
+      ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) viewReady().then(() => setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400)); }); // אחרי שמסך הפתיחה כבר מצויר
+      ctx.on('opening:shot', () => { titleOn = true; });
+      ctx.on('core:mode', (e) => { if (e && (e.mode === 'play' || e.mode === 'cutscene')) beforePlay(); });
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
@@ -1170,6 +1209,7 @@ export default function createRender() {
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
       if (hold) return; // החלפת איכות: ממתינים לתוכניות (holdForPrograms)
+      if (later === 1 && !atTitle()) return; // מתחת למסך הטעינה, והמצלמה של מסך הפתיחה עוד לא במקום: ציור מנקודת המשחק היה מקמפל את מה שנדחה
       if (probe) probe.begin(real || ctx.STEP);
       if (envLate && !warming) bakeLate();
       const dt = Math.min(0.1, Math.max(0, real || 0));
@@ -1259,7 +1299,7 @@ export default function createRender() {
     // נבנה, והכרטיס מקמפל בזמן שהחוט הראשי בונה את השאר. מפתח התוכנית תלוי במספר האורות, ולכן ההגשה רואה את מספרם הסופי (LIGHTS)
     prewarmPart(id) {
       if (id === 'render') { if (ctx.params.get('slow1') !== '0' && renderer && !lost && !(ctx.sync ?? ctx.test) && ctx.engine.slowMeshes) partP = submitSlow().catch((err) => ctx.warn('הגשת התוכניות האיטיות נכשלה', err && err.message)); return; }
-      if (ctx.params.get('epart') !== '1' || !PART_AFTER.has(id) || !renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return;
+      if ((ctx.params.get('epart') !== '1' && !ld(1)) || !PART_AFTER.has(id) || !renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return;
       partP = (partP || Promise.resolve()).then(() => {
         applyLighting();
         camera.updateMatrixWorld();
@@ -1270,6 +1310,7 @@ export default function createRender() {
     prewarmEarly() {
       return (early = (async () => {
         if (partP) await partP;
+        if (slowRest) { slowAll = true; await slowRest; }
         if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
         applyLighting();
         camera.updateMatrixWorld();
@@ -1288,6 +1329,7 @@ export default function createRender() {
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
+      if (splitLoad()) { variants.setAsync(true); variants.setPatient(true); } // הציור הראשון מראש עובר על כל הסצנה: מי שנדחה — מדולג, ולא מתקמפל בכוח
       const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
       bakeLate();
       if (splitLoad()) { later = 1; variants.setPatient(true); } else dropSlow();

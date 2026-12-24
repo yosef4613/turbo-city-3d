@@ -14,7 +14,7 @@ function geo() {
   for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['aFac', 2], ['aPar', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n));
   return g;
 }
-export function slowMeshes(quality) {
+export function slowMeshes(quality, big = false) { // big — הבניינים ראשונים בתור (‏?ld=2)
   setVehicleQuality(quality); // הרמה היא חלק מהמפתח (vehicles קורא לזה באותו ערך ב-init שלו)
   const g = geo(), px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true;
   const facade = facadeProbe();
@@ -26,9 +26,10 @@ export function slowMeshes(quality) {
     out.push(m);
   };
   // לפי משך ההידור: הארוכות קודם
+  if (big) add('facade', facade);
   add('pull', pullMaterial(facade, { value: null }, px, 'city', SURF.main), true);
   add('pull-deep', pullMaterial(facade, { value: null }, px, 'city', SURF.deep), true); // תחנות ושרוולים (חלונות)
-  add('facade', facade);
+  if (!big) add('facade', facade);
   add('peds', makePedMaterial(), true);
   add('home', createHomeMaterial());
   add('paint', paintMaterial(0xffffff, null, 'sedan'));

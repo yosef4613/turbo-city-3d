@@ -268,9 +268,13 @@ async function boot() {
   data.markPlaying();
   loop.start();
   loop.step(0); // פריים ראשון מיד
-  loading.done();
-  document.body.dataset.state = 'ready';
+  const ready = () => { loading.done(); document.body.dataset.state = 'ready'; };
+  let R = null;
+  try { R = TEST ? null : systems.api('render'); } catch { /* בגיבוי */ }
+  const wait = !!(R && R.splitLoad && R.splitLoad()); // מסך הטעינה יורד כשכל מה שמסך הפתיחה מצייר (כבר מתחתיו) מוכן — render · viewReady
+  if (!wait) ready();
   bus.emit('core:ready', { systems: systems.statuses(), test: TEST, seed: SEED });
+  if (wait) { try { await R.viewReady(); } catch { /* בלי ההמתנה */ } ready(); }
 }
 
 window.addEventListener('error', (e) => {

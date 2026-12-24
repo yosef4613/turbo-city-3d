@@ -276,6 +276,9 @@ export function createFilm(U, hooks = {}) {
     if (d.music) U.api('audio', 'setStation', d.music); // המוזיקה של הסרט — לפני המעבר לקטע מצולם (שם הרדיו נשמע), בלי רחש כוונון
     U.api('core', 'setMode', 'cutscene');
     el.classList.add('on');
+    // לחצו מהר, ותוכניות שיידר עוד מתהדרות: מחכים מתחת לשכבה "עוד רגע והמשחק מתחיל" (render), ורק אז הסרט
+    const rd = U.api('render', 'whenReady');
+    if (rd) { await rd; if (!S.on || S.ended || run !== S.run) return true; }
     U.api('ui', 'fade', true, 0);
     // ממתינים (עד 3 שנ׳, על מסך שחור) שהשורות של הסרט מפוענחות — בדרך כלל כבר נטענו במסך הפתיחה
     await Promise.race([Promise.all([preload(), prepare()]), new Promise((r) => setTimeout(r, PRELOAD_WAIT))]);
