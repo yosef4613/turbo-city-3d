@@ -6,9 +6,9 @@ import { LAMP_SODIUM } from '../lamps.js';
 import { FONT } from '../brands.js';
 import { planMall } from '../../../shared/mall_grounds.js';
 import { parkRng } from '../../../shared/parks.js';
-import { PL, LAMP, C, mul, quadC, blob, flower } from '../parks/prims.js';
+import { PL, LAMP, C, mul, quadC, triOut, blob } from '../parks/prims.js';
 
-const PAVE = [K.PAVERS, 0, 3, 0], STONE = [K.STONE, 0, 3, 0], FLAT = [K.MARK, 0, 3, 0];
+const PAVE = [K.PAVERS, 0, 3, 0], STONE = [K.STONE, 0, 3, 0];
 const LIFT = 0.085;
 const TONES = [['#E8337F', '#FFD83B', '#FFFFFF'], ['#F2C230', '#FFFFFF', '#7E3FC4'], ['#FF6FA8', '#FFFFFF', '#D61F5E'], ['#3E6BE0', '#FFFFFF', '#FFC02E']];
 
@@ -24,42 +24,47 @@ export function buildMallGrounds({ world, env }) {
       env.addCollider({ minX: Math.min(...X), maxX: Math.max(...X), minZ: Math.min(...Z), maxZ: Math.max(...Z), h, y0: y - 0.5, y1: y + h, id: 'mallg:' + id++, rail: true }, null); stat.boxes++;
     }
   };
+  // המרקם של הערוגה: דשא מנומר וארבע שורות פרחים בפסי צבע לאורך השפה. תא לכל שלישיית צבעים, משותף לכל הערוגות
+  const cells = new Map();
+  function bloom(tone) {
+    const k = tone % TONES.length; if (cells.has(k)) return cells.get(k);
+    const id = env.signBoard.cell(512, 224, (x, w, h) => {
+      const r = parkRng(77 + k), dot = (px, py, q, c) => { x.fillStyle = c; x.beginPath(); x.arc(px, py, q, 0, 7); x.fill(); };
+      x.fillStyle = '#3f7a31'; x.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { x.fillStyle = ['#4c8a38', '#35692a', '#5c9a43', '#2f5f26'][i & 3]; x.fillRect(r() * w, r() * h, 3 + r() * 5, 2 + r() * 4); }
+      for (let ring = 0; ring < 4; ring++) { const e = 12 + ring * 15, W = w - e * 2, H2 = h - e * 2, L = 2 * (W + H2), n = Math.round(L / 11); for (let i = 0; i < n; i++) { let d = (i / n) * L, px, py; if (d < W) { px = e + d; py = e; } else if ((d -= W) < H2) { px = w - e; py = e + d; } else if ((d -= H2) < W) { px = w - e - d; py = h - e; } else { px = e; py = h - e - (d - W); } px += (r() - 0.5) * 7; py += (r() - 0.5) * 7; const c = TONES[k][(ring + Math.floor(i / 7)) % 3]; dot(px + 1, py + 2, 5.4, 'rgba(20,45,15,.45)'); for (let p = 0; p < 4; p++) dot(px + Math.cos(p * 1.57 + i) * 2.6, py + Math.sin(p * 1.57 + i) * 2.6, 2.9, c); dot(px, py, 1.6, '#ffe9a0'); } }
+    });
+    cells.set(k, id); return id;
+  }
   for (const s of plan) {
     const P = (u, o, up) => { const p = s.at(u, o); return [p[0], H(p[0], p[1]) + up, p[1]]; }, ang = Math.atan2(s.uz, s.ux);
     const band = (u0, u1, o0, o1, c, up = LIFT, par = PAVE) => { const m = P((u0 + u1) / 2, (o0 + o1) / 2, 0); const k = C(c); quadC(env.geo(m[0], m[2], 'ground'), P(u0, o0, up), P(u1, o0, up), P(u1, o1, up), P(u0, o1, up), k, k, k, k, par); };
     // --- השבילים: אמצע חם, שוליים כהים ופסים רוחביים בהירים שמובילים אל הדלת ---
     for (const [u, o0, o1, w] of s.path) {
       const h = w / 2, e = 0.45, big = w > 5;
-      for (let a = o0; a < o1 - 0.01; a += 5) { const b = Math.min(o1, a + 5); band(u - h + e, u + h - e, a, b, big ? '#D98E62' : '#DDA27A'); for (const q of [-1, 1]) band(u + q * (h - e / 2) - e / 2, u + q * (h - e / 2) + e / 2, a, b, '#6E4A3A'); }
-      if (big) for (let a = o0 + 3; a < o1 - 1; a += 4) band(u - h + e, u + h - e, a, a + 0.5, '#F6E7CB', LIFT + 0.012);
+      for (let a = o0; a < o1 - 0.01; a += 12) { const b = Math.min(o1, a + 12); band(u - h + e, u + h - e, a, b, big ? '#D98E62' : '#DDA27A'); for (const q of [-1, 1]) band(u + q * (h - e / 2) - e / 2, u + q * (h - e / 2) + e / 2, a, b, '#6E4A3A'); }
+      if (big) for (let a = o0 + 3; a < o1 - 1; a += 5.5) band(u - h + e, u + h - e, a, a + 0.5, '#F6E7CB', LIFT + 0.012);
     }
     for (const [u0, u1, o, w] of s.walk) {
-      const h = w / 2, e = 0.3, n = Math.ceil((u1 - u0) / 12), d = (u1 - u0) / n;
+      const h = w / 2, e = 0.3, n = Math.ceil((u1 - u0) / 24), d = (u1 - u0) / n;
       for (let i = 0; i < n; i++) { const a = u0 + i * d; band(a, a + d, o - h + e, o + h - e, '#DDA27A'); for (const q of [-1, 1]) band(a, a + d, o + q * (h - e / 2) - e / 2, o + q * (h - e / 2) + e / 2, '#6E4A3A'); }
     }
-    // --- ערוגה: שפת אבן מוגבהת, אדמה ירוקה, שורות פרחים ושיחים כדוריים ---
+    // --- ערוגה: שפת אבן מוגבהת, משטח אחד עם דשא ופרחים (תא באטלס השלטים), ושיחים כדוריים ---
     s.plots.forEach(([u, o, lu, lo, tone], bi) => {
-      const c = P(u, o, 0), g = env.geo(c[0], c[2], 'walls'), y = c[1], rnd = parkRng(s.id.charCodeAt(0) * 131 + bi * 977), hu = lu / 2, ho = lo / 2, hh = 0.42, t = 0.22, st = C('#EADBBB');
-      const wall = (du, dO, w, d) => { const p = s.at(u + du, o + dO); g.box(p[0], y - 0.1, p[1], w, d, hh + 0.1, ang, st, STONE); };
-      for (const q of [-1, 1]) { wall(0, q * (ho - t / 2), lu, t); wall(q * (hu - t / 2), 0, t, lo - t * 2); }
-      const q = (a, b, up) => { const p = s.at(u + a, o + b); return [p[0], y + up, p[1]]; }, iu = hu - t, io = ho - t, nu = Math.max(2, Math.round(lu / 1.6)), no = Math.max(1, Math.round(lo / 1.6)), top = hh - 0.05;
-      // הדשא: משבצות בגוון משתנה, שלא ייראה כלוח אחיד
-      for (let i = 0; i < nu; i++) for (let j = 0; j < no; j++) { const a = -iu + (2 * iu * i) / nu, b = -io + (2 * io * j) / no, a1 = a + (2 * iu) / nu, b1 = b + (2 * io) / no, k = mul(C('#4C8A38'), 0.82 + rnd() * 0.34), k1 = mul(k, 1.12); quadC(g, q(a, b, top), q(a1, b, top), q(a1, b1, top), q(a, b1, top), k, k1, k, k1, FLAT); }
-      // הפרחים: שתי שורות צפופות לאורך השפה, בפסי צבע; שיחים באמצע
-      const F3 = TONES[tone % TONES.length].map(C), rows = lo > 3 ? 3 : 2;
-      for (let r = 0; r < rows; r++) {
-        const a0 = iu - 0.22 - r * 0.34, b0 = io - 0.22 - r * 0.34; if (b0 < 0.1) break;
-        const ring = [[-a0, -b0, a0, -b0], [a0, -b0, a0, b0], [a0, b0, -a0, b0], [-a0, b0, -a0, -b0]]; let k = 0;
-        for (const [x0, z0, x1, z1] of ring) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 0.33)); for (let i = 0; i < n; i++, k++) { const e = i / n, p = q(x0 + (x1 - x0) * e + (rnd() - 0.5) * 0.14, z0 + (z1 - z0) * e + (rnd() - 0.5) * 0.14, top + 0.16 + rnd() * 0.12 + r * 0.05); flower(g, p[0], p[1], p[2], 0.13 + rnd() * 0.05, rnd() * 6.28, 0.35 + rnd() * 0.4, F3[(r + Math.floor(k / 6)) % 3]); } }
+      const c = P(u, o, 0), g = env.geo(c[0], c[2], 'walls'), y = c[1], rnd = parkRng(s.id.charCodeAt(0) * 131 + bi * 977), hu = lu / 2, ho = lo / 2, hh = 0.42, t = 0.22, st = C('#EADBBB'), sd = C('#CDBE9C');
+      const q = (a, b, up) => { const p = s.at(u + a, o + b); return [p[0], y + up, p[1]]; }, mid = q(0, 0, 0), O = [[-hu, -ho], [hu, -ho], [hu, ho], [-hu, ho]], I = [[-hu + t, -ho + t], [hu - t, -ho + t], [hu - t, ho - t], [-hu + t, ho - t]];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4, A = O[i], B = O[j], a1 = q(...A, hh), b1 = q(...B, hh), a0 = q(...A, -0.1), b0 = q(...B, -0.1);
+        quadC(g, a1, b1, q(...I[j], hh), q(...I[i], hh), st, st, st, st, STONE); triOut(g, a0, b0, b1, mid, sd, STONE); triOut(g, a0, b1, a1, mid, sd, STONE);
       }
-      const bush = C('#3E7F36'), nb = Math.max(2, Math.round((lu * lo) / 11)); for (let i = 0; i < nb; i++) { const k = (i + 0.5) / nb, z = lo > 3 ? (i % 2 ? 0.8 : -0.8) * (0.7 + rnd() * 0.4) : 0, p = lu >= lo ? q((-iu + 1.1) + (2 * iu - 2.2) * k, z, top - 0.05) : q((rnd() - 0.5) * 0.3, (-io + 0.9) + (2 * io - 1.8) * k, top - 0.05), r = 0.42 + rnd() * 0.26; blob(g, p[0], p[1], p[2], r, r * 1.15, r, rnd, mul(i % 3 === 1 ? C('#7FA63C') : bush, 0.9 + rnd() * 0.3), 7, 0.72); }
+      env.signBoard.add(bloom(tone), new THREE.PlaneGeometry(lu - t * 2 + 0.02, lo - t * 2 + 0.02).rotateX(-Math.PI / 2), mid[0], y + hh - 0.04, mid[2], -ang, [0.22, 0.03]);
+      const bush = C('#3E7F36'), nb = lu * lo > 30 ? 2 : 1;
+      for (let i = 0; i < nb; i++) { const k = (i + 0.5) / nb, p = lu >= lo ? q(-hu + 1.2 + (lu - 2.4) * k, (rnd() - 0.5) * Math.max(0, lo - 2.2), hh - 0.08) : q(0, -ho + 0.9 + (lo - 1.8) * k, hh - 0.08), r = 0.5 + rnd() * 0.25; blob(g, p[0], p[1], p[2], r, r * 1.1, r, rnd, mul(i % 2 ? C('#7FA63C') : bush, 0.9 + rnd() * 0.3), 5, 0.72); }
       solid(s, u - hu, u + hu, o - ho, o + ho, y, 0.75); stat.plots++;
     });
     // --- עמודי תאורה: עמוד דק וכדור אור כפול ---
     for (const [u, o] of s.lamps) {
       const p = P(u, o, 0), g = env.geo(p[0], p[2], 'walls'), dk = C('#1b2a4a'), gold = C('#d9a441');
-      g.cyl(p[0], p[1] - 0.1, p[2], 0.13, 0.13, 0.5, 6, dk, PL); g.cyl(p[0], p[1] + 0.4, p[2], 0.06, 0.05, 2.9, 5, dk, PL, { noTop: true }); g.cyl(p[0], p[1] + 3.2, p[2], 0.09, 0.2, 0.12, 6, gold, PL);
-      g.cyl(p[0], p[1] + 3.32, p[2], 0.17, 0.2, 0.42, 6, C('#FFE2B0'), LAMP); g.cyl(p[0], p[1] + 3.74, p[2], 0.27, 0.05, 0.16, 6, dk, PL);
+      g.cyl(p[0], p[1] - 0.1, p[2], 0.12, 0.06, 3.3, 3, dk, PL, { noTop: true }); g.cyl(p[0], p[1] + 3.2, p[2], 0.16, 0.22, 0.46, 4, C('#FFE2B0'), LAMP, { noTop: true }); g.cyl(p[0], p[1] + 3.66, p[2], 0.3, 0.04, 0.18, 4, gold, PL, { noTop: true });
       env.spots.push([p[0], p[2], 10, 0xffb35c, 0.6, LAMP_SODIUM, 3.5]); solid(s, u - 0.14, u + 0.14, o - 0.14, o + 0.14, p[1], 3); stat.lamps++;
     }
   }
