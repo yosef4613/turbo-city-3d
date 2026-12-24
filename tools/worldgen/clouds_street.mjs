@@ -21,12 +21,22 @@ nodes[542].x = TOP[0]; nodes[542].z = TOP[1];
 upper.pts = [upper.pts[0], [3323.1, 806], TOP]; // רחוב הפסגה נמשך 5 מ' עד הפינה החדשה
 street.a = low; street.pts = LINE.slice().reverse();
 fs.writeFileSync(file('world.json'), JSON.stringify(w) + (fs.readFileSync(file('world.json'), 'utf8').endsWith('\n') ? '\n' : ''));
-// עצים ופנסים שעל התוואי — מוסרים (הרחוב 7 מ' רוחב, ועוד שוליים)
+// עצים ופנסים שעל התוואי — זזים הצידה, אל מחוץ לרחוב ולבניינים (המספר שלהם לא משתנה)
 const dist = (x, z) => { let m = 1e9; for (let i = 1; i < LINE.length; i++) { const a = LINE[i - 1], b = LINE[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z)); } return m; };
-let gone = 0;
-for (const f of ['world_1.json', 'world_2.json']) {
-  const d = load(f); let n = 0;
-  for (const k of Object.keys(d.data.props || {})) { const keep = d.data.props[k].filter((t) => dist(t[0], t[1]) > (k === 'trees' ? 5.5 : 4.2)); n += d.data.props[k].length - keep.length; d.data.props[k] = keep; }
-  if (n) { const old = fs.readFileSync(file(f), 'utf8'); fs.writeFileSync(file(f), JSON.stringify(d) + (old.endsWith('\n') ? '\n' : '')); gone += n; }
+const inside = (q, x, z) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > z !== q[j][1] > z && x < ((q[j][0] - q[i][0]) * (z - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
+const parts = ['world_1.json', 'world_2.json'].map((f) => [f, load(f)]), B = parts.flatMap(([, d]) => d.data.buildings || []).filter((b) => b.poly && Math.hypot(b.poly[0][0] - 3265, b.poly[0][1] - 822) < 120);
+const hillD = (x, z) => Math.min(...edges.filter((e) => e.name === 'דרך הגבעה').flatMap((e) => e.pts.map((p) => Math.hypot(p[0] - x, p[1] - z))));
+const clear = (x, z, r) => dist(x, z) >= r && hillD(x, z) >= r + 4 && !B.some((b) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => inside(b.poly, x + u, z + v)));
+let moved = 0;
+for (const [f, d] of parts) {
+  let n = 0;
+  for (const k of Object.keys(d.data.props || {})) for (const t of d.data.props[k]) {
+    const r = k === 'trees' ? 6.5 : 5.2; if (dist(t[0], t[1]) > r - 1) continue;
+    let to = null;
+    for (let q = 1; q < 16 && !to; q += 0.5) for (let a = 0; a < 16 && !to; a++) { const x = t[0] + Math.cos((a * Math.PI) / 8) * q, z = t[1] + Math.sin((a * Math.PI) / 8) * q; if (clear(x, z, r)) to = [x, z]; }
+    if (!to) throw new Error('אין מקום ל-' + t);
+    console.log(`${k} ${t[0]},${t[1]} → ${to.map((v) => v.toFixed(1))}`); t[0] = Math.round(to[0] * 10) / 10; t[1] = Math.round(to[1] * 10) / 10; n++;
+  }
+  if (n) { const nl = fs.readFileSync(file(f), 'utf8').endsWith('\n') ? '\n' : ''; fs.writeFileSync(file(f), JSON.stringify(d) + nl); moved += n; }
 }
-console.log(`רחוב העננים: צומת ${low}, ${gone} עצים ופנסים הוסרו`);
+console.log(`רחוב העננים: צומת ${low}, ${moved} עצים ופנסים זזו`);
