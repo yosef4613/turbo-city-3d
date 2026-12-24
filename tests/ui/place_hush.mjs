@@ -27,6 +27,8 @@ try {
     T.input.tap('action'); T.step(8); out.f = { open: T.state().ui.open, menu: T.state().ui.placeOpen };
     T.input.tap('action'); T.step(8); if (T.state().ui.open) { T.api('ui').closePhone && T.api('ui').closePhone(); T.step(8); }
     M.abort(); M.start('m03', { force: true }); await wait(60); await park(); out.far = see(); // המשימה בשוק — המוסך כאן מותר
+    { const p = P.position(), v = T.api('vehicles').spawn('minivan', { x: p.x, z: p.z }, { driver: 'none' }); T.step(5); P.enter(v); await wait(90); out.car = see(); } // ברכב, והמטרה רחוקה: ההנחיה של המוסך מותרת, עד שמדברים
+    T.api('ui').subtitle('זאב', 'בודקים שיש F אחד על המסך', { ms: 4000 }); await wait(20); out.talk = { ...see(), sub: !!document.querySelector('.subs .sub.on'), f: [...document.querySelectorAll('.tcui kbd')].filter((k) => k.textContent === 'F' && k.offsetParent && !k.closest('.actprompt:not(.on)')).length };
     M.abort(); await wait(30); out.after = see();
     return out;
   });
@@ -34,6 +36,7 @@ try {
   ok('המשימה מבקשת E ליד המוסך: ההנחיה שותקת', r.role.place === 'garage' && r.role.need && !r.role.name && !r.role.seen, JSON.stringify(r.role));
   ok('F עצמו עדיין פותח את המוסך', r.f.open === 'phone' && r.f.menu === 'garage', JSON.stringify(r.f));
   ok('אחרי המשימה: ההנחיה חוזרת', r.after.place === 'garage' && r.after.seen && !!r.after.name, JSON.stringify(r.after));
+  ok('בזמן דיבור במשימה: F אחד על המסך', r.car.seen && r.talk.sub && !r.talk.seen && r.talk.f <= 1, JSON.stringify([r.car, r.talk]));
   console.log('  (משימה במקום אחר:', JSON.stringify(r.far) + ')');
   ok('אין שגיאות', !errors.length, errors.slice(0, 2).join(' | '));
 } finally { await browser.close(); await server.close(); }

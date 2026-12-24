@@ -115,25 +115,7 @@ export function addAccessories(K) {
   }
 
   // ===== אוזניות (שדרן) =====
-  if (acc.has('headphones')) {
-    const dark = lin('#23262c'), accent = C.trim, N = S(12, 8), path = [];
-    const e0 = surf(Math.PI / 2, 0.0, 0.0);
-    for (let k = 0; k <= N; k++) {
-      const a = -Math.PI / 2 + (Math.PI * k) / N; // מאוזן לאוזן
-      const el = Math.max(0.05, Math.PI / 2 - Math.abs(a)), p = surf(a < 0 ? -Math.PI / 2 : Math.PI / 2, el, 0.012);
-      const t = Math.abs(a) / (Math.PI / 2);
-      path.push({ c: [Math.sign(a || 1) * Math.max(Math.abs(p[0]), t > 0.8 ? Math.abs(e0[0]) + 0.02 : 0), p[1], 0.012], rs: 0.0125, ru: 0.004 });
-    }
-    const band = tube(path, 6, [0, 0, 1], { capEnd: false, n: 3 });
-    bld.add({ ...band, mat: MAT_GLOSS, rough: 0.4, w: HW, color: mulc(dark, 1.15) });
-    for (const sx of [-1, 1]) {
-      const x = Math.abs(e0[0]);
-      const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([10, 5], [6, 3]) });
-      bld.add({ ...cup, mat: MAT_GLOSS, rough: 0.35, w: HW, color: (px) => (Math.abs(px) > x + 0.036 ? mixc(dark, accent, 0.55) : dark) });
-      const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([8, 3], [5, 2]) });
-      bld.add({ ...cu, mat: MAT_CLOTH, rough: 0.8, w: HW, color: lin('#101114') });
-    }
-  }
+  if (acc.has('headphones')) headset(K);
 
   // ===== משקפיים =====
   if (L.glasses) {
@@ -280,4 +262,29 @@ export function addAccessories(K) {
     bld.add({ ...blob({ c: [x, y, torsoFront(x, y) - 0.0045], r: [0.0032, 0.022, 0.0032], seg: [5, 2] }), mat: MAT_GLOSS, w: CW, color: lin('#1e3f7a') });
   }
   void MAT_SKIN; void F; void frontZ;
+}
+
+// אוזניות. behind — הקשת מאחורי העורף ולא מעל הראש (יוסף: לא נוגעת בכיפה, בשיער ובכובעים מהחנות)
+export function headset({ bld, B, C, q, head }, { behind = false, accent = C.trim } = {}) {
+  const hi = q.detail, S = (a, b) => (hi ? a : b), HW = [[B.head, 1]], surf = head.surf;
+  const dark = lin('#23262c'), N = S(12, 8), path = [];
+  const e0 = surf(Math.PI / 2, 0.0, 0.0);
+  if (behind) for (let k = 0; k <= N; k++) {
+    const u = (k / N) * 2 - 1, t = Math.abs(u), p = surf(Math.PI * (1 + u / 2), -0.34 * smooth(1, 0.45, t), 0.012); // מאוזן לאוזן, דרך העורף
+    path.push({ c: [p[0] + Math.sign(-u) * 0.017 * smooth(0.6, 1, t), p[1] - 0.012 * smooth(0.45, 1, t), p[2] + 0.014 * smooth(0.6, 1, t)], rs: 0.007, ru: 0.0035 });
+  } else for (let k = 0; k <= N; k++) {
+    const a = -Math.PI / 2 + (Math.PI * k) / N; // מאוזן לאוזן
+    const el = Math.max(0.05, Math.PI / 2 - Math.abs(a)), p = surf(a < 0 ? -Math.PI / 2 : Math.PI / 2, el, 0.012);
+    const t = Math.abs(a) / (Math.PI / 2);
+    path.push({ c: [Math.sign(a || 1) * Math.max(Math.abs(p[0]), t > 0.8 ? Math.abs(e0[0]) + 0.02 : 0), p[1], 0.012], rs: 0.0125, ru: 0.004 });
+  }
+  const band = tube(path, 6, behind ? [0, 1, 0] : [0, 0, 1], { capEnd: false, n: 3 });
+  bld.add({ ...band, mat: MAT_GLOSS, rough: 0.4, w: HW, color: mulc(dark, 1.15) });
+  for (const sx of [-1, 1]) {
+    const x = Math.abs(e0[0]);
+    const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([10, 5], [6, 3]) });
+    bld.add({ ...cup, mat: MAT_GLOSS, rough: 0.35, w: HW, color: (px) => (Math.abs(px) > x + 0.036 ? mixc(dark, accent, 0.55) : dark) });
+    const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([8, 3], [5, 2]) });
+    bld.add({ ...cu, mat: MAT_CLOTH, rough: 0.8, w: HW, color: lin('#101114') });
+  }
 }

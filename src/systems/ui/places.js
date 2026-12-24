@@ -102,7 +102,7 @@ export function createPlaces(U, env) {
   function missionHere() {
     const a = safe('missions', 'active');
     if (!a) return false;
-    if (a.need) return true;
+    if (a.need || env.state().sub) return true; // בזמן דיבור F עובר למשפט הבא — לא שני F על המסך
     const t = a.target, p = U.playerPose ? U.playerPose() : null;
     if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.z) || !p) return true;
     return (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < HUSH_R * HUSH_R;

@@ -16,7 +16,7 @@ try {
     const g = await page.evaluate(([every, from, only, side]) => { const av = { only, side };
       const T = window.__TC3D, A = (i) => T.api(i), P = A('player'), I = A('city').inside(); A('traffic').setDensity(0); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); } A('police').setEnabled(false); I.testLock('count');
       const D = I.doors(), miss = [], pass = [], farL = [], turned = []; let n = 0, inn = 0, far = 0, alleys = 0;
-      for (let i = from; i < D.length; i += every) { const d = D[i], sx = d.x - d.nx * 0.35, sz = d.z - d.nz * 0.35, h = Math.atan2(-d.nx, d.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - sx, Z = q.z - sz; return [X * rx + Z * rz, X * d.nx + Z * d.nz]; };
+      for (let i = from; i < D.length; i += every) { T.setTime(12, 1); /* הסריקה ארוכה: בלי זה השעון מגיע לכניסת שבת, והכרטיס נועל את השליטה באמצע הליכה */ const d = D[i], sx = d.x - d.nx * 0.35, sz = d.z - d.nz * 0.35, h = Math.atan2(-d.nx, d.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - sx, Z = q.z - sz; return [X * rx + Z * rz, X * d.nx + Z * d.nz]; };
         // בסמטה צרה: מתחילים מאמצע הסמטה (outAt). ‎--side 1 — צמוד לפתח; ברירת המחדל 2.2, כי עד 1.5 מ' הדלת עוד לא דרוכה והכלל הישן מכניס ממילא
         const oo = I.outAt(d), nar = oo.narrow, w = nar ? av.side : 2.2, f = nar ? Math.min(1.6, Math.hypot(oo.x - d.x + d.nx * 1.1, oo.z - d.z + d.nz * 1.1)) - 0.75 : 1.6; if (av.only && !nar) continue; n++; if (nar) alleys++;
         for (const s of [-1, 1]) {
@@ -39,7 +39,7 @@ try {
     const D = A('city').inside().doors(), side = [], open = []; let n = 0;
     // o — כמה מ' הצידה מאמצע הדלת; מחזיר כמה מ' מעבר לקו החזית (חיובי = בתוך הבניין)
     const walk = (d, o, from, steps) => { const fx = d.x - d.nx * 1.1, fz = d.z - d.nz * 1.1, x = fx - d.nz * o + d.nx * from, z = fz + d.nx * o + d.nz * from; P.teleport(x, z, Math.atan2(-d.nx, d.nz)); T.step(1); T.input.hold('up'); T.step(steps); T.input.release('up'); const q = P.position(); return -((q.x - fx) * d.nx + (q.z - fz) * d.nz); };
-    for (let i = from; i < D.length; i += every) { const d = D[i]; n++; const oo = A('city').inside().outAt(d), S = Math.min(1.6, Math.hypot(oo.x - d.x + d.nx * 1.1, oo.z - d.z + d.nz * 1.1)); // בסמטה מתחילים מאמצעה
+    for (let i = from; i < D.length; i += every) { T.setTime(12, 1); const d = D[i]; n++; const oo = A('city').inside().outAt(d), S = Math.min(1.6, Math.hypot(oo.x - d.x + d.nx * 1.1, oo.z - d.z + d.nz * 1.1)); // בסמטה מתחילים מאמצעה
       for (const o of [-1.25, 1.25]) { const v = walk(d, o, Math.min(1.1, S), 60); if (v > -0.2) side.push(`${d.brand}/${d.bid} ${o}: ${v.toFixed(2)}`); }
       for (const o of [0, -0.75, 0.75]) { const v = walk(d, o, S, 75); if (v < -0.75) open.push(`${d.brand}/${d.bid} ${o}: ${v.toFixed(2)}`); } }
     // היציאה: מהמקום ומהכיוון שיוסף מונח בהם (outAt) אפשר ללכת קדימה

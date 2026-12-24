@@ -48,7 +48,8 @@ export const KEY_GROUPS = [
     ['מצלמה (3 מרחקים)', ['C']],
     ['בתוך מבנה: מאחור / גוף ראשון', ['C']],
     ['סיבוב המצלמה', ['עכבר']],
-    ['החלפת תחנת רדיו', ['R']],
+    ['החלפת תחנת רדיו — ברכב, וגם ברגל עם אוזניות', ['R']],
+    ['אוזניות: הטלפון ← רדיו ← "שמע באוזניות"', ['P']],
   ]],
   ['המשחק', 'gear', [
     ['הפסקה: שמירה, הגדרות, מפה', ['Esc']],
@@ -74,6 +75,7 @@ export const HOWTO = [
 /**
  * השורה הקבועה לפי המצב. s: { ctx, inCar, kmh, mission:{type,need,minSpeed,interact,skippable}|null, phoneCall, nChoices, place }
  * place — שם המקום שלידו (יש לו תפריט ב-F: "המוסך של טורבו") או null
+ * phones — יוסף באוזניות: R מחליף תחנה גם ברגל
  * מחזירה { id, keys:[[מקש, טקסט, חשוב?]...] } — F1 תמיד בסוף (בקשת הבעלים)
  */
 export function barFor(s) {
@@ -113,7 +115,7 @@ export function barFor(s) {
       break;
     default: {
       const m = s.mission;
-      if (s.sub) add('F', 'המשפט הבא');
+      if (s.sub && !(m ? m.interact : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
@@ -134,7 +136,7 @@ export function barFor(s) {
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (!s.place) add('רווח', 'קפיצה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

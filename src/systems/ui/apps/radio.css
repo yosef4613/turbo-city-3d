@@ -58,3 +58,14 @@
 @keyframes rdEq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 @keyframes rdBlink { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .tcui .rd-eq i, .tcui .rd-onair i { animation: none; } }
+
+/* האוזניות (מכונה 92) — כפתור גדול ברוחב המסך; דלוק — זהב מלא */
+.tcui .rd-head { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 10px; padding: 12px 14px; border-radius: 18px; text-align: right; cursor: pointer; color: var(--tc-ink);
+  border: 1px solid color-mix(in srgb, var(--tc-gold) 55%, transparent); background: color-mix(in srgb, var(--tc-gold) 12%, transparent); }
+.tcui .rd-head:hover, .tcui .rd-head.focus { background: color-mix(in srgb, var(--tc-gold) 22%, transparent); }
+.tcui .rd-head.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .rd-head-i { flex: 0 0 auto; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--tc-gold) 18%, transparent); }
+.tcui .rd-head.on .rd-head-i { background: var(--tc-gold); }
+.tcui .rd-head-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tcui .rd-head-t b { font-size: var(--tc-fs-lg); line-height: 1.2; }
+.tcui .rd-head-t small { font-size: var(--tc-fs-xs); line-height: 1.35; color: var(--tc-mut); }

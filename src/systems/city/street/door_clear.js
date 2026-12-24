@@ -27,14 +27,15 @@ export function clearDoors(world, net, env, signalHeads) {
   };
   const trees = (world.props && world.props.trees) || [];
   const taken = (x, z, self) => lamps.some((l) => l !== self && Math.hypot(l[0] - x, l[1] - z) < 0.9) || signalHeads.some((h) => h !== self && Math.hypot(h.x - x, h.z - z) < 0.9) || trees.some((t) => Math.hypot(t[0] - x, t[1] - z) < 1);
-  const place = (x, z, r, self) => {
+  const place = (x, z, r, self, ok = () => true) => {
     const d = near(x, z).find((q) => inStrip(q, x, z, r)); if (!d) return null;
     const a = -(x - d.x) * d.nz + (z - d.z) * d.nx, wasRoad = onRoad(x, z, 0.1), L = [];
     for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { const to = s * (d.w + r + 0.1 + k * 0.3); L.push([Math.abs(to - a), to - a]); }
-    for (const [, m] of L.sort((p, q) => p[0] - q[0])) { const X = x - d.nz * m, Z = z + d.nx * m; if (!near(X, Z).some((q) => inStrip(q, X, Z, r)) && (wasRoad || !onRoad(X, Z, 0.1)) && !taken(X, Z, self)) return [X, Z]; }
+    for (const [, m] of L.sort((p, q) => p[0] - q[0])) { const X = x - d.nz * m, Z = z + d.nx * m; if (!near(X, Z).some((q) => inStrip(q, X, Z, r)) && (wasRoad || !onRoad(X, Z, 0.1)) && !taken(X, Z, self) && ok(X - x, Z - z)) return [X, Z]; }
     return null;
   };
   for (const l of lamps) { const p = place(l[0], l[1], 0.35, l); if (p) { out.push(['lamp', l[0], l[1], ...p]); l[0] = p[0]; l[1] = p[1]; } }
-  for (const h of signalHeads) { const p = place(h.x, h.z, 0.3, h); if (p) { out.push(['signal', h.x, h.z, ...p]); h.x = p[0]; h.z = p[1]; } }
+  // רמזור — רק לכיוון הצומת (tx, tz — הכיוון החוצה ממנו): מי שעומד על קו העצירה רואה אותו לפניו
+  for (const h of signalHeads) { const p = place(h.x, h.z, 0.3, h, (dx, dz) => dx * h.tx + dz * h.tz <= 0.05); if (p) { out.push(['signal', h.x, h.z, ...p]); h.x = p[0]; h.z = p[1]; } }
   return out;
 }

@@ -6,6 +6,7 @@
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
+import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
 import { createHud } from './hud.js';
 import { createFullMap } from './fullmap.js';
@@ -23,7 +24,6 @@ const PAL = {
   d_downtown: 'd-downtown', d_oldtown: 'd-oldtown', d_marina: 'd-marina', d_port_airport: 'd-port_airport', d_sports: 'd-sports', d_hills: 'd-hills', d_suburbs: 'd-suburbs', d_island: 'd-island',
   a_park: 'a-park', a_plaza: 'a-plaza', a_sand: 'a-sand', a_airfield: 'a-airfield', a_runway: 'a-runway', a_taxiway: 'a-taxiway', a_apron: 'a-apron', a_yard: 'a-yard', a_site: 'a-site', a_infield: 'a-infield', a_parking: 'a-parking', a_pier: 'a-pier', a_breakwater: 'a-breakwater',
 };
-const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 // ברירת מחדל לתדר ולצבע (stations.json דורס) — 8 התחנות (r8)
 const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, calm: { freq: '90.7', color: '#4fc3a1' }, choir: { freq: '97.2', color: '#9d8cf0' },
   lollie: { freq: '92.6', color: '#ffb020' }, kids: { freq: '95.8', color: '#ff7ac8' }, english: { freq: '99.4', color: '#ff5a52' }, electronic: { freq: '104.1', color: '#26d9ff' } };
@@ -86,7 +86,7 @@ export default function create() {
     const night = c.phase === 'night' || (c.phase === 'dusk' && c.tod > 19.5) || !!safe('render', 'isNight');
     let district = st.district;
     if (!district) { const p = pose(); const d = p && safe('world', 'district', p.x, p.z); district = d ? d.name : null; }
-    return { label: c.label(), tod: c.tod, day: c.day, dayName: DAYS[((c.day || 1) - 1 + 7) % 7], weather: st.weather, night, district };
+    return { label: c.label(), tod: c.tod, day: c.day, dayName: dayLabel(c.day, c.tod), weather: st.weather, night, district };
   };
   const stationList = () => {
     const list = safe('audio', 'stations') || [];
@@ -537,6 +537,7 @@ export default function create() {
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
     on('police:spotted', () => { hud.setSearching(false); hud.setSearch(null); }); // רואים אותך — העיגול הישן כבר לא נכון
     on('radio:station', (e) => { const s = stationInfo(e.id, e.name); hud.setRadio(s); hud.setSong(null, s && s.tagline); hud.setTicker(null); if (st.lastMode === 'play') hud.stationCard(s); phone.refresh(); });
+    on('radio:listening', (e) => { hud.setListening(e.by || null); phone.refresh(); });
     on('radio:nowplaying', (e) => hud.setSong(e && e.title));
     on('radio:ticker', (e) => {
       const t = String((e && e.text) || '');
@@ -634,7 +635,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired', 'business:event', 'business:event-done', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
+      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -645,7 +646,7 @@ export default function create() {
     if (!sv) return;
     const m = saveMeta();
     const t = time();
-    m[sv] = { label: `יום ${t.dayName} · ${t.label} · ${t.district || 'טורבו סיטי'}`, at: Date.now() };
+    m[sv] = { label: `${t.dayName} · ${t.label} · ${t.district || 'טורבו סיטי'}`, at: Date.now() };
     try { ctx.storage.set('ui.saves', m); } catch { /* */ }
   }
 
@@ -806,7 +807,7 @@ export default function create() {
         phone,
         applyPrompt,
         on: (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); },
-        state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt }),
+        state: () => ({ mode: st.lastMode, menu: menus.isOpen, map: fullmap.isOpen, choice: menus.choiceOpen, ext: !!st.extPrompt, sub: !!(subEl && subEl.classList.contains('on')) }),
       });
       U.placeNear = () => placeNear();
       subWho = h('span', { class: 'who' });
@@ -826,6 +827,7 @@ export default function create() {
       st.weather = safe('render', 'weather') || 'clear';
       const s0 = safe('audio', 'station');
       if (s0) hud.setRadio(stationInfo(s0));
+      hud.setListening(safe('audio', 'listening'));
       const np = safe('audio', 'nowPlaying');
       hud.setSong(np && np.title);
       window.addEventListener('keydown', onKeyDown, true);

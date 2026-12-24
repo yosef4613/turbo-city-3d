@@ -829,13 +829,16 @@ function stepBoat(v, dt, E, ctl) {
         // קרקע / חוף: נדחפים למעלה, חיכוך חזק. r4: הדחיפה למעלה — עד 0.35 מ' עומק. קודם בלי גבול: סירה מהירה שפגעה בגדה תלולה
         // (רציף הנמל, קיר הטיילת) עפה 20 מ' לאוויר והתהפכה
         const pen = Math.min(gh - P.y, 0.35);
-        _b.set(-_vc.x * s.m * 0.8, s.m * G * 2.5 * pen - _vc.y * s.m * 0.5, -_vc.z * s.m * 0.8);
+        // רציף (יותר מ-0.9 מ' מעל הנקודה, והסירה במים): קיר, לא רמפה — בלי דחיפה למעלה. קודם סירה צמודה לרציף הנמל עם גז טיפסה עליו עד 5.6 מ'
+        const wall = v.onGround && gh - P.y > 0.9;
+        _b.set(-_vc.x * s.m * 0.8, wall ? 0 : s.m * G * 2.5 * pen - _vc.y * s.m * 0.5, -_vc.z * s.m * 0.8);
         _F.add(_b); _T.add(_c.crossVectors(_d, _b));
         grounded++;
         // עמוק יותר — גדה תלולה: קיר. הכיוון — במורד הקרקע; עוצרים את המהירות אליו ונדחפים החוצה
         if (gh - P.y > 0.5) {
-          const gx = E.ground.height(P.x + 0.6, P.z, P.y) - E.ground.height(P.x - 0.6, P.z, P.y), gz = E.ground.height(P.x, P.z + 0.6, P.y) - E.ground.height(P.x, P.z - 0.6, P.y);
-          const gl = Math.hypot(gx, gz);
+          let gx = E.ground.height(P.x + 0.6, P.z, P.y) - E.ground.height(P.x - 0.6, P.z, P.y), gz = E.ground.height(P.x, P.z + 0.6, P.y) - E.ground.height(P.x, P.z - 0.6, P.y);
+          let gl = Math.hypot(gx, gz);
+          if (wall && gl <= 0.6) { gx = P.x - v.p.x; gz = P.z - v.p.z; gl = Math.hypot(gx, gz) || 1; if (gl <= 0.6) gl = 0; } // כבר מעל משטח הרציף: המים בצד של מרכז הסירה
           if (gl > 0.6) {
             const nx = -gx / gl, nz = -gz / gl, vn = v.vel.x * nx + v.vel.z * nz;
             v.p.x += nx * 0.06; v.p.z += nz * 0.06;
