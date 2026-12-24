@@ -3,7 +3,7 @@
 //   בכרטיס אמיתי (Windows):  $env:TC3D_GPU=1; node tests/see/cost.mjs --q low        (ואז ‎--q high)
 //   [--dist <build>] [--rounds 2]. כל סיבוב הוא טעינה חדשה של המשחק, כי כל חדר מצולם פעם אחת.
 // הנקודות: 1) הכניסה הצפונית של הקניון — החדר הכבד ביותר; 2) המאפייה — חנות רגילה; 3) הכניסה לקניון — הרחוב מצולם מאחורי מסך המעבר.
-// "ארוך" — הפריים הארוך (מ"ש) ב-5 השניות מרגע ההתקרבות או הכניסה; "רגיל" — החציון. ההפרש בין שתי השורות הוא המחיר של הצילום.
+// "ארוך" — הפריים הארוך (מ"ש) ב-5 השניות מרגע ההתקרבות או הכניסה; "רגיל" — החציון ב-3 השניות שאחריהן (לא בזמן המעבר: מאחורי המסך האטום יש פריימים ריקים). ההפרש בין שתי השורות הוא המחיר של הצילום.
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 const av = process.argv.slice(2), arg = (k, d) => (av.includes(k) ? av[av.indexOf(k) + 1] : d);
@@ -21,7 +21,7 @@ for (let i = 0; i < N * 2; i++) {
     const T = window.__TC3D, P = T.api('player'), C = T.api('city'), sl = (ms) => new Promise((q) => setTimeout(q, ms));
     T.api('traffic').setDensity(0); if (P.mode() === 'drive') P.exit();
     const g = C.mall().gates()[0], s = C.inside().doors().find((q) => q.brand === 'bakery'), at = (x, z, [ox, oz], d) => P.teleport(x + ox * d, z + oz * d, Math.atan2(-ox, oz));
-    const rec = async (go) => { const f = []; let last = performance.now(), on = true; const t = (n) => { if (!on) return; f.push(n - last); last = n; requestAnimationFrame(t); }; requestAnimationFrame((n) => { last = n; requestAnimationFrame(t); }); await go(); await sl(5000); on = false; f.sort((a, c) => a - c); return { mid: f[f.length >> 1], top: f.slice(-3).reverse(), n: f.length }; };
+    const rec = async (go) => { const f = []; let last = performance.now(), on = true; const t = (n) => { if (!on) return; f.push(n - last); last = n; requestAnimationFrame(t); }; requestAnimationFrame((n) => { last = n; requestAnimationFrame(t); }); await go(); await sl(5000); const top = f.splice(0).sort((a, c) => c - a).slice(0, 3); await sl(3000); on = false; f.sort((a, c) => a - c); return { mid: f[f.length >> 1], top }; };
     const out = {}, near = async (k, x, z, o, d) => { at(x, z, o, 26); await sl(6000); out[k] = await rec(async () => at(x, z, o, d)); };
     await near('mall', g.x, g.z, g.out, 5.5);
     await near('bakery', s.x, s.z, [s.nx, s.nz], 4);
