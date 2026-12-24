@@ -11,6 +11,7 @@ import { hash1 } from '../geo.js';
 import { CURB_H } from '../roads.js';
 import { KINDS, partsOf } from './furniture_kinds.js';
 import { T, typeOfBrand } from './types.js';
+import { mallFurniture } from '../../../shared/mall_grounds.js';
 
 const CLS_BUS = 5, CLS_SMALL = 6;
 const WALK = 0.65;          // חצי רוחב פס ההליכה
@@ -369,7 +370,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   // ---------- 5. רחבות סמטה שנשארו ריקות: מול תחנת הכיבוי, ובתחנת הרכבת של העיר העתיקה ----------
   // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
-  for (const [k, x, z, fx, fz] of SPOTS) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+  for (const [k, x, z, fx, fz] of [...mallFurniture(world), ...SPOTS]) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
 
   // ---------- 6. מפגשי סמטאות בעיר העתיקה: בפינות שבין הסמטאות — ספסל בין שני עציצים, אדנית או לוח מודעות ----------
   const ends = new Map();

@@ -177,7 +177,7 @@ function shell(R, S, G, glass, col) {
       if (c.a > u) { solid(u, c.a, 0, h); addSeg(col, ox, oz, sd, u, c.a, S); }
       if (c.y1 < h) solid(c.a, c.b, c.y1, h);
       if (c.y0 > 0) { solid(c.a, c.b, 0, c.y0); addSeg(col, ox, oz, sd, c.a, c.b, S); }
-      if (c.win) windowPane(G, R, sd, ox, oz, c, h);
+      if (c.win) { windowPane(G, R, sd, ox, oz, c, h); (S.wins || (S.wins = [])).push({ x: ox + sd.u[0] * (c.a + c.b) / 2 + sd.nrm[0] * -0.03, z: oz + sd.u[1] * (c.a + c.b) / 2 + sd.nrm[1] * -0.03, y: c.y0, w: c.b - c.a, h: c.y1 - c.y0, out: [-sd.nrm[0], -sd.nrm[1]] }); }
       if (c.glass && !c.other) glassPane(G, glass, R, sd, ox, oz, c, col, S);
       u = Math.max(u, c.b);
     }
