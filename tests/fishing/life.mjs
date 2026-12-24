@@ -46,7 +46,7 @@ const land = (id, extra = {}) => ev(([i, x]) => {
 const tp = (x, z, h = 0) => ev(([a, b, c]) => { window.__TC3D.api('player').teleport(a, b, c); window.__TC3D.step(90); }, [x, z, h]);
 const prompt = () => ev(() => { const e = document.querySelector('.tcui .prompt, .tcui .place-prompt'); return e ? e.textContent : ''; });
 const near = () => ev(() => window.__TC3D.api('ui').placeNear());
-const choiceText = () => ev(() => [...document.querySelectorAll('.tcui .choice.on [data-opt]')].sort((a, b) => a.dataset.opt - b.dataset.opt).map((b) => b.textContent));
+const choiceText = () => ev(() => [...document.querySelectorAll('.tcui .choice.on [data-opt], .tcui .choice.on .opts button')].sort((a, b) => a.dataset.opt - b.dataset.opt).map((b) => b.textContent));
 const goStand = async (id) => {
   const s = await ev((i) => { const F = window.__TC3D.api('fishing'); const q = F.lifeTest.standAt(i); return q && { x: q.x, z: q.z, h: q.h }; }, id);
   await tp(s.x + Math.sin(s.h) * 0.85, s.z + Math.cos(s.h) * 0.85, -s.h);

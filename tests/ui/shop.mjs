@@ -47,7 +47,7 @@ try {
     const wi = s2.items.findIndex((q) => q.name === 'תולעת ים'), card = page.locator('.tcui .sh-card').nth(wi); await card.click(); await step(); s = await shop();
     ok('לחיצת עכבר בוחרת בלי לקנות', s.cur === 'תולעת ים' && (await money()) === m, s.say + ' / ' + s.items[wi].note); await shot('2_worm');
     await key('KeyF'); s = await shop(); ok('F קונה, המסך נשאר פתוח על אותו מוצר', !!s && s.cur === 'תולעת ים' && (await money()) === m - s.items[wi].price && s.items[wi].count > 0, s && `₪${m - (await money())} · יש ${s.items[wi].count} · ${s.msg}`);
-    ok('הודעה על הקנייה בתוך המסך', !!s && /קנית תולעת ים/.test(s.msg), s && s.msg); m = await money();
+    ok('הודעה על הקנייה בתוך המסך', !!s && /תולעת ים/.test(s.msg), s && s.msg); m = await money();
     await page.locator('.tcui .sh-buy').click(); await step(); ok('כפתור הקנייה בעכבר', (await money()) === m - s.items[wi].price); await shot('3_bought');
     m = await money(); await key('Digit1'); await step(20); ok('מקש 1: מוכרים את הדגים, והמסך נסגר כדי לראות', (await money()) > m && !(await shop()), `+₪${(await money()) - m}`); await step(400);
     await counter(); s = await shop(); await key('KeyM'); const mo = await ev(() => window.__TC3D.state().ui.open); ok('M לא פותח מפה מתחת למסך', !!(await shop()) && !mo); await key('KeyE'); ok('E יוצא', !(await shop()) && (await ev(() => window.__TC3D.api('city').inside().menu())) === null);

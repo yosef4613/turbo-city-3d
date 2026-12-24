@@ -728,6 +728,8 @@ export default function create() {
       if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
       return did;
     },
+    /** נכנסים לחנות — ציורי המוצרים נטענים כבר עכשיו, ומסך הקנייה נפתח מלא ב-F הראשון */
+    preloadShop() { return menus ? menus.preloadShop() : undefined; },
     /** כמה מילים על המסך השחור של fade (null — מוחק) */
     fadeText(title, sub) {
       if (!fadeEl) return;
