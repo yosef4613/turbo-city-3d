@@ -9,6 +9,7 @@
 //   L.approach(d, speed?)  — בכל צעד בחוץ, עם המרחק לדלת: מתחיל בנייה ברקע (PREFETCH/CLOSE) ומפסיק כשמתרחקים
 //   await L.ensure({ onProgress })  — מאחורי מסך המעבר: מסיים את הבנייה ומחזיר T (או זורק)
 //   L.ensureNow()  — סינכרוני (ctx.sync); מחזיר T, או null אם הבנייה מחכה להבטחה
+//   L.fail(e)  — ב-catch של ensure/run (במקום release+drop); toast(enterSay(e)) — ההודעה לשחקן
 //   L.ready() · L.value() · L.drop()
 //
 // בתוך build:
@@ -35,10 +36,19 @@ const FG_COVERED = 44;          // … וכשהמסך כבר אטום (אין מ
 const STILL_MS = 700;           // רכב שעומד כך הרבה זמן — כנראה חונים ונכנסים
 const GAP_FRAMES = 3;           // ברקע: שיידר אחד בכל כמה פריימים (yield GAP)
 const STUCK_MS = 60000;         // הבנייה לא התקדמה אף צעד הרבה זמן: מוותרים, והשליטה חוזרת לשחקן. מחשב חלש שמתקדם לאט — ממשיך
+const NET_MS = 25000;           // מחכים לקובץ (או לעבודה) שלא מגיע — הרשת נתקעה: השליטה חוזרת, והבנייה ממשיכה ברקע
 const STEP_WARN = 15;
 
 const now = () => performance.now();
 const isP = (x) => !!x && typeof x.then === 'function';
+// הבטחה עם תקרה: אחרי NET_MS נזרקת שגיאה עם late (ההבטחה עצמה ממשיכה, והניסיון הבא מוצא אותה מוכנה)
+export const LATE_SAY = 'הטעינה נתקעה — אפשר לנסות שוב בעוד רגע', FAIL_SAY = 'אי אפשר להיכנס כרגע';
+export const enterSay = (e) => (e && e.late ? LATE_SAY : FAIL_SAY);
+const lateErr = () => Object.assign(new Error('הקובץ לא הגיע'), { late: true });
+export function arrive(p) {
+  let t = 0;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(lateErr()), NET_MS); })]).finally(() => clearTimeout(t));
+}
 const kept = [];                // [{ id, drop, busy }] — הישן ראשון
 const ALL = new Map();
 export const interiorSnapshot = () => ({ offload: { ...offloadStats }, places: Object.fromEntries([...ALL].map(([k, m]) => [k, m.stats()])) });
@@ -206,7 +216,7 @@ export function createInteriorLoader(ctx, spec) {
   // ---------- מאחורי מסך המעבר ----------
   let fg = null;
   async function pumpFg() {
-    const t00 = now(); let alive = t00;
+    const t00 = now(); let alive = t00, late = false;
     try {
       while (gen) {
         const t0 = now();
@@ -215,9 +225,11 @@ export function createInteriorLoader(ctx, spec) {
         while (gen && !pend && now() - t0 < slice) { r = step(); alive = now(); if (r === 'wait' || r === 'done') break; }
         if (!gen) break;
         if (now() - alive > STUCK_MS) { const g = gen; settle(new Error('הבנייה נתקעה')); try { g.return(); } catch { /* */ } break; }
+        // הרשת נתקעה: הכניסה מוותרת, ומה שכבר נבנה נשאר — ממשיכים ברקע כשהקובץ יגיע
+        if (pend && now() - alive > NET_MS) { late = true; const W = waiters.filter((w) => w.fg); waiters = waiters.filter((w) => !w.fg); for (const w of W) w.reject(lateErr()); break; }
         if (pend) { const p = pend; await Promise.race([p.then(() => {}, () => {}), new Promise((q) => setTimeout(q, 1000))]); } else await breathe();
       }
-    } finally { fg = null; st.mode = ''; st.fgMs = Math.round(now() - t00); }
+    } finally { fg = null; st.mode = late && gen ? 'bg' : ''; if (st.mode) pumpBg(); st.fgMs = Math.round(now() - t00); }
   }
 
   let busy = false; // בשימוש עכשיו (השחקן בפנים) — לא מפנים מהזיכרון
@@ -255,7 +267,7 @@ export function createInteriorLoader(ctx, spec) {
       start();
       if (st.state === 'ready') { st.hits++; use(); return T; }
       onProg = onProgress; if (onProg) onProg(Math.max(0.1, prog));
-      const p = new Promise((resolve, reject) => waiters.push({ resolve, reject }));
+      const p = new Promise((resolve, reject) => waiters.push({ resolve, reject, fg: true }));
       st.mode = 'fg';
       if (!fg) fg = pumpFg();
       try { const v = await p; use(); return v; } finally { onProg = null; }
@@ -269,8 +281,10 @@ export function createInteriorLoader(ctx, spec) {
     },
     // השחקן יצא: נשאר בזיכרון (או משתחרר, אם keep=false)
     release() { busy = false; if (!keep) drop(); else if (T) remember(); },
+    // הכניסה נכשלה (catch של ensure): משתחרר ונמחק; רק מה שמחכה לרשת נשאר וממשיך ברקע
+    fail(e) { me.release(); if (!(e && e.late && gen)) drop(); },
     // גנרטור קצר מאחורי מסך המעבר (למשל ההשתקפות לפי השעה), באותו קצב
-    async run(it) { let t0 = now(), v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return r.value; if (isP(r.value)) { v = await r.value; t0 = now(); } else if (now() - t0 > FG_SLICE && !ctx.sync) { await breathe(); t0 = now(); } } },
+    async run(it) { let t0 = now(), v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return r.value; if (isP(r.value)) { v = await arrive(r.value); t0 = now(); } else if (now() - t0 > FG_SLICE && !ctx.sync) { await breathe(); t0 = now(); } } },
     // מה שנבנה כבר לא מתאים (רמה חדשה, תוכן שהשתנה)
     invalidate() { if (!busy) drop(); },
   };

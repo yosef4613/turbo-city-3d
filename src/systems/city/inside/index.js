@@ -14,7 +14,7 @@ import { createDoors } from './doors.js';
 import { createStreetDoor } from './doorway.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor } from '../../../core/walkdoor.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 import { nightFactor } from './material.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
@@ -117,7 +117,7 @@ export function createInside({ env, ctx, shops }) {
       T = Object.assign(V, place(d), { d, E, def, name, L, out: null }); T.actions = actions(V.C.K, E, name, d);
       T.group.position.set(T.O.x, T.O.y, T.O.z); T.group.rotation.y = Math.atan2(-T.u[1], T.u[0]); T.group.updateMatrixWorld(true);
       call('render', 'add', T.group);
-    } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); T = null; L.release(); L.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
+    } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); T = null; L.fail(e); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); toast(enterSay(e)); return false; }
     const took = (T.ms.enter = Math.round(performance.now() - t0)); // נשמר בצד: אפשר לצאת (משימה, קפיצה) עוד לפני שהמעבר נגמר, ואז T כבר ריק
     if (d.x != null) await SEE.street({ x: d.x - d.nx * 0.6, y: T.O.y, z: d.z - d.nz * 0.6, nx: d.nx, nz: d.nz });
     call('render', 'setInterior', INSIDE_LAYER);

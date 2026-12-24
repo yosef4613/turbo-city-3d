@@ -18,7 +18,7 @@ import { createActionMarks } from '../../../shared/interior_surf.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 
 export const GARAGE_LAYER = 8;
 const IN_GAP = 0.7; // קו הסף מבפנים: מ' מהקיר (ההולך נעצר ב-0.27)
@@ -237,9 +237,9 @@ export function createInteriors(ctx, places) {
     } catch (e) {
       lastErr = e && e.message;
       ctx.warn && ctx.warn('מוסך — פנים: ' + lastErr);
-      restore(); leave(LOAD); LOAD.drop(); ov.close(0); state = 'out';
+      restore(); leave(LOAD); LOAD.fail(e); ov.close(0); state = 'out';
       call('player', 'setControlEnabled', true);
-      toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : 'אי אפשר להיכנס כרגע', 'garage');
+      toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : enterSay(e), 'garage');
       return false;
     }
   }

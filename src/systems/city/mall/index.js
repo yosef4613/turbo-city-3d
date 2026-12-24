@@ -24,7 +24,7 @@ import { seeThrough } from '../../../shared/see_through.js';
 import { buildMallGrounds } from './grounds.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../core/input.js';
@@ -102,8 +102,8 @@ export function withMall(lm, { world, env, ctx }) {
       R0.add(T.group); R0.add(T.bagMesh);
     } catch (e) {
       ctx.warn('הקניון: הבנייה נכשלה — ' + (e && e.message));
-      T = null; LOAD.release(); LOAD.drop(); ov.close(0); state = 'out';
-      call('player', 'setControlEnabled', true);
+      T = null; LOAD.fail(e); ov.close(0); state = 'out';
+      call('player', 'setControlEnabled', true); toast(enterSay(e));
       return false;
     }
     buildMs = Math.round(performance.now() - t0);
