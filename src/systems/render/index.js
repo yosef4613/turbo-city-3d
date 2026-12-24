@@ -1045,6 +1045,9 @@ export default function createRender() {
       {
         // GPU בתוכנה → מתחילים באיכות low (אפשר לשנות בהגדרות; ?rq=high כופה רמה התחלתית — לצילומים)
         const gl = renderer.getContext();
+        // three שואל את הכרטיס על אלה בהעלאה הראשונה — באמצע ההידור, והחוט הראשי מחכה לו. כאן: ערכי ברירת המחדל נכנסים לזיכרון של three מראש
+        for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES]) renderer.state.pixelStorei(k, 0);
+        renderer.capabilities.getMaxAnisotropy();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
         // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
@@ -1319,7 +1322,10 @@ export default function createRender() {
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
+      // כל השיידרים נשלחו ומכאן רק מחכים להם — החוט הראשי פנוי לעבודה של מי שרוצה להקדים (הסרט: ui/opening/index.js)
+      let told = false;
+      const waiting = (p) => { if (!told) { told = true; ctx.emit('render:waiting', {}); } if (onProgress) onProgress(p); };
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress: waiting, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
       bakeLate();
       if (splitLoad()) { later = 1; variants.setPatient(true); } else dropSlow();
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }

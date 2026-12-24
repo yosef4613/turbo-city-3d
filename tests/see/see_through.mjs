@@ -34,5 +34,11 @@ for (const id of IDS) {
   const pl = await p.evaluate(() => { const P = window.__TC3D.api('player'); return P.mode(); });
   ok(`${id}: ביציאה הכול יורד, והמצלמה כמו קודם`, s.layer === 1 && !s.street && s.see.panes === 0 && Math.abs(s.near - s0.near) < 0.01 && pl === 'foot', `near ${s.near}`);
 }
+// רחוב צר או פינה: מול חנות אחת, כשהדלת של אחרת קרובה יותר — בשתיהן רואים דלת (city/inside: seconds)
+{
+  const two = await p.evaluate(() => { const T = window.__TC3D, D = T.api('city').inside().doors(); for (const d of D) { const x = d.x + d.nx * 5.5, z = d.z + d.nz * 5.5; for (const q of D) if (q !== d && Math.hypot(q.x - x, q.z - z) < 5 && (x - q.x) * q.nx + (z - q.z) * q.nz > 1) { T.api('player').teleport(x, z, 0); return { at: d.brand, x: d.x - d.nx * 1.02, z: d.z - d.nz * 1.02 }; } } return null; });
+  let seen = false; for (let i = 0; i < 20 && two && !seen; i++) { await sl(400); seen = await p.evaluate((w) => { let v = false; window.__TC3D.api('render').scene().traverseVisible((o) => { if (/^inside-street-door/.test(o.name) && Math.hypot(o.position.x - w.x, o.position.z - w.z) < 0.1) v = true; }); return v; }, two); }
+  ok('שתי חנויות סמוכות: גם בחנות שממול רואים דלת', seen, two && two.at);
+}
 ok('אין שגיאות', errs.length === 0, errs.slice(0, 3).join(' | '));
 await b.close(); console.log(bad ? `✗ ${bad} נכשלו` : '✓ הכול עבר'); process.exit(bad ? 1 : 0);

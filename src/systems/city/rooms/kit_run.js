@@ -173,7 +173,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   // הפתחים שדרכם רואים את הרחוב של הדלת doorId: הדלת עצמה, והחלונות באותה חזית
   function outs(doorId, y) {
     const e = exits.find((q) => q.id === doorId); if (!e) return null; const { D, out: o } = e, L = [{ x: origin.x + D.x + o[0] * 2.16, y, z: origin.z + D.z + o[1] * 2.16, nx: o[0], nz: o[1], w: D.w + 0.8, h: D.h + 0.4, up: origin.y + plan.storeys[e.si].y - y }];
-    const W = []; for (const Q of plan.storeys) for (const w of Q.wins || []) if (w.out[0] * o[0] + w.out[1] * o[1] > 0.9 && Math.abs((w.x - D.x) * o[0] + (w.z - D.z) * o[1]) < 8) W.push([Math.hypot(w.x - D.x, w.z - D.z) + 8 * Math.abs(Q.i - e.si), { x: origin.x + w.x, y, z: origin.z + w.z, nx: o[0], nz: o[1], w: w.w, h: w.h, up: origin.y + Q.y + w.y - y }]);
+    const W = []; for (const Q of plan.storeys) for (const w of Q.wins || []) if ((!w.only || w.only === doorId) && w.out[0] * o[0] + w.out[1] * o[1] > 0.9 && Math.abs((w.x - D.x) * o[0] + (w.z - D.z) * o[1]) < 8) W.push([Math.hypot(w.x - D.x, w.z - D.z) + 8 * Math.abs(Q.i - e.si), { x: origin.x + w.x, y, z: origin.z + w.z, nx: o[0], nz: o[1], w: w.w, h: w.h, up: origin.y + Q.y + w.y - y }]);
+    { const all = plan.storeys[e.si].wins, s = all && all.find((q) => q.solo); if (s) return W.map((q) => q[1]); } // מקום עם תפאורה משלו מעבר לזכוכית: הצילום רק מאחוריה
     return L.concat(W.sort((a, b) => a[0] - b[0]).map((q) => q[1]));
   }
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
