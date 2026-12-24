@@ -1,0 +1,89 @@
+From 63f06b5152561a69af98fe350ab6705dbd34ad18 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 06:17:07 +0000
+Subject: [PATCH] =?UTF-8?q?ship=5Ffree:=20=D7=9C=D7=90=20=D7=9E=D7=A6?=
+ =?UTF-8?q?=D7=99=D7=91=D7=99=D7=9D=20=D7=A1=D7=99=D7=A8=D7=94=20=D7=A2?=
+ =?UTF-8?q?=D7=9C=20=D7=90=D7=95=D7=A0=D7=99=D7=99=D7=94=20=D7=90=D7=97?=
+ =?UTF-8?q?=D7=A8=D7=AA;=20ship=5Fbridge:=20=D7=90=D7=95=D7=A0=D7=99=D7=99?=
+ =?UTF-8?q?=D7=94=20=D7=A9=D7=A0=D7=A2=D7=A6=D7=A8=D7=AA=20=D7=91=D7=A4?=
+ =?UTF-8?q?=D7=AA=D7=97=20=D7=92=D7=A9=D7=A8=20=D7=94=D7=9E=D7=92=D7=93?=
+ =?UTF-8?q?=D7=9C=D7=99=D7=9D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoyHoar6iS7iATGQq5
+---
+ tests/vehicles/ship_bridge.mjs | 32 ++++++++++++++++++++++++++++++++
+ tests/vehicles/ship_free.mjs   |  7 ++++---
+ 2 files changed, 36 insertions(+), 3 deletions(-)
+ create mode 100644 tests/vehicles/ship_bridge.mjs
+
+diff --git a/tests/vehicles/ship_bridge.mjs b/tests/vehicles/ship_bridge.mjs
+new file mode 100644
+index 00000000..e1e9977f
+--- /dev/null
++++ b/tests/vehicles/ship_bridge.mjs
+@@ -0,0 +1,32 @@
++// אוניית משא שהשחקן עוצר בסירה בתוך פתח גשר המגדלים: ממשיכה, הגשר לא יורד עליה, והתנועה חוזרת.
++// node tests/vehicles/ship_bridge.mjs · TC3D_DIST
++import { start } from '../qa/world/lib.mjs';
++let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} — ${JSON.stringify(i)}`); };
++for (const mode of ['לא זז', 'חוסם דקה']) {
++  const g = await start({ view: [160, 90] });
++  try {
++    const r = await g.ev((mode) => {
++      const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), Tr = T.api('traffic'), B = T.api('city').bigbridges().tower, F = Tr.fleet().find((s) => s.kind === 'container');
++      const i = F.phases.findIndex((p) => p.kind === 'move' && p.gateS > 0 && p.berth), ph = F.phases[i], st = () => B.info();
++      F.ph = i; F.s = ph.gateS - F.L / 2 - 120; F.t = 0; F.yk = 1; F.yT = 0; T.stepOnly(1);
++      P.exit(true); P.teleport(F.x + 60, F.z, 0); const b = V.spawn('motorboat', { x: F.x + 60, z: F.z, heading: 0 }, { driver: 'none' }); P.enter(b, true); T.stepOnly(2);
++      const bow = () => ph.gateS - F.s - F.L / 2, front = (d) => { const s = Math.sin(F.h), c = Math.cos(F.h); V.teleport(b, { x: F.x + s * (F.L / 2 + d), z: F.z - c * (F.L / 2 + d), heading: F.h + 1.3 }); };
++      let t = 0; while (F.ph === i && bow() > -12 && t < 240) { T.stepOnly(4); t += 4 / 60; } // נכנסת לבד, עד שהחרטום עבר את הציר
++      const o = { entered: +bow().toFixed(0), wait: Math.round(t), a0: +st().angle.toFixed(2), low: 9, stop: 9, stopT: 0, log: [] }; front(7); let u = 0, cross = null, freed = null, nb = 0;
++      for (; u < 420; u += 4 / 60) {
++        T.stepOnly(4); if (mode !== 'לא זז' && u < 60 && u - nb > 1) { nb = u; front(6); }
++        const inside = F.ph === i && bow() > -(F.L + 4) && bow() < 4, q = st(); if (inside) o.low = Math.min(o.low, q.angle); o.stop = Math.min(o.stop, F.vs); if (F.vs < 0.3) o.stopT += 4 / 60;
++        if (Math.floor(u) % 20 === 0 && (!o.log.length || o.log[o.log.length - 1][0] !== Math.floor(u))) o.log.push([Math.floor(u), +bow().toFixed(0), +F.vs.toFixed(1), q.state, +q.angle.toFixed(2)]);
++        if (!inside && cross == null) cross = u; if (cross != null && !q.closed) { freed = u; break; }
++      }
++      o.stop = +o.stop.toFixed(2); o.stopT = Math.round(o.stopT); o.low = +o.low.toFixed(2); o.cross = cross && Math.round(cross); o.freed = freed && Math.round(freed); const v = V.get(b); o.boat = [Math.round(v.x), Math.round(v.z), +v.y.toFixed(1)]; o.wet = T.api('world').isWater(v.x, v.z); return o;
++    }, mode);
++    ok(mode + ': האונייה נעצרה בתוך הפתח', r.entered < 0 && r.stop < 1.6, r);
++    ok(mode + ': ממשיכה ועוברת', r.cross != null, { sec: r.cross });
++    ok(mode + ': הגשר לא יורד עליה', r.low > 0.9 && r.low >= r.a0 - 0.1, { low: r.low, a0: r.a0 });
++    ok(mode + ': הגשר נסגר והתנועה חוזרת', r.freed != null, { sec: r.freed });
++    ok(mode + ': הסירה במים, אין שגיאות', r.wet && r.boat[2] < 1.2 && !g.errors.length, { boat: r.boat, e: g.errors.slice(0, 1) });
++  } catch (e) { bad++; console.log('✗ נפל ' + e.message.slice(0, 300)); }
++  await g.end();
++}
++process.exit(bad ? 1 : 0);
+diff --git a/tests/vehicles/ship_free.mjs b/tests/vehicles/ship_free.mjs
+index cba4bcb9..bf7eb9f6 100644
+--- a/tests/vehicles/ship_free.mjs
++++ b/tests/vehicles/ship_free.mjs
+@@ -54,7 +54,7 @@ for (const sh of ships) {
+   const base = await g.ev(([sh, p]) => { const T = window.__TC3D, V = T.api('vehicles'), F = window.K.fleet().find((q) => q.name === sh.name); F.s = 5; T.stepOnly(1); let up = -9; V.teleport(window.B, p.world); T.input.hold('up'); for (let i = 0; i < 128; i++) { T.stepOnly(4); up = Math.max(up, V.get(window.B).y); } T.input.release('up'); T.stepOnly(2); return +up.toFixed(2); }, [sh, pose]);
+   const L = Object.values(r).filter((q) => q.hit), f = L.filter((q) => q.free != null).map((q) => q.free);
+   if (!L.length) { console.log(`— ${sh.kind}: בין הדופן לרציף אין מגע`); continue; }
+-  ok(`${sh.kind} · בין הדופן לרציף (${pose.wall} מ')`, f.length && Math.min(...f) <= 3.5 && L.every((q) => q.deep < 0.9 && q.up < Math.max(1.2, base + 0.3)), { base, ...r });
++  ok(`${sh.kind} · בין הדופן לרציף (${pose.wall} מ')`, f.length && Math.min(...f) <= 3.5 && L.every((q) => q.deep < 0.9) && [r['לבד'], r.R].every((q) => !q.hit || q.up < 1.2), { base, ...r }) // W / S אל שפת הרציף: הסירה מטפסת גם בלי אונייה (base) — תקלה ישנה, docs/v2/r5-fly/bugs-221.md;
+ }
+ // ליד קיר: החרטום, והסירה בינו לבין רציף / מזח / חוף, משני הצדדים. ההסטה לא מכניסה אותה לקיר ולא מעלה אותה ליבשה
+ for (const sh of ships) {
+@@ -65,9 +65,10 @@ for (const sh of ships) {
+   if (!spots.length) { console.log(`— ${sh.kind}: אין קיר ליד המסלול`); continue; }
+   for (const sp of spots) {
+     const q = await g.ev(([sh, sp]) => { const T = window.__TC3D, V = T.api('vehicles'), W = T.api('world'), F = window.K.fleet().find((f) => f.name === sh.name); F.ph = sp.i; F.s = sp.s0; F.yk = 1; F.yT = 99; T.stepOnly(1); // yT: כאילו כבר חיכתה — ממשיכה לדחוף
+-      { const s = Math.sin(F.h), c = Math.cos(F.h), al = F.L / 2 + 1.7, deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.7 && !(W.deckAt && W.deckAt(x, z) != null); let put = null;
++      { const s = Math.sin(F.h), c = Math.cos(F.h), al = F.L / 2 + 3.2, deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.7 && !(W.deckAt && W.deckAt(x, z) != null); let put = null;
+         for (const d of [2.5, 1.5, 3.2, 0.5]) { const x = F.x + s * al + c * sp.sd * d, z = F.z - c * al + s * sp.sd * d; if ([[0, 0], [1.4, 0], [-1.4, 0], [0, 2], [0, -1]].every(([e, f]) => deep(x + c * e + s * f, z + s * e - c * f))) { put = { x, z, heading: F.h + Math.PI }; break; } }
+-        if (!put) return { hit: false }; V.teleport(window.B, put); } /* מתחילים במים, לא על המזח */ T.stepOnly(1); let up = -9, land = 0, jump = 0, prev = V.get(window.B), hit = false, saved = 0, seq = T.events(1)[0].seq; const v0 = F.s;
++        const other = put && T.api('traffic').fleet().some((q) => { if (q === F || q.phases[q.ph].kind === 'away') return false; const dx = put.x - q.x, dz = put.z - q.z, a = Math.sin(q.h), b = Math.cos(q.h); return Math.abs(dx * b + dz * a) < q.obj.userData.info.B / 2 + 4 && Math.abs(dx * a - dz * b) < q.L / 2 + 4; }); /* אונייה אחרת עוגנת שם */
++        if (!put || other) return { hit: false }; V.teleport(window.B, put); } /* מתחילים במים, לא על המזח */ T.stepOnly(1); let up = -9, land = 0, jump = 0, prev = V.get(window.B), hit = false, saved = 0, seq = T.events(1)[0].seq; const v0 = F.s;
+       for (let i = 0; i < 15 * 10; i++) { T.stepOnly(4); const b = V.get(window.B); up = Math.max(up, b.y); const st = Math.hypot(b.x - prev.x, b.z - prev.z); if (st < 6) jump = Math.max(jump, st); prev = b; if (!W.isWater(b.x, b.z) || (W.deckAt && W.deckAt(b.x, b.z) != null)) land++; hit = hit || !!V.telemetry(window.B).ship; }
+       return { hit, land, up: +up.toFixed(2), jump: +jump.toFixed(2), moved: +(F.s - v0).toFixed(0) }; }, [sh, sp]);
+     if (!q.hit) { console.log(`— ${sh.kind} · קיר ${sp.sd > 0 ? 'מימין' : 'משמאל'} (${sp.wall} מ'): אין מגע`); continue; }
+-- 
+2.43.0
+

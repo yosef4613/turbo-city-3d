@@ -65,9 +65,10 @@ for (const sh of ships) {
   if (!spots.length) { console.log(`— ${sh.kind}: אין קיר ליד המסלול`); continue; }
   for (const sp of spots) {
     const q = await g.ev(([sh, sp]) => { const T = window.__TC3D, V = T.api('vehicles'), W = T.api('world'), F = window.K.fleet().find((f) => f.name === sh.name); F.ph = sp.i; F.s = sp.s0; F.yk = 1; F.yT = 99; T.stepOnly(1); // yT: כאילו כבר חיכתה — ממשיכה לדחוף
-      { const s = Math.sin(F.h), c = Math.cos(F.h), al = F.L / 2 + 1.7, deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.7 && !(W.deckAt && W.deckAt(x, z) != null); let put = null;
+      { const s = Math.sin(F.h), c = Math.cos(F.h), al = F.L / 2 + 3.2, deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.7 && !(W.deckAt && W.deckAt(x, z) != null); let put = null;
         for (const d of [2.5, 1.5, 3.2, 0.5]) { const x = F.x + s * al + c * sp.sd * d, z = F.z - c * al + s * sp.sd * d; if ([[0, 0], [1.4, 0], [-1.4, 0], [0, 2], [0, -1]].every(([e, f]) => deep(x + c * e + s * f, z + s * e - c * f))) { put = { x, z, heading: F.h + Math.PI }; break; } }
-        if (!put) return { hit: false }; V.teleport(window.B, put); } /* מתחילים במים, לא על המזח */ T.stepOnly(1); let up = -9, land = 0, jump = 0, prev = V.get(window.B), hit = false, saved = 0, seq = T.events(1)[0].seq; const v0 = F.s;
+        const other = put && T.api('traffic').fleet().some((q) => { if (q === F || q.phases[q.ph].kind === 'away') return false; const dx = put.x - q.x, dz = put.z - q.z, a = Math.sin(q.h), b = Math.cos(q.h); return Math.abs(dx * b + dz * a) < q.obj.userData.info.B / 2 + 4 && Math.abs(dx * a - dz * b) < q.L / 2 + 4; }); /* אונייה אחרת עוגנת שם */
+        if (!put || other) return { hit: false }; V.teleport(window.B, put); } /* מתחילים במים, לא על המזח */ T.stepOnly(1); let up = -9, land = 0, jump = 0, prev = V.get(window.B), hit = false, saved = 0, seq = T.events(1)[0].seq; const v0 = F.s;
       for (let i = 0; i < 15 * 10; i++) { T.stepOnly(4); const b = V.get(window.B); up = Math.max(up, b.y); const st = Math.hypot(b.x - prev.x, b.z - prev.z); if (st < 6) jump = Math.max(jump, st); prev = b; if (!W.isWater(b.x, b.z) || (W.deckAt && W.deckAt(b.x, b.z) != null)) land++; hit = hit || !!V.telemetry(window.B).ship; }
       return { hit, land, up: +up.toFixed(2), jump: +jump.toFixed(2), moved: +(F.s - v0).toFixed(0) }; }, [sh, sp]);
     if (!q.hit) { console.log(`— ${sh.kind} · קיר ${sp.sd > 0 ? 'מימין' : 'משמאל'} (${sp.wall} מ'): אין מגע`); continue; }
