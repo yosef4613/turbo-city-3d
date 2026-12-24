@@ -26,6 +26,7 @@ import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
+import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
 
 const SIZE = WORLD_SIZE;
@@ -267,6 +268,7 @@ export default function create() {
       world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
+      try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
@@ -299,8 +301,7 @@ export default function create() {
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
         try {
-          const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
-          for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
+          for (const poly of homeKeepOut(await ctx.data.json('home/home.json'))) masks.addKeepOut(poly);
         } catch (e) { /* בלי נתוני הבית — בלי מגרש */ }
         try { for (const poly of growthKeepOut(await ctx.data.json('garage/growth.json'))) masks.addKeepOut(poly); } catch (e) { /* בלי נתוני המוסך */ }
         try {
@@ -317,7 +318,7 @@ export default function create() {
       material = createGroundMaterial(masks, await takePrebuilt('world.ground')); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
-      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
+      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log, occluder: () => { const c = ctx.api('city'); return (c.occluder && c.occluder()) || null; } });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);

@@ -120,6 +120,19 @@ registerProp('plate', (o) => {
   bake(g); return { group: g, size: [0.36, 0.1, 0.26], height: 0.1, dispose: () => unbake(g) };
 });
 registerProp('tray', (o) => { const g = new THREE.Group(); trayInto(g, 0, o.n || 0); bake(g); return { group: g, size: [0.5, 0.1, 0.34], height: 0.12, dispose: () => unbake(g) }; });
+// הדג של יוסף (h2): שלם על קרש עץ, עם לימון ועשבים — רק למי שתפס דג (m12 או לבד)
+registerProp('fish_dish', () => {
+  const g = new THREE.Group(), c = (h, r = 0.55) => mat(h, { r, m: 0 });
+  const body = at(sphere(0.12, c('#c98a4a')), 0, 0.062, 0), belly = at(sphere(0.105, c('#e6bd84')), 0.004, 0.054, 0.012), head = at(sphere(0.05, c('#a96c38')), -0.155, 0.06, 0);
+  for (const [m, x, y, z] of [[body, 1.45, 0.34, 0.52], [belly, 1.4, 0.3, 0.5], [head, 1.05, 0.72, 0.95]]) { m.scale.x *= x; m.scale.y *= y; m.scale.z *= z; } // sphere() כבר מוקטן לרדיוס
+  g.add(at(box(0.56, 0.024, 0.26, c('#9a6a3c', 0.8)), 0, 0.012, 0), at(box(0.09, 0.024, 0.07, c('#8a5c32', 0.8)), 0.32, 0.012, 0), body, belly, head);
+  for (const [z, y] of [[-0.035, -0.5], [0.035, 0.5]]) g.add(at(box(0.1, 0.012, 0.045, c('#b87a3e')), 0.2, 0.06, z, 0, y));
+  g.add(at(sphere(0.009, c('#1d1a16')), -0.172, 0.083, 0.03));
+  for (let i = 0; i < 4; i++) g.add(at(box(0.008, 0.008, 0.1, c('#8f5a2a')), -0.07 + i * 0.06, 0.101 - Math.abs(i - 1.5) * 0.004, 0, 0, 0.35)); // חריצים
+  for (let i = 0; i < 3; i++) g.add(at(cyl(0.034, 0.01, c('#f3d24a')), -0.1 + i * 0.1, 0.03, 0.1, 0.12), at(cyl(0.025, 0.012, c('#faeea0')), -0.1 + i * 0.1, 0.031, 0.1, 0.12));
+  for (let i = 0; i < 9; i++) g.add(at(box(0.04, 0.012, 0.016, c(i % 2 ? '#5f9a3c' : '#7fb84e')), -0.2 + i * 0.05, 0.03, -0.1 + (i % 3) * 0.012, 0, i * 1.3));
+  bake(g); return { group: g, size: [0.62, 0.12, 0.26], height: 0.12, dispose: () => unbake(g) };
+});
 registerProp('trays', (o) => {
   const g = new THREE.Group(), rows = [];
   for (let i = 0; i < 3; i++) { const q = new THREE.Group(); trayInto(q, i * 0.125, 2 - i); bake(q); q.visible = i < (o.count3 ?? 3); rows.push(q); g.add(q); }

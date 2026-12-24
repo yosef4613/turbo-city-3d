@@ -52,6 +52,7 @@ export function createFullMap(U) {
       li(disc('badge', 'blue'), 'משטרה'),
       li(disc('anchor', 'teal'), 'מרינה ונמל'),
       li(disc('plane', 'blue'), 'שדה התעופה'),
+      li(disc('fish', 'teal'), 'דיג'),
       li(disc('flag', 'red'), 'מסלול המירוצים'),
       h('hr'),
       li(line(U.pal.r_highway), 'כביש הטבעת'),

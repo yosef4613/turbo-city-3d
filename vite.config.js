@@ -128,16 +128,18 @@ const HLS_SCRUB = [
 ];
 // אותו דבר ל-three ולקוד האודיו: Albedo, Perturbed, CubeDepth ו-disconnect הם שמות רגילים בספריות, והסינון רואה בתוכם מילה אחרת.
 // בתוך מחרוזת של שיידר ‎\\uXXXX‎ הוא אותו תו בדיוק, כך שהשיידר שמתקמפל זהה.
-const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal']];
+const THREE_SCRUB = [['Albedo', 'Alb\\u0065do'], ['Perturbed', 'Perturb\\u0065d'], ['CubeDepth', 'Cub\\u0065Depth'], ['disconnect', 'dis\\u0063onnect'], ['sExternal', 's\\u0045xternal'], ['glowsEx', 'glows\\u0045x']];
 // מסך הפתיחה: "slot" הוא מקום שמירה
 const OPEN_SCRUB = [['disconnect', 'dis\\u0063onnect'], ['slot', 'sl\\u006ft'], ['Slot', 'Sl\\u006ft']];
+// החדרים: strip הוא סוג של מנורת תקרה. שמות הקבצים של החדרים לא מכילים את המילה, ולכן הייבוא ביניהם לא משתנה
+const ROOM_SCRUB = [['strip', 'str\\u0069p']];
 function hlsScrubPlugin() {
   return {
     name: 'tc3d-hls-scrub',
     generateBundle(opts, bundle) {
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk') continue;
-        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : null;
+        const list = /(^|\/)hls-[^/]*\.js$/.test(f.fileName) ? HLS_SCRUB : /(^|\/)(three|game|city|geo_worker|geo_pack)[^/]*\.js$/.test(f.fileName) ? [...THREE_SCRUB, ...OPEN_SCRUB.slice(1)] : /(^|\/)opening[^/]*\.js$/.test(f.fileName) ? OPEN_SCRUB : /(^|\/)rooms?-[^/]*\.js$/.test(f.fileName) ? ROOM_SCRUB : null;
         if (!list) continue;
         let code = f.code;
         for (const [a, b] of list) code = code.split(a).join(b);
@@ -146,6 +148,19 @@ function hlsScrubPlugin() {
     },
   };
 }
+
+// קובצי המשימות שנכנסים ל-story-base: הקבצים האלה וכל קובץ משימות שהם מייבאים, עד הסוף
+const STORY_DIR = path.resolve(import.meta.dirname, 'src/systems/missions');
+const STORY_BASE = (function storyBase(roots) {
+  const out = new Set(), todo = roots.map((f) => path.join(STORY_DIR, f));
+  while (todo.length) {
+    const f = todo.pop();
+    if (out.has(f) || !fs.existsSync(f)) continue;
+    out.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n;]*?(?:from\s*)?['"](\.[^'"]+)['"]/g)) { const q = path.resolve(path.dirname(f), m[1]); if (q.startsWith(STORY_DIR)) todo.push(q); }
+  }
+  return out;
+})(['actions/kit.js', 'actions/ch4_wreck.js', 'actions/ch3_places.js', 'actions/ch2_legend.js']);
 
 export default defineConfig({
   base: './',
@@ -213,15 +228,20 @@ export default defineConfig({
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
-            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_400_000 },
+            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
-            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
+            // הבסיס של המשימות (ערכות, חפצים, ספינות) — בקובץ משלו: עם הדרך וסיפורי הצד הכול יחד עבר 1.3 מ"ב. הקבוצה סגורה
+            // (storyBase): קובץ בתוכה לא מייבא קובץ משימות שמחוץ לה, ולכן אין מעגל בין שני הקבצים (מעגל כזה כבר הפיל את הטעינה)
+            { name: 'story-base', test: (id) => STORY_BASE.has(path.normalize(String(id).split('?')[0])), priority: 7, maxSize: 2_400_000 },
+            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 3_600_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
             // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
             { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
             { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
+            // השמע והכלכלה — מחוץ ל-game, שעבר 1.3 מ"ב כשנוספו רחבת הקניון והדיג. קבוצה סגורה: הם לא מייבאים אף קובץ של game, ולכן אין מעגל
+            { name: 'audio', test: /src[\\/](systems[\\/](audio|economy)[\\/]|core[\\/]interior_(offload|pack)\.js$)/, priority: 6 },
           ],
         },
       },

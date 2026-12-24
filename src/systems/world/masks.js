@@ -8,8 +8,10 @@
 // masks.sand / lawn / paved / asphalt — "סמנים" לערוץ ב-texA, כך ש-masks.at(masks.sand, x, z) עובד כמו קודם. road — מערך
 // כמו קודם (terrain_tiles וכלי הכבישים קוראים אותו ישירות). חיסכון: ~20 מ"ב.
 // הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
+import { SITE, LANE } from '../../shared/homesite.js';
 import { coastSigned, riverInfo, onIsland } from '../../shared/terrain.js';
 import { drain } from '../../shared/slice.js';
+import { free } from '../../shared/free.js';
 
 export const MAP = 4000;
 export const NA = 2048, NB = 512, NC = 256;
@@ -158,6 +160,7 @@ export function* buildMasksSteps(world) {
     for (let k = 0; k + 1 < p.length; k++) rasterCapsule(road, NA, p[k][0], p[k][1], p[k + 1][0], p[k + 1][1], w, 255);
     yield;
   }
+  rasterCapsule(road, NA, SITE.ox + LANE.x0, SITE.oz + LANE.z, SITE.ox + LANE.x1, SITE.oz + LANE.z, LANE.hw, 255); // הכניסה לרכב של בית השכן
   for (const n of roads.nodes || []) if (n.kind === 'roundabout' && n.r) rasterCapsule(road, NA, n.x, n.z, n.x, n.z, n.r + 8, 255);
   for (const b of world.buildings || []) if (Array.isArray(b.poly)) rasterPolygon(blk, NA, b.poly, 1);
   yield;
@@ -176,6 +179,7 @@ export function* buildMasksSteps(world) {
     const a = sand[i], b = lawn[i], c = paved[i], d = asphalt[i];
     if (a | b | c | d) { const o = i * 4; texA[o] = a; texA[o + 1] = b; texA[o + 2] = c; texA[o + 3] = d; }
   }
+  free(sand, lawn, paved, asphalt);
   yield;
   // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
   const CH = (c) => ({ ch: c });

@@ -7,7 +7,7 @@
 //   ch3_posts   — לשפשף: נחום מוליך למזח הישן, השחקן מוצא איזה עמוד הוא ברזל, ומחזיק F
 // התפאורה הקבועה — ch3_places.js. לכל סוג שלב save/restore (שמירה באמצע).
 import * as THREE from 'three';
-import { D, clamp, lerp, smooth, headingOf, wrap, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, stage, sfx, REAL } from './ch34_kit.js';
+import { D, clamp, lerp, smooth, headingOf, wrap, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, stage, sfx, hopRoad, REAL } from './ch34_kit.js';
 import { TOWER, RING, VANE_Y, BAKERY, PIER, BOULDER, places, createDust, createFlock, createDrip, makeBoulder, litLike, glowLike, whiten } from './ch3_places.js';
 
 const F = () => KEY() + ' — ';
@@ -232,22 +232,14 @@ const ring = {
   restore(M, s, st, E, d) { if (d && Number.isFinite(d.ang)) { st.ang = d.ang; setRing(st); } },
 };
 
-// road: הודעות לפי ההתקדמות בדרך (at: 0..1). מי שקפץ ב-G לא מקבל את כולן בבת אחת
-function roadStart(s, st, E) { st.d0 = Math.max(1, D(E.pos(), st.tg)); st.road = (s.road || []).slice(); }
-function roadTick(M, st, E, d) {
-  const k = 1 - d / st.d0;
-  if (st.hopped) { if (!--st.hopped) while (st.road.length && st.road[0].at < k - 0.02) st.road.shift(); return; }
-  if (st.road.length && k >= st.road[0].at && !E.busy(M)) { const g = st.road.shift(); E.say(M, { kind: g.kind || 'msg', lines: g.lines }); }
-}
-
 // ---------- ג. המפולת ----------
 // המסלול: מהמדרון שמצפון, קפיצה אחת בשולי הכביש, ואל הערימה (מצפון לרמפה — לא עליה)
 const FALL = [[3430.5, 641.5, 0], [3427.5, 648, 0], [3424.2, 655.5, 0.2], [3421.5, 659, 1.3], [3419, 661, 0.05], [3417.6, 662, 0.35], [BOULDER.x, BOULDER.z, 0]];
 const rockfall = {
-  enter(M, s, st, E) { st.phase = 'drive'; st.tg = E.place(s.at, 'road'); roadStart(s, st, E); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
+  enter(M, s, st, E) { st.phase = 'drive'; st.tg = E.place(s.at, 'road'); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
   tick(M, s, st, E, dt) {
     if (st.phase === 'drive') {
-      st.dt = (st.dt || 0) + dt; roadTick(M, st, E, D(E.pos(), st.tg));
+      st.dt = (st.dt || 0) + dt; hopRoad(E, st, st.tg);
       if (D(E.pos(), st.tg) > (s.radius || 14)) return null;
       rockfall.begin(M, s, st, E);
       return null;
@@ -312,11 +304,11 @@ const AX = new THREE.Vector3();
 
 // ---------- הירידה למרינה: נסיעה רגילה (מאחור — האפור של פרק 13), או דרך קצרה ----------
 const ride = {
-  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); roadStart(s, st, E); },
+  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); },
   tick(M, s, st, E, dt) {
     st.drip.tick(M, E, dt);
     const p = E.pos(), d = D(p, st.tg);
-    roadTick(M, st, E, d);
+    hopRoad(E, st, st.tg);
     if (d > (s.radius || 20)) { st.near = false; return null; }
     st.near = !!s.stop && !!p.vid && p.kmh > 9; // stop: עוצרים לפני שממשיכים ברגל
     return st.near ? null : 'done';
@@ -331,6 +323,7 @@ const ride = {
 // ---------- הפגישה עם נחום ----------
 // הוא עומד על שפת המים ליד השלט של המזח, רואים אותו מהכביש; יוצאים מהרכב, הוא בא לקראת יוסף, והשיחה — שניהם בתמונה
 export const MEET = { x: 946.5, z: 1191.6 };
+const fished = (E) => { try { return E.api('fishing').log().total > 0; } catch { return false; } }; // כבר דג לפני זה
 const meet = {
   enter(M, s, st) { st.phase = 'go'; st.t = 0; },
   tick(M, s, st, E, dt) {
@@ -367,7 +360,8 @@ const meet = {
     st.seq = createSeq(E, M, [
       { min: 1.1, max: 6, until: () => !st.path || st.path.done(), cam: (c) => c.go({ ...wide, x: mx + rx * 5.4 - fx * 3, y: y + 2.1, z: mz + rz * 5.4 - fz * 3, fov: 50 }, wide, 2.6) },
       say('m12.07', onHim, { act: (n) => n.gesture('nahum', 'thanks', 2) }), say('m12.08', onYou),
-      say('m12.09', { ...wide, fov: 44 }, { act: (n) => { n.lookAt('nahum', 915, 2.4, 1184); n.point('nahum', true); } }),
+      // הדיג (ch3_fishing.js): נחום לא מדבר עם מי שממהר — החכה עכשיו, והרמז על המזח הישן (m12.09) כשהדג עולה
+      say(fished(E) ? 'm12.27' : 'm12.24', onHim, { act: (n) => { n.lookAt('nahum', 925, 1, 1196); n.point('nahum', true); } }),
       { min: 0.3, start: () => { try { N && N.point('nahum', false); } catch { /* */ } } },
     ]);
   },

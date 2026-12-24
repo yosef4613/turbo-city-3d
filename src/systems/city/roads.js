@@ -9,6 +9,7 @@ import { farFromWater, isWater as terrainWater, onHillBank } from '../../shared/
 import { TB } from '../../shared/bigbridges.js';
 import { drain } from '../../shared/slice.js';
 import { hypot2 } from '../../shared/hypot.js';
+import { free } from '../../shared/free.js';
 
 export const ROAD_LIFT = 0.1;     // הכביש מעל הקרקע
 export const BANK_W = 0.8;       // רוחב הסוללה שמחברת את גב המדרכה לקרקע (פרברים וגבעות)
@@ -778,6 +779,7 @@ function bankRails(q, g, env, ctx, poiPts) {
       g.beam(a[0], a[1] - 0.1, a[2], a[0], a[1] + 0.9, a[2], 0.1, postC, par);
       if (i + 2 >= pts.length || !pts[i + 2]) g.beam(b[0], b[1] - 0.1, b[2], b[0], b[1] + 0.9, b[2], 0.1, postC, par);
       if (!env.addCollider) continue;
+      if (env.railEnds) { if (!pts[i - 1]) env.railEnds.push({ x: a[0], z: a[2], y: a[1], e: q.e.id, bank: true }); if (!pts[i + 2]) env.railEnds.push({ x: b[0], z: b[2], y: b[1], e: q.e.id, bank: true }); } // bridges.js, gores
       const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / BANK_PIECE));
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n;
@@ -823,7 +825,7 @@ class FootGrid {
     if (area < 1e-4) return;
     const t = this.n++;
     if (t >= this.ring.length) {
-      const d = new Float64Array(this.d.length * 2); d.set(this.d); this.d = d;
+      const d = new Float64Array(this.d.length * 2); d.set(this.d); free(this.d); this.d = d;
       const r = new Uint8Array(this.ring.length * 2); r.set(this.ring); this.ring = r;
     }
     const d = this.d, o = t * FT;
@@ -837,7 +839,7 @@ class FootGrid {
       for (let j = Math.floor(minZ / c0); j <= Math.floor(maxZ / c0); j++) {
         const e = this.ne++;
         if (e >= this.item.length || e >= this.last.length) {
-          const big = (a) => { const b = new Int32Array(e * 2); b.set(a); return b; };
+          const big = (a) => { const b = new Int32Array(e * 2); b.set(a); free(a); return b; };
           this.item = big(this.item); this.next = big(this.next); this.last = big(this.last);
         }
         this.item[e] = t; this.next[e] = -1;

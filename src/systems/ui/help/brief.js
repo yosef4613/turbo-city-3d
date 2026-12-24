@@ -56,7 +56,8 @@ export function timeText(b) {
   if (b.timeSec > 0) return mmss(b.timeSec) + ' דקות — הזמן רץ';
   const race = st.find((s) => s.type === 'race');
   if (race) return race.mustWin ? 'מירוץ — צריך לנצח' : 'מירוץ — כמה שיותר מהר';
-  if (st.some((s) => s.type === 'chase')) return 'בלי שעון — עד שמסיימים את המרדף';
+  if (st.slice(0, 2).some((s) => s.type === 'chase')) // מרדף שמגיע באמצע הוא הפתעה (m24) — הכרטיס לא מגלה אותו
+    return 'בלי שעון — עד שמסיימים את המרדף';
   return 'בלי הגבלת זמן';
 }
 

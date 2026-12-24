@@ -7,7 +7,7 @@
 // החיבור: שורה אחת ב-city/index.js (withMall), ו-city.api.mall() לבדיקות.
 import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
-import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM } from './plan.js';
+import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM, FRONT } from './plan.js';
 import { buildMall } from './build.js';
 import { createFountain } from './water.js';
 import { createEntrance, SILL } from './exterior.js';
@@ -20,9 +20,11 @@ import { primePeople } from '../airport/terminal/people.js';
 import { createDoors } from '../inside/doors.js';
 import { CATALOG, restItems } from '../inside/catalog.js';
 import { wearShopMenu } from '../../player/wardrobe_menu.js';
+import { seeThrough } from '../../../shared/see_through.js';
+import { buildMallGrounds } from './grounds.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../core/input.js';
@@ -58,6 +60,16 @@ export function withMall(lm, { world, env, ctx }) {
   let entTick = 0;
   try { ent = createEntrance(P); (lm.group || env.group || null)?.add?.(ent.group); if (!ent.group.parent) { const R = api('render'); if (R && R.add) R.add(ent.group); } } catch (e) { ctx.warn('הקניון: הכניסה מבחוץ — ' + (e && e.message)); ent = null; }
 
+  // מבחוץ רואים את הקניון עצמו בכל ארבע הדלתות, ומבפנים את הרחוב של הדלת שנכנסו בה (shared/see_through.js)
+  const SEE = seeThrough(ctx);
+  P.gates.forEach((f, i) => { const o = f.toWorld(0, -FRONT - 0.09); SEE.door('mall-' + i, { key: 'mall', x: o.x, y: f.G + 0.02, z: o.z, nx: -f.v[0], nz: -f.v[1], w: 5.44, h: 3.38 }); });
+  function lookIn() {
+    if (SEE.off || SEE.has('mall') || !LOAD.ready()) return;
+    const V = LOAD.value(), o = P.toWorld(0, 0.02);
+    if (V) SEE.inside('mall', { objs: [V.group], layer: MALL_LAYER, x: o.x, y: P.G, z: o.z, nx: -P.v[0], nz: -P.v[1], w: 5.44, h: 3.38, box: [ATRIUM.x0, ATRIUM.x1, 9, 34], skip: 0.5, alive: () => state === 'out' && LOAD.ready(), pose: () => { V.C.bind(); applyLight(V, tod()); } });
+  }
+  let grounds = null; try { grounds = buildMallGrounds({ world, env }); } catch (e) { ctx.warn('הפיתוח סביב הקניון: ' + (e && e.message)); }
+
   function hint(h) {
     const key = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : '';
     if (key === hintKey) return;
@@ -90,13 +102,15 @@ export function withMall(lm, { world, env, ctx }) {
       R0.add(T.group); R0.add(T.bagMesh);
     } catch (e) {
       ctx.warn('הקניון: הבנייה נכשלה — ' + (e && e.message));
-      T = null; LOAD.release(); LOAD.drop(); ov.close(0); state = 'out';
-      call('player', 'setControlEnabled', true);
+      T = null; LOAD.fail(e); ov.close(0); state = 'out';
+      call('player', 'setControlEnabled', true); toast(enterSay(e));
       return false;
     }
     buildMs = Math.round(performance.now() - t0);
     const R = api('render');
+    { const q = P.gates[gate], o = q.toWorld(0, -SILL - 1); await SEE.street({ x: o.x, y: q.G, z: o.z, nx: -q.v[0], nz: -q.v[1] }); }
     if (R && typeof R.setInterior === 'function') R.setInterior(MALL_LAYER);
+    { const o = P.toWorld(0, -0.75); SEE.panes([{ x: o.x, y: P.G - 0.04, z: o.z, nx: -P.v[0], nz: -P.v[1], w: 24.4, h: 14 }], MALL_LAYER); }
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(P.door.x, 2.4, Math.PI);
@@ -113,7 +127,7 @@ export function withMall(lm, { world, env, ctx }) {
     frameIn(0);
     ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
-    ov.close(wait);
+    ov.close(wait); if (!T) return true; // יצאו כבר בזמן הפריימים הראשונים
     ctx.emit('mall:entered', { ms: buildMs, tris: T.tris });
     setTimeout(() => toast(`ברוכים הבאים לקניון טורבו · חצים/WASD — הליכה, Shift — ריצה, ${KF} — לקנות ליד דלפק`, 'shop', 5200), wait + 300);
     return true;
@@ -205,6 +219,7 @@ export function withMall(lm, { world, env, ctx }) {
   function swapOut(ov) {
     const R = api('render');
     if (R && typeof R.setInterior === 'function') R.setInterior(0);
+    SEE.panes(null);
     call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
@@ -219,7 +234,10 @@ export function withMall(lm, { world, env, ctx }) {
 
   // ================= קנייה ופעולות =================
   const money = () => call('economy', 'money') || 0;
+  const fishItem = (shop, item) => (shop === 'fishing' ? call('fishing', 'shopItem', item) : null); // ציוד דיג: מה הוא עושה, ואם כבר יש או שאין מקום
+  const priced = (shop, it) => { const q = fishItem(shop, it[0]); return q && q.block ? `${it[0]} · ${q.note}` : `${it[0]} · ₪${it[1]}${q && q.note ? ` — ${q.note}` : ''}`; };
   function buy(shop, item, price, color) {
+    { const q = fishItem(shop, item); if (q && q.block) { toast(q.block === 'owned' ? `${item} — כבר בבעלותך` : `${item} — ${q.note}`, 'shop'); return false; } }
     const ok = call('economy', 'spend', price, 'mall:' + shop);
     if (ok) {
       bag.push({ shop, item, price });
@@ -246,11 +264,19 @@ export function withMall(lm, { world, env, ctx }) {
     } };
     return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => openMenu(id, () => shopMenu(id, name, rest)) }] : []);
   }
+  // "קרס וחכה": בראש התפריט — למכור את הדגים מהצידנית (fishing/life); הדגים עוברים אל הדלפק
+  function fishMenu(s, c) {
+    const gear = () => shopMenu(s.id, s.name, s.items);
+    const at = c.cx != null && T ? { group: T.group, x: c.cx, z: c.cz, y: 0, yaw: Math.atan2(c.x - c.cx, c.z - c.cz) } : null;
+    const fish = call('fishing', 'shopOptions', at) || [];
+    if (!fish.length) return gear();
+    return { title: s.name, opts: fish.concat([{ label: 'לקנות ציוד דיג', run: () => openMenu(s.id, gear) }]) };
+  }
   // תפריט קנייה (עם עמודים כשיש יותר מ-7 פריטים)
   function shopMenu(id, title, items, extra = [], page = 0, after = null) {
     const opts = [];
     const n = Math.ceil(items.length / PAGE), list = items.slice(page * PAGE, page * PAGE + PAGE);
-    for (const it of list) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); } });
+    for (const it of list) opts.push({ label: priced(id, it), run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); } });
     if (n > 1) opts.push({ label: page + 1 < n ? `עוד… (עמוד ${page + 2} מתוך ${n})` : 'חזרה לעמוד הראשון', run: () => openMenu(id, () => shopMenu(id, title, items, extra, (page + 1) % n, after)) });
     for (const e of extra) if (opts.length < 8) opts.push(e);
     return { title: n > 1 ? `${title} · עמוד ${page + 1}/${n}` : title, opts };
@@ -282,7 +308,7 @@ export function withMall(lm, { world, env, ctx }) {
       const c = svc('shop-' + s.id) || { x: s.x, z: (s.z0 + s.z1) / 2, r: 3 }; s.counter = { x: c.x, z: c.z };
       if (CATALOG[s.id] && CATALOG[s.id].wear) add('shop-' + s.id, c.x, c.z, 2.8, s.type === 'barber' ? `${s.name} — לבחור תספורת` : `לקנות ב${s.name.split(' — ')[0]}`, () => wearMenu(s.id, s.name, s.id));
       else if (s.type === 'bank') add('shop-' + s.id, c.x, c.z, 3.4, `${s.name} — לדלפק`, () => shopMenu(s.id, s.name, s.items, [{ label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${money()}`, 'coin') }]));
-      else add('shop-' + s.id, c.x, c.z, 2.8, `לקנות ב${s.name.split(' — ')[0]}`, () => shopMenu(s.id, s.name, s.items));
+      else add('shop-' + s.id, c.x, c.z, 2.8, `לקנות ב${s.name.split(' — ')[0]}`, () => (s.id === 'fishing' ? fishMenu(s, c) : shopMenu(s.id, s.name, s.items)));
     }
     // הגלריה העליונה: המלאי והמחירים מהקטלוג של העסקים (inside/catalog.js)
     for (const u of P.upper) {
@@ -355,9 +381,9 @@ export function withMall(lm, { world, env, ctx }) {
       q.door.step(dt, _door); // נכנסים בהליכה, בלי כפתור
     }
     if (ent && near < 260 && ++entTick % 60 === 1) ent.light(nightFactor(tod()));
-    LOAD.approach(near);
+    LOAD.approach(near); if (near < 60) lookIn();
     if (hintKey) hint(null);
-    if (state === 'out' && dIn.amount === 0) Z.seen(d);
+    if (state === 'out' && dIn.every((q) => q.door.amount === 0)) Z.seen(near);
   }
   const who = [];
   function stepIn(dt) {
@@ -439,6 +465,7 @@ export function withMall(lm, { world, env, ctx }) {
     // הדלתות בחוץ, אחת לכל צד: הסף, הכיוון החוצה, וכמה פתוחה
     gates: () => dIn.map((q, i) => ({ x: q.x, z: q.z, out: q.out, amount: q.door.amount, locked: q.door.locked, open: ent ? ent.open(i) : null })),
     exit: (o) => exit(o),
+    grounds: () => (grounds ? grounds.sides : []), // הפיתוח בחוץ: ארבעת הצדדים של הבניין (לבדיקות)
     door: () => ({ x: P.doorOut.x, z: P.doorOut.z, nx: -P.v[0], nz: -P.v[1] }), // nx, nz — החוצה
     plan: () => ({ shops: P.shops.map((s) => ({ id: s.id, name: s.name, x: s.x, front: s.front, side: s.side, counter: s.counter || null, items: s.items.length })), foods: P.foods.map((f) => ({ id: f.id, x: f.x })), OX: P.OX, OZ: P.OZ, G: P.G, yaw: P.yaw }),
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "note": "פרסי הדיג (מכונה 87). סכומים בשקלים. כל פרס נראה גם בעולם: מדבקה ביומן, מדליה וגביע בבית, ציוד, לבוש, ציור על הטנדר.",
+  "first": 100,
+  "place": 60,
+  "boat": 120,
+  "albums": [
+    {"id": "pond", "name": "אלבום הבריכה", "water": "pond", "money": 400, "item": "collector-rod", "prize": "חכת אספן מוזהבת"},
+    {"id": "shore", "name": "אלבום החוף", "water": "shore", "money": 600, "item": "fisher-clothes", "prize": "מעיל וכובע דייג"},
+    {"id": "sea", "name": "אלבום הים", "water": "sea", "money": 900, "item": "rent-off", "off": 0.3, "prize": "30% הנחה קבועה בהשכרת סירה"},
+    {"id": "all", "name": "כל 24 המינים", "water": null, "money": 2000, "item": "truck-paint", "prize": "ציור דגים על הטנדר"}
+  ],
+  "achievementMoney": {"fish-first": 50, "fish-ten": 150, "fish-trophy": 200, "fish-valuable": 300, "fish-master": 300},
+  "achievements": [
+    {"id": "fish-25", "name": "רשת מלאה", "desc": "תפסת 25 דגים", "stat": "total", "n": 25, "money": 250},
+    {"id": "fish-100", "name": "מאה דגים", "desc": "תפסת 100 דגים", "stat": "total", "n": 100, "money": 800},
+    {"id": "fish-kinds", "name": "מכיר את המים", "desc": "תפסת 12 מינים שונים", "stat": "species", "n": 12, "money": 300},
+    {"id": "fish-heavy", "name": "כבד משקל", "desc": "תפסת דג של 10 ק״ג ומעלה", "stat": "bestKg", "n": 10, "money": 300},
+    {"id": "fish-guard", "name": "שומר הים", "desc": "שחררת 5 דגים של תפוס ושחרר", "stat": "released", "n": 5, "money": 250},
+    {"id": "fish-sailor", "name": "ימאי", "desc": "תפסת 5 דגים מהים", "stat": "sea", "n": 5, "money": 200},
+    {"id": "fish-merchant", "name": "סוחר דגים", "desc": "מכרת דגים ב-6,000 ₪", "stat": "sold", "n": 6000, "money": 300},
+    {"id": "fish-giver", "name": "יד פתוחה", "desc": "תרמת 10 דגים למטבח", "stat": "donated", "n": 10, "money": 200},
+    {"id": "fish-orders", "name": "ספק קבוע", "desc": "מסרת 5 הזמנות", "stat": "orders", "n": 5, "money": 400},
+    {"id": "fish-dayfish", "name": "צייד דג היום", "desc": "תפסת 3 פעמים את דג היום", "stat": "dayfish", "n": 3, "money": 300},
+    {"id": "fish-winner", "name": "אלוף המזח", "desc": "ניצחת בתחרות הדיג", "stat": "wins", "n": 1, "money": 300},
+    {"id": "fish-worker", "name": "ידיים טובות", "desc": "סיימת 5 משמרות אצל הדייגים", "stat": "shifts", "n": 5, "money": 200}
+  ],
+  "dayFish": {"after": 3, "scale": 1.3, "giantScale": 1.65, "giantEvery": 6, "bonus": 1, "cap": 600},
+  "orders": {"after": 5, "perDay": 2, "pay": 2, "until": 20, "buyers": [
+    {"id": "market", "name": "מוכר הדגים בשוק", "counter": "market"},
+    {"id": "diner", "name": "ר' שמחה מהמסעדה", "counter": "sorting"}
+  ]},
+  "contest": {"every": 7, "first": 2, "from": 9, "to": 17, "money": [600, 300, 150],
+    "rivals": [
+      {"name": "ר' הלל", "kind": "man", "h": 1.76, "coat": "#3e5a48", "kg": [1.2, 3.6]},
+      {"name": "שמעון", "kind": "man", "h": 1.72, "coat": "#6a3b2e", "kg": [0.6, 2.2]},
+      {"name": "מוישי (בן 11)", "kind": "kid", "h": 1.42, "coat": "#2f5f9a", "kg": [0.2, 0.9]}
+    ]}
+}

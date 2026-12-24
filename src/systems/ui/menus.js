@@ -69,7 +69,7 @@ export function createMenus(U) {
     const card = (title, ...kids) => h('div', { class: 'pz-card glass' }, h('h3', { text: title }), ...kids);
     const next = !act && !U.objective() && U.storyNext ? U.storyNext() : null; // "הבא בסיפור" — אותו משפט כמו למעלה במשחק
     pzCards.replaceChildren(
-      card(next ? 'הבא בסיפור' : 'המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.title || 'משימה') : U.objective() || next || 'נסיעה חופשית' }), next ? null : h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
+      card(next ? U.storyHead() : 'המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.title || 'משימה') : U.objective() || next || 'נסיעה חופשית' }), next ? null : h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
       card('המצב', h('div', { class: 'st' },
         h('div', {}, h('small', { text: 'כסף' }), h('b', { dir: 'ltr', text: fmtMoney(U.api('economy', 'money') || 0), style: { color: 'var(--tc-ok)' } })),
         h('div', {}, h('small', { text: 'שעה' }), h('b', { dir: 'ltr', text: t.label })),
@@ -135,8 +135,10 @@ export function createMenus(U) {
   // ===== בחירה (משימות) =====
   const choiceEl = h('div', { class: 'choice glass' });
   const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0 };
-  function choice(id, question, options) {
+  // o.keep — החלטה בסיפור: נשארת פתוחה עד שעונים (או מתרחקים)
+  function choice(id, question, options, o) {
     CH.id = id;
+    CH.keep = !!(o && o.keep);
     CH.age = 0;
     const p = U.playerPose && U.playerPose();
     CH.x = p ? p.x : 0; CH.z = p ? p.z : 0;
@@ -186,8 +188,8 @@ export function createMenus(U) {
     if (CH.id == null) return;
     CH.age += dt;
     const p = U.playerPose && U.playerPose();
-    if (CH.age > 20) closeChoice('timeout');
-    else if (p && Math.hypot(p.x - CH.x, p.z - CH.z) > 150) closeChoice('left');
+    if (CH.age > 20 && !CH.keep) closeChoice('timeout');
+    else if (p && Math.hypot(p.x - CH.x, p.z - CH.z) > (CH.keep ? 25 : 150)) closeChoice('left');
   }
 
   return {

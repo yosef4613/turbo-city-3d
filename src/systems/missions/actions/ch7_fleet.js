@@ -98,6 +98,20 @@ function followers(W, E, lead, types) {
 const lowQ = (E) => quiet(() => E.api('render').quality()) === 'low';
 function thin(W, E, d) { const T = E.api('traffic'), was = quiet(() => T.density()); quiet(() => T.setDensity(d)); const Q = E.api('police'); quiet(() => { Q.setEnabled(false); if (Q.clear) Q.clear('convoy'); }); // בשיירה — בלי מרדף משטרה על נגיעה
   let on = true; const back = () => { if (!on) return; on = false; if (Number.isFinite(was)) quiet(() => T.setDensity(was)); quiet(() => Q.setEnabled(true)); }; W.onEnd(back); return back; }
+// המשאית נפלה למים (פינתה רחב מדי ליד גשר, נדחפה): מוציאים אותה אל המקום היבש האחרון על הכביש, והשיירה ממשיכה. קודם — "הרכב הושבת" ונכשלים
+function dryOut(M, s, st, E, v, dt) {
+  if (st.undip > 0 && (st.undip -= dt) <= 0) dip(E, false, 500);
+  const tm = quiet(() => V(E).telemetry(st.vid)) || {};
+  if (!tm.inWater) {
+    st.wet = 0; if ((st.dt = (st.dt || 0) - dt) < 0 && E.pos().vid === st.vid) { st.dt = 1; const q = E.env().net.nearest(v.x, v.z, { maxDist: 9 }); if (q && !q.bridge) { st.dry = st.dry2; st.dry2 = { x: q.x, z: q.z, heading: Math.cos(q.heading - v.heading) < 0 ? q.heading + Math.PI : q.heading }; } }
+    return false;
+  }
+  if ((st.wet = (st.wet || 0) + dt) < 0.9) return true;
+  st.wet = 0; const r = REAL.roadNear(E, v) || v, q = st.dry || st.dry2 || { x: r.x, z: r.z, heading: r.heading || 0 };
+  dip(E, true, 150); V(E).teleport(st.vid, q); V(E).repair(st.vid); if (E.pos().vid !== st.vid) quiet(() => P(E).enter(st.vid, true)); st.undip = 0.35;
+  if (!st.wetSaid && s.onWater) { st.wetSaid = true; E.say(M, s.onWater); }
+  return true;
+}
 const CONVOY = ['tow', 'ambulance', 'pickup', 'taxi'];
 const g_convoy = {
   wantsInteract: () => true,
@@ -108,6 +122,7 @@ const g_convoy = {
   },
   tick(M, s, st, E, dt) {
     const W = st.W, p = E.pos(), v = V(E).get(st.vid); st.C.tick(dt); st.t += dt; rideAlong(st, E);
+    if (v && dryOut(M, s, st, E, v, dt)) return null;
     if (!v || (v.damage || 0) >= 0.99) return { fail: 'wrecked' };
     if ((st.rt = (st.rt || 0) - dt) < 0) { st.rt = 1; st.dl = left(E, v, st.to); }
     if (st.phase === 'roll') {

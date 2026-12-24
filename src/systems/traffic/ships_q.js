@@ -858,6 +858,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
     return 'motor';
   };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const moored = []; // [cx, cz, nx, nz, חצי אורך, חצי רוחב] — מי שמטיל חכה מהרציף לא מטיל לתוך סירה
   let boats = 0, s2 = 5519;
   const rng2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; }; // נפרד: סדר הסירות לא משתנה
   for (const p of piers) {
@@ -881,7 +882,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
         bodyI.push({ g: geo.body, m: m.clone(), bob });
         farI.push({ g: farGeo(t, liv), m: m.clone(), bob });
         glassI.push({ g: geo.glass, m: m.clone(), bob, col: rng2() < 0.45 ? null : GLASS_DARK }); // רק בחלק מהסירות מישהו על הסיפון
-        boats++;
+        boats++; moored.push([cx, cz, nx, nz, L / 2, B / 2]);
         s += B + 2.2;
       }
     }
@@ -902,7 +903,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
     glassI.push({ g: w.build(), m: m.clone(), bob: [x, z, bob[2], -1.6], col: new THREE.Color(c === 'red' ? '#ff3020' : c === 'green' ? '#30ff70' : '#ffd040') }); // משרעת שלילית = מהבהב
   }
   let cx = 0, cz = 0; for (const it of bodyI) { cx += it.bob[0]; cz += it.bob[1]; } cx /= Math.max(1, bodyI.length); cz /= Math.max(1, bodyI.length);
-  return { body: mergeBob(bodyI), glass: mergeBob(glassI), far: mergeBob(farI), boats, buoys: buoys.length, cx, cz };
+  return { body: mergeBob(bodyI), glass: mergeBob(glassI), far: mergeBob(farI), boats, buoys: buoys.length, cx, cz, moored };
 }
 // החומר המנדנד: stdMat עם bob בשיידר הקודקודים. glow — לחלונות ולאורות: הפליטה בצבע הקודקוד, ואורות המצופים מהבהבים
 export function marinaMat(uTime, glow) {

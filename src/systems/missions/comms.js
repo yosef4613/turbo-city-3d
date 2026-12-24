@@ -11,7 +11,7 @@ const GROUP_GAP = 0.8; // בין קבוצות
 const CALL_GAP = 2.6; // בין שיחת טלפון לשיחה עם מישהו אחר: הכרטיס של הראשון נסגר ~1.6 שנ' אחרי הקול (ui/index.js), ורק אז השני על הקו
 const WAIT_MAX = 30; // קול שנשלח ועוד לא התחיל (מחכה מאחורי דובר אחר, צלצול, טעינה) — כמה מחכים לו
 const ALIVE_MAX = 30; // קול שלא נגמר בזמן אבל audio אומר שהוא חי — כמה מחכים לו עוד
-const STORY_KEY = /^[mgh]\d/; // שורות של משימות הסיפור
+const STORY_KEY = /^(?:[mgh]\d|ss_)/; // שורות של משימות הסיפור
 const TOAST_GAP = 1.8; // בין התראות
 const TOAST_DEDUPE = 8; // אותה התראה לא חוזרת בתוך…
 const TOAST_MAX = 3; // התראות שממתינות (הישנות נזרקות)
@@ -350,7 +350,8 @@ export function createComms(env) {
     tick(dt) {
       t += dt;
       const now = inCar();
-      if (wasIn && !now && cur && cur.g.travel && cur.g.travel.needCar) interrupt('exit');
+      // שורה אחרונה של שיחת טלפון ממשיכה גם ברגל — אחרת היא נשמעת שוב מההתחלה (m23.01)
+      if (wasIn && !now && cur && cur.g.travel && cur.g.travel.needCar && !(cur.g.kind === 'call' && !cur.g.rest.length)) interrupt('exit');
       wasIn = now;
       for (const g of queue) if (g.travel && g.arrivedAt == null) g.travel.eta.update(dt);
       if (cur) {

@@ -4,6 +4,7 @@
 // השלד (קו החוף, האי, הנהר, הגבעות, אזורים שטוחים) מוגדר כאן — מקור אמת אחד לגובה ולמים.
 
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
+import { siteHeight } from './homesite.js'; // המגרש של בית השכן
 import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
 
 export const WORLD_SEED = 7310;
@@ -618,6 +619,7 @@ function heightCalc(k) {
   }
   if (hr) for (let i = 0; i < hrN; i++) h += (_sy[i] - h) * _sw[i];
   _hv[k] = h;
+  if (x > 3325 && x < 3360 && z > 810 && z < 852) _hv[k] = siteHeight(x, z, _hv[k]); // המגרש של בית השכן (homesite.js) — אחרי דרך הגבעה
 }
 // שיפוע (מטר למטר) — לבדיקות ולשדה הכיוונים של הגבעות
 export function gradAt(x, z, e = 4) {

@@ -35,7 +35,7 @@ export function createLeaves(places, env, add) {
   const list = []; for (const pl of places) for (const d of pl.doors) if (!d.hidden && d.draw !== false) { const y = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), a = Math.atan2(-d.nx, d.nz); for (const s of [-1, 1]) list.push({ d, s, y, a, h: d.kind === 'bay' ? 3.5 : 2.62 }); }
   if (!list.length) return null;
   const geo = new THREE.BoxGeometry(1, 1, 0.05), mat = new THREE.MeshStandardMaterial({ color: 0x9fc4d4, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.55 }); mat.name = 'rooms-entrance-leaf';
-  const im = new THREE.InstancedMesh(geo, mat, 24), o = new THREE.Object3D(); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.userData.shadow = false; im.userData.tcShadowSet = true; im.name = 'rooms-entrance-leaves'; add(im);
+  const im = new THREE.InstancedMesh(geo, mat, 24), o = new THREE.Object3D(); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.userData.shadow = false; im.userData.tcShadowSet = true; im.name = 'rooms-entrance-leaves'; im.renderOrder = 3; add(im); // אחרי התמונה של הפנים (shared/see_through.js: 2.5)
   let key = '', rest = 0;
   return {
     update(x, z, held) {
