@@ -246,7 +246,8 @@ export default defineConfig({
             { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
             { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
             // השמע והכלכלה — מחוץ ל-game, שעבר 1.3 מ"ב כשנוספו רחבת הקניון והדיג. קבוצה סגורה: הם לא מייבאים אף קובץ של game, ולכן אין מעגל
-            { name: 'audio', test: /src[\\/](systems[\\/](audio|economy)[\\/]|core[\\/]interior_(offload|pack)\.js$)/, priority: 6 },
+            // מפענח ההקלטות (data/voices/decode.js) חייב להיות כאן: כשהוא נשאר ב-game נוצר מעגל, decodeVoice הוא null, ואף הקלטה לא מתנגנת — בלי שום שגיאה (tests/audio/recorded.mjs)
+            { name: 'audio', test: /(src[\\/](systems[\\/](audio|economy)[\\/]|core[\\/]interior_(offload|pack)\.js$)|data[\\/]voices[\\/]decode\.js$)/, priority: 6 },
           ],
         },
       },
