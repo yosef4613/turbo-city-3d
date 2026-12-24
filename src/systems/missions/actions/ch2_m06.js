@@ -48,6 +48,7 @@ const uncover = {
     if (E.pos().vid) player(E).exit();
     if (E.api('traffic').clearArea) E.api('traffic').clearArea(a.x, a.z, 8);
     st.vid = E.ensureRole(M, s.role, { x: a.x, z: a.z });
+    E.makeRoom(a, st.vid);
     if (st.vid) V.teleport(st.vid, a);
     st.g = sceneGroup(E, 'story-cover');
     st.m = sheet(specOf(E, st.vid));

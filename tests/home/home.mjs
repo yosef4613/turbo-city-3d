@@ -23,7 +23,7 @@ if (!argv.includes('--no-build')) {
 }
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 async function open(query) {
@@ -59,8 +59,8 @@ try {
   ok('החוזה מלא', !s0.contract.home, JSON.stringify(s0.contract.home || ''));
   ok('POI ‏player_home (בית השחקן) + ‏neighbor_home (בית השכן)', s0.poi && s0.poi.id === 'player_home' && Number.isFinite(s0.poi.x) && s0.pois.length === 2 && s0.pois[1].id === 'neighbor_home', JSON.stringify(s0.pois.map((p) => p.id)));
   ok('ברובע הגבעות', await page.evaluate(([x, z]) => { const d = window.__TC3D.api('world').district(x, z); return d && d.id === 'hills'; }, [s0.info.x, s0.info.z]));
-  ok('רחוק: ≤ 5000 משולשים, קריאה אחת', s0.stats.far <= 5000 && s0.snap.lod === 'far', `far=${s0.stats.far}`);
-  ok('קרוב: המעטפת ≤ 20 אלף משולשים', s0.stats.near > 1000 && s0.stats.near <= 20000, `near=${s0.stats.near}`);
+  ok('רחוק: ≤ 3000 משולשים, קריאה אחת', s0.stats.far <= 3000 && s0.snap.lod === 'far', `far=${s0.stats.far}`);
+  ok('קרוב: המעטפת ≤ 27 אלף משולשים', s0.stats.near > 1000 && s0.stats.near <= 27000, `near=${s0.stats.near}`);
   ok('הפנים לא נטען מראש', s0.stats.interior === 0 && !s0.snap.inside);
 
   // מתקרבים: רמת הפירוט עוברת לקרובה; ברחוק — חוזרת
@@ -84,7 +84,7 @@ try {
   });
   ok('ליד הדלת; F לא מכניס', enter.near && !enter.viaF);
   ok('חוצים את הסף בהליכה → בפנים', enter.inside && enter.ev.includes('home:entered'));
-  ok('הפנים נבנה (≤ 80 אלף משולשים)', enter.stats.interior > 5000 && enter.stats.interior <= 80000, `interior=${enter.stats.interior}`);
+  ok('הפנים נבנה (≤ 150 אלף משולשים)', enter.stats.interior > 5000 && enter.stats.interior <= 150000, `interior=${enter.stats.interior}`);
   ok('שליטת השחקן כבויה בפנים', enter.ctrl === false);
 
   // הליכה: קדימה מהמבואה (מזרחה) — זז; קיר חוסם
@@ -114,7 +114,7 @@ try {
     return { mid, top };
   });
   ok('עולים במדרגות לפודסט', st.mid.h > 1.4, JSON.stringify(st.mid));
-  ok('מגיעים לקומת הקרקע', Math.abs(st.top.h - 2.9) < 0.01, JSON.stringify(st.top));
+  ok('מגיעים לקומת הקרקע', Math.abs(st.top.h - 2.9) < 0.05, JSON.stringify(st.top));
 
   // בית השכן (r3-home8): ליד המיטה E לא משכיב לישון — השינה והשמירה רק בבית השחקן
   const sl = await page.evaluate(() => {

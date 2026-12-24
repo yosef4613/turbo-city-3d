@@ -121,6 +121,15 @@ const SCN = {
       S.drive(24); S.look(6); P.exit(); S.f(4); V.despawn(id);
     }
   } },
+  // בריכת הדיג: מגיעים מהכביש, הביתן והדוכן נטענים, והולכים על המזח; ואז אותו דבר בלילה, ובנמל — שולחן המיון (מכונה 86)
+  pond: { tod: 12, run: async () => {
+    const S = window.__NC, P = S.A('player'), wait = () => new Promise((r) => setTimeout(r, 60)); S.foot();
+    for (const [n, x, z, h, far] of [['pond', 1245.9, 1017, -Math.PI / 2, [1330, 1017]], ['night', 1245.9, 1017, -Math.PI / 2, [1330, 1017]]]) {
+      S.ph(n + ' far'); if (n === 'night') S.T.setTime(22); P.teleport(far[0], far[1], -Math.PI / 2); S.f(20); await wait();
+      S.ph(n + ' walk'); for (let k = 0; k <= 6; k++) { P.teleport(far[0] + ((x - far[0]) * k) / 6, far[1] + ((z - far[1]) * k) / 6, h); S.f(8, 5); await wait(); }
+      S.ph(n + ' at'); S.look(8, 6); const F = S.A('fishing'); if (F.load) await F.load(); S.f(6); S.ph(n + ' fish'); S.note('דיג: ' + F.start()); await wait(); S.f(60, 4); await wait(); S.f(20, 4); F.stop(); S.f(6);
+    }
+  } },
   // נזק: שקעים, עשן, אש ורכב הרוס
   damage: { tod: 12, run: async () => {
     const S = window.__NC, V = S.A('vehicles'), P = S.A('player'), id = S.car('sport'); V.setDamageMul(id, 5); S.f(2);

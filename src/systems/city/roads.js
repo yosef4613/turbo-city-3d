@@ -5,7 +5,7 @@ import { BAY_L, BAY_W, PARK_END, PARK_IN, STOP_GAP, busStops, parkSide } from '.
 import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
-import { farFromWater, isWater as terrainWater } from '../../shared/terrain.js';
+import { farFromWater, isWater as terrainWater, onHillBank } from '../../shared/terrain.js';
 import { TB } from '../../shared/bigbridges.js';
 import { drain } from '../../shared/slice.js';
 import { hypot2 } from '../../shared/hypot.js';
@@ -403,7 +403,9 @@ export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאו
       const a = ss[i], b = ss[i + 1];
       // (סבב 5) על מבנה גשר — כל 8 מ' (הפרופיל חלק: קשתות ברדיוס 300 מ', סטייה של 3 ס"מ; הפיזיקה — כל 2 מ'); מאזן את המעקות
       // והעמודים הנוספים של הגישות הגבוהות
-      const nseg = Math.max(1, Math.ceil((b - a) / (q.struct && !q.quay ? 8 : q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
+      const bank = (t) => { const p = at(q.pts, q.arcS, a + (b - a) * t); return onHillBank(p[0], p[1]); };
+      const hill = !q.e.bridge && (bank(0) || bank(0.5) || bank(1)); // סוללה: הקרקע מתעקלת — כל 3 מ'
+      const nseg = Math.max(1, Math.ceil((b - a) / (hill ? 3 : q.struct && !q.quay ? 8 : q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
       for (let k = 0; k < nseg; k++) out.push(a + ((b - a) * k) / nseg);
     }
     out.push(s1);
@@ -777,6 +779,7 @@ function bankRails(q, g, env, ctx, poiPts) {
       g.beam(a[0], a[1] - 0.1, a[2], a[0], a[1] + 0.9, a[2], 0.1, postC, par);
       if (i + 2 >= pts.length || !pts[i + 2]) g.beam(b[0], b[1] - 0.1, b[2], b[0], b[1] + 0.9, b[2], 0.1, postC, par);
       if (!env.addCollider) continue;
+      if (env.railEnds) { if (!pts[i - 1]) env.railEnds.push({ x: a[0], z: a[2], y: a[1], e: q.e.id, bank: true }); if (!pts[i + 2]) env.railEnds.push({ x: b[0], z: b[2], y: b[1], e: q.e.id, bank: true }); } // bridges.js, gores
       const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / BANK_PIECE));
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n;
@@ -1337,7 +1340,8 @@ function line(q, g, env, off, w, dash, gap, colr, r0 = null, r1 = null) {   // r
       const lf = fc <= 0.5 ? fc * 2 : fc * 2 - 1; // האלכסון של החצי שהקו עליו
       if (ta < lf - 0.02 && tb > lf + 0.02) { piece(a, b, ta, lf); piece(a, b, lf, tb); } else piece(a, b, ta, tb);
       // (r2-roads-clean) הסף 3.5 ס"מ → 6 מ"מ: הקו מורם 1.5 ס"מ בלבד, ובפיתול של 1.5–3.5 ס"מ הוא שקע מתחת לאספלט
-    } else if (Math.abs(a.yl - a.yr - (b.yl - b.yr)) * fc * (1 - fc) > 0.006 && ta < fc - 0.02 && tb > fc + 0.02) { piece(a, b, ta, fc); piece(a, b, fc, tb); } else piece(a, b, ta, tb);
+      // (r5) גם עיקול בעלייה "מפתל" את הקטע: הקו שחוצה את האלכסון בדרך הגבעה שקע עד 1.2 ס"מ מתחת לאספלט
+    } else if ((Math.abs(a.yl - a.yr - (b.yl - b.yr)) + Math.abs(a.tx * b.tz - a.tz * b.tx) * q.hw * Math.abs(b.yl + b.yr - a.yl - a.yr) / span) * fc * (1 - fc) > 0.006 && ta < fc - 0.02 && tb > fc + 0.02) { piece(a, b, ta, fc); piece(a, b, fc, tb); } else piece(a, b, ta, tb);
   };
   // (r2-roads-clean) בקצה שנגמר בצומת הקו נעצר מטר לפני הפה — לא נכנס לקו העצירה / למעבר החצייה שעל הזרוע
   const inA = q._inA || 0, inB = q._inB || 0;

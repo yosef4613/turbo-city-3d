@@ -28,8 +28,9 @@ export function createNav() {
       const vx = bx - ax, vy = by - ay;
       const along = vx * dx + vy * dy;
       if (along <= 2) continue;
-      const across = Math.abs(vx * dy - vy * dx);
-      const d = along + across * 2.2;
+      // הצידה: הרווח בין הקצוות, לא בין המרכזים — כפתור רחב שנמצא ממש מתחת לא מדולג (המרכז רק שובר שוויון)
+      const across = Math.abs(vx * dy - vy * dx), gap = Math.max(0, across - (dy ? a.width + b.width : a.height + b.height) / 2);
+      const d = along + gap * 2.2 + Math.min(across, 60) * 0.25;
       if (d < bd) { bd = d; best = e; }
     }
     if (best) focus(best);

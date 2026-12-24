@@ -98,6 +98,20 @@ function followers(W, E, lead, types) {
 const lowQ = (E) => quiet(() => E.api('render').quality()) === 'low';
 function thin(W, E, d) { const T = E.api('traffic'), was = quiet(() => T.density()); quiet(() => T.setDensity(d)); const Q = E.api('police'); quiet(() => { Q.setEnabled(false); if (Q.clear) Q.clear('convoy'); }); // בשיירה — בלי מרדף משטרה על נגיעה
   let on = true; const back = () => { if (!on) return; on = false; if (Number.isFinite(was)) quiet(() => T.setDensity(was)); quiet(() => Q.setEnabled(true)); }; W.onEnd(back); return back; }
+// המשאית נפלה למים (פינתה רחב מדי ליד גשר, נדחפה): מוציאים אותה אל המקום היבש האחרון על הכביש, והשיירה ממשיכה. קודם — "הרכב הושבת" ונכשלים
+function dryOut(M, s, st, E, v, dt) {
+  if (st.undip > 0 && (st.undip -= dt) <= 0) dip(E, false, 500);
+  const tm = quiet(() => V(E).telemetry(st.vid)) || {};
+  if (!tm.inWater) {
+    st.wet = 0; if ((st.dt = (st.dt || 0) - dt) < 0 && E.pos().vid === st.vid) { st.dt = 1; const q = E.env().net.nearest(v.x, v.z, { maxDist: 9 }); if (q && !q.bridge) { st.dry = st.dry2; st.dry2 = { x: q.x, z: q.z, heading: Math.cos(q.heading - v.heading) < 0 ? q.heading + Math.PI : q.heading }; } }
+    return false;
+  }
+  if ((st.wet = (st.wet || 0) + dt) < 0.9) return true;
+  st.wet = 0; const r = REAL.roadNear(E, v) || v, q = st.dry || st.dry2 || { x: r.x, z: r.z, heading: r.heading || 0 };
+  dip(E, true, 150); V(E).teleport(st.vid, q); V(E).repair(st.vid); if (E.pos().vid !== st.vid) quiet(() => P(E).enter(st.vid, true)); st.undip = 0.35;
+  if (!st.wetSaid && s.onWater) { st.wetSaid = true; E.say(M, s.onWater); }
+  return true;
+}
 const CONVOY = ['tow', 'ambulance', 'pickup', 'taxi'];
 const g_convoy = {
   wantsInteract: () => true,
@@ -108,6 +122,7 @@ const g_convoy = {
   },
   tick(M, s, st, E, dt) {
     const W = st.W, p = E.pos(), v = V(E).get(st.vid); st.C.tick(dt); st.t += dt; rideAlong(st, E);
+    if (v && dryOut(M, s, st, E, v, dt)) return null;
     if (!v || (v.damage || 0) >= 0.99) return { fail: 'wrecked' };
     if ((st.rt = (st.rt || 0) - dt) < 0) { st.rt = 1; st.dl = left(E, v, st.to); }
     if (st.phase === 'roll') {
@@ -245,11 +260,9 @@ const g_finale = {
   wantsInteract: () => false,
   enter(M, s, st, E) {
     const W = (st.W = world(M, E)), f = site(E, 5); st.phase = 'arrive'; st.t = 0; st.cam = createCam(E); lock(E, true); cine(true); dip(E, true, 200); if (s.hour) setTod(E, s.hour); hideParked(W, E);
-    const G = quiet(() => E.api('growth').site()) || {}, top = (Number.isFinite(G.towerTop) ? G.towerTop : floorY(E, f, 18, -42, 58, -18) + 32) + 0.02, a = rel(f, 21.6, -19.6); st.at = { x: a.x, z: a.z, h: f.h - 0.72, y: top };
+    const G = quiet(() => E.api('growth').site()) || {}, top = (Number.isFinite(G.towerTop) ? G.towerTop : floorY(E, f, 18, -42, 58, -18) + 32) + 0.02, a = rel(f, 20.3, -31); st.at = { x: a.x, z: a.z, h: f.h - 1.38, y: top }; // הצד השמאלי של הגג: בפינה הקדמית עומדת עמודת המדרגות של המגדל (city/growth/facades.js), והמצלמה הייתה בתוכה
     if (E.pos().vid) quiet(() => P(E).exit()); const v = W.mem.truck && V(E).get(W.mem.truck), q = atSite(f, 27, -9.5, Math.PI / 2); if (!v) W.mem.truck = W.car('truck', q); else V(E).teleport(W.mem.truck, q); quiet(() => V(E).setLights(W.mem.truck, true));
     const d = rel(f, 36, -12.5); quiet(() => P(E).teleport(d.x, d.z, f.h)); st.yo = { x: a.x, y: top, z: a.z, heading: st.at.h, speed: 0 }; quiet(() => P(E).puppet(st.yo)); const z = rel(st.at, 1.35, 0.1); W.npc('zeev', { x: z.x, z: z.z, y: top, h: st.at.h - 0.12 }); st.z = z;
-    // מעקה בקצה הגג
-    const g = new THREE.Group(), b = new Boxes(); g.position.set(f.x, top, f.z); g.rotation.y = -f.h; b.add(40, 0.07, 0.07, 38, 1.02, 18.25, '#c9ced2').add(40, 0.05, 0.05, 38, 0.55, 18.25, '#c9ced2').add(0.07, 0.07, 23.6, 18.2, 1.02, 30, '#c9ced2').add(0.05, 0.05, 23.6, 18.2, 0.55, 30, '#c9ced2'); for (let i = 0; i <= 16; i++) b.add(0.06, 1.05, 0.06, 18.2 + i * 2.48, 0, 18.25, '#9aa4ab'); for (let i = 1; i <= 9; i++) b.add(0.06, 1.05, 0.06, 18.2, 0, 18.25 + i * 2.6, '#9aa4ab'); g.add(b.mesh()); g.userData.at = { x: a.x, z: a.z }; W.root.add(g); st.rail = g;
   },
   lights(st, E, s) {
     // אורות הצי בעיר: נקודות צהובות שזזות על הכבישים (ציור אחד)
@@ -274,7 +287,7 @@ const g_finale = {
     return st.phase === 'fin' && (!st.wait || st.t > 240) ? 'done' : null;
   },
   target: () => null, objective: (M, s) => s.objective,
-  exit(M, s, st, E) { st.off = true; quiet(() => P(E).puppet(null)); st.W.gone('zeev'); if (st.rail) disposeTree(st.rail); st.cam.end(); if (st.lf) st.lf(); if (st.lo) disposeTree(st.lo); cine(false); lock(E, false); dip(E, false, 500); },
+  exit(M, s, st, E) { st.off = true; quiet(() => P(E).puppet(null)); st.W.gone('zeev'); st.cam.end(); if (st.lf) st.lf(); if (st.lo) disposeTree(st.lo); cine(false); lock(E, false); dip(E, false, 500); },
 };
 link({ rows, gate });
 export const HANDLERS = { g_tow, g_convoy, g_gate, g_parade, g_finale };
