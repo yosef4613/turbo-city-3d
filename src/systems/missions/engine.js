@@ -240,19 +240,37 @@ export function createEngine(ctx, story, acts) {
     return vid;
   }
 
-  function cleanupVehicles(m) {
+  // keep — המשימה הצליחה: רכב שעומד קרוב לשחקן לא נעלם מול העיניים (m13: הרכב האפור). הוא חונה, ומוסר כשמתרחקים
+  const parked = new Set();
+  function linger(vid, keep) {
+    const v = keep && vehicle(vid), p = pos || readPos();
+    if (!v || Math.abs(v.speed || 0) > 1.5 || Math.hypot(v.x - p.x, v.z - p.z) > 60 || parked.size >= 4) return false;
+    try { const V = api('vehicles'); V.setControls(vid, { brake: 1, handbrake: 1 }); if (v.driver !== 'none') V.setDriver(vid, 'none'); } catch { return false; }
+    parked.add(vid);
+    return true;
+  }
+  function parkedTick() {
+    const p = pos || readPos();
+    for (const vid of parked) {
+      const v = vehicle(vid);
+      if (!v || p.vid === vid) { parked.delete(vid); continue; } // השחקן לקח אותו — שלו
+      if (Math.hypot(v.x - p.x, v.z - p.z) > 110) { parked.delete(vid); api('vehicles').despawn(vid); }
+    }
+  }
+  function cleanupVehicles(m, keep) {
     const V = api('vehicles');
     const pv = (pos || readPos()).vid;
     for (const vid of m.npcs) {
       if (vid === pv) continue;
-      if (trafficAi.has(vid)) { api('traffic').release(vid); trafficAi.delete(vid); }
-      V.despawn(vid);
+      const ai = trafficAi.has(vid); // רכב שהושאל מהתנועה — לא נשאר חונה
+      if (ai) { api('traffic').release(vid); trafficAi.delete(vid); }
+      if (ai || !linger(vid, keep)) V.despawn(vid);
     }
     m.npcs = [];
     for (const [role, vid] of Object.entries(m.vehicles)) {
       if (vid === pv || !vehicle(vid)) continue;
       // רכב שהשחקן כבר נהג בו נשאר במקום (אולי ירצה לחזור אליו); רכב שלא נגעו בו — מוסר
-      if (!m.touched.has(vid)) V.despawn(vid);
+      if (!m.touched.has(vid) && !linger(vid, keep)) V.despawn(vid);
       delete m.vehicles[role];
     }
   }
@@ -638,6 +656,7 @@ export function createEngine(ctx, story, acts) {
     if (n < 1) return s;
     const o = { ...s };
     if (Number.isFinite(s.time)) o.time = Math.round(s.time * (1 + 0.25 * n));
+    if (Number.isFinite(s.timeLimit)) o.timeLimit = Math.round(s.timeLimit * (1 + 0.25 * n));
     if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); o.hurt = 1 / (1 + 0.5 * n); }
     return o;
   }
@@ -815,12 +834,14 @@ export function createEngine(ctx, story, acts) {
     return best ? `קרוב אליך: ${best.def.title} · ${Math.max(100, Math.round(Math.sqrt(bd) / 100) * 100)} מ'` : 'העיר פתוחה · עבודות בטלפון (P)';
   }
   let storyNextShown = null;
+  // הכותרת הקטנה אומרת מה זה: עבודה קרובה היא לא "הבא בסיפור"; ואחרי סוף הסיפור השורה נשארת — כדי שהשחקן ידע מה לעשות
+  const storyHead = (n, txt) => (!n ? 'העיר ממשיכה' : txt === freeText() ? 'בינתיים' : 'הבא בסיפור');
   function syncStoryNext() {
-    const txt = M || retry ? '' : storyNextText(storyNext());
+    const n = storyNext(), txt = M || retry ? '' : n ? storyNextText(n) : done.has(mainLast) ? freeText() : '';
     if (txt === storyNextShown) return;
     storyNextShown = txt;
     const U = api('ui');
-    if (U && typeof U.storyNext === 'function') U.storyNext(txt || null);
+    if (U && typeof U.storyNext === 'function') U.storyNext(txt || null, txt ? storyHead(n, txt) : null);
   }
 
   function syncStartMarkers() {
@@ -996,8 +1017,17 @@ export function createEngine(ctx, story, acts) {
     api('ui').fade(false, 500);
   }
 
+  // שעון לפי הדרך: timePer {mps, spare, min, max} — שניות לנהג איטי (mps מ/ש) מהמקום שבו יוסף עכשיו, ועוד spare. בלי מסלול — timeLimit הרגיל
+  function timed(s) {
+    const t = s && s.timePer; if (!t) return s;
+    try {
+      const p = readPos(), q = place(s.poi || s.at, 'road'), r = env().net.route({ x: p.x, z: p.z }, { x: q.x, z: q.z }); if (!r || r.length < 2) return s;
+      const X = (c) => (Array.isArray(c) ? c : [c.x, c.z]); let L = 0; for (let k = 1; k < r.length; k++) { const a = X(r[k - 1]), b = X(r[k]); L += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+      return { ...s, timeLimit: Math.min(t.max, Math.max(t.min, Math.ceil((L / t.mps + t.spare) / 15) * 15)) };
+    } catch { return s; }
+  }
   function enterStep(i) {
-    const s = eased(M.def, M.def.steps[i]);
+    const s = eased(M.def, timed(M.def.steps[i])); // קודם השעון לפי הדרך, ואז ההקלה אחרי שני כישלונות
     M.index = i;
     M.step = s;
     M.exited = false;
@@ -1295,7 +1325,7 @@ export function createEngine(ctx, story, acts) {
       delete resume[def.id];
       delete readyAt[def.id];
       runActions(def.done, def.id);
-      cleanupVehicles(m);
+      cleanupVehicles(m, true);
       clearMissionUi();
       side.completed(def, m.lastResult);
       if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
@@ -1431,7 +1461,7 @@ export function createEngine(ctx, story, acts) {
     const n = storyNext();
     if (n) {
       if (n.state === 'ready' && !n.call && Number.isFinite(n.x)) api('ui').setGps({ x: n.x, z: n.z, kind: 'user', label: n.title });
-      comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : 'הבא בסיפור: ' + storyNextText(n), { ms: 4500 });
+      comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : `${storyHead(n, storyNextText(n))}: ${storyNextText(n)}`, { ms: 4500 });
       return false;
     }
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
@@ -1514,7 +1544,7 @@ export function createEngine(ctx, story, acts) {
     laterTick(dt);
     if (flowOn && !cutting) { flow.tick(dt); goalsT += dt; if (goalsT >= 0.25) { goals.tick(goalsT); goalsT = 0; } }
     retryTick(p);
-    if (++availTick >= 30) { availTick = 0; refreshAvailability(); checkPrompt(p); hillHint(p); }
+    if (++availTick >= 30) { availTick = 0; if (parked.size) parkedTick(); refreshAvailability(); checkPrompt(p); hillHint(p); }
     if (M && (++uiTick >= 15 || M.dirty)) {
       uiTick = 0;
       M.dirty = false;
@@ -1763,7 +1793,9 @@ export function createEngine(ctx, story, acts) {
       if (!id || (M && M.id === id)) def = M ? M.def : null;
       if (!def && id) { const o = offers.find((x) => x.id === id); def = defOf(id) || (o && o.def) || null; }
       if (!def) return null;
-      const b = missionBrief(def, { placeName });
+      // שלב עם שעון לפי הדרך: בכרטיס — אותו זמן שעל המסך
+      const cur = M && M.def === def ? M : null, d2 = def.steps && def.steps.some((q) => q && q.timePer) ? { ...def, steps: def.steps.map((q, k) => (cur && cur.step && cur.index === k ? cur.step : timed(q))) } : def;
+      const b = missionBrief(d2, { placeName });
       if (M && M.def === def) { b.active = true; b.index = Math.max(0, M.index); }
       return b;
     },

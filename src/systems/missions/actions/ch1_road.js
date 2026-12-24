@@ -168,7 +168,8 @@ export const HOOKS = {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
-        if ((still || cops) && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים, ובלי משטרה מאחור
+        if (still && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים
+        if (cops && (b.show || b.fork || b.clear)) continue; // כוכב אחד (רמזור אדום): האירוע מחכה, והשיחות שאחריו ממשיכות (קודם — 103 שנ' שתיקה ב-m12). clear — שורה שאומרת שהמשטרה כבר הלכה
         if (!fits(b, E, M)) continue;
         const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
         if (!due) break; // לפי הסדר

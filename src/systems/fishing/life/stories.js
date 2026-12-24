@@ -1,7 +1,8 @@
 // שלושת סיפורי הדיג הם סיפורי צד רגילים (data/story/side/fishing_*.json, מנוע מכונה 79). כאן רק: מתי כל אחד נפתח
 // (כשהשחקן כבר דג מספיק — דגל כללי '@g:<id>_ready'), אילו הושלמו, והמחברת של נסים ליומן.
-export function createStories({ call, data, state }) {
-  const opened = (o) => { const S = state(); return S.counts.total >= (o.total || 0) && S.counts.pond >= (o.pond || 0); };
+export function createStories({ call, data, state, licence }) {
+  // licence — רישיון שבלעדיו אי אפשר לסיים את הסיפור (נסים שולח לים העמוק)
+  const opened = (o) => { const S = state(); return S.counts.total >= (o.total || 0) && S.counts.pond >= (o.pond || 0) && (!o.licence || licence(o.licence)); };
   const done = (id) => !!call('missions', 'isDone', 'ss_' + id);
   return {
     check() {

@@ -209,10 +209,13 @@ try {
     if ((await ev(() => window.__TC3D.api('fishing').journal().counts.total)) < 8) for (let i = 0; i < 8; i++) await land(i < 3 ? 'FS-LK-02' : 'FS-SE-03');
     await ev(() => window.__TC3D.api('core').setTime(9, 3)); await step(120);
     const M = () => ev(() => window.__TC3D.api('missions').active());
+    if ((await ev(() => window.__TC3D.api('fishing').licence('FISH-OFF'))) !== 'owned') { // נסים שולח לים: הסיפור שלו מחכה לרישיון העמוק
+      ok('בלי רישיון עמוק הסיפור של נסים עוד לא נפתח', !(await ev(() => window.__TC3D.api('fishing').lifeTest.stories())).find((s) => s.id === 'fish_nissim').ready);
+      await ev(() => window.__TC3D.api('fishing').grantLicence('FISH-OFF')); await step(120); }
     const reg = await ev(() => window.__TC3D.api('fishing').lifeTest.stories());
     { const k = await ev(() => { window.__TC3D.step(120); return window.__TC3D.api('missions').available().map((a) => a.kind); });
       ok('עם סיפורי הדיג: עד 3 סיפורים, ושאר ההצעות כרגיל (סיפור + 4)', k.filter((q) => q === 'side').length >= 1 && k.filter((q) => q === 'side').length <= 3 && k.filter((q) => q !== 'side').length <= 5, k.join(',')); }
-    ok('סיפור נסים והמטבח נפתחו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').ready && reg.find((s) => s.id === 'fish_kitchen').ready, JSON.stringify(reg));
+    ok('סיפור נסים (עם רישיון עמוק) והמטבח נפתחו אחרי תפיסות', reg.find((s) => s.id === 'fish_nissim').ready && reg.find((s) => s.id === 'fish_kitchen').ready, JSON.stringify(reg));
     // מריצים משימה עד הסוף: שיחות — advance, תפיסות — land, נסיעות — קפיצה ליעד
     const run = async (id, catches, shots = {}) => {
       await ev((i) => { window.__TC3D.api('missions').abort(); window.__TC3D.api('missions').start(i); window.__TC3D.step(30); }, id);

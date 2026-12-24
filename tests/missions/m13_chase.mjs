@@ -27,7 +27,7 @@ for (const i of only) {
       const vv = P.vehicle(); if (!vv) { free(); I.tap('use'); T.step(60); t += 60; continue; }
       const c = V.get(vv), sp = c.speed || 0, g = G();
       if (/mini_spy/.test(ph)) { if (!path) setPath(road, 'road');
-        const hinted = !a.target; if (hinted && Math.abs(W(c.heading - (last ?? c.heading))) < 0.01) look = 1; key('lookBack', !!look && hinted); }
+        const hinted = /תציץ/.test(a.objective || ''); if (hinted && Math.abs(W(c.heading - (last ?? c.heading))) < 0.01) look = 1; key('lookBack', !!look && hinted); }
       else { key('lookBack', false); const p13 = T.m13path || window.__TC3D.m13path; if (p13 && src !== p13) { setPath(p13, p13); } }
       last = c.heading;
       if (!path) { T.stepOnly(2); t += 2; continue; }

@@ -230,7 +230,7 @@ export function createInteriors(ctx, places) {
       buildMs = Math.round(performance.now() - t0);
       ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
       const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
-      ov.close(wait);
+      ov.close(wait); if (state !== 'in') return true; // יצאו כבר בזמן הפריימים הראשונים
       ctx.emit('growth:interior', { place: pl.id, stage: pl.stage, inside: true, ms: buildMs, tris: K.stats().tris });
       setTimeout(() => { if (state === 'in') toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד שולחן או כלי', 'garage', 5200); }, wait + 300);
       return true;

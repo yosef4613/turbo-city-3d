@@ -350,7 +350,8 @@ export function createComms(env) {
     tick(dt) {
       t += dt;
       const now = inCar();
-      if (wasIn && !now && cur && cur.g.travel && cur.g.travel.needCar) interrupt('exit');
+      // שורה אחרונה של שיחת טלפון ממשיכה גם ברגל — אחרת היא נשמעת שוב מההתחלה (m23.01)
+      if (wasIn && !now && cur && cur.g.travel && cur.g.travel.needCar && !(cur.g.kind === 'call' && !cur.g.rest.length)) interrupt('exit');
       wasIn = now;
       for (const g of queue) if (g.travel && g.arrivedAt == null) g.travel.eta.update(dt);
       if (cur) {

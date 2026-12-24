@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headingOf, pointAlong, runLengths } from '../roadnet.js';
 import { D, clamp, smooth, fwdX, fwdZ, rightX, rightZ, createSeq, createCam, cine, linesOf, npcPath, showMeter, stage, sfx, lockPlayer, REAL } from './ch34_kit.js';
+import { cityBlocks } from './ch4_container.js';
 import { bx, cy, part, merged, createRail, smoothPath, paperMesh, litMat, linger, straight } from './ch3_chase.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -142,6 +143,12 @@ function bridgeWay(M, s, st, E, dt, level) {
 function bridgeEnd(E, st) { if (st.jump && st.jump.cam) st.jump.cam.end(); E.api('ui').removeMarker('ch4:bridge'); }
 
 // ================= שלב 1: לברוח =================
+// ניידת שרואה את השחקן: עד 60 מ' — תמיד; עד 150 מ' — כשאין בניין ביניהם
+function copNear(E, p) {
+  const a = { x: p.x, y: (p.y || 0) + 1.3, z: p.z };
+  return E.api('vehicles').list().some((v) => { if (!/^police/.test(v.type)) return false; const d = D(v, p); return d < 60 || (d < 150 && !cityBlocks(E, a, { x: v.x, y: (v.y || 0) + 1.3, z: v.z })); });
+}
+const SHAKE = 25; // שנ' — תקרה: ניידת סיור שבמקרה באזור לא תוקעת את המשימה
 let TRIES = 0; // ניסיונות שלא הצליחו — כבר בניסיון החוזר כוכב אחד ובלי מחסום, ומהשלישי הניידות מאבדות אותך מהר יותר
 const mall_escape = {
   enter(M, s, st, E) {
@@ -154,8 +161,13 @@ const mall_escape = {
     st.from = 0; // הקצה שממנו נכנסו: -1 מערב, 1 מזרח
     st.hidden = 0;
   },
+  // "ניתקת אותם" — רק כשבאמת אין ניידת מול העיניים. עד אז: 'mini_shake', "התרחק מהניידות"
   lose(M, s, st, E, how) {
     if (st.phase === 'mini_lost') return;
+    if (how !== 'solve' && st.phase !== 'mini_shake' && copNear(E, E.pos())) {
+      st.phase = 'mini_shake'; st.how = how; st.shT = 0; st.shC = 0; if (how !== 'away') E.api('police').clear('mission');
+      showMeter('m18', null); E.api('ui').removeMarker('ch4:parking'); E.stepChanged(M); return;
+    }
     st.phase = 'mini_lost';
     st.req = null;
     TRIES = 0;
@@ -173,6 +185,11 @@ const mall_escape = {
     if (st.phase === 'mini_lost') {
       if (st.say16 && (calm || st.lt > 6)) { st.say16 = false; say(E, M, s, 'm18.16', 'msg', () => { st.told = true; }); }
       st.lt += dt; return (st.told && st.lt > 2) || st.lt > 12 ? 'done' : null; }
+    if (st.phase === 'mini_shake') { // שתי ניידות המחסום (או רודפת) עוד לפנינו
+      st.shT += dt; if ((st.shC -= dt) > 0) return null; st.shC = 0.4; dryCar(E, p);
+      if (st.shT > SHAKE || !copNear(E, p)) mall_escape.lose(M, s, st, E, st.how);
+      return null;
+    }
     const level = POL.wanted() || 0;
     // הניידות לא מרסקות: בזמן הבריחה הרכב של יוסף ניזוק רק ברבע
     if (p.vid && st.soft !== p.vid) { if (st.soft) V.setDamageMul(st.soft, 1); st.soft = p.vid; V.setDamageMul(p.vid, 0.25); }
@@ -211,21 +228,21 @@ const mall_escape = {
   },
   manual(M, s, st, E, name) {
     if (name !== 'solve') return false;
-    if (st.phase !== 'mini_lost') mall_escape.lose(M, s, st, E, 'mall');
+    if (st.phase !== 'mini_lost') { E.api('police').clear('mission'); mall_escape.lose(M, s, st, E, 'solve'); }
     else { st.told = true; st.lt = 99; }
     return true;
   },
-  save: (st) => ({ lost: st.phase === 'mini_lost' }),
-  restore(M, s, st, E, data) { if (data && data.lost) mall_escape.lose(M, s, st, E, 'mall'); },
+  save: (st) => ({ lost: st.phase === 'mini_lost' || st.phase === 'mini_shake' }),
+  restore(M, s, st, E, data) { if (data && data.lost) { E.api('police').clear('mission'); mall_escape.lose(M, s, st, E, 'solve'); } },
   target(M, s, st, E) {
-    if (st.phase === 'mini_lost') return null;
+    if (st.phase === 'mini_lost' || st.phase === 'mini_shake') return null;
     const p = E.pos(), q = TO(p);
     // בחוץ: הכניסה הקרובה; בפנים: היציאה שבצד השני
     const west = q.t < (T0 + T1) / 2;
     const way = st.from || st.gate; // הגיעו לשער: היעד עובר מיד ליציאה השנייה (מי שעצר בעיגול שלפני השער נתפס שם)
     return { ...(way ? FAR(way) : GATE(west ? -1 : 1)), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
   },
-  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
+  objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.phase === 'mini_shake' ? 'התרחק מהניידות' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
   exit(M, s, st, E) {
     showMeter('m18', null);
     E.api('ui').removeMarker('ch4:parking');

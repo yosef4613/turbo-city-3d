@@ -1,8 +1,8 @@
 {
   "version": 1,
   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
-  "total": 2073,
-  "byChar": {"zeev": 69, "yosef": 248, "mordechai": 299, "yoni": 203, "rivi": 257, "client": 240, "alon": 30, "shuki": 128, "shmuel": 166, "menashe": 28, "shabtai": 124, "gideon": 37, "nahum": 65, "yaakov": 29, "mayor": 11, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
+  "total": 2074,
+  "byChar": {"zeev": 69, "yosef": 248, "mordechai": 299, "yoni": 203, "rivi": 258, "client": 240, "alon": 30, "shuki": 128, "shmuel": 166, "menashe": 28, "shabtai": 124, "gideon": 37, "nahum": 65, "yaakov": 29, "mayor": 11, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
   "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -2076,6 +2076,7 @@
   {"key": "m21.f1", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "הגנרטור חטף מכה. יעקב מצא עוד אחד. אל תשאל מאיפה. שוב, ולאט יותר.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
   {"key": "m21.f2", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "לא הספקנו. המים עלו, אבל עוד אפשר להציל. שוב.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
   {"key": "m23.f1", "char": "nahum", "voice": "Enceladus", "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water", "text": "הקרח בצידנית נמס. בבית החולים כבר ממלאים חדשה. אני מחכה לך במרינה.", "status": "todo", "prio": 5, "src": "data/story/missions_ch5.json"},
-  {"key": "m28.f1", "char": "shabtai", "voice": "Alnilam", "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה.", "status": "todo", "prio": 6, "src": "data/story/missions_ch6.json"}
+  {"key": "m28.f1", "char": "shabtai", "voice": "Alnilam", "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה.", "status": "todo", "prio": 6, "src": "data/story/missions_ch6.json"},
+  {"key": "m13.17", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "מתקרב, נרתע, ושוב מתקרב. הוא לא יודע מה אתה יודע. תמשיך לשוק — בסמטאות הוא שלך.", "status": "todo", "prio": 3, "src": "data/story/missions_ch3.json"}
 ]
 }

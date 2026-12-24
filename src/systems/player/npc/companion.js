@@ -255,13 +255,27 @@ export function createCompanion(sys) {
     if (pointT > 0) { pointT -= dt; sys.N.point(ID, pointT > 0.15); } else sys.N.point(ID, false);
   }
 
+  // הנקודה בתוך רכב? → נקודה בצד הרכב, לא על יוסף (m13: יוני עמד בתוך הרכב האפור בזמן השיחה עם אלון)
+  function besideCar(x, z, p) {
+    try {
+      const V = sys.V(), id = V.nearest && V.spec && V.nearest(x, z, 4.5), v = id && V.get(id);
+      if (!v) return null;
+      const sp = V.spec(v.type) || {}, c = Math.cos(v.heading), s = Math.sin(v.heading), dx = x - v.x, dz = z - v.z, a = dx * c + dz * s, l = dx * s - dz * c, hw = (sp.w || 1.9) / 2 + 0.25, hl = (sp.len || 4.6) / 2 + 0.25;
+      if (Math.abs(a) >= hw || Math.abs(l) >= hl) return null;
+      const at = (sd) => ({ x: v.x + c * sd * (hw + 0.35) + s * l, z: v.z + s * sd * (hw + 0.35) - c * l }), q = at(a < 0 ? -1 : 1);
+      return Math.hypot(q.x - p.x, q.z - p.z) > 0.9 ? q : at(a < 0 ? 1 : -1);
+    } catch { return null; }
+  }
+
   // ---------- ברגל: הולך אחרי יוסף ----------
   function follow(n, p, dt) {
     const h = p.heading || 0;
-    const tx = p.x - Math.sin(h) * FOLLOW_GAP + Math.cos(h) * 0.85, tz = p.z + Math.cos(h) * FOLLOW_GAP + Math.sin(h) * 0.85;
+    let tx = p.x - Math.sin(h) * FOLLOW_GAP + Math.cos(h) * 0.85, tz = p.z + Math.cos(h) * FOLLOW_GAP + Math.sin(h) * 0.85;
+    const out = besideCar(tx, tz, p); if (out) { tx = out.x; tz = out.z; }
     const d = Math.hypot(tx - n.x, tz - n.z), dp = Math.hypot(p.x - n.x, p.z - n.z);
     if (dp > TELE_R) { spawnNear(p, 3); stuckT = 0; return; }
     if (d < 0.6 || dp < 1.4) {
+      const q = besideCar(n.x, n.z, p); if (q) { sys.N.follow(ID, null); spawnAt(q.x, q.z, n.heading ?? n.h ?? h); return; } // נעצר בתוך רכב — יוצא לצידו
       sys.N.follow(ID, null);
       sys.N.stand(ID);
       sys.N.lookPlayer(ID);

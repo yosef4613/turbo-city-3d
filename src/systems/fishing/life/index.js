@@ -55,7 +55,7 @@ export function createLife(ctx) {
       if (Number.isFinite(q.value)) d.value = q.value;
       if (typeof q.keep === 'boolean') d.keep = q.keep;
     }
-    stories = createStories({ call, data, state: () => S });
+    stories = createStories({ call, data, state: () => S, licence: (id) => licence(id) === 'owned' });
     const seaData = await ctx.data.json('fishing/sea.json').catch(() => null);
     const placeName = (id) => { const s = (F('spots') || []).find((q) => q.id === id) || ((seaData && seaData.spots) || []).find((q) => q.id === id); return s ? s.name : id === 'SEA' ? 'הים הפתוח' : 'עמדת דיג'; };
     // הפרסים (prizes.json): הישגים נוספים, כסף להישגים הוותיקים, אלבומים, דג היום, הזמנות ותחרות
@@ -372,7 +372,7 @@ export function createLife(ctx) {
     tellGoal();
   }
   // ---------- המטרה הבאה, והמקומות של הדיג במפה ----------
-  const spotAt = (f) => { const s = (F('spots') || []).find(f); return s ? { x: s.x, z: s.z } : null; };
+  const spotAt = (f) => { const s = (F('spots') || []).find(f); return s ? { x: s.x, z: s.z, gate: s.gate } : null; };
   const nearest = (ids) => { // הדוכן (או החנות בקניון) הקרוב לשחקן מבין אלה
     const p = playerPos(), list = [...standDefs().filter((d) => ids.includes(d.id)), placeOfGoal('mall')].filter(Boolean);
     return p ? list.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : list[0];
@@ -400,7 +400,8 @@ export function createLife(ctx) {
     const g = goal(), p = g && placeOfGoal(g.at);
     if (!p) return false;
     call('ui', 'setMarker', 'fish_goal', { x: p.x, z: p.z, kind: 'poi', icon: 'fish', color: '#2f9fd0', label: 'דיג: המטרה הבאה' });
-    call('ui', 'setGps', { x: p.x, z: p.z, label: 'דיג', kind: 'user' });
+    const [gx, gz] = p.gate || [p.x, p.z]; // מזח: הדרך עד הכניסה מהיבשה, והסימון על העמדה עצמה
+    call('ui', 'setGps', { x: gx, z: gz, label: 'דיג', kind: 'user' });
     marked = g.id;
     toast('מסומן במפה, והדרך על המפה הקטנה', { icon: 'fish', ms: 3000 });
     return true;

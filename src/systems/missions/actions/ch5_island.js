@@ -543,7 +543,7 @@ function coolerStage(k) {
         k.npc('nahum', NAHUM, { keep: true });
         // פנס סערה על הרציף ליד נחום
         k.linger('m23.quay', BOAT, 170); // הפנס, הרסס והחבל על הרציף נשארים עד שהסירה מתרחקת
-        const L = halo('#ffcf86', 5.5, 0.75), bulb = sphere(0.1, mat('#ffe2a0', { e: '#ffcf6b', ei: 2.4 })), post = cyl(0.035, 1.5, mat('#2b2b2b', { r: 0.5, m: 0.6 }));
+        const L = halo('#ffcf86', 3, 0.85), bulb = sphere(0.1, mat('#ffe2a0', { e: '#ffcf6b', ei: 2.4 })), post = cyl(0.035, 1.5, mat('#2b2b2b', { r: 0.5, m: 0.6 }));
         post.position.set(873.9, DECK.y + 0.75, 1231.4); bulb.position.set(873.9, DECK.y + 1.55, 1231.4); L.position.copy(bulb.position); k.add(post); k.add(bulb); k.add(L);
         st.spots = [{ ...DECK }];
       }
@@ -916,7 +916,7 @@ function clinicStage(k) {
       if (st.phase === 'land') return 'רד למזח (E)';
       if (st.phase === 'take') return atBoat() ? 'F — קח את הצידנית מהסירה' : 'חזור אל הסירה — הצידנית שם';
       if (st.phase === 'carry') return 'רוץ אל המרפאה — הבית עם החלון המואר';
-      return 'מסור את התרופות לרופא';
+      return /rivi|over/.test(st.phase) ? 'הקשב לריבי בטלפון' : 'מסור את התרופות לרופא';
     },
   };
 }

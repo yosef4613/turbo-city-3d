@@ -299,6 +299,8 @@ export function createHud(U) {
     banner.classList.add('on');
   }
 
+  const hideBanner = () => banner.classList.remove('on');
+
   // r7-hud: כרזת עליית דרגה — לוח זכוכית כהה (קריא ביום ובלילה) עם מדליה, קרני אור מסתובבות ושם הדרגה בזהב
   function rankBanner({ rank, name, max }) {
     banner.className = 'banner rank';
@@ -530,7 +532,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
-    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, rankBanner, showNotif, setHandsfree, frame,
+    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, rankBanner, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },
