@@ -3,7 +3,7 @@
 // ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 10 שנ' בלי עבודה (הזיכרון שלו משתחרר); השני, של העלייה — אחרי 2, ולפי העבודות שלו בלבד.
 import { unpack } from './interior_pack.js';
 
-const TIMEOUT_MS = 20000, IDLE_MS = [10000, 2000, 8000];
+const TIMEOUT_MS = 20000, IDLE_MS = [10000, 2000, 15000];
 // בעלייה — שלושה (LANE: שורות אטלס המטוסים, ~1.5 שנ', והכבישים, ~1 שנ' — בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
 const Ws = [null, null, null];
 const LANE = (job) => (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? (/^airport\./.test(job) ? 1 : /^city\.roads/.test(job) ? 2 : 0) : 0);
@@ -42,9 +42,9 @@ function worker(lane) {
   return (Ws[lane] = W);
 }
 const busy = (lane) => { for (const j of waiting.values()) if (j.lane === lane) return true; return false; };
-function arm(lane) {
+function arm(lane, job) {
   clearTimeout(closeT[lane]);
-  closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, IDLE_MS[lane]);
+  closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, job === 'city.roads' && lane === 2 ? 0 : IDLE_MS[lane]); // הכבישים — פעם אחת בעלייה: ~100 מ"ב שמשתחררים מיד
 }
 export function offload(job, args) {
   offloadStats.jobs++;
@@ -54,7 +54,7 @@ export function offload(job, args) {
   return new Promise((resolve, reject) => {
     const id = ++seq;
     let over = false;
-    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!busy(lane)) arm(lane); };
+    const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!busy(lane)) arm(lane, job); };
     const j = {
       job, lane, to: 0,
       done: (v) => { if (over) return; end(); resolve(v); },
