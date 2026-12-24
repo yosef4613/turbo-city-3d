@@ -79,7 +79,17 @@ export default function create() {
     }
     syncFleet();
   }
-  let fleetMade = 0;
+  let fleetMade = 0, fleetFull = false;
+  // הסירות העוגנות בסצנה: 0 — עוד לא, 1 — מתקמפלות (מוסתרות), 2 — מוצגות. הן נראות מ-800 מ' (fleet.js); מקמפלים מ-1,400 מ' כשהשחקן עומד, ומ-950 מ' בכל מקרה
+  let fleetOn = 0, attach = null;
+  function showFleet() { if (!fleetOn) call('render', 'add', fleet.root); fleetOn = 2; }
+  function warmFleet(R, c) {
+    if (fleetOn) return;
+    const d = hyp(c.x - 888, c.z - 1050); if (d > 1400) return;
+    if (d > 950) { const v = call('player', 'vehicle'), q = v && call('vehicles', 'get', v), p = call('player', 'position') || {}; if (Math.abs((q ? q.speed : p.speed) || 0) > 0.5) return; }
+    fleetOn = 1; call('render', 'add', fleet.root);
+    Promise.resolve(R.warmObject ? R.warmObject(fleet.root) : true).then(() => { fleetOn = 2; });
+  }
   const FL = [];
   function syncFleet(all) {
     const d = hyp(P0.x - 888, P0.z - 1050);
@@ -90,7 +100,7 @@ export default function create() {
       const l = look(u), gone = !!u.glide || !!u.out || !!(u.rec && u.rec.out);
       FL.push({ key: u.key, mdl: u.mdl, berth: u.berth, color: l.color, custom: l.custom, hidden: gone || !!u.vid });
     }
-    fleetMade = fleet.sync(FL, all).made;
+    const r = fleet.sync(FL, all); fleetMade = r.made; fleetFull = r.ready;
   }
 
   // ---------- תנועה לבד ----------
@@ -421,7 +431,7 @@ export default function create() {
       for (const a of W.areas || []) if ((a.kind === 'pier' || a.kind === 'breakwater') && a.poly) call('vehicles', 'addStatic', a.poly, 4.2, 'dock:' + a.id, -3);
       B.FINGERS.forEach((f, i) => call('vehicles', 'addStatic', [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]], 4, 'dock:finger' + i, -3));
       dock = createDock(ctx, { call }); fleet = createFleet({ call });
-      const attach = () => { dock.attach(); call('render', 'add', fleet.root); }; attach();
+      attach = () => { dock.attach(); if (fleetOn) call('render', 'add', fleet.root); }; attach();
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') attach(); });
       loaded = true;
     },
@@ -432,10 +442,12 @@ export default function create() {
       if (pv) { if (!pv.u.vid || pv.t > 600) preview(null); else camPv(dt, false); }
       if (tick % 60 === 0 && S.data.job) ctx.emit('boats:tick', {});
       if (tick % 12 === 0) { stream(); setPlace(); hud(); }
+      else if (!fleetFull && tick % 3 === 0 && hyp(P0.x - 888, P0.z - 1050) < 900) syncFleet(); // הגיעו מהר (F4): הסירות משלימות תוך שנייה, אחת בכל פעם
       if (tick % 10 === 5) dock.people(P0, S.data.job ? units.get(S.data.job.boat) : null);
     },
-    prewarm() { P0 = call('player', 'position') || P0; syncFleet(true); fleet.frame(null); return null; }, // הגאומטריה והתוכנית — במסך הטעינה
-    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { fleet.frame(c, fleetMade); fleetMade = 0; } },
+    // מתחילים ליד המרינה — הגאומטריה והתוכנית במסך הטעינה. רחוק — לא מעכבים את התפריט: warmFleet, כשמתקרבים
+    prewarm() { P0 = call('player', 'position') || P0; if ((ctx.sync ?? ctx.test) || hyp(P0.x - 888, P0.z - 1050) < 950) { showFleet(); syncFleet(true); fleet.frame(null); } return null; },
+    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { if (fleetOn < 2) warmFleet(R, c.position); else { fleet.frame(c, fleetMade); fleetMade = 0; } } },
     save: () => (S ? S.save() : {}),
     load(s) {
       if (trial) trial = null;

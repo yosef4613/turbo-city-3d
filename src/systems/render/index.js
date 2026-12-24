@@ -877,6 +877,13 @@ export default function createRender() {
     canvas: () => (renderer ? renderer.domElement : null),
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
+    // מקמפל את התוכניות של עצם שנכנס לסצנה באמצע המשחק, לפני שהוא מוצג (מוסתר בינתיים). Promise → true
+    async warmObject(root) {
+      if (!renderer || lost || !root || (ctx.sync ?? ctx.test)) return true;
+      const under = (o) => { for (; o; o = o.parent) if (o === root) return true; return false; };
+      try { await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000, noPost: true, sliceMs: 4, pick: under }); } catch (err) { ctx.warn('קומפילציה של עצם חדש נכשלה', err && err.message); }
+      return true;
+    },
     keepGeometry: (g) => (keep ? keep.geometry(g) : g),
     keepTexture: (t) => (keep ? keep.texture(t) : t),
     keepStats: () => (keep ? keep.stats() : null),
