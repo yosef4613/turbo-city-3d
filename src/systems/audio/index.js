@@ -286,8 +286,8 @@ export default function create() {
     on('vehicle:landed', (e) => { const v = V().get(e.vid); const p = { v: Math.min(1.4, 0.35 + (+e.airtime || 0) * 0.6) }; if (envBox.env && e.vid === envBox.env.playerVid) ui('land', p, 4); else if (v) sfxAt('land', p, v.x, v.z); });
     on('vehicle:destroyed', (e) => { const v = V().get(e.vid); if (v) sfxAt('boom', { v: 1 }, v.x, v.z, { ref: 30, max: 500, prio: 5, echo: 0.3 }); });
     on('vehicle:in-water', (e) => { const v = V().get(e.vid); if (v) sfxAt('splashBig', { v: 1 }, v.x, v.z, { prio: 4 }); });
-    on('player:enter-vehicle', () => { ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
-    on('player:exit-vehicle', () => { ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
+    on('player:enter-vehicle', (e) => { if (e && e.type === 'bicycle') return; ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.8 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.55 }); setDriving(true); });
+    on('player:exit-vehicle', (e) => { const v = e && V().get(e.vid); if (v && v.type === 'bicycle') { setDriving(false); return; } ui('doorOpen', { v: 0.8 }, 3); if (A) A.S.play('doorClose', { v: 0.7 }, { sub: 'ui', prio: 3, at: A.ac.currentTime + 0.5 }); setDriving(false); });
     on('money:changed', (e) => { if (e.reason === 'load' || !e.delta) return; ui(e.delta > 0 ? 'coin' : 'spend', { v: 0.8 }, 4); });
     on('mission:started', (e) => { ui('missionStart', { v: 0.8 }, 5); if (voices && e.id) voices.prefetch(String(e.id) + '.'); });
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
@@ -343,8 +343,12 @@ export default function create() {
   /* השחקן ברכב — לפי player (גם בלי הקשר שמע ובלי frame) */
   function inCar() {
     if (room) return true;                                         // בחדר עם רמקול (roomRadio) — כמו ברכב
-    try { const m = P().mode ? P().mode() : null; if (m) return m === 'drive'; } catch (e) { /* player בגיבוי */ }
+    try { const m = P().mode ? P().mode() : null; if (m) return m === 'drive' && !onBike(); } catch (e) { /* player בגיבוי */ }
     return driving;
+  }
+  // (r6-bikes) על אופניים: בלי רדיו ובלי דלתות
+  function onBike() {
+    try { const vid = P().vehicle ? P().vehicle() : null, v = vid ? V().get(vid) : null; return !!v && v.type === 'bicycle'; } catch (e) { return false; }
   }
   /* תחנת יוטיוב: נשמעת ברכב במצב משחק (כמו כל תחנה). נבדק גם בלי הקשר שמע — יוטיוב לא צריך אותו. השידור החי — אותו דבר (וגם בקטע מצולם, כמו המלחין) */
   function choirEnv() {
@@ -817,7 +821,7 @@ export default function create() {
         if (ctx.input.down('radio')) radioHold += dt;
         else {
           const rel = ctx.input.released ? ctx.input.released('radio') : ctx.input.pressed('radio');
-          if (rel && radioHold < 0.6) { const p = P(); if (p.mode && p.mode() === 'drive') api.nextStation(); }
+          if (rel && radioHold < 0.6) { const p = P(); if (p.mode && p.mode() === 'drive' && !onBike()) api.nextStation(); }
           radioHold = 0;
         }
         if ((choirAcc += dt) >= 0.25) {
@@ -842,7 +846,7 @@ export default function create() {
           }
         }
         if (frameAcc >= 0.05) { frameAcc = 0; if (!demoMode) A.S.tick(); }
-        if (activeAcc >= 0.25) { activeAcc = 0; if (!demoMode) { const m = P().mode ? P().mode() : null; if ((m === 'drive') !== driving) setDriving(m === 'drive'); } }
+        if (activeAcc >= 0.25) { activeAcc = 0; if (!demoMode) { const m = P().mode ? P().mode() : null; const on = m === 'drive' && !onBike(); if (on !== driving) setDriving(on); } }
       });
     },
     save: () => ({ station, shows: shows ? shows.save() : null, kt: kt ? kt.save() : null }),

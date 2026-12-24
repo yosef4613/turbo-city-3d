@@ -639,6 +639,10 @@ export default function create() {
     // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
     // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
     // מכוניות חונות: כמה מקומות, כמה תפוסים עכשיו וכמה הפכו לרכב אמיתי
+    // (r6-bikes) מתקן אופניים עם זוג פנוי ליד (x, z) · לקיחה: מחזיר את מזהה הרכב החדש · list — לבדיקות
+    bikeRackNear: (x, z, r = 2) => (props && props.bikeRacks ? props.bikeRacks.near(x, z, r) : null),
+    bikeRackTake: (i) => (props && props.bikeRacks ? props.bikeRacks.take(ctx.api('vehicles'), i) : null),
+    bikeRacks: () => (props && props.bikeRacks ? props.bikeRacks.list() : []),
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
     parkedClear: (pts, r) => (props && props.parked && props.parked.keepClear ? props.parked.keepClear(pts, r) : 0),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
@@ -1320,6 +1324,13 @@ export default function create() {
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
 
+  // (r6-bikes) אופניים שנלקחו מהמתקן: מתמלא שוב כשהשחקן רחוק
+  function stepRacks(V) {
+    const P = ctx.api('player');
+    const q = P && ((P.positionInto && P.positionInto(pkPos)) || (P.position && P.position()));
+    if (q) props.bikeRacks.step(V, q, P.lastVehicle ? P.lastVehicle() : null);
+  }
+
   // (r4-gfx-streets) מכוניות חונות (street/parked.js): מתחלפות ברכב אמיתי לפני פגיעה או כשעומדים לידן, ומתמלאות לפי השעה
   const pkArg = { V: null, vlist: null, pos: null, foot: false, hour: 12 }, pkPos = {};
   function stepParked(V, list) {
@@ -1578,6 +1589,7 @@ export default function create() {
         const list = typeof V.listInto === 'function' ? V.listInto(vlist) : V.list();
         if (Array.isArray(list) && list.length) props.hits(list);
         stepParked(V, Array.isArray(list) ? list : []);
+        if (props.bikeRacks && tick % 30 === 0) stepRacks(V);
       }
     },
     frame() {

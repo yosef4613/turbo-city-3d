@@ -13,6 +13,7 @@ import { buildPart } from './street/kinds_job.js';
 import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
+import { createBikeRacks } from './street/bikeracks.js';
 import { SignBoard } from './signs.js';
 import { buildHalos } from './halos.js';
 import { createViewSlack } from '../../shared/view_wedge.js';
@@ -223,6 +224,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const furniture = buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads, stops });
   // מכוניות חונות (street/parked.js) — אחרי הריהוט, כדי לא לחנות עליו
   const parked = buildParked({ world, net, env, set, kindOf, P, signalHeads });
+  // (r6-bikes) מתקני האופניים שאפשר לקחת מהם — נקשרים לחפצים השבירים אחרי שהמפה שלהם נבנתה (למטה)
   // הרשת: כל הפריטים הרשומים (גם של landmarks והשדה) — InstancedMesh אחד
   const pullMeshObj = set.finish(mats.facade, propAtlas(), 'props-near');
   const propMat = set.material;
@@ -230,6 +232,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   pullMeshObj.userData.shadowMaxDist = 50; // צל — רק בשכבת הצל הקרובה ביותר (סבב 3), ורק מהפריטים הקרובים שמטילים צל
   group.add(pullMeshObj);
   const breakablesById = new Map(breakables.map((b) => [b.id, b]));
+  const bikeRacks = createBikeRacks(furniture.racks || [], set, breakablesById);
 
   // ---------- שלטי חוצות ----------
   const bbs = (world.props && world.props.billboards) || [];
@@ -463,6 +466,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
           if (ex * ex + ez * ez > r2) continue;
           const b = l[k];
           if (b.broken || b.solid) continue;
+          if (b.kind === 'bikes' && v.type === 'bicycle') continue; // (r6-bikes) יוצאים מהמתקן — לא מפילים אותו
           const dx = b.x - v.x, dz = b.z - v.z;
           if (Math.abs(dx * c + dz * s) < S.w + b.r * 0.5 && Math.abs(-dx * s + dz * c) < S.l + b.r * 0.5 + ahead) breakProp(b.id, v.id);
         }
@@ -521,7 +525,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
-    group, breakProp, step, hits, solidsNear, frame, near, view, parked,
+    group, breakProp, step, hits, solidsNear, frame, near, view, parked, bikeRacks,
     breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),

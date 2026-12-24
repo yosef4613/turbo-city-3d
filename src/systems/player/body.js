@@ -1,7 +1,7 @@
 // הגוף של יוסף: מכונת המצבים של התנוחה (עמידה, הליכה, אוויר, רכב, "בובה" בתוך מבנה) ומעליה כל השכבות — מעברים חלקים,
 // כפות רגליים נעולות, הטיה בהאצה/בלימה/פנייה, מבט, דיבור, טלפון, פעולות. לא תלוי ב-ctx: index.js ממלא את S וקורא ל-pose().
 // (כך גם גלריית הבדיקה מריצה בדיוק את אותו קוד.) בלי הקצאות בכל פריים.
-import { newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, createSolver, CONTACT, KL, KR, putHand } from './animator.js';
+import { newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, pedalPose, createSolver, CONTACT, KL, KR, putHand } from './animator.js';
 import { createInertia, createFeet, createGaze, createFidget, fitHips } from './motion.js';
 import { createSpeech } from './speech.js';
 import { createTalker } from './talker.js';
@@ -25,7 +25,7 @@ export function createBody(char) {
     key: 'foot', t: 0, x: 0, z: 0, h: 0,
     speed: 0, run: 0, turn: 0, moving: 0, phase: 0, grounded: true, vy: 0, airT: 0, landK: 0,
     act: null, actK: 0, box: null, prop: false, // פעולה
-    steer: 0, wheel: 0, acc: 0, lat: 0, rig: null, // נהיגה
+    steer: 0, wheel: 0, acc: 0, lat: 0, rig: null, ped: null, // נהיגה (ped — אופניים)
     fr: null, // רצף כניסה/יציאה
     seatK: 0, seatH: 0.46, climb: 0, climbK: 0, // בובה
     lookOn: false, lookY: 0, lookP: 0, // מטרת מבט (יחסית לגוף)
@@ -153,7 +153,7 @@ export function createBody(char) {
       if (S.seatK > 0.005) { chair(pose); sit = S.seatK > 0.5; }
       if (key === 'foot' && S.seatK < 0.3) feet.apply(pose, S.x, S.z, S.h, dt, w, CONTACT.L, CONTACT.R, CONTACT.fzL, CONTACT.fzR, S.speed);
       else feet.reset();
-    } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); sit = true; }
+    } else if (key === 'sit') { sitPose(pose, S.steer, S.t, S.rig, S.wheel, S.acc, S.lat); if (S.ped) pedalPose(pose, S.ped, S.rig); sit = true; }
     else { seq(pose); }
     layers(pose, dt, sit);
     inertia.apply(pose, dt);

@@ -69,7 +69,7 @@ export function createCars(S) {
       }
     }
     // צופר
-    if (env.horn && env.playerMode === 'drive') S.loop('horn:player', 'horn', { on: 1, v: 1, low: env.playerKind === 'truck' || env.playerKind === 'bus' ? 1 : 0 }, { sub: 'player', prio: 5, fast: true });
+    if (env.horn && env.playerMode === 'drive' && !(chV.length && chMine[0] && chV[0].type === 'bicycle')) S.loop('horn:player', 'horn', { on: 1, v: 1, low: env.playerKind === 'truck' || env.playerKind === 'bus' ? 1 : 0 }, { sub: 'player', prio: 5, fast: true });
     // צעדים
     if (env.playerMode === 'foot' && env.playerPos) {
       const k = env.playerPos.kmh || 0;
@@ -81,7 +81,22 @@ export function createCars(S) {
     for (const [id, p] of prev) if (p.t < now - 2) prev.delete(id);
   }
 
+  // (r6-bikes) אופניים: בלי מנוע ובלי צמיגים. שלי: מדוושים — שקשוק שרשרת עדין כל חצי סיבוב; מתגלגלים — תקתוק גלגל חופשי;
+  // H — פעמון. (הצלילים קיימים: clockTick, ding)
+  let tickT = 0, bellDown = false;
+  function bike(env, v, dt) {
+    const p = env.V && env.V.pedals ? env.V.pedals(v.id, _ped) : null;
+    if (!p) return;
+    if (env.horn && !bellDown) S.play('ding', { v: 0.45 }, { sub: 'player', prio: 3 });
+    bellDown = !!env.horn;
+    if ((tickT -= dt) > 0 || p.kmh < 2) return;
+    if (p.on) { tickT = Math.max(0.2, 0.43 - p.kmh * 0.008); S.play('clockTick', { v: 0.16 }, { sub: 'player', prio: 1 }); }
+    else { tickT = Math.max(0.055, 1.4 / p.kmh); S.play('clockTick', { v: 0.22 }, { sub: 'player', prio: 1 }); }
+  }
+  const _ped = {};
+
   function voice(env, v, mine, now, dt) {
+    if (v.type === 'bicycle') { if (mine) bike(env, v, dt); return; }
     const T = telemetryOf(env.V, v.id, v, now), kind = env.kindOf ? env.kindOf(v.type) : 'car';
     const p = prev.get(v.id) || { kmh: T.kmh, gear: T.gear, load: T.load, nitro: 0, x: v.x, z: v.z, t: now, shiftT: 0 };
     const pos = mine ? null : { x: v.x, y: (v.y || 0) + 0.7, z: v.z };

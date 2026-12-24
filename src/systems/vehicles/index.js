@@ -237,7 +237,9 @@ export default function create() {
     const glowM = glowMaterial(lightM.userData.U);
     const shell = new THREE.Mesh(G.shell, paint);
     const glass = new THREE.Mesh(G.glass, glassMaterial(e));
-    const detail = new THREE.Mesh(G.detail, detailMaterial(e));
+    // (r6-bikes) אופניים: חומר פרטים משלו עם זווית הדוושות
+    const crank = info.id === 'bicycle' ? { value: new THREE.Vector4(v.crank || 0, info.r - 0.05, info.zR - 0.43, 1) } : null;
+    const detail = new THREE.Mesh(G.detail, detailMaterial(e, crank));
     const lights = new THREE.Mesh(G.lights, lightM);
     const glow = new THREE.Mesh(G.glowGeo, glowM);
     glow.renderOrder = 4;
@@ -276,7 +278,7 @@ export default function create() {
       paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
       glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
     }
-    v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
+    v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, crank, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
     if (!near0) detail.visible = false;
     v.vis._acc = 0;
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
@@ -289,6 +291,7 @@ export default function create() {
     if (!v.vis) return;
     if (v.driver === 'player') cockpit.off();
     root.remove(v.vis.grp);
+    if (v.vis.crank) v.vis.detail.material.dispose();
     v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose(); v.vis.glassM.dispose();
     if (v.vis.wheels) v.vis.wheels.dispose();
     v.vis = null;
@@ -721,6 +724,13 @@ export default function create() {
       const z = d - L / 2;
       const eyeY = Math.min(y + (big ? 1.2 : 1.05), info.h - 0.12);
       return { x: sx * info.w * 0.22, y, z, eye: { x: sx * info.w * 0.22, y: eyeY, z: z + 0.1 } };
+    },
+    // (r6-bikes) הדוושות של האופניים — לרגלי הרוכב (player): זווית, ציר הארכובה (מקומי), רגל על הקרקע 0..1
+    pedals(id, out = {}) {
+      const v = list.get(id);
+      if (!v || v.info.id !== 'bicycle') return null;
+      out.a = v.crank; out.y = v.info.r - 0.05; out.z = v.info.zR - 0.43; out.foot = v.footDown; out.on = v.pedaling; out.kmh = Math.abs(v.speed) * 3.6;
+      return out;
     },
     // cabinEye(vid) — העין של מצלמת הנהג (hood): כמו seat().eye, מעט אחורה (שההגה והשעונים בתמונה) ומתחת לגג
     cabinEye(id) {
@@ -1287,6 +1297,7 @@ export default function create() {
         _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
         vis.grp.quaternion.multiply(_qL);
       }
+      if (vis.crank) vis.crank.value.x = v.crank;
       // רמת פירוט
       const far = v.info.kind !== 'boat' && (d > LOD_FAR || !nearNow(v));
       if (far !== vis.lod) {
