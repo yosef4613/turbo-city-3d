@@ -401,13 +401,17 @@
    {"at": 0.3, "kind": "call", "phase": "go", "lines": [{"id": "h2.r70", "char": "zeev", "text": "אורחים בערב הראשון? יפה. תן להם לשבת לפני שהם מתחילים לייעץ."}]},
    {"at": 0.66, "kind": "call", "phase": "go", "lines": [{"id": "h2.r71", "char": "rivi", "text": "מלכי שאלה כמה אנשים. אמרתי שישה. היא אמרה: אז תשע מנות. אל תתווכח איתה."}, {"id": "h2.r72", "char": "yosef", "text": "לא התכוונתי."}]},
    {"at": 0.3, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h2.r61", "char": "yoni", "text": "שלושה מגשים, והאמצעי חריף. אם אני טועם רק מהצדדים, זה נחשב לטעום?"}, {"id": "h2.r62", "char": "yosef", "text": "נחשב."}, {"id": "h2.r63", "char": "yoni", "text": "אז טעמתי."}]},
+   {"at": 0.3, "kind": "call", "phase": "drop", "if": {"yoni": false}, "lines": [{"id": "h2.r75", "char": "rivi", "text": "יוני נוסע עם שוקי. אחד מדבר, והשני מתקן לו את החלון. שניהם נהנים."}]},
    {"at": 0.46, "kind": "msg", "phase": "drop", "lines": [{"id": "h2.r73", "char": "rivi", "text": "מחר בבוקר הים גלי. ביקשתי מכולם לאכול טוב הערב. שוקי ענה: תמיד."}]},
    {"at": 0.56, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r64", "char": "shmuel", "text": "אני מביא כיסא מהאמבולנס. הוא מתקפל. לפעמים כשיושבים עליו."}]},
+   {"at": 0.7, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r76", "char": "shabtai", "text": "ספרתי את הכוסות אצלך: שתיים. אנחנו שישה. אני שוטף מהר."}]},
    {"at": 0.8, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h2.r65", "char": "yoni", "text": "מחר אתם בים. אז היום נוסעים לאט. נכון?"}, {"id": "h2.r66", "char": "yosef", "text": "לאט."}]},
+   {"at": 0.8, "kind": "call", "phase": "drop", "if": {"yoni": false}, "lines": [{"id": "h2.r77", "char": "rivi", "text": "שמתי לכולם תזכורת לחמש בבוקר. לך שמתי שתיים."}]},
    {"at": 0.92, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r74", "char": "yaakov", "text": "העצים ששלחתי הם מהרציף הישן. אם כיסא מתנדנד, הוא לא שבור. הוא מתגעגע."}]}
   ]},
   "h3.s1": {"ease": 0.45, "beats": [
    {"at": 0.34, "kind": "call", "phase": "go", "lines": [{"id": "h3.r70", "char": "rivi", "text": "ביקשתי מכולם לא לצלצל אליך הערב. ואז התקשרתי. סע, אני כבר לא כאן."}]},
+   {"at": 0.52, "kind": "call", "phase": "go", "lines": [{"id": "h3.r83", "char": "yaakov", "text": "שמעתי שמנשה מחפש כיסא. אצלי ברציף יש רק ארגזים. אבל עם נוף."}]},
    {"at": 0.68, "kind": "radio", "phase": "go", "lines": [{"id": "h3.r71", "char": "mordechai", "text": "הערב אני משמיע רק שירים שקטים. מישהו ביקש. לא אגלה מי. אני רק אומר שהוא שמר על אור אחד שישים שנה."}]},
    {"at": 0.86, "kind": "call", "phase": "go", "lines": [{"id": "h3.r80", "char": "shuki", "text": "שמעתי שבונים לך מנחת! אם המסוק לא צריך אותו כל יום, יש לי רעיון עם מכונית."}, {"id": "h3.r81", "char": "yosef", "text": "לא."}, {"id": "h3.r82", "char": "shuki", "text": "עוד לא שמעת!"}]},
    {"at": 0.15, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r75", "char": "rivi", "text": "אני לא מתקשרת. אני רק מודיעה שהמנחת מסומן ומואר. עכשיו באמת לא כאן."}]},
@@ -416,6 +420,7 @@
    {"at": 0.54, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h3.r64", "char": "yoni", "text": "הכיסא חורק. תקשיב. … זה שיר?"}, {"id": "h3.r65", "char": "yosef", "text": "זה בורג."}, {"id": "h3.r66", "char": "yoni", "text": "בורג ששר. שבתאי לא יאמין לי."}]},
    {"at": 0.66, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r77", "char": "mayor", "text": "כתבתי נאום קצר למנחת. שמואל לקח לי אותו. הוא אומר שזאת הוראה רפואית."}]},
    {"at": 0.78, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r67", "char": "shmuel", "text": "הטייס אומר שיש ערפל על הגבעה. מנשה אמר לו: יופי, מרגיש כמו בבית."}]},
+   {"at": 0.9, "kind": "call", "phase": "drop", "if": {"yoni": false}, "lines": [{"id": "h3.r84", "char": "zeev", "text": "תגיד למנשה שהכיסא חורק רק בהתחלה. אחר כך מתרגלים. שניהם."}]},
    {"at": 0.9, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h3.r78", "char": "yoni", "text": "אנחנו מחזירים לו את הים, נכון?"}, {"id": "h3.r79", "char": "yosef", "text": "הוא לא איבד אותו. הוא רק לא ראה."}]}
   ]},
   "m05.s1": {"beats": [
