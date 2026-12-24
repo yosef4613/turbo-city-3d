@@ -26,7 +26,7 @@ import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
 import { uploadGeometry } from '../../core/interior_loader.js';
 import { warmTreeBake } from '../world/vegetation.js';
-import { precompile, waitPrograms, warmDraw, drawables } from './precompile.js';
+import { precompile, waitPrograms, warmDraw, drawables, submitOnly, DRAW_LATE } from './precompile.js';
 import { buildName } from '../../core/blackbox.js';
 import { createPipeGuard } from './pipeguard.js';
 import { createSeen } from './seen.js';
@@ -126,6 +126,8 @@ export default function createRender() {
   let lostTimer = 0;
   let overlay = null;
   let override = null;
+  let envLate = DRAW_LATE, warming = false; // טעינה: מפת הסביבה והשמיים האפויים עוד לא צוירו (רק נשלחו לקומפילציה) · prewarm רץ
+  const bakeLate = () => { if (envLate && renderer && !lost) { envLate = false; updateEnv(true); } };
   let skyStale = false; // היינו בפנים: קוביית השמיים לא התעדכנה
   let interior = 0; // טרמינל (city/airport/terminal): שכבת הפנים — המצלמה רואה רק אותה, ובלי מעבר הצל של העיר
   let lost = false;
@@ -457,7 +459,7 @@ export default function createRender() {
     buildPost(level, restored);
     water.setQuality(level, weak);
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
-    if (sky.setCache) sky.setCache(renderer, skyCached(level), restored);
+    if (sky.setCache) { const f = () => sky.setCache(renderer, skyCached(level), restored); if (envLate && renderer) submitOnly(renderer, f); else f(); }
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level], SPLASH_COUNT[level]);
     lampsLinked = false;
@@ -504,7 +506,7 @@ export default function createRender() {
   // בלי מסך פתיחה (‏?nomenu), במצב בדיקה, או בלי KHR_parallel_shader_compile — הכול במסך הטעינה, כמו קודם. ‏?split=0 — כבוי, ‏?split=1 — גם בלי התוסף (בדיקה: tests/review/split_check.mjs).
   let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
   let laterP = null, laterHold = false;
-  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') !== '0' && (ctx.params.get('split') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
+  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') === '1'; // כבוי כברירת מחדל: במחשב האמיתי הדחייה לא קיצרה את הזמן עד התפריט
   // רק מה שברור שאינו בפריים הראשון: מוסתר עכשיו, ושייך לאחד השורשים האלה. קודם נדחה כל מה שמוסתר — אבל את הנראות של חלק מהדברים
   // קובע הפריים עצמו (צמחייה קרובה, רמות פירוט), והתוכניות שלהם התקמפלו אחת אחרי השנייה תוך כדי הציור הראשון, לפני התפריט
   const LATER = /^(ch3-prewarm|ch4-warm|police-fx|lighthouse_beam|cablecar-|cable-bridge|train-|marina-|city-island-beam|airport-(lights|tower-glow|windsock)|skytower-(beacon|fountains)|city-rockslide|city-park-water|slide-doors|bridge-tower-lens|wakes)/;
@@ -1091,7 +1093,7 @@ export default function createRender() {
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);
       ctx.on('settings:changed', onSettings);
       ctx.on('clock:phase', () => { envDirty = true; });
-      ctx.on('core:ready', () => { if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
+      ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
       ctx.on('core:mode', (e) => { if (e && e.mode === 'play') beforePlay(); });
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
@@ -1100,7 +1102,8 @@ export default function createRender() {
       });
 
       applyLighting();
-      updateEnv(true);
+      // בטעינה: רק לקומפילציה. האפייה עצמה — ב-prewarm, אחרי שהתוכניות מוכנות (ואם הוא לא רץ — בפריים הראשון)
+      if (envLate) submitOnly(renderer, () => updateEnv(true)); else updateEnv(true);
 
       // ?gpuprobe — בדיקת GPU לפי רכיבים (gpuprobe.js): לבעלים, על הכרטיס האמיתי
       if (ctx.params.has('gpuprobe')) {
@@ -1165,6 +1168,7 @@ export default function createRender() {
       if (still && real !== ctx.STEP) return;
       if (hold) return; // החלפת איכות: ממתינים לתוכניות (holdForPrograms)
       if (probe) probe.begin(real || ctx.STEP);
+      if (envLate && !warming) bakeLate();
       const dt = Math.min(0.1, Math.max(0, real || 0));
       time += dt;
       frames++;
@@ -1272,6 +1276,8 @@ export default function createRender() {
     },
     async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
+      warming = true;
+      try {
       if (early) await early.catch(() => null);
       if (normalP) { await normalP; normalP = null; } // מפת הגלים (water.js)
       if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
@@ -1280,11 +1286,13 @@ export default function createRender() {
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
       const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
+      bakeLate();
       if (splitLoad()) { later = 1; variants.setPatient(true); } else dropSlow();
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
+      } finally { warming = false; }
     },
     save: () => wx.save(),
     load(s) { if (s) { const prev = wx.S.kind; wx.load(s); if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },

@@ -63,6 +63,16 @@ function depthProxies(scene, skip, sigs = new Set()) {
   return root;
 }
 
+// r5-load: מריץ קוד שמצייר (אפיית שמיים, מפת הסביבה) בלי לצייר — כל renderer.render הופך ל-compile מול אותו יעד. אותן תוכניות נשלחות
+// לקומפילציה, ואף אחת לא "נדרשת" לפני שהיא מוכנה. (תהליך הכרטיס עובד לפי הסדר: ציור אחד בתוכנית לא מוכנה עוצר את כל מה שאחריו)
+// ‏?drawlate=0 — כמו קודם (ציור מיד), להשוואה באותה בנייה
+export const DRAW_LATE = typeof location === 'undefined' || !/[?&]drawlate=0\b/.test(location.search);
+export function submitOnly(renderer, fn) {
+  const real = renderer.render;
+  renderer.render = (s, c) => renderer.compile(s, c);
+  try { return fn(); } finally { renderer.render = real; }
+}
+
 // ממתינים עד שכל התוכניות מוכנות (KHR_parallel_shader_compile — שאלה שלא חוסמת), עד timeoutMs. כל התוכניות, ולא רק ה"נוכחית"
 // של כל חומר (כמו compileAsync): חומר שקוף דו-צדדי מגיש שתיים. מחזיר כמה עוד לא מוכנות
 const used = new WeakSet();
@@ -187,7 +197,8 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
     const np = progs();
     const vis = scene.visible;
     scene.visible = false;
-    try { post.render(0); } catch (err) { warn('קומפילציה מראש (postfx) נכשלה', err && err.message); } finally { scene.visible = vis; }
+    // הצינור החדש (pipe.js) — רק שליחה לקומפילציה: ציור מיד אחריה מאלץ את תהליך הכרטיס להמתין, וכל השאר מחכה מאחוריו
+    try { if (DRAW_LATE && post.submit) post.submit(); else post.render(0); } catch (err) { warn('קומפילציה מראש (postfx) נכשלה', err && err.message); } finally { scene.visible = vis; }
     res.post = progs() - np;
   }
   // הציור האמיתי הולך למאגר ה-HDR של ה-postfx (מרחב צבע ליניארי) — מקמפלים מול אותו מאגר (גם מעבר הצל מצויר

@@ -51,6 +51,9 @@ const QUALITY = {
 };
 // מעבר "נמס" (dither) בין העץ הקרוב ל-billboard: רצועה של FADE מ', שנגמרת MARGIN מ' לפני גבול הרשימה (הרענון — כל 6 מ' של תנועה)
 const FADE = 11, MARGIN = 7;
+// הרצועה בשני חצאים: קודם ה-billboard מתמלא מאחורי העץ השלם, ורק אז העץ הקרוב נמס. כך אין רגע ששניהם חסרים
+// (הצלליות שלהם לא זהות, ובהמסה משלימה נשארו חורים בכל עץ שעמד ברצועה)
+const FADE_H = (FADE / 2).toFixed(1);
 // medium/high: שיחים ותפאורה מטילים צל רק עד כאן, ורק במפת הצל הקרובה (perf_gpu.md: צל השיחים היה היקר ביותר בגבעות)
 const SHRUB_SHADOW = 55;
 // low: עצים מטילים צל עד כאן
@@ -110,7 +113,7 @@ function windMaterial(opts, uniforms, atlas) {
       .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vTcF = clamp((uFade.x - distance(cameraPosition, instanceMatrix[3].xyz)) / ${FADE.toFixed(1)}, 0.0, 1.0);
+vTcF = clamp((uFade.x - distance(cameraPosition, instanceMatrix[3].xyz)) / ${FADE_H}, 0.0, 1.0);
 #else
 vTcF = 1.0;
 #endif` + windGlsl('aSway'));
@@ -147,7 +150,7 @@ function pullMaterial(uniforms, vtx, atlas) {
       .replace('#include <begin_vertex>', `vec3 transformed = tcV0.xyz;
 float tcCls = floor(tcV0.w * 0.5 + 0.001);
 float tcD = distance(cameraPosition, instanceMatrix[3].xyz);
-vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE.toFixed(1)}, 0.0, 1.0) : 1.0;
+vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE_H}, 0.0, 1.0) : 1.0;
 if (tcCls > 0.5) transformed *= clamp(((tcCls > 1.5 ? uFade.z : uFade.y * fract(aRow) * 2.5) - tcD) / (tcCls > 1.5 ? 8.0 : 12.0), 0.0, 1.0);` + windGlsl('(tcV0.w - 2.0 * tcCls)'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTcF;')
@@ -204,7 +207,7 @@ vec3 transformedNormal = (viewMatrix * vec4(normalize(vec3(0.0, 0.85, 0.0) + tcR
 vec3 tcWp = tcC.xyz + tcR * position.x * tcS + tcU * position.y * tcS + tcTo * 0.15 * tcS;
 vec4 mvPosition = viewMatrix * vec4(tcWp, 1.0);
 gl_Position = projectionMatrix * mvPosition;
-vTcF = clamp((uFade.w - length(tcEye)) / ${FADE.toFixed(1)}, 0.0, 1.0);`);
+vTcF = clamp((uFade.w - length(tcEye)) / ${FADE_H} - 1.0, 0.0, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTcF;')
       .replace('#include <map_fragment>', `if (vTcF > 0.0 && ${DITHER} < vTcF) discard;\n#include <map_fragment>`)
