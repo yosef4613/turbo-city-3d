@@ -1,0 +1,76 @@
+From 0f96c961a0e9caa22d23b7bc88c6761d36546a1b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 05:17:05 +0000
+Subject: [PATCH] =?UTF-8?q?=D7=97=D7=A8=D7=98=D7=95=D7=9D=20=D7=A9=D7=9C?=
+ =?UTF-8?q?=20=D7=90=D7=95=D7=A0=D7=99=D7=99=D7=94=20=D7=91=D7=AA=D7=A0?=
+ =?UTF-8?q?=D7=95=D7=A2=D7=94=20=D7=96=D7=95=D7=A8=D7=A7=20=D7=90=D7=AA=20?=
+ =?UTF-8?q?=D7=94=D7=A1=D7=99=D7=A8=D7=94=20=D7=A9=D7=9C=20=D7=94=D7=A9?=
+ =?UTF-8?q?=D7=97=D7=A7=D7=9F=20=D7=94=D7=A6=D7=99=D7=93=D7=94=20(=D7=A7?=
+ =?UTF-8?q?=D7=95=D7=93=D7=9D=20=D7=93=D7=97=D7=A3=20=D7=90=D7=95=D7=AA?=
+ =?UTF-8?q?=D7=94=20=D7=9C=D7=A4=D7=A0=D7=99=D7=95=20=D7=95=D7=90=D7=99=20?=
+ =?UTF-8?q?=D7=90=D7=A4=D7=A9=D7=A8=20=D7=94=D7=99=D7=94=20=D7=9C=D7=A6?=
+ =?UTF-8?q?=D7=90=D7=AA)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+ראש בראש מול מעבורת בנסיעה, 15 שנ' של W+D או S לא שחררו את הסירה. עכשיו 1–6 שנ', גם בלי מקשים.
+tests/vehicles/ship_side.mjs: שני מקרים חדשים, 9/9.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoyHoar6iS7iATGQq5
+---
+ src/systems/vehicles/index.js | 9 +++++++++
+ tests/vehicles/ship_side.mjs  | 8 ++++++++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/src/systems/vehicles/index.js b/src/systems/vehicles/index.js
+index 38f288e4..488c28d0 100644
+--- a/src/systems/vehicles/index.js
++++ b/src/systems/vehicles/index.js
+@@ -1100,6 +1100,7 @@ export default function create() {
+   }
+   // סירה של השחקן מול אונייה או המעבורת (קודם שטו דרך הסיפון): כמו קרון, אבל המתאר צר בחרטום
+   const _shipP = { pts: new Float64Array(12), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 9, base: -3, top: 9, id: 'ship', kind: 'ship' }, _shipL = [_shipP], _shipF = [0.5, -0.5, 0.5, 0.32, 0.28, 0.5, -0.28, 0.5, -0.5, 0.32, -0.5, -0.5]; // (ימין, קדימה) ביחידות רוחב / אורך. חרטום קטום: על חוד הסירה "רכבה" והאונייה עלתה עליה
++  const BOW_PUSH = 0.06; // מ' לצעד (3.6 מ'/שנ')
+   function hitShips(v) {
+     const Tr = ctx.api('traffic');
+     if (!Tr.shipsNear) return;
+@@ -1115,7 +1116,15 @@ export default function create() {
+       }
+       const tx = s * w.v, tz = -c * w.v;
+       v.vel.x -= tx; v.vel.z -= tz;
++      const px = v.p.x, pz = v.p.z;
+       collideStatic(v, NO_STATIC, E, _shipL);
++      // נגיעה בחרטום: גל החרטום זורק הצידה (לצד שאליו כבר נוטים), אחרת אונייה בתנועה דוחפת את הסירה לפניה ואין איך לצאת
++      if (v.p.x !== px || v.p.z !== pz) v._bowN = 30; // צעדים: הסירה מקפצת, והדחיפה ממשיכה גם בין מגע למגע
++      if (v._bowN > 0) {
++        v._bowN--;
++        const dx = v.p.x - w.x, dz = v.p.z - w.z, side = dx * c + dz * s, al = dx * s - dz * c;
++        if (al > w.len * 0.32 && al < w.len * 0.5 + v.info.len && Math.abs(side) < w.w * 0.5 + v.info.w) { const k = (side < 0 ? -1 : 1) * BOW_PUSH; v.p.x += c * k; v.p.z += s * k; }
++      }
+       v.vel.x += tx; v.vel.z += tz;
+     }
+   }
+diff --git a/tests/vehicles/ship_side.mjs b/tests/vehicles/ship_side.mjs
+index 50047184..edd6bc3c 100644
+--- a/tests/vehicles/ship_side.mjs
++++ b/tests/vehicles/ship_side.mjs
+@@ -44,6 +44,14 @@ try {
+     ok(from + ': מרכז הסירה לא נכנס אל תוך המעבורת', !inside && !nan, { inside, near: +near.toFixed(1), type: r.type, last });
+     ok(from + ': הגיעו למגע (הבדיקה באמת בדקה)', near < 4, { near: +near.toFixed(1), hit });
+   }
++  // ראש בראש מול מעבורת בנסיעה: החרטום זורק הצידה (קודם היא דחפה את הסירה לפניה, וגם רוורס לא שחרר ב-15 שנ')
++  for (const key of ['KeyW', 'KeyS']) {
++    const L = await g.ev(() => { const T = window.__TC3D, F = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'); F.ph = F.phases.findIndex((p) => p.kind === 'move'); F.s = 150; T.stepOnly(2); const s = Math.sin(F.h), c = Math.cos(F.h);
++      T.api('vehicles').teleport(window.__boat, { x: F.x + s * (F.L / 2 + 4) + c, z: F.z - c * (F.L / 2 + 4) + s, heading: F.h + Math.PI }); return F.L; });
++    let free = 0; await g.page.keyboard.down(key);
++    for (let i = 1; i <= 10 && !free; i++) { await g.step(60); const q = await g.ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(window.__boat), F = T.api('traffic').fleet().find((s) => s.name === 'מעבורת האי'), dx = v.x - F.x, dz = v.z - F.z, c = Math.cos(F.h), s = Math.sin(F.h); return { a: dx * c + dz * s, b: dx * s - dz * c }; }); if (Math.abs(q.a) > 7.5 || q.b < 0 || q.b > L / 2 + 8) free = i; }
++    await g.page.keyboard.up(key); ok('ראש בראש, ' + key + ': הסירה משתחררת מהחרטום', free > 0, { sec: free });
++  }
+   ok('אין שגיאות בקונסול', !g.errors.length, g.errors.slice(0, 2));
+ } catch (e) { bad++; console.log('✗ נפל', e.stack); }
+ await g.end();
+-- 
+2.43.0
+
