@@ -109,10 +109,11 @@ export default function create() {
     }
     const p = pose() || { x: target.x, z: target.z };
     let r = null;
+    const via = target.via || null; // הנקודה בכביש שלפני הדלת (destinations.js): המסלול נגמר שם, והיעד נשאר הדלת
     if (Array.isArray(target.pts) && target.pts.length > 1) r = { pts: target.pts, len: target.pts.reduce((l, q, i, A) => l + (i ? Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) : 0), 0) }; // קו מוכן (מירוץ)
-    else if (U.gpsEngine) { try { r = U.gpsEngine.route(p, target); } catch { r = null; } }
+    else if (U.gpsEngine) { try { r = U.gpsEngine.route(p, via || target); } catch { r = null; } }
     if (!r) r = { pts: [[p.x, p.z], [target.x, target.z]], len: Math.hypot(target.x - p.x, target.z - p.z), straight: true };
-    st.gps = { x: target.x, z: target.z, user: !!opts.user, mission: !!opts.mission, label: opts.label || target.label || null, pts: r.pts, len: r.len, straight: !!r.straight };
+    st.gps = { x: target.x, z: target.z, via, user: !!opts.user, mission: !!opts.mission, label: opts.label || target.label || null, pts: r.pts, len: r.len, straight: !!r.straight };
     ctx.emit('ui:gps', { target: { x: Math.round(target.x * 10) / 10, z: Math.round(target.z * 10) / 10 } });
     fullmap && fullmap.markDirty();
     return !r.straight;
@@ -128,7 +129,7 @@ export default function create() {
     if (!U.gpsEngine) return;
     const d = U.gpsEngine.distTo(g.pts, p.x, p.z);
     // r6-cpu: חישוב מסלול מחדש (A* על כל העיר) — לכל היותר פעם ב-2.5 שנ׳ (בדיקה ידנית — כמו קודם, בכל בדיקה)
-    if (d.d > 45) { const now = performance.now(); if (((ctx.sync ?? U.test) && !(ctx.params && ctx.params.has('run'))) || now - (st.rerouteAt || -1e9) >= 2500) { st.rerouteAt = now; setGps({ x: g.x, z: g.z }, g); } }
+    if (d.d > 45) { const now = performance.now(); if (((ctx.sync ?? U.test) && !(ctx.params && ctx.params.has('run'))) || now - (st.rerouteAt || -1e9) >= 2500) { st.rerouteAt = now; setGps({ x: g.x, z: g.z, via: g.via }, g); } }
     else if (d.i > 0) { g.pts = [[p.x, p.z]].concat(g.pts.slice(d.i + 1)); g.len = U.gpsEngine.length(g.pts); }
   }
   const allMarkers = () => {
@@ -366,6 +367,8 @@ export default function create() {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (U.warp && U.warp.isOpen()) return; // F4 (src/ui/warp.js) מטפל במקשים לבד כל עוד הרשימה פתוחה
+    // במפה, הקלדה היא חיפוש — לפני העזרה ולפני מקשי המשחק
+    if (fullmap.isOpen && !menus.isOpen && fullmap.typeKey(e)) { e.stopImmediatePropagation(); return; }
     let used = false;
     if (help && help.key(e)) used = true;
     // חלון בחירה פתוח מתחת להפסקה / למפה / לטלפון: Enter והחצים שייכים לחלון שלמעלה, לא לתשובה שלא רואים (המספרים — גם כשהטלפון פתוח)
@@ -378,7 +381,7 @@ export default function create() {
         if (menus.sub) { menus.back(); used = true; } else if (menus.kind === 'title') used = true;
       } else used = menus.key(code) || SWALLOW.has(code);
     } else if (fullmap.isOpen) {
-      if (code === 'Escape') { closeMap(); used = true; } else used = fullmap.key(code) || SWALLOW.has(code);
+      if (code === 'Escape') { if (!fullmap.esc()) closeMap(); used = true; } else used = fullmap.key(code, e) || SWALLOW.has(code);
     } else if (phone.isOpen) {
       // בקשת הבעלים (03.12): "צריך שיהיה אפשר לנסוע גם כשהטלפון פתוח — גם בשיחה עם דובר המשימה". WASD / רווח / Shift תמיד מגיעים למשחק;
       // החיצים — למשחק כשיש שיחה (בשיחה הם לא עושים כלום בטלפון), וברכב: כשהוא נוסע או כשמחזיקים את החץ (לחיצה קצרה ברכב עומד — ניווט בטלפון)
@@ -670,6 +673,8 @@ export default function create() {
     closePhone() { return phone ? phone.close() : false; },
     openMap() { return fullmap ? openMap(false) : false; },
     closeMap() { return fullmap ? closeMap() : false; },
+    /** המקומות שברשימה "לאן נוסעים?" (לבדיקות ולמערכות אחרות) — כמו שנבנו בפתיחת המפה האחרונה */
+    places() { return fullmap ? fullmap.places().map((r) => ({ id: r.id, group: r.group, src: r.src, ref: r.ref, name: r.name, cat: r.cat.slice(), mine: r.mine, shut: r.shut, x: r.x, z: r.z })) : []; },
     isOpen,
     choice(id, question, options, o) { if (menus) showChoice(id, question, options, o); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
@@ -732,7 +737,7 @@ export default function create() {
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
         poi: (id) => safe('world', 'poi', id),
-        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, policeBlips: (out) => safe('police', 'blips', out) || 0, openMap: () => openMap(false), closeMap: () => closeMap(),
+        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, policeBlips: (out) => safe('police', 'blips', out) || 0, openMap: () => openMap(false), closeMap: () => closeMap(), openPlaces: () => { openMap(false); fullmap.focusList(); },
         toast: (t, o) => hud.toast(t, o),
         messages: () => st.messages, threads, thread: (id) => st.messages.filter((m) => m.from === id), lastMessage: (id) => { for (let i = st.messages.length - 1; i >= 0; i--) if (st.messages[i].from === id) return st.messages[i]; return null; },
         unreadCount: () => st.messages.filter((m) => !m.read && !m.me).length, unreadFrom: (id) => st.messages.some((m) => m.from === id && !m.read && !m.me),

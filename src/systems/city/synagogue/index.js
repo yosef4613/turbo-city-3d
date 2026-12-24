@@ -93,6 +93,7 @@ export function withSynagogue(lm, { world, env, ctx }) {
     inside, state: () => (T.inner ? T.inner.state() : 'out'),
     enter, exit, preload, doorAmount: () => doorAmount().slice(),
     door: doorOut, curb: curbPoint, inLot,
+    sill: () => { const p = toWorld(DOORS[1], SYN.hall.s1 + 1.5); return { x: p[0], z: p[1], out: out.slice() }; }, // הדלת האמצעית (למפה)
     isShabbat: () => isShabbat(ctx.clock.day, ctx.clock.tod),
     interior: () => T.inner,
     rules: () => T.rules,

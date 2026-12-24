@@ -417,32 +417,79 @@
 .tcui .phmap canvas { width: 100%; height: 100%; }
 
 /* ===== המפה המלאה ===== */
-.tcui .fullmap { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease); background: var(--ui-map-land); }
-.tcui .fullmap.on { opacity: 1; pointer-events: auto; }
+/* סגורה — visibility: כפתורים עם tc-interactive (pointer-events: auto) לא תופסים לחיצות מעל הטלפון */
+.tcui .fullmap { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), visibility 0s linear var(--ui-dur); background: var(--ui-map-land); }
+.tcui .fullmap.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--ui-dur) var(--tc-ease); }
 .tcui .fullmap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .tcui .fullmap > canvas.drag { cursor: grabbing; }
 .tcui .fullmap .vign { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
 .tcui .fullmap .ui { position: absolute; inset: 0; pointer-events: none; zoom: var(--ui-k); }
 /* רק כשהמפה פתוחה: מוסתרת — המקרא (בצד ימין) תפס לחיצות מעל הטלפון, למשל הלשונית "שדרוגים" במוסך */
 .tcui .fullmap.on .ui > * { pointer-events: auto; }
-.tcui .fullmap .title { position: absolute; top: 26px; right: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
+.tcui .fullmap .title { position: absolute; top: 26px; left: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
 .tcui .fullmap .title b { font-size: 26px; font-weight: 800; }
 .tcui .fullmap .title small { display: block; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
 .tcui .fullmap .title .x { width: 38px; height: 38px; margin-inline-start: 6px; border-radius: 12px; border: 1px solid var(--tc-line); background: rgba(255, 255, 255, 0.06); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .tcui .fullmap .title .x:hover { background: rgba(255, 255, 255, 0.14); }
-.tcui .fullmap .legend { position: absolute; top: 112px; right: 30px; width: 250px; padding: 14px 16px; max-height: calc(100% - 220px); overflow: auto; scrollbar-width: none; }
+.tcui .fullmap .legend { position: absolute; top: 250px; left: 30px; width: 232px; padding: 12px 16px; max-height: calc(100% - 470px); overflow: auto; scrollbar-width: none; }
 .tcui .fullmap .legend h4 { margin: 0 0 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); letter-spacing: 1px; }
 .tcui .fullmap .legend .li { display: flex; align-items: center; gap: 10px; font-size: var(--tc-fs-sm); padding: 4px 0; }
 .tcui .fullmap .legend .sw2 { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .tcui .fullmap .legend .ln { width: 22px; height: 4px; border-radius: 2px; flex: none; }
 .tcui .fullmap .legend hr { border: 0; border-top: 1px solid var(--ui-edge); margin: 10px 0; }
-.tcui .fullmap .keys { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); padding: 10px 18px; display: flex; gap: 20px; font-size: var(--tc-fs-sm); color: var(--tc-mut); white-space: nowrap; }
+.tcui .fullmap .keys { position: absolute; bottom: 26px; left: 108px; padding: 10px 16px; display: flex; gap: 14px; font-size: var(--tc-fs-sm); color: var(--tc-mut); white-space: nowrap; }
 .tcui .fullmap .keys span { display: flex; align-items: center; gap: 7px; }
-.tcui .fullmap .info { position: absolute; top: 26px; left: 30px; padding: 12px 16px; min-width: 240px; }
+.tcui .fullmap .info { position: absolute; top: 118px; left: 30px; padding: 12px 16px; min-width: 240px; }
 .tcui .fullmap .info .r { display: flex; justify-content: space-between; gap: 16px; font-size: var(--tc-fs-sm); padding: 3px 0; }
 .tcui .fullmap .info .r span:first-child { color: var(--tc-mut); }
 .tcui .fullmap .zoom { position: absolute; bottom: 26px; left: 30px; display: flex; flex-direction: column; gap: 6px; }
 .tcui .fullmap .zoom button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--tc-line); background: var(--tc-glass); backdrop-filter: blur(10px); font-size: 22px; cursor: pointer; display: grid; place-items: center; }
+/* במפה המקשים כבר כתובים למטה: שורת העזרה משאירה רק את F1, מעל כפתורי הזום */
+.tcui .fullmap.on ~ .helpl .kbar { bottom: 140px; left: 30px; }
+.tcui .fullmap.on ~ .helpl .kbar .kb-row:not(.f1) { display: none; }
+/* "לאן נוסעים?" — הרשימה מימין (placelist.js). זום משלה: קריאה גם ב-1366×768, ששם שאר הממשק קטן יותר */
+.tcui .fullmap .places { position: absolute; top: 14px; bottom: 14px; right: 14px; width: 372px; zoom: max(var(--ui-k), 0.92); display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 8px; background: var(--ui-glass-3); direction: rtl; pointer-events: none; }
+.tcui .fullmap.on .places { pointer-events: auto; }
+.tcui .places .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 0 4px; }
+.tcui .places .pl-head b { display: block; font-size: 23px; font-weight: 800; line-height: 1.15; }
+.tcui .places .pl-n { display: block; font-size: 13px; color: var(--tc-mut); }
+.tcui .places .pl-x { width: 32px; height: 32px; flex: none; border-radius: 10px; border: 1px solid var(--tc-line); background: var(--ui-hi); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.tcui .places button { font-family: var(--tc-font); color: var(--tc-ink); }
+.tcui .places .pl-q { flex: none; width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--ui-edge-hi); background: rgba(0, 0, 0, 0.35); color: var(--tc-ink); font: 500 16px var(--tc-font); direction: rtl; outline: none; }
+.tcui .places .pl-q:focus { border-color: var(--tc-gold); box-shadow: 0 0 0 3px var(--ui-gold-glow); }
+.tcui .places .pl-cats { flex: none; display: flex; flex-wrap: wrap; gap: 5px; }
+.tcui .places .pl-cat { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--tc-line); background: var(--ui-hi); font-size: 13.5px; cursor: pointer; }
+.tcui .places .pl-cat i { font-style: normal; font-size: 11.5px; color: var(--tc-mut); font-family: var(--tc-font-num); }
+.tcui .places .pl-cat.on { background: var(--tc-gold); border-color: var(--tc-gold); color: var(--tc-bg); font-weight: 700; }
+.tcui .places .pl-cat.on i { color: var(--tc-bg); }
+.tcui .places .pl-cat.empty:not(.on) { opacity: 0.45; }
+.tcui .places .pl-only { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px 4px; background: none; border: 0; font-size: 13.5px; color: var(--tc-mut); cursor: pointer; }
+.tcui .places .pl-only i { position: relative; width: 30px; height: 17px; border-radius: 999px; background: var(--ui-hi-2); border: 1px solid var(--ui-edge-hi); flex: none; }
+.tcui .places .pl-only i::after { content: ''; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--tc-mut); transition: right var(--ui-dur) var(--tc-ease); }
+.tcui .places .pl-only.on { color: var(--tc-ink); }
+.tcui .places .pl-only.on i { background: var(--ui-blue-deep); }
+.tcui .places .pl-only.on i::after { right: 15px; background: var(--tc-ink); }
+.tcui .places .pl-dest { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--tc-gold); font-size: 14px; }
+.tcui .places .pl-dest button { flex: none; padding: 4px 14px; border-radius: 8px; border: 1px solid var(--ui-edge-hi); background: var(--ui-hi-2); font-size: 13.5px; cursor: pointer; }
+.tcui .places .pl-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; padding-left: 4px; scrollbar-width: thin; scrollbar-color: var(--ui-edge-hi) transparent; }
+.tcui .places .pl-row { flex: none; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 9px; border-radius: 10px; border: 1px solid transparent; background: var(--ui-hi); text-align: right; cursor: pointer; }
+.tcui .places .pl-row:hover { background: var(--ui-hi-2); }
+.tcui .places .pl-row.sel { border-color: var(--tc-blue); background: var(--ui-hi-2); }
+.tcui .places .pl-row.on { border-color: var(--tc-gold); }
+.tcui .places .pl-row.sub { width: auto; margin-right: 24px; }
+.tcui .places .pl-ic { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; }
+.tcui .places .pl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tcui .places .pl-name { display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+.tcui .places .pl-name em { font-style: normal; font-size: 11.5px; font-weight: 700; padding: 0 7px; border-radius: 999px; background: var(--tc-gold); color: var(--tc-bg); }
+.tcui .places .pl-meta { font-size: 13px; color: var(--tc-mut); }
+.tcui .places .pl-badge { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--tc-ok); }
+.tcui .places .pl-badge.shut { color: var(--tc-red); font-weight: 700; }
+.tcui .places .pl-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.tcui .places .pl-d { font-size: 13px; color: var(--tc-mut); font-family: var(--tc-font); }
+.tcui .places .pl-cancel { display: none; font-size: 12px; font-weight: 700; color: var(--tc-gold); }
+.tcui .places .pl-row.on .pl-cancel { display: block; }
+.tcui .places .pl-more { flex: none; align-self: flex-start; margin-right: 49px; padding: 1px 6px; border: 0; background: none; font-size: 12.5px; color: var(--tc-blue); cursor: pointer; }
+.tcui .places .pl-empty { padding: 24px 10px; text-align: center; color: var(--tc-mut); font-size: 14px; }
 .tcui .fullmap .cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; opacity: 0; transition: opacity 200ms; }
 .tcui .fullmap.kb .cross { opacity: 0.8; }
 .tcui .fullmap .cross::before, .tcui .fullmap .cross::after { content: ''; position: absolute; background: var(--tc-ink); box-shadow: 0 0 4px rgba(0, 0, 0, 0.8); }
