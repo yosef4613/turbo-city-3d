@@ -100,6 +100,35 @@ try {
       }
     }
   }
+  // הגיעו אל מול הדלת מהצד: W עד הקיר 2 מ' הצידה מהדלת (וכבר מעבר לקו הסף: 1.3 מ' במגה־מוטורס), ואז W עם D או A. נכנסים. ומי שלא אמור להיכנס — לא נכנס
+  const slide = await page.evaluate(async () => {
+    const T = window.__TC3D, P = T.api('player'), R = T.api('city').rooms(), I = T.api('city').inside(), out = []; T.api('traffic').setDensity(0); T.api('police').setEnabled(false); if (P.mode() === 'drive') { P.exit(); T.step(90); }
+    const L = ['mega', 'fire'].map((id) => { const p = R.places().find((q) => q.id === id), d = p.doors[0]; return { id, x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1], hw: d.halfW, past: id === 'mega' ? 1.3 : 0.5, st: () => R.state(), exit: () => R.exit() }; });
+    for (const b of ['hats', 'bakery', 'hotel2']) { const d = I.doors().find((q) => q.brand === b && !I.outAt(q).narrow); if (d) L.push({ id: b, x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, hw: 0.95, past: 0.4, shop: true, st: () => I.state(), exit: () => I.exit() }); }
+    const wait = async (f) => { for (let i = 0; i < 1500 && !f(); i++) { T.stepOnly(1); await new Promise((r) => setTimeout(r, 10)); } return f(); };
+    for (const D of L) {
+      const h = Math.atan2(-D.nx, D.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - D.x, Z = q.z - D.z; return [+(X * rx + Z * rz).toFixed(2), +(X * D.nx + Z * D.nz).toFixed(2)]; }, r = { id: D.id };
+      const put = (side, d, face) => { T.input.clear(); P.teleport(D.x + D.nx * d + rx * side, D.z + D.nz * d + rz * side, h + face); T.stepOnly(9); }, hold = (keys, n) => { T.input.clear(); for (const k of keys) T.input.hold(k); for (let i = 0; i < n && D.st() === 'out'; i++) T.stepOnly(1); T.input.clear(); return D.st() !== 'out'; };
+      const leave = async () => { await wait(() => D.st() === 'in'); T.stepOnly(10); D.exit(); await wait(() => D.st() === 'out' && P.controlEnabled()); }, wrong = async (v) => { if (v) await leave(); return v; }; // כניסה לא צפויה לא מזהמת את המקרה הבא
+      // לאורך החזית, במקביל לדלת ומעבר לקו: מ-4 מ' (הדלת דרוכה) ומ-2 מ' (עוד לא דרוכה)
+      r.along = []; for (const from of [-4, 4, -2, 2]) { put(from, -Math.min(D.past, 0.3), from < 0 ? Math.PI / 2 : -Math.PI / 2); r.along.push(await wrong(hold(['up'], 200))); }
+      // עומד מול הדלת מעבר לקו, בלי ללחוץ
+      put(0, 3, 0); put(-2, -D.past, 0); r.still = await wrong(hold([], 90));
+      // דלת סגורה: אותה גלישה, ולא נכנסים
+      if (D.shop) { I.testLock(true); put(-2, 2.2, 0); hold(['up'], 130); r.locked = await wrong(hold(['up', 'right'], 200)); I.testLock(false); }
+      r.in = []; r.back = [];
+      for (const s of [-1, 1]) {
+        put(s * 2, 2.2, 0); hold(['up'], 130); const a = at(), went = hold(['up', s < 0 ? 'right' : 'left'], 240); r.in.push(went ? 1 : { a, end: at() }); if (!went) continue;
+        await leave(); r.back.push(await wrong(hold([], 120))); // מי שרק יצא ועומד — לא נשאב חזרה
+      }
+      out.push(r);
+    }
+    return out;
+  });
+  for (const r of slide) {
+    ok(`${r.id}: גלשו לאורך הקיר אל מול הדלת (W+D, W+A) — נכנסים`, r.in.length === 2 && r.in.every((x) => x === 1), JSON.stringify(r.in));
+    ok(`${r.id}: עוברים לאורך החזית, עומדים, דלת סגורה, או רק יצאו — לא נכנסים`, !r.along.some(Boolean) && !r.still && !r.locked && !r.back.some(Boolean), JSON.stringify(r));
+  }
   ok('בלי שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('ריצה', false, e.message.slice(0, 400)); }
 await browser.close(); await server.close();

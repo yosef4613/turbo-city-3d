@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // דלתות החנויות ברחוב, כולן: משני צידי הפתח הקיר מוצק (לא נכנסים לתוך הבניין), ודרך הפתח — באמצע ובשוליים — מגיעים לסף.
 // שימוש: node tests/inside/walls.mjs [--no-build] [--every N] [--from K]   (‎TC3D_DIST=<בנייה>). בלי כניסה לחנויות: inside().testLock.
+// ‎--glide — רק הגלישה, ‎--no-glide — בלעדיה: 2.2 מ' הצידה מהדלת, W עד הקיר, ואז W עם D/A לאורך החזית אל מול הפתח. חייבים להיכנס (testLock('count') סופר, ולא נכנס).
 import path from 'node:path'; import { execSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), av = process.argv, arg = (n, d) => (av.includes(n) ? +av[av.indexOf(n) + 1] : d), every = arg('--every', 1), from = arg('--from', 0);
@@ -11,6 +12,25 @@ let bad = 0; const ok = (t, v, x) => { if (!v) bad++; console.log((v ? '✓ ' : 
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } }); page.setDefaultTimeout(900000);
   await page.goto(server.url + '?test&nosave&nomenu&quality=low&tod=12'); await page.waitForFunction(() => document.body.dataset.state === 'ready');
+  if (!av.includes('--no-glide')) {
+    const g = await page.evaluate(([every, from]) => {
+      const T = window.__TC3D, A = (i) => T.api(i), P = A('player'), I = A('city').inside(); A('traffic').setDensity(0); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); } A('police').setEnabled(false); I.testLock('count');
+      const D = I.doors(), miss = [], pass = []; let n = 0, inn = 0, far = 0;
+      for (let i = from; i < D.length; i += every) { const d = D[i], sx = d.x - d.nx * 0.35, sz = d.z - d.nz * 0.35, h = Math.atan2(-d.nx, d.nz), rx = Math.cos(h), rz = Math.sin(h), at = () => { const q = P.position(), X = q.x - sx, Z = q.z - sz; return [X * rx + Z * rz, X * d.nx + Z * d.nz]; };
+        if (I.outAt(d).narrow) continue; n++;
+        for (const s of [-1, 1]) {
+          P.teleport(sx + d.nx * 1.6 - rx * s * 2.2, sz + d.nz * 1.6 - rz * s * 2.2, h); T.stepOnly(9); let h0 = I.testHits(), front = 0; T.input.hold('up'); T.stepOnly(75); T.input.hold(s > 0 ? 'right' : 'left');
+          for (let k = 0; k < 34 && I.testHits() === h0; k++) { T.stepOnly(5); const q = at(); if (Math.abs(q[0]) < 0.8 && q[1] <= 0) front++; } T.input.clear();
+          if (I.testHits() > h0) inn++; else if (front) miss.push(`${d.brand}/${d.bid} ${s > 0 ? 'D' : 'A'}`); else far++;
+          // עובר על המדרכה צמוד לחזית, במקביל אליה: לא נכנס
+          P.teleport(sx - d.nx * 0.3 - rx * s * (s > 0 ? 2.2 : 3.6), sz - d.nz * 0.3 - rz * s * (s > 0 ? 2.2 : 3.6), h + s * Math.PI / 2); T.stepOnly(9); h0 = I.testHits(); T.input.hold('up'); T.stepOnly(210); T.input.clear(); if (I.testHits() > h0) pass.push(`${d.brand}/${d.bid} ${s}`);
+        } }
+      I.testLock(false); return { n, inn, miss, far, pass };
+    }, [every, from]);
+    ok('גלישה לאורך החזית אל מול הדלת — נכנסים', g.inn > 0 && !g.miss.length, `${g.n} דלתות, משני הצדדים: נכנס ${g.inn}, עמד מול הדלת ולא נכנס ${g.miss.length}, לא הגיע אל מולה ${g.far} (משהו בדרך) ${g.miss.slice(0, 6).join(' | ')}`);
+    ok('עוברים לאורך החזית בלי לפנות אל הדלת — לא נכנסים', !g.pass.length, `נכנסו: ${g.pass.length} ${g.pass.slice(0, 6).join(' | ')}`);
+    if (av.includes('--glide')) { await browser.close(); await server.close(); process.exit(bad ? 1 : 0); }
+  }
   const r = await page.evaluate(([every, from]) => {
     const T = window.__TC3D, A = (i) => T.api(i), P = A('player'); A('traffic').setDensity(0); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); }
     A('police').setEnabled(false); A('city').inside().testLock(true);
