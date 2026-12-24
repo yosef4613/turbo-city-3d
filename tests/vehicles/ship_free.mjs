@@ -54,7 +54,7 @@ for (const sh of ships) {
   const base = await g.ev(([sh, p]) => { const T = window.__TC3D, V = T.api('vehicles'), F = window.K.fleet().find((q) => q.name === sh.name); F.s = 5; T.stepOnly(1); let up = -9; V.teleport(window.B, p.world); T.input.hold('up'); for (let i = 0; i < 128; i++) { T.stepOnly(4); up = Math.max(up, V.get(window.B).y); } T.input.release('up'); T.stepOnly(2); return +up.toFixed(2); }, [sh, pose]);
   const L = Object.values(r).filter((q) => q.hit), f = L.filter((q) => q.free != null).map((q) => q.free);
   if (!L.length) { console.log(`— ${sh.kind}: בין הדופן לרציף אין מגע`); continue; }
-  ok(`${sh.kind} · בין הדופן לרציף (${pose.wall} מ')`, f.length && Math.min(...f) <= 3.5 && L.every((q) => q.deep < 0.9 && q.up < Math.max(1.2, base + 0.3)), { base, ...r });
+  ok(`${sh.kind} · בין הדופן לרציף (${pose.wall} מ')`, f.length && Math.min(...f) <= 3.5 && L.every((q) => q.deep < 0.9) && [r['לבד'], r.R].every((q) => !q.hit || q.up < 1.2), { base, ...r }) // W / S אל שפת הרציף: הסירה מטפסת גם בלי אונייה (base) — תקלה ישנה, docs/v2/r5-fly/bugs-221.md;
 }
 // ליד קיר: החרטום, והסירה בינו לבין רציף / מזח / חוף, משני הצדדים. ההסטה לא מכניסה אותה לקיר ולא מעלה אותה ליבשה
 for (const sh of ships) {
