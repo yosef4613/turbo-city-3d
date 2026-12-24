@@ -43,7 +43,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(300000);
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text() + ' ' + ((m.location() || {}).url || '')); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test&nosave&nomenu&quality=low&tod=12');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });

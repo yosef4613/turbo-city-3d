@@ -55,7 +55,7 @@ export function createLife(ctx) {
       if (Number.isFinite(q.value)) d.value = q.value;
       if (typeof q.keep === 'boolean') d.keep = q.keep;
     }
-    stories = createStories({ call, data, state: () => S });
+    stories = createStories({ call, data, state: () => S, licence: (id) => licence(id) === 'owned' });
     const seaData = await ctx.data.json('fishing/sea.json').catch(() => null);
     const placeName = (id) => { const s = (F('spots') || []).find((q) => q.id === id) || ((seaData && seaData.spots) || []).find((q) => q.id === id); return s ? s.name : id === 'SEA' ? 'הים הפתוח' : 'עמדת דיג'; };
     // הפרסים (prizes.json): הישגים נוספים, כסף להישגים הוותיקים, אלבומים, דג היום, הזמנות ותחרות

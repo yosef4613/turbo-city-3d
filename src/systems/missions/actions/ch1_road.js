@@ -163,7 +163,7 @@ export const HOOKS = {
       if (!a || !a.target || a.intro || !p.vid || a.need) return null;
       if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
       // קפיצה (G — דלג): מה שהיה אמור להיאמר בדרך שדילגו עליה — לא נערם בסוף. האחרון נשאר
-      if (R.at && D(R.at, p) > 200) { const k = 1 - (D(p, R.to) * 1.15) / (R.d0 || 1), past = R.beats.filter((x) => !x.done && x.b.at != null && (!x.b.phase || x.b.phase === a.phase) && x.b.at < k); for (const x of past.slice(0, -1)) x.done = true; if (R.fork) R.fork.done = true; if (R.live) { TAIL.add({ S: R.live.S, E, t: 100 }); R.live = null; } route(R, E, p); }
+      if (R.at && D(R.at, p) > 200) { route(R, E, p); const k = 1 - R.left / (R.d0 || 1), past = R.beats.filter((x) => !x.done && x.b.at != null && (!x.b.phase || x.b.phase === a.phase) && x.b.at < k); for (const x of past.slice(0, -1)) x.done = true; if (R.fork) R.fork.done = true; if (R.live) { TAIL.add({ S: R.live.S, E, t: 100 }); R.live = null; } }
       R.at = { x: p.x, z: p.z };
       follow(R, E, p, step);
       R.avg = (R.avg ?? 12) + (Math.min(30, Math.abs(p.speed || 0)) - (R.avg ?? 12)) * Math.min(1, step / 25); // מהירות ממוצעת בחצי הדקה האחרונה, כולל עמידה
@@ -178,7 +178,8 @@ export const HOOKS = {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
-        if ((still || cops) && (b.show || b.fork)) continue; // אירוע שרואים — רק כשנוסעים, ובלי משטרה מאחור. הוא מחכה, והשיחות שאחריו לא
+        if (still && (b.show || b.fork)) continue; // אירוע שרואים — רק כשנוסעים. הוא מחכה, והשיחות שאחריו לא
+        if (cops && (b.show || b.fork || b.clear)) continue; // כוכב אחד (רמזור אדום): האירוע מחכה, והשיחות שאחריו ממשיכות (קודם — 103 שנ' שתיקה ב-m12). clear — שורה שאומרת שהמשטרה כבר הלכה
         if (!fits(b, E, M)) continue;
         const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= lull; // אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר

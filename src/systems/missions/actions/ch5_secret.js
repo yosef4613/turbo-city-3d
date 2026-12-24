@@ -644,7 +644,7 @@ const block = (k) => {
       return k.st.fin ? 'done' : 'hold';
     },
     target() { const ph = k.st.phase; return ph === 'stop' ? { x: O.yosefAt.x, z: O.yosefAt.z, radius: 24, label: 'המחסום' } : ph === 'walk' ? { ...O.yosefAt, radius: 1.2, label: 'רס"ר אלון' } : null; },
-    objective() { const ph = k.st.phase; return ph === 'stop' ? 'עצור ליד המחסום של רס"ר אלון' : ph === 'walk' ? 'גש אל רס"ר אלון' : 'רס"ר אלון עוצר את שניכם'; },
+    objective() { const ph = k.st.phase; return ph === 'stop' ? 'עצור ליד המחסום של רס"ר אלון' : ph === 'walk' ? 'גש אל רס"ר אלון' : 'הקשב לרס"ר אלון'; },
   };
 };
 
@@ -844,7 +844,7 @@ const joinStage = (k) => {
     objective() {
       const ph = k.st.phase;
       if (/walk|second|phone/.test(ph) && !near()) return 'גש אל השולחן';
-      return ph === 'walk' ? 'F — הנח את החצי הראשון' : ph === 'second' ? 'F — הצמד אליו את החצי השני' : ph === 'phone' ? 'F — ריבי רוצה לומר משהו: הגבר את הרמקול' : ph === 'read' ? 'הכתב מתגלה' : 'סביב השולחן';
+      return ph === 'walk' ? 'F — הנח את החצי הראשון' : ph === 'second' ? 'F — הצמד אליו את החצי השני' : ph === 'phone' ? 'F — ריבי רוצה לומר משהו: הגבר את הרמקול' : ph === 'read' ? 'קרא את הכתב שמתגלה' : ph === 'plan' ? 'הקשב לצוות — מתכננים את הלילה' : 'חבר את שני חלקי השטר';
     },
   };
 };

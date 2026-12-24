@@ -1009,7 +1009,7 @@ export default function create() {
       if (!v) continue;
       if (v.sleep || v.tier === 'towed' || v._coast || v._rest) continue;
       collideStatic(v, statics, E, staticExtra(v));
-      if (v.driver === 'player') hitTrains(v);
+      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else hitTrains(v); }
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
     }
     // 3) רכב מול רכב (רשת מרחבית, תאים של 14 מ')
@@ -1095,6 +1095,27 @@ export default function create() {
       const tx = s * (w.v || 0), tz = -c * (w.v || 0);
       v.vel.x -= tx; v.vel.z -= tz;
       collideStatic(v, NO_STATIC, E, _wagL);
+      v.vel.x += tx; v.vel.z += tz;
+    }
+  }
+  // סירה של השחקן מול אונייה או המעבורת (קודם שטו דרך הסיפון): כמו קרון, אבל המתאר צר בחרטום
+  const _shipP = { pts: new Float64Array(12), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 9, base: -3, top: 9, id: 'ship', kind: 'ship' }, _shipL = [_shipP], _shipF = [0.5, -0.5, 0.5, 0.32, 0.28, 0.5, -0.28, 0.5, -0.5, 0.32, -0.5, -0.5]; // (ימין, קדימה) ביחידות רוחב / אורך. חרטום קטום: על חוד הסירה "רכבה" והאונייה עלתה עליה
+  function hitShips(v) {
+    const Tr = ctx.api('traffic');
+    if (!Tr.shipsNear) return;
+    _wag.length = 0;
+    Tr.shipsNear(v.p.x, v.p.z, v.info.len * 0.5 + 2, _wag);
+    for (let i = 0; i < _wag.length; i++) {
+      const w = _wag[i], c = Math.cos(w.heading), s = Math.sin(w.heading), P = _shipP, q = P.pts;
+      P.minX = P.minZ = Infinity; P.maxX = P.maxZ = -Infinity;
+      for (let k = 0; k < 6; k++) {
+        const a = _shipF[k * 2] * w.w, b = _shipF[k * 2 + 1] * w.len, x = w.x + a * c + b * s, z = w.z + a * s - b * c;
+        q[k * 2] = x; q[k * 2 + 1] = z;
+        if (x < P.minX) P.minX = x; if (x > P.maxX) P.maxX = x; if (z < P.minZ) P.minZ = z; if (z > P.maxZ) P.maxZ = z;
+      }
+      const tx = s * w.v, tz = -c * w.v;
+      v.vel.x -= tx; v.vel.z -= tz;
+      collideStatic(v, NO_STATIC, E, _shipL);
       v.vel.x += tx; v.vel.z += tz;
     }
   }

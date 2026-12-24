@@ -499,11 +499,11 @@ function m26Drive(k) {
       if (way >= 1 && u > 0.42) talk('gideon');
       if (u > 0.88) talk('pen');
       // פקק לפני העירייה (מכוניות שנתקעו זו בזו לרוחב הנתיב): אחרי 3.5 שניות בעמידה הן מתפנות
-      stuckT = p.vid && p.kmh < 5 && home > 24 ? stuckT + dt : Math.max(0, stuckT - dt * 2);
+      stuckT = p.vid && p.kmh < 5 && home > 14 ? stuckT + dt : Math.max(0, stuckT - dt * 2);
       if (stuckT > 3.5) { stuckT = -5; const a = rel({ x: p.x, z: p.z, h: p.heading }, 0, 9); E.api('traffic').clearArea(a.x, a.z, 9); k.note('הסירנה של אלון מפנה לך דרך', { urgent: true }); }
-      // הניידת מאחור: שומרת על כ-35 מ'
+      // הניידת מאחור: שומרת על כ-35 מ', ולא עוקפת — קודם היא המשיכה לעירייה כשיוסף התעכב, ועמדה בנתיב שלו 20 מ' מהדלת עד שנגמר הזמן
       const q = pdrv && k.vehicle(police);
-      if (q) { const d = dist(q, p), end = dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
+      if (q) { const d = dist(q, p), ahead = progressOn(r2, l2, q.x, q.z, 1, r2.length).s > s2 - 14, end = ahead || dist(q, STOP) < 30 || (d < 12 && p.kmh < 12), o = pdrv.control(q, dt, corner(pdrv.pts, pdrv.progress(), d > 70 ? 23 : d > 32 ? 16 : Math.max(0, p.kmh / 3.6 - 3))); k.V.setControls(police, end ? { brake: 1 } : o.controls); if (o.teleport && d > 40 && !end) k.V.teleport(police, o.teleport); }
       return home < 13 || (!hall && dist(p, door) < 26) ? 'done' : 'hold';
     },
     target() {

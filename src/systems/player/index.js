@@ -118,7 +118,7 @@ export default function createPlayer() {
     return volumeFloor(x, z, yIn, Number.isFinite(g) ? g : 0);
   };
   const NO_BOXES = [];
-  const vlist = [], vnear = [];
+  const vlist = [], vnear = [], vtall = [];
   const env = {
     ground,
     move: volumeMove,
@@ -172,6 +172,15 @@ export default function createPlayer() {
       const Tr = ctx.api('traffic');
       if (Tr && Tr.trainsNear) Tr.trainsNear(x, z, 14, vnear); // קרונות הרכבת
       return vnear;
+    },
+    // רכבים גבוהים ליד המצלמה (camera.js) — גם הרכב שיוסף נכנס אליו עכשיו
+    tall: (x, z) => {
+      const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list(); vtall.length = 0;
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i]; if ((v.x - x) ** 2 + (v.z - z) ** 2 > 200) continue;
+        const s = specOf(v.type); if (s && s.kind !== 'boat' && s.h > 1.9 && s.len < 20) vtall.push({ x: v.x, y: v.y, z: v.z, heading: v.heading, len: s.len, w: s.w, h: s.h });
+      }
+      return vtall;
     },
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
@@ -1155,6 +1164,10 @@ export default function createPlayer() {
       const fo = info.foot;
       fo.x = charGroup.position.x; fo.y = state === 'foot' ? lerp(foot.prev.y, foot.y, alpha || 0) : charGroup.position.y; fo.z = charGroup.position.z;
       fo.heading = foot.heading; fo.speed = foot.speed; fo.run = foot.runW; fo.camYaw = cam.yaw; fo.camPitch = cam.pitch;
+      { // נכנסים לרכב גבוה: המצלמה מהצד החיצוני, מאחורי יוסף ומול הדלת — לא בתוך התא
+        const v = state === 'enter' && V().get(vid), s = v && specOf(v.type); fo.face = null;
+        if (s && s.kind !== 'boat' && s.h > 1.9) { const side = (foot.x - v.x) * Math.cos(v.heading) + (foot.z - v.z) * Math.sin(v.heading), front = (foot.x - v.x) * Math.sin(v.heading) - (foot.z - v.z) * Math.cos(v.heading); if (Math.abs(side) > s.w / 2 - 0.35 && Math.abs(front) < s.len / 2 + 0.6) fo.face = v.heading - Math.sign(side) * (Math.PI / 2 - 0.35); }
+      }
       info.cut = null; info.blendDur = undefined;
       if (fly) {
         info.cut = fly.frame(real || 1 / 60);

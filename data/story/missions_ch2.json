@@ -616,7 +616,7 @@
     {
      "id": "m08.s1",
      "type": "deliver",
-     "hint": "הבא את ערכת המנוע מתחנת הדלק בדרום",
+     "hint": "הבא את ערכת המנוע מתחנת הדלק בדרום אל המוסך",
      "pickup": "gas_station_3",
      "dropoff": "garage_turbo",
      "cargo": "ערכת מנוע",

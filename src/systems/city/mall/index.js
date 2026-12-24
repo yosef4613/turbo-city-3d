@@ -24,7 +24,7 @@ import { seeThrough } from '../../../shared/see_through.js';
 import { buildMallGrounds } from './grounds.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../core/input.js';
@@ -102,8 +102,8 @@ export function withMall(lm, { world, env, ctx }) {
       R0.add(T.group); R0.add(T.bagMesh);
     } catch (e) {
       ctx.warn('הקניון: הבנייה נכשלה — ' + (e && e.message));
-      T = null; LOAD.release(); LOAD.drop(); ov.close(0); state = 'out';
-      call('player', 'setControlEnabled', true);
+      T = null; LOAD.fail(e); ov.close(0); state = 'out';
+      call('player', 'setControlEnabled', true); toast(enterSay(e));
       return false;
     }
     buildMs = Math.round(performance.now() - t0);
@@ -127,7 +127,7 @@ export function withMall(lm, { world, env, ctx }) {
     frameIn(0);
     ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
-    ov.close(wait);
+    ov.close(wait); if (!T) return true; // יצאו כבר בזמן הפריימים הראשונים
     ctx.emit('mall:entered', { ms: buildMs, tris: T.tris });
     setTimeout(() => toast(`ברוכים הבאים לקניון טורבו · חצים/WASD — הליכה, Shift — ריצה, ${KF} — לקנות ליד דלפק`, 'shop', 5200), wait + 300);
     return true;
