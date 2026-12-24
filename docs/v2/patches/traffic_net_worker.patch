@@ -1,0 +1,151 @@
+diff --git a/src/core/interior_jobs.js b/src/core/interior_jobs.js
+index a199a045..72e185ff 100644
+--- a/src/core/interior_jobs.js
++++ b/src/core/interior_jobs.js
+@@ -64,7 +64,8 @@ export const JOBS = {
+   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
+   // רשת הכבישים של העיר והגאומטריה שלה (~1 שנ' מעבד) — מתחיל ב-world, כשהנתונים מוכנים, ומחכה ל-init של city
+   'city.roads': async (a) => (await import('../systems/city/roads_job.js')).roadsNow(a),
+-  'city.roads.load': async () => { await import('../systems/city/roads_job.js'); return null; }, // הקוד מוכן עוד לפני שהנתונים הגיעו
++  'traffic.net': async (a) => (await import('../systems/traffic/net_job.js')).netNow(a), // רשת הנתיבים (~0.5 שנ'), מיד אחרי הכבישים
++  'city.roads.load': async () => { await Promise.all([import('../systems/city/roads_job.js'), import('../systems/traffic/net_job.js')]); return null; }, // הקוד מוכן עוד לפני שהנתונים הגיעו
+   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
+   // שורה גמורה (עם הלוגו) של אטלס הצי — עבודה לכל שורה, כדי לא לעכב עבודות אחרות בתור. בחוט הראשי — null (fleet_rows.js)
+   'airport.row': async ({ r }) => (await import('../systems/traffic/airport/fleet_rows.js')).buildRow(r),
+diff --git a/src/core/interior_offload.js b/src/core/interior_offload.js
+index 7593b3cd..50997410 100644
+--- a/src/core/interior_offload.js
++++ b/src/core/interior_offload.js
+@@ -6,7 +6,7 @@ import { unpack } from './interior_pack.js';
+ const TIMEOUT_MS = 20000, IDLE_MS = [10000, 2000, 15000];
+ // בעלייה — שלושה (LANE: שורות אטלס המטוסים, ~1.5 שנ', והכבישים, ~1 שנ' — בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
+ const Ws = [null, null, null];
+-const LANE = (job) => (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? (/^airport\./.test(job) ? 1 : /^city\.roads/.test(job) ? 2 : 0) : 0);
++const LANE = (job) => (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? (/^airport\./.test(job) ? 1 : /^(city\.roads|traffic\.net)/.test(job) ? 2 : 0) : 0);
+ let dead = false, seq = 0;
+ const closeT = [0, 0, 0];
+ const waiting = new Map();
+@@ -44,7 +44,7 @@ function worker(lane) {
+ const busy = (lane) => { for (const j of waiting.values()) if (j.lane === lane) return true; return false; };
+ function arm(lane, job) {
+   clearTimeout(closeT[lane]);
+-  closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, job === 'city.roads' && lane === 2 ? 0 : IDLE_MS[lane]); // הכבישים — פעם אחת בעלייה: ~100 מ"ב שמשתחררים מיד
++  closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, lane === 2 && job !== 'city.roads.load' ? 0 : IDLE_MS[lane]); // הכבישים והנתיבים — פעם אחת בעלייה: ~100 מ"ב שמשתחררים מיד
+ }
+ export function offload(job, args) {
+   offloadStats.jobs++;
+diff --git a/src/systems/traffic/index.js b/src/systems/traffic/index.js
+index 6e73276b..92c70f3b 100644
+--- a/src/systems/traffic/index.js
++++ b/src/systems/traffic/index.js
+@@ -6,7 +6,7 @@
+ // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
+ import * as THREE from 'three';
+ import { HARBOR, TB } from '../../shared/bigbridges.js';
+-import { buildNetSteps, pointAt, project } from './lanes.js';
++import { buildNetSteps, pointAt, project, relinkNet } from './lanes.js';
+ import { createDriver, sigState, idm } from './drive.js';
+ import { createTransitSteps } from './transit.js';
+ import { createHeads } from './heads.js';
+@@ -1131,7 +1131,8 @@ export default function create() {
+       const world = W.data();
+       // הגרף: הכבישים מ-world (או הרשת של city כשאין world)
+       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
+-      net = await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
++      const ready = roads === world ? await takePrebuilt('traffic.net') : null; // נבנתה ב-Worker (net_job.js), או null — כאן, באותו קוד
++      net = ready ? relinkNet(ready, world) : await sliced(buildNetSteps(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } }));
+       await breathe(); // בין השלבים הכבדים — הדפדפן מצייר את מסך הטעינה
+       markBlocked(net, ctx.api('city'));
+       markHarborGate(net, roads.roads);
+diff --git a/src/systems/traffic/lanes.js b/src/systems/traffic/lanes.js
+index c98cb443..3f4b560e 100644
+--- a/src/systems/traffic/lanes.js
++++ b/src/systems/traffic/lanes.js
+@@ -42,24 +42,25 @@ function intersect(px, pz, dx, dz, qx, qz, ex, ez) {
+   return [((qx - px) * ez - (qz - pz) * ex) / den, ((qx - px) * dz - (qz - pz) * dx) / den];
+ }
+ 
++const laneShape = (id, kind, xs, zs, cs) => ({
++  id, kind, xs, zs, cs, L: cs[cs.length - 1],
++  vmax: 13, vcap: null, next: [], prev: [], edge: -1, dir: 0, li: 0, group: -1, node: -1, from: -1, to: -1,
++  turn: '', conf: [], sig: null, stop: false, ring: -1, port: null, entryRing: -1, exitRing: -1, race: false,
++  spawnable: false, district: null, main: true,
++  // (מהירות שלב 3) כל שאר השדות שנתיב יכול לקבל — כבר כאן ובאותו סדר, ערך undefined (כמו "אין שדה" בקריאה):
++  // צורה (hidden class) אחת לכל הנתיבים — הגישה אליהם בלולאות של drive מונומורפית ונשארת ממוטבת
++  cls: undefined, off: undefined, park: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
++  portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
++  zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
++  cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined,
++  cross: undefined, act: false, mark: 0, pedStep: -9,
++});
+ // נתיב חדש מרשימת נקודות
+ function mkLane(net, kind, xs, zs, extra) {
+   const n = xs.length;
+   const cs = new Float64Array(n);
+   for (let i = 1; i < n; i++) cs[i] = cs[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+-  const lane = Object.assign({
+-    id: net.lanes.length, kind, xs: Float64Array.from(xs), zs: Float64Array.from(zs), cs, L: cs[n - 1],
+-    vmax: 13, vcap: null, next: [], prev: [], edge: -1, dir: 0, li: 0, group: -1, node: -1, from: -1, to: -1,
+-    turn: '', conf: [], sig: null, stop: false, ring: -1, port: null, entryRing: -1, exitRing: -1, race: false,
+-    spawnable: false, district: null, main: true,
+-    // (מהירות שלב 3) כל שאר השדות שנתיב יכול לקבל — כבר כאן ובאותו סדר, ערך undefined (כמו "אין שדה" בקריאה):
+-    // צורה (hidden class) אחת לכל הנתיבים — הגישה אליהם בלולאות של drive מונומורפית ונשארת ממוטבת
+-    cls: undefined, off: undefined, park: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
+-    portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
+-    zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
+-    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined,
+-    cross: undefined, act: false, mark: 0, pedStep: -9,
+-  }, extra || {});
++  const lane = Object.assign(laneShape(net.lanes.length, kind, Float64Array.from(xs), Float64Array.from(zs), cs), extra || {});
+   net.lanes.push(lane);
+   return lane;
+ }
+@@ -167,6 +168,19 @@ function computeCaps(lane, aLat) {
+   lane.vcap = cap;
+ }
+ 
++/** הרשת כשהיא עוברת מה-Worker (net_job.js): בלי הפניות לעולם, וכאן הן חוזרות. הנתיבים נוצרים שוב מאותה תבנית — צורה אחת (ראו laneShape) */
++export function unlinkNet(net) {
++  net.E.forEach((q) => { if (q.pts === q.e.pts) q.pts = null; q.e = null; });
++  for (const j of net.J) j.n = null;
++}
++export function relinkNet(net, world) {
++  const { edges, nodes } = world.roads;
++  net.E.forEach((q, i) => { q.e = edges[i]; if (q.pts === null) q.pts = edges[i].pts; });
++  net.J.forEach((j, i) => { j.n = nodes[i]; });
++  net.lanes = net.lanes.map((l) => Object.assign(laneShape(l.id, l.kind, l.xs, l.zs, l.cs), l));
++  return net;
++}
++
+ /**
+  * buildNet(world, {district(x,z)→id|null}) → net
+  * net: { lanes, groups (edge*2+(dir<0)) → [laneId מהימני], nodes: [{sig, ring, arms}], signals: [...], rings: [...], slots (מקומות להופעה), grid }
+diff --git a/src/systems/traffic/net_job.js b/src/systems/traffic/net_job.js
+new file mode 100644
+index 00000000..db6ee3d5
+--- /dev/null
++++ b/src/systems/traffic/net_job.js
+@@ -0,0 +1,10 @@
++// רשת הנתיבים של התנועה ב-Worker (core/interior_jobs.js · 'traffic.net'): אותו קוד של lanes.js, על הנתונים ש-world שולח
++import { drain } from '../../shared/slice.js';
++import { polyIndex } from '../world/query.js';
++import { buildNetSteps, unlinkNet } from './lanes.js';
++
++export function netNow({ world, districts }) {
++  const D = polyIndex(districts), net = drain(buildNetSteps(world, { district: (x, z) => { const d = D.first(x, z); return d ? d.id : null; } })), tr = [];
++  unlinkNet(net);
++  return { __raw: net, tr };
++}
+diff --git a/src/systems/world/index.js b/src/systems/world/index.js
+index 2a4f1b4e..9c72b55e 100644
+--- a/src/systems/world/index.js
++++ b/src/systems/world/index.js
+@@ -288,7 +288,7 @@ export default function create() {
+       if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
+       basePois = pois;
+-      if (world && world.roads) startPrebuild({ 'city.roads': roadsArgs(world) }); // העיר תצטרך אותם מיד אחרינו; נתוני העולם כבר סופיים
++      if (world && world.roads) { const a = roadsArgs(world); startPrebuild({ 'city.roads': a, 'traffic.net': { world: a.world, districts: a.districts } }); } // העיר והתנועה יצטרכו אותם מיד אחרינו; נתוני העולם כבר סופיים
+       if (world) {
+         masks = await sliced(buildMasksSteps(world, await loadMasks(ctx, world))); // הרסטר מוכן מהבנייה (baked.js); בלעדיו — מחושב כאן, בחתיכות (r4-load)
+         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
