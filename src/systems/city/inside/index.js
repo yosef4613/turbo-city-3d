@@ -378,6 +378,7 @@ export function createInside({ env, ctx, shops }) {
       view: () => (T && T.view ? T.view.debug() : null),
       openShop: () => { if (!T || !T.actions.length) return false; open(T.actions[0].menu()); return true; }, choose: (re) => { const i = menu ? menu.opts.findIndex((o) => re.test(o.label)) : -1; if (i < 0) return null; const l = menu.opts[i].label; ctx.emit('ui:choice', { id: menu.id, choice: i }); return l; }, // לבדיקות
       bag: () => bag.slice(),
+      shopName: (brand) => (entryOf(brand) || {}).name || (brandMeta(brand) || {}).name || null,
       stats: () => (T ? { brand: T.d.brand, ms: T.ms, tris: T.C.tris, labels: [T.C.labels.used, T.C.labels.H], people: T.crowd.count() } : { inside: false, state }),
       own: () => (T ? { biz: T.biz && T.biz.id, owned: !!(T.biz && T.biz.owned), crates: T.crates, places: T.set.places, staff: T.crowd.people.some((p) => p.spot && p.spot.owned), steams: T.C.K.steams.length } : null), // לבדיקות
       save: () => ({ bag: bag.slice(-200), ...(Object.keys(OWN).length ? { own: OWN } : {}) }), load(s) { OWN = s && s.own && typeof s.own === 'object' ? { ...s.own } : {}; if (s && Array.isArray(s.bag)) bag = s.bag.filter((b) => b && b.item); },

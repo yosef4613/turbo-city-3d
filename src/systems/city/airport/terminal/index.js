@@ -675,6 +675,9 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }),
     board: (kind = 'dep', n = 8) => (T ? T.board.rows(nowMin(), kind, n) : []),
     bought: () => bought.slice(),
+    shopName: (id) => [...SHOPS, ...FOOD, CAFE, HOTEL].find((s) => s && s.id === id)?.name || (id === 'lounge' ? 'טרקלין עסקים' : null),
+    save: () => ({ bag: bought.slice(-200) }),
+    load(s) { bought.length = 0; for (const it of (s && Array.isArray(s.bag) ? s.bag : [])) if (it && it.item) bought.push({ shop: String(it.shop || ''), item: String(it.item), price: Number(it.price) || 0 }); },
     // ---- צד הנחיתה ----
     arrivals: () => A,
     level: () => (T ? T.walker.st.lv : null),

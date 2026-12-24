@@ -97,7 +97,8 @@ export default function create(K) {
     return [h('div', { class: 'fj-page' }, h('b', { class: 'fj-title', text: 'המחברת של נסים אלמליח' }), j.notebook.map((q) => h('p', {}, h('b', { text: q.name + ' — ' }), q.text)), h('p', { class: 'fj-sign', text: '"מי שמחכה, חוזר עם דג." — נסים' }))];
   }
 
-  function view() {
+  function view(v) {
+    if (v && v.tab) { tab = v.tab; v.tab = null; } // "הדברים שלי": ישר לרישיונות / להישגים
     const j = J();
     if (!j) return empty();
     const tabs = [['species', 'מינים'], ['prize', 'פרסים'], ['lic', 'רישיונות'], ['ach', 'הישגים'], ...(j.notebook ? [['note', 'המחברת']] : [])];

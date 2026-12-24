@@ -154,6 +154,7 @@ async function boot() {
 
   systems = createSystems({ registry: REGISTRY, bus, makeCtx, params });
   engine.slowMeshes = slowMeshes;
+  engine.systemIds = REGISTRY.map((d) => d.id); // "הדברים שלי" (ui/apps/stuff.js) עובר על כל המערכות
   const saves = createSaveManager({ storage, systems, clock, bus });
   engine.save = saves;
   engine.persist = PERSIST; // יש שמירה אוטומטית (לא בבדיקה רגילה)
