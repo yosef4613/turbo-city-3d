@@ -413,13 +413,14 @@ for (let c = 0; c < HR_A.length; c++) {
 let hrOn = HRN > 0;
 /** כלים ובדיקות בלבד: הגבעה בלי היישור (false) ועם היישור (true) */
 export function setHillRoad(on) { hrOn = !!on && HRN > 0; _hx.fill(NaN); }
-/** הנקודה ברצועה המיושרת של דרך הגבעה או בסוללה שלה — הקרקע כאן מתעקלת מהר, והכבישים נדגמים צפוף יותר (city/roads.js) */
-export function nearHillRoad(x, z) {
+/** הנקודה על הסוללה של דרך הגבעה (ליד הרצועה המיושרת, לא עליה) — הקרקע מתעקלת מהר, ורחוב שעובר כאן נדגם צפוף (city/roads.js) */
+export function onHillBank(x, z) {
   if (!hrOn || !(x > HR_X0 && x < HR_X1 && z > HR_Z0 && z < HR_Z1)) return false;
   const c = Math.floor((z - HR_Z0) / HR_CELL) * HR_NX + Math.floor((x - HR_X0) / HR_CELL);
   if (HR_A[c] < 0) return false;
-  for (let i = HR_A[c]; i <= HR_B[c]; i++) if ((HR[i * 4] - x) ** 2 + (HR[i * 4 + 1] - z) ** 2 < HR_MAX * HR_MAX) return true;
-  return false;
+  let d2 = Infinity;
+  for (let i = HR_A[c]; i <= HR_B[c]; i++) d2 = Math.min(d2, (HR[i * 4] - x) ** 2 + (HR[i * 4 + 1] - z) ** 2);
+  return d2 > (HR_FLAT - 1) ** 2 && d2 < HR_MAX * HR_MAX;
 }
 // מיישר את _hv[k] לפי _q. הגובה והטווח — ממוצע של הקטעים הקרובים, במשקל שיורד מהר עם המרחק: בלי קפיצה בצד הפנימי של פנייה
 function hillRoad(k) {
