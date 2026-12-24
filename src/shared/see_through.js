@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 
 const AW = 2048, AH = 1440, SW = 512, SH = 288, STREET = { x: 0, y: 864, w: 1024, h: 576 };
-const SLOTS = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) SLOTS.push({ x: c * SW, y: r * SH }); for (let r = 0; r < 2; r++) for (let c = 2; c < 4; c++) SLOTS.push({ x: c * SW, y: 864 + r * SH });
+const CELLS = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) CELLS.push({ x: c * SW, y: r * SH }); for (let r = 0; r < 2; r++) for (let c = 2; c < 4; c++) CELLS.push({ x: c * SW, y: 864 + r * SH });
 const FAR = 130, MAXI = 16, FOV = 70, TAN = Math.tan((FOV * Math.PI) / 360), SFOV = 72;
 
 const VERT = /* glsl */`
@@ -61,7 +61,7 @@ function create(ctx) {
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const R = () => api('render');
   const off = !!(ctx.sync ?? ctx.test) || (ctx.params && ctx.params.get('see') === '0');
-  const doors = new Map(), shots = new Map(); // פתחים בחוץ · צילומי פנים: key → {slot, box, cam, at}
+  const doors = new Map(), shots = new Map(); // פתחים בחוץ · צילומי פנים: key → {cell, box, cam, at}
   let rt = null, U = null, mat = null, outM = null, inM = null, street = null, clock = 0, bakes = 0, dead = false;
 
   const names = ['iO', 'iS', 'iR', 'iC', 'iT', 'iE'];
@@ -114,20 +114,20 @@ function create(ctx) {
     if (off || !init()) return false;
     const ks = [].concat(keys), k0 = ks[0]; clock++;
     if (ks.every((k) => shots.has(k))) { for (const k of ks) shots.get(k).at = clock; return false; }
-    const slot = freeSlot(), cv = R().canvas(), asp = cv.width / cv.height, C = camAt(o.w, o.h, asp);
-    const rec = { slot, w: o.w, h: o.h, box: o.box, cam: [C.y, -C.back, TAN, TAN * asp], at: clock, fade: 0, on: false };
+    const cell = freeCell(), cv = R().canvas(), asp = cv.width / cv.height, C = camAt(o.w, o.h, asp);
+    const rec = { cell, w: o.w, h: o.h, box: o.box, cam: [C.y, -C.back, TAN, TAN * asp], at: clock, fade: 0, on: false };
     for (const k of ks) shots.set(k, rec);
     const cx = o.x + o.nx * C.back, cz = o.z + o.nz * C.back;
     const fail = () => { for (const k of ks) if (shots.get(k) === rec) shots.delete(k); };
-    const job = { objs: o.objs, layer: o.layer, pose: { x: cx, y: o.y + C.y, z: cz, lx: o.x, ly: o.y + C.y, lz: o.z, fov: FOV, near: C.back + (o.skip ?? 0.25) }, before: o.pose, after: o.clean, alive: o.alive, grab: () => grab({ ...slot, w: SW, h: SH }) };
+    const job = { objs: o.objs, layer: o.layer, pose: { x: cx, y: o.y + C.y, z: cz, lx: o.x, ly: o.y + C.y, lz: o.z, fov: FOV, near: C.back + (o.skip ?? 0.25) }, before: o.pose, after: o.clean, alive: o.alive, grab: () => grab({ ...cell, w: SW, h: SH }) };
     Promise.resolve(R().bake(job))
       .then((ok) => { if (ok) { rec.on = true; rec.ms = job.ms; bakes++; listT = 0; } else fail(); }, (e) => { fail(); ctx.warn('הפנים מבחוץ ' + k0 + ': ' + (e && e.message)); });
     return true;
   }
-  function freeSlot() {
-    const used = new Set([...shots.values()].map((s) => s.slot)); for (const s of SLOTS) if (!used.has(s)) return s;
+  function freeCell() {
+    const used = new Set([...shots.values()].map((s) => s.cell)); for (const s of CELLS) if (!used.has(s)) return s;
     let old = null; for (const s of shots.values()) if (!old || s.at < old.at) old = s; for (const [k, s] of [...shots]) if (s === old) shots.delete(k);
-    return old.slot;
+    return old.cell;
   }
   let listT = 0, last = 0;
   function frame(px, pz) {
@@ -140,7 +140,7 @@ function create(ctx) {
       const s = shots.get(d.key); if (!s || !s.on) continue;
       const dx = px - d.x, dz = pz - d.z; if (Math.abs(dx) > FAR || Math.abs(dz) > FAR || dx * d.nx + dz * d.nz < 0) continue;
       const kx = d.w / s.w, ky = d.h / s.h; // הפתח בחוץ לא באותה מידה כמו בפנים: התיבה נמתחת איתו
-      L.push([dx * dx + dz * dz, [[d.x, d.y, d.z, dirOf(d.nx, d.nz, -1)], [d.w, d.h, s.fade, 1], [s.box[0] * kx, s.box[1] * kx, s.box[2] * ky, s.box[3]], [s.cam[0] * ky, s.cam[1], s.cam[2] * ky, s.cam[3] * kx], uv({ ...s.slot, w: SW, h: SH }), [0, 0, 0, 0]]]);
+      L.push([dx * dx + dz * dz, [[d.x, d.y, d.z, dirOf(d.nx, d.nz, -1)], [d.w, d.h, s.fade, 1], [s.box[0] * kx, s.box[1] * kx, s.box[2] * ky, s.box[3]], [s.cam[0] * ky, s.cam[1], s.cam[2] * ky, s.cam[3] * kx], uv({ ...s.cell, w: SW, h: SH }), [0, 0, 0, 0]]]);
     }
     if (L.length > 1) L.sort((a, b) => a[0] - b[0]);
     if (L.length) { tone(); write(outM, L.map((q) => q[1])); } else outM.visible = false;

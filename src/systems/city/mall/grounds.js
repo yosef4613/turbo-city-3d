@@ -14,7 +14,7 @@ const TONES = [['#E8337F', '#FFD83B', '#FFFFFF'], ['#F2C230', '#FFFFFF', '#7E3FC
 
 export function buildMallGrounds({ world, env }) {
   const plan = planMall(world); if (!plan) return null;
-  const H = env.H, stat = { sides: plan.map(({ id, x, z, nx, nz, ux, uz, depth }) => ({ id, x, z, nx, nz, ux, uz, depth })), beds: 0, lamps: 0, totems: 0, boxes: 0 };
+  const H = env.H, stat = { sides: plan.map(({ id, x, z, nx, nz, ux, uz, depth }) => ({ id, x, z, nx, nz, ux, uz, depth })), plots: 0, lamps: 0, totems: 0, boxes: 0 };
   let id = 0;
   // קופסאות ישרות קצרות (הקניון מסובב ב-3.4 מעלות): rail — כי הרכבים בודקים מול העיר רק את הרשת הזו (כמו בפארקים)
   const solid = (s, u0, u1, o0, o1, y, h) => {
@@ -38,7 +38,7 @@ export function buildMallGrounds({ world, env }) {
       for (let i = 0; i < n; i++) { const a = u0 + i * d; band(a, a + d, o - h + e, o + h - e, '#DDA27A'); for (const q of [-1, 1]) band(a, a + d, o + q * (h - e / 2) - e / 2, o + q * (h - e / 2) + e / 2, '#6E4A3A'); }
     }
     // --- ערוגה: שפת אבן מוגבהת, אדמה ירוקה, שורות פרחים ושיחים כדוריים ---
-    s.beds.forEach(([u, o, lu, lo, tone], bi) => {
+    s.plots.forEach(([u, o, lu, lo, tone], bi) => {
       const c = P(u, o, 0), g = env.geo(c[0], c[2], 'walls'), y = c[1], rnd = parkRng(s.id.charCodeAt(0) * 131 + bi * 977), hu = lu / 2, ho = lo / 2, hh = 0.42, t = 0.22, st = C('#EADBBB');
       const wall = (du, dO, w, d) => { const p = s.at(u + du, o + dO); g.box(p[0], y - 0.1, p[1], w, d, hh + 0.1, ang, st, STONE); };
       for (const q of [-1, 1]) { wall(0, q * (ho - t / 2), lu, t); wall(q * (hu - t / 2), 0, t, lo - t * 2); }
@@ -53,7 +53,7 @@ export function buildMallGrounds({ world, env }) {
         for (const [x0, z0, x1, z1] of ring) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 0.33)); for (let i = 0; i < n; i++, k++) { const e = i / n, p = q(x0 + (x1 - x0) * e + (rnd() - 0.5) * 0.14, z0 + (z1 - z0) * e + (rnd() - 0.5) * 0.14, top + 0.16 + rnd() * 0.12 + r * 0.05); flower(g, p[0], p[1], p[2], 0.13 + rnd() * 0.05, rnd() * 6.28, 0.35 + rnd() * 0.4, F3[(r + Math.floor(k / 6)) % 3]); } }
       }
       const bush = C('#3E7F36'), nb = Math.max(2, Math.round((lu * lo) / 11)); for (let i = 0; i < nb; i++) { const k = (i + 0.5) / nb, z = lo > 3 ? (i % 2 ? 0.8 : -0.8) * (0.7 + rnd() * 0.4) : 0, p = lu >= lo ? q((-iu + 1.1) + (2 * iu - 2.2) * k, z, top - 0.05) : q((rnd() - 0.5) * 0.3, (-io + 0.9) + (2 * io - 1.8) * k, top - 0.05), r = 0.42 + rnd() * 0.26; blob(g, p[0], p[1], p[2], r, r * 1.15, r, rnd, mul(i % 3 === 1 ? C('#7FA63C') : bush, 0.9 + rnd() * 0.3), 7, 0.72); }
-      solid(s, u - hu, u + hu, o - ho, o + ho, y, 0.75); stat.beds++;
+      solid(s, u - hu, u + hu, o - ho, o + ho, y, 0.75); stat.plots++;
     });
     // --- עמודי תאורה: עמוד דק וכדור אור כפול ---
     for (const [u, o] of s.lamps) {
