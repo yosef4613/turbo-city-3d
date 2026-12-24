@@ -1322,7 +1322,7 @@ export default function create() {
       });
       hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials();
-      if (U.uGoodsTex.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(U.uGoodsTex.value); // 8 מ"ב — אחרי ההעלאה לא נחוץ בזיכרון
+      for (const u of [U.uGoodsTex, U.uGndTex]) if (u.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(u.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
       const deckY = makeDeckFn(world, H);
       startPacker();
       const T = [performance.now()];

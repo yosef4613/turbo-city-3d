@@ -529,6 +529,7 @@ export default function createRender() {
     later = 3;
     variants.setPatient(false);
     dropSlow();
+    ctx.emit('render:programs-ready', {}); // הכרטיס פנוי: מסך הפתיחה מכין את הסרט (ui/opening/index.js)
   }
   const startLater = () => (laterP || (laterP = compileLater()));
   // יוצאים ממסך הפתיחה: אם הקומפילציה עוד רצה — שכבה עד שהיא נגמרת (המשחק עומד)
@@ -1094,7 +1095,7 @@ export default function createRender() {
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);
       ctx.on('settings:changed', onSettings);
       ctx.on('clock:phase', () => { envDirty = true; });
-      ctx.on('core:ready', () => { if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
+      ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
       ctx.on('core:mode', (e) => { if (e && e.mode === 'play') beforePlay(); });
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();

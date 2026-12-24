@@ -10,7 +10,7 @@ const geo = () => p.evaluate(() => window.__TC3D.api('vehicles').perf().geo);
 const live = () => p.workers().filter((w) => /geo_worker/.test(w.url())).length;
 await p.waitForFunction(() => window.__TC3D.api('vehicles').perf().geo.done); const a = await geo();
 ok('כל הדגמים שמוכנים מראש הגיעו', a.failed === 0 && a.worker > 20, JSON.stringify({ worker: a.worker, failed: a.failed }));
-await p.waitForTimeout(17000); const b = await geo(); ok('אחרי 15 שנ\' בלי עבודה ה-Worker סגור', !b.open && live() === 0, `חיים ${live()}`);
+await p.waitForTimeout(5000); const b = await geo(); ok('אחרי 3 שנ\' בלי עבודה ה-Worker סגור', !b.open && live() === 0, `חיים ${live()}`);
 const r = await p.evaluate(async () => {
   const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player').position(), S = new Set(['']), out = [];
   const types = V.types ? V.types() : []; const g0 = V.perf().geo;
@@ -18,5 +18,5 @@ const r = await p.evaluate(async () => {
   return { out, n: types.length, g0, g: V.perf().geo };
 });
 ok('דגם שלא היה מוכן: ה-Worker נפתח שוב ומחזיר אותו', r.out.length > 0 && r.g.opened === 2 && r.g.failed === 0 && r.g.sync === r.g0.sync, JSON.stringify([r.n, r.out, r.g.opened, r.g.sync - r.g0.sync]));
-await p.waitForTimeout(17000); ok('ונסגר שוב', live() === 0, `חיים ${live()}`);
+await p.waitForTimeout(5000); ok('ונסגר שוב', live() === 0, `חיים ${live()}`);
 ok('בלי שגיאות', !errs.length, errs.slice(0, 2).join(' | ')); await br.close(); process.exit(bad ? 1 : 0);
