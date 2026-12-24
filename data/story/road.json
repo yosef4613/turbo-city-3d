@@ -404,10 +404,12 @@
    {"at": 0.3, "kind": "call", "phase": "drop", "if": {"yoni": false}, "lines": [{"id": "h2.r75", "char": "rivi", "text": "יוני נוסע עם שוקי. אחד מדבר, והשני מתקן לו את החלון. שניהם נהנים."}]},
    {"at": 0.46, "kind": "msg", "phase": "drop", "lines": [{"id": "h2.r73", "char": "rivi", "text": "מחר בבוקר הים גלי. ביקשתי מכולם לאכול טוב הערב. שוקי ענה: תמיד."}]},
    {"at": 0.56, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r64", "char": "shmuel", "text": "אני מביא כיסא מהאמבולנס. הוא מתקפל. לפעמים כשיושבים עליו."}]},
+   {"at": 0.62, "kind": "radio", "phase": "drop", "lines": [{"id": "h2.r78", "char": "mordechai", "text": "מישהו ביקש שיר לצוות שאוכל הערב ביחד. לא חתמו על הפתק. לריבי יש כתב יד מסודר מאוד."}]},
    {"at": 0.7, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r76", "char": "shabtai", "text": "ספרתי את הכוסות אצלך: שתיים. אנחנו שישה. אני שוטף מהר."}]},
    {"at": 0.8, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h2.r65", "char": "yoni", "text": "מחר אתם בים. אז היום נוסעים לאט. נכון?"}, {"id": "h2.r66", "char": "yosef", "text": "לאט."}]},
    {"at": 0.8, "kind": "call", "phase": "drop", "if": {"yoni": false}, "lines": [{"id": "h2.r77", "char": "rivi", "text": "שמתי לכולם תזכורת לחמש בבוקר. לך שמתי שתיים."}]},
-   {"at": 0.92, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r74", "char": "yaakov", "text": "העצים ששלחתי הם מהרציף הישן. אם כיסא מתנדנד, הוא לא שבור. הוא מתגעגע."}]}
+   {"at": 0.92, "kind": "call", "phase": "drop", "lines": [{"id": "h2.r74", "char": "yaakov", "text": "העצים ששלחתי הם מהרציף הישן. אם כיסא מתנדנד, הוא לא שבור. הוא מתגעגע."}]},
+   {"at": 0.96, "kind": "call", "phase": "drop", "hold": true, "lines": [{"id": "h2.r79", "char": "shabtai", "text": "אני רואה פנסים עולים בגבעה. אם זה אתה, תאט: החניה מלאה."}]}
   ]},
   "h3.s1": {"ease": 0.45, "beats": [
    {"at": 0.34, "kind": "call", "phase": "go", "lines": [{"id": "h3.r70", "char": "rivi", "text": "ביקשתי מכולם לא לצלצל אליך הערב. ואז התקשרתי. סע, אני כבר לא כאן."}]},
@@ -420,8 +422,10 @@
    {"at": 0.54, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h3.r64", "char": "yoni", "text": "הכיסא חורק. תקשיב. … זה שיר?"}, {"id": "h3.r65", "char": "yosef", "text": "זה בורג."}, {"id": "h3.r66", "char": "yoni", "text": "בורג ששר. שבתאי לא יאמין לי."}]},
    {"at": 0.66, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r77", "char": "mayor", "text": "כתבתי נאום קצר למנחת. שמואל לקח לי אותו. הוא אומר שזאת הוראה רפואית."}]},
    {"at": 0.78, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r67", "char": "shmuel", "text": "הטייס אומר שיש ערפל על הגבעה. מנשה אמר לו: יופי, מרגיש כמו בבית."}]},
+   {"at": 0.84, "kind": "call", "phase": "drop", "lines": [{"id": "h3.r85", "char": "malki", "text": "שלחתי תרמוס של תה אל הגבעה. מרפסת, רוח ומנשה: את המרשם הזה אני מכירה."}]},
    {"at": 0.9, "kind": "call", "phase": "drop", "if": {"yoni": false}, "lines": [{"id": "h3.r84", "char": "zeev", "text": "תגיד למנשה שהכיסא חורק רק בהתחלה. אחר כך מתרגלים. שניהם."}]},
-   {"at": 0.9, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h3.r78", "char": "yoni", "text": "אנחנו מחזירים לו את הים, נכון?"}, {"id": "h3.r79", "char": "yosef", "text": "הוא לא איבד אותו. הוא רק לא ראה."}]}
+   {"at": 0.9, "kind": "scene", "phase": "drop", "if": {"yoni": true}, "lines": [{"id": "h3.r78", "char": "yoni", "text": "אנחנו מחזירים לו את הים, נכון?"}, {"id": "h3.r79", "char": "yosef", "text": "הוא לא איבד אותו. הוא רק לא ראה."}]},
+   {"at": 0.96, "kind": "call", "phase": "drop", "hold": true, "lines": [{"id": "h3.r86", "char": "rivi", "text": "בפעם השלישית: אני לא כאן. רק תגיד לי כשאתה מגיע."}]}
   ]},
   "m05.s1": {"beats": [
    {"at": 0.34, "kind": "scene", "show": "greet", "type": "taxi", "if": {"yoni": true}, "after": [{"id": "m05.r61", "char": "yosef", "text": "הוא חושב שאנחנו מרדכי."}, {"id": "m05.r62", "char": "yoni", "text": "אז תנופף. לאט, כמו מישהו מפורסם."}], "lines": [{"id": "m05.r60", "char": "yoni", "text": "הוא צפר לנו! כלומר, לניידת."}]},

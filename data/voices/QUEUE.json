@@ -1,8 +1,8 @@
 {
   "version": 1,
   "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
-  "total": 2125,
-  "byChar": {"zeev": 74, "yosef": 256, "mordechai": 304, "yoni": 216, "rivi": 265, "client": 240, "alon": 30, "shuki": 134, "shmuel": 167, "menashe": 28, "shabtai": 126, "gideon": 37, "nahum": 65, "yaakov": 32, "mayor": 12, "chani": 10, "esti": 13, "malki": 7, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
+  "total": 2129,
+  "byChar": {"zeev": 74, "yosef": 256, "mordechai": 304, "yoni": 216, "rivi": 266, "client": 240, "alon": 30, "shuki": 134, "shmuel": 167, "menashe": 28, "shabtai": 127, "gideon": 37, "nahum": 65, "yaakov": 32, "mayor": 13, "chani": 10, "esti": 13, "malki": 8, "elkana": 9, "ss_fish_gabbai": 14, "ss_fish_eliyahu": 13, "ss_fish_saba": 9, "ss_fish_nissim": 20, "sea_uri": 20, "sea_gavriel": 20, "sea_rafael": 4},
   "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -2128,6 +2128,10 @@
   {"key": "h3.r80", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "שמעתי שבונים לך מנחת! אם המסוק לא צריך אותו כל יום, יש לי רעיון עם מכונית.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
   {"key": "h3.r81", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "לא.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
   {"key": "h3.r82", "char": "shuki", "voice": "Sadachbia", "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement", "text": "עוד לא שמעת!", "status": "todo", "prio": 9, "src": "data/story/road.json"},
-  {"key": "h3.r84", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "תגיד למנשה שהכיסא חורק רק בהתחלה. אחר כך מתרגלים. שניהם.", "status": "todo", "prio": 9, "src": "data/story/road.json"}
+  {"key": "h3.r84", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "תגיד למנשה שהכיסא חורק רק בהתחלה. אחר כך מתרגלים. שניהם.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
+  {"key": "h2.r78", "char": "mayor", "voice": "Sadaltager", "style": "a pompous but good-natured city mayor in his sixties, grand speech-making tone, slow and ceremonial", "text": "מישהו ביקש שיר לצוות שאוכל הערב ביחד. לא חתמו על הפתק. לריבי יש כתב יד מסודר מאוד.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
+  {"key": "h2.r79", "char": "shabtai", "voice": "Alnilam", "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence", "text": "אני רואה פנסים עולים בגבעה. אם זה אתה, תאט: החניה מלאה.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
+  {"key": "h3.r85", "char": "malki", "voice": "Sulafat", "style": "a witty, cheerful market baker and florist in her forties, warm laugh, talkative, playful", "text": "שלחתי תרמוס של תה אל הגבעה. מרפסת, רוח ומנשה: את המרשם הזה אני מכירה.", "status": "todo", "prio": 9, "src": "data/story/road.json"},
+  {"key": "h3.r86", "char": "rivi", "voice": "Leda", "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud", "text": "בפעם השלישית: אני לא כאן. רק תגיד לי כשאתה מגיע.", "status": "todo", "prio": 9, "src": "data/story/road.json"}
 ]
 }
