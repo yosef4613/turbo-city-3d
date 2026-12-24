@@ -156,6 +156,8 @@ export default function createPlayer() {
       // כל כלי הרכב שנוגעים בנו (קודם — רק הקרוב ביותר לפי המרכז, עד 7 מ': דרך הקצה של משאית או בין שני רכבים צמודים עברו)
       const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list();
       vnear.length = 0;
+      // בלי שליטה (בתוך מבנה, סצנה) הגוף עומד ליד הדלת: רכב לא גורר אותו. קודם ניידת שעלתה על המדרכה הזיזה אותו 6 מ' והוציאה מהמבנה
+      if (!controlEnabled) return vnear;
       for (let i = 0; i < list.length; i++) {
         const v = list[i];
         if (v.id === vid && state !== 'foot') continue;
@@ -1078,7 +1080,7 @@ export default function createPlayer() {
         const ctl = controlEnabled && !guided
           ? { fwd: inp.axis('y'), side: inp.axis('x'), run: inp.down('boost'), jump: inp.pressed('handbrake') }
           : {};
-        const r = guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : pup ? NO_STEP /* בתוך מבנה הגוף עומד ליד הדלת: רכב שעובר לא דוחף אותו (אחרי 6 מ' המבנה היה נסגר) */ : stepFoot(foot, dt, ctl, env, cam.yaw);
+        const r = guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : stepFoot(foot, dt, ctl, env, cam.yaw);
         stageGaze(dt);
         if (r.jumped) ctx.emit('player:jump', {});
         // המצלמה נגררת בעדינות אל כיוון ההליכה (כשהעכבר לא זז)
