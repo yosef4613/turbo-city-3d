@@ -1,0 +1,1 @@
+var e=19.6,t=e=>((Math.floor(e||1)-1)%7+7)%7;function n(e,n){let r=t(e);return r===5&&n>=18||r===6&&n<19.5}function r(r,i){return n(r,i)?t(r)===5?{day:r+1,tod:Math.max(e,i)}:i<18?{day:r+1,tod:i}:{day:r,tod:e}:{day:r,tod:i}}var i=[`ראשון`,`שני`,`שלישי`,`רביעי`,`חמישי`,`שישי`,`שבת`],a=(e,n)=>t(e)===6&&n>=19.5?`מוצאי שבת`:`יום `+i[t(e)];export{r as i,a as n,n as r,e as t};
