@@ -103,12 +103,21 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
   const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, stacker: drawStacker, drawBox };
 
+  // מרחוק (מעל 600 מ') וכשהנמל כולו מחוץ לשדה הראייה — אין מה לצייר בחצר. SPAN: רדיוס הנמל, עם הרציפים
+  const SPAN = 480;
+  function ahead(camera) {
+    const dx = CENTER.x - cam.x, dz = CENTER.z - cam.z, d = Math.hypot(dx, dz); if (d < 600) return true;
+    const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz); if (l < 0.6 || !camera.fov) return true; // מבט תלול למטה
+    const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * (camera.aspect || 1.78)) + Math.asin(SPAN / d) + 0.12;
+    return half >= Math.PI || (dx * fx + dz * fz) / (d * l) > Math.cos(half);
+  }
+
   function frame(camera, alpha, dt) {
     void alpha;
     clock += dt;
     if (!F || !camera) return;
     cam = camera.position;
-    const inPort = d2xz(CENTER.x, CENTER.z) < NEAR * NEAR;
+    const inPort = d2xz(CENTER.x, CENTER.z) < NEAR * NEAR && ahead(camera);
     let any = inPort;
     if (!any && road.ready()) for (const t of road.trucks) if (d2xz(t.x, t.z) < 420 * 420) { any = true; break; }
     if (!any && rail && d2xz(rail.air.x, rail.air.z) < 700 * 700) any = true;
