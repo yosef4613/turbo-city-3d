@@ -83,8 +83,8 @@ export function createInside({ env, ctx, shops }) {
   }
   // החנות עצמה מבעד לדלת, והרחוב האמיתי מבפנים (shared/see_through.js). עד שהחדר מוכן — הציור לפי סוג החנות (doorway.js)
   const SEE = seeThrough(ctx);
-  // העסק של השחקן נראה אחרת בכל רמה ועם עובד — צילום משלו
-  const seeKey = (d) => 'shop:' + d.brand + (d.biz ? ':' + d.biz + ':' + levelOf(d) + (hiredOf(d) ? 'w' : '') : '');
+  // עסק של השחקן ששודרג או שיש בו עובד נראה אחרת — צילום משלו
+  const seeKey = (d) => 'shop:' + d.brand + (levelOf(d) || hiredOf(d) ? ':' + (d.biz || '') + ':' + levelOf(d) + (hiredOf(d) ? 'w' : '') : '');
   function lookIn(d) {
     const key = seeKey(d), L = loader(d); if (SEE.off || SEE.has(key) || !L.ready()) return;
     const V = L.value(), E = entryOf(d.brand), def = E && ROOMS[E.room]; if (!V || !def) return;
