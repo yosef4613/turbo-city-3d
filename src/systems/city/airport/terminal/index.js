@@ -9,6 +9,7 @@
 // אולם הכבודה (3 סרטים עם מזוודות שנעות באמת, לוח לכל סרט, נוסעים שמחכים ולוקחים מזוודה, עגלות), מכס ירוק/אדום, אולם היוצאים
 // עם מקבלי פנים, חדר צוות וחדר עובדים, ודלתות "יציאה · מוניות" — אל תחנת המוניות שבחוץ (עבודת המונית). מעלה חזרה — מדרגות B.
 // מצייר רק את המפלס של השחקן (ואת שניהם ליד הבארות). המזוודות מעגלות המטען של שירותי הקרקע: האירוע 'airport:bags' {gate, n}.
+import { farSleep } from '../../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
 import { createWalker, LOWER_Y } from './walker.js';
@@ -500,7 +501,9 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   });
 
   // ================= בכל צעד =================
+  const Z = farSleep();
   function stepOut(dt) {
+    if (Z.skip()) return;
     const Pl = api('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
@@ -514,6 +517,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     // ברכב שעצר ליד הכניסה: יוצאים מהרכב ונכנסים ברגל
     if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) hint({ keys: ['E'], text: 'לצאת מהרכב', sub: 'הכניסה לטרמינל — ברגל, בדלת' });
     else if (hintKey) hint(null);
+    if (DOORS.every((q) => q.enter.amount === 0)) Z.seen(d);
   }
   function stepIn(dt) {
     const input = ctx.input;

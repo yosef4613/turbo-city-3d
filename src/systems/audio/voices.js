@@ -14,6 +14,8 @@
    - תמיד: audio:voice-start {id, who, text, lineId, duration, recorded} ו-audio:voice-end {id, who} — גם בלי קול (אז לפי זמן הקריאה).
    - לא משתמשים בקול הדפדפן (speechSynthesis). ===== */
 import { DC } from './dc.js';
+import { loudnessGain } from './lib/loudness.js';
+import { offload } from '../../core/interior_offload.js';
 import { gameVoice, VOICE_PRESETS } from './lib/voice.js';
 
 const PACKS = import.meta.glob('../../../data/voices/pack_*.js');
@@ -70,16 +72,14 @@ export function speechEdges(buf) {
   return (buf.__edges = [Math.max(0, a / 100 - 0.06), Math.min(buf.duration, b / 100 + 0.14)]);
 }
 
-/* עוצמה אחידה בין ההקלטות (פער של 12 dB בין דמויות — ביקורת שמע, סבב 4): הדיבור עצמו מובא לכ-‎-16 dB, בלי לקטום */
-const TARGET_RMS = 0.158;
-export function loudnessGain(buf) {
-  if (buf.__gain) return buf.__gain;
-  const d = buf.getChannelData(0), W = Math.max(8, Math.round(buf.sampleRate * 0.01)), e = [];
-  let peak = 0;
-  for (let i = 0; i + W <= d.length; i += W) { let s = 0, k = 0; for (let j = i; j < i + W; j += 4) { const x = d[j], a = Math.abs(x); s += x * x; k++; if (a > peak) peak = a; } e.push(s / k); }
-  const q = e.slice().sort((a, b) => a - b)[Math.floor(e.length * 0.8)] || 0, act = e.filter((x) => x > q * 0.02);
-  const rms = Math.sqrt(act.reduce((s, x) => s + x, 0) / (act.length || 1));
-  return (buf.__gain = rms > 0.005 ? Math.max(0.7, Math.min(TARGET_RMS / rms, peak > 0 ? 1 / peak : 2, 2)) : 1);
+// אותה מדידה ב-Worker, מיד אחרי הפענוח (קודם: כל ההקלטה בבת אחת ברגע הניגון — עד 90 מ"ש במחשב חלש). ה-Worker עסוק — לא
+// מחכים לו יותר מ-GAIN_WAIT: הניגון ימדוד לבד
+const GAIN_WAIT = 350;
+async function measureGain(buf) {
+  if (buf.__gain || typeof Worker === 'undefined') return buf;
+  const p = offload('audio.gain', { d: buf.getChannelData(0).slice(), rate: buf.sampleRate }).then((v) => { if (!buf.__gain) buf.__gain = v; }, () => {});
+  await Promise.race([p, new Promise((r) => setTimeout(r, GAIN_WAIT))]);
+  return buf;
 }
 
 export function createVoices(o) {
@@ -123,6 +123,7 @@ export function createVoices(o) {
     const ac = o.ac(); if (!ac || !isRecorded(key)) return Promise.resolve(null);
     const t0 = performance.now();
     const p = decode(ac, key).catch(() => new Promise((r) => setTimeout(r, 400)).then(() => decode(ac, key)))   // תקלת רשת רגעית — ניסיון שני
+      .then((b) => (b ? measureGain(b) : b))
       .then((b) => { stats.loadMs = Math.round(performance.now() - t0); if (b && bufs.get(key) === p) decoded.add(key); return b; })
       .catch((e) => { bufs.delete(key); stats.failed++; return null; });
     bufs.set(key, p);

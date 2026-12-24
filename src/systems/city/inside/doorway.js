@@ -61,7 +61,7 @@ function setCell(geo, i, flip) { const a = geo.attributes.uv, c = i % COLS, r = 
 /** show(d, y, room) · open(0..1) · hide() · light(tod) */
 export function createStreetDoor(add) {
   const g = new THREE.Group(); g.name = 'inside-street-door'; g.visible = false;
-  const mat = new THREE.MeshBasicMaterial({ map: paint(), transparent: true, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ map: paint(), transparent: true, side: THREE.DoubleSide, forceSinglePass: true }); // לוחות שטוחים: בשני מעברים three מחפש תוכנית מחדש 6 פעמים בכל פריים (r5-cpu)
   const back = new THREE.Mesh(setCell(new THREE.PlaneGeometry(2.14, 2.62), 0), mat); back.position.set(0, 1.31, 0.03);
   const L = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.98, 2.46), KINDS.length), mat), R = new THREE.Mesh(setCell(new THREE.PlaneGeometry(0.98, 2.46), KINDS.length, true), mat); // R — תמונת ראי: הידיות באמצע
   for (const m of [L, R]) m.position.set(0, 1.25, 0.08);

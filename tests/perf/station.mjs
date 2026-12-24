@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// תחנת הרכבת: יוסף עומד על הרציף, 9000 צעדים — כמה נוסעים מופיעים ובאיזה צעד, והצעדים הארוכים עם הפונקציות שרצו בהם.
+// (צריך בנייה עם --minify false.) node tests/perf/station.mjs <תיקיית בנייה> [עוד תיקייה]
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+for (const d of process.argv.slice(2)) { const srv = await serve(d, 0), p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.setDefaultTimeout(400000); await p.addInitScript(() => { const G = WebGL2RenderingContext.prototype; for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear']) G[n] = function () {}; });
+  await p.goto(srv.url + '?test&realidle&rstill&nomenu&nosave&rsoft=0&rq=low&tod=12&seed=3'); await p.waitForFunction(() => document.body.dataset.state === 'ready');
+  const cdp = await p.context().newCDPSession(p); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+  await p.evaluate(async () => { const T = window.__TC3D; const rail = T.api('world').data().rail, st = (rail.stations || rail.loop.stations)[0]; T.api('player').teleport(st.x + 6, st.z + 6, 0); T.stepOnly(200); await new Promise((r) => setTimeout(r, 800)); });
+  await cdp.send('Profiler.start'); const t0 = await p.evaluate(() => { window.tcSyncMark = function tcSyncMark() { const t = performance.now(); let s = 0; while (performance.now() - t < 120) s += Math.sqrt(s + 1); window.__s = s; return t; }; return window.tcSyncMark(); });
+  const big = await p.evaluate(async () => { const T = window.__TC3D, sc = T.api('render').scene(); let gr = null; sc.traverse((o) => { if (o.name === 'transit') gr = o; }); const cnt = () => { let n = 0; for (const c of gr.children) if (c.name === 'rail-passenger') n++; return n; }, add = []; let last = cnt(), mx = 0; window.__add = add; const gap = () => new Promise((r) => setTimeout(r, 0)), big = []; const e = performance.now() + 100000; for (let i = 0; performance.now() < e && i < 9000; i++) { const a = performance.now(); T.stepOnly(1); const z = performance.now(); const n = cnt(); if (n > last) add.push([+(z - a).toFixed(1), i, n]); last = n; mx = Math.max(mx, n); if (z - a > 12 && i > 5) big.push([a, z, i]); if (i % 2 === 0) await gap(); } window.__mx = mx; return big; });
+  const { profile } = await cdp.send('Profiler.stop'), N = new Map(profile.nodes.map((n) => [n.id, n])); for (const n of profile.nodes) for (const c of n.children || []) N.get(c).parent = n; const ts = []; let t = 0; for (const q of profile.timeDeltas) { t += q; ts.push(t / 1000); } const k = profile.samples.findIndex((x) => N.get(x).callFrame.functionName === 'tcSyncMark'), off = t0 - ts[Math.max(0, k)]; if (k < 0) console.log('אין סימון');
+  console.log('נוסעים (מ"ש/צעד/כמה):', JSON.stringify(await p.evaluate(() => [window.__mx, window.__add])));
+  console.log(`== ${d.split('/').pop()}: צעדים מעל 12: ${big.length}`);
+  for (const [a, z, i] of big.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, 7)) { const inc = new Map(); for (let j = 0; j < ts.length; j++) { const q = ts[j] + off; if (q < a || q > z) continue; const w = profile.timeDeltas[j] / 1000, seen = new Set(); let n = N.get(profile.samples[j]); while (n) { const f = n.callFrame, key = `${f.functionName || '(anon)'}@${f.url.split('/').pop().slice(0, 12)}`; if (!seen.has(key)) { seen.add(key); inc.set(key, (inc.get(key) || 0) + w); } n = n.parent; } }
+    console.log(`  צעד ${i}: ${(z - a).toFixed(0)} מ"ש ·`, [...inc].filter(([q]) => !/\(root|evaluate|stepOnly|Utility|^step@|stepOnce|\(anon\)@$/.test(q)).sort((x, y) => y[1] - x[1]).slice(0, 13).map(([q, v]) => q + ' ' + v.toFixed(0)).join(' · ')); }
+  await p.close(); }
+await b.close(); process.exit(0);

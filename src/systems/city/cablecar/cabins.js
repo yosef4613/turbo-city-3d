@@ -221,8 +221,8 @@ export function createCabins({ plan, root }) {
     const on = force || cd < RANGE_CAB;
     rope.visible = force || cd < RANGE_ROPE; body.visible = on;
     if (state.hide) { rope.visible = body.visible = people.visible = false; return poses; }
+    if (!on) { people.visible = false; return poses; } // רחוק: המיקומים מחושבים רק בתחנה (index.js, step) ובנסיעה (force)
     for (let i = 0; i < N; i++) plan.cabinAt(i, t, poses[i]);
-    if (!on) { people.visible = false; return poses; }
     let np = false;
     for (let i = 0; i < N; i++) {
       const p = poses[i];

@@ -24,7 +24,7 @@ export function warm(pause) { return atlas(pause); }
 /** בונה את מה שלא תלוי בכניסה: רשתות, אור, שלטים, דלתות וחפצים. רץ ברקע כשמתקרבים (pause נושם בין צעדים) ונשמר לכניסה הבאה */
 export async function prepareBuilding({ ctx, B, quality, pause }) {
   const T0 = now(), ms = {}, mark = (k) => { ms[k] = Math.round(now() - T0); }; void ctx;
-  await atlas(pause); mark('atlas'); 
+  { const t = await atlas(pause), R = ctx.api('render'); if (R && R.keepTexture) R.keepTexture(t); } mark('atlas'); 
 
   const plan = normalize(B), U = buildingUniforms(), signs = createSigns(U);
   const root = new THREE.Group(); root.name = 'rooms-' + B.id; 

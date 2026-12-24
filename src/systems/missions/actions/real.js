@@ -9,6 +9,7 @@
 // מצב אחד פעיל (משימה אחת בכל רגע): CUR — החפצים בעולם, מה ביד, מה ברכב. realEnd() — בסוף כל משימה (engine.clearMissionUi).
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
+import { doorGap } from '../../../core/walkdoor.js';
 import { carSlotFor, trunkPointOf as rearPointOf, markerMesh, curbSpot, wallSpot, groundY } from '../jobs/delivery.js';
 import { addFx, removeFx, LOOKS, beam, cyl, mat } from '../jobs/fx.js';
 import { makeProp } from './props.js';
@@ -63,6 +64,7 @@ function tripReq(st, E, point) {
 // תא המטען (מאחורי הרכב, jobs/delivery.js) — אלא אם שם קיר, מים, מדרגה או רכב אחר (חנו עם הגב לקיר בטרמינל):
 // אז הדלת האחורית מהצד הפנוי, ואם גם הם חסומים — מקדימה. שחקן אמיתי תמיד יכול להעמיס.
 function spotBlocked(E, vid, x, z, gy) {
+  if (doorGap(x, z) < 1.6) return true; // על סף של דלת שנכנסים בה בהליכה (m08 מול המוסך, m21 בתחנת הכיבוי): מי שמעמיס נבלע פנימה
   if (E.isWater && E.isWater(x, z)) return true;
   const C = E.api('city');
   const list = (C && C.collidersNear && C.collidersNear(x, z, 2)) || [];

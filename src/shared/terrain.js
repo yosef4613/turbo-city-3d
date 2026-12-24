@@ -344,7 +344,8 @@ const RIVER_HW = riverHalfWidth(RIVER_LENGTH); // החצי הרחב ביותר
 export function inRiver(x, z) {
   // (r4-load) הקטע הקרוב ביותר לתא רחוק יותר מחצי הנהר הרחב ביותר — יבש, בלי חישוב (רוב העיר)
   if (!_acc) buildAcc();
-  const ci = cellIdx(x, z);
+  _pq[0] = x; _pq[1] = z;
+  const ci = cellIdx(_pq); // (r5-cpu: קודם cellIdx(x, z) — תמיד NaN, והקיצור הזה לא עבד אף פעם)
   if (ci >= 0 && (!_acc.riverPack[ci].length || _acc.riverPack[ci][6] > RIVER_HW + CELL * 0.7072 + 0.5)) return false;
   return riverInto(x, z, _ri).edge < 0;
 }

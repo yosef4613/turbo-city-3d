@@ -539,7 +539,7 @@ export function markerMesh() {
   arrow.rotation.x = Math.PI;
   g.add(arrow);
   const ringG = new THREE.RingGeometry(0.45, 0.58, 28);
-  const rm = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+  const rm = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.7, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const ring = new THREE.Mesh(ringG, rm);
   ring.rotation.x = -Math.PI / 2;
   g.add(ring);
@@ -846,11 +846,12 @@ export function createDelivery(E, cfg, jobDef, state) {
     }
     const steps = [
       { id: 'job.delivery.shop', type: 'dlv_shop', needVehicle: true, objective: n > 1 ? fmt(T.toShopMany, { shop: heb('ל', shopName), n }) : fmt(T.toShop, { shop: heb('ל', shopName), what }) },
-      { id: 'job.delivery.load', type: 'dlv_load', onFoot: true, interact: true, objective: fmt(T.walkToParcel, { parcel: what }) },
+      // ckpt: false — בלי נקודת ביניים (guard.js): החבילות של הסבב חיות רק בזיכרון, ו"נסה שוב" מתחיל מהחנות
+      { id: 'job.delivery.load', type: 'dlv_load', ckpt: false, onFoot: true, interact: true, objective: fmt(T.walkToParcel, { parcel: what }) },
     ];
     for (let i = 0; i < n; i++) {
-      steps.push({ id: `job.delivery.drive${i + 1}`, type: 'dlv_drive', needVehicle: true, stop: i, objective: n > 1 ? fmt(T.drive, { where: stops[i].label, i: i + 1, n }) : fmt(T.driveOne, { where: stops[i].label }) });
-      steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
+      steps.push({ id: `job.delivery.drive${i + 1}`, type: 'dlv_drive', ckpt: false, needVehicle: true, stop: i, objective: n > 1 ? fmt(T.drive, { where: stops[i].label, i: i + 1, n }) : fmt(T.driveOne, { where: stops[i].label }) });
+      steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', ckpt: false, onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
     }
     // השכר הצפוי (בלי בונוס זמן) — לכרטיס ההוראות; הסכום הסופי נקבע במסירות (finishRoute)
     const est = stops.reduce((a, q) => a + expectedPay(E, 'delivery', { distance: q.dist, dist: q.dist, timeLimit: q.time, time: q.time }, 120 + 0.08 * q.dist), 0);

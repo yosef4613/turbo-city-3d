@@ -216,12 +216,18 @@ setLookProvider((type) => {
 });
 // רמת הביניים: נבנית בזמן פנוי בפעם הראשונה שצריך אותה (עד אז — null, והרכב נשאר בגאומטריה הקרובה)
 const L1S = new Map(), L1Q = new Set();
-function makeL1(type) {
+// הגאומטריה של רמת הביניים (רצה גם ב-Worker — core/interior_jobs.js 'vehicle.l1'); null — לסירות אין
+export function buildL1(type) {
   const info = mkInfo(type);
-  if (!info || info.kind === 'boat') { L1S.set(type, null); return; }
+  if (!info || info.kind === 'boat') return null;
   const G = buildCar(info, 1);
   const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
-  const set = { shell: G.shell, glass: G.glass, detail: G.detail, lights: G.lights, wheel: buildWheel(info.r, info.tw, style, 1, info) };
+  return { shell: G.shell, glass: G.glass, detail: G.detail, lights: G.lights, wheel: buildWheel(info.r, info.tw, style, 1, info) };
+}
+let l1Job = null; // (type) → הבטחה לתוצאה מה-Worker (vehicles/index.js); בלי — כאן, בזמן פנוי (עד 100 מ"ש במחשב חלש)
+export function setL1Job(fn) { l1Job = fn; }
+function takeL1(type, set) {
+  if (!set) { L1S.set(type, null); return; }
   for (const k of Object.keys(set)) if (set[k]) set[k].userData.tcL1 = true;
   L1S.set(type, set);
 }
@@ -230,8 +236,10 @@ setL1Provider((type) => {
   if (hit !== undefined) return hit;
   if (!L1Q.has(type)) {
     L1Q.add(type);
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => makeL1(type), { timeout: 1500 });
-    else makeL1(type);
+    const here = () => takeL1(type, buildL1(type));
+    if (l1Job) l1Job(type).then((set) => takeL1(type, set), here);
+    else if (typeof requestIdleCallback === 'function') requestIdleCallback(here, { timeout: 1500 });
+    else here();
   }
   return null;
 });
