@@ -6,7 +6,7 @@ import { addFx, removeFx } from '../jobs/fx.js';
 import { registerMark } from './world.js';
 import { forge } from './props_b.js';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (mesh, size, extra = {}) => {
   const group = new THREE.Group();
   if (mesh) group.add(mesh);
@@ -172,6 +172,25 @@ registerMark('z_kite', {
   off(E, w, h) { if (h.fx) removeFx(h.fx); if (h.g) E.api('render').remove(h.g); for (const x of h.own || []) if (x && x.dispose) x.dispose(); },
 });
 
+// האונייה של אבא: עוברת מול החוף, נעצרת כמעט, וצופרת שלוש פעמים. זמן הצפירות — בשלב ship, אחרי שהמצלמה ירדה מהעפיפון
+registerMark('z_ship', {
+  on(E, w, pt) {
+    const T = E.api('traffic'), o = T && T.makeShip ? T.makeShip('container', 'גלי הים', 0) : null; if (!o) return {};
+    const step = () => { try { const a = E.api('missions').active(); return a ? String(a.stepId || '').split('.')[1] : ''; } catch { return ''; } };
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); o.add(puff);
+    const y = o.position.y; let z = pt.z + 190, t = 0, on = 0, n = 0, pf = 9;
+    const horns = [w.horn ?? 4.6, (w.horn ?? 4.6) + 1.5, (w.horn ?? 4.6) + 3.0], clock = () => { try { return E.api('missions').time ? E.api('missions').time() : E.time(); } catch { return performance.now() / 1000; } }; let c0 = clock();
+    const fx = { frame() {
+      const c1 = clock(), dt = clamp(c1 - c0, 0, 1); c0 = c1; t += dt; const s = step(); // לפי שעון המשימה, כמו השורות
+      if (s === 'ship') { const a = on; on += dt; if (a < 2.4 && on >= 2.4) z = pt.z + 9; z -= dt * 1.5; if (n < 3 && on >= horns[n]) { n++; pf = 0; try { E.play('horn'); } catch { /* */ } } } else z = Math.max(pt.z + 60, z - dt * 4);
+      pf += dt; const k = Math.min(1, pf / 1.6); puff.visible = k < 1; puff.position.set(0, 31 + k * 12, 48 + k * 6); puff.scale.setScalar(2.5 + k * 7); puff.material.opacity = 0.85 * (1 - k);
+      o.position.set(pt.x, y + Math.sin(t * 0.6) * 0.15, z); o.rotation.y = 0;
+    } };
+    fx.frame(0); E.api('render').add(o); addFx(fx); return { o, fx, puff };
+  },
+  off(E, w, h) { if (h.fx) removeFx(h.fx); if (!h.o) return; E.api('render').remove(h.o); h.puff.geometry.dispose(); h.puff.material.dispose(); for (const m of h.o.children) if (m.geometry && m !== h.puff) m.geometry.dispose(); },
+});
+
 // ---------- התיק של הקניון ----------
 registerProp('note_bag', () => {
   const p = makeProp('kid_bag'); p.group.add(put(board(0.26, 0.17, 384, (g, w, h) => { g.fillStyle = '#fff6da'; g.fillRect(0, 0, w, h); text(g, 'למי שצריך.', w / 2, h * 0.34, h * 0.28, '#1d2b45', 900); text(g, 'בלי שאלות.', w / 2, h * 0.7, h * 0.24, '#8a3a1e', 800); }, { e: 0.12 }), 0, 0.27, 0.135)); p.focus = { x: 0, y: 0.26, z: 0.13 }; return p;
@@ -188,8 +207,14 @@ registerProp('help_cabinet', (o = {}) => {
 
 // ---------- המשקפת של המגדל ----------
 registerProp('binoc_case', () => {
-  const p = wrap(forge().box(0.26, 0.2, 0.13, 0, 0.1, 0, '#6b3f22').box(0.27, 0.07, 0.14, 0, 0.18, 0, '#7a4a28').box(0.04, 0.05, 0.01, 0, 0.14, 0.072, '#c8a24a').torus(0.16, 0.008, 0, 0.2, 0, '#4a2a16', { arc: Math.PI }).mesh(), [0.28, 0.36, 0.15]);
-  p.group.add(put(board(0.14, 0.06, 192, (g, w, h) => { g.fillStyle = '#6b3f22'; g.fillRect(0, 0, w, h); text(g, 'אילן', w / 2, h / 2, h * 0.75, '#e0bd62', 900); }), 0, 0.075, 0.067)); return p;
+  const p = wrap(forge().box(0.26, 0.2, 0.13, 0, 0.1, 0, '#6b3f22').box(0.27, 0.07, 0.14, 0, 0.18, 0, '#7a4a28').box(0.04, 0.05, 0.01, 0, 0.14, 0.072, '#c8a24a').cyl(0.07, 0.19, -0.075, 0.095, 0.02, '#6b3f22', { seg: 16 }).cyl(0.07, 0.19, 0.075, 0.095, 0.02, '#6b3f22', { seg: 16 }).box(0.02, 0.012, 0.3, -0.15, 0.01, 0.1, '#4a2a16', { ry: 0.5 }).mesh(), [0.3, 0.24, 0.17]);
+  p.group.add(put(board(0.14, 0.06, 192, (g, w, h) => { g.fillStyle = '#6b3f22'; g.fillRect(0, 0, w, h); text(g, 'אילן', w / 2, h / 2, h * 0.75, '#e0bd62', 900); }), 0, 0.075, 0.096)); return p;
+});
+// המשקפת עצמה: שני צינורות, עדשות וגשר. קדימה = z+
+registerProp('binoculars', () => {
+  const f = forge().box(0.05, 0.03, 0.07, 0, 0.004, -0.01, '#2b2f33').cyl(0.012, 0.03, 0, 0.022, -0.01, '#c8a24a', { rx: Math.PI / 2, seg: 10 });
+  for (const x of [-0.042, 0.042]) f.cyl(0.03, 0.12, x, 0, 0.045, '#1f2a24', { rx: Math.PI / 2, seg: 16 }).cyl(0.021, 0.07, x, 0, -0.045, '#2b2f33', { rx: Math.PI / 2, seg: 14 }).cyl(0.033, 0.02, x, 0, 0.1, '#8a6a2f', { rx: Math.PI / 2, seg: 16 }).cyl(0.026, 0.006, x, 0, 0.111, '#6fa3c8', { rx: Math.PI / 2, seg: 16 }).cyl(0.024, 0.016, x, 0, -0.084, '#15171a', { rx: Math.PI / 2, seg: 14 });
+  return wrap(f.mesh(), [0.16, 0.07, 0.2]);
 });
 registerProp('binoc_stand', (o = {}) => {
   const f = forge().cyl(0.28, 0.06, 0, 0.03, 0, '#3b3f44', { seg: 16 }).cyl(0.06, 1.1, 0, 0.58, 0, '#2f5f93').box(0.12, 0.1, 0.12, 0, 1.16, 0, '#2b2f33');
