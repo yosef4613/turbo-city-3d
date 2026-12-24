@@ -1,0 +1,1 @@
+var e=typeof ArrayBuffer<`u`&&typeof ArrayBuffer.prototype.transfer==`function`,t=32768;function n(...n){if(e)for(let e of n){let n=e&&e.buffer;n instanceof ArrayBuffer&&n.byteLength>=t&&n.transfer(0)}}export{n as t};
