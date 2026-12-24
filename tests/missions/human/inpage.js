@@ -6,7 +6,7 @@ window.__mkH = (net) => {
   // צעדים בלי ציור (input.tap של testapi: צעד אחד בלי פריים) ופריים אחד כל 12 צעדים — פי כמה מהר יותר ב-SwiftShader
   let sinceFrame = 0;
   // יומן אירועים שלא מאבד כלום: bus.history שומר רק 300 אירועים, וקטע נהיגה של 20 שנ׳ מוחק שורות (→ "רגעים מתים" שלא היו). דוגמים כל 20 צעדים, עם הזמן המדויק
-  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth|taxi:|photo:|delivery:)/;
+  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth|taxi:|photo:|delivery:|fishing:prize)/;
   let evSeq = (T0.events(1)[0] || { seq: 0 }).seq, evBuf = [], evT = 0;
   const sweep = () => { evT = ticks0; for (const e of T0.events(300)) if (e.seq > evSeq) { evSeq = e.seq; if (KEEP.test(e.type)) { let p = null; try { p = JSON.parse(JSON.stringify(e.payload || {})); } catch { /* */ } evBuf.push({ t: ticks0, seq: e.seq, type: e.type, p }); } } };
   const takeEvents = () => { sweep(); const r = evBuf; evBuf = []; return r; };

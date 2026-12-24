@@ -56,12 +56,14 @@ export function createLife(ctx) {
       if (typeof q.keep === 'boolean') d.keep = q.keep;
     }
     stories = createStories({ call, data, state: () => S });
+    const seaData = await ctx.data.json('fishing/sea.json').catch(() => null);
+    const placeName = (id) => { const s = (F('spots') || []).find((q) => q.id === id) || ((seaData && seaData.spots) || []).find((q) => q.id === id); return s ? s.name : id === 'SEA' ? 'הים הפתוח' : 'עמדת דיג'; };
     // הפרסים (prizes.json): הישגים נוספים, כסף להישגים הוותיקים, אלבומים, דג היום, הזמנות ותחרות
     const prizes = await ctx.data.json('fishing/prizes.json').catch(() => null);
     if (prizes) {
       data.achievements = [...data.achievements.map((a) => ({ ...a, money: prizes.achievementMoney[a.id] || 0 })), ...prizes.achievements];
       const all = (Array.isArray(list) && list.length ? list : data.species).map((q) => ({ ...q, base: q.base ?? q.len }));
-      rewards = createRewards(ctx, { api, call, toast, data, cfg: prizes, list: all, S: () => S, clock, take, openContest: () => (rewards ? showMenu(rewards.contestMenu()) : false) });
+      rewards = createRewards(ctx, { api, call, toast, data, cfg: prizes, list: all, S: () => S, clock, take, placeName, openContest: () => (rewards ? showMenu(rewards.contestMenu()) : false) });
     }
     for (const load of Object.values(PLACES)) await load().then((m) => { placesOf = m.placesOf; }).catch(() => {});
     ctx.emit('fishing:ready', {});
@@ -439,6 +441,7 @@ export function createLife(ctx) {
   on('ui:choice', onChoice);
   on('fishing:licence', (e) => { if (e && e.id === 'BOAT-B') boats.sync('exam'); });
   on('boats:bought', () => boats.bought());
+  on('fishing:rent', () => { if (rewards) rewards.sailed(); });
   on('home:entered', (e) => { if (e && e.house === 'player') { trophyOn = true; showWall(); } });
   on('home:exited', (e) => { if (e && e.house === 'player') { trophyOn = false; hideWall(); } });
   on('mission:completed', (e) => { if (e && /^ss_fish_/.test(e.id) && stories) stories.toast(e.id); });
@@ -472,6 +475,7 @@ export function createLife(ctx) {
     hasTrophy: () => !!data && hasWall(),
     tod: () => clock().tod,
     special: (fish, spot) => (rewards ? rewards.special(fish, spot) : fish),
+    placeBusy: (x, z) => !!rewards && rewards.placeBusy(x, z),
     rentFactor: () => (rewards ? rewards.rentFactor() : 1),
     get rewards() { return rewards; },
     waterOf: (spot, id) => state.waterOf(spot, id, F('spots')),
@@ -483,7 +487,7 @@ export function createLife(ctx) {
     // לבדיקות
     test: { get state() { return S; }, standSpots: () => standDefs().map((d) => { const P = place(d), f = toWorld(P, 0.05, 0.75); return { id: d.id, x: P.x, z: P.z, fx: f.x, fz: f.z }; }), get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
   };
-  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test, special: life.special, rentFactor: life.rentFactor, markGoal, mapPois };
+  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test, special: life.special, rentFactor: life.rentFactor, placeBusy: life.placeBusy, markGoal, mapPois };
   Object.defineProperty(life.test, 'rewards', { get: () => rewards, enumerable: false });
   current.life = life;
   return life;
