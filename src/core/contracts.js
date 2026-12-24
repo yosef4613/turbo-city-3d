@@ -2,7 +2,7 @@
 // וגם הגיבוי מספקים את כולן (__TC3D.contract()). מותר להוסיף פונקציות — רק דרך המתאם (ועדכון PLAN.md).
 export const API_CONTRACT = {
   core: ['mode', 'setMode', 'pause', 'resume', 'togglePause', 'save', 'load', 'hasSave', 'newGame', 'time', 'setTime', 'setTimeScale'],
-  render: ['scene', 'camera', 'renderer', 'canvas', 'hasWebGL', 'add', 'remove', 'weather', 'setWeather', 'wetness', 'sunDirection', 'isNight', 'envMap', 'quality', 'stats', 'setCameraOverride', 'registerMaterial'],
+  render: ['scene', 'camera', 'renderer', 'canvas', 'sceneTarget', 'hasWebGL', 'add', 'remove', 'weather', 'setWeather', 'wetness', 'sunDirection', 'isNight', 'envMap', 'quality', 'stats', 'setCameraOverride', 'registerMaterial'],
   world: ['data', 'size', 'heightAt', 'normalAt', 'isWater', 'waterLevel', 'surfaceAt', 'district', 'pois', 'poi', 'spawn', 'parkedSpawns', 'raycastGround'],
   city: ['roadGraph', 'nearestRoad', 'onRoad', 'route', 'routeLength', 'collidersNear', 'raycast', 'heightOnRoad', 'signals', 'signalState', 'buildingCount', 'breakProp'],
   vehicles: ['types', 'spec', 'spawn', 'despawn', 'get', 'list', 'nearest', 'setControls', 'setDriver', 'teleport', 'repair', 'setUpgrades', 'attachTow', 'detachTow', 'object3d', 'telemetry', 'setSiren', 'setLights'],
