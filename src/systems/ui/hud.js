@@ -233,7 +233,8 @@ export function createHud(U) {
   function setClock(label, day, weather, night) {
     // r6-cpu: רק כשהשתנה (נקרא 10 פעמים בשנייה; השעה משתנה פעם בדקת משחק)
     if (label !== clockLabel) { clockLabel = label; timeEl.textContent = label; }
-    if (day !== clockDay) { clockDay = day; dayEl.textContent = 'יום ' + DAYS[((day || 1) - 1 + 7) % 7]; }
+    const wd = ((day || 1) - 1) % 7, dk = day + (wd === 6 && label >= '19:30' ? 0.5 : 0); // בשבת בערב — "מוצאי שבת"
+    if (dk !== clockDay) { clockDay = dk; dayEl.textContent = dk > day ? 'מוצאי שבת' : 'יום ' + DAYS[(wd + 7) % 7]; }
     const k = weather + (night ? 'n' : 'd');
     if (k !== wxKey) {
       wxKey = k;

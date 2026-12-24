@@ -253,6 +253,11 @@ export default function create() {
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
     } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
+    else if (c && c.id !== 'yosef' && c.id !== 'client' && c.id !== st.call.caller.id) {
+      // דובר אחר על אותו קו (ריבי מיד אחרי גדעון, לפני שהכרטיס נסגר): הכרטיס מראה את מי שמדבר עכשיו, ולא את הקודם (m09)
+      st.call.caller = c;
+      if (st.call.hands) hud.setHandsfree(c, nameOf(c), (performance.now() - st.call.t0) / 1000); else phone.callWho(c, c.name);
+    }
     if (st.call.caller && st.call.caller.id !== 'client') st.lastCaller = { c: st.call.caller, t: performance.now(), hands: st.call.hands };
     clearTimeout(st.call.endT);
     if (!st.call.hands) phone.callLine(nameOf(who), text);
@@ -435,7 +440,8 @@ export default function create() {
       ctx.data.json('radio/stations.json').catch(() => null),
       ctx.data.json('story/chapters.json').catch(() => null),
     ]);
-    st.chars = (chars && chars.characters) || [];
+    // card — התפקיד שהשחקן רואה; role הוא הערה לכותבים ומגלה את ההמשך (גדעון, ראש העיר)
+    st.chars = ((chars && chars.characters) || []).map((c) => (c.card ? { ...c, role: c.card } : c));
     for (const c of st.chars) { st.charIdx.set(c.id, c); st.charIdx.set(c.name, c); if (c.short) st.charIdx.set(c.short, c); }
     for (const s of (stations && stations.stations) || []) { st.stations.set(s.id, s); st.stations.set(s.name, s); }
     st.chapters = (chapters && chapters.chapters) || [];
@@ -537,10 +543,11 @@ export default function create() {
       if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(() => subEl.classList.remove('on'), 500); }
     });
     on('mission:started', (e) => {
-      if (help) help.missionStarted(e && e.id);
+      const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
+      if (help && !again) help.missionStarted(e && e.id);
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
-      hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
+      if (!again) hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
@@ -593,6 +600,7 @@ export default function create() {
     on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
     for (const t of ['business:bought', 'business:sold']) on(t, () => hud.status.markAssets());
     on('job:completed', () => hud.status.markCareer());
+    on('mission:completed', () => { hud.status.markCareer(); hud.status.markAssets(); }); // גם הסיפור נותן ניסיון, והמוסך הוא נכס (m02)
     on('job:rank', (e) => { const j = (safe('economy', 'jobs') || []).find((x) => x.id === e.job); hud.toast('דרגה חדשה ב' + ((j && j.name) || 'עבודה') + ': ' + (e.name || ''), { kind: 'ok', icon: 'trophy' }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
@@ -683,6 +691,11 @@ export default function create() {
       if (st.pendingChoice && (id == null || st.pendingChoice[0] === id)) { st.pendingChoice = null; did = true; }
       if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
       return did;
+    },
+    /** כמה מילים על המסך השחור של fade (null — מוחק) */
+    fadeText(title, sub) {
+      if (!fadeEl) return;
+      fadeEl.replaceChildren(...(title ? [h('div', { style: 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f6e7c3;text-align:center' }, h('div', { style: 'font-size:clamp(34px,6vw,64px);font-weight:800', text: title }), sub ? h('div', { style: 'font-size:clamp(16px,2.2vw,22px);opacity:.8', text: sub }) : null)] : []));
     },
     fade(toBlack, ms = 600) {
       if (!fadeEl) return;

@@ -83,6 +83,61 @@ if (WORK) try {
   console.log(`רמה ${WORK}: ${L1.total - L0.total} דגים (ברחו ${L1.lost - L0.lost}) ב-${min.toFixed(1)} דקות · הכנסה ₪${inc} (מכירות ${sales}, מענקים ${L1.granted - L0.granted}) · פיתיונות ₪${cost.toFixed(0)} · נטו ₪${((inc - cost) / min).toFixed(0)} לדקה${deep ? ` · אחרי שכירת הסירה ₪${((inc - cost - 960) / min).toFixed(0)}` : ''} · XP ${await ev(() => Math.round(window.__TC3D.state().economy.jobs?.fishing?.xp || 0))}`);
   await page.context().browser().close(); process.exit(0);
 } catch (e) { console.log('המשמרת נעצרה: ' + String(e.message).slice(0, 300), J(await st())); process.exit(1); }
+// --day: אחרי הסיבוב — הזמנה, דג היום ותחרות (במקשים, בלי תפיסות מוזרקות), וציר זמן של כל הפרסים (מכונה 87)
+const DAY = process.argv.includes('--day'), seen = [];
+const mm = (t) => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`;
+async function timeline() {
+  seen.push(...(await ev(() => window.__H.takeEvents())));
+  const P = seen.filter((e) => e.type === 'fishing:prize').sort((a, b) => a.t - b.t);
+  console.log(`  ציר הפרסים (${P.length}): ` + P.map((e) => `${mm(e.t)} ${e.p.kind} ${e.p.name} ₪${e.p.money}`).join(' · '));
+  const at = (i) => (P[i] ? mm(P[i].t) : '—');
+  let gap = 0; for (let i = 1; i < P.length; i++) gap = Math.max(gap, P[i].t - P[i - 1].t);
+  console.log(`  פרס ראשון ${at(0)} · שלישי ${at(2)} · עשירי ${at(9)} · ההפסקה הארוכה בין פרסים ${mm(gap)} דק׳`);
+}
+const pzNow = () => ev(() => { const F = window.__TC3D.api('fishing'), p = F.lifeTest.state.pz, j = F.journal().prizes; return { day: window.__TC3D.api('core').time().day, tod: window.__TC3D.api('core').time().tod, f: p.dayFish, orders: j.orders, spots: F.spots().map((q) => ({ id: q.id, x: q.x, z: q.z, water: q.water })), creel: F.creel().map((q) => q.id), names: Object.fromEntries(F.journal().species.map((q) => [q.name, q.id])) }; });
+async function goNear(x, z, name) { const c = await st(); if (Math.hypot(c.x - x, c.z - z) > 160) { await backToCar(); await driveTo(x + 4, z + 4, name); await tap('use'); await step(60); } }
+async function extraDay() {
+  let d = await pzNow();
+  // אם חלון התחרות עבר — "הולכים לישון" עד יום התחרות הבא (השעון בלבד; הדיג עצמו במקשים)
+  if (!(d.tod >= 9 && d.tod < 14 && (await ev(() => !!window.__TC3D.api('fishing').lifeTest.rewards.journal().contest.today)))) {
+    await ev(() => { const F = window.__TC3D.api('fishing'); window.__TC3D.api('core').setTime(10, F.lifeTest.rewards.journal().contest.next); }); await step(120); console.log('  (דילוג בזמן ליום התחרות)'); d = await pzNow(); }
+  console.log(`  יום ${d.day}, ${d.tod.toFixed(1)} · הזמנות ${JSON.stringify(d.orders.map((o) => o.name))} · דג היום ${d.f && d.f.id}${d.f && d.f.caught ? ' (נתפס)' : ''} בעמדה ${d.f && d.f.spot}`);
+  // תחרות (יום 2, 9:00–17:00): נרשמים בלוח, דגים במזח, שוקלים
+  if (d.tod >= 9 && d.tod < 16.5 && (await ev(() => !!window.__TC3D.api('fishing').lifeTest.rewards.journal().contest.today))) {
+    const s0 = d.spots.find((q) => q.id === 'marina_4');
+    await goNear(s0.x, s0.z, 'תחרות'); await walkTo(866, 1183.9, 'לוח התחרות', 1.2); await step(90); await tap('action'); await step(20);
+    const reg = await ev(() => [...document.querySelectorAll('.tcui .choice.on .opts button')].map((b) => b.textContent)), i = reg.findIndex((t) => /להירשם/.test(t));
+    ok('תחרות: לוח והרשמה במקשים', i >= 0, JSON.stringify(reg)); if (i >= 0) { await tap('Digit' + (i + 1)); await step(30); }
+    const n0 = await ev(() => window.__TC3D.api('fishing').log().water.shore);
+    await fishAt(s0.x, s0.z, 'shore', n0 + 3, 'מזח התחרות'); await tap('use'); await step(60);
+    await walkTo(866, 1183.9, 'לוח התחרות', 1.2); await step(60); await tap('action'); await step(20);
+    const end = await ev(() => [...document.querySelectorAll('.tcui .choice.on .opts button')].map((b) => b.textContent)), k = end.findIndex((t) => /לשקול/.test(t));
+    if (k >= 0) { await tap('Digit' + (k + 1)); await step(60); }
+    ok('תחרות: שקילה ומקום', k >= 0, JSON.stringify(await ev(() => window.__TC3D.api('fishing').lifeTest.state.pz.contest)));
+    await log('אחרי התחרות');
+  }
+  // דג היום: הולכים לעמדה שלו ודגים עד שהוא עולה
+  d = await pzNow();
+  if (d.f && !d.f.caught) {
+    const s1 = d.spots.find((q) => q.id === d.f.spot);
+    if (s1) { await goNear(s1.x, s1.z, 'דג היום'); const w = s1.water === 'pond' ? 'pond' : 'shore';
+      for (let i = 0; i < 4 && !(await pzNow()).f.caught; i++) { const n0 = await ev((k) => window.__TC3D.api('fishing').log().water[k], w); await fishAt(s1.x, s1.z, w, n0 + 1, 'דג היום'); await tap('use'); await step(60); }
+      ok('דג היום נתפס', (await pzNow()).f.caught, d.f.spot); await log('אחרי דג היום'); }
+  }
+  // הזמנה: דגים במזח עד שהמין בצידנית (עד 20 ניסיונות), ומוסרים בדוכן
+  d = await pzNow();
+  const o = d.orders.find((q) => !q.done);
+  if (o && d.tod < 19) {
+    const id = d.names[o.name], s2 = d.spots.find((q) => q.id === 'marina_1');
+    await goNear(s2.x, s2.z, 'הזמנה');
+    for (let i = 0; i < 6 && !(await pzNow()).creel.includes(id); i++) { const n0 = await ev(() => window.__TC3D.api('fishing').log().water.shore); await fishAt(s2.x, s2.z, 'shore', n0 + 3, 'להזמנה'); await tap('use'); await step(60); }
+    const has = (await pzNow()).creel.includes(id);
+    console.log(`  ההזמנה (${o.name}): ${has ? 'בצידנית' : 'לא עלה בעשרות ניסיונות'}`);
+    if (has) { const q = await ev((k) => window.__TC3D.api('fishing').lifeTest.standSpots().find((x) => x.id === k), o.counter); await goNear(q.fx, q.fz, 'הקונה'); await walkTo(q.fx, q.fz, 'הקונה', 0.9); await step(60); await tap('action'); await step(20);
+      const L = await ev(() => [...document.querySelectorAll('.tcui .choice.on .opts button')].map((b) => b.textContent)), i = L.findIndex((t) => /למסור/.test(t)); if (i >= 0) await tap('Digit' + (i + 1)); await step(60); ok('מסרנו הזמנה', i >= 0, JSON.stringify(L)); }
+  }
+  await log('סוף היום');
+}
 try {
   let s = await log('מתחילים'); const m0 = s.money;
   // דוכן המזח: רישיון, לחם ומכירה במקום אחד. שחקן חדש לא צריך לנסוע לחנות
@@ -100,8 +155,9 @@ try {
   await tap('action'); await choose(/השונית/); s = await until((q) => q.sea.at === 'spot', 16000, 60); need('הפלגנו לשונית (בלי לדלג)', s.sea.at === 'spot'); await log('בשונית'); await pic('reef');
   for (let i = 0; i < 9 && (await st()).n.sea < 4 && (i < 2 || !(await ev(() => { const G = window.__TC3D.api('fishing').sea().G.rental; return G && G.warned; }))); i++) { /* דגים כל זמן שהסירה ששילמנו עליה שלנו */ await step(90); await tap('action'); await tap('action'); await until((q) => q.sea.phase === 'bite' || !q.sea.phase, 7000, 10); await tap('action'); await ev(() => { const H = window.__H, F = window.__TC3D.api('fishing').sea(); for (let t = 0; t < 7200; t += 3) { const q = F.snapshot(); if (q.phase !== 'fight') break; (q.T < 0.72 ? H.hold : H.release)('action'); (q.side > 0.4 ? H.hold : H.release)('left'); (q.side < -0.4 ? H.hold : H.release)('right'); H.step(3); } H.off(); }); await until((q) => q.sea.phase === 'show' || !q.sea.phase, 400, 10); await step(100); await pic('sea_fish'); await until((q) => !q.sea.phase, 700, 20); }
   s = await st(); ok('דג מהים העמוק', s.n.sea >= 1, J(s.n)); await step(90); await tap('use'); await choose(/חזרה למרינה/); s = await until((q) => q.sea.at === 'done', 16000, 60); need('חזרנו ונקשרנו', s.sea.at === 'done' && !s.sea.rental); for (const k of ['left', 'down', 'right', 'up', 'left', 'down', 'right']) { await ev((q) => { const H = window.__H; H.hold(q); H.step(100); H.off(); }, k); if ((await st()).sea.at !== 'done') break; } s = await until((q) => !q.sea.at, 400); need('ירדנו למזח', !s.sea.at); await log('חזרה במרינה');
-  await sellAt('pier'); s = await log('סוף הסיבוב'); const F1 = await ev(() => window.__H.takeEvents().filter((e) => e.type === 'money:changed').map((e) => [e.p.delta, e.p.reason])), sum = (re, sg) => F1.filter((q) => re.test(q[1]) && Math.sign(q[0]) === sg).reduce((a, q) => a + q[0], 0), min = s.sec / 60, inc = F1.filter((q) => q[0] > 0).reduce((a, q) => a + q[0], 0), once2 = -sum(/רישיון|רשת הרמה/, -1), boat = -sum(/השכרת/, -1);
+  await sellAt('pier'); s = await log('סוף הסיבוב'); const EV = await ev(() => window.__H.takeEvents()); seen.push(...EV); const F1 = seen.filter((e) => e.type === 'money:changed').map((e) => [e.p.delta, e.p.reason]), sum = (re, sg) => F1.filter((q) => re.test(q[1]) && Math.sign(q[0]) === sg).reduce((a, q) => a + q[0], 0), min = s.sec / 60, inc = F1.filter((q) => q[0] > 0).reduce((a, q) => a + q[0], 0), once2 = -sum(/רישיון|רשת הרמה/, -1), boat = -sum(/השכרת/, -1);
   console.log(`  סיכום: הכנסה ₪${inc} (מכירות ₪${sum(/מכירת/, 1)}, פרסים ₪${sum(/פרס/, 1)}, מענקים ₪${sum(/מענק/, 1)}) ב-${min.toFixed(1)} דקות = ₪${(inc / min).toFixed(0)} לדקה · חד־פעמי ₪${once2} · סירה ₪${boat} · השאר ₪${m0 + inc - s.money - once2 - boat} (${Object.entries(F1.filter((q) => q[0] < 0 && !/רישיון|רשת|השכרת/.test(q[1])).reduce((o, q) => { o[q[1]] = (o[q[1]] || 0) - q[0]; return o; }, {})).map((q) => q.join(' ')).join(', ')})`);
+  if (DAY) { await timeline(); await extraDay(); await timeline(); }
   ok('הרווחנו ביום דיג', s.money > m0, `₪${m0} → ₪${s.money}, ${s.total} דגים, ${drives} נסיעות, ${hits} פגיעות`);
   ok('אין שגיאות', !h.errors.length, h.errors.slice(0, 3).join(' | '));
 } catch (e) { ok('הסיבוב רץ עד הסוף', false, String(e.message).slice(0, 300)); await pic('fail'); console.log(J(await st().catch(() => null))); }

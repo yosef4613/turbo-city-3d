@@ -21,7 +21,7 @@ export function suspicionRate(q) {
   if (q.looking) { // הנהג עומד ליד המשאית ומסתכל סביב
     if (q.covered) return { r: -12, why: q.covered === 'car' ? 'מוסתר מאחורי רכב' : 'מוסתר' };
     if (q.moving) return { r: q.d < 9 ? 10 : -3, why: 'עובר כמו כל נהג' };
-    if (q.d < RULES.mirror) return { r: 15, why: 'עצרת לידו, והוא רואה אותך' };
+    if (q.d < RULES.mirror) return { r: q.d < RULES.near ? 15 : 8, why: 'עצרת לידו, והוא רואה אותך' }; // רחוק קצת — יש 12 שנ' להבין ולזוז
     return { r: -5, why: 'רחוק ממנו' };
   }
   if (q.covered) return { r: -13, why: q.covered === 'car' ? 'מוסתר מאחורי רכב' : 'מוסתר' };
@@ -180,7 +180,9 @@ const tail = {
     if (d > RULES.far) { if (!st.saidFar) { st.saidFar = true; tail.later(st, s.onTooFar, 4); } }
     else if (d < 120) st.saidFar = false;
     // איבוד: רק אחרי 30 שנ' רצופות מחוץ לטווח (והיא עומדת ומחכה). הסמן מראה איפה נראתה לאחרונה
-    if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return tail.fail(s, st, 'lost'); } else st.far = 0;
+    // עומדים בפקק (רכב צמוד מלפנים): הזמן לא נספר — גם המשאית מחכה
+    const jam = d > RULES.lost && Math.abs(p.kmh) < 6 && V.nearest && !!V.nearest(p.x + fwdX(p.heading) * 6, p.z + fwdZ(p.heading) * 6, 4.5, (o) => o.id !== p.vid);
+    if (jam) { /* מחכים */ } else if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return tail.fail(s, st, 'lost'); } else st.far = 0;
     if (d <= RULES.far || !st.seen || D(p, st.seen) < 45) st.seen = { x: v.x, z: v.z };
     // נקודת ביניים על המסלול: כישלון מחזיר לכאן, לא לשער
     if (st.phase === 'tail' && st.k < 45 && d < 130 && st.drv.progress() > (st.ck || 200) + 220) { st.ck = st.drv.progress(); const q = pointAlong(st.path, st.ck - 55); if (M.ckpt) M.ckpt.pose = { x: q.x, z: q.z, heading: q.heading }; }
@@ -470,6 +472,8 @@ const dock_sneak = {
   restore(M, s, st, E, d) { if (d && d.i >= 0) { st.phase = 'sneak'; st.i = Math.min(COVERS.length - 1, d.i); } },
   tick(M, s, st, E, dt) {
     const S = st.S, p = E.pos(), N = REAL.npcOf(E); cast17(S, M);
+    // יוני עוד ישב ברכב כשהשלב התחיל, ויצא אחרי יוסף: שולחים אותו חזרה עד שהוא באמת לא איתו
+    if (!p.vid && (st.yt = (st.yt || 0) - dt) <= 0) { st.yt = 0.5; const c = N && N.companion && N.companion(); if (c && c.mode === 'with') yoniAway(E, true); }
     const g = (N && N.get('gideon')) || S.gd || G0, d = D(p, g);
     if (st.phase === 'go') { if (D(p, ENTRY) < 5 || (p.x < 966 && p.x > 930 && Math.abs(p.z - 1175) < 30)) { st.phase = 'sneak'; st.i = 0; E.stepChanged(M); } return null; }
     // התרחק מאוד — חוזרים לכניסה, בלי עונש
@@ -486,12 +490,12 @@ const dock_sneak = {
       st.k = 0; st.last = null; st.tr++; if (st.tr >= 3) { st.tr = 0; const n = COVERS[st.i]; E.api('player').teleport(n.x, n.z, -0.6); } // שלוש פעמים: עוברים למחסה הבא
       E.notify('גדעון כמעט ראה אותך. זוז רק כשהגב שלו אליך', { ms: 3500, now: true }); return null;
     }
-    if (D(p, COVERS[st.i]) < 1.7) { if (st.i === COVERS.length - 1) return 'done'; st.i++; sfx(E, 'click', 0.4); E.stepChanged(M); }
+    if (D(p, COVERS[st.i]) < 1.7) { if (st.i === COVERS.length - 1) { st.fin = true; return 'done'; } st.i++; sfx(E, 'click', 0.4); E.stepChanged(M); }
     return null;
   },
   target(M, s, st) { if (st.phase === 'go') return { ...ENTRY, radius: 3, label: 'המעבר אל הרציף' }; const c = COVERS[st.i]; return { x: c.x, z: c.z, radius: 1.3, label: c.label }; },
   objective: (M, s, st) => (st.phase === 'go' ? 'לך ברגל אל הרציף, בין הבניינים' : ['התגנב אל הסירה שעל העגלה', 'התגנב אל ערמת הארגזים', 'התגנב אל הארגזים הגדולים'][st.i] || s.objective),
-  exit(M, s, st, E) { showMeter('m17f', null); yoniAway(E, false); },
+  exit(M, s, st, E) { showMeter('m17f', null); if (!st.fin) yoniAway(E, false); }, // ממשיכים להאזנה — יוני עדיין מחכה ליד הרכב
 };
 
 // יוני מחכה ליד הרכב ולא נכנס להתגנבות; חוזר כשהיא נגמרת
@@ -500,7 +504,6 @@ const LISTEN = COVERS[2];
 const dock_listen = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
-    yoniAway(E, true);
     const S = st.S = ensure17(E, M), N = REAL.npcOf(E), y = S.y; st.phase = 'talk'; S.jump = 0; S.cat.visible = true; S.cat.position.set(...CAT0); S.cat.rotation.set(0, 1.2, 0); S.can.position.set(...CAN0); S.can.rotation.set(0, 0, 0);
     lockPlayer(E, true); E.api('player').teleport(LISTEN.x, LISTEN.z, headingOf(G1.x - LISTEN.x, G1.z - LISTEN.z)); REAL.setPose(E, 'inspect');
     const g = () => (N && N.get('gideon')) || { x: G1.x, z: G1.z - 4, heading: 0 };
@@ -520,7 +523,11 @@ const dock_listen = {
       { min: 1.4, lines: linesOf(s, 'm17.12'), cam: (c) => c.go({ x: 948.9, y: y + 1.55, z: 1182.6, lx: LISTEN.x, ly: y + 1.05, lz: LISTEN.z, fov: 42 }, { x: 949.1, y: y + 1.4, z: 1182.2, lx: LISTEN.x, ly: y + 1.05, lz: LISTEN.z, fov: 38 }, 3.5) },
     ]);
   },
-  tick(M, s, st, E, dt) { cast17(st.S, M); return st.seq.tick(dt) ? 'done' : null; },
+  tick(M, s, st, E, dt) {
+    // בצעד הראשון ולא ב-enter: ה-hook '*' של ch2_m08 (heal) מחזיר את יוני אחרי כל enter. והוא נעלם בחיתוך, כדי שלא יקפא מאחורי יוסף
+    if (!st.yt) { st.yt = 1; yoniAway(E, true); try { E.api('npc').despawn('yoni'); } catch { /* */ } }
+    cast17(st.S, M); return st.seq.tick(dt) ? 'done' : null;
+  },
   interact(M, s, st, E) { if (st.phase !== 'mini:duck') return false; st.duck = 1; sfx(E, 'step', 0.6); return true; },
   manual(M, s, st, E, name) { if (name !== 'solve') return false; st.duck = 1; return true; },
   target: () => null,

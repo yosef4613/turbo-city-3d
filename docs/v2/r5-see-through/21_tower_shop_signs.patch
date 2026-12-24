@@ -1,0 +1,13 @@
+diff --git a/src/systems/city/buildings.js b/src/systems/city/buildings.js
+index 8ae995e6..4dcf7e67 100644
+--- a/src/systems/city/buildings.js
++++ b/src/systems/city/buildings.js
+@@ -1266,7 +1266,7 @@ function entrance(g, info, env) {
+   }
+   if (hasCanopy) {
+     const cw = tall ? Math.min(L * 0.6, w + 4) : w + 1.0, cd = tall ? 2.8 : ind ? 1.2 : 1.2, ch = tall ? 0.32 : 0.12;
+-    const cy = y0 + dh + (tall ? 0.7 : 0.3);
++    const cy = tall && shop ? y0 + 4.5 : y0 + dh + (tall ? 0.7 : 0.3); // במגדל עם חנות: מעל השלט שלה (3.35–4.35 מ'), ולא לפניו
+     const cc = tall ? col('#8C979E') : ind ? col('#7F8C8D') : b.style === 'house' && hash1(b.id * 7) < 0.4 ? col(pick(PAL.terracotta, hash1(b.id))) : mixCol(info.base, [1, 1, 1], 0.25);
+     slab(g, P, -cw / 2, cw / 2, 0.02, cd, cy, ch, cc, true);
+     // תאורה מתחת לגגון (מגדלים) — שתי נורות

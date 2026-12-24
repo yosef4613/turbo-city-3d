@@ -1,10 +1,10 @@
 {
  "id": "fish_kitchen",
  "name": "הדגים של המטבח",
- "giver": "ss_fish_baruch",
+ "giver": "ss_fish_gabbai",
  "summary": "המטבח בשוק מחלק כל ערב שבת מנות לבתים שצריכים. עשרים שנה הגיע ארגז דגים בלי שם. השבוע לא הגיע.",
  "cast": {
-  "ss_fish_baruch": {
+  "ss_fish_gabbai": {
    "name": "ר' ברוך",
    "short": "ברוך",
    "role": "המנהל של מטבח הצדקה בשוק",
@@ -82,10 +82,10 @@
   },
   "if": "@g:fish_kitchen_ready",
   "hook": {
-   "char": "ss_fish_baruch",
+   "char": "ss_fish_gabbai",
    "shout": {
     "id": "ss_fish_kitchen.00",
-    "char": "ss_fish_baruch",
+    "char": "ss_fish_gabbai",
     "text": "בחור! אתה עם ריח של ים. יש לך רגע לארגז ריק?"
    }
   }
@@ -95,12 +95,12 @@
   "lines": [
    {
     "id": "ss_fish_kitchen.01",
-    "char": "ss_fish_baruch",
+    "char": "ss_fish_gabbai",
     "text": "כל ערב שבת יוצאות מכאן מאתיים מנות לבתים שצריכים."
    },
    {
     "id": "ss_fish_kitchen.02",
-    "char": "ss_fish_baruch",
+    "char": "ss_fish_gabbai",
     "text": "עשרים שנה מגיע לפה ביום חמישי ארגז דגים. בלי חשבון ובלי שם. השבוע לא הגיע."
    },
    {
@@ -110,7 +110,7 @@
    },
    {
     "id": "ss_fish_kitchen.04",
-    "char": "ss_fish_baruch",
+    "char": "ss_fish_gabbai",
     "text": "חמישה קילו דגים טובים וטריים. אתה תדוג, ועליי התה."
    }
   ]
@@ -153,17 +153,17 @@
    "lines": [
     {
      "id": "ss_fish_kitchen.05",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "חמישה קילו ועוד נשאר. כשפרקת את הדגים, יענקל מהדוכן ממול הסתכל ונהיה שקט."
     },
     {
      "id": "ss_fish_kitchen.06",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "אחר כך הוא לחש לי: זה הארגז שלי. עשרים שנה אני שם אותו לפני הפתיחה."
     },
     {
      "id": "ss_fish_kitchen.07",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "השבוע הוא נקע את הרגל ולא היה יכול לסחוב. וביקש שלא אספר לאף אחד. אז אתה לא שמעת ממני."
     }
    ]
@@ -186,7 +186,7 @@
       },
       {
        "id": "ss_fish_kitchen.09",
-       "char": "ss_fish_baruch",
+       "char": "ss_fish_gabbai",
        "text": "בלי שם. ככה זה שווה פי כמה."
       }
      ]
@@ -202,7 +202,7 @@
       },
       {
        "id": "ss_fish_kitchen.11",
-       "char": "ss_fish_baruch",
+       "char": "ss_fish_gabbai",
        "text": "מתן בסתר, רגל נקועה, ועכשיו גם נהג צמוד. הוא יכעס, ואז יחכה לך על המדרכה."
       }
      ]
@@ -216,7 +216,7 @@
    "lines": [
     {
      "id": "ss_fish_kitchen.12",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "על הלוח בחוץ נכתוב רק: דגים לשבת, מי שיש לו, מביא."
     }
    ]
@@ -241,7 +241,7 @@
    "if": "done"
   },
   {
-   "npc": "ss_fish_baruch",
+   "npc": "ss_fish_gabbai",
    "at": {
     "x": 1340.0,
     "z": 1834.7,
@@ -254,18 +254,18 @@
    "say": [
     {
      "id": "ss_fish_kitchen.30",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "הארגז של חמישי הגיע. מי הביא? אני לא יודע כלום."
     },
     {
      "id": "ss_fish_kitchen.31",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "מאתיים ועשר מנות השבוע."
     }
    ]
   },
   {
-   "npc": "ss_fish_baruch",
+   "npc": "ss_fish_gabbai",
    "at": {
     "x": 1340.0,
     "z": 1834.7,
@@ -278,12 +278,12 @@
    "say": [
     {
      "id": "ss_fish_kitchen.32",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "יענקל מספר לכולם שיש לו נהג פרטי. עשרים שנה שתק, ועכשיו."
     },
     {
      "id": "ss_fish_kitchen.33",
-     "char": "ss_fish_baruch",
+     "char": "ss_fish_gabbai",
      "text": "מאתיים ועשר מנות השבוע."
     }
    ]

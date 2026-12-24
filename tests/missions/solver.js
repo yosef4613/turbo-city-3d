@@ -68,6 +68,7 @@ window.__solveMission = function solveMission(id, opts) {
     } else same++;
     if (same > (opts.patience || 400)) {
       out.forced.push(key);
+      { const p = P.position(), cars = V.list().filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < 14).map((v) => [v.id, v.type, v.driver, +v.x.toFixed(1), +v.z.toFixed(1), +v.heading.toFixed(2)]); (out.stuckAt = out.stuckAt || []).push({ key, objective: a.objective, target: a.target, me: [+p.x.toFixed(1), +p.z.toFixed(1), p.y != null ? +p.y.toFixed(2) : null, P.mode()], cars }); } // למה נתקעו
       M.trigger('force');
       same = 0;
       continue;
@@ -89,6 +90,7 @@ window.__solveMission = function solveMission(id, opts) {
     }
     // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
     if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
+    if (a.type === 'ch3_fishing' && !a.need) { M.trigger('solve'); T.step(40); continue; } // m12: הדיג עם נחום (במקשים — fish_story.mjs)
     // הפעולות של הפרקים (רדיו, צופר, החזקה): כמו שחקן
     if (/^R — /.test(a.objective)) { T.step(10); T.input.tap('radio'); T.step(10); continue; }
     if (/^H — /.test(a.objective)) { T.input.hold('horn'); T.step(4); T.input.release('horn'); T.step(4); continue; }
@@ -96,7 +98,7 @@ window.__solveMission = function solveMission(id, opts) {
     // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
     { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
       if (RM && RM.door && RM.where) {
-        const want = id !== 'm18' ? null : /היכנס למחסן|למשרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק|לאלון$/.test(a.objective) && RM.door('police') ? 'police' : null;
+        const want = id !== 'm18' ? null : /היכנס למחסן|למשרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק|לקומה 2, לאלון/.test(a.objective) && RM.door('police') ? 'police' : null;
         if (want && !RM.inside()) {
           if (P.vehicle()) { P.exit(); T.step(20); }
           return (async () => {

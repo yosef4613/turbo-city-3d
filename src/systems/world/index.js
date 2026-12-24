@@ -5,6 +5,7 @@
 //
 // עדכון רמות הפירוט: בתוך updateMatrixWorld של הקבוצה שלנו — כלומר בתוך renderer.render, אחרי שהמצלמה כבר
 // במקומה הסופי לפריים (גם עקיפת המצלמה של render), ולפני הסינון והציור. כך גם הפריים הראשון אחרי קפיצה מדויק.
+import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
@@ -13,6 +14,7 @@ import { buildMasksSteps } from './masks.js';
 import { sliced, breathe } from '../../shared/slice.js';
 import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
+import { takePrebuilt } from '../../core/prebuild.js';
 import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
@@ -24,6 +26,7 @@ import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
+import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
 
 const SIZE = WORLD_SIZE;
@@ -130,7 +133,6 @@ export default function create() {
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
-  const baseUpdate = root.updateMatrixWorld.bind(root);
   root.updateMatrixWorld = (force) => {
     if (!pendingError) {
       const hk = ctx.engine && ctx.engine.hook; // ?test&budget — מדידה (main.js)
@@ -138,7 +140,7 @@ export default function create() {
       try { refresh(); } catch (e) { pendingError = e; }
       if (hk) hk.world += performance.now() - t0;
     }
-    baseUpdate(force);
+    walkMatrices(root, force);
   };
 
   // מטמון מדויק של heightAt/isWater (אותו x,z בדיוק → אותה תוצאה; heightAt דטרמיניסטי): בכל צעד כל רכב שואל
@@ -196,6 +198,7 @@ export default function create() {
     data: () => world, // world.json המלא (או null) — קריאה בלבד!
     size: () => [SIZE, SIZE],
     heightAt: hAt,
+    heightFn: () => hAt, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js: ‎~130 בצעד) — בלי העטיפה של ctx.api
     normalAt,
     isWater: waterAt,
     waterLevel: () => 0,
@@ -265,6 +268,7 @@ export default function create() {
       world = applySite(await ctx.data.parts('world/world')); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
+      try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
@@ -312,7 +316,7 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       await breathe();
-      material = createGroundMaterial(masks);
+      material = createGroundMaterial(masks, await takePrebuilt('world.ground')); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
       terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });

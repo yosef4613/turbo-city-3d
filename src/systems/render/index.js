@@ -6,12 +6,15 @@
 // איכות אוטומטית (ההגדרה quality='auto', ברירת המחדל): מתחילה בבינונית, עולה/יורדת לפי הקצב, עם רזולוציה דינמית (autoq.js).
 // יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
 // preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
+import { installMatrices } from '../../shared/matrices.js';
+import { createKeep } from './keep.js';
 import * as THREE from 'three';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
-import { createWater } from './water.js';
+import { createWater, expectNormal, primeNormal } from './water.js';
+import { takePrebuilt } from '../../core/prebuild.js';
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createContact } from './contact.js';
@@ -21,7 +24,9 @@ import { createEnvBake } from './envbake.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
-import { precompile, waitPrograms, drawables } from './precompile.js';
+import { uploadGeometry } from '../../core/interior_loader.js';
+import { warmTreeBake } from '../world/vegetation.js';
+import { precompile, waitPrograms, warmDraw, drawables, submitOnly, DRAW_LATE } from './precompile.js';
 import { buildName } from '../../core/blackbox.js';
 import { createPipeGuard } from './pipeguard.js';
 import { createSeen } from './seen.js';
@@ -121,6 +126,9 @@ export default function createRender() {
   let lostTimer = 0;
   let overlay = null;
   let override = null;
+  let envLate = DRAW_LATE, warming = false; // טעינה: מפת הסביבה והשמיים האפויים עוד לא צוירו (רק נשלחו לקומפילציה) · prewarm רץ
+  const bakeLate = () => { if (envLate && renderer && !lost) { envLate = false; updateEnv(true); } };
+  let skyStale = false; // היינו בפנים: קוביית השמיים לא התעדכנה
   let interior = 0; // טרמינל (city/airport/terminal): שכבת הפנים — המצלמה רואה רק אותה, ובלי מעבר הצל של העיר
   let lost = false;
   let autoWeather = false;
@@ -206,6 +214,8 @@ export default function createRender() {
   let memoTod = NaN, memoL = null;
   const sunDirOut = { x: 0, y: 1, z: 0 };
   function lightAt(tod) {
+    // בצעדים של 15 שנ' משחק (השמש זזה ‎0.06°): קודם כל צבע וכיוון השתנו מעט בכל פריים, ונשלחו מחדש לכל תוכנית שיידר
+    tod = Math.round(tod * 240) / 240;
     if (tod !== memoTod || !memoL) {
       memoTod = tod; memoL = lightingAt(tod);
       sunDirOut.x = memoL.sun.x; sunDirOut.y = memoL.sun.y; sunDirOut.z = memoL.sun.z;
@@ -449,7 +459,7 @@ export default function createRender() {
     buildPost(level, restored);
     water.setQuality(level, weak);
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
-    if (sky.setCache) sky.setCache(renderer, skyCached(level), restored);
+    if (sky.setCache) { const f = () => sky.setCache(renderer, skyCached(level), restored); if (envLate && renderer) submitOnly(renderer, f); else f(); }
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level], SPLASH_COUNT[level]);
     lampsLinked = false;
@@ -461,8 +471,76 @@ export default function createRender() {
   // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
   // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
   let hold = 0;
+  // הגשה חלקית (prewarmPart): האורות של המשחק — הפנסים של השחקן והמסוק, ניידות (2) ואש. מערכת שמוסיפה אור קבוע לסצנה — לעדכן כאן
+  const LIGHTS = { PointLight: 3, SpotLight: 2 }, PART_AFTER = new Set(['world', 'city', 'player']);
+  let partP = null;
+  // התוכניות האיטיות (core/slow_shaders.js) — מוגשות מיד אחרי ה-init, על רשתות דמה. לפניהן: מה שמצויר באמצע הטעינה (העלאת
+  // גאומטריה, אטלס העצים) — קצר, וחייב להיות מוכן לפני שהתור מתמלא
+  let slowG = null;
+  async function submitSlow() {
+    const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3)); // normal — חלק מהמפתח
+    try { uploadGeometry(renderer, g); warmTreeBake(renderer); } catch (err) { ctx.warn('תוכניות ההעלאה', err && err.message); }
+    slowG = new THREE.Group(); slowG.name = 'tc-slow'; slowG.add(...ctx.engine.slowMeshes(quality)); scene.add(slowG);
+    const mine = new Set(slowG.children);
+    applyLighting();
+    camera.updateMatrixWorld();
+    shadows.update(shadowDir(), lightC, curLight.int);
+    try { await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: { sent: new Set(), depth: new Set(), lights: partState.lights }, pick: (o) => mine.has(o) }); } finally { scene.remove(slowG); }
+  }
+  // אחרי שכל החומרים האמיתיים קיבלו את התוכניות — הדמה משתחררת
+  function dropSlow() { if (!slowG) return; for (const m of slowG.children) { m.material.dispose(); m.geometry.dispose(); if (m.dispose) m.dispose(); } slowG = null; }
+  const partState = {
+    sent: new Set(), depth: new Set(),
+    lights() {
+      const n = { PointLight: LIGHTS.PointLight, SpotLight: LIGHTS.SpotLight }, out = [];
+      scene.traverseVisible((o) => { if (o.isLight && n[o.type] > 0) n[o.type]--; });
+      for (const k in n) for (; n[k] > 0; n[k]--) { const l = new THREE[k](0xffffff, 0); l.castShadow = false; out.push(l); }
+      return out;
+    },
+  };
+  let normalP = null; // מפת הנורמלים של הגלים, בדרך מה-Worker
   let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
+  // r5-cpu: במסך הטעינה מתקמפל רק מה שנראה בפריים הראשון. השאר (תפאורה של משימות, רכבל, רכבת, אפקטים של משטרה…) — ברקע אחרי
+  // שמסך הפתיחה עלה, כמה בכל פריים. יוצאים לשחק לפני שנגמר — ממתינים לסוף מתחת לשכבה, ולכן אין שיידר חדש באמצע נסיעה.
+  // בלי מסך פתיחה (‏?nomenu), במצב בדיקה, או בלי KHR_parallel_shader_compile — הכול במסך הטעינה, כמו קודם. ‏?split=0 — כבוי, ‏?split=1 — גם בלי התוסף (בדיקה: tests/review/split_check.mjs).
+  let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
+  let laterP = null, laterHold = false;
+  const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') === '1'; // כבוי כברירת מחדל: במחשב האמיתי הדחייה לא קיצרה את הזמן עד התפריט
+  // רק מה שברור שאינו בפריים הראשון: מוסתר עכשיו, ושייך לאחד השורשים האלה. קודם נדחה כל מה שמוסתר — אבל את הנראות של חלק מהדברים
+  // קובע הפריים עצמו (צמחייה קרובה, רמות פירוט), והתוכניות שלהם התקמפלו אחת אחרי השנייה תוך כדי הציור הראשון, לפני התפריט
+  const LATER = /^(ch3-prewarm|ch4-warm|police-fx|lighthouse_beam|cablecar-|cable-bridge|train-|marina-|city-island-beam|airport-(lights|tower-glow|windsock)|skytower-(beacon|fountains)|city-rockslide|city-park-water|slide-doors|bridge-tower-lens|wakes)/;
+  const shown = (o) => {
+    let hid = false, far = false;
+    for (; o; o = o.parent) { if (!o.visible) hid = true; if (LATER.test(o.name)) far = true; }
+    return !(hid && far);
+  };
+  async function compileLater() {
+    if (later !== 1 || lost) return;
+    later = 2;
+    try {
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, noPost: true, sliceMs: 8 });
+      for (let i = 0; i < 200 && !lost; i++) {
+        if (!warmDraw({ renderer, scene, camera, post, limit: laterHold ? 12 : 3 })) break;
+        await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
+      }
+      ctx.log(`קומפילציה אחרי מסך הפתיחה: ${res.programs} תוכניות, ${res.ms} מ"ש${res.notReady ? `, ${res.notReady} לא מוכנות` : ''}`);
+    } catch (err) { ctx.warn('קומפילציה אחרי מסך הפתיחה נכשלה', err && err.message); }
+    later = 3;
+    variants.setPatient(false);
+    dropSlow();
+    ctx.emit('render:programs-ready', {}); // הכרטיס פנוי: מסך הפתיחה מכין את הסרט (ui/opening/index.js)
+  }
+  const startLater = () => (laterP || (laterP = compileLater()));
+  // יוצאים ממסך הפתיחה: אם הקומפילציה עוד רצה — שכבה עד שהיא נגמרת (המשחק עומד)
+  async function beforePlay() {
+    if ((later !== 1 && later !== 2) || laterHold) return;
+    laterHold = true;
+    showOverlay('ready');
+    const E = ctx.engine, was = !!E.covered;
+    E.covered = true;
+    try { await startLater(); } finally { laterHold = false; if (!was) E.covered = false; if (!lost && !hold) hideOverlay(); }
+  }
   async function holdForPrograms() {
     if (!live || lost) return;
     const id = ++hold;
@@ -491,6 +569,26 @@ export default function createRender() {
   const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
+  const bakeQ = []; let shotJob = null; const _bq = new THREE.Vector3(), _bqt = new THREE.Quaternion();
+  const photoBack = (j) => { if (camera && j.fov) { camera.fov = j.fov; camera.near = j.near; camera.updateProjectionMatrix(); } };
+  function bakeOne(dt) {
+    const j = bakeQ.shift(); if (j.alive && !j.alive()) { j.res(false); return; }
+    const sm = renderer.shadowMap, au = sm.autoUpdate, ex = renderer.toneMappingExposure, near = camera.near, fov = camera.fov, L0 = camera.layers.mask, added = [], t0 = performance.now(), hook = scene.onBeforeRender; scene.onBeforeRender = () => {}; // העיר לא מחשבת רמות פירוט לפי מצלמת הצילום
+    _bq.copy(camera.position); _bqt.copy(camera.quaternion); let ok = false;
+    try {
+      if (j.before) j.before();
+      for (const o of j.objs) if (o && !o.parent) { api.add(o); added.push(o); }
+      camera.position.set(j.pose.x, j.pose.y, j.pose.z); camera.lookAt(j.pose.lx, j.pose.ly, j.pose.lz); camera.fov = j.pose.fov; camera.near = j.pose.near; camera.layers.set(j.layer); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      renderer.toneMappingExposure = INTERIOR_EXPOSURE; sm.autoUpdate = false; interior = j.layer;
+      if (post) drawPost(dt); else renderer.render(scene, camera);
+      ok = !!j.grab();
+    } catch (e) { ctx.warn('צילום הפנים: ' + (e && e.message)); } finally {
+      interior = 0; scene.onBeforeRender = hook; for (const o of added) o.removeFromParent(); if (j.after) { try { j.after(); } catch { /* */ } }
+      camera.position.copy(_bq); camera.quaternion.copy(_bqt); camera.near = near; camera.fov = fov; camera.layers.mask = L0; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      renderer.toneMappingExposure = ex; sm.autoUpdate = au;
+    }
+    j.ms = Math.round((performance.now() - t0) * 10) / 10; j.res(ok);
+  }
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
   function buildPost(level, restored = false) {
     if (post) { if (!restored) post.dispose(); post = null; }
@@ -603,8 +701,8 @@ export default function createRender() {
   }
   // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
   function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
-  function scanMats() { if (renderer && !lost) variants.scan(scene, true); }
-  function scanShadows() { if (renderer && !lost) shadows.scan(scene); }
+  const scanMats = (deadline) => !!renderer && !lost && variants.scanLive(scene, deadline);
+  const scanShadows = (deadline) => !!renderer && !lost && shadows.scanLive(deadline);
   function syncSharpen() {
     if (!post || !post.setSharpen || !renderer) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -711,6 +809,9 @@ export default function createRender() {
       t.textContent = 'הכרטיס הגרפי אותחל — משחזרים את התמונה…';
       sub.textContent = 'זה קורה כשהכרטיס הגרפי עמוס. המשחק ממתין ולא ממשיך בינתיים.';
       overlay.append(t, sub);
+    } else if (kind === 'ready') {
+      t.textContent = 'עוד רגע והמשחק מתחיל…';
+      overlay.append(t);
     } else if (kind === 'quality') {
       t.textContent = 'מחליפים איכות…';
       overlay.append(t);
@@ -742,7 +843,10 @@ export default function createRender() {
     clearTimeout(lostTimer);
     lostTimer = setTimeout(() => { if (lost && !ctx.test) showOverlay('fail'); }, LOST_WAIT_MS);
   }
-  function onRestored() {
+  // המערכים שיצאו מהזיכרון אחרי ההעלאה (keep.js) חוזרים לפני הפריים הבא; משהו חסר — הדף נטען מחדש מהשמירה
+  let keep = null;
+  async function onRestored() {
+    if (keep && keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
     lost = false;
     restoredCount++;
     clearTimeout(lostTimer);
@@ -790,6 +894,10 @@ export default function createRender() {
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
     hasWebGL: () => !!renderer,
+    // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
+    keepGeometry: (g) => (keep ? keep.geometry(g) : g),
+    keepTexture: (t) => (keep ? keep.texture(t) : t),
+    keepStats: () => (keep ? keep.stats() : null),
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);
@@ -853,6 +961,11 @@ export default function createRender() {
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
+    // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
+    // שיידר כמו בכניסה עצמה. j: {objs, layer, pose, before, after, grab}. מחזיר הבטחה: true — צולם
+    bake(j) { return new Promise((res) => { j.res = res; bakeQ.push(j); }); },
+    // צילום העולם ממצלמה אחרת, כמה פריימים מאחורי מסך מעבר (הרחוב שרואים מבפנים): grab() אחרי הפריים השלישי. null — מבטל
+    photo(pose, grab) { if (shotJob) { shotJob.res(false); photoBack(shotJob); shotJob = null; } if (!pose) return null; return new Promise((res) => { shotJob = { pose, grab, res, n: 0, fov: camera ? camera.fov : 0, near: camera ? camera.near : 0 }; }); },
     registerMaterial(mat, opts = {}) {
       if (!mat || opts.wet === false || wetMats.has(mat)) return;
       wetMats.set(mat, {
@@ -897,7 +1010,9 @@ export default function createRender() {
       const wantAuto = !QUALITIES.includes(qs); // 'auto' (ברירת המחדל) או ערך לא מוכר
       quality = wantAuto ? 'medium' : qs;
 
+      keep = createKeep({ off: ctx.params.get('keep') === '0' });
       scene = new THREE.Scene();
+      if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
       camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
@@ -920,6 +1035,9 @@ export default function createRender() {
       const rz = ldb && ctx.params.get('rz') !== '0' && hasClipControl();
       renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, reversedDepthBuffer: rz, logarithmicDepthBuffer: ldb && !rz });
       if (!renderer.capabilities.isWebGL2) throw new Error('נדרש WebGL2');
+      // הרחבה שמופעלת בפעם הראשונה מחכה לכל מה שכבר נשלח לכרטיס. three שואל על זו רק ב-BatchedMesh הראשון, באמצע הקומפילציות —
+      // שם החוט הראשי עמד 1–2.5 שנ'. כאן התור עוד ריק
+      renderer.extensions.has('WEBGL_multi_draw');
       // עומק הפוך: המצלמה מסומנת מההתחלה (three עושה את זה רק בציור הראשון — CSM כבר חישב את השכבות לפני כן)
       if (renderer.capabilities.reversedDepthBuffer) { camera._reversedDepth = true; camera.updateProjectionMatrix(); }
       {
@@ -959,9 +1077,11 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
+      expectNormal();
+      normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1' });
       variants = createVariants({ shadows, renderer, scene });
       // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
       // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית
@@ -1000,6 +1120,8 @@ export default function createRender() {
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);
       ctx.on('settings:changed', onSettings);
       ctx.on('clock:phase', () => { envDirty = true; });
+      ctx.on('core:ready', () => { if (later === 0 && !(ctx.sync ?? ctx.test)) setTimeout(() => ctx.emit('render:programs-ready', {}), 1500); if (later === 1) setTimeout(() => (ctx.api('core').mode() === 'play' ? beforePlay() : startLater()), 400); }); // אחרי שמסך הפתיחה כבר מצויר
+      ctx.on('core:mode', (e) => { if (e && e.mode === 'play') beforePlay(); });
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
@@ -1007,7 +1129,8 @@ export default function createRender() {
       });
 
       applyLighting();
-      updateEnv(true);
+      // בטעינה: רק לקומפילציה. האפייה עצמה — ב-prewarm, אחרי שהתוכניות מוכנות (ואם הוא לא רץ — בפריים הראשון)
+      if (envLate) submitOnly(renderer, () => updateEnv(true)); else updateEnv(true);
 
       // ?gpuprobe — בדיקת GPU לפי רכיבים (gpuprobe.js): לבעלים, על הכרטיס האמיתי
       if (ctx.params.has('gpuprobe')) {
@@ -1023,6 +1146,8 @@ export default function createRender() {
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            setShColor: (on) => shadows.setColor(on),
+            sceneRT: () => (post && post.pipe ? post.composer.inputBuffer : null),
             setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)
@@ -1072,11 +1197,13 @@ export default function createRender() {
       if (still && real !== ctx.STEP) return;
       if (hold) return; // החלפת איכות: ממתינים לתוכניות (holdForPrograms)
       if (probe) probe.begin(real || ctx.STEP);
+      if (envLate && !warming) bakeLate();
       const dt = Math.min(0.1, Math.max(0, real || 0));
       time += dt;
       frames++;
 
-      if (override) {
+      if (shotJob) { const p = shotJob.pose; camera.position.set(p.x, p.y, p.z); camera.lookAt(p.lx, p.ly, p.lz); if (camera.fov !== p.fov || (p.near && camera.near !== p.near)) { camera.fov = p.fov; if (p.near) camera.near = p.near; camera.updateProjectionMatrix(); } }
+      else if (override) {
         camera.position.set(override.x, override.y, override.z);
         camera.lookAt(override.lx, override.ly, override.lz);
         if (override.fov && camera.fov !== override.fov) { camera.fov = override.fov; camera.updateProjectionMatrix(); }
@@ -1112,7 +1239,9 @@ export default function createRender() {
 
       if (probe) probe.open();
       updateEnv(false);
-      if (sky.updateCache) {
+      // בתוך מבנה (שכבת הפנים) השמיים האלה לא מצוירים — לא אופים; ביציאה, מאחורי מסך המעבר — כל הפאות מיד
+      if (interior > 0) skyStale = true;
+      else if (skyStale) { skyStale = false; if (sky.bakeAll) sky.bakeAll(renderer); } else if (sky.updateCache) {
         // במעבר מזג אוויר קצר — פאה בכל פריים (אחרת רואים מדרגת בהירות בין פאות הקובייה)
         for (let i = wx.S.t < 1 && wx.S.dur <= 30 ? 3 : 1; i > 0; i--) sky.updateCache(renderer);
       }
@@ -1136,6 +1265,7 @@ export default function createRender() {
         shadows.update(shadowDir(), lightC, curLight.int);
       }
 
+      if (bakeQ.length && interior === 0 && !shotJob && !probe) bakeOne(dt);
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
@@ -1144,6 +1274,7 @@ export default function createRender() {
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();
+      if (shotJob && ++shotJob.n >= 3) { const j = shotJob; shotJob = null; let ok = false; try { ok = !!j.grab(); } catch (e) { ctx.warn('צילום הרחוב: ' + (e && e.message)); } photoBack(j); j.res(ok); }
       variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
@@ -1153,26 +1284,47 @@ export default function createRender() {
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
     // הגשה מוקדמת (r4-load): כל מה שכבר בסצנה נשלח לקומפילציה בזמן שהעיר מחכה ל-Worker; ה-prewarm עצמו מחכה לתוצאה
+    // ‏?epart=1 (כבוי — ב-SwiftShader זה מאט; למדידה על כרטיס אמיתי): עוד לפני prewarmEarly, אחרי העולם, העיר והשחקן, מוגש מה שכבר
+    // נבנה, והכרטיס מקמפל בזמן שהחוט הראשי בונה את השאר. מפתח התוכנית תלוי במספר האורות, ולכן ההגשה רואה את מספרם הסופי (LIGHTS)
+    prewarmPart(id) {
+      if (id === 'render') { if (ctx.params.get('slow1') !== '0' && renderer && !lost && !(ctx.sync ?? ctx.test) && ctx.engine.slowMeshes) partP = submitSlow().catch((err) => ctx.warn('הגשת התוכניות האיטיות נכשלה', err && err.message)); return; }
+      if (ctx.params.get('epart') !== '1' || !PART_AFTER.has(id) || !renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return;
+      partP = (partP || Promise.resolve()).then(() => {
+        applyLighting();
+        camera.updateMatrixWorld();
+        shadows.update(shadowDir(), lightC, curLight.int);
+        return precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: partState, pick: splitLoad() ? shown : null });
+      }).catch((err) => ctx.warn('קומפילציה חלקית נכשלה', err && err.message));
+    },
     prewarmEarly() {
-      if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
-      applyLighting();
-      camera.updateMatrixWorld();
-      shadows.update(shadowDir(), lightC, curLight.int);
-      return (early = precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true }));
+      return (early = (async () => {
+        if (partP) await partP;
+        if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
+        applyLighting();
+        camera.updateMatrixWorld();
+        shadows.update(shadowDir(), lightC, curLight.int);
+        return precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, pick: splitLoad() ? shown : null });
+      })());
     },
     async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
+      warming = true;
+      try {
       if (early) await early.catch(() => null);
+      if (normalP) { await normalP; normalP = null; } // מפת הגלים (water.js)
       if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test) });
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
+      bakeLate();
+      if (splitLoad()) { later = 1; variants.setPatient(true); } else dropSlow();
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
+      } finally { warming = false; }
     },
     save: () => wx.save(),
     load(s) { if (s) { const prev = wx.S.kind; wx.load(s); if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },
@@ -1231,6 +1383,7 @@ export default function createRender() {
       if (scene) scene.environment = null;
       uninstallAtmosphere();
       uninstallTone();
+      if (keep) keep.dispose();
       clearTimeout(lostTimer);
       if (overlay) { overlay.remove(); overlay = null; }
       if (vignetteEl) { vignetteEl.remove(); vignetteEl = null; }

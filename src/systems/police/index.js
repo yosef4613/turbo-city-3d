@@ -7,7 +7,7 @@ import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
 import { lineClear } from './sight.js';
-import { planRoute, newPilot, followPath, steerTo } from './driver.js';
+import { planRoute, lanePath, newPilot, followPath, steerTo } from './driver.js';
 import { createPoliceFx } from './fx.js';
 import { createScenario } from './scenario.js';
 
@@ -477,8 +477,16 @@ export default function create() {
     }
     if (u.role === 'patrol') {
       if (!u.goal || Math.hypot(u.goal.x - u.cur.x, u.goal.z - u.cur.z) < 25 || t - u.goalT > 45) {
-        const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
-        let n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        // היעד הבא — לפנים: יעד מאחור הוא פניית פרסה ברחוב, בין שתי שורות של רכבים חונים
+        let n = null, nd = -2;
+        const fx = Math.sin(u.cur.h), fz = -Math.cos(u.cur.h);
+        for (let k = 0; net && k < 6 && nd < 0.5; k++) {
+          const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
+          const q = net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+          if (!q) continue;
+          const dx = q.x - u.cur.x, dz = q.z - u.cur.z, c = (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1);
+          if (c > nd) { nd = c; n = q; }
+        }
         // סיור — ברחובות, לא בסמטה צרה (הניידת חותכת שם פינות על המדרכה ונתקעת)
         if (n && n.links.every((l) => l.edge.cls === 'lane')) n = net.nodes.get((n.links.find((l) => net.nodes.get(l.to).links.some((q) => q.edge.cls !== 'lane')) || { to: n.id }).to);
         u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };
@@ -639,6 +647,7 @@ export default function create() {
       } else vT = Math.min(vCap, base * g.vF);
     } else vT = Math.min(vCap, Math.max(8, u.roadSpd * g.vF));
 
+    const corner = u.role === 'patrol' ? C.patrol.corner : C.drive.corner; // סיור: לאט בפניות. במהירות של מרדף הניידת נפתחה אל המדרכה
     let tx = g.x, tz = g.z, cap = null;
     if (g.direct) {
       u.pilot.path = null;
@@ -651,10 +660,10 @@ export default function create() {
         const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z);
         u.pilot.pathT = t;
         u.pilot.goalKey = gk;
-        if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
+        if (p) { const e = p[p.length - 1]; if (wet && p.length > 1 && A('world').isWater(e[0], e[1]) && !A('city').onRoad(e[0], e[1])) p.pop(); u.pilot.path = u.role === 'patrol' ? lanePath(p, C.patrol.lane) : p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
       }
       const look = clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
-      const f = followPath(u.pilot, v, look, C.drive.corner, C.drive.decel);
+      const f = followPath(u.pilot, v, look, corner, C.drive.decel);
       if (f) {
         tx = f.x; tz = f.z; cap = f.cap;
         if (f.last && f.endDist < (wet ? 40 : 12) && (wet || !chasing)) vT = Math.min(vT, f.endDist);
@@ -684,7 +693,7 @@ export default function create() {
       if (need > 3) av = { brake: Math.max(av ? av.brake : 0, clamp(need / 7, 0.45, 1)), steer: av ? av.steer : 0 };
     }
     const c = steerTo(u.pilot, v, {
-      tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
+      tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
       avoid: av, stuckTime: C.drive.stuckTime, reverseTime: C.drive.reverseTime,
     });
     V().setControls(u.vid, c);

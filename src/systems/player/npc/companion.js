@@ -51,6 +51,7 @@ export function createCompanion(sys) {
     if (type === 'completed' && id === cfg.joinAfter) joined = true;
     away = !!(missionId && (cfg.awayIn || []).includes(missionId));
   }
+  const story = () => /^[mgh]\d/.test(missionId || ''); // במשימת סיפור הוא אומר את מה שנכתב לה
   const allowed = () => want && mode !== 'off' && joined && !away;
 
   // ---------- שורות ----------
@@ -230,11 +231,11 @@ export function createCompanion(sys) {
     if ((telT -= 1) <= 0) { telT = 6; fresh = true; try { tel = sys.V().telemetry(pv); } catch { tel = null; } }
     const kmh = tel ? Math.abs(tel.kmh || 0) : 0;
     // תגובות לנהיגה
-    if (rideT > 2.5 && rideT < 3 + dt && rideT - dt <= 2.5 && (hashOf(String(Math.floor(simT))) % 3 === 0)) say('start');
+    if (rideT > 2.5 && rideT < 3 + dt && rideT - dt <= 2.5 && (hashOf(String(Math.floor(simT))) % 3 === 0) && !story()) say('start');
     if (kmh > 115 && lastKmh <= 115) say('fast');
     if (fresh) { if (tel && tel.airborne) airT += dt * 6; else { if (airT > 0.6) say('air'); airT = 0; } }
     lastKmh = kmh;
-    if (rideT > 40 && kmh > 25 && simT - lastLineT > 150) say('idle');
+    if (rideT > 40 && kmh > 25 && simT - lastLineT > 150 && !story()) say('idle'); // במשימת סיפור — השיחות של הדרך (missions/actions/ch1_road.js), לא שורות כלליות
     // מבט: הדרך קדימה (רוב הזמן), מבט ביוסף, החלון בצד; כשמדבר — ליוסף
     lookT -= dt;
     if (lookT <= 0) {

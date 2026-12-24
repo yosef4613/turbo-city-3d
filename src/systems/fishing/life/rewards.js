@@ -9,7 +9,7 @@ const money = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
 const kgText = (kg) => (kg >= 10 ? Math.round(kg) : Math.round(kg * 100) / 100) + ' ק״ג';
 const hhmm = (h) => String(Math.floor(h)).padStart(2, '0') + ':00';
 
-export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock, take, openContest }) {
+export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock, take, openContest, placeName }) {
   const F = (fn, ...a) => call('fishing', fn, ...a);
   const day = () => clock().day || 1, tod = () => clock().tod;
   const pz = () => S().pz;
@@ -60,6 +60,11 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
     const d = day(), first = res.newSpecies, p = pz();
     P.note(p, { ...e, record: res.big }, d, first);
     flag('fish_first');
+    // מקום דיג חדש — גם זה נרשם ומשתלם (משהו חדש בכל פעם שזזים)
+    if (e.spot && e.spot !== 'free' && !p.places[e.spot]) {
+      p.places[e.spot] = d;
+      if (Object.keys(p.places).length > 1) pay(cfg.place, 'place', e.spot, placeName(e.spot), `מקום דיג חדש ביומן: ${placeName(e.spot)}`, 4200);
+    }
     if (first && byId.has(e.id)) pay(cfg.first, 'first', e.id, nameOf(e.id), `מדבקה חדשה ביומן: ${nameOf(e.id)}`, 4200);
     else if (res.big) { say(`שיא אישי ב${nameOf(e.id)}! גביע חדש על המדף בבית`, { kind: 'ok', icon: 'trophy', ms: 4200 }); flag('fish_record'); }
     const f = p.dayFish;
@@ -94,6 +99,14 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
     const value = eng ? F('price', eng.valueOf(f.id, 3, len)) || fish.value : fish.value;
     return { ...fish, id: f.id, name: sp.name, len, kg, value, size: 3, sizeName: eng ? eng.SIZES[3] : fish.sizeName, keep: true };
   }
+  // ההפלגה הראשונה בסירה שכורה
+  function sailed() {
+    const p = pz();
+    if (p.places.boat) return;
+    p.places.boat = day();
+    pay(cfg.boat, 'place', 'boat', 'הפלגה ראשונה', 'הפלגה ראשונה לדיג! נרשם ביומן', 4500);
+  }
+  const placeBusy = (x, z) => !!scene && Math.hypot(x - scene.at.x, z - scene.at.z) < 3.4;
   const rentFactor = () => { const a = cfg.albums.find((q) => q.id === 'sea'); return has('sea') && a ? 1 - a.off : 1; };
 
   // ---------- הזמנות ----------
@@ -204,7 +217,7 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
   }
 
   return {
-    check, landed, special, rentFactor, orderOptions, deliver, todayOrders, contestMenu, register, end, tick, journal, gear,
+    check, landed, special, rentFactor, placeBusy, sailed, orderOptions, deliver, todayOrders, contestMenu, register, end, tick, journal, gear,
     frame(night, t, cam) { if (scene) scene.frame(night, t, cam); },
     reset() { marked = ''; call('ui', 'removeMarker', 'fish_day'); if (scene) { scene.dispose(); scene = null; call('ui', 'removePlace', 'fish-contest'); } if (truck) { truck.dispose(); truck = null; } collector.on = false; },
     get scene() { return scene; }, get truck() { return truck; },

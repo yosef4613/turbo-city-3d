@@ -188,6 +188,8 @@ export function attachOpening(U) {
   });
   on('core:saved', (e) => slots.onCoreSaved(e));
   on('core:loaded', (e) => slots.onCoreLoaded(e));
+  // r5-cpu: בלי שמירה הלחיצה הבאה היא "משחק חדש" — השחקנים של הסרט נבנים ועולים לכרטיס כבר בתפריט, אחרי ששאר התוכניות מוכנות
+  on('render:programs-ready', () => { if (title.on && !film.playing && !slots.latest()) film.load().then(() => film.prepare()); });
   on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
   on('mission:started', (e) => { if (e.id === 'm01') film.handOver(); }); // זאב והטנדר עוברים למשימה, באותו מקום

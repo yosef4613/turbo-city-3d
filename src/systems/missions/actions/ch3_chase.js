@@ -130,11 +130,12 @@ function chasePath(E) {
 }
 
 // ---------- הבאר (קבועה בעולם) ----------
-function wellParts(wx, wy, wz) {
+function* wellParts(wx, wy, wz) { // yield — הבנייה מתחלקת בין פריימים (היה 8 מ"ש בבת אחת)
   const parts = [cy(1.3, 1.4, 0.22, '#9d9282', wx, wy, wz, 14)];
   for (let k = 0; k < 14; k++) for (let row = 0; row < 3; row++) {
     const a = ((k + (row % 2) * 0.5) / 14) * Math.PI * 2;
     parts.push(bx(0.42, 0.26, 0.26, ['#cdbf9f', '#b9aa8a', '#d9ccb0'][(k + row) % 3], wx + Math.cos(a) * 0.95, wy + 0.2 + row * 0.27, wz + Math.sin(a) * 0.95, -a + Math.PI / 2));
+    if (row === 2) yield;
   }
   parts.push(cy(0.82, 0.82, 0.04, '#2b5f73', wx, wy + 0.7, wz, 14, 0));
   for (const sx of [-1.02, 1.02]) parts.push(bx(0.14, 2.3, 0.14, '#6b472a', wx + sx, wy, wz));
@@ -143,14 +144,17 @@ function wellParts(wx, wy, wz) {
   parts.push(bx(0.03, 0.75, 0.03, '#2e2a26', wx, wy + 1.2, wz), cy(0.2, 0.16, 0.32, '#7d858c', wx, wy + 0.92, wz));
   return parts;
 }
-let WCTX = null, WELLSC = null, wellAsked = false;
-function buildWell() {
-  wellAsked = false;
-  if (WELLSC || !WCTX) return;
+let WCTX = null, WELLSC = null, wellAsked = false, wellGen = null;
+function buildWell(deadline = Infinity) {
+  if (WELLSC || !WCTX) { wellAsked = false; wellGen = null; return false; }
+  if (!wellGen) wellGen = wellParts(WELL.x, REAL.groundY({ api: (id) => WCTX.api(id) }, WELL.x, WELL.z), WELL.z);
+  let r = wellGen.next(); while (!r.done && performance.now() < deadline) r = wellGen.next();
+  if (!r.done) return true;
+  wellAsked = false; wellGen = null;
   const E = { api: (id) => WCTX.api(id) };
   const st = stage(E, 'well');
   const y = REAL.groundY(E, WELL.x, WELL.z);
-  st.root.add(merged(wellParts(WELL.x, y, WELL.z)));
+  st.root.add(merged(r.value));
   st.solid({ minX: WELL.x - 1.2, maxX: WELL.x + 1.2, minZ: WELL.z - 1.2, maxZ: WELL.z + 1.2, y0: y, y1: y + 1.1 });
   WELLSC = st;
 }
@@ -165,7 +169,7 @@ export const WORLD = {
     if (d < 400 && !WELLSC && !wellAsked) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); }
     else if (d > 600 && WELLSC) { WELLSC.dispose(); WELLSC = null; }
   },
-  dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; },
+  dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; wellGen = null; },
 };
 
 // ---------- התפאורה של המרדף: ארגזים שמתעופפים (InstancedMesh), עגלה, קיר בקצה ----------
@@ -405,6 +409,16 @@ function spawnGrey(E, M, pose) {
 }
 const talk = (E, M, s, id, kind) => { const ls = linesOf(s, id); if (ls.length) E.say(M, { kind, lines: ls }); };
 
+// כמה נשאר עד השוק לאורך הכביש. בקו ישר השוק נראה קרוב כבר מהצד השני של הנהר, ואז המרדף התחיל קילומטר לפני הסמטאות ונמשך 4 דקות
+function roadLeft(E, st, p) {
+  if (st.rlT != null && st.t0r - st.rlT < 40) { st.t0r++; return st.rl; }
+  st.rlT = st.t0r = 0;
+  const r = E.env().net.route({ x: p.x, z: p.z }, MARKET); let L = 0;
+  if (!r || r.length < 2) return (st.rl = D(p, MARKET));
+  const at = (q) => (Array.isArray(q) ? q : [q.x, q.z]);
+  for (let i = 1; i < r.length; i++) L += Math.hypot(at(r[i])[0] - at(r[i - 1])[0], at(r[i])[1] - at(r[i - 1])[1]);
+  return (st.rl = L);
+}
 function beginSpy(E, M, s, st) {
   // אותו רכב אפור מהנסיעה למרינה — אם הוא עוד כאן וקרוב, הוא ממשיך (לא צץ רכב חדש)
   if (SHADOW) {
@@ -423,18 +437,27 @@ function beginSpy(E, M, s, st) {
   try { E.api('vehicles').setLights(M.greyVid, true); } catch { /* */ }
   return true;
 }
+// איפה יוסף על הדרך של האפור (מטרים מההתחלה), או null כשהוא לא עליה. מחפשים סביב האפור: הדרך חוצה את עצמה
+function alongRail(R, p) {
+  let best = null, bd = 16;
+  for (let k = Math.max(0, R.st.s - 160); k <= Math.min(R.total, R.st.s + 260); k += 4) { const q = pointAlong(R.pts, k), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
 function beginFlee(E, M, s, st) {
-  if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.m13path = buildScene(E).P.pts; // לבודק במקשים: הדרך של האפור בסמטאות (לא על רשת הכבישים)
   const sc = buildScene(E);
   const V = E.api('vehicles'), g = V.get(M.greyVid);
   const P = sc.P;
   const c = (g && E.env().net.route({ x: g.x, z: g.z }, { x: P.pts[0][0], z: P.pts[0][1] })) || [];
   const lead = g ? smoothPath([[g.x, g.z], ...c.slice(1, -1), P.pts[0]].filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 2), 5) : [P.pts[0]];
   const pts = [...lead, ...P.pts.slice(1)];
+  if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.m13path = pts; // לבודק במקשים: כל הדרך של האפור, מהמקום שבו עקף (לא על רשת הכבישים)
   st.phase = 'mini_flee';
   try { V.setLights(M.greyVid, true); } catch { /* */ }
   st.rail = createRail(E, M.greyVid, pts, g ? g.heading : 0);
   st.off = st.rail.total - P.total; // אורך החיבור שלפני המסלול הקבוע
+  // האפור היה מאחור. הוא עוקף מאחורי החיתוך של המצלמה, וכשהשליטה חוזרת הוא כבר לפני יוסף.
+  // קודם: מי שהמשיך לנסוע ישר התרחק ממנו, האפור עצר "לחכות", והמשימה נכשלה ב"איבדת אותו"
+  { const me = alongRail(st.rail, E.pos()); if (me != null && st.rail.st.s < me + 16) st.rail.jump(Math.min(st.rail.total - 40, me + 16)); }
   st.far = 0; st.said = {};
   sfx(E, 'horn', 0.5);
   st.say16 = true;
@@ -509,7 +532,7 @@ const alley_chase = {
       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
       if (!st.sc && D(p, { x: 1400, z: 1800 }) < 500) { st.sc = true; buildScene(E); }
       // בדרך מהמרינה לשוק הוא רק מאחור; "תציץ" — כשמגיעים לעיר העתיקה. המרדף לא מתחיל לפני שהפתיח נגמר (ויוסף ברכב)
-      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
+      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
       if (!st.hint) return null;
       if (!E.busy(M)) st.t += dt;
       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
@@ -555,6 +578,9 @@ const alley_chase = {
     // נעלם מעבר לפינה? מחכה שיוסף יראה אותו שוב (שהאפור תמיד בתמונה)
     if (d > 24 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) v = Math.min(v, 4);
     if (st.easy) v *= 0.75;
+    // יוסף לפניו על אותה דרך (עקף, או קיצר): הוא לא מחכה אלא ממהר לעבור, ומרחוק ובלי שרואים — הוא כבר בפנייה הבאה
+    if ((st.meT = (st.meT || 0) - dt) <= 0) { st.meT = 0.3; const me = alongRail(R, p); st.ahead = me != null && me > R.st.s + 2 ? me - R.st.s : 0; }
+    if (st.ahead > 0) { v = 19; if (st.ahead > 45 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) { R.jump(Math.min(R.total - 10, R.st.s + st.ahead + 40)); st.ahead = 0; } }
     if (!p.vid) v = d < 120 ? 4 : 0;
     // עוקף את העגלה, ולא נכנס ברכב של יוסף
     let lat = Math.abs(s0 - sc.cart.s) < 10 ? -1.7 * clamp((10 - Math.abs(s0 - sc.cart.s)) / 4, 0, 1) : 0;
@@ -585,7 +611,7 @@ const alley_chase = {
       if (D(p, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }) < 8 && s0 > P.sOf(AT.shortA) && s0 < P.sOf(AT.shortB)) { st.said.short = true; E.notify('קיצור הדרך של שוקי — עקפת חצי רובע!', { kind: 'ok', urgent: true }); }
     }
     showMeter('m13', { label: `האפור · ${Math.round(d)} מ'`, k: clamp(1 - d / 220), color: d < 60 ? '#4cd17b' : d < 140 ? '#f2b33a' : '#e5533d' });
-    st.far = d > (st.easy ? 320 : 230) ? st.far + dt : 0;
+    st.far = d > (st.easy ? 320 : 230) && !(st.ahead > 0) ? st.far + dt : 0;
     if (st.far > 9) return { fail: 'lost' };
     if (R.done()) TRIES = 0;
     if (R.done() && d < 45) beginEnd(E, M, s, st);

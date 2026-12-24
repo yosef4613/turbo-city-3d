@@ -1,6 +1,6 @@
 // מנגנון הטעינה של כל מקום שנכנסים אליו (r4-stall-doors, מכונה 46). המדריך לכותבי תוכן: docs/v2/interiors_guide.md.
 // מקום נבנה בגנרטור, צעד אחרי צעד: כל yield הוא "נקודת נשימה" שבה המשחק ממשיך לרוץ. אותו גנרטור רץ בשלושה קצבים:
-//   · ברקע — כשהשחקן מתקרב: פרוסה של עד 8 מ"ש אחרי כל פריים. העבודה הכבדה (גאומטריה, אפייה, דמויות) — ב-Worker.
+//   · ברקע — כשהשחקן מתקרב: פרוסה של עד 4 מ"ש אחרי כל פריים. העבודה הכבדה (גאומטריה, אפייה, דמויות) — ב-Worker.
 //   · מאחורי מסך המעבר — פרוסות של עד 26 מ"ש, וביניהן הדפדפן מצייר, מטפל בקלט ומזין את השמע.
 //   · מיד (ctx.sync — בדיקות דטרמיניסטיות) — הכול ברצף; אם אין בדרך הבטחות (Promise) התוצאה מוכנה באותה קריאה.
 // ביציאה המקום נשאר בזיכרון (עד KEEP מקומות), והכניסה הבאה רק מחזירה אותו לסצנה.
@@ -23,12 +23,13 @@
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
+import { meshProxy } from '../shared/mesh_proxy.js';
 
 export const PREFETCH_R = 260;  // מ' מהדלת: העבודות ב-Worker
 export const CLOSE_R = 110;     // מ' מהדלת: גם העבודה בחוט הראשי (בתקציב הרקע)
 export const FAR_R = 420;       // התרחק: הבנייה ברקע נעצרת (ממשיכה כשחוזרים)
 const KEEP = 2;                 // כמה מקומות נשארים בזיכרון
-const BG_SLICE = 8;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
+const BG_SLICE = 4;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
 const FG_SLICE = 26;            // מ"ש — פרוסה מאחורי מסך המעבר
 const FG_COVERED = 44;          // … וכשהמסך כבר אטום (אין מה לצייר מאחוריו): פחות עצירות, ועדיין הרבה מתחת ל-100
 const STILL_MS = 700;           // רכב שעומד כך הרבה זמן — כנראה חונים ונכנסים
@@ -60,7 +61,7 @@ const CLOSE = Symbol('close'), GAP = Symbol('gap');
 
 // השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר). מחושב פעם אחת לפריים, לכל המקומות
 let drvAt = -1e9, drv = false, moveAt = -1e9;
-function driving(ctx) {
+export function driving(ctx) {
   const t = now(); if (t - drvAt < 15) return drv;
   drvAt = t; drv = false;
   try { const P = ctx.api('player'); if (P && P.mode() === 'drive') { if (Math.abs(P.position().speed || 0) > 1) moveAt = t; drv = t - moveAt < STILL_MS; } } catch { /* */ }
@@ -339,7 +340,7 @@ export function* textureSteps(renderer, tex, { rows = 256, until = Infinity } = 
       at.set(0, tex.flipY ? H - y - h : y);
       if (h !== rows) { c.height = h; strip.dispose(); g.drawImage(img, 0, y, W, h, 0, 0, W, h); }
       renderer.copyTextureToTexture(strip, tex, box, at);
-      yield;
+      yield GAP; // ברקע: רצועה אחת ואז פריימים בלי העלאה. לחוט הראשי רצועה עולה ~2 מ"ש, אבל לכרטיס משולב ~24 — 12 כאלה באותו פריים עצרו את התמונה ל-0.3 שנ'
     }
     if (mips) { tex.generateMipmaps = true; const one = document.createElement('canvas'); one.width = one.height = 1; one.getContext('2d').drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); const t1 = new THREE.CanvasTexture(one); t1.colorSpace = tex.colorSpace; t1.generateMipmaps = false; t1.flipY = tex.flipY; renderer.copyTextureToTexture(t1, tex, null, new THREE.Vector2(0, tex.flipY ? H - 1 : 0)); t1.dispose(); }
   } finally { src.dataReady = true; tex.generateMipmaps = mips; strip.dispose(); }
@@ -357,6 +358,15 @@ function patchTexture(renderer, tex, canvas, x, y, last = false) {
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
+// מאגרי הקודקודים של גאומטריה אחת — לכרטיס, בלי לצייר (render ריק עם drawRange 0)
+export function uploadGeometry(renderer, g) {
+  if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
+  const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
+  upScene.children.length = 0; upScene.children.push(m);
+  const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
+  renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; g.setDrawRange(0, 0);
+  try { renderer.render(upScene, upCam); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt); g.setDrawRange(dr[0], dr[1]); upScene.children.length = 0; }
+}
 // target — מאגר היעד שאליו יצויר (מפת סביבה): three מקמפל תוכנית אחרת לכל מרחב צבע/מיפוי טונים, אז מחממים מול היעד הנכון.
 //   lights — אורות אחרים מאלה שדולקים בקבוצה (המוסך: מספר הנורות הדלוקות משתנה לפי המקום), עם programsOnly — רק התוכניות.
 //   בלי target — הציור הרגיל למסך. extra — עצמים שמצוירים גם הם במקום (יוסף), מול האורות שלו.
@@ -376,15 +386,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   group.traverse(look);
   if (layer && !target) { const P = ctx.api('player'), pr = P && P.puppetMesh ? P.puppetMesh() : null; if (pr) look(pr); for (const x of extra || []) if (x) x.traverse(look); }
   // 1) מאגרים (עם target הם כבר עלו)
-  if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
-  if (!target && !programsOnly) for (const g of geos.keys()) {
-    const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
-    upScene.children.length = 0; upScene.children.push(m);
-    const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
-    renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; g.setDrawRange(0, 0);
-    try { renderer.render(upScene, upCam); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt); g.setDrawRange(dr[0], dr[1]); upScene.children.length = 0; }
-    yield;
-  }
+  if (!target && !programsOnly) for (const g of geos.keys()) { uploadGeometry(renderer, g); yield; }
   // 2) טקסטורות
   if (!target && !programsOnly) for (const t of texs) yield* textureOnce(renderer, t);
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)
@@ -393,7 +395,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
   for (const [o, m] of mats.values()) {
-    const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
+    const p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
     const rt0 = renderer.getRenderTarget();
     if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
     try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
@@ -410,7 +412,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   {
     const lights = ls.children.slice(), R2 = new THREE.Vector4();
     for (const [o, m] of mats.values()) {
-      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
+      const p = meshProxy(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
       const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();

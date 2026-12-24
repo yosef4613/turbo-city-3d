@@ -17,6 +17,7 @@ export function autoHelp(i) {
   const d = t ? Math.hypot(t.x - p.x, t.z - p.z) : 0;
   const where = t && d > 8 ? `${t.label ? t.label + ' — ' : ''}${m(d)}, ${sideOf(p, t)}` : '';
   if (need === 'foot') return 'הדבר הבא נעשה ברגל: E ליציאה מהרכב';
+  if (need === 'ashore') return 'היעד ביבשה: מתקרבים לאט למזח, ו-E ליציאה מהסירה';
   if (need === 'role' || need === 'vehicle') return where ? `הרכב שלך מסומן במפה: ${where}. E ליד הדלת` : 'עמוד ליד הדלת ולחץ E';
   if (s.type === 'race') return 'עוברים דרך השערים לפי הסדר. Shift — ניטרו בקטע ישר';
   if (s.type === 'chase' && s.mode === 'pursue') return where ? `אל תאבד אותו: ${where}. נצמדים אליו כמה שניות` : 'נצמדים אליו כמה שניות';
@@ -24,7 +25,10 @@ export function autoHelp(i) {
   if (s.type === 'follow') return 'שומרים מרחק: לא קרוב מדי, ולא לאבד אותו מהעין';
   if (s.type === 'stunt') return 'G מעביר לנקודת התנופה. משם גז מלא, ישר לאמצע הרמפה';
   if (where) return `${where}. המסלול מסומן במפה (M)`;
-  if (/^[A-Z] /.test(i.objective || '')) return 'עמוד קרוב, מול הסימן הצהוב, ולחץ F';
+  // "R — הדלק את הרדיו" בתוך הרכב: המקש של השלב עצמו, לא "עמוד מול הסימן ולחץ F"
+  const k = /^([A-Z]) (?:— )?(.*)/.exec(i.objective || '');
+  if (k && (k[1] !== 'F' || p.vid)) return `לחץ ${k[1]}: ${k[2].replace(/^החזק: /, '')}`;
+  if (k) return 'עמוד קרוב, מול הסימן הצהוב, ולחץ F';
   return '';
 }
 

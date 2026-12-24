@@ -9,8 +9,8 @@
    "order": 1,
    "name": "נגד השעון",
    "giver": "rivi",
-   "summary": "מביאים את השטר מהארכיון לעירייה לפני שראש העיר חותם על מכירת האי — והרכבים של גדעון חוסמים את הדרך.",
-   "start": {"after": ["m25"], "delay": 30, "time": "noon", "at": "archive", "clock": 0.3, "bridge": {"kind": "chain", "after": 4, "cut": {"at": "archive", "time": "noon", "car": true}}},
+   "summary": "ראש העיר עומד לחתום על מכירת האי. השטר צריך להגיע לעירייה לפני העט.",
+   "start": {"after": ["m25"], "delay": 30, "time": "noon", "nextDay": true, "at": "archive", "clock": 0.3, "bridge": {"kind": "chain", "after": 4, "cut": {"at": "archive", "time": "noon", "car": true}}},
    "intro": {
     "kind": "radio",
     "lines": [
@@ -139,8 +139,8 @@
    "order": 2,
    "name": "מכונית המירוץ",
    "giver": "shabtai",
-   "summary": "שבתאי ויוני בונים מכונית מירוץ מחלקים שנאספים בכל העיר, ושוקי מלמד את הקיצורים במסלול.",
-   "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": {"x": 2979.2, "z": 2104.7, "heading": 1.67, "label": "שדרות הנהר"}, "time": "morning", "car": true}}},
+   "summary": "גדעון הזמין אותך למירוץ הגדול. אוספים ארבעה חלקים, בונים מכונית במוסך, ולומדים את המסלול עם שוקי.",
+   "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": {"x": 2703, "z": 2669, "heading": 3.27, "label": "שדרות האלונים"}, "time": "morning", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [
@@ -153,33 +153,18 @@
      "type": "scene",
      "stage": "m27_fuel",
      "hint": "הגע לדלק המירוצים לפני אנשי גדעון",
-     "poi": "gas_station_4",
+     "poi": "gas_station_3",
      "talk": {
       "list": {
        "kind": "msg",
        "lines": [
-        {"id": "m27.20", "char": "rivi", "text": "ארבעה חלקים, בסדר הזה: דלק בתחנה המזרחית, מגדש בשדה התעופה, גלגלים בטרמינל ושלדה בנמל. ואז למוסך."}
+        {"id": "m27.32", "char": "rivi", "text": "ארבעה חלקים, בסדר הזה: דלק ומגדש בתחנה שליד שדה התעופה, גלגלים בטרמינל, ושלדה בנמל. ואז למוסך."}
        ]
       },
       "jeep": {
        "kind": "call",
        "lines": [
         {"id": "m27.21", "char": "shuki", "text": "הג׳יפ השחור שלפניך נוסע לאותה תחנה! תעקוף אותו, אחרת אין לנו דלק מירוצים."}
-       ]
-      },
-      "road_a": {
-       "kind": "call",
-       "at": 0.4,
-       "lines": [
-        {"id": "m27.02", "char": "yoni", "text": "אני עוזר! אני יודע לקרוא קופסאות!"},
-        {"id": "m27.03", "char": "shabtai", "text": "יוני, היום אתה קורא שרטוטים. זה כמו קופסאות, רק עם יותר קווים."}
-       ]
-      },
-      "road_b": {
-       "kind": "msg",
-       "at": 0.78,
-       "lines": [
-        {"id": "m27.30", "char": "shuki", "text": "יש לך עקיפה יפה. אני יודע, כי אני לימדתי אותך."}
        ]
       },
       "got": {
@@ -194,21 +179,13 @@
      "id": "m27.s2",
      "type": "scene",
      "stage": "m27_turbo",
-     "hint": "קח את המגדש בתחנת שדה התעופה",
+     "hint": "קח את המגדש מבעל התחנה",
      "poi": "gas_station_3",
      "talk": {
-      "road_a": {
-       "kind": "call",
-       "at": 0.2,
+      "ask": {
+       "kind": "scene",
        "lines": [
-        {"id": "m27.22", "char": "gideon", "text": "הקדמת אותי ליד הדלפק. יפה. על הכביש זה ייראה אחרת."}
-       ]
-      },
-      "road_b": {
-       "kind": "msg",
-       "at": 0.66,
-       "lines": [
-        {"id": "m27.23", "char": "yoni", "text": "ספרתי את כל הברגים שנצטרך. יוצא שישים ושניים. ספרתי פעמיים."}
+        {"id": "m27.33", "char": "client", "name": "בעל התחנה", "text": "רגע, אל תלך! הקדמת את הג׳יפ השחור? אז יש לי משהו בשבילך. מתחת לדלפק."}
        ]
       },
       "got": {
@@ -226,13 +203,6 @@
      "hint": "תפוס את הגלגלים בסדנה ליד הטרמינל",
      "poi": "airport_terminal",
      "talk": {
-      "road_a": {
-       "kind": "msg",
-       "at": 0.35,
-       "lines": [
-        {"id": "m27.24", "char": "shabtai", "text": "הגלגלים מוכנים בסדנה ליד הטרמינל. המכונאי שם לא סוחב, הוא מגלגל. תהיה מוכן לתפוס."}
-       ]
-      },
       "got": {
        "kind": "call",
        "lines": [
@@ -248,13 +218,6 @@
      "hint": "העמס את השלדה מתחת למנוף בנמל",
      "poi": "port_containers",
      "talk": {
-      "road_a": {
-       "kind": "call",
-       "at": 0.5,
-       "lines": [
-        {"id": "m27.25", "char": "yaakov", "text": "השלדה כבר תלויה על המנוף. תעצור מתחתיה ותסמן למנופאי. לאט, היא לא ארגז תפוזים."}
-       ]
-      },
       "got": {
        "kind": "scene",
        "lines": [
@@ -269,22 +232,14 @@
      "stage": "m27_home",
      "hint": "חזור למוסך עם כל החלקים",
      "poi": "garage_turbo",
-     "radius": 22,
-     "needVehicle": true,
-     "talk": {
-      "road_b": {
-       "kind": "msg",
-       "at": 0.35,
-       "lines": [
-        {"id": "m27.26", "char": "yoni", "text": "פיניתי את החצר ליד המוסך! יש מתלה ויש מעמדים, ואני כבר עם המפתחות ביד."}
-       ]
-      }
-     }
+     "radius": 11,
+     "needVehicle": true
     },
     {
      "id": "m27.s6",
      "type": "scene",
      "stage": "m27_build",
+     "quiet": true,
      "hint": "בנו את מכונית המירוץ בחצר המוסך",
      "poi": "garage_turbo",
      "talk": {
@@ -382,7 +337,7 @@
    "order": 3,
    "name": "המגדלור",
    "giver": "shabtai",
-   "summary": "שבתאי מתקן את המנגנון של המגדלור. יוסף מביא באמצע הלילה את החלק האחרון — גלגל השיניים הראשי.",
+   "summary": "שבתאי מתקן את המנגנון של המגדלור, וחסר לו חלק אחד: גלגל השיניים הראשי. מביאים אותו באמצע הלילה.",
    "start": {"after": ["m27"], "delay": 20, "time": "night", "clock": 0.15, "bridge": {"kind": "call", "char": "shabtai", "after": 8, "cut": {"at": "airport_terminal", "time": "night", "car": true, "vtype": "oldpickup"}}},
    "roadblock": {"x": 760, "z": 2045, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
    "intro": {
@@ -394,7 +349,7 @@
    },
    "steps": [
     {
-     "id": "m28.s1",
+     "id": "m28.s1", "failSayReason": "time", "failSay": {"kind": "call", "lines": [{"id": "m28.f1", "char": "shabtai", "text": "איחרנו, אבל הגלגל שלם, וזה מה שחשוב. עוד פעם, בדרך הקצרה."}]},
      "type": "deliver",
      "stage": "m28_gear",
      "hint": "הבא את גלגל השיניים משדה התעופה למגדלור",
@@ -457,7 +412,7 @@
    "order": 4,
    "name": "ערב הפתיחה",
    "giver": "mordechai",
-   "summary": "ערב הפתיחה של הפסטיבל: מרדכי משדר מהכיכר, המקהלה שרה, וזיקוקים מעל המפרץ.",
+   "summary": "ערב הפתיחה של הפסטיבל, והרמקולים של המקהלה נשארו בתחנת הרדיו. מביאים אותם לכיכר.",
    "start": {"after": ["m28"], "delay": 30, "time": "evening", "clock": 0.2, "nextDay": true, "bridge": {"kind": "call", "char": "mordechai", "after": 6, "cut": {"at": "radio_station", "time": "evening", "car": true}}},
    "intro": {
     "kind": "call",
@@ -540,7 +495,7 @@
    "order": 5,
    "name": "המירוץ הגדול",
    "giver": "shuki",
-   "summary": "המירוץ הגדול על הגשר המואר, מול גדעון — מהכיכר ועד המגדלור. ניצחון, והמגדלור נדלק שוב מעל העיר.",
+   "summary": "המירוץ הגדול, מול גדעון: מכיכר העיר, על הגשר המואר ולאורך המפרץ, עד המגדלור.",
    "start": {"after": ["m29"], "delay": 30, "time": "night", "nextDay": true, "at": "city_square", "clock": 0.15, "bridge": {"kind": "chain", "after": 4, "cut": {"at": {"x": 1968, "z": 1754}, "time": "night", "foot": true}}},
    "steps": [
     {
