@@ -132,9 +132,11 @@ export const catsOf = (r) => (r.mine ? r.cat.concat('mine') : r.cat);
 const norm = (s) => String(s || '').toLowerCase().replace(/[\u0591-\u05c7"'`׳״]/g, '').replace(/[-־—–]/g, ' ');
 export function matches(U, r, q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const hay = norm([r.name, districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note].join(' '));
-  return words.every((w) => hay.includes(w));
+  if (!words.length) return 1;
+  const name = norm(r.name);
+  if (words.every((w) => name.includes(w))) return 2; // בשם — ראשון ברשימה
+  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note].join(' '));
+  return words.every((w) => hay.includes(w)) ? 1 : 0;
 }
 
 /** היעד ל-GPS: הדלת עצמה, ו-via — הנקודה בכביש שלפני הדלת, כדי שהמסלול לא ייגמר מאחורי הבניין */

@@ -79,7 +79,8 @@ export function createPlaceList(U, o) {
     }
     rows = [];
     const out = [];
-    for (const [key, g] of groups) {
+    // התאמה בשם לפני התאמה לרובע או לקטגוריה (המיון לפי קרבה נשמר בתוך כל חלק)
+    for (const [key, g] of q ? [...groups].sort((a, b) => matches(U, b[1][0], q) - matches(U, a[1][0], q)) : groups) {
       out.push(row(g[0], { near: g.length > 1 }));
       if (g.length < 2) continue;
       const isOpen = open.has(key);
