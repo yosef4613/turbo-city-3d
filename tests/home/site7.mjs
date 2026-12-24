@@ -57,6 +57,11 @@ try {
   ok('נוסעים מהכביש ונכנסים לחניה', !r1.err && Math.abs(r1.at.y - DECK) < 0.6, JSON.stringify(r1)); ok('הרכב על הקרקע לאורך כל הכניסה (לא שוקע, לא מרחף, לא קופץ)', !r1.err && r1.low > -0.35 && r1.high - r1.low < 0.5 && r1.jump < 0.2, `מעל הקרקע ${r1.low}…${r1.high}, קפיצה ${r1.jump}`);
   const r2 = await page.evaluate(() => window.__drive([[-3, -18], [-9, -19.3], [-15.5, -19.3], [-20.2, -18.9]], -1, 9)); ok('יוצאים ברוורס חזרה לכביש', !r2.err, JSON.stringify(r2));
   const r3 = await page.evaluate(async () => { const T = window.__TC3D, P = T.api('player'); window.__car(0, -14, Math.PI); T.input.hold('up'); T.step(240); T.input.release('up'); const q = window.__here(); return { z: +q.z.toFixed(2), y: +q.y.toFixed(2) }; }); ok('הרכב נעצר בקיר הבית (לא נכנס פנימה)', r3.z < -11.2 && r3.z > -14.5, JSON.stringify(r3));
+  // ---------- הקירות התומכים של החצר, מהצד הנמוך: רכב מדרך הגבעה, ואחר כך ברגל ----------
+  const r5 = await page.evaluate(async () => { const T = window.__TC3D, P = T.api('player'), o = []; for (const [x, z, h] of [[-8, 20.5, 0], [-1, 20.5, 0], [-19, 8, Math.PI / 2]]) { window.__car(x, z, h); T.input.hold('up'); T.step(200); T.input.release('up'); const q = window.__here(); o.push([+q.x.toFixed(2), +q.z.toFixed(2)]); } return o; });
+  ok('רכב נעצר בקיר התומך', r5[0][1] > 13.2 && r5[1][1] > 13 && r5[2][0] < -13.6, JSON.stringify(r5));
+  const r6 = await page.evaluate(async () => { const T = window.__TC3D, P = T.api('player'), N = T.api('home').neighbor, o = []; P.exit(); T.step(90); for (const [x, z, h] of [[-8, 14.6, 0], [-1.5, 14.6, 0], [-17, 9, Math.PI / 2], [15, 5, Math.PI * 1.5]]) { const w = N.toWorld(x, 0, z); P.teleport(w.x, w.z, h); T.step(20); T.input.hold('up'); T.step(240); T.input.release('up'); const p = P.position(), l = N.toLocal(p.x, p.z); o.push([+l.x.toFixed(2), +l.z.toFixed(2)]); } return o; });
+  ok('ברגל נעצרים לפני הקיר התומך, ולא בתוכו', r6[0][1] > 12.95 && r6[1][1] > 12.75 && r6[2][0] < -13.75 && r6[3][0] > 13, JSON.stringify(r6));
   // ---------- ברגל: מהכביש, דרך החניה ומדרגות החוץ, אל הדלת ----------
   const r4 = await page.evaluate(async () => {
     const T = window.__TC3D, P = T.api('player'), H = T.api('home'), N = H.neighbor, map = N.map(), C = 0.05, O = N.info(); if (P.mode() === 'drive') { P.exit(); T.step(60); }

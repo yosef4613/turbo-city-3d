@@ -3,6 +3,7 @@
 // דרך shared/volumes.js). תא בלי גובה בתוך המגרש — חסום; מחוץ למגרש — הקרקע הרגילה של העולם.
 import { read } from './decode.js';
 import { pointIn, EYE } from '../geom.js';
+import { lotDist } from '../../../shared/homesite.js';
 
 export function walkMap(P) {
   const { g, inner, lot, solids } = P.H, A = read(P, 'a', Uint8Array, { signed: false }), B = read(P, 'b', Uint8Array, { signed: false }), CB = read(P, 'cb', Uint8Array, { signed: false }), CG = read(P, 'cg', Uint8Array, { signed: false }), { W, H, c, x0, z0 } = g;
@@ -52,7 +53,8 @@ export function createWalker7(map, past) {
 
 // בחוץ: ההתאמה ל-shared/volumes.js. past — הסף של דלת שאפשר לעבור בה עכשיו
 export function createField7(map, { toLocal, base, past, bounds }) {
-  const mine = (l) => map.inLot(l.x, l.z);
+  // מחוץ לקיר התומך (z > ‎-9, מתחת לחצר או מולה) עוצרים ברוחב הגוף, ולא על קו הקיר
+  const mine = (l) => map.inLot(l.x, l.z) || (l.z > -9 && lotDist(l.x, l.z) < 0.3);
   // 1 — אפשר לעמוד כאן; 0 — חסום; 1- — לא שלנו (קרקע רגילה)
   const state = (l, y) => { const h = map.height(l.x, l.z, y, 0.62, 1.2); if (h != null && (!map.inside(l.x, l.z, h) || past(l.x, l.z, h))) return 1; return mine(l) ? 0 : -1; };
   const F = {

@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+// דרך הגבעה מיושרת (r5-player-fix, src/shared/hillroad.js): משאית, גרר והטנדר הישן נוסעים בכל הדרך, עולים ויורדים, ביעד של 47 קמ"ש,
+// בנתיב הימני, עם W/S/A/D בלבד — ולא יורדים ממנה, לא נעצרים ולא מתדרדרים. נהג סביר מאט רק בעיקולי הסיכה.
+// וגם (Node): שיפוע הצד עד 6% בכל הדרך. שימוש: node tests/vehicles/hillroad.mjs [--no-build] [--dist <תיקייה>] [--cars truck,tow] [--wet]
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+import { heightAt, setHillRoad } from '../../src/shared/terrain.js';
+import { HILL_ROAD as R } from '../../src/shared/hillroad.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), argv = process.argv.slice(2);
+const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const DIST = path.resolve(arg('--dist', process.env.TC3D_DIST || path.join(ROOT, 'dist')));
+if (!argv.includes('--no-build') && !arg('--dist')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
+let bad = 0;
+const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
+const axis = [];
+for (let i = 0; i < R.length; i += 4) axis.push([R[i], R[i + 1]]);
+{
+  let worst = 0, at = '';
+  for (let i = 6; i + 7 < axis.length; i++) {
+    const [x, z] = axis[i], dx = axis[i + 1][0] - x, dz = axis[i + 1][1] - z, l = Math.hypot(dx, dz), b = Math.abs(heightAt(x - (dz / l) * 7, z + (dx / l) * 7) - heightAt(x + (dz / l) * 7, z - (dx / l) * 7)) / 14;
+    if (b > worst) { worst = b; at = `${Math.round(x)},${Math.round(z)}`; }
+  }
+  ok('שיפוע הצד עד 6% בכל הדרך', worst <= 0.06, `${(worst * 100).toFixed(1)}% ב-${at}`);
+}
+{ // הרחובות שמתחברים לדרך לא מטפסים ישר על הסוללה שלה (בגרסה הראשונה של היישור רחוב העננים הגיע ל-85%)
+  const near = (x, z) => axis.some((p) => Math.hypot(p[0] - x, p[1] - z) < 34), bad = [];
+  const steep = (e) => {
+    let g = 0;
+    for (let i = 1; i < e.pts.length; i++) {
+      const a = e.pts[i - 1], b = e.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+      for (let s = 0; s + 3 <= l; s++) { const x = a[0] + dx * s, z = a[1] + dz * s; if (near(x, z)) g = Math.max(g, Math.abs(heightAt(x + dx * 3, z + dz * 3) - heightAt(x, z)) / 3); }
+    }
+    return g;
+  };
+  let n = 0;
+  for (const e of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world/world.json'))).roads.edges) {
+    if (e.name === 'דרך הגבעה' || e.cls === 'highway') continue;
+    setHillRoad(false); const before = steep(e); setHillRoad(true); const after = steep(e);
+    if (after) n++;
+    if (after > Math.max(0.28, before + 0.01)) bad.push(`${e.name} ${(before * 100).toFixed(0)}% → ${(after * 100).toFixed(0)}%`);
+  }
+  ok('הרחובות שיוצאים מהדרך: עד 28%, או לא יותר ממה שהיה', n > 4 && !bad.length, bad.join(' · ') || `${n} רחובות`);
+}
+const server = await serve(DIST, 0);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 160, height: 100 } });
+  page.setDefaultTimeout(300000);
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  await page.goto(`${server.url}?test&nosave&nomenu&seed=3&tod=12`);
+  await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
+  await page.waitForTimeout(1500);
+  for (const car of arg('--cars', 'truck,tow,oldpickup').split(',')) for (const up of [true, false]) {
+    const r = await page.evaluate(async ([car, axis, wet]) => {
+      const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), C = T.api('city'), I = T.input, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      T.api('traffic').setDensity(0); T.api('render').setWeather(wet ? 'storm' : 'clear', 0.1);
+      if (P.mode() === 'drive') P.exit(true);
+      T.step(10);
+      // הנתיב הימני: 2.6 מ' ימינה מהציר
+      const L = axis.map((p, i) => { const a = axis[Math.max(0, i - 1)], b = axis[Math.min(axis.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - ((b[1] - a[1]) / l) * 2.6, p[1] + ((b[0] - a[0]) / l) * 2.6]; });
+      for (let n = 0; n < 3; n++) for (let i = 1; i + 1 < L.length; i++) L[i] = [(L[i - 1][0] + 2 * L[i][0] + L[i + 1][0]) / 4, (L[i - 1][1] + 2 * L[i][1] + L[i + 1][1]) / 4]; // בלי שבר בצומת
+      const clear = (x, z) => { for (const v of V.list()) if (v.id !== id && Math.hypot(v.x - x, v.z - z) < 60) V.despawn(v.id); };
+      let id = null;
+      const h0 = Math.atan2(L[2][0] - L[0][0], -(L[2][1] - L[0][1]));
+      clear(L[0][0], L[0][1]);
+      id = V.spawn(car, { x: L[0][0], z: L[0][1], heading: h0 });
+      for (let k = 0; k < 8 && V.get(id).driver !== 'player'; k++) { P.exit(true); T.step(20); P.teleport(L[0][0] + 3, L[0][1], h0); P.enter(id, true); T.step(20); }
+      const o = { off: 0, offAt: [], min: 99, minAt: '', max: 0, stop: 0, t: 0, back: 0 };
+      let i = 0, still = 0;
+      for (let k = 0; k < 4500; k++) {
+        const v = V.get(id), sp = v.speed;
+        // הנקודה הקרובה, ומבט קדימה לפי המהירות
+        while (i < L.length - 1 && Math.hypot(L[i + 1][0] - v.x, L[i + 1][1] - v.z) <= Math.hypot(L[i][0] - v.x, L[i][1] - v.z)) i++;
+        const la = Math.min(L.length - 1, i + 1 + Math.round(Math.max(0, sp) / 6)), e = wrap(Math.atan2(L[la][0] - v.x, -(L[la][1] - v.z)) - v.heading);
+        // כמה הדרך מסתובבת ב-36 המטרים הקרובים → המהירות בעיקול
+        const j = Math.min(L.length - 2, i + 9), turn = Math.abs(wrap(Math.atan2(L[j + 1][0] - L[j][0], -(L[j + 1][1] - L[j][1])) - Math.atan2(L[Math.min(i + 1, L.length - 1)][0] - L[i][0], -(L[Math.min(i + 1, L.length - 1)][1] - L[i][1]))));
+        const want = turn > 0.45 ? 8 : 13.05;
+        I[e < -0.03 ? 'hold' : 'release']('left'); I[e > 0.03 ? 'hold' : 'release']('right');
+        I[sp < want ? 'hold' : 'release']('up'); I[sp > want + 1 ? 'hold' : 'release']('down');
+        T.engine.loop.step(3, false);
+        if (k % 20 === 0) clear(v.x, v.z);
+        if (k > 160) { if (!C.onRoad(v.x, v.z)) { o.off++; if (o.offAt.length < 4) o.offAt.push(Math.round(v.x) + ',' + Math.round(v.z) + ' (' + Math.min(...axis.map((p) => Math.hypot(p[0] - v.x, p[1] - v.z))).toFixed(1) + ' מ\' מהציר)'); } if (sp < o.min) { o.min = sp; o.minAt = Math.round(v.x) + ',' + Math.round(v.z); } if (sp < -0.5) o.back++; still = sp < 0.5 ? still + 1 : 0; if (still > 60) { o.stop++; break; } }
+        o.max = Math.max(o.max, sp); o.t = (k * 3) / 60; o.i = i;
+        if (i >= L.length - 4) { o.done = true; break; }
+        if (k % 100 === 0) await new Promise((q) => setTimeout(q));
+      }
+      I.clear(); P.exit(true); V.despawn(id);
+      return o;
+    }, [car, up ? axis : axis.slice().reverse(), argv.includes('--wet')]);
+    ok(`${car} ${up ? 'עולה' : 'יורד'}${argv.includes('--wet') ? ' בגשם' : ''}: כל הדרך, ולא יורד ממנה`, r.done && !r.off && !r.back, `${Math.round(r.t)} שנ', ${Math.round(r.min * 3.6)}–${Math.round(r.max * 3.6)} קמ"ש (הכי לאט ב-${r.minAt})${r.off ? `, מחוץ לכביש ב-${r.offAt.join(' ')}` : ''}${r.done ? '' : `, נעצר אחרי ${r.i * 4} מ'`}`);
+  }
+  ok('0 שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
+} finally { await browser.close(); server.close && server.close(); }
+process.exit(bad ? 1 : 0);

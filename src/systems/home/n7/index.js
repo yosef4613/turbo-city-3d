@@ -83,6 +83,15 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     const C = api('city'); if (!C || !C.addSolid) return; walled = true;
     const box = (x0, z0, x1, z1, y0, y1) => { const a = toWorld(x0, 0, z0), b = toWorld(x1, 0, z1); try { C.addSolid({ minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z), y0: Hb + y0, y1: Hb + y1, h: y1 - y0, id: 'vol:' + POI.id + ':' + x0 + ',' + z0, rail: true }); } catch { /* */ } };
     box(-10.4, -9.9, 9.4, -8.9, 0, 9); box(-10.4, -16.3, -10.1, -9.9, 0, DECK + 0.8);
+    // הקירות התומכים של החצר, מהצד של הכבישים שלמטה: קטעים של עד 1.5 מ', מהקו החיצוני 0.3 מ' פנימה
+    for (let i = 0; i < LOT.length; i++) {
+      const p = LOT[i], q = LOT[(i + 1) % LOT.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.5); if (Math.max(p[1], q[1]) < -9) continue;
+      for (let k = 0; k < n; k++) {
+        const ax = p[0] + ((q[0] - p[0]) * k) / n, az = p[1] + ((q[1] - p[1]) * k) / n, bx = p[0] + ((q[0] - p[0]) * (k + 1)) / n, bz = p[1] + ((q[1] - p[1]) * (k + 1)) / n, s = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
+        const X = [Math.min(ax, bx), Math.max(ax, bx)], Z = [Math.min(az, bz), Math.max(az, bz)]; if (s) Z[0] -= 0.3; else X[ax < 0 ? 1 : 0] += ax < 0 ? 0.3 : -0.3;
+        box(+X[0].toFixed(2), +Z[0].toFixed(2), +X[1].toFixed(2), +Z[1].toFixed(2), -7, 1);
+      }
+    }
   }
   function mountNear(G, W) {
     if (dead) return;
