@@ -6,24 +6,27 @@ import * as THREE from 'three';
 import { airportLayout } from './layout.js';
 import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
-import { loadLogos } from './livery_q.js';
-import { TABLE } from './fleet_job.js';
+import { loadRows } from './fleet_rows.js';
 import { createGround } from './ground/index.js';
 
-/** משחק חדש מתחיל ליד הרחבה (core/main.js): הלוגואים של הצי נטענים ומפוענחים מתחילת העלייה, ולא רק אחרי שהכול נבנה */
-export function earlyLogos() { return loadLogos(TABLE.map((e) => e.id), true); }
+/** משחק חדש מתחיל ליד הרחבה (core/main.js): השורות הגמורות של אטלס הצי (עם הלוגואים) מצוירות ב-Worker מתחילת העלייה */
+let early = null;
+export function earlyLogos() { early = loadRows().catch(() => null); return early; }
+/** ההבטחה לשורות האלה, פעם אחת (null בתוכה — נכשלו); null — לא הוזמנו */
+export function takeEarlyRows() { const p = early; early = null; return p; }
 
 /** האם יש בעולם שדה תעופה (ואז transit לא בונה את המטוסים הישנים שלו) */
 export function hasField(world) { try { return !!airportLayout(world); } catch { return false; } }
 
-// pre — הכנה מוקדמת של הצי ב-Worker (core/prebuild.js), או null
-export function withAirport(transit, { ctx, world, root, pre = null }) {
+// pre — הכנה מוקדמת של הצי ב-Worker (core/prebuild.js), או null; finals — השורות הגמורות של האטלס (takeEarlyRows), או null;
+// rowsP — ההבטחה שלהן, אם עוד לא הגיעו
+export function withAirport(transit, { ctx, world, root, pre = null, finals = null, rowsP = null }) {
   if (!transit) return transit;
   let fleet = null, ops = null, layout = null, ground = null;
   try {
     layout = airportLayout(world);
     if (!layout) return transit;
-    fleet = createFleet({ ctx, root, layout, pre });
+    fleet = createFleet({ ctx, root, layout, pre, finals, rowsP });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
     ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null });

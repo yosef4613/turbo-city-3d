@@ -19,17 +19,18 @@ export const YOSEF = {
   accessories: ['kippah', 'peyot', 'tzitzit', 'watch'],
 };
 
-export function buildCharacter(opts = {}) {
+// pre — { geos, facePx } שהוכנו ב-Worker בתחילת הטעינה ('npc.all', core/main.js) למראה YOSEF כמו שהוא; בלי — הכול כאן, אותה תוצאה
+export function buildCharacter(opts = {}, pre = null) {
   const o = { ...YOSEF, ...opts };
   if (typeof opts.beard === 'string') o.beard = { ...YOSEF.beard, style: opts.beard };
   if (opts.sleeves) o.outfit = { ...YOSEF.outfit, sleeves: opts.sleeves };
   if (opts.kippah === false) o.accessories = YOSEF.accessories.filter((a) => a !== 'kippah');
-  const it = characterSteps(o); let r; do r = it.next(); while (!r.done);
+  const it = characterSteps(o, pre && pre.geos, pre && pre.facePx); let r; do r = it.next(); while (!r.done);
   return r.value;
 }
 // בחלקים (yield): החלפת בגדים באמצע המשחק (index.js · setLook). geos — הרשתות כבר נבנו ב-Worker ('npc.geo')
-export function* characterSteps(o, geos = null) {
-  const h = yield* buildHumanSteps(o, { lods: ['y'], geos, name: 'yosef-body' });
+export function* characterSteps(o, geos = null, facePx = null) {
+  const h = yield* buildHumanSteps(o, { lods: ['y'], geos, facePx, name: 'yosef-body' });
   const mesh = h.lods[0];
   mesh.name = 'yosef';
   mesh.removeFromParent();
