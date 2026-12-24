@@ -24,6 +24,8 @@ import { createEnvBake } from './envbake.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
+import { uploadGeometry } from '../../core/interior_loader.js';
+import { warmTreeBake } from '../world/vegetation.js';
 import { precompile, waitPrograms, warmDraw, drawables } from './precompile.js';
 import { buildName } from '../../core/blackbox.js';
 import { createPipeGuard } from './pipeguard.js';
@@ -470,6 +472,21 @@ export default function createRender() {
   // הגשה חלקית (prewarmPart): האורות של המשחק — הפנסים של השחקן והמסוק, ניידות (2) ואש. מערכת שמוסיפה אור קבוע לסצנה — לעדכן כאן
   const LIGHTS = { PointLight: 3, SpotLight: 2 }, PART_AFTER = new Set(['world', 'city', 'player']);
   let partP = null;
+  // התוכניות האיטיות (core/slow_shaders.js) — מוגשות מיד אחרי ה-init, על רשתות דמה. לפניהן: מה שמצויר באמצע הטעינה (העלאת
+  // גאומטריה, אטלס העצים) — קצר, וחייב להיות מוכן לפני שהתור מתמלא
+  let slowG = null;
+  async function submitSlow() {
+    const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3)); // normal — חלק מהמפתח
+    try { uploadGeometry(renderer, g); warmTreeBake(renderer); } catch (err) { ctx.warn('תוכניות ההעלאה', err && err.message); }
+    slowG = new THREE.Group(); slowG.name = 'tc-slow'; slowG.add(...ctx.engine.slowMeshes(quality)); scene.add(slowG);
+    const mine = new Set(slowG.children);
+    applyLighting();
+    camera.updateMatrixWorld();
+    shadows.update(shadowDir(), lightC, curLight.int);
+    try { await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: { sent: new Set(), depth: new Set(), lights: partState.lights }, pick: (o) => mine.has(o) }); } finally { scene.remove(slowG); }
+  }
+  // אחרי שכל החומרים האמיתיים קיבלו את התוכניות — הדמה משתחררת
+  function dropSlow() { if (!slowG) return; for (const m of slowG.children) { m.material.dispose(); m.geometry.dispose(); if (m.dispose) m.dispose(); } slowG = null; }
   const partState = {
     sent: new Set(), depth: new Set(),
     lights() {
@@ -508,6 +525,7 @@ export default function createRender() {
       ctx.log(`קומפילציה אחרי מסך הפתיחה: ${res.programs} תוכניות, ${res.ms} מ"ש${res.notReady ? `, ${res.notReady} לא מוכנות` : ''}`);
     } catch (err) { ctx.warn('קומפילציה אחרי מסך הפתיחה נכשלה', err && err.message); }
     later = 3;
+    dropSlow();
   }
   const startLater = () => (laterP || (laterP = compileLater()));
   // יוצאים ממסך הפתיחה: אם הקומפילציה עוד רצה — שכבה עד שהיא נגמרת (המשחק עומד)
@@ -1231,6 +1249,7 @@ export default function createRender() {
     // ‏?epart=1 (כבוי — ב-SwiftShader זה מאט; למדידה על כרטיס אמיתי): עוד לפני prewarmEarly, אחרי העולם, העיר והשחקן, מוגש מה שכבר
     // נבנה, והכרטיס מקמפל בזמן שהחוט הראשי בונה את השאר. מפתח התוכנית תלוי במספר האורות, ולכן ההגשה רואה את מספרם הסופי (LIGHTS)
     prewarmPart(id) {
+      if (id === 'render') { if (ctx.params.get('slow1') !== '0' && renderer && !lost && !(ctx.sync ?? ctx.test) && ctx.engine.slowMeshes) partP = submitSlow().catch((err) => ctx.warn('הגשת התוכניות האיטיות נכשלה', err && err.message)); return; }
       if (ctx.params.get('epart') !== '1' || !PART_AFTER.has(id) || !renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return;
       partP = (partP || Promise.resolve()).then(() => {
         applyLighting();
@@ -1259,7 +1278,7 @@ export default function createRender() {
       shadows.update(shadowDir(), lightC, curLight.int);
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
       const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
-      if (splitLoad()) later = 1;
+      if (splitLoad()) later = 1; else dropSlow();
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
