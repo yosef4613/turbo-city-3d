@@ -3,7 +3,7 @@ import { m } from './kit_mat.js';
 import { FONT } from './kit_signs.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
 import FERRYB from '../../../../quarry/brands/data/city_2.js';
-import { FARE, SIDES, hm, live, open, sailings, ticketOf, when } from './ferry_link.js';
+import { FARE, SIDES, calm, hm, live, open, sailings, ticketOf, when } from './ferry_link.js';
 
 export const C = { navy: '#12314f', deep: '#05162c', copper: '#ad6e48', cream: '#f3e3c7', sea: '#2f86a6', orange: '#e8662e', rope: '#cdb487' };
 export const NAVY = m('flat', C.navy, { gloss: 0.5 }), WHITE = m('flat', '#f5f3ec', { gloss: 0.4 }), COP = m('metal', '#c98a5a', { gloss: 0.9 }), ORG = m('flat', C.orange, { gloss: 0.5 }), ROPE = m('fabric', C.rope), STEEL = m('metal', '#c3c9ce', { gloss: 0.7 }), BLK = m('flat', '#16191d', { gloss: 0.4 }), LAMP = m('flat', '#fff0cc', { glow: 1 }), TEAK = m('wood', '#a87546'), DECK = m('wood', '#8f8468'), GLS = m('flat', '#27465a', { gloss: 0.95 });
@@ -14,6 +14,7 @@ export const logo = (g, w, h) => { g.fillStyle = '#021833'; g.fillRect(0, 0, w, 
 export const sailBoard = (from) => (g, w, h, t, R) => {
   g.fillStyle = '#0a1622'; g.fillRect(0, 0, w, h); g.fillStyle = C.navy; g.fillRect(0, 0, w, h * 0.19); T(g, 'הפלגות אל ' + SIDES[SIDES[from].to].name, w * 0.97, h * 0.1, h * 0.105, C.cream, { align: 'right', max: w * 0.7 }); T(g, hm(R.tod() * 60), w * 0.03, h * 0.1, h * 0.105, '#ffc04a', { align: 'left' });
   if (!open(R.ctx)) { T(g, 'השירות נפתח בקרוב', w / 2, h * 0.5, h * 0.15, '#ffc04a', { max: w * 0.9 }); T(g, 'בינתיים עוברים לעיר בגשר', w / 2, h * 0.7, h * 0.09, '#f6efdc', { max: w * 0.9 }); return; }
+  if (!calm(R.ctx)) { T(g, 'הים סוער', w / 2, h * 0.42, h * 0.16, '#ff9a7a', { max: w * 0.9 }); T(g, 'מפליגים שוב כשיירגע', w / 2, h * 0.64, h * 0.1, '#f6efdc', { max: w * 0.9 }); return; }
   const L = live(R.ctx); if (L) { // המעבורת האמיתית: איפה היא, ומתי עולים
     const here = L.docked && L.side === from; T(g, here ? 'עכשיו ברציף — עולים' : L.docked ? 'עוגנת ב' + SIDES[SIDES[from].to].name.replace(/^ה/, '') : 'בדרך', w / 2, h * 0.38, h * 0.14, here ? '#7fe08a' : '#9fc3d6', { max: w * 0.92 });
     T(g, (here ? 'יוצאת ' : 'ההפלגה הבאה ') + when(R.ctx, from, R.tod()), w / 2, h * 0.62, h * 0.11, '#ffc04a', { max: w * 0.92 });

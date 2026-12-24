@@ -8,12 +8,15 @@ export const SIDES = { city: { name: 'הטיילת', to: 'isle', at: 10 }, isle:
 export const LINK = { on: false };
 /** מצב המעבורת עכשיו, או null כשהיא עוד לא במשחק */
 export function live(ctx) { try { const f = ctx.api('traffic').ferry, s = typeof f === 'function' ? f() : null; return s && s.arrivesIn ? s : null; } catch { return null; } }
-export const open = (ctx) => LINK.on || !!ctx.test || !!live(ctx);
+/** יש מעבורת במשחק (גם כשהיא לא מפליגה עכשיו: סערה, או עוד לא נבנתה — אז live מחזיר null) */
+const linked = (ctx) => { try { return typeof ctx.api('traffic').ferry === 'function'; } catch { return false; } };
+export const calm = (ctx) => !linked(ctx) || !!live(ctx);
+export const open = (ctx) => LINK.on || !!ctx.test || linked(ctx);
 const span = (s) => { const n = Math.max(1, Math.round(s)), m = Math.floor(n / 60), q = n % 60; return !m ? `${n} שניות` : m === 1 ? (q ? `דקה ו-${q} שניות` : 'דקה') : q ? `${m} דקות ו-${q} שניות` : `${m} דקות`; };
 /** מתי עולים מהצד from, למשפט: "ב-12:10", "בעוד דקה" (עוגנת, ותצא) או "כשתגיע, בעוד 40 שניות" */
 export function when(ctx, from, tod) {
-  const s = live(ctx); if (!s) { const q = sailings(from, tod, 1)[0]; return 'ב-' + (q ? hm(q.min) : '05:40'); }
-  if (s.docked && s.side === from) return s.night ? 'בבוקר, אחרי 05:30' : 'בעוד ' + span(s.leavesIn);
+  const s = live(ctx); if (!calm(ctx)) return 'כשהים יירגע'; if (!s) { const q = sailings(from, tod, 1)[0]; return 'ב-' + (q ? hm(q.min) : '05:40'); }
+  if (s.docked && s.side === from) return s.night || !Number.isFinite(s.leavesIn) ? 'בבוקר, אחרי 05:30' : 'בעוד ' + span(s.leavesIn);
   return Number.isFinite(s.arrivesIn[from]) ? 'כשתגיע, בעוד ' + span(s.arrivesIn[from]) : 'בבוקר, אחרי 05:30';
 }
 /** פעם אחת בטעינה: כרטיס שנקנה בדלפק מכסה את הנסיעה */
@@ -27,6 +30,6 @@ export function sailings(from, tod, n = 4) { const now = tod * 60, o = []; for (
 export const hm = (min) => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(min % 60)).padStart(2, '0');
 /** קונים כרטיס מהצד from. true — שולם ונשמר */
 export function buyTicket(R, from) {
-  const m = store(R.ctx); if (!m) return false; if (!open(R.ctx)) { R.toast('המעבורת עוד לא התחילה להפליג. בינתיים עוברים בגשר.', 'info', 4200); return false; } if (m.ticket && m.ticket.from === from) { R.toast('כבר יש לך כרטיס ל' + SIDES[SIDES[from].to].name, 'info'); return false; }
+  const m = store(R.ctx); if (!m) return false; if (!open(R.ctx)) { R.toast('המעבורת עוד לא התחילה להפליג. בינתיים עוברים בגשר.', 'info', 4200); return false; } if (!calm(R.ctx)) { R.toast('הים סוער. מוכרים שוב כשהמעבורת מפליגה.', 'info', 4200); return false; } if (m.ticket && m.ticket.from === from) { R.toast('כבר יש לך כרטיס ל' + SIDES[SIDES[from].to].name, 'info'); return false; }
   if (!R.pay(FARE, 'ferry')) return false; m.ticket = { from, to: SIDES[from].to, price: FARE, day: R.ctx.clock.day }; m.spent = (m.spent || 0) + FARE; R.sfx('ding'); R.redraw('sail'); R.emit('ferry:ticket', { from, to: m.ticket.to, price: FARE }); return true;
 }
