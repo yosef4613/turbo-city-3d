@@ -7,7 +7,7 @@ import { LAMPS_GLSL } from './lamps.js';
 import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STORE_FRAG, STORE_END } from './street/shader.js';
 import { groundTex } from './street/ground_tex.js';
 import { buildGoodsTex } from './street/goods_tex.js';
-import { leanFrag } from './facade_lean.js';
+import { leanFrag, liftGrad } from './facade_lean.js';
 
 // סוגי המשטחים (aPar.x)
 export const K = {
@@ -913,9 +913,18 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 `;
 // kinds — רק הענפים של סוגי המשטח האלה (facade_lean.js); null — הכול. leanFacade(kinds) — ל-pull.js
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
+// ניסוי הידור (מחשב אמיתי, התמונה לא נכונה): ‏?fk=0,1,2 — רק הסוגים האלה · ‏?fx=grad,noroom,nolamp
+const QS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const FK = QS.get('fk'), FX = (QS.get('fx') || '').split(',');
+function facadeText() {
+  let s = FACADE_FRAG;
+  if (FX.includes('grad')) s = liftGrad(s);
+  if (FX.includes('noroom')) s = s.replace('float useIM = uCheap.z < 0.5 && fKind != 17.0 ?', 'float useIM = false ?').replace('if (useIM > 0.0) {', 'if (false) {');
+  return FK ? leanFrag(s, FK.split(',').map(Number)) : s;
+}
 function patchFacade(mat) {
-  mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-8';
+  mat.onBeforeCompile = facadeHook(facadeText());
+  mat.customProgramCacheKey = () => 'tc3d-facade-8' + (FK || FX[0] ? '-' + FK + '-' + FX : '');
   return mat;
 }
 function facadeHook(frag) {
@@ -926,7 +935,7 @@ function facadeHook(frag) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + frag)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + FACADE_LAMP)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + (FX.includes('nolamp') ? '' : FACADE_LAMP))
       .replace('#include <opaque_fragment>', /* glsl */`
         {
           // אור שמיים מפוזר: פנים כלפי מעלה — שמיים, אנכי — חצי אופק וחצי החזר מהקרקע
