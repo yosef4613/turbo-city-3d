@@ -200,6 +200,16 @@ export function stage(E, name) {
     },
   };
 }
+// השיחות בדרך (data/story/road.json, ch1_road.js → st.road) אחרי קפיצה ב-G: מי שדילג לא מקבל את כל מה שדילג עליו,
+// רק את הקטע האחרון שלפני המקום החדש. travel שהצליח קובע st.hopped = 3 (כמה צעדים, עד שהמקום מתעדכן), וה-tick קורא לזה
+export function hopRoad(E, st, tg) {
+  if (!st.hopped || --st.hopped) return;
+  const R = st.road; if (!R || !R.beats || !(R.d0 > 0)) return;
+  const k = 1 - (D(E.pos(), tg) * 1.15) / R.d0, past = R.beats.filter((x) => !x.done && x.b.at != null && x.b.at < k);
+  for (const x of past.slice(0, -1)) x.done = true;
+  if (R.fork) R.fork.done = true;
+  if (R.live) R.live.t = 1e9; // האירוע נשאר מאחור
+}
 // צליל קצר מהקיימים (audio.play) — בלי שגיאה כשאין
 export function sfx(E, id, volume = 0.7) { try { E.api('audio').play(id, { volume }); } catch { /* */ } }
 export { REAL };

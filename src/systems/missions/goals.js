@@ -17,6 +17,7 @@ export function autoHelp(i) {
   const d = t ? Math.hypot(t.x - p.x, t.z - p.z) : 0;
   const where = t && d > 8 ? `${t.label ? t.label + ' — ' : ''}${m(d)}, ${sideOf(p, t)}` : '';
   if (need === 'foot') return 'הדבר הבא נעשה ברגל: E ליציאה מהרכב';
+  if (need === 'ashore') return 'היעד ביבשה: מתקרבים לאט למזח, ו-E ליציאה מהסירה';
   if (need === 'role' || need === 'vehicle') return where ? `הרכב שלך מסומן במפה: ${where}. E ליד הדלת` : 'עמוד ליד הדלת ולחץ E';
   if (s.type === 'race') return 'עוברים דרך השערים לפי הסדר. Shift — ניטרו בקטע ישר';
   if (s.type === 'chase' && s.mode === 'pursue') return where ? `אל תאבד אותו: ${where}. נצמדים אליו כמה שניות` : 'נצמדים אליו כמה שניות';

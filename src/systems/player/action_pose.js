@@ -12,7 +12,8 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take',
   // ערכת הפעולות (missions/actions/kit.js). 'talk' — body.js (ידיים מדברות)
-  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk'];
+  'custom', // פונקציית תנוחה של מערכת אחרת: setAction('custom', { pose: (p, k, t) => … }) — הדיג (r5-fish-core)
+  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk', 'eat', 'knead'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.94, z: -0.34 },
@@ -26,10 +27,12 @@ export const HOLD = {
   drag: { x: 0.26, y: 0.84, z: -0.2 }, // קצה הכבל ביד ימין, לצד הגוף
   plug: { x: 0.1, y: 0.98, z: -0.56 },
   turn: { x: 0.1, y: 0.94, z: -0.56 }, // מפתח ברגים
+  eat: { x: 0.045, y: 1.43, z: -0.27 }, // פרוסה ליד הפה
 };
 // קצב הכניסה של התנוחה (1/שנ'): הרמת חפץ — מתכופפים ומרימים, לא "קופצים" אליו
-export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2 };
-const LIFT = { carry: 0.62, carryHeavy: 0.55, carrySmall: 0.25 };
+export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2, custom: 3.6 };
+export const CUSTOM = { fn: null };
+const LIFT = { carry: 0.62, carryHeavy: 0.55, carrySmall: 0.25, eat: 0.42 };
 // ברירת מחדל למידות החפץ: חצי רוחב, גובה, חצי עומק (מ')
 export const DEF_BOX = { hw: 0.2, h: 0.24, hd: 0.15 };
 
@@ -67,7 +70,7 @@ function hand(p, K, w, x, y, z, k) {
 export function actionPose(p, kind, k, t, box) {
   k = clamp(k, 0, 1);
   if (!kind || k <= 0.001) return p;
-  curl = CURL[kind] ?? 0.5; palmDown = kind === 'crouch' || kind === 'peek' || kind === 'rummage' ? 0.9 : 0;
+  curl = CURL[kind] ?? 0.5; palmDown = kind === 'crouch' || kind === 'peek' || kind === 'rummage' || kind === 'knead' ? 0.9 : 0;
   const b = box || DEF_BOX, e = ease(k), mid = Math.sin(Math.PI * k); // mid — שיא תנועת הגוף באמצע הכניסה/היציאה
   switch (kind) {
     case 'carry': // ארגז מול הבטן, בשתי ידיים
@@ -147,7 +150,22 @@ export function actionPose(p, kind, k, t, box) {
       hand(p, KL, 1, -x, y, z, k); hand(p, KR, 1, x, y, z, k); p.elbL = lerp(p.elbL, -0.5, k); p.elbR = lerp(p.elbR, 0.5, k);
       break;
     }
+    case 'custom': if (CUSTOM.fn) CUSTOM.fn(p, e, t); break;
     case 'phone': phonePose(p, e, t); break;
+    case 'eat': { // נוגסים: היד עם הפרוסה ליד הפה, הראש יורד אליה ולועס (sidestories/act_bakery.js)
+      holdAt(kind, k, b, hold);
+      const bite = Math.pow((Math.sin(t * 3.4) + 1) / 2, 3);
+      putHand(p, KR, e, hold.x + 0.03, hold.y - 0.035, hold.z + 0.08, 0.35);
+      aimHand(p, KR, e, -0.35, 0.35, -0.87, -0.3, 0.9, 0.3); fingers(p, KR, e, 0.5, 0.6, 0);
+      p.hdp += (0.1 + 0.16 * bite) * e + 0.02 * Math.sin(t * 9) * e;
+      break;
+    }
+    case 'knead': { // לשים: שתי הכפות דוחפות את הבצק קדימה ולמטה במשקל הגוף, וחוזרות
+      const a = Math.sin(t * 5.2), dn = Math.max(0, a);
+      p.hp += (0.24 + 0.08 * a) * k; p.sp += (0.14 + 0.05 * a) * k; p.cp += 0.06 * k; p.hdp += 0.18 * k; p.hy -= (0.02 + 0.02 * dn) * k;
+      hand(p, KL, 1, -0.1, 1.17 - 0.05 * dn, -0.5 - 0.07 * a, k); hand(p, KR, 1, 0.1, 1.17 - 0.05 * dn, -0.52 - 0.07 * a, k);
+      break;
+    }
     case 'connect': gesturePose(p, 'connect', e, t); break;
     case 'take': gesturePose(p, 'take', e, 0.4); break; // מושיט שתי ידיים לקבל — כל עוד הפעולה נמשכת
     case 'lift': // מתכופפים עמוק, שתי הידיים מתחת לחפץ שעל הרצפה

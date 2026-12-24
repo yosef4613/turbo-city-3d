@@ -651,8 +651,14 @@ function buildOne(b, env) {
     } else {
       const ce = wk === K.PUNCHED ? cladEx + accEx : 0;
       const pw = [wk, sTop(wk, seed + i * 13, midTop - y0), st.flH, wk === K.INDUS ? midTop - y0 : wk === K.LOGGIA ? upEx(wk) : ex + ce];
-      wall(g, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw);
-      wall(gf, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw);
+      // בית על מדרון תלול (r5: ליד דרך הגבעה המיושרת, עד 14 מ' הפרש): במקום קיר חלק — קומות מגורים עם חלונות גם מתחת לכניסה,
+      // בצד הנמוך, ומתחתן מסד האבן. אותה רשת ואותו חומר; ארבעה קודקודים לקיר
+      const low = kind === K.VILLA && wk === kind && y0 - yb > 8.5 ? Math.max(0, Math.floor((y0 - Math.max(env.H(a[0], a[1]), env.H((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), env.H(c[0], c[1])) - 0.7) / st.flH)) : 0;
+      const yl = y0 - low * st.flH;
+      for (const G of [g, gf]) {
+        wall(G, a, c, yb, low ? yl : midTop, -(yl - yb), low ? 0 : midTop - y0, bays, base, pw);
+        if (low) wall(G, a, c, yl, midTop, 0, midTop - yl, bays, base, pw);
+      }
     }
   }
   // קומת עמודים: קיר פנימי (לובי זכוכית לרחוב), תקרה, ריצוף ועמודים

@@ -280,14 +280,14 @@ export default function create() {
   // מחזיר את הקופסה שברשת (בלי ring): היא עותק חסכוני (colBox) — מי שמשנה קופסה בזמן המשחק (גשר נפתח, מגדלור) משנה אותה, לא את המקור
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
-    const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
+    const list = ring && ring.length >= 3 && !box.whole ? tightBoxes(box, ring) : [box]; // whole — הקופסה נשארת כמו שהיא, והטבעת היא רק הקיר להולך הרגל
     // הקיר המדויק להולך הרגל (polysNear): הקופסאות למעלה ישרות, ובבניין מסובב נשארים ביניהן ובין הקיר "חורי שיניים" עד 3 מ' —
     // דרכם נכנסו לתוך חנויות; ובבניין שמסובב מעט הקופסה בולטת וחוסמת חצי דלת. לרכבים — הקופסאות, כמו קודם
     if (box.exact && !box.vehOnly && ring && ring.length >= 3) { const rec = { ...box, ring }; indexBox(rec, polyGrid); for (const b of list) b.exact = true; }
     nBoxes += list.length;
     let last = null;
     for (const b0 of list) { const b = last = colBox(b0); b[SEEN] = 0; if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
-    if (!ring) return last;
+    if (!ring || box.whole) return last;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
     const P = colTris.pos, I = colTris.ids;
@@ -1387,7 +1387,7 @@ export default function create() {
       const env = {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
-        addCollider, addColliderTris,
+        addCollider, addColliderTris, railEnds: [], // קצוות פתוחים של מעקות (bridges.js, gores)
         // יש כאן מבנה שאינו בניין (קופסת התנגשות; לבניינים — המצולע שלהם) בגובה הקרקע ברדיוס r — להצבת ריהוט הרחוב (street/furniture.js)
         solidAt: (x, z, r = 0) => { const l = boxGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)); if (!l) return false; for (const b of l) if (typeof b.id !== 'number' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) { const g = H(x, z); if ((b.y0 == null || b.y0 < g + 2.6) && (b.y1 == null || b.y1 > g + 0.2)) return true; } return false; },
         addDeck: addDeckSeg, // סיפון שאפשר ללכת/לנהוג עליו (r3-cablecar: רציפי התחנות והחניה) — כמו קטע גשר
@@ -1466,6 +1466,8 @@ export default function create() {
       await sliced(buildBlocksSteps(world, env));
       await breathe();
       lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
+      await breathe();
+      lm = await (await import('../fishing/places/index.js')).withFishingPlaces(lm, { world, env, ctx }); // בריכת הדיג, מזח הדיג, עמדות ומתלי רשתות (r5-fish-look)
       mark();
       await breathe();
       SEE = seeThrough(ctx); SEE.init(); // רואים את הפנים מבחוץ ואת הרחוב מבפנים: החומר בסצנה לפני הקומפילציה שמאחורי מסך הטעינה

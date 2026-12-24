@@ -6,10 +6,9 @@ import { computeLayout } from './layout.js';
 import { buildHouse8, buildHouse8Far } from './shell.js';
 import { LEVELS, MAX_LEVEL, priceOf, level as levelOf } from './levels.js';
 import { HOME_UNIFORMS } from '../material.js';
-import { pointIn, K } from '../geom.js';
+import { pointIn, K, EYE as EYE8 } from '../geom.js';
 import { buildInterior8, roomCenter } from './interior8.js';
 import { createWalker8 } from './walker8.js';
-import { EYE as EYE8 } from '../walker.js';
 import { ACTIONS } from '../../../core/input.js';
 import { createInteriorView, segBoxBlock } from '../../../shared/interior_cam.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
@@ -294,7 +293,8 @@ export function createHouse8(env) {
   function* buildIn(S) {
     if (extJob) yield extJob; // קנו רמת חוץ והיא עוד נבנית — הפנים לפי הבניין החדש
     const s = layout.main, hb = built.bases[s.b], t = peekInt || int;
-    const job = S.job('house8.int', { cfg, n: layout.n, hb, t }, () => buildInterior8(s, hb, t));
+    const fish = !!call('fishing', 'hasTrophy'); // קיר שיאים בסלון — רק כשיש מה לתלות
+    const job = S.job('house8.int', { cfg, n: layout.n, hb, t, fish }, () => buildInterior8(s, hb, t, fish));
     if (job.catch) job.catch(() => {});
     yield S.CLOSE;
     S.label('גאומטריה (Worker)');
@@ -315,7 +315,7 @@ export function createHouse8(env) {
     if (!S.sync) yield* S.warm(g);
     return { g, data, rooms, rings };
   }
-  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) });
+  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) + (call('fishing', 'hasTrophy') ? ':f' : '') });
   function mountInterior(V) {
     I = V.data;
     innerG = V.g; inner = V.rooms; marks = V.rings;
@@ -613,6 +613,8 @@ export function createHouse8(env) {
       return group;
     },
     group: () => group,
+    // הקיר ששמור לשיאי הדיג (כשבפנים): {x, y (רצפה), z, nx, nz, w} בעולם, או null
+    fishWall: () => (inside && I && I.fish ? { f: I.fish.f, x: cfg.origin[0] + I.fish.x, y: Y0 + I.fish.y, z: cfg.origin[1] + I.fish.z, nx: I.fish.nx, nz: I.fish.nz, w: I.fish.w } : null),
     // מצב
     levels: () => ({ ext, int, max: MAX_LEVEL }),
     level: (n) => levelOf(n),

@@ -17,7 +17,7 @@ const SB = { bottom: true }, SN = { nz: true }, FR = { nz: true, px: true, nx: t
 const rect = (r) => r.t === 'balcony' || r.t === 'terrace';
 
 // site — בניין מ-layout, hb — גובה הרצפה (מקומי), t — רמת הפנים
-export function buildInterior8(site, hb, t) {
+export function buildInterior8(site, hb, t, fishWall = false) {
   const fh = site.fh, nf = site.nf;
   const toL = (x, y) => [site.x0 + x, site.z0 + y];
   const floors = [], actions = [], seats = [], open = [], meshes = []; // רשת לכל קומה — מציירים רק את הקומה שבה נמצאים (ומה שרואים מבעד למדרגות)
@@ -36,7 +36,7 @@ export function buildInterior8(site, hb, t) {
     const trimC = t >= 4 ? 0xf6f3ea : woodC, trimK = t >= 4 ? S.paint : K.wood, rich = t >= 6;
     const hole = flights.find((q) => q.f === f - 1), up = flights.find((q) => q.f === f);
     const roomFloors = [], segs = [], boxes = [], lamps = [];
-    const X = { site, g, f, toL, y0, ih, B };
+    const X = { site, g, f, toL, y0, ih, B, fishWall: fishWall && f === 0 };
     const inR = (q, r) => q && q.x0 >= r.x0 - 0.01 && q.x1 <= r.x1 + 0.01 && q.y0 >= r.y0 - 0.01 && q.y1 <= r.y1 + 0.01;
     const holePoly = (q) => { const [a, b] = toL(q.x0, q.y0), [c, d] = toL(q.x1, q.y1); return [[a, b], [a, d], [c, d], [c, b]]; };
     const kidsRoom = (r) => r === g.kidsRoom;
@@ -113,6 +113,7 @@ export function buildInterior8(site, hb, t) {
       if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     for (const r of g.rooms) if (r.t === 'kitchen') kitchen(X, r, t, P, { boxes, Bk, lamps });
+    if (X.fishWall) X.fishRoom = pickFishRoom(X);
     for (const r of g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);
     for (const L of lamps) Bk.lamp(L[0], L[2], { w: 0.18, d: 0.18, h: 1.3, I: L[3], r: L[4], f, shape: false });
     // השטח הפנוי באמצע הסלון (לעמידת אורחים)
@@ -127,7 +128,8 @@ export function buildInterior8(site, hb, t) {
   // הכניסה: נקודת העמידה מבפנים מול הדלת
   const [ix, iz] = toL(site.doorX, site.D - 0.75);
   const fl = flights.map((q) => { const [ax, az] = toL(q.x0, q.y0), [bx, bz] = toL(q.x1, q.y1); return { f: q.f, x0: ax, z0: az, x1: bx, z1: bz, up: q.up, y0: hb + q.f * fh, rise: fh }; });
-  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb };
+  const fish = site.fishSpot || null; delete site.fishSpot;
+  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb, fish };
 }
 const floorsY = (hb, fh, nf) => Array.from({ length: nf }, (_, f) => hb + f * fh);
 
@@ -263,17 +265,42 @@ function kitchen(X, r, t, P, { boxes, Bk, lamps }) {
 }
 const at3 = (p, y) => [p[0], y, p[1]];
 
-// ---------- מה שעל הקירות ובפינות: תמונות, שעון, ציורי ילדים, ווים, מנורות קיר ----------
-const ART = new Set(['living', 'master', 'dining', 'office', 'entry', 'lounge', 'hall', 'library', 'game', 'hobby', 'gym', 'trophy']);
-function decorate(X, r, t, P, kids, lamps) {
-  const { B, g, y0, f, ih } = X, rich = t >= 6, fc = rich ? Pr.GOLD : hex(P.wood), fk = rich ? K.metal : K.wood;
-  // קטעי קיר פנויים בגובה העיניים: בלי פתחים ובלי רהיטים גבוהים
+// קטעי קיר פנויים בגובה העיניים: בלי פתחים ובלי רהיטים גבוהים
+function freeSpans(X, r) {
+  const { g } = X;
   const tall = (it) => it.h > 1.15 && it.k !== 'chand' && it.k !== 'rug' && !it.gone;
   const free = [];
   for (const s of r.sides) for (const [a, b] of spans({ ...s, holes: [...s.holes.map((h) => ({ ...h, a: h.a - (h.o ? 0.34 : 0.12), b: h.b + (h.o ? 0.34 : 0.12) })), ...g.items.filter((it) => it.room === r.i && tall(it) && s.near(it, 0.6)).map((it) => ({ a: s.u0(it) - 0.06, b: s.u1(it) + 0.06, lo: 0, hi: 9 })), ...(g.stairs && s.near(g.stairs, 0.6) ? [{ a: s.id === 'N' || s.id === 'S' ? g.stairs.x0 : g.stairs.y0, b: s.id === 'N' || s.id === 'S' ? g.stairs.x1 : g.stairs.y1, lo: 0, hi: 9 }] : [])] }, 1.15, 2.05, 0.45)) free.push({ s, a, b });
   free.sort((p, q) => q.b - q.a - (p.b - p.a));
+  return free;
+}
+
+// קיר השיאים של הדיג (fishing/life/trophy.js): הקטע הפנוי הרחב ביותר בקומת הכניסה — עם העדפה לסלון ולכניסה
+const FISH_ROOMS = { living: 0.5, entry: 0.25, hall: 0.2, dining: 0.15, lounge: 0.15, office: 0 };
+function pickFishRoom(X) {
+  let best = null, bs = 0;
+  for (const r of X.g.rooms) {
+    if (!(r.t in FISH_ROOMS)) continue;
+    const f = freeSpans(X, r)[0], w = f ? f.b - f.a - 0.12 : 0;
+    if (w < 0.85) continue;
+    const s = Math.min(w, 1.8) + FISH_ROOMS[r.t];
+    if (s > bs) { bs = s; best = r.i; }
+  }
+  return best;
+}
+
+// ---------- מה שעל הקירות ובפינות: תמונות, שעון, ציורי ילדים, ווים, מנורות קיר ----------
+const ART = new Set(['living', 'master', 'dining', 'office', 'entry', 'lounge', 'hall', 'library', 'game', 'hobby', 'gym', 'trophy']);
+function decorate(X, r, t, P, kids, lamps) {
+  const { B, g, y0, f, ih } = X, rich = t >= 6, fc = rich ? Pr.GOLD : hex(P.wood), fk = rich ? K.metal : K.wood;
+  const free = freeSpans(X, r);
   const take = (w, fn, y = 1.58) => { const q = free.find((e) => e.b - e.a >= w + 0.12); if (!q) return false; const u = (q.a + q.b) / 2; onWall(X, q.s, u, y, fn); const { s, a, b } = q; free.splice(free.indexOf(q), 1); for (const [c, d] of [[a, u - w / 2 - 0.12], [u + w / 2 + 0.12, b]]) if (d - c > 0.4) free.push({ s, a: c, b: d }); free.sort((p, o) => o.b - o.a - (p.b - p.a)); return true; };
   const seed = f * 31 + r.i * 5 + t;
+  // קיר השיאים של הדיג: בחדר שנבחר (pickFishRoom) — בלי תמונות על הקטע הזה
+  if (r.i === X.fishRoom && free.length) {
+    const w = Math.min(1.8, free[0].b - free[0].a - 0.12);
+    take(w, () => { const a = B.origin(0, 0, 0), b = B.origin(0, 0, 1); X.site.fishSpot = { f, x: a[0], y: y0, z: a[2], nx: b[0] - a[0], nz: b[2] - a[2], w, room: r.t }; }, 1.6);
+  }
   if (kids) {
     for (let i = 0; i < 4 + (t >> 1); i++) if (!take(0.32, () => Pr.kidDrawing(B, 0, 0, 0.006, 1, i + r.i, (i % 2 ? -1 : 1) * 0.07), 1.35 + (i % 3) * 0.17)) break;
     const n = r.sides.find((q) => q.id === 'N'); for (const [u, y, k] of [[0.18, 2.12, 1], [0.8, 2.2, 0.8], [0.5, 2.3, 0.6]]) { const uu = n.lo + (n.hi - n.lo) * u; if (!n.holes.some((h) => uu > h.a - 0.45 && uu < h.b + 0.45) && y < ih - 0.15) onWall(X, n, uu, y, () => { for (const [dx, dy, q] of [[-0.15, 0, 0.09], [0, 0.03, 0.13], [0.15, 0, 0.09]]) for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832, b = ((i + 1) / 12) * 6.2832; B.tri([dx * k, dy * k, 0.008], [(dx + Math.cos(a) * q) * k, (dy + Math.sin(a) * q) * k, 0.008], [(dx + Math.cos(b) * q) * k, (dy + Math.sin(b) * q) * k, 0.008], [0, 0, 1], 0xf8fbfc); } }); }

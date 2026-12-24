@@ -45,6 +45,8 @@ const forgot = {
     st.door = E.place(s.run || 'airport_terminal', 'foot') || me;
     if (!N) return;
     let g = N.get(st.who);
+    // נשאר לעמוד במקום האיסוף (יצאו לדרך לפני שהתיישב): יורד כאן, ליד הרכב — קודם "רוץ אחריו" שלח שני ק"מ חזרה
+    if (g && D(g, me) > 40) { if (g.rider) N.unride(st.who); N.despawn(st.who); g = null; }
     const rp = st.vid && carPoint(E, st.vid, 3.5, 6);
     if (!g && rp) { addPerson(E, { id: st.who, look: 'suit', char: 'client' }, { x: rp.x, z: rp.z, heading: rp.h }); g = N.get(st.who); }
     if (g && g.rider) N.unride(st.who);

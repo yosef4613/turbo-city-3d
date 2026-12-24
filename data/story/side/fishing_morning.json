@@ -1,0 +1,410 @@
+{
+ "id": "fish_morning",
+ "name": "הדג של הבוקר",
+ "giver": "ss_fish_eliyahu",
+ "summary": "ילד יושב כל בוקר ליד בריכת הדיג עם חוט וביסקוויט. הוא צריך דג אחד, בשביל סבא.",
+ "cast": {
+  "ss_fish_eliyahu": {
+   "name": "אליהו",
+   "short": "אליהו",
+   "role": "ילד בן תשע שיושב כל בוקר ליד בריכת הדיג",
+   "color": "#3a8fd0",
+   "voice": "Leda",
+   "style": "a stubborn, quiet nine year old boy, earnest and quick, unintentionally funny",
+   "gameVoice": {
+    "pitch": 230,
+    "range": 9,
+    "rate": 5.6,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "ילדותי",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.32,
+    "age": 9,
+    "build": {
+     "width": 0.86,
+     "belly": 0.0,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#3a281a"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#3a281a"
+    },
+    "beard": {
+     "style": "none",
+     "color": "#3a281a",
+     "length": 1.0
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.0
+    },
+    "outfit": {
+     "top": "sport_jacket",
+     "shirt": "#e8eef5",
+     "main": "#2f6fb5",
+     "trousers": "#2a2d33",
+     "trim": "#f1f1ee",
+     "shoes": "#2a1e16",
+     "kippah": "#1f2a44"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.0,
+     "energy": 0.7,
+     "gesture": "eager"
+    }
+   }
+  },
+  "ss_fish_saba": {
+   "name": "סבא פנחס",
+   "short": "סבא פנחס",
+   "role": "דייג זקן, סבא של אליהו",
+   "color": "#6b6f76",
+   "voice": "Algieba",
+   "style": "a gentle grandfather in his eighties, soft and hesitant at first, then quietly glad",
+   "gameVoice": {
+    "pitch": 110,
+    "range": 5,
+    "rate": 3.8,
+    "wave": "sine",
+    "vibrato": 0.2,
+    "timbre": "זקן, רך",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.68,
+    "age": 83,
+    "build": {
+     "width": 0.95,
+     "belly": 0.35,
+     "shoulders": 1.0
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "receding",
+     "color": "#dcd9d3"
+    },
+    "brows": {
+     "thick": 0.7,
+     "color": "#dcd9d3"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#eceae5",
+     "length": 1.5
+    },
+    "glasses": {
+     "style": "round",
+     "color": "#3a3226"
+    },
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.95
+    },
+    "outfit": {
+     "top": "suit",
+     "shirt": "#f6f4ee",
+     "main": "#24262c",
+     "trousers": "#2a2d33",
+     "trim": "#2a2b30",
+     "shoes": "#2a1e16",
+     "kippah": "#141414",
+     "long": true
+    },
+    "accessories": [
+     "hat",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.55,
+     "energy": 0.3,
+     "gesture": "storyteller"
+    }
+   }
+  }
+ },
+ "start": {
+  "at": {
+   "x": 1236.0,
+   "z": 1045.0,
+   "h": 0
+  },
+  "if": "@g:fish_morning_ready",
+  "hours": [
+   5,
+   10
+  ],
+  "hook": {
+   "char": "ss_fish_eliyahu",
+   "shout": {
+    "id": "ss_fish_morning.00",
+    "char": "ss_fish_eliyahu",
+    "text": "סליחה! אתה יודע לדוג? באמת לדוג?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_fish_morning.01",
+    "char": "ss_fish_eliyahu",
+    "text": "אני יושב פה כבר שבוע. הדגים צוחקים עליי."
+   },
+   {
+    "id": "ss_fish_morning.02",
+    "char": "yosef",
+    "text": "עם מה אתה דג?"
+   },
+   {
+    "id": "ss_fish_morning.03",
+    "char": "ss_fish_eliyahu",
+    "text": "עם ביסקוויט."
+   },
+   {
+    "id": "ss_fish_morning.04",
+    "char": "yosef",
+    "text": "מצאנו את הבעיה. ולמה דווקא דג?"
+   },
+   {
+    "id": "ss_fish_morning.05",
+    "char": "ss_fish_eliyahu",
+    "text": "סבא שלי היה בא איתי. עכשיו הוא אומר שאין לו כוח לצאת. אם אביא לו את הדג של הבוקר, אולי ירצה לראות איפה תפסנו."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "fish_catch",
+   "hint": "תפוס דג בבריכה בבוקר (05:00–10:00)",
+   "water": "pond",
+   "count": 1,
+   "hours": [
+    5,
+    10
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "talk",
+   "hint": "הראה לאליהו את הדג",
+   "lines": [
+    {
+     "id": "ss_fish_morning.06",
+     "char": "ss_fish_eliyahu",
+     "text": "רגע! תראה בסנפיר שלו. טבעת קטנה, מנחושת!"
+    },
+    {
+     "id": "ss_fish_morning.07",
+     "char": "yosef",
+     "text": "וחרוט עליה עוגן קטן."
+    },
+    {
+     "id": "ss_fish_morning.08",
+     "char": "ss_fish_eliyahu",
+     "text": "זה הסימן של סבא! הוא שם טבעות על דגים שהחזיר למים."
+    },
+    {
+     "id": "ss_fish_morning.09",
+     "char": "ss_fish_eliyahu",
+     "text": "את הדג הזה לא לוקחים. תשמור אותו בדלי עם מים, ובוא נקרא לסבא."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "drive_to",
+   "hint": "לך אל סבא פנחס, ליד הפארק",
+   "at": {
+    "x": 1268.0,
+    "z": 1040.0
+   },
+   "onFoot": true,
+   "radius": 10
+  },
+  {
+   "id": "s4",
+   "type": "talk",
+   "hint": "ספר לסבא על הטבעת",
+   "lines": [
+    {
+     "id": "ss_fish_morning.10",
+     "char": "ss_fish_saba",
+     "text": "טבעת נחושת... את זה אני עשיתי, בפלייר, על שולחן המטבח. לפני חמש שנים."
+    },
+    {
+     "id": "ss_fish_morning.11",
+     "char": "ss_fish_saba",
+     "text": "אמרתי לילד שאין לי כוח. האמת: פחדתי לשבת על המזח ולגלות שאין שם אף דג שמכיר אותי."
+    },
+    {
+     "id": "ss_fish_morning.12",
+     "char": "yosef",
+     "text": "יש אחד. והוא מחכה בדלי."
+    },
+    {
+     "id": "ss_fish_morning.13",
+     "char": "ss_fish_saba",
+     "text": "אם כך, לא נותנים לו לחכות. קח אותי."
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "drive_to",
+   "hint": "חזור עם סבא אל הבריכה",
+   "at": {
+    "x": 1236.0,
+    "z": 1045.0
+   },
+   "onFoot": true,
+   "radius": 10
+  },
+  {
+   "id": "s6",
+   "type": "choice",
+   "flag": "hands",
+   "q": "הדלי אצלך. מי מחזיר את הדג למים?",
+   "objective": "החלט מי מחזיר את הדג",
+   "options": [
+    {
+     "id": "boy",
+     "label": "אליהו, בפעם הראשונה בחייו",
+     "lines": [
+      {
+       "id": "ss_fish_morning.14",
+       "char": "ss_fish_eliyahu",
+       "text": "אני? הוא מחליק!"
+      },
+      {
+       "id": "ss_fish_morning.15",
+       "char": "ss_fish_saba",
+       "text": "שתי ידיים, נמוך, ולא לזרוק. נותנים לו ללכת."
+      },
+      {
+       "id": "ss_fish_morning.16",
+       "char": "ss_fish_eliyahu",
+       "text": "הלך! סבא, הוא הסתכל עליי!"
+      }
+     ]
+    },
+    {
+     "id": "saba",
+     "label": "סבא, שסימן אותו",
+     "lines": [
+      {
+       "id": "ss_fish_morning.17",
+       "char": "ss_fish_saba",
+       "text": "לך, חבר ותיק. נתראה בבוקר."
+      },
+      {
+       "id": "ss_fish_morning.18",
+       "char": "ss_fish_eliyahu",
+       "text": "סבא, הידיים שלך לא רועדות בכלל."
+      },
+      {
+       "id": "ss_fish_morning.19",
+       "char": "ss_fish_saba",
+       "text": "רק במטבח הן רועדות."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "type": "talk",
+   "hint": "דבר איתם",
+   "lines": [
+    {
+     "id": "ss_fish_morning.20",
+     "char": "ss_fish_eliyahu",
+     "text": "סבא, מחר בשש?"
+    },
+    {
+     "id": "ss_fish_morning.21",
+     "char": "ss_fish_saba",
+     "text": "בחמש וחצי. ואת הביסקוויט תשאיר בבית."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 300
+ },
+ "world": [
+  {
+   "code": "fish_bench",
+   "at": {
+    "x": 1241.0,
+    "z": 1047.0
+   },
+   "if": "done"
+  },
+  {
+   "npc": "ss_fish_eliyahu",
+   "at": {
+    "x": 1238.6,
+    "z": 1047.2,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "hands=boy"
+   ],
+   "say": [
+    {
+     "id": "ss_fish_morning.30",
+     "char": "ss_fish_eliyahu",
+     "text": "היום תפסתי שניים. והחזרתי שניים."
+    },
+    {
+     "id": "ss_fish_morning.31",
+     "char": "ss_fish_eliyahu",
+     "text": "סבא אומר שהידיים שלי טובות."
+    }
+   ]
+  },
+  {
+   "npc": "ss_fish_saba",
+   "at": {
+    "x": 1238.6,
+    "z": 1047.2,
+    "h": 0
+   },
+   "if": [
+    "done",
+    "hands=saba"
+   ],
+   "say": [
+    {
+     "id": "ss_fish_morning.32",
+     "char": "ss_fish_saba",
+     "text": "בוקר טוב, בחור. הדג שלנו עוד לא קם."
+    },
+    {
+     "id": "ss_fish_morning.33",
+     "char": "ss_fish_saba",
+     "text": "חמש וחצי. כל בוקר. מי היה מאמין."
+    }
+   ]
+  }
+ ]
+}

@@ -82,7 +82,7 @@ export function createPlaces(U, env) {
   function missionWantsF() {
     const a = safe('missions', 'active');
     if (!a) return false;
-    if (a.type === 'talk' || a.intro) return true;
+    if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
     return typeof a.objective === 'string' && /^F — /.test(a.objective);
   }
 

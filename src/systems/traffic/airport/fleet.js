@@ -174,9 +174,9 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
     if (loadStarted) return loadP;
     loadStarted = true;
     return (loadP = (rowsP || loadRows()).catch(() => null).then((rows) => {
-      if (rows) { finals = rows; loadDone = true; if (!started) paintDirty(ROWS); return null; }
+      if (rows) { finals = rows; loadDone = true; if (!started) paintDirty(ROWS); prime(); return null; }
       loadStarted = false; setFast(true); // בלי Worker / OffscreenCanvas — הלוגואים והציור כאן
-      return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); });
+      return startLoad(true).then(() => { setFast(false); if (!started) paintDirty(ROWS); prime(); });
     }));
   }
   // בבנייה (init — מסך הטעינה מוצג): כל שורות האטלס (בלי לוגואים) מצוירות, והאטלס עולה לכרטיס פעם אחת, עם מיפמפים.
@@ -185,7 +185,9 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   paintDirty(ROWS);
   const paintMs = Math.round(performance.now() - tPaint);
   if (pre) pre.rows = []; // ~13 מ"ב — כבר בקנבס
-  patcher.prime();
+  // השורות הגמורות בדרך (rowsP) — ההעלאה מחכה להן (preload): אחרת כל 18 המ"ב עולים פעמיים, בזמן שהכרטיס עסוק בהידור
+  const prime = () => { if (!patcher.uploaded()) patcher.prime(); };
+  if (!rowsP) prime();
 
   // ---------- החומרים ----------
   const uNight = { value: 0 };
@@ -626,7 +628,7 @@ void main() {
     },
     frame,
     liveries: () => TABLE.map((e) => e.id),
-    preload,
+    preload, prime,
     near,
     stats: () => ({ calls, tris: Math.round(tris) }),
     dispose() {

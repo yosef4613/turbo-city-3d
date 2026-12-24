@@ -48,7 +48,7 @@ export default function create() {
   let heads = null;
   let fire = null;
   let farCars = null;
-  let simT = 0, stepNo = 0, density = 1;
+  let simT = 0, stepNo = 0, density = 1, easeK = 1;
   let testMode = false;
   let fleetFn = null; // r4-gfx-inside2: הצי של טורבו — fn(target) מחזירה {type, color} כשחסר כלי צי, אחרת null
   const root = new THREE.Group();
@@ -127,7 +127,7 @@ export default function create() {
     // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
     const R = ctx.api('render');
     const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * hourMul() * dm * qm)));
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * easeK * hourMul() * dm * qm)));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -176,7 +176,7 @@ export default function create() {
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
-    a.zebRef = null; a.pushT2 = 0; a.oncT = 0; a.sqzT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
+    a.zebRef = null; a.giveN = 0; a.pushT2 = 0; a.oncT = 0; a.sqzT = 0; a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -681,6 +681,24 @@ export default function create() {
 
   // ---------- קיפאון ----------
   // אין רכב לידי בנתיב שמימין (לפני שנצמדים אליו)
+  // השחקן קרוב לפניי (לא באותו כיוון נסיעה), ואין אף אחד ב-9 המטרים שמאחוריי
+  function canGiveRoom(a) {
+    const fx = Math.sin(a.h), fz = -Math.cos(a.h), px = focus.x - a.x, pz = focus.z - a.z, al = px * fx + pz * fz;
+    if (al < 1 || al > a.len / 2 + 6.5 || Math.cos(a.h - focus.h) > 0.6) return false;
+    if (a.lane.kind !== 'road' && !(a.lane.kind === 'conn' && a.s < a.len / 2 + 1)) return false; // לא באמצע צומת: רק מי שהזנב שלו עוד על הרחוב שלו
+    const back = a.len / 2 + 9;
+    const behind = (x, z, half) => { const dx = x - a.x, dz = z - a.z, l = -(dx * fx + dz * fz); return l > 0 && l < back + half && Math.abs(dx * fz - dz * fx) < 2.6; };
+    for (let i = 0; i < others.length; i++) { const g = V().get(others[i].id); if (g && behind(g.x, g.z, others[i].len / 2)) return false; } // רכב שאינו של התנועה
+    const C = ctx.api('city'), slots = C && C.parkedSlots ? C.parkedSlots() : null; // מכוניות חונות
+    if (slots) for (let i = 0; i < slots.length; i++) if (behind(slots[i].x, slots[i].z, 2.4)) return false;
+    for (let i = 0; i < agents.length; i++) {
+      const o = agents[i]; if (o === a) continue;
+      const dx = o.x - a.x, dz = o.z - a.z, l = -(dx * fx + dz * fz);
+      if (l > 0 && l < back + o.len / 2 && Math.abs(dx * fz - dz * fx) < 3) return false;
+    }
+    for (let i = 0; i < pseudos.length; i++) if (pseudos[i].zeb && pseudos[i].lane === a.lane && pseudos[i].s < a.s && a.s - pseudos[i].s < back) return false; // מעבר חצייה תפוס
+    return true;
+  }
   function besideFree(a) {
     const cars = net.lanes[a.lane.right].cars;
     if (cars) for (let i = 0; i < cars.length; i++) if (Math.abs(cars[i].s - a.s) < (cars[i].len + a.len) / 2 + 4) return false;
@@ -853,6 +871,9 @@ export default function create() {
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
       if (a.reason === 'player' && a.v < 1 && a.jamT > 5 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5) a.sqzT = 4;
       else if (a.sqzT > 0) a.sqzT -= dt;
+      // אין מקום לעבור (צומת צר, אף מול אף): אחרי 7 שנ' נסוג כ-3 מ' ומשאיר לשחקן מקום לסיים את הפנייה — עד פעמיים, ורק כשפנוי מאחור
+      if (a.v > 3) a.giveN = 0;
+      else if (a.reason === 'player' && a.jamT > 7 && focus.mode === 'drive' && Math.abs(focus.v) < 1.5 && (a.giveN || 0) < 2 && !(a.revT > 0) && cadence(a, 60) && canGiveRoom(a)) { a.giveN = (a.giveN || 0) + 1; a.revT = a.kind === 'car' ? 2.4 : 3; a.revSteer = 0; }
       if ((a.yieldT > 0 || a.oncT > 0 || a.sqzT > 0) && a.lane.kind === 'road' && !a.ghost && (a.lane.right < 0 || (a.sqzT > 0 && besideFree(a)))) a.lat = Math.min(Math.max(a.lane.park ? 1.45 - (a.wid || 1.9) / 2 : 1.4, a.lat || 0), (a.lat || 0) + 0.8 * dt * 2); // ליד שורת חניה — רק עד המכוניות החונות
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
@@ -1021,6 +1042,8 @@ export default function create() {
   const api = {
     count: () => agents.length,
     density: () => density,
+    /** הקלה זמנית בפקק (ch1_road.js): פחות תנועה סביב השחקן. לא נשמר בשמירה. 1 = רגיל */
+    ease(k = 1) { easeK = Math.max(0.2, Math.min(1, k)); },
     setDensity(d) { if (Number.isFinite(d)) density = Math.max(0, Math.min(2, d)); },
     signal(nodeId, heading) {
       if (!net) return 'green';
@@ -1102,9 +1125,13 @@ export default function create() {
       V().setControls(vid, { brake: 1 });
       dropAgent(a, false);
     },
+    fleet: () => (transit && transit.fleet ? transit.fleet() : []), // האוניות והמעבורת עצמן ({kind, x, z, L}; לקריאה בלבד) — הסקיפר נותן להן זכות קדימה
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
+    // האוניות והמעבורת ליד הסירה של השחקן: {x,z,heading,len,w,v}
+    shipsNear(x, z, r, out) { return transit && transit.shipsNear ? transit.shipsNear(x, z, r, out) : out; },
+    boatAt: (x, z, pad) => !!(transit && transit.mooredAt && transit.mooredAt(x, z, pad)),
     boardBus(vid) {
       const a = byVid.get(vid);
       if (!a || !a.bus) return false;
@@ -1253,6 +1280,7 @@ export default function create() {
     },
     save: () => ({ density, t: r3(simT) }),
     load(s) {
+      easeK = 1;
       if (!s) return;
       if (Number.isFinite(s.density)) density = Math.max(0, Math.min(2, s.density));
       if (Number.isFinite(s.t)) simT = s.t;

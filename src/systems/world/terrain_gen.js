@@ -4,6 +4,8 @@
 // מתחת לכבישים (מסכת road) השטח שוקע מעט, כדי שהכביש של city לא "יינקב" בגבעות.
 import { seabedAt as heightAt } from '../../shared/terrain.js'; // בלי אי הדקל — יש לו רשת קרקע משלו (r4-island)
 
+import { tileSink, SITE } from '../../shared/homesite.js';
+
 const MAP = 4000;
 
 export function buildTile({ x0, z0, size, segs, sink = 0, skirt = 3 }, road, NA) {
@@ -17,6 +19,7 @@ export function buildTile({ x0, z0, size, segs, sink = 0, skirt = 3 }, road, NA)
   const pos = new Float32Array((NV + NP) * 3), nor = new Float32Array((NV + NP) * 3);
   let minY = Infinity, maxY = -Infinity;
   const cs = road ? MAP / NA : 1;
+  const site = x0 < SITE.ox + 40 && x0 + size > SITE.ox - 50 && z0 < SITE.oz + 40 && z0 + size > SITE.oz - 40; // בית השכן: מתחת לטבעת הקרקע שלו (site_ground.js)
   for (let j = 0; j <= S; j++) {
     for (let i = 0; i <= S; i++) {
       const k = j * (S + 1) + i, r = (j + 1) * R + (i + 1);
@@ -25,6 +28,7 @@ export function buildTile({ x0, z0, size, segs, sink = 0, skirt = 3 }, road, NA)
       const nx = -(ring[r + 1] - ring[r - 1]) / (2 * d), nz = -(ring[r + R] - ring[r - R]) / (2 * d);
       const l = Math.hypot(nx, 1, nz);
       if (sink && road && x >= 0 && z >= 0 && x < MAP && z < MAP && road[Math.floor(z / cs) * NA + Math.floor(x / cs)]) y -= sink;
+      if (site) y -= tileSink(x, z, d);
       pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
       nor[k * 3] = nx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = nz / l;
       if (y < minY) minY = y;

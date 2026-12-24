@@ -846,7 +846,7 @@ export function createGuard(host) {
     // נעלם: היה ואיננו — מיד; שער שדורש רכב ואין — אחרי כמה שניות
     if (seen.has(n.key)) { fix('vehicle-missing', () => replaceVehicle(M, n.key)); return; }
     const g = host.gate();
-    if (held('gateVehicle', !!g && g.need !== 'foot' && !g.vid, step, LIM.gateVehicle)) fix('vehicle-missing', () => replaceVehicle(M, n.key));
+    if (held('gateVehicle', !!g && g.need !== 'foot' && g.need !== 'ashore' && !g.vid, step, LIM.gateVehicle)) fix('vehicle-missing', () => replaceVehicle(M, n.key));
   }
 
   // ---------- שיחות וקולות ----------

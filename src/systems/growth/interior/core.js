@@ -18,7 +18,7 @@ import { createActionMarks } from '../../../shared/interior_surf.js';
 import { seeThrough } from '../../../shared/see_through.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
-import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
+import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 
 export const GARAGE_LAYER = 8;
 const IN_GAP = 0.7; // קו הסף מבפנים: מ' מהקיר (ההולך נעצר ב-0.27)
@@ -230,16 +230,16 @@ export function createInteriors(ctx, places) {
       buildMs = Math.round(performance.now() - t0);
       ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
       const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
-      ov.close(wait);
+      ov.close(wait); if (state !== 'in') return true; // יצאו כבר בזמן הפריימים הראשונים
       ctx.emit('growth:interior', { place: pl.id, stage: pl.stage, inside: true, ms: buildMs, tris: K.stats().tris });
       setTimeout(() => { if (state === 'in') toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד שולחן או כלי', 'garage', 5200); }, wait + 300);
       return true;
     } catch (e) {
       lastErr = e && e.message;
       ctx.warn && ctx.warn('מוסך — פנים: ' + lastErr);
-      restore(); leave(LOAD); LOAD.drop(); ov.close(0); state = 'out';
+      restore(); leave(LOAD); LOAD.fail(e); ov.close(0); state = 'out';
       call('player', 'setControlEnabled', true);
-      toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : 'אי אפשר להיכנס כרגע', 'garage');
+      toast(lastErr && lastErr.startsWith('אין עדיין') ? 'הפנים של המקום הזה עוד בבנייה' : enterSay(e), 'garage');
       return false;
     }
   }
@@ -297,7 +297,8 @@ export function createInteriors(ctx, places) {
   // הדלתות מבחוץ: אחת לכל פתח; נבנות מחדש כשהשלב (רשימת המקומות) משתנה
   let outDoors = [], outFor = null;
   const pose = { x: 0, z: 0, foot: true };
-  const wantedMsg = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  let hold = '', holdT = 0; // הדלת סגורה לרגע: משימה שעובדים בה ליד הדלת, שלא ייכנסו בטעות (כמו holdDoor של הבית)
+  const wantedMsg = () => (hold ? hold : (call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   // r5: שלב שנעשה ביד מחוץ לדלת — פותחים את התריס, מתדלקים, מרימים וסוחבים מטען ליד המוסך, או הולכים אל סצנה שלידו (g2: מתחילים צמוד לדלת): הפתח לא מגיב, ולא בולע את מי שעומד עליו
   const handsBusy = () => {
     const a = call('missions', 'active');
@@ -396,10 +397,12 @@ export function createInteriors(ctx, places) {
 
   return {
     step(dt) {
+      if (hold && (holdT -= dt) <= 0) hold = '';
       try { if (state === 'out') stepOut(dt); else if (state === 'in' && I) stepIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); }
     },
     frame(dt) { if (state === 'in' && I) { try { frameIn(dt); } catch (e) { ctx.warn && ctx.warn('מוסך — פנים: ' + (e && e.message)); } } },
     api: {
+      holdDoor(why) { hold = why || ''; holdT = 0.5; }, // קוראים בכל צעד; בלי קריאה חוזרת — נפתחת לבד
       inside: () => state === 'in',
       state: () => state,
       place: () => (curPlace && state === 'in' ? { id: curPlace.id, stage: curPlace.stage } : null),
