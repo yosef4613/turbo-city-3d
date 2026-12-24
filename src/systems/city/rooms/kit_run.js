@@ -280,7 +280,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     dispose(); try { offChoice && offChoice(); } catch { /* */ }
     onExit(doorId || 'main'); return true;
   }
-  function dispose() { people.dispose(); root.removeFromParent(); for (const s2 of screens) { if (s2.me) s2.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
+  function dispose() { for (const Q of ST) { Q.b.main.show(new Set(Q.S.rooms.map((r) => r.id))); for (const p of Q.props) p.me.visible = !p.me.hidden; } /* המבנה נשאר מוכן: המבט מבחוץ (see_through) מצלם אותו שלם */ people.dispose(); root.removeFromParent(); for (const s2 of screens) { if (s2.me) s2.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
 
   // ---------- לפני שמראים ----------
   const rm = to.room ? plan.roomOf.get(to.room) : null;
