@@ -1016,8 +1016,17 @@ export function createEngine(ctx, story, acts) {
     api('ui').fade(false, 500);
   }
 
+  // שעון לפי הדרך: timePer {mps, spare, min, max} — שניות לנהג איטי (mps מ/ש) מהמקום שבו יוסף עכשיו, ועוד spare. בלי מסלול — timeLimit הרגיל
+  function timed(s) {
+    const t = s && s.timePer; if (!t) return s;
+    try {
+      const p = readPos(), q = place(s.poi || s.at, 'road'), r = env().net.route({ x: p.x, z: p.z }, { x: q.x, z: q.z }); if (!r || r.length < 2) return s;
+      const X = (c) => (Array.isArray(c) ? c : [c.x, c.z]); let L = 0; for (let k = 1; k < r.length; k++) { const a = X(r[k - 1]), b = X(r[k]); L += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+      return { ...s, timeLimit: Math.min(t.max, Math.max(t.min, Math.ceil((L / t.mps + t.spare) / 15) * 15)) };
+    } catch { return s; }
+  }
   function enterStep(i) {
-    const s = eased(M.def, M.def.steps[i]);
+    const s = timed(eased(M.def, M.def.steps[i]));
     M.index = i;
     M.step = s;
     M.exited = false;
@@ -1783,7 +1792,9 @@ export function createEngine(ctx, story, acts) {
       if (!id || (M && M.id === id)) def = M ? M.def : null;
       if (!def && id) { const o = offers.find((x) => x.id === id); def = defOf(id) || (o && o.def) || null; }
       if (!def) return null;
-      const b = missionBrief(def, { placeName });
+      // שלב עם שעון לפי הדרך: בכרטיס — אותו זמן שעל המסך
+      const cur = M && M.def === def ? M : null, d2 = def.steps && def.steps.some((q) => q && q.timePer) ? { ...def, steps: def.steps.map((q, k) => (cur && cur.step && cur.index === k ? cur.step : timed(q))) } : def;
+      const b = missionBrief(d2, { placeName });
       if (M && M.def === def) { b.active = true; b.index = Math.max(0, M.index); }
       return b;
     },
