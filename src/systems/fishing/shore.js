@@ -190,7 +190,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     S.comeFrom = (rnd() - 0.5) * 2.4;
   }
   function bite() {
-    go('bite'); S.window = S.first ? 9 : BITE_SEC;
+    go('bite'); S.window = S.first ? 9 : BITE_SEC + (S.spot.water === 'shore' && api.gear.own('rod-stand') ? 1 : 0);
     sfx('bite', S.x, S.z, 1); fx.splash(S.hx, S.hy, S.hz, 0.5);
     ctx.emit('fishing:bite', { spot: S.spot.id, id: S.c.id });
   }
@@ -205,7 +205,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     api.lost(why, { id: S.c && S.c.id, fails: S.fails });
     say(LOST_TEXT[why] || LOST_TEXT.hook, 3.2); sfx('fishLost', S.x, S.z, 1); reelSound(false);
     if (fish) fx.splash(fish.group.position.x, S.hy, fish.group.position.z, 1);
-    if (back) { if (!engine.bait(S.bait).reuse && rnd() < (api.gear.own('box') ? 0.2 : 0.5)) useBait(S.bait); dropFish(); if (!api.gear.own(S.bait)) { toAim(); return; } go('wait'); S.w = 0; S.wait = waitFor({ tod: todOf(ctx.clock.tod), easy: S.first }); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; } else toAim();
+    if (back) { if (!engine.bait(S.bait).reuse && rnd() < (api.gear.own('box') ? 0.2 : S.spot.water === 'shore' && api.gear.own('coast-case') ? 0.35 : 0.5)) useBait(S.bait); dropFish(); if (!api.gear.own(S.bait)) { toAim(); return; } go('wait'); S.w = 0; S.wait = waitFor({ tod: todOf(ctx.clock.tod), easy: S.first }); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; } else toAim();
   }
   function landed() {
     go('land'); reelSound(false); S.landX = null;

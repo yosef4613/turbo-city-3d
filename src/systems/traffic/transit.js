@@ -18,6 +18,7 @@ import { HARBOR, TB, harborShipPaths, unberthTurn } from '../../shared/bigbridge
 import { addMooring, addPier, moorPart } from '../../shared/moorings.js'; // r6-moored
 
 const RAIL_DECK = 9;
+const PIER_FISH = [[854, 1093.9], [862, 1138.9], [876, 1183.9]]; // marina_2–4 ב-data/fishing/spots.json
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -772,7 +773,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
     // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
     for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
-    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()), (x, z, nx, nz, L, B) => { const d = L > 9 ? -1.7 : -1; for (const v of [-0.5, 0, 0.5]) for (const u of [-0.5, 0.5]) if (heightAt(x + nx * v * L - nz * u * B, z + nz * v * L + nx * u * B) > d) return false; return true; });
+    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = shipAtlas()), (x, z, nx, nz, L, B) => { const d = L > 9 ? -1.7 : -1; for (const v of [-0.5, 0, 0.5]) for (const u of [-0.5, 0.5]) if (heightAt(x + nx * v * L - nz * u * B, z + nz * v * L + nx * u * B) > d) return false; return true; }, PIER_FISH);
     marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
     marina.name = 'marina-boats';
     marinaGlass = new THREE.Mesh(B.glass, marinaMat(uTime, true));

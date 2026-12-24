@@ -435,7 +435,7 @@ export default function create() {
     const quick = performance.now() - st.upTap < 220;
     st.upTap = 0;
     const p = pose();
-    if (quick && !isOpen() && (!p || Math.abs(p.kmh || 0) < 5) && st.lastMode === 'play') phone.open();
+    if (quick && !isOpen() && (!p || Math.abs(p.kmh || 0) < 5) && st.lastMode === 'play' && !safe('fishing', 'busy')) phone.open(); // בדיג החצים בוחרים חכה ופיתיון; הטלפון — P
   }
 
   function resize() {
