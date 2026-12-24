@@ -193,7 +193,7 @@ const deliver = {
     }
     if (!st.mid && st.drop && D(p, st.drop) < st.d0 / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     const maxD = s.maxDamage ?? (s.fragile ? 75 : null);
-    if (maxD != null && st.dmg > maxD) return { fail: 'damage' };
+    if (maxD != null && st.dmg > maxD) return { fail: 'damage' }; // ההקלה בניסיון הבא — engine.js, eased
     if (st.alighting || !st.drop || (D(p, st.drop) <= r && (!(st.person || st.tow) || p.kmh < 16))) {
       // הנוסעים יוצאים מהרכב לפני שהצעד נגמר
       if (st.rd && !storyRiders.dropoff(M, s, st, E, dt)) { st.alighting = true; return null; }
@@ -240,7 +240,7 @@ const deliver = {
     }
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
-      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg))}%`;
+      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg * (s.hurt || 1)))}%`;
     }
     return o;
   },
@@ -429,6 +429,8 @@ const race = {
       const late = Math.max(0, Math.min(1, (ps / total - 0.6) / 0.2)), edge = lost ? -14 : 25 - 39 * late;
       // מי שכבר הפסיד ואיבד רגע בפנייה האחרונה: יריב שמוביל ב-40 מ' חייב להיות איטי בבירור מ-14 מ'/שנ', אחרת לא מדביקים אותו עד הקו
       const k = st.boat && s.mustWin && gap > edge ? (gap > 150 ? 0.6 : gap > 70 ? (lost ? 0.62 : 0.7) : lost && gap > 15 ? 0.68 : 0.8)
+        // נהג טוב פתח 200 מ' ולא היה מירוץ: בניסיון הראשון היריב מדביק (ובסוף נשאר קצת מאחור)
+        : st.boat && s.mustWin && !lost && gap < (late < 1 ? -15 : -35) ? (gap < -90 ? 1.5 : gap < -45 ? 1.35 : 1.2)
         : gap > 220 ? 0.75 : gap > 90 ? 0.86 : lost && gap > edge ? 0.88 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
       const out = r.drv.control(v, dt, r.base * k);
       E.api('vehicles').setControls(r.vid, out.controls);
@@ -577,7 +579,7 @@ const chase = {
   },
   objective(M, s, st, E) {
     if (st.mode === 'escape' && s.until !== 'reach') return s.objective + ' · ' + '★'.repeat(E.api('police').wanted() || 0);
-    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'` + (st.go ? '' : ' · התקרב — הוא עוד לא יצא'); }
+    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'` + (st.go ? '' : ' · סע אליו — המרדף מתחיל כשתתקרב'); }
     return s.objective;
   },
 };

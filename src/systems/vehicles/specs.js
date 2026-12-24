@@ -162,6 +162,23 @@ const T = {
     ],
     nav: { mast: [1.1, 0, 6.1], side: [1.54, 1.05, 2.7], stern: [-5.5, 0, 1.9] },
   },
+  // ---- סירות הדיג להשכרה במרינה (מכונה 85; quarry/vehicles/boats.js ‏console / sport, ‏074a_F3_fish3.js BOATS): "שחף", "אלבטרוס", וסירת המבחן ----
+  // fit — הציוד (mesh_fishing.js) · fore — מכאן קדימה סיפון חרטום סגור · name על הדופן — systems/fishing/sea/boats.js
+  seagull: {
+    q: 'F3-RB-A', name: 'סירת דיג "שחף"', kind: 'boat', seats: 3, mass: 1450, power: 120, vmax: 11.4, drive: 'rwd', mu: 1, gears: 1, colors: ['#f5f5f1'],
+    b: { L: 6, B: 2.4, fb: 0.9, draft: 0.42, turn: 0.66, fit: 'console', fore: 1.62, shape: { bow: 0.36, stern: 0.05, tr: 0.88, sheer: 0.35 }, lv: { hull: '#f5f5f1', stripe: '#1d6fa5', deck: '#d8d3c4', boot: '#7a2a24' } },
+    nav: { mast: [-0.55, 0, 3.12], side: [1.38, 0.9, 1.32], stern: [-2.7, 0.75, 1.36] },
+  },
+  albatross: {
+    q: 'F3-RB-B', name: 'סירת דיג "אלבטרוס"', kind: 'boat', seats: 5, mass: 2700, power: 260, vmax: 14.4, drive: 'rwd', mu: 1, gears: 1, colors: ['#1f3f66'],
+    b: { L: 7.4, B: 2.8, fb: 1.05, draft: 0.5, turn: 0.58, fit: 'cabin', fore: 1.95, shape: { bow: 0.34, stern: 0.05, tr: 0.88, sheer: 0.4 }, lv: { hull: '#1f3f66', stripe: '#e8e4d8', deck: '#e6e0d0', boot: '#7a2a24' } },
+    nav: { mast: [0.35, 0, 3.95], side: [1.75, 1.0, 1.55], stern: [-3.4, 0.85, 1.52] },
+  },
+  schoolboat: {
+    q: 'F3-SB-X', name: 'סירת המבחן', kind: 'boat', seats: 3, mass: 1400, power: 100, vmax: 10.4, drive: 'rwd', mu: 1, gears: 1, colors: ['#ffffff'],
+    b: { L: 5.8, B: 2.3, fb: 0.88, draft: 0.42, turn: 0.66, fit: 'console', school: true, fore: 1.56, shape: { bow: 0.36, stern: 0.05, tr: 0.88, sheer: 0.35 }, lv: { hull: '#ffffff', stripe: '#c43b2f', deck: '#d8d3c4', boot: '#2a2f35' } },
+    nav: { mast: [-0.55, 0, 3.1], side: [1.34, 0.86, 1.3], stern: [-2.6, 0.72, 1.34] },
+  },
 };
 
 // ---- r7-cars2: 32 דגמים נוספים מהמחצבה (CAR_T) — המידות מותאמות לרכב האמיתי שהוא הייחוס (CAR_REF: אורך, רוחב, גובה ובין הסרנים
@@ -519,6 +536,7 @@ export function catOf(k) {
   return t.cat || CAT0[k] || (t.kind === 'car' ? 'family' : 'work');
 }
 export const BOATS = ['motorboat', 'yacht', 'fishboat'];
+export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכרה בלבד (systems/fishing/sea)
 
 export function resolveType(type) {
   if (T[type]) return type;

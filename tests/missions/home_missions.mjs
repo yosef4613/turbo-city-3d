@@ -18,6 +18,8 @@ const h = await openGame({ dist: arg('dist') || undefined, quiet: !process.argv.
 const T = (fn, a) => h.ev(fn, a);
 const at = { h1: { from: 2, lv: 1, to: 2 }, h2: { from: 1, lv: 2, to: 4 }, h3: { from: 1, lv: 4, to: 7 } };
 await T(() => { const Q = window.__TC3D; Q.api('traffic').setDensity(0); Q.api('police').setEnabled(false); const M = Q.api('missions'); M.start('m02', { force: true }); window.__H.step(5); M.complete(); window.__H.step(300); });
+// דג אחד ביומן: ב-h2 הדג על השולחן, ונחום מזכיר אותו (h2.20, need: fish)
+await T(() => { const F = window.__TC3D.api('fishing'); if (F && F.land) F.land(F.engine().catchFish({ rod: 'rod-l1', bait: 'bait-bread', water: 'shore', zone: 'pier', easy: true }, Math.random), { water: 'shore' }); });
 // שורה בלי הקלטה מוצגת ככתובית בלבד (comms.js) — רושמים גם את הכתוביות
 await T(() => { const U = window.__TC3D.api('ui'), f = U.subtitle; window.__subs = []; U.subtitle = (who, text, ...r) => { window.__subs.push(text); return f.call(U, who, text, ...r); }; });
 for (const m of J.missions) {

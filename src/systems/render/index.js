@@ -156,7 +156,7 @@ export default function createRender() {
   const sunV = new THREE.Vector3(0, 1, 0);
   const shCam = new THREE.Vector3(1e9, 0, 0);
   let shSkipped = false, shAuto = true, shOwn = true;
-  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
+  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near, viewMax = Infinity;
   const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
   // סדר הציור (ראו DRAW למעלה): המחלקה נשמרת לכל רשת (WeakMap — בלי לגעת באובייקטים של מערכות אחרות)
@@ -336,7 +336,7 @@ export default function createRender() {
     const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
     const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
     // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
-    return viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k));
+    return Math.min(viewMax, viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k)));
   }
   function updateView(dt) {
     const V = ATMO.view.value;
@@ -893,6 +893,8 @@ export default function createRender() {
     camera: () => camera,
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
+    // המאגר שהסצנה מצוירת אליו (medium/high), או null — ישר למסך (low). מי שמצייר לחימום בלי זה מהדר תוכנית אחרת (core/interior_loader.js)
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     hasWebGL: () => !!renderer,
     // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
     keepGeometry: (g) => (keep ? keep.geometry(g) : g),
@@ -934,6 +936,8 @@ export default function createRender() {
     rainbow: () => Math.round(rainbow * 100) / 100,
     // גובה פני המים המצוירים מעל המפלס הרגוע (מ') — גל־העל של הסערה (water.js); 0 ביבשה ובמזג אוויר רגוע
     waveAt: (x, z, t = ctx.clock.t) => (water ? water.waveAt(x, z, t) : 0),
+    // כולל הגלים הקטנים: בדיוק פני המים שרואים (לדברים שצפים). depth — עומק המים שם
+    surfaceAt: (x, z, depth = 6) => (water && water.surfaceAt ? water.surfaceAt(x, z, depth, ctx.clock.t) : 0),
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     // צבעי השמיים של הרגע (שעה + מזג אוויר) לתוך צבעים קיימים — להשתקפות המזויפת בחלונות ובשלוליות (city), בלי טבלה נפרדת
@@ -957,6 +961,8 @@ export default function createRender() {
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
     setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
+    // תקרה לטווח הראייה ב-low (מ'), או null — בלי: בתוך בית שרואים ממנו את העיר רק דרך חלונות (home/n7)
+    setViewMax(m) { viewMax = Number.isFinite(m) && m > 0 ? m : Infinity; viewR = 0; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     // צילום אחד של הפנים מבחוץ (shared/see_through.js): מצויר לקנבס בתוך הפריים, לפני הציור הרגיל (שמוחק אותו) — אותן תוכניות
@@ -1082,7 +1088,7 @@ export default function createRender() {
       normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0', depthOnly: ctx.params.get('shcolor') !== '1' });
       variants = createVariants({ shadows, renderer, scene });
       // השתקפות המים — מעבר נפרד לפני הציור הראשי (water.js renderReflection): אחרי הווים של הצללים ושל העיר (city מוסיף את
       // שלו מאוחר יותר ורץ ראשון), ורק למצלמה הראשית
@@ -1147,6 +1153,8 @@ export default function createRender() {
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            setShColor: (on) => shadows.setColor(on),
+            sceneRT: () => (post && post.pipe ? post.composer.inputBuffer : null),
             setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)

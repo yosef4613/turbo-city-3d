@@ -151,3 +151,15 @@ export function statBars(spec, up, cfg) {
     kmh: Math.round(vmax * 3.6),
   };
 }
+
+// ניסיון מהסיפור: כל משימה של פרק נותנת חלק שווה, כך שבסוף הפרק מגיעים לפחות לסכום הזה (הדרגות: 300 · 900 · 2,000 · 4,000).
+// נספר מהמשימות שהסתיימו, ולכן גם שמירות ישנות מקבלות אותו, ומשחק חוזר לא נותן פעמיים. רק לדרגה הכללית, לא לבונוס של עבודה.
+export const STORY_XP = [0, 300, 900, 1400, 2000, 3000, 4000];
+/** done: Set של מזהים · chapters: Map מזהה → פרק */
+export function storyXp(done, chapters) {
+  const n = {}, all = {};
+  for (const [id, ch] of chapters) { all[ch] = (all[ch] || 0) + 1; if (done.has(id)) n[ch] = (n[ch] || 0) + 1; }
+  let xp = 0;
+  for (const ch of Object.keys(n)) xp += ((STORY_XP[ch] || 0) - (STORY_XP[ch - 1] || 0)) * (n[ch] / all[ch]);
+  return Math.round(xp);
+}

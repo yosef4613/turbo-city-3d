@@ -236,7 +236,10 @@ export function withMall(lm, { world, env, ctx }) {
 
   // ================= קנייה ופעולות =================
   const money = () => call('economy', 'money') || 0;
+  const fishItem = (shop, item) => (shop === 'fishing' ? call('fishing', 'shopItem', item) : null); // ציוד דיג: מה הוא עושה, ואם כבר יש או שאין מקום
+  const priced = (shop, it) => { const q = fishItem(shop, it[0]); return q && q.block ? `${it[0]} · ${q.note}` : `${it[0]} · ₪${it[1]}${q && q.note ? ` — ${q.note}` : ''}`; };
   function buy(shop, item, price, color) {
+    { const q = fishItem(shop, item); if (q && q.block) { toast(q.block === 'owned' ? `${item} — כבר בבעלותך` : `${item} — ${q.note}`, 'shop'); return false; } }
     const ok = call('economy', 'spend', price, 'mall:' + shop);
     if (ok) {
       bag.push({ shop, item, price });
@@ -263,11 +266,19 @@ export function withMall(lm, { world, env, ctx }) {
     } };
     return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => openMenu(id, () => shopMenu(id, name, rest)) }] : []);
   }
+  // "קרס וחכה": בראש התפריט — למכור את הדגים מהצידנית (fishing/life); הדגים עוברים אל הדלפק
+  function fishMenu(s, c) {
+    const gear = () => shopMenu(s.id, s.name, s.items);
+    const at = c.cx != null && T ? { group: T.group, x: c.cx, z: c.cz, y: 0, yaw: Math.atan2(c.x - c.cx, c.z - c.cz) } : null;
+    const fish = call('fishing', 'shopOptions', at) || [];
+    if (!fish.length) return gear();
+    return { title: s.name, opts: fish.concat([{ label: 'לקנות ציוד דיג', run: () => openMenu(s.id, gear) }]) };
+  }
   // תפריט קנייה (עם עמודים כשיש יותר מ-7 פריטים)
   function shopMenu(id, title, items, extra = [], page = 0, after = null) {
     const opts = [];
     const n = Math.ceil(items.length / PAGE), list = items.slice(page * PAGE, page * PAGE + PAGE);
-    for (const it of list) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); } });
+    for (const it of list) opts.push({ label: priced(id, it), run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); } });
     if (n > 1) opts.push({ label: page + 1 < n ? `עוד… (עמוד ${page + 2} מתוך ${n})` : 'חזרה לעמוד הראשון', run: () => openMenu(id, () => shopMenu(id, title, items, extra, (page + 1) % n, after)) });
     for (const e of extra) if (opts.length < 8) opts.push(e);
     return { title: n > 1 ? `${title} · עמוד ${page + 1}/${n}` : title, opts };
@@ -305,7 +316,7 @@ export function withMall(lm, { world, env, ctx }) {
       const c = svc('shop-' + s.id) || { x: s.x, z: (s.z0 + s.z1) / 2, r: 3 }; s.counter = { x: c.x, z: c.z };
       if (CATALOG[s.id] && CATALOG[s.id].wear) add('shop-' + s.id, c.x, c.z, 2.8, s.type === 'barber' ? `${s.name} — לבחור תספורת` : `לקנות ב${s.name.split(' — ')[0]}`, () => wearMenu(s.id, s.name, s.id));
       else if (s.type === 'bank') add('shop-' + s.id, c.x, c.z, 3.4, `${s.name} — לדלפק`, () => shopMenu(s.id, s.name, s.items, [{ label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${money()}`, 'coin') }, { label: 'נכסים למכירה בעיר', run: () => call('ui', 'openPhone', 'business') }]));
-      else add('shop-' + s.id, c.x, c.z, 2.8, `לקנות ב${s.name.split(' — ')[0]}`, () => shopMenu(s.id, s.name, s.items));
+      else add('shop-' + s.id, c.x, c.z, 2.8, `לקנות ב${s.name.split(' — ')[0]}`, () => (s.id === 'fishing' ? fishMenu(s, c) : shopMenu(s.id, s.name, s.items)));
     }
     // הגלריה העליונה: המלאי והמחירים מהקטלוג של העסקים (inside/catalog.js)
     for (const u of P.upper) {

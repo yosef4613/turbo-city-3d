@@ -32,15 +32,18 @@ export const JOBS = {
   'npc.all': async ({ look, lods }) => (await import('../systems/player/npc/build.js')).buildNpcAll(look, lods),
   // האטלס של ערכת החדרים (OffscreenCanvas; אין — אותו ציור בחוט הראשי)
   'rooms.atlas': async () => (await import('../systems/city/rooms/kit_atlas.js')).atlasPixels(),
-  // בית השכן: הפנים (קירות, רהיטים, אור אפוי) + נתוני ההליכה
-  'home.int': async ({ model }) => {
-    const [{ buildPlan }, { buildInterior }] = await Promise.all([import('../systems/home/plan.js'), import('../systems/home/interior.js')]);
-    return buildInterior(buildPlan(model));
+  // בית השכן (home/n7): קומה אחת מבפנים, אטלס הטקסטורות (פיקסלים), והרשת הקרובה מבחוץ — פענוח של קובצי data/home/n7_*.nv
+  'n7.floor': async ({ text }) => (await import('../systems/home/n7/interior7.js')).floorData(text),
+  'n7.tex': async ({ text }) => (await import('../systems/home/n7/interior7.js')).texData(text),
+  'n7.near': async ({ text }) => {
+    const [{ openPack }, { extGeometry }] = await Promise.all([import('../systems/home/n7/decode.js'), import('../systems/home/n7/exterior7.js')]);
+    const P = await openPack(text);
+    return { near: extGeometry(P, 'near'), glass: extGeometry(P, 'glass') };
   },
-  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה, own — כלי הבית שיוסף קנה)
-  'house8.int': async ({ cfg, n, hb, t, own }) => {
+  // בית השחקן: הפנים ברמת חוץ n ורמת פנים t (hb — גובה הרצפה, own — כלי הבית שיוסף קנה, fish — קיר השיאים של הדיג)
+  'house8.int': async ({ cfg, n, hb, t, own, fish }) => {
     const [{ computeLayout }, { buildInterior8 }] = await Promise.all([import('../systems/home/house8/layout.js'), import('../systems/home/house8/interior8.js')]);
-    return buildInterior8(computeLayout(cfg, n).main, hb, t, own);
+    return buildInterior8(computeLayout(cfg, n).main, hb, t, own, fish);
   },
   // בית השחקן מבחוץ (קנייה, הצצה): הרשת הקרובה, ו-far — גם הרחוקה. הגובה — השטח המשותף (shared/terrain.js), כמו world.heightAt
   'house8.ext': async ({ cfg, n, Y0, far }) => {

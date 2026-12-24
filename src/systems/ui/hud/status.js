@@ -139,15 +139,17 @@ export function createStatus(U) {
   }
 
   // ===== נכסים ועסקים =====
+  // המוסך של טורבו הוא הנכס הראשון (ממשימה 2). אין לו הכנסה לשעה
+  const garage = () => !!safe('economy', 'unlocked', 'garage');
   function refreshAssets() {
     S.assetsDirty = false; S.assetsAge = 0;
     const all = safe('economy', 'businesses') || [];
-    let n = 0, rate = 0;
+    let n = garage() ? 1 : 0, rate = 0;
     for (const b of all) if (b && b.owned) { n++; rate += b.income || 0; }
     if (n !== S.assets.n || rate !== S.assets.rate) {
       S.assets = { n, rate };
       asN.textContent = n ? (n === 1 ? 'נכס אחד' : n + ' נכסים') : 'אין נכסים עדיין';
-      asRate.replaceChildren(...(n ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
+      asRate.replaceChildren(...(rate ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
       assetsRow.classList.toggle('empty', !n);
     }
     if (S.expanded) renderList(all);
@@ -155,10 +157,11 @@ export function createStatus(U) {
   function renderList(all) {
     S.listAge = 0;
     const own = (all || safe('economy', 'businesses') || []).filter((b) => b && b.owned);
-    const key = own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
+    const mine = garage();
+    const key = (mine ? 'g|' : '') + own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
     if (key === S.listKey) return;
     S.listKey = key;
-    if (!own.length) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך נכסים — הרשימה בטלפון (P), ב"נכסים"' })); return; }
+    if (!own.length && !mine) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך נכסים — הרשימה בטלפון (P), ב"נכסים"' })); return; }
     const rows = own.slice(0, 5).map((b) => {
       const f = clamp(b.till / Math.max(1, b.cap), 0, 1);
       const bar = h('i'); bar.style.transform = 'scaleX(' + f.toFixed(3) + ')';
@@ -169,6 +172,7 @@ export function createStatus(U) {
         h('span', { class: 'wl-till', title: 'בקופה' }, bar),
       );
     });
+    if (mine) rows.unshift(h('div', { class: 'wl-row' }, h('span', { class: 'wl-dot', vars: { '--c': tok['tc-gold'] } }), h('span', { class: 'wl-name', text: 'המוסך של טורבו' })));
     if (own.length > 5) rows.push(h('div', { class: 'wl-more', text: 'ועוד ' + (own.length - 5) + '…' }));
     rows.push(h('div', { class: 'wl-foot', text: 'הפירוט המלא — בטלפון, ב"נכסים"' }));
     list.replaceChildren(...rows);

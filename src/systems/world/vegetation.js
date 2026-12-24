@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { heightAt, isWater } from '../../shared/terrain.js';
 import { TREE_TYPES, buildTreeGeometries, buildBushGeometry, buildReedGeometry, buildGrassGeometry, createLeafAtlas } from './trees.js';
+import { siteShrubs } from '../../shared/homesite.js';
 import { DECOR_KINDS, buildDecorGeometries, createDecor } from './decor.js';
 
 const MAP = 4000;
@@ -476,8 +477,16 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   };
   const lin = (c) => cTmp.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
   const BLOOM = ['oleander', 'bougain', 'oleanderW'].map((id) => DECOR_KINDS.findIndex((d) => d.id === id)).filter((k) => k >= 0);
+  const HEDGE = siteShrubs(), SCATTER = DECOR_KINDS.findIndex((d) => d.id === 'scatter'); // הגמר לאורך קירות בית השכן (homesite.js)
   function genShrubBlock(bx, bz) {
     const out = [];
+    for (let i = 0; i < HEDGE.length; i++) {
+      const [x, z, s, kind] = HEDGE[i]; if (Math.floor(x / SB) !== bx || Math.floor(z / SB) !== bz) continue;
+      const f = 0.88 + hash(i, 7, 6) * 0.22, y = groundY(x, z) - (kind === 2 ? 0.1 : 0.06);
+      lin(kind === 2 ? [0.92, 0.86, 0.74] : C.garden[i % C.garden.length]);
+      if (kind === 1) out.push(x, y, z, s, i * 2.4, f, f, f, K_DECOR + BLOOM[i % BLOOM.length]);
+      else out.push(x, y, z, s, i * 2.4, cTmp.r * f, cTmp.g * f, cTmp.b * f, kind === 2 ? K_DECOR + SCATTER : K_BUSH);
+    }
     const STEP = 7;
     for (let j = 0; j < SB / STEP; j++) for (let i = 0; i < SB / STEP; i++) {
       const gi = bx * 64 + i, gj = bz * 64 + j;

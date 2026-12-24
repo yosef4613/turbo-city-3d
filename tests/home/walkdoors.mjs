@@ -35,7 +35,7 @@ try {
       const face = (h) => { const p = P.position(); P.teleport(p.x, p.z, norm(h)); };
       const dOut = () => { const p = P.position(); return (p.x - S.x) * S.out[0] + (p.z - S.z) * S.out[1]; };
       if (P.mode() === 'drive') { P.exit(); T.step(90); }
-      P.teleport(S.x + S.out[0] * 5, S.z + S.out[1] * 5, norm(hIn)); T.step(20);
+      const from = D.from || 5; P.teleport(S.x + S.out[0] * from, S.z + S.out[1] * from, norm(hIn)); T.step(20);
       const far = D.amount ? D.amount() : 0;
       // F ליד הדלת — לא נכנסים
       await walk(() => dOut() < 1.4, 400); T.input.tap('action'); T.step(3); const viaF = D.inside(); const pr = prompt(); if (viaF) log.push('F הכניס');
@@ -60,7 +60,7 @@ try {
     };
     const H = T.api('home');
     window.__D = {
-      neighbor: () => { const N = H.neighbor, S = N.sill(); return { sill: S, inside: () => N.info().inside, amount: () => N.sill().amount, at: () => S.inside.at, into: [1, 0], outYaw: -Math.PI / 2, ipos: () => window.__nw(), iface: (y) => { const q = window.__nw(); H.walkTo(q.x, q.z, y, 'basement'); } }; },
+      neighbor: () => { const N = H.neighbor, S = N.sill(); return { from: 3.4, /* הגדר של החצר — 4 מ' מהדלת */ sill: S, inside: () => N.info().inside, amount: () => N.sill().amount, at: () => S.inside.at, into: [1, 0], outYaw: -Math.PI / 2, ipos: () => window.__nw(), iface: (y) => { const q = window.__nw(); H.walkTo(q.x, q.z, y, 'basement'); } }; },
       house8: () => { const S = H.sill(); return { sill: S, inside: () => !!H.info().inside, amount: () => H.sill().amount, at: () => H.sill().inside.at, into: [0, -1], outYaw: Math.PI, ipos: () => { const w = H.walker(); if (!w) return null; const o = window.__o8; return { x: w.x - o[0], z: w.z - o[1] }; }, iface: (y) => { const w = H.walker(); H.walkTo(w.x, w.z, y, 0); } }; },
       garage: (place, i) => { const I = T.api('growth').interior(), pl = I.places().find((p) => p.id === place), g = pl.gates[i]; return { sill: { x: g.sill.x, z: g.sill.z, out: g.out }, inside: () => I.inside(), busy: () => I.state() !== 'out' && I.state() !== 'in', at: () => g.inside.at, into: [0, 1], outYaw: 0, ipos: () => I.pos(), iface: (y) => { const q = I.pos(); I.walkTo(q.x, q.z, y, -0.05, q.y); } }; },
     };
@@ -71,7 +71,7 @@ try {
 
   const n1 = await run('neighbor', [], 10);
   ok('בית השכן: 10 כניסות ויציאות בהליכה', good(n1, 10), JSON.stringify(n1));
-  ok('בית השכן: הדלת נפתחת לבד כשמתקרבים, ואין "להיכנס" בהנחיה', n1.far === 0 && n1.open > 0.95 && !/להיכנס|לבקר/.test(n1.prompt), `${n1.far} → ${n1.open} · ${n1.prompt}`);
+  ok('בית השכן: הדלת נפתחת לבד כשמתקרבים, ואין "להיכנס" בהנחיה', n1.amount0 === 0 && n1.open > 0.95 && !/להיכנס|לבקר/.test(n1.prompt), `${n1.amount0} → ${n1.open} · ${n1.prompt}`);
   for (const lv of [1, 2, 3, 4, 5, 6, 7, 8]) {
     await page.evaluate((lv) => { const T = window.__TC3D; T.api('home').setLevels(lv, lv); T.step(5); }, lv);
     const n = lv === 8 ? 10 : 1, r = await run('house8', [], n);

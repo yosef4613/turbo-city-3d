@@ -409,6 +409,16 @@ function spawnGrey(E, M, pose) {
 }
 const talk = (E, M, s, id, kind) => { const ls = linesOf(s, id); if (ls.length) E.say(M, { kind, lines: ls }); };
 
+// כמה נשאר עד השוק לאורך הכביש. בקו ישר השוק נראה קרוב כבר מהצד השני של הנהר, ואז המרדף התחיל קילומטר לפני הסמטאות ונמשך 4 דקות
+function roadLeft(E, st, p) {
+  if (st.rlT != null && st.t0r - st.rlT < 40) { st.t0r++; return st.rl; }
+  st.rlT = st.t0r = 0;
+  const r = E.env().net.route({ x: p.x, z: p.z }, MARKET); let L = 0;
+  if (!r || r.length < 2) return (st.rl = D(p, MARKET));
+  const at = (q) => (Array.isArray(q) ? q : [q.x, q.z]);
+  for (let i = 1; i < r.length; i++) L += Math.hypot(at(r[i])[0] - at(r[i - 1])[0], at(r[i])[1] - at(r[i - 1])[1]);
+  return (st.rl = L);
+}
 function beginSpy(E, M, s, st) {
   // אותו רכב אפור מהנסיעה למרינה — אם הוא עוד כאן וקרוב, הוא ממשיך (לא צץ רכב חדש)
   if (SHADOW) {
@@ -427,18 +437,27 @@ function beginSpy(E, M, s, st) {
   try { E.api('vehicles').setLights(M.greyVid, true); } catch { /* */ }
   return true;
 }
+// איפה יוסף על הדרך של האפור (מטרים מההתחלה), או null כשהוא לא עליה. מחפשים סביב האפור: הדרך חוצה את עצמה
+function alongRail(R, p) {
+  let best = null, bd = 16;
+  for (let k = Math.max(0, R.st.s - 160); k <= Math.min(R.total, R.st.s + 260); k += 4) { const q = pointAlong(R.pts, k), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
 function beginFlee(E, M, s, st) {
-  if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.m13path = buildScene(E).P.pts; // לבודק במקשים: הדרך של האפור בסמטאות (לא על רשת הכבישים)
   const sc = buildScene(E);
   const V = E.api('vehicles'), g = V.get(M.greyVid);
   const P = sc.P;
   const c = (g && E.env().net.route({ x: g.x, z: g.z }, { x: P.pts[0][0], z: P.pts[0][1] })) || [];
   const lead = g ? smoothPath([[g.x, g.z], ...c.slice(1, -1), P.pts[0]].filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 2), 5) : [P.pts[0]];
   const pts = [...lead, ...P.pts.slice(1)];
+  if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.m13path = pts; // לבודק במקשים: כל הדרך של האפור, מהמקום שבו עקף (לא על רשת הכבישים)
   st.phase = 'mini_flee';
   try { V.setLights(M.greyVid, true); } catch { /* */ }
   st.rail = createRail(E, M.greyVid, pts, g ? g.heading : 0);
   st.off = st.rail.total - P.total; // אורך החיבור שלפני המסלול הקבוע
+  // האפור היה מאחור. הוא עוקף מאחורי החיתוך של המצלמה, וכשהשליטה חוזרת הוא כבר לפני יוסף.
+  // קודם: מי שהמשיך לנסוע ישר התרחק ממנו, האפור עצר "לחכות", והמשימה נכשלה ב"איבדת אותו"
+  { const me = alongRail(st.rail, E.pos()); if (me != null && st.rail.st.s < me + 16) st.rail.jump(Math.min(st.rail.total - 40, me + 16)); }
   st.far = 0; st.said = {};
   sfx(E, 'horn', 0.5);
   st.say16 = true;
@@ -507,17 +526,22 @@ const alley_chase = {
       if (!st.tail && !beginSpy(E, M, s, st)) return null;
       const g = V.get(M.greyVid);
       if (!g) { M.greyVid = null; st.tail = null; return null; }
-      st.tail.gap = st.hint ? 28 : 42;
+      // כבר הציצו: האפור משחק איתו — נצמד, נשאר מאחור, ושוב מתקרב — עד השוק
+      if (st.peek > 0) st.peek += dt;
+      st.tail.gap = st.peek > 0 ? (st.peek < 9 ? 15 : st.peek < 20 ? 62 : st.peek < 31 ? 20 : st.peek < 44 ? 50 : 26) : st.hint ? 28 : 42;
       st.tail.update(dt);
       const d = D(p, g);
       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
       if (!st.sc && D(p, { x: 1400, z: 1800 }) < 500) { st.sc = true; buildScene(E); }
-      // בדרך מהמרינה לשוק הוא רק מאחור; "תציץ" — כשמגיעים לעיר העתיקה. המרדף לא מתחיל לפני שהפתיח נגמר (ויוסף ברכב)
-      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
+      // "תציץ" — אחרי 36 שניות בדרך, גם ברמזור, כששבתאי סיים (road.json: "נשאר 42 מטר אחריך"); או בשוק, מה שקודם; המרדף עצמו — רק בעיר העתיקה, כי הסמטאות שם
+      const market = D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360);
+      if (p.vid && (st.drove || p.kmh > 15)) st.drove = (st.drove || 0) + dt;
+      if (!st.hint && calm && !E.busy(M) && (market || st.drove > 36)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
       if (!st.hint) return null;
-      if (!E.busy(M)) st.t += dt;
+      if (market && calm && !E.busy(M)) st.at = true; // הגיעו: מכאן הוא מבין שראו אותו
+      if (st.at && !E.busy(M)) st.t += dt;
       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
-      const look = st.t > 0 && keyDown(E, 'lookBack') && behind && d < 90;
+      const look = !st.peek && !E.busy(M) && keyDown(E, 'lookBack') && behind && d < 90;
       st.seen = clamp(st.seen + (look ? dt : -dt * 2), 0, 1);
       if (look) {
         if (!st.look) { st.look = createCam(E, { hud: true }); E.api('traffic').clearArea((p.x + g.x) / 2, (p.z + g.z) / 2, 14); }
@@ -527,7 +551,8 @@ const alley_chase = {
       if (st.seen > 0) showMeter('m13', { label: 'במראה', k: st.seen, color: '#4cd17b', hint: 'תחזיק עוד רגע' });
       else showMeter('m13', null);
       // ראה אותו — או שעבר זמן: הוא מבין שמאחר, עוקף ונחשף לבד
-      if (st.seen >= 0.9 || st.t > 25) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
+      if (st.seen >= 0.9 && !st.peek) { st.peek = 0.01; st.seen = 0; showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } if (!st.at) talk(E, M, s, 'm13.17', 'msg'); E.stepChanged(M); }
+      if (st.at && ((st.peek > 0 && st.t > 0.6) || st.t > 25)) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
       return null;
     }
     const sc = buildScene(E);
@@ -559,6 +584,9 @@ const alley_chase = {
     // נעלם מעבר לפינה? מחכה שיוסף יראה אותו שוב (שהאפור תמיד בתמונה)
     if (d > 24 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) v = Math.min(v, 4);
     if (st.easy) v *= 0.75;
+    // יוסף לפניו על אותה דרך (עקף, או קיצר): הוא לא מחכה אלא ממהר לעבור, ומרחוק ובלי שרואים — הוא כבר בפנייה הבאה
+    if ((st.meT = (st.meT || 0) - dt) <= 0) { st.meT = 0.3; const me = alongRail(R, p); st.ahead = me != null && me > R.st.s + 2 ? me - R.st.s : 0; }
+    if (st.ahead > 0) { v = 19; if (st.ahead > 45 && !lineClear(E.api('city'), p.x, p.z, g.x, g.z)) { R.jump(Math.min(R.total - 10, R.st.s + st.ahead + 40)); st.ahead = 0; } }
     if (!p.vid) v = d < 120 ? 4 : 0;
     // עוקף את העגלה, ולא נכנס ברכב של יוסף
     let lat = Math.abs(s0 - sc.cart.s) < 10 ? -1.7 * clamp((10 - Math.abs(s0 - sc.cart.s)) / 4, 0, 1) : 0;
@@ -589,7 +617,7 @@ const alley_chase = {
       if (D(p, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }) < 8 && s0 > P.sOf(AT.shortA) && s0 < P.sOf(AT.shortB)) { st.said.short = true; E.notify('קיצור הדרך של שוקי — עקפת חצי רובע!', { kind: 'ok', urgent: true }); }
     }
     showMeter('m13', { label: `האפור · ${Math.round(d)} מ'`, k: clamp(1 - d / 220), color: d < 60 ? '#4cd17b' : d < 140 ? '#f2b33a' : '#e5533d' });
-    st.far = d > (st.easy ? 320 : 230) ? st.far + dt : 0;
+    st.far = d > (st.easy ? 320 : 230) && !(st.ahead > 0) ? st.far + dt : 0;
     if (st.far > 9) return { fail: 'lost' };
     if (R.done()) TRIES = 0;
     if (R.done() && d < 45) beginEnd(E, M, s, st);
@@ -633,10 +661,10 @@ const alley_chase = {
     return false;
   },
   target(M, s, st, E) {
-    return st.phase === 'mini_spy' && !st.hint ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
+    return st.phase === 'mini_spy' && !st.at ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
   },
   objective(M, s, st) {
-    if (st.phase === 'mini_spy') return st.hint ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
+    if (st.phase === 'mini_spy') return st.hint && !st.peek ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
     if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';
     return 'הוא נתקע!';
   },

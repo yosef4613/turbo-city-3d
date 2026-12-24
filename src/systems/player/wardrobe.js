@@ -57,6 +57,8 @@ export const ITEMS = [
   it('brim-down', 'brim', 'steam', 'שוליים למטה מלפנים', 30, { outfit: { hatBrim: 'down' } }),
   it('brim-flat', 'brim', 'steam', 'שוליים ישרים', 30, { outfit: { hatBrim: 'flat' } }),
   it('brim-up', 'brim', 'steam', 'שוליים למעלה', 30, { outfit: { hatBrim: 'up' } }),
+  it('coat-fisher', 'over', 'prize', 'מעיל דייגים צהוב', 0, over('sport_jacket', '#d8a61c')),
+  it('cap-fisher', 'hat', 'prize', 'כובע דייג ירוק', 0, { acc: 'cap', outfit: { cap: '#2f5d46' } }),
   it('kippah-black', 'kippah', 'judaica', 'כיפת קטיפה שחורה', 0, { outfit: { kippah: '#101218' } }),
   it('kippah-navy', 'kippah', 'judaica', 'כיפת קטיפה כחולה', 45, { outfit: { kippah: '#16264a' } }),
   it('kippah-large', 'kippah', 'judaica', 'כיפה שחורה גדולה', 55, { outfit: { kippah: '#101218', kippahSize: 0.74 } }),

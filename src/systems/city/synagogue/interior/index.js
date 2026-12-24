@@ -20,7 +20,7 @@ import { ACTIONS } from '../../../../core/input.js';
 import { walkDoor } from '../../../../core/walkdoor.js';
 import { meshProxy } from '../../../../shared/mesh_proxy.js';
 
-export const SYN_LAYER = 12;
+export const SYN_LAYER = 15; // לא 10–12: השכבות של מפת הצל (render/shadows.js · CASCADE_LAYER) דלוקות על כל מי שמטיל צל, והעיר צוירה בתוך האולם · 14 — הצלילה
 const keyF = () => String((ACTIONS && ACTIONS.action && ACTIONS.action[0]) || 'KeyF').replace(/^Key/, ''); // בזמן ריצה בלבד
 const START_PITCH = 0.34;
 const BG = 'radial-gradient(ellipse at 50% 38%,#1d2f63 0%,#0d1838 52%,#050a1a 100%)';
