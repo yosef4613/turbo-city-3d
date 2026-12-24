@@ -818,7 +818,6 @@ export default function create() {
     // r6-cpu: המפה (Path2D של כל העיר) וגרף ה-GPS — מאחורי מסך הטעינה, ולא בפריים הראשון של המשחק (systems.prewarmAll
     // רץ אחרי שכל המערכות עלו, אז world.data כבר קיים). אם אין עדיין נתונים — כמו קודם, בפריים הראשון שיש
     async prewarm() {
-      if (!(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && st.openingP) st.openingP.then(() => U.opening && U.opening.prewarm()); // הסרט, בלי לעכב
       if (!hud || st.built) return null;
       const w = safe('world', 'data');
       if (!w) return null;
