@@ -1,6 +1,7 @@
 // כלי רכב — בונה גאומטריה: אוסף משולשים (בלי אינדקס) עם צבע לכל קודקוד, מסכת צבע (1 = צבע הרכב), מתכתיות/חספוס, וקבוצת אור.
 // כל חלקי הרכב מתמזגים לכמה גאומטריות בלבד (≤ 6 קריאות ציור לרכב).
 import * as THREE from 'three';
+import { free } from '../../shared/free.js';
 
 const _c = new THREE.Color();
 // צבע (hex / '#rrggbb') → [r,g,b] לינאריים
@@ -43,7 +44,7 @@ export class GeoBuilder {
   _grow(min) {
     let cap = Math.ceil(this.cap * 1.5) + 16;
     while (cap < min) cap = Math.ceil(cap * 1.5);
-    for (const [k, w] of LAYOUT) { const a = new Float32Array(cap * w); a.set(this['_' + k].subarray(0, this.n * w)); this['_' + k] = a; }
+    for (const [k, w] of LAYOUT) { const a = new Float32Array(cap * w); a.set(this['_' + k].subarray(0, this.n * w)); free(this['_' + k]); this['_' + k] = a; }
     this.cap = cap;
   }
   // המערכים בגודלם האמיתי (תצוגה, בלי העתקה)
@@ -223,6 +224,8 @@ export class GeoBuilder {
     for (const [k, w] of LAYOUT) this['_' + k].set(o['_' + k].subarray(0, o.n * w), this.n * w);
     this.n = m;
   }
+  // הבונה לא ישמש שוב
+  release() { for (const [k] of LAYOUT) free(this['_' + k]); }
   // kind: 'paint' (position, normal, uv, aPaint, aDoor, aAO) | 'detail' (color, aMR, aGrp) | 'plain' (aDoor, aTint)
   build(kind) {
     const n = this.n, cut = (k, w) => this['_' + k].slice(0, n * w);
