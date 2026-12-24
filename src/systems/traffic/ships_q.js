@@ -848,7 +848,8 @@ function mergeBob(items) {
 }
 // piers: [{ a:[x,z], b:[x,z], side normals }] — הרציפים של המרינה (world.areas pier_*); buoys: [[x, z, 'red'|'green'|'yellow']]
 // afloat(x, z, כיוון, L, B) — יש שם מים לסירה (r6-moored): המזחים ממשיכים אל החוף, וסירות היו קשורות על החול
-export function buildMarinaQ(piers, buoys, rng, atlas, afloat = () => true) {
+// lanes: [[x, z]] — עמדות דיג על המזח, הפנים צפונה: מולן לא קושרים סירה
+export function buildMarinaQ(piers, buoys, rng, atlas, afloat = () => true, lanes = []) {
   const cache = new Map();
   const typeGeo = (t, liv) => { const k = t + liv; if (!cache.has(k)) cache.set(k, buildShipQ(t, '', null, liv)); return cache.get(k); };
   const bodyI = [], glassI = [], farI = [];
@@ -877,8 +878,9 @@ export function buildMarinaQ(piers, buoys, rng, atlas, afloat = () => true) {
         if (rng() < 0.3) { s += B + 2.5; continue; } // מקום פנוי
         const liv = Math.floor(rng() * T.lv.length);
         if (!afloat(p.a[0] + ux * (s + B / 2) + nx * (p.hw + 0.8 + L / 2), p.a[1] + uz * (s + B / 2) + nz * (p.hw + 0.8 + L / 2), nx, nz, L, B)) { s += B + 2.2; continue; }
-        const geo = typeGeo(t, liv);
         const cx = p.a[0] + ux * (s + B / 2) + nx * (p.hw + 0.8 + L / 2), cz = p.a[1] + uz * (s + B / 2) + nz * (p.hw + 0.8 + L / 2);
+        if (lanes.some(([x, z]) => Math.abs(x - cx) < Math.abs(nz) * B / 2 + Math.abs(nx) * L / 2 + 1.4 && cz < z && cz > z - 14)) { rng(); rng2(); s += B + 2.2; continue; } // שאר הסירות נשארות כמו שהיו
+        const geo = typeGeo(t, liv);
         // החרטום אל הרציף: החרטום של המודל ל-‎−Z → מסובבים כך ש-‎−Z יפנה ל-‎(−n)
         const ang = Math.atan2(nx, nz);
         q.setFromAxisAngle(up, ang); m.compose(new THREE.Vector3(cx, 0.05, cz), q, one);

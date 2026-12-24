@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // צילומי הדיג: מריץ דיג שלם בתוך הדף (קלט וירטואלי, בלי ציור בדרך) ומצלם רק ברגעים שביקשו.
-// node tests/fishing/look.mjs <תיקייה> [--q=low] [--tod=12] [--at=841,1140] [--moments=aim,charge,fly,wait,shade,bite,fight,jump,net,lift,show,leave] [--rod=rod-l1] [--bait=] [--fish=FS-SE-03:1] [--ext=png]
+// node tests/fishing/look.mjs <תיקייה> [--q=low] [--tod=12] [--at=841,1140] [--moments=menu,aim,charge,fly,wait,shade,bite,fight,jump,net,lift,show,leave] [--rod=rod-l1] [--bait=] [--fish=FS-SE-03:1] [--ext=png]
 import fs from 'node:fs';
 import { launch, open } from './kit.mjs';
 const out = process.argv[2], A = Object.fromEntries(process.argv.slice(3).map((a) => a.replace(/^--/, '').split('=')));
@@ -20,10 +20,11 @@ await g.page.evaluate(([rod, bait, fish]) => {
   };
 }, [A.rod, A.bait, A.fish]);
 const run = (f, a) => g.page.evaluate(f, a), step = (s) => g.step(s, true);
-const want = (A.moments || 'aim,charge,fly,wait,shade,bite,fight,net,lift,show,leave').split(','), files = [];
+const want = (A.moments || 'menu,aim,charge,fly,wait,shade,bite,fight,net,lift,show,leave').split(','), files = [];
 const shot = async (n) => { if (!want.includes(n)) return; const f = `${out}/${n}.${A.ext || 'png'}`; await g.shot(f); files.push(f); console.log(n, JSON.stringify((await g.snap()).hud), ((Date.now() - t0) / 1000).toFixed(0) + 's'); };
 await g.at(x + 1, z); await g.ready(); await run(() => window.__fish.prep()); await step(0.5);
-await run(() => window.__fish.hold('action')); await step(0.1); await run(() => window.__fish.release('action')); await g.step(1.4); await shot('aim');
+await run(() => window.__fish.hold('action')); await step(0.1); await run(() => window.__fish.release('action')); await g.step(1.4); await shot('menu');
+if (await run(() => !!window.__TC3D.api('fishing').state().menu)) { await run(() => window.__fish.hold('action')); await step(0.1); await run(() => window.__fish.release('action')); await g.step(0.4); } await shot('aim');
 await run(() => window.__fish.hold('action')); await g.step(+(A.power || 0.85)); await shot('charge');
 await run(() => window.__fish.release('action')); await g.step(0.34); await step(0.02); await g.step(0.4); await shot('fly');
 await run(() => window.__fish.until('wait')); await g.step(1); await shot('wait');

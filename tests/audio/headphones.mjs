@@ -135,6 +135,7 @@ try {
     await until(() => window.__TC3D.state().audio.ctx === 'running');
     await exitCar(); await ev(async () => { const T = window.__TC3D; T.api('audio').pick('kol_turbo'); T.api('player').teleport(854.1, 1094, -Math.PI / 2); await T.api('fishing').load(); }); await wait(1500);
     let aim = false; for (let i = 0; i < 3 && !aim; i++) { await key('KeyF'); aim = await until(() => window.__TC3D.api('fishing').state().phase === 'aim', null, 5000); }
+    await wait(700); if (await ev(() => window.__TC3D.api('fishing').state().menu)) await key('KeyF'); // מסך הבחירה
     const st = () => ev(() => { const T = window.__TC3D; return { phase: T.api('fishing').state().phase, on: T.state().player.phones, by: T.api('audio').listening() }; });
     const s1 = await st(), l1 = await peak('radio', 1500);
     ok('עומדים לדוג במזח: האוזניות על הראש והרדיו נשמע', aim && s1.on && s1.by === 'headphones' && l1 > -50, { ...s1, dB: l1 });

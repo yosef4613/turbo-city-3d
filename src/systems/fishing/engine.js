@@ -53,6 +53,13 @@ export function createFishEngine({ species, gear }) {
     });
   }
   const speciesChances = (rod, bait, water, zone) => pct(speciesWeights(rod, bait, water, zone));
+  // הדג הראשון של שחקן חדש: רק מין ששומרים, לא קטן מדי ולא גדול מדי
+  const easyRows = (rows) => { const e = rows.filter((r) => r.q.keep && r.q.base >= 28 && r.q.base <= 60); return e.length ? e : rows; };
+  /** הסיכויים כמו שהם בהטלה הבאה (הלוח בזמן הדיג): species — אחוז לכל מין, מהגבוה לנמוך; size — [קטן, בינוני, גדול, שיא] */
+  function odds({ rod, bait, water, zone, easy = false }) {
+    const rows = speciesWeights(rod, bait, water, zone);
+    return { species: pct(easy ? easyRows(rows) : rows).sort((a, b) => b.pct - a.pct), size: easy ? [0, 100, 0, 0] : sizeChances(rod, bait, water) };
+  }
 
   const weightKg = (id, len) => { const q = byId.get(id); return q ? q.k * Math.pow(len / 100, 3) : 0; };
   const valueOf = (id, size, len) => { const q = byId.get(id); return q ? Math.max(8, Math.round((q.value * VAL[size] * len) / q.base)) : 0; };
@@ -72,7 +79,7 @@ export function createFishEngine({ species, gear }) {
   /** דג מהחוף או מהבריכה. easy — הדג הראשון של שחקן חדש: קטן או בינוני, ורק מין ששומרים */
   function catchFish({ rod, bait, water, zone, easy = false }, rnd) {
     let rows = speciesWeights(rod, bait, water, zone);
-    if (easy) { const e = rows.filter((r) => r.q.keep && r.q.base >= 28 && r.q.base <= 60); if (e.length) rows = e; }
+    if (easy) rows = easyRows(rows);
     let size = rollSize(sizeChances(rod, bait, water), rnd);
     if (easy) size = 1;
     return makeFish(pick(rows, rnd), size, rnd, water === 'pond' ? 12 : 7);
@@ -131,7 +138,7 @@ export function createFishEngine({ species, gear }) {
 
   return {
     SIZES, species: (id) => byId.get(id) || null, list: () => SP.slice(), speciesOf, rod: (id) => rods.get(id) || seaRods.get(id) || null, bait: (id) => baits.get(id) || null,
-    lvOf, baitFits, sizeChances, speciesChances, weightKg, valueOf, priceRange, catchFish, waitSec,
+    lvOf, baitFits, sizeChances, speciesChances, odds, weightKg, valueOf, priceRange, catchFish, waitSec,
     effDepth, seaWeights, seaOdds, seaWaitSec, seaSizeChances, seaCatch,
   };
 }

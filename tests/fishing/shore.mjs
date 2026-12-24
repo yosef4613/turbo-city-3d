@@ -15,7 +15,7 @@ async function part1() {
   let s = await g.snap();
   ok('הולכים לקצה: ההנחיה "לדוג כאן"', s.place === 'לדוג כאן', JSON.stringify(s.place));
   await g.ready(); // הטעינה של הקובץ (בדיקה: מחכים לה)
-  await g.press('KeyF'); await g.step(1); s = await g.snap();
+  await g.press('KeyF'); await g.step(1); ok('F פותח את מסך הבחירה', await g.page.evaluate(() => { const e = document.querySelector('.fh-tackle'); return !!e && !e.classList.contains('fh-hide'); })); await g.menuOff(); s = await g.snap();
   ok('F מתחיל: חכה ולחם במתנה, והוראה על המסך', s.phase === 'aim' && s.state.rod === 'rod-l1' && s.state.bait === 'bait-bread' && /להחזיק — ולעזוב/.test(s.hud || ''), s.hud);
   await g.down('KeyF'); await g.step(0.8); s = await g.snap(); ok('מחזיקים: "עכשיו לעזוב"', /עכשיו לעזוב/.test(s.hud || '')); await g.up('KeyF');
   s = await g.until('wait', 5); ok('הקרס עף ונוחת במים', s.phase === 'wait' && s.state.dist > 2, `${s.state.dist.toFixed(1)} מ׳`);

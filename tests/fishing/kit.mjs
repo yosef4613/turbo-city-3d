@@ -31,7 +31,9 @@ export async function open({ server, browser }, { query = '', w = 480, h = 270, 
     async ready() { await page.evaluate(() => window.__TC3D.api('fishing').load()); await g.step(0.2); },
     // מחכה לשלב: צעדים בתוך הדף עד שמגיעים אליו (או עד max שניות)
     async until(phase, max = 30) { g.time += await page.evaluate(([L, m]) => { const T = window.__TC3D, F = T.api('fishing'); let t = 0; while (t < m && !L.includes(F.state().phase)) { T.engine.loop.step(3, false); t += 0.05; } return t; }, [[].concat(phase), max]); return g.snap(); },
-    async cast(hold = 0.7) { await g.step(0.7); await g.down('KeyF'); await g.step(hold); await g.up('KeyF'); return g.until('wait', 5); },
+    // מסך הבחירה (חכה ופיתיון) פתוח בתחילת הדיג: F סוגר אותו
+    async menuOff() { if (await page.evaluate(() => !!window.__TC3D.api('fishing').state().menu)) await g.press('KeyF'); },
+    async cast(hold = 0.7) { await g.menuOff(); await g.step(0.7); await g.down('KeyF'); await g.step(hold); await g.up('KeyF'); return g.until('wait', 5); },
     // המאבק כמו שחקן סביר: מחזיק F, עוזב כשהמד מתקרב לאדום, ומטה נגד הדג. הצעדים רצים בדף עד שצריך להחליף מקש; המקשים אמיתיים
     async fight(max = 60) {
       let held = false, side = null;

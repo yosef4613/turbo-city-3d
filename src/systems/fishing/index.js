@@ -276,7 +276,7 @@ export default function create() {
     // שבאמצע ('shore', 'load') נשאר תפוס, אחרת "F לדוג כאן" מופיע מתחת ללוח הדיג
     hold(who) { if (who) { if (busy && busy !== who) return false; busy = who; } else if (busy !== 'shore' && busy !== 'load') busy = null; return true; },
     // ציוד
-    gear: gearApi, ownedItem, shopItem,
+    gear: gearApi, gearData: () => gear, ownedItem, shopItem,
     // צידנית, יומן, מכירה
     creel: () => G.creel.map((r) => ({ ...r, name: eng.species(r.id).name })), sell, quote, take, marketNote, price: (v) => payOf(gear.pay, v),
     // slow(spot) — פי כמה ההמתנה ארוכה כי דגו כאן הרבה (1 — רגיל); seaWait — קצב הנשיכות בים
@@ -290,7 +290,7 @@ export default function create() {
     // begin({ species, len, kg, rod, line?, from: {dist, cap?, wave?, storm?} }) → המאבק של fight.js (step בכל צעד)
     fight: {
       begin(o) {
-        const q = eng.species(o.species) || {}, r = eng.rod(o.rod) || {}, F = o.from || {}, strong = own('line-strong') ? 1.25 : 1;
+        const q = eng.species(o.species) || {}, r = eng.rod(o.rod) || {}, F = o.from || {}, strong = /^FS-SE/.test(o.species) && own('line-salt') ? 1.4 : own('line-strong') ? 1.25 : 1;
         return createFight({ kg: o.kg, pow: q.sea ? q.sea.pow : 1, line: (o.line || r.line || r.power || 2) * strong, reelSpeed: r.reelSpeed, dist: F.dist, cap: F.cap || r.cap || (r.throw ? r.throw * 2 + 14 : 60), wave: F.wave, storm: F.storm, easy: o.easy, shore: !!r.power, reef: o.species === 'FS-SE-05' && !!F.reef, rnd: ctx.rng('fight').next });
       },
     },
