@@ -394,11 +394,15 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   let ls = scene;
   if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
-  for (const [o, m] of mats.values()) {
-    const p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
+  for (const pair of mats.values()) {
+    const [o, m] = pair, p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
     const rt0 = renderer.getRenderTarget();
     if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
     try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
+    // render מנרמל את הבובה לפני הקומפילציה (variants.visit: צבע מופעים לבן, חומר לפי סוג הרשת) ורושם ב-userData המשותף שהרשת מוכנה.
+    // בלי להעביר את זה לרשת עצמה היא מצוירת בלי הצבע: תוכנית אחרת מזו שחוממה, שמתקמפלת באמצע המשחק
+    if (p.instanceColor && !o.instanceColor) o.instanceColor = p.instanceColor;
+    pair[1] = p.material;
     yield GAP;
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
