@@ -36,6 +36,7 @@ function fits(b, E, M) {
   if (c.not) { const v = E.vehicle(E.pos().vid); if (v && [].concat(c.not).includes(v.type)) return false; }
   if (c.dist && !(M.st.road.d0 >= c.dist)) return false; // רק בדרך ארוכה
   if (c.flag && !E.flag(c.flag)) return false;
+  if (c.done && !E.api('missions').isDone(c.done)) return false; // מי שעוד לא הכרנו לא מתקשר
   if (c.yoni != null && yoniHere(E) !== c.yoni) return false;
   return true;
 }
@@ -97,11 +98,17 @@ function startShow(R, M, E, b) {
 }
 // האירוע חי גם אחרי שהשלב נגמר (עד שמתרחקים ממנו) — בלי קפיצה מול העיניים
 const TAIL = new Set();
+// "רואים" = לפני השחקן, ובלי בניין באמצע (הכבאית של m21 הוכרזה כשהיא מאחורי בניין). מי שבא מאחור ועוקף — נראה כשהוא צמוד
+function seen(E, L, p, near) {
+  if (!L.S.at || near < 22) return true;
+  const q = L.S.at(), f = (q.x - p.x) * Math.sin(p.heading) - (q.z - p.z) * Math.cos(p.heading); if (f < near * 0.3) return false;
+  try { const C = E.api('city'), dy = 0.3; return !(C && C.raycast && C.raycast({ x: p.x, y: (p.y || 0) + 1.6, z: p.z }, { x: (q.x - p.x) / near, y: dy / near, z: (q.z - p.z) / near }, near - 3)); } catch { return true; }
+}
 function showTick(R, M, E, p, dt) {
   const L = R.live; if (!L) return;
   L.t += dt;
   const near = L.S.at ? D(p, L.S.at()) : 0;
-  if (!L.saw && near < (L.b.see || 75)) { L.saw = true; if (L.b.lines && L.b.lines.length) say(M, E, L.b, L.b.lines); }
+  if (!L.saw && near < (L.b.see || 75) && seen(E, L, p, near)) { L.saw = true; if (L.b.lines && L.b.lines.length) say(M, E, L.b, L.b.lines); }
   const end = L.S.tick(dt, { near, saw: L.saw });
   if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
   L.min = Math.min(L.min ?? 1e9, near);
@@ -168,7 +175,7 @@ export const HOOKS = {
         const b = x.b;
         if (x.done || b.on || b.sec != null) continue;
         if (b.phase && b.phase !== a.phase) continue;
-        if ((still || cops) && (b.show || b.fork)) break; // אירוע שרואים — רק כשנוסעים, ובלי משטרה מאחור
+        if ((still || cops) && (b.show || b.fork)) continue; // אירוע שרואים — רק כשנוסעים, ובלי משטרה מאחור. הוא מחכה, והשיחות שאחריו לא
         if (!fits(b, E, M)) continue;
         const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
         if (!due) break; // לפי הסדר
