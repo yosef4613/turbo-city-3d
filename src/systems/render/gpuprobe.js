@@ -8,8 +8,12 @@
 // ‏&probepasses — רק זמן הכרטיס של כל מעבר לחוד (צל לכל שכבה, השתקפות, הסצנה, כל שלב של העיבוד), בפריים אחד: כ-15 שנ' לנקודה.
 // ‏&probescene — הסצנה עצמה (tc-scene) לפי קבוצות ציור: חזיתות, קרקע, צמחייה, רכבים… שאילתה לכל רצף, לא מקוננות. שלוש פעמים:
 //   כרגיל · רק קודקודים (חיתוך לפיקסל אחד: כל הגאומטריה, בלי פיקסלים) · בלי MSAA. ההפרש בין השתיים הראשונות = מחיר הפיקסלים.
+// ‏ופעם רביעית אחרי עבודת מילוי: הכרטיס עסוק בה בזמן שהמעבד מכין את הפריים, ולכן שום שאילתה לא סופרת המתנה למעבד. קבוצה
+//   שיורדת שם לכמעט אפס — הייתה המתנה, לא ציור. ולכל גרסה: זמן המעבד בשלושת חלקי הפריים. ‏&probefill=N — כמה מילוי (12).
 // הדוח נשמר אחרי כל נקודה. מעט זיכרון — נקודה אחת בכל הרצה (‏&probespots=s4).
 // לא יחד עם ?diag (שתי מדידות TIME_ELAPSED באותו זמן — שגיאת GL).
+
+import * as THREE from 'three';
 
 // נקודות הצילום הכבדות (tests/shots/shots.json): מקום ומבט יחסית ל-POI, השעה ביום ובלילה
 export const PROBE_SPOTS = [
@@ -57,6 +61,7 @@ export const PROBE_VARIANTS = [
   { id: 'shcolor', name: 'לפי מעבר, כשהצל כותב גם צבע (כמו עד 2.1)', passes: true, shColor: true },
   { id: 'scene', name: 'הסצנה לפי קבוצות', passes: true, groups: true, only: 'probescene' },
   { id: 'scenev', name: 'הסצנה לפי קבוצות, רק קודקודים', passes: true, groups: true, verts: true, only: 'probescene' },
+  { id: 'scenef', name: 'הסצנה לפי קבוצות, אחרי מילוי (בלי המתנות למעבד)', passes: true, groups: true, fill: true, only: 'probescene' },
   { id: 'scene0', name: 'הסצנה לפי קבוצות, בלי MSAA', passes: true, groups: true, pipe: { msaa: 0 }, only: 'probescene' },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
 ];
@@ -217,7 +222,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
   }
   // probescene: החלפה של קבוצת ציור בתוך הסצנה סוגרת שאילתה ופותחת חדשה. הסדר של opaqueSort שומר כל קבוצה ברצף
   const drawBuf = renderer.renderBufferDirect, blit = gl.blitFramebuffer, groupOf = new WeakMap();
-  let inScene = false, box = null;
+  let inScene = false, box = null, visits = 0, tOpen = 0, tRT = 0, tFirst = 0;
   function groupName(o, m) {
     const e = groupOf.get(o); if (e && e.m === m) return e.n;
     let top = o; while (top.parent && !top.parent.isScene) top = top.parent;
@@ -228,6 +233,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
   function groups(on, verts) {
     if (!on) { renderer.renderBufferDirect = drawBuf; gl.blitFramebuffer = blit; if (box) { box.scissorTest = false; box.scissor.set(0, 0, box.width, box.height); box = null; } return; }
     renderer.renderBufferDirect = function (cam, sc, geo, m, o, grp) {
+      if (inScene && !tFirst) tFirst = performance.now();
       if (active && inScene) {
         const n = 'סצנה: ' + groupName(o, m);
         if (active.pass !== n) { stop(); start(n); }
@@ -241,13 +247,29 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     gl.blitFramebuffer = function (...a) { if (active && inScene) { stop(); start('סצנה: איחוד הדגימות (MSAA)'); } blit.apply(gl, a); };
     if (verts) { const rt = hooks.sceneRT && hooks.sceneRT(); if (rt) { box = rt; rt.scissorTest = true; rt.scissor.set(0, 0, 1, 1); } }
   }
+  // עבודת מילוי לכרטיס, לפני הפריים
+  const FILL = 'מילוי (לא חלק מהפריים)', FILL_N = Number(params.get('probefill')) || 12;
+  let fill = null;
+  function filler() {
+    if (!fill) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+      const m = new THREE.ShaderMaterial({ name: 'tc-probe-fill', depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+        fragmentShader: 'void main() { vec4 a = gl_FragCoord * 0.001; for ( int i = 0; i < 256; i ++ ) a = a * a.yzwx + 0.37; gl_FragColor = fract( a ); }' });
+      const s = new THREE.Scene(), o = new THREE.Mesh(g, m); o.frustumCulled = false; s.add(o); s.matrixWorldAutoUpdate = false;
+      fill = { s, c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt: new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false }), g, m };
+    }
+    const was = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
+    setRT.call(renderer, fill.rt); start(FILL);
+    for (let i = 0; i < FILL_N; i++) renderer.render(fill.s, fill.c);
+    stop(); setRT.call(renderer, was); renderer.autoClear = ac;
+  }
   const passName = (rt) => (!rt ? 'קנבס' : `${(rt.texture && rt.texture.name) || rt.name || 'מאגר'} ${rt.width}×${rt.height}`);
   function split(on) {
     if (!on) { renderer.setRenderTarget = setRT; return; }
     target = renderer.getRenderTarget();
     renderer.setRenderTarget = function (rt, a, b) {
       setRT.call(renderer, rt, a, b);
-      if (active && (rt || null) !== target) { stop(); target = rt || null; inScene = !!target && target.texture && target.texture.name === 'tc-scene'; start(passName(target)); }
+      if (active && (rt || null) !== target) { stop(); target = rt || null; inScene = !!target && target.texture && target.texture.name === 'tc-scene'; if (inScene && !visits++) tRT = performance.now(); start(inScene && cur && cur.variant.groups ? (visits === 1 ? 'סצנה: הקמה, ניקוי ורשימת הציור' : 'סצנה: עד הציור הראשון') : passName(target)); }
     };
   }
   // מיד לפני פקודות הציור (מפת הסביבה, הצל, הסצנה, post): מסתירים רשתות ופותחים שאילתה
@@ -261,14 +283,17 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     }
     if (ext && !active) {
       if (v.passes) split(true);
+      if (v.fill) filler();
+      visits = 0; tFirst = tRT = 0; tOpen = performance.now();
       if (v.groups) groups(true, v.verts);
       if (v.passes && state === 'measure') cur.frames++;
-      start(v.passes ? passName(target) : '');
+      start(v.passes ? 'לפני היעד הראשון (מעבד)' : '');
     }
   }
   // אחרי הציור: סוגרים את השאילתה ומחזירים את הרשתות
   function end() {
     stop();
+    if (cur && state === 'measure' && cur.variant.passes && tRT) { const c = cur.cpu, t = performance.now(); c[0] += tRT - tOpen; c[1] += Math.max(0, tFirst - tRT); c[2] += tFirst ? t - tFirst : 0; }
     if (renderer.setRenderTarget !== setRT) split(false);
     if (renderer.renderBufferDirect !== drawBuf) groups(false);
     inScene = false;
@@ -300,7 +325,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (state === 'variant') {
       const v = VARS[vi];
       applyVariant(v, true);
-      cur = { variant: v, gpu: [], wall: [], passes: {}, frames: 0, count: {} };
+      cur = { variant: v, gpu: [], wall: [], passes: {}, frames: 0, count: {}, cpu: [0, 0, 0] };
       phaseT = 0; state = 'settle';
       const r = runs[ri];
       status(`בדיקת GPU: ${r.spot.name} (${r.when}) — ${v.name}\nנקודה ${ri + 1}/${runs.length} · גרסה ${vi + 1}/${VARS.length}`);
@@ -318,7 +343,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
       // תוצאות השאילתות מגיעות באיחור של כמה פריימים
       if (ext && pending.some((p) => p.rec === cur) && phaseT < 1) return;
       const v = cur.variant;
-      results[results.length - 1].rows.push({ id: v.id, name: v.name, gpu: med(cur.gpu), wall: med(cur.wall), n: cur.gpu.length || cur.wall.length, passes: v.passes && cur.frames ? Object.entries(cur.passes).map(([k, t]) => [k, t / cur.frames, ...(cur.count[k] || []).map((n) => n / cur.frames)]).sort((a, b) => b[1] - a[1]) : null });
+      results[results.length - 1].rows.push({ id: v.id, name: v.name, gpu: med(cur.gpu), wall: med(cur.wall), n: cur.gpu.length || cur.wall.length, passes: v.passes && cur.frames ? Object.entries(cur.passes).map(([k, t]) => [k, t / cur.frames, ...(cur.count[k] || []).map((n) => n / cur.frames)]).sort((a, b) => b[1] - a[1]) : null, cpu: v.passes && cur.frames ? cur.cpu.map((t) => t / cur.frames) : null });
       applyVariant(v, false);
       cur = null;
       vi++;
@@ -346,7 +371,8 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
         if (x.id === 'base2') { L.push(`  (הבסיס בהתחלה ${f1(bv(base))}, בסוף ${f1(bv(base2))})`); continue; }
         if (PROBE_VARIANTS.find((q) => q.id === x.id).passes) {
           if (!x.passes || !x.passes.length) continue;
-          L.push(`  ${x.name} — מ"ש לפריים בממוצע, סך הכול ${f1(x.passes.reduce((n, p) => n + p[1], 0))} (פריים ${f1(x.wall)}):`);
+          L.push(`  ${x.name} — מ"ש לפריים בממוצע, סך הכול ${f1(x.passes.reduce((n, p) => n + (p[0] === FILL ? 0 : p[1]), 0))} (פריים ${f1(x.wall)}):`);
+          if (x.cpu && x.cpu[2]) L.push(`      מעבד: עד היעד הראשון ${x.cpu[0].toFixed(2)} · משם עד הציור הראשון (רשימה, מיון, צל) ${x.cpu[1].toFixed(2)} · שליחת הציור והעיבוד ${x.cpu[2].toFixed(2)}`);
           for (const [k, t, c, n] of x.passes) if (t >= 0.05) L.push(`      ${k}: ${t.toFixed(2)}${c ? ` (${c.toFixed(0)} קריאות, ${(n / 1000).toFixed(0)}k משולשים)` : ''}`);
           continue;
         }
@@ -383,6 +409,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     dispose() {
       for (const o of hidden) o.visible = true;
       if (overlay) { overlay.remove(); overlay = null; }
+      if (fill) { fill.rt.dispose(); fill.g.dispose(); fill.m.dispose(); fill = null; }
       for (const q of pool) { try { gl.deleteQuery(q); } catch { /* */ } }
     },
   };
