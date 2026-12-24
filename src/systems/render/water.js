@@ -16,6 +16,7 @@
 //   ב-low (ובלי מים קרובים) — בלי מעבר ציור: קו רקיע משוער לכיוון היבשה (דגימה של המסכה בכיוון ההשתקפות) עם חלונות
 //   דולקים ופסי פנסים בלילה.
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
+import { REFL_LAYER } from '../../shared/layers.js';
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL, heightAt, isWater } from '../../shared/terrain.js';
 import { PALM_POLYS } from '../../shared/palm.js';
@@ -760,6 +761,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   let rt = null, busy = false, calls = 0, lastRender = -1e9, lastT = -1;
   const reflCam = new THREE.PerspectiveCamera();
   reflCam.matrixAutoUpdate = true;
+  reflCam.layers.enable(REFL_LAYER);
   const tmpV = new THREE.Vector3(), tmpT = new THREE.Vector3(), tmpL = new THREE.Vector3(), rotM = new THREE.Matrix4();
   const invP = new THREE.Matrix4(), q4 = new THREE.Vector4(), cp = new THREE.Vector4(), plane = new THREE.Plane();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -865,6 +867,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
         for (const c of o.children) {
           const n = c.name || '';
           // (r4-island) אי הדקל והגשר: הצללית הרחוקה משתקפת (קריאה אחת, בכל רמה); הגושים המפורטים — לא (היו מוכפלים במעבר הזה)
+          if (/^city-(walls|ground)-sheet$/.test(n)) { hideList.push(c); continue; } // האריחים הרחוקים של המצלמה הראשית (city/far_sheet.js): כאן כל אריח לבדו
           if (n === 'city-island') { hideList.push(c); continue; }
           if (n === 'city-island-far') continue;
           if (/^city-(ground|marks|base)-/.test(n)) hideList.push(c);
