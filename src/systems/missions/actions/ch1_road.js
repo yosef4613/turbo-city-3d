@@ -169,7 +169,7 @@ export const HOOKS = {
       const still = p.kmh < 12;
       const cops = E.api('police').wanted() || 0; // כוכב אחד (שריטה בניידת) לא משתיק את הנסיעה; מרדף אמיתי כן
       if (cops > 1) return null;
-      if (talking || busy || (still && R.quiet < STILL)) { jamTick(R, M, E, p, step, true); return null; }
+      if (busy || (still && (talking || R.quiet < STILL))) { jamTick(R, M, E, p, step, true); return null; }
       const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = spread(R, a, R.left / Math.max(5, R.avg || 12));
       for (const x of R.beats) {
         const b = x.b;
@@ -177,8 +177,9 @@ export const HOOKS = {
         if (b.phase && b.phase !== a.phase) continue;
         if ((still || cops) && (b.show || b.fork)) continue; // אירוע שרואים — רק כשנוסעים, ובלי משטרה מאחור. הוא מחכה, והשיחות שאחריו לא
         if (!fits(b, E, M)) continue;
-        const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
+        const due = prog >= (b.at ?? EARLY) ? (b.show && talking) || R.quiet >= (b.calm ?? CALM) : R.quiet >= lull; // אירוע יוצא לדרך גם באמצע שיחה: עד שרואים אותו היא נגמרת (m01)
         if (!due) break; // לפי הסדר
+        if (talking && !b.show) break;
         if (b.fork) { x.done = true; const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
         if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
