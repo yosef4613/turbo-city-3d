@@ -118,7 +118,7 @@ export function createInside({ env, ctx, shops }) {
       T.group.position.set(T.O.x, T.O.y, T.O.z); T.group.rotation.y = Math.atan2(-T.u[1], T.u[0]); T.group.updateMatrixWorld(true);
       call('render', 'add', T.group);
     } catch (e) { ctx.warn('העסק: ' + (e && e.stack || e)); T = null; L.release(); L.drop(); ov.close(0); state = 'out'; call('player', 'setControlEnabled', true); return false; }
-    T.ms.enter = Math.round(performance.now() - t0);
+    const took = (T.ms.enter = Math.round(performance.now() - t0)); // נשמר בצד: אפשר לצאת (משימה, קפיצה) עוד לפני שהמעבר נגמר, ואז T כבר ריק
     if (d.x != null) await SEE.street({ x: d.x - d.nx * 0.6, y: T.O.y, z: d.z - d.nz * 0.6, nx: d.nx, nz: d.nz });
     call('render', 'setInterior', INSIDE_LAYER);
     { const o = T.toWorld(0, -0.45); SEE.panes(d.x != null ? [{ x: o.x, y: T.O.y - 0.03, z: o.z, nx: -T.v[0], nz: -T.v[1], w: def.W + 9, h: 5 }] : null, INSIDE_LAYER); }
@@ -133,7 +133,7 @@ export function createInside({ env, ctx, shops }) {
     T.crowd.place(0, 1); state = 'in'; said = false; sayT = 0; frameIn(0);
     ov.uncover(); await settled(ctx);
     ov.close(Math.max(0, MIN_SHOW - (performance.now() - t0)));
-    ctx.emit('inside:entered', { brand: d.brand, name, ms: T.ms.enter });
+    ctx.emit('inside:entered', { brand: d.brand, name, ms: took });
     return true;
   }
   // איפה החדר עומד בעולם: בתוך הבניין (מאחורי הדלת), בגובה הרצפה. v — פנימה
