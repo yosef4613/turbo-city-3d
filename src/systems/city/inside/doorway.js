@@ -60,10 +60,21 @@ export function createStreetDoor(add) {
   for (const m of [L, R]) m.position.set(0, 1.25, 0.08);
   [back, L, R].forEach((m, i) => { m.castShadow = false; m.receiveShadow = false; m.userData.tcShadowSet = true; m.renderOrder = 2 + (i ? 1 : 0); });
   g.add(back, L, R); add(g);
+  // הדלת השנייה הכי קרובה (רחוב צר או פינה: מול חנות אחת, כשהדלת של אחרת קרובה יותר) — סגורה, ברשת אחת: הציור של הפנים ואחריו שתי הכנפיים
+  const backUv = (geo, room) => { setCell(back.geometry, Math.max(0, KINDS.indexOf(VIEW[room] || 'shelves'))); geo.attributes.uv.array.set(back.geometry.attributes.uv.array, 0); geo.attributes.uv.needsUpdate = true; };
+  const two = new THREE.Mesh(new THREE.BufferGeometry(), mat); two.name = 'inside-street-door-2'; two.visible = false; two.castShadow = two.receiveShadow = false; two.userData.tcShadowSet = true; two.renderOrder = 3;
+  {
+    const at = { position: [], normal: [], uv: [] }, ix = [];
+    [[back, 0], [L, -0.49], [R, 0.49]].forEach(([m, x], j) => { const q = m.geometry.attributes; for (let k = 0; k < 4; k++) at.position.push(q.position.getX(k) + x, q.position.getY(k) + m.position.y, m.position.z); at.normal.push(...q.normal.array); at.uv.push(...q.uv.array); for (const i of m.geometry.index.array) ix.push(i + j * 4); });
+    for (const k in at) two.geometry.setAttribute(k, new THREE.Float32BufferAttribute(at[k], k === 'uv' ? 2 : 3)); two.geometry.setIndex(ix);
+  }
+  add(two);
   const place = (k) => { L.position.x = -0.49 - 0.86 * k; R.position.x = 0.49 + 0.86 * k; };
   return {
     /** room — סוג החדר (catalog.js): בוחר את הציור שמבעד לדלת, בלי להעלות טקסטורה */
     show(d, y, room) { setCell(back.geometry, Math.max(0, KINDS.indexOf(VIEW[room] || 'shelves'))); g.position.set(d.x - d.nx * 1.02, y, d.z - d.nz * 1.02); g.rotation.y = Math.atan2(d.nx, d.nz); g.visible = true; place(0); }, open: place, hide() { g.visible = false; },
+    /** הדלת השנייה: d — null מסתיר; photo — יש צילום של החדר עצמו, ואז בלי הציור (הצילום מצויר לפני הכנפיים) */
+    second(d, y, room, photo) { two.visible = !!d; if (!d) return; two.geometry.setDrawRange(photo ? 6 : 0, Infinity); if (two.userData.at === d) return; two.userData.at = d; const u0 = back.geometry.attributes.uv.array.slice(); backUv(two.geometry, room); back.geometry.attributes.uv.array.set(u0); two.position.set(d.x - d.nx * 1.02, y, d.z - d.nz * 1.02); two.rotation.y = Math.atan2(d.nx, d.nz); two.updateMatrix(); two.updateMatrixWorld(true); },
     light(tod) { mat.color.setScalar(0.92 - 0.24 * nightFactor(tod)); }, // בלילה החשיפה בחוץ גבוהה יותר
   };
 }

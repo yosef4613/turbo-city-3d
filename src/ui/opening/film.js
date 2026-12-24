@@ -1,7 +1,7 @@
 // סרט הפתיחה: מריץ את data/opening/film.json שוט אחרי שוט, במצב core 'cutscene' (הממשק עובר למצב קולנוע — פסים שחורים
 // וכתוביות). המצלמה — player.cameraCut בכל פריים; השחקנים בסרט: המטוס, זאב והאולפן (props.js — שלנו, בסצנה דרך render.add),
 // הטנדר הכחול (vehicles.spawn + teleport לאורך מסלול מ-city.route), ויוסף (player.teleport). הקול — audio.say עם lineId (מוקלט).
-// הקול: השורות נטענות מראש (preload — כבר במסך הפתיחה), והסרט ממתין להן עד 3 שנ׳ לפני השוט הראשון; הקשר השמע נפתח בכניסה לסרט
+// הקול: השורות נטענות מראש (preload — כבר במסך הפתיחה), והסרט ממתין רק לאלה של השוט הראשון, פחות משנייה; הקשר השמע נפתח בכניסה לסרט
 // (audio.unlock). שורה שלא מוכנה (לא מפוענחת / הקשר מושהה) — כתובית בינתיים, והקול ברגע שמוכנה אם עוד באותו שוט; שורה לא מתחילה
 // על הקודמת (מחכה שתיגמר). הקשר מושהה (הגענו לסרט בלי מחווה) — "לחץ להפעלת קול". המוזיקה — הרדיו (התחנה של הסרט) נשמע בקטע מצולם.
 // דילוג: Enter / רווח / Esc (Esc של core מחזיר ל-play — גם זה מסיים את הסרט).
@@ -9,9 +9,10 @@ import { createResolver, shotCamera, makePath, clamp, lerp } from './cine.js';
 import { createAirliner, createOldMan, createRadioBooth } from './props.js';
 import { h } from './dom.js';
 import { iconEl } from '../../systems/ui/icons.js';
-import { runSteps, warmSteps } from '../../core/interior_loader.js';
+import { runSteps, warmSteps, breathe } from '../../core/interior_loader.js';
 
-const PRELOAD_WAIT = 3000; // מ"ש — כמה הסרט ממתין לשורות המוקלטות לפני השוט הראשון
+const FIRST_WAIT = 900;  // מ"ש — כמה הסרט ממתין לשורות של השוט הראשון (הן מתחילות רק 1.4 שנ׳ אחרי שהוא עלה)
+const ACTOR_WAIT = 3000; // מ"ש — כמה שוט נמתח אם האביזר של השוט הבא עוד לא מוכן
 
 export function createFilm(U, hooks = {}) {
   const R = createResolver(U);
@@ -42,22 +43,32 @@ export function createFilm(U, hooks = {}) {
     return S.data;
   }
   const lineKeys = () => (S.data ? S.data.shots.flatMap((s) => (s.lines || []).map((l) => l.lineId).filter(Boolean)) : []);
-  /** טעינה מוקדמת של השורות (במסך הפתיחה, ושוב כשנפתח הקשר השמע — אז גם הפענוח). Promise */
+  /** טעינה מוקדמת של השורות (כבר במסך הטעינה, ושוב כשנפתח הקשר השמע — אז גם הפענוח): קודם השוט הראשון, ואז השאר. Promise */
   async function preload() {
+    try { await preloadFirst(); return await U.api('audio', 'preload', lineKeys()); } catch { return false; }
+  }
+  async function preloadFirst() {
     await load();
-    try { return await U.api('audio', 'preload', lineKeys()); } catch { return false; }
+    const s0 = S.data && S.data.shots && S.data.shots[0];
+    try { return await U.api('audio', 'preload', ((s0 && s0.lines) || []).map((l) => l.lineId).filter(Boolean)); } catch { return false; }
   }
 
   // ===== שחקנים =====
   const scene = () => U.api('render', 'scene');
-  function prop(name) {
-    if (S.props[name]) return S.props[name];
+  const made = {}; // נבנו כבר, עוד לא בסצנה
+  function make(name) {
+    if (made[name] !== undefined) return made[name];
     let p = null;
     try {
       if (name === 'plane') p = createAirliner({});
       else if (name === 'zeev') p = createOldMan();
       else if (name === 'booth') p = createRadioBooth();
     } catch (e) { U.ctx.warn('opening: prop', name, e && e.message); p = null; }
+    return (made[name] = p);
+  }
+  function prop(name) {
+    if (S.props[name]) return S.props[name];
+    const p = make(name);
     if (p && p.group) {
       p.group.visible = false;
       U.api('render', 'add', p.group);
@@ -67,16 +78,35 @@ export function createFilm(U, hooks = {}) {
     S.props[name] = p;
     return p;
   }
+  /** במסך הטעינה, בזמן שהמעבד מחכה להידורים: החבילות של השורות, והאביזרים עצמם (בלי הכרטיס ובלי הסצנה) */
+  async function prebuild() {
+    preload();
+    for (const name of ['plane', 'zeev', 'booth']) { await breathe(); if (!S.ended) make(name); }
+  }
   // r4-stall-warp: השחקנים של הסרט נבנים ועולים לכרטיס לפני השוט הראשון (על המסך השחור, או כבר במסך הפתיחה) — צעד אחרי צעד.
   // קודם: כל אחד נבנה בפריים של החיתוך אל השוט שלו
   let prepP = null;
+  // דילגו על הסרט: המטוס והאולפן כבר לא יופיעו, והבנייה וההידור שלהם נפלו על השניות הראשונות של המשחק — מפסיקים (r5-cpu).
+  // זאב ממשיך: הוא מחכה ליד הטרמינל במשימה הראשונה. סרט נוסף באותה ישיבה משלים את מה שנעצר
+  const cut = (name) => S.ended && name !== 'zeev';
   function prepare() {
     if (U.ctx.sync) return Promise.resolve();
     if (!prepP) prepP = runSteps(prepSteps()).catch((e) => U.ctx.warn('opening: הכנה', e && e.message));
     return prepP;
   }
+  const prepped = new Set(); // מוכנים לציור
   function* prepSteps() {
-    for (const name of ['plane', 'zeev', 'booth']) { const p = prop(name); yield; if (p && p.group) yield* warmSteps(U.ctx, p.group); }
+    for (const name of ['plane', 'zeev', 'booth']) {
+      if (prepped.has(name)) continue;
+      if (cut(name)) { prepP = null; continue; }
+      const p = prop(name); yield;
+      if (!p || !p.group) continue;
+      const it = warmSteps(U.ctx, p.group);
+      let whole = true;
+      for (let r = it.next(); !r.done; r = it.next(yield r.value)) if (cut(name)) { it.return(); prepP = null; whole = false; break; }
+      if (whole) prepped.add(name);
+    }
+    if (S.ended) { prepP = null; return; }
     for (const shot of (S.data && S.data.shots) || []) for (const a of shot.actors || []) if (a.kind === 'pickup' && a.route) { routeFor(a, shot.id); yield; }
   }
   function pickupType() {
@@ -267,8 +297,11 @@ export function createFilm(U, hooks = {}) {
     U.api('core', 'setMode', 'cutscene');
     el.classList.add('on');
     U.api('ui', 'fade', true, 0);
-    // ממתינים (עד 3 שנ׳, על מסך שחור) שהשורות של הסרט מפוענחות — בדרך כלל כבר נטענו במסך הפתיחה
-    await Promise.race([Promise.all([preload(), prepare()]), new Promise((r) => setTimeout(r, PRELOAD_WAIT))]);
+    // בשוט הראשון אין אביזרים: ממתינים רק לשורות שלו, והשאר (שורות, אביזרים, מסלולים) מוכן תוך כדי. קודם חיכו לכולם על מסך
+    // שחור, ומי שלחץ מיד כשהתפריט עלה שילם את כל 3 השניות
+    prepare();
+    preload();
+    await Promise.race([preloadFirst(), new Promise((r) => setTimeout(r, FIRST_WAIT))]);
     if (!S.on || S.ended || run !== S.run) return true;
     S.started = performance.now();
     next();
@@ -305,8 +338,11 @@ export function createFilm(U, hooks = {}) {
     prog.style.transform = `scaleX(${clamp(S.elapsed / (S.total || 1), 0, 1)})`;
     const last = S.i === S.data.shots.length - 1;
     if (last && !S.fadingOut && S.t >= (shot.dur || 6) - 1.1) { S.fadingOut = true; U.api('ui', 'fade', true, 1000); }
-    if (S.t >= (shot.dur || 6)) next();
+    if (S.t >= (shot.dur || 6) && (S.t >= (shot.dur || 6) + ACTOR_WAIT / 1000 || actorsReady(S.data.shots[S.i + 1]))) next();
   }
+  // מי שלחץ מיד ובמחשב איטי: השוט נמתח מעט, ולא עוברים לשוט של המטוס בלי מטוס
+  const actorsReady = (shot) => !!U.ctx.sync || !shot || (shot.actors || []).every((a) => !['plane', 'zeev', 'booth'].includes(a.kind) || prepped.has(a.kind) || S.props[a.kind] === null);
+
   function clearCaps() {
     for (const n of S.caps) { clearTimeout(n._t); n.remove(); }
     S.caps.clear();
@@ -384,7 +420,7 @@ export function createFilm(U, hooks = {}) {
     U.ctx.off('audio:voice-start', onVoiceStart);
     U.ctx.off('audio:voice-end', onVoiceEnd);
     releaseStage();
-    for (const p of Object.values(S.props)) {
+    for (const p of new Set([...Object.values(S.props), ...Object.values(made)])) {
       if (!p) continue;
       try { U.api('render', 'remove', p.group); p.dispose && p.dispose(); } catch { /* */ }
     }
@@ -393,7 +429,7 @@ export function createFilm(U, hooks = {}) {
   }
 
   return {
-    load, preload, prepare, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, handOver, idle, dispose,
+    load, preload, prebuild, prepare, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, handOver, idle, dispose,
     get gameTod() { return S.data && Number.isFinite(S.data.gameTod) ? S.data.gameTod : null; },
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },

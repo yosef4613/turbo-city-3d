@@ -1,9 +1,9 @@
 // הלקוח של ה-Worker של הפנים: offload(job, args) → Promise לתוצאה (אחרי unpack).
 // אין Worker / נפל / לא ענה בזמן — אותה עבודה רצה בחוט הראשי (JOBS), כדי שהכניסה תמיד תצליח.
-// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 45 שנ' בלי עבודה (הזיכרון שלו משתחרר); השני, של העלייה — אחרי 15, ולפי העבודות שלו בלבד.
+// ה-Worker נוצר בעבודה הראשונה ונסגר אחרי 10 שנ' בלי עבודה (הזיכרון שלו משתחרר); השני, של העלייה — אחרי 2, ולפי העבודות שלו בלבד.
 import { unpack } from './interior_pack.js';
 
-const TIMEOUT_MS = 20000, IDLE_MS = [45000, 15000];
+const TIMEOUT_MS = 20000, IDLE_MS = [10000, 2000];
 // בעלייה — שניים (LANE: שורות אטלס המטוסים, ~1.5 שנ', בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
 const Ws = [null, null];
 const LANE = (job) => (/^airport\./.test(job) && typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 1 : 0);
